@@ -1,6 +1,7 @@
 // Pano hesap cetveli ve tek hat şeması üretimi
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS } from './ampacity.js';
+import { selectivity } from './selectivity.js';
 import { ensureSymbolBlock } from './symbols.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
@@ -49,9 +50,12 @@ export function computePanel(pn, virtual = []) {
   // en yüklü faz akımı (talep katsayısı uygulanmış, faz gerilimi)
   const Imax = (Math.max(...vals) * (+pn.ks || 1) * 1000) / (pn.U1 * cos);
   const feed = voltageDrop({ phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, S: +pn.feeder.S || 1, mat: pn.feeder.mat || 'Cu', x: pn.x });
-  const main = nextRating(Math.max(It, Imax));
+  const mainAuto = nextRating(Math.max(It, Imax));
+  const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
   const feedAmp = main ? ampCheck(pn, pn.feeder, 3, main) : {};
-  return { rows, phases, Pk, Pt, cos, It, Imax, unbalance, feed, main, feedAmp };
+  const res = { rows, phases, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, warnMain: main && main < Math.max(It, Imax) - 1e-9 };
+  applySelectivity(pn, res);
+  return res;
 }
 
 /**
@@ -104,7 +108,36 @@ export function computeProject(list) {
     return r.cumFeed;
   };
   for (const p of list) cum(p);
+  // tali pano ana şalteri ↔ üst panodaki çıkış cihazı
+  for (const p of list) {
+    const par = p.parent && byName.get(p.parent);
+    if (!par) continue;
+    const rp = memo.get(par.name), rc = memo.get(p.name);
+    const v = rp.rows.find((x) => x.virtual && x.no === '→' + p.name);
+    if (!v?.InUsed || !rc.main) continue;
+    const up = { kind: 'MCB', curve: v.curve || 'C', In: v.InUsed };
+    rc.mainSel = selectivity(up, mainDevice(p, rc.main), panelIk(p, rc.Ze));
+    rc.mainSelUp = `${par.name} çıkışı ${v.curve || 'C'}${v.InUsed}`;
+  }
   return memo;
+}
+
+/** Ana şalter cihaz tanımı */
+export const mainDevice = (pn, In) => (pn.mainKind === 'MCCB' ? { kind: 'MCCB', In, Ii: +pn.mainIi || 10 * In } : { kind: 'MCB', curve: pn.mainCurve || 'C', In });
+/** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 girilmişse o, Ze'den Ik1 = U0/Ze; ikisinin büyüğü */
+export function panelIk(pn, Ze) {
+  const v = [];
+  if (+pn.Ik3 > 0) v.push(+pn.Ik3 * 1000);
+  if (Ze != null && +Ze > 0) v.push((pn.U1 || 230) / +Ze);
+  return v.length ? Math.max(...v) : null;
+}
+/** Her devre için ana şaltere göre seçicilik */
+function applySelectivity(pn, res) {
+  if (!res.main) return;
+  const up = mainDevice(pn, res.main);
+  const Ik = panelIk(pn, pn.Ze === '' || pn.Ze == null ? null : +pn.Ze);
+  res.Ik = Ik;
+  for (const r of res.rows) if (r.InUsed) r.sel = selectivity(up, { kind: 'MCB', curve: r.curve || 'B', In: r.InUsed }, Ik);
 }
 
 /** Iz kontrolü: Ib ≤ In ≤ Iz' (MCB/kompakt şalterde I2 ≤ 1,45·In olduğundan I2 ≤ 1,45·Iz koşulu da sağlanır) */

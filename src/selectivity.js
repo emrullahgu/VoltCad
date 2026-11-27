@@ -1,0 +1,93 @@
+// Seçicilik (koruma koordinasyonu) — standart tanımlı noktalarla.
+//
+// IEC 60898-1 (MCB) zaman–akım karakteristiği, standartta tanımlı noktalar:
+//   1,13·In : 1 saat içinde AÇMAMALI (geleneksel açmama akımı)
+//   1,45·In : 1 saat içinde AÇMALI (geleneksel açma akımı)
+//   2,55·In : 1 s < t < 60 s (In ≤ 32 A), 1 s < t < 120 s (In > 32 A)
+//   Ani açma: B 3·In'de t ≥ 0,1 s (açmaz) / 5·In'de t < 0,1 s (açar); C 5/10·In; D 10/20·In
+// Bu noktalar arası gerçek eğri üreticiye özgüdür; burada noktalar log-log doğrularla birleştirilerek
+// en geç açma (üst) ve en erken açma (alt) sınırları elde edilir (bant). Kesin değerlendirme üretici eğrisi/tablosu ister.
+//
+// MCCB (IEC 60947-2): ani açma ayarı Ii için ±%20 tolerans kabulüyle en erken açma 0,8·Ii, en geç 1,2·Ii.
+
+export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
+
+/**
+ * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}
+ * @returns {{lo:[I,t][], hi:[I,t][], magLo:number, magHi:number}} lo: en erken açma sınırı, hi: en geç açma sınırı
+ */
+export function band(dev) {
+  const In = +dev.In;
+  if (dev.kind === 'MCCB') {
+    // IEC 60947-2: geleneksel açmama 1,05·In, açma 1,30·In (In ≤ 63 A: 1 saat, In > 63 A: 2 saat); ani açma Ii ± %20.
+    // Isıl bölgenin ara noktaları üreticiye özgüdür: yalnız tanımlı noktalar verilir (grafikte işaret + ani açma bandı).
+    const Ii = +dev.Ii || 10 * In, tc = In <= 63 ? 3600 : 7200;
+    return { mccb: true, tc, magLo: 0.8 * Ii, magHi: 1.2 * Ii, thLo: 1.05 * In, thHi: 1.3 * In, lo: [], hi: [] };
+  }
+  const [m1, m2] = MAG[dev.curve] || MAG.B;
+  const t255 = In <= 32 ? 60 : 120;
+  const lo = [[1.13 * In, 3600], [2.55 * In, 1], [m1 * In, 0.1], [m1 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
+  const hi = [[1.45 * In, 3600], [2.55 * In, t255], [m2 * In, 0.1], [m2 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
+  return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
+}
+
+/**
+ * Üst (up) ve alt (down) cihaz arası seçicilik.
+ * - Aşırı yük bölgesi: alt cihazın en geç açma akımı (1,45·In_alt) ≤ üst cihazın açmama akımı (1,13·In_üst) → bantlar ayrık
+ * - Kısa devre bölgesi (akım seçiciliği): Is = üst cihazın en düşük ani açma akımı; alt cihazın ani açma bölgesinin üst sınırı Is'in altında olmalı.
+ *   Alt cihaz noktasındaki en büyük kısa devre akımı Ik ≤ Is ise tam seçicilik (standart noktalarla), değilse kısmi seçicilik (Is'e kadar).
+ * @param {number|null} Ik  alt cihazın bulunduğu noktadaki en büyük kısa devre akımı (A)
+ */
+export function selectivity(up, down, Ik = null) {
+  const U = band(up), D = band(down);
+  const overload = D.thHi <= U.thLo + 1e-9;
+  const Is = U.magLo;
+  const magOk = D.magHi < Is; // alt cihaz Is'ten önce kesin olarak ani açar
+  let level;
+  if (!magOk) level = 'yok';
+  else if (Ik != null && Ik > 0) level = Ik <= Is ? 'tam' : 'kısmi';
+  else level = 'kısmi?';
+  return { overload, Is, magOk, level, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+}
+
+export const levelText = (s) => ({
+  tam: `tam seçici (Ik ≤ Is = ${Math.round(s.Is)} A)`,
+  kısmi: `kısmi seçici: Is = ${Math.round(s.Is)} A'e kadar (Ik = ${Math.round(s.Ik)} A) — üretici seçicilik tablosuyla doğrulayın`,
+  'kısmi?': `Is = ${Math.round(s.Is)} A'e kadar seçici (Ik bilinmiyor)`,
+  yok: `seçici değil — alt cihazın ani açma üst sınırı ${Math.round(s.downMagHi)} A ≥ üst cihazın ani açma alt sınırı ${Math.round(s.upMagLo)} A`,
+}[s.level]);
+
+/** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */
+export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}) {
+  const I0 = 1, I1 = 100000, T0 = 0.001, T1 = 10000;
+  const ml = 52, mr = 12, mt = 12, mb = 38;
+  const X = (I) => ml + ((Math.log10(I) - Math.log10(I0)) / (Math.log10(I1) - Math.log10(I0))) * (w - ml - mr);
+  const Y = (t) => mt + (1 - (Math.log10(t) - Math.log10(T0)) / (Math.log10(T1) - Math.log10(T0))) * (h - mt - mb);
+  const fg = dark ? '#c9d1d9' : '#24292f', grid = dark ? '#30363d' : '#d0d7de';
+  const parts = [`<rect x="0" y="0" width="${w}" height="${h}" fill="${dark ? '#0d1117' : '#ffffff'}"/>`];
+  for (let e = 0; e <= 5; e++) for (let k = 1; k < 10; k++) { const I = k * 10 ** e; if (I > I1) break; parts.push(`<line x1="${X(I)}" y1="${mt}" x2="${X(I)}" y2="${h - mb}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
+  for (let e = -3; e <= 4; e++) for (let k = 1; k < 10; k++) { const t = k * 10 ** e; if (t > T1) break; parts.push(`<line x1="${ml}" y1="${Y(t)}" x2="${w - mr}" y2="${Y(t)}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
+  for (let e = 0; e <= 5; e++) parts.push(`<text x="${X(10 ** e)}" y="${h - mb + 14}" font-size="10" text-anchor="middle" fill="${fg}">${10 ** e >= 1000 ? 10 ** e / 1000 + 'k' : 10 ** e}</text>`);
+  for (let e = -3; e <= 4; e++) parts.push(`<text x="${ml - 5}" y="${Y(10 ** e) + 3}" font-size="10" text-anchor="end" fill="${fg}">${10 ** e < 1 ? (10 ** e).toString() : 10 ** e}</text>`);
+  parts.push(`<text x="${(ml + w - mr) / 2}" y="${h - 6}" font-size="11" text-anchor="middle" fill="${fg}">Akım [A]</text>`);
+  parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">Süre [s]</text>`);
+  const clip = (pts) => pts.map(([I, t]) => [Math.min(I1, Math.max(I0, I)), Math.min(T1, Math.max(T0, t))]);
+  for (const it of items) {
+    const b = band(it.dev);
+    if (b.mccb) {
+      parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${it.color}" fill-opacity="0.18"/>`);
+      parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${it.color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${it.color}" stroke-width="1.8"/>`);
+      for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${it.color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
+      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${it.color}" font-weight="600">${it.label} (ısıl eğri: üretici)</text>`);
+      continue;
+    }
+    const lo = clip(b.lo), hi = clip(b.hi);
+    const poly = [...lo, ...hi.slice().reverse()].map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
+    parts.push(`<polygon points="${poly}" fill="${it.color}" fill-opacity="0.18" stroke="none"/>`);
+    parts.push(`<polyline points="${lo.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+    parts.push(`<polyline points="${hi.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.8"/>`);
+    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${it.color}" font-weight="600">${it.label}</text>`);
+  }
+  if (Ik) parts.push(`<line x1="${X(Ik)}" y1="${mt}" x2="${X(Ik)}" y2="${h - mb}" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 3"/><text x="${X(Ik) + 4}" y="${mt + 12}" font-size="10" fill="#d29922">Ik ${Ik >= 1000 ? (Ik / 1000).toFixed(2) + ' kA' : Math.round(Ik) + ' A'}</text>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif">${parts.join('')}</svg>`;
+}
