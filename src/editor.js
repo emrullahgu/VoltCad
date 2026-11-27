@@ -56,6 +56,7 @@ export const COMMANDS = {
   '3D': 'view3d', '3B': 'view3d', ORBIT: 'view3d', '3DORBIT': 'view3d', VIEW3D: 'view3d',
   MV: 'mview', MVIEW: 'mview', PENCERE: 'mview', VPS: 'vpscale', VPSCALE: 'vpscale',
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
+  UCS: 'ucs', KKS: 'ucs',
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
@@ -245,7 +246,8 @@ export class Editor {
     }
     if (!this.snap && this.gridSnap) {
       const step = this.gridStep();
-      x = Math.round(x / step) * step; y = Math.round(y / step) * step;
+      const u = this.toU([x, y]);
+      [x, y] = this.toW([Math.round(u[0] / step) * step, Math.round(u[1] / step) * step]);
     }
     // nesne izleme (OTRACK): beklenen yakalama noktaları edinilir, yatay/düşey hizaya kenetlenir
     this.trackHit = null;
@@ -270,7 +272,8 @@ export class Editor {
         const dx = x - base[0], dy = y - base[1], L = Math.hypot(dx, dy);
         if (L > 0) {
           const inc = (this.polarInc || 15) * Math.PI / 180;
-          const a = Math.atan2(dy, dx), an = Math.round(a / inc) * inc;
+          const ua = this.ucs?.a || 0;
+          const a = Math.atan2(dy, dx), an = Math.round((a - ua) / inc) * inc + ua;
           const perpPx = Math.abs(Math.sin(a - an)) * L * this.r.view.s;
           if (perpPx < 9) { const d = Math.cos(a - an) * L; x = base[0] + d * Math.cos(an); y = base[1] + d * Math.sin(an); this.polarHit = { base, a: an, d }; }
         }
@@ -278,10 +281,40 @@ export class Editor {
     }
     if (!this.snap && this.ortho) {
       const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
-      if (base) { if (Math.abs(x - base[0]) > Math.abs(y - base[1])) y = base[1]; else x = base[0]; }
+      if (base) {
+        const ub = this.toU(base), uc = this.toU([x, y]);
+        if (Math.abs(uc[0] - ub[0]) > Math.abs(uc[1] - ub[1])) uc[1] = ub[1]; else uc[0] = ub[0];
+        [x, y] = this.toW(uc);
+      }
     }
     this.cursor = [x, y];
   }
+
+  /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
+  drawUcsIcon(ctx, r) {
+    if (this.app.inLayout) return;
+    const c = this.ucs, a = c?.a || 0;
+    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 30];
+    const atOrigin = c && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
+    if (!atOrigin) { sx = 30; sy = r.H - 30; }
+    const L = 34, dx = Math.cos(a), dy = -Math.sin(a);
+    ctx.save(); ctx.lineWidth = 1.5; ctx.font = '11px system-ui, sans-serif';
+    const arrow = (vx, vy, col, lbl) => {
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + vx * L, sy + vy * L); ctx.stroke();
+      const ex = sx + vx * L, ey = sy + vy * L; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - vx * 7 - vy * 3.5, ey - vy * 7 + vx * 3.5); ctx.lineTo(ex - vx * 7 + vy * 3.5, ey - vy * 7 - vx * 3.5); ctx.closePath(); ctx.fill();
+      ctx.fillText(lbl, ex + vx * 6 - 3, ey + vy * 6 + 4);
+    };
+    arrow(dx, dy, '#e5534b', 'X'); arrow(dy, -dx, '#3fb950', 'Y'); // Y = X'in 90° CCW'si (ekranda y aşağı)
+    if (c) { ctx.fillStyle = 'rgba(160,160,160,.9)'; ctx.fillText(atOrigin ? 'UCS' : 'UCS ⤴', sx + 4, sy + 14); }
+    else { ctx.strokeStyle = '#8b949e'; ctx.strokeRect(sx - 3, sy - 3, 6, 6); }
+    ctx.restore();
+  }
+
+  /** UCS: {o:[x,y], a:rad} | null (dünya) */
+  toW(u) { const c = this.ucs; if (!c) return [u[0], u[1]]; const ca = Math.cos(c.a), sa = Math.sin(c.a); return [c.o[0] + u[0] * ca - u[1] * sa, c.o[1] + u[0] * sa + u[1] * ca]; }
+  toU(w) { const c = this.ucs; if (!c) return [w[0], w[1]]; const dx = w[0] - c.o[0], dy = w[1] - c.o[1], ca = Math.cos(c.a), sa = Math.sin(c.a); return [dx * ca + dy * sa, -dx * sa + dy * ca]; }
+  rotU(v) { const c = this.ucs; if (!c) return v; const ca = Math.cos(c.a), sa = Math.sin(c.a); return [v[0] * ca - v[1] * sa, v[0] * sa + v[1] * ca]; }
+  setUcs(u) { this.ucs = u && (Math.abs(u.a) > 1e-12 || Math.hypot(u.o[0], u.o[1]) > 1e-12) ? u : null; this.r.ucs = this.ucs; this.r.cacheView = null; this.app.onUcs?.(this.ucs); this.r.requestOverlay?.(); this.r.request(); }
 
   gridStep() { const s = this.r.view.s; let step = Math.pow(10, Math.ceil(Math.log10(25 / s))); if (step * s > 100) step /= 2; return step; }
   point() { return [...this.cursor]; }
@@ -693,13 +726,18 @@ export class Editor {
     const s = str.replace(/\s+/g, '');
     const base = this.tool?.base?.();
     let m;
-    if ((m = s.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) {
-      const d = +m[1], a = (+m[2] * Math.PI) / 180; const b = base || [0, 0];
+    // * öneki: dünya koordinatı (UCS yok sayılır), AutoCAD gibi
+    const wcs = s.startsWith('*') || s.startsWith('@*');
+    const ss = s.replace('*', '');
+    const ua = wcs ? 0 : this.ucs?.a || 0;
+    const R = (v) => (wcs ? v : this.rotU(v)), A = (u) => (wcs ? u : this.toW(u));
+    if ((m = ss.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) {
+      const d = +m[1], a = (+m[2] * Math.PI) / 180 + ua; const b = base || [0, 0];
       return [b[0] + d * Math.cos(a), b[1] + d * Math.sin(a)];
     }
-    if ((m = s.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; return [b[0] + +m[1], b[1] + +m[2]]; }
-    if ((m = s.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return [+m[1], +m[2]];
-    if ((m = s.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], a = (+m[2] * Math.PI) / 180; return [d * Math.cos(a), d * Math.sin(a)]; }
+    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1]]; }
+    if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return A([+m[1], +m[2]]);
+    if ((m = ss.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], a = (+m[2] * Math.PI) / 180; return A([d * Math.cos(a), d * Math.sin(a)]); }
     if ((m = s.match(/^([\d.]+)$/)) && base) {
       // doğrudan mesafe girişi: imleç yönünde
       const d = +m[1]; const a = Math.atan2(this.cursor[1] - base[1], this.cursor[0] - base[0]);
@@ -735,6 +773,7 @@ export class Editor {
 
   // ---------------- Kaplama (overlay) çizimi ----------------
   drawOverlay(ctx, r) {
+    this.drawUcsIcon(ctx, r);
     const d = this.drag;
     if (d?.kind === 'select' && d.cur && Math.hypot(d.cur[0] - d.start[0], d.cur[1] - d.start[1]) > 4) {
       const crossing = d.cur[0] < d.start[0];
@@ -945,10 +984,14 @@ const TOOLS = {
       onPoint(p) {
         if (!t.pts.length) { t.pts.push(p); ed.setPrompt('DİKDÖRTGEN — Karşı köşe (@en,boy)'); return; }
         const [a] = t.pts;
-        ed.doc.addEntities('Dikdörtgen', [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, constantWidth: 0, vertices: [[a[0], a[1]], [p[0], a[1]], [p[0], p[1]], [a[0], p[1]]].map(([x, y]) => ({ x, y, bulge: 0 })) }]);
-        ed.finishTool(`Dikdörtgen: ${fmt(Math.abs(p[0] - a[0]))} × ${fmt(Math.abs(p[1] - a[1]))} ${ed.unitName()}`);
+        const q = t.corners(a, p);
+        ed.doc.addEntities('Dikdörtgen', [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, constantWidth: 0, vertices: q.map(([x, y]) => ({ x, y, bulge: 0 })) }]);
+        const ua = ed.toU(a), up = ed.toU(p);
+        ed.finishTool(`Dikdörtgen: ${fmt(Math.abs(up[0] - ua[0]))} × ${fmt(Math.abs(up[1] - ua[1]))} ${ed.unitName()}`);
       },
-      preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); } },
+      /** UCS eksenlerine hizalı köşeler */
+      corners(a, p) { const ua = ed.toU(a), up = ed.toU(p); return [[ua[0], ua[1]], [up[0], ua[1]], [up[0], up[1]], [ua[0], up[1]]].map((u) => ed.toW(u)); },
+      preview(ctx, r, c) { if (t.pts.length) { const q = t.corners(t.pts[0], c); linePath(ctx, r, [...q, q[0]]); } },
     };
     return t;
   },
@@ -1731,6 +1774,44 @@ const TOOLS = {
         ed.doc.addEntities('Yay uzunluğu ölçüsü', [t.make(p)]); ed.finishTool();
       },
       preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
+    };
+    return t;
+  },
+
+  ucs: (ed) => {
+    const t = {
+      prompt: 'UCS — Orijin noktası veya [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür] (2. nokta: X ekseni yönü)', pts: [],
+      base: () => t.pts[0],
+      onValue(s) {
+        const v = s.trim();
+        if (/^[DdWw]$/.test(v)) { ed.ucsPrev = ed.ucs; ed.setUcs(null); ed.finishTool('UCS: Dünya'); return true; }
+        if (/^[ÖöPp]$/.test(v)) { const pr = ed.ucsPrev ?? null; ed.ucsPrev = ed.ucs; ed.setUcs(pr); ed.finishTool('UCS: önceki'); return true; }
+        if (/^[Nn]$/.test(v)) { t.obj = true; ed.setPrompt('UCS — Hizalanacak çizgi/polyline kenarı seçin'); return true; }
+        let m;
+        if ((m = v.match(/^[Zz]\s*(-?[\d.,]+)$/))) { const d = +m[1].replace(',', '.') * Math.PI / 180; const c = ed.ucs || { o: [0, 0], a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: c.o, a: c.a + d }); ed.finishTool(`UCS: Z ${fmt(+m[1].replace(',', '.'))}°`); return true; }
+        return false;
+      },
+      onPoint(p) {
+        if (t.obj) {
+          const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'LWPOLYLINE'].includes(it.e.type));
+          if (id == null) { ed.app.message('Çizgi veya polyline seçin'); return; }
+          const e = ed.doc.items.get(id).e;
+          let A, B;
+          if (e.type === 'LINE') { A = [e.startPoint.x, e.startPoint.y]; B = [e.endPoint.x, e.endPoint.y]; }
+          else { const v = e.vertices; let bi = 0, bd = Infinity; for (let i = 0; i + 1 < v.length + ((e.flag & 1) ? 1 : 0); i++) { const a = v[i], b = v[(i + 1) % v.length]; const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy; const u = L ? Math.max(0, Math.min(1, ((p[0] - a.x) * dx + (p[1] - a.y) * dy) / L)) : 0; const d = Math.hypot(a.x + dx * u - p[0], a.y + dy * u - p[1]); if (d < bd) { bd = d; bi = i; } } A = [v[bi].x, v[bi].y]; B = [v[(bi + 1) % v.length].x, v[(bi + 1) % v.length].y]; }
+          // seçilen noktaya yakın uç orijin olur
+          if (Math.hypot(p[0] - B[0], p[1] - B[1]) < Math.hypot(p[0] - A[0], p[1] - A[1])) [A, B] = [B, A];
+          ed.ucsPrev = ed.ucs; ed.setUcs({ o: A, a: Math.atan2(B[1] - A[1], B[0] - A[0]) });
+          ed.finishTool(`UCS: nesneye hizalandı (${fmt(Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI)}°)`); return;
+        }
+        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('UCS — X ekseni üzerinde bir nokta (Enter: yalnız orijini taşı)'); return; }
+        const o = t.pts[0];
+        if (Math.hypot(p[0] - o[0], p[1] - o[1]) < 1e-12) return;
+        ed.ucsPrev = ed.ucs; ed.setUcs({ o, a: Math.atan2(p[1] - o[1], p[0] - o[0]) });
+        ed.finishTool(`UCS: orijin ${fmt(o[0])},${fmt(o[1])}, X açısı ${fmt(Math.atan2(p[1] - o[1], p[0] - o[0]) * 180 / Math.PI)}°`);
+      },
+      finish() { if (t.pts.length) { const c = ed.ucs || { a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: t.pts[0], a: c.a }); ed.finishTool('UCS: orijin taşındı'); } else ed.finishTool(); },
+      preview(ctx, r, c) { if (t.pts.length) linePath(ctx, r, [t.pts[0], c]); },
     };
     return t;
   },

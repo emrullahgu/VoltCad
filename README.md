@@ -28,7 +28,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
 | Güvence | 15 sn'de bir otomatik kurtarma kaydı (IndexedDB), açılışta kurtarma önerisi |
 | Ölçüm | Mesafe (ΔX, ΔY, açı), alan/çevre (nokta ile veya seçili kapalı polyline/daire), m² dönüşümü |
-| Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; OSNAP (F3), ızgara (F7), ORTHO (F8), **POLAR izleme (F10, artım 5–90°)**, **dinamik giriş (F12)**, **OTRACK nesne izleme (F11)** |
+| Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; OSNAP (F3), ızgara (F7), ORTHO (F8), **POLAR izleme (F10, artım 5–90°)**, **dinamik giriş (F12)**, **OTRACK nesne izleme (F11)**; **UCS** (orijin + X yönü, Z<açı>, nesneye hizala, önceki, dünya; `*x,y` ile dünya koordinatı; ORTHO/POLAR/ızgara/dikdörtgen UCS'ye hizalı, .vcad'de saklanır) |
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
 | Komut satırı | Kullanıcı takma adları (acad.pgp biçimi, PGP komutu), ↑/↓ kalıcı komut geçmişi, yazarken öneri listesi (Tab/Enter); AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
 | Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama, **katman diyaloğu (ad, çizgi tipi/kalınlığı, saydamlık %0–90)** |
@@ -115,7 +115,7 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 | AutoCAD özelliği | VoltCAD | Not |
 |---|---|---|
 | 2B çizim (LINE, PLINE, CIRCLE, ARC, POLYGON, RECTANG, ELLIPSE, SPLINE, HATCH) | ✔ | |
-| OSNAP, POLAR, OTRACK, DYN, ORTHO | ✔ | UCS yok |
+| OSNAP, POLAR, OTRACK, DYN, ORTHO, UCS | ✔ | UCS yalnız 2B (düzlemde döndürme/öteleme); koordinat ölçüsü ve yazı açısı UCS'ye otomatik hizalanmaz |
 | COPY, MOVE, ROTATE, SCALE, MIRROR, TRIM, EXTEND, CHAMFER, FILLET, ARRAY, OFFSET, STRETCH, BREAK, JOIN | ✔ | TRIM ELLIPSE/SPLINE'da kesin (elips yayı / NURBS alt eğrisi); SPLINE EXTEND yok |
 | Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | |
 | Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap, yay, koordinat) + DIMSTYLE | ✔ | |

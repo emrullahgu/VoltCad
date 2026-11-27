@@ -130,7 +130,8 @@ const app = {
   message: toast,
   onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); },
   onCursor: (c, snap) => {
-    $('#stCoords').textContent = `X ${fmt(c[0], 3)}  Y ${fmt(c[1], 3)}`;
+    const u = editor.ucs ? editor.toU(c) : c;
+    $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${fmt(u[0], 3)}  Y ${fmt(u[1], 3)}`;
     $('#stSnap').textContent = snap ? { end: 'Uç nokta', mid: 'Orta nokta', center: 'Merkez', ins: 'Ekleme noktası', node: 'Nokta', int: 'Kesişim', quad: 'Çeyrek' }[snap.k] || '' : '';
   },
   onTool: (name) => {
@@ -691,7 +692,7 @@ function askHatch({ scale }) {
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadJson() { return JSON.stringify(doc.toNative({ panel: panelData, panels: panelProject, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() })); }
+function vcadJson() { return JSON.stringify(doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() })); }
 async function saveVcad() {
   const name = baseName().replace(/_rev$/i, '') + '.vcad';
   const p = await saveBlob(name, vcadJson(), 'application/json', [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]);
@@ -704,6 +705,7 @@ async function openVcad(name, buffer, path = null) {
     if (o.format !== 'voltcad') throw new Error('VoltCAD proje dosyası değil');
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name);
+    editor.setUcs(o.ucs || null);
     if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
@@ -1310,7 +1312,7 @@ function panelDialog() {
       h('button', { class: 'btn', type: 'button', title: 'Projedeki tüm panoların besleme ağacı', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'riser'; editor.run('panelplace'); } }, 'Kolon şeması'),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'sld'; editor.run('panelplace'); } }, 'Tek hat + cetveli çizime yerleştir'));
     f.append(h('h2', {}, 'Pano hesap cetveli ve tek hat şeması'), projBar, head, h('div', { style: 'overflow:auto;max-height:52vh' }, table), sumBox,
-      h('p', { class: 'note' }, 'I = P/(√3·U·cosφ) (3F) veya P/(U·cosφ) (1F). Koruma "oto": I değerinden büyük ilk standart anma akımı (In ≥ Ib). Iz′: IEC 60364-5-52 Tablo B.52.4 (PVC: NYM, NYY, H05/H07) / B.52.5 (XLPE: N2X…), bakır, 1F 2 / 3F 3 yüklü iletken; × kθ (B.52.14, hava) × kg (B.52.17). Toprak altı (D), alüminyum ve üretici tablosu için "Iz elle" sütununa düzeltilmiş değer girilir (tablo yerine kullanılır). Otomatik kesme (TN, IEC 60364-4-41): Zs = Ze + 1,2·2L/(k·S) (PE = faz kesiti, ~70 °C), Ia = 5/10/20·In (B/C/D). Seçicilik ve kısa devre kesme kapasitesi kontrol edilmez. Çok panolu projede tali pano talebi (kendi ks'si uygulanmış) üst panoya 3F çıkış olarak eklenir ve üst panonun ks'si bu toplamın üzerine yeniden uygulanır — eşzamanlılık yalnız bir kez uygulanacaksa üst pano ks=1 girilmelidir; Σ%e = üst pano Σ%e + besleme %e + devre %e. Veriler bu tarayıcıda ve .vcad dosyasında saklanır.'),
+      h('p', { class: 'note' }, 'I = P/(√3·U·cosφ) (3F) veya P/(U·cosφ) (1F). Koruma "oto": I değerinden büyük ilk standart anma akımı (In ≥ Ib). Iz′: IEC 60364-5-52 Tablo B.52.4 (PVC: NYM, NYY, H05/H07) / B.52.5 (XLPE: N2X…), bakır, 1F 2 / 3F 3 yüklü iletken; × kθ (B.52.14, hava) × kg (B.52.17). Toprak altı (D), alüminyum ve üretici tablosu için "Iz elle" sütununa düzeltilmiş değer girilir (tablo yerine kullanılır). Otomatik kesme (TN, IEC 60364-4-41): Zs = Ze + 1,2·2L/(k·S) (PE = faz kesiti, ~70 °C), Ia = 5/10/20·In (B/C/D). Kesme kapasitesi: Ik3 ≤ Icn. Seçicilik kontrol edilmez. Tali panoda Ze boşsa üst panodan türetilir. Çok panolu projede tali pano talebi (kendi ks’si uygulanmış) üst panoya 3F çıkış olarak eklenir ve üst panonun ks’si bu toplamın üzerine yeniden uygulanır — eşzamanlılık yalnız bir kez uygulanacaksa üst pano ks=1 girilmelidir; Σ%e = üst pano Σ%e + besleme %e + devre %e. Veriler bu tarayıcıda ve .vcad dosyasında saklanır.'),
       actions);
     rows(); refresh();
   }).then(() => dlg.classList.remove('wide'));

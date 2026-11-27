@@ -335,6 +335,20 @@ export class Renderer {
     if ((x1 - x0) / step > 400) return;
     ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'; ctx.lineWidth = 1;
     ctx.beginPath();
+    const u = this.ucs;
+    if (u && Math.abs(Math.sin(u.a)) > 1e-9) {
+      // UCS'ye hizalı ızgara: görünüm köşelerinin UCS karşılıklarından aralık
+      const ca = Math.cos(u.a), sa = Math.sin(u.a);
+      const toU = (x, y) => [(x - u.o[0]) * ca + (y - u.o[1]) * sa, -(x - u.o[0]) * sa + (y - u.o[1]) * ca];
+      const toS = (a, b) => { const x = u.o[0] + a * ca - b * sa, y = u.o[1] + a * sa + b * ca; return [(x - cx) * s + W / 2, H / 2 - (y - cy) * s]; };
+      const cs = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => toU(x, y));
+      const ua0 = Math.floor(Math.min(...cs.map((c) => c[0])) / step) * step, ua1 = Math.max(...cs.map((c) => c[0]));
+      const ub0 = Math.floor(Math.min(...cs.map((c) => c[1])) / step) * step, ub1 = Math.max(...cs.map((c) => c[1]));
+      if ((ua1 - ua0) / step > 600 || (ub1 - ub0) / step > 600) { ctx.restore(); return; }
+      for (let a = ua0; a <= ua1; a += step) { const p = toS(a, ub0), q = toS(a, ub1); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+      for (let b = ub0; b <= ub1; b += step) { const p = toS(ua0, b), q = toS(ua1, b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+      ctx.stroke(); ctx.restore(); return;
+    }
     for (let x = x0; x <= x1; x += step) { const sx = Math.round((x - cx) * s + W / 2) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
     for (let y = y0; y <= y1; y += step) { const sy = Math.round(H / 2 - (y - cy) * s) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
     ctx.stroke(); ctx.restore();
