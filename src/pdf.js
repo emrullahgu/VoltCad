@@ -55,17 +55,17 @@ const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
 export async function plotPdf(doc, o) {
   let [PW, PH] = PAPERS[o.paper] || PAPERS.A3;
   if (!o.landscape) [PW, PH] = [PH, PW];
-  const margin = 10, titleH = o.title ? 18 : 0;
+  const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;
   const ax0 = margin, ay0 = margin + titleH, ax1 = PW - margin, ay1 = PH - margin; // çizim alanı (mm, alt-sol orijin)
   const [x0, y0, x1, y1] = o.window;
   const w = Math.max(1e-9, x1 - x0), h = Math.max(1e-9, y1 - y0);
   const unitMm = unitToMeter(doc.units) * 1000;
-  let k; // kâğıt mm / çizim birimi
+  let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
-  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * 0.96; // %4 kenar payı
+  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (o.layout ? 1 : 0.96); // %4 kenar payı
   const scaleText = o.scaleN ? `1:${o.scaleN}` : `~1:${Math.round(unitMm / k)}`;
   const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
-  const X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
+  let X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
 
   const ops = [];
   ops.push('1 J 1 j');
@@ -79,7 +79,7 @@ export async function plotPdf(doc, o) {
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
   const setDash = (arr) => { const s = arr ? `[${arr.map(n).join(' ')}] 0 d` : '[] 0 d'; if (s !== curDash) { ops.push(s); curDash = s; } };
-  const inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
+  let inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
 
   const LWT = (p) => {
     if (!o.useLw) return o.lineMm;
@@ -102,11 +102,12 @@ export async function plotPdf(doc, o) {
     return arr.map((a) => a.v);
   };
 
-  for (const id of doc.order) {
-    const it = doc.items.get(id);
+  const drawDoc = (D) => {
+  for (const id of D.order) {
+    const it = D.items.get(id);
     if (!it?.bbox || !inWin(it.bbox)) continue;
     for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite) continue;
+      if (!D.primVisible(p) || p.infinite) continue;
       const col = colorOf(p);
       if (p.t === 'pl') {
         setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p));
@@ -148,10 +149,33 @@ export async function plotPdf(doc, o) {
       }
     }
   }
+  };
+  drawDoc(doc);
+  // pafta (layout): model pencereleri kırpılarak ölçekli çizilir
+  for (const vp of o.layout?.viewports || []) {
+    const vs = vp.height / vp.viewHeight;
+    if (!(vs > 0)) continue;
+    const save = { X, Y, k, inWin };
+    const k0 = save.k;
+    const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
+    const c = vp.viewportCenter, dc = vp.displayCenter;
+    X = (mx) => Xp(c.x + (mx - dc.x) * vs); Y = (my) => Yp(c.y + (my - dc.y) * vs);
+    k = save.k * vs;
+    const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
+    const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
+    inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
+    const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
+    ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
+    curStroke = ''; curFill = ''; curW = -1; curDash = '';
+    drawDoc(o.layout.modelDoc);
+    ops.push('Q');
+    curStroke = ''; curFill = ''; curW = -1; curDash = '';
+    ({ X, Y, k, inWin } = save);
+  }
   ops.push('Q');
   // çerçeve + antet
   ops.push('0 0 0 RG 0 0 0 rg [] 0 d');
-  ops.push(`${n(0.5 * PT)} w ${n(margin * PT)} ${n(margin * PT)} ${n((PW - 2 * margin) * PT)} ${n((PH - 2 * margin) * PT)} re S`);
+  if (!o.noFrame) ops.push(`${n(0.5 * PT)} w ${n(margin * PT)} ${n(margin * PT)} ${n((PW - 2 * margin) * PT)} ${n((PH - 2 * margin) * PT)} re S`);
   if (o.title) {
     const t = o.title;
     ops.push(`${n(0.35 * PT)} w ${n(margin * PT)} ${n((margin + titleH) * PT)} m ${n((PW - margin) * PT)} ${n((margin + titleH) * PT)} l S`);

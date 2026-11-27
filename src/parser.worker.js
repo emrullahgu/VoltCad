@@ -25,8 +25,9 @@ self.onmessage = async (ev) => {
       layers: db.tables.LAYER.entries,
       ltypes: db.tables.LTYPE.entries,
       blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
-        name: b.name, basePoint: b.basePoint, entities: b.entities || [],
+        name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle,
       })),
+      layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })),
       entities: db.entities,
       version,
     };

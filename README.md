@@ -16,7 +16,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Seçim | Tık, pencere (sol→sağ), kesişen (sağ→sol), Shift ile ekle/çıkar, tutamaçla düzenleme |
 | Çizim | Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı, doğrusal/hizalı ölçü |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
-| Düzenleme | Taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
+| Düzenleme | STRETCH, BREAK, JOIN, OVERKILL (çift/sıfır nesneler), PURGE (kullanılmayan katman/blok); taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
 | **AutoLISP** | Korumalı alanda çalışan yorumlayıcı: `defun c:` komutları komut satırından çağrılır; `command`, `entget/entmod/entmake/entdel/entlast/entnext`, `ssget` ("X", "W", "C", "I", "L", "P" + grup kodu filtreleri), `getpoint/getreal/getint/getstring/getkword/getdist/getangle/entsel` + `initget`, `getvar/setvar`, `tblsearch`, `wcmatch`, liste/dize/matematik fonksiyonları, `vl-sort`, `vl-remove-if`, `vl-string-*`, `vl-catch-all-apply`. Komut satırında `(ifade)` ve `!değişken`. LISP kütüphanesi (açılışta otomatik yükleme), konsol, örnek elektrik araçları (KABLOBOY, NUMARALA, BLOKSAY, GUCTOPLA, KATMANA). Dosya/ağ/sistem erişimi yoktur → `acad.lsp` türü LISP virüsleri çalışamaz |
 | Script (.scr) | AutoCAD betik sözdizimi (boşluk/satır sonu = Enter, satır içi LISP): LINE, PLINE, RECTANG, POLYGON, CIRCLE, ARC, POINT, TEXT (J/yaslama), ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, EXPLODE, CHPROP, -LAYER (M/S/N/C/LT/ON/OFF/F/T/LO/U), -INSERT, DIMLINEAR/DIMALIGNED, ZOOM, UNDO/U/REDO, OSNAP, ORTHO, QSAVE ve LISP `c:` komutları |
 | İçe aktarma | DWG, DXF, **PDF (vektörel → LINE/LWPOLYLINE/SOLID tarama/TEXT; sayfa ve 1:N ölçek)**, **CSV/TXT koordinat** (No;X;Y;Z;Açıklama, ondalık virgül, jeodezik Y-X sırası), LSP, SCR — sürükle-bırak dahil |
@@ -27,8 +27,12 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Ölçüm | Mesafe (ΔX, ΔY, açı), alan/çevre (nokta ile veya seçili kapalı polyline/daire), m² dönüşümü |
 | Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; ORTHO (F8), ızgara (F7), OSNAP (F3) |
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
-| Komut satırı | AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
+| Komut satırı | ↑/↓ kalıcı komut geçmişi, yazarken öneri listesi (Tab/Enter); AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
 | Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama |
+| Paftalar (Layout) | DWG/DXF paftaları sekmelerle gösterilir: kâğıt alanı nesneleri (antet, çerçeve) + ölçekli ve kırpılmış model pencereleri; paftadan 1:1 vektörel PDF (antetin kendisiyle). Paftada düzenleme kapalı, ölçme açık |
+| Altlık | PNG/JPG/WEBP ve taranmış PDF sayfası altlık resmi (1:N ile gerçek ölçek veya iki nokta), saydamlık, çerçeve, çizim sırası |
+| Proje biçimi | **.vcad**: resimler, VoltCAD ölçüleri, paftalar ve pano verisi dahil kayıpsız; otomatik kurtarma bu biçimle |
+| Aydınlatma | AYD: odaya tıkla → lümen yöntemi (N = E·A/(Φ·UF·MF)), oda indeksi, Ē, W/m², W/m²/100 lx, en az armatürlü ızgara yerleşimi (aralık oranı ≤ 1,67), sonuç notu |
 | Kayıt | **DXF 2004 (AC1018, varsayılan)**: LWPOLYLINE, MTEXT, HATCH, SPLINE, ELLIPSE, bloklar ve öznitelikler, çizgi tipi/kalınlığı, gerçek renk korunur; bağımsız denetleyiciyle (ezdxf audit) 0 hata. Ölçü/MLEADER/TABLE çizgi+yazıya dönüştürülür. İsteğe bağlı DXF R12 |
 | Pano / tek hat | Devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
 | Çıktı (eski) | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
@@ -88,6 +92,7 @@ src/lisp.js            AutoLISP yorumlayıcısı (okuyucu, değerlendirici, yerl
 src/cmdengine.js       (command ...) ve .scr için komut motoru
 src/pdfimport.js       PDF ve koordinat içe aktarma (pdf.js)
 src/lisp-samples.js    Örnek elektrik LISP araçları
+src/lighting.js        Aydınlatma (lümen yöntemi) ve ızgara yerleşimi
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
 electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC)

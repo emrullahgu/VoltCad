@@ -42,7 +42,32 @@ export class Renderer {
   toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + this.W / 2, this.H / 2 - (y - v.cy) * v.s]; }
   toWorld(sx, sy) { const v = this.view; return [(sx - this.W / 2) / v.s + v.cx, (this.H / 2 - sy) / v.s + v.cy]; }
 
+  /** Pafta görünümü: kâğıt, kâğıt alanı nesneleri ve kırpılmış ölçekli model pencereleri */
+  drawLayout(ctx, W, H, v, opts = {}) {
+    const L = this.layout;
+    const dark = opts.darkBg ?? this.darkBg;
+    ctx.fillStyle = dark ? '#121418' : '#d9dde3'; ctx.fillRect(0, 0, W, H);
+    const X = (x) => (x - v.cx) * v.s + W / 2, Y = (y) => H / 2 - (y - v.cy) * v.s;
+    const [lx0, ly0, lx1, ly1] = L.limits;
+    ctx.fillStyle = dark ? '#1b1f24' : '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
+    ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
+    ctx.shadowBlur = 0;
+    for (const vp of L.viewports) {
+      const vs = vp.height / vp.viewHeight;
+      const c = vp.viewportCenter, dc = vp.displayCenter;
+      const mv = { cx: dc.x - (c.x - v.cx) / vs, cy: dc.y - (c.y - v.cy) / vs, s: vs * v.s };
+      const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
+      ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
+      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark });
+      ctx.restore();
+      ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
+    }
+    this.drawTo(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, noSelection: true, darkBg: dark });
+  }
+
   zoomExtents() {
+    if (this.layout) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
     const ext = this.doc.extents();
     if (!ext) { this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; }
     this.zoomBox(ext);
@@ -129,8 +154,8 @@ export class Renderer {
     const [vx0, vy1] = [(0 - W / 2) / s + cx, (H / 2) / s + cy];
     const [vx1, vy0] = [(W / 2) / s + cx, (H / 2 - H) / s + cy];
     const dark = opts.darkBg ?? this.darkBg;
-    ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff');
-    ctx.fillRect(0, 0, W, H);
+    const doc = opts.doc || this.doc;
+    if (!opts.noClear) { ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff'); ctx.fillRect(0, 0, W, H); }
     if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
 
     const strokes = new Map();
@@ -158,8 +183,8 @@ export class Renderer {
       if (p.closed) path.closePath();
     };
 
-    for (const id of this.doc.order) {
-      const it = this.doc.items.get(id);
+    for (const id of doc.order) {
+      const it = doc.items.get(id);
       if (!it || !it.bbox) continue;
       const b = it.bbox;
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
@@ -332,7 +357,8 @@ export class Renderer {
         if (this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) { this.cache.width = this.canvas.width; this.cache.height = this.canvas.height; }
         const cctx = this.cache.getContext('2d');
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        this.drawTo(cctx, W, H, v);
+        if (this.layout) this.drawLayout(cctx, W, H, v);
+        else this.drawTo(cctx, W, H, v);
         this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };
         this._full = false;
         this.lastFullMs = performance.now() - t0;

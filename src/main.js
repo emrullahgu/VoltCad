@@ -764,6 +764,42 @@ app.lightDialog = (ring) => {
   });
 };
 
+// ---------- Paftalar (layout) ----------
+const layoutBar = h('div', { class: 'layout-tabs hidden', id: 'layoutTabs' });
+$('#canvasWrap').append(layoutBar);
+app.inLayout = false;
+function layoutLimits(L, pd) {
+  let b = pd.extents(false);
+  const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
+  for (const vp of L.viewports) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  if (L.min && L.max && L.max.x > L.min.x && L.max.y > L.min.y) {
+    const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
+    // sınırlar içeriği kapsıyorsa kâğıt olarak sınırları kullan
+    if (!b || (lim[0] <= b[0] + 1e-6 && lim[1] <= b[1] + 1e-6 && lim[2] >= b[2] - 1e-6 && lim[3] >= b[3] - 1e-6)) return lim;
+  }
+  return b || [0, 0, 420, 297];
+}
+function setLayout(i) {
+  if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
+  else {
+    const L = doc.layouts[i];
+    const pd = doc.paperDoc(L);
+    app.inLayout = true; app.layoutIndex = i;
+    renderer.layout = { name: L.name, paperDoc: pd, viewports: L.viewports, limits: layoutLimits(L, pd) };
+    editor.cancel(true); editor.sel.clear();
+  }
+  renderLayoutTabs();
+  renderer.zoomExtents();
+  app.prompt(app.inLayout ? `Pafta: ${doc.layouts[i].name} — ${doc.layouts[i].viewports.length} pencere (düzenleme kapalı, ölçme ve PDF açık)` : 'Komut:');
+}
+function renderLayoutTabs() {
+  const ls = doc.layouts || [];
+  layoutBar.classList.toggle('hidden', !ls.length);
+  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout ? ' active' : ''), onclick: () => setLayout(-1) }, 'Model'),
+    ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere, ${L.entities.length} nesne`, onclick: () => setLayout(i) }, L.name)));
+}
+doc.on((k) => { if (k === 'load') { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
+
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
 function plotDialog() {
@@ -775,7 +811,9 @@ function plotDialog() {
     const orient = h('select', {}, h('option', { value: '1', selected: st.landscape }, 'Yatay'), h('option', { value: '0', selected: !st.landscape }, 'Dikey'));
     const scales = ['fit', 1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000];
     const scale = h('select', {}, ...scales.map((s) => h('option', { value: String(s), selected: String(st.scale) === String(s) }, s === 'fit' ? 'Kâğıda sığdır' : `1:${s}`)));
-    const area = h('select', {}, h('option', { value: 'extents', selected: st.area === 'extents' }, 'Tüm çizim'), h('option', { value: 'view', selected: st.area === 'view' }, 'Mevcut görünüm'),
+    if (app.inLayout) { st.area = 'layout'; st.scale = 1; }
+    else if (st.area === 'layout') st.area = 'extents';
+    const area = h('select', {}, ...(app.inLayout ? [h('option', { value: 'layout', selected: true }, `Pafta: ${renderer.layout.name}`)] : []), h('option', { value: 'extents', selected: st.area === 'extents' }, 'Tüm çizim'), h('option', { value: 'view', selected: st.area === 'view' }, 'Mevcut görünüm'),
       h('option', { value: 'window', selected: st.area === 'window' }, st.window ? 'Seçilen pencere ✓' : 'Pencere seç…'));
     const mono = h('input', { type: 'checkbox', checked: st.mono });
     const uselw = h('input', { type: 'checkbox', checked: st.useLw });
@@ -783,7 +821,7 @@ function plotDialog() {
     const proj = h('input', { value: st.project, placeholder: 'Proje adı' }), drw = h('input', { value: st.drawing }), auth = h('input', { value: st.author, placeholder: 'Çizen / kontrol' });
     const info = h('p', { class: 'muted' });
     const read = () => { Object.assign(st, { paper: paper.value, landscape: orient.value === '1', scale: scale.value === 'fit' ? 'fit' : +scale.value, area: area.value, mono: mono.checked, useLw: uselw.checked, lineMm: +lw.value || 0.18, project: proj.value, drawing: drw.value, author: auth.value }); };
-    const winOf = () => st.area === 'view' ? renderer.viewRect() : st.area === 'window' && st.window ? st.window : doc.extents();
+    const winOf = () => st.area === 'layout' && renderer.layout ? renderer.layout.limits : st.area === 'view' ? renderer.viewRect() : st.area === 'window' && st.window ? st.window : doc.extents();
     const upd = () => {
       read();
       const win = winOf();
@@ -806,8 +844,9 @@ function plotDialog() {
       resolve(true); close(); // modal açıkken indirme bağlantısı devre dışı kalır
       busy(true, 'PDF oluşturuluyor…');
       try {
-        const { bytes, scaleText } = await plotPdf(doc, { window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
-          title: { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString('tr-TR') } });
+        const lay = st.area === 'layout' && renderer.layout;
+        const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
+          title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString('tr-TR') } });
         const name = `${st.drawing || baseName()}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : '1-' + st.scale}.pdf`;
         await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
         toast(`PDF hazır: ${st.paper} ${scaleText}`);

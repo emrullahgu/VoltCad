@@ -56,3 +56,23 @@ test('gerilim düşümü: klasik formül ile karşılaştırma', () => {
   assert.ok(Math.abs(r1.pct - (200 * 2000 * 30) / (56 * 2.5 * 230 * 230)) < 1e-9);
   assert.equal(minSection({ phase: 3, U: 400, P: 10, cosphi: 0.9, L: 50, mat: 'Cu', x: 0 }, 1.5), 4);
 });
+
+test('PDF: pafta (layout) 1:1 ve 1:50 model penceresi', async () => {
+  const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
+  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const buf = fs.readFileSync('samples/layout_test.dxf');
+  const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
+  const db = lib.convert(ptr);
+  const doc = new CadDocument();
+  doc.load({ header: db.header, layers: db.tables.LAYER.entries, blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({ name: b.name, basePoint: b.basePoint, entities: b.entities, handle: b.handle })), entities: db.entities, layouts: db.objects.LAYOUT.map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })) }, 'x');
+  assert.equal(doc.items.size, 4);
+  assert.equal(doc.layouts.length, 1);
+  const L = doc.layouts[0];
+  assert.equal(L.viewports.length, 2);
+  const { bytes } = await plotPdf(doc.paperDoc(L), { layout: { viewports: L.viewports, modelDoc: doc }, window: [0, 0, 420, 297], paper: 'A3', landscape: true, scaleN: 1, margin: 0, noFrame: true, mono: true, lineMm: 0.2, useLw: false, title: null });
+  fs.writeFileSync('/tmp/pafta-test.pdf', bytes);
+  // 1:50 pencerede 10 m duvar -> 200 mm = 566.93 pt; pencere merkezi (215,165) mm, görünüm merkezi (5000,3000)
+  // duvar sol alt köşesi: x = 215 + (0-5000)*0.02 = 115 mm -> 325.984 pt ; y = 165 + (0-3000)*0.02 = 105 mm -> 297.638 pt
+  const raw = await import('node:zlib').then((z) => { const s = Buffer.from(bytes).toString('latin1'); const a = s.indexOf('stream\n') + 7, b = s.indexOf('\nendstream'); return z.inflateSync(Buffer.from(s.slice(a, b), 'latin1')).toString('latin1'); });
+  assert.ok(raw.includes('325.984 297.638 m'), 'duvar köşesi 1:50 ölçekte beklenen konumda olmalı');
+});

@@ -50,6 +50,7 @@ export class CadDocument {
     this.layers = new Map(); // name -> {name,color,off,frozen,locked}
     this.blocks = new Map(); // name -> {name,basePoint,entities}
     this.items = new Map();  // id -> {id,e,prims,bbox}
+    this.layouts = [];       // [{name, tab, min, max, entities, viewports}]
     this.order = [];
     this.undoStack = [];
     this.redoStack = [];
@@ -93,13 +94,38 @@ export class CadDocument {
     for (const b of db.blocks || []) this.blocks.set(b.name, b);
     // Izgara hücre boyu: kaba sınırlardan
     this.grid = new SpatialGrid(1000);
+    // model / kâğıt alanı ayrımı
+    const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;
+    const lays = new Map();
+    for (const l of db.layouts || []) if (l.br && l.br !== ms) lays.set(l.br, { name: l.name, tab: l.tab ?? 0, min: l.min, max: l.max, entities: [], viewports: [] });
+    this.layouts = [];
     for (const e of db.entities || []) {
-      if (e.isInPaperSpace) continue;
+      const own = e.ownerBlockRecordSoftId;
+      const L = own && lays.get(own);
+      if (L || e.isInPaperSpace) {
+        const tgt = L || [...lays.values()][0];
+        if (!tgt) continue;
+        if (e.type === 'VIEWPORT') { if (e.viewportId !== 1 && e.status !== 0 && e.viewHeight > 0 && e.height > 0) tgt.viewports.push(e); }
+        else tgt.entities.push(e);
+        continue;
+      }
       if (e.type === 'VIEWPORT') continue;
       this._insert(e);
     }
+    this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
     this.reindex();
     this.emit('load');
+  }
+
+  /** Pafta (layout) için kâğıt alanı dokümanı (katman/blok/çizgi tipi paylaşılır) */
+  paperDoc(layout) {
+    if (layout._doc) return layout._doc;
+    const pd = new CadDocument();
+    pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
+    for (const e of layout.entities) pd._insert(e);
+    pd.reindex();
+    layout._doc = pd;
+    return pd;
   }
 
   /** VoltCAD yerel proje biçiminden yükle (.vcad) */
@@ -113,6 +139,7 @@ export class CadDocument {
     for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
     for (const b of o.blocks || []) this.blocks.set(b.name, b);
     for (const e of o.entities || []) this._insert(e);
+    this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     this.reindex();
     this.emit('load');
   }
@@ -121,7 +148,8 @@ export class CadDocument {
     return {
       format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
       layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })),
-      blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean), ...extra,
+      blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
+      layouts: (this.layouts || []).map(({ _doc, ...l }) => l), ...extra,
     };
   }
 

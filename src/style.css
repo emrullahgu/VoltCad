@@ -187,3 +187,7 @@ body.light .canvas-wrap { background: #fff; }
 .ac-item b { font-family: ui-monospace, Consolas, monospace; color: var(--accent2); }
 .ac-item span { color: var(--muted); }
 .ac-item.sel, .ac-item:hover { background: var(--bg3); }
+.layout-tabs { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 2px; background: rgba(20,23,28,.9); border: 1px solid var(--line); border-radius: 8px; padding: 3px; z-index: 5; max-width: calc(100% - 16px); overflow-x: auto; }
+.ltab { background: none; border: 0; padding: 4px 10px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ltab.active { background: #1f3d6e; color: #fff; }
+.ltab:hover { color: var(--fg); }

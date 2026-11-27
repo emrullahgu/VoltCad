@@ -130,6 +130,7 @@ export class Editor {
       this.r.request();
       return;
     }
+    if (this.app.inLayout) { this.drag = { kind: 'pan', last: [sx, sy] }; return; }
     // seçim modu: tutamaç?
     const g = this.gripAt(sx, sy);
     if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy] }; return; }
@@ -160,7 +161,7 @@ export class Editor {
     }
     this.updateCursor(sx, sy);
     if (d?.kind === 'select') d.cur = [sx, sy];
-    if (!this.tool && !d) {
+    if (!this.tool && !d && !this.app.inLayout) {
       const id = this.hitTest(this.cursor[0], this.cursor[1], this.tol(6));
       this.r.hover = id;
     } else this.r.hover = null;
@@ -210,7 +211,7 @@ export class Editor {
     this.cursorScreen = [sx, sy];
     let [x, y] = this.r.toWorld(sx, sy);
     this.snap = null;
-    if (this.osnap && (this.tool || this.drag?.kind === 'grip')) {
+    if (this.osnap && !this.app.inLayout && (this.tool || this.drag?.kind === 'grip')) {
       const s = this.findSnap(x, y, this.tol(10));
       if (s) { this.snap = s; x = s.x; y = s.y; }
     }
@@ -420,6 +421,10 @@ export class Editor {
     const name = COMMANDS[cmdRaw.toUpperCase()] || cmdRaw;
     const app = this.app;
     this.cancel(true);
+    if (app.inLayout && !['zoomext', 'dist', 'plot', 'pan', 'cancel', 'image', 'panel', 'light'].includes(name)) {
+      app.message('Pafta görünümünde çizim düzenlenemez — Model sekmesine geçin (ölçme ve yazdırma kullanılabilir)', true);
+      return;
+    }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join'];
     if (needsSel.includes(name) && this.sel.size === 0) {
       this.pendingCommand = name;
