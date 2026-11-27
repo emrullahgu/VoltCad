@@ -8,7 +8,7 @@ export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160
 
 export function newPanel() {
   return {
-    name: 'TP-1', U: 400, U1: 230, ks: 0.7, x: 0.08, limit: 3, method: 'C', ambient: 30, group: 1, groupMode: 'bunch', Ze: '',
+    name: 'TP-1', U: 400, U1: 230, ks: 0.7, x: 0.08, limit: 3, method: 'C', ambient: 30, group: 1, groupMode: 'bunch', Ze: '', Ik3: '', Icn: 6,
     feeder: { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' },
     circuits: [
       { no: '1', desc: 'Aydınlatma', phase: 'L1', P: 0.8, cos: 0.95, L: 25, cable: 'NYM 3x1,5', S: 1.5, curve: 'B', In: 0, rcd: false },
@@ -188,7 +188,7 @@ export function panelCsv(pn) {
   rows.push([]);
   rows.push(['Kurulu güç (kW)', f(res.Pk)], ['Eşzamanlılık', f(pn.ks)], ['Talep gücü (kW)', f(res.Pt)], ['Talep akımı (A)', f(res.It, 1)], ['Ana şalter (A)', res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], ['Dengesizlik (%)', f(res.unbalance, 1)],
-    ['Döşeme / ortam / gruplama', `${pn.method || 'C'} / ${pn.ambient ?? 30} °C / ${pn.group || 1} devre`], ['Ze (Ω)', pn.Ze === '' || pn.Ze == null ? 'girilmedi' : f(pn.Ze, 3)],
+    ['Döşeme / ortam / gruplama', `${pn.method || 'C'} / ${pn.ambient ?? 30} °C / ${pn.group || 1} devre`], ['Ik3 panoda / Icn (kA)', `${pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', pn.Ze === '' || pn.Ze == null ? 'girilmedi' : f(pn.Ze, 3)],
     ['Iz kaynağı', 'IEC 60364-5-52 Tablo B.52.4 (PVC) / B.52.5 (XLPE), Cu; kθ B.52.14, kg B.52.17']);
   return '﻿' + [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
