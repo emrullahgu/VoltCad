@@ -189,6 +189,8 @@ export class Renderer {
           const px = p.h * s;
           if (px < 1.2) continue;
           texts.push({ p, col, px, isSel });
+        } else if (p.t === 'img') {
+          this.drawImage(ctx, p, X, Y, s, opts);
         }
       }
     }
@@ -233,6 +235,22 @@ export class Renderer {
       ctx.stroke(selPath);
       ctx.restore();
     }
+  }
+
+  /** Altlık resim (dataURL); yüklenince yeniden çizim istenir */
+  drawImage(ctx, p, X, Y, s, opts) {
+    this.imgCache ??= new Map();
+    let img = this.imgCache.get(p.src);
+    if (!img) { img = new Image(); img.onload = () => this.request(); img.src = p.src; this.imgCache.set(p.src, img); }
+    if (!img.complete || !img.naturalWidth) return;
+    const { o, u, v, W, H } = p;
+    const ox = X(o[0] + v[0] * H), oy = Y(o[1] + v[1] * H); // sol-üst köşe
+    ctx.save();
+    ctx.globalAlpha = opts.imageAlpha ?? p.alpha;
+    ctx.transform(u[0] * s * (W / img.naturalWidth), -u[1] * s * (W / img.naturalWidth), -v[0] * s * (H / img.naturalHeight), v[1] * s * (H / img.naturalHeight), ox, oy);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
   }
 
   drawFill(ctx, p, col, X, Y, s, dark) {

@@ -102,6 +102,38 @@ export class CadDocument {
     this.emit('load');
   }
 
+  /** VoltCAD yerel proje biçiminden yükle (.vcad) */
+  loadNative(o, name) {
+    this.name = name;
+    this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
+    this.undoStack = []; this.redoStack = []; this.dirty = false;
+    this.units = o.units ?? 4; this.ltscale = o.ltscale || 1; this.header = o.header || {};
+    for (const L of o.layers || []) this.layers.set(L.name, { off: false, frozen: false, locked: false, ...L });
+    this.addLayer('0', '#ffffff');
+    for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
+    for (const b of o.blocks || []) this.blocks.set(b.name, b);
+    for (const e of o.entities || []) this._insert(e);
+    this.reindex();
+    this.emit('load');
+  }
+
+  toNative(extra = {}) {
+    return {
+      format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
+      layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })),
+      blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean), ...extra,
+    };
+  }
+
+  /** Çizim sırası: seçili nesneleri en alta / en üste al */
+  reorder(ids, where) {
+    const set = new Set(ids);
+    const rest = this.order.filter((id) => !set.has(id)), sel = this.order.filter((id) => set.has(id));
+    this.order = where === 'back' ? [...sel, ...rest] : [...rest, ...sel];
+    this.dirty = true;
+    this.emit('change');
+  }
+
   _ensureLayer(name) { if (name && !this.layers.has(name)) this.addLayer(name, '#ffffff'); }
 
   _insert(e, id = nextId++, index = -1) {

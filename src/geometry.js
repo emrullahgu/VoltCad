@@ -444,6 +444,12 @@ export function tess(e, ctx, out) {
       const o = e.position || e.insertionPoint, u = e.uPixel || e.uVector, v = e.vPixel || e.vVector, s = e.imageSize;
       if (o && u && v && s) {
         const W = s.x, H = s.y;
+        if (e._src) {
+          // altlık resim: dünya koordinatında piksel eksenleri (m ile dönüştürülmüş)
+          const oo = apply(m, o.x, o.y), uu = [m[0] * u.x + m[2] * u.y, m[1] * u.x + m[3] * u.y], vv = [m[0] * v.x + m[2] * v.y, m[1] * v.x + m[3] * v.y];
+          out.push({ t: 'img', src: e._src, o: oo, u: uu, v: vv, W, H, alpha: e._opacity ?? 0.6, layer, color });
+          if (e._frame === false) break;
+        }
         pl([o.x, o.y, o.x + u.x * W, o.y + u.y * W, o.x + u.x * W + v.x * H, o.y + u.y * W + v.y * H, o.x + v.x * H, o.y + v.y * H], true);
       }
       break;
@@ -513,6 +519,7 @@ export function primsBBox(prims) {
     if (p.infinite) continue;
     if (p.t === 'pl') for (let i = 0; i < p.pts.length; i += 2) add(p.pts[i], p.pts[i + 1]);
     else if (p.t === 'fill') for (const r of p.rings) for (let i = 0; i < r.length; i += 2) add(r[i], r[i + 1]);
+    else if (p.t === 'img') { const { o, u, v, W, H } = p; add(o[0], o[1]); add(o[0] + u[0] * W, o[1] + u[1] * W); add(o[0] + v[0] * H, o[1] + v[1] * H); add(o[0] + u[0] * W + v[0] * H, o[1] + u[1] * W + v[1] * H); }
     else if (p.t === 'text') {
       const w = textWidth(p.str, p.h) * (p.wf || 1);
       const c = Math.cos(p.rot), s = Math.sin(p.rot);

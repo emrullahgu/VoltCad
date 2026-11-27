@@ -42,6 +42,9 @@ export const COMMANDS = {
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
   PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel',
+  IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
+  AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
+  DR: 'draworder', DRAWORDER: 'draworder',
   U: 'undo', UNDO: 'undo', REDO: 'redo',
   ESC: 'cancel',
 };
@@ -310,6 +313,7 @@ export class Editor {
         let d = Infinity;
         if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
         else if (p.t === 'text') d = textHit(p, x, y) ? tol * 0.5 : Infinity;
+        else if (p.t === 'img') { const { o, u, v, W, H } = p; const det = u[0] * v[1] - u[1] * v[0]; if (det) { const dx = x - o[0], dy = y - o[1]; const i = (dx * v[1] - dy * v[0]) / det, j = (u[0] * dy - u[1] * dx) / det; if (i >= 0 && i <= W && j >= 0 && j <= H) d = tol * 0.95; } }
         else if (p.t === 'fill') {
           for (const r of p.rings) d = Math.min(d, distToPolyline(x, y, r, true));
           if (d > tol && p.rings.some((r) => pointInRing(x, y, r))) d = tol * 0.9;
@@ -464,6 +468,9 @@ export class Editor {
       case 'insert': app.showBlocks?.(); return;
       case 'plot': app.plotDialog?.(); return;
       case 'panel': app.panelDialog?.(); return;
+      case 'image': app.imageDialog?.(); return;
+      case 'light': app.lightDialog?.(); return;
+      case 'draworder': app.drawOrder?.('back'); return;
       case 'cancel': return;
       default: break;
     }
@@ -1162,6 +1169,39 @@ const TOOLS = {
       preview(ctx, r) {
         ctx.fillStyle = 'rgba(255,176,32,.18)'; ctx.strokeStyle = '#ffb020';
         for (const rg of rings) { ctx.beginPath(); for (let i = 0; i < rg.length; i += 2) { const [x, y] = r.toScreen(rg[i], rg[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      },
+    };
+    return t;
+  },
+
+  imageplace: (ed) => {
+    const t = {
+      prompt: 'RESİM — Sol alt köşeyi seçin', pts: [],
+      base: () => t.pts[0],
+      img: ed.app.pendingImage,
+      make(p0, widthWorld) {
+        const im = t.img;
+        const k = widthWorld / im.w;
+        return { type: 'IMAGE', ...ed.newEntityProps(), _src: im.src, position: { x: p0[0], y: p0[1], z: 0 }, uPixel: { x: k, y: 0, z: 0 }, vPixel: { x: 0, y: k, z: 0 }, imageSize: { x: im.w, y: im.h }, _opacity: 0.6, _name: im.name };
+      },
+      onPoint(p) {
+        if (!t.pts.length) {
+          t.pts.push(p);
+          if (t.img.pxWorld) { ed.doc.addEntities('Resim ekle', [t.make(p, t.img.pxWorld * t.img.w)]); ed.finishTool(`${t.img.name} gerçek ölçekte eklendi`); return; }
+          ed.setPrompt('RESİM — Sağ kenar noktası (genişlik) veya genişlik değeri yazın');
+          return;
+        }
+        const w = Math.hypot(p[0] - t.pts[0][0], p[1] - t.pts[0][1]);
+        if (w > 0) ed.doc.addEntities('Resim ekle', [t.make(t.pts[0], w)]);
+        ed.finishTool(`${t.img.name} eklendi — ölçek için SC (referans uzunluk) kullanabilirsiniz`);
+      },
+      onValue(s) { const v = +s.replace(',', '.'); if (t.pts.length && v > 0) { ed.doc.addEntities('Resim ekle', [t.make(t.pts[0], v)]); ed.finishTool(`${t.img.name} eklendi`); return true; } return false; },
+      preview(ctx, r, c) {
+        const p0 = t.pts[0] || c;
+        const w = t.pts.length ? Math.hypot(c[0] - p0[0], c[1] - p0[1]) : (t.img.pxWorld ? t.img.pxWorld * t.img.w : 0);
+        if (!w) return;
+        const h = (w * t.img.h) / t.img.w;
+        linePath(ctx, r, [p0, [p0[0] + w, p0[1]], [p0[0] + w, p0[1] + h], [p0[0], p0[1] + h], p0]);
       },
     };
     return t;

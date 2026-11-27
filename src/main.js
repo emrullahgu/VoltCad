@@ -1,6 +1,6 @@
 import { CadDocument } from './document.js';
 import { Renderer } from './renderer.js';
-import { Editor, fmt } from './editor.js';
+import { Editor, fmt, COMMANDS } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
@@ -15,7 +15,7 @@ import { plotPdf, PAPERS } from './pdf.js';
 import { newPanel, computePanel, balancePhases, panelEntities, panelCsv } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
-import { importPdf, importPoints } from './pdfimport.js';
+import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 
@@ -154,12 +154,15 @@ async function importDialog(accept, filters) {
   const f = await pickFile(accept); if (f) await openAny(f.name, await f.arrayBuffer());
 }
 $('#fileGroup').append(btnOpen, menu(btnImport, [
+  { label: 'VoltCAD projesi aç (.vcad)…', run: () => importDialog('.vcad', [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]) },
   { label: 'PDF içe aktar (vektörel → çizgi)…', run: () => importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]) },
+  { label: 'Resim / taranmış PDF altlık…', kbd: 'IMAGE', run: () => imageDialog() },
   { label: 'Koordinat dosyası (CSV / TXT)…', run: () => importDialog('.csv,.txt', [{ name: 'Koordinat', extensions: ['csv', 'txt'] }]) },
   { label: 'LISP yükle (.lsp)…', kbd: 'APPLOAD', run: () => importDialog('.lsp', [{ name: 'AutoLISP', extensions: ['lsp'] }]) },
   { label: 'Script çalıştır (.scr)…', kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: 'AutoCAD script', extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
   { label: 'DXF 2004 olarak kaydet…', kbd: 'Ctrl+Shift+S', run: () => saveDxf(true, '2004') },
+  { label: 'VoltCAD projesi (.vcad) — kayıpsız…', run: () => saveVcad() },
   { label: 'DXF R12 (eski yazılımlar için)…', run: () => saveDxf(true, 'r12') },
   { label: 'SVG (vektörel)', run: exportSvgFile },
   { label: 'PNG — tüm çizim', run: () => exportPng(false) },
@@ -231,9 +234,56 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   }
   editor.input(v);
 });
+// ---- Komut geçmişi ve otomatik tamamlama ----
+const CMD_DESC = {
+  line: 'Çizgi', pline: 'Polyline', rect: 'Dikdörtgen', circle: 'Daire', arc: 'Yay (3 nokta)', text: 'Yazı', cloud: 'Revizyon bulutu', note: 'Revizyon notu',
+  move: 'Taşı', copy: 'Kopyala', rotate: 'Döndür', scale: 'Ölçekle', mirror: 'Aynala', offset: 'Ötele', trim: 'Kırp', extend: 'Uzat', fillet: 'Yuvarla / köşe',
+  explode: 'Parçala', array: 'Dizi', matchprop: 'Özellik eşle', erase: 'Sil', dist: 'Mesafe', area: 'Alan', areapick: 'İç noktadan alan', hatch: 'Tarama',
+  block: 'Blok oluştur', insert: 'Blok ekle', plot: 'Ölçekli PDF', panel: 'Pano cetveli / tek hat', dimlin: 'Doğrusal ölçü', dimal: 'Hizalı ölçü',
+  zoomext: 'Tümünü göster', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
+};
+const EXTRA_CMDS = { APPLOAD: 'LISP yükle', SCRIPT: 'Betik çalıştır', PDFIMPORT: 'PDF içe aktar', LISP: 'LISP konsolu' };
+let cmdHistory = []; try { cmdHistory = JSON.parse(localStorage.getItem('voltcad.history') || '[]'); } catch { /* yok say */ }
+let histIdx = -1;
+const acBox = h('div', { class: 'autocomplete hidden' });
+$('#cmdForm').append(acBox);
+function pushHistory(v) {
+  v = v.trim(); if (!v) return;
+  cmdHistory = [v, ...cmdHistory.filter((x) => x !== v)].slice(0, 100);
+  try { localStorage.setItem('voltcad.history', JSON.stringify(cmdHistory)); } catch { /* yok say */ }
+  histIdx = -1;
+}
+let acItems = [], acSel = 0;
+function updateAutocomplete() {
+  const v = $('#cmdInput').value.trim().toUpperCase();
+  if (!v || editor.tool || /[\s(,@<!]/.test(v) || /^-?[\d.]/.test(v)) { acBox.classList.add('hidden'); acItems = []; return; }
+  const seen = new Map();
+  for (const [alias, name] of Object.entries(COMMANDS)) if (alias.startsWith(v) && CMD_DESC[name]) { if (!seen.has(name) || alias.length < seen.get(name).alias.length) seen.set(name, { alias, desc: CMD_DESC[name] }); }
+  for (const [k, d] of Object.entries(EXTRA_CMDS)) if (k.startsWith(v)) seen.set(k, { alias: k, desc: d });
+  for (const s of lisp.globals.keys()) if (s.name.startsWith('C:' + v)) seen.set(s.name, { alias: s.name.slice(2), desc: 'LISP komutu' });
+  acItems = [...seen.values()].sort((a, b) => a.alias.length - b.alias.length || a.alias.localeCompare(b.alias)).slice(0, 8);
+  acSel = 0;
+  if (!acItems.length) { acBox.classList.add('hidden'); return; }
+  acBox.replaceChildren(...acItems.map((it, i) => h('div', { class: 'ac-item' + (i === acSel ? ' sel' : ''), onmousedown: (e) => { e.preventDefault(); $('#cmdInput').value = it.alias; acBox.classList.add('hidden'); $('#cmdForm').requestSubmit(); } }, h('b', {}, it.alias), h('span', {}, it.desc))));
+  acBox.classList.remove('hidden');
+}
+$('#cmdInput').addEventListener('input', updateAutocomplete);
+$('#cmdInput').addEventListener('blur', () => setTimeout(() => acBox.classList.add('hidden'), 150));
 $('#cmdInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { $('#cmdInput').value = ''; editor.cancel(); $('#cmdInput').blur(); }
+  if (e.key === 'Escape') { $('#cmdInput').value = ''; acBox.classList.add('hidden'); editor.cancel(); $('#cmdInput').blur(); }
   if (e.key === ' ' && !$('#cmdInput').value.trim()) { e.preventDefault(); editor.enter(); }
+  const acOpen = !acBox.classList.contains('hidden') && acItems.length;
+  if (acOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault(); acSel = (acSel + (e.key === 'ArrowDown' ? 1 : acItems.length - 1)) % acItems.length;
+    [...acBox.children].forEach((c, i) => c.classList.toggle('sel', i === acSel)); return;
+  }
+  if (acOpen && e.key === 'Tab') { e.preventDefault(); $('#cmdInput').value = acItems[acSel].alias; acBox.classList.add('hidden'); return; }
+  if (!acOpen && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && cmdHistory.length) {
+    e.preventDefault();
+    histIdx = Math.max(-1, Math.min(cmdHistory.length - 1, histIdx + (e.key === 'ArrowUp' ? 1 : -1)));
+    $('#cmdInput').value = histIdx >= 0 ? cmdHistory[histIdx] : '';
+  }
+  if (e.key === 'Enter') { if (acOpen && $('#cmdInput').value.trim().toUpperCase() !== acItems[acSel].alias && !COMMANDS[$('#cmdInput').value.trim().toUpperCase()]) $('#cmdInput').value = acItems[acSel].alias; acBox.classList.add('hidden'); pushHistory($('#cmdInput').value); }
 });
 
 // ---------- Klavye ----------
@@ -328,6 +378,8 @@ async function openFile(file) { await openAny(file.name, await file.arrayBuffer(
 async function openAny(name, buffer, path = null) {
   const ext = (name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
+  if (ext === 'vcad') return openVcad(name, buffer, path);
+  if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => decodeText(buffer);
   if (ext === 'lsp') return loadLispFile(name, text(), true);
   if (ext === 'scr') return runScript(name, text());
@@ -581,6 +633,81 @@ function askHatch({ scale }) {
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tara')));
   });
 }
+
+// ---------- VoltCAD projesi (.vcad) ----------
+function vcadJson() { return JSON.stringify(doc.toNative({ panel: panelData, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() })); }
+async function saveVcad() {
+  const name = baseName().replace(/_rev$/i, '') + '.vcad';
+  const p = await saveBlob(name, vcadJson(), 'application/json', [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]);
+  if (p) { doc.dirty = false; updateTitle(); toast('Proje kaydedildi: ' + p); }
+}
+async function openVcad(name, buffer, path = null) {
+  if (!(await confirmDiscard())) return;
+  try {
+    const o = JSON.parse(decodeText(buffer));
+    if (o.format !== 'voltcad') throw new Error('VoltCAD proje dosyası değil');
+    editor.cancel(true); editor.sel.clear();
+    doc.loadNative(o, name);
+    if (o.panel) { panelData = o.panel; savePanel(); }
+    app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
+    $('#empty').classList.add('hidden');
+    if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
+    renderLayers(); renderProps(); updateStatus(); updateTitle();
+    toast(`${name} açıldı — ${doc.items.size} nesne`);
+  } catch (err) { toast('Proje açılamadı: ' + err.message, true); }
+}
+
+// ---------- Resim / taranmış PDF altlık ----------
+async function imageDialog() {
+  const accept = '.png,.jpg,.jpeg,.webp,.bmp,.gif,.pdf';
+  if (desktop) { const f = await desktop.openFile([{ name: 'Resim / PDF', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'pdf'] }]); if (f) await attachImage(f.name, f.data, f.name.split('.').pop().toLowerCase()); return; }
+  const f = await pickFile(accept); if (f) await attachImage(f.name, await f.arrayBuffer(), f.name.split('.').pop().toLowerCase());
+}
+async function attachImage(name, buffer, ext) {
+  ensureDrawing();
+  let src, w, hh, pxWorld = null;
+  const unitMm = unitToMeter(doc.units) * 1000;
+  if (ext === 'pdf') {
+    const opt = await openDlg((f, resolve, close) => {
+      const page = h('input', { type: 'number', min: '1', step: '1', value: '1' });
+      const dpi = h('select', {}, ...[100, 150, 200, 300].map((d) => h('option', { value: String(d), selected: d === 150 }, `${d} dpi`)));
+      const sc = h('input', { type: 'number', min: '0', step: 'any', placeholder: 'boş: iki noktayla yerleştir' });
+      f.append(h('h2', {}, 'Taranmış PDF → altlık resim'), h('div', { class: 'row' }, h('label', {}, 'Sayfa', page), h('label', {}, 'Çözünürlük', dpi)),
+        h('label', {}, 'PDF ölçeği 1:N (biliniyorsa gerçek boyutta yerleşir)', sc),
+        h('p', { class: 'muted' }, 'Vektörel PDF için “PDF içe aktar” kullanın (çizgiye dönüştürür). Bu seçenek sayfayı resim olarak altlığa koyar.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ page: +page.value || 1, dpi: +dpi.value, N: +sc.value || 0 }); close(); } }, 'Devam')));
+    });
+    if (!opt) return;
+    busy(true, 'PDF sayfası resme dönüştürülüyor…');
+    try {
+      const pdfjs = await loadPdfjs();
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false }).promise;
+      const page = await pdf.getPage(Math.min(opt.page, pdf.numPages));
+      let scale = opt.dpi / 72;
+      let vp = page.getViewport({ scale });
+      const maxPx = 9000;
+      if (Math.max(vp.width, vp.height) > maxPx) { scale *= maxPx / Math.max(vp.width, vp.height); vp = page.getViewport({ scale }); }
+      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: cx, viewport: vp, canvas: c }).promise;
+      src = c.toDataURL('image/jpeg', 0.85); w = c.width; hh = c.height;
+      if (opt.N) pxWorld = ((25.4 / 72) / scale * opt.N) / unitMm; // 1 piksel = 1/scale punto
+    } catch (err) { toast('PDF resme dönüştürülemedi: ' + err.message, true); return; } finally { busy(false); }
+  } else {
+    const blob = new Blob([buffer], { type: ext === 'jpg' ? 'image/jpeg' : 'image/' + ext });
+    src = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+    w = img.naturalWidth; hh = img.naturalHeight;
+  }
+  app.pendingImage = { src, w, h: hh, name, pxWorld };
+  if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
+  editor.currentLayer = 'ALTLIK';
+  editor.run('imageplace');
+  toast(`${name}: ${w}×${hh} px — ${pxWorld ? 'sol alt köşeyi tıklayın (gerçek ölçek)' : 'sol alt köşe ve genişlik'}`);
+}
+app.imageDialog = imageDialog;
+app.drawOrder = (where) => { if (!editor.sel.size) { toast('Önce nesne seçin', true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? 'En alta gönderildi' : 'En üste getirildi'); };
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
@@ -942,6 +1069,15 @@ function renderProps() {
         a2('Metin', ro(e.text || '<>'));
         a2('Stil', ro(e.styleName || ''));
         break;
+      case 'IMAGE':
+        if (e._src) {
+          a2('Dosya', ro(e._name || '-'));
+          a2('Boyut (px)', ro(`${e.imageSize.x} × ${e.imageSize.y}`));
+          a2('Genişlik', ro(`${fmt(Math.hypot(e.uPixel.x, e.uPixel.y) * e.imageSize.x, 2)} ${editor.unitName()}`));
+          a2('Saydamlık', h('input', { type: 'range', min: '0.05', max: '1', step: '0.05', value: String(e._opacity ?? 0.6), onchange: (ev) => set('Saydamlık', (x) => { x._opacity = +ev.target.value; }) }));
+          a2('Çerçeve', h('input', { type: 'checkbox', checked: e._frame !== false, style: 'width:auto', onchange: (ev) => set('Çerçeve', (x) => { x._frame = ev.target.checked; }) }));
+        }
+        break;
       case 'HATCH':
         a2('Desen', ro(`${e.patternName || ''}${e.solidFill === 1 ? ' (dolu)' : ''}`));
         break;
@@ -953,6 +1089,8 @@ function renderProps() {
     h('div', { class: 'row', style: 'margin-top:14px' },
       h('button', { class: 'btn small', onclick: () => { const b = selBox(); if (b) renderer.zoomBox(b, 0.3); } }, 'Seçime yakınlaş'),
       h('button', { class: 'btn small', title: 'Aynı tür + katman (blokta aynı blok adı) olan tüm nesneleri seçer', onclick: () => selectSimilar() }, 'Benzerlerini seç'),
+      h('button', { class: 'btn small', title: 'Çizim sırası: en alta gönder', onclick: () => app.drawOrder('back') }, 'Alta'),
+      h('button', { class: 'btn small', title: 'Çizim sırası: en üste getir', onclick: () => app.drawOrder('front') }, 'Üste'),
       h('button', { class: 'btn small danger', onclick: () => editor.run('erase') }, 'Sil')));
 }
 function selectSimilar() {
@@ -1255,18 +1393,19 @@ const IDB = {
 let lastAutosave = 0;
 setInterval(async () => {
   if (!doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
-  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), dxf: writeDxf2004(doc) }); lastAutosave = Date.now(); } catch { /* yok say */ }
+  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: vcadJson() }); lastAutosave = Date.now(); } catch { /* yok say */ }
 }, 15000);
 doc.on((k) => { if (k === 'load') IDB.del('recovery').catch(() => {}); });
 async function checkRecovery() {
   try {
     const r = await IDB.get('recovery');
-    if (!r?.dxf) return;
+    if (!r?.dxf && !r?.vcad) return;
     const when = new Date(r.time).toLocaleString('tr-TR');
     const ok = await confirmDialog('Kurtarılabilir çizim bulundu', `"${r.name}" için ${when} tarihli otomatik kayıt var (kaydedilmemiş değişiklikler). Açılsın mı?`, 'Kurtar');
     if (ok) {
-      const name = (r.name || 'kurtarilan').replace(/\.(dwg|dxf)$/i, '') + '_kurtarilan.dxf';
-      await openBuffer(name, new TextEncoder().encode(r.dxf).buffer);
+      const base0 = (r.name || 'kurtarilan').replace(/\.(dwg|dxf|vcad)$/i, '');
+      if (r.vcad) await openVcad(base0 + '_kurtarilan.vcad', new TextEncoder().encode(r.vcad).buffer);
+      else await openBuffer(base0 + '_kurtarilan.dxf', new TextEncoder().encode(r.dxf).buffer);
       doc.dirty = true; updateTitle();
     } else await IDB.del('recovery');
   } catch { /* yok say */ }

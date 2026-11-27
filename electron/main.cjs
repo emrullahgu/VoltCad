@@ -13,7 +13,7 @@ let pendingFile = null;
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 function fileArg(argv) {
-  return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
+  return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
 }
 
 function readForRenderer(p) {
@@ -82,13 +82,13 @@ else {
 
 // ---------- IPC ----------
 ipcMain.handle('open-file', async (_e, filters) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Dosya aç', properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: 'Tüm dosyalar', extensions: ['*'] }] : [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'PDF / LISP / Script / Koordinat', extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: 'Dosya aç', properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: 'Tüm dosyalar', extensions: ['*'] }] : [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'VoltCAD projesi', extensions: ['vcad'] }, { name: 'PDF / LISP / Script / Koordinat / Resim', extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   return readForRenderer(r.filePaths[0]);
 });
 
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && /\.(dwg|dxf|pdf|lsp|scr|csv|txt)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && /\.(dwg|dxf|vcad|pdf|lsp|scr|csv|txt|png|jpe?g|webp|bmp)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
   return null;
 });
 

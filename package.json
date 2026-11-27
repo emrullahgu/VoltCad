@@ -37,6 +37,11 @@
     ],
     "fileAssociations": [
       {
+        "ext": "vcad",
+        "name": "VoltCAD Projesi",
+        "role": "Editor"
+      },
+      {
         "ext": "dwg",
         "name": "AutoCAD Drawing",
         "role": "Viewer"

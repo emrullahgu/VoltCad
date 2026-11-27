@@ -108,6 +108,7 @@ function writeExploded(w, e, blocks) {
 }
 
 function writeEntity(w, e, blocks) {
+  if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
   if (e._xf) return writeExploded(w, e, blocks);
   switch (e.type) {
     case 'LINE':

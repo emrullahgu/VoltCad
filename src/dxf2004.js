@@ -176,6 +176,7 @@ export function writeDxf2004(doc) {
   };
 
   function writeEnt(e, owner) {
+    if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); return;

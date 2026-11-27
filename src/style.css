@@ -181,3 +181,9 @@ body.light .canvas-wrap { background: #fff; }
 .panel-table input, .panel-table select { padding: 3px 5px; font-size: 12px; }
 .panel-table td { padding: 2px 3px; }
 .panel-table .ok { color: var(--ok); font-weight: 700; } .panel-table .bad { color: var(--danger); font-weight: 700; }
+.cmdline { position: relative; }
+.autocomplete { position: absolute; bottom: calc(100% + 6px); left: 80px; min-width: 260px; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 3px; z-index: 40; }
+.ac-item { display: flex; gap: 12px; justify-content: space-between; padding: 5px 9px; border-radius: 5px; cursor: pointer; font-size: 12.5px; }
+.ac-item b { font-family: ui-monospace, Consolas, monospace; color: var(--accent2); }
+.ac-item span { color: var(--muted); }
+.ac-item.sel, .ac-item:hover { background: var(--bg3); }
