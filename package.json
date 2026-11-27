@@ -1,7 +1,7 @@
 {
   "name": "voltcad-viewer",
   "productName": "VoltCAD Viewer",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "description": "DWG/DXF görüntüleyici ve revizyon editörü (web + Windows)",
   "type": "module",
   "main": "electron/main.cjs",
@@ -16,7 +16,8 @@
     "dist:win": "npm run build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
-    "@mlightcad/libredwg-web": "0.9.4"
+    "@mlightcad/libredwg-web": "0.9.4",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "electron": "^39.8.10",
@@ -43,6 +44,16 @@
       {
         "ext": "dxf",
         "name": "Drawing Exchange Format",
+        "role": "Editor"
+      },
+      {
+        "ext": "lsp",
+        "name": "AutoLISP",
+        "role": "Editor"
+      },
+      {
+        "ext": "scr",
+        "name": "AutoCAD Script",
         "role": "Editor"
       }
     ],

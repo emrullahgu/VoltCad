@@ -13,6 +13,10 @@ import { voltageDrop, minSection, SECTIONS, unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { plotPdf, PAPERS } from './pdf.js';
 import { newPanel, computePanel, balancePhases, panelEntities, panelCsv } from './panel.js';
+import { Lisp, show as lispShow } from './lisp.js';
+import { CommandEngine, parseScript } from './cmdengine.js';
+import { importPdf, importPoints } from './pdfimport.js';
+import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 
 const $ = (s) => document.querySelector(s);
@@ -143,7 +147,18 @@ document.addEventListener('click', () => document.querySelectorAll('.menu.open')
 const btnOpen = setLbl(tbtn('open', 'Aç', 'Dosya aç (Ctrl+O)', () => openDialog()), 'Aç');
 const btnSave = setLbl(tbtn('save', 'Kaydet', 'DXF olarak kaydet (Ctrl+S)', () => saveDxf(false)), 'Kaydet');
 const btnExport = setLbl(tbtn('export', 'Dışa aktar', 'Dışa aktar'), 'Dışa aktar ▾');
-$('#fileGroup').append(btnOpen, btnSave, menu(btnExport, [
+const btnImport = setLbl(tbtn('open', 'İçe aktar', 'İçe aktar'), 'İçe aktar ▾');
+const pickFile = (accept) => new Promise((res) => { const i = h('input', { type: 'file', accept }); i.onchange = () => res(i.files[0] || null); i.click(); });
+async function importDialog(accept, filters) {
+  if (desktop) { const f = await desktop.openFile(filters); if (f) await openAny(f.name, f.data, f.path); return; }
+  const f = await pickFile(accept); if (f) await openAny(f.name, await f.arrayBuffer());
+}
+$('#fileGroup').append(btnOpen, menu(btnImport, [
+  { label: 'PDF içe aktar (vektörel → çizgi)…', run: () => importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]) },
+  { label: 'Koordinat dosyası (CSV / TXT)…', run: () => importDialog('.csv,.txt', [{ name: 'Koordinat', extensions: ['csv', 'txt'] }]) },
+  { label: 'LISP yükle (.lsp)…', kbd: 'APPLOAD', run: () => importDialog('.lsp', [{ name: 'AutoLISP', extensions: ['lsp'] }]) },
+  { label: 'Script çalıştır (.scr)…', kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: 'AutoCAD script', extensions: ['scr'] }]) },
+]), btnSave, menu(btnExport, [
   { label: 'DXF 2004 olarak kaydet…', kbd: 'Ctrl+Shift+S', run: () => saveDxf(true, '2004') },
   { label: 'DXF R12 (eski yazılımlar için)…', run: () => saveDxf(true, 'r12') },
   { label: 'SVG (vektörel)', run: exportSvgFile },
@@ -199,10 +214,21 @@ for (const t of TOOLBAR) {
 }
 
 // ---------- Komut satırı ----------
-$('#cmdForm').addEventListener('submit', (e) => {
+$('#cmdForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const v = $('#cmdInput').value;
   $('#cmdInput').value = '';
+  const s = v.trim();
+  if (s.startsWith('(') || /^![^\s]+$/.test(s)) {
+    // AutoCAD gibi: komut satırında LISP ifadesi; etkin araç nokta bekliyorsa sonuç nokta olarak verilir
+    try {
+      const r = await lisp.evalString(s.startsWith('!') ? s.slice(1) : s);
+      if (editor.tool && Array.isArray(r) && r.length >= 2 && r.every((x) => typeof x === 'number' || typeof x === 'bigint')) editor.tool.onPoint?.([Number(r[0]), Number(r[1])]);
+      else if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
+      else lispPrint('\n' + lispShow(r));
+    } catch (err) { lispPrint('\n; hata: ' + err.message); toast('LISP hatası: ' + err.message, true); }
+    return;
+  }
   editor.input(v);
 });
 $('#cmdInput').addEventListener('keydown', (e) => {
@@ -296,12 +322,76 @@ async function openBuffer(name, buffer, path = null) {
   } finally { busy(false); }
 }
 
-async function openFile(file) { await openBuffer(file.name, await file.arrayBuffer()); }
+async function openFile(file) { await openAny(file.name, await file.arrayBuffer()); }
+
+/** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
+async function openAny(name, buffer, path = null) {
+  const ext = (name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
+  const text = () => decodeText(buffer);
+  if (ext === 'lsp') return loadLispFile(name, text(), true);
+  if (ext === 'scr') return runScript(name, text());
+  if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
+  if (ext === 'pdf') return importPdfFile(name, buffer);
+  toast('Desteklenmeyen dosya: ' + name, true);
+}
+function decodeText(buffer) {
+  const u8 = new Uint8Array(buffer);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch { return new TextDecoder('windows-1254').decode(u8); }
+}
+function ensureDrawing() { if (!app.fileName) newDrawing(); }
+
+async function importPdfFile(name, buffer) {
+  const res0 = await openDlg((f, resolve, close) => {
+    const page = h('input', { type: 'number', min: '1', step: '1', value: '1' });
+    const sc = h('input', { type: 'number', min: '0', step: 'any', value: '1' });
+    const txt = h('input', { type: 'checkbox', checked: true }), fills = h('input', { type: 'checkbox', checked: true });
+    const ly = h('input', { value: 'PDF' });
+    f.append(h('h2', {}, 'PDF içe aktar — ' + name),
+      h('div', { class: 'row' }, h('label', {}, 'Sayfa', page), h('label', {}, 'Ölçek (PDF 1:N ise N)', sc)),
+      h('label', {}, 'Katman adı', ly),
+      h('label', { class: 'chk' }, txt, 'Yazıları TEXT olarak al'), h('label', { class: 'chk' }, fills, 'Dolguları SOLID tarama olarak al'),
+      h('p', { class: 'muted' }, 'Yalnız vektörel PDF içeriği alınır; taranmış (resim) PDF çizgiye dönüştürülmez. Uzunluklar: PDF punto → mm × ölçek. Çizim birimi mm değilse otomatik çevrilir.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ page: +page.value || 1, scale: +sc.value || 1, text: txt.checked, fills: fills.checked, layer: ly.value || 'PDF' }); close(); } }, 'İçe aktar')));
+  });
+  if (!res0) return;
+  ensureDrawing();
+  busy(true, 'PDF çözümleniyor…');
+  try {
+    const r = await importPdf(buffer, { ...res0, units: doc.units });
+    if (!r.entities.length) { toast('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)', true); return; }
+    doc.addEntities(`PDF içe aktar: ${name}`, r.entities);
+    renderLayers(); renderer.zoomExtents();
+    toast(`${name} s.${r.page}/${r.pages}: ${r.entities.length} nesne (${r.texts} yazı) eklendi`);
+  } catch (err) { console.error(err); toast('PDF içe aktarılamadı: ' + err.message, true); } finally { busy(false); }
+}
+
+async function importCoords(name, text) {
+  const res0 = await openDlg((f, resolve, close) => {
+    const swap = h('input', { type: 'checkbox' }), lbl = h('input', { type: 'checkbox', checked: true });
+    const hh = h('input', { type: 'number', step: 'any', value: String(app.textHeight || 1) });
+    const ly = h('input', { value: 'NOKTALAR' });
+    const preview = h('pre', { class: 'result', style: 'max-height:140px;overflow:auto' }, text.split(/\r?\n/).slice(0, 8).join('\n'));
+    f.append(h('h2', {}, 'Koordinat içe aktar — ' + name), preview,
+      h('label', { class: 'chk' }, swap, 'İlk sütun Y (sağa), ikinci X (yukarı) — jeodezik sıra'), h('label', { class: 'chk' }, lbl, 'Nokta no / açıklama yaz'),
+      h('div', { class: 'row' }, h('label', {}, 'Yazı yüksekliği', hh), h('label', {}, 'Katman', ly)),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ swapXY: swap.checked, labels: lbl.checked, h: +hh.value || 1, layer: ly.value || 'NOKTALAR' }); close(); } }, 'İçe aktar')));
+  });
+  if (!res0) return;
+  ensureDrawing();
+  const r = importPoints(text, res0);
+  if (!r.count) { toast('Koordinat satırı bulunamadı', true); return; }
+  doc.addEntities(`Koordinat: ${name}`, r.entities);
+  renderLayers(); renderer.zoomExtents();
+  toast(`${r.count} nokta eklendi`);
+}
 
 async function openDialog() {
   if (desktop) {
     const f = await desktop.openFile();
-    if (f) await openBuffer(f.name, f.data, f.path);
+    if (f) await openAny(f.name, f.data, f.path);
     return;
   }
   $('#fileInput').click();
@@ -323,7 +413,7 @@ function newDrawing() {
 const wrap = $('#canvasWrap');
 ['dragenter', 'dragover'].forEach((ev) => wrap.addEventListener(ev, (e) => { e.preventDefault(); wrap.classList.add('dragover'); }));
 ['dragleave', 'drop'].forEach((ev) => wrap.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'dragleave' && wrap.contains(e.relatedTarget)) return; wrap.classList.remove('dragover'); }));
-wrap.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+wrap.addEventListener('drop', async (e) => { for (const f of e.dataTransfer.files) await openFile(f); });
 
 // ?file=https://... ile uzak dosya açma (CORS izin veriyorsa)
 const qFile = new URLSearchParams(location.search).get('file');
@@ -335,7 +425,7 @@ if (qFile && /^https:\/\//i.test(qFile)) {
 }
 
 // Masaüstü: dosya ilişkilendirme / komut satırından açma
-desktop?.onOpenFile?.((f) => openBuffer(f.name, f.data, f.path));
+desktop?.onOpenFile?.((f) => openAny(f.name, f.data, f.path));
 
 // ---------- Kaydetme / dışa aktarma ----------
 function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf)$/i, ''); }
@@ -669,6 +759,7 @@ $('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
 // ---------- Sağ panel ----------
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 function showTab(name) {
+  if (name === 'lisp') renderLisp();
   if (name === 'symbols') renderSymbols();
   if (name === 'calc') renderCalc();
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
@@ -1207,6 +1298,114 @@ if (!desktop && 'launchQueue' in window) {
   window.launchQueue.setConsumer(async (p) => { const fh = p.files?.[0]; if (fh) openFile(await fh.getFile()); });
 }
 
+// ---------- AutoLISP ----------
+const lispLog = [];
+function lispPrint(s) {
+  lispLog.push(s);
+  if (lispLog.length > 2000) lispLog.splice(0, 500);
+  const pre = $('#lispOut');
+  if (pre) { pre.textContent = lispLog.join(''); pre.scrollTop = pre.scrollHeight; }
+  const last = s.replace(/^\n+/, '').split('\n').filter(Boolean).pop();
+  if (last && !$('#panel').classList.contains('hidden')) $('#stSnap').textContent = '';
+  if (last) app.prompt(last.slice(0, 120));
+}
+const lispHost = {
+  doc, editor, app,
+  print: lispPrint,
+  alert: (s) => confirmDialog('LISP', s, 'Tamam'),
+  getPoint: (prompt, base, ig, allowText) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { allowText: allowText || !!ig?.kw?.length }),
+  getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
+  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  command: (args) => cmdEngine.run(args),
+  loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => x.name.toLowerCase() === name.toLowerCase() || x.name.toLowerCase() === (name + '.lsp').toLowerCase()); return f?.code ?? null; },
+};
+const lisp = new Lisp(lispHost);
+const cmdEngine = new CommandEngine({ doc, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection,
+  evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n),
+  get lastPoint() { return lispHost.lastPoint; }, set lastPoint(v) { lispHost.lastPoint = v; },
+  get prevSelection() { return lispHost.prevSelection; }, set prevSelection(v) { lispHost.prevSelection = v; } });
+async function runLispCmd(name) {
+  if (!lisp.commandFn(name)) return false;
+  lispPrint(`\nKomut: ${name.toUpperCase()}`);
+  lisp.steps = 0;
+  try { await lisp.runCommand(name); }
+  catch (err) { if (!err.lispCancel) { lispPrint('\n; hata: ' + err.message); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*İptal*'); }
+  finally { if (editor.tool?.name === 'lispask') editor.cancel(true); app.prompt('Komut:'); renderer.request(); }
+  return true;
+}
+app.lispCommand = (name) => {
+  const n = name.toUpperCase();
+  if (n === 'APPLOAD' || n === 'VLIDE' || n === 'LISP') { showTab('lisp'); return true; }
+  if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: 'AutoCAD script', extensions: ['scr'] }]); return true; }
+  if (n === 'PDFIMPORT') { importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]); return true; }
+  if (!lisp.commandFn(n)) return false;
+  runLispCmd(n);
+  return true;
+};
+app.focusCommand = () => $('#cmdInput').focus();
+app.save = () => saveDxf(false);
+
+async function getLispLib() { try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }
+async function setLispLib(lib) { try { await IDB.put('lisp-lib', lib); } catch { /* yok say */ } }
+async function loadLispFile(name, code, store = false) {
+  lisp.steps = 0;
+  try {
+    const r = await lisp.evalString(code);
+    lispPrint(`\n${name} yüklendi.`);
+    if (store) {
+      const lib = await getLispLib();
+      const i = lib.findIndex((x) => x.name === name);
+      const rec = { name, code, autoload: i >= 0 ? lib[i].autoload : true, time: Date.now() };
+      if (i >= 0) lib[i] = rec; else lib.push(rec);
+      await setLispLib(lib);
+    }
+    toast(`${name} yüklendi`);
+  } catch (err) { lispPrint(`\n; ${name}: hata: ${err.message}`); toast(`${name}: ${err.message}`, true); }
+  if (!$('#tab-lisp').classList.contains('hidden')) renderLisp();
+}
+async function runScript(name, text) {
+  ensureDrawing();
+  lispPrint(`\nBetik: ${name}`);
+  lisp.steps = 0;
+  try { await cmdEngine.run(parseScript(text)); toast(`${name} çalıştırıldı (${doc.items.size} nesne)`); renderLayers(); renderer.zoomExtents(); }
+  catch (err) { lispPrint('\n; betik hatası: ' + err.message); toast('Betik hatası: ' + err.message, true); }
+}
+async function renderLisp() {
+  const box = $('#tab-lisp');
+  const lib = await getLispLib();
+  const cmds = [...lisp.globals.keys()].map((s) => s.name).filter((n) => n.startsWith('C:')).sort();
+  const input = h('textarea', { rows: 4, placeholder: '(command "LINE" \'(0 0) \'(100 0) "")\nCtrl+Enter: çalıştır', spellcheck: false, style: 'font-family:ui-monospace,Consolas,monospace;font-size:12px' });
+  const run = async () => {
+    const src = input.value.trim(); if (!src) return;
+    lispPrint('\n_$ ' + src.split('\n').join('\n   '));
+    lisp.steps = 0;
+    try { const r = await lisp.evalString(src); if (r !== '') lispPrint('\n' + lispShow(r)); } catch (err) { lispPrint(err.lispCancel ? '\n*İptal*' : '\n; hata: ' + err.message); }
+    renderLisp();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
+  const out = h('pre', { id: 'lispOut', class: 'result', style: 'max-height:220px;overflow:auto;white-space:pre-wrap;margin:6px 0' }, lispLog.join(''));
+  const libList = h('div', {}, ...(lib.length ? lib.map((f, i) => h('div', { class: 'layer', style: 'grid-template-columns:22px 1fr auto auto' },
+    h('input', { type: 'checkbox', checked: f.autoload, title: 'Açılışta otomatik yükle', onchange: async (e) => { lib[i].autoload = e.target.checked; await setLispLib(lib); } }),
+    h('span', { class: 'name', title: f.name }, f.name),
+    h('button', { class: 'btn small', title: 'Yeniden yükle', onclick: () => loadLispFile(f.name, f.code) }, '↻'),
+    h('button', { class: 'btn small danger', title: 'Kütüphaneden kaldır', onclick: async () => { lib.splice(i, 1); await setLispLib(lib); renderLisp(); } }, '×'))) : [h('div', { class: 'muted' }, 'Kütüphane boş.')]));
+  box.replaceChildren(
+    h('div', { class: 'row', style: 'flex-wrap:wrap' },
+      h('button', { class: 'btn small', onclick: () => importDialog('.lsp', [{ name: 'AutoLISP', extensions: ['lsp'] }]) }, 'LISP yükle…'),
+      h('button', { class: 'btn small', onclick: () => importDialog('.scr', [{ name: 'Script', extensions: ['scr'] }]) }, 'Script çalıştır…'),
+      h('button', { class: 'btn small', onclick: () => loadLispFile(SAMPLE_LISP_NAME, SAMPLE_LISP, true) }, 'Örnek elektrik LISP')),
+    h('div', { class: 'section-title' }, 'Tanımlı komutlar'),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...(cmds.length ? cmds.map((c) => h('button', { class: 'btn small', onclick: () => { runLispCmd(c.slice(2)); canvas.focus(); } }, c.slice(2))) : [h('span', { class: 'muted' }, 'Henüz yok — (defun c:AD () ...) ile tanımlayın')])),
+    h('div', { class: 'section-title' }, 'Konsol'), out, input,
+    h('div', { class: 'row', style: 'margin-top:4px' }, h('button', { class: 'btn small primary', onclick: run }, 'Çalıştır (Ctrl+Enter)'), h('button', { class: 'btn small', onclick: () => { lispLog.length = 0; out.textContent = ''; } }, 'Temizle')),
+    h('div', { class: 'section-title' }, 'LISP kütüphanesi (bu cihazda)'), libList,
+    h('p', { class: 'note' }, 'Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Desteklenmeyen: vlax-*/ActiveX, DCL diyalogları, dosya G/Ç. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.'));
+}
+async function autoloadLisp() {
+  const lib = await getLispLib();
+  for (const f of lib) if (f.autoload) await loadLispFile(f.name, f.code);
+}
+
 // ---------- Tercihler ----------
 function savePrefs() {
   try { localStorage.setItem('voltcad.prefs', JSON.stringify({ dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho })); } catch { /* yok say */ }
@@ -1225,6 +1424,7 @@ refreshToggles();
 renderLayers(); renderProps(); renderFind(); updateStatus(); renderRecent();
 app.prompt('Komut:');
 if (!qFile) setTimeout(checkRecovery, 600);
+autoloadLisp();
 // WASM'ı arka planda önceden yükle (ilk dosya açılışını hızlandırır)
 setTimeout(() => { try { getWorker().postMessage({ id: 0 }); } catch { /* yok say */ } }, 1500);
 window.voltcad = { app, doc, renderer, editor, openBuffer };

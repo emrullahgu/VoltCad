@@ -475,12 +475,46 @@ export class Editor {
       return;
     }
     const factory = TOOLS[name];
-    if (!factory) { app.message(`Bilinmeyen komut: ${cmdRaw}`); return; }
+    if (!factory) {
+      if (app.lispCommand?.(cmdRaw)) return;
+      app.message(`Bilinmeyen komut: ${cmdRaw}`, true); return;
+    }
     this.tool = factory(this);
     this.tool.name = name;
     app.prompt(this.tool.prompt);
     app.onTool?.(name);
     this.r.request();
+  }
+
+  /** LISP / betik istemi: kind = 'point' | 'string' ; Promise döner (Esc: reddedilir) */
+  ask(kind, prompt, base = null, { spaces = false, allowText = false } = {}) {
+    return new Promise((resolve, reject) => {
+      const prev = this.tool;
+      const done = (v) => { this.tool = prev && prev.name !== 'lispask' ? prev : null; this.app.onTool?.(this.tool?.name || null); this.app.prompt(this.tool?.prompt || 'Komut:'); this.r.request(); resolve(v); };
+      this.tool = {
+        name: 'lispask', prompt, pts: base ? [base] : [],
+        base: () => base,
+        onPoint: kind === 'point' ? (p) => done([p[0], p[1], 0]) : null,
+        onValue: (s) => {
+          if (kind === 'point') { const p = this.parsePoint(s); if (p) { done([p[0], p[1], 0]); return true; } if (allowText) { done(s); return true; } return false; }
+          done(s); return true;
+        },
+        finish: () => done(kind === 'string' ? '' : null),
+        cancel: () => { reject(Object.assign(new Error('*İptal*'), { lispCancel: true })); },
+        preview: base ? (ctx, r, c) => linePath(ctx, r, [base, c]) : null,
+      };
+      this.app.prompt(prompt);
+      this.app.onTool?.('lispask');
+      if (kind === 'string') this.app.focusCommand?.();
+    });
+  }
+
+  askSelection(prompt) {
+    return new Promise((resolve) => {
+      this.cancel(true);
+      this.lispSelect = { resolve };
+      this.app.prompt(prompt);
+    });
   }
 
   setPrompt(p) { if (this.tool) this.tool.prompt = p; this.app.prompt(p); }
@@ -494,6 +528,7 @@ export class Editor {
   }
 
   cancel(silent = false) {
+    if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
     if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
     this.pendingCommand = null;
     this.drag = null;
@@ -506,6 +541,7 @@ export class Editor {
   }
 
   enter() {
+    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; this.app.prompt('Komut:'); r([...this.sel]); return; }
     if (this.tool) { if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand && this.sel.size) { const c = this.pendingCommand; this.pendingCommand = null; this.run(c); return; }
     if (this.lastCommand && !['undo', 'redo', 'zoomext', 'erase'].includes(this.lastCommand)) this.run(this.lastCommand);

@@ -13,7 +13,7 @@ let pendingFile = null;
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 function fileArg(argv) {
-  return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf)$/i.test(a) && fs.existsSync(a)) || null;
+  return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
 }
 
 function readForRenderer(p) {
@@ -81,14 +81,14 @@ else {
 }
 
 // ---------- IPC ----------
-ipcMain.handle('open-file', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Çizim aç', properties: ['openFile'], filters: [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
+ipcMain.handle('open-file', async (_e, filters) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Dosya aç', properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: 'Tüm dosyalar', extensions: ['*'] }] : [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'PDF / LISP / Script / Koordinat', extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   return readForRenderer(r.filePaths[0]);
 });
 
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && /\.(dwg|dxf)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && /\.(dwg|dxf|pdf|lsp|scr|csv|txt)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
   return null;
 });
 

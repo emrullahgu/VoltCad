@@ -17,6 +17,9 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Çizim | Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı, doğrusal/hizalı ölçü |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
 | Düzenleme | Taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
+| **AutoLISP** | Korumalı alanda çalışan yorumlayıcı: `defun c:` komutları komut satırından çağrılır; `command`, `entget/entmod/entmake/entdel/entlast/entnext`, `ssget` ("X", "W", "C", "I", "L", "P" + grup kodu filtreleri), `getpoint/getreal/getint/getstring/getkword/getdist/getangle/entsel` + `initget`, `getvar/setvar`, `tblsearch`, `wcmatch`, liste/dize/matematik fonksiyonları, `vl-sort`, `vl-remove-if`, `vl-string-*`, `vl-catch-all-apply`. Komut satırında `(ifade)` ve `!değişken`. LISP kütüphanesi (açılışta otomatik yükleme), konsol, örnek elektrik araçları (KABLOBOY, NUMARALA, BLOKSAY, GUCTOPLA, KATMANA). Dosya/ağ/sistem erişimi yoktur → `acad.lsp` türü LISP virüsleri çalışamaz |
+| Script (.scr) | AutoCAD betik sözdizimi (boşluk/satır sonu = Enter, satır içi LISP): LINE, PLINE, RECTANG, POLYGON, CIRCLE, ARC, POINT, TEXT (J/yaslama), ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, EXPLODE, CHPROP, -LAYER (M/S/N/C/LT/ON/OFF/F/T/LO/U), -INSERT, DIMLINEAR/DIMALIGNED, ZOOM, UNDO/U/REDO, OSNAP, ORTHO, QSAVE ve LISP `c:` komutları |
+| İçe aktarma | DWG, DXF, **PDF (vektörel → LINE/LWPOLYLINE/SOLID tarama/TEXT; sayfa ve 1:N ölçek)**, **CSV/TXT koordinat** (No;X;Y;Z;Açıklama, ondalık virgül, jeodezik Y-X sırası), LSP, SCR — sürükle-bırak dahil |
 | Elektrik hesapları | Gerilim düşümü, kompanzasyon gücü (Qc = P·(tanφ₁ − tanφ₂)), trafo AG baralarında üç faz kısa devre akımı (ön boyutlandırma) |
 | Elektrik | 36 tesisat / tek hat sembolü (priz, anahtar, armatür, pano, zayıf akım, topraklama, MCB, KAK, kontaktör, trafo, AT, kondansatör, SPD) — kategoriye göre otomatik `E-…` katmanı; blok metrajı (CSV/Excel); gerilim düşümü (1F/3F, R+X, paralel kablo, seçili güzergâhtan uzunluk, en küçük uygun kesit, sonucu çizime not) |
 | Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
@@ -81,6 +84,10 @@ src/pdf.js             Ölçekli vektörel PDF yazıcı (harici kütüphane yok)
 src/dxf2004.js         DXF 2004 yazıcı (src/dxf-template.js iskeleti tools/make_dxf_template.py ile ezdxf'ten üretilir)
 src/boundary.js        İç noktadan kapalı sınır bulma (düzlemsel graf, yüz izleme)
 src/panel.js           Pano hesap cetveli, faz dengeleme, tek hat şeması üretimi
+src/lisp.js            AutoLISP yorumlayıcısı (okuyucu, değerlendirici, yerleşik fonksiyonlar, entget/ssget)
+src/cmdengine.js       (command ...) ve .scr için komut motoru
+src/pdfimport.js       PDF ve koordinat içe aktarma (pdf.js)
+src/lisp-samples.js    Örnek elektrik LISP araçları
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
 electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC)
