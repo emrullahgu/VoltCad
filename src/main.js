@@ -345,7 +345,8 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
-  if (typing()) return;
+  const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
+  if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
   if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'undo'); return; }
   if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); editor.run('redo'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
@@ -1013,6 +1014,18 @@ app.aliasDialog = () => openDlg((f, resolve, close) => {
 
 // ---------- Görünüm pencereleri ve yeni pafta ----------
 const unitMmModel = () => unitToMeter(doc.units) * 1000;
+/** Pafta pencerelerinde değişikliği geri alınabilir yap: mutate() öncesi/sonrası anlık görüntü */
+function vpChange(label, mutate) {
+  const L = doc.layouts[app.layoutIndex];
+  if (!L) { mutate(); return; }
+  const snap = () => L.viewports.map((v) => ({ ref: v, st: structuredClone(v) }));
+  const restore = (sn) => { L.viewports.length = 0; for (const { ref, st } of sn) { for (const k of Object.keys(ref)) delete ref[k]; Object.assign(ref, structuredClone(st)); L.viewports.push(ref); } renderer.request(); };
+  const before = snap();
+  mutate();
+  const after = snap();
+  editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after) });
+  doc.dirty = true; renderer.request(); updateTitle();
+}
 app.addViewport = async (vp) => {
   const ext = doc.extents() || [0, 0, 1000, 1000];
   const fitN = Math.max(((ext[2] - ext[0]) * unitMmModel()) / vp.width, ((ext[3] - ext[1]) * unitMmModel()) / vp.height);
@@ -1021,7 +1034,7 @@ app.addViewport = async (vp) => {
   vp.displayCenter = { x: (ext[0] + ext[2]) / 2, y: (ext[1] + ext[3]) / 2 };
   vp.viewHeight = (vp.height * N) / unitMmModel();
   vp.targetPoint = { x: 0, y: 0, z: 0 };
-  doc.layouts[app.layoutIndex].viewports.push(vp);
+  vpChange('Görünüm penceresi', () => doc.layouts[app.layoutIndex].viewports.push(vp));
   doc.dirty = true; renderer.request(); updateTitle();
   toast(`Pencere eklendi — ölçek 1:${N} (çift tıklayarak değiştirin)`);
 };
@@ -1029,8 +1042,8 @@ app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
   const N0 = (vp.viewHeight * unitMmModel()) / vp.height;
   const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(+N0.toPrecision(6)) });
   const cx = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.x.toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.y.toFixed(3)) });
-  const apply = () => { const N = +sc.value; if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; doc.dirty = true; renderer.request(); updateTitle(); resolve(true); close(); };
-  const del = () => { const L = doc.layouts[app.layoutIndex]; L.viewports = L.viewports.filter((x) => x !== vp); renderer.layout.viewports = L.viewports; doc.dirty = true; renderer.request(); resolve(true); close(); toast('Pencere silindi'); };
+  const apply = () => { const N = +sc.value; vpChange('Pencere ölçeği', () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; }); renderer.request(); updateTitle(); resolve(true); close(); };
+  const del = () => { const L = doc.layouts[app.layoutIndex]; vpChange('Pencere sil', () => { const i = L.viewports.indexOf(vp); if (i >= 0) L.viewports.splice(i, 1); }); renderer.request(); resolve(true); close(); toast('Pencere silindi'); };
   const fit = () => { const ext = doc.extents(); if (!ext) return; cx.value = String(+((ext[0] + ext[2]) / 2).toFixed(3)); cy.value = String(+((ext[1] + ext[3]) / 2).toFixed(3)); };
   f.append(h('h2', {}, 'Görünüm penceresi'), h('p', { class: 'muted' }, `Boyut: ${fmt(vp.width, 1)} × ${fmt(vp.height, 1)} (kâğıt birimi, mm)`),
     h('label', {}, 'Ölçek 1:N  (N)', sc), h('div', { class: 'row' }, h('label', {}, 'Model merkezi X', cx), h('label', {}, 'Model merkezi Y', cy)),

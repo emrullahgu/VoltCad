@@ -55,7 +55,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 - Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
 - 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
-- Kısıtlamalar yalnız LINE ve CIRCLE/ARC için; kısıtlama ekleme geri alınamaz (DELCON ile silinir). Pencere ölçek değişiklikleri geri al kapsamında değildir.
+- Kısıtlamalar yalnız LINE ve CIRCLE/ARC için.
 - TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
 
 ## Geliştirme

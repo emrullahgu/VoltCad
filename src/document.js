@@ -144,7 +144,7 @@ export class CadDocument {
     c.id = (this._cid = (this._cid || 0) + 1);
     this.constraints.push(c);
     const extra = this.solveConstraints(new Set([c.a.id]));
-    this.commit(`Kısıtlama: ${c.type}`, extra.length ? extra : [{ id: c.a.id, before: structuredClone(this.items.get(c.a.id).e), after: structuredClone(this.items.get(c.a.id).e) }]);
+    this.commit(`Kısıtlama: ${c.type}`, extra, { undo: () => { this.constraints = this.constraints.filter((x) => x !== c); }, redo: () => { this.constraints.push(c); } });
     return c;
   }
 
@@ -273,17 +273,25 @@ export class CadDocument {
 
   // ---------- Komut tabanlı düzenleme (geri alınabilir) ----------
   /** changes: [{id, before, after}] ; before/after null => ekleme/silme */
-  commit(label, changes) {
-    if (!changes.length) return;
+  /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
+  commit(label, changes, hooks = null) {
+    if (!changes.length && !hooks) return;
     this._applyChanges(changes, 'after');
     // silinen nesnelerin kısıtlamaları kaldırılır; kalanlar çözülür ve düzeltmeler aynı geri al adımına eklenir
     if (this.constraints.length) {
       const removed = new Set(changes.filter((c) => c.after == null).map((c) => c.id));
-      if (removed.size) this.constraints = this.constraints.filter((c) => !removed.has(c.a.id) && !removed.has(c.b?.id));
+      if (removed.size) {
+        const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id));
+        if (gone.length) {
+          this.constraints = this.constraints.filter((c) => !gone.includes(c));
+          const prev = hooks;
+          hooks = { undo: () => { prev?.undo?.(); this.constraints.push(...gone); }, redo: () => { this.constraints = this.constraints.filter((c) => !gone.includes(c)); prev?.redo?.(); } };
+        }
+      }
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
       if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
     }
-    this.undoStack.push({ label, changes });
+    this.undoStack.push({ label, changes, hooks });
     if (this.undoStack.length > 200) this.undoStack.shift();
     this.redoStack = [];
     this.dirty = true;
@@ -315,6 +323,7 @@ export class CadDocument {
     const op = this.undoStack.pop();
     if (!op) return null;
     this._applyChanges([...op.changes].reverse(), 'before');
+    op.hooks?.undo?.();
     this.redoStack.push(op);
     this.dirty = true;
     this.emit('change');
@@ -325,6 +334,7 @@ export class CadDocument {
     const op = this.redoStack.pop();
     if (!op) return null;
     this._applyChanges(op.changes, 'after');
+    op.hooks?.redo?.();
     this.undoStack.push(op);
     this.dirty = true;
     this.emit('change');

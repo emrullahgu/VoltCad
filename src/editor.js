@@ -1413,9 +1413,12 @@ const TOOLS = {
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
       if (id == null) return;
-      const n0 = ed.doc.constraints.length;
-      ed.doc.constraints = ed.doc.constraints.filter((c) => c.a.id !== id && c.b?.id !== id);
-      ed.app.message(`${n0 - ed.doc.constraints.length} kısıtlama kaldırıldı`); ed.doc.dirty = true; ed.r.requestOverlay();
+      const d = ed.doc, gone = d.constraints.filter((c) => c.a.id === id || c.b?.id === id);
+      if (!gone.length) { ed.app.message('Bu nesnede kısıtlama yok'); return; }
+      const drop = () => { d.constraints = d.constraints.filter((c) => !gone.includes(c)); };
+      drop();
+      d.commit('Kısıtlama sil', [], { undo: () => d.constraints.push(...gone), redo: drop });
+      ed.app.message(`${gone.length} kısıtlama kaldırıldı`); ed.r.requestOverlay();
     },
   }),
 

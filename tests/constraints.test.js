@@ -58,3 +58,23 @@ test('dinamik blok: görünürlük durumları ve DXF statik bloğu', async () =>
   const txt = writeDxf2004(doc);
   assert.ok(txt.includes('VC_DIN_PRIZ_Topraklı'.replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'))));
 });
+
+test('kısıtlama ekleme/silme geri alınır', () => {
+  const doc = new CadDocument();
+  const [a, b] = doc.addEntities('x', [L(0, 0, 100, 7), L(100, 7, 103, 60)]);
+  doc.addConstraint({ type: 'HOR', a: { id: a } });
+  assert.equal(doc.constraints.length, 1);
+  assert.ok(near(doc.items.get(a).e.endPoint.y, 0));
+  doc.undo();
+  assert.equal(doc.constraints.length, 0);
+  assert.ok(near(doc.items.get(a).e.endPoint.y, 7), 'geometri de geri gelir');
+  doc.redo();
+  assert.equal(doc.constraints.length, 1);
+  assert.ok(near(doc.items.get(a).e.endPoint.y, 0));
+  // nesne silinince kısıtlaması gider, geri alınca döner
+  doc.addConstraint({ type: 'COIN', a: { id: a, k: 'p1' }, b: { id: b, k: 'p0' } });
+  doc.deleteIds ? doc.deleteIds('sil', [b]) : doc.commit('sil', [{ id: b, before: structuredClone(doc.items.get(b).e), after: null }]);
+  assert.equal(doc.constraints.length, 1);
+  doc.undo();
+  assert.equal(doc.constraints.length, 2);
+});
