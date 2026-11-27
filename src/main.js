@@ -19,6 +19,7 @@ import { frameEntities, TB_NAME, scaleText } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 import { selectivity, levelText, tccSvg } from './selectivity.js';
 import { networkZ, transformerZ, cableZ, shortCircuit, add as zAdd } from './sc60909.js';
+import { requiredQc, tanOf, stepPlan, resonance, detuned } from './compensation.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
 import { mainDevice, newPanel, computePanel, computeProject, balancePhases, panelEntities, riserEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -2131,27 +2132,50 @@ function renderCalc() {
   box.replaceChildren(kindSel, grid, res, h('div', { class: 'row', style: 'margin-top:8px' }, insertBtn),
     h('p', { class: 'note' }, "3F: ΔU = √3·I·L·(R'·cosφ + X'·sinφ), 1F: ΔU = 2·I·L·(R'·cosφ + X'·sinφ), R' = 1/(k·S). x'=0 için klasik %e = 100·P·L/(k·S·U²) (1F: 200·…). Sınır değerleri proje türüne ve ilgili yönetmeliğe göre kontrol edilmelidir (aydınlatma ve kuvvet hatları için farklı sınırlar uygulanır). Akım taşıma kapasitesi ve kısa devre kontrolü bu modülde yapılmaz."));
 }
-const compState = { P: 100, c1: 0.75, c2: 0.95 };
+const compState = { P: 100, c1: 0.75, c2: 0.95, n: 5, pat: '1:2:2', round: 2.5, Sk: '', Sr: '', uk: '', p: '0', Un: 400, Ur: '' };
 function renderComp() {
   const st = compState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === v }, l)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-  g.append(h('label', {}, 'Aktif güç P [kW]'), inp('P'), h('label', {}, 'Mevcut cos φ₁'), inp('c1', { min: '0.1', max: '1', step: '0.01' }), h('label', {}, 'Hedef cos φ₂'), inp('c2', { min: '0.1', max: '1', step: '0.01' }));
+  const add = (l, el) => g.append(h('label', {}, l), el);
+  add('Aktif güç P [kW]', inp('P')); add('Mevcut cos φ₁', inp('c1', { step: '0.01' })); add('Hedef cos φ₂', inp('c2', { step: '0.01' }));
+  add('Kademe sayısı', inp('n', { step: '1', min: '1' })); add('Kademe deseni', sel('pat', [['1:1', '1:1:1:…'], ['1:2:2', '1:2:2:…'], ['1:2:4', '1:2:4:4:…']]));
+  add('Birim adım yuvarlama [kVAr]', inp('round', { step: '0.5' }));
+  add('Bara kısa devre gücü Sk [MVA] (boş: trafodan)', inp('Sk')); add('Trafo Sr [kVA] / uk [%]', h('div', { class: 'row' }, inp('Sr'), inp('uk')));
+  add('Reaktör oranı p', sel('p', [['0', 'Yok (düz kondansatör)'], ['5.67', '%5,67'], ['7', '%7'], ['14', '%14']]));
+  add('Şebeke Un / kond. anma Ur [V]', h('div', { class: 'row' }, inp('Un'), inp('Ur')));
   function upd() {
-    const t = (c) => Math.tan(Math.acos(Math.min(1, Math.max(0.01, c))));
-    const Qc = st.P * (t(st.c1) - t(st.c2));
-    const Q1 = st.P * t(st.c1), S1 = st.P / st.c1, S2 = st.P / st.c2;
-    res.replaceChildren(
-      h('div', {}, `Q₁ = ${fmt(Q1, 2)} kVAr   S₁ = ${fmt(S1, 2)} kVA`),
-      h('div', {}, 'Qc = P·(tan φ₁ − tan φ₂) = ', h('span', { class: Qc >= 0 ? 'ok' : 'bad' }, `${fmt(Qc, 2)} kVAr`)),
-      h('div', {}, `S₂ = ${fmt(S2, 2)} kVA  (görünür güç azalması ${fmt(100 * (1 - S2 / S1), 1)} %)`),
-      h('div', {}, `Akım azalması (aynı U): ${fmt(100 * (1 - st.c1 / st.c2), 1)} %`));
+    const Qc = requiredQc(+st.P, +st.c1, +st.c2);
+    const Q1 = +st.P * tanOf(+st.c1);
+    const plan = Qc > 0 ? stepPlan(Qc, st.pat, +st.n || 1, +st.round || 0) : null;
+    const Sk = +st.Sk > 0 ? +st.Sk : +st.Sr > 0 && +st.uk > 0 ? (+st.Sr / 1000) * 100 / +st.uk : null;
+    const p = +st.p || 0;
+    const det = p > 0 ? detuned({ p, Un: +st.Un || 400, Qr: 1, Ur: +st.Ur || 0 }) : null;
+    const out = [
+      h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kVAr   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Qc, 2)} kVAr`)),
+      h('div', {}, `Hedefte endüktif reaktif / aktif oranı = tanφ₂ = %${fmt(tanOf(+st.c2) * 100, 1)} (dağıtım şirketi / mevzuat sınırıyla karşılaştırın)`),
+    ];
+    if (plan) {
+      out.push(h('div', {}, `Kademeler: ${plan.steps.map((q) => fmt(q, 2)).join(' + ')} = ${fmt(plan.total, 2)} kVAr   (birim ${fmt(plan.unit, 2)} kVAr, ${plan.levels} kademe seviyesi, çözünürlük ${fmt(plan.resolution, 2)} kVAr)`));
+      if (Sk) {
+        const tb = h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Devredeki Q kVAr', 'h_r = √(Sk/Q)', 'f_r Hz', 'Durum'].map((t) => h('th', {}, t)))));
+        const body = h('tbody'); let cum = 0;
+        for (const q of plan.steps) { cum += q; const r = resonance(Sk, cum); body.append(h('tr', {}, h('td', { class: 'n' }, fmt(cum, 2)), h('td', { class: 'n' }, fmt(r.hr, 2)), h('td', { class: 'n' }, fmt(r.fr, 0)), h('td', {}, p > 0 ? h('span', { class: 'ok' }, `filtreli (fr = ${fmt(det.fr, 0)} Hz)`) : r.near.length ? h('span', { class: 'bad' }, `${r.near.join(', ')}. harmoniğe yakın — rezonans riski`) : h('span', { class: 'ok' }, 'karakteristik harmoniklerden uzak')))); }
+        tb.append(body); out.push(h('div', {}, `Sk = ${fmt(Sk, 2)} MVA${+st.Sk > 0 ? '' : ' (trafo: Sr·100/uk, şebeke empedansı ihmal)'}`), tb);
+      }
+    }
+    if (det) {
+      out.push(h('div', {}, `Reaktör p = %${fmt(p, 2)}: fr = 50/√p = ${fmt(det.fr, 1)} Hz (h = ${fmt(det.hr, 2)}), kondansatör gerilimi Uc = Un/(1−p) = `, h('span', { class: det.ok ? 'ok' : 'bad' }, `${fmt(det.Uc, 1)} V${+st.Ur > 0 ? (det.ok ? ` ≤ Ur ${fmt(st.Ur, 0)} V` : ` > Ur ${fmt(st.Ur, 0)} V — daha yüksek anma gerilimli kondansatör seçin`) : ''}`)));
+      if (+st.Ur > 0 && plan) out.push(h('div', {}, `Etiket gücü (Ur'de) ihtiyacı: her kademe için Qr = Q·(1−p)·(Ur/Un)² → ${plan.steps.map((q) => fmt(q * (1 - p / 100) * (+st.Ur / (+st.Un || 400)) ** 2, 2)).join(' / ')} kVAr`));
+    }
+    res.replaceChildren(...out);
   }
   upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, 'Hedef cos φ ve kademe yapısı (kondansatör adımları, harmonik filtresi/reaktör ihtiyacı) dağıtım şirketi şartları ve yük karakterine göre belirlenmelidir. Harmonik içeren tesislerde düz kondansatör rezonans riski taşır.'));
+  return h('div', {}, g, res, h('p', { class: 'note' }, 'h_r ≈ √(Sk/Qc) paralel rezonans yaklaşımıdır; 5, 7, 11, 13. harmoniklerin ±%10 yakınında uyarı verilir. Filtreli kademede fr = f/√p, Uc = Un/(1−p), verilen güç Q = Qr·(Un/Ur)²/(1−p). Reaktif oran sınırları ve hedef cos φ dağıtım şirketi şartları ile mevzuata göre belirlenmelidir; harmonik ölçümü yapılmış tesislerde filtre seçimi ölçüme dayanmalıdır.'));
 }
 
-const scState = { Sn: 1000, U: 400, uk: 6, Ssc: 0 };
+const scState = { Sn: 1000, U: 400, uk: 6, Pk: 0, Ssc: 0, c: 1.1, L: 0, S: 0 };
 function renderSc() {
   const st = scState, res = h('div', { class: 'result' });
   const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
