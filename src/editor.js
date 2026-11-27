@@ -2487,3 +2487,6 @@ function segRect(x0, y0, x1, y1, rx0, ry0, rx1, ry1) {
 }
 
 export { cleanMText, fmt };
+
+// eklentiler için önizleme yardımcıları
+export { linePath, previewEntity, previewPrims, label as drawLabel };
