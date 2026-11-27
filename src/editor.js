@@ -3,6 +3,7 @@ import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as sca
 import { trimEntity, extendEntity, offsetEntity, filletLines, explodeEntity } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from './symbols.js';
 import { transformEntity } from './document.js';
+import { findBoundary } from './boundary.js';
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -36,9 +37,11 @@ export const COMMANDS = {
   MA: 'matchprop', MATCHPROP: 'matchprop',
   AR: 'array', ARRAY: 'array', DIZI: 'array',
   H: 'hatch', BH: 'hatch', HATCH: 'hatch', TARA: 'hatch',
+  AN: 'areapick', ALANIC: 'areapick',
   B: 'block', BLOCK: 'block', BLOK: 'block',
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
+  PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel',
   U: 'undo', UNDO: 'undo', REDO: 'redo',
   ESC: 'cancel',
 };
@@ -460,6 +463,7 @@ export class Editor {
       }
       case 'insert': app.showBlocks?.(); return;
       case 'plot': app.plotDialog?.(); return;
+      case 'panel': app.panelDialog?.(); return;
       case 'cancel': return;
       default: break;
     }
@@ -1093,25 +1097,66 @@ const TOOLS = {
   hatch: (ed) => {
     const ok = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE');
     const picked = new Set([...ed.sel].filter((id) => ok(ed.doc.items.get(id))));
+    const rings = [];
     ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged();
+    const status = () => `TARAMA — ${picked.size + rings.length} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: desen seç`;
     const t = {
-      prompt: `TARAMA — Kapalı sınırları seçin (kapalı polyline / daire)${picked.size ? `, ${picked.size} seçili` : ''}; Enter: desen seç`,
+      prompt: status(),
       onPoint(p) {
-        const id = ed.hitTest(p[0], p[1], ed.tol(8), ok);
-        if (id == null) { ed.app.message('Kapalı polyline veya daire seçin (iç noktadan otomatik sınır bulma desteklenmez)'); return; }
-        if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
-        ed.selectionChanged();
-        ed.setPrompt(`TARAMA — ${picked.size} sınır seçili; Enter: desen seç`);
+        const id = ed.hitTest(p[0], p[1], ed.tol(5), ok);
+        if (id != null) {
+          if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
+          ed.selectionChanged(); ed.setPrompt(status()); return;
+        }
+        const ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+        if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan görünür ekranda tamamen kapalı olmalı)', true); return; }
+        rings.push(ring); ed.setPrompt(status());
       },
       async finish() {
-        if (!picked.size) { ed.finishTool(); return; }
+        if (!picked.size && !rings.length) { ed.finishTool(); return; }
         const res = await ed.app.askHatch?.({ scale: ed.app.hatchScale || +((12 / ed.r.view.s) / 3.175).toPrecision(2) });
         if (!res) { ed.finishTool(); return; }
         ed.app.hatchScale = res.scale;
         const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e));
+        for (const r of rings) { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); paths.push({ boundaryPathTypeFlag: 3, hasBulge: false, isClosed: true, numberOfVertices: v.length, vertices: v }); }
         ed.doc.addEntities(`Tarama ${res.pattern}`, [makeHatch(ed, paths, res)]);
         ed.sel.clear(); ed.selectionChanged();
         ed.finishTool(`Tarama eklendi: ${res.pattern}`);
+      },
+      preview(ctx, r) {
+        ctx.fillStyle = 'rgba(255,176,32,.18)'; ctx.strokeStyle = '#ffb020';
+        for (const rg of rings) { ctx.beginPath(); for (let i = 0; i < rg.length; i += 2) { const [x, y] = r.toScreen(rg[i], rg[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      },
+    };
+    return t;
+  },
+
+  panelplace: (ed) => ({
+    prompt: 'TEK HAT ŞEMASI — Sol üst köşeyi seçin',
+    onPoint(p) { ed.app.placePanel?.(p); ed.finishTool(); },
+  }),
+
+  areapick: (ed) => {
+    let total = 0, n = 0;
+    const t = {
+      prompt: 'ALAN (iç nokta) — Ölçülecek alanın içine tıklayın (toplam alınır; Enter: bitir)',
+      rings: [],
+      onPoint(p) {
+        const ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+        if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)', true); return; }
+        let A = 0, P = 0;
+        for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; A += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; P += Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1]); }
+        A = Math.abs(A) / 2; total += A; n++;
+        t.rings.push(ring);
+        const u = ed.unitName(), toM2 = u === 'mm' ? 1e-6 : u === 'cm' ? 1e-4 : u === 'm' ? 1 : null;
+        const pts = []; for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
+        const lbl = `Alan: ${fmt(A)} ${u}²${toM2 && u !== 'm' ? ` = ${fmt(A * toM2, 3)} m²` : ''}\nÇevre: ${fmt(P)} ${u}${n > 1 ? `\nToplam (${n}): ${toM2 ? fmt(total * toM2, 3) + ' m²' : fmt(total)}` : ''}`;
+        ed.measure = { pts, closed: true, label: lbl, at: p };
+        ed.app.message(lbl.replace(/\n/g, '  |  '));
+      },
+      preview(ctx, r) {
+        ctx.fillStyle = 'rgba(255,79,216,.10)';
+        for (const rg of t.rings.slice(0, -1)) { ctx.beginPath(); for (let i = 0; i < rg.length; i += 2) { const [x, y] = r.toScreen(rg[i], rg[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.fill(); }
       },
     };
     return t;

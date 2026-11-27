@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { computePanel, balancePhases, newPanel, panelEntities } from '../src/panel.js';
+import { CadDocument } from '../src/document.js';
+
+test('pano: devre akımları ve sigorta önerisi', () => {
+  const pn = newPanel();
+  const r = computePanel(pn);
+  const motor = r.rows.find((x) => x.phase === '3F');
+  assert.ok(Math.abs(motor.I - 5500 / (Math.sqrt(3) * 400 * 0.85)) < 1e-9);
+  assert.equal(motor.sug, 10);
+  const priz = r.rows[1];
+  assert.ok(Math.abs(priz.I - 2000 / (230 * 0.9)) < 1e-9);
+  assert.equal(priz.sug, 10);
+  assert.ok(Math.abs(r.Pk - 10.8) < 1e-9 && Math.abs(r.Pt - 10.8 * 0.7) < 1e-9);
+});
+
+test('pano: faz dengeleme', () => {
+  const pn = newPanel();
+  pn.circuits = [3, 3, 2, 2, 1, 1].map((P, i) => ({ no: String(i + 1), desc: 'x', phase: 'L1', P, cos: 1, L: 10, S: 2.5, cable: '', curve: 'B' }));
+  balancePhases(pn);
+  const r = computePanel(pn);
+  assert.deepStrictEqual(Object.values(r.phases).map((v) => Math.round(v)), [4, 4, 4]);
+  assert.equal(Math.round(r.unbalance), 0);
+});
+
+test('pano: tek hat varlıkları üretilir', () => {
+  const doc = new CadDocument();
+  const { entities } = panelEntities(doc, newPanel(), [0, 0], 2.5);
+  assert.ok(entities.filter((e) => e.type === 'INSERT').length >= 5);
+  assert.ok(entities.some((e) => e.type === 'TEXT' && /ANA ŞALTER/.test(e.text)));
+  assert.ok(doc.blocks.has('VC_MCB') && doc.blocks.has('VC_KAK'));
+});

@@ -75,3 +75,19 @@ test('parçala: blok', () => {
   assert.equal(ents.length, 1);
   assert.ok(near(ents[0].endPoint.x, 5) && near(ents[0].endPoint.y, 7) && ents[0].layer === 'P');
 });
+
+test('iç noktadan sınır: kesişen ayrı çizgilerle iki oda', async () => {
+  const { findBoundary } = await import('../src/boundary.js');
+  const doc = new CadDocument();
+  // uçları taşan duvarlar + ortada bölme + içerde serbest çizgi (sarkan)
+  doc.addEntities('x', [L(-5, 0, 105, 0), L(-5, 50, 105, 50), L(0, -5, 0, 55), L(100, -5, 100, 55), L(40, -5, 40, 55), L(10, 10, 20, 20)]);
+  doc.reindex();
+  const ring = findBoundary(doc, 70, 25, [-10, -10, 110, 60]);
+  assert.ok(ring, 'sınır bulunamadı');
+  let A = 0; for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; A += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; }
+  assert.ok(Math.abs(A / 2 - 60 * 50) < 1e-6, 'alan ' + A / 2);
+  const ring2 = findBoundary(doc, 5, 40, [-10, -10, 110, 60]);
+  let A2 = 0; for (let i = 0; i < ring2.length; i += 2) { const j = (i + 2) % ring2.length; A2 += ring2[i] * ring2[j + 1] - ring2[j] * ring2[i + 1]; }
+  assert.ok(Math.abs(A2 / 2 - 40 * 50) < 1e-6, 'sol oda alanı ' + A2 / 2);
+  assert.equal(findBoundary(doc, 200, 25, [-10, -10, 300, 60]), null);
+});

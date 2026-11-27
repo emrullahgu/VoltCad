@@ -2,6 +2,7 @@ import { CadDocument } from './document.js';
 import { Renderer } from './renderer.js';
 import { Editor, fmt } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
+import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
 import { ACI } from './colors.js';
 import { cleanMText, bulgePts } from './geometry.js';
@@ -11,6 +12,7 @@ import { tess, LW_TABLE } from './geometry.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { plotPdf, PAPERS } from './pdf.js';
+import { newPanel, computePanel, balancePhases, panelEntities, panelCsv } from './panel.js';
 import { HATCH_PATTERNS } from './editor.js';
 
 const $ = (s) => document.querySelector(s);
@@ -73,6 +75,9 @@ const ICON = {
   dimlin: I('<path d="M4 6v12M20 6v12M4 12h16"/><path d="M4 12l3-2v4zM20 12l-3-2v4z" fill="currentColor"/>'),
   dimal: I('<path d="M3 15 15 3M9 21 21 9M6 18 18 6"/>'),
   symbol: I('<path d="M5 13a7 7 0 0 1 14 0z"/><path d="M5 13h14M12 13v6M8 6h8"/>'),
+  areapick: I('<path d="M3 3h18v18H3z"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 5v3M12 16v3M5 12h3M16 12h3"/>'),
+  hatch: I('<rect x="3" y="3" width="18" height="18"/><path d="M3 11 11 3M3 19 19 3M11 21 21 11"/>'),
+  panel: I('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 8h16M8 8v10M12 8v10M16 8v10"/>'),
   calc: I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/>'),
 };
 
@@ -109,6 +114,8 @@ const app = {
   askName,
   showBlocks: () => { showTab('symbols'); setTimeout(() => $('#blockList')?.scrollIntoView({ block: 'start' }), 50); },
   plotDialog: () => plotDialog(),
+  panelDialog: () => panelDialog(),
+  placePanel: (p) => placePanel(p),
   setPlotWindow: (w) => { plotState.window = w; plotState.area = 'window'; },
   selBox: () => selBox(),
   symbolSize: null,
@@ -137,7 +144,8 @@ const btnOpen = setLbl(tbtn('open', 'Aç', 'Dosya aç (Ctrl+O)', () => openDialo
 const btnSave = setLbl(tbtn('save', 'Kaydet', 'DXF olarak kaydet (Ctrl+S)', () => saveDxf(false)), 'Kaydet');
 const btnExport = setLbl(tbtn('export', 'Dışa aktar', 'Dışa aktar'), 'Dışa aktar ▾');
 $('#fileGroup').append(btnOpen, btnSave, menu(btnExport, [
-  { label: 'DXF olarak kaydet…', kbd: 'Ctrl+Shift+S', run: () => saveDxf(true) },
+  { label: 'DXF 2004 olarak kaydet…', kbd: 'Ctrl+Shift+S', run: () => saveDxf(true, '2004') },
+  { label: 'DXF R12 (eski yazılımlar için)…', run: () => saveDxf(true, 'r12') },
   { label: 'SVG (vektörel)', run: exportSvgFile },
   { label: 'PNG — tüm çizim', run: () => exportPng(false) },
   { label: 'PNG — mevcut görünüm', run: () => exportPng(true) },
@@ -175,7 +183,7 @@ const TOOLBAR = [
   ['dimlin', 'dimlin', 'Doğrusal ölçü (DLI)'], ['dimal', 'dimal', 'Hizalı ölçü (DAL)'], ['cloud', 'cloud', 'Revizyon bulutu (RC)', 'markup'], ['note', 'note', 'Revizyon notu / ok (N)', 'markup'], '-',
   ['move', 'move', 'Taşı (M)'], ['copy', 'copy', 'Kopyala (CO)'], ['rotate', 'rotate', 'Döndür (RO)'], ['scale', 'scale', 'Ölçekle (SC)'], ['mirror', 'mirror', 'Aynala (MI)'], ['offset', 'offset', 'Ötele / offset (O)'],
   ['trim', 'trim', 'Kırp (TR)'], ['extend', 'extend', 'Uzat (EX)'], ['fillet', 'fillet', 'Yuvarla / köşe birleştir (F, R=yarıçap)'], ['explode', 'explode', 'Parçala (X)'], ['array', 'array', 'Dizi (AR)'], ['erase', 'erase', 'Sil (Del)'], '-',
-  ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
+  ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['areapick', 'areapick', 'İç noktadan alan — oda alanı (AN)'], ['hatch', 'hatch', 'Tarama — iç nokta veya sınır seç (H)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
 ];
 for (const t of TOOLBAR) {
   if (t === '-') { $('#toolbar').append(h('div', { class: 'sep' })); continue; }
@@ -347,18 +355,20 @@ async function saveBlob(name, data, type, filters) {
   download(name, data, type);
   return name;
 }
-async function saveDxf(saveAs) {
+async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
   if (!doc.items.size && !doc.dirty) { toast('Kaydedilecek çizim yok', true); return; }
-  const txt = writeDxf(doc);
+  let txt;
+  try { txt = format === 'r12' ? writeDxf(doc) : writeDxf2004(doc); }
+  catch (err) { console.error(err); toast('DXF 2004 yazılamadı, R12 ile kaydediliyor: ' + err.message, true); txt = writeDxf(doc); }
   const def = /_rev$/i.test(baseName()) ? baseName() + '.dxf' : baseName() + '_rev.dxf';
   if (desktop) {
-    const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: 'DXF (AutoCAD R12)', extensions: ['dxf'] }] });
+    const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }] });
     if (!p) return;
     app.savePath = p;
-    toast('Kaydedildi: ' + p);
+    toast(`Kaydedildi (DXF ${format === 'r12' ? 'R12' : '2004'}): ` + p);
   } else {
     download(def, txt, 'application/dxf');
-    toast('DXF indirildi: ' + def);
+    toast(`DXF ${format === 'r12' ? 'R12' : '2004'} indirildi: ` + def);
   }
   doc.dirty = false;
   updateTitle();
@@ -540,6 +550,84 @@ function plotDialog() {
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'), h('button', { class: 'btn primary', type: 'button', onclick: go }, 'PDF oluştur')));
     upd();
   });
+}
+
+// ---------- Pano cetveli / tek hat ----------
+let panelData = (() => { try { return JSON.parse(localStorage.getItem('voltcad.panel')) || newPanel(); } catch { return newPanel(); } })();
+const savePanel = () => { try { localStorage.setItem('voltcad.panel', JSON.stringify(panelData)); } catch { /* yok say */ } };
+function panelDialog() {
+  const pn = panelData;
+  const dlg = $('#dlg');
+  dlg.classList.add('wide');
+  openDlg((f, resolve, close) => {
+    const sumBox = h('div', { class: 'result', style: 'margin-top:8px' });
+    const body = h('tbody');
+    const num = (obj, k, w = 60, step = 'any') => h('input', { type: 'number', step, value: String(obj[k] ?? ''), style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; refresh(); } });
+    const txt = (obj, k, w = 120) => h('input', { value: obj[k] ?? '', style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value; refresh(); } });
+    const selc = (obj, k, opts, w = 58) => { const s = h('select', { style: `width:${w}px`, onchange: (e) => { obj[k] = e.target.value; refresh(); } }); for (const o of opts) s.append(h('option', { value: o, selected: String(obj[k]) === o }, o)); return s; };
+    const cableFromS = (c) => { if (!c.cable || /^(NYM|NYY|H05|H07|N2XH)/i.test(c.cable)) { const core = c.phase === '3F' ? '5x' : '3x'; const base = (c.cable || '').split(' ')[0] || (c.phase === '3F' ? 'NYY' : 'NYM'); c.cable = `${base} ${core}${String(c.S).replace('.', ',')}`; } };
+    const cells = [];
+    function rows() {
+      body.replaceChildren();
+      cells.length = 0;
+      pn.circuits.forEach((c, i) => {
+        const sIn = h('select', { style: 'width:70px', onchange: (e) => { c.S = +e.target.value; cableFromS(c); rows(); refresh(); } });
+        for (const s of [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]) sIn.append(h('option', { value: String(s), selected: +c.S === s }, String(s).replace('.', ',')));
+        const inSel = h('select', { style: 'width:66px', onchange: (e) => { c.In = +e.target.value; refresh(); } }, h('option', { value: '0', selected: !c.In }, 'oto'));
+        for (const r of [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125]) inSel.append(h('option', { value: String(r), selected: +c.In === r }, String(r)));
+        const Icell = h('td', { class: 'n' }), eCell = h('td', { class: 'n' });
+        cells.push({ c, Icell, eCell, inSel });
+        body.append(h('tr', {},
+          h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, selc(c, 'phase', ['L1', 'L2', 'L3', '3F'])),
+          h('td', {}, num(c, 'P', 62)), h('td', {}, num(c, 'cos', 52, '0.01')), h('td', {}, num(c, 'L', 56)),
+          h('td', {}, sIn), h('td', {}, txt(c, 'cable', 110)), h('td', {}, selc(c, 'curve', ['B', 'C', 'D'], 46)), h('td', {}, inSel),
+          h('td', {}, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; refresh(); } })),
+          Icell, eCell,
+          h('td', {}, h('button', { class: 'btn small danger', type: 'button', title: 'Sil', onclick: () => { pn.circuits.splice(i, 1); rows(); refresh(); } }, '×'))));
+      });
+    }
+    function refresh() {
+      const r = computePanel(pn);
+      r.rows.forEach((row, i) => {
+        const c = cells[i]; if (!c) return;
+        c.Icell.textContent = fmt(row.I, 1);
+        c.eCell.replaceChildren(h('span', { class: row.pct <= pn.limit ? 'ok' : 'bad' }, fmt(row.pct, 2)));
+        c.inSel.options[0].textContent = row.sug ? `oto (${row.sug})` : 'oto';
+        c.inSel.style.borderColor = row.warnIn ? 'var(--danger)' : '';
+      });
+      sumBox.replaceChildren(
+        h('div', {}, `Kurulu güç ${fmt(r.Pk, 2)} kW × ks ${fmt(pn.ks, 2)} = talep ${fmt(r.Pt, 2)} kW   cos φ(ort) ${fmt(r.cos, 3)}   Talep akımı ${fmt(r.It, 1)} A   En yüklü faz ${fmt(r.Imax, 1)} A   → Ana şalter ≥ 3x${r.main ?? '?'} A`),
+        h('div', {}, `Faz yükleri: L1 ${fmt(r.phases.L1, 2)} · L2 ${fmt(r.phases.L2, 2)} · L3 ${fmt(r.phases.L3, 2)} kW   Dengesizlik `, h('span', { class: r.unbalance <= 20 ? 'ok' : 'bad' }, `%${fmt(r.unbalance, 1)}`)),
+        h('div', {}, `Besleme ${pn.feeder.cable} L=${fmt(pn.feeder.L, 1)} m: %e = `, h('span', { class: r.feed.pct <= pn.limit ? 'ok' : 'bad' }, fmt(r.feed.pct, 2)), `   (sınır %${fmt(pn.limit, 1)})`));
+      savePanel();
+    }
+    const head = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
+      h('label', {}, 'Pano adı', txt(pn, 'name', 90)), h('label', {}, 'Eşzamanlılık ks', num(pn, 'ks', 60, '0.05')), h('label', {}, 'U (3F) V', num(pn, 'U', 60)), h('label', {}, 'U (1F) V', num(pn, 'U1', 60)),
+      h('label', {}, "x' Ω/km", num(pn, 'x', 60, '0.01')), h('label', {}, '%e sınırı', num(pn, 'limit', 55, '0.1')),
+      h('label', {}, 'Besleme kablosu', txt(pn.feeder, 'cable', 110)), h('label', {}, 'L (m)', num(pn.feeder, 'L', 60)), h('label', {}, 'S (mm²)', num(pn.feeder, 'S', 60)));
+    const table = h('table', { class: 'count-table panel-table' },
+      h('thead', {}, h('tr', {}, ...['No', 'Açıklama', 'Faz', 'P kW', 'cos φ', 'L m', 'S mm²', 'Kablo', 'Eğri', 'In A', 'RCD', 'I A', '%e', ''].map((t) => h('th', {}, t)))), body);
+    const actions = h('div', { class: 'actions', style: 'flex-wrap:wrap' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { const n = pn.circuits.length + 1; pn.circuits.push({ no: String(n), desc: 'Priz', phase: 'L1', P: 1, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true }); rows(); refresh(); } }, '+ Devre'),
+      h('button', { class: 'btn', type: 'button', title: 'Tek fazlı devreleri büyükten küçüğe en az yüklü faza dağıtır', onclick: () => { balancePhases(pn); rows(); refresh(); toast('Fazlar dengelendi'); } }, 'Fazları dengele'),
+      h('button', { class: 'btn', type: 'button', onclick: () => saveBlob(`${pn.name}_cetvel.csv`, panelCsv(pn), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { if (await confirmDialog('Yeni pano', 'Mevcut cetvel silinip örnek pano yüklensin mi?', 'Evet')) { panelData = newPanel(); savePanel(); panelDialog(); } } }, 'Sıfırla'),
+      h('span', { style: 'flex:1' }),
+      h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); editor.run('panelplace'); } }, 'Tek hat + cetveli çizime yerleştir'));
+    f.append(h('h2', {}, 'Pano hesap cetveli ve tek hat şeması'), head, h('div', { style: 'overflow:auto;max-height:52vh' }, table), sumBox,
+      h('p', { class: 'note' }, 'I = P/(√3·U·cosφ) (3F) veya P/(U·cosφ) (1F). Koruma "oto": I değerinden büyük ilk standart anma akımı (In ≥ Ib). Kablonun akım taşıma kapasitesi (In ≤ Iz) ve kısa devre/seçicilik kontrolü yapılmaz; döşeme şekli ve düzeltme katsayılarına göre ayrıca doğrulanmalıdır. Veriler bu tarayıcıda saklanır.'),
+      actions);
+    rows(); refresh();
+  }).then(() => dlg.classList.remove('wide'));
+}
+function placePanel(p) {
+  const hgt = app.textHeight || editor.defaultTextHeight();
+  const { entities, res } = panelEntities(doc, panelData, p, hgt);
+  doc.addEntities(`${panelData.name} tek hat şeması`, entities);
+  renderLayers();
+  toast(`${panelData.name}: ${entities.length} nesne eklendi — talep ${fmt(res.Pt, 2)} kW, ana şalter 3x${res.main} A`);
+  renderer.zoomExtents();
 }
 
 function showInfo() {
@@ -1076,7 +1164,7 @@ const IDB = {
 let lastAutosave = 0;
 setInterval(async () => {
   if (!doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
-  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), dxf: writeDxf(doc) }); lastAutosave = Date.now(); } catch { /* yok say */ }
+  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), dxf: writeDxf2004(doc) }); lastAutosave = Date.now(); } catch { /* yok say */ }
 }, 15000);
 doc.on((k) => { if (k === 'load') IDB.del('recovery').catch(() => {}); });
 async function checkRecovery() {

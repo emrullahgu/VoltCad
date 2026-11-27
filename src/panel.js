@@ -1,0 +1,152 @@
+// Pano hesap cetveli ve tek hat şeması üretimi
+import { voltageDrop } from './calc.js';
+import { ensureSymbolBlock } from './symbols.js';
+
+// Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
+export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
+
+export function newPanel() {
+  return {
+    name: 'TP-1', U: 400, U1: 230, ks: 0.7, x: 0.08, limit: 3,
+    feeder: { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' },
+    circuits: [
+      { no: '1', desc: 'Aydınlatma', phase: 'L1', P: 0.8, cos: 0.95, L: 25, cable: 'NYM 3x1,5', S: 1.5, curve: 'B', In: 0, rcd: false },
+      { no: '2', desc: 'Priz', phase: 'L2', P: 2.0, cos: 0.9, L: 30, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true },
+      { no: '3', desc: 'Klima', phase: 'L3', P: 2.5, cos: 0.85, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'C', In: 0, rcd: true },
+      { no: '4', desc: 'Motor / pompa', phase: '3F', P: 5.5, cos: 0.85, L: 40, cable: 'NYY 4x4', S: 4, curve: 'C', In: 0, rcd: false },
+    ],
+  };
+}
+
+const nextRating = (I) => RATINGS.find((r) => r >= I - 1e-9) ?? null;
+
+/** Devre ve pano sonuçları */
+export function computePanel(pn) {
+  const rows = pn.circuits.map((c) => {
+    const three = c.phase === '3F';
+    const r = voltageDrop({ phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: +c.P || 0, cosphi: +c.cos || 1, L: +c.L || 0, S: +c.S || 1.5, mat: c.mat || 'Cu', x: pn.x });
+    const sug = nextRating(r.I);
+    const In = +c.In || sug;
+    return { ...c, I: r.I, pct: r.pct, dU: r.dU, sug, InUsed: In, warnIn: In && In < r.I - 1e-9 };
+  });
+  const phases = { L1: 0, L2: 0, L3: 0 };
+  let Pk = 0, S = 0;
+  for (const r of rows) {
+    const P = +r.P || 0;
+    Pk += P; S += P / Math.max(0.05, +r.cos || 1);
+    if (r.phase === '3F') { phases.L1 += P / 3; phases.L2 += P / 3; phases.L3 += P / 3; }
+    else if (phases[r.phase] !== undefined) phases[r.phase] += P;
+  }
+  const cos = S ? Pk / S : 1;
+  const Pt = Pk * (+pn.ks || 1);
+  const It = Pt ? (Pt * 1000) / (Math.sqrt(3) * pn.U * cos) : 0;
+  const vals = Object.values(phases), avg = (vals[0] + vals[1] + vals[2]) / 3;
+  const unbalance = avg ? ((Math.max(...vals) - Math.min(...vals)) / avg) * 100 : 0;
+  // en yüklü faz akımı (talep katsayısı uygulanmış, faz gerilimi)
+  const Imax = (Math.max(...vals) * (+pn.ks || 1) * 1000) / (pn.U1 * cos);
+  const feed = voltageDrop({ phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, S: +pn.feeder.S || 1, mat: pn.feeder.mat || 'Cu', x: pn.x });
+  const main = nextRating(Math.max(It, Imax));
+  return { rows, phases, Pk, Pt, cos, It, Imax, unbalance, feed, main };
+}
+
+/** Tek fazlı devreleri en az yüklü faza dağıt (büyükten küçüğe) */
+export function balancePhases(pn) {
+  const load = { L1: 0, L2: 0, L3: 0 };
+  for (const c of pn.circuits) if (c.phase === '3F') { load.L1 += c.P / 3; load.L2 += c.P / 3; load.L3 += c.P / 3; }
+  const singles = pn.circuits.filter((c) => c.phase !== '3F').sort((a, b) => (+b.P || 0) - (+a.P || 0));
+  for (const c of singles) {
+    const ph = Object.keys(load).sort((a, b) => load[a] - load[b])[0];
+    c.phase = ph; load[ph] += +c.P || 0;
+  }
+  return pn;
+}
+
+const f = (v, d = 2) => (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d });
+
+/**
+ * Tek hat şeması + cetvel varlıklarını üretir.
+ * @param {number[]} at sol-üst köşe (çizim koordinatı)
+ * @param {number} h yazı yüksekliği (çizim birimi)
+ */
+export function panelEntities(doc, pn, at, h) {
+  const res = computePanel(pn);
+  ensureSymbolBlock(doc, 'VC_MCB'); ensureSymbolBlock(doc, 'VC_KAK');
+  const LY = 'E-TEK-HAT', LT = 'E-CETVEL';
+  if (!doc.layers.has(LY)) doc.addLayer(LY, '#ffffff');
+  if (!doc.layers.has(LT)) doc.addLayer(LT, '#00ffff');
+  const E = [];
+  const line = (x1, y1, x2, y2, layer = LY, extra = {}) => E.push({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 }, ...extra });
+  const text = (s, x, y, th = h, rot = 0, ha = 0, va = 0, layer = LY, color = 256) => E.push({ type: 'TEXT', layer, colorIndex: color, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: va });
+  const sym = (name, x, y, size, rot = 0) => E.push({ type: 'INSERT', layer: LY, colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1 });
+
+  const [x0, y0] = at;
+  const n = Math.max(1, pn.circuits.length);
+  const sp = h * 9, sz = h * 5;
+  const busY = y0 - h * 22;
+  const busX0 = x0 + h * 4, busX1 = busX0 + sp * (n + 0.5);
+  const feedX = busX0 + sp * 0.25 + (sp * (n - 1)) / 2;
+  // başlık
+  text(`${pn.name} TEK HAT ŞEMASI`, x0, y0, h * 1.6, 0, 0, 0, LY, 2);
+  // besleme
+  line(feedX, y0 - h * 3, feedX, y0 - h * 8);
+  text(`${pn.feeder.cable}  L=${f(pn.feeder.L, 1)} m  %e=${f(res.feed.pct)}`, feedX + h, y0 - h * 5.5, h * 0.9);
+  sym('VC_MCB', feedX, y0 - h * 8 - sz / 2, sz);
+  text(`ANA ŞALTER 3x${res.main ?? '?'} A`, feedX + h * 1.5, y0 - h * 10.5, h);
+  line(feedX, y0 - h * 8 - sz, feedX, busY);
+  // bara
+  line(busX0, busY, busX1, busY, LY, { lineweight: 13 });
+  line(busX0, busY - h * 0.35, busX1, busY - h * 0.35);
+  text(`L1-L2-L3-N-PE  ${pn.U}/${pn.U1} V  50 Hz`, busX0, busY + h * 0.6, h * 0.9);
+  // devreler: tüm devreler ortak alt hizada biter
+  const topDrop = h * 1.5, rcdH = sz + h;
+  const yEnd = busY - topDrop - rcdH - sz - h * 22;
+  res.rows.forEach((c, i) => {
+    const x = busX0 + sp * (i + 0.75);
+    let y = busY;
+    line(x, y, x, y - topDrop); y -= topDrop;
+    if (c.rcd) { sym('VC_KAK', x, y - sz / 2, sz); text('30 mA', x + h * 1.7, y - sz / 2, h * 0.75, 0, 0, 2); y -= sz; line(x, y, x, y - h); y -= h; }
+    else { line(x, y, x, y - rcdH); y -= rcdH; }
+    sym('VC_MCB', x, y - sz / 2, sz); y -= sz;
+    line(x, y, x, yEnd);
+    const lbl = [`${c.curve || 'B'}${c.InUsed ?? '?'} A`, c.cable, `L=${f(c.L, 1)} m  %e=${f(c.pct)}`, `${f(c.P)} kW  ${c.phase}`, c.desc];
+    lbl.forEach((s, k) => text(s, x - h * 0.6 - k * h * 1.4, y - h * 0.8, h * 0.85, Math.PI / 2, 2, 0));
+    text(c.no, x, yEnd - h * 0.6, h, 0, 1, 3);
+  });
+  // cetvel
+  const cols = [['No', 3], ['Açıklama', 14], ['Faz', 3.5], ['P (kW)', 5], ['cos φ', 4], ['I (A)', 5], ['Koruma', 6], ['RCD', 4], ['Kablo', 11], ['L (m)', 4.5], ['%e', 4.5]];
+  const tw = cols.reduce((s, c) => s + c[1], 0) * h;
+  const rowH = h * 1.8;
+  let ty = yEnd - h * 6;
+  const tx0 = x0;
+  const hline = (y) => line(tx0, y, tx0 + tw, y, LT);
+  text(`${pn.name} PANO HESAP CETVELİ`, tx0, ty + h * 1.2, h * 1.3, 0, 0, 0, LT, 2);
+  const rowsData = [cols.map((c) => c[0]), ...res.rows.map((c) => [c.no, c.desc, c.phase, f(c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? '30mA' : '-', c.cable, f(c.L, 1), f(c.pct)])];
+  const top = ty;
+  hline(ty);
+  for (const r of rowsData) {
+    let cx = tx0;
+    r.forEach((s, k) => { text(String(s ?? ''), cx + h * 0.4, ty - rowH + h * 0.5, h * 0.85, 0, 0, 0, LT); cx += cols[k][1] * h; });
+    ty -= rowH; hline(ty);
+  }
+  let cx = tx0;
+  for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }
+  // özet
+  const sum = [
+    `Kurulu güç: ${f(res.Pk)} kW   Eşzamanlılık: ${f(pn.ks)}   Talep gücü: ${f(res.Pt)} kW   cos φ (ort.): ${f(res.cos)}`,
+    `Talep akımı: ${f(res.It, 1)} A (dengeli)   En yüklü faz: ${f(res.Imax, 1)} A   Ana şalter: 3x${res.main ?? '?'} A`,
+    `Faz yükleri (kurulu): L1=${f(res.phases.L1)} kW  L2=${f(res.phases.L2)} kW  L3=${f(res.phases.L3)} kW   Dengesizlik: %${f(res.unbalance, 1)}`,
+    `Besleme: ${pn.feeder.cable}, L=${f(pn.feeder.L, 1)} m, %e=${f(res.feed.pct)} (talep gücü ile)`,
+  ];
+  sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
+  return { entities: E, res };
+}
+
+export function panelCsv(pn) {
+  const res = computePanel(pn);
+  const head = ['No', 'Açıklama', 'Faz', 'P (kW)', 'cos φ', 'I (A)', 'Koruma', 'RCD', 'Kablo', 'Kesit (mm²)', 'L (m)', '%e'];
+  const rows = res.rows.map((c) => [c.no, c.desc, c.phase, f(c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? ''}`, c.rcd ? '30 mA' : '', c.cable, f(c.S), f(c.L, 1), f(c.pct)]);
+  rows.push([]);
+  rows.push(['Kurulu güç (kW)', f(res.Pk)], ['Eşzamanlılık', f(pn.ks)], ['Talep gücü (kW)', f(res.Pt)], ['Talep akımı (A)', f(res.It, 1)], ['Ana şalter (A)', res.main ?? ''],
+    ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], ['Dengesizlik (%)', f(res.unbalance, 1)]);
+  return '﻿' + [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+}

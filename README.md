@@ -26,14 +26,17 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
 | Komut satırı | AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
 | Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama |
-| Kayıt / çıktı | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
-| Tarama ve blok | Kapalı polyline / daire sınırlarından tarama (SOLID, ANSI31, ANSI32, ANSI37, NET, LINE; ölçek ve açı), seçimden blok oluşturma (B), çizimdeki blokları ekleme (I) |
+| Kayıt | **DXF 2004 (AC1018, varsayılan)**: LWPOLYLINE, MTEXT, HATCH, SPLINE, ELLIPSE, bloklar ve öznitelikler, çizgi tipi/kalınlığı, gerçek renk korunur; bağımsız denetleyiciyle (ezdxf audit) 0 hata. Ölçü/MLEADER/TABLE çizgi+yazıya dönüştürülür. İsteğe bağlı DXF R12 |
+| Pano / tek hat | Devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
+| Çıktı (eski) | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
+| Tarama ve blok | **İç noktaya tıklayarak otomatik sınır** (kesişen ayrı çizgilerden oda bulma) veya kapalı polyline / daire sınırlarından tarama; iç noktadan oda alanı (AN) (SOLID, ANSI31, ANSI32, ANSI37, NET, LINE; ölçek ve açı), seçimden blok oluşturma (B), çizimdeki blokları ekleme (I) |
 
 ### Bilinen sınırlamalar
 
 - **DWG olarak kaydetme yoktur.** Düzeltilen çizim DXF olarak kaydedilir; AutoCAD'de açıp `SAVEAS` ile DWG yapılabilir.
 - R12 DXF'te karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) kayıtta **çizgi + yazıya dönüştürülür** (tarama desenleri LINE, dolu taramalar SOLID üçgenleri). Görüntülemede bu nesneler tam çizilir.
-- Tarama sınırı nesne seçilerek belirlenir; iç noktaya tıklayarak otomatik sınır bulma yoktur.
+- İç noktadan sınır bulma ekranda görünen geometriyle çalışır; adalar (iç içe kapalı alanlar) otomatik çıkarılmaz.
+- Pano modülü kablo akım taşıma kapasitesi (In ≤ Iz), kısa devre ve seçicilik kontrolü yapmaz.
 - PDF'te yazılar Helvetica ile basılır (SHX değil); kâğıt alanı (Layout) sekmeleri yerine model alanından pencere/ölçekle çıktı alınır.
 - Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
 - Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
@@ -75,6 +78,9 @@ src/modify.js          Kırp, uzat, ötele, yuvarla, parçala geometrisi
 src/symbols.js         Elektrik sembol kütüphanesi ve blok metrajı
 src/calc.js            Gerilim düşümü hesabı
 src/pdf.js             Ölçekli vektörel PDF yazıcı (harici kütüphane yok)
+src/dxf2004.js         DXF 2004 yazıcı (src/dxf-template.js iskeleti tools/make_dxf_template.py ile ezdxf'ten üretilir)
+src/boundary.js        İç noktadan kapalı sınır bulma (düzlemsel graf, yüz izleme)
+src/panel.js           Pano hesap cetveli, faz dengeleme, tek hat şeması üretimi
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
 electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC)

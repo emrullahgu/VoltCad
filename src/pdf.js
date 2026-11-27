@@ -10,6 +10,20 @@ const PT = 72 / 25.4; // mm -> pt
 // Unicode -> cp1254 bayt (WinAnsi + Türkçe farkları)
 const TR = { 'Ğ': 0xd0, 'İ': 0xdd, 'Ş': 0xde, 'ğ': 0xf0, 'ı': 0xfd, 'ş': 0xfe };
 const W1252 = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, '‹': 0x8b, 'Œ': 0x8c, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, '›': 0x9b, 'œ': 0x9c, 'Ÿ': 0x9f };
+// Adobe Symbol yazı tipindeki karşılıklar (Helvetica'da olmayan işaretler)
+const SYM = { 'α': 0x61, 'β': 0x62, 'γ': 0x67, 'δ': 0x64, 'Δ': 0x44, 'ε': 0x65, 'θ': 0x71, 'λ': 0x6c, 'μ': 0x6d, 'π': 0x70, 'ρ': 0x72, 'σ': 0x73, 'Σ': 0x53, 'τ': 0x74,
+  'φ': 0x66, 'ϕ': 0x6a, 'Φ': 0x46, 'ω': 0x77, 'Ω': 0x57, '√': 0xd6, '≤': 0xa3, '≥': 0xb3, '≈': 0xbb, '≠': 0xb9, '∞': 0xa5, '→': 0xae, '←': 0xac, '∑': 0xe5 };
+const esc = (c) => (c === 0x28 || c === 0x29 || c === 0x5c ? '\\' + String.fromCharCode(c) : c < 0x20 || c > 0x7e ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c));
+/** Metni Helvetica / Symbol parçalarına ayırıp PDF metin operatörleri üretir */
+function textOps(s, fs) {
+  const runs = [];
+  for (const ch of s) {
+    const sym = SYM[ch] !== undefined;
+    const last = runs[runs.length - 1];
+    if (last && last.sym === sym) last.s += ch; else runs.push({ sym, s: ch });
+  }
+  return runs.map((r) => r.sym ? `/F2 ${n(fs)} Tf (${[...r.s].map((ch) => esc(SYM[ch])).join('')}) Tj` : `/F1 ${n(fs)} Tf (${encText(r.s)}) Tj`).join(' ');
+}
 function encText(s) {
   let out = '';
   for (const ch of s) {
@@ -48,7 +62,7 @@ export async function plotPdf(doc, o) {
   const unitMm = unitToMeter(doc.units) * 1000;
   let k; // kâğıt mm / çizim birimi
   if (o.scaleN) k = unitMm / o.scaleN;
-  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h);
+  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * 0.96; // %4 kenar payı
   const scaleText = o.scaleN ? `1:${o.scaleN}` : `~1:${Math.round(unitMm / k)}`;
   const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
   const X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
@@ -130,7 +144,7 @@ export async function plotPdf(doc, o) {
         let dy = p.va === 'middle' ? -size / 2 : p.va === 'top' ? -size : p.va === 'bottom' ? size * 0.25 : 0;
         const c = Math.cos(p.rot), si = Math.sin(p.rot), wf = p.wf || 1;
         const tx = X(p.x) + dx * c - dy * si, ty = Y(p.y) + dx * si + dy * c;
-        ops.push(`BT /F1 ${n(fs)} Tf ${n(c * wf)} ${n(si * wf)} ${n(-si)} ${n(c)} ${n(tx)} ${n(ty)} Tm (${encText(p.str)}) Tj ET`);
+        ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(-si)} ${n(c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
       }
     }
   }
@@ -205,15 +219,16 @@ function buildPdf(W, H, stream, title) {
   const obj = (num, body) => { offsets[num] = pos; push(`${num} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`);
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 5 0 R /F2 7 0 R >> >> /Contents 4 0 R >>`);
   obj(4, () => { push(`<< /Length ${stream.data.length} ${stream.filter}>>\nstream\n`); push(stream.data); push('\nendstream'); });
   obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   obj(6, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
+  obj(7, '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
   const xref = pos;
-  let x = `xref\n0 7\n0000000000 65535 f \n`;
-  for (let i = 1; i <= 6; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  let x = `xref\n0 8\n0000000000 65535 f \n`;
+  for (let i = 1; i <= 7; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
   push(x);
-  push(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push(`trailer\n<< /Size 8 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(pos);
   let o = 0;
   for (const p of parts) { out.set(p, o); o += p.length; }

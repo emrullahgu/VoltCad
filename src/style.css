@@ -177,3 +177,7 @@ body.light .canvas-wrap { background: #fff; }
 @media (max-width: 560px) { .toolbar { display: flex; } .toolbar .sep { width: 1px; height: auto; } }
 .recent-list { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .recent-list .recent { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg.wide { width: min(1240px, 97vw); }
+.panel-table input, .panel-table select { padding: 3px 5px; font-size: 12px; }
+.panel-table td { padding: 2px 3px; }
+.panel-table .ok { color: var(--ok); font-weight: 700; } .panel-table .bad { color: var(--danger); font-weight: 700; }
