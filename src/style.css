@@ -200,3 +200,6 @@ body.light .canvas-wrap { background: #fff; }
 .dcl .dcl-text { font-size: 12.5px; }
 .dcl .dcl-spacer { height: 6px; }
 .dcl .dcl-img { min-width: 40px; min-height: 30px; border: 1px dashed var(--line); border-radius: 4px; }
+.view3d-wrap { position: absolute; inset: 0; z-index: 6; background: #1b1f24; }
+.view3d-wrap .view3d { position: absolute; inset: 0; display: block; }
+.view3d-bar { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; gap: 4px; flex-wrap: wrap; background: rgba(20,23,28,.85); padding: 4px; border-radius: 8px; border: 1px solid var(--line); }

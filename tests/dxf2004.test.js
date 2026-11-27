@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
+import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
@@ -11,7 +12,7 @@ const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-w
 const parse = (buf, dxf) => {
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
   const ptr = lib.dwg_read_data(ab, dxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
-  const db = lib.convert(ptr); lib.dwg_free(ptr);
+  const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
   return { header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities };
 };
 let hasEzdxf = true;

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert';
 import fs from 'node:fs';
+import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { plotPdf, hatchSegments } from '../src/pdf.js';
 import { writeDxf, earClip } from '../src/dxfwriter.js';
@@ -63,7 +64,7 @@ test('PDF: pafta (layout) 1:1 ve 1:50 model penceresi', async () => {
   const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
   const buf = fs.readFileSync('samples/layout_test.dxf');
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
-  const db = lib.convert(ptr);
+  const db = normalizeLibredwg(lib.convert(ptr));
   const doc = new CadDocument();
   doc.load({ header: db.header, layers: db.tables.LAYER.entries, blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({ name: b.name, basePoint: b.basePoint, entities: b.entities, handle: b.handle })), entities: db.entities, layouts: db.objects.LAYOUT.map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })) }, 'x');
   assert.equal(doc.items.size, 4);

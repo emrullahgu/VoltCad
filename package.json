@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "@mlightcad/libredwg-web": "0.9.4",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "electron": "^39.8.10",

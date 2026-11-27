@@ -15,10 +15,10 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Gezinme | Teker yakınlaştırma, orta tuş / Boşluk+sürükle kaydırma, dokunmatik iki parmak, tümünü göster |
 | Seçim | Tık, pencere (sol→sağ), kesişen (sağ→sol), Shift ile ekle/çıkar, tutamaçla düzenleme |
 | Çizim | Çizgi, polyline, dikdörtgen, çokgen (iç/dış), daire, yay (3 nokta), elips, spline (uydurma noktaları), yazı, tablo (Excel'den yapıştır) |
-| Ölçülendirme | Doğrusal, hizalı, yarıçap, çap, açısal (iç/dış açı); DIMSTYLE: yazı/ok boyu, hane, ondalık ayırıcı, eğik çizgi, ölçek katsayısı (DIMLFAC), sonek; mevcut ölçülere toplu uygulama |
+| Ölçülendirme | Doğrusal, hizalı, yarıçap, çap, açısal (iç/dış açı), **yay uzunluğu (DAR)**, **koordinat (DOR, X/Y)**; DIMSTYLE: yazı/ok boyu, hane, ondalık ayırıcı, eğik çizgi, ölçek katsayısı (DIMLFAC), sonek; mevcut ölçülere toplu uygulama |
 | Dış referans | XATTACH: DWG/DXF dosyasını `dosya|katman` önekli katmanlarla referans blok olarak bağlama |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
-| Düzenleme | CHAMFER (pah), STRETCH, BREAK, JOIN, OVERKILL (çift/sıfır nesneler), PURGE (kullanılmayan katman/blok); taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
+| Düzenleme | CHAMFER (pah), STRETCH, BREAK, JOIN, OVERKILL (çift/sıfır nesneler), PURGE (kullanılmayan katman/blok); taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), **polar dizi (AP)**, özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
 | **AutoLISP** | Korumalı alanda çalışan, AutoLISP gibi **dinamik kapsamlı** yorumlayıcı: `defun c:` komutları komut satırından çağrılır; `command`, `entget/entmod/entmake/entdel/entlast/entnext`, `ssget` ("X", "W", "C", "I", "L", "P" + grup kodu filtreleri), `getpoint/getreal/getint/getstring/getkword/getdist/getangle/entsel` + `initget`, `getvar/setvar`, `tblsearch`, `wcmatch`, liste/dize/matematik fonksiyonları, `vl-sort`, `vl-remove-if`, `vl-string-*`, `vl-catch-all-apply`. Komut satırında `(ifade)` ve `!değişken`. LISP kütüphanesi (açılışta otomatik yükleme), konsol, örnek elektrik araçları (KABLOBOY, NUMARALA, BLOKSAY, GUCTOPLA, KATMANA). **DCL diyalogları** (dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; load_dialog/new_dialog/action_tile/set_tile/get_tile/start_list/add_list/start_dialog/done_dialog). Dosya G/Ç (`open`, `read-line`, `write-line`, `getfiled`…) yalnız korumalı sanal klasörde; gerçek disk/ağ/sistem erişimi yoktur → `acad.lsp` türü LISP virüsleri çalışamaz |
 | Script (.scr) | AutoCAD betik sözdizimi (boşluk/satır sonu = Enter, satır içi LISP): LINE, PLINE, RECTANG, POLYGON, CIRCLE, ARC, POINT, TEXT (J/yaslama), ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, EXPLODE, CHPROP, -LAYER (M/S/N/C/LT/ON/OFF/F/T/LO/U), -INSERT, DIMLINEAR/DIMALIGNED, ZOOM, UNDO/U/REDO, OSNAP, ORTHO, QSAVE ve LISP `c:` komutları |
 | İçe aktarma | DWG, DXF, **PDF (vektörel → LINE/LWPOLYLINE/SOLID tarama/TEXT; sayfa ve 1:N ölçek)**, **CSV/TXT koordinat** (No;X;Y;Z;Açıklama, ondalık virgül, jeodezik Y-X sırası), LSP, SCR — sürükle-bırak dahil |
@@ -28,17 +28,20 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
 | Güvence | 15 sn'de bir otomatik kurtarma kaydı (IndexedDB), açılışta kurtarma önerisi |
 | Ölçüm | Mesafe (ΔX, ΔY, açı), alan/çevre (nokta ile veya seçili kapalı polyline/daire), m² dönüşümü |
-| Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; OSNAP (F3), ızgara (F7), ORTHO (F8), **POLAR izleme (F10, artım 5–90°)**, **dinamik giriş (F12)** |
+| Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; OSNAP (F3), ızgara (F7), ORTHO (F8), **POLAR izleme (F10, artım 5–90°)**, **dinamik giriş (F12)**, **OTRACK nesne izleme (F11)** |
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
 | Komut satırı | Kullanıcı takma adları (acad.pgp biçimi, PGP komutu), ↑/↓ kalıcı komut geçmişi, yazarken öneri listesi (Tab/Enter); AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
-| Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama |
-| Paftalar (Layout) | DWG/DXF paftaları sekmelerle gösterilir: kâğıt alanı nesneleri (antet, çerçeve) + ölçekli ve kırpılmış model pencereleri; paftadan 1:1 vektörel PDF (antetin kendisiyle). Paftada düzenleme kapalı, ölçme açık |
+| Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama, **katman diyaloğu (ad, çizgi tipi/kalınlığı, saydamlık %0–90)** |
+| Paftalar (Layout) | DWG/DXF paftaları sekmelerle gösterilir: kâğıt alanı nesneleri (antet, çerçeve) + ölçekli ve kırpılmış model pencereleri; paftadan 1:1 vektörel PDF (antetin kendisiyle). **Paftada kâğıt alanı düzenleme**, MV ile yeni pencere (otomatik ölçek), VPS/pencere diyaloğu ile ölçek ve kilit, LAYOUTNEW (A4–A0) |
 | Altlık | PNG/JPG/WEBP ve taranmış PDF sayfası altlık resmi (1:N ile gerçek ölçek veya iki nokta), saydamlık, çerçeve, çizim sırası |
 | Proje biçimi | **.vcad**: resimler, VoltCAD ölçüleri, paftalar ve pano verisi dahil kayıpsız; otomatik kurtarma bu biçimle |
 | Aydınlatma | AYD: odaya tıkla → lümen yöntemi (N = E·A/(Φ·UF·MF)), oda indeksi, Ē, W/m², W/m²/100 lx, en az armatürlü ızgara yerleşimi (aralık oranı ≤ 1,67), sonuç notu |
 | Kayıt | **DXF 2004 (AC1018, varsayılan)**: LWPOLYLINE, MTEXT, HATCH, SPLINE, ELLIPSE, bloklar ve öznitelikler, çizgi tipi/kalınlığı, gerçek renk korunur; bağımsız denetleyiciyle (ezdxf audit) 0 hata. Ölçü/MLEADER/TABLE çizgi+yazıya dönüştürülür. İsteğe bağlı DXF R12 |
 | Pano / tek hat | Devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
 | Çıktı (eski) | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
+| Parametrik | Geometrik kısıtlamalar (yatay, düşey, paralel, dik, eşit, çakışık, sabit, eşmerkezli) ve boyutsal (uzunluk, yarıçap); tutamaçla düzenlemede ilişkiler korunur; CSHOW/DELCON |
+| Dinamik blok | Görünürlük durumlu bloklar (DYNBLOCK); hazır dinamik elektrik sembolleri (priz: normal/etanj/topraklı/çift, anahtar, armatür, koruma) — durum özellik panelinden değişir, DXF'e o durumun bloğu yazılır |
+| **3B görünüm** | `3B` / `3DORBIT`: three.js ile döndür/kaydır/yakınlaştır, izometrik ve ana görünümler; 3DFACE, POLYLINE3D, kalınlık (thickness) ile yükseltilmiş polyline/daire/SOLID, yükseklik (elevation), bloklarda Z |
 | Tarama ve blok | **İç noktaya tıklayarak otomatik sınır** (kesişen ayrı çizgilerden oda bulma) veya kapalı polyline / daire sınırlarından tarama; iç noktadan oda alanı (AN) (SOLID, ANSI31, ANSI32, ANSI37, NET, LINE; ölçek ve açı), seçimden blok oluşturma (B), çizimdeki blokları ekleme (I) |
 
 ### Bilinen sınırlamalar
@@ -50,9 +53,10 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 - PDF'te yazılar Helvetica ile basılır (SHX değil); kâğıt alanı (Layout) sekmeleri yerine model alanından pencere/ölçekle çıktı alınır.
 - Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
 - Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
-- Yalnızca model alanı (Model Space) gösterilir; kâğıt alanı yerleşimleri (Layout) gösterilmez.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
-- 3D katı (3DSOLID), TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
+- 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
+- Kısıtlamalar yalnız LINE ve CIRCLE/ARC için; kısıtlama ekleme geri alınamaz (DELCON ile silinir). Pencere ölçek değişiklikleri geri al kapsamında değildir. Kâğıt alanı paftaları DXF'e yazılmaz (.vcad'de korunur).
+- TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
 
 ## Geliştirme
 
@@ -111,15 +115,15 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 | AutoCAD özelliği | VoltCAD | Not |
 |---|---|---|
 | 2B çizim (LINE, PLINE, CIRCLE, ARC, POLYGON, RECTANG, ELLIPSE, SPLINE, HATCH) | ✔ | |
-| OSNAP, POLAR, DYN, ORTHO | ✔ | OTRACK (nesne izleme) ve UCS yok |
-| COPY, MOVE, ROTATE, SCALE, MIRROR, TRIM, EXTEND, CHAMFER, FILLET, ARRAY, OFFSET, STRETCH, BREAK, JOIN | ✔ | Polar dizi yok; TRIM/EXTEND/OFFSET ELLIPSE/SPLINE'da yok |
-| Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | Katman saydamlığı yok |
-| Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap) + DIMSTYLE | ✔ | Yay uzunluğu ve koordinat ölçüsü yok |
+| OSNAP, POLAR, OTRACK, DYN, ORTHO | ✔ | UCS yok |
+| COPY, MOVE, ROTATE, SCALE, MIRROR, TRIM, EXTEND, CHAMFER, FILLET, ARRAY, OFFSET, STRETCH, BREAK, JOIN | ✔ | TRIM/EXTEND/OFFSET ELLIPSE/SPLINE'da yok |
+| Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | |
+| Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap, yay, koordinat) + DIMSTYLE | ✔ | |
 | TEXT, MTEXT, MLEADER (not), REVCLOUD, TABLE | ✔ | Tablo veri bağlantısı yok (Excel'den yapıştırma var) |
-| Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ (görüntüleme + PDF) | Paftada düzenleme ve yeni viewport oluşturma yok; DWF yok |
-| BLOCK, INSERT, öznitelikler | ✔ | Dinamik bloklar ve parametrik kısıtlamalar yok |
+| Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ | Dikdörtgen olmayan viewport yok; DWF yok |
+| BLOCK, INSERT, öznitelikler | ✔ | Dinamik blok: yalnız görünürlük durumları (esnetme/dizi parametresi yok); kısıtlamalar LINE/CIRCLE |
 | XREF, IMAGEATTACH, PDF altlık | ✔ | DGN ve nokta bulutu yok; XREF gömülü (bind) olarak eklenir |
-| 3B katı/yüzey modelleme, render | ✘ | Kapsam dışı |
+| 3B görüntüleme | ✔ | 3DFACE, 3B polyline, kalınlık/yükseklik; ACIS katılar ve render yok, 3B modelleme yok |
 | Script (.scr), AutoLISP, DCL | ✔ | Visual LISP ActiveX (vlax), VBA, .NET, ObjectARX yok |
 | PGP takma adları | ✔ | CUI/Ribbon özelleştirme ve araç paletleri yok (sembol kütüphanesi var) |
 | DWG okuma / DXF yazma | ✔ | DWG yazma yok (DXF 2004 kayıpsıza yakın) |

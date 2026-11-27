@@ -1,5 +1,6 @@
 // DWG/DXF ayrıştırma işçisi: libredwg (WASM) arayüzü kilitlenmeden arka planda çalışır.
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
+import { normalizeLibredwg } from './normalize.js';
 
 let libPromise = null;
 function getLib() {
@@ -20,6 +21,7 @@ self.onmessage = async (ev) => {
     try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
     const db = lib.convert(ptr);
     lib.dwg_free(ptr);
+    normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
     const out = {
       header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ },
       layers: db.tables.LAYER.entries,

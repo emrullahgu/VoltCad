@@ -53,6 +53,7 @@ export const COMMANDS = {
   GE: 'gc:EQ', GCEQUAL: 'gc:EQ', GCO: 'gc:COIN', GCCOINCIDENT: 'gc:COIN', GF: 'gc:FIX', GCFIX: 'gc:FIX', GCON: 'gc:CONC', GCCONCENTRIC: 'gc:CONC',
   DCLEN: 'gc:LEN', DCLINEAR: 'gc:LEN', DCRAD: 'gc:RAD', DCRADIUS: 'gc:RAD', DELCON: 'delcon', CSHOW: 'cshow', CONSTRAINTBAR: 'cshow',
   DYNBLOCK: 'dynblock', BVSTATE: 'dynblock', DINAMIKBLOK: 'dynblock',
+  '3D': 'view3d', '3B': 'view3d', ORBIT: 'view3d', '3DORBIT': 'view3d', VIEW3D: 'view3d',
   MV: 'mview', MVIEW: 'mview', PENCERE: 'mview', VPS: 'vpscale', VPSCALE: 'vpscale',
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
@@ -542,6 +543,7 @@ export class Editor {
       case 'dimstyle': app.dimStyleDialog?.(); return;
       case 'cshow': app.showConstraints = !(app.showConstraints ?? true); this.r.requestOverlay(); app.message(`Kısıtlama simgeleri ${app.showConstraints ? 'açık' : 'kapalı'}`); return;
       case 'dynblock': app.dynBlockDialog?.(); return;
+      case 'view3d': app.toggle3D?.(); return;
       case 'layoutnew': app.layoutNew?.(); return;
       case 'table': app.tableDialog?.(); return;
       case 'xattach': app.xattach?.(); return;

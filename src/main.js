@@ -71,6 +71,7 @@ const ICON = {
   dimarc: I('<path d="M5 17a9 9 0 0 1 14 0"/><path d="M3 12a11 11 0 0 1 18 0" stroke-dasharray="2 2"/>'),
   dimord: I('<path d="M4 20V4M4 20h16"/><path d="M10 14h6M10 14l-2 2" /><circle cx="16" cy="14" r="1.2"/>'),
   arraypolar: I('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="9" r="1.6"/><circle cx="17" cy="18" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="5" cy="9" r="1.6"/>'),
+  cube: I('<path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 12 21 7M12 12 3 7M12 12v10"/>'),
   ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
   spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
   polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
@@ -99,6 +100,7 @@ const ICON = {
   dimarc: I('<path d="M5 17a9 9 0 0 1 14 0"/><path d="M3 12a11 11 0 0 1 18 0" stroke-dasharray="2 2"/>'),
   dimord: I('<path d="M4 20V4M4 20h16"/><path d="M10 14h6M10 14l-2 2" /><circle cx="16" cy="14" r="1.2"/>'),
   arraypolar: I('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="9" r="1.6"/><circle cx="17" cy="18" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="5" cy="9" r="1.6"/>'),
+  cube: I('<path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 12 21 7M12 12 3 7M12 12v10"/>'),
   ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
   spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
   polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
@@ -245,7 +247,7 @@ const TOOLBAR = [
   ['dimlin', 'dimlin', 'Doğrusal ölçü (DLI)'], ['dimal', 'dimal', 'Hizalı ölçü (DAL)'], ['dimrad', 'dimrad', 'Yarıçap / çap ölçüsü (DRA / DDI)'], ['dimang', 'dimang', 'Açısal ölçü (DAN)'], ['dimarc', 'dimarc', 'Yay uzunluğu ölçüsü (DAR)'], ['dimord', 'dimord', 'Koordinat ölçüsü (DOR, O=orijin)'], ['cloud', 'cloud', 'Revizyon bulutu (RC)', 'markup'], ['note', 'note', 'Revizyon notu / ok (N)', 'markup'], '-',
   ['move', 'move', 'Taşı (M)'], ['copy', 'copy', 'Kopyala (CO)'], ['rotate', 'rotate', 'Döndür (RO)'], ['scale', 'scale', 'Ölçekle (SC)'], ['mirror', 'mirror', 'Aynala (MI)'], ['offset', 'offset', 'Ötele / offset (O)'],
   ['trim', 'trim', 'Kırp (TR)'], ['extend', 'extend', 'Uzat (EX)'], ['fillet', 'fillet', 'Yuvarla / köşe birleştir (F, R=yarıçap)'], ['chamfer', 'chamfer', 'Pah kır (CHA, U=mesafeler)'], ['explode', 'explode', 'Parçala (X)'], ['array', 'array', 'Dizi (AR)'], ['arraypolar', 'arraypolar', 'Dairesel dizi (AP)'], ['erase', 'erase', 'Sil (Del)'], '-',
-  ['xattach', 'xref', 'Dış referans bağla — DWG/DXF (XA)'], ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['areapick', 'areapick', 'İç noktadan alan — oda alanı (AN)'], ['hatch', 'hatch', 'Tarama — iç nokta veya sınır seç (H)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
+  ['xattach', 'xref', 'Dış referans bağla — DWG/DXF (XA)'], ['view3d', 'cube', '3B görünüm — döndür, hazır görünümler (3B)'], ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['areapick', 'areapick', 'İç noktadan alan — oda alanı (AN)'], ['hatch', 'hatch', 'Tarama — iç nokta veya sınır seç (H)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
 ];
 for (const t of TOOLBAR) {
   if (t === '-') { $('#toolbar').append(h('div', { class: 'sep' })); continue; }
@@ -286,7 +288,7 @@ const CMD_DESC = {
   block: 'Blok oluştur', insert: 'Blok ekle', plot: 'Ölçekli PDF', panel: 'Pano cetveli / tek hat', dimlin: 'Doğrusal ölçü', dimal: 'Hizalı ölçü',
   'gc:HOR': 'Yatay kısıtlama', 'gc:VER': 'Düşey kısıtlama', 'gc:PAR': 'Paralel kısıtlama', 'gc:PERP': 'Dik kısıtlama', 'gc:EQ': 'Eşit kısıtlama', 'gc:COIN': 'Çakışık kısıtlama', 'gc:FIX': 'Sabit kısıtlama', 'gc:CONC': 'Eşmerkezli kısıtlama', 'gc:LEN': 'Uzunluk kısıtlaması', 'gc:RAD': 'Yarıçap kısıtlaması', delcon: 'Kısıtlama sil', dynblock: 'Dinamik blok', mview: 'Görünüm penceresi', layoutnew: 'Yeni pafta',
   arraypolar: 'Dairesel dizi', dimarc: 'Yay uzunluğu ölçüsü', dimord: 'Koordinat ölçüsü',
-  ellipse: 'Elips', spline: 'Spline', polygon: 'Çokgen', chamfer: 'Pah kır', dimrad: 'Yarıçap ölçüsü', dimdia: 'Çap ölçüsü', dimang: 'Açısal ölçü', dimstyle: 'Ölçü stili', table: 'Tablo', xattach: 'Dış referans (XREF)', aliasedit: 'Komut takma adları',
+  view3d: '3B görünüm', ellipse: 'Elips', spline: 'Spline', polygon: 'Çokgen', chamfer: 'Pah kır', dimrad: 'Yarıçap ölçüsü', dimdia: 'Çap ölçüsü', dimang: 'Açısal ölçü', dimstyle: 'Ölçü stili', table: 'Tablo', xattach: 'Dış referans (XREF)', aliasedit: 'Komut takma adları',
   zoomext: 'Tümünü göster', stretch: 'Uzat-taşı', break: 'Kopar', join: 'Birleştir', overkill: 'Çift nesneleri sil', purge: 'Kullanılmayanları temizle', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
 };
 const EXTRA_CMDS = { APPLOAD: 'LISP yükle', SCRIPT: 'Betik çalıştır', PDFIMPORT: 'PDF içe aktar', LISP: 'LISP konsolu' };
@@ -1082,6 +1084,33 @@ app.dynBlockDialog = () => openDlg((f, resolve, close) => {
     h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, 'Çizimde blok yok.')])),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Oluştur')));
 });
+
+// ---------- 3B görünüm ----------
+let v3 = null, v3wrap = null;
+app.toggle3D = async (force) => {
+  const on = force ?? !(v3wrap && !v3wrap.classList.contains('hidden'));
+  if (!on) { v3wrap?.classList.add('hidden'); app.in3D = false; toast('2B görünüm'); return; }
+  if (app.inLayout) setLayout(-1);
+  busy(true, '3B görünüm hazırlanıyor…');
+  try {
+    const { Viewer3D } = await import('./view3d.js');
+    if (!v3wrap) {
+      v3wrap = h('div', { class: 'view3d-wrap' });
+      const bar = h('div', { class: 'view3d-bar' },
+        ...[['iso', 'İzometrik'], ['isoNE', 'İzo KD'], ['top', 'Üst'], ['front', 'Ön'], ['back', 'Arka'], ['right', 'Sağ'], ['left', 'Sol']].map(([k, l]) => h('button', { class: 'btn small', onclick: () => v3.view(k) }, l)),
+        h('button', { class: 'btn small', onclick: () => { v3.build(doc); } }, 'Yenile'),
+        h('button', { class: 'btn small primary', onclick: () => app.toggle3D(false) }, '2B'));
+      v3wrap.append(bar);
+      $('#canvasWrap').append(v3wrap);
+      v3 = new Viewer3D(v3wrap, renderer);
+    }
+    v3wrap.classList.remove('hidden');
+    app.in3D = true;
+    v3.resize();
+    const st = v3.build(doc);
+    toast(`3B: ${st.faces} yüz, ${st.segs} çizgi parçası${st.solids ? ` — ${st.solids} 3DSOLID/REGION gösterilemedi (ACIS verisi okunamıyor)` : ''}. Döndür: sol tık, kaydır: sağ tık, yakınlaştır: teker`);
+  } catch (err) { console.error(err); toast('3B görünüm açılamadı: ' + err.message, true); } finally { busy(false); }
+};
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };

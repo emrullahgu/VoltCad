@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
+import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { translate, rotate, mul } from '../src/geometry.js';
 
@@ -10,7 +11,7 @@ function parse(file) {
   const buf = fs.readFileSync(file);
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
   const ptr = lib.dwg_read_data(ab, /dxf$/i.test(file) ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
-  const db = lib.convert(ptr); lib.dwg_free(ptr);
+  const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
   return { header: db.header, layers: db.tables.LAYER.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities };
 }
 
@@ -49,7 +50,7 @@ test('DXF dışa aktar ve geri oku (round-trip)', async () => {
   fs.writeFileSync('/tmp/rt.dxf', txt);
   const ptr = lib.dwg_read_data(new TextEncoder().encode(txt).buffer, Dwg_File_Type.DXF);
   assert.ok(ptr, 'libredwg geri okuyamadı');
-  const db = lib.convert(ptr); lib.dwg_free(ptr);
+  const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
   const doc2 = new CadDocument();
   doc2.load({ header: db.header, layers: db.tables.LAYER.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities }, 'rt');
   const types = {}; for (const it of doc2.items.values()) types[it.e.type] = (types[it.e.type] || 0) + 1;
