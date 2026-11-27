@@ -1,5 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
+import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
 import { trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
@@ -57,6 +58,8 @@ export const COMMANDS = {
   MV: 'mview', MVIEW: 'mview', PENCERE: 'mview', VPS: 'vpscale', VPSCALE: 'vpscale',
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   UCS: 'ucs', KKS: 'ucs',
+  LENGTHEN: 'lengthen', LEN: 'lengthen', UZAT2: 'lengthen', ALIGN: 'align', AL: 'align', HIZALA: 'align', DIVIDE: 'divide', DIV: 'divide', BOL: 'divide', MEASURE: 'measure', ME: 'measure', OLCUBOL: 'measure',
+  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', QSELECT: 'qselect', HIZLISEC: 'qselect', LAYMRG: 'laymrg', KATMANBIRLESTIR: 'laymrg',
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
@@ -519,7 +522,7 @@ export class Editor {
       return;
     }
     if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message('Görünüm penceresi komutları pafta sekmesinde çalışır', true); return; }
-    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar'];
+    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list'];
     if (needsSel.includes(name) && this.sel.size === 0) {
       this.pendingCommand = name;
       app.prompt('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)');
@@ -585,6 +588,20 @@ export class Editor {
       case 'table': app.tableDialog?.(); return;
       case 'xattach': app.xattach?.(); return;
       case 'aliasedit': app.aliasDialog?.(); return;
+      case 'reverse': {
+        const ch = [];
+        for (const id of this.sel) { const e = this.doc.items.get(id)?.e; const r = e && reverseEntity(e); if (r) ch.push({ id, before: structuredClone(e), after: r }); }
+        if (!ch.length) { app.message('Ters çevrilebilir nesne yok (LINE, POLYLINE, SPLINE)', true); return; }
+        this.doc.commit('Ters çevir', ch); app.message(`${ch.length} nesnenin yönü ters çevrildi`); return;
+      }
+      case 'list': {
+        const lines = [];
+        for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => fmt(v, 3)), ''); }
+        app.showText?.('LIST — nesne bilgisi', lines.join('\n')) ?? app.message(lines.join(' | '));
+        return;
+      }
+      case 'qselect': app.qselectDialog?.(); return;
+      case 'laymrg': app.layerMergeDialog?.(); return;
       case 'join': {
         const ids = [...this.sel].filter((id) => ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(this.doc.items.get(id)?.e.type));
         if (ids.length < 2) { app.message('Birleştirmek için en az iki çizgi/yay/polyline seçin', true); return; }
@@ -1782,6 +1799,125 @@ const TOOLS = {
     return t;
   },
 
+  lengthen: (ed) => {
+    const st = ed.app.lengthen || (ed.app.lengthen = { mode: 'DE', v: 0 });
+    const label = () => ({ DE: `fark ${fmt(st.v)}`, P: `%${fmt(st.v)}`, T: `toplam ${fmt(st.v)}` }[st.mode]);
+    const t = {
+      prompt: `UZUNLUK DEĞİŞTİR (${label()}) — Nesnenin değişecek ucuna tıklayın [DE<±fark> / P<yüzde> / T<toplam>]`,
+      onValue(s) {
+        const m = s.trim().toUpperCase().match(/^(DE|P|T)\s*(-?[\d.,]+)$/);
+        if (!m) return false;
+        st.mode = m[1]; st.v = +m[2].replace(',', '.');
+        ed.setPrompt(`UZUNLUK DEĞİŞTİR (${label()}) — Nesnenin değişecek ucuna tıklayın`); return true;
+      },
+      onPoint(p) {
+        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
+        if (id == null) { ed.app.message('LINE, ARC veya açık polyline seçin'); return; }
+        if (st.mode !== 'DE' && !(st.v > 0)) { ed.app.message('Önce değer girin (örn. T2500 veya P150)', true); return; }
+        const before = ed.doc.items.get(id).e, after = lengthenEntity(before, st.mode, st.v, p[0], p[1]);
+        if (!after) { ed.app.message('Bu nesne/uç için uzunluk değiştirilemez (yay uç parça veya geçersiz uzunluk)', true); return; }
+        ed.doc.commit('Uzunluk değiştir', [{ id, before: structuredClone(before), after }]);
+      },
+    };
+    return t;
+  },
+
+  divide: (ed) => divideTool(ed, false),
+  measure: (ed) => divideTool(ed, true),
+
+  align: (ed) => {
+    const ids = [...ed.sel];
+    const t = {
+      prompt: 'HİZALA — 1. kaynak nokta', pts: [],
+      base: () => t.pts.length % 2 === 1 ? t.pts[t.pts.length - 1] : null,
+      onPoint(p) {
+        t.pts.push(p);
+        const n = t.pts.length;
+        if (n === 1) ed.setPrompt('HİZALA — 1. hedef nokta');
+        else if (n === 2) ed.setPrompt('HİZALA — 2. kaynak nokta (Enter: yalnız taşı)');
+        else if (n === 3) ed.setPrompt('HİZALA — 2. hedef nokta');
+        else if (n === 4) ed.setPrompt('HİZALA — Hizalama noktalarına göre ölçeklensin mi? [E/H] (Enter: Hayır)');
+      },
+      onValue(s) {
+        if (t.pts.length === 4 && /^[EeHhYyNn]$/.test(s.trim())) { t.apply(/^[EeYy]$/.test(s.trim())); return true; }
+        return false;
+      },
+      apply(doScale) {
+        const [s1, d1, s2, d2] = t.pts;
+        const m = alignMatrix(s1, d1, s2, d2, doScale);
+        ed.doc.transformIds(doScale ? 'Hizala (ölçekli)' : 'Hizala', ids, m, false);
+        ed.finishTool(`${ids.length} nesne hizalandı${doScale ? ' ve ölçeklendi' : ''}`);
+      },
+      finish() { if (t.pts.length >= 4) t.apply(false); else if (t.pts.length >= 2) { const m = alignMatrix(t.pts[0], t.pts[1]); ed.doc.transformIds('Hizala', ids, m, false); ed.finishTool('Taşındı'); } else ed.finishTool(); },
+      preview(ctx, r, c) { if (t.pts.length % 2 === 1) linePath(ctx, r, [t.pts[t.pts.length - 1], c]); },
+    };
+    return t;
+  },
+
+  pedit: (ed) => {
+    const t = {
+      prompt: 'PEDIT — Polyline (veya çizgi/yay: polyline\'a dönüştürülür) seçin', id: null,
+      onPoint(p) {
+        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LWPOLYLINE', 'POLYLINE2D', 'LINE', 'ARC'].includes(it.e.type));
+        if (id == null) return;
+        let e = ed.doc.items.get(id).e;
+        if (e.type === 'LINE' || e.type === 'ARC') {
+          const conv = e.type === 'LINE' ? { ...structuredClone(e), type: 'LWPOLYLINE', flag: 0, vertices: [{ x: e.startPoint.x, y: e.startPoint.y, bulge: 0 }, { x: e.endPoint.x, y: e.endPoint.y, bulge: 0 }] }
+            : (() => { let sw = e.endAngle - e.startAngle; while (sw <= 0) sw += Math.PI * 2; const c = e.center, r = e.radius; return { ...structuredClone(e), type: 'LWPOLYLINE', flag: 0, vertices: [{ x: c.x + r * Math.cos(e.startAngle), y: c.y + r * Math.sin(e.startAngle), bulge: Math.tan(sw / 4) }, { x: c.x + r * Math.cos(e.endAngle), y: c.y + r * Math.sin(e.endAngle), bulge: 0 }] }; })();
+          ed.doc.commit('Polyline\'a dönüştür', [{ id, before: structuredClone(e), after: conv }]); e = conv;
+        }
+        t.id = id; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged();
+        ed.setPrompt('PEDIT — [K=Kapat / A=Aç / G<genişlik> / B=Birleştir (seçili+temas eden) / T=Ters çevir] (Enter: bitir)');
+      },
+      onValue(s) {
+        if (t.id == null) return false;
+        const v = s.trim().toUpperCase();
+        const before = ed.doc.items.get(t.id).e, e = structuredClone(before);
+        let m;
+        if (v === 'K') e.flag = (e.flag || 0) | 1;
+        else if (v === 'A') e.flag = (e.flag || 0) & ~1;
+        else if ((m = v.match(/^G\s*([\d.,]+)$/))) e.constantWidth = +m[1].replace(',', '.');
+        else if (v === 'T') { const r = reverseEntity(e); Object.assign(e, r); }
+        else if (v === 'B') {
+          const pid = t.id;
+          ed.askSelection('PEDIT BİRLEŞTİR — Eklenecek çizgi/yay/polyline nesnelerini seçin, Enter').then((ids) => {
+            const others = ids.filter((id) => id !== pid && ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(ed.doc.items.get(id)?.e.type));
+            const all = [pid, ...others];
+            const r = joinEntities(all.map((id) => ed.doc.items.get(id).e), Math.max(1e-6, ed.tol(1) * 1e-3));
+            if (!r || r.joined < 2 || !r.used.includes(0)) { ed.app.message('Polyline ile uç uca gelen nesne yok', true); return; }
+            const pb = ed.doc.items.get(pid).e;
+            ed.doc.commit('PEDIT birleştir', [{ id: pid, before: structuredClone(pb), after: { ...r.entity, constantWidth: pb.constantWidth || 0 } }, ...r.used.filter((k) => k > 0).map((k) => ({ id: all[k], before: structuredClone(ed.doc.items.get(all[k]).e), after: null }))]);
+            ed.sel.clear(); ed.selectionChanged();
+            ed.app.message(`${r.joined - 1} nesne polyline'a eklendi`);
+          });
+          return true;
+        } else return false;
+        ed.doc.commit(`PEDIT ${v}`, [{ id: t.id, before: structuredClone(before), after: e }]);
+        return true;
+      },
+    };
+    return t;
+  },
+
+  idpoint: (ed) => ({
+    prompt: 'ID — Nokta seçin',
+    onPoint(p) { const u = ed.toU(p); ed.app.message(`X = ${fmt(u[0], 4)}   Y = ${fmt(u[1], 4)}${ed.ucs ? '  (UCS)' : ''}`); ed.finishTool(); },
+  }),
+
+  xline: (ed) => xlineTool(ed, 'XLINE'),
+  ray: (ed) => xlineTool(ed, 'RAY'),
+
+  donut: (ed) => {
+    const st = ed.app.donut || (ed.app.donut = { din: 0, dout: +(ed.defaultTextHeight() * 2).toPrecision(2) });
+    const t = {
+      prompt: `HALKA (iç ${fmt(st.din)}, dış ${fmt(st.dout)}) — Merkez noktası [İ<iç çap> / D<dış çap>] (Esc: bitir)`,
+      onValue(s) { const m = s.trim().toUpperCase().match(/^([İID])\s*([\d.,]+)$/); if (!m) return false; if (m[1] === 'D') st.dout = +m[2].replace(',', '.'); else st.din = +m[2].replace(',', '.'); ed.setPrompt(`HALKA (iç ${fmt(st.din)}, dış ${fmt(st.dout)}) — Merkez noktası`); return true; },
+      onPoint(p) { if (!(st.dout > st.din)) { ed.app.message('Dış çap iç çaptan büyük olmalı', true); return; } ed.doc.addEntities('Halka', [donut(p[0], p[1], st.din, st.dout, ed.newEntityProps())]); },
+      preview(ctx, r, c) { previewEntity(ctx, r, ed, donut(c[0], c[1], st.din, st.dout, ed.newEntityProps())); },
+    };
+    return t;
+  },
+
   ucs: (ed) => {
     const t = {
       prompt: 'UCS — Orijin noktası veya [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür] (2. nokta: X ekseni yönü)', pts: [],
@@ -2026,6 +2162,72 @@ function circum(a, b, c) {
   const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
   const uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
   return [ux, uy, Math.hypot(a[0] - ux, a[1] - uy)];
+}
+
+function divideTool(ed, isMeasure) {
+  const name = isMeasure ? 'ÖLÇÜYLE BÖL' : 'BÖL';
+  const t = {
+    prompt: `${name} — Nesne seçin (çizgi, yay, daire, polyline, elips, spline)`, id: null, pick: null, block: null, align: true,
+    onPoint(p) {
+      if (t.id != null) return;
+      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'].includes(it.e.type));
+      if (id == null) return;
+      t.id = id; t.pick = p;
+      ed.setPrompt(isMeasure ? `${name} — Aralık mesafesi [B=blok/sembol]` : `${name} — Parça sayısı [B=blok/sembol]`);
+    },
+    onValue(s) {
+      if (t.id == null) return false;
+      const v = s.trim();
+      if (/^[Bb]$/.test(v)) { ed.setPrompt(`${name} — Blok/sembol adı (örn. VC_ARMATUR_PANEL)`); t.askBlock = true; return true; }
+      if (t.askBlock) {
+        const nm = v.toUpperCase();
+        if (!ed.doc.blocks.has(nm) && !ensureSymbolBlock(ed.doc, nm)) { ed.app.message(`Blok bulunamadı: ${v}`, true); return true; }
+        t.block = nm; t.askBlock = false;
+        ed.setPrompt(`${name} (${nm}) — Blok yola hizalansın mı? [E/H] (Enter: Evet)`); t.askAlign = true; return true;
+      }
+      if (t.askAlign && /^[EeHhYyNn]$/.test(v)) { t.align = /^[EeYy]$/.test(v); t.askAlign = false; ed.setPrompt(isMeasure ? `${name} — Aralık mesafesi` : `${name} — Parça sayısı`); return true; }
+      const num = +v.replace(',', '.');
+      if (!(num > 0)) return false;
+      const e = ed.doc.items.get(t.id).e;
+      let fromEnd = false;
+      if (isMeasure) { const P = divideMeasure(e, { n: 2, blocks: ed.doc.blocks }); void P; const sp = e.startPoint || null; if (sp) fromEnd = Math.hypot(t.pick[0] - e.endPoint.x, t.pick[1] - e.endPoint.y) < Math.hypot(t.pick[0] - sp.x, t.pick[1] - sp.y); }
+      const r = divideMeasure(e, isMeasure ? { d: num, fromEnd, blocks: ed.doc.blocks } : { n: num, blocks: ed.doc.blocks });
+      if (!r || !r.points.length) { ed.app.message('Nokta üretilemedi', true); return true; }
+      const props = ed.newEntityProps();
+      const size = ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2);
+      const sym = t.block && SYMBOLS.find((x) => x.name === t.block);
+      const ents = r.points.map((q) => (t.block
+        ? { type: 'INSERT', ...props, layer: sym ? SYMBOL_LAYERS[sym.cat] || props.layer : props.layer, name: t.block, insertionPoint: { x: q.x, y: q.y, z: 0 }, xScale: sym ? size : 1, yScale: sym ? size : 1, zScale: 1, rotation: t.align ? q.angle : 0 }
+        : { type: 'POINT', ...props, position: { x: q.x, y: q.y, z: 0 } }));
+      ed.doc.addEntities(name, ents);
+      ed.finishTool(`${ents.length} ${t.block ? 'blok' : 'nokta'} yerleştirildi (yol ${fmt(r.length, 2)})`);
+      return true;
+    },
+    finish() { if (t.askAlign) { t.askAlign = false; ed.setPrompt(isMeasure ? `${name} — Aralık mesafesi` : `${name} — Parça sayısı`); return; } ed.finishTool(); },
+  };
+  return t;
+}
+
+function xlineTool(ed, kind) {
+  const t = {
+    prompt: `${kind === 'XLINE' ? 'SONSUZ ÇİZGİ' : 'IŞIN'} — Başlangıç noktası [Y=yatay, D=düşey]`, pts: [], fixed: null,
+    base: () => t.pts[0],
+    onValue(s) { const v = s.trim().toUpperCase(); if (v === 'Y' || v === 'D') { t.fixed = v; ed.setPrompt(`${kind} — Geçeceği nokta`); return true; } return false; },
+    make(p, o) {
+      let d;
+      if (t.fixed) d = ed.rotU(t.fixed === 'Y' ? [1, 0] : [0, 1]);
+      else { const L = Math.hypot(p[0] - o[0], p[1] - o[1]); if (!L) return null; d = [(p[0] - o[0]) / L, (p[1] - o[1]) / L]; }
+      const base = t.fixed ? p : o;
+      return { type: kind, ...ed.newEntityProps(), firstPoint: { x: base[0], y: base[1], z: 0 }, unitDirection: { x: d[0], y: d[1], z: 0 } };
+    },
+    onPoint(p) {
+      if (t.fixed) { const e = t.make(p, p); if (e) ed.doc.addEntities(kind, [e]); return; }
+      if (!t.pts.length) { t.pts.push(p); ed.setPrompt(`${kind} — Geçeceği nokta (Esc: bitir)`); return; }
+      const e = t.make(p, t.pts[0]); if (e) ed.doc.addEntities(kind, [e]);
+    },
+    preview(ctx, r, c) { const o = t.fixed ? c : t.pts[0]; if (!o) return; const e = t.make(c, o); if (e) previewEntity(ctx, r, ed, e); },
+  };
+  return t;
 }
 
 function dimTool(ed, aligned) {

@@ -386,7 +386,12 @@ export function writeDxf2004(doc) {
         return;
       }
       case 'HATCH': return writeHatch(e, owner);
-      case 'VIEWPORT': case 'XLINE': case 'RAY': case '3DSOLID': case 'REGION': case 'BODY': case 'OLE2FRAME': case 'OLEFRAME':
+      case 'XLINE': case 'RAY': {
+        const b = e.firstPoint || e.basePoint || e.position, d = e.unitDirection || e.direction;
+        if (!b || !d) return;
+        common(e.type, e, owner, e.type === 'XLINE' ? 'AcDbXline' : 'AcDbRay'); out.pt(10, b); out.pt(11, d); return;
+      }
+      case 'VIEWPORT': case '3DSOLID': case 'REGION': case 'BODY': case 'OLE2FRAME': case 'OLEFRAME':
         return;
       default: return writeExploded(e, owner);
     }

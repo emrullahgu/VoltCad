@@ -1,0 +1,164 @@
+// Ek düzenleme işlemleri: LENGTHEN, DIVIDE/MEASURE (yol boyunca noktalar), ALIGN, REVERSE, PEDIT, DONUT, LIST
+import { tess, I, mul, translate, rotate, scale } from './geometry.js';
+import { normalizeOcs } from './document.js';
+
+const TAU = Math.PI * 2;
+const clone = (o) => structuredClone(o);
+const norm = (a) => ((a % TAU) + TAU) % TAU;
+
+/** Nesnenin yolu (polyline noktaları, dünya koordinatı) — LINE, ARC, CIRCLE, LWPOLYLINE, ELLIPSE, SPLINE */
+export function pathOf(e, blocks = new Map()) {
+  const prims = [];
+  tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims);
+  const p = prims.find((x) => x.t === 'pl' && x.pts.length >= 4);
+  if (!p) return null;
+  const pts = [];
+  for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1]]);
+  if (p.closed && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) pts.push([...pts[0]]);
+  const closed = !!p.closed || (e.type === 'CIRCLE') || ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.flag & 1) === 1);
+  return { pts, closed };
+}
+export function pathLength(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
+
+/** Yol üzerinde s uzaklığındaki nokta ve teğet açısı */
+export function pointAt(pts, s) {
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (acc + L >= s - 1e-9 || i === pts.length - 1) {
+      const u = L ? Math.max(0, Math.min(1, (s - acc) / L)) : 0;
+      return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+    }
+    acc += L;
+  }
+  return null;
+}
+
+/**
+ * DIVIDE: n eşit parçaya böler (açık yolda n−1, kapalı yolda n nokta);
+ * MEASURE: başlangıçtan (from: 'start'|'end') her d mesafede nokta.
+ */
+export function divideMeasure(e, { n = null, d = null, fromEnd = false, blocks } = {}) {
+  const P = pathOf(e, blocks);
+  if (!P) return null;
+  let pts = P.pts;
+  if (fromEnd) pts = [...pts].reverse();
+  const L = pathLength(pts);
+  const out = [];
+  if (n != null) {
+    const k = Math.max(2, Math.round(n));
+    const cnt = P.closed ? k : k - 1;
+    for (let i = P.closed ? 0 : 1; i <= (P.closed ? k - 1 : cnt); i++) out.push(pointAt(pts, (L * i) / k));
+  } else if (d > 0) {
+    for (let s = d; s < L - 1e-9 || (P.closed ? false : Math.abs(s - L) < 1e-9); s += d) out.push(pointAt(pts, s));
+  }
+  return { points: out.filter(Boolean), length: L };
+}
+
+/**
+ * LENGTHEN: LINE, ARC, açık LWPOLYLINE (uç parça doğru ise). Seçim noktasına yakın uç değişir.
+ * mode: 'DE' (fark, ± uzunluk ya da ARC için açı 'A' değil), 'P' (yüzde), 'T' (toplam)
+ */
+export function lengthenEntity(e0, mode, value, px, py) {
+  const e = clone(e0); normalizeOcs(e);
+  const target = (L) => (mode === 'DE' ? L + value : mode === 'P' ? (L * value) / 100 : value);
+  if (e.type === 'LINE') {
+    const s = e.startPoint, t = e.endPoint, L = Math.hypot(t.x - s.x, t.y - s.y);
+    const nl = target(L); if (!(nl > 1e-9) || !L) return null;
+    const atEnd = Math.hypot(px - t.x, py - t.y) <= Math.hypot(px - s.x, py - s.y);
+    const [A, B] = atEnd ? [s, t] : [t, s];
+    const ux = (B.x - A.x) / L, uy = (B.y - A.y) / L;
+    B.x = A.x + ux * nl; B.y = A.y + uy * nl;
+    return e;
+  }
+  if (e.type === 'ARC') {
+    let sw = e.endAngle - e.startAngle; while (sw <= 1e-12) sw += TAU;
+    const L = sw * e.radius, nl = target(L);
+    if (!(nl > 1e-9) || nl / e.radius >= TAU) return null;
+    const c = e.center;
+    const pe = [c.x + e.radius * Math.cos(e.endAngle), c.y + e.radius * Math.sin(e.endAngle)], ps = [c.x + e.radius * Math.cos(e.startAngle), c.y + e.radius * Math.sin(e.startAngle)];
+    const nsw = nl / e.radius;
+    if (Math.hypot(px - pe[0], py - pe[1]) <= Math.hypot(px - ps[0], py - ps[1])) e.endAngle = norm(e.startAngle + nsw); else e.startAngle = norm(e.endAngle - nsw);
+    return e;
+  }
+  if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && !(e.flag & 1) && e.vertices?.length >= 2) {
+    const v = e.vertices, n = v.length;
+    const atEnd = Math.hypot(px - v[n - 1].x, py - v[n - 1].y) <= Math.hypot(px - v[0].x, py - v[0].y);
+    const [A, B] = atEnd ? [v[n - 2], v[n - 1]] : [v[1], v[0]];
+    if (Math.abs((atEnd ? v[n - 2] : v[0]).bulge || 0) > 1e-12) return null; // uç parça yay
+    const P = pathOf(e); const Ltot = pathLength(P.pts);
+    const seg = Math.hypot(B.x - A.x, B.y - A.y); if (!seg) return null;
+    const nl = target(Ltot); const nseg = seg + (nl - Ltot);
+    if (!(nseg > 1e-9)) return null;
+    B.x = A.x + ((B.x - A.x) / seg) * nseg; B.y = A.y + ((B.y - A.y) / seg) * nseg;
+    return e;
+  }
+  return null;
+}
+
+/** ALIGN: kaynak s1→hedef d1, s1-s2 doğrultusu d1-d2 doğrultusuna; doScale ise |d1d2|/|s1s2| ölçek */
+export function alignMatrix(s1, d1, s2 = null, d2 = null, doScale = false) {
+  if (!s2 || !d2) return translate(d1[0] - s1[0], d1[1] - s1[1]);
+  const a = Math.atan2(d2[1] - d1[1], d2[0] - d1[0]) - Math.atan2(s2[1] - s1[1], s2[0] - s1[0]);
+  const k = doScale ? Math.hypot(d2[0] - d1[0], d2[1] - d1[1]) / (Math.hypot(s2[0] - s1[0], s2[1] - s1[1]) || 1) : 1;
+  return mul(translate(d1[0], d1[1]), mul(rotate(a), mul(scale(k, k), translate(-s1[0], -s1[1]))));
+}
+
+/** REVERSE: LINE, LWPOLYLINE (yay işaretleri dahil), SPLINE, POLYLINE3D */
+export function reverseEntity(e0) {
+  const e = clone(e0);
+  if (e.type === 'LINE') { [e.startPoint, e.endPoint] = [e.endPoint, e.startPoint]; return e; }
+  if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
+    const v = e.vertices || [], n = v.length, closed = (e.flag & 1) === 1;
+    const segs = closed ? n : n - 1;
+    const bul = v.map((p) => p.bulge || 0);
+    const rv = [...v].reverse().map((p) => ({ ...p, bulge: 0 }));
+    // ters sırada i. tepe noktasının yayı = özgün (n−2−i) parçanın −bulge'ı; kapalıda kayma
+    for (let i = 0; i < segs; i++) {
+      const orig = closed ? (n - 2 - i + n) % n : n - 2 - i;
+      rv[i].bulge = -bul[orig];
+    }
+    e.vertices = rv;
+    return e;
+  }
+  if (e.type === 'SPLINE') {
+    if (e.controlPoints?.length) {
+      e.controlPoints = [...e.controlPoints].reverse();
+      if (e.weights?.length) e.weights = [...e.weights].reverse();
+      if (e.knots?.length) { const k = e.knots, a = k[0], b = k[k.length - 1]; e.knots = [...k].reverse().map((x) => a + b - x); }
+    }
+    if (e.fitPoints?.length) e.fitPoints = [...e.fitPoints].reverse();
+    return e;
+  }
+  if (e.type === 'POLYLINE3D') { e.vertices = [...(e.vertices || [])].reverse(); return e; }
+  return null;
+}
+
+/** DONUT: iç/dış çap, merkez → kalın kapalı LWPOLYLINE (iki yarım daire) */
+export function donut(cx, cy, din, dout, props = {}) {
+  const r = (din + dout) / 4, w = (dout - din) / 2;
+  return { type: 'LWPOLYLINE', ...props, flag: 1, constantWidth: w, vertices: [{ x: cx - r, y: cy, bulge: 1 }, { x: cx + r, y: cy, bulge: 1 }] };
+}
+
+/** LIST: nesne bilgisi satırları */
+export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
+  const L = [`${e.type}  katman: ${e.layer || '0'}${e.colorIndex != null && e.colorIndex !== 256 ? `  renk: ${e.colorIndex}` : ''}${e.lineType ? `  çizgi tipi: ${e.lineType}` : ''}`];
+  const P = (p) => `${f(p.x)}, ${f(p.y)}`;
+  switch (e.type) {
+    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(`başlangıç ${P(e.startPoint)}   bitiş ${P(e.endPoint)}`, `uzunluk ${f(Math.hypot(dx, dy))}   açı ${f((norm(Math.atan2(dy, dx)) * 180) / Math.PI)}°   ΔX ${f(dx)}   ΔY ${f(dy)}`); break; }
+    case 'CIRCLE': L.push(`merkez ${P(e.center)}   yarıçap ${f(e.radius)}   çevre ${f(TAU * e.radius)}   alan ${f(Math.PI * e.radius ** 2)}`); break;
+    case 'ARC': { let sw = e.endAngle - e.startAngle; while (sw <= 0) sw += TAU; L.push(`merkez ${P(e.center)}   yarıçap ${f(e.radius)}   başlangıç açısı ${f((e.startAngle * 180) / Math.PI)}°   bitiş ${f((e.endAngle * 180) / Math.PI)}°`, `yay uzunluğu ${f(sw * e.radius)}   merkez açı ${f((sw * 180) / Math.PI)}°`); break; }
+    case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {
+      const p = pathOf(e);
+      if (p) {
+        let A = 0; if (p.closed) for (let i = 0; i + 1 < p.pts.length; i++) A += p.pts[i][0] * p.pts[i + 1][1] - p.pts[i + 1][0] * p.pts[i][1];
+        L.push(`${p.closed ? 'kapalı' : 'açık'}   uzunluk/çevre ${f(pathLength(p.pts))}${p.closed ? `   alan ${f(Math.abs(A) / 2)}` : ''}${e.vertices ? `   ${e.vertices.length} köşe` : ''}`);
+      }
+      break;
+    }
+    case 'TEXT': case 'MTEXT': L.push(`yazı "${(e.text || '').slice(0, 80)}"   yükseklik ${f(e.textHeight || 0)}   konum ${P(e.startPoint || e.insertionPoint)}`); break;
+    case 'INSERT': L.push(`blok ${e.name}   ekleme ${P(e.insertionPoint)}   ölçek ${f(e.xScale ?? 1)} × ${f(e.yScale ?? 1)}   dönüş ${f(((e.rotation || 0) * 180) / Math.PI)}°`); for (const a of e.attribs || []) L.push(`  ${a.tag} = ${typeof a.text === 'object' ? a.text.text : a.text}`); break;
+    default: break;
+  }
+  return L;
+}

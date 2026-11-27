@@ -1410,6 +1410,67 @@ function tccDialog(pn, r, row) {
   }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });
 }
 
+app.showText = (title, text) => openDlg((f, resolve, close) => {
+  const ta = h('textarea', { rows: 18, readonly: true, style: 'width:100%;font-family:ui-monospace,monospace;font-size:12px' }, text);
+  f.append(h('h2', {}, title), ta, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard?.writeText(text); toast('Panoya kopyalandı'); } }, 'Kopyala'), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+});
+
+/** QSELECT: tür / katman / renk / blok adı / yazı içeriği ölçütüyle seçim (mevcut seçime ekle, içinden süz veya yeni) */
+app.qselectDialog = () => openDlg((f, resolve, close) => {
+  const d = editor.doc;
+  const types = [...new Set([...d.items.values()].map((i) => i.e.type))].sort();
+  const typ = h('select', {}, h('option', { value: '' }, '(tümü)'), ...types.map((t) => h('option', { value: t }, t)));
+  const lay = h('select', {}, h('option', { value: '' }, '(tümü)'), ...[...d.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr')).map((n) => h('option', { value: n }, n)));
+  const color = h('input', { type: 'number', placeholder: 'ACI renk no (boş: tümü)', min: '0', max: '256' });
+  const blk = h('input', { placeholder: 'blok adı (* joker)' });
+  const txt = h('input', { placeholder: 'yazı/öznitelik içeriği (içerir)' });
+  const mode = h('select', {}, h('option', { value: 'new' }, 'Yeni seçim'), h('option', { value: 'add' }, 'Mevcut seçime ekle'), h('option', { value: 'within' }, 'Mevcut seçimin içinden süz'));
+  const wild = (pat, s) => new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i').test(s);
+  const ok = () => {
+    const base = mode.value === 'within' ? [...editor.sel] : [...d.items.keys()];
+    const out = base.filter((id) => {
+      const e = d.items.get(id)?.e; if (!e) return false;
+      if (typ.value && e.type !== typ.value) return false;
+      if (lay.value && e.layer !== lay.value) return false;
+      if (color.value !== '' && (e.colorIndex ?? 256) !== +color.value) return false;
+      if (blk.value && !(e.type === 'INSERT' && wild(blk.value, e.name))) return false;
+      if (txt.value) { const q = txt.value.toLocaleLowerCase('tr'); const all = [e.text, ...(e.attribs || []).map((a) => (typeof a.text === 'object' ? a.text.text : a.text))].filter(Boolean).join(' ').toLocaleLowerCase('tr'); if (!all.includes(q)) return false; }
+      return true;
+    });
+    if (mode.value !== 'add') editor.sel.clear();
+    for (const id of out) editor.sel.add(id);
+    editor.selectionChanged(); renderer.request();
+    toast(`${out.length} nesne seçildi`);
+    resolve(true); close();
+  };
+  f.append(h('h2', {}, 'Hızlı seçim (QSELECT)'), h('div', { class: 'prop-grid' }, h('label', {}, 'Nesne türü'), typ, h('label', {}, 'Katman'), lay, h('label', {}, 'Renk'), color, h('label', {}, 'Blok adı'), blk, h('label', {}, 'İçerik'), txt, h('label', {}, 'Uygulama'), mode),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Seç')));
+});
+
+/** LAYMRG: seçilen katmanlardaki nesneleri hedef katmana taşır ve kaynak katmanları siler (geri alınabilir nesne değişikliği) */
+app.layerMergeDialog = () => openDlg((f, resolve, close) => {
+  const d = editor.doc;
+  const names = [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr'));
+  const box = h('div', { style: 'max-height:40vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px' });
+  const checks = names.map((n) => { const c = h('input', { type: 'checkbox', value: n }); box.append(h('label', { class: 'check' }, c, ' ' + n)); return c; });
+  const tgt = h('select', {}, ...names.map((n) => h('option', { value: n, selected: n === '0' }, n)));
+  const ok = () => {
+    const src = checks.filter((c) => c.checked && c.value !== tgt.value).map((c) => c.value);
+    if (!src.length) { toast('Kaynak katman seçin', true); return; }
+    const set = new Set(src), ch = [];
+    for (const [id, it] of d.items) if (set.has(it.e.layer)) { const a = structuredClone(it.e); a.layer = tgt.value; ch.push({ id, before: structuredClone(it.e), after: a }); }
+    // bloklardaki nesneler de hedefe taşınır
+    for (const b of doc.blocks.values()) for (const be of b.entities || []) if (set.has(be.layer)) be.layer = tgt.value;
+    if (ch.length) d.commit(`Katman birleştir → ${tgt.value}`, ch);
+    for (const n of src) if (n !== '0' && n !== 'Defpoints') doc.layers.delete(n);
+    doc.rebuildAll?.(); renderLayers(); renderer.request();
+    toast(`${src.length} katman ${tgt.value} katmanına birleştirildi (${ch.length} nesne)`);
+    resolve(true); close();
+  };
+  f.append(h('h2', {}, 'Katman birleştir (LAYMRG)'), h('p', { class: 'muted' }, 'İşaretli katmanlardaki tüm nesneler (bloklar dahil) hedef katmana taşınır, kaynak katmanlar silinir.'), box, h('label', {}, 'Hedef katman', tgt),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Birleştir')));
+});
+
 function boqDialog() {
   const b = projectBoq(panelProject.list, doc, panelProject.source);
   const dlg = $('#dlg');
