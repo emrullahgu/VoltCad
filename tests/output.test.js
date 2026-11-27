@@ -88,3 +88,13 @@ test('PDF: çok sayfalı (PUBLISH)', async () => {
   assert.ok(/Pages:\s+2/.test(info), info);
   assert.ok(/Page\s+1 size:\s+1190.55 x 841.89/.test(info) && /Page\s+2 size:\s+595.2\d* x 841.89/.test(info), info);
 });
+
+test('topraklama ve ısıl dayanım', async () => {
+  const { rodResistance, meshResistance, thermalMinSection, K_THERMAL } = await import('../src/calc.js');
+  // ρ=100 Ω·m, L=1.5 m, d=0.0254 m  ->  100/(2π·1.5)·ln(4·1.5/0.0254) = 58.0 Ω
+  assert.ok(Math.abs(rodResistance(100, 1.5, 0.0254) - (100 / (2 * Math.PI * 1.5)) * Math.log(6 / 0.0254)) < 1e-12);
+  assert.ok(Math.abs(rodResistance(100, 1.5, 0.0254) - 57.97) < 0.05);
+  assert.ok(Math.abs(meshResistance(100, 400, 200) - (25 * Math.sqrt(Math.PI / 400) + 0.5)) < 1e-12);
+  // 10 kA, 0.1 s, Cu-PVC (k=115): S ≥ 10000·√0.1/115 = 27.5 mm²
+  assert.ok(Math.abs(thermalMinSection(10, 0.1, K_THERMAL['Cu-PVC']) - 27.497) < 0.01);
+});

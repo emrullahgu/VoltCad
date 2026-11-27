@@ -9,7 +9,7 @@ import { cleanMText, bulgePts } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock } from './symbols.js';
 import { tess, LW_TABLE } from './geometry.js';
-import { voltageDrop, minSection, SECTIONS, unitToMeter } from './calc.js';
+import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
@@ -1419,7 +1419,10 @@ let calcKind = 'vd';
 function renderCalc() {
   const box = $('#tab-calc');
   const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },
-    h('option', { value: 'vd', selected: calcKind === 'vd' }, 'Gerilim düşümü'), h('option', { value: 'comp', selected: calcKind === 'comp' }, 'Kompanzasyon (kVAr)'), h('option', { value: 'sc', selected: calcKind === 'sc' }, 'Trafo kısa devre akımı'));
+    h('option', { value: 'vd', selected: calcKind === 'vd' }, 'Gerilim düşümü'), h('option', { value: 'comp', selected: calcKind === 'comp' }, 'Kompanzasyon (kVAr)'), h('option', { value: 'sc', selected: calcKind === 'sc' }, 'Trafo kısa devre akımı'),
+    h('option', { value: 'earth', selected: calcKind === 'earth' }, 'Topraklama direnci'), h('option', { value: 'therm', selected: calcKind === 'therm' }, 'Kısa devre ısıl dayanımı (S ≥ I√t/k)'));
+  if (calcKind === 'earth') { box.replaceChildren(kindSel, renderEarth()); return; }
+  if (calcKind === 'therm') { box.replaceChildren(kindSel, renderThermal()); return; }
   if (calcKind === 'comp') { box.replaceChildren(kindSel, renderComp()); return; }
   if (calcKind === 'sc') { box.replaceChildren(kindSel, renderSc()); return; }
   const st = calcState;
@@ -1509,6 +1512,51 @@ function renderSc() {
   }
   upd();
   return h('div', {}, g, res, h('p', { class: 'note' }, 'Ön boyutlandırma içindir: trafo AG baralarındaki üç faz simetrik kısa devre akımı. Kablo empedansları, motor katkısı ve R/X ayrımı dikkate alınmaz; kesici kesme kapasitesi seçimi için IEC 60909 ile ayrıntılı hesap yapılmalıdır.'));
+}
+
+const earthState = { rho: 100, L: 1.5, d: 0.0254, n: 1, eta: 0.8, A: 400, Lm: 200, target: 5 };
+function renderEarth() {
+  const st = earthState, res = h('div', { class: 'result' });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+  const add = (l, el) => g.append(h('label', {}, l), el);
+  add('Toprak özdirenci ρ [Ω·m]', inp('rho')); add('Çubuk boyu L [m]', inp('L')); add('Çubuk çapı d [m]', inp('d', { step: '0.001' }));
+  add('Paralel çubuk sayısı n', inp('n', { step: '1', min: '1' })); add('Verim η (aralığa bağlı)', inp('eta', { step: '0.05' }));
+  add('Ağ alanı A [m²]', inp('A')); add('Ağ iletken uzunluğu [m]', inp('Lm')); add('Hedef R [Ω]', inp('target'));
+  function upd() {
+    const R1 = rodResistance(st.rho, st.L, st.d);
+    const Rn = parallelRods(R1, Math.max(1, Math.round(st.n)), st.eta || 1);
+    const Rm = meshResistance(st.rho, st.A, st.Lm);
+    let need = 1; while (need < 200 && parallelRods(R1, need, st.eta || 1) > st.target) need++;
+    res.replaceChildren(
+      h('div', {}, `Tek çubuk: R₁ = ρ/(2πL)·ln(4L/d) = ${fmt(R1, 2)} Ω`),
+      h('div', {}, `${Math.round(st.n)} çubuk: R ≈ R₁/(n·η) = `, h('span', { class: Rn <= st.target ? 'ok' : 'bad' }, `${fmt(Rn, 2)} Ω`)),
+      h('div', {}, `Hedef ${fmt(st.target, 2)} Ω için (aynı η ile) ≈ ${need < 200 ? need : '>200'} çubuk`),
+      h('div', {}, 'Ağ (Laurent–Niemann): R = ρ/4·√(π/A) + ρ/L = ', h('span', { class: Rm <= st.target ? 'ok' : 'bad' }, `${fmt(Rm, 2)} Ω`)));
+  }
+  upd();
+  return h('div', {}, g, res, h('p', { class: 'note' }, 'Bağıntılar homojen toprak için yaklaşıktır. η çubuk aralığı/boyu oranına göre değişir (aralık ≥ 2L için genellikle daha yüksek). ρ yerinde ölçümle (Wenner) belirlenmeli; sonuç ölçümle doğrulanmalı ve ilgili topraklama yönetmeliği sınırlarıyla karşılaştırılmalıdır.'));
+}
+
+const thermState = { I: 10, t: 0.1, kKey: 'Cu-PVC', S: 16 };
+function renderThermal() {
+  const st = thermState, res = h('div', { class: 'result' });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+  const ksel = h('select', { onchange: (e) => { st.kKey = e.target.value; upd(); } }, ...Object.entries(K_THERMAL).map(([n, v]) => h('option', { value: n, selected: n === st.kKey }, `${n.replace('-', ' / ')} — k=${v}`)));
+  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+  const add = (l, el) => g.append(h('label', {}, l), el);
+  add('Kısa devre akımı I [kA]', inp('I')); add('Açma süresi t [s]', inp('t', { step: '0.01' })); add('İletken / yalıtım', ksel); add('Seçilen kesit S [mm²]', inp('S'));
+  function upd() {
+    const k = K_THERMAL[st.kKey];
+    const Smin = thermalMinSection(st.I, st.t, k);
+    const Imax = thermalMaxCurrent(st.S, st.t, k);
+    const std = SECTIONS.find((s) => s >= Smin - 1e-9);
+    res.replaceChildren(
+      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${k} = ${fmt(Smin, 2)} mm²  → standart ${std ?? '>300'} mm²`),
+      h('div', {}, `${fmt(st.S, 1)} mm² için izin verilen: `, h('span', { class: Imax >= st.I ? 'ok' : 'bad' }, `${fmt(Imax, 2)} kA (${fmt(st.t, 3)} s)`), Imax >= st.I ? '  UYGUN' : '  UYGUN DEĞİL'));
+  }
+  upd();
+  return h('div', {}, g, res, h('p', { class: 'note' }, 'Adyabatik bağıntı t ≤ 5 s için geçerlidir. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.'));
 }
 
 function insertCalcNote() {

@@ -54,3 +54,17 @@ export function minSection(o, limitPct) {
 export function unitToMeter(units) {
   return { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1, 7: 1000 }[units] ?? 0.001;
 }
+
+// ---------- Topraklama ----------
+/** Düşey çubuk (Dwight): R = ρ/(2πL)·ln(4L/d)   ρ [Ω·m], L [m], d [m] */
+export function rodResistance(rho, L, d) { return (rho / (2 * Math.PI * L)) * Math.log((4 * L) / d); }
+/** n paralel çubuk: R ≈ R1 / (n·η)  (η: karşılıklı etkileşim verimi, aralığa bağlı; kullanıcı girer) */
+export function parallelRods(R1, n, eta) { return R1 / (n * eta); }
+/** Topraklama ağı (Laurent–Niemann): R = ρ/4·√(π/A) + ρ/Ltop   A [m²], Ltop gömülü iletken toplam uzunluğu [m] */
+export function meshResistance(rho, A, Ltot) { return (rho / 4) * Math.sqrt(Math.PI / A) + rho / Ltot; }
+
+// ---------- Kısa devre ısıl dayanımı (adyabatik): S ≥ I·√t / k ----------
+/** k değerleri (A·√s/mm²) — IEC 60364-4-43, faz iletkenleri, başlangıç/son sıcaklıklara göre */
+export const K_THERMAL = { 'Cu-PVC': 115, 'Cu-XLPE': 143, 'Al-PVC': 76, 'Al-XLPE': 94 };
+export function thermalMinSection(Ika, t, k) { return (Ika * 1000 * Math.sqrt(t)) / k; }
+export function thermalMaxCurrent(S, t, k) { return (k * S) / Math.sqrt(t) / 1000; } // kA
