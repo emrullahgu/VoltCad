@@ -88,7 +88,10 @@ export function writeDxf2004(doc) {
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
   // ---------- Blok kullanımı ----------
-  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e));
+  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
+  // paftalar (kâğıt alanı)
+  const lays = (doc.layouts || []).map((l) => ({ l, ents: (l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : l.entities || []).filter(Boolean).map(dyn) }));
   const used = [];
   const usedSet = new Set();
   const visit = (list) => {
@@ -102,6 +105,7 @@ export function writeDxf2004(doc) {
     }
   };
   visit(ents);
+  for (const L of lays) visit(L.ents);
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     const def = doc.ltypes.get(n);
@@ -148,9 +152,11 @@ export function writeDxf2004(doc) {
 
   // ---------- Varlık yazımı ----------
   const out = new Pairs();
+  let inPaper = false;
   const common = (type, e, owner, sub) => {
     const h = H();
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
+    if (inPaper) out.i(67, 1);
     out.s(8, e.layer || '0');
     const lt = (e.lineType || '').toUpperCase();
     if (lt && lt !== 'BYLAYER') out.s(6, ltName(lt));
@@ -347,6 +353,86 @@ export function writeDxf2004(doc) {
   }
   out.a = saveOut;
   for (const e of ents) writeEnt(e, msHandle);
+
+  // ---------- Paftalar ----------
+  if (lays.length) {
+    const psBr = (() => { const i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brT.s && k < brT.e); for (let k = i; k > brT.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
+    const loIdx = find((p, i) => p[0] === 0 && p[1] === 'LAYOUT' && P[i + 1][0] === 5 && P[i + 1][1] === '1E');
+    let loEnd = loIdx + 1; while (P[loEnd][0] !== 0) loEnd++;
+    const loTpl = P.slice(loIdx, loEnd);
+    let vpId = 2;
+    const limitsOf = (L) => {
+      let b = null;
+      const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
+      for (const vp of L.l.viewports || []) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+      if (L.l.min && L.l.max && L.l.max.x > L.l.min.x) add(L.l.min.x, L.l.min.y, L.l.max.x, L.l.max.y);
+      return b || [0, 0, 420, 297];
+    };
+    const layoutObj = (L, handle, br, tab) => {
+      const lim = limitsOf(L);
+      const r = loTpl.map((x) => [...x]);
+      r[1][1] = handle;
+      const li = r.findIndex((x) => x[0] === 100 && x[1] === 'AcDbLayout');
+      for (let k = li + 1; k < r.length; k++) {
+        const c = r[k][0];
+        if (c === 1) r[k][1] = enc(L.l.name);
+        else if (c === 71) r[k][1] = String(tab);
+        else if (c === 10) r[k][1] = num(lim[0]); else if (c === 20) r[k][1] = num(lim[1]);
+        else if (c === 11) r[k][1] = num(lim[2]); else if (c === 21) r[k][1] = num(lim[3]);
+        else if (c === 330) r[k][1] = br;
+      }
+      for (let k = 0; k < li; k++) { if (r[k][0] === 44) r[k][1] = num(lim[2] - lim[0]); if (r[k][0] === 45) r[k][1] = num(lim[3] - lim[1]); }
+      return { r, lim };
+    };
+    const writeVp = (vp, owner, id, overall) => {
+      common('VIEWPORT', { layer: vp.layer || '0' }, owner, 'AcDbViewport');
+      out.pt(10, vp.viewportCenter); out.f(40, vp.width); out.f(41, vp.height);
+      out.i(68, overall ? 1 : id); out.i(69, id);
+      out.f(12, vp.displayCenter?.x || 0); out.f(22, vp.displayCenter?.y || 0);
+      out.f(13, 0); out.f(23, 0); out.f(14, 10); out.f(24, 10); out.f(15, 10); out.f(25, 10);
+      out.f(16, 0); out.f(26, 0); out.f(36, 1); out.pt(17, vp.targetPoint || { x: 0, y: 0, z: 0 });
+      out.f(42, 50); out.f(43, 0); out.f(44, 0); out.f(45, vp.viewHeight || vp.height); out.f(50, 0); out.f(51, vp.twistAngle || 0);
+      out.i(72, 1000); out.i(90, 32864 | (vp.locked ? 16384 : 0)); out.raw(1, ''); out.i(281, 0); out.i(71, 1); out.i(74, 0);
+      out.f(110, 0); out.f(120, 0); out.f(130, 0); out.f(111, 1); out.f(121, 0); out.f(131, 0); out.f(112, 0); out.f(122, 1); out.f(132, 0); out.i(79, 0); out.f(146, 0);
+    };
+    const writeLayoutEnts = (L, owner, lim) => {
+      inPaper = true;
+      const cx = (lim[0] + lim[2]) / 2, cy = (lim[1] + lim[3]) / 2, w = lim[2] - lim[0], hh = lim[3] - lim[1];
+      writeVp({ viewportCenter: { x: cx, y: cy }, width: w * 1.05, height: hh * 1.05, displayCenter: { x: cx, y: cy }, viewHeight: hh * 1.05 }, owner, 1, true);
+      for (const vp of L.l.viewports || []) writeVp(vp, owner, vpId++, false);
+      for (const e of L.ents) writeEnt(e, owner);
+      inPaper = false;
+    };
+    const loDict = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1][0] === 5 && P[i + 1][1] === 'D');
+    const dictAdds = [];
+    const newLoObjs = [];
+    const newBr = [];
+    const newBlk = [];
+    lays.forEach((L, i) => {
+      if (i === 0) {
+        const { r, lim } = layoutObj(L, '1E', psBr, 1);
+        P.splice(loIdx, loEnd - loIdx, ...r);
+        // ad sözlükte de güncellenir
+        for (let k = loDict + 1; k < P.length && P[k][0] !== 0; k++) if (P[k][0] === 3 && P[k][1] === 'Layout1') P[k][1] = enc(L.l.name);
+        writeLayoutEnts(L, psBr, lim);
+        return;
+      }
+      const br = H(), lo = H();
+      newBr.push([[0, 'BLOCK_RECORD'], [5, br], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, `*Paper_Space${i - 1}`], [340, lo]]);
+      const { r, lim } = layoutObj(L, lo, br, i + 1);
+      newLoObjs.push(...r);
+      dictAdds.push([3, enc(L.l.name)], [350, lo]);
+      const save = out.a; out.a = [];
+      writeLayoutEnts(L, br, lim);
+      const body = out.a; out.a = save;
+      newBlk.push([0, 'BLOCK'], [5, H()], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, '0'], [100, 'AcDbBlockBegin'], [2, `*Paper_Space${i - 1}`], [70, '0'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, `*Paper_Space${i - 1}`], [1, ''],
+        ...body, [0, 'ENDBLK'], [5, H()], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, '0'], [100, 'AcDbBlockEnd']);
+    });
+    if (dictAdds.length) { let k = loDict + 1; while (P[k][0] !== 0) k++; P.splice(k, 0, ...dictAdds); }
+    if (newLoObjs.length) { const oe = find((p, i) => p[0] === 0 && p[1] === 'ENDSEC', find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'OBJECTS')); P.splice(oe, 0, ...newLoObjs); }
+    addRecords('BLOCK_RECORD', newBr);
+    blk.a.push(...newBlk);
+  }
 
   // Bölümlere yerleştir
   const bs = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'BLOCKS');

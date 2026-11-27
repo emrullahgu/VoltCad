@@ -107,13 +107,19 @@ export class CadDocument {
       if (L || e.isInPaperSpace) {
         const tgt = L || [...lays.values()][0];
         if (!tgt) continue;
-        if (e.type === 'VIEWPORT') { if (e.viewportId !== 1 && e.status !== 0 && e.viewHeight > 0 && e.height > 0) tgt.viewports.push(e); }
+        if (e.type === 'VIEWPORT') {
+          // kâğıt alanının kendi (genel) penceresi: ID 1 ya da paftanın ilk, durum=1 penceresi (LibreDWG ID'leri yeniden numaralandırır)
+          const first = !tgt._vpSeen; tgt._vpSeen = true;
+          if (e.viewportId === 1 || (first && e.status === 1)) continue;
+          if (e.status !== 0 && e.viewHeight > 0 && e.height > 0) tgt.viewports.push(e);
+        }
         else tgt.entities.push(e);
         continue;
       }
       if (e.type === 'VIEWPORT') continue;
       this._insert(e);
     }
+    for (const l of lays.values()) delete l._vpSeen;
     this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
     this.reindex();
     this.emit('load');

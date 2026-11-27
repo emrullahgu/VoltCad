@@ -36,7 +36,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Altlık | PNG/JPG/WEBP ve taranmış PDF sayfası altlık resmi (1:N ile gerçek ölçek veya iki nokta), saydamlık, çerçeve, çizim sırası |
 | Proje biçimi | **.vcad**: resimler, VoltCAD ölçüleri, paftalar ve pano verisi dahil kayıpsız; otomatik kurtarma bu biçimle |
 | Aydınlatma | AYD: odaya tıkla → lümen yöntemi (N = E·A/(Φ·UF·MF)), oda indeksi, Ē, W/m², W/m²/100 lx, en az armatürlü ızgara yerleşimi (aralık oranı ≤ 1,67), sonuç notu |
-| Kayıt | **DXF 2004 (AC1018, varsayılan)**: LWPOLYLINE, MTEXT, HATCH, SPLINE, ELLIPSE, bloklar ve öznitelikler, çizgi tipi/kalınlığı, gerçek renk korunur; bağımsız denetleyiciyle (ezdxf audit) 0 hata. Ölçü/MLEADER/TABLE çizgi+yazıya dönüştürülür. İsteğe bağlı DXF R12 |
+| Kayıt | **DXF 2004 (AC1018, varsayılan)**: LWPOLYLINE, MTEXT, HATCH, SPLINE, ELLIPSE, bloklar ve öznitelikler, çizgi tipi/kalınlığı, gerçek renk, **paftalar (kâğıt alanı nesneleri, görünüm pencereleri, ölçek, kilit)** korunur; bağımsız denetleyiciyle (ezdxf audit) 0 hata. Ölçü/MLEADER/TABLE çizgi+yazıya dönüştürülür. İsteğe bağlı DXF R12 |
 | Pano / tek hat | Devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; **akım taşıma kapasitesi Ib ≤ In ≤ Iz′** (IEC 60364-5-52 B.52.4/B.52.5, döşeme A1/B1/B2/C, ortam sıcaklığı B.52.14, gruplama B.52.17, elle Iz); **TN otomatik kesme** Zs·Ia ≤ U0 (Ze girişi, en büyük hat boyu); **kesitleri otomatik boyutlandır** (Iz + %e); tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
 | Çıktı (eski) | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
 | Parametrik | Geometrik kısıtlamalar (yatay, düşey, paralel, dik, eşit, çakışık, sabit, eşmerkezli) ve boyutsal (uzunluk, yarıçap); tutamaçla düzenlemede ilişkiler korunur; CSHOW/DELCON |
@@ -55,7 +55,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 - Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
 - 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
-- Kısıtlamalar yalnız LINE ve CIRCLE/ARC için; kısıtlama ekleme geri alınamaz (DELCON ile silinir). Pencere ölçek değişiklikleri geri al kapsamında değildir. Kâğıt alanı paftaları DXF'e yazılmaz (.vcad'de korunur).
+- Kısıtlamalar yalnız LINE ve CIRCLE/ARC için; kısıtlama ekleme geri alınamaz (DELCON ile silinir). Pencere ölçek değişiklikleri geri al kapsamında değildir.
 - TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
 
 ## Geliştirme

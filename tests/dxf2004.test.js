@@ -55,3 +55,46 @@ test('DXF 2004: örnek DWG -> ezdxf denetimi + libredwg geri okuma', { skip: !ha
   console.log('libredwg:', JSON.stringify(types));
   assert.ok(d2.items.size > 50);
 });
+
+test('DXF 2004: paftalar (kâğıt alanı + görünüm pencereleri) yazılır ve geri okunur', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
+  const parseL = (buf) => {
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+    const ptr = lib.dwg_read_data(ab, Dwg_File_Type.DXF);
+    const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
+    return { header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({ ...b, handle: b.handle })), entities: db.entities,
+      layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })) };
+  };
+  const doc = new CadDocument();
+  doc.load(parseL(fs.readFileSync('samples/layout_test.dxf')), 'x');
+  assert.ok(doc.layouts.length >= 1);
+  const n0 = doc.layouts[0].entities.length, v0 = doc.layouts[0].viewports.length;
+  doc.layouts.push({ name: 'PAFTA-02', tab: 2, min: { x: 0, y: 0 }, max: { x: 297, y: 210 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 10, y: 10, z: 0 }, endPoint: { x: 287, y: 10, z: 0 } }],
+    viewports: [{ viewportCenter: { x: 148.5, y: 110 }, width: 250, height: 150, displayCenter: { x: 500, y: 300 }, viewHeight: 15000, targetPoint: { x: 0, y: 0, z: 0 } }] });
+  const out = '/tmp/vc_layout_rt.dxf';
+  fs.writeFileSync(out, writeDxf2004(doc));
+  const py = `import ezdxf,sys,json
+from ezdxf import recover
+doc, a = recover.readfile(sys.argv[1])
+r = {"errors": [str(x.message) for x in a.errors], "layouts": {}}
+for name in doc.layouts.names():
+  if name == "Model": continue
+  l = doc.layouts.get(name)
+  r["layouts"][name] = {"types": [e.dxftype() for e in l], "vp": [round(e.dxf.view_height) for e in l.viewports()]}
+print(json.dumps(r))`;
+  const r = JSON.parse(execFileSync('python3', ['-c', py, out]).toString());
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.layouts['PAFTA-02'], JSON.stringify(r));
+  assert.ok(r.layouts['PAFTA-02'].vp.includes(15000));
+  assert.ok(r.layouts['PAFTA-02'].types.includes('LINE'));
+  const first = r.layouts[doc.layouts[0].name];
+  assert.equal(first.types.filter((t) => t !== 'VIEWPORT').length, n0);
+  // libredwg ile geri okuma
+  const back = new CadDocument();
+  back.load(parseL(fs.readFileSync(out)), 'y');
+  const names = back.layouts.map((l) => l.name);
+  assert.ok(names.includes('PAFTA-02'), names.join(','));
+  const l0 = back.layouts.find((l) => l.name === doc.layouts[0].name);
+  assert.equal(l0.entities.length, n0);
+  assert.equal(l0.viewports.length, v0);
+  assert.equal(back.layouts.find((l) => l.name === 'PAFTA-02').viewports.length, 1);
+});
