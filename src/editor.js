@@ -2070,23 +2070,7 @@ const TOOLS = {
   dimlin: (ed) => dimTool(ed, false),
   dimal: (ed) => dimTool(ed, true),
 
-  matchprop: (ed) => {
-    const t = {
-      prompt: 'ÖZELLİK EŞLE — Kaynak nesneyi seçin', src: null,
-      onPoint(p) {
-        const id = ed.hitTest(p[0], p[1], ed.tol(8));
-        if (id == null) return;
-        if (!t.src) { t.src = structuredClone(ed.doc.items.get(id).e); ed.setPrompt('ÖZELLİK EŞLE — Hedef nesneleri seçin (Enter: bitir)'); return; }
-        const s = t.src;
-        ed.doc.modifyIds('Özellik eşle', [id], (e) => {
-          e.layer = s.layer; e.colorIndex = s.colorIndex; if (s.color != null) e.color = s.color; else delete e.color;
-          e.lineType = s.lineType; e.lineweight = s.lineweight; e.lineTypeScale = s.lineTypeScale;
-          if ((e.type === 'TEXT' || e.type === 'MTEXT') && (s.type === 'TEXT' || s.type === 'MTEXT')) e.textHeight = s.textHeight;
-        });
-      },
-    };
-    return t;
-  },
+  // matchprop (ÖZELLİK EŞLE): src/ext/geomtools.js — Ayarlar (A) seçeneği ve pencere ile hedef seçimiyle
 };
 
 export const HATCH_PATTERNS = {

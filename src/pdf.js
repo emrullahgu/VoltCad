@@ -123,8 +123,9 @@ async function pageContent(doc, o) {
           if (p.closed) s.push('h');
         }
         ops.push(s.join(' ') + ' S');
-      } else if (p.t === 'fill') {
+      } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
+        if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
         const lines = hatchSegments(p, k);
