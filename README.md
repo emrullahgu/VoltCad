@@ -18,7 +18,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Ölçülendirme | Doğrusal, hizalı, yarıçap, çap, açısal (iç/dış açı), **yay uzunluğu (DAR)**, **koordinat (DOR, X/Y)**; DIMSTYLE: yazı/ok boyu, hane, ondalık ayırıcı, eğik çizgi, ölçek katsayısı (DIMLFAC), sonek; mevcut ölçülere toplu uygulama |
 | Dış referans | XATTACH: DWG/DXF dosyasını `dosya|katman` önekli katmanlarla referans blok olarak bağlama |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
-| Düzenleme | CHAMFER (pah), STRETCH, BREAK, JOIN, OVERKILL (çift/sıfır nesneler), PURGE (kullanılmayan katman/blok); taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), **polar dizi (AP)**, özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
+| Düzenleme | CHAMFER (pah), STRETCH, BREAK, JOIN, OVERKILL (çift/sıfır nesneler), PURGE (kullanılmayan katman/blok); taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend) — **elips ve spline dahil; kırpılan spline düğüm ekleme ile kesin NURBS olarak kalır**, yuvarla/köşe (fillet), parçala (explode), dizi (array), **polar dizi (AP)**, özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
 | **AutoLISP** | Korumalı alanda çalışan, AutoLISP gibi **dinamik kapsamlı** yorumlayıcı: `defun c:` komutları komut satırından çağrılır; `command`, `entget/entmod/entmake/entdel/entlast/entnext`, `ssget` ("X", "W", "C", "I", "L", "P" + grup kodu filtreleri), `getpoint/getreal/getint/getstring/getkword/getdist/getangle/entsel` + `initget`, `getvar/setvar`, `tblsearch`, `wcmatch`, liste/dize/matematik fonksiyonları, `vl-sort`, `vl-remove-if`, `vl-string-*`, `vl-catch-all-apply`. Komut satırında `(ifade)` ve `!değişken`. LISP kütüphanesi (açılışta otomatik yükleme), konsol, örnek elektrik araçları (KABLOBOY, NUMARALA, BLOKSAY, GUCTOPLA, KATMANA). **DCL diyalogları** (dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; load_dialog/new_dialog/action_tile/set_tile/get_tile/start_list/add_list/start_dialog/done_dialog). Dosya G/Ç (`open`, `read-line`, `write-line`, `getfiled`…) yalnız korumalı sanal klasörde; gerçek disk/ağ/sistem erişimi yoktur → `acad.lsp` türü LISP virüsleri çalışamaz |
 | Script (.scr) | AutoCAD betik sözdizimi (boşluk/satır sonu = Enter, satır içi LISP): LINE, PLINE, RECTANG, POLYGON, CIRCLE, ARC, POINT, TEXT (J/yaslama), ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, EXPLODE, CHPROP, -LAYER (M/S/N/C/LT/ON/OFF/F/T/LO/U), -INSERT, DIMLINEAR/DIMALIGNED, ZOOM, UNDO/U/REDO, OSNAP, ORTHO, QSAVE ve LISP `c:` komutları |
 | İçe aktarma | DWG, DXF, **PDF (vektörel → LINE/LWPOLYLINE/SOLID tarama/TEXT; sayfa ve 1:N ölçek)**, **CSV/TXT koordinat** (No;X;Y;Z;Açıklama, ondalık virgül, jeodezik Y-X sırası), LSP, SCR — sürükle-bırak dahil |
@@ -52,7 +52,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 - Pano modülü Iz'yi IEC 60364-5-52 tablolarından yalnız bakır ve A1/B1/B2/C döşeme için hesaplar; toprak altı (D), alüminyum veya üretici tablosu için Iz elle girilir. Seçicilik (koruma koordinasyonu) kontrolü yapılmaz.
 - PDF'te yazılar Helvetica ile basılır (SHX değil); kâğıt alanı (Layout) sekmeleri yerine model alanından pencere/ölçekle çıktı alınır.
 - Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
-- Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
+- SPLINE uzatma desteklenmez; ELLIPSE/SPLINE ötelemesi uydurma noktalı SPLINE olarak üretilir (AutoCAD de ötelenmiş elipsi spline yapar). Yuvarla yalnız iki LINE için.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
 - 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
 - Kısıtlamalar yalnız LINE ve CIRCLE/ARC için.
@@ -116,7 +116,7 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 |---|---|---|
 | 2B çizim (LINE, PLINE, CIRCLE, ARC, POLYGON, RECTANG, ELLIPSE, SPLINE, HATCH) | ✔ | |
 | OSNAP, POLAR, OTRACK, DYN, ORTHO | ✔ | UCS yok |
-| COPY, MOVE, ROTATE, SCALE, MIRROR, TRIM, EXTEND, CHAMFER, FILLET, ARRAY, OFFSET, STRETCH, BREAK, JOIN | ✔ | TRIM/EXTEND/OFFSET ELLIPSE/SPLINE'da yok |
+| COPY, MOVE, ROTATE, SCALE, MIRROR, TRIM, EXTEND, CHAMFER, FILLET, ARRAY, OFFSET, STRETCH, BREAK, JOIN | ✔ | TRIM ELLIPSE/SPLINE'da kesin (elips yayı / NURBS alt eğrisi); SPLINE EXTEND yok |
 | Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | |
 | Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap, yay, koordinat) + DIMSTYLE | ✔ | |
 | TEXT, MTEXT, MLEADER (not), REVCLOUD, TABLE | ✔ | Tablo veri bağlantısı yok (Excel'den yapıştırma var) |

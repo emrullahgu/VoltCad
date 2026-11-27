@@ -1,6 +1,7 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
 import { bulgePts, mul, translate, rotate, scale, I, tess } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
+import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -136,8 +137,45 @@ function subEntity(e, P, t0, t1) {
  * Hızlı kırp: tıklanan noktanın bulunduğu, iki kesişim arasındaki kısmı siler.
  * @returns {{remove:boolean, add:object[]}|null}
  */
+function trimCurve(doc, id, it, x, y) {
+  const C = curveOf(it.e);
+  if (!C) return null;
+  const segs = cuttingSegments(doc, id, it.bbox);
+  const span = C.t1 - C.t0, eps = span * 1e-7;
+  let ts = [...new Set(intersectCurveSegs(C, segs).map((t) => +t.toFixed(12)))].sort((a, b) => a - b);
+  if (!C.closed) ts = ts.filter((t) => t > C.t0 + eps && t < C.t1 - eps);
+  if (!ts.length) return { remove: true, add: [] };
+  const tc = nearestParam(C, x, y).t;
+  if (C.closed) {
+    if (ts.length < 2 && C.periodic) return null;
+    let lo = ts.filter((t) => t < tc).pop(), hi = ts.find((t) => t > tc);
+    if (C.periodic) {
+      if (lo === undefined) lo = ts[ts.length - 1] - span;
+      if (hi === undefined) hi = ts[0] + span;
+      return { remove: true, add: [C.make(hi, lo + span)] };
+    }
+    // kapalı (periyodik olmayan) spline: kalan iki uçlu parça ayrı eğriler olarak
+    const add = [];
+    if (lo === undefined || hi === undefined) {
+      const a = hi ?? ts[0], b = lo ?? ts[ts.length - 1];
+      if (b - a > eps) add.push(C.make(a, b));
+      return { remove: true, add };
+    }
+    if (lo - C.t0 > eps) add.push(C.make(C.t0, lo));
+    if (C.t1 - hi > eps) add.push(C.make(hi, C.t1));
+    return { remove: true, add };
+  }
+  const lo = ts.filter((t) => t < tc - eps).pop() ?? C.t0;
+  const hi = ts.find((t) => t > tc + eps) ?? C.t1;
+  const add = [];
+  if (lo - C.t0 > eps) add.push(C.make(C.t0, lo));
+  if (C.t1 - hi > eps) add.push(C.make(hi, C.t1));
+  return { remove: true, add };
+}
+
 export function trimEntity(doc, id, x, y) {
   const it = doc.items.get(id);
+  if (it && (it.e.type === 'ELLIPSE' || it.e.type === 'SPLINE')) return trimCurve(doc, id, it, x, y);
   const P = it && piecesOf(it.e);
   if (!P) return null;
   const N = P.pieces.length;
@@ -212,6 +250,19 @@ export function extendEntity(doc, id, x, y) {
     setB(pieceAt(ray, bestU));
     return e;
   }
+  if (e.type === 'ELLIPSE') {
+    const C = curveOf(e);
+    if (!C || C.closed) return null;
+    const pe = C.ev(C.t1), ps = C.ev(C.t0);
+    const atEnd = Math.hypot(x - pe[0], y - pe[1]) <= Math.hypot(x - ps[0], y - ps[1]);
+    const rest = TAU - (C.t1 - C.t0);
+    // uzatma aralığı: uçtan boşluk boyunca
+    const R = { ...C, t0: atEnd ? C.t1 : C.t0 - rest, t1: atEnd ? C.t1 + rest : C.t0 };
+    const ts = intersectCurveSegs(R, segs).filter((t) => (atEnd ? t > C.t1 + 1e-9 : t < C.t0 - 1e-9));
+    if (!ts.length) return null;
+    if (atEnd) e.endAngle = norm(Math.min(...ts)); else e.startAngle = norm(Math.max(...ts));
+    return e;
+  }
   if (e.type === 'ARC') {
     const c = [e.center.x, e.center.y];
     const ps = [c[0] + e.radius * Math.cos(e.startAngle), c[1] + e.radius * Math.sin(e.startAngle)];
@@ -231,6 +282,7 @@ export function extendEntity(doc, id, x, y) {
 
 /** Öteleme (OFFSET): d mesafesinde, (sx,sy) tarafına */
 export function offsetEntity(e0, d, sx, sy) {
+  if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); return C ? offsetCurve(clone(e0), C, d, sx, sy) : null; }
   const e = clone(e0);
   delete e.handle;
   normalizeOcs(e);

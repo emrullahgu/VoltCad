@@ -1251,7 +1251,7 @@ const TOOLS = {
           const id = ed.hitTest(p[0], p[1], ed.tol(8));
           if (id == null) { ed.app.message('Nesne bulunamadı'); return; }
           const typ = ed.doc.items.get(id).e.type;
-          if (!['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(typ)) { ed.app.message(`${typ} ötelenemez (LINE, ARC, CIRCLE, POLYLINE desteklenir)`, true); return; }
+          if (!['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'].includes(typ)) { ed.app.message(`${typ} ötelenemez (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE desteklenir)`, true); return; }
           t.src = id; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged();
           ed.setPrompt('ÖTELE — Hangi tarafa? (nokta seçin)');
           return;
@@ -1273,8 +1273,8 @@ const TOOLS = {
   trim: (ed) => ({
     prompt: 'KIRP — Silinecek parçaya tıklayın (tüm nesneler kesici kenardır; Enter: bitir)',
     onPoint(p) {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
-      if (id == null) { ed.app.message('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE)'); return; }
+      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'].includes(it.e.type));
+      if (id == null) { ed.app.message('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)'); return; }
       const res = trimEntity(ed.doc, id, p[0], p[1]);
       if (!res) { ed.app.message('Kırpma için yeterli kesişim yok'); return; }
       const before = structuredClone(ed.doc.items.get(id).e);
@@ -1285,8 +1285,8 @@ const TOOLS = {
   extend: (ed) => ({
     prompt: 'UZAT — Uzatılacak ucun yakınına tıklayın (en yakın sınıra uzar; Enter: bitir)',
     onPoint(p) {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'LWPOLYLINE'].includes(it.e.type));
-      if (id == null) { ed.app.message('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE)'); return; }
+      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'LWPOLYLINE', 'ELLIPSE'].includes(it.e.type));
+      if (id == null) { ed.app.message('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE, elips yayı)'); return; }
       const ne = extendEntity(ed.doc, id, p[0], p[1]);
       if (!ne) { ed.app.message('Bu yönde sınır bulunamadı'); return; }
       ed.doc.commit('Uzat', [{ id, before: structuredClone(ed.doc.items.get(id).e), after: ne }]);
