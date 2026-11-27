@@ -1,6 +1,7 @@
 // KIRP (TRIM) / UZAT (EXTEND) araçları — AutoCAD seçenekleri:
 //   hızlı mod (varsayılan): tüm görünür nesneler kesici/sınır kenarıdır
-//   K  Kenarlar   : kesici/sınır kenarlarını seç (tıklama ya da boş alanda pencere; Enter: bitir, seçim yoksa tümü)
+//   K  Kenarlar   : kesici/sınır kenarlarını seç (tıklama ya da boş alanda pencere; Enter: bitir, seçim yoksa tümü);
+//                   komuttan önce seçili nesneler varsa doğrudan kenar kümesi olur
 //   Ç  Çit        : çoklu noktalı çit; çitin kestiği parçalar kırpılır (UZAT'ta çite değen uçlar uzar)
 //   E  Kenar modu : Uzat ↔ Uzatma yok (AutoCAD EDGEMODE) — sınırın sanal uzantısı da kesici/sınır sayılır
 //   G  Geri al    : bu komut içindeki son işlemi geri alır
@@ -16,7 +17,7 @@ export const trimSettings = { edgeExtend: false };
 const clone = (o) => structuredClone(o);
 const up = (s) => s.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
 const RX = {
-  edges: /^(K|T|KENAR|KENARLAR)$/,
+  edges: /^(K|T|B|KENAR|KENARLAR)$/, // T: AutoCAD TRIM "cuTting edges", B: EXTEND "Boundary edges"
   fence: /^(Ç|F|ÇIT|CIT|FENCE)$/,
   mode: /^(E|EDGE|KENARMODU)$/,
   undo: /^(G|U|GERI|UNDO)$/,
@@ -135,14 +136,14 @@ export function trimExtendTool(ed, kind) {
     showSel(t.picked); refresh();
   }
 
-  /** Tek geri alma adımı; kenar kümesinde silinen nesnelerin yerine yeni parçaları geçer */
+  /** Tek geri alma adımı; kenar kümesinde silinen nesnelerin yerine yeni parçaları geçer (G için takas kaydı tutulur) */
   function commit(label, changes, replaced = null) {
     const doc = ed.doc;
     if (!changes.length) return;
-    const edgesBefore = t.edges ? new Set(t.edges) : null;
     doc.commit(label, changes);
-    t.hist.push({ doc, op: doc.undoStack[doc.undoStack.length - 1], edges: edgesBefore });
-    if (t.edges && replaced) for (const [old, nids] of replaced) if (t.edges.has(old)) { t.edges.delete(old); nids.forEach((n) => t.edges.add(n)); }
+    const swaps = [];
+    if (t.edges && replaced) for (const [old, nids] of replaced) if (t.edges.has(old)) { t.edges.delete(old); nids.forEach((n) => t.edges.add(n)); swaps.push([old, nids]); }
+    t.hist.push({ doc, op: doc.undoStack[doc.undoStack.length - 1], set: t.edges, swaps });
     if (t.edges) showSel(t.edges);
   }
 
@@ -151,7 +152,9 @@ export function trimExtendTool(ed, kind) {
     if (!h) { msg('Geri alınacak işlem yok'); return; }
     if (h.doc.undoStack[h.doc.undoStack.length - 1] !== h.op) { t.hist = []; msg('Geri alınamadı: çizimde başka bir değişiklik yapılmış', true); return; }
     const l = h.doc.undo();
-    if (t.edges || h.edges) { t.edges = h.edges; showSel(t.edges); }
+    // takaslar yalnız aynı kenar kümesi hâlâ geçerliyse geri çevrilir (araya K ile yeni seçim girdiyse ona dokunulmaz)
+    if (t.edges && t.edges === h.set) for (const [old, nids] of [...h.swaps].reverse()) { nids.forEach((n) => t.edges.delete(n)); t.edges.add(old); }
+    if (t.edges) showSel(t.edges);
     msg(`Geri alındı: ${l}`);
   }
 
@@ -198,6 +201,13 @@ export function trimExtendTool(ed, kind) {
       commit('Çit ile uzat', res.map((r) => ({ id: r.id, before: clone(doc.items.get(r.id).e), after: r.after })));
       msg(`Çit: ${res.length} nesne uzatıldı`);
     }
+  }
+
+  // komuttan önce seçili nesneler varsa kesici/sınır kenarı olarak alınır (K ile değiştirilir; K + Enter: tümü)
+  const pre = [...(ed.sel || [])].filter((id) => ed.doc.items.has(id));
+  if (pre.length) {
+    t.edges = new Set(pre);
+    msg(`Önceden seçili ${pre.length} nesne ${isTrim ? 'kesici' : 'sınır'} kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)`);
   }
 
   t.prompt = promptText(); // editor.run araç atandıktan sonra tool.prompt'u gösterir
