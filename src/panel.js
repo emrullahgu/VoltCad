@@ -2,6 +2,7 @@
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS } from './ampacity.js';
 import { selectivity } from './selectivity.js';
+import { projectShortCircuit } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
@@ -63,7 +64,8 @@ export function computePanel(pn, virtual = []) {
  * (P = tali panonun talep gücü). Kaynaktan itibaren toplam gerilim düşümü: Σ%e = üst panonun Σ%e'si + besleme %e (+ devre %e).
  * @returns {Map<string, object>} pano adı → sonuç (rows içinde virtual: true satırlar tali pano çıkışlarıdır)
  */
-export function computeProject(list) {
+export function computeProject(list, src = null) {
+  const scMap = projectShortCircuit(src, list);
   const byName = new Map(list.map((p) => [p.name, p]));
   const memo = new Map(), busy = new Set();
   // etkin Ze: girilmişse o; değilse üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c=1,2; PE kesiti feeder.Spe ya da faz kesiti)
@@ -91,13 +93,19 @@ export function computeProject(list) {
     const kids = list.filter((c) => c !== pn && c.parent === pn.name);
     const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz }; });
     const ze = zeOf(pn);
-    const res = computePanel(ze.derived ? { ...pn, Ze: ze.z } : pn, virtual);
-    res.Ze = ze.z; res.zeDerived = ze.derived;
+    const sc = scMap?.get(pn.name)?.sc || null;
+    const ik3Auto = !(+pn.Ik3 > 0) && sc;
+    const eff = { ...pn };
+    if (ze.derived) eff.Ze = ze.z;
+    if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
+    const res = computePanel(eff, virtual);
+    res.Ze = ze.z; res.zeDerived = ze.derived; res.sc = sc; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
     return res;
   };
   for (const p of list) calc(p);
+  memo.scSource = scMap?.source || null;
   // kümülatif gerilim düşümü (yukarıdan aşağı)
   const cum = (pn, depth = 0) => {
     const r = memo.get(pn.name);
@@ -194,8 +202,8 @@ const f = (v, d = 2) => (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0,
  * @param {number[]} at sol-üst köşe (çizim koordinatı)
  * @param {number} h yazı yüksekliği (çizim birimi)
  */
-export function panelEntities(doc, pn, at, h, list = null) {
-  const res = list ? computeProject(list).get(pn.name) : computePanel(pn);
+export function panelEntities(doc, pn, at, h, list = null, src = null) {
+  const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
   ensureSymbolBlock(doc, 'VC_MCB'); ensureSymbolBlock(doc, 'VC_KAK');
   const LY = 'E-TEK-HAT', LT = 'E-CETVEL';
   if (!doc.layers.has(LY)) doc.addLayer(LY, '#ffffff');
@@ -267,8 +275,8 @@ export function panelEntities(doc, pn, at, h, list = null) {
   return { entities: E, res };
 }
 
-export function panelCsv(pn, list = null) {
-  const res = list ? computeProject(list).get(pn.name) : computePanel(pn);
+export function panelCsv(pn, list = null, src = null) {
+  const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
   const head = ['No', 'Açıklama', 'Faz', 'P (kW)', 'cos φ', 'I (A)', 'Koruma', 'RCD', 'Kablo', 'Kesit (mm²)', 'L (m)', '%e', "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', 'Zs·Ia ≤ U0', 'Σ%e kaynaktan'];
   const rows = res.rows.map((c) => [c.no, c.desc, c.phase, f(c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? ''}`, c.rcd ? '30 mA' : '', c.cable, f(c.S), f(c.L, 1), f(c.pct), c.IzC == null ? '' : f(c.IzC, 1), c.okIz == null ? '' : c.okIz ? 'UYGUN' : 'YETERSİZ', c.loop ? f(c.loop.Zs, 3) : '', c.loop ? (c.loop.ok ? 'UYGUN' : 'YETERSİZ') : '', c.cum == null ? '' : f(c.cum)]);
   rows.push([]);
@@ -280,8 +288,8 @@ export function panelCsv(pn, list = null) {
 }
 
 /** Proje panolarından kolon (dağıtım ağacı) şeması: kutular + besleme hatları ve etiketleri */
-export function riserEntities(doc, list, at, h) {
-  const res = computeProject(list);
+export function riserEntities(doc, list, at, h, src = null) {
+  const res = computeProject(list, src);
   const LY = 'E-KOLON';
   if (!doc.layers.has(LY)) doc.addLayer(LY, '#ffbf00');
   const E = [];
@@ -301,7 +309,7 @@ export function riserEntities(doc, list, at, h) {
     line(bx, y, bx + BW, y); line(bx + BW, y, bx + BW, y - BH); line(bx + BW, y - BH, bx, y - BH); line(bx, y - BH, bx, y);
     text(p.name, cx, y - BH * 0.3, h * 1.4, 1);
     text(`Pk=${f(r.Pk)} kW  Pt=${f(r.Pt)} kW`, cx, y - BH * 0.58, h * 0.85, 1);
-    text(`Ana şalter 3x${r.main ?? '?'} A   Σ%e=${f(r.cumFeed ?? r.feed.pct)}`, cx, y - BH * 0.82, h * 0.85, 1);
+    text(`Ana şalter 3x${r.main ?? '?'} A   Σ%e=${f(r.cumFeed ?? r.feed.pct)}${r.Ik3 ? `   Ik3=${f(r.Ik3)} kA` : ''}`, cx, y - BH * 0.82, h * 0.85, 1);
     const k = kids(p);
     if (!k.length) return;
     const busY = y - BH - GY * 0.35;

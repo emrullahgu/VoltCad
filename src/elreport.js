@@ -34,8 +34,8 @@ function checks(pn, r) {
  * @param {object} meta {project, location, owner, author, date, note}
  * @returns {Promise<Uint8Array>}
  */
-export async function electricalReport(list, meta = {}) {
-  const res = computeProject(list);
+export async function electricalReport(list, meta = {}, src = null) {
+  const res = computeProject(list, src);
   const order = treeOrder(list);
   const D = new PdfDoc({ header: `${meta.project || 'Proje'} — Elektrik İç Tesisat Hesap Raporu`, footer: `${meta.author ? meta.author + ' · ' : ''}${meta.date || ''} · VoltCAD`, title: `${meta.project || 'Proje'} hesap raporu` });
 
@@ -84,6 +84,22 @@ export async function electricalReport(list, meta = {}) {
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
 
+  // ---------- 2.1 Kısa devre (IEC 60909) ----------
+  const S0 = res.scSource;
+  if (S0) {
+    D.heading('2.1 Kısa devre hesabı (IEC 60909-0)', 2);
+    const T = S0.T, mo = (v) => f(v * 1000, 3);
+    D.kv([
+      ['Kaynak', `S"kQ = ${+src?.SkQ > 0 ? f(src.SkQ, 0) + ' MVA' : 'sonsuz kabul'}; trafo ${f(src.Sr, 0)} kVA, ukr %${f(src.uk, 2)}, PkrT ${f(src.Pk, 2)} kW, ${f(S0.Un, 0)} V; cmax = ${f(S0.c, 2)}`],
+      ['Şebeke', S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ, XQ = 0,995·ZQ = ${mo(S0.ZQ.X)} mΩ, RQ = 0,1·XQ = ${mo(S0.ZQ.R)} mΩ` : 'ZQ = 0'],
+      ['Trafo', `ZT = ukr·UrT²/SrT = ${mo(T.ZT)} mΩ, RT = PkrT·UrT²/SrT² = ${mo(T.RT)} mΩ, XT = ${mo(T.XT)} mΩ, KT = 0,95·cmax/(1+0,6·xT) = ${f(T.KT, 4)}`],
+      ['Trafo AG barası', `I"k3 = ${f(S0.bus.Ik3 / 1000, 2)} kA, κ = ${f(S0.bus.kappa, 3)}, ip = ${f(S0.bus.ip / 1000, 2)} kA`],
+    ], 8.5, 34);
+    D.table([{ t: 'Pano', w: 14 }, { t: 'Rk mΩ', w: 10, align: 'right' }, { t: 'Xk mΩ', w: 10, align: 'right' }, { t: 'I"k3 kA', w: 10, align: 'right' }, { t: 'κ', w: 8, align: 'right' }, { t: 'ip kA', w: 10, align: 'right' }, { t: 'Icn kA', w: 9, align: 'right' }, { t: 'Kullanılan Ik3', w: 16 }],
+      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(p.Icn, 1), r.ik3Auto ? 'IEC 60909' : `elle ${f(p.Ik3, 2)} kA`], colors: { 6: +p.Icn >= r.Ik3 ? OK : BAD } }; }), { pt: 7.5 });
+    D.para('Uzak-jeneratör kısa devresi, en büyük akım; kablo dirençleri 20 °C; motor katkısı dikkate alınmamıştır.', 8, { color: '0.3 0.3 0.35' });
+  }
+
   // ---------- 3. Panolar ----------
   const issues = [];
   D.heading('3. Pano hesap cetvelleri');
@@ -96,9 +112,9 @@ export async function electricalReport(list, meta = {}) {
       ['Faz yükleri', `L1 ${f(r.phases.L1)} kW · L2 ${f(r.phases.L2)} kW · L3 ${f(r.phases.L3)} kW, dengesizlik %${f(r.unbalance, 1)}`],
       ['Döşeme / ortam', `${METHODS[p.method || 'C'] || p.method}; ${f(p.ambient ?? 30, 0)} °C; gruplama ${f(p.group || 1, 0)} devre (${p.groupMode === 'layer' ? 'tek sıra' : 'demet'})`],
       ['Ana şalter', `${p.mainKind === 'MCCB' ? `MCCB ${r.main} A, Ii = ${f(+p.mainIi || 10 * r.main, 0)} A` : `MCB ${p.mainCurve || 'C'}${r.main} A`}${r.mainSel ? `; ${r.mainSelUp} ile ${levelText(r.mainSel)}` : ''}`],
-      ['Ze / Ik3 / Icn', `${r.Ze != null ? `${f(r.Ze, 3)} Ω${r.zeDerived ? ' (üst panodan türetildi)' : ''}` : 'girilmedi'}; Ik3 ${+p.Ik3 > 0 ? f(p.Ik3, 2) + ' kA' : 'girilmedi'}; Icn ${f(p.Icn, 1)} kA${+p.Ik3 > 0 ? (+p.Icn >= +p.Ik3 ? ' — uygun' : ' — UYGUN DEĞİL') : ''}`],
+      ['Ze / Ik3 / Icn', `${r.Ze != null ? `${f(r.Ze, 3)} Ω${r.zeDerived ? ' (üst panodan türetildi)' : ''}` : 'girilmedi'}; Ik3 ${r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' : '') : 'girilmedi'}; Icn ${f(p.Icn, 1)} kA${r.Ik3 > 0 ? (+p.Icn >= r.Ik3 ? ' — uygun' : ' — UYGUN DEĞİL') : ''}`],
     ], 8.5, 34);
-    if (+p.Ik3 > 0 && !(+p.Icn >= +p.Ik3)) issues.push(`${p.name}: kesme kapasitesi Ik3 ${f(p.Ik3, 2)} kA > Icn ${f(p.Icn, 1)} kA`);
+    if (r.Ik3 > 0 && !(+p.Icn >= r.Ik3)) issues.push(`${p.name}: kesme kapasitesi Ik3 ${f(r.Ik3, 2)} kA > Icn ${f(p.Icn, 1)} kA`);
     if (r.feedAmp?.okIz === false) issues.push(`${p.name}: besleme kablosu Iz′ ${f(r.feedAmp.IzC, 1)} A < ana şalter ${r.main} A`);
     const rows = r.rows.map((c) => {
       const bad = checks(p, c);

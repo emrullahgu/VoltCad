@@ -9,11 +9,11 @@ const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[x
  * @param {CadDocument|null} doc sembol sayımı için
  * @returns {{rows: {grp:string,item:string,qty:number,unit:string,note?:string}[], notes:string[]}}
  */
-export function projectBoq(list, doc = null) {
+export function projectBoq(list, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
   const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
-  const res = list.length ? computeProject(list) : new Map();
+  const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const c of pn.circuits) {

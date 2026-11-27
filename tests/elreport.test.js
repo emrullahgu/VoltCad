@@ -23,3 +23,14 @@ test('elektrik hesap raporu PDF: kapak, özet, cetveller, ayrıntılar, uygunsuz
     assert.ok(txt.includes(s), `eksik: ${s}`);
   assert.ok(/TP-1 \/ devre 2 .*In > Iz/.test(txt), 'Iz uygunsuzluğu listelenir');
 });
+
+test('rapor: IEC 60909 kısa devre bölümü ve zincirden Ik3', { skip: !hasPoppler && 'poppler yok' }, async () => {
+  const a = newPanel(); a.name = 'ADP'; a.Icn = 10; a.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, mat: 'Cu' };
+  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.Icn = 6; b.feeder = { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' };
+  const bytes = await electricalReport([a, b], { project: 'Kısa devre' }, { SkQ: 500, Sr: 1000, uk: 6, Pk: 10, Ur: 400, c: 1.1 });
+  fs.writeFileSync('/tmp/vc_report_sc.pdf', bytes);
+  const txt = execFileSync('pdftotext', ['-layout', '/tmp/vc_report_sc.pdf', '-']).toString();
+  assert.ok(txt.includes('Kısa devre hesabı (IEC 60909-0)'));
+  assert.ok(/Trafo AG barası\s+I"k3 = 25,3/.test(txt), 'trafo barası 25,3 kA');
+  assert.ok(/ADP: kesme kapasitesi Ik3 [\d,]+ kA > Icn 10 kA/.test(txt), 'ADP Icn yetersiz listelenir');
+});
