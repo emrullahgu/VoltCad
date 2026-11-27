@@ -205,7 +205,15 @@ export class Editor {
     if (d.kind === 'select') {
       const moved = Math.hypot(sx - d.start[0], sy - d.start[1]) > 4;
       if (!moved) {
-        const id = this.hitTest(this.cursor[0], this.cursor[1], this.tol(d.touch ? 14 : 6));
+        const cands = this.hitCandidates(this.cursor[0], this.cursor[1], this.tol(d.touch ? 14 : 6)).map((c) => c.id);
+        let id = cands[0] ?? null;
+        // seçim döngüsü: aynı noktaya yeniden tıklanınca üst üste binen sıradaki nesne
+        const lc = this._lastClick;
+        if (!d.shift && lc && cands.length > 1 && Math.hypot(sx - lc.sx, sy - lc.sy) < 4 && this.sel.size === 1 && this.sel.has(lc.id) && cands.includes(lc.id)) {
+          id = cands[(cands.indexOf(lc.id) + 1) % cands.length];
+          this.app.message(`Seçim döngüsü ${cands.indexOf(id) + 1}/${cands.length}: ${this.doc.items.get(id).e.type} (${this.doc.items.get(id).e.layer})`);
+        } else if (!d.shift && cands.length > 1) this.app.message(`${cands.length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın`);
+        this._lastClick = { sx, sy, id };
         if (!d.shift) this.sel.clear();
         if (id != null) { if (d.shift && this.sel.has(id)) this.sel.delete(id); else this.sel.add(id); }
       } else {
@@ -399,7 +407,11 @@ export class Editor {
   }
 
   // ---------------- Seçim ----------------
-  hitTest(x, y, tol, filter = null) {
+  hitTest(x, y, tol, filter = null) { return this.hitCandidates(x, y, tol, filter)[0]?.id ?? null; }
+
+  /** Tolerans içindeki tüm nesneler (yakından uzağa) — seçim döngüsü için */
+  hitCandidates(x, y, tol, filter = null) {
+    const all = [];
     let best = null, bd = tol;
     for (const id of this.doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = this.doc.items.get(id);
@@ -419,8 +431,10 @@ export class Editor {
         }
         if (d < bd) { bd = d; best = id; }
       }
+      if (best === id) all.push({ id, d: bd });
+      else { let md = Infinity; for (const p of it.prims) { if (p.t === 'pl') md = Math.min(md, distToPolyline(x, y, p.pts, p.closed)); else if (p.t === 'text' && textHit(p, x, y)) md = Math.min(md, tol * 0.5); } if (md <= tol) all.push({ id, d: md }); }
     }
-    return best;
+    return all.sort((a, b) => a.d - b.d);
   }
 
   boxSelect([x0, y0, x1, y1], crossing) {
