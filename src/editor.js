@@ -48,6 +48,8 @@ export const COMMANDS = {
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
   EL: 'ellipse', ELLIPSE: 'ellipse', ELIPS: 'ellipse',
   AP: 'arraypolar', ARRAYPOLAR: 'arraypolar', DAIRESELDIZI: 'arraypolar',
+  MV: 'mview', MVIEW: 'mview', PENCERE: 'mview', VPS: 'vpscale', VPSCALE: 'vpscale',
+  LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
@@ -71,7 +73,6 @@ const newId = () => ++_nid;
 export class Editor {
   constructor(app) {
     this.app = app;
-    this.doc = app.doc;
     this.r = app.renderer;
     this.canvas = this.r.canvas;
     this.tool = null;
@@ -93,6 +94,8 @@ export class Editor {
   }
 
   get sel() { return this.r.selection; }
+  /** Etkin doküman: modelde model, paftada kâğıt alanı */
+  get doc() { return this.app.inLayout && this.r.layout?.paperDoc ? this.r.layout.paperDoc : this.app.doc; }
   unitName() { return UNIT_NAMES[this.doc.units] ?? ''; }
   tol(px = 7) { return px / this.r.view.s; }
 
@@ -141,7 +144,6 @@ export class Editor {
       this.r.request();
       return;
     }
-    if (this.app.inLayout) { this.drag = { kind: 'pan', last: [sx, sy] }; return; }
     // seçim modu: tutamaç?
     const g = this.gripAt(sx, sy);
     if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy] }; return; }
@@ -172,7 +174,7 @@ export class Editor {
     }
     this.updateCursor(sx, sy);
     if (d?.kind === 'select') d.cur = [sx, sy];
-    if (!this.tool && !d && !this.app.inLayout) {
+    if (!this.tool && !d) {
       const id = this.hitTest(this.cursor[0], this.cursor[1], this.tol(6));
       this.r.hover = id;
     } else this.r.hover = null;
@@ -213,8 +215,17 @@ export class Editor {
     const [sx, sy] = this.local(e);
     const [wx, wy] = this.r.toWorld(sx, sy);
     const id = this.hitTest(wx, wy, this.tol(8));
-    if (id == null) { return; }
+    if (id == null) {
+      if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp) this.app.viewportDialog?.(vp); }
+      return;
+    }
     this.app.editEntity?.(id);
+  }
+
+  viewportAt(x, y) {
+    const vps = this.r.layout?.viewports || [];
+    for (let i = vps.length - 1; i >= 0; i--) { const v = vps[i], c = v.viewportCenter; if (Math.abs(x - c.x) <= v.width / 2 && Math.abs(y - c.y) <= v.height / 2) return v; }
+    return null;
   }
 
   // ---------------- İmleç / yakalama ----------------
@@ -222,7 +233,7 @@ export class Editor {
     this.cursorScreen = [sx, sy];
     let [x, y] = this.r.toWorld(sx, sy);
     this.snap = null;
-    if (this.osnap && !this.app.inLayout && (this.tool || this.drag?.kind === 'grip')) {
+    if (this.osnap && (this.tool || this.drag?.kind === 'grip')) {
       const s = this.findSnap(x, y, this.tol(10));
       if (s) { this.snap = s; x = s.x; y = s.y; }
     }
@@ -464,10 +475,11 @@ export class Editor {
     const name = COMMANDS[up] || cmdRaw;
     const app = this.app;
     this.cancel(true);
-    if (app.inLayout && !['zoomext', 'dist', 'plot', 'pan', 'cancel', 'image', 'panel', 'light'].includes(name)) {
-      app.message('Pafta görünümünde çizim düzenlenemez — Model sekmesine geçin (ölçme ve yazdırma kullanılabilir)', true);
+    if (app.inLayout && ['panel', 'light', 'xattach', 'image', 'hatch', 'areapick'].includes(name)) {
+      app.message('Bu komut paftada kullanılamaz — Model sekmesine geçin', true);
       return;
     }
+    if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message('Görünüm penceresi komutları pafta sekmesinde çalışır', true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar'];
     if (needsSel.includes(name) && this.sel.size === 0) {
       this.pendingCommand = name;
@@ -523,6 +535,7 @@ export class Editor {
       case 'panel': app.panelDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
       case 'dimstyle': app.dimStyleDialog?.(); return;
+      case 'layoutnew': app.layoutNew?.(); return;
       case 'table': app.tableDialog?.(); return;
       case 'xattach': app.xattach?.(); return;
       case 'aliasedit': app.aliasDialog?.(); return;
@@ -1672,6 +1685,27 @@ const TOOLS = {
     };
     return t;
   },
+
+  mview: (ed) => {
+    const t = {
+      prompt: 'GÖRÜNÜM PENCERESİ — İlk köşe', pts: [],
+      base: () => t.pts[0],
+      onPoint(p) {
+        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('GÖRÜNÜM PENCERESİ — Karşı köşe'); return; }
+        const a = t.pts[0];
+        const vp = { type: 'VIEWPORT', viewportCenter: { x: (a[0] + p[0]) / 2, y: (a[1] + p[1]) / 2, z: 0 }, width: Math.abs(p[0] - a[0]), height: Math.abs(p[1] - a[1]), status: 2, viewportId: 0 };
+        if (!(vp.width > 0 && vp.height > 0)) { ed.finishTool(); return; }
+        ed.finishTool();
+        ed.app.addViewport?.(vp);
+      },
+      preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; ctx.setLineDash([6, 4]); linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); } },
+    };
+    return t;
+  },
+  vpscale: (ed) => ({
+    prompt: 'PENCERE ÖLÇEĞİ — Görünüm penceresinin içine tıklayın',
+    onPoint(p) { const vp = ed.viewportAt(p[0], p[1]); if (!vp) { ed.app.message('Pencere bulunamadı'); return; } ed.finishTool(); ed.app.viewportDialog?.(vp); },
+  }),
 
   dimlin: (ed) => dimTool(ed, false),
   dimal: (ed) => dimTool(ed, true),

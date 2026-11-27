@@ -149,7 +149,7 @@ export class CadDocument {
       format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
       layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })),
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
-      layouts: (this.layouts || []).map(({ _doc, ...l }) => l), ...extra,
+      layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })), ...extra,
     };
   }
 

@@ -63,7 +63,7 @@ export class Renderer {
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
     }
-    this.drawTo(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, noSelection: true, darkBg: dark });
+    this.drawTo(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, darkBg: dark });
   }
 
   zoomExtents() {
@@ -373,7 +373,7 @@ export class Renderer {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.hover != null && !this.selection.has(this.hover)) {
-      const it = this.doc.items.get(this.hover);
+      const it = (this.layout?.paperDoc || this.doc).items.get(this.hover);
       if (it) {
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();

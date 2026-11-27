@@ -589,6 +589,7 @@ function updateStatus() {
   btnUndo.disabled = !doc.undoStack.length; btnRedo.disabled = !doc.redoStack.length;
 }
 function updateTitle() {
+  if (typeof renderLayoutTabs === 'function' && layoutBar && layoutBar.classList.contains('hidden') === !!app.fileName) renderLayoutTabs();
   const t = `${app.fileName ? app.fileName + (doc.dirty ? ' •' : '') + ' — ' : ''}VoltCAD Viewer`;
   document.title = t;
   desktop?.setState?.({ title: t, dirty: doc.dirty });
@@ -826,19 +827,22 @@ function setLayout(i) {
   else {
     const L = doc.layouts[i];
     const pd = doc.paperDoc(L);
+    if (!pd._voltSub) { pd._voltSub = true; pd.on((k) => { if (k === 'change') { doc.dirty = true; for (const id of [...editor.sel]) if (!pd.items.has(id)) editor.sel.delete(id); renderer.request(); updateTitle(); renderProps(); } }); }
     app.inLayout = true; app.layoutIndex = i;
     renderer.layout = { name: L.name, paperDoc: pd, viewports: L.viewports, limits: layoutLimits(L, pd) };
     editor.cancel(true); editor.sel.clear();
   }
   renderLayoutTabs();
   renderer.zoomExtents();
-  app.prompt(app.inLayout ? `Pafta: ${doc.layouts[i].name} — ${doc.layouts[i].viewports.length} pencere (düzenleme kapalı, ölçme ve PDF açık)` : 'Komut:');
+  app.prompt(app.inLayout ? `Pafta: ${doc.layouts[i].name} — ${doc.layouts[i].viewports.length} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)` : 'Komut:');
+  renderProps(); updateStatus();
 }
 function renderLayoutTabs() {
   const ls = doc.layouts || [];
-  layoutBar.classList.toggle('hidden', !ls.length);
+  layoutBar.classList.toggle('hidden', !app.fileName);
   layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout ? ' active' : ''), onclick: () => setLayout(-1) }, 'Model'),
-    ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere, ${L.entities.length} nesne`, onclick: () => setLayout(i) }, L.name)));
+    ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
+    h('button', { class: 'ltab', title: 'Yeni pafta (LAYOUTNEW)', onclick: () => app.layoutNew() }, '+'));
 }
 doc.on((k) => { if (k === 'load') { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
 
@@ -996,6 +1000,56 @@ app.aliasDialog = () => openDlg((f, resolve, close) => {
   };
   f.append(h('h2', {}, 'Komut takma adları (acad.pgp biçimi)'), h('p', { class: 'muted' }, 'Her satır: TAKMAAD,*KOMUT — LISP c: komutları da hedef olabilir. ; ile başlayan satırlar yorumdur.'), ta,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Kaydet')));
+});
+
+// ---------- Görünüm pencereleri ve yeni pafta ----------
+const unitMmModel = () => unitToMeter(doc.units) * 1000;
+app.addViewport = async (vp) => {
+  const ext = doc.extents() || [0, 0, 1000, 1000];
+  const fitN = Math.max(((ext[2] - ext[0]) * unitMmModel()) / vp.width, ((ext[3] - ext[1]) * unitMmModel()) / vp.height);
+  const std = [1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000, 5000];
+  const N = std.find((s) => s >= fitN) || Math.ceil(fitN);
+  vp.displayCenter = { x: (ext[0] + ext[2]) / 2, y: (ext[1] + ext[3]) / 2 };
+  vp.viewHeight = (vp.height * N) / unitMmModel();
+  vp.targetPoint = { x: 0, y: 0, z: 0 };
+  doc.layouts[app.layoutIndex].viewports.push(vp);
+  doc.dirty = true; renderer.request(); updateTitle();
+  toast(`Pencere eklendi — ölçek 1:${N} (çift tıklayarak değiştirin)`);
+};
+app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
+  const N0 = (vp.viewHeight * unitMmModel()) / vp.height;
+  const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(+N0.toPrecision(6)) });
+  const cx = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.x.toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.y.toFixed(3)) });
+  const apply = () => { const N = +sc.value; if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; doc.dirty = true; renderer.request(); updateTitle(); resolve(true); close(); };
+  const del = () => { const L = doc.layouts[app.layoutIndex]; L.viewports = L.viewports.filter((x) => x !== vp); renderer.layout.viewports = L.viewports; doc.dirty = true; renderer.request(); resolve(true); close(); toast('Pencere silindi'); };
+  const fit = () => { const ext = doc.extents(); if (!ext) return; cx.value = String(+((ext[0] + ext[2]) / 2).toFixed(3)); cy.value = String(+((ext[1] + ext[3]) / 2).toFixed(3)); };
+  f.append(h('h2', {}, 'Görünüm penceresi'), h('p', { class: 'muted' }, `Boyut: ${fmt(vp.width, 1)} × ${fmt(vp.height, 1)} (kâğıt birimi, mm)`),
+    h('label', {}, 'Ölçek 1:N  (N)', sc), h('div', { class: 'row' }, h('label', {}, 'Model merkezi X', cx), h('label', {}, 'Model merkezi Y', cy)),
+    h('button', { class: 'btn small', type: 'button', onclick: fit }, 'Merkezi model sınırlarına al'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: del }, 'Pencereyi sil'), h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: apply }, 'Uygula')));
+});
+app.layoutNew = () => openDlg((f, resolve, close) => {
+  const nm = h('input', { value: `PAFTA-${String((doc.layouts?.length || 0) + 1).padStart(2, '0')}` });
+  const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === 'A3' }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
+  const orient = h('select', {}, h('option', { value: '1', selected: true }, 'Yatay'), h('option', { value: '0' }, 'Dikey'));
+  const title = h('input', { value: baseName() });
+  const ok = () => {
+    let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
+    const L0 = 'PAFTA-CERCEVE';
+    if (!doc.layers.has(L0)) doc.addLayer(L0, '#ffffff');
+    const rect = (x0, y0, x1, y1) => ({ type: 'LWPOLYLINE', layer: L0, colorIndex: 256, flag: 1, vertices: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x, y, bulge: 0 })) });
+    const ents = [rect(20, 10, W - 10, H - 10), rect(W - 190, 10, W - 10, 45),
+      { type: 'TEXT', layer: L0, colorIndex: 256, text: title.value || 'Proje', startPoint: { x: W - 185, y: 32 }, endPoint: { x: 0, y: 0 }, textHeight: 5, rotation: 0, xScale: 1 },
+      { type: 'TEXT', layer: L0, colorIndex: 256, text: `${nm.value}   ${paper.value}   ${new Date().toLocaleDateString('tr-TR')}`, startPoint: { x: W - 185, y: 18 }, endPoint: { x: 0, y: 0 }, textHeight: 3, rotation: 0, xScale: 1 }];
+    doc.layouts = doc.layouts || [];
+    doc.layouts.push({ name: nm.value || 'PAFTA', tab: doc.layouts.length + 1, min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: [] });
+    doc.dirty = true;
+    resolve(true); close();
+    setLayout(doc.layouts.length - 1);
+    toast('Yeni pafta oluşturuldu — MV ile görünüm penceresi ekleyin');
+  };
+  f.append(h('h2', {}, 'Yeni pafta'), h('label', {}, 'Ad', nm), h('div', { class: 'row' }, h('label', {}, 'Kâğıt', paper), h('label', {}, 'Yön', orient)), h('label', {}, 'Antet başlığı', title),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Oluştur')));
 });
 
 // ---------- Ölçekli PDF / yazdırma ----------
@@ -1322,6 +1376,7 @@ const ro = (t) => h('div', { class: 'ro' }, t);
 const R2D = 180 / Math.PI;
 
 function renderProps() {
+  const doc = editor.doc; // modelde model, paftada kâğıt alanı
   const box = $('#tab-props');
   const ids = [...editor.sel];
   const grid = h('div', { class: 'prop-grid' });
@@ -1454,6 +1509,7 @@ function renderProps() {
       h('button', { class: 'btn small danger', onclick: () => editor.run('erase') }, 'Sil')));
 }
 function selectSimilar() {
+  const doc = editor.doc;
   const keys = new Set([...editor.sel].map((id) => { const e = doc.items.get(id)?.e; return e ? `${e.type}|${e.layer}|${e.type === 'INSERT' ? e.name : ''}` : ''; }));
   for (const [id, it] of doc.items) {
     const e = it.e;
@@ -1463,12 +1519,14 @@ function selectSimilar() {
   toast(`${editor.sel.size} nesne seçildi`);
 }
 function selBox() {
+  const doc = editor.doc;
   let b = null;
   for (const id of editor.sel) { const x = doc.items.get(id)?.bbox; if (!x) continue; b = b ? [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])] : [...x]; }
   return b;
 }
 
 async function editEntity(id) {
+  const doc = editor.doc;
   const it = doc.items.get(id);
   if (!it) return;
   const e = it.e;
