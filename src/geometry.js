@@ -156,6 +156,8 @@ export function cleanMText(s) {
 export const cleanText = (s) => cleanMText(s || '').replace(/\n/g, ' ');
 
 let measureCtx = null;
+/** Büyük harf yüksekliği / em oranı (Arial/Helvetica ≈ 0.716) */
+export const CAP = 0.716;
 function textWidth(str, h) {
   if (!measureCtx) {
     try {
@@ -163,7 +165,8 @@ function textWidth(str, h) {
       measureCtx.font = '100px Arial, sans-serif';
     } catch { measureCtx = { measureText: (t) => ({ width: t.length * 60 }) }; }
   }
-  return (measureCtx.measureText(str).width / 100) * h;
+  // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
+  return (measureCtx.measureText(str).width / 100) * (h / CAP);
 }
 export { textWidth };
 

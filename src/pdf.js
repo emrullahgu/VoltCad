@@ -1,0 +1,221 @@
+// Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
+// Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
+import { displayColor, hexToRgb } from './colors.js';
+import { textWidth } from './geometry.js';
+import { unitToMeter } from './calc.js';
+
+export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
+const PT = 72 / 25.4; // mm -> pt
+
+// Unicode -> cp1254 bayt (WinAnsi + Türkçe farkları)
+const TR = { 'Ğ': 0xd0, 'İ': 0xdd, 'Ş': 0xde, 'ğ': 0xf0, 'ı': 0xfd, 'ş': 0xfe };
+const W1252 = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, '‹': 0x8b, 'Œ': 0x8c, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, '›': 0x9b, 'œ': 0x9c, 'Ÿ': 0x9f };
+function encText(s) {
+  let out = '';
+  for (const ch of s) {
+    let c = TR[ch] ?? W1252[ch];
+    if (c == null) { const u = ch.codePointAt(0); c = u < 256 && !(u >= 0x80 && u < 0xa0) && ![0xd0, 0xdd, 0xde, 0xf0, 0xfd, 0xfe].includes(u) ? u : 0x3f; }
+    if (c === 0x28 || c === 0x29 || c === 0x5c) out += '\\' + String.fromCharCode(c);
+    else if (c < 0x20 || c > 0x7e) out += '\\' + c.toString(8).padStart(3, '0');
+    else out += String.fromCharCode(c);
+  }
+  return out;
+}
+
+const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
+
+/**
+ * @param {import('./document.js').CadDocument} doc
+ * @param {object} o
+ * @param {number[]} o.window [x0,y0,x1,y1] çizim koordinatı
+ * @param {string} o.paper A4..A0
+ * @param {boolean} o.landscape
+ * @param {number|null} o.scaleN 1:N (null = sığdır)
+ * @param {boolean} o.mono siyah-beyaz
+ * @param {number} o.lineMm varsayılan çizgi kalınlığı (mm)
+ * @param {boolean} o.useLw nesne çizgi kalınlıklarını kullan
+ * @param {object} [o.title] {project, drawing, author, date}
+ * @param {(p)=>number[]|null} o.dashFor (renderer.dashFor benzeri, birim başına desen)
+ * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
+ */
+export async function plotPdf(doc, o) {
+  let [PW, PH] = PAPERS[o.paper] || PAPERS.A3;
+  if (!o.landscape) [PW, PH] = [PH, PW];
+  const margin = 10, titleH = o.title ? 18 : 0;
+  const ax0 = margin, ay0 = margin + titleH, ax1 = PW - margin, ay1 = PH - margin; // çizim alanı (mm, alt-sol orijin)
+  const [x0, y0, x1, y1] = o.window;
+  const w = Math.max(1e-9, x1 - x0), h = Math.max(1e-9, y1 - y0);
+  const unitMm = unitToMeter(doc.units) * 1000;
+  let k; // kâğıt mm / çizim birimi
+  if (o.scaleN) k = unitMm / o.scaleN;
+  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h);
+  const scaleText = o.scaleN ? `1:${o.scaleN}` : `~1:${Math.round(unitMm / k)}`;
+  const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
+  const X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
+
+  const ops = [];
+  ops.push('1 J 1 j');
+  // kırpma: çizim alanı
+  ops.push(`q ${n(ax0 * PT)} ${n(ay0 * PT)} ${n((ax1 - ax0) * PT)} ${n((ay1 - ay0) * PT)} re W n`);
+  const layerCol = (name) => doc.layers.get(name)?.color || '#ffffff';
+  let curStroke = '', curFill = '', curW = -1, curDash = '';
+  const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
+  const colorOf = (p) => (o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
+  const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
+  const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
+  const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
+  const setDash = (arr) => { const s = arr ? `[${arr.map(n).join(' ')}] 0 d` : '[] 0 d'; if (s !== curDash) { ops.push(s); curDash = s; } };
+  const inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
+
+  const LWT = (p) => {
+    if (!o.useLw) return o.lineMm;
+    const L = doc.layers.get(p.layer);
+    const v = p.lw ?? L?.lw;
+    return v == null ? o.lineMm : Math.max(0.05, v / 100);
+  };
+  const dashPt = (p) => {
+    const L = doc.layers.get(p.layer);
+    const name = p.lt ?? L?.lt;
+    if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
+    const def = doc.ltypes.get(name);
+    if (!def?.total) return null;
+    const f = (doc.ltscale || 1) * (p.lts || 1) * k * PT;
+    if (def.total * f < 1.5) return null;
+    const arr = [];
+    for (const v of def.pattern) { const len = v > 0 ? v * f : v === 0 ? 0.3 : -v * f; const kind = v >= 0 ? 'd' : 'g'; if (arr.length && arr.at(-1).k === kind) arr.at(-1).v += len; else arr.push({ k: kind, v: len }); }
+    if (arr[0]?.k === 'g') arr.push(arr.shift());
+    if (arr.length % 2) arr.push({ k: 'g', v: 0 });
+    return arr.map((a) => a.v);
+  };
+
+  for (const id of doc.order) {
+    const it = doc.items.get(id);
+    if (!it?.bbox || !inWin(it.bbox)) continue;
+    for (const p of it.prims) {
+      if (!doc.primVisible(p) || p.infinite) continue;
+      const col = colorOf(p);
+      if (p.t === 'pl') {
+        setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p));
+        const s = [];
+        if (p.point) { s.push(`${n(X(p.pts[0]))} ${n(Y(p.pts[1]))} m ${n(X(p.pts[0]) + 0.2)} ${n(Y(p.pts[1]))} l`); }
+        else {
+          let lx = NaN, ly = NaN;
+          for (let i = 0; i < p.pts.length; i += 2) {
+            const x = X(p.pts[i]), y = Y(p.pts[i + 1]);
+            if (i && Math.abs(x - lx) < 0.05 && Math.abs(y - ly) < 0.05 && i < p.pts.length - 2) continue;
+            s.push(`${n(x)} ${n(y)} ${i ? 'l' : 'm'}`); lx = x; ly = y;
+          }
+          if (p.closed) s.push('h');
+        }
+        ops.push(s.join(' ') + ' S');
+      } else if (p.t === 'fill') {
+        const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
+        if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
+        // desen: sınır içine kırpılmış çizgiler
+        const lines = hatchSegments(p, k);
+        if (!lines.length) continue;
+        setStroke(col); setW(Math.min(LWT(p), 0.13)); setDash(null);
+        ops.push(`q ${path} W* n`);
+        const s = [];
+        for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);
+        ops.push(s.join(' ') + ' S Q');
+        curStroke = ''; curW = -1; curDash = ''; curFill = '';
+      } else if (p.t === 'text') {
+        const size = p.h * k * PT * 1.0; // yazı yüksekliği ≈ büyük harf yüksekliği
+        if (size < 0.8) continue;
+        setFill(col);
+        const fs = size / 0.718; // Helvetica büyük harf yüksekliği ≈ 0.718 em
+        const wdt = textWidth(p.str, size) * (p.wf || 1);
+        let dx = p.ha === 'center' ? -wdt / 2 : p.ha === 'right' ? -wdt : 0;
+        let dy = p.va === 'middle' ? -size / 2 : p.va === 'top' ? -size : p.va === 'bottom' ? size * 0.25 : 0;
+        const c = Math.cos(p.rot), si = Math.sin(p.rot), wf = p.wf || 1;
+        const tx = X(p.x) + dx * c - dy * si, ty = Y(p.y) + dx * si + dy * c;
+        ops.push(`BT /F1 ${n(fs)} Tf ${n(c * wf)} ${n(si * wf)} ${n(-si)} ${n(c)} ${n(tx)} ${n(ty)} Tm (${encText(p.str)}) Tj ET`);
+      }
+    }
+  }
+  ops.push('Q');
+  // çerçeve + antet
+  ops.push('0 0 0 RG 0 0 0 rg [] 0 d');
+  ops.push(`${n(0.5 * PT)} w ${n(margin * PT)} ${n(margin * PT)} ${n((PW - 2 * margin) * PT)} ${n((PH - 2 * margin) * PT)} re S`);
+  if (o.title) {
+    const t = o.title;
+    ops.push(`${n(0.35 * PT)} w ${n(margin * PT)} ${n((margin + titleH) * PT)} m ${n((PW - margin) * PT)} ${n((margin + titleH) * PT)} l S`);
+    const cols = [[margin, 'PROJE', t.project || ''], [margin + (PW - 2 * margin) * 0.38, 'PAFTA / ÇİZİM', t.drawing || ''], [margin + (PW - 2 * margin) * 0.66, 'ÖLÇEK', scaleText], [margin + (PW - 2 * margin) * 0.76, 'TARİH', t.date || ''], [margin + (PW - 2 * margin) * 0.88, 'ÇİZEN', t.author || '']];
+    cols.forEach(([x, lab, val], i) => {
+      if (i) ops.push(`${n(x * PT)} ${n(margin * PT)} m ${n(x * PT)} ${n((margin + titleH) * PT)} l S`);
+      ops.push(`BT /F1 ${n(2.2 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((margin + titleH - 5) * PT)} Td (${encText(lab)}) Tj ET`);
+      ops.push(`BT /F1 ${n(3.5 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((margin + 4) * PT)} Td (${encText(String(val).slice(0, 60))}) Tj ET`);
+    });
+  }
+  const content = ops.join('\n');
+  const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
+  return { bytes: buildPdf(PW * PT, PH * PT, stream, o.title?.drawing || 'VoltCAD'), scaleText };
+}
+
+/** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
+export function hatchSegments(p, k = 1, maxLines = 20000) {
+  const out = [];
+  if (!p.lines?.length) return out;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { minX = Math.min(minX, r[i]); maxX = Math.max(maxX, r[i]); minY = Math.min(minY, r[i + 1]); maxY = Math.max(maxY, r[i + 1]); }
+  const diag = Math.hypot(maxX - minX, maxY - minY), mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+  const edges = [];
+  for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; edges.push([r[i], r[i + 1], r[j], r[j + 1]]); }
+  for (const L of p.lines) {
+    const dx = Math.cos(L.angle), dy = Math.sin(L.angle), nx = -dy, ny = dx;
+    const step = Math.abs(L.offset.x * nx + L.offset.y * ny);
+    if (!(step > 0) || step * k < 0.05) continue;
+    const d0 = (mx - L.base.x) * nx + (my - L.base.y) * ny;
+    const k0 = Math.floor((d0 - diag / 2) / step), k1 = Math.ceil((d0 + diag / 2) / step);
+    if (k1 - k0 > maxLines) continue;
+    for (let q = k0; q <= k1; q++) {
+      const px = L.base.x + nx * q * step, py = L.base.y + ny * q * step;
+      const ts = [];
+      for (const [ax, ay, bx, by] of edges) {
+        const ex = bx - ax, ey = by - ay, den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-14) continue;
+        const t = ((ax - px) * ey - (ay - py) * ex) / den, u = ((ax - px) * dy - (ay - py) * dx) / den;
+        if (u >= 0 && u < 1) ts.push(t);
+      }
+      ts.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < ts.length; i += 2) out.push([px + dx * ts[i], py + dy * ts[i], px + dx * ts[i + 1], py + dy * ts[i + 1]]);
+      if (out.length > maxLines * 4) return out;
+    }
+  }
+  return out;
+}
+
+const latin1Safe = (s) => s.replace(/[^\x00-\x7f]/g, '?');
+
+async function deflate(bytes) {
+  if (typeof CompressionStream === 'undefined') return { data: bytes, filter: '' };
+  const cs = new CompressionStream('deflate');
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(cs)).arrayBuffer();
+  return { data: new Uint8Array(buf), filter: '/Filter /FlateDecode ' };
+}
+
+function buildPdf(W, H, stream, title) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const offsets = [];
+  let pos = 0;
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[^\x00-\x7f]/g, '?'));
+  const obj = (num, body) => { offsets[num] = pos; push(`${num} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`);
+  obj(4, () => { push(`<< /Length ${stream.data.length} ${stream.filter}>>\nstream\n`); push(stream.data); push('\nendstream'); });
+  obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
+  obj(6, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
+  const xref = pos;
+  let x = `xref\n0 7\n0000000000 65535 f \n`;
+  for (let i = 1; i <= 6; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x);
+  push(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(pos);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}

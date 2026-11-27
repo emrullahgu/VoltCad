@@ -10,6 +10,8 @@ import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS } from './symbols.js';
 import { tess, LW_TABLE } from './geometry.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
+import { plotPdf, PAPERS } from './pdf.js';
+import { HATCH_PATTERNS } from './editor.js';
 
 const $ = (s) => document.querySelector(s);
 const desktop = window.desktop || null; // Electron köprüsü (preload)
@@ -103,6 +105,11 @@ const app = {
   askText,
   editEntity,
   askArray,
+  askHatch,
+  askName,
+  showBlocks: () => { showTab('symbols'); setTimeout(() => $('#blockList')?.scrollIntoView({ block: 'start' }), 50); },
+  plotDialog: () => plotDialog(),
+  setPlotWindow: (w) => { plotState.window = w; plotState.area = 'window'; },
   selBox: () => selBox(),
   symbolSize: null,
   symbolAutoLayer: true,
@@ -134,7 +141,8 @@ $('#fileGroup').append(btnOpen, btnSave, menu(btnExport, [
   { label: 'SVG (vektörel)', run: exportSvgFile },
   { label: 'PNG — tüm çizim', run: () => exportPng(false) },
   { label: 'PNG — mevcut görünüm', run: () => exportPng(true) },
-  { label: 'Yazdır / PDF (A3)', kbd: 'Ctrl+P', run: printDrawing },
+  { label: 'Ölçekli PDF / yazdır…', kbd: 'Ctrl+P', run: () => plotDialog() },
+  { label: 'Hızlı yazdır (ekran görüntüsü)', run: printDrawing },
   { label: 'Çizim bilgileri', run: showInfo },
 ]));
 const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('undo'));
@@ -202,7 +210,7 @@ window.addEventListener('keydown', (e) => {
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
-  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); printDrawing(); return; }
+  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
   if (typing()) return;
   if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'undo'); return; }
   if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); editor.run('redo'); return; }
@@ -453,6 +461,87 @@ function askArray({ dx, dy }) {
   });
 }
 
+function askName(title, value) {
+  return openDlg((f, resolve, close) => {
+    const inp = h('input', { autofocus: true, value: value || '' });
+    const ok = () => { const v = inp.value.trim(); if (!v || /[<>\\/":;?*|=,`]/.test(v)) { toast('Geçersiz ad (< > / \\ " : ; ? * | = , kullanılamaz)', true); return; } resolve(v); close(); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    f.append(h('h2', {}, title), inp, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tamam')));
+  });
+}
+
+function askHatch({ scale }) {
+  return openDlg((f, resolve, close) => {
+    const pat = h('select', {}, ...Object.entries(HATCH_PATTERNS).map(([k, v]) => h('option', { value: k, selected: k === (app.hatchPattern || 'ANSI31') }, v.label)));
+    const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(scale) });
+    const an = h('input', { type: 'number', step: 'any', value: '0' });
+    const ok = () => { app.hatchPattern = pat.value; resolve({ pattern: pat.value, scale: +sc.value || scale, angle: +an.value || 0 }); close(); };
+    f.append(h('h2', {}, 'Tarama'), h('label', {}, 'Desen', pat), h('div', { class: 'row' }, h('label', {}, 'Ölçek (çizgi aralığı = 3,175 × ölçek)', sc), h('label', {}, 'Açı (°)', an)),
+      h('p', { class: 'muted' }, 'DXF kaydında desen çizgileri LINE, dolu tarama SOLID üçgenleri olarak yazılır (R12 biçiminde HATCH nesnesi yoktur).'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tara')));
+  });
+}
+
+// ---------- Ölçekli PDF / yazdırma ----------
+const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
+function plotDialog() {
+  if (!doc.items.size) { toast('Yazdırılacak çizim yok', true); return; }
+  const st = plotState;
+  if (!st.drawing) st.drawing = baseName();
+  openDlg((f, resolve, close) => {
+    const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === st.paper }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
+    const orient = h('select', {}, h('option', { value: '1', selected: st.landscape }, 'Yatay'), h('option', { value: '0', selected: !st.landscape }, 'Dikey'));
+    const scales = ['fit', 1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000];
+    const scale = h('select', {}, ...scales.map((s) => h('option', { value: String(s), selected: String(st.scale) === String(s) }, s === 'fit' ? 'Kâğıda sığdır' : `1:${s}`)));
+    const area = h('select', {}, h('option', { value: 'extents', selected: st.area === 'extents' }, 'Tüm çizim'), h('option', { value: 'view', selected: st.area === 'view' }, 'Mevcut görünüm'),
+      h('option', { value: 'window', selected: st.area === 'window' }, st.window ? 'Seçilen pencere ✓' : 'Pencere seç…'));
+    const mono = h('input', { type: 'checkbox', checked: st.mono });
+    const uselw = h('input', { type: 'checkbox', checked: st.useLw });
+    const lw = h('input', { type: 'number', step: '0.01', min: '0.05', value: String(st.lineMm) });
+    const proj = h('input', { value: st.project, placeholder: 'Proje adı' }), drw = h('input', { value: st.drawing }), auth = h('input', { value: st.author, placeholder: 'Çizen / kontrol' });
+    const info = h('p', { class: 'muted' });
+    const read = () => { Object.assign(st, { paper: paper.value, landscape: orient.value === '1', scale: scale.value === 'fit' ? 'fit' : +scale.value, area: area.value, mono: mono.checked, useLw: uselw.checked, lineMm: +lw.value || 0.18, project: proj.value, drawing: drw.value, author: auth.value }); };
+    const winOf = () => st.area === 'view' ? renderer.viewRect() : st.area === 'window' && st.window ? st.window : doc.extents();
+    const upd = () => {
+      read();
+      const win = winOf();
+      if (!win) { info.textContent = ''; return; }
+      let [PW, PH] = PAPERS[st.paper]; if (!st.landscape) [PW, PH] = [PH, PW];
+      const unitMm = unitToMeter(doc.units) * 1000;
+      const w = (win[2] - win[0]) * unitMm, hh = (win[3] - win[1]) * unitMm; // gerçek mm
+      const availW = PW - 20, availH = PH - 38;
+      const fitN = Math.max(w / availW, hh / availH);
+      info.textContent = `Alan: ${fmt(w / 1000, 2)} × ${fmt(hh / 1000, 2)} m — sığdırma ölçeği ≈ 1:${fmt(fitN, 1)}` + (st.scale !== 'fit' && st.scale < fitN ? `  ⚠ 1:${st.scale} ölçeğinde çizim kâğıda sığmaz, kenarlar kırpılır.` : '');
+    };
+    [paper, orient, scale, area, mono, uselw, lw].forEach((el) => el.addEventListener('change', upd));
+    area.addEventListener('change', () => {
+      if (area.value === 'window') { read(); close(); resolve(null); editor.run('plotwin'); }
+    });
+    const go = async () => {
+      read();
+      const win = winOf();
+      if (!win) return;
+      resolve(true); close(); // modal açıkken indirme bağlantısı devre dışı kalır
+      busy(true, 'PDF oluşturuluyor…');
+      try {
+        const { bytes, scaleText } = await plotPdf(doc, { window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
+          title: { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString('tr-TR') } });
+        const name = `${st.drawing || baseName()}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : '1-' + st.scale}.pdf`;
+        await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+        toast(`PDF hazır: ${st.paper} ${scaleText}`);
+      } catch (err) { console.error(err); toast('PDF oluşturulamadı: ' + err.message, true); } finally { busy(false); }
+    };
+    f.append(h('h2', {}, 'Ölçekli PDF / yazdırma'),
+      h('div', { class: 'row' }, h('label', {}, 'Kâğıt', paper), h('label', {}, 'Yön', orient)),
+      h('div', { class: 'row' }, h('label', {}, 'Ölçek', scale), h('label', {}, 'Alan', area)),
+      h('div', { class: 'row' }, h('label', {}, 'Çizgi kalınlığı (mm)', lw), h('div', {}, h('label', { class: 'chk' }, mono, 'Siyah-beyaz (monochrome)'), h('label', { class: 'chk' }, uselw, 'Nesne kalınlıklarını kullan'))),
+      h('div', { class: 'section-title' }, 'Antet'),
+      h('div', { class: 'row' }, proj, drw), auth, info,
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'), h('button', { class: 'btn primary', type: 'button', onclick: go }, 'PDF oluştur')));
+    upd();
+  });
+}
+
 function showInfo() {
   const ext = doc.extents();
   const types = {};
@@ -478,7 +567,7 @@ $('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
     ['Sol→sağ pencere', 'Tamamen içeride kalanları seç'], ['Sağ→sol pencere', 'Kesişenleri seç'], ['Shift+tık', 'Seçime ekle / çıkar'], ['Çift tık', 'Yazı, öznitelik veya özellik düzenle'],
     ['L, PL, REC, C, A, T', 'Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı'], ['DLI, DAL', 'Doğrusal / hizalı ölçü'], ['RC, N', 'Revizyon bulutu, revizyon notu (REVİZYON katmanına)'],
     ['M, CO, RO, SC, MI', 'Taşı, kopyala, döndür, ölçekle, aynala'], ['O, TR, EX, F', 'Ötele, kırp (tıkla-sil), uzat, yuvarla/köşe (R5 ile yarıçap)'],
-    ['X, AR, MA, E / Del', 'Parçala, dizi, özellik eşle, sil'], ['DI, AA', 'Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)'],
+    ['X, AR, MA, E / Del', 'Parçala, dizi, özellik eşle, sil'], ['H, B, I', 'Tarama, blok oluştur, blok ekle'], ['Ctrl+P / PLOT', 'Ölçekli PDF (kâğıt, ölçek, pencere, antet)'], ['DI, AA', 'Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)'],
     ['Sembol sekmesi', 'Elektrik sembolleri (otomatik E-… katmanı), blok metrajı → CSV'], ['Hesap sekmesi', 'Seçili güzergâhtan gerilim düşümü, en küçük uygun kesit, çizime not'],
     ['@dx,dy · @L<açı · x,y · sayı', 'Koordinat girişi (sayı: imleç yönünde mesafe)'], ['Enter / Boşluk / sağ tık', 'Komutu bitir veya son komutu tekrarla'],
     ['F3 · F7 · F8', 'Nesne yakalama (uç, orta, merkez, çeyrek, kesişim) · ızgara · ORTHO'], ['Ctrl+Z / Ctrl+Y', 'Geri al / yinele'], ['Ctrl+S · Ctrl+P · Ctrl+F', 'DXF kaydet · yazdır/PDF · yazı bul'],
@@ -794,8 +883,23 @@ function renderSymbols() {
     h('div', { class: 'prop-grid' }, h('label', {}, 'Sembol boyu'), size, h('label', {}, 'Oto. katman'), h('label', { class: 'chk', style: 'margin:0' }, auto, 'Kategoriye göre E-… katmanı')),
     h('p', { class: 'note' }, 'Sembole tıklayın, çizimde istediğiniz yerlere tıklayarak yerleştirin. Açı için komut satırına A90 yazın. Esc ile bitirin.'),
     grid,
+    h('div', { class: 'section-title', id: 'blockList' }, 'Çizimdeki bloklar'),
+    renderBlockList(),
     h('div', { class: 'section-title' }, 'Metraj (blok sayımı)'),
     renderCounts());
+}
+function renderBlockList() {
+  const names = [...doc.blocks.keys()].filter((n) => !n.startsWith('*') && !/^VC_/.test(n)).sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
+  const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(app.blockScale || 1), onchange: (e) => { app.blockScale = +e.target.value || 1; } });
+  const filter = h('input', { placeholder: 'Blok ara…' });
+  const list = h('div', { class: 'find-results' });
+  const fill = () => {
+    const q = filter.value.toLocaleLowerCase('tr');
+    list.replaceChildren(...names.filter((n) => !q || n.toLocaleLowerCase('tr').includes(q)).slice(0, 300).map((n) => h('button', { title: 'Eklemek için tıklayın', onclick: () => { app.activeSymbol = n; editor.run('symbol:' + n); canvas.focus(); } }, n, h('small', {}, `${doc.blocks.get(n).entities?.length || 0} nesne`))));
+    if (!names.length) list.append(h('div', { class: 'muted' }, 'Tanımlı blok yok. Seçili nesnelerden blok için B komutu.'));
+  };
+  filter.addEventListener('input', fill); fill();
+  return h('div', {}, h('div', { class: 'row' }, filter, h('label', { style: 'flex:0 0 90px' }, 'Ölçek', sc)), list);
 }
 function renderCounts() {
   const wrap = h('div');
@@ -837,8 +941,13 @@ function selectionLengthM() {
   }
   return n ? { m: L * unitToMeter(doc.units), n } : null;
 }
+let calcKind = 'vd';
 function renderCalc() {
   const box = $('#tab-calc');
+  const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },
+    h('option', { value: 'vd', selected: calcKind === 'vd' }, 'Gerilim düşümü'), h('option', { value: 'comp', selected: calcKind === 'comp' }, 'Kompanzasyon (kVAr)'), h('option', { value: 'sc', selected: calcKind === 'sc' }, 'Trafo kısa devre akımı'));
+  if (calcKind === 'comp') { box.replaceChildren(kindSel, renderComp()); return; }
+  if (calcKind === 'sc') { box.replaceChildren(kindSel, renderSc()); return; }
   const st = calcState;
   const res = h('div', { class: 'result' });
   const inp = (k, attrs = {}) => { const el = h('input', { type: 'number', step: 'any', value: String(st[k]), ...attrs, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; update(); } }); return el; };
@@ -881,9 +990,53 @@ function renderCalc() {
     calcState.last = { r, ok, minS };
   }
   update();
-  box.replaceChildren(grid, res, h('div', { class: 'row', style: 'margin-top:8px' }, insertBtn),
+  box.replaceChildren(kindSel, grid, res, h('div', { class: 'row', style: 'margin-top:8px' }, insertBtn),
     h('p', { class: 'note' }, "3F: ΔU = √3·I·L·(R'·cosφ + X'·sinφ), 1F: ΔU = 2·I·L·(R'·cosφ + X'·sinφ), R' = 1/(k·S). x'=0 için klasik %e = 100·P·L/(k·S·U²) (1F: 200·…). Sınır değerleri proje türüne ve ilgili yönetmeliğe göre kontrol edilmelidir (aydınlatma ve kuvvet hatları için farklı sınırlar uygulanır). Akım taşıma kapasitesi ve kısa devre kontrolü bu modülde yapılmaz."));
 }
+const compState = { P: 100, c1: 0.75, c2: 0.95 };
+function renderComp() {
+  const st = compState, res = h('div', { class: 'result' });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+  g.append(h('label', {}, 'Aktif güç P [kW]'), inp('P'), h('label', {}, 'Mevcut cos φ₁'), inp('c1', { min: '0.1', max: '1', step: '0.01' }), h('label', {}, 'Hedef cos φ₂'), inp('c2', { min: '0.1', max: '1', step: '0.01' }));
+  function upd() {
+    const t = (c) => Math.tan(Math.acos(Math.min(1, Math.max(0.01, c))));
+    const Qc = st.P * (t(st.c1) - t(st.c2));
+    const Q1 = st.P * t(st.c1), S1 = st.P / st.c1, S2 = st.P / st.c2;
+    res.replaceChildren(
+      h('div', {}, `Q₁ = ${fmt(Q1, 2)} kVAr   S₁ = ${fmt(S1, 2)} kVA`),
+      h('div', {}, 'Qc = P·(tan φ₁ − tan φ₂) = ', h('span', { class: Qc >= 0 ? 'ok' : 'bad' }, `${fmt(Qc, 2)} kVAr`)),
+      h('div', {}, `S₂ = ${fmt(S2, 2)} kVA  (görünür güç azalması ${fmt(100 * (1 - S2 / S1), 1)} %)`),
+      h('div', {}, `Akım azalması (aynı U): ${fmt(100 * (1 - st.c1 / st.c2), 1)} %`));
+  }
+  upd();
+  return h('div', {}, g, res, h('p', { class: 'note' }, 'Hedef cos φ ve kademe yapısı (kondansatör adımları, harmonik filtresi/reaktör ihtiyacı) dağıtım şirketi şartları ve yük karakterine göre belirlenmelidir. Harmonik içeren tesislerde düz kondansatör rezonans riski taşır.'));
+}
+
+const scState = { Sn: 1000, U: 400, uk: 6, Ssc: 0 };
+function renderSc() {
+  const st = scState, res = h('div', { class: 'result' });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+  g.append(h('label', {}, 'Trafo gücü Sn [kVA]'), inp('Sn'), h('label', {}, 'AG gerilimi U [V]'), inp('U'), h('label', {}, 'uk [%]'), inp('uk'),
+    h('label', {}, 'OG şebeke Ssc [MVA] (0 = sonsuz)'), inp('Ssc'));
+  function upd() {
+    const U = st.U, Sn = st.Sn * 1e3;
+    const In = Sn / (Math.sqrt(3) * U);
+    const Zt = (st.uk / 100) * (U * U) / Sn;
+    const Zq = st.Ssc > 0 ? (1.1 * U * U) / (st.Ssc * 1e6) : 0;
+    const Ik = (1.05 * U) / (Math.sqrt(3) * (Zt + Zq)); // basit IEC 60909 c=1,05 yaklaşımı, R/X ayrımı yok
+    const IkSimple = (In * 100) / st.uk;
+    res.replaceChildren(
+      h('div', {}, `In  = Sn/(√3·U) = ${fmt(In, 1)} A`),
+      h('div', {}, `Ik3 ≈ In·100/uk = ${fmt(IkSimple / 1000, 2)} kA  (sonsuz şebeke, c=1)`),
+      h('div', {}, `Ik3 ≈ ${fmt(Ik / 1000, 2)} kA  (c=1,05${st.Ssc > 0 ? `, Zq dahil` : ''}, empedanslar aritmetik toplandı)`),
+      h('div', {}, `Zt = ${fmt(Zt * 1000, 3)} mΩ${Zq ? `   Zq = ${fmt(Zq * 1000, 3)} mΩ` : ''}`));
+  }
+  upd();
+  return h('div', {}, g, res, h('p', { class: 'note' }, 'Ön boyutlandırma içindir: trafo AG baralarındaki üç faz simetrik kısa devre akımı. Kablo empedansları, motor katkısı ve R/X ayrımı dikkate alınmaz; kesici kesme kapasitesi seçimi için IEC 60909 ile ayrıntılı hesap yapılmalıdır.'));
+}
+
 function insertCalcNote() {
   const st = calcState, r = st.last?.r;
   if (!r) return;

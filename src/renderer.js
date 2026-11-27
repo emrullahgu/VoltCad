@@ -1,5 +1,6 @@
 // Canvas 2D çizim motoru
 import { displayColor } from './colors.js';
+import { CAP } from './geometry.js';
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -216,10 +217,10 @@ export class Renderer {
       if (px < 3) {
         // okunamayacak kadar küçük yazılar: gri çubuk
         ctx.fillStyle = col; ctx.globalAlpha = 0.35;
-        const w = p.str.length * px * 0.6;
+        const w = p.str.length * px * 0.75;
         ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
       } else {
-        ctx.font = `${px.toFixed(1)}px Arial, "Segoe UI", sans-serif`;
+        ctx.font = `${(px / CAP).toFixed(1)}px Arial, "Segoe UI", sans-serif`;
         ctx.textAlign = p.ha; ctx.textBaseline = p.va;
         ctx.fillStyle = t.isSel ? '#4da3ff' : col;
         ctx.fillText(p.str, 0, 0);

@@ -35,6 +35,10 @@ export const COMMANDS = {
   DAL: 'dimal', DIMALIGNED: 'dimal',
   MA: 'matchprop', MATCHPROP: 'matchprop',
   AR: 'array', ARRAY: 'array', DIZI: 'array',
+  H: 'hatch', BH: 'hatch', HATCH: 'hatch', TARA: 'hatch',
+  B: 'block', BLOCK: 'block', BLOK: 'block',
+  I: 'insert', INSERT: 'insert', EKLE: 'insert',
+  PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
   U: 'undo', UNDO: 'undo', REDO: 'redo',
   ESC: 'cancel',
 };
@@ -404,7 +408,7 @@ export class Editor {
     const name = COMMANDS[cmdRaw.toUpperCase()] || cmdRaw;
     const app = this.app;
     this.cancel(true);
-    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array'];
+    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block'];
     if (needsSel.includes(name) && this.sel.size === 0) {
       this.pendingCommand = name;
       app.prompt('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)');
@@ -454,6 +458,8 @@ export class Editor {
         });
         return;
       }
+      case 'insert': app.showBlocks?.(); return;
+      case 'plot': app.plotDialog?.(); return;
       case 'cancel': return;
       default: break;
     }
@@ -652,6 +658,22 @@ function cloudVerts(x0, y0, x1, y1, arc) {
 
 const TOOLS = {
   pan: () => ({ prompt: 'Kaydır: sürükleyin (Esc: çıkış)' }),
+
+  plotwin: (ed) => {
+    const t = {
+      prompt: 'YAZDIRMA PENCERESİ — İlk köşe', pts: [],
+      base: () => t.pts[0],
+      onPoint(p) {
+        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('YAZDIRMA PENCERESİ — Karşı köşe'); return; }
+        const a = t.pts[0];
+        ed.app.setPlotWindow?.([Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[0], p[0]), Math.max(a[1], p[1])]);
+        ed.finishTool();
+        ed.app.plotDialog?.();
+      },
+      preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; ctx.setLineDash([6, 4]); linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); } },
+    };
+    return t;
+  },
 
   line: (ed) => {
     const t = {
@@ -1068,6 +1090,54 @@ const TOOLS = {
     return t;
   },
 
+  hatch: (ed) => {
+    const ok = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE');
+    const picked = new Set([...ed.sel].filter((id) => ok(ed.doc.items.get(id))));
+    ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged();
+    const t = {
+      prompt: `TARAMA — Kapalı sınırları seçin (kapalı polyline / daire)${picked.size ? `, ${picked.size} seçili` : ''}; Enter: desen seç`,
+      onPoint(p) {
+        const id = ed.hitTest(p[0], p[1], ed.tol(8), ok);
+        if (id == null) { ed.app.message('Kapalı polyline veya daire seçin (iç noktadan otomatik sınır bulma desteklenmez)'); return; }
+        if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
+        ed.selectionChanged();
+        ed.setPrompt(`TARAMA — ${picked.size} sınır seçili; Enter: desen seç`);
+      },
+      async finish() {
+        if (!picked.size) { ed.finishTool(); return; }
+        const res = await ed.app.askHatch?.({ scale: ed.app.hatchScale || +((12 / ed.r.view.s) / 3.175).toPrecision(2) });
+        if (!res) { ed.finishTool(); return; }
+        ed.app.hatchScale = res.scale;
+        const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e));
+        ed.doc.addEntities(`Tarama ${res.pattern}`, [makeHatch(ed, paths, res)]);
+        ed.sel.clear(); ed.selectionChanged();
+        ed.finishTool(`Tarama eklendi: ${res.pattern}`);
+      },
+    };
+    return t;
+  },
+
+  block: (ed) => {
+    const ids = [...ed.sel];
+    const t = {
+      prompt: `BLOK OLUŞTUR — ${ids.length} nesne; baz (ekleme) noktasını seçin`, pts: [],
+      async onPoint(p) {
+        const name = await ed.app.askName?.('Blok adı', suggestBlockName(ed.doc));
+        if (!name) { ed.finishTool(); return; }
+        if (ed.doc.blocks.has(name)) { ed.app.message(`"${name}" adında blok zaten var`, true); ed.finishTool(); return; }
+        const m = translate(-p[0], -p[1]);
+        const ents = ids.map((id) => { const e = structuredClone(ed.doc.items.get(id).e); delete e.handle; transformEntity(e, m); return e; });
+        ed.doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
+        const ins = { type: 'INSERT', ...ed.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+        const insId = newId();
+        ed.doc.commit(`Blok oluştur: ${name}`, [...ids.map((id) => ({ id, before: structuredClone(ed.doc.items.get(id).e), after: null })), { id: insId, before: null, after: ins }]);
+        ed.sel.clear(); ed.sel.add(insId); ed.selectionChanged();
+        ed.finishTool(`"${name}" bloğu oluşturuldu (${ents.length} nesne)`);
+      },
+    };
+    return t;
+  },
+
   dimlin: (ed) => dimTool(ed, false),
   dimal: (ed) => dimTool(ed, true),
 
@@ -1089,6 +1159,51 @@ const TOOLS = {
     return t;
   },
 };
+
+export const HATCH_PATTERNS = {
+  SOLID: { label: 'Dolu (SOLID)', lines: [] },
+  ANSI31: { label: 'ANSI31 — 45° çizgi', lines: [45] },
+  ANSI37: { label: 'ANSI37 — çapraz kafes', lines: [45, 135] },
+  NET: { label: 'NET — kare kafes', lines: [0, 90] },
+  LINE: { label: 'LINE — yatay çizgi', lines: [0] },
+  ANSI32: { label: 'ANSI32 — çift 45°', lines: [45, 45], dual: true },
+};
+
+function boundaryPath(e0) {
+  const e = structuredClone(e0);
+  if (e.extrusionDirection?.z < -0.5) {
+    if (e.type === 'CIRCLE') e.center.x = -e.center.x;
+    else for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); }
+  }
+  if (e.type === 'CIRCLE') {
+    const { x, y } = e.center, r = e.radius;
+    return { boundaryPathTypeFlag: 3, hasBulge: true, isClosed: true, numberOfVertices: 2, vertices: [{ x: x + r, y, bulge: 1 }, { x: x - r, y, bulge: 1 }] };
+  }
+  const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0 }));
+  return { boundaryPathTypeFlag: 3, hasBulge: v.some((q) => q.bulge), isClosed: true, numberOfVertices: v.length, vertices: v };
+}
+
+function makeHatch(ed, paths, { pattern, scale, angle }) {
+  const def = HATCH_PATTERNS[pattern] || HATCH_PATTERNS.ANSI31;
+  const d = 3.175 * scale, a0 = (angle * Math.PI) / 180;
+  const lines = def.lines.map((deg, i) => {
+    const a = (deg * Math.PI) / 180 + a0;
+    const off = def.dual ? d * 2 : d;
+    const sh = def.dual && i === 1 ? d : 0;
+    return { angle: a, base: { x: -Math.sin(a) * sh, y: Math.cos(a) * sh }, offset: { x: -Math.sin(a) * off, y: Math.cos(a) * off }, numberOfDashLengths: 0, dashLengths: [] };
+  });
+  return {
+    type: 'HATCH', ...ed.newEntityProps(), patternName: pattern, solidFill: pattern === 'SOLID' ? 1 : 0, associativity: 0,
+    numberOfBoundaryPaths: paths.length, boundaryPaths: paths, hatchStyle: 0, patternType: 1, patternAngle: a0, patternScale: scale,
+    numberOfDefinitionLines: lines.length, definitionLines: lines, extrusionDirection: { x: 0, y: 0, z: 1 },
+  };
+}
+
+function suggestBlockName(doc) {
+  let i = 1;
+  while (doc.blocks.has('BLOK_' + i)) i++;
+  return 'BLOK_' + i;
+}
 
 function circum(a, b, c) {
   const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
@@ -1140,9 +1255,9 @@ function symbolTool(ed, name) {
   let rot = 0;
   const label0 = sym?.label || name;
   const t = {
-    prompt: `SEMBOL: ${label0} — Yerleştirme noktası [A=açı, şu an 0°] (Esc: bitir)`,
+    prompt: `${sym ? 'SEMBOL' : 'BLOK'}: ${label0} — Yerleştirme noktası [A=açı, şu an 0°] (Esc: bitir)`,
     ent(p) {
-      const size = ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2);
+      const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : ed.app.blockScale || 1;
       const layer = ed.app.symbolAutoLayer !== false && sym ? SYMBOL_LAYERS[sym.cat] || ed.currentLayer : ed.currentLayer;
       return { type: 'INSERT', layer, colorIndex: ed.currentColor === 256 ? 256 : ed.currentColor, name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     },
@@ -1175,7 +1290,7 @@ function previewEntity(ctx, r, ed, e) {
     } else if (p.t === 'text') {
       const px = p.h * r.view.s; if (px < 2) continue;
       const [x, y] = r.toScreen(p.x, p.y);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.rot); ctx.font = `${px}px Arial`; ctx.textAlign = p.ha; ctx.textBaseline = p.va; ctx.fillText(p.str, 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.rot); ctx.font = `${px / 0.716}px Arial`; ctx.textAlign = p.ha; ctx.textBaseline = p.va; ctx.fillText(p.str, 0, 0); ctx.restore();
     }
   }
   ctx.restore();
@@ -1265,7 +1380,7 @@ function textHit(p, x, y) {
   const c = Math.cos(-p.rot), s = Math.sin(-p.rot);
   const dx = x - p.x, dy = y - p.y;
   const u = dx * c - dy * s, v = dx * s + dy * c;
-  const w = p.str.length * p.h * 0.62 * (p.wf || 1);
+  const w = p.str.length * p.h * 0.85 * (p.wf || 1);
   const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
   const v0 = p.va === 'middle' ? -p.h / 2 : p.va === 'top' ? -p.h : -p.h * 0.25;
   return u >= u0 && u <= u0 + w && v >= v0 && v <= v0 + p.h * 1.25;

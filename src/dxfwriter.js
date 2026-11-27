@@ -3,6 +3,7 @@
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
 import { nearestAci } from './colors.js';
 import { tess, I } from './geometry.js';
+import { hatchSegments } from './pdf.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -78,6 +79,16 @@ function writeExploded(w, e, blocks) {
       if (verts.length === 2) { common(w, 'LINE', pe); w.g(10, verts[0].x); w.g(20, verts[0].y); w.g(30, 0); w.g(11, verts[1].x); w.g(21, verts[1].y); w.g(31, 0); }
       else writePolyline(w, pe, verts, p.closed);
     } else if (p.t === 'fill') {
+      if (p.hatch) {
+        // desen çizgileri sınır içine kırpılarak LINE olarak yazılır (R12'de HATCH yok)
+        for (const [ax, ay, bx, by] of hatchSegments(p, 1, 20000)) { common(w, 'LINE', pe); w.g(10, ax); w.g(20, ay); w.g(30, 0); w.g(11, bx); w.g(21, by); w.g(31, 0); }
+      } else if (p.rings.length === 1 && p.rings[0].length > 8) {
+        // dolu tek halka: üçgenlere böl (SOLID)
+        const tris = earClip(p.rings[0]);
+        if (tris) {
+          for (const [a, b, c] of tris) { common(w, 'SOLID', pe); w.g(10, a[0]); w.g(20, a[1]); w.g(30, 0); w.g(11, b[0]); w.g(21, b[1]); w.g(31, 0); w.g(12, c[0]); w.g(22, c[1]); w.g(32, 0); w.g(13, c[0]); w.g(23, c[1]); w.g(33, 0); }
+        }
+      }
       for (const r of p.rings) {
         if (!p.hatch && r.length === 8) { // dolu dörtgen => SOLID
           common(w, 'SOLID', pe);
@@ -166,6 +177,33 @@ function writeEntity(w, e, blocks) {
     default:
       return writeExploded(w, e, blocks);
   }
+}
+
+/** Basit kulak kırpma üçgenlemesi (delik yok) */
+export function earClip(ring) {
+  let pts = [];
+  for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
+  if (pts.length > 2 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1e-12) pts.pop();
+  if (pts.length < 3 || pts.length > 4000) return null;
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; area += p[0] * q[1] - q[0] * p[1]; }
+  if (area < 0) pts.reverse();
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const inTri = (p, a, b, c) => cross(a, b, p) >= -1e-12 && cross(b, c, p) >= -1e-12 && cross(c, a, p) >= -1e-12;
+  const tris = [];
+  let guard = pts.length * pts.length;
+  while (pts.length > 3 && guard-- > 0) {
+    let cut = false;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[(i + pts.length - 1) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length];
+      if (cross(a, b, c) <= 1e-14) continue;
+      if (pts.some((p) => p !== a && p !== b && p !== c && inTri(p, a, b, c))) continue;
+      tris.push([a, b, c]); pts.splice(i, 1); cut = true; break;
+    }
+    if (!cut) return tris.length ? tris : null;
+  }
+  if (pts.length === 3) tris.push(pts);
+  return tris;
 }
 
 function collectBlocks(ents, blocks, used) {

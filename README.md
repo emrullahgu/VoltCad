@@ -17,6 +17,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Çizim | Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı, doğrusal/hizalı ölçü |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
 | Düzenleme | Taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
+| Elektrik hesapları | Gerilim düşümü, kompanzasyon gücü (Qc = P·(tanφ₁ − tanφ₂)), trafo AG baralarında üç faz kısa devre akımı (ön boyutlandırma) |
 | Elektrik | 36 tesisat / tek hat sembolü (priz, anahtar, armatür, pano, zayıf akım, topraklama, MCB, KAK, kontaktör, trafo, AT, kondansatör, SPD) — kategoriye göre otomatik `E-…` katmanı; blok metrajı (CSV/Excel); gerilim düşümü (1F/3F, R+X, paralel kablo, seçili güzergâhtan uzunluk, en küçük uygun kesit, sonucu çizime not) |
 | Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
 | Güvence | 15 sn'de bir otomatik kurtarma kaydı (IndexedDB), açılışta kurtarma önerisi |
@@ -25,12 +26,15 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
 | Komut satırı | AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
 | Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama |
-| Kayıt / çıktı | DXF (AutoCAD R12 — tüm CAD yazılımları açar), SVG, PNG (tüm çizim / görünüm), Yazdır / PDF (A3) |
+| Kayıt / çıktı | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
+| Tarama ve blok | Kapalı polyline / daire sınırlarından tarama (SOLID, ANSI31, ANSI32, ANSI37, NET, LINE; ölçek ve açı), seçimden blok oluşturma (B), çizimdeki blokları ekleme (I) |
 
 ### Bilinen sınırlamalar
 
 - **DWG olarak kaydetme yoktur.** Düzeltilen çizim DXF olarak kaydedilir; AutoCAD'de açıp `SAVEAS` ile DWG yapılabilir.
-- R12 DXF'te karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) kayıtta **çizgi + yazıya dönüştürülür**; tarama yalnız sınır olarak yazılır. Görüntülemede bu nesneler tam çizilir.
+- R12 DXF'te karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) kayıtta **çizgi + yazıya dönüştürülür** (tarama desenleri LINE, dolu taramalar SOLID üçgenleri). Görüntülemede bu nesneler tam çizilir.
+- Tarama sınırı nesne seçilerek belirlenir; iç noktaya tıklayarak otomatik sınır bulma yoktur.
+- PDF'te yazılar Helvetica ile basılır (SHX değil); kâğıt alanı (Layout) sekmeleri yerine model alanından pencere/ölçekle çıktı alınır.
 - Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
 - Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
 - Yalnızca model alanı (Model Space) gösterilir; kâğıt alanı yerleşimleri (Layout) gösterilmez.
@@ -70,6 +74,7 @@ src/editor.js          Seçim, yakalama, komutlar ve araçlar
 src/modify.js          Kırp, uzat, ötele, yuvarla, parçala geometrisi
 src/symbols.js         Elektrik sembol kütüphanesi ve blok metrajı
 src/calc.js            Gerilim düşümü hesabı
+src/pdf.js             Ölçekli vektörel PDF yazıcı (harici kütüphane yok)
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
 electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC)
