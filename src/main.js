@@ -68,6 +68,9 @@ const ICON = {
   lock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   unlock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'),
   light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
+  dimarc: I('<path d="M5 17a9 9 0 0 1 14 0"/><path d="M3 12a11 11 0 0 1 18 0" stroke-dasharray="2 2"/>'),
+  dimord: I('<path d="M4 20V4M4 20h16"/><path d="M10 14h6M10 14l-2 2" /><circle cx="16" cy="14" r="1.2"/>'),
+  arraypolar: I('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="9" r="1.6"/><circle cx="17" cy="18" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="5" cy="9" r="1.6"/>'),
   ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
   spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
   polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
@@ -93,6 +96,9 @@ const ICON = {
   areapick: I('<path d="M3 3h18v18H3z"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 5v3M12 16v3M5 12h3M16 12h3"/>'),
   hatch: I('<rect x="3" y="3" width="18" height="18"/><path d="M3 11 11 3M3 19 19 3M11 21 21 11"/>'),
   light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
+  dimarc: I('<path d="M5 17a9 9 0 0 1 14 0"/><path d="M3 12a11 11 0 0 1 18 0" stroke-dasharray="2 2"/>'),
+  dimord: I('<path d="M4 20V4M4 20h16"/><path d="M10 14h6M10 14l-2 2" /><circle cx="16" cy="14" r="1.2"/>'),
+  arraypolar: I('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="9" r="1.6"/><circle cx="17" cy="18" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="5" cy="9" r="1.6"/>'),
   ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
   spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
   polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
@@ -200,6 +206,7 @@ const toggles = {
   grid: { label: 'IZGARA', title: 'Izgara (F7)', get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; editor.gridSnap = v; renderer.request(); } },
   osnap: { label: 'OSNAP', title: 'Nesne yakalama (F3)', get: () => editor.osnap, set: (v) => { editor.osnap = v; } },
   polar: { label: 'POLAR', title: 'Polar izleme (F10) — artım: sağ tık', get: () => !!editor.polar, set: (v) => { editor.polar = v; if (v) editor.ortho = false; } },
+  otrack: { label: 'OTRACK', title: 'Nesne izleme (F11): yakalama noktasında bekleyin, hizaya kenetlenir', get: () => !!editor.otrack, set: (v) => { editor.otrack = v; } },
   dyn: { label: 'DYN', title: 'Dinamik giriş (F12)', get: () => !!editor.dyn, set: (v) => { editor.dyn = v; } },
   ortho: { label: 'ORTHO', title: 'Dik mod (F8)', get: () => editor.ortho, set: (v) => { editor.ortho = v; } },
   lwt: { label: 'LWT', title: 'Çizgi kalınlıklarını göster', get: () => renderer.showLw, set: (v) => { renderer.showLw = v; renderer.request(); } },
@@ -230,9 +237,9 @@ else $('#downloadBtn').href = DOWNLOAD_URL;
 const TOOLBAR = [
   ['select', 'select', 'Seç (Esc)'], ['pan', 'pan', 'Kaydır — orta tuş veya Boşluk+sürükle'], ['zoomext', 'extents', 'Tümünü göster (Z)'], ['matchprop', 'matchprop', 'Özellik eşle (MA)'], '-',
   ['line', 'line', 'Çizgi (L)'], ['pline', 'pline', 'Polyline (PL)'], ['rect', 'rect', 'Dikdörtgen (REC)'], ['circle', 'circle', 'Daire (C)'], ['arc', 'arc', 'Yay — 3 nokta (A)'], ['ellipse', 'ellipse', 'Elips (EL)'], ['spline', 'spline', 'Spline (SPL)'], ['polygon', 'polygon', 'Çokgen (POL)'], ['text', 'text', 'Yazı (T)'], ['table', 'table', 'Tablo — Excel\'den yapıştır (TB)'], '-',
-  ['dimlin', 'dimlin', 'Doğrusal ölçü (DLI)'], ['dimal', 'dimal', 'Hizalı ölçü (DAL)'], ['dimrad', 'dimrad', 'Yarıçap / çap ölçüsü (DRA / DDI)'], ['dimang', 'dimang', 'Açısal ölçü (DAN)'], ['cloud', 'cloud', 'Revizyon bulutu (RC)', 'markup'], ['note', 'note', 'Revizyon notu / ok (N)', 'markup'], '-',
+  ['dimlin', 'dimlin', 'Doğrusal ölçü (DLI)'], ['dimal', 'dimal', 'Hizalı ölçü (DAL)'], ['dimrad', 'dimrad', 'Yarıçap / çap ölçüsü (DRA / DDI)'], ['dimang', 'dimang', 'Açısal ölçü (DAN)'], ['dimarc', 'dimarc', 'Yay uzunluğu ölçüsü (DAR)'], ['dimord', 'dimord', 'Koordinat ölçüsü (DOR, O=orijin)'], ['cloud', 'cloud', 'Revizyon bulutu (RC)', 'markup'], ['note', 'note', 'Revizyon notu / ok (N)', 'markup'], '-',
   ['move', 'move', 'Taşı (M)'], ['copy', 'copy', 'Kopyala (CO)'], ['rotate', 'rotate', 'Döndür (RO)'], ['scale', 'scale', 'Ölçekle (SC)'], ['mirror', 'mirror', 'Aynala (MI)'], ['offset', 'offset', 'Ötele / offset (O)'],
-  ['trim', 'trim', 'Kırp (TR)'], ['extend', 'extend', 'Uzat (EX)'], ['fillet', 'fillet', 'Yuvarla / köşe birleştir (F, R=yarıçap)'], ['chamfer', 'chamfer', 'Pah kır (CHA, U=mesafeler)'], ['explode', 'explode', 'Parçala (X)'], ['array', 'array', 'Dizi (AR)'], ['erase', 'erase', 'Sil (Del)'], '-',
+  ['trim', 'trim', 'Kırp (TR)'], ['extend', 'extend', 'Uzat (EX)'], ['fillet', 'fillet', 'Yuvarla / köşe birleştir (F, R=yarıçap)'], ['chamfer', 'chamfer', 'Pah kır (CHA, U=mesafeler)'], ['explode', 'explode', 'Parçala (X)'], ['array', 'array', 'Dizi (AR)'], ['arraypolar', 'arraypolar', 'Dairesel dizi (AP)'], ['erase', 'erase', 'Sil (Del)'], '-',
   ['xattach', 'xref', 'Dış referans bağla — DWG/DXF (XA)'], ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['areapick', 'areapick', 'İç noktadan alan — oda alanı (AN)'], ['hatch', 'hatch', 'Tarama — iç nokta veya sınır seç (H)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
 ];
 for (const t of TOOLBAR) {
@@ -272,6 +279,7 @@ const CMD_DESC = {
   move: 'Taşı', copy: 'Kopyala', rotate: 'Döndür', scale: 'Ölçekle', mirror: 'Aynala', offset: 'Ötele', trim: 'Kırp', extend: 'Uzat', fillet: 'Yuvarla / köşe',
   explode: 'Parçala', array: 'Dizi', matchprop: 'Özellik eşle', erase: 'Sil', dist: 'Mesafe', area: 'Alan', areapick: 'İç noktadan alan', hatch: 'Tarama',
   block: 'Blok oluştur', insert: 'Blok ekle', plot: 'Ölçekli PDF', panel: 'Pano cetveli / tek hat', dimlin: 'Doğrusal ölçü', dimal: 'Hizalı ölçü',
+  arraypolar: 'Dairesel dizi', dimarc: 'Yay uzunluğu ölçüsü', dimord: 'Koordinat ölçüsü',
   ellipse: 'Elips', spline: 'Spline', polygon: 'Çokgen', chamfer: 'Pah kır', dimrad: 'Yarıçap ölçüsü', dimdia: 'Çap ölçüsü', dimang: 'Açısal ölçü', dimstyle: 'Ölçü stili', table: 'Tablo', xattach: 'Dış referans (XREF)', aliasedit: 'Komut takma adları',
   zoomext: 'Tümünü göster', stretch: 'Uzat-taşı', break: 'Kopar', join: 'Birleştir', overkill: 'Çift nesneleri sil', purge: 'Kullanılmayanları temizle', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
 };
@@ -339,6 +347,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'F3') { e.preventDefault(); toggles.osnap.set(!toggles.osnap.get()); refreshToggles(); toast('OSNAP ' + (editor.osnap ? 'açık' : 'kapalı')); return; }
   if (e.key === 'F7') { e.preventDefault(); toggles.grid.set(!toggles.grid.get()); refreshToggles(); return; }
   if (e.key === 'F10') { e.preventDefault(); toggles.polar.set(!toggles.polar.get()); refreshToggles(); toast(`POLAR ${editor.polar ? 'açık' : 'kapalı'} (artım ${editor.polarInc || 15}°)`); return; }
+  if (e.key === 'F11') { e.preventDefault(); toggles.otrack.set(!toggles.otrack.get()); refreshToggles(); toast('OTRACK ' + (editor.otrack ? 'açık' : 'kapalı')); return; }
   if (e.key === 'F12') { e.preventDefault(); toggles.dyn.set(!toggles.dyn.get()); refreshToggles(); return; }
   if (e.key === 'F8') { e.preventDefault(); toggles.ortho.set(!toggles.ortho.get()); refreshToggles(); toast('ORTHO ' + (editor.ortho ? 'açık' : 'kapalı')); return; }
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
@@ -1249,13 +1258,46 @@ function renderLayers() {
         h('button', { class: 'lbtn' + (!L.off && !L.frozen ? ' on' : ''), title: 'Görünürlük', html: !L.off && !L.frozen ? ICON.eye : ICON.eyeOff, onclick: () => { const vis = !L.off && !L.frozen; L.off = vis; if (!vis) L.frozen = false; for (const id of [...editor.sel]) if (doc.items.get(id)?.e.layer === name && L.off) editor.sel.delete(id); renderList(); renderer.request(); } }),
         h('button', { class: 'lbtn' + (L.locked ? ' on' : ''), title: 'Kilit', html: L.locked ? ICON.lock : ICON.unlock, onclick: () => { L.locked = !L.locked; renderList(); } }),
         color,
-        h('span', { class: 'name', title: 'Geçerli katman yap (yeni çizimler bu katmana)', onclick: () => { editor.currentLayer = name; renderList(); toast('Geçerli katman: ' + name); } }, name),
+        h('span', { class: 'name', title: 'Tık: geçerli katman — çift tık: ayarlar (ad, renk, çizgi tipi, kalınlık, saydamlık)', onclick: () => { editor.currentLayer = name; renderList(); toast('Geçerli katman: ' + name); }, ondblclick: () => layerDialog(name) }, name + (L.transparency ? ` (%${L.transparency})` : '')),
         h('span', { class: 'cnt' }, counts.get(name) || '')));
     }
   }
   renderList();
   box.replaceChildren(h('div', { class: 'layer-tools' }, filter, newBtn), h('div', { class: 'layer-tools' }, allOn, isolate), list,
     h('p', { class: 'muted', style: 'font-size:11px' }, 'Ada tıklayınca geçerli katman olur. Göz: aç/kapa, kilit: seçilemez.'));
+}
+
+// ---------- Katman ayarları (renk, çizgi tipi, kalınlık, saydamlık, yeniden adlandırma) ----------
+function layerDialog(name) {
+  const L = doc.layers.get(name);
+  if (!L) return;
+  openDlg((f, resolve, close) => {
+    const nm = h('input', { value: L.name, disabled: name === '0' });
+    const col = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color });
+    const lt = h('select', {}, ...['CONTINUOUS', ...[...doc.ltypes.keys()].filter((k) => k !== 'CONTINUOUS').sort()].map((k) => h('option', { value: k, selected: (L.lt || 'CONTINUOUS') === k }, k)));
+    const lw = h('select', {}, h('option', { value: '', selected: L.lw == null }, 'Varsayılan'), ...LW_TABLE.map((v) => h('option', { value: String(v), selected: L.lw === v }, (v / 100).toFixed(2) + ' mm')));
+    const tr = h('input', { type: 'range', min: '0', max: '90', step: '5', value: String(L.transparency || 0) });
+    const trv = h('span', { class: 'muted' }, `%${L.transparency || 0}`);
+    tr.addEventListener('input', () => { trv.textContent = `%${tr.value}`; });
+    const ok = () => {
+      L.color = col.value; L.lt = lt.value === 'CONTINUOUS' ? '' : lt.value; L.lw = lw.value === '' ? null : +lw.value; L.transparency = +tr.value;
+      const nn = nm.value.trim();
+      if (nn && nn !== name) {
+        if (doc.layers.has(nn)) { toast('Bu adda katman var', true); return; }
+        const ids = [...doc.items.entries()].filter(([, it]) => it.e.layer === name).map(([id]) => id);
+        const entries = [...doc.layers.entries()].map(([k, v]) => (k === name ? [nn, { ...v, name: nn }] : [k, v]));
+        doc.layers.clear(); for (const [k, v] of entries) doc.layers.set(k, v);
+        if (editor.currentLayer === name) editor.currentLayer = nn;
+        doc.modifyIds(`Katman adı: ${name} → ${nn}`, ids, (e) => { e.layer = nn; });
+      }
+      doc.dirty = true; renderer.request(); renderLayers(); updateTitle();
+      resolve(true); close();
+    };
+    f.append(h('h2', {}, `Katman: ${name}`), h('label', {}, 'Ad', nm),
+      h('div', { class: 'row' }, h('label', {}, 'Renk', col), h('label', {}, 'Çizgi tipi', lt), h('label', {}, 'Kalınlık', lw)),
+      h('label', {}, 'Saydamlık ', trv, tr),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Uygula')));
+  });
 }
 
 // Özellikler
@@ -2038,7 +2080,7 @@ async function autoloadLisp() {
 
 // ---------- Tercihler ----------
 function savePrefs() {
-  try { localStorage.setItem('voltcad.prefs', JSON.stringify({ dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 15, dyn: !!editor.dyn, dimStyle: app.dimStyle || null })); } catch { /* yok say */ }
+  try { localStorage.setItem('voltcad.prefs', JSON.stringify({ dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 15, otrack: !!editor.otrack, dyn: !!editor.dyn, dimStyle: app.dimStyle || null })); } catch { /* yok say */ }
 }
 (function loadPrefs() {
   try {
@@ -2047,6 +2089,7 @@ function savePrefs() {
     if (p.osnap === false) editor.osnap = false;
     if (p.ortho) editor.ortho = true;
     if (p.polar) editor.polar = true;
+    if (p.otrack) editor.otrack = true;
     editor.polarInc = p.polarInc || 15;
     editor.dyn = p.dyn !== false;
     if (p.dimStyle) app.dimStyle = p.dimStyle;

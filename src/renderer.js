@@ -140,7 +140,13 @@ export class Renderer {
   }
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
-  colorOf(p) { return displayColor(p.color || this.layerColor(p.layer), this.darkBg); }
+  colorOf(p) {
+    const hex = displayColor(p.color || this.layerColor(p.layer), this.darkBg);
+    const t = this.doc.layers.get(p.layer)?.transparency;
+    if (!t) return hex;
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${(1 - Math.min(90, t) / 100).toFixed(2)})`;
+  }
 
   viewRect() {
     const [x0, y1] = this.toWorld(0, 0), [x1, y0] = this.toWorld(this.W, this.H);
@@ -223,7 +229,7 @@ export class Renderer {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
     for (const [key, g] of strokes) {
-      const [col, lw, dash] = key.split('|');
+      const [col, lw, dash] = key.split('|'); // renk rgba(...) olabilir; içinde '|' yok
       ctx.strokeStyle = col;
       ctx.lineWidth = lw ? +lw * (opts.lineWidth || 1) : (opts.lineWidth || 1);
       ctx.setLineDash(dash ? dash.split(',').map(Number) : []);

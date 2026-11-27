@@ -47,6 +47,8 @@ export const COMMANDS = {
   DR: 'draworder', DRAWORDER: 'draworder',
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
   EL: 'ellipse', ELLIPSE: 'ellipse', ELIPS: 'ellipse',
+  AP: 'arraypolar', ARRAYPOLAR: 'arraypolar', DAIRESELDIZI: 'arraypolar',
+  DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
   CHA: 'chamfer', CHAMFER: 'chamfer', PAH: 'chamfer',
@@ -228,8 +230,24 @@ export class Editor {
       const step = this.gridStep();
       x = Math.round(x / step) * step; y = Math.round(y / step) * step;
     }
+    // nesne izleme (OTRACK): beklenen yakalama noktaları edinilir, yatay/düşey hizaya kenetlenir
+    this.trackHit = null;
+    if (this.otrack && this.tool) {
+      const now = performance.now();
+      if (this.snap) {
+        const k = `${this.snap.x},${this.snap.y}`;
+        if (this._hoverSnap?.k === k) { if (now - this._hoverSnap.t > 350 && !(this.tracks || []).some((t) => t.k === k)) { this.tracks = [...(this.tracks || []), { k, x: this.snap.x, y: this.snap.y }].slice(-5); } }
+        else this._hoverSnap = { k, t: now };
+      } else if (this.tracks?.length) {
+        this._hoverSnap = null;
+        const tolW = 7 / this.r.view.s;
+        let bx = null, by = null;
+        for (const t of this.tracks) { if (bx == null && Math.abs(x - t.x) < tolW) bx = t; if (by == null && Math.abs(y - t.y) < tolW) by = t; }
+        if (bx || by) { if (bx) x = bx.x; if (by) y = by.y; this.trackHit = { bx, by }; }
+      }
+    }
     this.polarHit = null;
-    if (!this.snap && !this.ortho && this.polar) {
+    if (!this.snap && !this.trackHit && !this.ortho && this.polar) {
       const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
       if (base) {
         const dx = x - base[0], dy = y - base[1], L = Math.hypot(dx, dy);
@@ -450,7 +468,7 @@ export class Editor {
       app.message('Pafta görünümünde çizim düzenlenemez — Model sekmesine geçin (ölçme ve yazdırma kullanılabilir)', true);
       return;
     }
-    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join'];
+    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar'];
     if (needsSel.includes(name) && this.sel.size === 0) {
       this.pendingCommand = name;
       app.prompt('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)');
@@ -601,6 +619,7 @@ export class Editor {
 
   finishTool(msg) {
     this.tool = null;
+    this.tracks = [];
     this.app.onTool?.(null);
     this.app.prompt('Komut:');
     if (msg) this.app.message(msg);
@@ -729,6 +748,21 @@ export class Editor {
       else if (this.snap.k === 'quad') { ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath(); }
       else { ctx.rect(x - 6, y - 6, 12, 12); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); }
       ctx.stroke();
+    }
+    // OTRACK edinilmiş noktalar ve hizalama çizgileri
+    if (this.otrack && this.tool && this.tracks?.length) {
+      ctx.save(); ctx.strokeStyle = '#00e676'; ctx.lineWidth = 1;
+      for (const t of this.tracks) { const [x, y] = r.toScreen(t.x, t.y); ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke(); }
+      if (this.trackHit) {
+        ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(0,230,118,.8)';
+        const [cx, cy] = r.toScreen(this.cursor[0], this.cursor[1]);
+        const { bx, by } = this.trackHit;
+        if (bx) { const [x, y] = r.toScreen(bx.x, bx.y); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx, cy); ctx.stroke(); }
+        if (by) { const [x, y] = r.toScreen(by.x, by.y); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx, cy); ctx.stroke(); }
+        ctx.setLineDash([]);
+        label(ctx, r, this.cursor, bx && by ? 'İz kesişimi' : bx ? `Düşey iz: X ${fmt(bx.x)}` : `Yatay iz: Y ${fmt(by.y)}`);
+      }
+      ctx.restore();
     }
     // polar izleme ışını
     if (this.polarHit && this.cursorScreen) {
@@ -1568,6 +1602,73 @@ const TOOLS = {
         ed.finishTool();
       },
       preview(ctx, r, c) { if (t.l1 && t.l2) { const d = t.make(c); if (d) previewEntity(ctx, r, ed, d); } },
+    };
+    return t;
+  },
+
+  arraypolar: (ed) => {
+    const ids = [...ed.sel];
+    const t = {
+      prompt: 'DAİRESEL DİZİ — Dizi merkezi', c: null, n: null,
+      base: () => t.c,
+      onPoint(p) { if (!t.c) { t.c = p; ed.setPrompt(`DAİRESEL DİZİ — Öğe sayısı (toplam) <${ed.app.apN || 6}>`); } },
+      onValue(s) {
+        if (!t.c) return false;
+        if (t.n == null) { const k = Math.round(+s); if (k >= 2) { t.n = k; ed.app.apN = k; ed.setPrompt('DAİRESEL DİZİ — Doldurma açısı <360> (negatif: saat yönü)'); return true; } return false; }
+        const a = +s.replace(',', '.'); if (!isNaN(a) && a !== 0) { t.make(a); return true; } return false;
+      },
+      finish() { if (t.c && t.n == null) { t.n = ed.app.apN || 6; ed.setPrompt('DAİRESEL DİZİ — Doldurma açısı <360>'); return; } if (t.c && t.n) { t.make(360); return; } ed.finishTool(); },
+      make(fillDeg) {
+        const full = Math.abs(Math.abs(fillDeg) - 360) < 1e-9;
+        const step = (fillDeg * Math.PI / 180) / (full ? t.n : t.n - 1);
+        const ents = [];
+        for (let i = 1; i < t.n; i++) {
+          const m = mul(translate(t.c[0], t.c[1]), mul(rotate(step * i), translate(-t.c[0], -t.c[1])));
+          for (const id of ids) { const e = structuredClone(ed.doc.items.get(id).e); delete e.handle; transformEntity(e, m); ents.push(e); }
+        }
+        ed.doc.addEntities(`Dairesel dizi ${t.n}`, ents);
+        ed.finishTool(`${t.n} öğeli dairesel dizi (${fmt(fillDeg, 1)}°) — ${ents.length} yeni nesne`);
+      },
+    };
+    return t;
+  },
+
+  dimarc: (ed) => {
+    const t = {
+      prompt: 'YAY UZUNLUĞU ÖLÇÜSÜ — Yay seçin', src: null,
+      make(p) {
+        const e = t.src, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+        let a0 = e.startAngle, a1 = e.endAngle;
+        if (fl < 0) { const s = Math.PI - a1; a1 = Math.PI - a0; a0 = s; }
+        const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
+        return { type: 'DIMENSION', _native: true, _kind: 'arclen', ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c,
+          firstPoint: { x: c.x + e.radius * Math.cos(a0), y: c.y + e.radius * Math.sin(a0), z: 0 }, arcPoint: { x: c.x + e.radius * Math.cos(a1), y: c.y + e.radius * Math.sin(a1), z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
+      },
+      onPoint(p) {
+        if (!t.src) { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'ARC'); if (id == null) { ed.app.message('Yay (ARC) seçin'); return; } t.src = ed.doc.items.get(id).e; ed.setPrompt('YAY UZUNLUĞU — Ölçü yayının konumu'); return; }
+        ed.doc.addEntities('Yay uzunluğu ölçüsü', [t.make(p)]); ed.finishTool();
+      },
+      preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
+    };
+    return t;
+  },
+
+  dimord: (ed) => {
+    const t = {
+      prompt: `KOORDİNAT ÖLÇÜSÜ — Özellik noktası [O=orijin, şu an ${fmt(ed.app.ordOrigin?.[0] ?? 0)},${fmt(ed.app.ordOrigin?.[1] ?? 0)}]`, f: null, setO: false,
+      base: () => t.f,
+      make(p) {
+        const o = ed.app.ordOrigin || [0, 0];
+        const axis = Math.abs(p[0] - t.f[0]) >= Math.abs(p[1] - t.f[1]) ? 'Y' : 'X';
+        return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis, ...ed.newEntityProps(), ...ed.dimProps(), text: '', basePoint: { x: o[0], y: o[1], z: 0 }, firstPoint: { x: t.f[0], y: t.f[1], z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
+      },
+      onValue(s) { if (/^[Oo]$/.test(s)) { t.setO = true; ed.setPrompt('KOORDİNAT ÖLÇÜSÜ — Yeni orijin noktası'); return true; } return false; },
+      onPoint(p) {
+        if (t.setO) { ed.app.ordOrigin = p; t.setO = false; ed.setPrompt(`KOORDİNAT ÖLÇÜSÜ — Özellik noktası (orijin ${fmt(p[0])},${fmt(p[1])})`); return; }
+        if (!t.f) { t.f = p; ed.setPrompt('KOORDİNAT ÖLÇÜSÜ — Kılavuz ucu (yatay → Y, düşey → X değeri)'); return; }
+        ed.doc.addEntities('Koordinat ölçüsü', [t.make(p)]); t.f = null; ed.setPrompt('KOORDİNAT ÖLÇÜSÜ — Özellik noktası (Enter: bitir)');
+      },
+      preview(ctx, r, c) { if (t.f) previewEntity(ctx, r, ed, t.make(c)); },
     };
     return t;
   },

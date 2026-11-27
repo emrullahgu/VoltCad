@@ -122,3 +122,12 @@ test('ölçü: yarıçap, çap, açısal metinleri', async () => {
   assert.deepStrictEqual(mk({ _kind: 'ang', centerPoint: { x: 0, y: 0 }, firstPoint: { x: 10, y: 0 }, arcPoint: { x: 0, y: 10 }, textPoint: { x: -7, y: -7 } }), ['270°']);
   assert.deepStrictEqual(mk({ dimensionType: 0, rotationAngle: 0, subDefinitionPoint1: { x: 0, y: 0 }, subDefinitionPoint2: { x: 1234.5, y: 0 }, definitionPoint: { x: 0, y: -10 }, _lfac: 0.001, _prec: 2, _suffix: ' m' }), ['1,23 m']);
 });
+
+test('ölçü: yay uzunluğu ve koordinat (ordinat)', async () => {
+  const { tess, I } = await import('../src/geometry.js');
+  const mk = (e) => { const out = []; tess({ type: 'DIMENSION', _native: true, layer: '0', _dimTxt: 2.5, _prec: 1, _dsep: ',', text: '', ...e }, { m: I, layer: null, color: null, blocks: new Map(), depth: 0 }, out); return out.filter((p) => p.t === 'text').map((p) => p.str); };
+  // R=10, 90° yay -> 15,7
+  assert.deepStrictEqual(mk({ _kind: 'arclen', centerPoint: { x: 0, y: 0 }, firstPoint: { x: 10, y: 0 }, arcPoint: { x: 0, y: 10 }, textPoint: { x: 9, y: 9 } }), ['⌒15,7']);
+  assert.deepStrictEqual(mk({ _kind: 'ord', _axis: 'X', basePoint: { x: 100, y: 0 }, firstPoint: { x: 350.25, y: 40 }, textPoint: { x: 350, y: 90 } }), ['250,3']);
+  assert.deepStrictEqual(mk({ _kind: 'ord', _axis: 'Y', basePoint: { x: 0, y: 0 }, firstPoint: { x: 10, y: -12.5 }, textPoint: { x: 60, y: -12 } }), ['-12,5']);
+});

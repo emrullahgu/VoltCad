@@ -353,7 +353,7 @@ export function tess(e, ctx, out) {
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
       const blk = e._native ? null : ctx.blocks.get(e.name);
-      if (e._native && e._kind && ['rad', 'dia', 'ang'].includes(e._kind)) { dimSpecial(e, pl, fill, text); break; }
+      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, text); break; }
       if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
         dimNative(e, ctx, pl, fill, text);
         break;
@@ -501,6 +501,40 @@ export function dimSpecial(e, pl, fill, text) {
   };
   const readable = (a) => { if (a > Math.PI / 2 + 1e-9) a -= Math.PI; else if (a <= -Math.PI / 2 + 1e-9) a += Math.PI; return a; };
   const c = e.centerPoint, p = e.arcPoint;
+  if (e._kind === 'ord') {
+    // firstPoint: özellik noktası, textPoint: kılavuz ucu, basePoint: orijin
+    const f = e.firstPoint, t = e.textPoint, o = e.basePoint || { x: 0, y: 0 };
+    const isY = e._axis === 'Y';
+    const val = isY ? f.y - o.y : f.x - o.x;
+    const gap = txt * 0.3;
+    if (isY) {
+      const dir = Math.sign(t.x - f.x) || 1, kx = t.x - dir * txt * 1.2;
+      pl([f.x + dir * gap, f.y, kx - dir * txt * 0.6, f.y, kx, t.y, t.x, t.y]);
+      text(t.x + dir * gap, t.y, txt, 0, dimText(e, val), dir > 0 ? 'left' : 'right', 'middle');
+    } else {
+      const dir = Math.sign(t.y - f.y) || 1, ky = t.y - dir * txt * 1.2;
+      pl([f.x, f.y + dir * gap, f.x, ky - dir * txt * 0.6, t.x, ky, t.x, t.y]);
+      text(t.x, t.y + dir * gap, txt, Math.PI / 2, dimText(e, val), dir > 0 ? 'left' : 'right', 'middle');
+    }
+    return;
+  }
+  if (e._kind === 'arclen') {
+    // centerPoint, firstPoint (yay başı), arcPoint (yay sonu, CCW), textPoint (ölçü yayı konumu)
+    const q = e.firstPoint, loc = e.textPoint || p;
+    const r0 = Math.hypot(q.x - c.x, q.y - c.y);
+    const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
+    let sw = a2 - a1; while (sw <= 0) sw += Math.PI * 2;
+    const R = Math.max(Math.hypot(loc.x - c.x, loc.y - c.y), 1e-9);
+    const n = Math.max(8, Math.ceil(sw / (Math.PI / 48)));
+    const pts = []; for (let k = 0; k <= n; k++) { const t2 = a1 + (sw * k) / n; pts.push(c.x + R * Math.cos(t2), c.y + R * Math.sin(t2)); }
+    pl(pts);
+    for (const aa of [a1, a1 + sw]) { const s = Math.sign(R - r0) || 1; pl([c.x + Math.cos(aa) * (r0 + s * asz * 0.3), c.y + Math.sin(aa) * (r0 + s * asz * 0.3), c.x + Math.cos(aa) * (R + s * asz * 0.5), c.y + Math.sin(aa) * (R + s * asz * 0.5)]); }
+    const t0 = { x: c.x + R * Math.cos(a1), y: c.y + R * Math.sin(a1) }, t1 = { x: c.x + R * Math.cos(a1 + sw), y: c.y + R * Math.sin(a1 + sw) };
+    head(t0, -Math.sin(a1), Math.cos(a1)); head(t1, Math.sin(a1 + sw), -Math.cos(a1 + sw));
+    const mid = a1 + sw / 2;
+    text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), '⌒' + dimText(e, r0 * sw), 'center', 'bottom');
+    return;
+  }
   if (e._kind === 'rad' || e._kind === 'dia') {
     const r = e.radius ?? Math.hypot(p.x - c.x, p.y - c.y);
     const a = Math.atan2(p.y - c.y, p.x - c.x), ux = Math.cos(a), uy = Math.sin(a);
