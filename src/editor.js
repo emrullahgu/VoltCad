@@ -7,6 +7,7 @@ import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynam
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { findBoundary } from './boundary.js';
+import { polyGrips, stretchPolyGrip } from './gripedit.js';
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -100,6 +101,8 @@ export class Editor {
     this.pendingCommand = null;
     this.drag = null;
     this.pointers = new Map();
+    this.pickExpand = null;  // (id) => ids | null — grup seçimi (eklenti)
+    this.onGripHover = null; // (grip | null, sx, sy) — çok işlevli tutamaç menüsü (eklenti)
     this.r.overlay = (ctx, r) => this.drawOverlay(ctx, r);
     this.bind();
   }
@@ -188,6 +191,8 @@ export class Editor {
     if (!this.tool && !d) {
       const id = this.hitTest(this.cursor[0], this.cursor[1], this.tol(6));
       this.r.hover = id;
+      const gh = this.onGripHover && this.sel.size ? this.gripAt(sx, sy) : null;
+      if (gh?.id !== this._gh?.id || gh?.k !== this._gh?.k) { this._gh = gh; this.onGripHover?.(gh, sx, sy); }
     } else this.r.hover = null;
     this.app.onCursor?.(this.cursor, this.snap);
     this.r.requestOverlay();
@@ -216,13 +221,14 @@ export class Editor {
         } else if (!d.shift && cands.length > 1) this.app.message(`${cands.length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın`);
         this._lastClick = { sx, sy, id };
         if (!d.shift) this.sel.clear();
-        if (id != null) { if (d.shift && this.sel.has(id)) this.sel.delete(id); else this.sel.add(id); }
+        const grp = id != null ? this.pickExpand?.(id) || [id] : [];
+        if (id != null) { if (d.shift && this.sel.has(id)) grp.forEach((x) => this.sel.delete(x)); else grp.forEach((x) => this.sel.add(x)); }
       } else {
         const [x0, y0] = this.r.toWorld(Math.min(d.start[0], sx), Math.max(d.start[1], sy));
         const [x1, y1] = this.r.toWorld(Math.max(d.start[0], sx), Math.min(d.start[1], sy));
         const crossing = sx < d.start[0];
         if (!d.shift) this.sel.clear();
-        for (const id of this.boxSelect([x0, y0, x1, y1], crossing)) this.sel.add(id);
+        for (const id of this.boxSelect([x0, y0, x1, y1], crossing)) for (const x of this.pickExpand?.(id) || [id]) this.sel.add(x);
       }
       this.selectionChanged();
     }
@@ -484,6 +490,7 @@ export class Editor {
       case 'LINE': g.push({ id, k: 'start', x: e.startPoint.x, y: e.startPoint.y }, { id, k: 'end', x: e.endPoint.x, y: e.endPoint.y },
         { id, k: 'move', x: (e.startPoint.x + e.endPoint.x) / 2, y: (e.startPoint.y + e.endPoint.y) / 2 }); break;
       case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D':
+        if (e.type !== 'POLYLINE3D') { g.push(...polyGrips(id, e, flip)); break; } // köşe + parça ortası (gripedit.js)
         (e.vertices || []).slice(0, 500).forEach((v, i) => g.push({ id, k: 'v' + i, x: v.x * flip, y: v.y }));
         break;
       case 'CIRCLE': g.push({ id, k: 'move', x: e.center.x * flip, y: e.center.y }, { id, k: 'radius', x: e.center.x * flip + e.radius, y: e.center.y }); break;
@@ -519,6 +526,7 @@ export class Editor {
       if (g.k === 'start') { e.startPoint.x = x; e.startPoint.y = y; }
       else if (g.k === 'end') { e.endPoint.x = x; e.endPoint.y = y; }
       else if (g.k === 'radius') e.radius = Math.hypot(x - e.center.x * flip, y - e.center.y);
+      else if (/^m\d+$/.test(g.k)) stretchPolyGrip(e, g.k, [x * flip, y]);
       else if (g.k.startsWith('v')) { const v = e.vertices[+g.k.slice(1)]; v.x = x * flip; v.y = y; }
     });
     this.selectionChanged();
@@ -827,6 +835,7 @@ export class Editor {
       ctx.fillStyle = '#2f7cf6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
       for (const g of this.allGrips()) {
         const [x, y] = r.toScreen(g.x, g.y);
+        if (g.mid) { ctx.fillRect(x - 4, y - 2.5, 8, 5); ctx.strokeRect(x - 4.5, y - 3, 9, 6); continue; } // parça orta tutamacı
         ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
       }
     }

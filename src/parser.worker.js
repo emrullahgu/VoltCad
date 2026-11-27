@@ -1,6 +1,7 @@
 // DWG/DXF ayrıştırma işçisi: libredwg (WASM) arayüzü kilitlenmeden arka planda çalışır.
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from './normalize.js';
+import { groupsFromLibredwg } from './groups.js';
 
 let libPromise = null;
 function getLib() {
@@ -31,6 +32,7 @@ self.onmessage = async (ev) => {
       })),
       layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })),
       entities: db.entities,
+      groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
       version,
     };
     self.postMessage({ id, ok: true, db: out });

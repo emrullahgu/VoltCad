@@ -3,6 +3,7 @@ import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
+import { serializeGroups, restoreGroups } from './groups.js';
 
 let nextId = 1;
 
@@ -54,6 +55,7 @@ export class CadDocument {
     this.items = new Map();  // id -> {id,e,prims,bbox}
     this.layouts = [];       // [{name, tab, min, max, entities, viewports}]
     this.constraints = [];   // [{id, type, a:{id,k}, b?:{id,k}, value?}]
+    this.groups = new Map(); // adlandırılmış gruplar (groups.js): ANAHTAR → {name, desc, selectable, unnamed, ids}
     this.order = [];
     this.undoStack = [];
     this.redoStack = [];
@@ -79,6 +81,7 @@ export class CadDocument {
   load(db, name) {
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
+    this.groups = new Map();
     this.undoStack = []; this.redoStack = []; this.dirty = false;
     this.units = db.header?.INSUNITS ?? 4;
     this.header = db.header || {};
@@ -175,6 +178,7 @@ export class CadDocument {
     // kısıtlamaların kimliklerini yeni kimliklere eşle
     const map = new Map((o.idMap || []).map((old, i) => [old, newIds[i]]));
     this.constraints = (o.constraints || []).map((c) => ({ ...c, a: { ...c.a, id: map.get(c.a.id) }, b: c.b ? { ...c.b, id: map.get(c.b.id) } : undefined })).filter((c) => c.a.id != null && (!c.b || c.b.id != null));
+    restoreGroups(this, o.groups, map);
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     this.reindex();
     this.emit('load');
@@ -186,6 +190,7 @@ export class CadDocument {
       layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })),
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
       constraints: this.constraints, idMap: this.order,
+      groups: serializeGroups(this),
       layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })), ...extra,
     };
   }
