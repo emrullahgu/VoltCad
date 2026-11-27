@@ -191,3 +191,12 @@ body.light .canvas-wrap { background: #fff; }
 .ltab { background: none; border: 0; padding: 4px 10px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .ltab.active { background: #1f3d6e; color: #fff; }
 .ltab:hover { color: var(--fg); }
+.dcl .dcl-col { display: flex; flex-direction: column; gap: 8px; }
+.dcl .dcl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.dcl .dcl-box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0; }
+.dcl .dcl-box legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
+.dcl .dcl-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.dcl .dcl-field input, .dcl .dcl-field select { color: var(--fg); }
+.dcl .dcl-text { font-size: 12.5px; }
+.dcl .dcl-spacer { height: 6px; }
+.dcl .dcl-img { min-width: 40px; min-height: 30px; border: 1px dashed var(--line); border-radius: 4px; }

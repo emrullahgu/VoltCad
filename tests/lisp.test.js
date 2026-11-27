@@ -125,3 +125,50 @@ test('LISP dosya G/Ç (sanal klasör)', async () => {
   assert.equal(show(await lisp.evalString('(open "yok.txt" "r")')), 'nil');
   assert.equal(show(await lisp.evalString('(vl-directory-files nil "*.txt")')), '("sonuc.txt")');
 });
+
+test('DCL: ayrıştırma ve diyalog akışı', async () => {
+  const { parseDCL, installDcl } = await import('../src/dcl.js');
+  const dcl = `// kablo diyaloğu
+kablo : dialog { label = "Kablo seç";
+  : popup_list { key = "kesit"; label = "Kesit"; }
+  : edit_box { key = "boy"; label = "Uzunluk (m)"; value = "25"; edit_width = 8; }
+  : toggle { key = "kak"; label = "RCD"; value = "1"; }
+  : boxed_radio_row { key = "faz"; label = "Faz"; : radio_button { key = "f1"; label = "1F"; } : radio_button { key = "f3"; label = "3F"; value = "1"; } }
+  ok_cancel;
+}`;
+  const defs = parseDCL(dcl);
+  assert.ok(defs.get('kablo').children.length >= 5);
+  const { lisp, host } = makeHost();
+  host.vfs = new Map([['kablo.dcl', dcl]]);
+  installDcl(lisp, {
+    dclSource: async (n) => host.vfs.get(n) ?? null,
+    showDialog: async (tree, c, run) => {
+      // kullanıcı: 2. kesiti seçer, uzunluğu değiştirir, Tamam
+      const vals = new Map(c.values);
+      c.ui = { get: (k) => vals.get(k) ?? '', set: (k, v) => vals.set(k, v), mode() {}, list() {}, close() {} };
+      vals.set('kesit', '1'); vals.set('boy', '42,5');
+      await run('kesit', '1', 1);
+      await run('accept', '', 1);
+    },
+  });
+  const r = await lisp.evalString(`
+    (setq id (load_dialog "kablo.dcl"))
+    (new_dialog "kablo" id)
+    (start_list "kesit") (mapcar 'add_list '("1,5" "2,5" "4")) (end_list)
+    (action_tile "kesit" "(setq secim (atoi $value))")
+    (action_tile "accept" "(setq boy (get_tile \\"boy\\") kak (get_tile \\"kak\\")) (done_dialog 1)")
+    (setq st (start_dialog))
+    (unload_dialog id)
+    (list st secim boy kak)`);
+  assert.equal(show(r), '(1 1 "42,5" "1")');
+});
+
+test('LISP: dinamik kapsam (AutoLISP uyumu)', async () => {
+  const { lisp } = makeHost();
+  const r = await lisp.evalString(`
+    (defun ic () (setq x (+ x 1)))
+    (defun dis (/ x) (setq x 10) (ic) (eval (read "(setq x (* x 2))")) x)
+    (setq x 100)
+    (list (dis) x)`);
+  assert.equal(show(r), '(22 100)');
+});

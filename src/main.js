@@ -15,6 +15,7 @@ import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { newPanel, computePanel, balancePhases, panelEntities, panelCsv } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
+import { installDcl } from './dcl.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
@@ -161,7 +162,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: 'PDF içe aktar (vektörel → çizgi)…', run: () => importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]) },
   { label: 'Resim / taranmış PDF altlık…', kbd: 'IMAGE', run: () => imageDialog() },
   { label: 'Koordinat dosyası (CSV / TXT)…', run: () => importDialog('.csv,.txt', [{ name: 'Koordinat', extensions: ['csv', 'txt'] }]) },
-  { label: 'LISP yükle (.lsp)…', kbd: 'APPLOAD', run: () => importDialog('.lsp', [{ name: 'AutoLISP', extensions: ['lsp'] }]) },
+  { label: 'LISP / DCL yükle (.lsp, .dcl)…', kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
   { label: 'Script çalıştır (.scr)…', kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: 'AutoCAD script', extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
   { label: 'DXF 2004 olarak kaydet…', kbd: 'Ctrl+Shift+S', run: () => saveDxf(true, '2004') },
@@ -386,6 +387,7 @@ async function openAny(name, buffer, path = null) {
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => decodeText(buffer);
   if (ext === 'lsp') return loadLispFile(name, text(), true);
+  if (ext === 'dcl') { lispHost.vfs.set(name, text()); lispHost.onVfsChange(); toast(`${name} diyalog dosyası LISP sanal klasörüne eklendi`); return; }
   if (ext === 'scr') return runScript(name, text());
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
   if (ext === 'pdf') return importPdfFile(name, buffer);
@@ -1699,6 +1701,111 @@ app.focusCommand = () => $('#cmdInput').focus();
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
 app.save = () => saveDxf(false);
 
+// ---------- DCL diyalogları ----------
+installDcl(lisp, {
+  dclSource: async (n) => {
+    const low = n.toLowerCase();
+    for (const [k, v] of lispHost.vfs) if (k.toLowerCase() === low) return v;
+    const lib = await getLispLib();
+    return lib.find((f) => f.name.toLowerCase() === low)?.code ?? null;
+  },
+  showDialog: (tree, c, run) => new Promise((resolve) => {
+    const dlg = $('#dlg');
+    const els = new Map(); // key -> {el, kind}
+    const clusters = [];
+    let closed = false;
+    const finish = () => { if (closed) return; closed = true; dlg.close(); };
+    dlg.replaceChildren();
+    const form = h('form', { method: 'dialog', class: 'dcl' });
+    const lbl = (n) => String(n.attrs?.label ?? '');
+    const build = (n, cluster = null) => {
+      const a = n.attrs || {}, key = a.key != null ? String(a.key) : null;
+      const kids = () => (n.children || []).map((ch) => build(ch, /radio/.test(n.type) ? (cluster || { key, items: [] }) : cluster)).filter(Boolean);
+      switch (n.type) {
+        case 'dialog': return h('div', { class: 'dcl-col' }, ...kids());
+        case 'row': case 'column': case 'radio_row': case 'radio_column': case 'concatenation': case 'paragraph': {
+          let cl = cluster;
+          if (/radio/.test(n.type)) { cl = { key, items: [] }; clusters.push(cl); }
+          const box = h('div', { class: /row|concat/.test(n.type) ? 'dcl-row' : 'dcl-col' }, ...(n.children || []).map((ch) => build(ch, cl)).filter(Boolean));
+          if (/radio/.test(n.type) && key) els.set(key, { kind: 'cluster', cl });
+          return box;
+        }
+        case 'boxed_row': case 'boxed_column': case 'boxed_radio_row': case 'boxed_radio_column': {
+          let cl = cluster;
+          if (/radio/.test(n.type)) { cl = { key, items: [] }; clusters.push(cl); if (key) els.set(key, { kind: 'cluster', cl }); }
+          return h('fieldset', { class: /row/.test(n.type) ? 'dcl-row dcl-box' : 'dcl-col dcl-box' }, lbl(n) ? h('legend', {}, lbl(n)) : null, ...(n.children || []).map((ch) => build(ch, cl)).filter(Boolean));
+        }
+        case 'text': case 'text_part': case 'errtile': { const t = h('div', { class: 'dcl-text' }, c.values.get(key) ?? lbl(n)); if (key) els.set(key, { kind: 'text', el: t }); return t; }
+        case 'spacer': case 'spacer_0': case 'spacer_1': return h('div', { class: 'dcl-spacer' });
+        case 'edit_box': {
+          const inp = h('input', { value: c.values.get(key) ?? String(a.value ?? ''), maxlength: a.edit_limit ? String(a.edit_limit) : null, style: a.edit_width ? `width:${Math.max(4, +a.edit_width) * 0.62}em` : null });
+          if (a.password_char) inp.type = 'password';
+          inp.addEventListener('change', () => run(key, inp.value, 2));
+          inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(key, inp.value, 1); } });
+          if (key) els.set(key, { kind: 'edit', el: inp });
+          return h('label', { class: 'dcl-field' }, h('span', {}, lbl(n)), inp);
+        }
+        case 'button': {
+          const b = h('button', { type: 'button', class: 'btn small' + (a.is_default ? ' primary' : '') }, lbl(n) || key || 'Düğme');
+          b.addEventListener('click', () => run(key, '', 1));
+          if (key) els.set(key, { kind: 'button', el: b });
+          return b;
+        }
+        case 'image_button': { const b = h('button', { type: 'button', class: 'btn small dcl-img' }, lbl(n) || key); b.addEventListener('click', () => run(key, '', 1)); if (key) els.set(key, { kind: 'button', el: b }); return b; }
+        case 'image': return h('div', { class: 'dcl-img' });
+        case 'toggle': {
+          const cb = h('input', { type: 'checkbox', checked: (c.values.get(key) ?? String(a.value ?? '0')) === '1' });
+          cb.addEventListener('change', () => run(key, cb.checked ? '1' : '0', 1));
+          if (key) els.set(key, { kind: 'toggle', el: cb });
+          return h('label', { class: 'chk' }, cb, lbl(n));
+        }
+        case 'radio_button': {
+          const name = 'r' + (cluster ? clusters.indexOf(cluster) : 'x');
+          const rb = h('input', { type: 'radio', name, checked: (c.values.get(key) ?? String(a.value ?? '0')) === '1' });
+          rb.addEventListener('change', async () => { if (rb.checked) { await run(key, '1', 1); if (cluster?.key) await run(cluster.key, key, 1); } });
+          if (cluster) cluster.items.push({ key, el: rb });
+          if (key) els.set(key, { kind: 'radio', el: rb });
+          return h('label', { class: 'chk' }, rb, lbl(n));
+        }
+        case 'popup_list': case 'list_box': {
+          const multi = n.type === 'list_box' && a.multiple_select;
+          const sel = h('select', { size: n.type === 'list_box' ? String(a.height || 6) : null, multiple: multi || null, style: a.width ? `min-width:${+a.width * 0.6}em` : null });
+          const fill = (arr) => { sel.replaceChildren(...arr.map((s, i) => h('option', { value: String(i) }, s))); const v = c.values.get(key); if (v != null && v !== '') for (const ix of v.split(' ')) if (sel.options[+ix]) sel.options[+ix].selected = true; };
+          fill(c.lists.get(key) || []);
+          sel.addEventListener('change', () => run(key, [...sel.selectedOptions].map((o) => o.value).join(' '), 1));
+          if (key) els.set(key, { kind: 'list', el: sel, fill });
+          return h('label', { class: 'dcl-field' }, h('span', {}, lbl(n)), sel);
+        }
+        case 'slider': {
+          const r = h('input', { type: 'range', min: String(a.min_value ?? 0), max: String(a.max_value ?? 10000), value: c.values.get(key) ?? String(a.value ?? 0) });
+          r.addEventListener('change', () => run(key, r.value, 1));
+          if (key) els.set(key, { kind: 'edit', el: r });
+          return r;
+        }
+        default: return (n.children || []).length ? h('div', { class: 'dcl-col' }, ...kids()) : null;
+      }
+    };
+    const body = build(tree);
+    form.append(h('h2', {}, lbl(tree) || 'Diyalog'), body);
+    dlg.append(form);
+    c.ui = {
+      get(k) { const x = els.get(k); if (!x) return c.values.get(k) ?? ''; if (x.kind === 'edit') return x.el.value; if (x.kind === 'toggle' || x.kind === 'radio') return x.el.checked ? '1' : '0'; if (x.kind === 'list') return [...x.el.selectedOptions].map((o) => o.value).join(' '); if (x.kind === 'cluster') return x.cl.items.find((it) => it.el.checked)?.key ?? ''; if (x.kind === 'text') return x.el.textContent; return ''; },
+      set(k, v) { c.values.set(k, v); const x = els.get(k); if (!x) return; if (x.kind === 'edit') x.el.value = v; else if (x.kind === 'toggle' || x.kind === 'radio') x.el.checked = v === '1'; else if (x.kind === 'list') { for (const o of x.el.options) o.selected = v.split(' ').includes(o.value); } else if (x.kind === 'cluster') { for (const it of x.cl.items) it.el.checked = it.key === v; } else if (x.kind === 'text') x.el.textContent = v; },
+      mode(k, md) { const x = els.get(k); if (!x?.el) return; if (md === 0) x.el.disabled = false; else if (md === 1) x.el.disabled = true; else if (md === 2) x.el.focus(); else if (md === 3 && x.el.select) x.el.select(); },
+      list(k, arr) { const x = els.get(k); if (x?.kind === 'list') x.fill(arr); },
+      close: finish,
+    };
+    // c.values içindeki radio cluster başlangıçları
+    for (const cl of clusters) if (cl.key && c.values.has(cl.key)) c.ui.set(cl.key, c.values.get(cl.key));
+    dlg.onclose = () => { closed = true; c.ui = null; resolve(); };
+    dlg.oncancel = (e) => { e.preventDefault(); run('cancel', '', 1); };
+    form.addEventListener('submit', (e) => { e.preventDefault(); });
+    form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'INPUT') { const d = [...els.values()].find((x) => x.kind === 'button' && x.el.classList.contains('primary')); if (d) { e.preventDefault(); d.el.click(); } } });
+    dlg.showModal();
+    form.querySelector('input,select,button')?.focus();
+  }),
+});
+
 async function getLispLib() { try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }
 async function setLispLib(lib) { try { await IDB.put('lisp-lib', lib); } catch { /* yok say */ } }
 async function loadLispFile(name, code, store = false) {
@@ -1759,7 +1866,7 @@ async function renderLisp() {
       h('button', { class: 'btn small', title: 'İndir', onclick: () => saveBlob(k, lispHost.vfs.get(k), 'text/plain', [{ name: 'Dosya', extensions: [k.split('.').pop()] }]) }, '⭳'),
       h('button', { class: 'btn small danger', title: 'Sil', onclick: () => { lispHost.vfs.delete(k); lispHost.onVfsChange(); renderLisp(); } }, '×'))))),
     h('button', { class: 'btn small', style: 'margin-top:4px', onclick: async () => { const n = await lispHost.pickFile(''); if (n) toast(n + ' sanal klasöre eklendi'); } }, 'Dosya ekle…'),
-    h('p', { class: 'note' }, 'Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). Desteklenmeyen: vlax-*/ActiveX, DCL diyalogları. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.'));
+    h('p', { class: 'note' }, 'Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). DCL: dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; .dcl dosyalarını sanal klasöre ekleyin. Desteklenmeyen: vlax-*/ActiveX. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.'));
 }
 async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) lispHost.vfs.set(k, t); } catch { /* yok say */ } }
 async function autoloadLisp() {

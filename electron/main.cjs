@@ -88,7 +88,7 @@ ipcMain.handle('open-file', async (_e, filters) => {
 });
 
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && /\.(dwg|dxf|vcad|pdf|lsp|scr|csv|txt|png|jpe?g|webp|bmp)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
   return null;
 });
 

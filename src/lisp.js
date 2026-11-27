@@ -130,6 +130,7 @@ export class Lisp {
     this.host = host;
     this.globals = new Map();
     this.initget = null;
+    this.dyn = [];
     this.steps = 0;
     this.maxSteps = 5e7;
     this.installBuiltins();
@@ -147,12 +148,15 @@ export class Lisp {
   commandFn(name) { const v = this.globals.get(sym('C:' + name)); return v instanceof Closure || typeof v === 'function' ? v : null; }
   async runCommand(name) { const f = this.commandFn(name); if (!f) return false; await this.apply(f, []); return true; }
 
+  // AutoLISP dinamik kapsamlıdır: önce sözcüksel zincir, sonra çağrı yığınındaki etkin defun çerçeveleri
   lookup(s, env) {
     for (let e = env; e; e = e.parent) if (e.vars.has(s)) return e.vars.get(s);
+    for (let i = this.dyn.length - 1; i >= 0; i--) if (this.dyn[i].vars.has(s)) return this.dyn[i].vars.get(s);
     return this.globals.has(s) ? this.globals.get(s) : null;
   }
   assign(s, v, env) {
     for (let e = env; e; e = e.parent) if (e.vars.has(s)) { e.vars.set(s, v); return v; }
+    for (let i = this.dyn.length - 1; i >= 0; i--) if (this.dyn[i].vars.has(s)) { this.dyn[i].vars.set(s, v); return v; }
     this.globals.set(s, v); return v;
   }
 
@@ -200,7 +204,8 @@ export class Lisp {
       f.params.forEach((p, i) => env.vars.set(p, args[i]));
       for (const l of f.locals) env.vars.set(l, null);
       let r = null;
-      for (const b of f.body) r = await this.eval(b, env);
+      this.dyn.push(env);
+      try { for (const b of f.body) r = await this.eval(b, env); } finally { this.dyn.pop(); }
       return r;
     }
     if (Array.isArray(f) && f[0] instanceof Sym && f[0].name === 'LAMBDA') return this.apply(this.makeClosure(null, f[1], f.slice(2), null), args);
