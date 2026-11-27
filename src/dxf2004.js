@@ -7,6 +7,7 @@ import { tess, I, dimGeometry } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
+import { registry as EXT } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -286,8 +287,16 @@ export function writeDxf2004(doc) {
     return n > 0;
   }
 
+  // eklenti yazıcılarına verilen arayüz
+  const extW = {
+    get out() { return out; }, common, writeEnt: (x, o) => writeEnt(x, o), H, num, enc, dimStyleFor: (x) => dimStyleFor(x),
+    get inBlockDef() { return inBlockDef; }, get inPaper() { return inPaper; }, doc, P, find, tableRange, addRecords,
+    addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
+  };
+
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
+    for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && writeMLeader(e, owner)) return;
     if (e._xf) return writeExploded(e, owner);
@@ -546,6 +555,8 @@ export function writeDxf2004(doc) {
     addRecords('BLOCK_RECORD', newBr);
     blk.a.push(...newBlk);
   }
+
+  for (const fn of EXT.dxfFinalizers) fn(extW);
 
   // Anonim ölçü blokları ve ölçü stilleri
   if (dimBlocks.length) {

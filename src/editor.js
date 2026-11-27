@@ -1,5 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
+import { registry as EXT } from './ext-api.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
 import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
@@ -528,7 +529,7 @@ export class Editor {
     let up = String(cmdRaw).toUpperCase();
     const al = this.app.aliases?.[up];
     if (al) { up = al.toUpperCase(); cmdRaw = al; }
-    const name = COMMANDS[up] || cmdRaw;
+    const name = COMMANDS[up] || EXT.commands[up] || cmdRaw;
     const app = this.app;
     this.cancel(true);
     if (app.inLayout && ['panel', 'light', 'xattach', 'image', 'hatch', 'areapick'].includes(name)) {
@@ -537,7 +538,7 @@ export class Editor {
     }
     if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message('Görünüm penceresi komutları pafta sekmesinde çalışır', true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list'];
-    if (needsSel.includes(name) && this.sel.size === 0) {
+    if ((needsSel.includes(name) || EXT.needsSel.has(name)) && this.sel.size === 0) {
       this.pendingCommand = name;
       app.prompt('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)');
       return;
@@ -668,7 +669,8 @@ export class Editor {
       app.onTool?.('symbol');
       return;
     }
-    const factory = TOOLS[name];
+    if (EXT.actions[name]) { EXT.actions[name](this, app); return; }
+    const factory = TOOLS[name] || EXT.tools[name];
     if (!factory) {
       if (app.lispCommand?.(cmdRaw)) return;
       app.message(`Bilinmeyen komut: ${cmdRaw}`, true); return;

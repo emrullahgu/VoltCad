@@ -1,6 +1,7 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
+import { registry as EXT } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 
 let nextId = 1;
@@ -121,6 +122,7 @@ export class CadDocument {
     }
     for (const l of lays.values()) delete l._vpSeen;
     this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
+    for (const fn of EXT.loadHooks) { try { fn(db, this); } catch (err) { console.warn('Eklenti yükleme kancası hatası', err); } }
     this.reindex();
     this.emit('load');
   }

@@ -5,6 +5,7 @@ import { computeProject } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { METHODS, MAGNETIC } from './ampacity.js';
 import { levelText } from './selectivity.js';
+import { registry as EXT } from './ext-api.js';
 
 const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1';
@@ -146,6 +147,12 @@ export async function electricalReport(list, meta = {}, src = null) {
   });
 
   // ---------- 4. Sonuç ----------
+  // ---------- Ek hesaplar (eklentiler) ----------
+  if (EXT.reportSections.length) {
+    D.heading('3A. Ek hesaplar');
+    for (const fn of EXT.reportSections) { try { fn(D, { list, res, meta, src, order, f, issues }); } catch (err) { D.para(`Bölüm oluşturulamadı: ${err.message}`, 8.5, { color: BAD }); } }
+  }
+
   D.heading('4. Sonuç');
   if (!issues.length) D.para('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları' + (list.some((p) => r0Ze(res, p)) ? ', otomatik kesme koşulu' : '') + ' ve girilmiş ise kesme kapasitesi koşulları sağlanmaktadır.', 9.5, { color: OK });
   else { D.para(`${issues.length} uygunsuzluk tespit edilmiştir:`, 9.5, { bold: true, color: BAD }); for (const t of issues) D.para('• ' + t, 9, { indent: 3, gap: 0.5 }); }

@@ -28,6 +28,9 @@ import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
+import { registry as EXT, setHost } from './ext-api.js';
+// eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
+import.meta.glob('./ext/*.js', { eager: true });
 
 const $ = (s) => document.querySelector(s);
 const desktop = window.desktop || null; // Electron köprüsü (preload)
@@ -165,6 +168,11 @@ const app = {
   activeSymbol: null,
 };
 const editor = new Editor(app);
+setHost({
+  app, editor, renderer, get doc() { return editor.doc; }, get modelDoc() { return doc; }, h, $, openDlg, toast, fmt,
+  saveBlob: (...a) => saveBlob(...a), project: () => panelProject, saveProject: () => savePanel(), unitMm: () => unitToMeter(doc.units) * 1000,
+  renderLayers: () => renderLayers(), confirm: (...a) => confirmDialog(...a),
+});
 
 // ---------- Üst çubuk ----------
 function tbtn(icon, label, title, onclick, cls = '') {
@@ -215,6 +223,10 @@ $('#fileGroup').append(menu(btnParam, [
   ['Yatay', 'GH'], ['Düşey', 'GV'], ['Paralel', 'GPA'], ['Dik', 'GPE'], ['Eşit', 'GE'], ['Çakışık (uç)', 'GCO'], ['Sabit', 'GF'], ['Eşmerkezli', 'GCON'],
   ['Uzunluk (boyutsal)', 'DCLEN'], ['Yarıçap (boyutsal)', 'DCRAD'], ['Kısıtlama sil', 'DELCON'], ['Simgeleri göster/gizle', 'CSHOW'], ['Dinamik blok oluştur', 'DYNBLOCK'],
 ].map(([label, kbd]) => ({ label, kbd, run: () => { editor.run(kbd); canvas.focus(); } }))));
+if (EXT.menu.length) {
+  const btnExt = setLbl(tbtn('matchprop', 'Araçlar', 'Ek araçlar'), 'Araçlar ▾');
+  $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: it.kbd, run: () => { it.run(); canvas.focus(); } }))));
+}
 const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('undo'));
 const btnRedo = tbtn('redo', '', 'Yinele (Ctrl+Y)', () => editor.run('redo'));
 $('#editGroup').append(btnUndo, btnRedo);
@@ -1718,7 +1730,14 @@ $('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
 
 // ---------- Sağ panel ----------
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
+for (const t of EXT.tabs) {
+  const b = h('button', { class: 'tab', 'data-tab': 'x-' + t.key }, t.label);
+  b.addEventListener('click', () => showTab('x-' + t.key));
+  document.querySelector('.tab[data-tab="find"]')?.after(b);
+  $('#tab-calc').after(h('div', { class: 'tab-body hidden', id: 'tab-x-' + t.key }));
+}
 function showTab(name) {
+  { const xt = EXT.tabs.find((t) => 'x-' + t.key === name); if (xt) xt.render($('#tab-' + name)); }
   if (name === 'lisp') renderLisp();
   if (name === 'symbols') renderSymbols();
   if (name === 'calc') renderCalc();
@@ -2143,6 +2162,8 @@ function renderCalc() {
   const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },
     h('option', { value: 'vd', selected: calcKind === 'vd' }, 'Gerilim düşümü'), h('option', { value: 'comp', selected: calcKind === 'comp' }, 'Kompanzasyon (kVAr)'), h('option', { value: 'sc', selected: calcKind === 'sc' }, 'Trafo kısa devre akımı'),
     h('option', { value: 'earth', selected: calcKind === 'earth' }, 'Topraklama direnci'), h('option', { value: 'therm', selected: calcKind === 'therm' }, 'Kısa devre ısıl dayanımı (S ≥ I√t/k)'), h('option', { value: 'iz', selected: calcKind === 'iz' }, 'Akım taşıma kapasitesi (Iz)'));
+  for (const c of EXT.calcs) kindSel.append(h('option', { value: 'ext:' + c.key, selected: calcKind === 'ext:' + c.key }, c.label));
+  { const xc = EXT.calcs.find((c) => 'ext:' + c.key === calcKind); if (xc) { box.replaceChildren(kindSel, xc.render()); return; } }
   if (calcKind === 'iz') { box.replaceChildren(kindSel, renderIz()); return; }
   if (calcKind === 'earth') { box.replaceChildren(kindSel, renderEarth()); return; }
   if (calcKind === 'therm') { box.replaceChildren(kindSel, renderThermal()); return; }
@@ -2478,6 +2499,9 @@ app.cmdText = () => $('#cmdInput').value;
 $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
 app.save = () => saveDxf(false);
+
+// eklenti LISP fonksiyonları
+for (const fn of EXT.lispInstallers) { try { fn(lisp, lispHost); } catch (err) { console.warn('LISP eklentisi', err); } }
 
 // ---------- DCL diyalogları ----------
 installDcl(lisp, {
