@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { CadDocument } from '../src/document.js';
@@ -75,4 +76,15 @@ test('PDF: pafta (layout) 1:1 ve 1:50 model penceresi', async () => {
   // duvar sol alt köşesi: x = 215 + (0-5000)*0.02 = 115 mm -> 325.984 pt ; y = 165 + (0-3000)*0.02 = 105 mm -> 297.638 pt
   const raw = await import('node:zlib').then((z) => { const s = Buffer.from(bytes).toString('latin1'); const a = s.indexOf('stream\n') + 7, b = s.indexOf('\nendstream'); return z.inflateSync(Buffer.from(s.slice(a, b), 'latin1')).toString('latin1'); });
   assert.ok(raw.includes('325.984 297.638 m'), 'duvar köşesi 1:50 ölçekte beklenen konumda olmalı');
+});
+
+test('PDF: çok sayfalı (PUBLISH)', async () => {
+  const { plotPdfMulti } = await import('../src/pdf.js');
+  const doc = demoDoc();
+  const base = { window: [0, 0, 10000, 5000], mono: true, lineMm: 0.18, useLw: false };
+  const bytes = await plotPdfMulti([{ doc, opts: { ...base, paper: 'A3', landscape: true, scaleN: 100, title: { drawing: 'S1' } } }, { doc, opts: { ...base, paper: 'A4', landscape: false, scaleN: null, title: { drawing: 'S2' } } }], 'Set');
+  fs.writeFileSync('/tmp/multi.pdf', bytes);
+  const info = execFileSync('pdfinfo', ['-f', '1', '-l', '2', '/tmp/multi.pdf']).toString();
+  assert.ok(/Pages:\s+2/.test(info), info);
+  assert.ok(/Page\s+1 size:\s+1190.55 x 841.89/.test(info) && /Page\s+2 size:\s+595.2\d* x 841.89/.test(info), info);
 });

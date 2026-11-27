@@ -52,7 +52,7 @@ const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
  * @param {(p)=>number[]|null} o.dashFor (renderer.dashFor benzeri, birim başına desen)
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
-export async function plotPdf(doc, o) {
+async function pageContent(doc, o) {
   let [PW, PH] = PAPERS[o.paper] || PAPERS.A3;
   if (!o.landscape) [PW, PH] = [PH, PW];
   const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;
@@ -188,7 +188,19 @@ export async function plotPdf(doc, o) {
   }
   const content = ops.join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
-  return { bytes: buildPdf(PW * PT, PH * PT, stream, o.title?.drawing || 'VoltCAD'), scaleText };
+  return { W: PW * PT, H: PH * PT, stream, scaleText };
+}
+
+export async function plotPdf(doc, o) {
+  const pg = await pageContent(doc, o);
+  return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD'), scaleText: pg.scaleText };
+}
+
+/** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] */
+export async function plotPdfMulti(pages, title = 'VoltCAD') {
+  const out = [];
+  for (const p of pages) out.push(await pageContent(p.doc, p.opts));
+  return buildPdf(out, title);
 }
 
 /** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
@@ -233,26 +245,33 @@ async function deflate(bytes) {
   return { data: new Uint8Array(buf), filter: '/Filter /FlateDecode ' };
 }
 
-function buildPdf(W, H, stream, title) {
+function buildPdf(pages, title) {
   const enc = new TextEncoder();
   const parts = [];
   const offsets = [];
   let pos = 0;
   const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
-  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[^\x00-\x7f]/g, '?'));
+  push('%PDF-1.4\n%VoltCAD\n');
   const obj = (num, body) => { offsets[num] = pos; push(`${num} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+  // 1 katalog, 2 sayfalar, 3 font F1, 4 bilgi, 5 font F2, 6.. sayfa/içerik çiftleri
+  const first = 6;
+  const kids = pages.map((_, i) => `${first + i * 2} 0 R`).join(' ');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 5 0 R /F2 7 0 R >> >> /Contents 4 0 R >>`);
-  obj(4, () => { push(`<< /Length ${stream.data.length} ${stream.filter}>>\nstream\n`); push(stream.data); push('\nendstream'); });
-  obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
-  obj(6, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
-  obj(7, '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
+  obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
+  obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
+  obj(4, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
+  obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
+  pages.forEach((pg, i) => {
+    const pn = first + i * 2, cn = pn + 1;
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R >> >> /Contents ${cn} 0 R >>`);
+    obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
+  });
+  const total = first + pages.length * 2;
   const xref = pos;
-  let x = `xref\n0 8\n0000000000 65535 f \n`;
-  for (let i = 1; i <= 7; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
   push(x);
-  push(`trailer\n<< /Size 8 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push(`trailer\n<< /Size ${total} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(pos);
   let o = 0;
   for (const p of parts) { out.set(p, o); o += p.length; }

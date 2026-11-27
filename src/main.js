@@ -12,7 +12,7 @@ import { tess, LW_TABLE } from './geometry.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
-import { plotPdf, PAPERS } from './pdf.js';
+import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { newPanel, computePanel, balancePhases, panelEntities, panelCsv } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
@@ -171,6 +171,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: 'PNG — tüm çizim', run: () => exportPng(false) },
   { label: 'PNG — mevcut görünüm', run: () => exportPng(true) },
   { label: 'Ölçekli PDF / yazdır…', kbd: 'Ctrl+P', run: () => plotDialog() },
+  { label: 'Tüm paftalar → çok sayfalı PDF', kbd: 'PUBLISH', run: () => publishLayouts() },
   { label: 'Hızlı yazdır (ekran görüntüsü)', run: printDrawing },
   { label: 'Çizim bilgileri', run: showInfo },
 ]));
@@ -800,6 +801,33 @@ function renderLayoutTabs() {
 }
 doc.on((k) => { if (k === 'load') { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
 
+// ---------- PUBLISH: tüm paftalar tek PDF ----------
+function paperFor(w, h) {
+  const land = w >= h;
+  const [W, H] = land ? [Math.max(w, h), Math.min(w, h)] : [Math.min(w, h), Math.max(w, h)];
+  for (const k of ['A4', 'A3', 'A2', 'A1', 'A0']) { const [a, b] = PAPERS[k]; if (a >= Math.max(W, H) - 0.5 && b >= Math.min(W, H) - 0.5) return { paper: k, landscape: land }; }
+  return { paper: 'A0', landscape: land };
+}
+async function publishLayouts() {
+  const ls = doc.layouts || [];
+  if (!ls.length) { toast('Çizimde pafta (layout) yok — model için Ctrl+P kullanın', true); return; }
+  busy(true, `${ls.length} pafta PDF'e aktarılıyor…`);
+  try {
+    const pages = ls.map((L) => {
+      const pd = doc.paperDoc(L);
+      const lim = layoutLimits(L, pd);
+      const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
+      const unitMm = unitToMeter(doc.units) * 1000;
+      const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
+      return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
+    });
+    const bytes = await plotPdfMulti(pages, baseName());
+    await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    toast(`${ls.length} sayfalık PDF hazır`);
+  } catch (err) { console.error(err); toast('PUBLISH başarısız: ' + err.message, true); } finally { busy(false); }
+}
+app.publish = publishLayouts;
+
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
 function plotDialog() {
@@ -894,7 +922,8 @@ function panelDialog() {
           h('td', {}, sIn), h('td', {}, txt(c, 'cable', 110)), h('td', {}, selc(c, 'curve', ['B', 'C', 'D'], 46)), h('td', {}, inSel),
           h('td', {}, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; refresh(); } })),
           Icell, eCell,
-          h('td', {}, h('button', { class: 'btn small danger', type: 'button', title: 'Sil', onclick: () => { pn.circuits.splice(i, 1); rows(); refresh(); } }, '×'))));
+          h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir', onclick: () => { resolve(null); close(); pickRoute(i); } }, '⌖'),
+            h('button', { class: 'btn small danger', type: 'button', title: 'Sil', onclick: () => { pn.circuits.splice(i, 1); rows(); refresh(); } }, '×'))));
       });
     }
     function refresh() {
@@ -915,6 +944,7 @@ function panelDialog() {
     const head = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
       h('label', {}, 'Pano adı', txt(pn, 'name', 90)), h('label', {}, 'Eşzamanlılık ks', num(pn, 'ks', 60, '0.05')), h('label', {}, 'U (3F) V', num(pn, 'U', 60)), h('label', {}, 'U (1F) V', num(pn, 'U1', 60)),
       h('label', {}, "x' Ω/km", num(pn, 'x', 60, '0.01')), h('label', {}, '%e sınırı', num(pn, 'limit', 55, '0.1')),
+      h('label', {}, 'Güzergâh payı %', num(pn, 'routeExtra', 50)),
       h('label', {}, 'Besleme kablosu', txt(pn.feeder, 'cable', 110)), h('label', {}, 'L (m)', num(pn.feeder, 'L', 60)), h('label', {}, 'S (mm²)', num(pn.feeder, 'S', 60)));
     const table = h('table', { class: 'count-table panel-table' },
       h('thead', {}, h('tr', {}, ...['No', 'Açıklama', 'Faz', 'P kW', 'cos φ', 'L m', 'S mm²', 'Kablo', 'Eğri', 'In A', 'RCD', 'I A', '%e', ''].map((t) => h('th', {}, t)))), body);
@@ -931,6 +961,39 @@ function panelDialog() {
       actions);
     rows(); refresh();
   }).then(() => dlg.classList.remove('wide'));
+}
+async function pickRoute(i) {
+  const c = panelData.circuits[i];
+  editor.sel.clear(); editor.selectionChanged();
+  const ids = await editor.askSelection(`${panelData.name}/${c.no} ${c.desc}: kablo güzergâhını seçin (çizgi/polyline/yay), Enter: bitir`);
+  if (ids && ids.length) {
+    const r = selectionLengthM();
+    if (r) {
+      const extra = +panelData.routeExtra || 0;
+      c.L = +(r.m * (1 + extra / 100)).toFixed(1);
+      savePanel();
+      // en uzun parçaya etiket
+      let best = null;
+      for (const id of ids) {
+        const P = piecesOf(doc.items.get(id).e);
+        for (const pc of P?.pieces || []) if (pc.k === 'L') { const L = Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]); if (!best || L > best.L) best = { L, pc, layer: doc.items.get(id).e.layer }; }
+      }
+      if (best) {
+        const { a, b } = best.pc;
+        let ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
+        const th = app.textHeight || editor.defaultTextHeight();
+        const mx = (a[0] + b[0]) / 2 - Math.sin(ang) * th * 0.6, my = (a[1] + b[1]) / 2 + Math.cos(ang) * th * 0.6;
+        if (!doc.layers.has('E-KABLO-ETIKET')) doc.addLayer('E-KABLO-ETIKET', '#00ffff');
+        const txt = `${panelData.name}/${c.no} ${c.cable} L=${fmt(c.L, 1)} m`;
+        doc.addEntities('Güzergâh etiketi', [{ type: 'TEXT', layer: 'E-KABLO-ETIKET', colorIndex: 256, text: txt, startPoint: { x: mx, y: my }, endPoint: { x: mx, y: my }, textHeight: th, rotation: ang, xScale: 1, halign: 1, valign: 1 }]);
+        renderLayers();
+      }
+      toast(`Devre ${c.no}: L = ${fmt(c.L, 1)} m (${r.n} nesne${extra ? `, +%${extra} pay` : ''})`);
+    }
+  }
+  editor.sel.clear(); editor.selectionChanged();
+  panelDialog();
 }
 function placePanel(p) {
   const hgt = app.textHeight || editor.defaultTextHeight();
@@ -1578,6 +1641,7 @@ app.lispCommand = (name) => {
   const n = name.toUpperCase();
   if (n === 'APPLOAD' || n === 'VLIDE' || n === 'LISP') { showTab('lisp'); return true; }
   if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: 'AutoCAD script', extensions: ['scr'] }]); return true; }
+  if (n === 'PUBLISH') { publishLayouts(); return true; }
   if (n === 'PDFIMPORT') { importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]); return true; }
   if (!lisp.commandFn(n)) return false;
   runLispCmd(n);
