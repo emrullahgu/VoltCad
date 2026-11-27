@@ -1,0 +1,35 @@
+# DXF uyumluluğu: XDATA, ARC_DIMENSION, tablo
+
+DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG ile yeniden açılırken geri yükler. Mantık `src/dxfcompat.js`, kayıt `src/ext/dxfcompat.js`. Çekirdek dosyalar değişmedi: `registerDxfWriter`, `registerDxfFinalizer` ve `registerLoadHook` kancaları kullanıldı.
+
+**Komutlar:** `XDLIST` / `XVERI`: seçili nesnelerin VOLTCAD XDATA'sı, DXF 2004'te nasıl yazılacağı ve kaynak dosyadaki diğer XDATA adları. `DXFUYUM` / `DXFCOMPAT` (Araçlar menüsünde de var): çizim geneli sayım ve son açılan dosyada geri yüklenenler.
+
+## (a) XDATA (`1001 VOLTCAD`)
+- Alanlar: `_circuit` (linye güzergâhı ↔ devre), `_circuitLabel` (devre etiketi), `_autoScale` (antet otomatik ölçeği), `_state` (dinamik blok durumu; INSERT'te dinamik blok adı `block` ile birlikte yazılır).
+- Biçim: anahtar ve değer çiftleri; ikisi de `1000` dizgisi. Geri kurma işaretinde ayrıca `1040` gerçel, `1070` mantıksal ve `1010` nokta kullanılır. XDATA varlığın kendi grup kodlarının sonuna eklenir (ATTRIB/SEQEND'den önce).
+- APPID kaydı yalnız XDATA yazıldığında eklenir. AutoCAD DXF başvurusuna göre `1000` dizgisi en çok 255 bayttır; daha uzun değer yazılmaz.
+- Okuma: libredwg-web 0.9.4 `convert()` XDATA'yı veriyor, ancak R2004 dosyalarında uygulama adı UTF-16 olarak bozuk okunuyor ('VOLTCAD' → '佖呌䅃D…'). Ad bayt bayt çözülür. Dizgilerdeki `\U+XXXX` kaçışları da çözülür.
+- Güvenlik denetimi: etiket yazısı başka CAD'de değişip artık devre anahtarıyla başlamıyorsa `_circuitLabel`, ekleme başka bloğa çevrildiyse (ad `dinamik_durum` statik adıyla eşleşmiyorsa) `_state` uygulanmaz.
+- Dinamik bloklar: yerleşik semboller (`VC_DIN_*`) tam tanımıyla, özel dinamik bloklar ise dosyadaki statik durum bloklarından yeniden kurulur.
+
+## (b) Yay uzunluğu ölçüsü → yerel ARC_DIMENSION
+- Ölçü: L = r·θ. r = |firstPoint − centerPoint|; θ, firstPoint'ten arcPoint'e saat yönü tersinde ölçülen radyan cinsinden yay açısıdır (0 < θ ≤ 2π). Grup 42'ye (gerçek ölçü) L yazılır; DIMLFAC uygulanmaz.
+- Yazım:
+  - `dimtype` 37 (5 | 32): ezdxf 1.4.5 `ArcDimension`'a göre R2013'e kadar 5.
+  - Noktalar: 10 ölçü yayı konumu, 11 yazı ortası, 13/14 yay uçları, 15 merkez.
+  - *D bloğu ve `CLASS ARC_DIMENSION` (90 = 1025, 281 = 1) eklenir.
+  - 40/41'e yay başı/sonu açısı (rad) yazılır, 70 (kısmi) = 0. ezdxf bu alanlara 0 yazar ve anlamlarını belirsiz kabul eder; bu değerler AutoCAD'de doğrulanmadı.
+- Doğrulama (testler): ezdxf `recover` ve `audit` 0 hata; ezdxf `ArcLengthDimension` ölçüsü r·θ ile aynı (r = 1000, θ = π/2 → 1570,796). ezdxf `get_measurement()` bu tür için açıyı verir (90°).
+- libredwg-web ARC_DIMENSION nesnesini okumuyor (nesne atlanıyor). Bu yüzden *D bloğuna `Defpoints` katmanında bir POINT konur; XDATA'sı ölçü tanımını ve model/pafta bilgisini taşır. Yeniden açılışta ölçü düzenlenebilir VoltCAD ölçüsü olarak geri kurulur ve blok silinir.
+
+## (c) Tablolar → anonim blok + INSERT
+- Seçim gerekçesi: ezdxf 1.4.5'te ACAD_TABLE R2007 öncesine dışa aktarılmıyor (`MIN_DXF_VERSION_FOR_EXPORT = R2007`). Hücre okuma/yazma da boş (`load_table` ve `export_table` yalnızca `pass`). Yerel ACAD_TABLE bu yüzden ezdxf ile doğrulanamaz; güvenli seçenek anonim blok + INSERT'tir.
+- Yükleme: DWG'deki ACAD_TABLE'ın `*T` bloğu libredwg'nin verdiği blok kaydı tutamacından bulunur. Blok tabloya göre yerel koordinatlardadır; ekleme noktası ve yatay yön INSERT'e aktarılır, blok `*U` adıyla taşınır. Tablo artık görünür ve tek nesne olarak seçilir (X ile parçalanabilir).
+- Yazım: dönüştürülmemiş ACAD_TABLE (ör. eski .vcad) INSERT + anonim bloğa çevrilir; `_xf` taşıma/döndürmesi INSERT'e katlanır.
+
+## Sınırlamalar
+- AutoCAD ölçüyü yeniden oluşturursa (düzenleme) işaret noktası silinir ve ölçü VoltCAD'de açılmaz. Başka programların ARC_DIMENSION'ları da libredwg-web sınırı nedeniyle görünmez.
+- Başka yazıcıların ham 8 bitlik (kod sayfası) XDATA karakterleri libredwg'den U+FFFD olarak gelir. VoltCAD ASCII dışı her karakteri `\U+XXXX` olarak yazar.
+- Özel dinamik bloklarda yalnız çizimde kullanılan durumlar geri gelir.
+- Diğer uygulamaların XDATA'sı okunur ama yeniden yazılmaz. R12 yazımında (`dxfwriter.js`) XDATA yoktur.
+- DXF'ten (DWG değil) okunan ACAD_TABLE'larda libredwg blok ve konum vermediğinden tablo dönüştürülemez. VoltCAD'in TABLO komutu zaten adlı blok (`TABLO_n`) + INSERT üretir; bu davranış değişmedi.
