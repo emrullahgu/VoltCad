@@ -62,13 +62,33 @@ export function computePanel(pn, virtual = []) {
 export function computeProject(list) {
   const byName = new Map(list.map((p) => [p.name, p]));
   const memo = new Map(), busy = new Set();
+  // etkin Ze: girilmişse o; değilse üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c=1,2; PE kesiti feeder.Spe ya da faz kesiti)
+  const zeMemo = new Map();
+  const zeOf = (pn, depth = 0) => {
+    if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
+    let z = null, derived = false;
+    if (pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze)) z = +pn.Ze;
+    else {
+      const par = pn.parent && byName.get(pn.parent);
+      const zp = par && depth < 50 ? zeOf(par, depth + 1).z : null;
+      if (zp != null) {
+        const f = pn.feeder || {}, k = (f.mat || 'Cu') === 'Al' ? 35 : 56, S = +f.S || 1, Spe = +f.Spe || S, L = +f.L || 0;
+        z = zp + 1.2 * L / (k * S) + 1.2 * L / (k * Spe); derived = true;
+      }
+    }
+    const r = { z, derived };
+    zeMemo.set(pn.name, r);
+    return r;
+  };
   const calc = (pn) => {
     if (memo.has(pn.name)) return memo.get(pn.name);
     if (busy.has(pn.name)) throw new Error(`Pano besleme döngüsü: ${pn.name}`);
     busy.add(pn.name);
     const kids = list.filter((c) => c !== pn && c.parent === pn.name);
     const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz }; });
-    const res = computePanel(pn, virtual);
+    const ze = zeOf(pn);
+    const res = computePanel(ze.derived ? { ...pn, Ze: ze.z } : pn, virtual);
+    res.Ze = ze.z; res.zeDerived = ze.derived;
     busy.delete(pn.name);
     memo.set(pn.name, res);
     return res;
@@ -224,4 +244,58 @@ export function panelCsv(pn, list = null) {
     ['Döşeme / ortam / gruplama', `${pn.method || 'C'} / ${pn.ambient ?? 30} °C / ${pn.group || 1} devre`], ['Ik3 panoda / Icn (kA)', `${pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', pn.Ze === '' || pn.Ze == null ? 'girilmedi' : f(pn.Ze, 3)],
     ['Iz kaynağı', 'IEC 60364-5-52 Tablo B.52.4 (PVC) / B.52.5 (XLPE), Cu; kθ B.52.14, kg B.52.17']);
   return '﻿' + [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+}
+
+/** Proje panolarından kolon (dağıtım ağacı) şeması: kutular + besleme hatları ve etiketleri */
+export function riserEntities(doc, list, at, h) {
+  const res = computeProject(list);
+  const LY = 'E-KOLON';
+  if (!doc.layers.has(LY)) doc.addLayer(LY, '#ffbf00');
+  const E = [];
+  const line = (x1, y1, x2, y2) => E.push({ type: 'LINE', layer: LY, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
+  const text = (s, x, y, th = h, ha = 0, rot = 0) => E.push({ type: 'TEXT', layer: LY, colorIndex: 256, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: ha ? 2 : 0 });
+  const BW = h * 22, BH = h * 7, GX = h * 8, GY = h * 20;
+  const names = new Set(list.map((p) => p.name));
+  const kids = (p) => list.filter((c) => c !== p && c.parent === p.name);
+  const roots = list.filter((p) => !p.parent || !names.has(p.parent));
+  // yaprak sayısına göre yatay yerleşim
+  const width = new Map();
+  const W = (p) => { if (width.has(p.name)) return width.get(p.name); const k = kids(p); const w = k.length ? k.reduce((s, c) => s + W(c), 0) + GX * (k.length - 1) : BW; width.set(p.name, Math.max(w, BW)); return width.get(p.name); };
+  const place = (p, x0, y) => {
+    const w = W(p), cx = x0 + w / 2, r = res.get(p.name);
+    // kutu
+    const bx = cx - BW / 2;
+    line(bx, y, bx + BW, y); line(bx + BW, y, bx + BW, y - BH); line(bx + BW, y - BH, bx, y - BH); line(bx, y - BH, bx, y);
+    text(p.name, cx, y - BH * 0.3, h * 1.4, 1);
+    text(`Pk=${f(r.Pk)} kW  Pt=${f(r.Pt)} kW`, cx, y - BH * 0.58, h * 0.85, 1);
+    text(`Ana şalter 3x${r.main ?? '?'} A   Σ%e=${f(r.cumFeed ?? r.feed.pct)}`, cx, y - BH * 0.82, h * 0.85, 1);
+    const k = kids(p);
+    if (!k.length) return;
+    const busY = y - BH - GY * 0.35;
+    line(cx, y - BH, cx, busY);
+    let x = x0;
+    const cxs = [];
+    for (const c of k) { const cw = W(c); cxs.push(x + cw / 2); x += cw + GX; }
+    if (cxs.length > 1) line(cxs[0], busY, cxs[cxs.length - 1], busY);
+    k.forEach((c, i) => {
+      const ccx = cxs[i], top = y - BH - GY;
+      line(ccx, busY, ccx, top);
+      const rc = res.get(c.name);
+      const lbl = [`${c.feeder.cable}`, `L=${f(c.feeder.L, 1)} m  %e=${f(rc.feed.pct)}`];
+      lbl.forEach((s, j) => text(s, ccx + h * 0.8, busY - h * (1.6 + j * 1.3), h * 0.8));
+    });
+    x = x0;
+    k.forEach((c) => { const cw = W(c); place(c, x, y - BH - GY); x += cw + GX; });
+  };
+  text('KOLON ŞEMASI', at[0], at[1] + h * 3, h * 2);
+  // kaynak
+  let x = at[0];
+  for (const r0 of roots) {
+    const w = W(r0), cx = x + w / 2;
+    text(`Kaynak → ${r0.feeder.cable}  L=${f(r0.feeder.L, 1)} m  %e=${f(res.get(r0.name).feed.pct)}`, cx + h * 0.8, at[1] - h * 1.5, h * 0.8);
+    line(cx, at[1], cx, at[1] - h * 4);
+    place(r0, x, at[1] - h * 4);
+    x += w + GX * 2;
+  }
+  return { entities: E, res };
 }

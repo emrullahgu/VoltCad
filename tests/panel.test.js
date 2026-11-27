@@ -51,3 +51,16 @@ test('çok panolu proje: tali pano talebi üst panoya yansır, Σ%e birikir', as
   ana.parent = 'TP-1';
   assert.throws(() => computeProject([ana, tp]), /döngü/);
 });
+
+test('tali panoda Ze üst panodan türetilir', async () => {
+  const { newPanel, computeProject } = await import('../src/panel.js');
+  const ana = newPanel(); ana.name = 'ADP'; ana.Ze = 0.2;
+  const tp = newPanel(); tp.name = 'TP-1'; tp.parent = 'ADP'; tp.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+  const r = computeProject([ana, tp]).get('TP-1');
+  // 0,2 + 2·1,2·30/(56·10) = 0,2 + 0,128571
+  assert.ok(r.zeDerived && Math.abs(r.Ze - 0.328571) < 1e-5, String(r.Ze));
+  assert.ok(r.rows[0].loop && Math.abs(r.rows[0].loop.Zs - (r.Ze + 2 * 1.2 * 25 / (56 * 1.5))) < 1e-9);
+  tp.feeder.Spe = 6;
+  const r2 = computeProject([ana, tp]).get('TP-1');
+  assert.ok(Math.abs(r2.Ze - (0.2 + 1.2 * 30 / 560 + 1.2 * 30 / 336)) < 1e-9);
+});
