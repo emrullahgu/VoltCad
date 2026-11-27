@@ -115,7 +115,7 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 | AutoCAD özelliği | VoltCAD | Not |
 |---|---|---|
 | 2B çizim (LINE, PLINE, CIRCLE, ARC, POLYGON, RECTANG, ELLIPSE, SPLINE, HATCH) | ✔ | |
-| OSNAP, POLAR, OTRACK, DYN, ORTHO, UCS | ✔ | UCS yalnız 2B (düzlemde döndürme/öteleme); koordinat ölçüsü ve yazı açısı UCS'ye otomatik hizalanmaz |
+| OSNAP, POLAR, OTRACK, DYN, ORTHO, UCS | ✔ | UCS yalnız 2B (düzlemde döndürme/öteleme); yazı açısı ve doğrusal ölçü yönü UCS'ye hizalanır; koordinat ölçüsü dünya eksenlerinde kalır |
 | COPY, MOVE, ROTATE, SCALE, MIRROR, TRIM, EXTEND, CHAMFER, FILLET, ARRAY, OFFSET, STRETCH, BREAK, JOIN | ✔ | TRIM ELLIPSE/SPLINE'da kesin (elips yayı / NURBS alt eğrisi); SPLINE EXTEND yok |
 | Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | |
 | Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap, yay, koordinat) + DIMSTYLE | ✔ | |

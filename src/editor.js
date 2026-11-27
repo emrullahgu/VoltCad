@@ -1030,7 +1030,7 @@ const TOOLS = {
   text: (ed) => ({
     prompt: 'YAZI — Yerleştirme noktası',
     async onPoint(p) {
-      const res = await ed.app.askText({ title: 'Yazı ekle', text: '', height: ed.defaultTextHeight(), rotation: 0 });
+      const res = await ed.app.askText({ title: 'Yazı ekle', text: '', height: ed.defaultTextHeight(), rotation: +(((ed.ucs?.a || 0) * 180) / Math.PI).toFixed(6) });
       if (res && res.text) {
         ed.app.textHeight = res.height;
         const lines = res.text.split('\n');
@@ -2034,10 +2034,12 @@ function dimTool(ed, aligned) {
       const [p1, p2] = t.pts;
       let rot = 0;
       if (!aligned) {
-        const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
-        const outX = c[0] < Math.min(p1[0], p2[0]) || c[0] > Math.max(p1[0], p2[0]);
-        const outY = c[1] < Math.min(p1[1], p2[1]) || c[1] > Math.max(p1[1], p2[1]);
-        rot = outX && !outY ? Math.PI / 2 : !outX && outY ? 0 : Math.abs(c[1] - my) >= Math.abs(c[0] - mx) ? 0 : Math.PI / 2;
+        // UCS eksenlerine göre yatay/düşey karar (UCS yoksa dünya)
+        const [q1, q2, cc] = [p1, p2, c].map((q) => ed.toU(q));
+        const mx = (q1[0] + q2[0]) / 2, my = (q1[1] + q2[1]) / 2;
+        const outX = cc[0] < Math.min(q1[0], q2[0]) || cc[0] > Math.max(q1[0], q2[0]);
+        const outY = cc[1] < Math.min(q1[1], q2[1]) || cc[1] > Math.max(q1[1], q2[1]);
+        rot = (outX && !outY ? Math.PI / 2 : !outX && outY ? 0 : Math.abs(cc[1] - my) >= Math.abs(cc[0] - mx) ? 0 : Math.PI / 2) + (ed.ucs?.a || 0);
       }
       const h = ed.app.dimTextHeight || ed.defaultTextHeight();
       return {
