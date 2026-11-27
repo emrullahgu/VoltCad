@@ -137,6 +137,7 @@ export function staticBlockFor(doc, e) {
   if (!b?._vis?.states?.length) return e.name;
   const st = b._vis.states.find((s) => s.name === e._state) || b._vis.states[0];
   const nm = `${e.name}_${st.name}`.replace(/[^A-Za-z0-9_\-$ÇĞİÖŞÜçğıöşü]/g, '_');
-  if (!doc.blocks.has(nm)) { const keep = new Set(st.idx); doc.blocks.set(nm, { name: nm, basePoint: b.basePoint, entities: b.entities.filter((_, i) => keep.has(i)), _derived: true }); }
+  // öznitelik tanımları (ATTDEF) her durumda korunur; kaynak değişmiş olabileceğinden her seferinde yenilenir
+  const keep = new Set(st.idx); doc.blocks.set(nm, { name: nm, basePoint: b.basePoint, entities: b.entities.filter((x, i) => keep.has(i) || x.type === 'ATTDEF'), _derived: true });
   return nm;
 }

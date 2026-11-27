@@ -1,6 +1,6 @@
 import { CadDocument } from './document.js';
 import { Renderer } from './renderer.js';
-import { Editor, fmt, COMMANDS } from './editor.js';
+import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
@@ -14,6 +14,7 @@ import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqCsv, boqEntities } from './boq.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
 import { newPanel, computePanel, computeProject, balancePhases, panelEntities, riserEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -1205,6 +1206,113 @@ const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.index
 /** Pano ve alt ağacındaki adlar (üst pano seçiminde döngüyü önlemek için) */
 const panelDescendants = (name) => { const out = new Set([name]); let grow = true; while (grow) { grow = false; for (const p of panelProject.list) if (p.parent && out.has(p.parent) && !out.has(p.name)) { out.add(p.name); grow = true; } } return out; };
 const projectResult = (pn) => { try { return computeProject(panelProject.list).get(pn.name) || computePanel(pn); } catch { return computePanel(pn); } };
+// ---------- Elektrik tesisat: devre (linye) atama ----------
+const symPower = (() => { try { return JSON.parse(localStorage.getItem('voltcad.symPower')) || {}; } catch { return {}; } })();
+const saveSymPower = () => { try { localStorage.setItem('voltcad.symPower', JSON.stringify(symPower)); } catch { /* yok say */ } };
+const panelByName = (n) => panelProject.list.find((p) => p.name === n);
+app.circuitAssign = async () => {
+  let ids = [...editor.sel].filter((id) => isLoadSymbol(doc.items.get(id)?.e));
+  if (!ids.length) {
+    const got = await editor.askSelection('DEVRE — Devreye bağlanacak priz / armatür sembollerini seçin, Enter');
+    ids = got.filter((id) => isLoadSymbol(doc.items.get(id)?.e));
+  }
+  if (!ids.length) { toast('Seçimde yük sembolü (priz, armatür) yok', true); return; }
+  const ents = ids.map((id) => doc.items.get(id).e);
+  const types = new Map();
+  for (const e of ents) { const t = typeKey(e); const r = types.get(t.key) || { ...t, n: 0 }; r.n++; types.set(t.key, r); }
+  // önerilen devre no: seçimdeki ortak değer ya da panonun bir sonraki boş numarası
+  const common = (tag) => { const v = new Set(ents.map((e) => getAttr(e, tag) || '')); return v.size === 1 ? [...v][0] : ''; };
+  const nextNo = (pn) => { const used = new Set([...pn.circuits.map((c) => String(c.no)), ...[...collectCircuits(doc).circuits.values()].filter((c) => c.pano === pn.name).map((c) => String(c.devre))]); let k = 1; while (used.has(String(k))) k++; return String(k); };
+  const res = await openDlg((f, resolve, close) => {
+    const pSel = h('select', {}, ...panelProject.list.map((p) => h('option', { value: p.name, selected: p.name === (common('PANO') || panelData.name) }, p.name)));
+    const noIn = h('input', { value: common('DEVRE') || nextNo(panelByName(pSel.value) || panelData), style: 'width:80px' });
+    const exist = h('select', { onchange: (e) => { if (e.target.value) noIn.value = e.target.value; } });
+    const fillExist = () => { const pn = panelByName(pSel.value); exist.replaceChildren(h('option', { value: '' }, 'mevcut devreler…'), ...(pn?.circuits || []).map((c) => h('option', { value: String(c.no) }, `${c.no} — ${c.desc || ''} (${c.phase})`))); };
+    pSel.onchange = () => { fillExist(); noIn.value = nextNo(panelByName(pSel.value)); };
+    fillExist();
+    const pw = new Map();
+    const grid = h('div', { class: 'prop-grid' });
+    for (const t of types.values()) {
+      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => getAttr(e, 'GUC') || ''));
+      const v = cur.size === 1 && [...cur][0] ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
+      const inp = h('input', { type: 'number', step: 'any', min: '0', value: String(v), placeholder: 'W girin' });
+      pw.set(t.key, inp);
+      grid.append(h('label', {}, `${t.label} × ${t.n} — güç [W/adet]`), inp);
+    }
+    const route = h('input', { type: 'checkbox', checked: true }), ortho = h('input', { type: 'checkbox', checked: true }), label = h('input', { type: 'checkbox', checked: true });
+    const ok = () => {
+      const missing = [...pw].filter(([, i]) => i.value === '');
+      if (missing.length) { toast('Her sembol türü için güç girin (0 olabilir)', true); return; }
+      if (!noIn.value.trim()) { toast('Devre numarası girin', true); return; }
+      resolve({ pano: pSel.value, devre: noIn.value.trim(), power: new Map([...pw].map(([k, i]) => [k, +i.value])), route: route.checked, ortho: ortho.checked, label: label.checked });
+      close();
+    };
+    f.append(h('h2', {}, `Devre ataması — ${ids.length} sembol`),
+      h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, h('label', {}, 'Pano', pSel), h('label', {}, 'Devre no', noIn), h('label', {}, ' ', exist)),
+      grid,
+      h('p', { class: 'note' }, 'Güçler proje kabulüdür (priz için önerilen 300 W yaygın bir proje kabulüdür; şartnamenize göre değiştirin). Girilen değerler sembol türü için hatırlanır.'),
+      h('label', { class: 'check' }, route, ' Linye güzergâhını çiz (panodan en yakın komşu sırasıyla)'),
+      h('label', { class: 'check' }, ortho, ' Dik açılı güzergâh'), h('label', { class: 'check' }, label, ' Güzergâha devre etiketi yaz'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Ata')));
+  });
+  if (!res) return;
+  for (const [k, v] of res.power) symPower[k] = v;
+  saveSymPower();
+  // sembollere öznitelik
+  const ch = [];
+  for (const id of ids) {
+    const before = doc.items.get(id).e, e = structuredClone(before);
+    ensureAttdefs(doc, e.name);
+    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', res.power.get(typeKey(e).key));
+    ch.push({ id, before: structuredClone(before), after: e });
+  }
+  const key = circuitKey(res.pano, res.devre);
+  if (res.route) {
+    let start = panelLocation(doc, res.pano);
+    if (!start) {
+      try {
+        const p = await editor.ask('point', `DEVRE — ${res.pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol ${res.pano} olarak etiketlenir)`);
+        if (!p) return;
+        start = [p[0], p[1]];
+        const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
+        if (pid != null) {
+          const pb = doc.items.get(pid).e, pe = structuredClone(pb);
+          ensureAttdefs(doc, pe.name); setAttr(doc, pe, 'PANO', res.pano);
+          // pano sembolünde devre numarası gösterilmez
+          ch.push({ id: pid, before: structuredClone(pb), after: pe });
+          start = [pe.insertionPoint.x, pe.insertionPoint.y];
+        }
+      } catch { return; }
+    }
+    // aynı devrenin eski güzergâhı ve etiketi silinir
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && (e.text || '').split(/\s/)[0] === key))) ch.push({ id, before: structuredClone(e), after: null }); }
+    const all = collectCircuits(doc).circuits.get(key);
+    const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => { const e = doc.items.get(id).e; return [e.insertionPoint.x, e.insertionPoint.y]; })].map((p) => [p.join(','), p])).values()];
+    const rp = routePoints(start, pts, res.ortho);
+    if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
+    ch.push({ id: newEntityId(), before: null, after: { type: 'LWPOLYLINE', layer: LINYE_LAYER, colorIndex: 256, flag: 0, _circuit: key, vertices: rp.map(([x, y]) => ({ x, y, bulge: 0 })) } });
+    if (res.label) {
+      let bi = 1, bl = 0;
+      for (let i = 1; i < rp.length; i++) { const L = Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1]); if (L > bl) { bl = L; bi = i; } }
+      const a = rp[bi - 1], b = rp[bi];
+      let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+      const hgt = app.textHeight || editor.defaultTextHeight();
+      const pn = panelByName(res.pano), row = pn?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
+      ch.push({ id: newEntityId(), before: null, after: { type: 'TEXT', layer: LINYE_LAYER, colorIndex: 256, _circuitLabel: key, text: `${key}${row?.cable ? '  ' + row.cable : ''}`, startPoint: { x: (a[0] + b[0]) / 2 - Math.sin(ang) * hgt * -0.4, y: (a[1] + b[1]) / 2 + Math.cos(ang) * hgt * 0.4 }, endPoint: { x: (a[0] + b[0]) / 2 - Math.sin(ang) * hgt * -0.4, y: (a[1] + b[1]) / 2 + Math.cos(ang) * hgt * 0.4 }, textHeight: hgt, rotation: ang, xScale: 1, halign: 1, valign: 0 } });
+    }
+    toast(`Linye ${key}: ${fmt(polyLength(rp) * unitToMeter(doc.units), 1)} m güzergâh`);
+  }
+  doc.commit(`Devre ataması ${key}`, ch);
+  // pano cetveline aktar
+  const pn = panelByName(res.pano);
+  if (pn) {
+    const r = syncPanel(pn, doc, unitToMeter(doc.units), { extraPct: +pn.routeExtra || 0, vertical: +pn.vertical || 0 });
+    savePanel();
+    toast(`${key}: ${ids.length} sembol atandı${r.added.length ? ` — cetvele ${r.added.join(', ')} nolu devre eklendi` : ''}${r.changes.length ? ` — ${r.changes.join('; ')}` : ''}`);
+  }
+  renderLayers();
+};
+
 function boqDialog() {
   const b = projectBoq(panelProject.list, doc);
   const dlg = $('#dlg');
@@ -1317,6 +1425,7 @@ function panelDialog() {
       h('label', {}, 'Pano adı', nameIn), h('label', {}, 'Eşzamanlılık ks', num(pn, 'ks', 60, '0.05')), h('label', {}, 'U (3F) V', num(pn, 'U', 60)), h('label', {}, 'U (1F) V', num(pn, 'U1', 60)),
       h('label', {}, "x' Ω/km", num(pn, 'x', 60, '0.01')), h('label', {}, '%e sınırı', num(pn, 'limit', 55, '0.1')),
       h('label', {}, 'Güzergâh payı %', num(pn, 'routeExtra', 50)),
+      h('label', { title: 'Çizimden alınan linye boylarına her devre için eklenecek düşey iniş/çıkış payı (m). Proje kabulüdür.' }, 'Düşey pay m', num(pn, 'vertical', 50)),
       h('label', { title: Object.entries(METHODS).map(([k, v]) => v).join('\n') }, 'Döşeme', selc(pn, 'method', Object.keys(METHODS), 52)), h('label', {}, 'Ortam °C', num(pn, 'ambient', 50)),
       h('label', { title: 'Aynı güzergâhta yan yana / demet halindeki devre sayısı (IEC 60364-5-52 Tablo B.52.17)' }, 'Gruplama', num(pn, 'group', 44, '1')), h('label', {}, 'Düzen', selc(pn, 'groupMode', ['bunch', 'layer'], 70)),
       h('label', { title: 'Pano baralarındaki en büyük üç faz kısa devre akımı (Hesap → Trafo kısa devre akımı veya dağıtım şirketi verisi)' }, 'Ik3 kA', num(pn, 'Ik3', 50, '0.1')),
@@ -1333,6 +1442,12 @@ function panelDialog() {
       h('button', { class: 'btn', type: 'button', onclick: async () => { if (await confirmDialog('Projeyi sıfırla', 'Tüm panolar silinip örnek pano yüklensin mi?', 'Evet')) { setPanelProject({ list: [newPanel()], cur: 0 }); panelDialog(); } } }, 'Sıfırla'),
       h('span', { style: 'flex:1' }),
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+      h('button', { class: 'btn', type: 'button', title: 'DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır', onclick: () => {
+        const r = syncPanel(pn, doc, unitToMeter(doc.units), { extraPct: +pn.routeExtra || 0, vertical: +pn.vertical || 0 });
+        const un = collectCircuits(doc).unassigned.length;
+        rows(); refresh();
+        toast(`${r.added.length ? `Eklenen devre: ${r.added.join(', ')}. ` : ''}${r.changes.length ? r.changes.join('; ') : 'Değişiklik yok'}${un ? ` — ${un} yük sembolü henüz bir devreye atanmamış (DEVRE komutu)` : ''}`);
+      } }, 'Çizimden güncelle'),
       h('button', { class: 'btn', type: 'button', title: 'Kablo boyları, şalt malzemesi ve sembol adetleri', onclick: () => { resolve(null); close(); setTimeout(boqDialog, 0); } }, 'Metraj'),
       h('button', { class: 'btn', type: 'button', title: 'Projedeki tüm panoların besleme ağacı', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'riser'; editor.run('panelplace'); } }, 'Kolon şeması'),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'sld'; editor.run('panelplace'); } }, 'Tek hat + cetveli çizime yerleştir'));
