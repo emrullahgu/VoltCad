@@ -1,6 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
-import { trimEntity, extendEntity, offsetEntity, filletLines, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
+import { trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from './symbols.js';
 import { transformEntity } from './document.js';
 import { findBoundary } from './boundary.js';
@@ -46,6 +46,15 @@ export const COMMANDS = {
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
+  EL: 'ellipse', ELLIPSE: 'ellipse', ELIPS: 'ellipse',
+  SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
+  POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
+  CHA: 'chamfer', CHAMFER: 'chamfer', PAH: 'chamfer',
+  DRA: 'dimrad', DIMRADIUS: 'dimrad', DDI: 'dimdia', DIMDIAMETER: 'dimdia', DAN: 'dimang', DIMANGULAR: 'dimang',
+  D: 'dimstyle', DIMSTYLE: 'dimstyle', OLCUSTILI: 'dimstyle',
+  TB: 'table', TABLE: 'table', TABLO: 'table',
+  XA: 'xattach', XATTACH: 'xattach', XREF: 'xattach', XR: 'xattach',
+  ALIASEDIT: 'aliasedit', PGP: 'aliasedit',
   BR: 'break', BREAK: 'break', KOPAR: 'break',
   J: 'join', JOIN: 'join', BIRLESTIR: 'join',
   OVERKILL: 'overkill', OK: 'overkill', TEMIZLE: 'overkill',
@@ -218,6 +227,19 @@ export class Editor {
     if (!this.snap && this.gridSnap) {
       const step = this.gridStep();
       x = Math.round(x / step) * step; y = Math.round(y / step) * step;
+    }
+    this.polarHit = null;
+    if (!this.snap && !this.ortho && this.polar) {
+      const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
+      if (base) {
+        const dx = x - base[0], dy = y - base[1], L = Math.hypot(dx, dy);
+        if (L > 0) {
+          const inc = (this.polarInc || 15) * Math.PI / 180;
+          const a = Math.atan2(dy, dx), an = Math.round(a / inc) * inc;
+          const perpPx = Math.abs(Math.sin(a - an)) * L * this.r.view.s;
+          if (perpPx < 9) { const d = Math.cos(a - an) * L; x = base[0] + d * Math.cos(an); y = base[1] + d * Math.sin(an); this.polarHit = { base, a: an, d }; }
+        }
+      }
     }
     if (!this.snap && this.ortho) {
       const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
@@ -418,7 +440,10 @@ export class Editor {
 
   // ---------------- Komutlar ----------------
   run(cmdRaw) {
-    const name = COMMANDS[cmdRaw.toUpperCase()] || cmdRaw;
+    let up = String(cmdRaw).toUpperCase();
+    const al = this.app.aliases?.[up];
+    if (al) { up = al.toUpperCase(); cmdRaw = al; }
+    const name = COMMANDS[up] || cmdRaw;
     const app = this.app;
     this.cancel(true);
     if (app.inLayout && !['zoomext', 'dist', 'plot', 'pan', 'cancel', 'image', 'panel', 'light'].includes(name)) {
@@ -479,6 +504,10 @@ export class Editor {
       case 'plot': app.plotDialog?.(); return;
       case 'panel': app.panelDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
+      case 'dimstyle': app.dimStyleDialog?.(); return;
+      case 'table': app.tableDialog?.(); return;
+      case 'xattach': app.xattach?.(); return;
+      case 'aliasedit': app.aliasDialog?.(); return;
       case 'join': {
         const ids = [...this.sel].filter((id) => ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(this.doc.items.get(id)?.e.type));
         if (ids.length < 2) { app.message('Birleştirmek için en az iki çizgi/yay/polyline seçin', true); return; }
@@ -638,6 +667,13 @@ export class Editor {
     return { layer: L, colorIndex: this.currentColor, lineType: '', isVisible: true };
   }
 
+  /** Geçerli ölçü stili (DIMSTYLE) — yeni ölçülere uygulanır */
+  dimProps() {
+    const s = this.app.dimStyle || {};
+    const h = s.txt || this.app.dimTextHeight || this.defaultTextHeight();
+    return { _dimTxt: h, _dimAsz: s.asz || h, _prec: s.prec ?? (this.doc.units === 4 ? 0 : 2), _aprec: s.aprec ?? 0, _dsep: s.dsep || ',', _tick: !!s.tick, _lfac: s.lfac || 1, _suffix: s.suffix || '', styleName: 'VOLTCAD' };
+  }
+
   defaultTextHeight() {
     if (this.app.textHeight) return this.app.textHeight;
     return +(16 / this.r.view.s).toPrecision(2);
@@ -693,6 +729,28 @@ export class Editor {
       else if (this.snap.k === 'quad') { ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath(); }
       else { ctx.rect(x - 6, y - 6, 12, 12); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); }
       ctx.stroke();
+    }
+    // polar izleme ışını
+    if (this.polarHit && this.cursorScreen) {
+      const { base, a, d } = this.polarHit;
+      const [bx, by] = r.toScreen(base[0], base[1]);
+      const far = r.toScreen(base[0] + Math.cos(a) * 1e7, base[1] + Math.sin(a) * 1e7);
+      ctx.save(); ctx.strokeStyle = 'rgba(0,230,118,.7)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(far[0], far[1]); ctx.stroke(); ctx.restore();
+      label(ctx, r, this.cursor, `Polar: ${fmt(d)} < ${fmt(deg(a), 1)}°`);
+    }
+    // dinamik giriş (DYN): istem ve yazılan değer imlecin yanında
+    if (this.dyn && this.cursorScreen && this.tool && this.tool.name !== 'pan') {
+      const [cx, cy] = this.cursorScreen;
+      const p = (this.tool.prompt || '').replace(/^[^—]*—\s*/, '');
+      const typed = this.app.cmdText?.() || '';
+      ctx.save(); ctx.font = '12px system-ui, sans-serif';
+      const l1 = p.length > 60 ? p.slice(0, 58) + '…' : p, l2 = typed ? `› ${typed}` : '';
+      const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 14;
+      ctx.fillStyle = 'rgba(28,32,40,.92)'; ctx.strokeStyle = '#2c5596';
+      ctx.fillRect(cx + 18, cy - 44, w, l2 ? 36 : 20); ctx.strokeRect(cx + 18.5, cy - 43.5, w, l2 ? 36 : 20);
+      ctx.fillStyle = '#e6e9ef'; ctx.fillText(l1, cx + 25, cy - 30);
+      if (l2) { ctx.fillStyle = '#ffd27a'; ctx.fillText(l2, cx + 25, cy - 13); }
+      ctx.restore();
     }
     // artı imleci
     if (this.cursorScreen && (this.tool && this.tool.name !== 'pan')) {
@@ -1264,6 +1322,12 @@ const TOOLS = {
     },
   }),
 
+  tableplace: (ed) => ({
+    prompt: 'TABLO — Sol üst köşe',
+    onPoint(p) { ed.app.placeTable?.(p); ed.finishTool(); },
+    preview(ctx, r, c) { const T = ed.app.pendingTable; if (!T) return; const W = T.grid[0].length * T.w * 0.8, H = T.grid.length * T.h * 2; linePath(ctx, r, [c, [c[0] + W, c[1]], [c[0] + W, c[1] - H], [c[0], c[1] - H], c]); },
+  }),
+
   panelplace: (ed) => ({
     prompt: 'TEK HAT ŞEMASI — Sol üst köşeyi seçin',
     onPoint(p) { ed.app.placePanel?.(p); ed.finishTool(); },
@@ -1375,6 +1439,139 @@ const TOOLS = {
     return t;
   },
 
+  ellipse: (ed) => {
+    const t = {
+      prompt: 'ELİPS — Merkez noktası', pts: [],
+      base: () => t.pts[0],
+      make(c) {
+        const [o, a] = t.pts;
+        const mx = a[0] - o[0], my = a[1] - o[1], L = Math.hypot(mx, my);
+        let r2 = typeof c === 'number' ? c : Math.abs(((c[0] - o[0]) * -my + (c[1] - o[1]) * mx) / (L || 1));
+        if (!(L > 0) || !(r2 > 0)) return null;
+        let major = { x: mx, y: my, z: 0 }, ratio = r2 / L;
+        if (ratio > 1) { major = { x: (-my / L) * r2, y: (mx / L) * r2, z: 0 }; ratio = L / r2; }
+        return { type: 'ELLIPSE', ...ed.newEntityProps(), center: { x: o[0], y: o[1], z: 0 }, majorAxisEndPoint: major, axisRatio: ratio, startAngle: 0, endAngle: Math.PI * 2, extrusionDirection: { x: 0, y: 0, z: 1 } };
+      },
+      onPoint(p) {
+        t.pts.push(p);
+        if (t.pts.length === 1) ed.setPrompt('ELİPS — Birinci eksen ucu');
+        else if (t.pts.length === 2) ed.setPrompt('ELİPS — Diğer yarı eksen uzunluğu (nokta veya değer)');
+        else { const el = t.make(p); if (el) ed.doc.addEntities('Elips', [el]); ed.finishTool(); }
+      },
+      onValue(s) { const v = +s.replace(',', '.'); if (t.pts.length === 2 && v > 0) { const el = t.make(v); if (el) ed.doc.addEntities('Elips', [el]); ed.finishTool(); return true; } return false; },
+      preview(ctx, r, c) { if (t.pts.length === 1) linePath(ctx, r, [t.pts[0], c]); if (t.pts.length === 2) { const el = t.make(c); if (el) previewEntity(ctx, r, ed, el); } },
+    };
+    return t;
+  },
+
+  spline: (ed) => {
+    const t = {
+      prompt: 'SPLINE — İlk uydurma noktası', pts: [],
+      base: () => t.pts.at(-1),
+      make(closed, extra) { const fp = [...t.pts, ...(extra ? [extra] : [])]; return { type: 'SPLINE', ...ed.newEntityProps(), flag: 8 | (closed ? 1 : 0), degree: 3, knots: [], controlPoints: [], fitPoints: fp.map(([x, y]) => ({ x, y, z: 0 })), numberOfFitPoints: fp.length }; },
+      onPoint(p) { t.pts.push(p); ed.setPrompt('SPLINE — Sonraki nokta [K=Kapat] (Enter: bitir)'); },
+      onValue(s) { if (/^[KkCc]$/.test(s) && t.pts.length > 2) { ed.doc.addEntities('Spline', [t.make(true)]); ed.finishTool(); return true; } return false; },
+      finish() { if (t.pts.length >= 2) ed.doc.addEntities('Spline', [t.make(false)]); ed.finishTool(); },
+      preview(ctx, r, c) { if (t.pts.length) previewEntity(ctx, r, ed, t.make(false, c)); },
+    };
+    return t;
+  },
+
+  polygon: (ed) => {
+    const t = {
+      prompt: `ÇOKGEN — Kenar sayısı <${ed.app.polySides || 6}> (Enter: varsayılan)`, n: null, c: null, mode: 'I',
+      base: () => t.c,
+      make(p) {
+        const R0 = typeof p === 'number' ? p : Math.hypot(p[0] - t.c[0], p[1] - t.c[1]);
+        const a0 = typeof p === 'number' ? Math.PI / 2 : Math.atan2(p[1] - t.c[1], p[0] - t.c[0]) + (t.mode === 'C' ? Math.PI / t.n : 0);
+        const R = t.mode === 'C' ? R0 / Math.cos(Math.PI / t.n) : R0;
+        const v = []; for (let i = 0; i < t.n; i++) { const a = a0 + (i * 2 * Math.PI) / t.n; v.push({ x: t.c[0] + R * Math.cos(a), y: t.c[1] + R * Math.sin(a), bulge: 0 }); }
+        return { type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, constantWidth: 0, vertices: v };
+      },
+      onValue(s) {
+        if (t.n == null) { const k = Math.round(+s); if (k >= 3 && k <= 1024) { t.n = k; ed.app.polySides = k; ed.setPrompt('ÇOKGEN — Merkez noktası'); return true; } return false; }
+        if (t.c && /^[IiCcDd]$/.test(s)) { t.mode = /^[Cc]$/.test(s) ? 'C' : 'I'; ed.setPrompt(`ÇOKGEN — ${t.mode === 'I' ? 'Çembere içten' : 'Çembere dıştan'} yarıçap (nokta/değer)`); return true; }
+        const v = +s.replace(',', '.'); if (t.c && v > 0) { ed.doc.addEntities('Çokgen', [t.make(v)]); ed.finishTool(); return true; }
+        return false;
+      },
+      finish() { if (t.n == null) { t.n = ed.app.polySides || 6; ed.setPrompt('ÇOKGEN — Merkez noktası'); return; } ed.finishTool(); },
+      onPoint(p) {
+        if (t.n == null) { t.n = ed.app.polySides || 6; }
+        if (!t.c) { t.c = p; ed.setPrompt('ÇOKGEN — Yarıçap [I=içten (varsayılan), C=dıştan]'); return; }
+        ed.doc.addEntities('Çokgen', [t.make(p)]); ed.finishTool();
+      },
+      preview(ctx, r, c) { if (t.c && t.n) previewEntity(ctx, r, ed, t.make(c)); },
+    };
+    return t;
+  },
+
+  chamfer: (ed) => {
+    const d = () => ed.app.chamferD || [0, 0];
+    const t = {
+      prompt: `PAH — 1. çizgiyi seçin [U=mesafeler, şu an ${fmt(d()[0])} / ${fmt(d()[1])}]`, first: null,
+      onValue(s) {
+        const m = s.match(/^[Uu]\s*([\d.,]+)?(?:[\/;x*]\s*([\d.,]+))?$/);
+        if (!m) return false;
+        if (!m[1]) { ed.setPrompt('PAH — Mesafeleri girin: U<d1>[/<d2>] (örn. U5 veya U5/3)'); return true; }
+        const a = +m[1].replace(',', '.'), b = m[2] ? +m[2].replace(',', '.') : a;
+        ed.app.chamferD = [a, b];
+        ed.setPrompt(`PAH (${fmt(a)} / ${fmt(b)}) — 1. çizgiyi seçin`);
+        return true;
+      },
+      onPoint(p) {
+        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
+        if (id == null) { ed.app.message('Çizgi (LINE) seçin'); return; }
+        if (!t.first) { t.first = { id, p }; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); ed.setPrompt('PAH — 2. çizgiyi seçin'); return; }
+        if (id === t.first.id) return;
+        const e1 = ed.doc.items.get(t.first.id).e, e2 = ed.doc.items.get(id).e;
+        const [d1, d2] = d();
+        const res = chamferLines(e1, t.first.p, e2, p, d1, d2);
+        if (!res) { ed.app.message('Çizgiler paralel veya mesafe çizgiden uzun', true); t.first = null; return; }
+        const ch = [{ id: t.first.id, before: structuredClone(e1), after: res.lines[0] }, { id, before: structuredClone(e2), after: res.lines[1] }];
+        if (res.bevel) ch.push({ id: newId(), before: null, after: res.bevel });
+        ed.doc.commit(`Pah ${fmt(d1)}/${fmt(d2)}`, ch);
+        ed.sel.clear(); ed.selectionChanged(); ed.finishTool();
+      },
+    };
+    return t;
+  },
+
+  dimrad: (ed) => radDimTool(ed, 'rad'),
+  dimdia: (ed) => radDimTool(ed, 'dia'),
+
+  dimang: (ed) => {
+    const t = {
+      prompt: 'AÇISAL ÖLÇÜ — 1. çizgiyi seçin', l1: null, l2: null,
+      make(loc) {
+        const seg = (o) => { const e = o.e; return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]]; };
+        const [a1, b1] = seg(t.l1), [a2, b2] = seg(t.l2);
+        const d1 = [b1[0] - a1[0], b1[1] - a1[1]], d2 = [b2[0] - a2[0], b2[1] - a2[1]];
+        const den = d1[0] * d2[1] - d1[1] * d2[0];
+        if (Math.abs(den) < 1e-12) return null;
+        const u = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / den;
+        const X = [a1[0] + d1[0] * u, a1[1] + d1[1] * u];
+        // kollar: tıklanan noktaların bulunduğu taraf
+        const arm = (a, b, click) => { const fa = Math.hypot(a[0] - X[0], a[1] - X[1]), fb = Math.hypot(b[0] - X[0], b[1] - X[1]); const far = fb >= fa ? b : a; const dir = [far[0] - X[0], far[1] - X[1]]; const s = (click[0] - X[0]) * dir[0] + (click[1] - X[1]) * dir[1] >= 0 ? 1 : -1; const L = Math.max(fa, fb) || 1; return { x: X[0] + (dir[0] / (Math.hypot(...dir) || 1)) * L * s, y: X[1] + (dir[1] / (Math.hypot(...dir) || 1)) * L * s }; };
+        const p1 = arm(a1, b1, t.l1.p), p2 = arm(a2, b2, t.l2.p);
+        return { type: 'DIMENSION', _native: true, _kind: 'ang', ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: { x: X[0], y: X[1], z: 0 }, firstPoint: { ...p1, z: 0 }, arcPoint: { ...p2, z: 0 }, textPoint: { x: loc[0], y: loc[1], z: 0 } };
+      },
+      onPoint(p) {
+        if (!t.l1 || !t.l2) {
+          const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
+          if (id == null) { ed.app.message('Çizgi (LINE) seçin'); return; }
+          const o = { id, e: ed.doc.items.get(id).e, p };
+          if (!t.l1) { t.l1 = o; ed.setPrompt('AÇISAL ÖLÇÜ — 2. çizgiyi seçin'); return; }
+          t.l2 = o; ed.setPrompt('AÇISAL ÖLÇÜ — Ölçü yayının konumu');
+          return;
+        }
+        const d = t.make(p); if (d) ed.doc.addEntities('Açısal ölçü', [d]); else ed.app.message('Çizgiler paralel', true);
+        ed.finishTool();
+      },
+      preview(ctx, r, c) { if (t.l1 && t.l2) { const d = t.make(c); if (d) previewEntity(ctx, r, ed, d); } },
+    };
+    return t;
+  },
+
   dimlin: (ed) => dimTool(ed, false),
   dimal: (ed) => dimTool(ed, true),
 
@@ -1463,6 +1660,29 @@ function stretchEntity(e, [x0, y0, x1, y1], dx, dy) {
   }
 }
 
+function radDimTool(ed, kind) {
+  const nm = kind === 'rad' ? 'YARIÇAP' : 'ÇAP';
+  const t = {
+    prompt: `${nm} ÖLÇÜSÜ — Daire veya yay seçin`, src: null,
+    make(p) {
+      const e = t.src;
+      const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+      const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
+      return { type: 'DIMENSION', _native: true, _kind: kind, ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c, arcPoint: { x: p[0], y: p[1], z: 0 }, radius: e.radius };
+    },
+    onPoint(p) {
+      if (!t.src) {
+        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'CIRCLE' || it.e.type === 'ARC');
+        if (id == null) { ed.app.message('Daire veya yay seçin'); return; }
+        t.src = ed.doc.items.get(id).e; ed.setPrompt(`${nm} ÖLÇÜSÜ — Ölçü çizgisi / yazı konumu`); return;
+      }
+      ed.doc.addEntities(`${nm.toLowerCase()} ölçüsü`, [t.make(p)]); ed.finishTool();
+    },
+    preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
+  };
+  return t;
+}
+
 function circum(a, b, c) {
   const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
   if (Math.abs(d) < 1e-12) return null;
@@ -1490,7 +1710,7 @@ function dimTool(ed, aligned) {
       return {
         type: 'DIMENSION', _native: true, ...ed.newEntityProps(), dimensionType: aligned ? 1 : 0, rotationAngle: rot,
         subDefinitionPoint1: { x: p1[0], y: p1[1], z: 0 }, subDefinitionPoint2: { x: p2[0], y: p2[1], z: 0 }, definitionPoint: { x: c[0], y: c[1], z: 0 },
-        text: '', _dimTxt: h, _dimAsz: h, _prec: ed.doc.units === 4 ? 0 : 2, _dsep: ',', styleName: 'VOLTCAD',
+        text: '', ...ed.dimProps(),
       };
     },
     onPoint(p) {
@@ -1520,7 +1740,7 @@ function symbolTool(ed, name) {
       return { type: 'INSERT', layer, colorIndex: ed.currentColor === 256 ? 256 : ed.currentColor, name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     },
     onValue(s) {
-      const m = s.match(/^[Aa]\s*(-?[\d.,]+)$/) || s.match(/^(-?[\d.,]+)$/);
+      const m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/) || s.match(/^(-?\d+(?:\.\d+)?)$/);
       if (m) { rot = (+m[1].replace(',', '.') * Math.PI) / 180; ed.setPrompt(`SEMBOL: ${label0} — Yerleştirme noktası [A=açı, şu an ${fmt((rot * 180) / Math.PI, 1)}°]`); return true; }
       return false;
     },

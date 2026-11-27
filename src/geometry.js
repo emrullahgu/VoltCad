@@ -353,6 +353,7 @@ export function tess(e, ctx, out) {
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
       const blk = e._native ? null : ctx.blocks.get(e.name);
+      if (e._native && e._kind && ['rad', 'dia', 'ang'].includes(e._kind)) { dimSpecial(e, pl, fill, text); break; }
       if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
         dimNative(e, ctx, pl, fill, text);
         break;
@@ -484,8 +485,65 @@ export function dimText(e, meas) {
   let s = (meas * (e._lfac || 1)).toFixed(prec);
   if (prec > 0) s = s.replace(/\.?0+$/, '');
   s = s.replace('.', e._dsep || ',');
+  if (e._suffix) s += e._suffix;
   return raw ? raw.replace('<>', s) : s;
 }
+/** Yarıçap / çap / açısal VoltCAD ölçüleri
+ *  rad/dia: centerPoint (merkez), arcPoint (çember üzerindeki nokta), radius
+ *  ang: centerPoint (köşe), firstPoint ve arcPoint (kollar üzerindeki noktalar), textPoint (yay konumu) */
+export function dimSpecial(e, pl, fill, text) {
+  const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
+  const head = (tip, dirx, diry) => {
+    const L = Math.hypot(dirx, diry) || 1, ux = dirx / L, uy = diry / L, nx = -uy, ny = ux;
+    if (e._tick) { pl([tip.x - (ux + nx) * asz * 0.5, tip.y - (uy + ny) * asz * 0.5, tip.x + (ux + nx) * asz * 0.5, tip.y + (uy + ny) * asz * 0.5]); return; }
+    const bx = tip.x + ux * asz, by = tip.y + uy * asz, w = asz / 6;
+    fill([[tip.x, tip.y, bx + nx * w, by + ny * w, bx - nx * w, by - ny * w]]);
+  };
+  const readable = (a) => { if (a > Math.PI / 2 + 1e-9) a -= Math.PI; else if (a <= -Math.PI / 2 + 1e-9) a += Math.PI; return a; };
+  const c = e.centerPoint, p = e.arcPoint;
+  if (e._kind === 'rad' || e._kind === 'dia') {
+    const r = e.radius ?? Math.hypot(p.x - c.x, p.y - c.y);
+    const a = Math.atan2(p.y - c.y, p.x - c.x), ux = Math.cos(a), uy = Math.sin(a);
+    const tip = { x: c.x + ux * r, y: c.y + uy * r };
+    const tail = e._kind === 'dia' ? { x: c.x - ux * r, y: c.y - uy * r } : c;
+    // dışarıdaki metin konumu (tıklanan nokta çemberin dışındaysa oraya kadar uzat)
+    const far = Math.hypot(p.x - c.x, p.y - c.y) > r ? p : tip;
+    pl([tail.x, tail.y, far.x, far.y]);
+    head(tip, -ux, -uy);
+    if (e._kind === 'dia') head(tail, ux, uy);
+    const val = e._kind === 'dia' ? 2 * r : r;
+    const s = (e._kind === 'dia' ? 'Ø' : 'R') + dimText(e, val);
+    const ang = readable(a);
+    const mx = e._kind === 'dia' ? c.x : (c.x + tip.x) / 2, my = e._kind === 'dia' ? c.y : (c.y + tip.y) / 2;
+    const at = far === p ? p : { x: mx, y: my };
+    text(at.x - Math.sin(ang) * txt * 0.35, at.y + Math.cos(ang) * txt * 0.35, txt, ang, s, far === p ? (Math.cos(a) >= 0 ? 'left' : 'right') : 'center', 'bottom');
+    return;
+  }
+  // açısal
+  const q = e.firstPoint, loc = e.textPoint || p;
+  const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
+  const R = Math.hypot(loc.x - c.x, loc.y - c.y) || txt * 4;
+  let sw = a2 - a1; while (sw < 0) sw += Math.PI * 2;
+  // konum hangi açı aralığındaysa onu ölç (iç / dış açı)
+  const al = Math.atan2(loc.y - c.y, loc.x - c.x);
+  let rel = al - a1; while (rel < 0) rel += Math.PI * 2;
+  let s0 = a1, sweep = sw;
+  if (rel > sw) { s0 = a2; sweep = Math.PI * 2 - sw; }
+  const n = Math.max(8, Math.ceil(sweep / (Math.PI / 48)));
+  const pts = [];
+  for (let k = 0; k <= n; k++) { const t = s0 + (sweep * k) / n; pts.push(c.x + R * Math.cos(t), c.y + R * Math.sin(t)); }
+  pl(pts);
+  // uzatma çizgileri (kollar yay yarıçapına ulaşmıyorsa)
+  for (const [pp, aa] of [[q, a1], [p, a2]]) { const L = Math.hypot(pp.x - c.x, pp.y - c.y); if (L < R) pl([c.x + Math.cos(aa) * L, c.y + Math.sin(aa) * L, c.x + Math.cos(aa) * (R + asz * 0.5), c.y + Math.sin(aa) * (R + asz * 0.5)]); }
+  const t0 = { x: c.x + R * Math.cos(s0), y: c.y + R * Math.sin(s0) }, t1 = { x: c.x + R * Math.cos(s0 + sweep), y: c.y + R * Math.sin(s0 + sweep) };
+  head(t0, -Math.sin(s0), Math.cos(s0)); head(t1, Math.sin(s0 + sweep), -Math.cos(s0 + sweep));
+  const mid = s0 + sweep / 2;
+  const deg = (sweep * 180) / Math.PI;
+  const prec = e._aprec ?? 0;
+  const s = (e.text && e.text !== '<>' ? e.text.replace('<>', '') : '') || (deg.toFixed(prec).replace('.', e._dsep || ',') + '°');
+  text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), s, 'center', 'bottom');
+}
+
 function dimNative(e, ctx, pl, fill, text) {
   const g = dimGeometry(e);
   const { p1, p2, q1, q2, ux, uy, nx, ny, txt, asz, exo, exe } = g;

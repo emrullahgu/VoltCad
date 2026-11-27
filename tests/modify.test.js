@@ -112,3 +112,13 @@ test('JOIN: bağlanmayan nesne zincire dahil edilmez', async () => {
   assert.deepStrictEqual(r.used.sort(), [0, 2]);
   assert.equal(r.leftover, 1);
 });
+
+test('ölçü: yarıçap, çap, açısal metinleri', async () => {
+  const { tess, I } = await import('../src/geometry.js');
+  const mk = (e) => { const out = []; tess({ type: 'DIMENSION', _native: true, layer: '0', _dimTxt: 2.5, _prec: 0, _dsep: ',', text: '', ...e }, { m: I, layer: null, color: null, blocks: new Map(), depth: 0 }, out); return out.filter((p) => p.t === 'text').map((p) => p.str); };
+  assert.deepStrictEqual(mk({ _kind: 'rad', centerPoint: { x: 0, y: 0 }, arcPoint: { x: 30, y: 40 }, radius: 50 }), ['R50']);
+  assert.deepStrictEqual(mk({ _kind: 'dia', centerPoint: { x: 0, y: 0 }, arcPoint: { x: 50, y: 0 }, radius: 50 }), ['Ø100']);
+  assert.deepStrictEqual(mk({ _kind: 'ang', centerPoint: { x: 0, y: 0 }, firstPoint: { x: 10, y: 0 }, arcPoint: { x: 0, y: 10 }, textPoint: { x: 7, y: 7 } }), ['90°']);
+  assert.deepStrictEqual(mk({ _kind: 'ang', centerPoint: { x: 0, y: 0 }, firstPoint: { x: 10, y: 0 }, arcPoint: { x: 0, y: 10 }, textPoint: { x: -7, y: -7 } }), ['270°']);
+  assert.deepStrictEqual(mk({ dimensionType: 0, rotationAngle: 0, subDefinitionPoint1: { x: 0, y: 0 }, subDefinitionPoint2: { x: 1234.5, y: 0 }, definitionPoint: { x: 0, y: -10 }, _lfac: 0.001, _prec: 2, _suffix: ' m' }), ['1,23 m']);
+});

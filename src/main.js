@@ -68,6 +68,14 @@ const ICON = {
   lock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   unlock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'),
   light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
+  ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
+  spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
+  polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
+  chamfer: I('<path d="M4 4v10l6 6h10"/>'),
+  dimrad: I('<circle cx="10" cy="12" r="7"/><path d="M10 12l6-5"/><path d="M16 7l-3 .3 1.4 2z" fill="currentColor"/>'),
+  dimang: I('<path d="M4 20 20 20M4 20 15 6"/><path d="M12 20a8 8 0 0 0-2.6-6"/>'),
+  table: I('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>'),
+  xref: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   panel: I('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/>'),
   arc: I('<path d="M4 18A10 10 0 0 1 20 10"/><circle cx="4" cy="18" r="1.3"/><circle cx="20" cy="10" r="1.3"/>'),
   scale: I('<rect x="3" y="11" width="10" height="10"/><path d="M9 3h12v12M21 3l-9 9"/>'),
@@ -85,6 +93,14 @@ const ICON = {
   areapick: I('<path d="M3 3h18v18H3z"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 5v3M12 16v3M5 12h3M16 12h3"/>'),
   hatch: I('<rect x="3" y="3" width="18" height="18"/><path d="M3 11 11 3M3 19 19 3M11 21 21 11"/>'),
   light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
+  ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
+  spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
+  polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
+  chamfer: I('<path d="M4 4v10l6 6h10"/>'),
+  dimrad: I('<circle cx="10" cy="12" r="7"/><path d="M10 12l6-5"/><path d="M16 7l-3 .3 1.4 2z" fill="currentColor"/>'),
+  dimang: I('<path d="M4 20 20 20M4 20 15 6"/><path d="M12 20a8 8 0 0 0-2.6-6"/>'),
+  table: I('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>'),
+  xref: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   panel: I('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 8h16M8 8v10M12 8v10M16 8v10"/>'),
   calc: I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/>'),
 };
@@ -183,6 +199,8 @@ $('#editGroup').append(btnUndo, btnRedo);
 const toggles = {
   grid: { label: 'IZGARA', title: 'Izgara (F7)', get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; editor.gridSnap = v; renderer.request(); } },
   osnap: { label: 'OSNAP', title: 'Nesne yakalama (F3)', get: () => editor.osnap, set: (v) => { editor.osnap = v; } },
+  polar: { label: 'POLAR', title: 'Polar izleme (F10) — artım: sağ tık', get: () => !!editor.polar, set: (v) => { editor.polar = v; if (v) editor.ortho = false; } },
+  dyn: { label: 'DYN', title: 'Dinamik giriş (F12)', get: () => !!editor.dyn, set: (v) => { editor.dyn = v; } },
   ortho: { label: 'ORTHO', title: 'Dik mod (F8)', get: () => editor.ortho, set: (v) => { editor.ortho = v; } },
   lwt: { label: 'LWT', title: 'Çizgi kalınlıklarını göster', get: () => renderer.showLw, set: (v) => { renderer.showLw = v; renderer.request(); } },
   bg: { label: 'AÇIK ZEMİN', title: 'Beyaz arka plan', get: () => !renderer.darkBg, set: (v) => { renderer.darkBg = !v; document.body.classList.toggle('light', v); renderer.request(); savePrefs(); } },
@@ -191,6 +209,15 @@ for (const [k, t] of Object.entries(toggles)) {
   const b = h('button', { class: 'tbtn toggle', title: t.title, 'data-toggle': k, onclick: () => { t.set(!t.get()); refreshToggles(); savePrefs(); } }, t.label);
   $('#toggleGroup').append(b);
 }
+document.addEventListener('contextmenu', (e) => {
+  const b = e.target.closest?.('[data-toggle="polar"]');
+  if (!b) return;
+  e.preventDefault();
+  const list = [5, 10, 15, 22.5, 30, 45, 90];
+  const cur = editor.polarInc || 15;
+  editor.polarInc = list[(list.indexOf(cur) + 1) % list.length];
+  toast(`Polar artım açısı: ${editor.polarInc}°`); savePrefs();
+});
 function refreshToggles() { document.querySelectorAll('[data-toggle]').forEach((b) => b.classList.toggle('on', toggles[b.dataset.toggle].get())); }
 const panelBtn = h('button', { class: 'tbtn', title: 'Paneli aç/kapat', html: ICON.panel, onclick: () => $('#panel').classList.toggle('open') });
 $('#toggleGroup').append(panelBtn);
@@ -202,11 +229,11 @@ else $('#downloadBtn').href = DOWNLOAD_URL;
 // ---------- Sol araç çubuğu ----------
 const TOOLBAR = [
   ['select', 'select', 'Seç (Esc)'], ['pan', 'pan', 'Kaydır — orta tuş veya Boşluk+sürükle'], ['zoomext', 'extents', 'Tümünü göster (Z)'], ['matchprop', 'matchprop', 'Özellik eşle (MA)'], '-',
-  ['line', 'line', 'Çizgi (L)'], ['pline', 'pline', 'Polyline (PL)'], ['rect', 'rect', 'Dikdörtgen (REC)'], ['circle', 'circle', 'Daire (C)'], ['arc', 'arc', 'Yay — 3 nokta (A)'], ['text', 'text', 'Yazı (T)'], '-',
-  ['dimlin', 'dimlin', 'Doğrusal ölçü (DLI)'], ['dimal', 'dimal', 'Hizalı ölçü (DAL)'], ['cloud', 'cloud', 'Revizyon bulutu (RC)', 'markup'], ['note', 'note', 'Revizyon notu / ok (N)', 'markup'], '-',
+  ['line', 'line', 'Çizgi (L)'], ['pline', 'pline', 'Polyline (PL)'], ['rect', 'rect', 'Dikdörtgen (REC)'], ['circle', 'circle', 'Daire (C)'], ['arc', 'arc', 'Yay — 3 nokta (A)'], ['ellipse', 'ellipse', 'Elips (EL)'], ['spline', 'spline', 'Spline (SPL)'], ['polygon', 'polygon', 'Çokgen (POL)'], ['text', 'text', 'Yazı (T)'], ['table', 'table', 'Tablo — Excel\'den yapıştır (TB)'], '-',
+  ['dimlin', 'dimlin', 'Doğrusal ölçü (DLI)'], ['dimal', 'dimal', 'Hizalı ölçü (DAL)'], ['dimrad', 'dimrad', 'Yarıçap / çap ölçüsü (DRA / DDI)'], ['dimang', 'dimang', 'Açısal ölçü (DAN)'], ['cloud', 'cloud', 'Revizyon bulutu (RC)', 'markup'], ['note', 'note', 'Revizyon notu / ok (N)', 'markup'], '-',
   ['move', 'move', 'Taşı (M)'], ['copy', 'copy', 'Kopyala (CO)'], ['rotate', 'rotate', 'Döndür (RO)'], ['scale', 'scale', 'Ölçekle (SC)'], ['mirror', 'mirror', 'Aynala (MI)'], ['offset', 'offset', 'Ötele / offset (O)'],
-  ['trim', 'trim', 'Kırp (TR)'], ['extend', 'extend', 'Uzat (EX)'], ['fillet', 'fillet', 'Yuvarla / köşe birleştir (F, R=yarıçap)'], ['explode', 'explode', 'Parçala (X)'], ['array', 'array', 'Dizi (AR)'], ['erase', 'erase', 'Sil (Del)'], '-',
-  ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['areapick', 'areapick', 'İç noktadan alan — oda alanı (AN)'], ['hatch', 'hatch', 'Tarama — iç nokta veya sınır seç (H)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
+  ['trim', 'trim', 'Kırp (TR)'], ['extend', 'extend', 'Uzat (EX)'], ['fillet', 'fillet', 'Yuvarla / köşe birleştir (F, R=yarıçap)'], ['chamfer', 'chamfer', 'Pah kır (CHA, U=mesafeler)'], ['explode', 'explode', 'Parçala (X)'], ['array', 'array', 'Dizi (AR)'], ['erase', 'erase', 'Sil (Del)'], '-',
+  ['xattach', 'xref', 'Dış referans bağla — DWG/DXF (XA)'], ['dist', 'dist', 'Mesafe ölç (DI)'], ['area', 'area', 'Alan / çevre (AA)'], ['areapick', 'areapick', 'İç noktadan alan — oda alanı (AN)'], ['hatch', 'hatch', 'Tarama — iç nokta veya sınır seç (H)'], ['@symbols', 'symbol', 'Elektrik sembolleri ve metraj'], ['@calc', 'calc', 'Gerilim düşümü hesabı'],
 ];
 for (const t of TOOLBAR) {
   if (t === '-') { $('#toolbar').append(h('div', { class: 'sep' })); continue; }
@@ -245,6 +272,7 @@ const CMD_DESC = {
   move: 'Taşı', copy: 'Kopyala', rotate: 'Döndür', scale: 'Ölçekle', mirror: 'Aynala', offset: 'Ötele', trim: 'Kırp', extend: 'Uzat', fillet: 'Yuvarla / köşe',
   explode: 'Parçala', array: 'Dizi', matchprop: 'Özellik eşle', erase: 'Sil', dist: 'Mesafe', area: 'Alan', areapick: 'İç noktadan alan', hatch: 'Tarama',
   block: 'Blok oluştur', insert: 'Blok ekle', plot: 'Ölçekli PDF', panel: 'Pano cetveli / tek hat', dimlin: 'Doğrusal ölçü', dimal: 'Hizalı ölçü',
+  ellipse: 'Elips', spline: 'Spline', polygon: 'Çokgen', chamfer: 'Pah kır', dimrad: 'Yarıçap ölçüsü', dimdia: 'Çap ölçüsü', dimang: 'Açısal ölçü', dimstyle: 'Ölçü stili', table: 'Tablo', xattach: 'Dış referans (XREF)', aliasedit: 'Komut takma adları',
   zoomext: 'Tümünü göster', stretch: 'Uzat-taşı', break: 'Kopar', join: 'Birleştir', overkill: 'Çift nesneleri sil', purge: 'Kullanılmayanları temizle', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
 };
 const EXTRA_CMDS = { APPLOAD: 'LISP yükle', SCRIPT: 'Betik çalıştır', PDFIMPORT: 'PDF içe aktar', LISP: 'LISP konsolu' };
@@ -310,6 +338,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { editor.enter(); return; }
   if (e.key === 'F3') { e.preventDefault(); toggles.osnap.set(!toggles.osnap.get()); refreshToggles(); toast('OSNAP ' + (editor.osnap ? 'açık' : 'kapalı')); return; }
   if (e.key === 'F7') { e.preventDefault(); toggles.grid.set(!toggles.grid.get()); refreshToggles(); return; }
+  if (e.key === 'F10') { e.preventDefault(); toggles.polar.set(!toggles.polar.get()); refreshToggles(); toast(`POLAR ${editor.polar ? 'açık' : 'kapalı'} (artım ${editor.polarInc || 15}°)`); return; }
+  if (e.key === 'F12') { e.preventDefault(); toggles.dyn.set(!toggles.dyn.get()); refreshToggles(); return; }
   if (e.key === 'F8') { e.preventDefault(); toggles.ortho.set(!toggles.ortho.get()); refreshToggles(); toast('ORTHO ' + (editor.ortho ? 'açık' : 'kapalı')); return; }
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {
@@ -829,6 +859,135 @@ async function publishLayouts() {
   } catch (err) { console.error(err); toast('PUBLISH başarısız: ' + err.message, true); } finally { busy(false); }
 }
 app.publish = publishLayouts;
+
+// ---------- DIMSTYLE ----------
+app.dimStyleDialog = () => openDlg((f, resolve, close) => {
+  const s = { txt: 0, asz: 0, prec: doc.units === 4 ? 0 : 2, aprec: 0, dsep: ',', tick: false, lfac: 1, suffix: '', ...(app.dimStyle || {}) };
+  const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(s[k] ?? ''), ...a, oninput: (e) => { s[k] = +e.target.value; } });
+  const dsep = h('select', { onchange: (e) => { s.dsep = e.target.value; } }, h('option', { value: ',', selected: s.dsep === ',' }, 'Virgül (12,5)'), h('option', { value: '.', selected: s.dsep === '.' }, 'Nokta (12.5)'));
+  const tick = h('input', { type: 'checkbox', checked: s.tick, onchange: (e) => { s.tick = e.target.checked; } });
+  const suf = h('input', { value: s.suffix, placeholder: 'örn. " mm" veya " m"', oninput: (e) => { s.suffix = e.target.value; } });
+  const save = (applyAll) => {
+    app.dimStyle = { ...s, txt: s.txt > 0 ? s.txt : 0, asz: s.asz > 0 ? s.asz : 0 };
+    savePrefs();
+    if (applyAll) {
+      const ids = [...doc.items.entries()].filter(([, it]) => it.e.type === 'DIMENSION' && it.e._native).map(([id]) => id);
+      const p = editor.dimProps();
+      doc.modifyIds('Ölçü stilini uygula', ids, (e) => Object.assign(e, p));
+      toast(`${ids.length} ölçü güncellendi`);
+    }
+    resolve(true); close();
+  };
+  f.append(h('h2', {}, 'Ölçü stili (DIMSTYLE)'),
+    h('div', { class: 'row' }, h('label', {}, 'Yazı yüksekliği (0 = otomatik)', num('txt')), h('label', {}, 'Ok boyu (0 = yazı kadar)', num('asz'))),
+    h('div', { class: 'row' }, h('label', {}, 'Ondalık hane (doğrusal)', num('prec', { step: '1', min: '0', max: '6' })), h('label', {}, 'Ondalık hane (açısal)', num('aprec', { step: '1', min: '0', max: '4' }))),
+    h('div', { class: 'row' }, h('label', {}, 'Ondalık ayırıcı', dsep), h('label', {}, 'Ölçek katsayısı (DIMLFAC)', num('lfac'))),
+    h('div', { class: 'row' }, h('label', {}, 'Sonek', suf), h('label', { class: 'chk', style: 'margin-top:18px' }, tick, 'Ok yerine eğik çizgi (mimari)')),
+    h('p', { class: 'muted' }, 'Örnek: çizim mm, ölçüler metre yazılsın → katsayı 0,001, hane 2, sonek " m".'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+      h('button', { class: 'btn', type: 'button', onclick: () => save(true) }, 'Kaydet + mevcut ölçülere uygula'), h('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, 'Kaydet')));
+});
+
+// ---------- TABLE ----------
+app.tableDialog = () => openDlg((f, resolve, close) => {
+  const rows = h('input', { type: 'number', min: '1', step: '1', value: '4' }), cols = h('input', { type: 'number', min: '1', step: '1', value: '3' });
+  const th = editor.defaultTextHeight();
+  const tH = h('input', { type: 'number', step: 'any', value: String(+(app.textHeight || th).toPrecision(3)) });
+  const cw = h('input', { type: 'number', step: 'any', value: String(+((app.textHeight || th) * 12).toPrecision(3)) });
+  const data = h('textarea', { rows: 6, placeholder: 'Excel\'den kopyalayıp yapıştırın (sekme veya ; ile ayrılmış). Boş bırakılırsa satır × sütun boş tablo.' });
+  const go = () => {
+    const txt = data.value.replace(/\r/g, '').trim();
+    let grid = txt ? txt.split('\n').map((l) => l.split(/\t|;/)) : Array.from({ length: Math.max(1, +rows.value) }, () => Array(Math.max(1, +cols.value)).fill(''));
+    const nc = Math.max(...grid.map((r) => r.length));
+    grid = grid.map((r) => [...r, ...Array(nc - r.length).fill('')]);
+    resolve(true); close();
+    app.pendingTable = { grid, h: +tH.value || th, w: +cw.value || th * 12 };
+    editor.run('tableplace');
+  };
+  f.append(h('h2', {}, 'Tablo'), h('div', { class: 'row' }, h('label', {}, 'Satır', rows), h('label', {}, 'Sütun', cols)),
+    h('div', { class: 'row' }, h('label', {}, 'Yazı yüksekliği', tH), h('label', {}, 'Sütun genişliği (en az)', cw)), data,
+    h('p', { class: 'muted' }, 'Sütun genişlikleri içeriğe göre büyütülür; ilk satır başlık kabul edilir. Tablo blok olarak eklenir (düzenlemek için X ile parçalayın).'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Yerleştir')));
+});
+app.placeTable = (p) => {
+  const T = app.pendingTable; if (!T) return;
+  const { grid, h: th } = T;
+  const nc = grid[0].length;
+  const widths = Array.from({ length: nc }, (_, j) => Math.max(T.w * 0.5, ...grid.map((r) => textWidthApprox(r[j], th) + th * 1.2)));
+  const rh = th * 2;
+  const ents = [];
+  const L = (x1, y1, x2, y2) => ents.push({ type: 'LINE', layer: '0', colorIndex: 0, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
+  const W = widths.reduce((s, v) => s + v, 0), H = rh * grid.length;
+  for (let i = 0; i <= grid.length; i++) L(0, -i * rh, W, -i * rh);
+  let x = 0; for (let j = 0; j <= nc; j++) { L(x, 0, x, -H); if (j < nc) x += widths[j]; }
+  L(0, -rh + rh * 0.06, W, -rh + rh * 0.06);
+  grid.forEach((r, i) => { let cx = 0; r.forEach((s, j) => { if (s) ents.push({ type: 'TEXT', layer: '0', colorIndex: 0, text: String(s).trim(), startPoint: { x: cx + th * 0.5, y: -i * rh - rh / 2 }, endPoint: { x: cx + th * 0.5, y: -i * rh - rh / 2 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 2 }); cx += widths[j]; }); });
+  let k = 1; while (doc.blocks.has('TABLO_' + k)) k++;
+  const name = 'TABLO_' + k;
+  doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
+  doc.addEntities('Tablo', [{ type: 'INSERT', ...editor.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }]);
+  toast(`${grid.length} × ${nc} tablo eklendi (${name})`);
+};
+function textWidthApprox(s, h) { return String(s ?? '').length * h * 0.85; }
+
+// ---------- XATTACH (dış referans) ----------
+app.xattach = async () => {
+  ensureDrawing();
+  let f;
+  if (desktop) { const r = await desktop.openFile([{ name: 'DWG / DXF', extensions: ['dwg', 'dxf'] }]); if (!r) return; f = { name: r.name, data: r.data }; }
+  else { const x = await pickFile('.dwg,.dxf'); if (!x) return; f = { name: x.name, data: await x.arrayBuffer() }; }
+  busy(true, `${f.name} referans olarak okunuyor…`);
+  try {
+    const res = await parse(f.name, f.data);
+    const db = res.db;
+    const base = f.name.replace(/\.(dwg|dxf)$/i, '').replace(/[|<>\\/":;?*=,`]/g, '_');
+    const ln = (l) => `${base}|${l || '0'}`;
+    const bn = (b) => `${base}|${b}`;
+    const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;
+    const ren = (e) => {
+      const x = structuredClone(e);
+      x.layer = x.layer === '0' ? '0' : ln(x.layer);
+      if ((x.type === 'INSERT' || x.type === 'DIMENSION') && x.name) x.name = bn(x.name);
+      if (x.attribs) x.attribs = x.attribs.map(ren);
+      return x;
+    };
+    for (const L of db.layers || []) {
+      if (L.name === '0') continue;
+      const col = L.colorIndex >= 1 && L.colorIndex <= 255 ? ACI[L.colorIndex] : '#ffffff';
+      if (!doc.layers.has(ln(L.name))) doc.addLayer(ln(L.name), col, { off: !!L.off, frozen: !!L.frozen, lt: (L.lineType || '').toUpperCase() });
+    }
+    for (const b of db.blocks || []) { if (/^\*(model|paper)_space/i.test(b.name)) continue; doc.blocks.set(bn(b.name), { name: bn(b.name), basePoint: b.basePoint, entities: (b.entities || []).map(ren) }); }
+    const ents = (db.entities || []).filter((e) => !e.isInPaperSpace && e.type !== 'VIEWPORT' && (!ms || !e.ownerBlockRecordSoftId || e.ownerBlockRecordSoftId === ms)).map(ren);
+    const name = `XREF_${base}`;
+    // tabloda tanımsız ama kullanılan katmanlar
+    const used = new Set();
+    const scan = (list) => { for (const x of list) { if (x.layer) used.add(x.layer); if (x.attribs) scan(x.attribs); } };
+    scan(ents); for (const b of db.blocks || []) if (!/^\*(model|paper)_space/i.test(b.name)) scan(doc.blocks.get(bn(b.name))?.entities || []);
+    for (const l of used) if (!doc.layers.has(l)) doc.addLayer(l, '#ffffff');
+    doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents, _xref: { file: f.name, time: Date.now() } });
+    renderLayers();
+    app.activeSymbol = name; app.blockScale = 1;
+    editor.run('symbol:' + name);
+    toast(`${f.name}: ${ents.length} nesne referans blok "${name}" olarak hazır — ekleme noktasını seçin (orijine koymak için 0,0)`);
+  } catch (err) { toast('Referans okunamadı: ' + err.message, true); } finally { busy(false); }
+};
+
+// ---------- Komut takma adları (PGP benzeri) ----------
+app.aliases = (() => { try { return JSON.parse(localStorage.getItem('voltcad.aliases') || '{}'); } catch { return {}; } })();
+app.aliasDialog = () => openDlg((f, resolve, close) => {
+  const ta = h('textarea', { rows: 12, spellcheck: false, style: 'font-family:ui-monospace,Consolas,monospace' });
+  ta.value = Object.entries(app.aliases).map(([a, c]) => `${a},*${c}`).join('\n') || '; Örnek:\n; CC,*COPY\n; KK,*TRIM\n; SY,*BLOKSAY';
+  const ok = () => {
+    const map = {};
+    for (const line of ta.value.split(/\r?\n/)) { const m = line.trim().match(/^([^;,\s]+)\s*,\s*\*?\s*([^\s;]+)/); if (m) map[m[1].toUpperCase()] = m[2].toUpperCase(); }
+    app.aliases = map;
+    try { localStorage.setItem('voltcad.aliases', JSON.stringify(map)); } catch { /* yok say */ }
+    toast(`${Object.keys(map).length} takma ad kaydedildi`);
+    resolve(true); close();
+  };
+  f.append(h('h2', {}, 'Komut takma adları (acad.pgp biçimi)'), h('p', { class: 'muted' }, 'Her satır: TAKMAAD,*KOMUT — LISP c: komutları da hedef olabilir. ; ile başlayan satırlar yorumdur.'), ta,
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Kaydet')));
+});
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
@@ -1698,6 +1857,8 @@ app.lispCommand = (name) => {
   return true;
 };
 app.focusCommand = () => $('#cmdInput').focus();
+app.cmdText = () => $('#cmdInput').value;
+$('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
 app.save = () => saveDxf(false);
 
@@ -1877,7 +2038,7 @@ async function autoloadLisp() {
 
 // ---------- Tercihler ----------
 function savePrefs() {
-  try { localStorage.setItem('voltcad.prefs', JSON.stringify({ dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho })); } catch { /* yok say */ }
+  try { localStorage.setItem('voltcad.prefs', JSON.stringify({ dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 15, dyn: !!editor.dyn, dimStyle: app.dimStyle || null })); } catch { /* yok say */ }
 }
 (function loadPrefs() {
   try {
@@ -1885,6 +2046,10 @@ function savePrefs() {
     if (p.dark === false) { renderer.darkBg = false; document.body.classList.add('light'); }
     if (p.osnap === false) editor.osnap = false;
     if (p.ortho) editor.ortho = true;
+    if (p.polar) editor.polar = true;
+    editor.polarInc = p.polarInc || 15;
+    editor.dyn = p.dyn !== false;
+    if (p.dimStyle) app.dimStyle = p.dimStyle;
   } catch { /* yok say */ }
 })();
 

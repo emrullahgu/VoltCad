@@ -500,3 +500,21 @@ export function purgeInfo(doc, keepLayers = []) {
   const blocks = [...doc.blocks.keys()].filter((n) => !usedBlocks.has(n) && !/^\*(model|paper)_space/i.test(n));
   return { layers, blocks };
 }
+
+/** Pah kır (CHAMFER): iki çizgiyi kesişimden d1 / d2 mesafede kırp, araya çizgi ekle */
+export function chamferLines(e1, c1, e2, c2, d1, d2) {
+  const base = filletLines(e1, c1, e2, c2, 0);
+  if (!base) return null;
+  const [n1, n2] = base.lines; // start = kesişim, end = korunan uç
+  const cut = (ln, d) => {
+    const sx = ln.startPoint.x, sy = ln.startPoint.y, ex = ln.endPoint.x, ey = ln.endPoint.y;
+    const L = Math.hypot(ex - sx, ey - sy);
+    if (d >= L) return null;
+    const p = { x: sx + ((ex - sx) / L) * d, y: sy + ((ey - sy) / L) * d, z: 0 };
+    return { ...ln, startPoint: p };
+  };
+  const a = cut(n1, d1), b = cut(n2, d2);
+  if (!a || !b) return null;
+  if (d1 <= 1e-12 && d2 <= 1e-12) return { lines: [n1, n2], bevel: null };
+  return { lines: [a, b], bevel: { type: 'LINE', layer: e1.layer, colorIndex: e1.colorIndex ?? 256, startPoint: { ...a.startPoint }, endPoint: { ...b.startPoint } } };
+}

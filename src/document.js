@@ -420,6 +420,7 @@ export function transformEntity(e, m) {
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
+      if (e.radius) e.radius *= sc;
       break;
     case 'XLINE': case 'RAY': {
       const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y) || 1; d.x /= L; d.y /= L; }
