@@ -570,3 +570,54 @@ export function chamferLines(e1, c1, e2, c2, d1, d2) {
   if (d1 <= 1e-12 && d2 <= 1e-12) return { lines: [n1, n2], bevel: null };
   return { lines: [a, b], bevel: { type: 'LINE', layer: e1.layer, colorIndex: e1.colorIndex ?? 256, startPoint: { ...a.startPoint }, endPoint: { ...b.startPoint } } };
 }
+
+/**
+ * Polyline'ın tüm (doğru–doğru) köşelerine yuvarlatma (mode 'fillet', a=r) veya pah (mode 'chamfer', a=d1, b=d2) uygular.
+ * Kısa kenarlar nedeniyle sığmayan köşeler atlanır. @returns {{e, done, skipped}|null}
+ */
+export function cornerPolyline(e0, mode, a, b = a) {
+  if (!(e0.type === 'LWPOLYLINE' || e0.type === 'POLYLINE2D')) return null;
+  const e = clone(e0); delete e.handle;
+  const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0 }));
+  // kapalıysa yinelenen son noktayı at
+  const closed = (e.flag & 1) === 1;
+  if (closed && v.length > 2 && Math.hypot(v[0].x - v[v.length - 1].x, v[0].y - v[v.length - 1].y) < 1e-9) v.pop();
+  const n = v.length;
+  if (n < 3 || !(a > 0)) return null;
+  const segLen = (i) => { const p = v[i], q = v[(i + 1) % n]; return Math.hypot(q.x - p.x, q.y - p.y); };
+  const plan = new Array(n).fill(null);
+  let skipped = 0;
+  for (let i = 0; i < n; i++) {
+    if (!closed && (i === 0 || i === n - 1)) continue;
+    const ip = (i - 1 + n) % n;
+    if (Math.abs(v[ip].bulge) > 1e-12 || Math.abs(v[i].bulge) > 1e-12) continue;
+    const P = v[i], A = v[ip], B = v[(i + 1) % n];
+    const ux = A.x - P.x, uy = A.y - P.y, uL = Math.hypot(ux, uy), vx = B.x - P.x, vy = B.y - P.y, vL = Math.hypot(vx, vy);
+    if (uL < 1e-12 || vL < 1e-12) continue;
+    const cosp = (ux * vx + uy * vy) / (uL * vL), phi = Math.acos(Math.max(-1, Math.min(1, cosp)));
+    if (phi < 1e-6 || Math.PI - phi < 1e-6) continue; // doğrusal köşe
+    const tin = mode === 'fillet' ? a / Math.tan(phi / 2) : a, tout = mode === 'fillet' ? tin : b;
+    const turn = Math.sign((-ux) * vy - (-uy) * vx); // gelen yön × giden yön
+    plan[i] = { tin, tout, u: [ux / uL, uy / uL], w: [vx / vL, vy / vL], bulge: mode === 'fillet' ? turn * Math.tan((Math.PI - phi) / 4) : 0 };
+  }
+  // kenar uzunluğu kontrolü
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    if (!closed && i === n - 1) break;
+    const need = (plan[i]?.tout || 0) + (plan[j]?.tin || 0);
+    if (need > segLen(i) + 1e-9) { if (plan[j]) { plan[j] = null; skipped++; } else if (plan[i]) { plan[i] = null; skipped++; } }
+  }
+  const out = [];
+  let done = 0;
+  for (let i = 0; i < n; i++) {
+    const p = plan[i], P = v[i];
+    if (!p) { out.push({ x: P.x, y: P.y, bulge: P.bulge }); continue; }
+    done++;
+    out.push({ x: P.x + p.u[0] * p.tin, y: P.y + p.u[1] * p.tin, bulge: p.bulge });
+    out.push({ x: P.x + p.w[0] * p.tout, y: P.y + p.w[1] * p.tout, bulge: 0 });
+  }
+  e.type = 'LWPOLYLINE';
+  e.vertices = out;
+  e.flag = closed ? 1 : 0;
+  return { e, done, skipped };
+}

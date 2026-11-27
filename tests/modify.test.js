@@ -131,3 +131,22 @@ test('ölçü: yay uzunluğu ve koordinat (ordinat)', async () => {
   assert.deepStrictEqual(mk({ _kind: 'ord', _axis: 'X', basePoint: { x: 100, y: 0 }, firstPoint: { x: 350.25, y: 40 }, textPoint: { x: 350, y: 90 } }), ['250,3']);
   assert.deepStrictEqual(mk({ _kind: 'ord', _axis: 'Y', basePoint: { x: 0, y: 0 }, firstPoint: { x: 10, y: -12.5 }, textPoint: { x: 60, y: -12 } }), ['-12,5']);
 });
+
+test('FILLET/CHAMFER Polyline: tüm köşeler', async () => {
+  const { cornerPolyline } = await import('../src/modify.js');
+  const rect = { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }, { x: 0, y: 50 }] };
+  const f = cornerPolyline(rect, 'fillet', 10);
+  assert.equal(f.done, 4);
+  assert.equal(f.e.vertices.length, 8);
+  // ilk köşe (0,0): (0,10) → (10,0), CCW dikdörtgende sol dönüş: bulge = tan(π/8)
+  assert.ok(Math.abs(f.e.vertices[0].x - 0) < 1e-9 && Math.abs(f.e.vertices[0].y - 10) < 1e-9);
+  assert.ok(Math.abs(f.e.vertices[0].bulge - Math.tan(Math.PI / 8)) < 1e-12);
+  assert.ok(Math.abs(f.e.vertices[1].x - 10) < 1e-9 && f.e.vertices[1].bulge === 0);
+  // R=30: kısa kenar (50) iki köşeye yetmez → bir kısmı atlanır
+  const g = cornerPolyline(rect, 'fillet', 30);
+  assert.ok(g.skipped > 0 && g.done + g.skipped === 4);
+  const c = cornerPolyline({ ...rect, flag: 0 }, 'chamfer', 5, 10);
+  assert.equal(c.done, 2); // açık polyline: uç köşeler hariç
+  assert.deepEqual([c.e.vertices[1].x, c.e.vertices[1].y], [95, 0]);
+  assert.deepEqual([c.e.vertices[2].x, c.e.vertices[2].y], [100, 10]);
+});

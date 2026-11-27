@@ -1,6 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
-import { trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
+import { trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -1295,13 +1295,24 @@ const TOOLS = {
 
   fillet: (ed) => {
     const t = {
-      prompt: `YUVARLA — 1. çizgiyi seçin [R=yarıçap, şu an ${fmt(ed.app.filletR || 0)}]`, first: null,
+      prompt: `YUVARLA — 1. çizgiyi seçin [R=yarıçap, P=polyline, şu an R=${fmt(ed.app.filletR || 0)}]`, first: null,
       onValue(s) {
+        if (/^[Pp]$/.test(s.trim())) { if (!(ed.app.filletR > 0)) { ed.app.message('Önce yarıçap girin (R<değer>)', true); return true; } t.poly = true; ed.setPrompt(`YUVARLA (R=${fmt(ed.app.filletR)}) — Polyline seçin: tüm köşeler yuvarlatılır`); return true; }
         const m = s.match(/^[Rr]\s*([\d.,]*)$/);
         if (m) { if (m[1]) { ed.app.filletR = +m[1].replace(',', '.'); ed.setPrompt(`YUVARLA (R=${fmt(ed.app.filletR)}) — 1. çizgiyi seçin`); } else ed.setPrompt('YUVARLA — Yarıçap girin: R<değer> (örn. R5)'); return true; }
         return false;
       },
       onPoint(p) {
+        if (t.poly) {
+          const pid = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D');
+          if (pid == null) { ed.app.message('Polyline seçin'); return; }
+          const before = ed.doc.items.get(pid).e;
+          const r = cornerPolyline(before, 'fillet', ed.app.filletR, ed.app.filletR);
+          if (!r || !r.done) { ed.app.message(r?.skipped ? `${r.skipped} köşe için kenarlar çok kısa` : 'Uygun köşe yok (yalnız doğru–doğru köşeler)', true); return; }
+          ed.doc.commit(`Yuvarla (polyline) R=${ed.app.filletR}`, [{ id: pid, before: structuredClone(before), after: r.e }]);
+          ed.app.message(`${r.done} köşe işlendi${r.skipped ? `, ${r.skipped} köşe kenar kısalığından atlandı` : ''}`);
+          ed.finishTool(); return;
+        }
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
         if (id == null) { ed.app.message('Çizgi (LINE) seçin'); return; }
         if (!t.first) { t.first = { id, p }; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); ed.setPrompt('YUVARLA — 2. çizgiyi seçin'); return; }
@@ -1602,8 +1613,9 @@ const TOOLS = {
   chamfer: (ed) => {
     const d = () => ed.app.chamferD || [0, 0];
     const t = {
-      prompt: `PAH — 1. çizgiyi seçin [U=mesafeler, şu an ${fmt(d()[0])} / ${fmt(d()[1])}]`, first: null,
+      prompt: `PAH — 1. çizgiyi seçin [U=mesafeler, P=polyline, şu an ${fmt(d()[0])} / ${fmt(d()[1])}]`, first: null,
       onValue(s) {
+        if (/^[Pp]$/.test(s.trim())) { if (!(d()[0] > 0)) { ed.app.message('Önce mesafe girin (U<d1>/<d2>)', true); return true; } t.poly = true; ed.setPrompt(`PAH (${fmt(d()[0])} / ${fmt(d()[1])}) — Polyline seçin: tüm köşelere pah`); return true; }
         const m = s.match(/^[Uu]\s*([\d.,]+)?(?:[\/;x*]\s*([\d.,]+))?$/);
         if (!m) return false;
         if (!m[1]) { ed.setPrompt('PAH — Mesafeleri girin: U<d1>[/<d2>] (örn. U5 veya U5/3)'); return true; }
@@ -1613,6 +1625,16 @@ const TOOLS = {
         return true;
       },
       onPoint(p) {
+        if (t.poly) {
+          const pid = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D');
+          if (pid == null) { ed.app.message('Polyline seçin'); return; }
+          const before = ed.doc.items.get(pid).e;
+          const r = cornerPolyline(before, 'chamfer', d()[0], d()[1]);
+          if (!r || !r.done) { ed.app.message(r?.skipped ? `${r.skipped} köşe için kenarlar çok kısa` : 'Uygun köşe yok (yalnız doğru–doğru köşeler)', true); return; }
+          ed.doc.commit(`Pah (polyline) ${fmt(d()[0])}/${fmt(d()[1])}`, [{ id: pid, before: structuredClone(before), after: r.e }]);
+          ed.app.message(`${r.done} köşe işlendi${r.skipped ? `, ${r.skipped} köşe kenar kısalığından atlandı` : ''}`);
+          ed.finishTool(); return;
+        }
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
         if (id == null) { ed.app.message('Çizgi (LINE) seçin'); return; }
         if (!t.first) { t.first = { id, p }; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); ed.setPrompt('PAH — 2. çizgiyi seçin'); return; }
