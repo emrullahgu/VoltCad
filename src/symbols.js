@@ -1,0 +1,95 @@
+// Elektrik tesisat sembolleri (plan ve tek hat şeması için genel gösterimler).
+// Semboller 1 birimlik kutuya göre tanımlanır; ekleme ölçeği = sembol boyu (çizim birimi).
+// Renk ByBlock (0), katman 0: eklendiği katmanın/rengin özelliklerini alır.
+
+const P = { layer: '0', colorIndex: 0 };
+const line = (x1, y1, x2, y2) => ({ type: 'LINE', ...P, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
+const circle = (x, y, r) => ({ type: 'CIRCLE', ...P, center: { x, y, z: 0 }, radius: r, extrusionDirection: { x: 0, y: 0, z: 1 } });
+const arc = (x, y, r, a0, a1) => ({ type: 'ARC', ...P, center: { x, y, z: 0 }, radius: r, startAngle: a0, endAngle: a1, extrusionDirection: { x: 0, y: 0, z: 1 } });
+const poly = (pts, closed = true) => ({ type: 'LWPOLYLINE', ...P, flag: closed ? 1 : 0, constantWidth: 0, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
+const rect = (x0, y0, x1, y1) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+const solid = (pts) => ({ type: 'SOLID', ...P, corner1: { x: pts[0][0], y: pts[0][1] }, corner2: { x: pts[1][0], y: pts[1][1] }, corner3: { x: pts[3]?.[0] ?? pts[2][0], y: pts[3]?.[1] ?? pts[2][1] }, corner4: { x: pts[2][0], y: pts[2][1] }, extrusionDirection: { x: 0, y: 0, z: 1 } });
+const text = (s, x = 0, y = 0, h = 0.3) => ({ type: 'TEXT', ...P, text: s, startPoint: { x, y }, endPoint: { x, y }, textHeight: h, rotation: 0, xScale: 1, halign: 1, valign: 2, styleName: 'Standard' });
+const sw = (dir = 1) => [line(0.09 * dir, 0.09, 0.42 * dir, 0.42), line(0.42 * dir, 0.42, 0.42 * dir - 0.12, 0.42 + 0.12)];
+const PI = Math.PI;
+
+/** kategori -> önerilen katman */
+export const SYMBOL_LAYERS = { priz: 'E-PRIZ', anahtar: 'E-AYDINLATMA', aydinlatma: 'E-AYDINLATMA', pano: 'E-PANO', zayif: 'E-ZAYIF-AKIM', tek_hat: 'E-TEK-HAT', topraklama: 'E-TOPRAKLAMA' };
+
+export const SYMBOLS = [
+  { name: 'VC_PRIZ_TOPRAKLI', label: 'Topraklı priz', cat: 'priz', ents: [arc(0, 0, 0.4, 0, PI), line(-0.4, 0, 0.4, 0), line(0, 0, 0, -0.35), line(-0.28, 0.4, 0.28, 0.4)] },
+  { name: 'VC_PRIZ_CIFT', label: 'Çift topraklı priz', cat: 'priz', ents: [arc(0, 0, 0.4, 0, PI), line(-0.4, 0, 0.4, 0), line(0, 0, 0, -0.35), line(-0.28, 0.4, 0.28, 0.4), text('2', 0, 0.17, 0.22)] },
+  { name: 'VC_PRIZ_ETANJ', label: 'Etanj priz (IP44)', cat: 'priz', ents: [arc(0, 0, 0.4, 0, PI), line(-0.4, 0, 0.4, 0), line(0, 0, 0, -0.35), line(-0.28, 0.4, 0.28, 0.4), solid([[-0.4, 0], [0.4, 0], [0, 0.4]])] },
+  { name: 'VC_PRIZ_TRIFAZE', label: 'Trifaze priz', cat: 'priz', ents: [arc(0, 0, 0.4, 0, PI), line(-0.4, 0, 0.4, 0), line(0, 0, 0, -0.35), line(-0.15, 0.1, -0.15, 0.32), line(0, 0.1, 0, 0.36), line(0.15, 0.1, 0.15, 0.32)] },
+  { name: 'VC_ANAHTAR', label: 'Adi anahtar', cat: 'anahtar', ents: [circle(0, 0, 0.12), ...sw()] },
+  { name: 'VC_ANAHTAR_KOMUTATOR', label: 'Komütatör', cat: 'anahtar', ents: [circle(0, 0, 0.12), ...sw(), line(0.09, 0.09, 0.42, 0.42), line(0.3, 0.3, 0.18, 0.42)] },
+  { name: 'VC_ANAHTAR_VAVIEN', label: 'Vavien', cat: 'anahtar', ents: [circle(0, 0, 0.12), ...sw(), line(-0.09, -0.09, -0.42, -0.42), line(-0.42, -0.42, -0.3, -0.54)] },
+  { name: 'VC_BUTON', label: 'Buton / otomatik', cat: 'anahtar', ents: [circle(0, 0, 0.2), circle(0, 0, 0.08)] },
+  { name: 'VC_ARMATUR_PANEL', label: 'LED panel armatür', cat: 'aydinlatma', ents: [rect(-0.4, -0.4, 0.4, 0.4), line(-0.4, -0.4, 0.4, 0.4), line(-0.4, 0.4, 0.4, -0.4)] },
+  { name: 'VC_ARMATUR_LINEER', label: 'Lineer / floresan', cat: 'aydinlatma', ents: [rect(-0.5, -0.1, 0.5, 0.1), line(-0.5, 0, 0.5, 0), line(-0.5, -0.18, -0.5, 0.18), line(0.5, -0.18, 0.5, 0.18)] },
+  { name: 'VC_SPOT', label: 'Spot / tavan armatürü', cat: 'aydinlatma', ents: [circle(0, 0, 0.25), line(-0.18, -0.18, 0.18, 0.18), line(-0.18, 0.18, 0.18, -0.18)] },
+  { name: 'VC_APLIK', label: 'Aplik', cat: 'aydinlatma', ents: [arc(0, 0, 0.3, 0, PI), line(-0.3, 0, 0.3, 0), line(-0.21, 0.21, 0.21, 0.21)] },
+  { name: 'VC_ACIL_AYD', label: 'Acil aydınlatma', cat: 'aydinlatma', ents: [rect(-0.4, -0.2, 0.4, 0.2), solid([[-0.4, -0.2], [-0.15, -0.2], [-0.15, 0.2], [-0.4, 0.2]]), text('ACİL', 0.12, 0, 0.16)] },
+  { name: 'VC_PROJEKTOR', label: 'Projektör', cat: 'aydinlatma', ents: [circle(0, 0, 0.25), line(0.25, 0, 0.5, 0.15), line(0.25, 0, 0.5, -0.15), line(0.5, 0.15, 0.5, -0.15)] },
+  { name: 'VC_TALI_PANO', label: 'Tali pano', cat: 'pano', ents: [rect(-0.5, -0.25, 0.5, 0.25), solid([[-0.5, -0.25], [0.5, -0.25], [-0.5, 0.25]])] },
+  { name: 'VC_ANA_PANO', label: 'Ana dağıtım panosu', cat: 'pano', ents: [rect(-0.5, -0.25, 0.5, 0.25), solid([[-0.5, -0.25], [0.5, -0.25], [0.5, 0.25], [-0.5, 0.25]])] },
+  { name: 'VC_KOMPANZASYON', label: 'Kompanzasyon panosu', cat: 'pano', ents: [rect(-0.5, -0.25, 0.5, 0.25), line(-0.1, -0.15, -0.1, 0.15), line(0.1, -0.15, 0.1, 0.15), line(-0.35, 0, -0.1, 0), line(0.1, 0, 0.35, 0)] },
+  { name: 'VC_SAYAC', label: 'Sayaç', cat: 'pano', ents: [rect(-0.3, -0.3, 0.3, 0.3), text('kWh', 0, 0, 0.16)] },
+  { name: 'VC_BUAT', label: 'Buat / ek kutusu', cat: 'pano', ents: [circle(0, 0, 0.15)] },
+  { name: 'VC_DATA', label: 'Data prizi (RJ45)', cat: 'zayif', ents: [poly([[-0.3, -0.25], [0.3, -0.25], [0, 0.3]]), text('D', 0, -0.04, 0.2)] },
+  { name: 'VC_TV', label: 'TV prizi', cat: 'zayif', ents: [circle(0, 0, 0.3), text('TV', 0, 0, 0.2)] },
+  { name: 'VC_TEL', label: 'Telefon prizi', cat: 'zayif', ents: [rect(-0.3, -0.3, 0.3, 0.3), text('T', 0, 0, 0.25)] },
+  { name: 'VC_DUMAN', label: 'Duman dedektörü', cat: 'zayif', ents: [circle(0, 0, 0.3), text('S', 0, 0, 0.26)] },
+  { name: 'VC_ISI', label: 'Isı dedektörü', cat: 'zayif', ents: [circle(0, 0, 0.3), text('H', 0, 0, 0.26)] },
+  { name: 'VC_KAMERA', label: 'Kamera', cat: 'zayif', ents: [rect(-0.35, -0.15, 0.2, 0.15), poly([[0.2, -0.05], [0.4, -0.15], [0.4, 0.15], [0.2, 0.05]])] },
+  { name: 'VC_TOPRAKLAMA', label: 'Topraklama', cat: 'topraklama', ents: [line(0, 0.4, 0, 0), line(-0.3, 0, 0.3, 0), line(-0.2, -0.12, 0.2, -0.12), line(-0.1, -0.24, 0.1, -0.24)] },
+  { name: 'VC_TOPRAKLAMA_ELEKTROT', label: 'Topraklama elektrodu', cat: 'topraklama', ents: [circle(0, 0, 0.25), line(-0.18, -0.18, 0.18, 0.18), line(-0.18, 0.18, 0.18, -0.18), line(0, 0.25, 0, 0.45)] },
+  { name: 'VC_MOTOR', label: 'Motor', cat: 'tek_hat', ents: [circle(0, 0, 0.4), text('M', 0, 0.05, 0.3), text('3~', 0, -0.22, 0.14)] },
+  { name: 'VC_TRAFO', label: 'Transformatör', cat: 'tek_hat', ents: [circle(0, 0.18, 0.3), circle(0, -0.18, 0.3), line(0, 0.48, 0, 0.7), line(0, -0.48, 0, -0.7)] },
+  { name: 'VC_MCB', label: 'Anahtarlı otomatik sigorta', cat: 'tek_hat', ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, 0.18, -0.2), line(0, -0.2, 0, -0.5), line(-0.07, 0.13, 0.07, 0.27), line(-0.07, 0.27, 0.07, 0.13)] },
+  { name: 'VC_KAK', label: 'Kaçak akım rölesi', cat: 'tek_hat', ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, 0.18, -0.2), line(0, -0.2, 0, -0.5), circle(0.25, 0, 0.1), line(0.09, 0, 0.15, 0)] },
+  { name: 'VC_SIGORTA', label: 'Eriyen sigorta', cat: 'tek_hat', ents: [rect(-0.1, -0.3, 0.1, 0.3), line(0, 0.5, 0, -0.5)] },
+  { name: 'VC_KONTAKTOR', label: 'Kontaktör', cat: 'tek_hat', ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, 0.18, -0.2), line(0, -0.2, 0, -0.5), arc(0, 0.2, 0.06, PI, 2 * PI)] },
+  { name: 'VC_AKIM_TRAFO', label: 'Akım trafosu', cat: 'tek_hat', ents: [line(0, 0.5, 0, -0.5), circle(0, 0, 0.18), circle(0, 0, 0.26)] },
+  { name: 'VC_KONDANSATOR', label: 'Kondansatör', cat: 'tek_hat', ents: [line(0, 0.5, 0, 0.06), line(-0.25, 0.06, 0.25, 0.06), line(-0.25, -0.06, 0.25, -0.06), line(0, -0.06, 0, -0.5)] },
+  { name: 'VC_PARAFUDR', label: 'Parafudr (SPD)', cat: 'tek_hat', ents: [rect(-0.12, -0.3, 0.12, 0.3), line(0, 0.5, 0, 0.3), line(0, -0.3, 0, -0.5), poly([[0, 0.2], [-0.06, 0], [0.06, 0], [0, -0.2]], false)] },
+];
+
+export function ensureSymbolBlock(doc, name) {
+  if (doc.blocks.has(name)) return doc.blocks.get(name);
+  const s = SYMBOLS.find((x) => x.name === name);
+  if (!s) return null;
+  const blk = { name, basePoint: { x: 0, y: 0, z: 0 }, entities: structuredClone(s.ents) };
+  doc.blocks.set(name, blk);
+  return blk;
+}
+
+/** Sembol önizlemesi için küçük SVG */
+export function symbolSvg(sym, tess, size = 44) {
+  const prims = [];
+  for (const e of sym.ents) tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: new Map(), depth: 1 }, prims);
+  const parts = [];
+  for (const p of prims) {
+    if (p.t === 'pl') { const d = []; for (let i = 0; i < p.pts.length; i += 2) d.push(`${i ? 'L' : 'M'}${p.pts[i].toFixed(3)} ${(-p.pts[i + 1]).toFixed(3)}`); parts.push(`<path d="${d.join('')}${p.closed ? 'Z' : ''}" fill="none" stroke="currentColor" stroke-width="0.045"/>`); }
+    else if (p.t === 'fill') { for (const r of p.rings) { const d = []; for (let i = 0; i < r.length; i += 2) d.push(`${i ? 'L' : 'M'}${r[i].toFixed(3)} ${(-r[i + 1]).toFixed(3)}`); parts.push(`<path d="${d.join('')}Z" fill="currentColor"/>`); } }
+    else if (p.t === 'text') parts.push(`<text x="${p.x.toFixed(3)}" y="${(-p.y).toFixed(3)}" font-size="${p.h.toFixed(3)}" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-family="Arial">${p.str.replace(/[<>&]/g, '')}</text>`);
+  }
+  return `<svg viewBox="-0.65 -0.75 1.3 1.5" width="${size}" height="${size}">${parts.join('')}</svg>`;
+}
+
+/** Çizimdeki blok ekleme sayıları (metraj) */
+export function countBlocks(doc, onlyIds = null) {
+  const m = new Map();
+  const ids = onlyIds || doc.order;
+  for (const id of ids) {
+    const it = doc.items.get(id);
+    if (!it || it.e.type !== 'INSERT') continue;
+    const n = it.e.name;
+    if (n.startsWith('*')) continue;
+    const cnt = Math.max(1, it.e.columnCount || 1) * Math.max(1, it.e.rowCount || 1);
+    const r = m.get(n) || { name: n, count: 0, layers: new Set() };
+    r.count += cnt; r.layers.add(it.e.layer);
+    m.set(n, r);
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'tr'));
+}

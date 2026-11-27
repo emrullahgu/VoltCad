@@ -1,8 +1,47 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
 
 let nextId = 1;
+
+// Yaygın çizgi tipleri (dosyada tanım yoksa) — çizim birimi cinsinden
+export const DEFAULT_LTYPES = {
+  DASHED: [12.7, -6.35], HIDDEN: [6.35, -3.175], CENTER: [31.75, -6.35, 6.35, -6.35], DASHDOT: [12.7, -6.35, 0, -6.35],
+  PHANTOM: [31.75, -6.35, 6.35, -6.35, 6.35, -6.35], DOT: [0, -6.35], DIVIDE: [12.7, -6.35, 0, -6.35, 0, -6.35], BORDER: [12.7, -6.35, 12.7, -6.35, 0, -6.35],
+};
+
+/** Basit uzamsal ızgara: fare altı sorguları (seçim, yakalama) için O(1)'e yakın erişim */
+export class SpatialGrid {
+  constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); }
+  _range(b) {
+    const s = this.size;
+    return [Math.floor(b[0] / s), Math.floor(b[1] / s), Math.floor(b[2] / s), Math.floor(b[3] / s)];
+  }
+  add(it) {
+    if (!it.bbox) return;
+    const [i0, j0, i1, j1] = this._range(it.bbox);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1)) { this.big.add(it.id); it.cells = 'big'; return; }
+    const keys = [];
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const k = i * 1e7 + j;
+      let c = this.cells.get(k); if (!c) { c = new Set(); this.cells.set(k, c); }
+      c.add(it.id); keys.push(k);
+    }
+    it.cells = keys;
+  }
+  remove(it) {
+    if (it.cells === 'big') this.big.delete(it.id);
+    else if (it.cells) for (const k of it.cells) this.cells.get(k)?.delete(it.id);
+    it.cells = null;
+  }
+  query(x0, y0, x1, y1, items) {
+    const out = new Set(this.big);
+    const [i0, j0, i1, j1] = this._range([x0, y0, x1, y1]);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 20000) return new Set(items.keys());
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = this.cells.get(i * 1e7 + j); if (c) for (const id of c) out.add(id); }
+    return out;
+  }
+}
 const clone = (o) => (o == null ? o : structuredClone(o));
 
 export class CadDocument {
@@ -16,7 +55,12 @@ export class CadDocument {
     this.redoStack = [];
     this.dirty = false;
     this.units = 4; // mm
+    this.ltscale = 1;
+    this.ltypes = new Map(); // AD -> {name, pattern:[...], total}
+    this.header = {};
     this.listeners = new Set();
+    this.grid = new SpatialGrid(1000);
+    for (const [n, p] of Object.entries(DEFAULT_LTYPES)) this.ltypes.set(n, { name: n, pattern: p, total: p.reduce((s, v) => s + Math.abs(v), 0) });
     this.addLayer('0', '#ffffff');
   }
 
@@ -33,18 +77,28 @@ export class CadDocument {
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
     this.undoStack = []; this.redoStack = []; this.dirty = false;
     this.units = db.header?.INSUNITS ?? 4;
+    this.header = db.header || {};
+    this.ltscale = db.header?.LTSCALE > 0 ? db.header.LTSCALE : 1;
+    for (const lt of db.ltypes || []) {
+      const pat = (lt.pattern || []).map((p) => p.elementLength).filter((v) => typeof v === 'number');
+      if (pat.length) this.ltypes.set(String(lt.name).toUpperCase(), { name: lt.name, pattern: pat, total: pat.reduce((s, v) => s + Math.abs(v), 0) });
+    }
     for (const l of db.layers || []) {
       let color = l.colorIndex >= 1 && l.colorIndex <= 255 ? ACI[l.colorIndex] : '#ffffff';
       if (l.color != null && l.color >= 0 && !(l.colorIndex >= 1 && l.colorIndex <= 255)) color = rgbIntToHex(l.color);
-      this.layers.set(l.name, { name: l.name, color, off: !!l.off || l.colorIndex < 0, frozen: !!l.frozen, locked: !!l.locked });
+      this.layers.set(l.name, { name: l.name, color, off: !!l.off || l.colorIndex < 0, frozen: !!l.frozen, locked: !!l.locked,
+        lt: (l.lineType || '').toUpperCase(), lw: lwValue(l.lineweight) });
     }
     this.addLayer('0', '#ffffff');
     for (const b of db.blocks || []) this.blocks.set(b.name, b);
+    // Izgara hücre boyu: kaba sınırlardan
+    this.grid = new SpatialGrid(1000);
     for (const e of db.entities || []) {
       if (e.isInPaperSpace) continue;
       if (e.type === 'VIEWPORT') continue;
       this._insert(e);
     }
+    this.reindex();
     this.emit('load');
   }
 
@@ -55,16 +109,29 @@ export class CadDocument {
     const it = { id, e };
     this._build(it);
     this.items.set(id, it);
+    this.grid.add(it);
     if (index < 0 || index > this.order.length) this.order.push(id); else this.order.splice(index, 0, id);
     return it;
   }
 
+  reindex() {
+    const ext = this.extents(false);
+    const size = ext ? Math.max(ext[2] - ext[0], ext[3] - ext[1]) / 128 : 1000;
+    this.grid = new SpatialGrid(size > 0 && isFinite(size) ? size : 1000);
+    for (const it of this.items.values()) this.grid.add(it);
+  }
+
+  /** Dikdörtgenle kesişen varlıklar (uzamsal ızgara üzerinden) */
+  query(x0, y0, x1, y1) { return this.grid.query(x0, y0, x1, y1, this.items); }
+
   _build(it) {
+    if (this.grid && it.cells) this.grid.remove(it);
     const prims = [];
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0 }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
+    if (this.grid && this.items.has(it.id)) this.grid.add(it);
   }
 
   rebuildAll() { for (const it of this.items.values()) this._build(it); this.emit('change'); }
@@ -127,6 +194,8 @@ export class CadDocument {
       if (data == null) {
         const idx = this.order.indexOf(c.id);
         if (side === 'before') c.index = idx;
+        const old = this.items.get(c.id);
+        if (old) this.grid.remove(old);
         this.items.delete(c.id);
         if (idx >= 0) this.order.splice(idx, 1);
       } else if (this.items.has(c.id)) {
@@ -193,7 +262,7 @@ export class CadDocument {
   }
 }
 
-// ---------- Varlık dönüşümü (taşı / döndür / kopyala) ----------
+// ---------- Varlık dönüşümü (taşı / döndür / ölçekle / aynala) ----------
 const POINT_KEYS = ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4',
   'definitionPoint', 'textPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'centerPoint', 'arcPoint', 'leaderEndPoint',
   'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation'];
@@ -202,51 +271,126 @@ const VEC_KEYS = ['majorAxisEndPoint', 'direction', 'unitDirection', 'uPixel', '
 function tp(p, m) { if (p && typeof p.x === 'number') { const [x, y] = apply(m, p.x, p.y); p.x = x; p.y = y; } }
 function tv(v, m) { if (v && typeof v.x === 'number') { const x = m[0] * v.x + m[2] * v.y, y = m[1] * v.x + m[3] * v.y; v.x = x; v.y = y; } }
 
-/** m yalnızca öteleme + dönme içermelidir (rijit dönüşüm) */
+/** OCS z=-1 (aynalı) 2B varlıkları WCS (z=+1) karşılığına çevirir */
+export function normalizeOcs(e) {
+  const z = e.extrusionDirection;
+  if (!z || !(z.z < -0.5)) return;
+  if (e.type === 'CIRCLE') { e.center.x = -e.center.x; }
+  else if (e.type === 'ARC') { e.center.x = -e.center.x; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
+  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); } }
+  else return;
+  e.extrusionDirection = { x: 0, y: 0, z: 1 };
+}
+
+/** Okunabilir yazı açısı (AutoCAD MIRRTEXT=0 davranışı) */
+function readableAngle(refl, rot) {
+  const a = refl, b = refl + Math.PI;
+  const d = (x) => Math.abs(Math.atan2(Math.sin(x - rot), Math.cos(x - rot)));
+  return d(a) <= d(b) ? a : b;
+}
+
+/**
+ * m: afin matris (eşit ölçek + dönme + öteleme + isteğe bağlı ayna).
+ * Eşit olmayan ölçek desteklenmez (yay/daire geometrisini bozar).
+ */
 export function transformEntity(e, m) {
-  if (['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY'].includes(e.type)) {
-    // Blok/karmaşık geometri: ek dönüşüm matrisi olarak saklanır
-    e._xf = mul(m, e._xf || I);
+  const det = m[0] * m[3] - m[1] * m[2];
+  const sc = Math.sqrt(Math.abs(det)) || 1;
+  const mir = det < 0;
+  const ang = Math.atan2(m[1], m[0]); // aynada: 2α (ayna ekseni açısının iki katı)
+  const phi = (a) => Math.atan2(m[1] * Math.cos(a) + m[3] * Math.sin(a), m[0] * Math.cos(a) + m[2] * Math.sin(a));
+  const rot = (r) => (mir ? ang - r : r + ang);
+  normalizeOcs(e);
+  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5; // INSERT/TEXT/HATCH vb. (nadir)
+  const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
+
+  if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY'].includes(e.type)
+    || (e.type === 'DIMENSION' && !e._native)) {
+    e._xf = mul(m, e._xf || I); // blok tabanlı geometri
     return;
   }
-  const ang = Math.atan2(m[1], m[0]);
-  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5;
-  const isOcs = ['CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'INSERT', 'HATCH', 'SOLID', 'TRACE'].includes(e.type);
-  // OCS ayna (z=-1) varlıklarında x ekseni ters: dönüşümü OCS'ye çevir
-  const mm = flip && isOcs ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
-  const a = flip && isOcs ? -ang : ang;
   if (e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') {
     const t = e.type === 'TEXT' ? e : (typeof e.text === 'object' ? e.text : e);
     const nonZeroEnd = t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0);
     tp(t.startPoint, m); if (nonZeroEnd) tp(t.endPoint, m);
-    t.rotation = (t.rotation || 0) + ang;
-    if (t !== e) { tp(e.alignmentPoint, m); }
+    const r0 = t.rotation || 0;
+    t.rotation = mir ? readableAngle(ang - r0, r0 + 0) : r0 + ang;
+    t.textHeight = (t.textHeight || 2.5) * sc;
+    if (t !== e) tp(e.alignmentPoint, m);
     return;
   }
   for (const k of POINT_KEYS) tp(e[k], mm);
   for (const k of VEC_KEYS) tv(e[k], mm);
-  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else tp(v, mm); }
+  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; } }
   if (e.fitPoints) for (const p of e.fitPoints) tp(p, mm);
   if (e.controlPoints) for (const p of e.controlPoints) tp(p, mm);
-  if (e.type === 'ARC') { e.startAngle += a; e.endAngle += a; }
-  if (e.type === 'INSERT') { e.rotation = (e.rotation || 0) + a; for (const at of e.attribs || []) transformEntity(at, m); }
-  if (e.type === 'MTEXT') { if (!(e.direction && (e.direction.x || e.direction.y))) e.rotation = (e.rotation || 0) + ang; }
-  if (e.type === 'HATCH') {
-    for (const bp of e.boundaryPaths || []) {
-      if (bp.vertices) for (const v of bp.vertices) tp(v, mm);
-      for (const ed of bp.edges || []) {
-        tp(ed.start, mm); tp(ed.center, mm);
-        if (ed.type === 3) tv(ed.end, mm); else tp(ed.end, mm);
-        if (ed.type === 2 || ed.type === 3) {
-          const ccw = ed.isCCW !== false;
-          ed.startAngle += ccw ? a : -a; ed.endAngle += ccw ? a : -a;
-          if (ed.type === 3) { ed.startAngle -= ccw ? a : -a; ed.endAngle -= ccw ? a : -a; } // elips açıları eksene göre parametrik
-        }
-        if (ed.controlPoints) for (const p of ed.controlPoints) tp(p, mm);
-        if (ed.fitDatum) for (const p of ed.fitDatum) tp(p, mm);
-      }
+  if (e.startTangent && e.type === 'SPLINE') tv(e.startTangent, mm);
+  if (e.endTangent && e.type === 'SPLINE') tv(e.endTangent, mm);
+  switch (e.type) {
+    case 'CIRCLE': e.radius *= sc; break;
+    case 'ARC': {
+      e.radius *= sc;
+      const s = phi(e.startAngle), en = phi(e.endAngle);
+      if (mir) { e.startAngle = en; e.endAngle = s; } else { e.startAngle = s; e.endAngle = en; }
+      break;
     }
-    for (const d of e.definitionLines || []) { tp(d.base, mm); tv(d.offset, mm); d.angle += a; }
+    case 'ELLIPSE':
+      if (mir) { const s = e.startAngle; e.startAngle = -e.endAngle; e.endAngle = -s; }
+      break;
+    case 'LWPOLYLINE': case 'POLYLINE2D':
+      if (e.constantWidth) e.constantWidth *= sc;
+      break;
+    case 'INSERT': {
+      e.xScale = (e.xScale ?? 1) * sc; e.yScale = (e.yScale ?? 1) * sc; e.zScale = (e.zScale ?? 1) * sc;
+      if (mir) { e.rotation = ang - (e.rotation || 0); e.yScale = -e.yScale; } else e.rotation = (e.rotation || 0) + ang;
+      e.columnSpacing = (e.columnSpacing || 0) * sc; e.rowSpacing = (e.rowSpacing || 0) * sc;
+      for (const at of e.attribs || []) transformEntity(at, m);
+      break;
+    }
+    case 'MTEXT': {
+      e.textHeight = (e.textHeight || 2.5) * sc; e.rectWidth = (e.rectWidth || 0) * sc;
+      const hasDir = e.direction && (e.direction.x || e.direction.y);
+      if (mir) {
+        const r0 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
+        const r1 = readableAngle(ang - r0, r0);
+        if (hasDir) { e.direction.x = Math.cos(r1); e.direction.y = Math.sin(r1); } else e.rotation = r1;
+      } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
+      break;
+    }
+    case 'DIMENSION':
+      if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
+      e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
+      break;
+    case 'XLINE': case 'RAY': {
+      const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y) || 1; d.x /= L; d.y /= L; }
+      break;
+    }
+    case 'HATCH':
+      for (const bp of e.boundaryPaths || []) {
+        if (bp.vertices) for (const v of bp.vertices) { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; }
+        for (const ed of bp.edges || []) {
+          if (ed.type === 1) { tp(ed.start, mm); tp(ed.end, mm); }
+          else if (ed.type === 2) {
+            tp(ed.center, mm); ed.radius *= sc;
+            const ccw = ed.isCCW !== false;
+            // kenar açıları: ccw değilse ters işaretli saklanır
+            const a0 = ccw ? ed.startAngle : -ed.startAngle, a1 = ccw ? ed.endAngle : -ed.endAngle;
+            const b0 = phi(a0), b1 = phi(a1);
+            const nccw = mir ? !ccw : ccw;
+            ed.startAngle = nccw ? b0 : -b0; ed.endAngle = nccw ? b1 : -b1; ed.isCCW = nccw;
+          } else if (ed.type === 3) {
+            tp(ed.center, mm); tv(ed.end, mm); ed.lengthOfMinorAxis *= sc;
+            if (mir) { ed.startAngle = -ed.startAngle; ed.endAngle = -ed.endAngle; ed.isCCW = !(ed.isCCW !== false); }
+          } else if (ed.type === 4) {
+            for (const p of ed.controlPoints || []) tp(p, mm);
+            for (const p of ed.fitDatum || []) tp(p, mm);
+          }
+        }
+      }
+      for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); }
+      if (e.patternScale) e.patternScale *= sc;
+      break;
+    default: break;
   }
 }
 

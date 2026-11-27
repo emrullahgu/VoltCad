@@ -87,6 +87,11 @@ ipcMain.handle('open-file', async () => {
   return readForRenderer(r.filePaths[0]);
 });
 
+ipcMain.handle('open-path', async (_e, p) => {
+  try { if (typeof p === 'string' && /\.(dwg|dxf)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  return null;
+});
+
 ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) => {
   let target = p;
   if (!target) {

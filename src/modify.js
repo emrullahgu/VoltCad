@@ -1,0 +1,405 @@
+// Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
+import { bulgePts, mul, translate, rotate, scale, I, tess } from './geometry.js';
+import { transformEntity, normalizeOcs } from './document.js';
+
+const TAU = Math.PI * 2;
+const clone = (o) => structuredClone(o);
+const norm = (a) => ((a % TAU) + TAU) % TAU;
+const EPS = 1e-9;
+
+// ---------- Parça (piece) gösterimi ----------
+// L: {k:'L', a:[x,y], b:[x,y]}   A: {k:'A', c:[x,y], r, a0, sw}  (a0'dan sw kadar; sw>0 CCW, sw<0 CW)
+export function piecesOf(e) {
+  const ee = clone(e);
+  normalizeOcs(ee);
+  switch (ee.type) {
+    case 'LINE': return { pieces: [{ k: 'L', a: [ee.startPoint.x, ee.startPoint.y], b: [ee.endPoint.x, ee.endPoint.y] }], closed: false };
+    case 'ARC': { let sw = ee.endAngle - ee.startAngle; while (sw <= EPS) sw += TAU; return { pieces: [{ k: 'A', c: [ee.center.x, ee.center.y], r: ee.radius, a0: ee.startAngle, sw }], closed: false }; }
+    case 'CIRCLE': return { pieces: [{ k: 'A', c: [ee.center.x, ee.center.y], r: ee.radius, a0: 0, sw: TAU }], closed: true, circle: true };
+    case 'LWPOLYLINE': case 'POLYLINE2D': {
+      const v = (ee.vertices || []).filter((x) => !(x.flag & 16));
+      const closed = (ee.flag & 1) === 1;
+      const n = v.length, segs = closed ? n : n - 1, out = [];
+      for (let i = 0; i < segs; i++) {
+        const p = v[i], q = v[(i + 1) % n], b = p.bulge || 0;
+        if (Math.abs(b) < 1e-12) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y] }); continue; }
+        const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
+        const r = ch / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2);
+        const cx = (p.x + q.x) / 2 - (h * dy) / ch, cy = (p.y + q.y) / 2 + (h * dx) / ch;
+        out.push({ k: 'A', c: [cx, cy], r: Math.abs(r), a0: Math.atan2(p.y - cy, p.x - cx), sw: th });
+      }
+      return { pieces: out, closed, poly: true };
+    }
+    default: return null;
+  }
+}
+const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
+
+/** Parçanın bir noktaya en yakın parametresi (0..1) ve mesafesi */
+function nearestOnPiece(pc, x, y) {
+  if (pc.k === 'L') {
+    const dx = pc.b[0] - pc.a[0], dy = pc.b[1] - pc.a[1], L = dx * dx + dy * dy;
+    let u = L ? ((x - pc.a[0]) * dx + (y - pc.a[1]) * dy) / L : 0; u = Math.max(0, Math.min(1, u));
+    const p = pieceAt(pc, u); return { u, d: Math.hypot(p[0] - x, p[1] - y) };
+  }
+  const ang = Math.atan2(y - pc.c[1], x - pc.c[0]);
+  let rel = pc.sw >= 0 ? norm(ang - pc.a0) : norm(pc.a0 - ang);
+  const swa = Math.abs(pc.sw);
+  let u;
+  if (rel <= swa) u = rel / swa;
+  else u = (rel - swa) < (TAU - rel) ? 1 : 0;
+  const p = pieceAt(pc, u); return { u, d: Math.hypot(p[0] - x, p[1] - y) };
+}
+
+/** Parça ile doğru parçası (segment) kesişim parametreleri; infinite: segment sonsuz doğru kabul edilir */
+function intersectPieceSeg(pc, x1, y1, x2, y2, infinite = false) {
+  const out = [];
+  if (pc.k === 'L') {
+    const [ax, ay] = pc.a, [bx, by] = pc.b;
+    const d1x = bx - ax, d1y = by - ay, d2x = x2 - x1, d2y = y2 - y1;
+    const den = d1x * d2y - d1y * d2x;
+    if (Math.abs(den) < 1e-14) return out;
+    const u = ((x1 - ax) * d2y - (y1 - ay) * d2x) / den;
+    const v = ((x1 - ax) * d1y - (y1 - ay) * d1x) / den;
+    if (u >= -1e-9 && u <= 1 + 1e-9 && (infinite || (v >= -1e-9 && v <= 1 + 1e-9))) out.push(Math.max(0, Math.min(1, u)));
+    return out;
+  }
+  const [cx, cy] = pc.c, r = pc.r;
+  const dx = x2 - x1, dy = y2 - y1, fx = x1 - cx, fy = y1 - cy;
+  const a = dx * dx + dy * dy, b = 2 * (fx * dx + fy * dy), c = fx * fx + fy * fy - r * r;
+  const disc = b * b - 4 * a * c;
+  if (a < 1e-20 || disc < 0) return out;
+  const sq = Math.sqrt(disc);
+  for (const t of [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]) {
+    if (!infinite && (t < -1e-9 || t > 1 + 1e-9)) continue;
+    const px = x1 + dx * t, py = y1 + dy * t;
+    const ang = Math.atan2(py - cy, px - cx);
+    const rel = pc.sw >= 0 ? norm(ang - pc.a0) : norm(pc.a0 - ang);
+    const swa = Math.abs(pc.sw);
+    if (rel <= swa + 1e-9) out.push(Math.min(1, rel / swa));
+    else if (swa >= TAU - 1e-9) out.push(0);
+  }
+  return out;
+}
+
+/** Hedef varlık dışındaki görünür tüm çizgi parçaları (kesici kenarlar) */
+function cuttingSegments(doc, excludeId, bbox) {
+  const segs = [];
+  const pad = bbox ? Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1]) * 0.001 : 0;
+  const ids = bbox ? doc.query(bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad) : doc.items.keys();
+  for (const id of ids) {
+    if (id === excludeId) continue;
+    const it = doc.items.get(id);
+    if (!it?.bbox || !doc.isVisible(it)) continue;
+    for (const p of it.prims) {
+      if (p.t === 'pl') {
+        const r = p.pts;
+        for (let i = 0; i + 3 < r.length; i += 2) segs.push([r[i], r[i + 1], r[i + 2], r[i + 3]]);
+        if (p.closed && r.length >= 4) segs.push([r[r.length - 2], r[r.length - 1], r[0], r[1]]);
+      } else if (p.t === 'fill' && !p.hatch) {
+        for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; segs.push([r[i], r[i + 1], r[j], r[j + 1]]); }
+      }
+    }
+  }
+  return segs;
+}
+
+/** Parametre aralığından [t0,t1] (toplam parametre: parça indeksi + u) yeni varlık üretir */
+function subEntity(e, P, t0, t1) {
+  const base = { ...clone(e) };
+  delete base.handle;
+  const pcs = [];
+  const i0 = Math.floor(t0), i1 = Math.min(P.pieces.length - 1, Math.ceil(t1) - 1);
+  for (let i = Math.max(0, i0); i <= i1; i++) {
+    const pc = P.pieces[i];
+    const ua = Math.max(0, t0 - i), ub = Math.min(1, t1 - i);
+    if (ub - ua < 1e-12) continue;
+    if (pc.k === 'L') pcs.push({ k: 'L', a: pieceAt(pc, ua), b: pieceAt(pc, ub) });
+    else pcs.push({ k: 'A', c: pc.c, r: pc.r, a0: pc.a0 + pc.sw * ua, sw: pc.sw * (ub - ua) });
+  }
+  if (!pcs.length) return null;
+  if (!P.poly) {
+    const pc = pcs[0];
+    if (pc.k === 'L') return { ...base, type: 'LINE', startPoint: { x: pc.a[0], y: pc.a[1], z: 0 }, endPoint: { x: pc.b[0], y: pc.b[1], z: 0 } };
+    const s = pc.sw >= 0 ? pc.a0 : pc.a0 + pc.sw, en = pc.sw >= 0 ? pc.a0 + pc.sw : pc.a0;
+    const out = { ...base, type: 'ARC', center: { x: pc.c[0], y: pc.c[1], z: 0 }, radius: pc.r, startAngle: norm(s), endAngle: norm(en), extrusionDirection: { x: 0, y: 0, z: 1 } };
+    delete out.thickness;
+    return out;
+  }
+  const verts = pcs.map((pc) => { const p = pieceAt(pc, 0); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
+  const last = pieceAt(pcs[pcs.length - 1], 1);
+  verts.push({ x: last[0], y: last[1], bulge: 0 });
+  return { ...base, type: 'LWPOLYLINE', flag: (base.flag || 0) & ~1, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } };
+}
+
+/**
+ * Hızlı kırp: tıklanan noktanın bulunduğu, iki kesişim arasındaki kısmı siler.
+ * @returns {{remove:boolean, add:object[]}|null}
+ */
+export function trimEntity(doc, id, x, y) {
+  const it = doc.items.get(id);
+  const P = it && piecesOf(it.e);
+  if (!P) return null;
+  const N = P.pieces.length;
+  let best = { t: 0, d: Infinity };
+  P.pieces.forEach((pc, i) => { const r = nearestOnPiece(pc, x, y); if (r.d < best.d) best = { t: i + r.u, d: r.d }; });
+  const ts = [];
+  const segs = cuttingSegments(doc, id, it.bbox);
+  P.pieces.forEach((pc, i) => { for (const s of segs) for (const u of intersectPieceSeg(pc, s[0], s[1], s[2], s[3])) ts.push(i + u); });
+  // kapalı olmayan polyline'ın kendi parçalarıyla kesişimi de kesici sayılır
+  const uniq = [...new Set(ts.map((t) => +t.toFixed(9)))].filter((t) => !P.closed ? t > 1e-7 && t < N - 1e-7 : true).sort((a, b) => a - b);
+  if (!uniq.length) return { remove: true, add: [] };
+  const tc = best.t;
+  if (P.closed) {
+    if (uniq.length < 2) return null;
+    let lo = uniq.filter((t) => t < tc).pop(), hi = uniq.find((t) => t > tc);
+    const add = [];
+    if (P.circle) {
+      if (lo === undefined) lo = uniq[uniq.length - 1] - N;
+      if (hi === undefined) hi = uniq[0] + N;
+      // kalan yay: hi -> lo + N
+      const pc = P.pieces[0];
+      const a0 = pc.a0 + TAU * hi, a1 = pc.a0 + TAU * (lo + 1);
+      add.push({ ...clone(it.e), type: 'ARC', startAngle: norm(a0), endAngle: norm(a1), handle: undefined });
+      return { remove: true, add };
+    }
+    // kapalı polyline: kalan kısım hi..(lo+N) — tek açık polyline
+    if (lo === undefined) lo = uniq[uniq.length - 1] - N;
+    if (hi === undefined) hi = uniq[0] + N;
+    let t0 = hi, t1 = lo + N;
+    if (t0 >= N) { t0 -= N; t1 -= N; }
+    const r = subEntity(it.e, { ...P, pieces: [...P.pieces, ...P.pieces] }, t0, t1);
+    if (r) add.push(r);
+    return { remove: true, add };
+  }
+  const lo = uniq.filter((t) => t < tc - 1e-9).pop() ?? 0;
+  const hi = uniq.find((t) => t > tc + 1e-9) ?? N;
+  const add = [];
+  if (lo > 1e-9) { const r = subEntity(it.e, P, 0, lo); if (r) add.push(r); }
+  if (hi < N - 1e-9) { const r = subEntity(it.e, P, hi, N); if (r) add.push(r); }
+  return { remove: true, add };
+}
+
+/** Uzat: tıklanan uca en yakın sınıra kadar (LINE, ARC, açık LWPOLYLINE uç parçası) */
+export function extendEntity(doc, id, x, y) {
+  const it = doc.items.get(id);
+  if (!it) return null;
+  const e = clone(it.e);
+  normalizeOcs(e);
+  const segs = cuttingSegments(doc, id, null);
+  const far = 1e12;
+  if (e.type === 'LINE' || ((e.type === 'LWPOLYLINE') && !(e.flag & 1) && e.vertices?.length >= 2)) {
+    let A, B, setB;
+    if (e.type === 'LINE') {
+      const s = e.startPoint, en = e.endPoint;
+      const atEnd = Math.hypot(x - en.x, y - en.y) <= Math.hypot(x - s.x, y - s.y);
+      A = atEnd ? s : en; B = atEnd ? en : s;
+      setB = (p) => { B.x = p[0]; B.y = p[1]; };
+    } else {
+      const v = e.vertices, n = v.length;
+      const atEnd = Math.hypot(x - v[n - 1].x, y - v[n - 1].y) <= Math.hypot(x - v[0].x, y - v[0].y);
+      if (atEnd && Math.abs(v[n - 2].bulge || 0) > 1e-12) return null;
+      if (!atEnd && Math.abs(v[0].bulge || 0) > 1e-12) return null;
+      A = atEnd ? v[n - 2] : v[1]; B = atEnd ? v[n - 1] : v[0];
+      setB = (p) => { B.x = p[0]; B.y = p[1]; };
+    }
+    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+    if (L < 1e-12) return null;
+    const ray = { k: 'L', a: [B.x, B.y], b: [B.x + (dx / L) * far, B.y + (dy / L) * far] };
+    let bestU = Infinity;
+    for (const s of segs) for (const u of intersectPieceSeg(ray, s[0], s[1], s[2], s[3])) if (u * far > 1e-7 * L && u < bestU) bestU = u;
+    if (!isFinite(bestU)) return null;
+    setB(pieceAt(ray, bestU));
+    return e;
+  }
+  if (e.type === 'ARC') {
+    const c = [e.center.x, e.center.y];
+    const ps = [c[0] + e.radius * Math.cos(e.startAngle), c[1] + e.radius * Math.sin(e.startAngle)];
+    const pe = [c[0] + e.radius * Math.cos(e.endAngle), c[1] + e.radius * Math.sin(e.endAngle)];
+    const atEnd = Math.hypot(x - pe[0], y - pe[1]) <= Math.hypot(x - ps[0], y - ps[1]);
+    let sw = e.endAngle - e.startAngle; while (sw <= EPS) sw += TAU;
+    const rest = TAU - sw;
+    const pc = atEnd ? { k: 'A', c, r: e.radius, a0: e.endAngle, sw: rest } : { k: 'A', c, r: e.radius, a0: e.startAngle, sw: -rest };
+    let bestU = Infinity;
+    for (const s of segs) for (const u of intersectPieceSeg(pc, s[0], s[1], s[2], s[3])) if (u > 1e-9 && u < bestU) bestU = u;
+    if (!isFinite(bestU)) return null;
+    if (atEnd) e.endAngle = norm(e.endAngle + rest * bestU); else e.startAngle = norm(e.startAngle - rest * bestU);
+    return e;
+  }
+  return null;
+}
+
+/** Öteleme (OFFSET): d mesafesinde, (sx,sy) tarafına */
+export function offsetEntity(e0, d, sx, sy) {
+  const e = clone(e0);
+  delete e.handle;
+  normalizeOcs(e);
+  if (e.type === 'LINE') {
+    const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y, L = Math.hypot(dx, dy) || 1;
+    let nx = -dy / L, ny = dx / L;
+    if ((sx - e.startPoint.x) * nx + (sy - e.startPoint.y) * ny < 0) { nx = -nx; ny = -ny; }
+    e.startPoint = { x: e.startPoint.x + nx * d, y: e.startPoint.y + ny * d, z: 0 };
+    e.endPoint = { x: e.endPoint.x + nx * d, y: e.endPoint.y + ny * d, z: 0 };
+    return e;
+  }
+  if (e.type === 'CIRCLE' || e.type === 'ARC') {
+    const out = Math.hypot(sx - e.center.x, sy - e.center.y) > e.radius;
+    const r = e.radius + (out ? d : -d);
+    if (r <= 1e-9) return null;
+    e.radius = r;
+    return e;
+  }
+  if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
+    const P = piecesOf(e);
+    if (!P || !P.pieces.length) return null;
+    // tarafı en yakın parçaya göre belirle
+    let bi = 0, bd = Infinity, bu = 0;
+    P.pieces.forEach((pc, i) => { const r = nearestOnPiece(pc, sx, sy); if (r.d < bd) { bd = r.d; bi = i; bu = r.u; } });
+    const leftN = (pc, u) => {
+      if (pc.k === 'L') { const dx = pc.b[0] - pc.a[0], dy = pc.b[1] - pc.a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; }
+      const a = pc.a0 + pc.sw * u; const rx = Math.cos(a), ry = Math.sin(a); // radyal
+      return pc.sw >= 0 ? [-rx, -ry] : [rx, ry]; // CCW yayda sol taraf merkeze doğru
+    };
+    const p0 = pieceAt(P.pieces[bi], bu), n0 = leftN(P.pieces[bi], bu);
+    const side = (sx - p0[0]) * n0[0] + (sy - p0[1]) * n0[1] >= 0 ? 1 : -1;
+    const off = P.pieces.map((pc) => {
+      if (pc.k === 'L') { const n = leftN(pc, 0); return { k: 'L', a: [pc.a[0] + n[0] * d * side, pc.a[1] + n[1] * d * side], b: [pc.b[0] + n[0] * d * side, pc.b[1] + n[1] * d * side] }; }
+      const dr = (pc.sw >= 0 ? -1 : 1) * d * side;
+      return { k: 'A', c: pc.c, r: pc.r + dr, a0: pc.a0, sw: pc.sw };
+    });
+    if (off.some((pc) => pc.k === 'A' && pc.r <= 1e-9)) return null;
+    const n = off.length, verts = [];
+    const lineX = (p, q) => {
+      const d1x = p.b[0] - p.a[0], d1y = p.b[1] - p.a[1], d2x = q.b[0] - q.a[0], d2y = q.b[1] - q.a[1];
+      const den = d1x * d2y - d1y * d2x;
+      if (Math.abs(den) < 1e-12) return null;
+      const u = ((q.a[0] - p.a[0]) * d2y - (q.a[1] - p.a[1]) * d2x) / den;
+      return [p.a[0] + d1x * u, p.a[1] + d1y * u];
+    };
+    for (let i = 0; i < n; i++) {
+      const cur = off[i];
+      let start = pieceAt(cur, 0);
+      const prevIdx = i - 1 >= 0 ? i - 1 : P.closed ? n - 1 : -1;
+      if (prevIdx >= 0 && cur.k === 'L' && off[prevIdx].k === 'L') { const x = lineX(off[prevIdx], cur); if (x) start = x; }
+      verts.push({ x: start[0], y: start[1], bulge: cur.k === 'A' ? Math.tan(cur.sw / 4) : 0 });
+    }
+    if (!P.closed) { const l = pieceAt(off[n - 1], 1); verts.push({ x: l[0], y: l[1], bulge: 0 }); }
+    else if (off[n - 1].k === 'L' && off[0].k === 'L') { /* ilk köşe zaten kesişimle hesaplandı */ }
+    // açık polyline: köşelerdeki ardışık doğru kesişimleri sonraki parçanın başlangıcını düzeltti; önceki parçanın bitişi aynı nokta
+    e.vertices = verts;
+    e.type = 'LWPOLYLINE';
+    e.flag = P.closed ? 1 : 0;
+    return e;
+  }
+  return null;
+}
+
+/** İki çizgiyi yarıçapla yuvarlat (r=0: köşe birleştir). click noktaları korunacak tarafları belirler. */
+export function filletLines(e1, c1, e2, c2, r) {
+  const L = (e) => [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
+  const [a1, b1] = L(e1), [a2, b2] = L(e2);
+  const d1 = [b1[0] - a1[0], b1[1] - a1[1]], d2 = [b2[0] - a2[0], b2[1] - a2[1]];
+  const den = d1[0] * d2[1] - d1[1] * d2[0];
+  if (Math.abs(den) < 1e-12) return null; // paralel
+  const u = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / den;
+  const X = [a1[0] + d1[0] * u, a1[1] + d1[1] * u];
+  const par = (a, d, p) => ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]);
+  // her çizgide tıklanan tarafa doğru birim yön (X'ten)
+  const side = (a, b, d, c) => {
+    const tx = par(a, d, X), tc = par(a, d, c);
+    const sgn = tc >= tx ? 1 : -1;
+    const keep = sgn > 0 ? (par(a, d, b) >= par(a, d, a) ? b : a) : (par(a, d, a) <= par(a, d, b) ? a : b);
+    const len = Math.hypot(d[0], d[1]);
+    return { dir: [(d[0] / len) * sgn, (d[1] / len) * sgn], keep };
+  };
+  const s1 = side(a1, b1, d1, c1), s2 = side(a2, b2, d2, c2);
+  const n1 = clone(e1), n2 = clone(e2);
+  delete n1.handle; delete n2.handle;
+  if (r <= 1e-12) {
+    n1.startPoint = { x: X[0], y: X[1], z: 0 }; n1.endPoint = { x: s1.keep[0], y: s1.keep[1], z: 0 };
+    n2.startPoint = { x: X[0], y: X[1], z: 0 }; n2.endPoint = { x: s2.keep[0], y: s2.keep[1], z: 0 };
+    return { lines: [n1, n2], arc: null };
+  }
+  const cosT = s1.dir[0] * s2.dir[0] + s1.dir[1] * s2.dir[1];
+  const theta = Math.acos(Math.max(-1, Math.min(1, cosT)));
+  if (theta < 1e-6 || Math.PI - theta < 1e-6) return null;
+  const t = r / Math.tan(theta / 2);
+  const T1 = [X[0] + s1.dir[0] * t, X[1] + s1.dir[1] * t], T2 = [X[0] + s2.dir[0] * t, X[1] + s2.dir[1] * t];
+  const bis = [s1.dir[0] + s2.dir[0], s1.dir[1] + s2.dir[1]], bl = Math.hypot(bis[0], bis[1]);
+  const dc = r / Math.sin(theta / 2);
+  const C = [X[0] + (bis[0] / bl) * dc, X[1] + (bis[1] / bl) * dc];
+  n1.startPoint = { x: T1[0], y: T1[1], z: 0 }; n1.endPoint = { x: s1.keep[0], y: s1.keep[1], z: 0 };
+  n2.startPoint = { x: T2[0], y: T2[1], z: 0 }; n2.endPoint = { x: s2.keep[0], y: s2.keep[1], z: 0 };
+  let g0 = Math.atan2(T1[1] - C[1], T1[0] - C[0]), g1 = Math.atan2(T2[1] - C[1], T2[0] - C[0]);
+  if (norm(g1 - g0) > Math.PI) { const tmp = g0; g0 = g1; g1 = tmp; }
+  const arc = { type: 'ARC', layer: e1.layer, colorIndex: e1.colorIndex ?? 256, center: { x: C[0], y: C[1], z: 0 }, radius: r, startAngle: norm(g0), endAngle: norm(g1), extrusionDirection: { x: 0, y: 0, z: 1 } };
+  return { lines: [n1, n2], arc };
+}
+
+/** İlkellerden basit varlıklar (parçalama için yedek yol) */
+export function primsToEntities(prims, base) {
+  const out = [];
+  for (const p of prims) {
+    const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}) };
+    if (p.t === 'pl') {
+      if (p.point) { out.push({ type: 'POINT', ...props, position: { x: p.pts[0], y: p.pts[1], z: 0 } }); continue; }
+      if (p.pts.length === 4) out.push({ type: 'LINE', ...props, startPoint: { x: p.pts[0], y: p.pts[1], z: 0 }, endPoint: { x: p.pts[2], y: p.pts[3], z: 0 } });
+      else { const v = []; for (let i = 0; i < p.pts.length; i += 2) v.push({ x: p.pts[i], y: p.pts[i + 1], bulge: 0 }); out.push({ type: 'LWPOLYLINE', ...props, flag: p.closed ? 1 : 0, vertices: v }); }
+    } else if (p.t === 'fill') {
+      for (const r of p.rings) {
+        if (!p.hatch && r.length === 8) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[6], y: r[7] }, corner4: { x: r[4], y: r[5] } }); continue; }
+        if (!p.hatch && r.length === 6) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[4], y: r[5] }, corner4: { x: r[4], y: r[5] } }); continue; }
+        const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 });
+        out.push({ type: 'LWPOLYLINE', ...props, flag: 1, vertices: v });
+      }
+    } else if (p.t === 'text') {
+      const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0, va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
+      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, halign: ha, valign: va });
+    }
+  }
+  return out;
+}
+
+/** Parçala (EXPLODE) */
+export function explodeEntity(doc, e) {
+  const props = (x) => ({ ...x });
+  if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
+    const P = piecesOf(e);
+    return P.pieces.map((pc) => subEntity({ ...e, type: 'LINE' }, { pieces: [pc], poly: false }, 0, 1)).filter(Boolean).map((x) => { delete x.vertices; delete x.flag; delete x.constantWidth; return x; });
+  }
+  if (e.type === 'INSERT') {
+    const blk = doc.blocks.get(e.name);
+    if (!blk) return null;
+    const xs = e.xScale ?? 1, ys = e.yScale ?? 1;
+    const uniform = Math.abs(Math.abs(xs) - Math.abs(ys)) < 1e-9 * Math.max(1, Math.abs(xs));
+    const out = [];
+    const bp = blk.basePoint || { x: 0, y: 0 };
+    const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
+      for (const be of blk.entities || []) {
+        if (be.type === 'ATTDEF') continue;
+        let parts;
+        if (uniform) { const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x]; }
+        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1 }, prims); parts = primsToEntities(prims); }
+        for (const x of parts) {
+          if (!x.layer || x.layer === '0') x.layer = e.layer;
+          if (x.colorIndex === 0) x.colorIndex = e.colorIndex ?? 256;
+          out.push(props(x));
+        }
+      }
+    }
+    for (const a of e.attribs || []) {
+      const t = typeof a.text === 'object' ? a.text : a;
+      if (a.flags & 1) continue;
+      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, halign: t.halign || 0, valign: t.valign || 0 });
+    }
+    return out;
+  }
+  if (['DIMENSION', 'MTEXT', 'HATCH', 'MULTILEADER', 'MLEADER', 'LEADER', 'ACAD_TABLE', 'SPLINE', 'ELLIPSE', 'MLINE', 'ARC_DIMENSION'].includes(e.type)) {
+    const prims = [];
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+    return primsToEntities(prims);
+  }
+  return null;
+}

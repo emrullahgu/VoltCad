@@ -21,6 +21,7 @@ function colorCode(e) {
   if (ci === 0) return 0;
   if (ci >= 1 && ci <= 255) return ci;
   if (e._hex) return nearestAci(e._hex);
+  if (ci > 256 && e.color != null && e.color >= 0) return nearestAci('#' + (e.color & 0xffffff).toString(16).padStart(6, '0'));
   return 256;
 }
 

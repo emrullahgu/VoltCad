@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#14171c" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: data: blob:; object-src 'none'; base-uri 'self'" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
@@ -33,11 +35,12 @@
           <svg viewBox="0 0 24 24" width="56" height="56"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M4 3h10l6 6v12H4zM14 3v6h6M8 13h8M8 17h5"/></svg>
           <h1>DWG / DXF projenizi açın</h1>
           <p>Dosyayı buraya sürükleyin ya da <button class="link" id="emptyOpen">bilgisayardan seçin</button>.</p>
-          <p class="muted">AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez.</p>
+          <p class="muted">AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; site bir kez açıldıktan sonra internetsiz de çalışır.</p>
           <div class="empty-actions">
             <button class="btn primary" id="emptyOpen2">Dosya aç</button>
             <button class="btn" id="emptyNew">Boş çizim</button>
           </div>
+          <div id="recentList" class="recent-list"></div>
         </div>
       </div>
       <div class="drop-hint" id="dropHint">Bırakın — dosya açılacak</div>
@@ -46,12 +49,16 @@
     </section>
     <aside class="panel" id="panel">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="layers">Katmanlar</button>
-        <button class="tab" data-tab="props">Özellikler</button>
+        <button class="tab active" data-tab="layers">Katman</button>
+        <button class="tab" data-tab="props">Özellik</button>
+        <button class="tab" data-tab="symbols">Sembol</button>
+        <button class="tab" data-tab="calc">Hesap</button>
         <button class="tab" data-tab="find">Bul</button>
       </div>
       <div class="tab-body" id="tab-layers"></div>
       <div class="tab-body hidden" id="tab-props"></div>
+      <div class="tab-body hidden" id="tab-symbols"></div>
+      <div class="tab-body hidden" id="tab-calc"></div>
       <div class="tab-body hidden" id="tab-find"></div>
     </aside>
   </main>

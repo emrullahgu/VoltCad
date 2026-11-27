@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { CadDocument, transformEntity } from '../src/document.js';
+import { trimEntity, extendEntity, offsetEntity, filletLines, explodeEntity } from '../src/modify.js';
+import { mul, translate, rotate } from '../src/geometry.js';
+
+const near = (a, b, t = 1e-6) => Math.abs(a - b) < t;
+const L = (x1, y1, x2, y2) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1 }, endPoint: { x: x2, y: y2 } });
+
+test('ayna: yay ve blok', () => {
+  const arc = { type: 'ARC', layer: '0', center: { x: 10, y: 0 }, radius: 5, startAngle: 0, endAngle: Math.PI / 2 };
+  // y eksenine göre ayna: x -> -x  => a=-1,b=0,c=0,d=1
+  transformEntity(arc, [-1, 0, 0, 1, 0, 0]);
+  assert.ok(near(arc.center.x, -10));
+  // (15,0)->(-15,0) açısı π ; (10,5)->(-10,5) açısı π/2 ; ayna sonrası yön tersine: start=π/2, end=π
+  assert.ok(near(arc.startAngle, Math.PI / 2) && near(arc.endAngle, Math.PI));
+  const ins = { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 1, y: 0 }, xScale: 1, yScale: 1, rotation: 0 };
+  transformEntity(ins, [-1, 0, 0, 1, 0, 0]);
+  assert.ok(near(ins.insertionPoint.x, -1) && near(Math.cos(ins.rotation), -1) && ins.yScale === -1);
+});
+
+test('ölçek: daire yarıçapı ve yazı', () => {
+  const c = { type: 'CIRCLE', layer: '0', center: { x: 2, y: 2 }, radius: 1 };
+  transformEntity(c, [3, 0, 0, 3, 0, 0]);
+  assert.ok(near(c.radius, 3) && near(c.center.x, 6));
+});
+
+test('kırp: iki çizgi arasında orta kısım', () => {
+  const doc = new CadDocument();
+  const [a] = doc.addEntities('x', [L(0, 0, 100, 0)]);
+  doc.addEntities('x', [L(30, -10, 30, 10), L(70, -10, 70, 10)]);
+  const r = trimEntity(doc, a, 50, 0);
+  assert.equal(r.add.length, 2);
+  const xs = r.add.map((e) => [e.startPoint.x, e.endPoint.x].sort((p, q) => p - q));
+  assert.deepStrictEqual(xs.map((v) => v.map((n) => Math.round(n))), [[0, 30], [70, 100]]);
+});
+
+test('kırp: daire -> yay', () => {
+  const doc = new CadDocument();
+  const [c] = doc.addEntities('x', [{ type: 'CIRCLE', layer: '0', center: { x: 0, y: 0 }, radius: 10 }]);
+  doc.addEntities('x', [L(-20, 0, 20, 0)]);
+  const r = trimEntity(doc, c, 0, 10); // üst yarıyı sil
+  assert.equal(r.add.length, 1);
+  const arc = r.add[0];
+  assert.equal(arc.type, 'ARC');
+  assert.ok(near(arc.startAngle, Math.PI) && near(arc.endAngle, 0, 1e-6) || near(arc.endAngle, 2 * Math.PI));
+});
+
+test('uzat: çizgi sınıra kadar', () => {
+  const doc = new CadDocument();
+  const [a] = doc.addEntities('x', [L(0, 0, 10, 0)]);
+  doc.addEntities('x', [L(50, -10, 50, 10)]);
+  const e = extendEntity(doc, a, 9, 0);
+  assert.ok(near(e.endPoint.x, 50));
+});
+
+test('offset: dikdörtgen polyline dışa', () => {
+  const pl = { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [[0, 0], [10, 0], [10, 10], [0, 10]].map(([x, y]) => ({ x, y, bulge: 0 })) };
+  const o = offsetEntity(pl, 1, 20, 5);
+  const xs = o.vertices.map((v) => [Math.round(v.x), Math.round(v.y)]);
+  assert.deepStrictEqual(xs, [[-1, -1], [11, -1], [11, 11], [-1, 11]]);
+});
+
+test('fillet r=0 köşe birleştirme ve r=5', () => {
+  const r0 = filletLines(L(0, 0, 8, 0), [2, 0], L(10, 2, 10, 10), [10, 8], 0);
+  assert.ok(near(r0.lines[0].startPoint.x, 10) && near(r0.lines[1].startPoint.y, 0));
+  const r5 = filletLines(L(0, 0, 20, 0), [2, 0], L(20, 0, 20, 20), [20, 15], 5);
+  assert.ok(near(r5.arc.center.x, 15) && near(r5.arc.center.y, 5) && near(r5.arc.radius, 5));
+});
+
+test('parçala: blok', () => {
+  const doc = new CadDocument();
+  doc.blocks.set('B', { name: 'B', basePoint: { x: 0, y: 0 }, entities: [L(0, 0, 1, 0)] });
+  const ents = explodeEntity(doc, { type: 'INSERT', layer: 'P', name: 'B', insertionPoint: { x: 5, y: 5 }, xScale: 2, yScale: 2, rotation: Math.PI / 2 });
+  assert.equal(ents.length, 1);
+  assert.ok(near(ents[0].endPoint.x, 5) && near(ents[0].endPoint.y, 7) && ents[0].layer === 'P');
+});

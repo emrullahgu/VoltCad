@@ -21,7 +21,7 @@ self.onmessage = async (ev) => {
     const db = lib.convert(ptr);
     lib.dwg_free(ptr);
     const out = {
-      header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER },
+      header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ },
       layers: db.tables.LAYER.entries,
       ltypes: db.tables.LTYPE.entries,
       blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({

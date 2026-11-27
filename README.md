@@ -1,9 +1,10 @@
 # VoltCAD Viewer
 
-Tarayıcıda ve Windows'ta çalışan **DWG / DXF görüntüleyici ve revizyon editörü**. Proje kontrolü, ölçüm, revizyon işaretleme ve küçük düzeltmeler için tasarlandı.
+Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF çizim, revizyon ve hesap aracı**.
 
-- **Web:** GitHub Pages üzerinde yayınlanır, kurulum gerekmez. Dosyalar tarayıcıda işlenir, sunucuya yüklenmez.
-- **Windows:** Aynı kod tabanından Electron ile derlenen masaüstü uygulaması (kurulum `.exe` + taşınabilir `.exe`). `.dwg` / `.dxf` dosya ilişkilendirmesi, çevrimdışı çalışma, doğrudan diske kaydetme.
+- **Web:** GitHub Pages üzerinde yayınlanır, kurulum gerekmez. Dosyalar tarayıcıda işlenir, sunucuya yüklenmez. PWA olarak yüklenebilir; bir kez açıldıktan sonra **internetsiz** de çalışır.
+- **Windows:** Aynı kod tabanından Electron ile derlenen masaüstü uygulaması (kurulum `.exe` + taşınabilir `.exe`). `.dwg` / `.dxf` dosya ilişkilendirmesi, son dosyalar, doğrudan diske kaydetme.
+- Web ve masaüstü **aynı özelliklere** sahiptir; fark yalnızca dosya erişimi (masaüstünde doğrudan kaydetme) ve kurulumdur.
 
 ## Özellikler
 
@@ -13,12 +14,16 @@ Tarayıcıda ve Windows'ta çalışan **DWG / DXF görüntüleyici ve revizyon e
 | Görüntüleme | LINE, ARC, CIRCLE, ELLIPSE, LWPOLYLINE/POLYLINE (bulge), SPLINE (NURBS), TEXT, MTEXT (satır kaydırma), INSERT (iç içe blok, dizi, öznitelik), DIMENSION, HATCH (desen çizgileri / dolgu), SOLID, LEADER, MLEADER, POINT, WIPEOUT, 3DFACE |
 | Gezinme | Teker yakınlaştırma, orta tuş / Boşluk+sürükle kaydırma, dokunmatik iki parmak, tümünü göster |
 | Seçim | Tık, pencere (sol→sağ), kesişen (sağ→sol), Shift ile ekle/çıkar, tutamaçla düzenleme |
-| Çizim | Çizgi, polyline, dikdörtgen, daire, yazı |
+| Çizim | Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı, doğrusal/hizalı ölçü |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
-| Düzenleme | Taşı, kopyala, döndür, sil, özellik paneli (katman, renk, koordinat, yarıçap, yazı, blok öznitelikleri), metin bul/değiştir, geri al/yinele (200 adım) |
+| Düzenleme | Taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend), yuvarla/köşe (fillet), parçala (explode), dizi (array), özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (200 adım) |
+| Elektrik | 36 tesisat / tek hat sembolü (priz, anahtar, armatür, pano, zayıf akım, topraklama, MCB, KAK, kontaktör, trafo, AT, kondansatör, SPD) — kategoriye göre otomatik `E-…` katmanı; blok metrajı (CSV/Excel); gerilim düşümü (1F/3F, R+X, paralel kablo, seçili güzergâhtan uzunluk, en küçük uygun kesit, sonucu çizime not) |
+| Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
+| Güvence | 15 sn'de bir otomatik kurtarma kaydı (IndexedDB), açılışta kurtarma önerisi |
 | Ölçüm | Mesafe (ΔX, ΔY, açı), alan/çevre (nokta ile veya seçili kapalı polyline/daire), m² dönüşümü |
-| Yakalama | Uç, orta, merkez, ekleme noktası; ORTHO (F8), ızgara (F7), OSNAP (F3) |
-| Komut satırı | AutoCAD kısaltmaları (L, PL, REC, C, T, RC, N, M, CO, RO, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
+| Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; ORTHO (F8), ızgara (F7), OSNAP (F3) |
+| Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
+| Komut satırı | AutoCAD kısaltmaları (L, PL, REC, C, A, T, DLI, DAL, RC, N, M, CO, RO, SC, MI, O, TR, EX, F, X, AR, MA, E, DI, AA, Z), `x,y`, `@dx,dy`, `@L<açı`, doğrudan mesafe girişi |
 | Katmanlar | Aç/kapa, kilitle, renk, geçerli katman, izole et, arama |
 | Kayıt / çıktı | DXF (AutoCAD R12 — tüm CAD yazılımları açar), SVG, PNG (tüm çizim / görünüm), Yazdır / PDF (A3) |
 
@@ -26,7 +31,8 @@ Tarayıcıda ve Windows'ta çalışan **DWG / DXF görüntüleyici ve revizyon e
 
 - **DWG olarak kaydetme yoktur.** Düzeltilen çizim DXF olarak kaydedilir; AutoCAD'de açıp `SAVEAS` ile DWG yapılabilir.
 - R12 DXF'te karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) kayıtta **çizgi + yazıya dönüştürülür**; tarama yalnız sınır olarak yazılır. Görüntülemede bu nesneler tam çizilir.
-- Çizgi tipleri (kesik/noktalı) ve çizgi kalınlıkları ekranda düz ve ince çizilir.
+- Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
+- Kırp/uzat/ötele: LINE, ARC, CIRCLE ve POLYLINE için; ELLIPSE ve SPLINE desteklenmez. Yuvarla yalnız iki LINE için.
 - Yalnızca model alanı (Model Space) gösterilir; kâğıt alanı yerleşimleri (Layout) gösterilmez.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
 - 3D katı (3DSOLID), TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
@@ -61,6 +67,9 @@ src/geometry.js        Varlık → çizim ilkelleri (tesselasyon, blok dönüş�
 src/document.js        Doküman modeli, katmanlar, geri al/yinele, rijit dönüşümler
 src/renderer.js        Canvas 2D çizim motoru (renk gruplu toplu çizim, görünür alan kırpma)
 src/editor.js          Seçim, yakalama, komutlar ve araçlar
+src/modify.js          Kırp, uzat, ötele, yuvarla, parçala geometrisi
+src/symbols.js         Elektrik sembol kütüphanesi ve blok metrajı
+src/calc.js            Gerilim düşümü hesabı
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
 electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC)

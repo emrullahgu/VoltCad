@@ -1,0 +1,18 @@
+{
+  "name": "VoltCAD — DWG/DXF Görüntüleyici ve Editör",
+  "short_name": "VoltCAD",
+  "description": "DWG ve DXF projelerini açın, ölçün, revize edin, DXF olarak kaydedin. Çevrimdışı çalışır.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14171c",
+  "theme_color": "#14171c",
+  "lang": "tr",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/acad": [".dwg"], "application/dxf": [".dxf"] } }
+  ]
+}

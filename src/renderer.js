@@ -12,7 +12,14 @@ export class Renderer {
     this.hover = null;
     this.overlay = null; // (ctx, r) => void
     this.showGrid = false;
+    this.showLw = false;
     this._raf = 0;
+    this._full = true;
+    this.cache = document.createElement('canvas');
+    this.cacheView = null;
+    this.lastFullMs = 0;
+    this._interactUntil = 0;
+    this._idleTimer = 0;
     this.dpr = window.devicePixelRatio || 1;
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
@@ -47,7 +54,15 @@ export class Renderer {
     this.request();
   }
 
+  /** Etkileşim (kaydır/yakınlaştır): büyük çizimlerde önbellek görüntüsü dönüştürülür, durunca tam çizilir */
+  interact() {
+    this._interactUntil = performance.now() + 140;
+    clearTimeout(this._idleTimer);
+    this._idleTimer = setTimeout(() => this.request(), 150);
+  }
+
   zoomAt(sx, sy, factor) {
+    this.interact();
     const [wx, wy] = this.toWorld(sx, sy);
     const v = this.view;
     v.s = Math.min(1e9, Math.max(1e-9, v.s * factor));
@@ -56,11 +71,46 @@ export class Renderer {
     this.request();
   }
 
-  panBy(dx, dy) { this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.request(); }
+  panBy(dx, dy) { this.interact(); this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.request(); }
 
+  /** Tam yeniden çizim iste (görünüm, çizim, seçim veya katman değişti) */
   request() {
+    this._full = true;
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); });
+  }
+
+  /** Yalnızca kaplama (imleç, önizleme, vurgu) yenilensin */
+  requestOverlay() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); });
+  }
+
+  /** Çizgi tipi deseni → ekran pikseli cinsinden kesik dizisi */
+  dashFor(p, s) {
+    const L = this.doc.layers.get(p.layer);
+    const name = p.lt ?? L?.lt;
+    if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
+    const def = this.doc.ltypes.get(name);
+    if (!def || !def.total) return null;
+    const k = (this.doc.ltscale || 1) * (p.lts || 1) * s;
+    if (def.total * k < 4 || def.total * k > 5000) return null;
+    const arr = [];
+    for (const v of def.pattern) {
+      const want = v >= 0 ? 'd' : 'g';
+      const len = v > 0 ? v * k : v === 0 ? 0.8 : -v * k;
+      if (arr.length && arr[arr.length - 1].k === want) arr[arr.length - 1].v += len; else arr.push({ k: want, v: len });
+    }
+    if (arr[0]?.k === 'g') arr.push(arr.shift());
+    if (arr.length % 2) arr.push({ k: 'g', v: 0 });
+    return arr.map((a) => a.v);
+  }
+
+  lineWidthFor(p) {
+    if (!this.showLw) return 1;
+    const L = this.doc.layers.get(p.layer);
+    const v = p.lw ?? L?.lw ?? 25;
+    return Math.max(1, Math.min(12, (v / 100 / 25.4) * 96));
   }
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
@@ -86,15 +136,22 @@ export class Renderer {
     const texts = [];
     const sel = opts.noSelection ? null : this.selection;
     const selPath = new Path2D();
-    const pathFor = (col) => { let p = strokes.get(col); if (!p) { p = new Path2D(); strokes.set(col, p); } return p; };
+    // Her anahtar için yol parçaları: tek dev Path2D yerine ~4000 segmentlik parçalar (Skia kontur maliyeti)
+    const pathFor = (key) => {
+      let g = strokes.get(key);
+      if (!g) { g = { list: [new Path2D()], n: 0 }; strokes.set(key, g); }
+      if (g.n > 4000) { g.list.push(new Path2D()); g.n = 0; }
+      g.n += 8;
+      return g.list[g.list.length - 1];
+    };
     const addPl = (path, p) => {
       const pts = p.pts;
       if (p.point) { const x = X(pts[0]), y = Y(pts[1]); path.moveTo(x - 2, y); path.lineTo(x + 2, y); path.moveTo(x, y - 2); path.lineTo(x, y + 2); return; }
       path.moveTo(X(pts[0]), Y(pts[1]));
-      let lx = NaN, ly = NaN;
+      let lx = X(pts[0]), ly = Y(pts[1]);
       for (let i = 2; i < pts.length; i += 2) {
         const x = X(pts[i]), y = Y(pts[i + 1]);
-        if (Math.abs(x - lx) < 0.3 && Math.abs(y - ly) < 0.3 && i < pts.length - 2) continue;
+        if (Math.abs(x - lx) < 0.5 && Math.abs(y - ly) < 0.5 && i < pts.length - 2) continue;
         path.lineTo(x, y); lx = x; ly = y;
       }
       if (p.closed) path.closePath();
@@ -113,8 +170,16 @@ export class Renderer {
         const col = this.colorOf(p);
         if (p.t === 'pl') {
           if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
+          if (p.curve && p.closed && pxSize < 4) {
+            // çok küçük daire/eğri: kutu ile temsil (ayrıntı seviyesi)
+            const path = pathFor(col); const x0 = X(b[0]), y0 = Y(b[3]);
+            path.rect(x0, y0, Math.max(0.6, (b[2] - b[0]) * s), Math.max(0.6, (b[3] - b[1]) * s));
+            continue;
+          }
           if (p.width && p.width * s > 1.5) { texts.push({ wide: true, p, col }); }
-          addPl(pathFor(col), p);
+          const dash = p.point ? null : this.dashFor(p, s);
+          const lwp = this.lineWidthFor(p);
+          addPl(pathFor(dash || lwp !== 1 ? `${col}|${lwp}|${dash ? dash.map((v) => v.toFixed(1)).join(',') : ''}` : col), p);
           if (isSel) addPl(selPath, p);
         } else if (p.t === 'fill') {
           this.drawFill(ctx, p, col, X, Y, s, dark);
@@ -128,7 +193,15 @@ export class Renderer {
     }
     ctx.lineWidth = opts.lineWidth || 1;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const [col, path] of strokes) { ctx.strokeStyle = col; ctx.stroke(path); }
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    for (const [key, g] of strokes) {
+      const [col, lw, dash] = key.split('|');
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw ? +lw * (opts.lineWidth || 1) : (opts.lineWidth || 1);
+      ctx.setLineDash(dash ? dash.split(',').map(Number) : []);
+      for (const path of g.list) ctx.stroke(path);
+    }
+    ctx.setLineDash([]); ctx.lineWidth = opts.lineWidth || 1;
     for (const t of texts) {
       if (t.wide) {
         const path = new Path2D(); addPl(path, t.p);
@@ -219,8 +292,35 @@ export class Renderer {
 
   draw() {
     const ctx = this.ctx;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.drawTo(ctx, this.W, this.H, this.view);
+    const W = this.W, H = this.H, dpr = this.dpr;
+    const now = performance.now();
+    const v = this.view, cv = this.cacheView;
+    const sameView = cv && cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === W && cv.H === H && cv.dpr === dpr;
+    const fast = !sameView && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (fast) {
+      // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
+      const k = v.s / cv.s;
+      const ox = (W / 2) * (1 - k) + (cv.cx - v.cx) * v.s, oy = (H / 2) * (1 - k) - (cv.cy - v.cy) * v.s;
+      ctx.fillStyle = this.darkBg ? '#1b1f24' : '#ffffff';
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
+      ctx.drawImage(this.cache, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else {
+      if (this._full || !sameView || this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) {
+        const t0 = performance.now();
+        if (this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) { this.cache.width = this.canvas.width; this.cache.height = this.canvas.height; }
+        const cctx = this.cache.getContext('2d');
+        cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.drawTo(cctx, W, H, v);
+        this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };
+        this._full = false;
+        this.lastFullMs = performance.now() - t0;
+      }
+      ctx.drawImage(this.cache, 0, 0);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.hover != null && !this.selection.has(this.hover)) {
       const it = this.doc.items.get(this.hover);
       if (it) {

@@ -198,11 +198,27 @@ export function entColor(e, inherited) {
  * @param ctx { m, layer, color, blocks, depth }
  * @param out ilkel listesi
  */
+// DWG çizgi kalınlığı indeksleri (mm x 100); 29=ByLayer, 30=ByBlock, 31=Default
+export const LW_TABLE = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
+export function lwValue(idx, inherited = null) {
+  if (idx == null || idx === 29 || idx === 31 || idx < 0) return idx === -2 ? inherited : null;
+  if (idx === 30) return inherited;
+  if (idx < LW_TABLE.length) return LW_TABLE[idx];
+  return idx > 31 ? idx : null;
+}
+function ltOf(e, inherited) {
+  const n = (e.lineType || '').toUpperCase();
+  if (!n || n === 'BYLAYER') return null;
+  if (n === 'BYBLOCK') return inherited ?? null;
+  return n;
+}
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
   const ownColor = entColor(e, ctx.color);
   const color = ownColor;
+  const lt = ltOf(e, ctx.lt), lw = lwValue(e.lineweight, ctx.lw), lts = (e.lineTypeScale || 1) * (ctx.lts || 1);
   let m = e._xf ? mul(ctx.m, e._xf) : ctx.m;
   const ext = e.extrusionDirection;
   const ocsFlip = ext && ext.z < -0.5;
@@ -215,7 +231,7 @@ export function tess(e, ctx, out) {
       const p = apply(mm, pts[i], pts[i + 1]);
       t[i] = p[0]; t[i + 1] = p[1];
     }
-    out.push({ t: 'pl', pts: t, closed, curve, layer, color });
+    out.push({ t: 'pl', pts: t, closed, curve, layer, color, lt, lw, lts });
   };
   const fill = (rings, mm = m, extra = {}) => {
     const rr = rings.filter((r) => r.length >= 6).map((r) => {
@@ -333,9 +349,13 @@ export function tess(e, ctx, out) {
     }
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
-      const blk = ctx.blocks.get(e.name);
+      const blk = e._native ? null : ctx.blocks.get(e.name);
+      if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
+        dimNative(e, ctx, pl, fill, text);
+        break;
+      }
       if (blk) {
-        const childCtx = { ...ctx, layer, color: color, depth: ctx.depth + 1 };
+        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1 };
         if (e.type === 'INSERT') {
           const bp = blk.basePoint || { x: 0, y: 0 };
           const ip = e.insertionPoint;
@@ -433,6 +453,48 @@ export function tess(e, ctx, out) {
     default:
       break;
   }
+}
+
+/** Doğrusal / hizalı ölçünün doğrudan çizimi (DIMENSION bloğu olmadığında veya VoltCAD ölçülerinde) */
+export function dimGeometry(e, scale = 1) {
+  const p1 = e.subDefinitionPoint1, p2 = e.subDefinitionPoint2, dl = e.definitionPoint || p2;
+  const aligned = ((e.dimensionType ?? 0) & 15) === 1;
+  let ux, uy;
+  if (aligned) { const L = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1; ux = (p2.x - p1.x) / L; uy = (p2.y - p1.y) / L; }
+  else { const a = e.rotationAngle || 0; ux = Math.cos(a); uy = Math.sin(a); }
+  const nx = -uy, ny = ux;
+  const off = (p) => (dl.x - p.x) * nx + (dl.y - p.y) * ny;
+  const q1 = { x: p1.x + nx * off(p1), y: p1.y + ny * off(p1) }, q2 = { x: p2.x + nx * off(p2), y: p2.y + ny * off(p2) };
+  const meas = Math.abs((p2.x - p1.x) * ux + (p2.y - p1.y) * uy);
+  const txt = (e._dimTxt || 2.5) * scale, asz = (e._dimAsz || txt) , exo = (e._dimExo ?? txt * 0.25), exe = (e._dimExe ?? txt * 0.5);
+  return { p1, p2, q1, q2, ux, uy, nx, ny, meas, txt, asz, exo, exe, off1: off(p1), off2: off(p2) };
+}
+export function dimText(e, meas) {
+  const raw = e.text && e.text !== '<>' ? e.text : '';
+  const prec = e._prec ?? 2;
+  let s = (meas * (e._lfac || 1)).toFixed(prec);
+  if (prec > 0) s = s.replace(/\.?0+$/, '');
+  s = s.replace('.', e._dsep || ',');
+  return raw ? raw.replace('<>', s) : s;
+}
+function dimNative(e, ctx, pl, fill, text) {
+  const g = dimGeometry(e);
+  const { p1, p2, q1, q2, ux, uy, nx, ny, txt, asz, exo, exe } = g;
+  const ext = (p, q, o) => { const s = Math.sign(o) || 1; pl([p.x + nx * s * exo, p.y + ny * s * exo, q.x + nx * s * exe, q.y + ny * s * exe]); };
+  if (Math.abs(g.off1) > exo) ext(p1, q1, g.off1);
+  if (Math.abs(g.off2) > exo) ext(p2, q2, g.off2);
+  pl([q1.x, q1.y, q2.x, q2.y]);
+  const dir = Math.sign((q2.x - q1.x) * ux + (q2.y - q1.y) * uy) || 1;
+  const head = (q, d) => {
+    if (e._tick) { pl([q.x - (ux + nx) * asz * 0.5, q.y - (uy + ny) * asz * 0.5, q.x + (ux + nx) * asz * 0.5, q.y + (uy + ny) * asz * 0.5]); return; }
+    const bx = q.x + ux * d * asz, by = q.y + uy * d * asz, w = asz / 6;
+    fill([[q.x, q.y, bx + nx * w, by + ny * w, bx - nx * w, by - ny * w]]);
+  };
+  head(q1, dir); head(q2, -dir);
+  let ang = Math.atan2(uy, ux);
+  if (ang > Math.PI / 2 + 1e-9) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-9) ang += Math.PI;
+  const tx = e.textPoint && e._textMoved ? e.textPoint : { x: (q1.x + q2.x) / 2 - Math.sin(ang) * txt * 0.35, y: (q1.y + q2.y) / 2 + Math.cos(ang) * txt * 0.35 };
+  text(tx.x, tx.y, txt, ang, dimText(e, g.meas), 'center', 'bottom');
 }
 
 function arrow(from, tip, size, pl) {
