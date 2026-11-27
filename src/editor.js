@@ -1,7 +1,8 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
-import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from './symbols.js';
+import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
+import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { findBoundary } from './boundary.js';
 
@@ -48,6 +49,10 @@ export const COMMANDS = {
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
   EL: 'ellipse', ELLIPSE: 'ellipse', ELIPS: 'ellipse',
   AP: 'arraypolar', ARRAYPOLAR: 'arraypolar', DAIRESELDIZI: 'arraypolar',
+  GH: 'gc:HOR', GCHORIZONTAL: 'gc:HOR', GV: 'gc:VER', GCVERTICAL: 'gc:VER', GPA: 'gc:PAR', GCPARALLEL: 'gc:PAR', GPE: 'gc:PERP', GCPERPENDICULAR: 'gc:PERP',
+  GE: 'gc:EQ', GCEQUAL: 'gc:EQ', GCO: 'gc:COIN', GCCOINCIDENT: 'gc:COIN', GF: 'gc:FIX', GCFIX: 'gc:FIX', GCON: 'gc:CONC', GCCONCENTRIC: 'gc:CONC',
+  DCLEN: 'gc:LEN', DCLINEAR: 'gc:LEN', DCRAD: 'gc:RAD', DCRADIUS: 'gc:RAD', DELCON: 'delcon', CSHOW: 'cshow', CONSTRAINTBAR: 'cshow',
+  DYNBLOCK: 'dynblock', BVSTATE: 'dynblock', DINAMIKBLOK: 'dynblock',
   MV: 'mview', MVIEW: 'mview', PENCERE: 'mview', VPS: 'vpscale', VPSCALE: 'vpscale',
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
@@ -535,6 +540,8 @@ export class Editor {
       case 'panel': app.panelDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
       case 'dimstyle': app.dimStyleDialog?.(); return;
+      case 'cshow': app.showConstraints = !(app.showConstraints ?? true); this.r.requestOverlay(); app.message(`Kısıtlama simgeleri ${app.showConstraints ? 'açık' : 'kapalı'}`); return;
+      case 'dynblock': app.dynBlockDialog?.(); return;
       case 'layoutnew': app.layoutNew?.(); return;
       case 'table': app.tableDialog?.(); return;
       case 'xattach': app.xattach?.(); return;
@@ -577,6 +584,12 @@ export class Editor {
       case 'draworder': app.drawOrder?.('back'); return;
       case 'cancel': return;
       default: break;
+    }
+    if (name.startsWith('gc:')) {
+      this.tool = constraintTool(this, name.slice(3));
+      this.tool.name = name;
+      app.prompt(this.tool.prompt); app.onTool?.(name);
+      return;
     }
     if (name.startsWith('symbol:')) {
       this.tool = symbolTool(this, name.slice(7));
@@ -761,6 +774,24 @@ export class Editor {
       else if (this.snap.k === 'quad') { ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath(); }
       else { ctx.rect(x - 6, y - 6, 12, 12); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); }
       ctx.stroke();
+    }
+    // kısıtlama simgeleri
+    if ((this.app.showConstraints ?? true) && this.doc.constraints?.length) {
+      ctx.save(); ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      const used = new Map();
+      for (const c of this.doc.constraints) {
+        for (const side of c.b ? [c.a, c.b] : [c.a]) {
+          const it = this.doc.items.get(side.id); if (!it) continue;
+          const an = glyphAnchor(it.e, c.type === 'COIN' || (c.type === 'FIX' && side.k) ? side.k : null); if (!an) continue;
+          const [x0, y0] = r.toScreen(an.x, an.y);
+          const key = `${Math.round(x0 / 6)},${Math.round(y0 / 6)}`; const n = used.get(key) || 0; used.set(key, n + 1);
+          const s = CONSTRAINT_GLYPH[c.type] + (c.type === 'LEN' || c.type === 'RAD' ? `=${fmt(c.value, 2)}` : '');
+          const w = ctx.measureText(s).width + 8, x = x0 + 8 + n * (w + 2), y = y0 - 12;
+          ctx.fillStyle = c.type === 'LEN' || c.type === 'RAD' ? 'rgba(47,124,246,.85)' : 'rgba(60,64,72,.9)'; ctx.fillRect(x, y - 8, w, 16);
+          ctx.fillStyle = '#fff'; ctx.fillText(s, x + 4, y);
+        }
+      }
+      ctx.restore();
     }
     // OTRACK edinilmiş noktalar ve hizalama çizgileri
     if (this.otrack && this.tool && this.tracks?.length) {
@@ -1375,6 +1406,17 @@ const TOOLS = {
     preview(ctx, r, c) { const T = ed.app.pendingTable; if (!T) return; const W = T.grid[0].length * T.w * 0.8, H = T.grid.length * T.h * 2; linePath(ctx, r, [c, [c[0] + W, c[1]], [c[0] + W, c[1] - H], [c[0], c[1] - H], c]); },
   }),
 
+  delcon: (ed) => ({
+    prompt: 'KISITLAMA SİL — Nesneye tıklayın (tüm kısıtlamaları kaldırılır)',
+    onPoint(p) {
+      const id = ed.hitTest(p[0], p[1], ed.tol(8));
+      if (id == null) return;
+      const n0 = ed.doc.constraints.length;
+      ed.doc.constraints = ed.doc.constraints.filter((c) => c.a.id !== id && c.b?.id !== id);
+      ed.app.message(`${n0 - ed.doc.constraints.length} kısıtlama kaldırıldı`); ed.doc.dirty = true; ed.r.requestOverlay();
+    },
+  }),
+
   panelplace: (ed) => ({
     prompt: 'TEK HAT ŞEMASI — Sol üst köşeyi seçin',
     onPoint(p) { ed.app.placePanel?.(p); ed.finishTool(); },
@@ -1795,6 +1837,53 @@ function stretchEntity(e, [x0, y0, x1, y1], dx, dy) {
   }
 }
 
+function constraintTool(ed, type) {
+  const two = ['PAR', 'PERP', 'EQ', 'CONC', 'COIN'].includes(type);
+  const NAMES = { HOR: 'YATAY', VER: 'DÜŞEY', PAR: 'PARALEL', PERP: 'DİK', EQ: 'EŞİT', COIN: 'ÇAKIŞIK', FIX: 'SABİT', CONC: 'EŞMERKEZLİ', LEN: 'UZUNLUK', RAD: 'YARIÇAP' };
+  const okType = (it) => (['CONC', 'RAD'].includes(type) ? ['CIRCLE', 'ARC'].includes(it.e.type) : type === 'EQ' || type === 'FIX' || type === 'COIN' ? ['LINE', 'CIRCLE', 'ARC'].includes(it.e.type) : it.e.type === 'LINE');
+  const pick = (p) => {
+    const id = ed.hitTest(p[0], p[1], ed.tol(8), okType);
+    if (id == null) return null;
+    const e = ed.doc.items.get(id).e;
+    let k = null;
+    if (e.type === 'LINE') { const d0 = Math.hypot(p[0] - e.startPoint.x, p[1] - e.startPoint.y), d1 = Math.hypot(p[0] - e.endPoint.x, p[1] - e.endPoint.y), L = Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y); k = Math.min(d0, d1) < L * 0.25 ? (d0 < d1 ? 'p0' : 'p1') : null; }
+    else k = 'c';
+    return { id, k, e };
+  };
+  const t = {
+    prompt: `${NAMES[type]} KISITLAMASI — ${type === 'COIN' ? '1. nesnenin ucunu' : type === 'FIX' ? 'Sabitlenecek ucu veya nesneyi' : two ? '1. nesneyi (referans)' : 'Nesneyi'} seçin`,
+    a: null,
+    async onPoint(p) {
+      const s = pick(p);
+      if (!s) { ed.app.message('Uygun nesne yok (çizgi; eşmerkezli/yarıçap için daire)'); return; }
+      if (type === 'COIN' && !s.k) { ed.app.message('Çizginin ucuna yakın tıklayın'); return; }
+      if (!two) {
+        if (type === 'LEN' || type === 'RAD') {
+          const cur = type === 'LEN' ? Math.hypot(s.e.endPoint.x - s.e.startPoint.x, s.e.endPoint.y - s.e.startPoint.y) : s.e.radius;
+          ed.finishTool();
+          const v = await ed.app.askNumber?.(`${NAMES[type]} değeri`, +cur.toFixed(4));
+          if (v > 0) ed.doc.addConstraint({ type, a: { id: s.id }, value: v });
+          return;
+        }
+        if (type === 'FIX') {
+          const keys = s.e.type === 'LINE' ? (s.k ? [s.k] : ['p0', 'p1']) : ['c'];
+          const value = {}; for (const k of keys) { const pp = k === 'p0' ? s.e.startPoint : k === 'p1' ? s.e.endPoint : s.e.center; value[k] = { x: pp.x, y: pp.y }; }
+          ed.doc.addConstraint({ type, a: { id: s.id, k: s.k && s.e.type === 'LINE' ? s.k : undefined }, value });
+        } else ed.doc.addConstraint({ type, a: { id: s.id } });
+        ed.finishTool(`${NAMES[type]} kısıtlaması eklendi`);
+        return;
+      }
+      if (!t.a) { t.a = s; ed.sel.clear(); ed.sel.add(s.id); ed.selectionChanged(); ed.setPrompt(`${NAMES[type]} — 2. nesne${type === 'COIN' ? 'nin ucu' : ' (ayarlanacak)'}`); return; }
+      if (s.id === t.a.id && type !== 'COIN') return;
+      if (type === 'COIN' && !s.k) { ed.app.message('Çizginin ucuna yakın tıklayın'); return; }
+      ed.doc.addConstraint({ type, a: { id: t.a.id, k: t.a.k || undefined }, b: { id: s.id, k: s.k || undefined } });
+      ed.sel.clear(); ed.selectionChanged();
+      ed.finishTool(`${NAMES[type]} kısıtlaması eklendi${ed.doc.lastSolveError > 1e-6 ? ' — uyarı: kısıtlamalar tam sağlanamadı (çelişki olabilir)' : ''}`);
+    },
+  };
+  return t;
+}
+
 function radDimTool(ed, kind) {
   const nm = kind === 'rad' ? 'YARIÇAP' : 'ÇAP';
   const t = {
@@ -1863,8 +1952,8 @@ function dimTool(ed, aligned) {
 }
 
 function symbolTool(ed, name) {
-  const sym = SYMBOLS.find((s) => s.name === name);
-  ensureSymbolBlock(ed.doc, name);
+  const sym = SYMBOLS.find((s) => s.name === name) || DYNAMIC_SYMBOLS.find((s) => s.name === name);
+  if (DYNAMIC_SYMBOLS.some((s) => s.name === name)) ensureDynamicSymbol(ed.doc, name); else ensureSymbolBlock(ed.doc, name);
   let rot = 0;
   const label0 = sym?.label || name;
   const t = {

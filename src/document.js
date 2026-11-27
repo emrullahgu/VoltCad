@@ -1,6 +1,7 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
+import { solve as solveConstraints } from './constraints.js';
 
 let nextId = 1;
 
@@ -51,6 +52,7 @@ export class CadDocument {
     this.blocks = new Map(); // name -> {name,basePoint,entities}
     this.items = new Map();  // id -> {id,e,prims,bbox}
     this.layouts = [];       // [{name, tab, min, max, entities, viewports}]
+    this.constraints = [];   // [{id, type, a:{id,k}, b?:{id,k}, value?}]
     this.order = [];
     this.undoStack = [];
     this.redoStack = [];
@@ -117,6 +119,29 @@ export class CadDocument {
     this.emit('load');
   }
 
+  /** Kısıtlamaları çöz: değişen nesneler için {id, before, after} listesi döner (uygulamaz) */
+  solveConstraints(locked = new Set()) {
+    const ids = new Set();
+    for (const c of this.constraints) { ids.add(c.a.id); if (c.b) ids.add(c.b.id); }
+    const work = new Map();
+    for (const id of ids) { const it = this.items.get(id); if (it) work.set(id, structuredClone(it.e)); }
+    this.lastSolveError = solveConstraints(work, this.constraints, locked);
+    const out = [];
+    for (const [id, e] of work) {
+      const before = this.items.get(id).e;
+      if (JSON.stringify(before) !== JSON.stringify(e)) out.push({ id, before: structuredClone(before), after: e });
+    }
+    return out;
+  }
+
+  addConstraint(c) {
+    c.id = (this._cid = (this._cid || 0) + 1);
+    this.constraints.push(c);
+    const extra = this.solveConstraints(new Set([c.a.id]));
+    this.commit(`Kısıtlama: ${c.type}`, extra.length ? extra : [{ id: c.a.id, before: structuredClone(this.items.get(c.a.id).e), after: structuredClone(this.items.get(c.a.id).e) }]);
+    return c;
+  }
+
   /** Pafta (layout) için kâğıt alanı dokümanı (katman/blok/çizgi tipi paylaşılır) */
   paperDoc(layout) {
     if (layout._doc) return layout._doc;
@@ -138,7 +163,10 @@ export class CadDocument {
     this.addLayer('0', '#ffffff');
     for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
     for (const b of o.blocks || []) this.blocks.set(b.name, b);
-    for (const e of o.entities || []) this._insert(e);
+    const newIds = (o.entities || []).map((e) => this._insert(e).id);
+    // kısıtlamaların kimliklerini yeni kimliklere eşle
+    const map = new Map((o.idMap || []).map((old, i) => [old, newIds[i]]));
+    this.constraints = (o.constraints || []).map((c) => ({ ...c, a: { ...c.a, id: map.get(c.a.id) }, b: c.b ? { ...c.b, id: map.get(c.b.id) } : undefined })).filter((c) => c.a.id != null && (!c.b || c.b.id != null));
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     this.reindex();
     this.emit('load');
@@ -149,6 +177,7 @@ export class CadDocument {
       format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
       layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })),
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
+      constraints: this.constraints, idMap: this.order,
       layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })), ...extra,
     };
   }
@@ -241,6 +270,13 @@ export class CadDocument {
   commit(label, changes) {
     if (!changes.length) return;
     this._applyChanges(changes, 'after');
+    // silinen nesnelerin kısıtlamaları kaldırılır; kalanlar çözülür ve düzeltmeler aynı geri al adımına eklenir
+    if (this.constraints.length) {
+      const removed = new Set(changes.filter((c) => c.after == null).map((c) => c.id));
+      if (removed.size) this.constraints = this.constraints.filter((c) => !removed.has(c.a.id) && !removed.has(c.b?.id));
+      const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
+      if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
+    }
     this.undoStack.push({ label, changes });
     if (this.undoStack.length > 200) this.undoStack.shift();
     this.redoStack = [];

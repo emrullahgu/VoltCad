@@ -93,3 +93,50 @@ export function countBlocks(doc, onlyIds = null) {
   }
   return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'tr'));
 }
+
+/** Görünürlük durumlu dinamik semboller (durum = mevcut sembol varyantları) */
+export const DYNAMIC_SYMBOLS = [
+  { name: 'VC_DIN_PRIZ', label: 'Priz (dinamik)', cat: 'priz', states: [['Topraklı', 'VC_PRIZ_TOPRAKLI'], ['Çift', 'VC_PRIZ_CIFT'], ['Etanj', 'VC_PRIZ_ETANJ'], ['Trifaze', 'VC_PRIZ_TRIFAZE']] },
+  { name: 'VC_DIN_ANAHTAR', label: 'Anahtar (dinamik)', cat: 'anahtar', states: [['Adi', 'VC_ANAHTAR'], ['Komütatör', 'VC_ANAHTAR_KOMUTATOR'], ['Vavien', 'VC_ANAHTAR_VAVIEN'], ['Buton', 'VC_BUTON']] },
+  { name: 'VC_DIN_ARMATUR', label: 'Armatür (dinamik)', cat: 'aydinlatma', states: [['LED panel', 'VC_ARMATUR_PANEL'], ['Lineer', 'VC_ARMATUR_LINEER'], ['Spot', 'VC_SPOT'], ['Aplik', 'VC_APLIK'], ['Acil', 'VC_ACIL_AYD']] },
+  { name: 'VC_DIN_KORUMA', label: 'Koruma elemanı (dinamik)', cat: 'tek_hat', states: [['MCB', 'VC_MCB'], ['KAK', 'VC_KAK'], ['Sigorta', 'VC_SIGORTA'], ['Kontaktör', 'VC_KONTAKTOR']] },
+];
+
+/** Bloklardan görünürlük durumlu dinamik blok oluşturur: states = [[durumAdı, kaynakBlokAdı], ...] */
+export function makeVisibilityBlock(doc, name, states) {
+  const entities = [], vis = [];
+  for (const [stName, src] of states) {
+    if (!doc.blocks.has(src)) ensureSymbolBlock(doc, src);
+    const b = doc.blocks.get(src);
+    if (!b) continue;
+    const bp = b.basePoint || { x: 0, y: 0 };
+    const idx = [];
+    for (const e of b.entities || []) {
+      const c = structuredClone(e);
+      // taban noktasını ortak orijine kaydır
+      for (const k of ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4']) if (c[k]) { c[k].x -= bp.x; c[k].y -= bp.y; }
+      if (c.vertices) for (const v of c.vertices) { v.x -= bp.x; v.y -= bp.y; }
+      idx.push(entities.length); entities.push(c);
+    }
+    vis.push({ name: stName, idx });
+  }
+  const blk = { name, basePoint: { x: 0, y: 0, z: 0 }, entities, _vis: { states: vis } };
+  doc.blocks.set(name, blk);
+  return blk;
+}
+
+export function ensureDynamicSymbol(doc, name) {
+  if (doc.blocks.has(name)) return doc.blocks.get(name);
+  const d = DYNAMIC_SYMBOLS.find((x) => x.name === name);
+  return d ? makeVisibilityBlock(doc, name, d.states) : null;
+}
+
+/** DXF dışa aktarım: dinamik blok eklemesi için duruma özel statik blok adı (gerekirse oluşturur) */
+export function staticBlockFor(doc, e) {
+  const b = doc.blocks.get(e.name);
+  if (!b?._vis?.states?.length) return e.name;
+  const st = b._vis.states.find((s) => s.name === e._state) || b._vis.states[0];
+  const nm = `${e.name}_${st.name}`.replace(/[^A-Za-z0-9_\-$ÇĞİÖŞÜçğıöşü]/g, '_');
+  if (!doc.blocks.has(nm)) { const keep = new Set(st.idx); doc.blocks.set(nm, { name: nm, basePoint: b.basePoint, entities: b.entities.filter((_, i) => keep.has(i)), _derived: true }); }
+  return nm;
+}

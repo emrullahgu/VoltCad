@@ -7,7 +7,7 @@ import { exportSvg, renderImage, printCanvas } from './exporters.js';
 import { ACI } from './colors.js';
 import { cleanMText, bulgePts } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
-import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock } from './symbols.js';
+import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
 import { tess, LW_TABLE } from './geometry.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from './calc.js';
 import { piecesOf } from './modify.js';
@@ -198,6 +198,11 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: 'Hızlı yazdır (ekran görüntüsü)', run: printDrawing },
   { label: 'Çizim bilgileri', run: showInfo },
 ]));
+const btnParam = setLbl(tbtn('matchprop', 'Parametrik', 'Kısıtlamalar ve dinamik blok'), 'Parametrik ▾');
+$('#fileGroup').append(menu(btnParam, [
+  ['Yatay', 'GH'], ['Düşey', 'GV'], ['Paralel', 'GPA'], ['Dik', 'GPE'], ['Eşit', 'GE'], ['Çakışık (uç)', 'GCO'], ['Sabit', 'GF'], ['Eşmerkezli', 'GCON'],
+  ['Uzunluk (boyutsal)', 'DCLEN'], ['Yarıçap (boyutsal)', 'DCRAD'], ['Kısıtlama sil', 'DELCON'], ['Simgeleri göster/gizle', 'CSHOW'], ['Dinamik blok oluştur', 'DYNBLOCK'],
+].map(([label, kbd]) => ({ label, kbd, run: () => { editor.run(kbd); canvas.focus(); } }))));
 const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('undo'));
 const btnRedo = tbtn('redo', '', 'Yinele (Ctrl+Y)', () => editor.run('redo'));
 $('#editGroup').append(btnUndo, btnRedo);
@@ -279,6 +284,7 @@ const CMD_DESC = {
   move: 'Taşı', copy: 'Kopyala', rotate: 'Döndür', scale: 'Ölçekle', mirror: 'Aynala', offset: 'Ötele', trim: 'Kırp', extend: 'Uzat', fillet: 'Yuvarla / köşe',
   explode: 'Parçala', array: 'Dizi', matchprop: 'Özellik eşle', erase: 'Sil', dist: 'Mesafe', area: 'Alan', areapick: 'İç noktadan alan', hatch: 'Tarama',
   block: 'Blok oluştur', insert: 'Blok ekle', plot: 'Ölçekli PDF', panel: 'Pano cetveli / tek hat', dimlin: 'Doğrusal ölçü', dimal: 'Hizalı ölçü',
+  'gc:HOR': 'Yatay kısıtlama', 'gc:VER': 'Düşey kısıtlama', 'gc:PAR': 'Paralel kısıtlama', 'gc:PERP': 'Dik kısıtlama', 'gc:EQ': 'Eşit kısıtlama', 'gc:COIN': 'Çakışık kısıtlama', 'gc:FIX': 'Sabit kısıtlama', 'gc:CONC': 'Eşmerkezli kısıtlama', 'gc:LEN': 'Uzunluk kısıtlaması', 'gc:RAD': 'Yarıçap kısıtlaması', delcon: 'Kısıtlama sil', dynblock: 'Dinamik blok', mview: 'Görünüm penceresi', layoutnew: 'Yeni pafta',
   arraypolar: 'Dairesel dizi', dimarc: 'Yay uzunluğu ölçüsü', dimord: 'Koordinat ölçüsü',
   ellipse: 'Elips', spline: 'Spline', polygon: 'Çokgen', chamfer: 'Pah kır', dimrad: 'Yarıçap ölçüsü', dimdia: 'Çap ölçüsü', dimang: 'Açısal ölçü', dimstyle: 'Ölçü stili', table: 'Tablo', xattach: 'Dış referans (XREF)', aliasedit: 'Komut takma adları',
   zoomext: 'Tümünü göster', stretch: 'Uzat-taşı', break: 'Kopar', join: 'Birleştir', overkill: 'Çift nesneleri sil', purge: 'Kullanılmayanları temizle', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
@@ -1052,6 +1058,31 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Oluştur')));
 });
 
+// ---------- Sayı sorma + dinamik blok oluşturma ----------
+app.askNumber = (title, value) => openDlg((f, resolve, close) => {
+  const inp = h('input', { type: 'number', step: 'any', value: String(value), autofocus: true });
+  const ok = () => { resolve(+inp.value); close(); };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+  f.append(h('h2', {}, title), inp, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tamam')));
+});
+app.dynBlockDialog = () => openDlg((f, resolve, close) => {
+  const names = [...doc.blocks.keys()].filter((n) => !n.startsWith('*') && !doc.blocks.get(n)._vis && !doc.blocks.get(n)._derived).sort((a, b) => a.localeCompare(b, 'tr'));
+  const nm = h('input', { value: 'DIN_BLOK_' + (([...doc.blocks.keys()].filter((n) => n.startsWith('DIN_BLOK_')).length) + 1) });
+  const rows = names.map((n) => { const cb = h('input', { type: 'checkbox' }); const lbl = h('input', { value: SYMBOLS.find((s) => s.name === n)?.label || n, style: 'width:180px' }); return { n, cb, lbl, el: h('div', { class: 'row' }, h('label', { class: 'chk', style: 'margin:0;flex:0 0 220px' }, cb, n), lbl) }; });
+  const ok = () => {
+    const st = rows.filter((r) => r.cb.checked).map((r) => [r.lbl.value || r.n, r.n]);
+    if (st.length < 2) { toast('En az iki blok seçin', true); return; }
+    if (doc.blocks.has(nm.value)) { toast('Bu adda blok var', true); return; }
+    makeVisibilityBlock(doc, nm.value, st);
+    resolve(true); close();
+    app.activeSymbol = nm.value; app.blockScale = 1; editor.run('symbol:' + nm.value);
+    toast(`"${nm.value}" dinamik bloğu: ${st.length} görünürlük durumu — yerleştirin, durumu Özellik panelinden seçin`);
+  };
+  f.append(h('h2', {}, 'Dinamik blok (görünürlük durumları)'), h('label', {}, 'Blok adı', nm), h('p', { class: 'muted' }, 'Her seçilen blok bir görünürlük durumu olur (ad değiştirilebilir). Sembol kütüphanesi bloklarını kullanmak için önce çizime bir kez ekleyin.'),
+    h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, 'Çizimde blok yok.')])),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Oluştur')));
+});
+
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
 function plotDialog() {
@@ -1470,6 +1501,8 @@ function renderProps() {
       }
       case 'INSERT': {
         a2('Blok', ro(e.name));
+        const vb = doc.blocks.get(e.name)?._vis;
+        if (vb?.states?.length) a2('Görünürlük', h('select', { onchange: (ev) => set('Görünürlük durumu', (x) => { x._state = ev.target.value; }) }, ...vb.states.map((s) => h('option', { value: s.name, selected: (e._state || vb.states[0].name) === s.name }, s.name))));
         a2('Konum', ro(`${fmt(e.insertionPoint.x)}, ${fmt(e.insertionPoint.y)}`));
         a2('Açı (°)', numIn((e.rotation || 0) * R2D, (v) => set('Blok açısı', (x) => { x.rotation = v / R2D; })));
         a2('Ölçek X/Y', ro(`${fmt(e.xScale ?? 1, 4)} / ${fmt(e.yScale ?? 1, 4)}`));
@@ -1614,7 +1647,14 @@ function renderSymbols() {
     }));
     grid.lastChild.append(h('span', {}, s.label));
   }
+  const dynGrid = h('div', { class: 'sym-grid' }, h('div', { class: 'cat-title' }, 'Dinamik semboller (görünürlük durumu: Özellik panelinden)'),
+    ...DYNAMIC_SYMBOLS.map((d) => {
+      const first = SYMBOLS.find((s) => s.name === d.states[0][1]);
+      const b = h('button', { class: 'sym-btn', 'data-name': d.name, title: `${d.label}: ${d.states.map((s) => s[0]).join(' / ')}`, html: first ? symbolSvg(first, tess, 40) : '', onclick: () => { app.activeSymbol = d.name; editor.run('symbol:' + d.name); canvas.focus(); } });
+      b.append(h('span', {}, d.label)); return b;
+    }));
   box.replaceChildren(
+    dynGrid,
     h('div', { class: 'prop-grid' }, h('label', {}, 'Sembol boyu'), size, h('label', {}, 'Oto. katman'), h('label', { class: 'chk', style: 'margin:0' }, auto, 'Kategoriye göre E-… katmanı')),
     h('p', { class: 'note' }, 'Sembole tıklayın, çizimde istediğiniz yerlere tıklayarak yerleştirin. Açı için komut satırına A90 yazın. Esc ile bitirin.'),
     grid,

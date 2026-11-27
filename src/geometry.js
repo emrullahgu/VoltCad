@@ -364,10 +364,17 @@ export function tess(e, ctx, out) {
           const bp = blk.basePoint || { x: 0, y: 0 };
           const ip = e.insertionPoint;
           const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+          // görünürlük durumlu (dinamik) blok: yalnız etkin duruma ait nesneler
+          let ents = blk.entities;
+          if (blk._vis?.states?.length) {
+            const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
+            const keep = new Set(st.idx);
+            ents = blk.entities.filter((_, i) => keep.has(i));
+          }
           for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
             const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
             childCtx.m = mul(mo, local);
-            for (const be of blk.entities) tess(be, childCtx, out);
+            for (const be of ents) tess(be, childCtx, out);
           }
         } else {
           childCtx.m = m;

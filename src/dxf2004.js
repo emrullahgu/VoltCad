@@ -5,6 +5,7 @@ import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci, hexToRgb, ACI } from './colors.js';
 import { tess, I } from './geometry.js';
 import { primsToEntities } from './modify.js';
+import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 
 const R2D = 180 / Math.PI;
@@ -87,7 +88,7 @@ export function writeDxf2004(doc) {
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
   // ---------- Blok kullanımı ----------
-  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean);
+  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e));
   const used = [];
   const usedSet = new Set();
   const visit = (list) => {

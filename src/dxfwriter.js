@@ -4,6 +4,7 @@
 import { nearestAci } from './colors.js';
 import { tess, I } from './geometry.js';
 import { hatchSegments } from './pdf.js';
+import { staticBlockFor } from './symbols.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -219,7 +220,7 @@ function collectBlocks(ents, blocks, used) {
 /** @param doc CadDocument  @returns string (ASCII DXF) */
 export function writeDxf(doc) {
   const w = new W();
-  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean);
+  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e));
   const ext = doc.extents(false) || [0, 0, 100, 100];
   // HEADER
   w.g(0, 'SECTION'); w.g(2, 'HEADER');
