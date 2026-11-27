@@ -243,7 +243,7 @@ const CMD_DESC = {
   move: 'Taşı', copy: 'Kopyala', rotate: 'Döndür', scale: 'Ölçekle', mirror: 'Aynala', offset: 'Ötele', trim: 'Kırp', extend: 'Uzat', fillet: 'Yuvarla / köşe',
   explode: 'Parçala', array: 'Dizi', matchprop: 'Özellik eşle', erase: 'Sil', dist: 'Mesafe', area: 'Alan', areapick: 'İç noktadan alan', hatch: 'Tarama',
   block: 'Blok oluştur', insert: 'Blok ekle', plot: 'Ölçekli PDF', panel: 'Pano cetveli / tek hat', dimlin: 'Doğrusal ölçü', dimal: 'Hizalı ölçü',
-  zoomext: 'Tümünü göster', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
+  zoomext: 'Tümünü göster', stretch: 'Uzat-taşı', break: 'Kopar', join: 'Birleştir', overkill: 'Çift nesneleri sil', purge: 'Kullanılmayanları temizle', undo: 'Geri al', redo: 'Yinele', image: 'Resim / taranmış PDF altlık', light: 'Aydınlatma hesabı',
 };
 const EXTRA_CMDS = { APPLOAD: 'LISP yükle', SCRIPT: 'Betik çalıştır', PDFIMPORT: 'PDF içe aktar', LISP: 'LISP konsolu' };
 let cmdHistory = []; try { cmdHistory = JSON.parse(localStorage.getItem('voltcad.history') || '[]'); } catch { /* yok say */ }
@@ -927,7 +927,7 @@ $('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
     ['Sol→sağ pencere', 'Tamamen içeride kalanları seç'], ['Sağ→sol pencere', 'Kesişenleri seç'], ['Shift+tık', 'Seçime ekle / çıkar'], ['Çift tık', 'Yazı, öznitelik veya özellik düzenle'],
     ['L, PL, REC, C, A, T', 'Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı'], ['DLI, DAL', 'Doğrusal / hizalı ölçü'], ['RC, N', 'Revizyon bulutu, revizyon notu (REVİZYON katmanına)'],
     ['M, CO, RO, SC, MI', 'Taşı, kopyala, döndür, ölçekle, aynala'], ['O, TR, EX, F', 'Ötele, kırp (tıkla-sil), uzat, yuvarla/köşe (R5 ile yarıçap)'],
-    ['X, AR, MA, E / Del', 'Parçala, dizi, özellik eşle, sil'], ['H, B, I', 'Tarama, blok oluştur, blok ekle'], ['Ctrl+P / PLOT', 'Ölçekli PDF (kâğıt, ölçek, pencere, antet)'], ['DI, AA', 'Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)'],
+    ['X, AR, MA, E / Del', 'Parçala, dizi, özellik eşle, sil'], ['S, BR, J', 'Uzat-taşı (kesişen pencere), kopar (2 nokta), birleştir (polyline)'], ['OVERKILL, PU', 'Çift/sıfır uzunluklu nesneleri sil, kullanılmayan katman/blokları temizle'], ['H, B, I', 'Tarama, blok oluştur, blok ekle'], ['Ctrl+P / PLOT', 'Ölçekli PDF (kâğıt, ölçek, pencere, antet)'], ['DI, AA', 'Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)'],
     ['Sembol sekmesi', 'Elektrik sembolleri (otomatik E-… katmanı), blok metrajı → CSV'], ['Hesap sekmesi', 'Seçili güzergâhtan gerilim düşümü, en küçük uygun kesit, çizime not'],
     ['@dx,dy · @L<açı · x,y · sayı', 'Koordinat girişi (sayı: imleç yönünde mesafe)'], ['Enter / Boşluk / sağ tık', 'Komutu bitir veya son komutu tekrarla'],
     ['F3 · F7 · F8', 'Nesne yakalama (uç, orta, merkez, çeyrek, kesişim) · ızgara · ORTHO'], ['Ctrl+Z / Ctrl+Y', 'Geri al / yinele'], ['Ctrl+S · Ctrl+P · Ctrl+F', 'DXF kaydet · yazdır/PDF · yazı bul'],
@@ -1545,6 +1545,7 @@ app.lispCommand = (name) => {
   return true;
 };
 app.focusCommand = () => $('#cmdInput').focus();
+app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
 app.save = () => saveDxf(false);
 
 async function getLispLib() { try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }

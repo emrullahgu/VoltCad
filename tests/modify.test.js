@@ -91,3 +91,24 @@ test('iç noktadan sınır: kesişen ayrı çizgilerle iki oda', async () => {
   assert.ok(Math.abs(A2 / 2 - 40 * 50) < 1e-6, 'sol oda alanı ' + A2 / 2);
   assert.equal(findBoundary(doc, 200, 25, [-10, -10, 300, 60]), null);
 });
+
+test('BREAK, JOIN, OVERKILL, PURGE', async () => {
+  const { breakEntity, joinEntities, overkillIds, purgeInfo } = await import('../src/modify.js');
+  const br = breakEntity(L(0, 0, 100, 0), [30, 0], [60, 0]);
+  assert.deepStrictEqual(br.map((e) => [Math.round(e.startPoint.x), Math.round(e.endPoint.x)]), [[0, 30], [60, 100]]);
+  const j = joinEntities([L(0, 0, 10, 0), L(10, 10, 10, 0), L(0, 10, 10, 10), L(0, 0, 0, 10)]);
+  assert.equal(j.entity.flag, 1); assert.equal(j.entity.vertices.length, 4); assert.equal(j.leftover, 0);
+  const doc = new CadDocument();
+  const ids = doc.addEntities('x', [L(0, 0, 5, 5), L(5, 5, 0, 0), L(1, 1, 1, 1), L(2, 2, 3, 3)]);
+  assert.equal(overkillIds(doc, ids).length, 2);
+  doc.addLayer('BOS'); doc.blocks.set('KULLANILMAYAN', { name: 'KULLANILMAYAN', entities: [] });
+  const pi = purgeInfo(doc);
+  assert.deepStrictEqual([pi.layers, pi.blocks], [['BOS'], ['KULLANILMAYAN']]);
+});
+
+test('JOIN: bağlanmayan nesne zincire dahil edilmez', async () => {
+  const { joinEntities } = await import('../src/modify.js');
+  const r = joinEntities([L(0, 0, 10, 0), L(50, 50, 60, 60), L(10, 0, 20, 5)]);
+  assert.deepStrictEqual(r.used.sort(), [0, 2]);
+  assert.equal(r.leftover, 1);
+});

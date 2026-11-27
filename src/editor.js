@@ -1,6 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
-import { trimEntity, extendEntity, offsetEntity, filletLines, explodeEntity } from './modify.js';
+import { trimEntity, extendEntity, offsetEntity, filletLines, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from './symbols.js';
 import { transformEntity } from './document.js';
 import { findBoundary } from './boundary.js';
@@ -45,6 +45,11 @@ export const COMMANDS = {
   IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
+  S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
+  BR: 'break', BREAK: 'break', KOPAR: 'break',
+  J: 'join', JOIN: 'join', BIRLESTIR: 'join',
+  OVERKILL: 'overkill', OK: 'overkill', TEMIZLE: 'overkill',
+  PU: 'purge', PURGE: 'purge', ARINDIR: 'purge',
   U: 'undo', UNDO: 'undo', REDO: 'redo',
   ESC: 'cancel',
 };
@@ -415,7 +420,7 @@ export class Editor {
     const name = COMMANDS[cmdRaw.toUpperCase()] || cmdRaw;
     const app = this.app;
     this.cancel(true);
-    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block'];
+    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join'];
     if (needsSel.includes(name) && this.sel.size === 0) {
       this.pendingCommand = name;
       app.prompt('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)');
@@ -469,6 +474,40 @@ export class Editor {
       case 'plot': app.plotDialog?.(); return;
       case 'panel': app.panelDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
+      case 'join': {
+        const ids = [...this.sel].filter((id) => ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(this.doc.items.get(id)?.e.type));
+        if (ids.length < 2) { app.message('Birleştirmek için en az iki çizgi/yay/polyline seçin', true); return; }
+        const r = joinEntities(ids.map((id) => this.doc.items.get(id).e), Math.max(1e-6, this.tol(1) * 1e-3));
+        if (!r || r.joined < 2) { app.message('Uç uca gelen nesne bulunamadı', true); return; }
+        if (r.leftover) app.message(`${r.leftover} nesne zincire bağlanmadı ve yerinde bırakıldı`);
+        const nid = newId();
+        const joinedIds = r.used.map((k) => ids[k]);
+        this.doc.commit(`Birleştir (${r.joined})`, [...joinedIds.map((id) => ({ id, before: structuredClone(this.doc.items.get(id).e), after: null })), { id: nid, before: null, after: r.entity }]);
+        this.sel.clear(); this.sel.add(nid); this.selectionChanged();
+        app.message(`${r.joined} nesne tek polyline oldu${r.entity.flag & 1 ? ' (kapalı)' : ''}`);
+        return;
+      }
+      case 'overkill': {
+        const ids = this.sel.size ? [...this.sel] : [...this.doc.order];
+        const del = overkillIds(this.doc, ids);
+        if (!del.length) { app.message('Çift veya sıfır uzunluklu nesne bulunamadı'); return; }
+        this.doc.deleteIds(`Overkill: ${del.length} nesne`, del);
+        this.sel.clear(); this.selectionChanged();
+        app.message(`${del.length} çift/sıfır uzunluklu nesne silindi (${this.sel.size ? 'seçimde' : 'tüm çizimde'})`);
+        return;
+      }
+      case 'purge': {
+        const info = purgeInfo(this.doc, [this.currentLayer]);
+        if (!info.layers.length && !info.blocks.length) { app.message('Temizlenecek kullanılmayan katman/blok yok'); return; }
+        app.confirm?.('Kullanılmayanları temizle', `${info.layers.length} katman, ${info.blocks.length} blok tanımı silinecek:\n${[...info.layers, ...info.blocks].slice(0, 30).join(', ')}${info.layers.length + info.blocks.length > 30 ? '…' : ''}`, 'Temizle').then((ok) => {
+          if (!ok) return;
+          for (const n of info.layers) this.doc.layers.delete(n);
+          for (const n of info.blocks) this.doc.blocks.delete(n);
+          this.doc.dirty = true; this.doc.emit('change'); app.onLayers?.();
+          app.message(`${info.layers.length} katman, ${info.blocks.length} blok temizlendi`);
+        });
+        return;
+      }
 
       case 'draworder': app.drawOrder?.('back'); return;
       case 'cancel': return;
@@ -1272,6 +1311,65 @@ const TOOLS = {
     return t;
   },
 
+  stretch: (ed) => {
+    const t = {
+      prompt: 'UZAT-TAŞI (STRETCH) — Kesişen pencerenin ilk köşesi', pts: [], win: null, ids: [],
+      base: () => t.pts.at(-1),
+      onPoint(p) {
+        if (!t.win) {
+          t.pts.push(p);
+          if (t.pts.length === 2) {
+            const [a, b] = t.pts;
+            t.win = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+            t.ids = ed.boxSelect(t.win, true);
+            t.pts = [];
+            ed.sel.clear(); t.ids.forEach((id) => ed.sel.add(id)); ed.selectionChanged();
+            ed.setPrompt(`UZAT-TAŞI — ${t.ids.length} nesne; baz noktası`);
+          } else ed.setPrompt('UZAT-TAŞI — Karşı köşe');
+          return;
+        }
+        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('UZAT-TAŞI — Hedef nokta (@dx,dy)'); return; }
+        const dx = p[0] - t.pts[0][0], dy = p[1] - t.pts[0][1];
+        ed.doc.modifyIds('Uzat-taşı', t.ids, (e) => stretchEntity(e, t.win, dx, dy));
+        ed.sel.clear(); ed.selectionChanged();
+        ed.finishTool(`${t.ids.length} nesne uzatıldı/taşındı`);
+      },
+      preview(ctx, r, c) {
+        if (!t.win && t.pts.length === 1) { const a = t.pts[0]; ctx.setLineDash([5, 4]); ctx.strokeStyle = '#3cc85a'; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); return; }
+        if (t.win && t.pts.length) {
+          const dx = c[0] - t.pts[0][0], dy = c[1] - t.pts[0][1];
+          linePath(ctx, r, [t.pts[0], c]);
+          for (const id of t.ids.slice(0, 500)) { const e = structuredClone(ed.doc.items.get(id).e); stretchEntity(e, t.win, dx, dy); previewEntity(ctx, r, ed, e); }
+        }
+      },
+    };
+    return t;
+  },
+
+  break: (ed) => {
+    const ok = (it) => ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type);
+    const t = {
+      prompt: 'KOPAR — Nesneyi ilk kopma noktasından seçin', id: null, pts: [],
+      base: () => t.pts[0],
+      onPoint(p) {
+        if (t.id == null) {
+          const id = ed.hitTest(p[0], p[1], ed.tol(8), ok);
+          if (id == null) { ed.app.message('Çizgi, yay, daire veya polyline seçin'); return; }
+          t.id = id; t.pts.push(p); t.skipSnapIds = null;
+          ed.setPrompt('KOPAR — İkinci kopma noktası (aynı nokta için @ yazın)');
+          return;
+        }
+        const e = ed.doc.items.get(t.id).e;
+        const parts = breakEntity(e, t.pts[0], p);
+        if (!parts) { ed.app.message('Kopma yapılamadı', true); ed.finishTool(); return; }
+        ed.doc.commit('Kopar', [{ id: t.id, before: structuredClone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x }))]);
+        ed.finishTool(`Koparıldı → ${parts.length} parça`);
+      },
+      onValue(s) { if (s.trim() === '@' && t.id != null) { t.onPoint([t.pts[0][0] + 1e-9, t.pts[0][1]]); return true; } return false; },
+    };
+    return t;
+  },
+
   dimlin: (ed) => dimTool(ed, false),
   dimal: (ed) => dimTool(ed, true),
 
@@ -1337,6 +1435,27 @@ function suggestBlockName(doc) {
   let i = 1;
   while (doc.blocks.has('BLOK_' + i)) i++;
   return 'BLOK_' + i;
+}
+
+/** STRETCH: pencere içindeki uç noktaları/köşeleri taşı; tamamen içindeki veya ekleme noktası içerdeki nesneyi bütün taşı */
+function stretchEntity(e, [x0, y0, x1, y1], dx, dy) {
+  const inw = (p) => p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const mv = (p) => { p.x += dx; p.y += dy; };
+  switch (e.type) {
+    case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
+    case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
+      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+      for (const v of e.vertices || []) if (inw({ x: v.x * flip, y: v.y })) { v.x += dx * flip; v.y += dy; }
+      return;
+    }
+    case 'DIMENSION':
+      if (e._native) { for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint']) if (inw(e[k])) mv(e[k]); return; }
+      transformEntity(e, translate(dx, dy)); return;
+    default: {
+      const ref = e.insertionPoint || e.center || e.startPoint || e.position;
+      if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));
+    }
+  }
 }
 
 function circum(a, b, c) {

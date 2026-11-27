@@ -403,3 +403,100 @@ export function explodeEntity(doc, e) {
   }
   return null;
 }
+
+// ---------- BREAK: iki nokta arasını kopar ----------
+export function breakEntity(e0, p1, p2) {
+  const P = piecesOf(e0);
+  if (!P) return null;
+  const N = P.pieces.length;
+  const param = (x, y) => { let best = { t: 0, d: Infinity }; P.pieces.forEach((pc, i) => { const r = nearestOnPiece(pc, x, y); if (r.d < best.d) best = { t: i + r.u, d: r.d }; }); return best.t; };
+  let a = param(p1[0], p1[1]), b = param(p2[0], p2[1]);
+  if (Math.abs(a - b) < 1e-9) return null;
+  if (P.circle) {
+    // daire: a'dan b'ye (CCW) kısım silinir, kalan yay b -> a
+    const pc = P.pieces[0];
+    const s = pc.a0 + TAU * b, en = pc.a0 + TAU * a;
+    return [{ ...clone(e0), type: 'ARC', startAngle: norm(s), endAngle: norm(en), handle: undefined }];
+  }
+  if (a > b) [a, b] = [b, a];
+  if (P.closed) {
+    const r = subEntity(e0, { ...P, pieces: [...P.pieces, ...P.pieces] }, b, a + N);
+    return r ? [r] : null;
+  }
+  const out = [];
+  if (a > 1e-9) { const r = subEntity(e0, P, 0, a); if (r) out.push(r); }
+  if (b < N - 1e-9) { const r = subEntity(e0, P, b, N); if (r) out.push(r); }
+  return out;
+}
+
+// ---------- JOIN: uç uca gelen çizgi/yay/polyline'ları tek polyline yap ----------
+export function joinEntities(ents, tol = 1e-6) {
+  const segs = [];
+  ents.forEach((e, idx) => { const P = piecesOf(e); if (!P || P.closed) return; const ps = P.pieces; ps.idx = idx; segs.push(ps); });
+  if (segs.length < 2) return null;
+  const used = [segs[0].idx];
+  const startOf = (ps) => pieceAt(ps[0], 0), endOf = (ps) => pieceAt(ps[ps.length - 1], 1);
+  const rev = (ps) => ps.slice().reverse().map((pc) => (pc.k === 'L' ? { k: 'L', a: pc.b, b: pc.a } : { k: 'A', c: pc.c, r: pc.r, a0: pc.a0 + pc.sw, sw: -pc.sw }));
+  const eqp = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+  let chain = segs.shift();
+  let progress = true;
+  while (segs.length && progress) {
+    progress = false;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (eqp(endOf(chain), startOf(s))) chain = [...chain, ...s];
+      else if (eqp(endOf(chain), endOf(s))) chain = [...chain, ...rev(s)];
+      else if (eqp(startOf(chain), endOf(s))) chain = [...s, ...chain];
+      else if (eqp(startOf(chain), startOf(s))) chain = [...rev(s), ...chain];
+      else continue;
+      used.push(s.idx); segs.splice(i, 1); progress = true; break;
+    }
+  }
+  const closed = eqp(startOf(chain), endOf(chain));
+  const verts = chain.map((pc) => { const p = pieceAt(pc, 0); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
+  if (!closed) { const l = endOf(chain); verts.push({ x: l[0], y: l[1], bulge: 0 }); }
+  const base = ents[0];
+  return { entity: { type: 'LWPOLYLINE', layer: base.layer, colorIndex: base.colorIndex ?? 256, lineType: base.lineType, flag: closed ? 1 : 0, constantWidth: 0, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } }, joined: used.length, used, leftover: ents.length - used.length };
+}
+
+// ---------- OVERKILL: çift ve sıfır uzunluklu nesneler ----------
+export function overkillIds(doc, ids, tol = 1e-6) {
+  const q = (v) => Math.round(v / tol);
+  const seen = new Set();
+  const del = [];
+  const sig = (e) => {
+    const P = (p) => `${q(p.x)},${q(p.y)}`;
+    switch (e.type) {
+      case 'LINE': { const a = P(e.startPoint), b = P(e.endPoint); if (a === b) return 'ZERO'; return `L|${[a, b].sort().join('|')}`; }
+      case 'CIRCLE': return `C|${P(e.center)}|${q(e.radius)}`;
+      case 'ARC': return `A|${P(e.center)}|${q(e.radius)}|${q(e.startAngle)}|${q(e.endAngle)}`;
+      case 'POINT': return `P|${P(e.position)}`;
+      case 'TEXT': return `T|${P(e.startPoint)}|${e.text}|${q(e.textHeight)}`;
+      case 'MTEXT': return `M|${P(e.insertionPoint)}|${e.text}`;
+      case 'INSERT': return `I|${e.name}|${P(e.insertionPoint)}|${q(e.rotation || 0)}|${q(e.xScale ?? 1)}|${q(e.yScale ?? 1)}`;
+      case 'LWPOLYLINE': { const v = (e.vertices || []).map((p) => `${q(p.x)},${q(p.y)},${q(p.bulge || 0)}`); if (v.length < 2 || new Set(v.map((s) => s.split(',').slice(0, 2).join())).size < 2) return 'ZERO'; return `W|${e.flag & 1}|${v.join(';')}`; }
+      default: return null;
+    }
+  };
+  for (const id of ids) {
+    const it = doc.items.get(id);
+    if (!it) continue;
+    const s = sig(it.e);
+    if (s == null) continue;
+    if (s === 'ZERO') { del.push(id); continue; }
+    const key = `${it.e.layer}|${s}`;
+    if (seen.has(key)) del.push(id); else seen.add(key);
+  }
+  return del;
+}
+
+// ---------- PURGE: kullanılmayan katman ve bloklar ----------
+export function purgeInfo(doc, keepLayers = []) {
+  const usedLayers = new Set(['0', ...keepLayers]);
+  const usedBlocks = new Set();
+  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if ((e.type === 'INSERT' || e.type === 'DIMENSION') && e.name && !usedBlocks.has(e.name)) { usedBlocks.add(e.name); visit(doc.blocks.get(e.name)?.entities || []); } } };
+  visit(doc.order.map((id) => doc.items.get(id).e));
+  const layers = [...doc.layers.keys()].filter((n) => !usedLayers.has(n) && n.toUpperCase() !== 'DEFPOINTS');
+  const blocks = [...doc.blocks.keys()].filter((n) => !usedBlocks.has(n) && !/^\*(model|paper)_space/i.test(n));
+  return { layers, blocks };
+}
