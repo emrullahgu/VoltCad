@@ -60,3 +60,21 @@ test('DXF ölçüleri LibreDWG ile geri okunur ve bloklarıyla çizilir', async 
   assert.ok(back.blocks.has(dims[0].e.name), dims[0].e.name);
   assert.ok(dims[0].prims.some((p) => p.t === 'text' && /3000/.test(p.str || p.text || '')), 'ölçü yazısı bloktan çizilir');
 });
+
+test('DXF: MLEADER → LEADER + MTEXT (düzenlenebilir)', { skip: !ez && 'ezdxf yok' }, () => {
+  const doc = new CadDocument();
+  doc.addEntities('m', [{ type: 'MULTILEADER', layer: '0', textHeight: 100, arrowheadSize: 80, textContent: 'KABLO TAVASI\\P300x60', textAnchor: { x: 1200, y: 900 },
+    leaderSections: [{ leaderLines: [{ vertices: [{ x: 0, y: 0 }] }], lastLeaderLinePoint: { x: 1000, y: 800 }, doglegVector: { x: 1, y: 0 }, doglegLength: 150 }] }]);
+  fs.writeFileSync('/tmp/vc_ml.dxf', writeDxf2004(doc));
+  const r = JSON.parse(execFileSync('python3', ['-c', `import ezdxf,json
+from ezdxf import recover
+d,a=recover.readfile('/tmp/vc_ml.dxf')
+m=d.modelspace()
+l=m.query('LEADER')[0]; t=m.query('MTEXT')[0]
+print(json.dumps({"err":[x.message for x in a.errors],"v":[[round(p[0]),round(p[1])] for p in l.vertices],"arrow":l.dxf.has_arrowhead,"txt":t.plain_text(),"asz":d.dimstyles.get(l.dxf.dimstyle).dxf.dimasz}))`]).toString());
+  assert.deepEqual(r.err, []);
+  assert.deepEqual(r.v, [[0, 0], [1000, 800], [1150, 800]]);
+  assert.equal(r.arrow, 1);
+  assert.equal(r.asz, 80);
+  assert.ok(r.txt.includes('KABLO TAVASI') && r.txt.includes('300x60'));
+});

@@ -255,9 +255,41 @@ export function writeDxf2004(doc) {
     return true;
   }
 
+/** MLEADER → düzenlenebilir LEADER(lar) + MTEXT (DXF 2004'te MLEADER yerine; ok boyu kendi DIMSTYLE kaydıyla) */
+  function writeMLeader(e, owner) {
+    const secs = e.leaderSections || [];
+    if (!secs.length) return false;
+    const h = e.textHeight || 2.5, as = e.arrowheadSize || h;
+    const style = dimStyleFor({ _native: true, _dimTxt: h, _dimAsz: as, _prec: 2 });
+    let n = 0;
+    for (const sec of secs) {
+      for (const ln of sec.leaderLines || []) {
+        const v = [...(ln.vertices || [])];
+        if (sec.lastLeaderLinePoint) v.push(sec.lastLeaderLinePoint);
+        if (sec.lastLeaderLinePoint && sec.doglegVector && e.doglegEnabled !== false) {
+          const p = sec.lastLeaderLinePoint, d = sec.doglegVector, L = sec.doglegLength || e.doglegLength || 0;
+          if (L > 0) v.push({ x: p.x + d.x * L, y: p.y + d.y * L });
+        }
+        if (v.length < 2) continue;
+        common('LEADER', e, owner, 'AcDbLeader');
+        out.s(3, style); out.i(71, 1); out.i(72, 0); out.i(73, 3); out.i(74, 0); out.i(75, 0);
+        out.f(40, h); out.f(41, 0); out.i(76, v.length);
+        for (const p of v) out.pt(10, { x: p.x, y: p.y, z: 0 });
+        n++;
+      }
+    }
+    if (e.textContent && e.textAnchor) {
+      const rot = e.textDirection ? Math.atan2(e.textDirection.y, e.textDirection.x) : e.textRotation || 0;
+      writeEnt({ type: 'MTEXT', layer: e.layer, colorIndex: e.colorIndex, color: e.color, insertionPoint: { x: e.textAnchor.x, y: e.textAnchor.y, z: 0 }, textHeight: h, rectWidth: e.textWidth || 0, attachmentPoint: 1, text: e.textContent, rotation: rot, lineSpacing: e.textLineSpacingFactor || 1 }, owner);
+      n++;
+    }
+    return n > 0;
+  }
+
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && writeMLeader(e, owner)) return;
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); return;
