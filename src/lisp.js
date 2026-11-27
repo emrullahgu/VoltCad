@@ -11,6 +11,7 @@ export class PickSet { constructor(ids) { this.ids = [...ids]; } }
 export class LispError extends Error {}
 class Closure { constructor(name, params, locals, body, env) { Object.assign(this, { name, params, locals, body, env }); } }
 class Exit extends Error {}
+export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.lines = mode === 'r' ? text.split(/\r?\n/) : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } }
 
 const T = sym('T'), QUOTE = sym('QUOTE'), PAUSE = '\\';
 const isNum = (x) => typeof x === 'bigint' || typeof x === 'number';
@@ -44,6 +45,7 @@ export function show(x, princ = false) {
   if (x instanceof PickSet) return `<Seçim kümesi: ${x.ids.length}>`;
   if (x instanceof Closure) return `#<USUBR @${x.name || 'lambda'}>`;
   if (typeof x === 'function') return `#<SUBR @${x.lname || 'yerleşik'}>`;
+  if (x instanceof LFile) return `#<file "${x.name}">`;
   return String(x);
 }
 
@@ -311,8 +313,37 @@ export class Lisp {
     d('TRANS', ([p]) => p); d('OSNAP', ([p]) => p);
     d('DEG2RAD', ([a]) => num(a) * D2R);
     // çıktı
-    const princ = (q) => (a) => { if (!a.length) return ''; const x = a[0]; this.out(q ? show(x) : show(x, true)); return x ?? null; };
-    d('PRINC', princ(false)); d('PRIN1', princ(true)); d('PRINT', ([x]) => { this.out('\n' + show(x) + ' '); return x; }); d('TERPRI', () => { this.out('\n'); return null; });
+    const toFile = (f, s) => { if (!(f instanceof LFile) || !f.open || f.mode === 'r') throw new LispError('yazma için açık dosya bekleniyordu'); f.buf += s; };
+    const princ = (q) => (a) => { if (!a.length) return ''; const x = a[0]; const s = q ? show(x) : show(x, true); if (a[1] instanceof LFile) toFile(a[1], s); else this.out(s); return x ?? null; };
+    d('PRINC', princ(false)); d('PRIN1', princ(true)); d('PRINT', ([x, f]) => { const s = '\n' + show(x) + ' '; if (f instanceof LFile) toFile(f, s); else this.out(s); return x; });
+    // ---- dosya G/Ç: korumalı sanal klasör (host.vfs) ----
+    const vfs = () => { if (!this.host.vfs) throw new LispError('dosya sistemi kullanılamıyor'); return this.host.vfs; };
+    const base = (n) => String(n).split(/[\\/]/).pop();
+    d('OPEN', ([name, mode]) => {
+      const n = base(str(name)), md = str(mode).toLowerCase()[0];
+      if (!'rwa'.includes(md)) throw new LispError('open: kip "r", "w" veya "a" olmalı');
+      const cur = vfs().get(n);
+      if (md === 'r' && cur == null) return null;
+      return new LFile(n, md, cur ?? '');
+    });
+    d('CLOSE', ([f]) => { if (!(f instanceof LFile)) throw new LispError('close: dosya bekleniyordu'); if (f.open && f.mode !== 'r') vfs().set(f.name, f.buf); f.open = false; this.host.onVfsChange?.(); return null; });
+    d('READ-LINE', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') throw new LispError('read-line: okuma için açık dosya bekleniyordu'); if (f.pos >= f.lines.length || (f.pos === f.lines.length - 1 && f.lines[f.pos] === '')) return null; return f.lines[f.pos++]; });
+    d('READ-CHAR', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') return null; const all = f.lines.join('\n'); f.cpos = f.cpos || 0; return f.cpos < all.length ? BigInt(all.charCodeAt(f.cpos++)) : null; });
+    d('WRITE-LINE', ([x, f]) => { const s = str(x); if (f instanceof LFile) toFile(f, s + '\n'); else this.out('\n' + s); return s; });
+    d('WRITE-CHAR', ([c, f]) => { const s = String.fromCharCode(Number(int(c))); if (f instanceof LFile) toFile(f, s); else this.out(s); return c; });
+    d('FINDFILE', ([n]) => (vfs().has(base(str(n))) ? base(n) : null));
+    d('VL-FILE-DELETE', ([n]) => { const k = base(str(n)); const had = vfs().delete(k); this.host.onVfsChange?.(); return bool(had); });
+    d('VL-FILE-RENAME', ([a, b]) => { const A = base(str(a)), B = base(str(b)); if (!vfs().has(A) || vfs().has(B)) return null; vfs().set(B, vfs().get(A)); vfs().delete(A); this.host.onVfsChange?.(); return T; });
+    d('VL-FILE-SIZE', ([n]) => { const v = vfs().get(base(str(n))); return v == null ? null : BigInt(new TextEncoder().encode(v).length); });
+    d('VL-DIRECTORY-FILES', ([, pat]) => L([...vfs().keys()].filter((k) => !pat || wcmatch(k, str(pat), true)).sort()));
+    d('VL-FILENAME-BASE', ([n]) => base(str(n)).replace(/\.[^.]*$/, ''));
+    d('VL-FILENAME-EXTENSION', ([n]) => { const m = base(str(n)).match(/\.[^.]*$/); return m ? m[0] : null; });
+    d('GETFILED', async ([title, def, ext, flags]) => {
+      const save = (Number(flags ?? 0n) & 1) === 1;
+      if (save) { const n = await this.host.getString(`${str(title)} — dosya adı <${def || 'cikti.' + (ext || 'txt')}>: `, true); return base(n || def || 'cikti.' + (ext || 'txt')); }
+      const n = await this.host.pickFile?.(ext ? '.' + String(ext).split(';')[0] : '');
+      return n ?? null;
+    }); d('TERPRI', () => { this.out('\n'); return null; });
     d('PROMPT', ([s]) => { this.out(str(s)); return null; });
     d('ALERT', async ([s]) => { await this.host.alert?.(str(s)); return null; });
     d('EXIT', () => { throw new Exit('çıkış'); }); d('QUIT', () => { throw new Exit('çıkış'); });

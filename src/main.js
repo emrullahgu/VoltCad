@@ -7,10 +7,11 @@ import { exportSvg, renderImage, printCanvas } from './exporters.js';
 import { ACI } from './colors.js';
 import { cleanMText, bulgePts } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
-import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS } from './symbols.js';
+import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock } from './symbols.js';
 import { tess, LW_TABLE } from './geometry.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
+import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, PAPERS } from './pdf.js';
 import { newPanel, computePanel, balancePhases, panelEntities, panelCsv } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -65,6 +66,7 @@ const ICON = {
   eyeOff: I('<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6.6 6.6C3.7 8.4 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 4.3-1"/>'),
   lock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   unlock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'),
+  light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
   panel: I('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/>'),
   arc: I('<path d="M4 18A10 10 0 0 1 20 10"/><circle cx="4" cy="18" r="1.3"/><circle cx="20" cy="10" r="1.3"/>'),
   scale: I('<rect x="3" y="11" width="10" height="10"/><path d="M9 3h12v12M21 3l-9 9"/>'),
@@ -81,6 +83,7 @@ const ICON = {
   symbol: I('<path d="M5 13a7 7 0 0 1 14 0z"/><path d="M5 13h14M12 13v6M8 6h8"/>'),
   areapick: I('<path d="M3 3h18v18H3z"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 5v3M12 16v3M5 12h3M16 12h3"/>'),
   hatch: I('<rect x="3" y="3" width="18" height="18"/><path d="M3 11 11 3M3 19 19 3M11 21 21 11"/>'),
+  light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
   panel: I('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 8h16M8 8v10M12 8v10M16 8v10"/>'),
   calc: I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/>'),
 };
@@ -708,6 +711,58 @@ async function attachImage(name, buffer, ext) {
 }
 app.imageDialog = imageDialog;
 app.drawOrder = (where) => { if (!editor.sel.size) { toast('Önce nesne seçin', true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? 'En alta gönderildi' : 'En üste getirildi'); };
+
+// ---------- Aydınlatma (lümen yöntemi) ----------
+const lightState = (() => { try { return { H: 3, wp: 0.85, susp: 0, E: 500, phi: 4000, P: 36, UF: 0.6, MF: 0.8, size: 0.6, sym: 'VC_ARMATUR_PANEL', ...JSON.parse(localStorage.getItem('voltcad.light') || '{}') }; } catch { return { H: 3, wp: 0.85, susp: 0, E: 500, phi: 4000, P: 36, UF: 0.6, MF: 0.8, size: 0.6, sym: 'VC_ARMATUR_PANEL' }; } })();
+app.lightDialog = (ring) => {
+  const st = lightState;
+  const toM = unitToMeter(doc.units);
+  let res = null;
+  openDlg((f, resolve, close) => {
+    const out = h('div', { class: 'result' });
+    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+    const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
+    const eIn = inp('E');
+    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, SYMBOLS.find((s) => s.name === n)?.label || n)));
+    const g = h('div', { class: 'prop-grid' });
+    const add = (l, el) => g.append(h('label', {}, l), el);
+    add('Mahal türü', preset); add('Hedef Ē [lx]', eIn);
+    add('Tavan yüksekliği H [m]', inp('H')); add('Çalışma düzlemi [m]', inp('wp')); add('Sarkma [m]', inp('susp'));
+    add('Armatür akısı Φ [lm]', inp('phi')); add('Armatür gücü [W]', inp('P'));
+    add('Kullanım faktörü UF', inp('UF', { step: '0.01' })); add('Bakım faktörü MF', inp('MF', { step: '0.01' }));
+    add('Armatür', symSel); add('Sembol boyu [m]', inp('size', { step: '0.05' }));
+    function upd() {
+      try { localStorage.setItem('voltcad.light', JSON.stringify(st)); } catch { /* yok say */ }
+      res = lumenCalc({ ring, toM, ...st });
+      out.replaceChildren(
+        h('div', {}, `A = ${fmt(res.A, 2)} m²   (${fmt(res.Lm, 2)} × ${fmt(res.Wm, 2)} m dış ölçü)   hm = ${fmt(res.hm, 2)} m   k = ${fmt(res.k, 2)}`),
+        h('div', {}, `N = E·A/(Φ·UF·MF) = ${fmt(res.Nreq, 2)} → `, h('b', {}, `${res.N} armatür`), `   yerleşim ${res.nx}×${res.ny} → ${res.n} adet`),
+        h('div', {}, 'Ē = ', h('span', { class: res.Eavg >= st.E ? 'ok' : 'bad' }, `${fmt(res.Eavg, 0)} lx`), `   aralık ${fmt(res.sxm, 2)} × ${fmt(res.sym, 2)} m (aralık/hm = ${fmt(Math.max(res.sxm, res.sym) / res.hm, 2)})`),
+        h('div', {}, `Toplam güç ${fmt(res.Ptot, 0)} W   ${fmt(res.wpm2, 2)} W/m²   ${fmt(res.wpm2_100lx, 2)} W/m²/100 lx`));
+    }
+    const place = () => {
+      if (!res?.points.length) return;
+      ensureSymbolBlock(doc, st.sym);
+      const L = 'E-AYDINLATMA';
+      if (!doc.layers.has(L)) doc.addLayer(L, '#ffff00');
+      if (!doc.layers.has('E-HESAP')) doc.addLayer('E-HESAP', '#00ff7f');
+      const sz = st.size / toM;
+      const ents = res.points.map(([x, y]) => ({ type: 'INSERT', layer: L, colorIndex: 256, name: st.sym, insertionPoint: { x, y, z: 0 }, xScale: sz, yScale: sz, zScale: sz, rotation: 0, columnCount: 1, rowCount: 1 }));
+      let cx = 0, cy = 0; for (let i = 0; i < ring.length; i += 2) { cx += ring[i]; cy += ring[i + 1]; } cx /= ring.length / 2; cy /= ring.length / 2;
+      const th = 0.18 / toM;
+      ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
+        text: [`A=${fmt(res.A, 1)} m²  Ē=${fmt(res.Eavg, 0)} lx (hedef ${st.E})`, `${res.n} × ${fmt(st.phi, 0)} lm / ${fmt(st.P, 0)} W  UF=${st.UF} MF=${st.MF}`, `${fmt(res.wpm2, 1)} W/m²`].join('\\P') });
+      doc.addEntities(`Aydınlatma: ${res.n} armatür`, ents);
+      renderLayers();
+      toast(`${res.n} armatür yerleştirildi — Ē ≈ ${fmt(res.Eavg, 0)} lx`);
+      resolve(true); close();
+    };
+    f.append(h('h2', {}, 'Aydınlatma hesabı (lümen yöntemi)'), g, out,
+      h('p', { class: 'note' }, 'UF; armatürün fotometrik verisi, oda indeksi (k) ve tavan/duvar/zemin yansıtmalarına göre üretici UF tablosundan alınmalıdır. Hedef değerler tipiktir; TS EN 12464-1 ve proje şartnamesiyle doğrulayın. Yöntem ortalama aydınlık düzeyi verir; düzgünlük ve kamaşma (UGR) için fotometrik hesap (ör. DIALux/Relux) gerekir.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'), h('button', { class: 'btn primary', type: 'button', onclick: place }, 'Armatürleri yerleştir')));
+    upd();
+  });
+};
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
@@ -1456,6 +1511,14 @@ const lispHost = {
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
   getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
   command: (args) => cmdEngine.run(args),
+  vfs: new Map(),
+  onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
+  pickFile: async (accept) => {
+    let f;
+    if (desktop) { const r = await desktop.openFile(accept ? [{ name: accept, extensions: [accept.replace('.', '')] }] : undefined); if (!r) return null; f = { name: r.name, text: decodeText(r.data) }; }
+    else { const x = await pickFile(accept || ''); if (!x) return null; f = { name: x.name, text: decodeText(await x.arrayBuffer()) }; }
+    lispHost.vfs.set(f.name, f.text); lispHost.onVfsChange(); return f.name;
+  },
   loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => x.name.toLowerCase() === name.toLowerCase() || x.name.toLowerCase() === (name + '.lsp').toLowerCase()); return f?.code ?? null; },
 };
 const lisp = new Lisp(lispHost);
@@ -1538,9 +1601,17 @@ async function renderLisp() {
     h('div', { class: 'section-title' }, 'Konsol'), out, input,
     h('div', { class: 'row', style: 'margin-top:4px' }, h('button', { class: 'btn small primary', onclick: run }, 'Çalıştır (Ctrl+Enter)'), h('button', { class: 'btn small', onclick: () => { lispLog.length = 0; out.textContent = ''; } }, 'Temizle')),
     h('div', { class: 'section-title' }, 'LISP kütüphanesi (bu cihazda)'), libList,
-    h('p', { class: 'note' }, 'Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Desteklenmeyen: vlax-*/ActiveX, DCL diyalogları, dosya G/Ç. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.'));
+    h('div', { class: 'section-title' }, 'Sanal dosyalar (open / read-line / write-line)'),
+    h('div', {}, ...([...lispHost.vfs.keys()].sort().map((k) => h('div', { class: 'layer', style: 'grid-template-columns:1fr auto auto auto' },
+      h('span', { class: 'name', title: k }, k), h('span', { class: 'cnt' }, `${(lispHost.vfs.get(k).length / 1024).toFixed(1)} KB`),
+      h('button', { class: 'btn small', title: 'İndir', onclick: () => saveBlob(k, lispHost.vfs.get(k), 'text/plain', [{ name: 'Dosya', extensions: [k.split('.').pop()] }]) }, '⭳'),
+      h('button', { class: 'btn small danger', title: 'Sil', onclick: () => { lispHost.vfs.delete(k); lispHost.onVfsChange(); renderLisp(); } }, '×'))))),
+    h('button', { class: 'btn small', style: 'margin-top:4px', onclick: async () => { const n = await lispHost.pickFile(''); if (n) toast(n + ' sanal klasöre eklendi'); } }, 'Dosya ekle…'),
+    h('p', { class: 'note' }, 'Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). Desteklenmeyen: vlax-*/ActiveX, DCL diyalogları. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.'));
 }
+async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) lispHost.vfs.set(k, t); } catch { /* yok say */ } }
 async function autoloadLisp() {
+  await loadVfs();
   const lib = await getLispLib();
   for (const f of lib) if (f.autoload) await loadLispFile(f.name, f.code);
 }

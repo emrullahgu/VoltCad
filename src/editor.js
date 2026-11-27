@@ -469,7 +469,7 @@ export class Editor {
       case 'plot': app.plotDialog?.(); return;
       case 'panel': app.panelDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
-      case 'light': app.lightDialog?.(); return;
+
       case 'draworder': app.drawOrder?.('back'); return;
       case 'cancel': return;
       default: break;
@@ -1206,6 +1206,19 @@ const TOOLS = {
     };
     return t;
   },
+
+  light: (ed) => ({
+    prompt: 'AYDINLATMA — Oda içine tıklayın veya oda sınırı (kapalı polyline) seçin',
+    onPoint(p) {
+      const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1));
+      let ring = null;
+      if (id != null) ring = bulgePts(ed.doc.items.get(id).e.vertices, true);
+      else ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+      if (!ring) { ed.app.message('Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)', true); return; }
+      ed.finishTool();
+      ed.app.lightDialog?.(ring);
+    },
+  }),
 
   panelplace: (ed) => ({
     prompt: 'TEK HAT ŞEMASI — Sol üst köşeyi seçin',

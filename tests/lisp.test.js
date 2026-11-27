@@ -109,3 +109,19 @@ test('örnek LISP kütüphanesi: BLOKSAY, GUCTOPLA, KABLOBOY', async () => {
   await lisp.runCommand('KABLOBOY'); // pay: "" -> 10, nokta: null
   assert.ok(out.join('').includes('Net: 7.90 m, pay ile: 8.69 m'), out.join(''));
 });
+
+test('LISP dosya G/Ç (sanal klasör)', async () => {
+  const { lisp, host } = makeHost();
+  host.vfs = new Map([['giris.csv', 'A;1\nB;2\nC;3\n']]);
+  await lisp.evalString(`
+    (setq f (open "giris.csv" "r") top 0)
+    (while (setq ln (read-line f)) (setq top (+ top (atoi (substr ln (+ 2 (vl-string-search ";" ln)))))))
+    (close f)
+    (setq g (open "C:\\\\rapor\\\\sonuc.txt" "w"))
+    (write-line (strcat "Toplam=" (itoa top)) g)
+    (princ "satir2" g)
+    (close g)`);
+  assert.equal(host.vfs.get('sonuc.txt'), 'Toplam=6\nsatir2');
+  assert.equal(show(await lisp.evalString('(open "yok.txt" "r")')), 'nil');
+  assert.equal(show(await lisp.evalString('(vl-directory-files nil "*.txt")')), '("sonuc.txt")');
+});
