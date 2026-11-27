@@ -1,6 +1,7 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
 import { ACI, rgbIntToHex } from './colors.js';
+import { textProps } from './textltype.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -244,14 +245,19 @@ export function tess(e, ctx, out) {
     });
     if (rr.length) out.push({ t: 'fill', rings: rr, layer, color, ...extra });
   };
-  const text = (x, y, h, rot, str, ha, va, mm = m, wf = 1) => {
+  // st: yazı stili özellikleri (textltype.js textProps) — eğiklik (obl, rad), yazı tipi ailesi (ff), italik (fi)
+  const text = (x, y, h, rot, str, ha, va, mm = m, wf = 1, st = null) => {
     if (!str || !(h > 0)) return;
     const p = apply(mm, x, y);
     const ux = apply(mm, Math.cos(rot), Math.sin(rot)), o = apply(mm, 0, 0);
     const vx = apply(mm, -Math.sin(rot) * h, Math.cos(rot) * h);
     const angle = Math.atan2(ux[1] - o[1], ux[0] - o[0]);
     const hh = Math.hypot(vx[0] - o[0], vx[1] - o[1]);
-    out.push({ t: 'text', x: p[0], y: p[1], h: hh, rot: angle, str, ha, va, wf, layer, color });
+    const q = { t: 'text', x: p[0], y: p[1], h: hh, rot: angle, str, ha, va, wf, layer, color };
+    if (st?.obl) q.obl = st.obl;
+    if (st?.ff) q.ff = st.ff;
+    if (st?.fi) q.fi = true;
+    out.push(q);
   };
 
   switch (e.type) {
@@ -329,13 +335,15 @@ export function tess(e, ctx, out) {
       if (!pos) break;
       const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
       const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
-      text(pos.x, pos.y, t.textHeight, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, t.xScale || 1);
+      const sp = textProps(t, ctx.styles, false); // genişlik/eğiklik nesneden, yazı tipi ve sabit yükseklik stilden
+      text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
       break;
     }
     case 'MTEXT': {
-      const h = e.textHeight || 2.5;
+      const sp = textProps(e, ctx.styles, true); // MTEXT: genişlik faktörü ve eğiklik stilden
+      const h = sp.h;
       const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
-      const lines = wrapLines(cleanMText(e.text), h, e.rectWidth);
+      const lines = wrapLines(cleanMText(e.text), h, e.rectWidth > 0 ? e.rectWidth / sp.wf : e.rectWidth);
       const ap = e.attachmentPoint || 1;
       const col = (ap - 1) % 3, row = Math.floor((ap - 1) / 3);
       const ha = ['left', 'center', 'right'][col];
@@ -346,7 +354,7 @@ export function tess(e, ctx, out) {
       const mm = mul(m, mul(translate(ip.x, ip.y), rotate(rot)));
       lines.forEach((ln, i) => {
         const y = top - h - i * ls;
-        text(0, y, h, 0, ln, ha, 'alphabetic', mm);
+        text(0, y, h, 0, ln, ha, 'alphabetic', mm, sp.wf, sp);
       });
       break;
     }
@@ -621,9 +629,9 @@ export function primsBBox(prims) {
     else if (p.t === 'img') { const { o, u, v, W, H } = p; add(o[0], o[1]); add(o[0] + u[0] * W, o[1] + u[1] * W); add(o[0] + v[0] * H, o[1] + v[1] * H); add(o[0] + u[0] * W + v[0] * H, o[1] + u[1] * W + v[1] * H); }
     else if (p.t === 'text') {
       const w = textWidth(p.str, p.h) * (p.wf || 1);
-      const c = Math.cos(p.rot), s = Math.sin(p.rot);
+      const c = Math.cos(p.rot), s = Math.sin(p.rot), k = Math.tan(p.obl || 0); // eğiklik: üst kenar k·h kayar
       const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
-      for (const [u, v] of [[dx, -p.h * 0.3], [dx + w, -p.h * 0.3], [dx, p.h], [dx + w, p.h]]) add(p.x + u * c - v * s, p.y + u * s + v * c);
+      for (const [u, v] of [[dx - 0.3 * k * p.h, -p.h * 0.3], [dx + w - 0.3 * k * p.h, -p.h * 0.3], [dx + k * p.h, p.h], [dx + w + k * p.h, p.h]]) add(p.x + u * c - v * s, p.y + u * s + v * c);
     }
   }
   return x0 === Infinity ? null : [x0, y0, x1, y1];

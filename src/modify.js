@@ -395,6 +395,8 @@ export function primsToEntities(prims, base) {
     const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}) };
     if (p.t === 'pl') {
       if (p.point) { out.push({ type: 'POINT', ...props, position: { x: p.pts[0], y: p.pts[1], z: 0 } }); continue; }
+      if (p.lt) props.lineType = p.lt; // çizgi tipi ve nesne çizgi tipi ölçeği (48) korunur
+      if (p.lts && p.lts !== 1) props.lineTypeScale = p.lts;
       if (p.pts.length === 4) out.push({ type: 'LINE', ...props, startPoint: { x: p.pts[0], y: p.pts[1], z: 0 }, endPoint: { x: p.pts[2], y: p.pts[3], z: 0 } });
       else { const v = []; for (let i = 0; i < p.pts.length; i += 2) v.push({ x: p.pts[i], y: p.pts[i + 1], bulge: 0 }); out.push({ type: 'LWPOLYLINE', ...props, flag: p.closed ? 1 : 0, vertices: v }); }
     } else if (p.t === 'fill') {
@@ -406,7 +408,7 @@ export function primsToEntities(prims, base) {
       }
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0, va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, halign: ha, valign: va });
+      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, ...(p.obl ? { obliqueAngle: p.obl } : {}), halign: ha, valign: va });
     }
   }
   return out;

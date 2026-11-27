@@ -1,6 +1,7 @@
 // DWG/DXF ayrıştırma işçisi: libredwg (WASM) arayüzü kilitlenmeden arka planda çalışır.
-import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
+import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from './normalize.js';
+import { enrichTables } from './textltype.js';
 
 let libPromise = null;
 function getLib() {
@@ -20,12 +21,14 @@ self.onmessage = async (ev) => {
     let version = '';
     try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
     const db = lib.convert(ptr);
+    try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     lib.dwg_free(ptr);
     normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
     const out = {
-      header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ },
+      header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ, PSLTSCALE: db.header?.PSLTSCALE },
       layers: db.tables.LAYER.entries,
       ltypes: db.tables.LTYPE.entries,
+      styles: db.tables.STYLE?.entries || [],
       blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
         name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle,
       })),
