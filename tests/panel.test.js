@@ -31,3 +31,23 @@ test('pano: tek hat varlıkları üretilir', () => {
   assert.ok(entities.some((e) => e.type === 'TEXT' && /ANA ŞALTER/.test(e.text)));
   assert.ok(doc.blocks.has('VC_MCB') && doc.blocks.has('VC_KAK'));
 });
+
+test('çok panolu proje: tali pano talebi üst panoya yansır, Σ%e birikir', async () => {
+  const { newPanel, computeProject, computePanel } = await import('../src/panel.js');
+  const ana = newPanel(); ana.name = 'ADP'; ana.feeder = { cable: 'NYY 4x50+25', L: 40, S: 50, mat: 'Cu' };
+  const tp = newPanel(); tp.name = 'TP-1'; tp.parent = 'ADP'; tp.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+  const m = computeProject([ana, tp]);
+  const rt = m.get('TP-1'), ra = m.get('ADP');
+  const v = ra.rows.find((r) => r.virtual);
+  assert.ok(v && v.no === '→TP-1');
+  assert.ok(Math.abs(v.P - rt.Pt) < 1e-3);
+  // ADP kurulu gücü = kendi devreleri + TP-1 talebi
+  const alone = computePanel(ana);
+  assert.ok(Math.abs(ra.Pk - (alone.Pk + rt.Pt)) < 1e-3);
+  assert.ok(Math.abs(rt.cumFeed - (ra.cumFeed + rt.feed.pct)) < 1e-12);
+  const row = rt.rows[0];
+  assert.ok(Math.abs(row.cum - (rt.cumFeed + row.pct)) < 1e-12);
+  // döngü algılanır
+  ana.parent = 'TP-1';
+  assert.throws(() => computeProject([ana, tp]), /döngü/);
+});
