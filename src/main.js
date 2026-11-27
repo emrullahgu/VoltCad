@@ -13,6 +13,7 @@ import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, parallel
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
+import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
 import { newPanel, computePanel, balancePhases, panelEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
 import { installDcl } from './dcl.js';
@@ -1760,7 +1761,8 @@ function renderCalc() {
   const box = $('#tab-calc');
   const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },
     h('option', { value: 'vd', selected: calcKind === 'vd' }, 'Gerilim düşümü'), h('option', { value: 'comp', selected: calcKind === 'comp' }, 'Kompanzasyon (kVAr)'), h('option', { value: 'sc', selected: calcKind === 'sc' }, 'Trafo kısa devre akımı'),
-    h('option', { value: 'earth', selected: calcKind === 'earth' }, 'Topraklama direnci'), h('option', { value: 'therm', selected: calcKind === 'therm' }, 'Kısa devre ısıl dayanımı (S ≥ I√t/k)'));
+    h('option', { value: 'earth', selected: calcKind === 'earth' }, 'Topraklama direnci'), h('option', { value: 'therm', selected: calcKind === 'therm' }, 'Kısa devre ısıl dayanımı (S ≥ I√t/k)'), h('option', { value: 'iz', selected: calcKind === 'iz' }, 'Akım taşıma kapasitesi (Iz)'));
+  if (calcKind === 'iz') { box.replaceChildren(kindSel, renderIz()); return; }
   if (calcKind === 'earth') { box.replaceChildren(kindSel, renderEarth()); return; }
   if (calcKind === 'therm') { box.replaceChildren(kindSel, renderThermal()); return; }
   if (calcKind === 'comp') { box.replaceChildren(kindSel, renderComp()); return; }
@@ -1876,6 +1878,35 @@ function renderEarth() {
   }
   upd();
   return h('div', {}, g, res, h('p', { class: 'note' }, 'Bağıntılar homojen toprak için yaklaşıktır. η çubuk aralığı/boyu oranına göre değişir (aralık ≥ 2L için genellikle daha yüksek). ρ yerinde ölçümle (Wenner) belirlenmeli; sonuç ölçümle doğrulanmalı ve ilgili topraklama yönetmeliği sınırlarıyla karşılaştırılmalıdır.'));
+}
+
+const izState = { ins: 'PVC', method: 'C', loaded: 3, ambient: 30, group: 1, groupMode: 'bunch', S: 16, In: 63 };
+function renderIz() {
+  const st = izState, res = h('div', { class: 'result' });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+  const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)));
+  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+  const add = (l, el) => g.append(h('label', {}, l), el);
+  add('Yalıtım', sel('ins', [['PVC', 'PVC 70 °C (NYM, NYY, H05VV)'], ['XLPE', 'XLPE/EPR 90 °C (N2XH, N2XY)']]));
+  add('Döşeme', sel('method', Object.entries(METHODS)));
+  add('Yüklü iletken', sel('loaded', [[2, '2 (1 faz)'], [3, '3 (3 faz)']]));
+  add('Ortam sıcaklığı [°C]', inp('ambient'));
+  add('Gruplanan devre', inp('group', { step: '1' }));
+  add('Gruplama düzeni', sel('groupMode', [['bunch', 'Demet / boru / kapalı'], ['layer', 'Duvarda tek sıra']]));
+  add('Kesit S [mm²] (Cu)', sel('S', IZ_SECTIONS.map((x) => [x, String(x).replace('.', ',')])));
+  add('Koruma In [A]', inp('In'));
+  function upd() {
+    const o = { ...st };
+    const r = izCorrected(st.S, o);
+    const need = minSectionForIn(st.In, o);
+    if (!r) { res.replaceChildren(h('div', { class: 'bad' }, 'Bu koşullar için tablo değeri yok (ortam sıcaklığı yalıtım sınırını aşıyor olabilir)')); return; }
+    res.replaceChildren(
+      h('div', {}, `Iz (tablo, 30 °C) = ${fmt(r.Iz, 1)} A   kθ = ${fmt(r.kt, 2)}   kg = ${fmt(r.kg, 2)}`),
+      h('div', {}, `Iz′ = ${fmt(r.Iz, 1)} × ${fmt(r.kt, 2)} × ${fmt(r.kg, 2)} = `, h('span', { class: r.IzC >= st.In ? 'ok' : 'bad' }, `${fmt(r.IzC, 1)} A`), `  → In ${fmt(st.In, 0)} A ${r.IzC >= st.In ? '≤ Iz′ UYGUN' : '> Iz′ UYGUN DEĞİL'}`),
+      h('div', {}, `In = ${fmt(st.In, 0)} A için en küçük kesit: ${need ?? '>300'} mm²`));
+  }
+  upd();
+  return h('div', {}, g, res, h('p', { class: 'note' }, 'IEC 60364-5-52: Iz Tablo B.52.4 (PVC) / B.52.5 (XLPE), bakır iletken, ortam havası 30 °C; kθ Tablo B.52.14 (aradaki sıcaklıkta bir üst değer), kg Tablo B.52.17. Koşul: Ib ≤ In ≤ Iz′ (IEC 60898 MCB ve IEC 60947-2 şalterlerde I2 ≤ 1,45·Iz kendiliğinden sağlanır). Toprak altı döşeme (D) ve alüminyum için üretici tablosu kullanılmalıdır.'));
 }
 
 const thermState = { I: 10, t: 0.1, kKey: 'Cu-PVC', S: 16 };
