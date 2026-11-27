@@ -1,0 +1,59 @@
+// Pafta çerçevesi ve antet. Çerçeve: ISO 5457 kenar boşlukları (sol 20 mm dosyalama payı, diğer kenarlar 10 mm).
+// Antet: 180 mm genişlik (ISO 7200 üst sınırı), sağ alt köşede. Alanlar ATTDEF/ATTRIB: özellik panelinden düzenlenir, DWG/DXF ile taşınır.
+import { setAttr } from './electrical.js';
+
+export const TB_NAME = 'VC_ANTET';
+export const TB_W = 180, TB_H = 56;
+export const TB_LAYER = 'PAFTA-CERCEVE';
+// [etiket, öznitelik, x0, y0, x1, y1, değer yazı yüksekliği]
+const CELLS = [
+  ['PROJE', 'PROJE', 0, 42, 180, 56, 4.5],
+  ['YER / ADA-PARSEL', 'YER', 0, 32, 120, 42, 3],
+  ['PAFTA NO', 'PAFTA_NO', 120, 32, 180, 42, 4],
+  ['PAFTA ADI', 'PAFTA_ADI', 0, 22, 120, 32, 3.2],
+  ['ÖLÇEK', 'OLCEK', 120, 22, 150, 32, 3],
+  ['REV.', 'REV', 150, 22, 180, 32, 3],
+  ['MÜELLİF (ELK. MÜH.)', 'MUELLIF', 0, 11, 90, 22, 2.8],
+  ['ÇİZEN', 'CIZEN', 90, 11, 135, 22, 2.8],
+  ['KONTROL', 'KONTROL', 135, 11, 180, 22, 2.8],
+  ['YAPI SAHİBİ', 'YAPI_SAHIBI', 0, 0, 90, 11, 2.8],
+  ['TARİH', 'TARIH', 90, 0, 135, 11, 2.8],
+  ['KÂĞIT', 'KAGIT', 135, 0, 180, 11, 2.8],
+];
+export const TB_TAGS = CELLS.map((c) => c[1]);
+
+export function ensureTitleBlock(doc) {
+  if (doc.blocks.has(TB_NAME)) return doc.blocks.get(TB_NAME);
+  const P = { layer: '0', colorIndex: 0 };
+  const ents = [];
+  const line = (x1, y1, x2, y2) => ents.push({ type: 'LINE', ...P, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
+  ents.push({ type: 'LWPOLYLINE', ...P, flag: 1, constantWidth: 0.5, vertices: [[0, 0], [TB_W, 0], [TB_W, TB_H], [0, TB_H]].map(([x, y]) => ({ x, y, bulge: 0 })) });
+  const hs = new Set(), vs = new Set();
+  for (const [, , x0, y0, x1, y1] of CELLS) { if (y0 > 0) hs.add(`${y0}|${x0}|${x1}`); if (x0 > 0) vs.add(`${x0}|${y0}|${y1}`); }
+  for (const k of hs) { const [y, a, b] = k.split('|').map(Number); line(a, y, b, y); }
+  for (const k of vs) { const [x, a, b] = k.split('|').map(Number); line(x, a, x, b); }
+  for (const [label, tag, x0, y0, , y1, th] of CELLS) {
+    ents.push({ type: 'TEXT', ...P, text: label, startPoint: { x: x0 + 1.2, y: y1 - 2.6 }, endPoint: { x: 0, y: 0 }, textHeight: 1.8, rotation: 0, xScale: 1 });
+    const vy = y0 + Math.max(1.4, (y1 - y0 - 2.8 - th) / 2);
+    ents.push({ type: 'ATTDEF', ...P, tag, prompt: label, text: '', startPoint: { x: x0 + 1.5, y: vy }, endPoint: { x: x0 + 1.5, y: vy }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, flags: 0 });
+  }
+  const blk = { name: TB_NAME, basePoint: { x: TB_W, y: 0, z: 0 }, entities: ents };
+  doc.blocks.set(TB_NAME, blk);
+  return blk;
+}
+
+/** Kâğıt (W×H mm) için çerçeve + antet nesneleri */
+export function frameEntities(doc, W, H, fields = {}) {
+  ensureTitleBlock(doc);
+  if (!doc.layers.has(TB_LAYER)) doc.addLayer(TB_LAYER, '#ffffff');
+  const frame = { type: 'LWPOLYLINE', layer: TB_LAYER, colorIndex: 256, flag: 1, constantWidth: 0.5, vertices: [[20, 10], [W - 10, 10], [W - 10, H - 10], [20, H - 10]].map(([x, y]) => ({ x, y, bulge: 0 })) };
+  const ins = { type: 'INSERT', layer: TB_LAYER, colorIndex: 256, name: TB_NAME, insertionPoint: { x: W - 10, y: 10, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 };
+  for (const t of TB_TAGS) setAttr(doc, ins, t, fields[t] ?? '');
+  return [frame, ins];
+}
+
+/** 1:N metni (görünüm penceresi ölçeğinden) */
+export function scaleText(vps, unitMm) {
+  const ns = [...new Set((vps || []).map((v) => Math.round((v.viewHeight * unitMm) / v.height * 100) / 100))];
+  return ns.length ? ns.map((n) => `1/${n}`).join(', ') : '';
+}

@@ -1,4 +1,4 @@
-import { CadDocument } from './document.js';
+import { CadDocument, transformEntity } from './document.js';
 import { Renderer } from './renderer.js';
 import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
@@ -8,13 +8,14 @@ import { ACI } from './colors.js';
 import { cleanMText, bulgePts } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
-import { tess, LW_TABLE } from './geometry.js';
+import { tess, LW_TABLE, translate } from './geometry.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqCsv, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
+import { frameEntities, TB_NAME, scaleText } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
 import { newPanel, computePanel, computeProject, balancePhases, panelEntities, riserEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
@@ -1020,6 +1021,23 @@ app.aliasDialog = () => openDlg((f, resolve, close) => {
 
 // ---------- Görünüm pencereleri ve yeni pafta ----------
 const unitMmModel = () => unitToMeter(doc.units) * 1000;
+/** Paftadaki antetin ÖLÇEK alanını pencere ölçeklerinden günceller (alan boşsa ya da önceden otomatik yazıldıysa) */
+function updateTitleScale(L) {
+  const pd = L._doc || (L === doc.layouts[app.layoutIndex] ? editor.doc : null);
+  const list = pd ? pd.order.map((id) => ({ it: pd.items.get(id), e: pd.items.get(id).e })) : L.entities.map((e) => ({ e }));
+  const txt = scaleText(L.viewports, unitMmModel());
+  for (const { e, it } of list) {
+    if (e.type !== 'INSERT' || e.name !== TB_NAME) continue;
+    const a = (e.attribs || []).find((x) => x.tag === 'OLCEK');
+    if (!a) continue;
+    const cur = typeof a.text === 'object' ? a.text.text : a.text;
+    if (cur && cur !== e._autoScale) continue;
+    if (typeof a.text === 'object') a.text.text = txt; else a.text = txt;
+    e._autoScale = txt;
+    if (it) pd._build(it);
+  }
+  renderer.request();
+}
 /** Pafta pencerelerinde değişikliği geri alınabilir yap: mutate() öncesi/sonrası anlık görüntü */
 function vpChange(label, mutate) {
   const L = doc.layouts[app.layoutIndex];
@@ -1030,6 +1048,7 @@ function vpChange(label, mutate) {
   mutate();
   const after = snap();
   editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after) });
+  updateTitleScale(L);
   doc.dirty = true; renderer.request(); updateTitle();
 }
 app.addViewport = async (vp) => {
@@ -1056,6 +1075,16 @@ app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
     h('button', { class: 'btn small', type: 'button', onclick: fit }, 'Merkezi model sınırlarına al'),
     h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: del }, 'Pencereyi sil'), h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: apply }, 'Uygula')));
 });
+app.insertTitleBlock = () => {
+  if (!app.inLayout) { toast('ANTET pafta sekmesinde çalışır (LAYOUTNEW ile yeni pafta da oluşturabilirsiniz)', true); return; }
+  const L = doc.layouts[app.layoutIndex], pd = editor.doc;
+  const [x0, y0, x1, y1] = layoutLimits(L, pd);
+  const meta = panelProject.meta || {};
+  const ents = frameEntities(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, PAFTA_NO: String(app.layoutIndex + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString('tr-TR'), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' });
+  for (const e of ents) transformEntity(e, translate(x0, y0));
+  pd.addEntities('Antet', ents);
+  toast('Çerçeve ve antet eklendi — alanları Özellik panelinden düzenleyin');
+};
 app.layoutNew = () => openDlg((f, resolve, close) => {
   const nm = h('input', { value: `PAFTA-${String((doc.layouts?.length || 0) + 1).padStart(2, '0')}` });
   const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === 'A3' }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
@@ -1063,12 +1092,8 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
   const title = h('input', { value: baseName() });
   const ok = () => {
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
-    const L0 = 'PAFTA-CERCEVE';
-    if (!doc.layers.has(L0)) doc.addLayer(L0, '#ffffff');
-    const rect = (x0, y0, x1, y1) => ({ type: 'LWPOLYLINE', layer: L0, colorIndex: 256, flag: 1, vertices: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x, y, bulge: 0 })) });
-    const ents = [rect(20, 10, W - 10, H - 10), rect(W - 190, 10, W - 10, 45),
-      { type: 'TEXT', layer: L0, colorIndex: 256, text: title.value || 'Proje', startPoint: { x: W - 185, y: 32 }, endPoint: { x: 0, y: 0 }, textHeight: 5, rotation: 0, xScale: 1 },
-      { type: 'TEXT', layer: L0, colorIndex: 256, text: `${nm.value}   ${paper.value}   ${new Date().toLocaleDateString('tr-TR')}`, startPoint: { x: W - 185, y: 18 }, endPoint: { x: 0, y: 0 }, textHeight: 3, rotation: 0, xScale: 1 }];
+    const meta = panelProject.meta || {};
+    const ents = frameEntities(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value, PAFTA_NO: String((doc.layouts?.length || 0) + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString('tr-TR'), KAGIT: `${paper.value} ${orient.value === '0' ? 'dikey' : 'yatay'}`, REV: '0' });
     doc.layouts = doc.layouts || [];
     doc.layouts.push({ name: nm.value || 'PAFTA', tab: doc.layouts.length + 1, min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: [] });
     doc.dirty = true;
