@@ -151,7 +151,7 @@ export class Editor {
     this.updateCursor(sx, sy);
     if (this.tool) {
       if (e.pointerType === 'touch') { this.drag = { kind: 'touchtool', start: [sx, sy], moved: false }; return; }
-      this.tool.onPoint?.(this.point());
+      this.tool.onPoint?.(this.point(), e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
       this.r.request();
       return;
     }
@@ -1393,28 +1393,7 @@ const TOOLS = {
     return t;
   },
 
-  trim: (ed) => ({
-    prompt: 'KIRP — Silinecek parçaya tıklayın (tüm nesneler kesici kenardır; Enter: bitir)',
-    onPoint(p) {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'].includes(it.e.type));
-      if (id == null) { ed.app.message('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)'); return; }
-      const res = trimEntity(ed.doc, id, p[0], p[1]);
-      if (!res) { ed.app.message('Kırpma için yeterli kesişim yok'); return; }
-      const before = structuredClone(ed.doc.items.get(id).e);
-      ed.doc.commit('Kırp', [{ id, before, after: null }, ...res.add.map((e) => ({ id: newId(), before: null, after: e }))]);
-    },
-  }),
-
-  extend: (ed) => ({
-    prompt: 'UZAT — Uzatılacak ucun yakınına tıklayın (en yakın sınıra uzar; Enter: bitir)',
-    onPoint(p) {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'LWPOLYLINE', 'ELLIPSE'].includes(it.e.type));
-      if (id == null) { ed.app.message('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE, elips yayı)'); return; }
-      const ne = extendEntity(ed.doc, id, p[0], p[1]);
-      if (!ne) { ed.app.message('Bu yönde sınır bulunamadı'); return; }
-      ed.doc.commit('Uzat', [{ id, before: structuredClone(ed.doc.items.get(id).e), after: ne }]);
-    },
-  }),
+  // trim / extend (KIRP / UZAT): src/ext/trimmodes.js — Kenarlar, Çit, Kenar modu, Geri al, Shift+tık seçenekleriyle
 
   fillet: (ed) => {
     const t = {

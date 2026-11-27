@@ -37,7 +37,7 @@ export function piecesOf(e) {
 const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
 
 /** Parçanın bir noktaya en yakın parametresi (0..1) ve mesafesi */
-function nearestOnPiece(pc, x, y) {
+export function nearestOnPiece(pc, x, y) {
   if (pc.k === 'L') {
     const dx = pc.b[0] - pc.a[0], dy = pc.b[1] - pc.a[1], L = dx * dx + dy * dy;
     let u = L ? ((x - pc.a[0]) * dx + (y - pc.a[1]) * dy) / L : 0; u = Math.max(0, Math.min(1, u));
@@ -106,7 +106,7 @@ function cuttingSegments(doc, excludeId, bbox) {
 }
 
 /** Parametre aralığından [t0,t1] (toplam parametre: parça indeksi + u) yeni varlık üretir */
-function subEntity(e, P, t0, t1) {
+export function subEntity(e, P, t0, t1) {
   const base = { ...clone(e) };
   delete base.handle;
   const pcs = [];
