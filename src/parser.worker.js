@@ -1,0 +1,37 @@
+// DWG/DXF ayrıştırma işçisi: libredwg (WASM) arayüzü kilitlenmeden arka planda çalışır.
+import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
+
+let libPromise = null;
+function getLib() {
+  // WASM yolu Vite tarafından (import.meta.url) çözülür
+  if (!libPromise) libPromise = LibreDwg.create();
+  return libPromise;
+}
+
+self.onmessage = async (ev) => {
+  const { id, name, buffer } = ev.data;
+  if (id === 0) { getLib().catch(() => {}); return; } // önden yükleme
+  try {
+    const lib = await getLib();
+    const isDxf = /\.dxf$/i.test(name);
+    const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
+    if (ptr == null) throw new Error('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).');
+    let version = '';
+    try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
+    const db = lib.convert(ptr);
+    lib.dwg_free(ptr);
+    const out = {
+      header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER },
+      layers: db.tables.LAYER.entries,
+      ltypes: db.tables.LTYPE.entries,
+      blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
+        name: b.name, basePoint: b.basePoint, entities: b.entities || [],
+      })),
+      entities: db.entities,
+      version,
+    };
+    self.postMessage({ id, ok: true, db: out });
+  } catch (err) {
+    self.postMessage({ id, ok: false, error: String(err?.message || err) });
+  }
+};

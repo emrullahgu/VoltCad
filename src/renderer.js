@@ -1,0 +1,239 @@
+// Canvas 2D çizim motoru
+import { displayColor } from './colors.js';
+
+export class Renderer {
+  constructor(canvas, doc) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.doc = doc;
+    this.view = { cx: 0, cy: 0, s: 1 };
+    this.darkBg = true;
+    this.selection = new Set();
+    this.hover = null;
+    this.overlay = null; // (ctx, r) => void
+    this.showGrid = false;
+    this._raf = 0;
+    this.dpr = window.devicePixelRatio || 1;
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.resize();
+  }
+
+  get W() { return this.canvas.width / this.dpr; }
+  get H() { return this.canvas.height / this.dpr; }
+
+  resize() {
+    const r = this.canvas.parentElement.getBoundingClientRect();
+    this.dpr = window.devicePixelRatio || 1;
+    this.canvas.width = Math.max(1, Math.round(r.width * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(r.height * this.dpr));
+    this.canvas.style.width = r.width + 'px';
+    this.canvas.style.height = r.height + 'px';
+    this.draw();
+  }
+
+  toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + this.W / 2, this.H / 2 - (y - v.cy) * v.s]; }
+  toWorld(sx, sy) { const v = this.view; return [(sx - this.W / 2) / v.s + v.cx, (this.H / 2 - sy) / v.s + v.cy]; }
+
+  zoomExtents() {
+    const ext = this.doc.extents();
+    if (!ext) { this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; }
+    this.zoomBox(ext);
+  }
+
+  zoomBox([x0, y0, x1, y1], pad = 0.05) {
+    const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
+    const s = Math.min(this.W / (w * (1 + 2 * pad)), this.H / (h * (1 + 2 * pad)));
+    this.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: isFinite(s) && s > 0 ? s : 1 };
+    this.request();
+  }
+
+  zoomAt(sx, sy, factor) {
+    const [wx, wy] = this.toWorld(sx, sy);
+    const v = this.view;
+    v.s = Math.min(1e9, Math.max(1e-9, v.s * factor));
+    v.cx = wx - (sx - this.W / 2) / v.s;
+    v.cy = wy - (this.H / 2 - sy) / v.s;
+    this.request();
+  }
+
+  panBy(dx, dy) { this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.request(); }
+
+  request() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); });
+  }
+
+  layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
+  colorOf(p) { return displayColor(p.color || this.layerColor(p.layer), this.darkBg); }
+
+  viewRect() {
+    const [x0, y1] = this.toWorld(0, 0), [x1, y0] = this.toWorld(this.W, this.H);
+    return [x0, y0, x1, y1];
+  }
+
+  /** Belirli bir bağlama (ekran veya dışa aktarım) çizer */
+  drawTo(ctx, W, H, view, opts = {}) {
+    const { cx, cy, s } = view;
+    const X = (x) => (x - cx) * s + W / 2, Y = (y) => H / 2 - (y - cy) * s;
+    const [vx0, vy1] = [(0 - W / 2) / s + cx, (H / 2) / s + cy];
+    const [vx1, vy0] = [(W / 2) / s + cx, (H / 2 - H) / s + cy];
+    const dark = opts.darkBg ?? this.darkBg;
+    ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff');
+    ctx.fillRect(0, 0, W, H);
+    if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
+
+    const strokes = new Map();
+    const texts = [];
+    const sel = opts.noSelection ? null : this.selection;
+    const selPath = new Path2D();
+    const pathFor = (col) => { let p = strokes.get(col); if (!p) { p = new Path2D(); strokes.set(col, p); } return p; };
+    const addPl = (path, p) => {
+      const pts = p.pts;
+      if (p.point) { const x = X(pts[0]), y = Y(pts[1]); path.moveTo(x - 2, y); path.lineTo(x + 2, y); path.moveTo(x, y - 2); path.lineTo(x, y + 2); return; }
+      path.moveTo(X(pts[0]), Y(pts[1]));
+      let lx = NaN, ly = NaN;
+      for (let i = 2; i < pts.length; i += 2) {
+        const x = X(pts[i]), y = Y(pts[i + 1]);
+        if (Math.abs(x - lx) < 0.3 && Math.abs(y - ly) < 0.3 && i < pts.length - 2) continue;
+        path.lineTo(x, y); lx = x; ly = y;
+      }
+      if (p.closed) path.closePath();
+    };
+
+    for (const id of this.doc.order) {
+      const it = this.doc.items.get(id);
+      if (!it || !it.bbox) continue;
+      const b = it.bbox;
+      if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
+      const isSel = sel?.has(id);
+      // çok küçük varlıklar tek nokta olarak
+      const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
+      for (const p of it.prims) {
+        if (!this.doc.primVisible(p)) continue;
+        const col = this.colorOf(p);
+        if (p.t === 'pl') {
+          if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
+          if (p.width && p.width * s > 1.5) { texts.push({ wide: true, p, col }); }
+          addPl(pathFor(col), p);
+          if (isSel) addPl(selPath, p);
+        } else if (p.t === 'fill') {
+          this.drawFill(ctx, p, col, X, Y, s, dark);
+          if (isSel) for (const r of p.rings) addPl(selPath, { pts: r, closed: true });
+        } else if (p.t === 'text') {
+          const px = p.h * s;
+          if (px < 1.2) continue;
+          texts.push({ p, col, px, isSel });
+        }
+      }
+    }
+    ctx.lineWidth = opts.lineWidth || 1;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [col, path] of strokes) { ctx.strokeStyle = col; ctx.stroke(path); }
+    for (const t of texts) {
+      if (t.wide) {
+        const path = new Path2D(); addPl(path, t.p);
+        ctx.save(); ctx.lineWidth = t.p.width * s; ctx.strokeStyle = t.col; ctx.lineCap = 'butt'; ctx.stroke(path); ctx.restore();
+        continue;
+      }
+      const { p, col, px } = t;
+      ctx.save();
+      ctx.translate(X(p.x), Y(p.y));
+      ctx.rotate(-p.rot);
+      if (p.wf && p.wf !== 1) ctx.scale(p.wf, 1);
+      if (px < 3) {
+        // okunamayacak kadar küçük yazılar: gri çubuk
+        ctx.fillStyle = col; ctx.globalAlpha = 0.35;
+        const w = p.str.length * px * 0.6;
+        ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
+      } else {
+        ctx.font = `${px.toFixed(1)}px Arial, "Segoe UI", sans-serif`;
+        ctx.textAlign = p.ha; ctx.textBaseline = p.va;
+        ctx.fillStyle = t.isSel ? '#4da3ff' : col;
+        ctx.fillText(p.str, 0, 0);
+      }
+      ctx.restore();
+    }
+    if (sel && sel.size) {
+      ctx.save();
+      ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.stroke(selPath);
+      ctx.restore();
+    }
+  }
+
+  drawFill(ctx, p, col, X, Y, s, dark) {
+    const path = new Path2D();
+    for (const r of p.rings) {
+      path.moveTo(X(r[0]), Y(r[1]));
+      for (let i = 2; i < r.length; i += 2) path.lineTo(X(r[i]), Y(r[i + 1]));
+      path.closePath();
+    }
+    if (!p.hatch) { ctx.fillStyle = col; ctx.fill(path, 'evenodd'); return; }
+    // desenli tarama: tanım çizgileri sınır içine kırpılarak çizilir
+    ctx.save();
+    ctx.clip(path, 'evenodd');
+    let drawn = false;
+    if (p.lines?.length) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { minX = Math.min(minX, r[i]); maxX = Math.max(maxX, r[i]); minY = Math.min(minY, r[i + 1]); maxY = Math.max(maxY, r[i + 1]); }
+      const diag = Math.hypot(maxX - minX, maxY - minY), mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+      const hp = new Path2D();
+      let count = 0;
+      for (const L of p.lines) {
+        const dx = Math.cos(L.angle), dy = Math.sin(L.angle);
+        const nx = -dy, ny = dx;
+        const off = L.offset.x * nx + L.offset.y * ny; // çizgiler arası dik mesafe
+        if (!(Math.abs(off) * s >= 2.5)) continue;
+        const step = Math.abs(off);
+        const d0 = (mx - L.base.x) * nx + (my - L.base.y) * ny;
+        const k0 = Math.floor((d0 - diag / 2) / step), k1 = Math.ceil((d0 + diag / 2) / step);
+        if (k1 - k0 > 3000) continue;
+        for (let k = k0; k <= k1; k++) {
+          const d = k * step;
+          const px = L.base.x + nx * d, py = L.base.y + ny * d;
+          const t = (mx - px) * dx + (my - py) * dy;
+          const cx = px + dx * t, cy = py + dy * t;
+          hp.moveTo(X(cx - dx * diag), Y(cy - dy * diag)); hp.lineTo(X(cx + dx * diag), Y(cy + dy * diag));
+          count++;
+        }
+      }
+      if (count) { ctx.strokeStyle = col; ctx.lineWidth = 0.8; ctx.stroke(hp); drawn = true; }
+    }
+    if (!drawn) { ctx.globalAlpha = dark ? 0.18 : 0.12; ctx.fillStyle = col; ctx.fill(path, 'evenodd'); }
+    ctx.restore();
+  }
+
+  drawGrid(ctx, W, H, view, dark) {
+    const { cx, cy, s } = view;
+    let step = Math.pow(10, Math.ceil(Math.log10(25 / s)));
+    if (step * s > 100) step /= 2;
+    const x0 = Math.floor(((0 - W / 2) / s + cx) / step) * step, x1 = (W / 2) / s + cx;
+    const y0 = Math.floor(((-H / 2) / s + cy) / step) * step, y1 = (H / 2) / s + cy;
+    if ((x1 - x0) / step > 400) return;
+    ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += step) { const sx = Math.round((x - cx) * s + W / 2) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+    for (let y = y0; y <= y1; y += step) { const sy = Math.round(H / 2 - (y - cy) * s) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    ctx.stroke(); ctx.restore();
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.drawTo(ctx, this.W, this.H, this.view);
+    if (this.hover != null && !this.selection.has(this.hover)) {
+      const it = this.doc.items.get(this.hover);
+      if (it) {
+        ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
+        const path = new Path2D();
+        for (const p of it.prims) {
+          const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
+          for (const r of rings) { const [a, b] = this.toScreen(r[0], r[1]); path.moveTo(a, b); for (let i = 2; i < r.length; i += 2) { const [x, y] = this.toScreen(r[i], r[i + 1]); path.lineTo(x, y); } }
+          if (p.t === 'text') { const b = it.bbox; const [a, c] = this.toScreen(b[0], b[3]); const [d, e] = this.toScreen(b[2], b[1]); path.rect(a, c, d - a, e - c); }
+        }
+        ctx.stroke(path); ctx.restore();
+      }
+    }
+    if (this.overlay) { ctx.save(); this.overlay(ctx, this); ctx.restore(); }
+  }
+}

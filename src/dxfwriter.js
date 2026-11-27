@@ -1,0 +1,229 @@
+// AutoCAD R12 (AC1009) ASCII DXF yazıcı — tüm AutoCAD / BricsCAD / ZWCAD / DraftSight sürümleri açar.
+// Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
+// Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
+import { nearestAci } from './colors.js';
+import { tess, I } from './geometry.js';
+
+const R2D = 180 / Math.PI;
+const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
+const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
+
+class W {
+  constructor() { this.out = []; }
+  g(code, v) { this.out.push(String(code).padStart(3, ' '), typeof v === 'number' ? num(v) : String(v)); }
+  i(code, v) { this.out.push(String(code).padStart(3, ' '), String(Math.round(v)).padStart(6, ' ')); }
+  s(code, v) { this.out.push(String(code).padStart(3, ' '), enc(v)); }
+  toString() { return this.out.join('\r\n') + '\r\n'; }
+}
+
+function colorCode(e) {
+  const ci = e.colorIndex;
+  if (ci === 0) return 0;
+  if (ci >= 1 && ci <= 255) return ci;
+  if (e._hex) return nearestAci(e._hex);
+  return 256;
+}
+
+function common(w, type, e, layerOverride) {
+  w.g(0, type);
+  w.s(8, layerOverride ?? e.layer ?? '0');
+  const c = colorCode(e);
+  if (c !== 256) w.i(62, c);
+}
+
+function extr(w, e) {
+  const z = e.extrusionDirection;
+  if (z && z.z < -0.5) { w.g(210, 0); w.g(220, 0); w.g(230, -1); }
+}
+
+function writePolyline(w, e, verts, closed, flag3d = false) {
+  common(w, 'POLYLINE', e);
+  w.i(66, 1); w.g(10, 0); w.g(20, 0); w.g(30, e.elevation || 0);
+  w.i(70, (closed ? 1 : 0) | (flag3d ? 8 : 0));
+  if (e.constantWidth) { w.g(40, e.constantWidth); w.g(41, e.constantWidth); }
+  extr(w, e);
+  for (const v of verts) {
+    common(w, 'VERTEX', e);
+    w.g(10, v.x); w.g(20, v.y); w.g(30, flag3d ? v.z || 0 : 0);
+    if (v.bulge) w.g(42, v.bulge);
+    if (flag3d) w.i(70, 32);
+  }
+  common(w, 'SEQEND', e);
+}
+
+function writeText(w, e, t, layer) {
+  common(w, 'TEXT', e, layer);
+  const ha = t.halign || 0, va = t.valign || 0;
+  w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0);
+  w.g(40, t.textHeight || 2.5);
+  w.s(1, t.text);
+  if (t.rotation) w.g(50, t.rotation * R2D);
+  if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
+  if (ha) w.i(72, ha);
+  if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
+  if (va) w.i(73, va);
+  extr(w, t);
+}
+
+/** İlkel öğelerden (tesselasyon) yazım — karmaşık varlıklar için */
+function writeExploded(w, e, blocks) {
+  const prims = [];
+  tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims);
+  for (const p of prims) {
+    const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color };
+    if (p.t === 'pl') {
+      if (p.point) { common(w, 'POINT', pe); w.g(10, p.pts[0]); w.g(20, p.pts[1]); w.g(30, 0); continue; }
+      const verts = []; for (let i = 0; i < p.pts.length; i += 2) verts.push({ x: p.pts[i], y: p.pts[i + 1] });
+      if (verts.length === 2) { common(w, 'LINE', pe); w.g(10, verts[0].x); w.g(20, verts[0].y); w.g(30, 0); w.g(11, verts[1].x); w.g(21, verts[1].y); w.g(31, 0); }
+      else writePolyline(w, pe, verts, p.closed);
+    } else if (p.t === 'fill') {
+      for (const r of p.rings) {
+        if (!p.hatch && r.length === 8) { // dolu dörtgen => SOLID
+          common(w, 'SOLID', pe);
+          w.g(10, r[0]); w.g(20, r[1]); w.g(30, 0); w.g(11, r[2]); w.g(21, r[3]); w.g(31, 0);
+          w.g(12, r[6]); w.g(22, r[7]); w.g(32, 0); w.g(13, r[4]); w.g(23, r[5]); w.g(33, 0);
+          continue;
+        }
+        const verts = []; for (let i = 0; i < r.length; i += 2) verts.push({ x: r[i], y: r[i + 1] });
+        writePolyline(w, pe, verts, true);
+      }
+    } else if (p.t === 'text') {
+      const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0;
+      const va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
+      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, halign: ha, valign: va, xScale: p.wf }, p.layer);
+    }
+  }
+}
+
+function writeEntity(w, e, blocks) {
+  if (e._xf) return writeExploded(w, e, blocks);
+  switch (e.type) {
+    case 'LINE':
+      common(w, 'LINE', e);
+      w.g(10, e.startPoint.x); w.g(20, e.startPoint.y); w.g(30, e.startPoint.z || 0);
+      w.g(11, e.endPoint.x); w.g(21, e.endPoint.y); w.g(31, e.endPoint.z || 0);
+      return;
+    case 'CIRCLE':
+      common(w, 'CIRCLE', e); w.g(10, e.center.x); w.g(20, e.center.y); w.g(30, 0); w.g(40, e.radius); extr(w, e); return;
+    case 'ARC':
+      common(w, 'ARC', e); w.g(10, e.center.x); w.g(20, e.center.y); w.g(30, 0); w.g(40, e.radius);
+      w.g(50, e.startAngle * R2D); w.g(51, e.endAngle * R2D); extr(w, e); return;
+    case 'LWPOLYLINE': case 'POLYLINE2D':
+      writePolyline(w, e, (e.vertices || []).filter((v) => !(v.flag & 16)), (e.flag & 1) === 1); return;
+    case 'POLYLINE3D':
+      writePolyline(w, e, e.vertices || [], (e.flag & 1) === 1, true); return;
+    case 'POINT':
+      common(w, 'POINT', e); w.g(10, e.position.x); w.g(20, e.position.y); w.g(30, e.position.z || 0); return;
+    case 'SOLID': case 'TRACE': case '3DFACE': {
+      common(w, e.type === '3DFACE' ? '3DFACE' : 'SOLID', e);
+      const c4 = e.corner4 || e.corner3;
+      [e.corner1, e.corner2, e.corner3, c4].forEach((p, k) => { w.g(10 + k, p.x); w.g(20 + k, p.y); w.g(30 + k, p.z || 0); });
+      extr(w, e); return;
+    }
+    case 'TEXT':
+      writeText(w, e, e); return;
+    case 'ATTDEF': {
+      common(w, 'ATTDEF', e);
+      const t = typeof e.text === 'object' ? e.text : e;
+      w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
+      w.s(1, t.text || ''); w.s(3, e.prompt || e.tag || ''); w.s(2, e.tag || 'TAG'); w.i(70, e.flags || 0);
+      if (t.rotation) w.g(50, t.rotation * R2D);
+      return;
+    }
+    case 'INSERT': {
+      if (!blocks.has(e.name)) return writeExploded(w, e, blocks);
+      common(w, 'INSERT', e);
+      const atts = (e.attribs || []).filter((a) => a.type === 'ATTRIB');
+      if (atts.length) w.i(66, 1);
+      w.s(2, e.name);
+      w.g(10, e.insertionPoint.x); w.g(20, e.insertionPoint.y); w.g(30, e.insertionPoint.z || 0);
+      if ((e.xScale ?? 1) !== 1) w.g(41, e.xScale);
+      if ((e.yScale ?? 1) !== 1) w.g(42, e.yScale);
+      if ((e.zScale ?? 1) !== 1) w.g(43, e.zScale);
+      if (e.rotation) w.g(50, e.rotation * R2D);
+      if ((e.columnCount || 1) > 1) { w.i(70, e.columnCount); w.g(44, e.columnSpacing || 0); }
+      if ((e.rowCount || 1) > 1) { w.i(71, e.rowCount); w.g(45, e.rowSpacing || 0); }
+      extr(w, e);
+      if (atts.length) {
+        for (const a of atts) {
+          const t = typeof a.text === 'object' ? a.text : a;
+          common(w, 'ATTRIB', a);
+          w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
+          w.s(1, t.text || ''); w.s(2, a.tag || 'TAG'); w.i(70, a.flags || 0);
+          if (t.rotation) w.g(50, t.rotation * R2D);
+          if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
+          if (t.halign) w.i(72, t.halign);
+          if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
+          if (t.valign) w.i(74, t.valign);
+        }
+        common(w, 'SEQEND', e);
+      }
+      return;
+    }
+    case 'VIEWPORT': case 'XLINE': case 'RAY': case '3DSOLID': case 'REGION': case 'BODY': case 'OLE2FRAME': case 'OLEFRAME':
+      return;
+    default:
+      return writeExploded(w, e, blocks);
+  }
+}
+
+function collectBlocks(ents, blocks, used) {
+  for (const e of ents) {
+    if (e.type === 'INSERT' && !e._xf && blocks.has(e.name) && !used.has(e.name)) {
+      used.add(e.name);
+      collectBlocks(blocks.get(e.name).entities || [], blocks, used);
+    }
+  }
+}
+
+/** @param doc CadDocument  @returns string (ASCII DXF) */
+export function writeDxf(doc) {
+  const w = new W();
+  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean);
+  const ext = doc.extents(false) || [0, 0, 100, 100];
+  // HEADER
+  w.g(0, 'SECTION'); w.g(2, 'HEADER');
+  w.g(9, '$ACADVER'); w.g(1, 'AC1009');
+  w.g(9, '$DWGCODEPAGE'); w.g(3, 'ANSI_1254');
+  w.g(9, '$INSBASE'); w.g(10, 0); w.g(20, 0); w.g(30, 0);
+  w.g(9, '$EXTMIN'); w.g(10, ext[0]); w.g(20, ext[1]); w.g(30, 0);
+  w.g(9, '$EXTMAX'); w.g(10, ext[2]); w.g(20, ext[3]); w.g(30, 0);
+  w.g(9, '$LIMMIN'); w.g(10, ext[0]); w.g(20, ext[1]);
+  w.g(9, '$LIMMAX'); w.g(10, ext[2]); w.g(20, ext[3]);
+  w.g(0, 'ENDSEC');
+  // TABLES
+  w.g(0, 'SECTION'); w.g(2, 'TABLES');
+  w.g(0, 'TABLE'); w.g(2, 'LTYPE'); w.i(70, 1);
+  w.g(0, 'LTYPE'); w.g(2, 'CONTINUOUS'); w.i(70, 0); w.g(3, 'Solid line'); w.i(72, 65); w.i(73, 0); w.g(40, 0);
+  w.g(0, 'ENDTAB');
+  w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
+  for (const L of doc.layers.values()) {
+    const aci = nearestAci(L.color === '#000000' ? '#ffffff' : L.color);
+    w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0));
+    w.i(62, L.off ? -aci : aci); w.g(6, 'CONTINUOUS');
+  }
+  w.g(0, 'ENDTAB');
+  w.g(0, 'TABLE'); w.g(2, 'STYLE'); w.i(70, 1);
+  w.g(0, 'STYLE'); w.g(2, 'STANDARD'); w.i(70, 0); w.g(40, 0); w.g(41, 1); w.g(50, 0); w.i(71, 0); w.g(42, 2.5); w.g(3, 'txt'); w.g(4, '');
+  w.g(0, 'ENDTAB');
+  w.g(0, 'ENDSEC');
+  // BLOCKS
+  const used = new Set();
+  collectBlocks(ents, doc.blocks, used);
+  w.g(0, 'SECTION'); w.g(2, 'BLOCKS');
+  for (const name of used) {
+    const b = doc.blocks.get(name);
+    const bp = b.basePoint || { x: 0, y: 0, z: 0 };
+    w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
+    w.g(10, bp.x); w.g(20, bp.y); w.g(30, bp.z || 0); w.s(3, name);
+    for (const be of b.entities || []) writeEntity(w, be, doc.blocks);
+    w.g(0, 'ENDBLK'); w.s(8, '0');
+  }
+  w.g(0, 'ENDSEC');
+  // ENTITIES
+  w.g(0, 'SECTION'); w.g(2, 'ENTITIES');
+  for (const e of ents) writeEntity(w, e, doc.blocks);
+  w.g(0, 'ENDSEC');
+  w.g(0, 'EOF');
+  return w.toString();
+}

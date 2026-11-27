@@ -1,0 +1,89 @@
+// SVG / PNG / yazdırma dışa aktarımı
+import { displayColor } from './colors.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function exportSvg(doc, { darkBg = false } = {}) {
+  const ext = doc.extents() || [0, 0, 100, 100];
+  const [x0, y0, x1, y1] = ext;
+  const w = x1 - x0 || 1, h = y1 - y0 || 1;
+  const sw = Math.max(w, h) / 1500;
+  const layerCol = (n) => doc.layers.get(n)?.color || '#ffffff';
+  const col = (p) => displayColor(p.color || layerCol(p.layer), darkBg);
+  const out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${-y1} ${w} ${h}" width="${Math.round(Math.min(4000, 1600 * (w / Math.max(w, h))))}" height="${Math.round(Math.min(4000, 1600 * (h / Math.max(w, h))))}">`);
+  out.push(`<rect x="${x0}" y="${-y1}" width="${w}" height="${h}" fill="${darkBg ? '#1b1f24' : '#ffffff'}"/>`);
+  const byLayer = new Map();
+  for (const id of doc.order) {
+    const it = doc.items.get(id);
+    if (!it?.bbox) continue;
+    for (const p of it.prims) {
+      if (!doc.primVisible(p) || p.infinite) continue;
+      if (!byLayer.has(p.layer)) byLayer.set(p.layer, []);
+      byLayer.get(p.layer).push(p);
+    }
+  }
+  const f = (v) => +v.toFixed(4);
+  for (const [layer, prims] of byLayer) {
+    out.push(`<g id="${esc(layer)}" fill="none" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round">`);
+    for (const p of prims) {
+      const c = col(p);
+      if (p.t === 'pl') {
+        const d = [];
+        for (let i = 0; i < p.pts.length; i += 2) d.push(`${i ? 'L' : 'M'}${f(p.pts[i])} ${f(-p.pts[i + 1])}`);
+        out.push(`<path d="${d.join('')}${p.closed ? 'Z' : ''}" stroke="${c}"/>`);
+      } else if (p.t === 'fill') {
+        const d = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${i ? 'L' : 'M'}${f(r[i])} ${f(-r[i + 1])}`); return s.join('') + 'Z'; }).join('');
+        out.push(`<path d="${d}" fill="${c}" fill-opacity="${p.hatch ? 0.15 : 1}" fill-rule="evenodd" stroke="none"/>`);
+      } else if (p.t === 'text') {
+        const anchor = p.ha === 'center' ? 'middle' : p.ha === 'right' ? 'end' : 'start';
+        const base = { alphabetic: 'auto', middle: 'middle', top: 'hanging', bottom: 'text-after-edge' }[p.va] || 'auto';
+        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.wf && p.wf !== 1 ? ` scale(${p.wf} 1)` : ''}" font-family="Arial, sans-serif" font-size="${f(p.h)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
+      }
+    }
+    out.push('</g>');
+  }
+  out.push('</svg>');
+  return out.join('\n');
+}
+
+/** Çizimi (veya mevcut görünümü) yüksek çözünürlüklü PNG'ye çizer */
+export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = false } = {}) {
+  const doc = renderer.doc;
+  let W, H, v;
+  if (view) {
+    const k = Math.min(3, maxPx / Math.max(renderer.W, renderer.H));
+    W = Math.round(renderer.W * k); H = Math.round(renderer.H * k);
+    v = { cx: view.cx, cy: view.cy, s: view.s * k };
+  } else {
+    const ext = doc.extents() || [0, 0, 100, 100];
+    const w = ext[2] - ext[0] || 1, h = ext[3] - ext[1] || 1;
+    const k = maxPx / Math.max(w, h);
+    W = Math.max(1, Math.round(w * k * 1.04)); H = Math.max(1, Math.round(h * k * 1.04));
+    v = { cx: (ext[0] + ext[2]) / 2, cy: (ext[1] + ext[3]) / 2, s: k };
+  }
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  renderer.drawTo(ctx, W, H, v, { darkBg, noSelection: true, noGrid: true, lineWidth: Math.max(1, Math.round(maxPx / 2500)) });
+  return c;
+}
+
+export function printCanvas(canvas, title) {
+  const url = canvas.toDataURL('image/png');
+  const landscape = canvas.width >= canvas.height;
+  const w = window.open('', '_blank');
+  if (!w) return false;
+  const d = w.document;
+  d.title = title;
+  const st = d.createElement('style');
+  st.textContent = `@page { size: A3 ${landscape ? 'landscape' : 'portrait'}; margin: 8mm; }
+    html,body{margin:0;height:100%} body{display:grid;place-items:center}
+    img{max-width:100%;max-height:100vh;object-fit:contain}`;
+  d.head.appendChild(st);
+  const img = d.createElement('img');
+  img.onload = () => setTimeout(() => w.print(), 150);
+  img.src = url;
+  d.body.appendChild(img);
+  return true;
+}

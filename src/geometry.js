@@ -1,0 +1,459 @@
+// Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
+// Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { ACI, rgbIntToHex } from './colors.js';
+
+export const I = [1, 0, 0, 1, 0, 0];
+export const mul = (m, n) => [
+  m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+  m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+  m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+];
+export const translate = (x, y) => [1, 0, 0, 1, x, y];
+export const rotate = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, s, -s, c, 0, 0]; };
+export const scale = (sx, sy) => [sx, 0, 0, sy, 0, 0];
+export const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+export const FLIP_OCS = [-1, 0, 0, 1, 0, 0];
+const TAU = Math.PI * 2;
+
+// ---------- Yardımcılar ----------
+function arcPts(cx, cy, r, a0, a1, ccw = true) {
+  let sweep = ccw ? a1 - a0 : a0 - a1;
+  while (sweep <= 1e-9) sweep += TAU;
+  if (sweep > TAU) sweep = TAU;
+  const n = Math.max(6, Math.ceil((sweep / TAU) * 96));
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const a = ccw ? a0 + (sweep * i) / n : a0 - (sweep * i) / n;
+    pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a));
+  }
+  return pts;
+}
+
+function ellipsePts(cx, cy, mx, my, ratio, t0, t1, ccw = true) {
+  let sweep = ccw ? t1 - t0 : t0 - t1;
+  while (sweep <= 1e-9) sweep += TAU;
+  if (sweep > TAU + 1e-9) sweep = TAU;
+  const n = Math.max(8, Math.ceil((sweep / TAU) * 128));
+  const nx = -my * ratio, ny = mx * ratio; // küçük eksen vektörü
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = ccw ? t0 + (sweep * i) / n : t0 - (sweep * i) / n;
+    const c = Math.cos(t), s = Math.sin(t);
+    pts.push(cx + mx * c + nx * s, cy + my * c + ny * s);
+  }
+  return pts;
+}
+
+/** Bulge'lı köşe dizisini nokta listesine çevirir */
+export function bulgePts(verts, closed) {
+  const pts = [];
+  const n = verts.length;
+  if (!n) return pts;
+  const segs = closed ? n : n - 1;
+  pts.push(verts[0].x, verts[0].y);
+  for (let i = 0; i < segs; i++) {
+    const p = verts[i], q = verts[(i + 1) % n];
+    const b = p.bulge || 0;
+    if (Math.abs(b) < 1e-9) { pts.push(q.x, q.y); continue; }
+    const theta = 4 * Math.atan(b);
+    const dx = q.x - p.x, dy = q.y - p.y;
+    const chord = Math.hypot(dx, dy);
+    if (chord < 1e-12) continue;
+    const r = chord / (2 * Math.sin(theta / 2));
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+    const h = r * Math.cos(theta / 2); // merkezden kirişe uzaklık (işaretli)
+    const cx = mx - (h * dy) / chord, cy = my + (h * dx) / chord;
+    const a0 = Math.atan2(p.y - cy, p.x - cx);
+    const steps = Math.max(4, Math.ceil((Math.abs(theta) / TAU) * 96));
+    for (let k = 1; k <= steps; k++) {
+      const a = a0 + (theta * k) / steps;
+      pts.push(cx + Math.abs(r) * Math.cos(a), cy + Math.abs(r) * Math.sin(a));
+    }
+  }
+  return pts;
+}
+
+/** NURBS (de Boor) değerlendirmesi */
+function nurbsPts(deg, ctrl, knots, weights) {
+  const n = ctrl.length;
+  if (n < 2) return ctrl.flatMap((p) => [p.x, p.y]);
+  if (!knots || knots.length !== n + deg + 1) {
+    // uniform clamped düğüm vektörü üret
+    knots = [];
+    for (let i = 0; i <= n + deg; i++) knots.push(i <= deg ? 0 : i >= n ? n - deg : i - deg);
+  }
+  const w = weights && weights.length === n ? weights : ctrl.map((p) => p.weight ?? 1);
+  const t0 = knots[deg], t1 = knots[n];
+  const steps = Math.min(400, Math.max(16, n * 12));
+  const out = [];
+  for (let s = 0; s <= steps; s++) {
+    let t = t0 + ((t1 - t0) * s) / steps;
+    if (s === steps) t = t1 - 1e-10;
+    let k = deg;
+    while (k < n - 1 && t >= knots[k + 1]) k++;
+    const d = [];
+    for (let j = 0; j <= deg; j++) {
+      const p = ctrl[k - deg + j], ww = w[k - deg + j];
+      d.push([p.x * ww, p.y * ww, ww]);
+    }
+    for (let r = 1; r <= deg; r++) {
+      for (let j = deg; j >= r; j--) {
+        const i = k - deg + j;
+        const den = knots[i + deg + 1 - r] - knots[i];
+        const a = den === 0 ? 0 : (t - knots[i]) / den;
+        d[j] = [(1 - a) * d[j - 1][0] + a * d[j][0], (1 - a) * d[j - 1][1] + a * d[j][1], (1 - a) * d[j - 1][2] + a * d[j][2]];
+      }
+    }
+    out.push(d[deg][0] / d[deg][2], d[deg][1] / d[deg][2]);
+  }
+  return out;
+}
+
+/** Uydurma noktalarından Catmull-Rom eğrisi */
+function catmullPts(fp, closed) {
+  const n = fp.length;
+  if (n < 3) return fp.flatMap((p) => [p.x, p.y]);
+  const out = [];
+  const get = (i) => (closed ? fp[(i + n) % n] : fp[Math.max(0, Math.min(n - 1, i))]);
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+    for (let k = 0; k < 12; k++) {
+      const t = k / 12, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y));
+    }
+  }
+  const last = closed ? fp[0] : fp[n - 1];
+  out.push(last.x, last.y);
+  return out;
+}
+
+export function splinePts(e) {
+  const closed = (e.flag & 1) === 1;
+  if (e.controlPoints?.length >= 2) return nurbsPts(e.degree || 3, e.controlPoints, e.knots, e.weights);
+  if (e.fitPoints?.length >= 2) return catmullPts(e.fitPoints, closed);
+  return [];
+}
+
+// ---------- MTEXT biçim kodlarını temizleme ----------
+export function cleanMText(s) {
+  if (!s) return '';
+  return s
+    .replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\S([^;^/#]*)[\^/#]([^;]*);/g, '$1/$2')
+    .replace(/\\[ACFHQTWfhqtwacp][^;\\]*;/g, '')
+    .replace(/\\[LlOoKkNX]/g, '')
+    .replace(/\\~/g, ' ')
+    .replace(/\\P/g, '\n')
+    .replace(/\\\\/g, '\u0000')
+    .replace(/\\([{}])/g, '$1')
+    .replace(/[{}]/g, '')
+    .replace(/\u0000/g, '\\')
+    .replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%%/g, '%')
+    .replace(/%%[uUoO]/g, '');
+}
+export const cleanText = (s) => cleanMText(s || '').replace(/\n/g, ' ');
+
+let measureCtx = null;
+function textWidth(str, h) {
+  if (!measureCtx) {
+    try {
+      measureCtx = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas')).getContext('2d');
+      measureCtx.font = '100px Arial, sans-serif';
+    } catch { measureCtx = { measureText: (t) => ({ width: t.length * 60 }) }; }
+  }
+  return (measureCtx.measureText(str).width / 100) * h;
+}
+export { textWidth };
+
+function wrapLines(text, h, width) {
+  const paras = text.split('\n');
+  if (!(width > 0)) return paras;
+  const out = [];
+  for (const p of paras) {
+    const words = p.split(' ');
+    let line = '';
+    for (const w of words) {
+      const t = line ? line + ' ' + w : w;
+      if (line && textWidth(t, h) > width * 1.02) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+// ---------- Renk / katman çözümleme ----------
+export function entColor(e, inherited) {
+  const ci = e.colorIndex;
+  if (ci === 0) return inherited ?? null; // ByBlock
+  if (ci >= 1 && ci <= 255) return ACI[ci];
+  if ((ci === undefined || ci === 256 || ci < 0 || ci > 256) && e.color != null && e.color >= 0 && (ci < 0 || ci > 256)) return rgbIntToHex(e.color);
+  return null; // ByLayer
+}
+
+// ---------- Tesselasyon ----------
+/**
+ * @param e ham varlık
+ * @param ctx { m, layer, color, blocks, depth }
+ * @param out ilkel listesi
+ */
+export function tess(e, ctx, out) {
+  if (e.isVisible === false) return;
+  const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
+  const ownColor = entColor(e, ctx.color);
+  const color = ownColor;
+  let m = e._xf ? mul(ctx.m, e._xf) : ctx.m;
+  const ext = e.extrusionDirection;
+  const ocsFlip = ext && ext.z < -0.5;
+  const mo = ocsFlip ? mul(m, FLIP_OCS) : m;
+
+  const pl = (pts, closed = false, curve = false, mm = m) => {
+    if (pts.length < 4) return;
+    const t = new Array(pts.length);
+    for (let i = 0; i < pts.length; i += 2) {
+      const p = apply(mm, pts[i], pts[i + 1]);
+      t[i] = p[0]; t[i + 1] = p[1];
+    }
+    out.push({ t: 'pl', pts: t, closed, curve, layer, color });
+  };
+  const fill = (rings, mm = m, extra = {}) => {
+    const rr = rings.filter((r) => r.length >= 6).map((r) => {
+      const t = [];
+      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t.push(p[0], p[1]); }
+      return t;
+    });
+    if (rr.length) out.push({ t: 'fill', rings: rr, layer, color, ...extra });
+  };
+  const text = (x, y, h, rot, str, ha, va, mm = m, wf = 1) => {
+    if (!str || !(h > 0)) return;
+    const p = apply(mm, x, y);
+    const ux = apply(mm, Math.cos(rot), Math.sin(rot)), o = apply(mm, 0, 0);
+    const vx = apply(mm, -Math.sin(rot) * h, Math.cos(rot) * h);
+    const angle = Math.atan2(ux[1] - o[1], ux[0] - o[0]);
+    const hh = Math.hypot(vx[0] - o[0], vx[1] - o[1]);
+    out.push({ t: 'text', x: p[0], y: p[1], h: hh, rot: angle, str, ha, va, wf, layer, color });
+  };
+
+  switch (e.type) {
+    case 'LINE':
+      pl([e.startPoint.x, e.startPoint.y, e.endPoint.x, e.endPoint.y]);
+      break;
+    case 'XLINE': case 'RAY': {
+      const p = e.firstPoint || e.basePoint || e.position, d = e.unitDirection || e.direction;
+      if (!p || !d) break;
+      const L = 1e5;
+      pl(e.type === 'RAY' ? [p.x, p.y, p.x + d.x * L, p.y + d.y * L] : [p.x - d.x * L, p.y - d.y * L, p.x + d.x * L, p.y + d.y * L]);
+      out[out.length - 1] && (out[out.length - 1].infinite = true);
+      break;
+    }
+    case 'CIRCLE':
+      pl(arcPts(e.center.x, e.center.y, e.radius, 0, TAU), true, true, mo);
+      break;
+    case 'ARC':
+      pl(arcPts(e.center.x, e.center.y, e.radius, e.startAngle, e.endAngle), false, true, mo);
+      break;
+    case 'ELLIPSE': {
+      const ccw = !(ext && ext.z < -0.5);
+      pl(ellipsePts(e.center.x, e.center.y, e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.axisRatio, e.startAngle, e.endAngle, ccw), false, true);
+      break;
+    }
+    case 'LWPOLYLINE': case 'POLYLINE2D': {
+      const verts = (e.vertices || []).filter((v) => !(v.flag & 16)); // spline kontrol noktalarını atla
+      const closed = (e.flag & 1) === 1;
+      const w = e.constantWidth || e.startWidth || 0;
+      const pts = bulgePts(verts, closed);
+      if (w > 0 && verts.length === 2 && !verts[0].bulge) {
+        // kalın tek parça: dolgu
+        const [x0, y0, x1, y1] = pts; const L = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const nx = (-(y1 - y0) / L) * w / 2, ny = ((x1 - x0) / L) * w / 2;
+        fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo);
+      }
+      const hasBulge = verts.some((v) => v.bulge);
+      pl(pts, closed, hasBulge, mo);
+      if (w > 0) out[out.length - 1] && (out[out.length - 1].width = w);
+      break;
+    }
+    case 'POLYLINE3D': {
+      const pts = (e.vertices || []).flatMap((v) => [v.x, v.y]);
+      pl(pts, (e.flag & 1) === 1);
+      break;
+    }
+    case 'POLYLINE_MESH': case 'POLYLINE_PFACE': case 'POLYFACE_MESH': {
+      const pts = (e.vertices || []).filter((v) => !(v.flag & 128) || v.x !== undefined).flatMap((v) => [v.x, v.y]);
+      pl(pts, false);
+      break;
+    }
+    case 'SPLINE':
+      pl(splinePts(e), false, true);
+      break;
+    case 'POINT':
+      pl([e.position.x, e.position.y, e.position.x, e.position.y]);
+      out[out.length - 1].point = true;
+      break;
+    case 'SOLID': case 'TRACE': case '3DFACE': {
+      const c = [e.corner1, e.corner2, e.corner4 || e.corner3, e.corner3].filter(Boolean);
+      const pts = c.flatMap((p) => [p.x, p.y]);
+      if (e.type === '3DFACE') pl(pts.length >= 6 ? [c[0].x, c[0].y, c[1].x, c[1].y, e.corner3.x, e.corner3.y, (e.corner4 || e.corner3).x, (e.corner4 || e.corner3).y] : pts, true);
+      else fill([pts], mo);
+      break;
+    }
+    case 'TEXT': case 'ATTDEF': case 'ATTRIB': {
+      const t = e.type === 'TEXT' ? e : (e.text && typeof e.text === 'object' ? e.text : e);
+      if (e.type === 'ATTRIB' && (e.flags & 1)) break; // görünmez öznitelik
+      if (e.type === 'ATTDEF' && ctx.depth > 0) break;   // blok içi tanımlar gösterilmez
+      let str = e.type === 'ATTDEF' ? (e.tag || t.text) : t.text;
+      if (typeof str !== 'string') str = '';
+      const ha = t.halign || 0, va = t.valign || 0;
+      const aligned = ha !== 0 || va !== 0;
+      const pos = aligned && t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0) ? t.endPoint : t.startPoint;
+      if (!pos) break;
+      const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
+      const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
+      text(pos.x, pos.y, t.textHeight, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, t.xScale || 1);
+      break;
+    }
+    case 'MTEXT': {
+      const h = e.textHeight || 2.5;
+      const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
+      const lines = wrapLines(cleanMText(e.text), h, e.rectWidth);
+      const ap = e.attachmentPoint || 1;
+      const col = (ap - 1) % 3, row = Math.floor((ap - 1) / 3);
+      const ha = ['left', 'center', 'right'][col];
+      const ls = h * 1.667 * (e.lineSpacing || 1);
+      const total = (lines.length - 1) * ls + h;
+      const top = row === 0 ? 0 : row === 1 ? total / 2 : total; // ilk satırın üstünden uzaklık
+      const ip = e.insertionPoint;
+      const mm = mul(m, mul(translate(ip.x, ip.y), rotate(rot)));
+      lines.forEach((ln, i) => {
+        const y = top - h - i * ls;
+        text(0, y, h, 0, ln, ha, 'alphabetic', mm);
+      });
+      break;
+    }
+    case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
+      if (ctx.depth > 16) break;
+      const blk = ctx.blocks.get(e.name);
+      if (blk) {
+        const childCtx = { ...ctx, layer, color: color, depth: ctx.depth + 1 };
+        if (e.type === 'INSERT') {
+          const bp = blk.basePoint || { x: 0, y: 0 };
+          const ip = e.insertionPoint;
+          const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+            const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
+            childCtx.m = mul(mo, local);
+            for (const be of blk.entities) tess(be, childCtx, out);
+          }
+        } else {
+          childCtx.m = m;
+          for (const be of blk.entities) tess(be, childCtx, out);
+        }
+      } else if (e.type !== 'INSERT' && e.textPoint) {
+        text(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
+      }
+      if (e.attribs) for (const a of e.attribs) tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out);
+      break;
+    }
+    case 'HATCH': {
+      const rings = [];
+      for (const bp of e.boundaryPaths || []) {
+        if (bp.vertices) { rings.push(bulgePts(bp.vertices, true)); continue; }
+        const r = [];
+        for (const ed of bp.edges || []) {
+          let seg = [];
+          if (ed.type === 1) seg = [ed.start.x, ed.start.y, ed.end.x, ed.end.y];
+          else if (ed.type === 2) {
+            const ccw = ed.isCCW !== false;
+            seg = ccw ? arcPts(ed.center.x, ed.center.y, ed.radius, ed.startAngle, ed.endAngle, true)
+              : arcPts(ed.center.x, ed.center.y, ed.radius, -ed.startAngle, -ed.endAngle, false);
+          } else if (ed.type === 3) {
+            const ccw = ed.isCCW !== false;
+            const ratio = ed.lengthOfMinorAxis / (Math.hypot(ed.end.x, ed.end.y) || 1);
+            seg = ccw ? ellipsePts(ed.center.x, ed.center.y, ed.end.x, ed.end.y, ratio, ed.startAngle, ed.endAngle, true)
+              : ellipsePts(ed.center.x, ed.center.y, ed.end.x, ed.end.y, ratio, -ed.startAngle, -ed.endAngle, false);
+          } else if (ed.type === 4) {
+            seg = ed.controlPoints?.length ? nurbsPts(ed.degree || 3, ed.controlPoints, ed.knots) : catmullPts(ed.fitDatum || [], false);
+          }
+          r.push(...seg);
+        }
+        rings.push(r);
+      }
+      const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
+      const lines = solid ? null : (e.definitionLines || []).map((d) => ({ angle: d.angle, base: d.base, offset: d.offset }));
+      fill(rings, mo, { hatch: !solid, lines, alpha: solid ? 1 : 0.12 });
+      if (!solid) {
+        // desen çizgileri ayrı ilkel olarak üretilir (sınır içine kırpılır)
+        const last = out[out.length - 1];
+        if (last && last.t === 'fill' && lines?.length) last.patternM = mo;
+      }
+      break;
+    }
+    case 'LEADER': {
+      const pts = (e.vertices || []).flatMap((v) => [v.x, v.y]);
+      pl(pts);
+      if (e.isArrowheadEnabled && e.vertices?.length >= 2) arrow(e.vertices[1], e.vertices[0], ctx.arrowSize || 2.5, pl);
+      break;
+    }
+    case 'MULTILEADER': case 'MLEADER': {
+      const as = e.arrowheadSize || 2.5;
+      for (const sec of e.leaderSections || []) {
+        for (const ln of sec.leaderLines || []) {
+          const v = [...(ln.vertices || [])];
+          if (sec.lastLeaderLinePoint) v.push(sec.lastLeaderLinePoint);
+          pl(v.flatMap((p) => [p.x, p.y]));
+          if (v.length >= 2) arrow(v[1], v[0], as, pl);
+        }
+        if (sec.lastLeaderLinePoint && sec.doglegVector && e.doglegEnabled !== false) {
+          const p = sec.lastLeaderLinePoint, d = sec.doglegVector, L = sec.doglegLength || e.doglegLength || 0;
+          pl([p.x, p.y, p.x + d.x * L, p.y + d.y * L]);
+        }
+      }
+      if (e.textContent && e.textAnchor) {
+        const h = e.textHeight || 2.5;
+        const rot = e.textDirection ? Math.atan2(e.textDirection.y, e.textDirection.x) : e.textRotation || 0;
+        const mm = mul(m, mul(translate(e.textAnchor.x, e.textAnchor.y), rotate(rot)));
+        wrapLines(cleanMText(e.textContent), h, e.textWidth || 0).forEach((ln, i) => text(0, -h - i * h * 1.667 * (e.textLineSpacingFactor || 1), h, 0, ln, 'left', 'alphabetic', mm));
+      }
+      break;
+    }
+    case 'WIPEOUT': case 'IMAGE': {
+      const o = e.position || e.insertionPoint, u = e.uPixel || e.uVector, v = e.vPixel || e.vVector, s = e.imageSize;
+      if (o && u && v && s) {
+        const W = s.x, H = s.y;
+        pl([o.x, o.y, o.x + u.x * W, o.y + u.y * W, o.x + u.x * W + v.x * H, o.y + u.y * W + v.y * H, o.x + v.x * H, o.y + v.y * H], true);
+      }
+      break;
+    }
+    case 'MLINE': {
+      const verts = e.vertices || [];
+      pl(verts.flatMap((v) => [(v.vertex || v).x, (v.vertex || v).y]), (e.flags & 2) === 2);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function arrow(from, tip, size, pl) {
+  const a = Math.atan2(tip.y - from.y, tip.x - from.x);
+  const s = size, w = 0.33;
+  pl([tip.x - s * Math.cos(a - w), tip.y - s * Math.sin(a - w), tip.x, tip.y, tip.x - s * Math.cos(a + w), tip.y - s * Math.sin(a + w)]);
+}
+
+export function primsBBox(prims) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
+  for (const p of prims) {
+    if (p.infinite) continue;
+    if (p.t === 'pl') for (let i = 0; i < p.pts.length; i += 2) add(p.pts[i], p.pts[i + 1]);
+    else if (p.t === 'fill') for (const r of p.rings) for (let i = 0; i < r.length; i += 2) add(r[i], r[i + 1]);
+    else if (p.t === 'text') {
+      const w = textWidth(p.str, p.h) * (p.wf || 1);
+      const c = Math.cos(p.rot), s = Math.sin(p.rot);
+      const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
+      for (const [u, v] of [[dx, -p.h * 0.3], [dx + w, -p.h * 0.3], [dx, p.h], [dx + w, p.h]]) add(p.x + u * c - v * s, p.y + u * s + v * c);
+    }
+  }
+  return x0 === Infinity ? null : [x0, y0, x1, y1];
+}

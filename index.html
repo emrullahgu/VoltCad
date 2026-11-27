@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>VoltCAD Viewer — Online DWG / DXF Görüntüleyici ve Editör</title>
+  <meta name="description" content="Tarayıcıda DWG ve DXF projelerini açın, inceleyin, ölçün, revizyon bulutu ve not ekleyin, düzeltip DXF olarak kaydedin. Dosyalar bilgisayarınızdan çıkmaz." />
+  <meta name="theme-color" content="#14171c" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: data: blob:; object-src 'none'; base-uri 'self'" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="./favicon.svg" alt="" width="22" height="22" /><span>VoltCAD</span><small>Viewer</small></div>
+    <div class="tb-group" id="fileGroup"></div>
+    <div class="tb-group" id="editGroup"></div>
+    <div class="tb-group toggles" id="toggleGroup"></div>
+    <div class="spacer"></div>
+    <a class="download-btn" id="downloadBtn" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3zm0 13L10.5 19.6v-7H3zm8.4 1.2L21 21v-8.4h-9.6zm0-15.4v7.2H21V3z"/></svg>
+      <span>Windows uygulamasını indir</span>
+    </a>
+    <button class="icon-btn" id="helpBtn" title="Kısayollar ve yardım">?</button>
+  </header>
+
+  <main class="workspace">
+    <nav class="toolbar" id="toolbar" aria-label="Araçlar"></nav>
+    <section class="canvas-wrap" id="canvasWrap">
+      <canvas id="cad"></canvas>
+      <div class="empty" id="empty">
+        <div class="empty-card">
+          <svg viewBox="0 0 24 24" width="56" height="56"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M4 3h10l6 6v12H4zM14 3v6h6M8 13h8M8 17h5"/></svg>
+          <h1>DWG / DXF projenizi açın</h1>
+          <p>Dosyayı buraya sürükleyin ya da <button class="link" id="emptyOpen">bilgisayardan seçin</button>.</p>
+          <p class="muted">AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez.</p>
+          <div class="empty-actions">
+            <button class="btn primary" id="emptyOpen2">Dosya aç</button>
+            <button class="btn" id="emptyNew">Boş çizim</button>
+          </div>
+        </div>
+      </div>
+      <div class="drop-hint" id="dropHint">Bırakın — dosya açılacak</div>
+      <div class="busy" id="busy"><div class="spinner"></div><span id="busyText">Yükleniyor…</span></div>
+      <div class="toast" id="toast"></div>
+    </section>
+    <aside class="panel" id="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="layers">Katmanlar</button>
+        <button class="tab" data-tab="props">Özellikler</button>
+        <button class="tab" data-tab="find">Bul</button>
+      </div>
+      <div class="tab-body" id="tab-layers"></div>
+      <div class="tab-body hidden" id="tab-props"></div>
+      <div class="tab-body hidden" id="tab-find"></div>
+    </aside>
+  </main>
+
+  <footer class="bottom">
+    <form class="cmdline" id="cmdForm" autocomplete="off">
+      <label id="cmdPrompt" for="cmdInput">Komut:</label>
+      <input id="cmdInput" spellcheck="false" placeholder="L, PL, REC, C, T, RC, N, M, CO, RO, E, DI, AA, Z…" />
+    </form>
+    <div class="status">
+      <span id="stCoords">0, 0</span>
+      <span id="stSnap"></span>
+      <span id="stSel"></span>
+      <span id="stFile" class="file"></span>
+    </div>
+  </footer>
+
+  <input type="file" id="fileInput" accept=".dwg,.dxf,.DWG,.DXF" hidden />
+
+  <dialog id="dlg" class="dlg"></dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
