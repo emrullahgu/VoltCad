@@ -42,7 +42,7 @@ export const COMMANDS = {
   B: 'block', BLOCK: 'block', BLOK: 'block',
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
-  PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel',
+  PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq',
   IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
@@ -294,9 +294,9 @@ export class Editor {
   drawUcsIcon(ctx, r) {
     if (this.app.inLayout) return;
     const c = this.ucs, a = c?.a || 0;
-    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 30];
+    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 70];
     const atOrigin = c && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
-    if (!atOrigin) { sx = 30; sy = r.H - 30; }
+    if (!atOrigin) { sx = 30; sy = r.H - 70; }
     const L = 34, dx = Math.cos(a), dy = -Math.sin(a);
     ctx.save(); ctx.lineWidth = 1.5; ctx.font = '11px system-ui, sans-serif';
     const arrow = (vx, vy, col, lbl) => {
@@ -572,6 +572,7 @@ export class Editor {
       case 'insert': app.showBlocks?.(); return;
       case 'plot': app.plotDialog?.(); return;
       case 'panel': app.panelDialog?.(); return;
+      case 'boq': app.boqDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
       case 'dimstyle': app.dimStyleDialog?.(); return;
       case 'cshow': app.showConstraints = !(app.showConstraints ?? true); this.r.requestOverlay(); app.message(`Kısıtlama simgeleri ${app.showConstraints ? 'açık' : 'kapalı'}`); return;

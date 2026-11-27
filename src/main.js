@@ -13,6 +13,7 @@ import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, parallel
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
+import { projectBoq, boqCsv, boqEntities } from './boq.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
 import { newPanel, computePanel, computeProject, balancePhases, panelEntities, riserEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -149,6 +150,7 @@ const app = {
   showBlocks: () => { showTab('symbols'); setTimeout(() => $('#blockList')?.scrollIntoView({ block: 'start' }), 50); },
   plotDialog: () => plotDialog(),
   panelDialog: () => panelDialog(),
+  boqDialog: () => boqDialog(),
   placePanel: (p) => placePanel(p),
   setPlotWindow: (w) => { plotState.window = w; plotState.area = 'window'; },
   selBox: () => selBox(),
@@ -1203,6 +1205,28 @@ const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.index
 /** Pano ve alt ağacındaki adlar (üst pano seçiminde döngüyü önlemek için) */
 const panelDescendants = (name) => { const out = new Set([name]); let grow = true; while (grow) { grow = false; for (const p of panelProject.list) if (p.parent && out.has(p.parent) && !out.has(p.name)) { out.add(p.name); grow = true; } } return out; };
 const projectResult = (pn) => { try { return computeProject(panelProject.list).get(pn.name) || computePanel(pn); } catch { return computePanel(pn); } };
+function boqDialog() {
+  const b = projectBoq(panelProject.list, doc);
+  const dlg = $('#dlg');
+  dlg.classList.add('wide');
+  openDlg((f, resolve, close) => {
+    const body = h('tbody');
+    let grp = null;
+    for (const r of b.rows) {
+      if (r.grp !== grp) { grp = r.grp; body.append(h('tr', {}, h('th', { colspan: '4', style: 'text-align:left' }, grp))); }
+      body.append(h('tr', {}, h('td', {}, r.item), h('td', { class: 'n' }, r.qty.toLocaleString('tr-TR', { maximumFractionDigits: 1 })), h('td', {}, r.unit), h('td', { class: 'muted' }, r.note || '')));
+    }
+    f.append(h('h2', {}, 'Metraj / keşif özeti'),
+      h('p', { class: 'muted' }, `${panelProject.list.length} pano (${panelProject.list.map((p) => p.name).join(', ')}) ve çizimdeki bloklar`),
+      h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Kalem', 'Miktar', 'Birim', 'Not'].map((t) => h('th', {}, t)))), body)),
+      ...b.notes.map((n) => h('p', { class: 'note' }, n)),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => saveBlob('metraj.csv', boqCsv(b), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
+        h('span', { style: 'flex:1' }),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'boq'; editor.run('panelplace'); } }, 'Çizime tablo olarak yerleştir')));
+  }).then(() => dlg.classList.remove('wide'));
+}
 function panelDialog() {
   const pn = panelData;
   const dlg = $('#dlg');
@@ -1309,6 +1333,7 @@ function panelDialog() {
       h('button', { class: 'btn', type: 'button', onclick: async () => { if (await confirmDialog('Projeyi sıfırla', 'Tüm panolar silinip örnek pano yüklensin mi?', 'Evet')) { setPanelProject({ list: [newPanel()], cur: 0 }); panelDialog(); } } }, 'Sıfırla'),
       h('span', { style: 'flex:1' }),
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+      h('button', { class: 'btn', type: 'button', title: 'Kablo boyları, şalt malzemesi ve sembol adetleri', onclick: () => { resolve(null); close(); setTimeout(boqDialog, 0); } }, 'Metraj'),
       h('button', { class: 'btn', type: 'button', title: 'Projedeki tüm panoların besleme ağacı', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'riser'; editor.run('panelplace'); } }, 'Kolon şeması'),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'sld'; editor.run('panelplace'); } }, 'Tek hat + cetveli çizime yerleştir'));
     f.append(h('h2', {}, 'Pano hesap cetveli ve tek hat şeması'), projBar, head, h('div', { style: 'overflow:auto;max-height:52vh' }, table), sumBox,
@@ -1352,6 +1377,12 @@ async function pickRoute(i) {
 }
 function placePanel(p) {
   const hgt = app.textHeight || editor.defaultTextHeight();
+  if (app.panelPlaceMode === 'boq') {
+    app.panelPlaceMode = null;
+    const ents = boqEntities(doc, projectBoq(panelProject.list, doc), p, hgt);
+    doc.addEntities('Metraj tablosu', ents); renderLayers(); toast(`Metraj tablosu: ${ents.length} nesne`); renderer.zoomExtents();
+    return;
+  }
   if (app.panelPlaceMode === 'riser') {
     app.panelPlaceMode = null;
     let out;
