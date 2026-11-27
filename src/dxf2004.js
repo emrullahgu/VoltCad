@@ -3,7 +3,7 @@
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci, hexToRgb, ACI } from './colors.js';
-import { tess, I } from './geometry.js';
+import { tess, I, dimGeometry } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
@@ -153,6 +153,10 @@ export function writeDxf2004(doc) {
   // ---------- Varlık yazımı ----------
   const out = new Pairs();
   let inPaper = false;
+  let inBlockDef = false;
+  const dimBlocks = []; // anonim ölçü blokları [{name, br, ents}]
+  const dimStyles = new Map(); // anahtar → ad
+  let dimN = 0;
   const common = (type, e, owner, sub) => {
     const h = H();
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
@@ -182,8 +186,78 @@ export function writeDxf2004(doc) {
     if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
   };
 
+  /** Ölçü stili: ölçünün yazı/ok/hane özelliklerine göre DIMSTYLE kaydı (ortak değerler tek kayıt) */
+  function dimStyleFor(e) {
+    if (!e._native) return 'Standard';
+    const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
+    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
+    if (dimStyles.has(key)) return dimStyles.get(key).name;
+    const name = dimStyles.size ? `VOLTCAD_${dimStyles.size + 1}` : 'VOLTCAD';
+    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0 });
+    return name;
+  }
+
+  /** Gerçek DIMENSION nesnesi + anonim *D bloğu; desteklenmeyen türde false döner (patlatılarak yazılır) */
+  function writeDimension(e, owner) {
+    const k = e._kind || null;
+    const linear = !k && e.subDefinitionPoint1 && e.subDefinitionPoint2;
+    if (!linear && !['rad', 'dia', 'ang', 'ord'].includes(k)) return false;
+    // blok içeriği: ölçünün çizimi (katman 0, renk ByBlock)
+    let ents;
+    const src = !e._native && e.name && doc.blocks.get(e.name);
+    if (src?.entities?.length) ents = structuredClone(src.entities); // DWG'den gelen ölçü: özgün blok görünümü korunur
+    else {
+      const prims = [];
+      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+      ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
+    }
+    if (!ents.length) return false;
+    const name = `*D${++dimN}`, br = H();
+    dimBlocks.push({ name, br, ents });
+    const P3 = (p) => ({ x: p?.x || 0, y: p?.y || 0, z: 0 });
+    let type, def, mid = e.textPoint, sub = [];
+    if (linear) {
+      const g = dimGeometry(e);
+      const aligned = ((e.dimensionType ?? 0) & 15) === 1;
+      type = aligned ? 1 : 0;
+      def = e.definitionPoint || e.subDefinitionPoint2;
+      if (!mid) mid = { x: (g.q1.x + g.q2.x) / 2, y: (g.q1.y + g.q2.y) / 2 };
+      // DXF: 50 (döndürme açısı) AcDbAlignedDimension altında, ardından AcDbRotatedDimension işareti
+      sub = [['AcDbAlignedDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]], aligned ? null : (e.rotationAngle || 0) * R2D]];
+      if (!aligned) sub.push(['AcDbRotatedDimension', []]);
+      e = { ...e, _meas: g.meas * (e._lfac || 1) };
+    } else if (k === 'rad' || k === 'dia') {
+      const c = e.centerPoint, a = e.arcPoint, L = Math.hypot(a.x - c.x, a.y - c.y) || 1, r = e.radius;
+      const on = { x: c.x + (a.x - c.x) / L * r, y: c.y + (a.y - c.y) / L * r }, opp = { x: c.x - (a.x - c.x) / L * r, y: c.y - (a.y - c.y) / L * r };
+      type = k === 'rad' ? 4 : 3;
+      def = k === 'rad' ? c : opp;
+      mid = mid || a;
+      sub = [[k === 'rad' ? 'AcDbRadialDimension' : 'AcDbDiametricDimension', [[15, on]], null, Math.abs(L - r)]];
+    } else if (k === 'ang') {
+      type = 5; def = e.textPoint || e.arcPoint;
+      sub = [['AcDb3PointAngularDimension', [[13, e.firstPoint], [14, e.arcPoint], [15, e.centerPoint]]]];
+    } else if (k === 'ord') {
+      type = 6 | (e._axis === 'X' ? 64 : 0); def = e.basePoint || { x: 0, y: 0 };
+      sub = [['AcDbOrdinateDimension', [[13, e.firstPoint], [14, e.textPoint]]]];
+    }
+    common('DIMENSION', e, owner, 'AcDbDimension');
+    out.s(2, name); out.pt(10, P3(def)); out.pt(11, P3(mid || def));
+    out.i(70, type | 32); out.i(71, 5);
+    if (e._meas != null) out.f(42, e._meas);
+    out.s(1, e.text && e.text !== '<>' ? e.text : '');
+    out.s(3, dimStyleFor(e));
+    for (const [cls, pts, rot, leader] of sub) {
+      out.raw(100, cls);
+      for (const [c, p] of pts) out.pt(c, P3(p));
+      if (leader != null) out.f(40, leader);
+      if (rot != null) out.f(50, rot);
+    }
+    return true;
+  }
+
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
+    if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); return;
@@ -347,7 +421,9 @@ export function writeDxf2004(doc) {
     blk.raw(0, 'BLOCK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockBegin');
     blk.s(2, name); blk.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0); blk.pt(10, bp); blk.s(3, name); blk.raw(1, '');
     out.a = [];
+    inBlockDef = true;
     for (const be of b.entities || []) writeEnt(be, bh);
+    inBlockDef = false;
     blk.a.push(...out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');
   }
@@ -432,6 +508,37 @@ export function writeDxf2004(doc) {
     if (newLoObjs.length) { const oe = find((p, i) => p[0] === 0 && p[1] === 'ENDSEC', find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'OBJECTS')); P.splice(oe, 0, ...newLoObjs); }
     addRecords('BLOCK_RECORD', newBr);
     blk.a.push(...newBlk);
+  }
+
+  // Anonim ölçü blokları ve ölçü stilleri
+  if (dimBlocks.length) {
+    addRecords('BLOCK_RECORD', dimBlocks.map((d) => [[0, 'BLOCK_RECORD'], [5, d.br], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, d.name], [340, '0']]));
+    const save = out.a;
+    for (const d of dimBlocks) {
+      out.a = [];
+      inBlockDef = true;
+      for (const x of d.ents) writeEnt(x, d.br);
+      inBlockDef = false;
+      blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
+        ...out.a, [0, 'ENDBLK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']);
+    }
+    out.a = save;
+  }
+  if (dimStyles.size) {
+    const dsT = tableRange('DIMSTYLE');
+    const si = find((p, i) => p[0] === 0 && p[1] === 'DIMSTYLE' && i > dsT.s && i < dsT.e);
+    let se = si + 1; while (P[se][0] !== 0) se++;
+    const tpl = P.slice(si, se);
+    const recs = [];
+    for (const d of dimStyles.values()) {
+      const r = tpl.map((x) => [...x]);
+      const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
+      set(105, H()); set(2, d.name); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
+      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
+      set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
+      recs.push(r);
+    }
+    addRecords('DIMSTYLE', recs);
   }
 
   // Bölümlere yerleştir
