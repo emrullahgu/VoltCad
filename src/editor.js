@@ -1132,24 +1132,45 @@ const TOOLS = {
   rotate: (ed) => {
     const ids = [...ed.sel];
     const t = {
-      prompt: 'DÖNDÜR — Dönme merkezi (baz nokta)', pts: [], skipSnapIds: new Set(),
-      base: () => t.pts[0],
+      prompt: 'DÖNDÜR — Dönme merkezi (baz nokta)', pts: [], skipSnapIds: new Set(), copy: false, ref: null, refPts: [], refAng: 0,
+      base: () => (t.ref === 'pick2' ? t.refPts[0] : t.pts[0]),
+      ask() { ed.setPrompt(`DÖNDÜR${t.copy ? ' (kopya)' : ''} — Açı (derece) yazın veya nokta tıklayın [K=Kopya / R=Referans]`); },
       apply(angle) {
         const [bx, by] = t.pts[0];
         const m = mul(translate(bx, by), mul(rotate(angle), translate(-bx, -by)));
-        ed.doc.transformIds(`Döndür ${fmt(deg(angle), 2)}°`, ids, m);
+        ed.doc.transformIds(`Döndür ${fmt(deg(angle), 2)}°${t.copy ? ' (kopya)' : ''}`, ids, m, t.copy);
         ed.selectionChanged();
-        ed.finishTool(`${ids.length} nesne ${fmt((angle * 180) / Math.PI, 2)}° döndürüldü`);
+        ed.finishTool(`${ids.length} nesne ${fmt((angle * 180) / Math.PI, 2)}° döndürüldü${t.copy ? ' (kopyası)' : ''}`);
       },
       onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('DÖNDÜR — Açı (derece) yazın veya nokta tıklayın'); return; }
-        t.apply(Math.atan2(p[1] - t.pts[0][1], p[0] - t.pts[0][0]));
+        if (!t.pts.length) { t.pts.push(p); t.ask(); return; }
+        if (t.ref === 'pick1' || t.ref === 'pick2') {
+          t.refPts.push(p);
+          if (t.refPts.length === 1) { t.ref = 'pick2'; ed.setPrompt('DÖNDÜR — Referans açının 2. noktası'); return; }
+          t.refAng = Math.atan2(t.refPts[1][1] - t.refPts[0][1], t.refPts[1][0] - t.refPts[0][0]); t.ref = 'new';
+          ed.setPrompt('DÖNDÜR — Yeni açı (derece) yazın veya nokta tıklayın'); return;
+        }
+        const a = Math.atan2(p[1] - t.pts[0][1], p[0] - t.pts[0][0]);
+        t.apply(t.ref === 'new' ? a - t.refAng : a);
       },
-      onValue(s) { if (t.pts.length && /^-?[\d.]+$/.test(s)) { t.apply((+s * Math.PI) / 180); return true; } return false; },
+      onValue(s) {
+        if (!t.pts.length) return false;
+        const v = s.trim().toUpperCase();
+        if (v === 'K' || v === 'C') { t.copy = !t.copy; t.ask(); return true; }
+        if (v === 'R') { t.ref = 'pick1'; t.refPts = []; ed.setPrompt('DÖNDÜR — Referans açı (derece) yazın veya 1. noktasını tıklayın'); return true; }
+        if ((t.ref === 'pick1' || t.ref === 'pick2') && /^-?[\d.]+[,;]-?[\d.]+$/.test(v)) return false; // nokta girişi
+        if (/^-?[\d.,]+$/.test(v)) {
+          const a = (+v.replace(',', '.') * Math.PI) / 180;
+          if (t.ref === 'pick1') { t.refAng = a; t.ref = 'new'; ed.setPrompt('DÖNDÜR — Yeni açı (derece) yazın veya nokta tıklayın'); return true; }
+          t.apply(t.ref === 'new' ? a - t.refAng : a); return true;
+        }
+        return false;
+      },
       preview(ctx, r, c) {
-        if (!t.pts.length) return;
+        if (!t.pts.length || t.ref === 'pick1') return;
+        if (t.ref === 'pick2') { linePath(ctx, r, [t.refPts[0], c]); return; }
         const [bx, by] = t.pts[0];
-        const a = Math.atan2(c[1] - by, c[0] - bx);
+        const a = Math.atan2(c[1] - by, c[0] - bx) - (t.ref === 'new' ? t.refAng : 0);
         linePath(ctx, r, [t.pts[0], c]);
         previewPrims(ctx, r, ed, ids, mul(translate(bx, by), mul(rotate(a), translate(-bx, -by))));
         label(ctx, r, c, `${fmt(deg(a), 2)}°`);
@@ -1246,22 +1267,44 @@ const TOOLS = {
   scale: (ed) => {
     const ids = [...ed.sel];
     const t = {
-      prompt: 'ÖLÇEKLE — Baz noktası', pts: [], skipSnapIds: new Set(ids),
-      base: () => t.pts[0],
+      prompt: 'ÖLÇEKLE — Baz noktası', pts: [], skipSnapIds: new Set(ids), copy: false, ref: null, refPts: [], refLen: 1,
+      base: () => (t.ref === 'pick2' ? t.refPts[0] : t.pts[0]),
+      ask() { ed.setPrompt(`ÖLÇEKLE${t.copy ? ' (kopya)' : ''} — Ölçek çarpanı yazın (örn. 2 veya 0,5) ya da nokta seçin [K=Kopya / R=Referans]`); },
       m(f) { const [bx, by] = t.pts[0]; return mul(translate(bx, by), mul(scaleM(f, f), translate(-bx, -by))); },
       apply(f) {
         if (!(f > 0)) { ed.app.message('Ölçek çarpanı pozitif olmalı', true); return; }
-        ed.doc.transformIds(`Ölçekle ×${fmt(f, 4)}`, ids, t.m(f));
-        ed.selectionChanged(); ed.finishTool(`${ids.length} nesne ×${fmt(f, 4)} ölçeklendi`);
+        ed.doc.transformIds(`Ölçekle ×${fmt(f, 4)}${t.copy ? ' (kopya)' : ''}`, ids, t.m(f), t.copy);
+        ed.selectionChanged(); ed.finishTool(`${ids.length} nesne ×${fmt(f, 4)} ölçeklendi${t.copy ? ' (kopyası)' : ''}`);
       },
       onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('ÖLÇEKLE — Ölçek çarpanı yazın (örn. 2 veya 0,5) ya da nokta seçin (mesafe = çarpan)'); return; }
-        t.apply(Math.hypot(p[0] - t.pts[0][0], p[1] - t.pts[0][1]));
+        if (!t.pts.length) { t.pts.push(p); t.ask(); return; }
+        if (t.ref === 'pick1' || t.ref === 'pick2') {
+          t.refPts.push(p);
+          if (t.refPts.length === 1) { t.ref = 'pick2'; ed.setPrompt('ÖLÇEKLE — Referans uzunluğun 2. noktası'); return; }
+          t.refLen = Math.hypot(t.refPts[1][0] - t.refPts[0][0], t.refPts[1][1] - t.refPts[0][1]) || 1; t.ref = 'new';
+          ed.setPrompt(`ÖLÇEKLE — Yeni uzunluk yazın veya nokta seçin (referans ${fmt(t.refLen)})`); return;
+        }
+        const d = Math.hypot(p[0] - t.pts[0][0], p[1] - t.pts[0][1]);
+        t.apply(t.ref === 'new' ? d / t.refLen : d);
       },
-      onValue(s) { const v = +s.replace(',', '.'); if (t.pts.length && v > 0 && /^[\d.,]+$/.test(s)) { t.apply(v); return true; } return false; },
+      onValue(s) {
+        if (!t.pts.length) return false;
+        const v = s.trim().toUpperCase();
+        if (v === 'K' || v === 'C') { t.copy = !t.copy; t.ask(); return true; }
+        if (v === 'R') { t.ref = 'pick1'; t.refPts = []; ed.setPrompt('ÖLÇEKLE — Referans uzunluk yazın veya 1. noktasını seçin'); return true; }
+        if ((t.ref === 'pick1' || t.ref === 'pick2' || t.ref === 'new') && /[,;]/.test(v) && /^-?[\d.]+[,;]-?[\d.]+$/.test(v) && t.ref !== 'new') return false; // nokta girişi
+        const n = +v.replace(',', '.');
+        if (n > 0 && /^[\d.,]+$/.test(v)) {
+          if (t.ref === 'pick1') { t.refLen = n; t.ref = 'new'; ed.setPrompt(`ÖLÇEKLE — Yeni uzunluk (referans ${fmt(n)})`); return true; }
+          t.apply(t.ref === 'new' ? n / t.refLen : n); return true;
+        }
+        return false;
+      },
       preview(ctx, r, c) {
-        if (!t.pts.length) return;
-        const f = Math.hypot(c[0] - t.pts[0][0], c[1] - t.pts[0][1]);
+        if (!t.pts.length || t.ref === 'pick1') return;
+        if (t.ref === 'pick2') { linePath(ctx, r, [t.refPts[0], c]); return; }
+        const d = Math.hypot(c[0] - t.pts[0][0], c[1] - t.pts[0][1]);
+        const f = t.ref === 'new' ? d / t.refLen : d;
         linePath(ctx, r, [t.pts[0], c]);
         if (f > 0) previewPrims(ctx, r, ed, ids, t.m(f));
         label(ctx, r, c, `×${fmt(f, 3)}`);
