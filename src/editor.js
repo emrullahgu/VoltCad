@@ -42,7 +42,7 @@ export const COMMANDS = {
   B: 'block', BLOCK: 'block', BLOK: 'block',
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
-  PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit',
+  PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit', RAPOR: 'elreport', HESAPRAPORU: 'elreport',
   IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
@@ -574,6 +574,7 @@ export class Editor {
       case 'panel': app.panelDialog?.(); return;
       case 'boq': app.boqDialog?.(); return;
       case 'circuit': app.circuitAssign?.(); return;
+      case 'elreport': app.reportDialog?.(); return;
       case 'image': app.imageDialog?.(); return;
       case 'dimstyle': app.dimStyleDialog?.(); return;
       case 'cshow': app.showConstraints = !(app.showConstraints ?? true); this.r.requestOverlay(); app.message(`Kısıtlama simgeleri ${app.showConstraints ? 'açık' : 'kapalı'}`); return;

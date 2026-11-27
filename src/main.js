@@ -14,6 +14,7 @@ import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqCsv, boqEntities } from './boq.js';
+import { electricalReport } from './elreport.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
 import { newPanel, computePanel, computeProject, balancePhases, panelEntities, riserEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
@@ -1313,6 +1314,26 @@ app.circuitAssign = async () => {
   renderLayers();
 };
 
+app.reportDialog = () => openDlg((f, resolve, close) => {
+  const meta = panelProject.meta = panelProject.meta || {};
+  if (!meta.date) meta.date = new Date().toLocaleDateString('tr-TR');
+  const inp = (k, ph = '') => h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { meta[k] = e.target.value; savePanel(); } });
+  const note = h('textarea', { rows: 3, placeholder: 'İsteğe bağlı açıklama (kapakta yer alır)', oninput: (e) => { meta.note = e.target.value; savePanel(); } }, meta.note || '');
+  const go = async () => {
+    try {
+      const bytes = await electricalReport(panelProject.list, meta);
+      resolve(true); close();
+      await saveBlob(`${(meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_')}_hesap_raporu.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+      toast('Hesap raporu oluşturuldu');
+    } catch (err) { toast('Rapor oluşturulamadı: ' + err.message, true); }
+  };
+  f.append(h('h2', {}, 'Elektrik hesap raporu (PDF)'),
+    h('p', { class: 'muted' }, `${panelProject.list.length} pano: ${panelProject.list.map((p) => p.name).join(', ')}. Rapor; genel kabuller, proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′, %e, Zs bağıntılarının sayısal açılımını ve uygunsuzluk listesini içerir.`),
+    h('div', { class: 'prop-grid' }, h('label', {}, 'Proje adı'), inp('project', 'örn. Yılmaz Konutu'), h('label', {}, 'Yer / ada-parsel'), inp('location'), h('label', {}, 'Yapı sahibi'), inp('owner'), h('label', {}, 'Hazırlayan'), inp('author', 'Ad Soyad, Elk. Müh., EMO sicil'), h('label', {}, 'Tarih'), inp('date')),
+    note,
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: go }, 'PDF oluştur')));
+});
+
 function boqDialog() {
   const b = projectBoq(panelProject.list, doc);
   const dlg = $('#dlg');
@@ -1448,6 +1469,7 @@ function panelDialog() {
         rows(); refresh();
         toast(`${r.added.length ? `Eklenen devre: ${r.added.join(', ')}. ` : ''}${r.changes.length ? r.changes.join('; ') : 'Değişiklik yok'}${un ? ` — ${un} yük sembolü henüz bir devreye atanmamış (DEVRE komutu)` : ''}`);
       } }, 'Çizimden güncelle'),
+      h('button', { class: 'btn', type: 'button', title: 'Tüm panolar için hesap raporu (PDF)', onclick: () => { resolve(null); close(); setTimeout(app.reportDialog, 0); } }, 'Hesap raporu'),
       h('button', { class: 'btn', type: 'button', title: 'Kablo boyları, şalt malzemesi ve sembol adetleri', onclick: () => { resolve(null); close(); setTimeout(boqDialog, 0); } }, 'Metraj'),
       h('button', { class: 'btn', type: 'button', title: 'Projedeki tüm panoların besleme ağacı', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'riser'; editor.run('panelplace'); } }, 'Kolon şeması'),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'sld'; editor.run('panelplace'); } }, 'Tek hat + cetveli çizime yerleştir'));
