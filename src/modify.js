@@ -621,3 +621,62 @@ export function cornerPolyline(e0, mode, a, b = a) {
   e.flag = closed ? 1 : 0;
   return { e, done, skipped };
 }
+
+/**
+ * Genel yuvarlatma: LINE / ARC / CIRCLE çiftleri (en az biri yay/daire), yarıçap r > 0.
+ * Merkez adayları: ofset doğrular (±r) ve ofset daireler (R+r, |R−r|) kesişimleri; seçim noktalarına en yakın teğet noktalarını veren aday seçilir.
+ * Doğru teğet noktasından seçilen tarafta kırpılır; yay teğet noktasından seçilen tarafta kırpılır; daire değişmez.
+ * @returns {{a:object|null, b:object|null, arc:object}|null}  a/b: güncellenmiş nesneler (null: değişmez)
+ */
+export function filletCurves(e1, p1, e2, p2, r) {
+  if (!(r > 0)) return null;
+  const C = (e) => { const x = clone(e); normalizeOcs(x); return x; };
+  const A = C(e1), B = C(e2);
+  const geo = (e) => e.type === 'LINE'
+    ? { k: 'L', a: [e.startPoint.x, e.startPoint.y], b: [e.endPoint.x, e.endPoint.y] }
+    : { k: 'C', c: [e.center.x, e.center.y], R: e.radius };
+  const g1 = geo(A), g2 = geo(B);
+  const offs = (g) => g.k === 'L'
+    ? [1, -1].map((s) => { const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * r * s, ny = dx / L * r * s; return { k: 'L', a: [g.a[0] + nx, g.a[1] + ny], b: [g.b[0] + nx, g.b[1] + ny] }; })
+    : [g.R + r, Math.abs(g.R - r)].filter((x) => x > 1e-12).map((R) => ({ k: 'C', c: g.c, R }));
+  const xLL = (u, v) => { const d1 = [u.b[0] - u.a[0], u.b[1] - u.a[1]], d2 = [v.b[0] - v.a[0], v.b[1] - v.a[1]], den = d1[0] * d2[1] - d1[1] * d2[0]; if (Math.abs(den) < 1e-14) return []; const t = ((v.a[0] - u.a[0]) * d2[1] - (v.a[1] - u.a[1]) * d2[0]) / den; return [[u.a[0] + d1[0] * t, u.a[1] + d1[1] * t]]; };
+  const xLC = (u, c) => { const dx = u.b[0] - u.a[0], dy = u.b[1] - u.a[1], fx = u.a[0] - c.c[0], fy = u.a[1] - c.c[1], a = dx * dx + dy * dy, b = 2 * (fx * dx + fy * dy), cc = fx * fx + fy * fy - c.R * c.R, D = b * b - 4 * a * cc; if (D < -1e-12 || a < 1e-20) return []; const q = Math.sqrt(Math.max(0, D)); return [(-b - q) / (2 * a), (-b + q) / (2 * a)].map((t) => [u.a[0] + dx * t, u.a[1] + dy * t]); };
+  const xCC = (m, n) => { const dx = n.c[0] - m.c[0], dy = n.c[1] - m.c[1], d = Math.hypot(dx, dy); if (d < 1e-12 || d > m.R + n.R + 1e-9 || d < Math.abs(m.R - n.R) - 1e-9) return []; const a = (m.R * m.R - n.R * n.R + d * d) / (2 * d), h = Math.sqrt(Math.max(0, m.R * m.R - a * a)), x = m.c[0] + a * dx / d, y = m.c[1] + a * dy / d; return [[x + h * dy / d, y - h * dx / d], [x - h * dy / d, y + h * dx / d]]; };
+  const cands = [];
+  for (const o1 of offs(g1)) for (const o2 of offs(g2)) {
+    const pts = o1.k === 'L' && o2.k === 'L' ? xLL(o1, o2) : o1.k === 'L' ? xLC(o1, o2) : o2.k === 'L' ? xLC(o2, o1) : xCC(o1, o2);
+    cands.push(...pts);
+  }
+  const tangent = (g, c) => {
+    if (g.k === 'L') { const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], L2 = dx * dx + dy * dy, t = ((c[0] - g.a[0]) * dx + (c[1] - g.a[1]) * dy) / L2; return [g.a[0] + dx * t, g.a[1] + dy * t]; }
+    const vx = c[0] - g.c[0], vy = c[1] - g.c[1], L = Math.hypot(vx, vy) || 1; return [g.c[0] + g.R * vx / L, g.c[1] + g.R * vy / L];
+  };
+  let best = null;
+  for (const c of cands) {
+    const t1 = tangent(g1, c), t2 = tangent(g2, c);
+    if (Math.abs(Math.hypot(t1[0] - c[0], t1[1] - c[1]) - r) > 1e-6 * Math.max(1, r) || Math.abs(Math.hypot(t2[0] - c[0], t2[1] - c[1]) - r) > 1e-6 * Math.max(1, r)) continue;
+    const score = Math.hypot(t1[0] - p1[0], t1[1] - p1[1]) + Math.hypot(t2[0] - p2[0], t2[1] - p2[1]);
+    if (!best || score < best.score) best = { c, t1, t2, score };
+  }
+  if (!best) return null;
+  const trim = (e, g, t, p) => {
+    if (e.type === 'LINE') {
+      const s = [e.startPoint.x, e.startPoint.y], en = [e.endPoint.x, e.endPoint.y];
+      const keep = (s[0] - t[0]) * (p[0] - t[0]) + (s[1] - t[1]) * (p[1] - t[1]) > 0 ? s : en;
+      return { ...e, startPoint: { x: keep[0], y: keep[1], z: 0 }, endPoint: { x: t[0], y: t[1], z: 0 } };
+    }
+    if (e.type === 'ARC') {
+      const aT = Math.atan2(t[1] - g.c[1], t[0] - g.c[0]), ap = Math.atan2(p[1] - g.c[1], p[0] - g.c[0]);
+      const within = (a, s0, e0) => { const sw = norm(e0 - s0), d = norm(a - s0); return d <= sw + 1e-12; };
+      // pick, aT→bitiş aralığındaysa [aT, bitiş], değilse [başlangıç, aT]
+      return within(ap, aT, e.endAngle) ? { ...e, startAngle: norm(aT) } : { ...e, endAngle: norm(aT) };
+    }
+    return null; // daire kırpılmaz
+  };
+  const { c, t1, t2 } = best;
+  let a0 = Math.atan2(t1[1] - c[1], t1[0] - c[0]), a1 = Math.atan2(t2[1] - c[1], t2[0] - c[0]);
+  if (norm(a1 - a0) > Math.PI) [a0, a1] = [a1, a0];
+  const base = { ...clone(e1) }; delete base.handle;
+  const arc = { type: 'ARC', layer: base.layer, colorIndex: base.colorIndex ?? 256, lineType: base.lineType, center: { x: c[0], y: c[1], z: 0 }, radius: r, startAngle: norm(a0), endAngle: norm(a1), extrusionDirection: { x: 0, y: 0, z: 1 } };
+  return { a: trim(A, g1, t1, p1), b: trim(B, g2, t2, p2), arc, center: c, t1, t2 };
+}

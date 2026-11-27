@@ -56,7 +56,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 - Pano modülü Iz'yi IEC 60364-5-52 tablolarından yalnız bakır ve A1/B1/B2/C döşeme için hesaplar; toprak altı (D), alüminyum veya üretici tablosu için Iz elle girilir. Seçicilik (koruma koordinasyonu) kontrolü yapılmaz.
 - PDF'te yazılar Helvetica ile basılır (SHX değil); kâğıt alanı (Layout) sekmeleri yerine model alanından pencere/ölçekle çıktı alınır.
 - Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
-- SPLINE uzatma desteklenmez; ELLIPSE/SPLINE ötelemesi uydurma noktalı SPLINE olarak üretilir (AutoCAD de ötelenmiş elipsi spline yapar). Yuvarla/pah: iki LINE veya polyline'ın tüm doğru–doğru köşeleri (P seçeneği); yay–doğru köşeleri desteklenmez.
+- SPLINE uzatma desteklenmez; ELLIPSE/SPLINE ötelemesi uydurma noktalı SPLINE olarak üretilir (AutoCAD de ötelenmiş elipsi spline yapar). Yuvarla: doğru–doğru, doğru–yay/daire, yay–yay (daireler kırpılmaz); pah: iki LINE; ikisi de polyline'ın tüm doğru–doğru köşelerine (P seçeneği) uygulanabilir.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
 - 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
 - Kısıtlamalar yalnız LINE ve CIRCLE/ARC için.

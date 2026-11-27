@@ -1,7 +1,7 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
-import { trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
+import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -1416,7 +1416,7 @@ const TOOLS = {
 
   fillet: (ed) => {
     const t = {
-      prompt: `YUVARLA — 1. çizgiyi seçin [R=yarıçap, P=polyline, şu an R=${fmt(ed.app.filletR || 0)}]`, first: null,
+      prompt: `YUVARLA — 1. nesneyi seçin (çizgi/yay/daire) [R=yarıçap, P=polyline, şu an R=${fmt(ed.app.filletR || 0)}]`, first: null,
       onValue(s) {
         if (/^[Pp]$/.test(s.trim())) { if (!(ed.app.filletR > 0)) { ed.app.message('Önce yarıçap girin (R<değer>)', true); return true; } t.poly = true; ed.setPrompt(`YUVARLA (R=${fmt(ed.app.filletR)}) — Polyline seçin: tüm köşeler yuvarlatılır`); return true; }
         const m = s.match(/^[Rr]\s*([\d.,]*)$/);
@@ -1434,16 +1434,27 @@ const TOOLS = {
           ed.app.message(`${r.done} köşe işlendi${r.skipped ? `, ${r.skipped} köşe kenar kısalığından atlandı` : ''}`);
           ed.finishTool(); return;
         }
-        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
-        if (id == null) { ed.app.message('Çizgi (LINE) seçin'); return; }
-        if (!t.first) { t.first = { id, p }; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); ed.setPrompt('YUVARLA — 2. çizgiyi seçin'); return; }
+        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => ['LINE', 'ARC', 'CIRCLE'].includes(it.e.type));
+        if (id == null) { ed.app.message('Çizgi, yay veya daire seçin'); return; }
+        if (!t.first) { t.first = { id, p }; ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); ed.setPrompt('YUVARLA — 2. nesneyi seçin'); return; }
         if (id === t.first.id) return;
         const e1 = ed.doc.items.get(t.first.id).e, e2 = ed.doc.items.get(id).e;
-        const res = filletLines(e1, t.first.p, e2, p, ed.app.filletR || 0);
-        if (!res) { ed.app.message('Çizgiler paralel veya yarıçap çok büyük', true); t.first = null; return; }
-        const ch = [{ id: t.first.id, before: structuredClone(e1), after: res.lines[0] }, { id, before: structuredClone(e2), after: res.lines[1] }];
-        if (res.arc) ch.push({ id: newId(), before: null, after: res.arc });
-        ed.doc.commit(ed.app.filletR ? `Yuvarla R=${ed.app.filletR}` : 'Köşe birleştir', ch);
+        const R = ed.app.filletR || 0;
+        let ch;
+        if (e1.type === 'LINE' && e2.type === 'LINE') {
+          const res = filletLines(e1, t.first.p, e2, p, R);
+          if (!res) { ed.app.message('Çizgiler paralel veya yarıçap çok büyük', true); t.first = null; return; }
+          ch = [{ id: t.first.id, before: structuredClone(e1), after: res.lines[0] }, { id, before: structuredClone(e2), after: res.lines[1] }];
+          if (res.arc) ch.push({ id: newId(), before: null, after: res.arc });
+        } else {
+          if (!(R > 0)) { ed.app.message('Yay/daire ile yuvarlatma için yarıçap girin (R<değer>)', true); t.first = null; return; }
+          const res = filletCurves(e1, t.first.p, e2, p, R);
+          if (!res) { ed.app.message('Bu yarıçapla teğet yay bulunamadı', true); t.first = null; return; }
+          ch = [{ id: newId(), before: null, after: res.arc }];
+          if (res.a) ch.push({ id: t.first.id, before: structuredClone(e1), after: res.a });
+          if (res.b) ch.push({ id, before: structuredClone(e2), after: res.b });
+        }
+        ed.doc.commit(R ? `Yuvarla R=${R}` : 'Köşe birleştir', ch);
         ed.sel.clear(); ed.selectionChanged();
         ed.finishTool();
       },

@@ -150,3 +150,22 @@ test('FILLET/CHAMFER Polyline: tüm köşeler', async () => {
   assert.deepEqual([c.e.vertices[1].x, c.e.vertices[1].y], [95, 0]);
   assert.deepEqual([c.e.vertices[2].x, c.e.vertices[2].y], [100, 10]);
 });
+
+test('FILLET: doğru–daire ve doğru–yay', async () => {
+  const { filletCurves } = await import('../src/modify.js');
+  const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+  const line = { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 200, y: 0 } };
+  const circ = { type: 'CIRCLE', layer: '0', center: { x: 100, y: 35 }, radius: 20 };
+  const r = filletCurves(line, [50, 0], circ, [80, 35], 10);
+  const dx = Math.sqrt(30 ** 2 - 25 ** 2);
+  assert.ok(near(r.center[0], 100 - dx) && near(r.center[1], 10));
+  assert.ok(near(r.a.endPoint.x, 100 - dx) && r.a.startPoint.x === 0);
+  assert.equal(r.b, null); // daire değişmez
+  assert.ok(near(Math.hypot(r.t2[0] - 100, r.t2[1] - 35), 20) && near(Math.hypot(r.t2[0] - r.center[0], r.t2[1] - r.center[1]), 10));
+  // yay: üst yarım daire (0..π), sol tarafından seçilir → yay sağ uçtan teğet noktasına kırpılır
+  const arc = { type: 'ARC', layer: '0', center: { x: 100, y: 35 }, radius: 20, startAngle: Math.PI, endAngle: 2 * Math.PI * 0.999 };
+  const r2 = filletCurves(line, [50, 0], arc, [81, 30], 10);
+  assert.ok(r2 && r2.b && r2.arc.radius === 10);
+  let sw = r2.arc.endAngle - r2.arc.startAngle; while (sw < 0) sw += 2 * Math.PI;
+  assert.ok(sw < Math.PI);
+});
