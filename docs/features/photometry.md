@@ -3,7 +3,14 @@
 **Ne yapar:** Armatürün ışık dağılım dosyasını (.ldt EULUMDAT, .ies ANSI/IES LM-63) okur, seçilen armatür sembollerinin/bloklarının konumlarından yatay çalışma düzleminde ızgara noktalarının aydınlık düzeyini hesaplar; Emin, Eort, Emax ve U0 verir, değerleri ve isteğe bağlı eş aydınlık eğrilerini çizime yazar, sonucu elektrik hesap raporuna ekler. Kod: `src/photometry.js` (saf hesap), `src/ext/photometry.js` (arayüz).
 
 **Komutlar**
-- `FOTOMETRI` / `FOTOMETRİ` / `PHOTOMETRY` (Araçlar ▾ → Fotometrik hesap): armatürleri (aydınlatma kategorisindeki VoltCAD sembolleri veya VoltCAD dışı herhangi bir blok eklemesi) seçin. Seçimde kapalı polyline varsa en büyüğü hesap alanıdır; yoksa komut alanı ister (kapalı polyline'a tıklama ya da iki köşe). Diyalogda dosya yükleme (tarayıcıda dosya seçici, masaüstünde `desktop.openFile`), lamba akısı, C0 ofseti, montaj ve çalışma düzlemi yüksekliği, MF, ızgara aralığı, eğri düzeyleri girilir. "Çizime yaz" değerleri `E-AYD-HESAP` katmanına TEXT, eğrileri LWPOLYLINE, özeti MTEXT olarak yazar (tek geri alma adımı).
+- `FOTOMETRI` / `FOTOMETRİ` / `PHOTOMETRY` (Araçlar ▾ → Fotometrik hesap): armatürleri seçin (seçim yoksa komut seçim ister; Esc iptal eder). Seçimdeki eklemeler şöyle değerlendirilir:
+  - aydınlatma kategorisindeki VoltCAD sembolleri (dinamik armatür dahil) armatürdür;
+  - ilişkili dizi blokları (`VC_ARRAY_n`, ARRAYRECT) ile içinde VoltCAD aydınlatma sembolü bulunan bloklar kendileri armatür sayılmaz; içleri tam dönüşümle açılır (ekleme noktası, dönüş, ölçek/ayna, MINSERT satır/sütun kayması, blok baz noktası, OCS Z = −1);
+  - VoltCAD dışı diğer blok eklemelerinin her biri tek armatürdür.
+
+  Diğer VoltCAD sembolleri (priz, anahtar…), VoltCAD'in kendi blokları (`VC_…`, ör. antet) ve anonim (`*…`) bloklar atlanır. Diyalog armatür sayısını blok adına göre dökümüyle gösterir; yanlış blok sayılmadığını buradan denetleyin. Armatür konumu eklemenin ekleme noktasıdır.
+
+  Seçimde kapalı polyline varsa en büyüğü hesap alanıdır. Yoksa komut alanı ister: kapalı polyline'a tıklanır ya da iki köşe verilir (dikdörtgen, DİKDÖRTGEN komutu gibi UCS eksenlerine hizalıdır). Diyalogda dosya yüklenir (tarayıcıda dosya seçici, masaüstünde `desktop.openFile`); lamba akısı, C0 ofseti, montaj ve çalışma düzlemi yüksekliği, MF, ızgara aralığı ve eğri düzeyleri girilir. "Çizime yaz" ızgara değerlerini `E-AYD-HESAP` katmanına TEXT, eğrileri LWPOLYLINE, özeti MTEXT olarak tek geri alma adımıyla yazar. Geri alma çizim nesnelerini siler, rapora kaydedilen sonuç kalır; o sonuç Hesap sekmesinden silinir. Komut paftada çalışmaz.
 - Hesap sekmesi → "Noktasal aydınlık düzeyi (fotometri)": tek armatür, tek nokta kontrolü (dosyadan I(C,γ) ya da elle I) ve rapora aktarılacak sonuçların listesi/silinmesi.
 - Rapor (`RAPOR`): "3A. Ek hesaplar" altında alan başına tablo; veriler `extData('photometry').runs` içinde (.vcad ile saklanır). Son yüklenen dosya metni (≤ 300 000 karakter) de proje verisinde tutulur.
 
@@ -13,12 +20,12 @@
 - MF kullanıcı girdisidir; bileşenleri CIE 97:2005'e göre MF = LLMF·LSF·LMF·RSMF.
 - I(C, γ): C düzlemleri ve γ açıları arasında çift doğrusal enterpolasyon; ölçülen γ aralığı dışında 0. Denetim için dağılımdan akı Φ = ∫∫ I·sin γ dγ dC sayısal olarak gösterilir.
 - **EULUMDAT** (A. Stockmar, 1990 biçim tanımı): satır 3 Isym; ışık şiddeti bloğu Isym=0: C(1…Mc), 1: tek düzlem, 2: C0–C180 (Mc/2+1), 3: Mc1 = 3·Mc/4+1 … Mc1+Mc/2 (C270→C0→C90), 4: C0–C90 (Mc/4+1). I [cd] = değer [cd/klm] · Φ_lamba(1. lamba seti, satır 26c) / 1000 · çevirme katsayısı (satır 24). Lamba setleri set başına 6 satır (26a–26f) okunur.
-- **IES LM-63** (LM-63-1986/1991/1995/2002 başlıkları; `[MORE]` desteklenir): yalnız `TILT=NONE` ve tip C (fotometri tipi 1). I = değer · çarpan · balast faktörü · balast-lamba fotometrik faktörü (ikisi de genellikle 1). Lamba başına lm = −1 ise mutlak fotometri: akı ölçeklemesi yapılmaz. Simetri yatay açı aralığından: son açı 0 dönel, 0–90 çeyrek, 0–180 C0–C180, 90–270 C90–C270, 0–360 simetri yok.
+- **IES LM-63** (başlıksız LM-63-1986, `IESNA91`, `IESNA:LM-63-1995`, `IESNA:LM-63-2002`, `IES:LM-63-2019`; `[MORE]` desteklenir): yalnız `TILT=NONE` ve tip C (fotometri tipi 1). I = değer · çarpan · balast faktörü. Balast faktöründen sonraki alanın anlamı sürüme göre değişir. 1986/1991/1995'te "balast-lamba fotometrik faktörü"dür ve çarpan olarak uygulanır. 2002'de "gelecek kullanım" alanıdır (1 olmalı), uygulanmaz; 1 değilse uyarı verilir. 2019'da "dosya üretim türü" kodudur (ör. 1.10000), uygulanmaz ve bilgi satırında gösterilir. Lamba başına lm = −1 ise mutlak fotometri: akı ölçeklemesi yapılmaz. Simetri yatay açı aralığından: son açı 0 dönel, 0–90 çeyrek, 0–180 C0–C180, 90–270 C90–C270, 0–360 simetri yok.
 - Kullanıcı lamba akısı girerse ölçek = Φ_kullanıcı / Φ_dosya.
 
 **Kabuller**
-- C0 yönü = armatür eklemesinin dönüş açısı (+ isteğe bağlı C0 ofseti); C planda saat yönünün tersine artar, aynalı eklemede saat yönünde. Her iki biçimde de aynı C yönü kabul edilmiştir; C0–C180 düzlemine göre simetrik armatürlerde yön farkı sonucu değiştirmez, asimetrik armatürde üretici belgesiyle doğrulayın.
-- Izgara: her yönde n = ⌈boyut/aralık⌉ hücre, nokta = hücre merkezi; çokgen dışı noktalar atlanır. Eş aydınlık eğrileri yarı aralıklı ayrı ağda marching squares ile (eyer hücrelerinde merkez ortalaması) hesaplanır.
+- C0 yönü = armatür bloğunun yerel +X ekseninin çizimdeki yönü, yani eklemenin dönüş açısı (iç içe/dizi bloğunda üst eklemelerin dönüşüyle birlikte) + isteğe bağlı C0 ofseti. C planda saat yönünün tersine artar, aynalı eklemede saat yönünde. Her iki biçimde de aynı C yönü kabul edilmiştir; C0–C180 düzlemine göre simetrik armatürlerde yön farkı sonucu değiştirmez, asimetrik armatürde üretici belgesiyle doğrulayın.
+- Izgara: her yönde n = ⌈boyut/aralık⌉ hücre, nokta = hücre merkezi; çokgen dışı noktalar atlanır. Izgara UCS eksenlerine hizalıdır (UCS yoksa dünya eksenleri); UCS döndürülmüşse yazılar UCS açısında yazılır. Eş aydınlık eğrileri yarı aralıklı ayrı ağda marching squares ile (eyer hücrelerinde merkez ortalaması) hesaplanır.
 - Varsayılanlar (montaj 2,8 m, çalışma düzlemi 0,85 m, MF 0,80, ızgara 0,5 m) proje kabulüdür ve arayüzde öyle etiketlenmiştir.
 
 **Sınırlamalar**
@@ -26,5 +33,10 @@
 - Nokta kaynak yaklaşımı: armatür boyutu hesap mesafesine göre büyükse (armatüre çok yakın noktalar) hata artar.
 - IES `TILT=INCLUDE`/dosya, tip A/B fotometri, EULUMDAT'ta 2. ve sonraki lamba setleri (uyarı verilir, akı elle girilebilir) desteklenmez.
 - Izgara en çok 100 000, eğri ağı en çok 120 000 düğüm.
+- Tüm armatürler için tek montaj yüksekliği kullanılır; ekleme Z'si yok sayılır.
+- VoltCAD dışı bir blok içindeki VoltCAD dışı bloklar açılmaz: dış blok tek armatür sayılır. Diyalogdaki dökümle denetleyin.
 
-**Testler:** `tests/photometry.test.js` (ayrıştırıcılar, simetri açılımı, enterpolasyon, izotrop 1000 cd / h = 2 m → 250 lx, ofset I·cos³γ/h²), `tests/photometry-grid.test.js` (ızgara istatistikleri, eğriler, DXF 2004 + ezdxf denetimi); sentetik dosyalar `tests/photometry-fixtures.js`.
+**Testler**
+- `tests/photometry.test.js`: ayrıştırıcılar, IES 2. alanın sürüme göre işlenmesi, simetri açılımı ve enterpolasyon. Elle doğrulanabilir değerler: izotrop 1000 cd, h = 2 m → 250 lx; ofsette I·cos³γ/h². Ayrıca iç içe blok ve OCS Z = −1 eklemeleri, ilişkili dizinin (VC_ARRAY_n) ilişkisiz kopyalarla aynı armatür konum/yönlerini vermesi.
+- `tests/photometry-grid.test.js`: ızgara istatistikleri, UCS çerçevesinde değişmezlik, eğriler, DXF 2004 + ezdxf denetimi.
+- Sentetik dosyalar: `tests/photometry-fixtures.js`.

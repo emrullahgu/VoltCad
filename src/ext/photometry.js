@@ -4,8 +4,10 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, getHost, extData } from '../ext-api.js';
 import { parsePhotometry, computeGrid, gridField, evalField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, pointIlluminance, intensity, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
-import { bulgePts } from '../geometry.js';
+import { bulgePts, rotate } from '../geometry.js';
 import { linePath } from '../editor.js';
+import { transformEntity } from '../document.js';
+import { ARRAY_BLOCK_RE } from '../arrays.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -15,11 +17,11 @@ const CALC_DEFAULTS = { src: 'file', I: 1000, h: 2, dx: 0, dy: 0, MF: 0.8, phi: 
 const MAX_STORE = 300000; // proje verisinde saklanacak en büyük dosya metni (karakter)
 const ASSUME = 'Yalnız doğrudan bileşen hesaplanır; tavan/duvar/zemin yansımaları (dolaylı bileşen) dahil değildir — engel/gölge yoksa sonuç gerçek aydınlık düzeyinin altında kalır. '
   + 'Armatür nokta kaynak kabul edilir (boyutları, hesap noktasına uzaklığa göre küçük olmalı). Engeller/gölgelenme dikkate alınmaz. '
-  + 'C0 yönü armatür eklemesinin dönüş açısıdır; C açısı planda saat yönünün tersine artar (aynalı eklemede saat yönünde). Asimetrik armatürde C0 ve dönüş yönü üreticinin fotometri belgesiyle doğrulanmalıdır. '
+  + 'C0 yönü armatür bloğunun yerel +X ekseninin çizimdeki yönüdür (eklemenin dönüş açısı); C açısı planda saat yönünün tersine artar (aynalı eklemede saat yönünde). Asimetrik armatürde C0 ve dönüş yönü üreticinin fotometri belgesiyle doğrulanmalıdır. '
   + 'Varsayılan değerler (montaj yüksekliği 2,8 m, çalışma düzlemi 0,85 m, MF 0,80, ızgara 0,5 m) proje kabulüdür. MF (CIE 97:2005: MF = LLMF·LSF·LMF·RSMF) proje koşullarına göre girilmelidir.';
 
 let lum = null, lumSrc = null; // { ph, name } ve kaynağı olan proje kaydı (proje değişince yeniden okunur)
-let pending = null; // { ids: luminaire ids, ring }
+let pending = null; // { ids: seçilen armatür/blok eklemeleri, ring, nLum, breakdown }
 
 /** Proje verisi (aynı nesneler korunur; eksik alanlar başlangıç değerleriyle doldurulur) */
 function store() {
@@ -84,7 +86,8 @@ function lumInfo() {
     h('div', {}, h('b', {}, `${ph.format}: ${i.lumName || '—'}`), ` (${L.name})`),
     h('div', {}, `${SYMMETRY_LABELS[ph.sym]} · ${ph.planes.length} C düzlemi × ${ph.gAngles.length} γ açısı (${fmt(ph.gAngles[0], 1)}…${fmt(ph.gAngles[ph.gAngles.length - 1], 1)}°) · Imax ${fmt(ph.Imax, 0)} cd`),
     h('div', {}, ph.absolute ? 'Mutlak fotometri (IES lamba akısı −1): ışık şiddetleri dosyadaki gibi kullanılır.'
-      : `Dosyadaki lamba akısı Φ = ${fmt(ph.phiLamp, 0)} lm${ph.format === 'EULUMDAT' ? ` · LORL %${fmt(i.LORL, 1)} · çevirme katsayısı ${fmt(i.CFLI, 3)}` : ` · çarpan ${fmt(i.mult, 4)} · BF ${fmt(i.BF, 3)}`}`),
+      : `Dosyadaki lamba akısı Φ = ${fmt(ph.phiLamp, 0)} lm${ph.format === 'EULUMDAT' ? ` · LORL %${fmt(i.LORL, 1)} · çevirme katsayısı ${fmt(i.CFLI, 3)}` : ''}`),
+    ph.format === 'IES' ? h('div', {}, `${i.version} · çarpan ${fmt(i.mult, 4)} · BF ${fmt(i.BF, 3)}${i.year < 2002 ? ` · balast-lamba faktörü ${fmt(i.BLPF, 3)}` : ''}${i.fileGenType != null ? ` · dosya üretim türü ${i.fileGenType.toFixed(5)} (çarpan değildir)` : ''}`) : null,
     h('div', {}, `Dağılımdan hesaplanan armatür akısı ∫∫I·sinγ dγ dC ≈ ${fmt(L.flux ??= luminousFlux(ph), 0)} lm${i.watt ? ` · güç ${fmt(i.watt, 1)} W` : ''}`),
   ];
   for (const w of ph.warnings) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
@@ -99,12 +102,38 @@ function fluxScaleOf(ph, phi) {
 }
 
 const isClosedPoly = (e) => (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D') && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
-const ringOf = (e) => bulgePts(e.vertices, true);
-/** Armatür: aydınlatma kategorisindeki VoltCAD sembolü veya VoltCAD'e ait olmayan herhangi bir blok eklemesi */
-function isLuminaire(e) {
-  if (e?.type !== 'INSERT' || !e.name || e.name.startsWith('*')) return false;
+/** Kapalı polyline köşeleri (dünya); OCS Z = −1 (aynalı) polyline'da x işareti çevrilir */
+function ringOf(e) {
+  const r = bulgePts(e.vertices, true);
+  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
+  return r;
+}
+const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
+/** Blok (iç içe) VoltCAD aydınlatma sembolü içeriyor mu */
+function hasLumSymbol(blocks, name, depth = 0, seen = new Set()) {
+  if (depth > 8 || seen.has(name)) return false;
+  seen.add(name);
+  return !!blocks?.get(name)?.entities?.some((e) => e?.type === 'INSERT' && e.name && (isLumSymbol(e.name) || hasLumSymbol(blocks, e.name, depth + 1, seen)));
+}
+/**
+ * Ekleme türü: 'leaf' armatür, 'container' içi açılacak blok, null armatür değil.
+ * VoltCAD aydınlatma sembolü → armatür; diğer VoltCAD sembolleri ve VoltCAD'in kendi blokları (VC_*, ör. antet) → değil;
+ * ilişkili dizi (VC_ARRAY_n) ve içinde VoltCAD aydınlatma sembolü bulunan bloklar → içi açılır; diğer (VoltCAD dışı) bloklar → armatür.
+ */
+function lumKind(e, blocks) {
+  if (e?.type !== 'INSERT' || !e.name || e.name.startsWith('*')) return null;
   const cat = symbolInfo(e.name)?.cat;
-  return !cat || cat === 'aydinlatma';
+  if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
+  if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
+  if (/^VC_/i.test(e.name)) return null;
+  return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
+}
+const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
+/** "LED panel armatür ×4, ARM60 ×2" */
+function lumBreakdown(lums) {
+  const by = new Map();
+  for (const l of lums) by.set(l.name, (by.get(l.name) || 0) + 1);
+  return [...by].map(([n, k]) => `${symbolInfo(n)?.label || n} ×${k}`).join(', ');
 }
 
 // ---------- Komut ----------
@@ -112,11 +141,12 @@ registerCommand(['FOTOMETRI', 'FOTOMETRİ', 'PHOTOMETRY'], 'photometry');
 registerAction('photometry', (ed, app) => {
   if (app.inLayout) { app.message('Bu komut paftada kullanılamaz — Model sekmesine geçin', true); return; }
   const items = [...ed.sel].map((id) => [id, ed.doc.items.get(id)?.e]).filter(([, e]) => e);
-  const ids = items.filter(([, e]) => isLuminaire(e)).map(([id]) => id);
-  if (!ids.length) { app.message('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak alanı veren kapalı polyline ile) seçip FOTOMETRİ yazın', true); return; }
+  const ids = items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id);
+  const lums = lumsOf(ids.map((id) => ed.doc.items.get(id).e), ed.doc.blocks);
+  if (!lums.length) { app.message('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak alanı veren kapalı polyline ile) seçip FOTOMETRİ yazın', true); return; }
   // seçimde birden çok kapalı polyline varsa en büyük alanlısı hesap alanıdır
   const ring = items.filter(([, e]) => isClosedPoly(e)).map(([, e]) => ringOf(e)).sort((a, b) => ringArea(b) - ringArea(a))[0] || null;
-  pending = { ids, ring };
+  pending = { ids, ring, nLum: lums.length, breakdown: lumBreakdown(lums) };
   if (pending.ring) openDialog();
   else ed.run('photometry_area');
 }, { needsSel: true });
@@ -135,12 +165,15 @@ registerTool('photometry_area', (ed) => {
         return;
       }
       const [a] = t.pts;
-      if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) { ed.app.message('Alan sıfır — karşı köşeyi farklı seçin', true); return; }
-      pending.ring = [a[0], a[1], p[0], a[1], p[0], p[1], a[0], p[1]];
+      const ua = ed.toU(a), up = ed.toU(p);
+      if (Math.abs(up[0] - ua[0]) < 1e-9 || Math.abs(up[1] - ua[1]) < 1e-9) { ed.app.message('Alan sıfır — karşı köşeyi farklı seçin', true); return; }
+      pending.ring = t.corners(a, p).flat();
       ed.finishTool(); openDialog();
     },
+    /** UCS eksenlerine hizalı köşeler (DİKDÖRTGEN komutu gibi) */
+    corners(a, p) { const ua = ed.toU(a), up = ed.toU(p); return [[ua[0], ua[1]], [up[0], ua[1]], [up[0], up[1]], [ua[0], up[1]]].map((u) => ed.toW(u)); },
     finish() { ed.finishTool('Fotometri iptal edildi'); },
-    preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); } },
+    preview(ctx, r, c) { if (t.pts.length) { const q = t.corners(t.pts[0], c); linePath(ctx, r, [...q, q[0]]); } },
   };
   return t;
 });
@@ -154,29 +187,40 @@ function compute(P, ring, ids) {
   if (!L) throw new Error('Önce fotometri dosyası (.ldt / .ies) yükleyin');
   const toM = H.unitMm() / 1000;
   if (!(toM > 0)) throw new Error('Çizim birimi tanımsız');
-  const ents = ids.map((id) => H.doc.items.get(id)?.e).filter(isLuminaire);
-  if (!ents.length) throw new Error('Seçilen armatürler çizimde bulunamadı');
+  const blocks = H.doc.blocks;
+  const ents = ids.map((id) => H.doc.items.get(id)?.e).filter((e) => lumKind(e, blocks));
+  let lums = lumsOf(ents, blocks, +P.c0 || 0);
+  if (!lums.length) throw new Error('Seçilen armatürler çizimde bulunamadı');
   const Hm = +P.Hm, wp = +P.wp, MF = +P.MF, sp = +P.spacing;
   const h = Hm - wp;
   if (!(h > 0)) throw new Error('Montaj yüksekliği çalışma düzleminden büyük olmalı');
   if (!(MF > 0 && MF <= 1)) throw new Error('Bakım faktörü 0 < MF ≤ 1 olmalı');
   if (!(sp > 0)) throw new Error('Izgara aralığı > 0 olmalı');
-  const lums = luminairesFromInserts(ents, +P.c0 || 0);
+  // UCS döndürülmüşse ızgara UCS eksenlerine hizalanır: hesap −a döndürülmüş çerçevede yapılır, çizim nesneleri +a ile geri döndürülür
+  const ua = H.editor?.ucs?.a || 0;
+  let ringL = ring;
+  if (ua) {
+    const c = Math.cos(-ua), s = Math.sin(-ua);
+    const rp = (x, y) => [x * c - y * s, x * s + y * c];
+    ringL = [];
+    for (let i = 0; i < ring.length; i += 2) ringL.push(...rp(ring[i], ring[i + 1]));
+    lums = lums.map((l) => { const [x, y] = rp(l.x, l.y); return { ...l, x, y, a0: l.a0 - ua }; });
+  }
   const fluxScale = fluxScaleOf(L.ph, P.phi);
-  const opts = { ring, lums, ph: L.ph, h, MF, fluxScale, toM, spacing: sp / toM, maxNodes: 100000 };
+  const opts = { ring: ringL, lums, ph: L.ph, h, MF, fluxScale, toM, spacing: sp / toM, maxNodes: 100000 };
   const res = computeGrid(opts);
-  return { res, opts, L, h, toM, phi: L.ph.absolute ? null : L.ph.phiLamp * fluxScale };
+  return { res, opts, L, h, toM, ua, phi: L.ph.absolute ? null : L.ph.phiLamp * fluxScale };
 }
 
 function openDialog() {
   const H = getHost(), { h, fmt } = H;
   const S = store(), P = S.params;
-  const ring = pending.ring, ids = pending.ids;
+  const ring = pending.ring, ids = pending.ids, nLum = pending.nLum, breakdown = pending.breakdown;
   if (!P.name) P.name = `Alan ${S.runs.length + 1}`;
   let last = null;
   H.openDlg((f, resolve, close) => {
     const info = h('div', {}, lumInfo());
-    const out = h('div', { class: 'result' }, `${ids.length} armatür seçildi. Fotometri dosyasını yükleyip “Hesapla”ya basın.`);
+    const out = h('div', { class: 'result' }, `${nLum} armatür seçildi (${breakdown}). Fotometri dosyasını yükleyip “Hesapla”ya basın.`);
     const phiIn = h('input', { type: 'number', step: 'any', min: '0', value: String(P.phi ?? ''), oninput: (e) => { P.phi = e.target.value; last = null; } });
     const refreshLum = () => {
       info.replaceChildren(lumInfo());
@@ -218,20 +262,22 @@ function openDialog() {
       if (!last && !calc()) return;
       const doc = H.doc;
       const { res, opts, L, toM } = last;
+      const ringL = opts.ring; // hesap çerçevesinde (UCS döndürülmüşse yerel)
       let contours = [];
       try {
         if (P.contours) {
           let levels = parseLevels(P.levels);
+          if (!levels.length && String(P.levels || '').trim()) H.toast('Eğri düzeyleri okunamadı (ör. 100; 200; 300) — otomatik düzeyler kullanıldı', true);
           if (!levels.length) levels = niceLevels(res.Emin, res.Emax, 5);
           // eğriler, ızgara aralığının yarısı aralıklı ayrı bir ağda hesaplanır (çok sıksa ızgara aralığında)
           let mesh;
-          try { mesh = gridField(ring, opts.spacing / 2, { maxNodes: 120000 }); } catch { mesh = res.field; }
+          try { mesh = gridField(ringL, opts.spacing / 2, { maxNodes: 120000 }); } catch { mesh = res.field; }
           contours = isolines(mesh === res.field ? mesh : evalField(mesh, opts.lums, L.ph, opts), levels);
         }
       } catch (err) { H.toast('Eş aydınlık eğrileri çizilemedi: ' + err.message, true); }
       const th = (+P.textH > 0 ? +P.textH : 0.1) / toM;
       let y1 = -Infinity, x0 = Infinity;
-      for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); y1 = Math.max(y1, ring[i + 1]); }
+      for (let i = 0; i < ringL.length; i += 2) { x0 = Math.min(x0, ringL[i]); y1 = Math.max(y1, ringL[i + 1]); }
       const clean = (s) => String(s || '').replace(/[\\{}]/g, '');
       const lumName = clean(L.ph.info.lumName || L.name);
       const summary = [
@@ -239,6 +285,7 @@ function openDialog() {
         `${opts.lums.length} × ${lumName}${last.phi ? `, Φ ${Math.round(last.phi)} lm` : ''}; h ${fmt(last.h, 2)} m; MF ${fmt(+P.MF, 2)}; ızgara ${fmt(res.field.sx * toM, 2)} × ${fmt(res.field.sy * toM, 2)} m, ${res.n} nokta`,
       ];
       const ents = photometryEntities(res, { layer: LAYER, textHeight: th, values: !!P.values, contours, summary, summaryAt: [x0, y1 + th * 0.8] });
+      if (last.ua) { const m = rotate(last.ua); for (const e of ents) transformEntity(e, m); }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
       doc.addEntities(`Fotometri: ${clean(P.name)}`, ents);
       H.renderLayers();
@@ -279,7 +326,8 @@ function renderCalc() {
   const add = (l, el) => g.append(h('label', {}, l), el);
   add('Kaynak', srcSel);
   add('I [cd] (elle)', num('I', { min: '0' }));
-  add('Φ [lm] (boş: dosya)', num('phi', { min: '0' }));
+  const phiCalcIn = num('phi', { min: '0' });
+  add('Φ [lm] (boş: dosya)', phiCalcIn);
   add('h [m] armatür–çalışma düzlemi', num('h', { min: '0' }));
   add('dx [m] (C0 yönü)', num('dx'));
   add('dy [m] (C90 yönü)', num('dy'));
@@ -323,7 +371,7 @@ function renderCalc() {
         h('button', { class: 'btn small', type: 'button', style: 'flex:0 0 auto', onclick: () => { const s = store(); s.runs.splice(i, 1); save(); renderRuns(); } }, 'Sil'))))
         : h('div', { class: 'muted' }, 'Henüz kayıtlı sonuç yok.'));
   }
-  box.append(h('div', { class: 'row', style: 'margin:6px 0' }, fileButton('phFileCalc', upd)), info, g, res,
+  box.append(h('div', { class: 'row', style: 'margin:6px 0' }, fileButton('phFileCalc', () => { phiCalcIn.value = ''; upd(); })), info, g, res,
     h('p', { class: 'note' }, 'Tek nokta, yatay çalışma düzleminde, tek armatür: E = I(C,γ)·cos³γ/h²·MF (yalnız doğrudan bileşen; yansımalar dahil değil). dx, dy armatür eksenlerine göredir (dx: C0, dy: C90 yönü). Başlangıç değerleri örnek/proje kabulüdür.'),
     runsBox);
   upd(); renderRuns();

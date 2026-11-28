@@ -137,9 +137,11 @@ export function parseLdt(text, name = '') {
 /**
  * ANSI/IES LM-63 (.ies) ayrıştırıcı — yalnız TILT=NONE ve tip C fotometri.
  * TILT satırından sonra: lamba adedi, lamba başına lm (−1: mutlak fotometri), çarpan, düşey açı sayısı, yatay açı sayısı,
- * fotometri tipi (1=C, 2=B, 3=A), birim (1=ft, 2=m), en, boy, yükseklik; balast faktörü, (gelecek kullanım/balast-lamba
- * fotometrik faktörü), giriş gücü W; düşey açılar; yatay açılar; her yatay açı için düşey açı sırasıyla cd değerleri.
- * Mutlak şiddet: I [cd] = değer · çarpan · balast faktörü · balast-lamba faktörü.
+ * fotometri tipi (1=C, 2=B, 3=A), birim (1=ft, 2=m), en, boy, yükseklik; balast faktörü, 2. alan, giriş gücü W;
+ * düşey açılar; yatay açılar; her yatay açı için düşey açı sırasıyla cd değerleri.
+ * 2. alan sürüme göre farklıdır: LM-63-1986/1991/1995 "balast-lamba fotometrik faktörü" (çarpan olarak uygulanır),
+ * LM-63-2002 "gelecek kullanım" (1 olmalı; uygulanmaz), LM-63-2019 "dosya üretim türü" (kod; uygulanmaz).
+ * Mutlak şiddet: I [cd] = değer · çarpan · balast faktörü (· balast-lamba faktörü, yalnız 2002 öncesi).
  * Yatay açı aralığından simetri: son=0 dönel; 0…90 çeyrek; 0…180 C0–C180; 90…270 C90–C270; 0…360 simetri yok.
  */
 export function parseIes(text, name = '') {
@@ -171,7 +173,11 @@ export function parseIes(text, name = '') {
   const nV = Math.round(nx('düşey açı sayısı')), nH = Math.round(nx('yatay açı sayısı'));
   const ptype = Math.round(nx('fotometri tipi')), utype = Math.round(nx('birim tipi'));
   const width = nx('en'), length = nx('boy'), height = nx('yükseklik');
-  const BF = nx('balast faktörü'), BLPF = nx('balast-lamba fotometrik faktörü'), watts = nx('giriş gücü');
+  const BF = nx('balast faktörü'), second = nx('balast-lamba faktörü / dosya üretim türü'), watts = nx('giriş gücü');
+  // sürüm yılı: başlıksız 1986, IESNA91 → 1991, IESNA:LM-63-1995/2002, IES:LM-63-2019
+  const year = +(/LM-63-(\d{4})/i.exec(version)?.[1] || (/^IESNA\s*91/i.test(version) ? 1991 : 1986));
+  const BLPF = year < 2002 ? second : 1;
+  if (year >= 2002 && year < 2019 && Math.abs(second - 1) > 1e-9) warnings.push(`LM-63-2002 "gelecek kullanım" alanı ${second} (1 olmalı); çarpan olarak uygulanmadı`);
   if (ptype !== 1) throw new Error(`IES: yalnız tip C fotometri desteklenir (dosyada tip ${ptype === 2 ? 'B' : ptype === 3 ? 'A' : ptype})`);
   if (!(nV >= 2) || !(nH >= 1)) throw new Error(`IES: geçersiz açı sayısı (düşey ${nV}, yatay ${nH})`);
   const need = p + nV + nH + nV * nH;
@@ -182,6 +188,7 @@ export function parseIes(text, name = '') {
   if (nH > 1) checkAscending(hAngles, 'IES yatay açılar');
   const f = mult * (BF > 0 ? BF : 1) * (BLPF > 0 ? BLPF : 1);
   if (!(BF > 0)) warnings.push('Balast faktörü geçersiz; 1 alındı');
+  if (!(BLPF > 0)) warnings.push('Balast-lamba fotometrik faktörü geçersiz; 1 alındı');
   const cd = [];
   for (let h = 0; h < nH; h++) { const row = []; for (let k = 0; k < nV; k++) row.push(nx('ışık şiddeti') * f); cd.push(row); }
   if (tok.length > need) warnings.push(`Dosya sonunda ${tok.length - need} fazla değer yok sayıldı`);
@@ -198,7 +205,7 @@ export function parseIes(text, name = '') {
   return finish({
     format: 'IES', fileName: name, sym, gAngles, planes: buildPlanes(sym, hAngles, cd, warnings),
     phiLamp: absolute ? null : nLamps * lmPerLamp, absolute, warnings,
-    info: { version, keywords: kw, lumName: kw.LUMINAIRE || kw.LUMCAT || '', lumNo: kw.LUMCAT || '', company: kw.MANUFAC || '', nLamps, lmPerLamp, mult, BF, BLPF, watt: watts, ptype, utype, dims: { width, length, height }, hAngles },
+    info: { version, keywords: kw, lumName: kw.LUMINAIRE || kw.LUMCAT || '', lumNo: kw.LUMCAT || '', company: kw.MANUFAC || '', nLamps, lmPerLamp, mult, BF, BLPF, year, fileGenType: year >= 2019 ? second : null, watt: watts, ptype, utype, dims: { width, length, height }, hAngles },
   });
 }
 
@@ -283,24 +290,43 @@ export function luminousFlux(ph, { dC = 2, dG = 0.5 } = {}) {
 
 /**
  * Çizimdeki armatür eklemelerinden (INSERT) konum ve C0 yönü. Dizili eklemede (MINSERT) her eleman ayrı armatürdür.
+ * İç içe bloklar: classify(e) 'container' döndüren eklemenin blok içeriği (ör. ilişkili dizi VC_ARRAY_n) tam afin
+ * dönüşümle (ekleme noktası, dönüş, ölçek/ayna, MINSERT kayması, blok baz noktası, OCS Z = −1) açılır; 'leaf' armatürdür,
+ * başka değer atlanır. Armatür konumu eklemenin ekleme noktasıdır; C0 yönü blok yerel +X ekseninin dünyadaki yönüdür.
  * @param {object[]} ents INSERT nesneleri  @param {number} c0Offset C0 yönüne eklenecek açı (derece, armatür ekseninde)
- * @returns {{x:number, y:number, a0:number, s:number}[]} a0: C0 yönünün çizimdeki açısı (rad), s: +1 (C saat yönü tersine) / −1 (aynalı)
+ * @param {{blocks?: Map, classify?: (e:object) => ('leaf'|'container'|null), maxDepth?: number}} [o]
+ * @returns {{x:number, y:number, a0:number, s:number, name:string}[]} a0: C0 yönünün çizimdeki açısı (rad), s: +1 (C saat yönü tersine) / −1 (aynalı)
  */
-export function luminairesFromInserts(ents, c0Offset = 0) {
+export function luminairesFromInserts(ents, c0Offset = 0, { blocks = null, classify = () => 'leaf', maxDepth = 8 } = {}) {
   const out = [];
-  for (const e of ents) {
-    if (e?.type !== 'INSERT' || !e.insertionPoint) continue;
-    const rot = e.rotation || 0, sx = e.xScale ?? 1, sy = e.yScale ?? 1;
-    const mirror = sx * sy < 0;
-    const s = mirror ? -1 : 1;
-    const a0 = rot + (sx < 0 ? Math.PI : 0) + s * c0Offset * D2R;
-    const cr = Math.cos(rot), sr = Math.sin(rot);
-    const nc = Math.max(1, e.columnCount || 1), nr = Math.max(1, e.rowCount || 1);
-    for (let c = 0; c < nc; c++) for (let r = 0; r < nr; r++) {
-      const lx = c * (e.columnSpacing || 0), ly = r * (e.rowSpacing || 0);
-      out.push({ x: e.insertionPoint.x + lx * cr - ly * sr, y: e.insertionPoint.y + lx * sr + ly * cr, a0, s });
+  // afin matris [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f
+  const mul = (P, Q) => [P[0] * Q[0] + P[2] * Q[1], P[1] * Q[0] + P[3] * Q[1], P[0] * Q[2] + P[2] * Q[3], P[1] * Q[2] + P[3] * Q[3], P[0] * Q[4] + P[2] * Q[5] + P[4], P[1] * Q[4] + P[3] * Q[5] + P[5]];
+  const walk = (list, P, depth) => {
+    for (const e of list) {
+      if (e?.type !== 'INSERT' || !e.insertionPoint) continue;
+      const kind = classify(e);
+      if (kind !== 'leaf' && kind !== 'container') continue;
+      const blk = kind === 'container' ? blocks?.get?.(e.name) : null;
+      if (kind === 'container' && (!blk || depth >= maxDepth)) continue;
+      const rot = e.rotation || 0, sx = e.xScale ?? 1, sy = e.yScale ?? 1;
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+      const f = e.extrusionDirection?.z < -0.5 ? -1 : 1; // OCS Z = −1: dünya x = −OCS x
+      const bp = blk?.basePoint || { x: 0, y: 0 };
+      const ip = e.insertionPoint;
+      const nc = Math.max(1, e.columnCount || 1), nr = Math.max(1, e.rowCount || 1);
+      for (let c = 0; c < nc; c++) for (let r = 0; r < nr; r++) {
+        // OCS: p = ip + R(rot)·((c·sütun, r·satır) + S·(b − bp))
+        const ox = c * (e.columnSpacing || 0), oy = r * (e.rowSpacing || 0);
+        const m0 = cr * sx, m1 = sr * sx, m2 = -sr * sy, m3 = cr * sy;
+        const tx = ip.x + ox * cr - oy * sr - (m0 * (bp.x || 0) + m2 * (bp.y || 0)), ty = ip.y + ox * sr + oy * cr - (m1 * (bp.x || 0) + m3 * (bp.y || 0));
+        const M = mul(P, [f * m0, m1, f * m2, m3, f * tx, ty]);
+        if (kind === 'container') { walk(blk.entities || [], M, depth + 1); continue; }
+        const s = M[0] * M[3] - M[1] * M[2] < 0 ? -1 : 1;
+        out.push({ x: M[4], y: M[5], a0: Math.atan2(M[1], M[0]) + s * c0Offset * D2R, s, name: e.name || '' });
+      }
     }
-  }
+  };
+  walk(ents, [1, 0, 0, 1, 0, 0], 0);
   return out;
 }
 

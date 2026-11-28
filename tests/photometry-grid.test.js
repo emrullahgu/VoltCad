@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseLdt, computeGrid, gridField, evalField, isolines, niceLevels, parseLevels, photometryEntities, fmtLux, luminairesFromInserts } from '../src/photometry.js';
+import { parseLdt, parseIes, computeGrid, gridField, evalField, isolines, niceLevels, parseLevels, photometryEntities, fmtLux, luminairesFromInserts, pointIlluminance } from '../src/photometry.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { ldtText, G19, C24 } from './photometry-fixtures.js';
+import { ldtText, iesText, G19, C24 } from './photometry-fixtures.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const iso1000 = () => parseLdt(ldtText({ Isym: 1, Mc: 24, Dc: 15, cAngles: C24, gAngles: G19, planes: [G19.map(() => 100)], flux: 10000 }));
@@ -55,6 +55,31 @@ test('eş aydınlık eğrisi: doğrusal alanda düz çizgi, tepe değerli alanda
   // maskeli (NaN) köşesi olan hücre atlanır
   const m = { ...lin, values: Float64Array.from(lin.values) }; m.values[1] = NaN;
   assert.equal(isolines(m, [150])[0].lines[0].pts.length, 2);
+});
+
+test('UCS çerçevesi: nokta ve armatürler θ döndürülüp C0 yönü θ kadar kaydırılınca E değişmez; 90°\'de ızgara istatistikleri aynı', () => {
+  // asimetrik dağılım (simetri yok): C açısı sonucu etkiler
+  const ph = parseIes(iesText({ v: [0, 30, 60, 90], hz: [0, 90, 180, 270, 360], cd: [[900, 800, 500, 0], [900, 500, 200, 0], [900, 300, 100, 0], [900, 600, 300, 0], [900, 800, 500, 0]] }));
+  const lums = luminairesFromInserts([
+    { type: 'INSERT', insertionPoint: { x: 1500, y: 2000 }, rotation: 0.3, xScale: 1, yScale: 1 },
+    { type: 'INSERT', insertionPoint: { x: 4500, y: 1800 }, rotation: 2.1, xScale: -1, yScale: 1 },
+  ]);
+  const rot = (th) => (x, y) => [x * Math.cos(th) - y * Math.sin(th), x * Math.sin(th) + y * Math.cos(th)];
+  const frame = (th) => lums.map((l) => { const [x, y] = rot(th)(l.x, l.y); return { ...l, x, y, a0: l.a0 + th }; });
+  const o = { h: 2, MF: 0.8, toM: 0.001 };
+  for (const th of [Math.PI / 6, -Math.PI / 2, 2.5]) {
+    for (const [px, py] of [[1000, 1000], [3000, 2500], [5200, 400]]) {
+      const [qx, qy] = rot(th)(px, py);
+      near(pointIlluminance(qx, qy, frame(th), ph, o), pointIlluminance(px, py, lums, ph, o), 1e-9);
+    }
+  }
+  const ring = [0, 0, 6000, 0, 6000, 4000, 0, 4000];
+  const a = computeGrid({ ring, lums, ph, spacing: 500, ...o });
+  const th = -Math.PI / 2, R = rot(th), rr = [];
+  for (let i = 0; i < ring.length; i += 2) rr.push(...R(ring[i], ring[i + 1]));
+  const b = computeGrid({ ring: rr, lums: frame(th), ph, spacing: 500, ...o });
+  assert.equal(b.n, a.n);
+  near(b.Emin, a.Emin, 1e-9); near(b.Eavg, a.Eavg, 1e-9); near(b.Emax, a.Emax, 1e-9);
 });
 
 test('düzey yardımcıları', () => {
