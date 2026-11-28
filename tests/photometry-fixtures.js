@@ -15,12 +15,12 @@ export function ldtText({ Isym, Mc, Dc, cAngles, gAngles, planes, flux = 1000, c
 export const G19 = Array.from({ length: 19 }, (_, i) => i * 10); // 0…180°, 10° aralık
 export const C24 = Array.from({ length: 24 }, (_, i) => i * 15);
 
-/** IES LM-63-2002 sentetik dosya */
-export function iesText({ nLamps = 1, lm = 1000, mult = 1, v, hz, cd, bf = 1, tilt = 'NONE', ptype = 1, lumName = 'TEST IES' }) {
+/** IES LM-63 sentetik dosya (varsayılan LM-63-2002). second: balast faktöründen sonraki alan (sürüme göre anlamı değişir) */
+export function iesText({ nLamps = 1, lm = 1000, mult = 1, v, hz, cd, bf = 1, second = '1', tilt = 'NONE', ptype = 1, lumName = 'TEST IES', header = 'IESNA:LM-63-2002' }) {
   return [
-    'IESNA:LM-63-2002', '[TEST] VoltCAD', '[MANUFAC] Test', `[LUMINAIRE] ${lumName}`, '[MORE] ek satır', `TILT=${tilt}`,
+    header, '[TEST] VoltCAD', '[MANUFAC] Test', `[LUMINAIRE] ${lumName}`, '[MORE] ek satır', `TILT=${tilt}`,
     `${nLamps} ${lm} ${mult} ${v.length} ${hz.length} ${ptype} 2 0.6 0.6 0.05`,
-    `${bf} 1 36`,
+    `${bf} ${second} 36`,
     v.join(' '), hz.join(' '), ...cd.map((row) => row.join(' ')),
   ].join('\n') + '\n';
 }

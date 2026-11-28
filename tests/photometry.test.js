@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLdt, parseIes, parsePhotometry, intensity, luminousFlux, pointIlluminance, luminairesFromInserts, foldC, cAngleOf } from '../src/photometry.js';
 import { ldtText, iesText, G19, C24 } from './photometry-fixtures.js';
+import { CadDocument } from '../src/document.js';
+import { ensureSymbolBlock } from '../src/symbols.js';
+import { rectParams, createRectArray } from '../src/arrays.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 
@@ -131,6 +134,30 @@ test('IES: balast faktörü çarpan olarak uygulanır; lamba başına −1 → m
   near(intensity(ph, 0, 0), 900);
 });
 
+test('IES 2. alan sürüme göre: 1986/1991/1995 balast-lamba faktörü uygulanır; 2002 "gelecek kullanım" ve 2019 "dosya üretim türü" uygulanmaz', () => {
+  const base = { v: [0, 90], hz: [0], cd: [[1000, 0]] };
+  // LM-63-2019: 1.10000 bir koddur (çarpan değil) → I = 1000 cd (1100 değil)
+  const y19 = parseIes(iesText({ ...base, header: 'IES:LM-63-2019', second: '1.10000' }));
+  near(intensity(y19, 0, 0), 1000);
+  assert.equal(y19.info.year, 2019);
+  near(y19.info.fileGenType, 1.1);
+  assert.equal(y19.warnings.length, 0);
+  // LM-63-2002: alan 1 olmalı; farklıysa uygulanmaz, uyarı verilir
+  const y02 = parseIes(iesText({ ...base, second: '0.9' }));
+  near(intensity(y02, 0, 0), 1000);
+  assert.ok(y02.warnings.some((w) => /gelecek kullanım/.test(w)));
+  assert.equal(y02.info.fileGenType, null);
+  // LM-63-1995 ve 1991: balast-lamba fotometrik faktörü × balast faktörü
+  near(intensity(parseIes(iesText({ ...base, header: 'IESNA:LM-63-1995', second: '0.95', bf: 0.9 })), 0, 0), 1000 * 0.95 * 0.9);
+  const y91 = parseIes(iesText({ ...base, header: 'IESNA91', second: '0.95' }));
+  assert.equal(y91.info.year, 1991);
+  near(intensity(y91, 0, 0), 950);
+  // başlıksız (LM-63-1986)
+  const y86 = parseIes(iesText({ ...base, second: '0.5' }).split('\n').slice(1).join('\n'), 'eski.ies');
+  assert.equal(y86.info.year, 1986);
+  near(intensity(y86, 0, 0), 500);
+});
+
 test('IES yatay açı simetrileri: 0–90 çeyrek, 0–180 C0–C180, 90–270 C90–C270, 0–360 simetri yok', () => {
   const v = [0, 90];
   const quad = parseIes(iesText({ v, hz: [0, 90], cd: [[100, 0], [200, 0]] }));
@@ -187,4 +214,53 @@ test('asimetrik armatür: döndürülmüş eklemede noktaya C0 düzleminden bak�
   near(pointIlluminance(0, 1, lums, ph, { h: 1 }), 500 * Math.SQRT1_2 ** 3, 1e-9);
   // −Y yönünde (C = 180) ışık yok
   near(pointIlluminance(0, -1, lums, ph, { h: 1 }), 0, 1e-12);
+});
+
+test('iç içe bloklar: kap blok (baz noktası, dönüş, ölçek) açılır; OCS Z = −1 eklemede konum ve C yönü çevrilir', () => {
+  const blocks = new Map([['GRP', { name: 'GRP', basePoint: { x: 100, y: 50, z: 0 }, entities: [
+    { type: 'INSERT', name: 'L', insertionPoint: { x: 100, y: 50 }, rotation: 0, xScale: 1, yScale: 1 },
+    { type: 'INSERT', name: 'L', insertionPoint: { x: 300, y: 50 }, rotation: 0, xScale: 1, yScale: 1 },
+    { type: 'INSERT', name: 'PRIZ', insertionPoint: { x: 0, y: 0 }, rotation: 0, xScale: 1, yScale: 1 },
+  ] }]]);
+  const classify = (e) => (e.name === 'GRP' ? 'container' : e.name === 'L' ? 'leaf' : null);
+  const out = luminairesFromInserts([{ type: 'INSERT', name: 'GRP', insertionPoint: { x: 1000, y: 1000 }, rotation: Math.PI / 2, xScale: 2, yScale: 2 }], 0, { blocks, classify });
+  assert.equal(out.length, 2, 'PRIZ armatür değil');
+  near(out[0].x, 1000, 1e-9); near(out[0].y, 1000, 1e-9);
+  near(out[1].x, 1000, 1e-9); near(out[1].y, 1400, 1e-9); // R90·2·(200, 0) = (0, 400)
+  for (const l of out) { near(l.a0, Math.PI / 2, 1e-12); assert.equal(l.s, 1); assert.equal(l.name, 'L'); }
+  // blok tanımı yoksa kap atlanır
+  assert.equal(luminairesFromInserts([{ type: 'INSERT', name: 'YOK', insertionPoint: { x: 0, y: 0 } }], 0, { blocks, classify: () => 'container' }).length, 0);
+  // OCS Z = −1: dünya x = −OCS x, C0 yönü π − dönüş, C dünyada saat yönünde artar
+  const [f] = luminairesFromInserts([{ type: 'INSERT', name: 'L', insertionPoint: { x: 1000, y: 200 }, rotation: 0, xScale: 1, yScale: 1, extrusionDirection: { x: 0, y: 0, z: -1 } }]);
+  near(f.x, -1000, 1e-12); near(f.y, 200, 1e-12);
+  assert.equal(f.s, -1);
+  near(cAngleOf(f, -1, 0), 0, 1e-9); // yerel +X dünya −X
+  near(cAngleOf(f, 0, 1), 90, 1e-9); // yerel +Y dünya +Y
+});
+
+test('ilişkili dizi (VC_ARRAY_n) içindeki armatürler, ilişkisiz dizinin kopyalarıyla aynı konum ve C0 yönünü verir', () => {
+  const D = Math.PI / 180;
+  const mk = () => {
+    const d = new CadDocument();
+    ensureSymbolBlock(d, 'VC_ARMATUR_LINEER');
+    const ids = d.addEntities('kaynak', [
+      { type: 'INSERT', layer: 'E-AYDINLATMA', name: 'VC_ARMATUR_LINEER', insertionPoint: { x: 1000, y: 2000, z: 0 }, xScale: 600, yScale: 600, zScale: 600, rotation: 20 * D, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } },
+      { type: 'INSERT', layer: 'E-AYDINLATMA', name: 'VC_ARMATUR_LINEER', insertionPoint: { x: 1700, y: 2600, z: 0 }, xScale: -600, yScale: 600, zScale: 600, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } },
+    ]);
+    return { d, ids };
+  };
+  const p = rectParams({ rows: 2, cols: 3, rowSpacing: 2500, colSpacing: 3000, angle: 30 * D });
+  const a = mk();
+  createRectArray(a.d, a.ids, p, { assoc: false });
+  const ref = luminairesFromInserts([...a.d.items.values()].map((it) => it.e), 15);
+  const b = mk();
+  const r = createRectArray(b.d, b.ids, p, { assoc: true });
+  assert.equal(b.d.items.size, 1);
+  const classify = (e) => (/^VC_ARRAY_\d+$/.test(e.name) ? 'container' : e.name === 'VC_ARMATUR_LINEER' ? 'leaf' : null);
+  // dizi eklemesi tek armatür sayılmamalı: içi açılınca 2 kaynak × 6 öğe
+  const got = luminairesFromInserts([b.d.items.get(r.insertId).e], 15, { blocks: b.d.blocks, classify });
+  assert.equal(got.length, 12); assert.equal(ref.length, 12);
+  const key = (l) => `${l.x.toFixed(6)},${l.y.toFixed(6)},${(((l.a0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).toFixed(9)},${l.s}`;
+  assert.deepEqual(got.map(key).sort(), ref.map(key).sort());
+  assert.equal(got.filter((l) => l.s === -1).length, 6, 'aynalı kaynağın kopyaları aynalı kalır');
 });
