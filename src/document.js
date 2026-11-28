@@ -495,6 +495,8 @@ export function transformEntity(e, m) {
     }
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
+      // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
+      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; }
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
       if (e.radius) e.radius *= sc;
       break;
