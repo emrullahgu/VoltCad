@@ -30,6 +30,7 @@ self.onmessage = async (ev) => {
       layers: db.tables.LAYER.entries,
       ltypes: db.tables.LTYPE.entries,
       styles: db.tables.STYLE?.entries || [],
+      dimstyles: db.tables.DIMSTYLE?.entries || [], // ölçü stilleri (standart denetimi, src/standards.js)
       blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
         name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle,
       })),
