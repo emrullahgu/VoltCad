@@ -706,7 +706,9 @@ const CHUNK = 240;
  * okuyucularda kırpılabilir), dizgideki '\U+' de U olur (DXF \U+XXXX kaçışıyla karışmaz). JSON dışında boşluk yoktur.
  */
 const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
-  .replace(/\\\\U\+/g, '\\\\\\u0055+').replace(/ /g, '\\u0020');
+  .replace(/\\\\U\+/g, '\\\\\\u0055+').replace(/ /g, '\\u0020')
+  // '^' de ^ olur: DXF dizgisinde ^ + denetim harfi (ör. ^J) okuyucularda denetim karakterine çözülür, JSON bozulurdu
+  .replace(/\^/g, '\\u005e');
 
 const holderPayload = (h) => { const o = { f: h._fld }; if (h._fldv != null) o.v = h._fldv; if (Array.isArray(h._fldc)) o.c = h._fldc; return o; };
 
@@ -767,6 +769,21 @@ export function restoreFieldsFromDxf(doc) {
   for (const it of doc.items.values()) each(it.e);
   for (const L of doc.layouts || []) for (const e of L.entities || []) each(e);
   return n;
+}
+
+/** Şablon dosya adına bağlı mı: DOSYA/DOSYAADI/DOSYAYOLU/KLASOR, proje adı boşsa dosya adını alan PROJE (iç içe ifadeler dahil) */
+const usesFile = (nodes) => nodes.some((n) => n && (n.kind === 'file' || n.key === 'PROJECT' || (n.parts && usesFile(n.parts.map((p) => p.node)))));
+/**
+ * Çizimde (model + paftalar) dosya adına bağlı alan var mı. Masaüstünde kayıt hedefi DXF yazıldıktan sonra (diyalogla)
+ * belli olur; böyle bir alan varsa DXF kaydedilen dosyanın adıyla yeniden yazılır (eklenti: registerSavePathHook).
+ */
+export function usesFileFields(modelDoc) {
+  for (const sp of spacesOf(modelDoc)) {
+    let hit = false;
+    eachEntity(sp, (e) => { if (!hit && mayHold(e)) for (const { h } of holdersOf(e)) if (typeof h._fld === 'string' && usesFile(fieldNodes(h._fld))) hit = true; });
+    if (hit) return true;
+  }
+  return false;
 }
 
 const writeState = new WeakMap();

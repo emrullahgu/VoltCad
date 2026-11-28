@@ -11,14 +11,15 @@ import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { frameEntities, titleFieldCodes, TB_FIELD_CODES } from '../src/titleblock.js';
+import { frameEntities, titleFieldCodes, TB_FIELD_CODES, TB_NAME, autoScaleAttrib } from '../src/titleblock.js';
 import { plotPdf } from '../src/pdf.js';
 import {
   splitFields, parseFieldCode, isFieldTemplate, formatDate, formatNumber, parseNumberFormat, formatFile, formatCase, formatScale, viewportScales,
   evaluateTemplate, evalArithmetic, syncHolder, applyTemplate, updateAllFields, objectProperty, fieldPayload, fieldXdataPairs, readFieldXdata,
   applyFieldPayload, buildFieldCode, numberFormatString, referencedIds, FIELD_CATALOG, BAD, fieldEnv, propsForEntity, spaceOfDoc, contextFor, fieldResolver, holderText,
+  usesFileFields,
 } from '../src/fields.js';
-import { registry } from '../src/ext-api.js';
+import { registry, setHost, savePathNeedsRewrite } from '../src/ext-api.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/fields.js'; // yazıcı / sonlandırıcı / yükleme ve çizdirme kancaları
 
@@ -428,4 +429,73 @@ test('alan olmayan çizim: XDATA / APPID yazılmaz', () => {
   const txt = writeDxf2004(doc);
   assert.ok(!txt.includes('VOLTCAD_FIELD'));
   assert.equal(updateAllFields(doc, { event: 'regen' }).fields, 0);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (regresyon)
+
+test("XDATA: değerdeki '^' kaçışlanır — ^J gibi DXF denetim dizileri JSON'u bozmaz (LibreDWG gidiş-dönüşü)", () => {
+  const pairs = fieldXdataPairs({ f: 'K %<OZEL:Caret>%', v: 'x^Jy ^I ^@ 2^3' });
+  assert.ok(pairs.slice(1).every(([, v]) => !v.includes('^')));
+  const back = readFieldXdata({ xdata: [{ appName: 'VOLTCAD_FIELD', value: pairs.slice(1).map(([code, value]) => ({ code, value })) }] });
+  assert.deepEqual(back, { f: 'K %<OZEL:Caret>%', v: 'x^Jy ^I ^@ 2^3' });
+  const doc = new CadDocument();
+  doc.addEntities('x', [{ type: 'TEXT', layer: '0', text: 'K %<OZEL:Caret>%', startPoint: { x: 0, y: 0 }, textHeight: 2.5 },
+    { type: 'TEXT', layer: '0', text: 'Ü %<OZEL:Us>%', startPoint: { x: 0, y: 10 }, textHeight: 2.5 }]);
+  const saveBase = fieldEnv.base;
+  fieldEnv.base = () => ({ file: { name: 'a.dxf', path: null }, project: {}, custom: { Caret: 'x^Jy', Us: '2^PI' } });
+  try {
+    updateAllFields(doc, { event: 'manual' });
+    const d = reload(writeDxf2004(doc));
+    const ts = [...d.items.values()].map((it) => it.e).filter((e) => e.type === 'TEXT');
+    assert.deepEqual(ts.map((e) => e._fld).sort(), ['K %<OZEL:Caret>%', 'Ü %<OZEL:Us>%']);
+  } finally { fieldEnv.base = saveBase; }
+});
+
+test('antet ÖLÇEK: canlı alan (FIELD) taşıyan öznitelik otomatik ölçek yazımından atlanır; 1:N biçimli alan korunur', () => {
+  const att = (o) => ({ type: 'INSERT', name: TB_NAME, attribs: [{ type: 'ATTRIB', tag: 'OLCEK', text: '', ...o }] });
+  const live = att({ _fld: '%<OLCEK|1:N>%', _fldv: '' });
+  assert.equal(autoScaleAttrib(live), null); // updateTitleScale '1/50' yazmaz
+  // eskiden üzerine '1/50' yazılınca alan düşerdi; atlanınca alan güncellemesi 1:50 yazar
+  assert.equal(syncHolder(live.attribs[0], { scales: [50], sheet: { name: 'P', number: 1, count: 1 } }), 'updated');
+  assert.deepEqual([live.attribs[0]._fld, live.attribs[0].text], ['%<OLCEK|1:N>%', '1:50']);
+  // alansız: boş ya da önceden otomatik yazılmış öznitelik yine güncellenir; elle yazılan korunur
+  assert.equal(autoScaleAttrib(att({})).tag, 'OLCEK');
+  const auto = att({ text: '1/50' }); auto._autoScale = '1/50';
+  assert.equal(autoScaleAttrib(auto).tag, 'OLCEK');
+  assert.equal(autoScaleAttrib(att({ text: 'Ö 1/20' })), null);
+  assert.equal(autoScaleAttrib(att({ text: { text: '' } })).tag, 'OLCEK'); // LibreDWG: metin nesne içinde
+  assert.equal(autoScaleAttrib({ type: 'INSERT', name: 'BASKA', attribs: [{ type: 'ATTRIB', tag: 'OLCEK', text: '' }] }), null);
+});
+
+test('masaüstü kaydı: hedef dosya adı DXF yazıldıktan sonra belli olunca DOSYA alanlı çizim yeni adla yeniden yazılır', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [{ type: 'TEXT', layer: '0', text: '%<DOSYA>% · %<DOSYAYOLU>%', startPoint: { x: 0, y: 0 }, textHeight: 2.5 }]);
+  const app = { filePath: 'C:\\p\\Konut.dxf', savePath: null };
+  const saveMask = fieldEnv.mask;
+  setHost({ app, modelDoc: doc });
+  try {
+    // main.js saveDxf sırası: önce yazım (eski ad), sonra diyalog → app.savePath, sonra kanca
+    const txt1 = writeDxf2004(doc);
+    assert.ok(usesFileFields(doc));
+    assert.ok(txt1.includes('Konut.dxf'));
+    app.savePath = 'C:\\p\\Konut_rev.dxf';
+    assert.equal(savePathNeedsRewrite(app.savePath), true);
+    const txt2 = writeDxf2004(doc);
+    assert.ok(txt2.includes('Konut_rev.dxf'));
+    assert.ok(!/Konut\.dxf/.test(txt2));
+    assert.equal(savePathNeedsRewrite(app.savePath), false); // aynı hedef: yeniden yazım yok
+    fieldEnv.mask = 31 & ~2; // FIELDEVAL'de kayıt kapalı: alan değişmez, yeniden yazım gereksiz
+    assert.equal(savePathNeedsRewrite('C:\\p\\Diger.dxf'), false);
+    fieldEnv.mask = saveMask;
+    // dosya adına bağlı alan yoksa (yalnız tarih) yeniden yazım yok; PROJE (proje adı boşsa dosya adı) sayılır
+    const d2 = new CadDocument();
+    d2.addEntities('x', [{ type: 'TEXT', layer: '0', text: '%<TARIH>%', startPoint: { x: 0, y: 0 }, textHeight: 2.5 }]);
+    updateAllFields(d2, { event: 'manual' });
+    assert.equal(usesFileFields(d2), false);
+    setHost({ app, modelDoc: d2 });
+    assert.equal(savePathNeedsRewrite('C:\\p\\Diger.dxf'), false);
+    d2.addEntities('x', [{ type: 'TEXT', layer: '0', text: '%<PROJE>%', startPoint: { x: 0, y: 5 }, textHeight: 2.5 }]);
+    updateAllFields(d2, { event: 'manual' });
+    assert.equal(usesFileFields(d2), true);
+  } finally { fieldEnv.mask = saveMask; }
 });

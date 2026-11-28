@@ -218,7 +218,7 @@ REV, ÇİZEN, KONTROL ve KÂĞIT sabit metindir.
 
 Proje alanlarının canlı olup olmayacağına `titleFieldCodes` karar verir. Verilen değer proje verisiyle aynıysa canlıdır (boş değerler dahil; proje bilgisi sonradan girilince antet dolar). Kullanıcının yazdığı farklı başlık sabit kalır.
 
-Pencere ölçeği değişince `main.js updateTitleScale` ÖLÇEK yazısını yazar. Değer şablonun değeriyle aynı olduğundan alan korunur.
+Pencere ölçeği değişince `main.js updateTitleScale` boş ya da önceden otomatik yazılmış ÖLÇEK özniteliğine `1/N` yazar (`titleblock.js autoScaleAttrib`). Canlı alan taşıyan ÖLÇEK özniteliği atlanır; değerini alan güncellemesi kendi biçimiyle yazar. Böylece `%<OLCEK|1:N>%` gibi biçimli bir alan ilk pencere oluşturulunca düz metne dönmez.
 
 ## DXF taşıma
 
@@ -241,7 +241,8 @@ Pencere ölçeği değişince `main.js updateTitleScale` ÖLÇEK yazısını yaz
   JSON yalnız ASCII'dir:
   - ASCII dışı karakterler `\uXXXX` olarak yazılır;
   - boşluk ` ` olarak yazılır (parça başı/sonu boşlukları okuyucularda kırpılabilir);
-  - `\U+` dizisi `U+` olarak yazılır (DXF `\U+XXXX` kaçışıyla karışmaz).
+  - `\U+` dizisi `U+` olarak yazılır (DXF `\U+XXXX` kaçışıyla karışmaz);
+  - `^` işareti `^` olarak yazılır (DXF dizgisinde `^` + denetim harfi, ör. `^J`, okuyucularda denetim karakterine çözülür; JSON bozulur ve alan açılışta kaybolurdu).
 
   DXF 1000 dizgisi en çok 255 bayt olduğundan uzun şablonlar parçalanır. APPID kaydı yalnız alan yazıldığında eklenir. Alan olmayan çizimde dosya değişmez.
 - **Okuma:** LibreDWG ile açılışta yükleme kancası XDATA'yı okur, şablonu geri yükler ve kaydı `xdata`'dan çıkarır. Model ve pafta varlıkları okunur. libredwg-web'in R2004 uygulama adı bozulması `dxfcompat.decodeAppName` ile çözülür.
@@ -254,14 +255,17 @@ Pencere ölçeği değişince `main.js updateTitleScale` ÖLÇEK yazısını yaz
 
 ## Eklenti altyapısı (ext-api)
 
-`src/ext-api.js` dosyasına iki genel kanca eklendi:
+`src/ext-api.js` dosyasına üç genel kanca eklendi:
 - `registerInit((host) => void)`: uygulama hazır olduğunda (`setHost`) bir kez çalışır. Dinleyici ve ekran kaplaması kurmak için kullanılır.
 - `registerPlotHook((doc, opts) => void)`: PDF sayfası çizilmeden önce çalışır.
+- `registerSavePathHook((yol) => boolean)`: masaüstünde DXF kaydının hedef yolu diyalogdan sonra belli olunca çalışır. Bir kanca `true` dönerse DXF yeni yolla yeniden yazılır (`savePathNeedsRewrite`).
 
 Çekirdekte yapılan küçük değişiklikler:
 - `pdf.js`: kanca çağrısı.
-- `titleblock.js`: `frameEntities` canlı bağımsız değişkeni, `TB_FIELD_CODES`, `titleFieldCodes`.
-- `main.js`: ANTET ve LAYOUTNEW çağrılarına `{ meta, fileBase }` eklendi.
+- `titleblock.js`: `frameEntities` canlı bağımsız değişkeni, `TB_FIELD_CODES`, `titleFieldCodes`, `autoScaleAttrib`.
+- `main.js`: ANTET ve LAYOUTNEW çağrılarına `{ meta, fileBase }` eklendi; `updateTitleScale` canlı ÖLÇEK alanını atlar; `saveDxf` kayıt yolu kancasını çağırır.
+
+**Kayıtta dosya adı:** Masaüstünde DXF metni kayıt diyaloğundan önce yazılır; ilk kayıtta ve "Farklı kaydet"te alanlar o anda eski dosya adını görür. Hedef yol belli olunca alan eklentisinin kancası şuna bakar: yol değişti mi, FIELDEVAL'de kayıt açık mı, çizimde dosya adına bağlı alan (`DOSYA`, `DOSYAADI`, `DOSYAYOLU`, `KLASOR`; proje adı boşsa dosya adını alan `PROJE`) var mı (`usesFileFields`). Üçü de doğruysa DXF yeni adla bir kez daha yazılır. Böylece AutoCAD gibi okuyucular kaydedilen dosyanın adını görür.
 
 FIELDDISPLAY kaplaması, editörün ekran kaplamasının önüne sarılarak çizilir. Renderer değiştirilmedi.
 
@@ -272,7 +276,7 @@ FIELDDISPLAY kaplaması, editörün ekran kaplamasının önüne sarılarak çiz
 - **Desteklenmeyen AutoCAD alanları:** `\AcDiesel`, `\AcSm` sayfa seti özel özellikleri, `BlockPlaceholder`, köprü (hyperlink) alanları, mimari/kesirli birim biçimleri (`%lu3`–`%lu5` ondalık yazılır) ve `%zs` dışındaki sıfır bastırma bitleri desteklenmez. Desteklenmeyen kod `####` verir ve yazıya yazıldığında alana dönüşmez.
 - **Değer basılmayan yerler:** Ölçü yazısı (DIMENSION metin geçersiz kılma), MLEADER, tablo hücreleri ve blok tanımlarının içindeki yazılar alan taşımaz. Blok içi yazıya XDATA yazılmaz.
 - **Özel özellikler ve proje bilgileri:** Bunlar proje verisinde (.vcad ve tarayıcı belleği) saklanır. DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesi yazılmaz. AutoCAD DWGPROPS sözlüğü okunmaz ve yazılmaz. Başka bir projede açılan DXF'te `OZEL` alanları o projenin özellikleriyle değerlendirilir. Özellik yoksa `####` yazılır; kodu korumak için FIELDEVAL'de açılışı kapatabilirsiniz.
-- **Dosya adı:** Dosya adı, açılan ya da masaüstünde kaydedilen dosyanınkidir. Tarayıcıda DXF indirildiğinde (`_rev.dxf`) çizimin dosya adı değişmez.
+- **Dosya adı:** Dosya adı, açılan ya da masaüstünde kaydedilen dosyanınkidir (masaüstü kaydında DXF gerekirse yeni adla yeniden yazılır). Tarayıcıda DXF indirildiğinde (`_rev.dxf`) çizimin dosya adı değişmez; indirilen dosyadaki alan önceki adı gösterir. DXF R12 kaydında yeniden yazım yapılmaz.
 - **Kayıt tarihi:** .vcad kaydında kayıt tarihi güncellenmez (yalnız DXF 2004 kaydı). DXF R12 kaydında XDATA yoktur; değerler yazılır, şablonlar kaybolur.
 - **Pafta numarası:** Pafta numarası sekme sırasıdır; AutoCAD sayfa seti (DST) numarası okunmaz. `\AcVar CTab`, AutoCAD'deki gibi "etkin sekme" değil, alanın bulunduğu paftadır. Bu, antetler için tutarlı sonuç verir.
 - **FIELDDISPLAY:** Gri arka plan model pencerelerinin içindeki (paftadan görünen) model yazılarında çizilmez. Arka plan dikdörtgeni yazı genişliği tahminidir. Eğik yazıda eğiklik yok sayılır.

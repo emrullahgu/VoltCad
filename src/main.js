@@ -15,7 +15,7 @@ import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqCsv, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
-import { frameEntities, TB_NAME, scaleText } from './titleblock.js';
+import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 import { selectivity, levelText, tccSvg } from './selectivity.js';
 import { networkZ, transformerZ, cableZ, shortCircuit, add as zAdd } from './sc60909.js';
@@ -28,7 +28,7 @@ import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
-import { registry as EXT, setHost } from './ext-api.js';
+import { registry as EXT, setHost, savePathNeedsRewrite } from './ext-api.js';
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 
@@ -583,6 +583,9 @@ async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
     const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }] });
     if (!p) return;
     app.savePath = p;
+    if (format !== 'r12' && savePathNeedsRewrite(p)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (diyalog yok)
+      try { await desktop.saveFile({ path: p, data: writeDxf2004(doc) }); } catch (err) { console.error(err); toast('DXF yeniden yazılamadı: ' + err.message, true); }
+    }
     toast(`Kaydedildi (DXF ${format === 'r12' ? 'R12' : '2004'}): ` + p);
   } else {
     download(def, txt, 'application/dxf');
@@ -1042,11 +1045,8 @@ function updateTitleScale(L) {
   const list = pd ? pd.order.map((id) => ({ it: pd.items.get(id), e: pd.items.get(id).e })) : L.entities.map((e) => ({ e }));
   const txt = scaleText(L.viewports, unitMmModel());
   for (const { e, it } of list) {
-    if (e.type !== 'INSERT' || e.name !== TB_NAME) continue;
-    const a = (e.attribs || []).find((x) => x.tag === 'OLCEK');
+    const a = autoScaleAttrib(e); // boş/otomatik ÖLÇEK; canlı alan (FIELD) taşıyan atlanır
     if (!a) continue;
-    const cur = typeof a.text === 'object' ? a.text.text : a.text;
-    if (cur && cur !== e._autoScale) continue;
     if (typeof a.text === 'object') a.text.text = txt; else a.text = txt;
     e._autoScale = txt;
     if (it) pd._build(it);

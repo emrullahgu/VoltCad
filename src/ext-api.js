@@ -54,3 +54,14 @@ registry.plotHooks = [];
 function runInits(h) { for (const fn of registry.inits) { try { fn(h); } catch (err) { console.warn('Eklenti başlatma hatası', err); } } }
 export function registerInit(fn) { registry.inits.push(fn); if (host) { try { fn(host); } catch (err) { console.warn('Eklenti başlatma hatası', err); } } }
 export function registerPlotHook(fn) { registry.plotHooks.push(fn); }
+
+//   registerSavePathHook((path) => boolean)    masaüstü DXF kaydı: hedef yol diyalogdan sonra belli olunca (app.savePath atanmış);
+//                                              bir kanca true dönerse DXF yeni yolla yeniden yazılır (ör. DOSYA alanları)
+registry.savePathHooks = [];
+export function registerSavePathHook(fn) { registry.savePathHooks.push(fn); }
+/** Kancalardan biri yeniden yazım istiyor mu (hatalı kanca yok sayılır) */
+export function savePathNeedsRewrite(path) {
+  let need = false;
+  for (const fn of registry.savePathHooks) { try { if (fn(path)) need = true; } catch (err) { console.warn('Kayıt yolu kancası', err); } }
+  return need;
+}

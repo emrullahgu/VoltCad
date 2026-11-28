@@ -8,11 +8,11 @@
 //   FIELDTOTEXT (ALANIMETNECEVIR)     seçili nesnelerdeki alanları düz metne çevir
 //   REGEN (RE)                        çizimi yeniden oluştur (alanlar FIELDEVAL'e göre güncellenir)
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
   evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
-  propsForEntity, holderText, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
+  propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
@@ -33,11 +33,14 @@ const metaOf = () => { const p = getHost()?.project?.(); if (!p) return {}; p.me
 const baseOfPath = (p) => (p ? String(p).split(/[\\/]/).pop() : '');
 
 // bağlam sağlayıcı: dosya, proje bilgileri, özel özellikler
+/** Son değerlendirmede kullanılan dosya yolu (kayıt hedefi değişti mi denetimi) */
+let lastBasePath = null;
 fieldEnv.base = () => {
   const H = getHost();
   if (!H) return {};
   const app = H.app || {};
   const path = app.savePath || app.filePath || null;
+  lastBasePath = path;
   const meta = metaOf();
   return { file: { name: baseOfPath(path) || app.fileName || H.modelDoc?.name || '', path }, project: { ...meta }, custom: { ...customProps() }, login: meta.author || '' };
 };
@@ -53,6 +56,9 @@ fieldEnv.after = (rep) => {
 registerDxfWriter(fieldDxfWriter);
 registerDxfFinalizer(fieldDxfFinalizer);
 registerLoadHook((db, doc) => { restoreFieldsFromDxf(doc); });
+// Masaüstü kaydı: DXF diyalogdan önce yazılır (eski dosya adıyla). Hedef farklıysa, kayıtta değerlendirme açıksa ve
+// çizimde dosya adına bağlı alan varsa DXF yeni adla yeniden yazılır (AutoCAD vb. kaydedilen dosyanın adını görür).
+registerSavePathHook((p) => p !== lastBasePath && !!(fieldEnv.mask & EVAL_BITS.save) && !!getHost()?.modelDoc && usesFileFields(getHost().modelDoc));
 
 let lastPlot = { doc: null, t: 0 };
 registerPlotHook((doc, o) => {

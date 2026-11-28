@@ -81,3 +81,16 @@ export function scaleText(vps, unitMm) {
   const ns = [...new Set((vps || []).map((v) => Math.round((v.viewHeight * unitMm) / v.height * 100) / 100))];
   return ns.length ? ns.map((n) => `1/${n}`).join(', ') : '';
 }
+
+/**
+ * Pencere ölçeği değişince otomatik yazılacak antet ÖLÇEK özniteliği (main.js updateTitleScale): boş ya da önceden otomatik
+ * yazılmış olmalı. Canlı alan (FIELD, `_fld`) taşıyan öznitelik atlanır — değerini alan güncellemesi yazar; üzerine '1/N'
+ * yazılırsa '1:N' gibi başka biçimli alan elle değiştirilmiş sayılıp düz metne dönerdi. Uygun değilse null.
+ */
+export function autoScaleAttrib(e) {
+  if (e?.type !== 'INSERT' || e.name !== TB_NAME) return null;
+  const a = (e.attribs || []).find((x) => x.tag === 'OLCEK');
+  if (!a || typeof a._fld === 'string') return null;
+  const cur = typeof a.text === 'object' ? a.text?.text : a.text;
+  return cur && cur !== e._autoScale ? null : a;
+}
