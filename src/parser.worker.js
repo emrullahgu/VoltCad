@@ -3,6 +3,7 @@ import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-we
 import { normalizeLibredwg } from './normalize.js';
 import { groupsFromLibredwg } from './groups.js';
 import { enrichTables } from './textltype.js';
+import { uidTableFromLibredwg } from './uiddxf.js';
 
 let libPromise = null;
 function getLib() {
@@ -36,6 +37,7 @@ self.onmessage = async (ev) => {
       layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })),
       entities: db.entities,
       groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
+      uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
       version,
     };
     self.postMessage({ id, ok: true, db: out });

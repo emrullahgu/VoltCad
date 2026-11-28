@@ -6,6 +6,8 @@ import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
 import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
+import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
+import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
 
 let nextId = 1;
 
@@ -175,6 +177,8 @@ export class CadDocument {
 
   /** VoltCAD yerel proje biçiminden yükle (.vcad) */
   loadNative(o, name) {
+    o = migrateVcad(o); // v1 → v2 …: kalıcı UID'ler (vcad-migrate.js)
+    this.uid = o.uid;
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
     this.undoStack = []; this.redoStack = []; this.dirty = false;
@@ -195,8 +199,9 @@ export class CadDocument {
   }
 
   toNative(extra = {}) {
+    ensureDocUids(this);
     return {
-      format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
+      format: 'voltcad', version: VCAD_VERSION, uid: this.uid, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
       layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })), textStyles: [...this.textStyles.values()], psltscale: this.psltscale,
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
       constraints: this.constraints, idMap: this.order,
@@ -217,6 +222,7 @@ export class CadDocument {
   _ensureLayer(name) { if (name && !this.layers.has(name)) this.addLayer(name, '#ffffff'); }
 
   _insert(e, id = nextId++, index = -1) {
+    ensureUid(e); // kalıcı kimlik (uid.js)
     this._ensureLayer(e.layer);
     const it = { id, e };
     this._build(it);
@@ -276,6 +282,7 @@ export class CadDocument {
   /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
   commit(label, changes, hooks = null) {
     if (!changes.length && !hooks) return;
+    stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
     this._applyChanges(changes, 'after');
     // silinen nesnelerin kısıtlamaları kaldırılır; kalanlar çözülür ve düzeltmeler aynı geri al adımına eklenir
     if (this.constraints.length) {
