@@ -92,13 +92,20 @@ function engineHost() {
   return { doc, editor, out, run };
 }
 
-test('varsayılan makrolar: A3 çerçevesi 420×297 dikdörtgen çizer (ISO 216 A3)', async () => {
-  const { doc, run } = engineHost();
+test('varsayılan makrolar: A3 çerçevesi ISO 216 A3 = 420 × 297 mm, çizim birimine (INSUNITS) çevrilir', async () => {
   const a3 = P.defaultPalettes()[1].items.find((i) => i.id === 'd_a3');
-  await run(a3.macro);
-  const e = [...doc.items.values()].map((it) => it.e).find((x) => x.type === 'LWPOLYLINE');
-  assert.ok(e && (e.flag & 1));
-  assert.deepEqual(e.vertices.map((v) => [v.x, v.y]), [[0, 0], [420, 0], [420, 297], [0, 297]]);
+  // mm → 420×297; m → 0,42×0,297; inç → 420/25,4 × 297/25,4; µm → 420000×297000; birimsiz → 1 birim = 1 mm (uyarıyla)
+  for (const [units, w, hh] of [[4, 420, 297], [6, 0.42, 0.297], [1, 420 / 25.4, 297 / 25.4], [13, 420000, 297000], [0, 420, 297]]) {
+    const { doc, out, run } = engineHost();
+    doc.units = units;
+    await run(a3.macro);
+    const e = [...doc.items.values()].map((it) => it.e).find((x) => x.type === 'LWPOLYLINE');
+    assert.ok(e && (e.flag & 1), 'INSUNITS ' + units);
+    const v = e.vertices.map((p) => [p.x, p.y]);
+    assert.deepEqual(v[0], [0, 0]);
+    close(v[2][0], w, 1e-9 * w); close(v[2][1], hh, 1e-9 * hh);
+    assert.equal(/1 birim = 1 mm/.test(out.join('')), units === 0, 'birimsiz uyarısı ' + units);
+  }
 });
 
 test('varsayılan makrolar: "Linye çiz" — LISP katmanı oluşturur (ACI 1), betik geçerli yapar, PL etkileşimli kalır', async () => {
@@ -257,6 +264,9 @@ test('kısayol: mevcut VoltCAD / tarayıcı kısayolları, AltGr ve değiştiric
   const bad = (c, re) => { const v = P.validateCombo(c); assert.equal(v.ok, false, c); assert.match(v.reason, re, c); };
   for (const c of ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+P', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+F', 'F3', 'F7', 'F8', 'F10', 'F11', 'F12', 'Esc', 'Enter', 'Space', 'Del']) bad(c, /VoltCAD kısayolu/);
   for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+1', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
+  // main.js harfi büyük/küçük ayırmadan denetler; gripsqp Ctrl+Shift+A = grup seçimi
+  for (const c of ['Ctrl+Shift+A', 'Ctrl+Shift+O', 'Ctrl+Shift+P', 'Ctrl+Shift+F', 'Ctrl+Shift+Y']) bad(c, /VoltCAD kısayolu/);
+  assert.match(P.validateCombo('Ctrl+Shift+S').reason, /Farklı kaydet/);
   bad('Ctrl+Alt+Q', /AltGr/);
   bad('Shift+X', /Ctrl veya Alt/); bad('X', /Ctrl veya Alt/); bad('Shift+1', /Ctrl veya Alt/);
   for (const c of ['Ctrl+Shift+X', 'Alt+P', 'F2', 'Shift+F9', 'Ctrl+K', 'Ctrl+Shift+L', 'Alt+1']) assert.equal(P.validateCombo(c).ok, true, c);
@@ -286,6 +296,20 @@ test('kısayol: liste doğrulama, birleştirme ve olay süzgeci', () => {
   assert.equal(P.shortcutApplies({ key: 'F2', code: 'F2' }, 'cmd'), true);
   assert.equal(P.shortcutApplies(ev({ ctrlKey: true, altKey: true, getModifierState: (k) => k === 'AltGraph' }), null), false);
   assert.equal(P.shortcutApplies(ev({ ctrlKey: true, repeat: true }), null), false);
+});
+
+test('kısayol: QWERTY dışı yerleşimde (Türkçe F) yazılan karaktere göre ayrılmış tuşlar da korunur', () => {
+  // Türkçe F klavyede "S" harfi fiziksel olarak KeyM konumunda: main.js e.key ile Ctrl+S (kaydet) olarak işler
+  const fS = { key: 's', code: 'KeyM', ctrlKey: true };
+  assert.equal(P.comboFromEvent(fS), 'Ctrl+M');
+  assert.equal(P.typedComboFromEvent(fS), 'Ctrl+S');
+  assert.deepEqual(P.reservedFor(fS), { combo: 'Ctrl+S', reason: 'VoltCAD kısayolu: DXF kaydet' });
+  assert.equal(P.reservedFor({ key: 'A', code: 'KeyU', ctrlKey: true, shiftKey: true }).combo, 'Ctrl+Shift+A');
+  assert.equal(P.reservedFor({ key: 'w', code: 'Comma', ctrlKey: true }).combo, 'Ctrl+W');
+  assert.equal(P.reservedFor({ key: 'X', code: 'KeyX', ctrlKey: true, shiftKey: true }), null);
+  assert.equal(P.reservedFor({ key: 'F9', code: 'F9' }), null);
+  assert.equal(P.reservedFor({ key: 'F5', code: 'F5' }).combo, 'F5');
+  assert.equal(P.typedComboFromEvent({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }), null);
 });
 
 // ---------------------------------------------------------------- bloklar
@@ -363,9 +387,16 @@ test('birim dönüşümü (INSUNITS): mm→m 0,001; in→mm 25,4; ft→in 12; bi
   close(P.unitFactor(1, 4), 25.4);
   close(P.unitFactor(2, 1), 12);
   close(P.unitFactor(6, 5), 100);
+  close(P.unitFactor(13, 4), 0.001);              // µm → mm
+  close(P.unitFactor(3, 6), 1609.344);           // uluslararası mil = 5280 ft = 1609,344 m
+  close(P.unitFactor(9, 4), 0.0254);             // mil (thou) = 0,001 in
+  close(P.unitFactor(10, 2), 3);                 // yd = 3 ft
   assert.equal(P.unitFactor(0, 4), 1);
   assert.equal(P.unitFactor(4, 4), 1);
-  assert.equal(P.unitFactor(13, 4), 1);
+  assert.equal(P.unitFactor(18, 4), 1);          // AU: çarpan tanımlı değil → 1 (uyarıyla)
+  assert.equal(P.unitUnconverted(18, 4), true);
+  assert.equal(P.unitUnconverted(0, 4), false);  // birimsiz: AutoCAD gibi ölçeklenmez, uyarı yok
+  assert.equal(P.unitUnconverted(4, 6), false);
 });
 
 test('öznitelikler: ATTDEF → ATTRIB (ekleme dönüşümü elle doğrulanır), sabitler atlanır', () => {
