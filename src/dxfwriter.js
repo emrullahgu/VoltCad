@@ -208,11 +208,12 @@ export function earClip(ring) {
   return tris;
 }
 
-function collectBlocks(ents, blocks, used) {
-  for (const e of ents) {
+function collectBlocks(ents, blocks, used, map = (x) => x) {
+  for (const e0 of ents) {
+    const e = map(e0);
     if (e.type === 'INSERT' && !e._xf && blocks.has(e.name) && !used.has(e.name)) {
       used.add(e.name);
-      collectBlocks(blocks.get(e.name).entities || [], blocks, used);
+      collectBlocks(blocks.get(e.name).entities || [], blocks, used, map);
     }
   }
 }
@@ -220,7 +221,9 @@ function collectBlocks(ents, blocks, used) {
 /** @param doc CadDocument  @returns string (ASCII DXF) */
 export function writeDxf(doc) {
   const w = new W();
-  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e));
+  // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)
+  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   const ext = doc.extents(false) || [0, 0, 100, 100];
   // HEADER
   w.g(0, 'SECTION'); w.g(2, 'HEADER');
@@ -250,14 +253,14 @@ export function writeDxf(doc) {
   w.g(0, 'ENDSEC');
   // BLOCKS
   const used = new Set();
-  collectBlocks(ents, doc.blocks, used);
+  collectBlocks(ents, doc.blocks, used, dyn);
   w.g(0, 'SECTION'); w.g(2, 'BLOCKS');
   for (const name of used) {
     const b = doc.blocks.get(name);
     const bp = b.basePoint || { x: 0, y: 0, z: 0 };
     w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
     w.g(10, bp.x); w.g(20, bp.y); w.g(30, bp.z || 0); w.s(3, name);
-    for (const be of b.entities || []) writeEntity(w, be, doc.blocks);
+    for (const be of b.entities || []) writeEntity(w, dyn(be), doc.blocks);
     w.g(0, 'ENDBLK'); w.s(8, '0');
   }
   w.g(0, 'ENDSEC');

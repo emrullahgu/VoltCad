@@ -100,20 +100,23 @@ export function robustExtents(boxes) {
 }
 
 // ---------- Görünüm kırpma: ızgara adayları çizim sırasında ----------
-const posCache = new WeakMap(); // doc -> {order, pos: Int32Array}
+const posCache = new WeakMap(); // doc -> {order, pos: Int32Array | Map}
 
+/** Kimlik → doc.order konumu. Yoğun aralıkta Int32Array; seyrek aralıkta Map (düzenleyici/eklenti kimlikleri 1e9 üstünden
+ *  başlar — editor.newId, arrays; tek düzenleme sonrası hızlı yol devre dışı kalmasın diye) */
 function buildPos(order) {
   let max = 0;
   for (let i = 0; i < order.length; i++) {
     const id = order[i];
-    if (typeof id !== 'number' || !(id >= 0) || (id | 0) !== id) return null; // tamsayı olmayan kimlik: dizin kurulmaz
+    if (typeof id !== 'number' || !(id >= 0) || !Number.isInteger(id)) return null; // tamsayı olmayan kimlik: dizin kurulmaz
     if (id > max) max = id;
   }
-  if (max > 8 * order.length + 1048576) return null; // çok seyrek kimlik aralığı
+  if (max > 8 * order.length + 1048576) { const m = new Map(); for (let i = 0; i < order.length; i++) m.set(order[i], i); return m; }
   const pos = new Int32Array(max + 1).fill(-1);
   for (let i = 0; i < order.length; i++) pos[order[i]] = i;
   return pos;
 }
+const posOf = (pos, id) => (pos instanceof Map ? pos.get(id) ?? -1 : typeof id === 'number' && id >= 0 && id < pos.length ? pos[id] : -1);
 
 /**
  * Görünüm dikdörtgenine (x0,y0)-(x1,y1) değebilecek varlık kimlikleri, doc.order sırasında.
@@ -137,10 +140,10 @@ export function orderedCandidates(doc, x0, y0, x1, y1) {
   const idx = new Int32Array(cand.size);
   let k = 0, rebuilt = false;
   for (const id of cand) {
-    let p = typeof id === 'number' && id >= 0 && id < st.pos.length ? st.pos[id] : -1;
+    let p = posOf(st.pos, id);
     if (p < 0 || order[p] !== id) {
       if (!rebuilt) { st.pos = buildPos(order); rebuilt = true; if (!st.pos) return order; }
-      p = typeof id === 'number' && id >= 0 && id < st.pos.length ? st.pos[id] : -1;
+      p = posOf(st.pos, id);
       if (p < 0 || order[p] !== id) continue; // sırada olmayan öğe: düz döngü de çizmez
     }
     idx[k++] = p;

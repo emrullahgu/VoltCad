@@ -424,6 +424,10 @@ export function explodeEntity(doc, e) {
   if (e.type === 'INSERT') {
     const blk = doc.blocks.get(e.name);
     if (!blk) return null;
+    // görünürlük durumlu (dinamik) blok: yalnız etkin durumun nesneleri (geometry.js çizimiyle aynı; önceden tüm durumlar üst üste)
+    const vis = blk._vis?.states?.length ? blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0] : null;
+    const keep = vis ? new Set(vis.idx) : null;
+    const bents = keep ? (blk.entities || []).filter((_, i) => keep.has(i)) : blk.entities || [];
     const xs = e.xScale ?? 1, ys = e.yScale ?? 1;
     const uniform = Math.abs(Math.abs(xs) - Math.abs(ys)) < 1e-9 * Math.max(1, Math.abs(xs));
     const out = [];
@@ -431,7 +435,7 @@ export function explodeEntity(doc, e) {
     const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
-      for (const be of blk.entities || []) {
+      for (const be of bents) {
         if (be.type === 'ATTDEF') continue;
         let parts;
         if (uniform) { const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x]; }

@@ -195,6 +195,14 @@ export class Viewer3D {
       this.group.add(mesh); this.meshes.push(mesh);
     }
     this.box = new THREE.Box3().setFromObject(this.group);
+    // görünüme sığdırma: XY'de 2B "tümünü göster" ile aynı aykırı-dışlamalı sınırlar (perf.robustExtents); çok uzaktaki
+    // tek blok/nesne (ör. samples/example_2018.dwg 'bloko') modeli noktaya küçültmesin. Z aralığı tüm modelden.
+    const ext = doc.extents?.();
+    this.fitBox = this.box;
+    if (ext && !this.box.isEmpty()) {
+      const fb = new THREE.Box3(new THREE.Vector3(Math.max(this.box.min.x, ext[0]), Math.max(this.box.min.y, ext[1]), this.box.min.z), new THREE.Vector3(Math.min(this.box.max.x, ext[2]), Math.min(this.box.max.y, ext[3]), this.box.max.z));
+      if (!fb.isEmpty()) this.fitBox = fb;
+    }
     const size = this.box.isEmpty() ? 100 : this.box.getSize(new THREE.Vector3()).length() || 100;
     // ölçüm köşeleri ilk ihtiyaçta hesaplanır (büyük çizimlerde 3B açılışını yavaşlatmasın)
     this._vsrc = { arrays: [...data.lines.values(), ...data.edges.values(), ...data.faces.values()], tol: size * 1e-9 };
@@ -267,7 +275,8 @@ export class Viewer3D {
     this.section.add(new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x2f7cf6, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide })));
   }
   view(kind) {
-    const b = this.box && !this.box.isEmpty() ? this.box : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
+    const fit = this.fitBox || this.box;
+    const b = fit && !fit.isEmpty() ? fit : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
     const c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3()).length() || 100;
     const dir = { iso: [-1, -1, 0.9], top: [0, -0.0001, 1], front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], isoNE: [1, 1, 0.9], isoSE: [1, -1, 0.9], isoNW: [-1, 1, 0.9] }[kind] || [-1, -1, 0.9];
     const v = new THREE.Vector3(...dir).normalize();

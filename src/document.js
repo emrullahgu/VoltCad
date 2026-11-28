@@ -311,7 +311,9 @@ export class CadDocument {
           plain = r;
         }
         const idx = this.order.indexOf(c.id);
-        if (side === 'before') c.index = idx;
+        // çizim sırasındaki yer her kaldırmada saklanır: silmenin geri alınması da nesneyi aynı sıraya koyar
+        // (önceden yalnız eklemenin geri alınmasında; silinip geri alınan WIPEOUT en üste çıkıp diğer nesneleri örtüyordu)
+        c.index = idx;
         const old = this.items.get(c.id);
         if (old) this.grid.remove(old);
         this.items.delete(c.id);
@@ -332,7 +334,7 @@ export class CadDocument {
     if (!idx) return false;
     for (let i = 0; i < run.length; i++) {
       const c = run[i];
-      if (side === 'before') c.index = idx[i];
+      c.index = idx[i];
       const old = this.items.get(c.id);
       if (old) this.grid.remove(old);
       this.items.delete(c.id);
