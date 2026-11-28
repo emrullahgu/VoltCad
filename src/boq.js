@@ -2,6 +2,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
+import { registry as EXT } from './ext-api.js';
 
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
@@ -36,12 +37,15 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
   if (list.length) rows.push({ grp: 'Pano', item: 'Dağıtım panosu', qty: list.length, unit: 'adet', note: list.map((p) => p.name).join(', ') });
+  // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
+  const skip = new Set(), extNotes = [];
+  if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label]));
     const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
-      if (!e || e.type !== 'INSERT' || e.name.startsWith('*')) continue;
+      if (!e || e.type !== 'INSERT' || e.name.startsWith('*') || skip.has(e.name)) continue;
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(e.name) || e.name;
@@ -52,6 +56,7 @@ export function projectBoq(list, doc = null, src = null) {
   const notes = [
     'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
     'Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
+    ...extNotes,
   ];
   return { rows, notes };
 }

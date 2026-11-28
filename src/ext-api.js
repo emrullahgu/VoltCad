@@ -249,3 +249,8 @@ export function blockWriteInfo(b, name, doc) {
   for (const fn of registry.blockWriteHooks) { try { const r = fn(b, name, doc); if (r) return r; } catch (err) { console.warn('Blok yazım kancası', err); } }
   return null;
 }
+// ---- d2x/legacy ----
+//   registerBoqSection((doc) => ({rows, notes?, skipBlocks?}))
+//       metraj (boq.js projectBoq) ek satırları; skipBlocks: genel "Semboller / bloklar" sayımından çıkarılacak blok adları
+registry.boqSections = registry.boqSections || [];
+export function registerBoqSection(fn) { registry.boqSections.push(fn); }
