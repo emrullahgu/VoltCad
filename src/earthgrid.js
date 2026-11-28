@@ -302,11 +302,13 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
 /**
- * 4 köşeden dikdörtgen çerçevesi. ux: dünya +X'e en yakın kenar yönü, uy = ux'in 90° döndürülmüşü.
+ * 4 köşeden dikdörtgen çerçevesi. ux: başvuru yönüne (varsayılan dünya +X; UCS etkinse UCS +X) en yakın kenar
+ * yönü, uy = ux'in 90° döndürülmüşü.
  * @param {{x:number,y:number,bulge?:number}[]} vertices (kapalı; son nokta ilkini yineleyebilir)
+ * @param {number[]} [ref] başvuru yönü [x, y]
  * @returns {{o:number[], ux:number[], uy:number[], Lx:number, Ly:number, angle:number}|null} (çizim birimi)
  */
-export function rectFrame(vertices) {
+export function rectFrame(vertices, ref = [1, 0]) {
   if (!Array.isArray(vertices)) return null;
   let v = vertices.map((p) => [+p.x, +p.y]);
   if (v.length === 5 && Math.hypot(v[4][0] - v[0][0], v[4][1] - v[0][1]) <= 1e-9 * (1 + Math.abs(v[0][0]) + Math.abs(v[0][1]))) v = v.slice(0, 4);
@@ -318,11 +320,25 @@ export function rectFrame(vertices) {
   if (Math.abs(dot(e1, e2)) / Math.max(l1, l2) > tol) return null;
   if (Math.hypot(v[0][0] + e1[0] + e2[0] - v[2][0], v[0][1] + e1[1] + e2[1] - v[2][1]) > tol) return null;
   const cands = [[e1[0] / l1, e1[1] / l1], [-e1[0] / l1, -e1[1] / l1], [e2[0] / l2, e2[1] / l2], [-e2[0] / l2, -e2[1] / l2]];
-  const ux = cands.reduce((a, b) => (b[0] + 1e-9 * b[1] > a[0] + 1e-9 * a[1] ? b : a));
+  const rl = Math.hypot(ref?.[0], ref?.[1]), rx = rl > 0 ? ref[0] / rl : 1, ry = rl > 0 ? ref[1] / rl : 0;
+  const score = (c) => c[0] * rx + c[1] * ry + 1e-9 * (c[1] * rx - c[0] * ry); // eşitlikte başvurunun soluna bakan kenar
+  const ux = cands.reduce((a, b) => (score(b) > score(a) ? b : a));
   const uy = [-ux[1], ux[0]];
   const px = v.map((c) => dot(c, ux)), py = v.map((c) => dot(c, uy));
   const x0 = Math.min(...px), y0 = Math.min(...py);
   return { o: [ux[0] * x0 + uy[0] * y0, ux[1] * x0 + uy[1] * y0], ux, uy, Lx: Math.max(...px) - x0, Ly: Math.max(...py) - y0, angle: Math.atan2(ux[1], ux[0]) };
+}
+
+/**
+ * Kapalı LWPOLYLINE / POLYLINE2D dikdörtgeninin çerçevesi (dünya koordinatı) ya da null.
+ * OCS normali −Z olan (aynalanmış) polyline'larda köşelerin x'i ters çevrilir; yay parçalı kenar kabul edilmez.
+ */
+export function entityRectFrame(e, ref) {
+  if (!e || (e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE2D')) return null;
+  const vs = (e.vertices || []).filter((q) => !(q.flag & 16)); // spline çerçeve noktaları hariç
+  if (!((e.flag & 1) || vs.length === 5)) return null;
+  const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+  return rectFrame(vs.map((q) => ({ x: fl * q.x, y: q.y, bulge: q.bulge || 0 })), ref);
 }
 
 /**
