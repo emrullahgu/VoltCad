@@ -5,7 +5,9 @@ import zlib from 'node:zlib';
 import { fontFor, parseStyles, textProps, ltypeDef, ltypePlacements, DEFAULT_FONT } from '../src/textltype.js';
 import { CadDocument } from '../src/document.js';
 import { tess, I, primsBBox } from '../src/geometry.js';
-import { primsToEntities } from '../src/modify.js';
+import { primsToEntities, explodeEntity } from '../src/modify.js';
+import { normalizeLibredwg } from '../src/normalize.js';
+import { exportSvg } from '../src/exporters.js';
 import { plotPdf } from '../src/pdf.js';
 import { Renderer } from '../src/renderer.js';
 
@@ -49,12 +51,12 @@ test('STYLE ayrıştırma ve yazı özellikleri: TEXT nesne değerleri, MTEXT st
   assert.equal(S.get('SABIT').fixedHeight, 5);
   assert.equal(S.get('SEKIL').shape, true);
   // TEXT: stil ROMANS olsa da nesnenin 41/51 değeri geçerli (AutoCAD stil değerlerini oluştururken kopyalar)
-  assert.deepEqual(textProps({ styleName: 'romans', textHeight: 2.5, xScale: 1, obliqueAngle: 0 }, S), { h: 2.5, wf: 1, obl: 0 });
-  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 2.5, xScale: 0.8, obliqueAngle: 15 * D2R }, S), { h: 2.5, wf: 0.8, obl: 15 * D2R });
+  assert.deepEqual(textProps({ styleName: 'romans', textHeight: 2.5, xScale: 1, obliqueAngle: 0 }, S), { h: 2.5, wf: 1, obl: 0, sn: 'ROMANS' });
+  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 2.5, xScale: 0.8, obliqueAngle: 15 * D2R }, S), { h: 2.5, wf: 0.8, obl: 15 * D2R, sn: 'ROMANS' });
   // TEXT yüksekliği 0 → stilin sabit yüksekliği
   assert.equal(textProps({ styleName: 'SABIT', textHeight: 0 }, S).h, 5);
   // MTEXT: genişlik ve eğiklik stilden
-  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 3.5 }, S, true), { h: 3.5, wf: 0.8, obl: 15 * D2R });
+  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 3.5 }, S, true), { h: 3.5, wf: 0.8, obl: 15 * D2R, sn: 'ROMANS' });
   assert.equal(textProps({ styleName: 'SABIT', textHeight: 0 }, S, true).h, 5);
   // yazı tipi ailesi: serif stil → ff
   assert.match(textProps({ styleName: 'SERIF', textHeight: 1 }, S).ff, /serif$/);
@@ -183,4 +185,54 @@ test('.vcad ve parçalama: stil tablosu, PSLTSCALE, öğeli çizgi tipi, 48 ve e
   const ents = primsToEntities([{ t: 'pl', pts: [0, 0, 5, 0], layer: '0', lt: 'GAS_LINE', lts: 2 }, { ...pm }]);
   assert.equal(ents[0].lineType, 'GAS_LINE'); assert.equal(ents[0].lineTypeScale, 2);
   near(ents[1].obliqueAngle, 15 * D2R); near(ents[1].xScale, 0.8);
+});
+
+test('patlatma (EXPLODE): MTEXT stil genişliği/eğikliği/stil adı TEXT\'e geçer; öznitelik ve blok yazısında 51 ve 7 korunur', () => {
+  const doc = new CadDocument();
+  doc.load({ header: { INSUNITS: 4 }, styles: STYLES, ltypes: [], layers: [{ name: '0', colorIndex: 7 }], entities: [],
+    blocks: [{ name: 'B', basePoint: { x: 0, y: 0 }, entities: [{ type: 'TEXT', layer: '0', text: 'T', startPoint: { x: 0, y: 0 }, textHeight: 1, xScale: 0.8, obliqueAngle: 15 * D2R, styleName: 'SERIF' }] }] }, 'a.dxf');
+  // MTEXT'in kendi genişlik/eğiklik alanı yok: patlatınca stilin değerleri TEXT'in 41/51'ine yazılır, stil adı korunur
+  const [t] = explodeEntity(doc, { type: 'MTEXT', layer: '0', text: 'M', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2, attachmentPoint: 1, styleName: 'ROMANS' });
+  assert.equal(t.type, 'TEXT'); assert.equal(t.styleName, 'ROMANS'); near(t.xScale, 0.8); near(t.obliqueAngle, 15 * D2R);
+  // eşit olmayan ölçekli blok (ilkel yolu) ve öznitelik
+  const parts = explodeEntity(doc, { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 10, y: 0 }, xScale: 2, yScale: 1, rotation: 0,
+    attribs: [{ type: 'ATTRIB', tag: 'NO', flags: 0, text: { text: 'P1', startPoint: { x: 10, y: 0 }, textHeight: 3, xScale: 0.8, obliqueAngle: 15 * D2R, styleName: 'ROMANS' } }] });
+  const bt = parts.find((x) => x.text === 'T'), at = parts.find((x) => x.text === 'P1');
+  assert.equal(bt.styleName, 'SERIF'); near(bt.obliqueAngle, 15 * D2R);
+  assert.equal(at.styleName, 'ROMANS'); near(at.obliqueAngle, 15 * D2R); near(at.xScale, 0.8);
+});
+
+test('libredwg ATTRIB kopyası: INSERT.attribs içindeki öznitelik ayrı nesne olarak tekrar yüklenmez', () => {
+  const att = { type: 'ATTRIB', handle: 'A2', ownerBlockRecordSoftId: 'A0', tag: 'NO', text: { text: 'P-12' } };
+  const db = { entities: [{ type: 'INSERT', handle: 'A0', name: 'B', attribs: [att] }, { ...att }, { type: 'ATTRIB', handle: 'B7', tag: 'SAHIPSIZ', text: { text: 'x' } }],
+    tables: { BLOCK_RECORD: { entries: [{ name: 'B', entities: [{ type: 'INSERT', handle: 'C1', attribs: [{ type: 'ATTRIB', handle: 'C2' }] }, { type: 'ATTRIB', handle: 'C2' }] }] } } };
+  normalizeLibredwg(db);
+  assert.deepEqual(db.entities.map((e) => `${e.type}:${e.handle}`), ['INSERT:A0', 'ATTRIB:B7']); // sahipsiz ATTRIB korunur
+  assert.equal(db.entities[0].attribs.length, 1);
+  assert.deepEqual(db.tables.BLOCK_RECORD.entries[0].entities.map((e) => e.type), ['INSERT']);
+});
+
+test('ekran/PDF deseni: boşlukla başlayan desen ilk çizgi öğesinden başlar (boşluklar birleşir); görünüm dışı gömülü yazılar atlanır', () => {
+  const doc = new CadDocument();
+  doc.ltypes.set('GAPFIRST', { name: 'GAPFIRST', pattern: [-0.25, 0.5, -0.2], total: 0.95 });
+  doc.ltypes.set('GAS_LINE', ltypeDef(GAS));
+  const r = { doc };
+  // [-0.25, 0.5, -0.2] → çizgi 0.5, boşluk 0.2 + 0.25 = 0.45 (eski: [0.5, 0.2, 0.25, 0] → 0.25'lik sahte çizgi)
+  assert.deepEqual(Renderer.prototype.dashFor.call(r, { t: 'pl', pts: [0, 0, 100, 0], layer: '0', lt: 'GAPFIRST', lts: 1 }, 20), [10, 9]);
+  // görünüm sınırı: 0..20 birim → 0.6 + 0.95k yerleşimlerinden yalnız görünür olanlar (ve yazı payı) kuyruğa girer
+  const all = [], vis = [];
+  const p = { t: 'pl', pts: [0, 0, 1000, 0], layer: '0', lt: 'GAS_LINE', lts: 1 };
+  Renderer.prototype.ltypeTexts.call(r, p, 20, 1, '#fff', false, all);
+  Renderer.prototype.ltypeTexts.call(r, p, 20, 1, '#fff', false, vis, [0, -5, 20, 5]);
+  assert.equal(all.length, 1052);
+  assert.ok(vis.length >= 21 && vis.length <= 23, String(vis.length));
+});
+
+test('SVG: eğiklik, genişlik ve stil yazı tipi ailesi', () => {
+  const doc = new CadDocument();
+  doc.load({ header: { INSUNITS: 4 }, styles: STYLES, ltypes: [], layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [
+    { type: 'TEXT', layer: '0', text: 'S', startPoint: { x: 0, y: 0 }, textHeight: 2, xScale: 0.8, obliqueAngle: 15 * D2R, styleName: 'SERIF' }] }, 'a.dxf');
+  const svg = exportSvg(doc);
+  assert.match(svg, /skewX\(-15\) scale\(0\.8 1\)/);
+  assert.match(svg, /font-family="&quot;Times New Roman&quot;, Times, serif"/);
 });

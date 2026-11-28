@@ -100,7 +100,7 @@ async function pageContent(doc, o) {
     if (def.total * f < 1.5) return null;
     const arr = [];
     for (const v of def.pattern) { const len = v > 0 ? v * f : v === 0 ? 0.3 : -v * f; const kind = v >= 0 ? 'd' : 'g'; if (arr.length && arr.at(-1).k === kind) arr.at(-1).v += len; else arr.push({ k: kind, v: len }); }
-    if (arr[0]?.k === 'g') arr.push(arr.shift());
+    if (arr[0]?.k === 'g') { arr.push(arr.shift()); if (arr.length > 1 && arr.at(-2).k === 'g') arr.at(-2).v += arr.pop().v; } // boşlukla başlayan desen: boşluklar birleşir
     if (arr.length % 2) arr.push({ k: 'g', v: 0 });
     return arr.map((a) => a.v);
   };

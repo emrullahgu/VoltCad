@@ -7,10 +7,11 @@ export function normalizeLibredwg(db) {
   (db.entities || []).forEach(normLw);
   for (const b of db.tables?.BLOCK_RECORD?.entries || []) (b.entities || []).forEach(normLw);
   // libredwg-web (DWG ve DXF) INSERT'e bağlı ATTRIB'leri hem INSERT.attribs içinde hem de üst düzey varlık olarak veriyor
-  // (aynı tutamaç); üst düzey kopya model alanına ayrı yazı olarak düşüp her DXF gidiş-dönüşünde çoğalıyordu
+  // (aynı tutamaç). Ayrı kopya yazıyı iki kez çizdirir, INSERT taşınınca geride kalır ve her DXF gidiş-dönüşünde
+  // ek TEXT olarak çoğalır → sahibi olan INSERT'in attribs listesinde aynı tutamaçla bulunan bağımsız ATTRIB'ler atılır.
   const owned = new Set();
-  const scan = (list) => { for (const e of list || []) if (e?.type === 'INSERT') for (const a of e.attribs || []) if (a?.handle) owned.add(a.handle); };
-  const drop = (list) => (owned.size && Array.isArray(list) ? list.filter((e) => !(e?.type === 'ATTRIB' && e.handle && owned.has(e.handle))) : list);
+  const scan = (list) => { for (const e of list || []) if (e?.type === 'INSERT') for (const a of e.attribs || []) if (a?.handle != null) owned.add(String(a.handle)); };
+  const drop = (list) => (owned.size && Array.isArray(list) ? list.filter((e) => !(e?.type === 'ATTRIB' && e.handle != null && owned.has(String(e.handle)))) : list);
   scan(db.entities);
   for (const b of db.tables?.BLOCK_RECORD?.entries || []) scan(b.entities);
   if (owned.size) {

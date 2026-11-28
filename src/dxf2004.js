@@ -457,7 +457,7 @@ export function writeDxf2004(doc) {
 
   function writeExploded(e, owner) {
     const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims);
     for (const x of primsToEntities(prims)) {
       if (x.colorIndex === undefined && x.color == null) x.colorIndex = 256;
       writeEnt(x, owner);

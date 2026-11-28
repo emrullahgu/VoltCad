@@ -130,19 +130,21 @@ export class Renderer {
       const len = v > 0 ? v * k : v === 0 ? 0.8 : -v * k;
       if (arr.length && arr[arr.length - 1].k === want) arr[arr.length - 1].v += len; else arr.push({ k: want, v: len });
     }
-    if (arr[0]?.k === 'g') arr.push(arr.shift());
+    if (arr[0]?.k === 'g') { arr.push(arr.shift()); if (arr.length > 1 && arr.at(-2).k === 'g') arr.at(-2).v += arr.pop().v; } // boşlukla başlayan desen: sona taşınan boşluk öncekiyle birleşir
     if (arr.length % 2) arr.push({ k: 'g', v: 0 });
     return arr.map((a) => a.v);
   }
 
-  /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir */
-  ltypeTexts(p, s, ltK, col, isSel, texts) {
+  /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir; vb: görünüm sınırı [x0,y0,x1,y1] (dışındakiler atlanır) */
+  ltypeTexts(p, s, ltK, col, isSel, texts, vb = null) {
     const name = p.lt ?? this.doc.layers.get(p.layer)?.lt;
     const def = name && this.doc.ltypes.get(name);
     if (!def?.elems) return;
     for (const q of ltypeTextsFor(p, def, (this.doc.ltscale || 1) * (p.lts || 1) * ltK, this.doc.textStyles)) {
       const px = q.h * s;
-      if (px >= 1.2) texts.push({ p: { ...q, ha: 'left', va: 'alphabetic' }, col, px, isSel });
+      if (px < 1.2) continue;
+      if (vb) { const r = q.h * ((q.str.length + 2) * Math.max(1, q.wf || 1) + Math.abs(Math.tan(q.obl || 0))); if (q.x + r < vb[0] || q.x - r > vb[2] || q.y + r < vb[1] || q.y - r > vb[3]) continue; }
+      texts.push({ p: { ...q, ha: 'left', va: 'alphabetic' }, col, px, isSel });
     }
   }
 
@@ -226,7 +228,7 @@ export class Renderer {
           }
           if (p.width && p.width * s > 1.5) { texts.push({ wide: true, p, col }); }
           const dash = p.point ? null : this.dashFor(p, s, ltK);
-          if (dash) this.ltypeTexts(p, s, ltK, col, isSel, texts);
+          if (dash) this.ltypeTexts(p, s, ltK, col, isSel, texts, [vx0, vy0, vx1, vy1]);
           const lwp = this.lineWidthFor(p);
           addPl(pathFor(dash || lwp !== 1 ? `${col}|${lwp}|${dash ? dash.map((v) => v.toFixed(1)).join(',') : ''}` : col), p);
           if (isSel) addPl(selPath, p);

@@ -48,6 +48,10 @@ m.add_line((0, 0), (10, 0), dxfattribs={'linetype': 'GAS_LINE', 'ltscale': 2.0})
 m.add_line((0, 5), (10, 5), dxfattribs={'linetype': 'HOT_WATER_SUPPLY'})
 m.add_text('T', dxfattribs={'style': 'ROMANS', 'height': 2, 'width': 0.8, 'oblique': 15, 'insert': (0, 10)})
 m.add_mtext('M', dxfattribs={'style': 'ROMANS', 'char_height': 2, 'insert': (0, 20)})
+b = d.blocks.new('ETIKET')
+b.add_circle((0, 0), 5)
+b.add_attdef('NO', (6, 0), dxfattribs={'height': 3, 'style': 'ROMANS', 'width': 0.8, 'oblique': 15})
+m.add_blockref('ETIKET', (50, 0)).add_auto_attribs({'NO': 'P-12'})
 d.saveas(r'${f}')`;
   execFileSync('python3', ['-c', py]);
   const doc = loadDxf(fs.readFileSync(f, 'latin1'));
@@ -65,6 +69,17 @@ d.saveas(r'${f}')`;
   assert.equal(line.prims[0].lts, 2);
   const tx = items.find((it) => it.e.type === 'TEXT').prims[0], mt = items.find((it) => it.e.type === 'MTEXT').prims[0];
   near(tx.wf, 0.8); near(tx.obl, 15 * D2R); near(mt.wf, 0.8); near(mt.obl, 15 * D2R);
+  // öznitelik: yalnız INSERT.attribs içinde (libredwg'nin ayrı ATTRIB kopyası atılır), bir kez çizilir; DXF gidiş-dönüşünde çoğalmaz
+  const ins = items.find((it) => it.e.type === 'INSERT');
+  assert.equal(items.filter((it) => it.e.type === 'ATTRIB').length, 0);
+  assert.equal(ins.e.attribs.length, 1);
+  const ap = ins.prims.filter((p) => p.t === 'text' && p.str === 'P-12');
+  assert.equal(ap.length, 1); near(ap[0].wf, 0.8); near(ap[0].obl, 15 * D2R);
+  const d2 = loadDxf(writeDxf2004(doc), 'rt2.dxf');
+  const its2 = [...d2.items.values()];
+  assert.equal(its2.filter((it) => it.e.type === 'ATTRIB' || (it.e.type === 'TEXT' && it.e.text === 'P-12')).length, 0);
+  const a2 = its2.find((it) => it.e.type === 'INSERT').e.attribs;
+  assert.equal(a2.length, 1); assert.equal(a2[0].text.styleName, 'ROMANS'); near(a2[0].text.obliqueAngle, 15 * D2R, 1e-12);
 });
 
 test('DXF 2004 gidiş-dönüş: STYLE kayıtları, LTYPE öğeleri (yazı + şekil), TEXT 51, MTEXT 7, $PSLTSCALE', () => {

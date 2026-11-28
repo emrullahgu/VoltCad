@@ -16,7 +16,9 @@ function fontLabel(file) {
   const f = fontFor(file);
   const fam = f.family === DEFAULT_FONT ? 'Arial' : f.family.split(',')[0].replace(/"/g, '');
   const kind = { shx: 'SHX yaklaşımı', 'shx?': 'bilinmeyen SHX', ttf: 'TrueType', none: 'varsayılan' }[f.kind];
-  return `${fam}${f.italic ? ' italik' : ''} · ${kind}`;
+  // bilinmeyen TrueType: dosya adı aile adı olarak denenir; sistemde yoksa tarayıcı Arial'a düşer
+  const guess = f.kind === 'ttf' && f.family.startsWith(`"${f.base}"`) ? ' (yüklü değilse Arial)' : '';
+  return `${fam}${f.italic ? ' italik' : ''} · ${kind}${guess}`;
 }
 /** Geniş diyalog (tablo); kapanınca normal genişliğe döner */
 async function wideDlg(H, build) {
@@ -49,7 +51,7 @@ registerAction('textstyle', async () => {
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
         h('thead', {}, h('tr', {}, ...['Stil', 'Yazı tipi dosyası', 'Ekranda kullanılan', 'Sabit yük.', 'Genişlik', 'Eğiklik °'].map((t) => h('th', {}, t)))), body)),
       h('p', { class: 'muted' }, 'SHX dosyaları programda yoktur: txt/simplex/romans/isocp… sans-serif, romanc/complex serif, monotxt eş aralıklı, scripts el yazısı ailesiyle YAKLAŞIK gösterilir (karakter genişlikleri farklı olabilir). ',
-        'Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir.'),
+        'Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.'),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => body.append(addRow({ name: `Stil${rows.length + 1}`, font: 'romans.shx', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 }, true)) }, 'Yeni stil'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
@@ -68,7 +70,8 @@ registerAction('textstyle', async () => {
   const old = snap();
   if (JSON.stringify([...old]) === JSON.stringify([...after])) return;
   set(after);
-  md.commit('Yazı stilleri', [], { undo: () => set(old), redo: () => set(after) });
+  // geri al adımı etkin belgeye (paftadayken pafta belgesi) yazılır: U/REDO bulunulan sekmede çalışır; işlemler model belgesine uygulanır
+  H.doc.commit('Yazı stilleri', [], { undo: () => set(old), redo: () => set(after) });
   H.toast(`${after.size} yazı stili uygulandı`);
 });
 
@@ -78,12 +81,12 @@ function elemText(e) {
   if (e.flag & 4) return `şekil #${e.shape} (${e.style || '?'}) — SHX yok, boşluk olarak`;
   return '';
 }
-function setLtScales(md, lts, ps) {
+function setLtScales(md, lts, ps, active = md) {
   const old = { lts: md.ltscale, ps: md.psltscale };
   const apply = (v) => { md.ltscale = v.lts; md.psltscale = v.ps; md.dirty = true; rebuild(md, false); };
   if (old.lts === lts && old.ps === ps) return false;
   apply({ lts, ps });
-  md.commit('Çizgi tipi ölçeği', [], { undo: () => apply(old), redo: () => apply({ lts, ps }) });
+  active.commit('Çizgi tipi ölçeği', [], { undo: () => apply(old), redo: () => apply({ lts, ps }) });
   return true;
 }
 
@@ -112,7 +115,7 @@ registerAction('ltypeinfo', async () => {
   });
   if (!res) return;
   const v = +lts.value;
-  if (setLtScales(md, v > 0 ? v : md.ltscale || 1, ps.checked ? 1 : 0)) H.toast(`LTSCALE=${md.ltscale}, PSLTSCALE=${md.psltscale}`);
+  if (setLtScales(md, v > 0 ? v : md.ltscale || 1, ps.checked ? 1 : 0, H.doc)) H.toast(`LTSCALE=${md.ltscale}, PSLTSCALE=${md.psltscale}`);
 });
 
 registerCommand(['PSLTSCALE'], 'psltscale');
@@ -123,7 +126,7 @@ registerAction('psltscale', async (ed) => {
   s = String(s ?? '').trim();
   if (!s) return;
   if (s !== '0' && s !== '1') { H.toast('PSLTSCALE 0 veya 1 olmalı', true); return; }
-  setLtScales(md, md.ltscale || 1, +s);
+  setLtScales(md, md.ltscale || 1, +s, H.doc);
   H.toast(`PSLTSCALE = ${md.psltscale}`);
 });
 

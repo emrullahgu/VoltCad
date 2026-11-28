@@ -66,6 +66,7 @@ function writeText(w, e, t, layer) {
   w.s(1, t.text);
   if (t.rotation) w.g(50, t.rotation * R2D);
   if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
+  if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D); // eğiklik (derece)
   if (ha) w.i(72, ha);
   if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
   if (va) w.i(73, va);
@@ -107,7 +108,7 @@ function writeExploded(w, e, blocks) {
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0;
       const va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, halign: ha, valign: va, xScale: p.wf }, p.layer);
+      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, halign: ha, valign: va, xScale: p.wf, obliqueAngle: p.obl }, p.layer);
     }
   }
 }
