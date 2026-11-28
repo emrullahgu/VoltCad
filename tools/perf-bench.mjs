@@ -99,9 +99,11 @@ const cp = doc.transformIds('kopyala', ids.slice(0, 20000), [1, 0, 0, 1, 0, 3e5]
 const tCopy = performance.now() - t;
 t = performance.now(); doc.undo(); const tCopyUndo = performance.now() - t;
 const del = doc.order.filter((_, i) => i % 15 === 0).slice(0, 20000);
+const order0 = doc.order.slice();
 t = performance.now(); doc.deleteIds('sil', del); const tDel = performance.now() - t;
 t = performance.now(); doc.undo(); const tDelUndo = performance.now() - t;
-console.log(`düzenleme: 50k taşı ${tMove.toFixed(0)} ms, geri al ${tUndo.toFixed(0)} ms, yinele ${tRedo.toFixed(0)} ms; 20k kopyala ${tCopy.toFixed(0)} ms (${cp.length}), geri al ${tCopyUndo.toFixed(0)} ms; 20k sil ${tDel.toFixed(0)} ms, geri al ${tDelUndo.toFixed(0)} ms`);
+const sameOrder = order0.length === doc.order.length && order0.every((id, i) => doc.order[i] === id);
+console.log(`düzenleme: 50k taşı ${tMove.toFixed(0)} ms, geri al ${tUndo.toFixed(0)} ms, yinele ${tRedo.toFixed(0)} ms; 20k kopyala ${tCopy.toFixed(0)} ms (${cp.length}), geri al ${tCopyUndo.toFixed(0)} ms; 20k sil ${tDel.toFixed(0)} ms, geri al ${tDelUndo.toFixed(0)} ms (çizim sırası ${sameOrder ? 'aynen geri geldi' : 'DEĞİŞTİ'})`);
 
 // parmak izi: tüm ilkel koordinatları + kutular + extents (önce/sonra birebir aynı olmalı)
 const f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
