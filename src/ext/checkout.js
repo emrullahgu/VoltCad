@@ -140,6 +140,8 @@ function onFileEvent(ev) {
 const queue = new Map();
 let prompting = false;
 function enqueue(kind, data) { queue.set(kind, data); pump(); }
+/** Yarıda kalan soruyu (daha yenisi beklemiyorsa) yeniden kuyruğa koyar; pump açık pencere kapanınca gösterir */
+function requeue(kind, data) { if (!queue.has(kind)) queue.set(kind, data); }
 async function pump() {
   if (prompting || !queue.size) return;
   if (document.getElementById('dlg')?.open || document.getElementById('busy')?.classList.contains('on')) { setTimeout(pump, 400); return; }
@@ -150,19 +152,30 @@ async function pump() {
   if (queue.size) setTimeout(pump, 50);
 }
 
-/** {title, text[], choices[]} → seçilen anahtar (Esc: null) */
+/** Sorumuz yanıtlanmadan başka bir pencere (#dlg tek öğedir) onun yerini aldı: soru yeniden kuyruğa girer */
+const REPLACED = Symbol('pencere değişti');
+/**
+ * {title, text[], choices[]} → seçilen anahtar (Esc: null; başka pencere yerini aldıysa REPLACED).
+ * main.js openDlg her açılışta #dlg içeriğini ve onclose'u değiştirir; önceki söz (promise) hiç çözülmez ve kuyruk
+ * kalıcı olarak dururdu. Formumuz belgeden ayrılınca (isConnected=false) söz REPLACED ile çözülür.
+ */
 function ask(model, extra = []) {
   const H = getHost(), h = H.h;
-  return H.openDlg((f, resolve, close) => {
+  let form = null, settle = null;
+  const p = H.openDlg((f, resolve, close) => {
+    form = f; settle = resolve;
     f.append(h('h2', {}, model.title), ...model.text.map((t) => h('p', { class: 'muted' }, t)), ...extra,
       h('div', { class: 'actions' }, ...model.choices.map((c) => h('button', { class: 'btn' + (c.primary ? ' primary' : ''), type: 'button', autofocus: !!c.primary, onclick: () => { resolve(c.key); close(); } }, c.label))));
   });
+  const t = setInterval(() => { if (form && form.isConnected === false) settle(REPLACED); }, 250);
+  return Promise.resolve(p).finally(() => clearInterval(t));
 }
 
 const HANDLERS = {
   async lock({ path, res }) {
     if (!samePath(path, S.path) || S.mode !== 'readonly') return;
     const k = await ask(lockPrompt(res, baseName(path)));
+    if (k === REPLACED) { requeue('lock', { path, res }); return; }
     if (!samePath(path, S.path)) return;
     if (k === 'takeover') await takeOver(path);
     else toast(`${baseName(path)} salt okunur açıldı — bu dosyanın üzerine kaydedilmez (kilit: ${res.desc || '?'})`);
@@ -174,6 +187,7 @@ const HANDLERS = {
       text: [`${baseName(ev.path)} kilidi başkası tarafından devralındı: ${ev.desc || 'bilinmiyor'}.`, 'Çizim artık salt okunur: bu dosyanın üzerine kaydedilmez, farklı bir ad istenir. Kilidi geri almak öbür kullanıcının çalışmasıyla çakışabilir.'],
       choices: [{ key: 'takeover', label: 'Kilidi geri al' }, { key: 'ok', label: 'Tamam', primary: true }],
     });
+    if (k === REPLACED) { requeue('lost', ev); return; }
     if (k === 'takeover' && samePath(ev.path, S.path)) await takeOver(S.path);
   },
   async change(ev) {
@@ -181,8 +195,10 @@ const HANDLERS = {
     if (!samePath(ev.path, S.path) || !S.prefs.watch) return;
     const path = S.path;
     let k = await ask(changePrompt(ev, { name: baseName(path), dirty: !!H.modelDoc.dirty, readonly: S.mode === 'readonly', desc: S.desc }));
+    if (k === REPLACED) { requeue('change', ev); return; }
     if (!samePath(path, S.path)) return;
     if (k === 'compare') k = await compareFlow(path, true);
+    if (k === REPLACED) { requeue('change', ev); return; }
     if (k === 'reload') { await reload(path); return; }
     await desktop().watchFile(path); // "benimkini koru": diskteki durum bilinen sayılır (bir sonraki değişiklikte yine sorulur)
     if (ev.kind === 'changed' && k !== 'select') toast('Diskteki sürüm yok sayıldı — kaydederseniz üzerine yazılır. Diskteki sürüme dönmek için: REVERT');
@@ -249,6 +265,7 @@ async function compareFlow(path, fromPrompt) {
   const cf = await D.checkFile().catch(() => null);
   const when = cf && samePath(cf.path, path) && cf.disk ? fmtTime(cf.disk.mtimeMs) + ', ' : '';
   const k = await ask({ title: `Diskteki sürümle karşılaştırma — ${baseName(path)}`, text: [...diffSummary(d, { mineCount: A.list.length, diskCount: B.list.length }), `Diskteki dosya: ${when}${fmtBytes(size)}. Yalnız model alanı karşılaştırılır; "yalnız diskte" nesneler çizime eklenmez.`] }, extra);
+  if (k === REPLACED) return fromPrompt ? REPLACED : null;
   if (k === 'select') { selectIds(mineDiff); return fromPrompt ? 'select' : null; }
   if (k === 'reload' && !fromPrompt) { await reload(path); return null; }
   return k || (fromPrompt ? 'keep' : null);
@@ -327,7 +344,7 @@ async function whoHas() {
   let q = S.path ? await D.queryLock(S.path) : await D.whoHas();
   while (q) {
     if (q.status === 'unsupported') { toast('Yalnız DWG/DXF/VCAD çizimleri sorgulanabilir', true); return; }
-    const info = q.info && !q.info.corrupt ? q.info : null;
+    const info = q.info && !q.info.corrupt && !q.info.unreadable ? q.info : null;
     const rows = info ? [['Kullanıcı', info.user], ['Bilgisayar', info.machine], ['Açılış', fmtTime(Date.parse(info.opened))], ['Son etkinlik', fmtTime(Date.parse(info.beat))], ['Program', info.app || 'VoltCAD']] : [];
     const k = await H.openDlg((f, resolve, close) => {
       f.append(h('h2', {}, `Kimde? — ${baseName(q.path)}`), h('p', { class: 'muted co-path' }, q.path), h('p', {}, lockLine(q)),

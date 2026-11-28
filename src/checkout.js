@@ -1,6 +1,7 @@
 // Dosya kilidi (checkout) ve dış değişiklik algılama — oluşturucu (renderer) tarafının DOM'suz mantığı.
 // Kilit dosyasını yazan/okuyan taraf Electron ana sürecidir (electron/vclock.cjs); burada yalnız
 // "hangi dosya", "kullanıcıya ne sorulur" ve "diskteki sürümle fark" hesapları vardır. Arayüz: src/ext/checkout.js.
+import { lwValue } from './geometry.js';
 
 /** Kilitlenen / izlenen çizim türleri */
 export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
@@ -62,11 +63,14 @@ export function badgeModel(S) {
  */
 export function lockPrompt(res, name) {
   if (res.state === 'stale') {
-    const why = { 'zaman aşımı': 'kilit sahibinin programı uzun süredir yanıt vermiyor (ağ kopmuş ya da bilgisayar kapanmış olabilir)', 'süreç kapalı': 'kilidi tutan program bu bilgisayarda artık çalışmıyor', bozuk: 'kilit dosyası okunamıyor' }[res.reason] || 'kilit geçersiz görünüyor';
+    const why = { 'zaman aşımı': 'kilit sahibinin programı uzun süredir yanıt vermiyor (ağ kopmuş ya da bilgisayar kapanmış olabilir; bilgisayarların saatleri farklıysa hâlâ çalışıyor da olabilir)', 'süreç kapalı': 'kilidi tutan program bu bilgisayarda artık çalışmıyor', bozuk: 'kilit dosyası okunamıyor' }[res.reason] || 'kilit geçersiz görünüyor';
     return {
       title: 'Bayat dosya kilidi',
       text: [`${name} için eski bir kilit bulundu: ${res.desc || 'bilinmiyor'}.`, `Kilit bayat görünüyor: ${why}.`, 'Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.'],
-      choices: [{ key: 'readonly', label: 'Salt okunur aç' }, { key: 'takeover', label: 'Kilidi devral', primary: true }],
+      // zaman aşımı kesin değildir (saat farkı): varsayılan güvenli seçenek; süreç kapalı / bozuk kilitte devral
+      choices: res.reason === 'zaman aşımı' && !res.own
+        ? [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: 'Salt okunur aç', primary: true }]
+        : [{ key: 'readonly', label: 'Salt okunur aç' }, { key: 'takeover', label: 'Kilidi devral', primary: true }],
     };
   }
   return {
@@ -97,9 +101,48 @@ export function changePrompt(ev, { name, dirty = false, readonly = false, desc =
 }
 
 // ---------- Diskteki sürümle karşılaştırma ----------
-// Kimlik/sahiplik alanları (dosyadan dosyaya değişen tutamaçlar) ve "_" ile başlayan iç alanlar imzaya girmez;
-// sayılar 1e-6'ya yuvarlanır (DXF yazım/okuma yuvarlaması fark sayılmasın).
-const VOLATILE = /^(handle|id|ownerHandle|ownerBlockRecordSoftId|ownerDictionarySoftId|ownerDictionaryHardId|reactors|softPointers|hardPointers|xdictionary.*|isInPaperSpace)$/;
+// Kimlik/sahiplik alanları (dosyadan dosyaya değişen tutamaçlar), türetilmiş sayaçlar ve "_" ile başlayan iç alanlar
+// imzaya girmez; sayılar 1e-6'ya yuvarlanır (DXF yazım/okuma yuvarlaması fark sayılmasın).
+// Varsayılan değerli alanlar da imzaya girmez: oturumda çizilen nesne bellekte yalnız birkaç alanla durur
+// ({type, layer, startPoint, endPoint}); aynı nesne DXF'ten geri okununca colorIndex 256, lineweight 29 (DAYALI),
+// lineTypeScale 1, isVisible true, xdata [], extrusionDirection (0,0,1), z 0… alanlarını da taşır. İkisi aynı nesnedir.
+const VOLATILE = /^(handle|id|ownerHandle|ownerBlockRecordSoftId|ownerDictionarySoftId|ownerDictionaryHardId|reactors|softPointers|hardPointers|xdictionary.*|isInPaperSpace|numberOfVertices)$/;
+/** Varsayılanı 0/false/'' olmayan alanlar (AutoCAD/DXF varsayılanları) */
+const DEFAULT_ONE = new Set(['lineTypeScale', 'xScale', 'yScale', 'zScale', 'lineSpacing', 'lineSpacingStyle', 'drawingDirection', 'attachmentPoint', 'columnCount', 'rowCount']);
+/** Varsayılanı boş olmayan alanlar: 0 / false değerleri anlamlıdır (BLOKA DAYALI renk, 0,00 mm, görünmez) */
+const KEEP_EMPTY = new Set(['colorIndex', 'lineweight', 'isVisible']);
+const LW_BYLAYER = new Set([29, 31, -1, -3]); // DAYALI / VARSAYILAN çizgi kalınlığı (bkz. geometry.js lwValue)
+const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-9;
+/** Alan varsayılan değerinde mi (yoksa yazılmamış sayılır) */
+function isDefault(k, v, parent) {
+  if (v == null) return true;
+  switch (k) {
+    case 'colorIndex': return v === 256;            // DAYALI; 0 (BLOKA DAYALI) varsayılan değildir
+    case 'lineweight': return LW_BYLAYER.has(v);    // 0 (0,00 mm) varsayılan değildir
+    case 'isVisible': return v === true;
+    case 'lineType': return typeof v === 'string' && (v === '' || v.toUpperCase() === 'BYLAYER');
+    case 'styleName': return typeof v === 'string' && (v === '' || v.toUpperCase() === 'STANDARD');
+    case 'extrusionDirection': return typeof v === 'object' && !(Math.abs(v.x || 0) > 1e-9) && !(Math.abs(v.y || 0) > 1e-9) && (v.z == null || near(v.z, 1));
+    default: return DEFAULT_ONE.has(k) && near(v, 1);
+  }
+}
+/** Çizgi kalınlığı: dizin (0–23) ya da 1/100 mm değeri → mm·100 (aynı kalınlık aynı anahtar); BLOKA DAYALI → 'BYBLOCK' */
+function lwKey(v) {
+  if (v === 30 || v === -2) return 'BYBLOCK';
+  const mm = lwValue(v);
+  return mm == null ? v : Math.round(mm * 100) / 100;
+}
+/** MTEXT: geçerli dönme açısı yön vektöründen (varsa) gelir (bkz. geometry.js) — {rotation} tek alana indirgenir, [0, 2π) */
+function mtextRot(v) {
+  const d = v.direction;
+  const r = d && typeof d === 'object' && (d.x || d.y) ? Math.atan2(d.y || 0, d.x || 0) : Number(v.rotation) || 0;
+  const t = 2 * Math.PI, a = ((r % t) + t) % t;
+  const out = { ...v, rotation: Math.abs(a - t) < 1e-9 ? 0 : a };
+  delete out.direction;
+  return out;
+}
+/** Boş değer: 0, false, '', [] ve (alanları atıldıktan sonra) {} — yazılmamış alanla eşdeğer */
+const isEmpty = (c) => c === 0 || c === false || c === '' || (Array.isArray(c) && !c.length) || (c && typeof c === 'object' && !Array.isArray(c) && !Object.keys(c).length);
 function canon(v, depth = 0) {
   if (v == null) return undefined;
   if (typeof v === 'number') { if (!Number.isFinite(v)) return String(v); const r = Math.round(v * 1e6) / 1e6; return r === 0 ? 0 : r; }
@@ -107,11 +150,15 @@ function canon(v, depth = 0) {
   if (depth > 12) return '…';
   if (Array.isArray(v)) return v.map((x) => { const c = canon(x, depth + 1); return c === undefined ? null : c; });
   if (typeof v === 'object') {
+    if (v.type === 'MTEXT') v = mtextRot(v);
     const o = {};
     for (const k of Object.keys(v).sort()) {
-      if (k.startsWith('_') || VOLATILE.test(k)) continue;
-      const c = canon(v[k], depth + 1);
-      if (c !== undefined) o[k] = c;
+      if (k.startsWith('_') || VOLATILE.test(k) || isDefault(k, v[k], v)) continue;
+      let c = canon(v[k], depth + 1);
+      if (k === 'lineType' && typeof c === 'string') c = c.toUpperCase();
+      else if (k === 'lineweight' && typeof v[k] === 'number') c = lwKey(v[k]);
+      if (c === undefined || (isEmpty(c) && !KEEP_EMPTY.has(k))) continue;
+      o[k] = c;
     }
     return o;
   }

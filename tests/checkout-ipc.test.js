@@ -126,7 +126,50 @@ test('kilit IPC: güvenilir yol, başkasının kilidi, kaydetme koruması, bıra
   fs.writeFileSync(old + '.vclock', V.serialize(V.makeInfo(other, old, Date.now() - V.STALE_MS - 60000)));
   const s = await H['lock-acquire']({}, old);
   assert.equal(s.status, 'locked'); assert.equal(s.state, 'stale'); assert.equal(s.reason, 'zaman aşımı');
-  // bayat başkasının kilidi kaydetmeyi engellemez (yalnız geçerli kilit engeller)
+  // zaman aşımıyla bayat başkasının kilidi: saat farkı olabilir — kaydetmeden önce sorulur (İptal → yazılmaz)
+  const oldDwg = old;
+  {
+    const old = path.join(tmp, 'eski2.dxf'); // DWG'ye kaydedilmez: DXF ile
+    fs.writeFileSync(old, 'D');
+    await M.open(old);
+    fs.writeFileSync(old + '.vclock', V.serialize(V.makeInfo(other, old, Date.now() - V.STALE_MS - 60000)));
+    assert.equal((await H['lock-acquire']({}, old)).state, 'stale');
+    M.ctl.msgs.length = 0; M.ctl.msgResponse = 2;
+    assert.equal(await H['save-file']({}, { path: old, data: 'YENI' }), null);
+    assert.equal(fs.readFileSync(old, 'utf8'), 'D');
+    assert.equal(M.ctl.msgs.length, 1); assert.equal(M.ctl.msgs[0].title, 'Bayat dosya kilidi'); assert.equal(M.ctl.msgs[0].defaultId, 1);
+    assert.match(M.ctl.msgs[0].detail, /saatleri farklıysa/);
+    // "Yine de kaydet" → yazılır
+    M.ctl.msgResponse = 0;
+    assert.equal(await H['save-file']({}, { path: old, data: 'YENI' }), old);
+    assert.equal(fs.readFileSync(old, 'utf8'), 'YENI');
+    // kalp atışı (saati 31 dk geride bir makinede) ilerledi → kilit canlı: geçerli kilit gibi engellenir
+    fs.writeFileSync(old + '.vclock', V.serialize(V.makeInfo(other, old, Date.now() - V.STALE_MS - 50000)));
+    const q2 = await H['lock-query']({}, old);
+    assert.equal(q2.state, 'foreign');
+    M.ctl.msgs.length = 0; M.ctl.msgResponse = 1;
+    assert.equal(await H['save-file']({}, { path: old, data: 'UCUNCU' }), null);
+    assert.equal(M.ctl.msgs[0].title, 'Dosya kilitli');
+    assert.equal(fs.readFileSync(old, 'utf8'), 'YENI');
+  }
+  assert.ok(fs.existsSync(oldDwg + '.vclock'));
+  // okunamayan kilit (ör. EACCES/EBUSY) bayat sayılmaz: kaydetme engellenir
+  const busy = path.join(tmp, 'mesgul.dxf');
+  fs.writeFileSync(busy, 'B');
+  await M.open(busy);
+  fs.writeFileSync(busy + '.vclock', 'x');
+  const origRead = fs.readFileSync;
+  fs.readFileSync = function (p, ...rest) { if (String(p).endsWith('.vclock')) { const e = new Error('meşgul'); e.code = 'EBUSY'; throw e; } return origRead.call(this, p, ...rest); };
+  try {
+    const qb = await H['lock-query']({}, busy);
+    assert.deepEqual([qb.state, qb.reason], ['foreign', 'okunamıyor']); assert.match(qb.desc, /EBUSY/);
+    assert.equal((await H['lock-acquire']({}, busy)).status, 'locked');
+    M.ctl.msgs.length = 0; M.ctl.msgResponse = 1;
+    assert.equal(await H['save-file']({}, { path: busy, data: 'YENI' }), null);
+    assert.equal(M.ctl.msgs[0].title, 'Dosya kilitli');
+  } finally { fs.readFileSync = origRead; }
+  assert.equal(fs.readFileSync(busy, 'utf8'), 'B');
+  fs.unlinkSync(busy + '.vclock');
   M.ctl.msgs.length = 0;
 
   // 7) bırakma: yalnız bizim tuttuğumuz kilit silinir

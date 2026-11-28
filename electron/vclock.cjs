@@ -51,12 +51,16 @@ function parse(text) {
   return out;
 }
 
-/** Diskteki kilidi okur: dosya yoksa null, okunamaz/bozuksa {corrupt:true} */
+/**
+ * Diskteki kilidi okur: dosya yoksa null; içerik bozuksa {corrupt:true};
+ * dosya var ama şu an okunamıyorsa (EBUSY, EACCES, ağ zaman aşımı…) {unreadable:true, error}. Okunamayan kilit
+ * bayat DEĞİLDİR: sahibi yaşıyor olabilir (kendi kilidimiz de olabilir) — bkz. classify ve refresh.
+ */
 function readLock(fsx, lockPath) {
   let st;
-  try { st = fsx.statSync(lockPath); } catch (e) { return e && e.code === 'ENOENT' ? null : { corrupt: true, error: e && e.code }; }
+  try { st = fsx.statSync(lockPath); } catch (e) { return e && e.code === 'ENOENT' ? null : { unreadable: true, error: (e && e.code) || 'EIO' }; }
   if (!st.isFile() || st.size > MAX_LOCK_BYTES) return { corrupt: true };
-  try { return parse(fsx.readFileSync(lockPath, 'utf8')); } catch (e) { return e && e.code === 'ENOENT' ? null : { corrupt: true, error: e && e.code }; }
+  try { return parse(fsx.readFileSync(lockPath, 'utf8')); } catch (e) { return e && e.code === 'ENOENT' ? null : { unreadable: true, error: (e && e.code) || 'EIO' }; }
 }
 
 const sameText = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -67,22 +71,41 @@ function pidAlive(pid) {
 }
 
 /**
+ * Kalp atışı gözlemi: aynı oturumun "beat" değeri iki okuma arasında değiştiyse sahibi çalışıyordur — saati bizimkinden
+ * ne kadar geride olursa olsun. seen: Map (çizim + oturum → {beat, changedAt}); ana süreç bunu süreç boyunca saklar.
+ * changedAt BİZİM saatimizle tutulur; son değişiklik staleMs'den yeniyse true (sonra sahibi çökerse yine bayatlar).
+ */
+function noteBeat(seen, info, now = Date.now(), staleMs = STALE_MS, key = '') {
+  if (!seen || !info || !info.session || !info.beat) return false;
+  const k = `${String(key || info.file || '').toLowerCase()}|${info.session}`; // her çizimin kilidi ayrı atar
+  const prev = seen.get(k);
+  const changedAt = prev && prev.beat !== info.beat ? now : prev ? prev.changedAt : 0;
+  seen.delete(k); // en yeni sona (sınırlı boy: en eskiler atılır)
+  seen.set(k, { beat: info.beat, changedAt });
+  while (seen.size > 256) seen.delete(seen.keys().next().value);
+  return changedAt > 0 && now - changedAt <= staleMs;
+}
+
+/**
  * Kilidin bizim açımızdan durumu:
  *   none    kilit yok
  *   mine    bu oturumun kilidi
- *   foreign başkasının geçerli kilidi
- *   stale   bayat: bozuk, aynı makinede sahibi süreç kapanmış, ya da kalp atışı staleMs'den eski
+ *   foreign başkasının geçerli kilidi (okunamayan kilit de: sahibi yaşıyor olabilir — reason 'okunamıyor')
+ *   stale   bayat: içerik bozuk, aynı makinede sahibi süreç kapanmış, ya da kalp atışı staleMs'den eski
+ *           (saat farkı: kalp atışının ilerlediği gözlendiyse — opts.seen — yaşı ne olursa olsun geçerli sayılır)
  * own: kilit aynı kullanıcı + aynı makineden (ör. çöken önceki oturum) — arayüz bunu sormadan devralabilir.
  */
-function classify(info, me, { now = Date.now(), staleMs = STALE_MS, alive = pidAlive } = {}) {
+function classify(info, me, { now = Date.now(), staleMs = STALE_MS, alive = pidAlive, seen = null, key = '' } = {}) {
   if (!info) return { state: 'none' };
+  if (info.unreadable) return { state: 'foreign', reason: 'okunamıyor', own: false, error: info.error };
   if (info.corrupt) return { state: 'stale', reason: 'bozuk', own: false };
   const own = sameText(info.user, me.user) && sameText(info.machine, me.machine);
   if (info.session && info.session === me.session) return { state: 'mine', own: true };
   const t = Date.parse(info.beat || info.opened);
   if (!Number.isFinite(t)) return { state: 'stale', reason: 'bozuk', own };
   if (sameText(info.machine, me.machine) && info.pid > 0 && !alive(info.pid)) return { state: 'stale', reason: 'süreç kapalı', own };
-  if (now - t > staleMs) return { state: 'stale', reason: 'zaman aşımı', own, ageMs: now - t };
+  const beating = noteBeat(seen, info, now, staleMs, key);
+  if (now - t > staleMs && !beating) return { state: 'stale', reason: 'zaman aşımı', own, ageMs: now - t };
   return { state: 'foreign', own, ageMs: Math.max(0, now - t) };
 }
 
@@ -132,11 +155,15 @@ function acquire(fsx, filePath, me, opts = {}) {
 function release(fsx, filePath, me) {
   const lockPath = lockPathFor(filePath);
   const cur = readLock(fsx, lockPath);
-  if (!cur || cur.corrupt || cur.session !== me.session) return false;
+  if (!cur || cur.corrupt || cur.unreadable || cur.session !== me.session) return false;
   try { fsx.unlinkSync(lockPath); return true; } catch { return false; }
 }
 
-/** Kalp atışı: kilit bizimse beat yenilenir; silinmişse yeniden oluşturulur; başkası devraldıysa 'lost' */
+/**
+ * Kalp atışı: kilit bizimse beat yenilenir; silinmişse yeniden oluşturulur; başkası devraldıysa ya da içerik bozulduysa
+ * 'lost'. Kilit dosyası geçici olarak okunamıyorsa (EBUSY, EACCES, ağ kesintisi) 'error': kilit bizde sayılır,
+ * bir sonraki atışta yeniden denenir (yanlış "kilit kaybedildi" sorusu ve çıkışta silinmeyen kilit olmasın).
+ */
 function refresh(fsx, filePath, me, now = Date.now(), _retry = 0) {
   const lockPath = lockPathFor(filePath);
   const cur = readLock(fsx, lockPath);
@@ -146,6 +173,7 @@ function refresh(fsx, filePath, me, now = Date.now(), _retry = 0) {
       return { status: 'error', error: e && (e.code || e.message) };
     }
   }
+  if (cur.unreadable) return { status: 'error', error: cur.error };
   if (cur.corrupt || cur.session !== me.session) return { status: 'lost', info: cur.corrupt ? null : cur };
   try { writeAtomic(fsx, lockPath, serialize(makeInfo(me, filePath, now, cur.opened || null))); } catch (e) { return { status: 'error', error: e.code || e.message }; }
   return { status: 'ok' };
@@ -171,6 +199,7 @@ function age(ms) {
 /** Kullanıcıya gösterilen tek satır: "emre (OFIS-PC) — 28.11.2026 14:05'ten beri, son etkinlik 3 dk önce" */
 function describe(info, now = Date.now()) {
   if (!info) return 'Kilit yok';
+  if (info.unreadable) return `Kilit dosyası şu an okunamıyor (${info.error || 'erişim hatası'}) — dosya başkasında açık olabilir`;
   if (info.corrupt) return 'Okunamayan (bozuk) kilit dosyası';
   const who = `${info.user || 'bilinmeyen kullanıcı'} (${info.machine || 'bilinmeyen makine'})`;
   const since = info.opened ? ` — ${stamp(info.opened)} tarihinden beri` : '';
@@ -188,5 +217,5 @@ function sameStat(a, b) {
 
 module.exports = {
   LOCK_EXT, LOCKABLE, STALE_MS, BEAT_MS, isLockable, lockPathFor, identity, makeInfo, serialize, parse, readLock, pidAlive,
-  classify, acquire, release, refresh, describe, stamp, age, statOf, sameStat, writeAtomic,
+  classify, noteBeat, acquire, release, refresh, describe, stamp, age, statOf, sameStat, writeAtomic,
 };

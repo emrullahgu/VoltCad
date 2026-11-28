@@ -56,6 +56,12 @@ test('lockPrompt: geçerli kilitte varsayılan salt okunur, bayatta devral', () 
   assert.equal(s.choices.find((c) => c.primary).key, 'takeover');
   assert.match(s.text[1], /artık çalışmıyor/);
   assert.deepEqual(s.choices.map((c) => c.key).sort(), ['readonly', 'takeover']);
+  // zaman aşımı kesin değil (makinelerin saati farklı olabilir): varsayılan salt okunur; kendi kilidinde devral
+  const z = lockPrompt({ state: 'stale', reason: 'zaman aşımı', desc: 'ali (SAHA)' }, 'pano.dxf');
+  assert.equal(z.choices.find((c) => c.primary).key, 'readonly');
+  assert.match(z.text[1], /saatleri farklıysa/);
+  assert.equal(lockPrompt({ state: 'stale', reason: 'zaman aşımı', own: true }, 'pano.dxf').choices.find((c) => c.primary).key, 'takeover');
+  assert.equal(lockPrompt({ state: 'stale', reason: 'bozuk' }, 'pano.dxf').choices.find((c) => c.primary).key, 'takeover');
 });
 
 test('changePrompt: değişti / silindi; kaydedilmemiş değişiklik uyarısı', () => {
@@ -116,4 +122,65 @@ test('diffEntities: 20 000 nesnede hızlı (imza eşleştirmesi O(n))', () => {
   const d = diffEntities(mine, disk);
   assert.equal(d.changed.length, 20); assert.equal(d.same, 19980);
   assert.ok(performance.now() - t0 < 3000);
+});
+
+test('entitySig: varsayılan değerli alanlar (DXF geri okumasının eklediği) yok sayılır; gerçek farklar korunur', () => {
+  const mem = { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 10, y: 10 } };
+  const disk = { ...mem, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 10, y: 10, z: 0 }, colorIndex: 256, colorName: '', lineType: 'ByLayer', lineweight: 29, lineTypeScale: 1, isVisible: true, transparency: 0, transparencyType: 0, xdata: [], extrusionDirection: { x: 0, y: 0, z: 1 }, thickness: 0 };
+  assert.equal(entitySig(mem), entitySig(disk));
+  // varsayılandan farklı değerler fark sayılır
+  for (const [k, v] of [['colorIndex', 0], ['colorIndex', 1], ['lineweight', 0], ['lineweight', 30], ['isVisible', false], ['lineTypeScale', 2], ['lineType', 'DASHED'], ['extrusionDirection', { x: 0, y: 0, z: -1 }], ['thickness', 5]]) {
+    assert.notEqual(entitySig(mem), entitySig({ ...disk, [k]: v }), `${k}=${JSON.stringify(v)}`);
+  }
+  // çizgi kalınlığı: dizin (11) ile 1/100 mm değeri (50) aynı kalınlıktır; BLOKA DAYALI (30/-2) eşdeğer
+  assert.equal(entitySig({ ...mem, lineweight: 50 }), entitySig({ ...mem, lineweight: 11 }));
+  assert.equal(entitySig({ ...mem, lineweight: 30 }), entitySig({ ...mem, lineweight: -2 }));
+  assert.equal(entitySig({ ...mem, lineType: 'dashed' }), entitySig({ ...mem, lineType: 'DASHED' }));
+  // MTEXT: dönme açısı ya yön vektöründen ya rotation alanından gelir
+  const mt = { type: 'MTEXT', layer: '0', insertionPoint: { x: 1, y: 2 }, textHeight: 2, text: 'A', rotation: 0.5 };
+  assert.equal(entitySig(mt), entitySig({ ...mt, rotation: 0, direction: { x: Math.cos(0.5), y: Math.sin(0.5), z: 0 }, attachmentPoint: 1, lineSpacing: 1, drawingDirection: 1, styleName: 'Standard' }));
+  assert.notEqual(entitySig(mt), entitySig({ ...mt, rotation: 0.6 }));
+  assert.equal(entitySig({ ...mt, rotation: -Math.PI / 2 }), entitySig({ ...mt, rotation: 1.5 * Math.PI }));
+});
+
+test('diffEntities: oturumda çizilip DXF olarak kaydedilen ve geri okunan nesneler aynı sayılır (libredwg)', async () => {
+  const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
+  const { normalizeLibredwg } = await import('../src/normalize.js');
+  const { CadDocument } = await import('../src/document.js');
+  const { writeDxf2004 } = await import('../src/dxf2004.js');
+  const { ensureSymbolBlock } = await import('../src/symbols.js');
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  const N = new CadDocument();
+  ensureSymbolBlock(N, 'VC_PRIZ_TOPRAKLI');
+  N.addEntities('ekle', [
+    { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 10, y: 10 } },
+    { type: 'CIRCLE', layer: '0', center: { x: 5, y: 5 }, radius: 3 },
+    { type: 'TEXT', layer: '0', startPoint: { x: 1, y: 1 }, textHeight: 2.5, text: 'ABC', rotation: 0 },
+    { type: 'TEXT', layer: '0', startPoint: { x: 1, y: 7 }, textHeight: 2.5, text: 'XY', rotation: 0.7 },
+    { type: 'ARC', layer: '0', center: { x: 5, y: 5 }, radius: 3, startAngle: 0, endAngle: 1.5 },
+    { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [{ x: 0, y: 0, bulge: 0 }, { x: 4, y: 0, bulge: 1 }, { x: 4, y: 4, bulge: 0 }] },
+    { type: 'LINE', layer: '0', colorIndex: 1, lineType: 'DASHED', lineweight: 50, startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 5 } },
+    { type: 'LINE', layer: '0', colorIndex: 0, startPoint: { x: 0, y: 0 }, endPoint: { x: 2, y: 5 } },
+    { type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: -2 }, textHeight: 2, rectWidth: 0, attachmentPoint: 1, text: 'PRİZ', rotation: 0 },
+    { type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: -9 }, textHeight: 2, rectWidth: 0, attachmentPoint: 5, text: 'Döndü', rotation: 0.5 },
+    { type: 'INSERT', layer: '0', name: 'VC_PRIZ_TOPRAKLI', insertionPoint: { x: 200, y: 200 }, xScale: 100, yScale: 100, zScale: 100, rotation: 0.3 },
+    { type: 'INSERT', layer: '0', name: 'VC_PRIZ_TOPRAKLI', insertionPoint: { x: 20, y: 200 } },
+    { type: 'ELLIPSE', layer: '0', center: { x: 0, y: 0 }, majorAxisEndPoint: { x: 10, y: 0 }, axisRatio: 0.5, startAngle: 0, endAngle: 2 * Math.PI },
+    { type: 'POINT', layer: '0', position: { x: 3, y: 3 } },
+  ]);
+  const ptr = lib.dwg_read_data(new TextEncoder().encode(writeDxf2004(N)), Dwg_File_Type.DXF);
+  const M = new CadDocument(); M.load(normalizeLibredwg(lib.convert(ptr)), 'x.dxf'); lib.dwg_free(ptr);
+  const E = (d) => d.order.filter((id) => d.items.has(id)).map((id) => d.items.get(id).e);
+  const a = E(N), b = E(M);
+  assert.equal(b.length, a.length);
+  const d = diffEntities(a, b);
+  assert.deepEqual([d.same, d.onlyMine.length, d.onlyDisk.length, d.changed.length], [a.length, 0, 0, 0], diffSummary(d, {}).join(' '));
+  assert.match(diffSummary(d, {})[1], /fark bulunmadı/);
+  // diskte gerçekten değişen nesne yine bulunur: başka program bir çizgiyi taşıdı, bir daire ekledi
+  const L = b.findIndex((e) => e.type === 'LINE' && e.endPoint.x === 10);
+  b[L] = { ...b[L], endPoint: { ...b[L].endPoint, x: 12 } };
+  b.push({ ...b.find((e) => e.type === 'CIRCLE'), radius: 9, handle: 'FFFF' });
+  const d2 = diffEntities(a, b);
+  assert.equal(d2.same, a.length - 1);
+  assert.deepEqual([d2.onlyMine.length, d2.onlyDisk.length], [1, 2]);
 });

@@ -53,6 +53,7 @@ const ME = vclock.identity({
 const heldLocks = new Map(); // keyOf(çizim) → çizim yolu (bu oturumun kilitleri)
 let watched = null;          // {path, known, pending, notified, timer, listener}
 let beatTimer = null, lastBeat = 0;
+const beatSeen = new Map();  // başkalarının kalp atışı gözlemi (oturum → son beat): saat farkında canlı kilit bayat sayılmasın
 const lockTarget = (p) => (vclock.isLockable(p) && isTrusted(p) ? path.resolve(p) : null);
 const lockReply = (r) => ({ status: r.status, state: r.state, reason: r.reason, own: !!r.own, again: !!r.again, error: r.error, info: r.info || null, desc: r.info ? vclock.describe(r.info) : '', tookOver: r.tookOver || null, tookOverDesc: r.tookOver ? vclock.describe(r.tookOver) : '' });
 function sendFileEvent(ev) { try { if (win && !win.isDestroyed()) win.webContents.send('file-event', ev); } catch { /* pencere kapanıyor */ } }
@@ -90,7 +91,24 @@ async function checkoutGuard(target, filters) {
   for (let i = 0; target && i < 5; i++) {
     if (!vclock.isLockable(target)) return target;
     const info = vclock.readLock(fs, vclock.lockPathFor(target));
-    if (vclock.classify(info, ME).state !== 'foreign') return target;
+    const c = vclock.classify(info, ME, { seen: beatSeen, key: path.resolve(target) });
+    if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
+      // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
+      const r = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: ['Yine de kaydet', 'Farklı kaydet…', 'İptal'], defaultId: 1, cancelId: 2, noLink: true, title: 'Bayat dosya kilidi',
+        message: `${path.basename(target)} için eski bir kilit var.`,
+        detail: `${vclock.describe(info)}
+
+Kilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.`,
+      });
+      if (r.response === 0) return target;
+      if (r.response !== 1) return null;
+      const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+      if (s.canceled || !s.filePath) return null;
+      target = s.filePath;
+      continue;
+    }
+    if (c.state !== 'foreign') return target;
     const r = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['Farklı kaydet…', 'İptal'], defaultId: 0, cancelId: 1, noLink: true, title: 'Dosya kilitli',
       message: `${path.basename(target)} başka biri tarafından düzenleniyor.`,
@@ -218,7 +236,7 @@ ipcMain.handle('lock-acquire', async (_e, p, opts) => {
   const t = lockTarget(p);
   if (!t) return { status: 'unsupported' };
   if (!fs.existsSync(t)) return { status: 'error', error: 'ENOENT' };
-  const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true) });
+  const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true), seen: beatSeen, key: t });
   if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); }
   return lockReply(r);
 });
@@ -230,7 +248,7 @@ ipcMain.handle('lock-release', async (_e, p) => {
 });
 function lockStatus(t) {
   const info = vclock.readLock(fs, vclock.lockPathFor(t));
-  const c = vclock.classify(info, ME);
+  const c = vclock.classify(info, ME, { seen: beatSeen, key: t });
   return { status: 'ok', path: t, state: c.state, reason: c.reason, own: !!c.own, info, desc: info ? vclock.describe(info) : '', held: heldLocks.has(keyOf(t)) };
 }
 ipcMain.handle('lock-query', async (_e, p) => { const t = lockTarget(p); return t ? lockStatus(t) : { status: 'unsupported' }; });

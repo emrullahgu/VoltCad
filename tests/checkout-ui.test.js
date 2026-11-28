@@ -190,3 +190,35 @@ test('tercih: kilit kapalıyken kilit alınmaz, izleme sürer; PNG gibi türler 
   await open('C:\\p\\resim.png');
   assert.deepEqual(since(k), [['watch', null]]);
 });
+
+test('soru açıkken başka pencere (#dlg) yerini alırsa kuyruk kilitlenmez: soru sonra yeniden sorulur', async () => {
+  await open('C:\\p\\r.dxf');
+  const H = (await import('../src/ext-api.js')).getHost();
+  const realDlg = H.openDlg;
+  // main.js openDlg gibi: form #dlg'ye eklenir; başka openDlg (ör. confirmDiscard) içeriği ve onclose'u değiştirir →
+  // önceki söz hiç çözülmez, formu belgeden ayrılır
+  let replacedForm = null;
+  H.openDlg = (build) => new Promise((resolve) => {
+    const form = { kids: [], isConnected: true, append(...k) { this.kids.push(...k); } };
+    build(form, resolve, () => {});
+    replacedForm = form; dialogs.push({ title: textOf(form.kids[0]), text: textOf(form), buttons: [] });
+  });
+  const d0 = dialogs.length, n = calls.length;
+  const ev = { kind: 'changed', path: 'C:\\p\\r.dxf', stat: { mtimeMs: 5, size: 1 }, known: { mtimeMs: 1, size: 1 } };
+  fileEventCb(ev);
+  await wait(50);
+  assert.equal(dialogs.length, d0 + 1);
+  assert.equal(dialogs.at(-1).title, 'Dosya dışarıda değiştirildi');
+  H.openDlg = realDlg;
+  replacedForm.isConnected = false; // başka pencere açıldı ve kapandı
+  answer = (title) => (title === 'Dosya dışarıda değiştirildi' ? 'Benimkini koru' : null);
+  await wait(900);
+  // yarıda kalan soru yanıt sayılmadı (izleme onaylanmadı), yeniden soruldu ve bu kez yanıtlandı
+  assert.equal(dialogs.length, d0 + 2);
+  assert.equal(dialogs.at(-1).title, 'Dosya dışarıda değiştirildi');
+  assert.deepEqual(since(n), [['watch', 'C:\\p\\r.dxf']]);
+  // sonraki dış değişiklikler de sorulur (prompting takılı kalmadı)
+  fileEventCb({ ...ev, stat: { mtimeMs: 9, size: 2 } });
+  await wait(100);
+  assert.equal(dialogs.length, d0 + 3);
+});
