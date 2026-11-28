@@ -69,18 +69,37 @@ export const fontNorm = (f) => { const b = String(f || '').trim().toLowerCase().
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 
 /** Levenshtein uzaklığından benzerlik (0…1), Türkçe harf ve büyük/küçük harf duyarsız */
-export function similarity(a, b) {
-  const s = fold(a), t = fold(b);
+export function similarity(a, b) { return simFolded(fold(a), fold(b), 0); }
+
+let ROW_A = new Int32Array(64), ROW_B = new Int32Array(64);
+/**
+ * Katlanmış (fold) iki ad için benzerlik; minScore altında kalacağı kesinleşince 0 döner (erken çıkış):
+ *   uzaklık ≥ |n − m| olduğundan uzunluk oranı yetmiyorsa hiç hesaplanmaz; satır en küçüğü sınırı aşınca durulur.
+ */
+function simFolded(s, t, minScore = 0) {
   if (s === t) return 1;
   const n = s.length, m = t.length;
   if (!n || !m) return 0;
-  let prev = Array.from({ length: m + 1 }, (_, j) => j);
+  const mx = Math.max(n, m);
+  const lim = Math.floor(mx * (1 - minScore) + 1e-9); // izin verilen en büyük uzaklık
+  if (Math.abs(n - m) > lim) return 0;
+  if (ROW_A.length <= m) { ROW_A = new Int32Array(m + 1); ROW_B = new Int32Array(m + 1); }
+  let prev = ROW_A, cur = ROW_B;
+  for (let j = 0; j <= m; j++) prev[j] = j;
   for (let i = 1; i <= n; i++) {
-    const cur = [i];
-    for (let j = 1; j <= m; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1));
-    prev = cur;
+    cur[0] = i;
+    let rowMin = i;
+    const c = s.charCodeAt(i - 1);
+    for (let j = 1; j <= m; j++) {
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (c === t.charCodeAt(j - 1) ? 0 : 1));
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > lim) return 0;
+    const x = prev; prev = cur; cur = x;
   }
-  return 1 - prev[m] / Math.max(n, m);
+  const sc = 1 - prev[m] / mx;
+  return sc >= minScore ? sc : 0;
 }
 
 /** Renk girdisi → {hex, aci?}; ACI 1–255 tamsayı, "#rrggbb" gerçek renk veya {r,g,b} */
@@ -232,7 +251,12 @@ export function mergeStandards(list) {
     for (const s of ok) for (const d of s[cat] || []) if (!seen.has(key(d.name))) { seen.add(key(d.name)); out[cat].push(d); }
   }
   for (const k of ['layerMap', 'linetypeMap', 'textStyleMap', 'dimStyleMap']) for (const s of ok) out[k].push(...(s[k] || []));
-  for (const s of ok) for (const [k, v] of Object.entries(s.options?.check || {})) if (out.options.check[k] === undefined) out.options.check[k] = v;
+  // Kategori açık/kapalı: o kategoride söz sahibi olan (seçeneği açıkça veren ya da tanım listesi dolu olan) ilk standart karar verir.
+  // Böylece tanımsız bir standardın (ör. yazı stili tanımlamayan yerleşik standart) "kapalı"sı, sonraki standardın tanımlarını susturmaz.
+  for (const k of ['layers', 'linetypes', 'textStyles', 'dimStyles']) {
+    const s = ok.find((x) => typeof x.options?.check?.[k] === 'boolean' || (x[k] || []).length > 0);
+    if (s) out.options.check[k] = s.options?.check?.[k] ?? true;
+  }
   return out;
 }
 
@@ -281,7 +305,10 @@ export function standardFromDoc(doc, name = 'Çizim standardı') {
   return parseStandard({ name, layers, linetypes, textStyles, dimStyles });
 }
 
-/** Yerleşik VoltCAD elektrik standardı: uygulamanın kendi oluşturduğu E-… katmanları ve renkleri (symbols.js, palettes.js …) */
+/** WCMATCH: sözcük adın tamamı ya da ayraçla (WCMATCH "." = harf/rakam dışı karakter) ayrılmış bir parçası — "E-LIGHT", "LIGHT_1" evet, "SKYLIGHT" hayır */
+export const tok = (...words) => words.flatMap((w) => [w, `${w}.*`, `*.${w}`, `*.${w}.*`]).join(',');
+
+/** Yerleşik VoltCAD elektrik standardı:uygulamanın kendi oluşturduğu E-… katmanları ve renkleri (symbols.js, palettes.js …) */
 export function builtinStandard() {
   const L = (name, color, description) => ({ name, color, linetype: 'CONTINUOUS', description });
   const cat = Object.entries(SYMBOL_LAYERS).reduce((m, [c, n]) => { (m[n] = m[n] || []).push(c); return m; }, {});
@@ -298,17 +325,20 @@ export function builtinStandard() {
     name: 'VoltCAD elektrik standardı', description: 'VoltCAD sembol, linye, hesap ve pafta katmanları (uygulamanın kendi katman adları ve renkleri).',
     layers,
     linetypes: [{ name: 'CONTINUOUS' }, ...Object.keys(DEFAULT_LTYPES).map((n) => ({ name: n }))],
+    // Kısa / genel sözcükler yalnız ayrı sözcük olarak eşleşir (tok): BACKGROUND, EARTHWORK, SKYLIGHT, METADATA, PANORAMA eşleşmez.
+    // Uzun, yalnız elektrikte geçen Türkçe sözcükler (AYDINLATMA, TOPRAKLAMA, ZAYIF, LINYE, REVIZYON) alt dize olarak kalır.
     layerMap: [
-      { from: '*PRIZ*,*SOCKET*,*OUTLET*,*RECEPT*', to: 'E-PRIZ' },
-      { from: '*AYDINLATMA*,*LIGHT*,*ARMATUR*,*LAMBA*,*ANAHTAR*,*SWITCH*', to: 'E-AYDINLATMA' },
-      { from: '*PANO*,*SWITCHBOARD*,*DIST*BOARD*', to: 'E-PANO' },
-      { from: '*ZAYIF*,*DATA*,*TELEFON*,*CCTV*,*ALARM*,*YANGIN*', to: 'E-ZAYIF-AKIM' },
-      { from: '*TOPRAK*,*EARTH*,*GROUND*,*PARAFUDR*', to: 'E-TOPRAKLAMA' },
-      { from: '*LINYE*,*CIRCUIT*', to: LINYE_LAYER },
-      { from: '*TEK*HAT*,*SINGLE*LINE*', to: 'E-TEK-HAT' },
-      { from: '*REVIZYON*,*REVISION*,*MARKUP*', to: 'REVİZYON' },
+      { from: tok('PRIZ', 'PRIZLER', 'SOCKET', 'SOCKETS', 'OUTLET', 'OUTLETS', 'RECEPTACLE', 'RECEPTACLES'), to: 'E-PRIZ' },
+      { from: '*AYDINLATMA*,' + tok('LIGHT', 'LIGHTS', 'LIGHTING', 'ARMATUR', 'LAMBA', 'ANAHTAR', 'SWITCH', 'SWITCHES'), to: 'E-AYDINLATMA' },
+      { from: tok('PANO', 'PANOLAR', 'SWITCHBOARD', 'DIST.BOARD', 'DISTRIBUTION.BOARD'), to: 'E-PANO' },
+      { from: '*ZAYIF*,' + tok('DATA', 'TELEFON', 'CCTV', 'ALARM', 'YANGIN.ALARM'), to: 'E-ZAYIF-AKIM' },
+      { from: '*TOPRAKLAMA*,' + tok('TOPRAK', 'EARTH', 'EARTHING', 'GROUND', 'GROUNDING', 'PARAFUDR'), to: 'E-TOPRAKLAMA' },
+      { from: '*LINYE*,' + tok('CIRCUIT', 'CIRCUITS'), to: LINYE_LAYER },
+      { from: tok('TEK.HAT', 'TEKHAT', 'SINGLE.LINE', 'SINGLELINE'), to: 'E-TEK-HAT' },
+      { from: '*REVIZYON*,' + tok('REVISION', 'REVISIONS', 'MARKUP'), to: 'REVİZYON' },
     ],
-    options: { check: { layers: true, linetypes: true, textStyles: false, dimStyles: false } },
+    // Yazı / ölçü stili tanımı yok: bu kategoriler kendiliğinden denetlenmez (enabled), birleşimde başka standardı susturmaz
+    options: { check: { layers: true, linetypes: true } },
   });
 }
 
@@ -366,18 +396,48 @@ export function findDef(std, kind, name) {
   const u = key(name);
   return list.find((d) => !d.wildcard && key(d.name) === u) || list.find((d) => d.wildcard && wild(name, d.name)) || null;
 }
-/** Önerilen hedef ve aday listesi: çeviri kuralı > Türkçe harf farkı > benzerlik (≥ 0,5) */
-export function candidatesFor(std, kind, name) {
+/** Aday listesinin (açılır liste) en fazla uzunluğu: önerilen + benzerler önce, kalan yer standart adlarıyla dolar */
+export const MAX_CANDIDATES = 60;
+const CAND_CACHE = new Map(); // standart imzası → Map(ad → sonuç); son 8 imza tutulur
+/** Tür için hazırlık (checkStandards çağrısı başına bir kez): katlanmış adlar + önbellek. İmza aynı kaldıkça önbellek çağrılar arasında yaşar. */
+export function candidatePrep(std, kind) {
   const list = (std[CATEGORY[kind]] || []).filter((d) => !d.wildcard);
-  const rule = (std[MAP_KEY[kind]] || []).find((r) => wild(name, r.from));
+  const rules = std[MAP_KEY[kind]] || [];
+  const sig = `${kind}\u0001${list.map((d) => d.name).join('\u0002')}\u0001${rules.map((r) => `${r.from}\u0003${r.to}`).join('\u0002')}`;
+  let memo = CAND_CACHE.get(sig);
+  if (!memo) {
+    memo = new Map();
+    CAND_CACHE.set(sig, memo);
+    if (CAND_CACHE.size > 8) CAND_CACHE.delete(CAND_CACHE.keys().next().value);
+  }
+  return { list, rules, folded: list.map((d) => fold(d.name)), memo };
+}
+/**
+ * Önerilen hedef ve aday listesi: çeviri kuralı > Türkçe harf farkı > benzerlik (≥ 0,5).
+ * "*" ile başlayan adlar (AutoCAD'in gizli sistem katmanları, ör. *ADSK_SYSTEM_LIGHTS) için öneri yapılmaz, yalnız aday listelenir.
+ */
+export function candidatesFor(std, kind, name, prep = candidatePrep(std, kind)) {
+  const hit = prep.memo.get(name);
+  if (hit) return { ...hit, candidates: hit.candidates.slice() };
+  const { list, rules, folded } = prep;
+  const system = String(name).startsWith('*');
+  const rule = system ? null : rules.find((r) => wild(name, r.from));
   const ruleTarget = rule && list.find((d) => key(d.name) === key(rule.to));
-  const scored = list.map((d) => ({ name: d.name, score: similarity(name, d.name) })).filter((x) => x.score >= 0.5).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'tr'));
+  const f = fold(name);
+  const scored = [];
+  for (let i = 0; i < list.length; i++) { const sc = simFolded(f, folded[i], 0.5); if (sc >= 0.5) scored.push({ name: list[i].name, score: sc }); }
+  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'tr'));
   let recommended = null, reason = '';
   if (ruleTarget) { recommended = ruleTarget.name; reason = `çeviri kuralı "${rule.from}"`; }
   else if (rule && !ruleTarget) { recommended = rule.to; reason = `çeviri kuralı "${rule.from}" (hedef standartta tanımsız)`; }
-  else if (scored[0]?.score === 1) { recommended = scored[0].name; reason = 'Türkçe harf / yazım farkı'; }
-  const names = [...new Set([...(recommended ? [recommended] : []), ...scored.map((x) => x.name), ...list.map((d) => d.name)])];
-  return { recommended, reason, candidates: names, best: scored[0] || null };
+  else if (!system && scored[0]?.score === 1) { recommended = scored[0].name; reason = 'Türkçe harf / yazım farkı'; }
+  const names = new Set(recommended ? [recommended] : []);
+  for (const x of scored) { if (names.size >= MAX_CANDIDATES) break; names.add(x.name); }
+  for (const d of list) { if (names.size >= MAX_CANDIDATES) break; names.add(d.name); }
+  const res = { recommended, reason, candidates: [...names], best: scored[0] || null };
+  if (prep.memo.size > 20000) prep.memo.clear();
+  prep.memo.set(name, res);
+  return { ...res, candidates: res.candidates.slice() };
 }
 
 const diff = (prop, label, actual, expected, text = (v) => String(v ?? '—')) => ({ prop, label, actual, expected, actualText: text(actual), expectedText: text(expected) });
@@ -395,7 +455,9 @@ function layerDiffs(L, d) {
   if (d.color && !sameColor(L.color, d.color.hex)) out.push({ ...diff('color', 'Renk', hexNorm(L.color), d.color.hex), actualText: layerColorText(L.color), expectedText: colorText(d.color) });
   if (d.linetype && ltNorm(L.lt) !== d.linetype) out.push(diff('linetype', 'Çizgi tipi', ltNorm(L.lt), d.linetype));
   if (d.lineweight !== undefined && (L.lw ?? null) !== d.lineweight) out.push(diff('lineweight', 'Çizgi kalınlığı', L.lw ?? null, d.lineweight, lwText));
-  if (d.transparency !== undefined && (L.transparency || 0) !== d.transparency) out.push(diff('transparency', 'Saydamlık', L.transparency || 0, d.transparency, (v) => `%${v}`));
+  // Saydamlık DWG/DXF'ten okunmaz ve DXF'e yazılmaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
+  // Değer yalnız Katman diyaloğu, .vcad ya da standart düzeltmesiyle atanır (o zaman sayıdır ve denetlenir).
+  if (d.transparency !== undefined && typeof L.transparency === 'number' && L.transparency !== d.transparency) out.push(diff('transparency', 'Saydamlık', L.transparency || 0, d.transparency, (v) => `%${v}`));
   return out;
 }
 function ltDiffs(def, d) {
@@ -443,6 +505,7 @@ export function checkStandards(doc, std, opts = {}) {
   const use = scanUsage(doc);
   const problems = [];
   const stats = {};
+  const preps = {};
   const push = (p) => { p.key = problemKey(p.kind, p.code, p.name); p.ignored = ignored.has(p.key); p.text = problemText(p); problems.push(p); };
   const checkName = (kind, name, count, propsFn) => {
     const def = findDef(std, kind, name);
@@ -450,7 +513,7 @@ export function checkStandards(doc, std, opts = {}) {
     st.checked++;
     if (!def) {
       if (ALWAYS[kind]?.has(key(name))) { st.ok++; return; }
-      const c = candidatesFor(std, kind, name);
+      const c = candidatesFor(std, kind, name, preps[kind] || (preps[kind] = candidatePrep(std, kind)));
       push({ kind, code: 'name', name, count, diffs: [], recommended: c.recommended, reason: c.reason, candidates: c.candidates });
       return;
     }

@@ -41,11 +41,14 @@ Komutlar "Araçlar ▾" menüsünde de bulunur.
 3. **Yerleşik VoltCAD elektrik standardı.** Uygulamanın kendi oluşturduğu katmanları kapsar:
    - Sembol katmanları (`symbols.js` → `SYMBOL_LAYERS`): `E-PRIZ`, `E-AYDINLATMA`, `E-PANO`, `E-ZAYIF-AKIM`, `E-TEK-HAT`, `E-TOPRAKLAMA`.
    - Diğer uygulama katmanları: `E-LINYE`, `E-HESAP`, `E-KABLO-ETIKET`, `E-METRAJ`, `E-CETVEL`, `E-KOLON`, `E-AYD-HESAP`, `PAFTA-CERCEVE`, `REVİZYON`, `ALTLIK`.
-   - Renkler kodda kullanılan renklerdir, çizgi tipi `CONTINUOUS`'tur. Yaygın adlar için çeviri kuralları vardır: `*PRIZ*` → `E-PRIZ`, `*TOPRAK*` → `E-TOPRAKLAMA` …
-   - Yerleşik standart yalnız katmanları ve çizgi tiplerini denetler. Yazı ve ölçü stillerini denetlemez.
+   - Renkler kodda kullanılan renklerdir, çizgi tipi `CONTINUOUS`'tur. Yaygın adlar için çeviri kuralları vardır: `PRIZ` → `E-PRIZ`, `*TOPRAKLAMA*` / `GROUND` → `E-TOPRAKLAMA` …
+     - Kısa ya da genel sözcükler (`LIGHT`, `GROUND`, `EARTH`, `DATA`, `PANO`, `PRIZ` …) yalnız **ayrı sözcük** olarak eşleşir: adın tamamı ya da harf/rakam dışı bir karakterle ayrılmış parçası (WCMATCH `.`): `E-LIGHT`, `LIGHTING_1`, `EL-GROUND` eşleşir; `SKYLIGHT`, `BACKGROUND`, `EARTHWORK`, `METADATA`, `PANORAMA` eşleşmez.
+     - Yalnız elektrikte geçen uzun Türkçe sözcükler (`AYDINLATMA`, `TOPRAKLAMA`, `ZAYIF`, `LINYE`, `REVIZYON`) ad içinde her yerde eşleşir.
+   - Yerleşik standart yazı ve ölçü stili tanımlamaz, bu yüzden onları kendi başına denetlemez. Başka bir standart yazı / ölçü stili tanımlıyorsa, yerleşik standart açıkken de o stiller denetlenir.
 4. **Bu çizimden standart oluştur:** Geçerli çizimin tanımları standart olarak bağlanır ve `.vcstd` olarak dışa aktarılabilir. AutoCAD'de çizimi `.dws` olarak kaydetmenin karşılığıdır.
 
 Birden çok standart bağlanabilir. Aynı adlı tanımda listede **üstteki** geçerlidir (↑ ↓ ile sıralanır). Çeviri kuralları sırayla birleştirilir.
+Bir kategorinin (katman, çizgi tipi, yazı stili, ölçü stili) denetlenip denetlenmeyeceğine, o kategoride söz sahibi olan listedeki ilk standart karar verir. Söz sahibi standart, `options.check` ile kategoriyi açıkça açan/kapatan ya da o kategoride tanımı olan standarttır. Tanımı olup seçenek vermeyen standart kategoriyi açar.
 
 Bağlantılar, yerleşik/canlı ayarları ve yok sayılan sorunlar proje verisinde saklanır (`.vcad` ve tarayıcı, `extData('standards')`). Yok sayılanlar çizim adına göre tutulur.
 
@@ -72,7 +75,7 @@ Bağlantılar, yerleşik/canlı ayarları ve yok sayılan sorunlar proje verisin
 | `color` | 62 / 420 | ACI numarası (1–255) ya da `#rrggbb` gerçek renk |
 | `linetype` | 6 | Çizgi tipi adı |
 | `lineweight` | 370 | mm cinsinden (`0.25`). `"default"` varsayılan kalınlıktır. 2,11'den büyük değer yüzde-mm sayılır (`25` = 0,25 mm). Yalnız standart kalınlıklar kabul edilir. |
-| `transparency` | 440 | % (0–90) |
+| `transparency` | 440 | % (0–90). Yalnız katmanda değeri bilinen saydamlık denetlenir (bkz. Sınırlamalar). |
 
 Verilmeyen özellik denetlenmez.
 
@@ -103,6 +106,9 @@ Verilmeyen özellik denetlenmez.
   1. Çeviri kuralı.
   2. Yalnız Türkçe harf ya da büyük/küçük harf farkı (ör. `REVIZYON` → `REVİZYON`).
   3. Benzerlik. Levenshtein ile `1 − d / max(uzunluk)` ≥ 0,5 olan adaylar sıralanır.
+  - Adı `*` ile başlayan katmanlar (AutoCAD'in gizli sistem katmanları, ör. `*ADSK_SYSTEM_LIGHTS`) için öneri (★) yapılmaz; hedef elle seçilir.
+  - Hız: uzunluk oranı 0,5'in altındaki çiftler hesaplanmaz, Levenshtein eşik aşılınca erken durur. Sonuçlar standardın ad ve kural imzasına göre önbelleğe alınır; Düzelt / Yok say sonrası yeniden denetim ve canlı bildirim önbellekten yararlanır.
+  - Açılır listede en çok 60 aday gösterilir: önce öneri, sonra benzerler, kalan yer standart adlarıyla dolar.
   - "Tümünü düzelt" yalnız ilk iki türü (★) ve özellik sorunlarını uygular. Benzerlik adayları elle seçilir.
 
 ## Düzeltme
@@ -119,6 +125,7 @@ Verilmeyen özellik denetlenmez.
   - VoltCAD ölçülerinin özellik düzeltmesi (yazı yüksekliği, ok, hane) dosyaya yansır.
   - Ad ve tablo düzeltmeleri `.vcad` içinde ölçünün `styleName` alanında kalır, DXF'e geçmez.
   - `.vcad` açılınca DIMSTYLE tablosu boştur; yalnız ölçülerin stil adları denetlenir.
+- Katman saydamlığı DWG/DXF'ten okunmaz ve DXF 2004 yazıcısı onu yazmaz. Bu yüzden DWG/DXF'ten gelen katmanların saydamlığı "bilinmiyor" sayılır ve denetlenmez. Saydamlık yalnız Katman diyaloğunda ayarlanmış, `.vcad`'den gelmiş ya da standart düzeltmesiyle atanmış katmanlarda denetlenir. Düzeltilen saydamlık `.vcad`'de kalır, DXF'e geçmez.
 - Katmanların çizdirme (plot), dondurma ve açık/kapalı durumları ile çizdirme stilleri denetlenmez. Çok satırlı ölçü stili ayarları (birim biçimi, ok bloğu vb.) de denetlenmez.
 - Canlı bildirim yalnız model alanındaki değişikliklerde çalışır. Katman diyaloğundaki renk değişikliği bir çizim değişikliği olayı üretmediği için bir sonraki değişiklikte fark edilir.
 - Standart bağlantısı AutoCAD'deki gibi DWG/DXF dosyasının içine yazılmaz. Proje verisinde saklanır.

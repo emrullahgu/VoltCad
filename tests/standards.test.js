@@ -283,6 +283,84 @@ test('scanUsage: paftadaki nesneler sayılır, pafta nesnesi düzeltilir ve geri
   assert.ok(doc.layers.has('ESKI') && !doc.layers.has('YENI'));
 });
 
+// ---- inceleme düzeltmeleri (regresyon) ----
+test('birleşim: yerleşik standart açıkken kullanıcı standardının yazı / ölçü stili denetimi susmaz', () => {
+  const doc = new CadDocument();
+  doc.textStyles.set('ROMANS', { name: 'ROMANS', font: 'romans.shx', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 });
+  doc.addEntities('x', [text('0', 'ROMANS')]);
+  setDimStyleTable(doc, [{ name: 'ESKI', DIMTXT: 2 }]);
+  const user = parseStandard({ name: 'Firma', textStyles: [{ name: 'Standard', font: 'txt' }], dimStyles: [{ name: 'ISO-25', DIMTXT: 2.5 }] });
+  const kinds = (r) => r.problems.map((p) => `${p.kind}:${p.name}`).sort();
+  assert.deepEqual(kinds(checkStandards(doc, user)), ['dimstyle:ESKI', 'textstyle:ROMANS']);
+  // her iki sırada da (yerleşik sonda = varsayılan; yerleşik başta) yazı ve ölçü stilleri denetlenir
+  for (const list of [[user, builtinStandard()], [builtinStandard(), user]]) {
+    const m = mergeStandards(list);
+    assert.equal(m.options.check.textStyles, true);
+    assert.equal(m.options.check.dimStyles, true);
+    const r = checkStandards(doc, m);
+    assert.ok(r.stats.textstyle && r.stats.dimstyle);
+    assert.deepEqual(kinds(r).filter((k) => !k.startsWith('layer')), ['dimstyle:ESKI', 'textstyle:ROMANS']);
+  }
+  // açıkça kapatan standart önce gelirse kapalı kalır; tanımsız standart kendi başına denetlemez
+  const off = parseStandard({ name: 'Kapalı', options: { check: { textStyles: false } } });
+  assert.equal(mergeStandards([off, user]).options.check.textStyles, false);
+  assert.equal(checkStandards(doc, builtinStandard()).stats.textstyle, undefined);
+});
+
+test('yerleşik çeviri kuralları yalnız ayrı sözcükle eşleşir; "*" sistem katmanlarına öneri yapılmaz', () => {
+  const std = builtinStandard();
+  const rec = (n) => candidatesFor(std, 'layer', n).recommended;
+  for (const n of ['BACKGROUND', 'EARTHWORK', 'SKYLIGHT', 'DAYLIGHT', 'HIGHLIGHT', 'METADATA', 'PANORAMA', 'PRIZMA', 'TEKNIK-HATCH', '*ADSK_SYSTEM_LIGHTS']) assert.equal(rec(n), null, n);
+  assert.equal(rec('E-LIGHT'), 'E-AYDINLATMA');
+  assert.equal(rec('LIGHTING_1'), 'E-AYDINLATMA');
+  assert.equal(rec('Aydınlatma armatürleri'), 'E-AYDINLATMA');
+  assert.equal(rec('Prizler'), 'E-PRIZ');
+  assert.equal(rec('EL-GROUND'), 'E-TOPRAKLAMA');
+  assert.equal(rec('DATA'), 'E-ZAYIF-AKIM');
+  assert.equal(rec('Tek hat şeması'), 'E-TEK-HAT');
+  assert.equal(rec('PANO-1'), 'E-PANO');
+  // "Tümünü düzelt" BACKGROUND katmanını elektrik katmanına birleştirmez
+  const doc = new CadDocument();
+  doc.addLayer('BACKGROUND', '#808080');
+  doc.addLayer('E-TOPRAKLAMA', '#00ff00');
+  const r = checkStandards(doc, std);
+  const p = r.problems.find((x) => x.name === 'BACKGROUND');
+  assert.equal(p.recommended, null);
+  assert.equal(fixProblems(doc, std, [{ problem: p }]).fixed.length, 0);
+});
+
+test('aday önerisi: büyük standartta hızlı, sonuç önbellekli, açılır liste sınırlı', () => {
+  const doc = new CadDocument();
+  for (let i = 0; i < 300; i++) doc.addLayer(`MIMARI-DUVAR-KAT-${i}`, '#ffffff');
+  const std = parseStandard({ name: 'Büyük', layers: Array.from({ length: 300 }, (_, i) => ({ name: `A-WALL-FULL-${i}` })) });
+  const t0 = performance.now();
+  const r1 = checkStandards(doc, std);
+  const t1 = performance.now();
+  const r2 = checkStandards(doc, { ...std }); // yeni nesne, aynı içerik (activeStandard her çağrıda birleşim kurar)
+  const t2 = performance.now();
+  assert.equal(r1.problems.length, 300);
+  assert.ok(r1.problems.every((p) => p.candidates.length <= 60));
+  assert.deepEqual(r2.problems.map((p) => p.candidates), r1.problems.map((p) => p.candidates));
+  assert.ok(t2 - t1 < Math.max(50, (t1 - t0) / 2), `önbellekli ikinci denetim yavaş: ${t2 - t1} ms (ilk ${t1 - t0} ms)`);
+  // erken çıkışlı benzerlik, tam hesapla aynı sonucu verir
+  const s = parseStandard({ name: 'S', layers: [{ name: 'E-PRIZ' }, { name: 'E-PRİZLER' }, { name: 'X' }] });
+  assert.deepEqual(candidatesFor(s, 'layer', 'E-PRIZ1').best, { name: 'E-PRIZ', score: similarity('E-PRIZ1', 'E-PRIZ') });
+});
+
+test('katman saydamlığı: DWG/DXF\'ten bilinmeyen değer denetlenmez, atanmış değer denetlenir', () => {
+  const std = parseStandard({ name: 'S', layers: [{ name: 'E-PRIZ', color: 30, transparency: 50 }] });
+  const doc = new CadDocument();
+  doc.addLayer('E-PRIZ', ACI[30]); // DWG/DXF yüklemesi gibi: transparency alanı yok
+  assert.deepEqual(checkStandards(doc, std).problems, []);
+  doc.layers.get('E-PRIZ').transparency = 0; // Katman diyaloğunda açıkça %0
+  const r = checkStandards(doc, std);
+  assert.equal(r.problems.length, 1);
+  assert.equal(r.problems[0].diffs[0].prop, 'transparency');
+  commitFix(doc, fixProblems(doc, std, [{ problem: r.problems[0] }]));
+  assert.equal(doc.layers.get('E-PRIZ').transparency, 50);
+  assert.deepEqual(checkStandards(doc, std).problems, []);
+});
+
 // ---- .dws karşılığı: gerçek DXF/DWG şablonundan standart (libredwg) ----
 // yol: fileURLToPath (klasör adında Türkçe karakter olunca URL.pathname yüzde kodlu kalır ve WASM bulunamaz)
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
