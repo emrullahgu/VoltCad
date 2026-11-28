@@ -5,7 +5,7 @@ import { registry as EXT } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
-import { robustExtents, removeFromOrder } from './perf.js';
+import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
 
 let nextId = 1;
 
@@ -299,7 +299,7 @@ export class CadDocument {
   }
 
   _applyChanges(changes, side) {
-    let plain = 0; // bu konuma kadarki silmeler tek tek yapılır
+    let plain = 0, plainIns = 0; // bu konumlara kadarki silmeler / eklemeler tek tek yapılır
     for (let k = 0; k < changes.length; k++) {
       const c = changes[k];
       const data = c[side];
@@ -307,13 +307,15 @@ export class CadDocument {
         if (k >= plain) {
           // ardışık çok sayıda silme (SİL, geri al): order tek geçişte güncellenir, sonuç aynı (perf.js)
           let r = k + 1; while (r < changes.length && changes[r][side] == null) r++;
-          if (r - k >= 64 && this._removeRun(changes.slice(k, r), side)) { k = r - 1; continue; }
+          if (r - k >= 64 && this._removeRun(changes.slice(k, r))) { k = r - 1; continue; }
           plain = r;
         }
+        // silinen öğenin sıradaki konumu her iki yönde kaydedilir: geri alınan SİL nesneleri
+        // çizim sırasındaki eski yerlerine döner (önceden sona ekleniyor, üstteki nesneleri örtüyordu)
         const idx = this.order.indexOf(c.id);
-        if (side === 'before') c.index = idx;
+        c.index = idx;
         const old = this.items.get(c.id);
-        if (old) this.grid.remove(old);
+        if (old) this.grid?.remove(old);
         this.items.delete(c.id);
         if (idx >= 0) this.order.splice(idx, 1);
       } else if (this.items.has(c.id)) {
@@ -322,22 +324,36 @@ export class CadDocument {
         this._ensureLayer(it.e.layer);
         this._build(it);
       } else {
+        if (k >= plainIns) {
+          // ardışık çok sayıda ekleme (geri alınan SİL): kayıtlı konumlara tek geçişte (perf.js placeInserted)
+          let r = k; const seen = new Set();
+          while (r < changes.length) { const x = changes[r]; if (x[side] == null || this.items.has(x.id) || seen.has(x.id)) break; seen.add(x.id); r++; }
+          if (r - k >= 64) { this._insertRun(changes, k, r, side); k = r - 1; continue; }
+          plainIns = r;
+        }
         this._insert(clone(data), c.id, c.index ?? -1);
       }
     }
   }
 
-  _removeRun(run, side) {
+  _removeRun(run) {
     const idx = removeFromOrder(this.order, run.map((c) => c.id));
     if (!idx) return false;
     for (let i = 0; i < run.length; i++) {
       const c = run[i];
-      if (side === 'before') c.index = idx[i];
+      c.index = idx[i];
       const old = this.items.get(c.id);
-      if (old) this.grid.remove(old);
+      if (old) this.grid?.remove(old);
       this.items.delete(c.id);
     }
     return true;
+  }
+
+  /** changes[k..r) yeni öğeler: önce sona eklenir, sonra tek tek splice ile aynı konumlara taşınır */
+  _insertRun(changes, k, r, side) {
+    const base = this.order.length, idxs = new Array(r - k);
+    for (let i = k; i < r; i++) { const c = changes[i]; idxs[i - k] = c.index ?? -1; this._insert(clone(c[side]), c.id, -1); }
+    placeInserted(this.order, base, idxs);
   }
 
   undo() {

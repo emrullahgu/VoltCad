@@ -1,7 +1,7 @@
 // Büyük dosya performansı: hızlı yolların özgün davranışla birebir aynı sonuç verdiğinin sınanması
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { selectK, robustExtents, extentsReference, removeFromOrder, orderedCandidates } from '../src/perf.js';
+import { selectK, robustExtents, extentsReference, removeFromOrder, orderedCandidates, placeInserted } from '../src/perf.js';
 import { CadDocument } from '../src/document.js';
 import { textWidth } from '../src/geometry.js';
 
@@ -147,14 +147,59 @@ test('toplu silme: SİL / geri al / yinele sıra ve ızgara tutarlı (tek tek y�
   assert.ok(ids.every((id) => !doc.items.has(id) && !doc.query(-1, -1, 200, 200).has(id)));
   doc.redo();
   assert.deepStrictEqual(doc.order, withNew, 'yinele aynı konumlara ekler');
-  // SİL: geri alınınca öğeler (özgün davranış) sona eklenir; içerik ve ızgara tutarlı
+  // SİL: geri alınınca öğeler çizim sırasındaki ESKİ yerlerine döner (önceden sona ekleniyordu); ızgara tutarlı
   const del = doc.order.filter((_, i) => i % 5 === 1);
   doc.deleteIds('sil', del);
   assert.strictEqual(doc.order.length, withNew.length - del.length);
   assert.ok(del.every((id) => !doc.items.has(id)));
+  const afterDel = doc.order.slice();
   doc.undo();
-  assert.deepStrictEqual([...doc.order].sort((a, b) => a - b), [...withNew].sort((a, b) => a - b));
+  assert.deepStrictEqual(doc.order, withNew, 'geri al çizim sırasını aynen geri yükler (toplu yol)');
   for (const id of del) { const b = doc.items.get(id).bbox; assert.ok(doc.query(b[0], b[1], b[2], b[3]).has(id)); }
+  doc.redo();
+  assert.deepStrictEqual(doc.order, afterDel);
+  doc.undo();
+  assert.deepStrictEqual(doc.order, withNew);
+  // az sayıda silme (tek tek yol, < 64) de eski yerine döner
+  const few = [withNew[3], withNew[10], withNew[2]];
+  doc.deleteIds('sil3', few);
+  doc.undo();
+  assert.deepStrictEqual(doc.order, withNew, 'tek tek yol');
+});
+
+test('geri al: silme + ekleme içeren tek adım (PATLAT/BİRLEŞTİR benzeri) sırayı aynen geri yükler', () => {
+  for (const m of [3, 100]) {
+    const doc = gridDoc(2000, 9);
+    const before = doc.order.slice();
+    const gone = before.filter((_, i) => i % 17 === 5).slice(0, m);
+    const changes = gone.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null }));
+    const added = doc.addEntities('geçici', [line(1, 1), line(2, 2)]); doc.undo(); // yalnız yeni kimlik almak için
+    changes.push({ id: added[0], before: null, after: line(5, 5) }, { id: added[1], before: null, after: line(6, 6) });
+    doc.commit('patlat', changes);
+    const after = doc.order.slice();
+    assert.deepStrictEqual(after, [...before.filter((id) => !gone.includes(id)), added[0], added[1]]);
+    doc.undo();
+    assert.deepStrictEqual(doc.order, before, `m=${m}`);
+    doc.redo();
+    assert.deepStrictEqual(doc.order, after, `m=${m} yinele`);
+  }
+});
+
+test('placeInserted: tek tek splice ile aynı sonuç (sona ekleme, sınır dışı ve -1 konumlar dahil)', () => {
+  const r = rng(21);
+  for (let trial = 0; trial < 400; trial++) {
+    const N = Math.floor(r() * 60), m = 1 + Math.floor(r() * 40);
+    const ref = Array.from({ length: N }, (_, i) => i), got = ref.slice(), idxs = [];
+    for (let k = 0; k < m; k++) {
+      const len = N + k, c = r();
+      const x = c < 0.1 ? -1 : c < 0.15 ? len + 5 : Math.floor(r() * (len + 1));
+      idxs.push(x);
+      if (x < 0 || x > ref.length) ref.push(1000 + k); else ref.splice(x, 0, 1000 + k);
+      got.push(1000 + k);
+    }
+    placeInserted(got, N, idxs);
+    assert.deepStrictEqual(got, ref, `deneme ${trial}`);
+  }
 });
 
 test('toplu silme ölçeklenir: 90 bin öğeden 30 bin silme + geri al < 2 sn (eski yöntem O(m·N))', () => {
@@ -194,4 +239,17 @@ test('yazı genişliği önbelleği: aynı dize aynı genişlik (Node yedek öl�
   assert.ok(Math.abs(w - 1.8 * (10 / 0.716)) < 1e-9, String(w));
   assert.strictEqual(textWidth('ABC', 10), w);
   assert.ok(Math.abs(textWidth('ABC', 20) - 2 * w) < 1e-9);
+});
+
+test('ızgara henüz kurulmamışken (doc.load kancaları) silme ve sorgu çalışır', () => {
+  const doc = new CadDocument();
+  const ids = doc.addEntities('ekle', Array.from({ length: 100 }, (_, i) => line(i * 10, 0)));
+  doc.grid = null; // load() sırasında yükleme kancaları bu durumdadır
+  doc.deleteIds('sil', ids.slice(0, 80)); // toplu yol
+  doc.deleteIds('sil2', ids.slice(80, 82)); // tek tek yol
+  assert.strictEqual(doc.items.size, 18);
+  assert.ok(doc.query(-1, -1, 2000, 100).has(ids[90]), 'query ızgarayı gerektiğinde kurar');
+  doc.undo(); doc.undo();
+  assert.strictEqual(doc.items.size, 100);
+  assert.deepStrictEqual(doc.order, ids, 'geri alınanlar eski yerlerinde');
 });

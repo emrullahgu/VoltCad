@@ -2,6 +2,8 @@
 // - robustExtents: "tümünü göster" için aykırı kutuları dışlayan sınırlar (CadDocument.extents ile aynı sonuç,
 //   ancak sıralama yerine seçim (quickselect) ve tipli diziler: 300 bin kutuda ~10x hızlı)
 // - orderedCandidates: görünüm dikdörtgenindeki varlıklar, ÇİZİM SIRASINDA (uzamsal ızgara + konum dizini)
+// - removeFromOrder / placeInserted: toplu silme ve (geri alınan silmede) kayıtlı konumlara toplu ekleme,
+//   tek tek indexOf+splice ile birebir aynı sonuç
 
 /** Özgün (başvuru) algoritma: CadDocument.extents() gövdesinin aynısı. Sonlu olmayan değerlerde ve testlerde kullanılır. */
 export function extentsReference(boxes) {
@@ -183,4 +185,35 @@ export function removeFromOrder(order, ids) {
   for (let i = 0; i < n; i++) { const id = order[i]; if (!want.has(id)) order[w++] = id; }
   order.length = w;
   return idx;
+}
+
+// ---------- Toplu ekleme: geri alınan SİL'in nesnelerini kayıtlı konumlarına tek geçişte yerleştirme ----------
+/**
+ * order[base..] bölümüne art arda push edilmiş m kimliği, sırayla tek tek
+ * `idx < 0 || idx > order.length ? push : splice(idx, 0, id)` ile eklenseydi duracakları yerlere
+ * YERİNDE taşır (idxs[k]: k. eklemenin istenen konumu). O(m·N) yerine O((N+m) log(N+m)).
+ * Yöntem: son eklenen öğeden geriye doğru, her öğe nihai dizideki boş yuvalar arasında idx. yuvayı
+ * alır (sonraki eklemeler önceki öğelerin göreli sırasını değiştirmez); özgün öğeler kalan yuvaları
+ * kendi sıralarıyla doldurur.
+ */
+export function placeInserted(order, base, idxs) {
+  const m = idxs.length, T = base + m;
+  if (order.length !== T || !m) return;
+  let append = true; // hepsi sona ekleme (yeni çizim, kopya): sıra zaten doğru
+  for (let k = 0; k < m && append; k++) { const x = idxs[k]; append = x < 0 || x >= base + k; }
+  if (append) return;
+  const bit = new Int32Array(T + 1); // Fenwick: boş yuva sayıları
+  for (let i = 1; i <= T; i++) { bit[i]++; const j = i + (i & -i); if (j <= T) bit[j] += bit[i]; }
+  let top = 1; while (top * 2 <= T) top *= 2;
+  const at = new Int32Array(T).fill(-1);
+  for (let k = m - 1; k >= 0; k--) {
+    const len = base + k, x = idxs[k];
+    const e = x < 0 || x > len ? len : Math.trunc(x) || 0; // splice'ın konum yorumu (NaN → 0)
+    let pos = 0, rem = e + 1;
+    for (let step = top; step; step >>= 1) { const nx = pos + step; if (nx <= T && bit[nx] < rem) { pos = nx; rem -= bit[nx]; } }
+    at[pos] = k;
+    for (let i = pos + 1; i <= T; i += i & -i) bit[i]--;
+  }
+  const ins = order.slice(base), orig = order.slice(0, base);
+  for (let s = 0, oi = 0; s < T; s++) order[s] = at[s] >= 0 ? ins[at[s]] : orig[oi++];
 }
