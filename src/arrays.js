@@ -72,6 +72,21 @@ export function isArrayInsert(e) {
   return e?.type === 'INSERT' && (ARRAY_BLOCK_RE.test(e.name || '') || (e.columnCount || 1) > 1 || (e.rowCount || 1) > 1);
 }
 
+/**
+ * Tek blok eklemesi (INSERT; kendisi dizi değil, OCS ters değil) ve açısı dizi açısına eşitse VC_ARRAY bloğuna
+ * sarmadan doğrudan MINSERT'e çevrilebilir: öğe (r,c) = ip + R(ρ)·(c·Δs, r·Δr) + R(ρ)·S·(b − bp) ve ρ = α olduğundan
+ * ilişkisiz kopyalarla aynı geometri. Blok adı, öznitelikler (PANO/DEVRE/GUC) ve dinamik durum korunur; metraj, devre
+ * ve fotometri sayımları MINSERT'i sütun × satır sembol olarak görür (iç içe bloğa girmeden).
+ */
+export function canDirectMinsert(ents, p) {
+  if (!ents || ents.length !== 1) return false;
+  const e = ents[0];
+  if (e?.type !== 'INSERT' || !e.name || e.name.startsWith('*') || ARRAY_BLOCK_RE.test(e.name)) return false;
+  if ((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1) return false;
+  if (e.extrusionDirection && e.extrusionDirection.z < -0.5) return false;
+  return Math.abs(normA((e.rotation || 0) - (p.angle || 0))) < 1e-9;
+}
+
 /** INSERT alanlarından dizi parametreleri */
 export function arrayParamsOf(ins) {
   return { rows: Math.max(1, ins.rowCount || 1), cols: Math.max(1, ins.columnCount || 1), rowSpacing: ins.rowSpacing || 0, colSpacing: ins.columnSpacing || 0, angle: ins.rotation || 0 };
@@ -117,15 +132,16 @@ export function editAssocRect(ins, block, p, blockName = ins.name) {
   const old = ins.rotation || 0;
   after.rowCount = p.rows; after.columnCount = p.cols; after.rowSpacing = p.rowSpacing; after.columnSpacing = p.colSpacing;
   const dA = normA(old - p.angle);
-  if (Math.abs(dA) < 1e-12) { after.rotation = old; return { insert: after, block: null }; }
+  if (Math.abs(dA) < 1e-9) { after.rotation = old; return { insert: after, block: null }; }
   if (!block) return { error: `"${ins.name}" blok tanımı bulunamadı` };
   const xs = ins.xScale ?? 1, ys = ins.yScale ?? 1;
   if (Math.abs(Math.abs(xs) - Math.abs(ys)) > 1e-9 * Math.max(1, Math.abs(xs))) return { error: 'Eşit olmayan X/Y ölçekli dizide açı değiştirilemez (öğe yönü korunamaz)' };
   const sgn = xs * ys < 0 ? -1 : 1;
   const bp = block.basePoint || { x: 0, y: 0 };
   const m = mul(translate(bp.x, bp.y), mul(rotate(sgn * dA), translate(-bp.x, -bp.y)));
+  // nesne sırası korunduğu için dinamik bloğun görünürlük durumları (_vis: nesne sıra numaraları) geçerli kalır
   const nb = { ...block, name: blockName, basePoint: { x: bp.x, y: bp.y, z: bp.z || 0 }, entities: (block.entities || []).map((e) => { const x = clone(e); transformEntity(x, m); return x; }) };
-  delete nb._vis; // görünürlük durumları dizi bloklarında kullanılmaz
+  if (block._vis) nb._vis = clone(block._vis);
   after.rotation = p.angle;
   after.name = blockName;
   return { insert: after, block: nb };
@@ -316,13 +332,22 @@ const defaultId = () => 2e9 + ++_seq;
 /**
  * Dikdörtgen dizi oluşturur (tek geri al adımı).
  *  assoc=false: kaynaklar (0,0) öğesi olarak kalır, diğer öğeler kopya.
- *  assoc=true : kaynaklar silinir, VC_ARRAY_n bloğu + tek INSERT eklenir (geri alındığında blok tanımı da kalkar).
- * Dönüş: {ids (yeni nesneler), insertId?, name?} ya da {error}
+ *  assoc=true : kaynak tek blok eklemesi ve açısı dizi açısına eşitse (canDirectMinsert) o INSERT doğrudan MINSERT olur
+ *               (blok adı/öznitelikler korunur); aksi halde kaynaklar silinir, VC_ARRAY_n bloğu + tek INSERT eklenir
+ *               (geri alındığında blok tanımı da kalkar).
+ * Dönüş: {ids (yeni nesneler), insertId?, name?, direct?} ya da {error}
  */
 export function createRectArray(doc, ids, p, { assoc = false, base = null, layer = null, colorIndex = 256, newId = defaultId } = {}) {
   const src = ids.map((id) => doc.items.get(id)?.e).filter(Boolean);
   if (!src.length) return { error: 'Dizilecek nesne yok' };
   if (p.rows * p.cols * src.length > MAX_ARRAY_ENTITIES) return { error: `Çok büyük dizi: ${p.rows * p.cols} öğe × ${src.length} nesne > ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')}` };
+  if (assoc && canDirectMinsert(src, p)) {
+    const id = ids.find((x) => doc.items.get(x)?.e === src[0]);
+    const after = clone(src[0]);
+    Object.assign(after, { columnCount: p.cols, rowCount: p.rows, columnSpacing: p.colSpacing, rowSpacing: p.rowSpacing });
+    doc.commit(`İlişkili dizi ${p.rows}×${p.cols} (${after.name})`, [{ id, before: clone(src[0]), after }]);
+    return { ids: [id], insertId: id, name: after.name, direct: true };
+  }
   if (!assoc) {
     const ents = rectArrayCopies(src, p);
     const changes = ents.map((e) => ({ id: newId(), before: null, after: e }));
@@ -357,7 +382,9 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
   const it = doc.items.get(id);
   if (!it || !isArrayInsert(it.e)) return { error: 'Seçili nesne ilişkili dizi değil' };
   const ins = it.e, oldName = ins.name, oldBlock = doc.blocks.get(oldName);
-  const nm = Math.abs(normA((ins.rotation || 0) - p.angle)) < 1e-12 ? oldName
+  const nEnt = Math.max(1, oldBlock?.entities?.length || 1);
+  if (p.rows * p.cols * nEnt > MAX_ARRAY_ENTITIES) return { error: `Çok büyük dizi: ${p.rows * p.cols} öğe × ${nEnt} blok nesnesi > ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')}` };
+  const nm = Math.abs(normA((ins.rotation || 0) - p.angle)) < 1e-9 ? oldName
     : ARRAY_BLOCK_RE.test(oldName) && !blockInUse(docs, doc.blocks, oldName, id) ? oldName : nextArrayBlockName(doc.blocks);
   const r = editAssocRect(ins, oldBlock, p, nm);
   if (r.error) return r;
@@ -370,7 +397,8 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
       : { undo: () => { doc.blocks.delete(nm); }, redo: () => { doc.blocks.set(nm, nb); rebuildBlockRefs(doc, [nm]); } };
   }
   doc.commit(`Dizi düzenle ${p.rows}×${p.cols}`, [{ id, before: clone(ins), after: r.insert }], hooks);
-  return { ok: true, name: nm, newBlock: !!r.block && nm !== oldName };
+  // renamed: VC_ARRAY olmayan blok (sembol / içe aktarılmış MINSERT) döndürülmüş VC_ARRAY kopyasıyla değişti
+  return { ok: true, name: nm, newBlock: !!r.block && nm !== oldName, renamed: nm !== oldName && !ARRAY_BLOCK_RE.test(oldName) ? oldName : null };
 }
 
 /**

@@ -348,3 +348,122 @@ print(json.dumps({"errors": [str(x.message) for x in a.errors], "name": ins.dxf.
   b1.forEach((v, i) => near(b2[i], v, 1e-6, 'sınır kutusu'));
   assert.equal(back.prims.length, d.items.get(r.insertId).prims.length);
 });
+
+// ---------------------------------------------------------------- bağımsız gözden geçirme (v2) eklemeleri
+test('ilişkili dizi: tek sembol (açı = dizi açısı) doğrudan MINSERT olur — blok adı, öznitelikler, metraj/devre/fotometri sayımı korunur', async () => {
+  const { ensureSymbolBlock, countBlocks } = await import('../src/symbols.js');
+  const { ensureAttdefs, setAttr, collectCircuits } = await import('../src/electrical.js');
+  const { luminairesFromInserts } = await import('../src/photometry.js');
+  const { canDirectMinsert } = await import('../src/arrays.js');
+  const mk = (rot) => {
+    const d = new CadDocument();
+    ensureSymbolBlock(d, 'VC_ARMATUR_PANEL'); ensureAttdefs(d, 'VC_ARMATUR_PANEL');
+    const e = { type: 'INSERT', layer: 'E-AYDINLATMA', colorIndex: 256, name: 'VC_ARMATUR_PANEL', insertionPoint: { x: 1000, y: 1000, z: 0 }, xScale: 600, yScale: 600, zScale: 600, rotation: rot, columnCount: 1, rowCount: 1 };
+    setAttr(d, e, 'PANO', 'TP1'); setAttr(d, e, 'DEVRE', 'L1'); setAttr(d, e, 'GUC', '40');
+    const [id] = d.addEntities('sembol', [e]);
+    return { d, id };
+  };
+  const p = rectParams({ rows: 3, cols: 4, rowSpacing: 2400, colSpacing: 2000, angle: 30 * D });
+  // doğrudan: sembol açısı = dizi açısı
+  const { d, id } = mk(30 * D);
+  assert.ok(canDirectMinsert([d.items.get(id).e], p));
+  const r = createRectArray(d, [id], p, { assoc: true, newId: nid });
+  assert.equal(r.direct, true); assert.equal(r.insertId, id, 'aynı nesne MINSERT olur');
+  assert.equal(r.name, 'VC_ARMATUR_PANEL');
+  assert.ok(![...d.blocks.keys()].some((k) => /^VC_ARRAY_/.test(k)), 'VC_ARRAY bloğu oluşmaz');
+  const ins = d.items.get(id).e;
+  assert.equal(ins.rowCount, 3); assert.equal(ins.columnCount, 4); assert.equal(ins.attribs.length, 3);
+  assert.deepEqual(countBlocks(d).map((x) => [x.name, x.count]), [['VC_ARMATUR_PANEL', 12]]);
+  const c = [...collectCircuits(d).circuits.values()];
+  assert.equal(c.length, 1); assert.equal(c[0].W, 12 * 40, 'GUC × öğe sayısı');
+  // fotometri: armatür konumları ilişkisiz kopyaların ekleme noktalarıyla aynı
+  const lums = luminairesFromInserts([ins]).map((l) => [l.x.toFixed(6), l.y.toFixed(6)]).sort().join(';');
+  const exp = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const o = rectOffset(p, i, j); exp.push([(1000 + o[0]).toFixed(6), (1000 + o[1]).toFixed(6)]); }
+  assert.equal(lums, exp.sort().join(';'));
+  // geometri ilişkisiz diziyle aynı (öznitelik yazıları hariç: MINSERT özniteliği bir kez çizilir)
+  const u = mk(30 * D);
+  createRectArray(u.d, [u.id], p, { assoc: false, newId: nid });
+  const noTxt = (ps) => sig(ps.filter((x) => x.t !== 'text'));
+  assert.deepEqual(noTxt(d.items.get(id).prims), noTxt([...u.d.items.values()].flatMap((it) => it.prims)));
+  d.undo();
+  assert.equal(d.items.get(id).e.columnCount, 1, 'geri al: tek sembol');
+  // açı farklı: VC_ARRAY bloğuna sarılır (sembol iç içe)
+  const w = mk(90 * D);
+  assert.ok(!canDirectMinsert([w.d.items.get(w.id).e], p));
+  const rw = createRectArray(w.d, [w.id], p, { assoc: true, newId: nid });
+  assert.ok(!rw.direct); assert.equal(rw.name, 'VC_ARRAY_1'); assert.ok(!w.d.items.has(w.id));
+});
+
+test('DXF 2004: öznitelikli doğrudan sembol MINSERT → ezdxf 0 hata, 70/71/44/45 + ATTRIB; LibreDWG geri okuma', { skip: !hasEzdxf && 'ezdxf yok' }, async () => {
+  const { ensureSymbolBlock } = await import('../src/symbols.js');
+  const { ensureAttdefs, setAttr, getAttr } = await import('../src/electrical.js');
+  const d = new CadDocument();
+  ensureSymbolBlock(d, 'VC_PRIZ_TOPRAKLI'); ensureAttdefs(d, 'VC_PRIZ_TOPRAKLI');
+  const e = { type: 'INSERT', layer: 'E-PRIZ', colorIndex: 256, name: 'VC_PRIZ_TOPRAKLI', insertionPoint: { x: 50, y: 20, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 };
+  setAttr(d, e, 'PANO', 'TP2'); setAttr(d, e, 'DEVRE', 'P3'); setAttr(d, e, 'GUC', '300');
+  const [id] = d.addEntities('priz', [e]);
+  const r = createRectArray(d, [id], rectParams({ rows: 2, cols: 5, rowSpacing: 4, colSpacing: 3 }), { assoc: true, newId: nid });
+  assert.ok(r.direct);
+  const txt = writeDxf2004(d);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-arrays-')), 'minsert.dxf');
+  fs.writeFileSync(file, txt, 'latin1');
+  const py = `import sys,json
+from ezdxf import recover
+doc, a = recover.readfile(sys.argv[1])
+i = doc.modelspace().query("INSERT")[0]
+print(json.dumps({"errors": [str(x.message) for x in a.errors], "name": i.dxf.name, "rows": i.dxf.row_count, "cols": i.dxf.column_count, "rs": i.dxf.row_spacing, "cs": i.dxf.column_spacing,
+  "att": sorted(x.dxf.tag + "=" + x.dxf.text for x in i.attribs), "n": len(list(i.multi_insert()))}))`;
+  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  assert.deepEqual(a.errors, []);
+  assert.equal(a.name, 'VC_PRIZ_TOPRAKLI'); assert.equal(a.rows, 2); assert.equal(a.cols, 5); near(a.rs, 4); near(a.cs, 3); assert.equal(a.n, 10);
+  assert.deepEqual(a.att, ['DEVRE=P3', 'GUC=300', 'PANO=TP2']);
+  const buf = Buffer.from(txt, 'latin1');
+  const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
+  assert.ok(ptr, 'LibreDWG okuyamadı');
+  const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
+  const li = db.entities.find((x) => x.type === 'INSERT' && x.name === 'VC_PRIZ_TOPRAKLI');
+  assert.equal(li.columnCount, 5); assert.equal(li.rowCount, 2); near(li.columnSpacing, 3); near(li.rowSpacing, 4);
+  assert.equal(getAttr(li, 'DEVRE'), 'P3');
+});
+
+test('3B görünüm (collect3D): ilişkili dizi (MINSERT) tüm öğeleri, kalınlıkla birlikte, ilişkisiz diziyle aynı üretir', async () => {
+  const { collect3D } = await import('../src/view3d.js');
+  const src = [line(0, 0, 4, 0, { thickness: 3 }), rectPl(0, 1, 2, 2)];
+  const p = rectParams({ rows: 2, cols: 3, rowSpacing: 6, colSpacing: 8, angle: 20 * D });
+  const d1 = new CadDocument(); createRectArray(d1, d1.addEntities('k', src), p, { newId: nid });
+  const d2 = new CadDocument(); const r = createRectArray(d2, d2.addEntities('k', src), p, { assoc: true, newId: nid });
+  assert.ok(d2.items.get(r.insertId).e.rowCount === 2);
+  const col = () => '#ffffff';
+  const a = collect3D(d1, col), b = collect3D(d2, col);
+  assert.equal(b.stats.faces, a.stats.faces, 'kalınlık yüzleri her öğede');
+  assert.equal(b.stats.segs, a.stats.segs);
+  const bb = (g) => { const v = [Infinity, Infinity, -Infinity, -Infinity]; for (const arr of [...g.lines.values(), ...g.faces.values()]) for (let i = 0; i < arr.length; i += 3) { v[0] = Math.min(v[0], arr[i]); v[1] = Math.min(v[1], arr[i + 1]); v[2] = Math.max(v[2], arr[i]); v[3] = Math.max(v[3], arr[i + 1]); } return v; };
+  bb(b).forEach((v, i) => near(v, bb(a)[i], 1e-6, '3B sınır kutusu'));
+});
+
+test('ARRAYEDIT: açı değişmediyse (1e-9 rad içinde) blok kopyalanmaz; çok büyük düzenleme blok nesne sayısıyla reddedilir', () => {
+  const d = new CadDocument();
+  d.blocks.set('MOTOR', { name: 'MOTOR', basePoint: { x: 0, y: 0, z: 0 }, entities: Array.from({ length: 50 }, (_, i) => line(i, 0, i, 1)) });
+  const rot = 0.123456789;
+  const [id] = d.addEntities('minsert', [{ type: 'INSERT', layer: '0', colorIndex: 256, name: 'MOTOR', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: rot, columnCount: 2, rowCount: 2, columnSpacing: 100, rowSpacing: 50 }]);
+  const e = editRectArray(d, id, rectParams({ rows: 3, cols: 2, rowSpacing: 50, colSpacing: 100, angle: rot + 4e-10 }));
+  assert.ok(e.ok); assert.equal(e.name, 'MOTOR'); assert.equal(e.newBlock, false);
+  assert.equal(d.items.get(id).e.rotation, rot, 'açı tam korunur');
+  const big = editRectArray(d, id, rectParams({ rows: 50, cols: 50, rowSpacing: 50, colSpacing: 100, angle: rot }));
+  assert.ok(big.error, '50×50 öğe × 50 blok nesnesi > sınır');
+  assert.equal(d.items.get(id).e.rowCount, 3);
+});
+
+test('ARRAYEDIT: dinamik (görünürlük durumlu) blok dizisinde açı değişince durum süzmesi korunur', async () => {
+  const { ensureDynamicSymbol } = await import('../src/symbols.js');
+  const d = new CadDocument();
+  const blk = ensureDynamicSymbol(d, 'VC_DIN_PRIZ');
+  const [id] = d.addEntities('priz', [{ type: 'INSERT', layer: 'E-PRIZ', colorIndex: 256, name: 'VC_DIN_PRIZ', _state: 'Çift', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 3, rowCount: 1, columnSpacing: 2, rowSpacing: 0 }]);
+  const n0 = d.items.get(id).prims.length;
+  const nState = blk._vis.states.find((s) => s.name === 'Çift').idx.length;
+  assert.ok(nState < blk.entities.length);
+  const e = editRectArray(d, id, rectParams({ rows: 1, cols: 3, colSpacing: 2, angle: 90 * D }));
+  assert.ok(e.ok && e.newBlock); assert.equal(e.renamed, 'VC_DIN_PRIZ');
+  assert.ok(d.blocks.get(e.name)._vis, 'görünürlük durumları kopyalanır');
+  assert.equal(d.items.get(id).prims.length, n0, 'yalnız etkin durumun nesneleri çizilir');
+});
