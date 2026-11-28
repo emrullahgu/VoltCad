@@ -444,9 +444,11 @@ export function export3D(doc, format, opts = {}) {
     case 'stl': files = [{ name: `${name}.stl`, data: toStlBinary(built.meshes, { header: `VoltCAD STL ${U.label} Z-yukari` }), mime: F.mime }]; break;
     case 'stla': files = [{ name: `${name}.stl`, data: toStlAscii(built.meshes, { name }), mime: F.mime }]; break;
     case 'obj': {
-      const r = toObj(built.meshes, { mtlFile: `${name}.mtl`, comment: `birim: ${U.label}, yukari ekseni: ${yUp ? 'Y' : 'Z'}` });
-      files = [{ name: `${name}.obj`, data: r.obj, mime: F.mime }];
-      if (opts.mtl !== false) files.push({ name: `${name}.mtl`, data: r.mtl, mime: 'model/mtl' });
+      // mtllib satırı boşluk içeremez: .obj/.mtl dosya adları da aynı temizlenmiş adla yazılır ki başvuru tutsun
+      const base = objName(name);
+      const r = toObj(built.meshes, { mtlFile: `${base}.mtl`, comment: `birim: ${U.label}, yukari ekseni: ${yUp ? 'Y' : 'Z'}` });
+      files = [{ name: `${base}.obj`, data: r.obj, mime: F.mime }];
+      if (opts.mtl !== false) files.push({ name: `${base}.mtl`, data: r.mtl, mime: 'model/mtl' });
       break;
     }
     case '3mf': files = [{ name: `${name}.3mf`, data: to3mf(built.meshes, { unit: U.mf, title: name, date: opts.date || null }), mime: F.mime }]; break;

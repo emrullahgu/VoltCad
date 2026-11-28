@@ -154,6 +154,18 @@ test('3B dışa aktarma: OBJ + MTL — köşe/yüz/çizgi sayıları, katman nes
   assert.equal(export3D(doc, 'obj', { mtl: false }).files.length, 1);
 });
 
+test('3B dışa aktarma: OBJ — boşluklu çizim adında mtllib kaydedilen MTL dosyasını gösterir', () => {
+  const d = new CadDocument();
+  d.units = 4;
+  d.addEntities('t', [{ type: '3DFACE', layer: 'A', corner1: { x: 0, y: 0, z: 0 }, corner2: { x: 1, y: 0, z: 0 }, corner3: { x: 1, y: 1, z: 0 } }]);
+  const r = export3D(d, 'obj', { name: 'Kat Planı' });
+  assert.equal(r.files.length, 2);
+  const lib = r.files[0].data.split('\n').find((l) => l.startsWith('mtllib '));
+  assert.equal(lib, 'mtllib ' + r.files[1].name);
+  assert.equal(r.files[1].name, 'Kat_Planı.mtl');
+  assert.equal(r.files[0].name, 'Kat_Planı.obj');
+});
+
 test('3B dışa aktarma: 3MF — ZIP içeriği, model XML, üçgen ve malzeme sayıları', () => {
   const { doc } = sample();
   const r = export3D(doc, '3mf', { name: 'baskı', date: '2026-11-28' });
