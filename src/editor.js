@@ -1943,6 +1943,7 @@ const TOOLS = {
         else if (v === 'B') {
           const pid = t.id;
           ed.askSelection('PEDIT BİRLEŞTİR — Eklenecek çizgi/yay/polyline nesnelerini seçin, Enter').then((ids) => {
+            if (!ids) return; // Esc ile iptal
             const others = ids.filter((id) => id !== pid && ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(ed.doc.items.get(id)?.e.type));
             const all = [pid, ...others];
             const r = joinEntities(all.map((id) => ed.doc.items.get(id).e), Math.max(1e-6, ed.tol(1) * 1e-3));

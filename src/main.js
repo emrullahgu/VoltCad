@@ -1255,6 +1255,7 @@ app.circuitAssign = async () => {
   let ids = [...editor.sel].filter((id) => isLoadSymbol(doc.items.get(id)?.e));
   if (!ids.length) {
     const got = await editor.askSelection('DEVRE — Devreye bağlanacak priz / armatür sembollerini seçin, Enter');
+    if (!got) return; // Esc ile iptal
     ids = got.filter((id) => isLoadSymbol(doc.items.get(id)?.e));
   }
   if (!ids.length) { toast('Seçimde yük sembolü (priz, armatür) yok', true); return; }
