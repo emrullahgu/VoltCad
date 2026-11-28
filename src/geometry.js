@@ -160,15 +160,24 @@ export const cleanText = (s) => cleanMText(s || '').replace(/\n/g, ' ');
 let measureCtx = null;
 /** Büyük harf yüksekliği / em oranı (Arial/Helvetica ≈ 0.716) */
 export const CAP = 0.716;
+// Ölçüm önbelleği: aynı dize her zaman aynı genişliği verir (sabit yazı tipi); büyük çizimlerde
+// binlerce yinelenen etiket için measureText çağrısı atlanır. Sınırsız büyümesin diye dolunca boşaltılır.
+const measureCache = new Map();
 function textWidth(str, h) {
-  if (!measureCtx) {
-    try {
-      measureCtx = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas')).getContext('2d');
-      measureCtx.font = '100px Arial, sans-serif';
-    } catch { measureCtx = { measureText: (t) => ({ width: t.length * 60 }) }; }
+  let w = measureCache.get(str);
+  if (w === undefined) {
+    if (!measureCtx) {
+      try {
+        measureCtx = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas')).getContext('2d');
+        measureCtx.font = '100px Arial, sans-serif';
+      } catch { measureCtx = { measureText: (t) => ({ width: t.length * 60 }) }; }
+    }
+    w = measureCtx.measureText(str).width;
+    if (measureCache.size >= 50000) measureCache.clear();
+    measureCache.set(str, w);
   }
   // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
-  return (measureCtx.measureText(str).width / 100) * (h / CAP);
+  return (w / 100) * (h / CAP);
 }
 export { textWidth };
 
@@ -232,9 +241,10 @@ export function tess(e, ctx, out) {
   const pl = (pts, closed = false, curve = false, mm = m) => {
     if (pts.length < 4) return;
     const t = new Array(pts.length);
-    for (let i = 0; i < pts.length; i += 2) {
-      const p = apply(mm, pts[i], pts[i + 1]);
-      t[i] = p[0]; t[i + 1] = p[1];
+    const m0 = mm[0], m1 = mm[1], m2 = mm[2], m3 = mm[3], m4 = mm[4], m5 = mm[5];
+    for (let i = 0; i < pts.length; i += 2) { // apply() ile aynı işlem, ara dizi ayırmadan
+      const x = pts[i], y = pts[i + 1];
+      t[i] = m0 * x + m2 * y + m4; t[i + 1] = m1 * x + m3 * y + m5;
     }
     out.push({ t: 'pl', pts: t, closed, curve, layer, color, lt, lw, lts });
   };
