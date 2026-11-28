@@ -196,14 +196,20 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
   return res;
 }
 
-/** INSUNITS kodu → mm (tanım gereği kesin çarpanlar: 1 in = 25,4 mm; 1 ft = 304,8 mm; 1 yd = 914,4 mm) */
-export const UNIT_MM = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 7: 1e6, 10: 914.4, 14: 100 };
-export const UNIT_NAMES = { 0: 'birimsiz', 1: 'inç', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: 'yd', 14: 'dm' };
+/**
+ * INSUNITS kodu → mm. Yalnız tanım gereği kesin çarpanlar: SI önekleri; 1 in = 25,4 mm; 1 ft = 12 in = 304,8 mm;
+ * 1 yd = 3 ft = 914,4 mm; 1 mi = 5280 ft = 1 609 344 mm; 1 mil (thou) = 0,001 in; 1 µin = 10⁻⁶ in.
+ * 18 (AU), 19 (ışık yılı), 20 (parsek) ve 0 (birimsiz) çevrilmez.
+ */
+export const UNIT_MM = { 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100, 15: 1e4, 16: 1e5, 17: 1e12 };
+export const UNIT_NAMES = { 0: 'birimsiz', 1: 'inç', 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: 'mil (0,001 in)', 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: 'ışık yılı', 20: 'pc' };
 /** Kaynak çizim biriminden hedef birime ölçek (biri bilinmiyor / birimsiz ise 1) */
 export function unitFactor(from, to) {
   const a = UNIT_MM[from], b = UNIT_MM[to];
   return a && b ? a / b : 1;
 }
+/** Birimler farklı, ikisi de birimsiz değil ama çarpan tanımsız (AU / ışık yılı / parsek) → ölçek 1 uygulandı uyarısı gerekir */
+export const unitUnconverted = (from, to) => from !== to && !!from && !!to && !(UNIT_MM[from] && UNIT_MM[to]);
 
 /** Blok eklemesi için öznitelikler: sabit olmayan ATTDEF'lerden varsayılan değerli ATTRIB (ekleme dönüşümüyle) */
 export function attribsFor(block, ins) {
@@ -331,7 +337,10 @@ export function defaultPalettes() {
     ['H', 'Tarama'], ['AA', 'Alan'], ['DI', 'Mesafe'], ['Z', 'Tümünü göster']];
   const sik = [
     ...cmds.map(([c, l]) => mac('c_' + c.toLowerCase(), `${l} (${c})`, c)),
-    mac('a3', 'A3 çerçeve 420×297', '; ISO 216 A3 kâğıt boyutu (420 × 297 mm), sol alt köşe 0,0\nRECTANG 0,0 420,297\nZOOM E'),
+    mac('a3', 'A3 çerçeve 420×297 mm', '; ISO 216 A3 kâğıt boyutu 420 × 297 mm (1:1), sol alt köşe 0,0 — mm, çizim birimine (INSUNITS) çevrilir\n'
+      + `(setq vc_mm (cdr (assoc (getvar "INSUNITS") '(${Object.entries(UNIT_MM).map(([k, v]) => `(${k} . ${Number.isInteger(v) ? v + '.0' : v})`).join(' ')}))))\n`
+      + '(if (not vc_mm) (progn (setq vc_mm 1.0) (princ "\\nA3: çizim birimi birimsiz/çevrilemez, 1 birim = 1 mm alındı")))\n'
+      + '(command "RECTANG" "0,0" (list (/ 420.0 vc_mm) (/ 297.0 vc_mm)))\nZOOM E'),
     mac('sayi', 'Nesne sayısı (LISP)', '(setq ss (ssget "X"))\n(princ (strcat "\\nÇizimdeki nesne sayısı: " (itoa (if ss (sslength ss) 0))))'),
   ];
   return [{ id: 'pal_elektrik', name: 'Elektrik', items: el }, { id: 'pal_sik', name: 'Sık komutlar', items: sik }];
@@ -521,10 +530,13 @@ export function describeMacro(text) {
 }
 
 // ---------------------------------------------------------------- klavye kısayolları
-/** Uygulamanın mevcut kısayolları (src/main.js) — üzerine yazılamaz */
+/**
+ * Uygulamanın mevcut kısayolları (src/main.js, src/ext/gripsqp.js) — üzerine yazılamaz. main.js harfi büyük/küçük ayırmadan
+ * (e.key.toLowerCase()) denetlediğinden Ctrl+Shift+O/P/Y/F da aynı işi yapar; bunlar da ayrılmıştır.
+ */
 export const RESERVED_SHORTCUTS = {
-  'Ctrl+O': 'Dosya aç', 'Ctrl+S': 'DXF kaydet', 'Ctrl+Shift+S': 'DXF 2004 olarak kaydet', 'Ctrl+P': 'Ölçekli PDF / yazdır',
-  'Ctrl+Z': 'Geri al', 'Ctrl+Shift+Z': 'Yinele', 'Ctrl+Y': 'Yinele', 'Ctrl+A': 'Tümünü seç', 'Ctrl+F': 'Yazı bul',
+  'Ctrl+O': 'Dosya aç', 'Ctrl+Shift+O': 'Dosya aç', 'Ctrl+S': 'DXF kaydet', 'Ctrl+Shift+S': 'Farklı kaydet (DXF)', 'Ctrl+P': 'Ölçekli PDF / yazdır', 'Ctrl+Shift+P': 'Ölçekli PDF / yazdır',
+  'Ctrl+Z': 'Geri al', 'Ctrl+Shift+Z': 'Yinele', 'Ctrl+Y': 'Yinele', 'Ctrl+Shift+Y': 'Yinele', 'Ctrl+A': 'Tümünü seç', 'Ctrl+Shift+A': 'Grup seçimi aç/kapat (PICKSTYLE)', 'Ctrl+F': 'Yazı bul', 'Ctrl+Shift+F': 'Yazı bul',
   Esc: 'İptal', Del: 'Seçimi sil', Backspace: 'Seçimi sil', Enter: 'Komutu bitir / yinele', Space: 'Enter · Boşluk+sürükle: kaydır', Tab: 'Otomatik tamamlama',
   Up: 'Komut geçmişi', Down: 'Komut geçmişi',
   F3: 'Nesne yakalama (OSNAP)', F7: 'Izgara', F8: 'ORTHO', F10: 'POLAR', F11: 'OTRACK', F12: 'Dinamik giriş (DYN)',
@@ -569,6 +581,28 @@ export function comboFromEvent(ev) {
   if (ev.altKey) mods.push('Alt');
   if (ev.shiftKey) mods.push('Shift');
   return [...mods, key].join('+');
+}
+/**
+ * Olayın yazılan karaktere (klavye yerleşimine) göre adı. main.js ve gripsqp kısayolları e.key ile çalışır; Türkçe F gibi
+ * QWERTY dışı yerleşimlerde fiziksel ad (comboFromEvent) farklıdır (ör. F klavyede "S" tuşu fiziksel olarak KeyM → "Ctrl+M").
+ */
+export function typedComboFromEvent(ev) {
+  const k = ev.key;
+  if (typeof k !== 'string' || [...k].length !== 1 || k === ' ' || MOD_KEYS.has(k)) return null;
+  const mods = [];
+  if (ev.ctrlKey || ev.metaKey) mods.push('Ctrl');
+  if (ev.altKey) mods.push('Alt');
+  if (ev.shiftKey) mods.push('Shift');
+  return [...mods, k === '+' ? 'Plus' : k.toLocaleUpperCase('tr')].join('+');
+}
+/** Olay ayrılmış bir kısayola denk mi (fiziksel tuş ya da yazılan karakter adıyla)? → { combo, reason } | null */
+export function reservedFor(ev) {
+  for (const c of [comboFromEvent(ev), typedComboFromEvent(ev)]) {
+    if (!c) continue;
+    if (RESERVED_SHORTCUTS[c]) return { combo: c, reason: `VoltCAD kısayolu: ${RESERVED_SHORTCUTS[c]}` };
+    if (SYSTEM_SHORTCUTS[c]) return { combo: c, reason: `Tarayıcı / sistem kısayolu: ${SYSTEM_SHORTCUTS[c]}` };
+  }
+  return null;
 }
 
 const MOD_ALIAS = { CTRL: 'Ctrl', CONTROL: 'Ctrl', CTL: 'Ctrl', STRG: 'Ctrl', CMD: 'Ctrl', COMMAND: 'Ctrl', META: 'Ctrl', '⌘': 'Ctrl', ALT: 'Alt', OPTION: 'Alt', OPT: 'Alt', SHIFT: 'Shift', 'ÜST': 'Shift' };

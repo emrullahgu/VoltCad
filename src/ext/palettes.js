@@ -73,6 +73,7 @@ function onKeyDown(e) {
   if (e.key === 'Escape' && macroRun) macroRun.aborted = true; // Esc makronun kalanını iptal eder (olay normal işlenmeye devam eder)
   if (!H() || document.getElementById('dlg')?.open || !S().shortcuts.length) return;
   if (!P.shortcutApplies(e, focusKind())) return;
+  if (P.reservedFor(e)) return; // yazılan karaktere göre VoltCAD / tarayıcı kısayoluysa (QWERTY dışı yerleşim) dokunma
   const b = P.findShortcut(S().shortcuts, P.comboFromEvent(e));
   if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -106,6 +107,7 @@ async function runMacro(text, label = 'Makro') {
   const { steps, errors } = P.parseMacro(text);
   if (errors.length) { host.toast(`${label}: ${errors.map((x) => `satır ${x.line}: ${x.msg}`).join(' · ')}`, true); return false; }
   if (!steps.length) return false;
+  if (host.app.inLayout && steps.some((s) => s.t === 'lisp' || s.t === 'script')) host.toast(`${label}: pafta sekmesindesiniz — betik / LISP satırlarının çizdiği nesneler model alanına eklenir (paftada Ctrl+Z bunları geri almaz)`, true);
   if (macroRun) macroRun.aborted = true;
   const run = { aborted: false, cmd: null };
   macroRun = run;
@@ -157,7 +159,7 @@ function runItem(it) {
 function applyPreset(it) {
   const host = H(), ed = host.editor, doc = ed.doc;
   let made = false;
-  if (!doc.layers.has(it.layer)) { doc.addLayer(it.layer, it.layerColor || '#ffffff'); doc.dirty = true; made = true; }
+  if (!doc.layers.has(it.layer)) { doc.addLayer(it.layer, it.layerColor || '#ffffff'); (host.modelDoc || doc).dirty = true; made = true; }
   const L = doc.layers.get(it.layer);
   ed.currentLayer = it.layer; ed.currentColor = it.color;
   host.renderLayers(); ed.selectionChanged();
@@ -168,12 +170,13 @@ function startBlock(it) {
   const host = H(), ed = host.editor;
   let r;
   try { r = P.installBlock(ed.doc, it.block); } catch (err) { host.toast('Blok tanımlanamadı: ' + err.message, true); return false; }
-  if (r.added.length || r.layersAdded.length) ed.doc.dirty = true;
+  if (r.added.length || r.layersAdded.length) (host.modelDoc || ed.doc).dirty = true; // paftada da tanımlar model belgesinde (ortak blok/katman tabloları)
   if (r.layersAdded.length) host.renderLayers();
   if (r.conflict) host.toast(`Çizimde farklı içerikli "${r.name}" bloğu var; çizimdeki tanım kullanılıyor`, true);
   const f = P.unitFactor(it.block.units, ed.doc.units);
   placing = { name: r.name, label: it.label, scale: it.scale * f, rotation: it.rotation, layer: it.layer,
-    unitNote: f !== 1 ? ` · birim ${P.UNIT_NAMES[it.block.units]}→${P.UNIT_NAMES[ed.doc.units]} ×${fmt(f, 6)}` : '' };
+    unitNote: f !== 1 ? ` · birim ${P.UNIT_NAMES[it.block.units]}→${P.UNIT_NAMES[ed.doc.units]} ×${fmt(f, 6)}`
+      : P.unitUnconverted(it.block.units, ed.doc.units) ? ` · birim ${P.UNIT_NAMES[it.block.units] ?? it.block.units}→${P.UNIT_NAMES[ed.doc.units] ?? ed.doc.units} çevrilemedi, ölçek ×1` : '' };
   ed.run('palblock');
   return true;
 }
@@ -183,13 +186,14 @@ registerTool('palblock', (ed) => {
     setTimeout(() => ed.finishTool('Palet sekmesinden bir blok öğesi seçin'), 0);
     return { prompt: 'Palet bloğu seçilmedi', onPoint() {}, finish() { ed.finishTool(); } };
   }
+  // açı geçerli UCS'nin X eksenine göre (AutoCAD INSERT gibi); WCS açısı = açı + UCS açısı
   let rot = (spec.rotation * Math.PI) / 180, sc = spec.scale;
-  const prompt = () => `PALET BLOK: ${spec.label} — yerleştirme noktası [A=açı ${fmt((rot * 180) / Math.PI, 1)}°, Ö=ölçek ${fmt(sc, 4)}]${spec.unitNote} (Esc: bitir)`;
+  const prompt = () => `PALET BLOK: ${spec.label} — yerleştirme noktası [A=açı ${fmt((rot * 180) / Math.PI, 1)}°${ed.ucs ? ' (UCS)' : ''}, Ö=ölçek ${fmt(sc, 4)}]${spec.unitNote} (Esc: bitir)`;
   const t = {
     prompt: prompt(),
     ent(p) {
       const e = { type: 'INSERT', layer: spec.layer || ed.currentLayer, colorIndex: ed.currentColor, name: spec.name, insertionPoint: { x: p[0], y: p[1], z: 0 },
-        xScale: sc, yScale: sc, zScale: sc, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+        xScale: sc, yScale: sc, zScale: sc, rotation: rot + (ed.ucs?.a || 0), columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
       const at = P.attribsFor(ed.doc.blocks.get(spec.name), e);
       if (at.length) e.attribs = at;
       return e;
@@ -504,7 +508,8 @@ function makeBlockItem(pal, name, ins) {
   try { block = P.serializeBlock(host.editor.doc, name); } catch (err) { host.toast('Blok palete alınamadı: ' + err.message, true); return; }
   if (block.missing?.length) host.toast(`Uyarı: iç blok tanımı bulunamadı: ${block.missing.slice(0, 5).join(', ')}`, true);
   const sc = ins ? Math.abs(ins.xScale ?? 1) || 1 : 1;
-  itemDialog(pal, { kind: 'block', label: name, block, scale: sc, rotation: ins ? +((ins.rotation || 0) * 180 / Math.PI).toFixed(4) : 0, layer: '' }, true);
+  const ua = host.editor.ucs?.a || 0; // öğe açısı UCS'ye göre saklanır (yerleştirmede geçerli UCS açısı eklenir)
+  itemDialog(pal, { kind: 'block', label: name, block, scale: sc, rotation: ins ? +((((ins.rotation || 0) - ua) * 180 / Math.PI) % 360).toFixed(4) : 0, layer: '' }, true);
 }
 
 // ---------------------------------------------------------------- öğe düzenleyici
@@ -522,6 +527,8 @@ function comboField(initial, selfIndex, onChange) {
     const c = P.comboFromEvent(e);
     if (!c) return;
     if (e.getModifierState?.('AltGraph')) { set(value, 'AltGr birleşimleri kullanılamaz', true); return; }
+    const rs = P.reservedFor(e);
+    if (rs) { set(value, `${c}: ${rs.reason}${rs.combo !== c ? ` (bu klavye yerleşiminde ${rs.combo})` : ''}`, true); return; }
     const v = P.validateCombo(c, S().shortcuts, selfIndex);
     if (!v.ok) { set(value, `${v.combo || c}: ${v.reason}`, true); return; }
     set(v.combo, 'uygun');
@@ -584,12 +591,12 @@ function itemDialog(pal, item, isNew) {
       row('Blok', h('span', { class: 'pal-mono' }, b.name));
       row('İçerik', h('span', {}, `${b.entities.length} nesne · ${b.deps.length} iç blok · ${b.layers.length} katman · ${(size / 1024).toFixed(1)} KB · birim: ${P.UNIT_NAMES[b.units] ?? b.units}`));
       row('Önizleme', h('span', { html: P.blockPreviewSvg(b, 64), style: 'color:#9fd0ff' }));
-      row('Ölçek', scale); row('Açı (°)', rot); row('Katman', layer);
+      row('Ölçek', scale); row('Açı (° · UCS)', rot); row('Katman', layer);
       const refresh = !isNew && doc.blocks.has(b.name) ? h('button', { class: 'btn small', type: 'button', onclick: () => {
         try { d.block = P.serializeBlock(doc, b.name); status.className = 'pal-msg ok'; status.textContent = `Tanım bu çizimdeki "${b.name}" bloğundan güncellenecek (${d.block.entities.length} nesne). Kaydet ile onaylayın.`; } catch (err) { status.className = 'pal-msg bad'; status.textContent = err.message; }
       } }, 'Tanımı bu çizimden güncelle') : null;
       put(f, h('h2', {}, isNew ? 'Yeni blok öğesi' : 'Blok öğesi'), kv, dl, refresh, status,
-        h('p', { class: 'note' }, 'Blok tanımı (iç bloklar ve katman renkleriyle) palette JSON olarak saklanır. Eklenen çizimde aynı adlı blok varsa çizimdeki tanım kullanılır. Kaynak ve hedef çizim birimleri (INSUNITS) farklıysa ölçek birim oranıyla çarpılır. Yerleştirirken A90 = açı, Ö2 = ölçek.'));
+        h('p', { class: 'note' }, 'Blok tanımı (iç bloklar ve katman renkleriyle) palette JSON olarak saklanır. Eklenen çizimde aynı adlı blok varsa çizimdeki tanım kullanılır. Kaynak ve hedef çizim birimleri (INSUNITS) farklıysa ölçek birim oranıyla çarpılır. Açı geçerli UCS’nin X eksenine göredir (AutoCAD INSERT gibi). Yerleştirirken A90 = açı, Ö2 = ölçek.'));
       collect = () => ({ block: d.block, scale: +scale.value || 1, rotation: +rot.value || 0, layer: layer.value.trim() });
     } else {
       const layer = h('input', { value: d.layer || '', list: 'pal-layers', autofocus: true });
