@@ -305,7 +305,7 @@ export function writeDxf2004(doc) {
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && writeMLeader(e, owner)) return;
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
-      case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); return;
+      case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); extr(e); return; // 210: kalınlık yönü
       case 'CIRCLE': common('CIRCLE', e, owner, 'AcDbCircle'); out.pt(10, e.center); out.f(40, e.radius); extr(e); return;
       case 'ARC': common('ARC', e, owner, 'AcDbCircle'); out.pt(10, e.center); out.f(40, e.radius); extr(e); out.raw(100, 'AcDbArc'); out.f(50, e.startAngle * R2D); out.f(51, e.endAngle * R2D); return;
       case 'ELLIPSE': common('ELLIPSE', e, owner, 'AcDbEllipse'); out.pt(10, e.center); out.pt(11, e.majorAxisEndPoint); extr(e); out.f(40, e.axisRatio); out.f(41, e.startAngle); out.f(42, e.endAngle); return;

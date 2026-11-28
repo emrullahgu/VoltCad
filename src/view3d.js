@@ -3,9 +3,9 @@
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { mul, translate, rotate, scale, apply, bulgePts, tess, I } from './geometry.js';
+import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS } from './geometry.js';
 import { displayColor } from './colors.js';
-import { getElevation, uniqueVertices, VISUAL_STYLES } from './model3d.js';
+import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 
 const TAU = Math.PI * 2;
@@ -42,28 +42,34 @@ export function collect3D(doc, colorOf) {
     const lay = e.layer === '0' && layer ? layer : e.layer || '0';
     const L0 = doc.layers.get(lay);
     if (L0 && (L0.off || L0.frozen)) return;
-    const col = colorOf({ layer: lay, color: e.colorIndex === 0 ? color : null, e });
+    // nesne rengi (ACI 1–255 / gerçek renk / ByBlock: üst bloktan); ByLayer ise katman rengi (colorOf)
+    const col = colorOf({ layer: lay, color: entColor(e, color) ?? null, e });
     const P2 = (x, y) => apply(m, x, y);
-    const th = e.thickness || 0;
+    // OCS'si ters (ekstrüzyon 0,0,−1) nesneler: keyfi eksen algoritması → WCS (x, y, z) = (−x, y, −z); kalınlık ekstrüzyon yönünde
+    const s = ocsSign(e);
+    const th = (e.thickness || 0) * s;
     switch (e.type) {
-      case 'LINE': {
+      case 'LINE': { // LINE noktaları WCS'de; kalınlık her uçtan ekstrüzyon yönünde (eğik çizgi korunur)
         const a = P2(e.startPoint.x, e.startPoint.y), b = P2(e.endPoint.x, e.endPoint.y);
-        const za = (e.startPoint.z || 0) + zOff, zb = (e.endPoint.z || 0) + zOff;
-        if (th) extrude(col, [a, b], Math.min(za, zb), th, false); else seg(col, [...a, za], [...b, zb]);
+        const A = [...a, (e.startPoint.z || 0) + zOff], B = [...b, (e.endPoint.z || 0) + zOff];
+        if (th) {
+          const A2 = [A[0], A[1], A[2] + th], B2 = [B[0], B[1], B[2] + th];
+          edge(col, A, B); edge(col, A2, B2); edge(col, A, A2); edge(col, B, B2); quad(col, A, B, B2, A2);
+        } else seg(col, A, B);
         return;
       }
       case 'LWPOLYLINE': case 'POLYLINE2D': {
-        const z = (e.elevation || 0) + zOff;
+        const z = s * (e.elevation || 0) + zOff;
         const raw = bulgePts((e.vertices || []).filter((v) => !(v.flag & 16)), (e.flag & 1) === 1);
-        const pts = []; for (let i = 0; i < raw.length; i += 2) pts.push(P2(raw[i], raw[i + 1]));
+        const pts = []; for (let i = 0; i < raw.length; i += 2) pts.push(P2(s * raw[i], raw[i + 1]));
         if (th) extrude(col, pts, z, th, (e.flag & 1) === 1); else polyline(col, pts.map((p) => [...p, z]), (e.flag & 1) === 1);
         return;
       }
       case 'POLYLINE3D': polyline(col, (e.vertices || []).map((v) => [...P2(v.x, v.y), (v.z || 0) + zOff]), (e.flag & 1) === 1); return;
       case 'CIRCLE': case 'ARC': {
-        const z = (e.center.z || 0) + zOff;
-        const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-        const pts = (e.type === 'CIRCLE' ? arcPts(e.center.x * fl, e.center.y, e.radius, 0, TAU) : arcPts(e.center.x * fl, e.center.y, e.radius, e.startAngle, e.endAngle)).map(([x, y]) => P2(x, y));
+        const z = s * (e.center.z || 0) + zOff;
+        // OCS'de örneklenip aynalanır (aynalı yayda açılar da aynalanır: WCS açı = π − OCS açı)
+        const pts = (e.type === 'CIRCLE' ? arcPts(e.center.x, e.center.y, e.radius, 0, TAU) : arcPts(e.center.x, e.center.y, e.radius, e.startAngle, e.endAngle)).map(([x, y]) => P2(s * x, y));
         if (th) extrude(col, pts, z, th, e.type === 'CIRCLE'); else polyline(col, pts.map((p) => [...p, z]), false);
         return;
       }
@@ -76,8 +82,8 @@ export function collect3D(doc, colorOf) {
         return;
       }
       case 'SOLID': case 'TRACE': {
-        const z = (e.elevation || e.corner1?.z || 0) + zOff;
-        const c = [e.corner1, e.corner2, e.corner4 || e.corner3, e.corner3].map((p) => P2(p.x, p.y));
+        const z = s * (e.elevation || e.corner1?.z || 0) + zOff;
+        const c = [e.corner1, e.corner2, e.corner4 || e.corner3, e.corner3].map((p) => P2(s * p.x, p.y));
         if (th) { extrude(col, c, z, th, true); quad(col, ...c.map((p) => [...p, z + th])); }
         quad(col, ...c.map((p) => [...p, z]));
         polyline(col, c.map((p) => [...p, z]), true, edge);
@@ -88,14 +94,16 @@ export function collect3D(doc, colorOf) {
         if (!blk) return;
         const bp = blk.basePoint || { x: 0, y: 0 };
         const ip = e.insertionPoint;
-        const zs = e.zScale ?? 1;
+        // OCS'si ters blok: 2B'deki gibi x aynalanır; Z (ekleme noktası, içerik, kalınlık) işaret değiştirir
+        const zs = (e.zScale ?? 1) * s;
         let ents = blk.entities || [];
-        if (blk._vis?.states?.length) { const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0]; const k = new Set(st.idx); ents = ents.filter((_, i) => k.has(i)); }
+        if (blk._vis?.states?.length) { const st = blk._vis.states.find((q) => q.name === e._state) || blk._vis.states[0]; const k = new Set(st.idx); ents = ents.filter((_, i) => k.has(i)); }
         // MINSERT (ilişkili dizi): her satır/sütun öğesi — geometry.js ile aynı bağıntı (DXF INSERT 70/71/44/45)
         const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
           const lm = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
-          for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mul(m, lm), zOff + (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1);
+          const mm = mul(m, s < 0 ? mul(FLIP_OCS, lm) : lm);
+          for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mm, zOff + s * (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1);
         }
         return;
       }

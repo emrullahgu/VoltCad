@@ -10,11 +10,12 @@ import {
   triangulate, signedArea, selfIntersects, extrudeProfile, profileOf, isProfile, faceArea, faceEdges, make3dFace,
   getElevation, setElevation, getThickness, setThickness, applyCurrent3D, pickVertex, uniqueVertices, measure3, triArea3,
 } from '../src/model3d.js';
-import { CadDocument } from '../src/document.js';
+import { CadDocument, transformEntity } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { writeDxf } from '../src/dxfwriter.js';
 import { collect3D } from '../src/view3d.js';
 import { Editor } from '../src/editor.js';
-import { tess, I } from '../src/geometry.js';
+import { tess, I, translate } from '../src/geometry.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} ≠ ${b}`);
 const triSum = (pts, tris) => tris.reduce((s, [a, b, c]) => s + signedArea([pts[a], pts[b], pts[c]]), 0);
@@ -149,6 +150,77 @@ test('parsePoint: x,y,z ve @dx,dy,dz (2B giriş değişmez)', () => {
   ed.ucs = { o: [100, 0], a: Math.PI / 2 }; ed.tool = null; // UCS: XY döner, Z değişmez
   const p = ed.parsePoint('10,0,7');
   near(p[0], 100); near(p[1], 10); assert.equal(p[2], 7);
+  // göreli 2B giriş 3B taban noktasının Z'sini korur (@dx,dy ≡ @dx,dy,0); 2B tabanda 2B kalır
+  ed.ucs = null; ed.tool = { base: () => [1, 2, 3] };
+  assert.deepStrictEqual(ed.parsePoint('@1,1'), [2, 3, 3]);
+  const q = ed.parsePoint('@2<90'); near(q[0], 1); near(q[1], 4); assert.equal(q[2], 3);
+  ed.tool = { base: () => [1, 2] };
+  assert.deepStrictEqual(ed.parsePoint('@1,1'), [2, 3]);
+});
+
+test('OCS Z = −1 (aynalı) nesneler: WCS yükseklik/kalınlık, EXTRUDE yönü, 3B toplama ve dönüşüm', () => {
+  const N = { x: 0, y: 0, z: -1 };
+  // keyfi eksen algoritması: N = (0,0,−1) → WCS (x, y, z) = (−x, y, −z); kalınlık normal (−Z) yönünde
+  const c = { type: 'CIRCLE', layer: '0', center: { x: 10, y: 0, z: 5 }, radius: 2, thickness: 100, extrusionDirection: N };
+  assert.equal(getElevation(c), -5); assert.equal(getThickness(c), -100);
+  const c2 = structuredClone(c); setElevation(c2, 20); setThickness(c2, 30);
+  assert.deepStrictEqual([c2.center.z, c2.thickness], [-20, -30]); // saklanan OCS değerleri
+  const pl = { type: 'LWPOLYLINE', flag: 1, elevation: 7, extrusionDirection: N, vertices: [[0, 0], [4, 0], [4, 3], [0, 3]].map(([x, y]) => ({ x, y, bulge: 0 })) };
+  assert.equal(getElevation(pl), -7);
+  const ln = { type: 'LINE', startPoint: { x: 0, y: 0, z: 4 }, endPoint: { x: 1, y: 0, z: 4 }, thickness: 9, extrusionDirection: N };
+  assert.equal(getElevation(ln), 4); assert.equal(getThickness(ln), -9); // LINE noktaları WCS'de
+
+  // EXTRUDE: h > 0 her zaman WCS +Z (yukarı)
+  const t = extrudeProfile({ ...c, thickness: 0 }, 100, { mode: 'thickness', caps: true, segments: 16 });
+  assert.equal(t.modified.thickness, -100); assert.equal(getThickness(t.modified), 100);
+  assert.deepStrictEqual([...new Set(t.faces.map((f) => f.corner1.z))].sort((a, b) => a - b), [-5, 95]);
+  for (const f of t.faces) assert.ok(f.corner1.x < -7.9 && f.corner1.x > -12.1); // WCS merkez x = −10
+  const m = extrudeProfile(pl, 10, { mode: 'mesh' });
+  assert.deepStrictEqual([Math.min(...m.faces.map((f) => f.corner1.z)), Math.max(...m.faces.map((f) => f.corner3.z))], [-7, 3]);
+  assert.ok(m.faces.every((f) => f.corner1.x <= 0 && f.corner1.x >= -4));
+
+  // 3B toplama: aynalı daire kalınlığı aşağı, aynalı yay açıları aynalanır, aynalı polyline x'i aynalanır
+  const doc = new CadDocument();
+  doc.addEntities('t', [c, { type: 'ARC', layer: '0', center: { x: 0, y: 0, z: 0 }, radius: 10, startAngle: 0, endAngle: Math.PI / 2, extrusionDirection: N }, pl,
+    { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 10, y: 0, z: 30 }, thickness: 5 }]);
+  const d = collect3D(doc, () => '#fff');
+  const all = (mp) => [...mp.values()].flat();
+  const F = all(d.faces), Lw = all(d.lines), E = all(d.edges);
+  const zsF = F.filter((_, i) => i % 3 === 2);
+  // daire: z = −5 … −105; eğik çizgi: 0 … 35
+  assert.equal(Math.min(...zsF), -105); assert.equal(Math.max(...zsF), 35);
+  // yay (OCS 0…90°, r=10) WCS'de 90…180° çeyreği: x ≤ 0, y ≥ 0
+  const arcX = [], arcY = []; for (let i = 0; i < Lw.length; i += 3) { arcX.push(Lw[i]); arcY.push(Lw[i + 1]); }
+  assert.ok(Math.max(...arcX) <= 1e-9 && Math.min(...arcX) >= -10 - 1e-9 && Math.min(...arcY) >= -1e-9, `${Math.min(...arcX)} ${Math.max(...arcX)}`);
+  // eğik kalınlıklı çizginin üst kenarı her uçta +5 (eski: iki uç en küçük Z'de)
+  const ez = []; for (let i = 0; i < E.length; i += 3) ez.push(E[i + 2]);
+  assert.ok(ez.includes(35) && ez.includes(5));
+  // polyline (OCS x 0…4) WCS'de x −4…0, z = −7
+  const plEdgeX = []; for (let i = 0; i < Lw.length; i += 3) if (Math.abs(Lw[i + 2] + 7) < 1e-9) plEdgeX.push(Lw[i]);
+  assert.deepStrictEqual([Math.min(...plEdgeX), Math.max(...plEdgeX)], [-4, 0]);
+
+  // OCS'si ters blok: x aynalanır (2B tess ile aynı), Z ve kalınlık işaret değiştirir
+  const db = new CadDocument();
+  db.blocks.set('B3', { name: 'B3', basePoint: { x: 0, y: 0, z: 0 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 1, y: 0, z: 10 }, endPoint: { x: 2, y: 0, z: 10 }, thickness: 5 }] });
+  db.addEntities('t', [{ type: 'INSERT', layer: '0', name: 'B3', insertionPoint: { x: 100, y: 0, z: 3 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, extrusionDirection: N }]);
+  const dbF = all(collect3D(db, () => '#fff').faces);
+  const bx = dbF.filter((_, i) => i % 3 === 0), bz = dbF.filter((_, i) => i % 3 === 2);
+  assert.deepStrictEqual([Math.min(...bx), Math.max(...bx), Math.min(...bz), Math.max(...bz)], [-102, -101, -18, -13]);
+  const p2 = []; tess(db.items.get(db.order[0]).e, { m: I, layer: null, color: null, blocks: db.blocks, depth: 0 }, p2);
+  assert.deepStrictEqual([Math.min(p2[0].pts[0], p2[0].pts[2]), Math.max(p2[0].pts[0], p2[0].pts[2])], [-102, -101]); // 2B ile aynı x
+
+  // nesne rengi (ACI) 3B'de korunur; ByLayer → katman rengi
+  const dc = new CadDocument();
+  dc.addEntities('t', [{ type: 'LINE', layer: '0', colorIndex: 1, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 }, thickness: 1 },
+    { type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } }]);
+  const dcol = collect3D(dc, (p) => p.color || 'KATMAN');
+  assert.deepStrictEqual([[...dcol.faces.keys()], [...dcol.lines.keys()]], [['#ff0000'], ['KATMAN']]);
+
+  // dönüşüm (normalizeOcs): WCS konum, yükseklik ve kalınlık yönü korunur
+  const moved = structuredClone(c); transformEntity(moved, translate(1, 0));
+  assert.equal(moved.extrusionDirection.z, 1);
+  assert.deepStrictEqual([moved.center.x, moved.center.z, moved.thickness], [-9, -5, -100]);
+  assert.deepStrictEqual([getElevation(moved), getThickness(moved)], [-5, -100]);
 });
 
 test('3B toplama: kalınlık kenar/yüz, 3DFACE görünmez kenarlar, 2B tesselasyon', () => {
@@ -193,7 +265,7 @@ test('3B ölçüm: köşe yakalama (derinlik önceliği, kesit filtresi) ve mesa
 let hasEzdxf = true;
 try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
 
-test('DXF 2004: LINE/CIRCLE/ARC/LWPOLYLINE kalınlık (39), yükseklik ve 3DFACE bayrakları — ezdxf denetimi', { skip: !hasEzdxf && 'ezdxf yok' }, async () => {
+test('DXF 2004 ve R12: LINE/CIRCLE/ARC/(LW)POLYLINE kalınlık (39), yükseklik ve 3DFACE bayrakları — ezdxf denetimi', { skip: !hasEzdxf && 'ezdxf yok' }, async () => {
   const doc = new CadDocument();
   const rect = { type: 'LWPOLYLINE', layer: 'DUVAR', colorIndex: 256, flag: 1, elevation: 100, thickness: 3000, constantWidth: 0, vertices: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]].map(([x, y]) => ({ x, y, bulge: 0 })) };
   const caps = extrudeProfile({ ...rect, thickness: 0 }, 3000, { mode: 'thickness', caps: true }).faces;
@@ -206,26 +278,32 @@ test('DXF 2004: LINE/CIRCLE/ARC/LWPOLYLINE kalınlık (39), yükseklik ve 3DFACE
   ]);
   const txt = writeDxf2004(doc);
   const file = path.join(os.tmpdir(), `voltcad-model3d-${process.pid}.dxf`);
-  fs.writeFileSync(file, txt);
   const py = `import ezdxf,sys,json
 from ezdxf import recover
 doc, aud = recover.readfile(sys.argv[1])
 msp = doc.modelspace()
 th = lambda t: [e.dxf.thickness for e in msp.query(t)]
 faces = list(msp.query("3DFACE"))
-print(json.dumps({"errors": [str(x.message) for x in aud.errors], "line": th("LINE"), "circle": th("CIRCLE"), "arc": th("ARC"), "lw": th("LWPOLYLINE"),
-  "lwElev": [e.dxf.elevation for e in msp.query("LWPOLYLINE")], "lineZ": [e.dxf.start.z for e in msp.query("LINE")],
+pl = list(msp.query("LWPOLYLINE POLYLINE"))
+print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in aud.errors], "fixes": len(aud.fixes), "line": th("LINE"), "circle": th("CIRCLE"), "arc": th("ARC"),
+  "circleZ": [e.dxf.center.z for e in msp.query("CIRCLE")], "lw": [e.dxf.thickness for e in pl],
+  "lwElev": [e.dxf.elevation if e.dxftype() == "LWPOLYLINE" else e.dxf.elevation.z for e in pl], "lineZ": [e.dxf.start.z for e in msp.query("LINE")],
   "nFace": len(faces), "inv": sorted(set(e.dxf.invisible_edges for e in faces)), "zmax": max(max(v.z for v in e.wcs_vertices()) for e in faces)}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
-  console.log('ezdxf:', JSON.stringify(a));
-  assert.deepStrictEqual(a.errors, []);
-  assert.deepStrictEqual(a.line, [250]); assert.deepStrictEqual(a.lineZ, [100]);
-  assert.deepStrictEqual(a.circle, [1500]);
-  assert.deepStrictEqual(a.arc, [-20]);
-  assert.deepStrictEqual(a.lw, [3000]); assert.deepStrictEqual(a.lwElev, [100]);
-  assert.equal(a.nFace, caps.length + mesh.length);
-  assert.equal(a.zmax, 3100);
-  assert.ok(a.inv.includes(2) && a.inv.some((v) => v & 8), JSON.stringify(a.inv));
+  // kendi yazıcılarımız: DXF 2004 (varsayılan) ve R12 (AC1009; 2004 yazılamazsa yedek)
+  for (const [ver, out] of [['AC1018', txt], ['AC1009', writeDxf(doc)]]) {
+    fs.writeFileSync(file, out);
+    const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+    console.log('ezdxf:', JSON.stringify(a));
+    assert.equal(a.ver, ver);
+    assert.deepStrictEqual(a.errors, []); assert.equal(a.fixes, 0);
+    assert.deepStrictEqual(a.line, [250]); assert.deepStrictEqual(a.lineZ, [100]);
+    assert.deepStrictEqual(a.circle, [1500]); assert.deepStrictEqual(a.circleZ, [50]);
+    assert.deepStrictEqual(a.arc, [-20]);
+    assert.deepStrictEqual(a.lw, [3000]); assert.deepStrictEqual(a.lwElev, [100]);
+    assert.equal(a.nFace, caps.length + mesh.length);
+    assert.equal(a.zmax, 3100);
+    assert.ok(a.inv.includes(2) && a.inv.some((v) => v & 8), JSON.stringify(a.inv));
+  }
 
   // libredwg ile geri okuma: LWPOLYLINE kalınlığı/yüksekliği ve 3DFACE görünmez kenar bayrakları korunur
   const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
