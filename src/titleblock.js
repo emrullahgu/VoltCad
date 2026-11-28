@@ -42,14 +42,38 @@ export function ensureTitleBlock(doc) {
   return blk;
 }
 
-/** Kâğıt (W×H mm) için çerçeve + antet nesneleri */
-export function frameEntities(doc, W, H, fields = {}) {
+/**
+ * Kâğıt (W×H mm) için çerçeve + antet nesneleri.
+ * live: {ETİKET: alan kodu} ya da {meta, fileBase} (→ titleFieldCodes) — verilen öznitelikler canlı alan (FIELD, src/fields.js)
+ * olur: yazı ilk değer (fields[ETİKET]) ile başlar, şablon _fld'de tutulur ve açılış / kayıt / çizdirme / değişiklikte yeniden hesaplanır.
+ */
+export function frameEntities(doc, W, H, fields = {}, live = null) {
+  const codes = live && 'meta' in live ? titleFieldCodes(fields, live.meta || {}, live.fileBase || '') : live;
   ensureTitleBlock(doc);
   if (!doc.layers.has(TB_LAYER)) doc.addLayer(TB_LAYER, '#ffffff');
   const frame = { type: 'LWPOLYLINE', layer: TB_LAYER, colorIndex: 256, flag: 1, constantWidth: 0.5, vertices: [[20, 10], [W - 10, 10], [W - 10, H - 10], [20, H - 10]].map(([x, y]) => ({ x, y, bulge: 0 })) };
   const ins = { type: 'INSERT', layer: TB_LAYER, colorIndex: 256, name: TB_NAME, insertionPoint: { x: W - 10, y: 10, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 };
   for (const t of TB_TAGS) setAttr(doc, ins, t, fields[t] ?? '');
+  for (const a of codes ? ins.attribs : []) if (codes[a.tag]) { a._fld = codes[a.tag]; a._fldv = String(fields[a.tag] ?? ''); }
   return [frame, ins];
+}
+
+/** Antet alanlarının canlı alan kodları (src/fields.js VoltCAD sözdizimi) */
+export const TB_FIELD_CODES = {
+  PROJE: '%<PROJE>%', YER: '%<YER>%', YAPI_SAHIBI: '%<YAPISAHIBI>%', MUELLIF: '%<MUELLIF>%',
+  PAFTA_ADI: '%<PAFTA>%', PAFTA_NO: '%<PAFTANO|00>%', OLCEK: '%<OLCEK>%', TARIH: '%<KAYITTARIHI>%',
+};
+
+/**
+ * frameEntities için alan kodları: pafta adı/no, ölçek ve tarih her zaman canlı; proje bilgileri (proje, yer, yapı sahibi,
+ * müellif) yalnız verilen değer proje verisinden geliyorsa (meta ile aynıysa; proje adı boşsa dosya adı) canlı olur —
+ * kullanıcının elle yazdığı başlık sabit kalır.
+ */
+export function titleFieldCodes(fields = {}, meta = {}, fileBase = '') {
+  const out = { PAFTA_ADI: TB_FIELD_CODES.PAFTA_ADI, PAFTA_NO: TB_FIELD_CODES.PAFTA_NO, OLCEK: TB_FIELD_CODES.OLCEK, TARIH: TB_FIELD_CODES.TARIH };
+  const src = { PROJE: meta.project || fileBase, YER: meta.location, YAPI_SAHIBI: meta.owner, MUELLIF: meta.author };
+  for (const [t, v] of Object.entries(src)) if (String(fields[t] ?? '') === String(v ?? '')) out[t] = TB_FIELD_CODES[t];
+  return out;
 }
 
 /** 1:N metni (görünüm penceresi ölçeğinden) */

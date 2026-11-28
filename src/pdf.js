@@ -4,6 +4,7 @@ import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
+import { registry as EXT } from './ext-api.js';
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -54,6 +55,7 @@ const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
+  for (const fn of EXT.plotHooks || []) { try { fn(doc, o); } catch (err) { console.warn('Çizdirme kancası hatası', err); } } // ör. alanların (FIELD) güncellenmesi
   let [PW, PH] = PAPERS[o.paper] || PAPERS.A3;
   if (!o.landscape) [PW, PH] = [PH, PW];
   const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;

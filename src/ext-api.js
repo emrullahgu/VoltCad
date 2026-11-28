@@ -22,7 +22,7 @@ export const registry = {
 
 let host = null;
 /** main.js tarafından: {app, editor, renderer, doc (getter), h, openDlg, toast, saveBlob, fmt, project(), saveProject(), unitMm()} */
-export function setHost(h) { host = h; }
+export function setHost(h) { host = h; runInits(h); }
 export function getHost() { return host; }
 
 export function registerCommand(aliases, name) { for (const a of [].concat(aliases)) registry.commands[String(a).toUpperCase()] = name; }
@@ -45,3 +45,12 @@ export function extData(key, init = {}) {
   if (!p.ext[key]) p.ext[key] = init;
   return p.ext[key];
 }
+
+// Ek kancalar (genel):
+//   registerInit((host) => void)              uygulama hazır olduğunda bir kez (setHost sonrası): dinleyici, kaplama kurulumu
+//   registerPlotHook((doc, opts) => void)     PDF sayfası (plot / PUBLISH) çizilmeden hemen önce (pdf.js); doc: model ya da pafta dokümanı
+registry.inits = [];
+registry.plotHooks = [];
+function runInits(h) { for (const fn of registry.inits) { try { fn(h); } catch (err) { console.warn('Eklenti başlatma hatası', err); } } }
+export function registerInit(fn) { registry.inits.push(fn); if (host) { try { fn(host); } catch (err) { console.warn('Eklenti başlatma hatası', err); } } }
+export function registerPlotHook(fn) { registry.plotHooks.push(fn); }
