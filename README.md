@@ -147,8 +147,8 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 | Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ | Dikdörtgen olmayan viewport yok; DWF yok |
 | BLOCK, INSERT, öznitelikler | ✔ | Dinamik blok: yalnız görünürlük durumları (esnetme/dizi parametresi yok); kısıtlamalar LINE/CIRCLE |
 | XREF, IMAGEATTACH, PDF altlık | ✔ | DGN ve nokta bulutu yok; XREF gömülü (bind) olarak eklenir |
-| 3B görüntüleme | ✔ | 3DFACE, 3B polyline, kalınlık/yükseklik; ACIS katılar ve render yok, 3B modelleme yok |
-| Script (.scr), AutoLISP, DCL | ✔ | Visual LISP ActiveX (vlax), VBA, .NET, ObjectARX yok |
-| PGP takma adları | ✔ | CUI/Ribbon özelleştirme ve araç paletleri yok (sembol kütüphanesi var) |
+| 3B görüntüleme | ✔ | 3DFACE, 3B polyline, kalınlık/yükseklik (ELEV), EXTRUDE (kalınlık + kapaklı 3DFACE ağı), görsel stiller, Z kesit, 3B ölçüm; ACIS katılar, render ve katı modelleme yok |
+| Script (.scr), AutoLISP, DCL, Visual LISP | ✔ | `vlax-curve-*`, `vla-get/put-*` ve `vlax-*` yardımcıları var; tam ActiveX nesne modeli, VBA, .NET, ObjectARX yok |
+| PGP takma adları, araç paletleri, CUI makroları, kısayollar | ✔ | Palet sekmesi (komut dizisi / sembol / blok / katman ön ayarı), CUI makro sözdizimi, klavye kısayolu atama; Ribbon düzenleyici yok |
 | DWG okuma / DXF yazma | ✔ | DWG yazma yok (DXF 2004 kayıpsıza yakın) |
 | Elektrik (pano cetveli, tek hat, gerilim düşümü, aydınlatma, topraklama, kompanzasyon, kısa devre) | ✔ yerleşik | AutoCAD'de yalnız Electrical araç setiyle |
