@@ -5,8 +5,8 @@ import {
   isEditablePoly, segCount, segMid, bulgeThrough, insertVertex, removeVertex, segmentToArc, segmentToLine,
   stretchSegment, stretchPolyGrip, polyGrips, polyLength, polyArea,
 } from '../src/gripedit.js';
-import { qpModel, setInsertScale } from '../src/qprops.js';
-import { createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPick, liveIds, nextGroupName, groupNameError, groupsOf, gkey } from '../src/groups.js';
+import { qpModel, setInsertScale, setInsertRotation } from '../src/qprops.js';
+import { createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPick, expandPicks, liveIds, nextGroupName, groupNameError, groupsOf, gkey } from '../src/groups.js';
 import { CadDocument } from '../src/document.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ ${b}`);
@@ -266,4 +266,55 @@ test('.vcad gidiş-dönüş: gruplar yeni kimliklere eşlenir, silinen üye yaz�
   // yeni çizim yüklenince gruplar sıfırlanır
   d2.load({ layers: [], blocks: [], entities: [], header: {} }, 'bos.dxf');
   assert.equal(d2.groups.size, 0);
+});
+
+// ---------------- gözden geçirme (v2) düzeltmeleri ----------------
+test('pencere seçimi: toplu grup genişletme tek tek genişletmeyle aynı sonucu verir (Set ile, O(seçim + üye))', () => {
+  const { doc, ids } = docWith(8);
+  createGroup(doc, { name: 'A', ids: [ids[0], ids[1], ids[2]] });
+  createGroup(doc, { name: 'B', selectable: false, ids: [ids[3], ids[4]] });
+  createGroup(doc, { name: 'C', ids: [ids[2], ids[5]] });
+  const hits = [ids[0], ids[3], ids[7]];
+  const one = new Set(hits.flatMap((id) => expandPick(doc, id)));
+  assert.deepEqual(new Set(expandPicks(doc, hits)), one);
+  // yalnız seçilen üyenin seçilebilir grupları açılır (A); C'ye zincirleme yayılmaz, seçilemez B açılmaz
+  assert.deepEqual(new Set(expandPicks(doc, hits)), new Set([ids[0], ids[1], ids[2], ids[3], ids[7]]));
+  assert.deepEqual(expandPicks(doc, []), []);
+  assert.deepEqual(expandPicks(docWith(2).doc, [5, 6]), [5, 6]); // grup yokken girdi aynen döner
+});
+
+test('Hızlı özellikler: spline uydurmalı POLYLINE2D çerçeve noktaları (bayrak 16) uzunluk/köşe sayısına girmez', () => {
+  const sp = { type: 'POLYLINE2D', layer: '0', flag: 4, vertices: [
+    { x: 0, y: 0, flag: 16 }, { x: 5, y: 10, flag: 16 }, { x: 10, y: 0, flag: 16 }, // çerçeve (çizilmez)
+    { x: 0, y: 0, flag: 8 }, { x: 6, y: 8, flag: 8 }, { x: 10, y: 0, flag: 8 }] };
+  const m = qpModel([sp]);
+  near(field(m, 'plen').value, 10 + Math.hypot(4, 8)); // 10 + 8,944 (çerçeve dahil olsaydı 41,3)
+  assert.equal(field(m, 'nv').value, 3);
+});
+
+test('Hızlı özellikler: blok açısı/ölçeği değişince öznitelikler (ATTRIB) ekleme noktası çevresinde birlikte döner/ölçeklenir', () => {
+  const ins = { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 100, y: 50, z: 0 }, xScale: 2, yScale: 2, zScale: 2, rotation: 0, columnSpacing: 7, rowSpacing: 9,
+    attribs: [{ type: 'ATTRIB', tag: 'NO', text: 'S1', startPoint: { x: 110, y: 50, z: 0 }, textHeight: 2.5, rotation: 0 }] };
+  const a = structuredClone(ins);
+  setInsertRotation(a, 90);
+  near(a.rotation, Math.PI / 2);
+  near(a.attribs[0].startPoint.x, 100); near(a.attribs[0].startPoint.y, 60); near(a.attribs[0].rotation, Math.PI / 2);
+  assert.deepEqual([a.insertionPoint.x, a.insertionPoint.y, a.xScale, a.yScale, a.columnSpacing, a.rowSpacing], [100, 50, 2, 2, 7, 9]);
+  const b = structuredClone(ins);
+  setInsertScale(b, 4); // ×2
+  assert.deepEqual([b.xScale, b.yScale, b.zScale, b.columnSpacing, b.rowSpacing], [4, 4, 4, 7, 9]); // dizi aralıkları ayrı özellik
+  near(b.attribs[0].startPoint.x, 120); near(b.attribs[0].textHeight, 5);
+  const c = structuredClone(ins); field(qpModel([ins]), 'rot').set(c, 180); // QP alanı aynı işlevi kullanır
+  near(c.attribs[0].startPoint.x, 90); near(c.attribs[0].startPoint.y, 50);
+});
+
+test('GROUP kısa adı G kayıtlı; eklenti komut adları çekirdek komutlarla çakışmaz', async () => {
+  const { registry } = await import('../src/ext-api.js');
+  await import('../src/ext/gripsqp.js');
+  const { COMMANDS } = await import('../src/editor.js');
+  for (const k of ['G', 'GROUP', 'GRUP', 'UNGROUP', 'UG', 'GRUPLAR', 'PICKSTYLE', 'QPROPS', 'QP']) {
+    assert.ok(registry.commands[k], k);
+    assert.equal(COMMANDS[k], undefined, `${k} çekirdek komutla çakışıyor`);
+  }
+  assert.equal(registry.commands.G, 'group');
 });

@@ -101,7 +101,7 @@ export class Editor {
     this.pendingCommand = null;
     this.drag = null;
     this.pointers = new Map();
-    this.pickExpand = null;  // (id) => ids | null — grup seçimi (eklenti)
+    this.pickExpand = null;  // (ids) => ids | null — grup seçimi (eklenti; toplu: pencere seçimi tek çağrı)
     this.onGripHover = null; // (grip | null, sx, sy) — çok işlevli tutamaç menüsü (eklenti)
     this.r.overlay = (ctx, r) => this.drawOverlay(ctx, r);
     this.bind();
@@ -221,14 +221,15 @@ export class Editor {
         } else if (!d.shift && cands.length > 1) this.app.message(`${cands.length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın`);
         this._lastClick = { sx, sy, id };
         if (!d.shift) this.sel.clear();
-        const grp = id != null ? this.pickExpand?.(id) || [id] : [];
+        const grp = id != null ? this.pickExpand?.([id]) || [id] : [];
         if (id != null) { if (d.shift && this.sel.has(id)) grp.forEach((x) => this.sel.delete(x)); else grp.forEach((x) => this.sel.add(x)); }
       } else {
         const [x0, y0] = this.r.toWorld(Math.min(d.start[0], sx), Math.max(d.start[1], sy));
         const [x1, y1] = this.r.toWorld(Math.max(d.start[0], sx), Math.min(d.start[1], sy));
         const crossing = sx < d.start[0];
         if (!d.shift) this.sel.clear();
-        for (const id of this.boxSelect([x0, y0, x1, y1], crossing)) for (const x of this.pickExpand?.(id) || [id]) this.sel.add(x);
+        const hits = this.boxSelect([x0, y0, x1, y1], crossing);
+        for (const id of (hits.length && this.pickExpand?.(hits)) || hits) this.sel.add(id);
       }
       this.selectionChanged();
     }

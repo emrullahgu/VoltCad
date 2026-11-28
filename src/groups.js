@@ -117,10 +117,19 @@ export function setGroupSelectable(doc, name, on) {
  * Grup seçimi (PICKSTYLE=1 benzeri): tıklanan nesnenin ait olduğu seçilebilir grupların görünür ve kilitsiz
  * tüm üyeleri. Nesne seçilebilir bir gruba ait değilse yalnız kendisi.
  */
-export function expandPick(doc, id) {
-  const out = new Set([id]);
-  for (const g of groupsOf(doc).values()) {
-    if (!g.selectable || !g.ids.includes(id)) continue;
+export function expandPick(doc, id) { return expandPicks(doc, [id]); }
+
+/**
+ * Toplu grup seçimi (pencere seçimi): tek geçişte — üyelik araması Set ile, O(seçim + grup üyeleri).
+ * Önceki biçim (her kimlik için tüm grupları taramak) büyük çizimde pencere seçimini saniyelerce kilitliyordu.
+ */
+export function expandPicks(doc, ids) {
+  const out = new Set(ids);
+  const G = groupsOf(doc);
+  if (!G.size || !out.size) return [...out];
+  const picked = new Set(ids);
+  for (const g of G.values()) {
+    if (!g.selectable || !g.ids.some((m) => picked.has(m))) continue;
     for (const m of g.ids) {
       const it = doc.items.get(m);
       if (!it) continue;

@@ -5,7 +5,8 @@
 //   unit: 'L' (uzunluk), 'A' (alan), 'deg' (açı, °) — biçimlendirme arayüzde
 //   set(e, v): varlığı yerinde değiştirir (doc.modifyIds içinde çağrılır → geri alınabilir)
 import { polyLength, polyArea, isClosed } from './gripedit.js';
-import { cleanMText } from './geometry.js';
+import { cleanMText, mul, rotate, translate, scale } from './geometry.js';
+import { transformEntity } from './document.js';
 
 const R2D = 180 / Math.PI;
 const TAU = Math.PI * 2;
@@ -20,17 +21,21 @@ export const arcSweep = (e) => { let s = e.endAngle - e.startAngle; while (s <= 
 const lineLen = (e) => Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
 const lineAng = (e) => ((Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x) * R2D) % 360 + 360) % 360;
 
+/** Çizilen köşeler: spline uydurmalı POLYLINE2D'nin çerçeve kontrol noktaları (köşe bayrağı 16) sayılmaz —
+ *  geometry.js çizimi ve DXF yazıcısıyla aynı kural */
+export const drawnPoly = (e) => (e.vertices?.some((v) => v.flag & 16) ? { ...e, vertices: e.vertices.filter((v) => !(v.flag & 16)) } : e);
+
 /** Doğrusal uzunluk (LINE, ARC, 2B polyline); diğerleri null */
 export function entLength(e) {
   if (e.type === 'LINE') return lineLen(e);
   if (e.type === 'ARC') return e.radius * arcSweep(e);
-  if (POLY.has(e.type) && e.vertices?.length >= 2) return polyLength(e);
+  if (POLY.has(e.type) && e.vertices?.length >= 2) return polyLength(drawnPoly(e));
   return null;
 }
 /** Kapalı alan (CIRCLE, kapalı 2B polyline); diğerleri null */
 export function entArea(e) {
   if (e.type === 'CIRCLE') return Math.PI * e.radius ** 2;
-  if (POLY.has(e.type) && isClosed(e) && e.vertices?.length >= 2) return Math.abs(polyArea(e));
+  if (POLY.has(e.type) && isClosed(e) && e.vertices?.length >= 2) return Math.abs(polyArea(drawnPoly(e)));
   return null;
 }
 
@@ -59,9 +64,26 @@ export function setLineAngle(e, deg) {
   const l = lineLen(e), a = deg / R2D;
   e.endPoint.x = e.startPoint.x + l * Math.cos(a); e.endPoint.y = e.startPoint.y + l * Math.sin(a);
 }
-/** Blok ölçeği: |X| = |Y| = |Z| = s (aynalama işaretleri korunur) */
+/** Blok referansına ekleme noktası çevresinde (WCS) doğrusal dönüşüm: öznitelikler (ATTRIB) de birlikte döner/ölçeklenir.
+ *  Dizi aralıkları (MINSERT) ayrı özelliktir, korunur. */
+function aboutInsert(e, m) {
+  const px = e.insertionPoint.x * (e.extrusionDirection?.z < -0.5 ? -1 : 1), py = e.insertionPoint.y;
+  const cs = e.columnSpacing, rs = e.rowSpacing;
+  transformEntity(e, mul(translate(px, py), mul(m, translate(-px, -py))));
+  if (cs === undefined) delete e.columnSpacing; else e.columnSpacing = cs;
+  if (rs === undefined) delete e.rowSpacing; else e.rowSpacing = rs;
+}
+/** Blok açısı (°): ekleme noktası çevresinde döndürür (öznitelikler dahil) */
+export function setInsertRotation(e, deg) {
+  const r = deg / R2D, d = r - (e.rotation || 0);
+  if (e.attribs?.length && Math.abs(d) > 1e-15) aboutInsert(e, rotate(e.extrusionDirection?.z < -0.5 ? -d : d));
+  e.rotation = r;
+}
+/** Blok ölçeği: |X| = |Y| = |Z| = s (aynalama işaretleri korunur); öznitelikler aynı oranla ölçeklenir */
 export function setInsertScale(e, s) {
   const sg = (v) => (v == null || v === 0 ? 1 : Math.sign(v));
+  const k = s / (Math.abs(e.xScale ?? 1) || 1);
+  if (e.attribs?.length && Number.isFinite(k) && k > 0 && Math.abs(k - 1) > 1e-15) aboutInsert(e, scale(k, k));
   e.xScale = sg(e.xScale) * s; e.yScale = sg(e.yScale) * s; e.zScale = sg(e.zScale) * s;
 }
 const mtextPlain = (t) => !/\\[^P]|[{}]/.test(String(t || '').replace(/\\P/g, ''));
@@ -103,7 +125,7 @@ export function qpModel(ents) {
       if (closedAll) F.push({ key: 'parea', label: multi ? 'Toplam alan' : 'Alan', kind: 'ro', unit: 'A', value: sum(ents, entArea) });
       F.push({ key: 'closed', label: 'Kapalı', kind: 'bool', value: same(ents, isClosed), set: (e, v) => { e.flag = v ? (e.flag | 1) : (e.flag & ~1); } });
       if (one === 'LWPOLYLINE') F.push({ key: 'w', label: 'Genişlik', kind: 'num', unit: 'L', value: same(ents, (e) => e.constantWidth || 0), set: (e, v) => { e.constantWidth = v; }, valid: (v) => fin(v) && v >= 0 });
-      if (!multi) F.push({ key: 'nv', label: 'Köşe sayısı', kind: 'ro', value: ents[0].vertices.length });
+      if (!multi) F.push({ key: 'nv', label: 'Köşe sayısı', kind: 'ro', value: drawnPoly(ents[0]).vertices.length });
       break;
     }
     case 'TEXT':
@@ -120,7 +142,7 @@ export function qpModel(ents) {
     }
     case 'INSERT':
       F.push({ key: 'name', label: 'Blok', kind: 'ro', value: same(ents, (e) => e.name) });
-      F.push({ key: 'rot', label: 'Açı', kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
+      F.push({ key: 'rot', label: 'Açı', kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
       F.push({ key: 'sc', label: 'Ölçek', kind: 'num', value: same(ents, (e) => { const x = Math.abs(e.xScale ?? 1), y = Math.abs(e.yScale ?? 1); return Math.abs(x - y) < 1e-12 * Math.max(1, x) ? x : NaN; }), set: setInsertScale, valid: pos });
       break;
     default: {
