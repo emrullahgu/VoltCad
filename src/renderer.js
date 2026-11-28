@@ -222,43 +222,52 @@ export class Renderer {
           texts.push({ p, col, px, isSel });
         } else if (p.t === 'img') {
           this.drawImage(ctx, p, X, Y, s, opts);
+        } else if (p.t === 'wipe') {
+          // WIPEOUT (src/wipeout.js): altında kalanların bekleyen toplu çizimleri basılır, maske zemin rengiyle doldurulur
+          flushBatched();
+          this.drawFill(ctx, p, opts.bg ?? (dark ? '#1b1f24' : '#ffffff'), X, Y, s, dark);
         }
       }
     }
-    ctx.lineWidth = opts.lineWidth || 1;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-    for (const [key, g] of strokes) {
-      const [col, lw, dash] = key.split('|'); // renk rgba(...) olabilir; içinde '|' yok
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw ? +lw * (opts.lineWidth || 1) : (opts.lineWidth || 1);
-      ctx.setLineDash(dash ? dash.split(',').map(Number) : []);
-      for (const path of g.list) ctx.stroke(path);
-    }
-    ctx.setLineDash([]); ctx.lineWidth = opts.lineWidth || 1;
-    for (const t of texts) {
-      if (t.wide) {
-        const path = new Path2D(); addPl(path, t.p);
-        ctx.save(); ctx.lineWidth = t.p.width * s; ctx.strokeStyle = t.col; ctx.lineCap = 'butt'; ctx.stroke(path); ctx.restore();
-        continue;
+    flushBatched();
+    /** Toplu çizgi ve yazı çizimlerini basar (çizim sonunda ve her WIPEOUT maskesinden önce) */
+    function flushBatched() {
+      ctx.lineWidth = opts.lineWidth || 1;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      for (const [key, g] of strokes) {
+        const [col, lw, dash] = key.split('|'); // renk rgba(...) olabilir; içinde '|' yok
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw ? +lw * (opts.lineWidth || 1) : (opts.lineWidth || 1);
+        ctx.setLineDash(dash ? dash.split(',').map(Number) : []);
+        for (const path of g.list) ctx.stroke(path);
       }
-      const { p, col, px } = t;
-      ctx.save();
-      ctx.translate(X(p.x), Y(p.y));
-      ctx.rotate(-p.rot);
-      if (p.wf && p.wf !== 1) ctx.scale(p.wf, 1);
-      if (px < 3) {
-        // okunamayacak kadar küçük yazılar: gri çubuk
-        ctx.fillStyle = col; ctx.globalAlpha = 0.35;
-        const w = p.str.length * px * 0.75;
-        ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
-      } else {
-        ctx.font = `${(px / CAP).toFixed(1)}px Arial, "Segoe UI", sans-serif`;
-        ctx.textAlign = p.ha; ctx.textBaseline = p.va;
-        ctx.fillStyle = t.isSel ? '#4da3ff' : col;
-        ctx.fillText(p.str, 0, 0);
+      ctx.setLineDash([]); ctx.lineWidth = opts.lineWidth || 1;
+      for (const t of texts) {
+        if (t.wide) {
+          const path = new Path2D(); addPl(path, t.p);
+          ctx.save(); ctx.lineWidth = t.p.width * s; ctx.strokeStyle = t.col; ctx.lineCap = 'butt'; ctx.stroke(path); ctx.restore();
+          continue;
+        }
+        const { p, col, px } = t;
+        ctx.save();
+        ctx.translate(X(p.x), Y(p.y));
+        ctx.rotate(-p.rot);
+        if (p.wf && p.wf !== 1) ctx.scale(p.wf, 1);
+        if (px < 3) {
+          // okunamayacak kadar küçük yazılar: gri çubuk
+          ctx.fillStyle = col; ctx.globalAlpha = 0.35;
+          const w = p.str.length * px * 0.75;
+          ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
+        } else {
+          ctx.font = `${(px / CAP).toFixed(1)}px Arial, "Segoe UI", sans-serif`;
+          ctx.textAlign = p.ha; ctx.textBaseline = p.va;
+          ctx.fillStyle = t.isSel ? '#4da3ff' : col;
+          ctx.fillText(p.str, 0, 0);
+        }
+        ctx.restore();
       }
-      ctx.restore();
+      strokes.clear(); texts.length = 0;
     }
     if (sel && sel.size) {
       ctx.save();
