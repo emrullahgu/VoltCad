@@ -45,3 +45,13 @@ export function extData(key, init = {}) {
   if (!p.ext[key]) p.ext[key] = init;
   return p.ext[key];
 }
+
+// ---- Ek uzantı noktaları (sona eklenir) ----
+//   registerNativeHook({key, save: (doc) => data|undefined, load: (doc, data) => void})
+//       .vcad'de belge kapsamlı eklenti verisi (toNative → o.docExt[key]; loadNative → load(doc, o.docExt?.[key]); veri yoksa undefined)
+//   registerLayerPanel({render?: (ctx) => HTMLElement|null, filter?: (L, ctx) => boolean})
+//       Katmanlar sekmesi: araç satırı ekleme ve liste süzgeci; ctx = {doc, counts: Map(katman → nesne sayısı), refresh()}
+registry.nativeHooks = [];
+registry.layerPanel = [];
+export function registerNativeHook(h) { registry.nativeHooks.push(h); }
+export function registerLayerPanel(p) { registry.layerPanel.push(p); }

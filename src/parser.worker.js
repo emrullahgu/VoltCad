@@ -2,6 +2,7 @@
 import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from './normalize.js';
 import { groupsFromLibredwg } from './groups.js';
+import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 
 let libPromise = null;
@@ -36,6 +37,7 @@ self.onmessage = async (ev) => {
       layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })),
       entities: db.entities,
       groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
+      layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
       version,
     };
     self.postMessage({ id, ok: true, db: out });

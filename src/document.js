@@ -190,6 +190,7 @@ export class CadDocument {
     this.constraints = (o.constraints || []).map((c) => ({ ...c, a: { ...c.a, id: map.get(c.a.id) }, b: c.b ? { ...c.b, id: map.get(c.b.id) } : undefined })).filter((c) => c.a.id != null && (!c.b || c.b.id != null));
     restoreGroups(this, o.groups, map);
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
+    for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
     this.reindex();
     this.emit('load');
   }
@@ -201,7 +202,8 @@ export class CadDocument {
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
       constraints: this.constraints, idMap: this.order,
       groups: serializeGroups(this),
-      layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })), ...extra,
+      layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })),
+      docExt: Object.fromEntries((EXT.nativeHooks || []).map((k) => [k.key, k.save(this)]).filter(([, v]) => v !== undefined)), ...extra,
     };
   }
 

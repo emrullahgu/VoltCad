@@ -1779,6 +1779,7 @@ function renderLayers() {
     for (const name of names) {
       if (layerFilter && !name.toLocaleLowerCase('tr').includes(layerFilter.toLocaleLowerCase('tr'))) continue;
       const L = doc.layers.get(name);
+      if (EXT.layerPanel?.some((p) => p.filter && !p.filter(L, lctx))) continue;
       const color = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color, class: 'swatch', title: 'Katman rengi', oninput: (e) => { L.color = e.target.value; renderer.request(); doc.dirty = true; updateTitle(); } });
       list.append(h('div', { class: 'layer' + (L.off || L.frozen ? ' off' : '') + (editor.currentLayer === name ? ' current' : ''), 'data-name': name },
         h('button', { class: 'lbtn' + (!L.off && !L.frozen ? ' on' : ''), title: 'Görünürlük', html: !L.off && !L.frozen ? ICON.eye : ICON.eyeOff, onclick: () => { const vis = !L.off && !L.frozen; L.off = vis; if (!vis) L.frozen = false; for (const id of [...editor.sel]) if (doc.items.get(id)?.e.layer === name && L.off) editor.sel.delete(id); renderList(); renderer.request(); } }),
@@ -1788,8 +1789,9 @@ function renderLayers() {
         h('span', { class: 'cnt' }, counts.get(name) || '')));
     }
   }
+  const lctx = { doc, counts, refresh: () => renderList() };
   renderList();
-  box.replaceChildren(h('div', { class: 'layer-tools' }, filter, newBtn), h('div', { class: 'layer-tools' }, allOn, isolate), list,
+  box.replaceChildren(h('div', { class: 'layer-tools' }, filter, newBtn), h('div', { class: 'layer-tools' }, allOn, isolate), ...(EXT.layerPanel || []).map((p) => p.render?.(lctx)).filter(Boolean), list,
     h('p', { class: 'muted', style: 'font-size:11px' }, 'Ada tıklayınca geçerli katman olur. Göz: aç/kapa, kilit: seçilemez.'));
 }
 
