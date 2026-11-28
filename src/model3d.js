@@ -15,42 +15,58 @@ const minZ = (pts) => { let m = Infinity; for (const p of pts) if (p) m = Math.m
 
 // ---------------------------------------------------------------- yükseklik / kalınlık
 
-/** Nesnenin yüksekliği (Z). Desteklenmeyen türde null. 3B nesnelerde (3DFACE, 3B polyline, spline) en küçük Z. */
+/**
+ * DXF'te noktaları/yüksekliği OCS'de (nesne koordinat sistemi) saklanan türler. Ekstrüzyon yönü (210/220/230) = (0,0,−1)
+ * olduğunda keyfi eksen algoritması OCS X = (−1,0,0), Y = (0,1,0), Z = (0,0,−1) verir → WCS z = −(OCS z).
+ * LINE, ELLIPSE, MTEXT, POINT, SPLINE, 3DFACE, 3B polyline noktaları WCS'dedir.
+ */
+const OCS_TYPES = new Set(['CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'TEXT', 'INSERT', 'SOLID', 'TRACE']);
+/** Ekstrüzyon yönünün Z işareti: (0,0,−1) → −1, aksi halde +1 */
+export const ocsSign = (e) => (e?.extrusionDirection?.z < -0.5 ? -1 : 1);
+const zSign = (e) => (OCS_TYPES.has(e?.type) ? ocsSign(e) : 1);
+const signed = (s, v) => (v === 0 ? 0 : s * v); // −0 üretme
+
+/**
+ * Nesnenin WCS yüksekliği (Z). Desteklenmeyen türde null. 3B nesnelerde (3DFACE, 3B polyline, spline) en küçük Z.
+ * OCS'si ters (Z = −1) nesnelerde saklanan OCS değerinin işareti çevrilir (WCS z = −OCS z).
+ */
 export function getElevation(e) {
+  let z;
   switch (e?.type) {
     case 'LINE': return zOf(e.startPoint);
-    case 'CIRCLE': case 'ARC': case 'ELLIPSE': return zOf(e.center);
-    case 'LWPOLYLINE': case 'POLYLINE2D': return Number.isFinite(e.elevation) ? e.elevation : 0;
-    case 'TEXT': return e.elevation || zOf(e.startPoint);
-    case 'MTEXT': case 'INSERT': return zOf(e.insertionPoint);
+    case 'CIRCLE': case 'ARC': case 'ELLIPSE': z = zOf(e.center); break;
+    case 'LWPOLYLINE': case 'POLYLINE2D': z = Number.isFinite(e.elevation) ? e.elevation : 0; break;
+    case 'TEXT': z = e.elevation || zOf(e.startPoint); break;
+    case 'MTEXT': case 'INSERT': z = zOf(e.insertionPoint); break;
     case 'POINT': return zOf(e.position);
-    case 'SOLID': case 'TRACE': return e.elevation || zOf(e.corner1);
+    case 'SOLID': case 'TRACE': z = e.elevation || zOf(e.corner1); break;
     case '3DFACE': return minZ([e.corner1, e.corner2, e.corner3, e.corner4]);
     case 'POLYLINE3D': return minZ(e.vertices || []);
     case 'SPLINE': return minZ([...(e.controlPoints || []), ...(e.fitPoints || [])]);
     default: return null;
   }
+  return signed(zSign(e), z);
 }
 
-/** Yüksekliği z yapar (3B nesnelerde tüm noktalar birlikte kaydırılır). Desteklenmiyorsa false. */
+/** WCS yüksekliğini z yapar (3B nesnelerde tüm noktalar birlikte kaydırılır; OCS türlerinde OCS değeri yazılır). Desteklenmiyorsa false. */
 export function setElevation(e, z) {
   const z0 = getElevation(e);
   if (z0 == null || !Number.isFinite(z)) return false;
-  const dz = z - z0;
+  const dz = z - z0, zo = signed(zSign(e), z); // dz: WCS kaydırma (3B nesneler); zo: saklanan (OCS) değer
   switch (e.type) {
     case 'LINE': e.startPoint.z = zOf(e.startPoint) + dz; e.endPoint.z = zOf(e.endPoint) + dz; break;
-    case 'CIRCLE': case 'ARC': case 'ELLIPSE': setZ(e.center, z); break;
-    case 'LWPOLYLINE': case 'POLYLINE2D': e.elevation = z; break;
+    case 'CIRCLE': case 'ARC': case 'ELLIPSE': setZ(e.center, zo); break;
+    case 'LWPOLYLINE': case 'POLYLINE2D': e.elevation = zo; break;
     case 'TEXT':
-      setZ(e.startPoint, z);
-      if (e.endPoint) setZ(e.endPoint, z);
-      if ('elevation' in e) e.elevation = z;
+      setZ(e.startPoint, zo);
+      if (e.endPoint) setZ(e.endPoint, zo);
+      if ('elevation' in e) e.elevation = zo;
       break;
-    case 'MTEXT': case 'INSERT': setZ(e.insertionPoint, z); break;
-    case 'POINT': setZ(e.position, z); break;
+    case 'MTEXT': case 'INSERT': setZ(e.insertionPoint, zo); break;
+    case 'POINT': setZ(e.position, zo); break;
     case 'SOLID': case 'TRACE':
-      for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) if (e[k]) setZ(e[k], z);
-      if ('elevation' in e) e.elevation = z;
+      for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) if (e[k]) setZ(e[k], zo);
+      if ('elevation' in e) e.elevation = zo;
       break;
     case '3DFACE': for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) if (e[k]) e[k].z = zOf(e[k]) + dz; break;
     case 'POLYLINE3D': for (const v of e.vertices || []) v.z = zOf(v) + dz; break;
@@ -60,10 +76,14 @@ export function setElevation(e, z) {
   return true;
 }
 
-export const getThickness = (e) => (THICK_TYPES.has(e?.type) ? (Number.isFinite(e.thickness) ? e.thickness : 0) : null);
+/**
+ * 3B kalınlık, WCS +Z yönünde ölçülen değer: kalınlık (DXF 39) nesnenin ekstrüzyon yönünde uzanır; OCS'si ters (Z = −1)
+ * nesnelerde saklanan değerin işareti çevrilir. Desteklenmeyen türde null.
+ */
+export const getThickness = (e) => (THICK_TYPES.has(e?.type) ? signed(ocsSign(e), Number.isFinite(e.thickness) ? e.thickness : 0) : null);
 export function setThickness(e, t) {
   if (!THICK_TYPES.has(e?.type) || !Number.isFinite(t)) return false;
-  e.thickness = t;
+  e.thickness = signed(ocsSign(e), t);
   return true;
 }
 
@@ -229,7 +249,8 @@ export const isProfile = (e) => !!e && ((e.type === 'CIRCLE' && e.radius > 0) ||
 
 /**
  * Kapalı profilin WCS noktaları.
- * Dönüş: {pts: [[x,y],...] (kapanış tekrarsız), z (taban yüksekliği), dir (+1; OCS Z=-1 ise -1), corners: Set(izo çizgi köşeleri)} ya da null.
+ * Dönüş: {pts: [[x,y],...] (kapanış tekrarsız), z (WCS taban yüksekliği), dir (ekstrüzyon Z işareti: +1; OCS Z=−1 ise −1),
+ *         corners: Set(izo çizgi köşeleri)} ya da null. OCS Z=−1 ise x aynalanır (WCS x = −OCS x).
  * Daire `segments` (4'ün katına yuvarlanır) kenarlı düzgün çokgen olarak örneklenir; yaylı polyline yayları geometry.bulgePts ile.
  */
 export function profileOf(e, { segments = 64 } = {}) {
@@ -257,8 +278,7 @@ export function profileOf(e, { segments = 64 } = {}) {
   const { pts, map } = cleanRing(raw, ext * 1e-9);
   if (pts.length < 3 || Math.abs(signedArea(pts)) <= ext * ext * 1e-12) return null;
   const cs = new Set(); map.forEach((orig, i) => { if (corners.has(orig)) cs.add(i); });
-  const z0 = getElevation(e);
-  return { pts, z: flip ? -z0 : z0, dir: flip ? -1 : 1, corners: cs };
+  return { pts, z: getElevation(e), dir: flip ? -1 : 1, corners: cs }; // getElevation WCS değer verir
 }
 
 /** Profil, h yüksekliği: kapak üçgenleri (alt: −Z normal, üst: +Z normal). Sınır kenarları görünür, iç köşegenler görünmez. */
@@ -281,8 +301,8 @@ function capFaces(pts, zb, zt, props, which = 'both') {
 }
 
 /**
- * EXTRUDE (saf): kapalı profil + yükseklik.
- *  mode 'thickness': profilin kalınlığı (DXF 39) = h; caps ise alt/üst kapak 3DFACE'leri eklenir.
+ * EXTRUDE (saf): kapalı profil + yükseklik h (WCS Z yönünde; eksi: aşağı).
+ *  mode 'thickness': profilin kalınlığı (DXF 39) = h (OCS'si ters profilde −h saklanır); caps ise alt/üst kapak 3DFACE'leri eklenir.
  *  mode 'mesh':      profil değişmez; yan yüzler (dörtgen 3DFACE) + caps ise kapak üçgenleri.
  * Dönüş: {modified: yeni profil nesnesi | null, faces: [3DFACE], warning?: string}
  */
@@ -303,7 +323,7 @@ export function extrudeProfile(e, h, { mode = 'thickness', caps = false, segment
     pts = [...pts].reverse();
     corners = new Set([...corners].map((i) => n - 1 - i)); // ters çevrilen halkada köşe dizini
   }
-  const z1 = pr.z, z2 = pr.z + h * pr.dir;
+  const z1 = pr.z, z2 = pr.z + h; // h > 0: WCS +Z (yukarı); OCS'si ters profilde de (setThickness işareti çevirir)
   const zb = Math.min(z1, z2), zt = Math.max(z1, z2);
   if (mode === 'mesh') {
     const n = pts.length;

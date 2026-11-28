@@ -26,13 +26,12 @@ const flipped = (e) => e.extrusionDirection?.z < -0.5;
 /**
  * OCS z=−1 (aynalı) çoklu çizgiyi WCS karşılığına çevrilmiş kopya olarak verir (köşe sırası, dolayısıyla parametreler korunur).
  * Keyfi eksen algoritmasında N = (0,0,−1) için OCS X = (−1,0,0), Y = (0,1,0) → WCS (x, y, z) = (−x, y, −z).
- * normalizeOcs x'i ve bulge işaretini çevirir; yükselti (elevation) burada ayrıca ters işaretlenir.
+ * normalizeOcs x'i, bulge işaretini ve yükseltiyi (elevation) çevirir.
  */
 const wcsPoly = (e) => {
   if (!flipped(e)) return e;
   const c = structuredClone(e);
   normalizeOcs(c);
-  if (c.elevation) c.elevation = -c.elevation;
   return c;
 };
 

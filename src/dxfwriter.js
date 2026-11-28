@@ -39,8 +39,12 @@ function extr(w, e) {
   if (z && z.z < -0.5) { w.g(210, 0); w.g(220, 0); w.g(230, -1); }
 }
 
+/** 3B kalınlık (39): LINE, CIRCLE, ARC, POLYLINE — ekstrüzyon yönünde yükseltme */
+function thick(w, e) { if (e.thickness) w.g(39, e.thickness); }
+
 function writePolyline(w, e, verts, closed, flag3d = false) {
   common(w, 'POLYLINE', e);
+  if (!flag3d) thick(w, e);
   w.i(66, 1); w.g(10, 0); w.g(20, 0); w.g(30, e.elevation || 0);
   w.i(70, (closed ? 1 : 0) | (flag3d ? 8 : 0));
   if (e.constantWidth) { w.g(40, e.constantWidth); w.g(41, e.constantWidth); }
@@ -113,14 +117,15 @@ function writeEntity(w, e, blocks) {
   if (e._xf) return writeExploded(w, e, blocks);
   switch (e.type) {
     case 'LINE':
-      common(w, 'LINE', e);
+      common(w, 'LINE', e); thick(w, e);
       w.g(10, e.startPoint.x); w.g(20, e.startPoint.y); w.g(30, e.startPoint.z || 0);
       w.g(11, e.endPoint.x); w.g(21, e.endPoint.y); w.g(31, e.endPoint.z || 0);
+      extr(w, e);
       return;
     case 'CIRCLE':
-      common(w, 'CIRCLE', e); w.g(10, e.center.x); w.g(20, e.center.y); w.g(30, 0); w.g(40, e.radius); extr(w, e); return;
+      common(w, 'CIRCLE', e); thick(w, e); w.g(10, e.center.x); w.g(20, e.center.y); w.g(30, e.center.z || 0); w.g(40, e.radius); extr(w, e); return;
     case 'ARC':
-      common(w, 'ARC', e); w.g(10, e.center.x); w.g(20, e.center.y); w.g(30, 0); w.g(40, e.radius);
+      common(w, 'ARC', e); thick(w, e); w.g(10, e.center.x); w.g(20, e.center.y); w.g(30, e.center.z || 0); w.g(40, e.radius);
       w.g(50, e.startAngle * R2D); w.g(51, e.endAngle * R2D); extr(w, e); return;
     case 'LWPOLYLINE': case 'POLYLINE2D':
       writePolyline(w, e, (e.vertices || []).filter((v) => !(v.flag & 16)), (e.flag & 1) === 1); return;
@@ -132,6 +137,7 @@ function writeEntity(w, e, blocks) {
       common(w, e.type === '3DFACE' ? '3DFACE' : 'SOLID', e);
       const c4 = e.corner4 || e.corner3;
       [e.corner1, e.corner2, e.corner3, c4].forEach((p, k) => { w.g(10 + k, p.x); w.g(20 + k, p.y); w.g(30 + k, p.z || 0); });
+      if (e.type === '3DFACE' && (e.flag & 15)) w.i(70, e.flag & 15); // görünmez kenar bayrakları (1,2,4,8)
       extr(w, e); return;
     }
     case 'TEXT':

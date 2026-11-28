@@ -41,6 +41,8 @@ export function attachViewerTools(v) {
   const meas = new THREE.Group(); meas.renderOrder = 999; v.scene.add(meas);
   const st = { on: false, a: null, hover: null, down: null, raf: 0, inited: false };
   const unit = () => UNIT[v.doc?.units ?? 4] ?? '';
+  // ondalık basamak: mm/cm çizimlerde 2; m/ft/inç (büyük birim) 4, birimsiz 3 — küçük ölçüler sıfıra yuvarlanmasın
+  const dec = () => ({ 0: 3, 1: 4, 2: 4, 6: 4 }[v.doc?.units ?? 4] ?? 2);
   const clearMeas = () => { for (const o of meas.children) { o.geometry?.dispose(); o.material?.dispose(); } meas.clear(); };
   const drawMeas = (pts) => {
     clearMeas();
@@ -73,11 +75,12 @@ export function attachViewerTools(v) {
   function click(ev) {
     const p = pick(ev);
     if (!p) { out.textContent = `Köşe bulunamadı (${SNAP_PX} px içinde)`; return; }
-    if (!st.a) { st.a = P(p); drawMeas([st.a]); out.textContent = `1. köşe: ${f(p.x)}; ${f(p.y)}; ${f(p.z)} — 2. köşeyi seçin`; v.render(); return; }
+    const k = dec();
+    if (!st.a) { st.a = P(p); drawMeas([st.a]); out.textContent = `1. köşe: ${f(p.x, k)}; ${f(p.y, k)}; ${f(p.z, k)} — 2. köşeyi seçin`; v.render(); return; }
     const a = st.a, b = P(p), r = measure3(a, b), u = unit();
     v.lastMeasure = { a, b, ...r };
     drawMeas([a, b]);
-    out.textContent = `Mesafe ${f(r.d)} ${u}   ΔX ${f(r.dx)}  ΔY ${f(r.dy)}  ΔZ ${f(r.dz)}  (XY ${f(r.dxy)})`;
+    out.textContent = `Mesafe ${f(r.d, k)} ${u}   ΔX ${f(r.dx, k)}  ΔY ${f(r.dy, k)}  ΔZ ${f(r.dz, k)}  (XY ${f(r.dxy, k)})`;
     st.a = null;
     v.render();
   }
@@ -103,7 +106,7 @@ export function attachViewerTools(v) {
     projBtn.classList.toggle('primary', v.isOrtho);
     clipChk.checked = v.clip.on;
     if (Math.abs(+clipRng.value - v.clip.z) > 1e-9) clipRng.value = String(v.clip.z);
-    clipVal.textContent = v.clip.on ? `Z ≤ ${f(v.clip.z, 1)}` : '';
+    clipVal.textContent = v.clip.on ? `Z ≤ ${f(v.clip.z, dec() - 1)}` : '';
     measBtn.textContent = st.on ? 'Ölçümü bitir' : 'Ölç (3B)';
     measBtn.classList.toggle('primary', st.on);
   }

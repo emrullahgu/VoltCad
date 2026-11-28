@@ -71,7 +71,9 @@ registerTool('m3dExtrude', (ed) => {
       if (u === 'P') { o.caps = !o.caps; t.ask(); return true; }
       const mb = u.match(/^B\s*=?\s*(\d+)$/);
       if (mb) { o.segments = Math.min(256, Math.max(8, Math.ceil(+mb[1] / 4) * 4)); t.ask(); return true; }
-      const v = num(s);
+      // 2. nokta isteminde giriş noktadır ("x,y" = nokta; tek sayı: imleç yönünde doğrudan mesafe) — editor.parsePoint çözer
+      if (o.p0) return false;
+      const v = num(s); // yükseklik: virgül ondalık ayırıcı (2,5 = 2.5); nokta için x;y veya x,y,z
       if (v == null) return false;
       t.run(v);
       return true;
@@ -104,14 +106,15 @@ registerTool('m3dExtrude', (ed) => {
     preview(ctx, r, c) {
       if (!o.p0) return;
       linePath(ctx, r, [o.p0, c]);
-      drawLabel(ctx, r, c, `h = ${f(Math.hypot(c[0] - o.p0[0], c[1] - o.p0[1]))} ${ed.unitName()}`);
+      drawLabel(ctx, r, c, `h = ${f(Math.hypot(c[0] - o.p0[0], c[1] - o.p0[1], (c[2] || 0) - (o.p0[2] || 0)))} ${ed.unitName()}`); // run() ile aynı (3B) mesafe
     },
   };
   return t;
 }, { needsSel: true });
 
 // 3DFACE: 3 veya 4 köşe (x,y,z); Z yazılmazsa geçerli yükseklik. G: sonraki kenar görünmez. 4. köşeden sonra
-// AutoCAD gibi devam eder: yeni yüz önceki yüzün 4. ve 3. köşesiyle başlar. Enter: (3 köşe varsa üçgen) bitir.
+// AutoCAD gibi devam eder: önceki yüzün 3. ve 4. köşesi sırasıyla yeni yüzün 1. ve 2. köşesi olur (merdiven düzeni:
+// P1 P2 P3 P4 → P3 P4 P5 P6); ortak kenar (P3→P4) görünmezse yeni yüzde de görünmez. Enter: (3 köşe varsa üçgen) bitir.
 registerTool('m3dFace', (ed) => {
   const props = () => { const { layer, colorIndex, lineType } = ed.newEntityProps(); return { layer, colorIndex, lineType }; };
   const t = {
@@ -136,7 +139,7 @@ registerTool('m3dFace', (ed) => {
       const flag = (a ? 1 : 0) | (b ? 2 : 0) | (n === 4 ? (c ? 4 : 0) | (d ? 8 : 0) : (c ? 8 : 0));
       const face = make3dFace(t.pts.slice(0, n), props(), flag);
       if (face) { ed.doc.addEntities('3DFACE', [face]); t.made++; } else ed.app.message('3DFACE: köşeler doğrusal / çakışık (sıfır alan) — yüz oluşturulmadı', true);
-      if (n === 4) { const [, , c3, c4] = t.pts; t.pts = [c4, c3]; t.inv = [!!c, false]; t.ask(); }
+      if (n === 4) { const [, , c3, c4] = t.pts; t.pts = [c3, c4]; t.inv = [!!c, false]; t.ask(); }
     },
     finish() {
       if (t.pts.length === 3) t.emit(3);

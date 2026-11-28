@@ -777,11 +777,13 @@ export class Editor {
     const ss = s.replace('*', '');
     const ua = wcs ? 0 : this.ucs?.a || 0;
     const R = (v) => (wcs ? v : this.rotU(v)), A = (u) => (wcs ? u : this.toW(u));
+    // göreli 2B giriş 3B taban noktasında Z'yi korur (@dx,dy ≡ @dx,dy,0)
+    const bz = base && base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
     if ((m = ss.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) {
       const d = +m[1], a = (+m[2] * Math.PI) / 180 + ua; const b = base || [0, 0];
-      return [b[0] + d * Math.cos(a), b[1] + d * Math.sin(a)];
+      return [b[0] + d * Math.cos(a), b[1] + d * Math.sin(a), ...bz];
     }
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1]]; }
+    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], ...bz]; }
     if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return A([+m[1], +m[2]]);
     // 3B nokta: x,y,z ve @dx,dy,dz (Z, UCS dönüşümünden etkilenmez); dönüş [x, y, z]
     if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], (b[2] || 0) + +m[3]]; }
@@ -790,7 +792,7 @@ export class Editor {
     if ((m = s.match(/^([\d.]+)$/)) && base) {
       // doğrudan mesafe girişi: imleç yönünde
       const d = +m[1]; const a = Math.atan2(this.cursor[1] - base[1], this.cursor[0] - base[0]);
-      return [base[0] + d * Math.cos(a), base[1] + d * Math.sin(a)];
+      return [base[0] + d * Math.cos(a), base[1] + d * Math.sin(a), ...bz];
     }
     return null;
   }

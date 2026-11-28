@@ -407,14 +407,19 @@ const VEC_KEYS = ['majorAxisEndPoint', 'direction', 'unitDirection', 'uPixel', '
 function tp(p, m) { if (p && typeof p.x === 'number') { const [x, y] = apply(m, p.x, p.y); p.x = x; p.y = y; } }
 function tv(v, m) { if (v && typeof v.x === 'number') { const x = m[0] * v.x + m[2] * v.y, y = m[1] * v.x + m[3] * v.y; v.x = x; v.y = y; } }
 
-/** OCS z=-1 (aynalı) 2B varlıkları WCS (z=+1) karşılığına çevirir */
+/**
+ * OCS z=-1 (aynalı) 2B varlıkları WCS (z=+1) karşılığına çevirir. Keyfi eksen algoritmasında N = (0,0,−1) için
+ * WCS (x, y, z) = (−x, y, −z): x ve yükseklik (OCS z) işaret değiştirir; kalınlık (DXF 39) normal yönünde ölçüldüğünden
+ * normal +Z olunca o da işaret değiştirir (3B konum ve yükseltme yönü korunur).
+ */
 export function normalizeOcs(e) {
   const z = e.extrusionDirection;
   if (!z || !(z.z < -0.5)) return;
-  if (e.type === 'CIRCLE') { e.center.x = -e.center.x; }
-  else if (e.type === 'ARC') { e.center.x = -e.center.x; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
-  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); } }
+  if (e.type === 'CIRCLE') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; }
+  else if (e.type === 'ARC') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
+  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); } if (e.elevation) e.elevation = -e.elevation; }
   else return;
+  if (e.thickness) e.thickness = -e.thickness;
   e.extrusionDirection = { x: 0, y: 0, z: 1 };
 }
 
