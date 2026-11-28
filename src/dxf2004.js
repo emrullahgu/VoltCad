@@ -94,6 +94,8 @@ export function writeDxf2004(doc) {
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
   // ---------- Blok kullanımı ----------
+  // dinamik blok eklemesi → duruma özel statik blok; blok tanımlarının içindeki eklemeler (ör. ilişkili dizi VC_ARRAY_n) dahil,
+  // aksi halde iç içe ekleme tüm durumların birleşimini taşıyan görünürlük bloğuna başvurur (AutoCAD'de durumlar üst üste çizilir)
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   // paftalar (kâğıt alanı)
@@ -105,7 +107,7 @@ export function writeDxf2004(doc) {
       scanLt(e);
       if (e.type === 'INSERT' && !e._xf && doc.blocks.has(e.name) && !usedSet.has(e.name)) {
         usedSet.add(e.name);
-        visit(doc.blocks.get(e.name).entities || []);
+        visit((doc.blocks.get(e.name).entities || []).map(dyn));
         used.push(e.name);
       }
     }
@@ -205,8 +207,15 @@ export function writeDxf2004(doc) {
   /** Gerçek DIMENSION nesnesi + anonim *D bloğu; desteklenmeyen türde false döner (patlatılarak yazılır) */
   function writeDimension(e, owner) {
     const k = e._kind || null;
-    const linear = !k && e.subDefinitionPoint1 && e.subDefinitionPoint2;
-    if (!linear && !['rad', 'dia', 'ang', 'ord'].includes(k)) return false;
+    // DWG/DXF'ten okunan ölçü (VoltCAD dışı): tür 70 grubundan; açısal/koordinat ölçülerde de 13/14 noktaları bulunduğundan
+    // yalnız 13/14 varlığına bakılırsa doğrusal sanılıp yanlış türde yazılır (ikinci kuşakta açı → doğrusal ölçü)
+    const raw = !e._native && !k ? (e.dimensionType ?? 0) & 15 : null;
+    const linear = !k && (raw == null || raw <= 1) && e.subDefinitionPoint1 && e.subDefinitionPoint2;
+    // çap/yarıçap (3/4), 3 noktalı açı (5), koordinat (6) — libredwg-web adları: definitionPoint = 10, centerPoint = 15,
+    // subDefinitionPoint1/2 = 13/14, leaderLength = 40; 2 doğrulu açı (2) ve eksik noktalı ölçü patlatılarak yazılır
+    const s12 = !!(e.subDefinitionPoint1 && e.subDefinitionPoint2);
+    const rawKind = raw === 3 || raw === 4 ? !!e.centerPoint : raw === 5 ? s12 && !!e.centerPoint : raw === 6 ? s12 : false;
+    if (!linear && !rawKind && !['rad', 'dia', 'ang', 'ord'].includes(k)) return false;
     // blok içeriği: ölçünün çizimi (katman 0, renk ByBlock)
     let ents;
     const src = !e._native && e.name && doc.blocks.get(e.name);
@@ -221,7 +230,12 @@ export function writeDxf2004(doc) {
     dimBlocks.push({ name, br, ents });
     const P3 = (p) => ({ x: p?.x || 0, y: p?.y || 0, z: 0 });
     let type, def, mid = e.textPoint, sub = [];
-    if (linear) {
+    if (rawKind) {
+      type = (e.dimensionType ?? raw) & (15 | 64); def = e.definitionPoint || { x: 0, y: 0 };
+      if (raw === 3 || raw === 4) sub = [[raw === 4 ? 'AcDbRadialDimension' : 'AcDbDiametricDimension', [[15, e.centerPoint]], null, e.leaderLength || 0]];
+      else if (raw === 5) sub = [['AcDb3PointAngularDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2], [15, e.centerPoint]]]];
+      else sub = [['AcDbOrdinateDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]]]];
+    } else if (linear) {
       const g = dimGeometry(e);
       const aligned = ((e.dimensionType ?? 0) & 15) === 1;
       type = aligned ? 1 : 0;
@@ -475,7 +489,7 @@ export function writeDxf2004(doc) {
     blk.s(2, name); blk.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0); blk.pt(10, bp); blk.s(3, name); blk.raw(1, '');
     out.a = [];
     inBlockDef = true;
-    for (const be of b.entities || []) writeEnt(be, bh);
+    for (const be of b.entities || []) writeEnt(dyn(be), bh);
     inBlockDef = false;
     blk.a.push(...out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');

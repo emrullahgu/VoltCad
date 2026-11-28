@@ -215,14 +215,18 @@ export class Editor {
         let id = cands[0] ?? null;
         // seçim döngüsü: aynı noktaya yeniden tıklanınca üst üste binen sıradaki nesne
         const lc = this._lastClick;
-        if (!d.shift && lc && cands.length > 1 && Math.hypot(sx - lc.sx, sy - lc.sy) < 4 && this.sel.size === 1 && this.sel.has(lc.id) && cands.includes(lc.id)) {
-          id = cands[(cands.indexOf(lc.id) + 1) % cands.length];
+        // grup seçimiyle genişleyen seçimde de döngü sürer (seçim önceki tıklamanın sonucuysa); seçimde zaten olan adaylar atlanır
+        if (!d.shift && lc && cands.length > 1 && Math.hypot(sx - lc.sx, sy - lc.sy) < 4 && this.sel.size === (lc.n ?? 1) && this.sel.has(lc.id) && cands.includes(lc.id)) {
+          const k0 = cands.indexOf(lc.id);
+          id = lc.id;
+          for (let j = 1; j < cands.length; j++) { const c = cands[(k0 + j) % cands.length]; if (!this.sel.has(c)) { id = c; break; } }
           this.app.message(`Seçim döngüsü ${cands.indexOf(id) + 1}/${cands.length}: ${this.doc.items.get(id).e.type} (${this.doc.items.get(id).e.layer})`);
         } else if (!d.shift && cands.length > 1) this.app.message(`${cands.length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın`);
         this._lastClick = { sx, sy, id };
         if (!d.shift) this.sel.clear();
         const grp = id != null ? this.pickExpand?.([id]) || [id] : [];
         if (id != null) { if (d.shift && this.sel.has(id)) grp.forEach((x) => this.sel.delete(x)); else grp.forEach((x) => this.sel.add(x)); }
+        this._lastClick.n = d.shift ? -1 : this.sel.size; // bu tıklamanın ürettiği seçim boyu (grup genişletmesi dahil)
       } else {
         const [x0, y0] = this.r.toWorld(Math.min(d.start[0], sx), Math.max(d.start[1], sy));
         const [x1, y1] = this.r.toWorld(Math.max(d.start[0], sx), Math.min(d.start[1], sy));

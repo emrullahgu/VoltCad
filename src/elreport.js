@@ -148,9 +148,13 @@ export async function electricalReport(list, meta = {}, src = null) {
 
   // ---------- 4. Sonuç ----------
   // ---------- Ek hesaplar (eklentiler) ----------
+  // başlık yalnız bir bölüm içerik yazınca eklenir (eklentiler kayıtlı ama verisi yoksa — ör. topraklama ağı / fotometri
+  // hesabı yapılmamış projede — boş "3A" başlığı basılmaz)
   if (EXT.reportSections.length) {
-    D.heading('3A. Ek hesaplar');
-    for (const fn of EXT.reportSections) { try { fn(D, { list, res, meta, src, order, f, issues }); } catch (err) { D.para(`Bölüm oluşturulamadı: ${err.message}`, 8.5, { color: BAD }); } }
+    let opened = false;
+    const open = () => { if (!opened) { opened = true; D.heading('3A. Ek hesaplar'); } };
+    const DX = new Proxy(D, { get: (t, k) => (typeof t[k] === 'function' ? (...a) => { open(); return t[k](...a); } : t[k]) });
+    for (const fn of EXT.reportSections) { try { fn(DX, { list, res, meta, src, order, f, issues }); } catch (err) { open(); D.para(`Bölüm oluşturulamadı: ${err.message}`, 8.5, { color: BAD }); } }
   }
 
   D.heading('4. Sonuç');
