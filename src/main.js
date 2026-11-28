@@ -1946,6 +1946,7 @@ function renderProps() {
         a2('Konum', ro(`${fmt(e.insertionPoint.x)}, ${fmt(e.insertionPoint.y)}`));
         a2('Açı (°)', numIn((e.rotation || 0) * R2D, (v) => set('Blok açısı', (x) => { x.rotation = v / R2D; })));
         a2('Ölçek X/Y', ro(`${fmt(e.xScale ?? 1, 4)} / ${fmt(e.yScale ?? 1, 4)}`));
+        if (EXT.commands.ARRAYEDIT && ((e.rowCount || 1) > 1 || (e.columnCount || 1) > 1)) a2('Dizi', h('div', { class: 'row' }, ro(`${e.rowCount || 1} satır × ${e.columnCount || 1} sütun`), h('button', { class: 'btn small', type: 'button', onclick: () => editor.run('ARRAYEDIT') }, 'Düzenle…')));
         for (const [i, a] of (e.attribs || []).entries()) {
           const t = typeof a.text === 'object' ? a.text : a;
           a2(a.tag || `ÖZN${i + 1}`, h('input', { value: t.text || '', onchange: (ev) => set('Öznitelik', (x) => { const at = x.attribs[i]; if (typeof at.text === 'object') at.text.text = ev.target.value; else at.text = ev.target.value; }) }));

@@ -457,7 +457,7 @@ export function transformEntity(e, m) {
     case 'INSERT': {
       e.xScale = (e.xScale ?? 1) * sc; e.yScale = (e.yScale ?? 1) * sc; e.zScale = (e.zScale ?? 1) * sc;
       if (mir) { e.rotation = ang - (e.rotation || 0); e.yScale = -e.yScale; } else e.rotation = (e.rotation || 0) + ang;
-      e.columnSpacing = (e.columnSpacing || 0) * sc; e.rowSpacing = (e.rowSpacing || 0) * sc;
+      e.columnSpacing = (e.columnSpacing || 0) * sc; e.rowSpacing = (e.rowSpacing || 0) * sc * (mir ? -1 : 1); // aynada yScale gibi satır yönü de döner (MINSERT)
       for (const at of e.attribs || []) transformEntity(at, m);
       break;
     }

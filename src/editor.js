@@ -573,6 +573,7 @@ export class Editor {
         return;
       }
       case 'array': {
+        if (EXT.tools.array || EXT.actions.array) break; // eklenti (src/ext/arrays.js): tür seçimi + ARRAYRECT diyaloğu
         const ids = [...this.sel];
         const bb = this.app.selBox?.() || [0, 0, 1, 1];
         app.askArray?.({ dx: +((bb[2] - bb[0]) * 1.5).toPrecision(3) || 1, dy: +((bb[3] - bb[1]) * 1.5).toPrecision(3) || 1 }).then((r) => {
