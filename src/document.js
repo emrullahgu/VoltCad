@@ -3,6 +3,7 @@ import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
+import { robustExtents, removeFromOrder } from './perf.js';
 
 let nextId = 1;
 
@@ -20,8 +21,10 @@ export class SpatialGrid {
     return [Math.floor(b[0] / s), Math.floor(b[1] / s), Math.floor(b[2] / s), Math.floor(b[3] / s)];
   }
   add(it) {
-    if (!it.bbox) return;
-    const [i0, j0, i1, j1] = this._range(it.bbox);
+    const b = it.bbox;
+    if (!b) return;
+    const s = this.size;
+    const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1)) { this.big.add(it.id); it.cells = 'big'; return; }
     const keys = [];
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -95,8 +98,8 @@ export class CadDocument {
     }
     this.addLayer('0', '#ffffff');
     for (const b of db.blocks || []) this.blocks.set(b.name, b);
-    // Izgara hücre boyu: kaba sınırlardan
-    this.grid = new SpatialGrid(1000);
+    // Izgara toplu eklemeden sonra tek seferde, çizim sınırlarına göre kurulur (reindex)
+    this.grid = null;
     // model / kâğıt alanı ayrımı
     const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;
     const lays = new Map();
@@ -206,7 +209,7 @@ export class CadDocument {
     const it = { id, e };
     this._build(it);
     this.items.set(id, it);
-    this.grid.add(it);
+    if (this.grid) this.grid.add(it);
     if (index < 0 || index > this.order.length) this.order.push(id); else this.order.splice(index, 0, id);
     return it;
   }
@@ -219,7 +222,7 @@ export class CadDocument {
   }
 
   /** Dikdörtgenle kesişen varlıklar (uzamsal ızgara üzerinden) */
-  query(x0, y0, x1, y1) { return this.grid.query(x0, y0, x1, y1, this.items); }
+  query(x0, y0, x1, y1) { if (!this.grid) this.reindex(); return this.grid.query(x0, y0, x1, y1, this.items); }
 
   _build(it) {
     if (this.grid && it.cells) this.grid.remove(it);
@@ -234,31 +237,14 @@ export class CadDocument {
   rebuildAll() { for (const it of this.items.values()) this._build(it); this.emit('change'); }
 
   extents(onlyVisible = true) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const boxes = [];
     for (const it of this.items.values()) {
       if (!it.bbox) continue;
       if (onlyVisible && !this.isVisible(it)) continue;
       boxes.push(it.bbox);
     }
-    if (!boxes.length) return null;
-    const union = (arr) => arr.reduce((u, b) => [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[2]), Math.max(u[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
-    if (boxes.length < 8) return union(boxes);
-    // Aykırı (aşırı büyük veya çok uzaktaki) nesneleri "tümünü göster"den hariç tut
-    const diag = (b) => Math.hypot(b[2] - b[0], b[3] - b[1]);
-    const ds = boxes.map(diag).sort((a, b) => a - b);
-    const p90 = ds[Math.floor(0.9 * (ds.length - 1))] || 1;
-    const core = boxes.filter((b) => diag(b) <= p90 * 25);
-    const cx = core.map((b) => (b[0] + b[2]) / 2).sort((a, b) => a - b);
-    const cy = core.map((b) => (b[1] + b[3]) / 2).sort((a, b) => a - b);
-    const q = (arr, p) => arr[Math.floor(p * (arr.length - 1))];
-    const lx = q(cx, 0.01), hx = q(cx, 0.99), ly = q(cy, 0.01), hy = q(cy, 0.99);
-    const sx = Math.max(hx - lx, p90), sy = Math.max(hy - ly, p90);
-    const inC = (b) => { const mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2; return mx >= lx - 2 * sx && mx <= hx + 2 * sx && my >= ly - 2 * sy && my <= hy + 2 * sy; };
-    const keep = boxes.filter((b) => inC(b) && diag(b) <= Math.max(sx, sy) * 20);
-    const u = union(keep.length ? keep : boxes);
-    x0 = u[0]; y0 = u[1]; x1 = u[2]; y1 = u[3];
-    return x0 === Infinity ? null : [x0, y0, x1, y1];
+    // Aykırı (aşırı büyük veya çok uzaktaki) nesneler "tümünü göster"den hariç tutulur (perf.js)
+    return robustExtents(boxes);
   }
 
   isVisible(it) {
@@ -301,9 +287,17 @@ export class CadDocument {
   }
 
   _applyChanges(changes, side) {
-    for (const c of changes) {
+    let plain = 0; // bu konuma kadarki silmeler tek tek yapılır
+    for (let k = 0; k < changes.length; k++) {
+      const c = changes[k];
       const data = c[side];
       if (data == null) {
+        if (k >= plain) {
+          // ardışık çok sayıda silme (SİL, geri al): order tek geçişte güncellenir, sonuç aynı (perf.js)
+          let r = k + 1; while (r < changes.length && changes[r][side] == null) r++;
+          if (r - k >= 64 && this._removeRun(changes.slice(k, r), side)) { k = r - 1; continue; }
+          plain = r;
+        }
         const idx = this.order.indexOf(c.id);
         if (side === 'before') c.index = idx;
         const old = this.items.get(c.id);
@@ -319,6 +313,19 @@ export class CadDocument {
         this._insert(clone(data), c.id, c.index ?? -1);
       }
     }
+  }
+
+  _removeRun(run, side) {
+    const idx = removeFromOrder(this.order, run.map((c) => c.id));
+    if (!idx) return false;
+    for (let i = 0; i < run.length; i++) {
+      const c = run[i];
+      if (side === 'before') c.index = idx[i];
+      const old = this.items.get(c.id);
+      if (old) this.grid.remove(old);
+      this.items.delete(c.id);
+    }
+    return true;
   }
 
   undo() {
@@ -368,8 +375,11 @@ export class CadDocument {
 
   transformIds(label, ids, m, copy = false) {
     if (copy) {
-      const ents = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); delete e.handle; return e; });
-      return this.addEntities(label, ents);
+      // kopyalar zaten taze nesneler: addEntities'teki ikinci kopyalama atlanır (aynı sonuç)
+      const out = [];
+      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); delete e.handle; const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
+      this.commit(label, changes);
+      return out;
     }
     this.modifyIds(label, ids, (e) => transformEntity(e, m));
     return ids;

@@ -1,6 +1,7 @@
 // Canvas 2D çizim motoru
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
+import { orderedCandidates } from './perf.js';
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -189,7 +190,8 @@ export class Renderer {
       if (p.closed) path.closePath();
     };
 
-    for (const id of doc.order) {
+    // yakın görünümde yalnız ızgara adayları (çizim sırası korunur); uzakta doc.order
+    for (const id of orderedCandidates(doc, vx0, vy0, vx1, vy1)) {
       const it = doc.items.get(id);
       if (!it || !it.bbox) continue;
       const b = it.bbox;
