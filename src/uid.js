@@ -47,7 +47,8 @@ export function ensureUid(o) {
 
 /**
  * commit() başında çağrılır: değişiklik listesindeki eklemelere/değişikliklere UID damgası (yukarıdaki kurallar).
- * changes: [{id, before, after}] — after nesneleri yerinde güncellenir (geri al / yinele aynı UID'yi kullanır).
+ * changes: [{id, before, after}] — UID'siz after yerinde damgalanır; UID'si değişecek after kopyalanıp c.after'a konur
+ * (geri al / yinele aynı UID'yi kullanır; çağıranın / önceki kayıtların nesnesi bozulmaz).
  */
 export function stampChanges(doc, changes) {
   if (!Array.isArray(changes) || !changes.length) return;
@@ -63,16 +64,20 @@ export function stampChanges(doc, changes) {
     // aynı nesne iki değişiklikte kullanılmışsa ikincisi kopyalanır (iki nesne aynı UID'yi almasın)
     if (seen.has(c.after)) c.after = structuredClone(c.after);
     seen.add(c.after);
-    const a = c.after, live = doc.items.get(c.id);
+    const live = doc.items.get(c.id);
+    // UID'si başka değere çevrilecek after önce kopyalanır: aynı nesne önceki bir commit'in geri alma kaydında da
+    // duruyor olabilir; yerinde değiştirmek o kaydın UID'sini bozar (geri al / yinele sonrası çift UID)
+    const put = (u) => { if (c.after.uid === u) return; if (validUid(c.after.uid)) c.after = structuredClone(c.after); c.after.uid = u; };
     if (live) {
+      const a = c.after;
       const u = validUid(live.e?.uid) ? live.e.uid : validUid(a.uid) ? a.uid : newUid();
       if (live.e && live.e.uid !== u) live.e.uid = u;
-      a.uid = u;
+      put(u);
       if (c.before && typeof c.before === 'object') c.before.uid = u;
       continue;
     }
-    if (validUid(a.uid) && freed?.has(a.uid)) { freed.delete(a.uid); continue; } // yer değiştirme: UID devralınır
-    a.uid = newUid();
+    if (validUid(c.after.uid) && freed?.has(c.after.uid)) { freed.delete(c.after.uid); continue; } // yer değiştirme: UID devralınır
+    put(newUid());
   }
 }
 

@@ -13,6 +13,9 @@ import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
 const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
+// Büyük diziyi yayma (...) olmadan ekle: splice/push(...a) argüman sayısı yığın sınırına takılır (~10 bin nesne üstü RangeError)
+const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
+const insertAll = (P, at, src) => { const tail = P.splice(at); pushAll(P, src); pushAll(P, tail); };
 
 function parseTemplate(txt) {
   const lines = txt.split(/\r?\n/);
@@ -491,7 +494,7 @@ export function writeDxf2004(doc) {
     inBlockDef = true;
     for (const be of b.entities || []) writeEnt(dyn(be), bh);
     inBlockDef = false;
-    blk.a.push(...out.a);
+    pushAll(blk.a, out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');
   }
   out.a = saveOut;
@@ -613,10 +616,10 @@ export function writeDxf2004(doc) {
   // Bölümlere yerleştir
   const bs = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'BLOCKS');
   const be = find((p) => p[0] === 0 && p[1] === 'ENDSEC', bs);
-  P.splice(be, 0, ...blk.a);
+  insertAll(P, be, blk.a);
   const es = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'ENTITIES');
   const ee = find((p) => p[0] === 0 && p[1] === 'ENDSEC', es);
-  P.splice(ee, 0, ...out.a);
+  insertAll(P, ee, out.a);
   const hs = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   P[hs][1] = (seed + 1).toString(16).toUpperCase();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';

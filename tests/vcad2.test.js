@@ -124,6 +124,36 @@ test('stampChanges / uniqueUids: saf yardımcılar', () => {
   assert.deepEqual(rep, { assigned: 2, duplicates: 1 });
 });
 
+test('Aynı after nesnesi iki ayrı commit\'te kullanılırsa: önceki geri alma kaydının UID\'si bozulmaz (geri al / yinele sonrası çift UID yok)', () => {
+  const doc = new CadDocument();
+  const e = line(0);
+  doc.commit('1', [{ id: 9e6 + 21, before: null, after: e }]);
+  doc.commit('2', [{ id: 9e6 + 22, before: null, after: e }]);
+  const u1 = doc.items.get(9e6 + 21).e.uid, u2 = doc.items.get(9e6 + 22).e.uid;
+  assert.ok(validUid(u1) && validUid(u2) && u1 !== u2);
+  assert.equal(e.uid, u1, 'çağıranın nesnesi ilk damgayı korur');
+  doc.undo(); doc.undo(); doc.redo(); doc.redo();
+  assert.equal(doc.items.get(9e6 + 21).e.uid, u1, 'ilk nesne UID\'sini korur');
+  assert.equal(doc.items.get(9e6 + 22).e.uid, u2);
+  // değişiklik (live) yolunda yanlış UID'li after da kopyalanarak düzeltilir; çağıranın nesnesi değişmez
+  const bad = { ...line(5), uid: 'baska' };
+  doc.commit('3', [{ id: 9e6 + 21, before: structuredClone(doc.items.get(9e6 + 21).e), after: bad }]);
+  assert.equal(bad.uid, 'baska');
+  assert.equal(doc.items.get(9e6 + 21).e.uid, u1);
+});
+
+test('DXF 2004: büyük çizim (UID XDATA ile) yığın taşmasına düşmeden yazılır', () => {
+  const doc = new CadDocument();
+  const N = 15000; // UID XDATA ile eskiden ~8,3 bin LINE üstünde RangeError (splice(...dizi))
+  const ch = [];
+  for (let i = 0; i < N; i++) ch.push({ id: 8e6 + i, before: null, after: line(i * 20) });
+  doc.commit('çok', ch);
+  const txt = writeDxf2004(doc);
+  assert.equal((txt.match(/\r\nLINE\r\n/g) || []).length, N);
+  assert.ok((txt.match(/\r\n_uid\r\n/g) || []).length >= N, 'her nesnede UID XDATA');
+  assert.ok(txt.trimEnd().endsWith('EOF'));
+});
+
 // ---------------------------------------------------------------- .vcad v2 gidiş-dönüş
 
 function sampleDoc() {
