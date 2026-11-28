@@ -4,7 +4,7 @@ import { registerCommand, registerTool, registerAction, registerMenuItem, getHos
 import { linePath, drawLabel, fmt, newId } from '../editor.js';
 import { apply, translate, tess, primsBBox } from '../geometry.js';
 import {
-  rectParams, rectOffsets, createRectArray, editRectArray, isArrayInsert, arrayParamsOf, MAX_ARRAY_ENTITIES,
+  rectParams, rectOffsets, createRectArray, editRectArray, isArrayInsert, arrayParamsOf, canDirectMinsert, MAX_ARRAY_ENTITIES,
   PATH_TYPES, pathModel, reversePath, pathPoint, pathArrayItems, createPathArray,
 } from '../arrays.js';
 
@@ -106,9 +106,13 @@ async function rectDialog(ed, { ids = null, editId = null }) {
   if (!srcIds.length) { app.message('Dizilecek nesne yok', true); return; }
 
   // varsayılanlar: son kullanılan satır/sütun/açı; aralık = seçim boyutu × 1,5 (önceki DİZİ diyaloğuyla aynı; kullanıcı değiştirir)
+  // Dizi açısı etkin KKS'nin (UCS) X eksenine göre girilir/gösterilir (KKS yoksa dünya X ekseni); INSERT'e dünya açısı yazılır.
+  const ucsA = ed.ucs?.a || 0;
   const st = app._arrRect || (app._arrRect = { rows: 3, cols: 4, angle: 0, assoc: true });
+  const srcEnts = editIns ? [] : srcIds.map((id) => doc.items.get(id).e);
+  const editBlockN = editIns ? Math.max(1, doc.blocks.get(editIns.name)?.entities?.length || 1) : 0;
   let init;
-  if (editIns) init = { ...arrayParamsOf(editIns), angle: (editIns.rotation || 0) * R2D, assoc: true };
+  if (editIns) init = { ...arrayParamsOf(editIns), angle: normDeg(((editIns.rotation || 0) - ucsA) * R2D), assoc: true };
   else {
     const bb = unionBox(doc, srcIds) || [0, 0, 1, 1];
     const w = bb[2] - bb[0], hh = bb[3] - bb[1], s = Math.max(w, hh) || 1;
@@ -140,15 +144,18 @@ async function rectDialog(ed, { ids = null, editId = null }) {
   const dlgEl = H.$('#dlg');
   const res = await H.openDlg((f, resolve, close) => {
     dlgEl.classList.add('vc-array-dlg');
-    const numInput = (v, attrs = {}) => h('input', { type: 'number', step: 'any', value: String(+(+v).toFixed(6)), ...attrs });
+    // 12 anlamlı basamak: çok küçük/büyük birimlerde de değer sıfıra yuvarlanmaz, içe aktarılan değerler bozulmaz
+    const numInput = (v, attrs = {}) => h('input', { type: 'number', step: 'any', value: String(+(+v).toPrecision(12)), ...attrs });
     const rows = numInput(init.rows, { min: '1', step: '1', autofocus: true }), cols = numInput(init.cols, { min: '1', step: '1' });
     const rsp = numInput(init.rowSpacing), csp = numInput(init.colSpacing), ang = numInput(init.angle);
     const assoc = h('input', { type: 'checkbox', checked: !!init.assoc, disabled: !!editIns });
     const info = h('p', { class: 'muted vc-arr-info' });
-    const read = () => rectParams({ rows: num(rows.value), cols: num(cols.value), rowSpacing: num(rsp.value), colSpacing: num(csp.value), angle: num(ang.value) / R2D });
+    const ang0 = ang.value; // düzenlemede açı alanı değişmediyse INSERT açısı tam korunur (yuvarlama blok kopyası doğurmasın)
+    const read = () => rectParams({ rows: num(rows.value), cols: num(cols.value), rowSpacing: num(rsp.value), colSpacing: num(csp.value),
+      angle: editIns && ang.value === ang0 ? editIns.rotation || 0 : ucsA + num(ang.value) / R2D });
+    const nSrc = editIns ? editBlockN : srcIds.length;
     const update = () => {
       const p = read();
-      const nSrc = editIns ? 1 : srcIds.length;
       if (p.error) { cur = null; info.textContent = p.error; info.style.color = '#ff6b6b'; ed.r.request(); return; }
       cur = p;
       const n = p.rows * p.cols, big = n * nSrc > MAX_ARRAY_ENTITIES;
@@ -156,14 +163,15 @@ async function rectDialog(ed, { ids = null, editId = null }) {
       const W = Math.abs((p.cols - 1) * p.colSpacing), Hh = Math.abs((p.rows - 1) * p.rowSpacing), u = ed.unitName();
       info.textContent = `${big ? `Çok büyük dizi (en çok ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')} nesne). ` : ''}Toplam ${n.toLocaleString('tr-TR')} öğe (${p.rows} satır × ${p.cols} sütun); `
         + `ekleme noktaları ızgarası ${fmt(W)} × ${fmt(Hh)} ${u}.`
-        + (editIns || assoc.checked ? ' İlişkili: tek blok eklemesi (MINSERT eşdeğeri), ARRAYEDIT ile değiştirilir; ayrı nesnelere dönüştürmek için PARÇALA (X).' : ` İlişkisiz: ${((n - 1) * nSrc).toLocaleString('tr-TR')} ayrı kopya.`);
+        + (editIns || assoc.checked ? ' İlişkili: tek blok eklemesi (MINSERT eşdeğeri), ARRAYEDIT ile değiştirilir; ayrı nesnelere dönüştürmek için PARÇALA (X).' : ` İlişkisiz: ${((n - 1) * nSrc).toLocaleString('tr-TR')} ayrı kopya.`)
+        + (!editIns && assoc.checked ? assocNote(srcEnts, p, ucsA) : '');
       ed.r.request();
     };
     for (const el of [rows, cols, rsp, csp, ang, assoc]) el.addEventListener('input', update);
     const ok = () => {
       const p = read();
       if (p.error) { H.toast(p.error, true); return; }
-      if (p.rows * p.cols * (editIns ? 1 : srcIds.length) > MAX_ARRAY_ENTITIES) { H.toast('Dizi çok büyük', true); return; }
+      if (p.rows * p.cols * nSrc > MAX_ARRAY_ENTITIES) { H.toast('Dizi çok büyük', true); return; }
       resolve({ p, assoc: editIns ? true : assoc.checked }); close();
     };
     f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } });
@@ -171,7 +179,7 @@ async function rectDialog(ed, { ids = null, editId = null }) {
       h('h2', {}, editIns ? `Diziyi düzenle — ${editIns.name}` : 'Dikdörtgen dizi'),
       h('div', { class: 'row' }, h('label', {}, 'Satır sayısı', rows), h('label', {}, 'Sütun sayısı', cols)),
       h('div', { class: 'row' }, h('label', {}, `Satır aralığı (${ed.unitName() || 'birim'})`, rsp), h('label', {}, `Sütun aralığı (${ed.unitName() || 'birim'})`, csp)),
-      h('div', { class: 'row' }, h('label', {}, 'Dizi açısı (°)', ang), h('span')),
+      h('div', { class: 'row' }, h('label', {}, ucsA ? 'Dizi açısı (°, KKS X eksenine göre)' : 'Dizi açısı (°)', ang), h('span')),
       ...(editIns ? [] : [h('label', { class: 'chk', title: 'Seçim VC_ARRAY_n bloğuna dönüşür; satır/sütun/aralık/açı alanlı tek INSERT eklenir' }, assoc, 'İlişkili (tek blok — sonradan ARRAYEDIT ile düzenlenebilir)')]),
       h('p', { class: 'muted vc-arr-info' }, 'Aralık: ardışık öğelerin aynı noktaları arası mesafe (merkezden merkeze); negatif değer sola / aşağı yerleştirir. Açı satır eksenini saat yönü tersine döndürür; öğeler kendi yönünü korur.'),
       info,
@@ -189,14 +197,28 @@ async function rectDialog(ed, { ids = null, editId = null }) {
     const r = editRectArray(doc, editId, p, { docs });
     if (r.error) { app.message(r.error, true); return; }
     ed.selectionChanged();
-    app.message(`Dizi güncellendi: ${p.rows} × ${p.cols}${r.newBlock ? ` (yeni blok ${r.name})` : ''}`);
+    app.message(`Dizi güncellendi: ${p.rows} × ${p.cols}${r.newBlock ? ` (yeni blok ${r.name})` : ''}`
+      + (r.renamed ? ` — "${r.renamed}" bloğunun döndürülmüş kopyası kullanılıyor; metraj/devre/fotometri bu diziyi "${r.renamed}" olarak saymaz` : ''), !!r.renamed);
     return;
   }
-  app._arrRect = { rows: p.rows, cols: p.cols, angle: p.angle * R2D, assoc };
+  app._arrRect = { rows: p.rows, cols: p.cols, angle: normDeg((p.angle - ucsA) * R2D), assoc };
   const r = createRectArray(doc, srcIds, p, { assoc, newId, layer: commonOr(doc, srcIds, ed.newEntityProps().layer), colorIndex: 256 });
   if (r.error) { app.message(r.error, true); return; }
   ed.sel.clear(); if (assoc) ed.sel.add(r.insertId); ed.selectionChanged();
-  app.message(assoc ? `İlişkili dizi ${r.name}: ${p.rows} × ${p.cols} = ${p.rows * p.cols} öğe (tek blok eklemesi)` : `Dizi ${p.rows} × ${p.cols}: ${r.ids.length} yeni nesne`);
+  app.message(assoc ? `İlişkili dizi ${r.name}: ${p.rows} × ${p.cols} = ${p.rows * p.cols} öğe (${r.direct ? 'sembol doğrudan MINSERT oldu' : 'tek blok eklemesi'})` : `Dizi ${p.rows} × ${p.cols}: ${r.ids.length} yeni nesne`);
+}
+
+/** −180 < a ≤ 180 (derece) */
+function normDeg(a) { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; }
+
+/** İlişkili dizide sembol/blok uyarısı: tek blok ve açısı eşitse doğrudan MINSERT, değilse iç içe VC_ARRAY bloğu */
+function assocNote(ents, p, ucsA) {
+  if (canDirectMinsert(ents, p)) return ` "${ents[0].name}" eklemesi doğrudan MINSERT olur (blok adı ve öznitelikler korunur; metraj/devre/fotometri her öğeyi sayar).`;
+  const blk = ents.filter((e) => e.type === 'INSERT');
+  if (!blk.length) return '';
+  const one = ents.length === 1 && blk.length === 1 ? blk[0] : null;
+  const hint = one && canDirectMinsert([one], { angle: one.rotation || 0 }) ? ` Doğrudan MINSERT için dizi açısını sembol açısına (${fmt(normDeg(((one.rotation || 0) - ucsA) * R2D))}°) eşitleyin` : ' Tek sembol seçin';
+  return ` Uyarı: seçimdeki blok/semboller VC_ARRAY bloğunun içine alınır; metraj, devre ve fotometri iç içe blokları saymaz.${hint} ya da ilişkisiz dizi kullanın.`;
 }
 
 // ---------------------------------------------------------------- ARRAYPATH
@@ -233,7 +255,8 @@ function pathTool(ed) {
         if (!P) { app.message('Bu nesne yol olarak kullanılamıyor (sıfır uzunluk)', true); return; }
         t.pathId = id; t.P0 = P; t.ids = src.filter((x) => x !== id);
         if (!t.ids.length) { ed.finishTool('Dizilecek nesne kalmadı (yol nesnesi kaynak olamaz)'); return; }
-        if (!(st.spacing > 0)) { const b = unionBox(doc, t.ids) || [0, 0, 1, 1]; st.spacing = round3(Math.max(b[2] - b[0], b[3] - b[1], P.length / 10) * 1.5) || 1; }
+        // varsayılan aralık (ilk kullanım ya da önceki çizimden kalan değer bu yola sığmıyorsa): max(seçim boyutu, L/10) × 1,5
+        if (!(st.spacing > 0) || st.spacing >= P.length) { const b = unionBox(doc, t.ids) || [0, 0, 1, 1]; st.spacing = round3(Math.max(b[2] - b[0], b[3] - b[1], P.length / 10) * 1.5) || 1; }
         t.prims = t.ids.flatMap((x) => doc.items.get(x)?.prims || []);
         t.opts(); return;
       }
@@ -249,6 +272,7 @@ function pathTool(ed) {
       if (t.state === 'path') return false;
       const v = s.trim().toUpperCase().replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G');
       const setCount = (n) => {
+        if (st.method === 'measure' && n === 0) { st.limit = 0; t.opts(); return; } // aralıkla: 0 = yol boyunca sığan kadar
         if (!(n >= 1) || !Number.isFinite(n)) { app.message('Adet en az 1 olmalı', true); return; }
         if (st.method === 'divide') st.count = Math.round(n); else st.limit = Math.round(n);
         t.opts();
@@ -281,6 +305,7 @@ function pathTool(ed) {
     create() {
       const L = t.compute();
       if (!L || !L.items.length) { app.message('Yerleşim hesaplanamadı (aralık/adet?)', true); return; }
+      if (L.count < 2) { app.message(`Yalnız 1 öğe sığıyor — adedi artırın ya da aralığı yol uzunluğundan (${fmt(L.length)}) küçük girin`, true); return; }
       const r = createPathArray(doc, t.ids, L, { newId });
       if (r.error) { app.message(r.error, true); return; }
       ed.sel.clear(); for (const id of [...t.ids, ...r.ids]) if (doc.items.has(id)) ed.sel.add(id); ed.selectionChanged();

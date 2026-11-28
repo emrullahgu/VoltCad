@@ -88,11 +88,15 @@ export function collect3D(doc, colorOf) {
         if (!blk) return;
         const bp = blk.basePoint || { x: 0, y: 0 };
         const ip = e.insertionPoint;
-        const lm = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));
         const zs = e.zScale ?? 1;
         let ents = blk.entities || [];
         if (blk._vis?.states?.length) { const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0]; const k = new Set(st.idx); ents = ents.filter((_, i) => k.has(i)); }
-        for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mul(m, lm), zOff + (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1);
+        // MINSERT (ilişkili dizi): her satır/sütun öğesi — geometry.js ile aynı bağıntı (DXF INSERT 70/71/44/45)
+        const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const lm = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
+          for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mul(m, lm), zOff + (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1);
+        }
         return;
       }
       case '3DSOLID': case 'REGION': case 'BODY': stats.solids++; return;
