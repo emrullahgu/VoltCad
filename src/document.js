@@ -4,6 +4,7 @@ import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './ge
 import { registry as EXT } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
+import { parseStyles, ltypeDef } from './textltype.js';
 
 let nextId = 1;
 
@@ -62,7 +63,9 @@ export class CadDocument {
     this.dirty = false;
     this.units = 4; // mm
     this.ltscale = 1;
-    this.ltypes = new Map(); // AD -> {name, pattern:[...], total}
+    this.ltypes = new Map(); // AD -> {name, pattern:[...], total, elems?}
+    this.textStyles = new Map(); // AD -> yazı stili (textltype.js parseStyles)
+    this.psltscale = 1;      // PSLTSCALE: 1 = pafta pencerelerinde çizgi tipi kâğıt birimiyle
     this.header = {};
     this.listeners = new Set();
     this.grid = new SpatialGrid(1000);
@@ -86,9 +89,11 @@ export class CadDocument {
     this.units = db.header?.INSUNITS ?? 4;
     this.header = db.header || {};
     this.ltscale = db.header?.LTSCALE > 0 ? db.header.LTSCALE : 1;
+    this.psltscale = db.header?.PSLTSCALE === 0 ? 0 : 1;
+    this.textStyles = parseStyles(db.styles);
     for (const lt of db.ltypes || []) {
-      const pat = (lt.pattern || []).map((p) => p.elementLength).filter((v) => typeof v === 'number');
-      if (pat.length) this.ltypes.set(String(lt.name).toUpperCase(), { name: lt.name, pattern: pat, total: pat.reduce((s, v) => s + Math.abs(v), 0) });
+      const def = ltypeDef(lt);
+      if (def) this.ltypes.set(String(lt.name).toUpperCase(), def);
     }
     for (const l of db.layers || []) {
       let color = l.colorIndex >= 1 && l.colorIndex <= 255 ? ACI[l.colorIndex] : '#ffffff';
@@ -158,6 +163,7 @@ export class CadDocument {
     if (layout._doc) return layout._doc;
     const pd = new CadDocument();
     pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
+    pd.textStyles = this.textStyles; pd.psltscale = this.psltscale;
     for (const e of layout.entities) pd._insert(e);
     pd.reindex();
     layout._doc = pd;
@@ -173,6 +179,7 @@ export class CadDocument {
     for (const L of o.layers || []) this.layers.set(L.name, { off: false, frozen: false, locked: false, ...L });
     this.addLayer('0', '#ffffff');
     for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
+    this.textStyles = new Map((o.textStyles || []).filter((s) => s?.name).map((s) => [String(s.name).toUpperCase(), s])); this.psltscale = o.psltscale === 0 ? 0 : 1;
     for (const b of o.blocks || []) this.blocks.set(b.name, b);
     const newIds = (o.entities || []).map((e) => this._insert(e).id);
     // kısıtlamaların kimliklerini yeni kimliklere eşle
@@ -187,7 +194,7 @@ export class CadDocument {
   toNative(extra = {}) {
     return {
       format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
-      layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })),
+      layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })), textStyles: [...this.textStyles.values()], psltscale: this.psltscale,
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
       constraints: this.constraints, idMap: this.order,
       groups: serializeGroups(this),
@@ -229,7 +236,7 @@ export class CadDocument {
   _build(it) {
     if (this.grid && it.cells) this.grid.remove(it);
     const prims = [];
-    try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0 }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
+    try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);

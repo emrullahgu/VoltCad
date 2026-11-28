@@ -3,6 +3,7 @@
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
+import { ltypeTextsFor } from './textltype.js';
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -87,13 +88,15 @@ async function pageContent(doc, o) {
     const v = p.lw ?? L?.lw;
     return v == null ? o.lineMm : Math.max(0.05, v / 100);
   };
+  let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
+  const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
   const dashPt = (p) => {
     const L = doc.layers.get(p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = doc.ltypes.get(name);
     if (!def?.total) return null;
-    const f = (doc.ltscale || 1) * (p.lts || 1) * k * PT;
+    const f = (doc.ltscale || 1) * (p.lts || 1) * (ltk ?? k) * PT;
     if (def.total * f < 1.5) return null;
     const arr = [];
     for (const v of def.pattern) { const len = v > 0 ? v * f : v === 0 ? 0.3 : -v * f; const kind = v >= 0 ? 'd' : 'g'; if (arr.length && arr.at(-1).k === kind) arr.at(-1).v += len; else arr.push({ k: kind, v: len }); }
@@ -102,6 +105,19 @@ async function pageContent(doc, o) {
     return arr.map((a) => a.v);
   };
 
+  const emitText = (p, col) => {
+    const size = p.h * k * PT * 1.0; // yazı yüksekliği ≈ büyük harf yüksekliği
+    if (size < 0.8) return;
+    setFill(col);
+    const fs = size / 0.718; // Helvetica büyük harf yüksekliği ≈ 0.718 em
+    const wdt = textWidth(p.str, size) * (p.wf || 1);
+    let dx = p.ha === 'center' ? -wdt / 2 : p.ha === 'right' ? -wdt : 0;
+    let dy = p.va === 'middle' ? -size / 2 : p.va === 'top' ? -size : p.va === 'bottom' ? size * 0.25 : 0;
+    const c = Math.cos(p.rot), si = Math.sin(p.rot), wf = p.wf || 1, tk = Math.tan(p.obl || 0);
+    const tx = X(p.x) + dx * c - dy * si, ty = Y(p.y) + dx * si + dy * c;
+    // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
+    ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
+  };
   const drawDoc = (D) => {
   for (const id of D.order) {
     const it = D.items.get(id);
@@ -123,6 +139,8 @@ async function pageContent(doc, o) {
           if (p.closed) s.push('h');
         }
         ops.push(s.join(' ') + ' S');
+        // karmaşık çizgi tipi: gömülü yazılar (desen evresi ekrandaki ile aynı)
+        if (curDash !== '[] 0 d' && ltDef(p)?.elems) for (const q of ltypeTextsFor(p, ltDef(p), (doc.ltscale || 1) * (p.lts || 1) * (ltk ?? k) / k, doc.textStyles)) emitText({ ...q, ha: 'left', va: 'alphabetic' }, col);
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
@@ -136,18 +154,7 @@ async function pageContent(doc, o) {
         for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);
         ops.push(s.join(' ') + ' S Q');
         curStroke = ''; curW = -1; curDash = ''; curFill = '';
-      } else if (p.t === 'text') {
-        const size = p.h * k * PT * 1.0; // yazı yüksekliği ≈ büyük harf yüksekliği
-        if (size < 0.8) continue;
-        setFill(col);
-        const fs = size / 0.718; // Helvetica büyük harf yüksekliği ≈ 0.718 em
-        const wdt = textWidth(p.str, size) * (p.wf || 1);
-        let dx = p.ha === 'center' ? -wdt / 2 : p.ha === 'right' ? -wdt : 0;
-        let dy = p.va === 'middle' ? -size / 2 : p.va === 'top' ? -size : p.va === 'bottom' ? size * 0.25 : 0;
-        const c = Math.cos(p.rot), si = Math.sin(p.rot), wf = p.wf || 1;
-        const tx = X(p.x) + dx * c - dy * si, ty = Y(p.y) + dx * si + dy * c;
-        ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(-si)} ${n(c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
-      }
+      } else if (p.t === 'text') emitText(p, col);
     }
   }
   };
@@ -162,6 +169,7 @@ async function pageContent(doc, o) {
     const c = vp.viewportCenter, dc = vp.displayCenter;
     X = (mx) => Xp(c.x + (mx - dc.x) * vs); Y = (my) => Yp(c.y + (my - dc.y) * vs);
     k = save.k * vs;
+    ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
     const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
     const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
@@ -172,6 +180,7 @@ async function pageContent(doc, o) {
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
     ({ X, Y, k, inWin } = save);
+    ltk = null;
   }
   ops.push('Q');
   // çerçeve + antet

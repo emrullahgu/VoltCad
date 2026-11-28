@@ -1,6 +1,7 @@
 // Canvas 2D çizim motoru
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
+import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -59,7 +60,8 @@ export class Renderer {
       const mv = { cx: dc.x - (c.x - v.cx) / vs, cy: dc.y - (c.y - v.cy) / vs, s: vs * v.s };
       const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
       ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
-      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark });
+      // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
+      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs });
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
     }
@@ -112,14 +114,14 @@ export class Renderer {
     this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); });
   }
 
-  /** Çizgi tipi deseni → ekran pikseli cinsinden kesik dizisi */
-  dashFor(p, s) {
+  /** Çizgi tipi deseni → ekran pikseli cinsinden kesik dizisi (ltK: pafta penceresi PSLTSCALE katsayısı) */
+  dashFor(p, s, ltK = 1) {
     const L = this.doc.layers.get(p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = this.doc.ltypes.get(name);
     if (!def || !def.total) return null;
-    const k = (this.doc.ltscale || 1) * (p.lts || 1) * s;
+    const k = (this.doc.ltscale || 1) * (p.lts || 1) * s * ltK;
     if (def.total * k < 4 || def.total * k > 5000) return null;
     const arr = [];
     for (const v of def.pattern) {
@@ -130,6 +132,17 @@ export class Renderer {
     if (arr[0]?.k === 'g') arr.push(arr.shift());
     if (arr.length % 2) arr.push({ k: 'g', v: 0 });
     return arr.map((a) => a.v);
+  }
+
+  /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir */
+  ltypeTexts(p, s, ltK, col, isSel, texts) {
+    const name = p.lt ?? this.doc.layers.get(p.layer)?.lt;
+    const def = name && this.doc.ltypes.get(name);
+    if (!def?.elems) return;
+    for (const q of ltypeTextsFor(p, def, (this.doc.ltscale || 1) * (p.lts || 1) * ltK, this.doc.textStyles)) {
+      const px = q.h * s;
+      if (px >= 1.2) texts.push({ p: { ...q, ha: 'left', va: 'alphabetic' }, col, px, isSel });
+    }
   }
 
   lineWidthFor(p) {
@@ -161,6 +174,7 @@ export class Renderer {
     const [vx1, vy0] = [(W / 2) / s + cx, (H / 2 - H) / s + cy];
     const dark = opts.darkBg ?? this.darkBg;
     const doc = opts.doc || this.doc;
+    const ltK = opts.ltK || 1;
     if (!opts.noClear) { ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff'); ctx.fillRect(0, 0, W, H); }
     if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
 
@@ -209,7 +223,8 @@ export class Renderer {
             continue;
           }
           if (p.width && p.width * s > 1.5) { texts.push({ wide: true, p, col }); }
-          const dash = p.point ? null : this.dashFor(p, s);
+          const dash = p.point ? null : this.dashFor(p, s, ltK);
+          if (dash) this.ltypeTexts(p, s, ltK, col, isSel, texts);
           const lwp = this.lineWidthFor(p);
           addPl(pathFor(dash || lwp !== 1 ? `${col}|${lwp}|${dash ? dash.map((v) => v.toFixed(1)).join(',') : ''}` : col), p);
           if (isSel) addPl(selPath, p);
@@ -253,14 +268,15 @@ export class Renderer {
         ctx.save();
         ctx.translate(X(p.x), Y(p.y));
         ctx.rotate(-p.rot);
-        if (p.wf && p.wf !== 1) ctx.scale(p.wf, 1);
+        // genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız: x' = wf·x + tan(obl)·y)
+        if ((p.wf && p.wf !== 1) || p.obl) ctx.transform(p.wf || 1, 0, -Math.tan(p.obl || 0), 1, 0, 0);
         if (px < 3) {
           // okunamayacak kadar küçük yazılar: gri çubuk
           ctx.fillStyle = col; ctx.globalAlpha = 0.35;
           const w = p.str.length * px * 0.75;
           ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
         } else {
-          ctx.font = `${(px / CAP).toFixed(1)}px Arial, "Segoe UI", sans-serif`;
+          ctx.font = `${p.fi ? 'italic ' : ''}${(px / CAP).toFixed(1)}px ${p.ff || DEFAULT_FONT}`;
           ctx.textAlign = p.ha; ctx.textBaseline = p.va;
           ctx.fillStyle = t.isSel ? '#4da3ff' : col;
           ctx.fillText(p.str, 0, 0);

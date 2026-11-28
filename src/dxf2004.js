@@ -8,6 +8,7 @@ import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
+import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -56,6 +57,7 @@ export function writeDxf2004(doc) {
   setHeader('$DWGCODEPAGE', [[3, 'ANSI_1254']]);
   setHeader('$INSUNITS', [[70, String(doc.units ?? 4)]]);
   setHeader('$LTSCALE', [[40, num(doc.ltscale || 1)]]);
+  setHeader('$PSLTSCALE', [[70, doc.psltscale === 0 ? '0' : '1']]);
   setHeader('$EXTMIN', [[10, num(ext[0])], [20, num(ext[1])], [30, '0.0']]);
   setHeader('$EXTMAX', [[10, num(ext[2])], [20, num(ext[3])], [30, '0.0']]);
 
@@ -78,6 +80,9 @@ export function writeDxf2004(doc) {
     const ci = find((p) => p[0] === 70, s);
     P[ci][1] = String(+P[ci][1] + recs.length);
   };
+
+  // ---------- Yazı stilleri (LTYPE gömülü yazıları ve TEXT/MTEXT kod 7 bunlara bağlanır) ----------
+  const styles = styleTableSetup(doc, { P, find, tableRange, addRecords, H, num, enc });
 
   // ---------- Çizgi tipleri ----------
   const ltT = tableRange('LTYPE');
@@ -109,11 +114,7 @@ export function writeDxf2004(doc) {
   for (const L of lays) visit(L.ents);
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
-    const def = doc.ltypes.get(n);
-    const pat = def?.pattern || [];
-    const r = [[0, 'LTYPE'], [5, H()], [330, ltT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbLinetypeTableRecord'], [2, enc(n)], [70, '0'], [3, enc(def?.name || n)], [72, '65'], [73, String(pat.length)], [40, num(def?.total || 0)]];
-    for (const v of pat) r.push([49, num(v)], [74, '0']);
-    ltRecs.push(r);
+    ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));
   }
   addRecords('LTYPE', ltRecs);
 
@@ -183,7 +184,8 @@ export function writeDxf2004(doc) {
     out.pt(10, t.startPoint); out.f(40, t.textHeight || 2.5); out.s(1, t.text ?? '');
     if (t.rotation) out.f(50, t.rotation * R2D);
     if (t.xScale && t.xScale !== 1) out.f(41, t.xScale);
-    out.s(7, 'Standard');
+    if (t.obliqueAngle) out.f(51, t.obliqueAngle * R2D);
+    out.s(7, styles.name(t.styleName));
     if (t.halign) out.i(72, t.halign);
     if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
   };
@@ -363,7 +365,7 @@ export function writeDxf2004(doc) {
         const s = enc(e.text || '');
         for (let k = 0; k + 250 < s.length; k += 250) out.raw(3, s.slice(k, k + 250));
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
-        out.s(7, 'Standard');
+        out.s(7, styles.name(e.styleName));
         if (e.direction && (e.direction.x || e.direction.y)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
         if (e.lineSpacing && e.lineSpacing !== 1) { out.i(73, 1); out.f(44, e.lineSpacing); }
         return;
