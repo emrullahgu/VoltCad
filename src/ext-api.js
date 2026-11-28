@@ -45,3 +45,7 @@ export function extData(key, init = {}) {
   if (!p.ext[key]) p.ext[key] = init;
   return p.ext[key];
 }
+
+// "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
+registry.exportItems = [];
+export function registerExportItem(item) { registry.exportItems.push(item); }
