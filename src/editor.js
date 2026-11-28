@@ -389,7 +389,7 @@ export class Editor {
       if (!this.doc.isVisible(it) || skip?.has(id)) continue;
       for (const s of this.snapsOf(it)) {
         if (on && !on(s.k)) continue;
-        const d =Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
+        const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
         if (d < bd) { bd = d; best = s; }
       }
       // kesişim yakalaması için imleç çevresindeki doğru parçaları
