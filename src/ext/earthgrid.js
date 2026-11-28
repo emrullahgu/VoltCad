@@ -1,7 +1,7 @@
 // Topraklama ağı (IEEE Std 80-2013): Hesap sekmesi, TOPRAKAG komutu ve elektrik raporu bölümü.
 // Hesap mantığı src/earthgrid.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
-import { ieee80, calcSteps, rectFrame, gridEntities, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
+import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 
@@ -134,15 +134,19 @@ registerCalc({
 });
 
 // ---------------- TOPRAKAG komutu ----------------
-const isRectPoly = (e) => e?.type === 'LWPOLYLINE' && ((e.flag & 1) || e.vertices?.length === 5) && rectFrame(e.vertices);
+/** UCS etkinse ağın x yönü UCS +X'e en yakın kenar olur */
+const ucsRef = (ed) => (ed.ucs ? [Math.cos(ed.ucs.a), Math.sin(ed.ucs.a)] : [1, 0]);
+const isRectPoly = (e, ed) => entityRectFrame(e, ucsRef(ed));
 function selectedRect(ed) {
-  const rects = [...ed.sel].map((id) => ed.doc.items.get(id)?.e).map(isRectPoly).filter(Boolean);
+  const rects = [...ed.sel].map((id) => isRectPoly(ed.doc.items.get(id)?.e, ed)).filter(Boolean);
   return rects.length === 1 ? rects[0] : null;
 }
+const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 
 registerCommand(['TOPRAKAG', 'TOPRAKLAMAAGI', 'EARTHGRID'], 'earthgrid');
 registerAction('earthgrid', (ed, app) => {
   if (app.inLayout) { app.message('TOPRAKAG paftada kullanılamaz — Model sekmesine geçin', true); return; }
+  if (!drawingOpen()) { app.message('Önce bir çizim açın ya da "Boş çizim" oluşturun', true); return; }
   const fr = selectedRect(ed);
   if (fr) { openGridDialog(fr); return; }
   ed.run('earthgridpick');
@@ -155,11 +159,11 @@ registerTool('earthgridpick', (ed) => {
     corners(a, p) { const ua = ed.toU(a), up = ed.toU(p); return [[ua[0], ua[1]], [up[0], ua[1]], [up[0], up[1]], [ua[0], up[1]]].map((u) => ed.toW(u)); },
     onPoint(p) {
       if (!t.pts.length) {
-        const id = ed.hitTest(p[0], p[1], ed.tol(5), (it) => !!isRectPoly(it.e));
-        if (id != null) { ed.finishTool(); openGridDialog(isRectPoly(ed.doc.items.get(id).e)); return; }
+        const id = ed.hitTest(p[0], p[1], ed.tol(5), (it) => !!isRectPoly(it.e, ed));
+        if (id != null) { const fr = isRectPoly(ed.doc.items.get(id).e, ed); ed.finishTool(); openGridDialog(fr); return; }
         t.pts.push(p); ed.setPrompt('TOPRAKAG — Karşı köşe (@en,boy)'); return;
       }
-      const fr = rectFrame(t.corners(t.pts[0], p).map(([x, y]) => ({ x, y })));
+      const fr = rectFrame(t.corners(t.pts[0], p).map(([x, y]) => ({ x, y })), ucsRef(ed));
       if (!fr) { ed.app.message('Geçersiz dikdörtgen (sıfır boyut)', true); return; }
       ed.finishTool();
       openGridDialog(fr);
@@ -180,7 +184,7 @@ function openGridDialog(frame) {
   persist();
   const unit = H.editor.unitName?.() || 'birimsiz (mm kabul)';
   return H.openDlg((f, resolve, close) => {
-    const sum = h('div', { class: 'result', 'data-eg': 'summary' });
+    const sum = h('div', { class: 'result', 'data-eg': 'summary', style: 'max-height:24vh;overflow:auto' });
     let r = null;
     const upd = () => { persist(); r = ieee80(st); sum.replaceChildren(...resultNodes(r, { full: false })); };
     const place = () => {
@@ -200,7 +204,7 @@ function openGridDialog(frame) {
     };
     f.append(h('h2', {}, 'Topraklama ağı yerleştir (IEEE Std 80-2013)'),
       h('div', { class: 'muted', style: 'font-size:12px' }, `Seçilen dikdörtgen: ${fmt(st.Lx, 3)} × ${fmt(st.Ly, 3)} m (çizim birimi: ${unit}). İletkenler ve çubuklar ${LAYER} katmanına, sonuç notu ${NOTE_LAYER} katmanına çizilir.`),
-      h('div', { style: 'max-height:44vh;overflow:auto;padding-right:6px' }, formView(st, { lockDims: true, onChange: upd })),
+      h('div', { style: 'max-height:38vh;overflow:auto;padding-right:6px' }, formView(st, { lockDims: true, onChange: upd })),
       sum,
       h('p', { class: 'note' }, 'Ayrıntılı bağıntılar ve ara değerler: Hesap sekmesi → "IEEE 80 topraklama ağı". ' + NOTE.split('. ').slice(-1)[0]),
       h('div', { class: 'actions' },

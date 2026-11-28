@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { rectFrame, rodPositions, gridLayout, gridEntities, ieee80, LAYER, NOTE_LAYER, ROD_BLOCK } from '../src/earthgrid.js';
+import { rectFrame, entityRectFrame, rodPositions, gridLayout, gridEntities, ieee80, LAYER, NOTE_LAYER, ROD_BLOCK } from '../src/earthgrid.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock, countBlocks } from '../src/symbols.js';
@@ -27,6 +27,34 @@ test('rectFrame: eksene hizalı, ters yönlü ve döndürülmüş dikdörtgen', 
   assert.equal(rectFrame(V([[0, 0], [10, 0], [12, 5], [2, 5]])), null); // paralelkenar
   assert.equal(rectFrame([{ x: 0, y: 0, bulge: 0.3 }, { x: 10, y: 0 }, { x: 10, y: 5 }, { x: 0, y: 5 }]), null); // yay
   assert.equal(rectFrame(V([[0, 0], [10, 0], [10, 5]])), null);
+});
+
+test('rectFrame başvuru yönü (UCS): Lx UCS +X kenarına göre seçilir', () => {
+  // 60° döndürülmüş 40 × 20 dikdörtgen: dünya +X'e en yakın kenar −30° (20 m'lik kenar), UCS 60° ile 40 m'lik kenar
+  const a = Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
+  const P = (x, y) => [x * c - y * s, x * s + y * c];
+  const pts = V([P(0, 0), P(40, 0), P(40, 20), P(0, 20)]);
+  const w = rectFrame(pts);
+  near(w.Lx, 20, 1e-9); near(w.Ly, 40, 1e-9); near(w.angle, -Math.PI / 6, 1e-12);
+  const u = rectFrame(pts, [c, s]);
+  near(u.Lx, 40, 1e-9); near(u.Ly, 20, 1e-9); near(u.angle, a, 1e-12); near(u.o[0], 0, 1e-9); near(u.o[1], 0, 1e-9);
+  // başvuru sıfırsa dünya +X
+  near(rectFrame(pts, [0, 0]).angle, -Math.PI / 6, 1e-12);
+});
+
+test('entityRectFrame: kapalı LWPOLYLINE / POLYLINE2D, OCS −Z aynalı polyline dünya koordinatına çevrilir', () => {
+  const lw = { type: 'LWPOLYLINE', flag: 1, vertices: V([[10, 20], [80, 20], [80, 70], [10, 70]]) };
+  const f = entityRectFrame(lw);
+  assert.deepEqual(f.o, [10, 20]); near(f.Lx, 70); near(f.Ly, 50);
+  assert.equal(entityRectFrame({ ...lw, flag: 0 }), null); // açık, 4 köşe
+  assert.equal(entityRectFrame({ type: 'LINE' }), null);
+  assert.equal(entityRectFrame(null), null);
+  // OCS (0,0,−1): dünya x = −OCS x → dünya [200..240] × [0..20]
+  const m = entityRectFrame({ type: 'LWPOLYLINE', flag: 1, extrusionDirection: { x: 0, y: 0, z: -1 }, vertices: V([[-200, 0], [-240, 0], [-240, 20], [-200, 20]]) });
+  near(m.o[0], 200); near(m.o[1], 0); near(m.Lx, 40); near(m.Ly, 20); near(m.angle, 0);
+  // POLYLINE2D: spline çerçeve köşeleri (flag 16) yok sayılır
+  const p2 = entityRectFrame({ type: 'POLYLINE2D', flag: 1, vertices: [...V([[0, 0], [30, 0], [30, 10], [0, 10]]), { x: 5, y: 5, flag: 16 }] });
+  near(p2.Lx, 30); near(p2.Ly, 10);
 });
 
 test('çubuk yerleşimi: köşeler + çevre, iç bölge, yer yetmezliği', () => {
