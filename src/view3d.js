@@ -7,6 +7,7 @@ import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP
 import { displayColor } from './colors.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
+import { registry } from './ext-api.js';
 
 const TAU = Math.PI * 2;
 const arcPts = (cx, cy, r, a0, a1) => { let sw = a1 - a0; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
@@ -158,6 +159,8 @@ export class Viewer3D {
     this.section = new THREE.Group(); this.section.visible = false; this.scene.add(this.section);
     this.meshes = []; this.edgeLines = []; this._verts = null; this._vsrc = null;
     this.tools = attachViewerTools(this);
+    // eklenti katmanları (ör. src/ext/viewcube.js görünüm küpü): ext-api registerView3DAddon
+    this.addons = (registry.view3dAddons || []).map((fn) => { try { return fn(this); } catch (err) { console.error(err); return null; } }).filter(Boolean);
     Viewer3D.active = this; // eklenti komutları (VSCURRENT) için
     if (typeof window !== 'undefined' && window.voltcad) window.voltcad.view3d = this; // test/betik erişimi
     new ResizeObserver(() => this.resize()).observe(container);
@@ -225,6 +228,7 @@ export class Viewer3D {
     this.setClip(this.clip.on, this.clip.z, false);
     this.tools?.onBuild();
     this.view('iso');
+    this._addon('onBuild');
     return data.stats;
   }
   /** Görsel stil: wire | shaded | shadedEdges | hidden */
@@ -263,6 +267,7 @@ export class Viewer3D {
     this.controls.object = this.camera;
     this.controls.update();
     this.tools?.sync();
+    this._addon('sync');
     if (redraw) this.render();
   }
   /** Z kesit düzlemi: on ise z > kesit kısmı gizlenir */
@@ -301,6 +306,7 @@ export class Viewer3D {
     this.controls.update();
     this.render();
   }
-  render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); }
-  dispose() { this.tools?.dispose(); this.gl.dispose(); this.canvas.remove(); }
+  render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); this._addon('afterRender'); }
+  _addon(m) { for (const a of this.addons || []) { try { a[m]?.(); } catch (err) { console.error(err); } } }
+  dispose() { this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
 }
