@@ -1817,6 +1817,7 @@ function layerDialog(name) {
         doc.layers.clear(); for (const [k, v] of entries) doc.layers.set(k, v);
         if (editor.currentLayer === name) editor.currentLayer = nn;
         doc.modifyIds(`Katman adı: ${name} → ${nn}`, ids, (e) => { e.layer = nn; });
+        for (const fn of EXT.layerRename || []) { try { fn(doc, name, nn); } catch (err) { console.warn('Eklenti katman adı kancası hatası', err); } }
       }
       doc.dirty = true; renderer.request(); renderLayers(); updateTitle();
       resolve(true); close();

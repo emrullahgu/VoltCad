@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { registry, setHost } from '../src/ext-api.js';
-import { getState, listStates } from '../src/layerstates.js';
+import { getState, listStates, saveFilter, filtersOf, captureState, saveState } from '../src/layerstates.js';
 import '../src/ext/layerstates.js';
 
 function setup() {
@@ -71,4 +71,25 @@ test('.vcad kancası ve DWG/DXF yükleme kancası kayıtlıdır', () => {
   assert.equal(listStates(d2)[0].name, 'X');
   d2.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: {}, layerStates: [] }, 'yeni.dxf');
   assert.equal(listStates(d2).length, 0, 'yeni çizim durumları sıfırlar');
+});
+
+test('inceleme düzeltmesi: katman yeniden adlandırma kancası (registerLayerRename) durum ve grup filtresini izler', () => {
+  const { doc } = setup();
+  saveState(doc, captureState(doc, 'R', { current: 'E-PRIZ' }));
+  saveFilter(doc, { type: 'group', name: 'GR', layers: ['E-PRIZ'] });
+  assert.ok(registry.layerRename.length >= 1, 'eklenti kancayı kaydeder');
+  for (const fn of registry.layerRename) fn(doc, 'E-PRIZ', 'E-PRIZ-YENI');
+  const st = getState(doc, 'R');
+  assert.ok(st.layers.some((L) => L.name === 'E-PRIZ-YENI'));
+  assert.ok(!st.layers.some((L) => L.name === 'E-PRIZ'));
+  assert.equal(st.current, 'E-PRIZ-YENI');
+  assert.deepEqual(filtersOf(doc).find((f) => f.name === 'GR').layers, ['E-PRIZ-YENI']);
+});
+
+test('inceleme düzeltmesi: Katmanlar sekmesi süzgeci geçersiz filtrede bile hata fırlatmaz', () => {
+  const { doc } = setup();
+  const p = registry.layerPanel.find((x) => x.filter);
+  // .vcad'den gelmiş (doğrulanmamış) geçersiz desenli filtre
+  filtersOf(doc).push({ type: 'prop', name: 'kotu', rules: { name: '[Z-A]*' } });
+  for (const L of doc.layers.values()) assert.doesNotThrow(() => p.filter(L, { counts: new Map() }));
 });

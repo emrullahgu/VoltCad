@@ -6,12 +6,12 @@
 //   KUVVETLI, ZAYIF, AYDINLATMADURUM, ALTLIKSOLUK, ALTLIKNORMAL   hazır elektrik durumlarını doğrudan uygular
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerDxfFinalizer, registerLoadHook,
-  registerNativeHook, registerLayerPanel, registerLispInstaller, getHost,
+  registerNativeHook, registerLayerPanel, registerLayerRename, registerLispInstaller, getHost,
 } from '../ext-api.js';
 import {
   LS_PROPS, DEFAULT_MASK, MASK_ALL, captureState, saveState, deleteState, renameState, getState, listStates, computeRestore, computePreset,
   applyEdits, hiddenBy, PRESETS, getPreset, BUILTIN_FILTERS, filtersOf, saveFilter, deleteFilter, filterMatchAny, validateName,
-  exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold,
+  exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold, renameLayerRefs,
 } from '../layerstates.js';
 import { sym } from '../lisp.js';
 
@@ -19,6 +19,12 @@ import { sym } from '../lisp.js';
 registerDxfFinalizer(layerStatesDxfFinalizer);
 registerLoadHook((db, doc) => applyLoadedStates(doc, db?.layerStates));
 registerNativeHook({ key: 'layerstates', save: serializeLayerData, load: restoreLayerData });
+// Katman yeniden adlandırılınca kayıtlı durumlar ve grup filtreleri yeni adı izler (durumlar model belgesinde tutulur)
+registerLayerRename((doc, oldName, newName) => {
+  const d = getHost()?.modelDoc || doc;
+  renameLayerRefs(d, oldName, newName);
+  if (d !== doc && (doc.layerStates || doc.layerFilters)) renameLayerRefs(doc, oldName, newName);
+});
 
 registerCommand(['LAYERSTATE', 'LAS', 'KATMANDURUM', 'KATMANDURUMU', 'KDURUM'], 'layerstate');
 registerAction('layerstate', () => stateManager());
@@ -112,8 +118,11 @@ function resolveFilter(key, doc) {
 
 registerLayerPanel({
   filter: (L, ctx) => {
-    const f = resolveFilter(activeFilter, mdoc());
-    return !f || filterMatchAny(L, f, { counts: ctx.counts });
+    // renderLayers içinde çağrılır: filtre hatası katman listesini kırmasın (katmanı göster)
+    try {
+      const f = resolveFilter(activeFilter, mdoc());
+      return !f || filterMatchAny(L, f, { counts: ctx.counts });
+    } catch (err) { console.warn('Katman filtresi hatası', err); return true; }
   },
   render: (ctx) => {
     const host = H(); if (!host) return null;

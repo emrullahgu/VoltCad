@@ -7,12 +7,12 @@ import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { registry, registerNativeHook } from '../src/ext-api.js';
+import { registry, registerNativeHook, registerLayerRename } from '../src/ext-api.js';
 import {
   LS, MASK_ALL, captureState, saveState, deleteState, renameState, getState, listStates, computeRestore, applyEdits, hiddenBy,
   wcmatch, filterMatch, filterMatchAny, BUILTIN_FILTERS, saveFilter, deleteFilter, filtersOf, PRESETS, getPreset, computePreset,
   trToCode, codeToTr, colorCodes, exportLas, parseLas, stateFromXrecord, layerStatesFromLibredwg, layerStatesDxfFinalizer,
-  serializeLayerData, restoreLayerData, validateName, renameLayerRefs, numMatch,
+  serializeLayerData, restoreLayerData, validateName, renameLayerRefs, numMatch, wcValid,
 } from '../src/layerstates.js';
 
 function sampleDoc() {
@@ -314,4 +314,59 @@ test('DXF 2004: durum yoksa çıktı değişmez', () => {
     const a = writeDxf2004(doc);
     assert.ok(!a.includes('ACAD_LAYERSTATES'));
   } finally { registry.dxfFinalizers.splice(registry.dxfFinalizers.indexOf(layerStatesDxfFinalizer), 1); }
+});
+
+test('inceleme düzeltmesi: geçersiz WCMATCH deseni (ters aralık) hata fırlatmaz, eşleşmez; filtre kaydı reddedilir', () => {
+  assert.doesNotThrow(() => wcmatch('X', '[Z-A]'));
+  assert.equal(wcmatch('X', '[Z-A]'), false);
+  assert.equal(wcmatch('E-9', 'E-[9-0]'), false);
+  assert.equal(wcmatch('A', '~[Z-A]'), false, 'geçersiz desen DEĞİL ile de eşleşmez');
+  assert.equal(wcmatch('E-PRIZ', 'E-*,[Z-A]'), false, 'VEYA içinde geçersiz parça tüm deseni geçersiz kılar');
+  assert.equal(wcValid('[Z-A]*'), false);
+  assert.equal(wcValid('E-[A-Z]*'), true);
+  assert.equal(wcmatch('E-PRIZ', 'E-[A-Z]*'), true);
+  const doc = sampleDoc();
+  assert.throws(() => saveFilter(doc, { type: 'prop', name: 'kotu', rules: { name: '[Z-A]*' } }), /Geçersiz ad deseni/);
+  assert.throws(() => saveFilter(doc, { type: 'prop', name: 'kotu2', rules: { lt: '[Z-A]' } }), /Geçersiz çizgi tipi deseni/);
+  assert.equal(filtersOf(doc).length, 0);
+  // .vcad'den gelmiş geçersiz filtre de katman listesini kırmaz
+  for (const L of doc.layers.values()) assert.equal(filterMatch(L, { type: 'prop', name: 'x', rules: { name: '[Z-A]*' } }), false);
+});
+
+test('inceleme düzeltmesi: grup filtresi üye kümesi önbelleğe alınır (büyük grup hızlı), dizi değişince tazelenir', () => {
+  const layers = Array.from({ length: 5000 }, (_, i) => ({ name: 'K-' + i }));
+  const f = { type: 'group', name: 'büyük', layers: layers.filter((_, i) => i % 2 === 0).map((L) => L.name.toLowerCase()) };
+  const t0 = Date.now();
+  let n = 0;
+  for (let pass = 0; pass < 2; pass++) for (const L of layers) if (filterMatch(L, f)) n++;
+  const ms = Date.now() - t0;
+  assert.equal(n, 5000);
+  assert.ok(ms < 300, `çok yavaş: ${ms} ms`);
+  f.layers.push('k-1');
+  assert.equal(filterMatch({ name: 'K-1' }, f), true, 'yerinde eklenen üye görülür');
+  f.layers = ['K-3'];
+  assert.equal(filterMatch({ name: 'K-1' }, f), false);
+  assert.equal(filterMatch({ name: 'k-3' }, f), true);
+});
+
+test('inceleme düzeltmesi: yeniden adlandırılan katmanı durum ve grup filtresi izler (renameLayerRefs + registerLayerRename)', () => {
+  assert.equal(typeof registerLayerRename, 'function');
+  assert.ok(Array.isArray(registry.layerRename));
+  const doc = sampleDoc();
+  const st = saveState(doc, captureState(doc, 'S', { current: 'E-PRIZ' }));
+  saveFilter(doc, { type: 'group', name: 'G', layers: ['E-PRIZ', 'E-PANO'] });
+  // main.js layerDialog'un yaptığı gibi yeniden adlandır
+  const entries = [...doc.layers.entries()].map(([k, v]) => (k === 'E-PRIZ' ? ['E-PRIZ-2', { ...v, name: 'E-PRIZ-2' }] : [k, v]));
+  doc.layers.clear(); for (const [k, v] of entries) doc.layers.set(k, v);
+  renameLayerRefs(doc, 'E-PRIZ', 'E-PRIZ-2');
+  doc.layers.get('E-PRIZ-2').off = true;
+  const r = computeRestore(doc, getState(doc, 'S'));
+  assert.deepEqual(r.missing, []);
+  assert.equal(r.edits.length, 1);
+  assert.equal(r.edits[0].name, 'E-PRIZ-2');
+  assert.equal(r.edits[0].after.off, false);
+  assert.equal(r.current, 'E-PRIZ-2');
+  assert.equal(st.current, 'E-PRIZ-2');
+  const g = filtersOf(doc).find((f) => f.name === 'G');
+  assert.equal(filterMatch(doc.layers.get('E-PRIZ-2'), g), true);
 });

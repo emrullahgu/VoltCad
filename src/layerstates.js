@@ -196,7 +196,8 @@ function compileAlt(p) {
       i = j;
     } else re += esc(c);
   }
-  return new RegExp(`^${re}$`, 's');
+  // Ters aralık ([Z-A]) gibi geçersiz sınıflar RegExp'te SyntaxError verir; AutoCAD WCMATCH bu durumda yalnızca eşleşmez → null
+  try { return new RegExp(`^${re}$`, 's'); } catch { return null; }
 }
 const esc = (c) => c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
 function splitAlts(p) {
@@ -213,17 +214,25 @@ function splitAlts(p) {
 }
 const wcCache = new Map();
 /** AutoCAD WCMATCH: `*` `?` `#` `@` `.` `[...]` `[~...]` `~desen` (değil) `,` (veya) `` ` `` (kaçış); harf duyarsız */
-export function wcmatch(str, pattern) {
+function compileWc(pattern) {
   const P = fold(pattern);
   let alts = wcCache.get(P);
-  if (!alts) {
+  if (alts === undefined) {
     alts = splitAlts(P).map((a) => (a.startsWith('~') && a.length > 1 ? { neg: true, re: compileAlt(a.slice(1)) } : { neg: false, re: compileAlt(a) }));
+    if (alts.some((a) => !a.re)) alts = null; // geçersiz desen: hiçbir şeyle eşleşmez (hata fırlatmaz)
     if (wcCache.size > 500) wcCache.clear();
     wcCache.set(P, alts);
   }
+  return alts;
+}
+export function wcmatch(str, pattern) {
+  const alts = compileWc(pattern);
+  if (!alts) return false;
   const s = fold(str);
   return alts.some((a) => a.re.test(s) !== a.neg);
 }
+/** Desen geçerli mi (ör. [Z-A] ters aralığı geçersizdir) */
+export function wcValid(pattern) { return compileWc(pattern) !== null; }
 
 // ---------------- Katman filtreleri ----------------
 /**
@@ -236,8 +245,7 @@ export function filterMatch(L, f, { counts = null } = {}) {
   if (!f) return true;
   let ok;
   if (f.type === 'group') {
-    const set = new Set((f.layers || []).map(fold));
-    ok = set.has(fold(L.name));
+    ok = groupSet(f).has(fold(L.name));
   } else {
     const r = f.rules || {};
     ok = true;
@@ -252,6 +260,18 @@ export function filterMatch(L, f, { counts = null } = {}) {
     if (ok && r.transparency != null && String(r.transparency).trim() !== '') ok = numMatch(+L.transparency || 0, r.transparency);
   }
   return f.invert ? !ok : ok;
+}
+
+// Grup filtresinin harf duyarsız üye kümesi dizi başına önbelleğe alınır (her katmanda yeniden kurulmasın: O(katman × üye) yerine O(katman + üye)).
+// Dizi yerinde büyütülür/küçültülürse uzunluk farkı önbelleği tazeler; saveFilter ve renameLayerRefs yeni dizi atar.
+const groupCache = new WeakMap();
+const EMPTY = new Set();
+function groupSet(f) {
+  const arr = f.layers;
+  if (!Array.isArray(arr)) return EMPTY;
+  let c = groupCache.get(arr);
+  if (!c || c.n !== arr.length) { c = { n: arr.length, set: new Set(arr.map(fold)) }; groupCache.set(arr, c); }
+  return c.set;
 }
 
 function colorMatch(hex, spec) {
@@ -320,6 +340,10 @@ export function saveFilter(doc, f, oldName = null) {
   if (!n) throw new Error('Filtre adı boş olamaz');
   const err = validateName(n.name);
   if (err) throw new Error(err);
+  if (n.type === 'prop') {
+    if (n.rules.name && !wcValid(n.rules.name)) throw new Error(`Geçersiz ad deseni: ${n.rules.name}`);
+    if (n.rules.lt && !wcValid(n.rules.lt)) throw new Error(`Geçersiz çizgi tipi deseni: ${n.rules.lt}`);
+  }
   const list = filtersOf(doc);
   const oi = oldName != null ? list.findIndex((x) => fold(x.name) === fold(oldName)) : -1;
   const clash = list.findIndex((x) => fold(x.name) === fold(n.name));
@@ -338,7 +362,7 @@ export function deleteFilter(doc, name) {
   return true;
 }
 
-/** Grup filtresindeki katman adını izler (katman yeniden adlandırılınca) */
+/** Grup filtresindeki ve kayıtlı durumlardaki katman adını izler (katman yeniden adlandırılınca; registerLayerRename kancasıyla çağrılır) */
 export function renameLayerRefs(doc, oldName, newName) {
   for (const f of filtersOf(doc)) if (f.type === 'group') f.layers = f.layers.map((n) => (fold(n) === fold(oldName) ? newName : n));
   for (const s of statesOf(doc).values()) {

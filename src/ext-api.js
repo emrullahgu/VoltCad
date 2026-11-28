@@ -55,3 +55,7 @@ registry.nativeHooks = [];
 registry.layerPanel = [];
 export function registerNativeHook(h) { registry.nativeHooks.push(h); }
 export function registerLayerPanel(p) { registry.layerPanel.push(p); }
+//   registerLayerRename((doc, oldName, newName) => void)
+//       Katman yeniden adlandırılınca (Katmanlar sekmesi katman diyaloğu) çağrılır; eklentiler kendi katman adı başvurularını günceller
+registry.layerRename = [];
+export function registerLayerRename(fn) { registry.layerRename.push(fn); }
