@@ -23,10 +23,6 @@ const DLI_KEY = 'voltcad.dimdli';
 /** Oturum ayarları (komutlar arasında korunur; AutoCAD gibi son QDIM kipi hatırlanır) */
 export const smartDimSettings = { layer: null, qdimMode: 'continuous' };
 
-/** Belge başına son oluşturulan ölçü (DIMBASELINE/DIMCONTINUE için "son ölçü") */
-const LAST = new WeakMap();
-export function rememberDim(doc, id) { if (doc && id != null) LAST.set(doc, id); }
-
 registerCommand(['DIM', 'AKILLIOLCU', 'OLCUAKILLI'], 'smartdim');
 registerCommand(['DIMBASELINE', 'DBA', 'TABANOLCU'], 'dimbaseline');
 registerCommand(['DIMCONTINUE', 'DCO', 'SUREKLIOLCU'], 'dimcontinue');
@@ -67,11 +63,12 @@ function setDli(ed, v) {
 }
 const dliFor = (ed, style) => dliOf(getDli(ed), style?._dimTxt ?? ed.dimProps?.()._dimTxt);
 
-/** Son ölçü: bu oturumda akıllı ölçü komutlarıyla oluşturulan; yoksa en yeni VoltCAD ölçüsü (DLI/DAL/DAN/DOR) */
+/**
+ * Son ölçü (AutoCAD gibi en son oluşturulan): kimliği en büyük zincirlenebilir VoltCAD ölçüsü — DIM/DBA/DCO/QDIM ile
+ * DLI/DAL/DAN/DOR aynı sırada değerlendirilir (kimlikler artan sırada verilir; geri alınan ölçü listeden düşer).
+ */
 export function lastDim(ed) {
   const doc = ed.doc;
-  const id = LAST.get(doc);
-  if (id != null && doc.items.has(id) && isChainable(doc.items.get(id).e)) return { id, e: doc.items.get(id).e };
   let best = null;
   for (const [k, it] of doc.items) if (it.e?.type === 'DIMENSION' && it.e._native && isChainable(it.e) && (best == null || k > best)) best = k;
   return best == null ? null : { id: best, e: doc.items.get(best).e };
@@ -79,7 +76,7 @@ export function lastDim(ed) {
 
 function addDims(ed, label, ents, made) {
   const ids = ed.doc.addEntities(label, ents);
-  if (ids?.length) { rememberDim(ed.doc, ids.at(-1)); made?.push(ids); }
+  if (ids?.length) made?.push(ids);
   return ids;
 }
 /** Komut içi geri al: son ekleme geri alma yığınının tepesindeyse UNDO, değilse silme adımı */
@@ -100,10 +97,11 @@ const PICK_TYPES = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'CIRCLE', 'ARC']
 /**
  * Tıklama nesne seçimi mi? Yakalama işareti (OSNAP) varken tıklama noktadır (AutoCAD DIM gibi); yoksa imleç altındaki
  * çizgi/polyline parçası/daire/yay. force: yazılan nokta da nesne arar (testler ve LISP için).
+ * anySnap: yalnız nesne bekleyen adımlarda (ör. açının 2. çizgisi) yakalama işareti seçimi engellemez.
  */
-export function pickObject(ed, p, { force = false, types = PICK_TYPES } = {}) {
+export function pickObject(ed, p, { force = false, anySnap = false, types = PICK_TYPES } = {}) {
   // dörtte bir (quad) yakalaması daireyi seçmeyi engellemesin: küçük armatür dairelerinde çevrenin çoğu quad toleransında kalır
-  if (!force && ((ed.snap && ed.snap.k !== 'quad') || !isPointer(ed, p))) return null;
+  if (!force && ((!anySnap && ed.snap && ed.snap.k !== 'quad') || !isPointer(ed, p))) return null;
   const w = force ? p : rawWorld(ed, p);
   const id = ed.hitTest(w[0], w[1], ed.tol(8), (it) => types.has(it.e.type));
   if (id == null) return null;
@@ -208,9 +206,9 @@ export function smartDimTool(ed) {
         case 'place': {
           if (t.kind === 'line') {
             const o = pickObject(ed, p, { types: new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D']) });
-            if (o && o.pk.kind === 'line' && !(o.id === t.src.id && o.pk.seg === t.src.pk.seg)) {
-              const l1 = { a: t.src.pk.a, b: t.src.pk.b, pick: t.src.w }, l2 = { a: o.pk.a, b: o.pk.b, pick: o.w };
-              if (!angularLinesDim(l1, l2, p)) { msg(ed, 'Çizgiler paralel — açı ölçülemez', true); return; }
+            const l1 = { a: t.src.pk.a, b: t.src.pk.b, pick: t.src.w }, l2 = o?.pk.kind === 'line' ? { a: o.pk.a, b: o.pk.b, pick: o.w } : null;
+            // paralel 2. çizgi (duvarın öbür yüzü, kablo kanalı kenarı, aks): açı yok → tıklama ölçü çizgisi konumudur
+            if (l2 && !(o.id === t.src.id && o.pk.seg === t.src.pk.seg) && angularLinesDim(l1, l2, p)) {
               t.kind = 'ang'; t.mk = (c, opt) => angularLinesDim(l1, l2, c, opt); t.lock = null;
               ed.setPrompt('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]');
               return;
@@ -228,7 +226,8 @@ export function smartDimTool(ed) {
           t.st = 'angC2'; ed.setPrompt('DIM AÇI — Açının 2. uç noktası'); return;
         }
         case 'angL2': {
-          const o = pickObject(ed, p, { force: !isPointer(ed, p), types: new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D']) });
+          // yalnız nesne beklenir: köşedeki uç/orta/kesişim yakalaması seçimi engellemesin
+          const o = pickObject(ed, p, { force: !isPointer(ed, p), anySnap: true, types: new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D']) });
           if (!o || o.pk.kind !== 'line' || (o.id === t.l1.id && o.pk.seg === t.l1.seg)) { msg(ed, 'İkinci bir çizgi seçin'); return; }
           const l1 = t.l1, l2 = { a: o.pk.a, b: o.pk.b, pick: o.w };
           if (!angularLinesDim(l1, l2, p)) { msg(ed, 'Çizgiler paralel — açı ölçülemez', true); return; }
@@ -322,13 +321,14 @@ export function smartDimTool(ed) {
         return;
       }
       if (t.st === 'p2' || t.st === 'angV1' || t.st === 'angV2') { linePath(ctx, r, [t.pts.at(-1), c]); if (t.st === 'angV2') linePath(ctx, r, [t.pts[0], c]); return; }
-      if (t.st === 'angL2') { if (t.l1) drawPick(ctx, r, { kind: 'line', a: t.l1.a, b: t.l1.b }); const o = pickObject(ed, c); if (o?.pk.kind === 'line') drawPick(ctx, r, o.pk); return; }
+      if (t.st === 'angL2') { if (t.l1) drawPick(ctx, r, { kind: 'line', a: t.l1.a, b: t.l1.b }); const o = pickObject(ed, c, { anySnap: true }); if (o?.pk.kind === 'line') drawPick(ctx, r, o.pk); return; }
       if (t.st === 'angC2') { linePath(ctx, r, [t.pts[0], t.pts[1]]); linePath(ctx, r, [t.pts[0], c]); return; }
       if (t.st === 'place') {
         if (t.src) drawPick(ctx, r, t.src.pk);
         if (t.kind === 'line') {
           const o = pickObject(ed, c, { types: new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D']) });
-          if (o && o.pk.kind === 'line' && !(o.id === t.src.id && o.pk.seg === t.src.pk.seg)) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, 'Açısal ölçü (2. çizgi)'); return; }
+          if (o && o.pk.kind === 'line' && !(o.id === t.src.id && o.pk.seg === t.src.pk.seg)
+            && angularLinesDim({ a: t.src.pk.a, b: t.src.pk.b, pick: t.src.w }, { a: o.pk.a, b: o.pk.b, pick: o.w }, c)) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, 'Açısal ölçü (2. çizgi)'); return; }
         }
         const e = t.make(c);
         prev(ctx, r, ed, e);
@@ -433,8 +433,7 @@ export function qdimTool(ed) {
         msg(ed, t.mode === 'radius' || t.mode === 'diameter' ? 'QDIM: seçimde daire/yay yok' : 'QDIM: ölçülecek en az iki farklı nokta gerekli', true);
         return;
       }
-      const ids = ed.doc.addEntities(`QDIM (${QNAMES[t.mode]})`, out);
-      if (ids?.length) rememberDim(ed.doc, ids.at(-1));
+      ed.doc.addEntities(`QDIM (${QNAMES[t.mode]})`, out);
       ed.sel.clear(); ed.selectionChanged();
       ed.finishTool(`QDIM: ${out.length} ölçü (${QNAMES[t.mode].toLocaleLowerCase('tr-TR')})`);
     },

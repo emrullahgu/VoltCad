@@ -354,6 +354,53 @@ test('DIM B / C: DIM içinden zincir, Enter ile DIM ana istemine dönüş', () =
   enter(ed); assert.equal(ed.tool, null);
 });
 
+test('Son ölçü: DIM → DLI (yerleşik) → DCO, en yeni ölçüden (DLI) devam eder', () => {
+  const doc = new CadDocument();
+  doc.addEntities('g', [line(0, 0, 1000, 0)]);
+  const ed = fakeEditor(doc);
+  start(ed, smartDimTool);
+  click(ed, [500, 0]); click(ed, [500, -300]); enter(ed);
+  const [dimId] = [...doc.items].filter(([, it]) => it.e.type === 'DIMENSION').map(([k]) => k);
+  assert.equal(lastDim(ed).id, dimId);
+  // DLI benzeri yerleşik ölçü (düşey, 5000,0 → 5000,2000) DIM'den sonra
+  const [dliId] = doc.addEntities('DLI', [linearDim([5000, 0], [5000, 2000], [5500, 1000], { rot: H, props })]);
+  assert.equal(lastDim(ed).id, dliId);
+  start(ed, (e) => chainTool(e, 'continue'));
+  ed.tool.onPoint([5000, 3500]);
+  const c = dims(doc).at(-1);
+  assert.deepEqual([c.subDefinitionPoint1.x, c.subDefinitionPoint1.y, dimValue(c), c.rotationAngle], [5000, 2000, 1500, H]);
+  // geri alınan en yeni ölçü atlanır
+  doc.undo(); doc.undo();
+  assert.equal(lastDim(ed).id, dimId);
+});
+
+test('DIM: paralel 2. çizgiye tıklama ölçü çizgisi konumudur (reddedilmez)', () => {
+  const doc = new CadDocument();
+  doc.addEntities('g', [line(0, 0, 1000, 0), line(0, 200, 1000, 200)]);
+  const ed = fakeEditor(doc);
+  start(ed, smartDimTool);
+  click(ed, [500, 0]); click(ed, [500, 200]);
+  assert.equal(ed.msgs.some((m) => /paralel/.test(m)), false);
+  const d = dims(doc);
+  assert.equal(d.length, 1); assert.ok(near(dimValue(d[0]), 1000)); assert.equal(d[0].definitionPoint.y, 200);
+  assert.match(ed.prompt, /^DIM — Nesne/);
+});
+
+test('DIM A: 2. çizgi yakalama işareti (orta/uç) varken de seçilir', () => {
+  const doc = new CadDocument();
+  doc.addEntities('g', [line(0, 0, 1000, 0), line(0, 0, 0, 1000)]);
+  const ed = fakeEditor(doc);
+  start(ed, smartDimTool);
+  typed(ed, 'A'); click(ed, [600, 0]);
+  assert.match(ed.prompt, /2\. çizgiyi/);
+  ed.snap = { x: 0, y: 500, k: 'mid' };
+  click(ed, [0, 500]); ed.snap = null;
+  assert.equal(ed.msgs.some((m) => /İkinci bir çizgi/.test(m)), false);
+  assert.match(ed.prompt, /AÇI — Ölçü yayının/);
+  click(ed, [300, 300]);
+  assert.ok(near(dimValue(dims(doc)[0]), 90));
+});
+
 test('QDIM komutu: seçimden tek geri alma adımında ölçüler, kip seçenekleri, P referans', () => {
   const doc = new CadDocument();
   const ids = doc.addEntities('g', [ins(0, 0), ins(3000, 0), ins(6000, 0), ins(9600, 0)]);

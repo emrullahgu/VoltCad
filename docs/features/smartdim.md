@@ -11,7 +11,7 @@ Komut **Enter'a kadar açık kalır** (sürekli kip); her ölçüden sonra yenid
 | Seçim | Sonuç | Konum istemindeki seçenekler |
 |---|---|---|
 | Çizgi (LINE) veya polyline düz parçası | İmlece göre **hizalı** ya da **yatay/düşey doğrusal** | `H` yatay · `V` düşey · `R` açı ile döndür · `A` hizalı · `T` yazı · `U` geri |
-| Konum yerine **ikinci bir çizgiye** tıklama | **Açısal** ölçü (iki çizgi arası; kollar tıklanan taraflardan) | `T` · `U` |
+| Konum yerine **ikinci bir çizgiye** tıklama | **Açısal** ölçü (iki çizgi arası; kollar tıklanan taraflardan). İkinci çizgi **paralelse** (duvarın öbür yüzü, kablo kanalı kenarı, aks) açı yoktur: tıklama ölçü çizgisi konumu sayılır ve ölçü oraya konur | `T` · `U` |
 | Daire | **Çap** | `R` yarıçap · `D` çap · `T` · `U` |
 | Yay veya polyline yay parçası | **Yarıçap** | `R` · `D` · `L` yay boyu · `A` yayın açısı · `T` · `U` |
 | Boş alana / yakalama noktasına tıklama, yazılan koordinat | 2. nokta istenir → **doğrusal** (DLI kuralı) | `H` · `V` · `R` · `A` · `T` · `U` |
@@ -24,7 +24,7 @@ Ana istemdeki seçenekler (AutoCAD harfleri):
 - `U` **Geri al**: bu DIM oturumunda oluşturulan son ölçüyü (B/C kipinde eklenenler dahil) kaldırır.
 - `T` **Yazı** (konum isteminde): ölçü yazısını geçersiz kılar; `<>` ölçülen değerin yerini tutar (ör. `KABLO TAVASI <>`); boş Enter → otomatik.
 
-**Nesne mi nokta mı?** Yakalama (OSNAP) işareti görünürken yapılan tıklama **noktadır** (AutoCAD DIM gibi; ör. çizginin ucundan/ortasından ölçü başlatılır). İşaret yokken imleç altındaki nesne seçilir. Daire dörtte bir (quad) noktası istisnadır: küçük armatür dairelerinin çevresi büyük ölçüde quad toleransında kaldığından quad işareti varken de daire seçilir. Komut satırından yazılan koordinat her zaman noktadır.
+**Nesne mi nokta mı?** Yakalama (OSNAP) işareti görünürken yapılan tıklama **noktadır** (AutoCAD DIM gibi; ör. çizginin ucundan/ortasından ölçü başlatılır). İşaret yokken imleç altındaki nesne seçilir. Daire dörtte bir (quad) noktası istisnadır: küçük armatür dairelerinin çevresi büyük ölçüde quad toleransında kaldığından quad işareti varken de daire seçilir. Komut satırından yazılan koordinat her zaman noktadır. Yalnız nesne beklenen adımlarda (DIM `A` → 2. çizgiyi seçin) yakalama işareti seçimi engellemez; açının iki çizgisi köşeye yakın, uç/kesişim yakalamasının çıktığı yerden seçilebilir.
 
 **Çizgide tür kuralı** (UCS eksenlerine göre; UCS yoksa dünya):
 - çizgi yatay/düşeyse → döndürülmüş doğrusal (0° / 90°, DXF 70 = 0);
@@ -33,7 +33,7 @@ Ana istemdeki seçenekler (AutoCAD harfleri):
 - köşe bölgelerinde: imleç çizgiye dik şeridin (izdüşüm parametresi 0 ≤ t ≤ 1) içindeyse hizalı, değilse sapması büyük eksen (DLI kuralı).
 
 ### DIMBASELINE (DBA, TABANOLCU) ve DIMCONTINUE (DCO, SUREKLIOLCU)
-Taban ölçüsü: bu oturumda DIM/DBA/DCO/QDIM ile oluşturulan son ölçü; yoksa çizimdeki en yeni VoltCAD ölçüsü (DLI/DAL/DAN/DOR dahil); o da yoksa seçim istenir.
+Taban ölçüsü (AutoCAD gibi): çizimde **en son oluşturulan** zincirlenebilir VoltCAD ölçüsü — DIM/DBA/DCO/QDIM ile DLI/DAL/DAN/DOR arasında ayrım yapılmaz (ör. DIM → DLI → DCO, DLI ölçüsünden devam eder); yoksa seçim istenir.
 - İstem: "2. uzatma çizgisi başlangıcı [Seç(S)/Geri al(U)] <Seç>" — her tıklama bir ölçü ekler.
 - `S` veya Enter → **taban ölçüsünü seç**: tıklamaya en yakın uzatma çizgisi (açısalda en yakın kol) başlangıç alınır. Seçim isteminde Enter komutu bitirir.
 - `U` son ölçüyü geri alır; zincir durumu da bir adım geri gider (taban kipinde geri alınan ölçünün aralığı boş kalmaz).
