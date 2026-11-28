@@ -210,3 +210,17 @@ test('ViewCube: tema — koyu/açık renkler, arka plan parlaklığı', () => {
   assert.match(faceFill(d, 1), /^rgb\(62,70,82\)$/);
   assert.match(faceFill(l, 0), /^rgb\(\d+,\d+,\d+\)$/);
 });
+
+test('ViewCube: pusula harfleri her bakışta (alttan dahil) pencere içinde kalır', () => {
+  // inceleme bulgusu: alttan bakışta (az = π, el = −54°) 'D' harfi 96 px pencerenin kenarına düşüyordu
+  const lay = cubeLayout(cameraBasis(dirFromAngles(Math.PI, (-54 * Math.PI) / 180)), 96);
+  for (const l of lay.letters) assert.ok(l.x - l.r >= 0 && l.x + l.r <= 96 && l.y - l.r >= 0 && l.y + l.r <= 96, `${l.letter}: ${l.x}, ${l.y}`);
+  for (const S of [96, 120, 150]) for (let a = -180; a < 180; a += 5) for (let e = -89; e <= 89; e += 3) {
+    const L = cubeLayout(cameraBasis(dirFromAngles((a * Math.PI) / 180, (e * Math.PI) / 180)), S);
+    for (const l of L.letters) assert.ok(Math.min(l.x, l.y, S - l.x, S - l.y) >= l.r - 1e-9, `${S} ${a} ${e} ${l.letter}`);
+  }
+  // üstten bakışta kırpma gerekmez: konum değişmez (K, merkezin 1,66·h yukarısında)
+  const top = cubeLayout(cameraBasis(viewDir('0,0,1')), SIZE);
+  const K = top.letters.find((l) => l.letter === 'K');
+  near(K.y, top.cy - 1.66 * top.h, 0.05);
+});

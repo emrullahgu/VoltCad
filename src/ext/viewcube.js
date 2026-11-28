@@ -67,12 +67,19 @@ registerView3DAddon((v) => {
   };
   const canvas = el('canvas', { role: 'img', 'aria-label': 'Görünüm küpü', title: DEFAULT_TIP });
   const ctx = canvas.getContext('2d');
-  const homeBtn = el('button', { class: 'vc-btn vc-home', type: 'button', title: 'Ana görünüm', 'aria-label': 'Ana görünüm', html: ICON_HOME, onclick: () => home() });
-  const moreBtn = el('button', { class: 'vc-btn vc-more', type: 'button', title: 'Görünüm küpü seçenekleri', 'aria-label': 'Görünüm küpü seçenekleri', html: ICON_MENU, onclick: (e) => { e.stopPropagation(); toggleMenu(); } });
+  // fare tıklaması odağı almaz: sonraki Enter (AutoCAD "son komutu yinele") düğmeyi yeniden tetiklemesin
+  const noFocus = (e) => e.preventDefault();
+  const homeBtn = el('button', { class: 'vc-btn vc-home', type: 'button', title: 'Ana görünüm', 'aria-label': 'Ana görünüm', html: ICON_HOME, onmousedown: noFocus, onclick: () => home() });
+  const moreBtn = el('button', { class: 'vc-btn vc-more', type: 'button', title: 'Görünüm küpü seçenekleri', 'aria-label': 'Görünüm küpü seçenekleri', html: ICON_MENU, onmousedown: noFocus, onclick: (e) => { e.stopPropagation(); toggleMenu(); } });
   const root = el('div', { class: 'vc-root' }, canvas, homeBtn, moreBtn);
+  // küp düğmelerindeki Enter/Boşluk yalnız düğmeyi tetikler: genel klavye işleyicisine (main.js: editor.enter(),
+  // boşlukla kaydırma) ulaşmaz, gizli 2B çizimde son komut yinelenmez
+  root.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target !== root && e.target?.tagName === 'BUTTON' && root.contains(e.target)) e.stopPropagation();
+  });
   v.container.append(root);
 
-  const st = { hover: null, down: null, drag: false, anim: null, lay: null, dark: null, menu: null, px: 0, dpr: 0 };
+  const st = { hover: null, down: null, drag: false, anim: null, lay: null, dark: null, menu: null, menuFocus: null, px: 0, dpr: 0 };
   const reduceMotion = () => { try { return !!W.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const isDark = () => { const b = v.scene?.background; return b && b.isColor ? isDarkRgb(b.r, b.g, b.b) : v.r2?.darkBg !== false; };
 
@@ -267,8 +274,11 @@ registerView3DAddon((v) => {
   // ---- seçenekler menüsü
   function closeMenu() {
     if (!st.menu) return;
-    st.menu.remove(); st.menu = null;
+    const hadFocus = root.contains(D.activeElement), back = st.menuFocus;
+    st.menu.remove(); st.menu = null; st.menuFocus = null;
     D.removeEventListener('pointerdown', outside, true); D.removeEventListener('keydown', onKey, true);
+    // odak menüdeyse menü açılmadan önceki öğeye (ör. komut satırı) döner; yoksa küp düğmesinde kalmaz
+    if (hadFocus) { if (back && back !== D.body && back.isConnected !== false && !root.contains(back)) back.focus?.({ preventScroll: true }); else D.activeElement?.blur?.(); }
   }
   const outside = (e) => { if (st.menu && !root.contains(e.target)) closeMenu(); };
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); } };
@@ -291,6 +301,7 @@ registerView3DAddon((v) => {
       ...Object.entries(SIZES).map(([k, s]) => item(s.name, () => { prefs.size = k; savePrefs(); applyPrefs(); }, { checked: prefs.size === k })),
       el('hr'),
       item('Görünüm küpünü gizle (NAVVCUBE ile açılır)', () => { prefs.on = false; savePrefs(); applyPrefs(); }));
+    st.menuFocus = root.contains(D.activeElement) ? st.menuFocus : D.activeElement;
     root.append(m);
     st.menu = m;
     D.addEventListener('pointerdown', outside, true); D.addEventListener('keydown', onKey, true);
@@ -335,7 +346,8 @@ registerTool('navvcube', (ed) => {
   const set = (fn, msg) => { fn(); savePrefs(); applyPrefs(); ed.finishTool(msg()); };
   const withViewer = async (fn) => {
     ed.finishTool();
-    await ed.app.toggle3D?.(true);
+    // 3B zaten açıksa yeniden kurulmaz: toggle3D → build() kamerayı GB izometriğe sıfırlar (G geçerli görünümü kaybederdi)
+    if (!ed.app.in3D) await ed.app.toggle3D?.(true);
     const c = activeCube();
     if (c) fn(c); else ed.app.message('3B görünüm açılamadı', true);
   };

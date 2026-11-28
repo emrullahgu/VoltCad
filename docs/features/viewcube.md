@@ -1,6 +1,6 @@
 # Görünüm küpü (ViewCube)
 
-**Dosyalar:** `src/viewcube.js` (saf hesap: hedef → kamera yönü, kamera tabanı, küp izdüşümü, isabet testi, pusula, yörünge ara değerlemesi, tema renkleri), `src/ext/viewcube.js` (çizim, fare/dokunmatik, menü, `NAVVCUBE` komutu), `tests/viewcube.test.js`. Çekirdekte küçük kanca: `src/ext-api.js` → `registerView3DAddon` (3B görüntüleyiciye genel eklenti noktası) ve `src/view3d.js` içinde bu eklentilerin `onBuild / afterRender / sync / dispose` çağrıları. 2B görünüm değişmez.
+**Dosyalar:** `src/viewcube.js` (saf hesap: hedef → kamera yönü, kamera tabanı, küp izdüşümü, isabet testi, pusula, yörünge ara değerlemesi, tema renkleri), `src/ext/viewcube.js` (çizim, fare/dokunmatik, menü, `NAVVCUBE` komutu), `tests/viewcube.test.js`, `tests/viewcube-ext.test.js` (eklenti regresyonları: sahte DOM). Çekirdekte küçük kanca: `src/ext-api.js` → `registerView3DAddon` (3B görüntüleyiciye genel eklenti noktası) ve `src/view3d.js` içinde bu eklentilerin `onBuild / afterRender / sync / dispose` çağrıları. 2B görünüm değişmez.
 
 ## Ne yapar
 3B görünümün (3B düğmesi, `VSCURRENT`) sağ üst köşesinde, kameraya göre dönen bir küp gösterilir. Yüzlerde Türkçe etiketler vardır: **ÜST, ALT, ÖN, ARKA, SAĞ, SOL**.
@@ -12,7 +12,7 @@
 - **Sürükleme:** küp üzerinde sol tuşla sürüklemek görünümü serbest döndürür (sağa sürükleme modeli sağa çevirir; yükseklik açısı ±89,94° ile sınırlı).
 - **Pusula:** küp tabanının altındaki halka ve **K / D / G / B** (Kuzey +Y, Doğu +X, Güney −Y, Batı −X). Harfe tıklamak o yönden bakar, mevcut yükseklik açısını korur (üstten bakışta görünümü kuzeye/doğuya… çevirir).
 - **Ana görünüm (⌂ düğmesi):** varsayılan GB izometrik + tüm modeli sığdırma (araç çubuğundaki "İzometrik" ile aynı). Menüden **Geçerli görünümü ana görünüm yap** ile o anki yön, hedef ve görünen yükseklik ana görünüm olur; **Ana görünümü sıfırla** varsayılana döner.
-- **Menü (▾ düğmesi veya küpe sağ tık):** Ana görünüme git / Geçerli görünümü ana görünüm yap / Ana görünümü sıfırla; Perspektif ↔ Dik (paralel) izdüşüm; Pusulayı göster; Boyut: Küçük (96 px) / Orta (120 px) / Büyük (150 px); Görünüm küpünü gizle. Esc veya dışarı tıklama menüyü kapatır.
+- **Menü (▾ düğmesi veya küpe sağ tık):** Ana görünüme git / Geçerli görünümü ana görünüm yap / Ana görünümü sıfırla; Perspektif ↔ Dik (paralel) izdüşüm; Pusulayı göster; Boyut: Küçük (96 px) / Orta (120 px) / Büyük (150 px); Görünüm küpünü gizle. Esc veya dışarı tıklama menüyü kapatır. Menü açılınca odak ilk öğeye geçer; küp düğmelerinde Enter/Boşluk yalnız o düğmeyi tetikler (2B çizimde son komut yinelenmez), menü kapanınca odak önceki öğeye (ör. komut satırı) döner. ⌂ ve ▾ fareyle tıklanınca odak almaz.
 - **Vurgu:** fareyle üzerine gelinen yüz/kenar/köşe mavi vurgulanır (köşe/kenar komşu yüzlerin hepsinde), ipucunda adı yazar (ör. "ÜST-ÖN-SOL köşe — GB izometrik"). Kamera bir hedefe tam bakıyorsa o yüzün etiketi vurgu renginde görünür.
 - **Tema:** küp renkleri 3B görünümün arka planına göre (koyu #1b1f24 / açık #f4f6f8, göreli parlaklık < 0,5 ise koyu) seçilir; menü de aynı temayı kullanır. Etiketler yüksek DPI ekranlarda `devicePixelRatio` ile keskin çizilir.
 
@@ -25,7 +25,7 @@
 | `P` | Pusulayı aç/kapa |
 | `B` (veya `KÜÇÜK` / `ORTA` / `BÜYÜK`, `B1`–`B3`) | Boyut (B: sıradakine geç) |
 | `H` | Ana görünüme git (3B görünüm kapalıysa açar) |
-| `G` | Geçerli görünümü ana görünüm yap |
+| `G` | Geçerli görünümü ana görünüm yap (3B görünüm kapalıysa açar; açıksa model yeniden kurulmaz, kamera korunur) |
 
 Araçlar ▾ menüsünde **3B: Görünüm küpü (NAVVCUBE)** girdisi vardır. Açık/kapalı, pusula ve boyut tercihleri tarayıcıda (`localStorage`, anahtar `voltcad.viewcube`) saklanır (AutoCAD `NAVVCUBEDISPLAY` / `NAVVCUBESIZE` karşılığı).
 
@@ -45,4 +45,4 @@ three.js `examples/jsm/helpers/ViewHelper.js` (MIT) fikrinden esinlenilmiştir; 
 - Kamera yuvarlanması (roll) yoktur: AutoCAD ViewCube'un yüz görünümündeki 90° döndürme okları bulunmaz; yukarı yön her zaman +Z'dir (ÜST/ALT görünümde kuzey/güney yukarıda).
 - Küp WCS'ye göre yönlenir; UCS'ye göre yönlendirme yoktur (VoltCAD'de 3B UCS yok).
 - Kullanıcı ana görünümü yalnız oturum boyunca ve çizim adına göre saklanır (çizim dosyasına yazılmaz). Yüz/kenar/köşe tıklaması hedef noktayı ve uzaklığı korur; tümünü sığdırmak için ⌂ veya araç çubuğu kullanılır (AutoCAD "görünüm değişince sığdır" seçeneği yoktur).
-- Pusula halkası küp tabanının altında sabit bir düzlemdedir; yatay bakışta düz bir çizgiye dönüşür (harfler yine tıklanabilir).
+- Pusula halkası küp tabanının altında sabit bir düzlemdedir; yatay bakışta düz bir çizgiye dönüşür (harfler yine tıklanabilir). Harf merkezleri pencereye kırpılır (`[r, boyut − r]`, r = isabet yarıçapı): alttan bakışta harfler kenara yaslanır ama kesilmez; bu bakışlarda halkadaki gerçek konumlarından birkaç piksel içeride görünebilir.

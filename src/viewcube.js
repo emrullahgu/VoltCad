@@ -179,6 +179,7 @@ export function homePose(box, fovDeg = 45) {
  * Küpün ekran yerleşimi (dik izdüşüm). basis: kamera tabanı; size: pencere kenarı (CSS px).
  * Dönen: {cx, cy, h, faces:[{face, facing, cells:[{key, poly}], center, ux, uy, vx, vy, aligned}], arrows:[{key, poly}],
  *  ring:[[x,y],...], ringDepth:[...], letters:[{letter, title, az, x, y, depth, r}]}
+ * Harf merkezleri [r, size − r] aralığına kırpılır (r = isabet yarıçapı): harf ve isabet dairesi pencere içinde kalır.
  * depth > 0: küp merkezinden kameraya doğru (küpün önünde çizilir), depth ≤ 0: küpün arkasında.
  * faces yalnız kameraya bakan yüzlerdir (dışbükey küp: birbirleriyle örtüşmezler) ve uzaktan yakına sıralıdır.
  */
@@ -223,8 +224,9 @@ export function cubeLayout(basis, size, { compass = true, scale = CUBE_SCALE } =
     for (let i = 0; i <= 72; i++) { const a = (i / 72) * 2 * Math.PI, p = [RING_R * Math.cos(a), RING_R * Math.sin(a), RING_Z]; ring.push(scr(p)); ringDepth.push(dot(p, Z)); }
     for (const c of COMPASS) {
       const p = [c.p[0] * LETTER_R, c.p[1] * LETTER_R, RING_Z];
-      const [sx, sy] = scr(p);
-      letters.push({ letter: c.letter, title: c.title, az: c.az, x: sx, y: sy, depth: dot(p, Z), r: Math.max(7, h * 0.28) });
+      // harf (ve isabet dairesi) pencereye sığdırılır: alttan bakışta sabit yarıçap harfi kenara taşır, yarısı kesilirdi
+      const r = Math.max(7, h * 0.28), [sx, sy] = scr(p);
+      letters.push({ letter: c.letter, title: c.title, az: c.az, x: clamp(sx, r, size - r), y: clamp(sy, r, size - r), depth: dot(p, Z), r });
     }
   }
   return { cx, cy, h, size, faces, arrows, ring, ringDepth, letters };
