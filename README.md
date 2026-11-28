@@ -62,6 +62,26 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 - Kısıtlamalar yalnız LINE ve CIRCLE/ARC için.
 - TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
 
+## Gelişmiş modüller (eklentiler)
+
+Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kayıt API'si: `src/ext-api.js`). Her birinin bağıntıları, kabulleri ve sınırlamaları `docs/features/` altındaki belgede yazılıdır.
+
+| Modül | Komutlar | Belge |
+|---|---|---|
+| Otomatik devre oluşturma ve tesisat denetimi | `AUTODEVRE`, `TESISATDENETIM` | [autocircuit](docs/features/autocircuit.md) |
+| Fotometri (EULUMDAT .ldt / IES LM-63) ve noktasal aydınlık düzeyi | `FOTOMETRI`, Hesap → fotometri | [photometry](docs/features/photometry.md) |
+| Topraklama ağı — IEEE Std 80-2013 adım/dokunma gerilimleri | `TOPRAKAG`, Hesap → IEEE 80 | [earthgrid](docs/features/earthgrid.md) |
+| KIRP/UZAT seçenekleri (kenarlar, çit, kenar modu, geri al, Shift) | `TR`, `EX` | [trimmodes](docs/features/trimmodes.md) |
+| Diziler (ilişkili dikdörtgen, yol boyunca) | `ARRAYRECT`, `ARRAYPATH`, `ARRAYEDIT` | [arrays](docs/features/arrays.md) |
+| Çok işlevli tutamaçlar, Hızlı Özellikler, gruplar | `QPROPS`, `GROUP`, `UNGROUP`, `PICKSTYLE` | [gripsqp](docs/features/gripsqp.md) |
+| Sınır, maske, geometri ölçümü, gelişmiş özellik eşleme | `BO`, `WIPEOUT`, `MEA`, `MA` → `A` | [geomtools](docs/features/geomtools.md) |
+| 3B: yükseklik/kalınlık, EXTRUDE, 3DFACE, görsel stiller, Z kesit, 3B ölçüm | `ELEV`, `EXTRUDE`, `3DFACE`, `VS` | [model3d](docs/features/model3d.md) |
+| Yazı stilleri (genişlik/eğiklik) ve karmaşık çizgi tipleri, PSLTSCALE | `STYLE`, `LINETYPE`, `PSLTSCALE` | [textltype](docs/features/textltype.md) |
+| DXF uyumluluğu: VOLTCAD XDATA, yerel ARC_DIMENSION, tablo | `XDLIST`, `DXFUYUM` | [dxfcompat](docs/features/dxfcompat.md) |
+| Visual LISP: `vlax-curve-*`, `vla-get/put-*`, `vlax-*` yardımcıları | LISP | [vlisp](docs/features/vlisp.md) |
+| Araç paletleri, CUI makroları, klavye kısayolları | `PALET`, `KISAYOL` | [palettes](docs/features/palettes.md) |
+| Büyük dosya performansı (≈300 bin nesne) ve ölçüm araçları | `tools/perf-*` | [perf](docs/features/perf.md) |
+
 ## Geliştirme
 
 ```bash
