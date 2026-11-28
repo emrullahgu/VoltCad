@@ -74,6 +74,7 @@ export function setSysvar(name, v) {
 // ---------------- Yerleşik araçlara komut satırı seçeneği ----------------
 // registerToolOption('hatch', {hint: (ed, tool) => ' · T=…', onValue: (ed, s, tool) => boolean})
 // editor.input: aracın kendi onValue'su girdiyi işlemezse bu işleyici denenir.
+// onEnter: (ed, tool) => boolean — editor.enter: true dönerse Enter aracı bitirmez (alt istemde <varsayılan> kuralı).
 registry.toolOptions = registry.toolOptions || {};
 export function registerToolOption(toolName, opt) { registry.toolOptions[toolName] = opt; }
 

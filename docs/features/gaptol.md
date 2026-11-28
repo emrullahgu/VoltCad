@@ -10,6 +10,7 @@ Mimari tasarım ve elektrik projelerinde odalar çoğu zaman tam kapalı çizilm
 - **LISP** — `(getvar "HPGAPTOL")` gerçek sayı döndürür, `(setvar "HPGAPTOL" 0.5)` atar; aralık dışı değerde LISP hatası. Diğer değişkenler (CLAYER, OSMODE, kullanıcı değişkenleri…) eskisi gibi çalışır.
 - **BO / BOUNDARY / SINIR** — iç nokta isteminde **`T`** = boşluk toleransı (değer sorulur; `T0,5` gibi doğrudan değer de verilebilir). Değer değişince o ana kadar seçilmiş bölgeler yeni toleransla yeniden hesaplanır. Köprülenen açıklıklar önizlemede **kesikli kırmızı** çizilir; mesajda "N boşluk köprülendi" yazar. `A` (ada algılama) ve `G` (geri al) değişmedi.
 - **H / BH / HATCH / TARA** — iç nokta isteminde **`T`** = boşluk toleransı (istem sonunda geçerli değer görünür: `T=boşluk toleransı (0,5)`). Kapalı nesne seçimi ve desen iletişim kutusu (askHatch) değişmedi.
+- `Boşluk toleransı (HPGAPTOL) girin <x>:` alt isteminde **Enter** (boş girdi) AutoCAD `<varsayılan>` kuralıyla değeri korur ve iç nokta istemine döner; HATCH/BO bitmez (komutu bitirmek için ikinci Enter). Eklenti API'si: `registerToolOption` işleyicisinin `onEnter` alanı.
 - Aynı HPGAPTOL değeri **iç noktadan alan** (`areapick`) ve **aydınlatma yerleşimi** (`light`, oda içine tıklama) için de kullanılır.
 
 ## Yöntem (kenar grafı)
@@ -36,9 +37,11 @@ Eskiden sınır yalnız görünür ekrandaki nesnelerden aranıyordu. Şimdi:
 
 HATCH, ışık ve alan araçlarında HPGAPTOL = 0 iken önce eski çözücü (`boundary.js/findBoundary`) denenir — eski çalışan durumlar aynen kalır. Eski çözücünün bulamadığı durumlarda (ör. sağa giden ışın önce bir adaya çarpıyorsa) adalı çözücüye (`regionFromSegments`, ada olmadan) düşülür.
 
+**Açık oda koruması (halka kipi):** graf çözücü sarkan kenarları budadığından, açıklığı toleranstan büyük bir odanın çizgileri silinmiş gibi olur ve noktayı saran bir sonraki kapalı halka (pafta çerçevesi, bina dış hattı) bulunurdu — HATCH bunu içindeki odalarla birlikte tümüyle tarardı. Bu yüzden HATCH/ışık/alan için graf çözücünün sonucu yalnız noktadan **sağa atılan ışının ilk çarptığı parça** bulunan dış sınırın ya da bir adanın üzerindeyse kabul edilir (eski `findBoundary`'nin ölçütü); ilk engel budanmış bir kenarsa "Kapalı sınır bulunamadı" denir. BO (`regionAt` ile aynı) bu denetimi yapmaz.
+
 ## Eklenti API'si (src/ext-api.js, yalnız sona eklendi)
 - `registerSysvar(name, {init, type, desc, normalize, onChange, readOnly})`, `getSysvar(name, def)`, `setSysvar(name, v)` — genel sistem değişkeni kaydı; SETVAR komutu ve LISP getvar/setvar kayıtlı tüm değişkenleri tanır.
-- `registerToolOption(toolName, {hint, onValue})` — yerleşik bir araca komut satırı seçeneği (aracın kendi `onValue`'su girdiyi işlemezse denenir).
+- `registerToolOption(toolName, {hint, onValue, onEnter})` — yerleşik bir araca komut satırı seçeneği (aracın kendi `onValue`'su girdiyi işlemezse denenir; `onEnter(ed, tool)` true dönerse Enter aracı bitirmez).
 - `registerRingFinder((ed, p, kind) => ring | null)` — HATCH / ışık / alan iç nokta halka bulucusu (`kind`: `hatch`, `light`, `area`); kayıtlı değilse `findBoundary` kullanılır.
 
 ## Sınırlamalar
@@ -47,4 +50,5 @@ HATCH, ışık ve alan araçlarında HPGAPTOL = 0 iken önce eski çözücü (`b
 - Bir kolon (ada) duvara tolerans içinde yakınsa köprüyle duvara bağlanır ve ada değil sınırın parçası olur (alan yine doğrudur).
 - AutoCAD'deki "Açık alan bulundu, taransın mı?" onay sorusu yoktur; bunun yerine köprü sayısı mesajda bildirilir ve BO önizlemesinde köprüler gösterilir.
 - Başarısız tıklamada (bölge yok) arama tüm çizime büyüdüğünden çok büyük çizimlerde (≈20 000 parça) yanıt ~1 sn sürebilir.
+- Açık oda koruması ışının ilk çarptığı parçaya bakar: iç noktanın sağında hiçbir yere bağlı olmayan serbest bir çizgi (ör. tek başına mobilya çizgisi) varsa sınır bulunamaz (eski `findBoundary` ile aynı); başka bir noktadan tıklayın.
 - HATCH desen iletişim kutusunda (askHatch) tolerans alanı yoktur; iç noktalar kutudan önce seçildiği için tolerans istemde `T` ile verilir.

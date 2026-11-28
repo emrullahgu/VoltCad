@@ -119,12 +119,25 @@ export function gapTolOption(ed, s, tool, restorePrompt) {
   return true;
 }
 
+/**
+ * Boşluk toleransı alt isteminde Enter (boş girdi): AutoCAD <varsayılan> kuralı — değer korunur, istem geri gelir.
+ * Editor.input boş girdiyi onValue'ya değil enter() → tool.finish()'e gönderdiğinden araçlar finish başında bunu çağırır.
+ * Döner: alt istem açıktı ve kapatıldıysa true (araç bitirilmemeli).
+ */
+export function gapTolEnter(tool, restorePrompt) {
+  if (!tool?._askTol) return false;
+  tool._askTol = false;
+  restorePrompt();
+  return true;
+}
+
 registerToolOption('hatch', {
   hint: () => hatchHint(),
   onValue(ed, s, tool) {
     if (!tool._askTol) tool._basePrompt = (tool.prompt || '').replace(/ · T=boşluk toleransı \([^)]*\)$/, '');
     return gapTolOption(ed, s, tool, () => ed.setPrompt(tool._basePrompt + hatchHint()));
   },
+  onEnter: (ed, tool) => gapTolEnter(tool, () => ed.setPrompt(tool._basePrompt + hatchHint())),
 });
 
 // ---------------- iç noktadan halka (HATCH, ışık, alan) ----------------

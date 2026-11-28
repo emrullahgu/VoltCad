@@ -753,7 +753,7 @@ export class Editor {
 
   enter() {
     if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; this.app.prompt('Komut:'); r([...this.sel]); return; }
-    if (this.tool) { if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
+    if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand && this.sel.size) { const c = this.pendingCommand; this.pendingCommand = null; this.run(c); return; }
     if (this.lastCommand && !['undo', 'redo', 'zoomext', 'erase'].includes(this.lastCommand)) this.run(this.lastCommand);
   }
@@ -1540,7 +1540,7 @@ const TOOLS = {
       let ring = null;
       if (id != null) ring = bulgePts(ed.doc.items.get(id).e.vertices, true);
       else ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'light') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-      if (!ring) { ed.app.message('Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)', true); return; }
+      if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı oda sınırı bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)' : 'Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)', true); return; }
       ed.finishTool();
       ed.app.lightDialog?.(ring);
     },
@@ -1578,7 +1578,7 @@ const TOOLS = {
       rings: [],
       onPoint(p) {
         const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'area') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-        if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)', true); return; }
+        if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)' : 'Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)', true); return; }
         let A = 0, P = 0;
         for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; A += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; P += Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1]); }
         A = Math.abs(A) / 2; total += A; n++;

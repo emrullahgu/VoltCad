@@ -315,3 +315,90 @@ test('alan (iç nokta) ve ışık araçları da halka bulucuyu kullanır', () =>
   assert.match(msgs.at(-1), /bulunamadı/);
   ed.cancel(true);
 });
+
+// ---------------- inceleme düzeltmeleri (regresyon) ----------------
+/** Pafta çerçevesi + kapalı bir oda + LINE'lardan 0,5 açıklıklı oda (1000..1100 × 1000..1060) */
+const framedGapRoom = () => mk([
+  rect(0, 0, 10000, 7000), rect(3000, 3000, 4000, 4000),
+  line(1000, 1000, 1100, 1000), line(1100, 1000, 1100, 1060), line(1100, 1060, 1000, 1060), line(1000, 1060, 1000, 1000.5),
+]);
+const VIEW = [990, 990, 1110, 1070];
+
+test('halka kipi HPGAPTOL=0: açıklıklı oda dıştaki çerçeveyi döndürmez (eski findBoundary gibi null)', () => {
+  const doc = framedGapRoom();
+  assert.equal(findBoundary(doc, 1050, 1030, VIEW), null);
+  assert.equal(pickRegion(doc, 1050, 1030, VIEW, { gapTol: 0, mode: 'ring' }), null);
+  // tolerans açıklıktan küçükse de çerçeve döndürülmez; yeterli toleransla oda bulunur
+  assert.equal(pickRegion(doc, 1050, 1030, VIEW, { gapTol: 0.4, mode: 'ring' }), null);
+  const r = pickRegion(doc, 1050, 1030, VIEW, { gapTol: 1, mode: 'ring' });
+  assert.ok(r && near(ringArea(r.outer), 6000), String(r && ringArea(r.outer)));
+  // odanın dışında, çerçevenin içinde tıklama: çerçeve (sağdaki kapalı oda ada olarak doğrulanır) bulunur
+  const f = pickRegion(doc, 2000, 3500, [1500, 3000, 2500, 4000], { gapTol: 0, mode: 'ring' });
+  assert.ok(f && near(ringArea(f.outer), 70e6));
+  assert.equal(f.islands.length, 0);
+});
+
+test('HATCH (gerçek Editor) HPGAPTOL=0: açıklıklı odada tarama oluşmaz', async () => {
+  setSysvar('HPGAPTOL', 0);
+  const doc = framedGapRoom();
+  const { ed, msgs } = realEditor(doc);
+  ed.r.viewRect = () => VIEW;
+  ed.run('H');
+  ed.tool.onPoint([1050, 1030]);
+  assert.match(msgs.at(-1), /Kapalı sınır bulunamadı/);
+  await ed.tool.finish();
+  assert.equal([...doc.items.values()].filter((it) => it.e.type === 'HATCH').length, 0);
+  ed.cancel(true);
+});
+
+test('T alt isteminde Enter: değer korunur, HATCH/BO bitmez', async () => {
+  setSysvar('HPGAPTOL', 1);
+  // HATCH (gerçek Editor)
+  const doc = gapRoom();
+  const { ed, prompts } = realEditor(doc);
+  let asked = 0;
+  ed.app.askHatch = async () => { asked++; return { pattern: 'ANSI31', scale: 1, angle: 0 }; };
+  ed.run('H');
+  ed.tool.onPoint([50, 30]);
+  ed.input('T');
+  assert.match(prompts.at(-1), /Boşluk toleransı \(HPGAPTOL\) girin <1>/);
+  ed.input('');
+  assert.equal(ed.tool?.name, 'hatch');
+  assert.equal(asked, 0);
+  assert.equal(getSysvar('HPGAPTOL'), 1);
+  assert.match(prompts.at(-1), /^TARAMA — 1 sınır.*T=boşluk toleransı \(1\)$/);
+  assert.equal([...doc.items.values()].filter((it) => it.e.type === 'HATCH').length, 0);
+  ed.input('');                                                              // ikinci Enter: normal bitiş (desen)
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(asked, 1);
+  // BO
+  const doc2 = gapRoom();
+  const fe = fakeEditor(doc2);
+  const t = start(fe, boundaryTool);
+  t.onPoint([50, 30]);
+  t.onValue('T');
+  assert.match(fe.prompt, /girin <1>/);
+  t.finish();                                                                // Enter
+  assert.equal(fe.tool, t);
+  assert.equal(fe.finished, null);
+  assert.match(fe.prompt, /^SINIR \(BO\).*1 bölge/);
+  assert.equal([...doc2.items.values()].filter((it) => it.e.layer === 'YENI').length, 0);
+  t.finish();
+  assert.match(fe.finished, /BOUNDARY: 1 sınır/);
+  setSysvar('HPGAPTOL', 0);
+});
+
+test('ışık ve alan araçlarının hata iletisi HPGAPTOL önerir (ekran şartı yok)', () => {
+  setSysvar('HPGAPTOL', 0);
+  const { ed, msgs } = realEditor(gapRoom());
+  ed.run('areapick');
+  ed.tool.onPoint([50, 30]);
+  assert.match(msgs.at(-1), /bulunamadı.*HPGAPTOL/);
+  assert.doesNotMatch(msgs.at(-1), /ekranda/);
+  ed.cancel(true);
+  ed.run('light');
+  ed.tool.onPoint([50, 30]);
+  assert.match(msgs.at(-1), /oda sınırı bulunamadı.*HPGAPTOL/);
+  assert.doesNotMatch(msgs.at(-1), /ekranda/);
+  ed.cancel(true);
+});

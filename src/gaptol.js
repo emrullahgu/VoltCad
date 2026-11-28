@@ -169,6 +169,32 @@ export function regionWithGaps(segs, px, py, { gapTol = 0, islands = true } = {}
   return reg;
 }
 
+/**
+ * Halka kipi doğrulaması: noktadan sağa (+x) atılan ışının çarptığı ilk parça, bulunan bölgenin dış halkasında ya da
+ * bir adasında olmalı. Değilse ilk engel budanmış sarkan bir kenardır — ör. açıklığı toleranstan büyük bir oda: graf
+ * çözücü o odanın çizgilerini budayıp noktayı saran bir sonraki kapalı halkayı (pafta çerçevesi, bina dış hattı)
+ * döndürür; HATCH bunu tümüyle tarardı. Eski findBoundary'nin de kullandığı "sağa ışın" ölçütü.
+ */
+function rayHitsCycle(segs, px, py, reg) {
+  let bx = Infinity;
+  for (const s of segs) {
+    if ((s[1] <= py) === (s[3] <= py)) continue;
+    const x = s[0] + ((py - s[1]) * (s[2] - s[0])) / (s[3] - s[1]);
+    if (x > px && x < bx) bx = x;
+  }
+  if (!Number.isFinite(bx)) return false;
+  const { eps, diag } = mergeEps(segs);
+  const tolD = Math.max(eps * 1e3, diag * 1e-7);
+  const onRing = (r) => {
+    for (let i = 0, n = r.length; i < n; i += 2) {
+      const j = (i + 2) % n;
+      if (nearestOnSeg(bx, py, [r[i], r[i + 1], r[j], r[j + 1]]).d <= tolD) return true;
+    }
+    return false;
+  };
+  return onRing(reg.outer) || reg.islands.some(onRing);
+}
+
 const covers = (a, b) => a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3];
 const union = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
@@ -182,7 +208,9 @@ const validRect = (r) => Array.isArray(r) && r.length >= 4 && r.slice(0, 4).ever
  * @param {object} doc CadDocument (query, items, isVisible, primVisible, extents)
  * @param {number[]} view [x0,y0,x1,y1] ilk arama dikdörtgeni (genelde görünür ekran)
  * @param {{gapTol?:number, islands?:boolean, maxSegs?:number, mode?:'region'|'ring'}} opts
- *   mode 'ring': HATCH/ışık/alan — tolerans 0 iken önce boundary.js/findBoundary (eski çözücü) denenir; ada yok
+ *   mode 'ring': HATCH/ışık/alan — tolerans 0 iken önce boundary.js/findBoundary (eski çözücü) denenir; graf çözücünün
+ *   sonucu yalnız sağa ışının ilk çarptığı parça bulunan dış halka ya da bir ada üzerindeyse kabul edilir (açık bir
+ *   odada dıştaki çerçeve döndürülmez); sonuçta ada yok
  * @returns {{outer, islands, area, bridges, rect, expanded:boolean}|{tooMany:true}|null}
  */
 export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, maxSegs = 40000, mode = 'region' } = {}) {
@@ -199,7 +227,11 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, maxS
     }
     const segs = collectSegments(doc, R, maxSegs);
     if (!segs) return { tooMany: true };
-    return regionWithGaps(segs, px, py, { gapTol: tol, islands: ringMode ? false : islands });
+    if (!ringMode) return regionWithGaps(segs, px, py, { gapTol: tol, islands });
+    // halka kipi: adalar yalnız doğrulama için hesaplanır, sonuçta yer almaz (HATCH/ışık/alan tek dış halka bekler)
+    const reg = regionWithGaps(segs, px, py, { gapTol: tol, islands: true });
+    if (!reg || !rayHitsCycle(segs.concat(reg.bridges), px, py, reg)) return null;
+    return { outer: reg.outer, islands: [], area: ringArea(reg.outer), bridges: reg.bridges };
   };
   let best = null;
   for (let it = 0; it < 8; it++) {

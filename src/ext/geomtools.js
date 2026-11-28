@@ -9,7 +9,7 @@ import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
 import { regionPolylines, ringArea } from '../boundtools.js';
 import { pickRegion } from '../gaptol.js';
-import { gapTolOption } from './gaptol.js';
+import { gapTolOption, gapTolEnter } from './gaptol.js';
 import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
@@ -133,6 +133,7 @@ export function boundaryTool(ed) {
       return false;
     },
     finish() {
+      if (gapTolEnter(t, () => t.refresh())) return; // T alt isteminde Enter: değer korunur, BO sürer
       if (!picks.length) { ed.finishTool(); return; }
       const props = ed.newEntityProps();
       const ents = [];
