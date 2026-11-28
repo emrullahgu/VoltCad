@@ -42,6 +42,68 @@ function trust(p) {
 }
 const isTrusted = (p) => typeof p === 'string' && loadTrusted().has(keyOf(p));
 
+// ---------- Dosya kilidi (checkout) ve dış değişiklik izleme ----------
+// Kilit dosyası yalnız açık çizimin YANINA (<çizim>.vclock) ve yalnız güvenilir yollar için yazılır/silinir;
+// oluşturucu süreç kilit yolunu kendisi veremez (bkz. electron/vclock.cjs, tests/checkout-ipc.test.js).
+const vclock = require('./vclock.cjs');
+const ME = vclock.identity({
+  user: (() => { try { return require('node:os').userInfo().username; } catch { return process.env.USERNAME || process.env.USER; } })(),
+  machine: require('node:os').hostname(), pid: process.pid, session: require('node:crypto').randomUUID(), app: 'VoltCAD',
+});
+const heldLocks = new Map(); // keyOf(çizim) → çizim yolu (bu oturumun kilitleri)
+let watched = null;          // {path, known, pending, notified, timer, listener}
+let beatTimer = null, lastBeat = 0;
+const lockTarget = (p) => (vclock.isLockable(p) && isTrusted(p) ? path.resolve(p) : null);
+const lockReply = (r) => ({ status: r.status, state: r.state, reason: r.reason, own: !!r.own, again: !!r.again, error: r.error, info: r.info || null, desc: r.info ? vclock.describe(r.info) : '', tookOver: r.tookOver || null, tookOverDesc: r.tookOver ? vclock.describe(r.tookOver) : '' });
+function sendFileEvent(ev) { try { if (win && !win.isDestroyed()) win.webContents.send('file-event', ev); } catch { /* pencere kapanıyor */ } }
+function heartbeat() {
+  lastBeat = Date.now();
+  for (const [k, p] of heldLocks) {
+    const r = vclock.refresh(fs, p, ME);
+    if (r.status === 'lost') { heldLocks.delete(k); sendFileEvent({ kind: 'lock-lost', path: p, info: r.info || null, desc: r.info ? vclock.describe(r.info) : 'Kilit dosyası bozuldu veya başkası tarafından değiştirildi' }); }
+  }
+  if (!heldLocks.size && beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+}
+function startBeat() { if (!beatTimer) { beatTimer = setInterval(heartbeat, vclock.BEAT_MS); beatTimer.unref?.(); } }
+function releaseAllLocks() { for (const p of heldLocks.values()) vclock.release(fs, p, ME); heldLocks.clear(); }
+function statNow(p) { try { return vclock.statOf(fs.statSync(p)); } catch { return null; } }
+/** İzlenen dosya diskte değiştiyse (ve değişiklik 0,7 sn durulduysa) oluşturucuya bir kez haber verir */
+function checkWatched() {
+  const w = watched;
+  if (!w) return;
+  const cur = statNow(w.path);
+  if (vclock.sameStat(cur, w.known)) { w.pending = null; w.notified = undefined; return; }
+  if (w.notified !== undefined && vclock.sameStat(cur, w.notified)) return; // bu durum zaten bildirildi
+  if (!w.pending || !vclock.sameStat(cur, w.pending.stat)) { // yazma sürüyor olabilir: durulmasını bekle
+    w.pending = { stat: cur }; clearTimeout(w.timer);
+    w.timer = setTimeout(checkWatched, 700); w.timer.unref?.();
+    return;
+  }
+  w.pending = null; w.notified = cur;
+  sendFileEvent({ kind: cur ? 'changed' : 'deleted', path: w.path, stat: cur, known: w.known });
+}
+function unwatch() { if (!watched) return; clearTimeout(watched.timer); try { fs.unwatchFile(watched.path, watched.listener); } catch { /* yok */ } watched = null; }
+/** Kendi kaydımız dış değişiklik sayılmaz */
+function noteSelfWrite(p) { if (watched && keyOf(watched.path) === keyOf(p)) { clearTimeout(watched.timer); watched.known = statNow(watched.path); watched.pending = null; watched.notified = undefined; } }
+/** Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null */
+async function checkoutGuard(target, filters) {
+  for (let i = 0; target && i < 5; i++) {
+    if (!vclock.isLockable(target)) return target;
+    const info = vclock.readLock(fs, vclock.lockPathFor(target));
+    if (vclock.classify(info, ME).state !== 'foreign') return target;
+    const r = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['Farklı kaydet…', 'İptal'], defaultId: 0, cancelId: 1, noLink: true, title: 'Dosya kilitli',
+      message: `${path.basename(target)} başka biri tarafından düzenleniyor.`,
+      detail: `${vclock.describe(info)}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).`,
+    });
+    if (r.response !== 0) return null;
+    const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+    if (s.canceled || !s.filePath) return null;
+    target = s.filePath;
+  }
+  return null;
+}
+
 function readForRenderer(p) {
   const buf = fs.readFileSync(p);
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
@@ -69,6 +131,7 @@ function createWindow() {
     if (/^https?:\/\//.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
     return { action: 'allow' };
   });
+  win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
     const r = dialog.showMessageBoxSync(win, {
@@ -104,6 +167,8 @@ else {
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
+  process.on('exit', releaseAllLocks);
 }
 
 // ---------- IPC ----------
@@ -130,8 +195,11 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
   }
+  target = await checkoutGuard(target, filters); // başkasının kilitlediği dosyanın üzerine yazılmaz
+  if (!target) return null;
   fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data));
   trust(target);
+  noteSelfWrite(target);
   return target;
 });
 
@@ -142,4 +210,53 @@ ipcMain.handle('print-image', async (_e, { dataUrl, title }) => {
   const html = `<!doctype html><title>${String(title).replace(/[<>&]/g, '')}</title><style>@page{size:A3 landscape;margin:8mm}html,body{margin:0;height:100%}body{display:grid;place-items:center}img{max-width:100%;max-height:100vh;object-fit:contain}</style><img src="${dataUrl}">`;
   await pw.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   pw.webContents.print({ printBackground: true }, () => pw.close());
+});
+
+// ---------- Dosya kilidi / dış değişiklik IPC ----------
+// Hepsi yalnız güvenilir (kullanıcının açtığı/kaydettiği) DWG/DXF/VCAD yollarında çalışır; kilit yolu burada türetilir.
+ipcMain.handle('lock-acquire', async (_e, p, opts) => {
+  const t = lockTarget(p);
+  if (!t) return { status: 'unsupported' };
+  if (!fs.existsSync(t)) return { status: 'error', error: 'ENOENT' };
+  const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true) });
+  if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); }
+  return lockReply(r);
+});
+ipcMain.handle('lock-release', async (_e, p) => {
+  const t = lockTarget(p);
+  if (!t || !heldLocks.has(keyOf(t))) return false;
+  heldLocks.delete(keyOf(t));
+  return vclock.release(fs, t, ME);
+});
+function lockStatus(t) {
+  const info = vclock.readLock(fs, vclock.lockPathFor(t));
+  const c = vclock.classify(info, ME);
+  return { status: 'ok', path: t, state: c.state, reason: c.reason, own: !!c.own, info, desc: info ? vclock.describe(info) : '', held: heldLocks.has(keyOf(t)) };
+}
+ipcMain.handle('lock-query', async (_e, p) => { const t = lockTarget(p); return t ? lockStatus(t) : { status: 'unsupported' }; });
+// WHOHAS: kullanıcı pencerede bir çizim seçer; yalnız yanındaki kilit okunur (çizim okunmaz, güvenilir listeye girmez)
+ipcMain.handle('lock-whohas', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Kimde? — kilit durumu sorulacak çizim', properties: ['openFile'], filters: [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf', 'vcad'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const t = path.resolve(r.filePaths[0]);
+  return vclock.isLockable(t) ? lockStatus(t) : { status: 'unsupported', path: t };
+});
+// Dış değişiklik izleme: tek dosya (açık çizim). Aynı yolla yeniden çağırmak diskteki durumu "bilinen" kabul eder; null izlemeyi bırakır.
+ipcMain.handle('watch-file', async (_e, p) => {
+  if (p == null) { unwatch(); return { ok: true }; }
+  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p)) return { ok: false };
+  const t = path.resolve(p);
+  if (watched && keyOf(watched.path) === keyOf(t)) { clearTimeout(watched.timer); watched.known = statNow(t); watched.pending = null; watched.notified = undefined; return { ok: true, stat: watched.known }; }
+  unwatch();
+  const w = { path: t, known: statNow(t), pending: null, notified: undefined, timer: null };
+  w.listener = () => checkWatched();
+  try { fs.watchFile(t, { interval: 2000, persistent: false }, w.listener); } catch { /* yalnız pencere odağında denetlenir */ }
+  watched = w;
+  return { ok: true, stat: w.known };
+});
+ipcMain.handle('check-file', async () => { checkWatched(); return watched ? { path: watched.path, known: watched.known, disk: statNow(watched.path) } : null; });
+// Diskteki sürümü yeniden yükle: yalnız izlenen dosya, mevcut 'open-file' kanalıyla oluşturucuya gönderilir
+ipcMain.handle('reload-file', async (_e, p) => {
+  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p) || !watched || keyOf(watched.path) !== keyOf(p) || !fs.existsSync(p)) return false;
+  try { win.webContents.send('open-file', readForRenderer(watched.path)); return true; } catch { return false; }
 });
