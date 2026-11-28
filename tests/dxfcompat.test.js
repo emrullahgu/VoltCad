@@ -250,6 +250,53 @@ test('Paftadaki yay uzunluğu ölçüsü kendi paftasına geri kurulur', () => {
   assert.ok(![...back.items.values()].some((it) => it.e.type === 'DIMENSION'), 'model alanına düşmez');
 });
 
+test('Aynalanan yay uzunluğu ölçüsü aynı yayı ölçer; 180°\'den büyük yayda ezdxf ölçümü r·θ', { skip: !ez && 'ezdxf yok' }, () => {
+  const D = (a0, a1, r, R, cx = 0) => ({ type: 'DIMENSION', _native: true, _kind: 'arclen', layer: '0', text: '', _dimTxt: 2.5,
+    centerPoint: { x: cx, y: 0, z: 0 }, firstPoint: { x: cx + r * Math.cos(a0), y: r * Math.sin(a0), z: 0 }, arcPoint: { x: cx + r * Math.cos(a1), y: r * Math.sin(a1), z: 0 },
+    textPoint: { x: cx + R * Math.cos((a0 + a1) / 2), y: R * Math.sin((a0 + a1) / 2), z: 0 } });
+  const doc = new CadDocument();
+  const [big, , m] = doc.addEntities('ölçüler', [D(0, 1.5 * Math.PI, 10, 12), D(-Math.PI / 6, Math.PI / 6, 10, 13, 100), D(-Math.PI / 6, Math.PI / 6, 10, 13, 200)]);
+  // aynalama (x = 300 eksenine göre): CCW yön ters döner — ölçü 60°'lik yay olarak kalmalı (tümler 300° değil)
+  doc.transformIds('ayna', [m], mul(translate(600, 0), [-1, 0, 0, 1, 0, 0]));
+  const me = doc.items.get(m).e;
+  assert.ok(Math.abs(arcLenGeom(me).length - 10 * Math.PI / 3) < 1e-9, `aynada L = ${arcLenGeom(me).length}`);
+  assert.ok(Math.abs(me.centerPoint.x - 400) < 1e-9);
+  assert.ok(Math.abs(arcLenGeom(doc.items.get(big).e).length - 15 * Math.PI) < 1e-9); // 10 · 3π/2
+  const file = path.join(tmp, 'arcs.dxf');
+  fs.writeFileSync(file, writeDxf2004(doc), 'latin1');
+  const r = py(`import ezdxf,sys,json
+from ezdxf import recover
+from ezdxf.render.dim_curved import ArcLengthDimension
+d,a=recover.readfile(sys.argv[1])
+print(json.dumps({"err":[x.message for x in a.errors],"m":sorted([[e.dxf.defpoint4.x,e.dxf.actual_measurement,ArcLengthDimension(e).measurement.raw_value] for e in d.modelspace().query('ARC_DIMENSION')])}))`, file);
+  assert.deepEqual(r.err, []);
+  const want = [[0, 15 * Math.PI], [100, 10 * Math.PI / 3], [400, 10 * Math.PI / 3]];
+  r.m.forEach(([cx, m42, mez], i) => {
+    assert.ok(Math.abs(cx - want[i][0]) < 1e-9 && Math.abs(m42 - want[i][1]) < 1e-9 && Math.abs(mez - want[i][1]) < 1e-9, JSON.stringify(r.m[i]));
+  });
+});
+
+test('Öznitelikli INSERT gidiş-dönüşü: ATTRIB üst düzey kopyası model alanına düşmez; .vcad üzerinden de veri korunur', () => {
+  const doc = sampleDoc();
+  doc.layouts[0].entities[0].attribs = [{ type: 'ATTRIB', layer: 'PAFTA-CERCEVE', tag: 'PROJE', text: 'Örnek', startPoint: { x: 300, y: 20 }, textHeight: 3.5, rotation: 0, flags: 0 }];
+  const back = reload(writeDxf2004(doc));
+  assert.ok(!ents(back).some((e) => e.type === 'ATTRIB'), 'model alanında ayrı ATTRIB yok');
+  assert.equal(ents(back).find((e) => e.type === 'INSERT' && e.insertionPoint.x === 500).attribs.length, 3);
+  const tb = back.layouts.find((l) => l.name === 'PAFTA-01').entities;
+  assert.deepEqual(tb.map((e) => e.type), ['INSERT']);
+  assert.equal(tb[0].attribs[0].text?.text ?? tb[0].attribs[0].text, 'Örnek');
+  // .vcad gidiş-dönüşü (toNative → loadNative) ve ardından tekrar DXF: alanlar ve nesne sayısı değişmez
+  const nat = new CadDocument();
+  nat.loadNative(JSON.parse(JSON.stringify(back.toNative())), 'geri.vcad');
+  const again = reload(writeDxf2004(nat));
+  const count = (d) => { const m = {}; for (const e of ents(d)) m[e.type] = (m[e.type] || 0) + 1; return m; };
+  assert.deepEqual(count(again), count(back));
+  const a2 = ents(again);
+  assert.equal(a2.find((e) => e.type === 'TEXT' && e.layer === 'E-LINYE')._circuitLabel, 'TP-1/3');
+  assert.equal(a2.find((e) => e.type === 'INSERT' && e.insertionPoint.x === 1500).name, 'DIN_BLOK_1');
+  assert.equal(again.layouts.find((l) => l.name === 'PAFTA-01').entities[0]._autoScale, '1:50');
+});
+
 test('Başka CAD\'de değiştirilmiş nesnede eski VoltCAD verisi uygulanmaz', () => {
   const doc = sampleDoc();
   let txt = writeDxf2004(doc);

@@ -1,6 +1,6 @@
 # DXF uyumluluğu: XDATA, ARC_DIMENSION, tablo
 
-DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG ile yeniden açılırken geri yükler. Mantık `src/dxfcompat.js`, kayıt `src/ext/dxfcompat.js`. Çekirdek dosyalar değişmedi: `registerDxfWriter`, `registerDxfFinalizer` ve `registerLoadHook` kancaları kullanıldı.
+DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG ile yeniden açılırken geri yükler. Mantık `src/dxfcompat.js`, kayıt `src/ext/dxfcompat.js`. Yazım ve okuma için yalnız `registerDxfWriter`, `registerDxfFinalizer` ve `registerLoadHook` kancaları kullanılır. Gidiş-dönüş için çekirdekte iki küçük düzeltme yapıldı: yay uzunluğu ölçüsünün aynalanması (`document.js`) ve LibreDWG'nin yinelenen ATTRIB'lerinin atılması (`normalize.js`).
 
 **Komutlar:** `XDLIST` / `XVERI`: seçili nesnelerin VOLTCAD XDATA'sı, DXF 2004'te nasıl yazılacağı ve kaynak dosyadaki diğer XDATA adları. `DXFUYUM` / `DXFCOMPAT` (Araçlar menüsünde de var): çizim geneli sayım ve son açılan dosyada geri yüklenenler.
 
@@ -11,6 +11,7 @@ DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG il
 - Okuma: libredwg-web 0.9.4 `convert()` XDATA'yı veriyor, ancak R2004 dosyalarında uygulama adı UTF-16 olarak bozuk okunuyor ('VOLTCAD' → '佖呌䅃D…'). Ad bayt bayt çözülür. Dizgilerdeki `\U+XXXX` kaçışları da çözülür.
 - Güvenlik denetimi: etiket yazısı başka CAD'de değişip artık devre anahtarıyla başlamıyorsa `_circuitLabel`, ekleme başka bloğa çevrildiyse (ad `dinamik_durum` statik adıyla eşleşmiyorsa) `_state` uygulanmaz.
 - Dinamik bloklar: yerleşik semboller (`VC_DIN_*`) tam tanımıyla, özel dinamik bloklar ise dosyadaki statik durum bloklarından yeniden kurulur.
+- Öznitelikler: libredwg-web (DWG ve DXF) INSERT'e bağlı ATTRIB'leri hem `INSERT.attribs` içinde hem de aynı tutamaçla üst düzey varlık olarak veriyor. Üst düzey kopya `normalize.js`'te atılır; önceden model alanına ayrı yazı olarak düşüyor (paftadaki antet öznitelikleri dahil) ve her DXF gidiş-dönüşünde çoğalıyordu.
 
 ## (b) Yay uzunluğu ölçüsü → yerel ARC_DIMENSION
 - Ölçü: L = r·θ. r = |firstPoint − centerPoint|; θ, firstPoint'ten arcPoint'e saat yönü tersinde ölçülen radyan cinsinden yay açısıdır (0 < θ ≤ 2π). Grup 42'ye (gerçek ölçü) L yazılır; DIMLFAC uygulanmaz.
@@ -19,7 +20,8 @@ DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG il
   - Noktalar: 10 ölçü yayı konumu, 11 yazı ortası, 13/14 yay uçları, 15 merkez.
   - *D bloğu ve `CLASS ARC_DIMENSION` (90 = 1025, 281 = 1) eklenir.
   - 40/41'e yay başı/sonu açısı (rad) yazılır, 70 (kısmi) = 0. ezdxf bu alanlara 0 yazar ve anlamlarını belirsiz kabul eder; bu değerler AutoCAD'de doğrulanmadı.
-- Doğrulama (testler): ezdxf `recover` ve `audit` 0 hata; ezdxf `ArcLengthDimension` ölçüsü r·θ ile aynı (r = 1000, θ = π/2 → 1570,796). ezdxf `get_measurement()` bu tür için açıyı verir (90°).
+- Doğrulama (testler): ezdxf `recover` ve `audit` 0 hata; ezdxf `ArcLengthDimension` ölçüsü r·θ ile aynı (r = 1000, θ = π/2 → 1570,796; r = 10, θ = 3π/2 → 47,124). ezdxf `get_measurement()` bu tür için açıyı verir (90°).
+- Aynalama (MIRROR / ayna matrisi): ölçü firstPoint'ten arcPoint'e saat yönü tersinde tanımlı olduğundan aynada iki uç yer değiştirir (`document.js` `transformEntity`); aksi hâlde tümler yay (2π − θ) ölçülüyordu.
 - libredwg-web ARC_DIMENSION nesnesini okumuyor (nesne atlanıyor). Bu yüzden *D bloğuna `Defpoints` katmanında bir POINT konur; XDATA'sı ölçü tanımını ve model/pafta bilgisini taşır. Yeniden açılışta ölçü düzenlenebilir VoltCAD ölçüsü olarak geri kurulur ve blok silinir.
 
 ## (c) Tablolar → anonim blok + INSERT
@@ -31,5 +33,8 @@ DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG il
 - AutoCAD ölçüyü yeniden oluşturursa (düzenleme) işaret noktası silinir ve ölçü VoltCAD'de açılmaz. Başka programların ARC_DIMENSION'ları da libredwg-web sınırı nedeniyle görünmez.
 - Başka yazıcıların ham 8 bitlik (kod sayfası) XDATA karakterleri libredwg'den U+FFFD olarak gelir. VoltCAD ASCII dışı her karakteri `\U+XXXX` olarak yazar.
 - Özel dinamik bloklarda yalnız çizimde kullanılan durumlar geri gelir.
+- XDATA yalnız model alanı ve pafta varlıklarından geri yüklenir; blok tanımlarının içindeki nesnelere yazılan XDATA (ör. iç içe dinamik blok eklemesi) okunur ama uygulanmaz.
+- Paftadaki yay uzunluğu ölçüsü pafta adıyla eşlenir; pafta başka CAD'de yeniden adlandırılırsa ölçü model alanına (pafta koordinatlarıyla) geri kurulur.
+- ARC_DIMENSION 40/41 (yay başı/sonu parametresi) değerleri AutoCAD ile doğrulanmadı (bkz. (b)); ezdxf ölçümü 13/14/15 noktalarından hesaplar.
 - Diğer uygulamaların XDATA'sı okunur ama yeniden yazılmaz. R12 yazımında (`dxfwriter.js`) XDATA yoktur.
 - DXF'ten (DWG değil) okunan ACAD_TABLE'larda libredwg blok ve konum vermediğinden tablo dönüştürülemez. VoltCAD'in TABLO komutu zaten adlı blok (`TABLO_n`) + INSERT üretir; bu davranış değişmedi.
