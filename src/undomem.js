@@ -104,6 +104,28 @@ export function trimUndo(doc) {
   return enforceBudget(doc);
 }
 
+/**
+ * Geri alma yığınının toplam kestirimi, belge başına ÖNBELLEKLİ: bütçe her commit'te O(1) denetlenir (yığını her
+ * seferinde baştan toplamak N commit'te O(N²) ediyordu: LISP entmake döngüleri, (command ...) ve .scr betikleri).
+ * Önbellek yığın nesnesi + uzunluk + en üstteki adımla doğrulanır: yalnız sona bir adım eklendiyse (commit, redo)
+ * o adımın boyu eklenir; yığın başka biçimde değiştiyse (undo + yeni commit, yeniden yükleme, dışarıdan pop/push)
+ * bir kez baştan toplanır (adım boyları zaten adım nesnesinde önbellekli olduğundan bu da ucuzdur).
+ */
+const totals = new WeakMap(); // doc → {stack, len, top, total}
+export function stackBytes(doc) {
+  const st = doc.undoStack;
+  const n = st.length;
+  const c = totals.get(doc);
+  if (c && c.stack === st) {
+    if (c.len === n && st[n - 1] === c.top) return c.total;
+    if (c.len === n - 1 && (n === 1 || st[n - 2] === c.top)) { c.total += opBytes(st[n - 1]); c.len = n; c.top = st[n - 1]; return c.total; }
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) total += opBytes(st[i]);
+  totals.set(doc, { stack: st, len: n, top: st[n - 1], total });
+  return total;
+}
+
 /** Bütçe ve Control sınırını uygular (yeni adım eklenmeden de çağrılabilir: UNDOMEM değişince) */
 export function enforceBudget(doc) {
   const st = doc?.undoStack;
@@ -111,14 +133,17 @@ export function enforceBudget(doc) {
   const g = groups.get(doc);
   const cap = undoSettings.control === 'NONE' ? 0 : undoSettings.control === 'ONE' ? 1 : Infinity;
   let k = Math.max(0, st.length - cap);
+  let dropped = 0;
   if (cap > 0) {
     const budget = budgetOf(doc);
-    let total = 0;
-    for (let i = k; i < st.length; i++) total += opBytes(st[i]);
-    while (k < st.length - 1 && total > budget) { total -= opBytes(st[k]); k++; }
+    let total = stackBytes(doc); // olağan yol (bütçe aşılmadı): O(1)
+    for (let i = 0; i < k; i++) { const b = opBytes(st[i]); total -= b; dropped += b; }
+    while (k < st.length - 1 && total > budget) { const b = opBytes(st[k]); total -= b; dropped += b; k++; }
   }
   if (!k) return 0;
   st.splice(0, k);
+  const c = totals.get(doc);
+  if (c && c.stack === st && cap > 0) { c.total -= dropped; c.len = st.length; c.top = st[st.length - 1]; } else totals.delete(doc);
   evictedCount.set(doc, (evictedCount.get(doc) || 0) + k);
   if (g && g.stack === st) g.start = Math.max(0, g.start - k);
   return k;
@@ -127,7 +152,7 @@ export function enforceBudget(doc) {
 /** Yığın boyları ve kestirilen bellek */
 export function undoStats(doc) {
   const sum = (a) => { let s = 0; for (const op of a || []) s += opBytes(op); return s; };
-  const undoB = sum(doc?.undoStack), redoB = sum(doc?.redoStack);
+  const undoB = Array.isArray(doc?.undoStack) ? stackBytes(doc) : 0, redoB = sum(doc?.redoStack);
   return {
     steps: doc?.undoStack?.length || 0, redoSteps: doc?.redoStack?.length || 0,
     undoBytes: undoB, redoBytes: redoB, bytes: undoB + redoB, budget: budgetOf(doc),
@@ -205,7 +230,12 @@ export function combineOps(doc, ops, label = null) {
   };
 }
 
-/** UNDO End: grubu kapatır. Dönüş: oluşan adım (0 adım → null, 1 adım → kendisi, çok adım → birleşik adım). */
+/**
+ * UNDO End: grubu kapatır. Dönüş: oluşan adım (0 adım → null, 1 adım → kendisi, çok adım → birleşik adım).
+ * Grup içinde Mark kullanıldıysa grup işaret(ler)den bölünür: işarete kadarki adımlar bir birleşik adım (işaretli),
+ * sonrakiler bir başka birleşik adım olur. Böylece Back işaretten sonraki grup işlemlerini geri alıp işarette durur
+ * (işaret grubun sonuna taşınsaydı Back hiçbir şey geri almadan dururdu). Dönüş bu durumda son parçadır.
+ */
 export function undoEnd(doc) {
   if (!isGroupOpen(doc)) return null;
   const g = groups.get(doc);
@@ -216,9 +246,16 @@ export function undoEnd(doc) {
   if (n <= 0) return null;
   if (n === 1) return st[start];
   const ops = st.splice(start, n);
-  const op = combineOps(doc, ops, g.label);
-  if (ops.some((o) => o[MARK])) op[MARK] = true; // grup içindeki işaret grubun sonuna taşınır
-  st.push(op);
+  const parts = [];
+  let cur = [];
+  for (const o of ops) { cur.push(o); if (o[MARK]) { parts.push(cur); cur = []; } }
+  if (cur.length) parts.push(cur);
+  let op = null;
+  for (const p of parts) {
+    op = p.length === 1 ? p[0] : combineOps(doc, p, g.label);
+    if (p[p.length - 1][MARK]) op[MARK] = true; // işaret parçanın sonundadır: birleşik adıma taşınır
+    st.push(op);
+  }
   enforceBudget(doc);
   return op;
 }

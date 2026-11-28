@@ -453,3 +453,88 @@ test('trimUndo: dışarıdan değiştirilen yığınlarla güvenli; paylaşılan
   for (let i = 0; i < 20; i++) pd.addEntities('pp' + i, [line(i, 0, 5, { s: 'v'.repeat(60000) })]);
   assert.ok(pd.undoStack.length < 20 && undoStats(pd).undoBytes <= MB);
 });
+
+// ---------------- İnceleme düzeltmeleri ----------------
+test('bütçe denetimi commit başına O(1): 50 bin commit doğrusal sürede, önbellekli toplam doğru', () => {
+  const doc = new CadDocument();
+  const t0 = performance.now();
+  for (let i = 0; i < 20000; i++) doc.addEntities('e', [line(i, 0)]);
+  const t20 = performance.now() - t0;
+  const t1 = performance.now();
+  for (let i = 20000; i < 50000; i++) doc.addEntities('e', [line(i, 0)]);
+  const t30 = performance.now() - t1;
+  assert.equal(doc.undoStack.length, 50000);
+  // O(N²) olsaydı sonraki 30 bin commit ilk 20 binin ~5 katı sürerdi; doğrusal ≈ 1,5 kat
+  assert.ok(t30 < 4 * t20 + 300, `doğrusal değil: ilk 20k ${t20.toFixed(0)} ms, sonraki 30k ${t30.toFixed(0)} ms`);
+  const full = () => doc.undoStack.reduce((s, o) => s + opBytes(o), 0);
+  assert.equal(undoStats(doc).undoBytes, full());
+  // undo / redo / undo + yeni commit / dışarıdan pop sonrası önbellek tutarlı kalır
+  for (let i = 0; i < 5; i++) doc.undo();
+  assert.equal(undoStats(doc).undoBytes, full());
+  doc.redo(); doc.redo();
+  assert.equal(undoStats(doc).undoBytes, full());
+  doc.addEntities('yeni', [line(0, 9, 10, { s: 'x'.repeat(5000) })]);
+  assert.equal(undoStats(doc).undoBytes, full());
+  doc.undoStack.pop();
+  doc.addEntities('yeni2', [line(0, 8)]);
+  assert.equal(undoStats(doc).undoBytes, full());
+  // bütçe aşımında atma hâlâ doğru çalışır (önbellek atılan baytları düşer)
+  const lim = Math.max(MB, Math.floor(full() / 2));
+  setUndoBudget(lim, doc);
+  assert.ok(doc.undoStack.length < 50000);
+  assert.equal(undoStats(doc).undoBytes, full());
+  assert.ok(full() <= lim);
+  doc.addEntities('son', [line(0, 7)]);
+  assert.equal(undoStats(doc).undoBytes, full());
+});
+
+test('ARRAYEDIT: kapanıştaki blok tanımları hooks.bytes ile bütçeye sayılır', async () => {
+  const { createRectArray, editRectArray, rectParams } = await import('../src/arrays.js');
+  const doc = new CadDocument();
+  const src = [];
+  for (let i = 0; i < 500; i++) src.push(line(i, i % 7, 3));
+  const ids = doc.addEntities('kaynak', src);
+  let n = 1e6;
+  const r = createRectArray(doc, ids, rectParams({ rows: 2, cols: 2, rowSpacing: 50, colSpacing: 600 }), { assoc: true, newId: () => n++ });
+  assert.ok(r.insertId != null, r.error);
+  const e = editRectArray(doc, r.insertId, rectParams({ rows: 2, cols: 2, rowSpacing: 50, colSpacing: 600, angle: Math.PI / 4 }));
+  assert.ok(e.ok, e.error);
+  const op = doc.undoStack.at(-1);
+  const blockBytes = estimateBytes(doc.blocks.get(e.name));
+  assert.ok(op.hooks && op.hooks.bytes >= blockBytes && blockBytes > 500 * 100, `hooks.bytes = ${op.hooks?.bytes}`);
+  assert.ok(opBytes(op) >= blockBytes, 'adım kestirimi en az blok tanımı kadar');
+  assert.ok(doc.undo()); assert.ok(doc.redo());
+});
+
+test('UNDO Mark BEgin grubu içinde: Back işaretten sonraki grup işlemlerini geri alır', () => {
+  const doc = new CadDocument();
+  doc.addEntities('a', [line(0, 0)]);
+  const s0 = snap(doc);
+  undoBegin(doc);
+  doc.addEntities('b', [line(0, 10)]);
+  const sb = snap(doc);
+  undoMark(doc);
+  doc.addEntities('c', [line(0, 20)]);
+  doc.addEntities('d', [line(0, 30)]);
+  undoEnd(doc);
+  assert.equal(doc.undoStack.length, 3, 'a + [b] (işaretli) + [c,d] (birleşik)');
+  const r = undoBack(doc);
+  assert.equal(r.count, 1); assert.equal(r.mark, true);
+  assert.equal(snap(doc), sb, 'c ve d geri alındı, b duruyor');
+  assert.ok(doc.undo());
+  assert.equal(snap(doc), s0);
+  assert.ok(doc.redo()); assert.ok(doc.redo());
+  assert.equal(doc.order.length, 4);
+  // inceleme örneği: BE, b, Mark, c, End, Back → c geri alınır
+  const d1 = new CadDocument();
+  undoBegin(d1); d1.addEntities('b', [line(0, 0)]); undoMark(d1); d1.addEntities('c', [line(0, 5)]); undoEnd(d1);
+  assert.deepEqual(undoBack(d1), { count: 1, labels: ['c'], mark: true });
+  assert.equal(d1.order.length, 1);
+  // işaret grubun son adımındaysa grup tek adım kalır ve işaretlidir
+  const d2 = new CadDocument();
+  undoBegin(d2); d2.addEntities('x', [line(0, 0)]); d2.addEntities('y', [line(0, 5)]); undoMark(d2); undoEnd(d2);
+  assert.equal(d2.undoStack.length, 1);
+  d2.addEntities('z', [line(0, 9)]);
+  assert.deepEqual(undoBack(d2), { count: 1, labels: ['z'], mark: true });
+  assert.equal(d2.order.length, 2);
+});

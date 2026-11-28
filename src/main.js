@@ -26,6 +26,7 @@ import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { registry as EXT, setHost } from './ext-api.js';
+import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
@@ -1061,7 +1062,7 @@ function vpChange(label, mutate) {
   const before = snap();
   mutate();
   const after = snap();
-  editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after) });
+  editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after), bytes: estimateBytes([before.map((s) => s.st), after.map((s) => s.st)]) }); // UNDOMEM: anlık görüntüler bütçeye sayılır
   updateTitleScale(L);
   doc.dirty = true; renderer.request(); updateTitle();
 }
