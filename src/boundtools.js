@@ -9,10 +9,12 @@
 // boundary.js/findBoundary tarama (HATCH) için olduğu gibi korunur; bu modül adaları da veren ayrı bir çözücüdür.
 import { bulgePolyInfo } from './measuregeom.js';
 
-/** Düz halka [x0,y0,x1,y1,...] işaretli alanı (CCW > 0) */
+/** Düz halka [x0,y0,x1,y1,...] işaretli alanı (CCW > 0). Ayakkabı bağı ilk köşeye göre (öteleme değişmez) hesaplanır:
+ *  büyük mutlak koordinatlarda (ör. UTM, x·y ≈ 10¹²) çarpımların sadeleşme hatası önlenir. */
 export function ringArea(r) {
   let a = 0;
-  for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; a += r[i] * r[j + 1] - r[j] * r[i + 1]; }
+  const x0 = r[0], y0 = r[1];
+  for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; a += (r[i] - x0) * (r[j + 1] - y0) - (r[j] - x0) * (r[i + 1] - y0); }
   return a / 2;
 }
 
@@ -64,7 +66,10 @@ export function planarGraph(segs) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); x1 = Math.max(x1, s[0], s[2]); y1 = Math.max(y1, s[1], s[3]); }
   const diag = Math.hypot(x1 - x0, y1 - y0) || 1;
-  const eps = diag * 1e-9;
+  // birleştirme toleransı: bölge boyutunun 10⁻⁹'u, ama koordinatların kendi yuvarlama hatasından (büyük mutlak koordinatta,
+  // ör. UTM'de ulp ≈ 10⁻⁹ m) küçük olmamalı — yoksa aynı noktada buluşan uçlar ayrı köşe sayılır
+  const M = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1));
+  const eps = Math.max(diag * 1e-9, M * 64 * Number.EPSILON);
   const N = segs.length;
   // ızgara kovaları: yalnız yakın parçalar sınanır
   const cell = diag / Math.max(8, Math.sqrt(N));
@@ -186,7 +191,8 @@ export function faceCycles(G, maxSteps = 2e6) {
   return out;
 }
 
-/** Ardışık doğrusal köşeleri, sıfır uzunluklu parçaları ve 180° geri dönüşleri temizler */
+/** Ardışık doğrusal köşeleri, sıfır uzunluklu parçaları ve 180° geri dönüşleri temizler
+ *  (eps: köşe birleştirme toleransı; ayrıca komşu köşeleri birleştiren doğruya uzaklığı ≤ 4·eps olan köşe doğrusal sayılır) */
 export function simplifyRing(r, eps = 0) {
   let pts = [];
   for (let i = 0; i < r.length; i += 2) {
@@ -201,8 +207,8 @@ export function simplifyRing(r, eps = 0) {
     for (let i = 0; i < pts.length; i++) {
       const a = out.length ? out[out.length - 1] : pts[pts.length - 1], b = pts[i], c = pts[(i + 1) % pts.length];
       const abx = b[0] - a[0], aby = b[1] - a[1], bcx = c[0] - b[0], bcy = c[1] - b[1];
-      const cr = abx * bcy - aby * bcx, L = Math.hypot(abx, aby) * Math.hypot(bcx, bcy);
-      if (L === 0 || Math.abs(cr) <= 1e-12 * L) { changed = true; continue; }
+      const lab = Math.hypot(abx, aby), lbc = Math.hypot(bcx, bcy), cr = abx * bcy - aby * bcx, L = lab * lbc;
+      if (L === 0 || Math.abs(cr) <= Math.max(1e-12 * L, 4 * eps * (lab + lbc))) { changed = true; continue; }
       out.push(b);
     }
     pts = out;
@@ -227,14 +233,14 @@ export function regionFromSegments(segs, px, py, { islands = true } = {}) {
     if (pointInRing(px, py, c.ring)) outer = c;
   }
   if (!outer) return null;
-  const outRing = simplifyRing(outer.ring);
+  const outRing = simplifyRing(outer.ring, G.eps);
   if (outRing.length < 6) return null;
   const isl = [];
   if (islands) {
     const cand = cycles.filter((c) => c.area < -tiny && c.comp !== outer.comp && pointInRing(c.ring[0], c.ring[1], outer.ring));
     for (const c of cand) {
       if (cand.some((d) => d !== c && -d.area > -c.area && pointInRing(c.ring[0], c.ring[1], d.ring))) continue; // başka adanın içinde
-      const r = simplifyRing(reverseRing(c.ring));
+      const r = simplifyRing(reverseRing(c.ring), G.eps);
       if (r.length >= 6) isl.push(r);
     }
   }
@@ -268,22 +274,32 @@ const angAt = (c, p, q) => { const ax = p[0] - c.x, ay = p[1] - c.y, bx = q[0] -
  * @returns {{x:number,y:number,bulge:number}[]}
  */
 export function ringToVertices(ring, { arcs = true, maxTurnDeg = 4.5, tol = 1e-6 } = {}) {
+  // hesap ilk köşeye göre yerel koordinatta (büyük mutlak koordinatta çember merkezi/açı hassasiyeti için); çıkışta geri ötelenir
+  const ox = ring[0] || 0, oy = ring[1] || 0;
   const P = [];
-  for (let i = 0; i < ring.length; i += 2) P.push([ring[i], ring[i + 1]]);
+  let M = 0;
+  for (let i = 0; i < ring.length; i += 2) { P.push([ring[i] - ox, ring[i + 1] - oy]); M = Math.max(M, Math.abs(ring[i]), Math.abs(ring[i + 1])); }
   const n = P.length;
-  const plain = () => P.map(([x, y]) => ({ x, y, bulge: 0 }));
+  const W = (x, y, bulge = 0) => ({ x: x + ox, y: y + oy, bulge });
+  const plain = () => P.map(([x, y]) => W(x, y));
   if (!arcs || n < 5) return plain();
   const maxTurn = (maxTurnDeg * Math.PI) / 180;
+  // girdi köşelerinin kendi yuvarlama hatası δ ≈ M·ε; üç noktadan çember merkezinde ~δ·2/Δθ² (Δθ = 3,75° → ≈470·δ) olur
+  const tolAbs = 2000 * M * Number.EPSILON;
   const info = P.map((b, i) => {
     const a = P[(i - 1 + n) % n], c = P[(i + 1) % n];
     const t = Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]));
-    if (!(Math.abs(t) > 1e-12 && Math.abs(t) <= maxTurn)) return null;
+    // ≈doğrusal köşe (yuvarlama gürültüsü, ~10⁻¹⁰ rad) yay sayılmaz; çizim motorunun yay adımı (≤ 3,75°, en az 4–6 adım)
+    // ancak toplam açısı ~10⁻⁵ rad'dan küçük, pratikte düz olan yaylarda bu eşiğin altına iner
+    if (!(Math.abs(t) > 1e-6 && Math.abs(t) <= maxTurn)) return null;
     const ci = circle3(a, b, c);
     return ci ? { ...ci, s: Math.sign(t) } : null;
   });
   const same = (i, k) => {
     const p = info[i], q = info[k];
-    return !!(p && q && p.s === q.s && Math.abs(p.r - q.r) <= tol * p.r && Math.hypot(p.x - q.x, p.y - q.y) <= tol * p.r);
+    if (!(p && q && p.s === q.s)) return false;
+    const t = Math.max(tol * p.r, tolAbs);
+    return Math.abs(p.r - q.r) <= t && Math.hypot(p.x - q.x, p.y - q.y) <= t;
   };
   // tam daire: tüm köşeler aynı çemberde
   if (info.every((_, i) => same(i, (i + 1) % n))) {
@@ -291,7 +307,7 @@ export function ringToVertices(ring, { arcs = true, maxTurnDeg = 4.5, tol = 1e-6
     let s1 = 0, s2 = 0;
     for (let i = 0; i < h; i++) s1 += angAt(c, P[i], P[i + 1]);
     for (let i = h; i < n; i++) s2 += angAt(c, P[i], P[(i + 1) % n]);
-    return [{ x: P[0][0], y: P[0][1], bulge: Math.tan(s1 / 4) }, { x: P[h][0], y: P[h][1], bulge: Math.tan(s2 / 4) }];
+    return [W(P[0][0], P[0][1], Math.tan(s1 / 4)), W(P[h][0], P[h][1], Math.tan(s2 / 4))];
   }
   // başlangıç: yay içi olmayan köşe (yoksa bir önceki köşeyle aynı yay koşusunu sürdürmeyen köşe)
   let s = info.findIndex((x) => !x);
@@ -326,7 +342,7 @@ export function ringToVertices(ring, { arcs = true, maxTurnDeg = 4.5, tol = 1e-6
       continue;
     }
     const p = P[(s + pos) % n];
-    out.push({ x: p[0], y: p[1], bulge: 0 });
+    out.push(W(p[0], p[1]));
     pos++;
   }
   return out;

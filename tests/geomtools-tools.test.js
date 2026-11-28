@@ -150,6 +150,26 @@ test('WIPEOUT aracı: noktalar, polyline (sil: Evet) ve çerçeveler AÇIK/KAPAL
   assert.equal(setWipeoutFrames(doc, true) > 0, true);
 });
 
+test('WIPEOUT çerçeveleri paftada kapatılınca paylaşılan blok tanımı model alanında da yeniden kurulur (geri al dahil)', async () => {
+  const { setHost } = await import('../src/ext-api.js');
+  const md = new CadDocument();
+  md.blocks.set('S', { name: 'S', basePoint: { x: 0, y: 0 }, entities: [makeWipeout([[-1, -1], [1, -1], [1, 1]]), circle(0, 0, 0.5, { colorIndex: 0 })] });
+  const ins = { type: 'INSERT', layer: '0', name: 'S', insertionPoint: { x: 50, y: 50 }, xScale: 1, yScale: 1, rotation: 0 };
+  md.addEntities('i', [ins]);
+  md.layouts = [{ name: 'P1', entities: [{ ...ins, insertionPoint: { x: 10, y: 10 } }], viewports: [] }];
+  const pd = md.paperDoc(md.layouts[0]);
+  const types = (d) => [...d.items.values()].find((it) => it.e.type === 'INSERT').prims.map((p) => p.t);
+  setHost({ modelDoc: md });
+  try {
+    assert.equal(setWipeoutFrames(pd, false), 1);        // paftadan: blok tanımındaki maske
+    assert.deepEqual(types(pd), ['wipe', 'pl']);          // yalnız daire kalır
+    assert.deepEqual(types(md), ['wipe', 'pl']);          // model alanındaki aynı blok da güncel
+    assert.equal(md.blocks.get('S').entities[0]._frame, false);
+    pd.undo();
+    assert.deepEqual(types(md), ['wipe', 'pl', 'pl']);    // çerçeve + daire geri geldi
+  } finally { setHost(null); geomSettings.wipeFrame = true; }
+});
+
 test('MEA aracı: mesafe, çoklu nokta, yarıçap, açı (yay / iki çizgi / köşe) ve alan ekle-çıkar', () => {
   const doc = new CadDocument();
   const [cId] = doc.addEntities('x', [circle(100, 100, 10), line(0, 200, 100, 200), line(0, 200, 100, 300),
@@ -172,7 +192,7 @@ test('MEA aracı: mesafe, çoklu nokta, yarıçap, açı (yay / iki çizgi / kö
   assert.match(ed.msgs.at(-1), /^Yay açısı: 60°/);
   // açı: iki çizgi (45°)
   t.onPoint([80, 200]); t.onPoint([50, 250]);
-  assert.match(ed.msgs.at(-1), /^Açı: 45°/);
+  assert.match(ed.msgs.at(-1), /^Açı: 45° {2}\| {2}Bütünler açı: 135°/); // 180° − α: bütünler (tümler = 90° − α)
   // açı: köşe yöntemi (Enter)
   t.finish(); t.onPoint([0, 0]); t.onPoint([10, 0]); t.onPoint([0, 10]);
   assert.match(ed.msgs.at(-1), /^Açı: 90°/);
@@ -189,8 +209,26 @@ test('MEA aracı: mesafe, çoklu nokta, yarıçap, açı (yay / iki çizgi / kö
   t.onValue('g');                    // son ölçümü geri al (başlangıç adımında)
   assert.equal(t.total.total, 500);
   assert.equal(doc.items.has(cId), true);
+  // açık nesne (yay): alan kirişle kapalı, boy "Uzunluk (kiriş hariç)"; blok/yazı gibi alan taşımayan nesne reddedilir
+  t.finish(); t.finish();            // ekle modundan çık
+  t.onValue('n'); t.onPoint([300 + 20 * Math.cos(0.5), 20 * Math.sin(0.5)]);
+  assert.match(ed.msgs.at(-1), /^Yay \(kirişle kapalı\) {2}\| {2}Alan: .* {2}\| {2}Uzunluk \(kiriş hariç\): 20,944 mm/);
   t.onValue('x');
   assert.equal(ed.tool, null);
+});
+
+test('MEA aracı: UCS etkinken mesafe ΔX/ΔY/açı ve merkez UCS eksenlerinde', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [circle(100, 0, 10)]);
+  const ed = fakeEditor(doc);
+  const a = Math.PI / 2;             // UCS: orijin (100, 0), X ekseni dünya +Y
+  ed.ucs = { o: [100, 0], a };
+  ed.toU = (w) => { const dx = w[0] - 100, dy = w[1]; return [dx * Math.cos(a) + dy * Math.sin(a), -dx * Math.sin(a) + dy * Math.cos(a)]; };
+  const t = start(ed, measureGeomTool);
+  t.onPoint([0, 0]); t.onPoint([0, 10]);  // dünya +Y yönünde 10 → UCS +X
+  assert.match(ed.msgs.at(-1), /^Mesafe: 10 mm {2}\| {2}XY düzlemindeki açı \(UCS\): 0° {2}\| {2}ΔX: 10 {2}ΔY: 0/);
+  t.onValue('y'); t.onPoint([110, 0]);
+  assert.match(ed.msgs.at(-1), /Merkez \(UCS\): 0; 0$/);
 });
 
 test('MA aracı: kaynak → tıklama ve pencere hedefleri; ayar kapalı özellik korunur; tek geri alma adımı', () => {
@@ -219,6 +257,11 @@ test('MA aracı: kaynak → tıklama ve pencere hedefleri; ayar kapalı özellik
   assert.equal(doc.items.get(b).e.layer, '0');
   assert.equal(doc.items.get(c).e.layer, '0');
   assert.equal(doc.items.get(src).e.layer, 'E-KUVVET');
+  // özellikleri zaten aynı olan hedef: boş geri alma adımı oluşmaz
+  const nUndo = doc.undoStack.length;
+  t.onPoint([5, 10]);
+  assert.equal(doc.undoStack.length, nUndo);
+  assert.match(ed.msgs.at(-1), /Değişen özellik yok/);
   t.finish();
   assert.match(ed.finished, /Özellik eşle: 3 nesne güncellendi/);
   // önceden seçili tek nesne kaynak olur
@@ -298,4 +341,30 @@ test('PDF: WIPEOUT kâğıt rengiyle (beyaz) ve çizim sırasında doldurulur', 
   const iWipe = body.indexOf('1 1 1 rg');
   assert.ok(iLine >= 0 && iWipe > iLine, 'maske, altındaki çizgiden sonra beyaz dolgu olarak yazılır');
   assert.match(body.slice(iWipe), /^1 1 1 rg\s+[\d. ml]+h f/);
+});
+
+test('DXF 2004: MATCHPROP ile aktarılan kalınlık (39) ve yazı stili (7) yazılır (ezdxf recover 0 hata)', { skip: !hasEzdxf && 'ezdxf yok' }, async () => {
+  const { matchProps } = await import('../src/matchprop.js');
+  const src = { type: 'TEXT', layer: 'YAZI', colorIndex: 3, thickness: 7, startPoint: { x: 0, y: 0 }, textHeight: 350, text: 'K', styleName: 'ROMANS' };
+  const P = { layer: '0', colorIndex: 256 };
+  const targets = [
+    { type: 'TEXT', ...P, startPoint: { x: 0, y: 1000 }, textHeight: 100, text: 'H' },
+    line(0, 3000, 100, 3000), circle(0, 4000, 50), rect(0, 5000, 100, 5100),
+    { type: 'POINT', ...P, position: { x: 0, y: 6000, z: 0 } },
+    { type: 'SOLID', ...P, corner1: { x: 0, y: 7000, z: 0 }, corner2: { x: 100, y: 7000, z: 0 }, corner3: { x: 0, y: 7100, z: 0 }, corner4: { x: 100, y: 7100, z: 0 } },
+  ];
+  const doc = new CadDocument();
+  doc.textStyles.set('ROMANS', { name: 'ROMANS', font: 'romans.shx', height: 0, widthFactor: 1 }); // tanımsız stil adı Standard'a düşer
+  doc.addEntities('x', targets.map((t) => matchProps(src, t).e));
+  const file = path.join(os.tmpdir(), `voltcad-matchprop-${process.pid}.dxf`);
+  fs.writeFileSync(file, writeDxf2004(doc));
+  const py = `import ezdxf,sys,json
+from ezdxf import recover
+doc, aud = recover.readfile(sys.argv[1])
+r = [[e.dxftype(), e.dxf.layer, e.dxf.thickness, e.dxf.style if e.dxftype() == 'TEXT' else None] for e in doc.modelspace()]
+print(json.dumps({"errors": [str(x.message) for x in aud.errors], "fixes": [str(x.message) for x in aud.fixes], "r": r}))`;
+  const r = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  fs.unlinkSync(file);
+  assert.deepEqual(r.errors, []); assert.deepEqual(r.fixes, []);
+  assert.deepEqual(r.r, [['TEXT', 'YAZI', 7, 'ROMANS'], ['LINE', 'YAZI', 7, null], ['CIRCLE', 'YAZI', 7, null], ['LWPOLYLINE', 'YAZI', 7, null], ['POINT', 'YAZI', 7, null], ['SOLID', 'YAZI', 7, null]]);
 });

@@ -26,6 +26,10 @@ const HATCH_KEYS = ['patternName', 'solidFill', 'patternType', 'patternAngle', '
 
 const textObj = (e) => ((e.type === 'ATTDEF' || e.type === 'ATTRIB') && e.text && typeof e.text === 'object' ? e.text : e);
 const copyKey = (dst, src, k) => { if (src[k] === undefined) delete dst[k]; else dst[k] = structuredClone(src[k]); };
+/** Varsayılanı (def) yazılmamış alanla eşdeğer sayarak yalnız gerçekten farklıysa yazar — boş geri alma adımı oluşmaz */
+const put = (dst, k, v, def) => { if ((dst[k] ?? def) !== v) dst[k] = v; };
+/** Çizgi tipi adı karşılaştırması: tanımsız / '' / BYLAYER aynı (katmandan) */
+const ltNorm = (s) => { const u = String(s || '').toUpperCase(); return u === 'BYLAYER' ? '' : u; };
 
 /** Ayarlar kısa metni (istem satırı için) */
 export function settingsSummary(settings) {
@@ -43,14 +47,14 @@ export function matchProps(src, dst, settings = defaultMatchSettings()) {
   const S = (k) => settings[k] !== false;
   if (S('layer') && src.layer != null) { e.layer = src.layer; changed.push('layer'); }
   if (S('color')) {
-    e.colorIndex = src.colorIndex ?? 256;
+    put(e, 'colorIndex', src.colorIndex ?? 256, 256);
     copyKey(e, src, 'color'); copyKey(e, src, '_hex');
     changed.push('color');
   }
-  if (S('linetype')) { e.lineType = src.lineType || ''; changed.push('linetype'); }
-  if (S('ltscale')) { e.lineTypeScale = src.lineTypeScale ?? 1; changed.push('ltscale'); }
+  if (S('linetype')) { if (ltNorm(e.lineType) !== ltNorm(src.lineType)) e.lineType = src.lineType || ''; changed.push('linetype'); }
+  if (S('ltscale')) { put(e, 'lineTypeScale', src.lineTypeScale ?? 1, 1); changed.push('ltscale'); }
   if (S('lineweight')) { copyKey(e, src, 'lineweight'); changed.push('lineweight'); }
-  if (S('thickness') && THICKNESS_TYPES.has(src.type) && THICKNESS_TYPES.has(e.type)) { e.thickness = src.thickness || 0; changed.push('thickness'); }
+  if (S('thickness') && THICKNESS_TYPES.has(src.type) && THICKNESS_TYPES.has(e.type)) { put(e, 'thickness', src.thickness || 0, 0); changed.push('thickness'); }
   if (S('text') && TEXT_TYPES.has(src.type) && TEXT_TYPES.has(e.type)) {
     const s = textObj(src), t = textObj(e);
     if (s.textHeight > 0) t.textHeight = s.textHeight;

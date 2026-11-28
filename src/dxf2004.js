@@ -175,7 +175,8 @@ export function writeDxf2004(doc) {
     if (lw !== -1) out.i(370, lw);
     if (e.lineTypeScale && e.lineTypeScale !== 1) out.f(48, e.lineTypeScale);
     if (sub) out.raw(100, sub);
-    if (e.thickness && sub && (type === 'LINE' || type === 'CIRCLE' || type === 'ARC')) out.f(39, e.thickness); // kalınlık: AcDbLine/AcDbCircle ilk grubu
+    // kalınlık (39): AcDbLine / AcDbCircle / AcDbText alt sınıfının ilk grubu (POINT, SOLID/TRACE ve LWPOLYLINE kendi yerinde)
+    if (e.thickness && sub && (type === 'LINE' || type === 'CIRCLE' || type === 'ARC' || sub === 'AcDbText')) out.f(39, e.thickness);
     return h;
   };
   const extr = (e) => { const z = e.extrusionDirection; if (z && z.z < -0.5) { out.f(210, 0); out.f(220, 0); out.f(230, -1); } };
@@ -343,11 +344,12 @@ export function writeDxf2004(doc) {
         for (const p of fps) out.pt(11, p);
         return;
       }
-      case 'POINT': common('POINT', e, owner, 'AcDbPoint'); out.pt(10, e.position); return;
+      case 'POINT': common('POINT', e, owner, 'AcDbPoint'); out.pt(10, e.position); if (e.thickness) out.f(39, e.thickness); return;
       case 'SOLID': case 'TRACE': {
         common(e.type, e, owner, 'AcDbTrace');
         const c4 = e.corner4 || e.corner3;
         [e.corner1, e.corner2, e.corner3, c4].forEach((p, k) => out.pt(10 + k, p));
+        if (e.thickness) out.f(39, e.thickness);
         extr(e); return;
       }
       case '3DFACE': {

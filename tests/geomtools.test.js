@@ -221,3 +221,56 @@ test('MATCHPROP: tarama deseni/ölçek/açı ve ölçü özellikleri derin kopya
   assert.equal(MATCH_PROPS.length, 9);
   assert.equal(settingsSummary(Object.fromEntries(MATCH_PROPS.map((p) => [p.key, false]))), 'hiçbiri');
 });
+
+// ---------------- gözden geçirme (v2): büyük koordinat hassasiyeti, alan taşımayan nesneler, UCS, boş değişiklik ----------------
+test('BOUNDARY/MEA: UTM koordinatında (x ≈ 4,5·10⁵, y ≈ 4,5·10⁶ m) alan ve yay geri kazanımı hassas', () => {
+  const OX = 452123.457, OY = 4512345.678;
+  // ayakkabı bağı ilk köşeye göre: 3 × 4 m oda tam 12 m² (mutlak koordinat çarpımlarında ≈ 2,4·10⁻⁴ m² hata olurdu)
+  const sq = [[OX, OY], [OX + 3, OY], [OX + 3, OY + 4], [OX, OY + 4]];
+  assert.equal(polygonInfo(sq).area, 12);
+  assert.equal(bulgePolyInfo(sq.map(([x, y]) => ({ x, y })), true).area, 12);
+  assert.equal(ringArea(sq.flat()), 12);
+  for (const k of [1, 0.01]) { // 3 × 4 m ve 3 × 4 cm (ekran bölgesi küçük, koordinat büyük: birleştirme toleransı ulp'tan küçük olmamalı)
+    const doc = new CadDocument();
+    doc.addEntities('x', [rect(OX, OY, OX + 3 * k, OY + 4 * k), circle(OX + 1.5 * k, OY + 2 * k, 0.3 * k)]);
+    const r = regionAt(doc, OX + 0.5 * k, OY + 0.5 * k, [OX - k, OY - k, OX + 4 * k, OY + 5 * k], { islands: true });
+    assert.equal(r.islands.length, 1, `k=${k}: ada`);
+    const pl = regionPolylines(r);
+    assert.equal(pl.islands[0].length, 2, `k=${k}: daire adası 2 yarım yay`);
+    assert.ok(pl.islands[0].every((v) => near(Math.abs(v.bulge), 1, 1e-6)));
+    assert.ok(near(pl.area / (k * k), 12 - Math.PI * 0.09, 1e-6), `k=${k}: net alan ${pl.area / k / k}`);
+  }
+});
+
+test('MEA alan: blok, yazı ve ölçü alan taşımaz; açık nesne işaretli; spline yaklaşık', () => {
+  const blocks = new Map([['LAMBA', { name: 'LAMBA', basePoint: { x: 0, y: 0, z: 0 }, entities: [rect(-3, -3, 3, 3)] }]]);
+  assert.equal(entityAreaInfo({ type: 'INSERT', layer: '0', name: 'LAMBA', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 }, blocks), null);
+  assert.equal(entityAreaInfo({ type: 'DIMENSION', layer: '0', subDefinitionPoint1: { x: 0, y: 0 }, subDefinitionPoint2: { x: 100, y: 0 }, definitionPoint: { x: 0, y: 10 }, textPoint: { x: 50, y: 10 } }, blocks), null);
+  assert.equal(entityAreaInfo({ type: 'TEXT', layer: '0', startPoint: { x: 0, y: 0 }, textHeight: 2.5, text: 'A' }, blocks), null);
+  assert.equal(entityAreaInfo(circle(0, 0, 1)).closed, true);
+  assert.equal(entityAreaInfo({ type: 'ARC', center: { x: 0, y: 0 }, radius: 1, startAngle: 0, endAngle: 1 }).closed, false);
+  assert.equal(entityAreaInfo({ ...rect(0, 0, 1, 1), flag: 0 }).closed, false);
+  const sp = entityAreaInfo({ type: 'SPLINE', layer: '0', degree: 1, flag: 0, controlPoints: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], knots: [0, 0, 0.5, 1, 1] });
+  assert.equal(sp.exact, false); assert.equal(sp.closed, false);
+  assert.ok(near(sp.area, 50, 1e-6), `spline alanı ${sp.area}`);       // kirişle kapalı üçgen
+  assert.ok(near(sp.perimeter, 20, 1e-6), `spline boyu ${sp.perimeter}`); // boy kiriş hariç
+});
+
+test('MEA mesafe: UCS eksenlerinde ΔX, ΔY ve XY açısı', () => {
+  const a30 = Math.PI / 6;
+  const d = distanceInfo([0, 0], [Math.cos(a30) * 10, Math.sin(a30) * 10], a30);
+  assert.ok(near(d.d, 10) && near(d.dx, 10) && near(d.dy, 0, 1e-12));
+  assert.ok(near(d.angle, 0, 1e-9) || near(d.angle, 360, 1e-9));
+  const w = distanceInfo([0, 0], [0, 10], a30);                   // dünya +Y = UCS'de 60°
+  assert.ok(near(w.angle, 60, 1e-9) && near(w.dx, 5) && near(w.dy, Math.sqrt(75)));
+});
+
+test('MATCHPROP: aynı özellikler (varsayılan değer yazılmamış olsa da) değişiklik üretmez', () => {
+  const src = { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 0 } };   // colorIndex/lineType/ltscale/thickness yok
+  const dst = { type: 'CIRCLE', layer: '0', colorIndex: 256, lineType: 'BYLAYER', center: { x: 0, y: 0 }, radius: 1 };
+  assert.equal(JSON.stringify(matchProps(src, dst).e), JSON.stringify(dst));
+  const r2 = matchProps({ ...src, thickness: 5, lineTypeScale: 2 }, dst);
+  assert.equal(r2.e.thickness, 5); assert.equal(r2.e.lineTypeScale, 2);
+  assert.equal(matchProps(src, r2.e).e.thickness, 0);                  // kaynakta kalınlık yok → 0
+  assert.equal(matchProps(src, r2.e).e.lineTypeScale, 1);
+});
