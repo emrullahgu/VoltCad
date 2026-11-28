@@ -178,11 +178,16 @@ test('vlax-curve: ELLIPSE (parametrik açı) ve SPLINE (NURBS)', async () => {
   await assert.rejects(() => ev(lisp, '(vlax-curve-getEndParam (entlast))'), /eğri nesnesi bekleniyordu/);
 });
 
-test('curveFor: OCS z = −1 yay WCS\'e çevrilir', () => {
-  // OCS'de merkez (−5,0), 0..90° ; WCS'de merkez (5,0), 90°..180°
+test('curveFor: OCS z = −1 yay — parametre OCS açısı, noktalar WCS\'te', () => {
+  // OCS'de merkez (−5,0), r = 2, 0..90°. N = (0,0,−1) için OCS X = WCS −X: WCS merkez (5,0).
+  // Parametreler saklanan açılardır (0..π/2); başlangıç OCS (−3,0) → WCS (3,0), bitiş OCS (−5,2) → WCS (5,2).
   const C = curveFor({ type: 'ARC', center: { x: -5, y: 0, z: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI / 2, extrusionDirection: { x: 0, y: 0, z: -1 } });
-  near(C.t0, Math.PI / 2); near(C.t1, Math.PI);
-  nearPt(C.point(C.t0), [5, 2, 0]);
+  near(C.t0, 0); near(C.t1, Math.PI / 2);
+  nearPt(C.point(C.t0), [3, 0, 0]);
+  nearPt(C.point(C.t1), [5, 2, 0]);
+  nearPt(C.deriv(0), [0, 2, 0]); // OCS'de (0, r) → WCS (0, r): WCS'ten bakınca saat yönünde ilerler
+  near(C.closest([5, 9, 0], false).t, Math.PI / 2);
+  near(C.closest([2, 0, 0], false).t, 0);
 });
 
 test('VLA nesneleri: özellik okuma/yazma, geri alma, vla-delete', async () => {

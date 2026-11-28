@@ -23,8 +23,18 @@ function gauss(f, a, b) { const h = (b - a) / 2, m = (a + b) / 2; let s = 0; for
 
 const P3 = (p, z = 0) => ({ x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? z });
 const flipped = (e) => e.extrusionDirection?.z < -0.5;
-/** OCS z=−1 (aynalı) daire/yay/çoklu çizgiyi WCS karşılığına çevrilmiş kopya olarak verir */
-const wcs = (e) => { if (!flipped(e)) return e; const c = structuredClone(e); normalizeOcs(c); return c; };
+/**
+ * OCS z=−1 (aynalı) çoklu çizgiyi WCS karşılığına çevrilmiş kopya olarak verir (köşe sırası, dolayısıyla parametreler korunur).
+ * Keyfi eksen algoritmasında N = (0,0,−1) için OCS X = (−1,0,0), Y = (0,1,0) → WCS (x, y, z) = (−x, y, −z).
+ * normalizeOcs x'i ve bulge işaretini çevirir; yükselti (elevation) burada ayrıca ters işaretlenir.
+ */
+const wcsPoly = (e) => {
+  if (!flipped(e)) return e;
+  const c = structuredClone(e);
+  normalizeOcs(c);
+  if (c.elevation) c.elevation = -c.elevation;
+  return c;
+};
 
 // ---------------------------------------------------------------- Eğriler
 // Ortak arayüz: { kind, t0, t1, length, closed, point(t)→[x,y,z], deriv(t)→[dx,dy,dz] (dP/dt),
@@ -46,21 +56,24 @@ function lineCurve(e) {
   };
 }
 
-function circleArcCurve(e0, full) {
-  const e = wcs(e0);
+function circleArcCurve(e, full) {
+  // Parametre, yayın kendi düzleminde (OCS) normal etrafında saat yönü tersine ölçülen açıdır (DXF 50/51 OCS açılarıdır).
+  // OCS z=−1 (aynalı) nesnede noktalar WCS = (−x, y, −z) ile çevrilir; böylece başlangıç noktası, ilerleme yönü ve
+  // parametreler saklanan açılara karşılık gelir (WCS'e normalleştirip açıları değiştirmek yönü ters çevirirdi).
+  const s = flipped(e) ? -1 : 1;
   const c = P3(e.center), r = e.radius || 0;
   let a0 = 0, a1 = TAU;
   if (!full) { a0 = norm(e.startAngle || 0); a1 = norm(e.endAngle || 0); if (a1 <= a0) a1 += TAU; }
-  const point = (t) => [c.x + r * Math.cos(t), c.y + r * Math.sin(t), c.z];
+  const point = (t) => [s * (c.x + r * Math.cos(t)), c.y + r * Math.sin(t), s * c.z];
   const sweep = a1 - a0;
   return {
     kind: full ? 'CIRCLE' : 'ARC', t0: a0, t1: a1, length: r * sweep, closed: full, planar: true,
-    point, deriv: (t) => [-r * Math.sin(t), r * Math.cos(t), 0],
-    distAt: (t) => r * (t - a0), paramAt: (s) => (r > 0 ? a0 + s / r : a0),
+    point, deriv: (t) => [-s * r * Math.sin(t), r * Math.cos(t), 0],
+    distAt: (t) => r * (t - a0), paramAt: (d) => (r > 0 ? a0 + d / r : a0),
     // açık eğrinin alanı AutoCAD'deki gibi uçları birleştiren kirişle kapatılmış bölgedir: r²/2·(θ − sin θ)
     area: () => (full ? Math.PI * r * r : (r * r / 2) * (sweep - Math.sin(sweep))),
     closest(p, ext) {
-      const ap = Math.atan2(p[1] - c.y, p[0] - c.x);
+      const ap = Math.atan2(p[1] - c.y, s * p[0] - c.x); // sorgu noktası OCS'ye çevrilir
       if (full) { const t = norm(ap); return { t, pt: point(t) }; }
       const t = a0 + norm(ap - a0);
       if (t <= a1) return { t, pt: point(t) };
@@ -114,7 +127,7 @@ function segClosest(s, p, lo, hi) {
 }
 
 function polyCurve(e0) {
-  const e = wcs(e0);
+  const e = wcsPoly(e0);
   const V = (e.vertices || []).filter((v) => !(v.flag & 16)); // 2B çoklu çizgide spline kontrol köşeleri eğriye ait değildir
   const n = V.length;
   if (!n) return null;
@@ -136,10 +149,11 @@ function polyCurve(e0) {
     distAt(t) { if (!segs) return 0; const [i, f] = at(t); return cum[i] + f * S[i].len; },
     paramAt(s) {
       if (!segs) return 0;
-      for (let i = 0; i < segs; i++) {
-        if (s <= cum[i + 1] || i === segs - 1) { const len = S[i].len; return i + (len > 0 ? clamp((s - cum[i]) / len, 0, 1) : 0); }
-      }
-      return segs;
+      // s ≤ cum[i+1] koşulunu sağlayan ilk parça (ikili arama)
+      let lo = 0, hi = segs - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (s <= cum[m + 1]) hi = m; else lo = m + 1; }
+      const len = S[lo].len;
+      return lo + (len > 0 ? clamp((s - cum[lo]) / len, 0, 1) : 0);
     },
     closest(p, ext) {
       if (!segs) return { t: 0, pt: [V[0].x, V[0].y, z] };
@@ -153,8 +167,10 @@ function polyCurve(e0) {
     },
     // Green teoremi: köşe dizisinin alanı (açık eğride kapanış kirişi dahil) + her yaylı parçanın kiriş–yay arası alanı R²/2·(θ − sin θ)
     area() {
+      // köşeler ilk köşeye göre ötelenir: büyük (ör. UTM) koordinatlarda çarpımların sayısal sadeleşmesi önlenir
       let A = 0;
-      for (let i = 0; i < n; i++) { const P = V[i], Q = V[(i + 1) % n]; A += P.x * Q.y - Q.x * P.y; }
+      const ox = V[0].x, oy = V[0].y;
+      for (let i = 0; i < n; i++) { const P = V[i], Q = V[(i + 1) % n]; A += (P.x - ox) * (Q.y - oy) - (Q.x - ox) * (P.y - oy); }
       A /= 2;
       for (const s of S) if (!s.line) A += (s.R * s.R / 2) * (s.th - Math.sin(s.th));
       return Math.abs(A);
@@ -288,10 +304,10 @@ function splineCurve(e) {
   const planar = !zs || zs.every((v) => Math.abs(v - zs[0]) < 1e-12);
   const C = numeric({ kind: 'SPLINE', t0, t1, closed: (e.flag & 1) === 1 || geoClosed, planar, point, deriv }, nodes);
   C.area = () => {
+    // ½∮((x−x₀) dy − (y−y₀) dx), başlangıç noktasına göre: kapanış kirişinin (bitiş → başlangıç) katkısı bu durumda sıfırdır
     let A = 0;
-    const f = (t) => { const q = point(t), d = deriv(t); return q[0] * d[1] - q[1] * d[0]; };
+    const f = (t) => { const q = point(t), d = deriv(t); return (q[0] - ps[0]) * d[1] - (q[1] - ps[1]) * d[0]; };
     for (let i = 1; i < nodes.length; i++) A += gauss(f, nodes[i - 1], nodes[i]);
-    A += pe[0] * ps[1] - ps[0] * pe[1]; // kapanış kirişi (bitiş → başlangıç)
     return Math.abs(A / 2);
   };
   C.closest = (q, ext) => { const t = numClosest(C, q, t0, t1, false); return { t, pt: point(t) }; }; // SPLINE için uzatma yapılmaz
@@ -299,10 +315,31 @@ function splineCurve(e) {
 }
 
 const CURVE_CACHE = new WeakMap();
-/** Varlığın eğri tanımı (desteklenmeyen tür → null). Varlık nesnesi + içerik imzasıyla önbelleklenir. */
+// Hızlı geometri imzası: eğriyi belirleyen alanların IEEE-754 bitlerinden iki 32 bitlik FNV-1a benzeri karma.
+// (JSON.stringify 20 000 köşeli çoklu çizgide çağrı başına ~3 ms tutuyordu; bu imza ~0,05 ms.)
+const F64 = new Float64Array(1), U32 = new Uint32Array(F64.buffer);
+function geomSig(e) {
+  let h1 = 0x811c9dc5, h2 = 0x9747b28c;
+  const mix = (v) => {
+    F64[0] = typeof v === 'number' ? v : v == null ? NaN : Number(v);
+    h1 = Math.imul(h1 ^ U32[0], 16777619); h1 = Math.imul(h1 ^ U32[1], 16777619);
+    h2 = Math.imul(h2 ^ U32[1], 2246822519); h2 = Math.imul(h2 ^ U32[0], 3266489917);
+  };
+  const pt = (p) => { if (p) { mix(p.x); mix(p.y); mix(p.z); } else mix(null); };
+  for (const k of ['radius', 'startAngle', 'endAngle', 'axisRatio', 'flag', 'degree', 'elevation']) mix(e[k]);
+  for (const k of ['startPoint', 'endPoint', 'center', 'majorAxisEndPoint', 'extrusionDirection']) pt(e[k]);
+  const arr = (a, f) => { mix(a ? a.length : -1); if (a) for (let i = 0; i < a.length; i++) f(a[i]); };
+  arr(e.vertices, (v) => { mix(v.x); mix(v.y); mix(v.bulge); mix(v.flag); });
+  arr(e.controlPoints, (v) => { pt(v); mix(v.weight); });
+  arr(e.fitPoints, pt);
+  arr(e.knots, mix);
+  arr(e.weights, mix);
+  return `${e.type}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+}
+/** Varlığın eğri tanımı (desteklenmeyen tür → null). Varlık nesnesi + geometri imzasıyla önbelleklenir. */
 export function curveFor(e) {
   if (!e) return null;
-  const sig = JSON.stringify(e);
+  const sig = geomSig(e);
   const hit = CURVE_CACHE.get(e);
   if (hit && hit.sig === sig) return hit.c;
   let c = null;
@@ -341,6 +378,12 @@ export function paramAtPoint(C, p) {
 // ---------------------------------------------------------------- VARIANT / SAFEARRAY / VLA-OBJECT
 export const VT = { EMPTY: 0, NULL: 1, INTEGER: 2, LONG: 3, SINGLE: 4, DOUBLE: 5, CURRENCY: 6, DATE: 7, STRING: 8, OBJECT: 9, ERROR: 10, BOOLEAN: 11, VARIANT: 12, DATAOBJECT: 13, DECIMAL: 14, BYTE: 17, ARRAY: 8192 };
 const VLAX_TRUE = sym(':VLAX-TRUE'), VLAX_FALSE = sym(':VLAX-FALSE'), VLAX_NULL = sym(':VLAX-NULL');
+/** AutoCAD ActiveX sayılamaları: AcColor (ACI) ve AcLineWeight (1/100 mm; −1/−2/−3 özel değerler) */
+export const AC_CONST = {
+  acByBlock: 0, acRed: 1, acYellow: 2, acGreen: 3, acCyan: 4, acBlue: 5, acMagenta: 6, acWhite: 7, acByLayer: 256,
+  acLnWtByLayer: -1, acLnWtByBlock: -2, acLnWtByLwDefault: -3,
+  ...Object.fromEntries(LW_TABLE.map((w) => ['acLnWt' + String(w).padStart(3, '0'), w])),
+};
 
 export class VlaObject {
   constructor(id, iface) { this.id = id; this.iface = iface; }
@@ -400,12 +443,18 @@ export function makeVariant(v, type) {
   if (t & VT.ARRAY) { if (!(v instanceof SafeArray)) fail('dizi VARIANT için SAFEARRAY bekleniyordu'); return new Variant(t, v); }
   return new Variant(t, coerce(v, t));
 }
+/** Tarayıcı belleğini korumak için eleman sınırı (VoltCAD kabulü; AutoCAD'de belge edilmiş bir sınır değildir) */
+export const SAFEARRAY_MAX = 1e7;
 const elemInit = (type) => (type === VT.INTEGER || type === VT.LONG || type === VT.BYTE ? 0n : type === VT.STRING ? '' : type === VT.BOOLEAN ? VLAX_FALSE : [VT.SINGLE, VT.DOUBLE, VT.CURRENCY, VT.DATE, VT.DECIMAL].includes(type) ? 0 : null);
 export function makeSafeArray(type, dims) {
   if (!dims.length || dims.length > 2) fail('vlax-make-safearray: 1 ya da 2 boyut destekleniyor');
-  for (const [l, u] of dims) if (!(u >= l)) fail('vlax-make-safearray: üst sınır alt sınırdan küçük');
+  for (const [l, u] of dims) {
+    if (!Number.isInteger(l) || !Number.isInteger(u)) fail('vlax-make-safearray: sınırlar tam sayı olmalı');
+    if (!(u >= l)) fail('vlax-make-safearray: üst sınır alt sınırdan küçük');
+  }
   const sa = new SafeArray(type, dims, []);
   const cnt = dims.reduce((s, _, i) => s * sa.size(i), 1);
+  if (cnt > SAFEARRAY_MAX) fail(`vlax-make-safearray: dizi çok büyük (${cnt} eleman; sınır ${SAFEARRAY_MAX})`);
   sa.data = Array.from({ length: cnt }, () => elemInit(type));
   return sa;
 }
@@ -487,6 +536,7 @@ function colorGet(e) {
 const LINEAR = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
 const curveOf = (e) => curveFor(e) || fail(`eğri tanımı oluşturulamadı: ${e.type}`);
 const mirrorX = (e) => flipped(e) && (e.type === 'CIRCLE' || e.type === 'ARC'); // OCS z=−1: merkez x'i ters işaretli saklanır
+const hasDir = (e) => !!(e.direction && (e.direction.x || e.direction.y));
 
 /**
  * Özellik tablosu: types (null = tüm nesneler), get(e, ctx), set(e, değer, ctx) (yoksa salt okunur),
@@ -518,8 +568,9 @@ export const PROPS = {
   },
   Center: {
     types: ['CIRCLE', 'ARC', 'ELLIPSE'],
-    get: (e) => point3Variant([mirrorX(e) ? -e.center.x : e.center.x, e.center.y, e.center.z ?? 0]),
-    set: (e, v) => { const p = pointArg(v, 'Center'); if (mirrorX(e)) p.x = -p.x; e.center = p; },
+    // OCS z=−1 daire/yayda merkez OCS'de saklanır: WCS = (−x, y, −z)
+    get: (e) => { const s = mirrorX(e) ? -1 : 1; return point3Variant([s * e.center.x, e.center.y, s * (e.center.z ?? 0)]); },
+    set: (e, v) => { const p = pointArg(v, 'Center'); if (mirrorX(e)) { p.x = -p.x; p.z = -p.z; } e.center = p; },
   },
   Radius: { types: ['CIRCLE', 'ARC'], get: (e) => e.radius, set: (e, v) => { const r = numArg(v); if (!(r > 0)) fail('Radius: pozitif olmalı'); e.radius = r; } },
   Length: { types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D'], get: (e) => curveOf(e).length },
@@ -544,7 +595,12 @@ export const PROPS = {
       if (e.endPoint) e.endPoint = { x: e.endPoint.x + dx, y: e.endPoint.y + dy, z: (e.endPoint.z ?? 0) + dz };
     },
   },
-  Rotation: { types: ['TEXT', 'MTEXT', 'INSERT'], get: (e) => e.rotation || 0, set: (e, v) => { e.rotation = numArg(v); } },
+  // MTEXT'te yön, varsa x ekseni yön vektöründen (DXF 11) okunur (geometry.js çizimiyle aynı); yazarken ikisi birlikte güncellenir
+  Rotation: {
+    types: ['TEXT', 'MTEXT', 'INSERT'],
+    get: (e) => (e.type === 'MTEXT' && hasDir(e) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0),
+    set: (e, v) => { const r = numArg(v); e.rotation = r; if (e.type === 'MTEXT' && hasDir(e)) e.direction = { x: Math.cos(r), y: Math.sin(r), z: e.direction.z ?? 0 }; },
+  },
   Closed: {
     types: ['LWPOLYLINE', 'POLYLINE2D', 'SPLINE'], setTypes: ['LWPOLYLINE', 'POLYLINE2D'],
     get: (e) => (e.type === 'SPLINE' ? curveOf(e).closed : (e.flag & 1) === 1) ? VLAX_TRUE : VLAX_FALSE,
@@ -622,6 +678,7 @@ export function installVlisp(lisp, host) {
   d('VL-LOAD-COM', () => null);
   for (const [k, v] of Object.entries(VT)) lisp.globals.set(sym('VLAX-VB' + k), BigInt(v));
   for (const s of [VLAX_TRUE, VLAX_FALSE, VLAX_NULL]) lisp.globals.set(s, s); // kendini değerlendiren anahtar semboller
+  for (const [k, v] of Object.entries(AC_CONST)) lisp.globals.set(sym(k), BigInt(v)); // ActiveX tip kitaplığı sayılamaları (acRed, acLnWt025 …)
   const prevType = lisp.globals.get(sym('TYPE'));
   d('TYPE', (a, ip) => (a[0] instanceof VlaObject ? sym('VLA-OBJECT') : a[0] instanceof Variant ? sym('VARIANT') : a[0] instanceof SafeArray ? sym('SAFEARRAY') : prevType(a, ip)));
 
