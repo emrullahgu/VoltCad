@@ -89,7 +89,7 @@ export function styleOf(styles, name) {
 }
 
 /**
- * Yazı nesnesinin çizim özellikleri: {h, wf, obl, ff?, fi?}
+ * Yazı nesnesinin çizim özellikleri: {h, wf, obl, ff?, fi?, sn?}
  * mtext=false: TEXT/ATTRIB/ATTDEF (t = yazı gövdesi) — nesnenin 41/51 değerleri
  * mtext=true : MTEXT — stilin genişlik faktörü ve eğikliği
  */
@@ -101,6 +101,7 @@ export function textProps(t, styles, mtext = false) {
     : { h: t.textHeight > 0 ? t.textHeight : st?.fixedHeight || t.textHeight, wf: t.xScale > 0 ? t.xScale : 1, obl: Number(t.obliqueAngle) || 0 };
   if (font && font.family !== DEFAULT_FONT) out.ff = font.family;
   if (font?.italic) out.fi = true;
+  if (st) out.sn = st.name; // stil adı: patlatma (EXPLODE) / DXF parçalama sonrası TEXT'e taşınır
   return out;
 }
 

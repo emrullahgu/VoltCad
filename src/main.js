@@ -1891,6 +1891,14 @@ function renderProps() {
     const g2 = h('div', { class: 'prop-grid' });
     const a2 = (l, el) => g2.append(h('label', {}, l), el);
     const set = (label, fn) => doc.modifyIds(label, ids, fn);
+    // yazı stili seçimi (STYLE tablosu; şekil dosyası stilleri yazıya verilmez)
+    const styleSel = (cur) => {
+      const names = new Map([['STANDARD', 'Standard']]);
+      for (const st of doc.textStyles?.values() || []) if (!st.shape) names.set(st.name.toUpperCase(), st.name);
+      if (cur && !names.has(cur.toUpperCase())) names.set(cur.toUpperCase(), cur);
+      return h('select', { onchange: (ev) => set('Yazı stili', (x) => { x.styleName = ev.target.value; }) },
+        ...[...names].map(([k, n]) => h('option', { value: n, selected: k === String(cur || 'Standard').toUpperCase() }, n)));
+    };
     switch (e.type) {
       case 'LINE': {
         const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y;
@@ -1929,6 +1937,9 @@ function renderProps() {
         a2('Metin', h('input', { value: e.text, onchange: (ev) => set('Yazı', (x) => { x.text = ev.target.value; }) }));
         a2('Yükseklik', numIn(e.textHeight, (v) => v > 0 && set('Yükseklik', (x) => { x.textHeight = v; })));
         a2('Açı (°)', numIn((e.rotation || 0) * R2D, (v) => set('Açı', (x) => { x.rotation = v / R2D; })));
+        a2('Stil', styleSel(e.styleName));
+        a2('Genişlik faktörü', numIn(e.xScale || 1, (v) => v > 0 && set('Genişlik faktörü', (x) => { x.xScale = v; })));
+        a2('Eğiklik (°)', numIn((e.obliqueAngle || 0) * R2D, (v) => Math.abs(v) <= 85 && set('Eğiklik', (x) => { x.obliqueAngle = v / R2D; })));
         a2('Konum', ro(`${fmt(e.startPoint.x)}, ${fmt(e.startPoint.y)}`));
         break;
       }
@@ -1938,6 +1949,7 @@ function renderProps() {
         a2('Metin', ta);
         a2('Yükseklik', numIn(e.textHeight, (v) => v > 0 && set('Yükseklik', (x) => { x.textHeight = v; })));
         a2('Genişlik', numIn(e.rectWidth || 0, (v) => set('Genişlik', (x) => { x.rectWidth = v; })));
+        a2('Stil', styleSel(e.styleName));
         break;
       }
       case 'INSERT': {

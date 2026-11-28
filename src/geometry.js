@@ -256,7 +256,7 @@ export function tess(e, ctx, out) {
     });
     if (rr.length) out.push({ t: 'fill', rings: rr, layer, color, ...extra });
   };
-  // st: yazı stili özellikleri (textltype.js textProps) — eğiklik (obl, rad), yazı tipi ailesi (ff), italik (fi)
+  // st: yazı stili özellikleri (textltype.js textProps) — eğiklik (obl, rad), yazı tipi ailesi (ff), italik (fi), stil adı (sn)
   const text = (x, y, h, rot, str, ha, va, mm = m, wf = 1, st = null) => {
     if (!str || !(h > 0)) return;
     const p = apply(mm, x, y);
@@ -268,6 +268,7 @@ export function tess(e, ctx, out) {
     if (st?.obl) q.obl = st.obl;
     if (st?.ff) q.ff = st.ff;
     if (st?.fi) q.fi = true;
+    if (st?.sn) q.sn = st.sn;
     out.push(q);
   };
 

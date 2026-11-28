@@ -408,7 +408,7 @@ export function primsToEntities(prims, base) {
       }
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0, va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, ...(p.obl ? { obliqueAngle: p.obl } : {}), halign: ha, valign: va });
+      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, ...(p.obl ? { obliqueAngle: p.obl } : {}), ...(p.sn ? { styleName: p.sn } : {}), halign: ha, valign: va });
     }
   }
   return out;
@@ -435,7 +435,7 @@ export function explodeEntity(doc, e) {
         if (be.type === 'ATTDEF') continue;
         let parts;
         if (uniform) { const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x]; }
-        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1 }, prims); parts = primsToEntities(prims); }
+        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); parts = primsToEntities(prims); }
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
           if (x.colorIndex === 0) x.colorIndex = e.colorIndex ?? 256;
@@ -446,13 +446,13 @@ export function explodeEntity(doc, e) {
     for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
-      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, halign: t.halign || 0, valign: t.valign || 0 });
+      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
     }
     return out;
   }
   if (['DIMENSION', 'MTEXT', 'HATCH', 'MULTILEADER', 'MLEADER', 'LEADER', 'ACAD_TABLE', 'SPLINE', 'ELLIPSE', 'MLINE', 'ARC_DIMENSION'].includes(e.type)) {
     const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); // MTEXT genişlik/eğiklik stilden
     return primsToEntities(prims);
   }
   return null;
