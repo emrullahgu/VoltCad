@@ -1,6 +1,7 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { insertCount } from './count.js';
 
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
@@ -41,7 +42,7 @@ export function projectBoq(list, doc = null, src = null) {
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
       if (!e || e.type !== 'INSERT' || e.name.startsWith('*')) continue;
-      const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
+      const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(e.name) || e.name;
       add(sym, name, n);
