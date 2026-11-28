@@ -314,7 +314,10 @@ export function tess(e, ctx, out) {
     case 'SOLID': case 'TRACE': case '3DFACE': {
       const c = [e.corner1, e.corner2, e.corner4 || e.corner3, e.corner3].filter(Boolean);
       const pts = c.flatMap((p) => [p.x, p.y]);
-      if (e.type === '3DFACE') pl(pts.length >= 6 ? [c[0].x, c[0].y, c[1].x, c[1].y, e.corner3.x, e.corner3.y, (e.corner4 || e.corner3).x, (e.corner4 || e.corner3).y] : pts, true);
+      if (e.type === '3DFACE' && (e.flag & 15)) { // görünmez kenarlar (DXF 70: 1,2,4,8) çizilmez
+        const q = [e.corner1, e.corner2, e.corner3, e.corner4 || e.corner3];
+        for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4]; if (!(e.flag & (1 << k)) && a && b && (a.x !== b.x || a.y !== b.y)) pl([a.x, a.y, b.x, b.y]); }
+      } else if (e.type === '3DFACE') pl(pts.length >= 6 ? [c[0].x, c[0].y, c[1].x, c[1].y, e.corner3.x, e.corner3.y, (e.corner4 || e.corner3).x, (e.corner4 || e.corner3).y] : pts, true);
       else fill([pts], mo);
       break;
     }

@@ -174,6 +174,7 @@ export function writeDxf2004(doc) {
     if (lw !== -1) out.i(370, lw);
     if (e.lineTypeScale && e.lineTypeScale !== 1) out.f(48, e.lineTypeScale);
     if (sub) out.raw(100, sub);
+    if (e.thickness && sub && (type === 'LINE' || type === 'CIRCLE' || type === 'ARC')) out.f(39, e.thickness); // kalınlık: AcDbLine/AcDbCircle ilk grubu
     return h;
   };
   const extr = (e) => { const z = e.extrusionDirection; if (z && z.z < -0.5) { out.f(210, 0); out.f(220, 0); out.f(230, -1); } };
@@ -311,6 +312,7 @@ export function writeDxf2004(doc) {
         out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
         if (e.constantWidth) out.f(43, e.constantWidth);
         if (e.elevation) out.f(38, e.elevation);
+        if (e.thickness) out.f(39, e.thickness);
         for (const q of v) { out.f(10, q.x); out.f(20, q.y); if (q.bulge) out.f(42, q.bulge); }
         extr(e);
         return;
@@ -350,6 +352,7 @@ export function writeDxf2004(doc) {
         common('3DFACE', e, owner, 'AcDbFace');
         const c4 = e.corner4 || e.corner3;
         [e.corner1, e.corner2, e.corner3, c4].forEach((p, k) => out.pt(10 + k, p));
+        if (e.flag & 15) out.i(70, e.flag & 15); // görünmez kenar bayrakları
         return;
       }
       case 'TEXT': common('TEXT', e, owner, 'AcDbText'); textBody(e); extr(e); out.raw(100, 'AcDbText'); if (e.valign) out.i(73, e.valign); return;

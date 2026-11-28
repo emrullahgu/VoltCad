@@ -1,31 +1,40 @@
 // 3B görüntüleyici (three.js): 3DFACE, 3B çizgi/polyline, kalınlık (thickness) ile yükseltilmiş 2B nesneler, yükseklik (elevation)
+// Görsel stiller (tel kafes / gölgeli / gölgeli+kenar / gizli çizgi yaklaşımı), dik/perspektif izdüşüm, Z kesit düzlemi, 3B ölçüm.
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I } from './geometry.js';
 import { displayColor } from './colors.js';
+import { getElevation, uniqueVertices, VISUAL_STYLES } from './model3d.js';
+import { attachViewerTools } from './view3d-tools.js';
 
 const TAU = Math.PI * 2;
 const arcPts = (cx, cy, r, a0, a1) => { let sw = a1 - a0; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
+const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && Math.abs(p[2] - q[2]) < 1e-9;
 
-/** Model nesnelerinden 3B çizgi ve yüz verisi toplar */
+/**
+ * Model nesnelerinden 3B çizgi ve yüz verisi toplar.
+ * lines: bağımsız tel geometrisi (2B/3B eğriler), edges: yüz / kalınlık kenarları (görsel stile göre gösterilir),
+ * faces: üçgenler. Her biri renk → [x,y,z,...] eşlemi.
+ */
 export function collect3D(doc, colorOf) {
   const lines = new Map(); // renk -> [x,y,z,...] (segment çiftleri)
+  const edges = new Map(); // renk -> [x,y,z,...] (yüz/kalınlık kenarları)
   const faces = new Map(); // renk -> [x,y,z,...] (üçgenler)
   const stats = { faces: 0, segs: 0, solids: 0 };
-  const L = (col) => { let a = lines.get(col); if (!a) lines.set(col, (a = [])); return a; };
-  const F = (col) => { let a = faces.get(col); if (!a) faces.set(col, (a = [])); return a; };
-  const seg = (col, p, q) => { L(col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
-  const tri = (col, a, b, c) => { F(col).push(...a, ...b, ...c); stats.faces++; };
-  const quad = (col, a, b, c, d) => { tri(col, a, b, c); tri(col, a, c, d); };
-  const polyline = (col, pts, closed) => { for (let i = 0; i + 1 < pts.length; i++) seg(col, pts[i], pts[i + 1]); if (closed && pts.length > 2) seg(col, pts[pts.length - 1], pts[0]); };
+  const get = (m, col) => { let a = m.get(col); if (!a) m.set(col, (a = [])); return a; };
+  const seg = (col, p, q) => { get(lines, col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
+  const edge = (col, p, q) => { get(edges, col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
+  const tri = (col, a, b, c) => { get(faces, col).push(...a, ...b, ...c); stats.faces++; };
+  const quad = (col, a, b, c, d) => { tri(col, a, b, c); if (!same(c, d)) tri(col, a, c, d); };
+  const polyline = (col, pts, closed, fn = seg) => { for (let i = 0; i + 1 < pts.length; i++) fn(col, pts[i], pts[i + 1]); if (closed && pts.length > 2) fn(col, pts[pts.length - 1], pts[0]); };
   const extrude = (col, pts2, z, h, closed) => {
     if (closed && pts2.length > 2) { const a = pts2[0], b = pts2[pts2.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9) pts2 = pts2.slice(0, -1); }
     const lo = pts2.map(([x, y]) => [x, y, z]), hi = pts2.map(([x, y]) => [x, y, z + h]);
-    polyline(col, lo, closed); polyline(col, hi, closed);
+    polyline(col, lo, closed, edge); polyline(col, hi, closed, edge);
     const n = pts2.length, m = closed ? n : n - 1;
     for (let i = 0; i < m; i++) { const j = (i + 1) % n; quad(col, lo[i], lo[j], hi[j], hi[i]); }
-    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 16))) seg(col, lo[i], hi[i]);
+    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 16))) edge(col, lo[i], hi[i]);
   };
 
   const visit = (e, m, zOff, layer, color, depth) => {
@@ -61,7 +70,9 @@ export function collect3D(doc, colorOf) {
       case '3DFACE': {
         const c = [e.corner1, e.corner2, e.corner3, e.corner4 || e.corner3].map((p) => [...P2(p.x, p.y), (p.z || 0) + zOff]);
         quad(col, c[0], c[1], c[2], c[3]);
-        polyline(col, c, true);
+        // görünmez kenar bayrakları (DXF 70): 1,2,4,8 → 1.–4. kenar
+        const fl = e.flag | 0;
+        for (let k = 0; k < 4; k++) if (!(fl & (1 << k)) && !same(c[k], c[(k + 1) % 4])) edge(col, c[k], c[(k + 1) % 4]);
         return;
       }
       case 'SOLID': case 'TRACE': {
@@ -69,6 +80,7 @@ export function collect3D(doc, colorOf) {
         const c = [e.corner1, e.corner2, e.corner4 || e.corner3, e.corner3].map((p) => P2(p.x, p.y));
         if (th) { extrude(col, c, z, th, true); quad(col, ...c.map((p) => [...p, z + th])); }
         quad(col, ...c.map((p) => [...p, z]));
+        polyline(col, c.map((p) => [...p, z]), true, edge);
         return;
       }
       case 'INSERT': {
@@ -87,13 +99,13 @@ export function collect3D(doc, colorOf) {
       default: {
         // diğer 2B nesneler (yazı, tarama, ölçü...): tesselasyonla, yükseklikte düz
         const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth }, prims);
-        const z = (e.elevation || e.insertionPoint?.z || e.startPoint?.z || 0) + zOff;
+        const z = (getElevation(e) ?? (e.elevation || e.insertionPoint?.z || e.startPoint?.z || 0)) + zOff;
         for (const p of prims) if (p.t === 'pl' && !p.infinite) { const pts = []; for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1], z]); polyline(colorOf(p), pts, p.closed); }
       }
     }
   };
   for (const id of doc.order) { const it = doc.items.get(id); if (it) visit(it.e, I, 0, null, null, 0); }
-  return { lines, faces, stats };
+  return { lines, edges, faces, stats };
 }
 function scaleZ(e, k) {
   const c = structuredClone(e);
@@ -104,6 +116,10 @@ function scaleZ(e, k) {
   return c;
 }
 
+export { VISUAL_STYLES };
+const FOV = 45;
+const EDGE_DARK = 0x101418;
+
 export class Viewer3D {
   constructor(container, renderer2d) {
     this.r2 = renderer2d;
@@ -113,56 +129,157 @@ export class Viewer3D {
     container.append(this.canvas);
     this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true });
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 1e7);
-    this.camera.up.set(0, 0, 1);
+    this.persp = new THREE.PerspectiveCamera(FOV, 1, 1, 1e7);
+    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1e7);
+    this.persp.up.set(0, 0, 1); this.ortho.up.set(0, 0, 1);
+    this.camera = this.persp;
+    this.orthoH = 100; // dik izdüşümde zoom=1 iken görünen yükseklik
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.addEventListener('change', () => this.render());
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.55));
     const d = new THREE.DirectionalLight(0xffffff, 0.9); d.position.set(1, -1.4, 2); this.scene.add(d);
+    const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-1.2, 1, -0.6); this.scene.add(d2);
     this.group = new THREE.Group(); this.scene.add(this.group);
+    this.style = 'shadedEdges';
+    this.clip = { on: false, z: 0 };
+    this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0); // z ≤ kesit korunur
+    this.section = new THREE.Group(); this.section.visible = false; this.scene.add(this.section);
+    this.meshes = []; this.edgeLines = []; this._verts = null; this._vsrc = null;
+    this.tools = attachViewerTools(this);
+    Viewer3D.active = this; // eklenti komutları (VSCURRENT) için
+    if (typeof window !== 'undefined' && window.voltcad) window.voltcad.view3d = this; // test/betik erişimi
     new ResizeObserver(() => this.resize()).observe(container);
+  }
+  get isOrtho() { return this.camera === this.ortho; }
+  /** Yakalanabilir benzersiz köşeler [x,y,z,...] (3B ölçüm) */
+  get verts() {
+    if (!this._verts) this._verts = this._vsrc ? uniqueVertices(this._vsrc.arrays, this._vsrc.tol) : new Float64Array(0);
+    return this._verts;
   }
   resize() {
     const r = this.container.getBoundingClientRect();
     this.gl.setPixelRatio(window.devicePixelRatio || 1);
     this.gl.setSize(r.width, r.height, false);
     this.canvas.style.width = r.width + 'px'; this.canvas.style.height = r.height + 'px';
-    this.camera.aspect = r.width / Math.max(1, r.height); this.camera.updateProjectionMatrix();
+    this.persp.aspect = r.width / Math.max(1, r.height); this.persp.updateProjectionMatrix();
+    this._fitOrtho();
     this.render();
   }
+  _fitOrtho() {
+    const a = this.persp.aspect || 1, h = this.orthoH / 2;
+    Object.assign(this.ortho, { left: -h * a, right: h * a, top: h, bottom: -h });
+    this.ortho.updateProjectionMatrix();
+  }
   build(doc) {
+    this.doc = doc;
+    // önceki modelin GPU kaynaklarını bırak
+    for (const o of this.group.children) { o.geometry?.dispose(); for (const m of new Set([o.material, o.userData?.lam, o.userData?.hid])) m?.dispose?.(); }
     this.group.clear();
     const dark = this.r2.darkBg;
-    this.scene.background = new THREE.Color(dark ? 0x1b1f24 : 0xf4f6f8);
+    this.bg = new THREE.Color(dark ? 0x1b1f24 : 0xf4f6f8);
+    this.scene.background = this.bg;
     const colorOf = (p) => {
       const hex = p.color || doc.layers.get(p.layer)?.color || '#ffffff';
       return displayColor(hex, dark);
     };
     const data = collect3D(doc, colorOf);
-    for (const [col, arr] of data.lines) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-      this.group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })));
-    }
+    const seg = (arr, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })); l.userData.col = col; this.group.add(l); return l; };
+    for (const [col, arr] of data.lines) seg(arr, col);
+    this.edgeLines = [...data.edges].map(([col, arr]) => seg(arr, col));
+    this.meshes = [];
+    const off = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: THREE.DoubleSide };
     for (const [col, arr] of data.faces) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
-      this.group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+      const mesh = new THREE.Mesh(g);
+      mesh.userData = { col, lam: new THREE.MeshLambertMaterial({ color: col, ...off }), hid: new THREE.MeshBasicMaterial({ color: this.bg, ...off }) };
+      this.group.add(mesh); this.meshes.push(mesh);
     }
     this.box = new THREE.Box3().setFromObject(this.group);
+    const size = this.box.isEmpty() ? 100 : this.box.getSize(new THREE.Vector3()).length() || 100;
+    // ölçüm köşeleri ilk ihtiyaçta hesaplanır (büyük çizimlerde 3B açılışını yavaşlatmasın)
+    this._vsrc = { arrays: [...data.lines.values(), ...data.edges.values(), ...data.faces.values()], tol: size * 1e-9 };
+    this._verts = null;
     this.stats = data.stats;
+    this._buildSection();
+    this.setStyle(this.style, false);
+    this.setClip(this.clip.on, this.clip.z, false);
+    this.tools?.onBuild();
     this.view('iso');
     return data.stats;
+  }
+  /** Görsel stil: wire | shaded | shadedEdges | hidden */
+  setStyle(style, redraw = true) {
+    if (!VISUAL_STYLES[style]) return false;
+    this.style = style;
+    for (const m of this.meshes) { m.visible = style !== 'wire'; m.material = style === 'hidden' ? m.userData.hid : m.userData.lam; }
+    for (const l of this.edgeLines) {
+      l.visible = style !== 'shaded';
+      // gölgeli+kenar: kenarlar koyu (gölgeli yüz üzerinde okunur); diğer stillerde nesne rengi
+      l.material.color.set(style === 'shadedEdges' ? EDGE_DARK : l.userData.col);
+    }
+    this.tools?.sync();
+    if (redraw) this.render();
+    return true;
+  }
+  /** Dik (orthographic) / perspektif izdüşüm; görünen boyut korunur */
+  setProjection(ortho, redraw = true) {
+    if (!!ortho === this.isOrtho) return;
+    const t = this.controls.target, cur = this.camera;
+    const dir = cur.position.clone().sub(t); const dist = dir.length() || 1; dir.normalize();
+    const k = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const size = this.box && !this.box.isEmpty() ? this.box.getSize(new THREE.Vector3()).length() : 100;
+    if (ortho) {
+      this.orthoH = dist * k; this.ortho.zoom = 1;
+      // dik izdüşümde uzaklık görüntüyü değiştirmez: kamerayı modelin dışına çek (yakın kırpma olmasın)
+      this.ortho.position.copy(t).addScaledVector(dir, Math.max(dist, size * 1.5));
+      this.ortho.near = Math.max(size, 1) / 1000; this.ortho.far = Math.max(dist, size * 1.5) + size * 100;
+      this.camera = this.ortho; this._fitOrtho();
+    } else {
+      const d = this.orthoH / Math.max(1e-9, this.ortho.zoom) / k;
+      this.persp.position.copy(t).addScaledVector(dir, d);
+      this.camera = this.persp; this.persp.updateProjectionMatrix();
+    }
+    this.camera.up.set(0, 0, 1);
+    this.controls.object = this.camera;
+    this.controls.update();
+    this.tools?.sync();
+    if (redraw) this.render();
+  }
+  /** Z kesit düzlemi: on ise z > kesit kısmı gizlenir */
+  setClip(on, z = this.clip.z, redraw = true) {
+    this.clip = { on: !!on, z: +z };
+    this.clipPlane.constant = this.clip.z;
+    this.gl.clippingPlanes = this.clip.on ? [this.clipPlane] : [];
+    const eps = (this.box && !this.box.isEmpty() ? this.box.getSize(new THREE.Vector3()).length() : 100) * 1e-6;
+    this.section.visible = this.clip.on;
+    this.section.position.z = this.clip.z - eps;
+    this.tools?.sync();
+    if (redraw) this.render();
+  }
+  _buildSection() {
+    this.section.clear();
+    const b = this.box && !this.box.isEmpty() ? this.box : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
+    const s = b.getSize(new THREE.Vector3()), m = Math.max(s.x, s.y) * 0.06 || 5;
+    const x0 = b.min.x - m, y0 = b.min.y - m, x1 = b.max.x + m, y1 = b.max.y + m;
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y0, 0), new THREE.Vector3(x1, y1, 0), new THREE.Vector3(x0, y1, 0)]);
+    this.section.add(new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0x2f7cf6 })));
+    const pg = new THREE.PlaneGeometry(x1 - x0, y1 - y0); pg.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    this.section.add(new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x2f7cf6, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide })));
   }
   view(kind) {
     const b = this.box && !this.box.isEmpty() ? this.box : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
     const c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3()).length() || 100;
     const dir = { iso: [-1, -1, 0.9], top: [0, -0.0001, 1], front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], isoNE: [1, 1, 0.9], isoSE: [1, -1, 0.9], isoNW: [-1, 1, 0.9] }[kind] || [-1, -1, 0.9];
     const v = new THREE.Vector3(...dir).normalize();
-    this.camera.near = size / 1000; this.camera.far = size * 100; this.camera.updateProjectionMatrix();
+    this.persp.near = size / 1000; this.persp.far = size * 100; this.persp.updateProjectionMatrix();
+    this.ortho.near = size / 1000; this.ortho.far = size * 100; this.ortho.zoom = 1;
+    this.orthoH = size * 1.1 * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    this._fitOrtho();
     this.camera.position.copy(c.clone().add(v.multiplyScalar(size * 1.1)));
     this.controls.target.copy(c);
     this.controls.update();
     this.render();
   }
-  render() { this.gl.render(this.scene, this.camera); }
-  dispose() { this.gl.dispose(); this.canvas.remove(); }
+  render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); }
+  dispose() { this.tools?.dispose(); this.gl.dispose(); this.canvas.remove(); }
 }

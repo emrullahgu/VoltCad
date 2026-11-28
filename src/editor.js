@@ -701,7 +701,7 @@ export class Editor {
         base: () => base,
         onPoint: kind === 'point' ? (p) => done([p[0], p[1], 0]) : null,
         onValue: (s) => {
-          if (kind === 'point') { const p = this.parsePoint(s); if (p) { done([p[0], p[1], 0]); return true; } if (allowText) { done(s); return true; } return false; }
+          if (kind === 'point') { const p = this.parsePoint(s); if (p) { done([p[0], p[1], p[2] || 0]); return true; } if (allowText) { done(s); return true; } return false; }
           done(s); return true;
         },
         finish: () => done(kind === 'string' ? '' : null),
@@ -783,6 +783,9 @@ export class Editor {
     }
     if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1]]; }
     if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return A([+m[1], +m[2]]);
+    // 3B nokta: x,y,z ve @dx,dy,dz (Z, UCS dönüşümünden etkilenmez); dönüş [x, y, z]
+    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], (b[2] || 0) + +m[3]]; }
+    if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) return [...A([+m[1], +m[2]]), +m[3]];
     if ((m = ss.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], a = (+m[2] * Math.PI) / 180; return A([d * Math.cos(a), d * Math.sin(a)]); }
     if ((m = s.match(/^([\d.]+)$/)) && base) {
       // doğrudan mesafe girişi: imleç yönünde
