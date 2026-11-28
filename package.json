@@ -34,7 +34,8 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/**/*"
     ],
     "fileAssociations": [
       {
@@ -76,17 +77,27 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "VoltCAD-Viewer-${version}-${arch}-${target}.${ext}"
+      "artifactName": "VoltCAD-Viewer-${version}-${arch}-win.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "language": "1055"
+      "language": "1055",
+      "artifactName": "VoltCAD-Viewer-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "VoltCAD-Viewer-Portable-${version}-${arch}.${ext}"
     }
   }
 }
