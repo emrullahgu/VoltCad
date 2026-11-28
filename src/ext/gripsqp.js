@@ -5,7 +5,7 @@ import { registry, registerCommand, registerAction, registerMenuItem, registerDx
 import { previewEntity } from '../editor.js';
 import { isEditablePoly, isArcSeg, insertVertex, removeVertex, segmentToArc, segmentToLine, stretchVertex, stretchSegment } from '../gripedit.js';
 import { qpModel } from '../qprops.js';
-import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPick, nextGroupName, liveIds, groupDxfObserver, groupDxfFinalizer, applyLoadedGroups } from '../groups.js';
+import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPicks, nextGroupName, liveIds, groupDxfObserver, groupDxfFinalizer, applyLoadedGroups } from '../groups.js';
 import { ACI } from '../colors.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
@@ -14,7 +14,7 @@ registry.dxfWriters.unshift(groupDxfObserver);
 registerDxfFinalizer(groupDxfFinalizer);
 registerLoadHook((db, doc) => applyLoadedGroups(doc, db?.groups));
 
-registerCommand(['GROUP', 'GRUP', 'GRUPLA'], 'group');
+registerCommand(['GROUP', 'G', 'GRUP', 'GRUPLA'], 'group'); // G: AutoCAD kısa adı (main.js otomatik tamamlaması tam eşleşen eklenti komutunu korur)
 registerAction('group', (ed, app) => groupCmd(ed, app), { needsSel: true });
 registerCommand(['UNGROUP', 'UG', 'GRUPCOZ'], 'ungroup');
 registerAction('ungroup', (ed, app) => ungroupCmd(ed, app));
@@ -61,10 +61,10 @@ function init() {
   loadPrefs();
   injectStyle();
   const ed = H.editor;
-  ed.pickExpand = (id) => (state.pick ? expandPick(ed.doc, id) : null);
+  ed.pickExpand = (ids) => (state.pick ? expandPicks(ed.doc, ids) : null);
   gripMenuInit(H);
   qpInit(H);
-  // durum çubuğu düğmeleri (main.js toggles nesnesine dokunmadan; data-toggle değil data-xtoggle)
+  // üst çubuk açma/kapama düğmeleri (main.js toggles nesnesine dokunmadan; data-toggle değil data-xtoggle)
   const grp = document.getElementById('toggleGroup');
   if (grp) {
     const mk = (key, label, title, run) => {
@@ -119,6 +119,7 @@ function injectStyle() {
 .vc-grp-list { display: grid; grid-template-columns: minmax(110px, 1.2fr) minmax(0, 1fr) auto auto auto; gap: 6px 8px; align-items: center; max-height: 50vh; overflow: auto; margin: 8px 0; }
 .vc-grp-list .hd { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
 .vc-grp-list input[type=checkbox] { width: auto; }
+#canvasWrap > .toast { z-index: 27; } /* ileti (tıklanamaz) Hızlı Özellikler panelinin ve tutamaç menüsünün üstünde kalır */
 @media (max-width: 600px) { .vc-qp { width: 240px; } .vc-grp-list { grid-template-columns: 1fr auto auto; } .vc-grp-list .opt { display: none; } }
 `;
   document.head.append(Object.assign(document.createElement('style'), { id: 'vc-gripsqp-css', textContent: css }));
@@ -359,7 +360,8 @@ function qpRender(H, ids, model) {
   };
   const grid = h('div', { class: 'vc-qp-grid' });
   for (const f of model.fields) grid.append(h('label', { title: f.label }, labelTxt(H, f)), ctl(f));
-  const groups = state.pick ? [...groupsOf(doc).values()].filter((g) => g.selectable && g.ids.some((id) => ids.includes(id))) : [];
+  const idSet = new Set(ids);
+  const groups = state.pick ? [...groupsOf(doc).values()].filter((g) => g.selectable && g.ids.some((id) => idSet.has(id))) : [];
   if (groups.length) grid.append(h('label', {}, 'Grup'), h('div', { class: 'ro' }, groups.map((g) => g.name).join(', ')));
   const head = h('div', { class: 'vc-qp-head', title: 'Sürükleyerek taşıyın' },
     h('span', { class: 'vc-qp-title', title: model.title }, model.title),
@@ -411,8 +413,8 @@ function groupCmd(ed, app) {
     f.append(h('h2', {}, 'Grup oluştur (GROUP)'),
       h('p', { class: 'muted' }, `${ids.length} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004'te (ACAD_GROUP) saklanır.`),
       h('label', {}, 'Grup adı', name), h('label', {}, 'Açıklama', desc),
-      h('label', { class: 'row' }, unnamed, 'Adsız grup (*A1, *A2…)'),
-      h('label', { class: 'row' }, selectable, 'Seçilebilir — üyeye tıklayınca tüm grup seçilir'),
+      h('label', { class: 'chk' }, unnamed, 'Adsız grup (*A1, *A2…)'),
+      h('label', { class: 'chk' }, selectable, 'Seçilebilir — üyeye tıklayınca tüm grup seçilir'),
       err,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'submit' }, 'Oluştur')));
   }).then((g) => {

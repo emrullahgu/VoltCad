@@ -354,7 +354,7 @@ $('#cmdInput').addEventListener('keydown', (e) => {
     histIdx = Math.max(-1, Math.min(cmdHistory.length - 1, histIdx + (e.key === 'ArrowUp' ? 1 : -1)));
     $('#cmdInput').value = histIdx >= 0 ? cmdHistory[histIdx] : '';
   }
-  if (e.key === 'Enter') { if (acOpen && $('#cmdInput').value.trim().toUpperCase() !== acItems[acSel].alias && !COMMANDS[$('#cmdInput').value.trim().toUpperCase()]) $('#cmdInput').value = acItems[acSel].alias; acBox.classList.add('hidden'); pushHistory($('#cmdInput').value); }
+  if (e.key === 'Enter') { const typed = $('#cmdInput').value.trim().toUpperCase(); if (acOpen && typed !== acItems[acSel].alias && !COMMANDS[typed] && !EXT.commands[typed]) $('#cmdInput').value = acItems[acSel].alias; acBox.classList.add('hidden'); pushHistory($('#cmdInput').value); }
 });
 
 // ---------- Klavye ----------
