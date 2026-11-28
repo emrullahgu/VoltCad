@@ -558,7 +558,8 @@ export class Editor {
     }
     this.lastCommand = name;
     switch (name) {
-      case 'undo': { const l = this.doc.undo(); app.message(l ? `Geri alındı: ${l}` : 'Geri alınacak işlem yok'); this.sel.clear(); this.selectionChanged(); return; }
+      case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
+        const l = this.doc.undo(); app.message(l ? `Geri alındı: ${l}` : 'Geri alınacak işlem yok'); this.sel.clear(); this.selectionChanged(); return; }
       case 'redo': { const l = this.doc.redo(); app.message(l ? `Yinelendi: ${l}` : 'Yinelenecek işlem yok'); return; }
       case 'zoomext': this.r.zoomExtents(); return;
       case 'erase': {

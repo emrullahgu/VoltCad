@@ -226,7 +226,7 @@ if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', 'Araçlar', 'Ek araçlar'), 'Araçlar ▾');
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: it.kbd, run: () => { it.run(); canvas.focus(); } }))));
 }
-const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('undo'));
+const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('U'));
 const btnRedo = tbtn('redo', '', 'Yinele (Ctrl+Y)', () => editor.run('redo'));
 $('#editGroup').append(btnUndo, btnRedo);
 
@@ -367,7 +367,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
-  if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'undo'); return; }
+  if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); editor.run('redo'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }

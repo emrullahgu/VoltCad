@@ -1,0 +1,73 @@
+# Geri alma: bellek bütçesi (UNDOMEM) ve UNDO seçenekleri
+
+**Dosyalar:** `src/undomem.js` (saf mantık: bellek kestirimi, bütçe, BEgin/End, Mark/Back, Control, seçenek ayrıştırma), `src/ext/undo.js` (UNDO / UNDOMEM istemleri, LISP `getvar`/`setvar`), `tests/undomem.test.js`. Çekirdekte küçük kancalar: `document.js` `commit()` (200 adım sınırı yerine `trimUndo`), `cmdengine.js` (LISP/betik `UNDO` seçenekleri), `editor.js` (yazılan `UNDO` seçenekli isteme gider), `main.js` (Ctrl+Z ve araç çubuğu düğmesi tek adımlık `U` çalıştırır).
+
+## Ne değişti
+- **200 adım sınırı kalktı.** Geri alma geçmişi artık adım sayısıyla değil, **bellek bütçesiyle** sınırlıdır (varsayılan **256 MB**). Bütçe aşılmadıkça hiçbir adım atılmaz; 650 adımlık bir oturum baştan sona geri alınır ve yinelenir (test edildi).
+- Bütçe aşıldığında yalnız **en eski** adımlar atılır. **En yeni adım her zaman tutulur** — tek başına bütçeden büyük olsa bile (ör. 300 bin nesnelik bir SİL).
+- Geri al / yinele anlamı değişmedi: aynı adım nesneleri, aynı sıra; yeni bir işlem yinele yığınını boşaltır.
+- `UNDO` komutu AutoCAD'deki gibi seçenek sorar; `U`, **Ctrl+Z** ve araç çubuğundaki düğme tek adım geri alır (eskisi gibi).
+
+## Komutlar
+| Komut | İş |
+|---|---|
+| `U`, **Ctrl+Z** | Son işlemi geri alır |
+| `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler |
+| `UNDO`, `GERIAL` | Seçenekli geri alma (aşağıda) |
+| `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (Araçlar menüsünde de var) |
+
+### UNDO seçenekleri
+İstem: `UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>:` — istemin sonunda adım sayısı, kestirilen bellek / bütçe ve (varsa) açık grup gösterilir.
+
+| Girdi | AutoCAD | İş |
+|---|---|---|
+| sayı (Enter = 1) | Number | O kadar adım geri alır |
+| `BE`, `BASLA` | BEgin | Geri alma grubu başlatır: `E`'ye kadar yapılan tüm işlemler **tek adımda** geri alınır/yinelenir. Grup açıkken yeniden `BE` verilirse önceki grup kapanır (AutoCAD gibi) |
+| `E`, `BITIR`, `SON` | End | Grubu kapatır. Grupta hiç işlem yoksa adım oluşmaz; tek işlem varsa olduğu gibi kalır |
+| `M`, `ISARET` | Mark | Geçerli konuma işaret koyar |
+| `B`, `GERI` | Back | Son işarete kadar geri alır (işaret tüketilir). İşaret yoksa "HER ŞEY geri alınacak. Tamam mı?" diye sorar (`E`/Enter evet, `H` hayır) |
+| `C`, `DENETIM` → `A` / `N` / `O` | Control All / None / One | **Tümü**: normal. **Hiçbiri**: geri alma kapalı, geçmiş silinir. **Bir**: yalnız son adım tutulur. `Combine`/`Layer` karşılığı yoktur (bildirilir) |
+| `A`, `OTOMATIK` → `ON`/`OFF` | Auto | Kabul edilir; VoltCAD'de her komut zaten tek geri alma adımıdır |
+
+Türkçe karakterli yazımlar da (`BAŞLA`, `İŞARET`, `GERİ`, `HİÇBİRİ`) ve `_`/`.` önekleri (`_BE`, `_.UNDO`) kabul edilir.
+
+### LISP ve betik (.scr)
+- `(command "_.UNDO" "_BE") … (command "_.UNDO" "_E")` — LISP rutinlerinin yaygın deseni artık doğru çalışır: aradaki tüm `command`/`entmod`/`entmake` işlemleri tek adımda geri alınır. (Önceden `"_BE"` sayı sanılıp kullanıcının son işlemi geri alınıyordu.)
+- `(command "UNDO" 3)`, `(command "UNDO" "")` (= 1), `(command "UNDO" "_M")`, `(command "UNDO" "_B")`, `(command "UNDO" "_C" "_N")` desteklenir. Bilinmeyen seçenek LISP hatası verir.
+- `(getvar "UNDOMEM")` → bütçe (MB, tamsayı); `(setvar "UNDOMEM" 512)` ya da `(setvar "UNDOMEM" "1GB")`.
+- `(getvar "UNDOCTL")` → AutoCAD bit kodu: 1 etkin, 2 tek adım (Control One), 4 Auto, 8 açık grup; Control None'da 0. Salt okunurdur.
+
+### UNDOMEM
+- Değer MB cinsindendir: `512`, `512MB`, `1,5 GB`, `2G`, `65536K`. Aralık **1 MB – 64 GB**; varsayılan 256 MB.
+- Ayar tarayıcıda/masaüstü uygulamasında saklanır (`localStorage`, anahtar `voltcad.undomem`) ve tüm çizimler (pafta belgeleri dahil) için geçerlidir. Küçültülünce mevcut geçmiş hemen yeni bütçeye kırpılır ve kaç adım atıldığı bildirilir.
+- Enter mevcut değeri korur ve durum satırını gösterir: adım sayısı, kullanılan / bütçe, bütçe nedeniyle o ana kadar atılan adım sayısı.
+
+## Bellek kestirimi (algoritma)
+Her geri alma adımı `{label, changes: [{id, before, after}], hooks}` biçimindedir; `before`/`after` nesnelerin derin kopyalarıdır. Adımın V8 yığınında kapladığı yer yinelemeli bir gezinmeyle **kestirilir** (`estimateBytes`):
+
+| Değer | Bayt |
+|---|---|
+| nesne | 24 + özellik başına 8 (yuva) + değerler |
+| dizi | 16 + 8·uzunluk + öğeler |
+| sayı / boolean / null | 8 |
+| dize | 16 + 2·uzunluk (üst sınır) |
+| ArrayBuffer / typed dizi | 64 + byteLength |
+| Map / Set | 32 + 16 (8) · boyut + öğeler |
+| işlev (kanca) | 64 (kapanışın tuttuğu veri bilinemez) |
+
+- Aynı nesneye birden çok başvuru bir kez sayılır; döngüler güvenlidir.
+- Kestirim adım nesnesinde simge (Symbol) özelliğiyle önbelleğe alınır (JSON'a/serileştirmeye girmez); her commit'te yalnız yeni adım ölçülür, toplam önbellekten toplanır.
+- Çok büyük adımlarda (> 4096 değişiklik) eşit aralıklı 4096 değişiklik örneklenir ve orana göre ölçeklenir; böylece 100 bin nesnelik SİL'in kestirimi birkaç milisaniyedir (karma boyutlu nesnelerde tam ölçüme göre sapma < %10, test edildi).
+- Doğrulama (Node `--expose-gc`, 20 bin nesnelik 20 TAŞI): gerçek yığın artışı 240 MB, kestirim 250 MB — 256 MB bütçede 14 adım tutuldu. Kabaca: 20 bin nesnenin bir kez taşınması ≈ 18 MB geri alma belleği.
+- Eklentiler, kancalarında büyük veri tutan adımlar için `hooks.bytes` (sayı) ipucu verebilir; kestirime eklenir.
+
+**Atma kuralı:** `commit()` yeni adımı ekledikten sonra `Σ kestirim(adımlar) > bütçe` olduğu sürece en eski adım atılır; yığında en az bir (en yeni) adım kalır. Control One'da yalnız son adım, Control None'da hiç adım tutulmaz. Yinele yığını bütçeye sayılmaz (yalnız geri alınmış adımları içerir ve bir sonraki işlemde boşalır).
+
+**Gruplar:** `BE`…`E` arasındaki adımlar `changes: []` ve kancaları alt adımları sırayla uygulayan tek bir birleşik adıma çevrilir (geri alırken sondan başa: değişiklikler ters sırada + kanca, yinelerken baştan sona). Böylece `document.js` `undo()`/`redo()` değişmeden çalışır ve kısıtlama/stil/grup tablosu gibi kancalı adımların sırası korunur. Grup açıkken yapılan `U` grup öncesine inerse, sonraki işlemler yalnız o noktadan itibaren gruplanır. Çizim yeniden yüklenirse açık grup ve işaretler geçersizleşir. Grup içinde bütçe aşılırsa atılan en eski adımlar gruptan da düşer; grup sınırı kayar ama bozulmaz.
+
+## Sınırlamalar
+- Kestirim yaklaşık bir değerdir (V8'in gerçek nesne düzeni, gizli sınıflar ve dize kodlaması değişebilir); kancaların kapanışlarında tuttuğu veriler (ör. yazı stili tablosunun eski kopyası) `hooks.bytes` verilmedikçe 64 bayt sayılır. Toplam bellek kullanımı bu nedenle bütçeyi birkaç yüzde aşabilir.
+- **IndexedDB'ye taşıma yapılmadı.** Çok büyük adımları diske yazmak geri almayı eşzamansız yapar; `doc.undo()` ve onu çağıran tüm komutlar (U, LISP, KIRP içi geri al…) eşzamanlıdır ve sonucu hemen bekler. Diskten okuma bitmeden Ctrl+Z'ye basılırsa adım uygulanamazdı; "kusursuz" davranışı riske atmamak için bütçe yalnız bellek içidir. Geçmiş oturumlar arasında kalıcı değildir (eskisi gibi).
+- `UNDO` Control **Combine** (yakınlaştırma birleştirme) ve **Layer** (katman işlemlerini birleştirme) karşılıksızdır; görünüm değişiklikleri zaten geri alma geçmişine girmez. **Auto** yalnız kabul edilir.
+- Control ayarı oturumluktur (AutoCAD'de de çizimle kaydedilmez); UNDOMEM ise saklanır.
+- AutoCAD'deki `MREDO` (çok adım yinele) ve geri alma geçmişi listesi yoktur.

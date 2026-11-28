@@ -6,6 +6,7 @@ import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
 import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
+import { trimUndo } from './undomem.js';
 
 let nextId = 1;
 
@@ -292,7 +293,7 @@ export class CadDocument {
       if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
     }
     this.undoStack.push({ label, changes, hooks });
-    if (this.undoStack.length > 200) this.undoStack.shift();
+    trimUndo(this); // adım sınırı yok: bellek bütçesi (UNDOMEM) aşılınca en eski adımlar atılır (undomem.js)
     this.redoStack = [];
     this.dirty = true;
     this.emit('change');
