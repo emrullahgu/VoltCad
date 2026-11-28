@@ -6,7 +6,7 @@ import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { translate, rotate, mul } from '../src/geometry.js';
 
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 function parse(file) {
   const buf = fs.readFileSync(file);
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);

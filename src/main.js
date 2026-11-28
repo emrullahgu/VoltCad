@@ -9,19 +9,16 @@ import { cleanMText, bulgePts } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
 import { tess, LW_TABLE, translate } from './geometry.js';
-import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from './calc.js';
+import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
-import { projectBoq, boqCsv, boqEntities } from './boq.js';
+import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
-import { selectivity, levelText, tccSvg } from './selectivity.js';
-import { networkZ, transformerZ, cableZ, shortCircuit, add as zAdd } from './sc60909.js';
-import { requiredQc, tanOf, stepPlan, resonance, detuned } from './compensation.js';
-import { izCorrected, minSectionForIn, IZ_SECTIONS } from './ampacity.js';
-import { mainDevice, newPanel, computePanel, computeProject, balancePhases, panelEntities, riserEntities, panelCsv, sizeCircuits, cableName, METHODS } from './panel.js';
+// seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
+import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
 import { installDcl } from './dcl.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
@@ -29,6 +26,8 @@ import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { registry as EXT, setHost } from './ext-api.js';
+import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
+import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 
@@ -1247,6 +1246,12 @@ const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.index
 /** Pano ve alt ağacındaki adlar (üst pano seçiminde döngüyü önlemek için) */
 const panelDescendants = (name) => { const out = new Set([name]); let grow = true; while (grow) { grow = false; for (const p of panelProject.list) if (p.parent && out.has(p.parent) && !out.has(p.name)) { out.add(p.name); grow = true; } } return out; };
 const projectResult = (pn) => { try { return computeProject(panelProject.list, panelProject.source).get(pn.name) || computePanel(pn); } catch { return computePanel(pn); } };
+initPanelUI({
+  get project() { return panelProject; },
+  get current() { return panelData; }, set current(v) { panelData = v; },
+  save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
+  pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
+});
 // ---------- Elektrik tesisat: devre (linye) atama ----------
 const symPower = (() => { try { return JSON.parse(localStorage.getItem('voltcad.symPower')) || {}; } catch { return {}; } })();
 const saveSymPower = () => { try { localStorage.setItem('voltcad.symPower', JSON.stringify(symPower)); } catch { /* yok say */ } };
@@ -1375,53 +1380,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: go }, 'PDF oluştur')));
 });
 
-function sourceDialog() {
-  const src = panelProject.source = panelProject.source || { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 };
-  const dlg = $('#dlg'); dlg.classList.add('wide');
-  openDlg((f, resolve, close) => {
-    const out = h('div');
-    const inp = (k, ph = '') => h('input', { type: 'number', step: 'any', value: src[k] ?? '', placeholder: ph, oninput: (e) => { src[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
-    const cSel = h('select', { onchange: (e) => { src.c = +e.target.value; upd(); } }, h('option', { value: '1.1', selected: +src.c !== 1.05 }, '1,10 (gerilim toleransı +%10)'), h('option', { value: '1.05', selected: +src.c === 1.05 }, '1,05 (gerilim toleransı +%6)'));
-    function upd() {
-      savePanel();
-      let m;
-      try { m = computeProject(panelProject.list, src); } catch (err) { out.replaceChildren(h('p', { class: 'bad' }, err.message)); return; }
-      const S0 = m.scSource;
-      if (!S0) { out.replaceChildren(h('p', { class: 'muted' }, 'Trafo gücü ve uk girildiğinde zincir hesaplanır. S"kQ boş bırakılırsa OG şebeke sonsuz güçlü kabul edilir.')); return; }
-      const T = S0.T, mo = (v) => fmt(v * 1000, 3);
-      const rows = panelProject.list.map((p) => { const r = m.get(p.name); const sc = r.sc; return h('tr', {}, h('td', {}, p.name), h('td', {}, p.parent || 'trafo'), h('td', { class: 'n' }, mo(sc.R)), h('td', { class: 'n' }, mo(sc.X)), h('td', { class: 'n' }, fmt(sc.Ik3 / 1000, 2)), h('td', { class: 'n' }, fmt(sc.kappa, 3)), h('td', { class: 'n' }, fmt(sc.ip / 1000, 2)), h('td', { class: 'n' }, +p.Ik3 > 0 ? `elle ${fmt(p.Ik3, 2)}` : 'zincir'), h('td', {}, h('span', { class: +p.Icn >= r.Ik3 ? 'ok' : 'bad' }, `Icn ${fmt(p.Icn, 1)} kA ${+p.Icn >= r.Ik3 ? '≥' : '<'} Ik3`))); });
-      out.replaceChildren(
-        h('div', { class: 'result' },
-          h('div', {}, `Şebeke: ${S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ (RQ = ${mo(S0.ZQ.R)}, XQ = ${mo(S0.ZQ.X)} mΩ)` : 'sonsuz güçlü kabul (ZQ = 0)'}`),
-          h('div', {}, `Trafo: Ir = ${fmt(T.Ir, 0)} A, ZT = ${mo(T.ZT)} mΩ, RT = ${mo(T.RT)} mΩ, XT = ${mo(T.XT)} mΩ, xT = ${fmt(T.xT, 4)}, KT = 0,95·c/(1+0,6·xT) = ${fmt(T.KT, 4)}`),
-          h('div', {}, `Trafo AG barası: I"k3 = ${fmt(S0.bus.Ik3 / 1000, 2)} kA, R/X = ${fmt(S0.bus.rx, 3)}, κ = ${fmt(S0.bus.kappa, 3)}, ip = ${fmt(S0.bus.ip / 1000, 2)} kA`)),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Pano', 'Beslendiği', 'Rk mΩ', 'Xk mΩ', 'I"k3 kA', 'κ', 'ip kA', 'Kullanılan', 'Kesme kapasitesi'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows)));
-    }
-    f.append(h('h2', {}, 'Kaynak ve trafo — IEC 60909 kısa devre zinciri'),
-      h('div', { class: 'prop-grid' },
-        h('label', {}, 'OG şebeke kısa devre gücü S"kQ [MVA] (dağıtım şirketinden; boş = sonsuz)'), inp('SkQ'),
-        h('label', {}, 'Trafo anma gücü SrT [kVA]'), inp('Sr'), h('label', {}, 'Kısa devre gerilimi ukr [%]'), inp('uk'),
-        h('label', {}, 'Yük kayıpları PkrT [kW] (etiket / katalog)'), inp('Pk'), h('label', {}, 'AG anma gerilimi [V]'), inp('Ur'), h('label', {}, 'Gerilim faktörü cmax (IEC 60909-0 Tablo 1)'), cSel),
-      out,
-      h('p', { class: 'note' }, 'IEC 60909-0 empedans yöntemi, uzak-jeneratör kısa devresi, en büyük akım: ZQ = c·Un²/S"kQ (XQ = 0,995·ZQ, RQ = 0,1·XQ), trafo KT düzeltmesi, kablolar 20 °C direnç ve panodaki x′ ile; I"k3 = c·Un/(√3·|Zk|), κ = 1,02 + 0,98·e^(−3R/X), ip = κ·√2·I"k3. Motor katkısı dikkate alınmaz. Panoda Ik3 elle girilmişse o değer kullanılır.'),
-      h('div', { class: 'actions' }, h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
-    upd();
-  }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });
-}
 
-function tccDialog(pn, r, row) {
-  const up = mainDevice(pn, r.main), dn = { kind: 'MCB', curve: row.curve || 'B', In: row.InUsed };
-  const dark = document.documentElement.dataset.theme !== 'light';
-  const svg = tccSvg([{ dev: up, label: `Ana şalter ${up.kind === 'MCCB' ? 'MCCB ' + up.In + ' A' : up.curve + up.In}`, color: '#58a6ff' }, { dev: dn, label: `${row.no} ${dn.curve}${dn.In}`, color: '#f78166' }], { Ik: r.Ik, dark });
-  const dlg = $('#dlg'); dlg.classList.add('wide');
-  openDlg((f, resolve, close) => {
-    const box = h('div', { style: 'overflow:auto' }); box.innerHTML = svg;
-    f.append(h('h2', {}, `Zaman–akım: ${pn.name} ana şalter ↔ devre ${row.no} (${row.desc || ''})`), box,
-      h('p', {}, levelText(row.sel) + (row.sel.overload ? '. Aşırı yük bölgesinde bantlar ayrık (1,45·In alt ≤ 1,13·In üst).' : '. Aşırı yük bölgesinde bantlar örtüşüyor.')),
-      h('p', { class: 'note' }, 'Bantlar IEC 60898-1 / 60947-2 standart noktalarından oluşturulmuştur: düz çizgi en geç açma, kesikli çizgi en erken açma sınırı; noktalar arası log-log doğrusal birleştirilmiştir. Gerçek eğriler üreticiye özgüdür; kısmi seçicilikte Is üzerindeki akımlar için üretici seçicilik tablosu esas alınmalıdır.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => saveBlob(`TCC_${pn.name}_${row.no}.svg`, svg, 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]) }, 'SVG kaydet'), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
-  }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });
-}
 
 app.showText = (title, text) => openDlg((f, resolve, close) => {
   const ta = h('textarea', { rows: 18, readonly: true, style: 'width:100%;font-family:ui-monospace,monospace;font-size:12px' }, text);
@@ -1484,159 +1443,6 @@ app.layerMergeDialog = () => openDlg((f, resolve, close) => {
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Birleştir')));
 });
 
-function boqDialog() {
-  const b = projectBoq(panelProject.list, doc, panelProject.source);
-  const dlg = $('#dlg');
-  dlg.classList.add('wide');
-  openDlg((f, resolve, close) => {
-    const body = h('tbody');
-    let grp = null;
-    for (const r of b.rows) {
-      if (r.grp !== grp) { grp = r.grp; body.append(h('tr', {}, h('th', { colspan: '4', style: 'text-align:left' }, grp))); }
-      body.append(h('tr', {}, h('td', {}, r.item), h('td', { class: 'n' }, r.qty.toLocaleString('tr-TR', { maximumFractionDigits: 1 })), h('td', {}, r.unit), h('td', { class: 'muted' }, r.note || '')));
-    }
-    f.append(h('h2', {}, 'Metraj / keşif özeti'),
-      h('p', { class: 'muted' }, `${panelProject.list.length} pano (${panelProject.list.map((p) => p.name).join(', ')}) ve çizimdeki bloklar`),
-      h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Kalem', 'Miktar', 'Birim', 'Not'].map((t) => h('th', {}, t)))), body)),
-      ...b.notes.map((n) => h('p', { class: 'note' }, n)),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => saveBlob('metraj.csv', boqCsv(b), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
-        h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'boq'; editor.run('panelplace'); } }, 'Çizime tablo olarak yerleştir')));
-  }).then(() => dlg.classList.remove('wide'));
-}
-function panelDialog() {
-  const pn = panelData;
-  const dlg = $('#dlg');
-  dlg.classList.add('wide');
-  openDlg((f, resolve, close) => {
-    const sumBox = h('div', { class: 'result', style: 'margin-top:8px' });
-    const body = h('tbody');
-    const num = (obj, k, w = 60, step = 'any') => h('input', { type: 'number', step, value: String(obj[k] ?? ''), style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; refresh(); } });
-    const txt = (obj, k, w = 120) => h('input', { value: obj[k] ?? '', style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value; refresh(); } });
-    const selc = (obj, k, opts, w = 58) => { const s = h('select', { style: `width:${w}px`, onchange: (e) => { obj[k] = e.target.value; refresh(); } }); for (const o of opts) s.append(h('option', { value: o, selected: String(obj[k]) === o }, o)); return s; };
-    const cableFromS = (c) => { c.cable = cableName(c); };
-    const cells = [];
-    function rows() {
-      body.replaceChildren();
-      cells.length = 0;
-      pn.circuits.forEach((c, i) => {
-        const sIn = h('select', { style: 'width:70px', onchange: (e) => { c.S = +e.target.value; cableFromS(c); rows(); refresh(); } });
-        for (const s of [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]) sIn.append(h('option', { value: String(s), selected: +c.S === s }, String(s).replace('.', ',')));
-        const inSel = h('select', { style: 'width:66px', onchange: (e) => { c.In = +e.target.value; refresh(); } }, h('option', { value: '0', selected: !c.In }, 'oto'));
-        for (const r of [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125]) inSel.append(h('option', { value: String(r), selected: +c.In === r }, String(r)));
-        const Icell = h('td', { class: 'n' }), eCell = h('td', { class: 'n' }), cumCell = h('td', { class: 'n' }), zCell = h('td', { class: 'n' }), lCell = h('td', { class: 'n' }), sCell = h('td', { class: 'n' });
-        const mSel = h('select', { style: 'width:52px', title: 'Döşeme şekli (boş: pano varsayılanı)', onchange: (e) => { c.method = e.target.value; refresh(); } }, h('option', { value: '', selected: !c.method }, '—'));
-        for (const m of Object.keys(METHODS)) mSel.append(h('option', { value: m, selected: c.method === m, title: METHODS[m] }, m));
-        cells.push({ c, Icell, eCell, cumCell, inSel, zCell, lCell, sCell });
-        body.append(h('tr', {},
-          h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, selc(c, 'phase', ['L1', 'L2', 'L3', '3F'])),
-          h('td', {}, num(c, 'P', 62)), h('td', {}, num(c, 'cos', 52, '0.01')), h('td', {}, num(c, 'L', 56)),
-          h('td', {}, sIn), h('td', {}, txt(c, 'cable', 110)), h('td', {}, selc(c, 'curve', ['B', 'C', 'D'], 46)), h('td', {}, inSel),
-          h('td', {}, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; refresh(); } })),
-          h('td', {}, mSel), h('td', {}, h('input', { type: 'number', step: 'any', value: c.Iz ? String(c.Iz) : '', placeholder: 'tablo', title: "Düzeltilmiş Iz' (A) — üretici tablosu, toprak altı veya Al iletken için. Boş: IEC tablosu", style: 'width:54px', oninput: (e) => { c.Iz = e.target.value === '' ? '' : +e.target.value; refresh(); } })), Icell, eCell, cumCell, zCell, lCell, sCell,
-          h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir', onclick: () => { resolve(null); close(); pickRoute(i); } }, '⌖'),
-            h('button', { class: 'btn small danger', type: 'button', title: 'Sil', onclick: () => { pn.circuits.splice(i, 1); rows(); refresh(); } }, '×'))));
-      });
-    }
-    function refresh() {
-      const r = projectResult(pn);
-      r.rows.forEach((row, i) => {
-        const c = cells[i]; if (!c) return;
-        c.Icell.textContent = fmt(row.I, 1);
-        c.eCell.replaceChildren(h('span', { class: row.pct <= pn.limit ? 'ok' : 'bad' }, fmt(row.pct, 2)));
-        c.inSel.options[0].textContent = row.sug ? `oto (${row.sug})` : 'oto';
-        c.inSel.style.borderColor = row.warnIn ? 'var(--danger)' : '';
-        c.cumCell.replaceChildren(row.cum == null ? '—' : h('span', { class: +pn.limitTotal > 0 ? (row.cum <= +pn.limitTotal ? 'ok' : 'bad') : '', title: `Kaynaktan bu devrenin sonuna toplam gerilim düşümü: pano girişi %${fmt(r.cumFeed, 2)} + devre %${fmt(row.pct, 2)}` }, fmt(row.cum, 2)));
-        c.zCell.replaceChildren(row.IzC == null ? h('span', { title: 'Al iletken veya tabloda olmayan kesit: Iz alanını elle girin' }, '—') : h('span', { class: row.okIz ? 'ok' : 'bad', title: `Iz ${fmt(row.Iz, 1)} A × kθ ${fmt(row.kt, 2)} × kg ${fmt(row.kg, 2)} (${row.ins}, ${row.method})${row.okIz ? '' : ` — In ≤ Iz' için en az ${row.Sin ?? '?'} mm²`}` }, fmt(row.IzC, 1)));
-        c.sCell.replaceChildren(row.sel ? h('button', { class: 'btn small', type: 'button', style: `color:${row.sel.level === 'tam' ? 'var(--ok,#3fb950)' : row.sel.level === 'yok' ? 'var(--danger,#f85149)' : '#d29922'}`, title: `Ana şalter ${pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C')}${r.main} A ile: ${levelText(row.sel)}${row.sel.overload ? '' : '; aşırı yük bantları örtüşüyor'} — tıklayın: zaman–akım grafiği`, onclick: () => { resolve(null); close(); setTimeout(() => tccDialog(pn, r, row), 0); } }, row.sel.level === 'tam' ? '✓' : row.sel.level === 'yok' ? '✗' : '~') : '—');
-        c.lCell.replaceChildren(row.loop ? h('span', { class: row.loop.ok ? 'ok' : 'bad', title: `Zs = ${fmt(row.loop.Zs, 3)} Ω, Ia = ${fmt(row.loop.Ia, 0)} A, Ik1 = ${fmt(row.loop.Ik, 0)} A, en büyük boy ${fmt(row.loop.Lmax, 0)} m` }, fmt(row.loop.Zs, 2)) : '—');
-      });
-      sumBox.replaceChildren(
-        h('div', {}, `Kurulu güç ${fmt(r.Pk, 2)} kW × ks ${fmt(pn.ks, 2)} = talep ${fmt(r.Pt, 2)} kW   cos φ(ort) ${fmt(r.cos, 3)}   Talep akımı ${fmt(r.It, 1)} A   En yüklü faz ${fmt(r.Imax, 1)} A   → Ana şalter ≥ 3x${r.main ?? '?'} A`),
-        h('div', {}, `Faz yükleri: L1 ${fmt(r.phases.L1, 2)} · L2 ${fmt(r.phases.L2, 2)} · L3 ${fmt(r.phases.L3, 2)} kW   Dengesizlik `, h('span', { class: r.unbalance <= 20 ? 'ok' : 'bad' }, `%${fmt(r.unbalance, 1)}`)),
-        h('div', {}, `Besleme ${pn.feeder.cable} L=${fmt(pn.feeder.L, 1)} m: %e = `, h('span', { class: r.feed.pct <= pn.limit ? 'ok' : 'bad' }, fmt(r.feed.pct, 2)), `   (sınır %${fmt(pn.limit, 1)})   Iz' = `,
-          r.feedAmp?.IzC == null ? '— (elle doğrulayın)' : h('span', { class: r.feedAmp.okIz ? 'ok' : 'bad' }, `${fmt(r.feedAmp.IzC, 1)} A ${r.feedAmp.okIz ? '≥' : '<'} ${r.main} A`)),
-        (() => { const v = r.rows.filter((x) => x.virtual); return v.length ? h('div', {}, 'Tali pano çıkışları: ', ...v.map((x) => h('span', { class: x.okIz === false || x.pct > pn.limit ? 'bad' : 'ok', style: 'margin-right:10px' }, `${x.no.slice(1)} ${fmt(x.P, 2)} kW, I=${fmt(x.I, 1)} A, ${x.curve}${x.InUsed} A, ${x.cable}, %e ${fmt(x.pct, 2)}${x.IzC != null ? `, Iz′ ${fmt(x.IzC, 0)} A` : ''}`))) : ''; })(),
-        r.mainSel ? h('div', {}, `Seçicilik ${r.mainSelUp} → ana şalter ${pn.mainKind === 'MCCB' ? 'MCCB' : pn.mainCurve || 'C'}${r.main} A: `, h('span', { class: r.mainSel.level === 'tam' ? 'ok' : r.mainSel.level === 'yok' ? 'bad' : '' }, levelText(r.mainSel))) : '',
-        r.warnMain ? h('div', { class: 'bad' }, `Ana şalter ${r.main} A < talep akımı`) : '',
-        (() => { if (ik3In) ik3In.placeholder = r.ik3Auto ? fmt(r.Ik3, 2) : ''; return ''; })(),
-        (() => { if (zeIn) zeIn.placeholder = r.zeDerived ? fmt(r.Ze, 3) : ''; return r.zeDerived ? h('div', {}, `Ze (üst panodan türetildi) = ${fmt(r.Ze, 3)} Ω`) : ''; })(),
-        h('div', {}, `Kaynaktan pano girişine Σ%e = ${fmt(r.cumFeed ?? r.feed.pct, 2)}${pn.parent ? ` (üst pano: ${pn.parent})` : ' (doğrudan kaynaktan beslenir)'}   En kötü devre sonu Σ%e = `, (() => { const m = Math.max(...r.rows.filter((x) => !x.virtual).map((x) => x.cum ?? x.pct), 0); return h('span', { class: +pn.limitTotal > 0 ? (m <= +pn.limitTotal ? 'ok' : 'bad') : '' }, fmt(m, 2)); })(), +pn.limitTotal > 0 ? `  (Σ sınırı %${fmt(pn.limitTotal, 1)})` : ''),
-        r.Ik3 > 0 ? h('div', {}, `Kesme kapasitesi: Ik3 ${fmt(r.Ik3, 2)} kA${r.ik3Auto ? ' (IEC 60909 zincirinden)' : ''} `, h('span', { class: +pn.Icn >= r.Ik3 ? 'ok' : 'bad' }, +pn.Icn >= r.Ik3 ? `≤ Icn ${fmt(pn.Icn, 1)} kA UYGUN` : `> Icn ${fmt(pn.Icn || 0, 1)} kA — daha yüksek kesme kapasiteli cihaz veya kaskad (üretici tablosu) gerekir`)) : '',
-        (() => { const bad = r.rows.filter((x) => x.okIz === false || x.loop?.ok === false || x.pct > pn.limit); return bad.length ? h('div', { class: 'bad' }, `Uygun olmayan devreler: ${bad.map((x) => `${x.no}${x.okIz === false ? ` (Iz → ≥${x.Sin ?? '?'} mm²)` : ''}${x.pct > pn.limit ? ` (%e → ≥${x.Se ?? '?'} mm²)` : ''}${x.loop?.ok === false ? ` (Zs, Lmax ${fmt(x.loop.Lmax, 0)} m)` : ''}`).join(', ')}`) : h('div', { class: 'ok' }, 'Tüm devreler: In ≥ Ib, In ≤ Iz\', %e sınırı' + ((pn.Ze !== '' && pn.Ze != null) || r.zeDerived ? ' ve otomatik kesme koşulu sağlanıyor' : ' sağlanıyor (otomatik kesme için Ze girin)')); })());
-      savePanel();
-    }
-    const pick = h('select', { style: 'width:150px', title: 'Projedeki panolar', onchange: (e) => { panelData = panelProject.list[+e.target.value]; savePanel(); resolve(null); close(); setTimeout(panelDialog, 0); } },
-      ...panelProject.list.map((p, i) => h('option', { value: String(i), selected: p === pn }, p.parent ? `${p.name} ← ${p.parent}` : p.name)));
-    const parentSel = h('select', { style: 'width:100px', title: 'Bu panoyu besleyen üst pano (boş: doğrudan kaynak / trafo / sayaç)', onchange: (e) => { pn.parent = e.target.value; refresh(); } }, h('option', { value: '' }, '— kaynak —'));
-    const blocked = panelDescendants(pn.name);
-    for (const p of panelProject.list) if (!blocked.has(p.name)) parentSel.append(h('option', { value: p.name, selected: pn.parent === p.name }, p.name));
-    const nameIn = h('input', { value: pn.name, style: 'width:90px', onchange: (e) => {
-      const nv = e.target.value.trim();
-      if (!nv || panelProject.list.some((p) => p !== pn && p.name === nv)) { toast('Pano adı boş veya kullanımda', true); e.target.value = pn.name; return; }
-      for (const p of panelProject.list) if (p.parent === pn.name) p.parent = nv;
-      pn.name = nv; refresh();
-    } });
-    let zeIn, ik3In;
-    const projBar = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' },
-      h('label', {}, 'Proje panoları', pick),
-      h('button', { class: 'btn small', type: 'button', title: 'Bu panodan beslenen yeni tali pano', onclick: () => {
-        let k = panelProject.list.length + 1; while (panelProject.list.some((p) => p.name === `TP-${k}`)) k++;
-        const np = newPanel(); np.name = `TP-${k}`; np.parent = pn.name; np.circuits = np.circuits.slice(0, 2); np.feeder = { cable: 'NYY 5x10', L: 25, S: 10, mat: 'Cu' };
-        panelProject.list.push(np); panelData = np; savePanel(); resolve(null); close(); setTimeout(panelDialog, 0);
-      } }, '+ Tali pano'),
-      h('button', { class: 'btn small danger', type: 'button', onclick: async () => {
-        if (panelProject.list.length < 2) { toast('Projede en az bir pano kalmalı', true); return; }
-        resolve(null); close();
-        if (!(await confirmDialog('Panoyu sil', `${pn.name} silinsin mi? Tali panoları bunun üst panosuna bağlanır.`, 'Sil'))) { panelDialog(); return; }
-        for (const p of panelProject.list) if (p.parent === pn.name) p.parent = pn.parent || '';
-        panelProject.list.splice(panelProject.list.indexOf(pn), 1); panelData = panelProject.list[0]; savePanel(); panelDialog();
-      } }, 'Panoyu sil'),
-      h('button', { class: 'btn small', type: 'button', title: 'Şebeke ve trafo verileri — IEC 60909 kısa devre zinciri', onclick: () => { resolve(null); close(); setTimeout(sourceDialog, 0); } }, 'Kaynak / trafo (IEC 60909)'),
-      h('label', {}, 'Üst pano', parentSel),
-      h('label', { title: 'Kaynaktan son devreye toplam gerilim düşümü sınırı (proje şartnamesi / ilgili yönetmelik). Boş: kontrol yok' }, 'Σ%e sınırı', num(pn, 'limitTotal', 50, '0.1')));
-    const head = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
-      h('label', {}, 'Pano adı', nameIn), h('label', {}, 'Eşzamanlılık ks', num(pn, 'ks', 60, '0.05')), h('label', {}, 'U (3F) V', num(pn, 'U', 60)), h('label', {}, 'U (1F) V', num(pn, 'U1', 60)),
-      h('label', {}, "x' Ω/km", num(pn, 'x', 60, '0.01')), h('label', {}, '%e sınırı', num(pn, 'limit', 55, '0.1')),
-      h('label', {}, 'Güzergâh payı %', num(pn, 'routeExtra', 50)),
-      h('label', { title: 'Çizimden alınan linye boylarına her devre için eklenecek düşey iniş/çıkış payı (m). Proje kabulüdür.' }, 'Düşey pay m', num(pn, 'vertical', 50)),
-      h('label', { title: Object.entries(METHODS).map(([k, v]) => v).join('\n') }, 'Döşeme', selc(pn, 'method', Object.keys(METHODS), 52)), h('label', {}, 'Ortam °C', num(pn, 'ambient', 50)),
-      h('label', { title: 'Aynı güzergâhta yan yana / demet halindeki devre sayısı (IEC 60364-5-52 Tablo B.52.17)' }, 'Gruplama', num(pn, 'group', 44, '1')), h('label', {}, 'Düzen', selc(pn, 'groupMode', ['bunch', 'layer'], 70)),
-      h('label', { title: 'Pano baralarındaki en büyük üç faz kısa devre akımı (Hesap → Trafo kısa devre akımı veya dağıtım şirketi verisi)' }, 'Ik3 kA', ik3In = num(pn, 'Ik3', 50, '0.1')),
-      h('label', { title: 'Devre kesicilerin anma kısa devre kesme kapasitesi (IEC 60898-1 Icn / IEC 60947-2 Icu)' }, 'Icn kA', num(pn, 'Icn', 44, '0.5')),
-      h('label', { title: 'Panoya kadar faz-PE döngü empedansı (ölçüm veya hesap). Boş: tali panoda üst panodan türetilir (Ze üst + 1,2·L/(k·S) + 1,2·L/(k·S_PE)); ana panoda kontrol yapılmaz' }, 'Ze Ω', zeIn = num(pn, 'Ze', 60, '0.01')),
-      h('label', { title: 'Ana şalter tipi: MCB (IEC 60898-1) veya MCCB (IEC 60947-2, ani açma ayarı Ii)' }, 'Ana şalter', selc(pn, 'mainKind', ['MCB', 'MCCB'], 64)), h('label', {}, 'Eğri', selc(pn, 'mainCurve', ['B', 'C', 'D'], 44)),
-      h('label', { title: 'Boş/0: talep akımından otomatik' }, 'In A', num(pn, 'mainIn', 54, '1')), h('label', { title: 'MCCB ani açma ayarı (A), ±%20 tolerans kabul edilir' }, 'Ii A', num(pn, 'mainIi', 60, '1')),
-      h('label', { title: 'Bu panoyu besleyen, üst panodaki çıkış koruması (seçicilik için). Boş: ana şalter anma akımı' }, 'Besleme koruması', selc(pn.feeder, 'curve', ['B', 'C', 'D'], 44)), h('label', {}, 'In A', num(pn.feeder, 'In', 54, '1')),
-      h('label', {}, 'Besleme kablosu', txt(pn.feeder, 'cable', 110)), h('label', {}, 'L (m)', num(pn.feeder, 'L', 60)), h('label', {}, 'S (mm²)', num(pn.feeder, 'S', 60)), h('label', { title: 'Besleme kablosunun PE (koruma) iletkeni kesiti; boş: faz kesitine eşit' }, 'S_PE', num(pn.feeder, 'Spe', 50)));
-    const table = h('table', { class: 'count-table panel-table' },
-      h('thead', {}, h('tr', {}, ...['No', 'Açıklama', 'Faz', 'P kW', 'cos φ', 'L m', 'S mm²', 'Kablo', 'Eğri', 'In A', 'RCD', 'Döş.', 'Iz elle', 'I A', '%e', 'Σ%e', "Iz' A", 'Zs Ω', 'Seç.', ''].map((t) => h('th', {}, t)))), body);
-    const actions = h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-      h('button', { class: 'btn', type: 'button', onclick: () => { const n = pn.circuits.length + 1; pn.circuits.push({ no: String(n), desc: 'Priz', phase: 'L1', P: 1, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true }); rows(); refresh(); } }, '+ Devre'),
-      h('button', { class: 'btn', type: 'button', title: "Kesiti yetersiz devreleri In ≤ Iz' ve %e sınırını sağlayan en küçük standart kesite büyütür", onclick: () => { const ch = sizeCircuits(pn); rows(); refresh(); toast(ch.length ? ch.map((x) => `${x.no}: ${x.from}→${x.to} mm²`).join(', ') : 'Tüm kesitler yeterli'); } }, 'Kesitleri boyutlandır'),
-      h('button', { class: 'btn', type: 'button', title: 'Tek fazlı devreleri büyükten küçüğe en az yüklü faza dağıtır', onclick: () => { balancePhases(pn); rows(); refresh(); toast('Fazlar dengelendi'); } }, 'Fazları dengele'),
-      h('button', { class: 'btn', type: 'button', onclick: () => saveBlob(`${pn.name}_cetvel.csv`, panelCsv(pn, panelProject.list, panelProject.source), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { if (await confirmDialog('Projeyi sıfırla', 'Tüm panolar silinip örnek pano yüklensin mi?', 'Evet')) { setPanelProject({ list: [newPanel()], cur: 0 }); panelDialog(); } } }, 'Sıfırla'),
-      h('span', { style: 'flex:1' }),
-      h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
-      h('button', { class: 'btn', type: 'button', title: 'DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır', onclick: () => {
-        const r = syncPanel(pn, doc, unitToMeter(doc.units), { extraPct: +pn.routeExtra || 0, vertical: +pn.vertical || 0 });
-        const un = collectCircuits(doc).unassigned.length;
-        rows(); refresh();
-        toast(`${r.added.length ? `Eklenen devre: ${r.added.join(', ')}. ` : ''}${r.changes.length ? r.changes.join('; ') : 'Değişiklik yok'}${un ? ` — ${un} yük sembolü henüz bir devreye atanmamış (DEVRE komutu)` : ''}`);
-      } }, 'Çizimden güncelle'),
-      h('button', { class: 'btn', type: 'button', title: 'Tüm panolar için hesap raporu (PDF)', onclick: () => { resolve(null); close(); setTimeout(app.reportDialog, 0); } }, 'Hesap raporu'),
-      h('button', { class: 'btn', type: 'button', title: 'Kablo boyları, şalt malzemesi ve sembol adetleri', onclick: () => { resolve(null); close(); setTimeout(boqDialog, 0); } }, 'Metraj'),
-      h('button', { class: 'btn', type: 'button', title: 'Projedeki tüm panoların besleme ağacı', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'riser'; editor.run('panelplace'); } }, 'Kolon şeması'),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) newDrawing(); app.panelPlaceMode = 'sld'; editor.run('panelplace'); } }, 'Tek hat + cetveli çizime yerleştir'));
-    f.append(h('h2', {}, 'Pano hesap cetveli ve tek hat şeması'), projBar, head, h('div', { style: 'overflow:auto;max-height:52vh' }, table), sumBox,
-      h('p', { class: 'note' }, 'I = P/(√3·U·cosφ) (3F) veya P/(U·cosφ) (1F). Koruma "oto": I değerinden büyük ilk standart anma akımı (In ≥ Ib). Iz′: IEC 60364-5-52 Tablo B.52.4 (PVC: NYM, NYY, H05/H07) / B.52.5 (XLPE: N2X…), bakır, 1F 2 / 3F 3 yüklü iletken; × kθ (B.52.14, hava) × kg (B.52.17). Toprak altı (D), alüminyum ve üretici tablosu için "Iz elle" sütununa düzeltilmiş değer girilir (tablo yerine kullanılır). Otomatik kesme (TN, IEC 60364-4-41): Zs = Ze + 1,2·2L/(k·S) (PE = faz kesiti, ~70 °C), Ia = 5/10/20·In (B/C/D). Kesme kapasitesi: Ik3 ≤ Icn (Ik3 boşsa ve kaynak/trafo tanımlıysa IEC 60909 zincirinden). Seçicilik: IEC 60898-1 / 60947-2 standart açma noktalarıyla (✓ tam, ~ kısmi, ✗ yok; tıklayınca zaman–akım grafiği). Tali panoda Ze boşsa üst panodan türetilir. Çok panolu projede tali pano talebi (kendi ks’si uygulanmış) üst panoya 3F çıkış olarak eklenir ve üst panonun ks’si bu toplamın üzerine yeniden uygulanır — eşzamanlılık yalnız bir kez uygulanacaksa üst pano ks=1 girilmelidir; Σ%e = üst pano Σ%e + besleme %e + devre %e. Veriler bu tarayıcıda ve .vcad dosyasında saklanır.'),
-      actions);
-    rows(); refresh();
-  }).then(() => dlg.classList.remove('wide'));
-}
 async function pickRoute(i) {
   const c = panelData.circuits[i];
   editor.sel.clear(); editor.selectionChanged();
@@ -2157,239 +1963,6 @@ function renderCounts() {
 }
 let onSlChange = null;
 
-// ---------- Gerilim düşümü ----------
-const calcState = { phase: 3, U: 400, P: 10, I: '', cosphi: 0.9, L: 50, S: 4, mat: 'Cu', x: 0.08, parallel: 1, limit: 3, extra: 0, cable: 'NYY', cores: '' };
-function selectionLengthM() {
-  let L = 0, n = 0;
-  for (const id of editor.sel) {
-    const e = doc.items.get(id)?.e;
-    const P = e && piecesOf(e);
-    if (!P) continue;
-    n++;
-    for (const pc of P.pieces) L += pc.k === 'L' ? Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]) : Math.abs(pc.sw) * pc.r;
-  }
-  return n ? { m: L * unitToMeter(doc.units), n } : null;
-}
-let calcKind = 'vd';
-function renderCalc() {
-  const box = $('#tab-calc');
-  const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },
-    h('option', { value: 'vd', selected: calcKind === 'vd' }, 'Gerilim düşümü'), h('option', { value: 'comp', selected: calcKind === 'comp' }, 'Kompanzasyon (kVAr)'), h('option', { value: 'sc', selected: calcKind === 'sc' }, 'Trafo kısa devre akımı'),
-    h('option', { value: 'earth', selected: calcKind === 'earth' }, 'Topraklama direnci'), h('option', { value: 'therm', selected: calcKind === 'therm' }, 'Kısa devre ısıl dayanımı (S ≥ I√t/k)'), h('option', { value: 'iz', selected: calcKind === 'iz' }, 'Akım taşıma kapasitesi (Iz)'));
-  for (const c of EXT.calcs) kindSel.append(h('option', { value: 'ext:' + c.key, selected: calcKind === 'ext:' + c.key }, c.label));
-  { const xc = EXT.calcs.find((c) => 'ext:' + c.key === calcKind); if (xc) { box.replaceChildren(kindSel, xc.render()); return; } }
-  if (calcKind === 'iz') { box.replaceChildren(kindSel, renderIz()); return; }
-  if (calcKind === 'earth') { box.replaceChildren(kindSel, renderEarth()); return; }
-  if (calcKind === 'therm') { box.replaceChildren(kindSel, renderThermal()); return; }
-  if (calcKind === 'comp') { box.replaceChildren(kindSel, renderComp()); return; }
-  if (calcKind === 'sc') { box.replaceChildren(kindSel, renderSc()); return; }
-  const st = calcState;
-  const res = h('div', { class: 'result' });
-  const inp = (k, attrs = {}) => { const el = h('input', { type: 'number', step: 'any', value: String(st[k]), ...attrs, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; update(); } }); return el; };
-  const sel = (k, opts) => { const el = h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; if (k === 'phase') { st.U = st.phase === 3 ? 400 : 230; uIn.value = String(st.U); } update(); } }); for (const [v, l] of opts) el.append(h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)); return el; };
-  const uIn = inp('U');
-  const lIn = inp('L');
-  const fromSel = h('button', { class: 'btn small', title: 'Seçili çizgi/polyline/yay uzunluklarının toplamı (çizim birimi → metre)', onclick: () => {
-    const r = selectionLengthM();
-    if (!r) { toast('Önce kablo güzergâhını (çizgi/polyline) seçin', true); return; }
-    st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
-    toast(`${r.n} nesne, ${fmt(r.m, 2)} m${st.extra ? ` + %${st.extra} pay` : ''} (birim: ${editor.unitName() || '?'})`);
-  } }, 'Seçimden al');
-  const grid = h('div', { class: 'prop-grid' });
-  const add = (l, el) => grid.append(h('label', {}, l), el);
-  add('Sistem', sel('phase', [[3, '3 faz (400 V)'], [1, '1 faz (230 V)']]));
-  add('Gerilim U [V]', uIn);
-  add('Güç P [kW]', inp('P'));
-  add('veya Akım I [A]', inp('I', { placeholder: 'P yerine' }));
-  add('cos φ', inp('cosphi', { min: '0.1', max: '1', step: '0.01' }));
-  add('Uzunluk L [m]', h('div', { class: 'row' }, lIn, fromSel));
-  add('Güzergâh payı [%]', inp('extra'));
-  add('İletken', sel('mat', [['Cu', 'Bakır (k=56)'], ['Al', 'Alüminyum (k=35)']]));
-  add('Kesit S [mm²]', sel('S', SECTIONS.map((s) => [s, String(s).replace('.', ',')])));
-  add('Paralel kablo', inp('parallel', { min: '1', step: '1' }));
-  add("Reaktans x' [Ω/km]", inp('x'));
-  add('Sınır [%]', inp('limit'));
-  add('Kablo tipi', h('input', { value: st.cable, oninput: (e) => { st.cable = e.target.value; update(); } }));
-  const insertBtn = h('button', { class: 'btn small', onclick: () => insertCalcNote() }, 'Sonucu çizime yaz');
-  function update() {
-    const o = { ...st, I: st.I || 0, P: st.I ? 0 : st.P };
-    const r = voltageDrop(o);
-    const ok = r.pct <= st.limit;
-    const minS = minSection(o, st.limit);
-    res.replaceChildren(
-      h('div', {}, `I  = ${fmt(r.I, 2)} A   (P = ${fmt(r.P, 2)} kW)`),
-      h('div', {}, `R  = ${fmt(r.R, 4)} Ω   X = ${fmt(r.X, 4)} Ω`),
-      h('div', {}, `ΔU = ${fmt(r.dU, 2)} V`),
-      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)} %  ${ok ? '≤' : '>'} %${fmt(st.limit, 2)}  ${ok ? 'UYGUN' : 'UYGUN DEĞİL'}`)),
-      h('div', {}, `Sınırı sağlayan en küçük kesit: ${minS ? String(minS).replace('.', ',') + ' mm²' : `> ${SECTIONS.at(-1)} mm² (paralel kablo gerekir)`}`));
-    calcState.last = { r, ok, minS };
-  }
-  update();
-  box.replaceChildren(kindSel, grid, res, h('div', { class: 'row', style: 'margin-top:8px' }, insertBtn),
-    h('p', { class: 'note' }, "3F: ΔU = √3·I·L·(R'·cosφ + X'·sinφ), 1F: ΔU = 2·I·L·(R'·cosφ + X'·sinφ), R' = 1/(k·S). x'=0 için klasik %e = 100·P·L/(k·S·U²) (1F: 200·…). Sınır değerleri proje türüne ve ilgili yönetmeliğe göre kontrol edilmelidir (aydınlatma ve kuvvet hatları için farklı sınırlar uygulanır). Akım taşıma kapasitesi ve kısa devre kontrolü bu modülde yapılmaz."));
-}
-const compState = { P: 100, c1: 0.75, c2: 0.95, n: 5, pat: '1:2:2', round: 2.5, Sk: '', Sr: '', uk: '', p: '0', Un: 400, Ur: '' };
-function renderComp() {
-  const st = compState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
-  const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === v }, l)));
-  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-  const add = (l, el) => g.append(h('label', {}, l), el);
-  add('Aktif güç P [kW]', inp('P')); add('Mevcut cos φ₁', inp('c1', { step: '0.01' })); add('Hedef cos φ₂', inp('c2', { step: '0.01' }));
-  add('Kademe sayısı', inp('n', { step: '1', min: '1' })); add('Kademe deseni', sel('pat', [['1:1', '1:1:1:…'], ['1:2:2', '1:2:2:…'], ['1:2:4', '1:2:4:4:…']]));
-  add('Birim adım yuvarlama [kVAr]', inp('round', { step: '0.5' }));
-  add('Bara kısa devre gücü Sk [MVA] (boş: trafodan)', inp('Sk')); add('Trafo Sr [kVA] / uk [%]', h('div', { class: 'row' }, inp('Sr'), inp('uk')));
-  add('Reaktör oranı p', sel('p', [['0', 'Yok (düz kondansatör)'], ['5.67', '%5,67'], ['7', '%7'], ['14', '%14']]));
-  add('Şebeke Un / kond. anma Ur [V]', h('div', { class: 'row' }, inp('Un'), inp('Ur')));
-  function upd() {
-    const Qc = requiredQc(+st.P, +st.c1, +st.c2);
-    const Q1 = +st.P * tanOf(+st.c1);
-    const plan = Qc > 0 ? stepPlan(Qc, st.pat, +st.n || 1, +st.round || 0) : null;
-    const Sk = +st.Sk > 0 ? +st.Sk : +st.Sr > 0 && +st.uk > 0 ? (+st.Sr / 1000) * 100 / +st.uk : null;
-    const p = +st.p || 0;
-    const det = p > 0 ? detuned({ p, Un: +st.Un || 400, Qr: 1, Ur: +st.Ur || 0 }) : null;
-    const out = [
-      h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kVAr   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Qc, 2)} kVAr`)),
-      h('div', {}, `Hedefte endüktif reaktif / aktif oranı = tanφ₂ = %${fmt(tanOf(+st.c2) * 100, 1)} (dağıtım şirketi / mevzuat sınırıyla karşılaştırın)`),
-    ];
-    if (plan) {
-      out.push(h('div', {}, `Kademeler: ${plan.steps.map((q) => fmt(q, 2)).join(' + ')} = ${fmt(plan.total, 2)} kVAr   (birim ${fmt(plan.unit, 2)} kVAr, ${plan.levels} kademe seviyesi, çözünürlük ${fmt(plan.resolution, 2)} kVAr)`));
-      if (Sk) {
-        const tb = h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Devredeki Q kVAr', 'h_r = √(Sk/Q)', 'f_r Hz', 'Durum'].map((t) => h('th', {}, t)))));
-        const body = h('tbody'); let cum = 0;
-        for (const q of plan.steps) { cum += q; const r = resonance(Sk, cum); body.append(h('tr', {}, h('td', { class: 'n' }, fmt(cum, 2)), h('td', { class: 'n' }, fmt(r.hr, 2)), h('td', { class: 'n' }, fmt(r.fr, 0)), h('td', {}, p > 0 ? h('span', { class: 'ok' }, `filtreli (fr = ${fmt(det.fr, 0)} Hz)`) : r.near.length ? h('span', { class: 'bad' }, `${r.near.join(', ')}. harmoniğe yakın — rezonans riski`) : h('span', { class: 'ok' }, 'karakteristik harmoniklerden uzak')))); }
-        tb.append(body); out.push(h('div', {}, `Sk = ${fmt(Sk, 2)} MVA${+st.Sk > 0 ? '' : ' (trafo: Sr·100/uk, şebeke empedansı ihmal)'}`), tb);
-      }
-    }
-    if (det) {
-      out.push(h('div', {}, `Reaktör p = %${fmt(p, 2)}: fr = 50/√p = ${fmt(det.fr, 1)} Hz (h = ${fmt(det.hr, 2)}), kondansatör gerilimi Uc = Un/(1−p) = `, h('span', { class: det.ok ? 'ok' : 'bad' }, `${fmt(det.Uc, 1)} V${+st.Ur > 0 ? (det.ok ? ` ≤ Ur ${fmt(st.Ur, 0)} V` : ` > Ur ${fmt(st.Ur, 0)} V — daha yüksek anma gerilimli kondansatör seçin`) : ''}`)));
-      if (+st.Ur > 0 && plan) out.push(h('div', {}, `Etiket gücü (Ur'de) ihtiyacı: her kademe için Qr = Q·(1−p)·(Ur/Un)² → ${plan.steps.map((q) => fmt(q * (1 - p / 100) * (+st.Ur / (+st.Un || 400)) ** 2, 2)).join(' / ')} kVAr`));
-    }
-    res.replaceChildren(...out);
-  }
-  upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, 'h_r ≈ √(Sk/Qc) paralel rezonans yaklaşımıdır; 5, 7, 11, 13. harmoniklerin ±%10 yakınında uyarı verilir. Filtreli kademede fr = f/√p, Uc = Un/(1−p), verilen güç Q = Qr·(Un/Ur)²/(1−p). Reaktif oran sınırları ve hedef cos φ dağıtım şirketi şartları ile mevzuata göre belirlenmelidir; harmonik ölçümü yapılmış tesislerde filtre seçimi ölçüme dayanmalıdır.'));
-}
-
-const scState = { Sn: 1000, U: 400, uk: 6, Pk: 0, Ssc: 0, c: 1.1, L: 0, S: 0 };
-function renderSc() {
-  const st = scState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
-  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-  const cSel = h('select', { onchange: (e) => { st.c = +e.target.value; upd(); } }, h('option', { value: '1.1', selected: (st.c ?? 1.1) !== 1.05 }, '1,10'), h('option', { value: '1.05', selected: st.c === 1.05 }, '1,05'));
-  g.append(h('label', {}, 'Trafo gücü SrT [kVA]'), inp('Sn'), h('label', {}, 'AG gerilimi U [V]'), inp('U'), h('label', {}, 'ukr [%]'), inp('uk'), h('label', {}, 'PkrT [kW] (0 = R ihmal)'), inp('Pk'),
-    h('label', {}, 'OG S"kQ [MVA] (0 = sonsuz)'), inp('Ssc'), h('label', {}, 'cmax'), cSel, h('label', {}, 'Kablo L [m] (0 = bara)'), inp('L'), h('label', {}, 'Kablo S [mm²] (Cu)'), inp('S'));
-  function upd() {
-    const c = st.c ?? 1.1, U = +st.U || 400;
-    const Q = networkZ({ SkQ: st.Ssc, Un: U, c });
-    const T = transformerZ({ Sr: st.Sn, uk: st.uk, Pk: st.Pk, Ur: U, cmax: c });
-    if (!T) { res.replaceChildren(h('div', {}, 'Trafo gücü ve uk girin')); return; }
-    const bus = shortCircuit(zAdd(Q, T), { Un: U, c });
-    const Zc = +st.L > 0 && +st.S > 0 ? cableZ({ L: st.L, S: st.S, x: 0.08 }) : null;
-    const end = Zc ? shortCircuit(zAdd(zAdd(Q, T), Zc), { Un: U, c }) : null;
-    const mo = (v) => fmt(v * 1000, 3);
-    res.replaceChildren(
-      h('div', {}, `Ir = SrT/(√3·U) = ${fmt(T.Ir, 1)} A`),
-      h('div', {}, `ZQ = ${Q.Z ? mo(Q.Z) + ' mΩ' : '0 (sonsuz şebeke)'}   ZT = ${mo(T.ZT)} mΩ (RT ${mo(T.RT)}, XT ${mo(T.XT)})   KT = ${fmt(T.KT, 4)}`),
-      h('div', {}, 'Trafo AG barası: I"k3 = ', h('b', {}, `${fmt(bus.Ik3 / 1000, 2)} kA`), `   κ = ${fmt(bus.kappa, 3)}   ip = ${fmt(bus.ip / 1000, 2)} kA`),
-      end ? h('div', {}, `${fmt(st.L, 0)} m, ${fmt(st.S, 0)} mm² sonunda: I"k3 = `, h('b', {}, `${fmt(end.Ik3 / 1000, 2)} kA`), `   κ = ${fmt(end.kappa, 3)}   ip = ${fmt(end.ip / 1000, 2)} kA`) : '');
-  }
-  upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, 'IEC 60909-0 empedans yöntemi (uzak-jeneratör kısa devresi, en büyük akım): ZQ = c·Un²/S"kQ (XQ = 0,995·ZQ, RQ = 0,1·XQ), ZT = ukr·Ur²/Sr, RT = PkrT·Ur²/Sr², KT = 0,95·cmax/(1+0,6·xT); kablo 20 °C, x′ = 0,08 Ω/km. Motor katkısı dahil değildir. Proje panoları için pano diyaloğundaki "Kaynak / trafo" zincirini kullanın.'));
-}
-
-const earthState = { rho: 100, L: 1.5, d: 0.0254, n: 1, eta: 0.8, A: 400, Lm: 200, target: 5 };
-function renderEarth() {
-  const st = earthState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
-  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-  const add = (l, el) => g.append(h('label', {}, l), el);
-  add('Toprak özdirenci ρ [Ω·m]', inp('rho')); add('Çubuk boyu L [m]', inp('L')); add('Çubuk çapı d [m]', inp('d', { step: '0.001' }));
-  add('Paralel çubuk sayısı n', inp('n', { step: '1', min: '1' })); add('Verim η (aralığa bağlı)', inp('eta', { step: '0.05' }));
-  add('Ağ alanı A [m²]', inp('A')); add('Ağ iletken uzunluğu [m]', inp('Lm')); add('Hedef R [Ω]', inp('target'));
-  function upd() {
-    const R1 = rodResistance(st.rho, st.L, st.d);
-    const Rn = parallelRods(R1, Math.max(1, Math.round(st.n)), st.eta || 1);
-    const Rm = meshResistance(st.rho, st.A, st.Lm);
-    let need = 1; while (need < 200 && parallelRods(R1, need, st.eta || 1) > st.target) need++;
-    res.replaceChildren(
-      h('div', {}, `Tek çubuk: R₁ = ρ/(2πL)·ln(4L/d) = ${fmt(R1, 2)} Ω`),
-      h('div', {}, `${Math.round(st.n)} çubuk: R ≈ R₁/(n·η) = `, h('span', { class: Rn <= st.target ? 'ok' : 'bad' }, `${fmt(Rn, 2)} Ω`)),
-      h('div', {}, `Hedef ${fmt(st.target, 2)} Ω için (aynı η ile) ≈ ${need < 200 ? need : '>200'} çubuk`),
-      h('div', {}, 'Ağ (Laurent–Niemann): R = ρ/4·√(π/A) + ρ/L = ', h('span', { class: Rm <= st.target ? 'ok' : 'bad' }, `${fmt(Rm, 2)} Ω`)));
-  }
-  upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, 'Bağıntılar homojen toprak için yaklaşıktır. η çubuk aralığı/boyu oranına göre değişir (aralık ≥ 2L için genellikle daha yüksek). ρ yerinde ölçümle (Wenner) belirlenmeli; sonuç ölçümle doğrulanmalı ve ilgili topraklama yönetmeliği sınırlarıyla karşılaştırılmalıdır.'));
-}
-
-const izState = { ins: 'PVC', method: 'C', loaded: 3, ambient: 30, group: 1, groupMode: 'bunch', S: 16, In: 63 };
-function renderIz() {
-  const st = izState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
-  const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)));
-  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-  const add = (l, el) => g.append(h('label', {}, l), el);
-  add('Yalıtım', sel('ins', [['PVC', 'PVC 70 °C (NYM, NYY, H05VV)'], ['XLPE', 'XLPE/EPR 90 °C (N2XH, N2XY)']]));
-  add('Döşeme', sel('method', Object.entries(METHODS)));
-  add('Yüklü iletken', sel('loaded', [[2, '2 (1 faz)'], [3, '3 (3 faz)']]));
-  add('Ortam sıcaklığı [°C]', inp('ambient'));
-  add('Gruplanan devre', inp('group', { step: '1' }));
-  add('Gruplama düzeni', sel('groupMode', [['bunch', 'Demet / boru / kapalı'], ['layer', 'Duvarda tek sıra']]));
-  add('Kesit S [mm²] (Cu)', sel('S', IZ_SECTIONS.map((x) => [x, String(x).replace('.', ',')])));
-  add('Koruma In [A]', inp('In'));
-  function upd() {
-    const o = { ...st };
-    const r = izCorrected(st.S, o);
-    const need = minSectionForIn(st.In, o);
-    if (!r) { res.replaceChildren(h('div', { class: 'bad' }, 'Bu koşullar için tablo değeri yok (ortam sıcaklığı yalıtım sınırını aşıyor olabilir)')); return; }
-    res.replaceChildren(
-      h('div', {}, `Iz (tablo, 30 °C) = ${fmt(r.Iz, 1)} A   kθ = ${fmt(r.kt, 2)}   kg = ${fmt(r.kg, 2)}`),
-      h('div', {}, `Iz′ = ${fmt(r.Iz, 1)} × ${fmt(r.kt, 2)} × ${fmt(r.kg, 2)} = `, h('span', { class: r.IzC >= st.In ? 'ok' : 'bad' }, `${fmt(r.IzC, 1)} A`), `  → In ${fmt(st.In, 0)} A ${r.IzC >= st.In ? '≤ Iz′ UYGUN' : '> Iz′ UYGUN DEĞİL'}`),
-      h('div', {}, `In = ${fmt(st.In, 0)} A için en küçük kesit: ${need ?? '>300'} mm²`));
-  }
-  upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, 'IEC 60364-5-52: Iz Tablo B.52.4 (PVC) / B.52.5 (XLPE), bakır iletken, ortam havası 30 °C; kθ Tablo B.52.14 (aradaki sıcaklıkta bir üst değer), kg Tablo B.52.17. Koşul: Ib ≤ In ≤ Iz′ (IEC 60898 MCB ve IEC 60947-2 şalterlerde I2 ≤ 1,45·Iz kendiliğinden sağlanır). Toprak altı döşeme (D) ve alüminyum için üretici tablosu kullanılmalıdır.'));
-}
-
-const thermState = { I: 10, t: 0.1, kKey: 'Cu-PVC', S: 16 };
-function renderThermal() {
-  const st = thermState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
-  const ksel = h('select', { onchange: (e) => { st.kKey = e.target.value; upd(); } }, ...Object.entries(K_THERMAL).map(([n, v]) => h('option', { value: n, selected: n === st.kKey }, `${n.replace('-', ' / ')} — k=${v}`)));
-  const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-  const add = (l, el) => g.append(h('label', {}, l), el);
-  add('Kısa devre akımı I [kA]', inp('I')); add('Açma süresi t [s]', inp('t', { step: '0.01' })); add('İletken / yalıtım', ksel); add('Seçilen kesit S [mm²]', inp('S'));
-  function upd() {
-    const k = K_THERMAL[st.kKey];
-    const Smin = thermalMinSection(st.I, st.t, k);
-    const Imax = thermalMaxCurrent(st.S, st.t, k);
-    const std = SECTIONS.find((s) => s >= Smin - 1e-9);
-    res.replaceChildren(
-      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${k} = ${fmt(Smin, 2)} mm²  → standart ${std ?? '>300'} mm²`),
-      h('div', {}, `${fmt(st.S, 1)} mm² için izin verilen: `, h('span', { class: Imax >= st.I ? 'ok' : 'bad' }, `${fmt(Imax, 2)} kA (${fmt(st.t, 3)} s)`), Imax >= st.I ? '  UYGUN' : '  UYGUN DEĞİL'));
-  }
-  upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, 'Adyabatik bağıntı t ≤ 5 s için geçerlidir. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.'));
-}
-
-function insertCalcNote() {
-  const st = calcState, r = st.last?.r;
-  if (!r) return;
-  const b = selBox();
-  const ext = doc.extents();
-  const at = b ? [b[2], b[3]] : ext ? [ext[0], ext[3]] : [0, 0];
-  const hgt = app.textHeight || editor.defaultTextHeight();
-  const name = 'E-HESAP';
-  if (!doc.layers.has(name)) doc.addLayer(name, '#00ff7f');
-  const lines = [
-    `${st.cable} ${st.parallel > 1 ? st.parallel + 'x(' : ''}${st.phase === 3 ? (st.cores || '4x') : (st.cores || '3x')}${String(st.S).replace('.', ',')}${st.parallel > 1 ? ')' : ''} mm² ${st.mat}`,
-    `L=${fmt(st.L, 1)} m  P=${fmt(r.P, 2)} kW  I=${fmt(r.I, 1)} A  cosφ=${fmt(st.cosphi, 2)}`,
-    `ΔU=${fmt(r.dU, 2)} V  %e=${fmt(r.pct, 2)} (sınır %${fmt(st.limit, 2)}) ${st.last.ok ? 'UYGUN' : 'UYGUN DEĞİL'}`,
-  ];
-  doc.addEntities('Gerilim düşümü notu', [{ type: 'MTEXT', layer: name, colorIndex: 256, insertionPoint: { x: at[0] + hgt, y: at[1] + hgt * 4 }, textHeight: hgt, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: 0, lineSpacing: 1 }]);
-  toast('Hesap notu E-HESAP katmanına eklendi');
-}
-
 // ---------- Otomatik kurtarma (IndexedDB) ----------
 const IDB = {
   db: null,
@@ -2442,7 +2015,7 @@ function renderRecent() {
   if (!box) return;
   const list = desktop ? recentFiles() : [];
   box.replaceChildren(...(list.length ? [h('div', { class: 'section-title' }, 'Son açılanlar')] : []),
-    ...list.map((p) => h('button', { class: 'link recent', title: p, onclick: async () => { const f = await desktop.openPath(p); if (f) openBuffer(f.name, f.data, f.path); else toast('Dosya bulunamadı: ' + p, true); } }, p.split(/[\\/]/).pop())));
+    ...list.map((p) => h('button', { class: 'link recent', title: p, onclick: async () => { const f = await desktop.openPath(p); if (f) openBuffer(f.name, f.data, f.path); else toast('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ' + p, true); } }, p.split(/[\\/]/).pop())));
 }
 
 // ---------- PWA (web sürümü çevrimdışı) ----------

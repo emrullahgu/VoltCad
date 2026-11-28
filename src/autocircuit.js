@@ -11,7 +11,7 @@ import {
   isLoadSymbol, typeKey, getAttr, setAttr, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
   circuitOfRoute, newCircuitDefaults, symbolInfo, routeLengths, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
-import { computeProject, cableName } from './panel.js';
+import { computeProject, cableName, rowIssues } from './panel.js';
 
 export const CAT_LABEL = { aydinlatma: 'Aydınlatma', priz: 'Priz', priz3f: 'Trifaze priz' };
 export const DEFAULT_CAT_ORDER = ['aydinlatma', 'priz', 'priz3f'];
@@ -412,16 +412,8 @@ export function panelSymbolIds(doc, name) {
   return out;
 }
 
-/** Cetvel satırının uygunsuzlukları (pano cetveli ile aynı ölçütler + In ≥ Ib ve Σ%e sınırı) */
-export function rowIssues(pn, row) {
-  const issues = [], lim = +pn.limit, limT = +pn.limitTotal;
-  if (row.warnIn) issues.push({ kind: 'In', text: `In ${row.InUsed} A < Ib ${nf(row.I, 1)} A (In ≥ Ib sağlanmıyor)` });
-  if (row.okIz === false) issues.push({ kind: 'Iz', text: `In ${row.InUsed} A > Iz′ ${nf(row.IzC, 1)} A (In ≤ Iz′ sağlanmıyor; en az ${nf(row.Sin, 1)} mm²)` });
-  if (lim > 0 && row.pct > lim + EPS) issues.push({ kind: 'e', text: `%e ${nf(row.pct, 2)} > sınır %${nf(lim, 1)} (en az ${nf(row.Se, 1)} mm²)` });
-  if (limT > 0 && row.cum != null && row.cum > limT + EPS) issues.push({ kind: 'cum', text: `kaynaktan Σ%e ${nf(row.cum, 2)} > sınır %${nf(limT, 1)}` });
-  if (row.loop?.ok === false) issues.push({ kind: 'loop', text: `Zs·Ia = ${nf(row.loop.Zs, 3)} Ω × ${nf(row.loop.Ia, 0)} A = ${nf(row.loop.Zs * row.loop.Ia, 0)} V > U0 = ${pn.U1 || 230} V (otomatik kesme sağlanmıyor; en büyük boy ${nf(row.loop.Lmax, 0)} m)` });
-  return issues;
-}
+/** Cetvel satırının uygunsuzlukları: panel.js rowIssues (pano cetveli, rapor ve denetimde ortak ölçütler) */
+export { rowIssues };
 
 /**
  * Çizimdeki devrelerin cetvelle eşleşmesi: projedeki panonun cetvelinde satırı olmayan devreler ve P / L değeri
@@ -500,7 +492,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
       const r = res.get(pn.name);
       for (const row of r?.rows || []) {
         const issues = rowIssues(pn, row);
-        if (!issues.length) continue;
+        if (!issues.some((i) => !i.warn)) continue;
         const key = row.virtual ? null : circuitKey(pn.name, row.no);
         out.badRows.push({ pano: pn.name, no: String(row.no), desc: row.desc || '', virtual: !!row.virtual, issues, key, ids: row.virtual ? panelSymbolIds(doc, String(row.no).slice(1)) : circuitObjectIds(key, circuits, idx) });
       }

@@ -229,6 +229,10 @@ export function ieee80(o) {
   if (rodFit.placed < nR) warnings.push(`${nR} çubuğun yalnız ${rodFit.placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)`);
 
   const checks = { touch: cm.Em <= Etouch, step: cs.Es <= Estep, gpr: GPR <= Etouch };
+  // Türkiye: Elektrik Tesislerinde Topraklamalar Yönetmeliği'ndeki izin verilen dokunma gerilimi (UTp, arıza süresine bağlı eğri).
+  // Değer yönetmelikten kullanıcı tarafından okunup girilir (kodlanmamıştır); girilirse Em ≤ UTp ve GPR ≤ UTp ayrıca raporlanır.
+  const UTp = num(o.UTp) > 0 ? num(o.UTp) : null;
+  if (UTp != null) { checks.etty = cm.Em <= UTp; checks.ettyGpr = GPR <= UTp; }
   return {
     ok: true, errors, warnings, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,
@@ -237,7 +241,7 @@ export function ieee80(o) {
     Rg, IG, Ig, If, Sf, Df, Ta, dfSrc, f: num(o.f) > 0 ? num(o.f) : 50, GPR,
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
-    checks, safe: checks.touch && checks.step,
+    checks, UTp, safe: checks.touch && checks.step && (UTp == null || checks.etty),
   };
 }
 

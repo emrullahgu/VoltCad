@@ -7,7 +7,7 @@ import { CadDocument } from '../src/document.js';
 import { collect3D } from '../src/view3d.js';
 
 test('3B: kalınlık, 3DFACE ve 3B polyline toplanır', async () => {
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = fs.readFileSync('samples/test3d.dxf');
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
   const db = normalizeLibredwg(lib.convert(ptr));

@@ -41,7 +41,7 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 | **Seçicilik** | Ana şalter (MCB eğri/In veya MCCB In/Ii) ↔ devre kesicileri ve üst pano çıkışı ↔ tali pano ana şalteri: IEC 60898-1 / 60947-2 standart açma noktalarıyla aşırı yük bant ayrıklığı ve akım seçiciliği (Is = üst cihazın en düşük ani açma akımı, pano Ik'sı ile karşılaştırma: tam / kısmi / yok); zaman–akım (TCC) grafiği, SVG çıktı; raporda seçicilik sütunu |
 | **Hesap raporu (PDF)** | `RAPOR`: kapak (proje, yer, yapı sahibi, hazırlayan), genel kabuller ve bağıntılar (standart tablo kaynaklarıyla), proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′ = Iz·kθ·kg, R, X, %e, Σ%e, Zs·Ia ≤ U0 bağıntılarının sayısal açılımı, uygunsuzluk listesi; sayfa üst/alt bilgisi ve numarası |
 | **Tesisat → devre → pano** | `DEVRE`: seçili priz/armatür sembollerine PANO / DEVRE / GUC öznitelikleri (DWG/DXF ile taşınır; devre no sembol yanında görünür), panodan en yakın komşu sırasıyla dik açılı **linye güzergâhı** ve etiketi, sonuçların pano cetveline otomatik aktarımı (P = ΣGUC, L = güzergâh × (1+pay) + düşey pay, içerik özeti); cetvelde "Çizimden güncelle"; DXF'ten açılan çizimde güzergâh–devre ilişkisi etiketten yeniden kurulur |
-| Pano / tek hat | **Çok panolu proje** (ana pano → tali panolar; tali talep üst panoya çıkış devresi olarak yansır, kaynaktan devre sonuna **Σ%e** ve Σ sınırı denetimi, tali panoda **Ze'nin üst panodan türetilmesi**, **kolon şeması** çizimi); **METRAJ**: tüm panolardan tip bazında kablo boyları, MCB/RCD/ana şalter adetleri ve çizimdeki sembol adetleri (CSV + çizime tablo); devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; **akım taşıma kapasitesi Ib ≤ In ≤ Iz′** (IEC 60364-5-52 B.52.4/B.52.5, döşeme A1/B1/B2/C, ortam sıcaklığı B.52.14, gruplama B.52.17, elle Iz); **TN otomatik kesme** Zs·Ia ≤ U0 (Ze girişi, en büyük hat boyu); **kesitleri otomatik boyutlandır** (Iz + %e); **kesme kapasitesi** Ik3 ≤ Icn; tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
+| Pano / tek hat | **Çok panolu proje** (ana pano → tali panolar; tali talep üst panoya çıkış devresi olarak yansır, kaynaktan devre sonuna **Σ%e** ve Σ sınırı denetimi, tali panoda **Ze'nin üst panodan türetilmesi**, **kolon şeması** çizimi); **METRAJ**: tüm panolardan tip bazında kablo boyları, MCB/RCD/ana şalter adetleri ve çizimdeki sembol adetleri (CSV + çizime tablo); devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; **akım taşıma kapasitesi Ib ≤ In ≤ Iz′** (IEC 60364-5-52 B.52.2–B.52.5, B.52.10, B.52.12; döşeme A1/B1/B2/C/E/F/D1/D2, hava B.52.14 ve toprak B.52.15 sıcaklığı, gruplama B.52.17 — demet, tek sıra, delikli tava, merdiven tava; gömülüde kg ve kρ elle; Al ve 60 °C kauçuk kablolarda Iz elle zorunlu); **devre türüne göre %e sınırı** (aydınlatma, priz, motor, diğer) ve **besleme şekline göre Σ%e** (sayaçtan / kendi trafosundan); **motor devreleri** (Pel = P/η, kalkış akımına göre eğri kontrolü); **KAK** anma kaçak akımı ve tipi (AC/A/F/B), ana / yangın KAK, priz ek koruma denetimi; **TN otomatik kesme** Zs·Ia ≤ U0 (Ze girişi; kök panoda IEC 60909 faz-PE döngüsünden türetme, I"k1min, KAK ile kesme, en büyük hat boyu); **kesitleri otomatik boyutlandır** (Iz + %e); **kesme kapasitesi** Ik3 ≤ Icn; tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
 | Çıktı (eski) | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
 | Parametrik | Geometrik kısıtlamalar (yatay, düşey, paralel, dik, eşit, çakışık, sabit, eşmerkezli) ve boyutsal (uzunluk, yarıçap); tutamaçla düzenlemede ilişkiler korunur; CSHOW/DELCON |
 | Dinamik blok | Görünürlük durumlu bloklar (DYNBLOCK); hazır dinamik elektrik sembolleri (priz: normal/etanj/topraklı/çift, anahtar, armatür, koruma) — durum özellik panelinden değişir, DXF'e o durumun bloğu yazılır |
@@ -104,6 +104,20 @@ npm run dist:win     # Windows kurulum dosyaları (Windows'ta çalıştırın) -
 
 > Kurulum dosyası kod imzalı değildir; Windows SmartScreen ilk çalıştırmada uyarı verebilir (*Ek bilgi → Yine de çalıştır*). Kurumsal dağıtım için bir kod imzalama sertifikası (`CSC_LINK`, `CSC_KEY_PASSWORD` gizli değişkenleri) eklenebilir.
 
+## 0.8.1 — mühendislik incelemesi düzeltmeleri
+
+- H05RN-F / H07RN-F (60 °C kauçuk) artık XLPE sayılmıyor; IEC tablosu olmadığı için Iz elle girilmesi isteniyor.
+- Gerilim düşümü sınırı devre türüne göre (aydınlatma/priz %1,5, motor/diğer %3 varsayılan; değiştirilebilir); kaynaktan Σ%e besleme şekline göre (sayaçtan 1,5/3, trafodan 6,5/8) veya elle.
+- Motor devrelerinde P mil gücü: Pel = P/η (η boşsa 0,85 kabul + uyarı); kalkış akımına göre MCB eğrisi kontrolü.
+- Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü (Dyn, Z(0)T = Z(1)T) ile türetiliyor; I"k1min = cmin·U0/Ze raporlanıyor.
+- KAK anma kaçak akımı ve tipi (AC/A/F/B), pano ana/yangın KAK'ı; priz devrelerinde ≤ 30 mA denetimi; MCB yetmeyen devrede KAK ile otomatik kesme (TN-S) değerlendirmesi; aydınlatma devreleri varsayılan KAK'lı.
+- Döşeme yöntemleri E, F, D1, D2; toprak sıcaklığı, delikli tava / merdiven tava gruplama katsayıları.
+- Seçicilik: aşırı yük bantları örtüşürse sonuç en fazla "kısmi".
+- Topraklama: basitleştirilmiş çubuk bağıntısı doğru adlandırıldı, Dwight bağıntısı eklendi; IEEE 80 ağ hesabına ETTY izin verilen dokunma gerilimi (UTp, kullanıcı girdisi) kontrolü.
+- Kompanzasyon: reaktif enerji oranı (endüktif / kapasitif) kontrolü.
+- Electron: renderer diske yalnız kullanıcının seçtiği / açtığı yollara sessizce yazabilir; diğer istekler kaydetme penceresi açar.
+- main.js'ten pano ve hesap arayüzleri `src/ui/` altına ayrıldı.
+
 ## Mimari
 
 ```
@@ -114,11 +128,16 @@ src/renderer.js        Canvas 2D çizim motoru (renk gruplu toplu çizim, görü
 src/editor.js          Seçim, yakalama, komutlar ve araçlar
 src/modify.js          Kırp, uzat, ötele, yuvarla, parçala geometrisi
 src/symbols.js         Elektrik sembol kütüphanesi ve blok metrajı
-src/calc.js            Gerilim düşümü hesabı
+src/calc.js            Gerilim düşümü, topraklama direnci (basitleştirilmiş ve Dwight), ısıl dayanım
+src/ampacity.js        Iz tabloları (IEC 60364-5-52), düzeltme katsayıları, otomatik kesme (Zs)
+src/sc60909.js         IEC 60909 kısa devre zinciri ve faz-PE döngüsü (Ik1min)
+src/compensation.js    Kompanzasyon, rezonans, filtreli kademe, reaktif oran kontrolü
 src/pdf.js             Ölçekli vektörel PDF yazıcı (harici kütüphane yok)
 src/dxf2004.js         DXF 2004 yazıcı (src/dxf-template.js iskeleti tools/make_dxf_template.py ile ezdxf'ten üretilir)
 src/boundary.js        İç noktadan kapalı sınır bulma (düzlemsel graf, yüz izleme)
-src/panel.js           Pano hesap cetveli, faz dengeleme, tek hat şeması üretimi
+src/panel.js           Pano hesap cetveli, devre türü / %e sınırları, motor ve KAK kontrolleri, faz dengeleme, tek hat şeması
+src/ui/panel-ui.js     Pano cetveli, kaynak/trafo, zaman–akım ve metraj diyalogları
+src/ui/calc-panel.js   Hesap sekmesi (gerilim düşümü, kompanzasyon, kısa devre, topraklama, Iz, ısıl dayanım)
 src/lisp.js            AutoLISP yorumlayıcısı (okuyucu, değerlendirici, yerleşik fonksiyonlar, entget/ssget)
 src/cmdengine.js       (command ...) ve .scr için komut motoru
 src/pdfimport.js       PDF ve koordinat içe aktarma (pdf.js)
@@ -127,7 +146,7 @@ src/lighting.js        Aydınlatma (lümen yöntemi) ve ızgara yerleşimi
 src/dcl.js             DCL ayrıştırıcı ve AutoLISP diyalog fonksiyonları
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
-electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC)
+electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC; diske yazma yalnız kullanıcının seçtiği / açtığı yollara)
 ```
 
 ## Lisans

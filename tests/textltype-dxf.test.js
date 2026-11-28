@@ -15,7 +15,7 @@ const D2R = Math.PI / 180;
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-textltype-'));
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 /** parser.worker.js ile aynı yol: convert + enrichTables + belgeye yükleme */
 function loadDxf(text, name = 'x.dxf') {

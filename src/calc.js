@@ -56,8 +56,13 @@ export function unitToMeter(units) {
 }
 
 // ---------- Topraklama ----------
-/** Düşey çubuk (Dwight): R = ρ/(2πL)·ln(4L/d)   ρ [Ω·m], L [m], d [m] */
+/**
+ * Düşey çubuk — basitleştirilmiş bağıntı: R = ρ/(2πL)·ln(4L/d)   ρ [Ω·m], L [m], d [m]
+ * Dwight bağıntısından (aşağıda) tipik çubuklarda %3–6 büyük sonuç verir (güvenli taraf).
+ */
 export function rodResistance(rho, L, d) { return (rho / (2 * Math.PI * L)) * Math.log((4 * L) / d); }
+/** Düşey çubuk — Dwight (1936): R = ρ/(2πL)·[ln(8L/d) − 1]  (= ρ/(2πL)·[ln(4L/a) − 1], a = d/2) */
+export function rodResistanceDwight(rho, L, d) { return (rho / (2 * Math.PI * L)) * (Math.log((8 * L) / d) - 1); }
 /** n paralel çubuk: R ≈ R1 / (n·η)  (η: karşılıklı etkileşim verimi, aralığa bağlı; kullanıcı girer) */
 export function parallelRods(R1, n, eta) { return R1 / (n * eta); }
 /** Topraklama ağı (Laurent–Niemann): R = ρ/4·√(π/A) + ρ/Ltop   A [m²], Ltop gömülü iletken toplam uzunluğu [m] */

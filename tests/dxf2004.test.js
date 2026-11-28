@@ -8,7 +8,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 const parse = (buf, dxf) => {
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
   const ptr = lib.dwg_read_data(ab, dxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);

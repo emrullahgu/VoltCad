@@ -306,7 +306,7 @@ print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in aud.
   }
 
   // libredwg ile geri okuma: LWPOLYLINE kalınlığı/yüksekliği ve 3DFACE görünmez kenar bayrakları korunur
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = Buffer.from(txt, 'latin1');
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
   const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);

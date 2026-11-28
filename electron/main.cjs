@@ -16,6 +16,32 @@ function fileArg(argv) {
   return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
 }
 
+// ---------- Güvenilir yollar ----------
+// Oluşturucu (renderer) süreci diske yalnız kullanıcının bir dosya penceresinde seçtiği, dosya ilişkilendirmesiyle / komut
+// satırından açtığı ya da daha önce bu yollarla açılıp kaydedilmiş yollara yazabilir ve "son dosyalar"dan okuyabilir.
+// Liste userData/trusted-paths.json içinde saklanır. Başka bir yol için kaydetme isteği gelirse sessizce yazılmaz,
+// kullanıcıya kaydetme penceresi gösterilir.
+const TRUST_MAX = 200;
+const OPEN_EXT = /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i;
+const SAVE_EXT = /\.(dxf|vcad|svg|png|pdf|csv|lsp|scr|txt|json)$/i;
+const keyOf = (p) => { const r = path.resolve(String(p)); return process.platform === 'win32' ? r.toLowerCase() : r; };
+let trusted = null;
+const trustFile = () => path.join(app.getPath('userData'), 'trusted-paths.json');
+function loadTrusted() {
+  if (trusted) return trusted;
+  trusted = new Map();
+  try { for (const p of JSON.parse(fs.readFileSync(trustFile(), 'utf8'))) if (typeof p === 'string') trusted.set(keyOf(p), p); } catch { /* ilk çalışma */ }
+  return trusted;
+}
+function trust(p) {
+  if (!p) return;
+  const t = loadTrusted(), k = keyOf(p);
+  t.delete(k); t.set(k, path.resolve(p));
+  while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
+  try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); fs.writeFileSync(trustFile(), JSON.stringify([...t.values()])); } catch { /* yok say */ }
+}
+const isTrusted = (p) => typeof p === 'string' && loadTrusted().has(keyOf(p));
+
 function readForRenderer(p) {
   const buf = fs.readFileSync(p);
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
@@ -25,7 +51,7 @@ let rendererReady = false;
 function sendOpen(p) {
   if (!p) return;
   if (!win || !rendererReady) { pendingFile = p; return; }
-  try { win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox('Dosya açılamadı', String(e.message || e)); }
+  try { trust(p); win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox('Dosya açılamadı', String(e.message || e)); }
 }
 
 function createWindow() {
@@ -84,22 +110,28 @@ else {
 ipcMain.handle('open-file', async (_e, filters) => {
   const r = await dialog.showOpenDialog(win, { title: 'Dosya aç', properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: 'Tüm dosyalar', extensions: ['*'] }] : [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'VoltCAD projesi', extensions: ['vcad'] }, { name: 'PDF / LISP / Script / Koordinat / Resim', extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
+  trust(r.filePaths[0]);
   return readForRenderer(r.filePaths[0]);
 });
 
+// "Son dosyalar": yalnız güvenilir listedeki yollar (kullanıcının daha önce açtığı / kaydettiği dosyalar) okunur
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
   return null;
 });
 
 ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) => {
-  let target = p;
+  let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) ? p : null;
   if (!target) {
-    const r = await dialog.showSaveDialog(win, { title: 'Kaydet', defaultPath: defaultName, filters });
+    // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
+    const safeName = typeof defaultName === 'string' ? path.basename(defaultName) : undefined;
+    const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), path.basename(p)) : safeName;
+    const r = await dialog.showSaveDialog(win, { title: 'Kaydet', defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
   }
   fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data));
+  trust(target);
   return target;
 });
 

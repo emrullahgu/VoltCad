@@ -9,7 +9,7 @@ import { linePath } from '../editor.js';
 export const DEFAULTS = {
   rho: 400, rhoS: 2500, hs: 0.102, Lx: 70, Ly: 70, mode: 'D', D: 7, nX: 11, nY: 11, h: 0.5, d: 0.01,
   nR: 20, Lr: 7.5, rodPlace: 'perimeter', igMode: 'direct', IG: 1908, If: 3180, Sf: 0.6, Df: '', XR: '', f: 50,
-  tf: 0.5, ts: 0.5, weight: 50, report: false,
+  tf: 0.5, ts: 0.5, weight: 50, UTp: '', report: false,
 };
 const KEY = 'earthgrid';
 let fallback = null;
@@ -69,6 +69,7 @@ function formView(st, { lockDims = false, onChange }) {
     add('Arıza süresi tf [s]', inp('tf', { step: '0.01' }), 'Df hesabında kullanılır');
     add('Şok süresi ts [s]', inp('ts', { step: '0.01' }), 'İzin verilen vücut akımı/gerilimi için');
     add('Kontrol ölçütü', sel('weight', [[50, '50 kg vücut ağırlığı (proje kabulü)'], [70, '70 kg vücut ağırlığı (proje kabulü)']]));
+    add('ETTY izin verilen dokunma gerilimi UTp [V]', inp('UTp', { placeholder: 'yönetmelikten, tf için' }), 'Elektrik Tesislerinde Topraklamalar Yönetmeliği: arıza süresine (tf) göre izin verilen dokunma gerilimi eğrisinden okunan değer. Girilirse Em ve GPR bu değerle de karşılaştırılır; Türkiye projelerinde esas alınan ölçüttür.');
     const rep = h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { st.report = e.target.checked; onChange(); } });
     wrap.replaceChildren(g, h('label', { class: 'chk' }, rep, 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'));
   };
@@ -102,11 +103,15 @@ function checkNodes(r) {
   const line = (lbl, v, lim, limLbl, ok) => h('div', {}, `${lbl} = ${fmt(v, 1)} V ${ok ? '≤' : '>'} ${limLbl} = ${fmt(lim, 1)} V  `, h('span', { class: ok ? 'ok' : 'bad' }, ok ? 'UYGUN' : 'UYGUN DEĞİL'));
   out.push(line('Em', r.Em, r.Etouch, `Edokunma,${w}`, r.checks.touch));
   out.push(line('Es', r.Es, r.Estep, `Eadım,${w}`, r.checks.step));
+  if (r.UTp != null) {
+    out.push(line('Em', r.Em, r.UTp, 'UTp (ETTY)', r.checks.etty));
+    out.push(h('div', {}, `GPR = ${fmt(r.GPR, 0)} V ${r.checks.ettyGpr ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ettyGpr ? '' : ' — yönetmelikteki ek önlemler / ayrıntılı dokunma gerilimi ölçümü gerekir'}`));
+  } else out.push(h('div', { style: WARN }, '⚠ ETTY izin verilen dokunma gerilimi (UTp) girilmedi: Türkiye projelerinde Elektrik Tesislerinde Topraklamalar Yönetmeliği sınırı esas alınır'));
   out.push(h('div', {}, r.checks.gpr
     ? `GPR = ${fmt(r.GPR, 0)} V ≤ Edokunma,${w}: ağ dokunma gerilimini aşacak potansiyele yükselmez (ayrıntılı analiz gerekmez)`
     : `GPR = ${fmt(r.GPR, 0)} V > Edokunma,${w}: ağ (Em) ve adım (Es) kontrolü belirleyicidir`));
   out.push(h('div', { style: 'margin-top:4px' }, h('span', { class: r.safe ? 'ok' : 'bad' }, r.safe
-    ? 'Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini sağlıyor'
+    ? `Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini${r.UTp != null ? ' ve ETTY UTp sınırını' : ''} sağlıyor`
     : 'Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın')));
   for (const t of r.warnings) out.push(h('div', { style: WARN }, '⚠ ' + t));
   return out;
@@ -115,7 +120,8 @@ function checkNodes(r) {
 const NOTE = 'IEEE Std 80-2013 basitleştirilmiş denklemleri: homojen toprak, eşit aralıklı dikdörtgen ağ. Denklem numarası yalnız kesin bilinen bağıntılarda verilmiştir (27, 29, 30, 32, 33, 52); '
   + 'diğerleri numarasız yazılmıştır, standart metniyle karşılaştırın. ρ yerinde ölçümle belirlenmeli; çok katmanlı toprak, düzensiz ağ veya geçerlilik sınırları dışındaki durumlarda bilgisayar destekli analiz gerekir. '
   + 'ρs, hs, Sf, Df ve vücut ağırlığı (50/70 kg) proje kabulüdür; varsayılan değerler yalnız örnektir. İletken kesiti (ısıl dayanım) ve aktarılan potansiyeller bu hesapta yoktur. '
-  + 'Türkiye "Elektrik Tesislerinde Topraklamalar Yönetmeliği" izin verilen dokunma gerilimi sınırları burada kodlanmamıştır — sonuçları yönetmelikteki sınırlarla ayrıca karşılaştırın.';
+  + 'Türkiye\'deki projelerde izin verilen dokunma gerilimi için "Elektrik Tesislerinde Topraklamalar Yönetmeliği" (arıza süresine bağlı UTp eğrisi) esas alınır; IEEE 80 sınırları karşılaştırma amaçlıdır. '
+  + 'UTp yönetmelikten okunup girildiğinde Em ve GPR bu değerle ayrıca karşılaştırılır; girilmemişse yönetmelik kontrolü yapılmamıştır.';
 
 // ---------------- Hesap sekmesi ----------------
 registerCalc({
@@ -246,6 +252,12 @@ registerReportSection((D, ctx = {}) => {
   D.para(`Em = ${f(r.Em, 1)} V ${r.checks.touch ? '≤' : '>'} Edokunma,${w} = ${f(r.Etouch, 1)} V — ${r.checks.touch ? 'UYGUN' : 'UYGUN DEĞİL'}`, 9, { bold: true, color: r.checks.touch ? OK : BAD, gap: 0.6 });
   D.para(`Es = ${f(r.Es, 1)} V ${r.checks.step ? '≤' : '>'} Eadım,${w} = ${f(r.Estep, 1)} V — ${r.checks.step ? 'UYGUN' : 'UYGUN DEĞİL'}`, 9, { bold: true, color: r.checks.step ? OK : BAD, gap: 0.6 });
   D.para(`GPR = IG·Rg = ${f(r.GPR, 0)} V ${r.checks.gpr ? '≤' : '>'} Edokunma,${w}`, 8.5, { gap: 1 });
+  if (r.UTp != null) {
+    D.para(`ETTY: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${r.checks.etty ? 'UYGUN' : 'UYGUN DEĞİL'}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: r.checks.etty ? OK : BAD, gap: 0.6 });
+    if (!r.checks.etty) ctx.issues?.push(`Topraklama ağı (ETTY): Em = ${f(r.Em, 1)} V > UTp = ${f(r.UTp, 0)} V`);
+  } else {
+    D.para('ETTY izin verilen dokunma gerilimi (UTp) girilmedi — Elektrik Tesislerinde Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', 8.5, { color: WARNC, gap: 0.6 });
+  }
   for (const t of r.warnings) D.para('Uyarı: ' + t, 8, { color: WARNC, gap: 0.4 });
   D.para(NOTE, 7.8, { color: '0.3 0.3 0.35' });
   if (!r.checks.touch) ctx.issues?.push(`Topraklama ağı (IEEE 80): Em = ${f(r.Em, 1)} V > Edokunma,${w} = ${f(r.Etouch, 1)} V`);

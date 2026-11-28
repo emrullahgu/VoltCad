@@ -1,5 +1,5 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
-import { computeProject } from './panel.js';
+import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
@@ -22,10 +22,12 @@ export function projectBoq(list, doc = null, src = null) {
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       add(mcb, `Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, 1);
-      if (c.rcd) add(rcd, `Kaçak akım rölesi (RCD) 30 mA ${three ? '4P' : '2P'}`, 1);
+      const k = rcdOf(c);
+      if (k) add(rcd, `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 1);
     }
     if (pn.feeder?.cable) add(cables, normCable(pn.feeder.cable), +pn.feeder.L || 0);
     if (r?.main) add(mains, `Pano ana şalteri 3x${r.main} A`, 1);
+    if (mainRcdLabel(pn)) add(rcd, `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
   for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: 'Kablolar', item: k, qty: +v.toFixed(1), unit: 'm' });
@@ -48,7 +50,7 @@ export function projectBoq(list, doc = null, src = null) {
   }
   const notes = [
     'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
-    'Her işaretli devre için ayrı RCD kabul edilmiştir (1F: 2P, 3F: 4P). RCD tipi (AC/A/F/B) ve ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
+    'Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
   ];
   return { rows, notes };
 }

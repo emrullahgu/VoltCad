@@ -43,16 +43,20 @@ export function selectivity(up, down, Ik = null) {
   const overload = D.thHi <= U.thLo + 1e-9;
   const Is = U.magLo;
   const magOk = D.magHi < Is; // alt cihaz Is'ten önce kesin olarak ani açar
-  let level;
+  let level, reason = null;
   if (!magOk) level = 'yok';
   else if (Ik != null && Ik > 0) level = Ik <= Is ? 'tam' : 'kısmi';
   else level = 'kısmi?';
-  return { overload, Is, magOk, level, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+  // aşırı yük bantları örtüşüyorsa kısa devre bölgesi ne olursa olsun tam seçicilik yoktur
+  if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; }
+  return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
 export const levelText = (s) => ({
   tam: `tam seçici (Ik ≤ Is = ${Math.round(s.Is)} A)`,
-  kısmi: `kısmi seçici: Is = ${Math.round(s.Is)} A'e kadar (Ik = ${Math.round(s.Ik)} A) — üretici seçicilik tablosuyla doğrulayın`,
+  kısmi: s.reason === 'aşırı yük'
+    ? `kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = ${Math.round(s.Is)} A'e kadar seçici`
+    : `kısmi seçici: Is = ${Math.round(s.Is)} A'e kadar (Ik = ${Math.round(s.Ik)} A) — üretici seçicilik tablosuyla doğrulayın`,
   'kısmi?': `Is = ${Math.round(s.Is)} A'e kadar seçici (Ik bilinmiyor)`,
   yok: `seçici değil — alt cihazın ani açma üst sınırı ${Math.round(s.downMagHi)} A ≥ üst cihazın ani açma alt sınırı ${Math.round(s.upMagLo)} A`,
 }[s.level]);
