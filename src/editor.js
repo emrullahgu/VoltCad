@@ -763,7 +763,7 @@ export class Editor {
     str = str.trim();
     if (!str) { this.enter(); return; }
     if (this.tool) {
-      if (this.tool.onValue?.(str)) { this.r.request(); return; }
+      if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       const p = this.parsePoint(str);
       if (p && this.tool.onPoint) { this.tool.onPoint(p); this.r.request(); return; }
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str) && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
@@ -1468,7 +1468,7 @@ const TOOLS = {
     const picked = new Set([...ed.sel].filter((id) => ok(ed.doc.items.get(id))));
     const rings = [];
     ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged();
-    const status = () => `TARAMA — ${picked.size + rings.length} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: desen seç`;
+    const status = () => `TARAMA — ${picked.size + rings.length} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: desen seç${EXT.toolOptions?.hatch?.hint?.(ed) ?? ''}`;
     const t = {
       prompt: status(),
       onPoint(p) {
@@ -1477,8 +1477,8 @@ const TOOLS = {
           if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
           ed.selectionChanged(); ed.setPrompt(status()); return;
         }
-        const ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-        if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan görünür ekranda tamamen kapalı olmalı)', true); return; }
+        const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'hatch') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+        if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)' : 'Kapalı sınır bulunamadı (alan görünür ekranda tamamen kapalı olmalı)', true); return; }
         rings.push(ring); ed.setPrompt(status());
       },
       async finish() {
@@ -1539,7 +1539,7 @@ const TOOLS = {
       const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1));
       let ring = null;
       if (id != null) ring = bulgePts(ed.doc.items.get(id).e.vertices, true);
-      else ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+      else ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'light') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
       if (!ring) { ed.app.message('Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)', true); return; }
       ed.finishTool();
       ed.app.lightDialog?.(ring);
@@ -1577,7 +1577,7 @@ const TOOLS = {
       prompt: 'ALAN (iç nokta) — Ölçülecek alanın içine tıklayın (toplam alınır; Enter: bitir)',
       rings: [],
       onPoint(p) {
-        const ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+        const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'area') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
         if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)', true); return; }
         let A = 0, P = 0;
         for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; A += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; P += Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1]); }

@@ -4,10 +4,12 @@
 //   WIPEOUT  noktalar (Enter: oluştur) | P = kapalı polyline'dan | Ç = çerçeveler AÇIK/KAPALI (çizimdeki tüm maskeler)
 //   MEA  M = mesafe (Ç: çoklu nokta) | Y = yarıçap | A = açı (yay, daire, iki çizgi veya Enter: köşe) | L = alan (N nesne, E ekle, Ç çıkar)
 //   MA   kaynak nesne → hedefler (tıklama veya boş alanda pencere); A = Özellik ayarları (onay kutuları)
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost, getSysvar } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
-import { regionAt, regionPolylines, ringArea } from '../boundtools.js';
+import { regionPolylines, ringArea } from '../boundtools.js';
+import { pickRegion } from '../gaptol.js';
+import { gapTolOption } from './gaptol.js';
 import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
@@ -100,23 +102,26 @@ const sameRing = (a, b) => a.length === b.length && Math.abs(ringArea(a) - ringA
 
 export function boundaryTool(ed) {
   const picks = []; // {p, region}
-  const compute = (p) => regionAt(ed.doc, p[0], p[1], ed.r?.viewRect?.() || ed.doc.extents?.(false) || [-1e9, -1e9, 1e9, 1e9], { islands: geomSettings.islands });
+  // HPGAPTOL > 0: tolerans içindeki açıklıklar düz köprüyle kapatılır; bölge ekrana sığmıyorsa arama büyütülür (src/gaptol.js)
+  const compute = (p) => pickRegion(ed.doc, p[0], p[1], ed.r?.viewRect?.() || ed.doc.extents?.(false) || [-1e9, -1e9, 1e9, 1e9], { islands: geomSettings.islands, gapTol: getSysvar('HPGAPTOL', 0) });
   const t = {
     prompt: '',
     refresh() {
-      t.prompt = `SINIR (BO) [ada algılama: ${geomSettings.islands ? 'AÇIK' : 'KAPALI'}] — İç noktaya tıklayın (${picks.length} bölge) · A=Ada algılama G=Geri al · Enter: oluştur`;
+      t.prompt = `SINIR (BO) [ada algılama: ${geomSettings.islands ? 'AÇIK' : 'KAPALI'}] — İç noktaya tıklayın (${picks.length} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı (${fmt(getSysvar('HPGAPTOL', 0), 6)}) · Enter: oluştur`;
       ed.setPrompt(t.prompt);
     },
     onPoint(p) {
       const reg = compute(p);
       if (reg?.tooMany) { msg(ed, 'Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin', true); return; }
-      if (!reg) { msg(ed, 'Kapalı sınır bulunamadı (bölge ekranda tamamen görünür ve kapalı olmalı)', true); return; }
+      if (!reg) { msg(ed, `Kapalı sınır bulunamadı (bölge kapalı olmalı${getSysvar('HPGAPTOL', 0) > 0 ? ` veya açıklıklar HPGAPTOL = ${fmt(getSysvar('HPGAPTOL', 0), 6)} değerinden küçük olmalı` : '; açıklıklar için T ile boşluk toleransı verin'})`, true); return; }
       if (picks.some((q) => sameRing(q.region.outer, reg.outer))) { msg(ed, 'Bu bölge zaten seçildi'); return; }
       picks.push({ p, region: reg });
-      msg(ed, `Bölge ${picks.length}: net alan ${areaText(ed, regionPolylines(reg, { arcs: geomSettings.arcs }).area)}${reg.islands.length ? ` (${reg.islands.length} ada düşüldü)` : ''}`);
+      msg(ed, `Bölge ${picks.length}: net alan ${areaText(ed, regionPolylines(reg, { arcs: geomSettings.arcs }).area)}${reg.islands.length ? ` (${reg.islands.length} ada düşüldü)` : ''}${reg.bridges?.length ? ` — ${reg.bridges.length} boşluk köprülendi` : ''}${reg.expanded ? ' — bölge ekran dışına taşıyor, tüm sınır kullanıldı' : ''}`);
       t.refresh();
     },
     onValue(s) {
+      // T: boşluk toleransı (HPGAPTOL); seçilmiş bölgeler yeni değerle yeniden hesaplanır
+      if (gapTolOption(ed, s, t, () => { for (const q of picks) q.region = compute(q.p) || q.region; t.refresh(); })) return true;
       const v = up(s);
       if (/^(A|ADA|I|ISLAND)$/.test(v)) {
         geomSettings.islands = !geomSettings.islands;
@@ -157,6 +162,11 @@ export function boundaryTool(ed) {
           ctx.closePath();
         }
         ctx.fill('evenodd'); ctx.stroke();
+        if (region.bridges?.length) { // köprülenen boşluklar: kesikli kırmızı
+          ctx.save(); ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; ctx.setLineDash([4, 3]); ctx.beginPath();
+          for (const b of region.bridges) { const [x1, y1] = r.toScreen(b[0], b[1]), [x2, y2] = r.toScreen(b[2], b[3]); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+          ctx.stroke(); ctx.restore();
+        }
       }
       ctx.restore();
     },
