@@ -295,7 +295,7 @@ test('cetvel uygunsuzlukları: Σ%e ve otomatik kesme metinleri', () => {
   const row = { pct: 1, cum: 4.5, okIz: true, loop: { ok: false, Zs: 2.5, Ia: 100, Lmax: 40 } };
   const is = rowIssues(pn, row);
   assert.deepEqual(is.map((i) => i.kind), ['cum', 'loop']);
-  assert.match(is[1].text, /2,5 Ω × 100 A > U0 = 230 V/);
+  assert.match(is[1].text, /2,5 Ω × 100 A = 250 V > U0 = 230 V/); // Zs·Ia = 2,5 · 100 = 250 V
 });
 
 test('DXF 2004: AUTODEVRE sonrası çizim ezdxf recover ile hatasız', () => {
