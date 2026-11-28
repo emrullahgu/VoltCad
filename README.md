@@ -52,10 +52,10 @@ Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF 
 
 - **DWG olarak kaydetme yoktur.** Düzeltilen çizim DXF olarak kaydedilir; AutoCAD'de açıp `SAVEAS` ile DWG yapılabilir.
 - R12 DXF'te karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) kayıtta **çizgi + yazıya dönüştürülür** (tarama desenleri LINE, dolu taramalar SOLID üçgenleri). Görüntülemede bu nesneler tam çizilir.
-- İç noktadan sınır bulma ekranda görünen geometriyle çalışır; adalar (iç içe kapalı alanlar) otomatik çıkarılmaz.
-- Pano modülü Iz'yi IEC 60364-5-52 tablolarından yalnız bakır ve A1/B1/B2/C döşeme için hesaplar; toprak altı (D), alüminyum veya üretici tablosu için Iz elle girilir. Seçicilik (koruma koordinasyonu) kontrolü yapılmaz.
-- PDF'te yazılar Helvetica ile basılır (SHX değil); kâğıt alanı (Layout) sekmeleri yerine model alanından pencere/ölçekle çıktı alınır.
-- Karmaşık çizgi tipleri (içinde yazı/şekil olan, örn. `GAS_LINE`) yalnız kesik kısmıyla çizilir.
+- İç noktadan sınır bulma (`BO`) ekranda görünen ve tamamen kapalı bölgeyle çalışır (boşluk toleransı yok); adalar `A` seçeneğiyle ayrı polyline olarak çıkarılır.
+- Pano modülü Iz'yi IEC 60364-5-52 tablolarından yalnız bakır ve A1/B1/B2/C döşeme için hesaplar; toprak altı (D), alüminyum veya üretici tablosu için Iz elle girilir. Seçicilik, IEC 60898-1 (MCB) ve IEC 60947-2 (MCCB, Ii ±%20) standart noktalarından türetilen zaman–akım bantlarıyla kontrol edilir; kesin değerlendirme için üretici eğrisi/seçicilik tablosu gerekir.
+- PDF'te yazılar Helvetica ile basılır (SHX değil); genişlik faktörü ve eğiklik uygulanır, yazı tipi ailesi uygulanmaz.
+- Karmaşık çizgi tiplerinin yazı öğeleri (`GAS_LINE` vb.) ekranda ve PDF'te çizilir; şekil (SHX shape) öğeleri çizilmez, boşluk kalır.
 - SPLINE uzatma desteklenmez; ELLIPSE/SPLINE ötelemesi uydurma noktalı SPLINE olarak üretilir (AutoCAD de ötelenmiş elipsi spline yapar). Yuvarla: doğru–doğru, doğru–yay/daire, yay–yay (daireler kırpılmaz); pah: iki LINE; ikisi de polyline'ın tüm doğru–doğru köşelerine (P seçeneği) uygulanabilir.
 - Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
 - 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
