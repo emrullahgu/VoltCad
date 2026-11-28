@@ -58,6 +58,10 @@ export function areaText(ed, A) {
   return `${fmt(A)}${u ? ' ' + u + '²' : ''}${m2 != null && ed.doc.units !== 6 ? ` = ${fmt(m2, Math.abs(m2) < 1 ? 6 : 3)} m²` : ''}`;
 }
 const lenText = (ed, d) => `${fmt(d)}${ed.unitName?.() ? ' ' + ed.unitName() : ''}`;
+/** Etkin UCS: X ekseni açısı (rad) ve dünya → UCS nokta dönüşümü (UCS yoksa dünya) */
+const ucsRot = (ed) => +ed.ucs?.a || 0;
+const toUcs = (ed, p) => (ed.ucs && ed.toU ? ed.toU(p) : p);
+const ucsTag = (ed) => (ed.ucs ? ' (UCS)' : '');
 
 function ringPath(ctx, r, ring) {
   ctx.beginPath();
@@ -176,7 +180,13 @@ export function setWipeoutFrames(doc, on) {
   const inBlocks = [];
   for (const b of doc.blocks.values()) for (const be of b.entities || []) if (be.type === 'WIPEOUT' && (be._frame !== false) !== on) inBlocks.push(be);
   if (!changes.length && !inBlocks.length) return 0;
-  const apply = (v) => { for (const be of inBlocks) be._frame = v; if (inBlocks.length) doc.rebuildAll(); };
+  // blok tanımları model ve pafta (kâğıt alanı) dokümanlarınca paylaşılır: blok içi maske değişince hepsi yeniden kurulur
+  const shared = () => {
+    const md = getHost()?.modelDoc, out = new Set([doc]);
+    if (md && md.blocks === doc.blocks) { out.add(md); for (const L of md.layouts || []) if (L._doc?.blocks === doc.blocks) out.add(L._doc); }
+    return out;
+  };
+  const apply = (v) => { for (const be of inBlocks) be._frame = v; if (inBlocks.length) for (const d of shared()) d.rebuildAll(); };
   apply(on);
   doc.commit(`Wipeout çerçeveleri ${on ? 'açık' : 'kapalı'}`, changes, inBlocks.length ? { undo: () => apply(!on), redo: () => apply(on) } : null);
   return changes.length + inBlocks.length;
@@ -313,12 +323,12 @@ export function measureGeomTool(ed) {
       t.pts.push(p);
       if (t.pts.length < 2) { t.refresh(); return; }
       if (t.multi) {
-        const L = pathLength(t.pts), di = distanceInfo(t.pts[t.pts.length - 2], p);
+        const L = pathLength(t.pts), di = distanceInfo(t.pts[t.pts.length - 2], p, ucsRot(ed));
         t.show([`Toplam uzunluk: ${lenText(ed, L)} (${t.pts.length - 1} parça)`, `Son parça: ${lenText(ed, di.d)}  ∠${fmt(di.angle, 2)}°`], { pts: [...t.pts], at: p });
         t.refresh(); return;
       }
-      const a = t.pts[0], di = distanceInfo(a, p);
-      t.show([`Mesafe: ${lenText(ed, di.d)}`, `XY düzlemindeki açı: ${fmt(di.angle, 2)}°`, `ΔX: ${fmt(di.dx)}  ΔY: ${fmt(di.dy)}`], { pts: [a, p], at: p });
+      const a = t.pts[0], di = distanceInfo(a, p, ucsRot(ed));
+      t.show([`Mesafe: ${lenText(ed, di.d)}`, `XY düzlemindeki açı${ucsTag(ed)}: ${fmt(di.angle, 2)}°`, `ΔX: ${fmt(di.dx)}  ΔY: ${fmt(di.dy)}`], { pts: [a, p], at: p });
       t.pts = []; t.refresh();
     },
 
@@ -329,7 +339,8 @@ export function measureGeomTool(ed) {
       if (!info) { msg(ed, 'Yay, daire veya polyline yay parçası seçin', true); return; }
       const c = info.center, a = Math.atan2(p[1] - c[1], p[0] - c[0]);
       const onC = [c[0] + info.r * Math.cos(a), c[1] + info.r * Math.sin(a)];
-      t.show([`Yarıçap: ${lenText(ed, info.r)}`, `Çap: ${lenText(ed, info.d)}`, `Merkez: ${fmt(c[0])}; ${fmt(c[1])}`], { pts: [c, onC], at: onC });
+      const cu = toUcs(ed, c);
+      t.show([`Yarıçap: ${lenText(ed, info.r)}`, `Çap: ${lenText(ed, info.d)}`, `Merkez${ucsTag(ed)}: ${fmt(cu[0])}; ${fmt(cu[1])}`], { pts: [c, onC], at: onC });
     },
 
     // ---- açı ----
@@ -351,7 +362,7 @@ export function measureGeomTool(ed) {
         const r = angleBetweenLines(t.angRef.seg, t.angRef.p1, seg, p);
         if (!r) return;
         if (r.parallel) t.show(['Açı: 0° (çizgiler paralel)'], { pts: [...t.angRef.seg, ...seg], at: p });
-        else t.show([`Açı: ${fmt(r.angle, 3)}°`, `Tümler açı: ${fmt(180 - r.angle, 3)}°`], { pts: [t.angRef.p1, r.vertex, p], at: r.vertex });
+        else t.show([`Açı: ${fmt(r.angle, 3)}°`, `Bütünler açı: ${fmt(180 - r.angle, 3)}°`], { pts: [t.angRef.p1, r.vertex, p], at: r.vertex });
         t.phase = 0; t.angRef = null; t.refresh(); return;
       }
       if (id == null) { msg(ed, 'Yay, daire veya çizgi seçin (köşe yöntemi için Enter)'); return; }
@@ -376,8 +387,9 @@ export function measureGeomTool(ed) {
     },
 
     // ---- alan ----
-    areaResult(A, P, label, ring) {
-      const lines = [`${label}`, `Alan: ${areaText(ed, A)}`, `Çevre: ${lenText(ed, P)}`];
+    areaResult(A, P, label, ring, closed = true) {
+      // açık nesne (yay, açık polyline/spline): alan uçları birleştiren kirişle; boy kirişi içermez (AutoCAD "Length")
+      const lines = [`${label}`, `Alan: ${areaText(ed, A)}`, closed ? `Çevre: ${lenText(ed, P)}` : `Uzunluk (kiriş hariç): ${lenText(ed, P)}`];
       if (t.areaMode) {
         total.add(A, P, t.areaMode, label);
         t.areaRings.push({ ring, sign: t.areaMode });
@@ -396,11 +408,11 @@ export function measureGeomTool(ed) {
       const id = pick(ed, p);
       const e = id != null ? ed.doc.items.get(id).e : null;
       const info = e && entityAreaInfo(e, ed.doc.blocks);
-      if (!info) { msg(ed, 'Alanı hesaplanabilen nesne seçin (daire, polyline, elips, yay, spline, tarama…)', true); return; }
+      if (!info) { msg(ed, `Alanı hesaplanabilen nesne seçin (daire, polyline, elips, yay, spline, tarama)${e ? ` — ${e.type} alan taşımaz` : ''}`, true); return; }
       const it = ed.doc.items.get(id);
       const pl = it.prims.find((q) => q.t === 'pl' && q.pts.length >= 4) || it.prims.find((q) => q.t === 'fill');
       const ring = pl ? (pl.t === 'pl' ? pl.pts : pl.rings[0]) : [];
-      t.areaResult(info.area, info.perimeter, `${info.kind}${info.exact ? '' : ' (çizim çokgeninden, yaklaşık)'}`, ring);
+      t.areaResult(info.area, info.perimeter, `${info.kind}${info.exact ? '' : ' (çizim çokgeninden, yaklaşık)'}`, ring, info.closed !== false);
       if (!t.areaMode) { t.phase = 'start'; t.refresh(); } else t.refresh();
     },
 
@@ -458,7 +470,7 @@ export function measureGeomTool(ed) {
       ctx.restore();
       if (t.mode === 'dist' && t.pts.length) {
         linePath(ctx, r, [...t.pts, c]);
-        const di = distanceInfo(t.pts[t.pts.length - 1], c);
+        const di = distanceInfo(t.pts[t.pts.length - 1], c, ucsRot(ed));
         drawLabel(ctx, r, c, t.multi ? `Σ ${lenText(ed, pathLength([...t.pts, c]))}` : `${lenText(ed, di.d)}  ∠${fmt(di.angle, 1)}°`);
       } else if (t.mode === 'area' && t.phase === 'pts' && t.pts.length) {
         const pts = [...t.pts, c];

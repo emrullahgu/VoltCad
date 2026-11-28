@@ -12,10 +12,15 @@ const TAU = Math.PI * 2;
 const toDeg = (r) => (r * 180) / Math.PI;
 const norm360 = (d) => ((d % 360) + 360) % 360;
 
-/** İki nokta arası: {d, dx, dy, angle (XY düzleminde, 0–360°)} */
-export function distanceInfo(a, b) {
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  return { d: Math.hypot(dx, dy), dx, dy, angle: norm360(toDeg(Math.atan2(dy, dx))) };
+/**
+ * İki nokta arası: {d, dx, dy, angle (XY düzleminde, 0–360°)}.
+ * rot: etkin UCS'nin X ekseni açısı (rad) — ΔX, ΔY ve açı UCS eksenlerine göre verilir (AutoCAD MEASUREGEOM gibi).
+ */
+export function distanceInfo(a, b, rot = 0) {
+  const wx = b[0] - a[0], wy = b[1] - a[1];
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const dx = rot ? wx * c + wy * s : wx, dy = rot ? -wx * s + wy * c : wy;
+  return { d: Math.hypot(wx, wy), dx, dy, angle: norm360(toDeg(Math.atan2(dy, dx))) };
 }
 
 /** Nokta dizisinin toplam uzunluğu (çoklu nokta) */
@@ -26,10 +31,12 @@ export function pathLength(pts, closed = false) {
   return s;
 }
 
-/** Çokgen (nokta listesi) — {area (mutlak), signed, perimeter (kapalı)} */
+/** Çokgen (nokta listesi) — {area (mutlak), signed, perimeter (kapalı)}.
+ *  Ayakkabı bağı ilk köşeye göre (öteleme değişmez): büyük mutlak koordinatta (UTM) çarpım sadeleşme hatası olmaz. */
 export function polygonInfo(pts) {
   let a = 0;
-  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+  const x0 = pts[0]?.[0] || 0, y0 = pts[0]?.[1] || 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += (p[0] - x0) * (q[1] - y0) - (q[0] - x0) * (p[1] - y0); }
   return { area: Math.abs(a / 2), signed: a / 2, perimeter: pathLength(pts, true) };
 }
 
@@ -51,9 +58,10 @@ export function bulgePolyInfo(vertices, closed) {
   const n = v.length;
   if (n < 2) return { area: 0, signed: 0, perimeter: 0 };
   let a2 = 0, seg = 0, len = 0;
+  const x0 = v[0].x, y0 = v[0].y; // ilk köşeye göre (öteleme değişmez; büyük koordinatta hassas)
   for (let i = 0; i < n; i++) {
     const p = v[i], q = v[(i + 1) % n];
-    a2 += p.x * q.y - q.x * p.y;
+    a2 += (p.x - x0) * (q.y - y0) - (q.x - x0) * (p.y - y0);
     const last = i === n - 1;
     if (last && !closed) continue; // kapatan kiriş: alana düz, uzunluğa katılmaz
     const s = bulgeSegment(p, q, p.bulge || 0);
@@ -169,45 +177,50 @@ export function lineSegmentAt(e, p) {
 }
 
 /**
- * Nesne alanı ve çevresi: {area, perimeter, kind, exact}
+ * Nesne alanı ve çevresi: {area, perimeter, kind, exact, closed}
  * CIRCLE, ARC (kirişle kapalı), ELLIPSE (tam/yay), LWPOLYLINE/POLYLINE2D (bulge tam), HATCH (iç adalar düşülür),
- * diğerleri (SPLINE, SOLID, ...) çizim ilkellerinden çokgen olarak (exact:false).
+ * SPLINE çizim çokgeninden (exact:false). Diğer türler (INSERT, yazı, ölçü, SOLID…) alan taşımaz → null
+ * (AutoCAD AREA/MEASUREGEOM "Nesne" seçeneği de blok, yazı ve ölçü için alan vermez).
+ * closed=false: açık nesne — alan uçları birleştiren kirişle, perimeter yalnız nesne boyu (kiriş hariç).
  */
 export function entityAreaInfo(e, blocks = new Map()) {
   if (!e) return null;
   switch (e.type) {
-    case 'CIRCLE': return { area: Math.PI * e.radius ** 2, perimeter: TAU * e.radius, kind: 'Daire', exact: true };
+    case 'CIRCLE': return { area: Math.PI * e.radius ** 2, perimeter: TAU * e.radius, kind: 'Daire', exact: true, closed: true };
     case 'ARC': {
       const sw = (arcAngle(e) * Math.PI) / 180, r = e.radius;
       // yay + kiriş: daire kesmesi alanı ½r²(θ − sin θ)
-      return { area: 0.5 * r * r * (sw - Math.sin(sw)), perimeter: r * sw, kind: 'Yay (kirişle kapalı)', exact: true };
+      return { area: 0.5 * r * r * (sw - Math.sin(sw)), perimeter: r * sw, kind: 'Yay (kirişle kapalı)', exact: true, closed: false };
     }
     case 'ELLIPSE': {
       const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y), b = a * e.axisRatio;
       let t0 = e.startAngle || 0, t1 = e.endAngle ?? TAU;
       let sw = (t1 - t0) % TAU; if (sw <= 1e-12) sw += TAU;
       const full = Math.abs(sw - TAU) < 1e-9;
-      if (full) return { area: Math.PI * a * b, perimeter: ellipseArcLength(a, b, 0, TAU), kind: 'Elips', exact: true };
+      if (full) return { area: Math.PI * a * b, perimeter: ellipseArcLength(a, b, 0, TAU), kind: 'Elips', exact: true, closed: true };
       // yerel (eksen hizalı) koordinatta kiriş katkısı
       const x0 = a * Math.cos(t0), y0 = b * Math.sin(t0), x1 = a * Math.cos(t0 + sw), y1 = b * Math.sin(t0 + sw);
-      return { area: Math.abs(0.5 * a * b * sw + 0.5 * (x1 * y0 - x0 * y1)), perimeter: ellipseArcLength(a, b, t0, t0 + sw), kind: 'Elips yayı (kirişle kapalı)', exact: true };
+      return { area: Math.abs(0.5 * a * b * sw + 0.5 * (x1 * y0 - x0 * y1)), perimeter: ellipseArcLength(a, b, t0, t0 + sw), kind: 'Elips yayı (kirişle kapalı)', exact: true, closed: false };
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {
       const closed = (e.flag & 1) === 1;
       const r = bulgePolyInfo(e.vertices, closed);
-      return { area: r.area, perimeter: r.perimeter, kind: closed ? 'Kapalı polyline' : 'Açık polyline (kirişle kapalı)', exact: true };
+      return { area: r.area, perimeter: r.perimeter, kind: closed ? 'Kapalı polyline' : 'Açık polyline (kirişle kapalı)', exact: true, closed };
     }
     case 'HATCH': return hatchArea(e, blocks);
-    default: {
+    case 'SPLINE': {
       const prims = [];
       try { tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims); } catch { return null; }
-      const pl = prims.find((p) => p.t === 'pl' && !p.point && p.pts.length >= 6) || prims.find((p) => p.t === 'fill');
+      const pl = prims.find((p) => p.t === 'pl' && !p.point && p.pts.length >= 6);
       if (!pl) return null;
-      const r = pl.t === 'pl' ? pl.pts : pl.rings[0];
+      const r = pl.pts;
       const pts = []; for (let i = 0; i < r.length; i += 2) pts.push([r[i], r[i + 1]]);
-      const closed = pl.t === 'fill' || pl.closed;
-      return { area: polygonInfo(pts).area, perimeter: pathLength(pts, closed), kind: e.type, exact: false };
+      const n = pts.length, ends = n > 2 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) <= 1e-9 * (pathLength(pts) || 1);
+      const closed = !!(pl.closed || (e.flag & 1) || ends);
+      if (ends) pts.pop(); // tekrarlanan kapanış noktası
+      return { area: polygonInfo(pts).area, perimeter: pathLength(pts, closed), kind: closed ? 'Kapalı spline' : 'Açık spline (kirişle kapalı)', exact: false, closed };
     }
+    default: return null;
   }
 }
 
@@ -229,7 +242,7 @@ function hatchArea(e, blocks) {
     else { const pts = []; for (let i = 0; i < r.length; i += 2) pts.push([r[i], r[i + 1]]); const g = polygonInfo(pts); A = g.area; Pm = g.perimeter; }
     area += depth % 2 ? -A : A; per += Pm;
   });
-  return { area: Math.abs(area), perimeter: per, kind: 'Tarama', exact };
+  return { area: Math.abs(area), perimeter: per, kind: 'Tarama', exact, closed: true };
 }
 
 function inRing(x, y, r) {
