@@ -68,7 +68,7 @@
 - Vurgulama en çok 20 000 işaret çizer. Satır başına en çok 20 000 konum saklanır (yakınlaştırma ve vurgulama için).
 
 ## Sınırlamalar
-- Patlatılmış sembol araması yalnız bloğun çizimde **zaten kullanılan bir ölçeğinde** (ya da ölçek 1'de) ve eşit X/Y ölçekte arar. Bloğun en az bir doğru parçası ve en az iki geometrik öğesi olmalıdır. Tek daireli sembol (ör. buat) aranmaz.
+- Patlatılmış sembol araması yalnız bloğun çizimde **zaten kullanılan bir ölçeğinde** (ya da ölçek 1'de) ve eşit X/Y ölçekte arar. Bloğun en az bir doğru parçası ve en az iki geometrik öğesi olmalıdır. Yalnız daire, yay ve yazıdan oluşan semboller aranmaz. Yerleşik 36 VoltCAD sembolünden 6'sı bu yüzden patlatılmış hâlde bulunamaz: `VC_BUAT` (buat), `VC_BUTON` (buton), `VC_DUMAN` (duman dedektörü), `VC_ISI` (ısı dedektörü), `VC_MOTOR` (motor), `VC_TV` (TV prizi). Diğer 30 sembol bulunur.
 - Patlatıldıktan sonra kısmen değiştirilen (silinen, uzatılan) semboller bulunmaz. Patlatılmış bloğun içindeki iç içe bloklar karşılaştırmaya girmez.
 - Başka CAD'de oluşturulmuş anonim dinamik blok örnekleri (`*U…`) asıl blok adıyla eşleştirilmez. Anonim blok sayılmaz, içindeki adlı bloklar sayılır. VoltCAD'in kendi dinamik blokları (ve DXF'ten geri kurulan dinamik bloklar) adıyla ve durumuyla sayılır.
 - Sınır kapsamı tabloya nokta listesi olarak kaydedilir. Sınır nesnesi sonradan değişirse tablo eski sınırla saymaya devam eder (yeni tablo ekleyin).

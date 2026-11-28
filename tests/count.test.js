@@ -2,13 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument, transformEntity } from '../src/document.js';
-import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
+import { ensureSymbolBlock, ensureDynamicSymbol, SYMBOLS } from '../src/symbols.js';
 import { explodeEntity } from '../src/modify.js';
 import { mul, translate, rotate, scale } from '../src/geometry.js';
 import {
   insertCount, countBlocks, countName, collectInstances, pointInPolygon, findDuplicates, entityFeatures, findExploded,
   countTableEntities, createCountTable, refreshCountTables, restoreCountTables, encodeTableOptions, decodeTableOptions,
-  tableOptions, tableXdataItems, tableOptionsFromXdata, countCsv, blockLabel, attrValue,
+  tableOptions, tableXdataItems, tableOptionsFromXdata, countCsv, blockLabel, attrValue, blockSignatures,
 } from '../src/count.js';
 
 const ins = (name, x, y, o = {}) => ({ type: 'INSERT', layer: o.layer || 'E-PRIZ', colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: o.s ?? 1, yScale: o.ys ?? o.s ?? 1, zScale: 1, rotation: o.rot || 0, ...o.extra });
@@ -330,4 +330,23 @@ test('blockLabel ve transformEntity ile taşınan tablo konumu korunur', () => {
   const e = ins('X', 1, 1);
   transformEntity(e, mul(translate(5, 0), mul(rotate(0), scale(1, 1))));
   assert.equal(e.insertionPoint.x, 6);
+});
+
+test('Patlatılmış sembol: doğru parçası olmayan yerleşik semboller aranamaz (belgedeki liste)', () => {
+  // docs/features/count.md "Sınırlamalar" bölümündeki liste ile aynı olmalı
+  const ARANAMAZ = ['VC_BUAT', 'VC_BUTON', 'VC_DUMAN', 'VC_ISI', 'VC_MOTOR', 'VC_TV'];
+  const doc = new CadDocument();
+  let x = 0;
+  for (const s of SYMBOLS) {
+    ensureSymbolBlock(doc, s.name);
+    doc.addEntities('a', [ins(s.name, x, 0)]);
+    doc.addEntities('b', explodeEntity(doc, ins(s.name, x, 5000, { rot: 0.3 })));
+    x += 1000;
+  }
+  const imzasiz = SYMBOLS.map((s) => s.name).filter((n) => blockSignatures(doc.blocks.get(n)).length === 0).sort();
+  assert.deepEqual(imzasiz, ARANAMAZ);
+  const bulunan = new Set(countBlocks(doc).issues.exploded.map((g) => g.name));
+  const bulunamayan = SYMBOLS.map((s) => s.name).filter((n) => !bulunan.has(n)).sort();
+  assert.deepEqual(bulunamayan, ARANAMAZ);
+  assert.equal(bulunan.size, SYMBOLS.length - ARANAMAZ.length);
 });
