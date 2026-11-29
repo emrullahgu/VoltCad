@@ -1,0 +1,379 @@
+// Dosya kilidi (checkout) ve dış değişiklik algılama — arayüz.
+// Mantık: src/checkout.js (soru metinleri, diskle fark), electron/vclock.cjs + electron/main.cjs (kilit dosyası, izleme).
+// Masaüstünde açılan DWG/DXF/VCAD çizimin yanına <ad>.vclock yazılır; başkasının kilitlediği dosya "salt okunur aç / kilidi devral"
+// sorusuyla açılır; dosya dışarıda değişince "yeniden yükle / karşılaştır / benimkini koru" sorulur. Tarayıcıda yalnız bilgi verir.
+// Komutlar: DOSYAKILIDI (VCKILIT, CHECKOUT), WHOHAS (KIMDE), REVERT (YENIDENYUKLE, VCRELOAD), DISKFARK (VCDIFF)
+import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
+import { CadDocument } from '../document.js';
+import { docPathOf, samePath, baseName, parsePrefs, DEFAULT_PREFS, badgeModel, lockPrompt, changePrompt, diffEntities, diffSummary, fmtTime, fmtBytes } from '../checkout.js';
+
+const PREF_KEY = 'voltcad.checkout';
+const WEB_MSG = 'Dosya kilidi ve dış değişiklik izleme yalnız masaüstü (Windows) sürümünde çalışır — tarayıcı diskteki dosyaya erişemez.';
+const desktop = () => (typeof window !== 'undefined' && window.desktop && typeof window.desktop.acquireLock === 'function' ? window.desktop : null);
+
+/** Açık belgenin kilit/izleme durumu */
+const S = {
+  path: null, mode: 'none', // none | held | readonly | error
+  info: null, desc: '', error: '',
+  loadTick: 0, seenTick: 0, busy: false, quiet: null, prefs: { ...DEFAULT_PREFS }, errShown: new Set(),
+};
+let badge = null;
+
+function toast(msg, err = false) { getHost()?.toast?.(msg, err); }
+function loadPrefs() { try { return parsePrefs(localStorage.getItem(PREF_KEY)); } catch { return { ...DEFAULT_PREFS }; } }
+function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(S.prefs)); } catch { /* depolama kapalı */ } }
+
+// ---------- Başlatma ----------
+let tries = 0;
+function init() {
+  const H = getHost();
+  if (!H || !H.app || !H.modelDoc || !document.getElementById('stFile')) { if (++tries < 400) setTimeout(init, 25); return; }
+  const D = desktop();
+  if (!D) return; // tarayıcı: komutlar yalnız bilgi verir
+  S.prefs = loadPrefs();
+  injectStyle();
+  badge = H.h('span', { id: 'stLock', class: 'st-lock hidden', role: 'button', tabindex: '0', onclick: () => manageDialog(), onkeydown: (e) => { if (e.key === 'Enter') manageDialog(); } });
+  document.getElementById('stFile').after(badge);
+  // belge yüklenince (aç, yeniden yükle) yol değişmese de durum yeniden değerlendirilir
+  H.modelDoc.on((k) => { if (k === 'load') { S.loadTick++; setTimeout(sync, 30); } });
+  D.onExternalChange(onFileEvent);
+  const t = setInterval(sync, 1000); // Kaydet / Farklı kaydet / Yeni çizim yol değişikliklerini yakalar
+  t?.unref?.(); // (yalnız Node testlerinde anlamlı)
+  sync();
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
+
+function injectStyle() {
+  if (document.getElementById('checkout-style')) return;
+  const st = document.createElement('style');
+  st.id = 'checkout-style';
+  st.textContent = `
+.status .st-lock { cursor: pointer; padding: 0 6px; border-radius: 3px; font-weight: 600; }
+.status .st-lock.hidden { display: none; }
+.status .st-lock.held { color: var(--accent); }
+.status .st-lock.ro { color: #fff; background: var(--danger, #d64545); }
+.status .st-lock.off { color: var(--accent2); }
+.dlg .co-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.dlg .co-table th, .dlg .co-table td { border-bottom: 1px solid var(--line); padding: 3px 10px 3px 0; text-align: left; }
+.dlg .co-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.dlg .co-path { word-break: break-all; }`;
+  document.head.append(st);
+}
+
+function renderBadge() {
+  if (!badge) return;
+  const m = badgeModel(S);
+  badge.className = 'st-lock ' + (m ? m.cls : 'hidden');
+  badge.textContent = m ? m.text : '';
+  badge.title = m ? m.title : '';
+}
+
+// ---------- Yol değişimi: kilidi bırak / al, izlemeyi taşı ----------
+async function sync() {
+  const H = getHost(), D = desktop();
+  if (!H || !D || S.busy) return;
+  const p = docPathOf(H.app);
+  const reloaded = S.loadTick !== S.seenTick;
+  if (samePath(p, S.path) && !reloaded) return;
+  S.busy = true;
+  try {
+    S.seenTick = S.loadTick;
+    // kendi başlattığımız yeniden yüklemeden sonra kilit sorusu tekrar sorulmaz
+    const quiet = !!(S.quiet && samePath(S.quiet.path, p) && Date.now() < S.quiet.until);
+    if (reloaded) S.quiet = null;
+    if (!samePath(p, S.path)) {
+      await leave();
+      Object.assign(S, { path: p, mode: 'none', info: null, desc: '', error: '' });
+      await D.watchFile(p && S.prefs.watch ? p : null);
+      if (p && S.prefs.lock) await claim(p, !quiet);
+    } else if (p) {
+      await D.watchFile(S.prefs.watch ? p : null); // yeniden yüklendi: diskteki durum artık bilinen
+      if (S.prefs.lock && S.mode !== 'held') await claim(p, !quiet);
+    }
+  } catch (err) { console.warn('Dosya kilidi:', err); } finally { S.busy = false; renderBadge(); }
+}
+
+async function leave() {
+  if (S.path && S.mode === 'held') { try { await desktop().releaseLock(S.path); } catch { /* yok say */ } }
+}
+
+function apply(r) {
+  if (r.status === 'acquired') Object.assign(S, { mode: 'held', info: r.info, desc: r.desc, error: '' });
+  else if (r.status === 'locked') Object.assign(S, { mode: 'readonly', info: r.info, desc: r.desc, error: '' });
+  else if (r.status === 'error') {
+    Object.assign(S, { mode: 'error', info: null, desc: '', error: r.error || 'hata' });
+    const key = String(S.path).toLowerCase();
+    if (!S.errShown.has(key)) { S.errShown.add(key); toast(`${baseName(S.path)} için kilit dosyası yazılamadı (${S.error}) — kilitsiz devam ediliyor; başkaları dosyanın açık olduğunu göremez.`, true); }
+  } else Object.assign(S, { mode: 'none', info: null, desc: '' });
+  renderBadge();
+}
+
+async function claim(p, prompt) {
+  const D = desktop();
+  let r = await D.acquireLock(p);
+  if (r.status === 'locked' && r.state === 'stale' && r.own) {
+    // aynı kullanıcı + aynı bilgisayardan kalan bayat kilit (ör. program çöktü): sormadan devralınır
+    const r2 = await D.acquireLock(p, { force: true });
+    if (r2.status === 'acquired') { r = r2; toast(`${baseName(p)}: önceki oturumunuzdan kalan bayat kilit kaldırıldı`); }
+  }
+  if (!samePath(p, S.path)) { if (r.status === 'acquired') D.releaseLock(p).catch(() => {}); return; } // bu arada başka dosya açıldı
+  apply(r);
+  if (r.status === 'locked' && prompt) enqueue('lock', { path: p, res: r });
+}
+
+async function takeOver(p) {
+  const r = await desktop().acquireLock(p, { force: true });
+  if (!samePath(p, S.path)) return;
+  apply(r);
+  if (r.status === 'acquired') toast(`Kilit devralındı: ${baseName(p)}${r.tookOverDesc ? ` (önceki sahibi: ${r.tookOverDesc})` : ''}`);
+  else toast(`Kilit devralınamadı: ${r.error || r.status}`, true);
+}
+
+// ---------- Ana süreçten gelen olaylar ----------
+function onFileEvent(ev) {
+  if (!ev || !samePath(ev.path, S.path)) return;
+  if (ev.kind === 'lock-lost') { Object.assign(S, { mode: 'readonly', info: ev.info, desc: ev.desc }); renderBadge(); enqueue('lost', ev); return; }
+  if ((ev.kind === 'changed' || ev.kind === 'deleted') && S.prefs.watch) enqueue('change', ev);
+}
+
+// Sorular tek tek ve başka bir pencere (diyalog) açık değilken gösterilir; aynı türden bekleyen soru en yenisiyle değişir.
+const queue = new Map();
+let prompting = false;
+function enqueue(kind, data) { queue.set(kind, data); pump(); }
+/** Yarıda kalan soruyu (daha yenisi beklemiyorsa) yeniden kuyruğa koyar; pump açık pencere kapanınca gösterir */
+function requeue(kind, data) { if (!queue.has(kind)) queue.set(kind, data); }
+async function pump() {
+  if (prompting || !queue.size) return;
+  if (document.getElementById('dlg')?.open || document.getElementById('busy')?.classList.contains('on')) { setTimeout(pump, 400); return; }
+  const [kind, data] = queue.entries().next().value;
+  queue.delete(kind);
+  prompting = true;
+  try { await HANDLERS[kind](data); } catch (err) { console.warn('Dosya kilidi sorusu:', err); } finally { prompting = false; }
+  if (queue.size) setTimeout(pump, 50);
+}
+
+/** Sorumuz yanıtlanmadan başka bir pencere (#dlg tek öğedir) onun yerini aldı: soru yeniden kuyruğa girer */
+const REPLACED = Symbol('pencere değişti');
+/**
+ * {title, text[], choices[]} → seçilen anahtar (Esc: null; başka pencere yerini aldıysa REPLACED).
+ * main.js openDlg her açılışta #dlg içeriğini ve onclose'u değiştirir; önceki söz (promise) hiç çözülmez ve kuyruk
+ * kalıcı olarak dururdu. Formumuz belgeden ayrılınca (isConnected=false) söz REPLACED ile çözülür.
+ */
+function ask(model, extra = []) {
+  const H = getHost(), h = H.h;
+  let form = null, settle = null;
+  const p = H.openDlg((f, resolve, close) => {
+    form = f; settle = resolve;
+    f.append(h('h2', {}, model.title), ...model.text.map((t) => h('p', { class: 'muted' }, t)), ...extra,
+      h('div', { class: 'actions' }, ...model.choices.map((c) => h('button', { class: 'btn' + (c.primary ? ' primary' : ''), type: 'button', autofocus: !!c.primary, onclick: () => { resolve(c.key); close(); } }, c.label))));
+  });
+  const t = setInterval(() => { if (form && form.isConnected === false) settle(REPLACED); }, 250);
+  return Promise.resolve(p).finally(() => clearInterval(t));
+}
+
+const HANDLERS = {
+  async lock({ path, res }) {
+    if (!samePath(path, S.path) || S.mode !== 'readonly') return;
+    const k = await ask(lockPrompt(res, baseName(path)));
+    if (k === REPLACED) { requeue('lock', { path, res }); return; }
+    if (!samePath(path, S.path)) return;
+    if (k === 'takeover') await takeOver(path);
+    else toast(`${baseName(path)} salt okunur açıldı — bu dosyanın üzerine kaydedilmez (kilit: ${res.desc || '?'})`);
+  },
+  async lost(ev) {
+    if (!samePath(ev.path, S.path)) return;
+    const k = await ask({
+      title: 'Dosya kilidi kaybedildi',
+      text: [`${baseName(ev.path)} kilidi başkası tarafından devralındı: ${ev.desc || 'bilinmiyor'}.`, 'Çizim artık salt okunur: bu dosyanın üzerine kaydedilmez, farklı bir ad istenir. Kilidi geri almak öbür kullanıcının çalışmasıyla çakışabilir.'],
+      choices: [{ key: 'takeover', label: 'Kilidi geri al' }, { key: 'ok', label: 'Tamam', primary: true }],
+    });
+    if (k === REPLACED) { requeue('lost', ev); return; }
+    if (k === 'takeover' && samePath(ev.path, S.path)) await takeOver(S.path);
+  },
+  async change(ev) {
+    const H = getHost();
+    if (!samePath(ev.path, S.path) || !S.prefs.watch) return;
+    const path = S.path;
+    let k = await ask(changePrompt(ev, { name: baseName(path), dirty: !!H.modelDoc.dirty, readonly: S.mode === 'readonly', desc: S.desc }));
+    if (k === REPLACED) { requeue('change', ev); return; }
+    if (!samePath(path, S.path)) return;
+    if (k === 'compare') k = await compareFlow(path, true);
+    if (k === REPLACED) { requeue('change', ev); return; }
+    if (k === 'reload') { await reload(path); return; }
+    await desktop().watchFile(path); // "benimkini koru": diskteki durum bilinen sayılır (bir sonraki değişiklikte yine sorulur)
+    if (ev.kind === 'changed' && k !== 'select') toast('Diskteki sürüm yok sayıldı — kaydederseniz üzerine yazılır. Diskteki sürüme dönmek için: REVERT');
+  },
+};
+
+async function reload(path) {
+  const D = desktop();
+  S.quiet = { path, until: Date.now() + 60000 };
+  if (!S.prefs.watch) await D.watchFile(path); // yeniden yükleme yalnız izlenen dosyada çalışır
+  const ok = await D.reloadFile(path);
+  if (!ok) {
+    S.quiet = null;
+    if (!S.prefs.watch) await D.watchFile(null);
+    toast('Dosya yeniden yüklenemedi (diskte bulunamadı ya da erişilemiyor)', true);
+  }
+}
+
+// ---------- Diskteki sürümle karşılaştırma ----------
+function parseInWorker(name, buffer) {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
+    const done = (fn, v) => { w.terminate(); fn(v); };
+    w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error || 'Ayrıştırılamadı')));
+    w.onerror = (ev) => done(reject, new Error(ev.message || 'Ayrıştırıcı hatası'));
+    w.postMessage({ id: 1, name, buffer }, [buffer]);
+  });
+}
+async function loadDiskDoc(name, buffer) {
+  const d = new CadDocument();
+  if (/\.vcad$/i.test(name)) {
+    const o = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buffer)));
+    if (o?.format !== 'voltcad') throw new Error('VoltCAD proje dosyası değil');
+    d.loadNative(o, name);
+  } else d.load(await parseInWorker(name, buffer), name);
+  return d;
+}
+const entitiesOf = (doc) => { const ids = doc.order.filter((id) => doc.items.has(id)); return { ids, list: ids.map((id) => doc.items.get(id).e) }; };
+
+/** Karşılaştırma penceresi. fromPrompt: dış değişiklik sorusundan geldiyse yeniden yükle / koru seçenekleri de vardır. */
+async function compareFlow(path, fromPrompt) {
+  const H = getHost(), D = desktop(), h = H.h;
+  const f = await D.openPath(path);
+  if (!f) { toast('Diskteki dosya okunamadı (silinmiş ya da erişim yok)', true); return fromPrompt ? 'keep' : null; }
+  toast('Diskteki sürüm okunuyor ve karşılaştırılıyor…');
+  const size = f.data?.byteLength ?? NaN; // arabellek işçiye aktarılınca boşalır
+  let disk;
+  try { disk = await loadDiskDoc(f.name, f.data); } catch (err) { toast('Diskteki sürüm çözümlenemedi: ' + err.message, true); return fromPrompt ? 'keep' : null; }
+  const md = H.modelDoc;
+  const A = entitiesOf(md), B = entitiesOf(disk);
+  const d = diffEntities(A.list, B.list);
+  const layersA = new Set(md.layers.keys()), layersB = new Set(disk.layers.keys());
+  const onlyLA = [...layersA].filter((l) => !layersB.has(l)), onlyLB = [...layersB].filter((l) => !layersA.has(l));
+  const types = Object.entries(d.byType).sort((a, b) => (b[1].mine + b[1].disk + b[1].changed) - (a[1].mine + a[1].disk + a[1].changed));
+  const extra = [];
+  if (types.length) extra.push(h('table', { class: 'co-table' }, h('tr', {}, h('th', {}, 'Tür'), h('th', {}, 'Yalnız sizde'), h('th', {}, 'Yalnız diskte'), h('th', {}, 'Değişmiş')),
+    ...types.slice(0, 15).map(([t, c]) => h('tr', {}, h('td', {}, t), h('td', { class: 'n' }, String(c.mine)), h('td', { class: 'n' }, String(c.disk)), h('td', { class: 'n' }, String(c.changed))))));
+  if (onlyLA.length || onlyLB.length) extra.push(h('p', { class: 'muted' }, [onlyLA.length && `Yalnız sizde olan katmanlar: ${onlyLA.slice(0, 12).join(', ')}${onlyLA.length > 12 ? '…' : ''}`, onlyLB.length && `Yalnız diskte olan katmanlar: ${onlyLB.slice(0, 12).join(', ')}${onlyLB.length > 12 ? '…' : ''}`].filter(Boolean).join(' · ')));
+  const mineDiff = [...d.onlyMine, ...d.changed.map((c) => c.mine)].map((i) => A.ids[i]);
+  const choices = [];
+  if (mineDiff.length) choices.push({ key: 'select', label: `Farklı ${mineDiff.length} nesnemi seç` });
+  if (fromPrompt) choices.push({ key: 'keep', label: 'Benimkini koru' }, { key: 'reload', label: 'Diskteki sürümü yükle', primary: true });
+  else choices.push({ key: 'reload', label: 'Diskteki sürüme dön' }, { key: 'close', label: 'Kapat', primary: true });
+  const cf = await D.checkFile().catch(() => null);
+  const when = cf && samePath(cf.path, path) && cf.disk ? fmtTime(cf.disk.mtimeMs) + ', ' : '';
+  const k = await ask({ title: `Diskteki sürümle karşılaştırma — ${baseName(path)}`, text: [...diffSummary(d, { mineCount: A.list.length, diskCount: B.list.length }), `Diskteki dosya: ${when}${fmtBytes(size)}. Yalnız model alanı karşılaştırılır; "yalnız diskte" nesneler çizime eklenmez.`] }, extra);
+  if (k === REPLACED) return fromPrompt ? REPLACED : null;
+  if (k === 'select') { selectIds(mineDiff); return fromPrompt ? 'select' : null; }
+  if (k === 'reload' && !fromPrompt) { await reload(path); return null; }
+  return k || (fromPrompt ? 'keep' : null);
+}
+
+function selectIds(ids) {
+  const H = getHost(), ed = H.editor, md = H.modelDoc;
+  if (ed.doc !== md) { toast('Farklı nesneleri seçmek için Model sekmesine geçin', true); return; }
+  ed.sel.clear();
+  let box = null;
+  for (const id of ids) {
+    const it = md.items.get(id);
+    if (!it) continue;
+    ed.sel.add(id);
+    const b = it.bbox;
+    if (b && b.every(Number.isFinite)) box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : [...b];
+  }
+  ed.selectionChanged();
+  if (box) H.renderer.zoomBox(box, 0.1);
+  H.renderer.request?.();
+  toast(`${ed.sel.size} farklı nesne seçildi`);
+}
+
+// ---------- Komutlar ----------
+function lockLine(q) {
+  if (!q || q.status !== 'ok') return 'Kilit bilgisi alınamadı.';
+  if (q.state === 'mine') return `Kilit sizde — ${q.desc}`;
+  if (q.state === 'foreign') return `Başkası düzenliyor — ${q.desc}`;
+  if (q.state === 'stale') return `Bayat kilit (${q.reason || 'geçersiz'}) — ${q.desc}`;
+  return 'Kilit yok — dosya şu anda kimsede açık görünmüyor.';
+}
+
+async function manageDialog() {
+  const H = getHost(), D = desktop();
+  if (!D) { toast(WEB_MSG); return; }
+  const p = S.path, h = H.h;
+  const q = p ? await D.queryLock(p) : null;
+  const lockChk = h('input', { type: 'checkbox', checked: S.prefs.lock }), watchChk = h('input', { type: 'checkbox', checked: S.prefs.watch });
+  const btn = (key, label, primary) => ({ key, label, primary });
+  const acts = [];
+  if (p && S.mode === 'held') acts.push(btn('release', 'Kilidi bırak'));
+  if (p && S.mode !== 'held') acts.push(btn('take', q?.state === 'foreign' || q?.state === 'stale' ? 'Kilidi devral' : 'Kilidi al'));
+  if (p) acts.push(btn('compare', 'Diskle karşılaştır…'), btn('revert', 'Diskteki sürüme dön'));
+  acts.push(btn('close', 'Kapat', true));
+  const k = await H.openDlg((f, resolve, close) => {
+    f.append(h('h2', {}, 'Dosya kilidi ve dış değişiklikler'),
+      p ? h('p', {}, h('b', {}, baseName(p)), h('br'), h('small', { class: 'muted co-path' }, p)) : h('p', { class: 'muted' }, 'Açık çizim diskte kayıtlı bir DWG/DXF/VCAD dosyası değil (yeni çizim) — kilit ve izleme yok.'),
+      p ? h('p', {}, lockLine(q) + (S.mode === 'error' ? ` (bu oturumda kilit yazılamadı: ${S.error})` : '') + (S.mode === 'readonly' ? ' — çizim salt okunur.' : '')) : null,
+      h('label', { class: 'chk' }, lockChk, 'Açtığım çizimleri kilitle (yanına <ad>.vclock yazılır)'),
+      h('label', { class: 'chk' }, watchChk, 'Dosya diskte dışarıdan değişince haber ver'),
+      h('p', { class: 'muted' }, 'Kilit dosyası çizimle aynı klasördedir; aynı dosyayı açan diğer VoltCAD kullanıcıları kimin, hangi bilgisayardan, ne zamandan beri çalıştığını görür ve dosyanın üzerine kaydedemez. Program kapanınca kilit silinir; çökme ya da ağ kopmasında 30 dk sonra bayat sayılır.'),
+      h('div', { class: 'actions' }, ...acts.map((c) => h('button', { class: 'btn' + (c.primary ? ' primary' : ''), type: 'button', autofocus: !!c.primary, onclick: () => { resolve(c.key); close(); } }, c.label))));
+  });
+  await setPrefs({ lock: lockChk.checked, watch: watchChk.checked });
+  if (!p || !samePath(p, S.path)) return;
+  if (k === 'release') { await D.releaseLock(p); apply({ status: 'none' }); toast(`Kilit bırakıldı: ${baseName(p)} (yeniden almak için DOSYAKILIDI)`); }
+  else if (k === 'take') {
+    if (q?.state === 'foreign' && !(await H.confirm('Kilidi devral', `${baseName(p)} şu anda düzenleniyor: ${q.desc}. Devralırsanız onun kaydedeceği değişikliklerle çakışma olabilir. Devralınsın mı?`, 'Devral'))) return;
+    await takeOver(p);
+  } else if (k === 'compare') await compareFlow(p, false);
+  else if (k === 'revert') await revert();
+}
+
+async function setPrefs(np) {
+  const D = desktop(), old = S.prefs;
+  S.prefs = np; savePrefs();
+  if (!S.path) return;
+  if (old.watch !== np.watch) await D.watchFile(np.watch ? S.path : null);
+  if (old.lock && !np.lock && S.mode === 'held') { await D.releaseLock(S.path); apply({ status: 'none' }); }
+  if (!old.lock && np.lock && S.mode !== 'held') await claim(S.path, true);
+}
+
+async function whoHas() {
+  const H = getHost(), D = desktop(), h = H.h;
+  if (!D) { toast(WEB_MSG); return; }
+  let q = S.path ? await D.queryLock(S.path) : await D.whoHas();
+  while (q) {
+    if (q.status === 'unsupported') { toast('Yalnız DWG/DXF/VCAD çizimleri sorgulanabilir', true); return; }
+    const info = q.info && !q.info.corrupt && !q.info.unreadable ? q.info : null;
+    const rows = info ? [['Kullanıcı', info.user], ['Bilgisayar', info.machine], ['Açılış', fmtTime(Date.parse(info.opened))], ['Son etkinlik', fmtTime(Date.parse(info.beat))], ['Program', info.app || 'VoltCAD']] : [];
+    const k = await H.openDlg((f, resolve, close) => {
+      f.append(h('h2', {}, `Kimde? — ${baseName(q.path)}`), h('p', { class: 'muted co-path' }, q.path), h('p', {}, lockLine(q)),
+        rows.length ? h('table', { class: 'co-table' }, ...rows.map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', {}, b || '?')))) : null,
+        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve('other'); close(); } }, 'Başka çizim seç…'),
+          h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, 'Kapat')));
+    });
+    if (k !== 'other') return;
+    q = await D.whoHas();
+  }
+}
+
+async function revert() {
+  const D = desktop();
+  if (!D) { toast(WEB_MSG); return; }
+  if (!S.path) { toast('Açık çizim diskte kayıtlı değil — dönülecek sürüm yok', true); return; }
+  await reload(S.path); // kaydedilmemiş değişiklik varsa açılışta onay istenir
+}
+
+registerCommand(['DOSYAKILIDI', 'VCKILIT', 'CHECKOUT'], 'checkoutdlg');
+registerAction('checkoutdlg', () => { manageDialog(); });
+registerCommand(['WHOHAS', 'KIMDE'], 'checkoutwhohas');
+registerAction('checkoutwhohas', () => { whoHas(); });
+registerCommand(['REVERT', 'YENIDENYUKLE', 'VCRELOAD'], 'checkoutrevert');
+registerAction('checkoutrevert', () => { revert(); });
+registerCommand(['DISKFARK', 'VCDIFF'], 'checkoutdiff');
+registerAction('checkoutdiff', () => {
+  if (!desktop()) { toast(WEB_MSG); return; }
+  if (!S.path) { toast('Açık çizim diskte kayıtlı değil — karşılaştırılacak dosya yok', true); return; }
+  compareFlow(S.path, false);
+});
+registerMenuItem({ label: 'Dosya kilidi / dış değişiklik…', kbd: 'DOSYAKILIDI', run: () => getHost().editor.run('DOSYAKILIDI') });
