@@ -28,6 +28,8 @@ import { HATCH_PATTERNS } from './editor.js';
 import { registry as EXT, setHost } from './ext-api.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
+import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
+import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 
@@ -711,17 +713,20 @@ function askHatch({ scale }) {
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadJson() { return JSON.stringify(doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() })); }
+function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
+function vcadJson() { return JSON.stringify(vcadData()); }
 async function saveVcad() {
   const name = baseName().replace(/_rev$/i, '') + '.vcad';
-  const p = await saveBlob(name, vcadJson(), 'application/json', [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]);
-  if (p) { doc.dirty = false; updateTitle(); toast('Proje kaydedildi: ' + p); }
+  const pack = encodeVcad(vcadData()); // gömülü resim varsa zip kapsayıcı, yoksa JSON (vcadfile.js)
+  const p = await saveBlob(name, pack.data, pack.mime, [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]);
+  if (p) { doc.dirty = false; updateTitle(); toast('Proje kaydedildi: ' + p + (pack.zip ? ` (zip, ${pack.media} gömülü resim)` : '')); }
 }
 async function openVcad(name, buffer, path = null) {
   if (!(await confirmDiscard())) return;
   try {
-    const o = JSON.parse(decodeText(buffer));
-    if (o.format !== 'voltcad') throw new Error('VoltCAD proje dosyası değil');
+    const pack = decodeVcad(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj;
+    if (o?.format !== 'voltcad') throw new Error('VoltCAD proje dosyası değil');
+    const fromVer = vcadVersionOf(o);
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name);
     editor.setUcs(o.ucs || null);
@@ -730,7 +735,8 @@ async function openVcad(name, buffer, path = null) {
     $('#empty').classList.add('hidden');
     if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
     renderLayers(); renderProps(); updateStatus(); updateTitle();
-    toast(`${name} açıldı — ${doc.items.size} nesne`);
+    toast(`${name} açıldı — ${doc.items.size} nesne` + (fromVer < VCAD_VERSION ? ` (.vcad v${fromVer} → v${VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)` : ''));
+    if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
   } catch (err) { toast('Proje açılamadı: ' + err.message, true); }
 }
 
