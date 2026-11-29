@@ -129,3 +129,6 @@ export function registerRingFinder(fn) { registry.ringFinder = fn; }
 //   dispose()      görüntüleyici kapatılınca
 registry.view3dAddons = [];
 export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
+// "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
+registry.exportItems = [];
+export function registerExportItem(item) { registry.exportItems.push(item); }

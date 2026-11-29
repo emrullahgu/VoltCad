@@ -219,6 +219,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: 'Ölçekli PDF / yazdır…', kbd: 'Ctrl+P', run: () => plotDialog() },
   { label: 'Tüm paftalar → çok sayfalı PDF', kbd: 'PUBLISH', run: () => publishLayouts() },
   { label: 'Hızlı yazdır (ekran görüntüsü)', run: printDrawing },
+  ...(EXT.exportItems || []),
   { label: 'Çizim bilgileri', run: showInfo },
 ]));
 const btnParam = setLbl(tbtn('matchprop', 'Parametrik', 'Kısıtlamalar ve dinamik blok'), 'Parametrik ▾');
