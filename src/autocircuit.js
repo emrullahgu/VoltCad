@@ -12,6 +12,7 @@ import {
   circuitOfRoute, newCircuitDefaults, symbolInfo, routeLengths, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
+import { panelTopology } from './netgraph.js';
 
 export const CAT_LABEL = { aydinlatma: 'Aydınlatma', priz: 'Priz', priz3f: 'Trifaze priz' };
 export const DEFAULT_CAT_ORDER = ['aydinlatma', 'priz', 'priz3f'];
@@ -450,7 +451,7 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
  */
 export function auditInstallation(doc, project, { unitM = null } = {}) {
   const list = project?.list || [];
-  const names = new Set(list.map((p) => p.name));
+  const names = panelTopology(list).names; // pano adları: src/netgraph.js besleme ağacı
   const { circuits, unassigned } = collectCircuits(doc);
   const idx = routeIndex(doc);
   const count = (ids) => ids.reduce((s, id) => s + symbolCount(doc.items.get(id).e), 0);

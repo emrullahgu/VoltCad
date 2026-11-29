@@ -4,6 +4,7 @@ import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS, hasTabl
 import { selectivity, MAG } from './selectivity.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
+import { panelTopology } from './netgraph.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
 export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
@@ -137,7 +138,8 @@ export function computePanel(pn, virtual = []) {
  */
 export function computeProject(list, src = null) {
   const scMap = projectShortCircuit(src, list);
-  const byName = new Map(list.map((p) => [p.name, p]));
+  const topo = panelTopology(list); // besleme ağacı: src/netgraph.js (aynı kurallar)
+  const byName = topo.byName;
   const memo = new Map(), busy = new Set();
   // besleme şekli (sayaç / trafo) kaynağa bağlı: kök panonun değeri tali panolara geçer
   const supplyOf = (pn, depth = 0) => { const par = pn.parent && byName.get(pn.parent); return par && depth < 50 ? supplyOf(par, depth + 1) : pn.supply || ''; };
@@ -169,7 +171,7 @@ export function computeProject(list, src = null) {
     if (memo.has(pn.name)) return memo.get(pn.name);
     if (busy.has(pn.name)) throw new Error(`Pano besleme döngüsü: ${pn.name}`);
     busy.add(pn.name);
-    const kids = list.filter((c) => c !== pn && c.parent === pn.name);
+    const kids = topo.kids(pn);
     const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
@@ -378,9 +380,9 @@ export function riserEntities(doc, list, at, h, src = null) {
   const line = (x1, y1, x2, y2) => E.push({ type: 'LINE', layer: LY, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
   const text = (s, x, y, th = h, ha = 0, rot = 0) => E.push({ type: 'TEXT', layer: LY, colorIndex: 256, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: ha ? 2 : 0 });
   const BW = h * 22, BH = h * 7, GX = h * 8, GY = h * 20;
-  const names = new Set(list.map((p) => p.name));
-  const kids = (p) => list.filter((c) => c !== p && c.parent === p.name);
-  const roots = list.filter((p) => !p.parent || !names.has(p.parent));
+  const topo = panelTopology(list); // src/netgraph.js
+  const kids = topo.kids;
+  const roots = topo.roots;
   // yaprak sayısına göre yatay yerleşim
   const width = new Map();
   const W = (p) => { if (width.has(p.name)) return width.get(p.name); const k = kids(p); const w = k.length ? k.reduce((s, c) => s + W(c), 0) + GX * (k.length - 1) : BW; width.set(p.name, Math.max(w, BW)); return width.get(p.name); };
