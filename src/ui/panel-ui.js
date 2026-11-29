@@ -92,6 +92,7 @@ export function boqDialog() {
       ...b.notes.map((n) => h('p', { class: 'note' }, n)),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => C.saveBlob('metraj.csv', boqCsv(b), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
+        h('button', { class: 'btn', type: 'button', title: 'Poz, birim fiyat, fire payı — canlı maliyet sekmesi (MALIYET)', onclick: () => { resolve(null); close(); editor.run('boqcost'); } }, 'Maliyet…'),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); if (!doc.items.size && !app.fileName) C.newDrawing(); app.panelPlaceMode = 'boq'; editor.run('panelplace'); } }, 'Çizime tablo olarak yerleştir')));
