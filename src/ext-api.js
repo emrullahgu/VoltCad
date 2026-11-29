@@ -121,3 +121,11 @@ export function registerToolOption(toolName, opt) { registry.toolOptions[toolNam
 // Kayıtlı değilse editor.js boundary.js/findBoundary'yi (yalnız görünür ekran, boşluksuz) kullanır.
 registry.ringFinder = registry.ringFinder || null;
 export function registerRingFinder(fn) { registry.ringFinder = fn; }
+// 3B görüntüleyici eklentileri: registerView3DAddon((viewer) => addon | null)
+// Viewer3D (src/view3d.js) her oluşturulduğunda çağrılır; addon isteğe bağlı olarak şunları sağlar:
+//   onBuild()      model yeniden kurulduktan (ve görünüm sığdırıldıktan) sonra
+//   afterRender()  her 3B çizimden sonra (kamera değişince)
+//   sync()         izdüşüm (dik/perspektif) değişince
+//   dispose()      görüntüleyici kapatılınca
+registry.view3dAddons = [];
+export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
