@@ -138,7 +138,9 @@ function llx(a, b, E, out, noOverlap) {
   const L1 = hyp(d1x, d1y), L2 = hyp(d2x, d2y);
   if (L1 <= E.pos || L2 <= E.pos) return;
   const den = d1x * d2y - d1y * d2x, wx = b.x0 - a.x0, wy = b.y0 - a.y0;
-  if (Math.abs(den) <= 1e-12 * L1 * L2) {
+  // b'nin iki ucu da a'nın doğrusuna E.pos'tan yakınsa (neredeyse çakışık doğrular) kesişim kötü koşulludur: paralel say
+  const nearCol = Math.abs(wx * d1y - wy * d1x) / L1 <= E.pos && Math.abs((b.x1 - a.x0) * d1y - (b.y1 - a.y0) * d1x) / L1 <= E.pos;
+  if (Math.abs(den) <= 1e-12 * L1 * L2 || nearCol) {
     if (Math.abs(wx * d1y - wy * d1x) / L1 > E.pos || noOverlap) return; // paralel, ayrı doğrular
     const L2a = L1 * L1;
     const u0 = (wx * d1x + wy * d1y) / L2a, u1 = ((b.x1 - a.x0) * d1x + (b.y1 - a.y0) * d1y) / L2a;
@@ -181,7 +183,10 @@ function lax(l, c, E, out, swap) {
 /** İki çemberin kesişimleri: null = çakışık çember */
 function circleCircle(ax, ay, ar, bx, by, br, E) {
   const dx = bx - ax, dy = by - ay, D = hyp(dx, dy);
-  if (D <= E.pos) return Math.abs(ar - br) <= E.pos ? null : [];
+  // (neredeyse) aynı çember: iki çember her yerde E.join'den yakın; kesişim hesabı burada kötü koşulludur ve
+  // çemberlerin hiçbirinde olmayan noktalar üretir (yuvarlanmış bulge/koordinatlarda ham yay ile düzey eğrisi)
+  if (D + Math.abs(ar - br) <= E.join) return null;
+  if (D <= E.pos) return [];
   if (D > ar + br + E.pos || D < Math.abs(ar - br) - E.pos) return [];
   const x = (D * D + ar * ar - br * br) / (2 * D), h2 = ar * ar - x * x, h = h2 > 0 ? Math.sqrt(h2) : 0;
   const ux = dx / D, uy = dy / D, mx = ax + ux * x, my = ay + uy * x;
@@ -407,9 +412,40 @@ function joinAA(s1, s2, ccw, res, E) {
   } else connectArc(s1, s2, ccw, res, E);
 }
 
+/**
+ * Neredeyse teğet köşe (yuvarlanmış bulge/koordinatlar: kırılma ~1e-7..1e-3 rad): iki ham parçanın uçları özgün köşe
+ * merkezli |d| yarıçaplı daire üzerinde birbirine çok yakındır; aradaki kesişim/köşe yayı hesabı toleranslarla aynı
+ * büyüklükte kalıp kötü koşullu olur (boş sonuç, geri adım, kırıntı parça). Uçlar açıortaydaki tek noktada (P, köşeye
+ * tam |d| uzakta) birleştirilir. Kırılma θ ≤ √(2·E.dist/|d|) seçilir: P'nin gerçek ötelemeden sapması |d|·θ²/8 ≤ E.dist/4.
+ * Döner: birleştirildiyse true.
+ */
+function joinNearTangent(s1, s2, res, E) {
+  if (s1.col || s2.col) return false;
+  if (isLineSeg(s1) && isLineSeg(s2)) return false; // iki doğru: kesişim iyi koşullu (joinLL)
+  const o = s1.o, ax = s1.v2.x - o.x, ay = s1.v2.y - o.y, bx = s2.v1.x - o.x, by = s2.v1.y - o.y;
+  const ad = hyp(ax, ay);
+  if (!(ad > 0)) return false;
+  const th = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+  if (!(th <= Math.min(1e-3, Math.sqrt((2 * E.dist) / ad)))) return false;
+  const mx = ax + bx, my = ay + by, m = hyp(mx, my);
+  if (!(m > 0)) return false;
+  const P = { x: o.x + (mx / m) * ad, y: o.y + (my / m) * ad };
+  const gap = hyp(s1.v2.x - s2.v1.x, s1.v2.y - s2.v1.y), prev = res[res.length - 1];
+  // iki parça da boşluğa göre uzun olmalı; yaylarda P'nin çemberden sapması ((gap/2)²/2R) toleransın altında kalmalı
+  if (!prev || hyp(prev.x - s1.v2.x, prev.y - s1.v2.y) <= 4 * gap || hyp(s2.v2.x - s2.v1.x, s2.v2.y - s2.v1.y) <= 4 * gap) return false;
+  for (const s of [s1, s2]) if (!isLineSeg(s) && gap * gap > 2 * s.g.r * E.dist) return false;
+  if (!isLineSeg(s1)) trimPrevArc(s1, P, res, E);
+  if (isLineSeg(s2)) { addV(res, { x: P.x, y: P.y, b: 0, u: s2.v1.u }, E); return true; }
+  const sgn = s2.v1.b > 0 ? 1 : -1;
+  const sw = sweepFromTo(s2.g, P, s2.v2, sgn, Math.abs(pseg(s2).sw));
+  addV(res, { x: P.x, y: P.y, b: sgn * Math.tan(sw / 4) }, E);
+  return true;
+}
+
 function joinSegs(s1, s2, ccw, res, E) {
   // teğet sürekli (ya da aynı noktada buluşan) parçalar: kesişim aramadan devam
   if (!s1.col && !s2.col && same(s1.v2, s2.v1, E.same)) { addV(res, s2.v1, E); return; }
+  if (joinNearTangent(s1, s2, res, E)) return;
   const l1 = isLineSeg(s1), l2 = isLineSeg(s2);
   if (l1 && l2) joinLL(s1, s2, ccw, res, E);
   else if (l1) joinLA(s1, s2, ccw, res, E);
@@ -624,6 +660,19 @@ function finalize(pl, E) {
       } else if (a.arc && b.arc && Math.sign(a.sw) === Math.sign(b.sw) && hyp(a.cx - b.cx, a.cy - b.cy) <= E.same && Math.abs(a.r - b.r) <= E.same) {
         const sw = a.sw + b.sw;
         if (Math.abs(sw) < TAU - 1e-6) nb = Math.tan(sw / 4);
+      }
+      if (nb === null && (a.arc || b.arc)) {
+        // neredeyse teğet köşede düzey eğrisinin yayı başında/sonunda kestiği kırıntı parça: kısa parçanın merkezi kötü
+        // koşullu (ya da sehimi tolerans altında, doğru sayılmış) — birleşik yay bölme noktasından ve iki parçanın
+        // ortasından E.same içinde geçiyorsa birleştir
+        const sw = 4 * Math.atan(v[ip].b) + 4 * Math.atan(v[i].b), q = v[(i + 1) % v.length];
+        const g = Math.abs(sw) < TAU - 1e-6 && sw ? arcGeom(v[ip].x, v[ip].y, q.x, q.y, Math.tan(sw / 4)) : null;
+        if (g) {
+          const m = mkSeg({ x: v[ip].x, y: v[ip].y, b: Math.tan(sw / 4) }, q, E);
+          const on = (x, y) => m.arc && Math.abs(hyp(x - g.cx, y - g.cy) - g.r) <= E.same && inSweep(m, x, y, E.same / g.r);
+          const ma = pointAt(a, 0.5), mb = pointAt(b, 0.5);
+          if (on(v[i].x, v[i].y) && on(ma[0], ma[1]) && on(mb[0], mb[1])) nb = Math.tan(sw / 4);
+        }
       }
       if (nb === null) continue;
       v[ip].b = nb;

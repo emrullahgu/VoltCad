@@ -246,6 +246,74 @@ test('büyük koordinatlar (UTM) ve ölçek bağımsızlığı', () => {
   assert.deepEqual(offsetPline(o, 0.006), []);
 });
 
+// ---- neredeyse teğet köşeler (yuvarlanmış bulge / koordinatlar): kırılma ~1e-7..1e-4 rad
+const rrect = (b, x9 = 9) => P([[1, 0], [x9, 0, b], [10, 1], [10, 4, b], [9, 5], [1, 5, b], [0, 4], [0, 1, b]], true);
+
+test('neredeyse teğet köşe: yuvarlanmış bulge ile yuvarlatılmış dikdörtgen her iki yöne tek, 8 köşeli halka verir', () => {
+  for (const b of [Math.tan(Math.PI / 8), 0.41421356, 0.4142, 0.414214]) {
+    const o = rrect(b);
+    for (const d of [0.5, 0.2, 0.99, -0.5, -1, -2]) for (const gapType of [0, 1]) {
+      const r = offsetPline(o, d, { gapType });
+      assert.equal(r.length, 1, `b=${b} d=${d} g=${gapType}: ${r.length} sonuç`);
+      assert.ok(r[0].closed);
+      assert.equal(r[0].v.length, 8, `b=${b} d=${d} g=${gapType}: ${r[0].v.length} köşe`);
+      assert.equal(r[0].v.filter((v) => v.b).length, 4); // dört köşe yayı korunur
+      assertAtLeast(o, r, d, 1e-6);
+      if (gapType === 1) assertExactOffset(o, r, d, 1e-6);
+      assertNoSelfX(r[0]);
+    }
+  }
+});
+
+test('neredeyse teğet köşe: 1e-7 kaydırılmış köşe noktası (dışa ve içe)', () => {
+  const o = rrect(Math.tan(Math.PI / 8), 9 + 1e-7);
+  for (const d of [-0.5, 0.5, -2]) {
+    const r = offsetPline(o, d, { gapType: 1 });
+    assert.equal(r.length, 1, `d=${d}`);
+    assert.equal(r[0].v.length, 8, `d=${d}: ${r[0].v.length} köşe`);
+    assertExactOffset(o, r, d, 1e-6);
+  }
+});
+
+test('neredeyse teğet köşe: açık polyline tek parça, geri adım ve ters taraf kırıntısı yok', () => {
+  const o = { v: [{ x: 0, y: 0, b: 0 }, { x: 9, y: 0, b: 0.4142 }, { x: 10, y: 1, b: 0 }, { x: 10, y: 5, b: 0 }], closed: false };
+  for (const d of [0.5, -0.5]) {
+    const r = offsetPline(o, d);
+    assert.equal(r.length, 1, `d=${d}: ${r.length} parça`);
+    assert.equal(r[0].v.length, 4);
+    assertExactOffset(o, r, d, 1e-6);
+    // x yalnız ileri gider (yay çeyreği ve dikey doğru dahil): geri adım yok
+    for (let i = 1; i < r[0].v.length; i++) assert.ok(r[0].v[i].x >= r[0].v[i - 1].x - 1e-9, `geri adım @${i}`);
+    assert.ok(near(r[0].v[0].x, 0) && near(r[0].v[0].y, d) && near(r[0].v[3].x, 10 - d) && near(r[0].v[3].y, 5));
+  }
+  // iki yayın neredeyse teğet buluştuğu S eğrisi
+  const b = 0.4142, s = P([[0, 0], [5, 0, b], [6, 1, -b], [7, 2], [12, 2]]);
+  for (const d of [0.2, -0.2, 0.9, -0.9]) {
+    const r = offsetPline(s, d, { gapType: 1 });
+    assert.equal(r.length, 1, `S d=${d}`);
+    assert.equal(r[0].v.length, 5, `S d=${d}: ${r[0].v.length} köşe`);
+    assertExactOffset(s, r, d, 1e-6);
+  }
+});
+
+test('neredeyse teğet köşe: UTM konumunda döndürülmüş, mikrometreye yuvarlanmış yuvarlatılmış dikdörtgen', () => {
+  const b0 = Math.tan(Math.PI / 8);
+  let n = 0;
+  for (let k = 0; k < 20; k++) for (const rr of [37, 50, 63, 77]) {
+    const W = 1000, H = 600, a = k * 0.157, c = Math.cos(a), sn = Math.sin(a);
+    const loc = [[rr, 0], [W - rr, 0, b0], [W, rr], [W, H - rr, b0], [W - rr, H], [rr, H, b0], [0, H - rr], [0, rr, b0]];
+    const o = P(loc.map(([x, y, bb = 0]) => [+(5e5 + x * c - y * sn).toFixed(6), +(4e6 + x * sn + y * c).toFixed(6), bb]), true);
+    for (const d of [10, -10, 25, -25]) {
+      const r = offsetPline(o, d);
+      assert.equal(r.length, 1, `k=${k} r=${rr} d=${d}`);
+      assert.equal(r[0].v.length, 8, `k=${k} r=${rr} d=${d}: ${r[0].v.length} köşe`);
+      assertAtLeast(o, r, d, 1e-5);
+      n++;
+    }
+  }
+  assert.equal(n, 320);
+});
+
 test('taraf belirleme: kapalıda iç/dış, açıkta sol/sağ, köşede açıortay', () => {
   const sq = R(0, 0, 10, 10); // CCW
   assert.equal(plineSide(sq, 5, 5).side, 1);

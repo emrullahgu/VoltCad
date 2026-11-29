@@ -52,6 +52,14 @@ yeniden yazıldı. Polyline `(x, y, bulge)` dizisidir; bulge = tan(θ/4), θ yay
    doldurulur. Kesişim parçalardan birinin dışında kalıyorsa (ör. kısa kenar) iki parça tam bırakılıp kirişle
    bağlanır; kiriş geçersiz dilim olarak atılır (CavalierContours burada parçayı uzatıp kırpar; bu, sınırın
    gerçek parçalarını kesebildiğinden değiştirildi).
+   **Neredeyse teğet köşeler.** Gerçek çizimlerde teğet olması gereken yay–doğru ya da yay–yay geçişleri bulge'ın
+   8 haneyle saklanması veya koordinatların 3–6 ondalığa yuvarlanması yüzünden ~10⁻⁷…10⁻⁴ rad kırılır. Bu
+   köşelerde iki ham parçanın uçları arasındaki boşluk (≈ |d|·θ) toleranslarla aynı büyüklüktedir ve kesişim/köşe
+   yayı hesabı kötü koşulludur. Kırılma θ ≤ min(10⁻³, √(2·ε/|d|)) ise (ε: uzaklık toleransı) iki uç, özgün köşeye
+   tam |d| uzaklıktaki açıortay noktasında birleştirilir; bu noktanın gerçek ötelemeden sapması |d|·θ²/8 ≤ ε/4'tür.
+   Aynı nedenle merkez ve yarıçap farkı toplamı 10⁻⁷·S altındaki iki çember aynı çember, uçları birbirinin
+   doğrusuna 10⁻¹⁰·S'den yakın iki doğru parçası çakışık sayılır; dilim noktasında kalan kırıntı yay parçası komşu
+   yayla birleştirilir.
 3. **Dilim noktaları.** Ham ötelemenin kendi kesişimleri ve "uzaklık düzey eğrileri" ile kesişimleri bulunur.
    Düzey eğrileri, özgün polyline'a uzaklığın tam |d| olabildiği eğrilerdir: her özgün parçanın iki yandaki
    ötelemesi ve her köşenin normal konisindeki |d| yarıçaplı yay (açık polyline uçlarında yarım daire).
