@@ -84,3 +84,40 @@ export function savePathNeedsRewrite(path) {
   for (const fn of registry.savePathHooks) { try { if (fn(path)) need = true; } catch (err) { console.warn('Kayıt yolu kancası', err); } }
   return need;
 }
+// ---------------- Sistem değişkenleri ----------------
+// registerSysvar('HPGAPTOL', {init, type: 'real'|'int'|'string', desc, normalize(v), onChange(v), readOnly})
+// Komut satırında SETVAR / değişken adı ve LISP (getvar)/(setvar) ile okunur/yazılır (köprü: src/ext/gaptol.js).
+registry.sysvars = registry.sysvars || {};
+export function registerSysvar(name, spec = {}) {
+  const k = String(name).toUpperCase();
+  registry.sysvars[k] = { type: 'real', desc: '', ...spec, name: k, value: spec.value ?? spec.init ?? 0 };
+  return registry.sysvars[k];
+}
+/** Kayıtlı sistem değişkeninin değeri (kayıtlı değilse def) */
+export function getSysvar(name, def = undefined) {
+  const s = registry.sysvars[String(name).toUpperCase()];
+  return s ? s.value : def;
+}
+/** Değeri doğrulayıp atar ve döndürür; geçersizse Error fırlatır (mesajı kullanıcıya gösterilir) */
+export function setSysvar(name, v) {
+  const s = registry.sysvars[String(name).toUpperCase()];
+  if (!s) throw new Error(`Bilinmeyen sistem değişkeni: ${name}`);
+  if (s.readOnly) throw new Error(`${s.name} salt okunurdur`);
+  const val = s.normalize ? s.normalize(v) : v;
+  s.value = val;
+  try { s.onChange?.(val); } catch { /* yok say */ }
+  return val;
+}
+
+// ---------------- Yerleşik araçlara komut satırı seçeneği ----------------
+// registerToolOption('hatch', {hint: (ed, tool) => ' · T=…', onValue: (ed, s, tool) => boolean})
+// editor.input: aracın kendi onValue'su girdiyi işlemezse bu işleyici denenir.
+// onEnter: (ed, tool) => boolean — editor.enter: true dönerse Enter aracı bitirmez (alt istemde <varsayılan> kuralı).
+registry.toolOptions = registry.toolOptions || {};
+export function registerToolOption(toolName, opt) { registry.toolOptions[toolName] = opt; }
+
+// ---------------- İç noktadan sınır halkası bulucu ----------------
+// registerRingFinder((ed, p, kind) => number[]|null)   kind: 'hatch' | 'light' | 'area'
+// Kayıtlı değilse editor.js boundary.js/findBoundary'yi (yalnız görünür ekran, boşluksuz) kullanır.
+registry.ringFinder = registry.ringFinder || null;
+export function registerRingFinder(fn) { registry.ringFinder = fn; }
