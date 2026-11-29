@@ -6,6 +6,7 @@ import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
 import { ACI } from './colors.js';
 import { runUndoTokens } from './undomem.js';
+import { parseModeList } from './snaps.js';
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -302,7 +303,13 @@ export class CommandEngine {
       case 'U': this.doc.undo(); return;
       case 'REDO': this.doc.redo(); return;
       case 'REGEN': case 'REDRAW': case 'REGENALL': this.host.app?.renderer.request(); return;
-      case 'OSNAP': case 'OS': { const t = await this.next(); ed.osnap = !/^(NONE|OFF|0)$/i.test(String(t ?? '')); return; }
+      case 'OSNAP': case 'OS': {
+        const t = await this.next();
+        const m = parseModeList(t); // "END,MID,PER" → sürekli yakalama türleri (OSMODE)
+        if (m && 'osmode' in ed) ed.osmode = m;
+        ed.osnap = !/^(NONE|OFF|0)$/i.test(String(t ?? ''));
+        return;
+      }
       case 'ORTHO': { const t = await this.next(); ed.ortho = /^(ON|1)$/i.test(String(t)); return; }
       case 'QSAVE': case 'SAVE': this.host.app?.save?.(); return;
       default: {

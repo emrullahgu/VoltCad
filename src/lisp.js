@@ -545,7 +545,9 @@ function installEntityFns(ip) {
     CLAYER: [() => host.editor.currentLayer, (v) => { if (!doc().layers.has(v)) throw new LispError('katman yok: ' + v); host.editor.currentLayer = v; host.app?.onLayers?.(); }],
     CECOLOR: [() => (host.editor.currentColor === 256 ? 'BYLAYER' : host.editor.currentColor === 0 ? 'BYBLOCK' : String(host.editor.currentColor)), (v) => { host.editor.currentColor = /bylayer/i.test(v) ? 256 : /byblock/i.test(v) ? 0 : Number(v); }],
     TEXTSIZE: [() => host.app?.textHeight || host.editor.defaultTextHeight(), (v) => { host.app.textHeight = num(v); }],
-    OSMODE: [() => (host.editor.osnap ? 4133n : 0n), (v) => { host.editor.osnap = num(v) !== 0 && !(num(v) & 16384); }],
+    // osmode: OSNAP eklentisinin sürekli yakalama maskesi (yoksa önceki sabit 4133); F3 kapalıyken 16384 biti (AutoCAD).
+    // 0 atanınca maske de 0 olur ve 0 okunur (AutoCAD: (setvar "OSMODE" 0) → (getvar "OSMODE") = 0)
+    OSMODE: [() => ('osmode' in host.editor ? ((host.editor.osmode | 0) === 0 ? 0n : BigInt((host.editor.osmode | 0) | (host.editor.osnap ? 0 : 16384))) : host.editor.osnap ? 4133n : 0n), (v) => { const n = num(v); host.editor.osnap = n !== 0 && !(n & 16384); if ('osmode' in host.editor && ((n & 16383) || n === 0)) host.editor.osmode = n & 16383; }],
     ORTHOMODE: [() => (host.editor.ortho ? 1n : 0n), (v) => { host.editor.ortho = num(v) !== 0; }],
     INSUNITS: [() => BigInt(doc().units ?? 0), (v) => { doc().units = Number(v); }],
     LTSCALE: [() => doc().ltscale || 1, (v) => { doc().ltscale = num(v); host.app?.renderer.request(); }],

@@ -207,6 +207,7 @@ export class Editor {
     if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); }
     if (d.kind === 'grip') {
       if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 2) { this.updateCursor(sx, sy); this.applyGrip(d.grip, this.point()); }
+      else this.onGripClick?.(d.grip); // sürüklemeden tıklama: sıcak tutamaç / mod döngüsü (eklenti)
     }
     if (d.kind === 'select') {
       const moved = Math.hypot(sx - d.start[0], sy - d.start[1]) > 4;
@@ -263,7 +264,7 @@ export class Editor {
     this.cursorScreen = [sx, sy];
     let [x, y] = this.r.toWorld(sx, sy);
     this.snap = null;
-    if (this.osnap && (this.tool || this.drag?.kind === 'grip')) {
+    if ((this.osnap || this.snapOverride) && (this.tool || this.drag?.kind === 'grip')) { // snapOverride: tek seferlik geçersiz kılma (eklenti; F3 kapalıyken de)
       const s = this.findSnap(x, y, this.tol(10));
       if (s) { this.snap = s; x = s.x; y = s.y; }
     }
@@ -378,6 +379,7 @@ export class Editor {
   findSnap(x, y, tol) {
     let best = null, bd = tol;
     const skip = this.tool?.skipSnapIds;
+    const on = this.snapFilter; // (tür) => boolean — etkin yakalama türleri (eklenti: OSNAP ayarları / geçersiz kılma)
     const near = this.doc.query(x - tol, y - tol, x + tol, y + tol);
     const segs = [];
     for (const id of near) {
@@ -386,6 +388,7 @@ export class Editor {
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!this.doc.isVisible(it) || skip?.has(id)) continue;
       for (const s of this.snapsOf(it)) {
+        if (on && !on(s.k)) continue;
         const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
         if (d < bd) { bd = d; best = s; }
       }
@@ -411,10 +414,11 @@ export class Editor {
       if (a[4] === b[4] && (u < 1e-6 || u > 1 - 1e-6) && (v < 1e-6 || v > 1 - 1e-6)) continue; // aynı nesnenin köşesi
       const px = a[0] + d1x * u, py = a[1] + d1y * u;
       const d = Math.hypot(px - x, py - y) * 0.95;
-      if (d < bd) { bd = d; best = { x: px, y: py, k: 'int' }; }
+      if (d < bd && (!on || on('int'))) { bd = d; best = { x: px, y: py, k: 'int' }; }
     }
     // çizilmekte olan şeklin kendi noktaları
-    for (const p of this.tool?.pts || []) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = { x: p[0], y: p[1], k: 'end' }; } }
+    for (const p of this.tool?.pts || []) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd && (!on || on('end'))) { bd = d; best = { x: p[0], y: p[1], k: 'end' }; } }
+    if (this.snapExtra) best = this.snapExtra(x, y, tol, best, bd); // ek türler: PER, TAN, NEA, APP, EXT, PAR (eklenti)
     return best;
   }
 
@@ -765,6 +769,7 @@ export class Editor {
     if (!str) { this.enter(); return; }
     if (this.tool) {
       if (this.tool.onValue?.(str)) { this.r.request(); return; }
+      if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       const p = this.parsePoint(str);
       if (p && this.tool.onPoint) { this.tool.onPoint(p); this.r.request(); return; }
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str) && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
@@ -863,7 +868,7 @@ export class Editor {
     // son ölçüm
     if (this.measure) drawMeasure(ctx, r, this.measure);
     // yakalama işareti
-    if (this.snap && this.cursorScreen) {
+    if (this.snap && this.cursorScreen && !this.drawSnapGlyph?.(ctx, r, this.snap)) { // drawSnapGlyph: eklenti işareti (true: çizildi)
       const [x, y] = r.toScreen(this.snap.x, this.snap.y);
       ctx.strokeStyle = '#00e676'; ctx.lineWidth = 2; ctx.beginPath();
       if (this.snap.k === 'end' || this.snap.k === 'node') ctx.rect(x - 6, y - 6, 12, 12);

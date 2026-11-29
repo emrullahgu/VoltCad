@@ -209,3 +209,61 @@ export function stretchPolyGrip(e, k, p) {
   if (!m) return false;
   return m[1] === 'v' ? stretchVertex(e, +m[2], p) : stretchSegment(e, +m[2], p);
 }
+
+// ---------------- Tutamaç mod döngüsü (AutoCAD: Boşluk/Enter ile ESNET → TAŞI → DÖNDÜR → ÖLÇEKLE → AYNALA) ----------------
+// Matris biçimi [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f (geometry.js ile aynı).
+
+export const GRIP_MODES = ['stretch', 'move', 'rotate', 'scale', 'mirror'];
+export const GRIP_MODE_NAMES = { stretch: 'ESNET', move: 'TAŞI', rotate: 'DÖNDÜR', scale: 'ÖLÇEKLE', mirror: 'AYNALA' };
+/** Yazılarak mod seçimi (AutoCAD kısaltmaları + Türkçe) */
+const GRIP_MODE_TOKENS = {
+  ST: 'stretch', STRETCH: 'stretch', ES: 'stretch', ESNET: 'stretch', MO: 'move', MOVE: 'move', TA: 'move', TASI: 'move',
+  RO: 'rotate', ROTATE: 'rotate', DO: 'rotate', DONDUR: 'rotate', SC: 'scale', SCALE: 'scale', OL: 'scale', OLCEKLE: 'scale',
+  MI: 'mirror', MIRROR: 'mirror', AY: 'mirror', AYNALA: 'mirror',
+};
+
+export function nextGripMode(mode) { return GRIP_MODES[(GRIP_MODES.indexOf(mode) + 1) % GRIP_MODES.length]; }
+export function gripModeOf(token) {
+  const t = String(token ?? '').trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ö/g, 'O').replace(/Ü/g, 'U').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
+  return GRIP_MODE_TOKENS[t] || null;
+}
+
+/**
+ * Mod matrisi. base: baz nokta, p: imleç/hedef. opts.angle (rad) / opts.factor yazılmış değeri kullanır.
+ *   TAŞI: öteleme p − base. DÖNDÜR: θ = atan2(p − base) (AutoCAD: açı 0° doğrultusundan ölçülür).
+ *   ÖLÇEKLE: çarpan = |p − base| (AutoCAD tutamaç ölçeği). AYNALA: base→p ekseni, R = [cos2a, sin2a; sin2a, −cos2a].
+ * Geçersizse (sıfır çarpan, çakışık eksen) null.
+ */
+export function gripModeMatrix(mode, base, p, opts = {}) {
+  const [bx, by] = base, dx = p[0] - bx, dy = p[1] - by;
+  if (mode === 'move') return [1, 0, 0, 1, dx, dy];
+  if (mode === 'rotate') {
+    const a = opts.angle ?? Math.atan2(dy, dx);
+    if (!Number.isFinite(a)) return null;
+    const c = Math.cos(a), s = Math.sin(a);
+    return [c, s, -s, c, bx - c * bx + s * by, by - s * bx - c * by];
+  }
+  if (mode === 'scale') {
+    const f = opts.factor ?? Math.hypot(dx, dy);
+    if (!(f > 1e-12) || !Number.isFinite(f)) return null;
+    return [f, 0, 0, f, bx * (1 - f), by * (1 - f)];
+  }
+  if (mode === 'mirror') {
+    if (Math.hypot(dx, dy) < 1e-12) return null;
+    const a = Math.atan2(dy, dx), c = Math.cos(2 * a), s = Math.sin(2 * a);
+    return [c, s, s, -c, bx - c * bx - s * by, by - s * bx + c * by];
+  }
+  return null;
+}
+
+/** Tek tutamaçla esnetme (editor.applyGrip ile aynı kurallar; 'move' tutamacı için false — çağıran öteler).
+ *  p dünya koordinatıdır; aynalı (extrusion z<0) varlıkta x işareti burada çevrilir. */
+export function stretchGripEntity(e, k, p) {
+  const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+  if (k === 'start' && e.startPoint) { e.startPoint.x = p[0]; e.startPoint.y = p[1]; return true; }
+  if (k === 'end' && e.endPoint) { e.endPoint.x = p[0]; e.endPoint.y = p[1]; return true; }
+  if (k === 'radius' && e.center) { const r = Math.hypot(p[0] - e.center.x * flip, p[1] - e.center.y); if (!(r > 0)) return false; e.radius = r; return true; }
+  if (/^m\d+$/.test(k)) return stretchPolyGrip(e, k, [p[0] * flip, p[1]]);
+  if (/^v\d+$/.test(k)) { const v = e.vertices?.[+k.slice(1)]; if (!v) return false; v.x = p[0] * flip; v.y = p[1]; return true; }
+  return false;
+}
