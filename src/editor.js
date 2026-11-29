@@ -36,7 +36,7 @@ export const COMMANDS = {
   EX: 'extend', EXTEND: 'extend', UZAT: 'extend',
   F: 'fillet', FILLET: 'fillet', YUVARLA: 'fillet',
   X: 'explode', EXPLODE: 'explode', PARCALA: 'explode',
-  DLI: 'dimlin', DIMLINEAR: 'dimlin', DIM: 'dimlin', OLCU: 'dimlin',
+  DLI: 'dimlin', DIMLINEAR: 'dimlin', OLCU: 'dimlin', // DIM: akıllı ölçü (src/ext/smartdim.js)
   DAL: 'dimal', DIMALIGNED: 'dimal',
   MA: 'matchprop', MATCHPROP: 'matchprop',
   AR: 'array', ARRAY: 'array', DIZI: 'array',
