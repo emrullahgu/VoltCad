@@ -463,6 +463,7 @@ async function openAny(name, buffer, path = null) {
   if (ext === 'dcl') { lispHost.vfs.set(name, text()); lispHost.onVfsChange(); toast(`${name} diyalog dosyası LISP sanal klasörüne eklendi`); return; }
   if (ext === 'scr') return runScript(name, text());
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
+  if (EXT.fileImporters?.[ext]) return EXT.fileImporters[ext](name, buffer, { path, ensureDrawing, busy }); // d2/pdfimport2
   if (ext === 'pdf') return importPdfFile(name, buffer);
   toast('Desteklenmeyen dosya: ' + name, true);
 }

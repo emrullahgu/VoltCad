@@ -132,3 +132,9 @@ export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
 // "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
 registry.exportItems = [];
 export function registerExportItem(item) { registry.exportItems.push(item); }
+// ---- d2/pdfimport2 ----
+// registerFileImporter('pdf', async (name, buffer, ctx) => void)   uzantıya göre dosya içe aktarıcı. main.js openAny
+//   DWG/DXF/VCAD/resim/LSP/DCL/SCR/CSV dışındaki uzantılarda yerleşik içe aktarmadan önce bunu çağırır.
+//   ctx = {path, ensureDrawing(), busy(on, text)}. Kayıtlı değilse eski yol çalışır (ör. main.js importPdfFile).
+registry.fileImporters = registry.fileImporters || {};
+export function registerFileImporter(ext, fn) { registry.fileImporters[String(ext).toLowerCase()] = fn; }
