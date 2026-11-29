@@ -52,3 +52,16 @@ export function extData(key, init = {}) {
 //     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
+// ---- Ek uzantı noktaları (sona eklenir) ----
+//   registerNativeHook({key, save: (doc) => data|undefined, load: (doc, data) => void})
+//       .vcad'de belge kapsamlı eklenti verisi (toNative → o.docExt[key]; loadNative → load(doc, o.docExt?.[key]); veri yoksa undefined)
+//   registerLayerPanel({render?: (ctx) => HTMLElement|null, filter?: (L, ctx) => boolean})
+//       Katmanlar sekmesi: araç satırı ekleme ve liste süzgeci; ctx = {doc, counts: Map(katman → nesne sayısı), refresh()}
+registry.nativeHooks = [];
+registry.layerPanel = [];
+export function registerNativeHook(h) { registry.nativeHooks.push(h); }
+export function registerLayerPanel(p) { registry.layerPanel.push(p); }
+//   registerLayerRename((doc, oldName, newName) => void)
+//       Katman yeniden adlandırılınca (Katmanlar sekmesi katman diyaloğu) çağrılır; eklentiler kendi katman adı başvurularını günceller
+registry.layerRename = [];
+export function registerLayerRename(fn) { registry.layerRename.push(fn); }

@@ -2,6 +2,7 @@
 import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from './normalize.js';
 import { groupsFromLibredwg } from './groups.js';
+import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
 
@@ -38,6 +39,7 @@ self.onmessage = async (ev) => {
       entities: db.entities,
       groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
       uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
+      layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
       version,
     };
     self.postMessage({ id, ok: true, db: out });
