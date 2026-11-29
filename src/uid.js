@@ -77,6 +77,7 @@ export function stampChanges(doc, changes) {
       continue;
     }
     if (validUid(c.after.uid) && freed?.has(c.after.uid)) { freed.delete(c.after.uid); continue; } // yer değiştirme: UID devralınır
+    if (c.keepUid && validUid(c.after.uid)) continue; // İşlem API'si (ops.js): benzersizliği çağıran doğruladı (geri yükleme / ters işlem)
     put(newUid());
   }
 }

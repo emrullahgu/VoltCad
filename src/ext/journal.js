@@ -1,0 +1,463 @@
+// İşlem günlüğü + yerel adlandırılmış sürümler — kayıtlar ve arayüz ("Geçmiş" sekmesi).
+// Saf mantık: src/ops.js (İşlem API v1), src/journal.js (günlük), src/versions.js (sürümler), src/histstore.js (depo, gzip).
+//   SURUM, SÜRÜM, SNAPSHOT, VERSIONSAVE              adlandırılmış sürüm kaydet (diyalog)
+//   -SURUM, -SÜRÜM, -SNAPSHOT                        komut satırı / betik: [?/Kaydet(S)/Geri yükle(R)/Sil(D)]
+//   GECMIS, GEÇMİŞ, HISTORY, VERSIONS, SURUMLER      Geçmiş paleti (sürümler + günlük)
+//   GUNLUK, GÜNLÜK, JOURNAL, OPLOG                   Geçmiş paleti, günlük bölümü
+//   -GUNLUK, -GÜNLÜK, -JOURNAL                       [Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]
+// Sistem değişkenleri: VCJOURNAL (1/0 günlük açık/kapalı), LOGINNAME (salt okunur; -GUNLUK → U ile değişir).
+// DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
+import {
+  registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerCommitHook,
+  registry, setSysvar, getHost,
+} from '../ext-api.js';
+import { applyOps, makeVarAdapter, describe } from '../ops.js';
+import { Journal, entryText, exportJournal } from '../journal.js';
+import { idbStore, memoryStore } from '../histstore.js';
+import { formatBytes as formatBytesTr } from '../undomem.js';
+import { saveVersion, listVersions, loadVersion, deleteVersion, renameVersion, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
+import { CadDocument } from '../document.js';
+import { parseStyles } from '../textltype.js';
+import { encodeVcad } from '../vcadfile.js';
+import { ensureUid } from '../uid.js';
+
+// ---------------- Tercihler (tarayıcıda) ----------------
+const PREF = { user: 'voltcad.user', on: 'voltcad.journal' };
+const ls = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const pref = (k, d) => { try { return ls()?.getItem(k) ?? d; } catch { return d; } };
+const setPref = (k, v) => { try { ls()?.setItem(k, v); } catch { /* yok say */ } };
+
+// ---------------- Depo (IndexedDB; yoksa bellek) ----------------
+let volatile = false;
+let storeP = null;
+function resolveStore() {
+  if (storeP) return storeP;
+  storeP = (async () => {
+    if (typeof globalThis.indexedDB === 'undefined') { volatile = true; return memoryStore(); }
+    const s = idbStore();
+    try { await s.keys('versions', 'm/'); return s; } catch (err) {
+      console.warn('Geçmiş deposu açılamadı, bellek kullanılıyor', err);
+      volatile = true;
+      return memoryStore();
+    }
+  })();
+  return storeP;
+}
+/** Günlüğe hemen verilebilen, depo hazır olunca ona yönlenen tembel depo */
+const lazyStore = Object.fromEntries(['put', 'get', 'del', 'keys', 'list'].map((m) => [m, async (...a) => (await resolveStore())[m](...a)]));
+
+// ---------------- Günlük ----------------
+export const journal = new Journal({ store: lazyStore, user: pref(PREF.user, '') || 'kullanıcı' });
+journal.enabled = pref(PREF.on, '1') !== '0';
+
+registerSysvar('VCJOURNAL', {
+  init: journal.enabled ? 1 : 0, type: 'int', desc: 'İşlem günlüğü (1 açık, 0 kapalı)',
+  normalize: (v) => { const n = Number(v); if (n !== 0 && n !== 1) throw new Error('VCJOURNAL 0 ya da 1 olmalı'); return n; },
+  onChange: (v) => { journal.enabled = !!v; setPref(PREF.on, v ? '1' : '0'); },
+});
+registerSysvar('LOGINNAME', { init: journal.user, type: 'string', desc: 'Kullanıcı adı (günlük ve sürümlerde; -GUNLUK → Kullanıcı ile değişir)', readOnly: true });
+function setUser(name) {
+  const s = String(name ?? '').trim();
+  if (!s || s.length > 64 || /[\u0000-\u001f]/.test(s)) throw new Error('Kullanıcı adı 1–64 karakter olmalı');
+  journal.user = s;
+  setPref(PREF.user, s);
+  if (registry.sysvars.LOGINNAME) registry.sysvars.LOGINNAME.value = s;
+  return s;
+}
+
+const H = () => getHost();
+const mdoc = () => H()?.modelDoc || H()?.doc;
+const docKey = () => { const d = mdoc(); return d ? ensureUid(d) : ''; };
+const docName = () => H()?.app?.fileName || mdoc()?.name || '';
+const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
+
+/** Değişikliğin ait olduğu alan: 'model' ya da pafta adı; belge bu çizime ait değilse null (geçici belgeler kaydedilmez) */
+function spaceOf(doc) {
+  const m = mdoc();
+  if (!m) return null;
+  if (doc === m) return 'model';
+  const L = (m.layouts || []).find((x) => x._doc === doc);
+  return L ? `pafta: ${L.name}` : null;
+}
+
+registerCommitHook(({ doc, kind, op }) => {
+  if (!journal.enabled || !H()) return;
+  const space = spaceOf(doc);
+  if (!space) return;
+  const ed = H().editor;
+  journal.record({
+    kind, op, space, docKey: docKey(), docName: docName(),
+    cmd: op?.hooks?.journal?.cmd || ed?.tool?.name || ed?.lastCommand || null,
+  });
+});
+
+// ---------------- Sürüm işlemleri ----------------
+function snapshotNative() {
+  const h = H(), d = mdoc();
+  return d.toNative({ panels: h.project?.() ?? null, ucs: h.editor?.ucs || null, view: h.renderer?.view ?? null, app: 'VoltCAD', saved: new Date().toISOString() });
+}
+
+async function saveNamed(name, desc = '') {
+  const d = mdoc();
+  if (!d) throw new Error('Çizim yok');
+  const store = await resolveStore();
+  const nm = name && String(name).trim() ? checkVersionName(name) : defaultVersionName(await listVersions(store, docKey()));
+  const m = await saveVersion(store, snapshotNative(), { name: nm, desc, user: journal.user, fileName: docName(), docKey: docKey(), journalSeq: journal.seq });
+  journal.add({ kind: 'version', label: `${m.name} kaydedildi`, cmd: 'SURUM', docKey: m.docKey, docName: docName() });
+  refreshPalette();
+  return m;
+}
+
+async function findVersion(nameOrId) {
+  const list = await listVersions(await resolveStore(), docKey());
+  const q = String(nameOrId ?? '').trim();
+  return list.find((m) => m.id === q) || list.find((m) => m.name === q) || list.find((m) => m.name.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr')) || null;
+}
+
+/** Sürümü YENİ BİR DEĞİŞİKLİK olarak geri yükler (tek geri alma adımı) */
+async function restoreVersion(meta, { ask = true } = {}) {
+  const h = H(), d = mdoc();
+  if (h.app?.inLayout) { msg('Sürüm geri yüklemek için Model sekmesine geçin', true); return false; }
+  if (meta.docKey && meta.docKey !== docKey()) {
+    if (ask && !(await h.confirm('Başka çizimin sürümü', `"${meta.name}" başka bir çizime (${meta.fileName || 'adsız'}) ait. Yine de bu çizime uygulansın mı? UID'ler eşleşmeyeceği için çizim büyük ölçüde değişir.`, 'Uygula'))) return false;
+  }
+  const native = await loadVersion(await resolveStore(), meta.id);
+  const { ops, stats } = diffToOps(d, native);
+  const scope = outOfScope(d, native);
+  const sum = `+${stats.add} eklenecek, ~${stats.mod} değişecek, −${stats.del} silinecek${stats.layers ? `, ${stats.layers} katman` : ''}${stats.blocks ? `, ${stats.blocks} blok` : ''}${stats.vars ? `, ${stats.vars} değişken` : ''}`;
+  if (ask && !(await h.confirm('Sürümü geri yükle', `"${meta.name}" (${new Date(meta.t).toLocaleString('tr-TR')}) geri yüklenecek: ${sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.${scope.length ? ` Not: ${scope.join(', ')} geri yüklenmez.` : ''}`, 'Geri yükle'))) return false;
+  const r = applyOps(d, ops, { label: `Sürüme dön: ${meta.name}`, cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
+  if (!r.ok) { msg('Geri yüklenemedi: ' + r.errors.slice(0, 3).map((e) => e.message).join(' · '), true); return false; }
+  h.editor?.sel?.clear?.(); h.editor?.selectionChanged?.();
+  h.renderLayers?.(); h.renderer?.request?.();
+  clearPreview();
+  msg(r.noop ? `"${meta.name}": çizim zaten bu sürümle aynı` : `"${meta.name}" geri yüklendi (${describe(r.summary)}) — geri almak için U`);
+  return true;
+}
+
+async function exportVersion(meta) {
+  const native = await loadVersion(await resolveStore(), meta.id);
+  const pack = encodeVcad(native);
+  const base = (meta.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '');
+  const safe = meta.name.replace(/[<>\\/":;?*|=,`]/g, '_');
+  await H().saveBlob(`${base}_${safe}.vcad`, pack.data, pack.mime, [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]);
+}
+
+// ---------------- Önizleme (salt okunur kaplama) ----------------
+let preview = null; // {meta, pdoc, sets, all}
+function buildPreviewDoc(native) {
+  const pd = new CadDocument();
+  pd.layers = new Map((native.layers || []).map((L) => [L.name, { off: false, frozen: false, locked: false, ...L }]));
+  if (!pd.layers.has('0')) pd.addLayer('0', '#ffffff');
+  pd.blocks = new Map((native.blocks || []).map((b) => [b.name, b]));
+  pd.textStyles = new Map((native.textStyles || []).filter((s) => s?.name).map((s) => [String(s.name).toUpperCase(), s]));
+  if (!pd.textStyles.size) pd.textStyles = parseStyles([]);
+  for (const lt of native.ltypes || []) pd.ltypes.set(lt.key, lt.def);
+  pd.grid = null;
+  for (const e of native.entities || []) pd._insert(structuredClone(e));
+  pd.reindex();
+  return pd;
+}
+async function startPreview(meta, all = false) {
+  if (H().app?.inLayout) { msg('Önizleme Model sekmesinde gösterilir', true); return; }
+  const native = await loadVersion(await resolveStore(), meta.id);
+  const pdoc = buildPreviewDoc(native);
+  preview = { meta, pdoc, sets: diffSets(mdoc(), native), all };
+  H().renderer.request();
+  refreshPalette();
+  const s = preview.sets;
+  msg(`Önizleme: "${meta.name}" — camgöbeği: sürümdeki hâli (${s.changed.size} değişmiş, ${s.removed.size} sonradan silinmiş), kırmızı çerçeve: sonradan eklenen/değişen (${s.added.size} yeni). Çizim değişmedi.`);
+}
+function clearPreview() { if (!preview) return; preview = null; H()?.renderer?.request?.(); refreshPalette(); }
+
+const PREV_COL = '#00e5ff', NEW_COL = '#ff5050', MAX_DRAW = 30000;
+function drawPrims(ctx, r, prims) {
+  for (const p of prims) {
+    if (p.t === 'pl' && p.pts?.length >= 2) {
+      ctx.beginPath();
+      for (let i = 0; i < p.pts.length; i += 2) { const [x, y] = r.toScreen(p.pts[i], p.pts[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      if (p.closed) ctx.closePath();
+      ctx.stroke();
+    } else if (p.t === 'fill' && p.rings) {
+      ctx.beginPath();
+      for (const ring of p.rings) for (let i = 0; i < ring.length; i += 2) { const [x, y] = r.toScreen(ring[i], ring[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.globalAlpha *= 0.25; ctx.fill(); ctx.globalAlpha /= 0.25;
+    } else if (p.t === 'text' && p.str) {
+      const [x, y] = r.toScreen(p.x, p.y);
+      const px = (p.h / 0.716) * r.view.s;
+      if (px < 2 || px > 2000) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-(p.rot || 0)); ctx.font = `${px}px Arial, sans-serif`; ctx.fillText(p.str, 0, 0); ctx.restore();
+    }
+  }
+}
+function drawPreview(ctx, r) {
+  if (!preview || r.layout || H()?.app?.inLayout) return;
+  const { pdoc, sets, all } = preview;
+  ctx.save();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = PREV_COL; ctx.fillStyle = PREV_COL;
+  let n = 0;
+  for (const id of pdoc.order) {
+    const it = pdoc.items.get(id);
+    if (!it?.prims) continue;
+    const u = it.e.uid;
+    const diff = sets.changed.has(u) || sets.removed.has(u);
+    if (!diff && !all) continue;
+    ctx.globalAlpha = diff ? 0.95 : 0.35;
+    ctx.setLineDash(sets.removed.has(u) ? [6, 4] : []);
+    drawPrims(ctx, r, it.prims);
+    if (++n > MAX_DRAW) break;
+  }
+  ctx.setLineDash([4, 3]); ctx.globalAlpha = 0.9; ctx.strokeStyle = NEW_COL; ctx.lineWidth = 1;
+  const cur = mdoc();
+  n = 0;
+  for (const it of cur.items.values()) {
+    const u = it.e?.uid;
+    if (!it.bbox || !(sets.added.has(u) || sets.changed.has(u))) continue;
+    const [a, b] = r.toScreen(it.bbox[0], it.bbox[3]), [c, d] = r.toScreen(it.bbox[2], it.bbox[1]);
+    ctx.strokeRect(a - 3, b - 3, c - a + 6, d - b + 6);
+    if (++n > MAX_DRAW) break;
+  }
+  ctx.restore();
+}
+
+// ---------------- Palet ("Geçmiş" sekmesi) ----------------
+let tabEl = null, showAll = false, histFull = null, histFilter = '', openEntry = null, refreshTimer = 0;
+const visible = () => tabEl && tabEl.isConnected && !tabEl.classList.contains('hidden');
+function refreshPalette() {
+  if (!visible()) return;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => { if (visible()) renderPalette(tabEl); }, 120);
+}
+journal.on(() => { histFull = null; refreshPalette(); });
+
+const fmtT = (t) => new Date(t).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'medium' });
+const fmtTime = (t) => new Date(t).toLocaleTimeString('tr-TR');
+
+async function renderPalette(el) {
+  tabEl = el;
+  const h = H().h;
+  const key = docKey();
+  const store = await resolveStore();
+  let versions = [];
+  try { versions = await listVersions(store, showAll ? null : key); } catch (err) { msg('Sürümler okunamadı: ' + err.message, true); }
+  const nameIn = h('input', { placeholder: defaultVersionName(versions.filter((m) => m.docKey === key)), style: 'flex:1;min-width:0' });
+  const save = async () => { try { const m = await saveNamed(nameIn.value); msg(`Sürüm kaydedildi: ${m.name} (${formatBytesTr(m.bytes)})`); } catch (err) { msg(err.message, true); } };
+  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  const allChk = h('input', { type: 'checkbox', checked: showAll, onchange: () => { showAll = allChk.checked; renderPalette(el); } });
+
+  const vRows = versions.map((m) => {
+    const isPrev = preview?.meta.id === m.id;
+    const other = m.docKey !== key;
+    const act = (label, title, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
+    return h('div', { class: 'vc-ver' + (isPrev ? ' on' : ''), style: 'border:1px solid var(--line,#333);border-radius:6px;padding:6px 8px;margin:0 0 6px' },
+      h('div', { style: 'display:flex;justify-content:space-between;gap:6px' }, h('b', {}, m.name), h('span', { class: 'muted', style: 'font-size:11px' }, fmtT(m.t))),
+      h('div', { class: 'muted', style: 'font-size:11px' }, `${m.user || '—'} · ${m.count} nesne · ${m.layers} katman · ${formatBytesTr(m.bytes)}${m.enc === 'gzip' ? ' (gzip)' : ''}${other ? ` · ${m.fileName || 'başka çizim'}` : ''}`),
+      m.desc ? h('div', { style: 'font-size:12px;margin-top:2px' }, m.desc) : null,
+      h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px' },
+        isPrev ? act('Önizlemeyi kapat', 'Kaplamayı kaldır', () => clearPreview(), 'btn small primary')
+          : act('Önizle', 'Farkları çizim üzerinde göster (salt okunur)', () => startPreview(m, false)),
+        isPrev ? act(preview.all ? 'Yalnız farklar' : 'Tümünü göster', 'Kaplamada sürümün tamamını / yalnız farkları göster', () => { preview.all = !preview.all; H().renderer.request(); renderPalette(el); }) : null,
+        act('Geri yükle', 'Bu sürüme dön (yeni bir değişiklik olarak; U ile geri alınır)', () => restoreVersion(m)),
+        act('.vcad', 'Sürümü ayrı proje dosyası olarak kaydet (ayrı görünümde açmak için)', () => exportVersion(m)),
+        act('Ad', 'Yeniden adlandır / açıklama', async () => {
+          const r = await askVersionName('Sürümü yeniden adlandır', m.name, m.desc);
+          if (!r) return;
+          await renameVersion(store, m.id, r.name, r.desc); renderPalette(el);
+        }),
+        act('Sil', 'Sürümü kalıcı olarak sil', async () => {
+          if (!(await H().confirm('Sürümü sil', `"${m.name}" (${fmtT(m.t)}) kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, 'Sil'))) return;
+          if (preview?.meta.id === m.id) clearPreview();
+          await deleteVersion(store, m.id); renderPalette(el);
+        })));
+  });
+
+  // günlük
+  const entries = (histFull || journal.list({ docKey: key })).filter((e) => !histFilter || entryText(e).toLocaleLowerCase('tr').includes(histFilter.toLocaleLowerCase('tr')) || String(e.user).toLocaleLowerCase('tr').includes(histFilter.toLocaleLowerCase('tr')));
+  const shown = entries.slice(-300).reverse();
+  const filt = h('input', { placeholder: 'Süz (komut, etiket, kullanıcı)', value: histFilter, style: 'flex:1;min-width:0' });
+  filt.addEventListener('input', () => { histFilter = filt.value; clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { renderPalette(el).then(() => { const f = el.querySelector('input[data-jf]'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, 250); });
+  filt.setAttribute('data-jf', '1');
+  const jRows = shown.map((e) => {
+    const col = e.kind === 'undo' ? '#e0a040' : e.kind === 'redo' ? '#70b0ff' : e.kind === 'version' ? '#40c080' : e.kind === 'load' ? 'var(--muted)' : '';
+    const row = h('div', { style: `padding:3px 2px;border-bottom:1px solid var(--line,#2a2a2a);cursor:pointer;font-size:12px${col ? `;color:${col}` : ''}`, title: 'Ayrıntı için tıklayın',
+      onclick: () => { openEntry = openEntry === e.id ? null : e.id; renderPalette(el); } },
+    h('span', { class: 'muted' }, fmtTime(e.t), ' '), h('span', {}, entryText(e)),
+    h('span', { class: 'muted' }, ` · ${e.user || '—'}${e.cmd ? ` · ${e.cmd}` : ''}${e.space && e.space !== 'model' ? ` · ${e.space}` : ''}`));
+    if (openEntry !== e.id) return row;
+    const det = JSON.stringify(e.ops.slice(0, 20), (k, v) => (typeof v === 'string' && v.length > 200 ? v.slice(0, 200) + '…' : typeof v === 'bigint' ? String(v) : v), 1);
+    return h('div', {}, row, h('pre', { style: 'font-size:11px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:2px 0 6px' },
+      `${fmtT(e.t)} · oturum ${e.session}${e.truncated ? ' · işlem listesi kırpıldı' : ''}\n${det}${e.ops.length > 20 ? `\n… (+${e.ops.length - 20} işlem)` : ''}`));
+  });
+
+  const jBtn = (label, title, fn) => h('button', { class: 'btn small', type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
+  el.replaceChildren(...[
+    h('div', { class: 'section-title' }, 'Adlandırılmış sürümler'),
+    volatile ? h('p', { class: 'muted', style: 'font-size:12px' }, 'Tarayıcı depolaması kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.') : null,
+    h('div', { class: 'row', style: 'display:flex;gap:6px' }, nameIn, h('button', { class: 'btn small primary', type: 'button', onclick: save, title: 'SURUM' }, 'Sürüm kaydet')),
+    h('label', { class: 'chk', style: 'margin:6px 0' }, allChk, 'Tüm çizimlerin sürümleri'),
+    preview ? h('p', { style: 'font-size:12px;margin:4px 0' }, h('b', {}, 'Önizleme: '), `${preview.meta.name} — camgöbeği sürümdeki hâl (kesikli: sonradan silinen), kırmızı çerçeve sonradan eklenen/değişen. `,
+      h('button', { class: 'btn small', type: 'button', onclick: clearPreview }, 'Kapat')) : null,
+    ...(vRows.length ? vRows : [h('p', { class: 'muted' }, 'Henüz sürüm yok. SURUM komutu ya da yukarıdaki düğmeyle anlık görüntü kaydedin.')]),
+    h('div', { class: 'section-title', id: 'vc-journal' }, `İşlem günlüğü${journal.enabled ? '' : ' (KAPALI — VCJOURNAL=0)'}`),
+    h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px' }, filt),
+    h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px' },
+      histFull ? jBtn('Yalnız bu oturum', 'Bellekteki girdiler', async () => { histFull = null; renderPalette(el); })
+        : jBtn('Önceki oturumlar', 'Kalıcı günlüğü de yükle', async () => { histFull = await journal.history(key, { limit: 5000 }); renderPalette(el); }),
+      jBtn('JSON', 'Günlüğü JSON olarak dışa aktar', async () => {
+        const list = await journal.history(key, { limit: 100000 });
+        const base = docName().replace(/\.(dwg|dxf|vcad)$/i, '') || 'cizim';
+        await H().saveBlob(`${base}_gunluk.json`, exportJournal(list, { docKey: key, docName: docName() }), 'application/json', [{ name: 'JSON', extensions: ['json'] }]);
+      }),
+      jBtn('Temizle', 'Bu çizimin kalıcı günlüğünü sil', async () => {
+        if (!(await H().confirm('Günlüğü temizle', 'Bu çizimin işlem günlüğü (kalıcı kayıtlar dahil) silinsin mi? Sürümler ve geri alma geçmişi etkilenmez. Bu işlem geri alınamaz.', 'Temizle'))) return;
+        const n = await journal.clearPersisted(key); histFull = null; msg(`Günlük temizlendi (${n} kayıt parçası)`); renderPalette(el);
+      })),
+    h('p', { class: 'muted', style: 'font-size:11px;margin:0 0 4px' }, `${entries.length} girdi${entries.length > shown.length ? ` (son ${shown.length} gösteriliyor)` : ''} · kullanıcı: ${journal.user}${journal.lastError ? ` · yazma hatası: ${journal.lastError.message}` : ''}`),
+    ...jRows,
+  ].filter((x) => x != null && x !== false)); // yerel replaceChildren null değerleri "null" metni yapar
+}
+
+function askVersionName(title, name = '', desc = '') {
+  const h = H().h;
+  return H().openDlg((f, resolve, close) => {
+    const n = h('input', { autofocus: true, value: name });
+    const d = h('textarea', { rows: 2, placeholder: 'Açıklama (isteğe bağlı)' }); d.value = desc || '';
+    const ok = () => { try { resolve({ name: checkVersionName(n.value || name), desc: d.value.trim() }); close(); } catch (err) { H().toast(err.message, true); } };
+    n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    f.append(h('h2', {}, title), h('label', {}, 'Ad', n), h('label', {}, 'Açıklama', d),
+      h('p', { class: 'muted' }, 'Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (tarayıcı/uygulama deposunda) saklanır.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Kaydet')));
+  });
+}
+
+function openPalette(section = null) {
+  const b = document.querySelector('.tab[data-tab="x-gecmis"]');
+  if (b) b.click();
+  if (section) setTimeout(() => document.getElementById(section)?.scrollIntoView({ block: 'start' }), 200);
+}
+
+// ---------------- Kayıtlar ----------------
+registerTab({ key: 'gecmis', label: 'Geçmiş', render: (el) => { renderPalette(el).catch((err) => console.warn('Geçmiş paleti', err)); } });
+
+registerCommand(['SURUM', 'SÜRÜM', 'SNAPSHOT', 'VERSIONSAVE'], 'surum');
+registerAction('surum', async () => {
+  if (!mdoc()) return;
+  const list = await listVersions(await resolveStore(), docKey()).catch(() => []);
+  const r = await askVersionName('Adlandırılmış sürüm kaydet', defaultVersionName(list));
+  if (!r) return;
+  try { const m = await saveNamed(r.name, r.desc); msg(`Sürüm kaydedildi: ${m.name} — ${m.count} nesne, ${formatBytesTr(m.bytes)}${volatile ? ' (yalnız bu oturum)' : ''}`); } catch (err) { msg('Sürüm kaydedilemedi: ' + err.message, true); }
+});
+registerCommand(['-SURUM', '-SÜRÜM', '-SNAPSHOT'], 'surumcl');
+registerTool('surumcl', (ed) => versionTool(ed));
+registerCommand(['GECMIS', 'GEÇMİŞ', 'GEÇMIŞ', 'HISTORY', 'VERSIONS', 'SURUMLER', 'SÜRÜMLER'], 'gecmis');
+registerAction('gecmis', () => openPalette());
+registerCommand(['GUNLUK', 'GÜNLÜK', 'JOURNAL', 'OPLOG'], 'gunluk');
+registerAction('gunluk', () => openPalette('vc-journal'));
+registerCommand(['-GUNLUK', '-GÜNLÜK', '-JOURNAL'], 'gunlukcl');
+registerTool('gunlukcl', (ed) => journalTool(ed));
+registerMenuItem({ label: 'Sürüm kaydet…', kbd: 'SURUM', run: () => getHost()?.editor.run('SURUM') });
+registerMenuItem({ label: 'Geçmiş: sürümler ve işlem günlüğü', kbd: 'GECMIS', run: () => openPalette() });
+
+registerInit((h) => {
+  if (typeof document === 'undefined') return; // yalnız tarayıcı / Electron
+  // önizleme kaplaması (önceki kaplamalar korunur)
+  const tryOverlay = (n = 0) => {
+    const r = h.renderer;
+    if (!r) { if (n < 400) setTimeout(() => tryOverlay(n + 1), 25); return; }
+    const prev = r.overlay;
+    r.overlay = (ctx, rr) => { prev?.(ctx, rr); try { drawPreview(ctx, rr); } catch { /* yok say */ } };
+  };
+  tryOverlay();
+  const attach = (n = 0) => {
+    const d = h.modelDoc;
+    if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
+    d.on((k) => {
+      if (k !== 'load') return;
+      clearPreview(); histFull = null; openEntry = null;
+      journal.add({ kind: 'load', label: d.name || '', cmd: 'OPEN', docKey: docKey(), docName: d.name || '', counts: { add: 0, mod: 0, del: 0, other: 0 } });
+    });
+  };
+  attach();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => { journal.flush(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') journal.flush(); });
+  }
+});
+
+// ---------------- Komut satırı araçları ----------------
+const up = (s) => String(s ?? '').trim().toUpperCase().replace(/^[_.]+/, '').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+const OPT = {
+  list: /^(\?|L|LI|LIST|LISTE)$/, save: /^(S|SA|SAVE|K|KAYDET)$/, restore: /^(R|RE|RESTORE|G|GERIYUKLE|GERI)$/, del: /^(D|DE|DEL|DELETE|SIL)$/,
+};
+function versionTool(ed) {
+  const MAIN = '-SURUM — Seçenek [?/Kaydet(S)/Geri yükle(R)/Sil(D)] <Kaydet>:';
+  const t = {
+    step: 'main', op: null, prompt: MAIN,
+    onPoint() { /* nokta beklenmiyor */ },
+    onValue(s) {
+      const v = up(s), raw = String(s ?? '').trim();
+      if (t.step === 'main') {
+        if (OPT.list.test(v)) {
+          resolveStore().then((st) => listVersions(st, docKey())).then((l) => msg(l.length ? `Sürümler (${l.length}): ${l.map((m) => `${m.name} [${fmtT(m.t)}]`).join(', ')}` : 'Bu çizimin kayıtlı sürümü yok'));
+          return true;
+        }
+        for (const op of ['save', 'restore', 'del']) {
+          if (OPT[op].test(v)) { t.op = op; t.step = 'name'; ed.setPrompt({ save: 'Sürüm adı <otomatik>:', restore: 'Geri yüklenecek sürümün adı:', del: 'Silinecek sürümün adı:' }[op]); return true; }
+        }
+        return false;
+      }
+      if (t.step === 'name') {
+        if (!raw && t.op !== 'save') return false;
+        ed.finishTool();
+        run(t.op, raw);
+        return true;
+      }
+      return false;
+    },
+    finish() {
+      if (t.step === 'main' || (t.step === 'name' && t.op === 'save')) { ed.finishTool(); run('save', ''); return; }
+      ed.finishTool();
+    },
+  };
+  async function run(op, name) {
+    try {
+      if (op === 'save') { const m = await saveNamed(name); msg(`Sürüm kaydedildi: ${m.name}`); return; }
+      const m = await findVersion(name);
+      if (!m) { msg(`"${name}" adlı sürüm yok`, true); return; }
+      if (op === 'restore') await restoreVersion(m, { ask: false });
+      else { if (preview?.meta.id === m.id) clearPreview(); await deleteVersion(await resolveStore(), m.id); msg(`Sürüm silindi: ${m.name}`); refreshPalette(); }
+    } catch (err) { msg(err.message, true); }
+  }
+  ed.setPrompt(MAIN);
+  return t;
+}
+
+function journalTool(ed) {
+  const MAIN = () => `-GUNLUK (${journal.enabled ? 'açık' : 'kapalı'}, kullanıcı: ${journal.user}) — [Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]:`;
+  const t = {
+    step: 'main', prompt: MAIN(),
+    onPoint() { /* nokta beklenmiyor */ },
+    onValue(s) {
+      const v = up(s), raw = String(s ?? '').trim();
+      if (t.step === 'user') {
+        if (!raw) return false;
+        try { setUser(raw); ed.finishTool(`Kullanıcı: ${journal.user}`); } catch (err) { msg(err.message, true); }
+        return true;
+      }
+      if (/^(ON|AC|ACIK|1)$/.test(v)) { setSysvar('VCJOURNAL', 1); ed.finishTool('İşlem günlüğü açık'); return true; }
+      if (/^(OFF|KAPAT|KAPALI|0)$/.test(v)) { setSysvar('VCJOURNAL', 0); ed.finishTool('İşlem günlüğü kapalı'); return true; }
+      if (/^(U|USER|KULLANICI|LOGINNAME)$/.test(v)) { t.step = 'user'; ed.setPrompt(`Kullanıcı adı <${journal.user}>:`); return true; }
+      if (/^(E|EX|EXPORT|DISAAKTAR|DIS)$/.test(v)) {
+        ed.finishTool();
+        journal.history(docKey(), { limit: 100000 }).then((list) => H().saveBlob(`${(docName().replace(/\.(dwg|dxf|vcad)$/i, '') || 'cizim')}_gunluk.json`, exportJournal(list, { docKey: docKey(), docName: docName() }), 'application/json', [{ name: 'JSON', extensions: ['json'] }]))
+          .catch((err) => msg(err.message, true));
+        return true;
+      }
+      if (/^(C|CLEAR|TEMIZLE)$/.test(v)) { ed.finishTool(); journal.clearPersisted(docKey()).then((n) => { msg(`Günlük temizlendi (${n} kayıt parçası)`); refreshPalette(); }); return true; }
+      return false;
+    },
+    finish() { ed.finishTool(t.step === 'user' ? `Kullanıcı: ${journal.user}` : undefined); },
+  };
+  ed.setPrompt(t.prompt);
+  return t;
+}

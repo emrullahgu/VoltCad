@@ -1,7 +1,7 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
-import { registry as EXT } from './ext-api.js';
+import { registry as EXT, notifyCommit } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
@@ -305,6 +305,7 @@ export class CadDocument {
     trimUndo(this); // adım sınırı yok: bellek bütçesi (UNDOMEM) aşılınca en eski adımlar atılır (undomem.js)
     this.redoStack = [];
     this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'commit', this.undoStack.findLast((o) => o.changes === changes) || { label, changes, hooks }); // işlem günlüğü / API onChange (ext-api.js)
     this.emit('change');
   }
 
@@ -373,6 +374,7 @@ export class CadDocument {
     op.hooks?.undo?.();
     this.redoStack.push(op);
     this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'undo', op);
     this.emit('change');
     return op.label;
   }
@@ -384,6 +386,7 @@ export class CadDocument {
     op.hooks?.redo?.();
     this.undoStack.push(op);
     this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'redo', op);
     this.emit('change');
     return op.label;
   }
