@@ -25,7 +25,6 @@ import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
-import { registry as EXT, setHost } from './ext-api.js';
 import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';

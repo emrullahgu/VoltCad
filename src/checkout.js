@@ -106,7 +106,7 @@ export function changePrompt(ev, { name, dirty = false, readonly = false, desc =
 // Varsayılan değerli alanlar da imzaya girmez: oturumda çizilen nesne bellekte yalnız birkaç alanla durur
 // ({type, layer, startPoint, endPoint}); aynı nesne DXF'ten geri okununca colorIndex 256, lineweight 29 (DAYALI),
 // lineTypeScale 1, isVisible true, xdata [], extrusionDirection (0,0,1), z 0… alanlarını da taşır. İkisi aynı nesnedir.
-const VOLATILE = /^(handle|id|ownerHandle|ownerBlockRecordSoftId|ownerDictionarySoftId|ownerDictionaryHardId|reactors|softPointers|hardPointers|xdictionary.*|isInPaperSpace|numberOfVertices)$/;
+const VOLATILE = /^(handle|id|uid|ownerHandle|ownerBlockRecordSoftId|ownerDictionarySoftId|ownerDictionaryHardId|reactors|softPointers|hardPointers|xdictionary.*|isInPaperSpace|numberOfVertices)$/;
 /** Varsayılanı 0/false/'' olmayan alanlar (AutoCAD/DXF varsayılanları) */
 const DEFAULT_ONE = new Set(['lineTypeScale', 'xScale', 'yScale', 'zScale', 'lineSpacing', 'lineSpacingStyle', 'drawingDirection', 'attachmentPoint', 'columnCount', 'rowCount']);
 /** Varsayılanı boş olmayan alanlar: 0 / false değerleri anlamlıdır (BLOKA DAYALI renk, 0,00 mm, görünmez) */
