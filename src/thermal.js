@@ -402,7 +402,9 @@ export function busbarCheck(p) {
   const Iallow = Ibase * k2;
   const dTheta = DIN_DT * Math.pow(I / Ibase, BAR_EXP);
   const theta = Ta + dTheta;
-  const ok = I <= Iallow + 1e-9;
+  // θa ≥ θmax ise bara hiç akım taşıyamaz (Iizin = 0) — I = 0 olsa bile uygun sayılmaz
+  const ok = Iallow > 0 && I <= Iallow + 1e-9;
+  if (!(dTa > 0)) warnings.push('Bara çevresindeki hava (θa) izin verilen bara sıcaklığına (θmax) ulaşıyor/aşıyor — Iizin = 0, bara akım taşıyamaz');
   if (n > 1 && !ItabMan) warnings.push(`${n} paralel bara katsayısı ${fmtN(kn, 2)} yaklaşıktır (bara aralığı = kalınlık kabulü)`);
   if (p.flat) warnings.push(`Yatık yerleşim katsayısı ${BAR_FLAT} kabuldür`);
   if (I > 0 && I / Ibase > 2.5) warnings.push('Akım tablo değerinin 2,5 katından büyük — tahmin geçerlilik dışı');
@@ -521,6 +523,9 @@ export function panelLosses(pn, res, st, thetaBar = 65) {
  * @param {object} res computePanel/computeProject sonucu ya da null
  * @param {object} st ısıl durum
  */
+// Bara konumuna göre çevre havası: UI seçimi sayı (0.5) ya da metin ('0.5') olabilir — ikisi de kabul edilir
+const busAirT = (r, pos) => { const p = String(pos); return p === '0.5' ? r.T05 : p === '0.75' ? r.T075 : r.T10; };
+
 export function thermalAnalysis(pn, res, st) {
   fillDefaults(st);
   const usePanel = st.src !== 'manual' && pn && res;
@@ -531,7 +536,7 @@ export function thermalAnalysis(pn, res, st) {
     const P = usePanel ? losses.total : Math.max(0, num(st.Pmanual, 0));
     r = iec60890({ ...st, P, Itot: usePanel ? losses.main || losses.Imax : 0, Pfixed: usePanel ? losses.fixed : 0 });
     if (!r.ok || !busOn) break;
-    const airT = st.bus.pos === '0.5' ? r.T05 : st.bus.pos === '0.75' ? r.T075 : r.T10;
+    const airT = busAirT(r, st.bus.pos);
     bus = busbarCheck({ ...st.bus, I: losses.Imax, Ta: airT });
     if (!bus.ok) break;
     const next = Math.min(250, bus.theta);
@@ -539,7 +544,7 @@ export function thermalAnalysis(pn, res, st) {
     thetaBar = next;
   }
   if (busOn && r?.ok) {
-    const airT = st.bus.pos === '0.5' ? r.T05 : st.bus.pos === '0.75' ? r.T075 : r.T10;
+    const airT = busAirT(r, st.bus.pos);
     const Ichk = st.bus.check === 'load' ? losses.Imax : (losses.main || losses.Imax);
     bus = busbarCheck({ ...st.bus, I: Ichk, Ta: airT });
     if (bus.ok) { bus.Iload = losses.Imax; bus.thetaLoad = thetaBar; bus.checkMode = st.bus.check === 'load' ? 'load' : 'In'; }

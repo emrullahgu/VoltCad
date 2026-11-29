@@ -290,3 +290,25 @@ test('rapor bölümü: işaretli pano yazılır, uygunsuzluk Sonuç listesine ek
   assert.ok(bytes.length > 1000);
   assert.equal(new TextDecoder('latin1').decode(bytes.slice(0, 5)), '%PDF-');
 });
+
+test('regresyon: bara konumu seçimi sayı (UI) ya da metin olarak etkili', () => {
+  const pn = newPanel();
+  const res = computePanel(pn);
+  const mk = (pos) => { const st = fillDefaults({ W: 800, H: 2000, D: 600, arrangement: 'free' }); st.bus.on = true; st.bus.pos = pos; return thermalAnalysis(pn, res, st); };
+  for (const [pos, key] of [['0.5', 'T05'], [0.5, 'T05'], ['0.75', 'T075'], [0.75, 'T075'], ['1.0', 'T10'], [1, 'T10']]) {
+    const a = mk(pos);
+    assert.ok(a.ok && a.bus?.ok, `pos=${pos}`);
+    near(a.bus.Ta, a.r[key], 1e-9, `pos=${JSON.stringify(pos)} → ${key}`);
+  }
+  assert.ok(mk(0.5).bus.Ta < mk(1).bus.Ta, '0,5h havası üst seviyeden serin');
+});
+
+test('regresyon: θa ≥ θmax iken I = 0 bile uygun değil', () => {
+  const b = busbarCheck({ size: '30x5', I: 0, Ta: 90, thetaMax: 85 });
+  assert.ok(b.ok); assert.equal(b.Iallow, 0); assert.equal(b.pass, false);
+  assert.ok(b.warnings.some((w) => /θmax/.test(w)));
+  assert.equal(busbarCheck({ size: '30x5', I: 0, Ta: 85, thetaMax: 85 }).pass, false);
+  // normal durumda I = 0 uygun
+  const n = busbarCheck({ size: '30x5', I: 0, Ta: 35, thetaMax: 65 });
+  assert.equal(n.pass, true); assert.equal(n.util, 0);
+});

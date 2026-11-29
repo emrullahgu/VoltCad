@@ -277,7 +277,7 @@ export function reportSection(D, ctx = {}) {
     const b = a.bus;
     if (b?.ok) {
       D.para(`Ana bara ${b.n > 1 ? b.n + ' × ' : ''}${b.size} mm Cu ${b.painted ? 'boyalı' : 'çıplak'}: Itab = ${f(b.Itab, 0)} A, kn = ${f(b.kn, 2)}, kd = ${f(b.kd, 2)}, k2 = ${f(b.k2, 3)} (θa = ${f(b.Ta, 1)} °C, θmax = ${f(b.thetaMax, 0)} °C) → Iizin = ${f(b.Iallow, 0)} A; I = ${f(b.I, 1)} A → θbara ≈ ${f(b.theta, 1)} °C — ${b.pass ? 'UYGUN' : 'UYGUN DEĞİL'}`, 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
-      if (!b.pass) ctx.issues?.push(`Ana bara (${pn ? pn.name : ''}): I = ${f(b.I, 1)} A > Iizin = ${f(b.Iallow, 0)} A`);
+      if (!b.pass) ctx.issues?.push(`Ana bara (${pn ? pn.name : ''}): I = ${f(b.I, 1)} A > Iizin = ${f(b.Iallow, 0)} A${b.Iallow > 0 ? '' : ' (θa ≥ θmax)'}`);
       for (const t of b.warnings) D.para('Uyarı: ' + t, 7.8, { color: WARNC, gap: 0.3 });
     } else if (b && !b.ok) D.para('Bara kontrolü yapılamadı: ' + b.errors.join('; '), 8.5, { color: BAD });
     for (const t of a.warnings) D.para('Uyarı: ' + t, 7.8, { color: WARNC, gap: 0.3 });
