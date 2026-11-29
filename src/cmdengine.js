@@ -5,6 +5,7 @@ import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
 import { ACI } from './colors.js';
+import { runUndoTokens } from './undomem.js';
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -294,7 +295,10 @@ export class CommandEngine {
         else this.host.app?.renderer.zoomExtents();
         return;
       }
-      case 'UNDO': { const t = await this.next(); const k = Number(t) || 1; for (let i = 0; i < k; i++) this.doc.undo(); return; }
+      case 'UNDO': { // sayı | BEgin | End | Mark | Back | Auto | Control (undomem.js)
+        try { await runUndoTokens(this.doc, () => this.next(), [this.doc]); } catch (err) { throw new LispError(err.message); }
+        return;
+      }
       case 'U': this.doc.undo(); return;
       case 'REDO': this.doc.redo(); return;
       case 'REGEN': case 'REDRAW': case 'REGENALL': this.host.app?.renderer.request(); return;

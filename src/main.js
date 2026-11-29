@@ -26,6 +26,7 @@ import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { registry as EXT, setHost } from './ext-api.js';
+import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
@@ -228,7 +229,7 @@ if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', 'Araçlar', 'Ek araçlar'), 'Araçlar ▾');
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: it.kbd, run: () => { it.run(); canvas.focus(); } }))));
 }
-const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('undo'));
+const btnUndo = tbtn('undo', '', 'Geri al (Ctrl+Z)', () => editor.run('U'));
 const btnRedo = tbtn('redo', '', 'Yinele (Ctrl+Y)', () => editor.run('redo'));
 $('#editGroup').append(btnUndo, btnRedo);
 
@@ -369,7 +370,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
-  if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'undo'); return; }
+  if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); editor.run('redo'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }
@@ -1067,7 +1068,7 @@ function vpChange(label, mutate) {
   const before = snap();
   mutate();
   const after = snap();
-  editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after) });
+  editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after), bytes: estimateBytes([before.map((s) => s.st), after.map((s) => s.st)]) }); // UNDOMEM: anlık görüntüler bütçeye sayılır
   updateTitleScale(L);
   doc.dirty = true; renderer.request(); updateTitle();
 }
