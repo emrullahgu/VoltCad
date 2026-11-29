@@ -15,7 +15,7 @@ import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
-import { frameEntities, TB_NAME, scaleText } from './titleblock.js';
+import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
@@ -31,6 +31,7 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
+import { registry as EXT, setHost, savePathNeedsRewrite } from './ext-api.js';
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 
@@ -585,6 +586,9 @@ async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
     const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }] });
     if (!p) return;
     app.savePath = p;
+    if (format !== 'r12' && savePathNeedsRewrite(p)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (diyalog yok)
+      try { await desktop.saveFile({ path: p, data: writeDxf2004(doc) }); } catch (err) { console.error(err); toast('DXF yeniden yazılamadı: ' + err.message, true); }
+    }
     toast(`Kaydedildi (DXF ${format === 'r12' ? 'R12' : '2004'}): ` + p);
   } else {
     download(def, txt, 'application/dxf');
@@ -1048,11 +1052,8 @@ function updateTitleScale(L) {
   const list = pd ? pd.order.map((id) => ({ it: pd.items.get(id), e: pd.items.get(id).e })) : L.entities.map((e) => ({ e }));
   const txt = scaleText(L.viewports, unitMmModel());
   for (const { e, it } of list) {
-    if (e.type !== 'INSERT' || e.name !== TB_NAME) continue;
-    const a = (e.attribs || []).find((x) => x.tag === 'OLCEK');
+    const a = autoScaleAttrib(e); // boş/otomatik ÖLÇEK; canlı alan (FIELD) taşıyan atlanır
     if (!a) continue;
-    const cur = typeof a.text === 'object' ? a.text.text : a.text;
-    if (cur && cur !== e._autoScale) continue;
     if (typeof a.text === 'object') a.text.text = txt; else a.text = txt;
     e._autoScale = txt;
     if (it) pd._build(it);
@@ -1101,7 +1102,7 @@ app.insertTitleBlock = () => {
   const L = doc.layouts[app.layoutIndex], pd = editor.doc;
   const [x0, y0, x1, y1] = layoutLimits(L, pd);
   const meta = panelProject.meta || {};
-  const ents = frameEntities(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, PAFTA_NO: String(app.layoutIndex + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString('tr-TR'), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' });
+  const ents = frameEntities(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, PAFTA_NO: String(app.layoutIndex + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString('tr-TR'), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' }, { meta, fileBase: baseName() });
   for (const e of ents) transformEntity(e, translate(x0, y0));
   pd.addEntities('Antet', ents);
   toast('Çerçeve ve antet eklendi — alanları Özellik panelinden düzenleyin');
@@ -1114,7 +1115,7 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
   const ok = () => {
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
     const meta = panelProject.meta || {};
-    const ents = frameEntities(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value, PAFTA_NO: String((doc.layouts?.length || 0) + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString('tr-TR'), KAGIT: `${paper.value} ${orient.value === '0' ? 'dikey' : 'yatay'}`, REV: '0' });
+    const ents = frameEntities(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value, PAFTA_NO: String((doc.layouts?.length || 0) + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString('tr-TR'), KAGIT: `${paper.value} ${orient.value === '0' ? 'dikey' : 'yatay'}`, REV: '0' }, { meta, fileBase: baseName() });
     doc.layouts = doc.layouts || [];
     doc.layouts.push({ name: nm.value || 'PAFTA', tab: doc.layouts.length + 1, min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: [] });
     doc.dirty = true;
