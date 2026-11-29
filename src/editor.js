@@ -1387,6 +1387,7 @@ const TOOLS = {
   },
 
   offset: (ed) => {
+    if (EXT.tools.offset) return EXT.tools.offset(ed); // eklenti: src/ext/offset2d.js (Through/Erase/Layer/Multiple, yaylı polyline)
     const t = {
       prompt: `ÖTELE — Mesafe <${fmt(ed.app.offsetDist || 1)}> (Enter: varsayılan)`, d: null, src: null,
       onValue(s) { const v = +s.replace(',', '.'); if (t.d == null && v > 0) { t.d = v; ed.app.offsetDist = v; ed.setPrompt(`ÖTELE (${fmt(v)}) — Ötelenecek nesneyi seçin`); return true; } return false; },

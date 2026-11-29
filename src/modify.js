@@ -2,6 +2,7 @@
 import { bulgePts, mul, translate, rotate, scale, I, tess } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
+import { offsetEntities } from './offset2d.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -302,46 +303,9 @@ export function offsetEntity(e0, d, sx, sy) {
     return e;
   }
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
-    const P = piecesOf(e);
-    if (!P || !P.pieces.length) return null;
-    // tarafı en yakın parçaya göre belirle
-    let bi = 0, bd = Infinity, bu = 0;
-    P.pieces.forEach((pc, i) => { const r = nearestOnPiece(pc, sx, sy); if (r.d < bd) { bd = r.d; bi = i; bu = r.u; } });
-    const leftN = (pc, u) => {
-      if (pc.k === 'L') { const dx = pc.b[0] - pc.a[0], dy = pc.b[1] - pc.a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; }
-      const a = pc.a0 + pc.sw * u; const rx = Math.cos(a), ry = Math.sin(a); // radyal
-      return pc.sw >= 0 ? [-rx, -ry] : [rx, ry]; // CCW yayda sol taraf merkeze doğru
-    };
-    const p0 = pieceAt(P.pieces[bi], bu), n0 = leftN(P.pieces[bi], bu);
-    const side = (sx - p0[0]) * n0[0] + (sy - p0[1]) * n0[1] >= 0 ? 1 : -1;
-    const off = P.pieces.map((pc) => {
-      if (pc.k === 'L') { const n = leftN(pc, 0); return { k: 'L', a: [pc.a[0] + n[0] * d * side, pc.a[1] + n[1] * d * side], b: [pc.b[0] + n[0] * d * side, pc.b[1] + n[1] * d * side] }; }
-      const dr = (pc.sw >= 0 ? -1 : 1) * d * side;
-      return { k: 'A', c: pc.c, r: pc.r + dr, a0: pc.a0, sw: pc.sw };
-    });
-    if (off.some((pc) => pc.k === 'A' && pc.r <= 1e-9)) return null;
-    const n = off.length, verts = [];
-    const lineX = (p, q) => {
-      const d1x = p.b[0] - p.a[0], d1y = p.b[1] - p.a[1], d2x = q.b[0] - q.a[0], d2y = q.b[1] - q.a[1];
-      const den = d1x * d2y - d1y * d2x;
-      if (Math.abs(den) < 1e-12) return null;
-      const u = ((q.a[0] - p.a[0]) * d2y - (q.a[1] - p.a[1]) * d2x) / den;
-      return [p.a[0] + d1x * u, p.a[1] + d1y * u];
-    };
-    for (let i = 0; i < n; i++) {
-      const cur = off[i];
-      let start = pieceAt(cur, 0);
-      const prevIdx = i - 1 >= 0 ? i - 1 : P.closed ? n - 1 : -1;
-      if (prevIdx >= 0 && cur.k === 'L' && off[prevIdx].k === 'L') { const x = lineX(off[prevIdx], cur); if (x) start = x; }
-      verts.push({ x: start[0], y: start[1], bulge: cur.k === 'A' ? Math.tan(cur.sw / 4) : 0 });
-    }
-    if (!P.closed) { const l = pieceAt(off[n - 1], 1); verts.push({ x: l[0], y: l[1], bulge: 0 }); }
-    else if (off[n - 1].k === 'L' && off[0].k === 'L') { /* ilk köşe zaten kesişimle hesaplandı */ }
-    // açık polyline: köşelerdeki ardışık doğru kesişimleri sonraki parçanın başlangıcını düzeltti; önceki parçanın bitişi aynı nokta
-    e.vertices = verts;
-    e.type = 'LWPOLYLINE';
-    e.flag = P.closed ? 1 : 0;
-    return e;
+    // yayları koruyan, kendini kesmeyen öteleme (src/offset2d.js, CavalierContours yöntemi); birden çok parça
+    // çıkabilir — tümü için offsetEntities kullanılır, burada (geriye uyum) ilk parça döner
+    return offsetEntities(e0, d, sx, sy)[0] || null;
   }
   return null;
 }
