@@ -108,7 +108,8 @@ export function collect3D(doc, colorOf) {
         }
         return;
       }
-      case '3DSOLID': case 'REGION': case 'BODY': stats.solids++; return;
+      case '3DSOLID': case 'REGION': case 'BODY': if (!(e.type === 'REGION' && Array.isArray(e.loops))) { stats.solids++; return; } // yerel bölge: sınırı aşağıda çizilir
+      // falls through
       default: {
         // diğer 2B nesneler (yazı, tarama, ölçü...): tesselasyonla, yükseklikte düz
         const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth }, prims);

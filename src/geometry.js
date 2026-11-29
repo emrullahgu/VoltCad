@@ -3,6 +3,7 @@
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps } from './textltype.js';
+import { registry as EXT } from './ext-api.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -495,8 +496,11 @@ export function tess(e, ctx, out) {
       pl(verts.flatMap((v) => [(v.vertex || v).x, (v.vertex || v).y]), (e.flags & 2) === 2);
       break;
     }
-    default:
+    default: { // eklenti türleri (ext-api registerEntityTess, ör. yerel REGION)
+      const f = EXT.entityTess?.[e.type];
+      if (f) f(e, { pl, fill, m, ctx, out });
       break;
+    }
   }
 }
 

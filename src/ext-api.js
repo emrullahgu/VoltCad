@@ -132,3 +132,11 @@ export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
 // "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
 registry.exportItems = [];
 export function registerExportItem(item) { registry.exportItems.push(item); }
+// ---- d2/hatchless ----
+//   registerEntityTess('REGION', (e, api) => void)   geometry.js tess: yerleşik çizimi olmayan türün ilkelleri;
+//       api = {pl(pts, closed, curve, m?), fill(rings, m?, extra?), m, ctx, out} (m: _xf dahil matris)
+//   registerExploder('REGION', (doc, e) => entity[] | null)   modify.js explodeEntity (X / EXPLODE): türe özel parçalama
+registry.entityTess = registry.entityTess || {};
+registry.exploders = registry.exploders || {};
+export function registerEntityTess(type, fn) { registry.entityTess[String(type).toUpperCase()] = fn; }
+export function registerExploder(type, fn) { registry.exploders[String(type).toUpperCase()] = fn; }

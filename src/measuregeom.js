@@ -7,6 +7,7 @@
 //   yay/elips yayı alanı: yay + kapatan kiriş (Green teoremi): A = ½·a·b·Δt + ½·(x₁·y₀ − x₀·y₁) (merkeze göre)
 // AutoCAD AREA/MEASUREGEOM kabulü: açık nesne, uçları birleştiren kirişle kapalıymış gibi alanlanır; kiriş uzunluğu çevreye katılmaz.
 import { tess, I } from './geometry.js';
+import { regionAreaInfo } from './region.js';
 
 const TAU = Math.PI * 2;
 const toDeg = (r) => (r * 180) / Math.PI;
@@ -208,6 +209,7 @@ export function entityAreaInfo(e, blocks = new Map()) {
       return { area: r.area, perimeter: r.perimeter, kind: closed ? 'Kapalı polyline' : 'Açık polyline (kirişle kapalı)', exact: true, closed };
     }
     case 'HATCH': return hatchArea(e, blocks);
+    case 'REGION': return regionAreaInfo(e); // yerel bölge (src/region.js): yaylar tam, delikler düşülmüş; ACIS bölgesi → null
     case 'SPLINE': {
       const prims = [];
       try { tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims); } catch { return null; }
