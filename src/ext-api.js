@@ -262,6 +262,7 @@ export function getHarmonics(doc = host?.doc) {
 export function getHarmonicThdi(key = 'bus', doc = host?.doc) {
   const p = getHarmonics(doc).find((x) => x.key === key);
   return p ? p.THDi : null;
+}
 // ---- d2x/losses ----
 //   registerLossLoadSource(({list, res, source}) => {label, currentOf?(kind, pn, row), transformerKVA?} | null)
 //       Kayıp raporu (KAYIPRAPOR, src/ext/losses.js) için yük akımı kaynağı. Kayıtlı ve dolu yanıt veren ilk kaynak
@@ -274,6 +275,7 @@ export function registerLossLoadSource(fn) { registry.lossLoadSources.push(fn); 
 export function lossLoadSource(ctx) {
   for (const fn of registry.lossLoadSources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Kayıp yük kaynağı', err); } }
   return null;
+}
 // ---- d2x/maint ----
 // Bakım faktörü yardımcısı (CIE 97 yöntemi, src/ext/maint.js kaydeder):
 //   registerMfAssist((input, ctx, onPick) => HTMLElement)  MF giriş alanını "hesapla" düğmesiyle sarar.
