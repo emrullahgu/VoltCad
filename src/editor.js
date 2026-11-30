@@ -650,6 +650,7 @@ export class Editor {
         return;
       }
       case 'overkill': {
+        if (EXT.actions.overkilldlg) { EXT.actions.overkilldlg(this, app); return; } // seçenekli OVERKILL (src/ext/hygiene.js)
         const ids = this.sel.size ? [...this.sel] : [...this.doc.order];
         const del = overkillIds(this.doc, ids);
         if (!del.length) { app.message('Çift veya sıfır uzunluklu nesne bulunamadı'); return; }

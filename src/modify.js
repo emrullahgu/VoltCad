@@ -3,6 +3,7 @@ import { bulgePts, mul, translate, rotate, scale, I, tess } from './geometry.js'
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
+import { overkillPlan } from './overkill.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -482,35 +483,16 @@ export function joinEntities(ents, tol = 1e-6) {
 }
 
 // ---------- OVERKILL: çift ve sıfır uzunluklu nesneler ----------
-export function overkillIds(doc, ids, tol = 1e-6) {
-  const q = (v) => Math.round(v / tol);
-  const seen = new Set();
-  const del = [];
-  const sig = (e) => {
-    const P = (p) => `${q(p.x)},${q(p.y)}`;
-    switch (e.type) {
-      case 'LINE': { const a = P(e.startPoint), b = P(e.endPoint); if (a === b) return 'ZERO'; return `L|${[a, b].sort().join('|')}`; }
-      case 'CIRCLE': return `C|${P(e.center)}|${q(e.radius)}`;
-      case 'ARC': return `A|${P(e.center)}|${q(e.radius)}|${q(e.startAngle)}|${q(e.endAngle)}`;
-      case 'POINT': return `P|${P(e.position)}`;
-      case 'TEXT': return `T|${P(e.startPoint)}|${e.text}|${q(e.textHeight)}`;
-      case 'MTEXT': return `M|${P(e.insertionPoint)}|${e.text}`;
-      case 'INSERT': return `I|${e.name}|${P(e.insertionPoint)}|${q(e.rotation || 0)}|${q(e.xScale ?? 1)}|${q(e.yScale ?? 1)}`;
-      case 'LWPOLYLINE': { const v = (e.vertices || []).map((p) => `${q(p.x)},${q(p.y)},${q(p.bulge || 0)}`); if (v.length < 2 || new Set(v.map((s) => s.split(',').slice(0, 2).join())).size < 2) return 'ZERO'; return `W|${e.flag & 1}|${v.join(';')}`; }
-      default: return null;
-    }
-  };
-  for (const id of ids) {
-    const it = doc.items.get(id);
-    if (!it) continue;
-    const s = sig(it.e);
-    if (s == null) continue;
-    if (s === 'ZERO') { del.push(id); continue; }
-    const key = `${it.e.layer}|${s}`;
-    if (seen.has(key)) del.push(id); else seen.add(key);
-  }
-  return del;
+/**
+ * Silinecek nesne kimlikleri (API korunur). Ayrıntılı algoritma: src/overkill.js (toleranslı karşılaştırma, tüm türler,
+ * yönü/başlangıcı farklı polyline'lar). Varsayılan: yalnız birebir çiftler + sıfır uzunluklular, katman dışındaki
+ * özellikler yok sayılır (eski davranış). opts ile overkill.js seçenekleri verilebilir; birleştirme (mod) gerektiren
+ * sonuçlar bu işlevden dönmez — tam plan için overkillPlan + applyOverkillPlan kullanılır.
+ */
+export function overkillIds(doc, ids, tol = 1e-6, opts = {}) {
+  return overkillPlan(doc, ids, { tol, ignore: LEGACY_IGNORE, plines: false, overlap: false, endToEnd: false, contained: false, skipLocked: false, ...opts }).del;
 }
+const LEGACY_IGNORE = ['color', 'linetype', 'ltscale', 'lineweight', 'thickness', 'transparency', 'plotstyle', 'material'];
 
 // ---------- PURGE: kullanılmayan katman ve bloklar ----------
 export function purgeInfo(doc, keepLayers = []) {

@@ -1,0 +1,215 @@
+# OVERKILL ve proje hijyeni (OVERKILL / -OVERKILL / HIJYEN / CLEANUP)
+
+**Dosyalar:**
+- `src/overkill.js`: saf mantık. Yinelenen, örtüşen ve bozuk geometri; polyline sadeleştirme; `-OVERKILL` ayrıştırma.
+- `src/hygiene.js`: saf mantık. Tek tık temizlik hattı, önizleme modeli, rapor, CSV, tek geri alma adımı.
+- `src/ext/hygiene.js`: komutlar ve diyaloglar.
+- Testler: `tests/overkill.test.js`, `tests/hygiene.test.js`.
+
+**Çekirdekteki değişiklikler (iki küçük değişiklik):**
+- `src/modify.js`: `overkillIds(doc, ids, tol)` API'si korunur, işi `overkill.js`'e devreder. Varsayılan davranış eskisiyle aynıdır: yalnız birebir çiftler ve sıfır uzunluklu nesneler silinir, karşılaştırmada katman dışındaki özellikler yok sayılır. Dördüncü parametre `opts` ile yeni seçenekler verilebilir.
+- `src/editor.js`: `OVERKILL` komutu, eklenti yüklüyse seçenekli iletişim kutusunu açar. Eklenti yoksa eski davranışa döner.
+
+## Komutlar
+
+| Komut | Türkçe karşılığı | İş |
+|---|---|---|
+| `OVERKILL`, `OK` | `TEMIZLE` | "Yinelenen nesneleri sil" iletişim kutusu. Seçim varsa seçimde, yoksa tüm etkin çizimde (model ya da pafta) çalışır. |
+| `-OVERKILL`, `-OK` | `-TEMIZLE` | Komut satırı sürümü. Seçenekler aşağıdaki tabloda. |
+| `CLEANUP`, `HYGIENE` | `HIJYEN`, `PROJEHIJYENI`, `TEMIZLIK` | Proje hijyeni iletişim kutusu: adımları seçme, önizleme raporu, CSV, uygulama. |
+| `-CLEANUP` | `-HIJYEN`, `-TEMIZLIK` | Kayıtlı ayarlarla doğrudan uygular. Betik ve LISP içinden `(command "-HIJYEN")` biçiminde çağrılabilir. |
+
+İki komut da "Araçlar ▾" menüsünde bulunur.
+
+Son kullanılan ayarlar tarayıcıda saklanır. Anahtarlar `voltcad.overkill` ve `voltcad.hygiene`'dir. AutoCAD de OVERKILL ayarlarını kullanıcı profilinde tutar.
+
+### -OVERKILL seçenekleri (AutoCAD harfleri)
+
+Ana istem: `Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/örtüşen(L)/uç uca(E)/Bloklar(B) <Bitti>`
+
+| Harf | Seçenek | Değer |
+|---|---|---|
+| `D`, Enter | Bitti | Seçeneklerle çalıştırır. |
+| `I` (`Y`) | Ignore: yok sayılacak özellikler | Virgülle ayrılır. Kabul edilen adlar: `renk`/`C`, `katman`/`LA`, `LT`, `LTS`, `LW`, `TH`, `TR`, `PS`, `MAT`. `*` tümünü, `-` hiçbirini seçer. |
+| `O` | Tolerance | ≥ 0, çizim birimi. AutoCAD varsayılanı `0.000001`'dir. |
+| `P` | Plines: polyline parçalarını iyileştir | `E`/`H`. "Evet" seçilirse iki soru daha gelir: parça genişliklerini yok say (`ignoreWidths`) ve polyline'ları bölme (`noBreak`). |
+| `L` | Overlap: kısmen örtüşenleri birleştir | `E`/`H` |
+| `E` | End to end: uç uca olanları birleştir | `E`/`H` |
+| `B` | Blocks: blok tanımlarının içini de temizle | `E`/`H`. Varsayılanı **Hayır**'dır, yani bloklar bozulmaz. |
+
+Alt istemlerde Enter `<varsayılan>` değeri korur.
+
+## OVERKILL algoritması (`src/overkill.js`)
+
+**Fikir kaynakları.** Algoritmalar JavaScript'te yeniden yazıldı, kod kopyalanmadı.
+- maker.js `packages/maker.js/src/core/simplify.ts` (Microsoft, Apache-2.0): taşıyıcı doğru ya da daire üzerinde aralık birleşimi.
+- QCAD `src/core/math/RPolyline.cpp` `RPolyline::simplify` (RibbonSoft, GPL-3.0-or-later): polyline içinde sıfır boylu parçaları atma ve eş doğrultulu ya da eş daireli parçaları birleştirme.
+
+### 1. Özellik anahtarı
+İki nesne yalnız karşılaştırmaya giren özellikleri aynıysa ele alınır. Bu özellikler:
+
+- katman
+- renk (ACI ya da gerçek renk)
+- çizgi tipi (`BYLAYER` ile boş değer aynı sayılır)
+- çizgi tipi ölçeği
+- çizgi kalınlığı
+- kalınlık (thickness)
+- saydamlık
+- çizim stili
+- malzeme
+
+`ignore` listesindekiler karşılaştırmaya girmez. Bu, AutoCAD'deki "Ignore object property" seçeneğinin karşılığıdır.
+
+### 2. Bozuk nesneler (`isDegenerate`)
+Aşağıdaki nesneler tolerans içinde sıfır boyutlu sayılır ve silinir:
+- uzunluğu ≤ tol olan LINE
+- yarıçapı ≤ tol olan CIRCLE ya da ARC
+- yay boyu `r·Δθ ≤ tol` olan ARC
+- bütün köşeleri tek noktada olan polyline, SPLINE ya da SOLID
+- ana ekseni sıfır ya da eksen oranı ≤ 0 olan ELLIPSE
+
+### 3. Polyline sadeleştirme (`simplifyPolylineVertices`)
+1. Ardışık çakışan köşeler (|Δ| ≤ tol) tek köşeye iner, yani sıfır boylu parçalar atılır. Kapalı polyline'da son köşe ilk köşeyle çakışıyorsa son köşe atılır.
+2. Ara köşe `B`, `A→C` kirişine uzaklığı ≤ tol ise ve izdüşümü `0 < t < 1` aralığındaysa (geri dönüş yoksa) kaldırılır. Önceden kaldırılmış köşeler de yeni kirişe göre yeniden denetlenir. Bu, Douglas–Peucker'daki gibi toleransın birikmesini önler.
+3. Aynı daireye ait ve aynı yönde ardışık iki yay parçası birleşir: merkez farkı ≤ tol, yarıçap farkı ≤ tol, bulge işaretleri aynı, toplam süpürme < 2π olmalıdır. Yeni bulge `tan(atan b₁ + atan b₂)` ile bulunur, çünkü bulge = tan(θ/4) ve açılar toplanır.
+4. Genişlikleri farklı parçalar birleştirilmez. `ignoreWidths` açıksa birleştirilir.
+5. Eğri uydurulmuş polyline'lara (köşe bayrağı 16) ve 3B polyline'lara dokunulmaz.
+
+### 4. Eş doğrultulu doğrular
+- Aday çiftler x'e göre sıralı tarama (sweep-and-prune) ile bulunur. Karmaşıklık `O(n log n + k)`'dır. 20 000 doğru yaklaşık 0,15 s'de taranır.
+- İki doğru şu koşullarla eş doğrultulu sayılır: uzun olan `R` taşıyıcıdır, kısa olanın iki ucu da `R`'nin doğrusuna ≤ tol uzaklıktadır ve iki doğru aynı z düzlemindedir.
+- Taşıyıcı üzerindeki izdüşüm aralıkları `[s, e]` karşılaştırılır:
+  - **İçerilen** (`contained`): Kısa doğrunun aralığı uzun doğrununkinin içindeyse kısa doğru silinir. Aralıklar eşitse çizim sırasında sonra gelen silinir.
+  - **Örtüşen** (`overlap`): Örtüşme > tol ise iki doğru birleşir.
+  - **Uç uca** (`endToEnd`): |örtüşme| ≤ tol ise iki doğru birleşir.
+- Birleşen gruplar birleşim kümesiyle (union-find) toplanır. Çizim sırasında ilk gelen nesne kalır, kimliği (UID ve handle) ve yönü korunur, iki uca uzatılır. Uç noktalar en uçtaki özgün noktalardır, yeniden izdüşürülmez ve bu yüzden yuvarlama hatası eklenmez.
+
+### 5. Yay ve daireler
+- Gruplama: merkez farkı ≤ tol ve yarıçap farkı ≤ tol. OCS normali −Z olan yay önce +Z'ye çevrilir (`normalizeOcs`), böylece aynaya alınmış yaylar da eşleşir.
+- Daire varsa çift daireler ve dairenin içindeki yaylar silinir.
+- Yaylar açı aralığı olarak birleşir. Açı toleransı `tol / r` ile bulunur. Birleşim 2π'yi kapsarsa nesne CIRCLE olur.
+
+### 6. Polyline'lar
+- **Çift polyline:** Köşe sayısı, köşeler (≤ tol), bulge, genişlik ve yükseklik aynıysa iki polyline çifttir. Ters yönde çizilmiş polyline'da bulge'ın işareti ve genişlikler ters çevrilerek karşılaştırılır. Kapalı polyline'da başlangıç köşesi kaymış olabilir.
+- **Polyline parçasıyla çakışan LINE ya da ARC:** Böyle bir LINE ya da ARC silinir. Polyline bölünmez (`plines` ve `contained` açıkken).
+- **`noBreak`:** Polyline'lar hiç değiştirilmez. Yalnız birebir çift olanlar ya da bozuk olanlar silinir.
+
+### 7. Diğer türler
+TEXT, MTEXT, INSERT, HATCH, DIMENSION ve diğer türler için toleranslı derin eşitlik aranır. Sayılar |a−b| ≤ tol ise eşit sayılır. Kimlik alanları (handle, uid, owner, xdata) karşılaştırmaya girmez. Öznitelik değerleri karşılaştırmaya girer: aynı bloğun farklı numaralı iki eklemesi çift sayılmaz.
+
+### Sınırlar ve kurallar
+- **Kilitli katmanlar:** Bu katmanlardaki nesneler atlanır (AutoCAD'deki gibi) ve sayıları raporda gösterilir.
+- **3B doğrular:** Eğimli 3B doğrular yalnız birebir çiftse silinir. Farklı z düzlemindeki doğrular birleşmez.
+- **Elips ve spline:** Bunlar yalnız birebir çiftse silinir. Örtüşen elips ya da spline parçaları birleştirilmez.
+- **Kısıtlar ve UID:** Bunlar `document.commit` tarafından korunur. Değişen nesne aynı UID'yi taşır.
+
+## Proje hijyeni hattı (`src/hygiene.js`)
+
+Önizleme, belgenin kopyala-yaz modeli üzerinde çalışır ve belge değişmez. Nesne kayıtları paylaşılır, değişen her kayıt yeni bir nesneyle değiştirilir. "Uygula" denince model belgeyle karşılaştırılır ve tek bir commit yapılır. Bu commit tablo kancalarını (katman, blok, yazı stili, çizgi tipi) da kapsar.
+
+Katman standardı düzeltmesi açıksa ayrı bir commit olarak yapılır. İki commit `undomem.js` `combineOps` ile **tek geri alma adımında** birleştirilir. Kullanıcı `UNDO BEgin` ile bir grup açmışsa adımlar o grubun içinde kalır.
+
+Adımlar sırayla çalışır ve her biri açılıp kapatılabilir:
+
+| # | Adım | Ne yapar |
+|---|---|---|
+| 1 | **Denetim (AUDIT)** | Aşağıdaki "AUDIT ayrıntıları"na bakın. |
+| 2 | **Bozuk nesneler** | Sıfır uzunluklu ya da bozuk geometriyi siler. Boş TEXT ve MTEXT'i siler (MTEXT biçim kodları ayıklandıktan sonra). AutoCAD PURGE'deki "Zero-length geometry / Empty text objects" seçeneklerinin karşılığıdır. |
+| 3 | **OVERKILL** | Yukarıdaki algoritmayı çalıştırır. İstenirse blok tanımlarının içinde de çalışır; görünürlük durumlu (dinamik), XREF ve sayım tablosu bloklarına dokunulmaz. Eklemeler yeniden çizilir. |
+| 4 | **Küçük boşluklar** | Aşağıdaki "Küçük boşluklar ve kopuk polyline'lar"a bakın. |
+| 5 | **PURGE** | Aşağıdaki "PURGE ayrıntıları"na bakın. |
+| 6 | **Katman standardı** (isteğe bağlı) | Bağlı CAD standardının (Dalga 1, `src/standards.js`) önerisi olan katman sorunlarını düzeltir (`fixProblems`). Kullanıcının "yok say" dediği sorunlara dokunulmaz. |
+
+### AUDIT ayrıntıları
+"Denetle → raporla → onar" kalıbı ezdxf `src/ezdxf/audit.py`'den (MIT) alındı; yalnız yaklaşım alındı, kod kopyalanmadı.
+
+**Silinen nesneler:**
+- NaN ya da sonsuz koordinatlı nesne
+- geçersiz yarıçapı ya da açısı olan nesne
+- geçerli köşesi 2'den az olan polyline
+- tanımsız bloğa başvuran INSERT (blok adı büyük-küçük harf duyarsız aranır)
+- özniteliksiz ve boş blok eklemesi
+
+**Onarılan değerler:**
+
+| Geçersiz değer | Yeni değer |
+|---|---|
+| geçersiz köşe | kaldırılır |
+| NaN bulge | 0 |
+| sıfır ya da NaN blok ölçeği | 1 |
+| ≤ 0 yazı yüksekliği | `TEXTSIZE` (yoksa 2,5) |
+| NaN açı | 0 |
+| ≤ 0 çizgi tipi ölçeği | 1 |
+| aralık dışı ACI | KATMANDAN |
+| tabloda olmayan çizgi kalınlığı | KATMANDAN |
+| boş katman | `0` |
+
+**Eklenen tanımlar:** Model ya da blok nesnelerinin kullandığı ama tanımı olmayan katmanlar için katman tanımı eklenir.
+
+Blok tanımlarındaki nesneler de onarılır. Görünürlük durumlu bloklarda nesne silinmez, çünkü durum dizinleri bozulur.
+
+### Küçük boşluklar ve kopuk polyline'lar
+**Uç yapıştırma:**
+- Açık LINE, ARC ve polyline uçları ızgara karması ve birleşim kümesiyle tolerans içinde kümelenir.
+- **Tolerans:** `gapTolMm`, varsayılanı 0,01 mm'dir. `INSUNITS`'e göre çizim birimine çevrilir: mm=1, cm=10, m=1000, inç=25,4, …
+- **Hedef nokta:** Yay ya da yaylı polyline ucu sabit sayılır, çünkü yayın ucu taşınırsa yarıçap bozulur. Sabit uç yoksa en uzun nesnenin ucu hedef olur.
+- **Atlanan durumlar:**
+  - Küme yayılımı toleransı aşan zincirleme kümelere dokunulmaz, çünkü belirsizdirler.
+  - Boyu 2·tol'den kısa nesneler taşınmaz.
+- **Kapatma:** Tek bir polyline'ın iki ucu kümeleniyorsa (en az 4 köşe) polyline kapatılır (`closePlines`).
+
+**Birleştirme:**
+- Yalnız **iki ucun buluştuğu** düğümlerde birleştirme yapılır. T ya da dal bağlantısında (3 ve daha fazla uç) birleştirme yapılmaz.
+- İki parçanın özellik anahtarı, sabit genişliği ve yüksekliği aynı olmalıdır.
+- Ters yönlü parçalar bulge'ın işareti ve genişlikler ters çevrilerek eklenir. Halka oluşursa polyline kapatılır.
+- Zincirde polyline bulunmalıdır. `joinLines` açıksa LINE ve ARC da zincire katılır.
+- Birleşim noktalarında eş doğrultulu köşeler OVERKILL polyline iyileştirmesiyle sadeleşir.
+
+### PURGE ayrıntıları
+Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kullanım bir erişilebilirlik taramasıyla belirlenir; taranan yerler şunlardır:
+- model nesneleri
+- paftalar ve görünüm pencereleri
+- kullanılan blokların içi (iç içe, büyük-küçük harf duyarsız)
+- öznitelikler
+- ölçü stillerinin yazı stilleri
+- katmanların çizgi tipleri
+- karmaşık çizgi tiplerindeki yazı stilleri
+- XREF ve sayım tablosu blokları
+
+**Hiçbir zaman silinmeyenler:**
+- `0` ve `DEFPOINTS` katmanları ile geçerli katman
+- `STANDARD` yazı stili
+- `CONTINUOUS`, `BYLAYER`, `BYBLOCK` ve yerleşik çizgi tipleri
+- şekil (shape) stilleri
+- XREF'e bağlı (`|` içeren) adlar
+- `*Model_Space` ve `*Paper_Space`
+
+### Rapor
+- **Önizleme tablosu:** Adım başına düzeltme sayılarını gösterir. Kilitli katmanlarda atlanan nesneler de belirtilir.
+- **CSV** (`<çizim>_hijyen_<tarih>.csv`): Excel uyumludur (UTF-8 BOM, `;` ayraç, ondalık ayracı virgül). İki bölümden oluşur:
+  - özet sayaçlar
+  - nesne listesi: adım, düzeltme, tür, katman, ad, UID, X, Y, açıklama
+- **Durum satırı:** Uygulamadan sonra kısa bir özet gösterilir.
+
+## Varsayılanlar
+
+| Ayar | Değer |
+|---|---|
+| OVERKILL toleransı | `1e-6` |
+| Yok sayılan özellik | yok |
+| Polyline iyileştirme | açık |
+| Örtüşen | açık |
+| Uç uca | kapalı (AutoCAD ile aynı) |
+| Blok içi | kapalı |
+| Boşluk toleransı | 0,01 mm |
+| Kopuk polyline birleştirme | açık |
+| LINE ve ARC birleştirme | kapalı |
+| PURGE | dört tablo da açık |
+| Standart | kapalı |
+
+## Sınırlar
+- **Ana iş parçacığı:** OVERKILL ve hijyen ana iş parçacığında çalışır. Yüz binlerce nesnede önizleme birkaç saniye sürebilir. Planlanan geometri worker havuzu (araştırma belgesi, "Worker havuzu") bu sınırı kaldıracak.
+- **HIJYEN kapsamı:** HIJYEN yalnız model alanında çalışır. Pafta nesneleri PURGE taramasına girer ama temizlenmez. `OVERKILL` ise paftada da çalışır.
+- **Boşluk adımının kapsamı:** Bu adım yalnız uçları birbirine yapıştırır. Bir ucun başka nesnenin **ortasına** gelen boşluğu (T bağlantısı) kapatmaz; bunun için `EXTEND`, `TRIM` ya da HPGAPTOL'lu tarama kullanılır.
+- **Elips ve spline:** Elips ya da spline uçları boşluk yapıştırmaya katılmaz.
+- **OVERKILL'in bölme yapmaması:** OVERKILL kesişen nesneleri bölmez. Kısmen örtüşen eş doğrultulu doğruları bölmek yerine birleştirir (AutoCAD'deki gibi).
