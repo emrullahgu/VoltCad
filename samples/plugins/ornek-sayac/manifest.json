@@ -1,0 +1,13 @@
+{
+  "id": "tr.ornek.sayac",
+  "name": "Örnek nesne sayacı",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "ÖRNEK eklenti (kurgusal, yalnız gösterim amaçlı): çizimdeki nesneleri türe göre sayar ve panelde gösterir.",
+  "author": "VoltCAD örnekleri",
+  "license": "GPL-3.0-or-later",
+  "main": "main.js",
+  "permissions": ["read-drawing", "commands", "ui-panels"],
+  "commands": [{ "name": "ORNEKSAYAC", "aliases": ["OSAY"], "description": "Nesneleri türe göre say" }],
+  "panels": [{ "id": "sayac", "title": "Nesne sayacı" }]
+}

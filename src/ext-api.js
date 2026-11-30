@@ -297,3 +297,18 @@ registry.scriptHooks = registry.scriptHooks || [];
 registry.dxfHeaderHooks = registry.dxfHeaderHooks || [];
 export function registerScriptHook(h) { registry.scriptHooks.push(h); return () => { const i = registry.scriptHooks.indexOf(h); if (i >= 0) registry.scriptHooks.splice(i, 1); }; }
 export function registerDxfHeaderHook(fn) { registry.dxfHeaderHooks.push(fn); }
+// ---- d2x/pluginhost ----
+// Çalışma anında eklenti yükleme ve SECURELOAD (src/plugin-host.js, src/ext/pluginhost.js; docs/features/pluginhost.md)
+//   registerLispAutoloadGuard(async (name, code) => boolean)
+//       main.js açılışta LISP kütüphanesindeki "otomatik yükle" dosyalarını yüklemeden önce sorar; bir koruyucu false dönerse
+//       (ya da hata verirse) dosya yüklenmez. Koruyucu yoksa eski davranış (hepsi yüklenir).
+registry.lispAutoloadGuards = [];
+export function registerLispAutoloadGuard(fn) { registry.lispAutoloadGuards.push(fn); }
+/** Otomatik yüklenecek LISP dosyasına izin var mı (tüm koruyucular onaylamalı; hatalı koruyucu = izin yok) */
+export async function lispAutoloadAllowed(name, code) {
+  for (const fn of registry.lispAutoloadGuards) {
+    try { if (!(await fn(name, code))) return false; } catch (err) { console.warn('LISP otomatik yükleme koruyucusu', err); return false; }
+  }
+  return true;
+}
+registry.lispAutoloadAllowed = lispAutoloadAllowed; // main.js EXT.lispAutoloadAllowed(...) olarak çağırır

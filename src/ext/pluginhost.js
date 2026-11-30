@@ -1,0 +1,675 @@
+// Çalışma anında üçüncü taraf eklenti yükleme + SECURELOAD — arayüz ve çalışma zamanı.
+// Saf mantık (manifest, izin, imza, güven kararı, protokol, korumalı alan kaynağı): src/plugin-host.js
+// Masaüstü klasörü (userData/plugins) ve Node imza doğrulama: electron/plugins.cjs + electron/main.cjs ("Eklentiler" IPC)
+// Ayrıntı: docs/features/pluginhost.md
+//
+// Komutlar:
+//   PLUGINS (EKLENTILER, EKLENTIYONET)       eklenti yöneticisi: liste, etkin/devre dışı, izinler, durdur, kaldır
+//   PLUGINLOAD (EKLENTIYUKLE)                .vcplugin / .zip / .js paketini kur (masaüstü: userData/plugins; tarayıcı: IndexedDB)
+//   SECURELOAD (GUVENLIYUKLE)                0/1/2 — düşürmek onay ister (SETVAR / LISP / eklenti API'si değiştiremez)
+//   TRUSTEDPATHS (GUVENILIRYOLLAR)           güvenilir klasörler (';' ayrılmış, sonda "\..." alt klasörleri kapsar)
+//   TRUSTEDKEYS (GUVENILIRANAHTARLAR)        güvenilir Ed25519 yayımcı anahtarları
+//   LISPTRUST (LISPGUVEN)                    otomatik yüklemeye güvenilen LISP dosya özetleri
+// Ayarlar çizime (.vcad / DXF) YAZILMAZ: bir çizim güvenlik düzeyini düşüremesin diye bu cihazda (localStorage) tutulur.
+import {
+  registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerSysvar, registerInit,
+  registerLispAutoloadGuard, getApi, getHost, registry,
+} from '../ext-api.js';
+import { COMMANDS } from '../editor.js';
+import * as P from '../plugin-host.js';
+
+const KEY_SEC = 'voltcad.secureload', KEY_STATE = 'voltcad.plugins', KEY_KEYS = 'voltcad.plugins.keys', KEY_LISP = 'voltcad.lisptrust';
+const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
+const desktop = () => (HAS_DOM && window.desktop && window.desktop.plugins ? window.desktop : null);
+const H = () => getHost();
+const toast = (m, err = false) => H()?.toast?.(m, err);
+const msg = (m, err = false) => { const a = H()?.app; if (a?.message) a.message(m, err); else toast(m, err); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- kalıcı ayarlar (yalnız bu cihaz)
+function readJson(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? def; } catch { return def; } }
+function writeJson(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* depolama kapalı */ } }
+const sec0 = readJson(KEY_SEC, {});
+const SEC = {
+  secureload: (() => { try { return P.normSecureload(sec0.secureload ?? 1); } catch { return 1; } })(),
+  trustedPaths: typeof sec0.trustedPaths === 'string' ? sec0.trustedPaths : '',
+};
+const saveSec = () => writeJson(KEY_SEC, SEC);
+const pluginState = () => readJson(KEY_STATE, {});
+function patchState(id, patch) { const s = pluginState(); s[id] = { ...(s[id] || { enabled: true }), ...patch }; writeJson(KEY_STATE, s); }
+function dropState(id) { const s = pluginState(); delete s[id]; writeJson(KEY_STATE, s); }
+const trustedKeys = () => { const k = readJson(KEY_KEYS, []); return Array.isArray(k) ? k : []; };
+const lispTrust = () => { const k = readJson(KEY_LISP, []); return Array.isArray(k) ? k.filter((x) => x && typeof x.hash === 'string') : []; };
+
+// ---------------------------------------------------------------- sistem değişkenleri
+// Salt okunur değil ama normalize her zaman reddeder: SETVAR, LISP (setvar) ve eklenti API'si (setvar) değiştiremez;
+// değer yalnız SECURELOAD / TRUSTEDPATHS komutlarıyla (gerektiğinde onayla) değişir.
+const deny = (n) => () => { throw new Error(`${n} güvenlik nedeniyle yalnız ${n} komutuyla değiştirilebilir`); };
+const svSecure = registerSysvar('SECURELOAD', { type: 'int', init: SEC.secureload, desc: 'Eklenti / otomatik LISP güvenli yükleme düzeyi (0, 1, 2)', normalize: deny('SECURELOAD') });
+const svPaths = registerSysvar('TRUSTEDPATHS', { type: 'string', init: SEC.trustedPaths, desc: 'Güvenilir eklenti klasörleri (; ile ayrılmış, sonda \\... alt klasörler)', normalize: deny('TRUSTEDPATHS') });
+function setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; saveSec(); }
+function setTrustedPaths(s) { const w = []; const e = P.parseTrustedPaths(s, w); SEC.trustedPaths = P.formatTrustedPaths(e); svPaths.value = SEC.trustedPaths; saveSec(); return w; }
+
+// ---------------------------------------------------------------- IndexedDB (tarayıcı paketleri + eklenti depoları)
+const DB = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open('voltcad-plugins', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('pkg', { keyPath: 'id' }); r.result.createObjectStore('data'); };
+        r.onsuccess = () => { this.db = r.result; res(this.db); };
+        r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    });
+  },
+  async req(store, mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const tx = db.transaction(store, mode); const q = fn(tx.objectStore(store)); tx.oncomplete = () => res(q?.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+  },
+  all: () => DB.req('pkg', 'readonly', (s) => s.getAll()),
+  put: (rec) => DB.req('pkg', 'readwrite', (s) => s.put(rec)),
+  del: (id) => DB.req('pkg', 'readwrite', (s) => s.delete(id)),
+  getData: (id) => DB.req('data', 'readonly', (s) => s.get(id)),
+  setData: (id, v) => DB.req('data', 'readwrite', (s) => s.put(v, id)),
+  delData: (id) => DB.req('data', 'readwrite', (s) => s.delete(id)),
+};
+
+// ---------------------------------------------------------------- diyalog sırası
+// Açılıştaki "kurtarma" ve diğer diyaloglarla çakışmamak için: sayfa açılışından ≥ 1 sn sonra ve #dlg boşken açılır; sırayla.
+let dlgChain = Promise.resolve();
+async function waitDlgFree() {
+  while (true) {
+    // önce bir görev bekle: önceki diyaloğun "close" olayı (eşzamansız) yeni diyaloğun onclose'unu tetiklemesin
+    await sleep(60);
+    const d = document.getElementById('dlg');
+    if ((!d || !d.open) && performance.now() > 1000) return;
+    await sleep(90);
+  }
+}
+/** #dlg boşalınca açılan openDlg / confirm (zincirleme diyaloglar birbirini kapatmasın) */
+const openQ = async (build) => { await waitDlgFree(); return H().openDlg(build); };
+const confirmQ = async (...a) => { await waitDlgFree(); return H().confirm(...a); };
+function queued(fn) { const p = dlgChain.then(async () => { await waitDlgFree(); return fn(); }); dlgChain = p.catch(() => {}); return p; }
+const btn = (label, onclick, cls = 'btn') => H().h('button', { class: cls, type: 'button', onclick }, label);
+
+// ---------------------------------------------------------------- çalışma zamanı
+/** Form'a öğe ekler (null / false atlanır — Element.append bunları "null" metni olarak eklerdi) */
+const add = (f, ...kids) => f.append(...kids.flat().filter((x) => x != null && x !== false));
+/** id → kayıt: {id, raw, code, manifest, check, source, hash, sig, decision, status, error, grants, worker, ch, panels, cmdNames, log} */
+const RT = new Map();
+let rootPath = null, scanned = false, changeSub = null, discoverOverride = null;
+const STATUS = { running: 'çalışıyor', stopped: 'durduruldu', disabled: 'devre dışı', blocked: 'engellendi', pending: 'onay bekliyor', invalid: 'hatalı', error: 'hata', starting: 'başlatılıyor' };
+
+async function verifiers() {
+  const v = [P.webcryptoVerify];
+  const D = desktop();
+  if (D) v.push(async (m, s, k) => D.plugins.verify({ message: P.bytesToBase64(m), signature: P.bytesToBase64(s), publicKey: P.bytesToBase64(k) }));
+  return v;
+}
+
+/** Paket kaynaklarını oku (masaüstü klasörü ya da IndexedDB) → ham kayıtlar */
+async function discover() {
+  if (discoverOverride) return discoverOverride();
+  const out = [];
+  const D = desktop();
+  if (D) {
+    const r = await D.plugins.list();
+    rootPath = r?.root || null;
+    for (const p of r?.plugins || []) {
+      const rec = { source: { kind: 'folder', path: p.path, dir: p.dir }, code: p.code || '', raw: null, loadError: p.error || null };
+      if (!rec.loadError) {
+        try { rec.raw = JSON.parse(String(p.manifest).replace(/^\uFEFF/, '')); } catch (err) { rec.loadError = 'manifest.json geçerli JSON değil: ' + err.message; }
+        if (rec.raw && p.signature && rec.raw.signature == null) { try { rec.raw.signature = JSON.parse(String(p.signature).replace(/^\uFEFF/, '')); } catch { rec.loadError = 'signature.json geçerli JSON değil'; } }
+      }
+      out.push(rec);
+    }
+  } else {
+    let list = [];
+    try { list = await DB.all(); } catch (err) { console.warn('Eklenti deposu açılamadı', err); }
+    for (const p of list || []) out.push({ source: { kind: 'idb', file: p.fileName || '' }, raw: p.manifest, code: p.code || '', loadError: null });
+  }
+  return out;
+}
+
+/** Kaynakları tara, doğrula, güven kararını ver; gerekirse onay sor ve başlat */
+async function refresh({ ask = true } = {}) {
+  const found = await discover();
+  const keys = trustedKeys(), vf = await verifiers();
+  const seen = new Set();
+  const tp = P.parseTrustedPaths(SEC.trustedPaths);
+  const toAsk = [];
+  // aynı kimlikli birden çok klasör: kimlikle aynı adlı klasör (PLUGINLOAD'ın kurduğu yer) kazanır, diğerleri gölgelenir
+  const pick = P.pickPluginSources(found.map((f) => ({ id: typeof f.raw?.id === 'string' ? f.raw.id : null, dir: f.source.dir ?? null })));
+  for (const [fi, f] of found.entries()) {
+    if (!pick.keep.has(fi)) { console.warn('Aynı kimlikli eklenti klasörü yok sayıldı:', f.source.path || f.source.dir || f.source.file); continue; }
+    const dupes = (pick.duplicates.get(f.raw?.id) || []).map((x) => found[x.index].source.path || x.dir || '?');
+    const check = f.raw ? P.validateManifest(f.raw) : { ok: false, errors: [f.loadError || 'Manifest okunamadı'], warnings: [] };
+    const id = check.manifest?.id || (typeof f.raw?.id === 'string' ? f.raw.id : `?${f.source.dir || f.source.file || RT.size}`);
+    if (seen.has(id)) { console.warn('Aynı kimlikli ikinci eklenti yok sayıldı:', id); continue; }
+    seen.add(id);
+    let e = RT.get(id);
+    const hash = check.ok ? P.packageHash(f.raw, f.code) : null;
+    if (e && e.hash === hash && e.worker) { // değişmemiş, çalışıyor — imza güveni yine de yenilenir (TRUSTEDKEYS değişmiş olabilir)
+      e.source = f.source; e.dupes = dupes;
+      e.sig = await P.checkSignature(f.raw, f.code, keys, vf);
+      continue;
+    }
+    if (e?.worker) stop(e, STATUS.stopped);
+    e = { id, raw: f.raw, code: f.code, manifest: check.manifest, check, source: f.source, hash, panels: new Map(), cmdNames: [], log: [], status: STATUS.invalid, error: f.loadError || (check.ok ? null : check.errors.join(' · ')), grants: [], dupes };
+    RT.set(id, e);
+    if (!check.ok) continue;
+    e.sig = await P.checkSignature(f.raw, f.code, keys, vf);
+    toAsk.push(e);
+  }
+  for (const id of [...RT.keys()]) if (!seen.has(id)) { const e = RT.get(id); stop(e); RT.delete(id); }
+  scanned = true;
+  for (const e of [...RT.values()].filter((x) => x.manifest)) await evaluate(e, { ask: ask && toAsk.includes(e) });
+  renderTab();
+}
+
+/** Güven kararı (ayar değişince çalışan eklentiler de yeniden değerlendirilir) */
+async function evaluate(e, { ask = false } = {}) {
+  const st = pluginState()[e.id] || {};
+  const inTrustedPath = e.source.kind === 'folder' && P.isPathTrusted(e.source.path, P.parseTrustedPaths(SEC.trustedPaths));
+  const d = P.decideLoad({ secureload: SEC.secureload, inTrustedPath, sig: e.sig?.status || 'none', consent: st.hash ? st : null, hash: e.hash, enabled: st.enabled !== false });
+  e.decision = d;
+  if (d.action === 'skip') { if (e.worker) stop(e); e.status = STATUS.disabled; return; }
+  if (d.action === 'block') { if (e.worker) stop(e); e.status = STATUS.blocked; e.error = d.reasons.join(' · '); return; }
+  if (d.action === 'load') { if (!e.worker) start(e, P.grantedSubset(e.manifest.permissions, st.grants)); return; }
+  if (e.worker) return; // çalışırken (aynı özet) yeniden sorulmaz
+  e.status = STATUS.pending;
+  if (ask) await consentFlow(e);
+}
+
+async function consentFlow(e) {
+  const r = await queued(() => consentDialog(e));
+  if (!r) return;
+  if (r.disable) { patchState(e.id, { enabled: false }); e.status = STATUS.disabled; renderTab(); return; }
+  if (r.trustKey && e.raw?.signature?.publicKey) {
+    try { writeJson(KEY_KEYS, P.addTrustedKey(trustedKeys(), { name: e.manifest.author || e.manifest.name, publicKey: e.raw.signature.publicKey })); e.sig = { ...e.sig, status: 'valid-trusted' }; } catch (err) { toast('Anahtar eklenemedi: ' + err.message, true); }
+  }
+  if (!r.allow) return;
+  patchState(e.id, { enabled: true, hash: e.hash, grants: r.grants, at: Date.now() });
+  start(e, r.grants);
+  renderTab();
+}
+
+function start(e, grants) {
+  if (!HAS_DOM || typeof Worker === 'undefined') { e.status = STATUS.error; e.error = 'Bu ortamda Web Worker yok'; return; }
+  const m = e.manifest;
+  e.grants = grants;
+  e.error = null;
+  e.status = STATUS.starting;
+  let url = null, w;
+  try {
+    const src = P.sandboxWorkerSource(e.code, { id: m.id, name: m.name, version: m.version, apiVersion: m.apiVersion, grants });
+    url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    w = new Worker(url, { name: 'eklenti:' + m.id });
+  } catch (err) { e.status = STATUS.error; e.error = 'Başlatılamadı: ' + (err?.message || err); if (url) URL.revokeObjectURL(url); return; }
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  e.worker = w;
+  e.ch = P.createHostChannel({
+    manifest: m, grants, post: (x) => w.postMessage(x), handlers: handlersFor(e),
+    onReady: () => { e.status = STATUS.running; renderTab(); },
+    onError: (s) => { logLine(e, 'HATA: ' + s); e.error = s; renderTab(); },
+    onLog: (s) => logLine(e, s),
+  });
+  e.status = STATUS.running;
+  w.onmessage = (ev) => { e.ch?.receive(ev.data); };
+  w.onmessageerror = () => logLine(e, 'Çözülemeyen ileti');
+  w.onerror = (ev) => { ev.preventDefault?.(); e.error = ev.message || 'Çalışma hatası'; logLine(e, 'HATA: ' + e.error); renderTab(); };
+  logLine(e, `Başlatıldı — izinler: ${grants.length ? grants.join(', ') : 'yok'}`);
+}
+
+function stop(e, status = STATUS.stopped) {
+  try { e.worker?.terminate(); } catch { /* yok */ }
+  e.ch?.dispose();
+  e.worker = null; e.ch = null;
+  for (const n of e.cmdNames) if (String(registry.commands[n] ?? '').startsWith(`plugin:${e.id}:`)) delete registry.commands[n];
+  for (const k of Object.keys(registry.actions)) if (k.startsWith(`plugin:${e.id}:`)) delete registry.actions[k];
+  e.cmdNames = [];
+  e.panels.clear();
+  e.status = status;
+  renderTab();
+}
+const actionOf = (e, name) => `plugin:${e.id}:${name}`;
+function logLine(e, s) { e.log.push(`${new Date().toLocaleTimeString('tr-TR')}  ${s}`); if (e.log.length > 200) e.log.shift(); }
+
+// ---- eklenti çağrılarının uygulama tarafı ----
+const SAVE_EXT = /\.(txt|csv|tsv|json|xml|dxf|svg|md|lsp|scr|log)$/i;
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+function handlersFor(e) {
+  const m = e.manifest;
+  const tag = `EKLENTI:${m.id}`;
+  const afterEdit = () => { const h = H(); h?.editor?.selectionChanged?.(); h?.renderLayers?.(); h?.renderer?.request?.(); };
+  const optsOf = (o, label) => ({ dryRun: !!(isObj(o) && o.dryRun), label: `${m.name}: ${String((isObj(o) && o.label) || label).slice(0, 80)}`, cmd: tag });
+  return {
+    'drawing.query': ([f]) => getApi().query(isObj(f) ? f : {}),
+    'drawing.entget': ([uid]) => getApi().entget(uid),
+    'drawing.getvar': ([n]) => getApi().getvar(String(n ?? '')),
+    'drawing.entmod': ([uid, patch, o]) => { const r = getApi().entmod(uid, patch, optsOf(o, 'nesne değiştir')); afterEdit(); return r; },
+    'drawing.applyOps': ([ops, o]) => { const r = getApi().applyOps(ops, optsOf(o, 'değişiklik')); afterEdit(); return r; },
+    'drawing.setvar': ([n, v]) => { const r = getApi().setvar(String(n ?? ''), v); afterEdit(); return r; },
+    'commands.register': ([name, decl]) => {
+      const names = [decl.name, ...decl.aliases];
+      const act = actionOf(e, decl.name);
+      for (const n of names) {
+        const cur = registry.commands[n];
+        if (COMMANDS[n] || (cur && cur !== act) || H()?.app?.aliases?.[n]) throw new Error(`${n} komutu zaten var — eklenti komutu yerleşik / başka komutu örtemez`);
+      }
+      registry.actions[act] = () => { if (e.ch?.emit('command', { name: decl.name })) logLine(e, `Komut: ${decl.name}`); else msg(`${decl.name}: eklenti çalışmıyor`, true); };
+      for (const n of names) { registry.commands[n] = act; e.cmdNames.push(n); }
+      logLine(e, `Komut eklendi: ${names.join(', ')}`);
+      return true;
+    },
+    'commands.unregister': ([name]) => {
+      const act = actionOf(e, name);
+      for (const n of [...e.cmdNames]) if (registry.commands[n] === act) { delete registry.commands[n]; e.cmdNames.splice(e.cmdNames.indexOf(n), 1); }
+      delete registry.actions[act];
+      return true;
+    },
+    'ui.panel': ([spec]) => { e.panels.set(spec.id, { ...spec, values: {} }); renderTab(true); return true; },
+    'ui.closePanel': ([id]) => { e.panels.delete(id); renderTab(); return true; },
+    'ui.toast': ([s, err]) => { toast(`${m.name}: ${s}`, err); return true; },
+    'files.open': ([o]) => queued(() => fileOpenDialog(e, isObj(o) ? o : {})),
+    'files.save': ([name, data, mime]) => queued(() => fileSaveDialog(e, name, data, mime)),
+    'storage.get': async ([k]) => { const s = (await DB.getData(m.id)) || {}; return Object.prototype.hasOwnProperty.call(s, k) ? JSON.parse(s[k]) : null; },
+    'storage.set': async ([k, v]) => { const s = (await DB.getData(m.id)) || {}; await DB.setData(m.id, P.storageSet(s, k, v)); return true; },
+    'storage.remove': async ([k]) => { const s = { ...((await DB.getData(m.id)) || {}) }; delete s[k]; await DB.setData(m.id, s); return true; },
+    'storage.keys': async () => Object.keys((await DB.getData(m.id)) || {}),
+    'net.fetch': async ([req]) => {
+      logLine(e, `Ağ: ${req.init.method} ${req.url}`);
+      const res = await fetch(req.url, req.init);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.length > P.LIMITS.fetchResponseBytes) throw new Error('Yanıt çok büyük');
+      return { ok: res.ok, status: res.status, contentType: res.headers.get('content-type') || '', text: P.decodeUtf8(buf) };
+    },
+  };
+}
+
+function fileOpenDialog(e, o) {
+  const exts = (Array.isArray(o.accept) ? o.accept : []).map((x) => String(x).replace(/^\./, '').toLowerCase()).filter((x) => /^[a-z0-9]{1,8}$/.test(x)).slice(0, 10);
+  const H0 = H();
+  return H0.openDlg((f, resolve, close) => {
+    const pick = async () => {
+      close();
+      try {
+        let name, bytes;
+        const D = desktop();
+        if (D) { const r = await D.openFile(exts.length ? [{ name: 'Dosya', extensions: exts }] : undefined); if (!r) return resolve(null); name = r.name; bytes = new Uint8Array(r.data); }
+        else {
+          const file = await new Promise((res) => { const i = H0.h('input', { type: 'file', accept: exts.map((x) => '.' + x).join(',') }); i.onchange = () => res(i.files[0] || null); i.click(); });
+          if (!file) return resolve(null);
+          name = file.name; bytes = new Uint8Array(await file.arrayBuffer());
+        }
+        if (bytes.length > 16 * 1048576) { toast('Dosya çok büyük (en çok 16 MB)', true); return resolve(null); }
+        logLine(e, `Dosya verildi: ${name}`);
+        resolve(o.binary ? { name, base64: P.bytesToBase64(bytes) } : { name, text: P.decodeUtf8(bytes) });
+      } catch (err) { toast('Dosya okunamadı: ' + err.message, true); resolve(null); }
+    };
+    add(f, H0.h('h2', {}, `${e.manifest.name} bir dosya istiyor`),
+      H0.h('p', { class: 'muted' }, `Seçeceğiniz dosyanın içeriği eklentiye verilecek${exts.length ? ` (${exts.map((x) => '.' + x).join(', ')})` : ''}. Başka dosyalara erişemez.`),
+      H0.h('div', { class: 'actions' }, btn('Vazgeç', () => { resolve(null); close(); }), btn('Dosya seç…', pick, 'btn primary')));
+  });
+}
+
+function fileSaveDialog(e, name0, data, mime) {
+  const H0 = H();
+  let name = String(name0 ?? '').split(/[\\/]/).pop().replace(/[<>:"|?*\u0000-\u001f]/g, '_').slice(0, 100);
+  if (!SAVE_EXT.test(name)) return Promise.reject(new Error('İzin verilen uzantılar: .txt .csv .tsv .json .xml .dxf .svg .md .lsp .scr .log'));
+  let payload;
+  if (typeof data === 'string') payload = data;
+  else if (isObj(data) && typeof data.base64 === 'string') payload = P.base64ToBytes(data.base64);
+  else return Promise.reject(new Error('Veri metin ya da {base64} olmalı'));
+  if ((payload.length || 0) > 32 * 1048576) return Promise.reject(new Error('Dosya çok büyük'));
+  return H0.openDlg((f, resolve, close) => {
+    add(f, H0.h('h2', {}, `${e.manifest.name} bir dosya kaydetmek istiyor`),
+      H0.h('p', { class: 'muted' }, `Dosya: ${name} (${Math.ceil((payload.length || 0) / 1024)} KB). Konumu siz seçersiniz.`),
+      H0.h('div', { class: 'actions' }, btn('Vazgeç', () => { resolve(false); close(); }), btn('Kaydet…', async () => {
+        close();
+        try { const ext = name.split('.').pop(); const r = await H0.saveBlob(name, payload, typeof mime === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(mime) ? mime : 'text/plain', [{ name: ext.toUpperCase(), extensions: [ext] }]); logLine(e, `Dosya kaydedildi: ${name}`); resolve(!!r); } catch (err) { toast(err.message, true); resolve(false); }
+      }, 'btn primary')));
+  }).then((v) => !!v);
+}
+
+// ---------------------------------------------------------------- onay diyaloğu
+const RISK_CLS = { yüksek: 'color:var(--danger,#d64545);font-weight:600', orta: 'color:var(--accent2,#d9a400)', düşük: 'opacity:.8' };
+function srcText(e) { return e.source.kind === 'folder' ? `Klasör: ${e.source.path}` : `Tarayıcı deposu${e.source.file ? ` (dosya: ${e.source.file})` : ''}`; }
+function sigText(e) { const s = e.sig || { status: 'none' }; return `${P.SIG_TEXT[s.status] || s.status}${s.fingerprint ? ` · parmak izi ${s.fingerprint}` : ''}${s.keyName ? ` · ${s.keyName}` : ''}`; }
+
+function consentDialog(e) {
+  const { h } = H(); const openDlg = openQ;
+  const m = e.manifest, d = e.decision || { warnings: [], reasons: [] };
+  const prev = new Set(pluginState()[e.id]?.grants || m.permissions);
+  return openDlg((f, resolve, close) => {
+    const boxes = m.permissions.map((p) => {
+      const P0 = P.PERMISSIONS[p];
+      const cb = h('input', { type: 'checkbox', checked: prev.has(p) });
+      const extra = p === 'network' ? ` — ${m.network.join(', ')}` : p === 'commands' ? ` — ${m.commands.map((c) => c.name).join(', ')}` : p === 'ui-panels' && m.panels.length ? ` — ${m.panels.map((x) => x.title).join(', ')}` : '';
+      return { p, cb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:3px 0' }, cb, h('span', {}, h('b', {}, P0.label), ` (${p}) `, h('span', { style: RISK_CLS[P0.risk] || '' }, `risk: ${P0.risk}`), h('br'), h('span', { class: 'muted' }, P0.desc + extra))) };
+    });
+    const trustCb = e.sig?.status === 'valid-untrusted' ? h('input', { type: 'checkbox' }) : null;
+    const grants = () => boxes.filter((b) => b.cb.checked).map((b) => b.p);
+    add(f, 
+      h('h2', {}, `Eklenti izni — ${m.name}`),
+      h('p', {}, h('b', {}, `${m.name} ${m.version}`), ` · ${m.id}${m.author ? ` · ${m.author}` : ''}`),
+      m.description ? h('p', { class: 'muted' }, m.description) : null,
+      h('p', { class: 'muted', style: 'word-break:break-all' }, srcText(e)),
+      h('p', {}, 'İmza: ', h('span', { style: e.sig?.status === 'valid-trusted' ? 'color:var(--accent)' : '' }, sigText(e))),
+      ...d.reasons.map((r) => h('p', { class: 'muted' }, r)),
+      ...d.warnings.map((w) => h('p', { style: 'color:var(--danger,#d64545)' }, '⚠ ' + w)),
+      h('div', { class: 'section-title' }, m.permissions.length ? 'İstenen izinler (işaretini kaldırdığınız izin verilmez)' : 'Eklenti hiçbir izin istemiyor'),
+      ...boxes.map((b) => b.el),
+      trustCb ? h('label', { style: 'display:flex;gap:6px;margin-top:6px' }, trustCb, `Bu yayımcı anahtarını güvenilir listeye ekle (${e.sig.fingerprint})`) : null,
+      h('p', { class: 'note' }, 'Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Tarayıcıda çalışan üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.'),
+      h('div', { class: 'actions' },
+        btn('Devre dışı bırak', () => { resolve({ disable: true }); close(); }),
+        btn('Bu kez yükleme', () => { resolve({ allow: false, trustKey: !!trustCb?.checked }); close(); }),
+        btn('İzin ver ve yükle', () => { resolve({ allow: true, grants: grants(), trustKey: !!trustCb?.checked }); close(); }, 'btn primary')));
+  });
+}
+
+// ---------------------------------------------------------------- kurulum / kaldırma
+async function pickPackage() {
+  const D = desktop(), H0 = H();
+  if (D) { const r = await D.openFile([{ name: 'VoltCAD eklentisi', extensions: ['vcplugin', 'zip', 'js'] }]); return r ? { name: r.name, data: new Uint8Array(r.data) } : null; }
+  const file = await new Promise((res) => { const i = H0.h('input', { type: 'file', accept: '.vcplugin,.zip,.js' }); i.onchange = () => res(i.files[0] || null); i.click(); });
+  return file ? { name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : null;
+}
+
+export async function installPackage(name, data) {
+  let pkg;
+  try { pkg = P.parsePluginPackage(name, data); } catch (err) { toast(err.message, true); return false; }
+  const v = P.validateManifest(pkg.manifest);
+  if (!v.ok) { await queued(() => H().app.showText?.('Eklenti kurulamadı', `${name}\n\n${v.errors.map((x) => '• ' + x).join('\n')}`) ?? toast(v.errors[0], true)); return false; }
+  const D = desktop();
+  if (D) {
+    const r = await D.plugins.install({ id: v.manifest.id, manifest: JSON.stringify(pkg.manifest, null, 2), code: pkg.code });
+    if (!r?.ok) { if (!r?.canceled) toast('Kurulamadı: ' + (r?.error || 'bilinmeyen hata'), true); return false; }
+  } else {
+    if (RT.has(v.manifest.id) && !(await confirmQ('Eklentiyi güncelle', `${v.manifest.id} zaten kurulu. ${v.manifest.version} sürümüyle değiştirilsin mi?`, 'Güncelle'))) return false;
+    try { await DB.put({ id: v.manifest.id, manifest: pkg.manifest, code: pkg.code, fileName: String(name || '').slice(0, 120), installedAt: Date.now() }); } catch (err) { toast('Eklenti saklanamadı: ' + err.message, true); return false; }
+  }
+  toast(`${v.manifest.name} ${v.manifest.version} kuruldu`);
+  if (v.warnings.length) console.warn('Eklenti manifest uyarıları:', v.warnings);
+  await refresh();
+  const ie = RT.get(v.manifest.id);
+  if (ie?.dupes?.length) toast(`Uyarı: ${v.manifest.id} kimlikli başka eklenti klasörü de var (yüklenmiyor): ${ie.dupes.join(', ')} — eski kopyayı silin`, true);
+  return true;
+}
+
+async function removePlugin(e) {
+  const D = desktop();
+  if (D && e.source.kind === 'folder') {
+    const r = await D.plugins.remove(e.source.dir, e.manifest?.name || e.id);
+    if (!r?.ok) { if (!r?.canceled) toast('Kaldırılamadı: ' + (r?.error || ''), true); return false; }
+  } else {
+    if (!(await confirmQ('Eklentiyi kaldır', `"${e.manifest?.name || e.id}" kaldırılsın mı? Eklentinin kendi deposundaki veriler de silinir.`, 'Kaldır'))) return false;
+    try { await DB.del(e.id); } catch { /* yok */ }
+  }
+  stop(e);
+  RT.delete(e.id);
+  dropState(e.id);
+  try { await DB.delData(e.id); } catch { /* yok */ }
+  toast(`${e.manifest?.name || e.id} kaldırıldı`);
+  renderTab();
+  return true;
+}
+
+// ---------------------------------------------------------------- eklenti yöneticisi (APPLOAD benzeri)
+async function managerDialog() {
+  if (!scanned) await refresh();
+  const { h } = H(); const openDlg = openQ;
+  const D = desktop();
+  let again = null;
+  await openDlg((f, resolve, close) => {
+    const go = (fn) => () => { again = fn; resolve(null); close(); };
+    const rows = [...RT.values()].sort((a, b) => a.id.localeCompare(b.id)).map((e) => {
+      const m = e.manifest;
+      const st = pluginState()[e.id] || {};
+      const en = h('input', { type: 'checkbox', checked: st.enabled !== false, disabled: !m, title: 'Etkin', onchange: (ev) => { again = async () => { patchState(e.id, { enabled: ev.target.checked }); await evaluate(e, { ask: true }); }; resolve(null); close(); } });
+      const perms = e.worker ? (e.grants.length ? e.grants.join(', ') : 'izinsiz') : (m?.permissions.join(', ') || '—');
+      return h('tr', {},
+        h('td', {}, en),
+        h('td', {}, h('b', {}, m?.name || e.id), h('br'), h('span', { class: 'muted' }, `${m ? m.version + ' · ' : ''}${e.id}`)),
+        h('td', {}, e.status, e.error ? h('div', { class: 'muted', style: 'max-width:260px;white-space:normal;color:var(--danger,#d64545)' }, e.error) : null,
+          e.dupes?.length ? h('div', { class: 'muted', style: 'max-width:260px;white-space:normal;color:var(--danger,#d64545)' }, `⚠ Aynı kimlikli yüklenmeyen kopya: ${e.dupes.join(', ')}`) : null),
+        h('td', { style: 'max-width:200px;white-space:normal' }, perms),
+        h('td', { style: 'max-width:200px;white-space:normal' }, m ? sigText(e) : '—'),
+        h('td', { style: 'white-space:nowrap' },
+          m && !e.worker && e.status !== STATUS.disabled ? h('button', { class: 'btn small', type: 'button', title: 'İzin sor ve başlat', onclick: go(async () => { await evaluate(e, { ask: false }); if (!e.worker && e.status === STATUS.pending) await consentFlow(e); }) }, '▶') : null,
+          e.worker ? h('button', { class: 'btn small', type: 'button', title: 'Durdur (bu oturum)', onclick: go(() => stop(e)) }, '■') : null,
+          m ? h('button', { class: 'btn small', type: 'button', title: 'İzinleri yeniden sor', onclick: go(async () => { patchState(e.id, { hash: null }); stop(e); await evaluate(e, { ask: true }); }) }, 'İzinler') : null,
+          h('button', { class: 'btn small', type: 'button', title: 'Günlük', onclick: go(() => queued(() => H().app.showText?.(`${m?.name || e.id} — günlük`, e.log.join('\n') || '(boş)'))) }, '≡'),
+          (e.source.kind === 'folder' && D) || e.source.kind === 'idb' ? h('button', { class: 'btn small danger', type: 'button', title: 'Kaldır', onclick: go(() => removePlugin(e)) }, '×') : null));
+    });
+    add(f, 
+      h('h2', {}, 'Eklenti yöneticisi'),
+      h('p', { class: 'muted' }, `SECURELOAD = ${SEC.secureload} (${P.SECURELOAD_TEXT[SEC.secureload].slice(4)})`, D && rootPath ? h('br') : null, D && rootPath ? `Eklenti klasörü: ${rootPath}` : null),
+      rows.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'co-table', style: 'border-collapse:collapse;font-size:12px' },
+        h('thead', {}, h('tr', {}, ...['', 'Eklenti', 'Durum', 'İzinler', 'İmza', ''].map((x) => h('th', { style: 'text-align:left;padding:2px 8px 2px 0' }, x)))),
+        h('tbody', {}, ...rows))) : h('p', { class: 'muted' }, 'Kurulu eklenti yok.'),
+      h('div', { class: 'actions', style: 'flex-wrap:wrap' },
+        btn('Eklenti kur…', go(async () => { const p = await pickPackage(); if (p) await installPackage(p.name, p.data); })),
+        D ? btn('Klasörü aç', go(() => D.plugins.reveal())) : null,
+        btn('Yenile', go(() => refresh())),
+        btn('Güvenlik…', go(() => securityDialog())),
+        btn('Kapat', () => { resolve(null); close(); }, 'btn primary')));
+  });
+  if (again) { try { await again(); } catch (err) { toast(err.message, true); } return managerDialog(); }
+  return null;
+}
+
+// ---------------------------------------------------------------- güvenlik ayarları
+async function confirmLower(next) {
+  if (next >= SEC.secureload) return true;
+  return confirmQ('Güvenlik düzeyini düşür', `SECURELOAD ${SEC.secureload} → ${next}: ${P.SECURELOAD_TEXT[next].slice(4)}. Güvenilmeyen konumlardaki eklentiler ${next === 0 ? 've otomatik yüklenen LISP dosyaları uyarısız' : 'uyarıyla'} yüklenebilir. Devam edilsin mi?`, 'Düşür');
+}
+async function applySecureload(v) {
+  const n = P.normSecureload(v);
+  if (!(await confirmLower(n))) return false;
+  setSecureload(n);
+  for (const e of RT.values()) if (e.manifest) await evaluate(e, { ask: false });
+  renderTab();
+  msg(`SECURELOAD = ${n}`);
+  return true;
+}
+async function applyTrustedPaths(s) {
+  const w = setTrustedPaths(s);
+  for (const e of RT.values()) if (e.manifest) await evaluate(e, { ask: false });
+  renderTab();
+  if (w.length) toast(w.join(' · '), true);
+}
+
+async function securityDialog() {
+  const { h } = H(); const openDlg = openQ;
+  const D = desktop();
+  let again = null;
+  await openDlg((f, resolve, close) => {
+    const go = (fn) => () => { again = fn; resolve(null); close(); };
+    const sel = h('select', {}, ...[0, 1, 2].map((i) => h('option', { value: String(i), selected: i === SEC.secureload }, P.SECURELOAD_TEXT[i])));
+    const ta = h('textarea', { rows: 4, spellcheck: false, placeholder: 'C:\\Eklentilerim\\...\nD:\\Ortak\\VoltCAD', style: 'font-family:ui-monospace,Consolas,monospace;font-size:12px' });
+    ta.value = SEC.trustedPaths.split(';').filter(Boolean).join('\n');
+    const keys = trustedKeys(), lt = lispTrust();
+    add(f, h('h2', {}, 'Eklenti güvenliği'),
+      h('label', {}, 'SECURELOAD', sel),
+      h('label', {}, 'TRUSTEDPATHS — güvenilir klasörler (satır başına bir; sonda \\... alt klasörleri de kapsar)', ta),
+      D && rootPath ? h('div', { class: 'row' }, btn('Eklenti klasörünü ekle', () => { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + rootPath.replace(/[\\/]$/, '') + '\\...'; }, 'btn small')) : h('p', { class: 'note' }, 'Tarayıcıda eklentiler bir klasörden değil, tarayıcı deposundan yüklenir: güvenilir konum yoktur; güven ancak imza (güvenilir anahtar) ya da onayla verilir.'),
+      h('p', { class: 'muted' }, `Güvenilir anahtarlar: ${keys.length} · güvenilen LISP dosyaları: ${lt.length}`),
+      h('div', { class: 'actions', style: 'flex-wrap:wrap' },
+        btn('Anahtarlar…', go(() => keysDialog())),
+        btn('LISP güveni…', go(() => lispTrustDialog())),
+        btn('Vazgeç', () => { resolve(null); close(); }),
+        btn('Uygula', go(async () => { await applyTrustedPaths(ta.value.split(/\r?\n|;/).map((x) => x.trim()).filter(Boolean).join(';')); if (+sel.value !== SEC.secureload) await applySecureload(+sel.value); }), 'btn primary')));
+  });
+  if (again) { try { await again(); } catch (err) { toast(err.message, true); } }
+}
+
+async function keysDialog() {
+  const { h } = H(); const openDlg = openQ;
+  let again = null;
+  await openDlg((f, resolve, close) => {
+    const go = (fn) => () => { again = fn; resolve(null); close(); };
+    const name = h('input', { placeholder: 'Yayımcı adı' }), key = h('input', { placeholder: 'Ed25519 genel anahtarı (base64, 32 bayt)', spellcheck: false });
+    const list = trustedKeys();
+    add(f, h('h2', {}, 'Güvenilir yayımcı anahtarları'),
+      list.length ? h('div', {}, ...list.map((k) => h('div', { class: 'layer', style: 'grid-template-columns:1fr auto auto' }, h('span', { class: 'name' }, k.name), h('span', { class: 'cnt' }, k.fingerprint), h('button', { class: 'btn small danger', type: 'button', title: 'Listeden çıkar', onclick: go(async () => { writeJson(KEY_KEYS, P.removeTrustedKey(trustedKeys(), k.fingerprint)); await refresh({ ask: false }); }) }, '×')))) : h('p', { class: 'muted' }, 'Liste boş.'),
+      h('div', { class: 'section-title' }, 'Anahtar ekle'), name, key,
+      h('p', { class: 'note' }, 'Anahtarı yayımcıdan güvenli bir kanalla alın ve parmak izini onunla karşılaştırın. Güvenilir anahtarla imzalı eklenti, SECURELOAD açısından güvenilir konumdan yüklenmiş sayılır (izin onayı yine sorulur).'),
+      h('div', { class: 'actions' }, btn('Kapat', () => { resolve(null); close(); }),
+        btn('Ekle', () => {
+          try { const next = P.addTrustedKey(trustedKeys(), { name: name.value, publicKey: key.value }); writeJson(KEY_KEYS, next); again = () => refresh({ ask: false }); resolve(null); close(); toast(`Anahtar eklendi: ${next.at(-1).fingerprint}`); }
+          catch (err) { toast(err.message, true); }
+        }, 'btn primary')));
+  });
+  if (again) { await again(); return keysDialog(); }
+}
+
+async function lispTrustDialog() {
+  const { h } = H(); const openDlg = openQ;
+  let again = false;
+  await openDlg((f, resolve, close) => {
+    const list = lispTrust();
+    add(f, h('h2', {}, 'Otomatik yüklemeye güvenilen LISP dosyaları'),
+      list.length ? h('div', {}, ...list.map((x) => h('div', { class: 'layer', style: 'grid-template-columns:1fr auto auto' }, h('span', { class: 'name', title: x.hash }, x.name), h('span', { class: 'cnt' }, x.hash.slice(0, 12)), h('button', { class: 'btn small danger', type: 'button', onclick: () => { writeJson(KEY_LISP, lispTrust().filter((y) => y.hash !== x.hash)); again = true; resolve(null); close(); } }, '×')))) : h('p', { class: 'muted' }, 'Liste boş.'),
+      h('p', { class: 'note' }, 'Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse açılışta yeniden sorulur.'),
+      h('div', { class: 'actions' }, btn('Tümünü unut', () => { writeJson(KEY_LISP, []); again = true; resolve(null); close(); }), btn('Kapat', () => { resolve(null); close(); }, 'btn primary')));
+  });
+  if (again) return lispTrustDialog();
+}
+
+// ---------------------------------------------------------------- otomatik yüklenen LISP için güven
+export async function lispGuard(name, code) {
+  const hash = P.sha256Hex(String(code ?? ''));
+  const d = P.decideLispAutoload({ secureload: SEC.secureload, hash, trusted: lispTrust().map((x) => x.hash) });
+  if (d === 'load') return true;
+  if (d === 'block') { toast(`${name}: SECURELOAD=2 — güvenilmeyen LISP otomatik yüklenmedi (LISPTRUST / LISP sekmesinden elle yükleyebilirsiniz)`, true); return false; }
+  if (!HAS_DOM || !H()?.openDlg) return false;
+  const r = await queued(() => H().openDlg((f, resolve, close) => {
+    const { h } = H();
+    const lines = String(code).split('\n').length;
+    add(f, h('h2', {}, 'LISP otomatik yükleme'),
+      h('p', {}, `"${name}" açılışta otomatik yüklenmek istiyor (${lines} satır).`),
+      h('p', { class: 'muted' }, `Bu dosyaya henüz güvenmediniz ya da dosya son onaydan sonra değişti. SHA-256: ${hash.slice(0, 16)}…`),
+      h('p', { class: 'note' }, 'LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir ve komut tanımlayabilir.'),
+      h('div', { class: 'actions' },
+        btn('Yükleme', () => { resolve('no'); close(); }),
+        btn('Bir kez yükle', () => { resolve('once'); close(); }),
+        btn('Her zaman yükle', () => { resolve('always'); close(); }, 'btn primary')));
+  }));
+  if (r === 'always') { writeJson(KEY_LISP, [...lispTrust().filter((x) => x.hash !== hash), { hash, name: String(name).slice(0, 120), at: Date.now() }]); return true; }
+  return r === 'once';
+}
+
+// ---------------------------------------------------------------- "Eklentiler" sekmesi (bildirimsel paneller)
+let tabEl = null;
+function renderTab(reveal = false) {
+  if (!HAS_DOM) return;
+  const el = tabEl || document.getElementById('tab-x-plugins');
+  if (!el) return;
+  if (!reveal && el.classList.contains('hidden') && tabEl) { tabEl = el; return; }
+  tabEl = el;
+  paintTab(el);
+}
+function paintTab(el) {
+  const h0 = H();
+  if (!h0) return;
+  const { h } = h0;
+  const running = [...RT.values()].filter((e) => e.worker);
+  const panels = running.flatMap((e) => [...e.panels.values()].map((p) => ({ e, p })));
+  el.replaceChildren(
+    h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('button', { class: 'btn small', onclick: () => managerDialog() }, 'Eklenti yöneticisi…'), h('button', { class: 'btn small', onclick: async () => { const p = await pickPackage(); if (p) await installPackage(p.name, p.data); } }, 'Eklenti kur…')),
+    h('p', { class: 'muted' }, `${running.length} eklenti çalışıyor · SECURELOAD=${SEC.secureload}`),
+    ...(panels.length ? panels.map(({ e, p }) => panelEl(e, p)) : [h('p', { class: 'muted' }, 'Panel gösteren eklenti yok.')]));
+}
+function panelEl(e, spec) {
+  const { h } = H();
+  const vals = spec.values;
+  const ctl = new Map();
+  const values = () => { const o = {}; for (const [k, c] of ctl) o[k] = c.type === 'checkbox' ? c.el.checked : c.type === 'number' ? +c.el.value : c.el.value; return o; };
+  const send = (id, type, value) => { if (!e.ch?.emit('ui', { panel: spec.id, id, type, value, values: values() })) toast(`${e.manifest.name} çalışmıyor`, true); };
+  const kids = spec.items.map((it) => {
+    switch (it.type) {
+      case 'heading': return h('div', { class: 'section-title' }, it.text);
+      case 'text': return h('p', { style: 'white-space:pre-wrap;margin:4px 0' }, it.text);
+      case 'separator': return h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:6px 0' });
+      case 'button': return h('button', { class: 'btn small', type: 'button', onclick: () => send(it.id, 'click') }, it.label || it.id);
+      case 'input': case 'number': {
+        const inp = h('input', { type: it.type === 'number' ? 'number' : 'text', step: 'any' });
+        inp.value = String(vals[it.id] ?? it.value);
+        inp.addEventListener('change', () => { vals[it.id] = inp.value; send(it.id, 'change', it.type === 'number' ? +inp.value : inp.value); });
+        ctl.set(it.id, { type: it.type, el: inp });
+        return h('label', {}, it.label || it.id, inp);
+      }
+      case 'checkbox': {
+        const cb = h('input', { type: 'checkbox', checked: vals[it.id] ?? it.value });
+        cb.addEventListener('change', () => { vals[it.id] = cb.checked; send(it.id, 'change', cb.checked); });
+        ctl.set(it.id, { type: 'checkbox', el: cb });
+        return h('label', { style: 'display:flex;gap:6px' }, cb, it.label || it.id);
+      }
+      case 'select': {
+        const s = h('select', {}, ...it.options.map((o) => h('option', { value: o.value, selected: o.value === (vals[it.id] ?? it.value) }, o.label)));
+        s.addEventListener('change', () => { vals[it.id] = s.value; send(it.id, 'change', s.value); });
+        ctl.set(it.id, { type: 'select', el: s });
+        return h('label', {}, it.label || it.id, s);
+      }
+      case 'table': return h('div', { style: 'max-height:300px;overflow:auto' }, h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
+        it.columns.length ? h('thead', {}, h('tr', {}, ...it.columns.map((c) => h('th', { style: 'text-align:left;border-bottom:1px solid var(--line);padding:2px 6px 2px 0' }, c)))) : null,
+        h('tbody', {}, ...it.rows.map((r) => h('tr', {}, ...r.map((c) => h('td', { style: 'border-bottom:1px solid var(--line);padding:2px 6px 2px 0' }, c)))))));
+      default: return null;
+    }
+  });
+  return h('div', { style: 'border:1px solid var(--line);border-radius:4px;padding:6px;margin:6px 0' },
+    h('div', { style: 'display:flex;justify-content:space-between;gap:6px' }, h('b', {}, spec.title), h('span', { class: 'muted', title: e.id }, e.manifest.name)), ...kids);
+}
+
+// ---------------------------------------------------------------- kayıtlar
+registerCommand(['PLUGINS', 'EKLENTILER', 'EKLENTIYONET'], 'pluginmgr');
+registerCommand(['PLUGINLOAD', 'EKLENTIYUKLE'], 'pluginload');
+registerCommand(['SECURELOAD', 'GUVENLIYUKLE'], 'secureload');
+registerCommand(['TRUSTEDPATHS', 'GUVENILIRYOLLAR'], 'trustedpaths');
+registerCommand(['TRUSTEDKEYS', 'GUVENILIRANAHTARLAR'], 'trustedkeys');
+registerCommand(['LISPTRUST', 'LISPGUVEN'], 'lisptrust');
+registerAction('pluginmgr', () => { managerDialog().catch((err) => toast(err.message, true)); });
+registerAction('pluginload', () => { pickPackage().then((p) => p && installPackage(p.name, p.data)).catch((err) => toast(err.message, true)); });
+registerAction('trustedpaths', () => { securityDialog().catch((err) => toast(err.message, true)); });
+registerAction('trustedkeys', () => { keysDialog().catch((err) => toast(err.message, true)); });
+registerAction('lisptrust', () => { lispTrustDialog().catch((err) => toast(err.message, true)); });
+// SECURELOAD: komut satırı istemi (AutoCAD gibi); düşürmek onay ister
+registerTool('secureload', (ed) => {
+  const t = {
+    prompt: `SECURELOAD için yeni değer girin [0/1/2] <${SEC.secureload}>:`,
+    onValue(s) {
+      const v = s.trim();
+      if (!v) { ed.finishTool(`SECURELOAD = ${SEC.secureload} (değişmedi)`); return true; }
+      let n;
+      try { n = P.normSecureload(v); } catch (err) { ed.app?.message?.(err.message, true); return true; }
+      ed.finishTool();
+      applySecureload(n).catch((err) => msg(err.message, true));
+      return true;
+    },
+    finish() { ed.finishTool(`SECURELOAD = ${SEC.secureload} (değişmedi)`); },
+  };
+  ed.setPrompt(t.prompt);
+  return t;
+});
+registerMenuItem({ label: 'Eklenti yöneticisi…', kbd: 'PLUGINS', run: () => managerDialog() });
+registerTab({ key: 'plugins', label: 'Eklentiler', render: (el) => { tabEl = el; paintTab(el); } });
+registerLispAutoloadGuard(lispGuard);
+
+registerInit(() => {
+  if (!HAS_DOM) return;
+  // çizim değişiklikleri → abone eklentilere (yalnız read-drawing izni olanlara iletilir)
+  if (!changeSub) changeSub = getApi().onChange((ev) => { for (const e of RT.values()) e.ch?.emit('change', ev); });
+  // açılış: kurulu eklentileri tara; onay gerekenler diyalog sırasıyla sorulur
+  setTimeout(() => { refresh().catch((err) => console.warn('Eklentiler yüklenemedi', err)); }, 1200);
+});
+
+// Yalnız birim testleri için (DOM'suz): kaynak keşfini taklit et, çalışma zamanı tablosunu ve güvenlik ayarını oku / ayarla
+export const __test = Object.freeze({
+  RT, refresh,
+  setDiscover(fn) { discoverOverride = typeof fn === 'function' ? fn : null; },
+  setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; },
+});

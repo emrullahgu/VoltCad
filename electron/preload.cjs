@@ -18,4 +18,12 @@ contextBridge.exposeInMainWorld('desktop', {
   checkFile: () => ipcRenderer.invoke('check-file'),
   reloadFile: (p) => ipcRenderer.invoke('reload-file', p),
   onExternalChange: (cb) => ipcRenderer.on('file-event', (_e, ev) => cb(ev)),
+  // eklentiler: klasör userData/plugins; kurulum / kaldırma ana süreçte onayla (bkz. electron/plugins.cjs)
+  plugins: {
+    list: () => ipcRenderer.invoke('plugins-list'),
+    install: (req) => ipcRenderer.invoke('plugins-install', req),
+    remove: (dir, label) => ipcRenderer.invoke('plugins-remove', dir, label),
+    verify: (req) => ipcRenderer.invoke('plugins-verify', req),
+    reveal: () => ipcRenderer.invoke('plugins-reveal'),
+  },
 });
