@@ -314,3 +314,15 @@ export async function lispAutoloadAllowed(name, code) {
   return true;
 }
 registry.lispAutoloadAllowed = lispAutoloadAllowed; // main.js EXT.lispAutoloadAllowed(...) olarak çağırır
+// ---- d2y/loadflow ----
+// Yük akışı (src/net/loadflow.js, src/ext/loadflow.js YUKAKISI; docs/features/loadflow.md)
+//   registerLoadFlowProvider((opts) => sonuç | null)
+//       Yük akışı sonucunu sonraki birimlere (boyutlandırma, ağ şeması etiketleri) açar; çıkış fonksiyonu döndürür.
+//       opts: {mode?: işletme modu kimliği, settings?: ayar yaması}. Sonuç: runLoadFlow çıktısı ({S, R, mode, settings, issues…}).
+//   loadFlowResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.loadFlowProviders = registry.loadFlowProviders || [];
+export function registerLoadFlowProvider(fn) { registry.loadFlowProviders.push(fn); return () => { const i = registry.loadFlowProviders.indexOf(fn); if (i >= 0) registry.loadFlowProviders.splice(i, 1); }; }
+export function loadFlowResult(opts = {}) {
+  for (const fn of registry.loadFlowProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Yük akışı sağlayıcısı', err); } }
+  return null;
+}
