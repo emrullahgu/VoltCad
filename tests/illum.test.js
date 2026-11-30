@@ -231,9 +231,9 @@ test('IES TILT=INCLUDE: çarpan tablosu okunur, armatür eğimine göre uygulan�
   near(prepareInstance({ x: 0, y: 0, z: 2, roll: 90 * D }, { id: 'A', ph }).k, 0.5, 1e-12);
 });
 
-test('IES TILT geometri 2 (yatay lamba C0 ekseninde): yanal eğimde yatay kalır, eğimde kalkar; TILT=<dosya>', () => {
+test('IES TILT geometri 2 / 3: çarpan armatür eğim açısıyla okunur (eğim ya da yanal eğim); TILT=<dosya>', () => {
   const tilt = { geometry: 2, angles: [0, 30, 90], mult: [1, 0.7, 0.4] };
-  near(tiltFactor(tilt, poseMatrix(0, 0, 40 * D)), 1, 1e-12);
+  near(tiltFactor(tilt, poseMatrix(0, 0, 40 * D)), 0.65, 1e-12);
   near(tiltFactor(tilt, poseMatrix(0.5, 30 * D, 0)), 0.7, 1e-12);
   near(tiltFactor({ ...tilt, geometry: 3 }, poseMatrix(0, 0, 30 * D)), 0.7, 1e-12);
   const base = iesText({ tilt: 'lamba.tlt', v: [0, 90], hz: [0], cd: [[1000, 0]] });

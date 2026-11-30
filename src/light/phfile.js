@@ -228,13 +228,34 @@ export function unpackText(rec) {
 }
 
 /**
+ * Proje verisinde saklama sınırları (karakter). Proje verisi .vcad'e ve tarayıcı yerel deposuna (pano projesiyle
+ * birlikte, kota ≈ 5 MB) yazılır; sınırsız fotometri metni yerel kaydı sessizce durdurabilir.
+ *   MAX_FILE_CHARS: tek dosyanın ham metni (gerçek EULUMDAT / IES dosyaları genellikle < 200 kB)
+ *   MAX_LIB_CHARS:  kütüphanede saklanan (sıkıştırılmış) verinin toplamı
+ */
+export const MAX_FILE_CHARS = 1000000;
+export const MAX_LIB_CHARS = 1500000;
+/** Kütüphanede saklanan dosya verisinin toplam boyu (karakter) */
+export function libStoredChars(lib) {
+  let n = 0;
+  for (const r of Object.values(lib?.files || {})) n += String(r?.data ?? r?.text ?? '').length;
+  return n;
+}
+
+/**
  * Fotometri kütüphanesi: {files: {hash: kayıt}} içinde dosya ekler (aynı içerik bir kez saklanır).
+ * Sınır aşılırsa Error (kütüphane değişmez): tek dosya > MAX_FILE_CHARS ya da toplam saklanan > MAX_LIB_CHARS.
  * @returns {string} hash
  */
 export function addFile(lib, name, text) {
   lib.files = lib.files || {};
-  const rec = packText(name, text);
-  if (!lib.files[rec.hash]) lib.files[rec.hash] = rec;
+  const t = String(text);
+  if (t.length > MAX_FILE_CHARS) throw new Error(`Fotometri dosyası çok büyük (${Math.round(t.length / 1000)} kB > ${MAX_FILE_CHARS / 1000} kB) — projeye eklenmedi`);
+  const rec = packText(name, t);
+  if (lib.files[rec.hash]) return rec.hash;
+  const total = libStoredChars(lib) + String(rec.data).length;
+  if (total > MAX_LIB_CHARS) throw new Error(`Projedeki fotometri verisi sınırı aşılıyor (${Math.round(total / 1000)} kB > ${MAX_LIB_CHARS / 1000} kB) — kullanılmayan tipleri silin`);
+  lib.files[rec.hash] = rec;
   return rec.hash;
 }
 /** Hiçbir tipin kullanmadığı dosyaları siler; silinen sayısı */

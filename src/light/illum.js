@@ -120,20 +120,18 @@ export function lampSetFlux(ph, sel = 0) {
 }
 
 /**
- * IES LM-63 TILT çarpanı. Lamba ekseni armatür yerel çerçevesinde (kabul — bkz. illum.md):
- *   geometri 1: düşey (0, 0, 1) — eğim açısı = lamba ekseninin düşeyle açısı
- *   geometri 2: yatay, C0–C180 doğrultusunda (1, 0, 0); geometri 3: yatay, C90–C270 doğrultusunda (0, 1, 0)
- *   — 2 ve 3'te eğim açısı = lamba ekseninin yatayla açısı.
+ * IES LM-63 TILT çarpanı. Tablo açıları ARMATÜRÜN eğim açısıdır: ışık ekseninin (yerel −Z, nadir) düşeyle (aşağı yön)
+ * yaptığı açı, eğim ve yanal eğimin bileşkesi. Lamba–armatür geometrisi (1: düşey lamba armatürle eğilir; 2: yatay lamba
+ * armatür eğildiğinde yatay kalır; 3: yatay lamba armatürle eğilir) yalnızca tablonun hangi lamba duruşu için ölçüldüğünü
+ * anlatır; çarpan her üç geometride de armatür eğim açısıyla okunur (LM-63 TILT bölümü — bkz. illum.md).
  * Çarpan tablo açıları arasında doğrusal enterpolasyonla bulunur; tablo dışında uçtaki değer kullanılır.
  * @param {{geometry:number, angles:number[], mult:number[]}|null} tilt  @param {number[]} R duruş matrisi (9)
  */
 export function tiltFactor(tilt, R) {
   if (!tilt?.angles?.length || !tilt.mult?.length) return 1;
-  const ax = tilt.geometry === 2 ? [1, 0, 0] : tilt.geometry === 3 ? [0, 1, 0] : [0, 0, 1];
-  const wz = R[6] * ax[0] + R[7] * ax[1] + R[8] * ax[2]; // dünya z bileşeni (birim vektör)
-  const c = Math.min(1, Math.abs(wz));
-  const ang = tilt.geometry === 2 || tilt.geometry === 3 ? Math.asin(c) * R2D : Math.acos(c) * R2D;
-  return tiltMultiplierAt(tilt, ang);
+  // yerel +Z ekseninin dünya z bileşeni = cos(armatür eğim açısı)
+  const c = Math.max(-1, Math.min(1, R[8]));
+  return tiltMultiplierAt(tilt, Math.acos(c) * R2D);
 }
 /** TILT tablosunda açı için çarpan (doğrusal enterpolasyon, uçlarda sabit) */
 export function tiltMultiplierAt(tilt, ang) {
@@ -269,16 +267,17 @@ function measureFactor(m, wx, wy, wz) {
 /**
  * Tek armatürün p noktasındaki katkısı. Alan kaynakta d < 5·max(emitL, emitW) ise kaynak n×m alt kaynağa bölünür
  * (her biri I/(n·m), kendi doğrultusundan); aksi hâlde nokta kaynak.
- * @returns {{E:number, I:number, C:number, gamma:number, d:number}} I: merkez doğrultusundaki şiddet (k dahil)
+ * @returns {{E:number, I:number, C:number, gamma:number, d:number, sub:number}} I: merkez doğrultusundaki şiddet (k dahil);
+ *   sub: alt kaynak sayısı (1: nokta kaynak bağıntısı, > 1: alan kaynak alt bölümlemesi)
  */
 export function contribution(prep, px, py, pz, m, visible = null) {
   const vx = px - prep.x, vy = py - prep.y, vz = pz - prep.z;
   const d2 = vx * vx + vy * vy + vz * vz;
   const d = Math.sqrt(d2);
-  if (!(d > 1e-9)) return { E: 0, I: 0, C: 0, gamma: 0, d };
+  if (!(d > 1e-9)) return { E: 0, I: 0, C: 0, gamma: 0, d, sub: 1 };
   const { C, gamma } = localAngles(prep, vx, vy, vz);
   const I = intensityC(prep.ph, C, gamma) * prep.k;
-  if (visible && !visible(prep, px, py, pz)) return { E: 0, I, C, gamma, d };
+  if (visible && !visible(prep, px, py, pz)) return { E: 0, I, C, gamma, d, sub: 1 };
   if (prep.emitMax > 0 && d < 5 * prep.emitMax) {
     const nL = prep.emitL > 0 ? Math.min(12, Math.max(1, Math.ceil((5 * prep.emitL) / d))) : 1;
     const nW = prep.emitW > 0 ? Math.min(12, Math.max(1, Math.ceil((5 * prep.emitW) / d))) : 1;
@@ -295,10 +294,10 @@ export function contribution(prep, px, py, pz, m, visible = null) {
         const Ii = intensityC(prep.ph, a.C, a.gamma) * prep.k;
         E += (Ii * measureFactor(m, -ux / e, -uy / e, -uz / e)) / e2;
       }
-      return { E: E / (nL * nW), I, C, gamma, d };
+      return { E: E / (nL * nW), I, C, gamma, d, sub: nL * nW };
     }
   }
-  return { E: (I * measureFactor(m, -vx / d, -vy / d, -vz / d)) / d2, I, C, gamma, d };
+  return { E: (I * measureFactor(m, -vx / d, -vy / d, -vz / d)) / d2, I, C, gamma, d, sub: 1 };
 }
 
 /**
@@ -414,7 +413,8 @@ export function sanitizeOverride(o) {
  * INSERT özniteliği → blok adı eşlemesi (blockMap) → [z için] INSERT yükseltisi (useElev) → tipin varsayılanı → genel varsayılan.
  * @param {object[]} lums {x, y, a0, s, name, e?, path?, z?}
  * @param {{types: LuminaireType[], blockMap?: object, defaultType?: string, Hm: number, toM: number, useElev?: boolean}} ctx
- * @returns {{instances: LuminaireInstance[], issues: string[], byType: Map<string, number>}}
+ * @returns {{instances: LuminaireInstance[], issues: string[], byType: Map<string, number>, stale: number}}
+ *   stale: atanmış tipi (e._illum.t) tanımsız olup yedek tiple hesaplanan armatür sayısı (issues'ta da bildirilir)
  */
 export function resolveInstances(lums, ctx) {
   const types = ctx.types || [];
@@ -434,12 +434,16 @@ export function resolveInstances(lums, ctx) {
     const leaf = chain[chain.length - 1] || L.e || null;
     const bm = ctx.blockMap?.[L.name] || null;
     // tip
-    let type = null, tSrc = '';
-    if (ov?.t) { type = findType(ov.t); tSrc = 'armatür'; if (!type) issues.push(`Armatür tipi "${ov.t}" tanımlı değil (${L.name})`); }
+    let type = null, tSrc = '', stale = null;
+    if (ov?.t) { type = findType(ov.t); tSrc = 'armatür'; if (!type) stale = ov.t; }
     if (!type) { const a = attrOf(leaf, ATTR_TAGS.type); if (a) { type = findType(a); tSrc = 'öznitelik'; } }
     if (!type && bm?.type) { type = findType(bm.type); tSrc = 'blok'; }
     if (!type && defT) { type = defT; tSrc = 'varsayılan'; }
-    if (!type) { issues.push(`"${L.name}" armatürünün tipi çözülemedi`); continue; }
+    // armatüre atanmış (ARMATURTIPI) ama artık tanımlı olmayan tip: yedeğe düşülse de her zaman bildirilir
+    if (stale != null) {
+      issues.push(`Armatür tipi "${stale}" tanımlı değil (${L.name})${type ? ` — ${tSrc} tipi "${type.id}" ile hesaplandı` : ''}`);
+    }
+    if (!type) { if (stale == null) issues.push(`"${L.name}" armatürünün tipi çözülemedi`); continue; }
     // yükseklik
     let z = NaN, zSrc = '';
     if (Number.isFinite(ov?.z)) { z = ov.z; zSrc = 'armatür'; }
@@ -455,9 +459,9 @@ export function resolveInstances(lums, ctx) {
     out.push({
       x: L.x * ctx.toM, y: L.y * ctx.toM, z, rotZ: L.a0 + (L.s < 0 ? -1 : 1) * rot * D2R, s: L.s < 0 ? -1 : 1,
       tilt: Number.isFinite(tiltDeg) ? tiltDeg * D2R : 0, roll: Number.isFinite(rollDeg) ? rollDeg * D2R : 0,
-      fluxScale: Number.isFinite(ov?.k) ? ov.k : 1, typeId: type.id, type, name: L.name, src: { type: tSrc, z: zSrc }, dx: L.x, dy: L.y,
+      fluxScale: Number.isFinite(ov?.k) ? ov.k : 1, typeId: type.id, type, name: L.name, src: { type: tSrc, z: zSrc, ...(stale != null ? { staleType: stale } : {}) }, dx: L.x, dy: L.y,
     });
     byType.set(type.id, (byType.get(type.id) || 0) + 1);
   }
-  return { instances: out, issues, byType };
+  return { instances: out, issues, byType, stale: out.filter((i) => i.src.staleType != null).length };
 }

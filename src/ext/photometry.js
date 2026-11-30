@@ -112,6 +112,17 @@ function typeInfo(T) {
   return h('div', { class: 'result', style: 'margin:4px 0' }, ...rows);
 }
 
+/** ARMATURTIPI ile armatürlere atanmış tip kodunu (e._illum.t) yeni koda taşır (model çizimi; tek geri alma adımı) */
+function renameTypeRefs(oldId, newId) {
+  const H = getHost(), doc = H.modelDoc || H.doc;
+  if (!doc?.items) return 0;
+  const U = (x) => String(x ?? '').trim().toLocaleUpperCase('tr-TR');
+  const ids = [];
+  for (const [id, it] of doc.items) if (it?.e?.type === 'INSERT' && it.e._illum?.t != null && U(it.e._illum.t) === U(oldId)) ids.push(id);
+  if (ids.length) doc.modifyIds(`Armatür tipi kodu ${oldId} → ${newId} (${ids.length})`, ids, (e) => { e._illum = { ...e._illum, t: newId }; });
+  return ids.length;
+}
+
 /** Tip tablosu (düzenlenebilir): kod, Φ, lamba seti, varsayılan yükseklik, C0 ofseti, ışık yayan alan, sil */
 function typesEditor(onChange) {
   const H = getHost(), { h } = H;
@@ -131,6 +142,7 @@ function typesEditor(onChange) {
           for (const m of Object.values(S.blockMap)) if (m?.type === old) m.type = v;
           if (S.params.defType === old) S.params.defType = v;
           if (S.calc.type === old) S.calc.type = v;
+          renameTypeRefs(old, v);
         } else if (v !== '') { v = +v.replace(',', '.'); if (!Number.isFinite(v)) { e.target.value = String(rec[k] ?? ''); return; } }
         rec[k] = v; save(); render(); onChange?.();
       } });
@@ -351,7 +363,9 @@ function openDialog() {
           h('div', {}, 'Emin = ', h('b', {}, `${fmt(r.Emin, 1)} lx`), '   Eort = ', h('b', {}, `${fmt(r.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(r.Emax, 1)} lx`)),
           h('div', {}, 'U0 = Emin / Eort = ', h('b', {}, fmt(r.U0, 3)), '   g2 = Emin / Emax = ', h('b', {}, fmt(r.g2, 3))),
           last.below ? h('div', { class: 'bad' }, `⚠ ${last.below} armatür çalışma düzleminde ya da altında`) : null,
-          last.skipped ? h('div', { class: 'bad' }, `⚠ ${last.skipped} armatür hesaba katılmadı: ${last.R.issues.slice(0, 3).join('; ')}`) : null,
+          last.skipped ? h('div', { class: 'bad' }, `⚠ ${last.skipped} armatür hesaba katılmadı: ${last.R.issues.slice(0, 3).join('; ')}`)
+            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : null,
+          last.skipped && last.R.stale ? h('div', { class: 'bad' }, `⚠ ${last.R.stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı`) : null,
           h('div', { class: 'muted' }, 'E = MF · Σ k·I(C,γ)·f(ölçü) / d²  — 3B nokta kaynak, yalnız doğrudan bileşen'));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
@@ -533,7 +547,8 @@ function renderCalc() {
         h('div', {}, `d = ${fmt(cb.d, 3)} m (yatay ${fmt(Math.hypot(dx, dy), 3)} m)`),
         h('div', {}, `γ = ${fmt(cb.gamma, 2)}°   C = ${fmt(cb.C, 2)}° (armatür yerel çerçevesinde)`),
         h('div', {}, `I(C, γ) = ${fmt(cb.I / MF, 1)} cd (${src})`),
-        flat ? h('div', {}, `Eh = I · cos³γ / h² · MF = ${fmt(cb.I / MF, 1)} · ${fmt(cg ** 3, 4)} / ${fmt(hh, 3)}² · ${fmt(MF, 2)} = `, h('b', {}, `${fmt(cb.E, 2)} lx`))
+        flat && cb.sub > 1 ? h('div', {}, `Eh = (1/n) · Σ I_i · cos³γ_i / h² · MF = `, h('b', {}, `${fmt(cb.E, 2)} lx`), ` (ışık yayan alan ${cb.sub} alt kaynağa bölündü: d < 5 × alan boyutu)`)
+          : flat ? h('div', {}, `Eh = I · cos³γ / h² · MF = ${fmt(cb.I / MF, 1)} · ${fmt(cg ** 3, 4)} / ${fmt(hh, 3)}² · ${fmt(MF, 2)} = `, h('b', {}, `${fmt(cb.E, 2)} lx`))
           : h('div', {}, 'Eh = k · I · cos ε / d² = ', h('b', {}, `${fmt(cb.E, 2)} lx`), ' (eğimli armatür)'),
         h('div', {}, ms.map(([k, v]) => `${k} = ${fmt(v, 2)} lx`).join('   ')));
     } catch (err) { res.replaceChildren(h('div', { class: 'bad' }, err.message)); }

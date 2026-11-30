@@ -15,6 +15,7 @@ Kod:
   - **Seçimdeki armatürler (blok adına göre):** her blok adı için tip ve montaj Z [m] verilir. Bu eşleme projede saklanır (`blockMap`).
   - **Genel:** genel montaj yüksekliği, "ekleme Z yükseltisini montaj yüksekliği say", çalışma düzlemi, MF, ızgara aralığı, ölçü türü (Eh / Ev / Ez / Esz / Ehs) ve Ev/Esz yüz yönü (UCS X ekseninden, derece).
   - Sonuçta Emin, Eort, Emax, U0 ve **g2 = Emin/Emax** gösterilir. Tip başına armatür sayısı ve montaj Z aralığı da yazılır. Çalışma düzleminde ya da altında kalan, çözülemeyen armatürler için uyarı verilir. "Çizime yaz" adımı eskisi gibidir: `E-AYD-HESAP` katmanına yazar ve tek geri alma adımıdır.
+- Tip tablosunda bir tipin kodu değiştirilirse, ARMATURTIPI ile o koda atanmış armatürlerin değeri de yeni koda taşınır (tek geri alma adımı). Silinen ya da artık tanımlı olmayan bir koda atanmış armatür yedek tiple (öznitelik → blok → varsayılan) hesaplanır, ancak sonuçta her zaman ⚠ uyarısı gösterilir; sessizce başka tiple hesaplanmaz.
 - `ARMATURTIPI` / `ARMATÜRTİPİ` / `ARMTIP` / `LUMTYPE` (Araçlar ▾): seçili armatürlere (sembol, blok ya da dizi eklemesi) şu değerleri atar: tip, montaj yüksekliği Z, eğim, yanal eğim, C0 ek dönüşü ve akı çarpanı (karartma). Tekli seçimde boş alan değeri kaldırır; çoklu seçimde boş alan o değeri değiştirmez. İşlem geri alınabilir. Değer INSERT'in `_illum` alanında tutulur: `.vcad`'de nesneyle birlikte, DXF 2004'te ise VOLTCAD XDATA'sında (`_illum`, JSON) saklanır. Dizi ya da kap bloğa verilen değer içindeki tüm armatürlere uygulanır; yaprak armatürün kendi değeri önce gelir.
 - Hesap sekmesi → "Noktasal aydınlık düzeyi (fotometri, 3B)": tip seçimi, h, dx, dy, eğim, yanal eğim, yüz yönü ve MF girilir. Tek armatür için tek noktada Eh, Ev, Ez, Esz ve Ehs gösterilir. Eğimsiz armatürde eski açıklama satırı (I·cos³γ/h²) korunur.
 
@@ -37,7 +38,7 @@ Proje verisi extData('photometry') = { types:[{id, hash, phi, lampSet, Hm, c0, e
                                         blockMap:{blok: {type, z}}, params, calc, runs }
 ```
 
-- **Saklama:** her dosya içerik özetiyle (`hashText`) bir kez saklanır. 4 096 karakteri aşan metin deflate ile sıkıştırılır (`three/examples/jsm/libs/fflate.module.js`) ve base64 olarak tutulur. Kullanılmayan dosyalar tip silinince temizlenir. Eski projelerdeki tek dosya kaydı (`lum`) ilk açılışta "A" tipine taşınır; kullanıcı Φ'si korunur. Özet kriptografik değildir, yalnız yinelenen dosyayı ayırt eder.
+- **Saklama:** her dosya içerik özetiyle (`hashText`) bir kez saklanır. 4 096 karakteri aşan metin deflate ile sıkıştırılır (`three/examples/jsm/libs/fflate.module.js`) ve base64 olarak tutulur. Kullanılmayan dosyalar tip silinince temizlenir. **Sınırlar:** tek dosyanın ham metni en çok 1 000 000 karakter (`MAX_FILE_CHARS`), kütüphanede saklanan (sıkıştırılmış) verinin toplamı en çok 1 500 000 karakter (`MAX_LIB_CHARS`) olabilir; aşılırsa dosya eklenmez ve ileti verilir. Proje verisi tarayıcı yerel deposuna da yazıldığından sınırsız veri yerel kaydı sessizce durdurabilirdi. Eski projelerdeki tek dosya kaydı (`lum`) ilk açılışta "A" tipine taşınır; kullanıcı Φ'si korunur. Özet kriptografik değildir, yalnız yinelenen dosyayı ayırt eder.
 - Raporda bölüm başlığı ve sütunlar değişmedi. Çok tipli hesapta "Armatür" sütununda tip dökümü yer alır. Yükseklikler farklıysa h aralık olarak yazılır, Φ sütununda "çeşitli" görünür.
 
 ## Bağıntılar
@@ -57,7 +58,7 @@ Nokta kaynak, ters kare ve Lambert kosinüs kanunları ile (v = p − L, d = |v|
 - **Esz** (yarı silindirik, yüz yönü f): yarım silindirin eğri yüzeyinde ∫cos(φ − α)⁺ dφ = 1 + cos α, alan πrl olduğundan **Esz = I · sin ε · (1 + cos α) / (π d²)**. α, gelişin yatay izdüşümü ile f arasındaki açıdır; düz arka yüz dahil değildir.
 - **Ehs** (yarı küresel, yatay düzlem üzerindeki kubbe): izdüşüm alanı πr²(1 + cos ε)/2, kubbe yüzeyi 2πr² olduğundan **Ehs = I · (1 + cos ε) / (4 d²)**.
 - **E_göz**: bakış yönü v̂ için E = I · cos θ / d², θ = ∠(v̂, ŵ). İsteğe bağlı görüş yarı açısının dışında 0'dır.
-- **Alan kaynak:** d < 5 · max(emitL, emitW) ise kaynak n × m alt kaynağa bölünür; n = ⌈5·emitL/d⌉ ≤ 12. Her alt kaynak I/(n·m) şiddetle kendi doğrultusundan hesaplanır. Lambert kare kaynak altında analitik çözüme %2 içinde yaklaşır (test).
+- **Alan kaynak:** d < 5 · max(emitL, emitW) ise kaynak n × m alt kaynağa bölünür; n = ⌈5·emitL/d⌉ ≤ 12. Her alt kaynak I/(n·m) şiddetle kendi doğrultusundan hesaplanır. Lambert kare kaynak altında analitik çözüme %2 içinde yaklaşır (test). `contribution` alt kaynak sayısını `sub` olarak döndürür; Hesap sekmesindeki tek nokta açıklaması `sub > 1` iken I · cos³γ / h² çarpanlarını değil alt kaynak ortalamasını gösterir.
 - İsteğe bağlı görünürlük işlevi `visible(prep, x, y, z)` engel/gölge modülleri (L5, L9) için kancadır; L1'de kullanılmaz.
 
 Ölçü türleri EN 12464-1:2021 §5 (hesap ızgarası ve ölçüler) ile EN 13201-3'te (yarı silindirik) tanımlanan büyüklüklere karşılık gelir. Madde numaraları kullanıcının lisanslı nüshasıyla doğrulanmalıdır; standart metni ve tabloları kopyalanmamıştır. U0 = Emin/Eort ve g2 = Emin/Emax tanımları değişmedi.
@@ -80,9 +81,8 @@ B çerçevesi şöyledir: ana eksen x_B (H = V = 0), kutup ekseni yanal yatay y_
 ### IES TILT
 
 - `TILT=INCLUDE` desteklenir: geometri, N, N açı ve N çarpan okunur. `TILT=<dosya>` için o dosyanın metni `tiltText` olarak verilebilir; verilmezse çarpan 1 alınır ve uyarı verilir. Arayüz şimdilik dış TILT dosyası istemez.
-- **Lamba ekseni (kabul, doğrulanmalı):** geometri 1'de düşeydir; geometri 2'de yataydır ve C0–C180 doğrultusundadır; geometri 3'te yataydır ve C90–C270 doğrultusundadır.
-- Eğim açısı, armatür duruşundan sonra lamba ekseninin düşeyle (geometri 1) ya da yatayla (2 ve 3) yaptığı açıdır.
-- Bu yaklaşımla geometri 2'de yanal eğim (C0 ekseni çevresinde dönüş) lambayı yatay bırakır, eğim ise kaldırır.
+- **Tablo açısı armatürün eğim açısıdır:** ışık ekseninin (nadir, yerel −Z) aşağı düşeyle yaptığı açı; eğim ve yanal eğimin bileşkesidir (cos açı = R₃₃, duruş matrisinin z–z öğesi). Bu, her üç geometride aynıdır.
+- Lamba–armatür geometrisi (IES LM-63, TILT bölümü) yalnızca tablonun hangi lamba duruşu için ölçüldüğünü anlatır: 1 = armatür aşağı bakarken düşey (başı yukarı / aşağı) lamba, armatürle birlikte eğilir; 2 = yatay lamba, armatür eğildiğinde yatay kalır; 3 = yatay lamba, armatürle birlikte eğilir. Çarpanın kendisi her durumda armatür eğim açısıyla okunur. (Önceki sürüm 2 ve 3'te lamba ekseninin yatayla açısını kullanıyordu; geometri 3'lü bir projektör 45° eğikken çarpan yanlışlıkla M(0) oluyordu.)
 - Çarpan tablo açıları arasında doğrusal enterpolasyonla bulunur; tablo dışında uçtaki değer kullanılır. Armatür başına bir kez hesaplanır.
 
 ### Lamba setleri (EULUMDAT satır 26a–26f)
