@@ -644,6 +644,11 @@ export function buildSketch(ents, cons, fixedPt = null, opts = {}) {
 
 /** Son çözümün özeti (PlaneGCS kullanıldıysa) — teşhis için */
 export let lastSolveInfo = null;
+/** PlaneGCS'e verilecek bileşenin en çok parametre sayısı (üstü seyrek yedek çözücüyle çözülür / teşhis edilir) */
+let gcsMaxParams = 200;
+/** gcsMaxParams okur / ayarlar (testler; Infinity: sınırsız) */
+export function gcsParamLimit(n) { if (n !== undefined) gcsMaxParams = n > 0 ? n : Infinity; return gcsMaxParams; }
+const paramCount = (ents, ids) => { let n = 0; for (const id of ids) { const e = ents.get(id); if (e) n += entParams(e).length; } return n; };
 const snapshot = (ents, ids) => new Map([...ids].filter((id) => ents.has(id)).map((id) => [id, structuredClone(ents.get(id))]));
 const restore = (ents, snap) => { for (const [id, e] of snap) { const cur = ents.get(id); for (const k of Object.keys(cur)) delete cur[k]; Object.assign(cur, e); } };
 
@@ -668,7 +673,10 @@ export function solve(ents, cons, locked = new Set(), maxIter = 200) {
     //      ilk ucu etrafında döner/uzar; (1) yalnız değişen nesneler sabit; (2) değişen nesnelerin yalnız dayanak noktası sabit — tek
     //      nesne kısıtında ilk uç yerinde kalır; (3) serbest: PlaneGCS en az hareketli (DogLeg) çözümü.
     const anchor = (id, k) => k === anchorKey(ents.get(id));
-    const modes = lk.size ? ['tümü+dayanak', 'tümü', 'dayanak', 'serbest'] : ['dayanak', 'serbest'];
+    // büyük bileşen PlaneGCS'e verilmez: yoğun DogLeg süresi kabaca kübik büyür (84 çizgilik ızgarada deneme başına ~0,6 s,
+    // ~140 çizgide WASM belleği tükenir); seyrek yedek çözücü aynı sonucu çok daha hızlı bulur
+    const big = paramCount(ents, comp.ids) > gcsMaxParams;
+    const modes = big ? [] : lk.size ? ['tümü+dayanak', 'tümü', 'dayanak', 'serbest'] : ['dayanak', 'serbest'];
     let res = null, used = null, bestErr = r0, bestSnap = null;
     for (const mode of modes) {
       // (0)'da diğer daire/yayların merkezi değil yarıçapı korunur: teğet/eşmerkezli kısıtta daire boyu değişmeden yer değiştirir
@@ -682,6 +690,7 @@ export function solve(ents, cons, locked = new Set(), maxIter = 200) {
       let r = solveSketch(sk.prims);
       if (mode === 'serbest' && !r?.ok) r = solveSketch(sk.prims, { algorithm: 1 }); // DogLeg yakınsamazsa Levenberg–Marquardt
       res = r;
+      if (r?.oom) break; // WASM belleği yetmiyor: diğer denemeler de aynı boyutta — doğrudan yedek çözücü
       if (!r?.ok || !r.values || (mode !== 'serbest' && r.conflicting.length)) continue;
       const snap = snapshot(ents, comp.ids);
       sk.writeBack(r.values);
@@ -752,6 +761,128 @@ function linSolve(A, b) {
   return x;
 }
 
+/** Küçük ikili yığın (en küçük önce) — SparseRank'ın pivot sırası için */
+class MinHeap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(x) { const a = this.a; a.push(x); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p] <= x) break; a[i] = a[p]; i = p; } a[i] = x; }
+  pop() {
+    const a = this.a, top = a[0], x = a.pop();
+    if (a.length) { let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i, v = x; if (l < a.length && a[l] < v) { m = l; v = a[l]; } if (r < a.length && a[r] < v) m = r; if (m === i) break; a[i] = a[m]; i = m; } a[i] = x; }
+    return top;
+  }
+}
+
+/**
+ * Artımlı seyrek rank izleyici: satırlar (Jacobian satırları) sırayla eklenir; her satır önceki pivot satırlarıyla oluşturma
+ * sırasında indirgenir (seyrek Gauss eleme; satır içinde en büyük öğe pivot). Pivot satırı k, kendinden önceki pivot sütunlarında
+ * sıfırdır; bu yüzden indirgeme tek geçişte (artan pivot sırasıyla, yığınla) biter. Bağlı kısıt ağlarında (zincir, ızgara)
+ * doldurma sınırlı kaldığından yoğun Gram–Schmidt'in O(m²n) maliyeti yerine pratikte ~O(m·doldurma) çalışır.
+ * Bağımsızlık ölçütü: en büyük öğesi 1'e ölçeklenmiş satırın indirgenmiş hâlinin en büyük öğesi > tol.
+ */
+export class SparseRank {
+  constructor(tol = 1e-7) { this.tol = tol; this.rows = []; this.pivCol = []; this.colPiv = new Map(); }
+  get rank() { return this.rows.length; }
+  /**
+   * @param {Iterable<[number, number]>} entries  (sütun, değer) çiftleri
+   * @param {boolean} commit  bağımsızsa tabana eklensin mi
+   * @param {number} commitTol  yalnız rho bundan büyükse tabana eklenir (belirsiz bölge: bağımsız sayılır ama tabana katılmaz)
+   * @returns {{independent: boolean, rho: number, committed: boolean}}  rho: indirgenmiş satırın en büyük öğesi (ölçekli)
+   */
+  add(entries, commit = true, commitTol = this.tol) {
+    const v = new Map();
+    for (const [j, x] of entries) if (x) v.set(j, (v.get(j) || 0) + x);
+    let s = 0; for (const x of v.values()) s = Math.max(s, Math.abs(x));
+    if (!(s > 0)) return { independent: false, rho: 0, committed: false };
+    for (const [j, x] of v) v.set(j, x / s);
+    const heap = new MinHeap(), seen = new Set();
+    const mark = (j) => { const k = this.colPiv.get(j); if (k != null && !seen.has(k)) { seen.add(k); heap.push(k); } };
+    for (const j of v.keys()) mark(j);
+    while (heap.size) {
+      const k = heap.pop(), c = this.pivCol[k], f = v.get(c);
+      if (!f) continue;
+      for (const [j, x] of this.rows[k]) {
+        if (j === c) continue;
+        const y = (v.get(j) || 0) - f * x;
+        if (Math.abs(y) < 1e-15) v.delete(j); else { v.set(j, y); mark(j); }
+      }
+      v.delete(c);
+    }
+    let rho = 0, pc = -1;
+    for (const [j, x] of v) if (Math.abs(x) > rho) { rho = Math.abs(x); pc = j; }
+    if (!(rho > this.tol)) return { independent: false, rho, committed: false };
+    if (!commit || !(rho > commitTol)) return { independent: true, rho, committed: false };
+    {
+      const p = v.get(pc), row = [];
+      for (const [j, x] of v) row.push([j, j === pc ? 1 : x / p]);
+      this.colPiv.set(pc, this.rows.length); this.pivCol.push(pc); this.rows.push(row);
+    }
+    return { independent: true, rho, committed: true };
+  }
+}
+
+/** Nesnelerin çözücü parametreleri: [{id, get, set}] (sütun sırası) */
+function paramList(ents, ids) {
+  const out = [];
+  for (const id of ids) { const e = ents.get(id); if (e) for (const [get, set] of entParams(e)) out.push({ id, get, set }); }
+  return out;
+}
+
+/**
+ * Seyrek sayısal Jacobian (merkezi fark): her parametre için yalnız o nesneye başvuran kısıtların artıkları yeniden hesaplanır.
+ * @returns {{blocks: number[][], rows: Array<Array<[number, number]>>, offs: number[]}}  blocks: kısıt başına artıklar; rows: satır başına (sütun, türev)
+ */
+function sparseJacobian(ents, cons, params, hRel = 1e-6) {
+  const blocks = cons.map((c) => residuals(ents, c));
+  const offs = []; let o = 0; for (const b of blocks) { offs.push(o); o += b.length; }
+  const rows = Array.from({ length: o }, () => []);
+  const byEnt = new Map();
+  cons.forEach((c, i) => { for (const id of new Set(consIds(c))) { if (!byEnt.has(id)) byEnt.set(id, []); byEnt.get(id).push(i); } });
+  params.forEach(({ id, get, set }, j) => {
+    const v0 = get(), h = hRel * Math.max(1, Math.abs(v0)), cis = byEnt.get(id) || [];
+    set(v0 + h); const fp = cis.map((i) => residuals(ents, cons[i]));
+    set(v0 - h); const fm = cis.map((i) => residuals(ents, cons[i]));
+    set(v0);
+    cis.forEach((i, q) => { for (let r = 0; r < blocks[i].length; r++) { const d = ((fp[q][r] ?? 0) - (fm[q][r] ?? 0)) / (2 * h); if (d) rows[offs[i] + r].push([j, d]); } });
+  });
+  return { blocks, rows, offs };
+}
+
+/**
+ * (J·Jᵀ + λ·D) y = b — seyrek J ile ön koşullu eşlenik gradyan (D = 1 + diag(J·Jᵀ); Jacobi ön koşulu).
+ * Büyük bileşenlerde yoğun m×m çözümün yerine geçer.
+ */
+function cgSolveJJt(rows, n, b, lambda, maxIt = 0) {
+  const m = rows.length, g = new Float64Array(m), diag = new Float64Array(m);
+  for (let i = 0; i < m; i++) { let s = 0; for (const [, x] of rows[i]) s += x * x; g[i] = s; diag[i] = s + lambda * (1 + s); }
+  const t = new Float64Array(n);
+  const mul = (y, out) => { // out = J·(Jᵀ·y) + λ(1 + g)·y
+    t.fill(0);
+    for (let i = 0; i < m; i++) { const yi = y[i]; if (yi) for (const [j, x] of rows[i]) t[j] += x * yi; }
+    for (let i = 0; i < m; i++) { let s = 0; for (const [j, x] of rows[i]) s += x * t[j]; out[i] = s + lambda * (1 + g[i]) * y[i]; }
+  };
+  const x = new Float64Array(m), r = Float64Array.from(b), z = new Float64Array(m), p = new Float64Array(m), q = new Float64Array(m);
+  const bn = Math.sqrt(b.reduce((s, v) => s + v * v, 0));
+  if (!(bn > 0)) return Array.from(x);
+  for (let i = 0; i < m; i++) z[i] = r[i] / (diag[i] || 1);
+  p.set(z);
+  let rz = 0; for (let i = 0; i < m; i++) rz += r[i] * z[i];
+  for (let it = 0, lim = maxIt || Math.max(50, 2 * m); it < lim; it++) {
+    mul(p, q);
+    let pq = 0; for (let i = 0; i < m; i++) pq += p[i] * q[i];
+    if (!(pq > 0)) break;
+    const a = rz / pq;
+    let rn = 0;
+    for (let i = 0; i < m; i++) { x[i] += a * p[i]; r[i] -= a * q[i]; rn += r[i] * r[i]; }
+    if (Math.sqrt(rn) <= 1e-10 * bn) break;
+    for (let i = 0; i < m; i++) z[i] = r[i] / (diag[i] || 1);
+    let rz2 = 0; for (let i = 0; i < m; i++) rz2 += r[i] * z[i];
+    const beta = rz2 / rz; rz = rz2;
+    for (let i = 0; i < m; i++) p[i] = z[i] + beta * p[i];
+  }
+  return Array.from(x);
+}
+
 /**
  * Yedek çözücünün ikinci aşaması: sayısal Jacobian ile sönümlü en az normlu Gauss–Newton (Levenberg–Marquardt;
  * adım Δ = Jᵀ(J·Jᵀ + λI)⁻¹(−r) — eksik kısıtlı sistemde en az hareket; SolveSpace "least-norm Newton" fikri, kod alınmadı).
@@ -768,28 +899,27 @@ export function refineNumeric(ents, cons, locked = new Set(), iters = 60) {
     let best = r0;
     for (const fixed of lk.length ? [new Set(lk), new Set()] : [new Set()]) {
       const snap = snapshot(ents, comp.ids);
-      const params = [];
-      for (const id of comp.ids) if (!fixed.has(id) && ents.get(id)) params.push(...entParams(ents.get(id)));
+      const params = paramList(ents, [...comp.ids].filter((id) => !fixed.has(id)));
       const F = () => comp.cons.flatMap((c) => residuals(ents, c));
       let r = F(), norm = Math.max(0, ...r.map(Math.abs)), lambda = 1e-9;
       for (let it = 0; it < iters && norm > 1e-11 && params.length; it++) {
-        const m = r.length, n = params.length, J = Array.from({ length: m }, () => new Array(n).fill(0));
-        params.forEach(([get, set], j) => {
-          const v0 = get(), h = 1e-7 * Math.max(1, Math.abs(v0));
-          set(v0 + h); const fp = F(); set(v0 - h); const fm = F(); set(v0);
-          for (let i = 0; i < m; i++) J[i][j] = (fp[i] - fm[i]) / (2 * h);
-        });
-        const JJt = Array.from({ length: m }, (_, i) => Array.from({ length: m }, (_, k) => { let s = 0; for (let j = 0; j < n; j++) s += J[i][j] * J[k][j]; return s; }));
+        // seyrek Jacobian; küçük sistemde yoğun J·Jᵀ + Gauss, büyükte (m > 200) eşlenik gradyan — O(m²n) yoğun adım donmaya yol açıyordu
+        const { rows } = sparseJacobian(ents, comp.cons, params, 1e-7);
+        const m = rows.length, n = params.length, dense = m <= 200;
+        // büyük sistemde doğrusal bağımlı satırlar (kısmen gereksiz kısıtlar) atılır: tekil J·Jᵀ eşlenik gradyanı çok yavaşlatıyordu
+        const use = dense ? rows.map((_, i) => i) : (() => { const sr = new SparseRank(1e-3), k = []; rows.forEach((row, i) => { if (sr.add(row).independent) k.push(i); }); return k; })();
+        const JJt = dense ? rows.map((ri) => { const d = new Float64Array(n); for (const [j, x] of ri) d[j] = x; return rows.map((rk) => { let s = 0; for (const [j, x] of rk) s += d[j] * x; return s; }); }) : null;
         let improved = false;
         for (let tries = 0; tries < 12 && !improved; tries++) {
-          const A = JJt.map((row, i) => row.map((v, k) => v + (i === k ? lambda * (1 + Math.abs(JJt[i][i])) : 0)));
-          const y = linSolve(A, r.map((v) => -v));
+          const y = dense ? linSolve(JJt.map((row, i) => row.map((v, k) => v + (i === k ? lambda * (1 + Math.abs(JJt[i][i])) : 0))), r.map((v) => -v))
+            : cgSolveJJt(use.map((i) => rows[i]), n, use.map((i) => -r[i]), lambda);
           if (y) {
-            const x0 = params.map(([get]) => get());
-            params.forEach(([, set], j) => { let d = 0; for (let i = 0; i < m; i++) d += J[i][j] * y[i]; set(x0[j] + d); });
+            const x0 = params.map(({ get }) => get()), dx = new Float64Array(n);
+            use.forEach((i, q) => { if (y[q]) for (const [j, x] of rows[i]) dx[j] += x * y[q]; });
+            params.forEach(({ set }, j) => set(x0[j] + dx[j]));
             const r2 = F(), n2 = Math.max(0, ...r2.map(Math.abs));
             if (Number.isFinite(n2) && n2 < norm) { r = r2; norm = n2; lambda = Math.max(1e-12, lambda / 10); improved = true; break; }
-            params.forEach(([, set], j) => set(x0[j]));
+            params.forEach(({ set }, j) => set(x0[j]));
           }
           lambda *= 10;
         }
@@ -819,13 +949,14 @@ export function degenerate(ents, cons) {
 
 /**
  * Sayısal teşhis (çözücüden bağımsız): kısıt Jacobian'ı merkezi farkla (seyrek: her parametre için yalnız o nesneye
- * başvuran kısıtlar yeniden hesaplanır), satırlar kısıt sırasıyla değiştirilmiş Gram–Schmidt ile tabana eklenir.
+ * başvuran kısıtlar yeniden hesaplanır), satırlar kısıt sırasıyla seyrek artımlı Gauss eleme (SparseRank) ile tabana eklenir
+ * (ilk sürümdeki yoğun Gram–Schmidt O(m²n) idi; yüzlerce çizgilik ağda her değişiklikte saniyeler sürüyordu).
  * Tabana hiçbir yeni yön katmayan kısıt bağımlıdır: sistem çözülebiliyorsa gereksiz, çözülemiyorsa çelişkili.
  * DOF = parametre sayısı − rank. Doğrusallaştırma çözüm noktasında yapılır (doğrusal olmayan bağımlılıklar — ör. paralelkenarın
  * karşı kenarlarının eşitliği — ancak orada görünür). Çözülemeyen sistemde çelişki doğrusal değilse (ör. aynı çizgiye yatay +
  * düşey + uzunluk) SolveSpace'in "hangisi çıkarılırsa çözülür" yaklaşımı uygulanır (fikir; kod alınmadı, GPL-3.0).
  */
-function numericDiag(ents0, comp, hint = null, maxSize = 4e6) {
+function numericDiag(ents0, comp, hint = null, maxSize = 1e8) {
   let ents = ents0, solved = true;
   if (maxResidual(ents0, comp.cons) > 1e-9) {
     // denemeler (ilk geçerli olan): dayanak noktaları sabit en az hareket (çökmüş — sıfır uzunluklu — çözümden kaçınır),
@@ -840,36 +971,15 @@ function numericDiag(ents0, comp, hint = null, maxSize = 4e6) {
       if (ok(w)) { ents = w; solved = true; break; }
     }
   }
-  const params = [];
-  for (const id of comp.ids) { const e = ents.get(id); if (e) for (const p of entParams(e)) params.push({ id, get: p[0], set: p[1] }); }
-  const blocks = comp.cons.map((c) => residuals(ents, c));
-  const m = blocks.reduce((s, b) => s + b.length, 0), n = params.length;
-  if (m * n > maxSize) return null;
-  const offs = []; { let o = 0; for (const b of blocks) { offs.push(o); o += b.length; } }
-  const byEnt = new Map();
-  comp.cons.forEach((c, i) => { for (const id of consIds(c)) { if (!byEnt.has(id)) byEnt.set(id, []); byEnt.get(id).push(i); } });
-  const J = Array.from({ length: m }, () => new Float64Array(n));
-  params.forEach(({ id, get, set }, j) => {
-    const v0 = get(), h = 1e-6 * Math.max(1, Math.abs(v0)), cis = byEnt.get(id) || [];
-    set(v0 + h); const fp = cis.map((i) => residuals(ents, comp.cons[i]));
-    set(v0 - h); const fm = cis.map((i) => residuals(ents, comp.cons[i]));
-    set(v0);
-    cis.forEach((i, q) => { for (let r = 0; r < blocks[i].length; r++) J[offs[i] + r][j] = ((fp[q][r] ?? 0) - (fm[q][r] ?? 0)) / (2 * h); });
-  });
-  const basis = [];
+  const params = paramList(ents, comp.ids);
+  const n = params.length;
+  if (comp.cons.length * n > maxSize) return null;
+  const { blocks, rows, offs } = sparseJacobian(ents, comp.cons, params);
+  const rank = new SparseRank(1e-7);
   const conflicting = [], redundant = [];
   comp.cons.forEach((c, i) => {
     let dependent = 0;
-    for (let r = 0; r < blocks[i].length; r++) {
-      const v = Float64Array.from(J[offs[i] + r]);
-      let s = 0; for (let j = 0; j < n; j++) s = Math.max(s, Math.abs(v[j]));
-      if (!(s > 0)) { dependent++; continue; }
-      for (let j = 0; j < n; j++) v[j] /= s;
-      for (let pass = 0; pass < 2; pass++) for (const b of basis) { let d = 0; for (let j = 0; j < n; j++) d += v[j] * b[j]; if (d) for (let j = 0; j < n; j++) v[j] -= d * b[j]; }
-      let nn = 0; for (let j = 0; j < n; j++) nn += v[j] * v[j];
-      nn = Math.sqrt(nn);
-      if (nn > 1e-7) { for (let j = 0; j < n; j++) v[j] /= nn; basis.push(v); } else dependent++;
-    }
+    for (let r = 0; r < blocks[i].length; r++) if (!rank.add(rows[offs[i] + r]).independent) dependent++;
     if (dependent && dependent === blocks[i].length) {
       const bad = !solved && blocks[i].some((x) => Math.abs(x) > 1e-6);
       (bad ? conflicting : redundant).push(c);
@@ -885,14 +995,15 @@ function numericDiag(ents0, comp, hint = null, maxSize = 4e6) {
     }
     if (!conflicting.length) conflicting.push(...comp.cons);
   }
-  return { dof: n - basis.length, conflicting, redundant, solved };
+  return { dof: n - rank.rank, conflicting, redundant, solved };
 }
 const cloneComp = (ents, comp) => new Map([...comp.ids].filter((id) => ents.has(id)).map((id) => [id, structuredClone(ents.get(id))]));
 
 /**
  * Kısıt teşhisi: serbestlik derecesi (DOF), çelişkili ve gereksiz kısıtlar — bileşen bazında.
  * Sayısal teşhis (numericDiag) esastır; PlaneGCS hazırsa onun System::diagnose sonucu (rank gösteren QR) ile birleştirilir.
- * Çok büyük bileşende (m·n > 4·10⁶) yalnız PlaneGCS teşhisi kullanılır.
+ * Çok büyük bileşende (kısıt sayısı × parametre > 10⁸) yalnız PlaneGCS teşhisi kullanılır. opts.cache (Map) verilirse
+ * bileşen sonuçları geometri + kısıt imzasıyla saklanır: değişmeyen bileşen yeniden hesaplanmaz.
  * @returns {{engine, dof, components: {ids:number[], cons:object[], dof, status:'full'|'under'|'conflict'|'redundant', conflicting:object[], redundant:object[]}[],
  *            conflicting: Set, redundant: Set, broken: object[], status: Map<constraint, string>, entityStatus: Map<id, string>}}
  */
@@ -902,8 +1013,11 @@ export function diagnose(ents, cons, opts = {}) {
   const out = { engine: gcsReady() ? 'planegcs' : 'yedek', dof: 0, components: [], conflicting: new Set(), redundant: new Set(), broken, status: new Map(), entityStatus: new Map() };
   const keepInfo = lastSolveInfo;
   for (const comp of components(valid)) {
-    let d = numericDiag(ents, comp, opts.locked ? new Set(opts.locked) : null);
-    if (gcsReady()) {
+    const key = opts.cache ? diagKey(ents, comp, opts.locked) : null, hit = key && opts.cache.get(key);
+    let d = hit ? { dof: hit.dof, conflicting: hit.conflicting.map((i) => comp.cons[i]), redundant: hit.redundant.map((i) => comp.cons[i]), solved: hit.solved }
+      : numericDiag(ents, comp, opts.locked ? new Set(opts.locked) : null);
+    // PlaneGCS teşhisi yalnız sayısal teşhis yapılamadığında ya da sistem çözülemediğinde kullanılır (aksi hâlde sonucu kullanılmıyordu)
+    if (!hit && gcsReady() && (!d || !d.solved) && (!d || paramCount(ents, comp.ids) <= gcsMaxParams)) {
       const sk = buildSketch(ents, comp.cons);
       const r = solveSketch(sk.prims, { apply: false });
       if (r && r.status !== -1 && r.dof >= 0) {
@@ -915,6 +1029,11 @@ export function diagnose(ents, cons, opts = {}) {
     }
     if (!d) d = { dof: -1, conflicting: [], redundant: [] };
     d.redundant = d.redundant.filter((c) => !d.conflicting.includes(c));
+    if (key && !hit) {
+      const idx = (list) => list.map((c) => comp.cons.indexOf(c)).filter((i) => i >= 0);
+      if (opts.cache.size > 2000) opts.cache.clear();
+      opts.cache.set(key, { dof: d.dof, conflicting: idx(d.conflicting), redundant: idx(d.redundant), solved: d.solved });
+    }
     const status = d.conflicting.length ? 'conflict' : d.redundant.length ? 'redundant' : d.dof === 0 ? 'full' : 'under';
     out.components.push({ ids: [...comp.ids], cons: comp.cons, ...d, status });
     out.dof += Math.max(0, d.dof);
@@ -935,10 +1054,16 @@ export function workCopy(doc, cons = doc.constraints) {
   return ents;
 }
 
-/** Belge teşhisi (geometri değiştirilmez); extra: denenen ek kısıtlar */
-export function diagnoseDoc(doc, extra = []) {
+/** Belge teşhisi (geometri değiştirilmez); extra: denenen ek kısıtlar; opts.cache: bileşen önbelleği (Map, bkz. diagnose) */
+export function diagnoseDoc(doc, extra = [], opts = {}) {
   const cons = [...(doc.constraints || []), ...extra];
-  return diagnose(workCopy(doc, cons), cons, { locked: extra.flatMap(referenceIds) });
+  return diagnose(workCopy(doc, cons), cons, { ...opts, locked: extra.flatMap(referenceIds) });
+}
+
+/** Bileşen teşhis önbelleği anahtarı: çözücü, kilitli nesneler, kısıtlar (sırasıyla) ve nesnelerin geometrisi */
+function diagKey(ents, comp, locked) {
+  const ids = [...comp.ids].sort((a, b) => a - b);
+  return JSON.stringify([gcsReady(), (locked || []).filter((id) => comp.ids.has(id)), comp.cons, ids.map((id) => [id, ents.get(id)])]);
 }
 
 /**
@@ -1031,19 +1156,33 @@ export function autoConstrain(ents, ids, existing = [], opts = {}) {
   const want = new Set(opts.types || ['COIN', 'COL', 'PAR', 'PERP', 'TAN', 'CONC', 'HOR', 'VER', 'EQ']);
   const perpCommon = opts.perpNeedsCommon ?? true, tanCommon = opts.tanNeedsCommon ?? true;
   const out = [];
-  // Yapısal süzgeçlerin yakalayamadığı dolaylı ilişkiler (ör. paralelkenarın karşı kenarlarının eşitliği) için her aday
-  // teşhisle sınanır: gereksiz ya da çelişkili çıkarsa eklenmez (en çok opts.checks aday; varsayılan 200)
-  let budget = opts.checks ?? 200;
+  // Yapısal süzgeçlerin yakalayamadığı dolaylı ilişkiler (ör. ızgarada karşı kenarların eşitliği) için her aday seyrek artımlı
+  // rankla (SparseRank) sınanır: Jacobian satırları mevcut + kabul edilmiş kısıtların tabanına hiçbir yeni yön katmıyorsa aday
+  // gereksizdir — eklenmez; ilişki zaten gerektiği için yapısal kümelere yine işlenir (aynı sınıftaki sonraki adaylar sınanmaz).
+  // Bütçe yoktur: her aday sınanır (ilk sürümde 200 aday sonrası sınamasız kabul ediliyordu → gereksiz kısıt). Doğrusallaştırma
+  // tolerans içindeki (tam sağlanmayan) geometride yapıldığından: (1) yalnız tam bağımlı satır (rho ≤ 1e-7) gereksiz sayılır;
+  // (2) belirsiz bölgedeki satırlar (1e-7 < rho ≤ 0,1 — sapma düzeyinde) bağımsız sayılır ama tabana katılmaz: sapmadan doğan
+  // sahte yönler sonraki gerçek bağımsız adayları (ör. yatay, dik) yanlışlıkla gereksiz göstermesin; (3) sonda tam teşhis
+  // (çözüm noktasında) kalan gereksiz / çelişkili adayları ayıklar.
   const work = new Map([...ents].map(([id, e]) => [id, structuredClone(e)]));
-  const rankOk = (list) => {
-    if (budget-- <= 0) return true;
-    const last = list[list.length - 1], all = [...existing, ...list];
-    const comp = components(all.filter((c) => validConstraint(work, c))).find((g) => g.cons.includes(last));
-    if (!comp) return false;
-    const d = diagnose(work, comp.cons, { locked: referenceIds(last) });
-    return !d.conflicting.has(last) && !d.redundant.has(last);
+  const pcols = new Map();
+  { let col = 0; for (const [id, e] of work) { const ps = entParams(e).map(([get, set]) => ({ id, get, set, col: col++ })); pcols.set(id, ps); } }
+  const tracker = new SparseRank(1e-7);
+  const addRows = (c, commitTol = 0.1) => {
+    const ps = [...new Set(consIds(c))].flatMap((id) => pcols.get(id) || []);
+    const { rows } = sparseJacobian(work, [c], ps);
+    let ind = 0;
+    for (const row of rows) if (tracker.add(row.map(([j, x]) => [ps[j].col, x]), true, commitTol).independent) ind++;
+    return ind;
   };
-  const accept = (c) => { if (!(opts.accept ? opts.accept([...out, c]) : rankOk([...out, c]))) return false; out.push(c); return true; };
+  for (const c of existing) if (validConstraint(work, c)) addRows(c, 1e-7); // mevcutlar çözülmüş geometride sağlanır
+  /** 'ok' eklendi, 'implied' zaten gerekiyor (eklenmedi ama yapısal ilişki işlenir), false reddedildi */
+  const accept = (c) => {
+    if (opts.accept) { if (!opts.accept([...out, c])) return false; out.push(c); return 'ok'; }
+    if (!addRows(c)) return 'implied';
+    out.push(c);
+    return 'ok';
+  };
   // öğeler
   const points = [], lines = [], circs = [];
   for (const id of ids) {
@@ -1172,6 +1311,20 @@ export function autoConstrain(ents, ids, existing = [], opts = {}) {
         if (find(ptN({ id: a.id, k: 'c' })) === find(ptN({ id: b.id, k: 'c' })) && has('CONC', a, b)) { /* eşmerkezli ve eşit yarıçap: aynı daire — atla */ continue; }
         if (accept({ type: 'EQ', a: { id: a.id }, b: { id: b.id } })) union(eqR(a), eqR(b));
       }
+    }
+  }
+  if (!opts.accept && out.length) {
+    // son denetim: tam teşhis (gerekirse önce çözüm noktasına gidilir); gereksiz / çelişkili çıkan adaylar çıkarılır
+    for (let pass = 0; pass < 3; pass++) {
+      const mine = new Set(out), bad = new Set();
+      const all = [...existing.filter((c) => validConstraint(work, c)), ...out];
+      for (const comp of components(all)) {
+        if (!comp.cons.some((c) => mine.has(c))) continue;
+        const d = diagnose(work, comp.cons);
+        for (const c of [...d.redundant, ...d.conflicting]) if (mine.has(c)) bad.add(c);
+      }
+      if (!bad.size) break;
+      for (let i = out.length - 1; i >= 0; i--) if (bad.has(out[i])) out.splice(i, 1);
     }
   }
   return out;

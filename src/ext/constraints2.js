@@ -12,7 +12,7 @@ import {
 import { loadGcs, gcsReady, gcsStatus, setGcsEnabled, onGcsState } from '../gcs-adapter.js';
 import {
   getParams, allDefs, evaluateDoc, evaluate, updateParams, setParam, getParamValue, newDimName, fmtNum, PARAM_UNITS, unitOfConstraint, restoreParams,
-  validName, dimConstraints, deleteParam, unitFactorMm,
+  validName, dimConstraints, deleteParam, unitFactorMm, validDimValue, dimValueHint,
 } from '../params.js';
 import { writeGcXrecord, applyGcRecord, serializeGcNative, restoreGcNative } from '../gcdxf.js';
 import { voltcadXdata } from '../dxfcompat.js';
@@ -81,9 +81,10 @@ const cache = new WeakMap();
 /** Belgenin teşhisi (değişince yeniden hesaplanır) */
 export function diagFor(doc) {
   let c = cache.get(doc);
-  if (!c) { c = { dirty: true, diag: null, epoch: -1 }; cache.set(doc, c); doc.on?.(() => { c.dirty = true; }); }
+  if (!c) { c = { dirty: true, diag: null, epoch: -1, comps: new Map() }; cache.set(doc, c); doc.on?.(() => { c.dirty = true; }); }
   if (c.dirty || !c.diag || c.epoch !== epoch) {
-    try { c.diag = diagnoseDoc(doc); } catch (err) { console.warn('Kısıt teşhisi', err); c.diag = null; }
+    // bileşen önbelleği: değişmeyen (ilgisiz düzenlemeden etkilenmeyen) bileşenler yeniden teşhis edilmez
+    try { c.diag = diagnoseDoc(doc, [], { cache: c.comps }); } catch (err) { console.warn('Kısıt teşhisi', err); c.diag = null; }
     c.dirty = false; c.epoch = epoch;
   }
   return c.diag;
@@ -315,13 +316,13 @@ export function tryAddConstraint(doc, c) {
 }
 
 /** Değer girişi: sayı ya da ifade (parametrelere başvurabilir). {value, expr?} ya da Error */
-export function parseValueInput(doc, type, str) {
+export function parseValueInput(doc, type, str, c = null) {
   const s = String(str).trim();
   const plain = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s);
   const env = evaluateDoc(doc).values;
   const v = plain ? Number(s) : evaluate(s, env, { lenFactor: 1 / unitFactorMm(doc.units ?? 4) });
   if (!Number.isFinite(v)) throw new Error('Geçersiz değer');
-  if ((type === 'DX' || type === 'DY') ? v < 0 : type === 'ANG' ? !(v > -360 && v < 360) : !(v > 0)) throw new Error(`Geçersiz değer: ${fmtNum(v)}`);
+  if (!validDimValue(type, v, c)) throw new Error(`Geçersiz değer: ${fmtNum(v)} (${dimValueHint(type, c)})`); // c: yay açısı 0–360
   return plain ? { value: v } : { value: v, expr: s };
 }
 
@@ -370,7 +371,7 @@ function constraintTool(ed, type) {
       const s = String(str).trim();
       if (t.stage === 'value') {
         try {
-          const v = parseValueInput(doc, t.pending.type, s);
+          const v = parseValueInput(doc, t.pending.type, s, t.pending);
           t.pending.value = v.value; if (v.expr) t.pending.expr = v.expr;
           const r = tryAddConstraint(doc, t.pending);
           finishWith(r.message, !r.ok);

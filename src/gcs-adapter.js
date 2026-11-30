@@ -64,6 +64,9 @@ export function setGcsEnabled(on) {
 }
 
 const ALG_DOGLEG = 2;
+let oomLimit = Infinity;   // belleğin yetmediği görülen en küçük taslak boyutu (ilkel sayısı)
+/** PlaneGCS'e gönderilen taslak boyutu sınırı (ilkel sayısı; Infinity: sınırsız). n verilirse ayarlar (0: sınırı kaldır) */
+export function gcsSizeLimit(n) { if (n !== undefined) oomLimit = n > 0 ? n : Infinity; return oomLimit; }
 const OK = new Set([0, 1]); // SolveStatus.Success, Converged
 
 /**
@@ -75,6 +78,9 @@ const OK = new Set([0, 1]); // SolveStatus.Success, Converged
  */
 export function solveSketch(primitives, opts = {}) {
   if (!gcsReady()) return null;
+  // WASM belleği sınırlıdır: büyük taslak (yüzlerce çizgi) 'Aborted(OOM)' ile düşer. Düştüğü boyut hatırlanır; o boyut ve
+  // üstündeki taslaklar hiç denenmez (her denemede ~0,2 s kaybediliyordu) — çağıran yedek çözücüye geçer.
+  if (primitives.length >= oomLimit) return { ok: false, status: -1, dof: -1, conflicting: [], redundant: [], partial: [], values: null, error: 'OOM', oom: true };
   const w = wrapper;
   try {
     w.clear_data();
@@ -96,7 +102,9 @@ export function solveSketch(primitives, opts = {}) {
     return { ok, status, dof, conflicting, redundant, partial, values };
   } catch (err) {
     lastError = err;
-    return { ok: false, status: -1, dof: -1, conflicting: [], redundant: [], partial: [], values: null, error: String(err?.message || err) };
+    const error = String(err?.message || err), oom = /OOM|out of memory/i.test(error);
+    if (oom) oomLimit = Math.min(oomLimit, primitives.length);
+    return { ok: false, status: -1, dof: -1, conflicting: [], redundant: [], partial: [], values: null, error, oom };
   } finally {
     try { w.clear_data(); } catch { /* yok say */ }
   }

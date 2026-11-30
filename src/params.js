@@ -31,8 +31,20 @@ export const CONSTS = { pi: Math.PI, e: Math.E };
 /** Uzunluk birimleri → mm, açı birimleri → derece */
 export const LEN_UNITS = { mm: 1, cm: 10, m: 1000, km: 1e6, in: 25.4, ft: 304.8 };
 export const ANG_UNITS = { deg: 1, '°': 1, rad: R2D };
-/** INSUNITS → mm çarpanı (0 birimsiz: mm kabul edilir) */
-const INSUNITS_MM = { 0: 1, 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 0.0000254, 9: 0.0254, 10: 914.4, 13: 0.001, 14: 100 };
+/**
+ * INSUNITS → mm çarpanı (0 birimsiz: mm kabul edilir). Kodlar AutoCAD DXF başvurusu, HEADER $INSUNITS:
+ * 0 birimsiz, 1 inç, 2 fit, 3 mil, 4 mm, 5 cm, 6 m, 7 km, 8 mikroinç, 9 mil (thou), 10 yarda, 11 ångström, 12 nanometre,
+ * 13 mikron, 14 desimetre, 15 dekametre, 16 hektometre, 17 gigametre, 18 astronomi birimi, 19 ışık yılı, 20 parsek,
+ * 21 ABD ölçme fiti, 22 ABD ölçme inçi, 23 ABD ölçme yardası, 24 ABD ölçme mili.
+ * AU = 149 597 870 700 m (IAU 2012 Karar B2), ışık yılı = 9 460 730 472 580 800 m (IAU; Jülyen yılı × c),
+ * parsek = 648000/π AU (IAU 2015 Karar B2); ABD ölçme fiti = 1200/3937 m.
+ */
+const USFT = (1200 / 3937) * 1000, AU = 149597870700e3;
+const INSUNITS_MM = {
+  0: 1, 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 0.0000254, 9: 0.0254, 10: 914.4,
+  11: 1e-7, 12: 1e-6, 13: 0.001, 14: 100, 15: 1e4, 16: 1e5, 17: 1e12, 18: AU, 19: 9460730472580800e3, 20: (AU * 648000) / Math.PI,
+  21: USFT, 22: USFT / 12, 23: USFT * 3, 24: USFT * 5280,
+};
 export const unitFactorMm = (insunits) => INSUNITS_MM[insunits] ?? 1;
 
 const ID_START = /[A-Za-z_ÇĞİÖŞÜçğıöşü]/, ID_PART = /[A-Za-z0-9_ÇĞİÖŞÜçğıöşü]/;
@@ -270,13 +282,19 @@ const lenOpts = (doc) => ({ lenFactor: 1 / unitFactorMm(doc?.units ?? 4) });
 /** Belgenin parametre ve formüllerini değerlendirir (değiştirmez) */
 export function evaluateDoc(doc) { return evaluateAll(allDefs(doc), lenOpts(doc)); }
 
-/** Kısıt değeri türü için geçerli mi */
-export function validDimValue(type, v) {
+/**
+ * Kısıt değeri türü için geçerli mi. c verilirse kısıtın biçimi de gözetilir: yayın içerdiği açı (tek nesneli ANG)
+ * validConstraint ile aynı biçimde 0 < v < 360 olmalıdır (iki çizgi arası açı: −360 < v < 360).
+ */
+export function validDimValue(type, v, c = null) {
   if (!Number.isFinite(v)) return false;
   if (type === 'DX' || type === 'DY') return v >= 0;
-  if (type === 'ANG') return v > -360 && v < 360;
+  if (type === 'ANG') return c && !c.b ? v > 0 && v < 360 : v > -360 && v < 360;
   return v > 0;
 }
+/** validDimValue reddinin açıklaması */
+export const dimValueHint = (type, c = null) => (type === 'DX' || type === 'DY' ? 'negatif olamaz'
+  : type === 'ANG' ? (c && !c.b ? 'yay açısı 0 ile 360 arasında olmalı' : '−360 ile 360 arasında olmalı') : 'pozitif olmalı');
 
 const snapState = (doc) => ({
   params: structuredClone(getParams(doc)),
@@ -312,7 +330,7 @@ export function updateParams(doc, label, mutate) {
     for (const c of dimConstraints(doc)) {
       if (!c.name || !r.values.has(c.name)) continue;
       const v = r.values.get(c.name);
-      if (!validDimValue(c.type, v)) throw new ExprError(`${c.name}: geçersiz değer ${fmtNum(v)} (${c.type === 'DX' || c.type === 'DY' ? 'negatif olamaz' : 'pozitif olmalı'})`);
+      if (!validDimValue(c.type, v, c)) throw new ExprError(`${c.name}: geçersiz değer ${fmtNum(v)} (${dimValueHint(c.type, c)})`);
       if (Math.abs(v - c.value) > 1e-12 * Math.max(1, Math.abs(v))) { c.value = v; changed.push(c); }
     }
     const after = snapState(doc);
