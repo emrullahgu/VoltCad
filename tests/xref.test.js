@@ -17,7 +17,7 @@ import {
   bindTargetName, CONFLICT, XREF_STATUS, xrefTransaction, listXrefs, listUnderlays, referencesOf, xrefInfoFromLibredwg, markXrefsFromDb,
   xrefBlockWriteInfo, isBindable,
 } from '../src/xref.js';
-import { makeClip, rectPts } from '../src/xclip.js';
+import { makeClip, rectPts, encodeClip, clipFitsXdata } from '../src/xclip.js';
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 /** parser.worker.js ile aynı çıktı biçimi */
@@ -397,4 +397,72 @@ test('sistem değişkenleri ve komut kayıtları', () => {
   for (const c of ['XREF', 'XR', 'EXTERNALREFERENCES', 'ER', '-XREF', 'XCLIP', 'XC', 'XRELOAD', 'XUNLOAD', 'XDETACH', 'XBIND', 'DISBAGLA']) assert.ok(registry.commands[c], c);
   assert.equal(registry.commands.DISBAGLA, 'xattach');
   assert.ok(registry.tools.xclip && registry.tools.xrefplace);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (gerileme testleri)
+
+test('geri al / yinele yalnız XREF işleminin dokunduğu blok ve katmanları geri yazar (BLOCK, sembol, katman rengi korunur)', () => {
+  const src = parseDxf(writeDxf2004(planDoc()));
+  const host = new CadDocument();
+  xrefTransaction(host, 'XATTACH', () => { attachXref(host, 'PLAN', buildXrefContent(src, 'PLAN', { doc: host }), {}); return { changes: [] }; });
+  const [l1] = host.addEntities('line', [L(0, 0, 100, 100, '0')]);
+  // BLOCK komutu (editor.js) gibi: blok tablosu geri al kaydı olmadan değişir, kaynak nesne silinir
+  const line = structuredClone(host.items.get(l1).e);
+  host.blocks.set('B1', { name: 'B1', basePoint: { x: 0, y: 0, z: 0 }, entities: [line] });
+  host.commit('Blok', [{ id: l1, before: structuredClone(line), after: null },
+    { id: 'ins1', before: null, after: { type: 'INSERT', layer: '0', name: 'B1', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 } }]);
+  host.undo(); host.undo(); host.undo();
+  assert.equal(host.blocks.has('PLAN'), false);
+  assert.ok(host.blocks.has('B1'), 'sonradan eklenen blok geri almada silinmez');
+  host.redo(); host.redo(); host.redo();
+  assert.ok(host.blocks.has('PLAN') && host.blocks.has('B1'));
+  assert.ok(host.items.get('ins1').prims.length > 0, 'yinelenen ekleme çizilir');
+  assert.ok(writeDxf2004(host).includes('\r\nB1\r\n'), 'B1 DXF\'e yazılır');
+
+  // katman: işlemden sonra yapılan renk değişikliği geri almada korunur
+  const d = new CadDocument();
+  d.addLayer('E', '#ff00ff');
+  xrefTransaction(d, 'XATTACH', () => { attachXref(d, 'PLAN', buildXrefContent(src, 'PLAN', { doc: d }), {}); return { changes: [] }; });
+  d.layers.get('E').color = '#123456';
+  d.undo();
+  assert.equal(d.blocks.has('PLAN'), false);
+  assert.equal(d.layers.has('PLAN|DUVAR'), false);
+  assert.equal(d.layers.get('E').color, '#123456');
+  d.redo();
+  assert.ok(d.layers.has('PLAN|DUVAR') && d.blocks.has('PLAN'));
+  assert.equal(d.layers.get('E').color, '#123456');
+  assert.deepEqual([...d.layers.keys()].slice(0, 2), ['0', 'E'], 'katman sırası korunur');
+});
+
+test('eski XATTACH blokları (_xref: {file, time}) sıradan blok sayılır: içerik DXF\'e yazılır, palette listelenmez', () => {
+  const d = new CadDocument();
+  d.blocks.set('XREF_plan', { name: 'XREF_plan', basePoint: { x: 0, y: 0, z: 0 }, entities: [L(0, 0, 10, 0, '0')], _xref: { file: 'plan.dwg', time: 1 } });
+  d.addEntities('i', [{ type: 'INSERT', layer: '0', name: 'XREF_plan', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  assert.equal(xrefBlockWriteInfo(d.blocks.get('XREF_plan'), 'XREF_plan', d), null);
+  assert.deepEqual(listXrefs(d), []);
+  const db = parseDxf(writeDxf2004(d));
+  assert.deepEqual(db.xref.table, []);
+  const b = db.blocks.find((x) => x.name === 'XREF_plan');
+  assert.equal(b.entities.length, 1, 'gömülü içerik korunur');
+  assert.throws(() => unloadXref(d, 'XREF_plan'), /dış referansı yok/);
+});
+
+test('XCLIP: çok köşeli sınır (97 köşe, > 1920 karakter) DXF gidiş-dönüşünde korunur', async () => {
+  const host = new CadDocument();
+  attachXref(host, 'PLAN', buildXrefContent(parseDxf(writeDxf2004(planDoc())), 'PLAN', { doc: host }), { path: 'plan.dxf', file: 'plan.dxf' });
+  const [a] = host.addEntities('ekle', [{ type: 'INSERT', layer: '0', name: 'PLAN', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  const ring = [];
+  for (let i = 0; i < 97; i++) { const t = (2 * Math.PI * i) / 97; ring.push(5000.123 + 2777.123 * Math.cos(t), 3000.456 + 2777.123 * Math.sin(t)); }
+  const clip = makeClip(host.items.get(a).e, host.blocks.get('PLAN'), ring);
+  assert.equal(clip.pts.length, 194);
+  assert.ok(encodeClip(clip).length > 1920);
+  assert.ok(clipFitsXdata(clip));
+  host.modifyIds('XCLIP', [a], (e) => { e._xclip = clip; });
+  const back = new CadDocument();
+  back.load(parseDxf(writeDxf2004(host)), 'x.dxf');
+  await new Promise((r) => setTimeout(r, 5));
+  const e = [...back.items.values()].map((i) => i.e).find((q) => q.type === 'INSERT' && q.name === 'PLAN');
+  assert.ok(e._xclip, 'uzun XCLIP sınırı geri okunur');
+  assert.equal(e._xclip.pts.length, 194);
+  assert.equal(clipFitsXdata({ pts: Array.from({ length: 600 }, (_, i) => 1234.56789 + i), invert: false, on: true }), false, 'sığmayan sınır algılanır');
 });

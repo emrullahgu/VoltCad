@@ -281,8 +281,12 @@ export function decodeClip(s) {
 }
 const fmtNum = (v) => { const s = (+v).toPrecision(12); return String(+s); };
 
+/** XCLIP XDATA parça sayısı üst sınırı — yazıcı (src/ext/xref.js) bu kadar alan kaydeder: 16 × 240 = 3840 karakter */
+export const CLIP_MAX_CHUNKS = 16;
+/** Kırpma sınırı DXF XDATA'sına sığıyor mu (sığmazsa DXF'te yalnız SPATIAL_FILTER kalır; VoltCAD geri okumaz) */
+export const clipFitsXdata = (c) => !!chunkString(encodeClip(c));
 /** Uzun dizgiyi XDATA'ya sığacak parçalara böler (her parça ≤ size karakter) */
-export function chunkString(s, size = 240, max = 16) {
+export function chunkString(s, size = 240, max = CLIP_MAX_CHUNKS) {
   const out = [];
   for (let i = 0; i < s.length && out.length < max; i += size) out.push(s.slice(i, i + size));
   return out.length * size >= s.length ? out : null; // sığmıyorsa null (çok köşeli sınır)

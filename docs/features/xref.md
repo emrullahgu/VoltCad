@@ -78,7 +78,8 @@ Palette her referans için ad, durum, tür (Ekli/Bindirme) ve ekleme sayısı li
 ## İşlemler ve kurallar
 
 ### Veri modeli
-- Dış referans, `_xref` alanı taşıyan bir bloktur.
+- Dış referans, `_xref` alanı taşıyan ve bu alanda `status` (durum) bulunan bir bloktur (`isXrefBlock`).
+- Eski XATTACH sürümünün (`app.xattachLegacy`) gömülü `XREF_<dosya>` blokları yalnız `_xref: {file, time}` taşır. Bunlar **sıradan blok** sayılır: içerikleri DXF'e yazılır (70 = 0), palette listelenmez, UNLOAD/DETACH/BIND uygulanmaz. Eski .vcad dosyaları bu yüzden olduğu gibi açılır ve dışa aktarılır.
 - Bağımlı katmanlar `AD|KATMAN`, bağımlı bloklar `AD|BLOK` biçiminde adlandırılır. Katman `0` ve `Defpoints` önek almaz (AutoCAD gibi).
 - İç içe referans (referans dosyasının içindeki XREF) ayrı bir dış referans bloğu olur. Katmanları `ALT|KATMAN` biçimindedir ve üst referansı `parents` alanında tutulur.
 - Çizgi tipleri önek almaz: dosyada olup ana çizimde olmayanlar eklenir.
@@ -143,7 +144,7 @@ Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı 
 
 Ana çizimde bağımlı katmanda kalmış nesneler de (ör. patlatılmış referans) yeni adlara taşınır.
 
-Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. Blok ve katman tabloları geri al kancasıyla anlık görüntüden geri yüklenir, etkilenen eklemeler yeniden çizilir.
+Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. İşlemden önceki ve sonraki tablo kopyaları karşılaştırılır; geri al / yinele kancası **yalnız işlemin dokunduğu** blokları, katmanları ve pafta listelerini geri yazar, etkilenen eklemeler yeniden çizilir. Böylece işlemden sonra geri al kaydı olmadan yapılan blok değişiklikleri (BLOCK komutu, sembol ekleme) ve katman özellik değişiklikleri (renk, aç/kapa, dondur) geri al / yinele sırasında silinmez. Yeniden eklenen blok/katmanların tablodaki sırası korunur.
 
 ### Kayıt yolu
 Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar yeni konuma göre yeniden hesaplanır ve dosya yeniden yazılır (`registerSavePathHook`).
@@ -173,7 +174,8 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 - **Yazı ve resim**: dayanak noktası (yazı) ya da merkez (resim) sınır içindeyse bütün olarak tutulur.
 
 **DXF:**
-- Sınır VOLTCAD XDATA'sında `xclip0…xclip7` parçaları olarak saklanır. Her parça ≤ 240 karakterdir; köşe sayısı doğrulanır ve yaklaşık 75 köşeye kadar sığar.
+- Sınır VOLTCAD XDATA'sında `xclip0…xclip15` parçaları olarak saklanır (`CLIP_MAX_CHUNKS = 16`). Her parça ≤ 240 karakterdir (toplam 3840); köşe sayısı doğrulanır ve yaklaşık 150 köşeye kadar sığar (ör. Polyline seç ile daire: 97 köşe).
+- Daha uzun sınırda XCLIP komutu uyarı verir: DXF'te yalnız SPATIAL_FILTER yazılır ve VoltCAD sınırı geri okumaz (.vcad'de korunur).
 - AutoCAD/BricsCAD için eklemenin uzantı sözlüğüne `ACAD_FILTER` → `SPATIAL` → `SPATIAL_FILTER` yazılır. İçeriği:
   - 70 köşe sayısı (eksene paralel dikdörtgende 2 köşe), 10/20 köşeler.
   - 210 normal, 11 başlangıç, 71/72/73 bayrakları.

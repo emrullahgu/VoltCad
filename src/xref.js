@@ -160,11 +160,15 @@ export function unitFactor(src, dst) {
 
 // ---------------------------------------------------------------- sorgular
 
-export const isXrefBlock = (b) => !!b?._xref;
+/**
+ * Gerçek dış referans bloğu mu: yeni meta verisi (status) şart. Eski XATTACH'ın (main.js, app.xattachLegacy) gömülü
+ * "XREF_<dosya>" blokları yalnız `_xref: {file, time}` taşır — onlar sıradan bloktur (içerik DXF'e yazılır, palette listelenmez).
+ */
+export const isXrefBlock = (b) => !!b?._xref && typeof b._xref.status === 'string';
 /** Belgedeki dış referans blokları (ad → blok) */
 export function xrefBlocks(doc) {
   const m = new Map();
-  for (const [n, b] of doc.blocks) if (b?._xref) m.set(n, b);
+  for (const [n, b] of doc.blocks) if (isXrefBlock(b)) m.set(n, b);
   return m;
 }
 /** "AD|..." biçimli bağımlı sembolün sahibi olan dış referans adı (yoksa null) */
@@ -173,7 +177,7 @@ export function xrefOfDependent(doc, name) {
   const i = s.indexOf('|');
   if (i <= 0) return null;
   const x = s.slice(0, i);
-  for (const [n, b] of doc.blocks) if (b?._xref && n.toUpperCase() === x.toUpperCase()) return n;
+  for (const [n, b] of doc.blocks) if (isXrefBlock(b) && n.toUpperCase() === x.toUpperCase()) return n;
   return null;
 }
 const isDep = (n, x) => String(n).toUpperCase().startsWith(String(x).toUpperCase() + '|');
@@ -274,12 +278,12 @@ export function buildXrefContent(db, name, { doc = null, takenNames = new Set() 
   for (const [k, x] of xtab) {
     if (x.overlay) { nestedName.set(k, ''); continue; } // iç içe bindirme (overlay) taşınmaz (AutoCAD kuralı)
     let host = null;
-    if (doc) for (const [bn, b] of doc.blocks) if (b?._xref && b._xref.path && x.path && baseName(b._xref.path).toUpperCase() === baseName(x.path).toUpperCase() && bn !== name) { host = bn; break; }
+    if (doc) for (const [bn, b] of doc.blocks) if (isXrefBlock(b) && b._xref.path && x.path && baseName(b._xref.path).toUpperCase() === baseName(x.path).toUpperCase() && bn !== name) { host = bn; break; }
     if (!host) {
       host = sanitizeName(x.name);
       let i = 2;
       const base = host;
-      while ((doc && doc.blocks.has(host) && !doc.blocks.get(host)?._xref) || host.toUpperCase() === name.toUpperCase() || takenNames.has(host.toUpperCase())) host = `${base}_${i++}`;
+      while ((doc && doc.blocks.has(host) && !isXrefBlock(doc.blocks.get(host))) || host.toUpperCase() === name.toUpperCase() || takenNames.has(host.toUpperCase())) host = `${base}_${i++}`;
     }
     takenNames.add(host.toUpperCase());
     nestedName.set(k, host);
@@ -349,6 +353,53 @@ export function restoreSnapshot(doc, s) {
   doc.layers.clear(); for (const [k, L] of s.layers) doc.layers.set(k, { ...L });
   for (const [L, ents] of s.layouts) L.entities = ents;
 }
+const sameLayer = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => a[k] === b[k]);
+};
+/**
+ * İki kopya arasındaki fark: yalnız işlemin dokunduğu bloklar, katmanlar ve pafta varlık listeleri.
+ * Geri al / yinele yalnız bunları geri yazar — işlemden SONRA kayıtsız değişen bloklar (BLOCK, sembol ekleme) ve
+ * katman özellikleri (renk, aç/kapa…) korunur (arrays.js'teki dokunulan-blok yaklaşımı gibi).
+ */
+export function diffSnapshots(a, b) {
+  const ba = new Map(a.blocks), bb = new Map(b.blocks), la = new Map(a.layers), lb = new Map(b.layers);
+  const blocks = [], layers = [], layouts = [];
+  for (const k of new Set([...ba.keys(), ...bb.keys()])) if (ba.get(k) !== bb.get(k)) blocks.push([k, ba.get(k), bb.get(k)]);
+  for (const k of new Set([...la.keys(), ...lb.keys()])) if (!sameLayer(la.get(k), lb.get(k))) layers.push([k, la.get(k), lb.get(k)]);
+  const pa = new Map(a.layouts);
+  for (const [L, ents] of b.layouts) if (pa.has(L) && pa.get(L) !== ents) layouts.push([L, pa.get(L), ents]);
+  return {
+    blocks, layers, layouts,
+    blockOrder: { before: a.blocks.map(([k]) => k), after: b.blocks.map(([k]) => k) },
+    layerOrder: { before: a.layers.map(([k]) => k), after: b.layers.map(([k]) => k) },
+  };
+}
+/** Map'e (yerinde) dokunulan anahtarları yazar; yeniden eklenen anahtar olursa sıra hedef kopyadaki sıraya göre kurulur */
+function patchMap(map, rows, idx, order, copy) {
+  let readd = false;
+  for (const r of rows) {
+    const v = r[idx];
+    if (v === undefined) map.delete(r[0]);
+    else { if (!map.has(r[0])) readd = true; map.set(r[0], copy ? { ...v } : v); }
+  }
+  if (!readd) return;
+  const pos = new Map(order.map((k, i) => [k, i]));
+  const cur = [...map.entries()];
+  const known = cur.filter(([k]) => pos.has(k)).sort((x, y) => pos.get(x[0]) - pos.get(y[0]));
+  const rest = cur.filter(([k]) => !pos.has(k));
+  map.clear();
+  for (const [k, v] of known.concat(rest)) map.set(k, v);
+}
+/** Farkı belgeye uygular: dir 'before' (geri al) ya da 'after' (yinele) */
+export function applyDiff(doc, d, dir) {
+  const i = dir === 'before' ? 1 : 2;
+  patchMap(doc.blocks, d.blocks, i, d.blockOrder[dir], false);
+  patchMap(doc.layers, d.layers, i, d.layerOrder[dir], true);
+  for (const r of d.layouts) r[0].entities = r[i];
+}
 /** İki kopya arasında değişen blok adları */
 export function changedBlocks(a, b) {
   const ma = new Map(a.blocks), mb = new Map(b.blocks), out = new Set();
@@ -394,10 +445,11 @@ export function xrefTransaction(doc, label, mutate, { onRefresh = null } = {}) {
   const before = snapshot(doc);
   let res;
   try { res = mutate() || {}; } catch (err) { restoreSnapshot(doc, before); throw err; }
-  const after = snapshot(doc);
-  const names = changedBlocks(before, after);
+  const diff = diffSnapshots(before, snapshot(doc));
+  const names = new Set(diff.blocks.map(([k]) => k));
   const refresh = () => { rebuildRefs(doc, names); onRefresh?.(); };
-  doc.commit(label, res.changes || [], { undo: () => { restoreSnapshot(doc, before); refresh(); }, redo: () => { restoreSnapshot(doc, after); refresh(); } });
+  // yalnız dokunulan bloklar/katmanlar geri yazılır (tam kopya geri yüklemesi sonraki kayıtsız blok/katman değişikliklerini silerdi)
+  doc.commit(label, res.changes || [], { undo: () => { applyDiff(doc, diff, 'before'); refresh(); }, redo: () => { applyDiff(doc, diff, 'after'); refresh(); } });
   refresh();
   return res;
 }
@@ -414,7 +466,7 @@ export function applySilently(doc, mutate) {
 function layerUsedByHost(doc, layer) {
   for (const it of doc.items.values()) if (it.e.layer === layer) return true;
   for (const L of doc.layouts || []) { const list = L._doc ? [...L._doc.items.values()].map((i) => i.e) : L.entities || []; if (list.some((e) => e?.layer === layer)) return true; }
-  for (const [bn, b] of doc.blocks) { if (b._xref || b._xdep) continue; if ((b.entities || []).some((e) => e?.layer === layer)) return true; }
+  for (const [bn, b] of doc.blocks) { if (isXrefBlock(b) || b._xdep) continue; if ((b.entities || []).some((e) => e?.layer === layer)) return true; }
   return false;
 }
 
@@ -425,7 +477,7 @@ function layerUsedByHost(doc, layer) {
  */
 export function loadXref(doc, name, content, meta = {}, { visretain = true } = {}) {
   const old = doc.blocks.get(name);
-  if (old && !old._xref) throw new Error(`"${name}" dış referans değil (sıradan blok)`);
+  if (old && !isXrefBlock(old)) throw new Error(`"${name}" dış referans değil (sıradan blok)`);
   const x0 = old?._xref || {};
   const saved = x0.saved || {};
   const prev = new Map();
@@ -451,7 +503,7 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
   for (const n of content.nested) {
     const b = doc.blocks.get(n.name);
     const parents = new Set(b?._xref?.parents || []); parents.add(name);
-    if (b?._xref) doc.blocks.set(n.name, { ...b, _xref: { ...b._xref, parents: [...parents] } });
+    if (isXrefBlock(b)) doc.blocks.set(n.name, { ...b, _xref: { ...b._xref, parents: [...parents] } });
     else doc.blocks.set(n.name, { name: n.name, basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: n.path, pathType: pathTypeOf(n.path), file: baseName(n.path), overlay: false, status: XREF_STATUS.UNRESOLVED, parents: [name], found: null } });
   }
   return x;
@@ -466,7 +518,7 @@ export function attachXref(doc, name, content, meta = {}, opts = {}) {
 /** Durum/meta günceller (blok nesnesi yenilenir) */
 export function setXrefMeta(doc, name, patch) {
   const b = doc.blocks.get(name);
-  if (!b?._xref) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
   doc.blocks.set(name, { ...b, _xref: { ...b._xref, ...patch } });
   return doc.blocks.get(name)._xref;
 }
@@ -477,7 +529,7 @@ function ownedNested(doc, name) {
   const b = doc.blocks.get(name);
   for (const n of b?._xref?.nested || []) {
     const c = doc.blocks.get(n);
-    if (!c?._xref) continue;
+    if (!isXrefBlock(c)) continue;
     const refs = referencesOf(doc, n);
     const others = [...refs.blocks].filter((p) => p !== name && !isDep(p, name));
     if (!refs.count && !others.length) out.push(n);
@@ -488,7 +540,7 @@ function ownedNested(doc, name) {
 /** UNLOAD: içerik ve bağımlı semboller kaldırılır, eklemeler ve yol kalır; katman durumları saklanır */
 export function unloadXref(doc, name) {
   const b = doc.blocks.get(name);
-  if (!b?._xref) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
   const kids = ownedNested(doc, name);
   const saved = { ...(b._xref.saved || {}) };
   for (const k of depLayers(doc, name)) {
@@ -507,9 +559,9 @@ export function unloadXref(doc, name) {
  */
 export function detachXref(doc, name) {
   const b = doc.blocks.get(name);
-  if (!b?._xref) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
   const refs = referencesOf(doc, name);
-  const xparents = [...refs.blocks].filter((p) => doc.blocks.get(p)?._xref || xrefOfDependent(doc, p));
+  const xparents = [...refs.blocks].filter((p) => isXrefBlock(doc.blocks.get(p)) || xrefOfDependent(doc, p));
   if (xparents.length) throw new Error(`"${name}" iç içe dış referanstır (${xparents.join(', ')} içinde) — üst referansı ayırın ya da bağlayın`);
   const removed = [];
   const changes = refs.model.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null }));
@@ -519,14 +571,14 @@ export function detachXref(doc, name) {
     else { const drop = new Set(r.idx); r.L.entities = r.L.entities.filter((_, i) => !drop.has(i)); }
   }
   // sıradan blokların içindeki eklemeler (kullanıcı XREF eklemesini bloğa almış olabilir)
-  for (const bn of refs.blocks) { const pb = doc.blocks.get(bn); if (pb && !pb._xref && !pb._xdep) doc.blocks.set(bn, { ...pb, entities: pb.entities.filter((e) => !(e?.type === 'INSERT' && e.name === name)) }); }
+  for (const bn of refs.blocks) { const pb = doc.blocks.get(bn); if (pb && !isXrefBlock(pb) && !pb._xdep) doc.blocks.set(bn, { ...pb, entities: pb.entities.filter((e) => !(e?.type === 'INSERT' && e.name === name)) }); }
   const rm = (x) => {
     const kids = ownedNested(doc, x);
     for (const k of depBlocks(doc, x)) doc.blocks.delete(k);
     doc.blocks.delete(x);
     removed.push(x);
     for (const k of depLayers(doc, x)) if (!layerUsedByHost(doc, k)) doc.layers.delete(k);
-    for (const k of kids) if (doc.blocks.get(k)?._xref) {
+    for (const k of kids) if (isXrefBlock(doc.blocks.get(k))) {
       // çocuğun başka üstü kalmadıysa o da ayrılır
       const r2 = referencesOf(doc, k);
       if (!r2.count && ![...r2.blocks].some((p) => doc.blocks.has(p))) rm(k);
@@ -538,7 +590,7 @@ export function detachXref(doc, name) {
 }
 
 /** Bağlanabilir mi: yüklü ya da içeriği bellekte olan (yeniden yüklenmeli / bulunamadı) referans */
-export const isBindable = (b) => !!b?._xref && (b._xref.status === XREF_STATUS.LOADED || ((b._xref.status === XREF_STATUS.RELOAD || b._xref.status === XREF_STATUS.NOTFOUND) && (b.entities || []).length > 0));
+export const isBindable = (b) => isXrefBlock(b) && (b._xref.status === XREF_STATUS.LOADED || ((b._xref.status === XREF_STATUS.RELOAD || b._xref.status === XREF_STATUS.NOTFOUND) && (b.entities || []).length > 0));
 
 /** Bağlama hedef adı (ConflictPolicy) */
 export function bindTargetName(src, xname, { exists, type = 'bind', policy = null }) {
@@ -569,14 +621,14 @@ export function renameRefs(e, layerMap, blockMap) {
  */
 export function bindXref(doc, name, { type = 'bind', policy = null } = {}) {
   const b = doc.blocks.get(name);
-  if (!b?._xref) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
   if (!isBindable(b)) throw new Error(`"${name}" yüklü değil — bağlamadan önce yeniden yükleyin`);
   const bound = [];
   const layerMap = new Map(), blockMap = new Map();
   // önce iç içe referanslar
   for (const n of b._xref.nested || []) {
     const c = doc.blocks.get(n);
-    if (!c?._xref) continue;
+    if (!isXrefBlock(c)) continue;
     if (!isBindable(c)) throw new Error(`İç içe "${n}" yüklü değil — önce yükleyin ya da ayırın`);
     const r = bindXref(doc, n, { type, policy });
     bound.push(...r.bound);
@@ -619,7 +671,7 @@ export function bindXref(doc, name, { type = 'bind', policy = null } = {}) {
     if (ne.layer !== e.layer || ne.name !== e.name || (e.attribs && JSON.stringify(ne.attribs) !== JSON.stringify(e.attribs))) changes.push({ id, before: structuredClone(e), after: structuredClone(ne) });
   }
   for (const [bn, pb] of doc.blocks) {
-    if (pb._xref || pb._xdep || bn === name) continue;
+    if (isXrefBlock(pb) || pb._xdep || bn === name) continue;
     let hit = false;
     const ents = (pb.entities || []).map((e) => { const ne = renameRefs(e, lm, bm); if (ne.layer !== e.layer || ne.name !== e.name) hit = true; return ne; });
     if (hit) doc.blocks.set(bn, { ...pb, entities: ents });
@@ -698,7 +750,7 @@ export function markXrefsFromDb(doc, db) {
 
 /** DXF BLOCK yazımı: dış referans bloğu bayrakları, yolu ve içeriksiz yazım (AutoCAD içeriği dosyadan okur) */
 export function xrefBlockWriteInfo(b, name, doc) {
-  if (b?._xref) return { flags: 4 | (b._xref.overlay ? 8 : 0), path: b._xref.path || b._xref.file || '', noEntities: true };
+  if (isXrefBlock(b)) return { flags: 4 | (b._xref.overlay ? 8 : 0), path: b._xref.path || b._xref.file || '', noEntities: true };
   if (b?._xdep || (doc && xrefOfDependent(doc, name))) return { flags: 16 | 32, path: '', noEntities: true };
   return null;
 }

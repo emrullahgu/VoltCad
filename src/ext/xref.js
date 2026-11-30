@@ -17,9 +17,9 @@ import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, bindXref,
   setXrefMeta, listXrefs, listUnderlays, xrefTransaction, applySilently, rebuildRefs, candidatePaths, makeStoredPath, pathTypeOf, baseName,
   samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
-  referencesOf, isBindable, xrefBlocks,
+  referencesOf, isBindable, xrefBlocks, isXrefBlock,
 } from '../xref.js';
-import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix } from '../xclip.js';
+import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix, CLIP_MAX_CHUNKS, clipFitsXdata } from '../xclip.js';
 import { tess, primsBBox, I, apply } from '../geometry.js';
 import { newId } from '../editor.js';
 
@@ -47,7 +47,7 @@ registerBlockWriteHook((b, name, doc) => xrefBlockWriteInfo(b, name, doc));
 registerPrimFilter((e, prims, doc) => (e?.type === 'INSERT' && e._xclip ? applyXclip(e, prims, doc.blocks, { frame: getSysvar('XCLIPFRAME', 2) }) : undefined));
 
 // XCLIP: VoltCAD XDATA'sında (parçalı) + AutoCAD SPATIAL_FILTER (ACAD_FILTER/SPATIAL sözlüğü)
-const CLIP_CHUNKS = 8;
+const CLIP_CHUNKS = CLIP_MAX_CHUNKS; // chunkString üst sınırıyla aynı (daha azı uzun sınırı yarım yazar, geri okumada kaybolurdu)
 for (let i = 0; i < CLIP_CHUNKS; i++) {
   registerXdataField({
     key: `xclip${i}`, label: i ? undefined : 'XCLIP sınırı',
@@ -121,7 +121,7 @@ registerNativeHook({
   load: (doc) => { if (xrefBlocks(doc).size) scheduleResolve(doc, { check: true }); },
 });
 function applyUnloadMarks(doc) {
-  for (const n of doc._xrefUnl || []) { const b = doc.blocks.get(n); if (b?._xref && !(b.entities || []).length) doc.blocks.set(n, { ...b, _xref: { ...b._xref, status: XREF_STATUS.UNLOADED } }); }
+  for (const n of doc._xrefUnl || []) { const b = doc.blocks.get(n); if (isXrefBlock(b) && !(b.entities || []).length) doc.blocks.set(n, { ...b, _xref: { ...b._xref, status: XREF_STATUS.UNLOADED } }); }
   delete doc._xrefUnl;
 }
 function queueClipRebuild(doc) {
@@ -232,7 +232,7 @@ function applyPrepared(doc, prep, { attach = false } = {}) {
     if (attach && i === 0) attachXref(doc, it.name, it.content, it.meta, { visretain });
     else loadXref(doc, it.name, it.content, it.meta, { visretain });
   });
-  for (const m of prep.missing) if (doc.blocks.get(m.name)?._xref) setXrefMeta(doc, m.name, { status: XREF_STATUS.NOTFOUND, note: m.reason });
+  for (const m of prep.missing) if (isXrefBlock(doc.blocks.get(m.name))) setXrefMeta(doc, m.name, { status: XREF_STATUS.NOTFOUND, note: m.reason });
 }
 
 /** Çözülmemiş (içeriksiz) üst düzey referansları bulup yükler */
@@ -241,7 +241,7 @@ async function resolveAll(doc, { silent = true } = {}) {
   for (const r of listXrefs(doc)) {
     if (r.status !== XREF_STATUS.UNRESOLVED && r.status !== XREF_STATUS.NOTFOUND) continue;
     const b = doc.blocks.get(r.name);
-    if (!b?._xref || (b.entities || []).length) continue;
+    if (!isXrefBlock(b) || (b.entities || []).length) continue;
     if (r.nestedIn.length && !r.count) continue; // iç içe: üstüyle birlikte yüklenir
     const f = (await readCandidates(candidatePaths(b._xref.path, hostPath(), b._xref.found))) || (!desk() ? S.cache.get(baseName(b._xref.path).toUpperCase()) : null);
     if (!f) { if (b._xref.status !== XREF_STATUS.NOTFOUND) applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND })); continue; }
@@ -440,7 +440,7 @@ async function reloadXrefs(names, { browse = false } = {}) {
   const fails = [];
   for (const name of names) {
     const b = doc.blocks.get(name);
-    if (!b?._xref) continue;
+    if (!isXrefBlock(b)) continue;
     let f = null;
     if (!browse) f = await readCandidates(candidatePaths(b._xref.path, hostPath(), b._xref.found));
     if (!f && !desk() && !browse && b._xref.status === XREF_STATUS.UNLOADED) f = S.cache.get(String(b._xref.file || baseName(b._xref.path)).toUpperCase()) || null;
@@ -463,7 +463,7 @@ async function reloadXrefs(names, { browse = false } = {}) {
     } catch (err) { msg('Yeniden yükleme başarısız: ' + err.message, true); }
   }
   if (fails.length) {
-    applySilently(doc, () => { for (const n of fails) if (doc.blocks.get(n)?._xref) setXrefMeta(doc, n, { status: XREF_STATUS.NOTFOUND }); });
+    applySilently(doc, () => { for (const n of fails) if (isXrefBlock(doc.blocks.get(n))) setXrefMeta(doc, n, { status: XREF_STATUS.NOTFOUND }); });
     msg(`Bulunamadı: ${fails.join(', ')} — "Gözat…" ile dosyayı seçin`, true);
   }
   if (preps.length) msg(`Yeniden yüklendi: ${preps.map((p) => p.name).join(', ')}`);
@@ -471,9 +471,9 @@ async function reloadXrefs(names, { browse = false } = {}) {
 }
 function unloadXrefs(names) {
   const doc = model();
-  const ok = names.filter((n) => doc.blocks.get(n)?._xref && doc.blocks.get(n)._xref.status !== XREF_STATUS.UNLOADED);
+  const ok = names.filter((n) => isXrefBlock(doc.blocks.get(n)) && doc.blocks.get(n)._xref.status !== XREF_STATUS.UNLOADED);
   if (!ok.length) { msg('Boşaltılacak yüklü dış referans yok'); return; }
-  try { xrefTransaction(doc, `XREF boşalt: ${ok.join(', ')}`, () => { for (const n of ok) if (doc.blocks.get(n)?._xref) unloadXref(doc, n); }, { onRefresh }); msg(`Boşaltıldı: ${ok.join(', ')} (yol ve eklemeler korunur; Yeniden yükle ile geri gelir)`); } catch (err) { msg(err.message, true); }
+  try { xrefTransaction(doc, `XREF boşalt: ${ok.join(', ')}`, () => { for (const n of ok) if (isXrefBlock(doc.blocks.get(n))) unloadXref(doc, n); }, { onRefresh }); msg(`Boşaltıldı: ${ok.join(', ')} (yol ve eklemeler korunur; Yeniden yükle ile geri gelir)`); } catch (err) { msg(err.message, true); }
 }
 async function detachXrefs(names) {
   const h = H(), doc = model();
@@ -484,7 +484,7 @@ async function detachXrefs(names) {
   try {
     xrefTransaction(doc, `XREF ayır: ${names.join(', ')}`, () => {
       const changes = [];
-      for (const n of names) { if (!doc.blocks.get(n)?._xref) continue; const r = detachXref(doc, n); changes.push(...r.changes); papers.push(...r.paperDeletes); }
+      for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = detachXref(doc, n); changes.push(...r.changes); papers.push(...r.paperDeletes); }
       return { changes };
     }, { onRefresh });
   } catch (err) { msg(err.message, true); return; }
@@ -517,7 +517,7 @@ function bindXrefs(names, { type = 'bind', policy = null } = {}) {
   try {
     xrefTransaction(doc, `XREF bağla (${type === 'insert' ? 'Ekle' : 'Bağla'}): ${names.join(', ')}`, () => {
       const changes = [];
-      for (const n of names) { if (!doc.blocks.get(n)?._xref) continue; const r = bindXref(doc, n, { type, policy }); changes.push(...r.changes); res.push(...r.bound); }
+      for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = bindXref(doc, n, { type, policy }); changes.push(...r.changes); res.push(...r.bound); }
       return { changes };
     }, { onRefresh });
   } catch (err) { msg(err.message, true); return; }
@@ -529,7 +529,7 @@ function setType(name, overlay) {
 }
 async function pathDialog(name) {
   const h = H(), { h: el } = h, doc = model();
-  const x = doc.blocks.get(name)?._xref;
+  const x = isXrefBlock(doc.blocks.get(name)) ? doc.blocks.get(name)._xref : null;
   if (!x) return;
   const hp = hostPath();
   const r = await h.openDlg((form, resolve, close) => {
@@ -656,7 +656,7 @@ function renderPalette(el) {
 function attachExisting(name) {
   const h = H(), ed = h.editor, doc = model();
   const b = doc.blocks.get(name);
-  if (!b?._xref) return;
+  if (!isXrefBlock(b)) return;
   const prims = [];
   try { for (const e of b.entities || []) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); } catch { /* yok say */ }
   const opts = { name, sx: 1, sy: 1, rot: 0 };
@@ -830,7 +830,8 @@ registerTool('xclip', (ed) => {
     if (!n) { ed.app.message(err?.message || 'Kırpma sınırı uygulanamadı', true); return; }
     const cs = changes.map(([id, c]) => { const e = doc.items.get(id).e; const after = structuredClone(e); after._xclip = c; return { id, before: structuredClone(e), after }; });
     doc.commit('XCLIP', cs);
-    ed.finishTool(`${n} eklemeye ${invert ? 'ters ' : ''}kırpma sınırı uygulandı${err ? ` (${ids.length - n} atlandı: ${err.message})` : ''}`);
+    const big = changes.some(([, c]) => !clipFitsXdata(c));
+    ed.finishTool(`${n} eklemeye ${invert ? 'ters ' : ''}kırpma sınırı uygulandı${err ? ` (${ids.length - n} atlandı: ${err.message})` : ''}${big ? ' — UYARI: sınır çok köşeli, DXF\'e VoltCAD XDATA\'sı olarak sığmaz (yalnız AutoCAD SPATIAL_FILTER yazılır; .vcad korunur)' : ''}`);
   }
   function genPolyline() {
     const ents = [];
