@@ -10,6 +10,7 @@ import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 import { planHandles } from './dxfident.js';
+import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -461,10 +462,10 @@ export function writeDxf2004(doc) {
       }
       out.i(97, 0);
     });
-    out.i(75, e.hatchStyle || 0); out.i(76, 1);
+    out.i(75, e.hatchStyle || 0); out.i(76, !solid && [0, 2].includes(e.patternType) ? e.patternType : 1); // 0 kullanıcı tanımlı, 1 öntanımlı, 2 özel (.PAT)
     if (!solid) {
-      out.f(52, ((e.patternAngle || 0) * R2D)); out.f(41, e.patternScale || 1); out.i(77, 0);
-      const lines = e.definitionLines || [];
+      out.f(52, ((e.patternAngle || 0) * R2D)); out.f(41, e.patternScale || 1); out.i(77, e.patternDouble ? 1 : 0);
+      const lines = defLinesOf(e); // tanım çizgisi yoksa yerleşik desenden (src/hatchpat.js)
       out.i(78, lines.length);
       for (const L of lines) {
         out.f(53, L.angle * R2D); out.f(43, L.base?.x || 0); out.f(44, L.base?.y || 0); out.f(45, L.offset?.x || 0); out.f(46, L.offset?.y || 0);
@@ -473,6 +474,7 @@ export function writeDxf2004(doc) {
       }
     }
     out.i(98, 0);
+    for (const [c, v, t] of gradientDxfPairs(e)) { if (t === 's') out.s(c, v); else if (t === 'f') out.f(c, v); else out.i(c, v); } // gradyan 450–470
   }
 
   function writeExploded(e, owner) {

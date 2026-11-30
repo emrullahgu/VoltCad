@@ -5,6 +5,7 @@ import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
+import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -76,6 +77,7 @@ async function pageContent(doc, o) {
   ops.push(`q ${n(ax0 * PT)} ${n(ay0 * PT)} ${n((ax1 - ax0) * PT)} ${n((ay1 - ay0) * PT)} re W n`);
   const layerCol = (name) => doc.layers.get(name)?.color || '#ffffff';
   let curStroke = '', curFill = '', curW = -1, curDash = '';
+  const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
   const colorOf = (p) => (o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
@@ -146,6 +148,10 @@ async function pageContent(doc, o) {
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
+        if (p.gradient) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading)
+          const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, o.mono);
+          if (sh) { const nm = `Sh${shadings.length}`; shadings.push(`/${nm} ${sh}`); ops.push(`q ${path} W* n /${nm} sh Q`); continue; }
+        }
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
         const lines = hatchSegments(p, k);
@@ -200,7 +206,7 @@ async function pageContent(doc, o) {
   }
   const content = ops.join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
-  return { W: PW * PT, H: PH * PT, stream, scaleText };
+  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings };
 }
 
 export async function plotPdf(doc, o) {
@@ -217,35 +223,9 @@ export async function plotPdfMulti(pages, title = 'VoltCAD') {
 
 /** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
 export function hatchSegments(p, k = 1, maxLines = 20000) {
-  const out = [];
-  if (!p.lines?.length) return out;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { minX = Math.min(minX, r[i]); maxX = Math.max(maxX, r[i]); minY = Math.min(minY, r[i + 1]); maxY = Math.max(maxY, r[i + 1]); }
-  const diag = Math.hypot(maxX - minX, maxY - minY), mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
-  const edges = [];
-  for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; edges.push([r[i], r[i + 1], r[j], r[j + 1]]); }
-  for (const L of p.lines) {
-    const dx = Math.cos(L.angle), dy = Math.sin(L.angle), nx = -dy, ny = dx;
-    const step = Math.abs(L.offset.x * nx + L.offset.y * ny);
-    if (!(step > 0) || step * k < 0.05) continue;
-    const d0 = (mx - L.base.x) * nx + (my - L.base.y) * ny;
-    const k0 = Math.floor((d0 - diag / 2) / step), k1 = Math.ceil((d0 + diag / 2) / step);
-    if (k1 - k0 > maxLines) continue;
-    for (let q = k0; q <= k1; q++) {
-      const px = L.base.x + nx * q * step, py = L.base.y + ny * q * step;
-      const ts = [];
-      for (const [ax, ay, bx, by] of edges) {
-        const ex = bx - ax, ey = by - ay, den = dx * ey - dy * ex;
-        if (Math.abs(den) < 1e-14) continue;
-        const t = ((ax - px) * ey - (ay - py) * ex) / den, u = ((ax - px) * dy - (ay - py) * dx) / den;
-        if (u >= 0 && u < 1) ts.push(t);
-      }
-      ts.sort((a, b) => a - b);
-      for (let i = 0; i + 1 < ts.length; i += 2) out.push([px + dx * ts[i], py + dy * ts[i], px + dx * ts[i + 1], py + dy * ts[i + 1]]);
-      if (out.length > maxLines * 4) return out;
-    }
-  }
-  return out;
+  // kesikli desenler (DXF 49), adalar ve sağlam tepe noktası kuralı: src/hatchpat.js (k·adım < 0,05 mm aile atlanır)
+  if (!p.lines?.length) return [];
+  return patternSegments(p.rings, p.lines, { k, minStep: 0.05, maxLines, maxSegs: maxLines * 4 });
 }
 
 const latin1Safe = (s) => s.replace(/[^\x00-\x7f]/g, '?');
@@ -276,7 +256,7 @@ export function buildPdf(pages, title) {
   obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   pages.forEach((pg, i) => {
     const pn = first + i * 2, cn = pn + 1;
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents ${cn} 0 R >>`);
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''} >> /Contents ${cn} 0 R >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
   const total = first + pages.length * 2;

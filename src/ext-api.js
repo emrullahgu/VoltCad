@@ -213,3 +213,19 @@ registry.entityTess = registry.entityTess || {};
 registry.exploders = registry.exploders || {};
 export function registerEntityTess(type, fn) { registry.entityTess[String(type).toUpperCase()] = fn; }
 export function registerExploder(type, fn) { registry.exploders[String(type).toUpperCase()] = fn; }
+// ---- d2/hatch2 ----
+// Tarama (src/ext/hatch2.js) için kancalar:
+//   registerCommitHook({before?: (doc, changes) => void, after?: (doc, changes) => change[]|void})
+//       document.commit: before — UID damgasından önce (changes yerinde düzenlenebilir: ör. kopyalanan ilişkili tarama);
+//       after — değişiklikler uygulanıp kısıtlar çözüldükten sonra; dönen [{id, before, after}] aynı geri alma adımına eklenir
+//       (ilişkili taramanın sınırı değişince yeniden kurulması). Hatalı kanca yok sayılır.
+//   registerHatchBuilder((ed, {paths, ids, rings, res}) => entity[] | null)
+//       HATCH aracı: iletişim kutusu sonucundan tarama varlık(lar)ı kurar (null: yerleşik makeHatch kullanılır).
+//       rings[i].seed: o halkanın iç noktası (tıklanan nokta)
+//   registerHatchBoundaryFilter((e) => boolean)   HATCH aracında "kapalı nesne seç" için ek nesne türleri (ELLIPSE, SPLINE…)
+registry.commitHooks = [];
+registry.hatchBuilder = null;
+registry.hatchBoundaryOk = null;
+export function registerCommitHook(h) { registry.commitHooks.push(h); }
+export function registerHatchBuilder(fn) { registry.hatchBuilder = fn; }
+export function registerHatchBoundaryFilter(fn) { registry.hatchBoundaryOk = fn; }
