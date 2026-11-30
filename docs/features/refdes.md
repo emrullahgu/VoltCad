@@ -20,7 +20,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `DEVICETAG`, `DTATA`, `CIHAZKODU` | Seçili sembollere DT, işlev ve konum yazar; sınıf harfini elle belirler; numaralamada kilitler. Tam tanımı, ızgara adresini ve çakışmayı anında gösterir. Çoklu seçimde DT değişmez, farklı değerli alanlar boş bırakılırsa korunur |
 | `DEVICETAGCHECK`, `DTDENETIM` | Çakışan tam tanımlar, geçersiz etiketler, sınıf uyuşmazlıkları, etiketsiz cihazlar ve aynı sayfa tanımı. "Seç" düğmeleri geçerli alandaki sembolleri seçer; çakışanlar / etiketsizler doğrudan DTNUM'a aktarılır |
 
-Tüm değişiklikler (yapı verisi, sayfa kaydı, öznitelikler, ızgara çizimi) **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen numaralama da tek Ctrl+Z ile geri alınır. Araçlar ▾ menüsünde beş komutun karşılığı vardır.
+Tüm değişiklikler (yapı verisi, sayfa kaydı, öznitelikler, ızgara çizimi) **tek geri alma adımıdır**. Birden çok alanı (model + paftalar) etkileyen numaralama ve yapı kodu yeniden adlandırmada her alanın değişikliği o alanın kendi geri alma yığınına ve işlem günlüğüne yazılır (`src/multicommit.js`); komutun verildiği alanda Ctrl+Z öteki alanlardaki bağlı adımları da geri alır — ancak yalnız o alanda adım hâlâ en üstteyse. Sonradan o alanda yapılmış bir düzenleme varsa (ör. TAŞI) ona dokunulmaz; o alanın etiketleri kendi sekmesinde ayrıca geri alınabilir. Araçlar ▾ menüsünde beş komutun karşılığı vardır.
 
 ## Veri modeli
 ```text
@@ -55,9 +55,9 @@ doc.vcRefdes = {
 - **Şablon belirteçleri:** `{L}` sınıf harfi, `{N}` sayaç (`{N:2}` iki haneli), `{S}` sayfa no (yalnız harf/rakam), `{C}` ızgara sütunu (`{C:2}`), `{R}` satır harfi. Hazırlar: `{L}{N}` (F1, F2 …), `{S}{L}{C}` (3F4), `{L}{S}{C:2}` (F304), `{L}{S}{N:2}` (F301 …). Şablonda nokta düzey ayırıcıdır (`3F4.1` → `-3F4` altında `1`).
 - **Sayaç grubu:** sınıf harfi + (yapı başına: tam yapı anahtarı | sayfa başına: sayfa sırası) + (`{S}` varsa ve kapsam sayfa değilse sayfa). Proje kapsamında tek sayaç.
 - **Sıra:** sayfa (pafta sekme sırası; model alanında hiçbir pencereye düşmeyen cihazlar en sona) → sütun yönünde: sütun, x artan, y azalan; satır yönünde: satır, y azalan, x artan → alan adı → kimlik.
-- **Boşluk doldurma açık:** sayaç başlangıçtan başlar ve dolu tam tanımlar atlanır. **Kapalı:** grubun şablonla geri çözülebilen en büyük numarasından (+ adım) devam eder. Sayaçsız şablonda (`{S}{L}{C}`) aynı hücrede ikinci cihaz `.1`, `.2` alt düzeyini alır.
+- **Boşluk doldurma açık:** sayaç başlangıçtan başlar ve dolu tam tanımlar atlanır. **Kapalı:** grubun şablonla geri çözülebilen en büyük numarasından (+ adım) devam eder. Sayaçsız şablonda (`{S}{L}{C}`) aynı hücrede ikinci cihaz `.1`, `.2` alt düzeyini alır (taban başına sıradaki ek tutulur; arama doğrusal sürelidir).
 - **Kipler:** *yalnız etiketsiz* (DT'si olmayan ya da geçersiz olanlar); *yalnız çakışan / geçersiz* (sırada ilk örnek korunur, sonrakiler yeniden numaralanır); *tümü* (kilitsizler). Kilitli cihazlar her zaman korunur ve atlananlar listesinde nedeniyle gösterilir.
-- **Teklik** tam tanım üzerinden denetlenir: aynı `-F1` farklı `=`/`+` yapılarında çakışma değildir. DT harfinin sembol sınıfıyla uyuşmaması (önek ilişkisi yoksa) "sınıf uyuşmazlığı" olarak bildirilir.
+- **Teklik** tam tanım üzerinden denetlenir (numaralamada dolu tanımlar projenin yön sırasından bağımsız, kanonik sırayla karşılaştırılır): aynı `-F1` farklı `=`/`+` yapılarında çakışma değildir. DT harfinin sembol sınıfıyla uyuşmaması (önek ilişkisi yoksa) "sınıf uyuşmazlığı" olarak bildirilir.
 
 ## Izgara ve adres formülleri
 - Izgara dikdörtgeni `[x0, y0, x1, y1]`: kayıtlı `rect`, yoksa pafta sınırı (layout min/max, yoksa görünüm pencerelerinin kapsamı) − kenar payı.

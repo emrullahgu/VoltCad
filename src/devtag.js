@@ -275,9 +275,11 @@ export function planNumbering(devs, opt = {}) {
   };
   const todo = sorted.filter(target);
   const todoSet = new Set(todo);
-  // dolu tam tanımlayıcılar (numaralanmayacak cihazlar)
+  // dolu tam tanımlayıcılar (numaralanmayacak cihazlar). d.full projenin yön sırasıyla (data.order) yazılır; adaylar
+  // varsayılan sırayla karşılaştırıldığından anahtar burada sıradan bağımsız (varsayılan sıra) yeniden kurulur
+  const canon = (struct, prod) => formatRefdes({ aspects: { ...struct.aspects, '-': prod } });
   const taken = new Set();
-  for (const d of devs) if (!todoSet.has(d) && d.full) taken.add(d.full);
+  for (const d of devs) if (!todoSet.has(d) && d.prod) taken.add(canon(d.struct, d.prod));
   const useN = hasTok(tpl, 'N');
   const groupKey = (d) => {
     const parts = [d.letters];
@@ -299,11 +301,12 @@ export function planNumbering(devs, opt = {}) {
     }
   }
   const assign = [];
+  const nextSuffix = new Map(); // {N}'siz şablon: taban başına sıradaki ek (.1, .2 …) — her cihazda baştan aramamak için
   for (const d of todo) {
     const v = vars(d);
     const parent = d.prod && d.prod.length > 1 ? d.prod.slice(0, -1) : [];
     const prodOf = (cand) => [...parent, ...cand.split('.')]; // nokta düzey ayırıcıdır ("3F4.1" → 3F4 altında 1)
-    const fullOf = (prod) => formatRefdes({ aspects: { ...d.struct.aspects, '-': prod } });
+    const fullOf = (prod) => canon(d.struct, prod);
     let dt = null;
     if (useN) {
       const k = groupKey(d);
@@ -315,9 +318,11 @@ export function planNumbering(devs, opt = {}) {
       counters.set(k, n + step);
     } else {
       const base = expandTemplate(tpl, v);
-      for (let i = 0; i < 100000; i++) {
+      const bk = fullOf(prodOf(base));
+      const i0 = nextSuffix.get(bk) ?? 0;
+      for (let i = i0; i < i0 + 100000; i++) {
         const cand = i ? `${base}.${i}` : base;
-        if (!taken.has(fullOf(prodOf(cand)))) { dt = cand; break; }
+        if (!taken.has(fullOf(prodOf(cand)))) { dt = cand; nextSuffix.set(bk, i + 1); break; }
       }
     }
     const prod = dt ? prodOf(dt) : null;

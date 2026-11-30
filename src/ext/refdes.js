@@ -23,6 +23,7 @@ import {
   FORMATS, DEFAULT_OPTIONS, DT_TAG, FN_TAG, LOC_TAG, SYMBOL_CLASS,
 } from '../devtag.js';
 import { writeRefdesXrecord } from '../refdesdxf.js';
+import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 
 // ---------------------------------------------------------------- kalıcılık (DOM'suz kayıtlar)
@@ -89,25 +90,23 @@ function sized(H, width, build) {
 }
 
 /**
- * Çok belgeli tek geri alma adımı: geçerli belgenin değişiklikleri normal commit ile, diğer belgelerinkiler (model / öteki
- * paftalar) doğrudan uygulanır ve aynı adımın undo/redo kancalarında geri alınır. Yapı verisi önce/sonra anlık görüntüyle.
+ * Çok belgeli işlem: her belgenin değişiklikleri kendi commit hattından geçer (geri alma yığını, işlem kancaları, commit
+ * bildirimi / işlem günlüğü — src/multicommit.js). Geçerli belgedeki adım geri alınınca öteki belgelerdeki bağlı adımlar da
+ * (hâlâ en üstteyseler) geri alınır. Yapı verisi önce/sonra anlık görüntüyle, geçerli belgenin adımında.
  * @param {Map<doc, change[]>} per
  * @param {{dataBefore?, dataAfter?, cmd?}} o
  */
 function commitMulti(label, per, o = {}) {
   const H = getHost(), md = H.modelDoc, cur = H.doc;
-  const others = [...per].filter(([d, ch]) => d !== cur && ch.length);
   const withData = o.dataAfter !== undefined;
   const setData = (v) => { if (v && hasData(v)) md.vcRefdes = snap(v); else md.vcRefdes = emptyData(); };
-  const apply = (side) => {
-    for (const [d, ch] of others) { d._applyChanges(side === 'after' ? ch : [...ch].reverse(), side); d.dirty = true; d.emit('change'); }
-    if (withData) setData(side === 'after' ? o.dataAfter : o.dataBefore);
+  const side = (s) => {
+    if (withData) setData(s === 'after' ? o.dataAfter : o.dataBefore);
     md.dirty = true;
     scheduleRefresh();
   };
-  apply('after');
-  const own = per.get(cur) || [];
-  cur.commit(label, own, { undo: () => apply('before'), redo: () => apply('after'), journal: { cmd: o.cmd || null } });
+  side('after');
+  commitAcross(cur, per, label, { undo: () => side('before'), redo: () => side('after'), journal: { cmd: o.cmd || null } });
   H.renderer.request();
   scheduleRefresh();
 }
