@@ -18,7 +18,7 @@ Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `ill
 
 - `UGRNOKTA` / `UGRPOINT` / `UGRN` (Araçlar ▾ "UGR noktası"): armatürleri seçin. İsterseniz odayı veren kapalı polyline'ı da seçime ekleyin. Komut çalışınca gözlemci noktalarını tıklayın; Enter ile diyalog açılır. Diyalogda şunlar girilir:
   - Göz yüksekliği [m]: oturan gözlemci için 1,2, ayakta duran için 1,7 yaygın kabuldür (proje kabulü).
-  - Bakış açısı başlangıç / bitiş / adım [°]. Varsayılan 0–360° / 15°, yani 24 yön. Açı dünya +X ekseninden saat yönünün tersine ölçülür. 360°'lik tam turda bitiş değeri tekrar hesaplanmaz.
+  - Bakış açısı başlangıç / bitiş / adım [°]. Varsayılan 0–360° / 15°, yani 24 yön. Açı dünya +X ekseninden saat yönünün tersine ölçülür. 360°'lik tam turda bitiş değeri tekrar hesaplanmaz. Bitiş başlangıçtan küçük ya da eşitse aralık 0° üzerinden sarılır (örn. 270 → 90, kuzey üzerinden 270°…450° olarak taranır). Tarama en çok 720 yöndür; daha fazlası gerekiyorsa (örn. 0,1° adım) hesap yapılmaz, hata verilir — kısmi tarama en büyük değeri kaçırabileceğinden kesilmiş sonuç döndürülmez.
   - Lb kaynağı: "Otomatik" (önce `registerUgrBackground` kaynakları, yoksa kutu oda yaklaşımı), "E_ind [lx]" ya da "Lb [cd/m²]" (kullanıcı değeri).
   - Yansıtma ρ tavan / duvar / zemin, tavan yüksekliği (boş bırakılırsa en yüksek armatür), görüş alanı sınırı ve "FOTOMETRİ bakım faktörünü uygula" (varsayılan kapalı: UGR yeni durum değeriyle verilir).
   - Armatür tipi, montaj yüksekliği, eğim ve dönüş FOTOMETRİ ile aynı kuralla çözülür: ARMATURTIPI → öznitelik → blok eşlemesi → yükselti → tip → genel.
@@ -91,7 +91,7 @@ Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite (L9) y
 - **Yansıtma birleşimleri** (tavan/duvar/zemin): 70/50/20, 70/30/20, 50/50/20, 50/30/20, 30/30/20.
 - **Armatür düzeni:** armatürler göz düzleminin H üstünde, S = 0,25·H aralıklı düzenli ızgaradadır. Hücre merkezleri: (i + ½)·S.
 - **Gözlemci:** arka duvarın ortasında, göz düzleminde, görüş çizgisi Y boyunca yatay.
-- **Enine:** görüş çizgisi C0–C180 düzlemine paralel (armatür yerel +X ekseni görüş yönünde). **Boyuna:** görüş çizgisi C90–C270 düzlemine paralel. Kabul: doğrusal armatürde armatür ekseni C90–C270'tir (EN 13032-1 alışkanlığı). Üretici belgesiyle doğrulanmalıdır.
+- **Enine / boyuna (CIE 117 crosswise / endwise):** enine görünüşte armatür ekseni görüş çizgisine dik, boyunada paraleldir. **Armatür ekseni ışık yayan alanın uzun kenarından türetilir** (`tableAxis`): `emitDims` kabulüne göre L yerel X (C0–C180), W yerel Y (C90–C270) doğrultusundadır; L > W ise eksen C0–C180, aksi halde (kare ve yuvarlak dahil) C90–C270 alınır. Böylece EULUMDAT satır 16'daki boy (örn. 1200 × 100 mm) her zaman armatür ekseni sayılır ve PHFILE boyut kabulüyle çelişki olmaz. Kare / yuvarlak alanda eksen C90–C270 kabulüdür (doğrusal armatür alışkanlığı). Seçilen eksen diyalogda ve CSV'de yazılır; üretici belgesiyle doğrulanmalıdır.
 - **Normalizasyon:** 1000 lm. Göreli fotometride referans lamba akısı (EULUMDAT 1. set / IES lamba akısı), mutlak fotometride dağılımdan bulunan armatür akısıdır. Başka akı için UGR = UGR_tablo + 8·log10(Φ/1000). Düzeltme, tipin gerçek akısı için diyalogda ve CSV'de verilir.
 - **H'den bağımsızlık:** Σ L²ω/p² ∝ Φ/A_p ve Lb ∝ N·Φ/(X·Y·H²) olduğundan tablo H'ye bağlı değildir (test vardır). ω geçerlilik uyarıları tabloda gösterilmez.
 - **Hesap kolaylığı:** akı paylaşımında eksen başına en çok 16 temsilî armatür ağırlıklı olarak kullanılır. Kamaşma toplamında ise tüm armatürler hesaba girer.

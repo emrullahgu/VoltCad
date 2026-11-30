@@ -206,18 +206,27 @@ export function ugrAt(scene, eye, azDeg, { Lb, fov = true, table = null, detail 
   return out;
 }
 
+/** Bakış taramasında en çok yön sayısı (aşılırsa tarama kesilmez, hata verilir) */
+export const UGR_SWEEP_MAX = 720;
+
 /**
  * Bakış yönü taraması: from…to (to hariç, 360 tam tur) adım step [°]. En büyük UGR ve yönü döner.
+ * to ≤ from ise aralık 0°'dan sarılır (to += 360; örn. 270 → 90 kuzey üzerinden 270…450).
+ * Yön sayısı UGR_SWEEP_MAX'ı aşarsa hata verilir (kısmi tarama en büyük değeri kaçırabilir).
  * @returns {{rows: {az:number, UGR:number, n:number}[], max: {az:number, UGR:number}, warnings: string[]}}
  */
 export function ugrSweep(scene, eye, { from = 0, to = 360, step = 15, Lb, fov = true, table = null } = {}) {
   if (!(step > 0)) throw new Error('Bakış açısı adımı > 0 olmalı');
+  if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error('Bakış açısı başlangıç / bitiş sayı olmalı');
+  if (to <= from) to += 360;
   if (!(to > from)) throw new Error('Bakış açısı aralığı boş');
-  const rows = [], warn = new Set();
   const full = Math.abs(to - from - 360) < 1e-9;
-  for (let k = 0; k < 720; k++) {
+  const span = (to - from) / step;
+  const count = full ? Math.ceil(span - 1e-9) : Math.floor(span + 1e-9) + 1;
+  if (count > UGR_SWEEP_MAX) throw new Error(`Bakış taraması ${count} yön gerektiriyor (en çok ${UGR_SWEEP_MAX}) — adımı büyütün ya da aralığı daraltın`);
+  const rows = [], warn = new Set();
+  for (let k = 0; k < count; k++) {
     const az = from + k * step;
-    if (full ? az > to - 1e-9 : az > to + 1e-9) break;
     const r = ugrAt(scene, eye, az, { Lb, fov, table });
     rows.push({ az: ((az % 360) + 360) % 360, UGR: r.UGR, n: r.n });
     for (const w of r.warnings) warn.add(w);
@@ -379,6 +388,26 @@ export function referenceFlux(type) {
 }
 
 /**
+ * Tablo yöntemi için armatür ekseni: ışık yayan alanın uzun kenarı (emitDims kabulü: L yerel X / C0–C180, W yerel Y / C90–C270).
+ * L > W → eksen C0–C180; aksi halde (W ≥ L, kare / yuvarlak dahil) C90–C270 kabul edilir.
+ * @returns {'C0'|'C90'}
+ */
+export function tableAxis(type) {
+  const g = luminousGeometry(type);
+  return g.shape !== 'round' && g.L > g.W ? 'C0' : 'C90';
+}
+
+/**
+ * Tablo odası dönüşü: görüş çizgisi dünya +Y. Enine (crosswise): armatür ekseni görüş çizgisine dik (dünya X);
+ * boyuna (endwise): armatür ekseni görüş çizgisine paralel (dünya Y).
+ */
+export function tableRotZ(type, view = 'cross') {
+  const axisX = tableAxis(type) === 'C0';
+  const cross = view !== 'end';
+  return axisX === cross ? 0 : Math.PI / 2;
+}
+
+/**
  * Tek standart oda için UGR değerleri (5 yansıtma birleşimi).
  * @param {object} type armatür tipi (ph, emitL, emitW, emitH?, round?)
  * @param {number} X @param {number} Y H biriminde @param {'cross'|'end'} view
@@ -386,8 +415,7 @@ export function referenceFlux(type) {
 export function ugrStandardRoom(type, X, Y, view = 'cross', { S = 0.25, norm = 1000, fov = true, table = null, refl = UGR_REFL, H = 2, scale = null } = {}) {
   const ref = referenceFlux(type);
   const k = scale ?? (norm > 0 ? norm / ref.base : 1);
-  // enine: C0–C180 düzlemi görüş çizgisine paralel (yerel +X = görüş yönü +Y); boyuna: C0 görüş çizgisine dik
-  const rotZ = view === 'cross' ? Math.PI / 2 : 0;
+  const rotZ = tableRotZ(type, view);
   const T0 = { ...type, fluxScale: k, lampSet: 0, c0: 0 };
   const Xm = X * H, Ym = Y * H, s = S * H;
   const nx = Math.max(1, Math.round(Xm / s)), ny = Math.max(1, Math.round(Ym / s));
@@ -431,7 +459,7 @@ export function ugrTable(type, { S = 0.25, norm = 1000, fov = true, table = null
   }
   const flux = norm > 0 ? norm : ref.base;
   const correction = norm > 0 && ref.actual > 0 ? 8 * Math.log10(ref.actual / norm) : 0;
-  return { rooms: UGR_ROOMS, refl: UGR_REFL, cross, end, flux, base: ref.base, actual: ref.actual, fluxKind: ref.kind, correction, S, norm, warnings: [...warn] };
+  return { rooms: UGR_ROOMS, refl: UGR_REFL, axis: tableAxis(type), cross, end, flux, base: ref.base, actual: ref.actual, fluxKind: ref.kind, correction, S, norm, warnings: [...warn] };
 }
 
 /** Tablodan oda / yansıtma için değer: room [X, Y], reflIdx 0…4, view 'cross' | 'end'; düzeltme dahil isteğe bağlı */
@@ -455,6 +483,7 @@ export function ugrTableCsv(tab, { title = '', corrected = false } = {}) {
   rows.push(['Oda X × Y', ...tab.refl.map(() => 'enine'), ...tab.refl.map(() => 'boyuna')].join(';'));
   tab.rooms.forEach((r, i) => rows.push([`${r[0]}H × ${r[1]}H`, ...tab.cross[i].map((v) => csvNum(v + add)), ...tab.end[i].map((v) => csvNum(v + add))].join(';')));
   if (!corrected && tab.norm > 0) rows.push(`Başka akı için: UGR = UGR_tablo + 8·log10(Φ/${tab.norm}); bu tip için Φ = ${Math.round(tab.actual)} lm → ${tab.correction >= 0 ? '+' : ''}${csvNum(tab.correction, 2)}`);
+  if (tab.axis) rows.push(`Armatür ekseni ${tab.axis === 'C0' ? 'C0–C180' : 'C90–C270'} (ışık yayan alanın uzun kenarı); enine: eksen görüş çizgisine dik, boyuna: eksen görüş çizgisine paralel`);
   rows.push('Lb: kutu oda karşılıklı yansıma yaklaşımı (duvar dolaylı aydınlık düzeyi / π); VoltCAD hesabıdır, üretici veri sayfasıyla karşılaştırılmalıdır.');
   return '﻿' + rows.join('\r\n') + '\r\n';
 }

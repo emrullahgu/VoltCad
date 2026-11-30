@@ -181,7 +181,7 @@ function openPointDialog() {
     const add = (l, el) => g.append(h('label', {}, l), el);
     add('Ad (rapor)', h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
     add('Göz yüksekliği [m] (oturan 1,2 / ayakta 1,7 — proje kabulü)', num('eyeH', { min: '0' }));
-    add('Bakış açısı başlangıç / bitiş / adım [°]', h('span', { style: 'display:flex;gap:4px' }, num('from', { style: 'width:70px' }), num('to', { style: 'width:70px' }), num('step', { style: 'width:70px', min: '1' })));
+    add('Bakış açısı başlangıç / bitiş / adım [°] (bitiş ≤ başlangıç: 0° üzerinden sarar; en çok 720 yön)', h('span', { style: 'display:flex;gap:4px' }, num('from', { style: 'width:70px' }), num('to', { style: 'width:70px' }), num('step', { style: 'width:70px', min: '0.5' })));
     add('Arka plan parıltısı Lb', h('select', { onchange: (e) => { P.lbMode = e.target.value; last = null; } },
       h('option', { value: 'auto', selected: P.lbMode === 'auto' }, 'Otomatik (radyozite / kutu oda yaklaşımı)'),
       h('option', { value: 'Eind', selected: P.lbMode === 'Eind' }, 'Dolaylı aydınlık düzeyi E_ind [lx] girilecek'),
@@ -286,7 +286,7 @@ function openTableDialog() {
               : `1000 lm'ye normalize (${tab.fluxKind} akısı). Bu tip (Φ = ${fmt(tab.actual, 0)} lm) için düzeltme ${tab.correction >= 0 ? '+' : ''}${fmt(tab.correction, 2)}`),
             ...tab.warnings.map((w) => h('div', { class: 'bad' }, '⚠ ' + w))),
           h('table', { class: 'tbl', style: 'font-size:11px' }, head2, head1, ...rows),
-          h('div', { class: 'muted' }, 'S = 0,25H; X görüş çizgisine dik, Y boyunca; enine: görüş çizgisi C0–C180 düzlemine paralel, boyuna: C90–C270 düzlemine paralel. Lb kutu oda karşılıklı yansıma yaklaşımıyla hesaplanır; üretici veri sayfasıyla karşılaştırın.'));
+          h('div', { class: 'muted' }, `S = 0,25H; X görüş çizgisine dik, Y boyunca; armatür ekseni ${tab.axis === 'C0' ? 'C0–C180' : 'C90–C270'} (ışık yayan alanın uzun kenarı); enine: eksen görüş çizgisine dik, boyuna: eksen görüş çizgisine paralel. Lb kutu oda karşılıklı yansıma yaklaşımıyla hesaplanır; üretici veri sayfasıyla karşılaştırın.`));
       } catch (err) { tab = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
       try {
         lt ??= luminanceTable(T, { limit: +c.limit > 0 ? +c.limit : null, C: [0, 45, 90, 135, 180, 225, 270, 315], gamma: [45, 50, 55, 60, 65, 70, 75, 80, 85] });
@@ -299,7 +299,7 @@ function openTableDialog() {
     const fileBase = () => `UGR_${String(T?.id || 'tip').replace(/[^\w-]+/g, '_')}`;
     const keep = () => {
       if (!tab || !T) return;
-      const rec = { typeId: T.id, name: T.ph.info?.lumName || T.file, file: T.file, date: new Date().toISOString().slice(0, 10), cross: tab.cross, end: tab.end, correction: tab.correction, actual: tab.actual, fluxKind: tab.fluxKind, Lmax65: lt ? lt.max : null, limit: lt?.limit ?? null, over: lt?.over ?? 0 };
+      const rec = { typeId: T.id, name: T.ph.info?.lumName || T.file, file: T.file, date: new Date().toISOString().slice(0, 10), axis: tab.axis, cross: tab.cross, end: tab.end, correction: tab.correction, actual: tab.actual, fluxKind: tab.fluxKind, Lmax65: lt ? lt.max : null, limit: lt?.limit ?? null, over: lt?.over ?? 0 };
       S.tables = S.tables.filter((x) => x.typeId !== rec.typeId).concat(rec);
       save();
       H.toast(`UGR tablosu (${T.id}) rapora kaydedildi`);
