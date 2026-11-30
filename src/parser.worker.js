@@ -6,6 +6,7 @@ import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
 import { dxfPassFromBuffer, extractDwgAcis } from './dxfpass.js';
+import { gcFromLibredwg } from './gcdxf.js';
 
 let libPromise = null;
 function getLib() {
@@ -45,6 +46,7 @@ self.onmessage = async (ev) => {
       uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
       layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
       pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
+      gc: gcFromLibredwg(db.objects), // kısıtlar + parametre tablosu (VOLTCAD_GC XRECORD)
       version,
     };
     self.postMessage({ id, ok: true, db: out });

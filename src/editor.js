@@ -677,7 +677,7 @@ export class Editor {
       default: break;
     }
     if (name.startsWith('gc:')) {
-      this.tool = constraintTool(this, name.slice(3));
+      this.tool = EXT.constraintTool?.(this, name.slice(3)) || constraintTool(this, name.slice(3)); // eklenti: src/ext/constraints2.js
       this.tool.name = name;
       app.prompt(this.tool.prompt); app.onTool?.(name);
       return;
@@ -881,7 +881,7 @@ export class Editor {
       ctx.stroke();
     }
     // kısıtlama simgeleri
-    if ((this.app.showConstraints ?? true) && this.doc.constraints?.length) {
+    if ((this.app.showConstraints ?? true) && this.doc.constraints?.length && !EXT.constraintOverlay?.(ctx, r, this)) {
       ctx.save(); ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
       const used = new Map();
       for (const c of this.doc.constraints) {
