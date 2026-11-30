@@ -4,6 +4,7 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
 import { overkillPlan } from './overkill.js';
+import { registry as EXT } from './ext-api.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -381,6 +382,8 @@ export function primsToEntities(prims, base) {
 
 /** Parçala (EXPLODE) */
 export function explodeEntity(doc, e) {
+  const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)
+  if (xp) { const r = xp(doc, e); if (r) return r; }
   const props = (x) => ({ ...x });
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
     const P = piecesOf(e);
