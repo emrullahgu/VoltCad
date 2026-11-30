@@ -1,0 +1,344 @@
+// Pano yerleşimi v1 (Dalga 2c-13): PANOYERLESIM komutu, Hesap sekmesi, 2B ön görünüş yerleştirme (blok + lejant + ölçüler),
+// IEC 61439 kural paketi (mesaj paleti) ve elektrik hesap raporu bölümü. Hesap mantığı: src/cabinet.js (DOM'suz, test edilir).
+//   PANOYERLESIM, PANOYERLEŞİM, CABINETLAYOUT, PYER   pano yerleşimi penceresi
+//   PANOGORUNUS, PANOGÖRÜNÜŞ, CABINETVIEW             seçili panonun ön görünüşünü çizime yerleştirir
+// Kalıcılık: yerleşim durumu pano projesinin eklenti verisinde (extData('cabinet') → .vcad); IEC 61439 anma alanları
+// pano nesnesinde (pn.iec61439); ön görünüş bloğu DXF'e blok olarak yazılır, INSERT'in panosu VOLTCAD XDATA "cabpano".
+import {
+  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField,
+  extData, getHost,
+} from '../ext-api.js';
+import {
+  analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
+  blockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
+  CABINET_SCHEMA, XKEY,
+} from '../cabinet.js';
+import { computeProject, computePanel } from '../panel.js';
+import { registerPack } from '../rules.js';
+import { rebuildBlockRefs } from '../arrays.js';
+import { S as CAT, lookup as catLookup } from './catalog.js';
+import { linePath } from '../editor.js';
+
+const KEY = 'cabinet';
+let fallback = null;
+let curName = null;
+
+// ---------------- durum ----------------
+function store() {
+  const H = getHost();
+  if (!H?.project?.()) return (fallback ||= { schema: CABINET_SCHEMA, panels: {} });
+  const s = extData(KEY, { schema: CABINET_SCHEMA, panels: {} });
+  if (!s.panels || typeof s.panels !== 'object') s.panels = {};
+  return s;
+}
+const panelList = () => getHost()?.project?.()?.list || [];
+/** Panonun yerleşim durumu (create: yoksa oluşturur). Pano yeniden adlandırılmışsa uid ile bulunur. */
+export function cabinetOf(pn, create = true) {
+  if (!pn?.name) return null;
+  const s = store();
+  let cab = s.panels[pn.name];
+  if (!cab && pn.uid) {
+    const hit = Object.entries(s.panels).find(([, c]) => c?.uid && c.uid === pn.uid);
+    if (hit) { delete s.panels[hit[0]]; cab = s.panels[pn.name] = hit[1]; }
+  }
+  if (!cab) { if (!create) return null; cab = s.panels[pn.name] = {}; }
+  normalizeCabinet(cab);
+  if (pn.uid) cab.uid = pn.uid;
+  return cab;
+}
+function curPanel() {
+  const list = panelList();
+  let pn = list.find((p) => p.name === curName) || null;
+  if (!pn && list.length) { const cur = getHost().project().cur; pn = list[cur] || list[0]; }
+  curName = pn?.name || null;
+  return pn;
+}
+function panelResult(pn) {
+  if (!pn) return null;
+  const P = getHost().project();
+  try { return computeProject(P.list, P.source).get(pn.name) || computePanel(pn); } catch { try { return computePanel(pn); } catch { return null; } }
+}
+const lookup = (id) => { try { return catLookup(id) || null; } catch { return null; } };
+const recordsOf = (kind) => { const a = CAT.store.all().filter((r) => r.kind === kind); return a.length ? a : genericRecords().filter((r) => r.kind === kind); };
+const thermalStateOf = (pn) => getHost()?.project?.()?.ext?.thermal?.panels?.[pn?.name] || null;
+
+/** Pano analizi (UI, kural paketi, rapor ortak) */
+export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn)) {
+  return analyzeCabinet({ pn, res, cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn) });
+}
+let saveTimer = null;
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+
+// ---------------- kural paketi (mesaj paleti / MESAJLAR) ----------------
+try {
+  registerPack(cabinetRulePack((pn) => {
+    const cab = cabinetOf(pn, false);
+    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn) } : null;
+  }));
+} catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
+
+// ---------------- görünüm ----------------
+const SEV_STYLE = { error: 'color:#c0392b', dimfail: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const SEV_TR = { error: 'Hata', dimfail: 'Boyut', warning: 'Uyarı', info: 'Bilgi', unchecked: 'Denetlenmedi' };
+
+function view({ onPlace = null } = {}) {
+  const H = getHost(), { h } = H;
+  const wrap = h('div', { 'data-cab': 'root' });
+  const build = () => {
+    const pn = curPanel();
+    if (!pn) { wrap.replaceChildren(h('p', { class: 'note' }, 'Önce bir pano oluşturun (Pano sekmesi) — yerleşim pano cetvelindeki devrelerden kurulur.')); return; }
+    const cab = cabinetOf(pn), s = cab.settings, rt = panelRating(pn);
+    const res = h('div', { class: 'result', 'data-cab': 'result' });
+    const update = () => { persist(); render(); };
+    const num = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), 'data-k': k, ...a,
+      onchange: (e) => { o[k] = e.target.value === '' ? '' : +e.target.value; update(); } });
+    const txt = (o, k, a = {}) => h('input', { value: o[k] ?? '', 'data-k': k, ...a, onchange: (e) => { o[k] = e.target.value.trim(); update(); } });
+    const sel = (o, k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; o[k] = v !== '' && !isNaN(+v) && typeof opts[0]?.[0] === 'number' ? +v : v; persist(); if (rebuild) build(); else render(); } },
+      ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k]) === String(v) }, l)));
+    const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { o[k] = e.target.checked; update(); } }), label);
+    const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
+    const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
+
+    sec('Pano');
+    add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
+    sec('Muhafaza');
+    add('Seçim', sel(cab, 'mode', [['auto', 'En küçük uygun muhafaza (otomatik)'], ['catalog', 'Katalogdan'], ['manual', 'Elle ölçü']], true));
+    if (cab.mode === 'auto') add('Montaj türü', sel(s, 'mount', [['any', 'Duvar ya da dikili'], ['wall', 'Yalnız duvar tipi'], ['floor', 'Yalnız dikili']]));
+    if (cab.mode === 'catalog') {
+      const encs = recordsOf('ENCLOSURE').map((r) => [r, enclosureOf(r)]).filter(([, e]) => e).sort((a, b) => a[1].W * a[1].H - b[1].W * b[1].H);
+      if (!cab.enclosureId && encs.length) cab.enclosureId = encs[0][0].id;
+      add('Muhafaza', sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? 'dikili' : 'duvar'} — ${r.description}`])));
+    }
+    if (cab.mode === 'manual') {
+      const e = cab.enclosure;
+      add('Genişlik G [mm]', num(e, 'W', { min: '100' })); add('Yükseklik Y [mm]', num(e, 'H', { min: '100' })); add('Derinlik D [mm]', num(e, 'D', { min: '50' }));
+      add('Montaj', sel(e, 'mount', [['wall', 'Duvar tipi'], ['floor', 'Dikili']]));
+    }
+    sec('Ray ve kanal');
+    add('Modül adımı', sel(s, 'moduleW', [[17.5, '17,5 mm (DIN 43880)'], [18, '18 mm']]), REFS.module);
+    add('Ray yedek payı', num(s, 'reserve', { min: '0', max: '0.9', step: '0.05' }), 'Otomatik dizmede her rayın boş bırakılan oranı (0,2 = %20)');
+    add('Gruplar arası boşluk [mm]', num(s, 'groupGap', { min: '0' }), 'Farklı devre grupları arasında bırakılan boşluk');
+    add('Yatay kanal', sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, r.description])));
+    add('Dikey kanal', sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, r.description])));
+    add('Ray', sel(s, 'rail', recordsOf('RAIL').map((r) => [r.id, r.description])));
+    add('En çok ray sayısı', num(s, 'rows', { min: '0', step: '1', placeholder: 'otomatik' }), '0: plakaya sığdığı kadar');
+    add('Kanal doluluk uyarı / sınır', h('span', {}, num(s, 'fillWarn', { min: '0', max: '1', step: '0.05', style: 'width:60px' }), ' / ', num(s, 'fillMax', { min: '0', max: '1', step: '0.05', style: 'width:60px' })), REFS.fill);
+    full(chk(s, 'terminals', 'Çıkış klemenslerini ekle (en alt ray klemens rayı)'));
+    full(chk(s, 'thermal', 'Isıl kontrol (IEC TR 60890 — PANOISI ayarları kullanılır)'));
+    sec('IEC 61439 anma değerleri');
+    add('InA [A]', num(rt, 'InA', { min: '0', placeholder: 'ana şalter In' }), REFS.InA);
+    add('Ana bara anma akımı [A]', num(rt, 'busIn', { min: '0' }), 'InA girilmezse bara ile ana şalterin küçüğü alınır');
+    add('RDF tablosu', sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
+    add('RDF elle', num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: 'tablodan' }), REFS.rdfDef);
+    add('Icw [kA]', num(rt, 'Icw', { min: '0' }), REFS.Icw);
+    add('tcw [s]', num(rt, 'tcw', { min: '0', step: '0.1' }));
+    add('Ipk [kA]', num(rt, 'Ipk', { min: '0', placeholder: 'n·Icw' }), REFS.Ipk);
+    add('Icc [kA]', num(rt, 'Icc', { min: '0' }), REFS.Icc);
+    add('İç ayırma biçimi', sel(rt, 'form', [['', '—'], ...FORM_KEYS.map((k) => [k, FORMS[k]])]), REFS.form);
+    add('IP kodu', txt(rt, 'IP', { placeholder: 'IP54' }), REFS.ip);
+    add('IK kodu', txt(rt, 'IK', { placeholder: 'IK08' }), REFS.ik);
+    add('Kurulum yeri', sel(rt, 'location', [['ic', 'İç ortam'], ['dis', 'Dış ortam']]));
+    sec('Ek cihazlar (güç kaynağı, kontaktör, ölçü…)');
+    cab.extra.forEach((x, i) => full(h('div', { class: 'row', style: 'gap:4px' },
+      h('input', { value: x.name || '', placeholder: 'Ad', style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
+      h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: 'modül', title: 'Modül sayısı (DIN 43880)', style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
+      h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: 'Adet', style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.splice(i, 1); persist(); build(); } }, '×'))));
+    full(h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.push({ name: 'Ek cihaz', modules: 2, qty: 1 }); persist(); build(); } }, '+ Ek cihaz'));
+    full(chk(cab, 'report', 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'));
+
+    const render = () => {
+      const p2 = curPanel();
+      const A = analyzeFor(p2);
+      res.replaceChildren(...resultNodes(A, { cab: cabinetOf(p2), rebuild: build, onPlace }));
+    };
+    wrap.replaceChildren(g, res, h('p', { class: 'note' }, NOTE));
+    render();
+  };
+  build();
+  return wrap;
+}
+
+function resultNodes(A, { cab, rebuild, onPlace }) {
+  const H = getHost(), { h } = H;
+  const out = [];
+  const e = A.enc;
+  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, `Muhafaza ${e.W}×${e.H}×${e.D} mm (${e.mount === 'floor' ? 'dikili' : 'duvar'})${A.selection ? ' — otomatik seçim' : ''}`));
+  out.push(h('div', { html: frontViewSvg(A, { width: 340 }), style: 'margin:4px 0', 'data-cab': 'svg' }));
+  for (const t of summaryLines(A)) out.push(h('div', {}, t));
+  const R = A.rating;
+  if (R.form) out.push(h('div', {}, R.formText));
+  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? `Denetim (${A.findings.length})` : 'Denetim: sorun bulunmadı'));
+  for (const f of A.findings) out.push(h('div', { style: SEV_STYLE[f.severity] || '', title: f.clause, 'data-code': f.code }, `${SEV_TR[f.severity] || f.severity} · ${f.code}: ${f.message}`));
+  if (A.selection) {
+    const tr = A.selection.tried.slice(-8);
+    out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, `Muhafaza seçimi (${A.selection.tried.length} aday)`),
+      ...tr.map((t) => h('div', { style: 'font-size:11px' + (t.ok ? ';font-weight:700' : '') }, `${t.W}×${t.H}×${t.D}: ${t.ok ? 'UYGUN' : t.reason}`))));
+  }
+  const leg = legendRows(A);
+  out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, `Lejant (${leg.length} satır)`),
+    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['Poz', 'DT', 'Açıklama', 'Modül', 'Adet'].map((t) => h('th', {}, t)))),
+      h('tbody', {}, ...leg.map((r) => h('tr', {}, h('td', {}, String(r.pos)), h('td', {}, r.tag), h('td', {}, r.label), h('td', {}, String(r.modules ?? '')), h('td', {}, String(r.qty))))))));
+  out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, 'Malzeme listesi'),
+    h('table', { class: 'count-table', style: 'font-size:11px' }, h('tbody', {}, ...bomRows(A).map((r) => h('tr', {}, h('td', {}, r.item), h('td', { style: 'text-align:right' }, fmtN(r.qty, 2)), h('td', {}, r.unit)))))));
+  const pinned = Object.keys(cab.pins || {}).length;
+  out.push(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:8px' },
+    h('button', { class: 'btn small primary', type: 'button', 'data-cab': 'place', onclick: () => (onPlace ? onPlace() : startPlace()) }, 'Ön görünüşü çizime yerleştir'),
+    A.selection?.enc ? h('button', { class: 'btn small', type: 'button', 'data-cab': 'fix', title: 'Otomatik seçilen muhafazayı kalıcı yap', onclick: () => { cab.mode = 'catalog'; cab.enclosureId = A.enc.id; persist(); rebuild(); } }, 'Bu muhafazayı sabitle') : '',
+    h('button', { class: 'btn small', type: 'button', 'data-cab': 'pin', title: 'Şimdiki ray konumlarını sabitle (yeni cihazlar sona eklenir)', onclick: () => { cab.pins = pinsOf(A); persist(); rebuild(); } }, 'Yerleşimi kilitle'),
+    pinned ? h('button', { class: 'btn small', type: 'button', onclick: () => { cab.pins = {}; persist(); rebuild(); } }, `Kilidi kaldır (${pinned})`) : '',
+    h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${A.pn?.name || 'pano'}-malzeme.csv`, '﻿' + bomCsv(A), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'Malzeme CSV')));
+  return out;
+}
+/** Şimdiki yerleşimden sabitleme tablosu {anahtar: {rail, x}} */
+export function pinsOf(A) {
+  const rails = new Map(A.layout.rails.map((r) => [r.id, r]));
+  const out = {};
+  for (const p of A.pack.placed) { const r = rails.get(p.rail); if (r) out[p.key] = { rail: p.rail, x: Math.round((p.x - r.x0) * 100) / 100 }; }
+  return out;
+}
+
+const NOTE = 'Pano yerleşimi v1: TH35 raylarına first-fit dizme (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. '
+  + 'Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. '
+  + 'RDF: ' + REFS.rdf2 + '; Ipk: ' + REFS.Ipk + '; ısıl: ' + REFS.temp + '. '
+  + 'Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.';
+
+// ---------------- Hesap sekmesi ve PANOYERLESIM ----------------
+registerCalc({ key: 'cabinet', label: 'Pano yerleşimi ve IEC 61439 kontrolleri', render: () => view() });
+
+registerCommand(['PANOYERLESIM', 'PANOYERLEŞİM', 'CABINETLAYOUT', 'PYER'], 'cabinet');
+registerAction('cabinet', () => openDialog());
+registerCommand(['PANOGORUNUS', 'PANOGÖRÜNÜŞ', 'CABINETVIEW'], 'cabinetview');
+registerAction('cabinetview', () => { startPlace(); });
+registerMenuItem({ label: 'Pano yerleşimi (ray, kanal, IEC 61439)…', kbd: 'PANOYERLESIM', run: () => getHost().editor.run('PANOYERLESIM') });
+
+async function openDialog() {
+  const H = getHost(), { h } = H;
+  const dlg = globalThis.document?.getElementById?.('dlg');
+  dlg?.classList.add('wide');
+  let place = false;
+  try {
+    await H.openDlg((f, resolve, close) => {
+      f.append(h('h2', {}, 'Pano yerleşimi — muhafaza, montaj plakası, DIN ray, kablo kanalı, IEC 61439'),
+        h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' }, view({ onPlace: () => { place = true; resolve(true); close(); } })),
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+    });
+  } finally { dlg?.classList.remove('wide'); }
+  if (place) startPlace();
+}
+
+// ---------------- Çizime yerleştirme ----------------
+const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
+function startPlace() {
+  const H = getHost();
+  if (H.app?.inLayout) { H.app.message?.('Pano ön görünüşü paftada yerleştirilemez — Model sekmesine geçin', true); return false; }
+  if (!drawingOpen()) { H.toast?.('Önce bir çizim açın ya da "Boş çizim" oluşturun', true); return false; }
+  if (!curPanel()) { H.toast?.('Önce bir pano oluşturun', true); return false; }
+  H.editor.run('cabinetplace');
+  return true;
+}
+const kOf = () => { const u = +getHost()?.unitMm?.(); return u > 0 ? 1 / u : 1; };
+
+/**
+ * Ön görünüş bloğunu tanımlar (varsa yerinde günceller; geri alınabilir) ve isteğe bağlı INSERT ekler.
+ * @returns {{name, ids: number[], updated: boolean, A}}
+ */
+export function placeFrontView(doc, pn, at = [0, 0], { insert = true } = {}) {
+  const A = analyzeFor(pn);
+  const k = kOf();
+  const { entities } = frontViewEntities(A, { k });
+  for (const [key, L] of Object.entries(LAYERS)) if (!doc.layers.has(L)) doc.addLayer(L, LAYER_COLORS[key]);
+  const name = blockName(pn.name);
+  const old = doc.blocks.get(name) || null;
+  const blk = { name, basePoint: { x: 0, y: 0, z: 0 }, entities };
+  doc.blocks.set(name, blk);
+  const hooks = old
+    ? { undo: () => { doc.blocks.set(name, old); rebuildBlockRefs(doc, [name]); }, redo: () => { doc.blocks.set(name, blk); rebuildBlockRefs(doc, [name]); } }
+    : { undo: () => { doc.blocks.delete(name); }, redo: () => { doc.blocks.set(name, blk); } };
+  if (old) rebuildBlockRefs(doc, [name]);
+  const ids = [];
+  if (insert) {
+    const e = { type: 'INSERT', layer: LAYERS.frame, colorIndex: 256, name, insertionPoint: { x: at[0], y: at[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, cabinetPanel: pn.name };
+    ids.push(...doc.addEntities(`Pano ön görünüşü: ${pn.name}`, [e]));
+    // blok tanımı aynı geri alma adımına bağlanır (addEntities kanca almaz: son adıma eklenir)
+    const op = doc.undoStack?.[doc.undoStack.length - 1];
+    if (op && op.changes?.some((c) => ids.includes(c.id))) {
+      const prev = op.hooks;
+      op.hooks = { ...prev, undo: () => { prev?.undo?.(); hooks.undo(); }, redo: () => { hooks.redo(); prev?.redo?.(); } };
+    }
+  } else doc.commit(`Pano ön görünüşü güncellendi: ${pn.name}`, [], hooks);
+  return { name, ids, updated: !!old, A };
+}
+registerTool('cabinetplace', (ed) => {
+  const pn = curPanel();
+  const A = pn ? analyzeFor(pn) : null;
+  const k = kOf();
+  const box = A ? frontViewEntities(A, { k }).bbox : null;
+  return {
+    prompt: 'PANOGÖRÜNÜŞ — Ön görünüşün (muhafaza sol alt köşesi) yerleşeceği noktayı gösterin (Esc: iptal)',
+    onPoint(p) {
+      if (!pn) { ed.finishTool('Pano yok'); return; }
+      const r = placeFrontView(ed.doc, pn, [p[0], p[1]]);
+      getHost()?.renderLayers?.();
+      ed.finishTool(`${pn.name} ön görünüşü ${r.name} bloğu olarak yerleştirildi${r.updated ? ' (blok tanımı güncellendi — diğer görünüşler de yenilendi)' : ''}; ${r.A.findings.filter((f) => f.severity === 'error').length} hata`);
+    },
+    finish() { ed.finishTool('Pano görünüşü yerleştirme iptal edildi'); },
+    preview(ctx, rr, c) {
+      if (!box) return;
+      const q = [[c[0] + box[0], c[1] + box[1]], [c[0] + box[2], c[1] + box[1]], [c[0] + box[2], c[1] + box[3]], [c[0] + box[0], c[1] + box[3]]];
+      linePath(ctx, rr, [...q, q[0]]);
+    },
+  };
+});
+
+// ön görünüş INSERT'inin panosu DXF'te (VOLTCAD XDATA)
+registerXdataField({
+  key: XKEY, label: 'Pano yerleşimi',
+  get: (e) => (e?.type === 'INSERT' && typeof e.cabinetPanel === 'string' ? e.cabinetPanel : ''),
+  set: (e, v) => { if (typeof v === 'string' && v.trim()) e.cabinetPanel = v.trim(); },
+});
+
+// ---------------- Elektrik hesap raporu ----------------
+const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
+/** Rapor bölümü (test edilebilir: ctx.list / ctx.res verilir) */
+export function reportSection(D, ctx = {}) {
+  const s = getHost()?.project?.()?.ext?.[KEY];
+  if (!s?.panels) return;
+  const list = ctx.list || panelList();
+  for (const [name, cab] of Object.entries(s.panels)) {
+    if (!cab?.report) continue;
+    const pn = list.find((p) => p.name === name);
+    if (!pn) continue;
+    const res = ctx.res?.get?.(pn.name) || panelResult(pn);
+    const A = analyzeFor(pn, res, normalizeCabinet(cab));
+    const R = A.rating, e = A.enc;
+    D.heading(`Pano yerleşimi ve IEC 61439 kontrolleri — ${pn.name}`, 2);
+    D.kv([
+      ['Muhafaza', `${e.W} × ${e.H} × ${e.D} mm (${e.mount === 'floor' ? 'dikili' : 'duvar tipi'})${e.id ? `, ${e.id}` : ''}${A.selection ? ' — en küçük uygun muhafaza' : ''}`],
+      ['Montaj plakası', `${fmtN(e.plate.W, 0)} × ${fmtN(e.plate.H, 0)} mm; ${A.layout.rails.filter((r) => r.kind === 'rail').length} TH35 ray`],
+      ['İç ayırma biçimi', R.formText || 'kaydedilmemiş'],
+      ['IP / IK', `${R.IP?.ok ? R.IP.code : '—'} / ${R.IK?.ok ? R.IK.code : '—'} (${R.location === 'dis' ? 'dış ortam' : 'iç ortam'})`],
+      ['InA', R.InA ? `${fmtN(R.InA, 0)} A (${R.InAsrc})` : '—'],
+      ['RDF', `${fmtN(R.rdfDist, 2)} — ${R.rdfManual ? 'elle' : `${R.tableLabel}, ${R.nDist} dağıtım devresi`}`],
+      ['Kısa devre', R.IkA ? `Ik3 = ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : 'Ik3 bilinmiyor'],
+    ], 8.5, 40);
+    for (const t of summaryLines(A)) D.para(t, 8.5, { gap: 0.3 });
+    const rows = R.items.map((x) => [String(x.no), x.phase, fmtN(x.Inc, 0), fmtN(x.rdf, 2), fmtN(x.load, 1), fmtN(x.Ib, 1)]);
+    if (rows.length) D.table([{ t: 'Devre', w: 16 }, { t: 'Faz', w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
+    D.para(`Σ Inc·RDF (en yüklü faz) = ${fmtN(R.sumMax, 1)} A ${R.okInA === false ? '>' : '≤'} InA = ${fmtN(R.InA, 0)} A — ${R.okInA === false ? 'UYGUN DEĞİL' : R.okInA ? 'UYGUN' : 'denetlenemedi'}`, 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
+    const leg = legendRows(A).map((r) => [String(r.pos), r.tag, r.label, String(r.modules ?? ''), String(r.qty)]);
+    if (leg.length) D.table([{ t: 'Poz', w: 8 }, { t: 'DT', w: 16 }, { t: 'Açıklama', w: 58 }, { t: 'Modül', w: 9, align: 'right' }, { t: 'Adet', w: 9, align: 'right' }], leg, { pt: 7 });
+    for (const f of A.findings) {
+      const bad = f.severity === 'error' || f.severity === 'dimfail';
+      D.para(`${SEV_TR[f.severity] || f.severity} · ${f.code}: ${f.message} [${f.clause}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
+      if (bad) ctx.issues?.push(`Pano yerleşimi (${pn.name}): ${f.message}`);
+    }
+    D.para(NOTE, 7.4, { color: '0.3 0.3 0.35' });
+  }
+}
+registerReportSection(reportSection);
+
+/** Testler için: durum deposu ve seçili pano */
+export const _test = { store, curPanel, setCur: (n) => { curName = n; } };
