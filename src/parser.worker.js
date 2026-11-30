@@ -7,6 +7,7 @@ import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
 import { dxfPassFromBuffer, extractDwgAcis } from './dxfpass.js';
 import { gcFromLibredwg } from './gcdxf.js';
+import { xrefInfoFromLibredwg } from './xref.js';
 
 let libPromise = null;
 function getLib() {
@@ -29,6 +30,8 @@ self.onmessage = async (ev) => {
     const db = lib.convert(ptr);
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
+    let xref = null;
+    try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     lib.dwg_free(ptr);
     normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
     const out = {
@@ -49,6 +52,7 @@ self.onmessage = async (ev) => {
       pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
       gc: gcFromLibredwg(db.objects), // kısıtlar + parametre tablosu (VOLTCAD_GC XRECORD)
       version,
+      xref, // dış referans blokları: ad, yol (BLOCK 1), bindirme bayrağı ve $INSBASE (src/xref.js)
     };
     self.postMessage({ id, ok: true, db: out });
   } catch (err) {
