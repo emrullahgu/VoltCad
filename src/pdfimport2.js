@@ -28,28 +28,38 @@ const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 const wrapPi = (a) => { while (a > Math.PI) a -= TAU; while (a <= -Math.PI) a += TAU; return a; };
 
 // ---------------------------------------------------------------- seçenekler
-/** AutoCAD PDFIMPORTFILTER bitleri (aynı anlam): 1 vektör, 2 yazı, 4 raster (desteklenmez), 8 çizgi kalınlığı,
- *  16 doğru/yay birleştirme, 32 düz dolgu → tarama, 64 yay/daire tanıma (VoltCAD ek biti), 128 çizgi tipi (VoltCAD) */
-export const FILTER = { VECTOR: 1, TEXT: 2, RASTER: 4, LINEWEIGHT: 8, JOIN: 16, FILLS: 32, ARCS: 64, LINETYPES: 128 };
-export const DEFAULT_FILTER = FILTER.VECTOR | FILTER.TEXT | FILTER.LINEWEIGHT | FILTER.JOIN | FILTER.FILLS | FILTER.ARCS | FILTER.LINETYPES;
-/** PDFIMPORTLAYERS: 0 PDF katmanları (OCG), 1 nesne türü katmanları, 2 tek (geçerli) katman, 3 renge göre (VoltCAD) */
-export const LAYER_MODES = ['ocg', 'type', 'single', 'color'];
+/**
+ * PDFIMPORTFILTER bitleri — AutoCAD ile aynı DIŞLAMA anlamı (bit 1 ise o içerik ALINMAZ): 1 vektörel geometri,
+ * 2 TrueType/yazı, 4 düz dolgular, 8 raster resimler (VoltCAD raster almaz; AutoCAD ilk değeri 8). VoltCAD ek bitleri
+ * (yine "1 = kapalı"): 16 çizgi kalınlığı uygulanmaz, 32 doğru/yay birleştirilmez, 64 düz dolgu taramaya çevrilmez
+ * (kapalı çizgi olur), 128 Bezier yay/daire/elips tanınmaz, 256 kesik çizgi → çizgi tipi yapılmaz, 512 çokgenle
+ * çizilmiş daire/yay tanınmaz. Varsayılan 8: raster dışında her şey açık.
+ */
+export const FILTER = { NO_GEOMETRY: 1, NO_TEXT: 2, NO_FILLS: 4, NO_RASTER: 8, NO_LINEWEIGHT: 16, NO_JOIN: 32, NO_HATCH: 64, NO_ARCS: 128, NO_LINETYPES: 256, NO_TESS: 512 };
+export const DEFAULT_FILTER = FILTER.NO_RASTER;
+export const FILTER_MAX = 1023;
+/** PDFIMPORTLAYERS: 0 PDF katmanları (OCG, AutoCAD gibi "PDF_" önekli), 1 nesne türü katmanları, 2 geçerli katman
+ *  (AutoCAD), 3 renge göre (VoltCAD), 4 adı verilen tek katman (VoltCAD) */
+export const LAYER_MODES = ['ocg', 'type', 'current', 'color', 'single'];
 
 /** PDFIMPORTFILTER değerini seçeneklere çevirir */
 export function filterToOptions(f) {
   f = f | 0;
-  return { vectors: !!(f & FILTER.VECTOR), text: !!(f & FILTER.TEXT), lineweights: !!(f & FILTER.LINEWEIGHT), join: !!(f & FILTER.JOIN), fills: !!(f & FILTER.FILLS), arcs: !!(f & FILTER.ARCS), linetypes: !!(f & FILTER.LINETYPES) };
+  const on = (b) => !(f & b);
+  return { vectors: on(FILTER.NO_GEOMETRY), text: on(FILTER.NO_TEXT), solidFills: on(FILTER.NO_FILLS), fills: on(FILTER.NO_HATCH), lineweights: on(FILTER.NO_LINEWEIGHT), join: on(FILTER.NO_JOIN), arcs: on(FILTER.NO_ARCS), linetypes: on(FILTER.NO_LINETYPES), tessArcs: on(FILTER.NO_TESS) };
 }
-/** Seçeneklerden PDFIMPORTFILTER değeri */
+/** Seçeneklerden PDFIMPORTFILTER değeri (raster her zaman dışlanır: bit 8) */
 export function optionsToFilter(o) {
-  let f = 0;
-  if (o.vectors !== false) f |= FILTER.VECTOR;
-  if (o.text !== false) f |= FILTER.TEXT;
-  if (o.lineweights !== false) f |= FILTER.LINEWEIGHT;
-  if (o.join !== false) f |= FILTER.JOIN;
-  if (o.fills !== false) f |= FILTER.FILLS;
-  if (o.arcs !== false) f |= FILTER.ARCS;
-  if (o.linetypes !== false) f |= FILTER.LINETYPES;
+  let f = FILTER.NO_RASTER;
+  if (o.vectors === false) f |= FILTER.NO_GEOMETRY;
+  if (o.text === false) f |= FILTER.NO_TEXT;
+  if (o.solidFills === false) f |= FILTER.NO_FILLS;
+  if (o.fills === false) f |= FILTER.NO_HATCH;
+  if (o.lineweights === false) f |= FILTER.NO_LINEWEIGHT;
+  if (o.join === false) f |= FILTER.NO_JOIN;
+  if (o.arcs === false) f |= FILTER.NO_ARCS;
+  if (o.linetypes === false) f |= FILTER.NO_LINETYPES;
+  if (o.tessArcs === false) f |= FILTER.NO_TESS;
   return f;
 }
 
@@ -391,6 +401,9 @@ function fitTessellated(segs, closed, tolPt) {
   const sw = angularSweep(pts, f.cx, f.cy);
   if (!sw.mono || sw.minStep < 1e-6 || sw.maxStep > sw.minStep * 2.05 + 1e-9) return null;
   if (sw.maxStep > (closed ? 25 : 12) * Math.PI / 180) return null;
+  // kiriş sehimi (sagitta) s = R·(1 − cos(Δθ/2)): köşeler daire üzerinde olsa da en uzun kirişin ortası daireden
+  // toleranstan fazla sapmamalı (aksi hâlde düzgün çokgen daireye dönüşür)
+  if (f.r * (1 - Math.cos(sw.maxStep / 2)) > tolFor(f.r, tolPt)) return null;
   if (closed) return Math.abs(Math.abs(sw.sweep) - TAU) < 1e-3 ? { kind: 'circle', cx: f.cx, cy: f.cy, r: f.r } : null;
   if (Math.abs(sw.sweep) >= TAU - 1e-3) return null;
   return { kind: 'path', closed: false, verts: arcVerts(pts[0], pts[pts.length - 1], { ...f, sweep: sw.sweep }) };
@@ -598,7 +611,9 @@ export async function inspectPdf(pdf) {
  * @param {object} pdf pdf.js PDFDocumentProxy
  * @param {object} o seçenekler:
  *   pages ('1-3,5' | [..] | sayı) ya da page (eski), scale (1:N için N), units (INSUNITS), origin {x,y}, rotation (derece),
- *   layers ('ocg'|'type'|'single'|'color'), layer (önek / tek katman adı), vectors, text, fills, lineweights, linetypes,
+ *   layers ('ocg'|'type'|'current'|'color'|'single'), layer (önek / tek katman adı), currentLayer ('current' kipinde
+ *   hedef katman), ocgPrefix (OCG katman adı öneki, varsayılan 'PDF_'), vectors, text, solidFills (false: düz dolgular
+ *   hiç alınmaz), fills (false: dolgu → kapalı çizgi), lineweights, linetypes,
  *   arcs, tessArcs, join, arcTol (kâğıtta mm, varsayılan 0,05), joinTol (kâğıtta mm, 0,02), ocgSkip [id],
  *   annotations (true), skipPageBackground (true), ltscale (çizim LTSCALE), maxEntities
  * @param {object} pdfjs pdf.js modülü (OPS için)
@@ -611,8 +626,10 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   const org = o.origin || { x: 0, y: 0 };
   const prefix = sanitizeLayerName(o.layer || 'PDF', 'PDF');
   const mode = LAYER_MODES.includes(o.layers) ? o.layers : 'ocg';
+  const curLayer = sanitizeLayerName(o.currentLayer || '0', '0');
+  const ocgPrefix = o.ocgPrefix == null ? 'PDF_' : String(o.ocgPrefix);
   const opt = {
-    vectors: o.vectors !== false, text: o.text !== false, fills: o.fills !== false, lineweights: o.lineweights !== false,
+    vectors: o.vectors !== false, text: o.text !== false, solidFills: o.solidFills !== false, fills: o.fills !== false, lineweights: o.lineweights !== false,
     linetypes: o.linetypes !== false, arcs: o.arcs !== false, tessArcs: o.tessArcs !== false, join: o.join !== false,
   };
   const tolPt = (o.arcTol > 0 ? o.arcTol : 0.05) / PT_MM;
@@ -632,12 +649,13 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
     return name;
   };
   const ocLayer = (ids) => {
-    for (const id of ids) { const g = ocg.get(id); if (g) return useLayer(sanitizeLayerName(g.name), '#ffffff', !g.visible); }
+    for (const id of ids) { const g = ocg.get(id); if (g) return useLayer(sanitizeLayerName(ocgPrefix + g.name), '#ffffff', !g.visible); }
     return null;
   };
   /** kind: 'geom' | 'fill' | 'text' */
   const layerFor = (kind, color, oc) => {
     if (mode === 'single') return useLayer(prefix);
+    if (mode === 'current') return useLayer(curLayer);
     if (mode === 'color') {
       const c = color ?? 0;
       return useLayer(`${prefix}-${hex6(c)}`, c === 0 ? '#ffffff' : '#' + hex6(c).toLowerCase());
@@ -728,6 +746,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
       }
     };
     const emitFill = (subs, m, oc) => {
+      if (!opt.solidFills) { stats.skipped++; return; } // AutoCAD PDFIMPORTFILTER 4: düz dolgular alınmaz
       if (!opt.fills) { emitStroke(subs, m, oc, true); return; }
       const rings = [];
       for (const s of subs) {
@@ -856,7 +875,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
       // eşleme ızgarası (kayıt başlangıç noktaları)
       const G = 8, grid = new Map();
       textRecs.forEach((r, idx) => { const key = `${Math.floor(r.x / G)},${Math.floor(r.y / G)}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(idx); });
-      let last = null;
+      let last = null; // son doğrudan eşlenen görünür kayıt (eşleşmeyen yazıya yalnız renk/katman ödünç verir)
       for (const it of tc.items) {
         if (!it.str || !it.str.trim()) continue;
         const t = it.transform; // kullanıcı uzayı (CTM dahil)
@@ -873,11 +892,14 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
           const r = textRecs[idx], d = Math.hypot(r.x - p[0], r.y - p[1]);
           if (d < bd) { bd = d; best = r; }
         }
-        const rec = best && bd <= tol ? best : last;
-        if (rec) last = rec;
-        if (rec && (rec.mode === 3 || rec.mode === 7)) continue; // görünmez yazı (OCR katmanı vb.)
+        // Doğrudan eşleşme yoksa önceki kayıttan yalnız renk/katman ödünç alınır; görünmezlik ve katman atlama yalnız
+        // doğrudan eşleşen kayda uygulanır (görünür bir yazı, önceki görünmez OCR yazısı yüzünden düşürülmez).
+        const direct = best && bd <= tol ? best : null;
+        if (direct && (direct.mode === 3 || direct.mode === 7)) continue; // görünmez yazı (OCR katmanı vb.)
+        if (direct && skipped(direct.oc)) continue;
+        if (direct) last = direct;
+        const rec = direct || last;
         const oc = rec?.oc || [];
-        if (skipped(oc)) continue;
         const color = rec ? rec.color : 0;
         const wlen = Math.hypot(dir[0], dir[1]);
         const xs = wlen / size;

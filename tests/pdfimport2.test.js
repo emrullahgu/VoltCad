@@ -77,10 +77,19 @@ test('PDFIMPORT2: sayfa aralığı, süzgeç bitleri, katman adı, renk, kalınl
   assert.deepStrictEqual(parsePageRange('99', 3), [1]);
   assert.deepStrictEqual(parsePageRange(7, 3), [3]);
   assert.deepStrictEqual(parsePageRange([3, 1, 3, 9], 4), [1, 3]);
-  const o = filterToOptions(DEFAULT_FILTER);
-  assert.ok(o.vectors && o.text && o.fills && o.lineweights && o.join && o.arcs && o.linetypes);
-  assert.equal(optionsToFilter(o), DEFAULT_FILTER);
-  assert.equal(optionsToFilter({ text: false, fills: false }) & 2, 0);
+  // PDFIMPORTFILTER: AutoCAD ile aynı dışlama anlamı (ilk değer 8 = raster hariç her şey; 0 = her şey)
+  assert.equal(DEFAULT_FILTER, 8);
+  for (const f of [0, 8]) {
+    const o = filterToOptions(f);
+    assert.ok(o.vectors && o.text && o.solidFills && o.fills && o.lineweights && o.join && o.arcs && o.linetypes && o.tessArcs, `f=${f}`);
+  }
+  assert.equal(optionsToFilter(filterToOptions(DEFAULT_FILTER)), DEFAULT_FILTER);
+  const o1 = filterToOptions(1); assert.ok(!o1.vectors && o1.text && o1.solidFills); // 1: geometri hariç
+  const o2 = filterToOptions(2); assert.ok(o2.vectors && !o2.text); // 2: yazı hariç
+  const o4 = filterToOptions(4); assert.ok(o4.vectors && o4.text && !o4.solidFills); // 4: düz dolgu hariç
+  const o9 = filterToOptions(8 | 64 | 512); assert.ok(o9.solidFills && !o9.fills && o9.arcs && !o9.tessArcs);
+  assert.equal(optionsToFilter({ text: false, solidFills: false }), 8 | 2 | 4);
+  assert.equal(optionsToFilter({ lineweights: false, join: false, fills: false, arcs: false, linetypes: false, tessArcs: false }), 8 | 16 | 32 | 64 | 128 | 256 | 512);
   assert.equal(sanitizeLayerName('E-Pano: "Aydınlatma"/Priz'), 'E-Pano_ _Aydınlatma__Priz');
   assert.equal(sanitizeLayerName('   '), 'PDF-KATMAN');
   assert.deepStrictEqual(colorProps(0), { colorIndex: 256 });
@@ -118,9 +127,9 @@ test('PDFIMPORT2: daire / elips uydurma ve Bezier yay tanıma', () => {
   near(a.cx, 0, 1e-12); near(a.cy, 0, 1e-12); near(a.r, 1, 1e-12); near(a.a0, 0, 1e-12); near(a.a1, Math.PI / 2, 1e-12);
   const b = bulgeArc({ x: 0, y: 1 }, { x: 1, y: 0 }, -Math.tan(Math.PI / 8)); // CW: aynı yay
   near(b.a0, 0, 1e-12); near(b.a1, Math.PI / 2, 1e-12);
-  // tesselasyonlu daire (36 kenar) → circle; düzgün olmayan çokgen → path
+  // tesselasyonlu daire (36 kenar, r = 10: kiriş sehimi 0,038 ≤ 0,1) → circle; düzgün olmayan çokgen → path
   const segs = [];
-  for (let i = 0; i < 36; i++) { const a0 = i * 10 * Math.PI / 180, a1 = (i + 1) * 10 * Math.PI / 180; segs.push({ t: 'L', p0: [50 * Math.cos(a0), 50 * Math.sin(a0)], p3: [50 * Math.cos(a1), 50 * Math.sin(a1)] }); }
+  for (let i = 0; i < 36; i++) { const a0 = i * 10 * Math.PI / 180, a1 = (i + 1) * 10 * Math.PI / 180; segs.push({ t: 'L', p0: [10 * Math.cos(a0), 10 * Math.sin(a0)], p3: [10 * Math.cos(a1), 10 * Math.sin(a1)] }); }
   assert.equal(segmentSubpath({ segs, closed: true }).kind, 'circle');
   assert.equal(segmentSubpath({ segs, closed: true }, { tessArcs: false }).kind, 'path');
   assert.equal(segmentSubpath({ segs: segs.slice(0, 6), closed: false }).kind, 'path');
@@ -277,23 +286,27 @@ test('PDFIMPORT2: OCG katmanları (gizli grup → kapalı katman), yazı katman�
   near(info.width, 595 * PT, 1e-6);
   assert.deepStrictEqual(info.ocgs.map((g) => [g.name, g.visible]), [['E-KABLO', true], ['MIMARI:DUVAR', false]]);
 
+  // AutoCAD gibi OCG katmanları "PDF_" önekiyle gelir
   const r = await importPdf2(data, { units: 4 }, pdfjs);
   const L = Object.fromEntries(r.layers.map((l) => [l.name, l]));
-  assert.ok(L['E-KABLO'] && !L['E-KABLO'].off);
-  assert.ok(L['MIMARI_DUVAR'] && L['MIMARI_DUVAR'].off, 'gizli OCG katmanı kapalı');
+  assert.ok(L['PDF_E-KABLO'] && !L['PDF_E-KABLO'].off);
+  assert.ok(L['PDF_MIMARI_DUVAR'] && L['PDF_MIMARI_DUVAR'].off, 'gizli OCG katmanı kapalı');
   const lines = byType(r.entities, 'LINE');
   const at = (y) => lines.find((l) => Math.abs(l.startPoint.y - y * PT) < 0.01);
-  assert.equal(at(100).layer, 'E-KABLO'); assert.equal(at(100).colorIndex, 5);
-  assert.equal(at(200).layer, 'MIMARI_DUVAR');
+  assert.equal(at(100).layer, 'PDF_E-KABLO'); assert.equal(at(100).colorIndex, 5);
+  assert.equal(at(200).layer, 'PDF_MIMARI_DUVAR');
   assert.equal(at(300).layer, 'PDF');
-  assert.equal(lines.find((l) => Math.abs(l.startPoint.y - 400 * PT) < 0.01).layer, 'E-KABLO');
-  assert.equal(byType(r.entities, 'HATCH')[0].layer, 'MIMARI_DUVAR');
-  assert.equal(byType(r.entities, 'TEXT').find((t) => t.text === 'KABLO').layer, 'E-KABLO');
+  assert.equal(lines.find((l) => Math.abs(l.startPoint.y - 400 * PT) < 0.01).layer, 'PDF_E-KABLO');
+  assert.equal(byType(r.entities, 'HATCH')[0].layer, 'PDF_MIMARI_DUVAR');
+  assert.equal(byType(r.entities, 'TEXT').find((t) => t.text === 'KABLO').layer, 'PDF_E-KABLO');
+  // önek değiştirilebilir / kaldırılabilir
+  const r0 = await importPdf2(data, { units: 4, ocgPrefix: '' }, pdfjs);
+  assert.ok(r0.layers.some((l) => l.name === 'E-KABLO') && r0.layers.some((l) => l.name === 'MIMARI_DUVAR'));
 
   // grup atlama
   const idOff = info.ocgs[1].id;
   const r2 = await importPdf2(data, { units: 4, ocgSkip: [idOff] }, pdfjs);
-  assert.ok(!r2.entities.some((e) => e.layer === 'MIMARI_DUVAR'));
+  assert.ok(!r2.entities.some((e) => e.layer === 'PDF_MIMARI_DUVAR'));
   assert.equal(byType(r2.entities, 'HATCH').length, 0);
 
   // renge göre
@@ -304,9 +317,13 @@ test('PDFIMPORT2: OCG katmanları (gizli grup → kapalı katman), yazı katman�
   assert.equal(r3.layers.find((l) => l.name === 'P-FF0000').color, '#ff0000');
   assert.equal(r3.layers.find((l) => l.name === 'P-000000').color, '#ffffff');
 
-  // tek katman
+  // adı verilen tek katman (VoltCAD, PDFIMPORTLAYERS 4)
   const r4 = await importPdf2(data, { units: 4, layers: 'single', layer: 'ALTLIK' }, pdfjs);
   assert.ok(r4.entities.every((e) => e.layer === 'ALTLIK'));
+  // geçerli katman (AutoCAD PDFIMPORTLAYERS 2): önek değil, geçerli katman kullanılır
+  const r6 = await importPdf2(data, { units: 4, layers: 'current', layer: 'PDF', currentLayer: 'E-KABLO' }, pdfjs);
+  assert.ok(r6.entities.length && r6.entities.every((e) => e.layer === 'E-KABLO'));
+  assert.deepStrictEqual(r6.layers.map((l) => l.name), ['E-KABLO']);
   // nesne türü (OCG yok sayılır)
   const r5 = await importPdf2(data, { units: 4, layers: 'type' }, pdfjs);
   assert.deepStrictEqual([...new Set(r5.entities.map((e) => e.layer))].sort(), ['PDF', 'PDF-DOLGU', 'PDF-YAZI']);
@@ -388,4 +405,61 @@ test('PDFIMPORT2: açıklama (annotation) görünüm akışı sayfa konumuna yer
   r = await importPdf2(data, { units: 4, annotations: false }, pdfjs);
   assert.ok(!r.entities.some((e) => e.colorIndex === 1));
   assert.equal(byType(r.entities, 'LINE').length, 1);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (regresyon)
+const polyPts = (cx, cy, r, n, a0 = 0, step = (2 * Math.PI) / n, count = n) =>
+  Array.from({ length: count }, (_, i) => [cx + r * Math.cos(a0 + i * step), cy + r * Math.sin(a0 + i * step)]);
+const pathOf = (pts, close) => pts.map((p, i) => `${f3(p[0])} ${f3(p[1])} ${i ? 'l' : 'm'}`).join(' ') + (close ? ' h' : '');
+
+test('PDFIMPORT2: çokgen daire tanıma kiriş sehimini (sagitta) denetler', async () => {
+  // (1) r = 200 pt düzgün 16-gen: sehim 200·(1 − cos 11,25°) pt ≈ 1,36 mm ≫ 0,05 mm → daire DEĞİL
+  const g16 = pathOf(polyPts(300, 400, 200, 16), true);
+  let r = await importPdf2(makePdf({ pages: [{ content: `0 0 0 RG ${g16} S` }] }), { units: 4 }, pdfjs);
+  assert.equal(byType(r.entities, 'CIRCLE').length, 0, JSON.stringify(r.stats));
+  const pl = byType(r.entities, 'LWPOLYLINE');
+  assert.equal(pl.length, 1); assert.equal(pl[0].vertices.length, 16); assert.ok(pl[0].vertices.every((v) => !v.bulge));
+  // dolu 16-gen: tarama sınırı da dairesel (bulge) olmamalı
+  r = await importPdf2(makePdf({ pages: [{ content: `0 1 0 rg ${g16} f` }] }), { units: 4 }, pdfjs);
+  const h = byType(r.entities, 'HATCH');
+  assert.equal(h.length, 1); assert.equal(h[0].boundaryPaths[0].vertices.length, 16);
+  assert.ok(h[0].boundaryPaths[0].vertices.every((v) => !v.bulge));
+  // (2) R = 500 pt üzerinde 11° adımlı 9 nokta (açık): sehim ≈ 0,81 mm → ARC DEĞİL
+  const open9 = pathOf(polyPts(300, 0, 500, 0, 0.5, 11 * Math.PI / 180, 9), false);
+  r = await importPdf2(makePdf({ pages: [{ content: `0 0 0 RG ${open9} S` }] }), { units: 4 }, pdfjs);
+  assert.equal(byType(r.entities, 'ARC').length, 0, JSON.stringify(r.stats));
+  assert.ok(byType(r.entities, 'LWPOLYLINE').every((p) => p.vertices.every((v) => !v.bulge)));
+  // sık bölünmüş daire (64 kenar, r = 50 pt: sehim ≈ 0,021 mm) hâlâ CIRCLE
+  const g64 = pathOf(polyPts(300, 400, 50, 64), true);
+  r = await importPdf2(makePdf({ pages: [{ content: `0 0 0 RG ${g64} S` }] }), { units: 4 }, pdfjs);
+  assert.equal(byType(r.entities, 'CIRCLE').length, 1, JSON.stringify(r.stats));
+  near(byType(r.entities, 'CIRCLE')[0].radius, 50 * PT, 0.01);
+  // tessArcs:false (PDFIMPORTFILTER 512) çokgen tanımayı kapatır, Bezier tanıma açık kalır
+  r = await importPdf2(makePdf({ pages: [{ content: `0 0 0 RG ${g64} S ${circlePath(100, 100, 30)} S` }] }), { units: 4, tessArcs: false }, pdfjs);
+  assert.equal(byType(r.entities, 'CIRCLE').length, 1);
+  near(byType(r.entities, 'CIRCLE')[0].radius, 30 * PT, 0.01);
+});
+
+test('PDFIMPORT2: solidFills:false (PDFIMPORTFILTER 4) düz dolguları hiç almaz', async () => {
+  const data = makePdf({ pages: [{ content: '0 0 1 rg 450 600 50 30 re f 0 0 0 RG 10 10 m 60 10 l S 1 0 0 rg 0 0 0 RG 100 100 40 40 re B' }] });
+  const r = await importPdf2(data, { units: 4, ...filterToOptions(8 | 4) }, pdfjs);
+  assert.equal(byType(r.entities, 'HATCH').length, 0);
+  assert.equal(byType(r.entities, 'LINE').length, 1); // yalnız çizgi
+  assert.equal(byType(r.entities, 'LWPOLYLINE').length, 1); // B: kontur kalır, dolgu yok
+  // AutoCAD ilk değeri (8) her şeyi alır
+  const r8 = await importPdf2(data, { units: 4, ...filterToOptions(DEFAULT_FILTER) }, pdfjs);
+  assert.equal(byType(r8.entities, 'HATCH').length, 2);
+  assert.equal(byType(r8.entities, 'LINE').length, 1);
+});
+
+test('PDFIMPORT2: eşleşmeyen görünür yazı, önceki görünmez (Tr 3) yazı yüzünden düşürülmez', async () => {
+  // TJ başındaki −5000 kaydırma: pdf.js yazı konumunu ilk glifte (60 pt sağda) verir, Tj/TJ kaydı başlangıçta kalır
+  const content = [
+    'BT /F1 12 Tf 3 Tr 60 500 Td (OCR METNI) Tj ET',
+    '0 Tr 1 0 0 rg BT /F1 12 Tf 60 300 Td [-5000 (GORUNUR)] TJ ET',
+  ].join('\n');
+  const r = await importPdf2(makePdf({ pages: [{ content }] }), { units: 4 }, pdfjs);
+  const T = byType(r.entities, 'TEXT');
+  assert.ok(!T.some((t) => t.text === 'OCR METNI'), 'görünmez yazı alınmaz');
+  assert.ok(T.some((t) => t.text === 'GORUNUR'), JSON.stringify(T.map((t) => t.text)));
 });
