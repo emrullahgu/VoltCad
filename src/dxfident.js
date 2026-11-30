@@ -104,8 +104,9 @@ export function noteHandle(doc, h) {
  */
 export function freshIdentity(doc, e, opts = {}) {
   if (!e || typeof e !== 'object') return e;
-  const id = (o) => { o.handle = nextHandle(doc); if (opts.uid) o.uid = newUid(); else delete o.uid; };
-  id(e);
+  // kaynak UID'si commit içinde geçici _srcUid olarak kalır (ör. ilişkili tarama kopyayı kaynağına göre eşler); commit sonunda silinir
+  const id = (o, top) => { o.handle = nextHandle(doc); if (opts.uid) o.uid = newUid(); else { if (top && o.uid) o._srcUid = o.uid; delete o.uid; } };
+  id(e, true);
   if (e._pass && typeof e._pass === 'object') { e._pass = { ...e._pass }; delete e._pass.sig; }
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') id(a);
   return e;

@@ -291,7 +291,7 @@ export class CadDocument {
   /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
   commit(label, changes, hooks = null) {
     if (!changes.length && !hooks) return;
-    for (const h of EXT.commitHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
+    for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
     ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)
     this._applyChanges(changes, 'after');
@@ -309,8 +309,11 @@ export class CadDocument {
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
       if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
     }
-    for (const h of EXT.commitHooks || []) { // ör. ilişkili taramanın yeniden kurulması — aynı geri alma adımına eklenir
+    for (const h of EXT.txHooks || []) { // ör. ilişkili taramanın yeniden kurulması — aynı geri alma adımına eklenir
       try { const extra = h.after?.(this, changes); if (extra?.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; } } catch (err) { console.warn('Eklenti işlem kancası', err); }
+    }
+    for (const c of changes) { // kopya kaynağı (dxfident freshIdentity → _srcUid) yalnız bu commit içindir
+      if (c?.after && '_srcUid' in c.after) { delete c.after._srcUid; const it = this.items.get(c.id); if (it?.e) delete it.e._srcUid; }
     }
     this.undoStack.push({ label, changes, hooks });
     trimUndo(this); // adım sınırı yok: bellek bütçesi (UNDOMEM) aşılınca en eski adımlar atılır (undomem.js)

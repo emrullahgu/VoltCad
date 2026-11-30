@@ -241,3 +241,17 @@ test('contentHash: kimlik alanları yok sayılır, sayılar yuvarlanır, anahtar
   assert.equal(e2.radius, 2);
   assert.equal(contentHash({ type: e2.type, layer: e2.layer, center: e2.center, radius: e2.radius }), contentHash({ type: e.type, layer: e.layer, center: e.center, radius: e.radius }));
 });
+
+test('kopya: kaynak UID geçici _srcUid ile taşınır, commit sonunda ne belgede ne geri alma kaydında kalır', async () => {
+  const { CadDocument } = await import('../src/document.js');
+  const doc = new CadDocument();
+  const [id] = doc.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }]);
+  const src = doc.items.get(id).e.uid;
+  const [cid] = doc.transformIds('kopya', [id], [1, 0, 0, 1, 5, 0], true);
+  const c = doc.items.get(cid).e;
+  assert.ok(c.uid && c.uid !== src);
+  assert.equal('_srcUid' in c, false);
+  for (const ch of doc.undoStack.at(-1).changes) assert.equal('_srcUid' in (ch.after || {}), false);
+  doc.undo(); doc.redo();
+  assert.equal('_srcUid' in doc.items.get(cid).e, false);
+});

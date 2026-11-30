@@ -11,7 +11,7 @@
 // Saf mantık: src/hatchpat.js (desen/gradyan), src/hatchassoc.js (ilişki, şerit). Belge: docs/features/hatch2.md
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerSysvar, getSysvar, setSysvar, registerXdataField,
-  registerInit, registerCommitHook, registerHatchBuilder, registerHatchBoundaryFilter, registry, getHost,
+  registerInit, registerTxHook, registerHatchBuilder, registerHatchBoundaryFilter, registry, getHost,
 } from '../ext-api.js';
 import {
   parsePat, formatPat, BUILTIN_PATTERNS, findPattern, hatchFields, hatchSettingsOf, patternToDefLines, patternSegments,
@@ -551,7 +551,7 @@ registerMenuItem({ label: 'Yol boyunca tarama', kbd: 'HATCHPATH', run: () => get
 registerMenuItem({ label: '.PAT desen yükle…', kbd: 'PATLOAD', run: () => loadPatFile() });
 
 // ================================================================ ilişkili tarama kancaları
-registerCommitHook({
+registerTxHook({
   before: (doc, changes) => assocBeforeCommit(doc, changes),
   after: (doc, changes) => assocAfterCommit(doc, changes, {
     find: (d, x, y, o) => findRegionAt(d, x, y, o),

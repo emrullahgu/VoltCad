@@ -161,7 +161,7 @@ test('Hatch ilkeli: desen satırları (extras) ve desen matrisi korunur; görün
   const h = [...b.items.values()].find((it) => it.e.type === 'HATCH');
   const f = h.prims[0];
   assert.equal(f.t, 'fill'); assert.equal(f.hatch, true);
-  assert.deepEqual(f.lines, [{ angle: Math.PI / 4, base: { x: 0, y: 0 }, offset: { x: -2.2, y: 2.2 } }]);
+  assert.deepEqual(f.lines, [{ angle: Math.PI / 4, base: { x: 0, y: 0 }, offset: { x: -2.2, y: 2.2 }, dashes: [] }]); // dashes: d2/hatch2 desen kesikleri
   assert.deepEqual(f.patternM, [1, 0, 0, 1, 0, 0]);
   const img = [...b.items.values()].find((it) => it.e.type === 'IMAGE').prims[0];
   assert.equal(img.t, 'img'); assert.deepEqual(img.o, [220, 200]);

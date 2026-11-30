@@ -9,7 +9,7 @@
 //          g:HPGAPTOL, i:adalar (bool) }
 //   { v:1, p:uid, w:genişlik, j:'C'|'L'|'R' }   yol boyunca tarama (şerit)
 // Sınır nesnesi değişince (taşı, uzat, tutamaç, döndür…) tarama aynı geri alma adımında yeniden kurulur
-// (document.commit → registerCommitHook). Sınır nesnesi silinirse ya da bölge artık bulunamazsa ilişki kaldırılır
+// (document.commit → registerTxHook). Sınır nesnesi silinirse ya da bölge artık bulunamazsa ilişki kaldırılır
 // (tarama olduğu gibi kalır) — AutoCAD'deki gibi.
 import { tess, I, primsBBox, bulgePts } from './geometry.js';
 import { offsetPline, plineFromEntity } from './offset2d.js';
@@ -343,7 +343,7 @@ export function assocBeforeCommit(doc, changes) {
   const isLive = (u) => { live ||= uidIndex(doc); return !!u && live.has(u) && !deleted.has(u); };
   // kopyalanmış nesneler: eski UID → ekleme kayıtları (DİZİ/ARRAY tek commit'te aynı nesnenin birden çok kopyasını ekler)
   const copies = new Map();
-  for (const c of adds) { const u = c.after.uid; if (u && c.after.type !== 'HATCH' && isLive(u)) { if (!copies.has(u)) copies.set(u, []); copies.get(u).push(c); } }
+  for (const c of adds) { const u = c.after.uid ?? c.after._srcUid; if (u && c.after.type !== 'HATCH' && isLive(u)) { if (!copies.has(u)) copies.set(u, []); copies.get(u).push(c); } }
   // kopyanın kesin UID'si damgada (uid.js stampChanges) verilir: burada yer tutucu konur, commit sonunda
   // (resolveCopyRefs) yer tutucu → kopya nesnenin damgalanmış UID'si ile değiştirilir
   const fresh = new Map(); // kopya ekleme kaydı → yer tutucu
@@ -389,7 +389,7 @@ export function assocBeforeCommit(doc, changes) {
   const multi = [...copies.values()].some((l) => l.length > 1);
   for (const c of adds) {
     const e = c.after;
-    if (e.type !== 'HATCH' || !e._hassoc || !isLive(e.uid)) continue; // yeni tarama ya da yer değiştirme
+    if (e.type !== 'HATCH' || !e._hassoc || !isLive(e.uid ?? e._srcUid)) continue; // yeni tarama ya da yer değiştirme (kopya: kaynak UID'si _srcUid'de)
     const a = e._hassoc, refs = assocUids(a);
     if (refs.length && refs.every((u) => copies.has(u))) {
       const rings = multi ? pathRings(e.boundaryPaths) : [];

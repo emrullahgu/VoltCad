@@ -94,7 +94,7 @@ Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
 - `s:[[x,y]…], n:[yol sayısı…], b:[uid…], g:HPGAPTOL, i:adalar` — iç nokta bölgeleri ve sınırı oluşturan nesneler;
 - `{v:1, p:uid, w:genişlik, j:'C'|'L'|'R'}` — yol boyunca şerit.
 
-`document.commit` kancası (`registerCommitHook`):
+`document.commit` kancası (`registerTxHook`):
 - **Sonra**: değişen/silinen nesneye bağlı taramalar sınır nesnelerinin şimdiki geometrisinden kurulur; değişiklik **aynı geri alma adımına** eklenir (taşı, uzat/STRETCH, tutamaç, döndür, ölçekle, PEDIT… hepsi commit'ten geçer). İç nokta bölgesinde aday noktalar: (tüm sınır aynı vektörle taşındıysa) kaydırılmış tohum → eski tohum → eski bölgenin iç noktası; bulunan sınır eski sınır nesnelerinden en az birine dayanmalıdır (başka odaya atlamaz).
 - Sınır nesnesi silinir, sınır açılır ya da bölge bulunamazsa **ilişki kaldırılır, tarama yerinde kalır** (AutoCAD gibi); mesajla bildirilir.
 - Tarama, sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar (AutoCAD gibi).
