@@ -93,13 +93,13 @@ function regionTag(e) {
   return m ? { key: m[1], i: +m[2], n: +m[3], uid } : null;
 }
 
-/** İşaretli polyline grubundan bölge varlığı */
-function regionFromGroup(group) {
-  group.sort((a, b) => a.tag.i - b.tag.i);
+/** İşaretli polyline grubundan bölge varlığı (keepUid = false: kopya — yeni UID alır) */
+function regionFromGroup(group, keepUid = true) {
+  group = group.slice().sort((a, b) => a.tag.i - b.tag.i);
   const first = group[0].e;
   const loops = group.map(({ e }) => (e.vertices || []).filter((p) => !(p.flag & 16)).map((p) => ({ x: p.x, y: p.y, b: p.bulge || 0 })));
   const r = makeRegion(first, normalizeLoops(loops)); // başka CAD'de aynalanmış olabilir: yönler yeniden kurulur
-  const uid = group[0].tag.uid || first.uid;
+  const uid = keepUid ? group[0].tag.uid || first.uid : null;
   if (uid) r.uid = uid;
   return r;
 }
@@ -110,37 +110,55 @@ function regionFromGroup(group) {
  */
 export function restoreRegions(db, doc) {
   let count = 0;
+  /**
+   * İşaretli öğeleri bölge gruplarına ayırır. Aynı anahtar birden çok kez görülebilir (başka CAD'de COPY XDATA'yı da
+   * kopyalar): dosya sırasıyla her öğe, o halka numarasını henüz içermeyen ve halka sayısı aynı olan ilk alt gruba
+   * girer; böylece özgün bölge ve kopyaları ayrı bölgeler olur. UID yalnız ilk alt grupta kalır (kopya yeni UID alır).
+   */
   const groupList = (list) => {
     const g = new Map();
-    list.forEach((e, k) => { const tag = regionTag(e); if (!tag) return; if (!g.has(tag.key)) g.set(tag.key, []); g.get(tag.key).push({ e, tag, k }); });
-    return [...g.values()];
+    list.forEach((e, k) => {
+      const tag = regionTag(e);
+      if (!tag) return;
+      if (!g.has(tag.key)) g.set(tag.key, []);
+      const subs = g.get(tag.key);
+      let sub = subs.find((s) => s.n === tag.n && !s.seen.has(tag.i));
+      if (!sub) { sub = { n: tag.n, seen: new Set(), items: [] }; subs.push(sub); }
+      sub.seen.add(tag.i);
+      sub.items.push({ e, tag, k });
+    });
+    return [...g.values()].flatMap((subs) => subs.map((s, j) => ({ items: s.items, copy: j > 0 })));
   };
-  // model alanı
+  /** Tüm gruplar tek geçişte: ilk halkanın konumu (k) → bölge; grubun bütün halkaları atılır */
+  const plan = (list) => {
+    const at = new Map(), drop = new Set();
+    for (const { items, copy } of groupList(list)) {
+      const r = regionFromGroup(items, !copy);
+      for (const x of items) drop.add(x.k);
+      if (r.loops.length) { at.set(Math.min(...items.map((x) => x.k)), r); count++; }
+    }
+    return { at, drop };
+  };
+  // model alanı: O(n) — silmeler ve eklemeler toplanır, sıra bir kez yeniden kurulur
   const order = doc.order.slice();
-  const ents = order.map((id) => doc.items.get(id)?.e);
-  for (const grp of groupList(ents)) {
-    const ids = grp.map((x) => order[x.k]);
-    const r = regionFromGroup(grp);
-    const idx = doc.order.indexOf(ids[0]);
-    const drop = new Set(ids);
-    for (const id of ids) { const it = doc.items.get(id); if (it) doc.grid?.remove(it); doc.items.delete(id); }
-    doc.order = doc.order.filter((id) => !drop.has(id));
-    if (r.loops.length) { doc._insert(r, undefined, idx); count++; }
+  const { at, drop } = plan(order.map((id) => doc.items.get(id)?.e));
+  if (drop.size) {
+    for (const k of drop) { const it = doc.items.get(order[k]); if (it) doc.grid?.remove(it); doc.items.delete(order[k]); }
+    // sıra baştan kurulur: _insert yeni kimliği o anki sona (= ilk halkanın yeri) ekler
+    doc.order = [];
+    order.forEach((id, k) => {
+      if (at.has(k)) doc._insert(at.get(k));
+      else if (!drop.has(k)) doc.order.push(id);
+    });
   }
   // paftalar ve bloklar: dizideki ilk halkanın yerine
   const inArray = (arr) => {
     if (!Array.isArray(arr)) return;
-    for (const grp of groupList(arr)) {
-      const r = regionFromGroup(grp);
-      const ks = grp.map((x) => x.k).sort((a, b) => a - b);
-      const set = new Set(grp.map((x) => x.e));
-      const at = ks[0];
-      const rest = arr.filter((e, k) => k === at || !set.has(e));
-      const pos = rest.indexOf(arr[at]);
-      if (r.loops.length) rest[pos] = r; else rest.splice(pos, 1);
-      arr.length = 0; arr.push(...rest);
-      if (r.loops.length) count++;
-    }
+    const { at: at2, drop: drop2 } = plan(arr);
+    if (!drop2.size) return;
+    const rest = [];
+    arr.forEach((e, k) => { if (at2.has(k)) rest.push(at2.get(k)); else if (!drop2.has(k)) rest.push(e); });
+    arr.length = 0; arr.push(...rest);
   };
   for (const L of doc.layouts || []) inArray(L.entities);
   for (const b of doc.blocks?.values?.() || []) inArray(b?.entities);
@@ -192,22 +210,27 @@ function applyResult(doc, label, keepId, dropIds, loops) {
   doc.commit(label, changes);
 }
 
+/** Çizim toleransı altında kalan (kesişen ya da sınıra çok yakın) küçük halkalar için uyarı eki */
+const tinyWarn = (info) => (info.tiny ? ` Uyarı: ${info.tiny} halka çizim boyutunun ~10⁻⁶'sından küçük ve öteki bölgenin sınırına çok yakın; sonuçta kaybolmuş ya da bozulmuş olabilir.` : '');
+
 /** UNION */
 export function unionCommand(doc, ids) {
   const rs = regionIds(doc, ids);
   if (rs.length < 2) return { ok: false, msg: 'En az 2 bölge seçilmeli (REGION ile oluşturun)' };
-  const loops = unionAll(rs.map((id) => loopsOf(doc, id)));
+  const info = {};
+  const loops = unionAll(rs.map((id) => loopsOf(doc, id)), info);
   applyResult(doc, 'Bölge birleşimi (UNION)', rs[0], rs, loops);
-  return { ok: true, msg: `${rs.length} bölge birleştirildi → ${loops.length} halka`, id: loops.length ? rs[0] : null };
+  return { ok: true, msg: `${rs.length} bölge birleştirildi → ${loops.length} halka${tinyWarn(info)}`, id: loops.length ? rs[0] : null };
 }
 
 /** INTERSECT */
 export function intersectCommand(doc, ids) {
   const rs = regionIds(doc, ids);
   if (rs.length < 2) return { ok: false, msg: 'En az 2 bölge seçilmeli (REGION ile oluşturun)' };
-  const loops = intersectAll(rs.map((id) => loopsOf(doc, id)));
+  const info = {};
+  const loops = intersectAll(rs.map((id) => loopsOf(doc, id)), info);
   applyResult(doc, 'Bölge kesişimi (INTERSECT)', rs[0], rs, loops);
-  return loops.length ? { ok: true, msg: `${rs.length} bölgenin kesişimi → ${loops.length} halka`, id: rs[0] } : { ok: true, msg: 'Ortak alan yok: boş bölge oluştu — silindi', id: null };
+  return loops.length ? { ok: true, msg: `${rs.length} bölgenin kesişimi → ${loops.length} halka${tinyWarn(info)}`, id: rs[0] } : { ok: true, msg: `Ortak alan yok: boş bölge oluştu — silindi${tinyWarn(info)}`, id: null };
 }
 
 /** SUBTRACT: fromIds − subIds */
@@ -216,9 +239,10 @@ export function subtractCommand(doc, fromIds, subIds) {
   const B = regionIds(doc, subIds).filter((id) => !from.has(id));
   if (!A.length) return { ok: false, msg: 'Çıkarılacağı bölge seçilmedi' };
   if (!B.length) return { ok: false, msg: 'Çıkarılacak bölge seçilmedi' };
-  const loops = subtractAll(A.map((id) => loopsOf(doc, id)), B.map((id) => loopsOf(doc, id)));
+  const info = {};
+  const loops = subtractAll(A.map((id) => loopsOf(doc, id)), B.map((id) => loopsOf(doc, id)), info);
   applyResult(doc, 'Bölge farkı (SUBTRACT)', A[0], [...A, ...B], loops);
-  return loops.length ? { ok: true, msg: `${A.length} bölgeden ${B.length} bölge çıkarıldı → ${loops.length} halka`, id: A[0] } : { ok: true, msg: 'Sonuç boş bölge — silindi', id: null };
+  return loops.length ? { ok: true, msg: `${A.length} bölgeden ${B.length} bölge çıkarıldı → ${loops.length} halka${tinyWarn(info)}`, id: A[0] } : { ok: true, msg: `Sonuç boş bölge — silindi${tinyWarn(info)}`, id: null };
 }
 
 /** MASSPROP: [{id, mp}] + toplam (birden çok bölgede integraller toplanır) */

@@ -59,6 +59,14 @@ export function cleanLoop(loop, eps = 0) {
   return v;
 }
 
+/** Halkanın köşe kutusunun büyük kenarı */
+function loopExtent(lp) {
+  const b = boxOfLoops([[lp]]);
+  return b ? Math.max(b[2] - b[0], b[3] - b[1]) : 0;
+}
+/** Halkayı kendi boyutuna göre (göreli 10⁻⁸) temizler */
+const cleanOwn = (lp) => cleanLoop(lp, tolOf(loopExtent(lp)).same);
+
 /** Halkayı ters çevirir (alan işareti değişir) */
 export function reverseLoop(loop) {
   const n = loop.length, out = [];
@@ -171,9 +179,11 @@ export function loopSelfIntersects(loop0) {
     if (A[0] > B[2] + E.same || B[0] > A[2] + E.same || A[1] > B[3] + E.same || B[1] > A[3] + E.same) continue;
     const xs = intersectSegs(a, b, E, []);
     const adjNext = j === i + 1, adjPrev = i === 0 && j === n - 1;
+    // komşu parçaların ortak köşesi uzaklıkla tanınır (parametrik t toleransı kısa parçada/teğete yakın kesişimde
+    // köşedeki isabeti ≈ 1 − 10⁻⁹'dan küçük verip yanlış "kendini kesiyor" üretiyordu)
     for (const x of xs) {
-      if (adjNext && x.ta >= 1 - 1e-9 && x.tb <= 1e-9 && hyp(x.x - a.x1, x.y - a.y1) <= E.same * 10) continue;
-      if (adjPrev && x.ta <= 1e-9 && x.tb >= 1 - 1e-9 && hyp(x.x - a.x0, x.y - a.y0) <= E.same * 10) continue;
+      if (adjNext && hyp(x.x - a.x1, x.y - a.y1) <= E.same * 10) continue;
+      if (adjPrev && hyp(x.x - a.x0, x.y - a.y0) <= E.same * 10) continue;
       if (n === 2 && (hyp(x.x - a.x0, x.y - a.y0) <= E.same * 10 || hyp(x.x - a.x1, x.y - a.y1) <= E.same * 10)) continue;
       return true;
     }
@@ -203,7 +213,8 @@ export function normalizeLoops(loops0) {
   const box = boxOfLoops([loops0]);
   if (!box) return [];
   const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]));
-  const loops = loops0.map((lp) => cleanLoop(lp, E.same)).filter((lp) => lp.length >= 2 && Math.abs(loopArea(lp)) > E.same * E.S);
+  // temizlik ve "alan ihmal edilebilir" sınaması halkanın kendi boyutuna göre (büyük bölgedeki küçük delik korunur)
+  const loops = loops0.map(cleanOwn).filter((lp) => { const e = tolOf(loopExtent(lp)); return lp.length >= 2 && Math.abs(loopArea(lp)) > e.same * e.S; });
   const segsBy = loops.map((lp, i) => segsOfLoop(lp, E, i));
   return loops.map((lp, i) => {
     const others = segsBy.filter((_, j) => j !== i).flat();
@@ -273,17 +284,45 @@ function pieceDirs(P, nodes) {
  * İki bölgenin (halka listeleri) boolean işlemi. A − B için op = 'subtract'.
  * @returns {Array<Array<{x,y,b}>>} sonuç halkaları (dış CCW, delik CW)
  */
-export function combineLoops(A0, B0, op) {
-  if (op === OPS.XOR) return combineLoops(combineLoops(A0, B0, OPS.SUBTRACT), combineLoops(B0, A0, OPS.SUBTRACT), OPS.UNION);
+export function combineLoops(A0, B0, op, info) {
+  if (op === OPS.XOR) return combineLoops(combineLoops(A0, B0, OPS.SUBTRACT, info), combineLoops(B0, A0, OPS.SUBTRACT, info), OPS.UNION, info);
   const box = boxOfLoops([A0, B0]);
   if (!box) return [];
   const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]));
   // yerel orijin: büyük mutlak koordinatlarda (UTM) çarpım sadeleşme hatasını önler
   const ox = box[0], oy = box[1];
-  const A = shiftLoops(A0, -ox, -oy).map((lp) => cleanLoop(lp, E.same)).filter((lp) => lp.length >= 2);
-  const B = shiftLoops(B0, -ox, -oy).map((lp) => cleanLoop(lp, E.same)).filter((lp) => lp.length >= 2);
-  if (!A.length) return op === OPS.UNION ? shiftLoops(B, ox, oy) : [];
-  if (!B.length) return op === OPS.INTERSECT ? [] : shiftLoops(A, ox, oy);
+  // halkalar kendi boyutlarına göre temizlenir (büyük bölgedeki küçük delik çizim toleransıyla çökmesin)
+  const A1 = shiftLoops(A0, -ox, -oy).map(cleanOwn).filter((lp) => lp.length >= 2);
+  const B1 = shiftLoops(B0, -ox, -oy).map(cleanOwn).filter((lp) => lp.length >= 2);
+  if (!A1.length) return op === OPS.UNION ? shiftLoops(B1, ox, oy) : [];
+  if (!B1.length) return op === OPS.INTERSECT ? [] : shiftLoops(A1, ox, oy);
+  // Yalıtık halkalar (sınır kutusu öteki işlenenin hiçbir parçasına değmeyen): kesişim yok, bütün olarak sınıflanır ve
+  // düğüm birleştirmeye (E.same·10) girmeden sonuca geçer. Böylece çok küçük delikler/adacıklar kaybolmaz.
+  const rawA = A1.flatMap((lp, i) => segsOfLoop(lp, E, i)), rawB = B1.flatMap((lp, i) => segsOfLoop(lp, E, i));
+  const iso = [];
+  const isolate = (loops, otherSegs, otherLoops, isA) => {
+    const ix = segIndex(otherSegs, E.S), m = E.on * 10, rest = [];
+    for (const lp of loops) {
+      const b = loopBox(lp);
+      const hit = ix.query(b[0] - m, b[1] - m, b[2] + m, b[3] + m).some((k) => {
+        const s = otherSegs[k].box;
+        return !(b[0] - m > s[2] || s[0] > b[2] + m || b[1] - m > s[3] || s[1] > b[3] + m);
+      });
+      if (hit) { rest.push(lp); continue; }
+      const E1 = tolOf(Math.max(b[2] - b[0], b[3] - b[1]));
+      const [x, y] = pointAt(segsOfLoop(lp, E1)[0], 0.5);
+      const inside = windingNumber(otherLoops.flatMap((l) => segsOfLoop(l, tolOf(loopExtent(l)))), x, y, E1) !== 0;
+      if (op === OPS.UNION ? !inside : op === OPS.INTERSECT ? inside : isA ? !inside : inside) iso.push(!isA && op === OPS.SUBTRACT ? reverseLoop(lp) : lp);
+    }
+    return rest;
+  };
+  const A = isolate(A1, rawB, B1, true), B = isolate(B1, rawA, A1, false);
+  // çizim toleransından küçük olup yalıtık olmayan halkalar düğüm birleştirmede bozulur: kullanıcıya bildirilir
+  if (info) info.tiny = (info.tiny || 0) + [...A, ...B].filter((lp) => loopExtent(lp) <= E.same * 100).length;
+  const isoOut = () => shiftLoops(iso, ox, oy).map((lp) => lp.map((p) => ({ x: p.x, y: p.y, b: p.b })));
+  if (!A.length && !B.length) return isoOut();
+  if (!A.length) return [...(op === OPS.UNION ? shiftLoops(B, ox, oy) : []), ...isoOut()];
+  if (!B.length) return [...(op === OPS.INTERSECT ? [] : shiftLoops(A, ox, oy)), ...isoOut()];
   const SA = A.flatMap((lp, i) => segsOfLoop(lp, E, i)), SB = B.flatMap((lp, i) => segsOfLoop(lp, E, i));
   for (const s of SA) s.sp = [];
   for (const s of SB) s.sp = [];
@@ -347,7 +386,7 @@ export function combineLoops(A0, B0, op) {
   }
   // 4. dikiş
   const out = stitch(keep, N.nodes, E);
-  return shiftLoops(out, ox, oy).map((lp) => lp.map((p) => ({ x: p.x, y: p.y, b: p.b })));
+  return [...shiftLoops(out, ox, oy).map((lp) => lp.map((p) => ({ x: p.x, y: p.y, b: p.b }))), ...isoOut()];
 }
 
 function stitch(keep, nodes, E) {
@@ -413,21 +452,22 @@ export function simplifyLoop(loop0, E) {
 }
 
 /** Birden çok bölgenin birleşimi */
-export function unionAll(list) {
+// info (isteğe bağlı): { tiny } — çizim toleransından küçük olduğu için bozulmuş olabilecek halka sayısı (combineLoops)
+export function unionAll(list, info) {
   let acc = null;
-  for (const loops of list) acc = acc ? combineLoops(acc, loops, OPS.UNION) : normalizeLoops(loops);
+  for (const loops of list) acc = acc ? combineLoops(acc, loops, OPS.UNION, info) : normalizeLoops(loops);
   return acc || [];
 }
 /** Kesişim (hepsinin ortak bölgesi) */
-export function intersectAll(list) {
+export function intersectAll(list, info) {
   let acc = null;
-  for (const loops of list) { acc = acc ? combineLoops(acc, loops, OPS.INTERSECT) : normalizeLoops(loops); if (!acc.length) return []; }
+  for (const loops of list) { acc = acc ? combineLoops(acc, loops, OPS.INTERSECT, info) : normalizeLoops(loops); if (!acc.length) return []; }
   return acc || [];
 }
 /** Fark: (A₁ ∪ A₂ …) − (B₁ ∪ B₂ …) (AutoCAD SUBTRACT: ilk küme önce birleştirilir) */
-export function subtractAll(fromList, subList) {
-  let acc = unionAll(fromList);
-  for (const loops of subList) { if (!acc.length) break; acc = combineLoops(acc, normalizeLoops(loops), OPS.SUBTRACT); }
+export function subtractAll(fromList, subList, info) {
+  let acc = unionAll(fromList, info);
+  for (const loops of subList) { if (!acc.length) break; acc = combineLoops(acc, normalizeLoops(loops), OPS.SUBTRACT, info); }
   return acc;
 }
 
@@ -684,8 +724,10 @@ export function buildRegions(items, opts = {}) {
   const regions = [];
   const open = [];
   const accept = (v, ids, approx) => {
-    const lp = cleanLoop(v, S * 1e-9);
-    if (lp.length < 2 || Math.abs(loopArea(lp)) <= S * S * 1e-9) { for (const id of ids) rejected.push({ id, why: 'alanı sıfır' }); return; }
+    // sıfır alan sınaması halkanın kendi boyutuna göre (büyük çizimlerle birlikte seçilen küçük daire reddedilmesin)
+    const ext = loopExtent(v);
+    const lp = cleanLoop(v, Math.min(S, ext) * 1e-9);
+    if (lp.length < 2 || Math.abs(loopArea(lp)) <= ext * ext * 1e-9) { for (const id of ids) rejected.push({ id, why: 'alanı sıfır' }); return; }
     if (loopSelfIntersects(lp)) { for (const id of ids) rejected.push({ id, why: 'kendini kesiyor' }); return; }
     regions.push({ loop: loopArea(lp) < 0 ? reverseLoop(lp) : lp, ids, approx });
   };
@@ -697,30 +739,73 @@ export function buildRegions(items, opts = {}) {
     if (c.closed) accept(c.v, [id], !!c.approx);
     else open.push({ v: c.v, ids: [id], approx: !!c.approx });
   }
-  // açık nesneleri uç uca zincirle (son köşenin bulge'ı kullanılmaz)
-  const same = (p, q) => hyp(p.x - q.x, p.y - q.y) <= joinEps;
-  const revOpen = (v) => { const n = v.length; return v.map((_, k) => ({ x: v[n - 1 - k].x, y: v[n - 1 - k].y, b: k < n - 1 ? -(v[n - 2 - k].b || 0) : 0 })); };
-  const pool = open.slice();
-  while (pool.length) {
-    let ch = pool.shift();
-    for (let grew = true; grew;) {
-      grew = false;
-      const head = ch.v[0], tail = ch.v[ch.v.length - 1];
-      if (ch.v.length > 2 && same(head, tail)) break;
-      for (let i = 0; i < pool.length && !grew; i++) {
-        const o = pool[i], oh = o.v[0], ot = o.v[o.v.length - 1];
-        let v = null;
-        if (same(tail, oh)) v = [...ch.v.slice(0, -1), ...o.v];
-        else if (same(tail, ot)) v = [...ch.v.slice(0, -1), ...revOpen(o.v)];
-        else if (same(head, ot)) v = [...o.v.slice(0, -1), ...ch.v];
-        else if (same(head, oh)) v = [...revOpen(o.v).slice(0, -1), ...ch.v];
-        if (v) { ch = { v, ids: [...ch.ids, ...o.ids], approx: ch.approx || o.approx }; pool.splice(i, 1); grew = true; }
-      }
-    }
-    if (ch.v.length >= 3 && same(ch.v[0], ch.v[ch.v.length - 1])) accept(ch.v.slice(0, -1), ch.ids, ch.approx);
-    else unused.push(...ch.ids);
-  }
+  for (const cyc of chainCycles(open, joinEps, unused)) accept(cyc.v, cyc.ids, cyc.approx);
   return { regions, rejected, unused };
+}
+
+/**
+ * Açık nesneleri uç uca zincirler: uç noktalar (joinEps içinde) düğüm, nesneler kenar olan çizgede kapalı döngüler.
+ * Seçim sırasından bağımsızdır: önce ucu boşta kalan (derecesi 1) kenarlar yinelemeli budanır (sarkan çizgi, köşeye
+ * değen duvar çizgisi), kalan çizgede yol üzerinde bir düğüme geri dönülünce o döngü ayrılır (kenar-ayrık döngü
+ * ayrıştırması). Döngüye girmeyen nesneler `unused`'a eklenir.
+ * @param {Array<{v, ids, approx}>} open açık nesneler (son köşenin bulge'ı kullanılmaz)
+ * @returns {Array<{v, ids, approx}>} kapalı halkalar (son = ilk köşe tekrarlanmaz)
+ */
+function chainCycles(open, joinEps, unused) {
+  const N = nodeSet(joinEps);
+  const E = open.map((o) => ({ ...o, a: N.get(o.v[0].x, o.v[0].y), b: N.get(o.v[o.v.length - 1].x, o.v[o.v.length - 1].y) }));
+  const adj = new Map(), deg = new Map();
+  const add = (n, k) => { if (!adj.has(n)) adj.set(n, []); adj.get(n).push(k); deg.set(n, (deg.get(n) || 0) + 1); };
+  E.forEach((e, k) => { if (e.a === e.b && e.v.length < 3) return; add(e.a, k); add(e.b, k); });
+  const state = new Uint8Array(E.length); // 0 serbest, 1 yolda, 2 döngüde, 3 kullanılmaz
+  E.forEach((e, k) => { if (e.a === e.b && e.v.length < 3) state[k] = 3; });
+  // 1. sarkan kenarları buda
+  const q = [...deg.keys()].filter((n) => deg.get(n) === 1);
+  while (q.length) {
+    const n = q.pop();
+    if (deg.get(n) !== 1) continue;
+    const k = adj.get(n).find((i) => state[i] === 0);
+    if (k === undefined) continue;
+    state[k] = 3;
+    for (const m of [E[k].a, E[k].b]) { deg.set(m, deg.get(m) - 1); if (deg.get(m) === 1) q.push(m); }
+  }
+  // 2. döngü ayrıştırması
+  const revOpen = (v) => { const n = v.length; return v.map((_, k) => ({ x: v[n - 1 - k].x, y: v[n - 1 - k].y, b: k < n - 1 ? -(v[n - 2 - k].b || 0) : 0 })); };
+  const out = [];
+  for (let s = 0; s < E.length; s++) {
+    if (state[s] !== 0) continue;
+    const pN = [E[s].a], pE = [];
+    let first = s;
+    for (;;) {
+      const u = pN[pN.length - 1];
+      const k = first ?? (adj.get(u) || []).find((i) => state[i] === 0);
+      first = undefined;
+      if (k === undefined) { // çıkmaz: son kenar döngüye giremez
+        if (!pE.length) break;
+        state[pE.pop().k] = 3; pN.pop();
+        continue;
+      }
+      state[k] = 1;
+      const w = E[k].a === u ? E[k].b : E[k].a;
+      pE.push({ k, fwd: E[k].a === u });
+      const at = pN.indexOf(w);
+      if (at < 0) { pN.push(w); continue; }
+      const cyc = pE.splice(at);
+      pN.length = at + 1;
+      const v = [], ids = [];
+      let approx = false;
+      for (const { k: i, fwd } of cyc) {
+        state[i] = 2;
+        v.push(...(fwd ? E[i].v : revOpen(E[i].v)).slice(0, -1));
+        ids.push(...E[i].ids);
+        approx = approx || E[i].approx;
+      }
+      out.push({ v, ids, approx });
+      if (!pE.length) break;
+    }
+  }
+  E.forEach((e, k) => { if (state[k] !== 2) unused.push(...e.ids); });
+  return out;
 }
 
 /** Testler için iç yardımcılar */

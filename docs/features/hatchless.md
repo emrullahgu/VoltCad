@@ -24,7 +24,12 @@ Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam
 ### REGION
 - Kaynak türleri: kapalı `LWPOLYLINE`/`POLYLINE` (2B), `CIRCLE`, tam `ELLIPSE`, kapalı `SPLINE`; ayrıca **uç uca
   bağlanan** `LINE`, `ARC`, açık polyline, elips yayı ve açık spline'lar zincirlenip halka olur (uç eşleme toleransı
-  çizim boyutu × 10⁻⁶; ters yönlü parçalar çevrilir).
+  çizim boyutu × 10⁻⁶; ters yönlü parçalar çevrilir). Zincirleme **seçim sırasından bağımsızdır**: uç noktalar
+  düğüm, nesneler kenar olan bir çizgede önce ucu boşta kalan kenarlar (sarkan çizgi, köşeye değen duvar çizgisi)
+  yinelemeli budanır, sonra kalan çizge kenar-ayrık döngülere ayrıştırılır (yol üzerinde bir düğüme geri
+  dönülünce o döngü ayrılır; çıkmaza giren kenar kullanılmaz). Döngüye girmeyen nesneler seçimde kalır.
+- Sıfır alan ve köşe temizleme sınamaları halkanın **kendi boyutuna** göredir (büyük nesnelerle birlikte seçilen
+  küçük daire de bölge olur). Kendini kesme sınamasında komşu parçaların ortak köşesi uzaklıkla tanınır.
 - **Her halka ayrı bir bölgedir** (AutoCAD gibi): iç içe iki daireden iki bölge çıkar; delik için `SUBTRACT` kullanılır.
 - Kendini kesen ya da alanı sıfır olan halkalar reddedilir ve iletide sayılır. Bölgeye çevrilemeyen nesneler
   seçimde olduğu gibi kalır.
@@ -99,6 +104,12 @@ https://github.com/jbuckmccready/CavalierContours, **MIT lisansı** (`include/ca
 tek halkalı polyline'dan **çok halkalı (delikli) bölgelere** genişletildi. Parça geometrisi ve kesişimler Dalga 1'in
 `src/offset2d.js` çekirdeğidir (doğru–doğru, doğru–yay, yay–yay; çakışık parçalarda örtüşme uçları).
 
+0. **Yalıtık halkalar.** Sınır kutusu (yaylar dahil, çizim boyutu × 10⁻⁶ payla) öteki işlenenin hiçbir parçasının
+   kutusuna değmeyen halka hiçbir şeyi kesemez: bütün olarak sarım sayısıyla sınıflanır (aşağıdaki seçim tablosu
+   halkaya uygulanır) ve düğüm birleştirmeye girmeden sonuca eklenir. Halkalar kendi boyutlarına göre temizlenir.
+   Böylece 10⁶ birimlik bölgedeki 0,002 çaplı delik de korunur. Yalıtık **olmayan** (öteki sınıra çok yakın ya da
+   onu kesen) ve boyutu çizim boyutu × 10⁻⁶'dan küçük halkalar düğüm toleransında bozulabilir: `UNION`/`SUBTRACT`/
+   `INTERSECT` iletisi bu durumda "Uyarı: n halka … kaybolmuş ya da bozulmuş olabilir" ekler.
 1. **Kesişimler.** İki işlenenin tüm parça çiftleri (ızgara dizini ile ön eleme) kesiştirilir; kesişim noktaları
    düğüm olarak kaydedilir (çizim boyutu × 10⁻⁷ içindeki noktalar tek düğüm).
 2. **Bölme.** Her parça kesişim parametrelerinden alt parçalara ayrılır; yay alt parçasının bulge'ı b' = tan(θ'/4).
@@ -131,7 +142,7 @@ okunurken matris uygulanır, aynada bulge işareti ve halka yönü düzeltilir.
 | Biçim | Nasıl |
 |---|---|
 | `.vcad` | Yerel: `{type: 'REGION', loops: [[{x, y, bulge}]], _xf?}` olduğu gibi. |
-| DXF 2004 | ACIS (SAT) yazılamadığından her halka bir kapalı `LWPOLYLINE` (90/70/10/20/42) olarak yazılır. Her polyline'a `VOLTCAD` APPID'li XDATA: `1000 "_region"` + `1000 "<anahtar>\|<halka no>\|<halka sayısı>"`; ilk halkada bölgenin kendi XDATA alanları (ör. `_uid`). VoltCAD dosyayı açarken aynı anahtarlı polyline'ları tek `REGION` olarak geri kurar (model, paftalar, blok tanımları); kimlik (UID), katman ve renk korunur. AutoCAD ve diğer programlar dosyada kapalı polyline'lar görür. |
+| DXF 2004 | ACIS (SAT) yazılamadığından her halka bir kapalı `LWPOLYLINE` (90/70/10/20/42) olarak yazılır. Her polyline'a `VOLTCAD` APPID'li XDATA: `1000 "_region"` + `1000 "<anahtar>\|<halka no>\|<halka sayısı>"`; ilk halkada bölgenin kendi XDATA alanları (ör. `_uid`). VoltCAD dosyayı açarken aynı anahtarlı polyline'ları tek `REGION` olarak geri kurar (model, paftalar, blok tanımları); kimlik (UID), katman ve renk korunur. Başka CAD'de `COPY` XDATA'yı da kopyaladığından aynı anahtar birden çok kez görülebilir: dosya sırasıyla her halka, o halka numarasını henüz içermeyen ve halka sayısı aynı olan ilk alt gruba girer; özgün bölge ile kopyaları ayrı bölgeler olur (UID yalnız ilkinde kalır, kopyalar yeni UID alır). Geri kurma tek geçişlidir (O(n)): silinecek halkalar ve yeni bölgeler toplanır, çizim sırası bir kez yeniden kurulur. AutoCAD ve diğer programlar dosyada kapalı polyline'lar görür. |
 | DXF R12 | Sınır çizgileri (patlatılmış). |
 | 3B görünüm | Sınır halkaları çizgi olarak (ACIS bölgeleri eskisi gibi sayılır). |
 
@@ -161,6 +172,9 @@ bölgeyi çizgi olarak göster). Tutamaç: varsayılan taşıma tutamacı (sın�
 - MASSPROP UCS'yi değil WCS'yi kullanır; yoğunluk/kütle yoktur (2B bölge: kütle = alan).
 - Eşit olmayan ölçekli blok içindeki bölge doğru çizilir, ancak patlatıldığında çizgilere ayrılır.
 - Kendini kesen kaynak halkalar desteklenmez (AutoCAD de reddeder). Toleranslar çizim boyutuna göredir
-  (10⁻⁹…10⁻⁷ × boyut); bundan küçük boşluklar kapanmış, küçük taşmalar çakışık sayılır.
+  (10⁻⁹…10⁻⁷ × boyut); bundan küçük boşluklar kapanmış, küçük taşmalar çakışık sayılır. Öteki işlenenden yalıtık
+  küçük halkalar (delik/adacık) korunur; sınıra yapışık ya da onu kesen çok küçük halkalar için ileti uyarır.
+- REGION zincirlemesinde bir düğümde üçten çok kenar buluşursa (ör. ortak kenarlı iki kare) kenar-ayrık döngü
+  ayrıştırması tek bir çözüm seçer; kullanılmayan kenarlar seçimde kalır.
 - Çok büyük sınırlarda (binlerce köşe) işlem süresi parça sayısının çarpımıyla büyür (3000 + 3000 köşeli
   iki çokgenin birleşimi ≈ 0,2 s).

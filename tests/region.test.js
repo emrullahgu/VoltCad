@@ -423,3 +423,103 @@ test('eklenti kayıtları: komutlar, tess/parçalama kancaları, DXF yazıcı s�
   assert.ok(I);
   assert.ok(mul);
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (regresyon)
+const LN = (id, x0, y0, x1, y1) => ({ id, e: { type: 'LINE', startPoint: { x: x0, y: y0 }, endPoint: { x: x1, y: y1 } } });
+
+test('REGION zincirleme seçim sırasından bağımsız: sarkan çizgi / köşeye değen duvar çizgisi döngüyü bozmaz', () => {
+  const sq = [LN(1, 0, 0, 10, 0), LN(2, 10, 0, 10, 10), LN(3, 10, 10, 0, 10), LN(4, 0, 10, 0, 0)];
+  for (const items of [
+    [LN(5, 0, 0, -5, 0), ...sq],                      // sarkan çizgi başta
+    [sq[0], LN(5, 10, 0, 15, 0), ...sq.slice(1)],     // ortada
+    [...sq, LN(5, 10, 10, 20, 20)],                   // sonda
+    [sq[2], LN(5, 10, 10, 20, 20), LN(6, 20, 20, 30, 20), sq[0], sq[3], sq[1]], // iki parçalı sarkan kol
+  ]) {
+    const r = buildRegions(items);
+    assert.equal(r.regions.length, 1, JSON.stringify(r.unused));
+    assert.deepEqual(r.regions[0].ids.slice().sort(), [1, 2, 3, 4]);
+    assert.ok(near(loopArea(r.regions[0].loop), 100, 1e-12));
+    assert.ok(r.unused.includes(5) && !r.unused.some((id) => id <= 4));
+  }
+  // ortak köşeli iki kare (8 şekli): iki bölge
+  const eight = buildRegions([...sq, LN(11, 10, 10, 20, 10), LN(12, 20, 10, 20, 20), LN(13, 20, 20, 10, 20), LN(14, 10, 20, 10, 10)]);
+  assert.equal(eight.regions.length, 2);
+  assert.equal(eight.unused.length, 0);
+  // ortak kenarlı iki kare: en az bir döngü çıkar, artan yol kullanılmaz
+  const shared = buildRegions([...sq, LN(21, 10, 0, 20, 0), LN(22, 20, 0, 20, 10), LN(23, 20, 10, 10, 10)]);
+  assert.ok(shared.regions.length >= 1);
+  assert.ok(shared.regions.every((g) => [100, 200].some((a) => near(Math.abs(loopArea(g.loop)), a, 1e-12))));
+});
+
+test('loopSelfIntersects: kısa parça + teğete yakın yay komşuluğu yanlış "kendini kesiyor" vermez', () => {
+  const lp = [{ x: 0, y: 0, b: 0 }, { x: 0.9733303560166504, y: 0, b: 0.00008258381525277945 }, { x: 1.9466607120333008, y: 0, b: 0 },
+    { x: 1.9467421335854485, y: 3.3419932858152916e-9, b: 0 }, { x: 3.5617678551424405, y: 0, b: 0 },
+    { x: 3.5617678551424405, y: 3.5617678551424405, b: 0 }, { x: 0, y: 3.5617678551424405, b: 0 }];
+  assert.ok(!loopSelfIntersects(lp));
+  const r = buildRegions([{ id: 1, e: LW(lp.map((p) => [p.x, p.y, p.b])) }]);
+  assert.equal(r.regions.length, 1, JSON.stringify(r.rejected));
+  // gerçek kesişim hâlâ bulunur: komşu parçaların geri dönüşü (diken) ve papyon
+  assert.ok(loopSelfIntersects([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]));
+  assert.ok(loopSelfIntersects([{ x: 0, y: 0 }, { x: 2, y: 2 }, { x: 2, y: 0 }, { x: 0, y: 2 }]));
+});
+
+test('DXF geri kurma: başka CAD\'de kopyalanan (aynı XDATA anahtarlı) halkalar ayrı bölgeler olur', () => {
+  const tagLW = (pts, tag) => ({ ...LW(pts), _region: tag });
+  const doc = new CadDocument();
+  doc._insert(tagLW([[0, 0], [10, 0], [10, 10], [0, 10]], 'R1|0|1'));
+  doc._insert(tagLW([[5, 0], [15, 0], [15, 10], [5, 10]], 'R1|0|1'));   // kopya (yarım genişlik kaydırılmış)
+  doc._insert(tagLW([[100, 0], [110, 0], [110, 10], [100, 10]], 'R2|0|2'));
+  doc._insert(tagLW([[102, 2], [108, 2], [108, 8], [102, 8]], 'R2|1|2'));
+  doc._insert(tagLW([[200, 0], [210, 0], [210, 10], [200, 10]], 'R2|0|2')); // iki halkalı bölgenin kopyası
+  doc._insert(tagLW([[202, 2], [208, 2], [208, 8], [202, 8]], 'R2|1|2'));
+  assert.equal(restoreRegions({}, doc), 4);
+  const rs = doc.order.map((id) => doc.items.get(id).e);
+  assert.ok(rs.every((e) => e.type === 'REGION'));
+  assert.deepEqual(rs.map((e) => e.loops.length), [1, 1, 2, 2]);
+  assert.deepEqual(rs.map((e) => regionAreaInfo(e).area), [100, 100, 64, 64]);
+  assert.equal(new Set(rs.map((e) => e.uid)).size, 4, 'kopyalar ayrı UID alır');
+});
+
+test('DXF geri kurma doğrusal zamanlı: çok sayıda bölge + çizgi, sıra korunur', () => {
+  const doc = new CadDocument();
+  const N = 40000, R = 2000;
+  for (let i = 0; i < N; i++) {
+    doc._insert({ type: 'LINE', layer: '0', startPoint: { x: i, y: 0 }, endPoint: { x: i, y: 1 } });
+    if (i % (N / R) === 0) doc._insert({ ...LW([[i, 5], [i + 1, 5], [i + 1, 6]]), _region: `R${i}|0|1` });
+  }
+  const t0 = performance.now();
+  assert.equal(restoreRegions({}, doc), R);
+  const dt = performance.now() - t0;
+  assert.ok(dt < 1500, `restoreRegions ${dt.toFixed(0)} ms`);
+  assert.equal(doc.order.length, N + R);
+  assert.equal(new Set(doc.order).size, doc.order.length);
+  assert.deepEqual(doc.order.slice(0, 4).map((id) => doc.items.get(id).e.type), ['LINE', 'REGION', 'LINE', 'LINE'], 'bölge ilk halkanın yerinde');
+});
+
+test('büyük bölgedeki küçük delik/adacık kaybolmaz; sınıra yapışık küçük halka için uyarı', () => {
+  const big = [rect(0, 0, 1e6, 1e6)], tiny = [circle(10, 10, 0.001)];
+  const s = combineLoops(big, tiny, 'subtract');
+  assert.equal(s.length, 2);
+  assert.ok(near(areaOf(s), 1e12 - Math.PI * 1e-6, 1e-15));
+  assert.ok(near(loopArea(s[1]), -Math.PI * 1e-6, 1e-9), 'delik CW');
+  assert.equal(combineLoops(big, tiny, 'intersect').length, 1);
+  assert.ok(near(areaOf(combineLoops(big, tiny, 'intersect')), Math.PI * 1e-6, 1e-9));
+  assert.equal(combineLoops(big, [circle(2e6, 10, 0.001)], 'union').length, 2);
+  // delikli sonuç sonraki işlemlerde de korunur (normalizeLoops kendi boyutuna göre süzer)
+  assert.equal(normalizeLoops(s).length, 2);
+  assert.equal(subtractAll([s], [[rect(5e5, 5e5, 6e5, 6e5)]]).length, 3);
+  // REGION: büyük dikdörtgenle birlikte seçilen küçük daire reddedilmez
+  const br = buildRegions([{ id: 1, e: LW([[0, 0], [1e6, 0], [1e6, 1e6], [0, 1e6]]) }, { id: 2, e: CIRC(10, 10, 0.001) }]);
+  assert.equal(br.regions.length, 2, JSON.stringify(br.rejected));
+  // sınıra yapışık küçük halka: bozulabilir → bilgi sayacı ve komut uyarısı
+  const info = {};
+  combineLoops(big, [circle(0, 5e5, 0.001)], 'subtract', info);
+  assert.equal(info.tiny, 1);
+  const doc = new CadDocument();
+  const [a, b] = doc.addEntities('t', [makeRegion({ layer: '0' }, big), makeRegion({ layer: '0' }, [circle(0, 5e5, 0.001)])]);
+  assert.match(subtractCommand(doc, [a], [b]).msg, /Uyarı: 1 halka/);
+  const doc2 = new CadDocument();
+  const [c, d] = doc2.addEntities('t', [makeRegion({ layer: '0' }, big), makeRegion({ layer: '0' }, tiny)]);
+  assert.doesNotMatch(subtractCommand(doc2, [c], [d]).msg, /Uyarı/);
+  assert.equal(doc2.items.get(c).e.loops.length, 2);
+});
