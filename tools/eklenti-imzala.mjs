@@ -31,9 +31,9 @@ const nodeVerify = async (m, s, k) => crypto.verify(null, Buffer.from(m), crypto
 
 function readPackage(p) {
   if (fs.statSync(p).isDirectory()) {
-    const manifest = JSON.parse(fs.readFileSync(path.join(p, 'manifest.json'), 'utf8'));
+    const manifest = JSON.parse(fs.readFileSync(path.join(p, 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
     const sp = path.join(p, 'signature.json');
-    if (manifest.signature == null && fs.existsSync(sp)) manifest.signature = JSON.parse(fs.readFileSync(sp, 'utf8'));
+    if (manifest.signature == null && fs.existsSync(sp)) manifest.signature = JSON.parse(fs.readFileSync(sp, 'utf8').replace(/^\uFEFF/, ''));
     return { kind: 'dir', manifest, code: fs.readFileSync(path.join(p, manifest.main || 'main.js'), 'utf8') };
   }
   const r = parsePluginPackage(path.basename(p), fs.readFileSync(p));

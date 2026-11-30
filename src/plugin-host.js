@@ -261,8 +261,10 @@ export function validateManifest(m) {
 /** İmza dışındaki manifest (imzalanan / özeti alınan kısım) */
 export function unsignedManifest(m) { const o = { ...m }; delete o.signature; return o; }
 /** İmzalanan ileti: sabit önek + kanonik manifest + kod özeti */
+// Koddaki baştaki UTF-8 BOM (U+FEFF) özetten önce atılır: zip / .vcplugin okuması (decodeUtf8) BOM'u atar, Node
+// fs.readFileSync(…, 'utf8') (imzalama aracı, masaüstü klasörü) korur — iki yol aynı iletiyi imzalasın / doğrulasın.
 export function signingPayload(manifest, code) {
-  return `VOLTCAD-PLUGIN-v1\n${canonicalJson(unsignedManifest(manifest))}\n${sha256Hex(code)}`;
+  return `VOLTCAD-PLUGIN-v1\n${canonicalJson(unsignedManifest(manifest))}\n${sha256Hex(String(code ?? '').replace(/^\uFEFF/, ''))}`;
 }
 /** Paket özeti (onay kaydı): manifest ya da kod değişince değişir */
 export function packageHash(manifest, code) { return sha256Hex(signingPayload(manifest, code)); }
@@ -309,6 +311,28 @@ export function parsePluginPackage(name, data) {
   const code = text.slice(m[0].length).replace(/^\r?\n/, '');
   if (utf8(code).length > LIMITS.codeBytes) throw new Error('Eklenti kodu çok büyük');
   return { manifest, code, format: 'js' };
+}
+
+/**
+ * Aynı manifest kimliğine sahip birden çok kaynak (masaüstü klasörleri) arasından yükleneceği seçer.
+ * items: [{id, dir}] (id boşsa kendi başına kalır). Kimlikle aynı adlı klasör (PLUGINLOAD'ın kurduğu yer) önceliklidir;
+ * yoksa ilk sıradaki. Dönüş: {keep: Set<index>, duplicates: Map<id, [{index, dir}]>} — duplicates yalnız kopyası olan
+ * kimlikler için yüklenmeyen (gölgelenen) kaynakları listeler.
+ */
+export function pickPluginSources(items) {
+  const groups = new Map();
+  (items || []).forEach((it, index) => {
+    const id = typeof it?.id === 'string' && it.id ? it.id : `?${index}`;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push({ index, dir: it?.dir ?? null });
+  });
+  const keep = new Set(), duplicates = new Map();
+  for (const [id, list] of groups) {
+    const win = list.find((x) => x.dir === id) || list[0];
+    keep.add(win.index);
+    if (list.length > 1) duplicates.set(id, list.filter((x) => x !== win));
+  }
+  return { keep, duplicates };
 }
 
 /** Tek dosyalık .js paket metni üretir (masaüstü klasör kurulumu / dışa verme için) */

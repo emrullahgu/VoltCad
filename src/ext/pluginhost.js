@@ -99,7 +99,7 @@ const btn = (label, onclick, cls = 'btn') => H().h('button', { class: cls, type:
 const add = (f, ...kids) => f.append(...kids.flat().filter((x) => x != null && x !== false));
 /** id → kayıt: {id, raw, code, manifest, check, source, hash, sig, decision, status, error, grants, worker, ch, panels, cmdNames, log} */
 const RT = new Map();
-let rootPath = null, scanned = false, changeSub = null;
+let rootPath = null, scanned = false, changeSub = null, discoverOverride = null;
 const STATUS = { running: 'çalışıyor', stopped: 'durduruldu', disabled: 'devre dışı', blocked: 'engellendi', pending: 'onay bekliyor', invalid: 'hatalı', error: 'hata', starting: 'başlatılıyor' };
 
 async function verifiers() {
@@ -111,6 +111,7 @@ async function verifiers() {
 
 /** Paket kaynaklarını oku (masaüstü klasörü ya da IndexedDB) → ham kayıtlar */
 async function discover() {
+  if (discoverOverride) return discoverOverride();
   const out = [];
   const D = desktop();
   if (D) {
@@ -119,8 +120,8 @@ async function discover() {
     for (const p of r?.plugins || []) {
       const rec = { source: { kind: 'folder', path: p.path, dir: p.dir }, code: p.code || '', raw: null, loadError: p.error || null };
       if (!rec.loadError) {
-        try { rec.raw = JSON.parse(p.manifest); } catch (err) { rec.loadError = 'manifest.json geçerli JSON değil: ' + err.message; }
-        if (rec.raw && p.signature && rec.raw.signature == null) { try { rec.raw.signature = JSON.parse(p.signature); } catch { rec.loadError = 'signature.json geçerli JSON değil'; } }
+        try { rec.raw = JSON.parse(String(p.manifest).replace(/^\uFEFF/, '')); } catch (err) { rec.loadError = 'manifest.json geçerli JSON değil: ' + err.message; }
+        if (rec.raw && p.signature && rec.raw.signature == null) { try { rec.raw.signature = JSON.parse(String(p.signature).replace(/^\uFEFF/, '')); } catch { rec.loadError = 'signature.json geçerli JSON değil'; } }
       }
       out.push(rec);
     }
@@ -139,16 +140,24 @@ async function refresh({ ask = true } = {}) {
   const seen = new Set();
   const tp = P.parseTrustedPaths(SEC.trustedPaths);
   const toAsk = [];
-  for (const f of found) {
+  // aynı kimlikli birden çok klasör: kimlikle aynı adlı klasör (PLUGINLOAD'ın kurduğu yer) kazanır, diğerleri gölgelenir
+  const pick = P.pickPluginSources(found.map((f) => ({ id: typeof f.raw?.id === 'string' ? f.raw.id : null, dir: f.source.dir ?? null })));
+  for (const [fi, f] of found.entries()) {
+    if (!pick.keep.has(fi)) { console.warn('Aynı kimlikli eklenti klasörü yok sayıldı:', f.source.path || f.source.dir || f.source.file); continue; }
+    const dupes = (pick.duplicates.get(f.raw?.id) || []).map((x) => found[x.index].source.path || x.dir || '?');
     const check = f.raw ? P.validateManifest(f.raw) : { ok: false, errors: [f.loadError || 'Manifest okunamadı'], warnings: [] };
     const id = check.manifest?.id || (typeof f.raw?.id === 'string' ? f.raw.id : `?${f.source.dir || f.source.file || RT.size}`);
     if (seen.has(id)) { console.warn('Aynı kimlikli ikinci eklenti yok sayıldı:', id); continue; }
     seen.add(id);
     let e = RT.get(id);
     const hash = check.ok ? P.packageHash(f.raw, f.code) : null;
-    if (e && e.hash === hash && e.worker) { e.source = f.source; continue; } // değişmemiş, çalışıyor
+    if (e && e.hash === hash && e.worker) { // değişmemiş, çalışıyor — imza güveni yine de yenilenir (TRUSTEDKEYS değişmiş olabilir)
+      e.source = f.source; e.dupes = dupes;
+      e.sig = await P.checkSignature(f.raw, f.code, keys, vf);
+      continue;
+    }
     if (e?.worker) stop(e, STATUS.stopped);
-    e = { id, raw: f.raw, code: f.code, manifest: check.manifest, check, source: f.source, hash, panels: new Map(), cmdNames: [], log: [], status: STATUS.invalid, error: f.loadError || (check.ok ? null : check.errors.join(' · ')), grants: [] };
+    e = { id, raw: f.raw, code: f.code, manifest: check.manifest, check, source: f.source, hash, panels: new Map(), cmdNames: [], log: [], status: STATUS.invalid, error: f.loadError || (check.ok ? null : check.errors.join(' · ')), grants: [], dupes };
     RT.set(id, e);
     if (!check.ok) continue;
     e.sig = await P.checkSignature(f.raw, f.code, keys, vf);
@@ -386,6 +395,8 @@ export async function installPackage(name, data) {
   toast(`${v.manifest.name} ${v.manifest.version} kuruldu`);
   if (v.warnings.length) console.warn('Eklenti manifest uyarıları:', v.warnings);
   await refresh();
+  const ie = RT.get(v.manifest.id);
+  if (ie?.dupes?.length) toast(`Uyarı: ${v.manifest.id} kimlikli başka eklenti klasörü de var (yüklenmiyor): ${ie.dupes.join(', ')} — eski kopyayı silin`, true);
   return true;
 }
 
@@ -423,7 +434,8 @@ async function managerDialog() {
       return h('tr', {},
         h('td', {}, en),
         h('td', {}, h('b', {}, m?.name || e.id), h('br'), h('span', { class: 'muted' }, `${m ? m.version + ' · ' : ''}${e.id}`)),
-        h('td', {}, e.status, e.error ? h('div', { class: 'muted', style: 'max-width:260px;white-space:normal;color:var(--danger,#d64545)' }, e.error) : null),
+        h('td', {}, e.status, e.error ? h('div', { class: 'muted', style: 'max-width:260px;white-space:normal;color:var(--danger,#d64545)' }, e.error) : null,
+          e.dupes?.length ? h('div', { class: 'muted', style: 'max-width:260px;white-space:normal;color:var(--danger,#d64545)' }, `⚠ Aynı kimlikli yüklenmeyen kopya: ${e.dupes.join(', ')}`) : null),
         h('td', { style: 'max-width:200px;white-space:normal' }, perms),
         h('td', { style: 'max-width:200px;white-space:normal' }, m ? sigText(e) : '—'),
         h('td', { style: 'white-space:nowrap' },
@@ -653,4 +665,11 @@ registerInit(() => {
   if (!changeSub) changeSub = getApi().onChange((ev) => { for (const e of RT.values()) e.ch?.emit('change', ev); });
   // açılış: kurulu eklentileri tara; onay gerekenler diyalog sırasıyla sorulur
   setTimeout(() => { refresh().catch((err) => console.warn('Eklentiler yüklenemedi', err)); }, 1200);
+});
+
+// Yalnız birim testleri için (DOM'suz): kaynak keşfini taklit et, çalışma zamanı tablosunu ve güvenlik ayarını oku / ayarla
+export const __test = Object.freeze({
+  RT, refresh,
+  setDiscover(fn) { discoverOverride = typeof fn === 'function' ? fn : null; },
+  setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; },
 });

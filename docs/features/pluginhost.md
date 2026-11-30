@@ -155,6 +155,8 @@ konum yoktur; güven yalnız imza ya da onayla verilir.
   `"VOLTCAD-PLUGIN-v1\n" + kanonikJSON(manifest − signature) + "\n" + hex(SHA-256(kod))`
   Kanonik JSON: anahtarlar sıralı, boşluksuz (RFC 8259 JSON sözdizimi). SHA-256: FIPS 180-4 §6.2 (saf JS, WebCrypto
   olmayan güvensiz bağlamda da çalışır; Node `crypto` ile karşılaştırmalı test edildi).
+  Kodun başındaki UTF-8 BOM (U+FEFF) özetten **önce atılır**: zip / .vcplugin okuması BOM'u atarken klasörden okuma
+  (imzalama aracı, masaüstü `userData/plugins`) korur; iki yol aynı iletiyi üretir (Not Defteri'nin "BOM'lu UTF-8" kaydı imzayı bozmaz).
 * İmza algoritması: Ed25519 (RFC 8032 §5.1; ham 32 baytlık genel anahtar, 64 baytlık imza).
   Doğrulama sırası: tarayıcıda WebCrypto `Ed25519`; desteklenmezse masaüstünde `plugins-verify` IPC'si (Node `crypto.verify`).
   Hiçbiri yoksa durum "doğrulanamadı" olur ve eklenti imzasız sayılır (SECURELOAD = 2'de engellenir).
@@ -162,6 +164,8 @@ konum yoktur; güven yalnız imza ya da onayla verilir.
 * Anahtar parmak izi: `SHA-256(ham anahtar)`'ın ilk 8 baytı, `ab12:cd34:…` biçiminde.
 * Güvenilir anahtar listesi kullanıcıya aittir (`TRUSTEDKEYS`); izin onayında "bu yayımcı anahtarını güvenilir listeye ekle"
   seçeneği de vardır. Güvenilir anahtar, izin onayının yerini **tutmaz**; yalnız köken güveni verir.
+* Anahtar listeden çıkarılınca (ya da eklendiğinde) çalışan eklentilerin imza durumu yeniden hesaplanır ve güven kararı
+  hemen yeniden verilir: SECURELOAD = 2'de artık güvenilmeyen eklenti yeniden başlatma beklemeden durdurulur.
 
 İmzalama aracı:
 
@@ -198,6 +202,10 @@ kurulum ve kaldırma ana süreçte **yerel bir onay penceresiyle** yapılır, he
 kimliğinden / listelenen klasör adından türetilir (`..`, ayırıcı, sembolik bağ izlenmez); kurulum geçici klasöre yazılıp yeniden
 adlandırılır (yarım kurulum kalmaz).
 
+Aynı manifest kimliği birden çok klasörde bulunursa (ör. örnek eklenti elle `plugins\ornek-sayac` olarak kopyalanıp sonra
+PLUGINLOAD ile güncellendiyse) **kimlikle aynı adlı klasör** (PLUGINLOAD'ın kurduğu yer) yüklenir; yoksa listeleme sırasındaki ilki.
+Yüklenmeyen kopyalar eklenti yöneticisinde "⚠ Aynı kimlikli yüklenmeyen kopya" olarak gösterilir, kurulumdan sonra da uyarı verilir.
+
 ## Varsayımlar ve sınırlar
 
 * API sürümü 1 = `getApi()` v1 alt kümesi; seçim (selection) ve etkileşimli nokta isteme (getpoint) henüz yok.
@@ -211,6 +219,7 @@ adlandırılır (yarım kurulum kalmaz).
 
 `tests/pluginhost.test.js` (manifest, paket, SHA-256, TRUSTEDPATHS, SECURELOAD kararı, LISP kararı, ağ / panel / depo denetimi),
 `tests/pluginhost-sig.test.js` (Ed25519: WebCrypto + Node, kurcalama, anahtar listesi, imzalama aracı),
+`tests/pluginhost-fix.test.js` (anahtar çıkarılınca yeniden değerlendirme, BOM'lu kod imzası, aynı kimlikli klasör seçimi),
 `tests/pluginhost-protocol.test.js` (izin kapısı, hata kodları, hız sınırı, olay süzme; `vm` içinde sahte Worker ile
 önyükleyici ve uçtan uca çağrılar), `tests/pluginhost-electron.test.js` (klasör, kurulum / kaldırma, IPC onayı),
 `tests/pluginhost-ext.test.js` (komut / sistem değişkeni kaydı, SETVAR koruması, LISP koruyucusu, örnek eklenti).
