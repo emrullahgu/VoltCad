@@ -1,0 +1,17 @@
+﻿"# KURGUSAL ÖRNEK — GERÇEK FİYAT DEĞİLDİR. Tutarlar uydurmadır; para birimi XTS (ISO 4217 deneme kodu)."
+Poz No;Tanım;Birim;Birim Fiyat;Para Birimi;Fire %;İşçilik %;Kategori;Eşleşme;Not
+ORN-K.01;"Örnek kablo NYM 3x1,5";m;10;XTS;5;30;Kablolar;"NYM 3x1,5";Kurgusal
+ORN-K.02;"Örnek kablo NYM 3x2,5";m;14;XTS;5;30;Kablolar;"NYM 3x2,5";Kurgusal
+ORN-K.03;"Örnek kablo NYM 5x2,5";m;22;XTS;5;30;Kablolar;"NYM 5x2,5";Kurgusal
+ORN-K.04;Örnek kablo NYY 5x10;m;80;XTS;3;25;Kablolar;NYY 5x10;Kurgusal
+ORN-K.05;Örnek kablo NYY 5x16;m;120;XTS;3;25;Kablolar;NYY 5x16;Kurgusal
+ORN-S.01;Örnek otomatik sigorta 1P B16;adet;50;XTS;;20;Şalt;MCB+B16 A 1P;Kurgusal
+ORN-S.02;Örnek otomatik sigorta 1P C16;adet;55;XTS;;20;Şalt;MCB+C16 A 1P;Kurgusal
+ORN-S.03;Örnek kaçak akım rölesi 2P 30 mA A tipi;adet;300;XTS;;15;Şalt;KAK+30 mA A tipi 2P;Kurgusal
+ORN-S.04;Örnek kaçak akım rölesi 4P 30 mA A tipi;adet;450;XTS;;15;Şalt;KAK+30 mA A tipi 4P;Kurgusal
+ORN-P.01;Örnek dağıtım panosu (boş gövde);adet;2000;XTS;;35;Pano;Dağıtım panosu;Kurgusal
+ORN-T.01;Örnek topraklı priz;adet;40;XTS;;40;Semboller / bloklar;Topraklı priz;Kurgusal
+ORN-T.02;Örnek LED panel armatür;adet;400;XTS;;25;Semboller / bloklar;LED panel;Kurgusal
+ORN-T.03;Örnek spot armatür;adet;120;XTS;;30;Semboller / bloklar;Spot;Kurgusal
+ORN-B.01;Örnek kablo kanalı 100x60;m;60;XTS;5;35;Kanal / boru;/kanal|tava/;Kurgusal
+ORN-B.02;Örnek spiral boru Ø20;m;6;XTS;10;40;Kanal / boru;/boru|spiral/;Kurgusal

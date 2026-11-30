@@ -93,3 +93,6 @@ export function boqEntities(doc, b, at, h) {
   b.notes.forEach((t, i) => text(`Not ${i + 1}: ${t}`, x0, y - h * (1.6 + i * 1.4), h * 0.75));
   return E;
 }
+
+// Maliyet (src/boqcost.js) aynı kablo adı normalleştirmesini kullanır
+export { normCable };
