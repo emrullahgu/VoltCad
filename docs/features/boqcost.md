@@ -99,7 +99,7 @@ METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanı
 - **XLSX**: doğrudan okunmaz (yeni bağımlılık eklenmedi). Excel'de *Farklı Kaydet → CSV UTF-8* seçilir.
 - **Sayılar**:
   - `1.234,56`, `1,234.56`, `12,5`, `₺ 1 234,00`, `1.250,00 TL`, `€12,40`, `%18`, `(12,5)` okunur.
-  - Ondalık ayracı sütundaki değerlerden kestirilir (`detectDecimal`). Sütuna uymayan hücre kendi içinden kestirilir.
+  - Ondalık ayracı sütundaki değerlerden kestirilir (`detectDecimalInfo`). Kesin kanıt (`1.234,56`, `12,5`, `1.234.567`) çoğunluğu belirler. `12.500` / `1,250` gibi tek ayraç + 3 hane belirsizdir: kesin kanıt yoksa ya da berabereyse CSV ayracı ipucu kullanılır (`;` → ondalık virgül, `.` binlik; `,` → ondalık nokta). Belirsiz hücreler kesin kanıtsız okunduysa uyarı verilir. Sütuna uymayan hücre kendi içinden kestirilir.
   - Binlik grupları 3 haneli olmalıdır; aksi hâlde hücre okunamaz ve uyarı verilir.
 - **Para birimi**: `TL/₺ → TRY`, `€ → EUR`, `$ → USD`… Fiyat hücresindeki simge de kullanılır. Boşsa listenin para birimi (yüklemede toplam para birimi) geçerlidir. Tanınmayan 3 harfli kod büyük harfle korunur.
 - **Birim**: `m/mt/metre`, `km`, `100 m`, `adet/ad/pcs`, `takım/set`, `kg`, `m²`, `m³`, `götürü` kanonik birimlere çevrilir.
@@ -110,10 +110,10 @@ METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanı
 - **Eşleşme sütunu**: otomatik eşleştirme kuralıdır.
   - `+` VE, `|` VEYA anlamındadır: `MCB+B16 A 1P|C16 A 1P` → (MCB ve B16 A 1P) veya C16 A 1P.
   - `/…/` düzenli ifadedir: `/kanal|tava/`.
-  - Arama, kalem adında (sonra `kategori + kalem` metninde) alt dizgi olarak yapılır; Türkçe karakter ve büyük/küçük harf duyarsızdır.
+  - Arama yalnız kalem adında, sözcük sınırlı alt dizgi olarak yapılır (`NYY 5x1` → `NYY 5x10` ile eşleşmez; `B16` → `B160` ile eşleşmez; `3x1` → `3x1,5` ile eşleşmez). Türkçe karakter ve büyük/küçük harf duyarsızdır. Düzenli ifade (`/…/`) olduğu gibi uygulanır.
 
 ## Otomatik eşleştirme (`autoMatch`, `matchScore`)
-- Elle yapılan ve hariç tutulan eşlemelere dokunulmaz.
+- Elle yapılan ve hariç tutulan eşlemelere dokunulmaz; elle seçilen poz yüklü listelerde bulunmasa bile korunur ve ⚠ "poz bulunamadı" gösterilir. Bulunamayan *otomatik* eşleme yeniden önerilir.
 - *overwrite* seçeneği yalnız önceki otomatik eşlemeleri yeniden değerlendirir.
 - Pozda **Eşleşme** kuralı varsa yalnız o belirler. Eşleşen kalemin puanı 1 + kural uzunluğu payıdır; daha özgül kural kazanır.
 - Kural yoksa **sözcük benzerliği** kullanılır:

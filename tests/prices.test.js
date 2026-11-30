@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parseNumber, detectDecimal, parseCsv, detectDelimiter, decodeBytes, parsePriceList, priceListCsv, mapHeader, unitKey, unitFactor, currencyCode, toCsv, csvNum, TEMPLATE_CSV, EXAMPLE_CSV, COLUMNS } from '../src/prices.js';
+import { parseNumber, detectDecimal, detectDecimalInfo, decimalHint, parseCsv, detectDelimiter, decodeBytes, parsePriceList, priceListCsv, mapHeader, unitKey, unitFactor, currencyCode, toCsv, csvNum, TEMPLATE_CSV, EXAMPLE_CSV, COLUMNS } from '../src/prices.js';
 
 test('parseNumber: Türkçe ve İngilizce biçimler, para simgesi, yüzde, parantezli eksi', () => {
   assert.equal(parseNumber('1.234,56'), 1234.56);
@@ -125,4 +125,25 @@ test('kurgusal örnek: gerçek fiyat değil uyarısı, XTS deneme para birimi; �
 test('toCsv / csvNum: BOM, ; ayraç, tırnaklama, ondalık virgül', () => {
   const s = toCsv([['a;b', 'c"d', '1,5', 'düz'], [csvNum(1234.5), csvNum(null), csvNum(2, 0)]]);
   assert.equal(s, '﻿"a;b";"c""d";"1,5";düz\r\n"1234,5";;2\r\n');
+});
+
+test('düzeltme: ";" ayraçlı Türkçe CSV\'de "12.500" binlik okunur; belirsizlik uyarı verir', () => {
+  // inceleme bulgusu: iki binlik-noktalı değer bir ondalık-virgüllü değerle berabere kalıyor, fiyat 1/1000 okunuyordu
+  const r = parsePriceList('Poz No;Tanım;Birim;Birim Fiyat\nA;Pano;adet;12.500\nB;Kablo;m;1.250\nC;Priz;adet;45,5\n');
+  assert.deepEqual(r.list.items.map((i) => i.price), [12500, 1250, 45.5]);
+  // yalnız tam sayı binlikli sütun (Excel #.##0): ayraç ipucu ',' → binlik; uyarı var
+  const r2 = parsePriceList('Poz No;Tanım;Birim;Birim Fiyat\nA;Pano;adet;12.500\nB;Kablo;m;1.250\n');
+  assert.deepEqual(r2.list.items.map((i) => i.price), [12500, 1250]);
+  assert.ok(r2.warnings.some((w) => w.includes('belirsiz')));
+  // ',' ayraçlı (İngilizce) dosyada "1,250" binlik
+  const r3 = parsePriceList('Poz No,Tanım,Birim,Birim Fiyat\nA,Pano,adet,12.5\nB,Kablo,m,"1,250"\n');
+  assert.deepEqual(r3.list.items.map((i) => i.price), [12.5, 1250]);
+  // kesin kanıt ipucunu yener
+  assert.deepEqual(detectDecimalInfo(['12.5', '3.75', '1.250'], ','), { dec: '.', basis: 'strong', ambiguous: 1 });
+  assert.equal(detectDecimal(['12.500', '1.250', '45,5'], ','), ',');
+  assert.equal(decimalHint(';'), ',');
+  assert.equal(decimalHint('\t'), null);
+  // ipucusuz (sekme) belirsiz sütun: eski davranış korunur ama uyarı verilir
+  const r4 = parsePriceList('Poz No\tTanım\tBirim\tBirim Fiyat\nA\tPano\tadet\t12.500\n');
+  assert.ok(r4.warnings.some((w) => w.includes('belirsiz')));
 });

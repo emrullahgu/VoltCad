@@ -168,13 +168,28 @@ export function matchRule(rule, text) {
   const t = squash(text);
   const m = /^\/(.+)\/([a-z]*)$/i.exec(r);
   if (m) { try { return new RegExp(fold(m[1]), 'i').test(t); } catch { return false; } }
-  return r.split('|').some((alt) => { const parts = alt.split('+').map(squash).filter(Boolean); return parts.length > 0 && parts.every((p) => t.includes(p)); });
+  return r.split('|').some((alt) => { const parts = alt.split('+').map(squash).filter(Boolean); return parts.length > 0 && parts.every((p) => hasPart(t, p)); });
+}
+const ALNUM = /[a-z0-9]/;
+/**
+ * Sözcük sınırlı alt dizgi araması: parçanın harf/rakamla biten ucu, metinde harf/rakamla sürmemeli
+ * ('NYY 5x1' ⊄ 'NYY 5x10', 'B16' ⊄ 'B160'); rakamla biten uç ondalık virgülle de sürmemeli ('3x1' ⊄ '3x1,5').
+ */
+function hasPart(t, p) {
+  const a = p[0], z = p[p.length - 1];
+  for (let i = t.indexOf(p); i >= 0; i = t.indexOf(p, i + 1)) {
+    const before = t[i - 1] || '', after = t[i + p.length] || '';
+    if (ALNUM.test(a) && (ALNUM.test(before) || (/\d/.test(a) && before === ',' && /\d/.test(t[i - 2] || '')))) continue;
+    if (ALNUM.test(z) && (ALNUM.test(after) || (/\d/.test(z) && after === ',' && /\d/.test(t[i + p.length + 1] || '')))) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Kalem ↔ poz benzerliği (0–1). Eşleşme kuralı varsa yalnız o belirler; yoksa sayısal sözcükler zorunlu + Jaccard. */
 export function matchScore(row, item) {
-  const text = `${row.item}`;
-  const rule = matchRule(item.match, text) ?? matchRule(item.match, `${row.cat} ${row.item}`);
+  // kural yalnız kalem adında aranır (kategori metni katılmaz: "Kanal / boru" kategorisi /boru/ kuralını her kanala eşlerdi)
+  const rule = matchRule(item.match, `${row.item}`);
   if (rule != null) return rule ? 1 + Math.min(0.5, String(item.match).length / 200) : 0;
   const a = tokens(row.item), b = tokens(`${item.desc} ${item.poz}`);
   if (!a.size || !b.size) return 0;
@@ -210,7 +225,8 @@ export function autoMatch(rows, lists, map = {}, { overwrite = false, threshold 
   for (const r of rows) {
     const cur = out[r.key];
     if (cur?.skip) continue;
-    if (cur?.poz && !(overwrite && cur.auto) && resolvePrice(lists, cur)) continue;
+    // elle eşleme (auto değil) hiçbir koşulda değiştirilmez — poz bulunamasa da ('missing' uyarısı görünür kalır)
+    if (cur?.poz && (!cur.auto || (!overwrite && resolvePrice(lists, cur)))) continue;
     let best = null;
     for (const l of lists) for (const it of l.items) {
       const s = matchScore(r, it);

@@ -113,20 +113,38 @@ function parseNum(s, dec) {
   return Number.isFinite(v) ? (neg ? -v : v) : null;
 }
 
-/** Bir sütundaki değerlerden ondalık ayracını kestirir (',' veya '.'); belirsizse null */
-export function detectDecimal(values) {
-  let comma = 0, dot = 0;
+/**
+ * Bir sütundaki değerlerden ondalık ayracını kestirir, gerekçesiyle.
+ * Kesin kanıt: iki ayraç birlikte ('1.234,56'), tek ayraç + 3'ten farklı hane ('12,5'), aynı ayraçtan birden çok ('1.234.567').
+ * Belirsiz: tek ayraç + tam 3 hane ('12.500', '1,250') — binlik de ondalık da olabilir.
+ *  1) Kesin kanıtta çoğunluk varsa o kazanır (basis 'strong'); belirsiz hücreler buna göre okunur ('12.500' → 12500).
+ *  2) Kesin kanıt yok/berabere ise CSV ayracından gelen yerel ipucu (hint) kullanılır (basis 'hint'): ';' Türkçe Excel → ','.
+ *  3) İpucu yoksa belirsiz hücreler kendi ayraçlarının ondalık olduğuna zayıf kanıt sayılır (basis 'weak'); berabere → null.
+ * @param {string[]} values
+ * @param {','|'.'|null} hint yerel ayar ipucu
+ * @returns {{dec: ','|'.'|null, basis: 'strong'|'hint'|'weak'|null, ambiguous: number}}
+ */
+export function detectDecimalInfo(values, hint = null) {
+  let comma = 0, dot = 0, wComma = 0, wDot = 0, ambiguous = 0;
   for (const raw of values) {
-    const t = String(raw ?? '').replace(CUR_SYM, '').replace(/[%\s ]/g, '');
+    const t = String(raw ?? '').replace(CUR_SYM, '').replace(/[%\s  ']/g, '');
     if (!t) continue;
-    const c = t.lastIndexOf(','), p = t.lastIndexOf('.');
-    if (c >= 0 && p >= 0) { if (c > p) comma++; else dot++; continue; }
-    if (c >= 0) { if ((t.match(/,/g) || []).length === 1 && !/,\d{3}$/.test(t)) comma += 2; else if ((t.match(/,/g) || []).length > 1) dot++; else comma++; }
-    if (p >= 0) { if ((t.match(/\./g) || []).length === 1 && !/\.\d{3}$/.test(t)) dot += 2; else if ((t.match(/\./g) || []).length > 1) comma++; else dot++; }
+    const nc = (t.match(/,/g) || []).length, nd = (t.match(/\./g) || []).length;
+    if (nc && nd) { if (t.lastIndexOf(',') > t.lastIndexOf('.')) comma++; else dot++; continue; }
+    if (nc > 1) { dot++; continue; }
+    if (nd > 1) { comma++; continue; }
+    if (nc === 1) { if (/,\d{3}$/.test(t)) { ambiguous++; wComma++; } else comma++; }
+    if (nd === 1) { if (/\.\d{3}$/.test(t)) { ambiguous++; wDot++; } else dot++; }
   }
-  if (comma === dot) return null;
-  return comma > dot ? ',' : '.';
+  if (comma !== dot) return { dec: comma > dot ? ',' : '.', basis: 'strong', ambiguous };
+  if (hint === ',' || hint === '.') return { dec: hint, basis: 'hint', ambiguous };
+  if (comma || wComma === wDot) return { dec: null, basis: null, ambiguous };
+  return { dec: wComma > wDot ? ',' : '.', basis: 'weak', ambiguous };
 }
+/** Bir sütundaki değerlerden ondalık ayracını kestirir (',' veya '.'); belirsizse null. hint: yerel ayar ipucu (CSV ayracından) */
+export function detectDecimal(values, hint = null) { return detectDecimalInfo(values, hint).dec; }
+/** CSV ayracından ondalık ipucu: ';' (Türkçe/Avrupa Excel) → ',', ',' → '.', diğerleri → null */
+export const decimalHint = (delim) => (delim === ';' ? ',' : delim === ',' ? '.' : null);
 
 // ---------------------------------------------------------------- CSV
 
@@ -234,7 +252,9 @@ export function mapHeader(cells) {
  */
 export function parsePriceList(text, o = {}) {
   const warnings = [], errors = [];
-  const rows = parseCsv(text);
+  const src = String(text ?? '').replace(/^\ufeff/, '');
+  const delim = detectDelimiter(src);
+  const rows = parseCsv(src, delim);
   const list = { id: o.id || newListId(), name: String(o.name || 'Fiyat listesi').trim() || 'Fiyat listesi', currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || new Date().toISOString().slice(0, 10), items: [] };
   if (!rows.length) { errors.push('Dosyada satır yok'); return { list, warnings, errors }; }
   let { map, known } = mapHeader(rows[0]);
@@ -246,7 +266,15 @@ export function parsePriceList(text, o = {}) {
   }
   const col = (k) => map.indexOf(k);
   const get = (r, k) => (col(k) >= 0 ? String(r[col(k)] ?? '').trim() : '');
-  const dec = o.decimal || detectDecimal(body.map((r) => get(r, 'price')));
+  let dec = o.decimal || null;
+  if (!dec) {
+    const di = detectDecimalInfo(body.map((r) => get(r, 'price')), decimalHint(delim));
+    dec = di.dec;
+    if (di.ambiguous && di.basis !== 'strong') {
+      const how = dec === ',' ? '"." binlik, "," ondalık' : dec === '.' ? '"." ondalık, "," binlik' : 'her hücre kendi içinden';
+      warnings.push(`${di.ambiguous} fiyat hücresi "1.250" gibi belirsiz (binlik mi ondalık mı?): ${how} kabul edildi${di.basis === 'hint' ? ` (CSV ayracı "${delim === '\t' ? 'sekme' : delim}")` : ''} — tutarları denetleyin`);
+    }
+  }
   const seen = new Map();
   body.forEach((r, i) => {
     const line = i + (body === rows ? 1 : 2);

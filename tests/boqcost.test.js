@@ -247,3 +247,36 @@ test('elektrik raporu (PDF) maliyet bölümüyle üretilir', async () => {
   assert.ok(bytes.length > 1000);
   setHost(null);
 });
+
+test('düzeltme: autoMatch elle eşlemeyi poz bulunamasa da değiştirmez (liste kaldırılıp başka liste yüklenince)', () => {
+  const rows = [{ key: 'Kablolar|NYM 3x2,5', cat: 'Kablolar', item: 'NYM 3x2,5', unit: 'm', qty: 10 }];
+  const B = { id: 'b', name: 'B', currency: 'TRY', items: [{ poz: 'B.01', desc: 'NYM 3x2,5 kablo', unit: 'm', price: 5 }] };
+  const map = { 'Kablolar|NYM 3x2,5': { poz: 'X.01', list: 'a', auto: false } };
+  for (const overwrite of [false, true]) {
+    const r = autoMatch(rows, [B], map, { overwrite });
+    assert.deepEqual(r.map['Kablolar|NYM 3x2,5'], { poz: 'X.01', list: 'a', auto: false });
+    assert.equal(r.matched.length, 0);
+  }
+  // elle eşleme 'missing' olarak görünür kalır
+  const st = { ...defaultState(), lists: [B], map };
+  assert.equal(computeCost(rows, st).lines[0].status, 'missing');
+  // bulunamayan OTOMATİK eşleme ise yeniden önerilir
+  const r2 = autoMatch(rows, [B], { 'Kablolar|NYM 3x2,5': { poz: 'X.01', list: 'a', auto: true } });
+  assert.equal(r2.map['Kablolar|NYM 3x2,5'].poz, 'B.01');
+});
+
+test('düzeltme: Eşleşme kuralı sözcük sınırlı; yalnız kalem adında aranır', () => {
+  assert.equal(matchRule('NYY 5x1', 'NYY 5x10'), false);
+  assert.equal(matchRule('NYY 5x10', 'NYY 5x10'), true);
+  assert.equal(matchRule('B16', 'Otomatik sigorta (MCB) B160 A 1P'), false);
+  assert.equal(matchRule('MCB+B16 A 1P', 'Otomatik sigorta (MCB) B16 A 1P'), true);
+  assert.equal(matchRule('NYM 3x1', 'NYM 3x1,5'), false); // ondalık virgülle süren sayı
+  assert.equal(matchRule('3x1,5', 'NYM 3x1,5'), true);
+  assert.equal(matchRule('Spot', 'Spot armatür'), true);
+  assert.equal(matchRule('Dağıtım panosu', 'Dağıtım panosu'), true);
+  // kategori metni kurala katılmaz (Kanal / boru kategorisindeki kanal kalemi /boru/ kuralıyla eşleşmemeli)
+  const row = { cat: 'Kablolar', item: 'NYY 5x10', unit: 'm' };
+  assert.ok(matchScore(row, { poz: 'K', desc: 'x', unit: 'm', match: 'NYY 5x10' }) >= 1);
+  assert.equal(matchScore({ cat: 'Kanal / boru', item: 'Kablo kanalı — E-KANAL', unit: 'm' }, { poz: 'B', desc: 'x', unit: 'm', match: '/boru|spiral/' }), 0);
+  assert.equal(matchScore(row, { poz: 'K', desc: 'x', unit: 'm', match: 'NYY 5x1' }), 0);
+});
