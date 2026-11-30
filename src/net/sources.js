@@ -6,11 +6,11 @@
 //   Sgerek  = Syük·kd·(1 + yedek)                         gereken görünür güç [kVA]
 //   Sr ≥ Sgerek / (n'·βmax)                               n' = n (paralel eşit trafo) ya da n − 1 (yedekli, n−1 ölçütü)
 //   PEI     = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk))       en yüksek verim indeksi (= 1 − 2·√((P0+Pc0)·Pk)/Sr)
-//             tanım: IEC 60076-20:2017 · AB Komisyon Tüzüğü 548/2014 (2019/1783 ile değişik) Ek I
+//             tanım: IEC TS 60076-20:2017 · AB Komisyon Tüzüğü 548/2014 (2019/1783 ile değişik) Ek I
 //   PVF     = ((1+i)^n − 1)/(i·(1+i)^n)                   bugünkü değer çarpanı (i: iskonto oranı, n: yıl)
 //   A       = ce·Tenerji·PVF                              boşta kayıp kapitalizasyonu [para/kW]
 //   B       = ce·T·LLF·β²·PVF                             yük kaybı kapitalizasyonu [para/kW] (β: tepe yük / Sr)
-//   TOC     = fiyat + A·P0 + B·Pk                         toplam sahip olma maliyeti (IEC 60076-20 kapitalizasyon yaklaşımı)
+//   TOC     = fiyat + A·P0 + B·Pk                         toplam sahip olma maliyeti (IEC TS 60076-20 kapitalizasyon yaklaşımı)
 //   Jeneratör: Ssürekli = Σ Si·kd / βmax ; motor kalkış basamağı Skalkış = Pm/(η·cosφ)·(Ist/In)·kyöntem
 //              geçici gerilim çökmesi d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen  →  Sgen ≥ Skalkış·x′d·(1 − d)/d
 //              (basitleştirilmiş eşdeğer devre; ISO 8528-5 geçici başarım sınıfı proje şartnamesinden seçilir)
@@ -19,7 +19,7 @@
 import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
 
 export const REFS = {
-  pei: 'IEC 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik',
+  pei: 'IEC TS 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik',
   tiers: 'EN 50708-1-1:2020 (genel), EN 50708-2-1:2020 (orta güç trafoları) — kademe değerleri kullanıcı verisidir',
   ratings: 'IEC 60076-1 / IEC 60038 tercih edilen anma güçleri (R10 dizisi)',
   gen: 'ISO 8528-1 (anma), ISO 8528-5 (geçici başarım sınıfları G1…G4 — sınır değeri şartnameden)',

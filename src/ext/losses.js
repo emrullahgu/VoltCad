@@ -117,7 +117,7 @@ function view(focus = null) {
       add('k (LLF parametresi)', num(st, 'k', { min: '0', max: '1', step: '0.05' }), 'LLF = k·LF + (1−k)·LF²; yaygın aralık 0,15…0,3 (kullanıcı parametresi)');
     }
     add('Yıllık işletme süresi T [h]', num(st, 'hours', { min: '1' }));
-    add('Devre yükleme katsayısı (RDF)', num(st, 'rdf', { min: '0', max: '1', step: '0.05' }), 'Devre akımı I = RDF·Ib (1: devreler Ib ile — güvenli taraf)');
+    add('Devre yükleme katsayısı (RDF)', num(st, 'rdf', { min: '0', max: '1', step: '0.05' }), 'Devre akımı I = RDF·Ib (1: devreler Ib ile — güvenli taraf; tali pano beslemelerine uygulanmaz)');
     sec('İletken sıcaklığı ve cihazlar');
     add('İletken sıcaklığı', sel(st, 'thetaMode', [['auto', 'Yükten tahmin: θ = θa + (θmax − θa)(I/Iz′)²'], ['fixed', 'Sabit θ']], true));
     if (st.thetaMode === 'fixed') add('θ [°C]', num(st, 'theta'));

@@ -46,7 +46,8 @@ Kayıplar **tepe yükte** hesaplanır, yıllık enerjiye kayıp yük faktörüyl
   (Cu 0,017241 Ω·mm²/m, 0,00393 1/K; Al 0,028264 Ω·mm²/m, 0,00403 1/K).
 - İşletme sıcaklığı (varsayılan "yükten tahmin"): θ = θa + (θmax − θa)·(I/Iz′)².
   Iz′ pano cetvelinin düzeltilmiş akım taşıma kapasitesidir (ortam ve gruplama dahil); I = Iz′ iken iletken θmax'a ulaşır.
-  θmax yalıtıma göre IEC 60364-5-52 Tablo 52.1: PVC 70 °C, XLPE/EPR 90 °C, 60 °C kauçuk 60 °C. θa: havada pano ortam
+  θmax yalıtıma göre IEC 60364-5-52 Tablo 52.1: PVC 70 °C, XLPE/EPR 90 °C; 60 °C kauçuk kordonlar (H05RN/H07RN…)
+  bu tabloda yoktur, 60 °C IEC 60245 serisi / EN 50525-2-21 kablo standardından alınır (kabul). θa: havada pano ortam
   sıcaklığı, gömülü (D1/D2) döşemede toprak sıcaklığı. Iz′ bilinmiyorsa θmax alınır (güvenli taraf, uyarı verilir).
   İsteğe bağlı sabit θ seçilebilir.
 - Kablo kaybı: P = Σ I²·R(θ)·L. Üç fazlı dengeli devrede 3 iletken (nötr akımı 0), tek fazlı devrede faz + nötr = 2 iletken.
@@ -72,8 +73,10 @@ değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
 
 - Kayıp yük faktörü: **LLF = k·LF + (1 − k)·LF²**. k kullanıcı parametresidir (yaygın aralık 0,15…0,3; varsayılan 0,3,
   LF < 1 iken daha büyük kayıp verir). Bu yaklaşım burada bir yazara atfedilmez; yalnız yöntem olarak kullanılır.
-- Yük profili seçeneği: basamaklar {saat, oran}; LF = Σ(h·f)/T, LLF = Σ(h·f²)/T. Oranlar en büyük orana bölünerek
-  normalize edilir; profil saatleri T'den azsa kalan saatlerde yük 0 kabul edilir.
+- Yük profili seçeneği: basamaklar {saat, oran}; LF = Σ(h·f)/T, LLF = Σ(h·f²)/T. f tepe yüke oran (0…1) olarak
+  girilir ve olduğu gibi kullanılır (en büyük f < 1 ise profil tepe yüke hiç ulaşmaz; LF/LLF buna göre küçüktür).
+  En büyük f > 1 ise oranlar mutlak değer (ör. kW) sayılır ve en büyüğe bölünerek normalize edilir. Profil saatleri
+  T'den azsa kalan saatlerde yük 0 kabul edilir.
 - Yıllık enerji kaybı: E = Ptepe·LLF·T + P0·Tenerji [kWh]; maliyet = E × enerji birim fiyatı (kullanıcı verisi).
 - Devre başına pv % = devre kaybı / devrenin elektriksel gücü.
 
@@ -86,7 +89,7 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 ### PEI ve verim kademeleri
 
 - PEI = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk)) = 1 − 2·√((P0 + Pc0)·Pk)/Sr; PEI'nin gerçekleştiği yük oranı
-  √((P0 + Pc0)/Pk). Tanım IEC 60076-20:2017; AB ekotasarım düzenlemesi Komisyon Tüzüğü (AB) No 548/2014 Ek I,
+  √((P0 + Pc0)/Pk). Tanım IEC TS 60076-20:2017 (Teknik Şartname); AB ekotasarım düzenlemesi Komisyon Tüzüğü (AB) No 548/2014 Ek I,
   (AB) 2019/1783 ile değişik. Pc0 (soğutma boşta gücü) bu sürümde 0 alınır.
 - Kademe sınırları (P0max, Pkmax, PEImin) **dağıtılmaz**: kullanıcı EN 50708-1-1 / EN 50708-2-1 ya da 548/2014 Ek I'den
   kendi tablosunu CSV olarak girer (`Sr_kVA;P0max_W;Pkmax_W;PEImin_pct;Kademe`). Tablodaki iki anma gücü arasında doğrusal
@@ -97,7 +100,7 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 
 - Bugünkü değer çarpanı PVF = ((1 + i)^n − 1)/(i·(1 + i)^n) (i = 0'da n).
 - A = ce·Tenerji·PVF (para/kW boşta kayıp), B = ce·T·LLF·β²·PVF (para/kW yük kaybı); ce enerji birim fiyatı, β tepe yük/Sr.
-- **TOC = fiyat + A·P0 + B·Pk** (IEC 60076-20'deki kayıp kapitalizasyonu yaklaşımı). Her alternatif kendi Sr'si ile
+- **TOC = fiyat + A·P0 + B·Pk** (IEC TS 60076-20'deki kayıp kapitalizasyonu yaklaşımı). Her alternatif kendi Sr'si ile
   yükten β alır (ya da elle β). %100 üzeri yüklenen alternatif sıralamaya girmez.
 
 ### Jeneratör (temel)
@@ -132,7 +135,8 @@ registerLossLoadSource(({ list, res, source }) => ({
 
 - Harmonik ek kayıpları (THDi), kablolarda deri/yakınlık etkisi ve dielektrik kayıplar ihmal edilir (bara için kac girilebilir).
 - İletken sıcaklığı tepe akımdan tahmin edilir; daha düşük yüklerde gerçek sıcaklık ve direnç daha küçüktür (güvenli taraf).
-- Devre Ib'leri eşzamanlı değildir: ara pano ve trafo için ks uygulanır, devre kabloları için RDF parametresi vardır.
+- Devre Ib'leri eşzamanlı değildir: ara pano ve trafo için ks uygulanır, devre kabloları için RDF parametresi vardır. RDF tali pano besleme
+  (sanal) satırlarına uygulanmaz: bunlar alt panonun talep gücünü (Pk·ks) taşır, kök besleme ile aynı tabandadır.
 - Tali pano besleme kablosu üst panonun sanal çıkış satırında sayılır; kök panonun kaynak beslemesi ayrı satırdır.
 - Kompanzasyon, KGK ve kondansatör kayıpları bu sürümde yoktur (ek kayıp için pano ısıl hesabındaki ek satırlar kullanılabilir).
 - Alternatif karşılaştırmanın görsel "alternatif dene" akışı `compare.js` yazılınca eklenecektir.

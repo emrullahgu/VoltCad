@@ -18,14 +18,15 @@
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
 export const ALPHA20 = { Cu: 0.00393, Al: 0.00403 }; // 1/K
-/** Yalıtıma göre sürekli işletmede en yüksek iletken sıcaklığı [°C] (IEC 60364-5-52 Tablo 52.1) */
+/** Yalıtıma göre sürekli işletmede en yüksek iletken sıcaklığı [°C]: PVC / XLPE-EPR IEC 60364-5-52 Tablo 52.1;
+ *  R60 (60 °C kauçuk kordon, H05RN/H07RN…) bu tabloda yoktur — IEC 60245 serisi / EN 50525-2-21 kablo standardı (kabul) */
 export const THETA_MAX = { PVC: 70, XLPE: 90, R60: 60 };
 export const HOURS_YEAR = 8760;
 
 /** Standart ve madde başvuruları (metin değil, yalnız numara) */
 export const REFS = {
   resistance: 'IEC 60028 (Cu) / IEC 60889 (Al): ρ20 ve α20; R(θ) = R20·[1 + α20(θ − 20)]',
-  insulation: 'IEC 60364-5-52:2009 Tablo 52.1 (yalıtım türüne göre en yüksek iletken sıcaklığı)',
+  insulation: 'IEC 60364-5-52:2009 Tablo 52.1 (PVC, XLPE/EPR: en yüksek iletken sıcaklığı); 60 °C kauçuk: IEC 60245 serisi / EN 50525-2-21 (Tablo 52.1 kapsamı dışında)',
   mcbLoss: 'IEC 60898-1:2015 kutup başına en büyük güç kaybı tablosu (Tablo 15)',
   trafo: 'IEC 60076-1:2011 md. 3.6 (boşta kayıp / yük kaybı tanımları)',
   llf: 'Kayıp yük faktörü LLF = k·LF + (1 − k)·LF² (yaygın mühendislik yaklaşımı; k kullanıcı parametresi)',
@@ -155,17 +156,19 @@ export function lossLoadFactor(LF, k = 0.3) {
 }
 /**
  * Yük profili → LF, LLF. profile: [{h: saat, f: tepe yüke oran (0…1)}]; toplam saat T'den azsa kalan saatlerde yük 0.
- * f > 1 olan basamak tepe yükü tanımlar: oranlar en büyük f'ye bölünür (normalize).
+ * Normalize yalnız en büyük f > 1 iken yapılır (oranlar mutlak değer — ör. kW — girilmiş sayılır ve en büyüğe bölünür);
+ * f ≤ 1 iken oranlar olduğu gibi kullanılır (tepe yüke hiç ulaşılmayan profil LF/LLF'yi şişirmez).
  */
 export function profileFactors(profile, T = HOURS_YEAR) {
   const rows = (profile || []).map((r) => ({ h: Math.max(0, num(r.h, 0)), f: Math.max(0, num(r.f, 0)) })).filter((r) => r.h > 0);
   const H = rows.reduce((s, r) => s + r.h, 0);
   if (!rows.length || !(H > 0)) return { LF: 0, LLF: 0, hours: 0, T, ok: false };
-  const fmax = Math.max(...rows.map((r) => r.f)) || 1;
+  const fmaxRaw = Math.max(...rows.map((r) => r.f));
+  const fmax = fmaxRaw > 1 ? fmaxRaw : 1;
   const TT = Math.max(T, H);
   const LF = rows.reduce((s, r) => s + r.h * (r.f / fmax), 0) / TT;
   const LLF = rows.reduce((s, r) => s + r.h * (r.f / fmax) ** 2, 0) / TT;
-  return { LF, LLF, hours: H, T: TT, ok: true, fmax, normalized: fmax !== 1 };
+  return { LF, LLF, hours: H, T: TT, ok: true, fmax, normalized: fmaxRaw > 1 };
 }
 /** Durumdan yük faktörleri: mode 'k' (LF + k) ya da 'profile' */
 export function loadFactors(st = {}) {
@@ -225,6 +228,8 @@ function ambientOf(pn, row = null) {
 /**
  * Proje kayıpları (tepe yükte) ve yıllık enerji kaybı.
  * Yük akımı: varsayılan olarak panel.js devre Ib'si (satır I) × RDF; pano beslemesinde faz yükleri × ks.
+ * Tali pano besleme (sanal) satırlarına RDF uygulanmaz: bu satırlar zaten alt panonun talep gücünü (Pt = Pk·ks)
+ * taşır; kök besleme ile aynı tabanda kalırlar (çift indirgeme olmaz).
  * Yük akışı (Dalga 2c-5) yazıldığında opts.currentOf ile akımlar değiştirilir (bkz. src/ext/losses.js
  * registerLossLoadSource kancası).
  *
@@ -264,7 +269,8 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     for (const row of res.rows || []) {
       const three = row.phase === '3F';
       const ov = cur('circuit', pn, row);
-      const Ib = Array.isArray(ov) ? Math.max(...ov) : ov != null ? +ov : (+row.I || 0) * rdf;
+      const rf = row.virtual ? 1 : rdf; // tali pano beslemesi: alt panonun talep akımı (ks dahil), RDF yok
+      const Ib = Array.isArray(ov) ? Math.max(...ov) : ov != null ? +ov : (+row.I || 0) * rf;
       const currents = Array.isArray(ov) ? ov : three ? [Ib, Ib, Ib] : [Ib, Ib];
       const child = row.virtual ? byName.get(String(row.no).slice(1)) : null;
       const nPar = child ? Math.max(1, Math.round(+child.feeder?.n || 1)) : Math.max(1, Math.round(+row.n || 1));
@@ -287,7 +293,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
         Pd = breakerLoss({ In, currents: devCur });
         push({ key: key + ':d', panel: pn.name, kind: 'device', label: `${label} — ${row.curve || 'B'}${In} ${poles}K`, I: Ib, In, poles, Ppole: poleLoss(In), P: Pd });
       }
-      const Pel = (+row.Pel || +row.P || 0) * 1000 * (ov != null ? 1 : rdf);
+      const Pel = (+row.Pel || +row.P || 0) * 1000 * (ov != null ? 1 : rf);
       const P = Pc + Pd;
       circuits.push({ key, panel: pn.name, no, desc: row.desc || '', virtual: !!row.virtual, I: Ib, Pload: Pel, Pcable: Pc, Pdev: Pd, P, pct: Pel > 0 ? (P / Pel) * 100 : null, theta: t.theta, E: energy(P), cost: isFinite(price) ? energy(P) * price : null });
       pTot.cable += Pc; pTot.device += Pd;
