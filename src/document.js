@@ -144,7 +144,7 @@ export class CadDocument {
   /** Kısıtlamaları çöz: değişen nesneler için {id, before, after} listesi döner (uygulamaz) */
   solveConstraints(locked = new Set()) {
     const ids = new Set();
-    for (const c of this.constraints) { ids.add(c.a.id); if (c.b) ids.add(c.b.id); }
+    for (const c of this.constraints) { ids.add(c.a.id); if (c.b) ids.add(c.b.id); if (c.m) ids.add(c.m.id); }
     const work = new Map();
     for (const id of ids) { const it = this.items.get(id); if (it) work.set(id, structuredClone(it.e)); }
     this.lastSolveError = solveConstraints(work, this.constraints, locked);
@@ -291,7 +291,7 @@ export class CadDocument {
     if (this.constraints.length) {
       const removed = new Set(changes.filter((c) => c.after == null).map((c) => c.id));
       if (removed.size) {
-        const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id));
+        const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id) || removed.has(c.m?.id));
         if (gone.length) {
           this.constraints = this.constraints.filter((c) => !gone.includes(c));
           const prev = hooks;

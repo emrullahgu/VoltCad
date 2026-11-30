@@ -224,7 +224,10 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
 const btnParam = setLbl(tbtn('matchprop', 'Parametrik', 'Kısıtlamalar ve dinamik blok'), 'Parametrik ▾');
 $('#fileGroup').append(menu(btnParam, [
   ['Yatay', 'GH'], ['Düşey', 'GV'], ['Paralel', 'GPA'], ['Dik', 'GPE'], ['Eşit', 'GE'], ['Çakışık (uç)', 'GCO'], ['Sabit', 'GF'], ['Eşmerkezli', 'GCON'],
+  ['Teğet', 'GCTANGENT'], ['Simetrik', 'GCSYMMETRIC'], ['Eşdoğrusal', 'GCCOLLINEAR'], ['Orta nokta', 'GCMIDPOINT'], ['Nesne üzerinde nokta', 'GCPOINTONOBJECT'], ['Otomatik kısıtla', 'AUTOCONSTRAIN'],
   ['Uzunluk (boyutsal)', 'DCLEN'], ['Yarıçap (boyutsal)', 'DCRAD'], ['Kısıtlama sil', 'DELCON'], ['Simgeleri göster/gizle', 'CSHOW'], ['Dinamik blok oluştur', 'DYNBLOCK'],
+  ['Yatay uzaklık (boyutsal)', 'DCHORIZONTAL'], ['Düşey uzaklık (boyutsal)', 'DCVERTICAL'], ['Hizalı uzaklık (boyutsal)', 'DCALIGNED'], ['Açı (boyutsal)', 'DCANGULAR'], ['Çap (boyutsal)', 'DCDIAMETER'],
+  ['Parametre yöneticisi', 'PARAMETERS'], ['Kısıt durumu (SD / çelişki)', 'KISITDURUM'],
 ].map(([label, kbd]) => ({ label, kbd, run: () => { editor.run(kbd); canvas.focus(); } }))));
 if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', 'Araçlar', 'Ek araçlar'), 'Araçlar ▾');

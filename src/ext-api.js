@@ -132,3 +132,10 @@ export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
 // "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
 registry.exportItems = [];
 export function registerExportItem(item) { registry.exportItems.push(item); }
+// ---- d2/constraints2 ----
+//   registerConstraintTool((ed, type) => tool | null)   GH/GV/GPA… ('gc:<TÜR>' komutları) için etkileşimli araç; null: yerleşik araç (editor.js)
+//   registerConstraintOverlay((ctx, r, ed) => boolean)  kısıt simgelerini çizer (renkli teşhis); true: yerleşik çizim atlanır
+registry.constraintTool = null;
+registry.constraintOverlay = null;
+export function registerConstraintTool(fn) { registry.constraintTool = fn; }
+export function registerConstraintOverlay(fn) { registry.constraintOverlay = fn; }
