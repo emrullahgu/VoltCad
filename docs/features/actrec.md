@@ -1,6 +1,6 @@
 # Eylem kaydedici (ACTRECORD) ve merkezî sistem değişkenleri (SETVAR, SYSVARMONITOR)
 
-Kod: `src/sysvars.js` (saf: değişken tablosu, doğrulama, olaylar, liste, izleyici yardımcıları, DXF başlık çiftleri) · `src/actrec.js` (saf: kayıt olayları, ssget benzeri seçim ölçütü, .scr / .lsp / palet makrosu üretimi, makro deposu) · `src/ext/actrec.js` (komutlar, düzenleyici izleme, oynatma sürücüsü, diyaloglar, .vcad / DXF kalıcılığı, işlem günlüğü) · `src/ext/gaptol.js` (SETVAR istemi; listeleme eklendi) · testler `tests/actrec-sysvars.test.js`, `tests/actrec-recorder.test.js`.
+Kod: `src/sysvars.js` (saf: değişken tablosu, doğrulama, olaylar, liste, izleyici yardımcıları, DXF başlık çiftleri) · `src/actrec.js` (saf: kayıt olayları, ssget benzeri seçim ölçütü, .scr / .lsp / palet makrosu üretimi, makro deposu) · `src/ext/actrec.js` (komutlar, düzenleyici izleme, oynatma sürücüsü, diyaloglar, .vcad / DXF kalıcılığı, işlem günlüğü) · `src/ext/gaptol.js` (SETVAR istemi; listeleme eklendi) · testler `tests/actrec-sysvars.test.js`, `tests/actrec-recorder.test.js`, `tests/actrec-fix.test.js`.
 
 Araştırma belgesi (2026-11-28, bölüm 4, Dalga 2): "Makro kaydedici" ve "Sistem değişkeni kaydı + SETVAR + SYSVARMONITOR" satırları.
 
@@ -21,7 +21,7 @@ registerSysvar('AD', {type: 'int'|'real'|'string'|'point', init, desc,
 - **type / min / max / values** verilirse genel doğrulama yapılır (ondalık virgül kabul edilir: `1,25`); kaydın kendi `normalize`'ı varsa o kullanılır. Tür bildirilmemiş eski kayıtlar değeri olduğu gibi alır (geriye uyum).
 - **scope**: `session` (oturum), `drawing` (çizimle saklanır: `.vcad` `docExt.actrec.sysvars`, uygun olanlar DXF başlığında), `registry` (kullanıcı tercihi; tarayıcı deposu `voltcad.sysvars`, tanımda geri yüklenir).
 - **get / set**: değeri uygulama nesnesinde duran değişkenler (geçerli katman, ORTHO …). Bağlam `ctx = {doc, editor, app, lastPoint}` — uygulamada LISP ana bilgisayarı (lispHost) bağlanır; testlerde ve LISP'te çağıranın bağlamı kullanılır (iki çizim aynı anda açıksa `USERI1` her çizimin kendi değeridir).
-- **Olaylar** (`SYSVARS.on`): `{type: 'change', name, old, value, source}` yalnız değer gerçekten değişince; `source` = `api | lisp | setvar | monitor | reset | load | poll`. Dışarıdan değişen erişimcili değişkenler (ör. F8 ile ORTHOMODE) izleme listesindeyse 1,5 sn'de bir yoklanır (`poll`).
+- **Olaylar** (`SYSVARS.on`): `{type: 'change', name, old, value, source}` yalnız değer gerçekten değişince; `source` = `api | lisp | setvar | monitor | reset | load | poll`. Dışarıdan değişen erişimcili değişkenler (ör. F8 ile ORTHOMODE) izleme listesindeyse 1,5 sn'de bir yoklanır (`poll`). Bağlı belge değiştiyse (çizim açma, sekme değiştirme) çizim kapsamlı değerler sessizce yeniden temellenir — başka belgeye geçmek değişiklik sayılmaz, SYSVARMONITOR bildirimi üretmez.
 
 ### Yerleşik değişkenler
 `CLAYER, CECOLOR, TEXTSIZE, OSMODE, ORTHOMODE, INSUNITS, LTSCALE, PSLTSCALE, LASTPOINT`, salt okunur `DWGNAME, DWGPREFIX, ACADVER, PRODUCT, CDATE, EXTMIN, EXTMAX, VIEWCTR`, kullanıcı değişkenleri `USERI1–5` (tam sayı, −32767…32767), `USERR1–5` (gerçek), `USERS1–5` (dizi, en çok 460 karakter; oturum kapsamlı — çizimle saklanmaz). Davranış eski LISP tablosuyla aynıdır (OSMODE 16384 biti = kapalı, `(setvar "OSMODE" 0)` → 0 okunur, LTSCALE > 0 …). Bu birimin değişkenleri: `ACTRECORDERSTATE` (salt okunur: 0 boşta, 1 kayıt, 2 oynatma), `VCACTPOINT` (0 mutlak / 1 göreli nokta kaydı), `VCSYSMON` (1: izleyici bildirimi açık).
@@ -31,7 +31,7 @@ registerSysvar('AD', {type: 'int'|'real'|'string'|'point', init, desc,
 - DXF: `$USERI1…5` (grup 70) ve `$USERR1…5` (grup 40) yazım şablonundaki başlık değişkenlerine yazılır (`registerDxfHeaderHook`). Okumada LibreDWG `$USERR` değerlerini veriyor, `$USERI` değerlerini vermiyor; bu yüzden ayrıştırma işçisi (`parser.worker.js`) DXF metninin HEADER bölümünden `$USERIn` değerlerini ayrıca okur (`dxfUserInts`). DWG'de yalnız LibreDWG'nin verdiği alanlar okunur.
 
 ### İşlem günlüğü
-Her değişiklik (kaynak `load` hariç) işlem günlüğüne (`src/ext/journal.js`) `kind: 'setvar'` girdisi olarak yazılır: `ops: [{op: 'setvar', name, value}]` — İşlem API'siyle yeniden oynatılabilir. Aynı değişiklik bir commit'in setvar işlemi olarak zaten günlükteyse (İşlem API'si, geri alma) yinelenmez.
+Her değişiklik (kaynak `load` ve `poll` hariç; yoklamayla fark edilen değişiklik SETVAR çalıştırılmadığı için "SETVAR" girdisi olarak yazılmaz) işlem günlüğüne (`src/ext/journal.js`) `kind: 'setvar'` girdisi olarak yazılır: `ops: [{op: 'setvar', name, value}]` — İşlem API'siyle yeniden oynatılabilir. Aynı değişiklik bir commit'in setvar işlemi olarak zaten günlükteyse (İşlem API'si, geri alma) yinelenmez.
 
 ## 2. SETVAR ve değişken adları
 - **SETVAR / SISDEG / SISTEMDEGISKENI** — ad, ardından değer (`<geçerli>` Enter ile korunur). Aralık / tür dışı değer reddedilir, ileti gösterilir.
@@ -62,9 +62,9 @@ Kayıt sürerken ekranın üstünde kırmızı rozet görünür (tıklanınca AC
 ### Ne kaydedilir (olay modeli)
 Düzenleyicinin `run / input / enter / cancel` yöntemleri ve etkin aracın `onPoint`'i örnek düzeyinde sarılır (`editor.js`'e dokunulmaz; kayıt yokken sarmalayıcı yalnız özgün yöntemi çağırır).
 - **Komut**: yazıldığı gibi (`L`, `CIZGI`, `symbol:…`). Tanınmayan komutlar ve kaydedicinin kendi komutları kaydedilmez.
-- **Yazılan değer / seçenek**: yazıldığı gibi (`10`, `@5<45`, `K`) — oynatmada aynı yorumlanır.
+- **Yazılan değer / seçenek**: yazıldığı gibi (`10`, `@5<45`, `K`) — oynatmada aynı yorumlanır. İstisna: nokta isteminde yazılan çıplak sayı düzenleyicide imleç yönünde **doğrudan mesafe girişi** olarak çözülürse (`50` → taban noktasından imleç yönünde 50), kayda çözülen nokta yazılır (`*x,y`, göreli kipte tabana göre); oynatma böylece fare konumundan bağımsızdır. Aracın seçeneği olarak tüketilen sayı (ör. CIRCLE yarıçapı) değer olarak kalır.
 - **Tıklanan nokta**: mutlak dünya koordinatı `*x,y[,z]` (en çok 8 ondalık) ya da göreli kipte `(mapcar '+ actbase '(dx dy dz))`; oynatma başında `(setq actbase (getpoint "Taban noktası: "))` ile yeni taban sorulur.
-- **Seçim**: ssget benzeri ölçüt (`selectionCriteria`), öncelik sırasıyla: tüm nesneler (`ALL`) → kayıtta oluşturulan son N nesne (`L` / `(vc-sonn N)`) → yalnız bu nesneleri seçen katman ve/veya tür süzgeci (`(ssget "X" '((0 . "LINE") (8 . "E-AYD")))`; katman adındaki wcmatch karakterleri ters tırnakla kaçırılır) → kalıcı UID listesi (`(vc-uidsel "…")`, yalnız aynı çizimde anlamlı). Hiçbiri olmazsa (UID'siz nesneler) seçim oynatmada kullanıcıya bırakılır (`\`).
+- **Seçim**: ssget benzeri ölçüt (`selectionCriteria`), öncelik sırasıyla: tüm nesneler (`ALL`) → kayıtta oluşturulan son N nesne (`L` / `(vc-sonn N)`) → yalnız bu nesneleri seçen katman ve/veya tür süzgeci (`(ssget "X" '((0 . "LINE") (8 . "E-AYD")))`; katman adındaki wcmatch karakterleri ters tırnakla kaçırılır) → kalıcı UID listesi (`(vc-uidsel "…")`, yalnız aynı çizimde anlamlı). Hiçbiri olmazsa (UID'siz nesneler, 5000'i aşan seçim) seçim oynatmada kullanıcıya bırakılır (`\`) — komuttan önce yapılan seçimde de, komuttan sonra Enter ile onaylanan seçimde de.
 - **ZOOM / PAN / REGEN / 3B görünüm**: yorum satırı (`; ZOOM (görünüm — oynatmada atlanır)`), girdileri kaydedilmez (FreeCAD makro kaydedicisinin "arayüz işlemleri yorum olarak" fikri).
 - **Esc**: oynatma betiğinde `^C` (yalnız o komutu iptal eder); seçim yapılmadan vazgeçilen komut hiç kaydedilmez.
 

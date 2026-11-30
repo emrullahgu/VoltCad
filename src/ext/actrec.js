@@ -88,6 +88,15 @@ export function critFor(ed, ids) {
   const all = d.order.map((id) => { const e = d.items.get(id)?.e || {}; return { id, type: DXF_TYPE[e.type] || e.type, layer: e.layer ?? '0', uid: e.uid }; });
   return selectionCriteria(all, ids, { created: state.rec?.created });
 }
+/**
+ * Çıplak sayı + taban noktalı araç: düzenleyici bunu imleç yönünde doğrudan mesafe girişi olarak çözer (editor.js parsePoint).
+ * Dönüş: çözülen nokta ya da null (sayı değil / taban yok / parsePoint yok).
+ */
+function directDistance(ed, s) {
+  if (!/^[\d.]+$/.test(s) || typeof ed.parsePoint !== 'function') return null;
+  try { if (!ed.tool?.base?.()) return null; const p = ed.parsePoint(s); return Array.isArray(p) ? p : null; } catch { return null; }
+}
+const samePt = (a, b) => Array.isArray(a) && Array.isArray(b) && [0, 1, 2].every((i) => Math.abs((a[i] || 0) - (b[i] || 0)) <= 1e-9 * Math.max(1, Math.abs(b[i] || 0)));
 function addSel(ed, ids) {
   for (const id of ids) if (ed.doc.items.has(id)) ed.sel.add(id);
   ed.selectionChanged?.();
@@ -103,6 +112,7 @@ export function instrument(ed) {
   Object.defineProperty(ed, '__actrec', { value: true });
   const orig = { run: ed.run, input: ed.input, enter: ed.enter, cancel: ed.cancel };
   let inInput = null, suppressCmd = 0;
+  let ddPend = null; // {s, p}: yazılan çıplak sayının imleç yönündeki doğrudan mesafe noktası (editor.parsePoint ile aynı hesap)
   const rec = () => (state.rec && !state.feeding ? state.rec : null);
   const userEvent = () => { if (state.awaitUser && !state.feeding) { const w = state.awaitUser; state.awaitUser = null; setTimeout(w.resolve, 0); } };
 
@@ -113,6 +123,7 @@ export function instrument(ed) {
     const f = t.onPoint;
     t.onPoint = function (p, e) {
       if (inInput == null) { rec()?.point(p); userEvent(); }
+      else if (ddPend && ddPend.s === inInput && samePt(p, ddPend.p)) { ddPend = null; rec()?.valueToPoint(inInput, p); }
       return f.call(this, p, e);
     };
   };
@@ -131,7 +142,9 @@ export function instrument(ed) {
       const name = resolveName(ed, cmdRaw);
       if (!RECORDER_TOOLS.has(name) && isKnownCommand(ed, cmdRaw)) {
         const ns = needsSel(name);
-        r.command(String(cmdRaw).trim(), name, { sel: ns && ed.sel.size ? critFor(ed, [...ed.sel]) : null, pending: ns && !ed.sel.size });
+        // ölçütle ifade edilemeyen önceden seçim (UID'siz nesne, çok büyük seçim): Enter yolundaki gibi oynatmada kullanıcıya sorulur ("\")
+        const sel = ns && ed.sel.size ? critFor(ed, [...ed.sel]) || { mode: 'pause' } : null;
+        r.command(String(cmdRaw).trim(), name, { sel, pending: ns && !ed.sel.size });
       }
     }
     return orig.run.call(this, cmdRaw);
@@ -144,8 +157,10 @@ export function instrument(ed) {
     if (/^(ACTSTOP|MAKRODURDUR)$/i.test(s)) { stopRecording(ed).catch((err) => msg(err.message, true)); return undefined; }
     if (/^(ACTUSERINPUT|KULLANICIGIRDISI)$/i.test(s)) { r.requestInput(); msg('Makro: sıradaki girdi oynatmada kullanıcıdan istenecek'); return undefined; }
     r.value(s);
+    const dd = directDistance(ed, s);
+    ddPend = dd ? { s, p: dd } : null;
     inInput = s;
-    try { return orig.input.call(this, str); } finally { inInput = null; }
+    try { return orig.input.call(this, str); } finally { inInput = null; ddPend = null; }
   };
   ed.enter = function () {
     userEvent();
@@ -517,7 +532,8 @@ SYSVARS.on((ev) => {
   if (ev.source === 'load' || ev.source === 'monitor-init') return;
   const e = SYSVARS.entry(ev.name);
   if (e?.transient) return;
-  queueMicrotask(() => { try { journalNote(ev); } catch (err) { console.warn('Günlük (setvar)', err); } });
+  // 'poll': dışarıdan fark edilen değişiklik (F8 ile ORTHO, geri alma …) — SETVAR çalıştırılmadı, günlüğe "SETVAR" diye yazılmaz
+  if (ev.source !== 'poll') queueMicrotask(() => { try { journalNote(ev); } catch (err) { console.warn('Günlük (setvar)', err); } });
   monitorNotify(ev);
 });
 
@@ -542,12 +558,30 @@ function monitorNotify(ev) {
   if (h?.toast) h.toast(text); else msg(text);
 }
 let pollTimer = null;
+let pollDoc; // son yoklamadaki bağlı belge
+const boundDoc = () => { const d = SYSVARS.ctx?.doc; return d && typeof d === 'object' ? d : null; };
+/**
+ * İzlenen erişimcili değişkenleri yoklar (dışarıdan değişiklik → 'change', source 'poll').
+ * Bağlı belge değiştiyse (çizim açma / sekme değiştirme) çizim kapsamlı değerler sessizce yeniden temellenir:
+ * başka belgeye geçmek bir değişiklik değildir. Dönüş: yayılan olaylar.
+ */
+export function pollMonitored() {
+  const names = monitorState().list.map((w) => w.name).filter((n) => SYSVARS.entry(n)?.get);
+  const d = boundDoc();
+  if (d !== pollDoc) {
+    const first = pollDoc === undefined;
+    pollDoc = d;
+    for (const n of names) if (first || SYSVARS.entry(n)?.scope === 'drawing') pollLast[n] = SYSVARS.get(n);
+  }
+  return SYSVARS.poll(names, pollLast);
+}
 function startPolling() {
   if (pollTimer || typeof globalThis.window === 'undefined') return;
   for (const w of monitorState().list) if (SYSVARS.has(w.name)) pollLast[w.name] = SYSVARS.get(w.name);
+  pollDoc = boundDoc();
   pollTimer = setInterval(() => {
     if (!getSysvar('VCSYSMON', 1)) return;
-    try { SYSVARS.poll(monitorState().list.map((w) => w.name).filter((n) => SYSVARS.entry(n)?.get), pollLast); } catch { /* yok say */ }
+    try { pollMonitored(); } catch { /* yok say */ }
   }, 1500);
 }
 

@@ -155,6 +155,17 @@ export class Recorder {
     if (this.pauseNext) { this.pauseNext = false; this.push({ k: 'pause' }); return; }
     this.push({ k: 'val', s: String(s) });
   }
+  /**
+   * Yazılan değer düzenleyicide imlece bağlı bir noktaya çözüldüyse (doğrudan mesafe girişi: "50" → imleç yönünde 50)
+   * son 'val' olayını o noktanın 'pt' olayıyla değiştirir; oynatma böylece fare konumundan bağımsız olur.
+   */
+  valueToPoint(s, p) {
+    const l = this.events.at(-1);
+    if (l?.k !== 'val' || l.s !== String(s)) return false;
+    this.events.pop();
+    this.point(p);
+    return true;
+  }
   /** Son olay bu değer ise geri alır (girdi komut değiştirdiyse) */
   dropValue(s) { const l = this.events.at(-1); if (l?.k === 'val' && l.s === String(s)) this.events.pop(); }
   enter() { if (!this.inView) this.push({ k: 'enter' }); }
