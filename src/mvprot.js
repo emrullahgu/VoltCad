@@ -389,15 +389,16 @@ export function trafoChecks(tr, devices) {
   const prot = devices.slice(0, i).reverse().find((d) => isProt(d) && sameU(d.U, calc.U1)) || null;
   out.prot = prot;
   if (!prot) return out;
-  const chk = (label, I, t, role, cmp) => {
+  // key: kararlı kontrol kimliği (inrush / th3 / th1) — etiket tk değerini içerdiğinden bulgu kimliğinde kullanılmaz
+  const chk = (key, label, I, t, role, cmp) => {
     const r = deviceTime(prot, I, 0, role);
-    const c = { label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
+    const c = { key, label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
     out.checks.push(c);
   };
-  if (calc.inrush) chk('Mıknatıslanma ani akımı (açmamalı)', calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);
-  chk(`Isıl dayanım — 3 faz / faz-faz (${fmtN(calc.tk, 2)} s içinde açmalı)`, calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
-  if (calc.dyn) chk(`Isıl dayanım — AG faz-toprak, Dyn ×1/√3 (${fmtN(calc.tk, 2)} s içinde açmalı)`, calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
+  if (calc.inrush) chk('inrush', 'Mıknatıslanma ani akımı (açmamalı)', calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);
+  chk('th3', `Isıl dayanım — 3 faz / faz-faz (${fmtN(calc.tk, 2)} s içinde açmalı)`, calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
+  if (calc.dyn) chk('th1', `Isıl dayanım — AG faz-toprak, Dyn ×1/√3 (${fmtN(calc.tk, 2)} s içinde açmalı)`, calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
   return out;
 }
 

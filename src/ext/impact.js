@@ -16,7 +16,8 @@ import {
 } from '../netgraph.js';
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
-import { ignoreStore, ignore as ignoreFinding, unignore as unignoreFinding, R as RULES, runCheck as runRuleCheck } from './rules.js';
+// src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
+// çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
@@ -346,8 +347,9 @@ async function issuesDialog() {
   const H = getHost(), { h } = H;
   const G = graph(true);
   const cnt = issueCounts(G);
-  let ign = null;
-  try { ign = ignoreStore(H); } catch { ign = null; }
+  let RX = null, ign = null;
+  try { RX = await import('./rules.js'); } catch { RX = null; }
+  try { ign = RX ? RX.ignoreStore(H) : null; } catch { ign = null; }
   const list = netFindings(G, { ignored: ign });
   return sized(H, 'min(900px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
@@ -365,7 +367,7 @@ async function issuesDialog() {
           h('button', { class: 'btn small', type: 'button', disabled: !n, onclick: () => { end(); selectRefs(refs, x.message.slice(0, 60)); } }, n ? `Seç (${n})` : 'çizimde yok'), ' ',
           h('button', { class: 'btn small', type: 'button', title: off ? 'Yok saymayı geri al' : 'Bulguyu yok say (MESAJLAR ile ortak liste; .vcad / DXF ile saklanır)',
             onclick: () => {
-              try { if (off) unignoreFinding(x); else ignoreFinding(x); if (RULES.everRun) runRuleCheck({ quiet: true }); } catch (err) { H.toast(`Yok sayma: ${err.message}`, true); }
+              try { if (!RX) throw new Error('kural motoru yüklenemedi'); if (off) RX.unignore(x); else RX.ignore(x); if (RX.R.everRun) RX.runCheck({ quiet: true }); } catch (err) { H.toast(`Yok sayma: ${err.message}`, true); }
               reopen();
             } }, off ? 'Geri al' : 'Yok say')));
     });

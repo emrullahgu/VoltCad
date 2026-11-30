@@ -18,6 +18,7 @@ import {
 import { pathOf } from '../modify2.js';
 import { boqCsv } from '../boq.js';
 import { lpsFindings, reportFinding } from '../rules/calcfind.js';
+import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
 
 const KEY = 'lightning';
@@ -36,7 +37,7 @@ function state() {
   return s;
 }
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 const toM = () => getHost().unitMm() / 1000;
 const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));

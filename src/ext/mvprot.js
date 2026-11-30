@@ -8,6 +8,7 @@ import {
 import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
+import { calcInputChanged } from './findings.js';
 
 const KEY = 'mvprot';
 let fallback = null;
@@ -32,7 +33,7 @@ function normDevice(d) {
   d.id ||= t.id;
 }
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 export const NOTE = 'Ters zamanlı eğriler IEC 60255-151:2009 denklem (1): t = TMS·[k/((I/Is)^α − 1) + c]; GD/GS üzerinde denklem (2) ile sabit süre. '
   + 'Eğrinin etkin aralığı 2·Is … GD (GD ≥ 20·Is ve GT, 1,0…1,3·Is arasında — üretici beyanı); aralık dışı noktalar uyarıyla gösterilir. '

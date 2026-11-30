@@ -100,8 +100,10 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
   }
   for (const t of coord.trafos || []) for (const c of t.checks || []) {
     if (c.status !== 'bad') continue;
-    const code = /^Mıknatıslanma/.test(c.label) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
-    out.push(mk(code, `Koruma koordinasyonu: ${t.tr.name} ${c.label} sağlanmıyor`, `tr:${idOf(t.tr)}:${c.label}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
+    // anahtar kararlı kontrol kimliğiyle (c.key: inrush / th3 / th1): etiket tk değerini içerir, tk değişince yok sayma kaybolmasın
+    const ck = c.key || c.label;
+    const code = (c.key ? c.key === 'inrush' : /^Mıknatıslanma/.test(c.label)) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
+    out.push(mk(code, `Koruma koordinasyonu: ${t.tr.name} ${c.label} sağlanmıyor`, `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
   if (!report) {
     for (const e of coord.errors || []) out.push(mk('PROT.INPUT', `Koruma koordinasyonu: ${e}`, `err:${e}`));
