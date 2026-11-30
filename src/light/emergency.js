@@ -8,7 +8,7 @@
 //   4.2 kaçış yolu     merkez hattında Emin ≥ 1 lx, genişliğin %50'si olan orta bantta Emin ≥ 0,5 lx, merkez hattında Emax/Emin ≤ 40;
 //                      genişlik > 2 m: yol ⌈w/2⌉ eşit şeride bölünür, her şerit ayrı denetlenir
 //   4.3 anti-panik     0,5 m kenar bandı dışındaki çekirdek alanda Emin ≥ 0,5 lx, Emax/Emin ≤ 40
-//   4.4 yüksek risk    E ≥ max(0,1·E_görev, 15 lx), U0 = Emin/Ē ≥ 0,1
+//   4.4 yüksek risk    E ≥ max(0,1·E_görev, 15 lx), düzgünlük ≥ 0,1 (varsayılan Emin/Emax — güvenli yönde; tabloda uo_tanim 'ort' ile Emin/Ē)
 //   4.1 vurgu noktası  noktaya yatayda ≤ 2 m uzaklıkta acil armatür; ekipman noktasında (yangın/ilk yardım/alarm) E ≥ 5 lx
 //   kamaşma            düşeyden 60°–90° bölgesinde tüm azimutlarda I ≤ I_max(montaj yüksekliği)
 //   5 işaret           görüş mesafesi d = Z·h (Z = 100 dıştan, 200 içten aydınlatmalı)
@@ -56,6 +56,7 @@ export function validateRules(t) {
   pos('antipanik.min_lx', a.min_lx); pos('antipanik.kenar_bandi_m', a.kenar_bandi_m, { allowZero: true }); pos('antipanik.oran_max', a.oran_max);
   pos('yuksek_risk.oran_gorev', r.oran_gorev, { max: 1 }); pos('yuksek_risk.min_lx', r.min_lx); pos('yuksek_risk.uo_min', r.uo_min, { max: 1 });
   if (r.olcut != null && !['min', 'ort'].includes(r.olcut)) errs.push("yuksek_risk.olcut 'min' ya da 'ort' olmalı");
+  if (r.uo_tanim != null && !['max', 'ort'].includes(r.uo_tanim)) errs.push("yuksek_risk.uo_tanim 'max' ya da 'ort' olmalı");
   pos('vurgu.mesafe_max_m', v.mesafe_max_m); pos('vurgu.ekipman_min_lx', v.ekipman_min_lx);
   if (v.ekipman_olcu != null && !['Eh', 'Ev'].includes(v.ekipman_olcu)) errs.push("vurgu.ekipman_olcu 'Eh' ya da 'Ev' olmalı");
   pos('isaret.z_dis', s.z_dis); pos('isaret.z_ic', s.z_ic);
@@ -356,7 +357,9 @@ export function antiPanic(scene, area, { spacing = 'auto', rules = DEFAULT_RULES
 }
 
 /**
- * Yüksek riskli görev alanı (4.4): E ≥ max(oran·E_görev, min_lx), U0 = Emin/Ē ≥ uo_min.
+ * Yüksek riskli görev alanı (4.4): E ≥ max(oran·E_görev, min_lx), düzgünlük ≥ uo_min.
+ * Düzgünlüğün tanımı doğrulanmadı: uo_tanim 'max' → Emin/Emax (varsayılan; güvenli yönde, "en büyük:en küçük ≤ 10:1" okuması),
+ * 'ort' → U0 = Emin/Ē (EN 12665 genel tanımı; daha gevşek). Sonuçta her ikisi de (U0, Umax) raporlanır.
  * @param {{ring:number[], Etask:number, wp?:number, z?:number, label?:string}} area wp: görev düzlemi yüksekliği [m]
  */
 export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES, visible = null } = {}) {
@@ -373,11 +376,14 @@ export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES,
   const crit = R.olcut === 'ort' ? 'ort' : 'min';
   const Ev = crit === 'ort' ? s.Eavg : s.Emin;
   const clause = `EN 1838 ${R.madde}`;
+  const uoDef = R.uo_tanim === 'ort' ? 'ort' : 'max';
+  const Umax = s.Emax > 0 ? s.Emin / s.Emax : 0;
+  const Uval = uoDef === 'ort' ? s.U0 : Umax;
   const checks = [
     { key: 'e', label: `${crit === 'ort' ? 'Ē' : 'Emin'} (gerekli max(${fmt(+R.oran_gorev * 100, 0)}%·${fmt(Et, 0)}; ${fmt(+R.min_lx, 0)}) lx)`, value: Ev, limit: Ereq, op: '≥', ok: Ev >= Ereq - 1e-9, at: G.pts[s.iMin], clause },
-    { key: 'uo', label: 'U0 = Emin/Ē', value: s.U0, limit: +R.uo_min, op: '≥', ok: s.U0 >= +R.uo_min - 1e-9, at: G.pts[s.iMin], clause },
+    { key: 'uo', label: uoDef === 'ort' ? 'U0 = Emin/Ē' : 'Emin/Emax', value: Uval, limit: +R.uo_min, op: '≥', ok: Uval >= +R.uo_min - 1e-9, at: G.pts[s.iMin], clause },
   ];
-  return { kind: 'highrisk', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts, values: vals, ...s, Ereq, Etask: Et, crit, checks, ok: checks.every((c) => c.ok) };
+  return { kind: 'highrisk', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts, values: vals, ...s, Umax, uoDef, Ereq, Etask: Et, crit, checks, ok: checks.every((c) => c.ok) };
 }
 
 // ------------------------------------------------------------------ 4.1 vurgu noktaları
@@ -388,14 +394,14 @@ export const EMPHASIS_KINDS = {
 };
 /**
  * Vurgu noktaları: her noktaya yatayda ≤ mesafe_max_m uzaklıkta en az bir acil armatür; ekipman noktalarında E ≥ ekipman_min_lx
- * (ölçü 'Ev': ekipman yüzünde düşey, az yönüne bakan, ekipman_yukseklik_m'de; 'Eh': zeminde yatay).
+ * (ölçü 'Eh': zeminde yatay — 2013 değerleriyle tutarlı varsayılan; 'Ev': ekipman yüzünde düşey, az yönüne bakan, ekipman_yukseklik_m'de).
  * @param {{x,y,z?,kind,az?,label?,uid?}[]} points az: ekipman yüzünün baktığı yön [°]
  */
 export function emphasisCheck(scene, points, { rules = DEFAULT_RULES, visible = null, measure = null } = {}) {
   const V = rules.vurgu;
   const dMax = +V.mesafe_max_m || 2;
   const equip = new Set(V.ekipman || []);
-  const meas = measure || V.ekipman_olcu || 'Ev';
+  const meas = measure || V.ekipman_olcu || 'Eh';
   const clause = `EN 1838 ${V.madde}`;
   return (points || []).slice(0, LIMITS.points).map((p) => {
     let dmin = Infinity, near = null;
@@ -561,7 +567,7 @@ export function summaryLine(r) {
   switch (r?.kind) {
     case 'route': return `Kaçış yolu ${r.label || ''} (w ${fmt(r.width, 2)} m, L ${fmt(r.length, 1)} m${r.wide ? `, ${r.nStrips} şerit` : ''}): merkez Emin ${fmt(r.Emin)} lx ${ok(r.checks[0].ok)} · bant Emin ${fmt(r.bandMin)} lx ${ok(r.checks[1].ok)} · Emax/Emin ${fmt(r.ratio, 1)} ${ok(r.checks[2].ok)}`;
     case 'antipanic': return r.unchecked ? `Anti-panik ${r.label || ''}: çekirdek alan yok` : `Anti-panik ${r.label || ''} (${fmt(r.area, 1)} m²): Emin ${fmt(r.Emin)} lx ${ok(r.checks[0].ok)} · Emax/Emin ${fmt(r.ratio, 1)} ${ok(r.checks[1].ok)}`;
-    case 'highrisk': return `Yüksek risk ${r.label || ''} (${fmt(r.area, 1)} m²): ${r.crit === 'ort' ? 'Ē' : 'Emin'} ${fmt(r.crit === 'ort' ? r.Eavg : r.Emin)} / ${fmt(r.Ereq, 1)} lx ${ok(r.checks[0].ok)} · U0 ${fmt(r.U0)} ${ok(r.checks[1].ok)}`;
+    case 'highrisk': return `Yüksek risk ${r.label || ''} (${fmt(r.area, 1)} m²): ${r.crit === 'ort' ? 'Ē' : 'Emin'} ${fmt(r.crit === 'ort' ? r.Eavg : r.Emin)} / ${fmt(r.Ereq, 1)} lx ${ok(r.checks[0].ok)} · ${r.checks[1].label} ${fmt(r.checks[1].value)} ${ok(r.checks[1].ok)}`;
     default: return '';
   }
 }

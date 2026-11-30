@@ -121,14 +121,30 @@ export function entityPts(e, closed = false) {
 }
 const scaleFlat = (a, k) => a.map((v) => v * k);
 
-/** Seçili nesnelere etiket yazar (tek geri alma adımı) → etiketlenen sayı */
-export function tagEntities(doc, ids, tag, label = 'Acil aydınlatma etiketi') {
-  const ok = ids.filter((id) => doc.items.get(id)?.e);
-  if (!ok.length) return 0;
+/**
+ * Etiket değişiklikleri (uygulanmaz): {changes: [{id, before, after}], tags: Map(id → etiket | null)}.
+ * Komutlar bunları işaretleyici değişiklikleriyle TEK commit'te uygular (tek geri alma adımı).
+ */
+export function tagChanges(doc, ids, tag) {
   const t = tag ? sanitizeTag(tag) : null;
   if (tag && !t) throw new Error('Geçersiz etiket');
-  doc.modifyIds(`${label} (${ok.length})`, ok, (e) => { if (t) e._acil = { ...t }; else delete e._acil; });
-  return ok.length;
+  const changes = [], tags = new Map();
+  for (const id of ids) {
+    const e = doc.items.get(id)?.e;
+    if (!e || tags.has(id)) continue;
+    const before = structuredClone(e), after = structuredClone(e);
+    if (t) after._acil = { ...t }; else delete after._acil;
+    changes.push({ id, before, after });
+    tags.set(id, t ? { ...t } : null);
+  }
+  return { changes, tags };
+}
+/** Seçili nesnelere etiket yazar (tek geri alma adımı) → etiketlenen sayı */
+export function tagEntities(doc, ids, tag, label = 'Acil aydınlatma etiketi') {
+  const { changes } = tagChanges(doc, ids, tag);
+  if (!changes.length) return 0;
+  doc.commit(`${label} (${changes.length})`, changes);
+  return changes.length;
 }
 
 // ---------------------------------------------------------------- acil armatürler
@@ -159,6 +175,13 @@ function emKind(e, blocks) {
   return null;
 }
 const modelEnts = (doc) => (doc?.order || []).map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
+/** Model nesneleri; tags (Map id → etiket | null) verilirse o nesnelerin _acil alanı henüz uygulanmamış etiketle görünür */
+const entsWith = (doc, tags = null) => (tags?.size ? modelEnts(doc).map(([id, e]) => {
+  if (!tags.has(id)) return [id, e];
+  const t = tags.get(id), v = { ...e };
+  if (t) v._acil = t; else delete v._acil;
+  return [id, v];
+}) : modelEnts(doc));
 
 /** Armatür tipleri: fotometri kütüphanesi (FOTOMETRI) + kurgusal örnek tip; acil akı çarpanları uygulanmış */
 export function libraryTypes(doc = modelDoc()) {
@@ -170,11 +193,11 @@ export function libraryTypes(doc = modelDoc()) {
 }
 
 /** Çizimdeki acil armatür örnekleri (m) */
-export function emergencyInstances(doc, types, P, toM) {
+export function emergencyInstances(doc, types, P, toM, ents = modelEnts(doc)) {
   const blocks = doc.blocks;
   const issues = [];
   const out = [];
-  for (const [, e] of modelEnts(doc)) {
+  for (const [, e] of ents) {
     const kind = emKind(e, blocks);
     if (!kind) continue;
     const lums = luminairesFromInserts([e], 0, { blocks, classify: (x) => emKind(x, blocks) });
@@ -190,20 +213,24 @@ export function emergencyInstances(doc, types, P, toM) {
 // ---------------------------------------------------------------- analiz
 
 const toMOf = (H) => { const u = +H?.unitMm?.(); return u > 0 ? u / 1000 : 0.001; };
+/** Ekleme dönüşünden varsayılan yüz yönü [rad]: blok yerel −Y'ye bakar (dönüş 0'da planda aşağı) — işaret ve vurgu noktası için ortak kabul */
+export const faceDir = (e) => (e?.rotation || 0) - Math.PI / 2;
 /**
  * Etiketli tüm nesneleri denetler.
+ * tags: henüz uygulanmamış etiketler (Map id → etiket | null) — komut etiketi ve işaretleyicileri tek adımda yazmak için.
  * @returns {{results, findings, instances, issues, types, rules, at}}
  */
-export function analyze(doc = modelDoc(), { H = getHost(), only = null } = {}) {
+export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = null } = {}) {
   if (!doc?.items) throw new Error('Çizim yok');
   const st = docState(doc), P = st.params, rules = activeRules(doc);
   const toM = toMOf(H);
+  const ents = entsWith(doc, tags);
   const { types, errors } = libraryTypes(doc);
-  const { instances, issues } = emergencyInstances(doc, types, P, toM);
+  const { instances, issues } = emergencyInstances(doc, types, P, toM, ents);
   const scene = prepareScene(instances, types, { MF: +P.MF || 1 });
   const want = (k) => !only || only.includes(k);
   const results = [];
-  const tagged = modelEnts(doc).filter(([, e]) => sanitizeTag(e._acil));
+  const tagged = ents.filter(([, e]) => sanitizeTag(e._acil));
   const routes = [];
   for (const [id, e] of tagged) {
     const t = sanitizeTag(e._acil);
@@ -227,13 +254,13 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null } = {}) {
     for (const [id, e] of tagged) {
       const t = sanitizeTag(e._acil);
       if (t.k !== 'emphasis' || !e.insertionPoint) continue;
-      pts.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, kind: t.t, az: t.az ?? ((e.rotation || 0) * 180) / Math.PI, label: t.ad || `${EMPHASIS_KINDS[t.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
+      pts.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, kind: t.t, az: t.az ?? (faceDir(e) * 180) / Math.PI, label: t.ad || `${EMPHASIS_KINDS[t.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
     }
     if (pts.length) results.push(...emphasisCheck(scene, pts, { rules, measure: P.equipMeasure || null }));
   }
   // işaretler
   if (want('signs')) {
-    const sg = signsOf(doc, P, toM);
+    const sg = signsOf(ents, P, toM);
     if (sg.length && routes.length) {
       const segs = wallSegments(doc, P, toM);
       for (const r of routes) {
@@ -265,9 +292,9 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null } = {}) {
 }
 
 /** Güvenlik işaretleri: _acil.k = 'sign' etiketli ya da adı işaret kalıbına uyan eklemeler */
-function signsOf(doc, P, toM) {
+function signsOf(ents, P, toM) {
   const out = [];
-  for (const [, e] of modelEnts(doc)) {
+  for (const [, e] of ents) {
     if (e.type !== 'INSERT' || !e.insertionPoint) continue;
     const t = sanitizeTag(e._acil);
     if (t ? t.k !== 'sign' : !SIGN_RE.test(effName(e) || '')) continue;
@@ -275,8 +302,8 @@ function signsOf(doc, P, toM) {
     const ai = String(attr(e, ['ISARET_AYD', 'SIGN_ILLUM']) ?? '').toLowerCase();
     const h = t?.h || (ah > 0 ? ah : +P.signH);
     const il = t?.il || (ai.startsWith('d') || ai.startsWith('e') ? 'dis' : ai.startsWith('i') ? 'ic' : P.signIllum);
-    // işaret yüzü: blok yerel −Y yönüne (planda aşağı) bakar kabulü yerine ekleme dönüşü + 90°: yazı tabanından okuyucuya
-    const dir = (e.rotation || 0) - Math.PI / 2;
+    // işaret yüzü: blok yerel −Y yönüne (dönüş 0'da planda aşağı) bakar — vurgu noktasıyla aynı kabul (faceDir)
+    const dir = faceDir(e);
     out.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, dir: t?.az != null ? (t.az * Math.PI) / 180 : dir, h, illum: il, uid: validUid(e.uid) ? e.uid : null });
   }
   return out;
@@ -337,6 +364,13 @@ function refreshRules() {
 
 // ---------------------------------------------------------------- çizime işaretleyiciler
 
+/** İşaretleyici sahiplik bayrağı: yeniden çalıştırmada yalnız bu bayrağı taşıyanlar silinir (kullanıcının katmana çizdikleri korunur) */
+export const MARKER_FLAG = '_acilIsaret';
+registerXdataField({
+  key: MARKER_FLAG, label: 'Acil denetim işaretleyicisi (EN 1838)',
+  get: (e) => (e?.[MARKER_FLAG] ? '1' : undefined),
+  set: (e, v) => { if (String(v) === '1') e[MARKER_FLAG] = 1; },
+});
 /** Başarısız denetim noktalarına daire + değer yazısı (E-ACIL-HESAP katmanı) */
 export function markerEntities(res, toM, { textH = 0.15 } = {}) {
   const ents = [];
@@ -344,19 +378,31 @@ export function markerEntities(res, toM, { textH = 0.15 } = {}) {
   for (const r of res.results) for (const c of r.checks || []) {
     if (c.ok || !c.at) continue;
     const x = c.at.x / toM, y = c.at.y / toM;
-    ents.push({ type: 'CIRCLE', layer: LAYER, colorIndex: 1, center: { x, y, z: 0 }, radius: r0 });
-    ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 1, text: `${c.label}: ${fmtTr(c.value, 2)}`, startPoint: { x: x + r0 * 1.2, y, z: 0 }, endPoint: { x: x + r0 * 1.2, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
+    ents.push({ type: 'CIRCLE', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, center: { x, y, z: 0 }, radius: r0 });
+    ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, text: `${c.label}: ${fmtTr(c.value, 2)}`, startPoint: { x: x + r0 * 1.2, y, z: 0 }, endPoint: { x: x + r0 * 1.2, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
   }
   return ents;
 }
-function writeMarkers(doc, res, H) {
-  const old = modelEnts(doc).filter(([, e]) => e.layer === LAYER).map(([id]) => id);
-  if (old.length) doc.deleteIds('Acil denetim işaretleri temizlendi', old);
-  const ents = markerEntities(res, toMOf(H));
-  if (!ents.length) return 0;
-  if (!doc.layers?.has?.(LAYER)) doc.addLayer?.(LAYER, '#ff3030');
-  doc.addEntities('Acil denetim işaretleri', ents);
-  return ents.length / 2;
+let markerSeq = 0;
+/** Belgede kullanılmayan nesne kimliği (ops.js 3e9 aralığından ayrı) */
+function allocId(doc) {
+  let id;
+  do id = 5e9 + ++markerSeq; while (doc.items.has(id));
+  return id;
+}
+const sameMarker = (a, b) => !!a && Object.keys(b).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+/**
+ * İşaretleyici değişiklikleri (uygulanmaz): eski işaretleyicileri (yalnız MARKER_FLAG taşıyanlar) siler, yenilerini ekler.
+ * Sonuç öncekiyle aynıysa değişiklik yoktur: salt denetim geri alma yığınını büyütmez.
+ */
+export function markerChanges(doc, res, toM) {
+  const old = modelEnts(doc).filter(([, e]) => e.layer === LAYER && e[MARKER_FLAG]);
+  const ents = markerEntities(res, toM);
+  if (old.length === ents.length && ents.every((n, i) => sameMarker(old[i][1], n))) return [];
+  return [
+    ...old.map(([id, e]) => ({ id, before: structuredClone(e), after: null })),
+    ...ents.map((e) => ({ id: allocId(doc), before: null, after: e })),
+  ];
 }
 
 // ---------------------------------------------------------------- komutlar
@@ -364,13 +410,25 @@ function writeMarkers(doc, res, H) {
 function selIds(ed, pred) { return [...(ed?.sel || [])].filter((id) => pred(ed.doc.items.get(id)?.e)); }
 const say = (ed, m, bad = false) => ed?.app?.message?.(m, bad);
 
-/** Sonucu çalıştırır, mesaj verir, işaretleyicileri yazar */
-export function runAndReport(ed, only = null, { markers = null } = {}) {
+/**
+ * Sonucu çalıştırır, mesaj verir, işaretleyicileri yazar.
+ * tag: {changes, tags, label} (tagChanges) — etiket ve işaretleyiciler TEK commit'tir (tek geri alma adımı);
+ * etiketsiz çalıştırmada işaretleyiciler değişmediyse commit yapılmaz.
+ */
+export function runAndReport(ed, only = null, { markers = null, tag = null } = {}) {
   const H = getHost();
   const doc = ed?.doc || modelDoc(H);
-  const res = analyze(doc, { H, only });
+  const res = analyze(doc, { H, only, tags: tag?.tags || null });
   const P = docState(doc).params;
-  if (markers ?? P.markers) { try { writeMarkers(doc, res, H); } catch (err) { console.warn('Acil işaretleyiciler', err); } }
+  const changes = [...(tag?.changes || [])];
+  if (markers ?? P.markers) {
+    try {
+      const mc = markerChanges(doc, res, toMOf(H));
+      if (mc.some((c) => c.after) && !doc.layers?.has?.(LAYER)) doc.addLayer?.(LAYER, '#ff3030');
+      changes.push(...mc);
+    } catch (err) { console.warn('Acil işaretleyiciler', err); }
+  }
+  if (changes.length) doc.commit(tag?.changes?.length ? `${tag.label} (${tag.changes.length})` : 'Acil denetim işaretleri', changes);
   const nErr = res.findings.filter((f) => f.severity === 'error').length;
   const nWarn = res.findings.filter((f) => f.severity === 'warning').length;
   const lines = res.results.map(summaryLine).filter(Boolean);
@@ -383,32 +441,33 @@ export function runAndReport(ed, only = null, { markers = null } = {}) {
 export function cmdRoute(ed, ids, { width, name = '' } = {}) {
   const w = +String(width).replace(',', '.');
   if (!(w > 0 && w <= 100)) throw new Error('Kaçış yolu genişliği 0 < w ≤ 100 m olmalı');
-  const n = tagEntities(ed.doc, ids, { k: 'route', w, ad: name }, 'Kaçış yolu');
+  const tag = { ...tagChanges(ed.doc, ids, { k: 'route', w, ad: name }), label: 'Kaçış yolu' };
   docState(ed.doc).params.width = w;
-  return { n, res: runAndReport(ed, ['route', 'lum', 'signs']) };
+  return { n: tag.changes.length, res: runAndReport(ed, ['route', 'lum', 'signs'], { tag }) };
 }
 export function cmdArea(ed, ids, kind, { Etask, wp, name = '' } = {}) {
   const tag = kind === 'highrisk' ? { k: 'highrisk', Et: +String(Etask).replace(',', '.'), wp: +String(wp ?? '').replace(',', '.'), ad: name } : { k: 'antipanic', ad: name };
   if (kind === 'highrisk' && !(tag.Et > 0)) throw new Error('E_görev > 0 lx olmalı');
   if (kind === 'highrisk' && !(tag.wp >= 0)) delete tag.wp;
-  const n = tagEntities(ed.doc, ids, tag, TAG_KINDS[kind]);
+  const tc = { ...tagChanges(ed.doc, ids, tag), label: TAG_KINDS[kind] };
   if (kind === 'highrisk') { docState(ed.doc).params.Etask = tag.Et; if (tag.wp != null) docState(ed.doc).params.wp = tag.wp; }
-  return { n, res: runAndReport(ed, [kind, 'lum']) };
+  return { n: tc.changes.length, res: runAndReport(ed, [kind, 'lum'], { tag: tc }) };
 }
 export function cmdEmphasis(ed, ids, { kind, az = '' } = {}) {
   if (!(kind in EMPHASIS_KINDS)) throw new Error('Bilinmeyen vurgu noktası türü');
-  const n = tagEntities(ed.doc, ids, { k: 'emphasis', t: kind, az }, 'Vurgu noktası');
-  return { n, res: runAndReport(ed, ['emphasis']) };
+  const tag = { ...tagChanges(ed.doc, ids, { k: 'emphasis', t: kind, az }), label: 'Vurgu noktası' };
+  return { n: tag.changes.length, res: runAndReport(ed, ['emphasis'], { tag }) };
 }
 export function cmdSigns(ed, ids, { h, illum } = {}) {
   const P = docState(ed.doc).params;
+  let tag = null;
   if (ids.length) {
     const hh = +String(h ?? P.signH).replace(',', '.');
     if (!(hh > 0 && hh <= 10)) throw new Error('İşaret yüksekliği 0 < h ≤ 10 m olmalı');
-    tagEntities(ed.doc, ids, { k: 'sign', h: hh, il: illum === 'dis' ? 'dis' : 'ic' }, 'Güvenlik işareti');
+    tag = { ...tagChanges(ed.doc, ids, { k: 'sign', h: hh, il: illum === 'dis' ? 'dis' : 'ic' }), label: 'Güvenlik işareti' };
     P.signH = hh; P.signIllum = illum === 'dis' ? 'dis' : 'ic';
   }
-  return runAndReport(ed, ['signs', 'emphasis']);
+  return runAndReport(ed, ['signs', 'emphasis'], { tag });
 }
 
 /** Basit form diyaloğu: fields [{key, label, value, type?: 'select', options?: [[v, t]]}] → değerler | null */
@@ -466,7 +525,7 @@ registerAction('em_highrisk', (ed) => guard(ed, async () => {
     { key: 'Etask', label: 'Görevin gerekli bakımlı aydınlık düzeyi E_görev [lx]', value: P.Etask },
     { key: 'wp', label: 'Görev düzlemi yüksekliği [m]', value: P.wp },
     { key: 'name', label: 'Ad (isteğe bağlı)', value: '' },
-  ], `Gerekli: max(${R.oran_gorev * 100} % · E_görev; ${R.min_lx} lx), U0 ≥ ${R.uo_min}, tepki ${R.tepki_s} s. ${NOTE}`);
+  ], `Gerekli: max(${R.oran_gorev * 100} % · E_görev; ${R.min_lx} lx), ${R.uo_tanim === 'ort' ? 'U0 = Emin/Ē' : 'Emin/Emax'} ≥ ${R.uo_min} (tanım doğrulanmadı), tepki ${R.tepki_s} s. ${NOTE}`);
   if (v) cmdArea(ed, ids, 'highrisk', v);
 }), { needsSel: true });
 
@@ -476,7 +535,7 @@ registerAction('em_point', (ed) => guard(ed, async () => {
   if (!ids.length) { say(ed, 'VURGUNOKTA: noktayı gösteren blokları (yangın dolabı, alarm butonu, çıkış …) seçin', true); return; }
   const v = await formDialog('Vurgu noktası (EN 1838 4.1)', [
     { key: 'kind', label: 'Tür', value: 'yangin', type: 'select', options: Object.entries(EMPHASIS_KINDS) },
-    { key: 'az', label: 'Ekipman yüzünün baktığı yön [°] (boş: ekleme dönüşü)', value: '' },
+    { key: 'az', label: 'Ekipman yüzünün baktığı yön [°] (boş: ekleme dönüşü − 90°, işaretlerle aynı)', value: '' },
   ], `Noktaya ≤ ${activeRules(ed.doc).vurgu.mesafe_max_m} m yatay uzaklıkta acil armatür; ekipman noktasında ≥ ${activeRules(ed.doc).vurgu.ekipman_min_lx} lx. ${NOTE}`);
   if (v) cmdEmphasis(ed, ids, v);
 }));
@@ -561,7 +620,7 @@ async function typeDialog(ed) {
     const defSel = h('select', { onchange: (e) => { P.defType = e.target.value; markDirty(doc); } },
       h('option', { value: '', selected: !P.defType }, `(${SAMPLE_ID} — kurgusal örnek)`), ...types.filter((t) => !t.sample).map((t) => h('option', { value: t.id, selected: P.defType === t.id }, t.id)));
     const eqSel = h('select', { onchange: (e) => { P.equipMeasure = e.target.value; markDirty(doc); } },
-      ...[['', 'tablodan'], ['Ev', 'Ev — düşey (ekipman yüzü)'], ['Eh', 'Eh — yatay (zemin)']].map(([v, t]) => h('option', { value: v, selected: P.equipMeasure === v }, t)));
+      ...[['', 'tablodan'], ['Eh', 'Eh — yatay (zemin, 2013)'], ['Ev', 'Ev — düşey (ekipman yüzü, 2024 — doğrulanmadı)']].map(([v, t]) => h('option', { value: v, selected: P.equipMeasure === v }, t)));
     f.append(
       h('h2', {}, 'Acil armatür tipleri ve ayarlar (EN 1838)'),
       h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...['Kod', 'Armatür', 'Φ acil lm', 'BLF', 'Süre dk', 'İşletme', 'Besleme'].map((t) => h('th', {}, t))), ...rowsEls),

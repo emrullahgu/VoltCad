@@ -148,7 +148,7 @@ test('vurgu noktaları: 2 m yatay uzaklık ve ekipmanda düşey / yatay 5 lx', (
     { x: 3, y: 0, kind: 'cikis', label: 'Ç2' },
     { x: 1, y: 0, kind: 'yangin', az: 180, label: 'YD1' },
   ];
-  const R = emphasisCheck(sc, pts);
+  const R = emphasisCheck(sc, pts, { measure: 'Ev' });
   assert.equal(R[0].ok, true); near(R[0].dist, 1.5, 1e-12);
   assert.equal(R[1].ok, false);
   // Ev: armatüre bakan yüz (az = 180°), 1,2 m'de: E = I(γ)·cos(açı)/d²

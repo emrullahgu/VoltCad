@@ -29,7 +29,7 @@ Hesap çekirdeği `src/light/illum.js`'tir (3B armatür konumu ve duruşu, I(C, 
 | `ACILKURAL`, `ACİLKURAL` / `EMRULES` | Sınır tablosu işlemleri: kullanıcı JSON'u yükle, varsayılana dön, indir |
 | `ACILETIKETSIL` / `EMUNTAG` | Seçili nesnelerin acil etiketini kaldırır |
 
-Etiketleme tek geri alma adımıdır. Etiket nesnenin `_acil` alanında durur, örneğin `{k:'route', w:1.2, ad:'K1'}`. Bu alan .vcad'de nesneyle birlikte, DXF 2004'te VOLTCAD XDATA'sında (`_acil`) saklanır.
+Etiketleme komutları (KACISYOLU, ANTIPANIK, YUKSEKRISK, VURGUNOKTA, ISARETKONTROL) etiketi ve denetim işaretleyicilerini tek commit'te yazar: komut başına tek geri alma adımı vardır, bir `U` ikisini birlikte geri alır. `ACILDENETIM` yalnız işaretleyiciler değiştiğinde bir adım ekler; sonuç aynıysa geri alma yığınına dokunmaz. Etiket nesnenin `_acil` alanında durur, örneğin `{k:'route', w:1.2, ad:'K1'}`. Bu alan .vcad'de nesneyle birlikte, DXF 2004'te VOLTCAD XDATA'sında (`_acil`) saklanır.
 
 Belge ayarları .vcad belge verisinde (`registerNativeHook('emergency')`) saklanır: parametreler, tip başına acil kayıtları ve kullanıcı sınır tablosu.
 
@@ -74,8 +74,8 @@ Yansıma 0 alınır, engel ve gölge hesaba katılmaz. MF ACILTIP'te girilir; va
 |---|---|---|
 | Kaçış yolu | 4.2 | Merkez hattı adım aralıklı kesitlere bölünür (varsayılan 0,5 m, köşeler dahil). Her kesitte merkez noktası ve orta bant üzerinde 5 nokta alınır; orta bant genişliğin %50'sidir (yarı genişlik w/4). Zeminde Eh hesaplanır. Koşullar: merkez Emin ≥ 1 lx, bant Emin ≥ 0,5 lx, merkez hattında Emax/Emin ≤ 40. w > 2 m ise yol n = ⌈w/2⌉ eşit şeride bölünür ve her şerit kendi merkez hattı ve bandıyla denetlenir. |
 | Anti-panik | 4.3 | Hücre merkezli ızgara kurulur, kenara 0,5 m'den yakın noktalar atılır. Çekirdek alanda Emin ≥ 0,5 lx ve Emax/Emin ≤ 40 aranır. Alan ≤ 60 m² ise bilgi notu üretilir (risk değerlendirmesine bağlıdır). Çekirdek nokta kalmazsa sonuç "denetlenmedi" olur. |
-| Yüksek risk | 4.4 | Gerekli değer E_req = max(0,1 · E_görev, 15 lx), görev düzleminde hesaplanır. Varsayılan ölçüt Emin ≥ E_req'tir (güvenli yönde yorum); tablodaki `olcut: 'ort'` ile Ē seçilebilir. Ayrıca U0 = Emin/Ē ≥ 0,1 aranır. |
-| Vurgu noktası | 4.1 | En yakın acil armatüre yatay uzaklık ≤ 2 m olmalıdır. Ekipman noktalarında (yangın, ilk yardım, alarm) E ≥ 5 lx aranır. Ölçü türü `Ev` (ekipman yüzünde, 1,2 m'de, bakış yönü az) ya da `Eh` (zeminde) olabilir. |
+| Yüksek risk | 4.4 | Gerekli değer E_req = max(0,1 · E_görev, 15 lx), görev düzleminde hesaplanır. Varsayılan ölçüt Emin ≥ E_req'tir (güvenli yönde yorum); tablodaki `olcut: 'ort'` ile Ē seçilebilir. Ayrıca düzgünlük ≥ 0,1 aranır. Düzgünlüğün tanımı doğrulanmadı: varsayılan `uo_tanim: 'max'` ile Emin/Emax kullanılır (en büyük:en küçük ≤ 10:1 okuması, güvenli yönde); `uo_tanim: 'ort'` ile EN 12665'in genel tanımı U0 = Emin/Ē (daha gevşek) seçilebilir. Sonuçta ikisi de (U0, Umax) raporlanır. |
+| Vurgu noktası | 4.1 | En yakın acil armatüre yatay uzaklık ≤ 2 m olmalıdır. Ekipman noktalarında (yangın, ilk yardım, alarm) E ≥ 5 lx aranır. Ölçü türü `Eh` (zeminde; tablonun taşıdığı 2013 değerleriyle tutarlı varsayılan) ya da `Ev` (ekipman yüzünde, 1,2 m'de, bakış yönü az; 2024 okuması, doğrulanmadı) olabilir. az verilmezse yüz yönü işaretlerle aynı kabulle ekleme dönüşü − 90°'dir (dönüş 0'da planda −Y). |
 | Kamaşma | 4.2 / 4.3 | Dünya çerçevesinde düşeyden 60°–90° bölgesi taranır: azimut 5°, γ 1° adımla. Her yönde yerel (C, γ) açısına çevrilir, böylece eğimli armatür de doğru değerlendirilir. Bulunan Imax, montaj yüksekliği kademesinin sınırıyla karşılaştırılır. Tip × yükseklik × duruş başına bir kez hesaplanır. |
 | Güvenlik işareti | 5 | Görüş mesafesi d = Z · h (Z = 100 dıştan, 200 içten aydınlatmalı). Kaçış yolu merkez hattının her noktası (≥ 1 m aralık) şu koşulları sağlayan bir işaretten görülmelidir: uzaklık ≤ d, işaret yüzünün dikiyle açı ≤ 80° (VoltCAD kabulü), duvar katmanlarıyla (`DUVAR`, `WALL`, `A-WALL`) kesişme yok. İşaret yüzü, dönüş 0'da planda −Y yönüne bakar (yön = dönüş − 90°). |
 | Süre | 4.2 / 4.3 | Anma süresi ≥ gerekli süre (varsayılan 60 dk). Kayıt yoksa "denetlenmedi" bulgusu üretilir. |
@@ -97,7 +97,7 @@ Anti-panik ve yüksek risk ızgarası: EN 1838 hesap ızgarası tanımlamaz. Bu 
 | `EM.KAMASMA` | `EM.KAMASMA` |
 | `EM.ARMATUR` | `EM.SURE`, `EM.RA`, `EM.AKI`, `EM.ORNEK` |
 
-Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürlerin UID'leridir. Bu sayede MESAJLAR paletinden nesneye yakınlaşılabilir. Bulgu kimliği kararlıdır: yok sayma listesiyle uyumludur. `ACILDENETIM` başarısız noktaları `E-ACIL-HESAP` katmanında daire ve değer yazısıyla işaretler; yeniden çalıştırılınca eski işaretler silinir.
+Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürlerin UID'leridir. Bu sayede MESAJLAR paletinden nesneye yakınlaşılabilir. Bulgu kimliği kararlıdır: yok sayma listesiyle uyumludur. `ACILDENETIM` başarısız noktaları `E-ACIL-HESAP` katmanında daire ve değer yazısıyla işaretler; yeniden çalıştırılınca eski işaretler silinir. Yalnız VoltCAD'in yazdığı işaretleyiciler (`_acilIsaret` bayrağı; DXF'te VOLTCAD XDATA'sında) silinir; kullanıcının bu katmana çizdiği nesneler korunur.
 
 ## Sınır tablosu ve sürümler
 
@@ -114,11 +114,11 @@ Değerler EN 1838:2013'ün yaygın olarak yayımlanmış sınırlarıdır. EN 18
 
 ### Doğrulanmamış değerler
 
-- EN 1838:2024 farkları: kaçış yolunun tüm genişliği ve ekipman noktasında düşey Ev. Varsayılan ölçü `Ev`'dir (görev tanımına göre); ACILTIP ya da tablo ile `Eh` (2013) seçilebilir.
+- EN 1838:2024 farkları: kaçış yolunun tüm genişliği ve ekipman noktasında düşey Ev. Tablo 2013 değerlerini taşıdığından varsayılan ölçü `Eh`'dir (zemin); ACILTIP ya da tablo (`vurgu.ekipman_olcu`) ile `Ev` seçilebilir.
 - İşaret görüş katsayısı Z = 200 (içten aydınlatmalı).
 - Kamaşma tablosu: 500 / 900 / 1600 / 2500 / 3500 / 5000 cd ve yüksek risk sütunu bunların iki katı. Kademeler h < 2,5 / 3 / 3,5 / 4 / 4,5 / ≥ 4,5 m'dir.
 - Bakım faktörü kuralı. Tabloya göre en düşük değerler anma süresi sonunda ve ömür boyunca sağlanmalıdır, bu yüzden hesapta MF uygulanır. 0,8 proje kabulüdür. Akü sonundaki akı düşüşü BLF'ye dahil sayılır.
-- Yüksek riskte denetlenen değer (Emin mi Ē mi).
+- Yüksek riskte denetlenen değer (Emin mi Ē mi) ve düzgünlük tanımı (Emin/Emax mı Emin/Ē mi; `uo_tanim`).
 - Yansımanın 0 alınması (yaygın uygulama).
 - Türk mevzuatındaki süre ve madde numaraları.
 

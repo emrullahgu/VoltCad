@@ -7,7 +7,7 @@
   "kullanici_dogruladi": false,
   "surum_notlari": [
     { "surum": "2013", "not": "Kaçış yolu merkez hattı ve orta bant, anti-panik çekirdek alanı, yüksek riskli görev alanı, kamaşma tablosu ve işaret görüş katsayıları bu tabloda.", "durum": "yaygın yayımlanmış değerler" },
-    { "surum": "2024", "not": "Yayımlandı (CEN, Aralık 2024). Kamuya açık özetlere göre kaçış yolu gereksinimi yol genişliğini kapsayacak biçimde değiştirildi, vurgu noktaları ve özel tehlike alanları ayrıntılandırıldı, EN 50172 ile uyum ve ömür boyu ölçüm (Ek B) eklendi. Sayısal değerler ve ölçü türü (ör. ekipman noktasında düşey aydınlık düzeyi) DOĞRULANMADI.", "durum": "doğrulanmadı" }
+    { "surum": "2024", "not": "Yayımlandı (CEN, Aralık 2024). Kamuya açık özetlere göre kaçış yolu gereksinimi yol genişliğini kapsayacak biçimde değiştirildi, vurgu noktaları ve özel tehlike alanları ayrıntılandırıldı, EN 50172 ile uyum ve ömür boyu ölçüm (Ek B) eklendi. Sayısal değerler ve ölçü türü (ör. ekipman noktasında düşey aydınlık düzeyi) DOĞRULANMADI; bu tabloda varsayılan değildir.", "durum": "doğrulanmadı" }
   ],
   "genel": {
     "madde": "4.1",
@@ -48,6 +48,8 @@
     "oran_gorev": 0.1,
     "min_lx": 15,
     "uo_min": 0.1,
+    "uo_tanim": "max",
+    "uo_not": "Düzgünlük tanımı DOĞRULANMADI. 'max': Emin/Emax ≥ uo_min (en büyük:en küçük ≤ 10:1 okuması; güvenli yönde varsayılan), 'ort': U0 = Emin/Ē ≥ uo_min (EN 12665 genel tanımı; daha gevşek). Lisanslı nüshaya göre seçilmeli.",
     "tepki_s": 0.5,
     "olcut": "min",
     "olcut_not": "'min': Emin ≥ gerekli değer (güvenli yönde yorum), 'ort': Ē ≥ gerekli değer. Hangi değerin denetlendiği doğrulanmalı.",
@@ -59,9 +61,9 @@
     "noktalar": ["cikis", "merdiven", "kot", "yon", "kesisim", "son_cikis", "yangin", "ilkyardim", "alarm", "isaret"],
     "ekipman": ["yangin", "ilkyardim", "alarm"],
     "ekipman_min_lx": 5,
-    "ekipman_olcu": "Ev",
+    "ekipman_olcu": "Eh",
     "ekipman_yukseklik_m": 1.2,
-    "ekipman_not": "Ekipman (yangın söndürme, ilk yardım, alarm butonu) noktasında 5 lx. 2013 baskısında zemin seviyesinde yatay (Eh), 2024 baskısında ekipman yüzeyinde düşey (Ev) olduğu bildirilir — DOĞRULANMADI; ölçü türü 'Eh' ya da 'Ev' seçilebilir.",
+    "ekipman_not": "Ekipman (yangın söndürme, ilk yardım, alarm butonu) noktasında 5 lx. 2013 baskısında zemin seviyesinde yatay (Eh), 2024 baskısında ekipman yüzeyinde düşey (Ev) olduğu bildirilir — DOĞRULANMADI. Tablo 2013 değerlerini taşıdığı için varsayılan 'Eh'dir; 'Ev' (2024 okuması, ekipman_yukseklik_m'de) seçilebilir.",
     "kullanici_dogruladi": false
   },
   "kamasma": {
