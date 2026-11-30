@@ -1,0 +1,269 @@
+# Bildirime dayalı kural motoru ve MESAJLAR paleti (Dalga 2c-1)
+
+Proje ve çizim denetimleri tek bir **kural motorunda** toplanır. Her denetim ortak **bulgu şemasında** bir kayıt üretir. Bulgular sağ paneldeki **Mesajlar** sekmesinde listelenir. Bir bulguya tıklanınca ilgili nesneler seçilir ve görünüm onlara yakınlaşır.
+
+Kurallar veri olarak yazılır (paket = JSON ya da JS nesnesi). Mevzuat metni kopyalanmaz: kuralda yalnız madde numarası ve kendi ifademiz bulunur.
+
+Kod:
+- `src/rules.js`: motor, bulgu şeması, facet/kısıt değerlendirmesi, paket doğrulama, yok sayma deposu, CSV. Saf mantıktır, DOM kullanmaz.
+- `src/rules/index.js`: yerleşik paket listesi.
+- `src/rules/panel-rows.js`: pano cetveli satır kuralları. `panel.js rowIssues` ile kural motoru bu tek tanımı ortak kullanır.
+- `src/rules/panel.js`: "panel" paketi (satır kuralları + pano düzeyi kurallar).
+- `src/rules/net.js`: "net" paketi (bağlantı grafiği / NETDENETIM bulguları).
+- `src/rules/drawing.js`: "drawing" paketi. Yalnız veri içerir; kullanıcı JSON paketleri için örnektir.
+- `src/ext/rules.js`: komutlar, canlı denetim, kalıcılık (.vcad, proje, DXF XDATA).
+- `src/ext/messages.js`: MESAJLAR paleti.
+
+Testler: `tests/rules.test.js`, `tests/rules-ext.test.js`.
+
+## Komutlar
+
+| Komut (AutoCAD tarzı / Türkçe) | İşlev |
+|---|---|
+| `KURALDENETIM`, `KURALDENETİM`, `RULECHECK`, `CHECKRULES` | Etkin paketlerin hepsini çalıştırır, Mesajlar sekmesini açar ve komut satırına özet yazar. |
+| `MESAJLAR`, `MESSAGES`, `MESAJ` | Mesajlar sekmesini açar. Denetim hiç çalışmadıysa önce çalıştırır. |
+| `KURALCANLI`, `RULESLIVE` | Canlı denetimi açar ya da kapatır (sistem değişkeni `RULELIVE`). |
+| `KURALLAR`, `RULES`, `RULEPACKS`, `KURALPAKET` | Paket ve kural listesini açar. Burada paket ya da kural etkinleştirilir, kullanıcı JSON paketi yüklenir ya da kaldırılır, paket JSON olarak indirilir. |
+| `KURALYUKLE`, `KURALYÜKLE`, `RULELOAD` | Kullanıcı JSON kural paketi yükler. |
+| `MESAJCSV`, `MESSAGESCSV` | Bulguları CSV olarak kaydeder (`;` ayraçlı, UTF-8 BOM; Excel'in Türkçe ayarıyla açılır). |
+| `YOKSAYSIFIRLA`, `RULEIGNORERESET` | Yok sayma listesini temizler. |
+
+"Araçlar ▾" menüsüne üç öğe eklenir: Kural denetimi, Mesajlar paleti, Kural paketleri.
+
+Sistem değişkeni:
+- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır. Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
+- `SETVAR` ve LISP `(getvar "RULELIVE")` / `(setvar "RULELIVE" 0)` ile de okunur ve yazılır.
+
+## Mesajlar paleti
+
+- **Üst satır:** Denetle düğmesi, Canlı kutusu, CSV (yalnız görünen bulgular), Paketler. Altında özet yer alır: şiddete göre açık bulgu sayısı, yok sayılan, düzelen ve son denetim saati.
+- **Şiddet süzgeci:** Hata ●, Boyut yetersiz ◆, Uyarı ▲, Bilgi ℹ, Denetlenmedi ?. Her birinin yanında sayısı yazar. Seçim tarayıcıda saklanır.
+- **Paket ve durum süzgeci:** Açık, Yok sayıldı, Düzeldi ya da Tümü.
+- **Arama:** kod, ileti, pano, devre, madde ve öneri alanlarında aranır. Büyük/küçük harf ayrımı yapılmaz.
+- **Satıra tıklama:** bulgunun nesneleri seçilir ve görünüm yakınlaşır.
+  - Nesne kimliği geçersiz olduysa nesne UID ile bulunur.
+  - Pano/devre bulgularında nesneler bağlantı grafiğinden çözülür: devrenin yük sembolleri ve güzergâhları ya da pano sembolü.
+  - Nesneler başka paftadaysa pafta adı bildirilir. Çizimde karşılığı yoksa pano/devre adı bildirilir.
+  - Seçili satırda düzeltme önerisi gösterilir. Satırın ipucunda kod, madde, öneri ve bulgu kimliği yer alır.
+- **Yok say / Geri al:** yok sayma kalıcıdır (bkz. Kalıcılık).
+- **Sekme etiketi:** açık hata + boyut yetersiz + uyarı sayısını gösterir, ör. `Mesajlar (7)`.
+- **Sınır:** ilk 400 satır çizilir. Kalanlar için süzgeç ya da CSV kullanılır.
+
+## Bulgu şeması
+
+SIMARIS/EPLAN araştırması §4.3'teki tek şema esas alınır ve aşağıdaki alanlarla genişletilir:
+
+```text
+{
+  id:       'PNL.IZ@0abc123',     // kod + başvuruların kararlı özeti (FNV-1a 32 bit, base36)
+  code:     'PNL.IZ',
+  severity: 'error' | 'dimfail' | 'warning' | 'info' | 'unchecked',
+  message:  'In 25 A > Iz′ 18,5 A …',   text: (message ile aynı; §4.3 adı)
+  pack:     'panel',  source: 'dim' | 'net' | 'schem' | 'tcc' | 'cabinet' | 'user',  rule: 'PNL.IZ',
+  clause:   'IEC 60364-4-43 433.1 (In ≤ Iz)',
+  fix:      'Kesiti büyütün …',  fixCmd: null,
+  state:    'open' | 'ignored' | 'fixed',   // §4.3 'new' = 'open'
+  mode:     null,                           // işletme modu (2c-4 sonrası)
+  refs:     { uids: [UID…], panel: 'TP-1', circuit: '3', ents: [{sheet, id, uid}] },
+  uid:      [UID…],                         // refs.uids ile aynı (§4.3 adı)
+  data:     { … }                           // kurala özel ek veri (ör. {kind: 'Iz'})
+}
+```
+
+**Şiddetler.** Sıra: error > dimfail > warning > info > unchecked.
+- `dimfail`: boyutlandırma yetersizliği için ayrılmıştır (2c-8 boyutlandırma motoru kullanacak).
+- `unchecked`: denetlenemeyen durum, ör. Iz′ tablosu olmayan kablo.
+- Eski adlar kabul edilir: `warn` → `warning`, `hata` → `error`, `new` → `open`.
+
+**Kimlik.** Bulgu kimliği şunlardan türetilir:
+- kod,
+- sıralı UID listesi,
+- pano ve devre,
+- UID yoksa nesne kimlikleri,
+- kuralın verdiği ek anahtar.
+
+Devre satırlarının UID'si yoktur. Aynı panoda devre numarası yinelenen ya da boş olan satırlarda ikinci ve sonraki satırlar sıra anahtarı alır (`#2`, `#3`…). Böylece her satırın bulgusu ayrı listelenir; ilk satırın kimliği değişmez.
+
+Aynı sorun yeniden denetlendiğinde aynı kimliği alır. Yok sayma listesi bu kimlikle tutulur.
+
+**Durumlar.**
+- `open`: açık bulgu.
+- `ignored`: kimliği yok sayma listesinde olan bulgu.
+- `fixed`: önceki denetimde açık olup artık üretilmeyen bulgu. Yalnız bir tur listede kalır.
+- Kapatılan kuralın, kapatılan paketin ve hata veren kuralın eski bulguları `fixed` sayılmaz.
+
+## Kural paketleri ve facet modeli
+
+Paket yapısı:
+
+```text
+{id, name, version?, desc?, source?, enabled?, rules: [Kural]}
+```
+
+Kural yapısı:
+
+```text
+{code, scope, severity, title?, clause?, fix?, fixCmd?, enabled?,
+ applicability?: [Facet], requirements?: [Facet], message?: 'şablon' ,
+ check?: (hedef, ctx) => null | {message, …} | [{…}]}      // yalnız JS paketlerinde
+```
+
+Kapsam (`scope`) değerleri ve hedefleri:
+- `entity`: model ve pafta nesneleri.
+  - Alanlar: `type`, `layer`, `block`, `uid`, `sheet`, `color`, `linetype`, ayrıca nesnenin kendi alanları (nokta yolu ile, ör. `insertionPoint.x`).
+  - Öznitelikler `attr` facet'i ile okunur.
+- `load`: bağlantı grafiğinin yük sembolü düğümleri: `label`, `cat`, `n`, `W`, `gucMissing`, `pano`, `devre`, `inferred`.
+- `panel`: pano projesi + `computeProject` sonucu. Alanlar: `name`, `main`, `It`, `Imax`, `warnMain`, `feedAmp.okIz`, `Ik3`, `Ze` … (pano alanları ve sonuç alanları birlikte).
+- `circuit`: pano cetveli satırları (hesaplanmış). Alanlar: `no`, `kind`, `I`, `InUsed`, `IzC`, `okIz`, `pct`, `cum`, `loop.ok` … Tali pano çıkışları da `→TP-2` numarasıyla bu kapsamdadır.
+- `project`: tek hedef (pano projesi). Çoğunlukla `check` ile kullanılır.
+
+Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından **fikir olarak** alınmıştır; kod alınmamıştır. IDS şeması da kopyalanmamıştır.
+
+**Uygulanabilirlik ve gereksinim.** `applicability` facet'lerinin hepsi tutan hedeflere `requirements` uygulanır. Sağlanmayan gereksinim varsa bulgu üretilir. İleti şablonu yoksa ileti, sağlanmayan facet'lerin Türkçe açıklamasından kurulur.
+
+**Facet türleri.**
+- `entity`: tür.
+- `prop`: alan (`name`, nokta yolu).
+- `attr`: blok özniteliği (`name` = etiket).
+- `layer`: katman.
+- `block`: blok adı.
+
+**Kardinalite** (`attr` / `prop`):
+- `required` (varsayılan): değer bulunmalı ve kısıtı sağlamalı.
+- `optional`: değer varsa kısıtı sağlamalı.
+- `prohibited`:
+  - kısıt verilmemişse değer hiç bulunmamalı,
+  - kısıt verilmişse kısıtı sağlayan bir değer bulunmamalı. Ör. `warnMain` = true olmamalı.
+- Uygulanabilirlikte eksik değer hiçbir zaman eşleşmez.
+
+**Kısıt** (birden çok alan verilirse hepsi sağlanmalı):
+- Düz değer: eşitlik. Sayılar sayısal karşılaştırılır (`'1,5'` = 1.5). Mantıksal ve dizgi değerler birebir karşılaştırılır.
+- `{enumeration: [...]}`: değer listedekilerden biri olmalı.
+- `{pattern: 'E-.*'}`: düzenli ifade **baştan sona** eşleşmelidir (XSD kalıbı gibi; en çok 200 karakter). Felaket geri izleme riski taşıyan kalıplar reddedilir: yinelenen bir grubun içinde yine sınırsız niceleyici ya da seçenek bulunması (ör. `(a+)+`, `(a|aa)*`, `(.*x){2,}`) ve geri başvurular (`\1`, `\k<ad>`). Paket doğrulaması bunları hata olarak bildirir; doğrulanmadan kaydedilmiş bir pakette de bu kalıp "sağlanmadı" sayılır ve derlenmez. Böylece .vcad ile gelen bir kullanıcı paketi arayüzü donduramaz.
+- `{min, max, minExclusive, maxExclusive}`: sayısal sınırlar. Sayı olmayan değer başarısız olur.
+- `{minLength, maxLength}`: uzunluk sınırları.
+- `{not: kısıt}`: VoltCAD eki; IDS'te yoktur.
+
+**İleti şablonu.**
+- `{ad}`: hedef alanı.
+- `{ad:1}`: 1 ondalıkla Türkçe sayı.
+- `{attr:GUC}`: öznitelik.
+- `{label}`: hedefin adı.
+- Değer yoksa `—` yazılır.
+
+**JSON paketleri** (kullanıcı).
+- İşlev içeremez: `check` ve işlev `message` reddedilir.
+- Kimlik bir yerleşik paketle çakışamaz.
+- Doğrulama denetler: kod biçimi ve tekrarı, kapsam, şiddet, facet türü, kardinalite, kalıbın derlenmesi ve sayısal sınırlar.
+- Örnek: `src/rules/drawing.js`, ya da KURALLAR → "JSON" ile indirilen paket.
+
+```json
+{
+  "id": "ofis", "name": "Ofis standardı", "version": "1",
+  "rules": [{
+    "code": "OFS.PRIZ", "scope": "entity", "severity": "warning",
+    "applicability": [{"facet": "entity", "value": "INSERT"}, {"facet": "block", "value": {"pattern": "VC_PRIZ.*"}}],
+    "requirements": [{"facet": "layer", "value": "E-PRIZ"}, {"facet": "attr", "name": "GUC", "value": {"min": 0}}],
+    "message": "{block}: katman {layer}, GUC {attr:GUC}",
+    "fix": "E-PRIZ katmanına taşıyın, GUC yazın"
+  }]
+}
+```
+
+**Yalıtım.** Bir kural hata verirse yalnız o kural atlanır ve palette "N kural çalıştırılamadı" olarak listelenir. Diğer kurallar çalışmaya devam eder.
+
+## Yerleşik paketler
+
+### `panel`: pano cetveli (source `dim`)
+
+Satır kuralları `src/rules/panel-rows.js` içindedir.
+
+`panel.js rowIssues` artık bu listeyi kullanan bir bağdaştırıcıdır. Çıktısı öncekiyle birebir aynıdır: aynı `{kind, text, warn?}` dizisi, aynı sıra. Bu durum `tests/rules.test.js` içinde eski işlevin kopyasıyla karşılaştırılarak doğrulanır (rastgele 240 satır + fikstür projesi). Pano cetveli, rapor (`elreport.js`) ve tesisat denetimi (`autocircuit.js`) değişmeden aynı denetimleri kullanır.
+
+| Kod | Şiddet | Koşul | Madde |
+|---|---|---|---|
+| `PNL.IN` | error | In < Ib | IEC 60364-4-43 433.1 |
+| `PNL.IZ` | error | In > Iz′ (düzeltilmiş) | IEC 60364-4-43 433.1 |
+| `PNL.IZEL` | unchecked | Iz′ tablodan bulunamıyor (Al, 60 °C kauçuk, tablo dışı) | IEC 60364-5-52 523 |
+| `PNL.VD` | error | %e > devre türü sınırı | IEC 60364-5-52 525; İç Tesisler Yönetmeliği sınırları |
+| `PNL.VDSUM` | error | kaynaktan Σ%e > sınır | IEC 60364-5-52 525 |
+| `PNL.LOOP` | error | Zs·Ia > U0 (MCB ile otomatik kesme yok, KAK da yok) | IEC 60364-4-41 411.4.4 |
+| `PNL.LOOPRCD` | warning | MCB ile sağlanmıyor, KAK ile sağlanıyor (yalnız TN-S) | IEC 60364-4-41 411.4.5 |
+| `PNL.RCD` / `PNL.RCD30` | error | priz devresinde KAK yok / IΔn > 30 mA | IEC 60364-4-41 411.3.3 |
+| `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In) |
+| `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |
+| `PNL.KG` | warning | gömülü döşemede kg girilmedi | IEC 60364-5-52 Tablo B.52.18 / B.52.19 |
+| `PNL.MAIN` | error | ana şalter In < talep akımı (bildirime dayalı: `warnMain` prohibited) | IEC 60364-4-43 433.1 |
+| `PNL.FEEDIZ` | error | besleme kablosu Iz′ < ana şalter In (bildirime dayalı) | IEC 60364-4-43 433.1 |
+| `PNL.ICN` | error | Ik3 > Icn | IEC 60364-4-43 434.5.1 |
+| `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |
+| `PNL.CALC` | error | pano hesabı yapılamadı (ör. besleme döngüsü) | — |
+
+Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
+- **Ib ≤ In ≤ Iz′:** Iz′ = Iz · kθ · kg (· kρ gömülüde). MCB ve kompakt şalterde I2 ≤ 1,45·In olduğundan I2 ≤ 1,45·Iz koşulu da sağlanmış olur.
+- **Otomatik kesme (TN):**
+  - Zs = Ze + 1,2·L/(k·S) + 1,2·L/(k·S_PE).
+  - Ia = 5/10/20·In (B/C/D eğrisi).
+  - Koşul: Zs·Ia ≤ U0.
+- **Seçicilik:** alt cihazın ani açma üst sınırı, üst cihazın ani açma alt sınırından küçük olmalıdır. Kesin karar için üretici seçicilik tablosu gerekir; bulgu bu nedenle `info` düzeyindedir.
+
+**Besleme döngüsü.** Döngü varsa `computeProject` hata verir. Bu durumda motor döngüdeki panoları ve doğrudan alt panolarını dışarıda bırakıp kalan panoları yine denetler. `PNL.CALC` bulgusu hangi panoların atlandığını söyler.
+
+### `net`: bağlantı grafiği (source `net`)
+
+`buildNetGraph` bulguları (`G.issues`) ortak şemaya taşınır:
+- Kod: `NET.<TÜR>`, ör. `NET.DRIVERCONFLICT`, `NET.UNSUPPLIED`, `NET.LOOP`, `NET.ORPHAN`, `NET.NOTINPANEL`.
+- Şiddet ve ileti netgraph'takiyle aynıdır.
+- Başvurular: düğümlerin UID'leri ve çizim nesneleri. Tek pano ya da tek devre varsa `panel` / `circuit` alanları doldurulur.
+- Her türe bir düzeltme önerisi eklenir.
+
+NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. Bu diyaloğun bulgu şemasına tamamen geçirilmesi 2c-14'ün işidir.
+
+### `drawing`: çizim nesneleri (source `schem`, yalnız veri)
+
+| Kod | Şiddet | Kural |
+|---|---|---|
+| `DRW.GUC` | info | Yük sembolünde GUC özniteliği boş. Bağlı güç hesabında 0 W sayılır. |
+| `DRW.GUCNUM` | warning | GUC dolu ama yalın sayı değil (ör. "2 kW", "100W"). Hesap (electrical.js, netgraph.js) yalnız baştaki sayıyı W olarak alır: "2 kW" → 2 W, "100W" → 100 W; sayıyla başlamıyorsa 0 W. |
+| `DRW.LAYER` | info | PANO öznitelikli sembol `E-…` katmanında değil. |
+
+## Kalıcılık
+
+- **.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`. Boşsa yazılmaz.
+- **Pano projesi:** nesneye bağlı olmayan (UID'siz) yok saymalar pano projesinin eklenti verisine de yazılır (`project.ext.rules.ignored`). Böylece tarayıcıda saklanan proje ve proje dosyası bu yok saymaları taşır. Değerlendirmede iki depo birleştirilir.
+- **DXF:** nesneye bağlı yok saymalar, nesnenin VOLTCAD XDATA'sına `_ruleIgn` alanı olarak yazılır (`registerXdataField`).
+  - Değer: `;` ile ayrılmış bulgu kimlikleri, en çok 250 karakter.
+  - Yükleme sırasında bu kimlikler nesnenin UID'siyle depoya geri eklenir. UID tembel okunur: alan değeri nesneyle birlikte bekletilir ve durum ilk okunduğunda (yükleme olayı ya da denetim) nesnenin o anki UID'siyle eklenir. Böylece `_uid` alanı (`src/ext/vcad2.js`) `_ruleIgn`'den sonra geri yüklense de kalıcı UID kaydedilir ve yok sayma ikinci DXF gidiş-dönüşünde de korunur.
+  - `DXFUID 0` iken `_ruleIgn` yazılmaz: UID yazılmadığı için yeniden açılışta nesne yeni UID alır ve kayıtlı kimlik hiçbir bulguyla eşleşemez.
+  - Paket ve kural seçimleri ile kullanıcı paketleri DXF'e yazılmaz; yalnız .vcad'de saklanır. Pano projesi de zaten DXF'te taşınmaz.
+- Paletin şiddet süzgeci ve `RULELIVE` tarayıcıda (`localStorage`) saklanır.
+
+## Uzantı (geliştirici)
+
+```js
+import { registerPack, evaluate, createContext } from '../rules.js';
+registerPack({ id: 'benim', name: 'Benim kurallarım', rules: [
+  { code: 'BNM.1', scope: 'circuit', severity: 'warning', clause: '…',
+    check: (t) => (t.row.L > 100 ? { message: `${t.row.no}: hat ${t.row.L} m` } : null) },
+] });
+const res = evaluate({ doc, project }, { disabledPacks: new Set(['drawing']) });
+```
+
+- `ctx` (bağlam) tembel önbellek tutar:
+  - `ctx.panels()`: `computeProject` sonucu.
+  - `ctx.net()`: bağlantı grafiği.
+  - `ctx.entities()`: model ve pafta nesneleri.
+  - `ctx.circuitRefs(pano, devre)`, `ctx.panelRefs(pano)`: devre ve pano nesneleri.
+- Hazır bir grafik ya da hesap sonucu `createContext({net, panels})` ile verilebilir; o zaman yeniden hesaplanmaz.
+- `check` birden çok bulgu döndürebilir. Her bulgu kendi `code`, `severity`, `refs` ve `key` değerini taşıyabilir.
+
+## Kabuller ve sınırlar
+
+- Canlı denetim her seferinde bütün projeyi yeniden hesaplar: pano hesabı + bağlantı grafiği + nesne taraması. Artımlı değerlendirme yoktur; değişiklikler gecikmeli olarak toplanır (600 ms). Çok büyük çizimlerde `RULELIVE 0` önerilir.
+- Pano projesindeki değişiklikler çizim commit'i üretmez. Pano düzenleyicisinden sonra Denetle düğmesi ya da KURALDENETIM kullanılmalıdır.
+- `entity` kapsamı blok tanımlarının içine inmez. Kurallar yalnız model ve pafta nesnelerine uygulanır.
+- Madde numaraları IEC 60364 serisinin yaygın baskılarına göre yazılmıştır. Özellikle IEC 60364-5-53 seçicilik bölümünün numarası baskıya göre değiştiği için madde numarası verilmemiştir. Ulusal ek ve yönetmelik değerleri proje şartnamesine göre doğrulanmalıdır.
+- Gerilim düşümü sınırları İç Tesisler Yönetmeliği değerlerinden gelir (`panel.js` `VD_DEFAULTS` ve `SUPPLY`) ve pano alanlarından değiştirilebilir.
+- Bulgu kimliği UID'ye dayanır. UID'siz nesnelerde (çok eski DXF, UID yazımı kapalı) kimlik nesne sırasına bağlıdır, bu yüzden yeniden açılışta yok sayma tutmayabilir.
+- `fixCmd` alanı şemada vardır ama yerleşik kurallarda henüz kullanılmıyor. Tek tıkla düzeltme sonraki işlerde gelecek.
+- Dağıtılan paketlerde üretici verisi, eğri ya da tablo yoktur. Örnek paket (`drawing`) jeneriktir.

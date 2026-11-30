@@ -5,6 +5,7 @@ import { selectivity, MAG } from './selectivity.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
+import { rowRuleHits } from './rules/panel-rows.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
 export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
@@ -431,26 +432,11 @@ const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '?' : (+v).toLocaleString
  * @returns {{kind:string, text:string, warn?:boolean}[]} warn: true olanlar uyarıdır (uygunsuzluk sayılmaz)
  */
 export function rowIssues(pn, row) {
-  const issues = [];
+  // denetimler kural paketine taşındı (src/rules/panel-rows.js); bu işlev bağdaştırıcıdır — çıktı aynıdır
+  return rowRuleHits(rowRuleContext(pn, row)).map(({ rule, text }) => (rule.warn ? { kind: rule.kind, warn: true, text } : { kind: rule.kind, text }));
+}
+/** Kural motoru için satır bağlamı (src/rules/panel.js) */
+export function rowRuleContext(pn, row) {
   const L = row.lim != null || row.limT !== undefined ? { lim: row.lim, limT: row.limT } : rowLimits(pn, row);
-  const lim = L.lim ?? +pn.limit, limT = L.limT ?? (+pn.limitTotal > 0 ? +pn.limitTotal : null);
-  const EPS = 1e-9;
-  if (row.warnIn) issues.push({ kind: 'In', text: `In ${row.InUsed} A < Ib ${nf(row.I, 1)} A (In ≥ Ib sağlanmıyor)` });
-  if (row.okIz === false) issues.push({ kind: 'Iz', text: `In ${row.InUsed} A > Iz′ ${nf(row.IzC, 1)} A (In ≤ Iz′ sağlanmıyor${row.Sin ? `; en az ${nf(row.Sin, 1)} mm²` : ''})` });
-  if (row.needIz) issues.push({ kind: 'IzEl', text: `Iz′ elle girilmeli${row.needIzWhy ? ` (${row.needIzWhy})` : ''}` });
-  if (lim > 0 && row.pct > lim + EPS) issues.push({ kind: 'e', text: `%e ${nf(row.pct, 2)} > sınır %${nf(lim, 1)}${row.kind && KINDS[row.kind] ? ` (${KINDS[row.kind].toLocaleLowerCase('tr')})` : ''} (en az ${nf(row.Se, 1)} mm²)` });
-  if (limT > 0 && row.cum != null && row.cum > limT + EPS) issues.push({ kind: 'cum', text: `kaynaktan Σ%e ${nf(row.cum, 2)} > sınır %${nf(limT, 1)}` });
-  if (row.loop && row.loop.ok === false && !row.loop.viaRcd) issues.push({ kind: 'loop', text: `Zs·Ia = ${nf(row.loop.Zs, 3)} Ω × ${nf(row.loop.Ia, 0)} A = ${nf(row.loop.Zs * row.loop.Ia, 0)} V > U0 = ${pn.U1 || 230} V (otomatik kesme sağlanmıyor; en büyük boy ${nf(row.loop.Lmax, 0)} m)` });
-  if (row.loop?.viaRcd) issues.push({ kind: 'loopRcd', warn: true, text: `MCB ile otomatik kesme sağlanmıyor (Zs·Ia = ${nf(row.loop.Zs * row.loop.Ia, 0)} V > U0); ${rcdLabel(row)} KAK ile sağlanır — yalnız TN-S (PE ayrı) bölümde geçerlidir (IEC 60364-4-41 411.4.5)` });
-  if (!row.virtual && kindOf(row) === 'priz') {
-    const r = rcdOf(row);
-    if (!r) issues.push({ kind: 'rcd', text: 'Priz devresinde ≤ 30 mA KAK yok (IEC 60364-4-41 411.3.3 ek koruma)' });
-    else if (r.IdN > 30) issues.push({ kind: 'rcd', text: `Priz devresinde KAK ${r.IdN} mA > 30 mA (411.3.3 ek koruma için ≤ 30 mA)` });
-  }
-  if (row.motor) {
-    if (!row.motor.ok) issues.push({ kind: 'motor', text: `Kalkışta açma riski: Ist ≈ ${nf(row.motor.kst, 1)} × ${nf(row.I, 1)} = ${nf(row.motor.Ist, 0)} A; ${row.curve || 'B'}${row.InUsed} ani açmama sınırı ${nf(row.motor.noTrip, 0)} A < 1,2·Ist — D eğrisi, daha büyük In veya motor koruma şalteri seçin` });
-    if (row.etaAssumed) issues.push({ kind: 'eta', warn: true, text: `Motor verimi girilmedi: η = ${nf(row.eta, 2)} kabul edildi (Pel = P/η)` });
-  }
-  if (row.kgMissing) issues.push({ kind: 'kg', warn: true, text: 'Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 alındı' });
-  return issues;
+  return { pn, row, lim: L.lim ?? +pn.limit, limT: L.limT ?? (+pn.limitTotal > 0 ? +pn.limitTotal : null), EPS: 1e-9, nf, KINDS, kindOf, rcdOf, rcdLabel };
 }
