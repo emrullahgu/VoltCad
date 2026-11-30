@@ -44,6 +44,11 @@ function setup() {
   return { doc, other, ed, H, msgs, saved, dialogs, requests: () => requests, zoom: () => zoom };
 }
 const flush = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+/** Koşul sağlanana kadar bekler (en çok 10 s); sabit gecikmeli beklemenin yerine */
+async function waitFor(cond, timeout = 10000) {
+  const t0 = Date.now();
+  while (!cond()) { if (Date.now() - t0 > timeout) return; await flush(5); }
+}
 const I = (d) => [...d.order];
 
 test('komut, sekme, menü ve sistem değişkeni kayıtları', () => {
@@ -136,7 +141,8 @@ test('rapor: CSV ve PDF dışa aktarımı', async () => {
   assert.match(saved.at(-1)[1], /Eklendi/);
   ed.run('-KARSILASTIR');
   ed.tool.onValue('PDF');
-  await flush(80);
+  // PDF üretimi eşzamansız: sabit süre yerine kaydın kendisi beklenir (yüklü makinede de kararlı)
+  await waitFor(() => saved.at(-1)?.[0] === 'yeni_karsilastirma.pdf');
   assert.equal(saved.at(-1)[0], 'yeni_karsilastirma.pdf');
   assert.equal(saved.at(-1)[2], 'application/pdf');
 });
@@ -184,4 +190,30 @@ test('palet: sonuç yokken ve varken çizilir', async () => {
   await _startWith({ kind: 'file', name: 'eski.vcad' }, other, null);
   _renderPalette(el);
   assert.ok(el.kids.length >= 5);
+});
+
+test('karşı DWG/DXF belgesi genel yükleme kancalarını çalıştırmaz; UID ve içerik yine geri kurulur', async () => {
+  const { H, msgs } = setup();
+  const calls = [];
+  const spy = (db, d) => calls.push(d);
+  registry.loadHooks.push(spy);
+  const hooksBefore = registry.loadHooks;
+  try {
+    H.app.parseCad = async () => ({ db: {
+      header: { INSUNITS: 4 }, layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [line(1, 1), line(2, 2)],
+      uids: { doc: 'KARSIBELGEUID01', layers: [{ name: '0', uid: 'KATMANUID0' }], blocks: [] },
+    } });
+    const d = await _otherFromFile({ name: 'karsi.dxf', data: new ArrayBuffer(4) });
+    assert.equal(d.doc.items.size, 2);
+    assert.equal(calls.length, 0, 'genel registerLoadHook kancası karşı belgede çalışmamalı');
+    assert.equal(registry.loadHooks, hooksBefore, 'kanca listesi geri konur');
+    assert.equal(d.doc.uid, 'KARSIBELGEUID01', 'UID geri kurulumu (uiddxf) yine yapılır');
+    assert.equal(d.doc.layers.get('0').uid, 'KATMANUID0');
+    assert.ok([...d.doc.items.values()].every((it) => it.e.uid), 'eksik nesne UID\'leri atanır');
+    await flush(5);
+    assert.ok(!msgs.some((m) => /DXF (kayıpsızlığı|uyumluluğu)|bölge/.test(m)), msgs.join(' | '));
+    // gerçek açılış etkilenmez: aynı kanca normal yüklemede çalışır
+    new CadDocument().load({ header: {}, layers: [], blocks: [], entities: [] }, 'gercek.dxf');
+    assert.equal(calls.length, 1);
+  } finally { registry.loadHooks.splice(registry.loadHooks.indexOf(spy), 1); }
 });

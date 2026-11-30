@@ -20,7 +20,8 @@
 // filtresi fikri esas alındı; kod alınmadı.
 //
 // Sınıflandırma (eşleşen çift): kimlik ve dosya düzeni alanları (handle, uid, xdata, sahiplik…) yok sayılır; eksik alan
-// varsayılan değerine (0, false, '', []) eşit sayılır; sayılar |a − b| ≤ tol ile karşılaştırılır.
+// varsayılan değerine (0, false, '', []) eşit sayılır — renk ve çizgi kalınlığında 0 anlamlıdır (BYBLOCK / 0,00 mm), eksiğe
+// eşit sayılmaz; sayılar |a − b| ≤ tol ile karşılaştırılır.
 //   - fark yok                       → aynı (rapora girmez)
 //   - geometri aynı, özellik farklı  → props ("Özellik")
 //   - geometri yalnız ötelenmiş      → moved ("Taşındı"; özellik farkı da varsa alanlarda listelenir)
@@ -117,6 +118,18 @@ const DEFAULTS = {
   annotationScale: (v) => v === 1,
 };
 const SUB_ENTITY_KEYS = new Set(['attribs']);
+// 0'ın anlamlı olduğu alanlar: renk 0 = BYBLOCK (eksik / 256 = BYLAYER), kalınlık 0 = 0,00 mm (eksik / −1 / 29 = BYLAYER).
+// Bu alanlarda yalnız eksik ya da DEFAULTS'taki değer varsayılandır; genel "0 ≡ eksik" kuralı uygulanmaz.
+const ZERO_KEYS = new Set(['colorIndex', 'lineweight']);
+const keyDefault = (k, v, owner) => (ZERO_KEYS.has(k) ? v == null || DEFAULTS[k](v, owner || {}) : isDefault(v));
+/** k alanının iki değeri (toleranslı); ZERO_KEYS'te 0 ile eksik farklıdır */
+function keyEq(k, x, y, tol, depth, ox, oy) {
+  if (ZERO_KEYS.has(k)) {
+    const dx = keyDefault(k, x, ox), dy = keyDefault(k, y, oy);
+    if (dx || dy) return dx && dy;
+  }
+  return eqTol(x, y, tol, null, depth);
+}
 
 /** Blok tanımının içerik özeti (anonim blok adı yerine; varsayılanlar normalleştirilmiş) — belge başına önbellek */
 const blockHashCache = new WeakMap();
@@ -186,7 +199,7 @@ export function eqTol(a, b, tol, skip = null, depth = 0) {
   const ks = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const k of ks) {
     if (skipKey(k) || (skip && skip.has(k))) continue;
-    if (!eqTol(a[k], b[k], tol, null, depth + 1)) return false;
+    if (!keyEq(k, a[k], b[k], tol, depth + 1, a, b)) return false;
   }
   return true;
 }
@@ -196,7 +209,7 @@ export function diffKeys(a, b, tol, skip = null) {
   const out = [];
   for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
     if (skipKey(k) || TOP_SKIP.has(k) || (skip && skip.has(k))) continue;
-    if (!eqTol(a?.[k], b?.[k], tol, null, 1)) out.push(k);
+    if (!keyEq(k, a?.[k], b?.[k], tol, 1, a, b)) out.push(k);
   }
   return out.sort();
 }
@@ -215,7 +228,7 @@ function canonQ(v, q, skip, depth) {
   }
   if (ArrayBuffer.isView(v)) v = Array.from(v);
   if (Array.isArray(v)) return '[' + v.map((x) => canonQ(x, q, null, depth + 1)).join(',') + ']';
-  const ks = Object.keys(v).filter((k) => !skipKey(k) && !(skip && skip.has(k)) && !isDefault(v[k]) && typeof v[k] !== 'function').sort();
+  const ks = Object.keys(v).filter((k) => !skipKey(k) && !(skip && skip.has(k)) && !keyDefault(k, v[k], v) && typeof v[k] !== 'function').sort();
   return '{' + ks.map((k) => k + ':' + canonQ(v[k], q, null, depth + 1)).join(',') + '}';
 }
 
@@ -819,28 +832,53 @@ function layerProps(L) {
   return p;
 }
 const BLOCK_REF_TYPES = new Set(['INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
-const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockName, e.type === 'DIMENSION' ? e.block : null].filter((x) => typeof x === 'string' && x) : []);
+/** Geçerli belgede ve bu toplu işlemde kullanılmayan anonim blok adı (*U7, *D3…; aynı harf önekiyle) */
+function freshAnonName(n, docA, need) {
+  const L = (/^\*([A-Za-z])/.exec(n)?.[1] || 'U').toUpperCase();
+  const used = (x) => docA.blocks.has(x) || need.blocks.has(x);
+  let i = 1;
+  while (used(`*${L}${i}`)) i++;
+  return `*${L}${i}`;
+}
 
-/** Karşı belgedeki nesnenin geçerli belgede eksik olan katman ve blok gereksinimleri (iç içe bloklar dahil) */
+/**
+ * Karşı belgedeki nesnenin geçerli belgede eksik olan katman ve blok gereksinimleri (iç içe bloklar dahil); nesne ve kopyalanan
+ * tanımlar yerinde yeniden adlandırılır. Anonim blok adları (*U dinamik blok durumu, *D ölçü, *T tablo…) dosyaya yereldir: iki
+ * sürüm aynı *D1 adını farklı içerik için kullanabilir. Bu yüzden anonim blok A'da aynı adla varsa yalnız içerik özeti
+ * (blockContentHash) aynıysa A'nınki kullanılır; değilse B'nin tanımı yeni bir anonim adla kopyalanır ve başvuru yeniden yazılır.
+ * Adlı bloklarda A'nın tanımı kullanılır (tanım farkı compareBlocks ile ayrıca raporlanır; ad kullanıcıya aittir).
+ * need: {layers: Map, blocks: Map(ad → B tanımı kopyası), rename: Map(B adı → A'daki ad)} — seçilen tüm öğelerde ortaktır.
+ */
 function requirements(e, docA, docB, need) {
-  const stack = [e];
-  const seen = new Set();
-  while (stack.length) {
-    const x = stack.pop();
-    if (!isObj(x)) continue;
+  const resolve = (n) => {
+    if (need.rename.has(n)) return need.rename.get(n);
+    const bB = docB?.blocks?.get(n);
+    if (!bB) { need.rename.set(n, n); return n; }
+    let target = n;
+    if (docA.blocks.has(n)) {
+      if (!isAnon(n) || blockContentHash(docA, n) === blockContentHash(docB, n)) { need.rename.set(n, n); return n; }
+      target = freshAnonName(n, docA, need);
+    }
+    need.rename.set(n, target); // önce kaydedilir: kendine / döngüsel başvuran blokta sonsuz yineleme olmaz
+    const def = clone(bB);
+    need.blocks.set(target, def);
+    for (const be of def.entities || []) fix(be);
+    return target;
+  };
+  const fix = (x) => {
+    if (!isObj(x)) return;
     const L = x.layer ?? '0';
     if (L && !docA.layers.has(L) && !need.layers.has(L)) need.layers.set(L, docB?.layers?.get(L) || null);
-    for (const a of x.attribs || []) stack.push(a);
-    for (const n of blockRefs(x)) {
-      if (seen.has(n)) continue;
-      seen.add(n);
-      const bB = docB?.blocks?.get(n);
-      if (!bB) continue;
-      if (docA.blocks.has(n)) continue; // aynı adlı blok geçerli çizimde var: onunki kullanılır (tanım farkı ayrı raporlanır)
-      if (!need.blocks.has(n)) need.blocks.set(n, bB);
-      for (const be of bB.entities || []) stack.push(be);
+    for (const a of x.attribs || []) fix(a);
+    if (!BLOCK_REF_TYPES.has(x.type)) return;
+    for (const k of ['name', 'blockName', ...(x.type === 'DIMENSION' ? ['block'] : [])]) {
+      const n = x[k];
+      if (typeof n !== 'string' || !n) continue;
+      const t = resolve(n);
+      if (t !== n) x[k] = t;
     }
-  }
+  };
+  fix(e);
 }
 
 /**
@@ -852,7 +890,7 @@ function requirements(e, docA, docB, need) {
  */
 export function acceptOps(items, docA, docB) {
   const list = Array.isArray(items) ? items : [items];
-  const need = { layers: new Map(), blocks: new Map() };
+  const need = { layers: new Map(), blocks: new Map(), rename: new Map() };
   const ents = [];
   const uidsA = new Set();
   for (const it of docA.items?.values?.() || []) if (it.e?.uid) uidsA.add(it.e.uid);

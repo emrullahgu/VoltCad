@@ -438,3 +438,75 @@ test('DXF gidiş-dönüşü: VoltCAD UID\'si yazılmamış dosyalar tutamaçla e
     assert.deepEqual(r.items[0].delta.map((v) => Math.round(v * 1e6) / 1e6), [0, 3]);
   } finally { dxfUidOptions.enabled = was; }
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+
+/** Anonim bloklu (ölçü / dinamik blok durumu) iki bağımsız dosya: aynı *D1 / *U1 adı, farklı içerik */
+function anonPair(type, nm, extraA, extraB, entsA, entsB) {
+  const mk = (ents, extra) => {
+    const d = new CadDocument();
+    d.blocks.set(nm, { name: nm, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
+    d.addEntities('ilk', [{ type, layer: '0', name: nm, ...extra }]);
+    d.undoStack.length = 0;
+    return d;
+  };
+  return [mk(entsA, extraA), mk(entsB, extraB)];
+}
+const ln2 = (x0, y0, x1, y1) => ({ type: 'LINE', layer: '0', startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } });
+const bboxOf = (d) => [...d.items.values()].map((it) => (it.bbox || []).map((v) => Math.round(v)));
+
+test('al: anonim blok adı (*D, *U) çakışınca karşı tanım yeni anonim adla kopyalanır', () => {
+  // ölçü: A ve B'de *D1 farklı içerik
+  const [a, b] = anonPair('DIMENSION', '*D1', { subDefinitionPoint1: { x: 0, y: 5, z: 0 } }, { subDefinitionPoint1: { x: 1000, y: 1005, z: 0 } },
+    [ln2(0, 5, 10, 5)], [ln2(1000, 1005, 1010, 1005), ln2(1000, 1050, 1010, 1050)]);
+  const r = compareDocs(a, b, { handles: false, proximity: false });
+  const del = r.items.find((it) => it.kind === KIND.DELETED);
+  assert.ok(del, JSON.stringify(r.items.map((x) => x.kind)));
+  const ops = acceptOps([del], a, b);
+  const bop = ops.find((o) => o.op === 'block');
+  assert.ok(bop && bop.name !== '*D1' && /^\*D\d+$/.test(bop.name), JSON.stringify(ops.map((o) => [o.op, o.name])));
+  assert.equal(ops.find((o) => o.op === 'add').entity.name, bop.name);
+  const res = applyOps(a, ops);
+  assert.ok(res.ok, JSON.stringify(res.errors));
+  assert.equal(a.blocks.get('*D1').entities.length, 1, 'A\'nın kendi *D1 tanımı değişmez');
+  assert.ok(bboxOf(a).some((bb) => JSON.stringify(bb) === JSON.stringify([1000, 1005, 1010, 1050])), JSON.stringify(bboxOf(a)));
+
+  // dinamik blok durumu: INSERT *U1 (A: daire, B: çizgiler) — "değişti" kabul edilince sonraki karşılaştırma temiz
+  const [c] = anonPair('INSERT', '*U1', { insertionPoint: { x: 0, y: 0, z: 0 } }, { insertionPoint: { x: 0, y: 0, z: 0 } },
+    [{ type: 'CIRCLE', layer: '0', center: { x: 0, y: 0, z: 0 }, radius: 3 }], []);
+  const d2 = twin(c); // c ile aynı UID, fakat *U1 içeriği farklı
+  d2.blocks.set('*U1', { name: '*U1', basePoint: { x: 0, y: 0, z: 0 }, entities: [ln2(0, 0, 10, 0), ln2(0, 0, 0, 10)] });
+  const r2 = compareDocs(c, d2);
+  assert.equal(r2.items.length, 1);
+  assert.equal(r2.items[0].kind, KIND.MODIFIED);
+  const res2 = applyOps(c, acceptOps(r2.items, c, d2));
+  assert.ok(res2.ok, JSON.stringify(res2.errors));
+  const insName = [...c.items.values()][0].e.name;
+  assert.notEqual(insName, '*U1');
+  assert.equal(c.blocks.get(insName).entities.length, 2);
+  assert.equal(compareDocs(c, d2).items.length, 0, 'kabul sonrası fark kalmaz');
+
+  // aynı içerikli anonim blok yeniden kullanılır (kopya tanım üretilmez)
+  const [e1, e2] = anonPair('INSERT', '*U1', { insertionPoint: { x: 0, y: 0, z: 0 } }, { insertionPoint: { x: 500, y: 0, z: 0 } }, [ln2(0, 0, 1, 1)], [ln2(0, 0, 1, 1)]);
+  const r3 = compareDocs(e1, e2, { handles: false, proximity: false });
+  const ops3 = acceptOps(r3.items.filter((it) => it.kind === KIND.DELETED), e1, e2);
+  assert.ok(ops3.length && !ops3.some((o) => o.op === 'block'), JSON.stringify(ops3.map((o) => o.op)));
+});
+
+test('özellik: renk 0 (BYBLOCK) ve kalınlık 0 (0,00 mm) eksik / BYLAYER ile aynı sayılmaz', () => {
+  for (const [k, v] of [['colorIndex', 0], ['lineweight', 0]]) {
+    const a = base(), b = twin(a);
+    a.modifyIds('özellik', [a.order[0]], (e) => { e[k] = v; });
+    const r = compareDocs(a, b);
+    assert.equal(r.items.length, 1, k);
+    assert.equal(r.items[0].kind, KIND.PROPS, k);
+    assert.equal(r.items[0].fields[0].key, k);
+  }
+  // BYLAYER yazımları (eksik, 256, −1, 29) yine aynıdır
+  const a = base(), b = twin(a);
+  a.modifyIds('özellik', [a.order[0], a.order[1]], (e) => { e.colorIndex = 256; e.lineweight = e.startPoint.y ? 29 : -1; });
+  assert.equal(compareDocs(a, b).items.length, 0);
+  assert.equal(eqTol({ colorIndex: 0 }, {}, 1e-6), false);
+  assert.equal(eqTol({ lineweight: -1 }, {}, 1e-6), true);
+  assert.deepEqual(diffKeys({ colorIndex: 0 }, { colorIndex: 256 }, 1e-6), ['colorIndex']);
+});

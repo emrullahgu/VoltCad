@@ -28,8 +28,12 @@ Araçlar menüsünde "Çizim / sürüm karşılaştır…" öğesi vardır. `FAR
 
 ## Model
 A = geçerli çizim, B = karşı çizim. Karşı çizim üç kaynaktan gelir:
-1. **DWG / DXF**: aynı ayrıştırıcı işçiyle okunur ve ayrı bir `CadDocument`'e yüklenir. Eklenti yükleme kancaları (UID, tutamaç,
-   geçiş verisi, alanlar) gerçek açılıştaki gibi çalışır; böylece VoltCAD'in DXF'e yazdığı UID'ler geri okunur.
+1. **DWG / DXF**: aynı ayrıştırıcı işçiyle okunur ve ayrı bir `CadDocument`'e yüklenir. Genel eklenti yükleme kancaları
+   (`registerLoadHook`) **çalışmaz**: onlar açılan dosyayı geçerli çizim sayar (standart denetimi izlemesi, dış başvuru çözümü, sayım
+   tablosu yenileme, "DXF kayıpsızlığı / uyumluluğu" iletileri, son yükleme özetleri). Karşı belge salt okunurdur; bunların yerine
+   yalnız içeriği geri kuran saf adımlar gerçek açılıştaki sırayla uygulanır: `restoreFromDxf` (alan, dinamik blok, yay uzunluğu
+   ölçüsü, tablo) → `applyPassthrough` (tutamaç, yabancı veri, VOLTCAD XDATA alanları) → bölge geri kurulumu → `applyDxfUids`
+   (VoltCAD'in DXF'e yazdığı UID'ler).
 2. **.vcad**: `decodeVcad` + `migrateVcad` (v1 dosyalar UID alır). Dosyadaki pano projesi de alınır.
 3. **Adlandırılmış sürüm** (`SURUM`, `src/versions.js`): aynı IndexedDB deposundan okunur; sürümdeki pano projesi de alınır.
 
@@ -62,7 +66,9 @@ grubunda x'e göre sıralı pencereyle yapılır.
 ### Sınıflandırma
 Eşleşen çiftte kimlik ve dosya düzeni alanları (handle, uid, xdata, sahiplik işaretçileri, `numberOf…` sayaçları, köşe sıra no'su)
 yok sayılır. Sayılar `|a − b| ≤ tol` ile karşılaştırılır. Eksik alan varsayılan değerine (0, false, '', [], boş nesne) eşittir;
-DXF bayrağı 1 ≡ true.
+DXF bayrağı 1 ≡ true. İstisna: renk (`colorIndex`, grup kodu 62) ve çizgi kalınlığında (`lineweight`, grup kodu 370) 0 anlamlıdır —
+renk 0 = BYBLOCK, kalınlık 0 = 0,00 mm. Bu alanlarda yalnız eksik değer ve aşağıdaki BYLAYER yazımları (256; −1 / 29) varsayılandır;
+BYLAYER → BYBLOCK ya da BYLAYER → 0,00 mm "Özellik" farkı olarak raporlanır.
 
 **DXF varsayılanları.** Bellekteki nesnede alan hiç olmayabilir, dosyadan okunanda açıkça bulunur. Varsayılan değerli alan "yok"
 sayılır. Değerler DXF başvurusunun grup kodu varsayılanlarından türetildi:
@@ -121,8 +127,11 @@ olarak uygulanır (U ile geri alınır):
 - eşleşen → A'daki nesne B'deki içerikle değişir. **A'nın UID'si ve tutamacı korunur.** Geçiş verisinin yükleme özeti
   silinir: nesne "değişmiş" sayılır.
 
-Yön seçeneği "al"ı etkilemez: "al" her zaman karşı çizimin hâlini geçerli çizime getirir. Aynı adlı blok A'da varsa A'nınki
-kullanılır; blok tanımı farkı raporda ayrıca görünür.
+Yön seçeneği "al"ı etkilemez: "al" her zaman karşı çizimin hâlini geçerli çizime getirir. Aynı adlı **adlı** blok A'da varsa
+A'nınki kullanılır; blok tanımı farkı raporda ayrıca görünür. **Anonim** blok adları (`*U` dinamik blok durumu, `*D` ölçü, `*T`
+tablo…) dosyaya yereldir; iki sürüm aynı `*D1` adını farklı içerik için kullanabilir. Bu yüzden anonim blok A'da aynı adla varsa
+yalnız içerik özeti aynıysa A'nınki kullanılır; değilse B'nin tanımı A'da kullanılmayan yeni bir anonim adla (aynı harf öneki:
+`*D7`, `*U3`…) kopyalanır ve nesnedeki (ve iç içe blok tanımlarındaki) başvuru bu ada çevrilir.
 
 **Revizyon bulutu.** Süzgeçteki farkların sınır kutuları kümelenir: boşluğu `gap = 0,02·D'` olan kutular birleşir (`D'` farkların
 birleşik kutusunun köşegeni). Her kümenin çevresine `margin = 0,01·D'` paylı, kapalı, dışa bakan yaylı (bulge 0,55;
