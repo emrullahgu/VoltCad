@@ -153,7 +153,7 @@ const spin = (n, x, y, dir) => ({ n, x, y, dir });
 const PBHEAD = (x, y) => [line(x, y - 0.12, x, y + 0.12), line(x, y - 0.12, x + 0.07, y - 0.12), line(x, y + 0.12, x + 0.07, y + 0.12)];
 SYMBOL_LAYERS.sema = 'E-KUMANDA';
 export const SCHEM_SYMBOLS = [
-  { name: 'VC_BOBIN', label: 'Bobin (kontaktör / röle)', cat: 'sema', fn: 'coil', cls: 'QA',
+  { name: 'VC_BOBIN', label: 'Bobin (kontaktör / röle)', cat: 'sema', fn: 'coil', cls: 'KF',
     ents: [rect(-0.25, -0.14, 0.25, 0.14), line(0, 0.5, 0, 0.14), line(0, -0.14, 0, -0.5)],
     pins: [spin('A1', 0, 0.5, 'up'), spin('A2', 0, -0.5, 'down')] },
   { name: 'VC_KONTAK_NO', label: 'Kapayan kontak (NO)', cat: 'sema', fn: 'no',

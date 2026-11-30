@@ -405,7 +405,7 @@ async function numberDialog(preset = {}) {
       const devs = collectDevices(md, d, { codeLevel: o.codeLevel });
       // kimlikler belgeye özgüdür: süzgeç belge + kimlik ile
       const only = where.value === 'sel' ? (x) => x.doc === H.doc && selIds.has(x.id) : where.value === 'space' ? (x) => x.doc === H.doc : null;
-      plan = planNumbering(devs, { ...o, only });
+      plan = planNumbering(devs, { ...o, only, followers: collectDevices(md, d, { subordinates: true }) }); // yan işlevler (kontaklar) cihazla birlikte
       tbody.replaceChildren();
       for (const a of plan.assign.slice(0, 300)) {
         const full = formatRefdes({ aspects: { ...a.dev.struct.aspects, '-': a.dt.slice(1).split('.') } }, { order: d.order, style: d.style });

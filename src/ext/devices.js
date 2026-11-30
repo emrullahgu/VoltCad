@@ -75,9 +75,11 @@ registerTxHook({
     const st = settingsOf(md);
     if (!relevantChange(changes, st.fnMap)) return undefined;
     try {
-      const plan = planCrossref(md, { newId, settings: st });
+      // yalnız bu alanın değişiklikleri (eşzamanlı, düzenlemeyi bekletir); öteki alanlar işlem sonrası ertelenmiş tam planla
+      // (autoRefresh — eskimiş başvuru yoksa adım açmaz) güncellenir
+      const plan = planCrossref(md, { newId, settings: st, onlyDoc: doc });
       const own = plan.per.get(doc) || [];
-      if ([...plan.per].some(([d, ch]) => d !== doc && ch.length)) S.pending = true;
+      S.pending = true;
       return own.length ? own : undefined;
     } catch (err) { console.warn('Çapraz referans (otomatik)', err); return undefined; }
   },

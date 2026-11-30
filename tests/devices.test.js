@@ -61,7 +61,7 @@ test('şema sembolleri: tür, uç meta verisi, katman ve sınıf kaydı', () => 
   }
   assert.equal(SYMBOL_LAYERS.sema, 'E-KUMANDA');
   assert.equal(new Set(SYMBOLS.map((s) => s.name)).size, SYMBOLS.length, 'sembol adları tekil');
-  assert.equal(SYMBOL_CLASS.VC_BOBIN, 'QA'); assert.equal(SYMBOL_CLASS.VC_BUTON_NO, 'SF'); assert.equal(SYMBOL_CLASS.VC_LAMBA, 'PF');
+  assert.equal(SYMBOL_CLASS.VC_BOBIN, 'KF'); assert.equal(SYMBOL_CLASS.VC_BUTON_NO, 'SF'); assert.equal(SYMBOL_CLASS.VC_LAMBA, 'PF');
   assert.equal(SYMBOL_CLASS.VC_KONTAK_NO, undefined, 'kontak sınıf almaz');
   const doc = new CadDocument();
   assert.equal(ensureSymbolBlock(doc, 'VC_KONTAK_CO').entities.length, 5);
@@ -71,8 +71,8 @@ test('devtag: yan işlevler cihaz sayılmaz — aynı DT\'li bobin ve kontaklar 
   const coil = INS('VC_BOBIN', 0, 0, { DT: '-K1' });
   const no = INS('VC_KONTAK_NO', 10, 0, { DT: '-K1' });
   const term = INS('VC_KLEMENS', 20, 0, { DT: '-X1' });
-  assert.equal(deviceClass(coil), 'Q');
-  assert.equal(deviceClass(coil, null, 2), 'QA');
+  assert.equal(deviceClass(coil), 'K');
+  assert.equal(deviceClass(coil, null, 2), 'KF');
   assert.equal(deviceClass(no), null);
   assert.equal(deviceClass(term), null);
   assert.equal(deviceClass({ ...INS('BENIM', 0, 0, { DT: '-K5' }), _fnKind: 'nc' }), null, '_fnKind yan işlevse cihaz değil');

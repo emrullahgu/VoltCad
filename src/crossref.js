@@ -147,11 +147,12 @@ export function imageEntities(dev, rows, opt = {}) {
 const num = (v) => (Number.isFinite(v) ? +(+v).toPrecision(9) + 0 : null);
 const ang = (a) => { const t = Math.PI * 2; const r = ((+a % t) + t) % t; return num(Math.abs(r - t) < 1e-9 ? 0 : r); };
 const pt = (p) => (p ? [num(p.x), num(p.y)] : null);
-const sig = (list) => JSON.stringify(list.map((e) => {
+// Her nesne bir kez metne çevrilir, metinler sıralanır (karşılaştırıcıda JSON.stringify çağrısı büyük projede tx kancasını yavaşlatıyordu)
+const sig = (list) => list.map((e) => {
   const t = typeof e.text === 'object' && e.text ? e.text : e;
-  return [e.type, e.layer, pt(e.startPoint), e.type === 'TEXT' ? null : pt(e.endPoint), pt(e.center), num(e.radius), e.type === 'ARC' ? ang(e.startAngle) : null,
-    e.type === 'ARC' ? ang(e.endAngle) : null, e.type === 'TEXT' ? String(t.text ?? '') : null, num(t.textHeight), t.halign || 0, t.valign || 0];
-}).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
+  return JSON.stringify([e.type, e.layer, pt(e.startPoint), e.type === 'TEXT' ? null : pt(e.endPoint), pt(e.center), num(e.radius), e.type === 'ARC' ? ang(e.startAngle) : null,
+    e.type === 'ARC' ? ang(e.endAngle) : null, e.type === 'TEXT' ? String(t.text ?? '') : null, num(t.textHeight), t.halign || 0, t.valign || 0]);
+}).sort().join('\n');
 
 // ---------------------------------------------------------------- plan
 
@@ -161,13 +162,15 @@ const localId = () => ++_cid;
 /**
  * Proje genelinde çapraz referans planı (değişiklik uygulanmaz).
  * @param {object} doc  model belgesi (doc.vcRefdes yapı verisi, doc.vcCrossref ayarlar)
- * @param {{settings?, newId?: () => number, model?}} o
+ * @param {{settings?, newId?: () => number, model?, onlyDoc?}} o  onlyDoc: yalnız bu alanın (model / pafta belgesi)
+ *   değişiklikleri planlanır — işlem kancası için; model yine proje geneli kurulur, öteki alanların stale / stats'ı eksik kalır
  * @returns {{per: Map<doc, change[]>, model, stats: {attrs, images, removed}, stale: object[]}}
  *   stale: CREF metni güncel olmayan işlevler ({fn, want})
  */
 export function planCrossref(doc, o = {}) {
   const opt = o.settings ? normalizeSettings(o.settings) : settingsOf(doc);
   const newId = o.newId || localId;
+  const only = o.onlyDoc || null;
   const model = o.model || projectModel(doc, doc?.vcRefdes || null, { fnMap: opt.fnMap });
   const per = new Map();
   const push = (d, c) => { if (!per.has(d)) per.set(d, []); per.get(d).push(c); };
@@ -184,7 +187,7 @@ export function planCrossref(doc, o = {}) {
     if (dev.main) {
       if (hasImg && !opt.image) want.set(dev.main, joinList(dev.contacts.slice().sort(functionOrder).map((f) => addressOf(f, dev.main, opt)).filter(Boolean), opt.maxList));
       else want.set(dev.main, '');
-      if (hasImg && opt.image) {
+      if (hasImg && opt.image && (!only || dev.main.doc === only)) {
         const rows = imageRows(dev, opt);
         const ents = imageEntities(dev, rows, opt);
         if (ents.length) imgOwners.set(ents[0]._cref, { dev, doc: dev.main.doc, ents });
@@ -197,7 +200,7 @@ export function planCrossref(doc, o = {}) {
   // öznitelik değişiklikleri
   const stale = [];
   for (const [f, text] of want) {
-    if ((f.cref || '') === (text || '')) continue;
+    if ((f.cref || '') === (text || '') || (only && f.doc !== only)) continue;
     const it = f.doc.items.get(f.id);
     if (!it) continue;
     const before = structuredClone(it.e), after = structuredClone(it.e);
@@ -207,7 +210,7 @@ export function planCrossref(doc, o = {}) {
     stale.push({ fn: f, want: text });
   }
   // kontak görüntüleri: mevcut görüntü nesneleri (tüm alanlarda)
-  const docs = [doc, ...(doc?.layouts || []).map((L) => (typeof doc.paperDoc === 'function' ? doc.paperDoc(L) : L._doc)).filter(Boolean)];
+  const docs = only ? [only] : [doc, ...(doc?.layouts || []).map((L) => (typeof doc.paperDoc === 'function' ? doc.paperDoc(L) : L._doc)).filter(Boolean)];
   const existing = new Map(); // owner → [{doc, id, e}]
   for (const d of docs) for (const id of d.order || []) {
     const e = d.items.get(id)?.e;
