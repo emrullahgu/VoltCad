@@ -25,13 +25,15 @@ export const DISTS = ['direct', 'mixed', 'indirect'];
 export const DIST_LABELS = { direct: 'Doğrudan', mixed: 'Doğrudan/dolaylı', indirect: 'Dolaylı' };
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const trn = (v) => String(r3(v)).replace('.', ',');
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // ---------- Örnek tabloların kurgusal üretici modeli (CIE değeri değildir) ----------
 // LMF: f(t) = p + (1 − p)·exp(−B·t), B = ortam kirlenme hızı × kategori çarpanı (t yıl). Parametreler kurgusaldır.
+// Sıralama fiziksel olarak makul tutulur: toz korumalı gövde (E, IP5X) optiğini kapalı gövdeden (D, IP2X) iyi korur.
 const ILL_LMF = {
-  p: { A: 0.8, B: 0.76, C: 0.72, D: 0.68, E: 0.66, F: 0.6 },
-  m: { A: 0.6, B: 0.8, C: 1.0, D: 1.1, E: 1.2, F: 1.45 },
+  p: { A: 0.8, B: 0.76, C: 0.72, D: 0.68, E: 0.74, F: 0.6 },
+  m: { A: 0.6, B: 0.8, C: 1.0, D: 1.1, E: 0.7, F: 1.45 },
   rate: { VC: 0.25, C: 0.4, N: 0.6, D: 0.9 },
 };
 // RSMF: f = 1 − d·g(k)·(1 − exp(−s·t)); d: dağılım duyarlılığı, g(k): oda indeksi etkisi, s: ortam hızı. Kurgusal.
@@ -106,12 +108,28 @@ export function roomIndex(L, W, hm) {
 const okFactor = (v) => isNum(v) && v > 0 && v <= 1;
 const ascending = (a) => Array.isArray(a) && a.length > 0 && a.every((v, i) => isNum(v) && v > 0 && (i === 0 || v > a[i - 1]));
 
+/** Tablonun ortam anahtarları: environments varsa onun anahtarları, yoksa LMF/RSMF satırlarında geçenlerin birleşimi */
+function envKeysOf(t) {
+  if (t.environments && typeof t.environments === 'object') return Object.keys(t.environments);
+  const set = new Set();
+  for (const c of Object.values(t.lmf?.categories || {})) for (const e of Object.keys(c?.values || {})) set.add(e);
+  for (const d of Object.values(t.rsmf?.distributions || {})) for (const e of Object.keys(d?.values || {})) set.add(e);
+  return [...set];
+}
+
 /** Kullanıcı tablosunu denetler → {ok, errors[], warnings[]} */
 export function validateTables(t) {
   const errors = [], warnings = [];
   if (!t || typeof t !== 'object') return { ok: false, errors: ['Tablo nesnesi bekleniyor'], warnings };
   if (t.schema && t.schema !== TABLE_SCHEMA) warnings.push(`Şema "${t.schema}" (beklenen ${TABLE_SCHEMA})`);
   if (!t.verified) warnings.push(`Tablolar doğrulanmamış (${t.label || SAMPLE_LABEL}): değerler proje öncesi yürürlükteki yayın ve üretici verisiyle kontrol edilmelidir`);
+  if (t.environments != null && (typeof t.environments !== 'object' || Array.isArray(t.environments) || !Object.keys(t.environments).length)) errors.push('environments: {anahtar: {label}} nesnesi olmalı');
+  const envs = envKeysOf(t);
+  // Her kategori / dağılım her ortamı kapsamalı; aksi hâlde diyalogda seçilebilen bir birleşim hesapta hata verir
+  const cover = (what, values) => {
+    for (const e of envs) if (!values || !(e in values)) errors.push(`${what}: "${e}" ortamı için değer yok`);
+    for (const e of Object.keys(values || {})) if (!envs.includes(e)) warnings.push(`${what}: "${e}" ortamı environments içinde tanımlı değil`);
+  };
   // LMF
   const L = t.lmf;
   if (!L || !ascending(L.intervals)) errors.push('lmf.intervals: artan, pozitif yıl dizisi olmalı');
@@ -119,6 +137,7 @@ export function validateTables(t) {
   else {
     for (const [c, cat] of Object.entries(L.categories)) {
       if (!cat?.values) { errors.push(`lmf.categories.${c}.values yok`); continue; }
+      cover(`lmf ${c}`, cat.values);
       for (const [e, row] of Object.entries(cat.values)) {
         if (!Array.isArray(row) || row.length !== L.intervals.length) errors.push(`lmf ${c}/${e}: ${L.intervals.length} değer olmalı`);
         else if (!row.every(okFactor)) errors.push(`lmf ${c}/${e}: değerler 0 < f ≤ 1 olmalı`);
@@ -134,6 +153,7 @@ export function validateTables(t) {
   else {
     for (const [d, dist] of Object.entries(R.distributions)) {
       if (!dist?.values) { errors.push(`rsmf.distributions.${d}.values yok`); continue; }
+      cover(`rsmf ${d}`, dist.values);
       for (const [e, rows] of Object.entries(dist.values)) {
         if (!Array.isArray(rows) || rows.length !== R.roomIndex.length) { errors.push(`rsmf ${d}/${e}: ${R.roomIndex.length} satır (oda indeksi başına) olmalı`); continue; }
         rows.forEach((row, ki) => {
@@ -289,6 +309,9 @@ export function rsmfOf(tables, dist, env, years, k) {
 }
 
 // ---------- Girdi ----------
+/** Girdi sınırları: anlamsız girdide MF ≈ 0 / FC = NaN ve tuş başına yavaş yeniden hesap olmasın */
+export const LIMITS = Object.freeze({ maxYears: 100, maxCleaningsPerCycle: 1000 });
+
 export const DEFAULT_INPUT = Object.freeze({
   lamp: 'led-l80b50', basis: 50, hoursPerYear: 3000, years: 10, spot: false,
   category: 'C', env: 'N', lumClean: 1, roomClean: 3, dist: 'direct', k: null,
@@ -305,8 +328,12 @@ function norm(input, tables) {
   o.basis = o.basis === '' || o.basis == null ? null : +o.basis;
   if (!(o.hoursPerYear > 0 && o.hoursPerYear <= 8760)) throw new Error('Yıllık çalışma süresi 0 < t ≤ 8760 h olmalı');
   if (!(o.years > 0)) throw new Error('Bakım (lamba değişimi) çevrimi > 0 yıl olmalı');
+  if (!(o.years <= LIMITS.maxYears)) throw new Error(`Bakım (lamba değişimi) çevrimi en çok ${LIMITS.maxYears} yıl olabilir`);
   if (!(o.lumClean > 0)) throw new Error('Armatür temizlik aralığı > 0 yıl olmalı');
   if (!(o.roomClean > 0)) throw new Error('Oda yüzeyi temizlik aralığı > 0 yıl olmalı');
+  for (const [v, nm] of [[o.lumClean, 'Armatür'], [o.roomClean, 'Oda yüzeyi']]) {
+    if (o.years / v > LIMITS.maxCleaningsPerCycle) throw new Error(`${nm} temizlik aralığı çok kısa: çevrim başına en çok ${LIMITS.maxCleaningsPerCycle} temizlik (aralık ≥ ${r3(o.years / LIMITS.maxCleaningsPerCycle)} yıl)`);
+  }
   o.lampObj = findLamp(tables, o.lamp);
   return o;
 }
@@ -337,10 +364,12 @@ function criticalTimes(o) {
 }
 
 /**
- * Tasarım bakım faktörü. Değerlendirme anı: bakım çevriminin sonu (t = yıllık saat × çevrim yılı); LMF ve RSMF
- * kendi temizlik aralıklarının sonundaki değerle alınır. Çevrim içinde daha düşük bir an varsa (temizlik aralığı
- * çevrimi tam bölmüyorsa) o en küçük değer tasarım MF'si olur.
- * → {MF, MFdesign (2 haneye aşağı yuvarlanmış), LLMF, LSF, LMF, RSMF, t, tau, k, basis, warnings[], input}
+ * Tasarım bakım faktörü (formül değeri): LLMF ve LSF bakım çevriminin sonundaki (t = yıllık saat × çevrim yılı),
+ * LMF ve RSMF kendi tam temizlik aralıklarının sonundaki değerle alınır. Temizlik aralığı çevrimi tam bölmüyorsa
+ * bu birleşim zamanda hiç oluşmaz (çevrim sonunda armatür/oda daha yakın zamanda temizlenmiştir); değer yine de
+ * muhafazakârdır ve öyle bildirilir: zamana bağlı gerçek en düşük MF (MFmin, tauMin) ayrıca verilir.
+ * Tablolar monoton değilse (uyarılı durum) kritik anlardan daha düşük çıkan değer tasarım MF'si olur.
+ * → {MF, MFdesign (2 haneye aşağı yuvarlanmış), LLMF, LSF, LMF, RSMF, t, tau, MFmin, tauMin, combined, k, basis, warnings[], input}
  */
 export function maintenanceFactor(input, tables) {
   const o = norm(input, tables);
@@ -349,17 +378,27 @@ export function maintenanceFactor(input, tables) {
   const lmf = lmfOf(tables, o.category, o.env, o.lumClean);
   const rsmf = rsmfOf(tables, o.dist, o.env, o.roomClean, o.k);
   const MFformula = end.LLMF * end.LSF * lmf.v * rsmf.v;
+  // Formül birleşimi çevrim sonunda gerçekten oluşuyor mu? (her iki temizlik aralığı çevrimi tam bölüyorsa evet)
+  const divides = (ci) => Math.abs(o.years / ci - Math.round(o.years / ci)) < 1e-9 * Math.max(1, o.years / ci);
+  const combined = !(divides(o.lumClean) && divides(o.roomClean));
   let res = { tau: o.years, t: end.t, LLMF: end.LLMF, LSF: end.LSF, LMF: lmf.v, RSMF: rsmf.v, MF: MFformula };
   for (const w of [...end.warn, ...lmf.warn, ...rsmf.warn]) if (!warnings.includes(w)) warnings.push(w);
+  let tmin = { tau: o.years, MF: end.MF };
   for (const tau of criticalTimes(o)) {
     const f = factorsAt(o, tables, tau);
+    if (f.MF < tmin.MF - 1e-12) tmin = { tau, MF: f.MF };
     if (f.MF < res.MF - 1e-9) res = { tau, t: f.t, LLMF: f.LLMF, LSF: f.LSF, LMF: f.LMF, RSMF: f.RSMF, MF: f.MF };
   }
-  if (res.tau !== o.years) warnings.push(`En düşük MF çevrim sonunda değil, ${r3(res.tau)}. yılda (temizlik aralıkları çevrimi tam bölmüyor)`);
+  if (res.tau !== o.years) warnings.push(`En düşük MF çevrim sonunda değil, ${r3(res.tau)}. yılda (tablo değerleri temizlik aralığıyla monoton azalmıyor)`);
+  else if (combined && tmin.MF > res.MF + 1e-6) {
+    warnings.push(`Tasarım MF muhafazakâr birleşimdir: LLMF·LSF çevrim sonundaki (${r3(o.years)}. yıl), LMF/RSMF tam temizlik aralığı sonundaki değerle alındı. `
+      + `Temizlik aralıkları çevrimi tam bölmediğinden bu birleşim zamanda oluşmaz; zamana bağlı en düşük MF = ${trn(tmin.MF)} (τ = ${trn(tmin.tau)} yıl)`);
+  }
   if (!tables.verified) warnings.push(`Tablolar "${tables.label || SAMPLE_LABEL}" — doğrulanmadan proje değeri olarak kullanılmamalı`);
   if (res.MF < 0.5) warnings.push('MF < 0,50: bakım planı gözden geçirilmeli (daha sık temizlik / değişim)');
   return {
-    ...res, MFdesign: Math.floor(res.MF * 100 + 1e-9) / 100, k: rsmf.k, basis: end.basis, warnings,
+    ...res, MFdesign: Math.floor(res.MF * 100 + 1e-9) / 100, MFmin: tmin.MF, tauMin: tmin.tau, combined: combined && res.tau === o.years,
+    k: rsmf.k, basis: end.basis, warnings,
     input: { lamp: o.lamp, lampLabel: o.lampObj.label || o.lamp, basis: o.basis, hoursPerYear: o.hoursPerYear, years: o.years, spot: !!o.spot, category: o.category, env: o.env, lumClean: o.lumClean, roomClean: o.roomClean, dist: o.dist, k: o.k, cic: !!o.cic, p0: o.p0 },
   };
 }
@@ -397,10 +436,12 @@ export function constantIlluminanceFactor(input, tables, { segments = 64 } = {})
   const cuts = [0, ...criticalTimes(o)];
   let I = 0;
   const eps = 1e-9 * o.years;
+  // Çok parçalı çevrimde (sık temizlik) parça başına alt aralık sayısı azaltılır: toplam değerlendirme ~16 000 ile sınırlı
+  const segN = Math.max(4, Math.min(segments, Math.floor(16000 / cuts.length)));
   for (let s = 1; s < cuts.length; s++) {
     const a = cuts[s - 1] + eps, b = cuts[s];
     if (!(b > a)) continue;
-    const n = segments % 2 ? segments + 1 : segments, hS = (b - a) / n;
+    const n = segN % 2 ? segN + 1 : segN, hS = (b - a) / n;
     let acc = p(a) + p(b);
     for (let i = 1; i < n; i++) acc += (i % 2 ? 4 : 2) * p(a + i * hS);
     I += (acc * hS) / 3;
@@ -419,6 +460,7 @@ export function explainLines(res, fc = null, fmt = (v, d = 3) => (+v).toFixed(d)
     `RSMF = ${fmt(res.RSMF)} (${DIST_LABELS[i.dist] || i.dist}, ${ENV_LABELS[i.env] || i.env}, temizlik ${fmt(i.roomClean, 2)} yıl, k = ${fmt(res.k, 2)})`,
     `MF = LLMF · LSF · LMF · RSMF = ${fmt(res.MF)} → tasarım MF = ${fmt(res.MFdesign, 2)}`,
   ];
+  if (res.combined && res.MFmin > res.MF + 1e-6) lines.push(`Not: temizlik aralıkları çevrimi tam bölmüyor; yukarıdaki birleşim muhafazakârdır, zamana bağlı en düşük MF = ${fmt(res.MFmin)} (τ = ${fmt(res.tauMin, 2)} yıl)`);
   if (fc) lines.push(fc.cic
     ? `FC (sabit aydınlık düzeyi kontrolü, p0 = ${fmt(fc.p0, 2)}) = ${fmt(fc.FC)}   [doğrusal düşüş kapalı biçimi ${fmt(fc.FClinear)}; kaba (1 + MF)/2 = ${fmt(fc.FCapprox)}]`
     : 'FC = 1 (sabit aydınlık düzeyi kontrolü yok)');

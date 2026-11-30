@@ -5,7 +5,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, registerMfAssist, extData, getHost } from '../ext-api.js';
 import {
   defaultTables, validateTables, parseTablesJson, maintenanceFactor, constantIlluminanceFactor, mfCurve, explainLines, roomIndex,
-  DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL,
+  DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL, LIMITS,
 } from '../light/maintenance.js';
 
 const KEY = 'maint';
@@ -78,6 +78,9 @@ export function openMfDialog(ctx = {}) {
     const finish = (v) => { if (done) return; done = true; resolve(v); try { dlg.close(); } catch { /* yok say */ } dlg.remove(); };
     dlg.addEventListener('close', () => finish(null));
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+    // Ana pencere kısayolları (Delete/Backspace sil, Ctrl+Z/Y/S/O/P) yalnız #dlg açıkken susar; bu ayrı <dialog>
+    // açıkken tuşlar arkadaki çizime ulaşmasın diye olay burada durdurulur (Esc'in 'cancel' davranışı korunur).
+    dlg.addEventListener('keydown', (e) => e.stopPropagation());
 
     const out = h('div', { class: 'result' });
     const banner = h('div', {});
@@ -103,7 +106,7 @@ export function openMfDialog(ctx = {}) {
       add('Lamba / LED modül verisi (LLMF, LSF)', lampSel);
       add('LED Lx verisinde By tabanı', sel('basis', [['50', 'B50 (medyan) — varsa'], ['10', 'B10 — varsa (güvenli taraf)'], ['', 'Veri sayfasındaki tüm noktalar']]));
       add('Yıllık çalışma süresi [h/yıl]', numIn('hoursPerYear', { min: '1', max: '8760' }));
-      add('Bakım çevrimi / lamba değişimi [yıl]', numIn('years', { min: '0', step: '0.5' }));
+      add('Bakım çevrimi / lamba değişimi [yıl]', numIn('years', { min: '0', max: String(LIMITS.maxYears), step: '0.5' }));
       add('Arızalı lamba anında (tekil) değişir → LSF = 1', chk('spot'));
       add('Armatür bakım kategorisi (LMF)', catSel);
       add('Ortam', envSel);
@@ -121,7 +124,7 @@ export function openMfDialog(ctx = {}) {
         let svg = '';
         try { svg = curveSvg(mfCurve(inp, T, 160), res.MF); } catch { /* eğri isteğe bağlı */ }
         out.replaceChildren(
-          ...explainLines(res, fc, f3).map((l, i, a) => h('div', {}, i === a.length - 2 || (i === a.length - 1 && fc.cic) ? h('b', {}, l) : l)),
+          ...explainLines(res, fc, f3).map((l) => h('div', {}, /^MF = /.test(l) || (fc.cic && /^FC /.test(l)) ? h('b', {}, l) : l)),
           h('div', { html: svg, style: 'margin-top:6px' }),
           ...res.warnings.map((w) => h('div', { class: 'muted' }, '⚠ ' + w)));
         applyBtn.textContent = `MF = ${f3(res.MFdesign, 2)} uygula`;
@@ -222,12 +225,15 @@ function calcView() {
 }
 registerCalc({ key: 'maint', label: 'Bakım faktörü (CIE 97) + FC', render: calcView });
 
+/** Rapor bağıntı satırı. PDF yazı tipinde (Helvetica + Symbol) integral işareti yok; ortalama sözle yazılır. */
+export const REPORT_FORMULA = 'Bağıntı: MF = LLMF · LSF · LMF · RSMF. FC = [p0 + (1 − p0)·MF/MF(τ)] bağıl gücünün 0…T bakım çevrimi boyunca zaman ortalaması (sabit aydınlık düzeyi kontrolü; kontrol yoksa FC = 1).';
+
 registerReportSection((D) => {
   const s = getHost()?.project?.()?.ext?.[KEY];
   const L = s?.last;
   if (!L || s.report === false) return;
   D.heading('Bakım faktörü (CIE 97:2005 yöntemi) ve sabit aydınlık düzeyi kontrolü', 2);
-  D.para('Bağıntı: MF = LLMF · LSF · LMF · RSMF. FC = (1/T)·∫ [p0 + (1 − p0)·MF/MF(τ)] dτ (sabit aydınlık düzeyi kontrolünde ortalama bağıl güç; kontrol yoksa FC = 1).', 9);
+  D.para(REPORT_FORMULA, 9);
   for (const l of L.lines || []) D.para(l, 9);
   D.para(`Tablolar: ${L.tablesLabel || '—'}${L.verified ? ' (kullanıcı doğruladı)' : ' — DOĞRULANMAMIŞ ÖRNEK DEĞERLER; proje değeri olarak kullanılmadan önce yürürlükteki yayın ve üretici verisiyle değiştirilmelidir'}. Hesap tarihi ${L.date}.`, 8.5, { color: '0.3 0.3 0.35' });
 });
