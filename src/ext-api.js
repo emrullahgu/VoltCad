@@ -314,3 +314,15 @@ export async function lispAutoloadAllowed(name, code) {
   return true;
 }
 registry.lispAutoloadAllowed = lispAutoloadAllowed; // main.js EXT.lispAutoloadAllowed(...) olarak çağırır
+// ---- d2y/reports ----
+// Rapor motoru (src/reports.js, src/ext/reports.js; docs/features/reports.md) için veri kaynağı kaydı:
+//   registerReportSource('terminals', {label, fields?: [{key, label}], rows: (ctx) => object[], note?})
+//       .vform şablonundaki "source" adıyla eşleşen satır üreticisi. ctx = {doc, data, project, catalog(id), revisions, now}.
+//       Aynı adla kayıt yerleşik kaynağı (devices, bom, pages, toc, panels, revisions, terminals, cables) gölgeler.
+//       Klemens planı ve kablo listesi (2c-11) bu kancayla bağlanır. Çıkış fonksiyonu döndürür.
+registry.reportSources = registry.reportSources || {};
+export function registerReportSource(key, spec) {
+  const k = String(key);
+  registry.reportSources[k] = spec;
+  return () => { if (registry.reportSources[k] === spec) delete registry.reportSources[k]; };
+}

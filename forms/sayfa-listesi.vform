@@ -1,0 +1,24 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "sayfa-listesi",
+  "name": "Sayfa listesi",
+  "title": "SAYFA LİSTESİ",
+  "description": "Paftalar: sayfa no, IEC 81346 sayfa tanımı, açıklama, tür ve revizyon (SAYFA komutundaki üst veri). Jenerik VoltCAD şablonu.",
+  "source": "pages",
+  "options": { "by": "tab" },
+  "page": { "paper": "A4", "landscape": false, "margin": [10, 10, 10, 20], "rowH": 6, "fontPt": 8, "headPt": 8, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Sayfa %<PAFTANO>% / %<PAFTASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "sort": [],
+  "columns": [
+    { "field": "pageNo", "header": "No", "w": 12, "align": "right", "link": "sheet" },
+    { "field": "designation", "header": "Sayfa tanımı", "w": 32 },
+    { "field": "name", "header": "Pafta", "w": 30, "link": "sheet" },
+    { "field": "desc", "header": "Açıklama", "w": 62 },
+    { "field": "type", "header": "Tür", "w": 28 },
+    { "field": "rev", "header": "Rev.", "w": 10, "align": "center" }
+  ],
+  "totals": { "label": "Sayfa sayısı", "fields": [], "count": true },
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

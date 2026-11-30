@@ -34,14 +34,23 @@ export function wrap(s, pt, maxW, bold = false) {
 }
 
 export class PdfDoc {
-  constructor({ W = 210, H = 297, margin = [18, 15, 18, 20], header = '', footer = '', title = 'VoltCAD' } = {}) {
-    Object.assign(this, { W, H, header, footer, title });
+  /** chrome: false → üst/alt bilgi çizgisi ve "Sayfa n / N" çizilmez (sayfa çerçevesini çağıran çizer: rapor formları) */
+  constructor({ W = 210, H = 297, margin = [18, 15, 18, 20], header = '', footer = '', title = 'VoltCAD', chrome = true } = {}) {
+    Object.assign(this, { W, H, header, footer, title, chrome });
     [this.mt, this.mr, this.mb, this.ml] = margin; // üst, sağ, alt, sol
     this.pages = [];
+    this.marks = []; // yer imleri: {title, level, page, y}
+    this.links = []; // sayfa başına bağlantılar: [{x, y, w, h, page?, y?, uri?}] (mm)
     this.newPage();
   }
   get cw() { return this.W - this.ml - this.mr; }
-  newPage() { this.ops = []; this.pages.push(this.ops); this.y = this.H - this.mt - (this.header ? 6 : 0); }
+  newPage() { this.ops = []; this.pages.push(this.ops); this.links.push([]); this.y = this.H - this.mt - (this.header ? 6 : 0); }
+  /** Geçerli sayfa indeksi (0'dan) */
+  get pageIndex() { return this.pages.length - 1; }
+  /** Yer imi (PDF ana hattı): level 0 kök; y: hedef yükseklik (mm, alttan; varsayılan geçerli akış konumu) */
+  bookmark(title, level = 0, y = this.y) { this.marks.push({ title: String(title ?? ''), level: Math.max(0, level | 0), page: this.pageIndex, y }); }
+  /** Tıklanabilir alan (mm, sol-alt köşe + boyut): target {page, y?} (sayfa indeksi, hedef yükseklik mm) ya da {uri} */
+  link(x, y, w, h, target = {}) { if (w > 0 && h > 0 && (target.uri || Number.isInteger(target.page))) this.links[this.pageIndex].push({ x, y, w, h, page: target.page, ty: target.y, uri: target.uri || null }); }
   ensure(h) { if (this.y - h < this.mb + 6) this.newPage(); }
   // --- düşük seviye ---
   text(x, y, s, pt = 10, { bold = false, align = 'left', color = null } = {}) {
@@ -122,21 +131,48 @@ export class PdfDoc {
     });
     this.y -= 2.5;
   }
-  async build() {
+  /**
+   * Sayfa nesneleri (buildPdf girdisi) ve yer imi ağacı. pageOffset: bu belgenin sayfaları birleşik bir PDF'te bu indeksten
+   * başlıyorsa (bağlantı ve yer imi hedefleri kaydırılır).
+   * @returns {Promise<{pages: object[], outline: object[]}>}
+   */
+  async render(pageOffset = 0) {
     const N = this.pages.length, out = [];
     for (let i = 0; i < N; i++) {
       const ops = this.pages[i];
       const extra = [];
       const save = this.ops; this.ops = extra;
-      if (this.header) { this.text(this.ml, this.H - this.mt + 1, this.header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
-      this.line(this.ml, this.mb - 2, this.W - this.mr, this.mb - 2, 0.2);
-      if (this.footer) this.text(this.ml, this.mb - 6, this.footer, 7.5, { color: '0.35 0.35 0.4' });
-      this.text(this.W - this.mr, this.mb - 6, `Sayfa ${i + 1} / ${N}`, 7.5, { align: 'right', color: '0.35 0.35 0.4' });
+      if (this.chrome) {
+        if (this.header) { this.text(this.ml, this.H - this.mt + 1, this.header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
+        this.line(this.ml, this.mb - 2, this.W - this.mr, this.mb - 2, 0.2);
+        if (this.footer) this.text(this.ml, this.mb - 6, this.footer, 7.5, { color: '0.35 0.35 0.4' });
+        this.text(this.W - this.mr, this.mb - 6, `Sayfa ${i + 1} / ${N}`, 7.5, { align: 'right', color: '0.35 0.35 0.4' });
+      }
       this.ops = save;
       const content = [...ops, ...extra].join('\n');
       const stream = await deflate(new TextEncoder().encode(content.replace(/[^\x00-\x7f]/g, '?')));
-      out.push({ W: this.W * PT, H: this.H * PT, stream });
+      const links = (this.links[i] || []).map((l) => ({
+        rect: [l.x * PT, l.y * PT, (l.x + l.w) * PT, (l.y + l.h) * PT],
+        ...(l.uri ? { uri: l.uri } : { page: l.page + pageOffset, y: Number.isFinite(l.ty) ? l.ty * PT : undefined }),
+      }));
+      out.push({ W: this.W * PT, H: this.H * PT, stream, ...(links.length ? { links } : {}) });
     }
-    return buildPdf(out, this.title);
+    return { pages: out, outline: outlineTree(this.marks, pageOffset) };
   }
+  async build() {
+    const { pages, outline } = await this.render();
+    return buildPdf(pages, this.title, outline.length ? { outline } : {});
+  }
+}
+
+/** Düz yer imi listesi ({title, level, page, y mm}) → iç içe ana hat ({title, page, y pt, children}) */
+export function outlineTree(marks, pageOffset = 0) {
+  const root = { children: [] }, stack = [{ level: -1, node: root }];
+  for (const m of marks || []) {
+    const node = { title: m.title, page: m.page + pageOffset, y: Number.isFinite(m.y) ? m.y * PT : undefined, open: m.open, children: [] };
+    while (stack.length > 1 && stack[stack.length - 1].level >= m.level) stack.pop();
+    stack[stack.length - 1].node.children.push(node);
+    stack.push({ level: m.level, node });
+  }
+  return root.children;
 }

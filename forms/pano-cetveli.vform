@@ -1,0 +1,40 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "pano-cetveli",
+  "name": "Pano cetvelleri",
+  "title": "PANO CETVELLERİ",
+  "description": "Proje panolarının devreleri (pano hesabından: akım, koruma, KAK, kablo, gerilim düşümü). Her pano yeni sayfada başlar, kurulu güç ara toplamı verilir. Jenerik VoltCAD şablonu.",
+  "source": "panels",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      { "label": "PROJE", "value": "%<PROJE>%", "w": 3 },
+      { "label": "RAPOR", "value": "%<OZEL:RAPOR>%", "w": 2.5 },
+      { "label": "HAZIRLAYAN", "value": "%<MUELLIF>%", "w": 1.8 },
+      { "label": "TARİH", "value": "%<TARIH>%", "w": 1.2 },
+      { "label": "SAYFA", "value": "%<PAFTANO>% / %<PAFTASAYISI>%", "w": 1 }
+    ]
+  },
+  "groupBy": { "field": "panel", "label": "Pano {value}", "newPage": true, "bookmark": true, "subtotal": ["P"] },
+  "columns": [
+    { "field": "no", "header": "No", "w": 9, "align": "right" },
+    { "field": "desc", "header": "Açıklama", "w": 44 },
+    { "field": "kind", "header": "Tür", "w": 20 },
+    { "field": "phase", "header": "Faz", "w": 9, "align": "center" },
+    { "field": "P", "header": "P", "unit": "kW", "w": 13, "align": "right", "fmt": "num:2" },
+    { "field": "cos", "header": "cos φ", "w": 11, "align": "right", "fmt": "num:2" },
+    { "field": "I", "header": "I", "unit": "A", "w": 12, "align": "right", "fmt": "num:1" },
+    { "field": "protection", "header": "Koruma", "w": 14, "align": "center" },
+    { "field": "rcd", "header": "KAK", "w": 15, "align": "center" },
+    { "field": "cable", "header": "Kablo", "w": 28 },
+    { "field": "L", "header": "L", "unit": "m", "w": 11, "align": "right", "fmt": "num:1" },
+    { "field": "pct", "header": "%e", "w": 11, "align": "right", "fmt": "num:2" },
+    { "field": "okIz", "header": "Iz denetimi", "w": 16, "align": "center" }
+  ],
+  "notes": ["Değerler pano cetveli hesabından (src/panel.js) alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır."],
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

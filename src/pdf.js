@@ -214,11 +214,15 @@ export async function plotPdf(doc, o) {
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD'), scaleText: pg.scaleText };
 }
 
-/** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] */
-export async function plotPdfMulti(pages, title = 'VoltCAD') {
+/** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
+export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
+  return buildPdf(await plotPages(pages), title, pdfOpts);
+}
+/** Çizdirilmiş sayfa nesneleri (buildPdf girdisi) — rapor kitabında rapor sayfalarıyla birleştirmek için */
+export async function plotPages(pages) {
   const out = [];
   for (const p of pages) out.push(await pageContent(p.doc, p.opts));
-  return buildPdf(out, title);
+  return out;
 }
 
 /** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
@@ -237,7 +241,19 @@ export async function deflate(bytes) {
   return { data: new Uint8Array(buf), filter: '/Filter /FlateDecode ' };
 }
 
-export function buildPdf(pages, title) {
+/** PDF metin dizgisi (UTF-16BE, BOM'lu onaltılık) — yer imi başlığı */
+const pdfUtf16 = (s) => `<FEFF${[...String(s ?? '')].flatMap((c) => { const u = c.codePointAt(0); return u > 0xffff ? [0xd800 + ((u - 0x10000) >> 10), 0xdc00 + ((u - 0x10000) & 0x3ff)] : [u]; }).map((u) => u.toString(16).padStart(4, '0')).join('').toUpperCase()}>`;
+/** URI dizgisi: ASCII dışı yüzde kodlanır; ( ) \ kaçışlanır */
+const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => encodeURIComponent(c)).replace(/[()\\]/g, (c) => '\\' + c)})`;
+
+/**
+ * PDF dosyası (PDF 1.4). pages = [{W, H, stream, shadings?, links?}] (pt).
+ * Gezinme (ISO 32000-1 §12.3.3 belge ana hattı, §12.5.6.5 bağlantı açıklaması, §12.3.2 hedefler):
+ *   pages[i].links = [{rect: [x0, y0, x1, y1] (pt), page?: hedef sayfa indeksi, y?: hedef yükseklik (pt), uri?: string}]
+ *   opts.outline   = [{title, page, y?, open?, children?: [...]}]  → /Outlines ağacı (yer imleri); katalogda /PageMode /UseOutlines
+ * Gezinme verisi yoksa çıktı eskisiyle aynıdır.
+ */
+export function buildPdf(pages, title, opts = {}) {
   const enc = new TextEncoder();
   const parts = [];
   const offsets = [];
@@ -248,7 +264,22 @@ export function buildPdf(pages, title) {
   // 1 katalog, 2 sayfalar, 3 font F1, 4 bilgi, 5 font F2 (Symbol), 6 font F3 (kalın), 7.. sayfa/içerik çiftleri
   const first = 7;
   const kids = pages.map((_, i) => `${first + i * 2} 0 R`).join(' ');
-  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  // gezinme nesneleri sayfa çiftlerinden sonra numaralanır (önce bağlantı açıklamaları, sonra ana hat)
+  let next = first + pages.length * 2;
+  const pageRef = (i) => `${first + Math.max(0, Math.min(pages.length - 1, i | 0)) * 2} 0 R`;
+  const dest = (i, y) => `[${pageRef(i)} /XYZ null ${Number.isFinite(y) ? n(y) : 'null'} null]`;
+  const annots = pages.map((pg) => (pg.links || []).filter((l) => Array.isArray(l?.rect) && l.rect.length === 4 && l.rect.every(Number.isFinite) && (l.uri || (Number.isInteger(l.page) && l.page >= 0 && l.page < pages.length)))
+    .map((l) => ({ num: next++, l })));
+  const okNode = (o) => o && Number.isInteger(o.page) && o.page >= 0 && o.page < pages.length;
+  const olRoot = Array.isArray(opts.outline) && opts.outline.some(okNode) ? next++ : 0;
+  const numberOl = (items, parent) => items.filter(okNode).map((o) => {
+    const node = { o, num: next++, parent, kids: [] };
+    node.kids = numberOl(Array.isArray(o.children) ? o.children : [], node.num);
+    return node;
+  });
+  const olTop = olRoot ? numberOl(opts.outline, olRoot) : [];
+  const visible = (nodes) => nodes.reduce((c, x) => c + 1 + (x.o.open !== false ? visible(x.kids) : 0), 0);
+  obj(1, `<< /Type /Catalog /Pages 2 0 R${olRoot ? ` /Outlines ${olRoot} 0 R /PageMode /UseOutlines` : ''} >>`);
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
   obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   obj(4, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
@@ -256,10 +287,25 @@ export function buildPdf(pages, title) {
   obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   pages.forEach((pg, i) => {
     const pn = first + i * 2, cn = pn + 1;
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''} >> /Contents ${cn} 0 R >>`);
+    const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''} >> /Contents ${cn} 0 R${an} >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
-  const total = first + pages.length * 2;
+  for (const list of annots) for (const { num, l } of list) {
+    const act = l.uri ? `/A << /S /URI /URI ${pdfAscii(l.uri)} >>` : `/Dest ${dest(l.page, l.y)}`;
+    obj(num, `<< /Type /Annot /Subtype /Link /Rect [${l.rect.map(n).join(' ')}] /Border [0 0 0] /H /I ${act} >>`);
+  }
+  if (olRoot) {
+    obj(olRoot, `<< /Type /Outlines /First ${olTop[0].num} 0 R /Last ${olTop[olTop.length - 1].num} 0 R /Count ${visible(olTop)} >>`);
+    const writeLevel = (nodes) => nodes.forEach((x, i) => {
+      const k = x.kids;
+      const cnt = k.length ? ` /First ${k[0].num} 0 R /Last ${k[k.length - 1].num} 0 R /Count ${x.o.open !== false ? visible(k) : -visible(k)}` : '';
+      obj(x.num, `<< /Title ${pdfUtf16(x.o.title)} /Parent ${x.parent} 0 R${i ? ` /Prev ${nodes[i - 1].num} 0 R` : ''}${i < nodes.length - 1 ? ` /Next ${nodes[i + 1].num} 0 R` : ''}${cnt} /Dest ${dest(x.o.page, x.o.y)} >>`);
+      writeLevel(k);
+    });
+    writeLevel(olTop);
+  }
+  const total = next;
   const xref = pos;
   let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
   for (let i = 1; i < total; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
