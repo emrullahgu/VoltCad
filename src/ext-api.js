@@ -314,3 +314,14 @@ export async function lispAutoloadAllowed(name, code) {
   return true;
 }
 registry.lispAutoloadAllowed = lispAutoloadAllowed; // main.js EXT.lispAutoloadAllowed(...) olarak çağırır
+// ---- d2y/sc2 ----
+// Çok kaynaklı kısa devre sonuçları (IEC 60909-0; src/net/shortcircuit.js, src/ext/sc2.js; docs/features/sc2.md)
+//   registerShortCircuitSource((ctx) => R | null)   ctx = {doc}; R = scAnalyze çıktısı {settings, modes, perMode, buses[],
+//       circuits[], sources[], issues[]} (bara / devre satırlarında Ik3max, Ik1min … ve belirleyici mod). Çıkış işlevi döndürür.
+//   getShortCircuit(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır). Boyutlandırma (2c-8) Ikmax/Ikmin'i buradan alır.
+registry.shortCircuitSources = registry.shortCircuitSources || [];
+export function registerShortCircuitSource(fn) { registry.shortCircuitSources.push(fn); return () => { const i = registry.shortCircuitSources.indexOf(fn); if (i >= 0) registry.shortCircuitSources.splice(i, 1); }; }
+export function getShortCircuit(ctx = {}) {
+  for (const fn of registry.shortCircuitSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('Kısa devre kaynağı', err); } }
+  return null;
+}
