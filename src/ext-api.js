@@ -132,3 +132,69 @@ export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
 // "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
 registry.exportItems = [];
 export function registerExportItem(item) { registry.exportItems.push(item); }
+// ---- d2/journal ----
+// Belge değişiklik kancası ve sürümlü, dar "VoltCAD İşlem API'si" (v1). Ayrıntı: docs/features/journal.md
+//   registerCommitHook(({doc, kind, op}) => void)   her commit / geri al / yinele sonrası (document.js notifyCommit çağırır)
+//       kind: 'commit' | 'undo' | 'redo';  op: geri alma adımı {label, changes:[{id, before, after}], hooks, ops?}
+//   getApi() → dondurulmuş nesne {apiVersion: 1, query(filter), entget(uid), entmod(uid, patch), applyOps(ops, opts),
+//       getvar(name), setvar(name, value), onChange(cb) → aboneliği kaldıran işlev}
+//   getHost() İÇ KULLANIM içindir (uygulama nesneleri, kararlılık güvencesi yok); eklentiler mümkünse getApi() kullanmalı.
+import { applyOps as opsApply, queryEntities, entityByUid, makeVarAdapter } from './ops.js';
+registry.commitHooks = registry.commitHooks || [];
+export function registerCommitHook(fn) { registry.commitHooks.push(fn); return () => { const i = registry.commitHooks.indexOf(fn); if (i >= 0) registry.commitHooks.splice(i, 1); }; }
+/** document.js: değişiklik sonrası kancaları çağırır (hatalı kanca yok sayılır) */
+export function notifyCommit(doc, kind, op) {
+  for (const fn of registry.commitHooks) { try { fn({ doc, kind, op }); } catch (err) { console.warn('Değişiklik kancası hatası', err); } }
+}
+export const API_VERSION = 1;
+const apiListeners = new Set();
+/** Geri alma adımındaki değişiklikler → {added, modified, deleted} UID listeleri (birleşik adımlar düzleştirilir) */
+export function opUidSummary(op, kind = 'commit') {
+  const out = { added: [], modified: [], deleted: [] };
+  const undo = kind === 'undo';
+  const walk = (o) => {
+    for (const c of o?.changes || []) {
+      const b = undo ? c.after : c.before, a = undo ? c.before : c.after;
+      if (b == null && a != null) out.added.push(a.uid);
+      else if (a == null && b != null) out.deleted.push(b.uid);
+      else if (a != null) out.modified.push(a.uid);
+    }
+    for (const x of o?.ops || []) walk(x);
+  };
+  walk(op);
+  return out;
+}
+registry.commitHooks.push(({ doc, kind, op }) => {
+  if (!apiListeners.size || !host) return;
+  const space = doc === host.modelDoc ? 'model' : 'layout';
+  const ev = Object.freeze({ kind, label: op?.label ?? '', space, ...opUidSummary(op, kind), cmd: op?.hooks?.journal?.cmd ?? null });
+  for (const cb of [...apiListeners]) { try { cb(ev); } catch (err) { console.warn('API onChange dinleyicisi hatası', err); } }
+});
+let apiObj = null;
+/** Sürümlü dar API (v1): düz veri alır / verir; tüm düzenlemeler UID ile ve tek geri alma adımı olarak yapılır */
+export function getApi() {
+  if (apiObj) return apiObj;
+  const curDoc = () => { const d = host?.doc; if (!d) throw new Error('VoltCAD API: belge hazır değil'); return d; };
+  const vars = (d) => makeVarAdapter(d, registry.sysvars, setSysvar);
+  const run = (ops, opts = {}) => {
+    const d = curDoc();
+    return opsApply(d, ops, { ...opts, vars: vars(d), currentLayer: host?.editor?.currentLayer, cmd: opts.cmd || 'API' });
+  };
+  apiObj = Object.freeze({
+    apiVersion: API_VERSION,
+    query: (filter = {}) => queryEntities(curDoc(), filter),
+    entget: (uid) => entityByUid(curDoc(), uid),
+    entmod: (uid, patch, opts = {}) => run([{ op: 'mod', uid, patch }], { label: 'API: nesne değiştir', ...opts }),
+    applyOps: (ops, opts = {}) => run(ops, opts),
+    getvar: (name) => vars(curDoc()).get(name),
+    setvar: (name, value) => {
+      const d = curDoc(), v = vars(d);
+      if (!v.has(name)) throw new Error(`Bilinmeyen sistem değişkeni: ${name}`);
+      const r = v.set(String(name).toUpperCase(), v.normalize(name, value));
+      d.emit('change');
+      return r;
+    },
+    onChange: (cb) => { if (typeof cb !== 'function') throw new Error('onChange bir işlev bekler'); apiListeners.add(cb); return () => apiListeners.delete(cb); },
+  });
+  return apiObj;
+}
