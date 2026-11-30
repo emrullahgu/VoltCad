@@ -81,10 +81,70 @@ export function getPath(o, path) {
   for (const k of String(path).split('.')) { if (v == null) return undefined; v = v[k]; }
   return v;
 }
+/**
+ * Felaket geri izleme (ReDoS) riski taşıyan kalıp mı: yinelenen (*, +, {n,}, {n,m>1}) bir grubun içinde
+ * yine sınırsız niceleyici ya da seçenek (|) varsa — ör. (a+)+, (a*)*, (a|aa)*, (.*x){2,} — ya da geri başvuru
+ * (\1, \k<ad>) kullanılıyorsa. Kullanıcı JSON paketleri .vcad ile açıldığında canlı denetimi dondurmasın diye
+ * bu kalıplar derlenmez (doğrulamada hata, eşleştirmede "sağlanmadı").
+ * @returns {string|null} gerekçe ya da null (güvenli)
+ */
+export function unsafePattern(p) {
+  const s = String(p);
+  const stack = [{ unb: false, alt: false }];
+  let lastGroup = null; // hemen önceki atom kapanan grup ise onun çerçevesi
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\') {
+      const n = s[i + 1];
+      if (n != null && /[1-9k]/.test(n)) return 'geri başvuru (\\1, \\k<…>) kullanılamaz';
+      i++; lastGroup = null; continue;
+    }
+    if (c === '[') {
+      i++;
+      if (s[i] === '^') i++;
+      if (s[i] === ']') i++;
+      while (i < s.length && s[i] !== ']') { if (s[i] === '\\') i++; i++; }
+      lastGroup = null; continue;
+    }
+    if (c === '(') {
+      if (s[i + 1] === '?') {
+        i += 2;
+        if (s[i] === '<' && s[i + 1] !== '=' && s[i + 1] !== '!') { while (i < s.length && s[i] !== '>') i++; }
+        else if (s[i] === '<') i++;
+      }
+      stack.push({ unb: false, alt: false }); lastGroup = null; continue;
+    }
+    if (c === ')') {
+      const g = stack.length > 1 ? stack.pop() : { unb: false, alt: false };
+      lastGroup = g;
+      if (g.unb) stack[stack.length - 1].unb = true;
+      continue;
+    }
+    if (c === '|') { stack[stack.length - 1].alt = true; lastGroup = null; continue; }
+    let rep = null, unb = false; // rep: atomu birden çok kez yineler mi · unb: yineleme sayısı değişken mi
+    if (c === '*' || c === '+') rep = unb = true;
+    else if (c === '?') rep = false;
+    else if (c === '{') {
+      const m = /^\{(\d+)(,(\d*))?\}/.exec(s.slice(i));
+      if (m) {
+        const lo = +m[1], hi = m[2] == null ? lo : m[3] === '' ? Infinity : +m[3];
+        rep = hi > 1; unb = hi > lo; i += m[0].length - 1;
+      }
+    }
+    if (rep == null) { lastGroup = null; continue; }
+    if (s[i + 1] === '?') i++; // tembel niceleyici
+    if (rep && lastGroup && (lastGroup.unb || lastGroup.alt)) return 'yinelenen grubun içinde sınırsız niceleyici ya da seçenek (|) var (felaket geri izleme riski)';
+    if (unb) stack[stack.length - 1].unb = true;
+    lastGroup = null;
+  }
+  return null;
+}
 const regexCache = new Map();
 function anchored(p) {
   let r = regexCache.get(p);
   if (!r) {
+    const why = unsafePattern(p);
+    if (why) throw new Error(why);
     r = new RegExp(`^(?:${p})$`, 'u');
     if (regexCache.size > 500) regexCache.clear();
     regexCache.set(p, r);
@@ -377,11 +437,18 @@ const COLLECTORS = {
       if (!pn?.name || seen.has(pn.name) || !P.has(pn.name)) continue;
       seen.add(pn.name);
       const res = P.get(pn.name);
+      // aynı pano içinde yinelenen / boş devre numarası: UID'siz satırlar aynı bulgu kimliğini almasın diye
+      // ikinci ve sonraki satırlara sıra anahtarı (#2, #3…) verilir; ilk satırın kimliği değişmez
+      const seenNo = new Map();
       for (const row of res.rows || []) {
         const no = String(row.no ?? '');
+        const uid = validUid(row.uid) ? row.uid : null;
+        const k = uid ? 0 : (seenNo.get(no) || 0) + 1;
+        if (!uid) seenNo.set(no, k);
         out.push({
           type: 'circuit', label: `${pn.name}/${no}${row.desc ? ' ' + row.desc : ''}`, pn, row, res, get: (k) => getPath(row, k), attr: () => null,
-          refs: { uids: validUid(row.uid) ? [row.uid] : [], panel: pn.name, circuit: no, ents: [] },
+          refs: { uids: uid ? [uid] : [], panel: pn.name, circuit: no, ents: [] },
+          ...(k > 1 ? { key: `#${k}` } : {}),
         });
       }
     }
@@ -459,7 +526,7 @@ function runRule(rule, targets, ctx) {
     if (typeof rule.check === 'function') {
       const r = rule.check(t, ctx);
       if (!r) continue;
-      for (const x of [].concat(r)) if (x) out.push({ ...x, refs: x.refs || t.refs });
+      for (const x of [].concat(r)) if (x) out.push({ ...x, refs: x.refs || t.refs, ...(x.key == null && !x.refs && t.key ? { key: t.key } : {}) });
       continue;
     }
     const fails = (rule.requirements || []).filter((f) => !evalFacet(t, f, 'requirement'));
@@ -467,7 +534,7 @@ function runRule(rule, targets, ctx) {
     const message = typeof rule.message === 'function' ? rule.message(t, ctx, fails)
       : rule.message ? formatMessage(rule.message, t)
       : `${t.label}: ${fails.map(describeFacet).join('; ')}`;
-    out.push({ message, refs: t.refs });
+    out.push(t.key ? { message, refs: t.refs, key: t.key } : { message, refs: t.refs });
   }
   return out;
 }

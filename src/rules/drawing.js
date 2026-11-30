@@ -16,8 +16,8 @@ export default {
       title: 'GUC özniteliği sayı değil',
       applicability: [{ facet: 'entity', value: 'INSERT' }, { facet: 'attr', name: 'GUC', value: { pattern: '.*\\S.*' } }],
       requirements: [{ facet: 'attr', name: 'GUC', value: { pattern: '\\s*[0-9]+([.,][0-9]+)?\\s*' } }],
-      message: '{block}: GUC özniteliği sayı değil ("{attr:GUC}") — güç 0 W sayılır',
-      fix: 'GUC özniteliğine yalnız sayı (W) yazın; ondalık ayırıcı virgül ya da nokta olabilir',
+      message: '{block}: GUC özniteliği yalın sayı değil ("{attr:GUC}") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)',
+      fix: 'GUC özniteliğine yalnız sayı (W) yazın; birim (W, kW) eklemeyin, kW değerini W\'a çevirin; ondalık ayırıcı virgül ya da nokta olabilir',
     },
     {
       code: 'DRW.LAYER', scope: 'entity', severity: 'info',

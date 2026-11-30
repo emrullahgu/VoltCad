@@ -17,6 +17,7 @@ import {
   sortFindings, SEVERITY_TR,
 } from '../rules.js';
 import { validUid } from '../uid.js';
+import { dxfUidOptions } from '../uiddxf.js';
 
 const DEBOUNCE_MS = 600;
 
@@ -32,13 +33,26 @@ const states = new WeakMap();
 export function docState(doc) {
   if (!doc || typeof doc !== 'object') return { ignore: newIgnoreStore(), disabledPacks: new Set(), disabledRules: new Set(), userPacks: [] };
   let s = states.get(doc);
-  if (!s) { s = { ignore: newIgnoreStore(), disabledPacks: new Set(), disabledRules: new Set(), userPacks: [], fresh: false }; states.set(doc, s); }
+  if (!s) { s = { ignore: newIgnoreStore(), disabledPacks: new Set(), disabledRules: new Set(), userPacks: [], fresh: false, pendingIgn: [] }; states.set(doc, s); }
+  if (s.pendingIgn.length) flushPendingIgn(s);
   return s;
+}
+/**
+ * DXF XDATA "_ruleIgn" ile gelen, henüz depoya eklenmemiş kimlikler: nesnenin UID'si tembel okunur.
+ * Eklentiler alfabetik yüklendiği için "_ruleIgn" alanının set'i "_uid" alanınınkinden (vcad2.js) önce çalışır;
+ * o anda e.uid henüz geçici UID'dir. Kalıcı UID, durum ilk okunduğunda (yükleme olayı / denetim) alınır.
+ */
+function flushPendingIgn(s) {
+  const list = s.pendingIgn;
+  s.pendingIgn = [];
+  let n = 0;
+  for (const { e, v } of list) n += addIgnoreKeys(s.ignore, v, e?.uid);
+  if (n || list.length) ignoreVer++;
 }
 /** Aynı belge nesnesine yeni dosya yüklenirken: önceki çizimin durumu bir kez temizlenir (fresh = bu yüklemede kuruldu) */
 function freshState(doc) {
   const s = docState(doc);
-  if (!s.fresh) { s.ignore = newIgnoreStore(); s.disabledPacks = new Set(); s.disabledRules = new Set(); s.userPacks = []; s.fresh = true; }
+  if (!s.fresh) { s.ignore = newIgnoreStore(); s.disabledPacks = new Set(); s.disabledRules = new Set(); s.userPacks = []; s.pendingIgn = []; s.fresh = true; }
   return s;
 }
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
@@ -153,8 +167,8 @@ export function setRuleEnabled(code, on, doc = modelDoc()) {
 // ---------------- .vcad ----------------
 /** .vcad belge verisi (boşsa undefined → yazılmaz) */
 export function saveNative(doc) {
-  const s = states.get(doc);
-  if (!s) return undefined;
+  if (!states.has(doc)) return undefined;
+  const s = docState(doc);
   const items = s.ignore.items;
   if (!Object.keys(items).length && !s.disabledPacks.size && !s.disabledRules.size && !s.userPacks.length) return undefined;
   return { v: 1, ignored: items, disabledPacks: [...s.disabledPacks], disabledRules: [...s.disabledRules], userPacks: s.userPacks };
@@ -185,14 +199,15 @@ registerXdataField({
   key: '_ruleIgn', label: 'Yok sayılan kural bulguları',
   get: (e, doc) => {
     const m = modelDoc() || doc;
-    if (!states.has(m) || !validUid(e?.uid)) return '';
+    // DXFUID 0: UID yazılmaz → yeniden açılışta nesne yeni UID alır, kayıtlı kimlik hiçbir bulguyla eşleşemez
+    if (!dxfUidOptions.enabled || !states.has(m) || !validUid(e?.uid)) return '';
     const ids = uidKeys(m).get(e.uid);
     if (!ids?.length) return '';
     let s = '';
     for (const id of ids) { if (s.length + id.length + 1 > 250) break; s += (s ? ';' : '') + id; }
     return s;
   },
-  set: (e, v, doc) => { if (addIgnoreKeys(freshState(doc).ignore, v, e?.uid)) ignoreVer++; },
+  set: (e, v, doc) => { const s = freshState(doc); if (typeof v === 'string' && v) s.pendingIgn.push({ e, v }); },
 });
 
 // ---------------- değerlendirme ----------------

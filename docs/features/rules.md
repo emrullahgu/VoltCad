@@ -82,6 +82,8 @@ SIMARIS/EPLAN araştırması §4.3'teki tek şema esas alınır ve aşağıdaki 
 - UID yoksa nesne kimlikleri,
 - kuralın verdiği ek anahtar.
 
+Devre satırlarının UID'si yoktur. Aynı panoda devre numarası yinelenen ya da boş olan satırlarda ikinci ve sonraki satırlar sıra anahtarı alır (`#2`, `#3`…). Böylece her satırın bulgusu ayrı listelenir; ilk satırın kimliği değişmez.
+
 Aynı sorun yeniden denetlendiğinde aynı kimliği alır. Yok sayma listesi bu kimlikle tutulur.
 
 **Durumlar.**
@@ -137,7 +139,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 **Kısıt** (birden çok alan verilirse hepsi sağlanmalı):
 - Düz değer: eşitlik. Sayılar sayısal karşılaştırılır (`'1,5'` = 1.5). Mantıksal ve dizgi değerler birebir karşılaştırılır.
 - `{enumeration: [...]}`: değer listedekilerden biri olmalı.
-- `{pattern: 'E-.*'}`: düzenli ifade **baştan sona** eşleşmelidir (XSD kalıbı gibi; en çok 200 karakter).
+- `{pattern: 'E-.*'}`: düzenli ifade **baştan sona** eşleşmelidir (XSD kalıbı gibi; en çok 200 karakter). Felaket geri izleme riski taşıyan kalıplar reddedilir: yinelenen bir grubun içinde yine sınırsız niceleyici ya da seçenek bulunması (ör. `(a+)+`, `(a|aa)*`, `(.*x){2,}`) ve geri başvurular (`\1`, `\k<ad>`). Paket doğrulaması bunları hata olarak bildirir; doğrulanmadan kaydedilmiş bir pakette de bu kalıp "sağlanmadı" sayılır ve derlenmez. Böylece .vcad ile gelen bir kullanıcı paketi arayüzü donduramaz.
 - `{min, max, minExclusive, maxExclusive}`: sayısal sınırlar. Sayı olmayan değer başarısız olur.
 - `{minLength, maxLength}`: uzunluk sınırları.
 - `{not: kısıt}`: VoltCAD eki; IDS'te yoktur.
@@ -222,7 +224,7 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. Bu diyaloğun bulgu şem
 | Kod | Şiddet | Kural |
 |---|---|---|
 | `DRW.GUC` | info | Yük sembolünde GUC özniteliği boş. Bağlı güç hesabında 0 W sayılır. |
-| `DRW.GUCNUM` | warning | GUC dolu ama sayı değil (ör. "2 kW"). Güç 0 W sayılır. |
+| `DRW.GUCNUM` | warning | GUC dolu ama yalın sayı değil (ör. "2 kW", "100W"). Hesap (electrical.js, netgraph.js) yalnız baştaki sayıyı W olarak alır: "2 kW" → 2 W, "100W" → 100 W; sayıyla başlamıyorsa 0 W. |
 | `DRW.LAYER` | info | PANO öznitelikli sembol `E-…` katmanında değil. |
 
 ## Kalıcılık
@@ -231,7 +233,8 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. Bu diyaloğun bulgu şem
 - **Pano projesi:** nesneye bağlı olmayan (UID'siz) yok saymalar pano projesinin eklenti verisine de yazılır (`project.ext.rules.ignored`). Böylece tarayıcıda saklanan proje ve proje dosyası bu yok saymaları taşır. Değerlendirmede iki depo birleştirilir.
 - **DXF:** nesneye bağlı yok saymalar, nesnenin VOLTCAD XDATA'sına `_ruleIgn` alanı olarak yazılır (`registerXdataField`).
   - Değer: `;` ile ayrılmış bulgu kimlikleri, en çok 250 karakter.
-  - Yükleme sırasında bu kimlikler nesnenin UID'siyle depoya geri eklenir.
+  - Yükleme sırasında bu kimlikler nesnenin UID'siyle depoya geri eklenir. UID tembel okunur: alan değeri nesneyle birlikte bekletilir ve durum ilk okunduğunda (yükleme olayı ya da denetim) nesnenin o anki UID'siyle eklenir. Böylece `_uid` alanı (`src/ext/vcad2.js`) `_ruleIgn`'den sonra geri yüklense de kalıcı UID kaydedilir ve yok sayma ikinci DXF gidiş-dönüşünde de korunur.
+  - `DXFUID 0` iken `_ruleIgn` yazılmaz: UID yazılmadığı için yeniden açılışta nesne yeni UID alır ve kayıtlı kimlik hiçbir bulguyla eşleşemez.
   - Paket ve kural seçimleri ile kullanıcı paketleri DXF'e yazılmaz; yalnız .vcad'de saklanır. Pano projesi de zaten DXF'te taşınmaz.
 - Paletin şiddet süzgeci ve `RULELIVE` tarayıcıda (`localStorage`) saklanır.
 
