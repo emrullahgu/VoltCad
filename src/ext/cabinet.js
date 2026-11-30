@@ -10,7 +10,7 @@ import {
 } from '../ext-api.js';
 import {
   analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
-  blockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
+  frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
   CABINET_SCHEMA, XKEY,
 } from '../cabinet.js';
 import { computeProject, computePanel } from '../panel.js';
@@ -18,6 +18,7 @@ import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
+import { ensureUid, newUid, validUid } from '../uid.js';
 
 const KEY = 'cabinet';
 let fallback = null;
@@ -32,18 +33,25 @@ function store() {
   return s;
 }
 const panelList = () => getHost()?.project?.()?.list || [];
-/** Panonun yerleşim durumu (create: yoksa oluşturur). Pano yeniden adlandırılmışsa uid ile bulunur. */
+/**
+ * Panonun yerleşim durumu (create: yoksa oluşturur). Pano yeniden adlandırılmışsa uid ile bulunur: durumu olan panoya
+ * kalıcı bir uid damgalanır (pn.uid, proje JSON'unda .vcad'e yazılır). Kopyalanmış pano (aynı uid, başka canlı pano)
+ * kendi uid'sini alır; yalnız artık hiçbir canlı panonun taşımadığı adın durumu taşınır.
+ */
 export function cabinetOf(pn, create = true) {
   if (!pn?.name) return null;
   const s = store();
+  const list = panelList();
   let cab = s.panels[pn.name];
-  if (!cab && pn.uid) {
-    const hit = Object.entries(s.panels).find(([, c]) => c?.uid && c.uid === pn.uid);
+  if (validUid(pn.uid) && list.some((p) => p !== pn && p?.uid === pn.uid) && cab?.uid !== pn.uid) pn.uid = newUid();
+  if (!cab && validUid(pn.uid)) {
+    const live = new Set(list.filter((p) => p !== pn).map((p) => p?.name));
+    const hit = Object.entries(s.panels).find(([k, c]) => c?.uid === pn.uid && !live.has(k));
     if (hit) { delete s.panels[hit[0]]; cab = s.panels[pn.name] = hit[1]; }
   }
   if (!cab) { if (!create) return null; cab = s.panels[pn.name] = {}; }
   normalizeCabinet(cab);
-  if (pn.uid) cab.uid = pn.uid;
+  cab.uid = ensureUid(pn);
   return cab;
 }
 function curPanel() {
@@ -245,14 +253,22 @@ const kOf = () => { const u = +getHost()?.unitMm?.(); return u > 0 ? 1 / u : 1; 
  * Ön görünüş bloğunu tanımlar (varsa yerinde günceller; geri alınabilir) ve isteğe bağlı INSERT ekler.
  * @returns {{name, ids: number[], updated: boolean, A}}
  */
+/** Ön görünüş bloğunun sahibi pano: undefined = blok yok; null = bilinmiyor; blok etiketi ya da INSERT XDATA "cabpano" */
+function blockOwner(doc, n) {
+  const b = doc.blocks.get(n);
+  if (!b) return undefined;
+  if (typeof b.cabinetPanel === 'string') return b.cabinetPanel;
+  for (const it of doc.items?.values?.() || []) { const e = it?.e; if (e?.type === 'INSERT' && e.name === n && typeof e.cabinetPanel === 'string') return e.cabinetPanel; }
+  return null;
+}
 export function placeFrontView(doc, pn, at = [0, 0], { insert = true } = {}) {
   const A = analyzeFor(pn);
   const k = kOf();
   const { entities } = frontViewEntities(A, { k });
   for (const [key, L] of Object.entries(LAYERS)) if (!doc.layers.has(L)) doc.addLayer(L, LAYER_COLORS[key]);
-  const name = blockName(pn.name);
+  const name = frontBlockName(pn.name, (n) => blockOwner(doc, n));
   const old = doc.blocks.get(name) || null;
-  const blk = { name, basePoint: { x: 0, y: 0, z: 0 }, entities };
+  const blk = { name, basePoint: { x: 0, y: 0, z: 0 }, entities, cabinetPanel: pn.name };
   doc.blocks.set(name, blk);
   const hooks = old
     ? { undo: () => { doc.blocks.set(name, old); rebuildBlockRefs(doc, [name]); }, redo: () => { doc.blocks.set(name, blk); rebuildBlockRefs(doc, [name]); } }

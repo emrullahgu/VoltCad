@@ -471,7 +471,8 @@ export function rowsFor(devices) {
 }
 
 /**
- * Tam yerleşim: geometri + dizme. Klemensler varsa son ray klemens rayıdır (en az 2 ray olduğunda).
+ * Tam yerleşim: geometri + dizme. Klemensler varsa son ray klemens rayıdır (en az 2 ray olduğunda); klemensler tek
+ * raya sığmazsa alttan yukarı ek raylar klemens rayı olarak ayrılır (en az bir cihaz rayı kalır).
  * @returns {{layout, pack, devices}}
  */
 export function layoutCabinet(enc, devices, { ductH, ductV, settings = {}, pins = {}, railRec = null } = {}) {
@@ -479,9 +480,19 @@ export function layoutCabinet(enc, devices, { ductH, ductV, settings = {}, pins 
   const { spec } = rowsFor(devices);
   const layout = buildLayout(enc, { ductH, ductV, settings: s, rowsSpec: spec, railRec });
   const railRows = layout.rails.filter((r) => r.kind === 'rail');
-  if (devices.some((d) => d.role === 'X') && railRows.length >= 2) railRows[railRows.length - 1].role = 'X';
-  const pack = packRail(devices, layout.rails, { gap: num(s.gap, 0), groupGap: num(s.groupGap, 0), reserve: Math.max(0, Math.min(0.9, num(s.reserve, 0))), pins });
-  return { layout, pack, devices };
+  const opts = { gap: num(s.gap, 0), groupGap: num(s.groupGap, 0), reserve: Math.max(0, Math.min(0.9, num(s.reserve, 0))), pins };
+  if (!devices.some((d) => d.role === 'X') || railRows.length < 2) return { layout, pack: packRail(devices, layout.rails, opts), devices };
+  const setX = (k) => railRows.forEach((r, i) => { r.role = i >= railRows.length - k ? 'X' : ''; });
+  // k = 1, 2, … klemens rayı: klemensler yerleşene kadar artırılır; en az yerleşemeyen cihaz veren en küçük k seçilir
+  let best = null;
+  for (let k = 1; k < railRows.length; k++) {
+    setX(k);
+    const pack = packRail(devices, layout.rails, opts);
+    if (!best || pack.unplaced.length < best.pack.unplaced.length) best = { k, pack };
+    if (!pack.unplaced.some((d) => d.role === 'X')) break;
+  }
+  setX(best.k);
+  return { layout, pack: best.pack, devices };
 }
 
 // ---------------------------------------------------------------- çakışma ve açıklık denetimi
@@ -575,22 +586,28 @@ export function depthCheck(enc, devices, { plateOffset = 20, doorGap = 25, railH
 
 /**
  * En küçük uygun muhafaza: adaylar plaka alanı (G·Y), sonra derinliğe göre sıralanır; ilk "tüm cihazlar yerleşti,
- * derinlik yeterli ve (verildiyse) ek koşul sağlandı" olan seçilir.
+ * derinlik yeterli ve (verildiyse) ek koşul sağlandı" olan seçilir. pins (Yerleşimi kilitle) verilirse sabitlenmiş
+ * cihazları ray / plaka sınırları içinde tutamayan aday elenir.
  * @param {object[]} enclosures ENCLOSURE kayıtları
  * @param {Function} accept (enc, sonuç) => true | 'gerekçe' — ek koşul (ör. ısıl)
  */
 export function selectEnclosure(devices, enclosures, { ductH, ductV, settings = {}, pins = {}, railRec = null, accept = null } = {}) {
   const s = { ...DEFAULTS, ...settings };
+  const pinMap = pins && typeof pins === 'object' ? pins : {};
+  const hasPins = Object.keys(pinMap).length > 0;
   const cands = enclosures.map((r) => enclosureOf(r)).filter(Boolean)
     .filter((e) => s.mount === 'any' || !s.mount || e.mount === s.mount)
     .sort((a, b) => a.W * a.H - b.W * b.H || a.D - b.D || a.W - b.W);
   const tried = [];
   for (const enc of cands) {
-    const L = layoutCabinet(enc, devices, { ductH, ductV, settings: s, pins: {}, railRec });
+    const L = layoutCabinet(enc, devices, { ductH, ductV, settings: s, pins: pinMap, railRec });
     const dep = depthCheck(enc, devices, { plateOffset: s.plateOffset, doorGap: s.doorGap, railH: pos(railRec?.mech?.H) ?? 7.5 });
+    const pinOut = hasPins ? new Set(detectClashes(L.layout, L.pack.placed.filter((p) => pinMap[p.key]))
+      .filter((c) => c.code === 'RAYDISI' || c.code === 'PLAKADISI').map((c) => c.a)).size : 0;
     let reason = null;
     if (L.layout.errors.length) reason = L.layout.errors[0];
     else if (L.pack.unplaced.length) reason = `${L.pack.unplaced.length} cihaz sığmadı`;
+    else if (pinOut) reason = `${pinOut} sabitlenmiş cihaz ray / plaka dışında kalıyor`;
     else if (L.pack.reserveShort) reason = `yedek %${fmtN(L.pack.spare * 100, 0)} < %${fmtN(s.reserve * 100, 0)}`;
     else if (!dep.ok) reason = `derinlik ${enc.D} < ${fmtN(dep.need, 0)} mm`;
     else if (accept) { const a = accept(enc, L); if (a !== true) reason = typeof a === 'string' ? a : 'ek koşul sağlanmadı'; }
@@ -703,8 +720,8 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   if (!enc) {
     const useTh = s.thermal !== false && pn && res;
     const accept = useTh ? (e) => { const t = cabinetThermal(pn, res, e, thermalSt); return !t.ok || t.r?.okDev !== false ? true : `ısıl: ${fmtN(t.r.Tdev, 1)} °C > ${fmtN(t.r.Tlim, 1)} °C`; } : null;
-    selection = selectEnclosure(devices, encList, { ductH, ductV, settings: s, railRec, accept });
-    if (!selection.enc && accept) { const s2 = selectEnclosure(devices, encList, { ductH, ductV, settings: s, railRec }); if (s2.enc) { s2.thermalFail = true; s2.tried = selection.tried; selection = s2; } }
+    selection = selectEnclosure(devices, encList, { ductH, ductV, settings: s, pins: cab.pins, railRec, accept });
+    if (!selection.enc && accept) { const s2 = selectEnclosure(devices, encList, { ductH, ductV, settings: s, pins: cab.pins, railRec }); if (s2.enc) { s2.thermalFail = true; s2.tried = selection.tried; selection = s2; } }
     enc = selection.enc;
     if (enc) encRec = encList.find((r) => r.id === enc.id) || null;
     if (!enc) { const big = encList.map(enclosureOf).filter(Boolean).sort((a, b) => b.W * b.H - a.W * a.H)[0]; enc = big || manualEnclosure(cab.enclosure); }
@@ -791,6 +808,21 @@ export function bomCsv(A, sep = ';') {
 
 // ---------------------------------------------------------------- 2B ön görünüş (blok + lejant + ölçüler)
 
+/**
+ * Panoya ait benzersiz blok adı. blockName() farklı panoları aynı ada katlayabilir ('TP-1', 'TP 1', 'TP_1' → VC_PANO_TP_1);
+ * ad başka bir panonun ön görünüşüne aitse _2, _3… soneki denenir. ownerOf(ad): undefined = blok yok, null = sahibi
+ * bilinmiyor (yeniden kullanılır), 'pano' = sahibi olan pano.
+ */
+export function frontBlockName(panel, ownerOf = () => undefined) {
+  const base = blockName(panel), me = String(panel ?? '');
+  for (let i = 1; i < 1000; i++) {
+    const n = i === 1 ? base : `${base}_${i}`;
+    const o = ownerOf(n);
+    if (o === undefined || o === null || o === me) return n;
+  }
+  return `${base}_${Date.now().toString(36).toUpperCase()}`;
+}
+
 /** Blok adı: VC_PANO_<pano> (yalnız A-Z 0-9 _) */
 export function blockName(panel) {
   const tr = { Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U', ç: 'C', ğ: 'G', ı: 'I', ö: 'O', ş: 'S', ü: 'U' };
@@ -821,7 +853,7 @@ export function frontViewEntities(A, { k = 1, th = 5, title = null } = {}) {
   }
   // raylar (35 mm bant)
   for (const r of layout.rails) {
-    if (r.kind !== 'rail') { rect(px + r.x0, py + r.y - r.h / 2, r.x1 - r.x0, r.h, LAYERS.rail, { linetype: 'DASHED' }); continue; }
+    if (r.kind !== 'rail') { rect(px + r.x0, py + r.y - r.h / 2, r.x1 - r.x0, r.h, LAYERS.rail, { lineType: 'DASHED' }); continue; }
     rect(px + r.x0, py + r.y - 17.5, r.x1 - r.x0, 35, LAYERS.rail);
     line(px + r.x0, py + r.y, px + r.x1, py + r.y, LAYERS.rail);
   }
