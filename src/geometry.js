@@ -163,7 +163,19 @@ export const CAP = 0.716;
 // Ölçüm önbelleği: aynı dize her zaman aynı genişliği verir (sabit yazı tipi); büyük çizimlerde
 // binlerce yinelenen etiket için measureText çağrısı atlanır. Sınırsız büyümesin diye dolunca boşaltılır.
 const measureCache = new Map();
+// d2/perfworker: ölçüm kaydı — geometri işçisi hangi nesnenin yazı ölçümüne bağlı olduğunu ve hangi dizelerin
+// ölçüldüğünü bilmelidir (ana iş parçacığı aynı dizeleri ölçüp sonucu doğrular; src/perfworker.js)
+let measureTally = 0, measureLog = null;
+export const textMeasureTally = () => measureTally;
+export function textMeasureLog(set) { measureLog = set || null; }
 function textWidth(str, h) {
+  // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
+  return (textMeasureRaw(str) / 100) * (h / CAP);
+}
+/** 100 px Arial ile ölçülen ham genişlik (önbellekli); textWidth bunun ölçeklenmiş halidir */
+export function textMeasureRaw(str) {
+  measureTally++;
+  if (measureLog) measureLog.add(str);
   let w = measureCache.get(str);
   if (w === undefined) {
     if (!measureCtx) {
@@ -176,8 +188,7 @@ function textWidth(str, h) {
     if (measureCache.size >= 50000) measureCache.clear();
     measureCache.set(str, w);
   }
-  // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
-  return (w / 100) * (h / CAP);
+  return w;
 }
 export { textWidth };
 

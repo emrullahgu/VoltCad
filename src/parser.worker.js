@@ -5,6 +5,7 @@ import { groupsFromLibredwg } from './groups.js';
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
+import { streamGeometry, stopGeometry, stopAllGeometry } from './perfworker.js'; // d2/perfworker: işçide tesselasyon + kutu + sınırlar
 
 let libPromise = null;
 function getLib() {
@@ -14,8 +15,10 @@ function getLib() {
 }
 
 self.onmessage = async (ev) => {
+  if (ev.data?.geomStop !== undefined) { stopGeometry(ev.data.geomStop); return; } // d2/perfworker: ana taraf hazır
   const { id, name, buffer } = ev.data;
   if (id === 0) { getLib().catch(() => {}); return; } // önden yükleme
+  stopAllGeometry(); // d2/perfworker: önceki açılışın süren geometri akışı (varsa) durur
   try {
     const lib = await getLib();
     const isDxf = /\.dxf$/i.test(name);
@@ -43,7 +46,10 @@ self.onmessage = async (ev) => {
       layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
       version,
     };
-    self.postMessage({ id, ok: true, db: out });
+    const geom = ev.data.geom | 0; // d2/perfworker: önce çizim, ardından (ana taraf onu açarken) parça parça geometri
+    const ts = performance.now();
+    self.postMessage({ id, ok: true, db: out, geom: geom ? 'pending' : undefined, geomMode: geom || undefined });
+    if (geom) streamGeometry(id, out, (g, transfer) => self.postMessage({ id, geom: g }, transfer), { wait: geom === 2, ser: performance.now() - ts });
   } catch (err) {
     self.postMessage({ id, ok: false, error: String(err?.message || err) });
   }
