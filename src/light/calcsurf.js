@@ -556,13 +556,25 @@ export function sanitizeSurfDef(o) {
   if (r.o === 'v' && !(r.h > 0)) r.h = 3;
   return r;
 }
-/** XDATA dizgisi (≤ 250 karakter: sığmazsa önce ad, sonra profil kısaltılır) */
+/**
+ * Dizginin DXF 2004'e yazılmış uzunluğu: yazdırılabilir ASCII dışındaki her UTF-16 birimi \U+XXXX (7 karakter) olur
+ * (src/dxf2004.js enc). XDATA 1000 dizgisi 255 karakteri aşarsa yazılmaz (src/dxfcompat.js MAX_XSTR).
+ */
+export const surfDefDxfLength = (t) => String(t).length + 6 * (String(t).match(/[^\x20-\x7e]/g)?.length || 0);
+const SURF_DEF_MAX = 250;
+/** XDATA dizgisi (DXF'e kaçışlı yazılmış hâli ≤ 250 karakter: sığmazsa önce ad, sonra profil kısaltılır, en son ikisi atılır) */
 export function encodeSurfDef(o) {
   const s = sanitizeSurfDef(o);
   if (!s) return '';
   let t = JSON.stringify(s);
-  if (t.length > 250 && s.n) { s.n = s.n.slice(0, Math.max(0, s.n.length - (t.length - 250))); t = JSON.stringify(s); }
-  if (t.length > 250) { delete s.n; delete s.p; t = JSON.stringify(s); }
+  for (const k of ['n', 'p']) {
+    while (surfDefDxfLength(t) > SURF_DEF_MAX && s[k]) {
+      s[k] = s[k].slice(0, -1).trim();
+      if (!s[k]) delete s[k];
+      t = JSON.stringify(s);
+    }
+  }
+  if (surfDefDxfLength(t) > SURF_DEF_MAX) { delete s.n; delete s.p; t = JSON.stringify(s); }
   return t;
 }
 export function decodeSurfDef(t) { try { return sanitizeSurfDef(JSON.parse(t)); } catch { return null; } }

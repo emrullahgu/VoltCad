@@ -14,7 +14,7 @@ import {
   DEFAULT_RULES, DEFAULT_RULES_JSON, validateRules, sanitizeSurfDef, encodeSurfDef, decodeSurfDef, surfaceFromDef, taskSurfaces,
   evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES,
 } from '../light/calcsurf.js';
-import { prepareScene, resolveInstances } from '../light/illum.js';
+import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
@@ -29,7 +29,8 @@ const ASSUME = 'Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — son
   + 'Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. '
   + 'Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. '
   + 'Gereksinim tablosu (src/rules/en12464-1.json) ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. '
-  + 'Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır.';
+  + 'Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. '
+  + 'Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.';
 
 // ---------------------------------------------------------------- saklama
 
@@ -61,9 +62,25 @@ function cleanResult(r) {
   for (const k of RES_KEYS) if (r[k] != null && (typeof r[k] !== 'number' || Number.isFinite(r[k]))) o[k] = typeof r[k] === 'string' ? r[k].slice(0, 80) : r[k];
   return o.name != null || o.uid != null ? o : null;
 }
+/**
+ * Yüzeyi hâlâ çizimde olan sonuçlar: yüzey sonucu UID'si canlı bir hesap yüzeyine, yakın çevre / arka plan sonucu (parent)
+ * hâlâ yatay görev alanı olan yüzeye bağlı olmalı. UID'siz sonuç bir yüzeye bağlanamadığından düşer. Silinen yüzeyin
+ * sonuçları böylece .vcad'e ve rapora girmez (geri alınan silmede sonuç bellekte durduğu için yeniden görünür).
+ */
+function liveResults(doc) {
+  const res = doc?._lightcalc?.results;
+  if (!res?.length) return [];
+  const live = new Map();
+  for (const it of doc.items?.values?.() || []) if (isSurf(it.e) && it.e.uid) live.set(String(it.e.uid), it.e._calcsurf);
+  return res.filter((r) => {
+    if (!r || r.uid == null) return false;
+    if (r.parent) { const d = live.get(String(r.parent)); return !!d && d.r === 'task' && (d.o || 'h') === 'h'; }
+    return live.has(String(r.uid));
+  });
+}
 registerNativeHook({
   key: KEY,
-  save: (doc) => (doc._lightcalc?.results?.length ? { results: doc._lightcalc.results.map(cleanResult).filter(Boolean) } : undefined),
+  save: (doc) => { const live = liveResults(doc); return live.length ? { results: live.map(cleanResult).filter(Boolean) } : undefined; },
   load: (doc, data) => { if (Array.isArray(data?.results)) doc._lightcalc = { results: data.results.map(cleanResult).filter(Boolean) }; else delete doc._lightcalc; },
 });
 
@@ -100,6 +117,31 @@ function lumKind(e, blocks) {
   if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
   if (/^VC_/i.test(e.name)) return null;
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
+}
+/**
+ * YUZEYHESAP armatür kuralı. FOTOMETRİ'deki lumKind yalnız kullanıcının seçtiği eklemelere uygulanır; YUZEYHESAP'ta seçim
+ * olmadığından (tüm model taranır) VoltCAD dışı bir blok ancak armatür olduğu açıkça belirtilmişse sayılır: blok adı eşlemesinde
+ * (FOTOMETRİ blockMap) kayıtlı, ARMATURTIPI ile tip atanmış (e._illum.t) ya da tip özniteliği (ATTR_TAGS.type) taşıyan ekleme.
+ * Böylece mobilya / kapı / antet blokları tek tipli projede varsayılan tiple armatür sayılmaz. İçinde böyle bir armatür
+ * bulunan bloklar açılır.
+ */
+function isMarkedLum(e, blockMap) {
+  if (e?.type !== 'INSERT' || !e.name) return false;
+  if (blockMap && Object.prototype.hasOwnProperty.call(blockMap, e.name)) return true;
+  if (sanitizeOverride(e._illum)?.t) return true;
+  return !!attrOf(e, ATTR_TAGS.type);
+}
+function hasMarkedLum(blocks, name, blockMap, depth = 0, seen = new Set()) {
+  if (depth > 8 || seen.has(name)) return false;
+  seen.add(name);
+  return !!blocks?.get(name)?.entities?.some((e) => e?.type === 'INSERT' && e.name && !symbolInfo(e.name)?.cat
+    && (isMarkedLum(e, blockMap) || hasMarkedLum(blocks, e.name, blockMap, depth + 1, seen)));
+}
+function calcLumKind(e, blocks, blockMap) {
+  const k = lumKind(e, blocks);
+  if (k !== 'leaf') return k;
+  if (isLumSymbol(e.name) || isMarkedLum(e, blockMap)) return 'leaf';
+  return hasMarkedLum(blocks, e.name, blockMap) ? 'container' : null;
 }
 const clean = (s) => String(s || '').replace(/[\\{}]/g, '');
 const ensureLayer = (doc) => { if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00'); };
@@ -372,13 +414,20 @@ function buildScene(doc, MF) {
   const C = photometryCtx();
   const { types, errors } = typesFromLibrary(C.PS);
   if (!types.length) throw new Error(errors[0] || 'Armatür tipi yok — FOTOMETRİ komutunda fotometri dosyası (.ldt / .ies) yükleyin');
-  const ents = [];
-  for (const it of lumIn(doc).values()) if (lumKind(it.e, doc.blocks)) ents.push(it.e);
-  const lums = luminairesFromInserts(ents, C.c0, { blocks: doc.blocks, classify: (e) => lumKind(e, doc.blocks) });
-  if (!lums.length) throw new Error('Çizimde armatür (aydınlatma sembolü / bloğu) yok');
+  const ents = [], ignored = new Map();
+  const classify = (e) => calcLumKind(e, doc.blocks, C.blockMap);
+  for (const it of lumIn(doc).values()) {
+    if (classify(it.e)) ents.push(it.e);
+    else if (lumKind(it.e, doc.blocks)) ignored.set(it.e.name, (ignored.get(it.e.name) || 0) + 1);
+  }
+  const lums = luminairesFromInserts(ents, C.c0, { blocks: doc.blocks, classify });
+  const ignNote = ignored.size
+    ? `${[...ignored.values()].reduce((a, b) => a + b, 0)} blok ekleme armatür sayılmadı (${[...ignored.keys()].slice(0, 4).join(', ')}${ignored.size > 4 ? ', …' : ''}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın`
+    : '';
+  if (!lums.length) throw new Error(`Çizimde armatür (aydınlatma sembolü / bloğu) yok${ignNote ? ` — ${ignNote}` : ''}`);
   const R = resolveInstances(lums, { types, blockMap: C.blockMap, defaultType: C.defType, Hm: C.Hm, toM, useElev: C.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || 'Armatür çözülemedi');
-  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length };
+  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote };
 }
 
 /** Hesaplanacak yüzeyler: seçimdeki hesap yüzeyleri, yoksa belgedeki tümü */
@@ -398,9 +447,10 @@ function roomLoops(doc, uid) {
 
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
 function computeAll(doc, list, MF) {
-  const { scene, R, toM, skipped } = buildScene(doc, MF);
+  const { scene, R, toM, skipped, ignNote } = buildScene(doc, MF);
   const rules = rulesNow();
   const rows = [], warnings = [];
+  if (ignNote) warnings.push(ignNote);
   if (skipped) warnings.push(`${skipped} armatür hesaba katılmadı: ${R.issues.slice(0, 2).join('; ')}`);
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
   if (!rules.verified) warnings.push(`Kural tablosu doğrulanmamış (${rules.label || 'örnek'})`);
@@ -516,7 +566,7 @@ registerAction('calcsurfrun', (ed, app) => {
         const store2 = results(ed.doc);
         const recs = last.rows.filter((r) => r.r).map((r) => resultRecord(r, MF, last.nLum)).filter(Boolean);
         const keep = new Set(recs.map((r) => r.uid));
-        store2.results = store2.results.filter((r) => !keep.has(r.uid)).concat(recs);
+        store2.results = liveResults(ed.doc).filter((r) => !keep.has(r.uid)).concat(recs.filter((r) => r.uid != null));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
     };
@@ -576,8 +626,8 @@ registerMenuItem({ label: 'EN 12464-1 kural tablosu (JSON)…', kbd: 'AYDKURAL',
 registerReportSection((D, ctx) => {
   const H = getHost();
   const doc = H?.modelDoc || H?.doc;
-  const res = doc?._lightcalc?.results;
-  if (!res?.length) return;
+  const res = liveResults(doc);
+  if (!res.length) return;
   const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
   const R = rulesNow();
   D.heading('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)', 2);
@@ -593,4 +643,4 @@ registerReportSection((D, ctx) => {
 });
 
 // test / iç kullanım
-export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow };
+export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults };

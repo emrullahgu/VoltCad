@@ -39,7 +39,7 @@ function setup() {
   doc.units = 6; // metre
   const msgs = [], toasts = [];
   const project = { ext: {} };
-  const S = project.ext.photometry = { params: { Hm: 2.8, MF: 0.8 }, runs: [], calc: {}, files: {}, types: [], blockMap: {} };
+  const S = project.ext.photometry = { params: { Hm: 2.8, MF: 0.8 }, runs: [], calc: {}, files: {}, types: [], blockMap: { ARM1: { type: 'A' } } };
   const hash = addFile(S, 'test.ldt', LDT);
   S.types.push({ id: 'A', hash, phi: '', lampSet: 0, Hm: '', c0: 0, emitL: 0, emitW: 0 });
   const ed = {
