@@ -360,8 +360,8 @@ test('ayarlar: normalizeSc, varsayılan, serileştirme; sourceModel en küçük/
   const M = model({ ...radialProject(), source: { SkQ: 500, Sr: 1000, uk: 6, Pk: 10, Ur: 400 } }, { system: 'TN-S', grid: { params: { SkQmin: 250 } } });
   const n = M.nodes.get('TR');
   const mx = sourceModel(n, normalizeSc({}), 'max'), mn = sourceModel(n, normalizeSc({}), 'min');
-  // max: ZQ (500 MVA, c 1,1) + KT·ZT; min: ZQ (250 MVA, c 0,95) + ZT
-  const q1 = gridZ({ SkQ: 500, Un: 400, c: 1.1 }), q2 = gridZ({ SkQ: 250, Un: 400, c: 0.95 });
+  // max: ZQ (500 MVA, cQmax 1,1) + KT·ZT; min: ZQ (250 MVA, cQmin 1,0 — OG şebekesinin c'si, 6.2 / Tablo 1) + ZT
+  const q1 = gridZ({ SkQ: 500, Un: 400, c: 1.1 }), q2 = gridZ({ SkQ: 250, Un: 400, c: 1.0 });
   ok(mx.Z1.X, q1.X + KT * XT, 1e-9); ok(mn.Z1.X, q2.X + XT, 1e-9);
   assert.ok(!mn.minFromMax);
 });

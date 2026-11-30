@@ -46,8 +46,12 @@ Her işletme modu ve her enerjili ada için:
    (5.3.1): iç gerilimler sıfır, arıza yerinde c·Un/√3.
 3. Asenkron motorlar (en büyük akımda) devre kablosuyla seri şönttür. Evirici kaynaklar (KGK, FV, depolama) akım sınırlı
    enjeksiyondur.
-4. Düğüm admitans matrisi (Y-bus) kurulur, kısmi pivotlu Gauss-Jordan ile tersi alınır (Z-bus). Zii arıza yerindeki
-   Thevenin empedansı, Zij transfer empedansıdır. Sıfır bileşen ağı ayrı kurulur; topraklı yıldız noktasına bağlanmayan
+4. Düğüm admitans matrisi (Y-bus) seyrek kurulur; tam tersi alınmaz, karmaşık LDLᵀ ile (en küçük derece sıralaması,
+   pivotsuz) çarpanlarına ayrılır ve yalnız gereken Z-bus elemanları okunur (`zSolve`, `src/net/sczbus.js`): köşegen
+   Zii yok-ağacı yolu boyunca, kaynak / motor düğümlerinin sütunları ileri-geri yerine koymayla. Radyal ağda dolgu
+   oluşmaz, iş doğrusal kalır (1000 panoluk ağaç birkaç on ms; yoğun O(n³) tersle saniyeler sürüyordu). Pivotsuz
+   ayrıştırma güvenlidir: dal / şönt admitansları dördüncü çeyrekte olduğundan e^(jπ/4)·Y'nin gerçel kısmı simetrik
+   pozitif tanımlıdır. Zii arıza yerindeki Thevenin empedansı, Zij transfer empedansıdır. Sıfır bileşen ağı ayrı kurulur; topraklı yıldız noktasına bağlanmayan
    düğümlerde Ik1 hesaplanmaz.
 5. Devre uçları yapraktır: Zuç = Zbara + Zkablo; motorlu yaprakta motor ayrıca paralel (bu motor çıkarılmış bara
    empedansı üzerinden).
@@ -57,7 +61,8 @@ Sonuçlar bara ve devre (cihaz yeri) başınadır:
 - **Şalterde** (devre başı = bara): I"k3 max, ip, I"k1 max — kesme kapasitesi (Icn / Icu) denetimi için.
 - **Kablo sonunda**: I"k3 min, I"k2 min (3 fazlı devrede), I"k1 min, Zloop — otomatik kesme ve kablo koruması için.
 - Zarf: en büyük akımlar etkin modların en büyüğü, en küçük akımlar en küçüğü; **belirleyici mod** saklanır
-  (`envelope`, `src/net/opmodes.js`).
+  (`envelope`, `src/net/opmodes.js`). Bir modda kaynak sonsuzsa (S"kQ yok, trafosuz şebeke) o yerde en büyük akımlar
+  **∞** gösterilir (değer null, belirleyici mod o mod); başka modların sonlu değeri en kötü durumu temsil etmez.
 - Mod bazında kaynak katkıları: Ij = |Zki·I"k / Zkaynak| (motorlar toplu; evirici sınır akımıyla).
 
 ## Bağıntılar (IEC 60909-0:2016 madde numaralarıyla)
@@ -68,7 +73,7 @@ Sonuçlar bara ve devre (cihaz yeri) başınadır:
 | Üç faz | I"k3 = c·Un / (√3·\|Z(1)\|) | 7.2 |
 | Faz-faz | I"k2 = c·Un / \|Z(1) + Z(2)\|, Z(2) = Z(1) → (√3/2)·I"k3 | 7.3 |
 | Faz-toprak | I"k1 = √3·c·Un / \|Z(1) + Z(2) + Z(0)\|; Zloop = \|2Z(1) + Z(0)\|/3 | 7.5 |
-| Şebeke | ZQ = c·Un²/S"kQ, XQ = ZQ/√(1 + (RQ/XQ)²) (AG'ye indirgenmiş) | 6.2 |
+| Şebeke | ZQ = c·Un²/S"kQ, XQ = ZQ/√(1 + (RQ/XQ)²) (AG'ye indirgenmiş); OG + trafoda c = cQ, OG şebekesinin katsayısı (1,10 / 1,00) | 6.2, Tablo 1 |
 | Trafo | ZT = uk·Ur²/Sr, RT = Pk·Ur²/Sr², KT = 0,95·cmax/(1 + 0,6·xT) (Z(0)'a da uygulanır) | 6.3 |
 | Jeneratör | X"d = x"d·UrG²/SrG, RGf = 0,15·X"d (UrG ≤ 1 kV), KG = (Un/UrG)·cmax/(1 + x"d·sin φrG) | 6.6 |
 | Asenkron motor | ZM = (1/(ILR/IrM))·UrM²/SrM, SrM = PrM/(η·cos φ), RM/XM = 0,42 (AG motor grubu); ihmal: ΣIrM ≤ %1·I"k | 6.10 (2001: 3.8 — baskıya göre doğrulanmalı) |
@@ -87,10 +92,16 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 | c | cmax | cmin |
 | İletken | 20 °C | θe (varsayılan 80 °C) |
 | Şebeke | S"kQ max | S"kQ min (yoksa S"kQ max; bilgi bulgusu) |
-| Trafo | KT ile | KT yok (güvenli taraf; mevcut `sourceLoopZ` kabulü) |
+| OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,95 DEĞİL) |
+| Trafo | KT ile | KT yok — mevcut `sourceLoopZ` kabulüyle tutarlılık için (aşağıdaki nota bakın) |
 | Jeneratör | KG ile | KG ile |
 | Motor | ayara göre (otomatik: %1 ölçütü) | yok |
 | Evirici | sınır akımı (ayarla kapatılabilir) | yalnız gerilim kaynağı olmayan adada |
+
+Not (KT, en küçük akım): KT = 0,95·cmax/(1 + 0,6·xT) tipik dağıtım trafolarında 1'den BÜYÜKTÜR (ör. 1000 kVA, uk %6:
+KT = 1,0092). KT'nin en küçük akımda uygulanmaması empedansı küçültür, Ik3min / Ik1min'i ~%1 BÜYÜK verir — yani
+güvenli taraf DEĞİLDİR. Fark küçüktür ve mevcut panel.js / `sourceLoopZ` hesabıyla birebir tutarlılık için böyle
+bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırakılmalıdır.
 
 ## Varsayımlar ve tipik değerler (standart değeri DEĞİL — kullanıcı değiştirir)
 
@@ -106,6 +117,7 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 - KGK / FV / depolama akım sınırı k·Ir ürün / kullanıcı verisidir (ağ modeli varsayılanları 1,5 / 1,2).
 - Kesme akımında μ, q için tmin listelenen değerlerin (0,02 / 0,05 / 0,1 / 0,25 s) arasındaysa küçük olanın bağıntısı.
   Ith'de n = 1 (jeneratör yakınında güvenli taraf).
+- OG + trafo kaynağında OG şebeke anma gerilimi (UnQ) girilmemişse 1 kV üstü kabul edilir (cQ 1,10 / 1,00).
 - Tek gerilim seviyesi: bir ada içinde tüm baralar aynı anma geriliminde kabul edilir (farklıysa uyarı).
 
 ## Sınırlar

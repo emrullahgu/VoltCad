@@ -84,6 +84,7 @@ async function exportCsv() {
 // ---------------- biçimleme ----------------
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
+const kAi = (inf, v, d = 2) => (inf && v == null ? '∞' : kA(v, d)); // sonsuz kaynaklı modda en büyük akım verilmez
 const SEV = { error: ['Hata', 'var(--danger)'], warn: ['Uyarı', '#e0a030'], unchecked: ['Denetlenemedi', '#a080e0'], info: ['Bilgi', 'var(--muted)'] };
 
 // ---------------- sekme ----------------
@@ -110,8 +111,8 @@ function renderTab(el) {
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
   const rows = R.buses.map((b) => h('tr', {},
     h('td', {}, b.name),
-    h('td', { style: 'text-align:right', title: b.Ik3maxMode ? `belirleyici mod: ${mn(b.Ik3maxMode)}` : '' }, b.infinite && b.Ik3max == null ? '∞' : kA(b.Ik3max)),
-    h('td', { style: 'text-align:right' }, kA(b.ipmax)),
+    h('td', { style: 'text-align:right', title: b.Ik3maxMode ? `belirleyici mod: ${mn(b.Ik3maxMode)}` : '' }, kAi(b.infinite, b.Ik3max)),
+    h('td', { style: 'text-align:right' }, kAi(b.infinite, b.ipmax)),
     h('td', { style: 'text-align:right', title: b.Ik1minMode ? `belirleyici mod: ${mn(b.Ik1minMode)}` : (b.atMin?.ik1Reason || '') }, kA(b.Ik1min, 3)),
     h('td', { style: 'text-align:right' }, kA(b.Ik3min))));
   el.replaceChildren(
@@ -174,20 +175,20 @@ export async function scDialog(view = 'buses') {
         if (!b.energizedIn.length) return h('tr', {}, td(b.name), h('td', { colspan: 12, class: 'muted' }, 'hiçbir modda enerjili değil'));
         const a = b.atMax;
         return h('tr', {}, td(b.name), td(a?.sys || '—'),
-          tdr(b.infinite && b.Ik3max == null ? '∞' : kA(b.Ik3max), mn(b.Ik3maxMode)), tdr(kA(b.ipmax)), tdr(nf(a?.kappa, 3), a?.method || ''), tdr(kA(b.Ibmax)), tdr(kA(b.Ithmax)),
-          tdr(kA(b.Ik2max)), tdr(kA(b.Ik1max)), tdr(kA(b.Ik3min), mn(b.Ik3minMode)), tdr(kA(b.Ik2min)), tdr(kA(b.Ik1min, 3), b.Ik1min == null ? b.atMin?.ik1Reason || '' : mn(b.Ik1minMode)),
+          tdr(kAi(b.infinite, b.Ik3max), mn(b.Ik3maxMode)), tdr(kAi(b.infinite, b.ipmax)), tdr(nf(a?.kappa, 3), a?.method || ''), tdr(kAi(b.infinite, b.Ibmax)), tdr(kAi(b.infinite, b.Ithmax)),
+          tdr(kAi(b.infinite, b.Ik2max)), tdr(kA(b.Ik1max)), tdr(kA(b.Ik3min), mn(b.Ik3minMode)), tdr(kA(b.Ik2min)), tdr(kA(b.Ik1min, 3), b.Ik1min == null ? b.atMin?.ik1Reason || '' : mn(b.Ik1minMode)),
           td(h('span', { style: 'font-size:11px' }, `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`)));
       });
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, th('Bara'), th('Sistem'), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th('Belirleyici mod (max / min)'))),
           h('tbody', {}, ...rows))),
-        h('p', { class: 'note' }, `Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, ${nf(draft.thetaE, 0)} °C, S"kQmin, KT yok. Zarf: etkin işletme modlarının en kötüsü; hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem ${draft.method} (${SC_CLAUSE.ip}). Ith: Tk = ${nf(draft.Tk, 2)} s, n = 1 (${SC_CLAUSE.ith}).`));
+        h('p', { class: 'note' }, `Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, ${nf(draft.thetaE, 0)} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım ∞); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem ${draft.method} (${SC_CLAUSE.ip}). Ith: Tk = ${nf(draft.Tk, 2)} s, n = 1 (${SC_CLAUSE.ith}).`));
     }
 
     function circuitsView(R, mn) {
       const rows = R.circuits.map((c) => h('tr', {}, td(c.name), td(c.desc || ''), td(c.phases === 3 ? '3F' : '1F'), td(c.cable?.cable || ''), tdr(nf(c.cable?.L, 1)), tdr(nf(c.cable?.S, 1)),
-        tdr(kA(c.atBreaker?.Ik3max)), tdr(kA(c.atBreaker?.ipmax)), tdr(kA(c.atBreaker?.Ik1max)),
+        tdr(kAi(c.atBreaker?.infinite, c.atBreaker?.Ik3max)), tdr(kAi(c.atBreaker?.infinite, c.atBreaker?.ipmax)), tdr(kA(c.atBreaker?.Ik1max)),
         tdr(kA(c.Ik3min, 3)), tdr(kA(c.Ik2min, 3)), tdr(kA(c.Ik1min, 3), c.Ik1min == null ? c.atMin?.ik1Reason || '' : mn(c.Ik1minMode)),
         tdr(c.atMin?.Zloop == null ? '—' : nf(c.atMin.Zloop * 1000, 1))));
       return h('div', {},
@@ -282,6 +283,6 @@ registerReportSection((D, ctx = {}) => {
     ['İşletme modları', R.modes.map((m) => m.name).join(', ')],
   ], 8.5, 34);
   D.table([{ t: 'Bara', w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: 'Belirleyici mod', w: 31 }],
-    R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, f(b.Ik3max), f(b.ipmax), f(b.Ik1max), f(b.Ik3min), f(b.Ik1min, 3), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
+    R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, b.infinite && b.Ik3max == null ? '∞' : f(b.Ik3max), b.infinite && b.ipmax == null ? '∞' : f(b.ipmax), f(b.Ik1max), f(b.Ik3min), f(b.Ik1min, 3), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
   for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(`Kısa devre: ${i.text}`);
 });
