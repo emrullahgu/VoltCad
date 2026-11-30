@@ -21,11 +21,34 @@ const KEY = 'loadflow';
 let fallback = null;
 let panelEl = null;
 
-/** Proje kapsamlı ayarlar (normalize edilmiş; yerinde saklanan nesne) */
+/**
+ * Eski proje uyumu: kullanıcı KAYIPRAPOR'da RDF ya da trafo eşzamanlılık katsayısını varsayılandan (1) farklı girmişse ve
+ * YUKAKISI henüz hiç yapılandırılmamışsa (project.ext.loadflow yok), "KAYIPRAPOR akımlarını yük akışından al" kapalı başlar —
+ * yük akışı akımları bu iki ayarı devre dışı bırakacağından mevcut kayıp toplamları sessizce değişmesin.
+ */
+function legacyLossDefaults(P) {
+  const ls = P?.ext?.losses;
+  if (!ls || typeof ls !== 'object') return {};
+  const nd = (v) => v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v !== 1;
+  return nd(ls.rdf) || nd(ls.trafoKs) ? { losses: false } : {};
+}
+
+/** Salt okunur ayarlar: proje eklenti verisini OLUŞTURMAZ (KAYIPRAPOR kaynağı, rapor, sağlayıcı bunu kullanır) */
+export function lfRead() {
+  const P = getHost()?.project?.();
+  if (!P) return (fallback ||= normalizeLfSettings({}));
+  const raw = P.ext?.[KEY];
+  return raw ? normalizeLfSettings(raw) : normalizeLfSettings(legacyLossDefaults(P));
+}
+
+/** Proje kapsamlı ayarlar (normalize edilmiş; yerinde saklanan nesne). Yoksa oluşturur — yalnız kullanıcı YUKAKISI'yı açınca */
 export function lfState() {
   const H = getHost();
-  if (!H?.project?.()) return (fallback ||= normalizeLfSettings({}));
+  const P = H?.project?.();
+  if (!P) return (fallback ||= normalizeLfSettings({}));
+  const fresh = !P.ext?.[KEY];
   const raw = extData(KEY, {});
+  if (fresh) Object.assign(raw, legacyLossDefaults(P));
   const n = normalizeLfSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);
@@ -56,7 +79,7 @@ export function computeLoadFlow(ctx = {}) {
   const list = ctx.list || P.list || [];
   const source = ctx.source !== undefined ? ctx.source : P.source;
   const mdoc = H?.modelDoc || H?.doc || null;
-  const st = normalizeLfSettings({ ...(ctx.settings ? { ...lfState(), ...ctx.settings } : lfState()) });
+  const st = normalizeLfSettings({ ...(ctx.settings ? { ...lfRead(), ...ctx.settings } : lfRead()) });
   const mode = ctx.mode ?? st.mode;
   let key = null;
   try { key = JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0]); } catch { key = null; }
@@ -89,11 +112,14 @@ registerTab({ key: KEY, label: 'Yük akışı', render: (el) => { panelEl = el; 
 registerLossLoadSource(({ list, source } = {}) => {
   const H = getHost();
   if (!H?.project?.()) return null;
-  const st = lfState();
+  const st = lfRead(); // ext verisi oluşturmaz (rapor bölümünü kendiliğinden açmasın)
   if (!st.losses) return null;
   const r = computeLoadFlow({ list, source });
   if (!r?.L?.converged || !r.L.S.sources.size) return null;
-  return lossAdapter(r.L, r.M);
+  const a = lossAdapter(r.L, r.M);
+  // yük akışı akımları ve kaynak |S| kullanılır: KAYIPRAPOR'un RDF ve trafo ks ayarları bu durumda etkisizdir
+  if (a && a.label) a.label += a.transformerKVA != null ? ' — RDF ve trafo eşzamanlılık katsayısı uygulanmaz' : ' — RDF uygulanmaz';
+  return a;
 });
 // Sonraki birimler: ext-api loadFlowResult({mode?, settings?})
 registerLoadFlowProvider((opts = {}) => {

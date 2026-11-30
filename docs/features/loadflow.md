@@ -157,7 +157,17 @@ toplamdır (KCL tam).
 - trafo yükü: proje kaynağının |S| [kVA].
 
 Modelde olmayan satır için `null` döner ve kayıp raporu devre Ib'sine düşer; enerjisiz devre sıfır akımlıdır. Kayıp raporu
-akım kaynağını "yük akışı (mod, θ, ks)" olarak yazar.
+akım kaynağını "yük akışı (mod, θ, ks) — RDF ve trafo eşzamanlılık katsayısı uygulanmaz" olarak yazar.
+
+- **RDF ve trafo ks**: yük akışı akımları zaten eşzamanlılık (pano ks) içerir; bu kaynak etkinken KAYIPRAPOR'un "Devre
+  yükleme katsayısı (RDF)" ve (kaynak |S| verildiğinde) "Trafo yükü eşzamanlılık katsayısı" alanları **uygulanmaz**. Bu
+  alanların etkili olması için YUKAKISI sekmesinde "KAYIPRAPOR akımlarını yük akışından al" kapatılır.
+- **Eski proje uyumu**: YUKAKISI hiç yapılandırılmamışsa (`project.ext.loadflow` yok) ve KAYIPRAPOR'da RDF ya da trafo ks
+  1'den farklı girilmişse, seçenek kapalı başlar (mevcut kayıp toplamları değişmez); sekme ilk açıldığında bu değer kalıcı
+  olarak `losses: false` yazılır ve kullanıcı isterse açar.
+- KAYIPRAPOR hesabı, rapor ve sağlayıcı ayarları salt okunur (`lfRead`) okur; `project.ext.loadflow` yalnız YUKAKISI
+  sekmesi açıldığında oluşturulur. Elektrik hesap raporundaki "Yük akışı" bölümü de yalnız bu durumda (ve "Elektrik hesap
+  raporuna ekle" açıkken) eklenir.
 
 ## Diğer birimler için arayüz
 
