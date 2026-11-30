@@ -3,7 +3,7 @@
 // Emin / Eort / Emax / U0 / g2, çizime ızgara değerleri ve eş aydınlık eğrileri, Hesap sekmesinde tek nokta kontrolü,
 // elektrik hesap raporunda "Ek hesaplar" bölümü. ARMATURTIPI: seçili armatürlere tip / yükseklik / eğim atama.
 // Hesap kodu: src/light/illum.js (çekirdek), src/light/phfile.js (dosya, TILT, tip B → C, saklama), src/photometry.js.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData, mfAssist } from '../ext-api.js';
 import { gridField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
 import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary } from '../light/phfile.js';
@@ -344,7 +344,7 @@ function openDialog() {
     add('Genel montaj yüksekliği (döşemeden) [m] — proje kabulü', num('Hm', { min: '0' }));
     add('Ekleme Z yükseltisini montaj yüksekliği say', chk('useElev'));
     add('Çalışma düzlemi yüksekliği [m] — proje kabulü', num('wp', { min: '0' }));
-    add('Bakım faktörü MF — proje kabulü', num('MF', { min: '0', max: '1', step: '0.01' }));
+    add('Bakım faktörü MF — proje kabulü', mfAssist(num('MF', { min: '0', max: '1', step: '0.01' }), { source: 'FOTOMETRI', ring, toM: H.unitMm() / 1000, hm: () => +P.Hm - +P.wp }, (v) => { P.MF = v; last = null; }));
     add('Izgara aralığı [m] — proje kabulü', num('spacing', { min: '0', step: '0.05' }));
     add('Ölçü türü', h('select', { onchange: (e) => { P.measure = e.target.value; last = null; } }, ...MEASURES.map((k) => h('option', { value: k, selected: P.measure === k }, MEASURE_LABELS[k]))));
     add('Ev / Esz yüz yönü [°] (UCS X ekseninden, saat yönü tersine)', num('az'));
@@ -515,7 +515,7 @@ function renderCalc() {
   add('Eğim [°] (C0 yönüne)', num('tilt'));
   add('Yanal eğim [°] (C90 yönüne)', num('roll'));
   add('Ev / Esz yüz yönü [°]', num('az'));
-  add('MF', num('MF', { min: '0', max: '1', step: '0.01' }));
+  add('MF', mfAssist(num('MF', { min: '0', max: '1', step: '0.01' }), { source: 'FOTOMETRI tek nokta' }, (v) => { c.MF = v; upd(); }));
   const runsBox = h('div', {});
   function upd() {
     save();

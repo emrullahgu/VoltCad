@@ -820,7 +820,8 @@ app.lightDialog = (ring) => {
     add('Mahal türü', preset); add('Hedef Ē [lx]', eIn);
     add('Tavan yüksekliği H [m]', inp('H')); add('Çalışma düzlemi [m]', inp('wp')); add('Sarkma [m]', inp('susp'));
     add('Armatür akısı Φ [lm]', inp('phi')); add('Armatür gücü [W]', inp('P'));
-    add('Kullanım faktörü UF', inp('UF', { step: '0.01' })); add('Bakım faktörü MF', inp('MF', { step: '0.01' }));
+    const mfField = (el) => { try { return (EXT.mfAssist && EXT.mfAssist(el, { source: 'AYD', k: () => res?.k }, (v) => { st.MF = v; upd(); })) || el; } catch { return el; } }; // d2x/maint: CIE 97 MF düğmesi
+    add('Kullanım faktörü UF', inp('UF', { step: '0.01' })); add('Bakım faktörü MF', mfField(inp('MF', { step: '0.01' })));
     add('Armatür', symSel); add('Sembol boyu [m]', inp('size', { step: '0.05' }));
     function upd() {
       try { localStorage.setItem('voltcad.light', JSON.stringify(st)); } catch { /* yok say */ }

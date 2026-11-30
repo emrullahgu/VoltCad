@@ -286,4 +286,14 @@ export function registerLossLoadSource(fn) { registry.lossLoadSources.push(fn); 
 export function lossLoadSource(ctx) {
   for (const fn of registry.lossLoadSources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Kayıp yük kaynağı', err); } }
   return null;
+// ---- d2x/maint ----
+// Bakım faktörü yardımcısı (CIE 97 yöntemi, src/ext/maint.js kaydeder):
+//   registerMfAssist((input, ctx, onPick) => HTMLElement)  MF giriş alanını "hesapla" düğmesiyle sarar.
+//     ctx: {source, k?: () => oda indeksi, ring?, toM?, hm?: () => m}; onPick(MF) seçilen tasarım MF'sini alana yazar.
+//   mfAssist(input, ctx, onPick)  kayıt yoksa (ya da hata olursa) alanı aynen döndürür — eski davranış korunur.
+registry.mfAssist = null;
+export function registerMfAssist(fn) { registry.mfAssist = fn; }
+export function mfAssist(input, ctx, onPick) {
+  if (!registry.mfAssist) return input;
+  try { return registry.mfAssist(input, ctx || {}, onPick) || input; } catch (err) { console.warn('MF yardımcısı hatası', err); return input; }
 }
