@@ -396,7 +396,7 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
       for (let k = ka; k <= kb; k++) {
         const lam = (k * step - da) / dd;
         const px = ax + ex * lam, py = ay + ey * lam;
-        const t = (px - bx) * dx + (py - by) * dy - sgn * k * along;
+        const t = (px - bx) * dx + (py - by) * dy - k * along;
         (buckets[k - k0] ||= []).push(t);
       }
     }
@@ -408,8 +408,8 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     if (!ts || ts.length < 2) continue;
     ts.sort((u, v) => u - v);
     const k = q + k0;
-    // çizginin kendi orijini: base + (sgn·k)·offset
-    const lx = bx + sgn * k * ox, ly = by + sgn * k * oy;
+    // çizginin kendi orijini: base + k·offset (normal çevrilse de adım = offset·n > 0 olduğundan k. çizgi budur)
+    const lx = bx + k * ox, ly = by + k * oy;
     for (let i = 0; i + 1 < ts.length; i += 2) {
       const t0 = ts[i], t1 = ts[i + 1];
       if (!(t1 - t0 > 1e-12 * (1 + Math.abs(t0)))) continue;

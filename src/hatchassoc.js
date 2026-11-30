@@ -341,27 +341,59 @@ export function assocBeforeCommit(doc, changes) {
   for (const c of changes) if (c && c.after == null) { const u = doc.items.get(c.id)?.e?.uid ?? c.before?.uid; if (u) deleted.add(u); }
   let live = null;
   const isLive = (u) => { live ||= uidIndex(doc); return !!u && live.has(u) && !deleted.has(u); };
-  // kopyalanmış nesneler: eski UID → ekleme kaydı (ilk kopya)
+  // kopyalanmış nesneler: eski UID → ekleme kayıtları (DİZİ/ARRAY tek commit'te aynı nesnenin birden çok kopyasını ekler)
   const copies = new Map();
-  for (const c of adds) { const u = c.after.uid; if (u && c.after.type !== 'HATCH' && isLive(u) && !copies.has(u)) copies.set(u, c); }
+  for (const c of adds) { const u = c.after.uid; if (u && c.after.type !== 'HATCH' && isLive(u)) { if (!copies.has(u)) copies.set(u, []); copies.get(u).push(c); } }
   // kopyanın kesin UID'si damgada (uid.js stampChanges) verilir: burada yer tutucu konur, commit sonunda
   // (resolveCopyRefs) yer tutucu → kopya nesnenin damgalanmış UID'si ile değiştirilir
-  const fresh = new Map(); // eski UID → yer tutucu
+  const fresh = new Map(); // kopya ekleme kaydı → yer tutucu
   let pending = PENDING.get(doc);
   if (!pending) { pending = new Map(); PENDING.set(doc, pending); }
-  const renew = (u) => {
-    if (fresh.has(u)) return fresh.get(u);
+  const renew = (cc) => {
+    if (fresh.has(cc)) return fresh.get(cc);
     const nu = 'p' + newUid();
-    fresh.set(u, nu);
-    pending.set(nu, copies.get(u));
+    fresh.set(cc, nu);
+    pending.set(nu, cc);
     return nu;
   };
+  // Aynı kaynak sınırın birden çok kopyası varsa tarama kopyası, kendisiyle birlikte dönüşmüş sınır yollarına en yakın
+  // düşen sınır kopyasına bağlanır (kopyanın örnek noktalarının tarama halkalarına ortalama uzaklığı en küçük olan).
+  const samples = new Map();
+  const sampleOf = (cc) => {
+    if (samples.has(cc)) return samples.get(cc);
+    const prims = [], pts = [];
+    try { tess(cc.after, { m: I, layer: null, color: null, blocks: doc?.blocks, depth: 0, styles: doc?.textStyles }, prims); } catch { /* örneksiz */ }
+    for (const p of prims) {
+      if (p.t === 'pl') for (let i = 0; i < p.pts.length; i += 2) pts.push(p.pts[i], p.pts[i + 1]);
+      else if (p.t === 'fill') for (const r of p.rings) for (let i = 0; i < r.length; i += 2) pts.push(r[i], r[i + 1]);
+    }
+    const n = pts.length / 2, st = Math.max(1, Math.ceil(n / 32)), out = [];
+    for (let i = 0; i < n; i += st) out.push(pts[2 * i], pts[2 * i + 1]);
+    samples.set(cc, out);
+    return out;
+  };
+  const pick = (u, rings) => {
+    const list = copies.get(u);
+    if (list.length === 1 || !rings.length) return list[0];
+    let best = list[0], bs = Infinity;
+    for (const cc of list) {
+      const s = sampleOf(cc);
+      if (!s.length) continue;
+      let sum = 0;
+      for (let i = 0; i < s.length; i += 2) sum += ringsDist(rings, s[i], s[i + 1]);
+      const sc = sum / (s.length / 2);
+      if (sc < bs) { bs = sc; best = cc; }
+    }
+    return best;
+  };
+  const multi = [...copies.values()].some((l) => l.length > 1);
   for (const c of adds) {
     const e = c.after;
     if (e.type !== 'HATCH' || !e._hassoc || !isLive(e.uid)) continue; // yeni tarama ya da yer değiştirme
     const a = e._hassoc, refs = assocUids(a);
     if (refs.length && refs.every((u) => copies.has(u))) {
-      const m = (u) => renew(u);
+      const rings = multi ? pathRings(e.boundaryPaths) : [];
+      const m = (u) => renew(pick(u, rings));
       const na = { ...a };
       if (a.p) na.p = m(a.p);
       if (a.o) na.o = a.o.map(m);
@@ -371,6 +403,22 @@ export function assocBeforeCommit(doc, changes) {
       c.after = dropAssoc(e);
     }
   }
+}
+
+/** (x,y) noktasının halkaların kenarlarına en küçük uzaklığı */
+function ringsDist(rings, x, y) {
+  let best = Infinity;
+  for (const r of rings) {
+    const m = r.length / 2;
+    for (let i = 0; i < m; i++) {
+      const j = i + 1 === m ? 0 : i + 1;
+      const ax = r[2 * i], ay = r[2 * i + 1], ex = r[2 * j] - ax, ey = r[2 * j + 1] - ay, L2 = ex * ex + ey * ey;
+      const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)) : 0;
+      const d = Math.hypot(ax + ex * t - x, ay + ey * t - y);
+      if (d < best) best = d;
+    }
+  }
+  return best;
 }
 
 /** assocBeforeCommit yer tutucuları (belge başına; aynı commit'in sonunda çözülür) */

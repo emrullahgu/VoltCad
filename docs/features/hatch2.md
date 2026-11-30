@@ -36,7 +36,7 @@ HATCHEDIT ayrıca:
 | HPSCALE / HPANG | gerçek | 1 / 0 | Desen ölçeği / açısı (derece) |
 | HPSPACE / HPDOUBLE | gerçek / tam | 1 / 0 | Kullanıcı tanımlı aralık / çift |
 | HPASSOC | tam | 1 | İlişkili tarama |
-| HPISLANDDETECTION | tam | 0 | 0 Normal, 1 Dış, 2 Yok say |
+| HPISLANDDETECTION | tam | 1 | 0 Normal, 1 Dış, 2 Yok say |
 | HPSEPARATE | tam | 0 | Birden çok sınırda ayrı taramalar |
 | GFNAME | tam | 1 | 1 LINEAR, 2 CYLINDER, 3 INVCYLINDER, 4 SPHERICAL, 5 INVSPHERICAL, 6 HEMISPHERICAL, 7 INVHEMISPHERICAL, 8 CURVED, 9 INVCURVED |
 | GFANG / GFSHIFT | gerçek / tam | 0 / 0 | Gradyan açısı / 0 ortalanmış, 1 kaydırılmış |

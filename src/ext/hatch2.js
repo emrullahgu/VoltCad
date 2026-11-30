@@ -72,7 +72,7 @@ const SV = [
   ['HPASSOC', 'int', 1, 'İlişkili tarama (1) / ilişkisiz (0)', intIn(0, 1)],
   ['HPDOUBLE', 'int', 0, 'Kullanıcı tanımlı desende çift tarama (1)', intIn(0, 1)],
   ['HPSPACE', 'real', 1, 'Kullanıcı tanımlı desen çizgi aralığı', realPos],
-  ['HPISLANDDETECTION', 'int', 0, 'Ada algılama: 0 Normal, 1 Dış, 2 Yok say', intIn(0, 2)],
+  ['HPISLANDDETECTION', 'int', 1, 'Ada algılama: 0 Normal, 1 Dış, 2 Yok say', intIn(0, 2)],
   ['HPSEPARATE', 'int', 0, 'Birden çok sınırda ayrı taramalar (1)', intIn(0, 1)],
   ['GFNAME', 'int', 1, 'Gradyan: 1 Doğrusal … 9 Ters eğri', intIn(1, 9)],
   ['GFANG', 'real', 0, 'Gradyan açısı (derece)', real],
@@ -97,7 +97,7 @@ function defaults() {
     kind: name === 'SOLID' ? 'solid' : name === '_USER' ? 'user' : 'pattern',
     patternName: name === '_USER' || name === 'SOLID' ? 'ANSI31' : name,
     scale: name === '_USER' ? getSysvar('HPSPACE', 1) : getSysvar('HPSCALE', 1), angle: getSysvar('HPANG', 0), spacing: getSysvar('HPSPACE', 1), double: !!getSysvar('HPDOUBLE', 0),
-    style: getSysvar('HPISLANDDETECTION', 0), assoc: !!getSysvar('HPASSOC', 1), separate: !!getSysvar('HPSEPARATE', 0),
+    style: getSysvar('HPISLANDDETECTION', 1), assoc: !!getSysvar('HPASSOC', 1), separate: !!getSysvar('HPSEPARATE', 0),
     originMode: 'current', origin: { x: 0, y: 0 },
     gradient: {
       name: GRADIENT_NAMES[(getSysvar('GFNAME', 1) || 1) - 1] || 'LINEAR', angle: getSysvar('GFANG', 0), centered: !getSysvar('GFSHIFT', 0),
@@ -587,13 +587,13 @@ registerInit((H) => {
   };
   // HATCH istem seçenekleri: AS (ilişkili), AD (ada algılama); diğerleri (T boşluk toleransı) önceki işleyiciye
   const prev = registry.toolOptions?.hatch;
-  const hint = (ed, tool) => ` · AS=İlişkili (${getSysvar('HPASSOC', 1) ? 'Evet' : 'Hayır'}) AD=Ada (${['Normal', 'Dış', 'Yok say'][getSysvar('HPISLANDDETECTION', 0)]})${prev?.hint?.(ed, tool) ?? ''}`;
+  const hint = (ed, tool) => ` · AS=İlişkili (${getSysvar('HPASSOC', 1) ? 'Evet' : 'Hayır'}) AD=Ada (${['Normal', 'Dış', 'Yok say'][getSysvar('HPISLANDDETECTION', 1)]})${prev?.hint?.(ed, tool) ?? ''}`;
   registry.toolOptions.hatch = {
     hint,
     onValue: (ed, s, tool) => {
       const v = String(s).trim().toUpperCase();
       if (v === 'AS') { setSysvar('HPASSOC', getSysvar('HPASSOC', 1) ? 0 : 1); ed.app.message(`İlişkili tarama: ${getSysvar('HPASSOC') ? 'Evet' : 'Hayır'}`); repaint(ed, tool, prev); return true; }
-      if (v === 'AD') { setSysvar('HPISLANDDETECTION', (getSysvar('HPISLANDDETECTION', 0) + 1) % 3); ed.app.message(`Ada algılama: ${STYLE_LABELS[getSysvar('HPISLANDDETECTION')]}`); repaint(ed, tool, prev); return true; }
+      if (v === 'AD') { setSysvar('HPISLANDDETECTION', (getSysvar('HPISLANDDETECTION', 1) + 1) % 3); ed.app.message(`Ada algılama: ${STYLE_LABELS[getSysvar('HPISLANDDETECTION')]}`); repaint(ed, tool, prev); return true; }
       return !!prev?.onValue?.(ed, s, tool);
     },
     onEnter: (ed, tool) => !!prev?.onEnter?.(ed, tool),

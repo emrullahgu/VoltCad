@@ -6,10 +6,10 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
-import { CadDocument } from '../src/document.js';
+import { CadDocument, transformEntity } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { plotPdf, hatchSegments } from '../src/pdf.js';
-import { tess, I } from '../src/geometry.js';
+import { tess, I, translate } from '../src/geometry.js';
 import { registry, getSysvar, setSysvar } from '../src/ext-api.js';
 import {
   parsePat, formatPat, BUILTIN_PATTERNS, VOLTCAD_PAT, findPattern, patternToDefLines, patternFromDefLines, userDefLines, defLinesOf,
@@ -154,6 +154,38 @@ test('kesikli desen: evre çizgi orijininden, parça sayısı ve kapsama oranı;
   assert.ok(near(row2[0][0], 2.5) && near(row2[0][2], 7.5), JSON.stringify(row2[0]));
   const row1 = q.segs.filter((s) => near(s[1], 25)).sort((a, b) => a[0] - b[0]);
   assert.ok(near(row1[0][0], 0) && near(row1[0][2], 5));
+});
+
+test('negatif adım (dy < 0, ayna dönüşümü): çizgiler sınırın içinde kalır, kesik evresi doğru çizgi orijininden', () => {
+  // '*B / 0, 0,0, 0,-3' → y = 0…10 halkasında y = 0 (alt kenar, yarı açık), 3, 6, 9 — eskiden −9, −6, −3 çıkıyordu
+  const B = parsePat('*B\n0, 0,0, 0,-3\n').patterns[0];
+  const rb = familySegments([[0, 0, 10, 0, 10, 10, 0, 10]], patternToDefLines(B, {})[0]);
+  const ys = [...new Set(rb.segs.map((s) => +s[1].toFixed(9)))].sort((a, b) => a - b);
+  assert.ok(ys.length >= 3 && ys.every((y) => y >= 0 && y <= 10), JSON.stringify(ys));
+  assert.ok([3, 6, 9].every((y) => ys.includes(y)));
+  // evre: k = −1 çizgisi (y = 75) orijini base − offset = (−2,5; 75) → ilk kesik 0…2,5, sonra 7,5…12,5
+  const q = familySegments([sqRing(0, 0, 100)], { angle: 0, base: { x: 0, y: 25 }, offset: { x: 2.5, y: -50 }, dashes: [5, -5] });
+  const row = q.segs.filter((s) => near(s[1], 75)).sort((a, b) => a[0] - b[0]);
+  assert.ok(near(row[0][0], 0) && near(row[0][2], 2.5) && near(row[1][0], 7.5) && near(row[1][2], 12.5), JSON.stringify(row.slice(0, 2)));
+  assert.ok(q.segs.every((s) => s[1] >= 0 && s[1] <= 100 && s[0] >= 0 && s[2] <= 100));
+  // yerleşik VC_TUGLA (dy < 0 aile): tüm parçalar karenin içinde
+  const tug = patternToDefLines(BUILTIN_PATTERNS.get('VC_TUGLA'), {}).map((x) => ({ ...x, dashes: x.dashLengths }));
+  const ts = patternSegments([sqRing(0, 0, 100)], tug);
+  assert.ok(ts.length > 0);
+  assert.ok(ts.every((s) => [s[0], s[1], s[2], s[3]].every((v) => v >= -1e-6 && v <= 100 + 1e-6)), 'VC_TUGLA kare dışına taşıyor');
+  // ayna (negatif X ölçekli blok / OCS z = −1): tess(m = [−1,0,0,1,0,0]) → çizgiler aynalanmış halkanın içinde
+  const H = { type: 'HATCH', layer: '0', colorIndex: 256, ...hatchFields({ paths: [sqPath(10, 10, 20)], kind: 'pattern', pattern: BUILTIN_PATTERNS.get('LINE') }) };
+  for (const m of [I, [-1, 0, 0, 1, 0, 0], [1, 0, 0, -1, 0, 0]]) {
+    const prims = [];
+    tess(H, { m, layer: null, color: null, depth: 0 }, prims);
+    const fp = prims.find((p) => p.t === 'fill' && p.lines?.length);
+    assert.ok(fp, 'desen dolgusu yok');
+    const xs = fp.rings[0].filter((_, i) => i % 2 === 0), yr = fp.rings[0].filter((_, i) => i % 2 === 1);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...yr), Math.max(...yr)];
+    const segs = hatchSegments(fp, 1);
+    assert.ok(segs.length > 0);
+    assert.ok(segs.every((s) => s[1] >= y0 - 1e-6 && s[1] <= y1 + 1e-6 && Math.min(s[0], s[2]) >= x0 - 1e-6 && Math.max(s[0], s[2]) <= x1 + 1e-6), `m=${m}: ${JSON.stringify(segs[0])}`);
+  }
 });
 
 test('yoğunluk koruması ve PDF ortak kırpıcısı', () => {
@@ -351,6 +383,36 @@ test('ilişkili tarama (nesne): sınır taşınınca/tutamaçla değişince ayn�
   assert.ok(doc.items.get(hid).e._hassoc);
 });
 
+test('ilişkili tarama: DİZİ (tek commit, çok kopya) her tarama kopyasını kendi sınır kopyasına bağlar', () => {
+  const doc = new CadDocument();
+  const [rid] = doc.addEntities('x', [rect(0, 0, 10, 10)]);
+  const [h0] = buildHatches(fakeEd(doc), { ids: [rid], rings: [], res: { kind: 'solid', assoc: true, style: 0, originMode: 'current' } });
+  const [hid] = doc.addEntities('h', [h0]);
+  // editor.js 'array' gibi: tüm kopyalar tek addEntities çağrısında (kaynak UID'leri kopyada duruyor)
+  const ents = [];
+  for (const dx of [20, 40]) for (const id of [rid, hid]) { const e = structuredClone(doc.items.get(id).e); delete e.handle; transformEntity(e, translate(dx, 0)); ents.push(e); }
+  const nids = doc.addEntities('Dizi', ents);
+  const [r20, hc20, r40, hc40] = nids.map((id) => doc.items.get(id));
+  assert.deepEqual(hc20.e._hassoc.o, [r20.e.uid]);
+  assert.deepEqual(hc40.e._hassoc.o, [r40.e.uid]);
+  assert.notEqual(r20.e.uid, r40.e.uid);
+  // x = 20 sınırı taşınınca yalnız onun taraması; x = 40 sınırı taşınınca yalnız onun taraması güncellenir
+  doc.transformIds('taşı', [r20.id], translate(0, 5));
+  assert.deepEqual(doc.items.get(hc20.id).e.boundaryPaths[0].vertices[0], { x: 20, y: 5, bulge: 0 });
+  assert.equal(doc.items.get(hc40.id).e.boundaryPaths[0].vertices[0].y, 0);
+  doc.transformIds('taşı', [r40.id], translate(0, 7));
+  assert.equal(doc.items.get(hc40.id).e.boundaryPaths[0].vertices[0].y, 7);
+  assert.equal(doc.items.get(hc20.id).e.boundaryPaths[0].vertices[0].y, 5);
+  assert.equal(doc.items.get(hid).e.boundaryPaths[0].vertices[0].y, 0);
+  // ters sıra (taramalar önce) ve çapraz yerleşim de doğru eşleşir
+  const ents2 = [];
+  for (const dx of [100, 60]) { const e = structuredClone(doc.items.get(hid).e); delete e.handle; transformEntity(e, translate(dx, 0)); ents2.push(e); }
+  for (const dx of [60, 100]) { const e = structuredClone(doc.items.get(rid).e); delete e.handle; transformEntity(e, translate(dx, 0)); ents2.push(e); }
+  const [ha, hb, ra, rb] = doc.addEntities('Dizi', ents2).map((id) => doc.items.get(id));
+  assert.deepEqual(ha.e._hassoc.o, [rb.e.uid]);                           // x = 100
+  assert.deepEqual(hb.e._hassoc.o, [ra.e.uid]);                           // x = 60
+});
+
 test('ilişkili tarama (iç nokta): çizgilerden oda büyütülünce bölge yeniden bulunur; ada korunur; tarama tek başına taşınırsa ilişki kalkar', () => {
   const doc = new CadDocument();
   const ids = doc.addEntities('x', [line(0, 0, 100, 0), line(100, 0, 100, 100), line(100, 100, 0, 100), line(0, 100, 0, 0), circle(50, 50, 10)]);
@@ -504,6 +566,7 @@ test('HATCH kurucusu: HPSEPARATE ile her sınır ayrı tarama; ilişkisiz kip; E
 test('komutlar ve AutoCAD sistem değişkenleri', () => {
   for (const [k, v] of [['HATCHEDIT', 'hatchedit'], ['HE', 'hatchedit'], ['TARADUZENLE', 'hatchedit'], ['GRADIENT', 'gradient'], ['GD', 'gradient'], ['HATCHPATH', 'hatchpath'], ['TARAYOL', 'hatchpath'], ['PATLOAD', 'patload']]) assert.equal(registry.commands[k], v, k);
   for (const n of ['HPNAME', 'HPSCALE', 'HPANG', 'HPASSOC', 'HPDOUBLE', 'HPSPACE', 'HPISLANDDETECTION', 'HPSEPARATE', 'GFNAME', 'GFANG', 'GFSHIFT', 'GFCLRSTATE', 'GFCLR1', 'GFCLR2', 'GFCLRLUM']) assert.ok(registry.sysvars[n], n);
+  assert.equal(registry.sysvars.HPISLANDDETECTION.init, 1); // AutoCAD ilk değeri: 1 (Dış)
   setSysvar('HPNAME', 'vc_tugla');
   assert.equal(getSysvar('HPNAME'), 'VC_TUGLA');
   assert.throws(() => setSysvar('HPNAME', 'YOK_BOYLE'), /Desen bulunamadı/);
