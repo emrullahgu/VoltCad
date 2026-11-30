@@ -20,7 +20,7 @@ const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleStri
 const kw = (v) => `${nf(v, 3)} kW`;
 
 /** Oturum durumu: grafik önbelleği, açık şalterler, etki hedefi (proje / çizim değişmez) */
-export const S = { G: null, stale: true, doc: null, papers: null, open: new Set(), target: null, rep: null, sim: null };
+export const S = { G: null, stale: true, doc: null, papers: null, psig: null, open: new Set(), target: null, rep: null, sim: null };
 
 // ---------------- kayıtlar ----------------
 registerCommand(['ETKI', 'ETKİ', 'IMPACT', 'ETKIANALIZI', 'ETKİANALİZİ'], 'impact');
@@ -55,6 +55,12 @@ function guard(fn) {
 }
 
 // ---------------- grafik ----------------
+/** Abone olunan pafta belgeleri */
+const watched = new WeakSet();
+/** Pano projesinin içerik imzası (grafik önbelleğini geçersiz kılmak için) */
+function projectSig(p) {
+  try { return JSON.stringify(p ?? null); } catch { return String(Math.random()); }
+}
 /** Etkin sayfa: 'Model' ya da pafta adı */
 function curSheet(H = getHost()) {
   if (!H.app.inLayout) return 'Model';
@@ -66,9 +72,14 @@ function graph(force = false) {
   const model = H.modelDoc;
   const papers = (model.layouts || []).map((L) => L._doc || null);
   const papersChanged = !S.papers || papers.length !== S.papers.length || papers.some((d, i) => d !== S.papers[i]);
-  if (force || S.stale || !S.G || S.doc !== model || papersChanged) {
-    S.G = buildNetGraph(model, H.project());
-    S.doc = model; S.papers = papers; S.stale = false;
+  // pafta belgelerindeki düzenlemeler de grafiği eskitir (yalnız model belgesine abone olunuyordu)
+  for (const d of papers) if (d && typeof d.on === 'function' && !watched.has(d)) { watched.add(d); d.on((k) => { if (k === 'change' || k === 'load') S.stale = true; }); }
+  // pano düzenleyicisindeki değişiklikler (devre ekle / sil, pano adı / üst pano) çizim olayı üretmez: proje imzası karşılaştırılır
+  const project = H.project();
+  const psig = projectSig(project);
+  if (force || S.stale || !S.G || S.doc !== model || papersChanged || psig !== S.psig) {
+    S.G = buildNetGraph(model, project);
+    S.doc = model; S.papers = papers; S.stale = false; S.psig = psig;
     for (const k of [...S.open]) if (!S.G.nodes.has(k)) S.open.delete(k);
     if (S.target && !S.G.nodes.has(S.target)) { S.target = null; S.rep = null; }
     recompute();
@@ -124,6 +135,12 @@ function pickTool(ed, mode) {
       if (mode === 'impact' && /^(T|TEMIZLE|CLEAR)$/.test(v)) { t.finish(true); ed.run('impactclear'); return true; }
       if (mode === 'toggle' && /^(K|KAPAT|HEPSINIKAPAT|CLOSE|CLOSEALL)$/.test(v)) { S.open.clear(); refresh(); ed.app.message?.('Tüm şalterler kapatıldı'); return true; }
       const key = resolveTarget(graph(), s);
+      if (!key) {
+        // ad değilse: OSNAP geçersiz kılma (PER, MID, FROM…) ya da yazılan koordinat — diğer seçim istemleri gibi
+        if (ed.inputHook?.(s)) return true;
+        const p = ed.parsePoint?.(s);
+        if (p) { t.onPoint(p); return true; }
+      }
       if (!key) { ed.app.message?.(`"${s}" bulunamadı — pano adı (TP-1), devre (TP-1/3), tali besleme (ADP/>TP-1) ya da TRAFO yazın`, true); return true; }
       act(key);
       return true;

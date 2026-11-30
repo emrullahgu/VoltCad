@@ -154,6 +154,19 @@ const routePts = (e) => {
 };
 const isRoute = (e) => (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
 const isPanelSym = (e) => e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano';
+/** 'pano' kategorisindeki ek / geçiş sembolleri: güzergâhların eklendiği nokta (bara değil) */
+const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
+/** Etiket eşlemesindeki parçalar — electrical.js circuitOfRoute ile birebir: yalnız e.vertices (LINE yok), kapalı çoklu
+ *  çizginin kapanış parçası yok, ardışık köşe çiftleri */
+const labelSegs = (e) => {
+  if (!Array.isArray(e.vertices)) return [];
+  const v = e.vertices, out = [];
+  for (let i = 1; i < v.length; i++) {
+    const a = v[i - 1], b = v[i];
+    if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([[a.x, a.y], [b.x, b.y]]);
+  }
+  return out;
+};
 const isTrafoSym = (e) => e?.type === 'INSERT' && e.name === 'VC_TRAFO';
 
 // ---------------------------------------------------------------- grafik kurulumu
@@ -244,19 +257,25 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     if (e.type !== 'INSERT' || !e.insertionPoint) continue;
     const pt = [e.insertionPoint.x, e.insertionPoint.y];
     if (isLoadSymbol(e)) { loads.push({ e, ref: r, pt }); grow(pt[0], pt[1]); sheets.add(it.sheet); }
-    else if (isPanelSym(e)) { const name = getAttr(e, 'PANO'); panelSyms.push({ e, ref: r, pt, name }); grow(pt[0], pt[1]); }
+    else if (isPanelSym(e)) {
+      // bara ucu yalnız bir panoyu adlandıran semboldür (PANO dolu, buat / sayaç değil); buat, sayaç ve adsız pano
+      // sembolü sıradan ek noktasıdır — güzergâhlar orada köşe / uç kuralıyla birleşir
+      const name = getAttr(e, 'PANO') || '';
+      panelSyms.push({ e, ref: r, pt, name, bus: !!name && !JOINT_SYMS.has(e.name) }); grow(pt[0], pt[1]);
+    }
     else if (isTrafoSym(e)) { if (G.nodes.has(TR)) addRef(G.nodes.get(TR), r); }
   }
   const span = isFinite(x0) ? Math.max(x1 - x0, y1 - y0) : 0;
   // güzergâh etiketi (electrical.js circuitOfRoute ile aynı kural: güzergâha EN YAKIN yazı, kendi yüksekliğinin 1,5 katı
-  // içindeyse; eşitlikte çizim sırasında önce gelen). En yakın yazı kabul edilecekse en büyük yarıçap R = 1,5·max(h)
+  // içindeyse; eşitlikte çizim sırasında önce gelen). circuitOfRoute gibi yalnız köşe listesi (e.vertices) taranır: LINE
+  // güzergâhı ve kapalı çoklu çizginin kapanış parçası yazıyla etiketlenmez (routeLengths / pano eşitlemesiyle tutarlı). En yakın yazı kabul edilecekse en büyük yarıçap R = 1,5·max(h)
   // içindedir; bu yüzden yalnız R içindeki aday çiftler ızgarayla taranır (sonuç tam taramayla aynı).
   for (const [sheet, labs] of labels) {
     const cand = routes.filter((rt) => !rt.tag && rt.e.layer === LINYE_LAYER && rt.ref.sheet === sheet);
     if (!cand.length) continue;
     const Rmax = 1.5 * labs.reduce((m, t) => Math.max(m, t.h), 0);
     const sg = new SegGrid(Math.max(Rmax, span / Math.max(1, Math.sqrt(cand.length * 4))) || 1);
-    cand.forEach((rt, i) => { for (let k = 1; k < rt.pts.length; k++) sg.add(rt.pts[k - 1], rt.pts[k], i); });
+    cand.forEach((rt, i) => { for (const [a, b] of labelSegs(rt.e)) sg.add(a, b, i); });
     const best = new Array(cand.length).fill(null);
     for (const t of labs) for (const [i, d] of sg.nearDist(t.x, t.y, Rmax)) if (!best[i] || d < best[i].d) best[i] = { d, t };
     cand.forEach((rt, i) => { const b = best[i]; if (b && b.d <= b.t.h * 1.5) rt.tag = b.t.key; });
@@ -278,11 +297,17 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const term = new PointGrid(tol); // pano uçları: güzergâhlar burada birleşmez (bara), pano sürücüsü olur
     for (const k of S.p) {
       const ps = panelSyms[k];
+      if (!ps.bus) continue;
       term.add(ps.pt[0], ps.pt[1], k);
       for (const i of vg.near(ps.pt[0], ps.pt[1])) { if (!panelAt.has(i)) panelAt.set(i, new Set()); if (ps.name) panelAt.get(i).add(ps.name); }
     }
-    // sembol köşe noktasındaysa o güzergâhlarla aynı nettedir
-    for (const li of S.l) { const p = loads[li].pt; for (const i of new Set(vg.near(p[0], p[1]))) uf.union(R + li, i); }
+    // sembol köşe noktasındaysa o güzergâhlarla aynı nettedir; PANO / DEVRE öznitelikli sembol başka devre etiketli
+    // güzergâha bağlanmaz (DEVRE güzergâhının L köşesi komşu devrenin sembolüne denk gelebilir — ortak koridor kuralı)
+    for (const li of S.l) {
+      const ld = loads[li], p = ld.pt, pa = getAttr(ld.e, 'PANO'), de = getAttr(ld.e, 'DEVRE');
+      const own = pa && de ? circuitKey(pa, de) : null;
+      for (const i of new Set(vg.near(p[0], p[1]))) { if (own && routes[i].tag && routes[i].tag !== own) continue; uf.union(R + li, i); }
+    }
     // güzergâh ucu ↔ diğer güzergâhın köşesi / parçası (etiketli iki farklı güzergâh birbirine bağlanmaz: ortak koridor)
     let cell = span > 0 ? span / Math.max(1, Math.sqrt(S.r.length * 4)) : 1;
     if (!(cell > 0)) cell = 1;

@@ -48,7 +48,7 @@ Testler:
 | `TRAFO` / `TR` | Trafo |
 | `KAYNAK` | Şebeke kaynağı |
 
-Büyük/küçük harf fark etmez.
+Büyük/küçük harf fark etmez. Ad bulunamazsa girdi nokta olarak denenir: `2000,0` gibi koordinat yazılabilir, OSNAP geçersiz kılma (`MID`, `PER`, `FROM`…) diğer nokta istemlerindeki gibi çalışır.
 
 **Seçenekler**
 - `L`: şalter ağacını açar.
@@ -123,9 +123,9 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 1. **Eşpotansiyel (linye neti)**
    - Kaynak: QElectroTech `sources/qetgraphicsitem/conductor.cpp`, `relatedPotentialConductors` / `setPropertyToPotential` (GPL-2.0-or-later).
    - Öğeler güzergâhlar ve yük sembolleridir; birleşim-bul (union-find) ile birleştirilir.
-   - Yük sembolünün ekleme noktası bir güzergâh köşesindeyse (tolerans içinde) sembol o güzergâhın netindedir.
+   - Yük sembolünün ekleme noktası bir güzergâh köşesindeyse (tolerans içinde) sembol o güzergâhın netindedir. `PANO`+`DEVRE` öznitelikli sembol, başka devre etiketli güzergâhın köşesine bağlanmaz (DEVRE güzergâhının L köşesi komşu devrenin sembolüne denk gelebilir).
    - Güzergâh ucu başka bir güzergâhın köşesinde ya da parçası üzerindeyse (T bağlantısı) iki güzergâh birleşir.
-   - **Pano ucu bara sayılır.** Pano sembolünün ekleme noktasında birleşen güzergâhlar birleştirilmez; pano o netlerin pano sürücüsü olur.
+   - **Pano ucu bara sayılır.** `PANO` özniteliği dolu pano sembolünün ekleme noktasında birleşen güzergâhlar birleştirilmez; pano o netlerin pano sürücüsü olur. Buat (`VC_BUAT`), sayaç (`VC_SAYAC`) ve `PANO` özniteliği boş pano sembolü sıradan ek noktasıdır: güzergâhlar orada birleşir.
    - **Ortak koridor kuralı.** Farklı etiketli iki güzergâh uç uca değse de birleştirilmez.
    - Devre bilgisi tüm nete yayılır. Özniteliği olmayan ama tek devreli bir netin güzergâhı üzerindeki sembol o devreye bağlanır ve "devre güzergâhtan çıkarıldı" uyarısı verilir.
    - Kesişen ama ortak köşesi olmayan çizgiler bağlı değildir (KiCad kuralı).
@@ -142,6 +142,7 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 3. **Etiket ilişkilendirme**
    - DWG/DXF'ten okunan güzergâhta `_circuit` yoktur.
    - Kural `electrical.js` `circuitOfRoute` ile aynıdır: güzergâha en yakın yazı, kendi yüksekliğinin 1,5 katı içindeyse kabul edilir; eşitlikte çizim sırasında önce gelen seçilir.
+   - `circuitOfRoute` gibi yalnız köşe listesi (`vertices`) taranır: E-LINYE katmanındaki `LINE` yazıyla etiketlenmez, kapalı çoklu çizginin kapanış parçası hesaba katılmaz (`routeLengths` ve pano eşitlemesiyle tutarlı). `LINE` güzergâhı bağlantı için yine kullanılır.
    - Yalnız 1,5·max(h) yarıçapındaki adaylar ızgarayla aranır. Sonuç tam taramayla aynıdır; rastgele fikstürle test edildi.
 4. **Enerjisiz elemanlar**
    - Kaynak: pandapower `pandapower/topology/graph_searches.py` `unsupplied_buses`, `create_graph.py` (BSD-3-Clause, © pandapower geliştiricileri).
@@ -245,5 +246,5 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 - Pano sembolleri `pano` kategorisindedir. Trafo sembolü `VC_TRAFO` yalnız gösterim için trafo düğümüne bağlanır.
 - Tek hat şemasındaki `VC_MCB` sembolleri devre şalterine eşlenmez. Hedef pano/devre adıyla ya da şalter ağacından seçilir.
 - Bağlantı geometrisi yalnız köşe/uç çakışmasıdır. Yay (bulge) parçaları düz kiriş olarak ele alınır.
-- Grafik her komutta ve çizim değişince yeniden kurulur; artımlı güncelleme yoktur. 20 000 nesnelik bir projede (2 000 devre) kurulum yaklaşık 0,2 s, bir etki sorgusu yaklaşık 0,04 s sürer.
+- Grafik her komutta, çizim (model ya da pafta) değişince ve pano projesi değişince (içerik imzası karşılaştırılır) yeniden kurulur; artımlı güncelleme yoktur. 20 000 nesnelik bir projede (2 000 devre) kurulum yaklaşık 0,2 s, bir etki sorgusu yaklaşık 0,04 s sürer.
 - Pafta ilk kez açılmadıysa pafta nesneleri sayfa içi sırayla (`Pafta#iN`) eşlenir. Açıldığında kimlikler güncellenir. UID taşıyan nesnelerin anahtarı değişmez.
