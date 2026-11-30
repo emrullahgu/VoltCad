@@ -85,29 +85,17 @@ export function savePathNeedsRewrite(path) {
   return need;
 }
 // ---------------- Sistem değişkenleri ----------------
-// registerSysvar('HPGAPTOL', {init, type: 'real'|'int'|'string', desc, normalize(v), onChange(v), readOnly})
-// Komut satırında SETVAR / değişken adı ve LISP (getvar)/(setvar) ile okunur/yazılır (köprü: src/ext/gaptol.js).
-registry.sysvars = registry.sysvars || {};
-export function registerSysvar(name, spec = {}) {
-  const k = String(name).toUpperCase();
-  registry.sysvars[k] = { type: 'real', desc: '', ...spec, name: k, value: spec.value ?? spec.init ?? 0 };
-  return registry.sysvars[k];
-}
+// registerSysvar('HPGAPTOL', {init, type: 'real'|'int'|'string'|'point', desc, normalize(v), onChange(v), readOnly,
+//                             scope: 'session'|'drawing'|'registry', min, max, values, get(ctx), set(v, ctx)})
+// Komut satırında SETVAR / değişken adı ve LISP (getvar)/(setvar) ile okunur/yazılır.
+// Tek kaynak: src/sysvars.js (SYSVARS); registry.sysvars aynı kayıt nesnesidir (yerleşik CLAYER, OSMODE … dahil).
+import { SYSVARS } from './sysvars.js';
+registry.sysvars = SYSVARS.entries;
+export function registerSysvar(name, spec = {}) { return SYSVARS.define(name, spec); }
 /** Kayıtlı sistem değişkeninin değeri (kayıtlı değilse def) */
-export function getSysvar(name, def = undefined) {
-  const s = registry.sysvars[String(name).toUpperCase()];
-  return s ? s.value : def;
-}
-/** Değeri doğrulayıp atar ve döndürür; geçersizse Error fırlatır (mesajı kullanıcıya gösterilir) */
-export function setSysvar(name, v) {
-  const s = registry.sysvars[String(name).toUpperCase()];
-  if (!s) throw new Error(`Bilinmeyen sistem değişkeni: ${name}`);
-  if (s.readOnly) throw new Error(`${s.name} salt okunurdur`);
-  const val = s.normalize ? s.normalize(v) : v;
-  s.value = val;
-  try { s.onChange?.(val); } catch { /* yok say */ }
-  return val;
-}
+export function getSysvar(name, def = undefined) { return SYSVARS.has(name) ? SYSVARS.get(name) : def; }
+/** Değeri doğrulayıp atar ve döndürür; geçersizse Error fırlatır (mesajı kullanıcıya gösterilir). Değişiklik olayı yayılır. */
+export function setSysvar(name, v) { return SYSVARS.set(name, v, { source: 'api' }); }
 
 // ---------------- Yerleşik araçlara komut satırı seçeneği ----------------
 // registerToolOption('hatch', {hint: (ed, tool) => ' · T=…', onValue: (ed, s, tool) => boolean})
@@ -297,3 +285,15 @@ export function mfAssist(input, ctx, onPick) {
   if (!registry.mfAssist) return input;
   try { return registry.mfAssist(input, ctx || {}, onPick) || input; } catch (err) { console.warn('MF yardımcısı hatası', err); return input; }
 }
+// ---- d2x/actrec ----
+// Makro kaydedici ve sistem değişkenleri (src/ext/actrec.js, src/actrec.js, src/sysvars.js). Ayrıntı: docs/features/actrec.md
+//   registerScriptHook({pre?: (raw, eng) => boolean|Promise<boolean>, fallback?: (raw, eng) => boolean|Promise<boolean>})
+//       Komut motoru (cmdengine.js exec, .scr / (command …)): pre — her komuttan önce (true: işlendi, yerleşik yol atlanır);
+//       fallback — motorun ve LISP c:KOMUT'larının tanımadığı komutta (true: işlendi; yoksa "bilinmeyen komut" hatası).
+//       eng: CommandEngine (eng.next(), eng.selection(), eng.point() ile sıradaki belirteçleri tüketir).
+//   registerDxfHeaderHook((doc) => [['$AD', [[kod, değer], …]], …])
+//       DXF 2004 yazımında başlık değişkenleri (şablonda olan $AD kayıtlarının değeri değiştirilir; ör. $USERI1)
+registry.scriptHooks = registry.scriptHooks || [];
+registry.dxfHeaderHooks = registry.dxfHeaderHooks || [];
+export function registerScriptHook(h) { registry.scriptHooks.push(h); return () => { const i = registry.scriptHooks.indexOf(h); if (i >= 0) registry.scriptHooks.splice(i, 1); }; }
+export function registerDxfHeaderHook(fn) { registry.dxfHeaderHooks.push(fn); }
