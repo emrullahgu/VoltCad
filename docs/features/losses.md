@@ -1,0 +1,140 @@
+# Kayıplar, trafo/jeneratör seçimi, TOC/PEI (Dalga 2c-9 ön kısım)
+
+Proje panolarından (pano cetveli) ağ kayıplarını, yıllık enerji kaybını ve maliyetini hesaplar; trafo seçimi,
+trafo alternatiflerinin toplam sahip olma maliyeti (TOC) ve PEI karşılaştırması ile temel jeneratör boyutlandırması yapar.
+Elektrik hesap raporuna "Kayıplar ve enerji verimliliği" bölümü ekler.
+
+Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S6 ve S17, §5.2 satır 2c-9.
+
+## Dosyalar
+
+| Dosya | İçerik |
+|---|---|
+| `src/losses.js` | Kayıp bağıntılarının tek yeri: R(θ), iletken sıcaklığı, kablo/bara/cihaz/trafo kayıpları, LLF, yük profili, yıllık enerji, ağ kaybı (`networkLosses`), CSV |
+| `src/net/sources.js` | Trafo seçimi, PEI, kademe tablosu denetimi, kapitalizasyon ve TOC, alternatif karşılaştırma, jeneratör boyutlandırma |
+| `src/ext/losses.js` | KAYIPRAPOR penceresi, Hesap sekmesi, rapor bölümü, `.vcad` durumu |
+| `src/thermal.js` | Cihaz/iletken kayıp işlevleri `losses.js`'e taşındı; geriye uyum için aynı adlarla yeniden dışa açılır |
+| `src/ext-api.js` | `// ---- d2x/losses ----` bloğu: `registerLossLoadSource` kancası |
+| `tests/losses.test.js` | Elle hesaplanmış beklenen değerlerle testler |
+
+## Komutlar
+
+| Komut | Diğer adlar | İşlev |
+|---|---|---|
+| `KAYIPRAPOR` | `KAYIPLAR`, `KAYIP`, `LOSSREPORT`, `ENERJIKAYIP` | Kayıp ve enerji verimliliği penceresi |
+| `TRAFOSEC` | `XFMRSIZE` | Aynı pencere, trafo seçimi bölümünde açılır |
+| `TRAFOTOC` | `TOCKARSILASTIR`, `XFMRTOC` | Aynı pencere, TOC karşılaştırması bölümünde |
+| `JENSEC` | `JENERATORSEC`, `GENSIZE` | Aynı pencere, jeneratör bölümünde |
+
+Araçlar menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
+"Elektrik hesap raporuna ekle" işaretlenirse rapora (3A. Ek hesaplar) bölüm eklenir.
+
+## Saklama
+
+Durum proje eklenti verisinde (`project.ext.losses`) tutulur; `.vcad` ve tarayıcı proje kaydıyla saklanır. DXF'e yazılmaz
+(çizim nesnesi üretmez). Trafo anma verisi (Sr, uk, Pk) mevcut kaynak tanımından (`project.source`) okunur; P0 kaynak
+tanımında olmadığı için kayıp durumunda (`P0`, kW) girilir. Kısa devre birimi (2c-6) kaynağa P0 alanı eklediğinde
+`source.P0` otomatik kullanılır (kayıp durumundaki değer önceliklidir).
+
+## Model ve bağıntılar
+
+Kayıplar **tepe yükte** hesaplanır, yıllık enerjiye kayıp yük faktörüyle çevrilir.
+
+### İletkenler
+
+- Direnç: R(θ) = R20·[1 + α20·(θ − 20)]; ρ20 ve α20 tavlı Cu için IEC 60028, Al için IEC 60889 değerleri
+  (Cu 0,017241 Ω·mm²/m, 0,00393 1/K; Al 0,028264 Ω·mm²/m, 0,00403 1/K).
+- İşletme sıcaklığı (varsayılan "yükten tahmin"): θ = θa + (θmax − θa)·(I/Iz′)².
+  Iz′ pano cetvelinin düzeltilmiş akım taşıma kapasitesidir (ortam ve gruplama dahil); I = Iz′ iken iletken θmax'a ulaşır.
+  θmax yalıtıma göre IEC 60364-5-52 Tablo 52.1: PVC 70 °C, XLPE/EPR 90 °C, 60 °C kauçuk 60 °C. θa: havada pano ortam
+  sıcaklığı, gömülü (D1/D2) döşemede toprak sıcaklığı. Iz′ bilinmiyorsa θmax alınır (güvenli taraf, uyarı verilir).
+  İsteğe bağlı sabit θ seçilebilir.
+- Kablo kaybı: P = Σ I²·R(θ)·L. Üç fazlı dengeli devrede 3 iletken (nötr akımı 0), tek fazlı devrede faz + nötr = 2 iletken.
+  Paralel kablolarda kesit n katı alınır. Kök pano beslemesinde faz akımları ayrı ayrı (dengesizlik) ve nötr akımı
+  |I1 + a·I2 + a²·I3| ile hesaplanır.
+- Bara: aynı bağıntı, S = genişlik × kalınlık × faz başına bara sayısı, AC direnç katsayısı kac. Bara verisi pano ısıl
+  hesabında (PANOISI) "ana bara var" işaretli panolardan alınır (bara sıcaklığı 65 °C kabulü).
+
+### Anahtarlama cihazları
+
+P = Σ Ppol·(I/In)², kutup sayısı: 3F devrede 3, KAK'lı tek fazlı devrede 2, diğerlerinde 1; ana şalter 3 ya da 4 kutup.
+Ppol: In ≤ 125 A için IEC 60898-1:2015 kutup başına en büyük kayıp üst sınırları (Tablo 15, güvenli taraf); üstünde tipik
+değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
+
+### Trafo
+
+- P = P0 + Pk·(S/Sr)² (IEC 60076-1:2011 md. 3.6 boşta kayıp ve yük kaybı tanımları). β = S/Sr.
+- S: kök panoların talep görünür güçleri toplamı (Pt/cosφ) × trafo eşzamanlılık katsayısı.
+- Verim: η(β) = β·Sr·cosφ / (β·Sr·cosφ + P0 + β²·Pk). En yüksek verim dη/dβ = 0'dan βopt = √(P0/Pk).
+- Boşta kayıp enerjisi trafo enerjili olduğu sürece (varsayılan T) oluşur: E0 = P0·Tenerji.
+
+### Yük faktörleri ve yıllık enerji
+
+- Kayıp yük faktörü: **LLF = k·LF + (1 − k)·LF²**. k kullanıcı parametresidir (yaygın aralık 0,15…0,3; varsayılan 0,3,
+  LF < 1 iken daha büyük kayıp verir). Bu yaklaşım burada bir yazara atfedilmez; yalnız yöntem olarak kullanılır.
+- Yük profili seçeneği: basamaklar {saat, oran}; LF = Σ(h·f)/T, LLF = Σ(h·f²)/T. Oranlar en büyük orana bölünerek
+  normalize edilir; profil saatleri T'den azsa kalan saatlerde yük 0 kabul edilir.
+- Yıllık enerji kaybı: E = Ptepe·LLF·T + P0·Tenerji [kWh]; maliyet = E × enerji birim fiyatı (kullanıcı verisi).
+- Devre başına pv % = devre kaybı / devrenin elektriksel gücü.
+
+### Trafo seçimi
+
+Sgerek = Syük·kd·(1 + yedek). Birim anma gücü Sr ≥ Sgerek / (n′·βmax); n′ = n (paralel eşit trafolar) ya da yedekli
+seçimde n − 1. Sr, tercih edilen anma güçleri dizisinden (50…3150 kVA, R10) seçilir. "En düşük TOC" ölçütünde, gereken
+birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li olan seçilir.
+
+### PEI ve verim kademeleri
+
+- PEI = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk)) = 1 − 2·√((P0 + Pc0)·Pk)/Sr; PEI'nin gerçekleştiği yük oranı
+  √((P0 + Pc0)/Pk). Tanım IEC 60076-20:2017; AB ekotasarım düzenlemesi Komisyon Tüzüğü (AB) No 548/2014 Ek I,
+  (AB) 2019/1783 ile değişik. Pc0 (soğutma boşta gücü) bu sürümde 0 alınır.
+- Kademe sınırları (P0max, Pkmax, PEImin) **dağıtılmaz**: kullanıcı EN 50708-1-1 / EN 50708-2-1 ya da 548/2014 Ek I'den
+  kendi tablosunu CSV olarak girer (`Sr_kVA;P0max_W;Pkmax_W;PEImin_pct;Kademe`). Tablodaki iki anma gücü arasında doğrusal
+  ara değer alınır (kabul; resmî ara değer kuralı için ilgili belgeye bakın). "Kurgusal örnek yükle" düğmesi biçimi gösteren,
+  gerçek değer olmayan bir tablo yükler.
+
+### Kapitalizasyon ve TOC
+
+- Bugünkü değer çarpanı PVF = ((1 + i)^n − 1)/(i·(1 + i)^n) (i = 0'da n).
+- A = ce·Tenerji·PVF (para/kW boşta kayıp), B = ce·T·LLF·β²·PVF (para/kW yük kaybı); ce enerji birim fiyatı, β tepe yük/Sr.
+- **TOC = fiyat + A·P0 + B·Pk** (IEC 60076-20'deki kayıp kapitalizasyonu yaklaşımı). Her alternatif kendi Sr'si ile
+  yükten β alır (ya da elle β). %100 üzeri yüklenen alternatif sıralamaya girmez.
+
+### Jeneratör (temel)
+
+- Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
+- Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
+  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
+- Geçici gerilim çökmesi basitleştirilmiş eşdeğer devreyle d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen; izin verilen d için
+  Sgen ≥ Skalkış·x′d·(1 − d)/d. İzin verilen çökme proje şartnamesinden seçilir (ISO 8528-5 geçici başarım sınıfları);
+  x′d üretici verisidir (0,25 kabul).
+- Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul).
+- Sgen = üç ölçütün en büyüğünü karşılayan ilk liste değeri; belirleyici ölçüt raporlanır.
+
+## Yük akışı kancası (2c-5 için)
+
+Yük akışı birimi henüz yoktur; akımlar pano cetvelindeki devre Ib değerleridir (× RDF), pano girişinde faz yükleri × ks.
+Yük akışı yazıldığında `src/ext-api.js` içindeki kancaya kayıt olur:
+
+```js
+import { registerLossLoadSource } from '../ext-api.js';
+registerLossLoadSource(({ list, res, source }) => ({
+  label: 'Yük akışı (normal işletme)',
+  currentOf: (kind, pn, row) => kind === 'circuit' ? lf.branchCurrent(pn, row) /* A ya da [I1,I2,I3(,IN)] */
+                                                   : lf.panelInput(pn) /* [I1,I2,I3(,IN)] */,
+  transformerKVA: lf.trafoS,
+}));
+```
+
+`currentOf` `null` dönerse o eleman için Ib yedeği kullanılır. Kayıp raporu kaynağın etiketini yazar.
+
+## Varsayımlar ve sınırlar
+
+- Harmonik ek kayıpları (THDi), kablolarda deri/yakınlık etkisi ve dielektrik kayıplar ihmal edilir (bara için kac girilebilir).
+- İletken sıcaklığı tepe akımdan tahmin edilir; daha düşük yüklerde gerçek sıcaklık ve direnç daha küçüktür (güvenli taraf).
+- Devre Ib'leri eşzamanlı değildir: ara pano ve trafo için ks uygulanır, devre kabloları için RDF parametresi vardır.
+- Tali pano besleme kablosu üst panonun sanal çıkış satırında sayılır; kök panonun kaynak beslemesi ayrı satırdır.
+- Kompanzasyon, KGK ve kondansatör kayıpları bu sürümde yoktur (ek kayıp için pano ısıl hesabındaki ek satırlar kullanılabilir).
+- Alternatif karşılaştırmanın görsel "alternatif dene" akışı `compare.js` yazılınca eklenecektir.
+- Kademe tabloları, trafo/jeneratör anma ve fiyat verileri kullanıcı verisidir; VoltCAD üretici verisi, eğri ya da fiyat dağıtmaz.
+- Standart ve tüzük madde numaraları baskıya göre doğrulanmalıdır; metin gömülmemiştir.

@@ -1,0 +1,262 @@
+// Kaynak boyutlandırma: trafo seçimi (yük + eşzamanlılık + yedek), trafo verimi / PEI / ekotasarım kademe denetimi,
+// toplam sahip olma maliyeti (TOC) karşılaştırması ve temel jeneratör boyutlandırması (motor kalkış basamağı).
+// DOM içermez. Arayüz: src/ext/losses.js · Kayıp bağıntıları: src/losses.js · Belge: docs/features/losses.md
+//
+// Bağıntılar (yeniden türetilmiş; standart / tüzük metni gömülmez):
+//   Sgerek  = Syük·kd·(1 + yedek)                         gereken görünür güç [kVA]
+//   Sr ≥ Sgerek / (n'·βmax)                               n' = n (paralel eşit trafo) ya da n − 1 (yedekli, n−1 ölçütü)
+//   PEI     = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk))       en yüksek verim indeksi (= 1 − 2·√((P0+Pc0)·Pk)/Sr)
+//             tanım: IEC 60076-20:2017 · AB Komisyon Tüzüğü 548/2014 (2019/1783 ile değişik) Ek I
+//   PVF     = ((1+i)^n − 1)/(i·(1+i)^n)                   bugünkü değer çarpanı (i: iskonto oranı, n: yıl)
+//   A       = ce·Tenerji·PVF                              boşta kayıp kapitalizasyonu [para/kW]
+//   B       = ce·T·LLF·β²·PVF                             yük kaybı kapitalizasyonu [para/kW] (β: tepe yük / Sr)
+//   TOC     = fiyat + A·P0 + B·Pk                         toplam sahip olma maliyeti (IEC 60076-20 kapitalizasyon yaklaşımı)
+//   Jeneratör: Ssürekli = Σ Si·kd / βmax ; motor kalkış basamağı Skalkış = Pm/(η·cosφ)·(Ist/In)·kyöntem
+//              geçici gerilim çökmesi d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen  →  Sgen ≥ Skalkış·x′d·(1 − d)/d
+//              (basitleştirilmiş eşdeğer devre; ISO 8528-5 geçici başarım sınıfı proje şartnamesinden seçilir)
+// Kademe tabloları (EN 50708-2-1 / 548/2014 Ek I) DAĞITILMAZ: kullanıcı CSV ile girer. Örnek tablo KURGUSALDIR.
+
+import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
+
+export const REFS = {
+  pei: 'IEC 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik',
+  tiers: 'EN 50708-1-1:2020 (genel), EN 50708-2-1:2020 (orta güç trafoları) — kademe değerleri kullanıcı verisidir',
+  ratings: 'IEC 60076-1 / IEC 60038 tercih edilen anma güçleri (R10 dizisi)',
+  gen: 'ISO 8528-1 (anma), ISO 8528-5 (geçici başarım sınıfları G1…G4 — sınır değeri şartnameden)',
+};
+
+/** Tercih edilen dağıtım trafosu anma güçleri [kVA] (R10 dizisi) */
+export const TRAFO_KVA = [50, 63, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150];
+/** Jeneratör anma güçleri [kVA] (yaygın piyasa basamakları — kabul; kendi listenizi verin) */
+export const GEN_KVA = [20, 30, 45, 60, 80, 100, 125, 150, 200, 250, 300, 350, 400, 450, 500, 630, 750, 800, 1000, 1250, 1500, 1750, 2000, 2250, 2500, 3000];
+/** Kalkış yöntemi akım/güç katsayısı (kabul; üretici verisiyle değiştirin) */
+export const START_METHODS = {
+  DOL: { label: 'Doğrudan yol verme', k: 1 },
+  YD: { label: 'Yıldız-üçgen', k: 1 / 3 },
+  SS: { label: 'Yumuşak yol verici', k: 0.5 },
+  VFD: { label: 'Frekans çevirici', k: 0.2 },
+};
+
+const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
+const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
+const fmt = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+
+// ---------------- PEI ve verim ----------------
+/** PEI = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk)); P0, Pc0, Pk [kW], Sr [kVA]. Döner: oran (0…1) */
+export function pei({ Sr, P0, Pk, Pc0 = 0 }) {
+  const sr = pos(Sr), pk = pos(Pk);
+  const p0 = Math.max(0, num(P0, 0)) + Math.max(0, num(Pc0, 0));
+  if (!sr || !pk || !(p0 > 0)) return null;
+  return 1 - (2 * p0) / (sr * Math.sqrt(p0 / pk));
+}
+/** PEI'nin gerçekleştiği yük oranı βPEI = √((P0 + Pc0)/Pk) */
+export const peiLoading = ({ P0, Pk, Pc0 = 0 }) => optimalLoading({ P0: num(P0, 0) + num(Pc0, 0), Pk });
+
+// ---------------- Kademe tablosu (kullanıcı verisi) ----------------
+/**
+ * KURGUSAL ÖRNEK — gerçek tüzük/standart değerleri DEĞİLDİR. Biçimi göstermek içindir.
+ * Sütunlar: Sr [kVA]; P0max [W]; Pkmax [W]; PEImin [%] (boş bırakılabilir); kademe adı
+ */
+export const SAMPLE_TIER_CSV = [
+  'Sr_kVA;P0max_W;Pkmax_W;PEImin_pct;Kademe',
+  '# KURGUSAL ÖRNEK — gerçek sınır değerleri değildir; kendi kademe tablonuzu (EN 50708-2-1 / 548/2014 Ek I) girin',
+  '100;200;1600;;ÖRNEK-A',
+  '250;400;3000;;ÖRNEK-A',
+  '400;550;4300;;ÖRNEK-A',
+  '630;750;6000;;ÖRNEK-A',
+  '1000;1000;9000;;ÖRNEK-A',
+  '1600;1450;13500;;ÖRNEK-A',
+  '2500;2100;20000;;ÖRNEK-A',
+].join('\n');
+
+/** Kademe CSV'si: ';' / ',' / sekme ayraçlı; '#' ile başlayan satır açıklama; ondalık virgül kabul. */
+export function parseTierCsv(text) {
+  const rows = [], errors = [];
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.replace(/^﻿/, '').trim()).filter((l) => l && !l.startsWith('#'));
+  for (const [i, l] of lines.entries()) {
+    const sep = l.includes(';') ? ';' : l.includes('\t') ? '\t' : ',';
+    const c = l.split(sep).map((x) => x.trim());
+    const n = (x) => (x === '' || x == null ? null : num(String(x).replace(/\s/g, '').replace(',', '.'), NaN));
+    const Sr = n(c[0]);
+    if (!(Sr > 0)) { if (!(i === 0 && isNaN(Sr))) errors.push(`Satır ${i + 1}: Sr okunamadı`); continue; } // ilk satır başlık olabilir
+    const P0max = n(c[1]), Pkmax = n(c[2]), PEImin = n(c[3]);
+    if ([P0max, Pkmax, PEImin].some((v) => v != null && isNaN(v))) { errors.push(`Satır ${i + 1}: sayı okunamadı`); continue; }
+    rows.push({ Sr, P0max, Pkmax, PEImin, label: c[4] || '' });
+  }
+  rows.sort((a, b) => a.Sr - b.Sr);
+  return { rows, errors };
+}
+
+/**
+ * Trafonun kademe tablosuna uygunluğu. Sr tabloda yoksa komşu iki satır arasında doğrusal ara değer (kabul);
+ * tablo dışında denetim yapılmaz. P0, Pk [kW] girilir; tablo W.
+ */
+export function tierCheck({ Sr, P0, Pk }, tiers) {
+  const rows = (tiers || []).filter((r) => r.Sr > 0);
+  if (!rows.length || !(Sr > 0)) return null;
+  let lim = rows.find((r) => Math.abs(r.Sr - Sr) < 1e-6);
+  let interp = false;
+  if (!lim) {
+    const i = rows.findIndex((r) => r.Sr > Sr);
+    if (i <= 0) return { ok: null, outside: true, text: `Sr = ${fmt(Sr, 0)} kVA kademe tablosu aralığı dışında` };
+    const a = rows[i - 1], b = rows[i], t = (Sr - a.Sr) / (b.Sr - a.Sr);
+    const L = (x, y) => (x == null || y == null ? null : x + t * (y - x));
+    lim = { Sr, P0max: L(a.P0max, b.P0max), Pkmax: L(a.Pkmax, b.Pkmax), PEImin: L(a.PEImin, b.PEImin), label: a.label === b.label ? a.label : `${a.label}/${b.label}` };
+    interp = true;
+  }
+  const p0 = num(P0, NaN) * 1000, pk = num(Pk, NaN) * 1000;
+  const okP0 = lim.P0max == null || !isFinite(p0) ? null : p0 <= lim.P0max + 1e-9;
+  const okPk = lim.Pkmax == null || !isFinite(pk) ? null : pk <= lim.Pkmax + 1e-9;
+  const pe = pei({ Sr, P0, Pk });
+  const okPei = lim.PEImin == null || pe == null ? null : pe * 100 >= lim.PEImin - 1e-9;
+  const checks = [okP0, okPk, okPei].filter((v) => v != null);
+  return { ok: checks.length ? checks.every(Boolean) : null, okP0, okPk, okPei, lim, interp, pei: pe };
+}
+
+// ---------------- Kapitalizasyon ve TOC ----------------
+/** Bugünkü değer çarpanı PVF = ((1+i)^n − 1)/(i·(1+i)^n); i [%]. i = 0 → n */
+export function pvFactor(ratePct, years) {
+  const i = num(ratePct, 0) / 100, n = Math.max(0, num(years, 0));
+  if (!(n > 0)) return 0;
+  if (Math.abs(i) < 1e-12) return n;
+  const q = Math.pow(1 + i, n);
+  return (q - 1) / (i * q);
+}
+/**
+ * Kayıp kapitalizasyon katsayıları [para/kW].
+ * @param {object} p {price: para/kWh, years, rate (%), T (h/yıl, yük), Tenergized (h/yıl), LLF, beta (tepe yük/Sr)}
+ */
+export function capitalization(p) {
+  const ce = Math.max(0, num(p.price, 0));
+  const T = pos(p.T) ?? HOURS_YEAR, Ten = pos(p.Tenergized) ?? T;
+  const LLF = num(p.LLF, NaN) >= 0 ? num(p.LLF) : lossLoadFactor(num(p.LF, 1), num(p.k, 0.3));
+  const beta = Math.max(0, num(p.beta, 1));
+  const pvf = pvFactor(p.rate, p.years);
+  return { A: ce * Ten * pvf, B: ce * T * LLF * beta * beta * pvf, pvf, LLF, beta, T, Ten, ce };
+}
+/** TOC = fiyat + A·P0 + B·Pk (P0, Pk kW) */
+export function toc({ price = 0, P0 = 0, Pk = 0 }, { A, B }) {
+  return num(price, 0) + num(A, 0) * num(P0, 0) + num(B, 0) * num(Pk, 0);
+}
+
+/**
+ * Alternatif trafoların TOC karşılaştırması. Her alternatifin yük oranı β = Syük/Sr (Syük verilmişse),
+ * aksi halde cap.beta. Döner: sıralı satırlar (rank 1 = en düşük TOC) ve en iyi seçenek.
+ * @param {object[]} alts [{name, Sr, P0, Pk, price}]
+ * @param {object} p capitalization() girdileri + {Sload (kVA), tiers}
+ */
+export function compareAlternatives(alts, p = {}) {
+  const Sload = pos(p.Sload);
+  const rows = (alts || []).map((a, idx) => {
+    const Sr = pos(a.Sr), P0 = Math.max(0, num(a.P0, 0)), Pk = Math.max(0, num(a.Pk, 0)), price = Math.max(0, num(a.price, 0));
+    if (!Sr) return { idx, name: a.name || `Seçenek ${idx + 1}`, ok: false, error: 'Sr girilmeli' };
+    const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
+    const cap = capitalization({ ...p, beta });
+    const T = toc({ price, P0, Pk }, cap);
+    const loss = transformerLoss({ Sr, P0, Pk, S: beta * Sr });
+    const ti = p.tiers ? tierCheck({ Sr, P0, Pk }, p.tiers) : null;
+    return {
+      idx, name: a.name || `Seçenek ${idx + 1}`, ok: true, Sr, P0, Pk, price, beta, A: cap.A, B: cap.B, capP0: cap.A * P0, capPk: cap.B * Pk, TOC: T,
+      Ppeak: loss.P, Eyear: P0 * cap.Ten + Pk * beta * beta * cap.LLF * cap.T, eta: transformerEfficiency({ Sr, P0, Pk, beta, cos: num(p.cos, 1) }),
+      betaOpt: optimalLoading({ P0, Pk }), pei: pei({ Sr, P0, Pk }), tier: ti, overload: beta > 1 + 1e-9,
+    };
+  });
+  const valid = rows.filter((r) => r.ok && !r.overload);
+  const sorted = [...valid].sort((a, b) => a.TOC - b.TOC);
+  sorted.forEach((r, i) => { r.rank = i + 1; });
+  const best = sorted[0] || null;
+  for (const r of valid) r.delta = best ? r.TOC - best.TOC : null;
+  return { rows, best, pvf: pvFactor(p.rate, p.years) };
+}
+
+// ---------------- Trafo seçimi ----------------
+/**
+ * Yükten trafo seçimi.
+ * @param {object} p {loadKVA, diversity (kd), reserve (%), maxLoading (%), n (paralel adet), redundant (n−1),
+ *   ratings: kVA[], criterion: 'technical'|'toc', alternatives: [{name,Sr,P0,Pk,price}], cap: capitalization girdileri, tiers}
+ */
+export function selectTransformer(p) {
+  const errors = [], warnings = [];
+  const load = num(p.loadKVA, NaN);
+  if (!(load > 0)) errors.push('Yük gücü (kVA) sıfırdan büyük olmalı');
+  const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;
+  const reserve = Math.max(0, num(p.reserve, 0)) / 100;
+  const bmax = (num(p.maxLoading, 100) > 0 ? num(p.maxLoading, 100) : 100) / 100;
+  const n = Math.max(1, Math.round(num(p.n, 1)));
+  const redundant = !!p.redundant && n > 1;
+  if (p.redundant && n < 2) warnings.push('Yedekli (n−1) seçim için en az 2 trafo gerekir — yedeksiz hesaplandı');
+  if (errors.length) return { ok: false, errors, warnings };
+  const Sreq = load * kd * (1 + reserve);
+  const nEff = redundant ? n - 1 : n;
+  const SperUnit = Sreq / (nEff * bmax);
+  const ratings = (Array.isArray(p.ratings) && p.ratings.length ? p.ratings : TRAFO_KVA).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
+  const Sr = ratings.find((r) => r >= SperUnit - 1e-9) ?? null;
+  if (Sr == null) warnings.push(`Gereken birim güç ${fmt(SperUnit, 0)} kVA en büyük anma gücünü (${fmt(ratings[ratings.length - 1], 0)} kVA) aşıyor — trafo sayısını artırın`);
+  const beta = Sr ? (load * kd) / (n * Sr) : null; // normal işletmede (tüm trafolar çalışırken) yük oranı
+  const out = { ok: true, errors, warnings, load, kd, reserve, bmax, n, redundant, nEff, Sreq, SperUnit, Sr, beta, criterion: 'technical' };
+  if (p.criterion === 'toc' && Array.isArray(p.alternatives) && p.alternatives.length) {
+    const okAlts = p.alternatives.filter((a) => pos(a.Sr) && +a.Sr >= SperUnit - 1e-9);
+    if (!okAlts.length) warnings.push('Alternatiflerin hiçbiri gereken birim gücü karşılamıyor — teknik seçim gösterildi');
+    else {
+      const cmp = compareAlternatives(okAlts, { ...(p.cap || {}), Sload: (load * kd) / n, tiers: p.tiers });
+      if (cmp.best) { out.criterion = 'toc'; out.best = cmp.best; out.compare = cmp; out.Sr = cmp.best.Sr; out.beta = cmp.best.beta; }
+    }
+  }
+  return out;
+}
+
+// ---------------- Jeneratör ----------------
+/** Yükün çalışma görünür gücü [kVA]: motorlarda P mil gücüdür (Pel = P/η) */
+export function loadKVA(l) {
+  const P = Math.max(0, num(l.kW, 0)), cos = num(l.cos, 0.85) > 0 ? Math.min(1, num(l.cos, 0.85)) : 0.85;
+  const eta = l.motor ? (num(l.eta, 0.9) > 0 && num(l.eta, 0.9) <= 1 ? num(l.eta, 0.9) : 0.9) : 1;
+  return (P / eta) / cos;
+}
+/** Motor kalkış görünür gücü [kVA] = Sçalışma·(Ist/In)·kyöntem */
+export function startKVA(l) {
+  if (!l.motor) return 0;
+  const kst = num(l.kst, 7) > 0 ? num(l.kst, 7) : 7;
+  const m = START_METHODS[l.start] || START_METHODS.DOL;
+  const k = num(l.startFactor, NaN) > 0 ? num(l.startFactor) : m.k;
+  return loadKVA(l) * kst * k;
+}
+/** Geçici gerilim çökmesi d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen */
+export function voltageDip(Sstep, Sgen, xd = 0.25) {
+  const s = num(Sstep, 0) / num(Sgen, NaN);
+  if (!isFinite(s) || s <= 0) return 0;
+  return (xd * s) / (1 + xd * s);
+}
+
+/**
+ * Temel jeneratör boyutlandırması.
+ * @param {object} p {loads: [{name, kW, cos, eta, motor, kst, start, startFactor}], diversity, maxLoading (%), xd (p.u.),
+ *   dip (% izin verilen geçici çökme), startCap (kalkışta kısa süreli kVA kapasitesi / anma), ratings}
+ */
+export function sizeGenerator(p) {
+  const errors = [], warnings = [];
+  const loads = (p.loads || []).filter((l) => num(l.kW, 0) > 0);
+  if (!loads.length) errors.push('En az bir yük (kW > 0) girilmeli');
+  const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;
+  const bmax = (num(p.maxLoading, 80) > 0 ? num(p.maxLoading, 80) : 80) / 100;
+  const xd = num(p.xd, 0.25) > 0 ? num(p.xd, 0.25) : 0.25;
+  const dip = (num(p.dip, 15) > 0 && num(p.dip, 15) < 100 ? num(p.dip, 15) : 15) / 100;
+  const startCap = num(p.startCap, 2.5) > 0 ? num(p.startCap, 2.5) : 2.5;
+  if (errors.length) return { ok: false, errors, warnings };
+  const rows = loads.map((l) => ({ name: l.name || '', kW: +l.kW, motor: !!l.motor, S: loadKVA(l), Sstart: startKVA(l), method: l.motor ? (START_METHODS[l.start] ? l.start : 'DOL') : null }));
+  const Srun = rows.reduce((s, r) => s + r.S, 0) * kd;
+  const Scont = Srun / bmax;
+  // en büyük kalkış basamağı: en büyük motor en son yol alır (diğer yükler çalışırken)
+  const motors = rows.filter((r) => r.motor);
+  const step = motors.length ? motors.reduce((a, b) => (b.Sstart > a.Sstart ? b : a)) : null;
+  const Sdip = step ? (step.Sstart * xd * (1 - dip)) / dip : 0;
+  const Speak = step ? Math.max(0, Srun - step.S * kd) + step.Sstart : 0;
+  const Scap = step ? Speak / startCap : 0;
+  const Sreq = Math.max(Scont, Sdip, Scap);
+  const governing = Sreq === Scont ? 'sürekli yük' : Sreq === Sdip ? 'kalkışta gerilim çökmesi' : 'kalkış kVA kapasitesi';
+  const ratings = (Array.isArray(p.ratings) && p.ratings.length ? p.ratings : GEN_KVA).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
+  const Sgen = ratings.find((r) => r >= Sreq - 1e-9) ?? null;
+  if (Sgen == null) warnings.push(`Gereken güç ${fmt(Sreq, 0)} kVA listedeki en büyük jeneratörü aşıyor — paralel jeneratör ya da kalkış yöntemi değişikliği düşünün`);
+  const dipAt = step && Sgen ? voltageDip(step.Sstart, Sgen, xd) : 0;
+  if (step && step.method === 'DOL' && Sdip > 2 * Scont) warnings.push(`${step.name || 'En büyük motor'} doğrudan yol vermede jeneratörü büyütüyor — yumuşak yol verici / frekans çevirici değerlendirin`);
+  return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
+}

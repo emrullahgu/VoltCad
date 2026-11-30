@@ -249,3 +249,16 @@ export function blockWriteInfo(b, name, doc) {
   for (const fn of registry.blockWriteHooks) { try { const r = fn(b, name, doc); if (r) return r; } catch (err) { console.warn('Blok yazım kancası', err); } }
   return null;
 }
+// ---- d2x/losses ----
+//   registerLossLoadSource(({list, res, source}) => {label, currentOf?(kind, pn, row), transformerKVA?} | null)
+//       Kayıp raporu (KAYIPRAPOR, src/ext/losses.js) için yük akımı kaynağı. Kayıtlı ve dolu yanıt veren ilk kaynak
+//       kullanılır; yoksa devre Ib'leri (panel.js) esas alınır. Yük akışı (Dalga 2c-5) burada kayıt olur.
+//       currentOf: kind 'circuit' (row: devre satırı) → A ya da [I1, I2, I3(, IN)]; kind 'feeder' (row: null) → pano girişi
+//       faz akımları [I1, I2, I3(, IN)] ya da tek değer; null → Ib yedeği. transformerKVA: trafo yükü [kVA].
+registry.lossLoadSources = registry.lossLoadSources || [];
+export function registerLossLoadSource(fn) { registry.lossLoadSources.push(fn); return () => { const i = registry.lossLoadSources.indexOf(fn); if (i >= 0) registry.lossLoadSources.splice(i, 1); }; }
+/** İlk dolu yük kaynağı yanıtı (hatalı kaynak yok sayılır) */
+export function lossLoadSource(ctx) {
+  for (const fn of registry.lossLoadSources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Kayıp yük kaynağı', err); } }
+  return null;
+}
