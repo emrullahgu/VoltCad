@@ -1,0 +1,377 @@
+// Ağ modeli (Katman 1) — saf mantık, DOM yok. İşletme modları: src/net/opmodes.js · Arayüz: src/ext/netmodel.js
+// Belge: docs/features/netmodel.md
+//
+// Tek UID / anahtar uzayı: ağ modeli ayrı bir veri tabanı değildir. Pano, şalter ve devre düğümleri netgraph
+// (src/netgraph.js) anahtarlarıyla aynıdır (P:<pano>, M:<pano>, B:<üst>/→<pano>, B:<pano>/<devre>, C:<pano>/<devre>).
+// Pano projesi (src/panel.js: list[], source) ve netgraph her çağrıda modeli yeniden türetir; KALICI olan yalnız
+// kullanıcının eklediği katalogsuz parametrelerdir (doc.net, .vcad docExt.net):
+//   - ek kaynaklar (ikinci trafo, jeneratör, KGK, FV, depolama) ve bağlandıkları bara,
+//   - kuplaj şalterleri (bara ↔ bara, isteğe bağlı yönlü),
+//   - şalter kutup sayısı / normal durum / kilit (netgraph şalterleri dahil),
+//   - sistem topraklama tipi (kaynak başına; bara için isteğe bağlı), merkezi topraklama noktası (CEP),
+//   - işletme modları (anahtar durum kümeleri; bkz. opmodes.js).
+//
+// Model:
+//   nodes    Map(id → {id, kind: 'source'|'bus'|'load', …})
+//   branches Map(id → {id, kind: 'incomer'|'feeder'|'coupling'|'circuit', a, b, switches: [swId], dir, cable})
+//   switches Map(id → {id, branch, role: 'incomer'|'main'|'feeder'|'coupling'|'circuit', poles: 3|4|null, normal, locked, label})
+//   adj      Map(nodeId → [branchId])
+// Bir dal yalnız tüm şalterleri kapalıyken iletir (dal = üst şalter + bağlantı + alt şalter zinciri).
+import { buildNetGraph, SRC, TR } from '../netgraph.js';
+import { transformerZ } from '../sc60909.js';
+
+export const NET_VERSION = 1;
+/** Sistem topraklama tipleri (IEC 60364-1 312.2) */
+export const EARTHING = ['TN-S', 'TN-C', 'TN-C-S', 'TT', 'IT'];
+export const SOURCE_KINDS = {
+  grid: 'Şebeke (AG bağlantısı)', mvtrafo: 'OG şebeke + trafo', trafo: 'Trafo (OG sonsuz)', gen: 'Jeneratör', ups: 'KGK (UPS)', pv: 'FV evirici', storage: 'Depolama (evirici)',
+};
+/** Kaynak türü → varsayılan rol: normal (asıl besleme) | backup (yedek / acil) */
+export const SOURCE_ROLE = { grid: 'normal', mvtrafo: 'normal', trafo: 'normal', gen: 'backup', ups: 'backup', pv: 'normal', storage: 'backup' };
+/**
+ * Katalogsuz kaynak parametreleri ve DEĞİŞTİRİLEBİLİR varsayılanlar (standart değeri değildir; kullanıcı girer):
+ *   Un, Ur [V] · SkQmax / SkQmin [MVA] (OG ya da AG bağlantı noktasındaki S"kQ) · RX = RQ/XQ · Sr [kVA] · uk [%] · Pk, P0 [kW]
+ *   xd2 = x"d [%] (jeneratör alt geçici reaktansı) · cosr = cos φrG · RGX = RGf/X"d · Ilimit = kısa devre akım sınırı / Ir (evirici)
+ */
+export const SOURCE_DEFAULTS = {
+  grid: { Un: 400, SkQmax: null, SkQmin: null, RX: 0.1 },
+  mvtrafo: { Ur: 400, SkQmax: 500, SkQmin: null, RX: 0.1, Sr: 630, uk: 6, Pk: null, P0: null },
+  trafo: { Ur: 400, Sr: 630, uk: 6, Pk: null, P0: null },
+  gen: { Ur: 400, Sr: 250, xd2: 12, cosr: 0.8, RGX: 0.15 },
+  ups: { Ur: 400, Sr: 60, Ilimit: 1.5 },
+  pv: { Ur: 400, Sr: 50, Ilimit: 1.2 },
+  storage: { Ur: 400, Sr: 50, Ilimit: 1.2 },
+};
+/** Parametre etiketleri (arayüz ve rapor) */
+export const PARAM_LABELS = {
+  Un: 'Un (V)', Ur: 'Ur (V)', SkQmax: 'S"kQ max (MVA)', SkQmin: 'S"kQ min (MVA)', RX: 'RQ/XQ', Sr: 'Sr (kVA)', uk: 'uk (%)', Pk: 'Pk (kW)', P0: 'P0 (kW)',
+  xd2: 'x"d (%)', cosr: 'cos φr', RGX: 'RGf/X"d', Ilimit: 'Ik sınırı (×Ir)',
+};
+
+const COLL = new Intl.Collator('tr', { numeric: true });
+export const natural = (a, b) => COLL.compare(String(a), String(b));
+const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
+const str = (v) => (v == null ? '' : String(v).trim());
+const idOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
+
+// ---------------------------------------------------------------- kalıcı veri (doc.net)
+/** Boş ağ verisi */
+export function emptyNet() {
+  return { version: NET_VERSION, system: '', grid: {}, sources: [], couplings: [], buses: [], switches: {}, cep: { bus: '', note: '' }, modes: [], activeMode: null };
+}
+
+const normPoles = (v) => (+v === 3 || +v === 4 ? +v : null);
+const normState = (v, def) => (v === 'open' || v === 'closed' ? v : def);
+const normEarth = (v) => (EARTHING.includes(str(v).toUpperCase()) ? str(v).toUpperCase() : '');
+const normNEarth = (v) => (v === 'cep' || v === 'local' ? v : '');
+
+/**
+ * Ham veriyi (dosyadan / arayüzden) doğrular, bilinmeyen alanları atar, eksikleri tamamlar. Girdi değişmez.
+ * Kimlikler: kaynak ve kuplaj kimlikleri birlikte benzersizdir ('/', ':', '>' ve boşluk içermez); yinelenen atılır.
+ */
+export function normalizeNet(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const N = emptyNet();
+  N.system = normEarth(o.system);
+  const g = o.grid && typeof o.grid === 'object' ? o.grid : {};
+  N.grid = { earthing: normEarth(g.earthing), nEarth: normNEarth(g.nEarth), params: normParams(g.params) };
+  const ids = new Set();
+  for (const s of Array.isArray(o.sources) ? o.sources : []) {
+    if (!s || typeof s !== 'object') continue;
+    const id = str(s.id), kind = SOURCE_KINDS[s.kind] ? s.kind : null;
+    if (!idOk(id) || ids.has(id) || !kind || id === SRC || id === TR) continue;
+    ids.add(id);
+    const sw = s.sw && typeof s.sw === 'object' ? s.sw : {};
+    const role = s.role === 'normal' || s.role === 'backup' ? s.role : SOURCE_ROLE[kind];
+    N.sources.push({
+      id, kind, name: str(s.name) || id, bus: str(s.bus), earthing: normEarth(s.earthing), nEarth: normNEarth(s.nEarth), role,
+      params: { ...SOURCE_DEFAULTS[kind], ...normParams(s.params) },
+      sw: { id: str(sw.id), poles: normPoles(sw.poles), normal: normState(sw.normal, role === 'backup' ? 'open' : 'closed'), locked: !!sw.locked },
+    });
+  }
+  for (const c of Array.isArray(o.couplings) ? o.couplings : []) {
+    if (!c || typeof c !== 'object') continue;
+    const id = str(c.id);
+    if (!idOk(id) || ids.has(id)) continue;
+    ids.add(id);
+    N.couplings.push({ id, name: str(c.name) || id, a: str(c.a), b: str(c.b), poles: normPoles(c.poles), normal: normState(c.normal, 'open'), dir: c.dir === 'a2b' ? 'a2b' : 'none', locked: !!c.locked });
+  }
+  const seenBus = new Set();
+  for (const b of Array.isArray(o.buses) ? o.buses : []) {
+    const name = str(b?.name);
+    if (!name || seenBus.has(name)) continue;
+    seenBus.add(name);
+    N.buses.push({ name, sys: normEarth(b.sys), Un: num(b.Un), extra: !!b.extra });
+  }
+  if (o.switches && typeof o.switches === 'object') {
+    for (const [k, v] of Object.entries(o.switches)) {
+      if (!k || !v || typeof v !== 'object') continue;
+      const e = { poles: normPoles(v.poles), normal: normState(v.normal, null), locked: !!v.locked };
+      if (e.poles || e.normal || e.locked) N.switches[k] = e;
+    }
+  }
+  N.cep = { bus: str(o.cep?.bus), note: str(o.cep?.note) };
+  const mids = new Set();
+  for (const m of Array.isArray(o.modes) ? o.modes : []) {
+    if (!m || typeof m !== 'object') continue;
+    let id = str(m.id) || `M${mids.size + 1}`;
+    while (mids.has(id)) id += '_';
+    mids.add(id);
+    const sw = {};
+    if (m.sw && typeof m.sw === 'object') for (const [k, v] of Object.entries(m.sw)) if (v === 'open' || v === 'closed') sw[k] = v;
+    N.modes.push({ id, name: str(m.name) || id, kind: ['normal', 'emergency', 'coupling', 'parallel', 'other'].includes(m.kind) ? m.kind : 'other', sw, allowParallel: !!m.allowParallel, active: m.active !== false, note: str(m.note) });
+  }
+  N.activeMode = mids.has(o.activeMode) ? o.activeMode : (N.modes[0]?.id ?? null);
+  return N;
+}
+function normParams(p) {
+  const out = {};
+  if (p && typeof p === 'object') for (const k of Object.keys(PARAM_LABELS)) if (k in p) { const v = num(p[k]); if (v != null) out[k] = v; else if (p[k] === null || p[k] === '') out[k] = null; }
+  return out;
+}
+/** Veri boş mu (kaydedilecek bir şey yok) */
+export function isEmptyNet(N) {
+  if (!N) return true;
+  return !N.system && !N.grid?.earthing && !N.grid?.nEarth && !Object.keys(N.grid?.params || {}).length && !N.sources?.length && !N.couplings?.length && !N.buses?.length
+    && !Object.keys(N.switches || {}).length && !N.cep?.bus && !N.cep?.note && !N.modes?.length;
+}
+/** .vcad için düz kopya (boşsa undefined: dosyaya yazılmaz) */
+export function serializeNet(N) {
+  if (!N || isEmptyNet(N)) return undefined;
+  return JSON.parse(JSON.stringify(normalizeNet(N)));
+}
+
+// ---------------------------------------------------------------- bara başvurusu
+/** 'ADP', 'P:ADP', 'N:JEN' → düğüm kimliği (yoksa null) */
+export function resolveBus(M, ref) {
+  const s = str(ref);
+  if (!s) return null;
+  if (M.nodes.get(s)?.kind === 'bus') return s;
+  if (M.nodes.get(`P:${s}`)?.kind === 'bus') return `P:${s}`;
+  if (M.nodes.get(`N:${s}`)?.kind === 'bus') return `N:${s}`;
+  const low = s.toLocaleLowerCase('tr-TR');
+  for (const n of M.nodes.values()) if (n.kind === 'bus' && n.name.toLocaleLowerCase('tr-TR') === low) return n.id;
+  return null;
+}
+
+// ---------------------------------------------------------------- model kurulumu
+/**
+ * Ağ modelini kurar (Katman 1).
+ * @param {{project?: {list, source}, graph?: object, net?: object, doc?: object}} inp
+ *   graph: hazır netgraph (yoksa buildNetGraph(doc ?? null, project) ile kurulur — çizimsiz de çalışır)
+ *   net:   doc.net (kalıcı parametreler); normalize edilir
+ * @returns {object} M
+ */
+export function buildNetModel({ project = null, graph = null, net = null, doc = null } = {}) {
+  const G = graph || buildNetGraph(doc, project || { list: [] });
+  const N = normalizeNet(net);
+  const M = { nodes: new Map(), branches: new Map(), switches: new Map(), adj: new Map(), sources: [], net: N, G, issues: [], defaultSource: null };
+  const issue = (code, severity, text, ids = []) => M.issues.push({ code, severity, text, ids, source: 'net' });
+  const addNode = (n) => { M.nodes.set(n.id, n); M.adj.set(n.id, []); if (n.kind === 'source') M.sources.push(n.id); return n; };
+  // rec: şalterin kendi kaydı (ek kaynak sw / kuplaj). Kendi kaydı olan şalterde o kayıt önceliklidir; N.switches[id]
+  // yalnız kayıtta boş kalan alanları tamamlar (ör. kaynak sonradan bir kök panonun M:<pano> şalterini devraldığında
+  // "Pano şalterleri" tablosunda kalmış eski ayar, kaynak satırındaki seçimi gölgelemesin).
+  const addSwitch = (id, branch, role, label, rec = null) => {
+    if (M.switches.has(id)) { issue('duplicateSwitch', 'error', `${id} şalteri iki dalda kullanılmış (${M.switches.get(id).branch}, ${branch}) — ikincisi yok sayıldı`, [id]); return null; }
+    const o = N.switches[id] || {};
+    const r = rec || {}, rp = normPoles(r.poles);
+    const sw = rec
+      ? { id, branch, role, label, poles: rp ?? o.poles ?? null, normal: r.normal ?? o.normal ?? 'closed', locked: !!r.locked || !!o.locked }
+      : { id, branch, role, label, poles: o.poles ?? null, normal: o.normal ?? 'closed', locked: !!o.locked };
+    if (rec && N.switches[id] && ((o.poles && rp && o.poles !== rp) || (o.normal && r.normal && o.normal !== r.normal))) {
+      issue('switchShadowed', 'info', `Kayıtlı şalter ayarı "${id}" geçersiz: ${label} kendi kaydındaki kutup / normal durum kullanılıyor`, [id]);
+    }
+    M.switches.set(id, sw);
+    return id;
+  };
+  const addBranch = (b, sws) => {
+    b.switches = sws.filter(Boolean);
+    M.branches.set(b.id, b);
+    M.adj.get(b.a)?.push(b.id); M.adj.get(b.b)?.push(b.id);
+    return b;
+  };
+  const busOver = new Map(N.buses.map((b) => [b.name, b]));
+
+  // varsayılan kaynak: proje kaynağı (trafo varsa OG şebeke + trafo, yoksa AG şebeke bağlantısı)
+  const ps = project?.source || {};
+  const hasTr = G.nodes.has(TR);
+  const dkind = hasTr ? 'mvtrafo' : 'grid';
+  const dparams = hasTr
+    ? { ...SOURCE_DEFAULTS.mvtrafo, SkQmax: num(ps.SkQ), Sr: num(ps.Sr), uk: num(ps.uk), Pk: num(ps.Pk), Ur: num(ps.Ur) ?? 400 }
+    : { ...SOURCE_DEFAULTS.grid, SkQmax: num(ps.SkQ), Un: num(ps.Ur) ?? 400 };
+  const dsrc = addNode({
+    id: hasTr ? TR : SRC, kind: 'source', srcKind: dkind, name: hasTr ? (num(ps.Sr) ? `Trafo ${num(ps.Sr)} kVA` : 'Trafo') : 'Şebeke', project: true,
+    role: 'normal', earthing: N.grid.earthing || N.system || 'TN-S', earthingAssumed: !N.grid.earthing && !N.system, nEarth: N.grid.nEarth,
+    params: { ...dparams, ...N.grid.params },
+  });
+  M.defaultSource = dsrc.id;
+
+  // baralar: pano baraları (netgraph P:<ad>) + ek baralar (N:<ad>)
+  const panelNames = [];
+  for (const n of G.nodes.values()) {
+    if (n.kind !== 'panel') continue;
+    const pn = G.topo.byName.get(n.pano);
+    const o = busOver.get(n.pano);
+    addNode({ id: n.key, kind: 'bus', busKind: 'panel', name: n.pano, panel: n.pano, uid: n.uid || null, Un: o?.Un ?? (num(pn?.U) || 400), sys: o?.sys || '' });
+    panelNames.push(n.pano);
+  }
+  for (const b of N.buses) {
+    if (G.nodes.has(`P:${b.name}`)) continue;
+    addNode({ id: `N:${b.name}`, kind: 'bus', busKind: 'node', name: b.name, Un: b.Un ?? 400, sys: b.sys || '', extra: true });
+  }
+
+  // ek kaynaklar
+  for (const s of N.sources) addNode({ id: `SRC:${s.id}`, kind: 'source', srcKind: s.kind, name: s.name, rec: s, role: s.role, earthing: s.earthing || N.system || 'TN-S', earthingAssumed: !s.earthing && !N.system, nEarth: s.nEarth, params: { ...s.params } });
+
+  // kök panolar: kaynak girişi (ana şalter = giriş şalteri)
+  //   Ek kaynak kök panonun ana şalterini (M:<kök>) giriş şalteri olarak yalnız şu durumlarda devralır (proje kaynağı
+  //   o panoyu artık beslemez):
+  //     - açıkça: kaynak kaydında sw.id = 'M:<kök>' verilmişse;
+  //     - kendiliğinden: sw.id boş, kaynak rolü 'normal' (asıl besleme) ve proje kaynağına en az bir başka kök pano
+  //       kalıyorsa (ör. TR1 → ADP-A, TR2 → ADP-B).
+  //   Aksi halde (yedek kaynak ya da tek kök pano) kaynak aynı baraya kendi Q:<id> giriş şalteriyle bağlanır; proje
+  //   kaynağının girişi korunur, iki kaynak paralel ya da aktarmalı çalışır.
+  const T = G.topo;
+  const rootBuses = new Set();
+  for (const pn of T.roots) if (T.byName.get(pn.name) === pn && !pn.parent && M.nodes.has(`P:${pn.name}`)) rootBuses.add(`P:${pn.name}`);
+  const claimed = new Map(); // P:<kök> → ana şalterini devralan ek kaynak
+  for (const s of N.sources) {
+    const bus = resolveBus(M, s.bus);
+    if (!bus) { issue('unknownBus', 'error', `${s.name} kaynağının barası "${s.bus || '—'}" modelde yok — kaynak bağlanmadı`, [`SRC:${s.id}`]); continue; }
+    const pn = M.nodes.get(bus).panel && T.byName.get(M.nodes.get(bus).panel);
+    if (pn && rootBuses.has(bus) && !claimed.has(bus)) {
+      const explicit = s.sw.id === `M:${pn.name}`;
+      const implicit = !s.sw.id && s.role === 'normal' && rootBuses.size - claimed.size > 1;
+      if (explicit || implicit) claimed.set(bus, s);
+    }
+    const useMain = claimed.get(bus) === s;
+    const swId = s.sw.id || (useMain ? `M:${pn.name}` : `Q:${s.id}`);
+    addBranch({ id: `I:${s.id}`, kind: 'incomer', a: `SRC:${s.id}`, b: bus, dir: 'a2b', source: `SRC:${s.id}` },
+      [addSwitch(swId, `I:${s.id}`, 'incomer', `${s.name} giriş şalteri${useMain ? ` (${pn.name} ana şalteri)` : ''}`, s.sw)]);
+  }
+  for (const pn of T.roots) {
+    if (T.byName.get(pn.name) !== pn || pn.parent) continue; // üst panosu projede olmayan: enerjisiz (netgraph ile aynı)
+    const bus = `P:${pn.name}`;
+    if (!M.nodes.has(bus) || claimed.has(bus)) continue;
+    const id = `I:${dsrc.id}/${pn.name}`;
+    addBranch({ id, kind: 'incomer', a: dsrc.id, b: bus, dir: 'a2b', source: dsrc.id }, [addSwitch(`M:${pn.name}`, id, 'incomer', `${pn.name} ana şalteri (${dsrc.name} girişi)`)]);
+  }
+  if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', `${dsrc.name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş (sw.id)`, [dsrc.id]);
+  for (const p of T.missingParent) if (T.byName.get(p.name) === p) issue('missingParent', 'warn', `${p.name} panosunun üst panosu "${p.parent}" projede yok — ağ modelinde beslenmiyor`, [`P:${p.name}`]);
+  for (const c of T.cycles) issue('loop', 'error', `Pano besleme döngüsü: ${[...c, c[0]].join(' → ')}`, c.map((n) => `P:${n}`));
+
+  // tali pano beslemeleri: üst panodaki besleme şalteri + kablo + tali pano ana şalteri
+  for (const pn of T.byName.values()) {
+    const par = T.parentOf(pn);
+    if (!par || par === pn || T.inCycle.has(pn.name)) continue;
+    const id = `B:${par.name}/→${pn.name}`;
+    const f = pn.feeder || {};
+    addBranch({ id, kind: 'feeder', a: `P:${par.name}`, b: `P:${pn.name}`, dir: 'a2b', cable: { cable: f.cable || '', L: num(f.L), S: num(f.S), Spe: num(f.Spe), mat: f.mat || 'Cu', n: num(f.n) || 1 } },
+      [addSwitch(id, id, 'feeder', `${par.name} → ${pn.name} besleme şalteri`), addSwitch(`M:${pn.name}`, id, 'main', `${pn.name} ana şalteri`)]);
+  }
+  // döngüdeki panoların ana şalterleri de listelensin (kaynaksız)
+  for (const n of T.inCycle) if (!M.switches.has(`M:${n}`) && M.nodes.has(`P:${n}`)) {
+    const par = T.byName.get(n).parent;
+    const id = `B:${par}/→${n}`;
+    if (M.nodes.has(`P:${par}`)) addBranch({ id, kind: 'feeder', a: `P:${par}`, b: `P:${n}`, dir: 'a2b', cable: {} }, [addSwitch(id, id, 'feeder', `${par} → ${n} besleme şalteri`), addSwitch(`M:${n}`, id, 'main', `${n} ana şalteri`)]);
+  }
+
+  // kuplajlar
+  for (const c of N.couplings) {
+    const a = resolveBus(M, c.a), b = resolveBus(M, c.b);
+    if (!a || !b) { issue('unknownBus', 'error', `${c.name} kuplajının barası modelde yok (${!a ? c.a || '—' : c.b || '—'}) — kuplaj yok sayıldı`, [`K:${c.id}`]); continue; }
+    if (a === b) { issue('couplingSelf', 'error', `${c.name} kuplajının iki ucu aynı bara (${M.nodes.get(a).name})`, [`K:${c.id}`]); continue; }
+    addBranch({ id: `K:${c.id}`, kind: 'coupling', a, b, dir: c.dir, name: c.name }, [addSwitch(`Q:${c.id}`, `K:${c.id}`, 'coupling', `${c.name} kuplaj şalteri (${M.nodes.get(a).name} ↔ ${M.nodes.get(b).name})`, c)]);
+  }
+
+  // devreler (yükler): netgraph devre düğümleri, bağlı güç = çizim ΣGUC ya da cetvel P
+  for (const n of G.nodes.values()) {
+    if (n.kind !== 'circuit' || !M.nodes.has(`P:${n.pano}`)) continue;
+    const r = n.row || {};
+    addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow });
+    const id = `B:${n.ck}`;
+    addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), mat: r.mat || 'Cu' } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
+  }
+
+  for (const k of Object.keys(N.switches)) if (!M.switches.has(k)) issue('staleSwitch', 'info', `Kayıtlı şalter ayarı "${k}" artık modelde yok (pano / devre silinmiş ya da adı değişmiş)`, [k]);
+  if (N.cep.bus && !resolveBus(M, N.cep.bus)) issue('unknownBus', 'error', `Merkezi topraklama noktası (CEP) barası "${N.cep.bus}" modelde yok`, []);
+  return M;
+}
+
+/** Şalter listesi (rol sırası: giriş, kuplaj, besleme, ana, devre; doğal sıra) */
+export function switchList(M, { circuits = false } = {}) {
+  const order = { incomer: 0, coupling: 1, feeder: 2, main: 3, circuit: 4 };
+  return [...M.switches.values()].filter((s) => circuits || s.role !== 'circuit').sort((a, b) => order[a.role] - order[b.role] || natural(a.id, b.id));
+}
+
+/** Dalın kaynağı (giriş dalı ise) */
+export const branchSource = (M, bid) => M.branches.get(bid)?.source ?? null;
+/** Kaynağın giriş şalterleri */
+export function incomerSwitches(M, srcId) {
+  const out = [];
+  for (const bid of M.adj.get(srcId) || []) for (const s of M.branches.get(bid).switches) out.push(s);
+  return out;
+}
+
+/** Düğümün okunur adı */
+export function netLabel(M, id) {
+  const n = M.nodes.get(id);
+  if (n) return n.kind === 'source' ? `${n.name} (${SOURCE_KINDS[n.srcKind] || n.srcKind})` : n.kind === 'load' ? `${n.name}${n.desc ? ' ' + n.desc : ''}` : n.name;
+  const s = M.switches.get(id);
+  if (s) return s.label;
+  const b = M.branches.get(id);
+  if (b) return b.name || id;
+  return String(id);
+}
+
+// ---------------------------------------------------------------- kaynak eşdeğeri (2c-6 kısa devre için ön hesap)
+/**
+ * Kaynağın AG tarafına indirgenmiş pozitif bileşen empedansı (Ω) ya da akım sınırı. Ön hesaptır; ayrıntılı kısa devre
+ * (Ik2, Ik1, Z-bus) 2c-6'da sc60909.js'te yapılır.
+ *   Şebeke:     ZQ = c·Un² / S"kQ, XQ = ZQ / √(1 + (RQ/XQ)²), RQ = (RQ/XQ)·XQ                       (IEC 60909-0 şebeke besleme)
+ *   OG + trafo: ZQ (Un = UrT,AG) + KT·ZT                                                         (sc60909.js transformerZ, eşitlik 12a)
+ *   Jeneratör:  X"d = x"d·UrG²/SrG, RGf = (RGf/X"d)·X"d (UrG ≤ 1 kV için 0,15 — IEC 60909-0:2016 6.6.1),
+ *               KG = (Un/UrG)·cmax / (1 + x"d·sin φrG)                                            (IEC 60909-0:2016 eşitlik 18)
+ *   KGK / FV / depolama: evirici akım sınırlı kaynak — empedans yok, Ilim = Ilimit·Ir (ürün varsayılanı, standart değeri değil)
+ * @returns {{R, X, Ir, Ilim, c, note}|null}
+ */
+export function sourceEquivalent(src, { c = 1.1, Un = null } = {}) {
+  const p = src?.params || {};
+  const kind = src?.srcKind || src?.kind;
+  const U = Un ?? p.Ur ?? p.Un ?? 400;
+  const Ir = +p.Sr > 0 ? (+p.Sr * 1e3) / (Math.sqrt(3) * U) : null;
+  const gridZ = (S) => {
+    if (!(+S > 0)) return { R: 0, X: 0 };
+    const Z = (c * U * U) / (+S * 1e6), rx = +p.RX >= 0 ? +p.RX : 0.1;
+    const X = Z / Math.sqrt(1 + rx * rx);
+    return { R: rx * X, X };
+  };
+  if (kind === 'grid') { const z = gridZ(p.SkQmax); return { ...z, Ir: null, Ilim: null, c, note: +p.SkQmax > 0 ? 'şebeke S"kQ max' : 'S"kQ yok: sonsuz şebeke' }; }
+  if (kind === 'mvtrafo' || kind === 'trafo') {
+    const T = transformerZ({ Sr: p.Sr, uk: p.uk, Pk: p.Pk, Ur: U, cmax: c });
+    if (!T) return null;
+    const q = kind === 'mvtrafo' ? gridZ(p.SkQmax) : { R: 0, X: 0 };
+    return { R: q.R + T.R, X: q.X + T.X, Ir: T.Ir, Ilim: null, c, KT: T.KT, note: kind === 'mvtrafo' ? 'OG şebeke + trafo (KT düzeltmeli)' : 'trafo (OG sonsuz, KT düzeltmeli)' };
+  }
+  if (kind === 'gen') {
+    if (!(+p.Sr > 0) || !(+p.xd2 > 0)) return null;
+    const UrG = p.Ur ?? 400, xd = +p.xd2 / 100;
+    const Xd = xd * (UrG * UrG) / (+p.Sr * 1e3);
+    const RG = (+p.RGX >= 0 ? +p.RGX : 0.15) * Xd;
+    const cos = +p.cosr > 0 && +p.cosr <= 1 ? +p.cosr : 0.8;
+    const KG = ((Un ?? UrG) / UrG) * c / (1 + xd * Math.sqrt(1 - cos * cos));
+    return { R: KG * RG, X: KG * Xd, Ir, Ilim: null, c, KG, note: 'jeneratör alt geçici (KG düzeltmeli)' };
+  }
+  if (Ir == null) return null;
+  return { R: null, X: null, Ir, Ilim: (+p.Ilimit > 0 ? +p.Ilimit : 1.5) * Ir, c, note: 'evirici: akım sınırlı (ürün varsayılanı)' };
+}
+
+/** Model özeti (arayüz / rapor) */
+export function modelSummary(M) {
+  const by = (k) => [...M.nodes.values()].filter((n) => n.kind === k);
+  const loads = by('load');
+  return {
+    sources: by('source').length, buses: by('bus').length, loads: loads.length, kW: loads.reduce((s, n) => s + (n.P || 0), 0),
+    switches: M.switches.size, couplings: [...M.branches.values()].filter((b) => b.kind === 'coupling').length,
+  };
+}
