@@ -29,11 +29,11 @@
 - Varsayılanlar (montaj 2,8 m, çalışma düzlemi 0,85 m, MF 0,80, ızgara 0,5 m) proje kabulüdür ve arayüzde öyle etiketlenmiştir.
 
 **Sınırlamalar**
-- Yalnız doğrudan bileşen: yansımalar (dolaylı bileşen), engeller/gölgelenme, düşey/eğik yüzeyler, UGR hesaplanmaz; engel yoksa sonuç gerçek değerin altında kalır. Tam hesap için DIALux/Relux gibi yazılımlar gerekir.
+- Yalnız doğrudan bileşen: yansımalar (dolaylı bileşen), engeller/gölgelenme, UGR hesaplanmaz (düşey ve diğer ölçü türleri için bkz. `illum.md`); engel yoksa sonuç gerçek değerin altında kalır. Tam hesap için DIALux/Relux gibi yazılımlar gerekir.
 - Nokta kaynak yaklaşımı: armatür boyutu hesap mesafesine göre büyükse (armatüre çok yakın noktalar) hata artar.
-- IES `TILT=INCLUDE`/dosya, tip A/B fotometri, EULUMDAT'ta 2. ve sonraki lamba setleri (uyarı verilir, akı elle girilebilir) desteklenmez.
+- `parseIes` / `parseLdt` (eski API) IES `TILT=INCLUDE`/dosya ve tip A/B fotometriyi reddeder, EULUMDAT'ta 1. lamba setini kullanır. FOTOMETRİ komutu genişletilmiş okuyucuyu kullanır: TILT, tip B → C ve lamba seti seçimi desteklenir (bkz. `illum.md`). Tip A desteklenmez.
 - Izgara en çok 100 000, eğri ağı en çok 120 000 düğüm.
-- Tüm armatürler için tek montaj yüksekliği kullanılır; ekleme Z'si yok sayılır.
+- Dalga 2d L1 ile kalktı: armatür başına tip, montaj yüksekliği (ekleme Z'si dahil), eğim ve yanal eğim; aynı hesapta birden çok fotometri dosyası (bkz. `illum.md`). `pointIlluminance` tek yükseklikli eski özel durumdur.
 - VoltCAD dışı bir blok içindeki VoltCAD dışı bloklar açılmaz: dış blok tek armatür sayılır. Diyalogdaki dökümle denetleyin.
 
 **Testler**
