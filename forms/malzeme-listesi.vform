@@ -5,7 +5,7 @@
   "title": "MALZEME LİSTESİ",
   "description": "Çizimdeki cihazlar (katalog kimliğine göre, katalogsuzlar sembole göre) ve pano cetvelindeki katalog başvuruları; miktar ve tanımlayıcılar. Jenerik VoltCAD şablonu.",
   "source": "bom",
-  "options": { "panels": true, "uncataloged": true, "maxTags": 12 },
+  "options": { "panels": true, "panelMerge": "max", "uncataloged": true, "maxTags": 12 },
   "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
   "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
   "footer": { "left": "%<DOSYA>%", "center": "", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
@@ -32,6 +32,6 @@
     { "field": "tags", "header": "Tanımlayıcılar", "w": 70 },
     { "field": "origin", "header": "Veri", "w": 18 }
   ],
-  "notes": ["Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez."],
+  "notes": ["Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez."],
   "export": ["pdf", "layout", "xlsx", "csv"]
 }

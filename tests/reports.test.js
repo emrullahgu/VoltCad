@@ -119,7 +119,7 @@ test('malzeme listesi: katalog kimliğine göre miktar, katalogsuzlar sembole g�
   const rep = buildReport(form('malzeme-listesi'), ctx);
   const rows = rep.rows;
   const mcb = rows.find((r) => r.catalogId === 'gen-test-mcb');
-  assert.equal(mcb.qty, 3, '2 sembol + 1 pano devresi');
+  assert.equal(mcb.qty, 2, '2 sembol, 1 pano devresi: panelMerge max (çift sayım yok)');
   assert.equal(mcb.tags, '-F2, -F10, TP-1/1');
   const cable = rows.find((r) => r.catalogId === 'kablo-x');
   assert.equal(cable.qty, 25);

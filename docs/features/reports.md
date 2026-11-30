@@ -40,8 +40,12 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
   kimlikleri, sıralı), `toc` (içindekiler), `drawings` (paftaları kitaba ekle), `title`, `revisions`
   (`[{rev, date, desc, by, checked, approved}]`), `forms` (projeye eklenmiş `.vform` nesneleri; aynı kimlikte yerleşiği gölgeler).
 - Rapor paftaları çizimin parçasıdır: `.vcad`'de pafta nesnesi `_vcReport` (şablon kimliği) taşır; DXF/DWG'de
-  sıradan pafta olarak yazılır (katman `VC-RAPOR`). Yeniden üretim paftayı `_vcReport` ya da ad deseniyle
-  (`RAPOR <KİMLİK>`, `RAPOR <KİMLİK> <n>`) tanır.
+  sıradan pafta olarak yazılır (katman `VC-RAPOR`). Rapor paftası öncelikle `_vcReport` işaretiyle tanınır; işaretsiz
+  paftalarda (DXF/DWG'den yeniden açılmış) ad yedeği yalnız bilinen şablon kimliğinin deseni (`RAPOR <KİMLİK>`,
+  `RAPOR <KİMLİK> <n>`) **ve** rapor içeriği (görünüm penceresi yok, tüm varlıklar `VC-RAPOR` katmanında) birlikte
+  sağlanırsa geçerlidir (`isGeneratedReportLayout`). Kullanıcının "RAPOR 1" gibi adlandırdığı çizim paftaları kitaba
+  girer ve yeniden üretimde silinmez. Yeniden üretim, etkin pafta sekmesini aynı pafta nesnesinde tutar (dizin kayması
+  düzeltilir); etkin pafta yeniden üretilen bir rapor paftasıysa Model'e dönülür.
 - Sayfa revizyonu (`rev`) SAYFA komutundaki sayfa üst verisindedir (`projstruct.js`); revizyon listesi her revizyonun
   işaretli olduğu sayfaları gösterir.
 
@@ -106,7 +110,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 | Kaynak | Satırlar | Alanlar (seçme) |
 |---|---|---|
 | `devices` | `devtag.collectDevices`: sınıf harfi olan INSERT'ler (model + paftalar) | `full` (miras yapı + DT), `dt`, `fn`, `loc`, `cls`, `clsName` (IEC 81346-2 sınıf adı, `data/iec81346-2.json`), `block`, `page`, `address` (`/sayfa.sütunSatır`), `sheet`, `catalogId`, `description`, `maker`, `orderNo`, `kindLabel` |
-| `bom` | Cihazlar katalog kimliğine göre (katalogsuzlar sembol adına göre); `options.panels`: pano ana şalteri, devre koruma/KAK, devre ve besleme kablosu katalog başvuruları | `description`, `maker`, `orderNo`, `catalogId`, `qty`, `unit` (kablo: m = Σ devre boyu), `tags` (tanımlayıcılar; `options.maxTags` sonrası "… (+n)"), `origin` (jenerik / kullanıcı / içe aktarılmış / katalogda yok / sembol) |
+| `bom` | Cihazlar katalog kimliğine göre (katalogsuzlar sembol adına göre); `options.panels`: pano ana şalteri, devre koruma/KAK, devre ve besleme kablosu katalog başvuruları; `options.panelMerge`: aynı katalog kimliği hem sembolde hem pano cetvelinde varsa `max` (varsayılan: iki taraftan büyük olan; tek hat sembolü ile devre aynı cihaz sayılır) ya da `sum` (toplam; iki taraf ayrı cihazlar) | `description`, `maker`, `orderNo`, `catalogId`, `qty`, `unit` (kablo: m = Σ devre boyu), `tags` (tanımlayıcılar; `options.maxTags` sonrası "… (+n)"), `origin` (jenerik / kullanıcı / içe aktarılmış / katalogda yok / sembol) |
 | `pages` | `projstruct.listPages` (`options.by`: `tab` ya da `structure`) | `pageNo`, `designation` (`=…+…/no`), `name`, `desc`, `type`, `rev` |
 | `toc` | Kitapta: içindekiler girdileri (rapor/pafta, kitap sayfası, bağlantı); kitap dışında sayfa listesi | `no`, `title`, `kind`, `page`, `designation` |
 | `panels` | `panel.computeProject` (tali pano çıkışları dahil) | `panel`, `no`, `desc`, `kind`, `phase`, `P`, `cos`, `I`, `protection`, `rcd`, `cable`, `L`, `pct`, `okIz` |
@@ -179,6 +183,9 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
   XLSX kullanılmalıdır.
 - PDF yazı tipi standart Helvetica'dır (Türkçe harfler cp1254 `/Differences` ile); gömülü yazı tipi yoktur.
 - Malzeme listesi fire/bağlantı payı eklemez; kablo miktarı devre boylarının toplamıdır.
+- Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: `panelMerge: max` bir katalog kimliği için
+  çizimdeki sembol sayısı ile pano başvuru sayısının büyüğünü alır (çift sayımı önler; iki tarafta farklı cihazlar aynı
+  kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
 - `boq.js` (METRAJ) ve `elreport.js` (RAPOR) henüz bu katmana taşınmadı (araştırma belgesi §3.1 E15: "zamanla").

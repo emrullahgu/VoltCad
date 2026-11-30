@@ -10,7 +10,7 @@
 // projeye özel şablonlar. Rapor paftaları çizimin parçasıdır (DXF/DWG ile taşınır).
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, extData, getHost, registry } from '../ext-api.js';
 import {
-  parseVform, vformText, buildReport, composeBook, bookPdf, reportsXlsx, reportCsv, reportLayouts, isReportLayoutName,
+  parseVform, vformText, buildReport, composeBook, bookPdf, reportsXlsx, reportCsv, reportLayouts, isReportLayoutName, isGeneratedReportLayout,
   revisionsFromTable, normalizeRevision, tableReport, layoutWindow, paperFor, SOURCES, reportTable,
 } from '../reports.js';
 import { readWorkbook, parseCsv, XLSX_MIME } from '../xlsx.js';
@@ -81,7 +81,8 @@ export function reportContext(H = getHost()) {
 }
 const fieldBase = () => { try { return fieldEnv.base?.() || {}; } catch { return {}; } };
 const baseName = (H) => (H.app?.fileName || H.modelDoc?.name || 'proje').replace(/\.[^.]+$/, '');
-const isReportLayout = (L) => !!L?._vcReport || /^RAPOR /.test(String(L?.name || ''));
+// _vcReport işareti; yoksa (DXF'ten açılmış) bilinen şablon kimliği ad deseni + rapor içeriği (src/reports.js)
+const isReportLayout = (L) => isGeneratedReportLayout(L, allForms().keys());
 
 function guard(fn, name) {
   const H = getHost();
@@ -151,12 +152,14 @@ export function makeLayouts(H = getHost(), forms = selectedForms(), o = {}) {
   md.layouts = md.layouts || [];
   const ctx = reportContext(H);
   const added = [], removed = [];
-  if (H.app?.inLayout && isReportLayout(md.layouts[H.app.layoutIndex])) H.app.setLayout?.(-1);
+  // etkin pafta nesnesi: silme/ekleme dizinleri kaydırır, sonda yeniden aranır
+  const active = H.app?.inLayout ? md.layouts[H.app.layoutIndex] || null : null;
   for (const f of forms) {
     const rep = o.rep && forms.length === 1 ? o.rep : buildReport(f, ctx, { sources: regSources() });
     for (let i = md.layouts.length - 1; i >= 0; i--) {
       const L = md.layouts[i];
-      if (L._vcReport === f.id || isReportLayoutName(L.name, rep)) { removed.push(L.name); md.layouts.splice(i, 1); }
+      // işaretli paftada yalnız işaret; işaretsizde ad + içerik yedeği (kullanıcı paftası silinmez)
+      if (L._vcReport ? L._vcReport === f.id : isReportLayoutName(L.name, rep) && isGeneratedReportLayout(L, [f.id])) { removed.push(L.name); md.layouts.splice(i, 1); }
     }
     if (!md.layers.has('VC-RAPOR')) md.addLayer('VC-RAPOR', '#ffffff');
     for (const L of reportLayouts(rep, { base: fieldBase() })) {
@@ -166,6 +169,11 @@ export function makeLayouts(H = getHost(), forms = selectedForms(), o = {}) {
   }
   md.layouts.forEach((L, i) => { L.tab = i + 1; });
   md.dirty = true;
+  if (H.app?.inLayout) {
+    const idx = active ? md.layouts.indexOf(active) : -1;
+    if (idx < 0) H.app.setLayout?.(-1); // etkin pafta yeniden üretilen rapor paftasıydı
+    else if (idx !== H.app.layoutIndex) H.app.layoutIndex = idx; // kullanıcı paftası kaydı: sekme ve ekran aynı paftada kalır
+  }
   H.app?.renderLayoutTabs?.();
   H.renderer?.request?.();
   return { added, removed };

@@ -236,10 +236,11 @@ function deviceRows(ctx) {
 
 function bomRows(ctx, form) {
   const groups = new Map();
-  const add = (key, base, qty, tag) => {
+  // side: 'sym' (çizim sembolü) | 'pan' (pano cetveli başvurusu); iki taraf aynı cihazı anlatabilir → options.panelMerge
+  const add = (key, base, qty, tag, side = 'sym') => {
     let g = groups.get(key);
-    if (!g) { g = { ...base, qty: 0, tags: [] }; groups.set(key, g); }
-    g.qty += qty;
+    if (!g) { g = { ...base, qty: 0, tags: [], _q: { sym: 0, pan: 0 } }; groups.set(key, g); }
+    g._q[side] += qty;
     if (tag) g.tags.push(tag);
   };
   const recBase = (rec, id, unit = 'adet') => ({
@@ -253,19 +254,23 @@ function bomRows(ctx, form) {
   }
   if (form?.options?.panels) {
     for (const pn of ctx.project?.list || []) {
-      if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, `${pn.name} ana şalter`);
-      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0), `${pn.name} besleme`);
+      if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, `${pn.name} ana şalter`, 'pan');
+      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0), `${pn.name} besleme`, 'pan');
       for (const c of pn.circuits || []) {
-        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`);
-        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`);
-        if (c.cableCatalogId) add('m:' + c.cableCatalogId, recBase(catOf(ctx, c.cableCatalogId), c.cableCatalogId, 'm'), num(c.L, 0), `${pn.name}/${c.no}`);
+        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`, 'pan');
+        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`, 'pan');
+        if (c.cableCatalogId) add('m:' + c.cableCatalogId, recBase(catOf(ctx, c.cableCatalogId), c.cableCatalogId, 'm'), num(c.L, 0), `${pn.name}/${c.no}`, 'pan');
       }
     }
   }
+  // Aynı katalog kimliği hem sembolde hem pano devresinde varsa: 'max' (varsayılan; tek hat sembolü ile devre aynı cihaz
+  // sayılır → büyük olan taraf) ya da 'sum' (iki taraf ayrı cihazlar → toplam).
+  const sum = form?.options?.panelMerge === 'sum';
   const maxTags = Math.max(1, num(form?.options?.maxTags, 12));
-  return [...groups.values()].map((g) => {
+  return [...groups.values()].map(({ _q, ...g }) => {
+    const qty = sum ? _q.sym + _q.pan : Math.max(_q.sym, _q.pan);
     const tags = g.tags.filter(Boolean).sort(natural);
-    return { ...g, qty: +g.qty.toFixed(3), tagList: tags, tags: tags.length > maxTags ? `${tags.slice(0, maxTags).join(', ')} … (+${tags.length - maxTags})` : tags.join(', ') };
+    return { ...g, qty: +qty.toFixed(3), tagList: tags, tags: tags.length > maxTags ? `${tags.slice(0, maxTags).join(', ')} … (+${tags.length - maxTags})` : tags.join(', ') };
   });
 }
 
@@ -742,6 +747,28 @@ export const isReportLayoutName = (name, rep, prefix = null) => {
   return name === pre || new RegExp(`^${pre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`).test(String(name));
 };
 
+/**
+ * Pafta üretilmiş bir rapor paftası mı? Öncelik `_vcReport` işaretidir (.vcad'de korunur). İşaret yoksa (DXF/DWG'den
+ * yeniden açılmış) ad yedeği yalnız bilinen şablon kimliklerinin ad deseniyle (`RAPOR <KİMLİK>[ n]`) ve içerik
+ * rapor paftasına benziyorsa geçerlidir: görünüm penceresi yok, tüm varlıklar REPORT_LAYER katmanında. Böylece kullanıcının
+ * "RAPOR 1" gibi adlandırdığı çizim paftaları rapor sayılmaz (kitaptan düşmez, yeniden üretimde silinmez).
+ * @param {object} L pafta
+ * @param {Iterable<string>} ids bilinen şablon kimlikleri (ad yedeği için; yoksa yalnız işaret)
+ */
+export function isGeneratedReportLayout(L, ids = null) {
+  if (!L) return false;
+  if (L._vcReport) return true;
+  if (!ids) return false;
+  const name = String(L.name || '');
+  let hit = false;
+  for (const id of ids) if (id && isReportLayoutName(name, null, `RAPOR ${String(id).toUpperCase()}`)) { hit = true; break; }
+  if (!hit) return false;
+  if ((L.viewports || []).length) return false;
+  // kâğıt dokümanı açılmışsa güncel varlıklar oradadır (öğe sarmalayıcısı {e})
+  const ents = L._doc?.items ? [...L._doc.items.values()].map((it) => it?.e || it) : L.entities || [];
+  return ents.length > 0 && ents.every((e) => e && e.layer === REPORT_LAYER);
+}
+
 // ---------------------------------------------------------------- tablo dışa aktarma
 
 /** Rapor → tablo satırları (başlık + veri + grup/ara toplam satırları); dışa aktarma için ham değerler */
@@ -781,7 +808,7 @@ export function tableReport(rows, { title = 'TABLO', name = 'İçe aktarılan ta
   const list = (rows || []).filter((r) => Array.isArray(r));
   const head = (list[0] || []).map((h, i) => str(h).trim() || `Sütun ${i + 1}`);
   const body = list.slice(1);
-  const n = Math.max(head.length, ...body.map((r) => r.length), 1);
+  const n = body.reduce((m, r) => (r.length > m ? r.length : m), Math.max(head.length, 1)); // büyük tablolarda yayma (spread) argüman sınırını aşar
   while (head.length < n) head.push(`Sütun ${head.length + 1}`);
   const table = body.map((r) => Object.fromEntries(head.map((_, i) => [`c${i}`, r[i] ?? ''])));
   const numeric = head.map((_, i) => body.length > 0 && body.every((r) => r[i] === '' || r[i] == null || typeof r[i] === 'number'));
