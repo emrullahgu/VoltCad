@@ -50,6 +50,7 @@ export const TARGET_FIELDS = [
   { key: 'uk_pct', head: 'uk [%]', path: 'electrical.uk_pct', type: 'num', alias: ['uk', 'ukr', 'ukpct', 'kisadevregerilimi'] },
   { key: 'Pk_W', head: 'Pk [W]', path: 'electrical.Pk_W', type: 'num', alias: ['pk', 'pkw', 'yukkaybi', 'yukkaybiw', 'bakirkaybi', 'loadloss', 'pkkw*1000', 'yukkaybikw*1000'] },
   { key: 'P0_W', head: 'P0 [W]', path: 'electrical.P0_W', type: 'num', alias: ['p0', 'p0w', 'bostakaybi', 'bostakayip', 'demirkaybi', 'noloadloss', 'p0kw*1000'] },
+  { key: 'P_W', head: 'P [W]', path: 'electrical.P_W', type: 'num', alias: ['pw', 'guc', 'gucw', 'elektrikselguc', 'power', 'leistung', 'guckw*1000'] },
   { key: 'Ur_lv_V', head: 'AG gerilimi [V]', path: 'electrical.Ur_lv_V', type: 'num', alias: ['aggerilimi', 'aggerilimiv', 'sekondergerilim', 'lvvoltage', 'urag'] },
   { key: 'Ur_hv_kV', head: 'OG gerilimi [kV]', path: 'electrical.Ur_hv_kV', type: 'num', alias: ['oggerilimi', 'oggerilimikv', 'primergerilim', 'hvvoltage', 'urog'] },
   { key: 'cooling', head: 'Soğutma', path: 'electrical.cooling', type: 'str', alias: ['sogutma', 'cooling'] },
@@ -79,16 +80,33 @@ const ALIAS = (() => {
   return m;
 })();
 
+/** Birimi belirleyici olan tek harfli başlıklar: "S [kVA]" trafo gücü (S [mm²] kesit), "P [kW]" güç (Pk değil) */
+function unitOverride(bare, unit) {
+  if (bare === 's' || bare === 'sn') {
+    if (unit === 'kva') return { key: 'Sr_kVA', scale: 1 };
+    if (unit === 'mva') return { key: 'Sr_kVA', scale: 1000 };
+  }
+  if (bare === 'p') {
+    if (unit === 'w') return { key: 'P_W', scale: 1 };
+    if (unit === 'kw') return { key: 'P_W', scale: 1000 };
+  }
+  return null;
+}
+const WATT_KEYS = new Set(['Pk_W', 'P0_W', 'P_W']);
+
 /** Başlık hücresi → {key, scale} | null. Birim ekleri ("In [A]", "Pk (kW)") anahtar sonunda kalır, eşanlamlı yoksa birimsiz denenir */
 export function matchHeader(cell) {
   const k = headKey(cell);
   if (!k) return null;
-  if (ALIAS.has(k)) return ALIAS.get(k);
+  const unitM = String(cell).match(/[[(](.*?)[\])]/);
+  const unit = fold(unitM?.[1] || '').replace(/\s+/g, '');
   const bare = headKey(String(cell).replace(/[[(].*?[\])]/g, ''));
+  const ov = unitM && bare ? unitOverride(bare, unit) : null;
+  if (ov) return ov;
+  if (ALIAS.has(k)) return ALIAS.get(k);
   if (bare && ALIAS.has(bare)) {
-    const unit = fold(String(cell).match(/[[(](.*?)[\])]/)?.[1] || '');
     const a = ALIAS.get(bare);
-    if (a.key === 'Pk_W' || a.key === 'P0_W') return { key: a.key, scale: /^kw$/.test(unit) ? 1000 : 1 };
+    if (WATT_KEYS.has(a.key)) return { key: a.key, scale: /^kw$/.test(unit) ? 1000 : 1 };
     return a;
   }
   return null;

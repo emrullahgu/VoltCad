@@ -17,7 +17,7 @@ import {
   registerReportSection, extData, getHost,
 } from '../ext-api.js';
 import {
-  CatalogStore, CATALOG_SCHEMA, CATALOG_XKEY, KINDS, KIND_KEYS, LAYERS, LAYER_LABEL, DEVICE_KINDS, SYMBOL_FOR_KIND,
+  CatalogStore, CATALOG_SCHEMA, CATALOG_XKEY, KINDS, KIND_KEYS, LAYERS, LAYER_LABEL, CIRCUIT_DEVICE_KINDS, MAIN_DEVICE_KINDS, SYMBOL_FOR_KIND,
   validateRecord, recordSummary, applyTransformer, applyCable, applyDevice, applyMainDevice, syncProject, referencedIds,
   idbLibrary, memoryLibrary, makePackage, rangeText, poleLossOf,
 } from '../catalog.js';
@@ -191,7 +191,7 @@ function selectedInserts(ed) {
   return out;
 }
 function saveProject() { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }
-const changeText = (ch) => ch.filter((c) => !/catalogId$/i.test(c.field)).map((c) => `${c.field} ${c.from === '' || c.from == null ? '—' : c.from} → ${c.to}`).join(', ');
+const changeText = (ch) => ch.filter((c) => !/catalogId$/i.test(c.field)).map((c) => `${c.field} ${c.from === '' || c.from == null ? '—' : c.from} → ${c.to == null ? '—' : c.to}`).join(', ');
 
 // ---------------- akıllı nesne işlemleri ----------------
 /** Seçili kaydı seçili INSERT'lere atar (tek geri alma adımı); kaydı projeye gömer */
@@ -241,7 +241,7 @@ export function applyToProject(id, target) {
   if (!P || !rec) throw new Error(rec ? 'Pano projesi yok' : `Katalogda yok: ${id}`);
   const pn = target.panel != null ? P.list.find((p) => p.name === target.panel) : null;
   if (target.panel != null && !pn) throw new Error(`Pano yok: ${target.panel}`);
-  const ch = [];
+  const ch = [], warnings = [];
   if (target.type === 'source') { P.source = P.source || { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 }; applyTransformer(P.source, rec, ch); }
   else if (target.type === 'main') applyMainDevice(pn, rec, {}, ch);
   else if (target.type === 'feeder') { pn.feeder = pn.feeder || {}; applyCable(pn.feeder, rec, { phase: '3F', where: `Pano ${pn.name} besleme` }, ch); }
@@ -249,10 +249,11 @@ export function applyToProject(id, target) {
     const c = pn.circuits[target.index];
     if (!c) throw new Error('Devre yok');
     const W = `Pano ${pn.name} devre ${c.no}`;
-    if (rec.kind === 'CABLE') applyCable(c, rec, { where: W }, ch); else applyDevice(c, rec, { where: W }, ch);
+    if (rec.kind === 'CABLE') applyCable(c, rec, { where: W }, ch); else applyDevice(c, rec, { where: W, warnings }, ch);
   } else throw new Error('Bilinmeyen hedef');
   S.store.embed(id);
   saveProject();
+  ch.warnings = warnings; // uyumsuzluk uyarıları (ör. kutup sayısı – devre fazı)
   return ch;
 }
 
@@ -260,13 +261,13 @@ export function applyToProject(id, target) {
 export function syncAll() {
   const H = getHost();
   const P = H?.project?.();
-  if (!P) return { changes: [], missing: [], text: 'Pano projesi yok' };
+  if (!P) return { changes: [], missing: [], warnings: [], text: 'Pano projesi yok' };
   syncProjectLayer();
   const r = syncProject(P, (id) => S.store.get(id));
   for (const id of r.used) S.store.embed(id);
   const insMissing = modelInserts().filter((e) => !S.store.get(e.catalogId)).length;
   if (r.changes.length) saveProject();
-  const text = `Katalog eşitleme: ${r.changes.length} alan güncellendi${r.missing.length ? `, ${r.missing.length} başvuru katalogda yok` : ''}${insMissing ? `, ${insMissing} sembolün kaydı yok` : ''}`;
+  const text = `Katalog eşitleme: ${r.changes.length} alan güncellendi${r.missing.length ? `, ${r.missing.length} başvuru katalogda yok` : ''}${insMissing ? `, ${insMissing} sembolün kaydı yok` : ''}${r.warnings.length ? `, ${r.warnings.length} uyarı (${r.warnings.map((w) => w.msg).join('; ')})` : ''}`;
   return { ...r, insMissing, text };
 }
 
@@ -491,9 +492,9 @@ function renderTab(el) {
     const fillCirc = () => { const pn = panels.find((p) => p.name === panelSel.value); circSel.replaceChildren(...(pn?.circuits || []).map((c, i) => h('option', { value: String(i) }, `${c.no} ${c.desc || ''}`))); };
     panelSel.onchange = fillCirc; fillCirc();
     const run = (target) => {
-      try { const ch = applyToProject(rec.id, target); H.toast(ch.length ? `Katalogdan ${ch.length} alan güncellendi: ${changeText(ch)}` : 'Değerler zaten katalogla aynı'); } catch (err) { H.toast(err.message, true); }
+      try { const ch = applyToProject(rec.id, target); const warn = ch.warnings?.length ? ` — uyarı: ${ch.warnings.map((w) => w.msg).join('; ')}` : ''; H.toast((ch.length ? `Katalogdan ${ch.length} alan güncellendi: ${changeText(ch)}` : 'Değerler zaten katalogla aynı') + warn, !!warn); } catch (err) { H.toast(err.message, true); }
     };
-    const isDev = DEVICE_KINDS.includes(rec.kind);
+    const isDev = CIRCUIT_DEVICE_KINDS.includes(rec.kind) || MAIN_DEVICE_KINDS.includes(rec.kind); // projeye uygulanabilir koruma cihazı
     const nIns = selectedInserts(ed).length;
     const actions = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:6px 0' },
       SYMBOL_FOR_KIND[rec.kind] ? btn('Sembolle yerleştir', 'Türün sembolünü çizer; eklenenler katalog kimliğini taşır (CATPLACE)', () => placeSelected(ed), 'btn small primary') : null,
@@ -505,9 +506,9 @@ function renderTab(el) {
     const projRows = panels.length && (isDev || rec.kind === 'CABLE') ? h('div', { class: 'prop-grid' },
       h('label', {}, 'Pano'), panelSel, h('label', {}, 'Devre'), circSel,
       h('label', {}, 'Uygula'), h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
-        btn(rec.kind === 'CABLE' ? 'Devre kablosu' : 'Devre koruması', 'Seçili devreye uygular', () => run({ type: 'circuit', panel: panelSel.value, index: +circSel.value })),
+        rec.kind === 'CABLE' || CIRCUIT_DEVICE_KINDS.includes(rec.kind) ? btn(rec.kind === 'CABLE' ? 'Devre kablosu' : 'Devre koruması', 'Seçili devreye uygular', () => run({ type: 'circuit', panel: panelSel.value, index: +circSel.value })) : null,
         rec.kind === 'CABLE' ? btn('Pano besleme kablosu', '', () => run({ type: 'feeder', panel: panelSel.value })) : null,
-        isDev && rec.kind !== 'RCD' && rec.kind !== 'FUSE' ? btn('Pano ana şalteri', '', () => run({ type: 'main', panel: panelSel.value })) : null)) : null;
+        MAIN_DEVICE_KINDS.includes(rec.kind) ? btn('Pano ana şalteri', '', () => run({ type: 'main', panel: panelSel.value })) : null)) : null;
     detailBox.replaceChildren(
       h('div', { class: 'section-title' }, rec.description),
       h('div', { class: 'prop-grid' }, ...kv),

@@ -214,7 +214,7 @@ export function computeProject(list, src = null) {
 }
 
 /** Ana şalter cihaz tanımı */
-export const mainDevice = (pn, In) => (pn.mainKind === 'MCCB' ? { kind: 'MCCB', In, Ii: +pn.mainIi || 10 * In } : { kind: 'MCB', curve: pn.mainCurve || 'C', In });
+export const mainDevice = (pn, In) => (pn.mainKind === 'MCCB' ? { kind: 'MCCB', In, Ii: +pn.mainIi || (+pn.mainIix > 0 ? +pn.mainIix : 10) * In } : { kind: 'MCB', curve: pn.mainCurve || 'C', In });
 /** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 girilmişse o, Ze'den Ik1 = U0/Ze; ikisinin büyüğü */
 export function panelIk(pn, Ze) {
   const v = [];

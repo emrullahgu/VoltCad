@@ -42,7 +42,7 @@ Tek kayıt (ayrıntılı alan tablosu `docs/formats/catalog.md`):
  classification {etim, etimVersion, eclass, irdi[], features[]},
  electrical {In[], poles, Ue, Icn_kA|Icu_kA|Ics_kA, IdN_mA[], rcdType, S_mm2, cores[], mat, R20_ohm_km, X_ohm_km,
              Sr_kVA, uk_pct, Pk_W, P0_W, Ur_lv_V, …},
- trip {kind, params{curve, Ir, Ii_x}, tol, curve_points{unit, lo, hi}, i2t, ipeak, tccRef, ref},
+ trip {kind, params{curve, Ir, Ii_x}, tol, curve_points{unit, lo, hi, hi_InGt32}, i2t, ipeak, tccRef, ref},
  losses {Pv_W_per_pole_at_In | table[[In, W]], Pk_W, P0_W, basis},
  mech {W, H, D, module{count, width}, mountOn[], clearance, drillPatterns[], terminals[], model3d},
  functionTemplates[], accessories[], commercial {orderNo, gtin, price, currency, poz_no}, photometry,
@@ -68,10 +68,10 @@ Aynı kimlik birden çok katmanda varsa öncelik **proje > kullanıcı > jenerik
 | Nesne | Başvuru alanı | Katalogdan yazılan alanlar |
 |---|---|---|
 | Proje kaynağı (trafo) | `project.source.catalogId` | `Sr` kVA, `uk` %, `Pk` kW (= Pk_W/1000), `P0` kW, `Ur` V → IEC 60909 kısa devre zinciri (`src/sc60909.js`) bu değerlerle çalışır. |
-| Pano ana şalteri | `pn.mainCatalogId` | `mainKind` (MCB/MCCB), `mainCurve` ya da `mainIi = Ii_x·In`, `mainIn` → seçicilik (`src/selectivity.js`). |
+| Pano ana şalteri | `pn.mainCatalogId` | `mainKind` (MCB/MCCB), `mainCurve`; MCCB'de `mainIix = Ii_x` (Ii/In katı) ve yalnız `mainIn` sabitse `mainIi = Ii_x·In`. `mainIn` boşsa (otomatik) sabit Ii yazılmaz; `panel.js mainDevice` Ii = `mainIix`·(hesapta kullanılan In) alır (yoksa 10·In). → seçicilik (`src/selectivity.js`), rapor. |
 | Pano besleme kablosu | `pn.feeder.cableCatalogId` | `S`, `mat`, `cable` (ad `NYY 5x25`). |
-| Devre koruması | `c.catalogId` | `curve`, `In` (kaydın dizisine oturtulur), `Icn` (bilgi). |
-| Devre KAK'ı | `c.rcdCatalogId` | `rcd`, `rcdIdn` (mevcut değer dizideyse korunur, yoksa 30 mA ya da ilk değer), `rcdType`. RCBO hem koruma hem KAK alanlarını yazar. |
+| Devre koruması | `c.catalogId` | `curve`, `In` (kaydın dizisine oturtulur), `Icn` (bilgi). Yalnız MCB/RCBO/RCCB kaydı uygulanır (devre modeli B/C/D eğrili MCB'dir; MCCB/ACB ana şalter olarak uygulanır, sigorta devreye uygulanmaz). Kutup sayısı devre fazına uymuyorsa (3F devrede < 3, tek faz devrede > 2 kutup) uyarı verilir; CATSYNC uyarıları da raporlar. |
+| Devre KAK'ı | `c.rcdCatalogId` | `rcd`, `rcdIdn` (mevcut değer dizideyse korunur, yoksa 30 mA ya da ilk değer), `rcdType`. RCBO hem koruma hem KAK alanlarını yazar. RCBO'nun yerine KAK'sız bir kayıt (MCB) uygulanırsa RCBO'dan gelen KAK kaldırılır (`rcd = false`, `rcdCatalogId` silinir); ayrı RCCB kaydı (`rcdCatalogId ≠ catalogId`) korunur. |
 | Devre kablosu | `c.cableCatalogId` | `S`, `mat`, `cable` (damar: 3F + PE → 5, tek faz → 3; kayıtta yoksa en yakın büyük). |
 | Sembol eklemesi | `e.catalogId` (INSERT) | Kimlik başvurusu. `.vcad`'de nesne alanı, DXF 2004'te VOLTCAD XDATA'sında `catid` anahtarı (`registerXdataField`). |
 
@@ -89,7 +89,7 @@ Türün varsayılan sembolü `SYMBOL_FOR_KIND` tablosundadır (ör. MCB → `VC_
 
 ### Kullanılan bağıntılar
 
-- MCB açma bandı `In` katı olarak saklanır: `curve_points = {unit: 'xIn', lo: [[1,13, 3600], [2,55, 1], [m1, 0,1]], hi: [[1,45, 3600], [2,55, 60], [m2, 0,1]]}` (m1, m2: eğrinin ani açma sınırları). Seçicilik/TCC tarafına `deviceFromRecord` ile `{kind:'MCB', curve, In}` ya da `{kind:'MCCB', In, Ii = Ii_x·In}` olarak verilir.
+- MCB açma bandı `In` katı olarak saklanır: `curve_points = {unit: 'xIn', lo: [[1,13, 3600], [2,55, 1], [m1, 0,1]], hi: [[1,45, 3600], [2,55, 60], [m2, 0,1]], hi_InGt32: [[1,45, 3600], [2,55, 120], [m2, 0,1]]}` (m1, m2: eğrinin ani açma sınırları). IEC 60898-1 madde 8.6.1'e göre 2,55·In'deki üst süre In ≤ 32 A için 60 s, In > 32 A için 120 s'dir; kayıt tüm In dizisine uyduğundan iki üst bant saklanır, `curvePointsFor(rec, In)` seçilen In'e uyanı verir (`hi_InGt32` olmayan kayıtta `hi`). Seçicilik/TCC tarafına `deviceFromRecord` ile `{kind:'MCB', curve, In}` ya da `{kind:'MCCB', In, Ii = Ii_x·In}` olarak verilir.
 - Kutup başına kayıp: `losses.table` varsa In'e eşit ya da büyük ilk satır, yoksa `Pv_W_per_pole_at_In` (`poleLossOf`). Toplam cihaz kaybı P = Σ Ppol·(I/In)² hesabı `src/thermal.js`'tedir.
 - Kablo makullük denetimi: R20·S ≈ ρ20·1000 [Ω·mm²/km]; ρ20 Cu = 0,017241 Ω·mm²/m (IEC 60028), Al = 0,028264 Ω·mm²/m (IEC 60889). Kabul aralığı Cu 15–26, Al 25–45 (çok telli iletkenlerin ve sınıf farklarının payı); dışındaysa uyarı.
 - Trafo birim denetimi: Pk > %5·Sr ise W/kW karışıklığı uyarısı; uk > %25 ise yüzde birimi uyarısı.
@@ -97,7 +97,7 @@ Türün varsayılan sembolü `SYMBOL_FOR_KIND` tablosundadır (ör. MCB → `VC_
 
 ## İçe aktarma
 
-- **CSV / TSV / Excel "CSV" kaydı:** ayraç ve ondalık işareti kestirilir (`src/prices.js` yardımcıları); başlıklar Türkçe/İngilizce/Almanca eşanlamlılarla eşlenir, kullanıcı pencerede her sütunun alanını değiştirebilir. Birim eki tanınır (`Pk (kW)` → ×1000). Tür sütunu yoksa açıklamadan kestirilir; `C16`, `30 mA tip A`, `NYY 5x10` gibi ifadeler eksik alanları tamamlar. Önizlemede geçerli kayıt sayısı, hatalı satırlar ve uyarılar satır numarasıyla gösterilir.
+- **CSV / TSV / Excel "CSV" kaydı:** ayraç ve ondalık işareti kestirilir (`src/prices.js` yardımcıları); başlıklar Türkçe/İngilizce/Almanca eşanlamlılarla eşlenir, kullanıcı pencerede her sütunun alanını değiştirebilir. Birim eki tanınır (`Pk (kW)` → ×1000). Tek harfli başlıklarda birim belirleyicidir: `S [kVA]` / `S (kVA)` → trafo anma gücü Sr (`S [MVA]` ×1000; birimsiz ya da `S [mm²]` → kablo kesiti), `P [kW]` / `P [W]` → güç `P_W` (Pk değil). Sayı listesi sütunlarında `6/10/16`, `6;10;16`, `6-63` (aralık değil, iki uç değer) ve `6,10,16` liste olarak okunur; tek virgül ondalıktır (`2,5`, `0,75`), ancak iki yanı tam sayı, sağ yanı en az iki haneli ve soldan büyükse (`6,10`) liste sayılır. Tür sütunu yoksa açıklamadan kestirilir; `C16`, `30 mA tip A`, `NYY 5x10` gibi ifadeler eksik alanları tamamlar. Önizlemede geçerli kayıt sayısı, hatalı satırlar ve uyarılar satır numarasıyla gösterilir.
 - **XLSX:** doğrudan okunur (fflate ile zip açılır; paylaşılan/satır içi dizgiler, sayısal hücreler, formül önbellek değerleri; çok sayfalı kitapta sayfa seçilir). Biçim ve tarih yorumlanmaz.
 - **ETIM xChange (JSON):** Supplier → Product yapısı, üretici, parça no, GTIN, açıklama (tr > en > de), ETIM sınıfı (en yeni sürüm), özellikler, ECLASS, fiyat. ETIM özellik kodları alanlara **otomatik eşlenmez**; kullanıcı `featureMap` verir (bkz. biçim belgesi). Tüm özellikler `classification.features` içinde saklanır.
 - **BMEcat 1.2 / 2005 (XML):** ARTICLE/PRODUCT, ETIM ve ECLASS özellik grupları, fiyat ve GTIN.
@@ -127,3 +127,4 @@ Yeni kanca eklenmedi. Kullanılanlar: `registerCommand`, `registerAction`, `regi
 - `tests/catalog.test.js`: şema dosyalarının koddaki şemayla eşitliği, normalleştirme, doğrulama, jenerik kütüphanenin tamamı (yalnız jenerik/tipik, üretici adı yok, IEC 60228 değerleri), depo katmanları, arama, açma verisi, akıllı nesneler ve IEC 60909 zinciri, eşitleme.
 - `tests/catalog-import.test.js`: başlık eşleme, CSV (ondalık virgül, başlıksız, yinelenen kimlik), CSV gidiş-dönüşü, XLSX, ETIM xChange, BMEcat, dosya türü yönlendirme. Örnek veriler **kurgusaldır**.
 - `tests/catalog-ext.test.js`: komut kayıtları, projeye uygulama ve gömme, `.vcad` açılınca proje katmanı, CATASSIGN geri alma + `.vcad`/DXF 2004 gidiş-dönüşü, CATPLACE, içe aktarma penceresi, denetim/eşitleme/rapor/sekme.
+- `tests/catalog-fix.test.js`: inceleme düzeltmeleri — otomatik In'de MCCB ana şalter Ii ölçeklemesi, RCBO → MCB değişiminde KAK temizliği ve CATSYNC kararlılığı, devre/cihaz türü ve kutup uyumu, In > 32 A için 120 s üst bandı, `S [kVA]`/`P [kW]` başlık eşlemesi, `6-63`/`6,10` sayı listeleri.

@@ -25,6 +25,10 @@ export const KINDS = {
 export const KIND_KEYS = Object.keys(KINDS);
 /** Koruma cihazı türleri (devre/ana şalter olarak uygulanabilir) */
 export const DEVICE_KINDS = ['MCB', 'RCBO', 'MCCB', 'ACB', 'FUSE', 'RCD'];
+/** Pano devresine uygulanabilen türler (panel.js devre modeli: B/C/D eğrili MCB + isteğe bağlı KAK) */
+export const CIRCUIT_DEVICE_KINDS = ['MCB', 'RCBO', 'RCD'];
+/** Ana şaltere uygulanabilen türler (panel.js mainDevice: MCB ya da MCCB) */
+export const MAIN_DEVICE_KINDS = ['MCB', 'RCBO', 'MCCB', 'ACB'];
 export const SOURCE_TYPES = ['generic', 'user', 'import'];
 export const RCD_TYPES = ['AC', 'A', 'F', 'B'];
 export const CURVES = ['B', 'C', 'D', 'K', 'Z'];
@@ -95,7 +99,7 @@ export const RECORD_SCHEMA = {
         kind: { enum: ['MCB', 'TM', 'ETU', 'FUSE', 'RCD'] },
         params: { type: 'object' },
         tol: { type: 'object' },
-        curve_points: { type: 'object', properties: { lo: curvePts, hi: curvePts, unit: { enum: ['A', 'xIn'] } } },
+        curve_points: { type: 'object', properties: { lo: curvePts, hi: curvePts, hi_InGt32: curvePts, unit: { enum: ['A', 'xIn'] } } },
         i2t: curvePts, ipeak: curvePts,
         tccRef: sn, ref: sn,
       },
@@ -204,16 +208,23 @@ export function toNum(v) {
   const m = /^\s*([-+]?\d+(?:[.,]\d+)?)(?:\s*[^\d\s.,+-].*)?$/.exec(v); // birim eki: '16 A', '2,5 mm2', '0,0754 Ω/km'
   return m ? +m[1].replace(',', '.') : null;
 }
-/** '6/10/16' · '6;10;16' · '6-63' (aralık değil, iki değer) · [6,10] · 16 → sayı dizisi (artan, tekrarsız) */
+/**
+ * '6/10/16' · '6;10;16' · '6-63' (aralık değil, iki uç değer: [6, 63]) · [6,10] · 16 → sayı dizisi (artan, tekrarsız).
+ * Virgül: birden çok virgül varsa ve başka ayraç yoksa liste ayracıdır ("6,10,16"); tek virgül ondalıktır ("2,5", "0,75", "1,6"),
+ * ancak iki yanı da tam sayı (sol yan 0 değil), sağ yanı en az iki haneli, 0 ile başlamıyor ve sol yandan büyükse liste sayılır ("6,10" → [6, 10]).
+ */
 export function toNumList(v) {
   if (v == null || v === '') return [];
   let arr;
-  if (Array.isArray(v)) arr = v;
+  if (Array.isArray(v)) arr = v.flatMap((x) => (typeof x === 'string' ? toNumList(x) : [x]));
   else if (typeof v === 'number') arr = [v];
   else {
-    const s = String(v).trim();
-    // birden çok virgül ve başka ayraç yoksa virgül liste ayracıdır ("6,10,16"); tek virgül ondalıktır ("2,5")
-    arr = (s.match(/,/g) || []).length > 1 && !/[;/|]/.test(s) ? s.split(/\s*,\s*/) : s.split(/\s*[;/|]\s*|,\s+|\s+/);
+    // rakamlar arasındaki tire liste ayracıdır ("6-63"); baştaki eksi işareti korunur
+    const s = String(v).trim().replace(/(\d)\s*[-–]\s*(?=\d)/g, '$1;');
+    const commas = (s.match(/,/g) || []).length;
+    const pair = commas === 1 && !/[;/|\s]/.test(s) ? /^([1-9]\d*),([1-9]\d+)$/.exec(s) : null;
+    if (pair && +pair[2] > +pair[1]) arr = [pair[1], pair[2]];
+    else arr = commas > 1 && !/[;/|]/.test(s) ? s.split(/\s*,\s*/) : s.split(/\s*[;/|]\s*|,\s+|\s+/);
   }
   const out = [];
   for (const x of arr) { const n = toNum(x); if (n != null) out.push(n); }
@@ -331,7 +342,7 @@ export function validateRecord(rec) {
     if (el.uk_pct > 25) w('/electrical/uk_pct', 'uk % olarak girilmeli');
   }
   if (rec.source?.type === 'generic' && !rec.source.ref) e('/source/ref', 'jenerik kayıtta dayanak (ref) zorunlu');
-  if (rec.trip?.curve_points) for (const side of ['lo', 'hi']) {
+  if (rec.trip?.curve_points) for (const side of ['lo', 'hi', 'hi_InGt32']) {
     const p = rec.trip.curve_points[side];
     if (Array.isArray(p) && p.some(([I, t]) => !(I > 0) || !(t > 0))) e(`/trip/curve_points/${side}`, 'akım ve süre pozitif olmalı');
   }
@@ -541,10 +552,23 @@ export const MCB_MAG = { B: [3, 5], C: [5, 10], D: [10, 20], K: [8, 14], Z: [2, 
  * IEC 60898-1 (madde 8.6.1, zaman-akım çalışma karakteristiği tablosu) standart noktaları ile MCB bantları:
  *  1,13·In ≥ 1 sa açmaz; 1,45·In < 1 sa açar; 2,55·In 1 s < t < 60 s (In ≤ 32 A) / 120 s (In > 32 A); ani bölge MCB_MAG.
  * Değerler tek bir In için değil, In katı olarak saklanır (kayıt tüm In dizisine uyar): [[I/In, t_s]].
+ * In verilmezse kayıt biçimi döner: hi (In ≤ 32 A) + hi_InGt32 (In > 32 A, 2,55·In üst süresi 120 s);
+ * In verilirse o akıma uyan tek bant {unit, lo, hi} döner.
  */
-export function mcbCurvePoints(curve) {
+export function mcbCurvePoints(curve, In = null) {
   const [m1, m2] = MCB_MAG[curve] || MCB_MAG.C;
-  return { unit: 'xIn', lo: [[1.13, 3600], [2.55, 1], [m1, 0.1]], hi: [[1.45, 3600], [2.55, 60], [m2, 0.1]] };
+  const hi = (t255) => [[1.45, 3600], [2.55, t255], [m2, 0.1]];
+  const lo = [[1.13, 3600], [2.55, 1], [m1, 0.1]];
+  if (+In > 0) return { unit: 'xIn', lo, hi: hi(+In > 32 ? 120 : 60) };
+  return { unit: 'xIn', lo, hi: hi(60), hi_InGt32: hi(120) };
+}
+
+/** Kaydın açma bandı, seçilen In için: hi_InGt32 varsa In > 32 A'de o kullanılır. {unit, lo, hi} | null */
+export function curvePointsFor(rec, In = null) {
+  const cp = rec?.trip?.curve_points;
+  if (!cp) return null;
+  const hi = +In > 32 && Array.isArray(cp.hi_InGt32) && cp.hi_InGt32.length ? cp.hi_InGt32 : cp.hi;
+  return { unit: cp.unit, lo: cp.lo, hi };
 }
 
 /**
@@ -592,6 +616,12 @@ const setF = (obj, key, val, changes, where) => {
   if (old === val || (typeof old === 'number' && typeof val === 'number' && near(old, val))) return;
   obj[key] = val; changes.push({ where, field: key, from: old, to: val });
 };
+/** Alanı siler (değer yoksa/boşsa değişiklik yazmaz) */
+const clrF = (obj, key, changes, where) => {
+  if (obj[key] == null || obj[key] === '') { delete obj[key]; return; }
+  const old = obj[key];
+  delete obj[key]; changes.push({ where, field: key, from: old, to: null });
+};
 
 /** Trafo kaydı → proje kaynağı alanları (src/sc60909.js: Sr kVA, uk %, Pk kW, Ur V) */
 export function transformerFromRecord(rec) {
@@ -633,10 +663,24 @@ export function applyCable(target, rec, { phase = target?.phase || '3F', where =
 /**
  * Devre koruma cihazını kayıttan ayarlar (panel.js devre alanları): curve, In (kaydın In dizisinden; mevcut In uygunsa korunur),
  * RCD/RCBO için rcd/rcdIdn/rcdType, Icn (kA, bilgi), catalogId.
+ * Devre modeli (panel.js) yalnız B/C/D eğrili MCB'dir: MCCB/ACB/sigorta kaydı devreye uygulanmaz (MCCB/ACB → ana şalter).
+ * RCBO'nun yerine KAK'sız bir kayıt gelirse RCBO'dan gelen kaçak akım koruması (rcd, rcdCatalogId) kaldırılır.
+ * Kutup sayısı devre fazına uymuyorsa (3F devrede < 3 kutup, tek faz devrede > 2 kutup) warnings dizisine uyarı yazılır.
  */
-export function applyDevice(c, rec, { where = 'Devre', In = null } = {}, changes = []) {
+export function applyDevice(c, rec, { where = 'Devre', In = null, warnings = null } = {}, changes = []) {
   if (!rec || !DEVICE_KINDS.includes(rec.kind)) throw new Error(`${rec?.id}: koruma cihazı kaydı değil`);
+  if (!CIRCUIT_DEVICE_KINDS.includes(rec.kind)) throw new Error(`${rec.id}: ${KINDS[rec.kind] || rec.kind} devre koruması olarak kullanılamaz (devre için MCB/RCBO/RCCB kaydı gerekli; MCCB/ACB ana şalter olarak uygulanır)`);
   const el = rec.electrical || {};
+  const poles = +el.poles;
+  if (poles > 0 && warnings) {
+    if (c.phase === '3F' && poles < 3) warnings.push({ where, msg: `${rec.id}: ${poles} kutuplu cihaz 3 fazlı devrede (3 ya da 4 kutup gerekli)` });
+    else if (c.phase && c.phase !== '3F' && poles > 2) warnings.push({ where, msg: `${rec.id}: ${poles} kutuplu cihaz tek fazlı devrede` });
+  }
+  if (rec.kind !== 'RCD' && rec.kind !== 'RCBO' && c.rcdCatalogId && c.rcdCatalogId === c.catalogId) {
+    // önceki cihaz RCBO idi: tümleşik kaçak akım koruması onunla birlikte gider
+    setF(c, 'rcd', false, changes, where);
+    clrF(c, 'rcdCatalogId', changes, where);
+  }
   if (rec.kind !== 'RCD') {
     const want = In ?? (+c.In > 0 ? +c.In : null);
     const I = pickIn(rec, want);
@@ -656,14 +700,23 @@ export function applyDevice(c, rec, { where = 'Devre', In = null } = {}, changes
   return changes;
 }
 
-/** Pano ana şalterini kayıttan ayarlar: mainKind (MCB/MCCB), mainCurve, mainIi, mainIn (seçilen ya da mevcut), mainCatalogId */
+/**
+ * Pano ana şalterini kayıttan ayarlar: mainKind (MCB/MCCB), mainCurve, mainIix (Ii/In katı), mainIi, mainIn (seçilen ya da mevcut), mainCatalogId.
+ * MCCB'de In otomatikse (mainIn boş) sabit Ii yazılmaz: panel.js mainDevice Ii = mainIix · (kullanılan In) hesaplar.
+ * In sabitse mainIi = Ii_x · In yazılır.
+ */
 export function applyMainDevice(pn, rec, { In = null, where = `Pano ${pn?.name || ''} ana şalter` } = {}, changes = []) {
   const dev = deviceFromRecord(rec, pickIn(rec, In ?? (+pn.mainIn > 0 ? +pn.mainIn : null)));
   if (!dev) throw new Error(`${rec?.id}: ana şalter olarak kullanılamaz (MCB/MCCB/ACB kaydı gerekli)`);
+  const fixedIn = In != null || +pn.mainIn > 0;
   setF(pn, 'mainKind', dev.kind, changes, where);
   if (dev.kind === 'MCB') setF(pn, 'mainCurve', dev.curve, changes, where);
-  else setF(pn, 'mainIi', dev.Ii, changes, where);
-  if (In != null || +pn.mainIn > 0) setF(pn, 'mainIn', dev.In, changes, where);
+  else {
+    setF(pn, 'mainIix', +(dev.Ii / dev.In).toFixed(4), changes, where);
+    if (fixedIn) setF(pn, 'mainIi', dev.Ii, changes, where);
+    else clrF(pn, 'mainIi', changes, where);
+  }
+  if (fixedIn) setF(pn, 'mainIn', dev.In, changes, where);
   setF(pn, 'mainCatalogId', rec.id, changes, where);
   return changes;
 }
@@ -678,10 +731,10 @@ export function enclosureFromRecord(rec) {
 /**
  * Projedeki tüm katalog başvurularını yeniden uygular (katalog değişince değerler güncellenir).
  * project: {source?, list:[pano]} (main.js panelProject). lookup: id → kayıt | null.
- * @returns {{changes: {where, field, from, to}[], missing: {where, id}[], used: string[]}}
+ * @returns {{changes: {where, field, from, to}[], missing: {where, id}[], used: string[], warnings: {where, msg}[]}}
  */
 export function syncProject(project, lookup) {
-  const changes = [], missing = [], used = new Set();
+  const changes = [], missing = [], used = new Set(), warnings = [];
   const get = (id, where) => { if (!id) return null; const r = lookup(id); if (!r) missing.push({ where, id }); else used.add(id); return r; };
   const safe = (fn, where) => { try { fn(); } catch (err) { missing.push({ where, id: null, msg: err.message }); } };
   const src = project?.source;
@@ -692,12 +745,12 @@ export function syncProject(project, lookup) {
     if (pn.feeder?.cableCatalogId) { const r = get(pn.feeder.cableCatalogId, `${P} besleme`); if (r) safe(() => applyCable(pn.feeder, r, { phase: '3F', where: `${P} besleme` }, changes), P); }
     for (const c of pn.circuits || []) {
       const W = `${P} devre ${c.no}`;
-      if (c.catalogId) { const r = get(c.catalogId, W); if (r) safe(() => applyDevice(c, r, { where: W }, changes), W); }
-      if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) { const r = get(c.rcdCatalogId, W); if (r) safe(() => applyDevice(c, r, { where: W }, changes), W); }
+      if (c.catalogId) { const r = get(c.catalogId, W); if (r) safe(() => applyDevice(c, r, { where: W, warnings }, changes), W); }
+      if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) { const r = get(c.rcdCatalogId, W); if (r) safe(() => applyDevice(c, r, { where: W, warnings }, changes), W); }
       if (c.cableCatalogId) { const r = get(c.cableCatalogId, W); if (r) safe(() => applyCable(c, r, { where: W }, changes), W); }
     }
   }
-  return { changes, missing, used: [...used] };
+  return { changes, missing, used: [...used], warnings };
 }
 
 /** Projede ve çizimde başvurulan katalog kimlikleri */
