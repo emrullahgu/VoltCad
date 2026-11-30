@@ -61,16 +61,20 @@ export function activeTopology() {
   const id = M.net.activeMode;
   return { M, A, T: A.topo.get(id) || A.topo.values().next().value };
 }
-/** doc.net'i tek geri alma adımıyla değiştirir */
+/**
+ * doc.net'i tek geri alma adımıyla değiştirir. Veri model belgesinde (modelDoc) durur; geri alma adımı ise ETKİN
+ * belgeye (H.doc — yerleşim sekmesinde kâğıt belgesi) yazılır: UNDO / Ctrl+Z etkin belgenin yığınını geri alır.
+ */
 export function commitNet(next, label = 'Ağ modeli') {
   const d = mdoc();
+  const active = getHost().doc || d;
   const clone = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
   const before = clone(d.net ?? null);
   const after = normalizeNet(next);
   const apply = (v) => { d.net = clone(v); getHost().renderer?.request?.(); };
   apply(after);
+  active.commit(label, [], { undo: () => { apply(before); d.dirty = true; }, redo: () => { apply(after); d.dirty = true; } });
   d.dirty = true;
-  d.commit(label, [], { undo: () => apply(before), redo: () => apply(after) });
   return after;
 }
 
@@ -185,7 +189,7 @@ export async function netDialog(view = 'modes') {
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Şalter', 'Rol', 'Kutup', 'Normal durum'].map((x) => th(x)))), h('tbody', {}, ...swRows)),
         h('div', { class: 'section-title' }, 'Bara sistem tipi (boş: besleyen kaynaktan)'),
         h('table', { class: 'count-table' }, h('tbody', {}, ...busRows)),
-        h('p', { class: 'note' }, 'Parametreler katalogsuz ve değiştirilebilir varsayılanlardır (ör. KGK kısa devre sınırı 1,5·Ir ürün varsayılanıdır, standart değeri değildir). Kök panoya bağlanan ilk ek kaynak o panonun ana şalterini giriş şalteri olarak kullanır; proje kaynağı o panoyu artık beslemez.'));
+        h('p', { class: 'note' }, 'Parametreler katalogsuz ve değiştirilebilir varsayılanlardır (ör. KGK kısa devre sınırı 1,5·Ir ürün varsayılanıdır, standart değeri değildir). Asıl (normal) rollü ek kaynak, proje kaynağına başka bir kök pano kalıyorsa bağlandığı kök panonun ana şalterini giriş şalteri olarak devralır (proje kaynağı o panoyu artık beslemez). Yedek kaynak ya da tek kök pano: kaynak kendi Q şalteriyle aynı baraya bağlanır, proje kaynağının girişi korunur.'));
     }
 
     // ---- mod matrisi

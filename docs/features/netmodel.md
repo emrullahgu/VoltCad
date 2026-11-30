@@ -74,9 +74,10 @@ Bir dal ancak **tüm şalterleri kapalıysa** iletir. Dal, üst şalter + bağla
 
 **Kök panonun girişi**
 - Bir kök panoya ek kaynak bağlanmamışsa proje kaynağından beslenir.
-- Kök panoya ek kaynak bağlanırsa, o panoya bağlanan **ilk** ek kaynak panonun ana şalterini (`M:<pano>`) giriş şalteri olarak kullanır. Proje kaynağı artık o panoyu beslemez. Örnek: TR2 → ADP-B.
-- Aynı panoya bağlanan diğer kaynaklar (ör. jeneratör) kendi şalterini (`Q:<id>`) alır.
-- Kaynak kaydında `sw.id` verilirse bu kural geçersiz kalır ve o şalter kimliği kullanılır.
+- Kök panoya **asıl** (normal) rollü bir ek kaynak bağlanırsa ve proje kaynağına en az bir **başka** kök pano kalıyorsa, bu kaynak panonun ana şalterini (`M:<pano>`) giriş şalteri olarak devralır. Proje kaynağı artık o panoyu beslemez. Örnek: TR1 → ADP-A, TR2 → ADP-B.
+- Diğer durumlarda kaynak aynı baraya kendi şalteriyle (`Q:<id>`) bağlanır ve proje kaynağının girişi korunur: yedek kaynaklar (jeneratör, KGK, depolama), tek kök panolu projeler (ör. trafo + jeneratör ya da iki paralel trafo aynı ADP'de) ve aynı panoya bağlanan ikinci kaynak. Böylece tek ADP'li binada jeneratör eklemek binayı normal modda enerjisiz bırakmaz; çok kaynaklı TN-S CEP / 4P denetimleri çalışır.
+- Kaynak kaydında `sw.id` verilirse kendiliğinden devralma yapılmaz ve o şalter kimliği kullanılır. `sw.id = 'M:<kök pano>'` açıkça devralma demektir. Tüm kök panolar devredilmişse proje kaynağı hiçbir panoyu beslemez; bu durum `projectSourceIdle` (bilgi) olarak bildirilir.
+- Şalterin kendi kaydı (ek kaynağın "Giriş şalteri" kutup / normal durum seçimi, kuplaj kaydı) `doc.net.switches` içindeki ayardan önce gelir. Kalmış eski ayar çelişiyorsa `switchShadowed` (bilgi) bildirilir.
 
 ### Katalogsuz kaynak parametreleri
 Varsayılanlar değiştirilebilir. Bunlar **standart değeri değildir**.

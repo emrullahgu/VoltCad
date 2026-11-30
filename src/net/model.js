@@ -168,10 +168,19 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   const M = { nodes: new Map(), branches: new Map(), switches: new Map(), adj: new Map(), sources: [], net: N, G, issues: [], defaultSource: null };
   const issue = (code, severity, text, ids = []) => M.issues.push({ code, severity, text, ids, source: 'net' });
   const addNode = (n) => { M.nodes.set(n.id, n); M.adj.set(n.id, []); if (n.kind === 'source') M.sources.push(n.id); return n; };
-  const addSwitch = (id, branch, role, label, rec = {}) => {
+  // rec: şalterin kendi kaydı (ek kaynak sw / kuplaj). Kendi kaydı olan şalterde o kayıt önceliklidir; N.switches[id]
+  // yalnız kayıtta boş kalan alanları tamamlar (ör. kaynak sonradan bir kök panonun M:<pano> şalterini devraldığında
+  // "Pano şalterleri" tablosunda kalmış eski ayar, kaynak satırındaki seçimi gölgelemesin).
+  const addSwitch = (id, branch, role, label, rec = null) => {
     if (M.switches.has(id)) { issue('duplicateSwitch', 'error', `${id} şalteri iki dalda kullanılmış (${M.switches.get(id).branch}, ${branch}) — ikincisi yok sayıldı`, [id]); return null; }
     const o = N.switches[id] || {};
-    const sw = { id, branch, role, label, poles: o.poles ?? normPoles(rec.poles), normal: o.normal ?? rec.normal ?? 'closed', locked: o.locked || !!rec.locked };
+    const r = rec || {}, rp = normPoles(r.poles);
+    const sw = rec
+      ? { id, branch, role, label, poles: rp ?? o.poles ?? null, normal: r.normal ?? o.normal ?? 'closed', locked: !!r.locked || !!o.locked }
+      : { id, branch, role, label, poles: o.poles ?? null, normal: o.normal ?? 'closed', locked: !!o.locked };
+    if (rec && N.switches[id] && ((o.poles && rp && o.poles !== rp) || (o.normal && r.normal && o.normal !== r.normal))) {
+      issue('switchShadowed', 'info', `Kayıtlı şalter ayarı "${id}" geçersiz: ${label} kendi kaydındaki kutup / normal durum kullanılıyor`, [id]);
+    }
     M.switches.set(id, sw);
     return id;
   };
@@ -215,14 +224,26 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   for (const s of N.sources) addNode({ id: `SRC:${s.id}`, kind: 'source', srcKind: s.kind, name: s.name, rec: s, role: s.role, earthing: s.earthing || N.system || 'TN-S', earthingAssumed: !s.earthing && !N.system, nEarth: s.nEarth, params: { ...s.params } });
 
   // kök panolar: kaynak girişi (ana şalter = giriş şalteri)
+  //   Ek kaynak kök panonun ana şalterini (M:<kök>) giriş şalteri olarak yalnız şu durumlarda devralır (proje kaynağı
+  //   o panoyu artık beslemez):
+  //     - açıkça: kaynak kaydında sw.id = 'M:<kök>' verilmişse;
+  //     - kendiliğinden: sw.id boş, kaynak rolü 'normal' (asıl besleme) ve proje kaynağına en az bir başka kök pano
+  //       kalıyorsa (ör. TR1 → ADP-A, TR2 → ADP-B).
+  //   Aksi halde (yedek kaynak ya da tek kök pano) kaynak aynı baraya kendi Q:<id> giriş şalteriyle bağlanır; proje
+  //   kaynağının girişi korunur, iki kaynak paralel ya da aktarmalı çalışır.
   const T = G.topo;
-  const claimed = new Map(); // P:<kök> → ilk talep eden ek kaynak
+  const rootBuses = new Set();
+  for (const pn of T.roots) if (T.byName.get(pn.name) === pn && !pn.parent && M.nodes.has(`P:${pn.name}`)) rootBuses.add(`P:${pn.name}`);
+  const claimed = new Map(); // P:<kök> → ana şalterini devralan ek kaynak
   for (const s of N.sources) {
     const bus = resolveBus(M, s.bus);
     if (!bus) { issue('unknownBus', 'error', `${s.name} kaynağının barası "${s.bus || '—'}" modelde yok — kaynak bağlanmadı`, [`SRC:${s.id}`]); continue; }
     const pn = M.nodes.get(bus).panel && T.byName.get(M.nodes.get(bus).panel);
-    const isRoot = pn && !pn.parent;
-    if (isRoot && !claimed.has(bus) && !s.sw.id) claimed.set(bus, s);
+    if (pn && rootBuses.has(bus) && !claimed.has(bus)) {
+      const explicit = s.sw.id === `M:${pn.name}`;
+      const implicit = !s.sw.id && s.role === 'normal' && rootBuses.size - claimed.size > 1;
+      if (explicit || implicit) claimed.set(bus, s);
+    }
     const useMain = claimed.get(bus) === s;
     const swId = s.sw.id || (useMain ? `M:${pn.name}` : `Q:${s.id}`);
     addBranch({ id: `I:${s.id}`, kind: 'incomer', a: `SRC:${s.id}`, b: bus, dir: 'a2b', source: `SRC:${s.id}` },
@@ -235,6 +256,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const id = `I:${dsrc.id}/${pn.name}`;
     addBranch({ id, kind: 'incomer', a: dsrc.id, b: bus, dir: 'a2b', source: dsrc.id }, [addSwitch(`M:${pn.name}`, id, 'incomer', `${pn.name} ana şalteri (${dsrc.name} girişi)`)]);
   }
+  if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', `${dsrc.name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş (sw.id)`, [dsrc.id]);
   for (const p of T.missingParent) if (T.byName.get(p.name) === p) issue('missingParent', 'warn', `${p.name} panosunun üst panosu "${p.parent}" projede yok — ağ modelinde beslenmiyor`, [`P:${p.name}`]);
   for (const c of T.cycles) issue('loop', 'error', `Pano besleme döngüsü: ${[...c, c[0]].join(' → ')}`, c.map((n) => `P:${n}`));
 
