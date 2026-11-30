@@ -278,3 +278,39 @@ ipcMain.handle('reload-file', async (_e, p) => {
   if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p) || !watched || keyOf(watched.path) !== keyOf(p) || !fs.existsSync(p)) return false;
   try { win.webContents.send('open-file', readForRenderer(watched.path)); return true; } catch { return false; }
 });
+
+// ---------- Eklentiler (userData/plugins) ----------
+// Oluşturucu yalnız listeleyebilir ve imza doğrulatabilir; kurulum / kaldırma ana süreçte kullanıcıya sorularak yapılır,
+// hedef klasör eklenti kimliğinden / listelenen klasör adından türetilir (bkz. electron/plugins.cjs, docs/features/pluginhost.md).
+const plugfs = require('./plugins.cjs');
+const pluginRoot = () => path.join(app.getPath('userData'), 'plugins');
+ipcMain.handle('plugins-list', async () => {
+  const root = pluginRoot();
+  try { fs.mkdirSync(root, { recursive: true }); } catch { /* yok say */ }
+  return { root, plugins: plugfs.listPlugins(fs, root) };
+});
+ipcMain.handle('plugins-install', async (_e, req) => {
+  let r;
+  try { r = plugfs.checkInstall(req); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  const root = pluginRoot();
+  const exists = fs.existsSync(path.join(root, r.id));
+  const q = await dialog.showMessageBox(win, {
+    type: 'question', buttons: [exists ? 'Güncelle' : 'Kur', 'İptal'], defaultId: 1, cancelId: 1, noLink: true, title: 'Eklenti kurulumu',
+    message: `"${r.name}" ${r.version} eklentisi ${exists ? 'güncellensin' : 'kurulsun'} mu?`,
+    detail: `Kimlik: ${r.id}\nKlasör: ${path.join(root, r.id)}\n\nEklenti çalıştırılmadan önce istediği izinler ayrıca sorulur.`,
+  });
+  if (q.response !== 0) return { ok: false, canceled: true };
+  try { return { ok: true, path: plugfs.installPlugin(fs, root, req) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('plugins-remove', async (_e, dir, label) => {
+  const root = pluginRoot();
+  if (typeof dir !== 'string' || dir !== path.basename(dir) || !fs.existsSync(path.join(root, dir))) return { ok: false, error: 'Eklenti klasörü yok' };
+  const q = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Kaldır', 'İptal'], defaultId: 1, cancelId: 1, noLink: true, title: 'Eklentiyi kaldır',
+    message: `"${String(label || dir).slice(0, 80)}" eklentisi kaldırılsın mı?`, detail: `Silinecek klasör: ${path.join(root, dir)}`,
+  });
+  if (q.response !== 0) return { ok: false, canceled: true };
+  try { return { ok: plugfs.removePlugin(fs, root, dir) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('plugins-verify', async (_e, req) => plugfs.verifyEd25519(require('node:crypto'), req));
+ipcMain.handle('plugins-reveal', async () => { const root = pluginRoot(); try { fs.mkdirSync(root, { recursive: true }); } catch { /* yok */ } return shell.openPath(root); });

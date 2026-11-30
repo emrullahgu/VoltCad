@@ -249,3 +249,18 @@ export function blockWriteInfo(b, name, doc) {
   for (const fn of registry.blockWriteHooks) { try { const r = fn(b, name, doc); if (r) return r; } catch (err) { console.warn('Blok yazım kancası', err); } }
   return null;
 }
+// ---- d2x/pluginhost ----
+// Çalışma anında eklenti yükleme ve SECURELOAD (src/plugin-host.js, src/ext/pluginhost.js; docs/features/pluginhost.md)
+//   registerLispAutoloadGuard(async (name, code) => boolean)
+//       main.js açılışta LISP kütüphanesindeki "otomatik yükle" dosyalarını yüklemeden önce sorar; bir koruyucu false dönerse
+//       (ya da hata verirse) dosya yüklenmez. Koruyucu yoksa eski davranış (hepsi yüklenir).
+registry.lispAutoloadGuards = [];
+export function registerLispAutoloadGuard(fn) { registry.lispAutoloadGuards.push(fn); }
+/** Otomatik yüklenecek LISP dosyasına izin var mı (tüm koruyucular onaylamalı; hatalı koruyucu = izin yok) */
+export async function lispAutoloadAllowed(name, code) {
+  for (const fn of registry.lispAutoloadGuards) {
+    try { if (!(await fn(name, code))) return false; } catch (err) { console.warn('LISP otomatik yükleme koruyucusu', err); return false; }
+  }
+  return true;
+}
+registry.lispAutoloadAllowed = lispAutoloadAllowed; // main.js EXT.lispAutoloadAllowed(...) olarak çağırır

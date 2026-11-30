@@ -2279,7 +2279,7 @@ async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.
 async function autoloadLisp() {
   await loadVfs();
   const lib = await getLispLib();
-  for (const f of lib) if (f.autoload) await loadLispFile(f.name, f.code);
+  for (const f of lib) if (f.autoload && await EXT.lispAutoloadAllowed(f.name, f.code)) await loadLispFile(f.name, f.code); // d2x/pluginhost: SECURELOAD güven sorusu
 }
 
 // ---------- Tercihler ----------
