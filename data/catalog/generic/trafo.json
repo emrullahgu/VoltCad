@@ -1,0 +1,536 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik dağıtım trafoları (tipik değerler)",
+ "notice": "Jenerik kayıtlar: standart noktaları ve tipik değerler. Gerçek cihaz verisi üreticiden alınıp kullanıcı kütüphanesine aktarılmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-trafo-oil-100kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 100 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 100,
+    "Ur_lv_V": 400,
+    "uk_pct": 4,
+    "Pk_W": 1750,
+    "P0_W": 145,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 1750,
+    "P0_W": 145,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-160kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 160 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 160,
+    "Ur_lv_V": 400,
+    "uk_pct": 4,
+    "Pk_W": 2350,
+    "P0_W": 210,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 2350,
+    "P0_W": 210,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-250kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 250 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 250,
+    "Ur_lv_V": 400,
+    "uk_pct": 4,
+    "Pk_W": 3250,
+    "P0_W": 300,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 3250,
+    "P0_W": 300,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-400kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 400 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 400,
+    "Ur_lv_V": 400,
+    "uk_pct": 4,
+    "Pk_W": 4600,
+    "P0_W": 430,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 4600,
+    "P0_W": 430,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-630kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 630 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 630,
+    "Ur_lv_V": 400,
+    "uk_pct": 4,
+    "Pk_W": 6500,
+    "P0_W": 600,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 6500,
+    "P0_W": 600,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-800kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 800 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 800,
+    "Ur_lv_V": 400,
+    "uk_pct": 6,
+    "Pk_W": 8400,
+    "P0_W": 650,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 8400,
+    "P0_W": 650,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-1000kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 1000 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 1000,
+    "Ur_lv_V": 400,
+    "uk_pct": 6,
+    "Pk_W": 10500,
+    "P0_W": 770,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 10500,
+    "P0_W": 770,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-1250kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 1250 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 1250,
+    "Ur_lv_V": 400,
+    "uk_pct": 6,
+    "Pk_W": 11000,
+    "P0_W": 950,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 11000,
+    "P0_W": 950,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-1600kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 1600 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 1600,
+    "Ur_lv_V": 400,
+    "uk_pct": 6,
+    "Pk_W": 14000,
+    "P0_W": 1200,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 14000,
+    "P0_W": 1200,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-2000kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 2000 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 2000,
+    "Ur_lv_V": 400,
+    "uk_pct": 6,
+    "Pk_W": 18000,
+    "P0_W": 1450,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 18000,
+    "P0_W": 1450,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-trafo-oil-2500kva",
+   "kind": "TRAFO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Yağlı dağıtım trafosu",
+   "description": "Jenerik yağlı dağıtım trafosu 2500 kVA Dyn11, AG 400 V (tipik değerler)",
+   "tags": [
+    "jenerik",
+    "yağlı",
+    "Dyn11"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "Sr_kVA": 2500,
+    "Ur_lv_V": 400,
+    "uk_pct": 6,
+    "Pk_W": 22000,
+    "P0_W": 1750,
+    "vector": "Dyn11",
+    "cooling": "ONAN",
+    "f": 50,
+    "std": "IEC 60076-1"
+   },
+   "trip": null,
+   "losses": {
+    "Pk_W": 22000,
+    "P0_W": 1750,
+    "basis": "tipik (yaklaşık) — etiket / üretici değeriyle değiştirin"
+   },
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "Tipik değerler: uk ≤ 630 kVA %4, > 630 kVA %6 (yaygın dağıtım uygulaması; IEC 60076-5 en küçük kısa devre empedansı ile uyumlu); Pk/P0 yaklaşık AB 548/2014 kayıp düzeyleri civarında, yuvarlatılmış",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  }
+ ]
+}
