@@ -1,6 +1,7 @@
 // Vektörel PDF içe aktarma (AutoCAD PDFIMPORT benzeri): çizgiler, eğriler, dolgular ve yazılar
 // pdf.js operatör listesinden geometri çıkarılır; ölçek: PDF punto -> mm -> çizim birimi.
 import { unitToMeter } from './calc.js';
+import { importPdf2 } from './pdfimport2.js';
 
 let pdfjsPromise = null;
 export function loadPdfjs() {
@@ -28,11 +29,14 @@ function colorArg(args) {
 
 /**
  * @param {ArrayBuffer} data
- * @param {object} o {page=1, scale=1 (1:N ölçekli PDF için N), units (çizim INSUNITS), text=true, fills=true, layer='PDF'}
+ * @param {object} o {page=1, scale=1 (1:N ölçekli PDF için N), units (çizim INSUNITS), text=true, fills=false, layer='PDF', legacy=false}
+ *   (diğer seçenekler: pdfimport2.js importPdfDoc)
  * @param {object} [lib] pdf.js (test için dışarıdan verilebilir)
  */
 export async function importPdf(data, o = {}, lib = null) {
   const pdfjs = lib || await loadPdfjs();
+  // Dalga 2: OCG katmanları, yay/daire tanıma, çizgi kalınlığı/tipi, birleştirme (src/pdfimport2.js). Eski motor: o.legacy
+  if (!o.legacy) return importPdf2(data, { ...o, fills: !!o.fills }, pdfjs);
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise;
   const pageNo = Math.min(Math.max(1, o.page || 1), pdf.numPages);
   const page = await pdf.getPage(pageNo);
