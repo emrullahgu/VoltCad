@@ -689,6 +689,7 @@ registerReportSection((D, ctx) => {
   const st = states.get(doc);
   const studies = (st?.studies || []).filter((s) => s.perGroup);
   if (!studies.length) return;
+  try { recheckAll(doc); } catch (err) { console.warn('Sahne bayatlık denetimi', err); } // rapor güncel bayatlık durumunu yazsın
   const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
   D.heading('Işık sahneleri ve kontrol grupları (doğrudan bileşen)', 2);
   D.para('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). '

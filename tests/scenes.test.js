@@ -111,7 +111,11 @@ test('bayatlama: parmak izi konum / tip / grup değişiminde değişir, katmanda
   assert.equal(checkStale({ lums: [], perGroup: null }, {}).counts.missing, 1);
   assert.equal(checkStale({ lums: [], perGroup: {}, paramsDirty: true }, {}).counts.params, 1);
   // ön süzgeç
-  assert.equal(touches(study, { added: [], modified: ['zz'], deleted: [] }), false);
+  assert.equal(touches(study, { added: [], modified: [], deleted: [] }), false);
+  assert.equal(touches(study, { added: [], modified: [], deleted: ['zz'] }), false);
+  assert.equal(touches(study, { added: [], modified: ['u9'], deleted: [] }), false); // hariç tutulan
+  // çalışma dışındaki armatür değişti → alana taşınmış olabilir, yeniden denetlenir
+  assert.equal(touches(study, { added: [], modified: ['zz'], deleted: [] }), true);
   assert.equal(touches(study, { added: [], modified: ['u2'], deleted: [] }), true);
   assert.equal(touches(study, { added: ['yeni'], modified: [], deleted: [] }), true);
   assert.equal(touches(study, { added: [], modified: [], deleted: ['u9'] }), true);

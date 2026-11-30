@@ -301,13 +301,16 @@ export function staleText(st) {
   return parts.join('; ');
 }
 
-/** Değişiklik özeti ({added, modified, deleted} UID listeleri) çalışmayı etkileyebilir mi? (hızlı ön süzgeç) */
+/** Değişiklik özeti ({added, modified, deleted} UID listeleri) çalışmayı etkileyebilir mi? (hızlı ön süzgeç;
+ *  yeniden denetim ucuz olduğundan çalışma dışındaki UID'lerin değişimi de — alana taşınma olasılığı — kabul edilir) */
 export function touches(study, summary) {
   if (!summary) return false;
   if ((summary.added || []).length) return true; // yeni armatür alana girmiş olabilir (ya da geri alınan silme)
   const set = new Set((study?.lums || []).map((l) => l.uid));
-  for (const u of [...(summary.modified || []), ...(summary.deleted || [])]) if (set.has(u)) return true;
-  for (const u of study?.excluded || []) if ((summary.deleted || []).includes(u)) return true;
+  const excl = new Set(study?.excluded || []);
+  // değiştirilen her UID (dışarıdan alana taşınan armatür dahil) denetlenir; yalnız hariç tutulanlar atlanır
+  for (const u of summary.modified || []) if (!excl.has(u)) return true;
+  for (const u of summary.deleted || []) if (set.has(u) || excl.has(u)) return true;
   return false;
 }
 

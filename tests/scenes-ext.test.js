@@ -155,6 +155,21 @@ test('değişiklik kancası: düzenleme sonrası çalışma kendiliğinden bayat
   assert.ok(msgs.at(-1).includes('yeniden hesaplandı: 1'));
 });
 
+test('değişiklik kancası: alan dışındaki armatür alana taşınınca çalışma bayatlar ve bildirilir', async () => {
+  const ctx = setup();
+  const ids = ctx.doc.addEntities('armatür', [ins(1000, 1000, { attribs: at('P1', '1') }), ins(3000, 1000, { attribs: at('P1', '1') }), room()]);
+  const [outId] = ctx.doc.addEntities('armatür', [ins(9000, 9000, { attribs: at('P1', '1') })]);
+  ctx.ed.sel = new Set(ids);
+  ctx.ed.run('SAHNE');
+  const study = stateOf(ctx.doc).studies.at(-1);
+  assert.equal(study.stale.stale, false);
+  ctx.doc.transformIds('tasi', [outId], [1, 0, 0, 1, -7000, -7000]);
+  await sleep(300);
+  assert.equal(study.stale.stale, true);
+  assert.equal(study.stale.counts.added, 1);
+  assert.ok(ctx.msgs.some((m) => m.includes('bayatladı') && m.includes(study.name)));
+});
+
 test('SAHNEGRUP: elle kontrol grubu armatürde saklanır (geri alınabilir) ve grubu devreden önce belirler', async () => {
   const { doc, ed, ids, study, dialogs } = build();
   ed.sel = new Set([ids[2]]);
