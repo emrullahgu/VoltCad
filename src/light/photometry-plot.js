@@ -21,17 +21,27 @@ const D2R = Math.PI / 180;
 export const pairLabel = (p) => `C${p[0]} – C${p[1]}`;
 export const DEFAULT_PAIRS = [[0, 180], [90, 270]];
 
-/** Kullanıcı girdisi "0-180; 90-270; 45" → [[0,180],[90,270],[45,225]] (en çok 4 çift; boş/okunamaz: varsayılan) */
+/**
+ * Kullanıcı girdisi "0-180; 90-270; 45" ya da "C45-C225" → [[0,180],[90,270],[45,225]] (en çok 4 çift; boş/okunamaz:
+ * varsayılan). Tamamen ya da kısmen okunamayan parçalar dönen dizinin numaralanmayan `ignored` alanında, varsayılana
+ * düşüldüyse `fallback` true — arayüz bunları uyarı olarak gösterir.
+ */
 export function parsePairs(s) {
-  const out = [];
+  const out = [], ignored = [];
   for (const tok of String(s || '').split(/[;\n]+/)) {
     const t = tok.trim(); if (!t) continue;
-    const m = t.split(/\s*[-/–]\s*|\s+/).map((x) => +x.replace(',', '.')).filter((x) => Number.isFinite(x));
+    const raw = t.replace(/c\s*(?=\d)/gi, '').split(/\s*[-/–]\s*|\s+/).filter(Boolean).map((x) => +x.replace(',', '.'));
+    const m = raw.filter((x) => Number.isFinite(x));
+    if (m.length !== raw.length) ignored.push(t);
     if (!m.length) continue;
     const a = ((m[0] % 360) + 360) % 360, b = m.length > 1 ? ((m[1] % 360) + 360) % 360 : (a + 180) % 360;
     out.push([a, b]);
   }
-  return out.length ? out.slice(0, 4) : DEFAULT_PAIRS.map((p) => [...p]);
+  const fallback = !out.length;
+  const res = fallback ? DEFAULT_PAIRS.map((p) => [...p]) : out.slice(0, 4);
+  Object.defineProperty(res, 'ignored', { value: ignored, enumerable: false });
+  Object.defineProperty(res, 'fallback', { value: fallback, enumerable: false });
+  return res;
 }
 
 /** Dağılımdan armatür akısı [lm] (∫∫ I sin γ dγ dC, bölgesel katı açılar; illum/photometry ile aynı yöntem) */

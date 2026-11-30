@@ -16,7 +16,7 @@ import {
 } from '../light/falsecolor.js';
 import {
   polarData, cartesianData, polarSvg, cartesianSvg, polarEntities, cartesianEntities, coneDiagram, coneSvg, unitFactor,
-  photometricSolid, solidColors, placeSolid, parsePairs,
+  photometricSolid, solidColors, placeSolid, parsePairs, pairLabel,
 } from '../light/photometry-plot.js';
 import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
@@ -146,6 +146,7 @@ function falseColorDialog(res) {
         info.replaceChildren(
           h('div', {}, `${res.name || 'Alan'} — ${res.source || ''} · ${res.field.nx}×${res.field.ny} düğüm · ${unitLabel(res)}`),
           h('div', {}, `Emin ${fmt(s.Emin, 1)} · Eort ${fmt(s.Eavg, 1)} · Emax ${fmt(s.Emax, 1)} lx · U0 ${fmt(s.U0, 2)} · ölçek ${fmtVal(Sc.min)}…${fmtVal(Sc.max)} (${Sc.mode === 'log' ? 'log' : 'doğrusal'}${Sc.steps ? `, ${Sc.steps} kademe` : ''})`));
+        if (Sc.note) info.append(h('div', { class: 'bad' }, Sc.note));
       } catch (err) { info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
     const write = () => {
@@ -169,7 +170,7 @@ function falseColorDialog(res) {
         if (back.length) doc.reorder(back, 'back');
         H.renderLayers();
         save(); refresh3D();
-        H.toast(`Sahte renk: ${ents.length} nesne ${L_RENK} katmanına yazıldı`);
+        H.toast(`Sahte renk: ${ents.length} nesne ${L_RENK} katmanına yazıldı${Sc.note ? ` (${Sc.note})` : ''}`);
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
@@ -340,6 +341,7 @@ function lvkDialog() {
           cur = { T, kind: st.lvkKind, P, title, lines: [`${P.unit} — ${P.basis}`, `Imax ${fmtVal(P.Imax)} ${P.unit}`, sub] };
           info.replaceChildren(h('div', {}, `En büyük değer ${fmt(P.Imax, 0)} ${P.unit} · eksen ${fmtVal(P.axis.max)} (${P.axis.rings.length} halka) · ${P.basis}`), h('div', { class: 'muted' }, sub));
         }
+        if (pairs.ignored?.length) info.append(h('div', { class: 'bad' }, `Okunamayan C düzlemi girdisi yok sayıldı: ${pairs.ignored.join('; ')}${pairs.fallback ? ` — varsayılan çiftler (${pairs.map(pairLabel).join(', ')}) kullanılıyor` : ''}`));
         view.innerHTML = svg; // SVG yalnız bu modülce üretilir; dosyadan gelen metinler xml() ile kaçışlıdır
       } catch (err) { cur = null; svg = ''; view.replaceChildren(); info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }

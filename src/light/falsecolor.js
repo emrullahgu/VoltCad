@@ -59,7 +59,11 @@ export function makeScale(o = {}) {
     if (!(max > 0)) max = 1;
     if (!(min > 0)) min = max / 1000;
   }
-  if (!(max > min)) max = min + (mode === 'log' ? min : 1);
+  // Ters girilmiş sınırlar (alt ≥ üst) sessizce [min, min+1]'e daraltılmaz: alt < üst ise yer değiştirilir, eşitse
+  // aralık genişletilir; her iki durumda S.note kullanıcıya gösterilecek uyarıyı taşır.
+  let note = '';
+  if (max < min && (mode !== 'log' || max > 0)) { [min, max] = [max, min]; note = 'Ölçek alt sınırı üst sınırdan büyük girildi — sınırlar yer değiştirildi'; }
+  if (!(max > min)) { max = min + (mode === 'log' ? min : 1); note = note || 'Ölçek alt ve üst sınırı eşit — aralık genişletildi'; }
   const levels = Array.isArray(o.levels) ? [...new Set(o.levels.map(Number).filter(Number.isFinite))].sort((a, b) => a - b) : null;
   const steps = levels?.length ? levels.length + 1 : Math.max(0, Math.round(+o.steps || 0));
   const palette = o.palette || 'viridis';
@@ -79,7 +83,7 @@ export function makeScale(o = {}) {
   const bandT = (b) => (steps > 1 ? (b + 0.5) / steps : 0.5);
   const quant = Math.max(2, Math.round(+o.quant || 64));
   const S = {
-    min, max, mode, steps, levels, palette, quant,
+    min, max, mode, steps, levels, palette, quant, note,
     t, band, bandT,
     /** gösterilecek renk [r,g,b] */
     color(v) { const b = band(v); return colorAt(palette, b >= 0 ? bandT(b) : t(v)); },
@@ -121,6 +125,23 @@ export function legendTicks(S, count = 6) {
     if (out.length < 2) { push(S.min); push(S.max); }
   }
   return out.sort((a, b) => a.t - b.t);
+}
+
+/**
+ * Lejant renk bantları [{t0, t1, c}] (t: ölçek konumu 0…1, c: [r,g,b]). Kademeli gösterimde bant sınırları ölçek
+ * üzerindeki gerçek konumlarına (S.t) yerleştirilir — açık düzey listesi düzgün aralıklı değilse bantlar eşit
+ * yükseklikte çizilmez, böylece işaretler (legendTicks) renk geçişleriyle çakışır. Sürekli gösterimde n eşit dilim.
+ */
+export function legendBands(S, n = 48) {
+  const out = [];
+  if (S.steps) {
+    const lv = S.levels?.length ? S.levels : null;
+    for (let b = 0; b < S.steps; b++) {
+      const t0 = lv ? (b === 0 ? 0 : S.t(lv[b - 1])) : b / S.steps, t1 = lv ? (b === S.steps - 1 ? 1 : S.t(lv[b])) : (b + 1) / S.steps;
+      if (t1 - t0 > 1e-12) out.push({ t0, t1, c: colorAt(S.palette, S.bandT(b)) });
+    }
+  } else for (let b = 0; b < n; b++) out.push({ t0: b / n, t1: (b + 1) / n, c: colorAt(S.palette, (b + 0.5) / n) });
+  return out;
 }
 
 /** Lejant/etiket sayı biçimi: ≥ 100 tam sayı, ≥ 10 bir ondalık atılır, küçüklerde 2 anlamlı basamak; ondalık ayırıcı virgül */
@@ -190,11 +211,7 @@ const textEnt = (s, x, y, hgt, layer, { halign = 0, valign = 2, rotation = 0 } =
 export function legendEntities(S, { at = [0, 0], width = 1, height = 5, textHeight = 0.25, title = 'lx', layer = 'E-AYD-RENK', ticks = null } = {}) {
   const [x, y] = at;
   const ents = [];
-  const n = S.steps || 48;
-  for (let b = 0; b < n; b++) {
-    const y0 = y + (height * b) / n, y1 = y + (height * (b + 1)) / n;
-    ents.push(solidRect(x, y0, x + width, y1, colorAt(S.palette, S.steps ? S.bandT(b) : (b + 0.5) / n), layer));
-  }
+  for (const bd of legendBands(S, 48)) ents.push(solidRect(x, y + height * bd.t0, x + width, y + height * bd.t1, bd.c, layer));
   ents.push({ type: 'LWPOLYLINE', layer, colorIndex: 256, flag: 1, constantWidth: 0, vertices: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]].map(([px, py]) => ({ x: px, y: py, bulge: 0 })) });
   for (const tk of ticks || legendTicks(S)) {
     const yy = y + tk.t * height;
@@ -208,11 +225,10 @@ export function legendEntities(S, { at = [0, 0], width = 1, height = 5, textHeig
 /** Lejant SVG'si (diyalog önizlemesi ve rapor için) */
 export function legendSvg(S, { width = 70, height = 220, title = 'lx', font = 11 } = {}) {
   const bw = 18, top = font + 8, bh = height - top - font;
-  const n = S.steps || 64;
   let rects = '';
-  for (let b = 0; b < n; b++) {
-    const y1 = top + bh - (bh * b) / n, y0 = top + bh - (bh * (b + 1)) / n;
-    rects += `<rect x="2" y="${y0.toFixed(2)}" width="${bw}" height="${(y1 - y0 + 0.4).toFixed(2)}" fill="${rgbHex(colorAt(S.palette, S.steps ? S.bandT(b) : (b + 0.5) / n))}"/>`;
+  for (const bd of legendBands(S, 64)) {
+    const y1 = top + bh - bh * bd.t0, y0 = top + bh - bh * bd.t1;
+    rects += `<rect x="2" y="${y0.toFixed(2)}" width="${bw}" height="${(y1 - y0 + 0.4).toFixed(2)}" fill="${rgbHex(bd.c)}"/>`;
   }
   let tk = '';
   for (const t of legendTicks(S)) {
