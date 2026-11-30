@@ -6,6 +6,7 @@ import { voltageDrop, K } from './calc.js';
 import { METHODS, MAGNETIC, GROUP_MODES, isBuried, CMIN } from './ampacity.js';
 import { levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
+import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
 
 const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1';
@@ -100,7 +101,9 @@ export async function electricalReport(list, meta = {}, src = null) {
   }
 
   // ---------- 3. Panolar ----------
-  const issues = [];
+  // uygunsuzluklar: metin (issues — eklenti bölümleriyle geriye uyumlu) + bulgu şeması (findings; src/rules/report.js)
+  const issues = [], findings = [];
+  const RC = { issues, findings };
   D.heading('3. Pano hesap cetvelleri');
   order.forEach(({ p }, pi) => {
     const r = res.get(p.name);
@@ -113,11 +116,12 @@ export async function electricalReport(list, meta = {}, src = null) {
       ['Ana şalter', `${p.mainKind === 'MCCB' ? `MCCB ${r.main} A, Ii = ${f(+p.mainIi || (+p.mainIix > 0 ? +p.mainIix : 10) * r.main, 0)} A` : `MCB ${p.mainCurve || 'C'}${r.main} A`}${mainRcdLabel(p) ? ` + KAK ${mainRcdLabel(p)}` : ''}${r.mainSel ? `; ${r.mainSelUp} ile ${levelText(r.mainSel)}` : ''}`],
       ['Ze / Ik3 / Icn', `${r.Ze != null ? `${f(r.Ze, 3)} Ω${r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? 'IEC 60909 faz-PE döngüsünden türetildi' : 'üst panodan türetildi'})` : ''}${r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : ''}` : 'girilmedi — otomatik kesme kontrolü yapılmadı'}; Ik3 ${r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' : '') : 'girilmedi'}; Icn ${f(p.Icn, 1)} kA${r.Ik3 > 0 ? (+p.Icn >= r.Ik3 ? ' — uygun' : ' — UYGUN DEĞİL') : ''}`],
     ], 8.5, 34);
-    if (r.Ik3 > 0 && !(+p.Icn >= r.Ik3)) issues.push(`${p.name}: kesme kapasitesi Ik3 ${f(r.Ik3, 2)} kA > Icn ${f(p.Icn, 1)} kA`);
-    if (r.feedAmp?.okIz === false) issues.push(`${p.name}: besleme kablosu Iz′ ${f(r.feedAmp.IzC, 1)} A < ana şalter ${r.main} A`);
+    if (r.Ik3 > 0 && !(+p.Icn >= r.Ik3)) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, `${p.name}: kesme kapasitesi Ik3 ${f(r.Ik3, 2)} kA > Icn ${f(p.Icn, 1)} kA`));
+    if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, `${p.name}: besleme kablosu Iz′ ${f(r.feedAmp.IzC, 1)} A < ana şalter ${r.main} A`));
     const rows = r.rows.map((c) => {
-      const { bad } = checks(p, c);
-      if (bad.length) issues.push(`${p.name} / ${c.virtual ? c.no.slice(1) + ' beslemesi' : 'devre ' + c.no} (${c.desc}): ${bad.join(', ')}`);
+      const fl = rowFindings(p, c);
+      const bad = fl.filter((x) => !x.warn).map((x) => x.message);
+      if (bad.length) reportFinding(RC, rowReportFinding(p, c, fl));
       return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? rcdLabel(c) : '—', c.cable, f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: 'tam', kısmi: 'kısmi', 'kısmi?': 'kısmi', yok: 'yok' }[c.sel.level] : '—', bad.length ? 'Uygun değil' : 'Uygun'],
         colors: { 14: c.sel?.level === 'tam' ? OK : c.sel?.level === 'yok' ? BAD : '0.6 0.45 0.05', 15: bad.length ? BAD : OK } };
     });
@@ -156,12 +160,14 @@ export async function electricalReport(list, meta = {}, src = null) {
     let opened = false;
     const open = () => { if (!opened) { opened = true; D.heading('3A. Ek hesaplar'); } };
     const DX = new Proxy(D, { get: (t, k) => (typeof t[k] === 'function' ? (...a) => { open(); return t[k](...a); } : t[k]) });
-    for (const fn of EXT.reportSections) { try { fn(DX, { list, res, meta, src, order, f, issues }); } catch (err) { open(); D.para(`Bölüm oluşturulamadı: ${err.message}`, 8.5, { color: BAD }); } }
+    for (const fn of EXT.reportSections) { try { fn(DX, { list, res, meta, src, order, f, issues, findings }); } catch (err) { open(); D.para(`Bölüm oluşturulamadı: ${err.message}`, 8.5, { color: BAD }); } }
   }
 
   D.heading('4. Sonuç');
-  if (!issues.length) D.para('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları' + (list.some((p) => r0Ze(res, p)) ? ', otomatik kesme koşulu' : '') + ' ve girilmiş ise kesme kapasitesi koşulları sağlanmaktadır.', 9.5, { color: OK });
-  else { D.para(`${issues.length} uygunsuzluk tespit edilmiştir:`, 9.5, { bold: true, color: BAD }); for (const t of issues) D.para('• ' + t, 9, { indent: 3, gap: 0.5 }); }
+  // Sonuç listesi bulgulardan: metin aynı, sonuna madde başvurusu (yalnız metin ekleyen bölümler textFinding ile sınıflanır)
+  const result = issueFindings(issues, findings);
+  if (!result.length) D.para('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları' + (list.some((p) => r0Ze(res, p)) ? ', otomatik kesme koşulu' : '') + ' ve girilmiş ise kesme kapasitesi koşulları sağlanmaktadır.', 9.5, { color: OK });
+  else { D.para(`${result.length} uygunsuzluk tespit edilmiştir:`, 9.5, { bold: true, color: BAD }); for (const x of result) D.para('• ' + findingLine(x), 9, { indent: 3, gap: 0.5 }); }
   const noZe = list.filter((p) => res.get(p.name)?.Ze == null).map((p) => p.name);
   if (noZe.length) D.para(`Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: ${noZe.join(', ')}.`, 8.5, { color: '0.45 0.35 0.1' });
   D.para('Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.', 8.5, { color: '0.3 0.3 0.35' });

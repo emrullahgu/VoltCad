@@ -7,12 +7,16 @@
 //                         [Liste(L)/Hepsini kapat(K)]
 //   SALTERKAPAT, BREAKERCLOSE   tüm açık şalterleri kapatır (simülasyonu sıfırlar)
 //   ETKILISTE, IMPACTLIST     şalter ağacı (durum, bağlı yük, etki, aç/kapat) · ETKIKAPAT, IMPACTCLEAR  vurguyu ve simülasyonu kaldırır
-//   NETDENETIM, NETCHECK      bağlantı grafiği bulguları (döngü, enerjisiz yük, sürücü çakışması, sahipsiz sembol…)
+//   NETDENETIM, NETCHECK      bağlantı grafiği bulguları (döngü, enerjisiz yük, sürücü çakışması, sahipsiz sembol…) —
+//                         kural motoru "net" paketinin bulgu görünümü (kod, öneri, yok say; MESAJLAR ile ortak; src/rules/views.js)
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import {
   buildNetGraph, impact, simulateOpen, breakerOf, breakerList, resolveTarget, nodeOfEntity, nodeLabel, impactCsv,
   loadTotals, energized, issueCounts, SRC,
 } from '../netgraph.js';
+import { netFindings } from '../rules/views.js';
+import { SEVERITY_TR } from '../rules.js';
+import { ignoreStore, ignore as ignoreFinding, unignore as unignoreFinding, R as RULES, runCheck as runRuleCheck } from './rules.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
@@ -335,29 +339,44 @@ async function listDialog() {
 }
 
 // ---------------- bulgular ----------------
-const SEV = { error: ['Hata', 'var(--danger)'], warning: ['Uyarı', '#e0a030'], info: ['Bilgi', 'var(--muted)'] };
+// Görünüm, kural motorunun "net" paketiyle aynı bulgulardır (src/rules/views.js netFindings): kod, öneri, kararlı kimlik,
+// yok sayma (MESAJLAR ile ortak liste) ve çizim başvuruları paletteki ile aynıdır.
+const SEV_COLOR = { error: 'var(--danger)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted)', unchecked: '#7c6fd0' };
 async function issuesDialog() {
   const H = getHost(), { h } = H;
   const G = graph(true);
   const cnt = issueCounts(G);
+  let ign = null;
+  try { ign = ignoreStore(H); } catch { ign = null; }
+  const list = netFindings(G, { ignored: ign });
   return sized(H, 'min(900px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
-    const rows = G.issues.map((i) => {
-      const refs = [...i.refs, ...i.keys.flatMap((k) => G.nodes.get(k)?.refs || [])];
+    const reopen = () => { end(); setTimeout(() => guard(issuesDialog), 0); };
+    const rows = list.map((x) => {
+      const refs = x.refs.ents;
       const n = liveIds(refs).length;
       const sheets = [...new Set(refs.map((r) => r.sheet))];
-      return h('tr', {},
-        h('td', { style: `color:${SEV[i.severity][1]};white-space:nowrap;width:1%` }, SEV[i.severity][0]),
-        h('td', { style: 'white-space:normal;font-family:inherit' }, i.text, sheets.length && !(sheets.length === 1 && sheets[0] === curSheet(H)) ? h('span', { class: 'muted' }, ` [${sheets.join(', ')}]`) : ''),
-        h('td', { style: 'white-space:nowrap;width:1%' }, h('button', { class: 'btn small', type: 'button', disabled: !n, onclick: () => { end(); selectRefs(refs, i.text.slice(0, 60)); } }, n ? `Seç (${n})` : 'çizimde yok')));
+      const off = x.state === 'ignored';
+      return h('tr', { title: `${x.code}${x.clause ? ' · ' + x.clause : ''}${x.fix ? '\nÖneri: ' + x.fix : ''}\n${x.id}`, style: off ? 'opacity:.55' : '' },
+        h('td', { style: `color:${SEV_COLOR[x.severity] || 'inherit'};white-space:nowrap;width:1%` }, SEVERITY_TR[x.severity] || x.severity),
+        h('td', { style: 'white-space:normal;font-family:inherit' }, x.message, sheets.length && !(sheets.length === 1 && sheets[0] === curSheet(H)) ? h('span', { class: 'muted' }, ` [${sheets.join(', ')}]`) : '',
+          h('div', { class: 'muted', style: 'font-size:11px' }, [x.code, x.fix ? `Öneri: ${x.fix}` : '', off ? 'yok sayıldı' : ''].filter(Boolean).join(' · '))),
+        h('td', { style: 'white-space:nowrap;width:1%' },
+          h('button', { class: 'btn small', type: 'button', disabled: !n, onclick: () => { end(); selectRefs(refs, x.message.slice(0, 60)); } }, n ? `Seç (${n})` : 'çizimde yok'), ' ',
+          h('button', { class: 'btn small', type: 'button', title: off ? 'Yok saymayı geri al' : 'Bulguyu yok say (MESAJLAR ile ortak liste; .vcad / DXF ile saklanır)',
+            onclick: () => {
+              try { if (off) unignoreFinding(x); else ignoreFinding(x); if (RULES.everRun) runRuleCheck({ quiet: true }); } catch (err) { H.toast(`Yok sayma: ${err.message}`, true); }
+              reopen();
+            } }, off ? 'Geri al' : 'Yok say')));
     });
     f.append(
       h('h2', {}, `Bağlantı denetimi — ${G.issues.length ? `${cnt.error} hata, ${cnt.warning} uyarı, ${cnt.info} bilgi` : 'sorun yok'}`),
-      G.issues.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
+      list.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
         : h('p', { class: 'muted' }, 'Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.'),
-      h('p', { class: 'note' }, `Grafik: ${[...G.nodes.values()].filter((n) => n.kind === 'panel').length} pano, ${[...G.nodes.values()].filter((n) => n.kind === 'circuit').length} devre, ${[...G.nodes.values()].filter((n) => n.kind === 'load').length} yük sembolü, ${G.nets.length} linye neti (bağlantı toleransı ${nf(G.tol, 6)} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi).`),
+      h('p', { class: 'note' }, `Grafik: ${[...G.nodes.values()].filter((n) => n.kind === 'panel').length} pano, ${[...G.nodes.values()].filter((n) => n.kind === 'circuit').length} devre, ${[...G.nodes.values()].filter((n) => n.kind === 'load').length} yük sembolü, ${G.nets.length} linye neti (bağlantı toleransı ${nf(G.tol, 6)} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).`),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, 'Şalter ağacı'),
+        h('button', { class: 'btn', type: 'button', title: 'Tüm kural bulgularını MESAJLAR paletinde göster', onclick: () => { end(); H.editor?.run?.('messages'); } }, 'Mesajlar'),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, 'Kapat')));
   });
