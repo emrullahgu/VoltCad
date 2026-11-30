@@ -1,0 +1,257 @@
+// DXF'te nesne kimliği (tutamaç / handle) kalıcılığı ve normalleştirilmiş içerik özeti — saf mantık, DOM yok.
+// (kayıt / arayüz: src/ext/dxfpass.js, yazıcı: src/dxf2004.js, düzenleme: src/document.js, src/editor.js)
+//
+// Tutamaç (DXF grup kodu 5, DWG "handle"): AutoCAD'in nesne başına verdiği 1–16 haneli onaltılık kimlik. Kurallar:
+//  - Dosyadan okunan nesnenin tutamacı (e.handle) korunur; düzenleme (MOVE, PROPERTIES…) tutamacı değiştirmez.
+//  - Kopya (COPY, ARRAY, dairesel dizi, BLOCK oluşturma) YENİ tutamaç + YENİ UID alır (freshIdentity).
+//  - Aynı geri alma adımında eklenen nesne, canlı bir nesnenin tutamacını taşıyorsa yeni tutamaç alır
+//    (ensureUniqueHandles); o adımda silinen nesnenin tutamacı "yer değiştirmede" devralınabilir (UID kuralıyla aynı).
+//  - DXF 2004 yazımında (planHandles): şablonun sabit tutamaçlarıyla (tablolar, sözlükler) ya da başka bir nesneyle
+//    çakışmayan özgün tutamaç aynen yazılır; çakışan / tutamaçsız nesne, $HANDSEED tohumundan yeni tutamaç alır.
+//    Tohum, belgedeki en büyük tutamacın üstünden başlatılır: yeni tutamaçlar korunan tutamaçlarla hiçbir zaman çakışmaz.
+// Bu modül document.js tarafından içe aktarılır: ağır modül içe aktarmayın.
+
+import { newUid } from './uid.js';
+
+const HEX_RE = /^[0-9A-Fa-f]{1,16}$/;
+// Yeni tutamaçların alt sınırı: DXF 2004 şablonunun sabit tutamaçları (tablolar, kök sözlükler; $HANDSEED 32h) bunun altında kalır
+export const HANDLE_FLOOR = 0x100;
+/** Tutamaçsız yeni nesneye commit sırasında tutamaç verilsin mi (kapatılırsa tutamaç ilk DXF kaydında verilir) */
+export const ASSIGN_NEW = { enabled: true };
+const MAX_SAFE = 2 ** 52; // Number ile güvenli aritmetik (daha büyük tutamaçlar korunmaz, yenisi verilir)
+
+/** Tutamacı normalleştir: büyük harf, baştaki sıfırlar atılır; geçersiz / "0" (boş tutamaç) → null */
+export function normHandle(h) {
+  if (h == null) return null;
+  if (typeof h === 'bigint') h = h.toString(16);
+  else if (typeof h === 'number') { if (!Number.isInteger(h) || h <= 0) return null; h = h.toString(16); }
+  const s = String(h).trim();
+  if (!HEX_RE.test(s)) return null;
+  const n = s.replace(/^0+/, '').toUpperCase();
+  return n || null;
+}
+
+/** Tutamacın sayısal değeri (geçersizse ya da 2⁵² üstündeyse NaN) */
+export function handleValue(h) {
+  const n = normHandle(h);
+  if (!n) return NaN;
+  const v = parseInt(n, 16);
+  return v > 0 && v < MAX_SAFE ? v : NaN;
+}
+
+/** Belgedeki tüm tutamaçlar: model + paftalar, blok tanımları (öznitelikler dahil), geçiş verisi nesneleri */
+export function* docHandles(doc) {
+  const ent = function* (e) {
+    if (!e || typeof e !== 'object') return;
+    if (e.handle != null) yield e.handle;
+    for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a?.handle != null) yield a.handle;
+    const p = e._pass;
+    if (p && typeof p === 'object') {
+      if (p.objs) for (const h of Object.keys(p.objs)) yield h;
+      for (const s of Array.isArray(p.sub) ? p.sub : []) for (const t of s || []) if (t?.[0] === 5) yield t[1];
+    }
+  };
+  for (const it of doc?.items?.values?.() || []) yield* ent(it?.e);
+  for (const L of doc?.layouts || []) {
+    if (L?._doc) { for (const it of L._doc.items.values()) yield* ent(it?.e); }
+    else for (const e of L?.entities || []) yield* ent(e);
+  }
+  for (const b of doc?.blocks?.values?.() || []) {
+    if (b?.handle != null) yield b.handle;
+    for (const e of b?.entities || []) yield* ent(e);
+  }
+}
+
+/**
+ * En büyük tutamaç değeri (belgedeki nesneler). Başlıktaki $HANDSEED kullanılmaz: libredwg-web 0.9.x onu
+ * güvenilir okumuyor (ör. CEC yerine 9945304) ve ayrıştırıcı işçisi başlıkta zaten aktarmıyor.
+ */
+export function maxHandle(doc) {
+  let max = 0;
+  for (const h of docHandles(doc)) { const v = handleValue(h); if (v > max) max = v; }
+  return max;
+}
+
+// Oturumdaki tutamaç tohumu: model ve pafta belgeleri aynı blok tablosunu (doc.blocks) paylaştığından onunla anahtarlanır
+const seeds = new WeakMap();
+const seedKey = (doc) => (doc?.blocks && typeof doc.blocks === 'object' ? doc.blocks : doc);
+
+/** Yükleme sonrası (yeni çizim / .vcad / DXF) tohum yeniden hesaplanır */
+export function resetHandleSeed(doc) { const k = seedKey(doc); if (k) seeds.delete(k); }
+
+/** Çizimde kullanılmayan yeni tutamaç (en büyük tutamacın üstünden artarak; en az HANDLE_FLOOR) */
+export function nextHandle(doc) {
+  const k = seedKey(doc);
+  let s = k ? seeds.get(k) : undefined;
+  if (!(s > 0)) s = Math.max(maxHandle(doc) + 1, HANDLE_FLOOR);
+  if (s >= MAX_SAFE) s = HANDLE_FLOOR; // pratikte görülmez; ensureUniqueHandles yine çakışmayı önler
+  if (k) seeds.set(k, s + 1);
+  return s.toString(16).toUpperCase();
+}
+
+/** Dışarıdan gelen (yapıştırma, ekleme) tutamaç tohumun üstündeyse tohum ilerletilir: sonraki yeni tutamaç onunla çakışmaz */
+export function noteHandle(doc, h) {
+  const v = handleValue(h), k = seedKey(doc);
+  if (!(v > 0) || !k) return;
+  const s = seeds.get(k);
+  if (s > 0 && v >= s) seeds.set(k, v + 1);
+}
+
+/**
+ * Kopya nesneye yeni kimlik: yeni tutamaç; UID silinir (commit/stampChanges yeni UID verir) ya da opts.uid ile hemen
+ * yenisi atanır (commit'ten geçmeyen blok tanımı içerikleri). Geçiş verisinin yükleme özeti silinir: kopya 'değişmiş' sayılır
+ * (uzantı sözlüğü yalnız özgünle yazılır, yabancı XDATA kopyada da korunur — AutoCAD COPY'deki gibi).
+ */
+export function freshIdentity(doc, e, opts = {}) {
+  if (!e || typeof e !== 'object') return e;
+  const id = (o) => { o.handle = nextHandle(doc); if (opts.uid) o.uid = newUid(); else delete o.uid; };
+  id(e);
+  if (e._pass && typeof e._pass === 'object') { e._pass = { ...e._pass }; delete e._pass.sig; }
+  for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') id(a);
+  return e;
+}
+
+/**
+ * commit() başında (stampChanges'ten sonra): eklenen nesnelerin tutamaçları çakışmasın ve tutamaçsız eklemeler tutamaç alsın.
+ * Canlı bir nesnenin (bu adımda silinmeyen) ya da aynı adımda eklenen başka nesnenin tutamacını taşıyan eklemeye yeni tutamaç verilir;
+ * bu adımda silinen nesnenin tutamacı ilk eklemede devralınabilir (yer değiştirme). Değişikliklerde (canlı nesne) tutamaç
+ * olduğu gibi kalır. Tutamaçsız ekleme yerinde damgalanır; tutamacı değişecek ekleme kopyalanıp c.after'a konur (geri al kaydı korunur).
+ * @returns {number} tutamacı verilen / değiştirilen ekleme sayısı
+ */
+export function ensureUniqueHandles(doc, changes) {
+  if (!Array.isArray(changes) || !changes.length || !doc?.items) return 0;
+  let freed = null, live = null, fixed = 0;
+  const seen = new Set();
+  const liveSet = () => {
+    if (live) return live;
+    live = new Set();
+    const gone = new Set(changes.filter((x) => x && x.after == null).map((x) => x.id));
+    for (const [id, it] of doc.items) { if (gone.has(id)) continue; const lh = normHandle(it?.e?.handle); if (lh) live.add(lh); }
+    return live;
+  };
+  // tohum belgedeki en büyük tutamacın üstünde (noteHandle ile ilerletilir): yeni tutamaç canlı nesneyle çakışmaz — her commit'te O(n) tarama yok
+  const fresh = () => { let n; do n = nextHandle(doc); while (seen.has(n) || (live && live.has(n))); return n; };
+  for (const c of changes) {
+    if (!c || c.after != null) continue;
+    const h = normHandle(doc.items.get(c.id)?.e?.handle ?? c.before?.handle);
+    if (h) (freed ||= new Set()).add(h);
+  }
+  for (const c of changes) {
+    const a = c?.after;
+    if (!a || typeof a !== 'object') continue;
+    const h = normHandle(a.handle);
+    if (doc.items.has(c.id)) { if (h) seen.add(h); continue; } // değişiklik: tutamaç aynen kalır
+    if (!h) {
+      // tutamaçsız yeni nesne (çizim, kırp/ötele parçası…): AutoCAD gibi oluşturulurken kalıcı tutamaç alır
+      if (!ASSIGN_NEW.enabled) continue;
+      // tutamaçsız nesne yerinde damgalanır (stampChanges'in UID kuralıyla aynı): çağıranın elindeki nesne canlı kalır
+      const n = fresh();
+      a.handle = n;
+      seen.add(n); fixed++;
+      continue;
+    }
+    if (!seen.has(h) && freed?.has(h)) { seen.add(h); freed.delete(h); continue; } // yer değiştirme: devralınır
+    const sd = seeds.get(seedKey(doc));
+    const above = sd > 0 && handleValue(h) >= sd; // tohumun üstü: hiçbir canlı nesnede yok (tarama gerekmez)
+    if (seen.has(h) || (!above && liveSet().has(h))) {
+      const n = fresh();
+      c.after = { ...a, handle: n };
+      seen.add(n); fixed++;
+    } else { seen.add(h); noteHandle(doc, h); }
+  }
+  return fixed;
+}
+
+/**
+ * DXF 2004 yazımı için tutamaç planı (dxf2004.js: tohum hesaplandıktan hemen sonra, ilk H() çağrısından önce).
+ * P: şablon grup çiftleri ([kod, değer]); seed: şablonun $HANDSEED değeri.
+ * Dönen: {seed, handleFor(e, H), keep(h), written(h), used, stats}
+ *  - handleFor: e.handle korunabiliyorsa onu, değilse H() döner; özgün → yazılan eşlemesi kaydedilir.
+ *  - keep: geçiş verisi nesneleri için (ör. uzantı sözlüğü); boşta ise aynı tutamaç, değilse null.
+ */
+export function planHandles(doc, P, seed) {
+  const tpl = new Set();
+  for (const p of P || []) if ((p[0] === 5 || p[0] === 105) && p[1] != null) { const h = normHandle(p[1]); if (h) tpl.add(h); }
+  let max = 0;
+  try { max = maxHandle(doc); } catch { max = 0; }
+  const s = Math.max(Number(seed) || 1, max + 1);
+  const used = new Set(), map = new Map();
+  const stats = { kept: 0, fresh: 0 };
+  const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;
+  return {
+    seed: s,
+    used,
+    stats,
+    handleFor(e, H) {
+      const h = normHandle(e?.handle);
+      if (free(h)) { used.add(h); if (!map.has(h)) map.set(h, h); stats.kept++; return h; }
+      const n = H();
+      used.add(n);
+      if (h && !map.has(h)) map.set(h, n);
+      stats.fresh++;
+      return n;
+    },
+    keep(h) {
+      const n = normHandle(h);
+      if (!free(n)) return null;
+      used.add(n);
+      return n;
+    },
+    /** Özgün tutamaç → bu yazımda kullanılan tutamaç (yazılmadıysa null) */
+    written(h) { const n = normHandle(h); return n ? map.get(n) ?? null : null; },
+    /** Özgün → yazılan eşlemesine kayıt (geçiş verisi alt varlıkları) */
+    note(src, n) { const h = normHandle(src); if (h && !map.has(h)) map.set(h, n); },
+    /** Şablonun sabit tutamaçlarından mı (tablolar, kök sözlükler…) */
+    isTemplate(h) { const n = normHandle(h); return !!n && tpl.has(n); },
+  };
+}
+
+// ---------------------------------------------------------------- normalleştirilmiş içerik özeti
+
+// Kimlik/dosya düzenine ait, içerik sayılmayan alanlar (her düzeyde)
+const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
+  'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'acisSat']);
+// yalnız üst düzeyde atlanan alanlar (libredwg-web'in WASM işaretçisi 'data', VoltCAD öğe kimliği 'id')
+const VOLATILE_TOP = new Set(['data', 'id']);
+
+function canonNum(v) {
+  if (!Number.isFinite(v)) return String(v);
+  if (Math.abs(v) < 1e-12) return '0';
+  return String(Number(v.toPrecision(12))); // 12 anlamlı hane: yazım/okuma yuvarlamasından bağımsız
+}
+
+function canon(v, top, depth) {
+  if (depth > 64) return '"…"';
+  if (v === null || v === undefined) return 'n';
+  switch (typeof v) {
+    case 'number': return canonNum(v);
+    case 'string': return JSON.stringify(v);
+    case 'boolean': return v ? 't' : 'f';
+    case 'bigint': return 'b' + v.toString();
+    case 'object': break;
+    default: return 'n';
+  }
+  if (ArrayBuffer.isView(v)) v = Array.from(v);
+  if (Array.isArray(v)) return '[' + v.map((x) => canon(x, false, depth + 1)).join(',') + ']';
+  if (v instanceof Map) v = Object.fromEntries(v);
+  const keys = Object.keys(v).filter((k) => v[k] !== undefined && typeof v[k] !== 'function' && !VOLATILE.has(k) && !(top && VOLATILE_TOP.has(k))).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canon(v[k], false, depth + 1)).join(',') + '}';
+}
+
+/** Nesnenin normalleştirilmiş içerik dizgisi: kimlik alanları atılır, anahtarlar sıralanır, sayılar 12 anlamlı haneye yuvarlanır */
+export function canonicalContent(e) { return canon(e, true, 0); }
+
+/** FNV-1a (32 bit) — iki farklı başlangıçla 64 bitlik özet */
+function fnv(s, h) {
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+
+/** Normalleştirilmiş içerik özeti (16 onaltılık hane). Aynı içerik → aynı özet; tutamaç/UID/XDATA/sahiplik farkı yok sayılır */
+export function contentHash(e) {
+  const s = canonicalContent(e);
+  return fnv(s, 0x811c9dc5).toString(16).padStart(8, '0') + fnv(s, 0x6b43a9b5 ^ s.length).toString(16).padStart(8, '0');
+}
+
+/** İki nesnenin içeriği (kimlikten bağımsız) aynı mı */
+export const sameContent = (a, b) => canonicalContent(a) === canonicalContent(b);

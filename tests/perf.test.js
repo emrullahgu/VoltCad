@@ -223,7 +223,8 @@ test('kopyala (transformIds copy): yeni kimlikler, taşınmış taze kopyalar, g
   assert.ok(ids.every((id) => id !== a && id !== b && doc.items.has(id)));
   const c = doc.items.get(ids[0]).e, c2 = doc.items.get(ids[1]).e;
   assert.deepStrictEqual([c.startPoint.x, c.endPoint.x], [100, 110]);
-  assert.strictEqual(c2.handle, undefined, 'kopyanın tanıtıcısı silinir');
+  // Dalga 2 (dxfpass): kopya tutamacı silinmez, YENİ tutamaç alır (özgünle çakışmaz; dxfident.freshIdentity)
+  assert.ok(c2.handle && c2.handle !== 'AB' && c.handle && c.handle !== c2.handle, 'kopya yeni tutamaç alır');
   c.startPoint.x = -1; // kopya özgünle paylaşılmaz
   assert.strictEqual(doc.items.get(a).e.startPoint.x, 0);
   assert.deepStrictEqual(doc.order, [a, b, ...ids]);
