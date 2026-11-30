@@ -25,17 +25,20 @@ Son kullanılan ayarlar tarayıcıda saklanır. Anahtarlar `voltcad.overkill` ve
 
 ### -OVERKILL seçenekleri (AutoCAD harfleri)
 
-Ana istem: `Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/örtüşen(L)/uç uca(E)/Bloklar(B) <Bitti>`
+**Nesne seçimi.** AutoCAD'deki gibi, komuttan önce seçim yoksa önce `Nesneleri seçin` sorulur. Böylece `-OVERKILL` / `ALL` / Enter / Enter biçimindeki AutoCAD betikleri adım kaymadan çalışır. Kabul edilen sözcükler: `ALL` (`TÜMÜ`) tüm çizim, `P` (önceki; VoltCAD'de geçerli seçim), `L` (son eklenen nesne). Enter seçimi bitirir; hiçbir şey seçilmediyse tüm çizim taranır. Seçim varsa (pickfirst) bu istem atlanır. Etkileşimli kullanım kolaylığı olarak seçim isteminde doğrudan bir seçenek harfi (ör. `I`) yazılırsa seçim bitmiş sayılır ve seçenek işlenir.
+
+Ana istem (AutoCAD `[Done/Ignore/tOlerance/optimize Plines/combine parTial overlap/combine Endtoend/Associativity]` ile aynı harfler): `Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B) <Bitti>`
 
 | Harf | Seçenek | Değer |
 |---|---|---|
 | `D`, Enter | Bitti | Seçeneklerle çalıştırır. |
-| `I` (`Y`) | Ignore: yok sayılacak özellikler | Virgülle ayrılır. Kabul edilen adlar: `renk`/`C`, `katman`/`LA`, `LT`, `LTS`, `LW`, `TH`, `TR`, `PS`, `MAT`. `*` tümünü, `-` hiçbirini seçer. |
+| `I` (`Y`) | Ignore: yok sayılacak özellikler | Virgülle ayrılır. AutoCAD anahtar sözcükleri `[None/All/Color/LAyer/Ltype/LTScale/LWeight/Thickness/TRansparency/PLotstyle/Material]`: `N`, `A`, `C`, `LA`, `L`, `LTS`, `LW`, `T`, `TR`, `PL`, `M`. Türkçe adlar (`renk`, `katman`, …) ve eski kısaltmalar (`LT`, `TH`, `PS`, `MAT`) da geçerlidir. `*` tümünü, `-` hiçbirini seçer. |
 | `O` | Tolerance | ≥ 0, çizim birimi. AutoCAD varsayılanı `0.000001`'dir. |
-| `P` | Plines: polyline parçalarını iyileştir | `E`/`H`. "Evet" seçilirse iki soru daha gelir: parça genişliklerini yok say (`ignoreWidths`) ve polyline'ları bölme (`noBreak`). |
-| `L` | Overlap: kısmen örtüşenleri birleştir | `E`/`H` |
-| `E` | End to end: uç uca olanları birleştir | `E`/`H` |
-| `B` | Blocks: blok tanımlarının içini de temizle | `E`/`H`. Varsayılanı **Hayır**'dır, yani bloklar bozulmaz. |
+| `P` | optimize Plines: polyline parçalarını iyileştir | `E`/`H`. "Evet" seçilirse iki soru daha gelir: parça genişliklerini yok say (`ignoreWidths`) ve polyline'ları bölme (`noBreak`). |
+| `T` | combine parTial overlap: kısmen örtüşenleri birleştir | `E`/`H`. Eski VoltCAD harfi `L` de kabul edilir. |
+| `E` | combine Endtoend: uç uca olanları birleştir | `E`/`H` |
+| `A` | Associativity: ilişkisel nesneleri koru | `E`/`H`. VoltCAD'de ilişkisel dizi olmadığından etkisizdir; betik uyumu için kabul edilir. |
+| `B` | Blocks (VoltCAD eki): blok tanımlarının içini de temizle | `E`/`H`. Varsayılanı **Hayır**'dır, yani bloklar bozulmaz. |
 
 Alt istemlerde Enter `<varsayılan>` değeri korur.
 
@@ -76,7 +79,8 @@ Aşağıdaki nesneler tolerans içinde sıfır boyutlu sayılır ve silinir:
 5. Eğri uydurulmuş polyline'lara (köşe bayrağı 16) ve 3B polyline'lara dokunulmaz.
 
 ### 4. Eş doğrultulu doğrular
-- Aday çiftler x'e göre sıralı tarama (sweep-and-prune) ile bulunur. Karmaşıklık `O(n log n + k)`'dır. 20 000 doğru yaklaşık 0,15 s'de taranır.
+- **Aday çiftler (`linePairs`):** Eksene hizalı kutularla tarama, uzun ve birbirine paralel örtüşen geometride (patlatılmış tarama, uzun ızgara çizgileri) O(n²) aday üretir. Bu yüzden doğrular önce doğrultu açısına göre kovalara ayrılır (en çok 1024 kova, toplam ekleme ~8n'i aşarsa kova sayısı yarıya iner). Her doğru, açısının tolerans belirsizliği `asin(2·tol/boy)` kadar komşu kovalara da girer; böylece kısa doğrular da doğru kovada eşleşir. Kova içinde koordinatlar kovanın ortalama doğrultusuna (çift açı ortalaması) döndürülür; dik eksende tolerans içinde zincirlenen şeritlere ayrılır ve her şerit içinde doğrultu boyunca sıralı tarama yapılır. Ayrık paralel taşıyıcılar ayrı şeritlere düşer. Karmaşıklık ~`O(n log n + k)`'dır: 20 000 uzun paralel çapraz doğru ~0,1 s, 50 000 doğru ~0,3 s (önceki eksen kutusu taramasında sırasıyla ~1,6 s ve ~4 s).
+- Çift polyline adayları kutunun sol-alt köşe noktasında taranır (iç içe büyük kutular aday listesini şişirmez).
 - İki doğru şu koşullarla eş doğrultulu sayılır: uzun olan `R` taşıyıcıdır, kısa olanın iki ucu da `R`'nin doğrusuna ≤ tol uzaklıktadır ve iki doğru aynı z düzlemindedir.
 - Taşıyıcı üzerindeki izdüşüm aralıkları `[s, e]` karşılaştırılır:
   - **İçerilen** (`contained`): Kısa doğrunun aralığı uzun doğrununkinin içindeyse kısa doğru silinir. Aralıklar eşitse çizim sırasında sonra gelen silinir.
@@ -128,7 +132,15 @@ Adımlar sırayla çalışır ve her biri açılıp kapatılabilir:
 - geçersiz yarıçapı ya da açısı olan nesne
 - geçerli köşesi 2'den az olan polyline
 - tanımsız bloğa başvuran INSERT (blok adı büyük-küçük harf duyarsız aranır)
-- özniteliksiz ve boş blok eklemesi
+- özniteliksiz ve boş blok eklemesi (XREF hariç; aşağıya bakın)
+
+**XREF koruması.** AutoCAD AUDIT ve PURGE dış referans eklemelerini ve tanımlarını silmez; VoltCAD de silmez. Bir blok şu durumlarda XREF sayılır (`isXrefBlock`):
+- oturumda XATTACH ile eklenmiş (`_xref`),
+- BLOCK_RECORD bayrağı (DXF grup kodu 70) 4 (xref) ya da 8 (overlay) içerir — `parser.worker.js` bu bayrağı libredwg'den taşır,
+- adı `|` içerir (xref'e bağımlı tanım),
+- **olası XREF:** dosyadan okunmuş (handle var), bayrağı bilinmeyen (eski sürümde açılıp kaydedilmiş `.vcad` ya da bayraksız ayrıştırıcı) ve içi boş blok. Çözümlenmemiş bir XREF tam böyle görünür; bu yüzden bu bloklar da korunur. Bedeli: bayrağı bilinmeyen gerçekten boş ve kullanılmayan bloklar PURGE ile silinmez (dosya yeniden açıldığında bayrak okunur ve sıradan boş bloklar yine temizlenir).
+
+XREF bloklarının içi AUDIT/OVERKILL ile değiştirilmez; PURGE taramasında kullanılmış sayılır.
 
 **Onarılan değerler:**
 
@@ -152,7 +164,8 @@ Blok tanımlarındaki nesneler de onarılır. Görünürlük durumlu bloklarda n
 **Uç yapıştırma:**
 - Açık LINE, ARC ve polyline uçları ızgara karması ve birleşim kümesiyle tolerans içinde kümelenir.
 - **Tolerans:** `gapTolMm`, varsayılanı 0,01 mm'dir. `INSUNITS`'e göre çizim birimine çevrilir: mm=1, cm=10, m=1000, inç=25,4, …
-- **Hedef nokta:** Yay ya da yaylı polyline ucu sabit sayılır, çünkü yayın ucu taşınırsa yarıçap bozulur. Sabit uç yoksa en uzun nesnenin ucu hedef olur.
+- **Hedef nokta:** Yay ya da yaylı polyline ucu sabit (tercihli hedef) sayılır. Sabit uç yoksa en uzun nesnenin ucu hedef olur.
+- **Yay ucunun taşınması (`moveArcEnd`):** Kümede birden çok yay ucu varsa biri taşınmak zorundadır. Yalnız açıyı değiştirmek ucu yayın kendi dairesinde bırakır ve açıklık kapanmaz. Bu yüzden yay, öteki ucu ve orta noktası sabit kalarak bu iki nokta ile hedef noktadan geçen daireye (çevrel çember) yeniden kurulur; merkez ve yarıçap tolerans mertebesinde değişir, saat yönü tersi yön korunur. Üç nokta doğrusal olursa ya da yön ters dönecekse yay değiştirilmez ve o küme "boşluk kapatıldı" sayılmaz. Yaylı polyline ucu ise köşe taşınarak kapanır (bulge korunur, yay yeni kirişe uyar).
 - **Atlanan durumlar:**
   - Küme yayılımı toleransı aşan zincirleme kümelere dokunulmaz, çünkü belirsizdirler.
   - Boyu 2·tol'den kısa nesneler taşınmaz.
@@ -161,6 +174,7 @@ Blok tanımlarındaki nesneler de onarılır. Görünürlük durumlu bloklarda n
 **Birleştirme:**
 - Yalnız **iki ucun buluştuğu** düğümlerde birleştirme yapılır. T ya da dal bağlantısında (3 ve daha fazla uç) birleştirme yapılmaz.
 - İki parçanın özellik anahtarı, sabit genişliği ve yüksekliği aynı olmalıdır.
+- **Nesne verisi korunur:** XDATA'sı farklı olan parçalar (biri boş biri dolu dahil) birleştirilmez; ör. aynı katmanda bir noktada buluşan iki kablo hattının devre bilgisi (C1, C2) ayrı kalır. Genişletme sözlüğü ya da reaktör taşıyan parçalar hiç birleştirilmez (nesneye özgü tutamaç başvuruları). XDATA'sı birebir aynı olan parçalar birleşir; korunan (çizim sırasında ilk) polyline UID'sini ve XDATA'sını taşır, silinen parçanın UID'si sona erer (AutoCAD JOIN gibi).
 - Ters yönlü parçalar bulge'ın işareti ve genişlikler ters çevrilerek eklenir. Halka oluşursa polyline kapatılır.
 - Zincirde polyline bulunmalıdır. `joinLines` açıksa LINE ve ARC da zincire katılır.
 - Birleşim noktalarında eş doğrultulu köşeler OVERKILL polyline iyileştirmesiyle sadeleşir.
@@ -181,7 +195,7 @@ Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kul
 - `STANDARD` yazı stili
 - `CONTINUOUS`, `BYLAYER`, `BYBLOCK` ve yerleşik çizgi tipleri
 - şekil (shape) stilleri
-- XREF'e bağlı (`|` içeren) adlar
+- XREF'e bağlı (`|` içeren) adlar ve XREF blokları (yukarıdaki `isXrefBlock` ölçütü)
 - `*Model_Space` ve `*Paper_Space`
 
 ### Rapor

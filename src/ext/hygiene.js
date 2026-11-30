@@ -2,7 +2,7 @@
 // tek geri alma adımı). Saf mantık: src/overkill.js, src/hygiene.js (tests/overkill.test.js, tests/hygiene.test.js).
 // Çekirdek kancası: editor.js 'overkill' durumu (OVERKILL / OK / TEMIZLE) 'overkilldlg' eylemine gider.
 import { registerCommand, registerAction, registerTool, registerMenuItem, getHost, extData } from '../ext-api.js';
-import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList } from '../overkill.js';
+import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
 
@@ -40,10 +40,10 @@ const restoreHook = (ed, doc) => () => setTimeout(() => afterCommit(ed, doc), 0)
 /** Seçim varsa ve etkin belgeye aitse kimlikleri; yoksa null (tüm çizim) */
 function scopeIds(ed, doc) { return ed.doc === doc && ed.sel?.size ? [...ed.sel].filter((id) => doc.items.has(id)) : null; }
 
-/** OVERKILL'i uygular (yalnız OVERKILL adımı, tek geri alma adımı) */
-function runOverkill(ed, o) {
+/** OVERKILL'i uygular (yalnız OVERKILL adımı, tek geri alma adımı). scope: kimlikler, null (tüm çizim); verilmezse seçim */
+function runOverkill(ed, o, scope) {
   const doc = ed.doc;
-  const ids = scopeIds(ed, doc);
+  const ids = scope === undefined ? scopeIds(ed, doc) : scope;
   const inPaper = doc !== getHost().modelDoc;
   const res = runHygiene(doc, {
     audit: false, degenerate: false, emptyText: false, gaps: false, joinPlines: false, purge: false, standards: false,
@@ -93,14 +93,19 @@ async function overkillDialog(ed) {
 export function overkillTool(ed) {
   const app = ed.app;
   const o = overkillPrefs();
-  let mode = 'main';
+  const doc = ed.doc;
+  // AutoCAD: önceden seçim yoksa önce "Select objects" sorulur (betikte ALL vb. gelir); seçim varsa doğrudan seçenekler
+  let scope = scopeIds(ed, doc);
+  let mode = scope ? 'main' : 'select';
   const yn = (v) => (v ? 'Evet' : 'Hayır');
   const t = {
     prompt: '',
     refresh() {
       const sub = {
-        main: `-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/örtüşen(L)/uç uca(E)/Bloklar(B)] <Bitti>: (tol ${o.tol}${o.ignore.length ? ', yok say: ' + o.ignore.join(',') : ''})`,
-        ignore: `Yok sayılacak özellikler (virgülle: renk,katman,LT,LTS,LW,TH,TR,PS,MAT · * tümü · - hiçbiri) <${o.ignore.join(',') || 'hiçbiri'}>:`,
+        select: `-OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: ${scope ? fmtN(scope.length) + ' nesne' : 'seçim yoksa tüm çizim'}):`,
+        main: `-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B)] <Bitti>: (tol ${o.tol}${o.ignore.length ? ', yok say: ' + o.ignore.join(',') : ''})`,
+        ignore: `Yok sayılacak özellikler [Hiçbiri(N)/Tümü(A)/Renk(C)/kAtman(LA)/çizgi tipi(L)/LTS/LW/kalınlık(T)/saydamlık(TR)/çizim stili(PL)/malzeme(M)] (virgülle; * tümü, - hiçbiri) <${o.ignore.join(',') || 'hiçbiri'}>:`,
+        assoc: 'İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de ilişkisel dizi yok; seçenek etkisiz)',
         tol: `Tolerans <${o.tol}>:`,
         plines: `Polyline parçalarını iyileştir [Evet(E)/Hayır(H)] <${yn(o.plines)}>:`,
         widths: `Polyline parça genişliklerini yok say [Evet(E)/Hayır(H)] <${yn(o.ignoreWidths)}>:`,
@@ -114,6 +119,17 @@ export function overkillTool(ed) {
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const back = () => { mode = 'main'; t.refresh(); return true; };
+      if (mode === 'select') {
+        const w = parseSelectWord(s);
+        if (w === 'end') return back();
+        if (w === 'all') { scope = null; app.message(`Tümü: ${fmtN(doc.items.size)} nesne bulundu`); t.refresh(); return true; }
+        if (w === 'previous') { scope = scopeIds(ed, doc); t.refresh(); return true; }
+        if (w === 'last') { const id = doc.order[doc.order.length - 1]; if (id != null) scope = [...new Set([...(scope || []), id])]; t.refresh(); return true; }
+        // seçim sözcüğü değil ama geçerli bir seçenekse: seçimi bitir, seçeneği işle (etkileşimli kullanım kolaylığı)
+        const c = parseOverkillOption(s);
+        if (!c || c === 'done') { app.message('Geçersiz seçim — ALL, P, L ya da Enter', true); return true; }
+        mode = 'main';
+      }
       if (mode === 'main') {
         const c = parseOverkillOption(s);
         if (!c) { app.message('Geçersiz seçenek', true); return true; }
@@ -127,6 +143,7 @@ export function overkillTool(ed) {
       if (v == null) { app.message('Evet (E) ya da Hayır (H)', true); return true; }
       if (mode === 'plines') { o.plines = v; mode = v ? 'widths' : 'main'; t.refresh(); return true; }
       if (mode === 'widths') { o.ignoreWidths = v; mode = 'noBreak'; t.refresh(); return true; }
+      if (mode === 'assoc') { if (!v) app.message('İlişkisellik: VoltCAD\'de ilişkisel dizi yok — seçenek etkisiz'); return back(); }
       if (mode === 'noBreak') o.noBreak = v; else if (mode === 'overlap') o.overlap = v; else if (mode === 'endToEnd') o.endToEnd = v; else if (mode === 'blocks') o.blocks = v;
       return back();
     },
@@ -134,9 +151,10 @@ export function overkillTool(ed) {
       if (mode === 'plines') { mode = o.plines ? 'widths' : 'main'; t.refresh(); return; }
       if (mode === 'widths') { mode = 'noBreak'; t.refresh(); return; }
       if (mode !== 'main') { mode = 'main'; t.refresh(); return; }
+      if (mode === 'select') { mode = 'main'; t.refresh(); return; } // Enter: seçimi bitir
       ed.finishTool();
       savePref(OK_KEY, o);
-      runOverkill(ed, o);
+      runOverkill(ed, o, scope);
     },
   };
   t.refresh();

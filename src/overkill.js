@@ -180,6 +180,71 @@ function sweepPairs(boxes, tol, fn) {
   }
 }
 
+/**
+ * Eş doğrultulu olabilecek doğru parçası çiftleri (L: [{a:[x,y], b:[x,y]}]), fn(i, j) her çift için bir kez, (i<j) sırasıyla.
+ * Uzun, birbirine paralel geometri (patlatılmış tarama, uzun ızgara çizgileri) eksene hizalı kutularda O(n²) aday üretir;
+ * bu yüzden önce doğrultu açısına göre kovalanır (her parça, açısının tolerans belirsizliği asin(2·tol/boy) kadar komşu
+ * kovaya da girer), kova içinde koordinatlar kovanın ortalama doğrultusuna döndürülür ve tarama DİK eksende yapılır:
+ * paralel ama ayrık taşıyıcılar dik eksende ayrıştığından aday sayısı ~O(n log n + gerçek çift) olur.
+ */
+function linePairs(L, tol, fn) {
+  const n = L.length;
+  if (n < 2) return;
+  const th = new Float64Array(n), u = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const dx = L[i].b[0] - L[i].a[0], dy = L[i].b[1] - L[i].a[1], len = Math.hypot(dx, dy);
+    let t = Math.atan2(dy, dx); if (t < 0) t += Math.PI; if (t >= Math.PI) t -= Math.PI;
+    th[i] = t;
+    u[i] = len > 2 * tol ? Math.asin(Math.min(1, (2 * tol) / len)) + 1e-9 : Math.PI / 2;
+  }
+  // kova sayısı: toplam ekleme ~8n'i aşmasın (çok kısa parçalar çok kovaya girer)
+  let B = 1024, span;
+  const spanOf = (i, d) => Math.min(B, Math.floor((th[i] + u[i]) / d) - Math.floor((th[i] - u[i]) / d) + 1);
+  for (;;) { const d = Math.PI / B; span = 0; for (let i = 0; i < n; i++) span += spanOf(i, d); if (span <= 8 * n || B <= 8) break; B >>= 1; }
+  const d = Math.PI / B;
+  const buckets = new Map();
+  for (let i = 0; i < n; i++) {
+    const k0 = Math.floor((th[i] - u[i]) / d), k1 = k0 + spanOf(i, d) - 1;
+    for (let k = k0; k <= k1; k++) { const kk = ((k % B) + B) % B; let a = buckets.get(kk); if (!a) buckets.set(kk, (a = [])); a.push(i); }
+  }
+  const seen = new Set();
+  const pairs = [];
+  const ttol = 2 * tol + 1e-12;
+  for (const mem of buckets.values()) {
+    if (mem.length < 2) continue;
+    let s2 = 0, c2 = 0;
+    for (const i of mem) { s2 += Math.sin(2 * th[i]); c2 += Math.cos(2 * th[i]); }
+    const phi = Math.atan2(s2, c2) / 2, cs = Math.cos(phi), sn = Math.sin(phi);
+    // döndürülmüş çerçeve: x' = doğrultu boyunca, y' = dik
+    const boxes = mem.map((i) => {
+      const p = L[i].a, q = L[i].b;
+      const pa = p[0] * cs + p[1] * sn, qa = q[0] * cs + q[1] * sn, pp = -p[0] * sn + p[1] * cs, qp = -q[0] * sn + q[1] * cs;
+      return { x0: Math.min(pa, qa), x1: Math.max(pa, qa), y0: Math.min(pp, qp), y1: Math.max(pp, qp) };
+    });
+    // dik eksende (y') tolerans içinde zincirlenen şeritler; her şerit içinde doğrultu boyunca (x') tarama.
+    // Ayrık paralel taşıyıcılar ayrı şeritlere düşer; aynı taşıyıcıdaki çok sayıda parça x' boyunca sıralı taranır.
+    const byY = boxes.map((_, k) => k).sort((p, q) => boxes[p].y0 - boxes[q].y0);
+    const emit = (x, y) => {
+      let i = mem[x], j = mem[y]; if (i > j) [i, j] = [j, i];
+      const key = i * n + j;
+      if (seen.has(key)) return;
+      seen.add(key); pairs.push(i, j);
+    };
+    const flush = (strip) => {
+      if (strip.length < 2) return;
+      sweepPairs(strip.map((k) => boxes[k]), ttol, (x, y) => emit(strip[x], strip[y]));
+    };
+    let strip = [], top = -Infinity;
+    for (const k of byY) {
+      if (strip.length && boxes[k].y0 > top + ttol) { flush(strip); strip = []; top = -Infinity; }
+      strip.push(k); if (boxes[k].y1 > top) top = boxes[k].y1;
+    }
+    flush(strip);
+  }
+  const order = Array.from({ length: pairs.length / 2 }, (_, k) => k).sort((p, q) => (pairs[2 * p] - pairs[2 * q]) || (pairs[2 * p + 1] - pairs[2 * q + 1]));
+  for (const k of order) fn(pairs[2 * k], pairs[2 * k + 1]);
+}
+
 // ---------------------------------------------------------------- polyline yardımcıları
 const bulgeArc = (p, q, b) => {
   const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
@@ -404,7 +469,8 @@ export function overkillEntities(list, opts = {}) {
     return { x0, y0, x1, y1 };
   });
   const pl = polys.filter((P) => !del.has(P.it.key));
-  sweepPairs(pb, tol, (i, j) => {
+  // çift adayı: kutu köşeleri tol içinde eşit olmalı → tarama sol-alt köşe noktasında (iç içe büyük kutular O(n²) olmasın)
+  sweepPairs(pb.map((b) => ({ x0: b.x0, x1: b.x0, y0: b.y0, y1: b.y0 })), tol, (i, j) => {
     const A = pl[i], B = pl[j];
     if (del.has(A.it.key) || del.has(B.it.key) || A.pk !== B.pk) return;
     if (Math.abs(pb[i].x0 - pb[j].x0) > tol || Math.abs(pb[i].y0 - pb[j].y0) > tol || Math.abs(pb[i].x1 - pb[j].x1) > tol || Math.abs(pb[i].y1 - pb[j].y1) > tol) return;
@@ -434,10 +500,9 @@ function processLines(lines, fixedSegs, o, ctx) {
   const { tol } = o;
   const all = [...lines, ...fixedSegs.map((f) => ({ ...f, pk: f.P.pk }))];
   if (!all.length) return;
-  const boxes = all.map((L) => ({ x0: Math.min(L.a[0], L.b[0]), x1: Math.max(L.a[0], L.b[0]), y0: Math.min(L.a[1], L.b[1]), y1: Math.max(L.a[1], L.b[1]) }));
   const len = (L) => Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]);
   const rel = [];
-  sweepPairs(boxes, tol, (i, j) => {
+  linePairs(all, tol, (i, j) => {
     const A = all[i], B = all[j];
     if (A.pk !== B.pk || (A.fixed && B.fixed)) return;
     const la = len(A), lb = len(B);
@@ -637,13 +702,28 @@ export function applyOverkillPlan(doc, plan, label = 'Overkill') {
 
 // ---------------------------------------------------------------- komut satırı (-OVERKILL) ayrıştırma
 const fold = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => ({ İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' })[c]);
-/** -OVERKILL ana istemi: Bitti(D) / Yoksay(I) / tOlerans(O) / Polyline(P) / örtüşen(L) / uç uca(E) / Bloklar(B) */
+/**
+ * -OVERKILL ana istemi — AutoCAD harfleri: Done(D) / Ignore(I) / tOlerance(O) / optimize Plines(P) / combine parTial overlap(T) /
+ * combine Endtoend(E) / Associativity(A); VoltCAD eki: Bloklar(B). Eski VoltCAD harfi L (örtüşen) geriye uyum için kabul edilir.
+ */
 export function parseOverkillOption(s) {
   const t = fold(s);
   if (t === '' || t === 'D' || t === 'DONE' || t === 'BITTI') return 'done';
   const map = { I: 'ignore', IGNORE: 'ignore', YOKSAY: 'ignore', Y: 'ignore', O: 'tol', TOLERANCE: 'tol', TOLERANS: 'tol', P: 'plines', PLINES: 'plines', POLYLINE: 'plines',
-    L: 'overlap', OVERLAP: 'overlap', ORTUSEN: 'overlap', E: 'endToEnd', ENDTOEND: 'endToEnd', UCUCA: 'endToEnd', B: 'blocks', BLOCKS: 'blocks', BLOKLAR: 'blocks' };
+    T: 'overlap', PARTIAL: 'overlap', COMBINEPARTIALOVERLAP: 'overlap', L: 'overlap', OVERLAP: 'overlap', ORTUSEN: 'overlap', KISMI: 'overlap', E: 'endToEnd', ENDTOEND: 'endToEnd', COMBINEENDTOEND: 'endToEnd', UCUCA: 'endToEnd', A: 'assoc', ASSOCIATIVITY: 'assoc', ILISKISELLIK: 'assoc', OPTIMIZEPLINES: 'plines', B: 'blocks', BLOCKS: 'blocks', BLOKLAR: 'blocks' };
   return map[t.replace(/\s+/g, '')] || null;
+}
+/**
+ * -OVERKILL "Nesneleri seçin" istemi (betik uyumu): ALL/Tümü → 'all', P/Previous/Önceki → 'previous', L/Last/Son → 'last',
+ * boş (Enter) → 'end'; tanınmayan girdi null.
+ */
+export function parseSelectWord(s) {
+  const t = fold(s).replace(/\s+/g, '');
+  if (t === '') return 'end';
+  if (['ALL', 'TUMU', 'HEPSI'].includes(t)) return 'all';
+  if (['P', 'PREVIOUS', 'ONCEKI'].includes(t)) return 'previous';
+  if (['L', 'LAST', 'SON'].includes(t)) return 'last';
+  return null;
 }
 /** Evet/Hayır: true | false | null (geçersiz) */
 export function parseYesNo(s) {
@@ -653,11 +733,11 @@ export function parseYesNo(s) {
   return null;
 }
 const IGNORE_ALIASES = {
-  color: ['C', 'COLOR', 'RENK'], layer: ['LA', 'LAYER', 'KATMAN'], linetype: ['LT', 'LINETYPE', 'CIZGITIPI'], ltscale: ['LTS', 'LTSCALE', 'CIZGITIPIOLCEGI', 'OLCEK'],
-  lineweight: ['LW', 'LINEWEIGHT', 'CIZGIKALINLIGI'], thickness: ['TH', 'THICKNESS', 'KALINLIK'], transparency: ['TR', 'TRANSPARENCY', 'SAYDAMLIK'],
-  plotstyle: ['PS', 'PLOTSTYLE', 'CIZIMSTILI'], material: ['MAT', 'MATERIAL', 'MALZEME'],
+  color: ['C', 'COLOR', 'RENK'], layer: ['LA', 'LAYER', 'KATMAN'], linetype: ['L', 'LT', 'LTYPE', 'LINETYPE', 'CIZGITIPI'], ltscale: ['LTS', 'LTSCALE', 'CIZGITIPIOLCEGI', 'OLCEK'],
+  lineweight: ['LW', 'LINEWEIGHT', 'CIZGIKALINLIGI'], thickness: ['T', 'TH', 'THICKNESS', 'KALINLIK'], transparency: ['TR', 'TRANSPARENCY', 'SAYDAMLIK'],
+  plotstyle: ['PL', 'PS', 'PLOTSTYLE', 'CIZIMSTILI'], material: ['M', 'MAT', 'MATERIAL', 'MALZEME'],
 };
-/** Yok sayılacak özellik listesi ("renk,katman", "*" tümü, "-" / "yok" hiçbiri); geçersiz ad varsa null */
+/** Yok sayılacak özellik listesi — AutoCAD anahtar sözcükleri [None/All/Color/LAyer/Ltype/LTScale/LWeight/Thickness/TRansparency/PLotstyle/Material] ("renk,katman", "*" tümü, "-" / "yok" hiçbiri); geçersiz ad varsa null */
 export function parseIgnoreList(s) {
   const t = fold(s);
   if (t === '*' || t === 'A' || t === 'ALL' || t === 'TUMU') return IGNORE_PROPS.map((p) => p.key);

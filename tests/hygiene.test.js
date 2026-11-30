@@ -8,7 +8,7 @@ import { builtinStandard } from '../src/standards.js';
 import { undoBegin, undoEnd } from '../src/undomem.js';
 import {
   runHygiene, commitHygiene, auditEntity, purgeScan, createModel, reportRows, reportTotal, hygieneCsv, hygieneSummary, mmToUnits,
-  normalizeHygieneOptions, HYGIENE_DEFAULTS, FIX_LABELS,
+  normalizeHygieneOptions, HYGIENE_DEFAULTS, FIX_LABELS, isXrefBlock, moveArcEnd,
 } from '../src/hygiene.js';
 import '../src/ext/hygiene.js';
 
@@ -302,7 +302,9 @@ test('-OVERKILL komut satırı: seçenekler, Enter ile varsayılan, tek geri alm
   const ids = doc.addEntities('x', [L(0, 0, 10, 0, { colorIndex: 1 }), L(5, 0, 20, 0, { colorIndex: 3 }), L(20, 0, 30, 0, { colorIndex: 3 })]);
   const { ed, msgs } = host(doc);
   const t = registry.tools.overkillcl(ed); ed.tool = t;
-  assert.match(ed.prompt, /Bitti\(D\)\/Yoksay\(I\)\/tOlerans\(O\)/);
+  assert.match(ed.prompt, /Nesneleri seçin/, 'seçim yoksa AutoCAD gibi önce nesne seçimi');
+  assert.equal(t.onValue(''), true);
+  assert.match(ed.prompt, /Bitti\(D\)\/Yoksay\(I\)\/tOlerans\(O\)\/Polyline\(P\)\/kısmi örTüşme\(T\)\/uç uca\(E\)\/ilişkisellik\(A\)/);
   assert.equal(t.onValue('I'), true); assert.match(ed.prompt, /Yok sayılacak/);
   assert.equal(t.onValue('renk'), true); assert.match(ed.prompt, /yok say: color/);
   assert.equal(t.onValue('E'), true); assert.equal(t.onValue('evet'), true);
@@ -343,4 +345,105 @@ test('blok adı büyük-küçük harf duyarsız: AUDIT silmez, PURGE kullanılm�
   assert.deepEqual(s.layers, [], 'blok içindeki katman da kullanılmış sayılır');
   const res = runHygiene(doc, { ...OFF, audit: true, purge: true });
   assert.equal(reportTotal(res.report), 0);
+});
+
+test('XREF: dosyadan okunmuş (çözümlenmemiş, içi boş) dış referans eklemesi ve tanımı varsayılan hijyende silinmez', () => {
+  const xdb = (blk) => ({
+    header: { INSUNITS: 4 }, layers: [{ name: '0' }, { name: 'XREF' }], blocks: [blk],
+    entities: [{ type: 'INSERT', layer: 'XREF', name: blk.name, insertionPoint: { x: 0, y: 0, z: 0 } }, L(0, 0, 10, 0)],
+  });
+  // eski ayrıştırıcı / eski .vcad: bayrak yok, handle var, içi boş → olası XREF
+  const doc = new CadDocument();
+  doc.load(xdb({ name: 'MIMARI_PLAN', basePoint: { x: 0, y: 0, z: 0 }, entities: [], handle: '1F0' }), 'a.dwg');
+  assert.ok(isXrefBlock(doc.blocks.get('MIMARI_PLAN')));
+  const r = runHygiene(doc, {}, { keepLayers: ['0'] });
+  const f = fixes(r);
+  assert.equal(f.emptyBlockRef, undefined);
+  assert.equal(f.block, undefined);
+  assert.equal(f.layer, undefined);
+  commitHygiene(doc, r);
+  assert.equal(doc.items.size, 2);
+  assert.ok(doc.blocks.has('MIMARI_PLAN') && doc.layers.has('XREF'));
+  // ayrıştırıcı BLOCK_RECORD bayrağını taşıyorsa: 4 (xref) korunur, 0 (sıradan boş blok) eskisi gibi temizlenir
+  const d2 = new CadDocument();
+  d2.load(xdb({ name: 'X2', basePoint: { x: 0, y: 0, z: 0 }, entities: [], handle: '1F1', flags: 4 }), 'b.dwg');
+  assert.equal(fixes(runHygiene(d2, {}, { keepLayers: ['0'] })).emptyBlockRef, undefined);
+  const d3 = new CadDocument();
+  d3.load(xdb({ name: 'BOS', basePoint: { x: 0, y: 0, z: 0 }, entities: [], handle: '1F2', flags: 0 }), 'c.dwg');
+  const f3 = fixes(runHygiene(d3, {}, { keepLayers: ['0'] }));
+  assert.equal(f3.emptyBlockRef, 1);
+  assert.equal(f3.block, 1);
+});
+
+test('kopuk polyline birleştirme: farklı XDATA / genişletme sözlüğü taşıyanlar birleşmez, aynı XDATA birleşir', () => {
+  const xd = (c) => [{ app: 'VOLTCAD', values: [[1000, c]] }];
+  const doc = new CadDocument();
+  doc.units = 6;
+  const ids = doc.addEntities('x', [
+    PL([[0, 0], [5, 0]], { layer: 'KABLO', xdata: xd('C1') }), PL([[5, 0], [5, 7]], { layer: 'KABLO', xdata: xd('C2') }),
+    PL([[20, 0], [25, 0]], { layer: 'KABLO', xdata: xd('C3') }), PL([[25, 0], [25, 7]], { layer: 'KABLO' }),
+    PL([[40, 0], [45, 0]], { layer: 'KABLO', extensionDictionary: 'A1' }), PL([[45, 0], [45, 7]], { layer: 'KABLO', extensionDictionary: 'A2' }),
+    PL([[60, 0], [65, 0]], { layer: 'KABLO', xdata: xd('C4') }), PL([[65, 0], [65, 7]], { layer: 'KABLO', xdata: xd('C4') }),
+  ]);
+  const r = runHygiene(doc, {});
+  assert.equal(fixes(r).join, 1, 'yalnız aynı XDATA\'lı çift');
+  commitHygiene(doc, r);
+  assert.equal(doc.items.size, 7);
+  for (const i of [0, 1, 2, 3, 4, 5]) assert.ok(doc.items.has(ids[i]), `parça ${i} korunur`);
+  assert.deepEqual(doc.items.get(ids[1]).e.xdata, xd('C2'));
+  assert.equal(doc.items.get(ids[6]).e.vertices.length, 3);
+  assert.deepEqual(doc.items.get(ids[6]).e.xdata, xd('C4'));
+});
+
+test('boşluk: iki yay arasındaki açıklık gerçekten kapanır (yay ucu hedef noktaya taşınır, yarıçap uyarlanır)', () => {
+  const doc = new CadDocument();
+  doc.units = 4;
+  const ids = doc.addEntities('x', [
+    { type: 'ARC', layer: '0', center: { x: 0, y: 0, z: 0 }, radius: 10, startAngle: 0, endAngle: Math.PI / 2 },
+    { type: 'ARC', layer: '0', center: { x: 0, y: 20.003, z: 0 }, radius: 10, startAngle: Math.PI, endAngle: 1.5 * Math.PI },
+  ]);
+  const ends = (e) => [[e.center.x + e.radius * Math.cos(e.startAngle), e.center.y + e.radius * Math.sin(e.startAngle)], [e.center.x + e.radius * Math.cos(e.endAngle), e.center.y + e.radius * Math.sin(e.endAngle)]];
+  const r = runHygiene(doc, { ...OFF, gaps: true, gapTolMm: 0.01 });
+  assert.equal(fixes(r).gap, 1);
+  commitHygiene(doc, r);
+  const a = ends(doc.items.get(ids[0]).e), b = ends(doc.items.get(ids[1]).e);
+  const d = Math.min(...a.flatMap((p) => b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
+  assert.ok(d < 1e-9, `uç aralığı ${d}`);
+  // taşınan yayın öteki ucu yerinde
+  const moved = Math.abs(doc.items.get(ids[0]).e.radius - 10) > 1e-12 ? 0 : 1;
+  assert.ok(Math.abs(doc.items.get(ids[moved]).e.radius - 10) > 1e-6, 'taşınan yayın yarıçapı uyarlandı');
+  const other = ends(doc.items.get(ids[moved]).e)[0]; // iki yayda da açıklık bitiş ucunda; başlangıç ucu sabit
+  const orig = moved === 0 ? [10, 0] : [-10, 20.003];
+  assert.ok(Math.hypot(other[0] - orig[0], other[1] - orig[1]) < 1e-9);
+  // doğrusal üç nokta → yay değişmez
+  const e = { type: 'ARC', center: { x: 0, y: 0 }, radius: 1, startAngle: 0, endAngle: Math.PI };
+  assert.equal(moveArcEnd(e, 1, [1, 0]), false);
+  assert.equal(e.radius, 1);
+});
+
+test('-OVERKILL betik uyumu: "Nesneleri seçin" ALL, Enter, Enter; AutoCAD T harfi', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [L(0, 0, 10, 0), L(5, 0, 20, 0), L(0, 5, 10, 5), L(0, 5, 10, 5)]);
+  const { ed, msgs } = host(doc);
+  const t = registry.tools.overkillcl(ed); ed.tool = t;
+  assert.equal(t.onValue('ALL'), true);
+  assert.ok(!msgs.some((m) => /Geçersiz/.test(m)), 'ALL geçerli seçim');
+  assert.match(ed.prompt, /Nesneleri seçin/);
+  t.finish(); // Enter: seçimi bitir
+  assert.match(ed.prompt, /Bitti\(D\)/);
+  assert.equal(t.onValue('T'), true); assert.match(ed.prompt, /Kısmen örtüşen/);
+  assert.equal(t.onValue('E'), true);
+  assert.equal(t.onValue('A'), true); assert.match(ed.prompt, /İlişkisel/); t.finish();
+  t.finish(); // Enter: Bitti
+  assert.equal(ed.tool, null);
+  assert.equal(doc.items.size, 2);
+  // önceden seçim varsa (pickfirst) seçim sorulmaz, yalnız seçim işlenir
+  const d2 = new CadDocument();
+  const q = d2.addEntities('x', [L(0, 0, 10, 0), L(0, 0, 10, 0), L(0, 5, 10, 5), L(0, 5, 10, 5)]);
+  const h2 = host(d2);
+  h2.ed.sel = new Set([q[0], q[1]]);
+  const t2 = registry.tools.overkillcl(h2.ed); h2.ed.tool = t2;
+  assert.match(h2.ed.prompt, /Bitti\(D\)/);
+  t2.finish();
+  assert.equal(d2.items.size, 3);
 });

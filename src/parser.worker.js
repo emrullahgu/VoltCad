@@ -35,6 +35,7 @@ self.onmessage = async (ev) => {
       dimstyles: db.tables.DIMSTYLE?.entries || [], // ölçü stilleri (standart denetimi, src/standards.js)
       blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
         name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle,
+        flags: Number.isInteger(b.flags) ? b.flags : undefined, // BLOCK_RECORD 70: 4 xref, 8 overlay (HIJYEN XREF koruması)
       })),
       layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })),
       entities: db.entities,

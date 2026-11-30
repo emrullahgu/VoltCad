@@ -6,7 +6,7 @@ import { CadDocument } from '../src/document.js';
 import { overkillIds } from '../src/modify.js';
 import {
   overkillEntities, overkillPlan, applyOverkillPlan, simplifyPolylineVertices, simplifyPolyline, isDegenerate, propKey, deepEqualTol,
-  normalizeOverkillOptions, parseOverkillOption, parseYesNo, parseIgnoreList, overkillSummary, IGNORE_PROPS,
+  normalizeOverkillOptions, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord, overkillSummary, IGNORE_PROPS,
 } from '../src/overkill.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
@@ -228,4 +228,43 @@ test('başarım: 20 000 doğruda tarama makul sürede', () => {
   const r = run(ents);
   assert.equal(r.del.length, 10000);
   assert.ok(Date.now() - t0 < 5000, `süre ${Date.now() - t0} ms`);
+});
+
+test('-OVERKILL AutoCAD harfleri: T kısmi örtüşme, A ilişkisellik; Ignore anahtar sözcükleri L/PL/M/T; seçim sözcükleri', () => {
+  assert.equal(parseOverkillOption('T'), 'overlap');
+  assert.equal(parseOverkillOption('L'), 'overlap', 'eski VoltCAD harfi geriye uyum');
+  assert.equal(parseOverkillOption('A'), 'assoc');
+  assert.equal(parseOverkillOption('P'), 'plines');
+  assert.equal(parseOverkillOption('E'), 'endToEnd');
+  assert.deepEqual(parseIgnoreList('L'), ['linetype']);
+  assert.deepEqual(parseIgnoreList('PL'), ['plotstyle']);
+  assert.deepEqual(parseIgnoreList('M'), ['material']);
+  assert.deepEqual(parseIgnoreList('T,TR,LA,C,LTS,LW'), ['thickness', 'transparency', 'layer', 'color', 'ltscale', 'lineweight']);
+  assert.deepEqual(parseIgnoreList('Ltype,PLotstyle,Material'), ['linetype', 'plotstyle', 'material']);
+  assert.equal(parseIgnoreList('A').length, 9);
+  assert.deepEqual(parseIgnoreList('N'), []);
+  assert.equal(parseSelectWord('ALL'), 'all');
+  assert.equal(parseSelectWord('tümü'), 'all');
+  assert.equal(parseSelectWord(''), 'end');
+  assert.equal(parseSelectWord('P'), 'previous');
+  assert.equal(parseSelectWord('L'), 'last');
+  assert.equal(parseSelectWord('zzz'), null);
+});
+
+test('başarım: uzun, örtüşen paralel doğrular (patlatılmış tarama) yaklaşık doğrusal sürede; eş doğrultulular yine bulunur', () => {
+  const ents = [];
+  for (let i = 0; i < 20000; i++) ents.push(L(i * 0.5, 0, i * 0.5 + 1000, 1000));
+  let t0 = Date.now();
+  let r = run(ents);
+  assert.equal(r.del.length, 0);
+  assert.ok(Date.now() - t0 < 1500, `süre ${Date.now() - t0} ms`);
+  // aynı taşıyıcıda çok sayıda parça + her açıda içerilen doğru (kova sınırlarında da) hâlâ yakalanır
+  const e2 = [];
+  for (let i = 0; i < 5000; i++) e2.push(L(i * 2, i * 2, i * 2 + 3, i * 2 + 3)); // 45°, ardışıklar örtüşür
+  for (let i = 0; i < 200; i++) { const a = (i / 200) * Math.PI, c = Math.cos(a), s = Math.sin(a); e2.push(L(-50, 100, -50 + 10 * c, 100 + 10 * s), L(-50 + 5 * c, 100 + 5 * s, -50 + 8 * c, 100 + 8 * s)); }
+  t0 = Date.now();
+  r = run(e2);
+  assert.ok(Date.now() - t0 < 1500, `süre ${Date.now() - t0} ms`);
+  assert.equal(r.counts.contained, 200, 'her açıdaki içerilen doğru silindi');
+  assert.equal(r.counts.merged, 4999, '45° zincir tek doğruda birleşti');
 });

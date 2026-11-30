@@ -213,10 +213,18 @@ export function auditEntity(e0, ctx = {}) {
   return { e, fixes, desc };
 }
 
+/**
+ * Dış referans (XREF) bloğu mu ya da olabilir mi. Kesin: oturumda eklenen (_xref), BLOCK_RECORD bayrağı 4 (xref) / 8 (overlay),
+ * "xref|ad" bağımlı adı. Olası: dosyadan okunmuş (handle var), bayrağı bilinmeyen (eski ayrıştırıcı / eski .vcad) ve içi boş blok —
+ * çözümlenmemiş XREF tam böyle görünür; AutoCAD AUDIT / PURGE XREF eklemelerini ve tanımlarını silmez, biz de dokunmayız.
+ */
+export const isXrefBlock = (b) => !!(b && (b._xref || (b.flags & 12) || String(b.name || '').includes('|')
+  || (b.flags === undefined && b.handle != null && !(b.entities || []).length && !/^\*/.test(String(b.name || '')))));
+
 function auditStage(M, o, R) {
   const blocks = M.blocks;
   const ctx = { blocks, textSize: Number(M.header?.TEXTSIZE) > 0 ? Number(M.header.TEXTSIZE) : 2.5 };
-  const isEmptyBlock = (b) => b && !(b.entities || []).length && !b._xref && !(b.flags & 4);
+  const isEmptyBlock = (b) => b && !(b.entities || []).length && !isXrefBlock(b);
   for (const [id, it] of [...M.items]) {
     const r = auditEntity(it.e, ctx);
     if (!r.e) { delE(M, id); rec(R, 'audit', r.fixes[0], { id, e: it.e, desc: r.desc.join('; ') }); continue; }
@@ -227,7 +235,7 @@ function auditStage(M, o, R) {
   }
   // blok tanımları (görünürlük durumlu bloklarda dizin bozulmasın diye silme yapılmaz, yalnız değer düzeltilir)
   for (const [name, b] of [...blocks]) {
-    if (/^\*(model|paper)_space/i.test(name) || b._xref || (b.flags & 4) || !Array.isArray(b.entities)) continue;
+    if (/^\*(model|paper)_space/i.test(name) || isXrefBlock(b) || !Array.isArray(b.entities)) continue;
     let changed = false;
     const out = [];
     for (const e of b.entities) {
@@ -279,7 +287,7 @@ function overkillStage(M, ids, o, R) {
   if (r.counts.plineVerts) { const S = stepOf(R, 'overkill'); S.fixes.ok_plineVerts = (S.fixes.ok_plineVerts || 0) + r.counts.plineVerts; }
   if (o.blocks) {
     for (const [name, b] of [...M.blocks]) {
-      if (name.startsWith('*') || b._xref || (b.flags & 4) || b._vis || b._countTable || !(b.entities || []).length) continue;
+      if (name.startsWith('*') || isXrefBlock(b) || b._vis || b._countTable || !(b.entities || []).length) continue;
       const lst = [];
       b.entities.forEach((e, i) => { if (e && e.type !== 'ATTDEF') lst.push({ key: i, e }); });
       const rb = overkillEntities(lst, o.overkillOpts);
@@ -337,10 +345,33 @@ function clusterPoints(pts, tol) {
   return [...groups.values()];
 }
 
+/**
+ * Yayın bir ucunu p'ye taşır: diğer uç ve yay orta noktası sabit kalır, yay bu üç noktadan geçen daireye yeniden kurulur
+ * (yalnız açıyı değiştirmek ucu kendi dairesi üzerinde bırakır, hedefe ulaşmaz). Yön (saat yönü tersi) korunur.
+ * @returns {boolean} false: üç nokta doğrusal / yön bozuluyor → yay değiştirilmez
+ */
+export function moveArcEnd(e, end, p) {
+  const c = e.center, r = e.radius, a0 = e.startAngle, sw = norm(e.endAngle - a0);
+  const at = (a) => [c.x + r * Math.cos(a), c.y + r * Math.sin(a)];
+  const S = end ? at(a0) : p, E = end ? p : at(a0 + sw), Mid = at(a0 + sw / 2);
+  // çevrel çember (S, Mid, E)
+  const ax = S[0], ay = S[1], bx = Mid[0], by = Mid[1], cx = E[0], cy = E[1];
+  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  if (!Number.isFinite(d) || Math.abs(d) < 1e-300) return false;
+  const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
+  const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
+  const nr = Math.hypot(ax - ux, ay - uy);
+  if (!Number.isFinite(nr) || nr <= 0) return false;
+  const s = norm(Math.atan2(ay - uy, ax - ux)), m = norm(Math.atan2(by - uy, bx - ux) - s), en = norm(Math.atan2(cy - uy, cx - ux) - s);
+  if (!(m > 0 && m < en)) return false; // orta nokta S→E saat yönü tersi yolunda değil: yön ters dönerdi
+  e.center = { ...c, x: ux, y: uy }; e.radius = nr; e.startAngle = s; e.endAngle = norm(s + en);
+  return true;
+}
+
 function setEndpoint(e, end, p) {
-  if (e.type === 'LINE') { const k = end ? 'endPoint' : 'startPoint'; e[k] = { ...e[k], x: p[0], y: p[1] }; return; }
-  if (e.type === 'ARC') { const a = Math.atan2(p[1] - e.center.y, p[0] - e.center.x); if (end) e.endAngle = norm(a); else e.startAngle = norm(a); return; }
-  const v = e.vertices; const q = end ? v.length - 1 : 0; v[q] = { ...v[q], x: p[0], y: p[1] };
+  if (e.type === 'LINE') { const k = end ? 'endPoint' : 'startPoint'; e[k] = { ...e[k], x: p[0], y: p[1] }; return true; }
+  if (e.type === 'ARC') return moveArcEnd(e, end, p);
+  const v = e.vertices; const q = end ? v.length - 1 : 0; v[q] = { ...v[q], x: p[0], y: p[1] }; return true;
 }
 
 function gapStage(M, ids, o, R) {
@@ -383,14 +414,15 @@ function gapStage(M, ids, o, R) {
       // hedef: sabit (yay) uç → en uzun nesnenin ucu
       const target = mem.slice().sort((a, b) => (b.fixed - a.fixed) || (b.len - a.len))[0];
       if (mem.some((m) => Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]) > gapTol)) continue; // zincirleme küme: belirsiz
-      let moved = 0;
+      let moved = 0, failed = 0;
       for (const m of mem) {
         if (m === target || Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]) <= eps) continue;
-        setEndpoint(W(m.id), m.end, target.p);
+        const fresh = !work.has(m.id);
+        if (!setEndpoint(W(m.id), m.end, target.p)) { if (fresh) work.delete(m.id); failed++; continue; }
         moved++;
         rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: `${Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2)} birim` });
       }
-      if (moved) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: `${mem.length} uç` });
+      if (moved && !failed) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: `${mem.length} uç` });
     }
   }
   for (const [id, e] of work) if (e) setE(M, id, e);
@@ -410,8 +442,13 @@ function joinStage(M, ids, o, R, eps) {
     if (!c) continue;
     const poly = isPoly(e);
     const locked = !!M.layers.get(e.layer)?.locked;
-    const ok = !locked && (poly || (o.joinLines && (e.type === 'LINE' || e.type === 'ARC')));
-    recs.push({ id, e, c, poly, ok, key: propKey(e) + '|w' + (e.constantWidth || 0) + '|z' + (e.type === 'LINE' ? e.startPoint.z || 0 : e.type === 'ARC' ? e.center.z || 0 : e.elevation || 0), order: pos.get(id) ?? 0 });
+    // nesne verisi taşıyanlar (genişletme sözlüğü / reaktör: nesneye özgü tutamaç başvuruları) birleştirilmez — birleştirmede
+    // silinen parçanın verisi ve UID'si kaybolurdu (ör. aynı katmanda buluşan iki kablo hattının devre XDATA'sı)
+    const ext = !!(e.extensionDictionary || (Array.isArray(e.reactors) && e.reactors.length));
+    const ok = !locked && !ext && (poly || (o.joinLines && (e.type === 'LINE' || e.type === 'ARC')));
+    // XDATA farklıysa (biri boş biri dolu dahil) birleştirilmez; birebir aynıysa korunan nesnede aynen kalır
+    const xd = Array.isArray(e.xdata) && e.xdata.length ? JSON.stringify(e.xdata) : '';
+    recs.push({ id, e, c, poly, ok, key: 'X' + xd + '|' + propKey(e) + '|w' + (e.constantWidth || 0) + '|z' + (e.type === 'LINE' ? e.startPoint.z || 0 : e.type === 'ARC' ? e.center.z || 0 : e.elevation || 0), order: pos.get(id) ?? 0 });
   }
   const pts = [];
   recs.forEach((r, ri) => r.c.ends.forEach((p, end) => pts.push({ ri, end, p })));
@@ -492,7 +529,6 @@ function joinStage(M, ids, o, R, eps) {
 }
 
 // ---------------------------------------------------------------- 5) PURGE
-const isXrefBlock = (b) => !!(b?._xref || (b?.flags & 12) || String(b?.name || '').includes('|'));
 /**
  * Kullanılmayan tanımlar (erişilebilirlik: model + paftalar + kullanılan blokların içi). Model ya da belge kabul eder.
  * @returns {{layers:string[], blocks:string[], textStyles:string[], linetypes:string[]}} — adlar (Map anahtarları)
