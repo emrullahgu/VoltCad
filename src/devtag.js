@@ -9,6 +9,7 @@
 // Tam tanımlayıcı = miras(sayfa yapısı, cihaz yapısı) + DT  → "=AYD+TP1-F3". Teklik bu tam tanımlayıcı üzerinden denetlenir.
 import { parseRefdes, formatRefdes, inherit, splitCode, natural, upCode, STRUCT_PREFIXES, letterStatus, compareRefdes } from './refdes.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
+import { SCHEM_SYMBOLS } from './symbols.js'; // d2y/devices
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET } from './projstruct.js';
 
 export const DT_TAG = 'DT';
@@ -29,6 +30,12 @@ export const SYMBOL_CLASS = {
   VC_DATA: 'X', VC_TV: 'X', VC_TEL: 'X', VC_DUMAN: 'B', VC_ISI: 'B', VC_KAMERA: 'B',
   VC_TOPRAKLAMA: 'X', VC_TOPRAKLAMA_ELEKTROT: 'X',
 };
+// d2y/devices: IEC 60617 şema sembolleri. Ana işlevler (bobin, buton, lamba, motor) sınıf alır; yan işlevler (kontaklar,
+// klemensler) ana işlevin DT'sini paylaştığından, kesinti noktası ve PE ise cihaz olmadığından burada cihaz sayılmaz
+// (aksi hâlde aynı DT'li bobin ve kontaklar "çakışan tanım" olurdu). Nesnenin _fnKind alanı da aynı biçimde değerlendirilir.
+export const SUBORDINATE_FN = new Set(['power', 'no', 'nc', 'co', 'terminal', 'interrupt', 'pe']);
+for (const s of SCHEM_SYMBOLS) if (s.cls && !(s.name in SYMBOL_CLASS)) SYMBOL_CLASS[s.name] = s.cls;
+const SUBORDINATE_BLOCKS = new Set(SCHEM_SYMBOLS.filter((s) => SUBORDINATE_FN.has(s.fn)).map((s) => s.name));
 
 /** Numaralama biçim hazırları ({L} sınıf, {N} sayaç, {S} sayfa no, {C} sütun, {R} satır harfi; {N:2} iki haneli) */
 export const FORMATS = {
@@ -105,6 +112,7 @@ export function effectiveBlockName(e) {
  */
 export function deviceClass(e, data = null, codeLevel = 1) {
   if (e?.type !== 'INSERT') return null;
+  if (e._fnKind ? SUBORDINATE_FN.has(e._fnKind) : SUBORDINATE_BLOCKS.has(effectiveBlockName(e))) return null; // d2y/devices
   const cut = (k) => (k ? (codeLevel >= 2 ? k : k[0]) : null);
   if (e._dtClass) return cut(upCode(e._dtClass).replace(/[^A-Z]/g, '')) || null;
   const map = data?.classMap || {};
