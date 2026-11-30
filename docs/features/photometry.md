@@ -12,7 +12,7 @@
 
   Seçimde kapalı polyline varsa en büyüğü hesap alanıdır. Yoksa komut alanı ister: kapalı polyline'a tıklanır ya da iki köşe verilir (dikdörtgen, DİKDÖRTGEN komutu gibi UCS eksenlerine hizalıdır). Diyalogda dosya yüklenir (tarayıcıda dosya seçici, masaüstünde `desktop.openFile`); lamba akısı, C0 ofseti, montaj ve çalışma düzlemi yüksekliği, MF, ızgara aralığı ve eğri düzeyleri girilir. "Çizime yaz" ızgara değerlerini `E-AYD-HESAP` katmanına TEXT, eğrileri LWPOLYLINE, özeti MTEXT olarak tek geri alma adımıyla yazar. Geri alma çizim nesnelerini siler, rapora kaydedilen sonuç kalır; o sonuç Hesap sekmesinden silinir. Komut paftada çalışmaz.
 - Hesap sekmesi → "Noktasal aydınlık düzeyi (fotometri)": tek armatür, tek nokta kontrolü (dosyadan I(C,γ) ya da elle I) ve rapora aktarılacak sonuçların listesi/silinmesi.
-- Rapor (`RAPOR`): "3A. Ek hesaplar" altında alan başına tablo; veriler `extData('photometry').runs` içinde (.vcad ile saklanır). Son yüklenen dosya metni (≤ 300 000 karakter) de proje verisinde tutulur.
+- Rapor (`RAPOR`): "3A. Ek hesaplar" altında alan başına tablo; veriler `extData('photometry').runs` içinde (.vcad ile saklanır). Armatür tiplerinin dosya metinleri de proje verisinde (sıkıştırılmış) tutulur; sınırlar için bkz. illum.md (Saklama).
 
 **Bağıntılar**
 - Nokta kaynak, ters kare ve Lambert kosinüs kanunları: E = I·cos ε / d², d = h / cos γ, yatay düzlemde ε = γ ⇒ **E = I(C, γ)·cos³γ / h²**; toplam **E = MF · Σ I_i(C_i, γ_i)·cos³γ_i / h²**, γ = arctan(d/h), h = montaj yüksekliği − çalışma düzlemi yüksekliği (tüm armatürler için aynı).
@@ -29,11 +29,11 @@
 - Varsayılanlar (montaj 2,8 m, çalışma düzlemi 0,85 m, MF 0,80, ızgara 0,5 m) proje kabulüdür ve arayüzde öyle etiketlenmiştir.
 
 **Sınırlamalar**
-- Yalnız doğrudan bileşen: yansımalar (dolaylı bileşen), engeller/gölgelenme, düşey/eğik yüzeyler, UGR hesaplanmaz; engel yoksa sonuç gerçek değerin altında kalır. Tam hesap için DIALux/Relux gibi yazılımlar gerekir.
+- Yalnız doğrudan bileşen: yansımalar (dolaylı bileşen), engeller/gölgelenme, UGR hesaplanmaz (düşey ve diğer ölçü türleri için bkz. `illum.md`); engel yoksa sonuç gerçek değerin altında kalır. Tam hesap için DIALux/Relux gibi yazılımlar gerekir.
 - Nokta kaynak yaklaşımı: armatür boyutu hesap mesafesine göre büyükse (armatüre çok yakın noktalar) hata artar.
-- IES `TILT=INCLUDE`/dosya, tip A/B fotometri, EULUMDAT'ta 2. ve sonraki lamba setleri (uyarı verilir, akı elle girilebilir) desteklenmez.
+- `parseIes` / `parseLdt` (eski API) IES `TILT=INCLUDE`/dosya ve tip A/B fotometriyi reddeder, EULUMDAT'ta 1. lamba setini kullanır. FOTOMETRİ komutu genişletilmiş okuyucuyu kullanır: TILT, tip B → C ve lamba seti seçimi desteklenir (bkz. `illum.md`). Tip A desteklenmez.
 - Izgara en çok 100 000, eğri ağı en çok 120 000 düğüm.
-- Tüm armatürler için tek montaj yüksekliği kullanılır; ekleme Z'si yok sayılır.
+- Dalga 2d L1 ile kalktı: armatür başına tip, montaj yüksekliği (ekleme Z'si dahil), eğim ve yanal eğim; aynı hesapta birden çok fotometri dosyası (bkz. `illum.md`). `pointIlluminance` tek yükseklikli eski özel durumdur.
 - VoltCAD dışı bir blok içindeki VoltCAD dışı bloklar açılmaz: dış blok tek armatür sayılır. Diyalogdaki dökümle denetleyin.
 
 **Testler**
