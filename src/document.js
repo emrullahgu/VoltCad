@@ -9,6 +9,7 @@ import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
 import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
 import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
 import { trimUndo } from './undomem.js';
+import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 
 let nextId = 1;
 
@@ -286,6 +287,7 @@ export class CadDocument {
   commit(label, changes, hooks = null) {
     if (!changes.length && !hooks) return;
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
+    ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)
     this._applyChanges(changes, 'after');
     // silinen nesnelerin kısıtlamaları kaldırılır; kalanlar çözülür ve düzeltmeler aynı geri al adımına eklenir
     if (this.constraints.length) {
@@ -415,7 +417,7 @@ export class CadDocument {
     if (copy) {
       // kopyalar zaten taze nesneler: addEntities'teki ikinci kopyalama atlanır (aynı sonuç)
       const out = [];
-      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); delete e.handle; const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
+      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); freshIdentity(this, e); const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
       this.commit(label, changes);
       return out;
     }
@@ -472,7 +474,7 @@ export function transformEntity(e, m) {
   const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
 
   if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY'].includes(e.type)
-    || (e.type === 'DIMENSION' && !e._native)) {
+    || (e.type === 'DIMENSION' && !e._native) || e._pass?.raw) { // _pass.raw: ham saklanan bilinmeyen varlık (dxfpass.js)
     e._xf = mul(m, e._xf || I); // blok tabanlı geometri
     return;
   }

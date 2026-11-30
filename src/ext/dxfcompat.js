@@ -41,7 +41,7 @@ registerAction('dxfxdlist', (ed) => {
     f.append(h('h2', {}, `DXF verisi — ${ids.length} nesne`),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...['Nesne', `${APPID} XDATA (DXF'e yazılır)`, 'DXF 2004 yazımı', 'Kaynak dosyadaki diğer XDATA'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))),
-      h('p', { class: 'muted' }, `${APPID} XDATA, DXF 2004 kaydında nesnenin sonuna eklenir ve VoltCAD'de dosya açılırken geri yüklenir. Diğer uygulamaların XDATA'sı (ACAD vb.) okunur ama yeniden yazılmaz.`),
+      h('p', { class: 'muted' }, `${APPID} XDATA, DXF 2004 kaydında nesnenin sonuna eklenir ve VoltCAD'de dosya açılırken geri yüklenir. Diğer uygulamaların XDATA'sı (ACAD vb.) DXF 2004 kaydında korunur (DXFPASS).`),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
   });
 }, { needsSel: true });

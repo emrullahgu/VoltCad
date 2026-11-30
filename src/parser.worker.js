@@ -5,6 +5,7 @@ import { groupsFromLibredwg } from './groups.js';
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
+import { dxfPassFromBuffer, extractDwgAcis } from './dxfpass.js';
 
 let libPromise = null;
 function getLib() {
@@ -19,12 +20,14 @@ self.onmessage = async (ev) => {
   try {
     const lib = await getLib();
     const isDxf = /\.dxf$/i.test(name);
+    const pass = isDxf ? dxfPassFromBuffer(buffer) : null; // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
     const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
     if (ptr == null) throw new Error('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).');
     let version = '';
     try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
     const db = lib.convert(ptr);
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
+    if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
     lib.dwg_free(ptr);
     normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
     const out = {
@@ -41,6 +44,7 @@ self.onmessage = async (ev) => {
       groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
       uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
       layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
+      pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
       version,
     };
     self.postMessage({ id, ok: true, db: out });

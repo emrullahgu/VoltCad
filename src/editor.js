@@ -6,6 +6,7 @@ import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, cham
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
+import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import { polyGrips, stretchPolyGrip } from './gripedit.js';
 
@@ -599,7 +600,7 @@ export class Editor {
           const ents = [];
           for (let i = 0; i < r.rows; i++) for (let j = 0; j < r.cols; j++) {
             if (!i && !j) continue;
-            for (const id of ids) { const e = structuredClone(this.doc.items.get(id).e); delete e.handle; transformEntity(e, translate(j * r.dx, i * r.dy)); ents.push(e); }
+            for (const id of ids) { const e = structuredClone(this.doc.items.get(id).e); freshIdentity(this.doc, e); transformEntity(e, translate(j * r.dx, i * r.dy)); ents.push(e); }
           }
           this.doc.addEntities(`Dizi ${r.rows}×${r.cols}`, ents);
           app.message(`Dizi: ${r.rows} satır × ${r.cols} sütun, ${ents.length} yeni nesne`);
@@ -1613,7 +1614,7 @@ const TOOLS = {
         if (!name) { ed.finishTool(); return; }
         if (ed.doc.blocks.has(name)) { ed.app.message(`"${name}" adında blok zaten var`, true); ed.finishTool(); return; }
         const m = translate(-p[0], -p[1]);
-        const ents = ids.map((id) => { const e = structuredClone(ed.doc.items.get(id).e); delete e.handle; transformEntity(e, m); return e; });
+        const ents = ids.map((id) => { const e = structuredClone(ed.doc.items.get(id).e); freshIdentity(ed.doc, e, { uid: true }); transformEntity(e, m); return e; });
         ed.doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
         const ins = { type: 'INSERT', ...ed.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
         const insId = newId();
@@ -1846,7 +1847,7 @@ const TOOLS = {
         const ents = [];
         for (let i = 1; i < t.n; i++) {
           const m = mul(translate(t.c[0], t.c[1]), mul(rotate(step * i), translate(-t.c[0], -t.c[1])));
-          for (const id of ids) { const e = structuredClone(ed.doc.items.get(id).e); delete e.handle; transformEntity(e, m); ents.push(e); }
+          for (const id of ids) { const e = structuredClone(ed.doc.items.get(id).e); freshIdentity(ed.doc, e); transformEntity(e, m); ents.push(e); }
         }
         ed.doc.addEntities(`Dairesel dizi ${t.n}`, ents);
         ed.finishTool(`${t.n} öğeli dairesel dizi (${fmt(fillDeg, 1)}°) — ${ents.length} yeni nesne`);

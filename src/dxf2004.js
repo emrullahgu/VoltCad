@@ -9,6 +9,7 @@ import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
+import { planHandles } from './dxfident.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -48,6 +49,7 @@ export function writeDxf2004(doc) {
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   let seed = parseInt(P[hsIdx][1], 16);
+  const HP = planHandles(doc, P, seed); seed = HP.seed; // d2/dxfpass: özgün tutamaçlar korunur, tohum en büyüğün üstünden
   const H = () => (seed++).toString(16).toUpperCase();
 
   const setHeader = (name, pairs) => {
@@ -165,7 +167,7 @@ export function writeDxf2004(doc) {
   const dimStyles = new Map(); // anahtar → ad
   let dimN = 0;
   const common = (type, e, owner, sub) => {
-    const h = H();
+    const h = HP.handleFor(e, H, inBlockDef);
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
     if (inPaper) out.i(67, 1);
     out.s(8, e.layer || '0');
@@ -314,6 +316,7 @@ export function writeDxf2004(doc) {
     get inBlockDef() { return inBlockDef; }, get inPaper() { return inPaper; }, doc, P, find, tableRange, addRecords,
     addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
+  extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
 
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
@@ -612,6 +615,9 @@ export function writeDxf2004(doc) {
     }
     addRecords('DIMSTYLE', recs);
   }
+
+  // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
+  if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
   // Bölümlere yerleştir
   const bs = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'BLOCKS');

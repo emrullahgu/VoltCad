@@ -182,5 +182,7 @@ test('diffEntities: oturumda çizilip DXF olarak kaydedilen ve geri okunan nesne
   b.push({ ...b.find((e) => e.type === 'CIRCLE'), radius: 9, handle: 'FFFF' });
   const d2 = diffEntities(a, b);
   assert.equal(d2.same, a.length - 1);
-  assert.deepEqual([d2.onlyMine.length, d2.onlyDisk.length], [1, 2]);
+  // Dalga 2 (dxfpass): oturumda çizilen nesne commit'te kalıcı tutamaç alır ve DXF'e aynı tutamaçla yazılır →
+  // taşınan çizgi 'yalnız sizde + yalnız diskte' yerine 'değişmiş (aynı tutamaç)' olarak eşlenir
+  assert.deepEqual([d2.onlyMine.length, d2.onlyDisk.length, d2.changed.length], [0, 1, 1]);
 });
