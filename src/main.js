@@ -31,6 +31,7 @@ import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { registry as EXT, setHost, savePathNeedsRewrite } from './ext-api.js';
+import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 
@@ -408,15 +409,15 @@ const pending = new Map();
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(ev.data.error)); } };
-  worker.onerror = (ev) => { for (const p of pending.values()) p.rej(new Error(ev.message || 'Ayrıştırıcı hatası')); pending.clear(); worker = null; };
+  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(ev.data.error)); } };
+  worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || 'Ayrıştırıcı hatası')); pending.clear(); worker = null; };
   return worker;
 }
-function parse(name, buffer) {
+function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız openBuffer ister; XATTACH vb. istemez — d2/perfworker-fix)
   const id = ++reqId;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    getWorker().postMessage({ id, name, buffer }, [buffer]);
+    getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
   });
 }
 
@@ -433,9 +434,10 @@ async function openBuffer(name, buffer, path = null) {
   busy(true, `${name} açılıyor… (${(buffer.byteLength / 1048576).toFixed(1)} MB)`);
   const t0 = performance.now();
   try {
-    const res = await parse(name, buffer);
+    const res = await parse(name, buffer, geomWorkerEnabled());
     busy(true, 'Çizim hazırlanıyor…');
     await new Promise((r) => setTimeout(r, 16));
+    await adoptWorkerGeometry(res, (m) => worker?.postMessage(m)); // d2/perfworker: işçide hazırlanan geometri (GEOMWORKER=0 ya da hata: ana iş parçacığı)
     editor.cancel(true);
     editor.sel.clear();
     doc.load(res.db, name);

@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import v8 from 'node:v8';
 import { performance } from 'node:perf_hooks';
+import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
@@ -29,7 +30,8 @@ if (useCache && fs.existsSync(cacheFile)) {
 } else db = await parseFile();
 
 async function parseFile() {
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+// Windows'ta URL.pathname '/C:/…' verir; fileURLToPath her platformda doğru yol üretir
+const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
 let t = performance.now();
 const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
 const ptr = lib.dwg_read_data(ab, /dxf$/i.test(file) ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);

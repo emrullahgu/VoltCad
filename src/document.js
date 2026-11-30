@@ -10,6 +10,7 @@ import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
 import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
 import { trimUndo } from './undomem.js';
 import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
+import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
 
 let nextId = 1;
 
@@ -139,6 +140,7 @@ export class CadDocument {
     this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
     for (const fn of EXT.loadHooks) { try { fn(db, this); } catch (err) { console.warn('Eklenti yükleme kancası hatası', err); } }
     this.reindex();
+    releasePrebuilt(); // d2/perfworker: işçi geometrisi tek kullanımlık
     this.emit('load');
   }
 
@@ -237,7 +239,7 @@ export class CadDocument {
   }
 
   reindex() {
-    const ext = this.extents(false);
+    const ext = takePrebuiltExtents(this) ?? this.extents(false); // d2/perfworker: işçide hesaplanmış (doğrulanmış) sınırlar
     const size = ext ? Math.max(ext[2] - ext[0], ext[3] - ext[1]) / 128 : 1000;
     this.grid = new SpatialGrid(size > 0 && isFinite(size) ? size : 1000);
     for (const it of this.items.values()) this.grid.add(it);
@@ -248,6 +250,8 @@ export class CadDocument {
 
   _build(it) {
     if (this.grid && it.cells) this.grid.remove(it);
+    const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
+    if (pre) { it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
