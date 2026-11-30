@@ -362,6 +362,71 @@ export function analyze(st) {
   };
 }
 
+// ---------------- Dış arayüz: THDi ve türetilen katsayılar (sonraki modüller için) ----------------
+// Kablo boyutlandırma (N kesiti), kayıp hesabı ve VFD yük tipi bu fonksiyonları kullanır; ext-api getHarmonics() kaydı da
+// aynı profil biçimini döndürür. Tüm yüzdeler % cinsindendir (THDi = 30 → %30).
+
+/** Spektrumun (Ih/I1 %, h = 2…50) THDi'si [%]: √Σ(Ih/I1)² · 100 */
+export function spectrumThdi(spec) {
+  let s = 0;
+  for (const [hs, v] of Object.entries(spec || {})) { const h = +hs, x = num(v); if (h >= 2 && h <= H_MAX && x > 0) s += (x / 100) ** 2; }
+  return Math.sqrt(s) * 100;
+}
+/** 3'ün katı harmoniklerin I1'e oranı THDi3n [%] = √Σ(I3k/I1)² · 100 (IEC 60364-5-52 Ek E girdisi) */
+export function spectrumThdi3n(spec) {
+  let s = 0;
+  for (const [hs, v] of Object.entries(spec || {})) { const h = +hs, x = num(v); if (h >= 3 && h <= H_MAX && h % 3 === 0 && x > 0) s += (x / 100) ** 2; }
+  return Math.sqrt(s) * 100;
+}
+/** Irms / I1 = √(1 + THDi²) */
+export const rmsFactor = (thdiPct) => Math.sqrt(1 + (Math.max(0, num(thdiPct) || 0) / 100) ** 2);
+/**
+ * Faz iletkeni I²R kayıp çarpanı (temel bileşen kaybına göre): ΣIh²·R / I1²·R = 1 + THDi² — R frekansla sabit kabul edilir
+ * (deri ve yakınlık etkisi ihmal; büyük kesitlerde gerçek kayıp daha yüksektir).
+ */
+export const conductorLossFactor = (thdiPct) => rmsFactor(thdiPct) ** 2;
+/** Dengeli 3F4T nötr akımının I1'e oranı: IN/I1 = 3 · THDi3n (yalnız 3'ün katları nötrde toplanır) */
+export const neutralRatio = (thdi3nPct) => 3 * Math.max(0, num(thdi3nPct) || 0) / 100;
+
+/**
+ * Tek yük / devre profili. spec: {h: Ih/I1 %}; I1 [A] isteğe bağlı (verilirse akımlar da hesaplanır).
+ * @returns {{THDi:number, THDi3n:number, rmsFactor:number, lossFactor:number, neutralRatio:number, K:number,
+ *   I1?:number, Irms?:number, IN?:number, annexE?:object|null}}
+ */
+export function harmonicProfile(spec, I1 = NaN) {
+  const THDi = spectrumThdi(spec), THDi3n = spectrumThdi3n(spec);
+  const rel = { 1: 1 };
+  for (const [hs, v] of Object.entries(spec || {})) { const h = +hs, x = num(v); if (h >= 2 && h <= H_MAX && x > 0) rel[h] = x / 100; }
+  const out = { THDi, THDi3n, rmsFactor: rmsFactor(THDi), lossFactor: conductorLossFactor(THDi), neutralRatio: neutralRatio(THDi3n), K: harmonicLossFactor(rel).FHL };
+  const i1 = num(I1);
+  if (i1 > 0) {
+    out.I1 = i1; out.Irms = i1 * out.rmsFactor; out.IN = i1 * out.neutralRatio;
+    out.annexE = annexE2024(i1, (i1 * THDi3n) / 100);
+  }
+  return out;
+}
+
+/**
+ * Proje harmonik durumundan (extData('harmonics')) profiller: bara toplamı ve her yük. Hesap yapılamazsa boş dizi.
+ * Biçim: [{key: 'bus' | 'load:<i>', label, I1, Irms, THDi, THDi3n, TDD?, IN, K, lossFactor, spectrum}]
+ */
+export function projectHarmonicProfiles(st) {
+  if (!st || typeof st !== 'object') return [];
+  const s = normalizeState(structuredClone(st));
+  const r = analyze(s);
+  if (!r.ok) return [];
+  const busSpec = {};
+  for (const x of r.rows) if (x.I > 0) busSpec[x.h] = x.pctI1;
+  const bus = harmonicProfile(busSpec, r.I1);
+  const out = [{ key: 'bus', label: 'Bara (PCC) toplamı', I1: r.I1, Irms: r.Irms, THDi: r.THDi, THDi3n: bus.THDi3n, TDD: r.TDD, IN: r.neutral.IN,
+    K: r.tr.FHL, lossFactor: bus.lossFactor, spectrum: busSpec }];
+  r.parts.forEach((p, i) => {
+    const pr = harmonicProfile(p.spec, p.n * p.I1);
+    out.push({ key: `load:${i}`, label: p.name, I1: pr.I1, Irms: pr.Irms, THDi: pr.THDi, THDi3n: pr.THDi3n, IN: pr.IN, K: pr.K, lossFactor: pr.lossFactor, spectrum: { ...p.spec } });
+  });
+  return out;
+}
+
 // ---------------- CSV ----------------
 /**
  * Spektrum CSV'si: ilk sütun h (2…50), sonraki her sütun bir yükün Ih/I1 [%] değerleri. İsteğe bağlı başlık satırı

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { analyze, spectrumSvg, impedanceSvg, harmonicEntities, harmonicsReport, summaryLines, DEFAULTS, LAYER } from '../src/harmonics.js';
@@ -41,10 +42,17 @@ test('SVG grafikleri: geçerli XML, kaçışlı metin, sınır işaretleri ve re
   assert.ok(z.includes('fill="#ffffff"'), 'açık tema arka planı');
   assert.ok(!/NaN|undefined/.test(z));
   // ezdxf yoksa bile XML ayrıştırması python ile yapılabilir mi? (yalnız python varsa)
-  try {
-    const ok = execFileSync('python3', ['-I', '-c', 'import sys,xml.dom.minidom as m\nfor a in sys.argv[1:]: m.parseString(a)\nprint("ok")', s, z]).toString().trim();
+  // (SVG'ler komut satırı yerine geçici dosyadan okunur: Windows'ta argüman uzunluğu sınırı — ENAMETOOLONG)
+  let hasPy = true;
+  try { execFileSync('python3', ['-I', '-c', 'import xml.dom.minidom'], { stdio: 'pipe' }); } catch { hasPy = false; }
+  if (hasPy) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-harm-svg-'));
+    const fa = path.join(dir, 's.svg'), fb = path.join(dir, 'z.svg');
+    fs.writeFileSync(fa, s); fs.writeFileSync(fb, z);
+    const ok = execFileSync('python3', ['-I', '-c', 'import sys,xml.dom.minidom as m\nfor a in sys.argv[1:]: m.parse(a)\nprint("ok")', fa, fb]).toString().trim();
+    fs.rmSync(dir, { recursive: true, force: true });
     assert.equal(ok, 'ok');
-  } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  }
 });
 
 test('Çizim varlıkları: türler, katman ve özet metni', () => {
@@ -89,7 +97,7 @@ print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in audi
   assert.ok(res.layers.includes(LAYER));
   assert.ok(res.mtext[0].includes('HARMONİK ANALİZİ') && res.mtext[0].includes('Ω'), res.mtext[0]);
   // libredwg (projenin okuyucusu) ile geri okuma
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = Buffer.from(txt, 'latin1');
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
   const raw = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);

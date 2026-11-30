@@ -1,9 +1,9 @@
 // Harmonik analizi: Hesap sekmesi türü, HARMONIK komutu (ayrıntılı diyalog + çizime yerleştirme) ve elektrik raporu bölümü.
 // Hesap mantığı src/harmonics.js içindedir (DOM'suz, test edilir). Proje verisi: extData('harmonics').
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerHarmonicSource, extData, getHost } from '../ext-api.js';
 import {
   analyze, normalizeState, DEFAULTS, SPECTRUM_KINDS, H_MAX, idealSpectrum, parseSpectrumCsv, resultsCsv, spectrumSvg, impedanceSvg,
-  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtTR,
+  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtTR, projectHarmonicProfiles,
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 
@@ -348,3 +348,9 @@ registerReportSection((D, ctx = {}) => {
   if (!st?.report) return;
   harmonicsReport(D, normalizeState(st), ctx);
 });
+
+// ---------------- Sonraki modüllere THDi (ext-api getHarmonics / getHarmonicThdi) ----------------
+registerHarmonicSource(() => {
+  const st = getHost()?.project?.()?.ext?.[KEY];
+  return st ? projectHarmonicProfiles(st) : [];
+}, KEY);

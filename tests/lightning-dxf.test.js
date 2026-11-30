@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
@@ -61,7 +62,7 @@ test('metraj kancası: genel metrajda YK satırları, bloklar sembol sayımında
   assert.ok(q.notes.some((n) => n.startsWith('Yıldırımdan korunma')));
 });
 
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 const parse = (buf) => {
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
   const ptr = lib.dwg_read_data(ab, Dwg_File_Type.DXF);

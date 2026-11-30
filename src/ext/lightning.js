@@ -174,7 +174,7 @@ function hubDialog() {
 // =====================================================================================
 // YKCUBUK — planda yakalama çubuğu
 // =====================================================================================
-registerCommand(['YKCUBUK', 'YKÇUBUK'], 'lps_rod');
+registerCommand(['YKCUBUK', 'YKÇUBUK', 'LPSROD'], 'lps_rod');
 registerAction('lps_rod', (ed, app) => { if (guard(app)) ed.run('lps_rodplace'); });
 /** Yükseklik girdisi: "3", "2.5" ya da "H=2,5" / "Y=2,5" (virgüllü ondalık yalnız önekle — "x,y" koordinatıyla karışmasın) */
 export const parseH = (s) => {
@@ -220,7 +220,7 @@ registerTool('lps_rodplace', (ed) => {
 // =====================================================================================
 // YKPLAN — yuvarlanan küre, plan (referans düzlemi)
 // =====================================================================================
-registerCommand(['YKPLAN', 'YKKURE', 'YKKÜRE'], 'lps_plan');
+registerCommand(['YKPLAN', 'YKKURE', 'YKKÜRE', 'LPSPLAN'], 'lps_plan');
 registerAction('lps_plan', (ed, app) => {
   if (!guard(app)) return;
   const doc = ed.doc;
@@ -303,7 +303,7 @@ function planDialog(ring, rods, auto) {
 // =====================================================================================
 // YKUC — kesitte yakalama ucu (düşey çizgi)
 // =====================================================================================
-registerCommand(['YKUC', 'YKUÇ'], 'lps_secrod');
+registerCommand(['YKUC', 'YKUÇ', 'LPSTIP'], 'lps_secrod');
 registerAction('lps_secrod', (ed, app) => { if (guard(app)) ed.run('lps_secrodplace'); });
 registerTool('lps_secrodplace', (ed) => {
   const st = state();
@@ -328,7 +328,7 @@ registerTool('lps_secrodplace', (ed) => {
 // =====================================================================================
 // YKKESIT — kesitte küre yuvarlama
 // =====================================================================================
-registerCommand(['YKKESIT', 'YKKESİT'], 'lps_section');
+registerCommand(['YKKESIT', 'YKKESİT', 'LPSSECTION'], 'lps_section');
 registerAction('lps_section', (ed, app) => {
   if (!guard(app)) return;
   const doc = ed.doc;
@@ -407,7 +407,7 @@ function sectionDialog(segs, nEnt, nLps) {
 // =====================================================================================
 // YKAG — ağ (göz) denetimi
 // =====================================================================================
-registerCommand(['YKAG', 'YKAĞ'], 'lps_mesh');
+registerCommand(['YKAG', 'YKAĞ', 'LPSMESH'], 'lps_mesh');
 registerAction('lps_mesh', (ed, app) => {
   if (!guard(app)) return;
   const doc = ed.doc;
@@ -493,7 +493,7 @@ function meshDialog(ring, condIds, auto) {
 // =====================================================================================
 // YKINIS — iniş iletkenleri
 // =====================================================================================
-registerCommand(['YKINIS', 'YKİNİŞ', 'YKINIŞ', 'YKİNIS'], 'lps_down');
+registerCommand(['YKINIS', 'YKİNİŞ', 'YKINIŞ', 'YKİNIS', 'LPSDOWN'], 'lps_down');
 registerAction('lps_down', (ed, app) => {
   if (!guard(app)) return;
   const doc = ed.doc;
@@ -611,7 +611,7 @@ function sepResultNodes(st) {
   if (st.kcMode !== 'user') out.push(h('div', { class: 'muted' }, 'Tablo 12 notu: değerler B tipi topraklama düzenlerinde; A tipinde yalnız komşu elektrot dirençleri en çok 2 kat farklıysa geçerlidir, aksi halde kc = 1 alınır.'));
   return out;
 }
-registerCommand(['YKAYIRMA', 'YKAYIRMAMESAFESI'], 'lps_sep');
+registerCommand(['YKAYIRMA', 'YKAYIRMAMESAFESI', 'LPSSEP'], 'lps_sep');
 registerAction('lps_sep', () => sepDialog());
 function sepDialog() {
   const H = getHost(), { h } = H;
@@ -634,7 +634,7 @@ const SEP_NOTE = 'Ayırma mesafesi, yakalama ucu/iletkeni veya iniş iletkeni il
 // =====================================================================================
 // (proje verisine dokunmadan okur: yıldırım hesabı hiç açılmamış projede ext.lightning oluşturulmaz)
 registerBoqSection((doc) => { const H = getHost(); return lpsBoq(doc, { toM: H?.unitMm ? H.unitMm() / 1000 : 1, defaultL: H?.project?.()?.ext?.[KEY]?.Hb ?? '' }); });
-registerCommand(['YKMETRAJ'], 'lps_boq');
+registerCommand(['YKMETRAJ', 'LPSBOQ'], 'lps_boq');
 registerAction('lps_boq', () => boqDialog());
 function boqDialog() {
   const H = getHost(), { h } = H;

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
@@ -72,7 +73,7 @@ test('çizim nesneleri: çerçeve, ızgara, eğriler; DXF 2004 ezdxf denetimi ve
   doc.addEntities('grafik', ents);
   const dxf = writeDxf2004(doc);
   // libredwg ile geri okuma
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = Buffer.from(dxf, 'latin1');
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
   const raw = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);

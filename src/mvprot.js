@@ -12,8 +12,10 @@
 //
 // Trafo kısa devre ısıl dayanımı — IEC 60076-5:2006 madde 4.1.2–4.1.3:
 //   I = U / (√3·(Zt + Zs)),  Zt = zt·Ur²/(100·Sr),  Zs = Us²/S ;  süre 2 s (aksi belirtilmedikçe)
-// Dyn (üçgen / topraklı yıldız) trafoda AG arızasının OG hat akımı (AG 3 faz arızası tabanında birim değer):
-//   3 faz 1,0 · faz-faz 2/√3 ≈ 1,15 (bir fazda) · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — S&C Data Bulletin 240-110 Tablo III,
+// Dyn (üçgen / topraklı yıldız) trafoda AG arızasının OG hat akımı — çarpan, AYNI TÜR AG arıza akımının (dönüştürme
+// oranıyla OG'ye indirgenmiş) değerine uygulanır (AG 3 faz arızası tabanında değil):
+//   3 faz 1,0 · faz-faz 2/√3 ≈ 1,15 (bir fazda; AG faz-faz akımı = (√3/2)·Ik3 olduğundan OG'de en büyük hat akımı = Ik3 indirgenmiş)
+//   · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — türetme: simetrili bileşenler, üçgen sargıda sıfır bileşen dolaşır; S&C Data Bulletin 240-110 Tablo III,
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { band } from './selectivity.js';
 
