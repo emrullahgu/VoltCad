@@ -294,8 +294,8 @@ export class CadDocument {
         const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id));
         if (gone.length) {
           this.constraints = this.constraints.filter((c) => !gone.includes(c));
-          const prev = hooks;
-          hooks = { undo: () => { prev?.undo?.(); this.constraints.push(...gone); }, redo: () => { this.constraints = this.constraints.filter((c) => !gone.includes(c)); prev?.redo?.(); } };
+          const prev = hooks; // ...prev: journal / bytes gibi üst veriler sarmalayıcıda korunur (İşlem günlüğü)
+          hooks = { ...prev, undo: () => { prev?.undo?.(); this.constraints.push(...gone); }, redo: () => { this.constraints = this.constraints.filter((c) => !gone.includes(c)); prev?.redo?.(); } };
         }
       }
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));

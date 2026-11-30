@@ -254,3 +254,52 @@ test('registerCommitHook: commit, geri al, yinele bildirilir; kaldırma işlevi 
   doc.addEntities('Sonra', [line(0, 0)]);
   assert.deepEqual(seen, [['commit', 'Ekle'], ['undo', 'Ekle'], ['redo', 'Ekle']]);
 });
+
+// ---- inceleme düzeltmeleri (d2/journal-fix)
+test('blok başvurusu: DIMENSION / ARC_DIMENSION / LARGE_RADIAL_DIMENSION / ACAD_TABLE e.name ile kullanılan blok silinemez', () => {
+  for (const type of ['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']) {
+    const doc = new CadDocument();
+    doc.blocks.set('DIMB', { name: 'DIMB', basePoint: { x: 0, y: 0, z: 0 }, entities: [] });
+    doc.addEntities('ölçü', [{ type, layer: '0', name: 'DIMB' }]);
+    const r = applyOps(doc, [{ op: 'block', name: 'DIMB', delete: true }]);
+    assert.equal(r.ok, false, type);
+    assert.match(r.errors[0].message, /kullanımda/);
+    assert.ok(doc.blocks.has('DIMB'));
+    const s = applyOps(doc, [{ op: 'block', name: 'DIMB', delete: true, soft: true }]);
+    assert.ok(s.ok && s.noop, 'soft: sessizce atlanır');
+  }
+});
+
+test('DWG adları: anonim blok (*D1) ve dış başvuru katmanı (XR|DUVAR) kabul edilir; yasak karakterler yine reddedilir', () => {
+  const doc = new CadDocument();
+  const r = applyOps(doc, [
+    { op: 'layer', name: 'XR|DUVAR', props: { color: '#00ff00' } },
+    { op: 'block', name: '*D1', def: { entities: [line(0, 0, { layer: 'XR|DUVAR' })] } },
+    { op: 'add', entity: { type: 'DIMENSION', layer: 'XR|DUVAR', name: '*D1' } },
+  ]);
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.ok(doc.layers.has('XR|DUVAR') && doc.blocks.has('*D1'));
+  for (const bad of ['A*B', '*', '|DUVAR', 'XR|', 'A|B|C', 'a<b']) {
+    assert.equal(applyOps(doc, [{ op: 'layer', name: bad }]).ok, false, bad);
+  }
+  assert.equal(applyOps(doc, [{ op: 'block', name: '*D1x', def: {} }]).ok, false);
+});
+
+test('kısıtlamalı nesne silinince commit sarmalayıcısı hooks.journal ve bytes alanlarını korur', () => {
+  const doc = new CadDocument();
+  doc.addEntities('iki', [line(0, 0), line(0, 10)]);
+  const [id0] = doc.order;
+  const a = doc.items.get(id0).e.uid;
+  doc.constraints.push({ id: 1, type: 'fix', a: { id: id0 } });
+  const r = applyOps(doc, [{ op: 'del', uid: a }, { op: 'setvar', name: 'LTSCALE', value: 3 }], { cmd: 'X' });
+  assert.ok(r.ok);
+  const op = doc.undoStack.at(-1);
+  assert.equal(op.hooks.journal?.cmd, 'X');
+  assert.deepEqual(op.hooks.journal.ops, [{ op: 'setvar', name: 'LTSCALE', value: 3 }]);
+  assert.equal(doc.constraints.length, 0);
+  doc.undo();
+  assert.equal(doc.ltscale ?? 1, 1, 'geri al: değişken de döner');
+  assert.equal(doc.constraints.length, 1, 'geri al: kısıtlama döner');
+  doc.redo();
+  assert.equal(doc.ltscale, 3);
+});

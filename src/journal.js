@@ -6,14 +6,19 @@
 // İşlemler İşlem API'si biçimindedir (add/mod/del + setvar/layer/block/order): günlük yeniden oynatılabilir
 // (applyOps) ve makro kaydedici / AI ajanı / sürüm farkı aynı biçimi paylaşır (FreeCAD MacroManager fikri).
 //
-// Bellek: halka arabellek (varsayılan 1000 grup). Kalıcılık: depo (histstore.js) "oplog" deposuna, gecikmeli toplu yazım,
+// Bellek: halka arabellek (varsayılan 1000 grup) + bayt bütçesi (maxBytes, varsayılan 32 MB). Girdinin işlemleri canlı
+// nesne başvurusu olarak DEĞİL, kırpılmış (maxStr) JSON metni olarak tutulur; en.ops her okunuşta bu metinden çözülür.
+// Böylece günlük, geri alma yığınından atılan (UNDOMEM, undomem.js) nesneleri bellekte tutmaz.
+// Kalıcılık: depo (histstore.js) "oplog" deposuna, gecikmeli toplu yazım,
 // grup listesi JSON → gzip (CompressionStream varsa). Anahtar: "<docKey>/<zaman 15 hane>-<oturum>-<sıra 8 hane>".
-// Kalıcı günlük belge başına en çok maxChunks parça tutar (eskiler silinir).
+// Kalıcı günlük belge başına en çok maxChunks, tüm belgeler için en çok maxTotalChunks parça tutar (eskiler silinir).
 import { encodeText, decodeText, safeJson } from './histstore.js';
 
 export const JOURNAL_FORMAT = 'voltcad-oplog';
 export const JOURNAL_VERSION = 1;
-export const JOURNAL_DEFAULTS = { limit: 1000, opsLimit: 2000, flushDelay: 1500, flushCount: 50, maxChunks: 400, maxStr: 65536 };
+export const JOURNAL_DEFAULTS = { limit: 1000, opsLimit: 2000, flushDelay: 1500, flushCount: 50, maxChunks: 400, maxTotalChunks: 4000, maxStr: 65536, maxBytes: 32 * 1024 * 1024 };
+/** Girdinin bellekte kapladığı yer kestirimi: JSON metni (UTF-16, 2 bayt/karakter) + sabit üst veri */
+const entryBytes = (json) => json.length * 2 + 512;
 
 const pad = (n, w) => String(n).padStart(w, '0');
 
@@ -106,13 +111,24 @@ export class Journal {
   /** Serbest girdi (ör. 'load', 'version', 'note'); alanlar record ile aynı */
   add(fields) {
     if (!this.enabled) return null;
+    const { ops = [], ...rest } = fields || {};
+    // işlemler kırpılmış JSON metni olarak saklanır: canlı nesne başvurusu tutulmaz (UNDOMEM bütçesi delinmez)
+    const json = safeJson(Array.isArray(ops) ? ops : [], { maxStr: this.o.maxStr });
     const en = {
       id: `${this.session}-${pad(++this.seq, 8)}`, seq: this.seq, session: this.session, t: this.now(),
       kind: 'note', label: '', cmd: null, user: this.user, space: 'model', docKey: '', docName: '',
-      counts: { add: 0, mod: 0, del: 0, other: 0 }, ops: [], truncated: false, ...fields,
+      counts: { add: 0, mod: 0, del: 0, other: 0 }, truncated: false, ...rest,
     };
+    Object.defineProperty(en, 'ops', { get: () => JSON.parse(json), enumerable: true, configurable: true });
+    Object.defineProperty(en, 'bytes', { value: entryBytes(json), enumerable: false, configurable: true });
     this.entries.push(en);
-    if (this.entries.length > this.o.limit) this.entries.splice(0, this.entries.length - this.o.limit);
+    this.memBytes = (this.memBytes || 0) + en.bytes;
+    // halka arabellek: sayı sınırı ve bayt bütçesi (en yeni girdi her zaman kalır)
+    let drop = Math.max(0, this.entries.length - this.o.limit);
+    let b = this.memBytes;
+    for (let i = 0; i < drop; i++) b -= this.entries[i].bytes;
+    while (drop < this.entries.length - 1 && b > this.o.maxBytes) b -= this.entries[drop++].bytes;
+    if (drop) { this.entries.splice(0, drop); this.memBytes = b; }
     if (this.store && en.docKey) { this.pending.push(en); this.schedule(); }
     for (const fn of [...this.listeners]) { try { fn(en); } catch { /* yok say */ } }
     return en;
@@ -129,7 +145,11 @@ export class Journal {
     return out.slice();
   }
 
-  clearMemory(docKey = null) { this.entries = docKey ? this.entries.filter((e) => e.docKey !== docKey) : []; this.pending = docKey ? this.pending.filter((e) => e.docKey !== docKey) : []; }
+  clearMemory(docKey = null) {
+    this.entries = docKey ? this.entries.filter((e) => e.docKey !== docKey) : [];
+    this.pending = docKey ? this.pending.filter((e) => e.docKey !== docKey) : [];
+    this.memBytes = this.entries.reduce((s, e) => s + (e.bytes || 0), 0);
+  }
 
   // ---------------- kalıcılık ----------------
   schedule() {
@@ -160,6 +180,7 @@ export class Journal {
           this.pending.unshift(...list); // sonraki denemede yeniden yazılır
         }
       }
+      try { await this.pruneAll(); } catch (err) { this.lastError = err; }
     });
     return this.writing;
   }
@@ -168,6 +189,21 @@ export class Journal {
     const keys = await this.store.keys('oplog', docKey + '/');
     const extra = keys.length - this.o.maxChunks;
     for (let i = 0; i < extra; i++) await this.store.del('oplog', keys[i]);
+  }
+
+  /**
+   * Tüm belgeler için üst sınır (maxTotalChunks): en eski parçalar (anahtardaki zamana göre) silinir.
+   * Gerekçe: DWG ve UID kaydı olmayan DXF her açılışta yeni docKey alır (uiddxf.js applyDxfUids); belge başına
+   * kırpma bu "tek kullanımlık" anahtarların birikmesini önlemez.
+   */
+  async pruneAll() {
+    const keys = await this.store.keys('oplog', '');
+    const extra = keys.length - this.o.maxTotalChunks;
+    if (extra <= 0) return 0;
+    const tail = (k) => k.slice(k.lastIndexOf('/') + 1); // "<zaman 15 hane>-<oturum>-<sıra>": sözlük sırası = zaman sırası
+    const old = keys.slice().sort((a, b) => (tail(a) < tail(b) ? -1 : tail(a) > tail(b) ? 1 : 0)).slice(0, extra);
+    for (const k of old) await this.store.del('oplog', k);
+    return old.length;
   }
 
   /** Kalıcı günlük (belge): girdiler eskiden yeniye; limit: en son kaç girdi */

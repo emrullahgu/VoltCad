@@ -15,7 +15,7 @@ import { applyOps, makeVarAdapter, describe } from '../ops.js';
 import { Journal, entryText, exportJournal } from '../journal.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { formatBytes as formatBytesTr } from '../undomem.js';
-import { saveVersion, listVersions, loadVersion, deleteVersion, renameVersion, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
+import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
 import { CadDocument } from '../document.js';
 import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
@@ -109,7 +109,7 @@ async function saveNamed(name, desc = '') {
 }
 
 async function findVersion(nameOrId) {
-  const list = await listVersions(await resolveStore(), docKey());
+  const list = await listVersionsFor(await resolveStore(), docKey(), docName());
   const q = String(nameOrId ?? '').trim();
   return list.find((m) => m.id === q) || list.find((m) => m.name === q) || list.find((m) => m.name.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr')) || null;
 }
@@ -119,7 +119,9 @@ async function restoreVersion(meta, { ask = true } = {}) {
   const h = H(), d = mdoc();
   if (h.app?.inLayout) { msg('Sürüm geri yüklemek için Model sekmesine geçin', true); return false; }
   if (meta.docKey && meta.docKey !== docKey()) {
-    if (ask && !(await h.confirm('Başka çizimin sürümü', `"${meta.name}" başka bir çizime (${meta.fileName || 'adsız'}) ait. Yine de bu çizime uygulansın mı? UID'ler eşleşmeyeceği için çizim büyük ölçüde değişir.`, 'Uygula'))) return false;
+    if (ask && sameFileOtherKey(meta, docKey(), docName())) {
+      if (!(await h.confirm('Önceki oturumun sürümü', `"${meta.name}" aynı dosyanın (${meta.fileName}) önceki bir açılışına ait. DWG ve VoltCAD kimliği taşımayan DXF dosyaları her açılışta yeni nesne kimlikleri (UID) alır; bu yüzden geri yükleme tüm nesneleri silip sürümdekileri yeniden ekler (sonuç sürümle aynıdır, U ile geri alınır).`, 'Uygula'))) return false;
+    } else if (ask && !(await h.confirm('Başka çizimin sürümü', `"${meta.name}" başka bir çizime (${meta.fileName || 'adsız'}) ait. Yine de bu çizime uygulansın mı? UID'ler eşleşmeyeceği için çizim büyük ölçüde değişir.`, 'Uygula'))) return false;
   }
   const native = await loadVersion(await resolveStore(), meta.id);
   const { ops, stats } = diffToOps(d, native);
@@ -239,7 +241,7 @@ async function renderPalette(el) {
   const key = docKey();
   const store = await resolveStore();
   let versions = [];
-  try { versions = await listVersions(store, showAll ? null : key); } catch (err) { msg('Sürümler okunamadı: ' + err.message, true); }
+  try { versions = await (showAll ? listVersions(store, null) : listVersionsFor(store, key, docName())); } catch (err) { msg('Sürümler okunamadı: ' + err.message, true); }
   const nameIn = h('input', { placeholder: defaultVersionName(versions.filter((m) => m.docKey === key)), style: 'flex:1;min-width:0' });
   const save = async () => { try { const m = await saveNamed(nameIn.value); msg(`Sürüm kaydedildi: ${m.name} (${formatBytesTr(m.bytes)})`); } catch (err) { msg(err.message, true); } };
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
@@ -398,7 +400,7 @@ function versionTool(ed) {
       const v = up(s), raw = String(s ?? '').trim();
       if (t.step === 'main') {
         if (OPT.list.test(v)) {
-          resolveStore().then((st) => listVersions(st, docKey())).then((l) => msg(l.length ? `Sürümler (${l.length}): ${l.map((m) => `${m.name} [${fmtT(m.t)}]`).join(', ')}` : 'Bu çizimin kayıtlı sürümü yok'));
+          resolveStore().then((st) => listVersionsFor(st, docKey(), docName())).then((l) => msg(l.length ? `Sürümler (${l.length}): ${l.map((m) => `${m.name} [${fmtT(m.t)}]`).join(', ')}` : 'Bu çizimin kayıtlı sürümü yok'));
           return true;
         }
         for (const op of ['save', 'restore', 'del']) {

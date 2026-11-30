@@ -34,6 +34,12 @@ const LAYER_BOOL = ['off', 'frozen', 'locked', 'plot'];
 
 /** Katman / blok adı geçerli mi (AutoCAD'de yasak karakterler yok, 1–255 karakter, baş/son boşluk yok) */
 export const nameOk = (n) => typeof n === 'string' && n.length > 0 && n.length <= 255 && n.trim() === n && !BAD_NAME_RE.test(n);
+/** Dış başvuruya bağımlı ad ("XR|DUVAR"): DWG/DXF'te geçerlidir; iki parça da nameOk olmalı */
+const xrefNameOk = (n) => typeof n === 'string' && n.length <= 255 && /^[^|]+\|[^|]+$/.test(n) && n.split('|').every(nameOk);
+/** Katman adı: nameOk ya da dış başvuruya bağımlı ad (sürüm geri yükleme / günlük yeniden oynatma bunları taşır) */
+export const layerNameOk = (n) => nameOk(n) || xrefNameOk(n);
+/** Blok adı: nameOk, dış başvuruya bağımlı ad ya da anonim blok (*D1 ölçü, *U12, *X3 tarama, *T5 tablo, *E, *A) */
+export const blockNameOk = (n) => nameOk(n) || xrefNameOk(n) || (typeof n === 'string' && /^\*[A-Za-z][0-9]{0,9}$/.test(n));
 
 let seq = 0;
 /** Belgede kullanılmayan yeni nesne kimliği (iç sayısal id; editor/arrays aralıklarından ayrı) */
@@ -158,7 +164,7 @@ export function queryEntities(doc, filter = {}) {
 function checkEntity(ent, layerExists = () => false) {
   if (!isObj(ent)) throw new Error('entity bir nesne olmalı');
   if (typeof ent.type !== 'string' || !TYPE_RE.test(ent.type)) throw new Error('entity.type geçersiz');
-  if (ent.layer != null && !layerExists(String(ent.layer)) && !nameOk(String(ent.layer))) throw new Error(`Geçersiz katman adı: ${ent.layer}`);
+  if (ent.layer != null && !layerExists(String(ent.layer)) && !layerNameOk(String(ent.layer))) throw new Error(`Geçersiz katman adı: ${ent.layer}`);
   let c;
   try { c = structuredClone(ent); } catch { throw new Error('entity kopyalanamıyor (işlev / özel nesne içeriyor)'); }
   if (c.layer == null || c.layer === '') c.layer = '0'; else c.layer = String(c.layer);
@@ -172,8 +178,10 @@ function checkLayerProps(p) {
   try { return structuredClone(p); } catch { throw new Error('props kopyalanamıyor'); }
 }
 const defaultLayer = (name) => ({ name, color: '#ffffff', off: false, frozen: false, locked: false });
-/** Bir nesnenin (ve iç içe ATTRIB'lerin) başvurduğu bloklar */
-const blockRefs = (e) => (e && (e.type === 'INSERT' || e.type === 'MINSERT') ? [e.name, e.blockName].filter(Boolean) : e?.type === 'DIMENSION' && e.block ? [e.block] : []);
+/** Blok başvurusu taşıyan nesne tipleri (çizim: geometry.js tess — INSERT / ölçüler / tablo e.name ile; temizle: modify.js purgeInfo) */
+const BLOCK_REF_TYPES = new Set(['INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
+/** Bir nesnenin başvurduğu bloklar (name / blockName; DIMENSION için eski block alanı da) */
+const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockName, e.type === 'DIMENSION' ? e.block : null].filter((x) => typeof x === 'string' && x) : []);
 
 // ---------------------------------------------------------------- applyOps
 /**
@@ -274,7 +282,7 @@ export function applyOps(doc, ops, opts = {}) {
           break;
         }
         case 'layer': {
-          if (!nameOk(o.name) && !doc.layers.has(o.name)) throw new Error(`Geçersiz katman adı: ${o.name}`);
+          if (!layerNameOk(o.name) && !doc.layers.has(o.name)) throw new Error(`Geçersiz katman adı: ${o.name}`);
           const s = layerState(o.name);
           if (o.delete) {
             if (o.name === '0') throw new Error('0 katmanı silinemez');
@@ -290,7 +298,7 @@ export function applyOps(doc, ops, opts = {}) {
           break;
         }
         case 'block': {
-          if (!nameOk(o.name) && !doc.blocks.has(o.name)) throw new Error(`Geçersiz blok adı: ${o.name}`);
+          if (!blockNameOk(o.name) && !doc.blocks.has(o.name)) throw new Error(`Geçersiz blok adı: ${o.name}`);
           if (/^\*(model|paper)_space/i.test(o.name)) throw new Error('Model/kâğıt alanı blokları değiştirilemez');
           const s = blockState(o.name);
           if (o.delete) {
@@ -453,7 +461,7 @@ export function applyOps(doc, ops, opts = {}) {
   const changedBlocks = new Set([...blockPre, ...blockPost].map((b) => b.name));
   const rebuildInserts = () => {
     if (!changedBlocks.size) return;
-    for (const it of doc.items.values()) if (it.e?.type === 'INSERT' || it.e?.type === 'MINSERT' || it.e?.type === 'DIMENSION') doc._build(it); // iç içe bloklar için tüm başvurular
+    for (const it of doc.items.values()) if (BLOCK_REF_TYPES.has(it.e?.type)) doc._build(it); // iç içe bloklar için tüm başvurular
   };
   const applyOrder = (list) => {
     const m = uidToId();

@@ -194,3 +194,36 @@ test('eklenti: model ve pafta değişiklikleri kaydedilir, geçici belgeler kayd
   assert.deepEqual(en.map((e) => [e.label, e.space, e.cmd, e.docName]), [['Çizgi', 'model', 'line', 'deneme.dxf'], ['Not', 'pafta: A1', 'line', 'deneme.dxf']]);
   setHost(null);
 });
+
+// ---- inceleme düzeltmeleri (d2/journal-fix)
+test('bellek: girdiler canlı nesne tutmaz (kırpılmış JSON), bayt bütçesi en eskileri atar', () => {
+  const j = new Journal({ maxStr: 100, maxBytes: 20000 });
+  const doc = new CadDocument();
+  const off = attach(doc, j);
+  try {
+    doc.addEntities('büyük', [line(0, 0, { src: 'x'.repeat(5000) })]);
+    const en = j.entries[0];
+    const live = doc.items.get(doc.order[0]).e;
+    assert.notEqual(en.ops[0].entity, live, 'kopya, başvuru değil');
+    assert.deepEqual(en.ops[0].entity.src, { $kirpildi: 5000 }, 'bellekte de kırpıldı');
+    live.startPoint.x = 99;
+    assert.equal(en.ops[0].entity.startPoint.x, 0, 'sonraki değişiklik günlüğü etkilemez');
+    for (let i = 0; i < 200; i++) doc.addEntities('ç', [line(i, i)]);
+    assert.ok(j.entries.length < 201, 'bütçe aşılınca eskiler atıldı');
+    assert.ok(j.memBytes <= 20000, `memBytes ${j.memBytes}`);
+    assert.equal(j.entries.at(-1).ops[0].entity.startPoint.x, 199, 'en yeni kalır');
+    assert.equal(j.memBytes, j.entries.reduce((s, e) => s + e.bytes, 0));
+    j.clearMemory();
+    assert.equal(j.memBytes, 0);
+  } finally { off(); }
+});
+
+test('kalıcılık: tüm belgeler için üst sınır (maxTotalChunks) en eski parçaları siler', async () => {
+  const store = memoryStore();
+  let t = 1000;
+  const j = new Journal({ store, maxTotalChunks: 3, now: () => t, ...manual() });
+  for (const k of ['A', 'B', 'C', 'D', 'E']) { t += 10; j.add({ kind: 'note', label: k, docKey: 'K' + k }); await j.flush(); }
+  const keys = await store.keys('oplog', '');
+  assert.equal(keys.length, 3);
+  assert.deepEqual(keys.map((k) => k.split('/')[0]).sort(), ['KC', 'KD', 'KE']);
+});

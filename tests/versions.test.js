@@ -140,3 +140,38 @@ test('kapsam dışı bölümler bildirilir', () => {
   n.constraints = [{ id: 1 }];
   assert.deepEqual(outOfScope(doc, n), ['paftalar', 'kısıtlamalar']);
 });
+
+// ---- inceleme düzeltmeleri (d2/journal-fix)
+test('geri yükleme: PURGE ile silinmiş anonim ölçü bloğu (*D1) ve dış başvuru katmanı (XR|DUVAR) geri gelir', async () => {
+  const { purgeInfo } = await import('../src/modify.js');
+  const doc = new CadDocument();
+  doc.addLayer('XR|DUVAR', '#808080');
+  doc.blocks.set('*D1', { name: '*D1', basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0)] });
+  doc.addEntities('ilk', [{ type: 'DIMENSION', layer: '0', name: '*D1' }, line(0, 5, { layer: 'XR|DUVAR' })]);
+  doc.undoStack.length = 0;
+  const native = JSON.parse(JSON.stringify(doc.toNative({ app: 'VoltCAD' }))); // toNative katman / blok UID'lerini de atar
+  const before = state(doc);
+  // ölçü ve duvar silinir, PURGE başvurulmayan blok / katmanı kaldırır
+  assert.ok(applyOps(doc, doc.order.map((id) => ({ op: 'del', uid: doc.items.get(id).e.uid }))).ok);
+  const p = purgeInfo(doc);
+  assert.ok(p.blocks.includes('*D1') && p.layers.includes('XR|DUVAR'));
+  for (const b of p.blocks) doc.blocks.delete(b);
+  for (const l of p.layers) doc.layers.delete(l);
+  const r = applyOps(doc, diffToOps(doc, native).ops);
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.equal(state(doc), before);
+});
+
+test('listVersionsFor: aynı dosya adlı (yeni docKey ile yeniden açılmış DWG) sürümler de listelenir', async () => {
+  const { listVersionsFor, sameFileOtherKey } = await import('../src/versions.js');
+  const store = memoryStore();
+  const a = sample(), b = sample(), c = sample();
+  const m1 = await saveVersion(store, a.toNative(), { name: 'v1', fileName: 'C:\\proje\\A.dwg', now: 1000 });
+  await saveVersion(store, c.toNative(), { name: 'başka', fileName: 'B.dwg', now: 2000 });
+  const mine = await saveVersion(store, b.toNative(), { name: 'v2', fileName: 'a.DWG', now: 3000 });
+  const l = await listVersionsFor(store, b.uid, 'A.dwg');
+  assert.deepEqual(l.map((m) => m.name), ['v2', 'v1']);
+  assert.equal(sameFileOtherKey(m1, b.uid, 'A.dwg'), true);
+  assert.equal(sameFileOtherKey(mine, b.uid, 'A.dwg'), false);
+  assert.deepEqual((await listVersionsFor(store, b.uid, '')).map((m) => m.name), ['v2']);
+});

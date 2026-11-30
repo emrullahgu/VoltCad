@@ -67,6 +67,23 @@ export async function listVersions(store, docKey = null) {
   return out.sort((a, b) => b.t - a.t || (b.id < a.id ? -1 : 1));
 }
 
+/** Dosya adının karşılaştırma anahtarı (klasör ve büyük/küçük harf yok sayılır) */
+const fileKey = (f) => String(f ?? '').split(/[\\/]/).pop().toLocaleLowerCase('tr');
+
+/**
+ * Belgenin sürümleri: docKey eşleşenler + aynı dosya adlı olanlar (sameFile: true).
+ * Gerekçe: DWG ve VoltCAD UID kaydı olmayan DXF her açılışta yeni doc.uid alır (uiddxf.js applyDxfUids),
+ * bu yüzden aynı dosyanın önceki oturumdaki sürümleri ancak dosya adıyla bulunabilir.
+ */
+export async function listVersionsFor(store, docKey, fileName = '') {
+  const all = await listVersions(store, null);
+  const fk = fileKey(fileName);
+  return all.filter((m) => m.docKey === docKey || (fk && fileKey(m.fileName) === fk));
+}
+
+/** Sürüm başka bir belge anahtarına ait ama aynı dosya adını taşıyor mu */
+export const sameFileOtherKey = (meta, docKey, fileName) => !!meta && meta.docKey !== docKey && !!fileKey(fileName) && fileKey(meta.fileName) === fileKey(fileName);
+
 export async function getVersionMeta(store, id) { return store.get('versions', 'm/' + id); }
 
 /** Sürümün belgesini (göç edilmiş .vcad nesnesi) yükler */

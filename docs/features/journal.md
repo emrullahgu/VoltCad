@@ -77,10 +77,11 @@ Kalıcı her belge değişikliği bir girdi olarak kaydedilir: `commit` (tüm ko
   - UNDO BEgin/End birleşik adımları düzleştirilir.
   - Girdiler sırayla `applyOps` ile boş belgeye uygulanınca aynı çizim (UID'ler dahil) elde edilir (test edildi).
   - Makro kaydedici, AI ajanı ve sürüm farkı aynı biçimi paylaşır. Bu, FreeCAD `doCommand` → MacroManager deseninin fikridir; kod alınmadı.
-- **Bellek:** halka arabellek, 1000 girdi. Tek girdide en çok 2000 işlem tutulur; fazlası kırpılır (`truncated`), sayımlar tam kalır.
+- **Bellek:** halka arabellek, en çok 1000 girdi ve 32 MB (`maxBytes`; kestirim: girdinin JSON metni × 2 bayt + 512). Bütçe aşılınca en eski girdiler atılır, en yeni girdi her zaman kalır. Tek girdide en çok 2000 işlem tutulur; fazlası kırpılır (`truncated`), sayımlar tam kalır.
+  - Girdinin işlemleri canlı nesne başvurusu olarak değil, kırpılmış JSON metni olarak saklanır; `en.ops` her okunuşta bu metinden çözülür (yeni bir kopya). Böylece günlük, UNDOMEM ile geri alma yığınından atılan nesneleri bellekte tutmaz. 64 KB üstü dizeler bellekte de `{$kirpildi: uzunluk}` olur.
 - **Kalıcılık:** IndexedDB `oplog` deposu, anahtar `<docKey>/<zaman>-<oturum>-<sıra>`.
   - Girdiler 1,5 saniye gecikmeyle ya da 50 girdide bir, belge başına tek parça olarak yazılır. Sayfa kapanırken veya arka plana geçerken de yazılır.
-  - Belge başına en çok 400 parça tutulur; eskiler silinir.
+  - Belge başına en çok 400 parça, tüm belgeler için en çok 4000 parça (`maxTotalChunks`) tutulur; eskiler (anahtardaki zamana göre) silinir.
   - 64 KB'tan uzun dizeler günlükte `{$kirpildi: uzunluk}` olur (ör. gömülü resim). Sürümlerde kırpma yapılmaz.
   - Yazma hatasında (ör. kota dolu) girdiler kaybolmaz; sonraki yazımda yeniden denenir.
 - Pafta değişiklikleri model belgesinin anahtarıyla, alan adı belirtilerek kaydedilir. Geçici belgeler (önizleme, hesap) kaydedilmez.
@@ -113,9 +114,9 @@ const off = api.onChange((ev) => { /* {kind, label, space, added, modified, dele
 | `{op:'mod', uid, entity}` | Nesnenin tamamını değiştirir; UID aynı kalır. |
 | `{op:'del', uid}` | Siler. |
 | `{op:'setvar', name, value}` | LTSCALE, INSUNITS, PSLTSCALE ve `registerSysvar` kayıtları. Her değişkenin kendi doğrulaması uygulanır; salt okunurlar reddedilir. |
-| `{op:'layer', name, props?, replace?}` | Katman oluşturur ya da özelliklerini değiştirir. `color` `#rrggbb` olmalı; `off`, `frozen`, `locked`, `plot` boolean. |
+| `{op:'layer', name, props?, replace?}` | Katman oluşturur ya da özelliklerini değiştirir. Ad: AutoCAD yasak karakterleri yok, 1–255 karakter; dış başvuruya bağımlı ad (`XR\|DUVAR`) da kabul edilir. `color` `#rrggbb` olmalı; `off`, `frozen`, `locked`, `plot` boolean. |
 | `{op:'layer', name, delete:true, soft?}` | Boş katmanı siler. `0` ve geçerli katman silinemez. |
-| `{op:'block', name, def}` / `{…, delete:true}` | Blok tanımını oluşturur, değiştirir ya da (başvurusu yoksa) siler. INSERT'ler yeniden kurulur. |
+| `{op:'block', name, def}` / `{…, delete:true}` | Blok tanımını oluşturur, değiştirir ya da (başvurusu yoksa) siler. Anonim bloklar (`*D1`, `*U12`, `*X3`, `*T5`) ve dış başvuru adları kabul edilir. Başvuru sayılanlar: INSERT/MINSERT `name`/`blockName`, DIMENSION, ARC_DIMENSION, LARGE_RADIAL_DIMENSION ve ACAD_TABLE `name` (ölçü/tablo bloğu). Bu nesneler yeniden kurulur. |
 | `{op:'order', uids, soft?}` | Çizim sırası: listedekiler bu sırayla başa, kalanlar eski sıralarıyla sonra gelir. |
 
 **Anlam:**
@@ -135,4 +136,7 @@ const off = api.onChange((ev) => { /* {kind, label, space, added, modified, dele
 - **Doğrulama yüzeyseldir.** `type` alanı için yalnız biçim denetlenir. Nesne alanlarının anlamı (ör. geçerli geometri) çağıranın sorumluluğundadır. Kilitli katmanlar API'yi engellemez.
 - **Komut adı yaklaşıktır.** Tutamaç düzenlemesi gibi komutsuz değişikliklerde son komut görünebilir.
 - **`api.setvar` geri alınamaz** (SETVAR gibi). Geri alınabilir değişken değişikliği için `applyOps([{op:'setvar', …}])` kullanılır.
+- **DWG ve UID kaydı olmayan DXF her açılışta yeni kimlik alır** (`uiddxf.js` `applyDxfUids`: belge ve nesne UID'leri yalnız VoltCAD'in yazdığı DXF XRECORD/XDATA'sından geri okunur). Sonuçları:
+  - Geçmiş paleti, belge anahtarı tutmasa da **aynı dosya adlı** sürümleri listeler (`listVersionsFor`). Böyle bir sürüm geri yüklenirken "Önceki oturumun sürümü" onayı sorulur; UID'ler eşleşmediği için geri yükleme tüm nesneleri silip sürümdekileri yeniden ekler (sonuç sürümle aynıdır, tek adımda geri alınır).
+  - Kalıcı günlük belge anahtarına bağlıdır: "Önceki oturumlar" yalnız aynı anahtarla yazılmış girdileri gösterir. Bir DWG'nin önceki açılışlarının günlüğü ayrı anahtarlar altında kalır ve genel 4000 parça sınırıyla zamanla silinir. Kalıcı kimlik için çizimi VoltCAD DXF ya da .vcad olarak kaydedin.
 - **gzip yoksa** (`CompressionStream` bulunmayan ortam) kayıtlar düz metin olarak yazılır (`enc:'none'`). Okuma iki biçimi de destekler.
