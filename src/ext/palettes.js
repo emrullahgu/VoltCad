@@ -719,3 +719,22 @@ registerCommand(['KISAYOL', 'KISAYOLLAR', 'CUI'], 'shortcuts');
 registerAction('shortcuts', () => shortcutDialog());
 registerMenuItem({ label: 'Araç paletleri', kbd: 'PALET', run: () => showTab() });
 registerMenuItem({ label: 'Klavye kısayolları…', kbd: 'KISAYOL', run: () => shortcutDialog() });
+
+// ---- d2x/actrec ----
+/** Dışarıdan makro öğesi ekler (ör. ACTRECORD kaydı); palet yoksa oluşturulur. Dönüş: {item, palette} ya da null */
+export function addMacroItem({ label, macro }, paletteName = 'Makrolar') {
+  const st = S();
+  const it = P.sanitizeItem({ kind: 'macro', label, macro });
+  if (!it) return null;
+  let pal = st.store.palettes.find((p) => p.name === paletteName);
+  if (!pal) {
+    if (st.store.palettes.length >= P.LIMITS.palettes) return null;
+    pal = { id: P.newId('p'), name: paletteName, items: [] };
+    st.store.palettes.push(pal);
+  }
+  if (pal.items.length >= P.LIMITS.items) return null;
+  pal.items.push(it);
+  if (storage()) persist();
+  rerender();
+  return { item: it, palette: pal };
+}

@@ -1,6 +1,7 @@
 // VoltCAD AutoLISP yorumlayıcısı (alt küme). Not: Lisp#eval kendi ifade değerlendiricimizdir, JavaScript eval() kullanılmaz. Korumalı alanda çalışır: dosya sistemi / ağ / JS erişimi yoktur.
 // Tam sayılar BigInt (AutoLISP INT, bölme kesirli kısmı atar), gerçek sayılar Number (REAL).
 import { cleanMText } from './geometry.js';
+import { SYSVARS, sysvarToLisp } from './sysvars.js';
 
 export class Sym { constructor(name) { this.name = name; } toString() { return this.name; } }
 const SYMS = new Map();
@@ -541,24 +542,17 @@ function installEntityFns(ip) {
     return null;
   });
   const sysvars = ip.sysvars = new Map();
-  const vars = {
-    CLAYER: [() => host.editor.currentLayer, (v) => { if (!doc().layers.has(v)) throw new LispError('katman yok: ' + v); host.editor.currentLayer = v; host.app?.onLayers?.(); }],
-    CECOLOR: [() => (host.editor.currentColor === 256 ? 'BYLAYER' : host.editor.currentColor === 0 ? 'BYBLOCK' : String(host.editor.currentColor)), (v) => { host.editor.currentColor = /bylayer/i.test(v) ? 256 : /byblock/i.test(v) ? 0 : Number(v); }],
-    TEXTSIZE: [() => host.app?.textHeight || host.editor.defaultTextHeight(), (v) => { host.app.textHeight = num(v); }],
-    // osmode: OSNAP eklentisinin sürekli yakalama maskesi (yoksa önceki sabit 4133); F3 kapalıyken 16384 biti (AutoCAD).
-    // 0 atanınca maske de 0 olur ve 0 okunur (AutoCAD: (setvar "OSMODE" 0) → (getvar "OSMODE") = 0)
-    OSMODE: [() => ('osmode' in host.editor ? ((host.editor.osmode | 0) === 0 ? 0n : BigInt((host.editor.osmode | 0) | (host.editor.osnap ? 0 : 16384))) : host.editor.osnap ? 4133n : 0n), (v) => { const n = num(v); host.editor.osnap = n !== 0 && !(n & 16384); if ('osmode' in host.editor && ((n & 16383) || n === 0)) host.editor.osmode = n & 16383; }],
-    ORTHOMODE: [() => (host.editor.ortho ? 1n : 0n), (v) => { host.editor.ortho = num(v) !== 0; }],
-    INSUNITS: [() => BigInt(doc().units ?? 0), (v) => { doc().units = Number(v); }],
-    LTSCALE: [() => doc().ltscale || 1, (v) => { doc().ltscale = num(v); host.app?.renderer.request(); }],
-    DWGNAME: [() => host.app?.fileName || 'Çizim.dxf'], DWGPREFIX: [() => ''], ACADVER: [() => 'VoltCAD'], PRODUCT: [() => 'VoltCAD'],
-    CDATE: [() => { const t = new Date(); return +`${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}.${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}${String(t.getSeconds()).padStart(2, '0')}`; }],
-    EXTMIN: [() => { const e = doc().extents(); return e ? [e[0], e[1], 0] : [0, 0, 0]; }], EXTMAX: [() => { const e = doc().extents(); return e ? [e[2], e[3], 0] : [0, 0, 0]; }],
-    VIEWCTR: [() => [host.app.renderer.view.cx, host.app.renderer.view.cy, 0]],
-    LASTPOINT: [() => host.lastPoint || [0, 0, 0], (v) => { host.lastPoint = pt(v); }],
-  };
-  d('GETVAR', ([n]) => { const k = str(n).toUpperCase(); if (vars[k]) return vars[k][0](); return sysvars.has(k) ? sysvars.get(k) : null; });
-  d('SETVAR', ([n, v]) => { const k = str(n).toUpperCase(); if (vars[k]?.[1]) vars[k][1](v); else sysvars.set(k, v); return v; });
+  // Sistem değişkenleri: tek kaynak src/sysvars.js (SYSVARS — yerleşik CLAYER, OSMODE … ve registerSysvar kayıtları).
+  // Tabloda olmayan adlar eskisi gibi yorumlayıcıya özel geçici bir tabloda tutulur.
+  const vctx = { get doc() { return doc(); }, get editor() { return host.editor; }, get app() { return host.app; }, get lastPoint() { return host.lastPoint; }, set lastPoint(v) { host.lastPoint = v; } };
+  const jsv = (v) => (typeof v === 'bigint' ? Number(v) : Array.isArray(v) ? v.map(jsv) : v);
+  d('GETVAR', ([n]) => { const k = str(n).toUpperCase(); const e = SYSVARS.entry(k); if (e) return sysvarToLisp(e, SYSVARS.get(k, vctx)); return sysvars.has(k) ? sysvars.get(k) : null; });
+  d('SETVAR', ([n, v]) => {
+    const k = str(n).toUpperCase();
+    if (!SYSVARS.has(k)) { sysvars.set(k, v); return v; }
+    try { SYSVARS.set(k, jsv(v), { ctx: vctx, source: 'lisp' }); } catch (err) { throw new LispError(err.message); }
+    return v;
+  });
   // komut çalıştırma
   d('COMMAND', async (a) => { await host.command(a); return null; });
   d('VL-CMDF', async (a) => { await host.command(a); return T; });

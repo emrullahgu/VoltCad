@@ -66,6 +66,7 @@ export function writeDxf2004(doc) {
   setHeader('$PSLTSCALE', [[70, doc.psltscale === 0 ? '0' : '1']]);
   setHeader('$EXTMIN', [[10, num(ext[0])], [20, num(ext[1])], [30, '0.0']]);
   setHeader('$EXTMAX', [[10, num(ext[2])], [20, num(ext[3])], [30, '0.0']]);
+  for (const fn of EXT.dxfHeaderHooks || []) { try { for (const [n, pairs] of fn(doc) || []) setHeader(n, pairs); } catch (err) { console.warn('DXF başlık kancası', err); } } // d2x/actrec: $USERI1…
 
   const tableRange = (name) => {
     const s = find((p, i) => p[0] === 0 && p[1] === 'TABLE' && P[i + 1][1] === name);

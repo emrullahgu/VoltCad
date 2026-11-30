@@ -1,0 +1,729 @@
+// Eylem (makro) kaydedici + merkezî sistem değişkenleri: komutlar, düzenleyici izleme, oynatma ve arayüz.
+// Saf mantık: src/actrec.js (olaylar → .scr / .lsp / palet makrosu, ssget ölçütü, depo), src/sysvars.js (değişken tablosu).
+//   ACTRECORD, MAKROKAYDET, EYLEMKAYDET       kayda başla (VCACTPOINT=1 ise önce taban noktası sorulur)
+//   ACTSTOP, MAKRODURDUR                       kaydı bitir → ad / açıklama / palete ekle
+//   ACTPLAY, MAKROOYNAT                        makro oynat (ad; "?" yönetici; Enter: son makro)
+//   ACTMANAGER, MAKROLAR, MAKROYONETICI        makro yöneticisi (liste, betik düzenleme, .scr / .lsp, palete ekle, sil)
+//   ACTBASEPOINT, MAKROTABAN                   kayıtta taban noktası iste (sonraki tıklamalar ona göre göreli)
+//   ACTUSERINPUT, KULLANICIGIRDISI             sıradaki girdi oynatmada kullanıcıdan istenir ("\" duraklaması)
+//   ACTUSERMESSAGE, MAKROILETI                 oynatmada gösterilecek ileti
+//   SYSVARMONITOR, SISDEGIZLE                  sistem değişkeni izleyicisi (izleme listesi, bildirim, izlenen değerlere sıfırla)
+// Sistem değişkenleri: ACTRECORDERSTATE (salt okunur: 0 boşta, 1 kayıt, 2 oynatma), VCACTPOINT (0 mutlak / 1 göreli nokta),
+//   VCSYSMON (1: izlenen değişken değişince bildir). Her değişken adı komut satırında yazılınca SETVAR istemi açılır.
+// DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur; modül yüklenirken yalnız kayıt yapılır.
+import {
+  registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerLispInstaller, registerNativeHook,
+  registerCommitHook, registerScriptHook, registerDxfHeaderHook, registerSysvar, getSysvar, registry, getHost,
+} from '../ext-api.js';
+import { COMMANDS } from '../editor.js';
+import { PickSet, Ename, PAUSE, LispError, T as LISP_T } from '../lisp.js';
+import { parseScript } from '../cmdengine.js';
+import {
+  SYSVARS, formatSysvar, dxfHeaderPairs, MONITOR_KEY, sanitizeMonitor, defaultMonitor, monitorStatus, resetMonitored,
+} from '../sysvars.js';
+import {
+  Recorder, NEEDS_SEL, CANCEL_TOKEN, selectionCriteria, critText, toLisp, scriptToLisp, scriptForExport, toPaletteMacro,
+  summarize, macroFromEvents, loadMacros, saveMacros, exportMacros, mergeMacros, findMacro, sanitizeMacro, uniqueMacroName, lispCommandName,
+} from '../actrec.js';
+import { sysvarTool } from './gaptol.js';
+import { journal } from './journal.js';
+import { addMacroItem } from './palettes.js';
+import { ensureUid } from '../uid.js';
+
+// ---------------------------------------------------------------- durum
+export const state = {
+  rec: null,          // Recorder (kayıt sürerken)
+  recDoc: null,       // kaydın başladığı belge (seçim ölçütü bunun üzerinde)
+  playing: false,     // oynatma sürüyor
+  depth: 0,           // iç içe (command …) derinliği (yalnız en üst düzey makro belirteçleri düzenleyiciyle sürülür)
+  feeding: false,     // sürücü düzenleyiciye girdi veriyor (kayıt / duraklama çözümü yapılmaz)
+  awaitUser: null,    // {resolve, reject} — "\" duraklaması
+  lastPlayed: null,
+  macros: null,
+};
+const L = { lisp: null, host: null, command0: null }; // LISP yorumlayıcısı ve komut motoru (main.js lispHost.command)
+let sysvarCmdsReady = false; // registerInit sonrası yeni tanımlanan değişkenler de komut olur
+const H = () => getHost();
+const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
+const storage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const DXF_TYPE = { POLYLINE2D: 'POLYLINE', POLYLINE3D: 'POLYLINE', MLEADER: 'MULTILEADER' };
+const RECORDER_TOOLS = new Set(['actrecord', 'actstop', 'actplay', 'actmanager', 'actbasepoint', 'actuserinput', 'actusermessage', 'sysvarmonitor']);
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const dialogOpen = () => { try { return !!globalThis.document?.getElementById('dlg')?.open; } catch { return false; } };
+
+SYSVARS.attachStorage(storage());
+
+// ---------------------------------------------------------------- sistem değişkenleri (bu birim)
+registerSysvar('ACTRECORDERSTATE', { type: 'int', readOnly: true, desc: 'Eylem kaydedici durumu (0 boşta, 1 kayıt, 2 oynatma)', get: () => (state.rec ? 1 : state.playing ? 2 : 0) });
+registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: 'ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan taban noktasına göre' });
+registerSysvar('VCSYSMON', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: 'SYSVARMONITOR: izlenen değişken izlenen değerden farklılaşınca bildir (1 açık)' });
+
+// ---------------------------------------------------------------- makro deposu
+export function macros() { if (!state.macros) state.macros = loadMacros(storage()); return state.macros; }
+export function setMacros(list) { state.macros = list; persistMacros(); }
+function persistMacros() {
+  const st = storage();
+  if (!st) return false;
+  const r = saveMacros(st, state.macros || []);
+  if (!r.ok) msg('Makrolar kaydedilemedi: ' + r.error, true);
+  return r.ok;
+}
+
+// ---------------------------------------------------------------- yardımcılar (düzenleyici)
+function resolveName(ed, raw) {
+  let up = String(raw ?? '').toUpperCase();
+  const al = ed?.app?.aliases?.[up];
+  if (al) up = String(al).toUpperCase();
+  return COMMANDS[up] || registry.commands[up] || String(raw ?? '');
+}
+function isKnownCommand(ed, raw) {
+  const up = String(raw ?? '').toUpperCase();
+  const name = resolveName(ed, raw);
+  return !!(COMMANDS[up] || registry.commands[up] || ed?.app?.aliases?.[up] || registry.actions[name] || registry.tools[name] || /^(symbol|gc):/i.test(String(raw)) || L.lisp?.commandFn?.(up));
+}
+const needsSel = (name) => NEEDS_SEL.has(name) || registry.needsSel.has(name);
+/** Seçimin ssget benzeri ölçütü (geçerli uzayda) */
+export function critFor(ed, ids) {
+  const d = ed.doc;
+  const all = d.order.map((id) => { const e = d.items.get(id)?.e || {}; return { id, type: DXF_TYPE[e.type] || e.type, layer: e.layer ?? '0', uid: e.uid }; });
+  return selectionCriteria(all, ids, { created: state.rec?.created });
+}
+function addSel(ed, ids) {
+  for (const id of ids) if (ed.doc.items.has(id)) ed.sel.add(id);
+  ed.selectionChanged?.();
+}
+
+// ---------------------------------------------------------------- düzenleyici izleme (kayıt)
+/**
+ * Düzenleyici örneğinin run / input / enter / cancel yöntemlerini ve etkin aracın onPoint'ini sarar (editor.js'e dokunmadan).
+ * Kayıt yokken sarmalayıcılar yalnız özgün yöntemi çağırır.
+ */
+export function instrument(ed) {
+  if (!ed || ed.__actrec) return ed;
+  Object.defineProperty(ed, '__actrec', { value: true });
+  const orig = { run: ed.run, input: ed.input, enter: ed.enter, cancel: ed.cancel };
+  let inInput = null, suppressCmd = 0;
+  const rec = () => (state.rec && !state.feeding ? state.rec : null);
+  const userEvent = () => { if (state.awaitUser && !state.feeding) { const w = state.awaitUser; state.awaitUser = null; setTimeout(w.resolve, 0); } };
+
+  const wrapTool = (t) => {
+    if (!t || typeof t !== 'object' || t.__actrec) return;
+    try { Object.defineProperty(t, '__actrec', { value: true }); } catch { return; }
+    if (typeof t.onPoint !== 'function') return;
+    const f = t.onPoint;
+    t.onPoint = function (p, e) {
+      if (inInput == null) { rec()?.point(p); userEvent(); }
+      return f.call(this, p, e);
+    };
+  };
+  let cur = ed.tool;
+  wrapTool(cur);
+  Object.defineProperty(ed, 'tool', {
+    configurable: true, enumerable: true,
+    get: () => cur,
+    set: (t) => { if (t && t !== cur) wrapTool(t); const prev = cur; cur = t; if (prev && !t) state.rec?.toolEnded(); },
+  });
+
+  ed.run = function (cmdRaw) {
+    const r = suppressCmd ? null : rec();
+    if (r) {
+      if (inInput != null && String(cmdRaw).trim() === inInput) r.dropValue(inInput);
+      const name = resolveName(ed, cmdRaw);
+      if (!RECORDER_TOOLS.has(name) && isKnownCommand(ed, cmdRaw)) {
+        const ns = needsSel(name);
+        r.command(String(cmdRaw).trim(), name, { sel: ns && ed.sel.size ? critFor(ed, [...ed.sel]) : null, pending: ns && !ed.sel.size });
+      }
+    }
+    return orig.run.call(this, cmdRaw);
+  };
+  ed.input = function (str) {
+    const s = String(str ?? '').trim();
+    if (s) userEvent();
+    const r = rec();
+    if (!r || !s || !ed.tool) return orig.input.call(this, str);
+    if (/^(ACTSTOP|MAKRODURDUR)$/i.test(s)) { stopRecording(ed).catch((err) => msg(err.message, true)); return undefined; }
+    if (/^(ACTUSERINPUT|KULLANICIGIRDISI)$/i.test(s)) { r.requestInput(); msg('Makro: sıradaki girdi oynatmada kullanıcıdan istenecek'); return undefined; }
+    r.value(s);
+    inInput = s;
+    try { return orig.input.call(this, str); } finally { inInput = null; }
+  };
+  ed.enter = function () {
+    userEvent();
+    const r = rec();
+    if (r) {
+      if (ed.lispSelect) { if (ed.sel.size) r.selection(critFor(ed, [...ed.sel])); else r.enter(); }
+      else if (ed.tool) r.enter();
+      else if (ed.pendingCommand && ed.sel.size) {
+        r.selection(critFor(ed, [...ed.sel]));
+        suppressCmd++;
+        try { return orig.enter.call(this); } finally { suppressCmd--; }
+      }
+    }
+    return orig.enter.call(this);
+  };
+  ed.cancel = function (silent = false) {
+    if (!silent && state.awaitUser && !state.feeding) { const w = state.awaitUser; state.awaitUser = null; w.reject(Object.assign(new LispError('*İptal*'), { lispCancel: true })); }
+    const r = rec();
+    if (r && !silent && (ed.tool || ed.lispSelect || ed.pendingCommand)) r.cancel();
+    return orig.cancel.call(this, silent);
+  };
+  return ed;
+}
+
+// ---------------------------------------------------------------- kayıt
+let unhookCreated = null;
+let badge = null;
+function showBadge(on) {
+  try {
+    const doc = globalThis.document;
+    if (!doc) return;
+    if (!on) { badge?.remove(); badge = null; return; }
+    if (badge) return;
+    badge = doc.createElement('div');
+    badge.textContent = '● Makro kaydı — ACTSTOP ile bitirin';
+    badge.title = 'Eylem kaydedici kayıtta (ACTSTOP: bitir, ACTUSERINPUT: sıradaki girdiyi kullanıcıya bırak)';
+    badge.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:50;background:#b3261e;color:#fff;padding:3px 10px;border-radius:12px;font-size:12px;cursor:pointer;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    badge.onclick = () => H()?.editor?.run('ACTSTOP');
+    doc.body.append(badge);
+  } catch { /* yok say */ }
+}
+
+/** Kayda başlar. opts: {relative (varsayılan VCACTPOINT), base (göreli kipte taban noktası; verilmezse sorulur)} */
+export async function startRecording(ed, opts = {}) {
+  if (state.rec) { msg('Kayıt zaten sürüyor — ACTSTOP ile bitirin', true); return false; }
+  if (state.playing) { msg('Makro oynatılırken kayıt başlatılamaz', true); return false; }
+  instrument(ed);
+  const relative = opts.relative ?? !!getSysvar('VCACTPOINT', 0);
+  let base = opts.base || null;
+  if (relative && !base) {
+    try { base = await ed.ask('point', 'ACTRECORD — Taban noktasını belirtin (noktalar buna göre kaydedilir):'); } catch { msg('Kayıt başlatılmadı'); return false; }
+    if (!base) return false;
+  }
+  ed.cancel?.(true);
+  const r = new Recorder();
+  if (base) r.setBase(base);
+  state.rec = r;
+  state.recDoc = ed.doc;
+  unhookCreated?.();
+  unhookCreated = registerCommitHook(({ kind, op }) => {
+    if (!state.rec || kind === 'undo') return;
+    const walk = (o) => { for (const c of o?.changes || []) if (c.before == null && c.after?.uid) state.rec.noteCreated(c.after.uid); for (const x of o?.ops || []) walk(x); };
+    walk(op);
+  });
+  showBadge(true);
+  msg(`Eylem kaydı başladı${base ? ' (göreli noktalar)' : ''} — komutları kullanın; bitirmek için ACTSTOP`);
+  return true;
+}
+
+/** Kaydı bitirir; opts: {name, desc, palette, inDrawing, ask (ad diyaloğu)}. Dönüş: makro ya da null */
+export async function stopRecording(ed, opts = {}) {
+  const r = state.rec;
+  if (!r) { msg('Kayıt yok — ACTRECORD ile başlatın', true); return null; }
+  state.rec = null; state.recDoc = null;
+  unhookCreated?.(); unhookCreated = null;
+  showBadge(false);
+  if (ed?.tool) ed.cancel?.(true);
+  const events = r.finish();
+  if (!events) { msg('Kayıt boş — makro oluşturulmadı'); return null; }
+  const list = macros();
+  let o = { name: opts.name || uniqueMacroName(`Makro ${list.length + 1}`, list), desc: opts.desc || '', palette: !!opts.palette, inDrawing: !!opts.inDrawing };
+  if (opts.ask !== false && H()?.openDlg && !opts.name) {
+    const res = await askMacroInfo(o, events);
+    if (!res) { msg('Kayıt atıldı'); return null; }
+    o = res;
+  }
+  const m = macroFromEvents(events, { name: o.name, desc: o.desc, list });
+  if (!m) { msg('Makro oluşturulamadı', true); return null; }
+  m.inDrawing = !!o.inDrawing;
+  list.push(m);
+  persistMacros();
+  if (o.palette) addToPalette(m);
+  msg(`Makro kaydedildi: ${m.name} (${summarize(events).text})${r.truncated ? ' — olay sınırı aşıldı, kayıt kırpıldı' : ''}`);
+  return m;
+}
+
+function askMacroInfo(o, events) {
+  const host = H(), h = host.h;
+  return host.openDlg((f, resolve, close) => {
+    const n = h('input', { autofocus: true, value: o.name, maxlength: 60 });
+    const d = h('textarea', { rows: 2, placeholder: 'Açıklama (isteğe bağlı)' });
+    const pal = h('input', { type: 'checkbox', checked: o.palette });
+    const ind = h('input', { type: 'checkbox', checked: o.inDrawing });
+    const ok = () => { const name = n.value.trim(); if (!name) { host.toast('Ad gerekli', true); return; } resolve({ name, desc: d.value.trim(), palette: pal.checked, inDrawing: ind.checked }); close(); };
+    n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    f.append(h('h2', {}, 'Eylem makrosunu kaydet (ACTSTOP)'),
+      h('p', { class: 'muted' }, summarize(events).text),
+      h('label', {}, 'Ad', n), h('label', {}, 'Açıklama', d),
+      h('label', { class: 'chk' }, pal, 'Araç paletine ekle ("Makrolar" paleti)'),
+      h('label', { class: 'chk' }, ind, 'Çizimle birlikte sakla (.vcad)'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: () => { resolve(null); close(); } }, 'At'), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Kaydet')));
+  });
+}
+
+function addToPalette(m) {
+  try {
+    const r = addMacroItem({ label: m.name, macro: toPaletteMacro(m) });
+    if (r) msg(`"${m.name}" araç paletine eklendi (${r.palette.name})`); else msg('Palete eklenemedi (sınır dolu)', true);
+    return !!r;
+  } catch (err) { msg('Palete eklenemedi: ' + err.message, true); return false; }
+}
+
+// ---------------------------------------------------------------- oynatma (komut motoru + düzenleyici sürücüsü)
+function waitUser() {
+  msg('Makro: kullanıcı girdisi bekleniyor (Esc: makroyu iptal et)');
+  return new Promise((resolve, reject) => { state.awaitUser = { resolve, reject }; });
+}
+
+/** Belirteci düzenleyiciye verir */
+function feed(ed, t) {
+  if (t === '' || t == null) { ed.enter(); return; }
+  if (t === CANCEL_TOKEN) { ed.cancel(); return; }
+  if (Array.isArray(t)) {
+    const p = [Number(t[0]), Number(t[1]), Number(t[2] ?? 0)];
+    if (ed.tool?.onPoint) ed.tool.onPoint(p);
+    else if (ed.lispSelect || ed.pendingCommand) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
+    return;
+  }
+  if (t instanceof PickSet) { addSel(ed, t.ids); return; }
+  if (t instanceof Ename) { addSel(ed, [t.id]); return; }
+  const s = String(t);
+  if (!ed.tool && (ed.lispSelect || ed.pendingCommand)) {
+    const u = s.toUpperCase();
+    if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
+    else if (u === 'L' || u === 'LAST') { const o = ed.doc.order; if (o.length) addSel(ed, [o[o.length - 1]]); }
+    else { const m = s.replace(/^\*/, '').match(/^(-?[\d.]+),(-?[\d.]+)/); if (m) feed(ed, [+m[1], +m[2], 0]); }
+    return;
+  }
+  // "*x,y": kayıtta tıklanan nokta → doğrudan onPoint (aracın metin girdisi yorumunu atlar; dünya koordinatı)
+  const m = /^\*(-?[\d.]+(?:e-?\d+)?),(-?[\d.]+(?:e-?\d+)?)(?:,(-?[\d.]+(?:e-?\d+)?))?$/i.exec(s);
+  if (m && ed.tool?.onPoint) { ed.tool.onPoint([+m[1], +m[2], +(m[3] || 0)]); return; }
+  ed.input(s);
+}
+
+/**
+ * Bir komutu düzenleyiciyle çalıştırır ve sıradaki belirteçleri (eng.next) etkin araca verir; araç bitince döner.
+ * Düzenleyicinin tanımadığı komutta false (komut motoru kendi yolunu dener).
+ */
+export async function driveCommand(raw, eng) {
+  const ed = eng.ed;
+  const s = String(raw ?? '');
+  if (s === CANCEL_TOKEN) { ed?.cancel?.(true); return true; }
+  if (!ed || typeof ed.run !== 'function' || !ed.doc) return false; // düzenleyicisiz (başsız) motor: yerleşik betik yolu
+  const name0 = s.replace(/^[_.']+/, '');
+  if (!name0 || !isKnownCommand(ed, name0)) return false;
+  instrument(ed);
+  const name = resolveName(ed, name0);
+  const myQ = eng.q;
+  let lispDone = true;
+  state.feeding = true;
+  try {
+    const up = name0.toUpperCase();
+    if (needsSel(name)) {
+      ed.cancel(true); ed.sel.clear(); ed.selectionChanged?.();
+      ed.run(name0);
+      if (ed.pendingCommand) {
+        state.feeding = false;
+        const ids = await eng.selection();
+        state.feeding = true;
+        if (!ids.length) { ed.cancel(true); msg(`${up}: seçim boş — komut atlandı`, true); return true; }
+        addSel(ed, ids);
+        const c = ed.pendingCommand; ed.pendingCommand = null;
+        ed.run(c);
+      }
+    } else if (!COMMANDS[up] && !registry.commands[up] && !ed.app?.aliases?.[up] && L.lisp?.commandFn?.(up)) {
+      // LISP c:KOMUT: bitişi izlenebilsin diye doğrudan çalıştırılır (main.js runLispCmd'in yaptığı gibi)
+      lispDone = false;
+      L.lisp.steps = 0;
+      L.lisp.runCommand(up).catch((err) => { if (!err?.lispCancel) msg(`${up}: ${err.message}`, true); }).finally(() => { lispDone = true; if (ed.tool?.name === 'lispask') ed.cancel(true); });
+    } else ed.run(name0);
+    for (let guard = 0; guard < 1e6; guard++) {
+      await tick();
+      if (dialogOpen()) { await tick(80); continue; }
+      if (eng.q !== myQ) { await tick(20); continue; } // LISP içi (command …) çalışıyor: kendi belirteçleri var
+      const active = !!(ed.tool || ed.lispSelect || ed.pendingCommand);
+      if (!active) { if (!lispDone) { await tick(10); continue; } break; }
+      if (!eng.q.length) break; // betik bitti: komut kullanıcıya bırakılır (AutoCAD gibi)
+      if (eng.peek() === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
+      state.feeding = false;
+      const t = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
+      state.feeding = true;
+      if (t === PAUSE) { state.feeding = false; await waitUser(); state.feeding = true; continue; }
+      feed(ed, t);
+      ed.r?.request?.();
+    }
+  } finally { state.feeding = false; }
+  return true;
+}
+
+const isPlayWord = (raw) => /^[_.]?(ACTPLAY|MAKROOYNAT)$/i.test(String(raw ?? ''));
+async function scriptActPlay(eng) {
+  const n = await eng.next();
+  const m = findMacro(macros(), n);
+  if (!m) throw new LispError(`makro bulunamadı: ${n}`);
+  await playMacro(m);
+  return true;
+}
+registerScriptHook({
+  // ACTPLAY sırasında: en üst düzey makro belirteçleri düzenleyiciyle sürülür (kayıt nasıl yapıldıysa öyle)
+  pre: async (raw, eng) => {
+    if (!state.playing || state.depth !== 0) return false;
+    if (isPlayWord(raw)) throw new LispError('makro içinde başka makro oynatılamaz');
+    return driveCommand(raw, eng);
+  },
+  // her betikte: motorun tanımadığı düzenleyici komutları (OFFSET, TRIM …), "^C" ve ACTPLAY <ad>
+  fallback: async (raw, eng) => {
+    if (raw === CANCEL_TOKEN) { eng.ed?.cancel?.(true); return true; }
+    if (isPlayWord(raw)) return scriptActPlay(eng);
+    if (!eng.ed) return false;
+    return driveCommand(raw, eng);
+  },
+});
+
+/** Makroyu oynatır (komut motoru: .scr belirteçleri). Hata: Error (LispError) */
+export async function playMacro(m, { ed = H()?.editor } = {}) {
+  if (state.rec) throw new Error('Kayıt sürerken makro oynatılamaz (önce ACTSTOP)');
+  if (state.playing) throw new Error('Başka bir makro oynatılıyor');
+  const run = L.command0 || L.host?.command;
+  if (!run) throw new Error('Komut motoru hazır değil');
+  const toks = parseScript(m.script || '');
+  if (ed) { instrument(ed); ed.cancel?.(true); ed.sel?.clear?.(); ed.selectionChanged?.(); }
+  const d0 = state.depth;
+  state.playing = true; state.depth = 0; state.lastPlayed = m.name;
+  try { await run(toks); }
+  finally {
+    state.playing = false; state.depth = d0;
+    if (state.awaitUser) { state.awaitUser = null; }
+    const h = H(); h?.renderLayers?.(); h?.renderer?.request?.();
+  }
+  return true;
+}
+async function playSafe(m) {
+  try { await playMacro(m); msg(`Makro oynatıldı: ${m.name}`); return true; }
+  catch (err) { if (err?.lispCancel || /\*İptal\*/.test(err?.message)) msg(`${m.name}: iptal edildi`); else msg(`${m.name}: ${err.message}`, true); return false; }
+}
+
+// ---------------------------------------------------------------- LISP yardımcıları
+registerLispInstaller((lisp, host) => {
+  L.lisp = lisp; L.host = host;
+  if (host && typeof host.command === 'function' && !host.command.__actrec) {
+    const cmd0 = host.command;
+    L.command0 = cmd0;
+    const wrapped = async (args) => { state.depth++; try { return await cmd0(args); } finally { state.depth--; } };
+    wrapped.__actrec = true;
+    host.command = wrapped;
+  }
+  if (host) SYSVARS.bindContext(host);
+  const docOf = (ip) => ip?.host?.doc || host?.doc;
+  // (vc-sonn N): çizimdeki son N nesne (makroda kayıt sırasında oluşturulan nesnelerin seçimi)
+  lisp.def('VC-SONN', ([n], ip) => { const d = docOf(ip); const k = Math.max(0, Number(n) | 0); const ids = d ? d.order.slice(-k) : []; return k && ids.length ? new PickSet(ids) : null; });
+  // (vc-uidsel "uid" …): kalıcı UID'lerle seçim kümesi
+  lisp.def('VC-UIDSEL', (a, ip) => {
+    const d = docOf(ip); if (!d) return null;
+    const want = new Set(a.map(String)); const ids = [];
+    for (const id of d.order) { const u = d.items.get(id)?.e?.uid; if (u && want.has(u)) ids.push(id); }
+    return ids.length ? new PickSet(ids) : null;
+  });
+  lisp.def('VC-ACTPLAY', async ([n]) => { const m = findMacro(macros(), n); if (!m) throw new LispError(`makro bulunamadı: ${n}`); await playMacro(m); return LISP_T; });
+  lisp.def('VC-ACTPLAY-SCRIPT', async ([s]) => { if (typeof s !== 'string') throw new LispError('vc-actplay-script: dize bekleniyordu'); await playMacro({ name: '(palet makrosu)', script: s }); return LISP_T; });
+});
+
+// ---------------------------------------------------------------- komutlar
+registerCommand(['ACTRECORD', 'MAKROKAYDET', 'EYLEMKAYDET'], 'actrecord');
+registerAction('actrecord', (ed) => { startRecording(ed).catch((err) => msg(err.message, true)); });
+registerCommand(['ACTSTOP', 'MAKRODURDUR'], 'actstop');
+registerAction('actstop', (ed) => { stopRecording(ed).catch((err) => msg(err.message, true)); });
+registerCommand(['ACTBASEPOINT', 'MAKROTABAN'], 'actbasepoint');
+registerAction('actbasepoint', async (ed) => {
+  if (!state.rec) { msg('ACTBASEPOINT yalnız kayıt sırasında kullanılır', true); return; }
+  const r = state.rec;
+  state.rec = null; // taban noktası tıklaması kaydedilmez
+  try { const p = await ed.ask('point', 'ACTBASEPOINT — Taban noktasını belirtin:'); if (p) { r.setBase(p); msg('Taban noktası kaydedildi: sonraki noktalar ona göre göreli'); } }
+  catch { /* iptal */ } finally { state.rec = r; }
+});
+registerCommand(['ACTUSERINPUT', 'KULLANICIGIRDISI'], 'actuserinput');
+registerAction('actuserinput', () => {
+  if (!state.rec) { msg('ACTUSERINPUT yalnız kayıt sırasında kullanılır', true); return; }
+  state.rec.requestInput(); msg('Sıradaki nokta / değer oynatmada kullanıcıdan istenecek');
+});
+registerCommand(['ACTUSERMESSAGE', 'MAKROILETI'], 'actusermessage');
+registerAction('actusermessage', async (ed) => {
+  if (!state.rec) { msg('ACTUSERMESSAGE yalnız kayıt sırasında kullanılır', true); return; }
+  const r = state.rec;
+  state.rec = null;
+  try { const s = await ed.ask('string', 'ACTUSERMESSAGE — Oynatmada gösterilecek ileti:', null, { spaces: true }); if (s) r.message(s); }
+  catch { /* iptal */ } finally { state.rec = r; }
+});
+registerCommand(['ACTPLAY', 'MAKROOYNAT'], 'actplay');
+registerTool('actplay', (ed) => actPlayTool(ed));
+registerCommand(['ACTMANAGER', 'MAKROLAR', 'MAKROYONETICI'], 'actmanager');
+registerAction('actmanager', () => managerDialog());
+registerCommand(['SYSVARMONITOR', 'SISDEGIZLE'], 'sysvarmonitor');
+registerAction('sysvarmonitor', () => monitorDialog());
+registerMenuItem({ label: 'Eylem kaydet (makro)', kbd: 'ACTRECORD', run: () => H()?.editor.run('ACTRECORD') });
+registerMenuItem({ label: 'Eylem kaydını durdur', kbd: 'ACTSTOP', run: () => H()?.editor.run('ACTSTOP') });
+registerMenuItem({ label: 'Makro oynat…', kbd: 'ACTPLAY', run: () => H()?.editor.run('ACTPLAY') });
+registerMenuItem({ label: 'Makro yöneticisi…', kbd: 'ACTMANAGER', run: () => managerDialog() });
+registerMenuItem({ label: 'Sistem değişkeni izleyicisi…', kbd: 'SYSVARMONITOR', run: () => monitorDialog() });
+
+/** ACTPLAY istemi: ad / "?" (yönetici) / Enter (son oynatılan ya da tek makro) */
+export function actPlayTool(ed) {
+  const list = macros();
+  const def = (state.lastPlayed && findMacro(list, state.lastPlayed)) || list.at(-1) || null;
+  const go = (m) => { ed.finishTool(); playSafe(m); };
+  const t = {
+    prompt: list.length ? `ACTPLAY — Makro adını girin [?=liste]${def ? ` <${def.name}>` : ''}:` : 'ACTPLAY — kayıtlı makro yok (ACTRECORD ile kaydedin; Enter: çık)',
+    onValue(s) {
+      const v = s.trim();
+      if (v === '?') { ed.finishTool(); managerDialog(); return true; }
+      const m = findMacro(list, v);
+      if (!m) { msg(`Makro bulunamadı: ${v}`, true); return true; }
+      go(m); return true;
+    },
+    finish() { if (def) go(def); else ed.finishTool(); },
+  };
+  return t;
+}
+
+// ---------------------------------------------------------------- değişken adları komut olarak (SETVAR istemi)
+function registerSysvarCommand(k) {
+  if (COMMANDS[k] || registry.commands[k] || !/^[A-Z][A-Z0-9_]*$/.test(k)) return;
+  const e = SYSVARS.entry(k);
+  if (!e) return;
+  const tool = 'sv_' + k.toLowerCase();
+  registerCommand([k], tool);
+  if (e.readOnly) { if (!registry.actions[tool]) registerAction(tool, () => msg(`${k} = ${formatSysvar(e, SYSVARS.get(k))} (salt okunur)`)); }
+  else if (!registry.tools[tool]) registerTool(tool, (ed) => sysvarTool(ed, k));
+}
+
+// ---------------------------------------------------------------- değişiklik olayları → işlem günlüğü + izleyici
+const pollLast = {};
+function journalNote(ev) {
+  if (!journal.enabled) return;
+  // aynı değişiklik bir commit'in setvar işlemi olarak zaten günlükteyse (İşlem API'si / sürüm geri yükleme) yinelenmez
+  const recent = journal.entries.slice(-3);
+  if (recent.some((en) => en.kind !== 'setvar' && en.counts?.other && en.ops.some((o) => o.op === 'setvar' && String(o.name).toUpperCase() === ev.name && JSON.stringify(o.value) === JSON.stringify(ev.value)))) return;
+  const h = H(), d = h?.modelDoc || h?.doc;
+  const e = SYSVARS.entry(ev.name);
+  journal.add({
+    kind: 'setvar', label: `${ev.name} = ${formatSysvar(e, ev.value)} (önceki ${formatSysvar(e, ev.old)})`, cmd: 'SETVAR',
+    docKey: d ? ensureUid(d) : '', docName: h?.app?.fileName || d?.name || '', space: 'model',
+    counts: { add: 0, mod: 0, del: 0, other: 1 }, ops: [{ op: 'setvar', name: ev.name, value: ev.value }],
+  });
+}
+SYSVARS.on((ev) => {
+  if (ev.type === 'define') { if (sysvarCmdsReady) registerSysvarCommand(ev.name); return; }
+  if (ev.type !== 'change') return;
+  pollLast[ev.name] = ev.value;
+  if (ev.source === 'load' || ev.source === 'monitor-init') return;
+  const e = SYSVARS.entry(ev.name);
+  if (e?.transient) return;
+  queueMicrotask(() => { try { journalNote(ev); } catch (err) { console.warn('Günlük (setvar)', err); } });
+  monitorNotify(ev);
+});
+
+// ---------------------------------------------------------------- SYSVARMONITOR
+let monitor = null; // {list: [{name, value}]}
+export function monitorState() {
+  if (monitor) return monitor;
+  let list = null;
+  try { const raw = storage()?.getItem(MONITOR_KEY); if (raw) list = sanitizeMonitor(JSON.parse(raw)?.list); } catch { list = null; }
+  monitor = { list: list || defaultMonitor(SYSVARS) };
+  return monitor;
+}
+function saveMonitor() { try { storage()?.setItem(MONITOR_KEY, JSON.stringify({ list: monitorState().list })); } catch { /* yok say */ } }
+function monitorNotify(ev) {
+  if (!getSysvar('VCSYSMON', 1) || ev.source === 'monitor') return;
+  const w = monitorState().list.find((x) => x.name === ev.name);
+  if (!w || w.value == null) return;
+  const e = SYSVARS.entry(ev.name);
+  if (JSON.stringify(w.value) === JSON.stringify(ev.value)) { msg(`SYSVARMONITOR: ${ev.name} izlenen değerine döndü (${formatSysvar(e, ev.value)})`); return; }
+  const h = H();
+  const text = `SYSVARMONITOR: ${ev.name} değişti ${formatSysvar(e, ev.old)} → ${formatSysvar(e, ev.value)} (izlenen değer ${formatSysvar(e, w.value)}) — SYSVARMONITOR ile sıfırlayın`;
+  if (h?.toast) h.toast(text); else msg(text);
+}
+let pollTimer = null;
+function startPolling() {
+  if (pollTimer || typeof globalThis.window === 'undefined') return;
+  for (const w of monitorState().list) if (SYSVARS.has(w.name)) pollLast[w.name] = SYSVARS.get(w.name);
+  pollTimer = setInterval(() => {
+    if (!getSysvar('VCSYSMON', 1)) return;
+    try { SYSVARS.poll(monitorState().list.map((w) => w.name).filter((n) => SYSVARS.entry(n)?.get), pollLast); } catch { /* yok say */ }
+  }, 1500);
+}
+
+function monitorDialog() {
+  const host = H();
+  if (!host?.openDlg) return;
+  const h = host.h;
+  const mon = monitorState();
+  return host.openDlg((f, resolve, close) => {
+    const body = h('div', { style: 'max-height:50vh;overflow:auto;min-width:0' });
+    const notify = h('input', { type: 'checkbox', checked: !!getSysvar('VCSYSMON', 1), onchange: (e) => { try { SYSVARS.set('VCSYSMON', e.target.checked ? 1 : 0, { source: 'monitor' }); } catch { /* yok say */ } } });
+    const names = h('datalist', { id: 'vc-sysmon-names' }, ...SYSVARS.list('*').map((e) => h('option', { value: e.name })));
+    const inp = h('input', { list: 'vc-sysmon-names', placeholder: 'Değişken adı (ör. OSMODE)', style: 'flex:1;min-width:0' });
+    const render = () => {
+      const st = monitorStatus(mon.list, SYSVARS);
+      body.replaceChildren(h('table', { class: 'vc-sysmon', style: 'width:100%;border-collapse:collapse;font-size:12px' },
+        h('thead', {}, h('tr', {}, ...['Değişken', 'İzlenen', 'Güncel', ''].map((x) => h('th', { style: 'text-align:left;padding:3px 4px' }, x)))),
+        h('tbody', {}, ...st.map((s) => {
+          const e = SYSVARS.entry(s.name);
+          return h('tr', { style: s.changed ? 'background:rgba(255,170,0,.15)' : '', title: e?.desc || (s.known ? '' : 'Tanımsız (eklentisi yüklenmemiş)') },
+            h('td', { style: 'padding:3px 4px' }, (s.changed ? '⚠ ' : '') + s.name),
+            h('td', { style: 'padding:3px 4px' }, s.monitored == null ? '—' : formatSysvar(e, s.monitored)),
+            h('td', { style: 'padding:3px 4px' }, s.known ? formatSysvar(e, s.current) : '?'),
+            h('td', { style: 'padding:3px 4px;white-space:nowrap' },
+              h('button', { class: 'btn small', type: 'button', title: 'Güncel değeri izlenen değer yap', onclick: () => { const w = mon.list.find((x) => x.name === s.name); if (w && s.known) { w.value = s.current ?? null; saveMonitor(); render(); } } }, '⇐'),
+              h('button', { class: 'btn small danger', type: 'button', title: 'Listeden çıkar', onclick: () => { mon.list = mon.list.filter((x) => x.name !== s.name); saveMonitor(); render(); } }, '×')));
+        })))),
+      st.length ? null : body.append(h('p', { class: 'muted' }, 'İzleme listesi boş.'));
+    };
+    const add = () => {
+      const k = inp.value.trim().toUpperCase();
+      if (!k) return;
+      if (!SYSVARS.has(k)) { host.toast(`Bilinmeyen sistem değişkeni: ${k}`, true); return; }
+      if (!mon.list.some((x) => x.name === k)) mon.list.push({ name: k, value: SYSVARS.get(k) ?? null });
+      inp.value = ''; saveMonitor(); render();
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    render();
+    f.append(h('h2', {}, 'Sistem değişkeni izleyicisi (SYSVARMONITOR)'),
+      h('p', { class: 'muted' }, 'İzlenen değişkenler izlenen değerden farklılaşınca bildirim verilir. "Tümünü sıfırla" değişenleri izlenen değerlerine döndürür (her değişiklik işlem günlüğüne yazılır).'),
+      h('label', { class: 'chk' }, notify, 'Değişince bildir (VCSYSMON)'),
+      body, names,
+      h('div', { class: 'row', style: 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap' }, inp, h('button', { class: 'btn small', type: 'button', onclick: add }, 'Ekle')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { mon.list = defaultMonitor(SYSVARS); saveMonitor(); render(); } }, 'Varsayılan liste'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { for (const w of mon.list) if (SYSVARS.has(w.name)) w.value = SYSVARS.get(w.name) ?? null; saveMonitor(); render(); } }, 'Güncelleri izle'),
+        h('span', { style: 'flex:1' }),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => {
+          const r = resetMonitored(mon.list, SYSVARS);
+          render();
+          host.toast(r.reset.length ? `Sıfırlandı: ${r.reset.join(', ')}${r.failed.length ? ` — sıfırlanamadı: ${r.failed.map((x) => `${x.name} (${x.error})`).join(', ')}` : ''}` : r.failed.length ? `Sıfırlanamadı: ${r.failed.map((x) => x.name).join(', ')}` : 'Tüm değişkenler izlenen değerlerinde', !!r.failed.length);
+          host.renderer?.request?.();
+        } }, 'Tümünü sıfırla'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+  });
+}
+
+// ---------------------------------------------------------------- makro yöneticisi
+function downloadText(name, text, ext, label) {
+  return H().saveBlob(name, text, 'text/plain', [{ name: label, extensions: [ext] }]);
+}
+const fileBase = (m) => lispCommandName(m.name).toLowerCase();
+export function exportScr(m) { return scriptForExport(m.script); }
+export function exportLsp(m) { return m.events && !m.edited ? toLisp(m.events, { name: m.name, desc: m.desc }) : scriptToLisp(m.script, parseScript, { name: m.name }); }
+
+function pickTextFile(accept) {
+  return new Promise((res) => {
+    const i = Object.assign(globalThis.document.createElement('input'), { type: 'file', accept });
+    i.onchange = async () => { const f = i.files?.[0]; if (!f) return res(null); res({ name: f.name, text: await f.text() }); };
+    i.click();
+  });
+}
+
+function managerDialog() {
+  const host = H();
+  if (!host?.openDlg) return;
+  const h = host.h;
+  const dlg = host.$?.('#dlg');
+  const prevW = dlg?.style.width;
+  if (dlg) dlg.style.width = 'min(820px, calc(100vw - 24px))';
+  let sel = macros()[0]?.id || null;
+  return host.openDlg((f, resolve, close) => {
+    const left = h('div', { style: 'min-width:0' });
+    const right = h('div', { style: 'min-width:0' });
+    const grid = h('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px' }, left, right);
+    const mq = globalThis.matchMedia?.('(max-width: 640px)');
+    if (mq?.matches) grid.style.gridTemplateColumns = 'minmax(0,1fr)';
+    const render = () => {
+      const list = macros();
+      if (!list.some((m) => m.id === sel)) sel = list[0]?.id || null;
+      left.replaceChildren(
+        h('div', { class: 'muted', style: 'font-size:11px;margin-bottom:4px' }, `${list.length} makro (bu cihazda)`),
+        ...(list.length ? list.map((m) => h('div', { class: 'layer' + (m.id === sel ? ' sel' : ''), style: 'cursor:pointer;grid-template-columns:1fr auto;' + (m.id === sel ? 'outline:1px solid var(--accent, #4a9eff)' : ''), onclick: () => { sel = m.id; render(); } },
+          h('span', { class: 'name', title: m.desc || m.name }, (m.inDrawing ? '▣ ' : '') + m.name),
+          h('button', { class: 'btn small', type: 'button', title: 'Oynat', onclick: (e) => { e.stopPropagation(); resolve(null); close(); playSafe(m); } }, '▶'))) : [h('p', { class: 'muted' }, 'Kayıtlı makro yok. ACTRECORD ile kayda başlayın, ACTSTOP ile bitirin.')]));
+      const m = list.find((x) => x.id === sel);
+      if (!m) { right.replaceChildren(); return; }
+      const name = h('input', { value: m.name, maxlength: 60 });
+      const desc = h('input', { value: m.desc || '', placeholder: 'Açıklama' });
+      const ta = h('textarea', { rows: 14, spellcheck: false, style: 'width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px' });
+      ta.value = m.script;
+      const inD = h('input', { type: 'checkbox', checked: m.inDrawing, onchange: (e) => { m.inDrawing = e.target.checked; persistMacros(); render(); } });
+      const sum = m.events ? summarize(m.events) : null;
+      const save = () => {
+        const nm = name.value.trim();
+        if (!nm) { host.toast('Ad gerekli', true); return; }
+        if (nm !== m.name) m.name = uniqueMacroName(nm, list.filter((x) => x !== m));
+        m.desc = desc.value.trim();
+        if (ta.value !== m.script) { m.script = ta.value.replace(/\r\n?/g, '\n'); m.edited = true; m.events = null; }
+        m.updated = Date.now();
+        persistMacros(); render(); host.toast('Makro kaydedildi');
+      };
+      right.replaceChildren(
+        h('label', {}, 'Ad', name), h('label', {}, 'Açıklama', desc),
+        h('p', { class: 'muted', style: 'font-size:11px' }, sum ? `${sum.text} — ${sum.commands.join(', ')}` : 'Betik elle düzenlendi (olay kaydı yok).'),
+        h('label', {}, 'Betik (.scr sözdizimi: her satır bir giriş, boş satır Enter, "\\" kullanıcı girdisi, ";" yorum)', ta),
+        h('label', { class: 'chk' }, inD, 'Çizimle birlikte sakla (.vcad)'),
+        h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px' },
+          h('button', { class: 'btn small primary', type: 'button', onclick: () => { resolve(null); close(); playSafe(m); } }, 'Oynat'),
+          h('button', { class: 'btn small', type: 'button', onclick: save }, 'Kaydet'),
+          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', 'AutoCAD script') }, '.scr indir'),
+          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.lsp', exportLsp(m), 'lsp', 'AutoLISP') }, '.lsp indir'),
+          h('button', { class: 'btn small', type: 'button', onclick: () => addToPalette(m) }, 'Palete ekle'),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const c = sanitizeMacro({ ...m, id: undefined, name: uniqueMacroName(m.name, list) }); if (c) { list.push(c); sel = c.id; persistMacros(); render(); } } }, 'Çoğalt'),
+          h('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (await host.confirm('Makroyu sil', `"${m.name}" silinecek. Bu işlem geri alınamaz.`, 'Sil')) { setMacros(list.filter((x) => x !== m)); render(); } } }, 'Sil')));
+    };
+    render();
+    f.append(h('h2', {}, 'Makro yöneticisi (ACTMANAGER)'), grid,
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: async () => {
+          const file = await pickTextFile('.json,.scr');
+          if (!file) return;
+          try {
+            let incoming;
+            if (/\.scr$/i.test(file.name)) incoming = [{ name: file.name.replace(/\.scr$/i, ''), script: file.text, edited: true }];
+            else { const o = JSON.parse(file.text); incoming = Array.isArray(o?.macros) ? o.macros : []; }
+            const r = mergeMacros(macros(), incoming);
+            setMacros(r.list); render(); host.toast(`${r.added} makro içe aktarıldı`);
+          } catch (err) { host.toast('İçe aktarılamadı: ' + err.message, true); }
+        } }, 'İçe aktar…'),
+        h('button', { class: 'btn', type: 'button', onclick: () => H().saveBlob('voltcad-makrolar.json', JSON.stringify(exportMacros(macros()), null, 1), 'application/json', [{ name: 'VoltCAD makroları', extensions: ['json'] }]) }, 'Tümünü dışa aktar'),
+        h('span', { style: 'flex:1' }),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+  }).finally(() => { if (dlg) dlg.style.width = prevW; });
+}
+
+// ---------------------------------------------------------------- .vcad ve DXF kalıcılığı
+/** .vcad docExt.actrec: çizim kapsamlı değişkenler (USERI/USERR + eklenti kayıtları) ve "çizimle sakla" makroları */
+registerNativeHook({
+  key: 'actrec',
+  save: (doc) => {
+    const h = H();
+    if (h && h.modelDoc && doc !== h.modelDoc) return undefined; // paftalar ayrı saklanmaz
+    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => !e.builtin || e.dxf);
+    for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && !v) delete vars[k]; }
+    const ms = (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
+    if (!Object.keys(vars).length && !ms.length) return undefined;
+    return { sysvars: vars, macros: ms };
+  },
+  load: (doc, data) => {
+    if (!data || typeof data !== 'object') return;
+    SYSVARS.restore(data.sysvars, { ctx: { doc }, scope: 'drawing', source: 'load' });
+    if (Array.isArray(data.macros) && data.macros.length) {
+      const list = macros();
+      const fresh = data.macros.filter((m) => m && !list.some((x) => x.id === m.id));
+      if (fresh.length) { const r = mergeMacros(list, fresh.map((m) => ({ ...m, inDrawing: true }))); state.macros = r.list; persistMacros(); if (r.added) setTimeout(() => msg(`Çizimden ${r.added} makro yüklendi (ACTMANAGER)`), 0); }
+    }
+  },
+});
+registerDxfHeaderHook((doc) => dxfHeaderPairs(SYSVARS, { doc }));
+
+// ---------------------------------------------------------------- başlatma
+registerInit((host) => {
+  if (!L.host) SYSVARS.bindContext({ get doc() { return host.modelDoc || host.doc; }, get editor() { return host.editor; }, get app() { return host.app; } });
+  instrument(host.editor);
+  sysvarCmdsReady = true;
+  for (const k of Object.keys(SYSVARS.entries)) registerSysvarCommand(k);
+  startPolling();
+});

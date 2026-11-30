@@ -7,6 +7,7 @@ import { explodeEntity } from './modify.js';
 import { ACI } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
+import { registry as EXT } from './ext-api.js';
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -55,13 +56,13 @@ export class CommandEngine {
         if (t == null || t === '') continue;
         if (typeof t === 'object' && t.lisp) { await this.host.evalLisp(t.lisp); continue; }
         if (typeof t !== 'string') throw new LispError('komut adı bekleniyordu: ' + String(t));
-        await this.exec(t);
+        try { await this.exec(t); } catch (err) { if (!err?.scrCancel) throw err; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally { this.q = saved; }
   }
 
   peek() { return this.q[0]; }
-  next() { const t = this.q.shift(); if (t && typeof t === 'object' && t.lisp) return this.host.evalLisp(t.lisp); return t; }
+  next() { const t = this.q.shift(); if (t && typeof t === 'object' && t.lisp) return this.host.evalLisp(t.lisp); if (t === '^C') throw Object.assign(new LispError('*İptal*'), { scrCancel: true }); return t; }
   isEnd(t) { return t === undefined || t === '' || t === null; }
 
   async point(base = null, prompt = 'Nokta: ') {
@@ -78,7 +79,7 @@ export class CommandEngine {
 
   parsePoint(s, base) {
     const b = base || this.host.lastPoint || [0, 0, 0];
-    const v = s.trim().replace(/\s+/g, '');
+    const v = s.trim().replace(/\s+/g, '').replace(/^(@?)\*/, '$1'); // "*x,y": dünya koordinatı (AutoCAD; motor UCS kullanmaz)
     let m, p = null;
     if ((m = v.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) p = [b[0] + +m[1] * Math.cos(+m[2] * D2R), b[1] + +m[1] * Math.sin(+m[2] * D2R), b[2] || 0];
     else if ((m = v.match(/^@(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?$/))) p = [b[0] + +m[1], b[1] + +m[2], (b[2] || 0) + (+m[3] || 0)];
@@ -135,6 +136,7 @@ export class CommandEngine {
     const name = raw.toUpperCase().replace(/^[_.]+/, '').replace(/^[_.]+/, '');
     const n = name.replace(/^-/, '');
     const ed = this.ed;
+    for (const hk of EXT.scriptHooks || []) if (hk.pre && await hk.pre(raw, this)) return; // d2x/actrec: makro oynatma
     switch (n) {
       case 'LINE': case 'L': {
         let prev = await this.point(null, 'İlk nokta: '); const first = prev;
@@ -314,6 +316,7 @@ export class CommandEngine {
       case 'QSAVE': case 'SAVE': this.host.app?.save?.(); return;
       default: {
         if (await this.host.runLispCommand?.(n)) return;
+        for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback(raw, this)) return; // d2x/actrec: düzenleyici komutları
         throw new LispError(`bilinmeyen komut: ${raw}`);
       }
     }

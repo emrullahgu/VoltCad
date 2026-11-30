@@ -1,6 +1,6 @@
 // Boşluk toleransı (HPGAPTOL) ve sistem değişkeni köprüsü.
 //   HPGAPTOL            komut satırında yazın → yeni değer (0 = boşluk kapatılmaz, AutoCAD varsayılanı; en çok 5000)
-//   SETVAR / SISDEG     değişken adı → değer ("?" kayıtlı değişkenleri listeler)
+//   SETVAR / SISDEG     değişken adı → değer; "?" ya da joker desen (HP*, ~USER*) kayıtlı değişkenleri listeler (src/sysvars.js)
 //   LISP                (getvar "HPGAPTOL") / (setvar "HPGAPTOL" 0.5) — kayıtlı tüm değişkenler için
 //   HATCH (H/BH)        iç nokta isteminde T = boşluk toleransı (T0,5 gibi doğrudan değer de olur)
 //   BO, ışık yerleşimi, iç noktadan alan: aynı HPGAPTOL değeri; bölge ekranda tam görünmese de bulunur.
@@ -9,6 +9,7 @@
 import { registerCommand, registerTool, registerSysvar, getSysvar, setSysvar, registerToolOption, registerRingFinder, registerLispInstaller, registry } from '../ext-api.js';
 import { normalizeGapTol, parseGapTolOption, pickRegion, HPGAPTOL_MAX } from '../gaptol.js';
 import { sym, LispError } from '../lisp.js';
+import { sysvarListText, isPattern } from '../sysvars.js';
 
 const PREF_KEY = 'voltcad.hpgaptol';
 const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString('tr-TR', { maximumFractionDigits: 6 });
@@ -26,7 +27,7 @@ registerSysvar('HPGAPTOL', {
 });
 
 /** Kullanıcıya gösterilecek değer metni */
-export const sysvarText = (name) => { const s = registry.sysvars[name]; return s ? (s.type === 'string' ? `"${s.value}"` : fmtNum(s.value)) : '?'; };
+export const sysvarText = (name) => { const s = registry.sysvars[name]; if (!s) return '?'; const v = s.value; return s.type === 'string' ? `"${v}"` : Array.isArray(v) ? v.map(fmtNum).join('; ') : fmtNum(v); };
 
 // ---------------- SETVAR / değişken adı komutu ----------------
 registerCommand(['SETVAR', 'SISDEG', 'SISTEMDEGISKENI'], 'setvar');
@@ -43,13 +44,14 @@ export function sysvarTool(ed, name) {
     ask() {
       t.prompt = t.name0
         ? `${t.name0} için yeni değer girin <${sysvarText(t.name0)}>:`
-        : 'SETVAR — Değişken adını girin veya [?]:';
+        : t.listMode ? 'Listelenecek değişken(ler)i girin <*>:' : 'SETVAR — Değişken adını girin veya [?]:';
       ed.setPrompt(t.prompt);
     },
     onValue(s) {
       const v = s.trim();
       if (!t.name0) {
-        if (v === '?') { msg(Object.values(registry.sysvars).map((x) => `${x.name} = ${sysvarText(x.name)}${x.desc ? ' — ' + x.desc : ''}`).join('  |  ') || 'Kayıtlı değişken yok'); return true; }
+        if (v === '?' && !t.listMode) { t.listMode = true; t.ask(); return true; }
+        if (t.listMode || isPattern(v)) { t.list(v || '*'); return true; }
         const k = v.toUpperCase();
         if (!registry.sysvars[k]) { msg(`Bilinmeyen değişken: ${v}`, true); return true; }
         t.name0 = k; t.ask(); return true;
@@ -60,7 +62,13 @@ export function sysvarTool(ed, name) {
         return true;
       } catch (err) { msg(err.message, true); return true; }
     },
-    finish() { ed.finishTool(t.name0 ? `${t.name0} = ${sysvarText(t.name0)} (değişmedi)` : undefined); },
+    /** Desene uyan değişkenleri listeler (metin penceresi; yoksa durum satırı) ve aracı bitirir */
+    list(pattern) {
+      const text = sysvarListText(pattern);
+      ed.finishTool();
+      if (ed.app?.showText) ed.app.showText(`SETVAR — sistem değişkenleri (${pattern})`, text); else msg(text.split('\n').slice(0, 12).join('  |  '));
+    },
+    finish() { if (t.listMode && !t.name0) { t.list('*'); return; } ed.finishTool(t.name0 ? `${t.name0} = ${sysvarText(t.name0)} (değişmedi)` : undefined); },
   };
   t.ask();
   return t;
@@ -73,13 +81,13 @@ registerLispInstaller((lisp) => {
   lisp.def('GETVAR', (a, ip) => {
     const k = key(a[0]);
     const s = registry.sysvars[k];
-    if (s) return s.type === 'int' ? BigInt(Math.round(s.value)) : s.value;
+    if (s && !s.get) return s.type === 'int' ? BigInt(Math.round(s.value)) : s.value; // erişimcili (CLAYER…) yerleşikler: lisp.js kendi bağlamıyla okur
     return G ? G(a, ip) : null;
   });
   lisp.def('SETVAR', (a, ip) => {
     const k = key(a[0]);
-    if (registry.sysvars[k]) {
-      try { setSysvar(k, a[1]); } catch (err) { throw new LispError(err.message); }
+    if (registry.sysvars[k] && !registry.sysvars[k].get) {
+      try { setSysvar(k, typeof a[1] === 'bigint' ? Number(a[1]) : a[1]); } catch (err) { throw new LispError(err.message); }
       return a[1];
     }
     return S ? S(a, ip) : a[1];
