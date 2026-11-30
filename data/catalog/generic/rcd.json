@@ -1,0 +1,978 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik kaçak akım cihazları (RCCB/RCBO)",
+ "notice": "Jenerik kayıtlar: standart noktaları ve tipik değerler. Gerçek cihaz verisi üreticiden alınıp kullanıcı kütüphanesine aktarılmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-rccb-2p-typeac",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 2P tip AC",
+   "tags": [
+    "jenerik",
+    "2p",
+    "tip AC"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 2,
+    "Ue": 230,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     100,
+     300
+    ],
+    "rcdType": "AC",
+    "std": "IEC 61008-1"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 61008-1 kaçak akım tipi AC"
+   },
+   "losses": null,
+   "mech": {
+    "W": 35,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 2,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd2p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 61008-1 (tip AC tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-2p-typea",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 2P tip A",
+   "tags": [
+    "jenerik",
+    "2p",
+    "tip A"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 2,
+    "Ue": 230,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     100,
+     300
+    ],
+    "rcdType": "A",
+    "std": "IEC 61008-1"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 61008-1 kaçak akım tipi A"
+   },
+   "losses": null,
+   "mech": {
+    "W": 35,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 2,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd2p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 61008-1 (tip A tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-2p-typef",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 2P tip F",
+   "tags": [
+    "jenerik",
+    "2p",
+    "tip F"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 2,
+    "Ue": 230,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     100,
+     300
+    ],
+    "rcdType": "F",
+    "std": "IEC 62423"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 62423 kaçak akım tipi F"
+   },
+   "losses": null,
+   "mech": {
+    "W": 35,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 2,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd2p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 62423 (tip F tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-2p-typeb",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 2P tip B",
+   "tags": [
+    "jenerik",
+    "2p",
+    "tip B"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 2,
+    "Ue": 230,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     300
+    ],
+    "rcdType": "B",
+    "std": "IEC 62423"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 62423 kaçak akım tipi B"
+   },
+   "losses": null,
+   "mech": {
+    "W": 35,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 2,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd2p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 62423 (tip B tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-4p-typeac",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 4P tip AC",
+   "tags": [
+    "jenerik",
+    "4p",
+    "tip AC"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 4,
+    "Ue": 400,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     100,
+     300
+    ],
+    "rcdType": "AC",
+    "std": "IEC 61008-1"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 61008-1 kaçak akım tipi AC"
+   },
+   "losses": null,
+   "mech": {
+    "W": 70,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 4,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd4p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 61008-1 (tip AC tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-4p-typea",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 4P tip A",
+   "tags": [
+    "jenerik",
+    "4p",
+    "tip A"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 4,
+    "Ue": 400,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     100,
+     300
+    ],
+    "rcdType": "A",
+    "std": "IEC 61008-1"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 61008-1 kaçak akım tipi A"
+   },
+   "losses": null,
+   "mech": {
+    "W": 70,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 4,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd4p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 61008-1 (tip A tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-4p-typef",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 4P tip F",
+   "tags": [
+    "jenerik",
+    "4p",
+    "tip F"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 4,
+    "Ue": 400,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     100,
+     300
+    ],
+    "rcdType": "F",
+    "std": "IEC 62423"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 62423 kaçak akım tipi F"
+   },
+   "losses": null,
+   "mech": {
+    "W": 70,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 4,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd4p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 62423 (tip F tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rccb-4p-typeb",
+   "kind": "RCD",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCCB",
+   "description": "Jenerik kaçak akım rölesi (RCCB) 4P tip B",
+   "tags": [
+    "jenerik",
+    "4p",
+    "tip B"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25,
+     40,
+     63
+    ],
+    "poles": 4,
+    "Ue": 400,
+    "f": 50,
+    "IdN_mA": [
+     30,
+     300
+    ],
+    "rcdType": "B",
+    "std": "IEC 62423"
+   },
+   "trip": {
+    "kind": "RCD",
+    "params": {},
+    "tol": {},
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 62423 kaçak akım tipi B"
+   },
+   "losses": null,
+   "mech": {
+    "W": 70,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 4,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcd4p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 62423 (tip B tanımı); In ve IΔn yaygın anma değerleri; ölçüler DIN 43880 modülü, tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rcbo-1pn-b-typea-6ka",
+   "kind": "RCBO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCBO",
+   "description": "Jenerik kaçak akım korumalı MCB (RCBO) 1P+N B eğrisi tip A 30 mA 6 kA",
+   "tags": [
+    "jenerik",
+    "1p+n",
+    "B",
+    "tip A"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     6,
+     10,
+     13,
+     16,
+     20,
+     25,
+     32
+    ],
+    "poles": 2,
+    "Ue": 230,
+    "f": 50,
+    "Icn_kA": 6,
+    "Ics_kA": 6,
+    "IdN_mA": [
+     30
+    ],
+    "rcdType": "A",
+    "std": "IEC 61009-1"
+   },
+   "trip": {
+    "kind": "MCB",
+    "params": {
+     "curve": "B"
+    },
+    "tol": {},
+    "curve_points": {
+     "unit": "xIn",
+     "lo": [
+      [
+       1.13,
+       3600
+      ],
+      [
+       2.55,
+       1
+      ],
+      [
+       3,
+       0.1
+      ]
+     ],
+     "hi": [
+      [
+       1.45,
+       3600
+      ],
+      [
+       2.55,
+       60
+      ],
+      [
+       5,
+       0.1
+      ]
+     ]
+    },
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 61009-1 (aşırı akım bölümü IEC 60898-1 ile aynı noktalar)"
+   },
+   "losses": {
+    "table": [
+     [
+      10,
+      3
+     ],
+     [
+      16,
+      3.5
+     ],
+     [
+      25,
+      4.5
+     ],
+     [
+      32,
+      6
+     ]
+    ],
+    "basis": "IEC 60898-1 kutup başına en büyük kayıp (üst sınır)"
+   },
+   "mech": {
+    "W": 35,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 2,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcbo1pn",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 61009-1 / IEC 60898-1 standart noktaları; ölçüler tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-rcbo-1pn-c-typea-6ka",
+   "kind": "RCBO",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "RCBO",
+   "description": "Jenerik kaçak akım korumalı MCB (RCBO) 1P+N C eğrisi tip A 30 mA 6 kA",
+   "tags": [
+    "jenerik",
+    "1p+n",
+    "C",
+    "tip A"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     6,
+     10,
+     13,
+     16,
+     20,
+     25,
+     32
+    ],
+    "poles": 2,
+    "Ue": 230,
+    "f": 50,
+    "Icn_kA": 6,
+    "Ics_kA": 6,
+    "IdN_mA": [
+     30
+    ],
+    "rcdType": "A",
+    "std": "IEC 61009-1"
+   },
+   "trip": {
+    "kind": "MCB",
+    "params": {
+     "curve": "C"
+    },
+    "tol": {},
+    "curve_points": {
+     "unit": "xIn",
+     "lo": [
+      [
+       1.13,
+       3600
+      ],
+      [
+       2.55,
+       1
+      ],
+      [
+       5,
+       0.1
+      ]
+     ],
+     "hi": [
+      [
+       1.45,
+       3600
+      ],
+      [
+       2.55,
+       60
+      ],
+      [
+       10,
+       0.1
+      ]
+     ]
+    },
+    "i2t": [],
+    "ipeak": [],
+    "tccRef": null,
+    "ref": "IEC 61009-1 (aşırı akım bölümü IEC 60898-1 ile aynı noktalar)"
+   },
+   "losses": {
+    "table": [
+     [
+      10,
+      3
+     ],
+     [
+      16,
+      3.5
+     ],
+     [
+      25,
+      4.5
+     ],
+     [
+      32,
+      6
+     ]
+    ],
+    "basis": "IEC 60898-1 kutup başına en büyük kayıp (üst sınır)"
+   },
+   "mech": {
+    "W": 35,
+    "H": 90,
+    "D": 70,
+    "module": {
+     "count": 2,
+     "width": 17.5
+    },
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null
+   },
+   "functionTemplates": [
+    {
+     "fnDef": "rcbo1pn",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 61009-1 / IEC 60898-1 standart noktaları; ölçüler tipik",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  }
+ ]
+}
