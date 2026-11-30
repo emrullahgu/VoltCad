@@ -249,3 +249,29 @@ export function blockWriteInfo(b, name, doc) {
   for (const fn of registry.blockWriteHooks) { try { const r = fn(b, name, doc); if (r) return r; } catch (err) { console.warn('Blok yazım kancası', err); } }
   return null;
 }
+// ---- d2x/legacy ----
+//   registerBoqSection((doc) => ({rows, notes?, skipBlocks?}))
+//       metraj (boq.js projectBoq) ek satırları; skipBlocks: genel "Semboller / bloklar" sayımından çıkarılacak blok adları
+registry.boqSections = registry.boqSections || [];
+export function registerBoqSection(fn) { registry.boqSections.push(fn); }
+//   registerHarmonicSource((doc) => [{key, label, I1?, Irms?, THDi, THDi3n?, TDD?, IN?, K?, lossFactor?, spectrum?}])
+//       harmonik (THDi) sonuçlarını sonraki modüllere (N kesiti, kayıplar, VFD yükü) açar; çıkış fonksiyonu döndürür
+//   getHarmonics(doc?) → tüm kaynakların profilleri ({source} alanı eklenir; hatalı kaynak yok sayılır)
+//   getHarmonicThdi(key = 'bus', doc?) → ilk eşleşen profilin THDi'si [%] ya da null
+registry.harmonicSources = registry.harmonicSources || [];
+export function registerHarmonicSource(fn, name = 'harmonics') {
+  const ent = { fn, name };
+  registry.harmonicSources.push(ent);
+  return () => { const i = registry.harmonicSources.indexOf(ent); if (i >= 0) registry.harmonicSources.splice(i, 1); };
+}
+export function getHarmonics(doc = host?.doc) {
+  const out = [];
+  for (const { fn, name } of registry.harmonicSources) {
+    try { for (const p of fn(doc) || []) if (p && Number.isFinite(p.THDi)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
+  }
+  return out;
+}
+export function getHarmonicThdi(key = 'bus', doc = host?.doc) {
+  const p = getHarmonics(doc).find((x) => x.key === key);
+  return p ? p.THDi : null;
+}
