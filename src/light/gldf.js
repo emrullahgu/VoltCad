@@ -412,7 +412,8 @@ export function resolveVariant(M, variantOrId) {
   return {
     id: v.id, name: v.name || M.product.name || v.id, number: v.number || M.product.number || '', description: v.description || M.product.description || '',
     manufacturer: M.header.manufacturer || '', product: M.product.name || '', photometry: main?.photometry || null, emitters,
-    flux: sum('flux'), power: sum('power'), cct: main?.lightSource?.cct ?? null, cri: main?.lightSource?.cri ?? null,
+    // flux: ışık yayanların toplamı (bilgi); mainFlux: fotometrisi tipe alınan ana ışık yayanın akısı (Φ ölçeği için)
+    flux: sum('flux'), mainFlux: main?.flux ?? null, mainEmitterId: main?.emitterId ?? null, power: sum('power'), cct: main?.lightSource?.cct ?? null, cri: main?.lightSource?.cri ?? null,
     driver: main?.driver || null, emergency, sensors, geometry, dims, emit, attrs, warnings,
   };
 }
@@ -439,7 +440,7 @@ export function gldfMeta(M, r, { geoHash = null, sourceName = '' } = {}) {
   const d = r.driver;
   return {
     source: sourceName, uniqueId: M.header.uniqueId || '', manufacturer: r.manufacturer, product: r.product, variantId: r.id, variant: r.name, number: r.number,
-    flux: r.flux, power: r.power, cct: r.cct, cri: r.cri, efficacy: r.flux != null && r.power > 0 ? +(r.flux / r.power).toFixed(1) : null,
+    flux: r.flux, mainFlux: r.mainFlux ?? null, power: r.power, cct: r.cct, cri: r.cri, efficacy: r.flux != null && r.power > 0 ? +(r.flux / r.power).toFixed(1) : null,
     driver: d ? { name: d.name, count: d.count, interfaces: d.interfaces, dimmable: d.dimmable, standbyPower: d.standbyPower, voltage: d.voltage } : null,
     emergency: r.emergency, sensors: r.sensors.map((s) => ({ id: s.id, name: s.name, detectorTypes: s.detectorTypes, detectionMethods: s.detectionMethods, fileName: s.fileName })),
     ip: r.attrs.ip || null, ik: r.attrs.ik || null, safetyClass: r.attrs.safetyClass || null, powerFactor: r.attrs.powerFactor ?? null,

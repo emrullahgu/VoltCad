@@ -300,6 +300,15 @@ export function emitDimsOf(mesh) {
 
 /** Saklanan ağdaki en çok üçgen; aşılırsa yalnız sınır kutusu + ışık yayan yüzeyler saklanır */
 export const MAX_STORED_TRIS = 20000;
+/** Saklanan ışık yayan üçgen sınırı; aşılırsa ışık yayan yüzeyler kendi sınır kutularıyla (12 üçgen) saklanır */
+export const MAX_STORED_EMISSIVE_TRIS = 4000;
+
+/** Üçgen dizisinin (düz xyz) sınır kutusu */
+function trisBox(t) {
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < t.length; i++) { const a = i % 3; if (t[i] < mn[a]) mn[a] = t[i]; if (t[i] > mx[a]) mx[a] = t[i]; }
+  return { min: mn, max: mx };
+}
 
 const q16 = (arr, mn, mx) => {
   const out = new Uint16Array(arr.length);
@@ -326,10 +335,16 @@ export function packMesh(mesh) {
   const { min, max } = mesh.bbox;
   const simplified = mesh.triCount > MAX_STORED_TRIS;
   const parts = simplified ? [{ color: '#c7ccd1', tris: boxTris(min, max) }] : mesh.parts;
+  // ışık yayan yüzeyler de sınırlı: çok yoğunsa (ör. tüm yüzler atanmış ince ağ) yalnız kapsayan kutusu saklanır
+  const emissiveTris = mesh.emissive.length / 9;
+  const emissiveSimplified = emissiveTris > MAX_STORED_EMISSIVE_TRIS;
+  let emissive = mesh.emissive;
+  if (emissiveSimplified) { const eb = trisBox(mesh.emissive); emissive = boxTris(eb.min, eb.max); }
   return {
     v: 1, bbox: { min: [...min], max: [...max] }, simplified, triCount: mesh.triCount,
+    ...(emissiveSimplified ? { emissiveSimplified: true, emissiveTriCount: emissiveTris } : {}),
     parts: parts.filter((p) => p.tris.length).map((p) => ({ c: p.color, p: pack(q16(p.tris, min, max)) })),
-    e: mesh.emissive.length ? pack(q16(mesh.emissive, min, max)) : '',
+    e: emissive.length ? pack(q16(emissive, min, max)) : '',
     leos: mesh.leos.map((l) => ({ partName: l.partName, center: l.center.map((x) => +x.toFixed(6)), normal: l.normal.map((x) => +x.toFixed(6)), shape: l.shape })),
   };
 }
@@ -352,7 +367,8 @@ export function l3dToRecord(bytes, o = {}) {
   const mesh = buildMesh(l3d, o);
   const rec = packMesh(mesh);
   const warnings = [...mesh.warnings];
-  if (rec.simplified) warnings.push(`Geometri ${mesh.triCount} üçgen (> ${MAX_STORED_TRIS}) — projede yalnız sınır kutusu ve ışık yayan yüzeyler saklandı`);
+  if (mesh.triCount > MAX_STORED_TRIS) warnings.push(`Geometri ${mesh.triCount} üçgen (> ${MAX_STORED_TRIS}) — projede yalnız sınır kutusu ve ışık yayan yüzeyler saklandı`);
+  if (rec.emissiveSimplified) warnings.push(`Işık yayan yüzeyler ${rec.emissiveTriCount} üçgen (> ${MAX_STORED_EMISSIVE_TRIS}) — projede yalnız kapsayan kutuları saklandı`);
   return { rec, mesh, l3d, emit: emitDimsOf(mesh), warnings };
 }
 

@@ -93,7 +93,7 @@ export function importVariants(M, ids, { sourceName = '', useRatedFlux = false, 
     const emit = geo?.emit || r.emit;
     const id = nextTypeId(S);
     const rec = {
-      id, hash, name: r.name, phi: useRatedFlux && !ph.absolute && r.flux > 0 ? r.flux : '', lampSet: 0, Hm: '', c0: 0,
+      id, hash, name: r.name, phi: useRatedFlux && !ph.absolute && r.mainFlux > 0 ? r.mainFlux : '', lampSet: 0, Hm: '', c0: 0,
       emitL: emit?.L > 0 ? +emit.L.toFixed(4) : '', emitW: emit?.W > 0 ? +emit.W.toFixed(4) : '', gldf: meta,
     };
     S.types.push(rec);
@@ -376,7 +376,7 @@ function infoDialog() {
           em ? h('div', {}, `Acil durum: ${em.behaviour || '—'}${em.blf != null ? ` · BLF ${fmtN(em.blf, 2)}` : ''}${em.emFlux != null ? ` · acil akı ${fmtN(em.emFlux)} lm` : ''}${em.durations?.length ? ` · ${em.durations.map((x) => `${x.hours} sa → ${fmtN(x.flux)} lm`).join(', ')}` : ''}${em.dedicatedType?.length ? ` · ${em.dedicatedType.join(', ')}` : ''}`) : null,
           g.sensors?.length ? h('div', {}, `Sensör: ${g.sensors.map((s) => `${s.name}${s.detectorTypes?.length ? ` (${s.detectorTypes.join(', ')})` : ''}${s.detectionMethods?.length ? ` [${s.detectionMethods.join(', ')}]` : ''}`).join('; ')}`) : null,
           g.usefulLife?.length ? h('div', {}, `Ömür: ${g.usefulLife.join(', ')}`) : null,
-          g.geometry ? h('div', {}, `Geometri: ${g.geometry.kind === 'model' ? `${g.geometry.fileName || 'L3D'}${g.geometry.hash && G.geoms[g.geometry.hash] ? ` · ${fmtN(G.geoms[g.geometry.hash].triCount)} üçgen${G.geoms[g.geometry.hash].simplified ? ' (yalnız sınır kutusu saklandı)' : ''}` : ' (projede yok)'}` : 'basit (GLDF)'}`,
+          g.geometry ? h('div', {}, `Geometri: ${g.geometry.kind === 'model' ? `${g.geometry.fileName || 'L3D'}${g.geometry.hash && G.geoms[g.geometry.hash] ? ` · ${fmtN(G.geoms[g.geometry.hash].triCount)} üçgen${G.geoms[g.geometry.hash].simplified ? ' (yalnız sınır kutusu saklandı)' : ''}${G.geoms[g.geometry.hash].emissiveSimplified ? ' (ışık yayan yüzeyler kutu olarak saklandı)' : ''}` : ' (projede yok)'}` : 'basit (GLDF)'}`,
             g.geometry.hash ? h('button', { class: 'btn small', type: 'button', style: 'margin-left:8px', onclick: () => { delete g.geometry.hash; if (!g.geometry.simple) g.geometry = null; pruneGeoms(); save(); render(); refresh3d(); } }, 'Geometriyi sil') : null) : null,
           g.emitters?.length > 1 ? h('div', { class: 'muted' }, `Işık yayanlar: ${g.emitters.map((e) => `${e.id}${e.externalName ? `/${e.externalName}` : ''} (${e.kind}${e.emergencyBehaviour && e.emergencyBehaviour !== 'None' ? `, ${e.emergencyBehaviour}` : ''})`).join(', ')}`) : null);
       }));

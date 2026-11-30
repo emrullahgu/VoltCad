@@ -19,7 +19,7 @@ Kod:
 Dosya açma (sürükle-bırak / Aç) ile gelen `.gldf` ve `.l3d` dosyaları da aynı akışa girer (`registerFileImporter`). Araçlar ▾ menüsünde üç öğe vardır.
 
 **Varyant seçim diyaloğu:** her varyant için ürün numarası, Φ, P, CCT, Ra, acil / sensör / L3D işaretleri, fotometri ve geometri dosyası, acil durum (davranış, BLF, süre–akı), sensör türleri, sürücü (arayüz, bekleme gücü) ve uyarılar gösterilir. Okunabilir fotometrisi olmayan varyant seçilemez. Seçenekler:
-- **Φ olarak GLDF anma ışık akısını kullan:** işaretlenirse tipin kullanıcı Φ'si `RatedLuminousFlux` olur (FOTOMETRİ'de akı ölçeği Φ_GLDF / Φ_dosya). Varsayılan kapalıdır: dağılım ve akı fotometri dosyasından alınır. Mutlak fotometride (IES lamba akısı −1) uygulanmaz.
+- **Φ olarak GLDF anma ışık akısını kullan:** işaretlenirse tipin kullanıcı Φ'si, fotometrisi tipe alınan **ana ışık yayanın** `RatedLuminousFlux` değeri olur (çoklu ışık yayanlı varyantta toplam akı değil; toplam yalnız bilgi olarak saklanır) (FOTOMETRİ'de akı ölçeği Φ_GLDF / Φ_dosya). Varsayılan kapalıdır: dağılım ve akı fotometri dosyasından alınır. Mutlak fotometride (IES lamba akısı −1) uygulanmaz.
 - **L3D geometrisini projeye ekle** (varsayılan açık).
 
 Eklenen tipler A, B, C… kodlarıyla FOTOMETRİ diyaloğundaki tip tablosunda görünür; kod, Φ, Hm, C0 ve ışık yayan alan orada düzenlenir. Armatürlere atama ARMATURTIPI, öznitelik ya da blok eşlemesiyle yapılır (bkz. `illum.md`).
@@ -47,7 +47,7 @@ GLDF (açık şema: github.com/globallightingdata/gldf, **MIT**; sürüm 1.0 ön
 
 **Tip kaydı** (`extData('photometry').types[i]`, mevcut phfile.js kaydına ek alanlar): `name` = varyant adı, `emitL`/`emitW` = L3D'deki ilk ışık yayan nesne (dikdörtgen sizeX × sizeY; daire çap × çap) ya da basit geometrinin yayıcısı [m], `gldf` = {kaynak, üretici, ürün, varyant, numara, Φ, P, η = Φ/P [lm/W], CCT, Ra, sürücü, acil, sensörler, IP, IK, sınıf, cos φ, ömür, boyutlar, ışık yayanlar, geometri {tür, dosya, hash}}. Fotometri metni phfile.js'nin hash'li, sıkıştırılmış dosya deposunda tutulur (aynı içerik bir kez).
 
-**Geometri deposu** (`extData('gldf')`): `{geoms: {hash: kayıt}, show3d}`. Kayıt düzleştirilmiş ağdır: sınır kutusuna göre 16 bit nicemlenmiş, deflate + base64 üçgen dizileri (renk başına gövde + ışık yayan), LEO listesi, üçgen sayısı. Nicemleme hatası ≤ kutu boyu / 65535 (60 cm armatürde < 0,01 mm). 20 000 üçgenden büyük ağlarda yalnız sınır kutusu ve ışık yayan yüzeyler saklanır. Projede toplam geometri sınırı 1,2 M karakterdir (tarayıcı yerel deposu kotası). Her şey `.vcad` proje verisiyle kaydedilir; DXF'e yalnız armatür ataması (`_illum` XDATA, illum.md) yazılır.
+**Geometri deposu** (`extData('gldf')`): `{geoms: {hash: kayıt}, show3d}`. Kayıt düzleştirilmiş ağdır: sınır kutusuna göre 16 bit nicemlenmiş, deflate + base64 üçgen dizileri (renk başına gövde + ışık yayan), LEO listesi, üçgen sayısı. Nicemleme hatası ≤ kutu boyu / 65535 (60 cm armatürde < 0,01 mm). 20 000 üçgenden büyük ağlarda yalnız sınır kutusu ve ışık yayan yüzeyler saklanır. Işık yayan yüzeyler de sınırlıdır: 4 000 üçgeni aşarsa (ör. tüm yüzleri atanmış yoğun ağ) yalnız onları kapsayan kutu saklanır (`emissiveSimplified`); böylece tek bir geometri proje geometri sınırını dolduramaz. Projede toplam geometri sınırı 1,2 M karakterdir (tarayıcı yerel deposu kotası). Her şey `.vcad` proje verisiyle kaydedilir; DXF'e yalnız armatür ataması (`_illum` XDATA, illum.md) yazılır.
 
 ## L3D geometrisi
 
