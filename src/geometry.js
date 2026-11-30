@@ -3,6 +3,7 @@
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps } from './textltype.js';
+import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -434,8 +435,10 @@ export function tess(e, ctx, out) {
         rings.push(r);
       }
       const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
-      const lines = solid ? null : (e.definitionLines || []).map((d) => ({ angle: d.angle, base: d.base, offset: d.offset }));
-      fill(rings, mo, { hatch: !solid, lines, alpha: solid ? 1 : 0.12 });
+      // desen çizgileri dünya koordinatında (kesik uzunluklarıyla), ada biçimi (DXF 75) ve gradyan: src/hatchpat.js
+      const lines = solid ? null : transformDefLines(defLinesOf(e), mo);
+      const grad = solid ? gradientSpec(e) : null;
+      fill(selectRingsByStyle(rings, e.hatchStyle), mo, { hatch: !solid, lines, alpha: solid ? 1 : 0.12, ...(grad ? { gradient: { ...grad, angle: grad.angle + Math.atan2(mo[1], mo[0]) } } : {}) });
       if (!solid) {
         // desen çizgileri ayrı ilkel olarak üretilir (sınır içine kırpılır)
         const last = out[out.length - 1];

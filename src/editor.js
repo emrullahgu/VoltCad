@@ -1471,7 +1471,7 @@ const TOOLS = {
   },
 
   hatch: (ed) => {
-    const ok = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE');
+    const ok = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!EXT.hatchBoundaryOk?.(it.e));
     const picked = new Set([...ed.sel].filter((id) => ok(ed.doc.items.get(id))));
     const rings = [];
     ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged();
@@ -1486,7 +1486,7 @@ const TOOLS = {
         }
         const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'hatch') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
         if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)' : 'Kapalı sınır bulunamadı (alan görünür ekranda tamamen kapalı olmalı)', true); return; }
-        rings.push(ring); ed.setPrompt(status());
+        rings.push(Object.assign(ring, { seed: [p[0], p[1]] })); ed.setPrompt(status());
       },
       async finish() {
         if (!picked.size && !rings.length) { ed.finishTool(); return; }
@@ -1495,7 +1495,7 @@ const TOOLS = {
         ed.app.hatchScale = res.scale;
         const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e));
         for (const r of rings) { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); paths.push({ boundaryPathTypeFlag: 3, hasBulge: false, isClosed: true, numberOfVertices: v.length, vertices: v }); }
-        ed.doc.addEntities(`Tarama ${res.pattern}`, [makeHatch(ed, paths, res)]);
+        ed.doc.addEntities(`Tarama ${res.pattern}`, EXT.hatchBuilder?.(ed, { paths, ids: [...picked], rings, res }) || [makeHatch(ed, paths, res)]); // .PAT/gradyan/ilişkili: src/ext/hatch2.js
         ed.sel.clear(); ed.selectionChanged();
         ed.finishTool(`Tarama eklendi: ${res.pattern}`);
       },

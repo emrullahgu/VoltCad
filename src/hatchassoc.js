@@ -1,0 +1,516 @@
+// İlişkili tarama (associative hatch) ve yol boyunca tarama — saf mantık, DOM yok.
+// Kayıt/komutlar: src/ext/hatch2.js · desenler: src/hatchpat.js · belge: docs/features/hatch2.md
+//
+// Taramanın ilişki kaydı e._hassoc (kalıcı UID'lerle, src/uid.js):
+//   { v:1, o:[uid…]            nesne sınırları (her biri bir sınır yolu; yol sırası = o sırası, ardından tohum bölgeleri)
+//          s:[[x,y]…]          iç nokta (tohum) — her biri bir bölge (dış halka + adalar)
+//          n:[sayı…]           her tohum bölgesinin yol sayısı (dış + ada)
+//          b:[uid…]            tohum bölgelerinin sınırını oluşturan nesneler (değişince bölge yeniden aranır)
+//          g:HPGAPTOL, i:adalar (bool) }
+//   { v:1, p:uid, w:genişlik, j:'C'|'L'|'R' }   yol boyunca tarama (şerit)
+// Sınır nesnesi değişince (taşı, uzat, tutamaç, döndür…) tarama aynı geri alma adımında yeniden kurulur
+// (document.commit → registerCommitHook). Sınır nesnesi silinirse ya da bölge artık bulunamazsa ilişki kaldırılır
+// (tarama olduğu gibi kalır) — AutoCAD'deki gibi.
+import { tess, I, primsBBox, bulgePts } from './geometry.js';
+import { offsetPline, plineFromEntity } from './offset2d.js';
+import { interiorPoint, ringArea } from './hatchpat.js';
+import { pickRegion } from './gaptol.js';
+import { newUid, validUid } from './uid.js';
+
+const clone = (o) => (o == null ? o : structuredClone(o));
+const TAU = Math.PI * 2;
+
+// ============================================================ sınır yolları
+/** Kapalı sınır olabilecek nesne mi (HATCH "nesne seç") */
+export function isClosedBoundary(e) {
+  if (!e) return false;
+  switch (e.type) {
+    case 'CIRCLE': return e.radius > 0;
+    case 'LWPOLYLINE': case 'POLYLINE2D': {
+      const v = (e.vertices || []).filter((q) => !(q.flag & 16));
+      if (v.length < 2) return false;
+      if (e.flag & 1) return v.length >= 3 || v.some((q) => q.bulge);
+      const a = v[0], b = v[v.length - 1];
+      return v.length >= 4 && Math.hypot(a.x - b.x, a.y - b.y) <= 1e-9 * (1 + Math.abs(a.x) + Math.abs(a.y));
+    }
+    case 'ELLIPSE': { const sw = Math.abs((e.endAngle ?? TAU) - (e.startAngle ?? 0)); return Math.abs(sw - TAU) < 1e-6 || sw < 1e-12; }
+    case 'SPLINE': return !!(e.flag & 1) || (() => { const p = e.controlPoints?.length ? e.controlPoints : e.fitPoints || []; if (p.length < 3) return false; const a = p[0], b = p[p.length - 1]; return Math.hypot(a.x - b.x, a.y - b.y) < 1e-9 * (1 + Math.abs(a.x)); })();
+    default: return false;
+  }
+}
+
+/** Polyline yolu (bulge'lı köşeler) */
+const polyPath = (v) => ({ boundaryPathTypeFlag: 3, hasBulge: v.some((q) => q.bulge), isClosed: true, numberOfVertices: v.length, vertices: v });
+/** Düz halka → sınır yolu */
+export const ringPath = (r) => { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); return polyPath(v); };
+
+/**
+ * Nesneden tarama sınır yolu (DXF 92 = 3: dış + polyline). editor.js boundaryPath ile aynı sonuç (daire, kapalı polyline)
+ * ve ek olarak tam ELLIPSE ile kapalı SPLINE (çokgenleştirilmiş). OCS (z = −1) aynası dünya koordinatına çevrilir.
+ */
+export function boundaryPathOf(e0) {
+  if (!isClosedBoundary(e0)) return null;
+  const e = clone(e0);
+  if (e.type === 'ELLIPSE' || e.type === 'SPLINE') {
+    const prims = [];
+    tess(e, { m: I, layer: null, color: null, depth: 0 }, prims);
+    const pl = prims.find((p) => p.t === 'pl' && p.pts.length >= 6);
+    if (!pl) return null;
+    const r = pl.pts.slice();
+    const n = r.length;
+    if (n >= 4 && Math.hypot(r[0] - r[n - 2], r[1] - r[n - 1]) < 1e-12 * (1 + Math.abs(r[0]))) r.length = n - 2;
+    return ringPath(r);
+  }
+  if (e.extrusionDirection?.z < -0.5) {
+    if (e.type === 'CIRCLE') e.center.x = -e.center.x;
+    else for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); }
+  }
+  if (e.type === 'CIRCLE') {
+    const { x, y } = e.center, r = e.radius;
+    return { boundaryPathTypeFlag: 3, hasBulge: true, isClosed: true, numberOfVertices: 2, vertices: [{ x: x + r, y, bulge: 1 }, { x: x - r, y, bulge: 1 }] };
+  }
+  let v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0 }));
+  if (!(e.flag & 1) && v.length >= 2) v = v.slice(0, -1); // ucu başına değen açık polyline: son (yinelenen) köşe atılır
+  return polyPath(v);
+}
+
+/** Sınır yollarının düz halkaları (geometry.js HATCH çizimiyle aynı çokgenleştirme) */
+export function pathRings(paths) {
+  const prims = [];
+  tess({ type: 'HATCH', layer: '0', patternName: 'SOLID', solidFill: 1, boundaryPaths: paths || [] }, { m: I, layer: null, color: null, depth: 0 }, prims);
+  return prims.find((p) => p.t === 'fill')?.rings || [];
+}
+
+// ============================================================ yol boyunca tarama (şerit)
+const revPline = (v) => {
+  const n = v.length, out = [];
+  for (let j = 0; j < n; j++) { const src = v[n - 1 - j]; const prev = n - 2 - j >= 0 ? v[n - 2 - j] : null; out.push({ x: src.x, y: src.y, b: prev ? -(prev.b || 0) : 0 }); }
+  return out;
+};
+
+/** Yay parçalarını çokgenleştirip köşe başına açıortay (gönye) ötelemesi — offsetPline başarısız olursa yedek */
+function miterStrip(P, dl, dr) {
+  const pts = bulgePts(P.v.map((q) => ({ x: q.x, y: q.y, bulge: q.b || 0 })), P.closed);
+  const V = [];
+  for (let i = 0; i < pts.length; i += 2) { const p = [pts[i], pts[i + 1]], q = V[V.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-12) V.push(p); }
+  if (P.closed && V.length > 2) { const a = V[0], b = V[V.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-12) V.pop(); }
+  const n = V.length;
+  if (n < 2) return null;
+  const side = (d) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const hasPrev = P.closed || i > 0, hasNext = P.closed || i < n - 1;
+      const a = V[(i - 1 + n) % n], b = V[i], c = V[(i + 1) % n];
+      const n1 = hasPrev ? unitN(a, b) : null, n2 = hasNext ? unitN(b, c) : null;
+      let nx, ny, k = 1;
+      if (n1 && n2) {
+        nx = n1[0] + n2[0]; ny = n1[1] + n2[1];
+        const L = Math.hypot(nx, ny);
+        if (L < 1e-9) { nx = n2[0]; ny = n2[1]; } else { nx /= L; ny /= L; const cos = nx * n2[0] + ny * n2[1]; k = Math.min(4, 1 / Math.max(cos, 0.25)); }
+      } else [nx, ny] = n1 || n2;
+      out.push([b[0] + nx * d * k, b[1] + ny * d * k]);
+    }
+    return out;
+  };
+  const L = side(dl), R = side(dr);
+  if (P.closed) return [L.flat(), R.flat()];
+  return [[...L.flat(), ...R.reverse().flat()]];
+}
+function unitN(a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; }
+
+/** Nesneden yol (polyline gösterimi); desteklenmeyen eğriler (ELLIPSE, SPLINE) çokgenleştirilir */
+export function pathPline(e) {
+  const P = plineFromEntity(e);
+  if (P && P.v.length >= 2) return P;
+  if (!e || !['ELLIPSE', 'SPLINE', 'POLYLINE3D'].includes(e.type)) return null;
+  const prims = [];
+  tess(e, { m: I, layer: null, color: null, depth: 0 }, prims);
+  const pl = prims.find((p) => p.t === 'pl' && p.pts.length >= 4);
+  if (!pl) return null;
+  const v = [];
+  for (let i = 0; i < pl.pts.length; i += 2) v.push({ x: pl.pts[i], y: pl.pts[i + 1], b: 0 });
+  return { v, closed: !!pl.closed };
+}
+
+/**
+ * Yol boyunca şerit sınırı: yolun iki yanına ötelenmiş eğriler (CavalierContours yöntemi, src/offset2d.js) uçlardan
+ * kapatılır. Hizalama j: 'C' ortada (±w/2), 'L' yolun solunda (0…+w), 'R' sağında (−w…0). Kapalı yol → halka (iki sınır).
+ * @returns {object[]|null} boundaryPaths
+ */
+export function stripPaths(e, width, just = 'C') {
+  const P = pathPline(e);
+  const w = Math.abs(+width);
+  if (!P || !(w > 0)) return null;
+  const J = String(just || 'C').toUpperCase();
+  const [dl, dr] = J === 'L' ? [w, 0] : J === 'R' ? [0, -w] : [w / 2, -w / 2];
+  const side = (d) => (d === 0 ? [{ v: P.v.map((q) => ({ x: q.x, y: q.y, b: q.b || 0 })), closed: P.closed }] : offsetPline(P, d));
+  const A = side(dl), B = side(dr);
+  const toPath = (pl) => polyPath(pl.v.map((q) => ({ x: q.x, y: q.y, bulge: q.b || 0 })));
+  if (P.closed) {
+    if (A.length === 1 && B.length === 1 && A[0].closed && B[0].closed) return [toPath(A[0]), toPath(B[0])];
+  } else if (A.length === 1 && B.length === 1 && !A[0].closed && !B[0].closed) {
+    const av = A[0].v.map((q) => ({ ...q })), bv = revPline(B[0].v);
+    av[av.length - 1].b = 0; bv[bv.length - 1].b = 0;
+    return [toPath({ v: [...av, ...bv] })];
+  }
+  const rings = miterStrip(P, dl, dr);
+  return rings ? rings.filter((r) => r.length >= 6).map(ringPath) : null;
+}
+
+// ============================================================ sınır nesneleri (tohum bölgesi)
+/**
+ * Halkaların üzerinde kalan (sınırı oluşturan) nesnelerin UID'leri: nesnenin çizim parçalarından birinin orta noktası
+ * bir halka kenarına tol'dan yakınsa. exclude: hariç tutulacak öğe kimlikleri (taramanın kendisi).
+ */
+export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, limit = 4000 } = {}) {
+  if (!rings?.length) return [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const edges = [];
+  for (const r of rings) for (let i = 0, n = r.length; i < n; i += 2) {
+    const j = (i + 2) % n;
+    edges.push([r[i], r[i + 1], r[j], r[j + 1]]);
+    x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]);
+  }
+  const diag = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const T = tol ?? Math.max(diag * 1e-6, 1e-9 * (Math.abs(x0) + Math.abs(y0) + 1));
+  const near = (x, y) => {
+    for (const [ax, ay, bx, by] of edges) {
+      if (x < Math.min(ax, bx) - T || x > Math.max(ax, bx) + T || y < Math.min(ay, by) - T || y > Math.max(ay, by) + T) continue;
+      const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey;
+      const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)) : 0;
+      if (Math.hypot(ax + ex * t - x, ay + ey * t - y) <= T) return true;
+    }
+    return false;
+  };
+  const out = [];
+  let n = 0;
+  for (const id of doc.query(x0 - T, y0 - T, x1 + T, y1 + T)) {
+    if (exclude.has(id)) continue;
+    const it = doc.items.get(id);
+    if (!it?.prims || !doc.isVisible?.(it)) continue;
+    if (++n > limit) break;
+    let hit = false;
+    for (const p of it.prims) {
+      const lists = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
+      for (const [pts, closed] of lists) {
+        const m = pts.length;
+        for (let i = 0; i + 3 < m + (closed ? 2 : 0) && !hit; i += 2) {
+          const j = (i + 2) % m;
+          if (near((pts[i] + pts[j]) / 2, (pts[i + 1] + pts[j + 1]) / 2)) hit = true;
+        }
+        if (hit) break;
+      }
+      if (hit) break;
+    }
+    if (hit && validUid(it.e.uid)) out.push(it.e.uid);
+  }
+  return out;
+}
+
+/**
+ * Varsayılan bölge bulucu (iç nokta): gaptol.pickRegion halka kipi (dış sınır; açık oda koruması) + aynı dış sınırı
+ * veren bölge kipinden adalar. exclude: aramada yok sayılacak öğe (taramanın kendisi — dolu tarama sınır sayılır).
+ * @returns {{outer:number[], islands:number[][]}|null}
+ */
+export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, view = null, exclude = null } = {}) {
+  const hidden = [];
+  for (const id of exclude || []) { const it = doc.items.get(id); if (it) { hidden.push([it, it.prims]); it.prims = []; } }
+  try {
+    const rect = view || doc.extents?.(false) || [x - 1, y - 1, x + 1, y + 1];
+    const ring = pickRegion(doc, x, y, rect, { gapTol, mode: 'ring' });
+    if (!ring || ring.tooMany) return null;
+    let isl = [];
+    if (islands) {
+      const reg = pickRegion(doc, x, y, ring.rect || rect, { gapTol, islands: true, mode: 'region' });
+      const A = Math.abs(ringArea(ring.outer));
+      if (reg && !reg.tooMany && reg.islands?.length && Math.abs(Math.abs(ringArea(reg.outer)) - A) <= 1e-6 * A + 1e-12) isl = reg.islands;
+    }
+    return { outer: ring.outer, islands: isl };
+  } finally {
+    for (const [it, p] of hidden) it.prims = p;
+  }
+}
+
+// ============================================================ yeniden kurma
+function uidIndex(doc) {
+  const m = new Map();
+  for (const it of doc.items.values()) if (it.e?.uid) m.set(it.e.uid, it);
+  return m;
+}
+
+const bboxOfEnt = (e, doc) => { const prims = []; try { tess(e, { m: I, layer: null, color: null, blocks: doc?.blocks, depth: 0, styles: doc?.textStyles }, prims); } catch { return null; } return primsBBox(prims); };
+
+/**
+ * İlişkili taramayı sınır nesnelerinin şimdiki geometrisinden yeniden kurar.
+ * @param {object} doc
+ * @param {{id:number, e:object}} it tarama öğesi
+ * @param {{byUid?:Map, find?:Function, moved?:Map<string,{dx:number,dy:number}|null>, selfChanged?:boolean, prevRings?:number[][]}} ctx
+ * @returns {{after:object}|{lost:true, reason:string}|null} null: değişiklik yok
+ */
+export function regenHatch(doc, it, ctx = {}) {
+  const e = it.e, a = e?._hassoc;
+  if (!a) return null;
+  const byUid = ctx.byUid || uidIndex(doc);
+  const lost = (reason) => ({ lost: true, reason });
+  const after = clone(e);
+  if (a.p) {
+    const pe = byUid.get(a.p);
+    if (!pe) return lost('yol silindi');
+    const paths = stripPaths(pe.e, a.w, a.j);
+    if (!paths?.length) return lost('şerit kurulamadı');
+    after.boundaryPaths = paths;
+  } else {
+    const paths = [];
+    for (const u of a.o || []) {
+      const x = byUid.get(u);
+      if (!x) return lost('sınır nesnesi silindi');
+      const bp = boundaryPathOf(x.e);
+      if (!bp) return lost('sınır artık kapalı değil');
+      paths.push(bp);
+    }
+    const seeds = a.s || [];
+    if (seeds.length) {
+      const find = ctx.find || ((d, x, y, o) => findRegionAt(d, x, y, o));
+      const oldPaths = e.boundaryPaths || [];
+      let k = (a.o || []).length;
+      const newSeeds = [], counts = [], bset = new Set(a.b || []);
+      const allMoved = ctx.moved && (a.b || []).length && (a.b || []).every((u) => ctx.moved.has(u));
+      let tr = null;
+      if (allMoved) {
+        const ds = (a.b || []).map((u) => ctx.moved.get(u));
+        if (ds.every((d) => d && Math.abs(d.dx - ds[0].dx) <= 1e-9 * (1 + Math.abs(ds[0].dx)) && Math.abs(d.dy - ds[0].dy) <= 1e-9 * (1 + Math.abs(ds[0].dy)))) tr = ds[0];
+      }
+      for (let si = 0; si < seeds.length; si++) {
+        const cnt = a.n?.[si] ?? 1;
+        const regionRings = pathRings(oldPaths.slice(k, k + cnt));
+        k += cnt;
+        const ip = interiorPoint(regionRings);
+        const s = seeds[si];
+        const cands = [];
+        if (ctx.selfChanged && ip) cands.push(ip);
+        if (tr) cands.push([s[0] + tr.dx, s[1] + tr.dy]);
+        cands.push(s);
+        if (!ctx.selfChanged && ip) cands.push(ip);
+        let got = null;
+        for (const c of cands) {
+          const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, exclude: [it.id], view: ctx.view || null });
+          if (!reg?.outer) continue;
+          // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
+          const on = objectsOnRings(doc, [reg.outer, ...(reg.islands || [])], { exclude: new Set([it.id]) });
+          if (bset.size && !on.some((u) => bset.has(u))) continue;
+          got = { reg, seed: c, on };
+          break;
+        }
+        if (!got) return lost('bölge bulunamadı');
+        paths.push(ringPath(got.reg.outer), ...(got.reg.islands || []).map(ringPath));
+        counts.push(1 + (got.reg.islands?.length || 0));
+        newSeeds.push([got.seed[0], got.seed[1]]);
+        for (const u of got.on) bset.add(u);
+      }
+      after._hassoc = { ...a, s: newSeeds, n: counts, b: [...bset].filter((u) => byUid.has(u)) };
+    }
+    after.boundaryPaths = paths;
+  }
+  after.numberOfBoundaryPaths = after.boundaryPaths.length;
+  if (JSON.stringify(after.boundaryPaths) === JSON.stringify(e.boundaryPaths) && JSON.stringify(after._hassoc) === JSON.stringify(e._hassoc)) return null;
+  return { after };
+}
+
+/** İlişkiyi kaldırılmış kopya (tarama yerinde kalır) */
+export function dropAssoc(e) {
+  const x = clone(e);
+  delete x._hassoc;
+  x.associativity = 0;
+  return x;
+}
+
+/** Taramanın başvurduğu tüm UID'ler */
+export const assocUids = (a) => (a ? (a.p ? [a.p] : [...(a.o || []), ...(a.b || [])]) : []);
+
+/**
+ * commit() başında (UID damgasından önce): kopyalanan ilişkili taramalar.
+ * AutoCAD gibi: tarama sınır nesneleriyle birlikte kopyalanırsa kopya, sınırların KOPYALARINA bağlanır; yalnız tarama
+ * kopyalanırsa kopya ilişkisiz olur. Yeni çizilen (UID'si canlı olmayan) taramalara dokunulmaz.
+ * changes yerinde güncellenir (after nesneleri kopyalanarak değiştirilir).
+ */
+export function assocBeforeCommit(doc, changes) {
+  if (!Array.isArray(changes) || !changes.length) return;
+  const adds = changes.filter((c) => c && c.before == null && c.after != null && !doc.items.has(c.id));
+  if (!adds.some((c) => c.after.type === 'HATCH' && c.after._hassoc)) return;
+  const deleted = new Set();
+  for (const c of changes) if (c && c.after == null) { const u = doc.items.get(c.id)?.e?.uid ?? c.before?.uid; if (u) deleted.add(u); }
+  let live = null;
+  const isLive = (u) => { live ||= uidIndex(doc); return !!u && live.has(u) && !deleted.has(u); };
+  // kopyalanmış nesneler: eski UID → ekleme kaydı (ilk kopya)
+  const copies = new Map();
+  for (const c of adds) { const u = c.after.uid; if (u && c.after.type !== 'HATCH' && isLive(u) && !copies.has(u)) copies.set(u, c); }
+  // kopyanın kesin UID'si damgada (uid.js stampChanges) verilir: burada yer tutucu konur, commit sonunda
+  // (resolveCopyRefs) yer tutucu → kopya nesnenin damgalanmış UID'si ile değiştirilir
+  const fresh = new Map(); // eski UID → yer tutucu
+  let pending = PENDING.get(doc);
+  if (!pending) { pending = new Map(); PENDING.set(doc, pending); }
+  const renew = (u) => {
+    if (fresh.has(u)) return fresh.get(u);
+    const nu = 'p' + newUid();
+    fresh.set(u, nu);
+    pending.set(nu, copies.get(u));
+    return nu;
+  };
+  for (const c of adds) {
+    const e = c.after;
+    if (e.type !== 'HATCH' || !e._hassoc || !isLive(e.uid)) continue; // yeni tarama ya da yer değiştirme
+    const a = e._hassoc, refs = assocUids(a);
+    if (refs.length && refs.every((u) => copies.has(u))) {
+      const m = (u) => renew(u);
+      const na = { ...a };
+      if (a.p) na.p = m(a.p);
+      if (a.o) na.o = a.o.map(m);
+      if (a.b) na.b = a.b.map(m);
+      c.after = { ...e, _hassoc: na };
+    } else {
+      c.after = dropAssoc(e);
+    }
+  }
+}
+
+/** assocBeforeCommit yer tutucuları (belge başına; aynı commit'in sonunda çözülür) */
+const PENDING = new WeakMap();
+
+/** commit() sonunda (damgadan sonra): kopya taramaların yer tutucu başvuruları kopya sınırların kesin UID'leriyle değişir */
+function resolveCopyRefs(doc, changes) {
+  const pending = PENDING.get(doc);
+  if (!pending?.size) return;
+  PENDING.delete(doc);
+  const m = (u) => (pending.has(u) ? pending.get(u).after?.uid ?? u : u);
+  for (const c of changes) {
+    const a = c?.after?.type === 'HATCH' && c.before == null && c.after._hassoc;
+    if (!a || !assocUids(a).some((u) => pending.has(u))) continue;
+    const na = { ...a };
+    if (a.p) na.p = m(a.p);
+    if (a.o) na.o = a.o.map(m);
+    if (a.b) na.b = a.b.map(m);
+    c.after._hassoc = na; // c.after bu commit'in kendi kopyası (geri alma kaydı)
+    const it = doc.items.get(c.id);
+    if (it?.e && it.e !== c.after) it.e._hassoc = structuredClone(na);
+  }
+}
+
+/**
+ * commit() sonunda: değişen/silinen sınır nesnelerine bağlı ilişkili taramalar yeniden kurulur.
+ * @param {{find?:Function, view?:number[], onLost?:(n:number, reasons:string[])=>void, onRegen?:(n:number)=>void}} ctx
+ * @returns {{id:number, before:object, after:object}[]} aynı geri alma adımına eklenecek değişiklikler
+ */
+export function assocAfterCommit(doc, changes, ctx = {}) {
+  if (!Array.isArray(changes) || !changes.length) return [];
+  resolveCopyRefs(doc, changes);
+  const touched = new Map(); // uid → {deleted, dx, dy}
+  const selfIds = new Set();
+  const selfMoved = []; // sınırı değişmeden yalnız kendisi taşınan / sınır yolu değişen ilişkili taramalar
+  for (const c of changes) {
+    if (!c || c.before == null) continue;
+    const e = c.after || c.before;
+    if (e?.type === 'HATCH') {
+      if (c.after) { selfIds.add(c.id); if (c.after._hassoc && JSON.stringify(c.after.boundaryPaths) !== JSON.stringify(c.before.boundaryPaths)) selfMoved.push(c); }
+      continue;
+    }
+    const u = c.after?.uid ?? c.before?.uid;
+    if (!u) continue;
+    let mv = null;
+    if (c.after) {
+      const b0 = bboxOfEnt(c.before, doc), b1 = bboxOfEnt(c.after, doc);
+      if (b0 && b1) {
+        const dx = b1[0] - b0[0], dy = b1[1] - b0[1], tol = 1e-9 * (1 + Math.abs(b0[0]) + Math.abs(b0[1]) + (b0[2] - b0[0]) + (b0[3] - b0[1]));
+        if (Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol) mv = { dx, dy };
+      }
+    }
+    touched.set(u, { deleted: !c.after, mv });
+  }
+  // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
+  const SEP = 'tarama sınırından ayrı düzenlendi';
+  const pre = [];
+  for (const c of selfMoved) {
+    if (assocUids(c.after._hassoc).some((u) => touched.has(u))) continue;
+    const it = doc.items.get(c.id);
+    if (it?.e?._hassoc) pre.push({ id: c.id, before: clone(it.e), after: dropAssoc(it.e) });
+  }
+  const early = () => { if (pre.length) ctx.onLost?.(pre.length, pre.map(() => SEP)); return pre; };
+  if (!touched.size) return early();
+  const hits = [];
+  for (const it of doc.items.values()) {
+    const a = it.e?.type === 'HATCH' && it.e._hassoc;
+    if (!a) continue;
+    if (pre.some((c) => c.id === it.id)) continue;
+    const refs = assocUids(a);
+    if (refs.some((u) => touched.has(u))) hits.push(it);
+  }
+  if (!hits.length) return early();
+  const byUid = uidIndex(doc);
+  const moved = new Map();
+  for (const [u, t] of touched) if (!t.deleted) moved.set(u, t.mv);
+  const out = [...pre], reasons = pre.map(() => SEP);
+  let lostN = pre.length, regenN = 0;
+  for (const it of hits) {
+    const a = it.e._hassoc;
+    let r;
+    const del = assocUids(a).some((u) => touched.get(u)?.deleted);
+    if (del) r = { lost: true, reason: 'sınır nesnesi silindi' };
+    else {
+      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, selfChanged: selfIds.has(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
+    }
+    if (!r) continue;
+    const before = clone(it.e);
+    if (r.lost) { out.push({ id: it.id, before, after: dropAssoc(it.e) }); lostN++; reasons.push(r.reason); continue; }
+    out.push({ id: it.id, before, after: r.after });
+    regenN++;
+  }
+  if (lostN) ctx.onLost?.(lostN, reasons);
+  if (regenN) ctx.onRegen?.(regenN);
+  return out;
+}
+
+// ============================================================ yeni tarama için ilişki kaydı
+/**
+ * Yeni taramanın ilişki kaydı.
+ * @param {object} doc
+ * @param {{ids?:number[], regions?:{seed:number[], outer:number[], islands:number[][]}[], gapTol?:number, islands?:boolean}} o
+ */
+export function makeAssoc(doc, { ids = [], regions = [], gapTol = 0, islands = true } = {}) {
+  const o = ids.map((id) => doc.items.get(id)?.e?.uid).filter(validUid);
+  if (o.length !== ids.length) return null;
+  const a = { v: 1, o };
+  if (regions.length) {
+    a.s = regions.map((r) => [r.seed[0], r.seed[1]]);
+    a.n = regions.map((r) => 1 + (r.islands?.length || 0));
+    const b = new Set();
+    for (const r of regions) for (const u of objectsOnRings(doc, [r.outer, ...(r.islands || [])])) b.add(u);
+    a.b = [...b];
+    if (gapTol > 0) a.g = gapTol;
+    if (!islands) a.i = false;
+  }
+  return a;
+}
+
+// ============================================================ XDATA (DXF) saklama
+// JSON en çok 8 parçaya (≤ 240 karakter) bölünerek VOLTCAD XDATA'sına yazılır (registerXdataField, src/ext/hatch2.js).
+export const ASSOC_XKEYS = ['_hassoc0', '_hassoc1', '_hassoc2', '_hassoc3', '_hassoc4', '_hassoc5', '_hassoc6', '_hassoc7'];
+const CH = 240;
+export function assocXdataPart(e, k) {
+  if (e?.type !== 'HATCH' || !e._hassoc) return undefined;
+  const s = JSON.stringify(e._hassoc);
+  const n = Math.ceil(s.length / CH);
+  if (n > ASSOC_XKEYS.length) return undefined; // çok büyük: DXF'te ilişki saklanmaz (.vcad'de saklanır)
+  if (k >= n) return undefined;
+  return `${n}|${s.slice(k * CH, (k + 1) * CH)}`;
+}
+export function assocXdataSet(e, k, v) {
+  const m = /^(\d+)\|([\s\S]*)$/.exec(String(v || ''));
+  if (!m) return;
+  const n = +m[1];
+  const parts = (e.__hassocParts ||= []);
+  parts[k] = m[2];
+  let full = true;
+  for (let i = 0; i < n; i++) if (parts[i] == null) full = false;
+  if (!full) return;
+  try { const a = JSON.parse(parts.slice(0, n).join('')); if (a && typeof a === 'object') e._hassoc = a; } catch { /* bozuk: yok say */ }
+  delete e.__hassocParts;
+}

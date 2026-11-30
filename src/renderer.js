@@ -3,6 +3,7 @@ import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { orderedCandidates } from './perf.js';
+import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -320,8 +321,10 @@ export class Renderer {
       for (let i = 2; i < r.length; i += 2) path.lineTo(X(r[i]), Y(r[i + 1]));
       path.closePath();
     }
+    if (p.gradient) { const g = hatchGradientStyle(ctx, p, X, Y, s); if (g) { ctx.fillStyle = g; ctx.fill(path, 'evenodd'); return; } } // gradyan dolgu (src/hatchpat.js)
     if (!p.hatch) { ctx.fillStyle = col; ctx.fill(path, 'evenodd'); return; }
-    // desenli tarama: tanım çizgileri sınır içine kırpılarak çizilir
+    // desenli tarama: kesikli desen çizgileri önceden kırpılmış parçalar olarak (src/hatchpat.js, ilkel başına önbellek)
+    if (p.lines?.length && drawHatchSegments(ctx, p, col, X, Y, s)) return;
     ctx.save();
     ctx.clip(path, 'evenodd');
     let drawn = false;
