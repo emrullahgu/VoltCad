@@ -15,7 +15,7 @@ function getLib() {
 }
 
 self.onmessage = async (ev) => {
-  if (ev.data?.geomStop !== undefined) { stopGeometry(ev.data.geomStop); return; } // d2/perfworker: ana taraf hazır
+  if (ev.data?.geomStop !== undefined) { stopGeometry(ev.data.geomStop, ev.data.force === true); return; } // d2/perfworker: ana taraf hazır
   const { id, name, buffer } = ev.data;
   if (id === 0) { getLib().catch(() => {}); return; } // önden yükleme
   stopAllGeometry(); // d2/perfworker: önceki açılışın süren geometri akışı (varsa) durur

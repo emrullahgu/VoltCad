@@ -410,11 +410,11 @@ function getWorker() {
   worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || 'Ayrıştırıcı hatası')); pending.clear(); worker = null; };
   return worker;
 }
-function parse(name, buffer) {
+function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız openBuffer ister; XATTACH vb. istemez — d2/perfworker-fix)
   const id = ++reqId;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    getWorker().postMessage({ id, name, buffer, geom: geomWorkerEnabled() }, [buffer]);
+    getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
   });
 }
 
@@ -431,7 +431,7 @@ async function openBuffer(name, buffer, path = null) {
   busy(true, `${name} açılıyor… (${(buffer.byteLength / 1048576).toFixed(1)} MB)`);
   const t0 = performance.now();
   try {
-    const res = await parse(name, buffer);
+    const res = await parse(name, buffer, geomWorkerEnabled());
     busy(true, 'Çizim hazırlanıyor…');
     await new Promise((r) => setTimeout(r, 16));
     await adoptWorkerGeometry(res, (m) => worker?.postMessage(m)); // d2/perfworker: işçide hazırlanan geometri (GEOMWORKER=0 ya da hata: ana iş parçacığı)

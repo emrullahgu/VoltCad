@@ -19,7 +19,7 @@ Bu bir AutoCAD komutu değildir (AutoCAD'de karşılığı yok); adlandırma Aut
 **Parçalı akış (işçi, `GeomPacker` + `streamGeometry`)**
 1. Model alanı maskesi `doc.load` döngüsünün aynısıdır (`modelEntityMask`): pafta sahipli / `isInPaperSpace` nesneler ve VIEWPORT atlanır. Bağlam da aynıdır: blok adı → blok `Map`'i (sonraki aynı ad öncekini ezer), `parseStyles(db.styles)`, birim matris.
 2. Her nesne için `tess` + `primsBBox`; kayıt bir `Float64Array` akışına yazılır: ilkel sayısı, kutu işareti (+4 değer), her ilkel için **biçim numarası** ve değerler. Biçim = ilkel nesnesinin `Object.keys` sırası + her değerin türü (`n` sayı, `s` dize tablosu, `t/f/z/u` sabitler, `a` sayı dizisi, `r` sayı dizilerinin dizisi, `x` diğer → structured clone "extras"). Biçim / dize / extras / ölçülen dize tabloları parçalar arasında ortaktır; her parça yalnız **yeni** girdileri taşır.
-3. Parça: en çok 65 536 nesne ya da 40 ms. Her parçadan sonra işçi olay döngüsüne döner (`MessageChannel`; `setTimeout` iç içe çağrıda ≥4 ms'ye kısıldığı için) ve ana tarafın `geomStop` iletisini alabilir. Durunca boş bir **son parça** gönderilir. Yeni dosya ayrıştırması başlarken süren akış durdurulur (GEOMWORKER=2 dahil).
+3. Parça: en çok 65 536 nesne ya da 40 ms (süre her nesneden sonra denetlenir). Her parçadan sonra işçi olay döngüsüne döner (`MessageChannel`; `setTimeout` iç içe çağrıda ≥4 ms'ye kısıldığı için) ve ana tarafın `geomStop` iletisini alabilir. Durunca boş bir **son parça** gönderilir. Yeni dosya ayrıştırması başlarken süren akış durdurulur (GEOMWORKER=2 dahil).
 4. Tüm model paketlendiyse son parçada `robustExtents(kutular)` (perf.js'in aynı algoritması) gönderilir.
 
 **Birleştirme ve çözme (ana iş parçacığı, `GeomAssembler` + `attachPrebuilt`)**
@@ -27,7 +27,7 @@ Bu bir AutoCAD komutu değildir (AutoCAD'de karşılığı yok); adlandırma Aut
 - **Yazı ölçümü doğrulaması**: yazı genişliği `measureText` ile ölçülür (işçide `OffscreenCanvas`, ana tarafta Canvas; ikisi yoksa ortak tahmin). İşçinin ölçtüğü her dize ana tarafta da ölçülür; tek bir dizenin genişliği bile farklıysa (yazı tipi işçide yüklenmemiş vb.) ölçüme bağlı **tüm** nesneler ana tarafta yeniden hesaplanır.
 - `CadDocument._build` her nesne için `takePrebuilt(e)` ile hazır `{prims, bbox}` alır (tek kullanımlık; yalnız `doc.load` süresince). Nesne değişmezleri `geometry.js`'teki anahtar sırasıyla kurulur (çok biçimli V8 gizli sınıfları ve `JSON`/`structuredClone` çıktıları aynı kalsın diye).
 - `reindex`, işçinin sınırlarını yalnız şu koşullarda kullanır: tüm model işçide paketlendi, işçinin ürettiği her nesne alındı, yükleme boyunca hiçbir `_build` ana tarafta tesselasyon yapmadı (yükleme kancalarının eklediği / yeniden kurduğu nesneler dahil) ve kutulu öğe sayısı aynı. Aksi halde `extents(false)` her zamanki gibi hesaplanır.
-- Çözme hatası (bozuk akış) → kalan tüm nesneler ana tarafta; işçi gelmezse (GEOMWORKER=1'de 5 sn, 2'de 60 sn) ya da çökerse → yedek yol.
+- Çözme hatası (bozuk akış) → kalan tüm nesneler ana tarafta; işçi gelmezse (GEOMWORKER=1'de "dur"dan sonra 5 sn; 2'de iki parça arası 10 sn sessizlik) ya da çökerse → yedek yol; süre dolunca işçiye zorlamalı "dur" gönderilir, akış arka planda sürmez.
 
 **Birebir aynılık**: işçi aynı JS kodunu aynı girdiyle çalıştırır (IEEE-754 işlemleri deterministik); sayılar `Float64Array`'de bit düzeyinde (−0 dahil) korunur; anahtar sırası ve değer türleri biçim tablosuyla aynen geri kurulur. Sınamalar her örnek dosyada ve sentetik karma çizimde ilkelleri (`isDeepStrictEqual` + anahtar sırası + `Object.is`), kutuları, çizim sırasını, uzamsal ızgara hücrelerini ve içeriklerini, `extents()`/`extents(false)`'u ve pafta belgelerini karşılaştırır. Ölçüm aracı üç modda da aynı parmak izini (ilkel koordinatları, kutular, sınırlar, ızgara) doğrular. Çizim (renderer) yalnız `it.prims`/`it.bbox`/ızgarayı okuduğundan bunların aynı olması **0 piksel fark** demektir.
 
@@ -39,7 +39,7 @@ Bu bir AutoCAD komutu değildir (AutoCAD'de karşılığı yok); adlandırma Aut
 | GEOMWORKER | gönderim→doc.load bitti | ileti çözümü | bekleme | ana taraf `doc.load` | işçide hazır alınan |
 |---|---|---|---|---|---|
 | 0 (eski yol) | 3 285 ms | 1 919 ms | – | 1 361 ms | 0 |
-| 1 (varsayılan) | **2 860 ms (−425 ms, −%13)** | 1 906 ms | 21 ms | **849 ms (−%38)** | 293 376 / 300 000 |
+| 1 | **2 860 ms (−425 ms, −%13)** | 1 906 ms | 21 ms | **849 ms (−%38)** | 293 376 / 300 000 |
 | 2 | 2 883 ms | 1 754 ms | 81 ms | 832 ms | 300 000 |
 
 Üç modda parmak izi aynı. Ayrıntı (tek iş parçacığı, `doc.load` içi): tüm model hazırken `doc.load` 1,43–1,77 sn → 0,74–1,0 sn; işçide paketleme 1,0–1,5 sn (ana tarafın ileti çözümüyle örtüşür); aktarım 173 MB tipli dizi (kopyasız).
@@ -64,7 +64,7 @@ Tarayıcıda işçi 300 bin nesnenin tamamını ≈2,3 sn'de hazırlarken ana i�
 - **Ana taraf ile işçinin modeli iki uçtan bölüşmesi**: tahmini ek kazanç ≈0,2 sn, karmaşıklık ve risk yüksek; yapılmadı.
 
 ## Sınırlar ve kabuller
-- Yalnız DWG/DXF açılışı (`openBuffer`) kapsanır; `.vcad` açılışı, pafta belgeleri (`paperDoc`), düzenleme sonrası yeniden kurma ve `rebuildAll` eskisi gibi ana iş parçacığında.
+- Yalnız DWG/DXF açılışı (`openBuffer`) kapsanır (işçiden geometriyi yalnız o ister; XATTACH dış başvuru ayrıştırması istemez); `.vcad` açılışı, pafta belgeleri (`paperDoc`), düzenleme sonrası yeniden kurma ve `rebuildAll` eskisi gibi ana iş parçacığında.
 - Bellek: aktarılan tipli diziler (300 bin nesnede ≈173 MB) `doc.load` bitene kadar tutulur, sonra bırakılır; işçinin kendi çizim kopyası iş bitince çöp toplanır.
 - Eklentilerin ana tarafta `tess`'i etkileyen kancaları olursa işçi onları görmez; bugün `geometry.js` eklenti kaydı okumaz. İleride eklenirse GEOMWORKER=0 ile kapatılabilir ya da işçi yolu bu nesneleri atlamalıdır.
 - Yazı genişliği farkı (işçide yazı tipi yok) yalnız hız kaybıdır, yanlış çizim değil.

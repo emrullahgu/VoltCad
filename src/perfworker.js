@@ -179,7 +179,7 @@ export class GeomPacker {
   }
   get finished() { return this.i >= this.n; }
   /**
-   * Bir sonraki parça: en çok maxEnts nesne ya da maxMs süre (512 nesnede bir denetlenir).
+   * Bir sonraki parça: en çok maxEnts nesne ya da maxMs süre (her nesneden sonra denetlenir; en az bir nesne).
    * stop: true → nesne işlemeden son (boş) parça.
    * @returns {{msg: object, transfer: ArrayBuffer[]}}
    */
@@ -194,10 +194,13 @@ export class GeomPacker {
     let built = 0, failed = 0, measuredEnts = 0;
     const ctx = () => ({ m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.styles });
     let i = from;
+    const timed = maxMs !== Infinity;
     textMeasureLog(this.mlog);
     try {
       for (; !stop && i < n && i - from < maxEnts; i++) {
-        if (((i - from) & 511) === 0 && i > from && now() - t0 > maxMs) break; // süre doldu: kalan sonraki parçada
+        // süre doldu: kalan sonraki parçada. Her nesneden sonra denetlenir (d2/perfworker-fix: 512 nesnede bir
+        // denetim, INSERT ağırlıklı çizimde bir parçayı GEOMWORKER=2 bekleme sınırının ötesine taşıyabiliyordu)
+        if (timed && i > from && now() - t0 > maxMs) break;
         offs.push(S.n); flagsArr.push(0);
         if (!mask[i]) continue;
         const prims = [];
@@ -263,8 +266,11 @@ const PART_MS = 40;            // parça süresi: ana tarafın "dur" iletisine e
 const PART_ENTS = 65536;       // parça başına en çok nesne (bellek tepe değeri)
 const stopIds = new Set(), forceIds = new Set();
 let streamId = null;
-/** Ana tarafın "dur" iletisi (geomStop: id) — sonraki parça sınırında son parça gönderilir */
-export function stopGeometry(id) { if (id === streamId) stopIds.add(id); }
+/**
+ * Ana tarafın "dur" iletisi (geomStop: id) — sonraki parça sınırında son parça gönderilir.
+ * force: true → GEOMWORKER=2 (wait) akışı da durur (ana taraf beklemeyi bıraktı; d2/perfworker-fix)
+ */
+export function stopGeometry(id, force = false) { if (id === streamId) { stopIds.add(id); if (force) forceIds.add(id); } }
 /** Yeni ayrıştırma başlarken süren akış (varsa, GEOMWORKER=2 dahil) durdurulur */
 export function stopAllGeometry() { if (streamId !== null) { stopIds.add(streamId); forceIds.add(streamId); } }
 // görev sırası boşaltımı: MessageChannel (setTimeout iç içe çağrılarda ≥4 ms'ye kısılır)
@@ -515,10 +521,24 @@ function streamOf(id) {
   if (!s) { s = { asm: new GeomAssembler(), done: false, resolve: null, tick: null }; streams.set(id, s); }
   return s;
 }
+let newestSeen = -Infinity; // geometri parçası gelen en yeni ayrıştırma kimliği
+const DROPPED = Object.freeze({ bad: 'akış bırakıldı', last: false, add() {} });
+/** Ana tarafta tutulan (henüz bağlanmamış) akış sayısı (sınamalar / tanılama) */
+export function geomStreamCount() { return streams.size; }
 /** main.js worker.onmessage: geometri iletisi ise işler ve true döner */
 export function onGeometryMessage(data) {
   if (!data || data.db !== undefined || data.geom === undefined) return false;
   if (!(data.id > adoptedMax)) return true; // bağlanmış / bırakılmış açılışın geç gelen parçası: atılır
+  // d2/perfworker-fix: işçi aynı anda tek akış yürütür (yeni ayrıştırma eskisini keser) → daha eski kimlikli
+  // akışların parçaları artık kullanılmayacak; bellekte tutulmaz (bekleyen varsa geometrisiz sürer)
+  if (data.id < newestSeen) return true; // daha yeni bir akış başlamış: eskinin geç parçası atılır
+  if (data.id > newestSeen) {
+    newestSeen = data.id;
+    for (const [k, o] of streams) {
+      if (k >= data.id) continue;
+      if (o.resolve) { o.asm = DROPPED; o.done = true; o.resolve(); } else streams.delete(k);
+    }
+  }
   const s = streamOf(data.id);
   if (s.done) return true;
   s.asm.add(data.geom);
@@ -536,8 +556,11 @@ export function failGeometry() {
  * kapatır (en geç bir parça süresi). GEOMWORKER=2: tüm model beklenir (parçalar arası 10 sn'den uzun
  * sessizlikte yedek yol).
  * Geometri istenmemişse ya da gelmezse hiçbir şey yapmaz (ana iş parçacığı yolu = yedek).
+ * Bekleme süresi dolarsa işçiye zorlamalı "dur" (send({geomStop: id, force: true})) gönderilir; GEOMWORKER=2
+ * akışı da durur, bırakılan iş arka planda sürmez (d2/perfworker-fix).
+ * opts.idleMs / opts.stopMs: bekleme sınırları (sınamalar için; varsayılan 10 sn / 5 sn)
  */
-export async function adoptWorkerGeometry(res, send) {
+export async function adoptWorkerGeometry(res, send, opts = {}) {
   if (!res || res.geom !== 'pending') { lastStats = null; return null; }
   const id = res.id;
   for (const k of [...streams.keys()]) if (k !== id) streams.delete(k); // eski açılışların artığı
@@ -547,9 +570,15 @@ export async function adoptWorkerGeometry(res, send) {
   if (!s.done && !waitAll) { try { send?.({ geomStop: id }); } catch { /* işçi yok: süre dolunca yedek yol */ } }
   if (!s.done) {
     // hareketsizlik süresi: her parça sayacı yeniler (büyük çizimde ilerleyen işçi kesilmez, takılan işçi beklenmez)
+    const limit = waitAll ? (opts.idleMs ?? WAIT_IDLE_MS) : (opts.stopMs ?? WAIT_STOP_MS);
     await new Promise((resolve) => {
       let timer = null;
-      const arm = () => { if (timer !== null) clearTimeout(timer); timer = setTimeout(() => { s.resolve = s.tick = null; resolve(); }, waitAll ? WAIT_IDLE_MS : WAIT_STOP_MS); };
+      const expire = () => {
+        s.resolve = s.tick = null;
+        try { send?.({ geomStop: id, force: true }); } catch { /* işçi yok */ }
+        resolve();
+      };
+      const arm = () => { if (timer !== null) clearTimeout(timer); timer = setTimeout(expire, limit); };
       s.tick = arm;
       s.resolve = () => { clearTimeout(timer); s.resolve = s.tick = null; resolve(); };
       arm();

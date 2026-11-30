@@ -14,7 +14,7 @@ import { textWidth, textMeasureRaw, CAP } from '../src/geometry.js';
 import {
   packGeometry, attachPrebuilt, releasePrebuilt, takePrebuilt, modelEntityMask, geomStats, F_PRIMS, F_MEASURE,
   onGeometryMessage, adoptWorkerGeometry, failGeometry, setGeomWorker, geomWorkerEnabled,
-  GeomPacker, GeomAssembler, streamGeometry, stopGeometry, stopAllGeometry,
+  GeomPacker, GeomAssembler, streamGeometry, stopGeometry, stopAllGeometry, geomStreamCount,
 } from '../src/perfworker.js';
 import { statsText } from '../src/ext/perfworker.js';
 
@@ -427,3 +427,64 @@ for (const file of fs.readdirSync(new URL('../samples/', import.meta.url)).filte
     for (let i = 0; i < a.layouts.length; i++) assertSameDoc(a.paperDoc(a.layouts[i]), b.paperDoc(b.layouts[i]), file + ' pafta');
   });
 }
+
+// ---- d2/perfworker-fix: inceleme bulguları için gerileme sınamaları ----
+test('XATTACH vb. ayrıştırmalar işçiden geometri istemez; yalnız openBuffer ister (main.js)', () => {
+  const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('function parse(name, buffer, geom = 0)'), 'parse varsayılanı: geometri yok');
+  assert.ok(src.includes('postMessage({ id, name, buffer, geom }'));
+  assert.equal(src.split('geomWorkerEnabled()').length - 1, 1, 'geomWorkerEnabled yalnız openBuffer çağrısında');
+  const ob = src.indexOf('async function openBuffer');
+  assert.ok(ob >= 0 && src.indexOf('await parse(name, buffer, geomWorkerEnabled())', ob) - ob < 600, 'openBuffer geometri ister');
+  assert.ok(src.includes('await parse(f.name, f.data)'), 'XATTACH: geometrisiz ayrıştırma');
+});
+
+test('Bağlanmayan akışlar ana tarafta birikmez (eski kimliğin parçaları bırakılır)', async () => {
+  const db = bigDb();
+  const msgs = await viaStream(db, { partEnts: 100 });
+  for (const id of [301, 302, 303]) {
+    for (const m of msgs) onGeometryMessage({ id, geom: structuredClone(m) });
+    assert.equal(geomStreamCount(), 1, 'yalnız en yeni akış tutulur: ' + id);
+  }
+  // eski kimliğin geç parçası yeniden kayıt açmaz
+  assert.equal(onGeometryMessage({ id: 302, geom: msgs[0] }), true);
+  assert.equal(geomStreamCount(), 1);
+  // bekleyen eski bağlama: yeni akış başlayınca geometrisiz (null) ve hemen sürer
+  const p = adoptWorkerGeometry({ id: 304, geom: 'pending', geomMode: 2, db: structuredClone(db) }, null, { idleMs: 60000 });
+  onGeometryMessage({ id: 305, geom: msgs[0] });
+  assert.equal(await p, null);
+  failGeometry();
+  assert.equal(geomStreamCount(), 0);
+});
+
+test('Parça süre sınırı her nesneden sonra denetlenir (yavaş INSERT dizisi tek parçada birikmez)', () => {
+  const P = (x, y) => ({ x, y, z: 0 });
+  const blk = { name: 'AGIR', basePoint: P(0, 0), entities: [] };
+  for (let k = 0; k < 400; k++) blk.entities.push({ type: 'CIRCLE', layer: '0', center: P(k, k), radius: 1 + (k % 5) });
+  const ents = [];
+  for (let i = 0; i < 1500; i++) ents.push({ type: 'INSERT', layer: '0', name: 'AGIR', insertionPoint: P(i * 10, 0), rotation: i * 0.01 });
+  const db = { blocks: [{ name: '*Model_Space', handle: 'MS', entities: [] }, blk], entities: ents, layouts: [], styles: [] };
+  const pk = new GeomPacker(db);
+  const t0 = performance.now();
+  const { msg } = pk.step({ maxMs: 2 });
+  const dt = performance.now() - t0;
+  assert.ok(msg.to - msg.from >= 1, 'en az bir nesne');
+  assert.ok(msg.to - msg.from < 512, 'eski 512 nesnelik denetim aralığı aşılmamalı: ' + (msg.to - msg.from));
+  assert.equal(msg.last, false);
+  assert.ok(dt < 500, 'parça süresi bütçeye yakın kalmalı: ' + dt.toFixed(1) + ' ms');
+});
+
+test('GEOMWORKER=2 bekleme süresi dolunca zorlamalı "dur": işçi akışı arka planda sürmez', async () => {
+  const db = bigDb();
+  // ana taraf: süre dolar → {geomStop, force} gönderilir, sonuç null (yedek yol)
+  const sent = [];
+  const st = await adoptWorkerGeometry({ id: 400, geom: 'pending', geomMode: 2, db: structuredClone(db) }, (m) => sent.push(m), { idleMs: 20 });
+  assert.equal(st, null);
+  assert.deepEqual(sent, [{ geomStop: 400, force: true }]);
+  // işçi: wait akışı zorlamalı dur ile kesilir (zorlamasız "dur" yok sayılır — mevcut sınama)
+  const cut = await viaStream(db, { id: 401, partEnts: 50, wait: true }, (k) => { if (k === 2) stopGeometry(401, true); });
+  assert.ok(cut.at(-1).last && cut.at(-1).to < db.entities.length, 'akış durdu');
+  // başka kimliğe zorlamalı dur: etkisiz
+  const other = await viaStream(db, { id: 402, partEnts: 200, wait: true }, (k) => { if (k === 1) stopGeometry(999, true); });
+  assert.equal(other.at(-1).to, db.entities.length);
+});
