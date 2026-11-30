@@ -69,7 +69,7 @@ export const COMMANDS = {
   DRA: 'dimrad', DIMRADIUS: 'dimrad', DDI: 'dimdia', DIMDIAMETER: 'dimdia', DAN: 'dimang', DIMANGULAR: 'dimang',
   D: 'dimstyle', DIMSTYLE: 'dimstyle', OLCUSTILI: 'dimstyle',
   TB: 'table', TABLE: 'table', TABLO: 'table',
-  XA: 'xattach', XATTACH: 'xattach', XREF: 'xattach', XR: 'xattach',
+  XA: 'xattach', XATTACH: 'xattach', // XREF / XR: dış referans paleti (src/ext/xref.js)
   ALIASEDIT: 'aliasedit', PGP: 'aliasedit',
   BR: 'break', BREAK: 'break', KOPAR: 'break',
   J: 'join', JOIN: 'join', BIRLESTIR: 'join',

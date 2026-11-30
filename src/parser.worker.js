@@ -5,6 +5,7 @@ import { groupsFromLibredwg } from './groups.js';
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
+import { xrefInfoFromLibredwg } from './xref.js';
 
 let libPromise = null;
 function getLib() {
@@ -25,6 +26,8 @@ self.onmessage = async (ev) => {
     try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
     const db = lib.convert(ptr);
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
+    let xref = null;
+    try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     lib.dwg_free(ptr);
     normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
     const out = {
@@ -42,6 +45,7 @@ self.onmessage = async (ev) => {
       uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
       layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
       version,
+      xref, // dış referans blokları: ad, yol (BLOCK 1), bindirme bayrağı ve $INSBASE (src/xref.js)
     };
     self.postMessage({ id, ok: true, db: out });
   } catch (err) {

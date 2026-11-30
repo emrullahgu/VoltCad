@@ -132,3 +132,17 @@ export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
 // "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
 registry.exportItems = [];
 export function registerExportItem(item) { registry.exportItems.push(item); }
+// ---- d2/xref ----
+//   registerBlockWriteHook((b, name, doc) => ({flags?, path?, noEntities?}) | null)
+//       DXF 2004 BLOCK yazımı: blok bayrağı (70), dış referans yolu (1) ve içeriksiz yazım (dış referans blokları)
+//   registerPrimFilter((e, prims, doc) => prims | undefined)
+//       doc._build sonrası nesnenin çizim ilkellerini değiştirir (ör. XCLIP kırpması); yeni dizi dönerse yerine konur
+registry.blockWriteHooks = [];
+registry.primFilters = [];
+export function registerBlockWriteHook(fn) { registry.blockWriteHooks.push(fn); }
+export function registerPrimFilter(fn) { registry.primFilters.push(fn); }
+/** Kayıtlı kancalardan ilk dolu yanıt (hatalı kanca yok sayılır) */
+export function blockWriteInfo(b, name, doc) {
+  for (const fn of registry.blockWriteHooks) { try { const r = fn(b, name, doc); if (r) return r; } catch (err) { console.warn('Blok yazım kancası', err); } }
+  return null;
+}

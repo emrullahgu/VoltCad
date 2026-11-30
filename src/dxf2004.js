@@ -100,6 +100,8 @@ export function writeDxf2004(doc) {
   // dinamik blok eklemesi → duruma özel statik blok; blok tanımlarının içindeki eklemeler (ör. ilişkili dizi VC_ARRAY_n) dahil,
   // aksi halde iç içe ekleme tüm durumların birleşimini taşıyan görünürlük bloğuna başvurur (AutoCAD'de durumlar üst üste çizilir)
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  // eklenti blok başlığı (ör. dış referans: 70 bayrağı 4/8, yol, içeriksiz) — registerBlockWriteHook
+  const bwi = (n) => { for (const fn of EXT.blockWriteHooks || []) { try { const r = fn(doc.blocks.get(n), n, doc); if (r) return r; } catch { /* yok say */ } } return null; };
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   // paftalar (kâğıt alanı)
   const lays = (doc.layouts || []).map((l) => ({ l, ents: (l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : l.entities || []).filter(Boolean).map(dyn) }));
@@ -110,7 +112,7 @@ export function writeDxf2004(doc) {
       scanLt(e);
       if (e.type === 'INSERT' && !e._xf && doc.blocks.has(e.name) && !usedSet.has(e.name)) {
         usedSet.add(e.name);
-        visit((doc.blocks.get(e.name).entities || []).map(dyn));
+        if (!bwi(e.name)?.noEntities) visit((doc.blocks.get(e.name).entities || []).map(dyn));
         used.push(e.name);
       }
     }
@@ -489,10 +491,11 @@ export function writeDxf2004(doc) {
     const bh = brHandles.get(name);
     const bp = b.basePoint || { x: 0, y: 0, z: 0 };
     blk.raw(0, 'BLOCK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockBegin');
-    blk.s(2, name); blk.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0); blk.pt(10, bp); blk.s(3, name); blk.raw(1, '');
+    const bx = bwi(name);
+    blk.s(2, name); blk.i(70, bx?.flags ?? (name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0)); blk.pt(10, bp); blk.s(3, name); if (bx?.path) blk.s(1, bx.path); else blk.raw(1, '');
     out.a = [];
     inBlockDef = true;
-    for (const be of b.entities || []) writeEnt(dyn(be), bh);
+    for (const be of bx?.noEntities ? [] : b.entities || []) writeEnt(dyn(be), bh);
     inBlockDef = false;
     pushAll(blk.a, out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');

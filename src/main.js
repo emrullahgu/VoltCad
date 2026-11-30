@@ -1026,6 +1026,7 @@ app.xattach = async () => {
     toast(`${f.name}: ${ents.length} nesne referans blok "${name}" olarak hazır — ekleme noktasını seçin (orijine koymak için 0,0)`);
   } catch (err) { toast('Referans okunamadı: ' + err.message, true); } finally { busy(false); }
 };
+app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/xref.js) aynı ayrıştırma işçisini kullanır
 
 // ---------- Komut takma adları (PGP benzeri) ----------
 app.aliases = (() => { try { return JSON.parse(localStorage.getItem('voltcad.aliases') || '{}'); } catch { return {}; } })();

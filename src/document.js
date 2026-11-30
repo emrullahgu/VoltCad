@@ -249,6 +249,7 @@ export class CadDocument {
     if (this.grid && it.cells) this.grid.remove(it);
     const prims = [];
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
+    for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
