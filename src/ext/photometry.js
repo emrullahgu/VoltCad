@@ -1,7 +1,7 @@
 // FOTOMETRİ: EULUMDAT (.ldt) / IES LM-63 (.ies) ışık dağılımıyla yatay çalışma düzleminde noktasal aydınlık düzeyi
 // ızgarası (YALNIZ doğrudan bileşen), Emin / Eort / Emax / U0, çizime ızgara değerleri ve eş aydınlık eğrileri,
 // Hesap sekmesinde tek nokta kontrolü, elektrik hesap raporunda "Ek hesaplar" bölümü. Hesap kodu: src/photometry.js
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, getHost, extData, mfAssist } from '../ext-api.js';
 import { parsePhotometry, computeGrid, gridField, evalField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, pointIlluminance, intensity, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { bulgePts, rotate } from '../geometry.js';
@@ -238,7 +238,7 @@ function openDialog() {
     add('C0 açı ofseti [°]', num('c0'));
     add('Montaj yüksekliği (döşemeden) [m] — proje kabulü', num('Hm', { min: '0' }));
     add('Çalışma düzlemi yüksekliği [m] — proje kabulü', num('wp', { min: '0' }));
-    add('Bakım faktörü MF — proje kabulü', num('MF', { min: '0', max: '1', step: '0.01' }));
+    add('Bakım faktörü MF — proje kabulü', mfAssist(num('MF', { min: '0', max: '1', step: '0.01' }), { source: 'FOTOMETRI', ring, toM: H.unitMm() / 1000, hm: () => +P.Hm - +P.wp }, (v) => { P.MF = v; last = null; }));
     add('Izgara aralığı [m] — proje kabulü', num('spacing', { min: '0', step: '0.05' }));
     add('Izgara değerlerini çizime yaz', chk('values'));
     add('Yazı yüksekliği [m]', num('textH', { min: '0', step: '0.01' }));
@@ -331,7 +331,7 @@ function renderCalc() {
   add('h [m] armatür–çalışma düzlemi', num('h', { min: '0' }));
   add('dx [m] (C0 yönü)', num('dx'));
   add('dy [m] (C90 yönü)', num('dy'));
-  add('MF', num('MF', { min: '0', max: '1', step: '0.01' }));
+  add('MF', mfAssist(num('MF', { min: '0', max: '1', step: '0.01' }), { source: 'FOTOMETRI tek nokta' }, (v) => { c.MF = v; upd(); }));
   const runsBox = h('div', {});
   function upd() {
     save();
