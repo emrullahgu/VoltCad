@@ -406,3 +406,69 @@ test('DXF metni: kod sayfası / UTF-8 çözümü, ikili DXF atlanır', () => {
   const e = entityFromRaw('MESH', 'C0', [[0, 'MESH'], [100, 'AcDbEntity'], [8, 'K'], [62, '5'], [420, '16711680'], [370, '50'], [6, 'DASHED'], [48, '2.0'], [100, 'AcDbSubDMesh']]);
   assert.deepEqual([e.layer, e.colorIndex, e.color, e.lineweight, e.lineType, e.lineTypeScale], ['K', 257, 0xff0000, 11, 'DASHED', 2]);
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (d2/dxfpass-fix)
+
+test('Özel sınıflı / bilinmeyen ham varlık ENTITIES sonunda: sonradan eklenen ve kopyalanan nesneler kaybolmaz', () => {
+  for (const kind of ['ACME_WIDGET', 'FOO_THING']) {
+    let txt = foreignDxf();
+    if (kind === 'FOO_THING') txt = txt.replace(/\r\nACME_WIDGET\r\n/g, '\r\nFOO_THING\r\n'); // CLASS kaydı olmayan tür
+    const d1 = reload(txt);
+    assert.ok(byHandle(d1, 'B01')?._pass?.raw, `${kind} ham olarak yüklendi`);
+    const [nid] = d1.addEntities('çiz', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 10, z: 0 }, endPoint: { x: 5, y: 10, z: 0 } }]);
+    const lid = d1.order.find((i) => normHandle(d1.items.get(i).e.handle) === 'A0');
+    const [cid] = d1.transformIds('kopyala', [lid], translate(0, 20), true);
+    const nh = normHandle(d1.items.get(nid).e.handle), ch = normHandle(d1.items.get(cid).e.handle);
+    const out = writeDxf2004(d1);
+    const R = assertSane(out);
+    const ent = R.filter((r) => r.sec === 'ENTITIES');
+    const wi = ent.findIndex((r) => r[0][1] === kind);
+    assert.ok(wi >= 0, `${kind} yazıldı`);
+    assert.ok(ent.slice(wi + 1).every((r) => isRawType(r[0][1])), 'ham varlıktan sonra yalnız ham varlık');
+    const d2 = reload(out);
+    assert.ok(byHandle(d2, nh), `${kind}: yeni çizgi yeniden yüklemede var`);
+    const c2 = byHandle(d2, ch);
+    assert.ok(c2, `${kind}: kopya yeniden yüklemede var`);
+    assert.deepEqual(xdataGroups(c2._pass?.xd).map((g) => g[0][1]), ['MYAPP'], 'kopyada yabancı XDATA');
+    assert.ok(byHandle(d2, 'A0') && byHandle(d2, 'A1'), 'özgün nesneler');
+    assert.ok(byHandle(d2, 'B01')?._pass?.raw, 'ham varlık yine korunur');
+  }
+});
+
+test('Referans (XREF) blok varlığı model nesnesiyle aynı tutamacı taşıyorsa model nesnesi tutamacını korur', () => {
+  const d1 = reload(foreignDxf());
+  d1.blocks.set('XREF_b', { name: 'XREF_b', basePoint: { x: 0, y: 0, z: 0 },
+    entities: [{ type: 'LINE', layer: '0', handle: 'A0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 1, z: 0 } },
+      { type: 'CIRCLE', layer: '0', handle: 'A1', center: { x: 0, y: 0, z: 0 }, radius: 1 }] });
+  d1.addEntities('ekle', [{ type: 'INSERT', layer: '0', name: 'XREF_b', insertionPoint: { x: 500, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  const out = writeDxf2004(d1);
+  const R = assertSane(out);
+  const lr = R.find((r) => r.sec === 'ENTITIES' && r[0][1] === 'LINE' && v(r, 5) === 'A0');
+  assert.ok(lr, 'model çizgisi A0 tutamacıyla ENTITIES\'te');
+  const xi = lr.findIndex((t) => t[0] === 1001 && t[1] === 'MYAPP');
+  assert.ok(xi > 0, 'MYAPP XDATA model çizgisinde');
+  assert.equal(lr[xi + 9][1], 'A1', '1005 model çemberine (A1) gider');
+  assert.ok(R.some((r) => r.sec === 'ENTITIES' && r[0][1] === 'CIRCLE' && v(r, 5) === 'A1'), 'model çemberi A1');
+  const bl = R.filter((r) => r.sec === 'BLOCKS' && (r[0][1] === 'LINE' || r[0][1] === 'CIRCLE'));
+  assert.equal(bl.length, 2);
+  assert.ok(bl.every((r) => !['A0', 'A1'].includes(v(r, 5))), 'blok varlıkları yeni tutamaç alır');
+  const d2 = reload(out);
+  const L2 = byHandle(d2, 'A0');
+  assert.ok(L2?._pass?.xd && L2._pass.objs, 'yeniden yüklemede A0 yabancı verisiyle model çizgisi');
+});
+
+test('Şablonla çakışan tutamaçlı nesneye 1005 işaretçisi yeni tutamaca yönlenir (uygulama grubu atılmaz)', () => {
+  // çember tutamacı şablonun sabit tutamacı (2) ile çakışıyor; LINE'ın MYAPP 1005'i ona işaret ediyor
+  const txt = foreignDxf().replace(/\r\n  5\r\nA1\r\n/, '\r\n  5\r\n2\r\n').replace(/\r\n1005\r\nA1\r\n/, '\r\n1005\r\n2\r\n');
+  const d1 = reload(txt);
+  assert.ok(byHandle(d1, '2'), 'çember tutamacı 2');
+  const out = writeDxf2004(d1);
+  const R = assertSane(out);
+  const cr = R.find((r) => r.sec === 'ENTITIES' && r[0][1] === 'CIRCLE');
+  assert.notEqual(v(cr, 5), '2', 'şablon tutamacı yeniden kullanılmaz');
+  const lr = R.find((r) => r[0][1] === 'LINE' && v(r, 5) === 'A0');
+  const xi = lr.findIndex((t) => t[0] === 1001 && t[1] === 'MYAPP');
+  assert.ok(xi > 0, 'MYAPP grubu atılmadı');
+  assert.equal(lr[xi + 9][0], 1005);
+  assert.equal(lr[xi + 9][1], v(cr, 5), '1005 çemberin yeni tutamacına işaret eder');
+});

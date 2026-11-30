@@ -167,7 +167,7 @@ export function writeDxf2004(doc) {
   const dimStyles = new Map(); // anahtar → ad
   let dimN = 0;
   const common = (type, e, owner, sub) => {
-    const h = HP.handleFor(e, H);
+    const h = HP.handleFor(e, H, inBlockDef);
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
     if (inPaper) out.i(67, 1);
     out.s(8, e.layer || '0');
@@ -615,6 +615,9 @@ export function writeDxf2004(doc) {
     }
     addRecords('DIMSTYLE', recs);
   }
+
+  // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
+  if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
   // Bölümlere yerleştir
   const bs = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'BLOCKS');

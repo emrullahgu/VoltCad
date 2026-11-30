@@ -77,6 +77,7 @@ DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
 | Ham varlık | Ortak özellikler (katman, renk, çizgi tipi…) güncel değerlerden yazılır, gövdenin geri kalanı aynen yazılır. Katman ya da renk değişikliği bu sayede uygulanır; ACIS verisi değişmez. |
 | Taşınmış/döndürülmüş ham varlık (`_xf`) | ACIS gövdesi VoltCAD'de dönüştürülemez. Bu yüzden anonim blok (`*U…`) + INSERT olarak yazılır ve INSERT özgün tutamacı alır. Dönüşümü AutoCAD bloğa uygular. |
 | DWG'den gelen SAT | AutoCAD'in DXF ACIS şifrelemesiyle yazılır (`AcDbModelerGeometry`, `70 1`, `1`/`3` satırları). |
+| Ham varlık model/pafta alanında | ENTITIES bölümünün **sonuna** taşınır (alt varlıklarıyla birlikte). libredwg-web, ENTITIES'te tanımadığı bir türe (ör. özel sınıflı `ACME_WIDGET` ya da CLASS kaydı olmayan tür) rastlayınca okumayı keser; ondan sonra yazılan her varlık VoltCAD'de yeniden açılışta kaybolurdu. Blok tanımlarında okuma kesilmediği için orada sıra değişmez. Ham varlıkların çizim sırası (draw order) değişebilir. |
 
 DWG SAT şifrelemesinin ayrıntıları:
 - Boşluk dışındaki her karakter c, 159 − c olarak yazılır.
@@ -84,7 +85,7 @@ DWG SAT şifrelemesinin ayrıntıları:
 - Satırlar 255 karakterlik parçalara bölünür.
 
 **Tutamaç işaretçileri** (320–369, 390–399, 480–481, 1005; DXF başvurusu "Group Code Value Types") yeniden eşlenir:
-- Bu yazımda yazılmış bir nesneye işaret ediyorsa onun tutamacına eşlenir.
+- Bu yazımda yazılan (ya da `planHandles` ön planına göre yazılacak) bir nesneye işaret ediyorsa onun tutamacına eşlenir. Ön plan sayesinde sonradan yazılacak ya da şablonla çakıştığı için yeniden numaralanacak nesneye giden 1005 işaretçisi de çözülür (uygulama grubu atılmaz).
 - Belgede bulunan ve şablonla çakışmayan bir tutamaçsa korunur.
 - Hiçbiri değilse:
   - XDATA'da o uygulama grubu tümüyle atlanır (geçersiz başvuru yazılmaz).
@@ -119,7 +120,9 @@ Ek ayrıntılar:
 - Her commit'te tam tarama yapılmaz. Çakışma denetimi yalnız tohumun altındaki tutamaçlarda yapılır.
 
 **DXF 2004 yazımı** (`planHandles`):
-- Şablonun sabit tutamaçlarıyla (5/105) ya da aynı yazımda başka bir nesneyle çakışmayan özgün tutamaç aynen yazılır.
+- Yazımdan önce bir ön plan çıkarılır: her özgün tutamacın yazılacağı tutamaç ve sahibi (model/pafta ya da blok tanımı) belirlenir.
+- Model ve pafta nesneleri önceliklidir. Blok tanımları ENTITIES'ten önce yazılsa da aynı tutamacı taşıyan blok varlığı (ör. XATTACH ile başka dosyadan kopyalanan varlıklar) yeni tutamaç alır; model nesnesinin tutamacı ve ona giden XDATA/sözlük işaretçileri korunur.
+- Şablonun sabit tutamaçlarıyla (5/105) ya da aynı yazımda başka bir nesneyle çakışmayan özgün tutamaç aynen yazılır. Şablonla çakışan tutamaç ön planda yeni tutamaca eşlenir.
 - Çakışan ya da tutamaçsız nesne yeni tutamaç alır. Örnekler: aynı nesneden üretilen ikinci kayıt (MLEADER → LEADER'lar), patlatılmış blok kopyaları.
 - Tohum `max($HANDSEED şablon, en büyük tutamaç + 1)`'dir. Yeni tutamaçlar korunan tutamaçlarla **hiçbir zaman** çakışmaz. Çıkıştaki `$HANDSEED` tüm tutamaçlardan büyüktür.
 - Tablo kayıtları, blok kayıtları ve sözlükler her kayıtta yeniden üretilir; bunlar korunmaz.
@@ -141,6 +144,8 @@ Ek ayrıntılar:
 - Ham varlığa VoltCAD'de yalnız taşıma, döndürme, ölçekleme ve ortak özellik düzenlemesi yapılabilir. Geometrisi değiştirilemez; çizimde görüntülenmez, yalnız seçim ve özet için tutulur.
 - Bilinen türlerde (LINE, HATCH…) VoltCAD'in modellemediği alt sınıf kodları korunmaz. Korunan şeyler XDATA ve uzantı sözlüğüdür. ezdxf de bilinen türleri yeniden üretir.
 - Çok büyük (20 000+ nesne) sözlük ağaçları kısmen saklanır.
+- Tutamaç eşlemesi tutamaç dizgisiyle yapılır: yeniden numaralanan bir blok varlığına (ör. XREF içeriği) aynı blok içinden giden işaretçi, aynı tutamacı taşıyan model nesnesine çözülür.
+- İşaretçi, yazımda atlanan (ör. verisi okunamayan ham) bir nesneye gidiyorsa yine o tutamaçla yazılır (boşta başvuru; AutoCAD AUDIT düzeltir).
 - Nesne dışı OBJECTS verisi saklanmaz: kök sözlükteki üçüncü taraf girdileri, görsel stiller, malzemeler, çizim ayarları. Bu sürümün kapsamı dışındadır.
 - Kaynak: AutoCAD DXF Reference (2004 ve 2018), bölümler "Group Code Value Types", "Common Group Codes for Entities", "Extended Data", "Extension Dictionary and Persistent Reactors", "HEADER Section Group Codes ($HANDSEED)". Metin kopyalanmadı.
 
@@ -152,6 +157,9 @@ Ek ayrıntılar:
   - REGION ve özel sınıflı bilinmeyen varlık korunur; CLASS kaydı ve UID taşınır.
   - Taşınan ham varlık blok + INSERT olarak yazılır.
   - `DXFPASS=0`, `.vcad` saklama, `example_2000.dxf` gidiş-dönüşü ve DWG 3DSOLID SAT okunur.
+  - Özel sınıflı / CLASS'sız ham varlıktan sonra eklenen ve kopyalanan nesneler yeniden açılışta kaybolmaz.
+  - XREF blok varlığı ile aynı tutamaçlı model nesnesi tutamacını ve XDATA işaretçilerini korur.
+  - Şablonla çakışan tutamaçlı nesneye giden 1005 işaretçisi yeni tutamaca yönlenir.
 - `tests/dxfident.test.js`:
   - Tutamaç normalleştirme; commit'te kalıcı tutamaç; geri al/yinele.
   - Kopyada yeni tutamaç ve UID; çakışma ve devralma.

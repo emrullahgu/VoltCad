@@ -692,6 +692,9 @@ export function writePassEntity(e, owner, w) {
       arr.length = start; // çekirdek ham türü yazamaz; gözlemciler (ör. gruplar) konumu yine kaydetti
       if (!writeRaw(e, owner, w, st)) { st.stats.skipped++; return true; }
       st.stats.raw++;
+      // libredwg-web ENTITIES'te tanımadığı (özel sınıflı / bilinmeyen) varlıkta okumayı keser: sonraki varlıklar kaybolur.
+      // Ham kayıtlar (alt varlıklarıyla) dxf2004.js'te ENTITIES sonuna taşınır (bloklarda okuma kesilmez — taşınmaz).
+      if (!w.inBlockDef) { const tl = (w.tail ||= new WeakSet()); for (let k = start; k < arr.length; k++) if (arr[k][0] === 0) tl.add(arr[k]); }
     }
   }
   if (arr.length <= start || arr[start][0] !== 0) return true;

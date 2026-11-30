@@ -179,19 +179,40 @@ test('planHandles: şablon tutamaçlarıyla ve birbirleriyle çakışan tutamaç
   d.addEntities('çiz', [{ ...sample()[0], handle: '1A' }, { ...sample()[1], handle: '400' }]);
   const P = [[0, 'TABLE'], [5, '1A'], [0, 'DIMSTYLE'], [105, '2B']];
   const hp = planHandles(d, P, 0x32);
-  assert.equal(hp.seed, Math.max(0x32, maxHandle(d) + 1));
+  // şablonla çakışan 1A yazımdan önce yeni tutamaca eşlenir (tohum bir ilerler)
+  assert.equal(hp.seed, Math.max(0x32, maxHandle(d) + 1) + 1);
+  const pre = hp.written('1A');
+  assert.equal(parseInt(pre, 16), hp.seed - 1, 'ön planlı yeni tutamaç, yazımdan önce de çözülür');
   let s = hp.seed; const H = () => (s++).toString(16).toUpperCase();
   const e1 = { handle: '1A' }, e2 = { handle: '400' }, e3 = { handle: '400' }, e4 = {};
   const h1 = hp.handleFor(e1, H), h2 = hp.handleFor(e2, H), h3 = hp.handleFor(e3, H), h4 = hp.handleFor(e4, H);
   assert.notEqual(h1, '1A', 'şablon tutamacı (1A) korunmaz');
+  assert.equal(h1, pre, 'ön planlanan tutamaç kullanılır');
   assert.equal(h2, '400', 'boştaki özgün tutamaç korunur');
   assert.notEqual(h3, '400', 'yinelenen tutamaç yeni alır');
-  assert.ok([h1, h3, h4].every((h) => parseInt(h, 16) >= hp.seed));
+  assert.ok([h3, h4].every((h) => parseInt(h, 16) >= hp.seed));
   assert.equal(hp.written('400'), '400');
   assert.equal(hp.isTemplate('2b'), true);
   assert.deepEqual(hp.stats, { kept: 1, fresh: 3 });
   assert.equal(hp.keep('400'), null, 'kullanılmış tutamaç korunamaz');
   assert.equal(hp.keep('9999'), '9999');
+});
+
+test('planHandles: model nesnesi blok tanımındaki aynı tutamaçlı varlığa karşı önceliklidir (blok önce yazılsa da)', () => {
+  const d = new CadDocument();
+  d.addEntities('çiz', [{ ...sample()[0], handle: '500' }]);
+  d.blocks.set('XREF_x', { name: 'XREF_x', basePoint: { x: 0, y: 0, z: 0 }, entities: [{ ...sample()[1], handle: '500' }, { ...sample()[1], handle: '501' }] });
+  const hp = planHandles(d, [], 0x32);
+  let s = hp.seed; const H = () => (s++).toString(16).toUpperCase();
+  assert.equal(hp.written('500'), '500', 'işaretçi model nesnesine');
+  const hb = hp.handleFor({ handle: '500' }, H, true); // blok tanımı önce yazılır
+  const hb2 = hp.handleFor({ handle: '501' }, H, true);
+  const hm = hp.handleFor({ handle: '500' }, H, false);
+  assert.notEqual(hb, '500', 'blok varlığı yeni tutamaç alır');
+  assert.equal(hb2, '501', 'çakışmayan blok varlığı tutamacını korur');
+  assert.equal(hm, '500', 'model nesnesi tutamacını korur');
+  assert.equal(hp.written('500'), '500');
+  assert.equal(hp.keep('500'), null, 'planlanmış tutamaç alt nesneye verilmez');
 });
 
 test('nextHandle: alt sınır ve yükleme sonrası tohumun sıfırlanması', () => {

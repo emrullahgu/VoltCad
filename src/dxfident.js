@@ -165,8 +165,9 @@ export function ensureUniqueHandles(doc, changes) {
 /**
  * DXF 2004 yazımı için tutamaç planı (dxf2004.js: tohum hesaplandıktan hemen sonra, ilk H() çağrısından önce).
  * P: şablon grup çiftleri ([kod, değer]); seed: şablonun $HANDSEED değeri.
- * Dönen: {seed, handleFor(e, H), keep(h), written(h), used, stats}
- *  - handleFor: e.handle korunabiliyorsa onu, değilse H() döner; özgün → yazılan eşlemesi kaydedilir.
+ * Dönen: {seed, handleFor(e, H, inBlock), keep(h), written(h), used, stats}
+ *  - handleFor: ön plandaki tutamacı (sahibi model/pafta ya da blok olarak eşleşirse), değilse H() döner.
+ *  - written: ön plan sayesinde henüz yazılmamış ya da yeniden numaralanacak nesne için de yazılacak tutamacı verir.
  *  - keep: geçiş verisi nesneleri için (ör. uzantı sözlüğü); boşta ise aynı tutamaç, değilse null.
  */
 export function planHandles(doc, P, seed) {
@@ -174,17 +175,51 @@ export function planHandles(doc, P, seed) {
   for (const p of P || []) if ((p[0] === 5 || p[0] === 105) && p[1] != null) { const h = normHandle(p[1]); if (h) tpl.add(h); }
   let max = 0;
   try { max = maxHandle(doc); } catch { max = 0; }
-  const s = Math.max(Number(seed) || 1, max + 1);
+  let s = Math.max(Number(seed) || 1, max + 1);
   const used = new Set(), map = new Map();
   const stats = { kept: 0, fresh: 0 };
+  // Ön plan (yazımdan önce): her özgün tutamacın yazılacağı tutamaç ve sahibi ('s': model/pafta, 'b': blok tanımı) bilinir.
+  //  - Model ve pafta nesneleri önceliklidir: blok tanımları ENTITIES'ten önce yazılsa da (ör. XREF ile eklenen başka dosyanın
+  //    aynı tutamaçlı varlıkları) tutamacı model nesnesi korur, blok varlığı yeni tutamaç alır.
+  //  - Şablonla çakışan / çok büyük tutamaç yeni tutamaca şimdiden eşlenir: daha önce yazılan bir nesnenin 1005 / 330 / 340…
+  //    işaretçisi (written) sonradan yazılacak ya da yeniden numaralanacak nesneye de çözülür.
+  const plan = new Map(); // özgün → {n: yazılacak tutamaç, k: 's' | 'b', done}
+  const claim = (h0, k) => {
+    const h = normHandle(h0);
+    if (!h || plan.has(h)) return; // yinelenen: ilk sahip (öncelik sırasıyla) alır, diğeri yazımda yeni tutamaç
+    const n = tpl.has(h) || !(handleValue(h) > 0) ? (s++).toString(16).toUpperCase() : h;
+    plan.set(h, { n, k, done: false });
+    map.set(h, n);
+    used.add(n);
+  };
+  const walk = (e, k) => {
+    if (!e || typeof e !== 'object') return;
+    claim(e.handle, k);
+    for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') claim(a.handle, k);
+  };
+  try {
+    for (const it of doc?.items?.values?.() || []) walk(it?.e, 's');
+    for (const L of doc?.layouts || []) {
+      if (L?._doc) { for (const it of L._doc.items.values()) walk(it?.e, 's'); }
+      else for (const e of L?.entities || []) walk(e, 's');
+    }
+    for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) walk(e, 'b');
+  } catch { /* plan eksik kalırsa yazımda yeni tutamaç verilir */ }
   const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;
   return {
     seed: s,
     used,
     stats,
-    handleFor(e, H) {
+    /** inBlock: blok tanımı içinde mi yazılıyor (planlanan sahibiyle eşleşmezse yeni tutamaç) */
+    handleFor(e, H, inBlock = false) {
       const h = normHandle(e?.handle);
-      if (free(h)) { used.add(h); if (!map.has(h)) map.set(h, h); stats.kept++; return h; }
+      const pl = h ? plan.get(h) : null;
+      if (pl && !pl.done && pl.k === (inBlock ? 'b' : 's')) {
+        pl.done = true;
+        if (pl.n === h) stats.kept++; else stats.fresh++;
+        return pl.n;
+      }
+      if (!pl && free(h)) { used.add(h); map.set(h, h); stats.kept++; return h; } // planda olmayan (geçici kopya vb.)
       const n = H();
       used.add(n);
       if (h && !map.has(h)) map.set(h, n);
