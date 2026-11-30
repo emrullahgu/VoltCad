@@ -1,0 +1,104 @@
+// TCC çalışması (TCC penceresi / rapor): durum biçimi, normalleştirme, kurgusal örnek ve toplu değerlendirme (DOM'suz).
+//
+// Durum (proje eklenti verisi "tcc", .vcad içinde saklanır):
+//   {version, title, Un [V], devices: TCC kaydı[] (kaynaktan yüke sıralı), overlays: [{id, type:'cable'|'trafo'|'motor', on, dev, …}],
+//    Ik: {max [A], min [A], from, panel}, table: seçicilik tablosu satırları, gates: sigorta kapı tablosu, extraPairs: [{up, down}],
+//    dt [s], report}
+import { normalizeTccDevice, newTccDevice, tripModel, newId, TCC_SCHEMA } from './devices.js';
+import { evaluatePair, suggestSettings, studyPairs, pairText } from './coord.js';
+import { cableCheck, trafoCheck, motorCheck } from './overlays.js';
+import { checkGates, gateFor, checkConventional } from './fuse.js';
+import { overlayOf, tccChartModel } from './chart.js';
+
+export const STUDY_VERSION = 1;
+export const DEFAULT_STUDY = () => ({ version: STUDY_VERSION, title: '', Un: 400, devices: [], overlays: [], Ik: { max: '', min: '', from: 'elle', panel: '' }, table: [], gates: [], extraPairs: [], dt: 0, report: false });
+
+export const OVERLAY_DEFAULTS = {
+  cable: { S: 95, n: 1, mat: 'Cu', ins: 'PVC', Iz: '' },
+  trafo: { Sr: 630, U: 400, uk: 6, SkQ: '', inrushK: 12, inrushT: 0.1, tk: 2 },
+  motor: { In: '', P: 30, U: 400, cos: 0.85, eta: 0.92, kst: 7, tst: 5, peakK: 1.8, tPeak: 0.02 },
+};
+export function newOverlay(type, o = {}) { return { id: newId(), type, on: true, dev: '', label: '', ...structuredClone(OVERLAY_DEFAULTS[type] || {}), ...o }; }
+
+/** Eksik alanları tamamlar (yerinde) ve döndürür */
+export function normalizeStudy(st) {
+  const def = DEFAULT_STUDY();
+  for (const [k, v] of Object.entries(def)) if (!(k in st) || st[k] == null) st[k] = v;
+  // zaten normal biçimdeki kayıtlar aynı nesne olarak kalır (açık düzenleyicideki başvurular bozulmaz)
+  st.devices = (Array.isArray(st.devices) ? st.devices : []).map((d) => (d?.schema === TCC_SCHEMA && d.device?.settings && d.parametric?.model && d.curves && d.letThrough && d.source ? d : normalizeTccDevice(d)));
+  st.overlays = (Array.isArray(st.overlays) ? st.overlays : []).filter((o) => OVERLAY_DEFAULTS[o?.type]);
+  for (const o of st.overlays) { const def = newOverlay(o.type); for (const [k, v] of Object.entries(def)) if (!(k in o)) o[k] = v; }
+  if (!st.Ik || typeof st.Ik !== 'object') st.Ik = def.Ik;
+  for (const k of ['table', 'gates', 'extraPairs']) if (!Array.isArray(st[k])) st[k] = [];
+  return st;
+}
+
+/** Kurgusal gösterim örneği (gerçek ürün / üretici verisi DEĞİLDİR) */
+export function exampleStudy() {
+  const st = DEFAULT_STUDY();
+  st.title = 'Kurgusal örnek — trafo → ana dağıtım → tali pano → devre';
+  const fuse = newTccDevice('FUSE', { In: 100, name: 'F1 gG 100 A (kurgusal eğri)', curves: {
+    unit: 'A',
+    min: [[140, 7200], [200, 300], [400, 20], [800, 1.2], [1500, 0.08], [3000, 0.006]],
+    max: [[160, 7200], [230, 300], [460, 20], [920, 1.2], [1700, 0.08], [3400, 0.006]],
+  }, source: { type: 'user', ref: 'KURGUSAL ÖRNEK — gerçek sigorta eğrisi değildir', date: '', license: '' } });
+  st.devices = [
+    newTccDevice('ETU-LSIG', { name: 'Q0 ana kesici (ETU)', In: 1000, settings: { Ir: 0.9, tr: 12, Isd: 5, tsd: 0.3, i2tS: false, Ii: null, Ig: 0.4, tg: 0.4 } }),
+    newTccDevice('TM-60947', { name: 'Q1 tali besleme (TM)', In: 250, settings: { Ir: 1, Ii: 10 } }),
+    fuse,
+    newTccDevice('MCB-60898', { name: 'Q11 devre', In: 32, curve: 'C' }),
+  ];
+  st.devices[3].color = 3;
+  st.overlays = [
+    newOverlay('trafo', { Sr: 630, U: 400, uk: 6, dev: st.devices[0].id }),
+    newOverlay('cable', { S: 120, mat: 'Cu', ins: 'XLPE', Iz: 280, dev: st.devices[1].id }),
+    newOverlay('cable', { S: 6, mat: 'Cu', ins: 'PVC', Iz: 41, dev: st.devices[3].id }),
+  ];
+  st.Ik = { max: 16000, min: 1800, from: 'elle', panel: '' };
+  st.table = [{ up: st.devices[0].name, down: st.devices[1].name, Is_kA: null, total: true, backup_kA: null, source: 'KURGUSAL ÖRNEK — üretici tablosu değildir', date: '' }];
+  return st;
+}
+
+/** Kaplamanın kontrol edileceği cihaz: dev alanı; boşsa kablo/motor için en alttaki, trafo için en üstteki cihaz */
+function overlayDevice(st, o) {
+  const d = st.devices.find((x) => x.id === o.dev);
+  if (d) return d;
+  return o.type === 'trafo' ? st.devices[0] : st.devices[st.devices.length - 1];
+}
+
+/**
+ * Toplu değerlendirme: modeller, çiftler (+ öneriler), kaplama ve sigorta kontrolleri, grafik modeli.
+ * @param {{suggest?: boolean, axes?: {I0, I1}}} o
+ */
+export function runStudy(st, o = {}) {
+  const models = st.devices.map((d) => tripModel(d));
+  const byId = new Map(st.devices.map((d, i) => [d.id, models[i]]));
+  const Ikmax = +st.Ik?.max > 0 ? +st.Ik.max : null, Ikmin = +st.Ik?.min > 0 ? +st.Ik.min : null;
+  const opts = { Ikmax, Ikmin, table: st.table, dt: +st.dt || 0 };
+  const pairs = studyPairs(st).map((p) => {
+    const res = evaluatePair(byId.get(p.up.id), byId.get(p.down.id), opts);
+    const sugg = o.suggest === false || res.level === 'tam' || res.level === 'bilinmiyor' ? { items: [] } : suggestSettings(p.up, p.down, opts);
+    return { ...p, res, text: pairText(res), sugg: sugg.items };
+  });
+  const checks = [];
+  for (const ov of st.overlays) {
+    if (ov.on === false) continue;
+    const c = overlayOf(ov);
+    const dev = overlayDevice(st, ov);
+    if (c.error) { checks.push({ scope: ov.type, name: ov.label || ov.type, items: [{ status: 'bad', text: c.error }] }); continue; }
+    if (!dev) continue;
+    const m = byId.get(dev.id);
+    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
+      : ov.type === 'trafo' ? trafoCheck(m, c) : motorCheck(m, c);
+    checks.push({ scope: ov.type, name: `${c.label} ↔ ${dev.name}`, items });
+  }
+  st.devices.forEach((d, i) => {
+    const m = models[i];
+    if (d.parametric.model !== 'FUSE' || !m.ok) return;
+    const items = d.device.fuseClass === 'gG' ? checkConventional(m, d.device.In) : [];
+    items.push(...checkGates(m, gateFor(st.gates, d.device.In)));
+    if (items.length) checks.push({ scope: 'fuse', name: `${d.name} — IEC 60269 kontrolleri`, items });
+  });
+  const chart = tccChartModel(st, models, o.axes);
+  return { models, pairs, checks, chart, Ikmax, Ikmin };
+}

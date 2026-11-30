@@ -1,0 +1,103 @@
+# Zaman–akım (TCC) paketi — elektronik açma (LSIG), gG sigorta, kaplamalar, tolerans zarfı, seçicilik (Dalga 2c-7)
+
+**Ne yapar:** Kaynaktan yüke sıralı AG koruma cihazlarının (MCB, kompakt termik-manyetik şalter, elektronik açma birimli kesici, gG/aM sigorta, kullanıcı / sayısallaştırılmış eğri) zaman–akım **tolerans zarflarını** log-log grafikte çizer; ayarları grafikte sürükleyerek değiştirmeye izin verir (kilitli cihazlar hariç); kablo hasar eğrisi, trafo ani akım ve dayanım noktası, motor yol alma eğrisi ve Ik maks / Ik min dikey çizgilerini kaplama olarak ekler; herhangi bir üst/alt cihaz çifti için seçicilik düzeyini (tam / kısmi / yok) ve seçicilik sınır akımını (Is) hesaplar, kilitsiz cihazlar için ayar önerir; kullanıcının içe aktardığı **üretici seçicilik tablosu** varsa onu esas alır. Sonuçlar SVG / PDF olarak dışa aktarılır, çizime yerleştirilir ve elektrik hesap raporuna eklenebilir.
+
+## Komutlar ve kullanım
+
+- **TCC** (ZAMANAKIM, AKIMEGRI, TCCVIEW; Araçlar menüsü → "Zaman–akım eğrileri ve seçicilik (TCC)…"): çalışma penceresi. `EGRI` adı çekirdekte SPLINE'ın Türkçe kısaltması olduğundan kullanılmaz.
+  - Sol sütun: başlık, Un [V], Ik maks / Ik min [kA], ek pay Δt [s]; **Pano projesinden**: pano seçilip "Ik al" (Ik maks = I"k3 — IEC 60909 zinciri ya da elle girilen Ik3; Ik min = I"k1min faz-PE), "Ana şalteri ekle", "Devreyi ekle"; cihaz kartları (renk, ad, **kilit**, ↑/↓ sıra, açık JSON dışa aktarma, ✕); + MCB / + Kompakt TM / + ETU (LSIG) / + Sigorta / + Nokta tablosu / JSON içe aktar; **Katalogdan ekle** (KATALOG kütüphanesinde arama + In seçimi; `trip` verisinden model kurulur); kaplamalar (+ Kablo / + Trafo / + Motor, kontrol edilecek cihaz seçilebilir); tablolar (seçicilik CSV içe/dışa aktar, sigorta kapı tablosu CSV).
+  - Ayarlar: sayı alanı + adım sürgüsü (adımlar cihazın katalog listesinden, yoksa ön ayar dosyasından); S, I ve G "açık/kapalı" kutusuyla kapatılabilir.
+  - Sağ sütun: **etkileşimli grafik** — ○ tutamaklar: L (6·Ir, tr) iki eksenli, S (Isd, tsd) iki eksenli, I (Ii) yatay, G (Ig, tg) iki eksenli; kompakt TM'de Ir ve Ii yatay. Bırakınca değer en yakın adıma oturur, **Shift** ile serbest değer. Sürükleme sırasında eksenler sabit kalır. Altında seçicilik tablosu (ardışık çiftler + "Çift ekle" ile seçilen herhangi bir üst/alt çift), ayar önerileri (**Uygula**), kablo / trafo / motor / sigorta kontrolleri.
+  - Alt düğmeler: Kurgusal örnek (iki tıklamayla onay; gerçek ürün verisi değildir), SVG kaydet, PDF kaydet (A4 yatay: grafik + çift tablosu + kontroller + kabuller), Cihazlar JSON, Çizime yerleştir (sol alt köşe; sayı yazılırsa genişlik; **E-TCC** katmanına LWPOLYLINE/LINE/TEXT, tek geri alma adımı), "Elektrik hesap raporuna ekle".
+- **Hesap sekmesi** → "Zaman–akım eğrileri ve seçicilik (TCC)": özet grafik, çift sonuçları, düğmeler.
+- **Elektrik hesap raporu**: işaretliyse "Ek hesaplar" bölümünde cihaz tablosu (model/ayar/veri kaynağı), vektörel grafik, çift tablosu ve kontroller; "seçici değil" çiftleri ve UYGUN DEĞİL kontrolleri "Sonuç" listesine yazılır.
+- **Kalıcılık:** çalışma projenin eklenti verisinde `ext.tcc` olarak (.vcad ve tarayıcı) saklanır; cihazlar açık JSON biçimindedir. Çizime yerleştirilen grafik sıradan DXF nesneleridir.
+
+## Veri modeli
+
+Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama alanları `app` altında:
+
+```json
+{
+  "schema": "voltcad.tcc/1",
+  "device": {"catalogId": "user-mccb-250", "type": "MCCB", "In": 250,
+             "settings": {"Ir": 0.8, "tr": 5, "Isd": 6, "tsd": 0.1, "i2tS": false, "Ii": 10, "Ig": null, "tg": null}},
+  "parametric": {"model": "ETU-LSIG", "tol": {"L": [-0.1, 0.1], "S": [-0.1, 0.1], "I": [-0.15, 0.15]}, "tolT": {"S": [-0.1, 0.1]}},
+  "curves": {"min": [], "max": [], "unit": "A"},
+  "letThrough": {"i2t": [[10000, 1.2e5]], "i2tPre": [], "ipeak": [[10000, 9000]]},
+  "source": {"type": "user", "ref": "", "date": "", "license": ""},
+  "app": {"id": "…", "name": "Q1", "locked": false}
+}
+```
+
+- Modeller (`parametric.model`): `MCB-60898`, `TM-60947`, `ETU-LSIG`, `FUSE`, `POINTS`. `curves` doluysa parametrik modelin yerine nokta tablosu kullanılır (üretici / sayısallaştırılmış eğri). `source.type`: standard, parametric, catalog, user, digitised.
+- Ayarlar: Ir [×In], tr [s, 6·Ir'de], Isd [×Ir], tsd [s], Ii [×In], Ig [×In], tg [s]; `null` = kapalı.
+- Ortak bant arayüzü (`src/tcc/devices.js` `tripModel`): `tmin(I)` en erken açma (erime öncesi), `tmax(I)` en geç açma (toplam kesme), açmama = ∞; `pickLo/pickHi` alma akımları, `instI` kısa devre ("hızlı", t ≤ 0,1 s) bölgesinin başı, `breaks` düşey basamaklar, `handles` tutamaklar, `ground` (G). `deviceBand` 200 noktalı log ızgara + basamaklarla lo/hi poligonu üretir.
+- Çalışma durumu (`src/tcc/study.js`): `{title, Un, devices[], overlays[{type:'cable'|'trafo'|'motor', dev, …}], Ik:{max, min, from, panel}, table[], gates[], extraPairs[{up, down}], dt, report}`.
+- Seçicilik tablosu satırı: `{up, down, Is_kA | total, backup_kA, source, date}`; kimlik katalog kimliği ya da cihaz adıyla eşleşir (büyük/küçük harf ve noktalama yok sayılır).
+- Toleranslar ve kabuller: `data/tcc/tolerance-presets.json` — **düzenlenebilir varsayılan** (standart noktaları dışındaki değerler proje kabulüdür).
+
+## Bağıntılar ve standart maddeleri
+
+- **Ara değer:** nokta tablolarında log-log uzayında monoton kübik Hermite (PCHIP, Fritsch–Carlson); aynı akımda iki nokta düşey basamaktır (basamakta düşük süre). Sigorta / nokta tablosunda son noktanın ötesi I²t sabit (t = t_son·(I_son/I)²) uzatılır.
+- **Akım toleransı:** gerçek eğri anma eğrisinin akım ekseninde k = 1 + δ kaydırılmışıdır: t(I) = f(I/k). Azalan f için en erken eğri k = 1 + δ_alt, en geç eğri k = 1 + δ_üst ile. Bileşik açma: bölgelerin en küçüğü (ilk açan bölge açar), hem tmin hem tmax için ayrı ayrı.
+- **MCB — IEC 60898-1 madde 8.6.1 (zaman-akım çalışma karakteristiği tablosu):** 1,13·In'de 1 sa içinde açmaz; 1,45·In'de 1 sa içinde açar; 2,55·In'de 1 s < t < 60 s (In ≤ 32 A) / 120 s (In > 32 A); ani açma B 3…5·In, C 5…10·In, D 10…20·In (alt sınırda t ≥ 0,1 s açmaz, üst sınırda t < 0,1 s açar). K ve Z bu standartta tanımlı değildir (tipik kabul, uyarılı). Ani bölgede en erken / en geç süreler (0,003 / 0,01 s) çizim için kabuldür.
+- **Kompakt TM — IEC 60947-2 madde 7.2.1.2, Tablo 6:** geleneksel açmama 1,05·Ir, açma 1,30·Ir (In ≤ 63 A: 1 sa, > 63 A: 2 sa); ani açma Ii ±%20. Isıl bölgenin ara biçimi üreticiye özgüdür: 6·Ir'deki süre bandı (varsayılan 4…15 s) **proje kabulü**, 6·Ir üzerinde I²t sabit; üretici eğrisi girilince yerine geçer.
+- **ETU-LSIG (parametrik):**
+  - L: t = tr·(6·Ir/I)² (I²t sabit), alma 1,05…1,30·Ir (IEC 60947-2 geleneksel akımları), akım toleransı ±%10 (varsayılan).
+  - S: I > Isd·Ir'de sabit tsd; "I²t açık": t = max(tsd, tsd·(k·Ir/I)²), k = 10 (proje kabulü, `i2tRef`); akım ±%10, süre ±%10.
+  - I: I > Ii·In'de ani açma (0,01…0,05 s kabulü), akım ±%15.
+  - G: I > Ig·In'de tg (ya da I²t açık: t = max(tg, tg·(2·Ig/I)²)); ayrı (kesik-noktalı) eğri olarak çizilir ve çiftlerde ayrıca değerlendirilir.
+  - ETU ve OG röleleri formülden üretildiğinden veri gerekmez (araştırma belgesi §4.5); toleranslar üretici beyanıdır.
+- **Sigorta — IEC 60269-1 Tablo 2 (gG geleneksel süre ve akımlar):** In ≤ 4 A: Inf 1,5 / If 2,1·In (1 sa); 4 < In < 16 A: 1,5 / 1,9 (1 sa); 16 ≤ In ≤ 63 A: 1,25 / 1,6 (1 sa); 63 < In ≤ 160 A: 2 sa; 160 < In ≤ 400 A: 3 sa; > 400 A: 4 sa. Kontrol: Inf'te erime öncesi süre ≥ t_g, If'te kesme ≤ t_g. **Kapı (gate) değerleri** (IEC 60269-2) kullanıcı verisidir: `In;Imin10;Imax5;Imin01;Imax01` — Imin(10 s)'de erime öncesi ≥ 10 s, Imax(5 s)'te kesme ≤ 5 s, Imin(0,1 s)'de erime öncesi ≥ 0,1 s, Imax(0,1 s)'te kesme ≤ 0,1 s. Yalnız bir eğri verilirse diğeri akımda ±%10 kaydırmayla türetilir (proje kabulü, notla belirtilir). aM: yalnız kısa devre koruması.
+- **Sigorta–sigorta (kısa süreli bölge):** alt sigortanın toplam I²t'si < üst sigortanın erime öncesi I²t'si (veriler kullanıcıdan: `letThrough.i2t`, `letThrough.i2tPre`). Veri yoksa gG'de 1,6:1 anma akımı oranı yaygın kabulü bildirilir (üretici verisiyle doğrulanmalı; madde numarası verilmez).
+- **Kablo — IEC 60364-4-43:2008 madde 434.5.2:** t = (k·S/I)², t ≤ 5 s; k Tablo 43A: Cu PVC 115 (> 300 mm²: 103), Al PVC 76 (68), PVC 90 °C Cu 100 (86) / Al 66 (57), XLPE/EPR Cu 143 / Al 94, kauçuk 60 °C Cu 141 / Al 93, mineral PVC kılıflı 115, çıplak 135. Kontrol: Ik min ve Ik maks'ta koruyucunun en geç açma süresi ≤ (kS/I)²; açma < 0,1 s ise I²t ≤ k²S² (üretici `letThrough.i2t` yoksa "DOĞRULANMALI"). Aşırı yük (madde 433.1): I2 (= en geç alma akımı) ≤ 1,45·Iz ve In/Ir ≤ Iz.
+- **Trafo — IEC 60076-5:2006 madde 4.1.2–4.1.3:** I = U/(√3·(Zt + Zs)), Zt = uk·U²/(100·Sr), Zs = U²/S"kQ (boşsa sonsuz şebeke); süre 2 s. Dayanım noktasından daha uzun sürelere I²t sabit uzatma ve mıknatıslanma ani akımı (12·Ir, 0,1 s) **proje kabulü**. Kontroller: ani akım noktasında tmin > t_ani; dayanım noktasında tmax ≤ tk.
+- **Motor:** Ist = kst·In (varsayılan 7), tst (5 s); asimetrik tepe 1,8·Ist / 0,02 s **proje kabulü**. Kontrol: Ist'te ve tepe akımda koruyucunun en erken açma süresi eğrinin üstünde.
+- **Ik çizgileri:** Ik maks (I"k3) ve Ik min (I"k1min) dikey kesikli çizgiler; pano projesinden `ikFromPanelResult` ile alınır.
+
+## Seçicilik değerlendirmesi (`src/tcc/coord.js`)
+
+- Ölçüt: alt cihazın alma akımından Ik maks'a kadar her akımda **t_en geç(alt) + Δt < t_en erken(üst)** (bantlar toleransları içerdiğinden Δt varsayılanı 0). Üst cihaz hiç açmıyorsa seçicidir; alt cihaz kesin açmıyorsa ve üst açabiliyorsa değildir. Log ızgarada 400 örnek + ikiye bölme ile ilk ihlal akımı = **Is** (seçicilik sınır akımı, IEC 60947-2 Ek A kavramı).
+- Düzey: ihlal yok ya da Is > Ik maks → **tam**; Is ≥ alt cihazın "hızlı" bölgesi başı → **kısmi** (Is'e kadar); ihlal yalnız alt cihazın gecikmeli (ısıl / L) bölgesindeyse ve ani bölgesi ayrıksa → **kısmi** (gecikmeli bölge çakışması); aksi halde **yok**. Ik maks bilinmiyorsa eski arayüzde "kısmi?" döner.
+- **80 ms kuralı:** çakışma 0,08 s altındaysa eğri karşılaştırması geçerli sayılmaz (akım sınırlayıcı kesicilerin dinamik davranışı eğride görünmez) — not düşülür; **üretici seçicilik tablosu** satırı varsa sonuç tablodan alınır (T = tam; Is_kA ile Ik maks karşılaştırılır).
+- Ik min'de alt cihaz kesin açmıyor ya da 5 s'den uzun sürüyorsa uyarı (ayrıntılı kesme süresi kontrolü boyutlandırma motorunun — 2c-8 — işidir).
+- **Ayar önerileri:** kilitsiz cihazların adım listelerinde tek parametre ve çift (Isd+tsd, Ir+tr) değişiklikleri denenir; üst cihazda yalnız artış (Ii için "kapalı" dahil), alt cihazda yalnız azaltma. Sıralama: düzey, Is, değişiklik sayısı ve büyüklüğü. Her öneri koruma koşullarının (kablo I²t, Ik min, Icw, yol alma) yeniden denetlenmesi gerektiğini belirtir; **kilitli** cihaz değiştirilmez.
+- **`src/selectivity.js` uyarlaması:** `selectivity(up, down, Ik, opts)` eski MCB/MCCB çağrılarında aynı sonucu verir (yedek yol, mevcut testler). Cihazlardan biri MCB/MCCB değilse (ETU, FUSE, TCC kaydı) ya da `opts.table` / `opts.tcc` verilirse TCC paketine devreder; sonuç aynı alanlara ek olarak `{tcc: true, text, basis, notes}` taşır ve `levelText` bunu kullanır.
+
+## Tablo içe aktarma (`src/tcc/tables.js`)
+
+- Ayıraç kendiliğinden (`;` `,` sekme), tırnaklı alanlar, BOM; ondalık virgül / nokta; binlik ayıraç.
+- **Seçicilik / kaskad:** satır biçimi `up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih` (başlık eş anlamlıları: ust/alt, upstream/downstream, sinir_kA, kaskad_kA…) ya da **matris** (ilk sütun alt cihaz, başlık satırı üst cihazlar, hücre Is [kA], `T`/`TAM` = tam). Aynı çift yeniden içe aktarılınca güncellenir. Örnek: `data/tcc/ornek-secicilik-kurgusal.csv` (**kurgusal**).
+- **Sayısallaştırılmış eğri** (WebPlotDigitizer vb.): `I;t` satırları ya da `egri;I;t` (egri: min/max, erken/geç); başlıkta "×In" varsa birim In katı. İçe aktarılan eğri `source.type = digitised` etiketlenir. Örnek: `data/tcc/ornek-sigorta-egrisi-kurgusal.csv` (**kurgusal**, gerçek sigorta eğrisi değildir).
+- **Sigorta kapı tablosu:** `In;Imin10;Imax5;Imin01;Imax01` (A). Şablon: `data/tcc/sigorta-kapi-sablon.csv` (yalnız başlık; değerler ekipçe standarttan girilir).
+- **Açık JSON:** tek nesne, dizi ya da `{devices: [...]}`; şema dışı kayıtlar hata listesine yazılır.
+
+## Kabuller
+
+- Dağıtılan veri yalnız jeneriktir: standart nokta tanımları, Tablo 43A k değerleri, IEC 60269-1 Tablo 2 geleneksel değerleri ve proje kabulü olarak etiketlenmiş varsayılanlar. Üretici eğrisi, I²t, seçicilik / kaskad tablosu ve sigorta kapı değeri **dağıtılmaz**; kullanıcı içe aktarır ve her kayıtta kaynak/tarih tutulur.
+- Kompakt TM ısıl bölge biçimi, ETU tolerans ve I²t referansları, ani bölge süreleri, trafo ani akımı ve motor tepe akımı düzenlenebilir varsayılanlardır (`data/tcc/tolerance-presets.json`).
+- Tüm akımlar aynı gerilim seviyesindedir (Un); OG cihazları için KORUMA (src/mvprot.js) kullanılır.
+
+## Sınırlar
+
+- Akım sınırlama (cut-off), dinamik seçicilik ve enerji seçiciliği eğrilerden hesaplanmaz — < 80 ms bölgesinde üretici tablosu gerekir.
+- Bölge seçici kilitleme (ZSI), sıcaklığa bağlı termik kayma, ETU hafıza (thermal memory) ve kesici açma süresinin ayrı modellenmesi yoktur; bunlar toleranslar / tablo içinde kabul edilir.
+- Toprak arızası (G) seçiciliği yalnız iki cihazda da G varsa değerlendirilir; RCD (kaçak akım) koordinasyonu kapsam dışıdır.
+- Kaskad (back-up) koruma yalnız tablo verisiyle saklanır; değerlendirmesi boyutlandırma motoruna (2c-8) bırakılmıştır.
+- Grafik tek gerilim tabanındadır; trafo üzerinden indirgeme yapılmaz.
+- Madde numaraları standartların güncel baskılarına göre verilmiştir (IEC 60898-1:2015, IEC 60947-2:2016, IEC 60269-1:2006+A2, IEC 60364-4-43:2008, IEC 60076-5:2006); kullanılan baskıyla doğrulanmalıdır. Standart metni kopyalanmamıştır.
+
+## Kod / test
+
+- `src/tcc/envelope.js` — PCHIP, log-log eğri, akım kaydırma, örnekleme, seçicilik taraması, adım oturtma.
+- `src/tcc/devices.js` — modeller, normalleştirme, doğrulama, açık JSON, katalog / eski biçim dönüşümü, bant.
+- `src/tcc/fuse.js` — nokta tablosu modeli, IEC 60269-1 Tablo 2, kapı kontrolü, I²t.
+- `src/tcc/overlays.js` — kablo / trafo / motor kaplamaları, Ik çizgileri, kontroller.
+- `src/tcc/tables.js` — CSV ayrıştırma, seçicilik tablosu, eğri ve kapı tabloları.
+- `src/tcc/coord.js` — çift değerlendirmesi, öneriler, çalışma çiftleri.
+- `src/tcc/chart.js` — grafik modeli, SVG (tutamaklı), ters eşleme, PDF, çizim nesneleri (eksenler / PDF / CAD çizimi `src/mvprot.js` ile ortak).
+- `src/tcc/study.js` — çalışma durumu, kurgusal örnek, toplu değerlendirme.
+- `src/ext/tccview.js` — TCC penceresi, sürükleme, içe/dışa aktarma, yerleştirme aracı, Hesap sekmesi, rapor bölümü.
+- `src/selectivity.js` — TCC devri (`tccSelectivity`), eski yol değişmedi.
+- Testler: `tests/tcc-devices.test.js`, `tests/tcc-coord.test.js`, `tests/tcc-study.test.js` (mevcut `tests/selectivity.test.js` değişmeden geçer).
