@@ -30,8 +30,9 @@ export const X_NOVENT = 0.804;
 export const X_VENT = 0.715;
 export const B = { topExposed: 1.4, topCovered: 0.7, exposed: 0.9, covered: 0.5 };
 export const I_MAX_METHOD = 3150; // A — yöntemin uygulanabildiği en büyük toplam besleme akımı
-export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
-export const ALPHA20 = { Cu: 0.00393, Al: 0.00403 }; // 1/K
+// İletken ve cihaz kayıp işlevleri src/losses.js'e taşındı (ağ kaybı raporu da kullanır); geriye uyum için yeniden dışa açılır
+import { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent } from './losses.js';
+export { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent };
 export const DEFAULT_TA = 35; // °C — IEC 61439-1 madde 7.1.1: 24 saat ortalaması ≤ 35 °C
 export const DEFAULT_TLIM = 55; // °C — cihaz çevre sıcaklığı sınırı (kabul; üretici verisiyle değiştirin)
 
@@ -323,42 +324,7 @@ export function requiredAe(P, target, { vent = false, inlet = 0, x = X_NOVENT, k
 }
 
 // ---------------- Kayıp güçler ----------------
-// Kutup başına anma kaybı [W] (In'de). ≤ 125 A: IEC 60898-1 kutup başına en büyük kayıp üst sınırları (güvenli taraf);
-// > 125 A: tipik kompakt/açık tip şalter üretici değerleri (kabul — kendi cihaz verinizi girin).
-export const POLE_LOSS = [
-  [10, 3], [16, 3.5], [25, 4.5], [32, 6], [40, 7.5], [50, 9], [63, 13], [100, 15], [125, 20],
-  [160, 22], [200, 25], [250, 30], [315, 35], [400, 42], [500, 52], [630, 62], [800, 75], [1000, 95], [1250, 115], [1600, 145],
-  [2000, 180], [2500, 220], [3200, 270], [4000, 330],
-];
-export function poleLoss(In) {
-  const r = POLE_LOSS.find(([lim]) => In <= lim + 1e-9);
-  return r ? r[1] : POLE_LOSS[POLE_LOSS.length - 1][1];
-}
-export const poleLossSource = (In) => (In <= 125 ? 'IEC 60898-1 üst sınır' : 'tipik değer (kabul)');
-
-/** Anahtarlama cihazı kaybı: P = Σ Ppol·(Ik/In)² (her yüklü kutup için) */
-export function breakerLoss({ In, currents, Ppole }) {
-  if (!(In > 0)) return 0;
-  const pp = Ppole ?? poleLoss(In);
-  return currents.reduce((s, I) => s + pp * Math.pow((I || 0) / In, 2), 0);
-}
-
-/** İletken direnci [Ω/m]: R' = ρ20·(1 + α·(θ − 20))/S · kac */
-export function conductorR(S, theta = 70, mat = 'Cu', kac = 1) {
-  const m = RHO20[mat] ? mat : 'Cu';
-  return (RHO20[m] * (1 + ALPHA20[m] * (theta - 20)) / S) * kac;
-}
-/** İletken kaybı [W]: Σ I²·R'·L */
-export function conductorLoss({ currents, S, L, theta = 70, mat = 'Cu', kac = 1 }) {
-  if (!(S > 0) || !(L > 0)) return 0;
-  const R = conductorR(S, theta, mat, kac);
-  return currents.reduce((s, I) => s + (I || 0) * (I || 0) * R * L, 0);
-}
-
-/** Dengesiz yükte nötr akımı (fazlar aynı güç katsayısında kabulü): |I1 + a·I2 + a²·I3| */
-export function neutralCurrent(I1, I2, I3) {
-  return Math.sqrt(Math.max(0, I1 * I1 + I2 * I2 + I3 * I3 - I1 * I2 - I2 * I3 - I3 * I1));
-}
+// poleLoss / breakerLoss / conductorR / conductorLoss / neutralCurrent: src/losses.js (yukarıda yeniden dışa açılır)
 
 // ---------------- DIN 43671 bara ----------------
 // Tek bara (faz başına), AC, 35 °C ortam / 65 °C bara, dik yerleşim: [çıplak, boyalı] A
