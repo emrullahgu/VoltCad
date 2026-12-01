@@ -3,7 +3,8 @@
 // Parçalar: contract.js (sözleşme keşfi), periods.js (dönem / ataşman / miktar), icmal.js (fiyat farkı, KDV, kesinti, icmal),
 // revdiff.js (metraj farkı), xlsxf.js + workbook.js (formüllü XLSX), report.js (PDF).
 import { normalizeContract, emptyContract, contractTotal } from './contract.js';
-import { normalizePeriods, computeQuantities } from './periods.js';
+import { normalizePeriods, computeQuantities, snapshotOf } from './periods.js';
+import { keepIdentity } from './contract.js';
 import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
 import { toCsv, csvNum, unitLabel } from '../prices.js';
 
@@ -19,26 +20,44 @@ export function defaultProgress() {
 export function normalizeProgress(st) {
   if (!st || typeof st !== 'object') return defaultProgress();
   st.v = PROGRESS_VERSION;
+  // Düzeltme yerinde ve tekrarlanabilir: dönem / satır / kalem / şablon / künye nesnelerinin kimliği korunur, böylece
+  // arayüzün tuttuğu başvurular (sekme düğmeleri) başka bir progressState() çağrısından sonra da projeye yazar.
   st.contract = normalizeContract(st.contract);
   st.periods = normalizePeriods(st.periods);
-  st.template = normalizeTemplate(st.template);
+  st.template = st.template && typeof st.template === 'object' && !Array.isArray(st.template) ? keepIdentity(st.template, normalizeTemplate(st.template)) : normalizeTemplate(st.template);
   st.cur = String(st.cur || '');
   st.report = !!st.report;
   // son metraj farkı (XLSX / PDF çıktısına girer): {label, t, d: quantityDiff sonucu}
   if (!(st.lastDiff && typeof st.lastDiff === 'object' && Array.isArray(st.lastDiff.d?.rows) && st.lastDiff.d.totals)) st.lastDiff = null;
   const m = st.meta && typeof st.meta === 'object' ? st.meta : {};
-  st.meta = { project: String(m.project || ''), employer: String(m.employer || ''), contractor: String(m.contractor || ''), contractNo: String(m.contractNo || '') };
+  const meta = { project: String(m.project || ''), employer: String(m.employer || ''), contractor: String(m.contractor || ''), contractNo: String(m.contractNo || '') };
+  st.meta = m === st.meta ? keepIdentity(m, meta) : meta;
   // yinelenen dönem numaraları: sırayla yeniden numaralanır
   const seen = new Set();
   for (const p of st.periods) { while (seen.has(p.no)) p.no++; seen.add(p.no); }
   return st;
 }
 
-/** Tüm hesap: sözleşme bedeli, dönem miktarları, icmal */
+/**
+ * Tüm hesap: sözleşme bedeli, dönem miktarları, icmal.
+ * Onaylı (kilitli) olup anlık görüntüsü bulunmayan dönemler (eski dosya / elle kilitlenmiş) bu hesapta dondurulur:
+ * p.snap yazılır (durum değişir, proje kaydında saklanır).
+ */
 export function computeAll(st) {
-  const q = computeQuantities(st.contract, st.periods);
-  const ic = computeIcmal(st.template, q);
+  let q = computeQuantities(st.contract, st.periods);
+  let ic = computeIcmal(st.template, q);
+  let froze = false;
+  st.periods.forEach((p, n) => { if (p.locked && !p.snap) { p.snap = snapshotOf(q.periods[n], ic.rows[n]); froze = true; } });
+  if (froze) { q = computeQuantities(st.contract, st.periods); ic = computeIcmal(st.template, q); }
   return { total: contractTotal(st.contract), q: q.periods, icmal: ic.rows, currency: st.contract.currency };
+}
+
+/** Dönemi onaylar (kilitler: o anki değerlerin anlık görüntüsü alınır) ya da onayı kaldırır (anlık görüntü silinir) */
+export function setLocked(st, p, on) {
+  if (!p) return;
+  delete p.snap;
+  p.locked = !!on;
+  if (on) computeAll(st);
 }
 
 /** Seçili dönemin indeksi (yoksa son dönem) */

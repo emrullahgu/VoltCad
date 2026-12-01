@@ -13,9 +13,9 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost,
 } from '../ext-api.js';
-import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, PROGRESS_KEY, PROGRESS_NOTES, ICMAL_ROWS } from '../progress/model.js';
-import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit } from '../progress/contract.js';
-import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure } from '../progress/periods.js';
+import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, ICMAL_ROWS } from '../progress/model.js';
+import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity } from '../progress/contract.js';
+import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
 import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
 import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePrices, diffTableRows, DIFF_STATUS } from '../progress/revdiff.js';
 import { progressXlsx } from '../progress/workbook.js';
@@ -106,7 +106,7 @@ async function freezeFromCost() {
   const r = freezeContract(cost, { name: st.contract.name || baseName(), includeWaste: st.contract.includeWaste });
   if (st.contract.items.length) {
     const ok = H?.confirm ? await H.confirm('Sözleşme keşfi yeniden dondurulsun mu?',
-      `Mevcut sözleşme (${st.contract.items.length} kalem, ${money(contractTotal(st.contract), st.contract.currency)}) güncel keşifle (${r.contract.items.length} kalem, ${money(contractTotal(r.contract), r.contract.currency)}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler varsa tutarları değişebilir.`, 'Yeniden dondur') : true;
+      `Mevcut sözleşme (${st.contract.items.length} kalem, ${money(contractTotal(st.contract), st.contract.currency)}) güncel keşifle (${r.contract.items.length} kalem, ${money(contractTotal(r.contract), r.contract.currency)}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler onay anındaki değerleriyle kalır.`, 'Yeniden dondur') : true;
     if (!ok) return;
     st.contract = mergeContract(st.contract, r.contract, measuredIds(st));
   } else st.contract = r.contract;
@@ -151,7 +151,7 @@ async function measureSelectionDialog(ed) {
     const upd = () => {
       const it = st.contract.items.find((x) => x.id === sel.value);
       const m = measureEntities(ed.doc, ents, mode.value);
-      info.textContent = `${m.n} nesne: ${qf(m.value)} ${mode.value === 'length' ? 'm' : mode.value === 'area' ? 'm²' : 'adet'}${m.skipped ? ` (${m.skipped} nesne ölçülemedi)` : ''} → ${qf(toPozUnit(it, m.value))} ${unitLabel(it?.unit)}`;
+      info.textContent = `${m.n} nesne: ${qf(m.value)} ${mode.value === 'length' ? 'm' : mode.value === 'area' ? 'm²' : 'adet'}${m.skipped ? ` (${m.skipped} nesne ölçülemedi)` : ''} → ${qf(measureToPoz(it, m.value, mode.value))} ${unitLabel(it?.unit)}`;
     };
     sel.onchange = () => { const it = st.contract.items.find((x) => x.id === sel.value); mode.value = defaultMeasure(it); upd(); };
     mode.onchange = upd;
@@ -164,10 +164,10 @@ async function measureSelectionDialog(ed) {
   if (!r) return;
   const it = st.contract.items.find((x) => x.id === r.itemId);
   const m = measureEntities(ed.doc, ents, r.mode);
-  p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || `Seçimden ölçüm (${m.n} nesne)`, expr: '', value: Math.round(toPozUnit(it, m.value) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
+  p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || `Seçimden ölçüm (${m.n} nesne)`, expr: '', value: Math.round(measureToPoz(it, m.value, r.mode) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
   UI.open.add(it.id);
   persist();
-  toast(`${it.poz || it.desc}: +${qf(toPozUnit(it, m.value))} ${unitLabel(it.unit)} eklendi`);
+  toast(`${it.poz || it.desc}: +${qf(measureToPoz(it, m.value, r.mode))} ${unitLabel(it.unit)} eklendi`);
   refresh();
 }
 
@@ -306,7 +306,7 @@ function render(el) {
     h('select', { onchange: (e) => set(() => { st.cur = e.target.value; }), disabled: !st.periods.length },
       ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${x.no} No'lu — ${x.date || 'tarihsiz'}${x.locked ? ' (onaylı)' : ''}`))),
     p ? h('input', { type: 'date', value: p.date, disabled: locked, title: 'Dönem sonu (hak ediş) tarihi', onchange: (e) => set(() => { p.date = e.target.value; }) }) : null,
-    p ? h('label', { class: 'chk', title: 'Onaylı hak ediş: ölçüm ve miktarlar kilitlenir' }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { p.locked = e.target.checked; }) }), 'Onaylı') : null,
+    p ? h('label', { class: 'chk', title: 'Onaylı hak ediş: ölçümler kilitlenir ve miktar / tutar / icmal o anki değerleriyle dondurulur (şablon, fiyat ya da önceki dönem sonradan değişse de değişmez). Onayı kaldırmak dondurulmuş değerleri siler.' }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { setLocked(st, p, e.target.checked); }) }), 'Onaylı') : null,
     p && !locked && idx === st.periods.length - 1 ? btn('Sil', 'Son dönemi siler', async () => {
       if (H.confirm && !(await H.confirm('Hak ediş dönemini sil', `${p.no} No'lu hak ediş ve ölçüm satırları silinsin mi?`, 'Sil'))) return;
       set(() => { st.periods = st.periods.filter((x) => x !== p); st.cur = ''; });
@@ -377,10 +377,11 @@ function render(el) {
         btn('Katmandan', 'Kümülatifi katman(lar)daki nesnelerden ölç (ör. E-YAPILDI-*)', async () => {
           const pat = await askText('Katmandan kümülatif ölçüm', 'Katman adı (joker * ve ?; birden çok: virgülle)', '');
           if (!pat) return;
-          const m = measureLayers(doc, pat.split(','), defaultMeasure(it));
+          const mode = defaultMeasure(it);
+          const m = measureLayers(doc, pat.split(','), mode);
           if (!m.n) { toast('Katmanda ölçülebilir nesne yok', true); return; }
-          set(() => { p.cum[it.id] = Math.round(toPozUnit(it, m.value) * 1000) / 1000; });
-          toast(`${m.n} nesne → ${qf(toPozUnit(it, m.value))} ${unitLabel(it.unit)}`);
+          set(() => { p.cum[it.id] = Math.round(measureToPoz(it, m.value, mode) * 1000) / 1000; });
+          toast(`${m.n} nesne → ${qf(measureToPoz(it, m.value, mode))} ${unitLabel(it.unit)}`);
         }),
         btn('Seçimden', 'Seçili nesnelerden ölçüm satırı — HAKEDISOLC', () => { UI.open.add(it.id); measureSelectionDialog(H.editor).catch((err) => toast(err.message, true)); })),
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, `Ölçüm satırları (ataşman) — ${lines.length}`, hasCum && lines.length ? h('span', { class: 'bad' }, ' (kümülatif girildiği için yok sayılıyor)') : null),
@@ -425,7 +426,7 @@ function render(el) {
   // ---- şablon (kullanıcı)
   function templateView() {
     const T = st.template;
-    const setT = (fn) => set(() => { fn(T); st.template = normalizeTemplate(T); });
+    const setT = (fn) => set(() => { fn(T); st.template = keepIdentity(T, normalizeTemplate(T)); });
     const terms = T.esc.terms.map((t, i) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap' },
       h('input', { value: t.key, style: 'width:50px', title: 'Kod', onchange: (e) => setT(() => { t.key = e.target.value.trim() || t.key; }) }),
       h('input', { value: t.label, style: 'flex:1;min-width:100px', title: 'Tanım', onchange: (e) => setT(() => { t.label = e.target.value; }) }),

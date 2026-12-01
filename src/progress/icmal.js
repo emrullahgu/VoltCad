@@ -18,6 +18,8 @@
 //        taban: 'work' A_n, 'total' T_n, 'vat' V_n, 'gross' G_n
 //   7 Kesintiler toplamı                           ΣD_n
 //   8 Ödenecek tutar                               Ö_n = G_n − ΣD_n
+// Onaylı (kilitli) dönem: onay anında alınan anlık görüntü (p.snap.icmal) kullanılır; şablon / KDV / kesinti oranı / B /
+// endeks değişse de o dönemin satırları değişmez ve sonraki dönemin "Önceki" sütunları onaylı kümülatiften başlar.
 import { round } from '../boqcost.js';
 import { newId } from './contract.js';
 
@@ -109,6 +111,18 @@ export function computeIcmal(tpl, q) {
   const out = [];
   for (const P of q.periods) {
     const p = P.p, warnings = [];
+    const S = p.locked && p.snap?.icmal ? p.snap.icmal : null;
+    if (S) {
+      const n2 = (o, k) => round(num(o?.[k], 0), 2);
+      const pick = (o) => Object.fromEntries(Object.keys(acc).map((k) => [k, n2(o, k)]));
+      const now = pick(S.now), prev = pick(S.prev), cum = pick(S.cum);
+      if (Object.keys(acc).some((k) => Math.abs(acc[k] - prev[k]) > 0.005)) warnings.push(`${p.no} No'lu hak ediş onaylı: önceki icmal onaydan sonra değişti — onaylı değerler kullanıldı`);
+      for (const k of Object.keys(acc)) acc[k] = cum[k];
+      const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum') }));
+      for (const d of ded) dacc.set(d.id, d.cum);
+      out.push({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, warnings: [...P.warnings, ...warnings] });
+      continue;
+    }
     const A = P.work.now;
     const pi = priceIndex(tpl, p);
     warnings.push(...pi.warnings);

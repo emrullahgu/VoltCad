@@ -21,9 +21,36 @@ const str = (v, d = '') => (v == null ? d : String(v));
 /** Poz karşılaştırma anahtarı (büyük/küçük harf, Türkçe karakter ve boşluk duyarsız) */
 export const pozKey = (p) => fold(p).replace(/\s+/g, '');
 
+const plain = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+/**
+ * Düzeltilmiş (yeni) değeri eski nesnenin İÇİNE yazar ve eski nesneyi döndürür: düz nesnelerde fazlalık anahtarlar silinir,
+ * ortak anahtarlar özyinelemeli işlenir; dizilerde öğeler (sayı eşitse sırayla, değilse id ile) eşlenir ve dizi kimliği korunur.
+ * Böylece normalizasyon tekrar tekrar çağrılsa da arayüzün tuttuğu dönem / satır / kalem nesneleri projeden kopmaz.
+ */
+export function keepIdentity(orig, fresh) {
+  if (orig === fresh) return orig;
+  if (Array.isArray(orig) && Array.isArray(fresh)) {
+    const objs = orig.filter(plain);
+    const byId = new Map(objs.filter((x) => x.id != null).map((x) => [String(x.id), x]));
+    const out = fresh.map((f, i) => {
+      const o = objs.length === fresh.length ? objs[i] : plain(f) && f.id != null ? byId.get(String(f.id)) : undefined;
+      return o !== undefined ? keepIdentity(o, f) : f;
+    });
+    orig.length = 0;
+    orig.push(...out);
+    return orig;
+  }
+  if (plain(orig) && plain(fresh)) {
+    for (const k of Object.keys(orig)) if (!Object.prototype.hasOwnProperty.call(fresh, k)) delete orig[k];
+    for (const [k, v] of Object.entries(fresh)) orig[k] = keepIdentity(orig[k], v);
+    return orig;
+  }
+  return fresh;
+}
+
 /** Boş sözleşme */
 export function emptyContract(currency = 'TRY') {
-  return { v: CONTRACT_VERSION, name: '', currency: currencyCode(currency, 'TRY'), frozenAt: null, source: '', includeWaste: true, items: [] };
+  return { v: CONTRACT_VERSION, name: '', currency: currencyCode(currency, 'TRY'), frozenAt: null, source: '', includeWaste: true, items: [], baseline: [] };
 }
 
 /** Sözleşme kalemini düzeltir (eksik alanlar, türler) */
@@ -52,7 +79,13 @@ export function normalizeContract(c) {
   c.currency = currencyCode(c.currency, 'TRY');
   c.name = str(c.name);
   c.includeWaste = c.includeWaste !== false;
-  c.items = (Array.isArray(c.items) ? c.items : []).filter((x) => x && typeof x === 'object').map(normalizeItem);
+  const raw = (Array.isArray(c.items) ? c.items : []).filter((x) => x && typeof x === 'object');
+  const items = raw.map((x, i) => keepIdentity(x, normalizeItem(x, i))); // kalem nesnelerinin kimliği korunur
+  if (Array.isArray(c.items)) { c.items.length = 0; c.items.push(...items); } else c.items = items;
+  // dondurmada fiyatsız / hariç olduğu için sözleşmeye girmeyen metraj satırları (metraj farkında taban): {key, cat, item, unit, qty}
+  c.baseline = (Array.isArray(c.baseline) ? c.baseline : []).filter((x) => x && typeof x === 'object' && x.key).map((x) => ({
+    key: str(x.key), cat: str(x.cat), item: str(x.item), unit: str(x.unit), qty: num(x.qty, 0),
+  }));
   const ids = new Set();
   for (const it of c.items) { while (ids.has(it.id)) it.id = newId('K'); ids.add(it.id); }
   return c;
@@ -81,7 +114,12 @@ export function freezeContract(cost, o = {}) {
   const skipped = [];
   let i = 0;
   for (const L of cost?.lines || []) {
-    if (L.status !== 'ok' && L.status !== 'warn') { if (L.status !== 'skip') skipped.push({ key: L.key, item: L.item, why: L.status }); continue; }
+    if (L.status !== 'ok' && L.status !== 'warn') {
+      if (L.status !== 'skip') skipped.push({ key: L.key, item: L.item, why: L.status });
+      // sözleşmeye girmeyen satırın dondurma anındaki net metrajı: sonraki metraj farkında "eklendi" sayılmasın
+      if (L.key) c.baseline.push({ key: str(L.key), cat: str(L.cat), item: str(L.item), unit: str(L.unit), qty: round(+L.qty || 0, 3) });
+      continue;
+    }
     const factor = L.factor > 0 ? L.factor : 1;
     const q = (c.includeWaste ? L.qtyGross : L.qty) * factor;
     c.items.push(normalizeItem({
@@ -121,9 +159,12 @@ export function mergeContract(oldC, newC, measured = new Set()) {
   return out;
 }
 
-/** Elle sözleşme kalemi (ek kalem / yeni fiyat) */
+/** Elle sözleşme kalemi (ek kalem / yeni fiyat). Uzunluk poz birimlerinde (km, 100 m) metraj birimi m'dir ve çarpan
+ *  unitFactor('m', poz birimi) olur; çizimden ölçülen metre böylece poz birimine çevrilir (1000 m → 1 km). */
 export function manualItem({ poz = '', desc = '', unit = 'adet', qty = 0, price = 0, cat = 'Ek kalemler', note = '' } = {}) {
-  return normalizeItem({ id: newId('K'), key: rowKey(cat, desc || poz), poz, desc, item: desc, cat, unit, qtyUnit: unit, factor: 1, qty, price, src: 'manual', note });
+  const uf = unitFactor('m', unit);
+  const len = uf.ok && unitLabel(unit) !== unitLabel('m') && uf.factor !== 1;
+  return normalizeItem({ id: newId('K'), key: rowKey(cat, desc || poz), poz, desc, item: desc, cat, unit, qtyUnit: len ? 'm' : unit, factor: len ? uf.factor : 1, qty, price, src: 'manual', note });
 }
 
 /** Metraj miktarı (metraj biriminde) → poz birimine */

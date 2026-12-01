@@ -79,12 +79,17 @@ export function quantityDiff(oldRows, newRows, o = {}) {
  * Sözleşme keşfi (dondurulmuş) ↔ güncel metraj. Sözleşme miktarı poz biriminden metraj birimine ve net miktara geri çevrilir:
  *   q_metraj = q_poz / k / (1 + fire/100)   (fire: dondurmada miktara katılan fire %; güncel metraj da net olduğundan)
  * Elle eklenen sözleşme kalemleri çizimde karşılığı olmadığından listeye girmez.
+ * Dondurmada fiyatsız / hariç olduğu için sözleşmeye girmeyen metraj satırları (contract.baseline, net metraj) da tabana
+ * eklenir; aksi hâlde değişmeden duran bu satırlar "Eklendi" görünür ve sonradan fiyatlanırsa keşif artışını şişirirdi.
  */
 export function contractRows(contract) {
-  return (contract?.items || []).filter((it) => it.src !== 'manual' && it.key).map((it) => ({
+  const rows = (contract?.items || []).filter((it) => it.src !== 'manual' && it.key).map((it) => ({
     key: it.key, cat: it.cat, item: it.item || it.desc, unit: it.qtyUnit || it.unit,
     qty: round((+it.qty || 0) / (it.factor > 0 ? it.factor : 1) / (1 + (+it.waste || 0) / 100), 3),
   }));
+  const keys = new Set(rows.map((r) => r.key));
+  for (const b of contract?.baseline || []) if (b?.key && !keys.has(b.key)) { keys.add(b.key); rows.push({ key: b.key, cat: b.cat, item: b.item, unit: b.unit, qty: round(+b.qty || 0, 3) }); }
+  return rows;
 }
 
 /** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır) */

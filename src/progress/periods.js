@@ -17,21 +17,32 @@ import { round } from '../boqcost.js';
 import { entLength, entArea } from '../qprops.js';
 import { unitToMeter } from '../calc.js';
 import { findByUid } from '../uid.js';
-import { newId, itemAmount } from './contract.js';
+import { newId, itemAmount, keepIdentity } from './contract.js';
+import { unitFactor, unitLabel } from '../prices.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 
 /**
- * Miktar ifadesi (ataşman): "12,5*3", "2 x 4,20 x 3", "(10+2,5)*2". Türkçe ondalık virgül kabul edilir: rakamlar arasındaki
- * virgül ondalık sayılır; işlev bağımsız değişkenleri ';' ile ayrılmalıdır (max(1;2)). 'x' / '×' çarpmadır.
+ * Miktar ifadesi (ataşman): "12,5*3", "2 x 4,20 x 3", "(10+2,5)*2", "1.250,50", "3 x -2". Türkçe ondalık virgül kabul edilir:
+ * rakamlar arasındaki virgül ondalık sayılır; binlik ayracı nokta, ardından ondalık virgül geldiğinde ("1.250,50") ya da iki ve
+ * daha çok üçlü grupta ("1.250.000") atılır (tek grup "1.250" belirsizdir, ondalık nokta sayılır); işlev bağımsız
+ * değişkenleri ';' ile ayrılmalıdır (max(1;2)). 'x' / '×' çarpmadır; ardından işaretli sayı gelebilir ("3 x -2").
  * Değerlendirme params.js güvenli ayrıştırıcısıyla yapılır (eval yok).
  * @returns {{value: number|null, error: string|null}}
  */
 export function evalQtyExpr(expr) {
   const s0 = String(expr ?? '').trim();
   if (!s0) return { value: null, error: null };
-  const s = s0.replace(/(\d),(\d)/g, '$1.$2').replace(/(\d|\))\s*[x×X]\s*(?=[\d(.])/g, '$1*').replace(/;/g, ',');
+  const s = qtyExprSyntax(s0).replace(/;/g, ',');
   try { return { value: evaluate(s, {}), error: null }; } catch (err) { return { value: null, error: err.message || String(err) }; }
+}
+
+/** Türkçe yazımı ayrıştırıcı sözdizimine çevirir (binlik nokta, ondalık virgül, x / × çarpımı); ';' dokunulmaz */
+export function qtyExprSyntax(expr) {
+  return String(expr ?? '').trim()
+    .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?=,\d)/g, (m) => m.replace(/\./g, '')) // 1.250,50 → 1250,50
+    .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3}){2,}(?![\d.,])/g, (m) => m.replace(/\./g, '')) // 1.250.000 → 1250000
+    .replace(/(\d),(\d)/g, '$1.$2').replace(/(\d|\))\s*[x×X]\s*(?=-?\s*[\d(.])/g, '$1*');
 }
 
 /** Satır değeri: ifade varsa ifadeden, yoksa value alanından */
@@ -61,13 +72,41 @@ export function normalizePeriod(p, i = 0) {
     title: String(o.title || ''), locked: !!o.locked, cum, lines, ded,
     esc: { pn: num(esc.pn), idx, ...(num(esc.amount) != null ? { amount: num(esc.amount) } : {}) },
     vatPct: num(o.vatPct), note: String(o.note || ''),
+    ...(o.locked && validSnap(o.snap) ? { snap: o.snap } : {}),
   };
 }
 
-/** Dönemleri numaraya göre sıralı düzeltir */
+/** Onay anlık görüntüsü geçerli mi: {t, items: {kalemId: {cum, prev, amtCum, amtPrev}}, icmal: {now, prev, cum, ded, ...}} */
+function validSnap(s) {
+  return !!(s && typeof s === 'object' && s.items && typeof s.items === 'object' && s.icmal && typeof s.icmal === 'object'
+    && ['now', 'prev', 'cum'].every((k) => s.icmal[k] && typeof s.icmal[k] === 'object') && Array.isArray(s.icmal.ded));
+}
+
+/**
+ * Onaylı (kilitli) dönemin anlık görüntüsü: o andaki miktar/tutar satırları ve icmal. Kilitli dönem bundan sonra şablon,
+ * sözleşme fiyatı ya da önceki dönem değişse de bu değerlerle raporlanır ve sonraki dönemin "önceki" sütunlarına girer.
+ * @param {object} P computeQuantities().periods[n]
+ * @param {object} I computeIcmal().rows[n]
+ */
+export function snapshotOf(P, I) {
+  const items = {};
+  for (const [id, x] of P.items) items[id] = { cum: x.cum, prev: x.prev, amtCum: x.amtCum, amtPrev: x.amtPrev };
+  const cp = (o) => JSON.parse(JSON.stringify(o ?? null));
+  return {
+    t: new Date().toISOString(), items,
+    icmal: { now: cp(I.now), prev: cp(I.prev), cum: cp(I.cum), ded: cp(I.ded), pn: I.pn ?? null, escHow: I.escHow || 'none', escTerms: cp(I.escTerms || []), vatPct: I.vatPct ?? null },
+  };
+}
+
+/** Dönemleri numaraya göre sıralı düzeltir. Dizi ve dönem / satır nesneleri yerinde düzeltilir (kimlik korunur; arayüzün
+ *  tuttuğu başvurular geçerli kalır); dizi değilse yeni dizi döner. */
 export function normalizePeriods(list) {
-  const out = (Array.isArray(list) ? list : []).map(normalizePeriod).sort((a, b) => a.no - b.no || String(a.date).localeCompare(String(b.date)));
-  return out;
+  const out = (Array.isArray(list) ? list : []).map((o, i) => (o && typeof o === 'object' && !Array.isArray(o) ? keepIdentity(o, normalizePeriod(o, i)) : normalizePeriod(o, i)))
+    .sort((a, b) => a.no - b.no || String(a.date).localeCompare(String(b.date)));
+  if (!Array.isArray(list)) return out;
+  list.length = 0;
+  list.push(...out);
+  return list;
 }
 
 /** Yeni dönem (bir sonraki numara) */
@@ -86,6 +125,7 @@ export function newPeriod(periods = [], date = new Date().toISOString().slice(0,
 export function computeQuantities(contract, periods) {
   const items = contract?.items || [];
   const last = new Map(items.map((it) => [it.id, 0]));
+  const lastAmt = new Map(); // önceki dönemin kümülatif tutarı (onaylı dönemde anlık görüntüden)
   const known = new Set(items.map((it) => it.id));
   const out = [];
   let prevDate = '';
@@ -93,8 +133,9 @@ export function computeQuantities(contract, periods) {
     const warnings = [];
     if (p.date && prevDate && p.date < prevDate) warnings.push(`Dönem tarihi (${p.date}) önceki dönemden (${prevDate}) önce`);
     if (p.date) prevDate = p.date;
+    const S = p.locked && p.snap ? p.snap : null; // onaylı dönem: anlık görüntü
     const inc = new Map();
-    for (const L of p.lines) {
+    if (!S) for (const L of p.lines) {
       if (!known.has(L.itemId)) { warnings.push(`Ölçüm satırı sözleşmede olmayan kaleme bağlı${L.desc ? `: "${L.desc}"` : ''}`); continue; }
       let v = num(L.value, 0);
       if (L.expr) { const r = evalQtyExpr(L.expr); if (r.error) { warnings.push(`İfade hatası (${L.expr}): ${r.error}`); continue; } v = r.value; }
@@ -102,14 +143,28 @@ export function computeQuantities(contract, periods) {
     }
     const rows = new Map();
     let wc = 0, wp = 0;
+    let drift = false;
     for (const it of items) {
-      const prev = last.get(it.id) || 0;
-      const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);
-      if (hasCum && inc.has(it.id)) warnings.push(`${it.poz || it.desc}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı`);
-      const cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), 3);
+      const livePrev = last.get(it.id) || 0;
+      const liveAmtPrev = lastAmt.has(it.id) ? lastAmt.get(it.id) : itemAmount(it, livePrev);
+      let prev = livePrev, amtPrev = liveAmtPrev, cum, amtCum, src;
+      const s = S?.items?.[it.id];
+      if (S) {
+        // onaylı dönem: miktar ve tutarlar onay anındaki değerler (sonradan eklenen kalem: önceki değer taşınır)
+        if (s) {
+          prev = num(s.prev, livePrev); amtPrev = num(s.amtPrev, liveAmtPrev); cum = num(s.cum, prev); amtCum = num(s.amtCum, itemAmount(it, cum));
+          if (Math.abs(prev - livePrev) > 1e-6 || Math.abs(amtPrev - liveAmtPrev) > 0.005) drift = true;
+        } else { cum = prev; amtCum = amtPrev; }
+        src = 'snap';
+      } else {
+        const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);
+        if (hasCum && inc.has(it.id)) warnings.push(`${it.poz || it.desc}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı`);
+        cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), 3);
+        amtCum = itemAmount(it, cum);
+        src = hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry';
+      }
       const now = round(cum - prev, 3);
-      const amtCum = itemAmount(it, cum), amtPrev = itemAmount(it, prev);
-      const r = { cum, prev, now, amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: it.qty > 0 ? cum / it.qty * 100 : null, src: hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry' };
+      const r = { cum, prev, now, amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: it.qty > 0 ? cum / it.qty * 100 : null, src };
       rows.set(it.id, r);
       const tag = it.poz || it.desc || it.id;
       if (now < -1e-9) warnings.push(`${tag}: bu dönem miktarı negatif (${now}) — önceki kümülatiften az ölçüldü`);
@@ -118,9 +173,11 @@ export function computeQuantities(contract, periods) {
       else if (!(it.qty > 0) && cum > 1e-9) warnings.push(`${tag}: sözleşme miktarı 0 iken ölçüm var`);
       wc += amtCum; wp += amtPrev;
       last.set(it.id, cum);
+      lastAmt.set(it.id, amtCum);
     }
+    if (drift) warnings.push(`${p.no} No'lu hak ediş onaylı: önceki dönem(ler) onaydan sonra değişti — onaylı değerler kullanıldı`);
     wc = round(wc, 2); wp = round(wp, 2);
-    out.push({ p, items: rows, work: { cum: wc, prev: wp, now: round(wc - wp, 2) }, warnings });
+    out.push({ p, items: rows, work: { cum: wc, prev: wp, now: round(wc - wp, 2) }, warnings, frozen: !!S });
   }
   return { periods: out };
 }
@@ -171,6 +228,22 @@ export function defaultMeasure(it) {
   return 'count';
 }
 
+const MODE_UNIT = { length: 'm', area: 'm²', count: 'adet' };
+/**
+ * Çizimden ölçülen değeri (uzunluk m, alan m², adet) kalemin poz birimine çevirir:
+ *   ölçüm birimi kalemin metraj birimiyse  q_poz = q × k (kalem çarpanı)
+ *   değilse ve birimler dönüşebiliyorsa      q_poz = q × unitFactor(ölçüm birimi, poz birimi)   (ör. m → km: 0,001)
+ *   aksi hâlde                               q_poz = q × k
+ */
+export function measureToPoz(it, value, mode = 'length') {
+  const v = +value || 0;
+  const k = it?.factor > 0 ? it.factor : 1;
+  const mu = MODE_UNIT[mode] || 'adet';
+  if (unitLabel(it?.qtyUnit || it?.unit) === unitLabel(mu)) return v * k;
+  const uf = unitFactor(mu, it?.unit);
+  return uf.ok ? v * uf.factor : v * k;
+}
+
 /** Ölçüm satırını çizimden yeniden ölçer (sel / layer); değer poz birimine çevrilir. Değişmezse null. */
 export function remeasureLine(doc, L, item) {
   const mode = L.measure || defaultMeasure(item);
@@ -178,6 +251,5 @@ export function remeasureLine(doc, L, item) {
   if (L.src === 'sel' && L.uids?.length) r = measureUids(doc, L.uids, mode);
   else if (L.src === 'layer' && L.layers?.length) r = measureLayers(doc, L.layers, mode);
   if (!r) return null;
-  const k = item?.factor > 0 ? item.factor : 1;
-  return { value: round(r.value * k, 3), raw: r };
+  return { value: round(measureToPoz(item, r.value, mode), 3), raw: r };
 }
