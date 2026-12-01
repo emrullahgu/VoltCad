@@ -44,14 +44,28 @@ Room { id, name, ring (CCW, m), zF, H, wp, susp, MF, rho {ceil, wall, floor}, wa
        openings [{wall, offset, w, sill, head, kind, tau, rho, name}], obstacles [{ring, z0, h, rho, name}], profile }
 ```
 
-- Duvar i = sınırın i. kenarı (saat yönünün tersine; saat yönünde çizilen sınır ilk köşe yerinde kalacak şekilde çevrilir).
+- İç halka CCW'dir (saat yönünde çizilen sınır ilk köşe yerinde kalacak şekilde çevrilir). Kullanıcı duvar numarası
+  (`wr` anahtarı, uyarılar, yüzey adları) ise **çizim sırasını** izler: 1. köşe → 2. köşe = 1. duvar. Çevrilmiş sınırda
+  çizimdeki j. kenar iç halkanın n−1−j. kenarıdır; eşleme `room.wallNo[i]` / `walls(room)[i].no` ile verilir ve Oda
+  paletinde duvar numarası, uzunluk ve ρ listelenir. Saf API'deki `{wall, offset, w}` biçiminde `wall` iç halka kenarıdır.
 - Açıklık; ağırlık merkezinin duvara uzaklığı tolerans içinde olan en yakın duvara bağlanır, noktaların duvar
   doğrultusundaki izdüşümü duvar boyuyla kırpılır (blok eklemesinde blok ilkellerinin izdüşümü → kapı / pencere genişliği).
+  Blok eklemesinde ağırlık merkezi duvardan uzaksa (kapı kanadı ve açılma yayı odanın içine taşar) yedek bağlama
+  kullanılır: her duvar için yalnız duvara dik uzaklığı ≤ tolerans ve izdüşümü duvar boyunca [−tol, L + tol] içinde kalan
+  noktalar alınır (en az iki nokta); en çok yakın noktası olan duvar seçilir, genişlik bu noktaların izdüşümüdür (standart
+  kapı sembolünde menteşe ile açılma yayının duvardaki ucu arası → kanat genişliği). ODAACIKLIK seçim yolu hiçbir duvara
+  bağlanamayan açıklıkları sayarak uyarır.
+- Saf API açıklık biçimi `{wall, offset, w, kind}`: `def.k` yoksa `kind` (`window` / `door` / `opening` ya da `w` / `d` /
+  `o`) okunur; tanınmayan tür uyarıyla pencere alınır.
 - Blok adı desenleri (büyük/küçük harf duyarsız): pencere `PENCERE|WINDOW|FENSTER|PNC|WIN|VİTRİN`, kapı
-  `KAPI|DOOR|TUR|DRn|KPn`. Projeye özgü adlar `winPat` / `doorPat` ile eklenir.
+  `KAPI|DOOR|TUR|DRn|KPn`. Projeye özgü adlar `winPat` / `doorPat` ile eklenir. Kapı / pencereyle ilgili elektrik
+  sembolleri yerleşik desenlerden dışlanır (ZİL, BELL, DİYAFON, INTERCOM, CONTACT, KONTAK, SENS…, ALARM, KİLİT / KİLİD,
+  LOCK, BUTON, SWITCH, ANAHTAR, OPENER, AÇMA, OKUYUCU, READER, ACCESS, GEÇİŞ, MAGNET, MOTOR, DETECT, KAMERA, PRİZ,
+  SOCKET): ör. `KAPI_ZILI`, `DOOR_CONTACT` açıklık sayılmaz. Özel desenler dışlamadan önce denenir.
 - Engel bir oda içinde (ağırlık merkezini içeren en küçük oda) yükseltilmiş prizmadır; blok eklemesinin izi dönüşe hizalı
   sınır dikdörtgenidir. Tavanı aşan engel kırpılır, oda dışındaki engel atlanır (uyarı).
-- Aynı duvarda çakışan açıklıklardan sonraki atlanır (uyarı); lento H'ye kırpılır.
+- Aynı duvarda çakışan açıklıklardan sonraki atlanır (uyarı). Lento H'ye kırpılır (uyarı); denizliği H'de ya da üstünde
+  olan açıklık atlanır (uyarı); denizlik lentodan yüksekse lento H alınır (uyarı).
 
 ### Varsayılanlar (PROJE KABULÜDÜR, standart değeri değildir)
 

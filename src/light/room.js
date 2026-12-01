@@ -6,6 +6,7 @@
 // Model (birim: metre, dünya koordinatı; plan halkaları düz dizi [x0, y0, x1, y1, …], saat yönünün tersine — CCW):
 //   Room { id, name, ring, zF (döşeme kotu), H (döşemeden tavana net yükseklik), wp (çalışma düzlemi, döşemeden),
 //          susp (armatür sarkması, tavandan), MF, rho {ceil, wall, floor}, wallRho[i] (i. duvar = ring'in i. kenarı),
+//          wallNo[i] (i. iç duvarın kullanıcı numarası − 1 = çizim sırası; def.wr anahtarları bu numaradır),
 //          openings [{wall, offset, w, sill, head, kind:'window'|'door'|'opening', tau, rho, name}],
 //          obstacles [{ring, z0, h, rho, name}], profile }
 //   Açıklık konumu: i. duvarın başlangıç köşesinden duvar boyunca offset [m], genişlik w, döşemeden denizlik (sill) ve
@@ -88,7 +89,9 @@ export function ringCentroid(r) {
  * Halkayı temizler: sayı dışı değerleri reddeder, ardışık çakışık köşeleri ve kapanış tekrarını atar, CCW yapar.
  * @param {number[]|{x,y}[]|number[][]} ring  @returns {number[]} düz CCW halka
  */
-export function cleanRing(ring, tol = 1e-7) {
+export function cleanRing(ring, tol = 1e-7) { return cleanRingInfo(ring, tol).ring; }
+/** cleanRing + yön bilgisi: reversed = girdi saat yönündeydi (CW) ve çevrildi */
+export function cleanRingInfo(ring, tol = 1e-7) {
   let f = [];
   if (!Array.isArray(ring)) throw new Error('Halka bir dizi olmalı');
   if (ring.length && typeof ring[0] === 'number') f = ring.slice();
@@ -104,7 +107,7 @@ export function cleanRing(ring, tol = 1e-7) {
   if (out.length < 6) throw new Error('Halka en az 3 farklı köşe içermeli');
   const a = signedArea(out);
   if (!(Math.abs(a) > 1e-12)) throw new Error('Halka alanı sıfır');
-  return a < 0 ? reverseRing(out) : out;
+  return a < 0 ? { ring: reverseRing(out), reversed: true } : { ring: out, reversed: false };
 }
 /** Yön çevirme (ilk köşe yerinde kalır: p0, pn−1, …, p1) */
 export function reverseRing(r) {
@@ -200,7 +203,7 @@ export function edgeOf(ring, i) {
  * duvar doğrultusundaki izdüşümü [tmin, tmax] duvar boyuyla kırpılır.
  * @param {number[]} ring CCW halka [m] @param {number[][]} pts [[x, y], …] @returns {{wall, offset, w, dist}|null}
  */
-export function attachToWall(ring, pts, { tol = 0.3 } = {}) {
+export function attachToWall(ring, pts, { tol = 0.3, near = false } = {}) {
   if (!pts?.length) return null;
   let cx = 0, cy = 0;
   for (const p of pts) { cx += p[0]; cy += p[1]; }
@@ -220,7 +223,36 @@ export function attachToWall(ring, pts, { tol = 0.3 } = {}) {
     if (!(t1 - t0 > 1e-6)) continue;
     if (!best || d < best.dist - 1e-12) best = { wall: i, offset: t0, w: t1 - t0, dist: d };
   }
-  return best;
+  return best || !near ? best : attachNear(ring, pts, tol);
+}
+
+/**
+ * Blok eklemesi için yedek bağlama (near): ağırlık merkezi duvardan uzak olabilir (kapı kanadı + açılma yayı odanın içine
+ * taşar). Her duvar için yalnızca duvara dik uzaklığı ≤ tol ve izdüşümü duvar boyunca [−tol, L + tol] içinde kalan noktalar
+ * alınır; en az iki nokta ve sıfırdan büyük izdüşüm genişliği gerekir. En çok yakın noktası olan duvar, eşitlikte ortalama
+ * uzaklığı en küçük olan seçilir.
+ */
+function attachNear(ring, pts, tol) {
+  const n = ring.length / 2;
+  let best = null;
+  for (let i = 0; i < n; i++) {
+    const E = edgeOf(ring, i);
+    if (!(E.L > EPS)) continue;
+    let t0 = Infinity, t1 = -Infinity, m = 0, ds = 0;
+    for (const p of pts) {
+      const dx = p[0] - E.x0, dy = p[1] - E.y0;
+      const s = dx * E.ux + dy * E.uy;
+      if (s < -tol - EPS || s > E.L + tol + EPS) continue;
+      const d = Math.abs(dx * E.uy - dy * E.ux);
+      if (d > tol + EPS) continue;
+      t0 = Math.min(t0, s); t1 = Math.max(t1, s); m++; ds += d;
+    }
+    t0 = Math.max(0, t0); t1 = Math.min(E.L, t1);
+    if (m < 2 || !(t1 - t0 > 1e-6)) continue;
+    const dist = ds / m;
+    if (!best || m > best.m || (m === best.m && dist < best.dist - 1e-12)) best = { wall: i, offset: t0, w: t1 - t0, dist, m };
+  }
+  return best && { wall: best.wall, offset: best.offset, w: best.w, dist: best.dist };
 }
 
 // ------------------------------------------------------------------ oda kurulumu
@@ -235,23 +267,29 @@ const clamp01 = (v, d) => (Number.isFinite(+v) && v !== '' && v != null && +v >=
 export function buildRoom(input = {}) {
   const def = sanitizeRoomDef(input.def || {}) || {};
   const warnings = [];
-  const ring = cleanRing(input.ring);
+  const RI = cleanRingInfo(input.ring);
+  const ring = RI.ring;
   const H = def.H ?? ROOM_DEFAULTS.H;
   let wp = def.wp ?? ROOM_DEFAULTS.wp;
   if (!(wp < H)) { warnings.push(`Çalışma düzlemi (${wp} m) oda yüksekliğinden (${H} m) küçük olmalı — 0 alındı`); wp = 0; }
   const susp = def.su ?? ROOM_DEFAULTS.susp;
   const rho = { ceil: def.rc ?? DEFAULT_RHO.ceil, wall: def.rw ?? DEFAULT_RHO.wall, floor: def.rf ?? DEFAULT_RHO.floor };
   const nW = ring.length / 2;
-  const wallRho = Array.from({ length: nW }, (_, i) => clamp01(def.wr?.[i], rho.wall));
+  // Kullanıcı duvar numarası çizim sırasını izler (1. köşe → 2. köşe = 1. duvar). Saat yönünde çizilmiş sınır iç halkada
+  // çevrildiğinden (p0, pn−1, …, p1) çizimdeki j. kenar iç halkanın n−1−j. kenarıdır. input.cw: halka çağıran tarafından
+  // önceden çevrildi (çizim saat yönündeydi).
+  const reversed = RI.reversed !== !!input.cw;
+  const wallNo = Array.from({ length: nW }, (_, i) => (reversed ? nW - 1 - i : i));
+  const wallRho = Array.from({ length: nW }, (_, i) => clamp01(def.wr?.[wallNo[i]], rho.wall));
   if (def.wr) for (const k of Object.keys(def.wr)) if (+k >= nW) warnings.push(`Duvar ${+k + 1} yok (oda ${nW} duvarlı) — özel ρ yok sayıldı`);
   const room = {
     id: input.id != null ? String(input.id) : '', name: def.n || input.name || 'Oda', ring, zF: def.zf ?? ROOM_DEFAULTS.zF, H, wp, susp,
-    MF: def.mf ?? ROOM_DEFAULTS.MF, rho, wallRho, openings: [], obstacles: [], profile: def.p || null, autoOpenings: def.ao !== 0,
+    MF: def.mf ?? ROOM_DEFAULTS.MF, rho, wallRho, wallNo, openings: [], obstacles: [], profile: def.p || null, autoOpenings: def.ao !== 0,
   };
   // açıklıklar
   const tol = input.tol ?? 0.3;
   for (const op of input.openings || []) {
-    try { const o = normalizeOpening(room, op, { tol }); if (o) addOpening(room, o, warnings); else warnings.push(`Açıklık${op?.def?.n ? ` "${op.def.n}"` : ''} hiçbir duvara bağlanamadı (duvara uzaklık > ${tol} m)`); } catch (err) { warnings.push(`Açıklık: ${err.message}`); }
+    try { const o = normalizeOpening(room, op, { tol, warnings }); if (o) addOpening(room, o, warnings); else warnings.push(`Açıklık${op?.def?.n ? ` "${op.def.n}"` : ''} hiçbir duvara bağlanamadı (duvara uzaklık > ${tol} m)`); } catch (err) { warnings.push(`Açıklık: ${err.message}`); }
   }
   // engeller
   for (const ob of input.obstacles || []) {
@@ -269,8 +307,15 @@ export function buildRoom(input = {}) {
   return { room, warnings };
 }
 
-function normalizeOpening(room, op, { tol }) {
-  const d = sanitizeOpeningDef(op.def || op) || { k: 'w' };
+/** Kullanıcıya gösterilen 1'den başlayan duvar numarası (çizim sırası) */
+export const wallLabel = (room, i) => (room.wallNo?.[i] ?? i) + 1;
+
+function normalizeOpening(room, op, { tol, warnings = [] }) {
+  const src = op.def || op;
+  // saf API biçimi {wall, offset, w, kind: 'door'}: k yoksa kind tür olarak okunur
+  const kRaw = src.k ?? src.kind ?? op.kind;
+  if (kRaw != null && !KIND_SHORT[kRaw] && !KIND_CODE[kRaw]) warnings.push(`Açıklık türü "${kRaw}" tanınmadı — pencere alındı`);
+  const d = sanitizeOpeningDef(src.k == null && kRaw != null ? { ...src, k: kRaw } : src) || { k: 'w' };
   const kind = KIND_SHORT[d.k];
   const D = OPENING_DEFAULTS[kind];
   let at;
@@ -287,8 +332,10 @@ function normalizeOpening(room, op, { tol }) {
     if (!at) return null;
   }
   let sill = d.s ?? op.sill ?? D.sill, head = d.t ?? op.head ?? D.head;
-  if (head > room.H) head = room.H;
-  if (sill >= head) sill = Math.max(0, head - 0.1);
+  const nm = d.n || op.name || OPENING_KINDS[kind];
+  if (sill >= room.H) throw new Error(`"${nm}" denizliği (${sill} m) oda yüksekliğinde ya da üstünde (H ${room.H} m) — atlandı`);
+  if (head > room.H) { warnings.push(`"${nm}" lentosu (${head} m) tavana (${room.H} m) kırpıldı`); head = room.H; }
+  if (sill >= head) { warnings.push(`"${nm}" denizliği (${sill} m) lentodan (${head} m) yüksek — lento tavana (${room.H} m) alındı`); head = room.H; }
   const tv = d.tau ?? op.tau;
   const tau = Number.isFinite(+tv) && tv !== '' && tv != null && +tv >= 0 && +tv <= 1 ? +tv : D.tau;
   return { ...at, sill, head, kind, tau, rho: clamp01(d.rho ?? op.rho, D.rho), name: d.n || op.name || OPENING_KINDS[kind], src: op.src ?? null };
@@ -298,7 +345,7 @@ function addOpening(room, o, warnings) {
     if (q.wall !== o.wall) continue;
     const ou = Math.min(q.offset + q.w, o.offset + o.w) - Math.max(q.offset, o.offset);
     const ov = Math.min(q.head, o.head) - Math.max(q.sill, o.sill);
-    if (ou > 1e-6 && ov > 1e-6) { warnings.push(`"${o.name}" duvar ${o.wall + 1}'de "${q.name}" ile çakışıyor — atlandı`); return; }
+    if (ou > 1e-6 && ov > 1e-6) { warnings.push(`"${o.name}" duvar ${wallLabel(room, o.wall)}'de "${q.name}" ile çakışıyor — atlandı`); return; }
   }
   room.openings.push(o);
 }
@@ -311,7 +358,7 @@ export function walls(room) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const E = edgeOf(room.ring, i);
-    out.push({ i, p0: [E.x0, E.y0], p1: [E.x1, E.y1], L: E.L, dir: [E.ux, E.uy], nIn: [-E.uy, E.ux, 0], rho: room.wallRho[i], openings: room.openings.filter((o) => o.wall === i) });
+    out.push({ i, no: wallLabel(room, i), p0: [E.x0, E.y0], p1: [E.x1, E.y1], L: E.L, dir: [E.ux, E.uy], nIn: [-E.uy, E.ux, 0], rho: room.wallRho[i], openings: room.openings.filter((o) => o.wall === i) });
   }
   return out;
 }
@@ -624,7 +671,7 @@ export function calcSurfaces(room, { rules = DEFAULT_RULES, workplane = true, ce
     const P = (u, v) => [w.p0[0] + w.dir[0] * u, w.p0[1] + w.dir[1] * u, zF + v];
     const loops = [[P(0, 0), P(w.L, 0), P(w.L, room.H), P(0, room.H)]];
     if (holes) for (const o of w.openings) loops.push([P(o.offset, o.sill), P(o.offset + o.w, o.sill), P(o.offset + o.w, o.head), P(o.offset, o.head)]);
-    out.push(surfaceFromLoops3D(loops, { normal: w.nIn, uHint: [w.dir[0], w.dir[1], 0], id: `${id}:duvar${w.i + 1}`, name: `${nm} — duvar ${w.i + 1}`, role: 'free', orient: 'v', rho: w.rho }));
+    out.push(surfaceFromLoops3D(loops, { normal: w.nIn, uHint: [w.dir[0], w.dir[1], 0], id: `${id}:duvar${w.no}`, name: `${nm} — duvar ${w.no}`, role: 'free', orient: 'v', rho: w.rho }));
   }
   return out;
 }
@@ -776,14 +823,18 @@ export function isConvex(r) {
 export const OPENING_BLOCK_PATTERNS = Object.freeze({
   window: /(PENCERE|WINDOW|FENSTER|\bPNC|\bWIN(?![A-Z])|VITRIN|VİTRİN)/i,
   door: /(KAPI|KAPİ|DOOR|\bTUR(?![A-Z])|\bDR\d|\bKP\d)/i,
+  // kapı / pencereyle ilgili ELEKTRİK sembolleri (zil, diyafon, kontak, kilit, buton, sensör …) açıklık değildir
+  exclude: /(ZIL|ZİL|BELL|D[IİY]{1,2}AFON|INTERCOM|INTERKOM|CONTACT|KONTAK|SENS|ALARM|K[Iİ]L[Iİ][TD]|(?<!B)LOCK|BUTON|BUTTON|SWITCH|ANAHTAR|OPENER|ACMA|AÇMA|OKUYUCU|READER|ACCESS|GECIS|GEÇİŞ|MAGNET|MANYET|MOTOR|DETECT|DEDEKT|KAMERA|CAMERA|PRIZ|PRİZ|SOCKET)/i,
 });
-/** Blok adı → 'window' | 'door' | null (özel desenler önce denenir: {window: RegExp|string, door: …}) */
+/** Blok adı → 'window' | 'door' | null (özel desenler önce denenir: {window: RegExp|string, door: …}; yerleşik desenlerde
+ *  elektrik sembolü dışlaması — KAPI_ZILI, DOOR_CONTACT … — uygulanır, özel desen dışlamayı aşar) */
 export function classifyOpeningBlock(name, custom = null) {
   if (!name || typeof name !== 'string' || name.startsWith('*')) return null;
   for (const kind of ['window', 'door']) {
     const c = custom?.[kind];
     if (c) { try { if ((c instanceof RegExp ? c : new RegExp(c, 'i')).test(name)) return kind; } catch { /* geçersiz desen */ } }
   }
+  if (OPENING_BLOCK_PATTERNS.exclude.test(name)) return null;
   if (OPENING_BLOCK_PATTERNS.window.test(name)) return 'window';
   if (OPENING_BLOCK_PATTERNS.door.test(name)) return 'door';
   return null;
