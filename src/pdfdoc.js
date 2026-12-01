@@ -59,7 +59,7 @@ export class PdfDoc {
     const w = textW(s, pt, bold);
     const xx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
     const ding = /[✓✔✗✘]/.test(String(s));
-    if (ding) (this.ding ||= new Set()).add(this.pageIndex);
+    if (ding) (this.ding ||= new Set()).add(this._chromePage ?? this.pageIndex); // render(): üst/alt bilgi i. sayfaya çizilir
     this.ops.push(`BT ${color ? color + ' rg ' : ''}1 0 0 1 ${n(xx * PT)} ${n(y * PT)} Tm ${textOps(String(s), pt, bold, { ding })} ET${color ? ' 0 0 0 rg' : ''}`);
   }
   line(x1, y1, x2, y2, w = 0.2) { this.ops.push(`${n(w * PT)} w ${n(x1 * PT)} ${n(y1 * PT)} m ${n(x2 * PT)} ${n(y2 * PT)} l S`); }
@@ -177,14 +177,14 @@ export class PdfDoc {
     for (let i = 0; i < N; i++) {
       const ops = this.pages[i];
       const extra = [];
-      const save = this.ops; this.ops = extra;
+      const save = this.ops; this.ops = extra; this._chromePage = i;
       if (this.chrome) {
         if (this.header) { this.text(this.ml, this.H - this.mt + 1, this.header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
         this.line(this.ml, this.mb - 2, this.W - this.mr, this.mb - 2, 0.2);
         if (this.footer) this.text(this.ml, this.mb - 6, this.footer, 7.5, { color: '0.35 0.35 0.4' });
         this.text(this.W - this.mr, this.mb - 6, `Sayfa ${i + 1} / ${N}`, 7.5, { align: 'right', color: '0.35 0.35 0.4' });
       }
-      this.ops = save;
+      this.ops = save; this._chromePage = undefined;
       const content = [...ops, ...extra].join('\n');
       const stream = await deflate(new TextEncoder().encode(content.replace(/[^\x00-\x7f]/g, '?')));
       const links = (this.links[i] || []).map((l) => ({

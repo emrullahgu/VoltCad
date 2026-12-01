@@ -22,10 +22,19 @@ const OPT_DEFAULTS = { typePages: true, roomPages: true, images: true, emergency
 function store() {
   const s = extData(KEY, { meta: {}, rooms: {}, options: {} });
   if (!s.meta || typeof s.meta !== 'object') s.meta = {};
-  if (!s.rooms || typeof s.rooms !== 'object') s.rooms = {};
+  if (!s.rooms || typeof s.rooms !== 'object' || Array.isArray(s.rooms)) s.rooms = {};
+  // mahal adları serbest metindir: '__proto__' / 'constructor' adlı mahal Object.prototype'a yazmasın diye prototipsiz nesne
+  if (Object.getPrototypeOf(s.rooms) !== null) s.rooms = roomsMap(s.rooms);
   s.options = { ...OPT_DEFAULTS, ...(s.options && typeof s.options === 'object' ? s.options : {}) };
   return s;
 }
+/** Kendi anahtarlarını prototipsiz nesneye kopyalar (JSON.parse '__proto__' anahtarını kendi özelliği olarak verir) */
+function roomsMap(src) {
+  const out = Object.create(null);
+  for (const k of Object.keys(src)) { const v = src[k]; if (v && typeof v === 'object' && !Array.isArray(v)) { const c = Object.create(null); for (const kk of Object.keys(v)) c[kk] = v[kk]; out[k] = c; } }
+  return out;
+}
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const projExt = (H = getHost()) => H?.project?.()?.ext || {};
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
@@ -137,13 +146,13 @@ registerAction('lightreport', (ed, app) => {
     let M = null;
     function refresh() {
       try { M = currentModel(H); } catch (err) { M = null; msg.replaceChildren(h('div', { class: 'bad' }, err.message)); return; }
-      const cfgOf = (name) => (S.rooms[name] ||= {});
-      const prune = (name) => { const c = S.rooms[name]; if (c && !Object.keys(c).some((k) => c[k] !== '' && c[k] != null && c[k] !== false)) delete S.rooms[name]; };
-      const num = (name, k, w = 52) => h('input', { type: 'number', step: 'any', style: `width:${w}px`, value: S.rooms[name]?.[k] ?? '', onchange: (e) => { const c = cfgOf(name); if (e.target.value === '') delete c[k]; else c[k] = +e.target.value; prune(name); refresh(); } });
-      const names = [...new Set([...M.rooms.map((R) => R.name), ...Object.keys(S.rooms).filter((n) => S.rooms[n]?.skip)])];
+      const cfgOf = (name) => (own(S.rooms, name) ? S.rooms[name] : (S.rooms[name] = Object.create(null)));
+      const prune = (name) => { const c = own(S.rooms, name) ? S.rooms[name] : null; if (c && !Object.keys(c).some((k) => c[k] !== '' && c[k] != null && c[k] !== false)) delete S.rooms[name]; };
+      const num = (name, k, w = 52) => h('input', { type: 'number', step: 'any', style: `width:${w}px`, value: (own(S.rooms, name) ? S.rooms[name][k] : null) ?? '', onchange: (e) => { const c = cfgOf(name); if (e.target.value === '') delete c[k]; else c[k] = +e.target.value; prune(name); refresh(); } });
+      const names = [...new Set([...M.rooms.map((R) => R.name), ...Object.keys(S.rooms).filter((n) => S.rooms[n]?.skip === true)])];
       const rows = names.map((name) => {
         const R = M.rooms.find((x) => x.name === name);
-        const c = S.rooms[name] || {};
+        const c = (own(S.rooms, name) && S.rooms[name]) || {};
         const sel = h('select', { onchange: (e) => { const cc = cfgOf(name); if (e.target.value) cc.profile = e.target.value; else delete cc.profile; prune(name); refresh(); } },
           h('option', { value: '', selected: !c.profile }, R?.req?.profile && !c.profile ? `(yüzeyden: ${R.req.profile})` : '(yok)'),
           ...profiles.map((p) => h('option', { value: p.ref, selected: c.profile === p.ref }, `${p.ref}${p.sample ? ' (örnek)' : ''}`)));

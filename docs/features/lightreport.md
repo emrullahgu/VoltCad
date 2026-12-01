@@ -30,6 +30,7 @@ Menü: *Araçlar ▾ → Aydınlatma tasarım raporu (PDF, uygunluk ✓/✗)…*
   anki karar (✓ / ✗ / –) görünür.
 
 Ayarlar proje eklenti verisinde `ext.lightreport` (`.vcad`) olarak saklanır: `{meta, rooms: {ad: {profile, Em, Uo, UGRL, Ra, skip}}, options}`.
+`rooms` bellekte prototipsiz nesnedir (mahal adı serbest metin: `__proto__` gibi adlar Object.prototype'a yazmaz).
 Bu birim hesap sonucu yazmaz; yalnız diğer birimlerin sakladığı sonuçları okur.
 
 ## Rapor bölümleri
@@ -60,7 +61,7 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 
 | Mahal kaynağı | Nereden | Plan |
 |---|---|---|
-| FOTOMETRİ koşusu | `ext.photometry.runs` ("Çizime yaz ve rapora kaydet") | Son ızgara (`ext.lightviz.last`) aynı ad ve kaynak ise: sınır, alan, armatürler |
+| FOTOMETRİ koşusu | `ext.photometry.runs` ("Çizime yaz ve rapora kaydet") | Son ızgara (`ext.lightviz.last`) aynı ad (boş ad = "Alan"), kaynak, Em / Emin / Emax ve MF ise: sınır, alan, armatürler (ölçek: saklanan `toM`). Eşleşmezse (yeniden hesaplanmış, kaydedilmemiş) görüntü konmaz ve uyarı yazılır |
 | Hesap yüzeyi grubu | `doc._lightcalc.results` (YUZEYHESAP; görev alanı + yakın çevre + arka plan bir mahal) | Yüzey çizim nesnesinin halkası (UID ile) + sınır içindeki çizim armatürleri |
 
 - **UGR:** UGRNOKTA koşusunun adı mahal adıyla eşleşirse (büyük / küçük harf ve Türkçe i/ı farkı yok sayılır) en büyük UGR
@@ -86,13 +87,47 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 - Eşitlik uygundur (göreli 1e-9 tolerans).
 - **Mahal kararı:** en az bir denetim var ve hepsi ✓ ise ✓; herhangi biri ✗ ise ✗ (yakın çevre / arka plan yüzeylerinin
   YUZEYHESAP kararları da dahil); aksi hâlde –.
-- Gereksinim tanımları TS EN 12464-1 kavramlarıdır (ortalama bakım aydınlık düzeyi, düzgünlük, UGR sınırı, Ra). Madde ve
-  çizelge numaraları bu belgede verilmez: kural tablosundaki `madde` alanlarında tutulur ve kullanıcı tarafından yürürlükteki
-  baskıdan doğrulanır (2011 ve 2021 baskılarında numaralar farklıdır). Standart metni ve çizelge değerleri programda yoktur.
+- Gereksinim tanımları TS EN 12464-1 kavramlarıdır (ortalama bakım aydınlık düzeyi, düzgünlük, UGR sınırı, Ra). Madde
+  numaraları aşağıdaki tablodadır; profil satırının kendi `madde` alanı varsa rapor onu da yazar. Standart metni ve çizelge
+  değerleri programda yoktur.
+
+### Standart madde atıfları
+
+Numaralar standartların içindekiler düzeninden ve araştırma belgesinden (`docs/arastirma/2026-11-30-dialux-relux-entegrasyonu.md`
+§2, §3) yeniden çıkarılmıştır; 2011 ve 2021 baskılarında tasarım ölçütleri bölümü bir madde kaydığı için iki baskı da
+verilir. **Tümü yürürlükteki TS EN nüshasından doğrulanmalıdır** (`src/rules/*.json` `madde` alanlarıyla aynı kabul).
+
+| Rapor öğesi | Bağıntı / karşılaştırma | EN 12464-1:2021 | EN 12464-1:2011 |
+|---|---|---|---|
+| Em (ortalama bakım aydınlık düzeyi) | Ē = Σ Ei / n (ızgara noktaları), Em ≥ Em,gerekli | §5.3 (aydınlık düzeyi) | §4.3 |
+| Uo (düzgünlük) | Uo = Emin / Ē ≥ Uo,gerekli | §5.3 | §4.3 |
+| Yakın çevre / arka plan | görev alanı gereksiniminden türetilir (YUZEYHESAP) | §5.3 | §4.3.2, §4.3.3 |
+| Hesap ızgarası | p = 0,2 · 5^log10(d), p ≤ 10 m | §5.4 | §4.4 |
+| UGR ≤ UGRL | UGR = 8 · log10[(0,25 / Lb) · Σ L²ω / p²] (CIE 117:1995 §3) | §5.5 (kamaşma) | §4.5.3 |
+| Ra ≥ Ra,gerekli | lamba seti renksel geriverim indeksi | §5.7 (renk) | §4.7.3 |
+| Ēz (silindirik) | Ez = I · sin ε / (π d²) toplamı | §5.6 | §4.6 |
+| Etkinlik profilleri (Em, Uo, UGRL, Ra) | kullanıcı tablosu (`profiller`) | etkinlik çizelgeleri bölümü | §5 çizelgeleri |
+| MF | MF = LLMF · LSF · LMF · RSMF (CIE 97:2005) | §5.9 (bakım faktörü) | §4.9 |
+
+| Acil aydınlatma (bölüm 4) | EN 1838:2013 |
+|---|---|
+| Genel (kamaşma sınırları, Ra ≥ 40, tepki süresi) | §4.1 |
+| Kaçış yolu (merkez hattı Emin, orta bant, Emax / Emin) | §4.2 |
+| Anti-panik (açık alan) | §4.3 |
+| Yüksek riskli görev alanı | §4.4 |
+| Güvenlik işaretleri (görüş mesafesi, parıltı) | §5 |
+
+EN 1838:2024 baskısı 2013'ün yerini almıştır; madde düzeni farkları doğrulanmamıştır (`src/rules/en1838.json` notu).
+Enerji sayfasındaki LENI bağıntısı (W = W_L + W_P, LENI = W / A) EN 15193-1:2017 kavramıdır; bu birim LENI hesaplamaz.
 
 ## Enerji
 
 - LPD = ΣP / A [W/m²]; normalize LPD = LPD / (Em / 100 lx) [W/(m²·100 lx)].
+- **ΣP tabanı:** mahal sınırı biliniyorsa (FOTOMETRİ koşusuyla eşleşen son ızgara ya da hesap yüzeyi halkası) yalnız sınır
+  içindeki armatürler sayılır. FOTOMETRİ koşusunun sınırı bilinmiyorsa hesaba katılan tüm armatürler kullanılır; bu değer
+  sınır dışındaki katkı veren armatürleri de içerebileceği için **üst değerdir** ve tablolarda `*` ile işaretlenir.
+- Görev alanı, yakın çevre ve arka plan yüzeyleri mahal değildir: bu gruplar için LPD yazılmaz ve enerji tablosuna alınmaz
+  (mahal sayfasında yalnız üstündeki armatürlerin ΣP'si bilgi olarak verilir).
 - P, fotometri dosyasındaki seçili lamba setinin gücüdür (EULUMDAT 26f / IES giriş gücü); sürücü kaybı dosyada yoksa dahil
   değildir. Mahaldeki tiplerden birinin gücü yoksa ΣP "güç eksik" yazılır ve LPD hesaplanmaz.
 - LENI (TS EN 15193-1: W = W_L + W_P, LENI = W / A) bu birimde **hesaplanmaz**. Enerji birimi (L11)
