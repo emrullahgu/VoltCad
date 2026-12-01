@@ -1,0 +1,97 @@
+{
+  "_aciklama": "EN 1838 (acil aydınlatma — güvenlik aydınlatması) denetim tablosu. YALNIZ madde numarası, sayısal sınır ve VoltCAD ekibinin kendi sözleriyle yazdığı kısa notlar içerir; standart metni aktarılmamıştır. Değerler EN 1838:2013 baskısının yaygın biçimde yayımlanmış sınırlarıdır. EN 1838:2024 yayımlanmıştır (2013 baskısının yerini alır); 2024 baskısının sayısal farkları VoltCAD ekibince DOĞRULANMAMIŞTIR. Her satırdaki 'kullanici_dogruladi' alanı false'tur: kullanıcı lisanslı TS EN 1838 nüshasından doğrulayıp ACILKURAL komutuyla kendi değerlerini yükleyebilir (.vcad'de saklanır).",
+  "id": "en1838",
+  "surum": "EN 1838:2013 değerleri (2024 farkları doğrulanmalı)",
+  "sema": "voltcad.en1838/1",
+  "kaynak": "EN 1838:2013 madde 4.1–4.5 ve 5 (madde numaraları); değerler doğrulanmalı",
+  "kullanici_dogruladi": false,
+  "surum_notlari": [
+    { "surum": "2013", "not": "Kaçış yolu merkez hattı ve orta bant, anti-panik çekirdek alanı, yüksek riskli görev alanı, kamaşma tablosu ve işaret görüş katsayıları bu tabloda.", "durum": "yaygın yayımlanmış değerler" },
+    { "surum": "2024", "not": "Yayımlandı (CEN, Aralık 2024). Kamuya açık özetlere göre kaçış yolu gereksinimi yol genişliğini kapsayacak biçimde değiştirildi, vurgu noktaları ve özel tehlike alanları ayrıntılandırıldı, EN 50172 ile uyum ve ömür boyu ölçüm (Ek B) eklendi. Sayısal değerler ve ölçü türü (ör. ekipman noktasında düşey aydınlık düzeyi) DOĞRULANMADI; bu tabloda varsayılan değildir.", "durum": "doğrulanmadı" }
+  ],
+  "genel": {
+    "madde": "4.1",
+    "yansima": 0,
+    "yansima_not": "Hesap yalnız doğrudan bileşenle yapılır; tavan/duvar/zemin yansıması hesaba katılmaz (yaygın uygulama — doğrulanmalı).",
+    "bakim_faktoru": { "varsayilan": 0.8, "not": "En düşük değerler anma süresinin sonunda ve sistem ömrü boyunca (kirlenme, yaşlanma) sağlanmalıdır: hesapta MF uygulanır. 0,8 proje kabulüdür, standart değeri değildir; akü sonu akı düşüşü acil akı faktörüne (BLF) dahildir. Doğrulanmalı.", "kullanici_dogruladi": false },
+    "ra_min": 40,
+    "sure_min_dk": 60,
+    "sure_not": "Kaçış yolu ve anti-panik için en az 1 saat (EN 1838 4.2/4.3); ulusal mevzuat (Binaların Yangından Korunması Hakkında Yönetmelik) daha uzun süre isteyebilir — madde numaraları doğrulanmadı.",
+    "kullanici_dogruladi": false
+  },
+  "kacis_yolu": {
+    "madde": "4.2",
+    "genislik_max_m": 2,
+    "merkez_min_lx": 1,
+    "bant_orani": 0.5,
+    "bant_min_lx": 0.5,
+    "oran_max": 40,
+    "tepki_50_s": 5,
+    "tepki_100_s": 60,
+    "olcum_yuksekligi_m": 0,
+    "genis_yol": "serit",
+    "genis_yol_not": "2 m'den geniş yol 2 m'lik şeritlere bölünür (her şerit ayrı merkez hattı ve orta bantla) ya da anti-panik alanı olarak değerlendirilir.",
+    "kullanici_dogruladi": false
+  },
+  "antipanik": {
+    "madde": "4.3",
+    "min_lx": 0.5,
+    "kenar_bandi_m": 0.5,
+    "oran_max": 40,
+    "alan_esigi_m2": 60,
+    "olcum_yuksekligi_m": 0,
+    "izgara_not": "EN 1838 hesap ızgarası tanımlamaz; ızgara aralığı EN 12464-1 kuralından ödünç alınır: p = 0,2·5^log10(d) (d: alanın uzun kenarı, m), en çok 10 m.",
+    "kullanici_dogruladi": false
+  },
+  "yuksek_risk": {
+    "madde": "4.4",
+    "oran_gorev": 0.1,
+    "min_lx": 15,
+    "uo_min": 0.1,
+    "uo_tanim": "max",
+    "uo_not": "Düzgünlük tanımı DOĞRULANMADI. 'max': Emin/Emax ≥ uo_min (en büyük:en küçük ≤ 10:1 okuması; güvenli yönde varsayılan), 'ort': U0 = Emin/Ē ≥ uo_min (EN 12665 genel tanımı; daha gevşek). Lisanslı nüshaya göre seçilmeli.",
+    "tepki_s": 0.5,
+    "olcut": "min",
+    "olcut_not": "'min': Emin ≥ gerekli değer (güvenli yönde yorum), 'ort': Ē ≥ gerekli değer. Hangi değerin denetlendiği doğrulanmalı.",
+    "kullanici_dogruladi": false
+  },
+  "vurgu": {
+    "madde": "4.1",
+    "mesafe_max_m": 2,
+    "noktalar": ["cikis", "merdiven", "kot", "yon", "kesisim", "son_cikis", "yangin", "ilkyardim", "alarm", "isaret"],
+    "ekipman": ["yangin", "ilkyardim", "alarm"],
+    "ekipman_min_lx": 5,
+    "ekipman_olcu": "Eh",
+    "ekipman_yukseklik_m": 1.2,
+    "ekipman_not": "Ekipman (yangın söndürme, ilk yardım, alarm butonu) noktasında 5 lx. 2013 baskısında zemin seviyesinde yatay (Eh), 2024 baskısında ekipman yüzeyinde düşey (Ev) olduğu bildirilir — DOĞRULANMADI. Tablo 2013 değerlerini taşıdığı için varsayılan 'Eh'dir; 'Ev' (2024 okuması, ekipman_yukseklik_m'de) seçilebilir.",
+    "kullanici_dogruladi": false
+  },
+  "kamasma": {
+    "madde": "4.2 / 4.3 / 4.4",
+    "gamma_min": 60,
+    "gamma_max": 90,
+    "not": "Düz kaçış yolu ve anti-panik alanında tüm azimutlarda, düşeyden 60°–90° bölgesinde ışık şiddeti sınırı (yüksek risk için ayrı sütun). Değerler doğrulanmalı.",
+    "kademeler": [
+      { "h_max": 2.5, "kacis_cd": 500, "yuksek_risk_cd": 1000 },
+      { "h_max": 3.0, "kacis_cd": 900, "yuksek_risk_cd": 1800 },
+      { "h_max": 3.5, "kacis_cd": 1600, "yuksek_risk_cd": 3200 },
+      { "h_max": 4.0, "kacis_cd": 2500, "yuksek_risk_cd": 5000 },
+      { "h_max": 4.5, "kacis_cd": 3500, "yuksek_risk_cd": 7000 },
+      { "h_max": null, "kacis_cd": 5000, "yuksek_risk_cd": 10000 }
+    ],
+    "kullanici_dogruladi": false
+  },
+  "isaret": {
+    "madde": "5",
+    "z_dis": 100,
+    "z_ic": 200,
+    "formul": "d = Z · h (h: işaret yüksekliği / piktogram yüksekliği, d: en büyük görüş mesafesi)",
+    "renk_lum_min_cdm2": 2,
+    "lum_oran_max": 10,
+    "kontrast_min": 5,
+    "kontrast_max": 15,
+    "gorus_aci_max": 80,
+    "not": "Z = 100 dıştan aydınlatmalı, Z = 200 içten aydınlatmalı işaret (z = 200 DOĞRULANMADI). Görüş açısı sınırı VoltCAD kabulüdür (işaret yüzüne dikten ±80°).",
+    "kullanici_dogruladi": false
+  }
+}
