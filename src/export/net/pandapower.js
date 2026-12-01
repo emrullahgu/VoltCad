@@ -13,6 +13,11 @@
 //        Sıfır empedanslı dal → bara-bara anahtarı (create_switch et='b', kapalı).
 //   Yük: dengeli: create_load (tek fazlılar 3 fazlı eşdeğer); --3ph: 1F → create_asymmetric_load (yıldız), 3F → create_load.
 //        Model Z / I → const_z / const_i yüzdesi (pandapower sürümüne göre sütun adı seçilir).
+import { oneLine } from './core.js';
+
+/** Python belge dizesi ("""…""") içine güvenli tek satır: ters eğik çizgi ve çift tırnak kaçışlanır, satır sonları boşluk olur */
+export const pyDoc = (s) => oneLine(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+
 /**
  * @param {object} V vcnet
  * @returns {string} Python betiği
@@ -22,7 +27,7 @@ export function toPandapower(V) {
   return `# -*- coding: utf-8 -*-
 """VoltCAD ağ dışa aktarımı — pandapower betiği (vcnet sürüm ${V.version}).
 
-Ad: ${String(V.title || V.name).replace(/"""/g, '')}${V.mode ? ` · İşletme modu: ${V.mode}` : ''}
+Ad: ${pyDoc(V.title || V.name)}${V.mode ? ` · İşletme modu: ${pyDoc(V.mode)}` : ''}
 ${V.buses.length} bara, ${V.lines.length} dal, ${V.loads.length} yük, ${V.sources.length} kaynak. Birimler: kV, Ω, kW, kVAr.
 Kullanım:  python -I ${V.name}.py [--3ph] [--json dosya.json]
 Gereksinim: pip install pandapower  (VoltCAD'in bağımlılığı DEĞİLDİR; pandapower BSD-3 lisanslıdır)

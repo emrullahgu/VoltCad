@@ -9,7 +9,7 @@
 //   Yük        → Load: 1F faz-nötr (bus.p.4), 3F üçgen (bus.1.2.3, conn=delta); model P→1, Z→2, I→5;
 //                vminpu=0.5 / vmaxpu=1.5 (OpenDSS varsayılanı 0,95 altında yükü sabit empedansa çevirir; VoltCAD çevirmez).
 // OpenDSS adları büyük/küçük harf duyarsızdır ve '.' düğüm ayracıdır: vcnet anahtarları bu kurala uyar.
-import { fnum } from './core.js';
+import { fnum, oneLine } from './core.js';
 
 const MODEL = { P: 1, Z: 2, I: 5 };
 const PH = { L1: 1, L2: 2, L3: 3 };
@@ -26,11 +26,11 @@ export function toDss(V, { solve = true, header = [] } = {}) {
   const nNode = (bus) => (srcBus.has(bus) ? 0 : 4);
   const live = new Set(V.buses.filter((b) => b.energized).map((b) => b.key));
   L.push('! VoltCAD ağ dışa aktarımı — OpenDSS betiği (vcnet sürüm ' + V.version + ')');
-  L.push(`! Ad: ${V.title || V.name}${V.mode ? ` · İşletme modu: ${V.mode}` : ''} · ${V.buses.length} bara, ${V.lines.length} dal, ${V.loads.length} yük`);
+  L.push(`! Ad: ${oneLine(V.title || V.name)}${V.mode ? ` · İşletme modu: ${oneLine(V.mode)}` : ''} ·${V.buses.length} bara, ${V.lines.length} dal, ${V.loads.length} yük`);
   L.push('! Birimler: kV, Ω (dal toplamı; length=1 units=none), kW, kVAr. 4 iletkenli (L1 L2 L3 N) dengesiz model.');
   L.push('! Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.');
-  for (const h of header) L.push('! ' + h);
-  for (const n of V.notes || []) L.push('! Not: ' + n);
+  for (const h of header) L.push('! ' + oneLine(h));
+  for (const n of V.notes || []) L.push('! Not: ' + oneLine(n));
   L.push('');
   L.push('Clear');
   L.push(`Set DefaultBaseFrequency=${fnum(V.f)}`);
@@ -45,7 +45,7 @@ export function toDss(V, { solve = true, header = [] } = {}) {
   for (const l of V.lines) {
     if (!live.has(l.from) || !live.has(l.to)) continue;
     const b1 = `${l.from}.1.2.3.${nNode(l.from)}`, b2 = `${l.to}.1.2.3.${nNode(l.to)}`;
-    const cm = `! ${l.name}${l.cable ? ` (${l.cable})` : ''}`;
+    const cm = `! ${oneLine(l.name)}${l.cable ? ` (${oneLine(l.cable)})` : ''}`;
     if (l.zero) { L.push(`New Line.${l.key} phases=4 bus1=${b1} bus2=${b2} switch=yes   ${cm}`); continue; }
     const r = l.R || TINY, x = l.X, rn = l.Rn || TINY, xn = l.Xn;
     const mat = (a, b) => `[${fnum(a)} | 0 ${fnum(a)} | 0 0 ${fnum(a)} | 0 0 0 ${fnum(b)}]`;
@@ -56,8 +56,8 @@ export function toDss(V, { solve = true, header = [] } = {}) {
   for (const d of V.loads) {
     if (!live.has(d.bus) || (!d.P && !d.Q)) continue;
     const common = `kW=${fnum(d.P)} kvar=${fnum(d.Q)} model=${MODEL[d.model] || 1} vminpu=0.5 vmaxpu=1.5`;
-    if (d.conn === '3F') L.push(`New Load.${d.key} phases=3 bus1=${d.bus}.1.2.3 conn=delta kV=${fnum(d.kV)} ${common}   ! ${d.name}`);
-    else L.push(`New Load.${d.key} phases=1 bus1=${d.bus}.${PH[d.conn] || 1}.${nNode(d.bus)} conn=wye kV=${fnum(d.kV)} ${common}   ! ${d.name}`);
+    if (d.conn === '3F') L.push(`New Load.${d.key} phases=3 bus1=${d.bus}.1.2.3 conn=delta kV=${fnum(d.kV)} ${common}   ! ${oneLine(d.name)}`);
+    else L.push(`New Load.${d.key} phases=1 bus1=${d.bus}.${PH[d.conn] || 1}.${nNode(d.bus)} conn=wye kV=${fnum(d.kV)} ${common}   ! ${oneLine(d.name)}`);
   }
   L.push('');
   const bases = [...new Set(V.buses.map((b) => b.kV))].sort((a, b) => a - b);

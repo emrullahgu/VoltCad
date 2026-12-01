@@ -93,7 +93,7 @@ export async function exportDialog() {
     upd();
     f.append(
       h('h2', {}, 'Ağ dışa aktarımı (AGEXPORT)'),
-      h('p', { class: 'muted' }, 'Yük akışının çözdüğü ağın aynısı (seçilen işletme modu, YUKAKISI kablo sıcaklığı ve yük modelleri) dış araçlarla doğrulama için yazılır. OpenDSS 4 iletkenli dengesiz, MATPOWER pozitif bileşen (dengeli) eşdeğeridir.'),
+      h('p', { class: 'muted' }, 'Yük akışının çözdüğü ağın aynısı (seçilen işletme modu, YUKAKISI kablo sıcaklığı ve yük modelleri) dış araçlarla doğrulama için yazılır. Pano eşzamanlılık katsayıları (ks) yazılmaz: yükler anma değerleriyle gider ve gömülü sonuçlar aynı ağın ks\'siz çözümüdür. OpenDSS 4 iletkenli dengesiz, MATPOWER pozitif bileşen (dengeli) eşdeğeridir.'),
       h('div', { class: 'row' }, h('label', {}, 'Biçim', fmt), h('label', {}, 'İşletme modu', md)),
       h('label', {}, rs, ' VoltCAD sonuçlarını göm (doğrulama koşumu karşılaştırır)'),
       info,

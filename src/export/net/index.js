@@ -4,7 +4,7 @@ import { buildVcnet, vcnetJson, vcnetSummary } from './core.js';
 import { toDss } from './dss.js';
 import { toPandapower } from './pandapower.js';
 import { toMatpower } from './matpower.js';
-import { runLoadFlow } from '../../net/loadflow.js';
+import { runLoadFlow, solveLoadFlow, summarize, LF_SOLVERS } from '../../net/loadflow.js';
 
 /** Biçimler: anahtar → {label, ext, mime, write(vcnet, opts)} */
 export const NET_FORMATS = {
@@ -24,7 +24,19 @@ export const formatKey = (s) => NET_FORMATS[String(s || '').toLowerCase()] ? Str
  */
 export function vcnetFromModel({ M, mode = null, settings = {}, lookup = null, L = null, name = 'voltcad', results = true, f = 50 } = {}) {
   const LF = L || runLoadFlow({ M, mode, settings, lookup });
-  return buildVcnet({ net: LF.net, R: results ? LF.R : null, S: results ? LF.S : null, name, f, mode: LF.mode?.name || LF.mode?.id || null });
+  let R = results ? LF.R : null, S = results ? LF.S : null;
+  // ks (pano eşzamanlılık katsayısı) dış araçlarda yazılamaz (yükler anma değerleriyle gider): ks'li çözüm gömülürse
+  // doğrulama koşumu sahte FARK bildirir, MATPOWER PV Pg'si de yazılan yüklerle uyuşmaz. Aynı ağ (aynı dallar, yükler,
+  // kompanzasyon) aynı çözücüyle ks'siz yeniden çözülür ve o sonuç gömülür (core.js notu).
+  if (R && R.diversity && (LF.net?.nodes || []).some((n) => Number.isFinite(+n.ks) && +n.ks > 0 && +n.ks !== 1)) {
+    const st = LF.settings || {};
+    R = (LF_SOLVERS[st.solver] || solveLoadFlow)(LF.net, { maxIt: st.maxIt ?? 60, tol: st.tol ?? 1e-7, diversity: false });
+    const u1 = new Map((LF.net.loads || []).filter((l) => l.conn !== '3F').map((l) => [l.node, l.Unom]));
+    S = summarize(R, { vdRef: st.vdRef, U0: (k) => u1.get(k) ?? null });
+  }
+  const V = buildVcnet({ net: LF.net, R, S, name, f, mode: LF.mode?.name || LF.mode?.id || null });
+  if (R && R !== LF.R) V.notes.push('Gömülü VoltCAD sonuçları bu ağın ks uygulanmadan yeniden çözümüdür; YUKAKISI (ks bara girişinde) sonuçlarından farklıdır.');
+  return V;
 }
 
 /**

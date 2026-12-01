@@ -72,7 +72,10 @@ arasında karşılıklı kuplaj yoktur. Bu nedenle iki Y matrisi yeter: faz (Z) 
 - Kaynak: `Zs ≠ 0` → Norton eşdeğeri (şönt `1/Zs`, enjeksiyon `E/Zs`); `Zs = 0` (AVR'li jeneratör, evirici) → faz
   gerilimi sabit (Dirichlet). Kaynak yıldız noktası topraklı: kaynak düğümünde `Vn = 0`.
 - Sıfır empedanslı dallar (kuplaj, kablo verisi olmayan dal) birleşim-bul ile **süper düğüme** birleştirilir; akımları
-  süper düğüm içinde KCL ağacıyla bulunur (Y'ye sonsuz admitans girmez).
+  süper düğüm içinde KCL ağacıyla bulunur (Y'ye sonsuz admitans girmez). Ağacın kökleri faz iletkenleri için süper
+  düğümdeki tüm ideal kaynaklar, nötr için tüm kaynaklardır (çok köklü BFS): her kaynak kendi alt ağacını besler ve iki
+  kök arasındaki sıfır dal akım taşımaz. Bu paylaşım matematikte belirsizdir; süpürmenin seçtiği kuralla aynıdır, böylece
+  kaynak P/Q ve kuplaj akımı da iki yöntemde aynı çıkar (`tests/netsolver-fix.test.js`).
 - Yükler: akım enjeksiyonu; sabit P / I / Z bağıntıları `loadCurrents` ile aynı. Sabit nokta iterasyonu
   `V⁽ᵏ⁺¹⁾ = Y⁻¹·(I_kaynak − I_çekiş(V⁽ᵏ⁾))`, yakınsama `max|ΔV| ≤ tol·|E|`.
 - Eşzamanlılık katsayısı ks: süpürmedeki tanım (baranın giriş dalı akımının değişken kısmı ks ile ölçeklenir) düğüm
@@ -122,6 +125,17 @@ Dışa aktarılan ağ, yük akışının çözdüğü ağın **aynısıdır**: `
 modunda yalnız kapalı dallar, YUKAKISI kablo sıcaklığındaki R(θ), aynı yük modelleri) → **vcnet** → biçim yazıcısı.
 Birimler: kV (hat), Ω (dal toplamı), kW, kVAr, m. Adlar hedef araçlara uygun hale getirilir (`P:ADP-A` → `P_ADP_A`,
 Türkçe harfler sadeleşir, büyük/küçük harf duyarsız benzersiz).
+
+**Tek istisna — eşzamanlılık katsayısı ks:** YUKAKISI varsayılanında pano ks'si baranın giriş dalı akımını ölçekler
+(tasarım kabulü; fiziksel bir ağ elemanı değildir). Hedef araçlarda karşılığı olmadığından yükler **anma değerleriyle**
+yazılır. Gömülü sonuçların dış araçların çözeceği ağla aynı olması için `vcnetFromModel`, ks'li çözüm verildiğinde aynı
+ağı (aynı dallar, yükler, kompanzasyon, aynı çözücü) **ks'siz yeniden çözer** ve o sonucu gömer; MATPOWER PV üreteç Pg'si
+de bu çözümden gelir. Dosyalara not düşülür ve `results.diversity = false` yazılır. Bu yüzden gömülü değerler YUKAKISI
+tablosundan (ks bara girişinde) farklı olabilir. `buildVcnet` doğrudan ks'li sonuçla çağrılırsa `results.diversity = true`
+ve "UYARI" notu yazılır (`lf_compare.py` bu durumda uyarır).
+
+Kullanıcı metinleri (başlık, işletme modu adı, dal / yük adları) yorum satırlarında tek satıra indirilir (satır sonu ve
+denetim karakterleri boşluk); pandapower belge dizesinde ters eğik çizgi ve çift tırnak kaçışlanır (`pyDoc`).
 
 | Biçim | Model | Eşleme |
 |---|---|---|

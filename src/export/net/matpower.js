@@ -9,7 +9,7 @@
 //   Yük: bara başına üç fazın toplamı (Pd, Qd MW / MVAr). Sabit empedans yükleri Gs/Bs olarak (anma geriliminde güç),
 //        sabit akım yükleri sabit güç kabul edilir (not). Tek fazlı yükler dengeli eşdeğere toplanır: nötr ve
 //        dengesizlik etkisi MATPOWER'da yoktur — sonuç dengesiz VoltCAD çözümüyle yalnız dengeli ağda örtüşür.
-import { fnum } from './core.js';
+import { fnum, oneLine } from './core.js';
 
 const SQ3 = Math.sqrt(3);
 
@@ -73,9 +73,9 @@ export function toMatpower(V, { baseMVA = 1 } = {}) {
   const L = [];
   L.push(`function mpc = ${fn}`);
   L.push(`%${fn.toUpperCase()}  VoltCAD ağ dışa aktarımı (vcnet sürüm ${V.version}) — MATPOWER case biçimi 2`);
-  L.push(`%   Ad: ${V.title || V.name}${V.mode ? ` · İşletme modu: ${V.mode}` : ''}`);
+  L.push(`%   Ad: ${oneLine(V.title || V.name)}${V.mode ? ` · İşletme modu: ${oneLine(V.mode)}` : ''}`);
   L.push('%   Pozitif bileşen (dengeli) eşdeğeri; birim değer, baseMVA aşağıda. Veriler proje kullanıcısınındır.');
-  for (const t of notes) L.push(`%   Not: ${t}`);
+  for (const t of notes) L.push(`%   Not: ${oneLine(t)}`);
   L.push('');
   L.push("mpc.version = '2';");
   L.push(`mpc.baseMVA = ${fnum(baseMVA)};`);

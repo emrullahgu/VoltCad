@@ -20,7 +20,8 @@ python -I tools/validate/sc_pandapower.py
 
 Kendi projenizi karşılaştırmak için VoltCAD'de **AGEXPORT** komutuyla "Tümü" biçimini ve "VoltCAD sonuçlarını göm"
 seçeneğini kullanın; aynı ada sahip `.json`, `.dss` ve `.py` dosyalarını bir klasöre koyup `lf_compare.py <klasör>`
-çalıştırın.
+çalıştırın. Pano eşzamanlılık katsayıları (ks) dışa aktarılmaz: yükler anma değerleriyle yazılır ve gömülü VoltCAD
+sonuçları aynı ağın ks'siz çözümüdür (YUKAKISI tablosundan farklı olabilir).
 
 ## Ölçütler ve beklenen farklar
 

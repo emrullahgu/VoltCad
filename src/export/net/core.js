@@ -99,8 +99,15 @@ export function buildVcnet({ net, R = null, S = null, name = 'voltcad', f = 50, 
       P: r6(+l.P || 0), Q: r6(+l.Q || 0), model: ['P', 'I', 'Z'].includes(l.model) ? l.model : 'P', kV: r6(U / 1000), fixed: !!l.fixed,
     };
   });
+  // Pano eşzamanlılık katsayısı ks (loadflow.js: baranın giriş dalı akımını ölçekler) hedef araçlarda bir ağ elemanı
+  // değildir: yükler anma değerleriyle yazılır. Gömülü sonuç ks'li çözümse dış araç sonucu ondan farklıdır (not + bayrak);
+  // vcnetFromModel (index.js) bu durumda aynı ağı ks'siz yeniden çözüp o sonucu gömer.
+  const ksNodes = net.nodes.filter((n) => Number.isFinite(+n.ks) && +n.ks > 0 && +n.ks !== 1);
+  const ksApplied = !!(R && R.diversity && ksNodes.length);
+  if (ksNodes.length) notes.push(`Pano eşzamanlılık katsayıları (ks; ${ksNodes.length} bara) hedef araçta karşılığı olmadığından yazılmadı: yükler anma değerleriyle yazıldı.`);
+  if (ksApplied) notes.push("UYARI: gömülü VoltCAD sonuçları ks uygulanmış çözümdür — dış araç (ks'siz) sonuçlarıyla karşılaştırılamaz.");
   const out = { format: 'vcnet', version: VCNET_VERSION, name: safeName(name, 'voltcad'), title: String(name ?? ''), f: +f || 50, mode: mode ?? null, generator: 'VoltCAD', buses, sources, lines, loads, results: null, notes };
-  if (R) out.results = vcnetResults(R, S, kOf, sources);
+  if (R) { out.results = vcnetResults(R, S, kOf, sources); out.results.diversity = ksApplied; }
   return out;
 }
 
@@ -125,6 +132,9 @@ function vcnetResults(R, S, kOf, sources) {
   }
   return res;
 }
+
+/** Tek satırlık yorum metni: satır sonu / denetim karakterleri boşluk olur (.dss '!', .m '%', .py yorum satırları) */
+export const oneLine = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g, ' ');
 
 /** Sayı biçimi (yerelden bağımsız, '.' ondalık; tamsayı kısa) */
 export function fnum(v, p = 10) {

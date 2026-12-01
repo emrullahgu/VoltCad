@@ -221,10 +221,15 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
     if (ys) { const s = srcOf.get(r), v = V.get(r); for (let c = 0; c < 3; c++) { const d = X.sub(s.Ev[c], v[c]); I[c] = C(ys[0] * d.re - ys[1] * d.im, ys[0] * d.im + ys[1] * d.re); } }
     Iout.set(r, I);
   }
-  // süper düğüm içi sıfır empedanslı dallar: KCL ağacı (önce süpürme ağacı dalları), kök = kaynak düğümü (varsa)
+  // süper düğüm içi sıfır empedanslı dallar: KCL ağacı (önce süpürme ağacı dalları).
+  // Kökler: faz iletkenleri için süper düğümdeki TÜM ideal kaynaklar, nötr için TÜM kaynaklar (topraklı yıldız noktası);
+  // kök yoksa ilk kaynak / ilk üye. Çok köklü BFS her üyeyi en yakın kaynağa bağlar ve iki kök arasındaki sıfır dal akım
+  // taşımaz — süpürmenin kuralıyla aynı (her kaynak kendi BFS alt ağacını besler; eş EMK'lı iki ideal kaynak arasındaki
+  // sıfır empedanslı göz dalında akım 0). Matematikte bu paylaşım belirsizdir; iki yöntem aynı kuralı seçer.
   const zadj = new Map();
   for (const bid of zeroBr) { const b = branches.get(bid); for (const k of [b.a, b.b]) { if (!zadj.has(k)) zadj.set(k, []); zadj.get(k).push(bid); } }
   for (const arr of zadj.values()) arr.sort((x, y) => (tree.has(y) ? 1 : 0) - (tree.has(x) ? 1 : 0));
+  for (const bid of zeroBr) { const b = branches.get(bid); if (energized.has(b.a) && energized.has(b.b) && !Iab.has(bid)) Iab.set(bid, V4()); }
   for (let g = 0; g < ns; g++) {
     const mem = members[g];
     const need = new Map();
@@ -240,30 +245,32 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
       if (ys) { const I = Iout.get(k); for (let c = 0; c < 3; c++) v[c] = X.sub(v[c], I[c]); }
       need.set(k, v);
     }
-    const root = mem.find((k) => srcOf.has(k) && dirP.get(g)?.r === k) ?? mem.find((k) => srcOf.has(k)) ?? mem[0];
-    // BFS ağacı (sıfır dallar), ardıl sırayla biriktirme
-    const seen = new Set([root]), ord = [root], via = new Map();
-    for (let h = 0; h < ord.length; h++) {
-      const k = ord[h];
-      for (const bid of zadj.get(k) || []) {
-        const b = branches.get(bid), o = b.a === k ? b.b : b.a;
-        if (seen.has(o)) continue;
-        seen.add(o); ord.push(o); via.set(o, { bid, from: k });
+    const srcs = mem.filter((k) => srcOf.has(k)); // `order` sırası = kaynak (srcOf) sırası
+    const ideal = srcs.filter((k) => isZero(srcOf.get(k).Z));
+    const kcl = (roots, conds, absorb) => {
+      const nd = new Map(mem.map((k) => [k, need.get(k).slice()]));
+      // çok köklü BFS ağacı (sıfır dallar), ardıl sırayla biriktirme
+      const seen = new Set(roots), ord = [...roots], via = new Map();
+      for (let h = 0; h < ord.length; h++) {
+        const k = ord[h];
+        for (const bid of zadj.get(k) || []) {
+          const b = branches.get(bid), o = b.a === k ? b.b : b.a;
+          if (seen.has(o)) continue;
+          seen.add(o); ord.push(o); via.set(o, { bid, from: k });
+        }
       }
-    }
-    for (const bid of zeroBr) { const b = branches.get(bid); if (seen.has(b.a) && !Iab.has(bid)) Iab.set(bid, V4()); }
-    for (let h = ord.length - 1; h > 0; h--) {
-      const k = ord[h], { bid, from } = via.get(k), b = branches.get(bid), sub = need.get(k);
-      // sub: k alt ağacının toplam ihtiyacı = from → k yönünde akım
-      Iab.set(bid, b.a === from ? sub.slice() : sub.map((z) => X.scale(z, -1)));
-      const t = need.get(from);
-      for (let c = 0; c < 4; c++) t[c] = X.add(t[c], sub[c]);
-    }
-    if (srcOf.has(root)) {
-      const T = need.get(root), I = Iout.get(root);
-      // Dirichlet iletkenleri: kaynak kalanı sağlar (faz: ideal kaynak; nötr: topraklı yıldız noktası)
-      for (let c = 0; c < 4; c++) if (c === 3 || dirP.get(g)?.r === root) I[c] = X.add(I[c], T[c]);
-    }
+      for (let h = ord.length - 1; h >= roots.length; h--) {
+        const k = ord[h], { bid, from } = via.get(k), b = branches.get(bid), sub = nd.get(k), I = Iab.get(bid), t = nd.get(from);
+        // sub: k alt ağacının toplam ihtiyacı = from → k yönünde akım
+        for (const c of conds) { I[c] = b.a === from ? sub[c] : X.scale(sub[c], -1); t[c] = X.add(t[c], sub[c]); }
+      }
+      // Dirichlet iletkenleri: kök kaynak kendi alt ağacının kalanını sağlar
+      for (const r of roots) if (absorb(r)) { const T = nd.get(r), I = Iout.get(r); for (const c of conds) I[c] = X.add(I[c], T[c]); }
+    };
+    // faz: ideal kaynaklar (EMK'sı Dirichlet olan); yoksa tek kök, kalan Norton akımıyla zaten dengelidir
+    kcl(ideal.length ? ideal : [srcs[0] ?? mem[0]], [0, 1, 2], (r) => ideal.includes(r));
+    // nötr: tüm kaynakların yıldız noktası topraklı (Vn = 0)
+    kcl(srcs.length ? srcs : [mem[0]], [3], (r) => srcOf.has(r));
   }
   const Ibr = new Map();
   for (const [k, p] of parent) { const I = Iab.get(p.branch) || V4(); Ibr.set(k, p.dir === 1 ? I : I.map((z) => X.scale(z, -1))); }

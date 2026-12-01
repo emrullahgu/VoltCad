@@ -103,6 +103,8 @@ def main(argv):
         if not ref:
             print("  sonuç gömülmemiş — karşılaştırma yok")
             continue
+        if (V.get("results") or {}).get("diversity"):
+            print("  UYARI: gömülü sonuçlar ks (eşzamanlılık) uygulanmış çözümdür; dış araçlar yükleri anma değeriyle çözer — farklar beklenir")
         dss_path = os.path.join(folder, name + ".dss")
         if os.path.exists(dss_path):
             got, err = run_dss(dss_path)
