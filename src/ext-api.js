@@ -418,3 +418,15 @@ export function getDemandSummary(ctx = {}) {
   for (const fn of registry.demandSummarySources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Talep özeti kaynağı', err); } }
   return null;
 }
+// ---- d2v/harmflow ----
+// Ağ çapında harmonik yük akışı (src/net/harmflow.js, src/ext/harmflow.js HARMONIKAG; docs/features/harmflow.md)
+//   registerHarmFlowProvider((opts) => çalışma | null)   opts = {mode?, settings?}; çalışma = runHarmonicStudy çıktısı
+//       {settings, mode, buses[] (THDv, Vh %), branches[] (I1, Ih[], THDi, K, IN), caps[] (görev), pcc, emission, scan, issues}.
+//       Sonraki birimler (N kesiti, kayıplar, OG koruma, filtre boyutlandırma) dal / bara harmonik sonuçlarını buradan alır.
+//   harmFlowResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.harmFlowProviders = registry.harmFlowProviders || [];
+export function registerHarmFlowProvider(fn) { registry.harmFlowProviders.push(fn); return () => { const i = registry.harmFlowProviders.indexOf(fn); if (i >= 0) registry.harmFlowProviders.splice(i, 1); }; }
+export function harmFlowResult(opts = {}) {
+  for (const fn of registry.harmFlowProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Harmonik ağ sağlayıcısı', err); } }
+  return null;
+}

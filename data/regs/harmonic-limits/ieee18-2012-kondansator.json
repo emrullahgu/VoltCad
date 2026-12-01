@@ -1,0 +1,17 @@
+{
+  "format": "voltcad-harmonic-limits",
+  "version": 1,
+  "id": "ieee18-2012-kondansator",
+  "kind": "capacitor-duty",
+  "name": "Şönt kondansatör sürekli çalışma sınırları (IEEE 18-2012)",
+  "status": "dogrulanmali",
+  "verify": true,
+  "source": "IEEE Std 18-2012 (şönt güç kondansatörleri) sürekli aşırı yüklenme sınırları: anma değerlerine göre Vrms %110, Vtepe %120, Irms %135, kvar %135. Uygulama kılavuzu IEEE Std 1531-2020. Lisanslı kopyadan ve üretici verisinden doğrulanmalıdır.",
+  "url": "https://standards.ieee.org/ieee/18/4818/",
+  "date": "2026-12-01",
+  "notes": [
+    "Tepe gerilim harmonik bileşenlerin aritmetik toplamıdır (en kötü faz açısı kabulü).",
+    "Üretici sınırları daha sıkı olabilir (IEC 60831-1 AG kondansatörleri: üretici kataloğu esastır)."
+  ],
+  "duty": { "Vrms": 110, "Vpeak": 120, "Irms": 135, "Q": 135 }
+}

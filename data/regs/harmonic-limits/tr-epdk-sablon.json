@@ -1,0 +1,25 @@
+{
+  "format": "voltcad-harmonic-limits",
+  "version": 1,
+  "id": "tr-epdk-sablon",
+  "kind": "iec61000-3-6",
+  "name": "Türkiye mevzuatı için BOŞ şablon (kullanıcı doldurur)",
+  "status": "sablon",
+  "verify": true,
+  "source": "ŞABLON — değer içermez. Yürürlükteki EPDK yönetmeliği / şebeke yönetmeliği ve dağıtım şirketinin bağlantı şartlarındaki harmonik sınırları kullanıcı tarafından, kaynak ve tarih bilgisiyle girilmelidir.",
+  "url": "https://www.epdk.gov.tr/",
+  "date": "2026-12-01",
+  "notes": [
+    "Bu dosya bilinçli olarak boştur: VoltCAD mevzuat değeri dağıtmaz.",
+    "Doldurma biçimi iec61000-3-6-planlama.json ile aynıdır (levels.MV / levels.HV: thd, values, rules)."
+  ],
+  "alpha": [
+    { "hLt": 5, "a": 1 },
+    { "hLe": 10, "a": 1.4 },
+    { "a": 2 }
+  ],
+  "levels": {
+    "MV": { "label": "OG (kullanıcı)", "maxV": 35000, "thd": null, "values": {}, "rules": [] },
+    "HV": { "label": "YG (kullanıcı)", "thd": null, "values": {}, "rules": [] }
+  }
+}
