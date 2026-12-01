@@ -12,6 +12,7 @@ import { bulgePts, rotate } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
+import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -357,6 +358,7 @@ function openDialog() {
         save();
         last = compute(P, ring, ids);
         const r = last.res, m = last.opts.m;
+        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, mSpec: m });
         out.replaceChildren(
           h('div', {}, `${last.R.instances.length} armatür (${last.used.map((u) => `${u.id} ×${u.n}`).join(', ')}) · ${r.n} nokta (${fmt(r.field.sx * last.opts.toM, 3)} × ${fmt(r.field.sy * last.opts.toM, 3)} m) · alan ${fmt(r.areaM2, 2)} m²`),
           h('div', {}, `Montaj Z = ${fmtRange(last.zMin, last.zMax, fmt)} m · çalışma düzlemi ${fmt(+P.wp, 3)} m · MF = ${fmt(+P.MF, 3)} · ölçü ${MEASURE_LABELS[P.measure] || m.label}`),

@@ -345,4 +345,16 @@ export function registerReportSource(key, spec) {
   const k = String(key);
   registry.reportSources[k] = spec;
   return () => { if (registry.reportSources[k] === spec) delete registry.reportSources[k]; };
+// ---- d2y/lightviz ----
+// Aydınlatma hesap sonucu yayını (görselleştirme: src/ext/lightviz.js; ayrıntı: docs/features/lightviz.md)
+//   registerLightResultHook((res) => void) → kaydı kaldıran işlev
+//       Bir aydınlık düzeyi ızgarası hesaplandığında (FOTOMETRİ "Hesapla"; ileride diğer hesap birimleri) çağrılır.
+//       res = {source, name, field (gridField + değerler; hesap çerçevesinde, çizim birimi), stats {Emin, Eavg, Emax, U0, g2},
+//              toM, wp [m], ua (UCS dönüşü, rad: çizim = rotate(ua) · hesap çerçevesi), measure, MF, ring, scene (illum.js
+//              prepareScene; metre), instances}. Hatalı kanca yok sayılır.
+//   publishLightResult(res)   hesap modülleri çağırır
+registry.lightResultHooks = registry.lightResultHooks || [];
+export function registerLightResultHook(fn) { registry.lightResultHooks.push(fn); return () => { const i = registry.lightResultHooks.indexOf(fn); if (i >= 0) registry.lightResultHooks.splice(i, 1); }; }
+export function publishLightResult(res) {
+  for (const fn of registry.lightResultHooks) { try { fn(res); } catch (err) { console.warn('Aydınlatma sonucu kancası', err); } }
 }
