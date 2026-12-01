@@ -1,0 +1,162 @@
+// TCC tablo içe aktarma (DOM'suz): üretici seçicilik / kaskad tabloları, sayısallaştırılmış eğri ve sigorta kapı tabloları.
+//
+// Seçicilik tablosu (araştırma belgesi §4.2): satır biçimi {up_id, down_id, Is_kA | Icu_backup_kA, kaynak, tarih} ya da
+// matris biçimi (ilk sütun alt cihaz, başlık satırı üst cihazlar, hücre Is [kA]; "T" / "TAM" = tam seçicilik).
+// Veriler kullanıcıdan gelir; VoltCAD üretici tablosu dağıtmaz. Her satırda kaynak ve tarih saklanır.
+
+/** CSV / TSV ayrıştırıcı: ayıraç kendiliğinden (; , sekme), tırnaklı alanlar, BOM ve boş satırlar */
+export function parseCsv(text) {
+  const s = String(text || '').replace(/^﻿/, '');
+  const firstLine = s.split(/\r?\n/).find((l) => l.trim()) || '';
+  const cnt = (ch) => (firstLine.match(new RegExp(ch === '\t' ? '\\t' : `\\${ch}`, 'g')) || []).length;
+  const delim = cnt('\t') > Math.max(cnt(';'), cnt(',')) ? '\t' : cnt(';') >= cnt(',') && cnt(';') > 0 ? ';' : ',';
+  const rows = [];
+  let row = [], f = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+    if (c === '"') q = true;
+    else if (c === delim) { row.push(f.trim()); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(f.trim()); if (row.some((x) => x !== '')) rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  row.push(f.trim());
+  if (row.some((x) => x !== '')) rows.push(row);
+  return { rows, delim };
+}
+
+/** Sayı: "1,5" / "1.5" / "1 500" ; geçersizse null */
+export function toNumber(v) {
+  if (v == null) return null;
+  let s = String(v).trim().replace(/\s+/g, '');
+  if (!s) return null;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else s = s.replace(',', '.');
+  const n = +s;
+  return Number.isFinite(n) ? n : null;
+}
+
+const fold = (s) => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, '');
+const H_UP = ['up', 'upid', 'ust', 'ustcihaz', 'upstream', 'besleme', 'upstreamid'];
+const H_DOWN = ['down', 'downid', 'alt', 'altcihaz', 'downstream', 'downstreamid'];
+const H_IS = ['iska', 'is', 'sinirka', 'selectivityka', 'secicilikka', 'limitka', 'isel'];
+const H_BK = ['icubackupka', 'backupka', 'kaskadka', 'cascadeka', 'icuka', 'backup', 'kaskad'];
+const H_SRC = ['kaynak', 'source', 'ref'];
+const H_DATE = ['tarih', 'date'];
+const idx = (head, keys) => head.findIndex((h) => keys.includes(fold(h)));
+const TOTAL = /^(t|tam|total|full|∞|inf)$/i;
+
+/**
+ * Seçicilik / kaskad tablosu ayrıştırma.
+ * @returns {{rows: {up, down, Is_kA: number|null, total: boolean, backup_kA: number|null, source, date}[], errors: string[], format: 'rows'|'matrix'}}
+ */
+export function parseSelectivityTable(text, { source = '', date = '' } = {}) {
+  const { rows } = parseCsv(text);
+  const out = { rows: [], errors: [], format: 'rows' };
+  if (!rows.length) { out.errors.push('Tablo boş'); return out; }
+  const head = rows[0];
+  const iu = idx(head, H_UP), id = idx(head, H_DOWN);
+  const cell = (v) => { const s = String(v ?? '').trim(); if (!s || s === '-' || s === '—') return null; if (TOTAL.test(s)) return { total: true, v: null }; const n = toNumber(s); return n != null && n > 0 ? { total: false, v: n } : undefined; };
+  if (iu >= 0 && id >= 0) {
+    const iis = idx(head, H_IS), ib = idx(head, H_BK), isrc = idx(head, H_SRC), idt = idx(head, H_DATE);
+    if (iis < 0 && ib < 0) { out.errors.push('Is_kA ya da Icu_backup_kA sütunu bulunamadı'); return out; }
+    rows.slice(1).forEach((r, i) => {
+      const up = (r[iu] || '').trim(), down = (r[id] || '').trim();
+      if (!up || !down) { out.errors.push(`${i + 2}. satır: üst/alt cihaz kimliği eksik`); return; }
+      const c = iis >= 0 ? cell(r[iis]) : null, b = ib >= 0 ? cell(r[ib]) : null;
+      if (c === undefined || b === undefined) { out.errors.push(`${i + 2}. satır: sayı değil`); return; }
+      if (!c && !b) { out.errors.push(`${i + 2}. satır: değer yok`); return; }
+      out.rows.push({ up, down, Is_kA: c && !c.total ? c.v : null, total: !!c?.total, backup_kA: b && !b.total ? b.v : null, source: (isrc >= 0 && r[isrc]) || source, date: (idt >= 0 && r[idt]) || date });
+    });
+    return out;
+  }
+  // matris: başlık satırının ilk hücresi alt cihaz sütunu, diğerleri üst cihazlar
+  out.format = 'matrix';
+  const ups = head.slice(1).map((x) => String(x || '').trim());
+  if (!ups.length || ups.every((x) => !x)) { out.errors.push('Tablo biçimi tanınmadı (up/down sütunları ya da matris başlığı gerekli)'); return out; }
+  rows.slice(1).forEach((r, i) => {
+    const down = String(r[0] || '').trim();
+    if (!down) return;
+    ups.forEach((up, j) => {
+      if (!up) return;
+      const c = cell(r[j + 1]);
+      if (c === null) return;
+      if (c === undefined) { out.errors.push(`${i + 2}. satır, ${up}: sayı değil (${r[j + 1]})`); return; }
+      out.rows.push({ up, down, Is_kA: c.total ? null : c.v, total: c.total, backup_kA: null, source, date });
+    });
+  });
+  if (!out.rows.length && !out.errors.length) out.errors.push('Tabloda değer bulunamadı');
+  return out;
+}
+
+/** Tablo birleştirme: aynı (up, down) satırı yenisiyle değişir */
+export function mergeTable(base = [], add = []) {
+  const key = (r) => `${fold(r.up)}|${fold(r.down)}`;
+  const m = new Map(base.map((r) => [key(r), r]));
+  for (const r of add) m.set(key(r), r);
+  return [...m.values()];
+}
+
+/** (üst, alt) çifti için tablo satırı — kimlikler katalog kimliği ya da cihaz adı olabilir; büyük/küçük harf ve noktalama yok sayılır */
+export function lookupSelectivity(rows, up, down) {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const ids = (d) => [d?.device?.catalogId, d?.catalogId, d?.name, d?.id].filter(Boolean).map(fold);
+  const U = ids(up), D = ids(down);
+  if (!U.length || !D.length) return null;
+  return rows.find((r) => U.includes(fold(r.up)) && D.includes(fold(r.down))) || null;
+}
+
+/** Tablo → CSV (dışa aktarma) */
+export function selectivityCsv(rows) {
+  const q = (s) => (/[;"\n]/.test(String(s ?? '')) ? `"${String(s).replace(/"/g, '""')}"` : String(s ?? ''));
+  const f = (v) => (v == null ? '' : String(v).replace('.', ','));
+  return ['up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih', ...rows.map((r) => [q(r.up), q(r.down), r.total ? 'T' : f(r.Is_kA), f(r.backup_kA), q(r.source), q(r.date)].join(';'))].join('\r\n');
+}
+
+/**
+ * Sayısallaştırılmış eğri (WebPlotDigitizer vb.): "I;t" satırları ya da "egri;I;t" (egri: min/max, en erken/en geç).
+ * Başlık satırı isteğe bağlı. Birim: "xIn" başlıkta ya da {unit} ile.
+ * @returns {{min: [I,t][], max: [I,t][], errors: string[], unit: 'A'|'xIn'}}
+ */
+export function parseCurveCsv(text, { unit = null } = {}) {
+  const { rows } = parseCsv(text);
+  const out = { min: [], max: [], errors: [], unit: unit || 'A' };
+  let start = 0;
+  if (rows.length && rows[0].every((c) => toNumber(c) == null)) {
+    if (!unit && rows[0].some((c) => /x\s*in|×\s*in|katı/i.test(c))) out.unit = 'xIn';
+    start = 1;
+  }
+  for (let i = start; i < rows.length; i++) {
+    const r = rows[i];
+    let which = 'max', a = r[0], b = r[1];
+    if (r.length >= 3 && toNumber(r[0]) == null) { which = /min|erken|pre|alt/i.test(r[0]) ? 'min' : 'max'; a = r[1]; b = r[2]; }
+    const I = toNumber(a), t = toNumber(b);
+    if (!(I > 0) || !(t > 0)) { out.errors.push(`${i + 1}. satır: geçersiz (${r.join(' ')})`); continue; }
+    out[which].push([I, t]);
+  }
+  for (const k of ['min', 'max']) out[k].sort((x, y) => x[0] - y[0]);
+  if (!out.min.length && !out.max.length) out.errors.push('Nokta bulunamadı');
+  return out;
+}
+
+/**
+ * Sigorta kapı tablosu (kullanıcı verisi, IEC 60269-2'den ekipçe sayısallaştırılır):
+ * sütunlar In; Imin10 (Imin(10 s)); Imax5 (Imax(5 s)); Imin01 (Imin(0,1 s)); Imax01 (Imax(0,1 s)) — akımlar A.
+ */
+export function parseGateCsv(text) {
+  const { rows } = parseCsv(text);
+  const out = { rows: [], errors: [] };
+  if (!rows.length) { out.errors.push('Tablo boş'); return out; }
+  const head = rows[0].map(fold);
+  const col = (alts) => head.findIndex((h) => alts.includes(h));
+  const ci = { In: col(['in', 'ina', 'anma']), Imin10: col(['imin10', 'imin10s']), Imax5: col(['imax5', 'imax5s']), Imin01: col(['imin01', 'imin01s']), Imax01: col(['imax01', 'imax01s']) };
+  const hasHead = ci.In >= 0;
+  const order = hasHead ? ci : { In: 0, Imin10: 1, Imax5: 2, Imin01: 3, Imax01: 4 };
+  rows.slice(hasHead ? 1 : 0).forEach((r, i) => {
+    const g = {};
+    for (const [k, j] of Object.entries(order)) g[k] = j >= 0 ? toNumber(r[j]) : null;
+    if (!(g.In > 0)) { out.errors.push(`${i + (hasHead ? 2 : 1)}. satır: In geçersiz`); return; }
+    out.rows.push(g);
+  });
+  return out;
+}
