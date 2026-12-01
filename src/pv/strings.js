@@ -32,7 +32,8 @@ export const REFS = {
 
 export const DEFAULTS = Object.freeze({
   site: Object.freeze({ Tmin: -10, TambMax: 40, G: 1000, TcellMax: null, TcellMin: null }),
-  opts: Object.freeze({ kI: 1.25, revFactor: 1, dcacMin: 0.9, dcacMax: 1.3, targetRatio: 1.15, betaVocDefault: -0.3, dTcellDefault: 30 }),
+  // kI: null → modül kaydının K_I önerisi (pv.kI), o da yoksa KI_MIN; elle girilen değer kaydın önüne geçer
+  opts: Object.freeze({ kI: null, revFactor: 1, dcacMin: 0.9, dcacMax: 1.3, targetRatio: 1.15, betaVocDefault: -0.3, dTcellDefault: 30 }),
 });
 export const KI_MIN = 1.25;
 export const REV_FACTORS = [[1, 'IEC 62548-1: (Np − 1)·ISC MAX > I_MOD_MAX_OCPR'], [1.35, 'IEC 60364-7-712 seçeneği: > 1,35·I_MOD_MAX_OCPR']];
@@ -83,11 +84,12 @@ export function moduleAt(mod, T, opts = {}) {
   return { Voc: atT(mod.Voc_V, c.bVoc, T), Vmp: atT(mod.Vmp_V, c.bVmp, T), Isc: atT(mod.Isc_A, c.aIsc, T), T };
 }
 
-/** K_I (en az 1,25) ve ISC MAX = K_I · ISC STC */
+/** K_I (en az 1,25) ve ISC MAX = K_I · ISC STC. Öncelik: opts.kI (elle) → mod.kI (kayıt önerisi) → KI_MIN */
 export function iscMax(mod = {}, opts = {}) {
-  const want = numv(opts.kI) ?? fin(mod.kI) ?? KI_MIN;
+  const manual = numv(opts.kI), rec = fin(mod.kI);
+  const want = manual ?? rec ?? KI_MIN;
   const kI = Math.max(KI_MIN, want);
-  return { kI, raised: want < KI_MIN - EPS, Isc: (fin(mod.Isc_A) ?? 0) * kI };
+  return { kI, want, src: manual != null ? 'elle' : rec != null ? 'kayıt' : 'en az', raised: want < KI_MIN - EPS, Isc: (fin(mod.Isc_A) ?? 0) * kI };
 }
 
 /**
@@ -132,7 +134,7 @@ export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
   }
   return {
     ok: true, errors: [], notes, T, coeffs, vocTmin: cold.Voc, vocTmax: hot.Voc, vmpTmin: cold.Vmp, vmpTmax: hot.Vmp,
-    vLim, vLimBy, nMaxV, nMinMppt, nMaxMppt, nMinStart, nMin, nMax, iscMax: isc.Isc, kI: isc.kI, npMax, npBy,
+    vLim, vLimBy, nMaxV, nMinMppt, nMaxMppt, nMinStart, nMin, nMax, iscMax: isc.Isc, kI: isc.kI, kIWant: isc.want, kISrc: isc.src, kIRaised: isc.raised, npMax, npBy,
   };
 }
 
@@ -269,7 +271,7 @@ export function checkDesign(design = {}) {
         `${tag}(Np − 1) · ISC MAX = (${ng} − 1) × ${f1(isc, 2)} A = ${f1(r.Irev, 2)} A > ${o.revFactor !== 1 ? f1(o.revFactor, 2) + ' × ' : ''}I_MOD_MAX_OCPR ${f1(r.ocpr, 0)} A: string aşırı akım koruması gerekli${d.stringFuse ? ' (tasarımda var)' : ' — tasarımda yok'}; ${range}`, REFS.ocpr);
     }
   });
-  if (L.kI > (numv(design.opts?.kI) ?? KI_MIN) + EPS) add('PV.KI', false, 'warning', null, numv(design.opts?.kI), KI_MIN, '', `K_I = ${f1(numv(design.opts?.kI), 2)} girildi; en az ${f1(KI_MIN, 2)} alındı`, REFS.iscmax);
+  if (L.kIRaised) add('PV.KI', false, 'warning', null, L.kIWant, KI_MIN, '', `K_I = ${f1(L.kIWant, 2)} ${L.kISrc === 'kayıt' ? 'modül kaydında' : 'girildi'}; en az ${f1(KI_MIN, 2)} alındı`, REFS.iscmax);
   // toplamlar
   const perInvModules = used.reduce((s, m) => s + m.ns * m.np, 0);
   const strings = used.reduce((s, m) => s + m.np, 0) * d.config.nInv;
@@ -311,28 +313,53 @@ export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv =
   const nM = Math.max(1, inv.nMppt || 1);
   const npCap = Math.min(...L.npMax.map((x) => (x == null ? 8 : x)));
   const nLo = allowOutsideMppt ? 1 : L.nMin, nHi = allowOutsideMppt ? L.nMaxV : L.nMax;
-  const out = [];
-  if (nHi < nLo || npCap < 1) return { ok: true, errors: [], limits: L, options: [], empty: nHi < nLo ? 'gerilim penceresi' : 'akım sınırı' };
-  for (let ns = nLo; ns <= Math.min(nHi, 200); ns++) {
+  if (nHi < nLo || npCap < 1) return { ok: true, errors: [], limits: L, options: [], total: 0, empty: nHi < nLo ? 'gerilim penceresi' : 'akım sınırı' };
+  const nsHi = Math.min(nHi, 200);
+  const target = o.targetRatio;
+  const Pmax = mod.Pmax_W || 0, Pac = (inv.Pac_nom_W || 0) * nInv;
+  const imLim = inv.Imax_mppt_A != null ? Math.min(...[].concat(inv.Imax_mppt_A)) : null;
+  const keep = Math.max(1, Math.round(max) || 1);
+  // Np üst sınırı yalnız evirici akımı / giriş sayısıdır (sabit üst sınır yok: merkezi eviricide yüzlerce string olabilir).
+  // Tüm (Ns, MPPT, Np) bileşenlerini üretip sıralamak yerine: sabit (Ns, MPPT) için oran Np ile doğrusal, uyarılar
+  // (akım sınırlama, DC gücü) büyük Np'de başlar → ilk `keep` sıradaki aday, hedef orana en yakın Np'nin ±keep
+  // komşuluğunda kalır. Oran yoksa (P_AC bilinmiyor) sıralama Ns ve ekleme sırasıdır → Np = 1…keep yeterli.
+  // En iyi `keep` aday sıralı tampon içinde tutulur (eşitlikte ekleme sırası korunur — kararlı sıralama ile aynı sonuç).
+  const cmp = (a, b) => (a.ok === b.ok ? 0 : a.ok ? -1 : 1)
+    || (a.ratio == null || b.ratio == null ? 0 : Math.abs(a.ratio - target) - Math.abs(b.ratio - target))
+    || b.ns - a.ns;
+  const best = [];
+  for (let ns = nLo; ns <= nsHi; ns++) {
     for (let used = nM; used >= 1; used--) {
-      for (let np = 1; np <= Math.min(npCap, 50); np++) {
+      let lo = 1, hi = Math.min(npCap, keep);
+      if (Pac > 0 && Pmax > 0) {
+        const c = Math.min(npCap, Math.max(1, Math.round((target * Pac) / (ns * used * nInv * Pmax))));
+        lo = Math.max(1, c - keep); hi = Math.min(npCap, c + keep);
+      }
+      for (let np = lo; np <= hi; np++) {
         const modules = ns * np * used * nInv;
-        const Pdc = modules * (mod.Pmax_W || 0), Pac = (inv.Pac_nom_W || 0) * nInv;
+        const Pdc = modules * Pmax;
         const ratio = Pac > 0 ? Pdc / Pac : null;
+        const wLo = ns < L.nMin, wHi = ns > L.nMaxMppt, wI = imLim != null && np * mod.Imp_A > imLim + EPS;
+        const wP = inv.Pdc_max_W > 0 && Pdc / nInv > inv.Pdc_max_W + EPS;
+        const rHi = ratio != null && ratio > o.dcacMax + EPS, rLo = ratio != null && ratio < o.dcacMin - EPS;
+        const cand = { ok: !(wLo || wHi || wI || wP || rHi || rLo), ratio, ns };
+        if (best.length >= keep && cmp(cand, best[best.length - 1]) >= 0) continue;
         const warnings = [];
-        if (ns < L.nMin) warnings.push('Vmp MPPT alt sınırının altında');
-        if (ns > L.nMaxMppt) warnings.push('soğukta Vmp MPPT üst sınırının üstünde');
-        if (inv.Imax_mppt_A != null && np * mod.Imp_A > Math.min(...[].concat(inv.Imax_mppt_A)) + EPS) warnings.push('akım sınırlama');
-        if (inv.Pdc_max_W > 0 && Pdc / nInv > inv.Pdc_max_W + EPS) warnings.push('en büyük DC gücü aşıyor');
-        if (ratio != null && ratio > o.dcacMax + EPS) warnings.push('DC/AC oranı yüksek');
-        if (ratio != null && ratio < o.dcacMin - EPS) warnings.push('DC/AC oranı düşük');
-        out.push({ ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: warnings.length ? 'warning' : 'ok', warnings });
+        if (wLo) warnings.push('Vmp MPPT alt sınırının altında');
+        if (wHi) warnings.push('soğukta Vmp MPPT üst sınırının üstünde');
+        if (wI) warnings.push('akım sınırlama');
+        if (wP) warnings.push('en büyük DC gücü aşıyor');
+        if (rHi) warnings.push('DC/AC oranı yüksek');
+        if (rLo) warnings.push('DC/AC oranı düşük');
+        const opt = { ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: cand.ok ? 'ok' : 'warning', warnings, ok: cand.ok };
+        let a = 0, b = best.length; // üst sınır ikili arama: eşitlerin sonuna ekle
+        while (a < b) { const m = (a + b) >> 1; if (cmp(opt, best[m]) < 0) b = m; else a = m + 1; }
+        best.splice(a, 0, opt);
+        if (best.length > keep) best.pop();
       }
     }
   }
-  const target = o.targetRatio;
-  out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'ok' ? -1 : 1)
-    || (a.ratio == null || b.ratio == null ? 0 : Math.abs(a.ratio - target) - Math.abs(b.ratio - target))
-    || b.ns - a.ns);
-  return { ok: true, errors: [], limits: L, options: out.slice(0, max), total: out.length };
+  const options = best.map(({ ok, ...x }) => x);
+  // total: değerlendirilen değil, tüm geçerli bileşenlerin sayısı (Ns aralığı × MPPT seçeneği × Np)
+  return { ok: true, errors: [], limits: L, options, total: (nsHi - nLo + 1) * nM * npCap };
 }

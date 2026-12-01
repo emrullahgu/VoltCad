@@ -32,39 +32,62 @@ export function looksBinary(text) {
 export function parsePvObjects(text) {
   const root = { type: null, name: '', props: {}, keys: {}, children: [] };
   const stack = [root];
+  // girinti yığını (stack ile paralel): {open: açılış satırının girintisi, body: ilk iç satırın girintisi}
+  const ind = [{ open: -1, body: null }];
   const warnings = [];
   const lines = String(text).split(/\r\n|\r|\n/);
   let n = 0;
+  // "End of PVObject X": X nesne türü (pvCommercial) ya da "pv" + nesne adı (pvProfilPIOV1) olabilir
+  const endMatches = (node, tok) => {
+    const t = tok.toLowerCase(), nm = String(node.name || '').toLowerCase();
+    return String(node.type).toLowerCase() === t || (!!nm && (t === nm || t === `pv${nm}`));
+  };
+  const closeTo = (len) => { stack.length = len; ind.length = len; };
   for (let ln = 0; ln < lines.length; ln++) {
-    const line = lines[ln].trim();
+    const raw = lines[ln];
+    const line = raw.trim();
     if (!line || line.startsWith(';') || line.startsWith('//')) continue;
+    const indent = raw.length - raw.replace(/^[ \t]+/, '').length;
     const end = /^End\s+of\s+PVObject\s*(\S*)/i.exec(line);
+    if (!end && stack.length > 1) {
+      // girintiye göre kapanmamış alt nesne: alt nesnenin içi açılış satırından daha içeride yazılmışsa ve satır
+      // açılış girintisine (ya da daha dışa) dönmüşse "End of" satırı eksiktir — nesne burada kapatılır
+      let i = stack.length;
+      while (i > 1 && ind[i - 1].body != null && ind[i - 1].body > ind[i - 1].open && indent <= ind[i - 1].open) i--;
+      if (i < stack.length) {
+        warnings.push(`satır ${ln + 1}: kapanmamış alt nesne ("End of PVObject" satırı eksik) — girintiye göre kapatıldı`);
+        closeTo(i);
+      }
+    }
     if (end) {
-      if (stack.length > 1 && end[1] && String(root.type).toLowerCase() === end[1].toLowerCase()) {
+      if (stack.length > 1 && end[1] && endMatches(root, end[1])) {
         warnings.push('kapanmamış alt nesne(ler): "End of PVObject" satırı eksik');
-        stack.length = 1;
+        closeTo(1);
       } else if (stack.length > 1) {
-        // eşleşen türü yığında ara (eksik "End of" satırlarını tolere et)
+        // eşleşen nesneyi yığında ara (eksik "End of" satırlarını tolere et)
         let i = stack.length - 1;
-        if (end[1]) while (i > 1 && String(stack[i].type).toLowerCase() !== end[1].toLowerCase()) i--;
-        if (end[1] && String(stack[i].type).toLowerCase() !== end[1].toLowerCase()) {
+        if (end[1]) while (i > 1 && !endMatches(stack[i], end[1])) i--;
+        if (end[1] && !endMatches(stack[i], end[1])) {
           warnings.push(`satır ${ln + 1}: eşleşmeyen "End of PVObject ${end[1]}"`);
           i = stack.length - 1; // eşleşme yok: yalnız en içteki nesne kapanır
-        }
-        stack.length = Math.max(1, i);
+        } else if (i < stack.length - 1) warnings.push(`satır ${ln + 1}: kapanmamış alt nesne ("End of PVObject" satırı eksik)`);
+        closeTo(Math.max(1, i));
       }
       continue;
     }
     const eq = line.indexOf('=');
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim(), val = line.slice(eq + 1).trim();
+    const top = ind[ind.length - 1];
+    if (top.body == null) top.body = indent;
     const obj = /^PVObject_(\w*)$/i.exec(key);
     if (obj) {
       const node = { type: val, name: obj[1] || '', props: {}, keys: {}, children: [] };
       const parent = stack[stack.length - 1];
       if (parent === root && root.type == null && !root.children.length && !Object.keys(root.props).length) {
         root.type = val; root.name = node.name; // ilk nesne kök olur
-      } else { parent.children.push(node); stack.push(node); }
+        top.open = indent; top.body = null;
+      } else { parent.children.push(node); stack.push(node); ind.push({ open: indent, body: null }); }
       continue;
     }
     const cur = stack[stack.length - 1];

@@ -192,7 +192,7 @@ function view(onClose = null) {
     add('En yüksek hücre sıcaklığı elle [°C]', num(d.site, 'TcellMax', { placeholder: 'NOCT\'tan' }), 'Boş: NOCT/NMOT bağıntısı; çatıya bitişik montajda daha yüksek değer girin');
 
     sec('Ölçütler');
-    add('K_I (ISC MAX = K_I·ISC STC)', num(d.opts, 'kI', { min: String(KI_MIN), step: '0.05' }), `${REFS.iscmax}; çift yüzlü modül ya da yansıma varsa daha büyük değer girin`);
+    add('K_I (ISC MAX = K_I·ISC STC)', num(d.opts, 'kI', { min: String(KI_MIN), step: '0.05', placeholder: 'boş: kayıt önerisi / 1,25' }), `${REFS.iscmax}; çift yüzlü modül ya da yansıma varsa daha büyük değer girin`);
     add('Ters akım ölçütü', h('select', { 'data-k': 'revFactor', onchange: (e) => { d.opts.revFactor = +e.target.value; update(); } },
       ...REV_FACTORS.map(([v, l]) => h('option', { value: String(v), selected: +d.opts.revFactor === v }, l))), REFS.ocpr);
     add('DC/AC oranı alt / üst', h('span', { class: 'row', style: 'gap:4px' }, num(d.opts, 'dcacMin', { step: '0.05', style: 'width:64px' }), num(d.opts, 'dcacMax', { step: '0.05', style: 'width:64px' })));
