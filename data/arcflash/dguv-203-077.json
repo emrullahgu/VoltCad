@@ -1,0 +1,16 @@
+{
+  "schema": "voltcad.arcflash-dguv/1",
+  "method": "DGUV-I 203-077 (2. baskı, 09/2020) yaklaşımı — kutu testi (IEC 61482-1-2) koruma sınıflarıyla karşılaştırma",
+  "status": "DOĞRULANACAK VARSAYILAN",
+  "note": "Bu dosyadaki TÜM sayılar kullanıcı tarafından DGUV-I 203-077'nin güncel metnine ve KKD üreticisinin sertifikasına karşı doğrulanmalıdır. VoltCAD DGUV hesap aracını (Excel) kopyalamaz; bağıntılar kamuya açık yöntem tarifinden yeniden yazılmıştır. Değerleri proje dosyasında (ARKPARLAMA → DGUV ayarları) değiştirebilirsiniz.",
+  "verified": false,
+  "classes": [
+    { "key": "APC1", "label": "APC 1 (kutu testi sınıf 1)", "U_V": 400, "Ik_kA": 4, "t_s": 0.5, "W_LP_kJ": 158, "verified": false },
+    { "key": "APC2", "label": "APC 2 (kutu testi sınıf 2)", "U_V": 400, "Ik_kA": 7, "t_s": 0.5, "W_LP_kJ": 318, "verified": false }
+  ],
+  "a_test_mm": 300,
+  "a_test_note": "Kutu testinde ölçüm (çalışma) mesafesi; doğrulanmalı.",
+  "transmissionExponent": { "open": 2.0, "box": 1.5, "verified": false, "note": "Mesafe ile enerji azalımı üssü k: W_LBäq = W_LP·(a/a_test)^k / kT. Ortam (açık / kutu) için varsayılan; doğrulanmalı." },
+  "deviceFactor": { "default": 1.5, "range": [1.0, 2.4], "verified": false, "note": "Cihaz geometrisi (yönlendirme) katsayısı kT; küçük, kapalı hacimlerde büyür. Doğrulanmalı." },
+  "kP": { "a": 0.29, "b": 0.17,"verified": false, "note": "Normalleştirilmiş ark gücü üst sınırı kP ≈ a / (R/X)^b (AG, ~30 mm elektrot aralığı). Kullanıcı kP'yi doğrudan da girebilir. Doğrulanmalı." }
+}
