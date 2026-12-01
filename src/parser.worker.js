@@ -3,6 +3,7 @@ import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-we
 import { normalizeLibredwg } from './normalize.js';
 import { groupsFromLibredwg } from './groups.js';
 import { refdesFromLibredwg } from './refdesdxf.js'; // d2x/refdes
+import { plcFromLibredwg } from './plcdxf.js'; // d2z/plc
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
@@ -55,6 +56,7 @@ self.onmessage = async (ev) => {
       groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
       uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
       refdes: refdesFromLibredwg(db.objects), // d2x/refdes: proje yapısı + sayfa üst verisi (VOLTCAD_REFDES XRECORD)
+      plc: plcFromLibredwg(db.objects), // d2z/plc: PLC modeli (VOLTCAD_PLC XRECORD)
       layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
       pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
       gc: gcFromLibredwg(db.objects), // kısıtlar + parametre tablosu (VOLTCAD_GC XRECORD)

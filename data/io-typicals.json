@@ -1,0 +1,118 @@
+{
+  "schema": "voltcad-io-typicals-1",
+  "name": "Genel G/Ç tipikleri (örnek)",
+  "note": "ÖRNEK / GENEL VERİ: sinyal sayıları yaygın proje alışkanlığından kendi ifademizle derlenmiş başlangıç değerleridir; hiçbir üreticinin ya da standardın tablosu değildir. Projeye göre düzenleyin (IOSAYIM penceresinde adetler ve yedek oranı değiştirilebilir).",
+  "spare": 20,
+  "cardSizes": { "DI": 16, "DO": 16, "AI": 8, "AO": 4 },
+  "typicals": [
+    {
+      "id": "motor-dol", "label": "Motor yol verici (direkt, tek yön)",
+      "signals": [
+        { "kind": "DI", "suffix": "CALISIYOR", "comment": "Çalışıyor geri bildirimi (kontaktör yardımcı kontağı)" },
+        { "kind": "DI", "suffix": "ARIZA", "comment": "Termik / motor koruma arızası" },
+        { "kind": "DO", "suffix": "CALIS", "comment": "Kontaktör çalıştırma komutu" }
+      ],
+      "match": { "blocks": ["VC_MOTOR", "VC_MOTOR_SEMA"], "classes": ["MA"] }
+    },
+    {
+      "id": "motor-rev", "label": "Motor yol verici (çift yön)",
+      "signals": [
+        { "kind": "DI", "suffix": "ILERI_FB", "comment": "İleri çalışıyor geri bildirimi" },
+        { "kind": "DI", "suffix": "GERI_FB", "comment": "Geri çalışıyor geri bildirimi" },
+        { "kind": "DI", "suffix": "ARIZA", "comment": "Motor koruma arızası" },
+        { "kind": "DO", "suffix": "ILERI", "comment": "İleri yön komutu" },
+        { "kind": "DO", "suffix": "GERI", "comment": "Geri yön komutu" }
+      ]
+    },
+    {
+      "id": "motor-yd", "label": "Motor yol verici (yıldız-üçgen)",
+      "signals": [
+        { "kind": "DI", "suffix": "CALISIYOR", "comment": "Çalışıyor geri bildirimi" },
+        { "kind": "DI", "suffix": "ARIZA", "comment": "Motor koruma arızası" },
+        { "kind": "DI", "suffix": "UCGEN_FB", "comment": "Üçgen kontaktörü geri bildirimi" },
+        { "kind": "DO", "suffix": "SEBEKE", "comment": "Şebeke kontaktörü" },
+        { "kind": "DO", "suffix": "YILDIZ", "comment": "Yıldız kontaktörü" },
+        { "kind": "DO", "suffix": "UCGEN", "comment": "Üçgen kontaktörü" }
+      ]
+    },
+    {
+      "id": "vfd", "label": "Frekans konvertörlü sürücü (kablolu sinyaller)",
+      "signals": [
+        { "kind": "DI", "suffix": "HAZIR", "comment": "Sürücü hazır" },
+        { "kind": "DI", "suffix": "CALISIYOR", "comment": "Sürücü çalışıyor" },
+        { "kind": "DI", "suffix": "ARIZA", "comment": "Sürücü arızası" },
+        { "kind": "DO", "suffix": "CALIS", "comment": "Çalıştırma komutu" },
+        { "kind": "DO", "suffix": "RESET", "comment": "Arıza sıfırlama" },
+        { "kind": "AI", "suffix": "HIZ", "comment": "Hız / frekans geri bildirimi", "sigType": "4-20mA" },
+        { "kind": "AO", "suffix": "HIZ_REF", "comment": "Hız referansı", "sigType": "4-20mA" }
+      ]
+    },
+    {
+      "id": "contactor", "label": "Kontaktör / röle (komut + geri bildirim)",
+      "signals": [
+        { "kind": "DI", "suffix": "FB", "comment": "Konum geri bildirimi" },
+        { "kind": "DO", "suffix": "KMT", "comment": "Bobin komutu" }
+      ],
+      "match": { "blocks": ["VC_BOBIN"], "classes": ["KF"] }
+    },
+    {
+      "id": "breaker", "label": "Kesici durum izleme",
+      "signals": [
+        { "kind": "DI", "suffix": "KAPALI", "comment": "Kesici kapalı (yardımcı kontak)" },
+        { "kind": "DI", "suffix": "ACTI", "comment": "Kesici açtı (alarm kontağı)" }
+      ]
+    },
+    {
+      "id": "valve-onoff", "label": "Aç/kapa vana (iki sınır anahtarı)",
+      "signals": [
+        { "kind": "DI", "suffix": "ACIK", "comment": "Açık sınır anahtarı" },
+        { "kind": "DI", "suffix": "KAPALI", "comment": "Kapalı sınır anahtarı" },
+        { "kind": "DO", "suffix": "AC", "comment": "Aç komutu (solenoid)" }
+      ]
+    },
+    {
+      "id": "valve-mod", "label": "Oransal vana",
+      "signals": [
+        { "kind": "AI", "suffix": "KONUM", "comment": "Konum geri bildirimi", "sigType": "4-20mA" },
+        { "kind": "AO", "suffix": "KONUM_REF", "comment": "Konum referansı", "sigType": "4-20mA" }
+      ]
+    },
+    {
+      "id": "pushbutton", "label": "Buton / anahtar",
+      "signals": [ { "kind": "DI", "suffix": "", "comment": "Buton / anahtar konumu" } ],
+      "match": { "blocks": ["VC_BUTON_NO", "VC_BUTON_NC"] }
+    },
+    {
+      "id": "lamp", "label": "Sinyal lambası",
+      "signals": [ { "kind": "DO", "suffix": "", "comment": "Lamba sürme" } ],
+      "match": { "blocks": ["VC_LAMBA"], "classes": ["PF"] }
+    },
+    {
+      "id": "level-switch", "label": "Seviye / basınç anahtarı",
+      "signals": [ { "kind": "DI", "suffix": "", "comment": "Anahtar durumu" } ]
+    },
+    {
+      "id": "transmitter", "label": "Analog ölçüm vericisi (4–20 mA)",
+      "signals": [ { "kind": "AI", "suffix": "", "comment": "Ölçüm değeri", "sigType": "4-20mA" } ]
+    },
+    {
+      "id": "pt100", "label": "Sıcaklık algılayıcı (PT100)",
+      "signals": [ { "kind": "AI", "suffix": "SICAKLIK", "comment": "Sıcaklık", "sigType": "PT100" } ]
+    },
+    {
+      "id": "detector", "label": "Dedektör / alarm girişi",
+      "signals": [ { "kind": "DI", "suffix": "ALARM", "comment": "Alarm kontağı" } ]
+    },
+    {
+      "id": "meter-pulse", "label": "Sayaç (darbe çıkışı)",
+      "signals": [ { "kind": "DI", "suffix": "DARBE", "comment": "Enerji darbesi" } ]
+    },
+    {
+      "id": "heater", "label": "Isıtıcı (komut + termostat)",
+      "signals": [
+        { "kind": "DI", "suffix": "TERMOSTAT", "comment": "Termostat / aşırı sıcaklık" },
+        { "kind": "DO", "suffix": "ISIT", "comment": "Isıtıcı komutu" }
+      ]
+    }
+  ]
+}
