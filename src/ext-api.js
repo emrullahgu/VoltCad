@@ -324,6 +324,8 @@ registry.loadFlowProviders = registry.loadFlowProviders || [];
 export function registerLoadFlowProvider(fn) { registry.loadFlowProviders.push(fn); return () => { const i = registry.loadFlowProviders.indexOf(fn); if (i >= 0) registry.loadFlowProviders.splice(i, 1); }; }
 export function loadFlowResult(opts = {}) {
   for (const fn of registry.loadFlowProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Yük akışı sağlayıcısı', err); } }
+  return null;
+}
 // ---- d2y/sc2 ----
 // Çok kaynaklı kısa devre sonuçları (IEC 60909-0; src/net/shortcircuit.js, src/ext/sc2.js; docs/features/sc2.md)
 //   registerShortCircuitSource((ctx) => R | null)   ctx = {doc}; R = scAnalyze çıktısı {settings, modes, perMode, buses[],
@@ -334,6 +336,7 @@ export function registerShortCircuitSource(fn) { registry.shortCircuitSources.pu
 export function getShortCircuit(ctx = {}) {
   for (const fn of registry.shortCircuitSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('Kısa devre kaynağı', err); } }
   return null;
+}
 // ---- d2y/reports ----
 // Rapor motoru (src/reports.js, src/ext/reports.js; docs/features/reports.md) için veri kaynağı kaydı:
 //   registerReportSource('terminals', {label, fields?: [{key, label}], rows: (ctx) => object[], note?})
@@ -345,6 +348,7 @@ export function registerReportSource(key, spec) {
   const k = String(key);
   registry.reportSources[k] = spec;
   return () => { if (registry.reportSources[k] === spec) delete registry.reportSources[k]; };
+}
 // ---- d2y/lightviz ----
 // Aydınlatma hesap sonucu yayını (görselleştirme: src/ext/lightviz.js; ayrıntı: docs/features/lightviz.md)
 //   registerLightResultHook((res) => void) → kaydı kaldıran işlev
@@ -357,6 +361,7 @@ registry.lightResultHooks = registry.lightResultHooks || [];
 export function registerLightResultHook(fn) { registry.lightResultHooks.push(fn); return () => { const i = registry.lightResultHooks.indexOf(fn); if (i >= 0) registry.lightResultHooks.splice(i, 1); }; }
 export function publishLightResult(res) {
   for (const fn of registry.lightResultHooks) { try { fn(res); } catch (err) { console.warn('Aydınlatma sonucu kancası', err); } }
+}
 // ---- d2y/ugr ----
 // UGR (src/light/glare.js, src/ext/ugr.js; docs/features/ugr.md) arka plan parıltısı kaynağı:
 //   registerUgrBackground(({scene, eye, room, rho}) => ({Eind, label?}) | null)
