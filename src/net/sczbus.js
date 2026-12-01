@@ -114,6 +114,15 @@ export class SparseY {
  *   get(i, j): Zij; Z simetrik olduğundan j sütunundan okunur (sık istenen kaynak / motor düğümü j'ye yazılmalı).
  */
 export function zSolve(Y) {
+  if (ZBUS_BACKEND) { const r = ZBUS_BACKEND(Y); if (r !== undefined) return r; }
+  return zSolveLDL(Y);
+}
+// İsteğe bağlı Z-bus arka ucu (2e-3, src/net/sparse.js zSolveLU; docs/features/netsolver.md). fn(Y) → görünüm | null |
+// undefined (undefined: yerleşik LDLᵀ kullanılır). Varsayılan yok: sonuçlar değişmez. Önceki arka ucu döndürür.
+let ZBUS_BACKEND = null;
+export function setZbusBackend(fn) { const prev = ZBUS_BACKEND; ZBUS_BACKEND = typeof fn === 'function' ? fn : null; return prev; }
+/** Yerleşik pivotsuz LDLᵀ (arka uçtan bağımsız) */
+export function zSolveLDL(Y) {
   const n = Y.n;
   const dr = Float64Array.from(Y.dr), di = Float64Array.from(Y.di);
   const off = Y.off.map((m) => { const c = new Map(); for (const [k, v] of m) c.set(k, [v[0], v[1]]); return c; });
