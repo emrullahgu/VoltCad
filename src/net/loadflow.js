@@ -103,6 +103,7 @@ export function normalizeLfSettings(raw) {
     losses: o.losses !== false, report: o.report !== false,
   };
   if (o.models && typeof o.models === 'object') for (const [k, v] of Object.entries(o.models)) if (LOAD_MODELS[v]) r.models[k] = v;
+  if (o.solver === 'ybus' || (o.solver && o.solver !== 'sweep' && LF_SOLVERS[o.solver])) r.solver = o.solver; // 2e-3 (src/net/lfybus.js); kayıtlı değilse süpürme; varsayılan yazılmaz
   if (o.sources && typeof o.sources === 'object') {
     for (const [k, v] of Object.entries(o.sources)) {
       if (!v || typeof v !== 'object') continue;
@@ -393,6 +394,9 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity };
 }
 
+/** Ek çözücüler (2e-3): ad → solveLoadFlow ile aynı imzalı işlev. 'ybus' src/net/lfybus.js içe aktarılınca kaydolur. */
+export const LF_SOLVERS = {};
+
 // ---------------------------------------------------------------- sonuç türetme
 /** Ağaç / göz dalı akımı a → b yönünde [Ia, Ib, Ic, In] */
 export function branchCurrent(R, bid) {
@@ -622,7 +626,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   const T = topology(M, md);
   const solve = (extra = []) => {
     const B = buildLfNetwork(M, T, st, { lookup, extraLoads: extra });
-    const R = solveLoadFlow(B.net, { maxIt: st.maxIt, tol: st.tol, diversity: st.diversity });
+    const R = (LF_SOLVERS[st.solver] || solveLoadFlow)(B.net, { maxIt: st.maxIt, tol: st.tol, diversity: st.diversity });
     const u1 = new Map(B.net.loads.filter((l) => l.conn !== '3F').map((l) => [l.node, l.Unom]));
     const S = summarize(R, { vdRef: st.vdRef, U0: (k) => u1.get(k) ?? null });
     return { B, R, S };
