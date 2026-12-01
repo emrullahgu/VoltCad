@@ -33,27 +33,31 @@ const num = (s) => { const v = parseFloat(String(s ?? '').replace(',', '.')); re
 const yes = (s) => /^(1|E|EVET|Y|YES|TRUE|VAR)$/i.test(String(s ?? '').trim());
 
 /**
- * Kablo tipi metni → {n, cs, pe, shield, pairs} ya da null. "NYY-J 5x2,5" (5 damar, J = yeşil-sarılı), "H05VV-F 3G1,5",
- * "LiYCY 7x0,75" (ekranlı), "2x2x0,5" (çift bükümlü: 4 damar).
+ * Kablo tipi metni → {n, cs, pe, shield, pairs, parts?} ya da null. "NYY-J 5x2,5" (5 damar, J = yeşil-sarılı), "H05VV-F 3G1,5",
+ * "LiYCY 7x0,75" (ekranlı), "2x2x0,5" (çift bükümlü: 4 damar), "NYY-J 3x2,5 + 2x1,5" (bileşik: 5 damar, kesit ana grubun;
+ * parts = [{n, cs}] grupları).
  */
 export function parseCableType(s) {
   const t = String(s ?? '').replace(/×/g, 'x');
   if (!t.trim()) return null;
   let m = /(\d+)\s*[xX*]\s*2\s*[xX*]\s*(\d+(?:[.,]\d+)?)/.exec(t);
-  let n, cs, pe, pairs = 0;
+  let n, cs, pe, pairs = 0, parts = null;
   if (m) { pairs = +m[1]; n = pairs * 2; cs = num(m[2]); pe = false; }
   else {
-    const all = [...t.matchAll(/(\d+)\s*([GgXx*])\s*(\d+(?:[.,]\d+)?)/g)];
-    if (!all.length) return null;
-    m = all[all.length - 1];
-    n = +m[1]; cs = num(m[3]); pe = /g/i.test(m[2]);
+    // her grupta son eşleşme (tip kodundaki "N2X2Y" gibi parçalar atlanır); bileşik tip ("NYY-J 3x2,5 + 2x1,5", "4x35+1x16"):
+    // '+' ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubun
+    const groups = t.split('+').map((x) => [...x.matchAll(/(\d+)\s*([GgXx*])\s*(\d+(?:[.,]\d+)?)/g)].pop()).filter(Boolean);
+    if (!groups.length) return null;
+    m = groups[0];
+    n = groups.reduce((a, g) => a + +g[1], 0); cs = num(m[3]); pe = groups.some((g) => /g/i.test(g[2]));
+    if (groups.length > 1) parts = groups.map((g) => ({ n: +g[1], cs: num(g[3]) }));
     // "-J" / "-JZ" eki: yeşil-sarı damarlı (VDE tip kodu alışkanlığı); "-O": yeşil-sarısız
     if (!pe && /-J[ZB]?\b/i.test(t)) pe = true;
   }
   if (!(n >= 1 && n <= 200)) return null;
   // ekran: tip kodunda "CY" / "CH" (örgülü ekran), "(St)", "-C", ya da açıkça EKRAN / SHIELD / SCREEN
   const shield = /(C[YH]\b|CY|EKRAN|SHIELD|SCREEN|\(ST\)|\bST\b|-C\b)/i.test(t);
-  return { n, cs, pe, shield, pairs };
+  return parts ? { n, cs, pe, shield, pairs, parts } : { n, cs, pe, shield, pairs };
 }
 
 /** Varsayılan damarlar: [{id, color, cs, role, no}] */
@@ -91,6 +95,7 @@ export function parseCoreList(s, cs = null) {
 export function coresText(spec) {
   if (!spec) return '';
   const cs = spec.cs != null ? String(+spec.cs).replace('.', ',') : '?';
+  if (spec.parts?.length > 1) return spec.parts.map((p) => `${p.n}x${p.cs != null ? String(+p.cs).replace('.', ',') : '?'}`).join('+');
   return spec.pairs ? `${spec.pairs}x2x${cs}` : `${spec.n}${spec.pe ? 'G' : 'x'}${cs}`;
 }
 

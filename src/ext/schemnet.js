@@ -194,7 +194,9 @@ export function assignCable(o, H = getHost()) {
   const ws = selectedWires(M.sn, H);
   if (!ws.length) throw new Error('Kabloya atanacak telleri seçin');
   const per = new Map();
-  let cable = o.cable || null, ref;
+  // diyalog eski modeldeki kablo kaydını verir: bu modeldeki karşılığı (UID / tam tanım / DT) — kullanım haritası nesne kimliğiyle çalışır
+  const cur = o.cable ? (M.idx.resolve(o.cable.uid) || M.idx.resolve(o.cable.full) || M.idx.resolve(o.cable.dt) || o.cable) : null;
+  let cable = cur, ref;
   if (!cable) {
     const spec = o.spec || {};
     if (!String(spec.dt || '').trim()) throw new Error('Kablo DT\'si gerekli (ör. -W1)');
@@ -213,7 +215,7 @@ export function assignCable(o, H = getHost()) {
   // bu kabloda seçili olmayan tellerin dolu damarları korunur
   const keep = new Map();
   const sel = new Set(ws);
-  if (o.cable) for (const [id, list] of M.usage.get(o.cable)?.cores || []) if (list.some((w) => !sel.has(w))) keep.set(id, list[0].signal);
+  if (cur) for (const [id, list] of M.usage.get(cur)?.cores || []) if (list.some((w) => !sel.has(w))) keep.set(id, list[0].signal);
   const { assign, overflow } = autoAssign(cable, ws, { keep });
   for (const [d, ch] of wireCableChanges(assign, ref)) { if (!per.has(d)) per.set(d, []); per.get(d).push(...ch); }
   commitAcross(H.doc, per, `KABLO: ${cable.full || cable.dt || o.spec?.dt}`, { journal: { cmd: 'KABLO' } });
@@ -460,7 +462,8 @@ async function wireNumDialog() {
       fmt.placeholder = SCHEMES[scheme.value].format;
       const plan = planWireNumbers(sn, read());
       const list = [...plan.numbers].filter(([s]) => s.wires.length).slice(0, 60);
-      preview.replaceChildren(...list.map(([s, no]) => h('div', {}, `${no || '—'} · ${s.name || 'adsız'} · ${[...new Set(s.pins.map((p) => p.ref))].slice(0, 4).join(', ')}`)));
+      preview.replaceChildren(...(plan.warnings || []).map((t) => h('div', { style: 'color:var(--warn,#c80)' }, `Uyarı: ${t}`)),
+        ...list.map(([s, no]) => h('div', {}, `${no || '—'} · ${s.name || 'adsız'} · ${[...new Set(s.pins.map((p) => p.ref))].slice(0, 4).join(', ')}`)));
     };
     for (const x of [scheme, fmt, unnamed, start, keep]) { x.oninput = upd; x.onchange = upd; }
     upd();

@@ -51,7 +51,7 @@ export function signalNo(s) {
  * Numara planı.
  * @param {object} sn buildSchemNet çıktısı
  * @param {object} opt normalizeOptions alanları; only: 'all' | Set<signal> (yalnız bu sinyaller yeniden numaralanır)
- * @returns {{numbers: Map<signal, string>, wires: Map<wire, string>, kept: number}}
+ * @returns {{numbers: Map<signal, string>, wires: Map<wire, string>, kept: number, warnings: string[]}}
  */
 export function planWireNumbers(sn, opt = {}) {
   const o = normalizeOptions(opt);
@@ -69,10 +69,19 @@ export function planWireNumbers(sn, opt = {}) {
     else if (only && !only.has(s)) numbers.set(s, '');
   }
   const counters = new Map();
+  const warnings = [];
   const next = (scope, build) => {
     let n = counters.get(scope) ?? o.start;
-    let txt;
-    do { txt = build(n); n++; } while (used.has(txt) && n < o.start + 1e6);
+    let txt = build(n);
+    // sayaçsız biçim ({N} yok; ör. yazılırken "{S}.{C}."): numara sayaçla değişmez — çakışma kabul edilir, döngü yok
+    if (txt === build(n + 1)) {
+      if (used.has(txt) && !warnings.length) warnings.push('Biçimde {N} sayacı yok: aynı numara birden çok sinyale verilecek');
+      counters.set(scope, n + 1);
+      used.add(txt);
+      return txt;
+    }
+    n++;
+    while (used.has(txt) && n < o.start + 1e6) { txt = build(n); n++; }
     counters.set(scope, n);
     used.add(txt);
     return txt;
@@ -99,7 +108,7 @@ export function planWireNumbers(sn, opt = {}) {
   }
   const wires = new Map();
   for (const s of sigs) { const no = numbers.get(s); for (const w of s.wires) wires.set(w, only && !only.has(s) ? String(w.data?.no ?? '') : no); }
-  return { numbers, wires, kept, options: o };
+  return { numbers, wires, kept, options: o, warnings };
 }
 
 /** Tel etiketi (TEXT) — en uzun parçanın ortasında; dikey parçada 90° döndürülmüş, telin solunda */

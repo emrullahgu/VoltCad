@@ -82,7 +82,9 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
 - Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telin `_wire.cable` (UID; çözülemezse DT) ve `_wire.core`
   alanlarıdır. Araştırma belgesi §4.4'teki `Cable.calcRef` (hesap kablosu bağı) bu birimde yoktur (bkz. sınırlar).
 - Tip ayrıştırma: `5G1,5` (G: yeşil-sarılı), `4x16` (x: yeşil-sarısız; `-J` eki yeşil-sarılı, `-O` eki yeşil-sarısız),
-  `2x2x0,5` (çift bükümlü), ekran: tip kodunda `CY` / `CH` / `(St)` / `-C` ya da EKRAN / SHIELD.
+  `2x2x0,5` (çift bükümlü), ekran: tip kodunda `CY` / `CH` / `(St)` / `-C` ya da EKRAN / SHIELD. Bileşik tip
+  (`NYY-J 3x2,5 + 2x1,5`, `4x35+1x16`): `+` ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubundur; her grupta
+  son `NxS` eşleşmesi alınır (tip kodundaki `N2X2Y` gibi parçalar atlanır).
 - Damar renkleri **HD 308 S2** dizileriyle (veri):
   - yeşil-sarılı: 3G → GNYE BU BN · 4G → GNYE BN BK GY · 5G → GNYE BU BN BK GY
   - yeşil-sarısız: 2x → BU BN · 3x → BN BK GY · 4x → BU BN BK GY · 5x → BU BN BK GY BK
@@ -90,7 +92,8 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
   - Görev: GNYE → PE, BU → N (renk kodlu kablolarda), diğer renkli → L, numaralı → sinyal.
 - Otomatik atama: her sinyal bir damar. PE → yeşil-sarı; N → mavi; L1/L2/L3 → sıradaki faz damarları; öteki potansiyeller →
   sıradaki boş damar (yeşil-sarı ve mavi ayrılır, ekran kullanılmaz). Mevcut kabloya eklemede seçili olmayan tellerin dolu
-  damarları korunur. Damar kalmazsa kullanıcıya bildirilir.
+  damarları korunur (KABLO diyaloğundan gelen kablo kaydı güncel modelde UID / tam tanım / DT ile yeniden çözülür). Damar
+  kalmazsa kullanıcıya bildirilir.
 - Kaynak / hedef: atanmış teller yukarıdan aşağı (eşitse soldan sağa) yönlendirilir; baş uçlardaki cihazlar kaynak, son
   uçlardakiler hedeftir (elle `KAYNAK` / `HEDEF` önceliklidir).
 
@@ -108,7 +111,11 @@ Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel
 "Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir. "Yalnız seçili":
 seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
-telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir.
+telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
+numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale verilir ve önizlemede uyarı gösterilir.
+
+Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; uç başka tele T bağlantısıyla bağlıysa
+sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
 
 ## Kalıcılık
 
@@ -140,6 +147,7 @@ Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`
 | `SCHEM.TELUCU` | uyarı | Tel ucu boşta |
 | `SCHEM.KISADEVRE` | hata | Bir potansiyelde iki farklı güçlü ad (L1 ↔ L2, L1 ↔ PE …) |
 | `SCHEM.KOPRULU` | uyarı | Aktarmayan cihazın (bobin, lamba, motor) iki ucu aynı telde |
+| `SCHEM.KONTAKKOPRU` | uyarı | Kontak / buton / klemensin iki ucu aynı telde (bölünmemiş tel üzerine bırakılmış; iki taraf tek sinyal olur) |
 | `SCHEM.PERENK` | hata | PE potansiyeli yeşil-sarı değil ya da yeşil-sarı tel PE dışında |
 | `SCHEM.NRENK` | uyarı | N potansiyelindeki tel mavi değil |
 | `SCHEM.AYNIAD` | bilgi | Aynı adlı potansiyel birbirine bağlı olmayan parçalarda (PE / PEN hariç) |
@@ -148,7 +156,7 @@ Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`
 | `KLM.KOPRUPOT` | hata | Köprü farklı adlı potansiyelleri birleştiriyor |
 | `KLM.FISPIN` | uyarı | Fiş pin numarası 1…PINSAYISI dışında |
 | `KLM.SEVIYE` | uyarı | SEVIYE / KTUR geçersiz |
-| `KLM.PETUR` | uyarı | KTUR=PE klemens PE potansiyelinde değil |
+| `KLM.PETUR` | uyarı | KTUR=PE klemens PE potansiyelinde değil; ya da PE potansiyelinde KTUR=L / N / SIGORTALI / AYIRMALI (PEN'de N kabul edilir; genel klemens bildirilmez) |
 | `KBL.TIPYOK` | uyarı | Damarlar belirlenemedi |
 | `KBL.KABLOYOK` | hata | Tel tanımı olmayan kabloya atanmış |
 | `KBL.DAMARYOK` | hata | Kabloda olmayan damar |

@@ -452,7 +452,16 @@ export function otherRefs(sn, node) {
 }
 /** Telin uç başvuruları: [baş, son] — doğrudan dokunan uçlar; yoksa sinyaldeki öteki uçlar ('…' ile) */
 export function wireEnds(sn, w) {
-  return w.ends.map((list) => [...new Set(list.map((n) => n.ref))].sort(natural).join(', '));
+  const direct = w.ends.map((list) => [...new Set(list.map((n) => n.ref))].sort(natural));
+  return direct.map((refs, side) => {
+    if (refs.length) return refs.join(', ');
+    // T bağlantısıyla ya da başka tel üzerinden bağlanan uç: sinyaldeki öteki uçlar (karşı uçtakiler hariç)
+    const s = w.signal;
+    if (!s) return '';
+    const other = new Set(direct[1 - side]);
+    const rest = [...new Set([...s.pins, ...s.defs].map((n) => n.ref).filter((r) => r && !other.has(r)))].sort(natural);
+    return rest.length ? `… ${rest.join(', ')}` : '';
+  });
 }
 
 // ---------------------------------------------------------------- denetim
@@ -463,6 +472,7 @@ export const CODES = {
   OPENEND: { code: 'SCHEM.TELUCU', severity: 'warning', title: 'Tel ucu boşta (sembol ucuna, başka tele ya da tanım noktasına değmiyor)', fix: 'Tel ucunu bir sembol ucuna / tel köşesine taşıyın; kesişen teller bağlantı sayılmaz' },
   SHORT: { code: 'SCHEM.KISADEVRE', severity: 'error', title: 'Farklı potansiyeller birbirine bağlı (kısa devre)', fix: 'Bağlantıyı, köprüyü ya da potansiyel tanımını düzeltin', fixCmd: 'POTANSIYEL' },
   BYPASS: { code: 'SCHEM.KOPRULU', severity: 'warning', title: 'Potansiyel aktarmayan cihazın uçları aynı tele bağlı (bobin / lamba kısa devre)', fix: 'Telleri ayırın' },
+  SHORTED: { code: 'SCHEM.KONTAKKOPRU', severity: 'warning', title: 'Kontak / buton / klemens uçları aynı tele bağlı (cihaz köprülenmiş; tel bölünmemiş)', fix: 'Teli cihazın iki ucu arasında bölün (BREAK / KOPAR) ya da sembolü telden ayırın' },
   PECOLOR: { code: 'SCHEM.PERENK', severity: 'error', title: 'Yeşil-sarı renk kuralı: PE yalnız yeşil-sarı, yeşil-sarı yalnız PE', fix: 'Tel rengini ya da potansiyeli düzeltin (TELOZELLIK)', fixCmd: 'TELOZELLIK', clause: 'IEC 60445 Madde 6.2 (koruma iletkeni yeşil-sarı); IEC 60204-1 Madde 13.2.2' },
   NCOLOR: { code: 'SCHEM.NRENK', severity: 'warning', title: 'Nötr iletkeni mavi değil', fix: 'N potansiyelindeki telin rengini mavi (BU) yapın', fixCmd: 'TELOZELLIK', clause: 'IEC 60445 Madde 6.2 (nötr mavi); IEC 60204-1 Madde 13.2.3' },
   SAMENAME: { code: 'SCHEM.AYNIAD', severity: 'info', title: 'Aynı adlı potansiyel birbirine bağlı olmayan parçalarda', fix: 'Parçaları kesinti noktasıyla birleştirin ya da adları ayırın' },
@@ -502,14 +512,16 @@ export function netFindings(sn) {
     const srcs = p.strong.map((x) => x.src);
     F(CODES.SHORT, srcs, `Potansiyeller birbirine bağlı: ${p.conflict.join(' ↔ ')} (${srcs.map((x) => `${x.t === 'def' ? 'tanım' : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ')})`, p.conflict.map(potKey).sort().join('|'));
   }
-  // potansiyel aktarmayan cihaz uçları aynı sinyalde
+  // cihaz uçları aynı sinyalde: potansiyel aktarmayan (bobin / lamba kısa devre) ya da aktaran (kontak / klemens köprülenmiş;
+  // ör. bölünmemiş telin üzerine bırakılan kontak — iki taraf tek sinyal olur ve aynı tel numarasını alır)
   for (const f of sn.fns) {
-    if (TRANSFER_KINDS.has(f.kind) || f.def.nodevice) continue;
+    if (f.def.nodevice) continue;
+    const C = TRANSFER_KINDS.has(f.kind) ? CODES.SHORTED : CODES.BYPASS;
     const list = sn.pinsOf(f);
     const seen = new Map();
     for (const n of list) {
       const s = sn.signalOf(n);
-      if (seen.has(s)) F(CODES.BYPASS, [n], `${fnTag(f)} (${where(sn, f, f.sheet)}): ${seen.get(s).name} ve ${n.name} uçları aynı tele bağlı`, `${seen.get(s).i}-${n.i}`);
+      if (seen.has(s)) F(C, [n], `${f.def.terminal ? pinRefText(f, '') : fnTag(f)} (${where(sn, f, f.sheet)}): ${seen.get(s).name} ve ${n.name} uçları aynı tele bağlı`, `${seen.get(s).i}-${n.i}`);
       else seen.set(s, n);
     }
   }

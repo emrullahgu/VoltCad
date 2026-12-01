@@ -177,8 +177,12 @@ export function terminalFindings(strips, sn = null) {
     for (const t of s.terminals) {
       const lt = t.levelText;
       if ((lt != null && String(lt).trim() && !(parseInt(lt, 10) >= 1 && /^\s*\d+\s*$/.test(String(lt)))) || t.badKind) F(CODES.LEVEL, [t], `${name}:${t.no || '?'}: ${t.badKind ? `KTUR "${getTag(t.fn.e, KIND_TAG)}"` : `SEVIYE "${lt}"`} geçersiz`);
-      const declaredPE = kindOf(t.fn) === 'PE';
-      if (declaredPE && t.potType && t.potType !== 'PE' && t.potType !== 'PEN') F(CODES.PEKIND, [t], `${name}:${t.no || '?'}: PE klemensi ${t.potential || 'adsız'} potansiyelinde`);
+      const kd = kindOf(t.fn);
+      if (kd === 'PE' && t.potType && t.potType !== 'PE' && t.potType !== 'PEN') F(CODES.PEKIND, [t], `${name}:${t.no || '?'}: PE klemensi ${t.potential || 'adsız'} potansiyelinde`);
+      // tersi: PE potansiyelinde faz / nötr / sigortalı / ayırmalı klemens (PEN'de nötr klemensi kabul edilir)
+      else if ((t.potType === 'PE' && ['L', 'N', 'FUSE', 'DISC'].includes(kd)) || (t.potType === 'PEN' && ['L', 'FUSE', 'DISC'].includes(kd))) {
+        F(CODES.PEKIND, [t], `${name}:${t.no || '?'}: ${TERMINAL_KINDS[kd]} klemensi (KTUR=${getTag(t.fn.e, KIND_TAG)}) ${t.potential || 'PE'} potansiyelinde`, 'ters');
+      }
       if (s.plug && s.pinCount) {
         const v = parseInt(t.no, 10);
         if (!(Number.isFinite(v) && String(v) === String(t.no).trim() && v >= 1 && v <= s.pinCount)) F(CODES.PLUGPIN, [t], `${name} (fiş, ${s.pinCount} pin): "${t.no || '?'}" pini geçersiz`);
