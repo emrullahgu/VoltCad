@@ -418,3 +418,15 @@ export function getDemandSummary(ctx = {}) {
   for (const fn of registry.demandSummarySources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Talep özeti kaynağı', err); } }
   return null;
 }
+// ---- d2v/motorstart ----
+// Statik motor kalkışı (src/net/motorstart.js, src/ext/motorstart.js MOTORKALKIS; docs/features/motorstart.md)
+//   registerMotorStartProvider((opts) => sonuç | null)
+//       Motor kalkışı etüdünü sonraki birimlere (flicker, jeneratör boyutlandırma, raporlar) açar; çıkış işlevi döndürür.
+//       opts: {mode?: işletme modu kimliği, settings?: ayar yaması}. Sonuç: runMotorStart çıktısı ({motors, cases, sequence, issues…}).
+//   motorStartResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.motorStartProviders = registry.motorStartProviders || [];
+export function registerMotorStartProvider(fn) { registry.motorStartProviders.push(fn); return () => { const i = registry.motorStartProviders.indexOf(fn); if (i >= 0) registry.motorStartProviders.splice(i, 1); }; }
+export function motorStartResult(opts = {}) {
+  for (const fn of registry.motorStartProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Motor kalkışı sağlayıcısı', err); } }
+  return null;
+}
