@@ -6,6 +6,7 @@ import {
   harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtTR, projectHarmonicProfiles,
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
+import { calcInputChanged } from './findings.js';
 
 const KEY = 'harmonics';
 let fallback = null;
@@ -17,7 +18,7 @@ export function hmState() {
   return normalizeState(extData(KEY, structuredClone(DEFAULTS)));
 }
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 300); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 300); };
 
 const WARN = 'color:#c98a00';
 const NOTE = 'Hesap kararlı durum tahminidir; IEEE 519 sınırları PCC\'de ölçümle (istatistiksel) değerlendirilir. Varsayılan değerler (400 V, 1000 kVA / %6 trafo, ideal 6 darbeli 500 A yük) yalnız örnek girdidir — '

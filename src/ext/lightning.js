@@ -17,6 +17,8 @@ import {
 } from '../lightning.js';
 import { pathOf } from '../modify2.js';
 import { boqCsv } from '../boq.js';
+import { lpsFindings, reportFinding } from '../rules/calcfind.js';
+import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
 
 const KEY = 'lightning';
@@ -35,7 +37,7 @@ function state() {
   return s;
 }
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 const toM = () => getHost().unitMm() / 1000;
 const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));
@@ -737,35 +739,32 @@ registerReportSection((D, ctx = {}) => {
     D.para(`${p.nRods} yakalama çubuğu (${p.heights || '—'}), ${p.refZ != null ? `çatı referans düzlemi +${f(p.refZ, 2)} m, ` : ''}r = √(2Rh − h²). Komşu uç çifti ${p.pairs}, p = R − √(R² − (d/2)²) > h olan ${p.pairsBad}. `
       + `Çatı ${f(p.roofArea, 1)} m², korunmayan ${f(p.area, 2)} m² (%${f(p.ratio * 100, 2)}).`, 8.5, { gap: 0.6 });
     D.para(p.protected ? 'Çatı referans düzlemi yuvarlanan küreye karşı korunuyor.' : 'Çatıda korunmayan alan var.', 8.5, { bold: true, color: p.protected ? OKC : BADC, gap: 1 });
-    if (!p.protected) ctx.issues?.push(`Yıldırımdan korunma (plan): korunmayan çatı alanı ${f(p.area, 2)} m²`);
   }
   if (L.section) {
     const s = L.section;
     D.para(`Yuvarlanan küre — kesit (LPS ${s.cls}, R = ${s.R} m)`, 9, { bold: true, gap: 0.6 });
     D.para(`Profil yüksekliği ${f(s.height, 2)} m; köprü yayı ${s.bridges}, yakalama düzenine değme ${s.nLps}, yapıya değme ${s.nStruct}.`, 8.5, { gap: 0.6 });
     D.para(s.protected ? 'Kesitte küre yapıya değmiyor.' : `Kesitte küre yapıya ${s.nStruct} yerde değiyor.`, 8.5, { bold: true, color: s.protected ? OKC : BADC, gap: 1 });
-    if (!s.protected) ctx.issues?.push(`Yıldırımdan korunma (kesit): küre yapıya ${s.nStruct} yerde değiyor`);
   }
   if (L.mesh) {
     const m = L.mesh;
     D.para(`Ağ (göz) yöntemi (LPS ${m.cls}, w = ${m.w} × ${m.w} m)`, 9, { bold: true, gap: 0.6 });
     D.para(`${m.cells} göz, en büyük ${f(m.maxA, 2)} × ${f(m.maxB, 2)} m; sınırı aşan ${m.bad}; ağ dışı çatı ${f(m.uncovered, 2)} m² / ${f(m.roofArea, 1)} m²; kenar örtüsü %${f(m.edgeRatio * 100, 1)}${m.edgeAsCond ? " (çatı kenarı çevre iletkeni sayıldı)" : ""}.`, 8.5, { gap: 0.6 });
     D.para(m.pass ? 'Ağ yöntemi koşulu sağlanıyor.' : 'Ağ yöntemi koşulu sağlanmıyor.', 8.5, { bold: true, color: m.pass ? OKC : BADC, gap: 1 });
-    if (!m.pass) ctx.issues?.push('Yıldırımdan korunma (ağ): göz boyutu/örtü koşulu sağlanmıyor');
   }
   if (L.down) {
     const d = L.down;
     D.para(`İniş iletkenleri (LPS ${d.cls})`, 9, { bold: true, gap: 0.6 });
     D.para(`Çevre P = ${f(d.P, 2)} m, d = ${d.d} m → n = max(2; P/d yukarı yuvarlanır) = ${d.nReq}; yerleştirilen ${d.n} (${d.mode === 'corner' ? 'köşeler + ara inişler' : 'eşit aralık'}), en büyük aralık ${f(d.maxGap, 2)} m${d.Hb ? `, iniş boyu ${f(d.Hb, 2)} m` : ''}.`, 8.5, { gap: 1 });
-    if (d.n < d.nReq) ctx.issues?.push(`Yıldırımdan korunma: iniş sayısı ${d.n} < gerekli ${d.nReq}`);
   }
   const r = separationDistance(sepInputs(st));
   if (r.ok) {
     D.para('Ayırma mesafesi (6.3, Denk. 4)', 9, { bold: true, gap: 0.6 });
     D.para(`s = ki·(kc/km)·l = ${f(r.ki, 2)}·(${f(r.kc, 2)}/${f(r.km, 2)})·${f(r.l, 2)} = ${f(r.s, 3)} m (ki Tablo 10, km ${st.kmKey === 'user' ? 'üretici verisi' : 'Tablo 11'}, kc ${st.kcMode === 'user' ? 'kullanıcı girdisi' : `Tablo 12, n = ${Math.round(num(st.nDown))}`})`
       + (r.pass != null ? `; mevcut d = ${f(r.dist, 3)} m — ${r.pass ? 'uygun' : 'UYGUN DEĞİL'}` : ''), 8.5, { gap: 1, color: r.pass === false ? BADC : null });
-    if (r.pass === false) ctx.issues?.push(`Yıldırımdan korunma: ayırma mesafesi d = ${f(r.dist, 3)} m < s = ${f(r.s, 3)} m`);
   }
+  // uygunsuzluklar (plan, kesit, ağ, iniş, ayırma — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
+  for (const x of lpsFindings(st, r, { f })) reportFinding(ctx, x);
   const b = lpsBoq(H.modelDoc || H.doc, { toM: toM(), defaultL: st.Hb });
   if (b.rows.length) D.table([{ t: 'Metraj kalemi', w: 60 }, { t: 'Miktar', w: 15, align: 'right' }, { t: 'Birim', w: 10 }, { t: 'Not', w: 15 }], b.rows.map((x) => [x.item, f(x.qty, 1), x.unit, x.note || '']), { pt: 7.5 });
   D.para('Kabuller: tüm uçlar düz çatı referans düzleminde; yükseklikler bu düzlemden. ' + LIMITS, 7.6, { color: '0.3 0.3 0.35' });

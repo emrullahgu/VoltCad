@@ -7,6 +7,8 @@ import {
 } from '../mvprot.js';
 import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
+import { protFindings, reportFinding } from '../rules/calcfind.js';
+import { calcInputChanged } from './findings.js';
 
 const KEY = 'mvprot';
 let fallback = null;
@@ -31,7 +33,7 @@ function normDevice(d) {
   d.id ||= t.id;
 }
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 export const NOTE = 'Ters zamanlı eğriler IEC 60255-151:2009 denklem (1): t = TMS·[k/((I/Is)^α − 1) + c]; GD/GS üzerinde denklem (2) ile sabit süre. '
   + 'Eğrinin etkin aralığı 2·Is … GD (GD ≥ 20·Is ve GT, 1,0…1,3·Is arasında — üretici beyanı); aralık dışı noktalar uyarıyla gösterilir. '
@@ -542,7 +544,6 @@ registerReportSection((D, ctx = {}) => {
     const res = c.status === 'ok' ? 'UYGUN' : c.status === 'bad' ? 'UYGUN DEĞİL' : 'değerlendirilemedi';
     crow.push({ cells: [`${p.up.name} → ${p.down.name}`, `${c.label} (${FAULT_LABEL[c.F]})`, f(c.I, 0), c.Iup == null ? '—' : f(c.Iup, 1), `${tS(c.tup)}${c.upStage ? ` (${c.upStage})` : ''}`, `${tS(c.tdown)}${c.downStage ? ` (${c.downStage})` : ''}`, c.dt == null ? '—' : isFinite(c.dt) ? f(c.dt, 3) : '∞', res + (c.reason ? ` — ${c.reason}` : '')],
       colors: [null, null, null, null, null, null, null, c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC] });
-    if (c.status === 'bad') ctx.issues?.push(`Koruma koordinasyonu: ${p.up.name} → ${p.down.name}, ${c.label}: t_üst − t_alt = ${f(c.dt, 3)} s < CTI ${f(coord.cti, 3)} s`);
   }
   if (crow.length) D.table([{ t: 'Çift (üst → alt)', w: 20 }, { t: 'Arıza', w: 13 }, { t: 'I alt A', w: 9, align: 'right' }, { t: 'I üst A', w: 9, align: 'right' }, { t: 't üst s', w: 12, align: 'right' }, { t: 't alt s', w: 12, align: 'right' }, { t: 'Fark s', w: 7, align: 'right' }, { t: 'Sonuç', w: 18 }], crow, { pt: 7 });
   else D.para('Koordinasyon çifti için arıza akımı girilmemiş.', 8.5);
@@ -550,8 +551,9 @@ registerReportSection((D, ctx = {}) => {
   for (const t of coord.trafos) for (const c of t.checks) {
     const res = c.status === 'ok' ? 'UYGUN' : c.status === 'bad' ? 'UYGUN DEĞİL' : 'değerlendirilemedi';
     D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tS(c.tdev)} s: ${res}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
-    if (c.status === 'bad') ctx.issues?.push(`Koruma koordinasyonu: ${t.tr.name} ${c.label} sağlanmıyor`);
   }
+  // uygunsuzluklar (çiftler, ardından trafo kontrolleri — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
+  for (const x of protFindings(coord, { f, report: true })) reportFinding(ctx, x);
   D.para('Kabuller ve sınırlamalar: ' + NOTE, 7.6, { color: '0.3 0.3 0.35' });
 });
 

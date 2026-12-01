@@ -8,6 +8,7 @@
 //   Z(h) = Zs·Zb / (Zs + Zb);  Vh = Ih·|Z(h)|;  paralel rezonans h_r = √(Xc / (X1 + XL))  (p = 0: √(Sk/Qc))
 //   THDi = √ΣIh² / I1;  TDD = √ΣIh² / IL;  THDv = √ΣVh² / U1  (h = 2…50)
 //   FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)²  (h = 1…50);  Imax(pu) = √(PLL-R(pu) / (1 + FHL·PEC-R(pu)))
+import { harmFindings, reportFinding } from './rules/calcfind.js';
 
 export const H_MAX = 50;
 const SQ3 = Math.sqrt(3);
@@ -740,16 +741,16 @@ function pdfSpectrum(D, r) {
  * Elektrik hesap raporu "Ek hesaplar" bölümü.
  * @param {object} D PdfDoc (ya da vekili)
  * @param {object} st harmonik proje verisi (extData('harmonics'))
- * @param {{f?: Function, issues?: string[]}} ctx
+ * @param {{f?: Function, issues?: string[], findings?: object[]}} ctx uygunsuzluklar ctx.issues'a (metin) ve ctx.findings'e
+ *   (bulgu şeması; src/rules/calcfind.js harmFindings) eklenir
  */
 export function harmonicsReport(D, st, ctx = {}) {
   const f = ctx.f || fmtTR;
-  const issues = ctx.issues;
   const r = analyze(st);
   D.heading('Harmonik analizi (IEEE 519-2022, IEC 61000-3-6, IEEE C57.110)', 2);
   if (!r.ok) {
     D.para('Hesap yapılamadı: ' + r.errors.join('; '), 9, { color: RC.bad });
-    issues?.push('Harmonik analizi: girdiler eksik/hatalı');
+    for (const x of harmFindings(r, { f, report: true })) reportFinding(ctx, x);
     return r;
   }
   const n = r.net;
@@ -792,13 +793,12 @@ export function harmonicsReport(D, st, ctx = {}) {
   if (r.res) {
     const rs = r.res;
     D.para(`Paralel rezonans: h_r = √(Xc/(X1 + XL)) = ${f(rs.hr, 3)} (fr = ${f(rs.fr, 1)} Hz)${rs.hrSimple != null ? `; reaktörsüz kontrol √(Sk/Qc) = ${f(rs.hrSimple, 3)}` : ''}${rs.hs ? `; filtre seri rezonansı h_s = 1/√p = ${f(rs.hs, 3)} (${f(rs.fs, 1)} Hz)` : ''}; |Z(h_r)| = ${f(rs.Zpeak * 1000, 2)} mΩ.`, 8.8, { gap: 0.6 });
-    if (rs.near.length) { D.para(`Uyarı: h_r, akım bulunan ${rs.near.join(', ')}. harmoniğe ±%10 yakın — rezonans riski.`, 8.8, { bold: true, color: RC.bad }); issues?.push(`Harmonik: paralel rezonans h_r = ${f(rs.hr, 2)} — ${rs.near.join(', ')}. harmoniğe yakın`); }
+    if (rs.near.length) D.para(`Uyarı: h_r, akım bulunan ${rs.near.join(', ')}. harmoniğe ±%10 yakın — rezonans riski.`, 8.8, { bold: true, color: RC.bad });
   }
   const t = r.tr;
   D.para(`Trafo: FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)² = ${f(t.sumH2, 4)} / ${f(t.sumSq, 4)} = ${f(t.FHL, 3)}; K = ${f(t.K, 3)} (UL 1561, toplam rms akım = anma akımı kabulüyle)${t.KIR != null ? `; mevcut yükte K = Σ(Ih/IR)²h² = ${f(t.KIR, 3)} (IR = ${f(t.IR, 1)} A, Irms/IR = ${f(t.loadPu, 3)})` : ''}.`, 8.8, { gap: 0.6 });
   if (t.Imax != null && Number.isFinite(t.Imax)) {
     D.para(`IEEE C57.110: Imax(pu) = √(PLL-R/(1 + FHL·PEC-R)) = √(${f(t.PLLR, 3)}/(1 + ${f(t.FHL, 3)}·${f(t.PECR, 3)})) = ${f(t.Imax, 3)} pu${t.PLLRassumed ? ' (PLL-R = 1 + PEC-R kabulü)' : ''}${t.Smax != null ? ` → izin verilen yük ${f(t.Smax, 0)} kVA; mevcut Irms/IR = ${f(t.loadPu, 3)} ${t.ok ? '≤' : '>'} Imax — ${t.ok ? 'UYGUN' : 'UYGUN DEĞİL'}` : ''}.`, 8.8, { bold: t.ok === false, color: t.ok == null ? null : t.ok ? RC.ok : RC.bad, gap: 0.6 });
-    if (t.ok === false) issues?.push(`Harmonik: trafo yükü Irms/IR = ${f(t.loadPu, 2)} > Imax = ${f(t.Imax, 2)} pu (IEEE C57.110)`);
   }
   D.para(`Nötr (dengeli 3F4T): IN = √Σ(3·I3k)² = ${f(r.neutral.IN, 1)} A, IN/Ifaz,rms = ${f(r.neutral.ratio, 3)}.`, 8.8, { gap: 0.6 });
   const c = r.cab;
@@ -812,9 +812,7 @@ export function harmonicsReport(D, st, ctx = {}) {
   }
   for (const w of r.warnings) D.para('Uyarı: ' + w, 8, { color: RC.warn, gap: 0.4 });
   D.para('Kabuller: ' + ASSUMPTIONS.join(' '), 7.6, { color: RC.note });
-  if (ie.cls && !ie.tddOk) issues?.push(`Harmonik: TDD = %${f(r.TDD, 2)} > %${f(ie.cls.tdd, 1)} (IEEE 519)`);
-  if (ie.cls && !ie.indIok) issues?.push(`Harmonik: ${ie.badI.join(', ')}. akım harmonikleri IEEE 519 sınırını aşıyor`);
-  if (ie.vlim && !ie.thdvOk) issues?.push(`Harmonik: THDv = %${f(r.THDv, 2)} > %${f(ie.vlim.thd, 1)} (IEEE 519)`);
-  if (ie.vlim && !ie.indVok) issues?.push(`Harmonik: ${ie.badV.join(', ')}. gerilim harmonikleri IEEE 519 sınırını aşıyor`);
+  // uygunsuzluklar (rezonans, trafo, TDD, bireysel akım, THDv, bireysel gerilim — eski sıra ve metin): bulgu şemasıyla
+  for (const x of harmFindings(r, { f, report: true })) reportFinding(ctx, x);
   return r;
 }
