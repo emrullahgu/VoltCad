@@ -374,3 +374,15 @@ export function ugrBackground(ctx) {
   for (const fn of registry.ugrBackgrounds) { try { const r = fn(ctx); if (r && r.Eind > 0) return r; } catch (err) { console.warn('UGR arka plan kaynağı', err); } }
   return null;
 }
+// ---- d2z/room ----
+// Oda modeli (src/light/room.js, src/ext/room.js ODA; docs/features/room.md) sonraki birimlere (radyozite L9, gün ışığı,
+// UGR arka planı) açılır:
+//   registerRoomProvider((ctx) => Room[] | null)   ctx = {doc}; Room: buildRoom çıktısı (metre). Çıkış işlevi döndürür.
+//   getRooms(ctx?) → tüm sağlayıcıların odaları (hatalı sağlayıcı yok sayılır)
+registry.roomProviders = registry.roomProviders || [];
+export function registerRoomProvider(fn) { registry.roomProviders.push(fn); return () => { const i = registry.roomProviders.indexOf(fn); if (i >= 0) registry.roomProviders.splice(i, 1); }; }
+export function getRooms(ctx = {}) {
+  const out = [];
+  for (const fn of registry.roomProviders) { try { for (const r of fn({ doc: host?.doc, ...ctx }) || []) if (r) out.push(r); } catch (err) { console.warn('Oda sağlayıcısı', err); } }
+  return out;
+}
