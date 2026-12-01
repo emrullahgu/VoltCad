@@ -96,12 +96,13 @@ export function computePanel(pn, virtual = []) {
     const three = c.phase === '3F';
     const { kind, lim, limT } = rowLimits(pn, c);
     const pe = electricalP(c, kind);
-    const vdIn = { phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: pe.Pel, cosphi: +c.cos || 1, L: +c.L || 0, mat: c.mat || 'Cu', x: pn.x };
+    const np = Math.max(1, Math.round(+c.n || 1)); // paralel kablo sayısı (d2w/dimension; yoksa 1 — eski sonuçlar aynı)
+    const vdIn = { phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: pe.Pel, cosphi: +c.cos || 1, L: +c.L || 0, mat: c.mat || 'Cu', x: pn.x, parallel: np };
     const r = voltageDrop({ ...vdIn, S: +c.S || 1.5 });
     const sug = nextRating(r.I);
     const In = +c.In || sug;
     const amp = ampCheck(pn, c, three ? 3 : 2, In);
-    const loop = pn.Ze !== '' && pn.Ze != null && In ? loopCheck({ Ze: +pn.Ze, L: +c.L || 0, S: +c.S || 1.5, Spe: +c.Spe || undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, curve: c.curve || 'B', In, U0: pn.U1, rcd: rcdOf(c) }) : null;
+    const loop = pn.Ze !== '' && pn.Ze != null && In ? loopCheck({ Ze: +pn.Ze, L: +c.L || 0, S: (+c.S || 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, curve: c.curve || 'B', In, U0: pn.U1, rcd: rcdOf(c) }) : null;
     const Se = minSection(vdIn, lim);
     const row = { ...c, kind, lim, limT, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: r.I, pct: r.pct, dU: r.dU, sug, InUsed: In, warnIn: In && In < r.I - 1e-9, ...amp, loop, Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (kind === 'motor' && !c.virtual && In) row.motor = motorCheck(row);
@@ -173,7 +174,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(`Pano besleme döngüsü: ${pn.name}`);
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     const ik3Auto = !(+pn.Ik3 > 0) && sc;
@@ -242,6 +243,12 @@ export function ampCheck(pn, c, loaded, In) {
     const why = (c.mat || 'Cu') !== 'Cu' ? 'Al iletken' : !hasTable(ins) ? '60 °C kauçuk yalıtım (H05RN/H07RN): IEC 60364-5-52 tablosu yok' : '';
     return { ins, method, Iz: IzC, IzC, kt: 1, kg: 1, okIz: IzC == null ? null : In <= IzC + 1e-9, Sin: null, izManual: true, needIz: IzC == null, needIzWhy: why };
   }
+  const np = Math.max(1, Math.round(+c.n || 1));
+  if (np > 1) { // paralel kablolar (d2w/dimension): Iz' = n·Iz·kθ·kg, gruplamada her kablo ayrı devre
+    o.group += np - 1;
+    const q = izCorrected(+c.S, o);
+    return { ins, method, Iz: q?.Iz ?? null, IzC: q ? q.IzC * np : null, kt: q?.kt, kg: q?.kg, ksoil: q?.ksoil, kgMissing: !!q?.kgMissing, buried: isBuried(method), okIz: q ? In <= q.IzC * np + 1e-9 : null, Sin: In ? minSectionForIn(In / np, o) : null, needIz: !q, needIzWhy: q ? '' : `${method} yönteminde ${c.S} mm² için tablo değeri yok`, parallel: np };
+  }
   const r = izCorrected(+c.S, o);
   return { ins, method, Iz: r?.Iz ?? null, IzC: r?.IzC ?? null, kt: r?.kt, kg: r?.kg, ksoil: r?.ksoil, kgMissing: !!r?.kgMissing, buried: isBuried(method), okIz: r ? In <= r.IzC + 1e-9 : null, Sin: In ? minSectionForIn(In, o) : null, needIz: !r, needIzWhy: r ? '' : `${method} yönteminde ${c.S} mm² için tablo değeri yok` };
 }
@@ -254,8 +261,13 @@ export function cableName(c) {
   return `${base} ${core}${String(c.S).replace('.', ',')}`;
 }
 
+// ---- d2w/dimension: boyutlandırma motoru (src/net/dimension.js) setSizingEngine ile bağlanır; bağlı değilse ya da
+// motor dizi döndürmezse aşağıdaki eski yol çalışır (sonuçlar aynı).
+let sizingEngine = null;
+export function setSizingEngine(fn) { sizingEngine = typeof fn === 'function' ? fn : null; }
 /** Her devrenin kesitini Iz (In ≤ Iz') ve gerilim düşümü sınırını birlikte sağlayan en küçük standart kesite getirir; değişenleri döndürür */
 export function sizeCircuits(pn, onlyIncrease = true) {
+  if (sizingEngine) { const r = sizingEngine(pn, onlyIncrease); if (Array.isArray(r)) return r; }
   const res = computePanel(pn);
   const changed = [];
   res.rows.forEach((r, i) => {
