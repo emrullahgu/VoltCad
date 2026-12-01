@@ -418,3 +418,16 @@ export function getDemandSummary(ctx = {}) {
   for (const fn of registry.demandSummarySources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Talep özeti kaynağı', err); } }
   return null;
 }
+// ---- d2v/radiosity ----
+// Dolaylı bileşen (radyozite; src/light/radiosity.js, src/ext/radiosity.js RADYOZITE; docs/features/radiosity.md):
+//   registerIndirectSource((ctx) => ({values: Float64Array, engine?: 'radiosity', label?}) | null) → çıkış işlevi
+//       ctx = {doc, surface (CalcSurface, metre), grid (calcsurf surfaceGrid çıktısı), measure (illum.measureSpec), scene}
+//       YUZEYHESAP "dolaylı bileşen" seçiliyken her hesap yüzeyi için çağrılır; values ızgara noktası başına E_ind [lx]'tir ve
+//       doğrudan değerlere eklenir (Etoplam = Edir + Eind). Yanıt yoksa yalnız doğrudan bileşen kalır.
+//   indirectFor(ctx) → ilk dolu yanıt (values dizisi) ya da null (hatalı kaynak yok sayılır)
+registry.indirectSources = registry.indirectSources || [];
+export function registerIndirectSource(fn) { registry.indirectSources.push(fn); return () => { const i = registry.indirectSources.indexOf(fn); if (i >= 0) registry.indirectSources.splice(i, 1); }; }
+export function indirectFor(ctx = {}) {
+  for (const fn of registry.indirectSources) { try { const r = fn(ctx); if (r && r.values && r.values.length) return r; } catch (err) { console.warn('Dolaylı bileşen kaynağı', err); } }
+  return null;
+}
