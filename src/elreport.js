@@ -80,7 +80,7 @@ export async function electricalReport(list, meta = {}, src = null) {
   order.map(({ p, d }) => {
     const r = res.get(p.name);
     const fa = r.feedAmp || {};
-    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || 'kaynak', f(r.Pk), f(p.ks), f(r.Pt), f(r.cos, 3), f(r.It, 1), `3x${r.main ?? '?'} A`, p.feeder?.cable || '', f(p.feeder?.L, 1), f(r.feed.pct), f(r.cumFeed), fa.IzC == null ? '—' : f(fa.IzC, 1)],
+    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || 'kaynak', f(r.Pk), r.demand ? f(r.demand.k, 3) : f(p.ks), f(r.Pt), f(r.cos, 3), f(r.It, 1), `3x${r.main ?? '?'} A`, p.feeder?.cable || '', f(p.feeder?.L, 1), f(r.feed.pct), f(r.cumFeed), fa.IzC == null ? '—' : f(fa.IzC, 1)],
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
 
@@ -110,7 +110,7 @@ export async function electricalReport(list, meta = {}, src = null) {
     D.heading(`3.${pi + 1} ${p.name} panosu`, 2);
     D.kv([
       ['Besleme', `${p.parent ? `${p.parent} panosundan` : 'Kaynaktan'}, ${p.feeder?.cable || '—'}, L = ${f(p.feeder?.L, 1)} m, %e = ${f(r.feed.pct)}, pano girişinde Σ%e = ${f(r.cumFeed)}`],
-      ['Güçler', `Kurulu ${f(r.Pk)} kW × ks ${f(p.ks)} = talep ${f(r.Pt)} kW, cosφ(ort) ${f(r.cos, 3)}, talep akımı ${f(r.It, 1)} A, en yüklü faz ${f(r.Imax, 1)} A → ana şalter 3x${r.main ?? '?'} A`],
+      ['Güçler', `Kurulu ${f(r.Pk)} kW × ${r.demand ? `talep katsayısı ${f(r.demand.k, 3)} (${r.demand.profileName})` : `ks ${f(p.ks)}`} = talep ${f(r.Pt)} kW, cosφ(ort) ${f(r.cos, 3)}, talep akımı ${f(r.It, 1)} A, en yüklü faz ${f(r.Imax, 1)} A → ana şalter 3x${r.main ?? '?'} A`],
       ['Faz yükleri', `L1 ${f(r.phases.L1)} kW · L2 ${f(r.phases.L2)} kW · L3 ${f(r.phases.L3)} kW, dengesizlik %${f(r.unbalance, 1)}`],
       ['Döşeme / ortam', `${METHODS[p.method || 'C'] || p.method}; ${isBuried(p.method) ? `toprak ${f(p.groundTemp ?? 20, 0)} °C${+p.ksoil > 0 ? `, kρ ${f(p.ksoil, 2)}` : ''}${+p.kgBuried > 0 ? `, kg ${f(p.kgBuried, 2)}` : ''}` : `${f(p.ambient ?? 30, 0)} °C`}; gruplama ${f(p.group || 1, 0)} devre (${GROUP_MODES[p.groupMode] || GROUP_MODES.bunch})`],
       ['Ana şalter', `${p.mainKind === 'MCCB' ? `MCCB ${r.main} A, Ii = ${f(+p.mainIi || (+p.mainIix > 0 ? +p.mainIix : 10) * r.main, 0)} A` : `MCB ${p.mainCurve || 'C'}${r.main} A`}${mainRcdLabel(p) ? ` + KAK ${mainRcdLabel(p)}` : ''}${r.mainSel ? `; ${r.mainSelUp} ile ${levelText(r.mainSel)}` : ''}`],

@@ -161,7 +161,7 @@ export function panelDialog() {
         c.lCell.replaceChildren(row.loop ? h('span', { class: row.loop.ok ? 'ok' : row.loop.viaRcd ? '' : 'bad', style: row.loop.viaRcd ? 'color:#d29922' : '', title: `Zs = ${fmt(row.loop.Zs, 3)} Ω, Ia = ${fmt(row.loop.Ia, 0)} A, I"k1min = ${fmt(row.loop.Ikmin, 0)} A, en büyük boy (MCB) ${fmt(row.loop.Lmax, 0)} m${row.loop.viaRcd ? ` — MCB yetmez; ${rcdLabel(row)} KAK ile sağlanır (yalnız TN-S)` : ''}` }, fmt(row.loop.Zs, 2) + (row.loop.viaRcd ? ' K' : '')) : '—');
       });
       sumBox.replaceChildren(
-        h('div', {}, `Kurulu güç ${fmt(r.Pk, 2)} kW × ks ${fmt(pn.ks, 2)} = talep ${fmt(r.Pt, 2)} kW   cos φ(ort) ${fmt(r.cos, 3)}   Talep akımı ${fmt(r.It, 1)} A   En yüklü faz ${fmt(r.Imax, 1)} A   → Ana şalter ≥ 3x${r.main ?? '?'} A`),
+        h('div', {}, `Kurulu güç ${fmt(r.Pk, 2)} kW × ${r.demand ? `talep katsayısı ${fmt(r.demand.k, 3)} (${r.demand.profileName} — TALEP)` : `ks ${fmt(pn.ks, 2)}`} = talep ${fmt(r.Pt, 2)} kW   cos φ(ort) ${fmt(r.cos, 3)}   Talep akımı ${fmt(r.It, 1)} A   En yüklü faz ${fmt(r.Imax, 1)} A   → Ana şalter ≥ 3x${r.main ?? '?'} A`),
         h('div', {}, `Faz yükleri: L1 ${fmt(r.phases.L1, 2)} · L2 ${fmt(r.phases.L2, 2)} · L3 ${fmt(r.phases.L3, 2)} kW   Dengesizlik `, h('span', { class: r.unbalance <= 20 ? 'ok' : 'bad' }, `%${fmt(r.unbalance, 1)}`)),
         h('div', {}, `Besleme ${pn.feeder.cable} L=${fmt(pn.feeder.L, 1)} m: %e = `, h('span', { class: r.feed.pct <= pn.limit ? 'ok' : 'bad' }, fmt(r.feed.pct, 2)), `   (sınır %${fmt(pn.limit, 1)})   Iz' = `,
           r.feedAmp?.IzC == null ? '— (elle doğrulayın)' : h('span', { class: r.feedAmp.okIz ? 'ok' : 'bad' }, `${fmt(r.feedAmp.IzC, 1)} A ${r.feedAmp.okIz ? '≥' : '<'} ${r.main} A`)),

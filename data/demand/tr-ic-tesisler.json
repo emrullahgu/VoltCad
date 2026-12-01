@@ -1,0 +1,30 @@
+{
+  "format": "voltcad-demand-profile",
+  "version": 1,
+  "id": "tr-ic-tesisler",
+  "name": "TR iç tesisler — konut (kullanıcı doğrulamalı)",
+  "status": "kullanici-dogrulamali",
+  "verify": true,
+  "source": "Elektrik İç Tesisleri Yönetmeliği, konutlarda eşzamanlılık (ilk 8 kW %60, kalanı %40). Yürürlükteki metin, değişiklikleri ve ilgili EDAŞ şartları kullanıcı tarafından birincil kaynaktan doğrulanmalıdır.",
+  "date": "2026-12-01",
+  "notes": [
+    "Yalnız konut (daire) kuralı yönetmelik pratiğinden alınmıştır; diğer sınıflar doğrulanmamıştır ve güvenli taraf olarak 1 kabul edilir.",
+    "Konut kuralı daire panosunun kendi devrelerine (pano sınıfı 'Konut') uygulanır; daireler arası (bina) eşzamanlılık 'Tali pano beslemesi' kuralına kullanıcı tarafından girilir.",
+    "Talep katsayıları mühendislik varsayımıdır; nihai değerleri yetkili mühendis ve EDAŞ belirler."
+  ],
+  "useKs": false,
+  "rules": {
+    "konut": { "method": "byLoad", "basis": "kW", "steps": [{ "upTo": 8, "factor": 0.6 }, { "upTo": null, "factor": 0.4 }], "note": "İlk 8 kW × 0,6, kalanı × 0,4 (doğrulanmalı)" },
+    "aydinlatma": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "priz": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "motor": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "isitma": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "hvac": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "mutfak": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "asansor": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "yedek": { "method": "constant", "factor": 1, "note": "Yedek devrelerin gücü girilmişse talebe katılır (güvenli taraf)" },
+    "diger": { "method": "constant", "factor": 1, "note": "Doğrulanmadı — 1 (güvenli taraf)" },
+    "tali": { "method": "constant", "factor": 1, "note": "Daireler / tali panolar arası eşzamanlılık: yönetmelik veya EDAŞ değerini kullanıcı girer (ör. adede göre)" }
+  },
+  "default": { "method": "constant", "factor": 1 }
+}

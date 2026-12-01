@@ -90,6 +90,16 @@ export function newPanel() {
 
 const nextRating = (I) => RATINGS.find((r) => r >= I - 1e-9) ?? null;
 
+// ---- d2z/demand ----
+// Talep katsayısı kancası (src/demand.js makePanelDemandHook, src/ext/demand.js TALEP kaydeder).
+// fn(pn, rows) → {Pt, cos, k, …} | null. Kayıt yoksa ya da null dönerse (profil seçilmemiş) Pt = Pk · ks (eski davranış).
+let panelDemandFn = null;
+export function setPanelDemand(fn) { const prev = panelDemandFn; panelDemandFn = typeof fn === 'function' ? fn : null; return () => { if (panelDemandFn === fn) panelDemandFn = prev; }; }
+function panelDemandOf(pn, rows) {
+  if (!panelDemandFn) return null;
+  try { const r = panelDemandFn(pn, rows); return r && Number.isFinite(r.Pt) && Number.isFinite(r.k) ? r : null; } catch (err) { console.warn('Talep katsayısı kancası', err); return null; }
+}
+
 /** Devre ve pano sonuçları */
 export function computePanel(pn, virtual = []) {
   const rows = [...pn.circuits, ...virtual].map((c) => {
@@ -115,18 +125,22 @@ export function computePanel(pn, virtual = []) {
     if (r.phase === '3F') { phases.L1 += P / 3; phases.L2 += P / 3; phases.L3 += P / 3; }
     else if (phases[r.phase] !== undefined) phases[r.phase] += P;
   }
-  const cos = S ? Pk / S : 1;
-  const Pt = Pk * (+pn.ks || 1);
+  let cos = S ? Pk / S : 1;
+  const dm = panelDemandOf(pn, rows); // talep profili (src/demand.js); yoksa null → Pt = Pk · ks (eski yol)
+  if (dm && dm.cos > 0) cos = dm.cos;
+  const kd = dm ? dm.k : (+pn.ks || 1);
+  const Pt = dm ? dm.Pt : Pk * (+pn.ks || 1);
   const It = Pt ? (Pt * 1000) / (Math.sqrt(3) * pn.U * cos) : 0;
   const vals = Object.values(phases), avg = (vals[0] + vals[1] + vals[2]) / 3;
   const unbalance = avg ? ((Math.max(...vals) - Math.min(...vals)) / avg) * 100 : 0;
   // en yüklü faz akımı (talep katsayısı uygulanmış, faz gerilimi)
-  const Imax = (Math.max(...vals) * (+pn.ks || 1) * 1000) / (pn.U1 * cos);
+  const Imax = (Math.max(...vals) * kd * 1000) / (pn.U1 * cos);
   const feed = voltageDrop({ phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, S: +pn.feeder.S || 1, mat: pn.feeder.mat || 'Cu', x: pn.x });
   const mainAuto = nextRating(Math.max(It, Imax));
   const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
   const feedAmp = main ? ampCheck(pn, pn.feeder, 3, main) : {};
   const res = { rows, phases, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, warnMain: main && main < Math.max(It, Imax) - 1e-9 };
+  if (dm) res.demand = dm;
   if (pn.Ze !== '' && pn.Ze != null && +pn.Ze > 0) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;
   applySelectivity(pn, res);
   return res;
@@ -351,7 +365,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }
   // özet
   const sum = [
-    `Kurulu güç: ${f(res.Pk)} kW   Eşzamanlılık: ${f(pn.ks)}   Talep gücü: ${f(res.Pt)} kW   cos φ (ort.): ${f(res.cos)}`,
+    `Kurulu güç: ${f(res.Pk)} kW   ${res.demand ? `Talep katsayısı (${res.demand.profileName}): ${f(res.demand.k, 3)}` : `Eşzamanlılık: ${f(pn.ks)}`}   Talep gücü: ${f(res.Pt)} kW   cos φ (ort.): ${f(res.cos)}`,
     `Talep akımı: ${f(res.It, 1)} A (dengeli)   En yüklü faz: ${f(res.Imax, 1)} A   Ana şalter: 3x${res.main ?? '?'} A`,
     `Faz yükleri (kurulu): L1=${f(res.phases.L1)} kW  L2=${f(res.phases.L2)} kW  L3=${f(res.phases.L3)} kW   Dengesizlik: %${f(res.unbalance, 1)}`,
     `Besleme: ${pn.feeder.cable}, L=${f(pn.feeder.L, 1)} m, %e=${f(res.feed.pct)} (talep gücü ile)${res.cumFeed != null ? `, kaynaktan Σ%e=${f(res.cumFeed)}${pn.parent ? ` (üst pano ${pn.parent})` : ''}` : ''}`,
@@ -365,7 +379,7 @@ export function panelCsv(pn, list = null, src = null) {
   const head = ['No', 'Açıklama', 'Tür', 'Faz', 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', 'Koruma', 'KAK', 'Kablo', 'Kesit (mm²)', 'L (m)', '%e', '%e sınırı', "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', 'Otomatik kesme', 'Σ%e kaynaktan', 'Σ%e sınırı'];
   const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? 'tali pano' : KINDS[c.kind] || '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? ' (kabul)' : '') : '', f(c.Pel), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), c.cable, f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? 'ELLE GİRİLMELİ' : '') : f(c.IzC, 1), c.okIz == null ? '' : c.okIz ? 'UYGUN' : 'YETERSİZ', c.loop ? f(c.loop.Zs, 3) : '', c.loop ? (c.loop.ok ? 'UYGUN (MCB)' : c.loop.viaRcd ? 'UYGUN (KAK)' : 'YETERSİZ') : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1)]);
   rows.push([]);
-  rows.push(['Üst pano', pn.parent || '—'], ['Kaynaktan Σ%e (pano girişi)', res.cumFeed == null ? '' : f(res.cumFeed)], ['Kurulu güç (kW)', f(res.Pk)], ['Eşzamanlılık', f(pn.ks)], ['Talep gücü (kW)', f(res.Pt)], ['Talep akımı (A)', f(res.It, 1)], ['Ana şalter (A)', res.main ?? ''],
+  rows.push(['Üst pano', pn.parent || '—'], ['Kaynaktan Σ%e (pano girişi)', res.cumFeed == null ? '' : f(res.cumFeed)], ['Kurulu güç (kW)', f(res.Pk)], ['Eşzamanlılık', res.demand ? `${f(res.demand.k, 3)} (talep profili: ${res.demand.profileName})` : f(pn.ks)], ['Talep gücü (kW)', f(res.Pt)], ['Talep akımı (A)', f(res.It, 1)], ['Ana şalter (A)', res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], ['Dengesizlik (%)', f(res.unbalance, 1)],
     ['Döşeme / ortam / gruplama', `${pn.method || 'C'} / ${isBuried(pn.method) ? `toprak ${pn.groundTemp ?? 20}` : pn.ambient ?? 30} °C / ${pn.group || 1} devre (${GROUP_MODES[pn.groupMode] || GROUP_MODES.bunch})`], ['Ik3 panoda / Icn (kA)', `${pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? 'girilmedi' : f(pn.Ze, 3)], ['I"k1min panoda (kA)', res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], ['Ana KAK', mainRcdLabel(pn) || '—'], ['Besleme şekli', SUPPLY[res.supply || pn.supply]?.label || 'belirtilmedi'],
     ['Iz kaynağı', 'IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17']);
