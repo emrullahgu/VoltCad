@@ -12,6 +12,7 @@ import {
 import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
+import { kindOf } from '../panel.js';
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 
@@ -138,11 +139,12 @@ const NOTE = 'Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR =
   + 'kalkış öncesi durumdan türetilen sabit EMK ile modellenir (AVR tepkisi ve hızlanma dinamiği yok). Çökme kalkış öncesi '
   + 'gerilime göredir. Eşik başlangıç değerleri yaygın uygulamadır, standart değeri değildir; üretici verisi esastır.';
 
-const motorRows = (M) => {
+/** Sekmede düzenlenebilir motor satırları — hesapla aynı kural (panel.js kindOf; yük akışı motorsOf) */
+export const motorRows = (M) => {
   const out = [];
   const byName = M?.G?.topo?.byName;
   if (!byName) return out;
-  for (const pn of new Set(byName.values())) for (const c of pn.circuits || []) if (!c.virtual && (c.kind === 'motor' || (!c.kind && /motor|pompa|fan|kompres/i.test(c.desc || '')))) out.push({ pn, c, key: `${pn.name}/${c.no}` });
+  for (const pn of new Set(byName.values())) for (const c of pn.circuits || []) if (!c.virtual && kindOf(c) === 'motor') out.push({ pn, c, key: `${pn.name}/${c.no}` });
   return out;
 };
 

@@ -19,7 +19,8 @@
 //   Jeneratör: geçici reaktans x′d arkasında sabit EMK (sabit akı bağı): E′ = U_önce + Z′·I_önce, Z′ = R + j·x′d·Ur²/Sr.
 //     Yalnız jeneratör beslemeli, yüksüz ve R = 0, cos φst → 0 sınırında d = x′d·s/(1 + x′d·s), s = S_LR/Sr (sources.js voltageDip).
 //   Çökme:   d% = 100·(U_önce − U_kalkış)/U_önce    · Kalkış gerilimi: U% = 100·U_kalkış/Un
-//   Kalkış momenti (bilgi): Tst/Tn = tLR·kT·(U/Un)²; kT: DOL 1, YD 1/3, AT a², SS (I_ss/I_LR)²; VFD hesaplanmaz.
+//   Kalkış momenti (bilgi): Tst/Tn = tLR·kT·(U/Un)²; kT: DOL 1, YD 1/3, AT a²; SS Tst/Tn = tLR·(I_ss/I_LR)² (sabit akım — (U/Un)²
+//     çarpanı uygulanmaz, akım sınırı motor gerilim oranını zaten belirler); VFD hesaplanmaz.
 //   Yaklaşık denetim (elle hesap biçimi): d ≈ S_kalkış/(S_kalkış + S_k), S_k = U²/|Z_th| (busSk).
 //   Eşikler kullanıcı parametresidir: motor ucunda çökme ≤ %15 ve U ≥ %80 Un, diğer bara / yüklerde çökme ≤ %10 ve U ≥ %85 Un
 //   başlangıç değerleri YAYGIN UYGULAMADIR (standart değeri değildir).
@@ -275,7 +276,8 @@ export function motorsOf(M, net, st = normalizeMsSettings()) {
     const pn = byName.get(ld.meta.pano);
     const row = pn?.circuits?.find((c) => String(c.no) === String(ld.meta.devre)) || null;
     const key = ld.meta.pano != null && ld.meta.devre != null ? `${ld.meta.pano}/${ld.meta.devre}` : ld.id;
-    const src = { ...(row || {}), P: n?.P ?? row?.P, cos: ld.meta.cos ?? row?.cos };
+    // cos φ: pano satırındaki değer; yük akışının 0,9 varsayılanı (meta.cos) motor verisine taşınmaz — motorData 0,85 kabul eder ve işaretler
+    const src = { ...(row || {}), P: n?.P ?? row?.P, cos: row ? row.cos : ld.meta.cos };
     const md = motorData(src, { Unom: ld.Unom, conn: ld.conn }, st);
     out.push({ key, id: ld.id, node: ld.node, name: `${ld.meta.name || key}${ld.meta.desc ? ' ' + ld.meta.desc : ''}`, pano: ld.meta.pano, devre: ld.meta.devre, row, base: ld, md });
   }
@@ -330,24 +332,28 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
   const evaluate = (label, extra, newMs, prevMs, offIds) => {
     const r = solveStartStep(B.net, { startNew: newMs.map((m) => startingLoad(m.base, m.md)), startPrev: prevMs.map((m) => startingLoad(m.base, m.md)), off: offIds, gen }, so);
     const Sp = r.pre.S, Ss = r.start.S;
+    // yakınsamayan çözümün gerilimleri anlamsızdır (son yinelemenin artığı) — gerilim / çökme / akım değerleri null bırakılır
+    const preOk = !!r.pre.R.converged, stOk = !!r.start.R.converged;
+    const vPre = (fn) => (preOk ? fn() : null), vSt = (fn) => (stOk ? fn() : null);
     const startingIds = new Set([...newMs, ...prevMs].map((m) => m.id));
     const buses = busIds.map((id) => {
-      const a = busVolt(Sp.nodes.get(id)), b = busVolt(Ss.nodes.get(id));
+      const a = vPre(() => busVolt(Sp.nodes.get(id))), b = vSt(() => busVolt(Ss.nodes.get(id)));
       const dip = dipOf(a, b);
       const ok = dip == null || (dip <= st.dipOther + 1e-9 && b.pct >= st.uMinOther - 1e-9);
-      return { id, name: M.nodes.get(id)?.name || id, Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok, Sk: busSk(r.start.R, id) };
+      return { id, name: M.nodes.get(id)?.name || id, Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: ok && stOk && preOk, Sk: busSk(r.start.R, id) };
     });
     const motorsAt = [...newMs, ...prevMs].map((m) => {
-      const a = nodeVolt(Sp.nodes.get(m.node), m.base.conn, m.base.Unom), b = nodeVolt(Ss.nodes.get(m.node), m.base.conn, m.base.Unom);
+      const a = vPre(() => nodeVolt(Sp.nodes.get(m.node), m.base.conn, m.base.Unom)), b = vSt(() => nodeVolt(Ss.nodes.get(m.node), m.base.conn, m.base.Unom));
       const dip = dipOf(a, b);
       const ok = dip == null || (dip <= st.dipMotor + 1e-9 && b.pct >= st.uMinMotor - 1e-9);
-      const ld = Ss.loads.get(m.id);
+      const ld = stOk ? Ss.loads.get(m.id) : null;
       const Sk = busSk(r.start.R, m.node);
-      const torque = m.md.tlr && m.md.kT != null && b ? m.md.tlr * m.md.kT * (b.pct / 100) ** 2 : null;
-      return { key: m.key, id: m.id, name: m.name, method: m.md.method, isNew: newMs.includes(m), Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok, I: ld?.energized ? Math.max(...ld.mag) : null, S: ld?.energized ? Math.hypot(ld.P, ld.Q) : null, Sk, approx: approxDipZ(theveninZ(r.start.R, m.node), m.md.Sline, m.base.Unom, m.md.cosLine), torque, uRatio2: b ? (b.pct / 100) ** 2 : null };
+      // sabit empedans (DOL/YD/AT): Tst ∝ (U/Un)²; sabit akım (SS): hat akımı k·In'de tutulur, kT = (k·In/I_LR)² motor gerilim oranını zaten içerir
+      const torque = m.md.tlr && m.md.kT != null && b ? m.md.tlr * m.md.kT * (m.md.model === 'I' ? 1 : (b.pct / 100) ** 2) : null;
+      return { key: m.key, id: m.id, name: m.name, method: m.md.method, isNew: newMs.includes(m), Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: ok && stOk && preOk, I: ld?.energized ? Math.max(...ld.mag) : null, S: ld?.energized ? Math.hypot(ld.P, ld.Q) : null, Sk, approx: approxDipZ(theveninZ(r.start.R, m.node), m.md.Sline, m.base.Unom, m.md.cosLine), torque, uRatio2: b ? (b.pct / 100) ** 2 : null };
     });
     const others = [];
-    for (const l of Ss.loads.values()) {
+    if (preOk && stOk) for (const l of Ss.loads.values()) {
       if (!l.energized || l.meta?.cap || startingIds.has(l.id)) continue;
       const lp = Sp.loads.get(l.id);
       if (!lp?.energized) continue;

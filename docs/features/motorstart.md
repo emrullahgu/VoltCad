@@ -48,7 +48,7 @@ sonuçları (CSV)…" öğesi vardır. LISP: `(vc:motorstart-dip "ADP/1")` motor
 | Alan | Anlam | Girilmemişse |
 |---|---|---|
 | `P` | Anma mil gücü Pn [kW] (çizimde ΣGUC varsa o) | — |
-| `eta`, `cos` | Anma verimi ve güç katsayısı | η = 0,85 (`panel.js ETA_DEFAULT`), cos φ = 0,85 |
+| `eta`, `cos` | Anma verimi ve güç katsayısı | η = 0,85 (`panel.js ETA_DEFAULT`), cos φ = 0,85 (kabul bulgusunda belirtilir; yük akışının 0,9 varsayılanı motor verisine taşınmaz) |
 | `kst` | Kilitli rotor akım oranı I_LR/In | aşağıdaki sıra |
 | `slr` | Kilitli rotor görünür gücü oranı S_LR/Pn [kVA/kW] | — |
 | `kstCode` | Kod harfi (A … V) | — |
@@ -104,8 +104,13 @@ sources: {kaynakId: {xdp, rx}}, sequence: {on, unlistedOff, steps: [{t, motors: 
 8. **Yaklaşık denetim** (elle hesap biçimi, sekmede "Yaklaşık"): k = (R_th·cos φst + X_th·sin φst)/|Z_kalkış|,
    |Z_kalkış| = U²/S_kalkış, d ≈ k/(1 + k). Z_th kaynak iç empedansı + besleme yolu dal empedanslarıdır (`busSk` ile aynı
    yol). Empedans açıları aynıysa bilinen d ≈ S/(S + Sk) biçimine indirgenir (`approxDip`).
-9. **Kalkış momenti** (bilgi): Tst/Tn ≈ tLR·kT·(U/Un)². tLR girilmişse ve sonuç 1'in altındaysa uyarı (`MS.MOMENT`); yük
+9. **Kalkış momenti** (bilgi): sabit empedanslı yöntemlerde (DOL, YD, AT) Tst/Tn ≈ tLR·kT·(U/Un)². Yumuşak yol vericide hat
+   akımı k·In'de tutulduğundan motor gerilim oranı U_m/Un = k·In/I_LR'dir ve Tst/Tn ≈ tLR·(k·In/I_LR)² olur; ayrıca (U/Un)²
+   ile çarpılmaz (aksi hâlde moment iki kez düşürülür). tLR girilmişse ve sonuç 1'in altındaysa uyarı (`MS.MOMENT`); yük
    momenti karşılaştırması kullanıcıya aittir.
+10. **Yakınsamayan durum**: önce ya da kalkış yük akışı yakınsamazsa son yinelemenin gerilimleri anlamsızdır; o durumun
+   gerilim, çökme, akım ve moment değerleri boş (null) bırakılır, en kötü bara / en kötü adım seçimine girmez ve yalnız
+   `MS.YAKINSAMA` hatası üretilir.
 
 ### Sıralı kalkış
 
