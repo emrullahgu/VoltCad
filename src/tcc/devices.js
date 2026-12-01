@@ -111,7 +111,7 @@ export function toOpenJson(dev) {
   return {
     schema: TCC_SCHEMA,
     device: { catalogId: d.device.catalogId, type: d.device.type, In: d.device.In, curve: d.parametric.model === 'MCB-60898' ? d.device.curve : undefined, fuseClass: d.parametric.model === 'FUSE' ? d.device.fuseClass : undefined, settings: d.device.settings },
-    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}) },
+    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}) },
     curves: d.curves,
     letThrough: d.letThrough,
     source: d.source,
@@ -172,6 +172,22 @@ function fastCurrent(tmax, Ia, t = P.mcb.magTime) {
 }
 
 /**
+ * Parametrik modelli (MCB / TM / ETU) cihazda curves noktaları modelin yerine geçebilir mi? Geçemezse nedeni, geçerse null.
+ * Eğri en az bir dalda 2 nokta içermeli ve (birim A iken) In'in üstüne çıkmalı; "[[1,05, 7200]]" gibi tek noktalı
+ * geleneksel akım işaretleri (In katı, birimsiz) ya da tamamı In'in altında kalan noktalar eğri sayılmaz.
+ */
+export function overrideIssue(d) {
+  const cv = d.curves || {}, In = +d.device?.In || 0;
+  const mn = cv.min || [], mx = cv.max || [];
+  if (mn.length < 2 && mx.length < 2) return 'eğri için en az 2 nokta gerekli (tek nokta geleneksel akım işareti sayıldı)';
+  if (cv.unit !== 'xIn' && In > 0) {
+    const Imax = Math.max(...[...mn, ...mx].map((p) => +p[0]));
+    if (Imax < In) return `tüm noktalar In = ${In} A altında — birim ×In olabilir (birim seçimini denetleyin)`;
+  }
+  return null;
+}
+
+/**
  * Cihazın açma modeli: {tmin(I), tmax(I), pickLo, pickHi, instI, breaks, handles, ground, errors, warnings, notes, basis, label}
  * Açmama: Infinity. Akımlar A.
  */
@@ -181,11 +197,13 @@ export function tripModel(raw) {
   const m = d.parametric.model, In = d.device.In, s = d.device.settings;
   let out;
   const hasPts = d.curves.min.length || d.curves.max.length;
+  const ptsWhy = hasPts && m !== 'FUSE' && m !== 'POINTS' ? overrideIssue(d) : null;
   if (v.errors.length) out = { errors: [...v.errors], warnings: [], notes: [], tmin: () => Infinity, tmax: () => Infinity, breaks: [], handles: [] };
-  else if (m === 'FUSE' || m === 'POINTS' || hasPts) { out = pointsModel(d); if (m !== 'FUSE' && m !== 'POINTS') out.notes.push('Üretici / kullanıcı eğrisi parametrik modelin yerine kullanıldı'); }
+  else if (m === 'FUSE' || m === 'POINTS' || (hasPts && !ptsWhy)) { out = pointsModel(d); if (m !== 'FUSE' && m !== 'POINTS') out.notes.push('Üretici / kullanıcı eğrisi parametrik modelin yerine kullanıldı'); }
   else if (m === 'MCB-60898') out = mcbModel(d);
   else if (m === 'TM-60947') out = tmModel(d);
   else out = etuModel(d);
+  if (ptsWhy) (out.warnings ||= []).push(`Eğri noktaları yok sayıldı, parametrik model kullanıldı: ${ptsWhy}`);
   out.errors ||= []; out.warnings = [...v.warnings, ...(out.warnings || [])]; out.notes ||= [];
   out.model = m; out.dev = d; out.ok = !out.errors.length;
   out.basis ||= 'standart noktaları';

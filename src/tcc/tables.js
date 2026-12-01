@@ -25,12 +25,18 @@ export function parseCsv(text) {
   return { rows, delim };
 }
 
-/** Sayı: "1,5" / "1.5" / "1 500" ; geçersizse null */
+/**
+ * Sayı: "1,5" / "1.5" / "1 500" / "1.234,5" ; geçersizse null.
+ * Nokta binlik ayırıcı olarak yalnız belirsizlik yoksa okunur: değerde ondalık virgül de varsa ("1.234,5") ya da
+ * birden çok nokta grubu varsa ("1.234.567"). Tek noktalı "1.200" / "0.006" her zaman ondalıktır (virgül ayıraçlı
+ * CSV ve WebPlotDigitizer çıktısında nokta yalnız ondalık olabilir; 1000 kat ölçek hatası önlenir).
+ */
 export function toNumber(v) {
   if (v == null) return null;
   let s = String(v).trim().replace(/\s+/g, '');
   if (!s) return null;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) s = s.replace(/,/g, ''); // "1,234.5" (İngilizce binlik)
   else s = s.replace(',', '.');
   const n = +s;
   return Number.isFinite(n) ? n : null;
@@ -136,6 +142,30 @@ export function parseCurveCsv(text, { unit = null } = {}) {
   }
   for (const k of ['min', 'max']) out[k].sort((x, y) => x[0] - y[0]);
   if (!out.min.length && !out.max.length) out.errors.push('Nokta bulunamadı');
+  return out;
+}
+
+/**
+ * Nokta tablosu metni (TCC penceresindeki min / max alanları): her satır bir "akım; süre" çifti.
+ * Ayıraç: ";" ya da sekme varsa onlar; yoksa ", " (virgül + boşluk); yoksa boşluk; yoksa tek virgül ("160,7200").
+ * ";" / sekme ayıraçlı satırda boşluk binlik ayırıcıdır ("1 500; 20" → [1500, 20]). İki sayı vermeyen satır hataya yazılır.
+ * @returns {{pts: [number, number][], errors: string[]}}
+ */
+export function parsePointText(text) {
+  const out = { pts: [], errors: [] };
+  String(text || '').split(/\r?\n/).forEach((raw, i) => {
+    const l = raw.trim();
+    if (!l || l.startsWith('#')) return;
+    let parts;
+    if (/[;\t]/.test(l)) parts = l.split(/\s*[;\t]\s*/);
+    else if (/,\s/.test(l)) parts = l.split(/\s*,\s+/);
+    else if (/\s/.test(l)) parts = l.split(/\s+/);
+    else parts = l.split(',');
+    const n = parts.filter((x) => x !== '').map(toNumber);
+    if (n.length !== 2 || !(n[0] > 0) || !(n[1] > 0)) { out.errors.push(`${i + 1}. satır: "akım; süre" çifti değil (${l})`); return; }
+    out.pts.push([n[0], n[1]]);
+  });
+  out.pts.sort((a, b) => a[0] - b[0]);
   return out;
 }
 
