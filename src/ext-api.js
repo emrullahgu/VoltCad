@@ -406,3 +406,15 @@ export function lightEnergy(ctx = {}) {
   for (const fn of registry.lightEnergySources) { try { const r = fn(ctx); if (r && Array.isArray(r.rows) && r.rows.length) return r; } catch (err) { console.warn('Aydınlatma enerji kaynağı', err); } }
   return null;
 }
+// ---- d2z/demand ----
+// Talep katsayısı ve yük özeti (src/demand.js, src/ext/demand.js TALEP; docs/features/demand.md)
+//   registerDemandSummarySource((ctx) => özet | null)   ctx = {list?, res?}; özet = loadSummary çıktısı {panels[], building, byClass[]}
+//       (pano ve bina kurulu/talep kW, kVA, akım; profil adı ve sınıf açılımı). Sonraki birimler (hak ediş, GES bağlantısı, raporlar)
+//       bina talebini buradan alır. Çıkış işlevi döndürür.
+//   getDemandSummary(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır)
+registry.demandSummarySources = registry.demandSummarySources || [];
+export function registerDemandSummarySource(fn) { registry.demandSummarySources.push(fn); return () => { const i = registry.demandSummarySources.indexOf(fn); if (i >= 0) registry.demandSummarySources.splice(i, 1); }; }
+export function getDemandSummary(ctx = {}) {
+  for (const fn of registry.demandSummarySources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Talep özeti kaynağı', err); } }
+  return null;
+}

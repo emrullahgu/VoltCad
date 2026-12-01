@@ -323,7 +323,7 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
   const V = new Map();
   for (const k of order) { const E = srcOf.get(rootOf.get(k)).Ev; V.set(k, [E[0], E[1], E[2], C()]); }
   const J = links.map(() => V4());
-  const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks > 0 ? +nodes.get(k).ks : 1) : 1);
+  const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1); // ks = 0: talep profili etkin katsayısı 0 (ör. yalnız yedek devreler)
   const Uref = Math.max(1, ...[...srcOf.values()].map((s) => X.abs(s.Ev[0])));
   let it = 0, converged = false, dVmax = Infinity, mMax = 0;
   let Ibr = new Map(), Iout = new Map(), Iload = new Map();
@@ -515,7 +515,7 @@ function supplyOf(byName, pn, depth = 0) {
  * @param {object} st normalizeLfSettings · @param {{lookup?, extraLoads?: object[]}} o
  * @returns {{net, info: Map, issues: object[]}}
  */
-export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null, extraLoads = [] } = {}) {
+export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null, extraLoads = [], panelRes = null } = {}) {
   const issues = [];
   const issue = (code, severity, text, ids = []) => issues.push({ code, severity, text, ids, source: 'net', mode: T.mode?.id });
   const byName = M.G?.topo?.byName || new Map();
@@ -526,7 +526,7 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
   for (const n of M.nodes.values()) {
     if (!T.energized.has(n.id)) { nodes.push({ id: n.id, name: n.name, Un: 400 }); continue; }
     let Un = 400, ks = 1;
-    if (n.kind === 'bus') { Un = pos(n.Un) ?? 400; const pn = panelOf(n.id); if (pn && st.diversity) ks = pos(pn.ks) != null && +pn.ks <= 1.5 ? +pn.ks : 1; }
+    if (n.kind === 'bus') { Un = pos(n.Un) ?? 400; const pn = panelOf(n.id); if (pn && st.diversity) { const dk = panelRes?.get?.(pn.name)?.demand?.k; ks = Number.isFinite(dk) && dk >= 0 ? dk : pos(pn.ks) != null && +pn.ks <= 1.5 ? +pn.ks : 1; } } // dk: talep profili (src/demand.js) etkin katsayısı
     else if (n.kind === 'load') Un = pos(M.nodes.get(`P:${n.pano}`)?.Un) ?? 400;
     else if (n.kind === 'source') Un = pos(n.params?.Ur) ?? pos(n.params?.Un) ?? 400;
     nodes.push({ id: n.id, name: n.name, Un, ks });
@@ -625,7 +625,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   const md = mode && typeof mode === 'object' ? mode : pickMode(M, mode ?? st.mode);
   const T = topology(M, md);
   const solve = (extra = []) => {
-    const B = buildLfNetwork(M, T, st, { lookup, extraLoads: extra });
+    const B = buildLfNetwork(M, T, st, { lookup, extraLoads: extra, panelRes });
     const R = (LF_SOLVERS[st.solver] || solveLoadFlow)(B.net, { maxIt: st.maxIt, tol: st.tol, diversity: st.diversity });
     const u1 = new Map(B.net.loads.filter((l) => l.conn !== '3F').map((l) => [l.node, l.Unom]));
     const S = summarize(R, { vdRef: st.vdRef, U0: (k) => u1.get(k) ?? null });

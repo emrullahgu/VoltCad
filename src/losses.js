@@ -299,7 +299,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       pTot.cable += Pc; pTot.device += Pd;
     }
     // pano girişi: faz akımları (kurulu faz yükleri × ks, faz gerilimi); yük akışı varsa onunla
-    const ks = num(pn.ks, 1) > 0 ? num(pn.ks, 1) : 1;
+    const ks = res?.demand ? res.demand.k : num(pn.ks, 1) > 0 ? num(pn.ks, 1) : 1; // talep profili (src/demand.js) varsa etkin katsayı
     const cosP = num(res.cos, 1) > 0 ? num(res.cos, 1) : 1;
     const U1 = num(pn.U1, 230) || 230;
     const ovF = cur('feeder', pn, null);

@@ -82,7 +82,7 @@ export function computeLoadFlow(ctx = {}) {
   const st = normalizeLfSettings({ ...(ctx.settings ? { ...lfRead(), ...ctx.settings } : lfRead()) });
   const mode = ctx.mode ?? st.mode;
   let key = null;
-  try { key = JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0]); } catch { key = null; }
+  try { key = JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.demand ?? null]); } catch { key = null; }
   if (key && memo.key === key && memo.val) return memo.val;
   const project = { list, source };
   let G;
