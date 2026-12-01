@@ -42,14 +42,34 @@ let saveTimer = null;
 function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); }
 const toM = () => { const u = +getHost()?.unitMm?.(); return u > 0 ? u / 1000 : 1; };
 
+/** Yarıküreye göre ekvatora bakan varsayılan dizi azimutu: kuzey yarıküre 180° (güney), güney yarıküre 0° (kuzey) */
+export const defaultAzimuth = (lat) => (+lat < 0 ? 0 : 180);
+
+/**
+ * Sıradaki yerleşim numarası — hiçbir zaman yeniden kullanılmaz: kalıcı sayaç (s.seq), canlı kayıtlar ve çizimde
+ * hâlâ pvLayout etiketi taşıyan nesneler (silinmiş kaydın artığı) dikkate alınır. Aksi hâlde yeni kayıt eski kimliği alır ve
+ * placeLayout() o kimlikli eski çıktıyı (başka yerleşimin geometrisini) siler.
+ */
+function nextLayoutNo(s) {
+  const used = new Set(s.layouts.map((l) => l.id));
+  const H = getHost();
+  for (const doc of new Set([H?.modelDoc, H?.doc].filter(Boolean))) {
+    try { for (const id of doc.order || []) { const t = doc.items.get(id)?.e?.pvLayout; if (t) used.add(t); } } catch { /* belge yok */ }
+  }
+  let n = Math.max(+s.seq || 0, 0) + 1;
+  for (const id of used) { const m = /^gy-(\d+)$/.exec(id); if (m && +m[1] >= n) n = +m[1] + 1; }
+  s.seq = n;
+  return n;
+}
+
 /** Yeni yerleşim kaydı (geometri çizim biriminde) */
 export function newLayout(geom, name = null) {
   const s = pvlStore();
-  let n = s.layouts.length + 1;
-  while (s.layouts.some((l) => l.id === `gy-${n}`)) n++;
+  const n = nextLayoutNo(s);
   const p = clone(LAYOUT_DEFAULTS);
   for (const k of ['boundary', 'obstacles', 'paths', 'module']) delete p[k];
   p.lat = s.site?.lat ?? p.lat; p.lon = s.site?.lon ?? null; p.tz = s.site?.tz ?? 3;
+  p.azimuth = defaultAzimuth(p.lat);
   const L = {
     id: `gy-${n}`, name: name || `GES yerleşimi ${n}`, geom: clone(geom), prm: p,
     module: { ...SAMPLE_MODULE, sample: true, label: 'Örnek modül (kurgusal ölçüler)' },

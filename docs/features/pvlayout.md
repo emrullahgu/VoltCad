@@ -25,7 +25,7 @@ Yerleşim kayıtları pano projesinin eklenti verisinde: `extData('pvlayout') = 
 
 | Alan | İçerik |
 |---|---|
-| `id`, `name` | `gy-1` …, kullanıcı adı |
+| `id`, `name` | `gy-1` …, kullanıcı adı — kimlik hiçbir zaman yeniden kullanılmaz (kalıcı sayaç `seq` + çizimde hâlâ `pvLayout` taşıyan nesneler); böylece silinen kaydın çizimde kalan çıktısı yeni kaydın yeniden işlemesiyle silinmez |
 | `geom` | `{boundary, obstacles, paths:[{pts, width}]}` — **çizim biriminde** anlık kopya (hesapta `unitMm/1000` ile m'ye çevrilir) |
 | `prm` | `orient` (portrait/landscape), `nCols`, `nRows` (masa: sütun × şerit), `gapX`, `gapY`, `tableGap`, `mount` (flat/inplane), `tilt`, `azimuth` (K=0 saat yönü), `northDeg` (kuzeyin çizimdeki açısı, +X'ten CCW; varsayılan 90), `pitchMode` (shade/gcr/manual), `pitch`, `gcr`, `minAisle`, `lat`, `lon`, `tz`, `from`, `to`, `time` (solar/clock), `setback`, `clearance`, `pathWidth`, `rowGap` (çatı düzlemi), `fireRun`, `fireWidth`, `align`, `fillPartial`, `minCols`, `optimize` |
 | `module` | `{length, width}` [m], `Pmax_W`, `label`, `catId`, `sample` |
@@ -56,6 +56,7 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - **Ölçüt:** kış gündönümünde (kuzey yarıkürede 21 Aralık, güneyde 21 Haziran) `from`–`to` saatleri arasında (varsayılan 10:00–14:00 **gerçek güneş saati**; istenirse yerel saat + boylam + dilim) 5 dk adımla en büyük d. Bu, yaygın mühendislik pratiğidir; bir standart maddesine dayanmaz.
 - **GCR** = L / d. **Sınır açısı:** tan α_lim = L·sinβ / (d − L·cosβ) (profil açısı bunun altına inince arka sıra gölgelenir; ölçüt anındaki profil açısına eşittir).
 - **Gölgeli oran:** fs = clamp(1 − d·sin αp / (L·sin(αp + β)), 0, 1) (arka masanın alttan gölgelenen eğik kesri; benzer üçgenler).
+- **Azimut varsayılanı yarıküreye göre:** yeni kayıtta enlem ≥ 0 ise 180° (güneye), enlem < 0 ise 0° (kuzeye, ekvatora bakan). Ölçüt saatlerinin tümünde güneş dizinin arkasındaysa (cos(γs − γ) ≤ 0) gölge ölçütü yalnız masa izdüşümünü verir; bu durumda azimutu denetleme uyarısı notlara eklenir.
 - Sıra adımı hiçbir zaman masa izdüşümü + en dar geçiş (`minAisle`) değerinin altına inmez (not verilir).
 - **Çatı düzleminde montaj:** adım = (masa derinliği + sıra arası boşluk)·cos(çatı eğimi); gölge hesabı yapılmaz.
 - El hesabı örneği (testte): 2 dikey modül 1,722 m + 0,02 m → L = 3,464 m, β = 25°, φ = 39,9° → 10:00'da αs ≈ 20,76°, γs ≈ 150,6° → d ≈ 6,50 m, GCR ≈ 0,53.

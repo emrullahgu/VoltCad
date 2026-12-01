@@ -76,7 +76,7 @@ export const pitchFromGcr = (L, g) => (g > 0 ? L / g : null);
  */
 export function shadingPitch(p = {}) {
   const errors = [], notes = [];
-  const L = fin(p.L), tilt = fin(p.tilt) ?? 0, az = fin(p.azimuth) ?? 180, lat = fin(p.lat);
+  const L = fin(p.L), tilt = fin(p.tilt) ?? 0, lat = fin(p.lat), az = fin(p.azimuth) ?? (lat < 0 ? 0 : 180);
   if (!(L > 0)) errors.push('Masa derinliği L > 0 olmalı');
   if (!(tilt >= 0 && tilt < 90)) errors.push('Eğim 0…90° aralığında olmalı');
   if (lat == null || Math.abs(lat) > 90) errors.push('Enlem −90…90° aralığında olmalı');
@@ -89,7 +89,7 @@ export function shadingPitch(p = {}) {
   const decl = declinationOn(date);
   const step = Math.max(1, fin(p.stepMin) ?? 5) / 60;
   const samples = [];
-  let worst = null, below = 0;
+  let worst = null, below = 0, behind = 0;
   for (let hr = from; hr <= to + 1e-9; hr += step) {
     const h = Math.min(hr, to);
     let s;
@@ -101,14 +101,18 @@ export function shadingPitch(p = {}) {
     const d = pitchForSun(L, tilt, s.elevation, s.azimuth, az);
     samples.push({ hour: h, elevation: s.elevation, azimuth: s.azimuth, pitch: d });
     if (d == null) { below++; continue; }
+    if (Math.cos(angDiff(s.azimuth, az) * D2R) <= 1e-9) behind++;
     if (!worst || d > worst.pitch) worst = { hour: h, elevation: s.elevation, azimuth: s.azimuth, profile: profileAngle(s.elevation, s.azimuth, az), pitch: d };
     if (h >= to) break;
   }
   if (!worst) return { ok: false, errors: ['Seçilen saatlerde güneş ufkun altında — saat aralığını daraltın'], notes, pitch: null, gcr: null, limitAngle: null, samples, worst: null, declination: decl, date };
   if (below) notes.push(`${below} örnekte güneş ufkun altında (bu anlar ölçüt dışında bırakıldı)`);
+  const above = samples.length - below;
+  const sunBehind = above > 0 && behind === above;
+  if (sunBehind) notes.push(`Ölçüt saatlerinin tümünde güneş dizinin arkasında (dizi azimutu ${az.toFixed(0)}°, enlem ${lat.toFixed(1)}°) — gölge ölçütü yalnız masa izdüşümünü verir; dizi ekvatora bakmıyor olabilir (${lat < 0 ? 'güney yarıkürede kuzeye, azimut 0°' : 'kuzey yarıkürede güneye, azimut 180°'}), azimutu denetleyin`);
   if (worst.elevation < 5) notes.push(`En kötü anda güneş yükseltisi ${worst.elevation.toFixed(1)}° — çok düşük yükseltide ölçüt sıra adımını aşırı büyütür`);
   const pitch = worst.pitch;
-  return { ok: true, errors, notes, pitch, gcr: gcr(L, pitch), limitAngle: limitAngle(L, tilt, pitch), worst, samples, declination: decl, date, time };
+  return { ok: true, errors, notes, pitch, gcr: gcr(L, pitch), limitAngle: limitAngle(L, tilt, pitch), worst, samples, declination: decl, date, time, sunBehind };
 }
 
 /**

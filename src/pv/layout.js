@@ -140,7 +140,7 @@ export function rowPitch(prm, T) {
   let pitch = null, shade = null;
   const mode = prm.pitchMode === 'gcr' ? 'gcr' : prm.pitchMode === 'manual' ? 'manual' : 'shade';
   if (mode === 'shade') {
-    shade = shadingPitch({ L: T.depth, tilt, azimuth: fin(prm.azimuth) ?? 180, lat: fin(prm.lat), lon: fin(prm.lon), tz: fin(prm.tz), from: prm.from, to: prm.to, time: prm.time, date: prm.date });
+    shade = shadingPitch({ L: T.depth, tilt, azimuth: fin(prm.azimuth) ?? (fin(prm.lat) < 0 ? 0 : 180), lat: fin(prm.lat), lon: fin(prm.lon), tz: fin(prm.tz), from: prm.from, to: prm.to, time: prm.time, date: prm.date });
     if (!shade.ok) errors.push(...shade.errors); else { pitch = shade.pitch; notes.push(...shade.notes); }
   } else if (mode === 'gcr') {
     const g = fin(prm.gcr);
