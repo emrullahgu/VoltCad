@@ -1,0 +1,11 @@
+{
+  "id": "iec-x",
+  "name": "Boyut önekli IEC adresleme (%IX0.0 · %IW0)",
+  "desc": "Sayısal kanallar X önekiyle bayt.bit; analog kanallar sözcük numarasıyla (%IW3 = 6. ve 7. baytlar). Sayısal ve analog kartlar aynı adres alanını sırayla paylaşır. Genel şablon.",
+  "source": "VoltCAD genel şablonu — IEC 61131-3 madde 6.5.5 (X/B/W/D/L boyut önekleri); adres yerleşimi proje kabulü",
+  "mode": "linear",
+  "digital": { "unitBits": 8, "format": "%{A}X{U}.{B}" },
+  "analog": { "unitBits": 16, "chBits": 16, "format": "%{A}W{U}" },
+  "start": { "DI": 0, "DO": 0, "AI": 0, "AO": 0 },
+  "dataTypes": { "digital": "BOOL", "analog": "INT" }
+}

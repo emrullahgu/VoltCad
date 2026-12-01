@@ -1,0 +1,11 @@
+{
+  "id": "byte-bit",
+  "name": "Bayt-bit adresleme (%I0.0 · %IW64)",
+  "desc": "Sayısal kanallar bayt.bit (8 bit), analog kanallar bayt numarasıyla 16 bitlik sözcük (%IW64 = 64. ve 65. baytlar). Analog alan 64. bayttan başlar. Genel şablon; hiçbir üreticinin resmî adres tablosu değildir.",
+  "source": "VoltCAD genel şablonu — IEC 61131-3 madde 6.5.5 doğrudan temsil söz dizimi; başlangıç adresleri proje kabulü (kurgusal)",
+  "mode": "linear",
+  "digital": { "unitBits": 8, "format": "%{A}{U}.{B}" },
+  "analog": { "unitBits": 8, "chBits": 16, "format": "%{A}W{U}" },
+  "start": { "DI": 0, "DO": 0, "AI": 64, "AO": 64 },
+  "dataTypes": { "digital": "BOOL", "analog": "INT" }
+}
