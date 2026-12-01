@@ -636,6 +636,44 @@
         "null"
       ]
     },
+    "internalArc": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "Ip_kA": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "t_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "Ue": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "criteria": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "std": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
     "source": {
       "type": "object",
       "required": [

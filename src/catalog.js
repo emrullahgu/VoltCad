@@ -133,6 +133,8 @@ export const RECORD_SCHEMA = {
     commercial: { type: ['object', 'null'], properties: { maker: sn, orderNo: sn, gtin: sn, price: nn, currency: sn, poz_no: sn, unit: sn } },
     photometry: { type: ['object', 'null'] },
     pv: { type: ['object', 'null'] },
+    // IEC TR 61641 iç ark test beyanı (pano / muhafaza; üretici beyanı): Ip [kA], t [s], ölçüt metni (ör. "1–7")
+    internalArc: { type: ['object', 'null'], properties: { Ip_kA: nn, t_s: nn, Ue: nn, criteria: sn, std: sn } },
     source: {
       type: 'object',
       required: ['type'],
