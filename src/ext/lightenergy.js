@@ -12,7 +12,7 @@ import {
 import {
   DEFAULTS, LPD_LIMITS, SAMPLE_DRIVER, SAMPLE_PULSE_TABLE, CLAUSE, MCB_TRIP, LIMITS,
   defaultsTable, parseDefaultsJson, parseLpdLimitsJson, lpdProfiles, lpd, lpdCheck, instancesPower, normZone, leni,
-  normDriver, parseDriversJson, normInrushCfg, parsePulseTable, maxDriversPerMcb, circuitInrush, circuitLoads,
+  normDriver, driverKey, parseDriversJson, normInrushCfg, parsePulseTable, maxDriversPerMcb, circuitInrush, circuitLoads,
   electricalFindings, lpdFindings, fmtTr,
 } from '../light/energy.js';
 import { stateOf as sceneState, lumKind } from './scenes.js';
@@ -47,7 +47,7 @@ const mdoc = (H = H_()) => H?.modelDoc || H?.doc || null;
 const save = () => { try { H_()?.saveProject?.(); } catch { /* yok say */ } };
 const table = (S = store()) => defaultsTable(S.defaultsUser);
 const lpdTable = (S = store()) => S.lpdUser || LPD_LIMITS;
-const driverLib = (S = store()) => new Map(S.drivers.map((d) => [d.id, d]));
+const driverLib = (S = store()) => new Map(S.drivers.map((d) => [driverKey(d.id), d]));
 function phStore() {
   const S = extData('photometry', { params: {}, runs: [], calc: {} });
   S.files = S.files || {}; S.types = S.types || []; S.blockMap = S.blockMap || {}; S.params = S.params || {};
@@ -63,20 +63,22 @@ export function typePower(type, S = store()) {
   const w = lampSetFlux(type.ph, type.lampSet ?? 0).watt;
   return w > 0 ? w : null;
 }
-const upTr = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR');
 function attrIn(chain, tags) {
   for (let i = chain.length - 1; i >= 0; i--) for (const t of tags) { const v = getAttr(chain[i] || {}, t); if (v != null && String(v).trim()) return String(v).trim(); }
   return '';
 }
-/** Armatür (yaprak) sürücüsü: SURUCU özniteliği ("ID" ya da "ID*2") → tipe atanmış sürücü → null */
+/**
+ * Armatür (yaprak) sürücüsü: SURUCU özniteliği ("ID" ya da "ID*2") → tipe atanmış sürücü → null.
+ * Çarpan ayracı yalnız '*' / '×' ya da iki yanı boşluklu ' x ' olabilir; "LCA-1X36" gibi x+rakamla biten kimlikler bölünmez.
+ */
 export function leafDriver(leaf, typeId, S = store()) {
   const a = attrIn(leaf.path || [], DRIVER_TAGS);
   if (a) {
-    const m = /^(.+?)\s*[*x×]\s*(\d+)$/i.exec(a);
-    return m ? { id: upTr(m[1]), n: Math.max(1, Math.min(64, +m[2])) } : { id: upTr(a), n: 1 };
+    const m = /^(.+?)(?:\s*[*×]\s*|\s+[x]\s+)(\d+)$/i.exec(a);
+    return m ? { id: driverKey(m[1]), n: Math.max(1, Math.min(64, +m[2])) } : { id: driverKey(a), n: 1 };
   }
   const t = typeId != null ? S.typeDrv?.[typeId] : null;
-  if (t?.d) return { id: upTr(t.d), n: Math.max(1, Math.min(64, Math.round(+t.n || 1))) };
+  if (t?.d) return { id: driverKey(t.d), n: Math.max(1, Math.min(64, Math.round(+t.n || 1))) };
   return null;
 }
 

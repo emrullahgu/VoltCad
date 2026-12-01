@@ -40,7 +40,7 @@ Proje verisi `extData('lightenergy')` içinde, `.vcad` dosyasında saklanır:
 
 - **Bölge:** `{id, name, A [m²], Pn [W], profile (bina tipi), tD?, tN? [h/a], control (FOC seçeneği), FA?, FO?, daylight (FD,C seçeneği), FDS?, AD? [m²], FD?, fc ('yok'|'yaklasik'|'dogrusal'|'elle'), MF?, FC?, parasitic ('yok'|'guc'|'varsayilan'), Ppc?, Pem? [W], te? [h], study?, groups?: [{id, name, P, n}], schedule?: [{scene, h}]}`.
 - **Sürücü:** `{id, name, Ipeak [A], tw [µs], P [W], Iin? [A], standby? [W], maxPerMcb?: {"B16": n, "C10": n}}`. Üretici "MCB başına en çok sürücü" tablosu varsa tahmin yerine o kullanılır.
-- **Armatürdeki sürücü:** `SURUCU` özniteliği (`"ID"` ya da `"ID*2"`). Tipe atanmış sürücüden önce gelir. Öznitelik olduğu için DWG/DXF ile taşınır.
+- **Armatürdeki sürücü:** `SURUCU` özniteliği (`"ID"` ya da `"ID*2"`; `"ID×2"` ve iki yanı boşluklu `"ID x 2"` da kabul edilir). Boşluksuz `x` çarpan sayılmaz, bu yüzden `"LCA-1X36"` gibi kimlikler bölünmez. Kimlikler yerel ayardan bağımsız büyük harfe çevrilir ve `İ` düz `I` sayılır (JSON'daki `drv-i1` ile öznitelikteki `DRV-I1` eşleşir). Tipe atanmış sürücüden önce gelir. Öznitelik olduğu için DWG/DXF ile taşınır.
 - **Armatür gücü** `GUC` özniteliğine yazılır (DWG/DXF ile taşınır). Dizi eklemesinde GUC = toplam / (satır × sütun) olarak yazılır. Bu, `electrical.js` `collectCircuits` çarpanıyla tutarlıdır.
 
 Armatür tipi, FOTOMETRİ ile aynı kurallarla çözülür: ARMATURTIPI, `ARMATUR_TIPI` özniteliği, blok eşlemesi, varsayılan tip. Armatürün devresi bağlantı grafiğinden (`netgraph.js`) alınır, yoksa PANO / DEVRE özniteliklerinden okunur. Bu, SAHNE kontrol gruplarıyla aynı kuraldır.

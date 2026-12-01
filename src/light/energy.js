@@ -384,11 +384,17 @@ export function parseMcbKey(s) {
 }
 const mcbKey = (curve, In) => `${String(curve || '').toUpperCase()}${+In}`;
 
+/**
+ * Sürücü kimliği anahtarı: yerel ayardan bağımsız büyük harf; Türkçe 'İ' (eski kayıtlarda 'i' → 'İ') düz 'I' sayılır,
+ * böylece JSON'dan gelen "drv-i1" ile özniteliğe yazılan "DRV-I1" aynı sürücüye eşlenir.
+ */
+export const driverKey = (s) => String(s ?? '').trim().toUpperCase().replace(/İ/g, 'I');
+
 /** Sürücü kaydını doğrular → {driver, errors} */
 export function normDriver(o) {
   const errors = [];
   if (!isObj(o)) return { driver: null, errors: ['Sürücü kaydı nesne olmalı'] };
-  const id = clampName(o.id, '').toLocaleUpperCase('tr-TR').slice(0, 40);
+  const id = driverKey(clampName(o.id, '')).slice(0, 40);
   if (!id) errors.push('Sürücü kimliği (id) gerekli');
   const d = { id, name: clampName(o.name, id) };
   const Ipeak = finite(o.Ipeak), tw = finite(o.tw), P = finite(o.P), Iin = finite(o.Iin), standby = finite(o.standby);
