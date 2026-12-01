@@ -1,0 +1,1907 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik pano, ray, kanal ve klemens ölçüleri",
+ "notice": "Jenerik kayıtlar: tipik ölçü ızgarası. Gerçek muhafaza, kanal ve klemens verisi üreticiden alınıp kullanıcı kütüphanesine aktarılmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-300x300x150",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 300×300×150 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 300,
+    "H": 300,
+    "D": 150,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 230,
+      "H": 230
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-300x400x200",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 300×400×200 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 300,
+    "H": 400,
+    "D": 200,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 230,
+      "H": 330
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-400x500x200",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 400×500×200 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 400,
+    "H": 500,
+    "D": 200,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 330,
+      "H": 430
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-400x600x200",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 400×600×200 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 400,
+    "H": 600,
+    "D": 200,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 330,
+      "H": 530
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-500x500x200",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 500×500×200 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 500,
+    "H": 500,
+    "D": 200,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 430,
+      "H": 430
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-500x700x250",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 500×700×250 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 500,
+    "H": 700,
+    "D": 250,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 430,
+      "H": 630
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-600x600x250",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 600×600×250 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 600,
+    "H": 600,
+    "D": 250,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 530,
+      "H": 530
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-600x800x250",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 600×800×250 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 600,
+    "H": 800,
+    "D": 250,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 530,
+      "H": 730
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-600x1000x300",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 600×1000×300 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 600,
+    "H": 1000,
+    "D": 300,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 530,
+      "H": 930
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-800x1000x300",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 800×1000×300 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 800,
+    "H": 1000,
+    "D": 300,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 730,
+      "H": 930
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-800x1200x300",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 800×1200×300 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 800,
+    "H": 1200,
+    "D": 300,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 730,
+      "H": 1130
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-duvar-1000x1200x300",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik duvar tipi pano 1000×1200×300 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "duvar"
+   ],
+   "mech": {
+    "W": 1000,
+    "H": 1200,
+    "D": 300,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "wall",
+     "plate": {
+      "W": 930,
+      "H": 1130
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-dikili-600x1800x400",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik dikili tip pano 600×1800×400 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "dikili"
+   ],
+   "mech": {
+    "W": 600,
+    "H": 1800,
+    "D": 400,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "floor",
+     "plate": {
+      "W": 530,
+      "H": 1730
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-dikili-600x2000x400",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik dikili tip pano 600×2000×400 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "dikili"
+   ],
+   "mech": {
+    "W": 600,
+    "H": 2000,
+    "D": 400,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "floor",
+     "plate": {
+      "W": 530,
+      "H": 1930
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-dikili-800x1800x400",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik dikili tip pano 800×1800×400 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "dikili"
+   ],
+   "mech": {
+    "W": 800,
+    "H": 1800,
+    "D": 400,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "floor",
+     "plate": {
+      "W": 730,
+      "H": 1730
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-dikili-800x2000x500",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik dikili tip pano 800×2000×500 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "dikili"
+   ],
+   "mech": {
+    "W": 800,
+    "H": 2000,
+    "D": 500,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "floor",
+     "plate": {
+      "W": 730,
+      "H": 1930
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-dikili-1000x2000x500",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik dikili tip pano 1000×2000×500 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "dikili"
+   ],
+   "mech": {
+    "W": 1000,
+    "H": 2000,
+    "D": 500,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "floor",
+     "plate": {
+      "W": 930,
+      "H": 1930
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-pano-dikili-1200x2000x500",
+   "kind": "ENCLOSURE",
+   "series": "Pano",
+   "description": "Jenerik dikili tip pano 1200×2000×500 mm (tipik ölçü ızgarası)",
+   "tags": [
+    "jenerik",
+    "pano",
+    "dikili"
+   ],
+   "mech": {
+    "W": 1200,
+    "H": 2000,
+    "D": 500,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "mount": "floor",
+     "plate": {
+      "W": 1130,
+      "H": 1930
+     },
+     "IP": null,
+     "IK": null
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik muhafaza ölçü ızgarası (G × Y × D); montaj plakası her yandan 35 mm içeride (kabul). IP/IK değeri üretici verisidir — kullanıcı girer",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-25x40",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 25×40 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 25,
+    "H": 40,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-25x60",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 25×60 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 25,
+    "H": 60,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-40x40",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 40×40 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 40,
+    "H": 40,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-40x60",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 40×60 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 40,
+    "H": 60,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-40x80",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 40×80 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 40,
+    "H": 80,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-60x60",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 60×60 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 60,
+    "H": 60,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-60x80",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 60×80 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 60,
+    "H": 80,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-80x80",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 80×80 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 80,
+    "H": 80,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-kanal-100x80",
+   "kind": "DUCT",
+   "series": "Kablo kanalı",
+   "description": "Jenerik delikli kablo kanalı 100×80 mm (genişlik × yükseklik, tipik)",
+   "tags": [
+    "jenerik",
+    "kanal"
+   ],
+   "mech": {
+    "W": 100,
+    "H": 80,
+    "D": null,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "wall": 2
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik delikli pano kablo kanalı kesiti; et kalınlığı 2 mm kabul (net kesit = (G − 4)·(Y − 4))",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-ray-th35-7.5",
+   "kind": "RAIL",
+   "series": "TH35",
+   "description": "Jenerik TH35 montaj rayı 35 × 7,5 mm",
+   "tags": [
+    "jenerik",
+    "ray",
+    "TH35"
+   ],
+   "mech": {
+    "W": 35,
+    "H": 7.5,
+    "D": 7.5,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "profile": "TH35-7.5"
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {},
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-ray-th35-15",
+   "kind": "RAIL",
+   "series": "TH35",
+   "description": "Jenerik TH35 montaj rayı 35 × 15 mm",
+   "tags": [
+    "jenerik",
+    "ray",
+    "TH35"
+   ],
+   "mech": {
+    "W": 35,
+    "H": 15,
+    "D": 15,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "profile": "TH35-15"
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 2.5
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-2.5",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 2,5 mm² (genişlik 5,2 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 5.2,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 2.5
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 4
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-4",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 4 mm² (genişlik 6,2 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 6.2,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 4
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 6
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-6",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 6 mm² (genişlik 8,2 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 8.2,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 6
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 10
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-10",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 10 mm² (genişlik 10,2 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 10.2,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 10
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 16
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-16",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 16 mm² (genişlik 12,2 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 12.2,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 16
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 35
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-35",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 35 mm² (genişlik 16,2 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 16.2,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 35
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 70
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-70",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 70 mm² (genişlik 22 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 22,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 70
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "manufacturer": null,
+   "partNo": null,
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 150
+   },
+   "trip": null,
+   "losses": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "id": "gen-klemens-150",
+   "kind": "TERMINAL",
+   "series": "Sıra klemensi",
+   "description": "Jenerik sıra klemensi 150 mm² (genişlik 27 mm, tipik)",
+   "tags": [
+    "jenerik",
+    "klemens"
+   ],
+   "mech": {
+    "W": 27,
+    "H": 50,
+    "D": 45,
+    "weight_kg": null,
+    "module": null,
+    "mountOn": [
+     "TH35"
+    ],
+    "clearance": {},
+    "drillPatterns": [],
+    "terminals": [],
+    "model3d": null,
+    "cabinet": {
+     "section": 150
+    }
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Tipik TH35 sıra klemensi genişlikleri; IEC 60715 (EN 60715) TH35 montaj rayı: 35 × 7,5 mm ve 35 × 15 mm",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  }
+ ]
+}
