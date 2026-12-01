@@ -1,0 +1,12 @@
+{
+  "_aciklama": "Aydınlatma güç yoğunluğu (LPD) sınır tablosu. VARSAYILAN BOŞTUR: VoltCAD ulusal ya da uluslararası bir sınır değeri dağıtmaz (BEP-TR ve diğer referans değerler doğrulanmamıştır). 'profiller' altına kullanıcı kendi (mevzuattan / şartnameden doğruladığı) değerlerini LENI komutundaki 'LPD sınır tablosu (JSON)' ile yükler; .vcad'de saklanır. 'ornek' bölümü yalnız biçimi gösterir: değerler KURGUSALDIR, gerçek mevzuat değeri değildir ve hiçbir denetimde kullanılmaz.",
+  "id": "lpd",
+  "sema": "voltcad.lpd/1",
+  "kullanici_dogruladi": false,
+  "_alanlar": "lpd_max: en büyük LPD = ΣP/A [W/m²]; lpdn_max: en büyük normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]; ikisinden biri yeterlidir. kaynak: değerin alındığı belge (kullanıcı yazar).",
+  "profiller": {},
+  "ornek": {
+    "ornek_buro": { "ad": "Örnek büro (KURGUSAL)", "lpd_max": 8, "lpdn_max": 2, "kaynak": "Kurgusal örnek — gerçek mevzuat değeri değildir" },
+    "ornek_koridor": { "ad": "Örnek koridor (KURGUSAL)", "lpd_max": 5, "kaynak": "Kurgusal örnek — gerçek mevzuat değeri değildir" }
+  }
+}
