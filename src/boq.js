@@ -4,6 +4,8 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
 import { registry as EXT } from './ext-api.js';
 
+// paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
+export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
 /**
@@ -19,7 +21,7 @@ export function projectBoq(list, doc = null, src = null) {
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const c of pn.circuits) {
-      add(cables, normCable(c.cable), +c.L || 0);
+      add(cables, normCable(c.cable), (+c.L || 0) * parallelCount(c));
       const row = r?.rows.find((x) => x.no === c.no && !x.virtual);
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -27,7 +29,7 @@ export function projectBoq(list, doc = null, src = null) {
       const k = rcdOf(c);
       if (k) add(rcd, `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 1);
     }
-    if (pn.feeder?.cable) add(cables, normCable(pn.feeder.cable), +pn.feeder.L || 0);
+    if (pn.feeder?.cable) add(cables, normCable(pn.feeder.cable), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
     if (r?.main) add(mains, `Pano ana şalteri 3x${r.main} A`, 1);
     if (mainRcdLabel(pn)) add(rcd, `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 1);
   }
@@ -54,7 +56,7 @@ export function projectBoq(list, doc = null, src = null) {
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: 'Semboller / bloklar', item: k, qty: v, unit: 'adet' });
   }
   const notes = [
-    'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
+    'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
     'Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
     ...extNotes,
   ];

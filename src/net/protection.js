@@ -127,9 +127,14 @@ export const LOAD_TYPES = {
 /** Yük türü: row.loadType (açık) > açıklamadan kestirim > devre türü */
 export function loadTypeOf(row) {
   if (row?.loadType && LOAD_TYPES[row.loadType]) return row.loadType;
-  const d = String(row?.desc || '').toLocaleLowerCase('tr');
-  if (/frekans|sürücü|surucu|inverter|invertör|invertor|vfd|hız kontrol|hiz kontrol|soft ?start/.test(d)) return 'vfd';
-  if (/şarj|sarj|elektrikli araç|elektrikli arac|wallbox|\bev\b/.test(d)) return 'ev';
+  const raw = String(row?.desc || '');
+  const d = raw.toLocaleLowerCase('tr');
+  // "sürücü" tek başına LED sürücüsünü de anlatır (elektronik yük): aydınlatma bağlamında frekans çevirici sayılmaz
+  const ledDrv = /led|aydınlatma|aydinlatma|armatür|armatur/.test(d);
+  if (/frekans|inverter|invertör|invertor|vfd|hız kontrol|hiz kontrol|soft ?start/.test(d) || (/sürücü|surucu/.test(d) && !ledDrv)) return 'vfd';
+  // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır
+  // (tümü büyük harfli açıklamada "EV PRİZ" konut anlamında olabileceğinden tanınmaz)
+  if (/şarj|sarj|elektrikli araç|elektrikli arac|wallbox/.test(d) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
   if (/\bfv\b|\bpv\b|güneş|gunes|solar/.test(d)) return 'pv';
   if (/\bkgk\b|\bups\b/.test(d)) return 'ups';
   if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu|led/.test(d)) return 'electronic';

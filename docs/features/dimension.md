@@ -11,7 +11,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
   - **Sınır profili** (`normProfile`): `TR-ETTY` (pano alanlarındaki devre türü ve kaynaktan Σ%e sınırları — İç Tesisler Yönetmeliği değerleri, varsayılan) ya da `IEC` (IEC 60364-5-52 Ek G toplam sınırları). Fransız (NF C 15-100) tabloları kopyalanmadığından ayrı profil yoktur.
   - **PE:** faz kesitine eşit (çok damarlı kablo, varsayılan) / Tablo 54.2 + adyabatik / mevcut değeri koru. **Ek E:** 2009 tablosu ya da AMD1:2024.
   - En çok paralel kablo (varsayılan 4), paralelde en küçük kesit (50 mm²), tek kabloda en büyük kesit (240 mm²), son devre sınırı (2017 / 2005).
-  - Kutular: yalnız büyüt (varsayılan), cihazı da boyutlandır (In < Ib ise In = sonraki anma akımı), indirilmiş N (524.2.3), ayrı PE (k Tablo A.54.2), I²t verisi yoksa Ik²·t kabulü, pano düğmesi bu motoru kullansın, Mesajlar'a bulgu, elektrik raporuna ekle.
+  - Kutular: yalnız büyüt (varsayılan), cihazı da boyutlandır (In < Ib ise In = sonraki anma akımı), indirilmiş N (524.2.3), ayrı PE (k Tablo A.54.1), I²t verisi yoksa Ik²·t kabulü, pano düğmesi bu motoru kullansın, Mesajlar'a bulgu, elektrik raporuna ekle.
   - **Koruma** bölümü (pano başına): sistem tipi (boş: üst pano / ağ / kaynaktan), TT topraklayıcı direnci RA [Ω], IT yalıtım izleme (IMD), ana KAK S tipi, SPD tipi / Up [kV] / Uc [V] / bağlantı iletkeni toplam boyu [m]; proje geneli: yapıda yıldırımlık (LPS), kaynak girişinde SPD zorunlu, Uw kategorisi.
   - **Hesapla** sonucu uygulamadan gösterir: satır başına Ib, In, önce / sonra kesit (`n×S/S_PE`), Ö1…Ö4 durumu (hücrenin üstüne gelince bağıntının sayısal açılımı), belirleyici ölçüt, **kilit** kutusu (kesit kilidi `sizeLock`), TCC seçicilik özeti. **Uygula** değişiklikleri pano cetveline yazar (kesit, `n`, `Spe`, `SN`, kablo adı; "cihazı da boyutlandır" seçiliyse `In`). **CSV** kablo hesap cetvelini kaydeder.
 - **BOYUTLANDIRCSV** (KABLOCETVELI, SIZINGCSV; Dışa aktar menüsü): kablo hesap cetveli — Ib, Ib kaynağı, In, cihaz, kesit önce/sonra, PE, N, Iz, kθ, kg, %e, Σ%e, Ik maks, Ik1 min, I²t, k²S², kesme süresi ve izin verilen süre, dört ölçüt durumu, belirleyici ölçüt, notlar (`;` ayraçlı, UTF-8 BOM).
@@ -45,14 +45,14 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 - Ib > In ise kablo bunu çözemez: satır "yetersiz" kalır ve not yazılır (ya da "cihazı da boyutlandır").
 
 **Ölçüt 2 — kısa devre ısıl dayanımı (IEC 60364-4-43 434.5.2):** I²t ≤ k²·(n·S)², S_min = √(I²t)/k.
-- k: Tablo 43A (Cu PVC 115, XLPE 143; > 300 mm² PVC 103 …; `tcc/overlays.js kValue`). PE: çok damarlı kablo damarı IEC 60364-5-54 Tablo A.54.3 (= faz değerleri), ayrı yalıtılmış PE Tablo A.54.2 (PVC Cu 143 / Al 95, XLPE Cu 176 / Al 116).
+- k: Tablo 43A (Cu PVC 115, XLPE 143; > 300 mm² PVC 103 …; `tcc/overlays.js kValue`). PE: çok damarlı kablo damarı IEC 60364-5-54 Tablo A.54.3 (= faz değerleri), ayrı yalıtılmış PE Tablo A.54.1 (PVC Cu 143 / Al 95, XLPE Cu 176 / Al 116).
 - Geçirilen enerji: koruyucunun en geç açma süresi t = tmax(Ik) (TCC modeli, `src/tcc/devices.js`); t ≥ 0,1 s ise I²t = Ik²·t (adyabatik bağıntı t ≤ 5 s'de geçerli; daha uzun sürelerde ölçüt 1 kapsar). t < 0,1 s ise cihazın `letThrough.i2t` verisi (log-log ara değer) ya da devre alanı `i2t`; veri yoksa **DENETLENEMEDİ** — kesiti büyütmez (akım sınırlayıcı cihazlarda Ik²·0,01 s kabulü aşırı güvenli taraftadır; isteğe bağlı açılır).
 - Denetim noktaları: devre başı Ik maks (bara Ik3 / Ik2 / Ik1 maks'ın en büyüğü ya da pano Ik) ve devre sonu Ik1 min.
 
 **Ölçüt 3 — otomatik kesme (IEC 60364-4-41 411):**
 - İzin verilen süre: Tablo 41.1 (AC) — 50 < U0 ≤ 120 V: TN 0,8 s / TT 0,3 s; 120 < U0 ≤ 230 V: 0,4 / 0,2 s; 230 < U0 ≤ 400 V: 0,2 / 0,07 s; U0 > 400 V: 0,1 / 0,04 s. Kapsam (411.3.2.2, AMD1:2017): prizli son devrede In ≤ 63 A, diğer son devrede In ≤ 32 A (2005 baskısı: ≤ 32 A). Dağıtım devresi ve sınır üstü son devre: TN 5 s (411.3.2.3), TT 1 s (411.3.2.4). IT ikinci arıza: açık iletken bölümler birlikte topraklıysa TN, ayrı ise TT sütunu.
-- Koşul (TN, 411.4.4): Ik1 min ≥ Ia(t) — eşdeğeri Zs·Ia ≤ U0 (burada cmin ile: Zs·Ia ≤ cmin·U0). Ia(t): TCC modelinde en geç açma süresi ≤ t olan en küçük akım; **MCB'de ani açma üst sınırı** (B 5, C 10, D 20·In — IEC 60898-1; ısıl bölgenin ara biçimi standartla tanımlı olmadığından güvenli taraf).
-- Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre hesabı) ya da pano Ze; Zkablo = c·L/(k·n·S) + c·L/(k·n·S_PE), c = 1,2 (~70 °C, `panel.js loopCheck` ile aynı), k = 56 (Cu) / 35 (Al); reaktans ihmal, empedans büyüklükleri toplanır (güvenli taraf). cmin = 0,95 (IEC 60909-0 Tablo 1).
+- Koşul (TN 411.4.4; KAK'sız TT 411.5.4): Ik1 min ≥ Ia(t) — eşdeğeri Zs·Ia ≤ U0 (burada cmin ile: Zs·Ia ≤ cmin·U0). Ia(t): TCC modelinde en geç açma süresi ≤ t olan en küçük akım; **MCB'de ani açma üst sınırı** (B 5, C 10, D 20·In — IEC 60898-1; ısıl bölgenin ara biçimi standartla tanımlı olmadığından güvenli taraf).
+- Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre hesabı) ya da pano Ze; Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE), c = 1,2 (~70 °C, `panel.js loopCheck` ile aynı), k = 56 (Cu) / 35 (Al); Xk = 2·x·L/n (faz + PE döngüsü, x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden büyüklükleri aritmetik toplanır: |Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük, otomatik kesme denetimi güvenli tarafta. IT ikinci arıza döngüsü de aynı Zkablo ile hesaplanır. cmin = 0,95 (IEC 60909-0 Tablo 1).
 - KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5); TN-C'de KAK kullanılamaz; TT'de RA·IΔn ≤ 50 V (411.5.3; RA pano alanı); TT'de KAK yoksa aşırı akım cihazı ancak Zs·Ia ≤ U0 sağlanırsa (411.5.4) — motor bunu "yetersiz" sayar.
 - IT ikinci arıza (411.6.4): 2·Ia·Zs ≤ U (N dağıtılmamış) ya da ≤ U0 (N dağıtılmış, `itNeutral`); Zs pano Ze alanından (girilmemişse denetlenemedi).
 
@@ -68,6 +68,8 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 - Hiçbir adayla sağlanamayan ölçüt varsa (ör. besleme empedansı çok yüksek: otomatik kesme), o ölçüt yok sayılarak diğerlerini sağlayan ilk aday seçilir ve not yazılır ("koruma cihazını, eğriyi, KAK'ı ya da besleme empedansını gözden geçirin").
 - Belirleyici ölçüt: her ölçütün tek başına sağlandığı ilk aday sırası; en geç sağlanan ölçüt seçimi belirler ("en küçük kesit": ilk aday tümünü sağlıyor).
 - Kilitli (`sizeLock`) ya da Iz tablosu olmayan (Al iletken, 60 °C kauçuk, elle Iz) satırlar yalnız denetlenir.
+- Standart dizide olmayan mevcut kesit (ör. elle yazılmış 1 ya da 0,75 mm²) boyutlandırılır: tüm ölçütleri sağlasa bile standart dizideki bir kesite (yalnız büyüt kipinde mevcuttan küçük olmayan) getirilir.
+- Performans: gerilim düşümü (Σ%e — üst panoda sınır zaten aşılmışsa) ve otomatik kesme kesit büyüdükçe iyileşir; en büyük adayla (en çok paralel × en büyük kesit) sağlanmıyorsa bu ölçütler baştan "sağlanamaz" sayılır ve arama diğer ölçütler sağlanınca durur. Yalnız denetim çalışmasında (kural paketi) seçicilik özeti hesaplanmaz.
 
 **Seçicilik özeti (TCC, `src/tcc/coord.js evaluatePair`):** pano ana şalteri ↔ her devre cihazı ve üst panodaki çıkış ↔ tali pano ana şalteri; Ik maks = bara Ik3 maks (ya da pano Ik). Tam / kısmi / yok; 80 ms altı çakışmalarda üretici seçicilik tablosu gerekir (bkz. [tcc](tcc.md)).
 
@@ -94,11 +96,15 @@ Sistem tipi çözümü: pano `sys` > `doc.net` bara kaydı (`buses[].sys`) > üs
 
 `dimension` paketi (DIM.C1 dimfail, DIM.C2 dimfail, DIM.C3 hata, DIM.C4 dimfail) mevcut kesitlerle dört ölçütü denetler; yalnız "yetersiz" durumlar bulgu olur (denetlenemeyenler yazılmaz).
 
+Yük türü kestirimi (`loadType` alanı yoksa açıklamadan): "frekans", "inverter", "VFD", "hız kontrol", "soft start" → frekans çevirici; "sürücü" yalnız aydınlatma / LED / armatür bağlamında değilse frekans çevirici sayılır ("LED sürücü" elektronik yüktür). Elektrikli araç: "şarj", "elektrikli araç", "wallbox" ya da büyük harfle ayrı sözcük "EV" (Türkçe "ev" = konut; tümü büyük harfli açıklamada tek başına "EV" tanınmaz). Belirsiz durumda devreye `loadType` yazılmalıdır.
+
+**Paralel kablo metrajı:** `n` > 1 olan devre ve besleme hatlarında METRAJ (`src/boq.js`) ve maliyet (`src/boqcost.js`) kablo boyunu n·L olarak toplar; ağ modeli (`src/net/model.js`) devre dallarına `n`'i taşır (yük akışı ve kısa devre paralel kabloyu görür).
+
 ## Kabuller ve sınırlar
 
 - Standart metni kopyalanmamıştır; tablolar sayı olarak yeniden yazılmış, madde numaraları kaynak olarak verilmiştir. "(doğrulanmalı)" işaretli maddeler baskıya göre değişebilir.
 - Üretici verisi (eğri, I²t, seçicilik tablosu) içermez; MCB / kompakt / ETU modelleri standart noktalarından türetilir (`data/tcc/tolerance-presets.json`). t < 0,1 s bölgesinde I²t için üretici verisi gerekir.
-- Kablo döngü empedansında reaktans ihmal edilir ve büyüklükler toplanır (güvenli taraf); c = 1,2 sıcaklık kabulü panel.js ile aynıdır. Kısa devre hesabının (KISADEVRE) θe = 80 °C kabulüyle küçük farklar olabilir.
+- Kablo döngü empedansında reaktans x (Ω/km, pano alanı) ile hesaba katılır; besleme ve kablo empedanslarının büyüklükleri toplanır (güvenli taraf); c = 1,2 sıcaklık kabulü panel.js ile aynıdır. Kısa devre hesabının (KISADEVRE) θe = 80 °C kabulüyle küçük farklar olabilir.
 - Iz yalnız bakır ve IEC tablolarındaki döşeme yöntemleri için hesaplanır; Al ve kauçuk kablolarda kesit seçilmez, yalnız denetlenir.
 - Ekonomik kesit (IEC 60287-3-2) ve yangında fonksiyon dayanımı bu birimde yoktur.
 - TN-S çok kaynaklı sistemde 4 kutuplu şalter / CEP kuralı (S27) ve motor yol verme koordinasyonu (IEC 60947-4-1) bu pakette değildir.

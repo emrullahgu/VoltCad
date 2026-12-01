@@ -17,8 +17,9 @@
 //       KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5), TT'de RA·IΔn ≤ 50 V (411.5.3). IT: ikinci arıza 2·Ia·Zs ≤ U (N yok)
 //       ya da ≤ U0 (N dağıtılmış) (411.6.4; Zs pano Ze alanından).
 //       Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre sonucu ya da pano Ze'si),
-//       Zkablo = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2: ~70 °C kabulü, panel.js loopCheck ile aynı; reaktans ihmal,
-//       empedans büyüklükleri toplanır → güvenli taraf).
+//       Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2: ~70 °C kabulü, panel.js loopCheck ile aynı),
+//       Xk = 2·x·L/n (faz + PE döngüsü; x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden
+//       büyüklükleri aritmetik toplanır (|Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük kalır, güvenli taraf).
 //   Ölçüt 4 — gerilim düşümü: devre %e ≤ devre türü sınırı ve kaynaktan Σ%e ≤ toplam sınır (panel.js rowLimits; normProfile
 //       'TR-ETTY'). 'IEC' profilinde IEC 60364-5-52 Ek G: kamu AG beslemesi aydınlatma %3 / diğer %5, özel trafo %6 / %8 (toplam).
 //   PE: IEC 60364-5-54 Tablo 54.2 (S ≤ 16: S; 16 < S ≤ 35: 16; S > 35: S/2) ve adyabatik S_PE ≥ √(I²t)/k (543.1.2).
@@ -45,7 +46,7 @@ export const DIM_VERSION = 1;
 export const DIM_CLAUSE = {
   overload: 'IEC 60364-4-43 433.1', thermal: 'IEC 60364-4-43 434.5.2', k: 'IEC 60364-4-43 Tablo 43A',
   disc: 'IEC 60364-4-41 411 / Tablo 41.1', vd: 'IEC 60364-5-52 525 / Ek G', vdTR: 'Elektrik İç Tesisleri Yönetmeliği (proje sınırları)',
-  pe: 'IEC 60364-5-54 Tablo 54.2 / 543.1.2', peK: 'IEC 60364-5-54 Tablo A.54.2 / A.54.3', n: 'IEC 60364-5-52 524.2', annexE: 'IEC 60364-5-52 Ek E',
+  pe: 'IEC 60364-5-54 Tablo 54.2 / 543.1.2', peK: 'IEC 60364-5-54 Tablo A.54.1 / A.54.3', n: 'IEC 60364-5-52 524.2', annexE: 'IEC 60364-5-52 Ek E',
   iz: 'IEC 60364-5-52 B.52.2–B.52.17', parallel: 'IEC 60364-5-52 523.7 (eşit paylaşım)', i2: 'IEC 60898-1 8.6.1 / IEC 60947-2 Tablo 6 / IEC 60269-1 Tablo 2',
 };
 export const CRITERIA = { c1: 'Aşırı yük', c2: 'Kısa devre ısıl (I²t)', c3: 'Otomatik kesme', c4: 'Gerilim düşümü' };
@@ -115,14 +116,14 @@ export function peTable(S) {
 /** Adyabatik PE kesiti (543.1.2): S = √(I²t) / k [mm²] */
 export const peAdiabatic = (i2t, k) => (i2t > 0 && k > 0 ? Math.sqrt(i2t) / k : null);
 
-/** IEC 60364-5-54 Tablo A.54.2 (kabloya dahil olmayan yalıtılmış PE) k değerleri; A.54.3 (çok damarlı kablo damarı) = Tablo 43A */
+/** IEC 60364-5-54 Tablo A.54.1 (kabloya dahil olmayan yalıtılmış PE) k değerleri; A.54.3 (çok damarlı kablo damarı) = Tablo 43A */
 export const PE_K_SEPARATE = { PVC: { Cu: 143, Al: 95 }, XLPE: { Cu: 176, Al: 116 } };
 const insForK = (ins) => (ins === 'R60' ? 'RUBBER60' : ins === 'XLPE' ? 'XLPE' : 'PVC');
 /** Faz ve PE k değerleri */
 export function kValues({ mat = 'Cu', ins = 'PVC', S = 0, peSeparate = false } = {}) {
   const k = kValue({ mat, ins: insForK(ins), S });
   const sep = PE_K_SEPARATE[ins === 'XLPE' ? 'XLPE' : ins === 'PVC' ? 'PVC' : null]?.[mat === 'Al' ? 'Al' : 'Cu'] ?? null;
-  return { k, kpe: peSeparate && sep ? sep : k, peBasis: peSeparate && sep ? 'Tablo A.54.2 (ayrı PE)' : 'Tablo A.54.3 (kablo damarı)' };
+  return { k, kpe: peSeparate && sep ? sep : k, peBasis: peSeparate && sep ? 'Tablo A.54.1 (ayrı PE)' : 'Tablo A.54.3 (kablo damarı)' };
 }
 
 /** Kablo adı (NYM/NYY/N2X… kalıbı; başka bir ad kullanıcınındır, korunur) */
@@ -285,11 +286,17 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
 }
 
 /** Aday için Ik1 min (devre sonu) */
+/** Kablo döngü empedansı (faz + PE): R sıcak kabulüyle, X = 2·x·L/n; büyüklük döner */
+export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.2, x = 0.08 }) {
+  const k20 = mat === 'Al' ? 35 : 56;
+  const Rc = (loopC * L) / (k20 * S * n) + (loopC * L) / (k20 * Spe * n);
+  const Xc = (2 * (x > 0 ? x : 0) * L) / 1000 / n;
+  return { Rc, Xc, Zc: Math.hypot(Rc, Xc) };
+}
 function ik1End(X, S, n, Spe) {
   if (!X.Zb) return null;
-  const k20 = X.mat === 'Al' ? 35 : 56;
-  const Rc = (X.st.loopC * X.L) / (k20 * S * n) + (X.st.loopC * X.L) / (k20 * Spe * n);
-  return { Ik: (CMIN * X.U0) / (X.Zb + Rc), Zs: X.Zb + Rc, Rc };
+  const { Rc, Xc, Zc } = loopImpedance({ L: X.L, S, Spe, n, mat: X.mat, loopC: X.st.loopC, x: X.x });
+  return { Ik: (CMIN * X.U0) / (X.Zb + Zc), Zs: X.Zb + Zc, Rc, Xc, Zc };
 }
 
 /** PE kesiti (mod ve aday faz kesitine göre) */
@@ -375,8 +382,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const Ze = pos(X.pn.Ze);
     if (Ze == null) c3.lines.push('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — denetlenemedi');
     else {
-      const k20 = X.mat === 'Al' ? 35 : 56;
-      const Zs = Ze + (X.st.loopC * X.L) / (k20 * S * n) + (X.st.loopC * X.L) / (k20 * pe * n);
+      const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.st.loopC, x: X.x }).Zc;
       const Ux = X.pn.itNeutral ? X.U0 : X.U0 * Math.sqrt(3);
       const ok = X.Ia != null && isFinite(X.Ia) && 2 * X.Ia * Zs <= Ux + 1e-9;
       c3.status = ok ? 'ok' : 'bad';
@@ -393,9 +399,9 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const t = X.model?.ok ? X.model.tmax(end.Ik) : Infinity;
     c3.t = t;
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
-    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Rc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = ${nf(X.st.loopC, 2)}·L/(k·n)·(1/S + 1/SPE)`);
+    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.st.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
-    c3.lines.push(`Ia(${nf(X.tA.t, 2)} s) = ${X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞'}${mcb ? ' (MCB ani açma üst sınırı, IEC 60898-1)' : ''}: Ik1 min ${okO ? '≥' : '<'} Ia${mcb ? '' : `, açma süresi ${tS(t)} ${t <= X.tA.t + 1e-9 ? '≤' : '>'} ${nf(X.tA.t, 2)} s`} (${PROT_CLAUSE.tnOcpd}); eşdeğeri Zs·Ia = ${nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0)} V ${okO ? '≤' : '>'} cmin·U0 = ${nf(CMIN * X.U0, 0)} V`);
+    c3.lines.push(`Ia(${nf(X.tA.t, 2)} s) = ${X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞'}${mcb ? ' (MCB ani açma üst sınırı, IEC 60898-1)' : ''}: Ik1 min ${okO ? '≥' : '<'} Ia${mcb ? '' : `, açma süresi ${tS(t)} ${t <= X.tA.t + 1e-9 ? '≤' : '>'} ${nf(X.tA.t, 2)} s`} (${sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd}); eşdeğeri Zs·Ia = ${nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0)} V ${okO ? '≤' : '>'} cmin·U0 = ${nf(CMIN * X.U0, 0)} V`);
     if (okO) c3.status = 'ok';
     else if (X.rcd && sys !== 'TN-C' && sys !== 'TT') {
       const v = end.Zs * X.rcd.IdN / 1000;
@@ -456,33 +462,46 @@ export function dimensionRow(args) {
   const evalOnly = locked || izProbe.manual || args.checkOnly;
   if (izProbe.manual) notes.push(`Iz tablosu kullanılmıyor (${izProbe.why}) — yalnız denetlendi`);
   if (locked) notes.push('Kesit kilitli (kullanıcı) — yalnız denetlendi');
-  if (!(SECTIONS.includes(Scur))) notes.push(`Kesit ${Scur} mm² standart dizide değil`);
+  const stdCur = SECTIONS.includes(Scur);
+  if (!stdCur) notes.push(`Kesit ${Scur} mm² standart dizide değil${evalOnly ? '' : ' — standart kesite getirildi'}`);
   const cur = evaluateCandidate(X, Scur, nCur, { Spe: Math.min(SpeCur, Scur), SN: pos(target.SN) ?? null });
   let chosen = cur, mode = 'kept';
   let governing = null;
-  if (!evalOnly && X.Ib > 0 && SECTIONS.includes(Scur)) {
+  if (!evalOnly && X.Ib > 0) {
     const full = candidateList(st);
     // belirleyici ölçüt: her ölçütün (kablo açısından) ilk sağlandığı aday sırası
     const first = { c1: -1, c2: -1, c3: -1, c4: -1 };
     const evals = [];
     let firstAll = -1;
+    // kesitle tekdüze iyileşen ölçütler (ö3 otomatik kesme, ö4 gerilim düşümü): en büyük adayla (en çok paralel × en büyük
+    // kesit) sağlanmıyorsa hiçbir adayla sağlanamaz → aramada beklenmez (ör. üst panoda Σ%e sınırı zaten aşılmış).
+    // Yoklama yalnız ilk PROBE_AT aday sonuç vermezse yapılır (olağan durumda ek maliyet yok).
+    const impossible = new Set();
+    const PROBE_AT = 2;
     for (let i = 0; i < full.length; i++) {
+      if (i === PROBE_AT && firstAll < 0) {
+        const big = full[full.length - 1];
+        const eb = evaluateCandidate(X, big.S, big.n);
+        if (eb.c3.status === 'bad') impossible.add('c3');
+        if (eb.c4.status === 'bad') impossible.add('c4');
+      }
       const e = evaluateCandidate(X, full[i].S, full[i].n);
       evals.push(e);
       const pass = { c1: e.c1.status !== 'bad' || e.c1.cableOk === true, c2: e.c2.status !== 'bad', c3: e.c3.status !== 'bad', c4: e.c4.status !== 'bad' };
       for (const k of Object.keys(first)) if (first[k] < 0 && pass[k]) first[k] = i;
       if (firstAll < 0 && e.cableOk) firstAll = i;
       if (firstAll >= 0 && Object.values(first).every((v) => v >= 0)) break;
+      if (firstAll < 0 && impossible.size && Object.keys(first).every((k) => first[k] >= 0 || impossible.has(k))) break;
     }
     const m = Math.max(...Object.values(first));
     if (firstAll > 0 || (firstAll < 0 && m > 0)) governing = Object.keys(first).find((k) => first[k] === m) || null;
     else if (firstAll === 0 || m === 0) governing = 'min';
-    if (st.onlyIncrease && cur.cableOk) { chosen = cur; mode = 'kept'; }
+    if (st.onlyIncrease && cur.cableOk && stdCur) { chosen = cur; mode = 'kept'; }
     else {
       const minTot = st.onlyIncrease ? Scur * nCur : 0;
       let pick = null;
       for (let i = 0; i < evals.length && !pick; i++) if (evals[i].cableOk && evals[i].S * evals[i].n >= minTot - 1e-9) pick = evals[i];
-      if (!pick) {
+      if (!pick && !impossible.size) {
         // erken durdurulan aramada kalan adaylar
         const rest = candidateList(st, { minTot }).filter((c) => !evals.some((e) => e.S === c.S && e.n === c.n));
         for (const c of rest) { const e = evaluateCandidate(X, c.S, c.n); if (e.cableOk) { pick = e; break; } }
@@ -494,9 +513,10 @@ export function dimensionRow(args) {
         const passK = (e, k) => (k === 'c1' ? e.c1.status !== 'bad' || e.c1.cableOk === true : e[k].status !== 'bad');
         const okSome = (e) => Object.keys(first).every((k) => never.includes(k) || passK(e, k));
         let alt = null;
+        const evalIdx = new Map(evals.map((x) => [`${x.S}|${x.n}`, x]));
         if (never.length < 4) {
           for (const c of candidateList(st, { minTot })) {
-            const e = evals.find((x) => x.S === c.S && x.n === c.n) || evaluateCandidate(X, c.S, c.n);
+            const e = evalIdx.get(`${c.S}|${c.n}`) || evaluateCandidate(X, c.S, c.n);
             if (okSome(e)) { alt = e; break; }
           }
         }
@@ -619,7 +639,8 @@ export function dimensionProject(project, opts = {}) {
       if (!ch) r.cable = o.cable ?? r.cable;
       if (r.changed) changes.push({ pano: r.pano, no: r.no, index: r.index, virtual: r.virtual, child: r.child, from: { ...o }, to: { ...t }, cable: r.cable, In: r.inChanged ? r.In : null, governing: r.governing });
     }
-    const selectivity = st.selectivity && res ? selectivitySummary(work, res, sc, rows, opts) : [];
+    // yalnız denetim (kural paketi) seçicilik özetini kullanmaz
+    const selectivity = st.selectivity && !opts.checkOnly && res ? selectivitySummary(work, res, sc, rows, opts) : [];
     const counts = { rows: rows.length, changed: changes.length, bad: rows.filter((r) => !r.ok).length, unchecked: rows.filter((r) => r.status === 'unchecked').length };
     return { settings: st, rows, changes, iterations, converged, selectivity, issues, work, counts, sc: sc ? { from: 'sc' } : null };
   }

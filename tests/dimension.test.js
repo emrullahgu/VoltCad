@@ -10,6 +10,8 @@ import { newTccDevice } from '../src/tcc/devices.js';
 import { voltageDrop } from '../src/calc.js';
 import { evaluate } from '../src/rules.js';
 
+/** Kablo döngü empedansı |R + jX|: R = 1,2·L/(56·n)·(1/S + 1/SPE), X = 2·0,08·L/(1000·n) (faz + PE) */
+const zc = (L, S, Spe = S, n = 1) => Math.hypot((1.2 * L) / (56 * n) * (1 / S + 1 / Spe), (2 * 0.08 * L) / 1000 / n);
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
 /** Tek devreli kök pano */
 function panel(c, o = {}) {
@@ -65,8 +67,8 @@ test('boyutlandırma ölçüt 1: aşırı yük belirler (3F 30 kW, C50 → 10 mm
   assert.equal(r.governing, 'c1');
   assert.equal(r.criteria.c1.Iz, 57);
   assert.equal(r.criteria.c1.status, 'ok');
-  // ölçüt 3: Zb = Ze = 0,2 Ω; Zkablo = 1,2·10/(56·10)·2 = 0,042857; Ik1 = 0,95·230/0,242857 = 899,7 A ≥ 10·50
-  near(r.criteria.c3.Ik1, (0.95 * 230) / (0.2 + (1.2 * 10 / 560) * 2), 1e-9);
+  // ölçüt 3: Zb = Ze = 0,2 Ω; Zkablo = |0,042857 + j0,0016| = 0,042887; Ik1 = 0,95·230/0,242887 ≈ 899,6 A ≥ 10·50
+  near(r.criteria.c3.Ik1, (0.95 * 230) / (0.2 + zc(10, 10)), 1e-9);
   assert.equal(r.criteria.c3.status, 'ok');
   // %e = 100·√3·I·(R cosφ + X sinφ)/U
   const I = r.Ib, Rr = 10 / 560, X = 0.08 * 10 / 1000;
@@ -83,7 +85,7 @@ test('boyutlandırma ölçüt 3: otomatik kesme belirler (1F B16, 80 m, Ze 0,8 �
   assert.equal(r.Ia, 80);
   assert.equal(r.to.S, 2.5);
   assert.equal(r.governing, 'c3');
-  near(r.criteria.c3.Ik1, (0.95 * 230) / (0.8 + (1.2 * 80 / 56) * (2 / 2.5)), 1e-9);
+  near(r.criteria.c3.Ik1, (0.95 * 230) / (0.8 + zc(80, 2.5)), 1e-9);
   assert.equal(r.tA.t, 0.4); // Tablo 41.1, TN, U0 = 230 V
   // KAK 30 mA: 411.4.5 Zs·IΔn ≤ U0 → 1,5 mm² yeterli
   const R2 = run([panel({ ...c, rcd: true, rcdIdn: 30, rcdType: 'A' }, { Ze: 0.8 })]);
@@ -207,7 +209,7 @@ test('boyutlandırma: kısa devre sağlayıcısı (bara Ik1min → Zb), TT ve IT
   const sc = () => ({ buses: [{ id: 'P:ADP', Ik3max: 10000, Ik1max: 9000, Ik1min: 2000 }] });
   const r = row0(dimensionProject({ list: [pn], source: null }, { sc }));
   const Zb = (0.95 * 230) / 2000;
-  near(r.criteria.c3.Ik1, (0.95 * 230) / (Zb + (1.2 * 30 / 56) * (2 / 2.5)), 1e-9);
+  near(r.criteria.c3.Ik1, (0.95 * 230) / (Zb + zc(30, 2.5)), 1e-9);
   assert.equal(r.IkmaxStart, 10000);
   assert.match(r.ikFrom, /kısa devre/);
   // TT, KAK 30 mA, RA = 100 Ω → 3 V ≤ 50 V
@@ -221,7 +223,7 @@ test('boyutlandırma: kısa devre sağlayıcısı (bara Ik1min → Zb), TT ve IT
   // IT ikinci arıza: 2·Ia·Zs ≤ U (N yok) — B16: Ia = 80 A, Ze 0,5 Ω
   const it = panel({ phase: '3F', P: 2, L: 20, S: 2.5, cable: 'NYY 5x2,5', curve: 'B', In: 16 }, { sys: 'IT', Ze: 0.5 });
   const ri = row0(run([it]));
-  const Zs = 0.5 + (1.2 * 20 / 56) * (2 / 2.5);
+  const Zs = 0.5 + zc(20, 2.5);
   assert.ok(ri.criteria.c3.lines.some((l) => l.includes('IT ikinci arıza')));
   assert.equal(ri.criteria.c3.status, 2 * 80 * Zs <= 400 ? 'ok' : 'bad');
 });

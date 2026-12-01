@@ -143,7 +143,7 @@ function feederCable(M, b) {
 function circuitCable(M, b, load) {
   const c = b.cable || {};
   const pn = load?.pano ? M.G?.topo?.byName?.get(load.pano) : null;
-  return { L: num(c.L), S: num(c.S), Spe: null, mat: c.mat || 'Cu', n: 1, x: num(pn?.x) ?? 0.08 };
+  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08 }; // n, Spe: boyutlandırma motoru (paralel kablo)
 }
 const cableOk = (c) => c.L > 0 && c.S > 0;
 function motorOf(M, load, Un) {
