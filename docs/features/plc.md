@@ -21,7 +21,7 @@ Araştırma dayanağı: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md
 |---|---|
 | `PLC`, `PLCKART`, `PLCCARDS` | İstasyon ve kart düzenleyici: proje adres şablonu, yedek hedefi %, sembol deseni; istasyon adı, DT, konum, şablon, uzak G/Ç bağlantısı (üst istasyonun adres alanını paylaşır), saha veri yolu notu; kart tablosu (raf, yuva, tür, kanal, sinyal, sabit başlangıç, DIO çıkış başlangıcı, adres aralığı, DT, katalog kimliği, kanal / grup akım sınırı). Çakışmalar pencerede kırmızı yazılır |
 | `PLCLISTE`, `PLCLIST`, `PLCTABLO` | Atama listesi düzenleyici: istasyon / G/Ç türü / metin süzgeci, "yalnız atanmış", "Eksik sembolleri üret" (cihazı olan boş sembollü satırlar), "CSV'den oku". DIO kanalında yön seçilir. Geçersiz tanımlayıcı kırmızı gösterilir |
-| `PLCATA`, `PLCASSIGN` | Seçim varsa seçili DT'li cihazlar, yoksa çizimde G/Ç bekleyen ve henüz hiçbir noktaya bağlı olmayan cihazlar listelenir. Her cihaz için tipik seçilir (çizimden önerilir); sinyaller uygun karttaki ilk boş kanala yazılır |
+| `PLCATA`, `PLCASSIGN` | Seçim varsa seçili DT'li cihazlar, yoksa çizimde G/Ç bekleyen ve henüz hiçbir noktaya bağlı olmayan cihazlar listelenir. Her cihaz için tipik seçilir (çizimden önerilir); sinyaller uygun karttaki ilk boş kanala yazılır (tek çalışma kopyası, kart başına dolu kanal kümesi; büyük çizimde de doğrusal süre) |
 | `PLCADRES`, `PLCADDR` | Yeniden paketle (sabit başlangıçları sil) · Hesaplanan adresleri sabitle · Yalnız elle adresleri sil; kapsam: tüm istasyonlar ya da bir adres alanı |
 | `PLCCIZ`, `PLCÇİZ`, `PLCGENEL`, `PLCDRAW` | Genel bakışın sol üst köşesi tıklanır (önizleme kutusu gösterilir); tek geri alma adımıyla eklenir |
 | `PLCDISA`, `PLCDIŞA`, `PLCEXPORT` | Biçim seçilir: etiket CSV, XLSX, PLCopen XML (tc6_0201), IEC 61131-10 XML (taslak), SCADA CSV |
@@ -68,6 +68,7 @@ Adres söz dizimi **IEC 61131-3:2013 madde 6.5.5** (doğrudan temsil edilen değ
 - Sabit kart: `from = start · u` (DIO çıkışında `startQ`). Örtüşen sabit kartlar `PLC.OVERLAP` olur.
 - Otomatik kart: `pos = hizala(max(start_tür · u, aynı sınıf ve alandaki son kartın sonu))`; bu aralık doluysa engelin sonuna hizalanarak ilerlenir.
 - Kanal adresi: sayısal `bit = from + ch` → birim `⌊bit / u_d⌋`, bit `bit mod u_d`; analog `bit = from + ch · c_a` → birim `⌊bit / u_a⌋`.
+- Elle yazılan boyut önekli tek alanlı adres (`%IB k`, `%IW k`, `%ID k`, `%IL k`) → `from = k · b`: bayt adresli şablonda (`u_a = 8`, ör. `byte-bit`) `b = 8` (her boyut bayt numarasıyla); boyut indeksli şablonda (`u_a > 8`, ör. `iec-x`, `word-ch`) `b` önekin kendi boyutudur (B 8, W 16, D 32, L 64) — analog biçimin kendi öneki her zaman `u_a` kullanır. Böylece `iec-x`'te `%IB3` ile `%IX3.0…%IX3.7` aynı bitlerdir ve `PLC.DUPADDR` bunu yakalar.
 - Ortak bit uzayı sayesinde `%IW64` ile `%I64.0 … %I65.7` aynı bitler sayılır (bayt-bit şablonunda). `PLC.DUPADDR` bu örtüşmeyi de bildirir.
 
 **Hiyerarşik şablon.** Adres doğrudan raf/yuva/kanaldan yazılır; çakışma yalnız aynı raf/yuvanın iki kart tarafından kullanılmasıdır (`PLC.SLOT`).

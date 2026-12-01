@@ -450,9 +450,23 @@ export function addressSpan(s, tpl) {
     return { area: p.area, from: p.fields[0] * ub + p.fields[1], len: 1 };
   }
   if (p.fields.length === 1 && p.size && p.size !== 'X') {
-    return { area: p.area, from: p.fields[0] * tpl.analog.unitBits, len: SIZE_BITS[p.size] };
+    return { area: p.area, from: p.fields[0] * sizeUnitBits(p.size, tpl), len: SIZE_BITS[p.size] };
   }
   return null;
+}
+/**
+ * Boyut önekli tek alanlı adresin (%IB3, %IW3, %ID1 …) numarasının bir biriminin bit sayısı. Bayt adresli şablonda
+ * (analog.unitBits = 8) her boyut bayt numarasıyla yazılır (%IW64 ve %ID64 ikisi de 64. bayttan başlar). Boyut indeksli
+ * şablonda (analog.unitBits > 8) numara kendi boyutunun katıdır: %IB3 = 3. bayt, %IW3 = 3. sözcük (6. bayt),
+ * %ID1 = 1. çift sözcük (4. bayt). Şablonun analog biçimindeki önek (ör. W) her zaman analog.unitBits'i kullanır —
+ * channelAddress ile tutarlı kalsın diye.
+ */
+function sizeUnitBits(size, tpl) {
+  const ub = tpl.analog.unitBits;
+  if (ub === 8) return 8;
+  const own = /^%\{A\}([BWDL])\{U\}/.exec(tpl.analog.format || '');
+  if (own && own[1] === size) return ub;
+  return SIZE_BITS[size] || ub;
 }
 /** Kart başlangıcı girdisi ("%I8.0", "%IW64", "8", "") → birim no | null (otomatik) | NaN (geçersiz) */
 export function parseStart(text, c, tpl) {
@@ -611,30 +625,52 @@ const kindOk = (card, kind) => card.kind === kind || (card.kind === 'DIO' && (ki
  * @returns {{model, added: object[], existing: object[], missing: object[]}}
  */
 export function autoAssign(m, requests, o = {}) {
-  let n = cloneModel(m);
+  // Tek çalışma kopyası üzerinde doğrudan değişiklik; normalizeModel yalnız sonda bir kez (her sinyalde setPoint/klon
+  // ikinci dereceden büyüyordu). Kart başına dolu kanal kümesi ve cihaz|sembol dizini bir kez kurulup güncellenir.
+  const n = cloneModel(m);
   const added = [], existing = [], missing = [];
   const nameTpl = o.nameTpl || n.settings.nameTpl;
   const ord = cardOrder(n);
+  const used = new Map(n.cards.map((c) => [c.uid, new Set()]));
+  const symKey = (dev, sym) => `${dev}|${sym.toUpperCase()}`;
+  const bySym = new Map();
+  for (const p of n.points) {
+    used.get(p.card)?.add(p.ch);
+    if (p.symbol) { const k = symKey(p.device, p.symbol); if (!bySym.has(k)) bySym.set(k, p); }
+  }
+  const sorted = [...n.cards].sort(ord);
+  const free = new Map(); // kart → aramaya başlanacak ilk kanal (kanallar yalnız dolar)
   for (const rq of requests || []) {
+    const device = str(rq.device, 120);
     for (const sig of rq.signals || []) {
       const symbol = makeSymbol(nameTpl, rq.device, sig.suffix);
-      const dup = n.points.find((p) => p.device === rq.device && p.symbol && p.symbol.toUpperCase() === symbol.toUpperCase());
+      const dup = symbol ? bySym.get(symKey(device, symbol)) : null;
       if (dup) { existing.push({ device: rq.device, symbol, point: dup }); continue; }
       const st = rq.station || o.station || null;
-      const cards = n.cards.filter((c) => (!st || c.station === st) && kindOk(c, sig.kind) && sigOk(c, sig.sigType) && c.channels > 0).sort(ord);
       let hit = null;
-      for (const c of cards) {
-        const used = new Set(n.points.filter((p) => p.card === c.uid).map((p) => p.ch));
-        for (let ch = 0; ch < c.channels; ch++) if (!used.has(ch)) { hit = { c, ch }; break; }
+      for (const c of sorted) {
+        if ((st && c.station !== st) || !kindOk(c, sig.kind) || !sigOk(c, sig.sigType) || !(c.channels > 0)) continue;
+        const u = used.get(c.uid);
+        for (let ch = free.get(c.uid) || 0; ch < c.channels; ch++) if (!u.has(ch)) { hit = { c, ch }; break; }
         if (hit) break;
+        free.set(c.uid, c.channels);
       }
       if (!hit) { missing.push({ device: rq.device, signal: sig, symbol }); continue; }
+      free.set(hit.c.uid, hit.ch + 1);
       const dir = hit.c.kind === 'DIO' ? (sig.kind === 'DO' ? 'Q' : 'I') : null;
-      n = setPoint(n, { card: hit.c.uid, ch: hit.ch }, { symbol, comment: sig.comment || '', device: rq.device, fnUid: sig.fnUid || rq.fnUid || '', dir, sigType: sig.sigType && SIG_TYPES[sig.sigType] ? sig.sigType : '' });
+      const p = { uid: newUid(), card: hit.c.uid, ch: hit.ch, dir, symbol, dataType: '', comment: sig.comment || '', commentEn: '', device: rq.device, fnUid: sig.fnUid || rq.fnUid || '', terminal: '', core: '', spare: false, addr: '', sigType: sig.sigType && SIG_TYPES[sig.sigType] ? sig.sigType : '', current: null };
+      if (pointKeep(hit.c, p)) { // setPoint ile aynı: boş nokta saklanmaz (kanal boş kalır)
+        n.points.push(p);
+        used.get(hit.c.uid).add(hit.ch);
+        if (symbol) { const k = symKey(device, symbol); if (!bySym.has(k)) bySym.set(k, p); }
+      } else free.set(hit.c.uid, hit.ch);
       added.push({ device: rq.device, symbol, card: hit.c.uid, ch: hit.ch, kind: sig.kind });
     }
   }
-  return { model: n, added, existing, missing };
+  const model = normalizeModel(n);
+  const byUid = new Map(model.points.map((p) => [p.uid, p]));
+  for (const e of existing) e.point = byUid.get(e.point.uid) || e.point;
+  return { model, added, existing, missing };
 }
 
 // ---------------------------------------------------------------- denetim (kural paketi verisi)
