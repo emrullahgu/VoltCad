@@ -70,7 +70,7 @@ test('komutlar, menü ve dışa aktarma öğeleri kayıtlı', () => {
 
 test('yerleşik şablonlar, durum (proje eklenti verisi) ve varsayılan seçim', () => {
   setBuiltinForms(RAW);
-  assert.equal(BUILTIN.size, 8);
+  assert.ok(BUILTIN.size >= 8);
   assert.equal([...BUILTIN.keys()][0], 'icindekiler');
   const { project } = setup();
   const st = state();

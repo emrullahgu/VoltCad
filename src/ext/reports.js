@@ -26,7 +26,7 @@ let RAW = {};
 try { RAW = import.meta.glob('../../forms/*.vform', { query: '?raw', import: 'default', eager: true }); } catch { RAW = {}; }
 /** Yerleşik şablonlar: id → form (sıra: ORDER, sonra ad) */
 export const BUILTIN = new Map();
-const ORDER = ['icindekiler', 'cihaz-listesi', 'malzeme-listesi', 'sayfa-listesi', 'pano-cetveli', 'revizyon-listesi', 'klemens-plani', 'kablo-listesi'];
+const ORDER = ['icindekiler', 'cihaz-listesi', 'malzeme-listesi', 'sayfa-listesi', 'pano-cetveli', 'revizyon-listesi', 'klemens-plani', 'kablo-listesi', 'kablo-damar-plani', 'tel-listesi'];
 /** Şablon metinlerini yükler ({yol: metin}); hatalılar konsola yazılır */
 export function setBuiltinForms(map) {
   BUILTIN.clear();
@@ -66,7 +66,7 @@ export function allForms() {
 export function selectedForms() {
   const all = allForms();
   const sel = state().selected.filter((id) => all.has(id) && id !== 'icindekiler');
-  const ids = sel.length ? sel : [...all.keys()].filter((id) => id !== 'icindekiler' && !all.get(id).source.match(/^(terminals|cables|table)$/));
+  const ids = sel.length ? sel : [...all.keys()].filter((id) => id !== 'icindekiler' && !all.get(id).source.match(/^(terminals|cables|cablecores|wires|table)$/));
   return ids.map((id) => all.get(id));
 }
 

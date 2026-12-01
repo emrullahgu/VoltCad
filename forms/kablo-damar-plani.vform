@@ -1,0 +1,25 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "kablo-damar-plani",
+  "name": "Kablo damar planı",
+  "title": "KABLO DAMAR PLANI",
+  "description": "Her kablonun damarları: renk, işlev, potansiyel, tel no ve bağlı uçlar. Veri kaynağı (cablecores) şema ağı biriminden (Dalga 2c-11, KABLO) gelir. Jenerik VoltCAD şablonu.",
+  "source": "cablecores",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Sayfa %<PAFTANO>% / %<PAFTASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "groupBy": { "field": "cable", "label": "Kablo {value}", "newPage": false, "bookmark": true },
+  "sort": ["cable", "no"],
+  "columns": [
+    { "field": "core", "header": "Damar", "w": 12 },
+    { "field": "color", "header": "Renk", "w": 12 },
+    { "field": "roleLabel", "header": "İşlev", "w": 18 },
+    { "field": "potential", "header": "Potansiyel", "w": 18 },
+    { "field": "wire", "header": "Tel no", "w": 16 },
+    { "field": "from", "header": "Kaynak", "w": 34 },
+    { "field": "to", "header": "Hedef", "w": 34 },
+    { "field": "used", "header": "Kullanılıyor", "w": 14 }
+  ],
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}
