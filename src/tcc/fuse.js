@@ -64,6 +64,8 @@ export function pointsModel(dev) {
     out.tmin = () => Infinity; out.tmax = () => Infinity;
     return out;
   }
+  if (mn.length < 2 && mx.length < 2) out.warnings.push('Eğride tek nokta var — en az 2 nokta girin (tek nokta I²t sabit uzatmayla eğri sayılır)');
+  if (cv.unit !== 'xIn' && In > 0 && Math.max(...[...mn, ...mx].map((p) => p[0])) < In) out.warnings.push(`Tüm noktalar In = ${In} A altında — birim ×In olabilir`);
   for (const [nm, p] of [['en erken', mn], ['en geç', mx]]) if (p.length && monotoneIssues(p).length) out.warnings.push(`${nm} eğrisinde süre akımla artıyor (${monotoneIssues(p).length} nokta) — veriyi denetleyin`);
   if (mn.length && mx.length) { out.tmin = curveFn(mn, { beyond: 'i2t' }); out.tmax = curveFn(mx, { beyond: 'i2t' }); }
   else if (mx.length) { out.tmax = curveFn(mx, { beyond: 'i2t' }); out.tmin = shiftI(out.tmax, 1 + tol[0]); out.notes.push(`en erken eğri, en geç eğrinin akımda %${Math.round(-tol[0] * 100)} kaydırılmasıyla türetildi (proje kabulü)`); }

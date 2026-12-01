@@ -8,7 +8,7 @@ import {
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
-import { parseSelectivityTable, mergeTable, selectivityCsv, parseCurveCsv, parseGateCsv } from '../tcc/tables.js';
+import { parseSelectivityTable, mergeTable, selectivityCsv, parseCurveCsv, parseGateCsv, parsePointText } from '../tcc/tables.js';
 import { applySuggestion } from '../tcc/coord.js';
 import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } from '../tcc/chart.js';
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } from '../tcc/study.js';
@@ -121,7 +121,7 @@ function deviceCard(st, d, i, onChange) {
 function pointsEditor(d, onChange) {
   const H = getHost(), { h } = H;
   const fmtPts = (p) => p.map(([I, t]) => `${I}; ${t}`).join('\n');
-  const parse = (s) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[;\t ]+/).map((x) => +x.replace(',', '.'))).filter((p) => p[0] > 0 && p[1] > 0);
+  const parse = (s) => { const r = parsePointText(s); if (r.errors.length) H.toast(`${r.errors.length} satır atlandı — ${r.errors[0]}`, true); return r.pts; };
   const ta = (k, ph) => h('textarea', { rows: 3, placeholder: ph, disabled: d.locked, style: 'width:100%;font-family:monospace;font-size:11px', onchange: (e) => { d.curves[k] = parse(e.target.value); onChange(true); } }, fmtPts(d.curves[k]));
   const imp = async () => {
     const f = await readText();
