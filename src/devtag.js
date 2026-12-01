@@ -9,6 +9,7 @@
 // Tam tanımlayıcı = miras(sayfa yapısı, cihaz yapısı) + DT  → "=AYD+TP1-F3". Teklik bu tam tanımlayıcı üzerinden denetlenir.
 import { parseRefdes, formatRefdes, inherit, splitCode, natural, upCode, STRUCT_PREFIXES, letterStatus, compareRefdes } from './refdes.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
+import { SCHEM_SYMBOLS } from './symbols.js'; // d2y/devices
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET } from './projstruct.js';
 
 export const DT_TAG = 'DT';
@@ -29,6 +30,16 @@ export const SYMBOL_CLASS = {
   VC_DATA: 'X', VC_TV: 'X', VC_TEL: 'X', VC_DUMAN: 'B', VC_ISI: 'B', VC_KAMERA: 'B',
   VC_TOPRAKLAMA: 'X', VC_TOPRAKLAMA_ELEKTROT: 'X',
 };
+// d2y/devices: IEC 60617 şema sembolleri. Ana işlevler (bobin, buton, lamba, motor) sınıf alır; yan işlevler (kontaklar,
+// klemensler) ana işlevin DT'sini paylaştığından, kesinti noktası ve PE ise cihaz olmadığından burada cihaz sayılmaz
+// (aksi hâlde aynı DT'li bobin ve kontaklar "çakışan tanım" olurdu). Nesnenin _fnKind alanı da aynı biçimde değerlendirilir.
+export const SUBORDINATE_FN = new Set(['power', 'no', 'nc', 'co', 'terminal', 'interrupt', 'pe']);
+for (const s of SCHEM_SYMBOLS) if (s.cls && !(s.name in SYMBOL_CLASS)) SYMBOL_CLASS[s.name] = s.cls;
+const SUBORDINATE_BLOCKS = new Set(SCHEM_SYMBOLS.filter((s) => SUBORDINATE_FN.has(s.fn)).map((s) => s.name));
+/** Ana işlevin DT'sini taşıyan yan işlevler (kontak, klemens; kesinti noktası ve PE hariç) — DTNUM'da cihazla birlikte taşınır */
+const FOLLOW_FN = new Set(['power', 'no', 'nc', 'co', 'terminal']);
+const FOLLOW_BLOCKS = new Set(SCHEM_SYMBOLS.filter((s) => FOLLOW_FN.has(s.fn)).map((s) => s.name));
+const isFollower = (e) => e?.type === 'INSERT' && !e._dtClass && (e._fnKind ? FOLLOW_FN.has(e._fnKind) : FOLLOW_BLOCKS.has(effectiveBlockName(e)));
 
 /** Numaralama biçim hazırları ({L} sınıf, {N} sayaç, {S} sayfa no, {C} sütun, {R} satır harfi; {N:2} iki haneli) */
 export const FORMATS = {
@@ -105,6 +116,7 @@ export function effectiveBlockName(e) {
  */
 export function deviceClass(e, data = null, codeLevel = 1) {
   if (e?.type !== 'INSERT') return null;
+  if (e._fnKind ? SUBORDINATE_FN.has(e._fnKind) : SUBORDINATE_BLOCKS.has(effectiveBlockName(e))) return null; // d2y/devices
   const cut = (k) => (k ? (codeLevel >= 2 ? k : k[0]) : null);
   if (e._dtClass) return cut(upCode(e._dtClass).replace(/[^A-Z]/g, '')) || null;
   const map = data?.classMap || {};
@@ -140,7 +152,9 @@ export function productLevels(dt) {
  * Projedeki cihazlar (model alanı + paftalar).
  * @param {object} doc  model belgesi (CadDocument)
  * @param {object} data proje yapı verisi (projstruct)
- * @param {{codeLevel?, spaces?: 'all'|'model'|string, ids?: Set<number>}} opt  spaces: pafta adı yalnız o paftayı tarar
+ * @param {{codeLevel?, spaces?: 'all'|'model'|string, ids?: Set<number>, subordinates?: boolean}} opt  spaces: pafta adı yalnız o
+ *   paftayı tarar · subordinates: cihazlar yerine ana işlevin DT'sini taşıyan yan işlevler (kontak, klemens; letters '') —
+ *   planNumbering'in followers seçeneği için
  * @returns {object[]} {doc, id, e, space, letters, dt, prod, locked, page: {name, index, no, meta}|null, cell, pt,
  *                      own, struct, structKey, full, valid}
  */
@@ -154,8 +168,8 @@ export function collectDevices(doc, data, opt = {}) {
     for (const id of d.order || []) {
       const e = d.items.get(id)?.e;
       if (!e || e.type !== 'INSERT') continue;
-      const letters = deviceClass(e, data, codeLevel);
-      if (!letters) continue;
+      const letters = opt.subordinates ? (isFollower(e) ? '' : null) : deviceClass(e, data, codeLevel); // d2y/devices
+      if (letters == null || (!opt.subordinates && !letters)) continue;
       const ip = e.insertionPoint || { x: 0, y: 0 };
       let page = null, pt = [ip.x, ip.y], rect = null;
       if (L) { page = pageOf(L, li); rect = gridRect(page.meta.grid, layoutRect(L)); }
@@ -247,6 +261,9 @@ const pageToken = (no) => upCode(String(no ?? '')).replace(/[^A-Z0-9]/g, '');
  *   mode: 'new' DT'si olmayanlar · 'all' kilitsiz tümü · 'dupes' çakışan / geçersiz olanlar (ilk örnek korunur)
  *   scope: 'project' tek sayaç · 'structure' yapı (=, + …) başına · 'page' sayfa başına
  *   fillGaps: true → sayaç baştan başlar, dolu numaralar atlanır; false → grubun en büyük numarasından sonra devam
+ *   followers: collectDevices(..., {subordinates: true}) çıktısı — yeniden numaralanan cihazın eski tam tanımını taşıyan yan
+ *   işlevler (kontaklar, klemensler) yeni DT'yi alır (atamada follow: true). Aynı eski tanımı birden çok cihaz taşıyorsa
+ *   (kopyalanmış devre) yan işlev en yakın cihaza gider: aynı belge ve sayfa, sonra sayfa farkı, sonra uzaklık.
  * @returns {{assign: {dev, old, dt}[], skipped: {dev, why}[]}}
  */
 export function planNumbering(devs, opt = {}) {
@@ -331,7 +348,35 @@ export function planNumbering(devs, opt = {}) {
     const text = '-' + prod.join('.');
     if (text !== d.dt) assign.push({ dev: d, old: d.dt, dt: text });
   }
+  if (o.followers?.length && assign.length) assign.push(...planFollowers(devs, assign, o.followers, skipped, canon));
   return { assign, skipped };
+}
+
+/** d2y/devices: yeniden numaralanan cihazların yan işlevlerinin atamaları (planNumbering followers) */
+function planFollowers(devs, assign, followers, skipped, canon) {
+  const newDt = new Map(assign.map((a) => [a.dev, a.dt]));
+  const byOld = new Map(); // eski kanonik tam tanım → bu tanımı taşıyan tüm cihazlar (yeniden numaralanan + korunan)
+  for (const d of devs) {
+    if (!d.prod) continue;
+    const k = canon(d.struct, d.prod);
+    if (!byOld.has(k)) byOld.set(k, []);
+    byOld.get(k).push(d);
+  }
+  const pg = (x) => (x.page ? x.page.index : -2);
+  const dist = (a, b) => (a.doc === b.doc ? 0 : 1e12) + Math.abs(pg(a) - pg(b)) * 1e9 + Math.hypot(a.pt[0] - b.pt[0], a.pt[1] - b.pt[1]);
+  const out = [];
+  for (const f of followers) {
+    if (!f.prod) continue;
+    const cands = byOld.get(canon(f.struct, f.prod));
+    if (!cands || !cands.some((d) => newDt.has(d))) continue;
+    let best = null, bd = Infinity;
+    for (const d of cands) { const v = dist(f, d); if (v < bd) { bd = v; best = d; } }
+    const dt = newDt.get(best);
+    if (!dt || dt === f.dt) continue;
+    if (f.locked) { skipped.push({ dev: f, why: 'kilitli yan işlev' }); continue; }
+    out.push({ dev: f, old: f.dt, dt, follow: true });
+  }
+  return out;
 }
 
 /**

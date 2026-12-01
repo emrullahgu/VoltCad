@@ -141,3 +141,53 @@ export function staticBlockFor(doc, e) {
   const keep = new Set(st.idx); doc.blocks.set(nm, { name: nm, basePoint: b.basePoint, entities: b.entities.filter((x, i) => keep.has(i) || x.type === 'ATTDEF'), _derived: true });
   return nm;
 }
+
+// ---- d2y/devices ----
+// IEC 60617 tarzı kumanda (çok hatlı) şema sembolleri — VoltCAD'in kendi çizimi (standart grafikleri kopyalanmadı).
+// Dikey yerleşim: akım yolu yukarıdan aşağı, uçlar y = ±0,5. Alanlar:
+//   fn   işlev türü (src/devices.js FN_KINDS) · cls  varsayılan IEC 81346-2 sınıfı (yalnız ana işlevler; kontaklar,
+//        klemensler, kesinti noktası ve PE cihaz sayılmaz — DT'yi ana işlevden alırlar: src/devtag.js)
+//   pins bağlantı noktaları {n: varsayılan uç adı, x, y: blok koordinatı, dir: 'up'|'down'|'left'|'right'} (IEC 60947-1
+//        Ek L uç işaretleme alışkanlığı: bobin A1/A2, kapayan x3/x4, açan x1/x2, değişken x1/x2/x4, ana kontak 1/2)
+const spin = (n, x, y, dir) => ({ n, x, y, dir });
+const PBHEAD = (x, y) => [line(x, y - 0.12, x, y + 0.12), line(x, y - 0.12, x + 0.07, y - 0.12), line(x, y + 0.12, x + 0.07, y + 0.12)];
+SYMBOL_LAYERS.sema = 'E-KUMANDA';
+export const SCHEM_SYMBOLS = [
+  { name: 'VC_BOBIN', label: 'Bobin (kontaktör / röle)', cat: 'sema', fn: 'coil', cls: 'KF',
+    ents: [rect(-0.25, -0.14, 0.25, 0.14), line(0, 0.5, 0, 0.14), line(0, -0.14, 0, -0.5)],
+    pins: [spin('A1', 0, 0.5, 'up'), spin('A2', 0, -0.5, 'down')] },
+  { name: 'VC_KONTAK_NO', label: 'Kapayan kontak (NO)', cat: 'sema', fn: 'no',
+    ents: [line(0, 0.5, 0, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, -0.2, 0.24)],
+    pins: [spin('3', 0, 0.5, 'up'), spin('4', 0, -0.5, 'down')] },
+  { name: 'VC_KONTAK_NC', label: 'Açan kontak (NC)', cat: 'sema', fn: 'nc',
+    ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, 0.16, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, 0.2, 0.26)],
+    pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
+  { name: 'VC_KONTAK_CO', label: 'Değişken kontak', cat: 'sema', fn: 'co',
+    ents: [line(0, -0.5, 0, -0.2), line(0, -0.2, 0.2, 0.26), line(0.16, 0.5, 0.16, 0.2), line(0.16, 0.2, 0.07, 0.2), line(-0.16, 0.5, -0.16, 0.2)],
+    pins: [spin('1', 0, -0.5, 'down'), spin('2', 0.16, 0.5, 'up'), spin('4', -0.16, 0.5, 'up')] },
+  { name: 'VC_KONTAK_GUC', label: 'Ana (güç) kontağı', cat: 'sema', fn: 'power',
+    ents: [line(0, 0.5, 0, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, -0.2, 0.24), arc(0, 0.2, 0.06, PI, 2 * PI)],
+    pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
+  { name: 'VC_BUTON_NO', label: 'Buton, kapayan', cat: 'sema', fn: 'pbno', cls: 'SF',
+    ents: [line(0, 0.5, 0, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, -0.2, 0.24), line(-0.1, 0.02, -0.42, 0.02), ...PBHEAD(-0.42, 0.02)],
+    pins: [spin('3', 0, 0.5, 'up'), spin('4', 0, -0.5, 'down')] },
+  { name: 'VC_BUTON_NC', label: 'Buton, açan', cat: 'sema', fn: 'pbnc', cls: 'SF',
+    ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, -0.16, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, -0.2, 0.26), line(-0.1, 0.03, -0.42, 0.03), ...PBHEAD(-0.42, 0.03)],
+    pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
+  { name: 'VC_LAMBA', label: 'Sinyal lambası', cat: 'sema', fn: 'lamp', cls: 'PF',
+    ents: [circle(0, 0, 0.2), line(-0.141, -0.141, 0.141, 0.141), line(-0.141, 0.141, 0.141, -0.141), line(0, 0.5, 0, 0.2), line(0, -0.2, 0, -0.5)],
+    pins: [spin('X1', 0, 0.5, 'up'), spin('X2', 0, -0.5, 'down')] },
+  { name: 'VC_MOTOR_SEMA', label: 'Motor 3~ (şema)', cat: 'sema', fn: 'motor', cls: 'MA',
+    ents: [circle(0, 0, 0.3), line(-0.2, 0.5, -0.2, 0.224), line(0, 0.5, 0, 0.3), line(0.2, 0.5, 0.2, 0.224), text('M', 0, 0.04, 0.24), text('3~', 0, -0.17, 0.12)],
+    pins: [spin('U1', -0.2, 0.5, 'up'), spin('V1', 0, 0.5, 'up'), spin('W1', 0.2, 0.5, 'up')] },
+  { name: 'VC_KLEMENS', label: 'Klemens', cat: 'sema', fn: 'terminal',
+    ents: [line(0, 0.5, 0, 0.07), circle(0, 0, 0.07), line(0, -0.07, 0, -0.5)],
+    pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
+  { name: 'VC_KESINTI', label: 'Kesinti noktası', cat: 'sema', fn: 'interrupt',
+    ents: [line(0, 0.5, 0, 0), line(-0.12, 0.16, 0, 0), line(0.12, 0.16, 0, 0)],
+    pins: [spin('1', 0, 0.5, 'up')] },
+  { name: 'VC_PE', label: 'Koruma iletkeni (PE)', cat: 'sema', fn: 'pe',
+    ents: [line(0, 0.5, 0, 0.06), line(-0.2, 0.06, 0.2, 0.06), line(-0.13, -0.04, 0.13, -0.04), line(-0.06, -0.14, 0.06, -0.14), circle(0, -0.03, 0.27)],
+    pins: [spin('PE', 0, 0.5, 'up')] },
+];
+SYMBOLS.push(...SCHEM_SYMBOLS);
