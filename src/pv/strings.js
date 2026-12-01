@@ -1,0 +1,338 @@
+// FV string (dizi) boyutlandırma — IEC 62548-1:2023 ve IEC 60364-7-712 esaslı (Dalga 2e-6). Saf mantık, DOM yok.
+// Girdi: modül ve evirici verisi (katalog kaydının "pv" alanı: src/pv/schema.js), saha sıcaklıkları, seçenekler, düzen.
+// Belge (formüller, kabuller, sınırlar): docs/features/pvstrings.md · Kurallar: src/rules/pv-strings.js · Arayüz: src/ext/pvstrings.js
+//
+// Bağıntılar (yeniden türetilmiş; standart metni çoğaltılmaz):
+//   X(T)          = X_STC · [1 + c_X/100 · (T − 25 °C)]        (c_X: %/K sıcaklık katsayısı; X = Voc, Vmp, Isc)
+//   T_hücre,min   = sahanın en düşük ortam sıcaklığı (şafakta ışınım varken hücre ≈ ortam; güvenli taraf)
+//   T_hücre,maks  = T_ortam,maks + (NOCT − 20 °C) · G / 800 W/m²   (NOCT yoksa NMOT; ikisi de yoksa + 30 K kabulü)
+//   Voc,maks      = Ns · Voc(T_hücre,min)  ≤  min(U_DC,maks evirici, U_sistem,maks modül)
+//   N_maks        = floor(U_sınır / Voc(T_hücre,min));  N_min = ceil(U_MPPT,min / Vmp(T_hücre,maks))
+//   Vmp penceresi : Ns · Vmp(T_hücre,maks) ≥ U_MPPT,min ve Ns · Vmp(T_hücre,min) ≤ U_MPPT,maks
+//   ISC MAX       = K_I · ISC STC, K_I ≥ 1,25 (IEC 62548-1:2023 tanımı; ışınım ve sıcaklık artışını kapsar)
+//   MPPT akımı    : Np · ISC MAX ≤ I_SC,maks,MPPT (evirici);  Np · Imp ≤ I_maks,MPPT (aşılırsa akım sınırlama/kırpma)
+//   Ters akım     : (Np − 1) · ISC MAX > k · I_MOD_MAX_OCPR ise string aşırı akım koruması gerekir — Np PARALEL string
+//                   sayısıdır (seri modül sayısı Ns DEĞİL). k = 1 (IEC 62548-1, varsayılan) ya da 1,35 (IEC 60364-7-712
+//                   seçeneği; çarpan lisanslı metinden doğrulanmalı).
+//   DC/AC oranı   = Σ(Ns · Np) · Pmax,STC / (n_evirici · P_AC,anma)
+// Np burada aynı noktaya (MPPT girişi ya da birleştirme kutusu barası) paralel bağlanan string sayısıdır; farklı MPPT'ler
+// arasında ters akım yolu olmadığı kabul edilir (bağımsız DC/DC girişleri). Ortak bara için design.parallelGroup verilir.
+import { perMppt } from './schema.js';
+
+/** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır; metin çoğaltılmaz) */
+export const REFS = {
+  std: 'IEC 62548-1:2023 (FV diziler — tasarım gereklilikleri; IEC 62548:2016 yerine)',
+  inst: 'IEC 60364-7-712:2017 (FV güç kaynağı sistemleri)',
+  voc: 'IEC 62548-1:2023 — DC gerilim sınırı: en düşük beklenen hücre sıcaklığında Voc (madde no. doğrulanmalı); IEC 60364-7-712 712.512.1.1',
+  iscmax: 'IEC 62548-1:2023 — ISC MAX = K_I · ISC STC, K_I ≥ 1,25 (madde no. doğrulanmalı)',
+  ocpr: 'IEC 62548-1:2023 string aşırı akım koruması ölçütü; IEC 60364-7-712:2017 712.433 (madde no. ve 1,35 çarpanı doğrulanmalı)',
+  mppt: 'Evirici veri sayfası: MPPT gerilim penceresi ve MPPT başına akım sınırları (IEC 62109-1 ürün güvenliği kapsamı)',
+  dcac: 'Tasarım tercihi (standart sınırı değildir): DC/AC oranı',
+};
+
+export const DEFAULTS = Object.freeze({
+  site: Object.freeze({ Tmin: -10, TambMax: 40, G: 1000, TcellMax: null, TcellMin: null }),
+  opts: Object.freeze({ kI: 1.25, revFactor: 1, dcacMin: 0.9, dcacMax: 1.3, targetRatio: 1.15, betaVocDefault: -0.3, dTcellDefault: 30 }),
+});
+export const KI_MIN = 1.25;
+export const REV_FACTORS = [[1, 'IEC 62548-1: (Np − 1)·ISC MAX > I_MOD_MAX_OCPR'], [1.35, 'IEC 60364-7-712 seçeneği: > 1,35·I_MOD_MAX_OCPR']];
+/** Tipik gPV sigorta anma akımları [A] (IEC 60269-6 serisi; bilgi amaçlı, üretici yelpazesi farklı olabilir) */
+export const GPV_RATINGS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 25, 30, 32, 35, 40, 50, 63];
+
+const fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
+const EPS = 1e-9;
+
+/** Sıcaklık katsayısıyla düzeltme: X(T) = X·[1 + c/100·(T − 25)] */
+export const atT = (x, coefPct, T) => x * (1 + (coefPct / 100) * (T - 25));
+
+/**
+ * Kullanılan sıcaklık katsayıları (%/K) ve kabul notları.
+ * βVmp: veri varsa o; yoksa γPmp − αIsc (Pmp = Vmp·Imp → βVmp ≈ γPmp − αImp; αImp yerine αIsc, daha negatif → güvenli taraf);
+ * o da yoksa βVoc.
+ */
+export function tempCoeffs(mod = {}, opts = {}) {
+  const notes = [];
+  let bVoc = fin(mod.betaVoc_pct);
+  if (bVoc == null) { bVoc = opts.betaVocDefault ?? DEFAULTS.opts.betaVocDefault; notes.push(`βVoc verisi yok: ${String(bVoc).replace('.', ',')} %/K kabul edildi`); }
+  const aIsc = fin(mod.alphaIsc_pct) ?? 0;
+  let bVmp = fin(mod.betaVmp_pct), bVmpSrc = 'veri';
+  if (bVmp == null && fin(mod.gammaPmp_pct) != null) { bVmp = mod.gammaPmp_pct - Math.max(0, aIsc); bVmpSrc = 'γPmp − αIsc'; }
+  if (bVmp == null) { bVmp = bVoc; bVmpSrc = 'βVoc'; notes.push('βVmp ve γPmp yok: Vmp için βVoc kullanıldı'); }
+  return { bVoc, bVmp, bVmpSrc, aIsc, notes };
+}
+
+/** Hücre sıcaklıkları: {Tmin, Tmax, basis, notes} */
+export function cellTemps(mod = {}, site = {}, opts = {}) {
+  const s = { ...DEFAULTS.site, ...site };
+  const notes = [];
+  const Tmin = numv(s.TcellMin) ?? numv(s.Tmin) ?? DEFAULTS.site.Tmin;
+  let Tmax = numv(s.TcellMax), basis = 'elle';
+  if (Tmax == null) {
+    const Ta = numv(s.TambMax) ?? DEFAULTS.site.TambMax, G = numv(s.G) ?? 1000;
+    const ref = fin(mod.NOCT_C) ?? fin(mod.NMOT_C);
+    if (ref != null) { Tmax = Ta + ((ref - 20) * G) / 800; basis = fin(mod.NOCT_C) != null ? 'NOCT' : 'NMOT'; }
+    else { const d = opts.dTcellDefault ?? DEFAULTS.opts.dTcellDefault; Tmax = Ta + d; basis = `ortam + ${d} K`; notes.push(`NOCT/NMOT yok: en yüksek hücre sıcaklığı ortam + ${d} K kabul edildi`); }
+  }
+  return { Tmin, Tmax, basis, notes };
+}
+
+/** Modülün T sıcaklığındaki Voc, Vmp, Isc değerleri */
+export function moduleAt(mod, T, opts = {}) {
+  const c = tempCoeffs(mod, opts);
+  return { Voc: atT(mod.Voc_V, c.bVoc, T), Vmp: atT(mod.Vmp_V, c.bVmp, T), Isc: atT(mod.Isc_A, c.aIsc, T), T };
+}
+
+/** K_I (en az 1,25) ve ISC MAX = K_I · ISC STC */
+export function iscMax(mod = {}, opts = {}) {
+  const want = numv(opts.kI) ?? fin(mod.kI) ?? KI_MIN;
+  const kI = Math.max(KI_MIN, want);
+  return { kI, raised: want < KI_MIN - EPS, Isc: (fin(mod.Isc_A) ?? 0) * kI };
+}
+
+/**
+ * Seri / paralel sınırları (tek evirici tipi için).
+ * @returns {{ok, errors, notes, T, coeffs, vocTmin, vocTmax, vmpTmin, vmpTmax, vLim, vLimBy, nMaxV, nMinMppt, nMaxMppt,
+ *            nMinStart, nMin, nMax, iscMax, kI, npMax: number[], npBy: string}}
+ */
+export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
+  const errors = [];
+  for (const [k, l] of [['Voc_V', 'Voc'], ['Vmp_V', 'Vmp'], ['Isc_A', 'Isc'], ['Imp_A', 'Imp']]) if (!(mod[k] > 0)) errors.push(`Modül ${l} değeri eksik`);
+  for (const [k, l] of [['Vdc_max_V', 'en yüksek DC gerilimi'], ['Vmppt_min_V', 'MPPT alt sınırı'], ['Vmppt_max_V', 'MPPT üst sınırı']]) if (!(inv[k] > 0)) errors.push(`Evirici ${l} eksik`);
+  const o = { ...DEFAULTS.opts, ...opts };
+  const T = cellTemps(mod, site, o);
+  const coeffs = tempCoeffs(mod, o);
+  const notes = [...coeffs.notes, ...T.notes];
+  if (T.Tmax <= T.Tmin) errors.push('En yüksek hücre sıcaklığı en düşükten büyük olmalı');
+  if (errors.length) return { ok: false, errors, notes };
+  const cold = moduleAt(mod, T.Tmin, o), hot = moduleAt(mod, T.Tmax, o);
+  const vModMax = fin(mod.VsysMax_V);
+  const vLim = Math.min(inv.Vdc_max_V, vModMax ?? Infinity);
+  const vLimBy = vModMax != null && vModMax < inv.Vdc_max_V ? 'modül' : 'evirici';
+  if (vModMax == null) notes.push('Modül en yüksek sistem gerilimi yok: yalnız evirici sınırı kullanıldı');
+  const nMaxV = Math.floor(vLim / cold.Voc + EPS);
+  const nMinMppt = Math.ceil(inv.Vmppt_min_V / hot.Vmp - EPS);
+  const nMaxMppt = Math.floor(inv.Vmppt_max_V / cold.Vmp + EPS);
+  const nMinStart = inv.Vstart_V > 0 ? Math.ceil(inv.Vstart_V / hot.Voc - EPS) : 1;
+  const nMin = Math.max(1, nMinMppt, nMinStart);
+  const nMax = Math.min(nMaxV, nMaxMppt);
+  const isc = iscMax(mod, o);
+  if (isc.raised) notes.push(`K_I en az ${String(KI_MIN).replace('.', ',')} alınır (girilen değer yükseltildi)`);
+  const nM = Math.max(1, inv.nMppt || 1);
+  const npMax = [];
+  let npBy = 'Isc';
+  for (let i = 0; i < nM; i++) {
+    const iscLim = perMppt(inv.Isc_max_mppt_A, i), imLim = perMppt(inv.Imax_mppt_A, i), inputs = perMppt(inv.inputsPerMppt, i);
+    let n = Infinity;
+    if (iscLim > 0) n = Math.floor(iscLim / isc.Isc + EPS);
+    else if (imLim > 0) { n = Math.floor(imLim / isc.Isc + EPS); npBy = 'Imaks (Isc sınırı yok)'; }
+    else npBy = 'bilinmiyor';
+    if (inputs > 0) n = Math.min(n, inputs);
+    npMax.push(Number.isFinite(n) ? n : null);
+  }
+  return {
+    ok: true, errors: [], notes, T, coeffs, vocTmin: cold.Voc, vocTmax: hot.Voc, vmpTmin: cold.Vmp, vmpTmax: hot.Vmp,
+    vLim, vLimBy, nMaxV, nMinMppt, nMaxMppt, nMinStart, nMin, nMax, iscMax: isc.Isc, kI: isc.kI, npMax, npBy,
+  };
+}
+
+/**
+ * Ters akım denetimi.
+ * @param {object} mod modül verisi
+ * @param {number} np aynı noktaya paralel string sayısı
+ * @param {number} iscMaxA ISC MAX [A]
+ * @param {number} factor 1 (IEC 62548-1) ya da 1,35
+ * @returns {{required: boolean|null, Irev, limit, fuseLo, fuseHi, fuseOptions: number[], cableI}}
+ */
+export function reverseCurrent(mod = {}, np = 1, iscMaxA = 0, factor = 1) {
+  const Irev = Math.max(0, np - 1) * iscMaxA;
+  const ocpr = fin(mod.ImaxOCPR_A);
+  const limit = ocpr != null ? factor * ocpr : null;
+  const required = np <= 1 ? false : limit == null ? null : Irev > limit + EPS;
+  // gösterge anma aralığı (ikincil kaynaklar; 2e-7 DC koruma birimi ayrıntılandırır): 1,5·Isc < In < 2,4·Isc, In ≤ I_MOD_MAX_OCPR
+  const isc = fin(mod.Isc_A) ?? 0;
+  const fuseLo = 1.5 * isc, fuseHi = Math.min(2.4 * isc, ocpr ?? Infinity);
+  const fuseOptions = GPV_RATINGS.filter((x) => x > fuseLo + EPS && x < 2.4 * isc - EPS && (ocpr == null || x <= ocpr + EPS));
+  return { required, Irev, limit, ocpr, fuseLo, fuseHi, fuseOptions, cableI: Irev };
+}
+
+/** Evirici verimi [%]: verim eğrisinde doğrusal ara değer (Pdc W); eğri yoksa Avrupa / en yüksek verim */
+export function etaAt(inv = {}, Pdc) {
+  const c = Array.isArray(inv.effCurve) ? inv.effCurve : [];
+  if (c.length >= 2 && Pdc > 0) {
+    if (Pdc <= c[0][0]) return c[0][1];
+    for (let i = 1; i < c.length; i++) {
+      if (Pdc <= c[i][0]) { const [x0, y0] = c[i - 1], [x1, y1] = c[i]; return y0 + ((y1 - y0) * (Pdc - x0)) / (x1 - x0 || 1); }
+    }
+    return c[c.length - 1][1];
+  }
+  return fin(inv.eta_euro_pct) ?? fin(inv.eta_max_pct) ?? null;
+}
+
+/**
+ * Tasarım kaydını kanonik biçime getirir (kopya). Düzen:
+ *   config.mppts: [{ns, np}] (MPPT başına) — yoksa config.ns + config.np (sayı ya da MPPT başına dizi) ve config.mpptsUsed.
+ */
+export function normalizeDesign(d = {}) {
+  const site = { ...DEFAULTS.site };
+  for (const k of Object.keys(site)) { const v = numv(d.site?.[k]); if (v != null) site[k] = v; else if (d.site?.[k] === null || d.site?.[k] === '') site[k] = DEFAULTS.site[k]; }
+  const opts = { ...DEFAULTS.opts };
+  for (const k of Object.keys(opts)) { const v = numv(d.opts?.[k]); if (v != null) opts[k] = v; }
+  const inv = d.inverter || {};
+  const nM = Math.max(1, Math.round(inv.nMppt || 1));
+  const c = d.config || {};
+  let mppts;
+  if (Array.isArray(c.mppts) && c.mppts.length) {
+    mppts = c.mppts.map((m) => ({ ns: Math.max(0, Math.round(numv(m?.ns) ?? numv(c.ns) ?? 0)), np: Math.max(0, Math.round(numv(m?.np) ?? 0)) }));
+  } else {
+    const used = Math.max(1, Math.min(nM, Math.round(numv(c.mpptsUsed) ?? nM)));
+    const ns = Math.max(0, Math.round(numv(c.ns) ?? 0));
+    mppts = Array.from({ length: used }, (_, i) => ({ ns, np: Math.max(0, Math.round(numv(Array.isArray(c.np) ? c.np[Math.min(i, c.np.length - 1)] : c.np) ?? 1)) }));
+  }
+  const nInv = Math.max(1, Math.round(numv(c.nInv) ?? 1));
+  const pg = numv(d.parallelGroup);
+  return {
+    id: String(d.id || 'fv-1'), name: String(d.name || 'FV dizi tasarımı'),
+    moduleId: d.moduleId ?? null, inverterId: d.inverterId ?? null,
+    module: d.module || {}, inverter: inv, site, opts,
+    config: { mppts, nInv },
+    stringFuse: !!d.stringFuse, parallelGroup: pg != null && pg >= 1 ? Math.round(pg) : null,
+    report: !!d.report,
+  };
+}
+
+const f1 = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+
+/**
+ * Tasarımı denetler.
+ * @param {object} design normalizeDesign girdisi
+ * @returns {{ok: boolean, errors: string[], checks: {code, ok: boolean|null, severity, mppt, value, limit, unit, message, clause}[],
+ *            limits, totals: {modules, strings, Pdc_W, Pac_W, ratio, eta, perInv: {modules, Pdc_W}}, rev: object[], notes: string[], design}}
+ */
+export function checkDesign(design = {}) {
+  const d = normalizeDesign(design);
+  const mod = d.module, inv = d.inverter, o = d.opts;
+  const L = stringLimits(mod, inv, d.site, o);
+  if (!L.ok) return { ok: false, errors: L.errors, checks: [], limits: L, totals: null, rev: [], notes: L.notes || [], design: d };
+  const checks = [];
+  const add = (code, ok, severity, mppt, value, limit, unit, message, clause) => checks.push({ code, ok, severity: ok === true ? 'ok' : ok === null ? 'unchecked' : severity, mppt, value, limit, unit, message, clause });
+  const isc = L.iscMax;
+  const nM = Math.max(1, inv.nMppt || 1);
+  const used = d.config.mppts.filter((m) => m.np > 0 && m.ns > 0);
+  if (!used.length) return { ok: false, errors: ['En az bir MPPT girişinde string (Ns ≥ 1, Np ≥ 1) olmalı'], checks: [], limits: L, totals: null, rev: [], notes: L.notes, design: d };
+  add('PV.MPPT', d.config.mppts.length <= nM, 'error', null, d.config.mppts.length, nM, '',
+    `Kullanılan MPPT sayısı ${d.config.mppts.length}, eviricide ${nM} MPPT var`, REFS.mppt);
+  const rev = [];
+  d.config.mppts.forEach((m, i) => {
+    if (!(m.np > 0 && m.ns > 0)) return;
+    const tag = nM > 1 || d.config.mppts.length > 1 ? `MPPT ${i + 1}: ` : '';
+    const vocMax = m.ns * L.vocTmin;
+    add('PV.VOC.INV', vocMax <= inv.Vdc_max_V + EPS, 'error', i, vocMax, inv.Vdc_max_V, 'V',
+      `${tag}Voc,maks = ${m.ns} × ${f1(L.vocTmin, 2)} V = ${f1(vocMax)} V (T = ${f1(L.T.Tmin)} °C) ${vocMax <= inv.Vdc_max_V + EPS ? '≤' : '>'} evirici ${f1(inv.Vdc_max_V, 0)} V`, REFS.voc);
+    if (fin(mod.VsysMax_V) != null) add('PV.VOC.MOD', vocMax <= mod.VsysMax_V + EPS, 'error', i, vocMax, mod.VsysMax_V, 'V',
+      `${tag}Voc,maks = ${f1(vocMax)} V ${vocMax <= mod.VsysMax_V + EPS ? '≤' : '>'} modül en yüksek sistem gerilimi ${f1(mod.VsysMax_V, 0)} V`, REFS.voc);
+    else add('PV.VOC.MOD', null, 'unchecked', i, vocMax, null, 'V', `${tag}Modül en yüksek sistem gerilimi (VsysMax) yok — Voc,maks = ${f1(vocMax)} V modül sınırıyla denetlenemedi`, REFS.voc);
+    const vmpHot = m.ns * L.vmpTmax, vmpCold = m.ns * L.vmpTmin;
+    add('PV.VMP.MIN', vmpHot >= inv.Vmppt_min_V - EPS, 'warning', i, vmpHot, inv.Vmppt_min_V, 'V',
+      `${tag}Vmp(${f1(L.T.Tmax)} °C) = ${m.ns} × ${f1(L.vmpTmax, 2)} V = ${f1(vmpHot)} V ${vmpHot >= inv.Vmppt_min_V - EPS ? '≥' : '<'} MPPT alt sınırı ${f1(inv.Vmppt_min_V, 0)} V`, REFS.mppt);
+    add('PV.VMP.MAX', vmpCold <= inv.Vmppt_max_V + EPS, 'warning', i, vmpCold, inv.Vmppt_max_V, 'V',
+      `${tag}Vmp(${f1(L.T.Tmin)} °C) = ${f1(vmpCold)} V ${vmpCold <= inv.Vmppt_max_V + EPS ? '≤' : '>'} MPPT üst sınırı ${f1(inv.Vmppt_max_V, 0)} V`, REFS.mppt);
+    if (inv.Vstart_V > 0) {
+      const vs = m.ns * L.vocTmax;
+      add('PV.VSTART', vs >= inv.Vstart_V - EPS, 'info', i, vs, inv.Vstart_V, 'V', `${tag}Voc(${f1(L.T.Tmax)} °C) = ${f1(vs)} V ${vs >= inv.Vstart_V - EPS ? '≥' : '<'} başlama gerilimi ${f1(inv.Vstart_V, 0)} V`, REFS.mppt);
+    }
+    const iscLim = perMppt(inv.Isc_max_mppt_A, i), imLim = perMppt(inv.Imax_mppt_A, i), inputs = perMppt(inv.inputsPerMppt, i);
+    const iTot = m.np * isc;
+    if (iscLim > 0) add('PV.ISC', iTot <= iscLim + EPS, 'error', i, iTot, iscLim, 'A',
+      `${tag}Np · ISC MAX = ${m.np} × ${f1(isc, 2)} A = ${f1(iTot, 2)} A ${iTot <= iscLim + EPS ? '≤' : '>'} MPPT kısa devre akımı sınırı ${f1(iscLim, 1)} A (K_I = ${f1(L.kI, 2)})`, REFS.iscmax);
+    else if (imLim > 0) add('PV.ISC', iTot <= imLim + EPS, 'warning', i, iTot, imLim, 'A',
+      `${tag}Evirici MPPT kısa devre akımı sınırı yok; Np · ISC MAX = ${f1(iTot, 2)} A ${iTot <= imLim + EPS ? '≤' : '>'} en büyük giriş akımı ${f1(imLim, 1)} A (yaklaşık denetim)`, REFS.iscmax);
+    else add('PV.ISC', null, 'unchecked', i, iTot, null, 'A', `${tag}Evirici MPPT akım sınırları yok — Np · ISC MAX = ${f1(iTot, 2)} A denetlenemedi`, REFS.iscmax);
+    if (imLim > 0) {
+      const iop = m.np * mod.Imp_A;
+      add('PV.IMP', iop <= imLim + EPS, 'warning', i, iop, imLim, 'A',
+        `${tag}Np · Imp = ${m.np} × ${f1(mod.Imp_A, 2)} A = ${f1(iop, 2)} A ${iop <= imLim + EPS ? '≤' : '>'} MPPT en büyük giriş akımı ${f1(imLim, 1)} A${iop > imLim + EPS ? ' (evirici akımı sınırlar: verim kaybı)' : ''}`, REFS.mppt);
+    }
+    if (inputs > 0) add('PV.INPUTS', m.np <= inputs, 'error', i, m.np, inputs, '', `${tag}${m.np} string, MPPT başına ${inputs} giriş${m.np > inputs ? ' — harici birleştirme (Y bağlantı / kutu) gerekir' : ''}`, REFS.mppt);
+    // ters akım: aynı noktaya paralel string sayısı (MPPT başına ya da ortak bara)
+    const ng = d.parallelGroup ?? m.np;
+    const r = reverseCurrent(mod, ng, isc, o.revFactor);
+    rev.push({ mppt: i, np: ng, ...r });
+    if (ng <= 1) add('PV.REV', true, 'info', i, 0, r.limit, 'A', `${tag}Tek string: ters akım yok`, REFS.ocpr);
+    else if (r.required == null) add('PV.REV', null, 'unchecked', i, r.Irev, null, 'A',
+      `${tag}(Np − 1) · ISC MAX = (${ng} − 1) × ${f1(isc, 2)} A = ${f1(r.Irev, 2)} A; modülün seri sigorta değeri (I_MOD_MAX_OCPR) yok — string koruma gereksinimi belirlenemedi`, REFS.ocpr);
+    else if (!r.required) add('PV.REV', true, 'info', i, r.Irev, r.limit, 'A',
+      `${tag}(Np − 1) · ISC MAX = ${f1(r.Irev, 2)} A ≤ ${o.revFactor !== 1 ? f1(o.revFactor, 2) + ' × ' : ''}I_MOD_MAX_OCPR ${f1(r.ocpr, 0)} A: string aşırı akım koruması gerekmez`, REFS.ocpr);
+    else {
+      const range = r.fuseOptions.length ? `gösterge gPV aralığı ${f1(r.fuseLo, 1)}…${f1(r.fuseHi, 1)} A (ör. ${r.fuseOptions.join(', ')} A)` : `gösterge aralıkta (${f1(r.fuseLo, 1)}…${f1(r.fuseHi, 1)} A) standart gPV değeri yok — veri sayfasını denetleyin`;
+      add('PV.REV', d.stringFuse ? true : false, 'warning', i, r.Irev, r.limit, 'A',
+        `${tag}(Np − 1) · ISC MAX = (${ng} − 1) × ${f1(isc, 2)} A = ${f1(r.Irev, 2)} A > ${o.revFactor !== 1 ? f1(o.revFactor, 2) + ' × ' : ''}I_MOD_MAX_OCPR ${f1(r.ocpr, 0)} A: string aşırı akım koruması gerekli${d.stringFuse ? ' (tasarımda var)' : ' — tasarımda yok'}; ${range}`, REFS.ocpr);
+    }
+  });
+  if (L.kI > (numv(design.opts?.kI) ?? KI_MIN) + EPS) add('PV.KI', false, 'warning', null, numv(design.opts?.kI), KI_MIN, '', `K_I = ${f1(numv(design.opts?.kI), 2)} girildi; en az ${f1(KI_MIN, 2)} alındı`, REFS.iscmax);
+  // toplamlar
+  const perInvModules = used.reduce((s, m) => s + m.ns * m.np, 0);
+  const strings = used.reduce((s, m) => s + m.np, 0) * d.config.nInv;
+  const modules = perInvModules * d.config.nInv;
+  const Pdc = modules * (mod.Pmax_W || 0), PdcInv = perInvModules * (mod.Pmax_W || 0);
+  const Pac = (inv.Pac_nom_W || 0) * d.config.nInv;
+  const ratio = Pac > 0 ? Pdc / Pac : null;
+  if (ratio != null) {
+    const hi = ratio > o.dcacMax + EPS, lo = ratio < o.dcacMin - EPS;
+    add('PV.DCAC', hi ? false : lo ? false : true, hi ? 'warning' : 'info', null, ratio, hi ? o.dcacMax : o.dcacMin, '',
+      `DC/AC oranı = ${f1(Pdc / 1000, 2)} kWp / ${f1(Pac / 1000, 2)} kW = ${f1(ratio, 2)}${hi ? ` > ${f1(o.dcacMax, 2)} (kırpma kaybı artar)` : lo ? ` < ${f1(o.dcacMin, 2)} (evirici az yüklü)` : ` (hedef aralık ${f1(o.dcacMin, 2)}…${f1(o.dcacMax, 2)})`}`, REFS.dcac);
+  }
+  if (inv.Pdc_max_W > 0) add('PV.PDC', PdcInv <= inv.Pdc_max_W + EPS, 'warning', null, PdcInv, inv.Pdc_max_W, 'W',
+    `Evirici başına DC güç ${f1(PdcInv / 1000, 2)} kWp ${PdcInv <= inv.Pdc_max_W + EPS ? '≤' : '>'} en büyük DC güç ${f1(inv.Pdc_max_W / 1000, 2)} kW`, REFS.mppt);
+  const fails = checks.filter((c) => c.ok === false && (c.severity === 'error'));
+  return {
+    ok: !fails.length, errors: [], checks, limits: L, rev, notes: L.notes, design: d,
+    totals: { modules, strings, Pdc_W: Pdc, Pac_W: Pac, ratio, eta: etaAt(inv, PdcInv), perInv: { modules: perInvModules, Pdc_W: PdcInv } },
+  };
+}
+
+/** Denetim sonucunun en ağır durumu: 'error' | 'warning' | 'unchecked' | 'info' | 'ok' */
+export function worstStatus(res) {
+  if (!res || res.errors?.length) return 'error';
+  const failing = (res.checks || []).filter((c) => c.ok !== true);
+  for (const s of ['error', 'warning', 'unchecked', 'info']) if (failing.some((c) => c.severity === s)) return s;
+  return 'ok';
+}
+
+/**
+ * Uygun düzen seçenekleri: Ns ∈ [N_min, N_maks], tüm kullanılan MPPT'lerde eşit Np (1…Np,maks), kullanılan MPPT sayısı.
+ * Sıralama: hedef DC/AC oranına yakınlık, sonra büyük Ns (daha az string / kablo).
+ * @returns {{ok, errors, limits, options: {ns, np, mpptsUsed, modules, Pdc_W, ratio, status, warnings: string[]}[]}}
+ */
+export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv = 1, max = 40, allowOutsideMppt = false } = {}) {
+  const o = { ...DEFAULTS.opts, ...Object.fromEntries(Object.entries(opts || {}).filter(([, v]) => numv(v) != null).map(([k, v]) => [k, numv(v)])) };
+  const L = stringLimits(mod, inv, site, o);
+  if (!L.ok) return { ok: false, errors: L.errors, limits: L, options: [] };
+  const nM = Math.max(1, inv.nMppt || 1);
+  const npCap = Math.min(...L.npMax.map((x) => (x == null ? 8 : x)));
+  const nLo = allowOutsideMppt ? 1 : L.nMin, nHi = allowOutsideMppt ? L.nMaxV : L.nMax;
+  const out = [];
+  if (nHi < nLo || npCap < 1) return { ok: true, errors: [], limits: L, options: [], empty: nHi < nLo ? 'gerilim penceresi' : 'akım sınırı' };
+  for (let ns = nLo; ns <= Math.min(nHi, 200); ns++) {
+    for (let used = nM; used >= 1; used--) {
+      for (let np = 1; np <= Math.min(npCap, 50); np++) {
+        const modules = ns * np * used * nInv;
+        const Pdc = modules * (mod.Pmax_W || 0), Pac = (inv.Pac_nom_W || 0) * nInv;
+        const ratio = Pac > 0 ? Pdc / Pac : null;
+        const warnings = [];
+        if (ns < L.nMin) warnings.push('Vmp MPPT alt sınırının altında');
+        if (ns > L.nMaxMppt) warnings.push('soğukta Vmp MPPT üst sınırının üstünde');
+        if (inv.Imax_mppt_A != null && np * mod.Imp_A > Math.min(...[].concat(inv.Imax_mppt_A)) + EPS) warnings.push('akım sınırlama');
+        if (inv.Pdc_max_W > 0 && Pdc / nInv > inv.Pdc_max_W + EPS) warnings.push('en büyük DC gücü aşıyor');
+        if (ratio != null && ratio > o.dcacMax + EPS) warnings.push('DC/AC oranı yüksek');
+        if (ratio != null && ratio < o.dcacMin - EPS) warnings.push('DC/AC oranı düşük');
+        out.push({ ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: warnings.length ? 'warning' : 'ok', warnings });
+      }
+    }
+  }
+  const target = o.targetRatio;
+  out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'ok' ? -1 : 1)
+    || (a.ratio == null || b.ratio == null ? 0 : Math.abs(a.ratio - target) - Math.abs(b.ratio - target))
+    || b.ns - a.ns);
+  return { ok: true, errors: [], limits: L, options: out.slice(0, max), total: out.length };
+}

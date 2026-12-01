@@ -36,6 +36,8 @@
         "PLC",
         "LUMINAIRE",
         "SENSOR",
+        "PV_MODULE",
+        "PV_INVERTER",
         "OTHER"
       ]
     },
@@ -623,6 +625,12 @@
       }
     },
     "photometry": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "pv": {
       "type": [
         "object",
         "null"

@@ -1,0 +1,236 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik kurgusal örnek FV modülleri ve eviricileri",
+ "notice": "Jenerik kurgusal örnek kayıtlar (gerçek bir ürüne ait değildir): yalnız STRING komutunu denemek için tipik büyüklükler. Gerçek modül/evirici verisi üretici veri sayfasından ya da kullanıcının kendi PAN/OND dosyasından alınmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-pv-mod-ornek-400",
+   "kind": "PV_MODULE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek modül",
+   "description": "Jenerik örnek FV modülü 400 Wp, 108 yarım hücre mono-Si (kurgusal, tipik değerler)",
+   "tags": [
+    "FV",
+    "modül",
+    "örnek",
+    "kurgusal"
+   ],
+   "mech": {
+    "W": 1134,
+    "H": 1722,
+    "D": 30,
+    "weight_kg": 21.5
+   },
+   "pv": {
+    "Pmax_W": 400,
+    "Voc_V": 37.1,
+    "Isc_A": 13.7,
+    "Vmp_V": 30.8,
+    "Imp_A": 13,
+    "tolPlus_pct": 3,
+    "tolMinus_pct": 0,
+    "alphaIsc_pct": 0.048,
+    "betaVoc_pct": -0.27,
+    "gammaPmp_pct": -0.35,
+    "NOCT_C": 45,
+    "technology": "mono-Si",
+    "cellsSeries": 54,
+    "cellsParallel": 2,
+    "bypassDiodes": 3,
+    "VsysMax_V": 1500,
+    "ImaxOCPR_A": 25
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)",
+    "date": "2026-12-01",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-pv-mod-ornek-550",
+   "kind": "PV_MODULE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek modül",
+   "description": "Jenerik örnek FV modülü 550 Wp, 144 yarım hücre mono-Si (kurgusal, tipik değerler)",
+   "tags": [
+    "FV",
+    "modül",
+    "örnek",
+    "kurgusal"
+   ],
+   "mech": {
+    "W": 1134,
+    "H": 2278,
+    "D": 35,
+    "weight_kg": 28
+   },
+   "pv": {
+    "Pmax_W": 550,
+    "Voc_V": 49.8,
+    "Isc_A": 13.95,
+    "Vmp_V": 41.9,
+    "Imp_A": 13.13,
+    "tolPlus_pct": 3,
+    "tolMinus_pct": 0,
+    "alphaIsc_pct": 0.05,
+    "betaVoc_pct": -0.28,
+    "gammaPmp_pct": -0.35,
+    "NOCT_C": 45,
+    "technology": "mono-Si",
+    "cellsSeries": 72,
+    "cellsParallel": 2,
+    "bypassDiodes": 3,
+    "VsysMax_V": 1500,
+    "ImaxOCPR_A": 25
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)",
+    "date": "2026-12-01",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-pv-inv-ornek-10k",
+   "kind": "PV_INVERTER",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek evirici",
+   "description": "Jenerik örnek üç fazlı FV eviricisi 10 kW, 2 MPPT (kurgusal, tipik değerler)",
+   "tags": [
+    "FV",
+    "evirici",
+    "örnek",
+    "kurgusal"
+   ],
+   "pv": {
+    "Vdc_max_V": 1100,
+    "Vmppt_min_V": 160,
+    "Vmppt_max_V": 950,
+    "Vstart_V": 180,
+    "Vdc_nom_V": 600,
+    "nMppt": 2,
+    "inputsPerMppt": 1,
+    "Imax_mppt_A": 16,
+    "Isc_max_mppt_A": 20,
+    "Pdc_max_W": 15000,
+    "Pac_nom_W": 10000,
+    "Pac_max_W": 11000,
+    "Vac_V": 400,
+    "phases": 3,
+    "Iac_max_A": 16.7,
+    "f_Hz": 50,
+    "eta_max_pct": 98.3,
+    "eta_euro_pct": 97.8,
+    "effCurve": [
+     [
+      500,
+      93
+     ],
+     [
+      1000,
+      96
+     ],
+     [
+      2000,
+      97.5
+     ],
+     [
+      3000,
+      98
+     ],
+     [
+      5000,
+      98.3
+     ],
+     [
+      7500,
+      98.2
+     ],
+     [
+      10200,
+      98
+     ]
+    ],
+    "transformer": false
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)",
+    "date": "2026-12-01",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-pv-inv-ornek-50k",
+   "kind": "PV_INVERTER",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek evirici",
+   "description": "Jenerik örnek üç fazlı FV eviricisi 50 kW, 4 MPPT (kurgusal, tipik değerler)",
+   "tags": [
+    "FV",
+    "evirici",
+    "örnek",
+    "kurgusal"
+   ],
+   "pv": {
+    "Vdc_max_V": 1100,
+    "Vmppt_min_V": 200,
+    "Vmppt_max_V": 1000,
+    "Vstart_V": 250,
+    "Vdc_nom_V": 620,
+    "nMppt": 4,
+    "inputsPerMppt": 3,
+    "Imax_mppt_A": 32,
+    "Isc_max_mppt_A": 40,
+    "Pdc_max_W": 75000,
+    "Pac_nom_W": 50000,
+    "Pac_max_W": 55000,
+    "Vac_V": 400,
+    "phases": 3,
+    "Iac_max_A": 80,
+    "f_Hz": 50,
+    "eta_max_pct": 98.6,
+    "eta_euro_pct": 98.2,
+    "effCurve": [
+     [
+      2500,
+      95
+     ],
+     [
+      5000,
+      97.2
+     ],
+     [
+      10000,
+      98.1
+     ],
+     [
+      25000,
+      98.6
+     ],
+     [
+      37500,
+      98.5
+     ],
+     [
+      51000,
+      98.3
+     ]
+    ],
+    "transformer": false
+   },
+   "source": {
+    "type": "generic",
+    "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)",
+    "date": "2026-12-01",
+    "typical": true
+   }
+  }
+ ]
+}

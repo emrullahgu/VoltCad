@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voltcad.local/schema/pv-1.schema.json",
+  "title": "VoltCAD FV katalog verisi v1 (katalog kaydının \"pv\" alanı)",
+  "$defs": {
+    "module": {
+      "type": "object",
+      "required": [
+        "Pmax_W",
+        "Voc_V",
+        "Isc_A",
+        "Vmp_V",
+        "Imp_A"
+      ],
+      "properties": {
+        "Pmax_W": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Voc_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Isc_A": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Vmp_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Imp_A": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tolPlus_pct": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tolMinus_pct": {
+          "type": "number",
+          "minimum": 0
+        },
+        "alphaIsc_pct": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "betaVoc_pct": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 1
+        },
+        "betaVmp_pct": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 1
+        },
+        "gammaPmp_pct": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 1
+        },
+        "NOCT_C": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80
+        },
+        "NMOT_C": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80
+        },
+        "technology": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cellsSeries": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cellsParallel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bypassDiodes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "VsysMax_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "VsysMaxUL_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ImaxOCPR_A": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bifaciality": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "kI": {
+          "type": "number",
+          "minimum": 1
+        }
+      }
+    },
+    "inverter": {
+      "type": "object",
+      "required": [
+        "Vdc_max_V",
+        "Vmppt_min_V",
+        "Vmppt_max_V",
+        "nMppt",
+        "Pac_nom_W"
+      ],
+      "properties": {
+        "Vdc_max_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Vmppt_min_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Vmppt_max_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Vstart_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Vdc_nom_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "nMppt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "inputsPerMppt": {
+          "type": [
+            "integer",
+            "array"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "Imax_mppt_A": {
+          "type": [
+            "number",
+            "array"
+          ],
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "Isc_max_mppt_A": {
+          "type": [
+            "number",
+            "array"
+          ],
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "Pdc_max_W": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Pac_nom_W": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Pac_max_W": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Vac_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "phases": {
+          "enum": [
+            1,
+            3
+          ]
+        },
+        "Iac_max_A": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "f_Hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "eta_max_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "eta_euro_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "eta_cec_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "effCurve": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "effCurves": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "V",
+              "points"
+            ],
+            "properties": {
+              "V": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            }
+          }
+        },
+        "transformer": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
