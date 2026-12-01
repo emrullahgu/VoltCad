@@ -1,0 +1,164 @@
+// Hak ediş — fiyat farkı (kullanıcı şablonu), KDV, kesintiler (kullanıcı şablonu) ve icmal (özet) — saf mantık, DOM yok.
+// Kayıt / arayüz: src/ext/progress.js · belge: docs/features/progress.md
+//
+// KAPSAM: VoltCAD yasal oran dağıtmaz ve mevzuat yorumu yapmaz. Kesinti türleri ve oranları, KDV oranı, fiyat farkı
+// katsayıları ve B katsayısı tamamen KULLANICI ŞABLONUDUR. Kodda sabit oran yoktur; örnek şablon "KURGUSAL" etiketlidir.
+//
+// Fiyat farkı (şablon motoru; formül ve katsayılar kullanıcının güncel mevzuat metninden doğrulamasına bırakılır):
+//   Pn = Σ_k a_k · I_n,k / I_0,k        (a_k: ağırlık, Σ a_k = 1 beklenir; I_0: temel endeks, I_n: dönem endeksi)
+//   F_n = round₂(A_n · B · (Pn − 1))    (A_n: bu dönem sözleşme fiyatlarıyla yapılan iş; B: kullanıcı katsayısı)
+//   Dönemde Pn doğrudan girilebilir (esc.pn) ya da fiyat farkı tutarı elle yazılabilir (esc.amount).
+// İcmal (n. dönem; her satır için Kümülatif = Σ_{k≤n} bu dönem_k, Önceki = Kümülatif(n−1), Bu dönem = fark):
+//   1 Sözleşme fiyatlarıyla yapılan iş           A_n
+//   2 Fiyat farkı                                  F_n
+//   3 Toplam                                       T_n = A_n + F_n
+//   4 KDV (%v, kullanıcı)                          V_n = round₂(T_n · v/100)
+//   5 Tahakkuk                                     G_n = T_n + V_n
+//   6 Kesintiler (şablon; her biri)                D_n,j = round₂(taban_j · r_j/100)  ya da dönemde elle girilen tutar
+//        taban: 'work' A_n, 'total' T_n, 'vat' V_n, 'gross' G_n
+//   7 Kesintiler toplamı                           ΣD_n
+//   8 Ödenecek tutar                               Ö_n = G_n − ΣD_n
+// Onaylı (kilitli) dönem: onay anında alınan anlık görüntü (p.snap.icmal) kullanılır; şablon / KDV / kesinti oranı / B /
+// endeks değişse de o dönemin satırları değişmez ve sonraki dönemin "Önceki" sütunları onaylı kümülatiften başlar.
+import { round } from '../boqcost.js';
+import { newId } from './contract.js';
+
+const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+export const DED_BASES = { work: 'Yapılan iş (A)', total: 'Toplam (A + F)', vat: 'KDV', gross: 'Tahakkuk (KDV dahil)' };
+export const DED_KINDS = { pct: 'Oran (%)', manual: 'Dönemde elle tutar' };
+
+/** Boş şablon (hiçbir oran yok) */
+export function emptyTemplate() {
+  return { vatPct: null, esc: { on: false, B: null, terms: [] }, deductions: [], fictional: false };
+}
+
+/**
+ * KURGUSAL örnek şablon — gerçek/yasal oran DEĞİLDİR. Biçimi ve aritmetiği denemek içindir; adlar genel, oranlar uydurmadır.
+ * Kullanıcı kendi sözleşmesindeki ve güncel mevzuattaki değerleri girmelidir.
+ */
+export function sampleTemplate() {
+  return {
+    vatPct: 10, fictional: true,
+    esc: { on: true, B: 0.9, terms: [
+      { key: 'L', label: 'Örnek endeks L (işçilik, kurgusal)', weight: 0.3, base: 100 },
+      { key: 'M', label: 'Örnek endeks M (malzeme, kurgusal)', weight: 0.7, base: 200 },
+    ] },
+    deductions: [
+      { id: 'ORN1', label: 'Örnek kesinti 1 (%2,5 iş tutarından — KURGUSAL)', kind: 'pct', base: 'work', rate: 2.5, note: 'kurgusal' },
+      { id: 'ORN2', label: 'Örnek kesinti 2 (%1,25 tahakkuktan — KURGUSAL)', kind: 'pct', base: 'gross', rate: 1.25, note: 'kurgusal' },
+      { id: 'ORN3', label: 'Örnek kesinti 3 (dönemde elle — KURGUSAL)', kind: 'manual', base: 'work', rate: null, note: 'kurgusal' },
+    ],
+  };
+}
+
+/** Şablonu düzeltir */
+export function normalizeTemplate(t) {
+  const d = emptyTemplate();
+  const o = t && typeof t === 'object' ? t : d;
+  const esc = o.esc && typeof o.esc === 'object' ? o.esc : d.esc;
+  const keys = new Set();
+  return {
+    vatPct: (() => { const v = num(o.vatPct); return v == null ? null : Math.min(100, Math.max(0, v)); })(),
+    fictional: !!o.fictional,
+    esc: {
+      on: !!esc.on, B: num(esc.B),
+      terms: (Array.isArray(esc.terms) ? esc.terms : []).filter((x) => x && typeof x === 'object').map((x, i) => {
+        let key = String(x.key || `E${i + 1}`).trim() || `E${i + 1}`;
+        while (keys.has(key)) key += '_';
+        keys.add(key);
+        return { key, label: String(x.label || key), weight: num(x.weight, 0), base: num(x.base) };
+      }),
+    },
+    deductions: (Array.isArray(o.deductions) ? o.deductions : []).filter((x) => x && typeof x === 'object').map((x) => ({
+      id: String(x.id || newId('C')), label: String(x.label || 'Kesinti'), kind: x.kind === 'manual' ? 'manual' : 'pct',
+      base: DED_BASES[x.base] ? x.base : 'work', rate: num(x.rate), note: String(x.note || ''),
+    })),
+  };
+}
+
+/**
+ * Dönemin fiyat farkı katsayısı Pn.
+ * @returns {{pn: number|null, how: 'none'|'direct'|'index', warnings: string[], terms: {key, label, weight, base, cur, ratio}[]}}
+ */
+export function priceIndex(tpl, period) {
+  const warnings = [], terms = [];
+  if (!tpl?.esc?.on) return { pn: null, how: 'none', warnings, terms };
+  if (period?.esc?.pn != null) return { pn: period.esc.pn, how: 'direct', warnings, terms };
+  const T = tpl.esc.terms || [];
+  if (!T.length) { warnings.push('Fiyat farkı açık ama endeks terimi tanımlı değil (Pn girilmeli)'); return { pn: null, how: 'none', warnings, terms }; }
+  let pn = 0, wsum = 0, ok = true;
+  for (const t of T) {
+    const cur = num(period?.esc?.idx?.[t.key]);
+    const ratio = t.base > 0 && cur != null ? cur / t.base : null;
+    terms.push({ ...t, cur, ratio });
+    wsum += t.weight || 0;
+    if (ratio == null) { ok = false; warnings.push(`${t.label}: ${t.base > 0 ? 'dönem endeksi' : 'temel endeks'} girilmemiş`); continue; }
+    pn += (t.weight || 0) * ratio;
+  }
+  if (Math.abs(wsum - 1) > 1e-6) warnings.push(`Fiyat farkı ağırlıkları toplamı ${+wsum.toFixed(6)} (1 olmalı)`);
+  return { pn: ok ? round(pn, 6) : null, how: ok ? 'index' : 'none', warnings, terms };
+}
+
+/**
+ * Tüm dönemlerin icmali.
+ * @param {object} tpl normalizeTemplate()
+ * @param {object} q computeQuantities() sonucu
+ * @returns {{rows: object[]}} her dönem için {p, now: {...}, cum: {...}, prev: {...}, pn, ded: [{id,label,now,cum,prev}], warnings}
+ */
+export function computeIcmal(tpl, q) {
+  const acc = { work: 0, esc: 0, total: 0, vat: 0, gross: 0, dedTotal: 0, pay: 0 };
+  const dacc = new Map();
+  const out = [];
+  for (const P of q.periods) {
+    const p = P.p, warnings = [];
+    const S = p.locked && p.snap?.icmal ? p.snap.icmal : null;
+    if (S) {
+      const n2 = (o, k) => round(num(o?.[k], 0), 2);
+      const pick = (o) => Object.fromEntries(Object.keys(acc).map((k) => [k, n2(o, k)]));
+      const now = pick(S.now), prev = pick(S.prev), cum = pick(S.cum);
+      if (Object.keys(acc).some((k) => Math.abs(acc[k] - prev[k]) > 0.005)) warnings.push(`${p.no} No'lu hak ediş onaylı: önceki icmal onaydan sonra değişti — onaylı değerler kullanıldı`);
+      for (const k of Object.keys(acc)) acc[k] = cum[k];
+      const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum') }));
+      for (const d of ded) dacc.set(d.id, d.cum);
+      out.push({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, warnings: [...P.warnings, ...warnings] });
+      continue;
+    }
+    const A = P.work.now;
+    const pi = priceIndex(tpl, p);
+    warnings.push(...pi.warnings);
+    let F = 0, escHow = 'none';
+    if (tpl.esc?.on) {
+      if (p.esc?.amount != null) { F = round(p.esc.amount, 2); escHow = 'manual'; }
+      else if (pi.pn != null) {
+        if (tpl.esc.B == null) warnings.push('Fiyat farkı B katsayısı girilmemiş (fiyat farkı hesaplanmadı)');
+        else { F = round(A * tpl.esc.B * (pi.pn - 1), 2); escHow = pi.how; }
+      }
+    }
+    const T = round(A + F, 2);
+    const vp = p.vatPct != null ? p.vatPct : tpl.vatPct;
+    if (vp == null) warnings.push('KDV oranı girilmemiş (0 alındı) — şablonda ya da dönemde girin');
+    const V = round(T * (vp || 0) / 100, 2);
+    const G = round(T + V, 2);
+    const bases = { work: A, total: T, vat: V, gross: G };
+    const ded = [];
+    let Dsum = 0;
+    for (const d of tpl.deductions || []) {
+      let v;
+      if (d.kind === 'manual') v = round(num(p.ded?.[d.id], 0), 2);
+      else if (p.ded?.[d.id] != null) v = round(p.ded[d.id], 2); // dönemde elle düzeltme
+      else { if (d.rate == null) warnings.push(`"${d.label}": oran girilmemiş`); v = round((bases[d.base] || 0) * (d.rate || 0) / 100, 2); }
+      const prev = dacc.get(d.id) || 0, cum = round(prev + v, 2);
+      dacc.set(d.id, cum);
+      ded.push({ id: d.id, label: d.label, now: v, prev, cum });
+      Dsum += v;
+    }
+    Dsum = round(Dsum, 2);
+    const pay = round(G - Dsum, 2);
+    const now = { work: A, esc: F, total: T, vat: V, gross: G, dedTotal: Dsum, pay };
+    const prev = { ...acc };
+    for (const k of Object.keys(acc)) acc[k] = round(acc[k] + now[k], 2);
+    if (pay < 0) warnings.push('Ödenecek tutar negatif');
+    out.push({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, warnings: [...P.warnings, ...warnings] });
+  }
+  return { rows: out };
+}
