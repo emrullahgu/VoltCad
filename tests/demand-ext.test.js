@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { registry, setHost, getDemandSummary } from '../src/ext-api.js';
 import {
   demandRead, demandState, computeDemand, importProfile, copyProfile, deleteProfile, render, reportSection, exportCsv,
-  sendToTransformerSelection, panelHook, profileJson, allProfiles, normalizeState,
+  sendToTransformerSelection, panelHook, profileJson, allProfiles, normalizeState, readView,
 } from '../src/ext/demand.js';
 import { computeLoadFlow } from '../src/ext/loadflow.js';
 import { computeAll } from '../src/ext/losses.js';
@@ -109,8 +109,9 @@ test('kullanıcı profili içe aktarma, kopyalama, silme ve dışa aktarma', () 
   assert.equal(cp.id, 'tr-ic-tesisler-kopya');
   assert.equal(cp.builtin, undefined);
   assert.equal(allProfiles().length, 3 + 3);
-  // normalize: geçersiz kullanıcı profilleri atılır (bozuk .vcad)
-  assert.equal(normalizeState({ userProfiles: [{ id: '', name: '' }, ok.profile] }).userProfiles.length, 1);
+  // normalize: geçersiz kullanıcı profilleri SİLİNMEZ (bozuk .vcad); okuma görünümü onları hesaptan çıkarır
+  assert.equal(normalizeState({ userProfiles: [{ id: '', name: '' }, ok.profile] }).userProfiles.length, 2);
+  assert.equal(readView({ userProfiles: [{ id: '', name: '' }, ok.profile] }).userProfiles.length, 1);
   project.list[0].demand = { profile: 'benim' };
   demandState().profile = 'benim';
   const live = project.ext.demand.userProfiles[0];

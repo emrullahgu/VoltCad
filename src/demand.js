@@ -49,9 +49,15 @@ const RX = [
   ['isitma', /ısıtıcı|isitici|ısıtma|isitma|kombi|termosifon|şofben|sofben|boyler|rezistans|radyatör|radyator|kazan\b|elektrikli ısıt/],
   ['konut', /\bdaire\b|konut|mesken/],
 ];
+/** Priz devresinde cihaz adı sayılan sözcükler (yer adları — mutfak, asansör, kazan dairesi, daire — sayılmaz) */
+const RX_EQUIP = [
+  ['mutfak', /fırın|firin|ocak|bulaşık|bulasik|davlumbaz|kuzine|set üstü|set ustu|mikrodalga/],
+  ['hvac', RX[3][1]],
+  ['isitma', /ısıtıcı|isitici|kombi|termosifon|şofben|sofben|boyler|rezistans|radyatör|radyator|elektrikli ısıt/],
+];
 /**
  * Devre satırının yük sınıfı. Öncelik: tali besleme → satırdaki loadClass → pano sınıfı (opts.panelClass) →
- * açıklamadan tahmin → panel.js devre türü (aydınlatma/priz/motor/diğer).
+ * aydınlatma/priz devre türü (yedek ve prizde cihaz adları önce) → açıklamadan tahmin → panel.js devre türü (motor/diğer).
  * @param {object} row devre satırı (panel.js)
  * @param {{panelClass?: string}} opts
  */
@@ -61,9 +67,17 @@ export function classify(row, opts = {}) {
   if (isClass(row.loadClass) && row.loadClass !== 'tali') return row.loadClass;
   if (isClass(opts.panelClass) && opts.panelClass !== 'tali') return opts.panelClass;
   const d = String(row.desc || '').toLocaleLowerCase('tr');
-  for (const [cls, rx] of RX) if (rx.test(d)) return cls;
   const k = row.kind && ['aydinlatma', 'priz', 'motor', 'diger'].includes(row.kind) ? row.kind : kindOf(row);
-  return k === 'aydinlatma' || k === 'priz' || k === 'motor' ? k : 'diger';
+  // Aydınlatma/priz devrelerinde yer adları (mutfak, asansör, kazan dairesi, daire) sınıfı değiştirmez:
+  // "Mutfak aydınlatma" ve "Asansör kabin aydınlatması" aydınlatma, "Mutfak priz" priz kalır.
+  // Prizde yalnız açık cihaz adları (fırın, ocak, bulaşık, klima, termosifon…) özel sınıfa geçirir.
+  if (k === 'aydinlatma' || k === 'priz') {
+    if (RX[0][1].test(d)) return 'yedek';
+    if (k === 'priz') for (const [cls, rx] of RX_EQUIP) if (rx.test(d)) return cls;
+    return k;
+  }
+  for (const [cls, rx] of RX) if (rx.test(d)) return cls;
+  return k === 'motor' ? k : 'diger';
 }
 
 // ---------------- Kademe metni ----------------

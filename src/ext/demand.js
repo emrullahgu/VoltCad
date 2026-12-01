@@ -28,14 +28,17 @@ export function normalizeState(st) {
   for (const k of ['buildingFactor', 'reserve', 'maxLoading', 'n']) if (!Number.isFinite(+o[k])) o[k] = DEFAULTS[k]; else o[k] = +o[k];
   if (!(o.buildingFactor > 0)) o.buildingFactor = 1;
   if (!Array.isArray(o.userProfiles)) o.userProfiles = [];
-  // geçerli profil nesneleri aynen korunur (sekmedeki düzenleme başvuruları kopmasın); geçersizler atılır
-  o.userProfiles = o.userProfiles.filter((p) => validateProfile(p).ok);
+  // profil nesneleri aynen korunur (sekmedeki düzenleme başvuruları kopmasın). Doğrulamadan geçmeyenler de SİLİNMEZ:
+  // hesapta kullanılmaz (readView süzer), sekmede uyarı ile gösterilir; kullanıcı düzeltip yeniden içe aktarabilir ya da silebilir.
+  o.userProfiles = o.userProfiles.filter((p) => p && typeof p === 'object' && !Array.isArray(p));
   return o;
 }
-/** Ham durumdan değiştirmeden normalize okuma görünümü (profiller doğrulanmış kopyalardır) */
+/** Ham durumdan değiştirmeden normalize okuma görünümü (profiller doğrulanmış kopyalardır; geçersizler invalidProfiles'ta) */
 export function readView(raw) {
   const v = normalizeState({ ...(raw && typeof raw === 'object' ? raw : {}), userProfiles: Array.isArray(raw?.userProfiles) ? [...raw.userProfiles] : [] });
-  v.userProfiles = v.userProfiles.map((p) => validateProfile(p).profile);
+  const checked = v.userProfiles.map((p) => ({ p, r: validateProfile(p) }));
+  v.userProfiles = checked.filter((x) => x.r.ok).map((x) => x.r.profile);
+  v.invalidProfiles = checked.filter((x) => !x.r.ok).map((x) => ({ id: String(x.p.id ?? ''), name: String(x.p.name ?? ''), errors: x.r.errors }));
   return v;
 }
 let fallback = null;
@@ -53,6 +56,22 @@ export function demandState() {
 }
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+
+/**
+ * Kullanıcıya gösterilecek profil uyarıları: kayıtlı ama doğrulamadan geçmeyen profiller ve
+ * proje/pano seçiminde bulunamayan profil kimlikleri (bu panolar sessizce Pt = Pk · ks yoluna düşer).
+ * @param {object} st demandRead() görünümü · @param {object[]} list pano listesi
+ */
+export function profileWarnings(st = demandRead(), list = []) {
+  const out = [];
+  for (const ip of st.invalidProfiles || []) out.push(`Kayıtlı profil "${ip.name || ip.id || '?'}" geçersiz ve hesapta KULLANILMIYOR: ${ip.errors.join('; ')} — düzeltilmiş JSON'u yeniden içe aktarın ya da silin.`);
+  const known = (id) => !id || id === 'yok' || !!findProfile(id, st.userProfiles);
+  const missing = [];
+  if (!known(st.profile)) missing.push(`proje varsayılanı "${st.profile}"`);
+  for (const pn of list) if (pn?.demand?.profile && !known(pn.demand.profile)) missing.push(`${pn.name}: "${pn.demand.profile}"`);
+  if (missing.length) out.push(`Seçili talep profili bulunamadı/geçersiz — ilgili panolar pano ks ile hesaplanıyor (Pt = Pk · ks): ${missing.join(', ')}`);
+  return out;
+}
 
 /** Profil listesi: hazırlar + kullanıcı */
 export function allProfiles(st = demandRead()) { return [...BUILTIN_PROFILES, ...(st.userProfiles || [])]; }
@@ -142,7 +161,7 @@ export function copyProfile(id) {
 }
 export function deleteProfile(id) {
   const st = demandState();
-  const i = st.userProfiles.findIndex((p) => p.id === id);
+  const i = st.userProfiles.findIndex((p) => String(p.id ?? '') === String(id ?? ''));
   if (i < 0) return false;
   st.userProfiles.splice(i, 1);
   if (st.profile === id) st.profile = '';
@@ -218,6 +237,11 @@ export function render(el) {
   const usedVerify = sum.panels.filter((p) => p.method === 'profil' && p.verify);
   if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, `⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": ${[...new Set(usedVerify.map((p) => p.profileName))].join(', ')} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.`));
   if (A.error) out.push(h('div', { class: 'bad' }, `Pano hesabı yapılamadı: ${A.error}`));
+  for (const w of profileWarnings(st, P.list || [])) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'warn' }, '⚠ ' + w));
+  for (const ip of st.invalidProfiles || []) {
+    out.push(h('div', { style: 'font-size:11px;margin:2px 0 6px' },
+      h('button', { class: 'btn small', type: 'button', 'data-act': 'delete-invalid', onclick: () => { deleteProfile(ip.id); render(el); } }, `Geçersiz profili sil (${ip.id || 'kimliksiz'})`)));
+  }
 
   // ---- panolar ----
   out.push(title('Panolar'));
@@ -306,14 +330,16 @@ export function render(el) {
     const editable = !vp.builtin;
     const live = editable ? demandState().userProfiles.find((x) => x.id === vp.id) : null;
     const setRule = (cls, patch) => {
+      // değişiklik önce kopya üzerinde doğrulanır; geçersizse canlı profil DEĞİŞMEZ (aksi halde profil hesaptan düşerdi)
       const old = live.rules[cls] || { method: 'constant', factor: 1 };
-      const r = live.rules[cls] = { ...old, ...patch };
+      const r = { ...old, ...patch };
       if (patch.method && patch.method !== old.method) delete r.note; // eski yöntemin notu geçersiz
       if (r.method === 'constant') { r.factor = r.factor ?? 1; delete r.steps; delete r.basis; delete r.largest; }
       else if (r.method === 'byCount' || r.method === 'byLoad') { r.steps = Array.isArray(r.steps) && r.steps.length ? r.steps : [{ upTo: null, factor: r.factor ?? 1 }]; delete r.largest; if (r.method === 'byCount') delete r.basis; else r.basis = r.basis || 'kW'; delete r.factor; }
       else if (r.method === 'largestMotor') { r.largest = r.largest ?? 1.25; r.factor = r.factor ?? 1; delete r.steps; delete r.basis; }
-      const v = validateProfile(live);
-      if (!v.ok) { H.toast(`Kural geçersiz: ${v.errors.join('; ')}`, true); return; }
+      const v = validateProfile({ ...live, rules: { ...live.rules, [cls]: r } });
+      if (!v.ok) { H.toast(`Kural geçersiz, değişiklik uygulanmadı: ${v.errors.join('; ')}`, true); render(el); return; }
+      live.rules[cls] = r;
       rerender();
     };
     const ruleCell = (cls, r) => {

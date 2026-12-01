@@ -44,8 +44,13 @@ LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [
 1. Tali pano besleme satırı (`virtual`) → `tali`.
 2. Devrede elle seçilen sınıf (`c.loadClass`).
 3. Pano sınıfı (`pn.demand.cls`, ör. daire panosu için "Konut").
-4. Açıklamadan tahmin (asansör, mutfak/fırın/ocak, klima/fan coil/VRF, ısıtıcı/kombi/termosifon, yedek, daire/konut).
-5. `panel.js` devre türü (`kind` / `kindOf`): aydınlatma, priz, motor; geri kalanı `diger`.
+4. Devre türü (`kind` / `kindOf`) aydınlatma ise `aydinlatma`, priz ise `priz` — açıklamadaki yer adları (mutfak,
+   asansör, kazan dairesi, daire) sınıfı değiştirmez: "Mutfak aydınlatma", "Asansör kabin aydınlatması" aydınlatma,
+   "Mutfak priz" priz kalır. İstisnalar: "yedek" her zaman `yedek`; priz devresinde açık cihaz adı (fırın, ocak,
+   bulaşık, davlumbaz, klima/fan coil/VRF, ısıtıcı/kombi/termosifon/boyler) ilgili sınıfa geçirir.
+5. Diğer devrelerde açıklamadan tahmin (asansör, mutfak/fırın/ocak, klima/fan coil/VRF, ısıtıcı/kombi/termosifon,
+   yedek, daire/konut).
+6. `panel.js` devre türü motor ise `motor`; geri kalanı `diger`.
 
 ### Kural yöntemleri
 
@@ -105,7 +110,7 @@ Sgerek = Sd · (1 + yedek) / βmax.
 |---|---|
 | Pano cetveli, tek hat, CSV, kolon şeması, metraj, hesap raporu | `computePanel` / `computeProject` sonucu (Pt, cos, It, ana şalter) doğrudan değişir |
 | Kayıp raporu (KAYIPRAPOR) | Trafo yükü `Sload = Σ kök Pt/cos` zaten talepten gelir; pano besleme akımı etkin k ile (`src/losses.js`). "KAYIPRAPOR trafo seçimine aktar" düğmesi bina talebini (kb dahil) elle yük olarak yazar |
-| Yük akışı (YUKAKISI) | Bara girişi eşzamanlılığı `ks` yerine etkin `k = Pt/Pk` (`buildLfNetwork` `panelRes`); önbellek anahtarı talep durumunu içerir |
+| Yük akışı (YUKAKISI) | Bara girişi eşzamanlılığı `ks` yerine etkin `k = Pt/Pk` (`buildLfNetwork` `panelRes`; k = 0 da geçerlidir, ör. yalnız yedek devreler); önbellek anahtarı talep durumunu içerir |
 | Sonraki birimler | `getDemandSummary()` (ext-api) |
 
 ## Kalıcılık
@@ -135,6 +140,10 @@ Doğrulama: kimlik 1–64 karakter (`yok` ayrılmış), ad zorunlu, yöntem bili
 (en büyük motor 0…3), kademe sınırları artan ve pozitif, sınırsız kademeden sonra kademe yok. Bilinmeyen sınıf
 adları uyarıyla atlanır. Hazır profil kimliğiyle çakışan içe aktarmaya `-kullanici` eklenir. Hazır profiller
 düzenlenemez; "Kopyala" ile kullanıcı kümesine alınıp düzenlenir (kademeler `8:0,6; *:0,4` metniyle girilir).
+Sekmede yapılan kural değişikliği önce profilin kopyası üzerinde doğrulanır; geçersizse uyarı verilir ve kayıtlı
+profil değişmez. Kayıtlı ama doğrulamadan geçmeyen profiller (ör. elle düzenlenmiş `.vcad`) silinmez: hesapta
+kullanılmaz, sekmede uyarıyla ve "Geçersiz profili sil" düğmesiyle gösterilir; bu profili (ya da bulunmayan bir
+profili) seçmiş panolar için de "profil bulunamadı/geçersiz — Pt = Pk · ks" uyarısı çıkar (`profileWarnings`).
 
 ## Hazır profiller ve standart/mevzuat notları
 
@@ -170,4 +179,5 @@ düzenlenemez; "Kopyala" ile kullanıcı kümesine alınıp düzenlenir (kademel
 davranış, ks eşdeğer profilde birebir aynı sonuç, TR daire panosu, tali adedi ve yük özeti, kayıp raporu besleme
 akımı. `tests/demand-ext.test.js`: kayıtlar, salt okumada veri oluşmaması, proje/pano profil seçimi, yük akışı ve
 kayıp raporu beslemesi, profil içe/dışa aktarma, sekme etkileşimleri, rapor bölümü, CSV, LISP, uçtan uca daire
-binası.
+binası. `tests/demand-fix.test.js`: geçersiz kural düzenlemesinin profili silmemesi, geçersiz kayıtlı profilin
+korunup uyarılması, k = 0 panoda yük akışı bara katsayısı, yer adı içeren aydınlatma/priz devrelerinin sınıflandırılması.
