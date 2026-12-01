@@ -83,7 +83,7 @@ export function protectionTime(cfg, I_A, { tcc = [], mv = [], Un_V = null } = {}
     const m = tripModel(d);
     if (!m.ok) return { t_s: null, source: `TCC: ${d.name}`, note: m.errors[0] || 'model hatası' };
     const t = m.tmax(I_A * ratio);
-    if (!fin(t)) return { t_s: null, source: `TCC: ${d.name}`, note: `${Math.round(I_A * ratio)} A'de açma yok (eğri dışında)` };
+    if (!fin(t)) return { t_s: null, source: `TCC: ${d.name}`, note: `${Math.round(I_A * ratio)} A'de açma yok (eğri dışında)`, noTrip: true };
     const tOpen = num(p.tOpen_s, 0);
     return { t_s: t + tOpen, source: `TCC: ${d.name}`, note: `tmax(${Math.round(I_A * ratio)} A) = ${t.toFixed(3)} s${tOpen ? ` + ${tOpen} s` : ''}` };
   }
@@ -93,7 +93,7 @@ export function protectionTime(cfg, I_A, { tcc = [], mv = [], Un_V = null } = {}
     let ratio = num(p.ratio);
     if (!(ratio > 0)) ratio = Un_V && num(d.U) > 0 ? Un_V / (num(d.U) * 1000) : 1;
     const r = deviceTime(d, I_A * ratio, 0, 'down');
-    if (!fin(r?.t)) return { t_s: null, source: `OG: ${d.name}`, note: r?.reason || 'açma yok' };
+    if (!fin(r?.t)) return { t_s: null, source: `OG: ${d.name}`, note: r?.reason || 'açma yok', noTrip: true };
     const tOpen = num(p.tOpen_s, 0);
     const note = `${r.stage || ''} t(${Math.round(I_A * ratio)} A) = ${r.t.toFixed(3)} s${d.kind === 'relay' ? (tOpen ? ` + kesici ${tOpen} s` : ' (kesici açma süresi girilmedi!)') : ''}`;
     return { t_s: r.t + (d.kind === 'relay' ? tOpen : 0), source: `OG: ${d.name}`, note, noBreaker: d.kind === 'relay' && !tOpen };
@@ -185,6 +185,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
       if (!res.ok) { issue('ARC.NOTIME', 'warning', `${bus.name} (${c.modeName}, ${c.kase}): ${res.errors.join('; ')}`, bus); continue; }
       if (!res.inRange) issue('ARC.RANGE', 'warning', `${bus.name}: IEEE 1584-2018 model aralığı dışında — etiket üretilmez (${res.warnings.join('; ')})`, bus);
       for (const s of [res.full, res.reduced]) {
+        if (s.noTrip && s.capped) issue('ARC.NOTRIP', 'warning', `${bus.name} (${c.modeName}, ${c.kase}, ${s.which === 'full' ? 'tam' : 'azaltılmış'} Iarc ${s.Iarc.toFixed(3)} kA): koruma bu ark akımında açmıyor — kullanıcı seçimiyle ${S.capT_s} s süre sınırı uygulandı (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)`, bus, { which: s.which, Iarc_kA: s.Iarc });
         const traw = s.T_raw_ms ?? s.T_ms;
         if (fin(traw) && traw > 2000) issue('ARC.T2S', 'warning', `${bus.name} (${c.modeName}, ${c.kase}, ${s.which === 'full' ? 'tam' : 'azaltılmış'} Iarc): ark süresi ${(traw / 1000).toFixed(2)} s > 2 s${s.capped ? ` — kullanıcı seçimiyle ${S.capT_s} s'de kesildi (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)` : ' — 2 s sınırı kullanıcı seçeneğidir (IEEE 1584 Ek B mühendislik kararı)'}`, bus, { T_ms: traw, capped: s.capped });
       }

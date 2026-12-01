@@ -8,6 +8,7 @@
 export const ARC_RULES = {
   'ARC.RANGE': { title: 'IEEE 1584-2018 model aralığı dışında (etiket üretilmez)', clause: 'IEEE 1584-2018 4.2', fix: 'Gerilim, Ibf, G, D ve muhafaza ölçülerini model aralığına getirin ya da başka bir yöntem kullanın' },
   'ARC.NOTIME': { title: 'Ark süresi (koruma açma süresi) bulunamadı', clause: 'IEEE 1584-2018 6.9', fix: 'Baranın koruma cihazını (TCC / OG koruma) seçin ya da süreyi elle girin', fixCmd: 'ARKPARLAMA' },
+  'ARC.NOTRIP': { title: 'Koruma ark akımında açmıyor — 2 s sınırı uygulandı', clause: 'IEEE 1584-2018 Ek B (mühendislik kararı)', fix: 'Koruma ayarını azaltılmış ark akımına göre düzenleyin; sınırı yalnız mühendislik kararıyla kullanın', fixCmd: 'ARKPARLAMA' },
   'ARC.T2S': { title: 'Ark süresi 2 s üzerinde', clause: 'IEEE 1584-2018 Ek B (mühendislik kararı)', fix: 'Korumayı hızlandırın; 2 s sınırını yalnız mühendislik kararıyla uygulayın', fixCmd: 'ARKPARLAMA' },
   'ARC.THRESH': { title: 'Olay enerjisi kullanıcı eşiğini aşıyor (yaygın uygulama — standart hükmü değildir)', clause: '', fix: 'Enerjili çalışmayı önleyin ya da enerjiyi düşürün (bakım anahtarı, ark algılama, hızlı koruma)' },
   'ARC.NOSC': { title: 'Kısa devre sonucu yok', clause: '', fix: 'KISADEVRE ile hesaplayın ya da baraya elle Ibf girin', fixCmd: 'KISADEVRE' },
@@ -49,7 +50,7 @@ export function arcRulePack(getStudy) {
     id: 'arc', name: 'Ark parlaması', version: '1', source: 'arcflash',
     desc: 'ARKPARLAMA çalışması: IEEE 1584-2018 model aralığı, ark süresi, kullanıcı enerji eşiği, DGUV-I 203-077, IEC TR 61641 iç ark beyanı',
     rules: [
-      { code: 'ARC.IEEE', scope: 'project', severity: 'warning', title: 'IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)', clause: 'IEEE 1584-2018', codes: ['ARC.RANGE', 'ARC.NOTIME', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.COEF', 'ARC.DC'], check: by((c) => ['ARC.RANGE', 'ARC.NOTIME', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.COEF', 'ARC.DC'].includes(c)) },
+      { code: 'ARC.IEEE', scope: 'project', severity: 'warning', title: 'IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)', clause: 'IEEE 1584-2018', codes: ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.COEF', 'ARC.DC'], check: by((c) => ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.COEF', 'ARC.DC'].includes(c)) },
       { code: 'ARC.THRESH', scope: 'project', severity: 'warning', title: ARC_RULES['ARC.THRESH'].title, clause: '', check: by((c) => c === 'ARC.THRESH') },
       { code: 'ARC.DGUV', scope: 'project', severity: 'warning', title: ARC_RULES['ARC.DGUV'].title, clause: 'DGUV-I 203-077', check: by((c) => c === 'ARC.DGUV') },
       { code: 'ARC.IAC', scope: 'project', severity: 'error', title: 'IEC TR 61641 iç ark beyanı denetimi', clause: 'IEC TR 61641', codes: ['ARC.IAC.IP', 'ARC.IAC.T', 'ARC.IAC.NODATA'], check: by((c) => c.startsWith('ARC.IAC')) },

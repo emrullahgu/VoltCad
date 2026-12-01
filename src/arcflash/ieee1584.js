@@ -198,8 +198,10 @@ const round = (v, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
  * IEEE 1584-2018 tam hesap: iki senaryo (tam / azaltılmış Iarc), her birinde açma süresi ayrı.
  * @param {object} p {config, Voc_kV, Ibf_kA, G_mm, D_mm, H_mm, W_mm, Dp_mm, f_Hz?,
  *   T_ms?: sabit süre (iki senaryo için), T_ms_min?: azaltılmış senaryo süresi,
- *   tripTime?: (Iarc_kA, which: 'full'|'reduced') => {t_s, source?, note?} | null  (açma süresi; T_ms verilmezse),
- *   capT_s?: sayı — süre sınırı (IEEE 1584 Ek B mühendislik kararı; yalnız kullanıcı isterse), Eb?: J/cm²}
+ *   tripTime?: (Iarc_kA, which: 'full'|'reduced') => {t_s, source?, note?, noTrip?} | null  (açma süresi; T_ms verilmezse;
+ *     noTrip: cihaz var ama bu akımda açmıyor),
+ *   capT_s?: sayı — süre sınırı (IEEE 1584 Ek B mühendislik kararı; yalnız kullanıcı isterse; açmayan (noTrip) senaryoya da uygulanır), Eb?: J/cm²}
+ * Senaryolardan birinin süresi yoksa (ve sınır uygulanmadıysa) sonuç ok=false olur: en kötü durum belirlenemez.
  * @returns {{ok, errors, warnings, inRange, lv, CF, enc, VarCf, Iarc, full, reduced, worst, E, E_cal, AFB, T_ms}}
  */
 export function arcFlash(p) {
@@ -215,27 +217,41 @@ export function arcFlash(p) {
     const fixed = which === 'full' ? p.T_ms : (p.T_ms_min ?? p.T_ms);
     if (fin(fixed) && fixed > 0) return { T_ms: fixed, source: 'elle' };
     const r = p.tripTime ? p.tripTime(Ia, which) : null;
-    if (!r || !fin(r.t_s) || r.t_s <= 0) return { T_ms: null, source: r?.source || 'yok', note: r?.note || 'açma süresi bulunamadı' };
+    if (!r || !fin(r.t_s) || r.t_s <= 0) return { T_ms: null, source: r?.source || 'yok', note: r?.note || 'açma süresi bulunamadı', noTrip: r?.noTrip === true };
     return { T_ms: r.t_s * 1000, source: r.source || 'koruma', note: r.note || '' };
   };
   const one = (which, Iset) => {
     const tt = timeFor(which, Iset.Iarc);
-    const o = { which, Iarc: Iset.Iarc, Iarc600: Iset.Iarc600, Iarc2700: Iset.Iarc2700, Iarc14300: Iset.Iarc14300, T_ms: tt.T_ms, Tsource: tt.source, Tnote: tt.note || '', capped: false };
-    if (!fin(o.T_ms)) { o.E = null; o.AFB = null; return o; }
-    if (fin(p.capT_s) && p.capT_s > 0 && o.T_ms > p.capT_s * 1000) { o.T_raw_ms = o.T_ms; o.T_ms = p.capT_s * 1000; o.capped = true; }
+    const o = { which, Iarc: Iset.Iarc, Iarc600: Iset.Iarc600, Iarc2700: Iset.Iarc2700, Iarc14300: Iset.Iarc14300, T_ms: tt.T_ms, Tsource: tt.source, Tnote: tt.note || '', capped: false, noTrip: !!tt.noTrip };
+    const cap = fin(p.capT_s) && p.capT_s > 0;
+    if (!fin(o.T_ms)) {
+      // Cihaz var ama bu akımda açmıyor (noTrip): yalnız kullanıcı sınır seçtiyse Ek B sınırı uygulanır; cihaz/süre hiç
+      // yoksa (girdi eksik) sınır uygulanmaz — hesap yapılmaz
+      if (!cap || !o.noTrip) { o.E = null; o.AFB = null; return o; }
+      o.T_raw_ms = null; o.T_ms = p.capT_s * 1000; o.capped = true;
+      o.Tnote = `${o.Tnote ? `${o.Tnote} — ` : ''}açma yok; kullanıcı seçimiyle ${p.capT_s} s sınırı (IEEE 1584 Ek B mühendislik kararı)`;
+    } else if (cap && p.capT_s > 0 && o.T_ms > p.capT_s * 1000) { o.T_raw_ms = o.T_ms; o.T_ms = p.capT_s * 1000; o.capped = true; }
     Object.assign(o, scenario(q, I.lv ? { lv: true, Iarc: Iset.Iarc, Iarc600: I.Iarc600 } : { lv: false, ...Iset }, o.T_ms, Eb));
     return o;
   };
   const full = one('full', I);
   const reduced = one('reduced', I.reduced);
+  // İki senaryonun (tam / azaltılmış Iarc, eşitlik 2) her biri kendi açma süresiyle değerlendirilir; biri açmıyorsa en kötü durum
+  // bilinemez — sessizce diğerine düşmek tehlikeyi küçük gösterir. Bu durumda sonuç geçersizdir (etiket üretilmez).
+  const missing = [full, reduced].filter((s) => !fin(s.E));
   const cand = [full, reduced].filter((s) => fin(s.E));
-  const worst = cand.length ? cand.reduce((a, b) => (b.E > a.E ? b : a)) : null;
+  const worst = cand.length && !missing.length ? cand.reduce((a, b) => (b.E > a.E ? b : a)) : null;
   Object.assign(res, {
     ok: !!worst, lv: I.lv, CF: enc.CF, enc, VarCf: I.VarCf, Iarc: I, full, reduced, worst: worst?.which ?? null,
     E: worst?.E ?? null, E_cal: worst ? jToCal(worst.E) : null, AFB: worst?.AFB ?? null, T_ms: worst?.T_ms ?? null,
     D_mm: p.D_mm, Voc_kV: p.Voc_kV, Ibf_kA: p.Ibf_kA, config: p.config,
   });
-  if (!worst) res.errors = [...res.errors, 'Açma süresi yok: olay enerjisi hesaplanamadı (koruma cihazı seçin ya da süreyi elle girin)'];
+  if (!worst) {
+    const nm = (w) => (w === 'full' ? 'tam' : 'azaltılmış');
+    res.errors = [...res.errors, cand.length
+      ? `${missing.map((s) => `${nm(s.which)} Iarc (${round(s.Iarc, 3)} kA)`).join(', ')} senaryosunda açma süresi yok${missing[0].Tnote ? ` (${missing[0].Tnote})` : ''}: koruma bu ark akımında açmıyor — en kötü durum belirlenemedi, etiket üretilmez (koruma ayarını gözden geçirin, süreyi elle girin ya da 2 s sınırını seçin)`
+      : 'Açma süresi yok: olay enerjisi hesaplanamadı (koruma cihazı seçin ya da süreyi elle girin)'];
+  }
   return res;
 }
 

@@ -53,10 +53,13 @@ export function labelData(ent, settings = {}, meta = {}) {
     const w = ent?.worst;
     if (!w) return { ok: false, reason: 'Hesap sonucu yok (açma süresi ya da kısa devre eksik)', missing };
     if (!w.inRange || ent.rows.some((r) => r.res.ok && !r.inRange)) return { ok: false, reason: 'IEEE 1584-2018 model aralığı dışında — etiket üretilmez', missing };
+    // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz
+    const bad = ent.rows.find((r) => !r.res.ok);
+    if (bad) return { ok: false, reason: `Açma süresi eksik (${bad.modeName}, ${bad.kase}) — en kötü durum belirlenemedi, etiket üretilmez`, missing };
     fields = {
       bus: ent.name, equip: cfg.equipLabel || '', Un: w.Un_V >= 1000 ? `${f(w.Un_V / 1000, 1)} kV AC` : `${f(w.Un_V, 0)} V AC`,
       E_cal: w.E_cal, E_J: w.E_J, D_mm: D, AFB_mm: w.AFB_mm, mode: `${w.modeName} / Ibf ${w.kase}`,
-      tSource: `${w.Tsource}${fin(w.T_ms) ? ` (${f(w.T_ms / 1000, 3)} s)` : ''}`, method: `IEEE 1584-2018, ${cfg.config}`,
+      tSource: `${w.Tsource}${fin(w.T_ms) ? ` (${f(w.T_ms / 1000, 3)} s)` : ''}${w.res?.[w.which]?.capped ? ` [${w.res[w.which].noTrip ? 'açma yok; ' : ''}IEEE 1584 Ek B süre sınırı]` : ''}`, method: `IEEE 1584-2018, ${cfg.config}`,
     };
   }
   const signal = fields.E_cal > (+S.thresholdCal || Infinity) ? (en ? 'TEHLİKE / DANGER' : 'TEHLİKE') : (en ? 'UYARI / WARNING' : 'UYARI');

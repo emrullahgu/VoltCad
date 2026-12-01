@@ -102,6 +102,11 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
   - Cihaz başka bir gerilim tarafındaysa "akım oranı" ile I_cihaz = I_bara · oran.
 - **2 s sınırı**: yalnız kullanıcı seçerse uygulanır. IEEE 1584 Ek B'de bir **mühendislik kararı** olarak tartışılır,
   zorunlu hüküm değildir. Süre 2 s'yi aşarsa her durumda `ARC.T2S` uyarısı verilir.
+- **Açmayan senaryo**: tam ya da azaltılmış ark akımı senaryolarından birinde koruma açmıyorsa (TCC eğri dışında, OG
+  rölede kademe eşiği altında) sonuç geçersizdir (`ARC.NOTIME`): diğer senaryonun enerjisi en kötü durum sayılmaz ve
+  etiket üretilmez. Kullanıcı 2 s sınırını seçtiyse açmayan senaryoya sınır süresi uygulanır, `ARC.NOTRIP` uyarısı
+  verilir ve etikette süre kaynağı "açma yok; IEEE 1584 Ek B süre sınırı" olarak yazılır. Cihaz hiç seçilmemişse sınır
+  uygulanmaz. Baranın herhangi bir işletme modu / Ibf durumunda süre eksikse o bara için etiket üretilmez.
 - Zarf: bara başına en büyük olay enerjili satır (belirleyici mod, Ibf durumu ve senaryo saklanır).
 - **Kullanıcı eşiği** (varsayılan 40 cal/cm²): aşılırsa `ARC.THRESH` uyarısı. Bu bir **yaygın uygulama / kullanıcı
   eşiğidir; standart hükmü değildir** ve standart atfı verilmez. Eşiğe karşılık gelen mesafe de hesaplanır.
