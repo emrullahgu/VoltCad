@@ -357,4 +357,15 @@ registry.lightResultHooks = registry.lightResultHooks || [];
 export function registerLightResultHook(fn) { registry.lightResultHooks.push(fn); return () => { const i = registry.lightResultHooks.indexOf(fn); if (i >= 0) registry.lightResultHooks.splice(i, 1); }; }
 export function publishLightResult(res) {
   for (const fn of registry.lightResultHooks) { try { fn(res); } catch (err) { console.warn('Aydınlatma sonucu kancası', err); } }
+// ---- d2y/ugr ----
+// UGR (src/light/glare.js, src/ext/ugr.js; docs/features/ugr.md) arka plan parıltısı kaynağı:
+//   registerUgrBackground(({scene, eye, room, rho}) => ({Eind, label?}) | null)
+//       UGRNOKTA, gözlemci gözündeki dolaylı aydınlık düzeyini [lx] önce kayıtlı kaynaklardan ister (ör. radyozite final gather);
+//       dolu yanıt yoksa kutu oda karşılıklı yansıma yaklaşımı ("yaklaşık") kullanılır. Lb = Eind / π.
+registry.ugrBackgrounds = registry.ugrBackgrounds || [];
+export function registerUgrBackground(fn) { registry.ugrBackgrounds.push(fn); return () => { const i = registry.ugrBackgrounds.indexOf(fn); if (i >= 0) registry.ugrBackgrounds.splice(i, 1); }; }
+/** İlk dolu yanıt (Eind > 0); hatalı kaynak yok sayılır */
+export function ugrBackground(ctx) {
+  for (const fn of registry.ugrBackgrounds) { try { const r = fn(ctx); if (r && r.Eind > 0) return r; } catch (err) { console.warn('UGR arka plan kaynağı', err); } }
+  return null;
 }
