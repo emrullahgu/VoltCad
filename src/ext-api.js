@@ -418,3 +418,15 @@ export function getDemandSummary(ctx = {}) {
   for (const fn of registry.demandSummarySources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Talep özeti kaynağı', err); } }
   return null;
 }
+// ---- d2v/gridconn ----
+// GES / BESS bağlantı ön değerlendirmesi (src/net/dergen.js, src/ext/gridconn.js GESBAGLANTI; docs/features/gridconn.md)
+//   registerGridConnSource((ctx) => A | null)   ctx = {doc, settings?: ayar yaması}; A = assessDg çıktısı {pcc, buses[], dg[],
+//       reverse, sc, protection[], export, checks[], issues[]} (gerilim yükselmesi, ters güç, evirici Ik katkısı, kural kümesi
+//       denetimleri). Sonraki birimler (TR proje dosyası, raporlar) bağlantı sonucunu buradan alır. Çıkış işlevi döndürür.
+//   gridConnResult(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır)
+registry.gridConnSources = registry.gridConnSources || [];
+export function registerGridConnSource(fn) { registry.gridConnSources.push(fn); return () => { const i = registry.gridConnSources.indexOf(fn); if (i >= 0) registry.gridConnSources.splice(i, 1); }; }
+export function gridConnResult(ctx = {}) {
+  for (const fn of registry.gridConnSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES bağlantı kaynağı', err); } }
+  return null;
+}
