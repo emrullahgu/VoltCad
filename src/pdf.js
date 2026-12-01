@@ -14,18 +14,21 @@ const PT = 72 / 25.4; // mm -> pt
 const TR = { 'Ğ': 0xd0, 'İ': 0xdd, 'Ş': 0xde, 'ğ': 0xf0, 'ı': 0xfd, 'ş': 0xfe };
 const W1252 = { '′': 0x27, '″': 0x22, '−': 0x2d, '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, '‹': 0x8b, 'Œ': 0x8c, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, '›': 0x9b, 'œ': 0x9c, 'Ÿ': 0x9f };
 // Adobe Symbol yazı tipindeki karşılıklar (Helvetica'da olmayan işaretler)
-const SYM = { 'α': 0x61, 'β': 0x62, 'γ': 0x67, 'δ': 0x64, 'Δ': 0x44, 'ε': 0x65, 'θ': 0x71, 'λ': 0x6c, 'μ': 0x6d, 'π': 0x70, 'ρ': 0x72, 'σ': 0x73, 'Σ': 0x53, 'τ': 0x74,
+const SYM = { 'α': 0x61, 'β': 0x62, 'γ': 0x67, 'δ': 0x64, 'Δ': 0x44, 'ε': 0x65, 'η': 0x68, 'θ': 0x71, 'λ': 0x6c, 'μ': 0x6d, 'π': 0x70, 'ρ': 0x72, 'σ': 0x73, 'Σ': 0x53, 'τ': 0x74,
   'φ': 0x66, 'ϕ': 0x6a, 'Φ': 0x46, 'ω': 0x77, 'Ω': 0x57, '√': 0xd6, '≤': 0xa3, '≥': 0xb3, '≈': 0xbb, '≠': 0xb9, '∞': 0xa5, '→': 0xae, '←': 0xac, '∑': 0xe5 };
 const esc = (c) => (c === 0x28 || c === 0x29 || c === 0x5c ? '\\' + String.fromCharCode(c) : c < 0x20 || c > 0x7e ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c));
-/** Metni Helvetica / Symbol parçalarına ayırıp PDF metin operatörleri üretir */
-export function textOps(s, fs, bold = false) {
+// ZapfDingbats karşılıkları (uygunluk işaretleri; yalnız opts.ding ile — sayfaya /F4 kaynağı eklenmelidir: buildPdf pages[i].dingbats)
+export const DING = { '✓': 0x33, '✔': 0x34, '✗': 0x37, '✘': 0x38 };
+/** Metni Helvetica / Symbol (/ ZapfDingbats) parçalarına ayırıp PDF metin operatörleri üretir */
+export function textOps(s, fs, bold = false, { ding = false } = {}) {
   const runs = [];
   for (const ch of s) {
-    const sym = SYM[ch] !== undefined;
+    const sym = ding && DING[ch] !== undefined ? 2 : SYM[ch] !== undefined ? 1 : 0;
     const last = runs[runs.length - 1];
     if (last && last.sym === sym) last.s += ch; else runs.push({ sym, s: ch });
   }
-  return runs.map((r) => r.sym ? `/F2 ${n(fs)} Tf (${[...r.s].map((ch) => esc(SYM[ch])).join('')}) Tj` : `/${bold ? 'F3' : 'F1'} ${n(fs)} Tf (${encText(r.s)}) Tj`).join(' ');
+  return runs.map((r) => r.sym === 2 ? `/F4 ${n(fs)} Tf (${[...r.s].map((ch) => esc(DING[ch])).join('')}) Tj`
+    : r.sym ? `/F2 ${n(fs)} Tf (${[...r.s].map((ch) => esc(SYM[ch])).join('')}) Tj` : `/${bold ? 'F3' : 'F1'} ${n(fs)} Tf (${encText(r.s)}) Tj`).join(' ');
 }
 function encText(s) {
   let out = '';
@@ -252,6 +255,11 @@ const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => enco
  *   pages[i].links = [{rect: [x0, y0, x1, y1] (pt), page?: hedef sayfa indeksi, y?: hedef yükseklik (pt), uri?: string}]
  *   opts.outline   = [{title, page, y?, open?, children?: [...]}]  → /Outlines ağacı (yer imleri); katalogda /PageMode /UseOutlines
  * Gezinme verisi yoksa çıktı eskisiyle aynıdır.
+ * Görüntü (ISO 32000-1 §8.9 görüntü XObject'i; d2z/lightreport):
+ *   pages[i].images = [{name, w, h, data: Uint8Array, filter: '/Filter /FlateDecode ' | '' | 'DCT', alpha?: {data, filter}}]
+ *       data: 8 bit DeviceRGB örnekleri (filter boşsa sıkıştırmasız; 'DCT': JPEG dosyası olduğu gibi), alpha: DeviceGray yumuşak maske.
+ *       İçerik akışı görüntüyü "/<name> Do" ile çizer. pages[i].dingbats: /F4 ZapfDingbats kaynağı eklenir (textOps ding).
+ *   Görüntü ve /F4 yoksa çıktı eskisiyle aynıdır.
  */
 export function buildPdf(pages, title, opts = {}) {
   const enc = new TextEncoder();
@@ -278,6 +286,10 @@ export function buildPdf(pages, title, opts = {}) {
     return node;
   });
   const olTop = olRoot ? numberOl(opts.outline, olRoot) : [];
+  // d2z/lightreport: görüntü XObject'leri ve ZapfDingbats yazı tipi (ana hattan sonra numaralanır)
+  const okImg = (im) => im && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(im.name)) && im.w > 0 && im.h > 0 && im.data?.length;
+  const imgs = pages.map((pg) => (Array.isArray(pg.images) ? pg.images.filter(okImg) : []).map((im) => ({ im, num: next++, smask: im.alpha?.data?.length ? next++ : 0 })));
+  const dingNum = pages.some((pg) => pg.dingbats) ? next++ : 0;
   const visible = (nodes) => nodes.reduce((c, x) => c + 1 + (x.o.open !== false ? visible(x.kids) : 0), 0);
   obj(1, `<< /Type /Catalog /Pages 2 0 R${olRoot ? ` /Outlines ${olRoot} 0 R /PageMode /UseOutlines` : ''} >>`);
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
@@ -288,7 +300,9 @@ export function buildPdf(pages, title, opts = {}) {
   pages.forEach((pg, i) => {
     const pn = first + i * 2, cn = pn + 1;
     const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''} >> /Contents ${cn} 0 R${an} >>`);
+    const xo = imgs[i].length ? ` /XObject << ${imgs[i].map((x) => `/${x.im.name} ${x.num} 0 R`).join(' ')} >>` : '';
+    const f4 = pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '';
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo} >> /Contents ${cn} 0 R${an} >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
   for (const list of annots) for (const { num, l } of list) {
@@ -305,6 +319,13 @@ export function buildPdf(pages, title, opts = {}) {
     });
     writeLevel(olTop);
   }
+  for (const list of imgs) for (const { im, num, smask } of list) {
+    const dct = im.filter === 'DCT';
+    const filt = dct ? '/Filter /DCTDecode ' : String(im.filter || '');
+    obj(num, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceRGB /BitsPerComponent 8${smask ? ` /SMask ${smask} 0 R` : ''} /Length ${im.data.length} ${filt}>>\nstream\n`); push(im.data); push('\nendstream'); });
+    if (smask) obj(smask, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${im.alpha.data.length} ${String(im.alpha.filter || '')}>>\nstream\n`); push(im.alpha.data); push('\nendstream'); });
+  }
+  if (dingNum) obj(dingNum, '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>');
   const total = next;
   const xref = pos;
   let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
