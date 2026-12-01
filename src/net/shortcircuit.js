@@ -1,0 +1,499 @@
+// Çok kaynaklı kısa devre (IEC 60909-0:2016) — her işletme modu için Z-bus çözümü, en büyük / en küçük akım zarfı.
+// Saf mantık, DOM yok. Temel bağıntılar: src/sc60909.js (2c-6 bölümü) · Ağ modeli: src/net/model.js · Modlar: src/net/opmodes.js
+// Arayüz: src/ext/sc2.js (KISADEVRE) · Belge: docs/features/sc2.md
+//
+// Hesap akışı (mod başına, her enerjili ada için):
+//   1. Kapalı kuplajlar, giriş dalları ve kablo verisi olmayan besleme dalları sıfır empedanslı bağlantıdır: uçları tek
+//      düğümde birleşir (birleşim-bul). Kablolu besleme dalları seri Z(1), Z(0) elemanıdır.
+//   2. Gerilim kaynakları (şebeke, OG+trafo, trafo, jeneratör) toprağa şönt empedanstır (eşdeğer gerilim kaynağı yöntemi,
+//      5.3.1: tüm iç gerilimler sıfır, arıza yerinde c·Un/√3). Asenkron motorlar (en büyük akımda) devre kablosu ile seri
+//      şönttür. Evirici kaynaklar (KGK, FV, depolama) akım sınırlı enjeksiyondur (sc60909.js faultCurrents).
+//   3. Y-bus kurulur, tersi Z-bus: Zii Thevenin empedansı, Zij transfer empedansı. Sıfır bileşen ağı ayrı kurulur; sıfır
+//      bileşen kaynağına (topraklı yıldız noktası) bağlanmayan düğümlerde Ik1 hesaplanmaz.
+//   4. Devre uçları (yükler) yapraktır: Zuç = Zbara + Zkablo (motorlu yaprakta motor ayrıca paralel).
+//   En büyük akım: cmax, iletken 20 °C, S"kQmax, KT / KG, motorlar ve eviriciler dahil.
+//   En küçük akım: cmin, iletken θe (varsayılan 80 °C), S"kQmin (yoksa S"kQmax), KT uygulanmaz (mevcut sc60909.js
+//   sourceLoopZ kabulüyle tutarlılık için; tipik trafoda KT > 1 olduğundan bu en küçük akımı ~%1 büyük verir — güvenli
+//   taraf DEĞİL), motorlar yok; eviriciler yalnız gerilim kaynağı olmayan adada (sınır akımı).
+//   OG şebeke (mvtrafo) empedansında c, OG şebekesinin cQ'sudur (1,10 / 1,00), AG c'si değil.
+//   Sonsuz kaynaklı (S"kQ yok) bir modda baraya sonuç verilmez; zarfta o bara / devre için en büyük akımlar ∞ (null) olur.
+//   Z-bus tam ters alınmadan seyrek LDLᵀ ile okunur (sczbus.js zSolve): radyal ağda doğrusal, büyük projede ana iş
+//   parçacığını kilitlemez.
+import {
+  transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
+  peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
+} from '../sc60909.js';
+import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
+import { topology, modesOf, envelope, MODE_KINDS } from './opmodes.js';
+import { natural, SOURCE_KINDS } from './model.js';
+
+export const SC_VERSION = 1;
+/** Hesap ayarları (DEĞİŞTİRİLEBİLİR proje varsayılanları) */
+export const SC_DEFAULTS = Object.freeze({ tol: 10, thetaE: 80, method: 'C', Tk: 1, tmin: 0.02, f: 50, motors: 'auto', conv: true, x0ratio: 4, report: false });
+export const TMIN_VALUES = [0.02, 0.05, 0.1, 0.25];
+export const VECTOR_GROUPS = Object.keys(VG_Z0);
+export const SC_CLAUSE = {
+  c: 'IEC 60909-0:2016 Tablo 1', ik3: 'IEC 60909-0:2016 7.2', ik2: 'IEC 60909-0:2016 7.3', ik1: 'IEC 60909-0:2016 7.5',
+  ip: 'IEC 60909-0:2016 8.1', ib: 'IEC 60909-0:2016 10', ith: 'IEC 60909-0:2016 Bölüm 14', gen: 'IEC 60909-0:2016 6.6',
+  kt: 'IEC 60909-0:2016 6.3.3', motor: 'IEC 60909-0:2016 6.10 (baskıya göre doğrulanmalı)',
+};
+const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
+const pos = (v) => (num(v) > 0 ? +v : null);
+const isTN = (s) => /^TN/.test(String(s || ''));
+const VOLT = new Set(['grid', 'mvtrafo', 'trafo', 'gen']);
+const CONV = new Set(['ups', 'pv', 'storage']);
+const ZERO_EPS = 1e-6; // Ω — bunun altındaki Thevenin empedansı "sonsuz kısa devre gücü" sayılır
+
+// ---------------------------------------------------------------- ayarlar (doc.sc2, .vcad docExt.sc2)
+export function emptySc() { return { version: SC_VERSION, ...SC_DEFAULTS, sources: {} }; }
+/** Ham ayarları doğrular, bilinmeyen alanları atar (girdi değişmez) */
+export function normalizeSc(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const clamp = (v, a, b, d) => { const n = num(v); return n == null ? d : Math.min(b, Math.max(a, n)); };
+  const S = {
+    version: SC_VERSION,
+    tol: +o.tol === 6 ? 6 : 10,
+    thetaE: clamp(o.thetaE, 20, 250, SC_DEFAULTS.thetaE),
+    method: o.method === 'B' ? 'B' : 'C',
+    Tk: clamp(o.Tk, 0.01, 10, SC_DEFAULTS.Tk),
+    tmin: TMIN_VALUES.includes(+o.tmin) ? +o.tmin : SC_DEFAULTS.tmin,
+    f: +o.f === 60 ? 60 : 50,
+    motors: ['auto', 'on', 'off'].includes(o.motors) ? o.motors : 'auto',
+    conv: o.conv !== false,
+    x0ratio: clamp(o.x0ratio, 0.5, 20, SC_DEFAULTS.x0ratio),
+    report: !!o.report,
+    sources: {},
+  };
+  if (o.sources && typeof o.sources === 'object') {
+    for (const [k, v] of Object.entries(o.sources)) {
+      if (!k || !v || typeof v !== 'object') continue;
+      const e = {};
+      if (VECTOR_GROUPS.includes(v.vg)) e.vg = v.vg;
+      for (const f of ['z0', 'x0', 'Ilimit1']) if (pos(v[f]) != null) e[f] = +v[f];
+      if (Object.keys(e).length) S.sources[String(k)] = e;
+    }
+  }
+  return S;
+}
+/** Varsayılandan farklı bir şey var mı */
+export function isDefaultSc(S) {
+  if (!S) return true;
+  const N = normalizeSc(S);
+  return Object.entries(SC_DEFAULTS).every(([k, v]) => N[k] === v) && !Object.keys(N.sources).length;
+}
+/** .vcad için düz kopya (varsayılansa undefined: dosyaya yazılmaz) */
+export const serializeSc = (S) => (isDefaultSc(S) ? undefined : JSON.parse(JSON.stringify(normalizeSc(S))));
+
+// ---------------------------------------------------------------- kaynak modelleri
+/**
+ * Kaynağın kısa devre modeli (AG tarafına indirgenmiş).
+ * @returns {{type: 'v', Z1, Z0, U, Ir, K?, note, infinite?} | {type: 'i', Ilim, Ilim1, U, Ir, note} | {type: null, error}}
+ */
+export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
+  const p = node?.params || {};
+  const kind = node?.srcKind;
+  const sc = S.sources?.[node.id] || {};
+  const U = num(p.Ur) ?? num(p.Un) ?? 400;
+  const { cmax, cmin } = cFactor(U, { tol: S.tol });
+  const c = kase === 'max' ? cmax : cmin;
+  const it = node.earthing === 'IT';
+  const sk = (k) => (kase === 'max' ? pos(p.SkQmax) : pos(p.SkQmin) ?? pos(p.SkQmax));
+  const scaleX = (z) => (z ? { R: z.R, X: z.X * xs } : z);
+  if (kind === 'grid') {
+    const Q = gridZ({ SkQ: sk(), Un: U, c, RX: p.RX });
+    const Z1 = { R: Q.R, X: Q.X };
+    const r0 = pos(sc.z0) ?? 1;
+    return { type: 'v', Z1: scaleX(Z1), Z0: it ? null : { R: r0 * Z1.R, X: r0 * Z1.X }, U, Ir: null, infinite: !!Q.infinite, minFromMax: kase === 'min' && !pos(p.SkQmin) && !!pos(p.SkQmax), note: Q.infinite ? 'S"kQ girilmedi: sonsuz şebeke' : `S"kQ ${kase === 'max' ? 'max' : 'min'}` };
+  }
+  if (kind === 'mvtrafo' || kind === 'trafo') {
+    const T = transformerZ({ Sr: p.Sr, uk: p.uk, Pk: p.Pk, Ur: U, cmax });
+    if (!T) return { type: null, error: 'trafo Sr / uk girilmedi' };
+    // KT en küçük akımda uygulanmaz (mevcut sourceLoopZ kabulü). Tipik trafoda KT > 1 olduğundan bu, en küçük akımı ~%1
+    // BÜYÜK verir (güvenli taraf DEĞİL, küçük sapma) — docs/features/sc2.md "En büyük / en küçük durum".
+    const K = kase === 'max' ? T.KT : 1;
+    // OG şebeke besleyicisi: ZQ = cQ·UnQ²/S"kQ, AG'ye indirgenince cQ·UrLV²/S"kQ (6.2). cQ OG şebekesinin katsayısıdır
+    // (Tablo 1, 1 kV üstü: cmax 1,10 / cmin 1,00) — AG c'si (0,95 / 1,05) DEĞİL. UnQ girilmişse ondan, yoksa 1 kV üstü varsayılır.
+    const mv = cFactor(num(p.UnQ) ?? 20000, { tol: S.tol });
+    const cQ = kase === 'max' ? mv.cmax : mv.cmin;
+    const Q = kind === 'mvtrafo' ? gridZ({ SkQ: sk(), Un: U, c: cQ, RX: p.RX }) : { R: 0, X: 0 };
+    const Z1 = { R: Q.R + K * T.RT, X: Q.X + K * T.XT };
+    const Z0 = it ? null : transformerZ0(T, { vg: sc.vg || 'Dyn', z0: sc.z0, K });
+    return { type: 'v', Z1: scaleX(Z1), Z0, U, Ir: T.Ir, K: kase === 'max' ? T.KT : null, KT: T.KT, vg: sc.vg || 'Dyn', minFromMax: kind === 'mvtrafo' && kase === 'min' && !pos(p.SkQmin) && !!pos(p.SkQmax), note: kase === 'max' ? 'KT düzeltmeli' : 'KT uygulanmadı (en küçük akım)' };
+  }
+  if (kind === 'gen') {
+    const G = generatorZ({ Sr: p.Sr, Ur: U, xd2: p.xd2, cosr: p.cosr, RGX: p.RGX, x0: sc.x0 }, { Un: U, cmax });
+    if (!G) return { type: null, error: 'jeneratör Sr / x"d girilmedi' };
+    return { type: 'v', Z1: scaleX({ R: G.R, X: G.X }), Z0: it ? null : { R: G.R0, X: G.X0 }, U, Ir: G.Ir, K: G.KG, KG: G.KG, x0Assumed: G.x0Assumed, gen: true, note: 'KG düzeltmeli' + (G.x0Assumed ? ', X(0) = 0,5·X"d varsayıldı' : '') };
+  }
+  if (CONV.has(kind)) {
+    const C = converterSource({ Sr: p.Sr, Ur: U, Ilimit: p.Ilimit, Ilimit1: sc.Ilimit1 });
+    if (!C) return { type: null, error: 'evirici Sr girilmedi' };
+    return { type: 'i', Ilim: C.Ilim, Ilim1: C.Ilim1, U, Ir: C.Ir, note: `akım sınırlı ${(C.Ilim / C.Ir).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}·Ir (ürün / kullanıcı verisi)` };
+  }
+  return { type: null, error: `bilinmeyen kaynak türü ${kind}` };
+}
+
+// ---------------------------------------------------------------- yardımcılar
+function feederCable(M, b) {
+  const name = M.nodes.get(b.b)?.panel;
+  const pn = name ? M.G?.topo?.byName?.get(name) : null;
+  const c = b.cable || (b.kind === 'incomer' ? pn?.feeder : null) || {};
+  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08 };
+}
+function circuitCable(M, b, load) {
+  const c = b.cable || {};
+  const pn = load?.pano ? M.G?.topo?.byName?.get(load.pano) : null;
+  return { L: num(c.L), S: num(c.S), Spe: null, mat: c.mat || 'Cu', n: 1, x: num(pn?.x) ?? 0.08 };
+}
+const cableOk = (c) => c.L > 0 && c.S > 0;
+function motorOf(M, load, Un) {
+  if (load.loadKind !== 'motor' || load.phases !== 3 || !(load.P > 0)) return null;
+  const row = M.G?.nodes?.get(load.id)?.row || {};
+  // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7)
+  return motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, kst: num(row.kst) ?? 7, Un });
+}
+
+/**
+ * Bir ada ve bir durum (max / min) için ağ: düğüm grupları, Y-bus kurulum işlevi.
+ * @returns {{groups, idx: Map(nodeId → grup no), vsrc: [], csrc: [], feeders: [], motors: [], Un, issues}}
+ */
+function islandNet(M, T, I, S, kase, issue) {
+  const uf = new UnionFind();
+  const feeders = [];
+  const members = [...I.sources, ...I.buses];
+  for (const k of members) uf.find(k);
+  for (const bid of I.branches) {
+    const b = M.branches.get(bid);
+    if (b.kind === 'circuit') continue;
+    // proje kaynağından kök panoya giriş: kök panonun besleme kablosu (panel.js / projectShortCircuit ile aynı anlam)
+    const rootFeed = b.kind === 'incomer' && b.source === M.defaultSource && M.G?.topo?.byName?.get(M.nodes.get(b.b)?.panel)?.feeder;
+    if (b.kind === 'feeder' || rootFeed) {
+      const c = feederCable(M, b);
+      if (rootFeed && !(c.L > 0)) { uf.union(b.a, b.b); continue; }
+      if (cableOk(c)) { feeders.push({ b, c }); continue; }
+      issue('cableMissing', 'info', `${M.nodes.get(b.b)?.name || b.b} besleme kablosunun uzunluğu / kesiti yok — kısa devrede empedansı sıfır alındı`, [bid]);
+    }
+    uf.union(b.a, b.b);
+  }
+  const roots = [];
+  const idx = new Map();
+  for (const k of members) { const r = uf.find(k); if (!roots.includes(r)) roots.push(r); idx.set(k, roots.indexOf(r)); }
+  const vsrc = [], csrc = [];
+  for (const s of I.sources) {
+    const n = M.nodes.get(s);
+    const sm = sourceModel(n, S, kase);
+    if (!sm.type) { issue('sourceData', 'error', `${n.name}: ${sm.error} — kısa devrede kaynak yok sayıldı`, [s]); continue; }
+    if (sm.minFromMax) issue('skqMinMissing', 'info', `${n.name}: S"kQ min girilmedi — en küçük akımda S"kQ max kullanıldı`, [s]);
+    (sm.type === 'v' ? vsrc : csrc).push({ id: s, g: idx.get(s), sm, node: n });
+  }
+  const Un = (vsrc[0] || csrc[0])?.sm.U ?? M.nodes.get(I.buses[0])?.Un ?? 400;
+  for (const q of [...vsrc, ...csrc]) if (Math.abs(q.sm.U - Un) > 1e-6) issue('voltageMismatch', 'warn', `${q.node.name}: anma gerilimi ${q.sm.U} V adanın ${Un} V gerilimiyle aynı değil — tek gerilim seviyesi varsayıldı`, [q.id]);
+  for (const bus of I.buses) { const bu = M.nodes.get(bus).Un; if (bu && Math.abs(bu - Un) > 1e-6 && Math.abs(bu - Un) > 0.05 * Un) issue('voltageMismatch', 'warn', `${M.nodes.get(bus).name}: bara gerilimi ${bu} V, ada ${Un} V — tek gerilim seviyesi varsayıldı`, [bus]); }
+  const motors = [];
+  for (const l of I.loads) {
+    const load = M.nodes.get(l);
+    const mz = motorOf(M, load, Un);
+    if (!mz) continue;
+    const br = (M.adj.get(l) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit' && I.branches.has(b.id));
+    if (!br) continue;
+    const c = circuitCable(M, br, load);
+    const cz = cableOk(c) ? cableSeqZ({ ...c, theta: 20, x0: null }).Z1 : { R: 0, X: 0 };
+    motors.push({ id: l, g: idx.get(br.a), mz, cz, Ir: mz.Ir, P: load.P });
+  }
+  return { groups: roots, idx, vsrc, csrc, feeders, motors, Un };
+}
+
+/** Y-bus (pozitif bileşen) ve tersi; xs: reaktans ölçeği (yöntem C için fc/f) */
+function zbus1(net, S, kase, { xs = 1, withMotors = false } = {}) {
+  const n = net.groups.length;
+  const Y = new SparseY(n);
+  const theta = kase === 'max' ? 20 : S.thetaE;
+  const sx = (z) => ({ R: z.R, X: z.X * xs });
+  for (const { b, c } of net.feeders) {
+    const z = cableSeqZ({ ...c, theta, x0: null }).Z1;
+    Y.addBranch(net.idx.get(b.a), net.idx.get(b.b), sx(z));
+  }
+  for (const q of net.vsrc) {
+    let z = sx(q.sm.Z1);
+    if (cabs(z) < 1e-9) z = { R: 0, X: 1e-9 };
+    Y.addBranch(q.g, -1, z);
+  }
+  if (withMotors) for (const m of net.motors) Y.addBranch(m.g, -1, sx(cadd(m.cz, m.mz)));
+  return zSolve(Y);
+}
+/** Sıfır bileşen Z-bus: yalnız sıfır bileşen kaynağına bağlanan gruplar ({Z, map: grup → sıra}) */
+function zbus0(net, S, kase) {
+  const theta = kase === 'max' ? 20 : S.thetaE;
+  const adj = new Map();
+  const ed = [];
+  for (const { b, c } of net.feeders) {
+    const i = net.idx.get(b.a), j = net.idx.get(b.b);
+    ed.push([i, j, cableSeqZ({ ...c, theta, x0: c.x * S.x0ratio }).Z0]);
+    if (!adj.has(i)) adj.set(i, []); if (!adj.has(j)) adj.set(j, []);
+    adj.get(i).push(j); adj.get(j).push(i);
+  }
+  const roots = net.vsrc.filter((q) => q.sm.Z0).map((q) => q.g);
+  const seen = new Set(roots), st = [...roots];
+  while (st.length) { const k = st.pop(); for (const o of adj.get(k) || []) if (!seen.has(o)) { seen.add(o); st.push(o); } }
+  if (!seen.size) return null;
+  const list = [...seen].sort((a, b) => a - b), map = new Map(list.map((g, i) => [g, i]));
+  const Y = new SparseY(list.length);
+  for (const [i, j, z] of ed) if (map.has(i) && map.has(j)) Y.addBranch(map.get(i), map.get(j), z);
+  for (const q of net.vsrc) if (q.sm.Z0 && map.has(q.g)) { let z = q.sm.Z0; if (cabs(z) < 1e-9) z = { R: 0, X: 1e-9 }; Y.addBranch(map.get(q.g), -1, z); }
+  const Z = zSolve(Y);
+  return Z ? { Z, map } : null;
+}
+
+const NULLS = { Ik3: null, Ik2: null, Ik1: null, ip: null, kappa: null, Ib: null, Ith: null };
+
+/**
+ * Tek işletme modunun kısa devre çözümü.
+ * @returns {{mode, T, max: {buses: Map, loads: Map}, min: {buses: Map, loads: Map}, sources: Map, issues: object[]}}
+ */
+export function solveMode(M, mode, settings = null, { T = null } = {}) {
+  const S = normalizeSc(settings);
+  const Tp = T || topology(M, mode);
+  const issues = [];
+  const seenIssue = new Set();
+  const issue = (code, severity, text, ids = []) => { const k = code + '|' + text; if (seenIssue.has(k)) return; seenIssue.add(k); issues.push({ code, severity, text, ids, mode: mode.id, source: 'sc' }); };
+  const out = { mode, T: Tp, max: { buses: new Map(), loads: new Map() }, min: { buses: new Map(), loads: new Map() }, sources: new Map(), issues, settings: S };
+  const fcc = S.f === 60 ? 24 : 20;
+  for (const I of Tp.islands) {
+    if (!I.energized || !I.buses.length) continue;
+    for (const kase of ['max', 'min']) {
+      const net = islandNet(M, Tp, I, S, kase, issue);
+      const { cmax, cmin } = cFactor(net.Un, { tol: S.tol });
+      const c = kase === 'max' ? cmax : cmin;
+      const E = (c * net.Un) / Math.sqrt(3);
+      const hasV = net.vsrc.length > 0;
+      if (!hasV && !net.csrc.length) continue;
+      if (kase === 'max') for (const q of [...net.vsrc, ...net.csrc]) out.sources.set(q.id, { ...q.sm, id: q.id, name: q.node.name, kind: q.node.srcKind });
+      for (const q of net.vsrc) if (q.sm.infinite) issue('infiniteSource', 'warn', `${q.node.name}: ${q.sm.note} — kaynak barasında akım sonsuz kabul edildi (sonuç verilmez)`, [q.id]);
+      let Z1 = hasV ? zbus1(net, S, kase) : null;
+      let useMotors = false;
+      if (hasV && kase === 'max' && net.motors.length && S.motors !== 'off') {
+        if (S.motors === 'on') useMotors = true;
+        else {
+          // ihmal ölçütü: ΣIrM ≤ %1 · I"k (motorsuz) — adanın en küçük bara akımıyla karşılaştırılır
+          const sumIr = net.motors.reduce((s, m) => s + m.Ir, 0);
+          let minIk = Infinity;
+          if (Z1) for (let g = 0; g < net.groups.length; g++) { const z = cabs(Z1.get(g, g)); if (z > ZERO_EPS) minIk = Math.min(minIk, E / z); }
+          useMotors = sumIr > 0.01 * minIk;
+          if (!useMotors) issue('motorsNeglected', 'info', `Motor katkısı ihmal edildi: ΣIrM = ${sumIr.toFixed(1)} A ≤ %1·I"k (${(minIk / 1000).toFixed(2)} kA) (${SC_CLAUSE.motor})`, net.motors.map((m) => m.id));
+        }
+        if (useMotors) Z1 = zbus1(net, S, kase, { withMotors: true });
+      }
+      if (hasV && !Z1) { issue('singular', 'error', 'Kısa devre ağı çözülemedi (tekil Y-bus) — kaynak empedanslarını denetleyin', I.sources); continue; }
+      const Z0n = hasV ? zbus0(net, S, kase) : null;
+      const radial = net.vsrc.length === 1 && !useMotors && net.feeders.length <= net.groups.length - 1;
+      const Zc = hasV && kase === 'max' && !radial && S.method === 'C' ? zbus1(net, S, kase, { xs: fcc / S.f, withMotors: useMotors }) : null;
+      const convs = (kase === 'max' && S.conv) || !hasV ? net.csrc : [];
+      if (kase === 'min' && hasV && net.csrc.length) issue('convIgnoredMin', 'info', `En küçük akımda evirici katkısı (${net.csrc.map((q) => q.node.name).join(', ')}) alınmadı (güvenli taraf)`, net.csrc.map((q) => q.id));
+      const kappaFor = (Z, Zcz) => (!Z ? 1 : radial ? kappaOf(Z.R / Z.X) : S.method === 'B' ? kappaB(Z.R / Z.X, net.Un) : kappaC(Zcz, { f: S.f, fc: fcc }));
+
+      // ---- baralar (gruplar)
+      const groupRes = new Map();
+      for (let g = 0; g < net.groups.length; g++) {
+        const zii = hasV ? Z1.get(g, g) : null;
+        const z0 = Z0n?.map.has(g) ? Z0n.Z.get(Z0n.map.get(g), Z0n.map.get(g)) : null;
+        const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
+        if (hasV && cabs(zii) < ZERO_EPS) { groupRes.set(g, { ...NULLS, infinite: true, Z1: zii, Z0: z0 }); continue; }
+        const fc = faultCurrents({ Z1: zii, Z0: z0, Un: net.Un, c, conv });
+        const r = { ...fc, c, Un: net.Un, Z0: z0 };
+        if (kase === 'max') {
+          if (hasV) {
+            r.kappa = kappaFor(zii, Zc?.get(g, g));
+            r.ip = peakOf(r.Ik3 - fc.Ik3conv, r.kappa) + Math.SQRT2 * fc.Ik3conv;
+            // kaynak katkıları ve kesme akımı (10.2: jeneratör μ, motor μ·q; uzak kaynak μ = 1)
+            const If = cdiv({ R: E, X: 0 }, zii);
+            const contrib = [];
+            let red = 0;
+            for (const q of net.vsrc) {
+              let zs = q.sm.Z1; if (cabs(zs) < 1e-9) zs = { R: 0, X: 1e-9 };
+              const Ij = cabs(cdiv(cmul(Z1.get(g, q.g), If), zs));
+              contrib.push({ id: q.id, I: Ij });
+              if (q.sm.gen && q.sm.Ir) red += (1 - muFactor(Ij / q.sm.Ir, S.tmin)) * Ij;
+            }
+            if (useMotors) {
+              let Im = 0;
+              for (const m of net.motors) {
+                const Ij = cabs(cdiv(cmul(Z1.get(g, m.g), If), cadd(m.cz, m.mz)));
+                Im += Ij;
+                red += (1 - muFactor(Ij / m.Ir, S.tmin) * qFactor(m.P / 1000, S.tmin)) * Ij; // kutup çifti p = 1 (güvenli taraf)
+              }
+              contrib.push({ id: 'motors', I: Im });
+            }
+            for (const q of convs) contrib.push({ id: q.id, I: Math.min(q.sm.Ilim, (cabs(Z1.get(g, q.g)) / cabs(zii)) * q.sm.Ilim) });
+            r.contrib = contrib;
+            r.Ib = Math.max(0, cabs(If) - red) + fc.Ik3conv;
+          } else {
+            r.kappa = 1; r.ip = Math.SQRT2 * r.Ik3; r.Ib = r.Ik3;
+            r.contrib = net.csrc.map((q) => ({ id: q.id, I: q.sm.Ilim }));
+          }
+          r.Ith = hasV ? ithOf(r.Ik3, r.kappa, S.Tk, { f: S.f }) : r.Ik3;
+          r.radial = radial;
+          r.method = !hasV ? 'evirici' : radial ? 'tek beslemeli' : S.method;
+        }
+        groupRes.set(g, r);
+      }
+      for (const bus of I.buses) {
+        const r = groupRes.get(net.idx.get(bus));
+        if (!r) continue;
+        const sys = Tp.busSys?.get(bus) || '';
+        const b = { ...r, sys };
+        if (!isTN(sys)) { b.Ik1 = null; b.ik1Reason = sys ? `${sys}: faz-toprak akımı toprak / ilk arıza koşullarına bağlı — hesaplanmadı` : 'sistem tipi yok'; }
+        else if (b.Ik1 == null && !b.infinite) b.ik1Reason = 'sıfır bileşen yolu yok (topraklı yıldız noktası yok)';
+        out[kase].buses.set(bus, b);
+      }
+
+      // ---- devre uçları (yapraklar)
+      for (const l of I.loads) {
+        const load = M.nodes.get(l);
+        const br = (M.adj.get(l) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit' && I.branches.has(b.id));
+        if (!br) continue;
+        const g = net.idx.get(br.a);
+        const B = out[kase].buses.get(br.a);
+        if (!B) continue;
+        const cab = circuitCable(M, br, load);
+        const ok = cableOk(cab);
+        if (!ok) issue('circuitCableMissing', 'info', `${load.name}: devre kablosunun uzunluğu / kesiti yok — uç değerleri bara değerine eşit alındı`, [l]);
+        const theta = kase === 'max' ? 20 : S.thetaE;
+        const cz = ok ? cableSeqZ({ ...cab, theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
+        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c };
+        if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
+        const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
+        let Zl = null, Zlc = null;
+        if (hasV) {
+          const zbb = Z1.get(g, g);
+          const mot = useMotors ? net.motors.find((m) => m.id === l) : null;
+          if (mot) {
+            const zm = cadd(mot.cz, mot.mz);
+            const zp = cinv(csub(cinv(zbb), cinv(zm))); // bu motor olmadan bara Thevenin empedansı
+            Zl = cpar(cadd(zp, cz.Z1), mot.mz);
+          } else Zl = cadd(zbb, cz.Z1);
+          if (Zc) Zlc = cadd(Zc.get(g, g), { R: cz.Z1.R, X: cz.Z1.X * (fcc / S.f) });
+        }
+        const z0b = B.Z0 || null;
+        const Z0l = z0b ? cadd(z0b, cz.Z0) : null;
+        const fc = faultCurrents({ Z1: Zl, Z0: Z0l, Un: net.Un, c, conv });
+        const r = { ...res, ...fc, Z0: Z0l };
+        if (!isTN(B.sys)) { r.Ik1 = null; r.ik1Reason = B.ik1Reason; }
+        else if (r.Ik1 == null) r.ik1Reason = B.ik1Reason || 'sıfır bileşen yolu yok';
+        if (load.phases !== 3) { r.Ik3 = null; r.Ik2 = null; }
+        if (kase === 'max') {
+          r.kappa = hasV ? kappaFor(Zl, Zlc) : 1;
+          const i3 = fc.Ik3;
+          r.ip = i3 == null ? null : hasV ? peakOf(i3 - fc.Ik3conv, r.kappa) + Math.SQRT2 * fc.Ik3conv : Math.SQRT2 * i3;
+          r.Ib = i3 == null ? null : B.Ib != null && B.Ik3 ? i3 * (B.Ib / B.Ik3) : i3;
+          r.Ith = i3 == null ? null : hasV ? ithOf(i3, r.kappa, S.Tk, { f: S.f }) : i3;
+          if (load.phases !== 3) { r.ip = null; r.Ib = null; r.Ith = null; }
+        }
+        out[kase].loads.set(l, r);
+      }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- tüm modlar ve zarf
+const MAXQ = ['Ik3', 'Ik2', 'Ik1', 'ip', 'Ib', 'Ith'];
+const MINQ = ['Ik3', 'Ik2', 'Ik1'];
+/**
+ * Tüm etkin işletme modlarında kısa devre; bara ve devre başına zarf (en büyük akımlar en büyük, en küçük akımlar en küçük
+ * değeriyle; belirleyici mod saklanır).
+ * @param {object} M ağ modeli · @param {{modes?, settings?, topo?: Map}} o
+ * @returns {{settings, modes, perMode: Map, buses: object[], circuits: object[], sources: object[], issues: object[], counts}}
+ */
+export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}) {
+  const S = normalizeSc(settings);
+  const ms = modes || modesOf(M);
+  const perMode = new Map();
+  for (const m of ms) perMode.set(m.id, solveMode(M, m, S, { T: topo?.get(m.id) || null }));
+  const pick = (where, kase, id, q) => (r) => r[kase][where].get(id)?.[q] ?? null;
+  const env = (where, id) => {
+    const o = {};
+    // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (∞ = null)
+    const infMode = [...perMode.entries()].find(([, r]) => r.max[where].get(id)?.infinite)?.[0] ?? null;
+    for (const q of MAXQ) {
+      if (infMode != null) { o[q + 'max'] = null; o[q + 'maxMode'] = infMode; continue; }
+      const e = envelope(perMode, pick(where, 'max', id, q), 'max'); o[q + 'max'] = e.value; o[q + 'maxMode'] = e.mode;
+    }
+    for (const q of MINQ) { const e = envelope(perMode, pick(where, 'min', id, q), 'min'); o[q + 'min'] = e.value; o[q + 'minMode'] = e.mode; }
+    const dm = o.Ik3maxMode ?? o.Ik1maxMode, dn = o.Ik1minMode ?? o.Ik3minMode;
+    o.atMax = dm != null ? perMode.get(dm).max[where].get(id) : null;
+    o.atMin = dn != null ? perMode.get(dn).min[where].get(id) : null;
+    o.energizedIn = [...perMode.entries()].filter(([, r]) => r.max[where].has(id)).map(([k]) => k);
+    o.infinite = infMode != null;
+    return o;
+  };
+  const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));
+  const circuits = [...M.nodes.values()].filter((n) => n.kind === 'load').sort((a, b) => natural(a.name, b.name)).map((n) => {
+    const br = (M.adj.get(n.id) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit');
+    const busRow = br ? buses.find((b) => b.id === br.a) : null;
+    return { id: n.id, name: n.name, desc: n.desc, pano: n.pano, phases: n.phases, loadKind: n.loadKind, cable: br?.cable || {}, bus: br?.a || null, atBreaker: busRow ? { Ik3max: busRow.Ik3max, Ik2max: busRow.Ik2max, Ik1max: busRow.Ik1max, ipmax: busRow.ipmax, mode: busRow.Ik3maxMode, infinite: busRow.infinite } : null, ...env('loads', n.id) };
+  });
+  const sources = [];
+  for (const s of M.sources) {
+    const n = M.nodes.get(s);
+    const mx = sourceModel(n, S, 'max'), mn = sourceModel(n, S, 'min');
+    sources.push({ id: s, name: n.name, kind: n.srcKind, earthing: n.earthing, max: mx, min: mn });
+  }
+  const issues = [];
+  const seen = new Set();
+  for (const r of perMode.values()) for (const i of r.issues) { const k = i.code + '|' + i.text; if (seen.has(k)) continue; seen.add(k); issues.push(i); }
+  for (const b of buses) if (b.energizedIn.length && b.Ik1min == null && b.atMin && isTN(b.atMin.sys) && !b.infinite) issues.push({ code: 'noIk1', severity: 'warn', text: `${b.name}: faz-toprak (Ik1) hesaplanamadı — ${b.atMin.ik1Reason || 'sıfır bileşen yolu yok'}`, ids: [b.id], source: 'sc' });
+  const sev = { error: 0, warn: 1, unchecked: 2, info: 3 };
+  issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
+  const counts = issues.reduce((m, i) => { m[i.severity] = (m[i.severity] || 0) + 1; return m; }, { error: 0, warn: 0, info: 0 });
+  return { settings: S, modes: ms, perMode, buses, circuits, sources, issues, counts };
+}
+
+// ---------------------------------------------------------------- CSV
+const nf = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const kA = (v) => nf(v == null ? null : v / 1000, 3);
+const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v)); // sonsuz kaynak: en büyük akım verilmez
+const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const SEV_TR = { error: 'Hata', warn: 'Uyarı', unchecked: 'Denetlenemedi', info: 'Bilgi' };
+/** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
+export function scCsv(M, R = scAnalyze(M)) {
+  const S = R.settings;
+  const mn = (id) => (id == null ? '' : R.modes.find((m) => m.id === id)?.name || id);
+  const mohm = (z, k) => (z ? nf(z[k] * 1000, 3) : '');
+  const rows = [['Kısa devre hesabı — IEC 60909-0:2016 (eşdeğer gerilim kaynağı yöntemi, Z-bus)'], []];
+  rows.push(['AYARLAR'], ['Gerilim katsayısı', `AG +%${S.tol} tolerans: cmax ${S.tol === 6 ? '1,05' : '1,10'}, cmin 0,95 (${SC_CLAUSE.c})`],
+    ['İletken sıcaklığı', `en büyük akım 20 °C, en küçük akım ${nf(S.thetaE, 1)} °C (R = R20·[1 + 0,004·(θ − 20)])`],
+    ['Darbe akımı (gözlü / çok kaynaklı)', `yöntem ${S.method}${S.method === 'C' ? ` (fc = ${S.f === 60 ? 24 : 20} Hz)` : ' (1,15·κ)'} (${SC_CLAUSE.ip})`],
+    ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], ['Motor katkısı', { auto: 'otomatik (ΣIrM > %1·I"k ise)', on: 'her zaman', off: 'hiç' }[S.motors]],
+    ['Kablo X(0)/X(1)', nf(S.x0ratio, 2)], ['İşletme modları', R.modes.map((m) => m.name).join(', ')], []);
+  rows.push(['KAYNAKLAR'], ['Kimlik', 'Ad', 'Tür', 'Sistem', 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', 'Ik sınırı A', 'Not']);
+  for (const s of R.sources) {
+    const a = s.max, b = s.min;
+    if (!a.type) { rows.push([s.id, s.name, SOURCE_KINDS[s.kind] || s.kind, s.earthing, '', '', '', '', '', '', '', '', '', a.error]); continue; }
+    rows.push([s.id, s.name, SOURCE_KINDS[s.kind] || s.kind, s.earthing, mohm(a.Z1, 'R'), mohm(a.Z1, 'X'), mohm(a.Z0, 'R'), mohm(a.Z0, 'X'), mohm(b.Z1, 'R'), mohm(b.Z1, 'X'), nf(a.KT ?? a.KG, 4), nf(a.Ir, 1), a.type === 'i' ? nf(a.Ilim, 1) : '', a.note]);
+  }
+  rows.push([], ['BARALAR (zarf: tüm etkin modlar)'], ['Bara', 'Sistem', 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', 'Belirleyici mod (max)', 'Belirleyici mod (min)', 'Not']);
+  for (const b of R.buses) {
+    if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'hiçbir modda enerjili değil']); continue; }
+    const a = b.atMax, n = b.atMin;
+    rows.push([b.name, a?.sys || '', kAi(b.infinite, b.Ik3max), kAi(b.infinite, b.ipmax), nf(a?.kappa, 3), kAi(b.infinite, b.Ibmax), kAi(b.infinite, b.Ithmax), kAi(b.infinite, b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `sonsuz şebeke (${mn(b.Ik3maxMode)}): en büyük akımlar ∞, sonuç verilmedi` : n?.ik1Reason || '']);
+  }
+  rows.push([], ['DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)'], ['Devre', 'Açıklama', 'Pano', 'Faz', 'Kablo', 'L m', 'S mm²', 'Şalterde I"k3 max kA', 'Şalterde ip kA', 'Şalterde I"k1 max kA', 'Uçta I"k3 min kA', 'Uçta I"k2 min kA', 'Uçta I"k1 min kA', 'Uçta Zloop mΩ', 'Belirleyici mod (min)']);
+  for (const c of R.circuits) {
+    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), '', '', '', '', '', '', '', 'enerjisiz']); continue; }
+    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), kAi(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kAi(c.atBreaker?.infinite, c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
+  }
+  rows.push([], ['MOD BAZINDA BARALAR'], ['Mod', 'Tür', 'Bara', 'I"k3 max kA', 'ip kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k1 min kA', 'Kaynak katkıları (I"k3 max)']);
+  for (const m of R.modes) {
+    const r = R.perMode.get(m.id);
+    for (const b of R.buses) {
+      const a = r.max.buses.get(b.id), n = r.min.buses.get(b.id);
+      if (!a && !n) continue;
+      const contrib = (a?.contrib || []).map((x) => `${x.id === 'motors' ? 'motorlar' : M.nodes.get(x.id)?.name || x.id}: ${kA(x.I)} kA`).join(', ');
+      rows.push([m.name, MODE_KINDS[m.kind] || m.kind, b.name, kA(a?.Ik3), kA(a?.ip), kA(a?.Ik1), kA(n?.Ik3), kA(n?.Ik1), contrib]);
+    }
+  }
+  rows.push([], ['BULGULAR'], ['Önem', 'Kod', 'Mod', 'Açıklama']);
+  for (const i of R.issues) rows.push([SEV_TR[i.severity] || i.severity, i.code, i.mode ? mn(i.mode) : '', i.text]);
+  rows.push([], ['Not: c, κ, μ, q, m bağıntıları IEC 60909-0:2016; trafo Z(0)/Z(1), jeneratör X(0), evirici akım sınırı ve kablo X(0) değerleri tipik / kullanıcı verisidir. Sonuçlar mühendis denetimi gerektirir.']);
+  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+}
