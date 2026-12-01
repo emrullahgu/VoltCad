@@ -1,0 +1,359 @@
+// Kablo tanımları, damarlar ve bağlantıların damarlara atanması — saf mantık, DOM yok.
+// Arayüz: src/ext/schemnet.js (KABLO) · Ağ: src/schemnet.js · Belge: docs/features/schemnet.md
+//
+// Model (SIMARIS/EPLAN araştırması §3.1 E8, §4.4 Cable):
+//   Kablo tanımı = şemadaki bir INSERT (VC_KABLO sembolü ya da KABLOTIP öznitelikli herhangi bir blok); öznitelikleri DWG/DXF
+//   ile taşınır: DT (-W1), KABLOTIP ("H05VV-F 5G1,5"), KATALOG (katalog kimliği, src/catalog.js), UZUNLUK (m), KAYNAK /
+//   HEDEF (elle; boşsa bağlı uçlardan türetilir), EKRAN (1: ekranlı), DAMARLAR (elle damar listesi: "1,2,3,GNYE" ya da
+//   "BN,BK,GY,BU,GNYE"). Kablo kimliği INSERT'in kalıcı UID'sidir (src/uid.js); tel → damar ataması telin _wire.cable
+//   (kablo UID'si) ve _wire.core (damar kimliği) alanlarıdır.
+//   Damar renkleri: HD 308 S2 renk dizileri (veri olarak; "G" = yeşil-sarılı, "x" = yeşil-sarısız; 5'ten çok damarda
+//   numaralı siyah damarlar). Tip metni ayrıştırılamazsa ve katalog kaydı yoksa damar listesi boştur (bulgu verilir).
+import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from './schemnet.js';
+import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
+import { sheetStructure } from './projstruct.js';
+import { inherit, formatRefdes, natural } from './refdes.js';
+
+export const CABLE_BLOCK = 'VC_KABLO';
+export const CABLE_LAYER = 'E-KUMANDA';
+export const TYPE_TAG = 'KABLOTIP';
+export const CAT_TAG = 'KATALOG';
+export const LEN_TAG = 'UZUNLUK';
+export const FROM_TAG = 'KAYNAK';
+export const TO_TAG = 'HEDEF';
+export const SHIELD_TAG = 'EKRAN';
+export const CORES_TAG = 'DAMARLAR';
+export const ROLES = { L: 'Faz', N: 'Nötr', PE: 'Koruma (PE)', SH: 'Ekran', '': 'Sinyal / kumanda' };
+
+/** HD 308 S2 renk dizileri (damar sayısı → renkler) */
+export const SEQ_PE = { 1: ['GNYE'], 3: ['GNYE', 'BU', 'BN'], 4: ['GNYE', 'BN', 'BK', 'GY'], 5: ['GNYE', 'BU', 'BN', 'BK', 'GY'] };
+export const SEQ_NOPE = { 1: ['BK'], 2: ['BU', 'BN'], 3: ['BN', 'BK', 'GY'], 4: ['BU', 'BN', 'BK', 'GY'], 5: ['BU', 'BN', 'BK', 'GY', 'BK'] };
+
+const num = (s) => { const v = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const yes = (s) => /^(1|E|EVET|Y|YES|TRUE|VAR)$/i.test(String(s ?? '').trim());
+
+/**
+ * Kablo tipi metni → {n, cs, pe, shield, pairs} ya da null. "NYY-J 5x2,5" (5 damar, J = yeşil-sarılı), "H05VV-F 3G1,5",
+ * "LiYCY 7x0,75" (ekranlı), "2x2x0,5" (çift bükümlü: 4 damar).
+ */
+export function parseCableType(s) {
+  const t = String(s ?? '').replace(/×/g, 'x');
+  if (!t.trim()) return null;
+  let m = /(\d+)\s*[xX*]\s*2\s*[xX*]\s*(\d+(?:[.,]\d+)?)/.exec(t);
+  let n, cs, pe, pairs = 0;
+  if (m) { pairs = +m[1]; n = pairs * 2; cs = num(m[2]); pe = false; }
+  else {
+    const all = [...t.matchAll(/(\d+)\s*([GgXx*])\s*(\d+(?:[.,]\d+)?)/g)];
+    if (!all.length) return null;
+    m = all[all.length - 1];
+    n = +m[1]; cs = num(m[3]); pe = /g/i.test(m[2]);
+    // "-J" / "-JZ" eki: yeşil-sarı damarlı (VDE tip kodu alışkanlığı); "-O": yeşil-sarısız
+    if (!pe && /-J[ZB]?\b/i.test(t)) pe = true;
+  }
+  if (!(n >= 1 && n <= 200)) return null;
+  // ekran: tip kodunda "CY" / "CH" (örgülü ekran), "(St)", "-C", ya da açıkça EKRAN / SHIELD / SCREEN
+  const shield = /(C[YH]\b|CY|EKRAN|SHIELD|SCREEN|\(ST\)|\bST\b|-C\b)/i.test(t);
+  return { n, cs, pe, shield, pairs };
+}
+
+/** Varsayılan damarlar: [{id, color, cs, role, no}] */
+export function defaultCores({ n, cs = null, pe = false, shield = false }) {
+  const out = [];
+  const seq = pe ? SEQ_PE[n] : SEQ_NOPE[n];
+  if (seq) {
+    const seen = new Map();
+    seq.forEach((c, i) => {
+      const k = (seen.get(c) || 0) + 1; seen.set(c, k);
+      out.push({ id: k > 1 ? `${c}${k}` : c, color: c, cs, role: c === 'GNYE' ? 'PE' : c === 'BU' ? 'N' : 'L', no: i + 1 });
+    });
+  } else {
+    const m = pe ? n - 1 : n;
+    for (let i = 1; i <= m; i++) out.push({ id: String(i), color: 'BK', cs, role: '', no: i });
+    if (pe) out.push({ id: 'GNYE', color: 'GNYE', cs, role: 'PE', no: n });
+  }
+  if (shield) out.push({ id: 'SH', color: '', cs: null, role: 'SH', no: out.length + 1 });
+  return out;
+}
+/** Elle damar listesi ("1,2,3,GNYE" / "BN BK GY BU GNYE") → damarlar */
+export function parseCoreList(s, cs = null) {
+  const items = String(s ?? '').split(/[\s,;/]+/).map((x) => x.trim()).filter(Boolean).slice(0, 200);
+  const seen = new Map();
+  return items.map((it, i) => {
+    const c = normColor(it);
+    const isColor = !!COLORS[c];
+    const base = isColor ? c : it.toUpperCase() === 'SH' ? 'SH' : it;
+    const k = (seen.get(base) || 0) + 1; seen.set(base, k);
+    const role = base === 'SH' ? 'SH' : c === 'GNYE' ? 'PE' : c === 'BU' ? 'N' : isColor ? 'L' : '';
+    return { id: k > 1 ? `${base}${k}` : base, color: isColor ? c : base === 'SH' ? '' : 'BK', cs, role, no: i + 1 };
+  });
+}
+/** Damar listesinin kısa metni: "5G1,5" */
+export function coresText(spec) {
+  if (!spec) return '';
+  const cs = spec.cs != null ? String(+spec.cs).replace('.', ',') : '?';
+  return spec.pairs ? `${spec.pairs}x2x${cs}` : `${spec.n}${spec.pe ? 'G' : 'x'}${cs}`;
+}
+
+// ---------------------------------------------------------------- toplama
+
+/** Kablo tanımı mı (VC_KABLO ya da KABLOTIP öznitelikli INSERT) */
+export const isCableDef = (e) => e?.type === 'INSERT' && (e.name === CABLE_BLOCK || getTag(e, TYPE_TAG) != null);
+
+/**
+ * Projedeki kablo tanımları.
+ * @param {object} doc model belgesi
+ * @param {{lookup?: (id) => katalog kaydı | null}} opt  lookup: KATALOG özniteliği için katalog (src/ext/catalog.js lookup)
+ * @returns {object[]} {uid, key, dt, full, e, doc, id, sheet, type, partId, length, from, to, shield, spec, cores, page, cell, address}
+ */
+export function collectCables(doc, opt = {}) {
+  const data = doc?.vcRefdes || null;
+  const locate = makeLocator(doc, data);
+  const out = [];
+  for (const sp of schemSpaces(doc)) {
+    for (const id of sp.doc.order || []) {
+      const e = sp.doc.items.get(id)?.e;
+      if (!isCableDef(e)) continue;
+      const ip = e.insertionPoint || { x: 0, y: 0 };
+      const loc = locate(sp, ip.x, ip.y);
+      const dt = (getTag(e, DT_TAG) || '').trim();
+      const prod = productLevels(dt);
+      const struct = inherit(loc.page ? sheetStructure(loc.page.meta) : null, ownStructure(e));
+      const full = prod ? formatRefdes({ aspects: { ...struct.aspects, '-': prod } }, { order: data?.order }) : '';
+      let type = (getTag(e, TYPE_TAG) || '').trim();
+      const partId = (getTag(e, CAT_TAG) || '').trim();
+      let spec = parseCableType(type);
+      let rec = null;
+      if (partId && opt.lookup) { try { rec = opt.lookup(partId); } catch { rec = null; } }
+      if (rec?.kind === 'CABLE') {
+        const el = rec.electrical || {};
+        if (!spec && el.S_mm2 > 0) {
+          const n = el.cores?.[0] || null;
+          if (n) spec = { n, cs: el.S_mm2, pe: n >= 3, shield: false, pairs: 0 };
+        }
+        if (!type) type = [rec.series || rec.partNo || rec.description || partId, spec ? coresText(spec) : ''].filter(Boolean).join(' ');
+      }
+      const shield = yes(getTag(e, SHIELD_TAG)) || !!spec?.shield;
+      const manual = (getTag(e, CORES_TAG) || '').trim();
+      const cores = manual ? parseCoreList(manual, spec?.cs ?? null) : spec ? defaultCores({ ...spec, shield }) : [];
+      if (manual && shield && !cores.some((c) => c.role === 'SH')) cores.push({ id: 'SH', color: '', cs: null, role: 'SH', no: cores.length + 1 });
+      out.push({
+        uid: e.uid || null, key: full || dt || `#${e.uid || `${sp.sheet}#${id}`}`, dt, full, e, doc: sp.doc, id, sheet: sp.sheet, type, partId, rec,
+        length: num(getTag(e, LEN_TAG)), from: (getTag(e, FROM_TAG) || '').trim(), to: (getTag(e, TO_TAG) || '').trim(), shield, spec, cores,
+        page: loc.page, cell: loc.cell, pt: loc.pt, loc,
+      });
+    }
+  }
+  return out.sort((a, b) => natural(a.key, b.key));
+}
+
+/** Kablo dizini: uid / tam tanım / DT → kablo */
+export function cableIndex(cables) {
+  const byUid = new Map(), byKey = new Map();
+  for (const c of cables) {
+    if (c.uid) byUid.set(c.uid, c);
+    for (const k of [c.full, c.dt, c.key]) if (k && !byKey.has(potKey(k))) byKey.set(potKey(k), c);
+  }
+  return { byUid, byKey, resolve: (r) => (r ? byUid.get(r) || byKey.get(potKey(r)) || null : null) };
+}
+
+/**
+ * Tellerin damar kullanımı.
+ * @returns {Map<cable, {cable, cores: Map<coreId, wire[]>, unknown: wire[], wires: wire[]}>} + .orphans (kablosu bulunamayan teller)
+ */
+export function cableUsage(sn, cables) {
+  const idx = cableIndex(cables);
+  const out = new Map(cables.map((c) => [c, { cable: c, cores: new Map(), unknown: [], wires: [] }]));
+  out.orphans = [];
+  for (const w of sn.wires) {
+    const r = w.data?.cable;
+    if (!r) continue;
+    const c = idx.resolve(r);
+    if (!c) { out.orphans.push(w); continue; }
+    const u = out.get(c);
+    u.wires.push(w);
+    const core = String(w.data.core ?? '').trim();
+    const co = c.cores.find((x) => x.id === core) || c.cores.find((x) => potKey(x.id) === potKey(core));
+    if (!co) { u.unknown.push(w); continue; }
+    if (!u.cores.has(co.id)) u.cores.set(co.id, []);
+    u.cores.get(co.id).push(w);
+  }
+  return out;
+}
+
+/** L1/L2/L3 → sıra (diğer fazlar adlarına göre) */
+const phaseRank = (name) => { const m = /^L?([123])$/i.exec(String(name ?? '').trim()); return m ? +m[1] : 9; };
+
+/**
+ * Otomatik damar ataması: her sinyal bir damar. PE → yeşil-sarı, N → mavi, L1/L2/L3 → sıradaki faz damarları (BN, BK, GY),
+ * öteki potansiyeller → sıradaki boş damar (yeşil-sarı ve mavi kullanılmaz; ekran hiç kullanılmaz).
+ * @param {object} cable  collectCables kaydı
+ * @param {object[]} wires sn.wires öğeleri
+ * @param {{keep?: Map<coreId, signal>}} o keep: bu kabloda zaten dolu damarlar (yeniden kullanılmaz)
+ * @returns {{assign: Map<wire, coreId>, overflow: object[] (damar bulunamayan sinyaller)}}
+ */
+export function autoAssign(cable, wires, o = {}) {
+  const assign = new Map(), overflow = [];
+  const used = new Set(o.keep ? [...o.keep.keys()] : []);
+  const free = (pred) => cable.cores.find((c) => !used.has(c.id) && c.role !== 'SH' && pred(c));
+  const bySig = new Map();
+  for (const w of wires) { const s = w.signal || w; if (!bySig.has(s)) bySig.set(s, []); bySig.get(s).push(w); }
+  const groups = [...bySig].map(([s, ws]) => ({ s, ws, type: ws[0].potential?.type || '', name: ws[0].signal?.name || ws[0].potential?.name || '' }));
+  const rank = (g) => (g.type === 'PE' ? 0 : g.type === 'N' ? 1 : g.type === 'L' ? 2 : 3);
+  groups.sort((a, b) => rank(a) - rank(b) || phaseRank(a.name) - phaseRank(b.name) || natural(a.name, b.name) || (a.s.index ?? 0) - (b.s.index ?? 0));
+  for (const g of groups) {
+    let c = null;
+    if (g.type === 'PE' || g.type === 'PEN') c = free((x) => x.role === 'PE');
+    else if (g.type === 'N') c = free((x) => x.role === 'N') || free((x) => x.role === 'L' || x.role === '');
+    else c = free((x) => x.role === 'L' || x.role === '');
+    if (!c) { overflow.push(g); continue; }
+    used.add(c.id);
+    for (const w of g.ws) assign.set(w, c.id);
+  }
+  return { assign, overflow };
+}
+
+/** Tel → (kablo, damar) yazımı: Map<doc, change[]>. core null → atama kaldırılır */
+export function wireCableChanges(assign, cableRef) {
+  const per = new Map();
+  for (const [w, core] of assign) {
+    const it = w.doc.items.get(w.id);
+    if (!it) continue;
+    const before = structuredClone(it.e), after = structuredClone(it.e);
+    const d = { ...(after._wire && typeof after._wire === 'object' ? after._wire : {}) };
+    if (core == null || cableRef == null) { delete d.cable; delete d.core; } else { d.cable = cableRef; d.core = String(core); }
+    if (Object.keys(d).length) after._wire = d; else delete after._wire;
+    if (JSON.stringify(before._wire ?? null) === JSON.stringify(after._wire ?? null)) continue;
+    if (!per.has(w.doc)) per.set(w.doc, []);
+    per.get(w.doc).push({ id: w.id, before, after });
+  }
+  return per;
+}
+
+/** Kablonun bağlı uçları: teller yukarıdan aşağı (eşitse soldan sağa) yönlendirilir; baş uçlar "kaynak", son uçlar "hedef" */
+export function cableEnds(sn, usage) {
+  const A = new Set(), B = new Set();
+  for (const w of usage.wires) {
+    const p0 = w.pts[0], p1 = w.pts[w.pts.length - 1];
+    const flip = p1[1] > p0[1] + 1e-9 || (Math.abs(p1[1] - p0[1]) <= 1e-9 && p1[0] < p0[0]);
+    const [a, b] = flip ? [w.ends[1], w.ends[0]] : [w.ends[0], w.ends[1]];
+    for (const n of a) A.add(n.ref.split(':')[0]);
+    for (const n of b) B.add(n.ref.split(':')[0]);
+  }
+  return { from: [...A].sort(natural).join(', '), to: [...B].filter((x) => !A.has(x)).sort(natural).join(', ') || [...B].sort(natural).join(', ') };
+}
+
+// ---------------------------------------------------------------- rapor satırları
+
+/** Kablo listesi satırları (rapor kaynağı "cables") */
+export function cableRows(sn, cables, usage = cableUsage(sn, cables), pattern = '/{S}.{C}') {
+  return cables.map((c) => {
+    const u = usage.get(c);
+    const ends = cableEnds(sn, u);
+    const n = c.cores.filter((x) => x.role !== 'SH').length;
+    const used = u.cores.size;
+    return {
+      dt: c.full || c.dt || '(DT yok)', type: c.type, from: c.from || ends.from, to: c.to || ends.to, length: c.length,
+      cores: `${c.spec ? coresText(c.spec) : n ? `${n} damar` : '?'}${n ? ` (${used}/${n})` : ''}`, coreCount: n, used, free: Math.max(0, n - used),
+      shield: c.shield ? 'Evet' : '', partId: c.partId, page: c.page?.no ?? '', sheet: c.sheet, address: locAddress(c.loc, pattern), uid: c.uid || '',
+    };
+  });
+}
+/** Kablo damar planı satırları (rapor kaynağı "cablecores") */
+export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
+  const out = [];
+  for (const c of cables) {
+    const u = usage.get(c);
+    for (const co of c.cores) {
+      const ws = u.cores.get(co.id) || [];
+      const w = ws[0];
+      out.push({
+        cable: c.full || c.dt || '(DT yok)', type: c.type, core: co.id, no: co.no, color: co.color, colorName: COLORS[co.color] || '', role: co.role,
+        roleLabel: ROLES[co.role] ?? '', potential: w?.potential?.name || w?.signal?.name || '', wire: [...new Set(ws.map((x) => x.data?.no).filter(Boolean))].join(', '),
+        from: w ? [...new Set(ws.flatMap((x) => x.ends[0].map((n) => n.ref)))].join(', ') : '', to: w ? [...new Set(ws.flatMap((x) => x.ends[1].map((n) => n.ref)))].join(', ') : '',
+        used: ws.length ? 'Evet' : '',
+      });
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- denetim
+
+const CLAUSE = 'IEC 81346-2 (W kablo); damar renkleri HD 308 S2, IEC 60445 Madde 6.2, IEC 60204-1 Madde 13.2.2';
+export const CODES = {
+  NOTYPE: { code: 'KBL.TIPYOK', severity: 'warning', title: 'Kablonun damarları belirlenemedi (tip / katalog yok)', fix: 'KABLOTIP özniteliğine "5G1,5" gibi tip yazın ya da DAMARLAR listesini girin', fixCmd: 'KABLO' },
+  NOCABLE: { code: 'KBL.KABLOYOK', severity: 'error', title: 'Tel, tanımı olmayan bir kabloya atanmış', fix: 'Kablo tanımını geri getirin ya da atamayı kaldırın', fixCmd: 'KABLO' },
+  NOCORE: { code: 'KBL.DAMARYOK', severity: 'error', title: 'Tel, kabloda olmayan bir damara atanmış', fix: 'KABLO ile damarı yeniden atayın', fixCmd: 'KABLO' },
+  DOUBLE: { code: 'KBL.DAMARCIFT', severity: 'error', title: 'Bir damar birden çok bağlantıda (farklı sinyaller)', fix: 'Damarları yeniden atayın (otomatik atama)', fixCmd: 'KABLO' },
+  PECORE: { code: 'KBL.PERENK', severity: 'error', title: 'Yeşil-sarı damar kuralı: PE yalnız yeşil-sarı damarda, yeşil-sarı damar yalnız PE', fix: 'Damar atamasını düzeltin', fixCmd: 'KABLO' },
+  FULL: { code: 'KBL.DAMARYETMEZ', severity: 'error', title: 'Kablodaki damar sayısı bağlantılara yetmiyor', fix: 'Daha çok damarlı kablo seçin ya da bağlantıları bölün', fixCmd: 'KABLO' },
+  EMPTY: { code: 'KBL.BOS', severity: 'info', title: 'Kabloya hiç bağlantı atanmamış', fix: 'KABLO ile telleri seçip kabloya atayın', fixCmd: 'KABLO' },
+  DUP: { code: 'KBL.DTCIFT', severity: 'error', title: 'Aynı kablo tanımı (DT) birden çok kez', fix: 'Kablolardan birinin DT\'sini değiştirin' },
+};
+const cref = (c) => ({ sheet: c.sheet, id: c.id, uid: c.uid || null });
+const wref = (w) => ({ sheet: w.sheet, id: w.id, uid: w.uid || null });
+
+/** Kablo bulguları (ham) */
+export function cableFindings(sn, cables, usage = cableUsage(sn, cables)) {
+  const out = [];
+  const F = (C, ents, message, key = '') => out.push({ code: C.code, severity: C.severity, message, fix: C.fix, fixCmd: C.fixCmd || null, clause: C.clause || CLAUSE, refs: { ents, uids: ents.map((r) => r.uid).filter(Boolean) }, ...(key ? { key } : {}) });
+  const seen = new Map();
+  for (const c of cables) {
+    const k = potKey(c.full || c.dt);
+    if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], `${c.full || c.dt}: iki kablo tanımı`, k); else seen.set(k, c); }
+    const u = usage.get(c);
+    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], `${c.key}: damarlar belirlenemedi (tip "${c.type || ''}")`);
+    if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], `${c.key}: atanmış bağlantı yok`); continue; }
+    for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], `${c.key}: "${w.data.core ?? ''}" damarı yok (tel ${w.data.no || ''})`, w.key);
+    for (const [id, ws] of u.cores) {
+      const sigs = new Set(ws.map((w) => w.signal));
+      if (sigs.size > 1) F(CODES.DOUBLE, ws.map(wref), `${c.key}: ${id} damarı ${sigs.size} ayrı bağlantıda`, id);
+      const co = c.cores.find((x) => x.id === id);
+      for (const s of sigs) {
+        const t = s.potential?.type || '';
+        const name = s.name || s.potential?.name || '(adsız)';
+        if ((co.color === 'GNYE' || co.role === 'PE') && t !== 'PE' && t !== 'PEN') F(CODES.PECORE, ws.filter((w) => w.signal === s).map(wref), `${c.key}: yeşil-sarı ${id} damarı ${name} potansiyelinde`, `${id}|g`);
+        else if (t === 'PE' && co.color !== 'GNYE') F(CODES.PECORE, ws.filter((w) => w.signal === s).map(wref), `${c.key}: PE, ${id} (${co.color || 'renksiz'}) damarında — yeşil-sarı olmalı`, `${id}|p`);
+      }
+    }
+    const nSig = new Set(u.wires.map((w) => w.signal)).size;
+    const nCore = c.cores.filter((x) => x.role !== 'SH').length;
+    if (nCore && nSig > nCore) F(CODES.FULL, [cref(c)], `${c.key}: ${nSig} bağlantı, ${nCore} damar`);
+  }
+  for (const w of usage.orphans) F(CODES.NOCABLE, [wref(w)], `Tel ${w.data?.no || ''} (${w.sheet}): "${w.data.cable}" kablosu bulunamadı`, w.key);
+  return out;
+}
+
+// ---------------------------------------------------------------- kablo tanımı nesnesi
+
+/** Kablo tanımı bloğu (yoksa oluşturur): eğik çizgi (telleri keser) + küçük daire */
+export function ensureCableBlock(doc) {
+  if (!doc?.blocks) return null;
+  if (doc.blocks.has(CABLE_BLOCK)) return doc.blocks.get(CABLE_BLOCK);
+  const P = { layer: '0', colorIndex: 0 };
+  const blk = {
+    name: CABLE_BLOCK, basePoint: { x: 0, y: 0, z: 0 },
+    entities: [
+      { type: 'LINE', ...P, startPoint: { x: -0.5, y: -0.15, z: 0 }, endPoint: { x: 0.5, y: 0.15, z: 0 } },
+      { type: 'CIRCLE', ...P, center: { x: -0.5, y: -0.15, z: 0 }, radius: 0.05, extrusionDirection: { x: 0, y: 0, z: 1 } },
+    ],
+  };
+  doc.blocks.set(CABLE_BLOCK, blk);
+  return blk;
+}
+/**
+ * Kablo tanımı nesnesi (INSERT; öznitelikler). setAttr: src/devices.js.
+ * @param {{dt, type?, partId?, length?, from?, to?, shield?, cores?}} spec
+ */
+export function cableDefEntity(x, y, spec, size, setAttr, layer = CABLE_LAYER) {
+  const e = { type: 'INSERT', layer, colorIndex: 256, name: CABLE_BLOCK, insertionPoint: { x, y, z: 0 }, xScale: size, yScale: size, rotation: 0, attribs: [] };
+  setAttr(e, DT_TAG, spec.dt, { local: [0.55, 0.2], halign: 0, valign: 2, height: 0.18 });
+  if (spec.type) setAttr(e, TYPE_TAG, spec.type, { local: [0.55, -0.05], halign: 0, valign: 2, height: 0.14 });
+  if (spec.partId) setAttr(e, CAT_TAG, spec.partId, { hidden: true });
+  if (spec.length != null && spec.length !== '') setAttr(e, LEN_TAG, String(spec.length), { hidden: true });
+  if (spec.from) setAttr(e, FROM_TAG, spec.from, { hidden: true });
+  if (spec.to) setAttr(e, TO_TAG, spec.to, { hidden: true });
+  if (spec.shield) setAttr(e, SHIELD_TAG, '1', { hidden: true });
+  if (spec.cores) setAttr(e, CORES_TAG, spec.cores, { hidden: true });
+  return e;
+}

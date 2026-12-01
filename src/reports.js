@@ -364,6 +364,17 @@ export const SOURCES = {
     note: 'Kablo modeli henüz yok: kablo listesi Dalga 2c-11 (klemens/kablo modeli) registerReportSource("cables") ile bağlanınca dolar.',
     fields: [['dt', 'Kablo'], ['type', 'Tip'], ['from', 'Kaynak'], ['to', 'Hedef'], ['length', 'Uzunluk (m)'], ['cores', 'Damar']],
   },
+  // d2z/schemnet: tel listesi ve kablo damar planı (src/ext/schemnet.js registerReportSource ile dolar)
+  wires: {
+    label: 'Tel listesi (yer tutucu)', rows: () => [], placeholder: true,
+    note: 'Tel listesi şema ağı birimi (src/ext/schemnet.js) registerReportSource("wires") ile bağlanınca dolar.',
+    fields: [['no', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef'], ['potential', 'Potansiyel'], ['color', 'Renk'], ['cs', 'Kesit'], ['cable', 'Kablo'], ['core', 'Damar'], ['page', 'Sayfa']],
+  },
+  cablecores: {
+    label: 'Kablo damar planı (yer tutucu)', rows: () => [], placeholder: true,
+    note: 'Damar planı şema ağı birimi (src/ext/schemnet.js) registerReportSource("cablecores") ile bağlanınca dolar.',
+    fields: [['cable', 'Kablo'], ['core', 'Damar'], ['color', 'Renk'], ['roleLabel', 'İşlev'], ['potential', 'Potansiyel'], ['wire', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef']],
+  },
 };
 for (const s of Object.values(SOURCES)) s.fields = s.fields.map(([key, label]) => ({ key, label }));
 
