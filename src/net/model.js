@@ -290,7 +290,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const r = n.row || {};
     addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow });
     const id = `B:${n.ck}`;
-    addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), mat: r.mat || 'Cu' } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
+    addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), Spe: num(r.Spe), mat: r.mat || 'Cu', n: num(r.n) || 1 } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
   }
 
   for (const k of Object.keys(N.switches)) if (!M.switches.has(k)) issue('staleSwitch', 'info', `Kayıtlı şalter ayarı "${k}" artık modelde yok (pano / devre silinmiş ya da adı değişmiş)`, [k]);

@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable } from './boq.js';
+import { normCable, parallelCount } from './boq.js';
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitLabel, currencyCode, toCsv, csvNum } from './prices.js';
@@ -96,7 +96,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const c of pn.circuits || []) {
-      add('Kablolar', normCable(c.cable), 'm', +c.L || 0, pn.name);
+      add('Kablolar', normCable(c.cable), 'm', (+c.L || 0) * parallelCount(c), pn.name);
       const row = r?.rows?.find((x) => x.no === c.no && !x.virtual);
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -104,7 +104,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       const k = rcdOf(c);
       if (k) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
-    if (pn.feeder?.cable) add('Kablolar', normCable(pn.feeder.cable), 'm', +pn.feeder.L || 0, pn.name, 'pano besleme hatları dahil');
+    if (pn.feeder?.cable) add('Kablolar', normCable(pn.feeder.cable), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, 'pano besleme hatları dahil');
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
