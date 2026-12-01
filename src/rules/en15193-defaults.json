@@ -1,0 +1,74 @@
+{
+  "_aciklama": "EN 15193-1 aydınlatma enerjisi (LENI) basit yöntem varsayılanları. YALNIZ madde numarası, sayısal değer ve VoltCAD ekibinin kendi sözleriyle yazdığı kısa notlar içerir; standart metni aktarılmamıştır. Bağıntının yapısı EN 15193-1:2017'nin yaygın yayımlanmış özetlerinden yeniden türetilmiştir. Sayısal varsayılanlar (tD/tN, FOC, FA bağıntısı, FD,C, parazitik değerler) EN 15193:2007 Ek F'nin yaygın biçimde yayımlanmış değerleridir ve VoltCAD ekibince birincil kaynaktan DOĞRULANMAMIŞTIR. Her bölümdeki 'kullanici_dogruladi' alanı false'tur: kullanıcı lisanslı TS EN 15193-1 nüshasından doğrulayıp LENI komutundaki 'Varsayılan tablosu (JSON)' ile kendi değerlerini yükleyebilir (.vcad'de saklanır).",
+  "id": "en15193",
+  "sema": "voltcad.en15193/1",
+  "surum": "EN 15193-1:2017 basit yöntem; varsayılanlar EN 15193:2007 Ek F (doğrulanmalı)",
+  "kaynak": "EN 15193-1:2017 madde 5–6 (yöntem ve bağıntılar; madde numaraları doğrulanmalı), EN 15193:2007 Ek F (varsayılan değerler; doğrulanmalı)",
+  "kullanici_dogruladi": false,
+  "formul": {
+    "madde": "EN 15193-1:2017 §6 (aydınlatma enerji ihtiyacı; madde no. doğrulanmalı)",
+    "WL": "W_L = Σ Pn · FC · FO · (tD · FD + tN) / 1000   [kWh/a]",
+    "WP": "W_P = Σ { Ppc · [ty − (tD + tN)] + Pem · te } / 1000   [kWh/a]",
+    "LENI": "LENI = (W_L + W_P) / A   [kWh/(m²·a)]",
+    "kullanici_dogruladi": false
+  },
+  "ty_h": 8760,
+  "bina_tipleri": {
+    "_not": "Yıllık gündüz (tD) ve gece (tN) kullanım saatleri. EN 15193:2007 Ek F tablosunun yaygın yayımlanmış değerleri — doğrulanmalı. Proje kullanım programı biliniyorsa bölgede doğrudan saat girilmelidir.",
+    "buro": { "ad": "Büro", "tD": 2250, "tN": 250, "FA": 0.2, "kullanici_dogruladi": false },
+    "egitim": { "ad": "Eğitim", "tD": 1800, "tN": 200, "FA": 0.2, "kullanici_dogruladi": false },
+    "hastane": { "ad": "Hastane", "tD": 3000, "tN": 2000, "FA": 0, "kullanici_dogruladi": false },
+    "otel": { "ad": "Otel", "tD": 3000, "tN": 2000, "FA": 0, "kullanici_dogruladi": false },
+    "restoran": { "ad": "Restoran", "tD": 1250, "tN": 1250, "FA": 0, "kullanici_dogruladi": false },
+    "spor": { "ad": "Spor tesisi", "tD": 2000, "tN": 2000, "FA": 0, "kullanici_dogruladi": false },
+    "perakende": { "ad": "Perakende", "tD": 3000, "tN": 2000, "FA": 0, "kullanici_dogruladi": false },
+    "imalat": { "ad": "İmalat", "tD": 2500, "tN": 1500, "FA": 0, "kullanici_dogruladi": false }
+  },
+  "FO": {
+    "madde": "EN 15193-1:2017 doluluk bağımlılık faktörü FO (madde no. doğrulanmalı); FOC değerleri EN 15193:2007 Ek F (doğrulanmalı)",
+    "_not": "FOC: kontrol sisteminin doluluk faktörü. FA (yokluk faktörü: mahalin kullanım saatlerinde boş kaldığı süre oranı) verilirse FO parçalı bağıntıyla hesaplanır: 0 ≤ FA < 0,2 → FO = 1 − (1 − FOC)·FA/0,2; 0,2 ≤ FA < 0,9 → FO = FOC + 0,2 − FA; 0,9 ≤ FA ≤ 1 → FO = (7 − 10·FOC)·(FA − 1). FA verilmezse FO = FOC alınır (basitleştirme). Bağıntı EN 15193:2007 özetlerinden alınmıştır — doğrulanmalı.",
+    "secenekler": {
+      "elle": { "ad": "Elle aç / kapa", "FOC": 1.0 },
+      "elle_otomatik_sondurme": { "ad": "Elle aç / kapa + otomatik toplu söndürme", "FOC": 0.95 },
+      "otomatik_ac_karartma": { "ad": "Otomatik aç / karartarak kapa", "FOC": 0.95 },
+      "otomatik_ac_kapa": { "ad": "Otomatik aç / otomatik kapa (varlık sensörü)", "FOC": 0.9 },
+      "elle_ac_karartma": { "ad": "Elle aç / karartarak kapa", "FOC": 0.9 },
+      "elle_ac_otomatik_kapa": { "ad": "Elle aç / otomatik kapa (yokluk sensörü)", "FOC": 0.8 }
+    },
+    "kullanici_dogruladi": false
+  },
+  "FD": {
+    "madde": "EN 15193-1:2017 gün ışığı bağımlılık faktörü FD (madde no. doğrulanmalı); FD,C değerleri örnektir",
+    "_not": "Basit yöntem: FD = 1 − FD,S · FD,C · (A_D / A). FD,S (gün ışığı sağlama faktörü) bölgede kullanıcı girer (gün ışığı hesabı Dalga 2f'de gelecek); A_D gün ışığından yararlanan alan. FD,C kontrol tipine göre aşağıdaki ÖRNEK değerlerdir — doğrulanmalı. Bölgede FD doğrudan da girilebilir.",
+    "kontrol": {
+      "yok": { "ad": "Gün ışığı kontrolü yok", "FDC": 0 },
+      "elle": { "ad": "Elle", "FDC": 0.2 },
+      "otomatik_ac_kapa": { "ad": "Otomatik (aç / kapa)", "FDC": 0.6 },
+      "otomatik_karartma": { "ad": "Otomatik, gün ışığına bağlı karartma", "FDC": 0.75 }
+    },
+    "kullanici_dogruladi": false
+  },
+  "FC": {
+    "madde": "EN 15193-1:2017 sabit aydınlık düzeyi faktörü FC (madde no. doğrulanmalı)",
+    "_not": "Kontrol yoksa FC = 1. Sabit aydınlık düzeyi kontrolünde yaklaşık FC ≈ (1 + MF)/2 (EN 15193:2007 özetleri; doğrulanmalı); daha doğru değer BAKIM (CIE 97) yardımcısının FC integrali ya da MF'nin doğrusal düştüğü kabulüyle FC = MF·ln(1/MF)/(1 − MF) olabilir.",
+    "yontemler": {
+      "yok": { "ad": "Sabit aydınlık düzeyi kontrolü yok (FC = 1)" },
+      "yaklasik": { "ad": "FC ≈ (1 + MF)/2" },
+      "dogrusal": { "ad": "FC = MF·ln(1/MF)/(1 − MF) (MF doğrusal düşer)" },
+      "elle": { "ad": "Elle girilen FC" }
+    },
+    "kullanici_dogruladi": false
+  },
+  "parazitik": {
+    "madde": "EN 15193-1:2017 parazitik enerji W_P (madde no. doğrulanmalı); varsayılan değerler EN 15193:2007 Ek F özetlerinden (doğrulanmalı)",
+    "_not": "Ppc: kontrol sisteminin bekleme gücü [W] (aydınlatma kapalıyken çekilir). Pem: acil aydınlatma akü şarj gücü [W], te: şarj süresi [h/a]. Güçler bilinmiyorsa alan başına varsayılan yıllık enerji kullanılabilir.",
+    "te_h": 8760,
+    "varsayilan_kWh_m2": { "acil": 1, "kontrol": 5 },
+    "kullanici_dogruladi": false
+  },
+  "karartma": {
+    "_not": "Sahne / kontrol grubu kullanım programında karartma düzeyi k (ışık akısı oranı) → güç oranı p(k) = p0 + (1 − p0)·k (k > 0); k = 0 kapalı (bekleme gücü parazitik enerjiye girer). p0 sürücünün akıdan bağımsız güç payıdır: ürün verisinden girilmelidir — 0,1 proje kabulüdür, standart değeri değildir.",
+    "p0": 0.1,
+    "kullanici_dogruladi": false
+  }
+}
