@@ -11,6 +11,7 @@
 import { writeXlsx, readWorkbook, parseCsv, toCsv } from './xlsx.js';
 import { parseCell, formatCell, sameValue, parseTsv, toTsv } from './ui/grid.js';
 import { MISSING } from './datagrid.js';
+import { decodeBytes } from './prices.js';
 
 export const PROFILE_SCHEMA = 'voltcad.xlsprofile/1';
 export const META_SHEET = '_VoltCAD';
@@ -125,7 +126,7 @@ export function exportCsv(source, profile, opt = {}) {
 export function readTable(name, data) {
   const ext = String(name || '').split('.').pop().toLowerCase();
   if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(data instanceof Uint8Array ? data : new Uint8Array(data));
-  const text = typeof data === 'string' ? data : new TextDecoder('utf-8').decode(data instanceof Uint8Array ? data : new Uint8Array(data));
+  const text = typeof data === 'string' ? data : decodeBytes(data instanceof Uint8Array ? data : new Uint8Array(data)); // UTF-8 / UTF-16 BOM; UTF-8 geçersizse Windows-1254 (Excel "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasıdır)
   const base = String(name || 'Tablo').replace(/\.[^.]+$/, '');
   const rows = ext === 'csv' ? parseCsv(text) : (ext === 'txt' || ext === 'tsv' || text.includes('\t')) ? parseTsv(text) : parseCsv(text);
   return { sheets: [{ name: base, rows }] };
@@ -213,6 +214,8 @@ export function diffTable(source, rows) {
       if (text === MISSING) return;
       const cur = val(row, col);
       const ro = typeof col.readOnly === 'function' ? (() => { try { return !!col.readOnly(row); } catch { return true; } })() : !!col.readOnly;
+      // boş hücre + belgede de boş görünen değer (ör. eşit olmayan X/Y ölçeğinde NaN "Ölçek"): değişiklik yok, hata değil
+      if (cellStr(text).trim() === '' && formatCell(col, cur, { decimalComma: false }) === '') return;
       const p = parseCell(col, text, row);
       if (ro) {
         const shown = formatCell(col, cur, { decimalComma: false });

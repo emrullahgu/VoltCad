@@ -441,6 +441,9 @@ export class GridModel {
     const step = { label, cells: [] };
     const errors = [];
     let applied = 0, skipped = 0;
+    // anahtarla verilen öğeler için görünüm sırası yalnız hata raporunda gerekir: ters dizin tembel ve bir kez kurulur (O(n))
+    let inv = null;
+    const vrOfIndex = (i) => { if (!inv) { inv = new Map(); this.view.forEach((x, k) => inv.set(x, k)); } return inv.has(i) ? inv.get(i) : -1; };
     for (const it of items || []) {
       let vr = it.vr, c = it.c;
       if (c == null && it.colKey != null) c = this.colIndex(it.colKey);
@@ -448,17 +451,16 @@ export class GridModel {
       let i = vr != null ? this.view[vr] : this.byKey.get(it.key);
       if (i == null || !col) { skipped++; continue; }
       const row = this.rows[i], key = this.keyOf(row, i);
-      if (vr == null) vr = this.view.indexOf(i);
       const ro = typeof col.readOnly === 'function' ? (() => { try { return !!col.readOnly(row); } catch { return true; } })() : !!col.readOnly;
       if (ro) { skipped++; continue; }
       let value;
       if ('value' in it) {
         const p = parseCell(col, it.value, row);
-        if (!p.ok) { errors.push({ vr, c, key, colKey: col.key, error: p.error }); continue; }
+        if (!p.ok) { errors.push({ vr: vr ?? vrOfIndex(i), c, key, colKey: col.key, error: p.error }); continue; }
         value = p.value;
       } else {
         const p = parseCell(col, it.text, row);
-        if (!p.ok) { errors.push({ vr, c, key, colKey: col.key, error: p.error }); continue; }
+        if (!p.ok) { errors.push({ vr: vr ?? vrOfIndex(i), c, key, colKey: col.key, error: p.error }); continue; }
         value = p.value;
       }
       const before = this._snap(key, col.key);

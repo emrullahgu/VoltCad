@@ -110,6 +110,7 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
   `_VoltCAD` üst veri sayfası (biçim, profil, kaynak, parametreler JSON, satır sayısı, eşleme, tarih). Yazıcı:
   `src/xlsx.js writeXlsx` (fflate; ek bağımlılık yok).
 - **TXT:** sekmeli metin, UTF-8 BOM (ATTOUT biçimi; Excel doğrudan açar). **CSV:** `;` ayraç, ondalık virgül, BOM.
+- **İçe aktarma kodlaması:** .txt / .tsv / .csv önce UTF-8 (BOM'lu / BOM'suz) ya da UTF-16 BOM olarak okunur; UTF-8 geçersizse Windows-1254 (Türkçe Excel'in "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasındadır). Boş hücre, belgede de boş görünen değerle (ör. X/Y ölçeği eşit olmayan bloğun "Ölçek" sütunu) karşılaştırıldığında değişiklik sayılmaz.
 - **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir
   (Türkçe büyük harfe katlanarak). Satır, ilk kullanılabilir eşleme seçeneğiyle bulunur (UID → HANDLE; PANO+Devre; ID).
   Yalnız **değişen ve düzenlenebilir** hücreler bekleyen düzenleme olur. Raporlanır: eşleşen satır, değişecek hücre,
