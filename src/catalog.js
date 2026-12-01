@@ -9,6 +9,7 @@
 // (pn.feeder.cableCatalogId), devre koruma cihazı (c.catalogId) ve devre kablosu (c.cableCatalogId) değerlerini katalogdan
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
+import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 
 export const CATALOG_SCHEMA = 'voltcad.catalog/1';
 export const CATALOG_XKEY = 'catid';
@@ -20,7 +21,9 @@ export const KINDS = {
   MCB: 'Minyatür devre kesici (MCB)', RCBO: 'Kaçak akım korumalı MCB (RCBO)', MCCB: 'Kompakt şalter (MCCB)', ACB: 'Açık tip şalter (ACB)',
   FUSE: 'Sigorta', RCD: 'Kaçak akım rölesi (RCCB)', SPD: 'Parafudr (SPD)', CONTACTOR: 'Kontaktör', TERMINAL: 'Klemens',
   CABLE: 'Kablo', BUSWAY: 'Bara kanalı', TRAFO: 'Transformatör', GEN: 'Jeneratör', UPS: 'KGK (UPS)', ENCLOSURE: 'Pano / muhafaza',
-  RAIL: 'Ray', DUCT: 'Kablo kanalı', PLC: 'PLC', LUMINAIRE: 'Armatür', SENSOR: 'Sensör', OTHER: 'Diğer',
+  RAIL: 'Ray', DUCT: 'Kablo kanalı', PLC: 'PLC', LUMINAIRE: 'Armatür', SENSOR: 'Sensör',
+  PV_MODULE: 'FV modülü', PV_INVERTER: 'FV eviricisi', // d2z/pvstrings: "pv" alanı src/pv/schema.js
+  OTHER: 'Diğer',
 };
 export const KIND_KEYS = Object.keys(KINDS);
 /** Koruma cihazı türleri (devre/ana şalter olarak uygulanabilir) */
@@ -129,6 +132,7 @@ export const RECORD_SCHEMA = {
     accessories: { type: 'array', items: { type: 'object', properties: { id: sn, partNo: sn, qty: num, desc: sn } } },
     commercial: { type: ['object', 'null'], properties: { maker: sn, orderNo: sn, gtin: sn, price: nn, currency: sn, poz_no: sn, unit: sn } },
     photometry: { type: ['object', 'null'] },
+    pv: { type: ['object', 'null'] },
     source: {
       type: 'object',
       required: ['type'],
@@ -285,6 +289,7 @@ export function normalizeRecord(input, { idPrefix = 'user', sourceType = null } 
       for (const k of NUM_KEYS[key]) if (r[key][k] != null) { const n = toNum(r[key][k]); if (n == null) delete r[key][k]; else r[key][k] = n; }
     } else r[key] = null;
   }
+  if (r.pv != null) r.pv = normalizePv(r.pv, r.kind, toNum); // d2z/pvstrings
   r.functionTemplates = Array.isArray(r.functionTemplates) ? r.functionTemplates : [];
   r.accessories = Array.isArray(r.accessories) ? r.accessories : [];
   r.source = { type: sourceType || 'user', ...(r.source || {}) };
@@ -342,6 +347,7 @@ export function validateRecord(rec) {
     if (el.uk_pct > 25) w('/electrical/uk_pct', 'uk % olarak girilmeli');
   }
   if (rec.source?.type === 'generic' && !rec.source.ref) e('/source/ref', 'jenerik kayıtta dayanak (ref) zorunlu');
+  { const p = checkPv(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d2z/pvstrings
   if (rec.trip?.curve_points) for (const side of ['lo', 'hi', 'hi_InGt32']) {
     const p = rec.trip.curve_points[side];
     if (Array.isArray(p) && p.some(([I, t]) => !(I > 0) || !(t > 0))) e(`/trip/curve_points/${side}`, 'akım ve süre pozitif olmalı');
@@ -513,7 +519,7 @@ export function searchCatalog(entries, q = {}) {
   res.sort((a, b) => b.score - a.score || KIND_KEYS.indexOf(a.rec.kind) - KIND_KEYS.indexOf(b.rec.kind) || sortKey(a.rec) - sortKey(b.rec) || a.rec.id.localeCompare(b.rec.id, 'tr'));
   return q.limit ? res.slice(0, q.limit) : res;
 }
-const sortKey = (r) => { const el = r.electrical || {}; return el.Sr_kVA ?? el.S_mm2 ?? el.In?.[0] ?? 0; };
+const sortKey = (r) => { if (PV_KINDS.includes(r.kind)) return pvSortKey(r); const el = r.electrical || {}; return el.Sr_kVA ?? el.S_mm2 ?? el.In?.[0] ?? 0; };
 
 // ---------------------------------------------------------------- özet / görüntü
 
@@ -530,6 +536,7 @@ export function rangeText(list, unit = 'A') {
 export function recordSummary(r) {
   const el = r.electrical || {}, p = [];
   if (r.kind === 'CABLE') p.push(`${nf(el.S_mm2)} mm² ${el.mat || 'Cu'}`, el.R20_ohm_km ? `R20 ${nf(el.R20_ohm_km, 4)} Ω/km` : '', el.X_ohm_km != null ? `X ${nf(el.X_ohm_km, 3)} Ω/km` : '');
+  else if (PV_KINDS.includes(r.kind)) p.push(pvSummary(r)); // d2z/pvstrings
   else if (r.kind === 'TRAFO') p.push(`${nf(el.Sr_kVA, 0)} kVA`, el.uk_pct ? `uk %${nf(el.uk_pct, 1)}` : '', el.Pk_W ? `Pk ${nf(el.Pk_W / 1000, 2)} kW` : '', el.P0_W ? `P0 ${nf(el.P0_W / 1000, 3)} kW` : '');
   else {
     if (el.poles) p.push(`${el.poles}P`);
