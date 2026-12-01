@@ -1,0 +1,23 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "kablo-listesi",
+  "name": "Kablo listesi",
+  "title": "KABLO LİSTESİ",
+  "description": "Yer tutucu: kablolar, tip, kaynak/hedef ve uzunluk. Veri kaynağı (cables) klemens/kablo modeli birimi (Dalga 2c-11) registerReportSource ile kaydolunca dolar. Jenerik VoltCAD şablonu.",
+  "source": "cables",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Sayfa %<PAFTANO>% / %<PAFTASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "sort": "dt",
+  "columns": [
+    { "field": "dt", "header": "Kablo", "w": 22 },
+    { "field": "type", "header": "Tip", "w": 36 },
+    { "field": "from", "header": "Kaynak", "w": 40 },
+    { "field": "to", "header": "Hedef", "w": 40 },
+    { "field": "cores", "header": "Damar", "w": 30 },
+    { "field": "length", "header": "Uzunluk", "unit": "m", "w": 16, "align": "right", "fmt": "num:1" }
+  ],
+  "totals": { "label": "Toplam", "fields": ["length"], "count": true },
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

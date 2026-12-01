@@ -921,6 +921,7 @@ async function publishLayouts() {
   } catch (err) { console.error(err); toast('PUBLISH başarısız: ' + err.message, true); } finally { busy(false); }
 }
 app.publish = publishLayouts;
+app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => renderLayoutTabs(); // eklentiler (RAPORLAR: rapor paftaları)
 
 // ---------- DIMSTYLE ----------
 app.dimStyleDialog = () => openDlg((f, resolve, close) => {
