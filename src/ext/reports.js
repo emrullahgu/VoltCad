@@ -42,7 +42,7 @@ export function setBuiltinForms(map) {
 setBuiltinForms(RAW);
 
 /** Kayıtlı (registerReportSource) + yerleşik kaynaklar */
-export const allSources = () => ({ ...SOURCES, ...(registry.reportSources || {}) });
+export function allSources() { return { ...SOURCES, ...(registry.reportSources || {}) }; }
 const regSources = () => registry.reportSources || {};
 
 /** Proje durumu: {selected: [id], toc, drawings, title, revisions: [], forms: {id: vform nesnesi}} */
