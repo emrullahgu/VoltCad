@@ -1,6 +1,6 @@
 // Basit belge (rapor) PDF düzen motoru: A4 sayfalar, başlık, paragraf (satır kaydırma), sayfa bölünmeli tablo,
 // üst/alt bilgi ve "Sayfa n / N". Ölçüler mm; yazı boyutu pt. Yazı tipleri: Helvetica / Helvetica-Bold / Symbol.
-import { textOps, buildPdf, deflate } from './pdf.js';
+import { textOps, buildPdf, deflate, DING } from './pdf.js';
 
 const PT = 72 / 25.4;
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
@@ -15,7 +15,7 @@ export function textW(s, pt, bold = false) {
   let w = 0;
   for (const ch of String(s)) {
     const b = BASE[ch] || ch, c = b.charCodeAt(0);
-    w += c >= 32 && c <= 126 ? HW[c - 32] : ch === 'ı' ? 278 : 600;
+    w += c >= 32 && c <= 126 ? HW[c - 32] : ch === 'ı' ? 278 : DING[ch] !== undefined ? 760 : 600;
   }
   return (w / 1000) * pt / PT * (bold ? 1.07 : 1);
 }
@@ -41,10 +41,12 @@ export class PdfDoc {
     this.pages = [];
     this.marks = []; // yer imleri: {title, level, page, y}
     this.links = []; // sayfa başına bağlantılar: [{x, y, w, h, page?, y?, uri?}] (mm)
+    this.imgs = []; // d2z/lightreport: sayfa başına görüntüler [{name, img}]; this.ding: ZapfDingbats kullanan sayfa indeksleri
+    this.ding = new Set();
     this.newPage();
   }
   get cw() { return this.W - this.ml - this.mr; }
-  newPage() { this.ops = []; this.pages.push(this.ops); this.links.push([]); this.y = this.H - this.mt - (this.header ? 6 : 0); }
+  newPage() { this.ops = []; this.pages.push(this.ops); this.links.push([]); (this.imgs ||= []).push([]); this.y = this.H - this.mt - (this.header ? 6 : 0); }
   /** Geçerli sayfa indeksi (0'dan) */
   get pageIndex() { return this.pages.length - 1; }
   /** Yer imi (PDF ana hattı): level 0 kök; y: hedef yükseklik (mm, alttan; varsayılan geçerli akış konumu) */
@@ -56,10 +58,44 @@ export class PdfDoc {
   text(x, y, s, pt = 10, { bold = false, align = 'left', color = null } = {}) {
     const w = textW(s, pt, bold);
     const xx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-    this.ops.push(`BT ${color ? color + ' rg ' : ''}1 0 0 1 ${n(xx * PT)} ${n(y * PT)} Tm ${textOps(String(s), pt, bold)} ET${color ? ' 0 0 0 rg' : ''}`);
+    const ding = /[✓✔✗✘]/.test(String(s));
+    if (ding) (this.ding ||= new Set()).add(this.pageIndex);
+    this.ops.push(`BT ${color ? color + ' rg ' : ''}1 0 0 1 ${n(xx * PT)} ${n(y * PT)} Tm ${textOps(String(s), pt, bold, { ding })} ET${color ? ' 0 0 0 rg' : ''}`);
   }
   line(x1, y1, x2, y2, w = 0.2) { this.ops.push(`${n(w * PT)} w ${n(x1 * PT)} ${n(y1 * PT)} m ${n(x2 * PT)} ${n(y2 * PT)} l S`); }
   rect(x, y, w, h, fill = '0.92 0.94 0.97') { this.ops.push(`${fill} rg ${n(x * PT)} ${n(y * PT)} ${n(w * PT)} ${n(h * PT)} re f 0 0 0 rg`); }
+  // ---- d2z/lightreport: vektörel yol ve raster görüntü ----
+  /**
+   * Çoklu çizgi / çokgen (mm). o: {w: çizgi kalınlığı mm, stroke: 'r g b' | null, fill: 'r g b' | null, close, dash: [mm, mm]}
+   */
+  path(pts, { w = 0.2, stroke = '0 0 0', fill = null, close = false, dash = null } = {}) {
+    const P = (pts || []).filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
+    if (P.length < 2 || (!stroke && !fill)) return;
+    const d = P.map((p, i) => `${n(p[0] * PT)} ${n(p[1] * PT)} ${i ? 'l' : 'm'}`).join(' ') + (close || fill ? ' h' : '');
+    const op = fill && stroke ? 'B' : fill ? 'f' : 'S';
+    this.ops.push(`q ${n(w * PT)} w${stroke ? ` ${stroke} RG` : ''}${fill ? ` ${fill} rg` : ''}${dash?.length ? ` [${dash.map((v) => n(v * PT)).join(' ')}] 0 d` : ''} ${d} ${op} Q`);
+  }
+  /** Daire (mm; 32 kenarlı çokgen) */
+  circle(cx, cy, r, o = {}) {
+    if (!(r > 0)) return;
+    const pts = [];
+    for (let i = 0; i < 32; i++) { const a = (i / 32) * 2 * Math.PI; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    this.path(pts, { ...o, close: true });
+  }
+  /**
+   * Raster görüntü (sol-alt köşe x, y; boyut w × h mm). img: {w, h, rgb: Uint8Array (w·h·3)} | {w, h, rgba} | {w, h, jpeg: Uint8Array}.
+   * RGBA'da saydamlık yumuşak maske (SMask) olur. Satırlar yukarıdan aşağıya.
+   */
+  image(x, y, w, h, img) {
+    if (!img || !(img.w > 0 && img.h > 0) || !(w > 0 && h > 0)) return false;
+    const n0 = img.w * img.h;
+    if (!(img.jpeg?.length || img.rgb?.length === n0 * 3 || img.rgba?.length === n0 * 4)) return false;
+    const list = this.imgs[this.pageIndex];
+    const name = `Im${list.length + 1}`;
+    list.push({ name, img });
+    this.ops.push(`q ${n(w * PT)} 0 0 ${n(h * PT)} ${n(x * PT)} ${n(y * PT)} cm /${name} Do Q`);
+    return true;
+  }
   // --- akış ---
   space(mm) { this.y -= mm; }
   heading(s, level = 1) {
@@ -155,7 +191,9 @@ export class PdfDoc {
         rect: [l.x * PT, l.y * PT, (l.x + l.w) * PT, (l.y + l.h) * PT],
         ...(l.uri ? { uri: l.uri } : { page: l.page + pageOffset, y: Number.isFinite(l.ty) ? l.ty * PT : undefined }),
       }));
-      out.push({ W: this.W * PT, H: this.H * PT, stream, ...(links.length ? { links } : {}) });
+      const images = [];
+      for (const { name, img } of this.imgs?.[i] || []) images.push(await pdfImage(name, img));
+      out.push({ W: this.W * PT, H: this.H * PT, stream, ...(links.length ? { links } : {}), ...(images.length ? { images } : {}), ...(this.ding?.has(i) ? { dingbats: true } : {}) });
     }
     return { pages: out, outline: outlineTree(this.marks, pageOffset) };
   }
@@ -163,6 +201,23 @@ export class PdfDoc {
     const { pages, outline } = await this.render();
     return buildPdf(pages, this.title, outline.length ? { outline } : {});
   }
+}
+
+/** PdfDoc.image girdisi → buildPdf görüntü kaydı (RGB / RGBA → Flate; JPEG olduğu gibi) */
+async function pdfImage(name, img) {
+  if (img.jpeg?.length) return { name, w: img.w, h: img.h, data: img.jpeg, filter: 'DCT' };
+  const n0 = img.w * img.h;
+  let rgb = img.rgb, a = null;
+  if (!rgb) {
+    rgb = new Uint8Array(n0 * 3); a = new Uint8Array(n0);
+    let opaque = true;
+    for (let i = 0; i < n0; i++) { rgb[i * 3] = img.rgba[i * 4]; rgb[i * 3 + 1] = img.rgba[i * 4 + 1]; rgb[i * 3 + 2] = img.rgba[i * 4 + 2]; a[i] = img.rgba[i * 4 + 3]; if (a[i] !== 255) opaque = false; }
+    if (opaque) a = null;
+  }
+  const z = await deflate(rgb);
+  const out = { name, w: img.w, h: img.h, data: z.data, filter: z.filter };
+  if (a) { const za = await deflate(a); out.alpha = { data: za.data, filter: za.filter }; }
+  return out;
 }
 
 /** Düz yer imi listesi ({title, level, page, y mm}) → iç içe ana hat ({title, page, y pt, children}) */

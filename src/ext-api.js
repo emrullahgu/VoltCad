@@ -374,3 +374,23 @@ export function ugrBackground(ctx) {
   for (const fn of registry.ugrBackgrounds) { try { const r = fn(ctx); if (r && r.Eind > 0) return r; } catch (err) { console.warn('UGR arka plan kaynağı', err); } }
   return null;
 }
+// ---- d2z/lightreport ----
+// Aydınlatma tasarım raporu (AYDRAPOR; src/light/lightreport.js, src/ext/lightreport.js; docs/features/lightreport.md):
+//   registerLightReportPart({key, label, engine?: 'indirect', assume?: (ctx) => string[], render?: (D, ctx) => void})
+//       Rapora eklenti katkısı: engine 'indirect' → "kullanılan motor" dolaylı bileşen yaklaşımı olarak yazılır (ör. radyozite);
+//       assume → kabuller listesine satırlar; render → ayrı rapor sayfası (D: PdfDoc, ctx: {model, fmt, mark}). Çıkış fonksiyonu döndürür.
+//   registerLightEnergySource((ctx) => ({rows: [{name, area, P, LPD?, LENI?, limit?, limitLabel?, ok?}], label?, note?}) | null)
+//       Enerji sayfası kaynağı (ör. LENI birimi). İlk dolu yanıt kullanılır; yoksa rapor LPD'yi kendisi hesaplar.
+registry.lightReportParts = registry.lightReportParts || [];
+registry.lightEnergySources = registry.lightEnergySources || [];
+export function registerLightReportPart(part) {
+  if (!part || typeof part !== 'object') return () => {};
+  registry.lightReportParts.push(part);
+  return () => { const i = registry.lightReportParts.indexOf(part); if (i >= 0) registry.lightReportParts.splice(i, 1); };
+}
+export function registerLightEnergySource(fn) { registry.lightEnergySources.push(fn); return () => { const i = registry.lightEnergySources.indexOf(fn); if (i >= 0) registry.lightEnergySources.splice(i, 1); }; }
+/** İlk dolu enerji yanıtı (rows dizisi dolu); hatalı kaynak yok sayılır */
+export function lightEnergy(ctx = {}) {
+  for (const fn of registry.lightEnergySources) { try { const r = fn(ctx); if (r && Array.isArray(r.rows) && r.rows.length) return r; } catch (err) { console.warn('Aydınlatma enerji kaynağı', err); } }
+  return null;
+}
