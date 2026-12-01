@@ -1,0 +1,96 @@
+// Hak ediş — revizyonlar arası metraj farkı (iki çizim sürümü ya da sözleşme keşfi ↔ güncel çizim) — saf mantık, DOM yok.
+// Kayıt / arayüz: src/ext/progress.js · belge: docs/features/progress.md
+//
+// Miktarlar her iki tarafta da keşif/maliyet modülünün aynı kurallarıyla (src/boqcost.js costQuantities) üretilir ve
+// kalem anahtarıyla ("kategori|kalem") eşlenir:
+//   Δq = q_yeni − q_eski,   Δ% = Δq / q_eski · 100 (q_eski = 0 ise yok)
+//   Birim fiyat (metraj birimi başına) önceliği: sözleşme kalemi (P × k × (1 + fire/100)) > güncel maliyet satırının etkin fiyatı (T / q)
+//   T_eski = round₂(q_eski · p), T_yeni = round₂(q_yeni · p), ΔT = T_yeni − T_eski
+//   Keşif artışı % = ΣΔT / ΣT_eski · 100 (yalnız fiyatı bilinen kalemler)
+import { round } from '../boqcost.js';
+
+export const DIFF_STATUS = { added: 'Eklendi', removed: 'Kalktı', changed: 'Değişti', same: 'Aynı' };
+
+/** Sözleşmeden metraj birimi başına fiyat: anahtar → {price, poz, unit} */
+export function pricesFromContract(contract) {
+  const m = new Map();
+  // net metraj birimi başına: P × k × (1 + fire/100) — dondurulan tutar net miktarla yeniden üretilir
+  for (const it of contract?.items || []) if (it.key && !m.has(it.key)) m.set(it.key, { price: (+it.price || 0) * (it.factor > 0 ? it.factor : 1) * (1 + (+it.waste || 0) / 100), poz: it.poz, src: 'sözleşme' });
+  return m;
+}
+/** Maliyet satırlarından etkin fiyat (fire, birim çarpanı ve kur dahil): anahtar → {price, poz} */
+export function pricesFromCost(cost) {
+  const m = new Map();
+  for (const L of cost?.lines || []) if ((L.status === 'ok' || L.status === 'warn') && L.qty > 0) m.set(L.key, { price: L.amount / L.qty, poz: L.poz, src: 'maliyet' });
+  return m;
+}
+/** Birden çok fiyat kaynağını öncelik sırasıyla birleştirir */
+export function mergePrices(...maps) {
+  const out = new Map();
+  for (const m of maps) for (const [k, v] of m || []) if (!out.has(k)) out.set(k, v);
+  return out;
+}
+
+/**
+ * İki metraj satır kümesinin farkı.
+ * @param {{key, cat, item, unit, qty}[]} oldRows eski (referans) sürüm
+ * @param {{key, cat, item, unit, qty}[]} newRows yeni sürüm
+ * @param {{prices?: Map<string, {price, poz}>, tol?: number, keepSame?: boolean}} o
+ */
+export function quantityDiff(oldRows, newRows, o = {}) {
+  const tol = o.tol ?? 1e-6;
+  const prices = o.prices || new Map();
+  const A = new Map((oldRows || []).map((r) => [r.key, r])), B = new Map((newRows || []).map((r) => [r.key, r]));
+  const keys = [...new Set([...A.keys(), ...B.keys()])];
+  const rows = [];
+  let tOld = 0, tNew = 0, nPriced = 0, nUnpriced = 0;
+  for (const k of keys) {
+    const a = A.get(k), b = B.get(k);
+    const qOld = round(+a?.qty || 0, 3), qNew = round(+b?.qty || 0, 3);
+    const dQty = round(qNew - qOld, 3);
+    const status = !a ? 'added' : !b ? 'removed' : Math.abs(dQty) > tol ? 'changed' : 'same';
+    if (status === 'same' && !o.keepSame) continue;
+    const pr = prices.get(k);
+    const r = { key: k, cat: (b || a).cat, item: (b || a).item, unit: (b || a).unit, qOld, qNew, dQty, pct: qOld > 0 ? dQty / qOld * 100 : null, status, poz: pr?.poz || '', price: pr ? pr.price : null };
+    if (pr) {
+      r.aOld = round(qOld * pr.price, 2); r.aNew = round(qNew * pr.price, 2); r.dAmt = round(r.aNew - r.aOld, 2);
+      tOld += r.aOld; tNew += r.aNew; nPriced++;
+    } else nUnpriced++;
+    rows.push(r);
+  }
+  // fiyatlı ama değişmeyen kalemler de taban tutara girer (artış yüzdesi tüm keşfe göre)
+  if (!o.keepSame) for (const k of keys) {
+    const a = A.get(k), b = B.get(k);
+    if (!a || !b || rows.some((r) => r.key === k)) continue;
+    const pr = prices.get(k);
+    if (pr) { const v = round((+a.qty || 0) * pr.price, 2); tOld += v; tNew += round((+b.qty || 0) * pr.price, 2); }
+  }
+  const ord = { added: 0, changed: 1, removed: 2, same: 3 };
+  rows.sort((x, y) => String(x.cat).localeCompare(String(y.cat), 'tr') || ord[x.status] - ord[y.status] || String(x.item).localeCompare(String(y.item), 'tr', { numeric: true }));
+  tOld = round(tOld, 2); tNew = round(tNew, 2);
+  const dAmt = round(tNew - tOld, 2);
+  return {
+    rows, totals: { old: tOld, new: tNew, d: dAmt, pct: tOld > 0 ? dAmt / tOld * 100 : null },
+    counts: { added: rows.filter((r) => r.status === 'added').length, removed: rows.filter((r) => r.status === 'removed').length, changed: rows.filter((r) => r.status === 'changed').length, priced: nPriced, unpriced: nUnpriced },
+  };
+}
+
+/**
+ * Sözleşme keşfi (dondurulmuş) ↔ güncel metraj. Sözleşme miktarı poz biriminden metraj birimine ve net miktara geri çevrilir:
+ *   q_metraj = q_poz / k / (1 + fire/100)   (fire: dondurmada miktara katılan fire %; güncel metraj da net olduğundan)
+ * Elle eklenen sözleşme kalemleri çizimde karşılığı olmadığından listeye girmez.
+ */
+export function contractRows(contract) {
+  return (contract?.items || []).filter((it) => it.src !== 'manual' && it.key).map((it) => ({
+    key: it.key, cat: it.cat, item: it.item || it.desc, unit: it.qtyUnit || it.unit,
+    qty: round((+it.qty || 0) / (it.factor > 0 ? it.factor : 1) / (1 + (+it.waste || 0) / 100), 3),
+  }));
+}
+
+/** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır) */
+export function diffTableRows(diff, { currency = '' } = {}) {
+  const R = [['Kategori', 'Kalem', 'Poz', 'Birim', 'Eski miktar', 'Yeni miktar', 'Δ miktar', 'Δ %', `Birim fiyat (${currency})`, `Eski tutar (${currency})`, `Yeni tutar (${currency})`, `Δ tutar (${currency})`, 'Durum']];
+  for (const r of diff.rows) R.push([r.cat, r.item, r.poz, r.unit, r.qOld, r.qNew, r.dQty, r.pct == null ? '' : round(r.pct, 2), r.price == null ? '' : round(r.price, 4), r.aOld ?? '', r.aNew ?? '', r.dAmt ?? '', DIFF_STATUS[r.status]]);
+  R.push(['Toplam', '', '', '', '', '', '', '', '', diff.totals.old, diff.totals.new, diff.totals.d, diff.totals.pct == null ? '' : `keşif artışı %${round(diff.totals.pct, 2)}`]);
+  return R;
+}
