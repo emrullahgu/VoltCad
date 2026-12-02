@@ -13,7 +13,7 @@
 // oranda değişmişse (ör. MF) sonuç ölçeklenir, aksi hâlde çözüm kullanılmaz ("bayat").
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerIndirectSource, registerUgrBackground, registerLightReportPart,
-  registerReportSection, getHost, extData, getRooms,
+  registerReportSection, getHost, extData, getRooms, getSysvar,
 } from '../ext-api.js';
 import {
   createRadiositySolver, gatherAt, pointInSolution, kindSummary, surfaceSummary, utilisationFromRadiosity, roomFingerprint, sceneSignature,
@@ -179,7 +179,7 @@ const getSolver = () => (solver ||= createRadiositySolver());
 export async function solveRoomAsync(doc, room, scene, { params = store().params, onProgress = null, onJob = null, MF = mfNow() } = {}) {
   const inRoom = scene.filter((L) => inRoomPlan(room.ring, L.x, L.y));
   const groups = groupScene(doc, inRoom, { byGroup: params.groups !== false });
-  const opts = { maxSize: num(params.maxSize, 0), eps: Math.min(0.1, Math.max(1e-6, num(params.eps, RADIOSITY_DEFAULTS.eps))), rays: Math.max(16, Math.round(num(params.rays, 256))) };
+  const opts = { maxSize: num(params.maxSize, 0), eps: Math.min(0.1, Math.max(1e-6, num(params.eps, RADIOSITY_DEFAULTS.eps))), rays: Math.max(16, Math.round(num(params.rays, 256))), bvh: getSysvar('RADBVH', 0) ? 'shared' : 'own' };
   const job = getSolver().solve(room, groups.length ? groups : [{ id: 'all', name: 'Tümü', scene: [] }], opts, { onProgress });
   onJob?.(job);
   const sol = await job.promise;

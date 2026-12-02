@@ -44,6 +44,7 @@ import { toPatches, occluder, isConvex, triangulate, walls, pointInRing, signedA
 import { illuminanceAt, measureSpec } from './illum.js';
 import { surfaceGrid, surfaceMeasure, surfaceStats, loopsArea, horizontalSurface } from './calcsurf.js';
 import { hashStr, encodeF32, decodeF32 } from './scenes.js';
+import { buildBVH as buildSharedBVH, raycast as sharedRaycast } from '../geom/bvh.js';
 
 const PI = Math.PI, TWO_PI = 2 * Math.PI;
 
@@ -61,6 +62,7 @@ export const RADIOSITY_DEFAULTS = Object.freeze({
   seed: 12345,
   cacheFloats: 8e6, // biçim çarpanı satır önbelleği (Float32 eleman sayısı)
   visRays: 4, // engel varken yama çifti başına görünürlük ışını
+  bvh: 'own', // 'own' bu dosyanın BVH'si | 'shared' ortak BVH (src/geom/bvh.js; aynı ışın testi, sonuç aynı)
 });
 
 // ------------------------------------------------------------------ küçük vektör yardımcıları
@@ -295,6 +297,10 @@ function hitTri(T, t, ox, oy, oz, dx, dy, dz) {
  */
 export function bvhRaycast(B, o, d, { tmin = 1e-9, tmax = Infinity, anyHit = false } = {}) {
   if (!B || !B.m) return null;
+  if (B.kind === 'vcbvh') { // ortak BVH (src/geom/bvh.js)
+    const h = sharedRaycast(B, o, d, { tmin, tmax, anyHit });
+    return h ? { t: h.t, tri: h.tri, id: h.id } : null;
+  }
   const ix = 1 / d[0], iy = 1 / d[1], iz = 1 / d[2];
   const stack = [0];
   let best = null, bt = tmax;
@@ -319,6 +325,14 @@ export function bvhRaycast(B, o, d, { tmin = 1e-9, tmax = Infinity, anyHit = fal
 export function segmentBlocked(B, a, b) {
   if (!B || !B.m) return false;
   return !!bvhRaycast(B, a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], { tmin: 1e-7, tmax: 1 - 1e-7, anyHit: true });
+}
+
+/**
+ * Engel / yama BVH'si kurar: mode 'shared' → ortak BVH (src/geom/bvh.js, SAH), aksi halde bu dosyanın ortanca bölmeli
+ * BVH'si. İkisi de aynı Möller–Trumbore testini kullanır; bvhRaycast / segmentBlocked her ikisini kabul eder.
+ */
+export function makeBVH(tris, ids = null, mode = 'own') {
+  return mode === 'shared' ? buildSharedBVH(tris, { ids }) : buildBVH(tris, ids);
 }
 
 /** Düzlemsel çokgeni (köşe listesi, normal n) üçgenlere böler: düz dizi [x,y,z × 3]… */
@@ -478,7 +492,7 @@ export function occluderTriangles(room) {
  * Biçim çarpanı satır üreticisi. row(i) → Float32Array(N): i'den çıkan akının her j'ye ulaşan kesri F_ij (kapalılık
  * ölçeklemesi seçenekle). Ham satırlar karşılıklılıkla (A_i·F_ij = A_j·F_ji) önbellekten tamamlanır.
  */
-export function createFormFactors(P, { occluders = null, analytic = true, enclosure = true, cacheFloats = RADIOSITY_DEFAULTS.cacheFloats, visRays = 4 } = {}) {
+export function createFormFactors(P, { occluders = null, analytic = true, enclosure = true, cacheFloats = RADIOSITY_DEFAULTS.cacheFloats, visRays = 4, bvh = 'own' } = {}) {
   const N = P.n;
   const V = [], R = [], C = [], Nn = [], size = [];
   for (let i = 0; i < N; i++) {
@@ -488,7 +502,7 @@ export function createFormFactors(P, { occluders = null, analytic = true, enclos
     Nn.push([P.normal[3 * i], P.normal[3 * i + 1], P.normal[3 * i + 2]]);
     size.push(Math.sqrt(P.area[i]));
   }
-  const occ = occluders && occluders.m ? buildBVH(occluders.tris) : null;
+  const occ = occluders && occluders.m ? makeBVH(occluders.tris, null, bvh) : null;
   const visPts = new Array(N);
   const vpts = (i) => visPts[i] || (visPts[i] = subPoints(C[i], V[i], R[i], 2).slice(0, Math.max(1, visRays)).map((q) => add(q, scale(Nn[i], 1e-4))));
   const maxRows = Math.max(1, Math.floor(cacheFloats / Math.max(1, N)));
@@ -612,7 +626,7 @@ export function directOnPatches(P, scene, { visible = null } = {}) {
 export function* solveSteps(P, Edir, o = {}) {
   const opt = { ...RADIOSITY_DEFAULTS, ...o };
   const N = P.n, G = Edir.length;
-  const FF = o.formFactors || createFormFactors(P, { occluders: o.occluders, analytic: opt.analytic, enclosure: opt.enclosure, cacheFloats: opt.cacheFloats, visRays: opt.visRays });
+  const FF = o.formFactors || createFormFactors(P, { occluders: o.occluders, analytic: opt.analytic, enclosure: opt.enclosure, cacheFloats: opt.cacheFloats, visRays: opt.visRays, bvh: opt.bvh });
   const Eind = new Float64Array(N * G), M = new Float64Array(N * G), U = new Float64Array(N * G);
   const Ed = new Float64Array(N * G);
   let total0 = 0;
@@ -756,7 +770,7 @@ export function* solveRoomSteps(room, groups, o = {}) {
     groups: G.map((g) => ({ id: g.id, name: g.name, n: g.scene.length })),
     patchSize: size, patches: P, G: res.G, N: res.N, Edir: res.Edir, Eind: res.Eind, M: res.M,
     stats: { ...res.stats, timeMs: Date.now() - t0, patches: P.n },
-    opts: { eps: opt.eps, enclosure: opt.enclosure, ambient: opt.ambient, analytic: opt.analytic, rays: opt.rays, gather: opt.gather, seed: opt.seed },
+    opts: { eps: opt.eps, enclosure: opt.enclosure, ambient: opt.ambient, analytic: opt.analytic, rays: opt.rays, gather: opt.gather, seed: opt.seed, bvh: opt.bvh },
     occluders,
   };
 }
@@ -873,7 +887,7 @@ export function patchBVH(sol) {
     const T = polygonTriangles(vertsOf(P, i), [P.normal[3 * i], P.normal[3 * i + 1], P.normal[3 * i + 2]]);
     for (let k = 0; k + 2 < T.length; k += 3) { tris.push(...T[k], ...T[k + 1], ...T[k + 2]); ids.push(i); }
   }
-  B = buildBVH(Float64Array.from(tris), Int32Array.from(ids));
+  B = makeBVH(Float64Array.from(tris), Int32Array.from(ids), sol.opts?.bvh);
   BVHS.set(sol, B);
   return B;
 }
@@ -945,7 +959,7 @@ export function gatherAt(sol, p, measure = 'Eh', o = {}) {
 /** Kesin final gather: E = Σ_j M_j · F_p→j (nokta–çokgen, engel görünürlüğüyle) */
 function gatherExact(sol, p, n, out) {
   const P = sol.patches, G = sol.G;
-  const occ = sol.occluders?.m ? (sol._occB ||= buildBVH(sol.occluders.tris)) : null;
+  const occ = sol.occluders?.m ? (sol._occB ||= makeBVH(sol.occluders.tris, null, sol.opts?.bvh)) : null;
   for (let i = 0; i < P.n; i++) {
     const c = [P.center[3 * i], P.center[3 * i + 1], P.center[3 * i + 2]], ni = [P.normal[3 * i], P.normal[3 * i + 1], P.normal[3 * i + 2]];
     if (dot(sub(p, c), ni) <= 1e-9) continue; // yama p'ye arkasını dönüyor

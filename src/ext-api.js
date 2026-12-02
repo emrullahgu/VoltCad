@@ -467,3 +467,15 @@ export function gridConnResult(ctx = {}) {
   for (const fn of registry.gridConnSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES bağlantı kaynağı', err); } }
   return null;
 }
+// ---- d3a/bvhcommon ----
+// Ortak BVH ışın sorgu hizmeti (src/geom/bvh.js, src/geom/bvhservice.js, işçi src/geom/bvhworker.js; src/ext/bvhcommon.js;
+// docs/features/bvhcommon.md). Çakışma, FV yakın gölge, kesit / FLATSHOT, IFC kat kesiti gibi birimler aynı işçiyi paylaşır.
+//   registerBvhService(factory)  factory() → createBvhClient() benzeri istemci {build, load, raycast, closest, plane, stats,
+//       drop, keys, terminate, mode}; çıkış işlevi döndürür. src/ext/bvhcommon.js varsayılan (tek örnek) istemciyi kaydeder.
+//   bvhService() → ilk dolu yanıt ya da null (hatalı fabrika yok sayılır). Saf hesap için doğrudan src/geom/bvh.js kullanılır.
+registry.bvhServices = registry.bvhServices || [];
+export function registerBvhService(fn) { registry.bvhServices.push(fn); return () => { const i = registry.bvhServices.indexOf(fn); if (i >= 0) registry.bvhServices.splice(i, 1); }; }
+export function bvhService() {
+  for (const fn of registry.bvhServices) { try { const s = fn(); if (s) return s; } catch (err) { console.warn('BVH hizmeti', err); } }
+  return null;
+}
