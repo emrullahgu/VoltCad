@@ -191,3 +191,29 @@ export const SCHEM_SYMBOLS = [
     pins: [spin('PE', 0, 0.5, 'up')] },
 ];
 SYMBOLS.push(...SCHEM_SYMBOLS);
+
+// ---- d2u/pvelec ----
+// FV tek hat şeması sembolleri (GESSLD, src/pv/sld.js) — VoltCAD'in kendi çizimi (üretici / standart grafikleri kopyalanmadı).
+// Dikey yerleşim: akım yolu yukarıdan aşağı, uçlar y = ±0,5 (tek_hat sembolleriyle aynı düzen).
+SYMBOL_LAYERS.fv = 'E-FV';
+export const PV_SYMBOLS = [
+  { name: 'VC_FV_STRING', label: 'FV modül dizisi (string)', cat: 'fv',
+    ents: [rect(-0.35, -0.28, 0.35, 0.28), line(-0.35, -0.28, 0.35, 0.28), line(0, 0.5, 0, 0.28), line(0, -0.28, 0, -0.5),
+      line(-0.62, 0.62, -0.42, 0.42), line(-0.42, 0.42, -0.5, 0.43), line(-0.42, 0.42, -0.43, 0.5),
+      line(-0.48, 0.7, -0.28, 0.5), line(-0.28, 0.5, -0.36, 0.51), line(-0.28, 0.5, -0.29, 0.58)] },
+  { name: 'VC_FV_BIRLESTIRICI', label: 'FV birleştirici (combiner) kutu', cat: 'fv',
+    ents: [rect(-0.4, -0.3, 0.4, 0.3), line(-0.24, 0.5, -0.24, 0.1), line(0, 0.5, 0, 0.1), line(0.24, 0.5, 0.24, 0.1),
+      line(-0.24, 0.1, 0.24, 0.1), line(0, 0.1, 0, -0.5)] },
+  { name: 'VC_FV_EVIRICI', label: 'FV eviricisi (DC/AC)', cat: 'fv',
+    ents: [rect(-0.35, -0.35, 0.35, 0.35), line(-0.35, -0.35, 0.35, 0.35), line(0, 0.5, 0, 0.35), line(0, -0.35, 0, -0.5),
+      line(-0.27, 0.22, -0.09, 0.22), line(-0.27, 0.15, -0.09, 0.15), arc(0.12, -0.18, 0.05, 0, PI), arc(0.22, -0.18, 0.05, PI, 2 * PI)] },
+  { name: 'VC_FV_DC_AYIRICI', label: 'DC yük ayırıcı', cat: 'fv',
+    ents: [line(0, 0.5, 0, 0.2), line(-0.07, 0.2, 0.07, 0.2), line(0, -0.2, -0.18, 0.2), line(0, -0.2, 0, -0.5),
+      line(0.14, 0.04, 0.32, 0.04), line(0.14, -0.03, 0.2, -0.03), line(0.23, -0.03, 0.29, -0.03)] },
+  { name: 'VC_SAYAC_CIFT', label: 'Çift yönlü sayaç', cat: 'fv',
+    ents: [rect(-0.3, -0.3, 0.3, 0.3), text('kWh', 0, 0.08, 0.14), line(-0.2, -0.15, 0.2, -0.15), line(-0.2, -0.15, -0.12, -0.1), line(-0.2, -0.15, -0.12, -0.2),
+      line(0.2, -0.15, 0.12, -0.1), line(0.2, -0.15, 0.12, -0.2), line(0, 0.5, 0, 0.3), line(0, -0.3, 0, -0.5)] },
+  { name: 'VC_SEBEKE', label: 'Şebeke bağlantı noktası', cat: 'fv',
+    ents: [line(0, 0.5, 0, 0.2), circle(0, -0.08, 0.28), arc(-0.07, -0.08, 0.07, 0, PI), arc(0.07, -0.08, 0.07, PI, 2 * PI), line(-0.2, -0.4, 0.2, -0.4)] },
+];
+SYMBOLS.push(...PV_SYMBOLS);
