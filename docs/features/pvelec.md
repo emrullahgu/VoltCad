@@ -27,13 +27,13 @@ Araçlar menüsü: "FV DC kablo, koruma ve SPD…", "FV tek hat şeması çiz…
 **Akım (STRING'den):** ISC MAX = K_I · ISC STC, K_I ≥ 1,25 (IEC 62548-1:2023 tanımı — madde no. doğrulanmalı).
 
 **String aşırı akım koruması** (IEC 62548-1:2023; IEC 60364-7-712:2017 712.433 — madde no. ve 1,35 çarpanı doğrulanmalı):
-- Gereksinim: **(Np − 1) · ISC MAX > k · I_MOD_MAX_OCPR** — **Np aynı noktaya paralel bağlı string sayısıdır, seri modül sayısı Ns DEĞİLDİR** (araştırma belgesindeki düzeltme). k = 1 ya da 1,35 (STRING ayarı). Np varsayılan MPPT başına; ortak bara için STRING'deki "ortak bara paralel string sayısı".
+- Gereksinim: **(Np − 1) · ISC MAX > k · I_MOD_MAX_OCPR** — **Np aynı noktaya paralel bağlı string sayısıdır, seri modül sayısı Ns DEĞİLDİR** (araştırma belgesindeki düzeltme). k = 1 ya da 1,35 (STRING ayarı). Np varsayılan MPPT başına; ortak bara için STRING'deki "ortak bara paralel string sayısı". Sigorta SAYISI ise MPPT'nin kendi string sayısı × korunan kutup sayısıdır (ortak bara grubu ölçütü yalnız gereksinimi belirler).
 - gPV anma aralığı: **1,5 · ISC MOD < In < 2,4 · ISC MOD ve In ≤ I_MOD_MAX_OCPR**; en küçük standart değer seçilir. Çarpanlar ikincil kaynaklara dayanır — **doğrulanmalı** (`FUSE_FACTORS.verified = false`). Anma gerilimi ≥ Voc,maks (IEC 60269-6 gPV).
 - Kutup: topraklanmamış (yüzen) dizide **iki kutupta**, bir kutbu işlevsel topraklı dizide topraksız kutupta sigorta.
 - Mod: otomatik (gerekirse; STRING'de "string sigortası öngörüldü" işaretliyse her durumda), her durumda, yok ("yok" + gerekli → `PVE.FUSE.NEED`).
 
 **Kablo** (IEC 62548-1:2023 kablo akım değerleri ilkesi; IEC 60364-7-712 712.523 — doğrulanmalı):
-- String kablosu gerekli akımı: korumasız **max(ISC MAX, (Np − 1) · ISC MAX)**; korumalı **max(ISC MAX, In)**.
+- String kablosu gerekli akımı: korumasız **max(ISC MAX, (Np − 1) · ISC MAX)**; korumalı **max(ISC MAX, In)**. Kutu ve alt dizi sigortası olsa da korumasız string kablosundaki ters akım, kaynakları yalnız diğer stringler olduğundan (Np − 1) · ISC MAX'ı aşamaz.
 - Ana DC (birleştirici kutu → evirici) kablosu: **n_string,kutu · ISC MAX**; alt dizi koruması varsa **max(…, In_alt)**; alt diziler paralel ve koruma "yok" seçiliyse kablo **(n_alt − 1) · ISC MAX,alt** ters akımına göre büyütülür.
 - **Iz′ = Iz(döşeme) · kθ(ortam) · kg(gruplama)** — Iz ve kθ `data/pv/cable-en50618.json` (60 °C ortam tabanı; tabanın altında kθ = 1, aradaki sıcaklıkta bir üst değer), kg IEC 60364-5-52 Tablo B.52.17 (`src/ampacity.js groupFactor`). Döşeme: havada tek kablo / yüzeyde tek kablo / yüzeyde bitişik iki kablo.
 - İletken sıcaklığı **θ ≈ Ta + (θ_taban − Ta) · (I / Iz′)²** (θ_taban = 120 °C, aşılmaz; elle verilebilir). **R′(θ) = R′20 · [1 + 0,00393 · (θ − 20)]** (IEC 60228 sınıf 5 kalaylı bakır R′20).

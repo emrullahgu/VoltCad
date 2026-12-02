@@ -51,7 +51,8 @@ export function fuseWindow(mod = {}, f = FUSE_FACTORS) {
 
 /**
  * String aşırı akım koruması: gereksinim, seçim ve denetimler.
- * @param {{mod, np, iscMax, revFactor?, mode?: 'auto'|'fuse'|'none', In?: number, Un?: number, vocMax: number, earthing?: string}} o
+ * @param {{mod, np, nFused?, iscMax, revFactor?, mode?: 'auto'|'fuse'|'none', In?: number, Un?: number, vocMax: number, earthing?: string}} o
+ *   np = ters akım ölçütündeki paralel string sayısı (ortak bara grubu); nFused = sigortalanan string sayısı (MPPT'nin kendi stringleri; boşsa np)
  *   mode: auto → gerekirse sigorta öngörülür; fuse → her durumda sigorta; none → sigorta yok (gerekiyorsa bulgu)
  * @returns {{required, provided, rev, win, In, Un, UnReq, poles, count, checks: object[]}}
  */
@@ -59,6 +60,7 @@ export function stringProtection(o = {}) {
   const mod = o.mod || {};
   const np = Math.max(1, Math.round(numv(o.np) ?? 1));
   const rev = reverseCurrent(mod, np, o.iscMax ?? 0, numv(o.revFactor) ?? 1);
+  const nFused = Math.max(0, Math.round(numv(o.nFused) ?? np));
   const win = fuseWindow(mod, o.factors || FUSE_FACTORS);
   const mode = o.mode === 'fuse' || o.mode === 'none' ? o.mode : 'auto';
   const provided = mode === 'fuse' || (mode === 'auto' && rev.required === true);
@@ -78,7 +80,7 @@ export function stringProtection(o = {}) {
     }
     if (Un != null) checks.push({ code: 'PVE.FUSE.UN', ok: Un >= UnReq - EPS, severity: 'error', value: Un, limit: UnReq, unit: 'V', clause: PROT_REFS.fuse });
   }
-  return { required: rev.required, provided, rev, win, In, Un, UnReq, poles, count: provided ? np * poles : 0, checks, mode };
+  return { required: rev.required, provided, rev, win, In, Un, UnReq, poles, count: provided ? nFused * poles : 0, checks, mode };
 }
 
 /**

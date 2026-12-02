@@ -141,7 +141,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     g.npRev = d.parallelGroup ?? m.np;
     // string koruması (STRING'deki "string sigortası öngörüldü" işareti, GESDC modu "otomatik" iken sigortayı zorlar)
     const fuseMode = c.fuse.mode === 'auto' && d.stringFuse ? 'fuse' : c.fuse.mode;
-    g.fuse = stringProtection({ mod, np: g.npRev, iscMax, revFactor: d.opts.revFactor, mode: fuseMode, In: c.fuse.In, Un: c.fuse.Un, vocMax: g.vocMax, earthing: c.earthing });
+    g.fuse = stringProtection({ mod, np: g.npRev, nFused: m.np, iscMax, revFactor: d.opts.revFactor, mode: fuseMode, In: c.fuse.In, Un: c.fuse.Un, vocMax: g.vocMax, earthing: c.earthing });
     for (const k of g.fuse.checks) {
       if (k.code === 'PVE.FUSE.NEED') add(k.code, k.ok, k.severity, k.ok === null
         ? `${tag}(Np − 1)·ISC MAX = (${g.npRev} − 1) × ${f(iscMax)} A = ${f(k.value)} A; modülün I_MOD_MAX_OCPR değeri yok — string koruması gereksinimi belirlenemedi`
