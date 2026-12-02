@@ -90,6 +90,10 @@ olanlarınki açılır ve paralel çalışmaya izin verilir (`studyMode`). Depol
 - Kaynak **OG şebeke + trafo** (`mvtrafo`) ise seviye OG: trafonun OG tarafı modelde düğüm olmadığından yükselme
   S"kQ (min; yoksa max — iyimser, bilgi bulgusu) ile doğrusal yaklaşımla hesaplanır. AG uçlarındaki fazörsel yükselme
   ayrıca verilir. `trafo` (OG sonsuz) kaynağında OG yükselmesi hesaplanamaz.
+- AG şebeke kaynağında S"kQ (min / max) girilmemişse yük akışı şebekeyi ideal (Z = 0) alır. Bağlantı noktası kaynak
+  düğümüyse yükselme tam 0 çıkacağından **hesaplanamadı** sayılır (`GEN.INPUT`, denetlenmedi; `TR.DU.AG` notu
+  "hesaplanamadı"); bara seçilmişse yükselme yalnız kablo payıdır (iyimser, `GEN.INPUT` uyarı). S"k oran denetimleri de
+  bu durumda uygulanmaz.
 - Bara seçilirse o bara (seviye ayardan; otomatikte AG).
 
 ## Bağıntılar
@@ -104,19 +108,26 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   verilir.
 - **OG yaklaşımı**: `ZQ = U²/S"kQ` (AG'ye indirgenmiş, c = 1), `XQ = ZQ/√(1 + (R/X)²)`, `RQ = (R/X)·XQ`; ΔP, ΔQ kaynağın
   EMK tarafındaki (trafo iç kayıpları ve reaktif tüketimi dahil) güç farkı.
-- **Evirici katkısı** (`invSC`): `Ir = Sr/(√3·Ur)`, `Ik = k·Ir`. k ürün / kullanıcı verisidir (tipik 1,0–1,5; standart
+- **Evirici katkısı** (`invSC`): 3 faz `Ir = Sr/(√3·Ur)`; tek faz (L1/L2/L3) `Ir = Sr/U0` (U0 faz-nötr: `Ur ≤ 250 V` ise
+  Ur, değilse `Ur/√3`); `Ik = k·Ir`. Kısa devre çekirdeği eviricileri dengeli 3 faz kaynak kabul ettiğinden tek faz
+  evirici, arızalı fazda `k·Sr/U0` verecek eşdeğer 3 faz kaynakla (`Sr' = 3·Sr`, `Ur' = √3·U0`) eklenir — tek fazın
+  katkısını üç faza yazan güvenli taraf üst sınırı. k ürün / kullanıcı verisidir (tipik 1,0–1,5; standart
   değeri değildir). IEC 60909-0:2016'daki tam dönüştürücülü santral birimi yaklaşımı (akım sınırlı kaynak, süperpozisyon)
   aynı yapıdadır — **madde numarası doğrulanmalı**. Ağ içi dağılım `src/sc60909.js` `faultCurrents`:
   `Ik3 = (E + Σ|Zij|·Ij)/|Z1|` (her katkı kendi sınırını aşamaz). En küçük akımda evirici katkısı alınmaz (güvenli taraf).
 - **Kesme kapasitesi**: pano I"k3 max (üretimli) ≤ Icn (`pano.Icn`, kA). Üretim olmadan uygunken üretimle aşılıyorsa
   `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir).
 - **Kör bölge payı**: `Ik3conv / Ik3` ≥ %10 olan baralarda bilgi bulgusu (üst koruma evirici payını görmeyebilir).
-- **Sempatik açma göstergesi**: fider dalının aşağısındaki açık eviricilerin `Σ Ik` değeri, fider koruma anma akımını
-  (`pano.feeder.In`, yoksa pano hesabındaki ana şalter In) aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde
-  aşırı akım). Kesin değerlendirme TCC / seçicilik (EGRI) ile yapılır.
+- **Sempatik açma göstergesi**: fider dalının aşağısındaki açık eviricilerin `Σ Ik` değeri, fider korumasının **ani açma
+  eşiğini** aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde ani açma). Eşik `pano.feeder.Ii` [A]; yoksa
+  eğrinin ani açma bölgesi alt sınırı `m·In` (IEC 60898-1 ani açma bölgeleri: B 3–5, C 5–10, D 10–20·In; eğri girilmemişse
+  C); In `pano.feeder.In`, yoksa pano hesabındaki ana şalter In. `Σ Ik` birkaç·In düzeyinde termik (dakika) bölgesinde
+  kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (EGRI) ile yapılır.
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
-- **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden.
+- **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
+  ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde
+  `exportLimit` satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
 - **Bağlantı noktası S"k,min** (kullanıcı tanımlı oran denetimleri): OG'de S"kQ; AG şebekede kaynak S"kQ; bara seçilmişse
   üretimsiz en küçük I"k3 ile `√3·Un·I"k`.
 
@@ -127,8 +138,8 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 
 | Kimlik | Tür | Varsayılan | Durum |
 |---|---|---|---|
-| `TR.1F.MAX` | `singlePhaseMax` | 10 kW | kullanıcı doğrulamalı |
-| `TR.AG.MAX` | `lvMaxPower` (bağlantı gerilim seviyesi eşiği) | **boş** — kullanıcı girer | kullanıcı doğrulamalı |
+| `TR.1F.MAX` | `singlePhaseMax` (evirici anma gücü Sr ile; ayarlanan P / cos φ değil) | 10 kW | kullanıcı doğrulamalı |
+| `TR.AG.MAX` | `lvMaxPower` (bağlantı gerilim seviyesi eşiği; toplam kurulu güç ΣSr) | **boş** — kullanıcı girer | kullanıcı doğrulamalı |
 | `TR.TRAFO.PAY` | `trafoShare` | %50 | kullanıcı doğrulamalı (örnek) |
 | `TR.DU.AG` / `TR.DU.OG` | `voltageRise` | %3 / %2 (Avrupa uygulamalarındaki tipik değerler) | kullanıcı doğrulamalı |
 | `TR.U.MAX` / `TR.U.MIN` | `busUmax` / `busUmin` | %110 / %90 (EN 50160 4.2.2, doğrulanmalı) | mühendislik varsayımı |
@@ -196,8 +207,8 @@ checks[], issues[], counts, totals}`.
 - OG ağı modellenmez; OG bağlantı noktası yükselmesi tek empedanslı (S"kQ) doğrusal yaklaşımdır. OG dağıtım fiderindeki
   diğer üretim / yük ve kademe değiştirici dikkate alınmaz.
 - Tek gerilim seviyesi (AG) varsayılır; ayrı OG baraları ve trafo kademe denetimi yoktur.
-- Evirici kısa devre katkısı üretici verisidir; negatif bileşen / tek faz katkı ayrıntısı yoktur (shortcircuit.js
-  `Ilimit1` kaynak ayarı kullanılabilir).
+- Evirici kısa devre katkısı üretici verisidir; negatif bileşen ayrıntısı yoktur (shortcircuit.js `Ilimit1` kaynak ayarı
+  kullanılabilir). Tek faz evirici katkısı simetrik arızada güvenli taraf üst sınırıyla (üç faza birden) alınır.
 - Sempatik açma ve kör bölge yalnız göstergedir; koruma ayarı koordinasyonu TCC / seçicilik birimiyle yapılır.
 - FV DC tarafı (Voc, string, DC koruma) bu birimin değil `src/pv/strings.js` ve 2e-7'nin işidir.
 - Bağlantı ön değerlendirmesi mühendislik yardımcısıdır; TEİAŞ / EDAŞ bağlantı görüşünün, resmî başvuru formlarının ve

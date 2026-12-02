@@ -315,7 +315,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   ]));
   if (A.protection.length) {
     out.push(title('Koruma: aşağıdaki eviricilerin katkısı'));
-    out.push(tbl(['Besleme', 'Eviriciler', 'Σ Ik A', 'In A', 'oran'], A.protection.map((x) => h('tr', {}, td(x.name, false), td(x.down.join(', '), false), td(f(x.sumIlim, 0)), td(f(x.In, 0)), td(f(x.ratio, 2), true, { class: x.risk ? 'bad' : '' })))));
+    out.push(tbl(['Besleme', 'Eviriciler', 'Σ Ik A', 'In A', 'ani açma A', 'oran'], A.protection.map((x) => h('tr', {}, td(x.name, false), td(x.down.join(', '), false), td(f(x.sumIlim, 0)), td(f(x.In, 0)), td(f(x.Ipick, 0), true, { title: x.pickFrom || '' }), td(f(x.ratio, 2), true, { class: x.risk ? 'bad' : '' })))));
   }
   if (A.sc) {
     out.push(title('Kısa devre: evirici katkısı ve kesme kapasitesi'));

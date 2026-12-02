@@ -250,16 +250,19 @@ test('kısa devre: evirici katkısı = artış; Icn yalnız üretimle aşılırs
   assert.ok(near(g.Ik3minA, B.sc.buses.find((b) => b.id === 'P:GES-P').Ik3minA));
 });
 
-test('koruma: aşağıdaki eviricilerin Σ Ik > besleme In → sempatik açma uyarısı', () => {
-  const { M } = plantModel();
+test('koruma: aşağıdaki eviricilerin Σ Ik > besleme ani açma eşiği → sempatik açma uyarısı', () => {
+  const project = plantProject();
+  project.list[1].feeder.In = 25; project.list[1].feeder.curve = 'B'; // ani açma alt sınırı 3·25 = 75 A
+  const M = buildNetModel({ project, net: plantNet() });
   const A = assessDg({ M });
   const p = A.protection.find((x) => x.id === 'B:ADP/→GES-P');
   assert.ok(p);
-  assert.equal(p.In, 125);
+  assert.equal(p.In, 25);
+  assert.equal(p.Ipick, 75);
   assert.ok(near(p.sumIlim, 1.2 * 100e3 / (SQ3 * 400)));
   assert.equal(p.risk, true);
   assert.ok(codes(A).includes('GEN.SYMP'));
-  const B = assessDg({ M, settings: { sources: { PV1: { k: 0.8 } } } }); // 0,8·144 A = 115 A < 125 A
+  const B = assessDg({ M, settings: { sources: { PV1: { k: 0.4 } } } }); // 0,4·144 A = 58 A < 75 A
   assert.ok(!codes(B).includes('GEN.SYMP'));
 });
 
