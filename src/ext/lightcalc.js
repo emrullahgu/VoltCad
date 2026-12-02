@@ -8,11 +8,11 @@
 // (registerNativeHook 'lightcalc'); kullanıcı kural tablosu proje verisindedir (extData('lightcalc').rules).
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
-  getHost, extData, mfAssist,
+  getHost, extData, mfAssist, indirectFor,
 } from '../ext-api.js';
 import {
   DEFAULT_RULES, DEFAULT_RULES_JSON, validateRules, sanitizeSurfDef, encodeSurfDef, decodeSurfDef, surfaceFromDef, taskSurfaces,
-  evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES,
+  evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES, surfaceMeasure, surfaceStats,
 } from '../light/calcsurf.js';
 import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
@@ -55,7 +55,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -446,7 +446,7 @@ function roomLoops(doc, uid) {
 }
 
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
-function computeAll(doc, list, MF) {
+function computeAll(doc, list, MF, { indirect = false } = {}) {
   const { scene, R, toM, skipped, ignNote } = buildScene(doc, MF);
   const rules = rulesNow();
   const rows = [], warnings = [];
@@ -454,6 +454,7 @@ function computeAll(doc, list, MF) {
   if (skipped) warnings.push(`${skipped} armatür hesaba katılmadı: ${R.issues.slice(0, 2).join('; ')}`);
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
   if (!rules.verified) warnings.push(`Kural tablosu doğrulanmamış (${rules.label || 'örnek'})`);
+  let nInd = 0;
   for (const [, e] of list) {
     const def = e._calcsurf;
     const name = def.n || `${ROLES[def.r] || 'Yüzey'} ${rows.length + 1}`;
@@ -469,12 +470,25 @@ function computeAll(doc, list, MF) {
       surfs.forEach((s, k) => {
         try {
           const r = evalSurface(s, scene, { rules });
+          if (indirect && addIndirect(doc, s, r, scene)) nInd++;
           rows.push({ e, s, r, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name });
         } catch (err) { rows.push({ e, s, err: err.message, name: s.name || name, parent: k ? e.uid : null }); }
       });
     } catch (err) { rows.push({ e, err: err.message, name }); }
   }
-  return { rows, scene, toM, warnings, nLum: R.instances.length };
+  if (indirect && !nInd) warnings.push('Dolaylı bileşen istendi ama geçerli radyozite çözümü yok (RADYOZITE ile hesaplayın) — yalnız doğrudan bileşen');
+  return { rows, scene, toM, warnings, nLum: R.instances.length, nInd };
+}
+/** Dolaylı bileşen kaynağı (ör. RADYOZITE final gather) varsa ızgara değerlerine ekler: Etoplam = Edir + Eind */
+function addIndirect(doc, s, r, scene) {
+  const ind = indirectFor({ doc, surface: s, grid: r.grid, measure: surfaceMeasure(s), scene });
+  if (!ind?.values || ind.values.length !== r.values.length) return false;
+  r.direct = r.values;
+  r.indirect = ind.values;
+  r.values = Float64Array.from(r.direct, (v, k) => v + (Number.isFinite(ind.values[k]) ? ind.values[k] : 0));
+  r.stats = surfaceStats(r.values, { rho: s.rho });
+  r.engine = ind.engine || 'radiosity';
+  return true;
 }
 
 function resultRecord(row, MF, nLum) {
@@ -485,7 +499,7 @@ function resultRecord(row, MF, nLum) {
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.name, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: new Date().toISOString().slice(0, 10), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok,
+    date: new Date().toISOString().slice(0, 10), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
   });
 }
 
@@ -538,13 +552,14 @@ registerAction('calcsurfrun', (ed, app) => {
     add('Yatay yüzeylerde nokta değerlerini yaz', chk('values'));
     add('Yakın çevre / arka plan sınırlarını çiz', chk('outlines'));
     add('Yazı yüksekliği [m]', num('textH', { min: '0', step: '0.01' }));
+    add('Dolaylı bileşen (RADYOZITE çözümü varsa Edir + Eind)', h('input', { type: 'checkbox', checked: !!P.indirect, onchange: (e) => { P.indirect = e.target.checked; last = null; } }));
     const out = h('div', { class: 'result' }, `${list.length} hesap yüzeyi. “Hesapla”ya basın.`);
     const calc = () => {
       try {
         const MF = +P.MF;
         if (!(MF > 0 && MF <= 1)) throw new Error('Bakım faktörü 0 < MF ≤ 1 olmalı');
         save();
-        last = computeAll(ed.doc, list, MF);
+        last = computeAll(ed.doc, list, MF, { indirect: !!P.indirect });
         const th = (t) => h('th', {}, t);
         const cell = (t, cls) => h('td', cls ? { class: cls } : {}, t);
         const trs = last.rows.map((row) => {
@@ -558,7 +573,7 @@ registerAction('calcsurfrun', (ed, app) => {
             cell(row.checks.length ? row.checks.map((c) => `${c.key} ${c.ok ? '✓' : '✗'} (${fmt(c.req, c.key === 'Em' ? 0 : 2)})`).join(' ') : st.Lm != null ? `L ${fmt(st.Lm, 1)} cd/m²` : '—', ok === false ? 'bad' : ''));
         });
         out.replaceChildren(
-          h('div', {}, `${last.nLum} armatür · MF ${fmt(MF, 2)} · yalnız doğrudan bileşen`),
+          h('div', {}, `${last.nLum} armatür · MF ${fmt(MF, 2)} · ${last.nInd ? `doğrudan + dolaylı bileşen (radyozite; ${last.nInd} yüzey)` : 'yalnız doğrudan bileşen'}`),
           h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...['Yüzey', 'Tür', 'Ölçü', 'Hücre m', 'n', 'Em lx', 'Emin', 'Emax', 'Uo', 'g2', 'Gereksinim'].map(th)), ...trs),
           ...last.warnings.map((w) => h('div', { class: 'bad' }, '⚠ ' + w)),
           h('div', { class: 'muted' }, 'Hücre: hesap hücresi boyutu (p: EN 12464-1 üst sınırı; ⚠ kullanıcı aralığı p\'yi aşıyor; ↔ armatür hizasından kaçınmak için hücre sayısı artırıldı). Uo = Emin/Em, g2 = Emin/Emax.'));
