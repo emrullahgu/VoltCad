@@ -1,0 +1,209 @@
+// FV string ataması, string kablo güzergâh tahmini ve metraj (Dalga 2e-8): saf, DOM'suz. Belge: docs/features/pvlayout.md
+// Girdi: src/pv/layout.js layoutArray() sonucu (modüller yerel u/v ile, m) ve string düzeni (src/pv/strings.js tasarımından
+// ya da elle: Ns, MPPT başına string, MPPT sayısı, evirici sayısı).
+//
+// Desenler (modül bağlantı sırası):
+//   'serpentine' (yılan)  — her masada şeritler sırayla gidip döner (şerit 0 soldan sağa, şerit 1 sağdan sola …); masalar
+//                            sıra boyunca, sıralar önden arkaya. String uçları çoğunlukla masanın aynı ucunda kalır.
+//   'leapfrog'  (atlamalı) — şerit boyunca Ns'lik gruplar; grup içinde 1, 3, 5 … gidiş, … 6, 4, 2 dönüş: iki uç aynı
+//                            noktada, dönüş kablosu gerekmez (modül kabloları iki modül aralığına yetmelidir).
+//   'row'        (doğrusal) — şerit boyunca ardışık (uçlar uzak; karşılaştırma için).
+// Kablo tahmini: güzergâh yerel çerçevede dik açılı (|Δu| + |Δv|: önce sıra boyunca kablo kanalı/ray, sonra ana hat),
+// her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
+// köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
+// Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
+
+const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
+
+export const PATTERNS = ['serpentine', 'leapfrog', 'row'];
+export const PATTERN_LABEL = { serpentine: 'Yılan (şeritte gidiş-dönüş)', leapfrog: 'Atlamalı (1-3-5 … 6-4-2)', row: 'Doğrusal (şerit boyunca)' };
+
+export const CABLING_DEFAULTS = Object.freeze({
+  pattern: 'serpentine', leadReach: 2.4, riser: 1.0, slack: 0.05, connectorsPerCable: 2,
+});
+
+/**
+ * String düzeni: strings.js tasarımı (normalizeDesign/checkDesign biçimi) ya da elle girdi.
+ * @param {object} src {config:{mppts:[{ns,np}], nInv}} | {ns, stringsPerMppt, mppts, nInv}
+ * @returns {{slots: {inv, mppt, ns, idx}[], ns, nStrings}}
+ */
+export function stringSlots(src = {}) {
+  let mppts, nInv;
+  if (Array.isArray(src?.config?.mppts)) {
+    mppts = src.config.mppts.map((m) => ({ ns: Math.max(0, Math.round(+m.ns || 0)), np: Math.max(0, Math.round(+m.np || 0)) }));
+    nInv = Math.max(1, Math.round(+src.config.nInv || 1));
+  } else {
+    const ns = Math.max(0, Math.round(fin(src.ns) ?? 0)), np = Math.max(0, Math.round(fin(src.stringsPerMppt) ?? 1));
+    mppts = Array.from({ length: Math.max(1, Math.round(fin(src.mppts) ?? 1)) }, () => ({ ns, np }));
+    nInv = Math.max(1, Math.round(fin(src.nInv) ?? 1));
+  }
+  const slots = [];
+  for (let inv = 0; inv < nInv; inv++) mppts.forEach((m, k) => { for (let s = 0; s < m.np; s++) if (m.ns > 0) slots.push({ inv, mppt: k, ns: m.ns, idx: s }); });
+  return { slots, ns: mppts.find((m) => m.ns > 0)?.ns || 0, nStrings: slots.length, nInv };
+}
+
+/** Modüllerin şerit-sıralı listeleri (yerleşim sırası) */
+function lanes(layout) {
+  const byId = layout.modules;
+  const out = [];
+  for (const row of layout.rows) {
+    const tabs = row.tables.map((id) => layout.tables[id]);
+    const maxLanes = Math.max(0, ...tabs.map((t) => t.lanes));
+    for (let j = 0; j < maxLanes; j++) {
+      const lane = [];
+      for (const t of tabs) for (const mid of t.modules) { const m = byId[mid]; if (m.lane === j) lane.push(m); }
+      lane.sort((a, b) => a.u - b.u);
+      out.push({ row: row.index, lane: j, mods: lane });
+    }
+  }
+  return out;
+}
+
+/** Desene göre modül bağlantı sırası (tek dizi) */
+export function moduleOrder(layout, pattern = 'serpentine') {
+  if (pattern === 'serpentine') {
+    const out = [];
+    for (const row of layout.rows) {
+      for (const tid of row.tables) {
+        const t = layout.tables[tid];
+        const ms = t.modules.map((i) => layout.modules[i]);
+        for (let j = 0; j < t.lanes; j++) {
+          const lane = ms.filter((m) => m.lane === j).sort((a, b) => a.u - b.u);
+          if (j % 2) lane.reverse();
+          out.push(...lane);
+        }
+      }
+    }
+    return out;
+  }
+  // şeritler sırayla ters yönde birleştirilir (şerit geçişi aynı uçta olur)
+  return lanes(layout).flatMap((l, i) => (i % 2 ? [...l.mods].reverse() : l.mods));
+}
+
+/** Atlamalı sıra: [0,1,2,3,4,5] → [0,2,4,5,3,1] */
+export function leapfrogOrder(group) {
+  const ev = group.filter((_, i) => i % 2 === 0), od = group.filter((_, i) => i % 2 === 1).reverse();
+  return [...ev, ...od];
+}
+
+const manhattan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
+
+/**
+ * String ataması ve kablo tahmini.
+ * @param {object} layout layoutArray() sonucu
+ * @param {object} plan stringSlots() girdisi (tasarım ya da elle)
+ * @param {object} [opts] CABLING_DEFAULTS + targets: [[x,y]] evirici/toplama kutusu noktaları (dünya, m; evirici sırasıyla,
+ *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi
+ * @returns {{ok, strings, unassigned, totals, byInverter, notes, errors}}
+ */
+export function assignStrings(layout, plan, opts = {}) {
+  const o = { ...CABLING_DEFAULTS, ...opts };
+  const errors = [], notes = [];
+  if (!layout?.ok) return { ok: false, errors: ['Geçerli yerleşim yok'], notes, strings: [], unassigned: [], totals: null, byInverter: [] };
+  const S = stringSlots(plan);
+  if (!S.nStrings) return { ok: false, errors: ['String düzeni boş (Ns ≥ 1 ve MPPT başına en az bir string gerekir)'], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
+  const pattern = PATTERNS.includes(o.pattern) ? o.pattern : 'serpentine';
+  const order = moduleOrder(layout, pattern);
+  // hedef noktalar (yerel)
+  const F = layout.frame;
+  const cu = Math.cos(F.thetaU), su = Math.sin(F.thetaU);
+  const toLocal = (p) => ({ u: p[0] * cu + p[1] * su, v: -p[0] * su + p[1] * cu });
+  let targets = (o.targets || []).filter((p) => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1])).map(toLocal);
+  if (!targets.length) {
+    const n = layout.modules.length || 1;
+    targets = [{ u: layout.modules.reduce((s, m) => s + m.u, 0) / n, v: layout.modules.reduce((s, m) => s + m.v, 0) / n }];
+    notes.push('Evirici / toplama noktası verilmedi: yerleşimin ağırlık merkezi alındı');
+  }
+  const tgt = (inv) => targets[Math.min(inv, targets.length - 1)];
+  const reach = Math.max(0, fin(o.leadReach) ?? 0), riser = Math.max(0, fin(o.riser) ?? 0), k = 1 + Math.max(0, fin(o.slack) ?? 0);
+  const cpc = Math.max(0, Math.round(fin(o.connectorsPerCable) ?? 2));
+  const strings = [];
+  let pos = 0;
+  for (const slot of S.slots) {
+    if (pos + slot.ns > order.length) break;
+    let grp = order.slice(pos, pos + slot.ns);
+    pos += slot.ns;
+    if (pattern === 'leapfrog') grp = leapfrogOrder(grp);
+    const T = tgt(slot.inv);
+    let jumper = 0, nJ = 0, maxGap = 0;
+    for (let i = 1; i < grp.length; i++) {
+      const d = manhattan(grp[i - 1], grp[i]);
+      maxGap = Math.max(maxGap, d);
+      if (d > reach + 1e-9) { jumper += d * k; nJ++; }
+    }
+    const a = grp[0], b = grp[grp.length - 1];
+    const plus = (manhattan(a, T) + riser) * k, minus = (manhattan(b, T) + riser) * k;
+    const id = `E${slot.inv + 1}.M${slot.mppt + 1}.S${slot.idx + 1}`;
+    strings.push({ id, no: strings.length + 1, inv: slot.inv, mppt: slot.mppt, ns: slot.ns, modules: grp.map((m) => m.id), plus, minus, jumper, nJumpers: nJ, maxGap, total: plus + minus + jumper, connectors: (2 + nJ) * cpc, ends: [a.center, b.center] });
+  }
+  const assigned = new Set(strings.flatMap((s) => s.modules));
+  const unassigned = layout.modules.filter((m) => !assigned.has(m.id)).map((m) => m.id);
+  if (strings.length < S.nStrings) notes.push(`Yerleşimde ${layout.modules.length} modül var; düzen ${S.slots.reduce((s, x) => s + x.ns, 0)} modül istiyor — ${S.nStrings - strings.length} string kurulamadı`);
+  if (unassigned.length) notes.push(`${unassigned.length} modül hiçbir stringe atanmadı (eksik string). Ns / string sayısını ya da yerleşimi uyarlayın`);
+  if (pattern === 'leapfrog' && strings.some((s) => s.nJumpers)) notes.push('Atlamalı düzende bazı ardışık modüller arası modül kablosu erişimini aşıyor: ek köprü kablosu sayıldı');
+  const byInverter = [];
+  for (const s of strings) {
+    const b = (byInverter[s.inv] ||= { inv: s.inv, strings: 0, modules: 0, plus: 0, minus: 0, jumper: 0, connectors: 0 });
+    b.strings++; b.modules += s.ns; b.plus += s.plus; b.minus += s.minus; b.jumper += s.jumper; b.connectors += s.connectors;
+  }
+  const sum = (f) => strings.reduce((q, s) => q + f(s), 0);
+  const totals = {
+    strings: strings.length, modules: assigned.size, unassigned: unassigned.length,
+    homeRun: sum((s) => s.plus + s.minus), plus: sum((s) => s.plus), minus: sum((s) => s.minus), jumper: sum((s) => s.jumper),
+    nJumpers: sum((s) => s.nJumpers), connectors: sum((s) => s.connectors),
+    longest: strings.reduce((m, s) => Math.max(m, s.plus, s.minus), 0),
+  };
+  totals.dcCable = totals.homeRun + totals.jumper;
+  return { ok: true, errors, notes, pattern, strings, unassigned, totals, byInverter: byInverter.filter(Boolean), targets };
+}
+
+export const STRUCT_DEFAULTS = Object.freeze({ railsPerLane: 2, supportSpacing: 2.5, hookSpacing: 1.2, railOverhang: 0.05 });
+
+/**
+ * Taşıyıcı (konstrüksiyon) metrajı: ray boyu, uç/ara kelepçe, ayak (zemin/düz çatı) ya da çatı kancası (çatı düzleminde).
+ * Varsayımlar: her modül şeridinin altında railsPerLane ray, masa genişliği boyunca (iki uçta railOverhang taşma);
+ * ayak sayısı masa başına ceil(genişlik / ayak aralığı) + 1; kanca sayısı ray başına ceil(ray / kanca aralığı) + 1.
+ */
+export function structureBoq(layout, mount = 'flat', opts = {}) {
+  const o = { ...STRUCT_DEFAULTS, ...opts };
+  const rpl = Math.max(1, Math.round(fin(o.railsPerLane) ?? 2));
+  let rail = 0, endC = 0, midC = 0, supports = 0, hooks = 0, rails = 0;
+  for (const t of layout?.tables || []) {
+    const L = t.w + 2 * Math.max(0, fin(o.railOverhang) ?? 0);
+    rails += t.lanes * rpl;
+    rail += t.lanes * rpl * L;
+    endC += t.lanes * 2 * 2; // her şerit: iki uçta, iki ray hattında (modül kenarı başına)
+    midC += t.lanes * 2 * Math.max(0, t.cols - 1);
+    if (mount === 'inplane') hooks += t.lanes * rpl * (Math.ceil(L / Math.max(0.1, fin(o.hookSpacing) ?? 1.2)) + 1);
+    else supports += Math.ceil(t.w / Math.max(0.1, fin(o.supportSpacing) ?? 2.5)) + 1;
+  }
+  return { rails, railLength: rail, endClamps: endC, midClamps: midC, supports, hooks, tables: layout?.tables?.length || 0 };
+}
+
+/**
+ * Metraj satırları (boq.js biçimi: {grp, item, qty, unit, note}).
+ * @param {object} L {name, layout, cabling, structure, mount, moduleLabel}
+ */
+export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = 'FV modülü', group = null } = {}) {
+  const grp = group || `FV yerleşimi — ${name}`;
+  const rows = [];
+  if (!layout?.ok) return rows;
+  const r1 = (v) => +(+v).toFixed(1);
+  rows.push({ grp, item: moduleLabel, qty: layout.totals.modules, unit: 'adet', note: layout.totals.kWp != null ? `${r1(layout.totals.kWp)} kWp` : '' });
+  for (const [k, v] of Object.entries(layout.totals.tableSizes || {}).sort((a, b) => b[0].localeCompare(a[0], 'tr', { numeric: true }))) rows.push({ grp, item: `Taşıyıcı masa ${k} (sütun × şerit), ${mount === 'inplane' ? 'çatı düzleminde' : 'eğimli sehpa'}`, qty: v, unit: 'adet' });
+  const S = structure || structureBoq(layout, mount);
+  if (S.railLength) rows.push({ grp, item: 'Montaj rayı', qty: r1(S.railLength), unit: 'm', note: `${S.rails} parça hat` });
+  if (S.endClamps) rows.push({ grp, item: 'Modül uç kelepçesi', qty: S.endClamps, unit: 'adet' });
+  if (S.midClamps) rows.push({ grp, item: 'Modül ara kelepçesi', qty: S.midClamps, unit: 'adet' });
+  if (S.supports) rows.push({ grp, item: 'Sehpa ayağı (ön-arka dikme çifti)', qty: S.supports, unit: 'adet' });
+  if (S.hooks) rows.push({ grp, item: 'Çatı kancası / bağlantı elemanı', qty: S.hooks, unit: 'adet' });
+  if (cabling?.ok) {
+    const T = cabling.totals;
+    rows.push({ grp, item: 'String sayısı', qty: T.strings, unit: 'adet', note: PATTERN_LABEL[cabling.pattern] || '' });
+    rows.push({ grp, item: 'FV DC kablo — string ana hat (+)', qty: r1(T.plus), unit: 'm' });
+    rows.push({ grp, item: 'FV DC kablo — string ana hat (−)', qty: r1(T.minus), unit: 'm' });
+    if (T.jumper > 0) rows.push({ grp, item: 'FV DC kablo — modül arası köprü', qty: r1(T.jumper), unit: 'm', note: `${T.nJumpers} köprü` });
+    rows.push({ grp, item: 'FV DC konnektör (tek parça, alan montajı)', qty: T.connectors, unit: 'adet', note: 'IEC 62852; aynı üretici ve tipte eşleşmiş çiftler kullanılmalı' });
+  }
+  return rows;
+}
