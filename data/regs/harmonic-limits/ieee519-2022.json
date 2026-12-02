@@ -1,0 +1,35 @@
+{
+  "format": "voltcad-harmonic-limits",
+  "version": 1,
+  "id": "ieee519-2022",
+  "kind": "ieee519",
+  "name": "IEEE 519-2022 — PCC gerilim ve akım bozulma sınırları (≤ 69 kV)",
+  "status": "dogrulanmali",
+  "verify": true,
+  "source": "IEEE Std 519-2022, Tablo 1 (gerilim bozulma sınırları) ve Tablo 2 (120 V – 69 kV akım bozulma sınırları), dipnot a (h ≤ 6 çift harmonikler %50). Değerler src/harmonics.js ile aynıdır; lisanslı kopyadan doğrulanmalıdır.",
+  "url": "https://standards.ieee.org/ieee/519/10677/",
+  "date": "2026-12-01",
+  "notes": [
+    "Sınırlar PCC'de ölçümle (istatistiksel, kısa ve çok kısa süreli) değerlendirilir; bu araç kararlı durum tahmini verir.",
+    "69 kV üzeri akım tabloları bu profilde yoktur.",
+    "Gerilim yüzdeleri anma temel bileşen gerilimine, akım yüzdeleri IL'ye (en büyük talep akımı) göredir."
+  ],
+  "voltage": [
+    { "maxV": 1000, "ind": 5.0, "thd": 8.0, "label": "V ≤ 1,0 kV" },
+    { "maxV": 69000, "ind": 3.0, "thd": 5.0, "label": "1 kV < V ≤ 69 kV" }
+  ],
+  "current": {
+    "minV": 120,
+    "maxV": 69000,
+    "hMax": 50,
+    "bands": [[2, 11], [11, 17], [17, 23], [23, 35], [35, 51]],
+    "classes": [
+      { "lt": 20, "label": "< 20", "lim": [4.0, 2.0, 1.5, 0.6, 0.3], "tdd": 5.0 },
+      { "lt": 50, "label": "20 – 50", "lim": [7.0, 3.5, 2.5, 1.0, 0.5], "tdd": 8.0 },
+      { "lt": 100, "label": "50 – 100", "lim": [10.0, 4.5, 4.0, 1.5, 0.7], "tdd": 12.0 },
+      { "le": 1000, "label": "100 – 1000", "lim": [12.0, 5.5, 5.0, 2.0, 1.0], "tdd": 15.0 },
+      { "label": "> 1000", "lim": [15.0, 7.0, 6.0, 2.5, 1.4], "tdd": 20.0 }
+    ],
+    "evenFactor": { "maxH": 6, "factor": 0.5 }
+  }
+}
