@@ -95,6 +95,80 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 
+## Dalga 2 modülleri
+
+Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mantığı, DIALux/Relux mantığı, GES, PLC, hak ediş). Her belgede komutlar, bağıntılar, standart maddeleri, kabuller ve sınırlamalar yazılıdır. "Doğrulanmalı" diye işaretli değerler kullanıcının kendi standart nüshasıyla kontrol etmesi gereken değerlerdir. Hesaplar mühendis kontrolünün yerini tutmaz.
+
+| Modül | Belge |
+|---|---|
+| Eylem kaydedici (ACTRECORD) ve merkezî sistem değişkenleri (SETVAR, SYSVARMONITOR) | [actrec](docs/features/actrec.md) |
+| Ark parlaması (Dalga 2e-1 + 2e-2): IEEE 1584-2018 çekirdeği, çalışma, etiket, DGUV-I 203-077, IEC TR 61641 | [arcflash](docs/features/arcflash.md) |
+| Canlı metraj + maliyet — inceleme düzeltmeleri | [boqcost-fix](docs/features/boqcost-fix.md) |
+| Canlı metraj + maliyet (keşif): poz, birim fiyat, fire payı, fiyat listesi | [boqcost](docs/features/boqcost.md) |
+| Pano yerleşimi v1 — muhafaza, montaj plakası, DIN ray, kablo kanalı, IEC 61439 kontrolleri | [cabinet](docs/features/cabinet.md) |
+| Hesap yüzeyleri, EN 12464-1 ızgarası, görev alanı / yakın çevre / arka plan | [calcsurf](docs/features/calcsurf.md) |
+| Cihaz ve ürün kataloğu (tip kataloğu) v1 | [catalog](docs/features/catalog.md) |
+| KARŞILAŞTIR / DWGCOMPARE: çizim ve sürüm karşılaştırma | [compare](docs/features/compare.md) |
+| Kısıtlar 2 — inceleme düzeltmeleri | [constraints2-fix](docs/features/constraints2-fix.md) |
+| Kısıtlar 2 — PlaneGCS çözücüsü, yeni kısıt türleri, DOF/çelişki teşhisi, AUTOCONSTRAIN, parametre tablosu | [constraints2](docs/features/constraints2.md) |
+| Veri tablosu (VERITABLO) ve XLSX profilleri (Dalga 2e-12) | [datagrid](docs/features/datagrid.md) |
+| Talep katsayısı kural motoru ve yük özeti (Dalga 2e-11) | [demand](docs/features/demand.md) |
+| Cihaz / işlev modeli, elektriksel çapraz referans, kontak görüntüsü, kesinti noktaları ve IEC 60617 şema sembolleri | [devices](docs/features/devices.md) |
+| Boyutlandırma motoru — 4 ölçüt, I²t, PE/N, paralel kablo, kilit, kapsam; koruma kural paketi (Dalga 2c-8) | [dimension](docs/features/dimension.md) |
+| DXF kayıpsızlığı — inceleme düzeltmeleri (d2/dxfpass-fix) | [dxfpass-fix](docs/features/dxfpass-fix.md) |
+| DXF kayıpsızlığı (passthrough) ve DXF'te kimlik kalıcılığı (tutamaç + UID) | [dxfpass](docs/features/dxfpass.md) |
+| EN 1838 acil aydınlatma paketi (Dalga 2d — L5) | [emergency](docs/features/emergency.md) |
+| Bulguların kural motoruna taşınması (Dalga 2c-14b) | [findings](docs/features/findings.md) |
+| GLDF ve L3D armatür verisi içe aktarma (Dalga 2d — L4) | [gldf](docs/features/gldf.md) |
+| GES / BESS bağlantı ön değerlendirmesi: gerilim yükselmesi, Ik katkısı, ters güç (Dalga 2e-10) | [gridconn](docs/features/gridconn.md) |
+| Ağ çapında harmonik yük akışı, frekans taraması, filtre tasarımı ve emisyon tahsisi (Dalga 2e-4) | [harmflow](docs/features/harmflow.md) |
+| Harmonik analizi (HARMONİK) | [harmonics](docs/features/harmonics.md) |
+| Tarama 2 — inceleme düzeltmeleri | [hatch2-fix](docs/features/hatch2-fix.md) |
+| Tarama 2: .PAT desenleri, gradyan dolgu, ilişkili tarama, HATCHEDIT, yol boyunca tarama | [hatch2](docs/features/hatch2.md) |
+| BÖLGE (REGION), 2B boolean ve kütle özellikleri (MASSPROP) | [hatchless](docs/features/hatchless.md) |
+| OVERKILL / HIJYEN — inceleme düzeltmeleri (Dalga 2) | [hygiene-fix](docs/features/hygiene-fix.md) |
+| OVERKILL ve proje hijyeni (OVERKILL / -OVERKILL / HIJYEN / CLEANUP) | [hygiene](docs/features/hygiene.md) |
+| 3B armatür çekirdeği ve çoklu armatür tipi (Dalga 2d — L1) | [illum](docs/features/illum.md) |
+| İşlem günlüğü, İşlem API'si v1 ve yerel adlandırılmış sürümler | [journal](docs/features/journal.md) |
+| Eski dalların birleştirilmesi (Dalga 2c-14a) | [legacy](docs/features/legacy.md) |
+| Aydınlatma enerjisi: LPD, LENI (EN 15193-1 basit yöntem) ve elektrik bağı | [lightenergy](docs/features/lightenergy.md) |
+| Yıldırımdan korunma — IEC 62305-3 dış YKS (yuvarlanan küre, ağ, iniş, ayırma mesafesi) | [lightning](docs/features/lightning.md) |
+| Aydınlatma tasarım raporu ve uygunluk tabloları (AYDRAPOR) | [lightreport](docs/features/lightreport.md) |
+| Aydınlatma görselleştirme: LVK, sahte renk, fotometrik katı, iyileştirilmiş izolüks (Dalga 2d-L6) | [lightviz](docs/features/lightviz.md) |
+| Yük akışı: faz bazında, karmaşık; fazörsel ΔU, R(θ), kompanzasyon (Dalga 2c-5) | [loadflow](docs/features/loadflow.md) |
+| Kayıplar, trafo/jeneratör seçimi, TOC/PEI (Dalga 2c-9 ön kısım) | [losses](docs/features/losses.md) |
+| Bakım faktörü (CIE 97 yöntemi) ve sabit aydınlık düzeyi kontrol faktörü FC | [maint](docs/features/maint.md) |
+| Statik motor kalkışı ve sıralı kalkış (Dalga 2e-5) | [motorstart](docs/features/motorstart.md) |
+| OG/AG koruma rölesi koordinasyonu — IEC 60255-151 / IEEE C37.112 | [mvprot](docs/features/mvprot.md) |
+| Bağlantı grafiği (netgraph) — inceleme düzeltmeleri | [netgraph-fix](docs/features/netgraph-fix.md) |
+| Elektrik bağlantı grafiği (netgraph), etki analizi (ETKI) ve "şalteri aç" simülasyonu | [netgraph](docs/features/netgraph.md) |
+| Ağ modeli, işletme modları ve sistem topraklama tipi (Dalga 2c-4) | [netmodel](docs/features/netmodel.md) |
+| Seyrek karmaşık çözücü, çözücü işçisi, ağ dışa aktarımı ve doğrulama koşumu (Dalga 2e-3) | [netsolver](docs/features/netsolver.md) |
+| PDFIMPORT iyileştirmeleri — inceleme düzeltmeleri | [pdfimport2-fix](docs/features/pdfimport2-fix.md) |
+| PDFIMPORT — PDF katmanları, yay/daire tanıma, çizgi kalınlığı ve yazı | [pdfimport2](docs/features/pdfimport2.md) |
+| İşçide geometri (GEOMWORKER) — inceleme düzeltmeleri | [perfworker-fix](docs/features/perfworker-fix.md) |
+| İşçide geometri (GEOMWORKER) — büyük dosya açılışında tesselasyonun ayrıştırma işçisine taşınması | [perfworker](docs/features/perfworker.md) |
+| PLC atama listesi, adres şablonları, PLC kuralları ve G/Ç sayımı (Dalga 2e-13) | [plc](docs/features/plc.md) |
+| Çalışma anında eklenti yükleme, manifest ve SECURELOAD | [pluginhost](docs/features/pluginhost.md) |
+| Hak ediş: miktar / dönem motoru, revizyon metraj farkı, formüllü XLSX (2e-14) | [progress](docs/features/progress.md) |
+| FV DC kablo, DC koruma, DC/AC SPD, FV tek hat şeması ve lisanssız GES proje dosyası (Dalga 2e-7 + 2e-9) | [pvelec](docs/features/pvelec.md) |
+| GES yerleşimi — modül masaları, sıra aralığı / GCR, string kablolama ve metraj, güneş konumu (Dalga 2e-8) | [pvlayout](docs/features/pvlayout.md) |
+| FV string boyutlandırma — katalog türleri, PAN/OND okuyucu, IEC 62548-1 denetimi (Dalga 2e-6) | [pvstrings](docs/features/pvstrings.md) |
+| Radyozite — dolaylı bileşen (RADYOZITE) — Dalga 2d-L9, Aşama A | [radiosity](docs/features/radiosity.md) |
+| IEC 81346 cihaz kodu (refdes), proje yapı ağacı, sayfa üst verisi / ızgarası ve DT numaralama | [refdes](docs/features/refdes.md) |
+| Rapor motoru, `.vform` şablonları, gezinmeli PDF ve XLSX (Dalga 2c-12) | [reports](docs/features/reports.md) |
+| Oda modeli (ODA) — Dalga 2d-L8 | [room](docs/features/room.md) |
+| Bildirime dayalı kural motoru ve MESAJLAR paleti (Dalga 2c-1) | [rules](docs/features/rules.md) |
+| Kısa devre genişletme (Dalga 2c-6): Ik3 / Ik2 / Ik1 max-min, jeneratör, KGK, çok kaynak (Z-bus) | [sc2](docs/features/sc2.md) |
+| Işık sahneleri, kontrol grupları, sonuç bayatlama ve DALI denetimi | [scenes](docs/features/scenes.md) |
+| Şema ağı: pin düzeyi potansiyel, klemens / fiş, kablo damarları, tel numaralama (Dalga 2c-11) | [schemnet](docs/features/schemnet.md) |
+| Zaman–akım (TCC) paketi — elektronik açma (LSIG), gG sigorta, kaplamalar, tolerans zarfı, seçicilik (Dalga 2c-7) | [tcc](docs/features/tcc.md) |
+| Pano ısıl hesabı — IEC TR 60890 + bara sıcaklık artışı (DIN 43671) | [thermal](docs/features/thermal.md) |
+| UGR noktası, CIE 190 tablo yöntemi ve armatür parıltı tablosu (Dalga 2d — L7) | [ugr](docs/features/ugr.md) |
+| Dış referanslar: XREF paleti, XATTACH, XRELOAD / UNLOAD / DETACH / BIND, XCLIP | [xref](docs/features/xref.md) |
+
+Araştırma ve yol haritası: [docs/arastirma/](docs/arastirma/).
+
 ## Geliştirme
 
 ```bash
