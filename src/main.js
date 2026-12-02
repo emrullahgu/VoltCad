@@ -1914,6 +1914,7 @@ function renderFind() {
 // ---------- Semboller ve metraj ----------
 const CAT_NAMES = { priz: 'Prizler', anahtar: 'Anahtarlar', aydinlatma: 'Aydınlatma', pano: 'Pano / dağıtım', zayif: 'Zayıf akım / güvenlik', topraklama: 'Topraklama', tek_hat: 'Tek hat şeması' };
 CAT_NAMES.sema = 'Şema (IEC 60617)'; // d2y/devices: şema sembolleri grubu
+CAT_NAMES.fv = 'FV tek hat (GES)'; // d2u/pvelec: FV tek hat sembolleri grubu
 function renderSymbols() {
   const box = $('#tab-symbols');
   const size = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'otomatik', value: app.symbolSize ? String(app.symbolSize) : '', onchange: (e) => { app.symbolSize = +e.target.value || null; } });

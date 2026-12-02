@@ -1,0 +1,161 @@
+// FV tek hat şeması üretici (Dalga 2e-9): DC (stringler → [gPV] → birleştirici kutu → ana DC kablosu → DC SPD → DC yük ayırıcı →
+// evirici MPPT girişleri) ve AC (evirici → çıkış kesicisi / AC SPD → FV AC dağıtım barası → ana kesici → çift yönlü sayaç →
+// [trafo] → şebeke bağlantı noktası). Saf mantık, DOM yok: çizim nesneleri (INSERT / LINE / TEXT) ve gerekli blok adları döner;
+// blokları belgeye ekleyen ve nesneleri tek geri alma adımında çizen taraf src/ext/pvelec.js'dir (GESSLD).
+// Kablo tipleri / kesitleri ve koruma cihazları GESDC sonucundan (src/pv/elecdesign.js analyzePvElec), düzen STRING'den gelir.
+// Semboller: src/symbols.js (VC_FV_*, VC_SAYAC_CIFT, VC_SEBEKE; mevcut VC_SIGORTA, VC_PARAFUDR, VC_MCB, VC_TRAFO, VC_TOPRAKLAMA).
+import { cableLabel, fmtTR as f } from './dccable.js';
+
+export const SLD_LAYERS = Object.freeze({ sym: 'FV-TEKHAT', wire: 'FV-TEKHAT-HAT', text: 'FV-TEKHAT-YAZI' });
+export const SLD_LAYER_COLORS = Object.freeze({ 'FV-TEKHAT': '#ffff00', 'FV-TEKHAT-HAT': '#ffffff', 'FV-TEKHAT-YAZI': '#00ffff' });
+export const SLD_BLOCKS = Object.freeze({
+  string: 'VC_FV_STRING', box: 'VC_FV_BIRLESTIRICI', inv: 'VC_FV_EVIRICI', dcsw: 'VC_FV_DC_AYIRICI', meter: 'VC_SAYAC_CIFT', grid: 'VC_SEBEKE',
+  fuse: 'VC_SIGORTA', spd: 'VC_PARAFUDR', brk: 'VC_MCB', trafo: 'VC_TRAFO', earth: 'VC_TOPRAKLAMA',
+});
+
+/**
+ * Tek hat şeması nesneleri.
+ * @param {object} res analyzePvElec sonucu (ok olmasa da groups / ac varsa çizilir)
+ * @param {{s?: number, origin?: [number, number], maxInv?: number, title?: string, th?: number}} o
+ *   s sembol boyu (çizim birimi), origin sol üst köşe, maxInv ayrı çizilecek en çok evirici (fazlası "× n özdeş")
+ * @returns {{ents: object[], blocks: string[], bbox: {x0, y0, x1, y1}, counts: object}}
+ */
+export function buildPvSld(res, o = {}) {
+  if (!res?.groups?.length) throw new Error('Tek hat şeması için hesaplanmış FV tasarımı gerekli (STRING + GESDC)');
+  const u = o.s > 0 ? +o.s : 10;
+  const th = o.th > 0 ? +o.th : u * 0.16;
+  const [X0, Y0] = o.origin || [0, 0];
+  const maxInv = Math.max(1, Math.round(o.maxInv ?? 4));
+  const d = res.design, cfg = res.cfg || {}, mod = d.module || {}, inv = d.inverter || {}, ac = res.ac || {};
+  const nInv = d.config?.nInv || 1;
+  const drawInv = nInv <= maxInv ? nInv : 1;
+  const ents = [], blocks = new Set(), counts = { inserts: 0, lines: 0, texts: 0, byBlock: {} };
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  const grow = (x, y) => { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); };
+  const P = (x, y) => ({ x: X0 + x * u, y: Y0 + y * u, z: 0 });
+  const ins = (key, x, y, rot = 0) => {
+    const name = SLD_BLOCKS[key];
+    blocks.add(name);
+    const p = P(x, y);
+    ents.push({ type: 'INSERT', layer: SLD_LAYERS.sym, colorIndex: 256, name, insertionPoint: p, xScale: u, yScale: u, zScale: u, rotation: rot, columnCount: 1, rowCount: 1 });
+    counts.inserts++; counts.byBlock[name] = (counts.byBlock[name] || 0) + 1;
+    grow(p.x - 0.7 * u, p.y - 0.7 * u); grow(p.x + 0.7 * u, p.y + 0.7 * u);
+  };
+  const ln = (x1, y1, x2, y2) => {
+    const a = P(x1, y1), b = P(x2, y2);
+    ents.push({ type: 'LINE', layer: SLD_LAYERS.wire, colorIndex: 256, startPoint: a, endPoint: b });
+    counts.lines++; grow(a.x, a.y); grow(b.x, b.y);
+  };
+  const tx = (x, y, s, h = th) => {
+    const p = P(x, y);
+    ents.push({ type: 'TEXT', layer: SLD_LAYERS.text, colorIndex: 256, text: String(s), startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: h, rotation: 0, xScale: 1, halign: 0, valign: 0 });
+    counts.texts++; grow(p.x, p.y); grow(p.x + String(s).length * h * 0.6, p.y + h);
+  };
+  const lines = (x, y, arr) => arr.filter(Boolean).forEach((s, i) => tx(x, y - (i * th * 1.45) / u, s, th));
+
+  // ---- yerleşim ölçüleri (u biriminde) ----
+  const groups = res.groups;
+  const colW = 4.6, invGap = 1.6;
+  const invW = groups.length * colW;
+  const Y = { str: 0, fuse: -2.1, box: -3.6, spd: -5.3, sw: -6.9, coll: -8.4, inv: -9.4, acCab: -11, brk: -12.1, acSpd: -12.1, bus: -13.6,
+    main: -14.7, mainSpd: -14.7, meter: -16.4, trafo: -18.3, grid: -20.3 };
+  const hasTrafo = cfg.ac?.connection === 'OG';
+  if (!hasTrafo) Y.grid = -18.3;
+
+  // başlık
+  const T = res.totals || {};
+  tx(0, 2.2, `FV TEK HAT ŞEMASI — ${d.name || d.id || 'FV tasarımı'}`, th * 1.6);
+  tx(0, 1.55, `${f((T.Pdc_W ?? 0) / 1000, 2)} kWp DC / ${f((T.Pac_W ?? 0) / 1000, 2)} kW AC · ${nInv} evirici · modül ${f(mod.Pmax_W, 0)} Wp · dizi topraklaması: ${cfg.earthing === 'neg' ? 'eksi kutup topraklı' : cfg.earthing === 'pos' ? 'artı kutup topraklı' : 'topraklanmamış (yüzen)'}`, th);
+
+  const invCenters = [];
+  for (let k = 0; k < drawInv; k++) {
+    const xb = k * (invW + invGap);
+    const xInv = xb + (invW - colW) / 2;
+    invCenters.push(xInv);
+    groups.forEach((g, j) => {
+      const x = xb + j * colW;
+        // string
+      ins('string', x, Y.str);
+      lines(x + 0.75, Y.str + 0.25, [`${g.np} × string (${g.ns} × ${f(mod.Pmax_W, 0)} Wp)`, `Voc,maks ${f(g.vocMax, 0)} V · ISC MAX ${f(g.iscMax)} A`, groups.length > 1 || (inv.nMppt || 1) > 1 ? `MPPT ${g.mppt + 1}` : null]);
+      // string kablosu
+      const sc = g.strCable;
+      let y = Y.str - 0.5;
+      const yFuseTop = g.fuse?.provided ? Y.fuse + 0.5 : g.combinerUsed ? Y.box + 0.5 : Y.spd;
+      ln(x, y, x, yFuseTop);
+      lines(x + 0.2, (y + yFuseTop) / 2 + 0.15, [sc?.S ? `${cableLabel(sc.S)}, ${f(sc.L, 0)} m` : 'string kablosu ?', sc?.drop?.pct != null ? `ΔU %${f(sc.drop.pct)}` : null]);
+      y = yFuseTop;
+      if (g.fuse?.provided) {
+        ins('fuse', x, Y.fuse);
+        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${g.fuse.poles} kutup`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
+        y = Y.fuse - 0.5;
+        const next = g.combinerUsed ? Y.box + 0.5 : Y.spd;
+        ln(x, y, x, next); y = next;
+      }
+      if (g.combinerUsed) {
+        ins('box', x, Y.box);
+        lines(x + 0.55, Y.box + 0.15, [`Birleştirici kutu × ${g.layout.boxes}`, `${g.layout.inputs.join('/')} giriş${g.fuse?.provided ? `, ${g.layout.fuses.reduce((a, b) => a + b, 0)} sigorta` : ''}`]);
+        y = Y.box - 0.5;
+        ln(x, y, x, Y.spd); y = Y.spd;
+        const mc = g.mainCable;
+        if (mc?.S) lines(x + 0.2, (Y.box - 0.5 + Y.spd) / 2 + 0.1, [`${cableLabel(mc.S)}, ${f(mc.L, 0)} m`, mc.drop?.pct != null ? `ΔU %${f(mc.drop.pct)}` : null, g.sub?.provided ? `alt dizi koruması ${f(g.sub.In, 0)} A` : null]);
+      }
+      // DC SPD dalı
+      const sp = cfg.spd?.dc;
+      ln(x, Y.spd, x + 1.1, Y.spd);
+      ins('spd', x + 1.1, Y.spd - 0.5);
+      ins('earth', x + 1.1, Y.spd - 1.4);
+      lines(x + 1.45, Y.spd - 0.3, [`DC SPD Tip ${sp?.type || g.spd?.req?.type || '2'}${sp ? '' : ' (öngörülmeli)'}`, `Ucpv ≥ ${f(g.vocMax, 0)} V`, g.spd?.needNear ? '+ modül tarafı SPD' : null]);
+      // DC yük ayırıcı
+      ln(x, Y.spd, x, Y.sw + 0.5);
+      ins('dcsw', x, Y.sw);
+      lines(x + 0.45, Y.sw + 0.1, [`DC yük ayırıcı${cfg.sw?.integrated !== false ? ' (evirici içi)' : ''}`, `Ue ≥ ${f(g.sw?.UeReq, 0)} V, Ie ≥ ${f(g.sw?.IeReq, 1)} A`]);
+      ln(x, Y.sw - 0.5, x, Y.coll);
+      ln(x, Y.coll, xInv, Y.coll);
+    });
+    ln(xInv, Y.coll, xInv, Y.inv + 0.5);
+    ins('inv', xInv, Y.inv);
+    lines(xInv + 0.6, Y.inv + 0.2, [`Evirici ${drawInv < nInv ? `× ${nInv} (özdeş)` : k + 1}`, `${f((inv.Pac_nom_W ?? 0) / 1000, 1)} kW AC, ${inv.nMppt || 1} MPPT`, inv.Vdc_max_V ? `Udc,maks ${f(inv.Vdc_max_V, 0)} V` : null]);
+    // AC çıkışı
+    ln(xInv, Y.inv - 0.5, xInv, Y.brk + 0.5);
+    lines(xInv + 0.2, (Y.inv - 0.5 + Y.brk + 0.5) / 2 + 0.1, [`${ac.label || 'AC kablosu ?'}${ac.L != null ? `, ${f(ac.L, 0)} m` : ''}`, ac.vd != null ? `ΔU %${f(ac.vd)}` : null]);
+    ins('brk', xInv, Y.brk);
+    lines(xInv + 0.35, Y.brk + 0.1, [`${ac.In != null ? f(ac.In, 0) + ' A' : '? A'} ${ac.ph === 1 ? '2P' : '4P'}`, ac.Iac != null ? `Ib ${f(ac.Iac, 1)} A` : null]);
+    if (cfg.ac?.spdInv || ac.spd?.needInv) {
+      ln(xInv, Y.brk - 0.7, xInv - 1.1, Y.brk - 0.7);
+      ins('spd', xInv - 1.1, Y.brk - 1.2);
+      tx(xInv - 2.9, Y.brk - 1.1, `AC SPD Tip ${cfg.ac?.spdInv?.type || '2'}${cfg.ac?.spdInv ? '' : ' (öngörülmeli)'}`, th);
+    }
+    ln(xInv, Y.brk - 0.5, xInv, Y.bus);
+  }
+  // AC bara ve bağlantı
+  const xs = invCenters;
+  const xMid = (xs[0] + xs[xs.length - 1]) / 2;
+  ln(Math.min(...xs) - 0.6, Y.bus, Math.max(...xs) + 0.6, Y.bus);
+  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, `FV AC dağıtım panosu · ${ac.ph === 1 ? '230 V' : `${f(ac.U ?? 400, 0)} V 3F`}`, th);
+  ln(xMid, Y.bus, xMid, Y.main + 0.5);
+  ins('brk', xMid, Y.main);
+  lines(xMid + 0.35, Y.main + 0.1, [`Ana kesici ${ac.mainIn != null ? f(ac.mainIn, 0) + ' A' : '? A'}`, ac.Itot != null ? `ΣI ${f(ac.Itot, 1)} A` : null]);
+  ln(xMid, Y.main - 0.5, xMid, Y.meter + 0.5);
+  // ana pano AC SPD dalı
+  const msp = cfg.ac?.spd;
+  ln(xMid, Y.main - 0.9, xMid - 1.1, Y.main - 0.9);
+  ins('spd', xMid - 1.1, Y.main - 1.4);
+  ins('earth', xMid - 1.1, Y.main - 2.3);
+  tx(xMid - 3.2, Y.main - 1.3, `AC SPD Tip ${msp?.type || ac.spd?.reqType || '2'}${msp ? '' : ' (öngörülmeli)'}`, th);
+  ins('meter', xMid, Y.meter);
+  lines(xMid + 0.45, Y.meter + 0.1, ['Çift yönlü sayaç', 'üretim / tüketim (mahsuplaşma)']);
+  if (hasTrafo) {
+    ln(xMid, Y.meter - 0.5, xMid, Y.trafo + 0.7);
+    ins('trafo', xMid, Y.trafo);
+    lines(xMid + 0.5, Y.trafo + 0.1, [`Dağıtım trafosu${cfg.ac?.trafo_kVA ? ` ${f(cfg.ac.trafo_kVA, 0)} kVA` : ''}`, 'OG / AG']);
+    ln(xMid, Y.trafo - 0.7, xMid, Y.grid + 0.5);
+  } else ln(xMid, Y.meter - 0.5, xMid, Y.grid + 0.5);
+  ins('grid', xMid, Y.grid);
+  lines(xMid + 0.5, Y.grid + 0.1, [`Dağıtım şebekesi bağlantı noktası (${hasTrafo ? 'OG' : 'AG'})`, 'EDAŞ bağlantı görüşüne göre']);
+  // not
+  lines(0, Y.grid - 1.4, [
+    'Kablo kesitleri ve koruma değerleri GESDC hesabından (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32 esaslı ön tasarım); madde numaraları ve kablo verisi doğrulanmalıdır.',
+    `Oluşturan: VoltCAD GESSLD · ${res.ok ? 'denetimler uygun' : 'UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC'}`,
+  ]);
+  return { ents, blocks: [...blocks], bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 }, counts };
+}
