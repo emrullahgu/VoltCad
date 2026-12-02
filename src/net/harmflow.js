@@ -421,7 +421,11 @@ export function solveHarmonicFlow(hnet) {
       for (const q of inj) b.addAt(q.i, q.re, q.im);
       accumulate(luSolve(F, b)); solves++;
     } else {
-      for (const q of inj) { const b = new CVec(P.m); b.set(q.i, q.re, q.im); accumulate(luSolve(F, b)); solves++; }
+      // aynı düğümdeki kaynaklar eş fazlı (θ = 0): katkılar |Z_ki|·mag ile orantılı → düğüm başına tek çözüm,
+      // birleşik genlik (Σ mag^α)^(1/α) (α = 1: aritmetik toplam) — sonuç kaynak başına çözümle özdeştir
+      const grp = new Map();
+      for (const q of inj) grp.set(q.i, (grp.get(q.i) || 0) + (a === 1 ? -q.re : (-q.re) ** a));
+      for (const [i, m] of grp) { const b = new CVec(P.m); b.set(i, -(a === 1 ? m : m ** (1 / a)), 0); accumulate(luSolve(F, b)); solves++; }
     }
     const fin = (v) => (a === 1 ? v : v ** (1 / a));
     hnet.nodes.forEach((nd, k) => { V[nd.id][h] = fin(nodeAcc[k]); });
@@ -592,12 +596,17 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const Isc = Z1 > 0 ? Un / (SQ3 * Z1) : null;
     const ILlf = hnet.ILsrc?.[sh.node] ?? null;
     const IL = st.IL ?? ILlf ?? I1;
+    const ILsrc = st.IL != null ? 'user' : ILlf != null ? 'lf' : 'sum';
+    // Yükleme temeli uyumu: IL yük akışından (eşzamanlılık katsayılı) gelirken harmonik akımları bağlı yükün tamamından
+    // (eşzamanlılıksız) enjekte edilir. TDD ve bireysel % IL aynı temele indirgenir: Ih,d = kd·Ih, kd = min(1, IL / I1bağlı)
+    // (harmonik akımları temel akımla orantılı kabul). Kullanıcı IL'inde ölçekleme yapılmaz.
+    const kd = ILsrc === 'lf' && I1 > 0 && IL > 0 ? Math.min(1, IL / I1) : 1;
     const ratio = Isc && IL > 0 ? Isc / IL : null;
     const applies = ieee ? currentApplies(ieee, Un) : false;
     const cls = applies ? currentClass(ieee, ratio) : null;
-    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? (Ih[h] / IL) * 100 : null; return { h, I: Ih[h], pctIL: p, lim, ok: lim == null || p == null || p <= lim + 1e-9 }; });
-    const TDD = IL > 0 ? (Math.sqrt(s2) / IL) * 100 : null;
-    pcc = { ...row, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc: st.IL != null ? 'user' : ILlf != null ? 'lf' : 'sum', ratio, cls, TDD, tddOk: cls && TDD != null ? TDD <= cls.tdd + 1e-9 : null, rows, badI: rows.filter((r) => !r.ok).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
+    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: lim == null || p == null || p <= lim + 1e-9 }; });
+    const TDD = IL > 0 ? ((kd * Math.sqrt(s2)) / IL) * 100 : null;
+    pcc = { ...row, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc, kd, ratio, cls, TDD, tddOk: cls && TDD != null ? TDD <= cls.tdd + 1e-9 : null, rows, badI: rows.filter((r) => !r.ok).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
     if (pcc.tddOk === false) issue('tdd', 'error', `PCC (${sh.name}): TDD %${nf(TDD, 2)} > %${nf(cls.tdd, 1)} (IEEE 519, Isc/IL = ${nf(ratio, 0)})`, [sh.node], { TDD, lim: cls.tdd });
     if (pcc.badI.length) issue('ih', 'error', `PCC (${sh.name}): ${pcc.badI.join(', ')}. akım harmonikleri IEEE 519 sınırını aşıyor`, [sh.node], { h: pcc.badI });
   }
@@ -617,7 +626,8 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
       r.okI = r.EI == null ? null : r.I <= r.EI + 1e-9;
     }
     emission = em;
-    for (const e of em.errors) issue('emisInput', 'warn', `Emisyon tahsisi: ${e}`);
+    if (em.lv) issue('emisLv', 'warn', `Emisyon tahsisi yapılmadı: ${em.errors[0]} (OG şebeke / trafo OG barasını PCC olarak modelleyin ya da AG için işletmeci sınırlarını kullanın)`, [pcc.node]);
+    else for (const e of em.errors) issue('emisInput', 'warn', `Emisyon tahsisi: ${e}`);
     const badV = em.rows.filter((r) => r.okV === false).map((r) => r.h), badI = em.rows.filter((r) => r.okI === false).map((r) => r.h);
     if (badV.length || badI.length) issue('emission', 'error', `PCC emisyonu IEC TR 61000-3-6 aşama 2 tahsisini aşıyor${badV.length ? ` — gerilim h = ${badV.join(', ')}` : ''}${badI.length ? ` — akım h = ${badI.join(', ')}` : ''}`, [pcc.node], { badV, badI });
     const ex = em.rows.filter((r) => r.exhausted).map((r) => r.h);

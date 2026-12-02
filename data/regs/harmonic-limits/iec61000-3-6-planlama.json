@@ -12,7 +12,8 @@
   "notes": [
     "Planlama seviyesi bir iç kalite hedefidir; uyumluluk seviyesi değildir.",
     "Kural satırları: v = k·ref/h + c (h aralığı ve küme: odd-non3 tek ve 3'ün katı olmayan, odd-3 tek ve 3'ün katı, even çift).",
-    "AG uyumluluk seviyeleri (IEC 61000-2-2) bu profilde yoktur."
+    "AG uyumluluk seviyeleri (IEC 61000-2-2) bu profilde yoktur.",
+    "Değerler 2008 baskısına göredir (h = 2: OG %1,8, YG-ÇYG %1,4; 1996 baskısında OG %1,6). Aşama 2 tahsis: OG madde 8.2, YG-ÇYG madde 9.2."
   ],
   "alpha": [
     { "hLt": 5, "a": 1 },
@@ -24,7 +25,7 @@
       "label": "OG (1 kV < Un ≤ 35 kV)",
       "maxV": 35000,
       "thd": 6.5,
-      "values": { "2": 1.6, "3": 4.0, "4": 1.0, "5": 5.0, "6": 0.5, "7": 4.0, "9": 1.2, "11": 3.0, "13": 2.5, "15": 0.3, "21": 0.2 },
+      "values": { "2": 1.8, "3": 4.0, "4": 1.0, "5": 5.0, "6": 0.5, "7": 4.0, "9": 1.2, "11": 3.0, "13": 2.5, "15": 0.3, "21": 0.2 },
       "rules": [
         { "from": 17, "to": 49, "set": "odd-non3", "k": 1.9, "ref": 17, "c": -0.2 },
         { "from": 22, "to": 45, "set": "odd-3", "k": 0, "ref": 1, "c": 0.2 },

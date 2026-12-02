@@ -28,6 +28,18 @@ export const FILTER_TYPES = { cap: 'Reaktörsüz kondansatör', detuned: 'Filtre
 export const DETUNED_P = [5.67, 7, 14];
 /** Tek ayarlı filtre için yaygın ayar mertebeleri (5., 7. ve 11. harmonik altına ayar) — ızgara araması varsayılanı */
 export const TUNED_HN = [4.3, 4.7, 6.7];
+/**
+ * Filtre türü değişince eksik tasarım girdisini tamamlar (arayüz satırı; yerinde değiştirir). Reaktörlü kademeye geçişte p yoksa
+ * %7, tek ayarlıya geçişte hn yoksa 4,7 ve q yoksa 40 atanır — seçim kutusunun gösterdiği değer gerçekten kullanılan değer olur.
+ * (Varsayılanlar yaygın seçeneklerdir; standart değeri değildir.)
+ */
+export function setFilterType(x, type) {
+  if (!x || typeof x !== 'object') return x;
+  x.type = FILTER_TYPES[type] ? type : 'detuned';
+  if (x.type === 'detuned' && !(pos(x.p) > 0)) x.p = 7;
+  if (x.type === 'tuned') { if (!(pos(x.hn) > 0)) x.hn = 4.7; if (!(pos(x.q) > 0)) x.q = 40; }
+  return x;
+}
 /** Genel kondansatör anma gerilimi seçenekleri [V] (ticari yaygın değerler; kullanıcı listesi verilebilir) */
 export const UR_LIST = [400, 415, 440, 480, 525, 550, 600, 690, 800, 1000];
 

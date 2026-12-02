@@ -85,7 +85,9 @@ dal akımları da hesaplanır. Dönüş yolu (şönt eleman) olmayan adalar hesa
 Çözüm her h için `Y(h)·V(h) = I(h)`: Y-bus `SparseBuilder` ile kurulur, `luFactor` / `luSolve` (seyrek karmaşık LU, AMD
 sıralama) ile çözülür. Toplama yasası:
 
-- `arith` — her kaynak ayrı çözülür, katkıların genlikleri toplanır (faz açıları aynı: en kötü durum; varsayılan),
+- `arith` — her kaynak ayrı çözülür, katkıların genlikleri toplanır (faz açıları aynı: en kötü durum; varsayılan). Aynı
+  düğümdeki kaynaklar eş fazlı olduğundan tek çözümde birleşik genlikle (`arith`: Σ, `iec`: (Σ mag^α)^(1/α)) çözülür — sonuç
+  özdeştir, çözüm sayısı düşer,
 - `iec` — (Σ|katkı|^α)^(1/α), α: h < 5 → 1; 5 ≤ h ≤ 10 → 1,4; h > 10 → 2 (IEC TR 61000-3-6 toplama yasası),
 - `phasor` — tek çözüm, karmaşık süperpozisyon (spektrum açısı verisi gerekir; yoksa açı h·θ1).
 
@@ -100,7 +102,7 @@ uygulanmaz). Böylece THDi'nin pay ve paydası aynı kabullere dayanır. Yük ak
 |---|---|---|
 | THDv | √ΣVh² / U1, U1 = Un/√3 (anma) | IEEE 519-2022 tanım |
 | THDi | √ΣIh² / I1 | — |
-| TDD | √ΣIh² / IL (PCC) | IEEE 519-2022 5.2 |
+| TDD | kd·√ΣIh² / IL (PCC); kd = min(1, IL / I1bağlı) yalnız IL yük akışından geliyorsa, aksi 1 | IEEE 519-2022 5.2 |
 | Irms | √(I1² + ΣIh²) | — |
 | K-faktörü | Σ(Ih/I1)²h² / Σ(Ih/I1)² (h ≥ 1) — UL 1561 K = IEEE C57.110 FHL | UL 1561, IEEE C57.110-2018 |
 | Nötr akımı | IN = 3·√Σ I3k² (dengeli 3F4T); 1F devre dalında IN = Ifaz | — |
@@ -142,9 +144,11 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 - **IEEE 519-2022**: gerilim (Tablo 1: ≤ 1 kV %5 / %8, 1–69 kV %3 / %5) ve 120 V – 69 kV akım sınırları (Tablo 2, Isc/IL
   sınıfları, h ≤ 6 çift harmonikler %50). Değerler `src/harmonics.js` ile aynıdır (testle sabitlenir).
 - **IEC TR 61000-3-6 planlama seviyeleri**: OG (1–35 kV) ve YG-ÇYG gösterge değerleri; tek tek değerler ve kural satırları
-  (v = k·ref/h + c). AG barada planlama denetimi yapılmaz.
-- **Aşama 2 tahsis** (IEC TR 61000-3-6:2008, anlaşma gücüne orantılı tahsis — madde / eşitlik numaraları lisanslı kopyadan
-  doğrulanmalıdır):
+  (v = k·ref/h + c), 2008 baskısı (ör. h = 2: OG %1,8, YG-ÇYG %1,4). AG barada planlama denetimi yapılmaz.
+- **Aşama 2 tahsis** (IEC TR 61000-3-6:2008, anlaşma gücüne orantılı tahsis: OG madde 8.2, YG-ÇYG madde 9.2 — eşitlik
+  numaraları lisanslı kopyadan doğrulanmalıdır). **Yalnız OG / YG PCC'de (Un > 1 kV)** yapılır: AG PCC'de (ör. proje trafosu
+  kaynağı, 400 V) OG planlama seviyeleri ve PCC'de görülen (trafo dahil) kaynak empedansı geçerli temel olmadığından tahsis
+  reddedilir (`lv: true`, `HFLOW.EMISLV` "denetlenmedi"); değerlendirme OG barasında, yalnız şebeke empedansıyla yapılmalıdır:
   - küresel katkı **G_h = (L_hMV^α − (T_hUS·L_hUS)^α)^(1/α)** (üst şebekeden aktarılan pay çıkarılır; L_hMV'yi doğrudan kullanmak
     tahsisi aşırı cömert yapar). T_hUS·L_hUS ≥ L_hMV ise G_h = 0 (`HFLOW.EMISX`),
   - tesis gerilim emisyon sınırı **E_Uhi = G_h·(Si/St)^(1/α)** [% Un],
@@ -166,8 +170,13 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 | `HFLOW.RES` | uyarı | Paralel rezonans akım bulunan harmoniğe ±%10 yakın |
 | `HFLOW.CAPDUTY` | hata | Kondansatör görev sınırı aşımı |
 | `HFLOW.EMIS` | hata | PCC emisyonu aşama 2 tahsisini aşıyor |
+| `HFLOW.EMISLV` | denetlenmedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
 | `HFLOW.EMISX` | uyarı | Üst şebeke payı planlama seviyesini dolduruyor (G_h = 0) |
 | `HFLOW.INPUT` | denetlenmedi | Çalışma hesaplanamadı |
+
+Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
+kataloğu, HARMONIK 'ext' spektrumları ve YUKAKISI sonucu aynıdır; sonuç önbellekten paylaşılır (bağlamlar arası tek hesap).
+Arayüz yoksa (saf testler) yedek yol katalog ve 'ext' spektrumu olmadan hesaplar.
 
 Bulgu kimliği kod + düğüm anahtarıdır (çizim nesnesinden bağımsız; yok sayma kalıcıdır). Bara bulgusu pano başvurusu taşır
 (MESAJLAR'da panoya yakınlaşma).
@@ -187,7 +196,10 @@ Bulgu kimliği kod + düğüm anahtarıdır (çizim nesnesinden bağımsız; yok
    gerçek spektrum üretici / ölçüm verisidir.
 3. Şebeke bağlantısında Z0 bilinmediğinden 3k mertebelerinde Z1 kullanılır; jeneratörde negatif bileşen ≈ X″d.
 4. Karşılıklı endüktans, kablo kapasitansı, yakınlık etkisi, trafo doyması ve arka plan (önceden var olan) bozulma ihmal edilir.
-5. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır.
+5. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır. Harmonik akımları
+   bağlı yükün tamamından (eşzamanlılıksız) enjekte edildiğinden, IL yük akışından geldiğinde TDD ve bireysel % IL için PCC
+   harmonik akımları kd = min(1, IL / I1bağlı) ile aynı yükleme temeline indirgenir (harmonik akımı temel akımla orantılı kabul).
+   Kullanıcı IL'i girildiğinde ölçekleme yapılmaz.
 6. Sınır ve planlama değerleri gösterge niteliğindedir; işletmeci değerleri ve lisanslı standart metni esastır.
 
 ## Sınırlar
@@ -196,6 +208,9 @@ Bulgu kimliği kod + düğüm anahtarıdır (çizim nesnesinden bağımsız; yok
   modellenmez.
 - 69 kV üstü IEEE 519 akım tabloları ve AG uyumluluk seviyeleri (IEC 61000-2-2) profillerde yoktur.
 - Ara harmonikler ve h > 50 hesaplanmaz (tarama 100'e kadar yapılabilir).
+- Hesap aritmetik / IEC yasasında enjeksiyon düğümü × mertebe kadar LU çözümü gerektirir ve sekme, rapor, kural paketi ve
+  `getHarmonics` için ana iş parçacığında (önbellekli, tek hesap) yapılır; çok büyük projelerde (yüzlerce pano) saniyeler
+  sürebilir. Tüm baralar taraması ve filtre araması işçidedir.
 - Filtre ızgara araması yalnız tek ayarlı filtre için ve ilk barada sekmeden çalışır (API her bara için `filterSearch`).
 - Doğrulama: tek bara `harmonics.analyze()` ile 1e-9 bağıl özdeşlik ve analitik rezonans; IEEE 519 örnek sistemi ve OpenDSS
   harmonik kip çapraz testi henüz yapılmadı (araştırma belgesi önerisi, Dalga 3).

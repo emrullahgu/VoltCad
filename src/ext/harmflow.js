@@ -16,10 +16,10 @@ import { modesOf } from '../net/opmodes.js';
 import {
   runHarmonicStudy, normalizeHfSettings, flowProfiles, BUILTIN_SPECTRA, LAWS, SKIN, TRIPLEN, HF_DEFAULTS,
 } from '../net/harmflow.js';
-import { designFilter, FILTER_TYPES, DETUNED_P, TUNED_HN } from '../net/filters.js';
+import { designFilter, setFilterType, FILTER_TYPES, DETUNED_P, TUNED_HN } from '../net/filters.js';
 import { BUILTIN_LIMITS } from '../net/harmlimits.js';
 import { harmflowCsv, harmflowReport, scanSvg, HF_ASSUMPTIONS, fmt as fmtTR } from '../net/harmreport.js';
-import { HFLOW_PACK } from '../rules/harmflow.js';
+import { HFLOW_PACK, setHarmflowStudyProvider } from '../rules/harmflow.js';
 import { registerPack, getPack } from '../rules.js';
 import { parseSpectrumCsv } from '../harmonics.js';
 import { computeProject, KINDS } from '../panel.js';
@@ -68,7 +68,7 @@ function extProfiles() {
 }
 /**
  * Geçerli proje + çizim + doc.net için harmonik ağ çalışması.
- * @param {{settings?, mode?, project?, list?, source?, scan?: boolean}} ctx
+ * @param {{settings?, mode?, project?, list?, source?, doc?, scan?: boolean}} ctx
  * @returns {{S, M, res}|null}
  */
 export function computeHarmFlow(ctx = {}) {
@@ -76,7 +76,7 @@ export function computeHarmFlow(ctx = {}) {
   const P = ctx.project || H?.project?.() || { list: [], source: null };
   const list = ctx.list || P.list || [];
   const source = ctx.source !== undefined ? ctx.source : P.source;
-  const mdoc = H?.modelDoc || H?.doc || null;
+  const mdoc = ctx.doc !== undefined ? ctx.doc : H?.modelDoc || H?.doc || null;
   const st = normalizeHfSettings(ctx.settings ? { ...hfRead(), ...ctx.settings } : hfRead());
   const mode = ctx.mode ?? st.mode;
   let key = null;
@@ -100,6 +100,9 @@ export function computeHarmFlow(ctx = {}) {
   } finally { busy = false; }
 }
 registerCommitHook(() => { memo = { key: null, val: null }; });
+// kural paketi (KURALDENETIM / MESAJLAR) sekmeyle aynı girdiler ve önbellekle hesaplar: kablo kataloğu (cableLookup),
+// HARMONIK 'ext' spektrumları, YUKAKISI sonucu (computeLoadFlow); bağlamlar arasında tek hesap (memo)
+setHarmflowStudyProvider((o) => computeHarmFlow({ project: o.project, list: o.list, source: o.source, doc: o.doc, settings: o.settings })?.S || null);
 
 // ---------------- kayıtlar ----------------
 registerCommand(['HARMONIKAG', 'HARMONİKAĞ', 'HARMONIKAĞ', 'HARMONİKAG', 'HARMFLOW', 'HARMONICFLOW'], 'harmflow');
@@ -232,9 +235,10 @@ export function render(el) {
     const F = designFilter({ ...x, U: nd?.Un ?? 400, f1: st.f1 });
     return h('tr', {},
       h('td', {}, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; rerender(); } })),
-      h('td', {}, selIn(x, 'bus', busOpts.length ? busOpts : [[x.bus, x.bus]])), h('td', {}, selIn(x, 'type', Object.entries(FILTER_TYPES))),
+      h('td', {}, selIn(x, 'bus', busOpts.length ? busOpts : [[x.bus, x.bus]])),
+      h('td', {}, h('select', { onchange: (e) => { setFilterType(x, e.target.value); rerender(); } }, ...Object.entries(FILTER_TYPES).map(([v, l]) => h('option', { value: v, selected: x.type === v }, l)))),
       h('td', {}, numIn(x, 'Qeff', { placeholder: 'kVAr' })),
-      h('td', {}, x.type === 'cap' ? '—' : x.type === 'detuned' ? selIn(x, 'p', DETUNED_P.map((p) => [p, `%${f(p, 2)}`])) : numIn(x, 'hn', { placeholder: 'hn', style: 'width:50px' })),
+      h('td', {}, x.type === 'cap' ? '—' : x.type === 'detuned' ? selIn(x, 'p', [...(DETUNED_P.some((p) => +p === +x.p) ? [] : [[+x.p > 0 ? x.p : null, +x.p > 0 ? `%${f(+x.p, 2)}` : '— seçin —']]), ...DETUNED_P.map((p) => [p, `%${f(p, 2)}`])]) : numIn(x, 'hn', { placeholder: 'hn', style: 'width:50px' })),
       h('td', {}, x.type === 'tuned' ? numIn(x, 'q', { placeholder: '40', style: 'width:44px' }) : '—'),
       h('td', {}, numIn(x, 'Ur', { placeholder: 'oto', style: 'width:56px' })),
       td(F.ok ? `Qc ${f(F.Qc, 1)} · Qr ${f(F.Qr, 1)} @${f(F.Ur, 0)} V · Uc1 ${f(F.Uc1, 0)} V${F.hn ? ` · hn ${f(F.hn, 2)} · L ${f(F.L * 1e3, 3)} mH` : ''} · C(Y) ${f(F.Cy * 1e6, 0)} µF` : F.errors.join('; '), false, { style: 'font-size:10px' }),
@@ -302,7 +306,7 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   const p = S.pcc;
   if (p) {
     out.push(title(`PCC — ${p.name}`));
-    out.push(h('div', { style: 'font-size:11px' }, `Sk ≈ ${f(p.Sk, 2)} MVA · Isc ≈ ${f(p.Isc, 0)} A · IL = ${f(p.IL, 1)} A (${p.ILsrc === 'user' ? 'kullanıcı' : p.ILsrc === 'lf' ? 'yük akışı' : 'bağlı yük'}) · Isc/IL = ${f(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''} · TDD %${f(p.TDD, 2)}${p.cls ? ` / sınır %${f(p.cls.tdd, 1)}` : ''}`));
+    out.push(h('div', { style: 'font-size:11px' }, `Sk ≈ ${f(p.Sk, 2)} MVA · Isc ≈ ${f(p.Isc, 0)} A · IL = ${f(p.IL, 1)} A (${p.ILsrc === 'user' ? 'kullanıcı' : p.ILsrc === 'lf' ? 'yük akışı' : 'bağlı yük'})${p.kd != null && p.kd < 1 ? ` · Ih ×${f(p.kd, 3)} (eşzamanlılık)` : ''} · Isc/IL = ${f(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''} · TDD %${f(p.TDD, 2)}${p.cls ? ` / sınır %${f(p.cls.tdd, 1)}` : ''}`));
     out.push(tbl(['h', 'Ih A', '% IL', 'Sınır %', ''], p.rows.map((x) => h('tr', {}, td(x.h), td(f(x.I, 2)), td(f(x.pctIL, 2)), td(f(x.lim, 2)), td(x.ok ? '✓' : '✖', false)))));
   }
   if (S.caps.length) {
@@ -315,7 +319,8 @@ function resultNodes(S, { h, f, tbl, td, title }) {
     out.push(tbl(['Bara', 'h', 'f Hz', '|Z| Ω', 'Yakın harmonik'], S.risks.map((x) => h('tr', {}, td(x.name, false), td(f(x.h, 2)), td(f(x.f, 0)), td(f(x.Z, 4)), td(x.near.join(', ') || '—', false)))));
   }
   const e = S.emission;
-  if (e) {
+  if (e?.lv) out.push(title('Emisyon tahsisi'), h('div', { class: 'note' }, `Yapılmadı: ${e.errors[0]}.`));
+  else if (e) {
     out.push(title(`Emisyon tahsisi (aşama 2, ${e.level}${e.usLevel ? ` / üst ${e.usLevel}` : ''}, Si/St = ${f(e.ratio, 4)})`));
     out.push(tbl(['h', 'α', 'L %', 'G_h %', 'E_U %', 'Vh %', 'E_I A', 'Ih A', ''], e.rows.map((x) => h('tr', {}, td(x.h), td(f(x.alpha, 1)), td(f(x.L, 2)), td(f(x.G, 3)), td(f(x.EU, 3)), td(f(x.V, 3)), td(f(x.EI, 2)), td(f(x.I, 2)), td(x.okV === false || x.okI === false ? '✖' : x.EU == null ? '—' : '✓', false)))));
   }

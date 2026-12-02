@@ -15,7 +15,7 @@ export const HF_ASSUMPTIONS = [
   'Kaynak ve trafo empedansları yük akışıyla aynıdır (c = 1, K düzeltmesiz); harmonikte X·h, R sabit (seçenekle √h). Evirici kaynaklar açık devre kabul edilir.',
   '3\'ün katı harmoniklerde (seçenek) sıfır bileşen yolu: kablo Zf + 3·Zn, Dyn trafo yalnız ZT; üçgen bağlı kondansatör / filtre bu mertebelerde yol vermez. Şebeke bağlantısında Z0 bilinmediğinden Z1 kullanılır.',
   'Karşılıklı endüktans, kablo kapasitansı, yakınlık etkisi ve trafo mıknatıslanma doymaları ihmal edilir. Tüm dallar kararlı durumdadır.',
-  'IEEE 519 sınırları PCC\'de istatistiksel ölçüm için tanımlıdır; bu çalışma tasarım tahminidir. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır.',
+  'IEEE 519 sınırları PCC\'de istatistiksel ölçüm için tanımlıdır; bu çalışma tasarım tahminidir. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır; IL yük akışından geliyorsa TDD ve % IL için PCC harmonik akımları kd = min(1, IL / I1bağlı) ile aynı yükleme temeline indirgenir.',
   'Planlama seviyeleri ve emisyon tahsisi gösterge değerlerle yapılır; şebeke işletmecisinin verdiği değerler ve lisanslı standart metni esastır (data/regs/harmonic-limits/*.json "doğrulanmalı").',
 ];
 
@@ -112,7 +112,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   if (p) {
     D.kv([
       ['PCC', `${p.name} — Un ${fmt(p.Un, 0)} V, Sk ≈ ${fmt(p.Sk, 2)} MVA, Isc ≈ ${fmt(p.Isc, 0)} A`],
-      ['IL', `${fmt(p.IL, 1)} A (${p.ILsrc === 'user' ? 'kullanıcı' : p.ILsrc === 'lf' ? 'yük akışı kaynak akımı' : 'bağlı yük temel akımı'}); Isc/IL = ${fmt(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''}`],
+      ['IL', `${fmt(p.IL, 1)} A (${p.ILsrc === 'user' ? 'kullanıcı' : p.ILsrc === 'lf' ? 'yük akışı kaynak akımı' : 'bağlı yük temel akımı'})${p.kd != null && p.kd < 1 ? `; harmonik akımları eşzamanlılıkla ×${fmt(p.kd, 3)} ölçeklendi` : ''}; Isc/IL = ${fmt(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''}`],
       ['TDD', p.TDD == null ? '—' : `%${fmt(p.TDD, 2)}${p.cls ? ` (sınır %${fmt(p.cls.tdd, 1)}) — ${p.tddOk ? 'uygun' : 'AŞIM'}` : ''}`],
       ['Bireysel akım aşımı', p.badI.length ? p.badI.join(', ') : 'yok'],
     ], 8.5, 40);
@@ -123,7 +123,8 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   }
   for (const r of (S.risks || []).filter((x) => x.near.length)) D.para(`Rezonans: ${r.name} h ≈ ${fmt(r.h, 2)} (${fmt(r.f, 0)} Hz) — ${r.near.join(', ')}. harmoniğe yakın.`, 8);
   const e = S.emission;
-  if (e) {
+  if (e?.lv) D.para(`Emisyon tahsisi yapılmadı: ${e.errors[0]}.`, 8);
+  else if (e) {
     D.para(`Emisyon tahsisi (IEC TR 61000-3-6 aşama 2, ${e.level}${e.usLevel ? ` / üst ${e.usLevel}` : ''}, Si/St = ${fmt(e.ratio, 4)}):`, 8.5);
     D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: 'Durum', w: 13 }],
       e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? 'AŞIM' : r.EU == null ? '—' : 'uygun']), { pt: 7.2 });

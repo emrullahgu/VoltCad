@@ -87,7 +87,9 @@ test('rapor bölümü (PdfDoc) ve CSV biçimi', () => {
   assert.ok(calls.filter(([k]) => k === 'table').length >= 3);
   const csv = harmflowCsv(S);
   assert.ok(csv.split('\r\n').length > S.buses.length + S.branches.length);
-  assert.ok(S.emission && S.emission.rows.length === S.orders.length);
+  // bina örneğinde PCC AG (400 V): aşama 2 tahsisi yapılmaz (OG/YG PCC gerekir), rapor açıklama yazar
+  assert.ok(S.emission && S.emission.lv === true && S.emission.rows.length === 0);
+  assert.ok(calls.some(([k, a]) => k === 'para' && /Emisyon tahsisi yapılmadı/.test(a[0])));
 });
 
 test('kural paketi: bulgular kod, şiddet ve pano başvurusu ile; proje verisi yoksa bulgu yok', () => {

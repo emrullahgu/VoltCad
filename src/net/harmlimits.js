@@ -7,8 +7,9 @@
 //   'iec61000-3-6'    gösterge planlama seviyeleri (OG / YG) ve toplama üsleri α (IEC TR 61000-3-6:2008)
 //   'capacitor-duty'  şönt kondansatör sürekli çalışma sınırları (IEEE 18-2012) — src/net/filters.js capacitorDuty
 //
-// Emisyon tahsisi — IEC TR 61000-3-6:2008 aşama 2 (anlaşma gücüne orantılı tahsis; madde ve eşitlik numaraları lisanslı
-// kopyadan doğrulanmalıdır). Standart metni kopyalanmadı; bağıntılar yeniden türetildi:
+// Emisyon tahsisi — IEC TR 61000-3-6:2008 aşama 2 (anlaşma gücüne orantılı tahsis): OG için madde 8.2, YG-ÇYG için madde 9.2
+// (eşitlik numaraları lisanslı kopyadan doğrulanmalıdır). Yalnız OG / YG PCC'de (Un > 1 kV) uygulanır; AG PCC'de tahsis
+// yapılmaz (lv: true). Standart metni kopyalanmadı; bağıntılar yeniden türetildi:
 //   Küresel katkı payı (üst şebekeden aktarılan bozulma çıkarılır; toplama yasası üssü α):
 //       G_h = (L_hMV^α − (T_hUS·L_hUS)^α)^(1/α)                  L: planlama seviyesi [%], T_hUS: üst şebekeden aktarım katsayısı
 //   Tesise düşen gerilim emisyon sınırı (Si: tesisin anlaşma gücü, St: sistemin toplam besleme kapasitesi):
@@ -156,11 +157,17 @@ export function emissionCurrent(EU, Un, Zh) {
  * Aşama 2 tahsis tablosu.
  * @param {{orders: number[], Un: number, Si: number (MVA), St: number (MVA), level?: 'MV'|'HV', usLevel?: 'HV'|'MV', T?: number | {h: T},
  *          profile?: object, usProfile?: object, Zh?: (h) => number|null}} o
- * @returns {{rows: [{h, alpha, L, Lus, T, G, EU, EI, exhausted}], level, usLevel, ratio, errors: string[]}}
+ * @returns {{rows: [{h, alpha, L, Lus, T, G, EU, EI, exhausted}], level, usLevel, ratio, lv?: boolean, errors: string[]}}
+ *   Un ≤ 1 kV → rows boş, lv: true, errors[0] açıklama (OG/YG PCC gerekir)
  */
 export function emissionAllocation(o = {}) {
   const errors = [];
   const profile = o.profile || IEC3_6, us = o.usProfile || profile;
+  // AG PCC (Un ≤ 1 kV): OG/YG planlama seviyeleri ve PCC'de görülen (trafo dahil) kaynak empedansı geçerli temel değildir —
+  // tahsis yapılmaz (açıkça seviye verilse de). Un bilinmiyorsa eski davranış (OG) korunur.
+  if (num(o.Un) > 0 && num(o.Un) <= 1000) {
+    return { rows: [], level: null, usLevel: null, ratio: null, lv: true, errors: [`emisyon tahsisi OG/YG PCC gerektirir — PCC AG (Un = ${num(o.Un)} V); aşama 2 OG barasında, yalnız şebeke empedansıyla değerlendirilmelidir`] };
+  }
   const level = o.level || levelOf(profile, o.Un) || 'MV';
   const usLevel = o.usLevel === undefined ? (level === 'MV' ? 'HV' : null) : o.usLevel || null; // null: üst şebeke payı yok sayılır
   const Si = num(o.Si), St = num(o.St);
