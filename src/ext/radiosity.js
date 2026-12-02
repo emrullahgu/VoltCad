@@ -5,7 +5,7 @@
 // Bağlantılar:
 //   - YUZEYHESAP "Dolaylı bileşen" seçeneği: registerIndirectSource → hesap yüzeyi noktalarında final gather (Etoplam = Edir + Eind)
 //   - UGRNOKTA arka plan parıltısı: registerUgrBackground → gözdeki dolaylı aydınlık düzeyi (Lb = E_ind / π)
-//   - AYDRAPOR: registerLightReportPart (engine 'indirect', kabuller) — yalnız geçerli çözüm varken
+//   - AYDRAPOR: registerLightReportPart (engine 'indirect' yalnız rapordaki tüm YUZEYHESAP sonuçları dolaylı bileşenliyse; kabuller)
 //   - Proje raporu: registerReportSection (oda başına yüzey özeti)
 // Kalıcılık: çözümler .vcad docExt.radiosity'de (registerNativeHook; Float32 + deflate; yama geometrisi odadan yeniden üretilir),
 // ayarlar extData('radiosity').params. "Çizime yaz" özet yazıları E-AYD-HESAP katmanına (DXF'e gider) eklenir.
@@ -17,10 +17,10 @@ import {
 } from '../ext-api.js';
 import {
   createRadiositySolver, gatherAt, pointInSolution, kindSummary, surfaceSummary, utilisationFromRadiosity, roomFingerprint, sceneSignature,
-  sceneScale, serializeSolution, restoreSolution, autoPatchSize, RADIOSITY_DEFAULTS,
+  sceneScale, serializeSolution, restoreSolution, autoPatchSize, inRoomPlan, RADIOSITY_DEFAULTS,
 } from '../light/radiosity.js';
 import { measureSpec } from '../light/illum.js';
-import { pointInRing, utilisationFactor } from '../light/room.js';
+import { utilisationFactor } from '../light/room.js';
 import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js';
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
@@ -61,17 +61,21 @@ const SOLS = new WeakMap(); // doc → Map(odaId → çözüm)
 function solMap(doc) {
   let m = SOLS.get(doc);
   if (!m) { m = new Map(); SOLS.set(doc, m); }
-  // .vcad'den yüklenmiş, henüz odaya bağlanmamış çözümler
-  if (doc && doc._radiosityPending && doc.items) {
-    const list = doc._radiosityPending;
-    delete doc._radiosityPending;
+  // .vcad'den yüklenmiş, henüz odaya bağlanmamış çözümler: bağlanamayan (oda o an değişmiş / yok) kayıt bekletilir — oda geri
+  // alınınca yeniden denenir ve kaydedilirken korunur; aynı oda yeniden çözülünce bekleyen kayıt düşer.
+  if (doc && doc._radiosityPending?.length && doc.items) {
     let rooms = [];
     try { rooms = getRooms({ doc }); } catch { rooms = []; }
-    for (const d of list) {
-      const room = rooms.find((r) => String(r.id) === String(d.roomId));
-      const sol = room ? restoreSolution(d, room) : null;
-      if (sol) m.set(String(d.roomId), sol);
+    const left = [];
+    for (const d of doc._radiosityPending) {
+      const id = String(d?.roomId);
+      if (m.has(id)) continue;
+      const room = rooms.find((r) => String(r.id) === id);
+      // parmak izi tutmayan kayıt açılmaz (restoreSolution da denetler; ucuz ön eleme)
+      const sol = room && (!d.roomFp || d.roomFp === roomFingerprint(room)) ? restoreSolution(d, room) : null;
+      if (sol) m.set(id, sol); else left.push(d);
     }
+    if (left.length) doc._radiosityPending = left; else delete doc._radiosityPending;
   }
   return m;
 }
@@ -82,7 +86,8 @@ registerNativeHook({
     const m = SOLS.get(doc);
     const list = [];
     if (m) for (const sol of m.values()) { try { list.push(serializeSolution(sol, { roomFp: sol.roomFp, sig: sol.sig, at: sol.at, MF: sol.MF })); } catch { /* yok say */ } }
-    if (!list.length && doc?._radiosityPending?.length) return { list: doc._radiosityPending };
+    // henüz bağlanamamış (bekleyen) kayıtlar da korunur — aynı odanın güncel çözümü varsa o geçerlidir
+    for (const d of doc?._radiosityPending || []) if (!m?.has(String(d?.roomId))) list.push(d);
     return list.length ? { list } : undefined;
   },
   load: (doc, data) => {
@@ -172,7 +177,7 @@ const getSolver = () => (solver ||= createRadiositySolver());
  * Odayı çözer (işçide). @returns {Promise<object>} çözüm (roomFp, sig, at, MF eklenmiş)
  */
 export async function solveRoomAsync(doc, room, scene, { params = store().params, onProgress = null, onJob = null, MF = mfNow() } = {}) {
-  const inRoom = scene.filter((L) => pointInRing(room.ring, L.x, L.y));
+  const inRoom = scene.filter((L) => inRoomPlan(room.ring, L.x, L.y));
   const groups = groupScene(doc, inRoom, { byGroup: params.groups !== false });
   const opts = { maxSize: num(params.maxSize, 0), eps: Math.min(0.1, Math.max(1e-6, num(params.eps, RADIOSITY_DEFAULTS.eps))), rays: Math.max(16, Math.round(num(params.rays, 256))) };
   const job = getSolver().solve(room, groups.length ? groups : [{ id: 'all', name: 'Tümü', scene: [] }], opts, { onProgress });
@@ -226,14 +231,28 @@ function hasValid(doc = mdoc()) {
   for (const sol of solMap(doc).values()) if (!staleReason(doc, sol, null)) return true;
   return false;
 }
-// AYDRAPOR katkısı: motor yalnız geçerli çözüm varken 'indirect' (getter rapor modeli kurulurken okunur)
+/**
+ * Rapora girecek (canlı) YUZEYHESAP sonuçlarının motor durumu: {n, ind, direct: [ad]}. Rapor motoru yalnız tüm sonuçlar
+ * dolaylı bileşenle (engine 'radiosity') hesaplanmışsa 'indirect' olur — çözümün var olması yetmez.
+ */
+function reportEngineState(doc = mdoc()) {
+  let res = [];
+  try { res = doc ? LC.liveResults(doc) : []; } catch { res = []; }
+  const direct = res.filter((r) => r.engine !== 'radiosity');
+  return { n: res.length, ind: res.length - direct.length, direct: direct.map((r) => r.name || r.uid) };
+}
+// AYDRAPOR katkısı: motor yalnız rapordaki tüm hesap yüzeyi sonuçları dolaylı bileşen içeriyorsa 'indirect' (getter rapor modeli
+// kurulurken okunur); karışık durumda motor 'doğrudan' kalır (DIRECT_NOTE) ve dolaylı bileşenli yüzeyler kabullerde listelenir.
 registerLightReportPart({
   key: 'radiosity', label: 'Radyozite (dolaylı bileşen)',
-  get engine() { try { return hasValid() ? 'indirect' : undefined; } catch { return undefined; } },
+  get engine() { try { const s = reportEngineState(); return s.n > 0 && s.ind === s.n ? 'indirect' : undefined; } catch { return undefined; } },
   assume: () => {
     const d = mdoc();
     if (!d || !solMap(d).size) return [];
     const lines = [...ASSUME];
+    const es = reportEngineState(d);
+    if (!es.ind) lines.push('Rapordaki hesap yüzeyi sonuçları dolaylı bileşen içermez (YUZEYHESAP “Dolaylı bileşen” seçeneği kapalı ya da geçerli çözüm yoktu) — radyozite yalnız oda yüzeyi özetinde kullanılmıştır.');
+    else if (es.ind < es.n) lines.push(`Dolaylı bileşen ${es.ind}/${es.n} hesap yüzeyi sonucunda dahildir; yalnız doğrudan bileşenli olanlar: ${es.direct.slice(0, 20).join(', ')}${es.direct.length > 20 ? '…' : ''}.`);
     for (const sol of solMap(d).values()) {
       const st = staleReason(d, sol, null);
       const k = kindSummary(sol);
@@ -329,7 +348,7 @@ registerAction('radiosity', (ed, app) => {
         try {
           if (sol._uf == null && scene) {
             const room = roomsById(doc).get(String(sol.room.id));
-            const inRoom = scene.filter((L) => pointInRing(sol.room.ring, L.x, L.y));
+            const inRoom = scene.filter((L) => inRoomPlan(sol.room.ring, L.x, L.y));
             if (room && inRoom.length && !st) {
               // UF yaklaşığı ve lamba akısı MF = 1 sahnesiyle (room.js); radyozite Ē_wp MF ile çözüldüğünden MF'ye bölünür
               const mf = sol.MF > 0 ? sol.MF : 1;
@@ -430,4 +449,4 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 function areaOf(r) { let a = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; } return a / 2; }
 
 // test / iç kullanım
-export const _internal = { solMap, validSolutions, staleReason, groupScene, hostInsert, mfNow, store, surfLabel, hasValid };
+export const _internal = { solMap, validSolutions, staleReason, groupScene, hostInsert, mfNow, store, surfLabel, hasValid, reportEngineState };

@@ -964,6 +964,13 @@ export function pointInSolution(sol, p, tol = 1e-6) {
   if (!(p[2] >= r.zF - tol && p[2] <= r.zF + r.H + tol)) return false;
   return pointInRing(r.ring, p[0], p[1]) || onRing(r.ring, p[0], p[1], Math.max(1e-6, tol));
 }
+/**
+ * Armatür / nokta oda planında mı: içinde ya da kenar çizgisi üzerinde (duvara monte armatür duvar çizgisine düşer; çift-tek
+ * kuralı sağ/üst kenarı dışarıda sayar). Çözüme alınan armatürler ile imza (sceneSignature) aynı ölçütü kullanmalıdır.
+ */
+export function inRoomPlan(ring, x, y, tol = 1e-6) {
+  return pointInRing(ring, x, y) || onRing(ring, x, y, tol);
+}
 function onRing(r, x, y, tol) {
   for (let i = 0; i < r.length; i += 2) {
     const j = (i + 2) % r.length;
@@ -1086,7 +1093,7 @@ export function roomFingerprint(room) {
  * değişirse hash değişir; yalnız k'ler aynı oranda değişirse (ör. MF) sonuç ölçeklenebilir (sceneScale).
  */
 export function sceneSignature(scene, ring = null) {
-  const L = (scene || []).filter((x) => !ring || pointInRing(ring, x.x, x.y) || onRing(ring, x.x, x.y, 1e-6))
+  const L = (scene || []).filter((x) => !ring || inRoomPlan(ring, x.x, x.y))
     .map((x) => ({ key: [r6(x.x), r6(x.y), r6(x.z), ...(x.R || []).map(r6), x.s < 0 ? -1 : 1, x.type?.id ?? x.typeId ?? ''].join(','), k: +x.k || 0 }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return { hash: hashStr(L.map((x) => x.key).join(';')), k: L.map((x) => x.k), n: L.length };

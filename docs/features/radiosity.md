@@ -25,6 +25,10 @@ Bakım faktörü `YUZEYHESAP` (yoksa `FOTOMETRİ`) ayarından alınır. Çözüm
 değişirse (ör. MF değişikliği) doğrusal olarak ölçeklenir; armatür taşınır / eklenir / silinir / tipi değişir ya da oda
 (geometri, ρ, açıklık, engel) değişirse **bayat** sayılır ve kullanılmaz (yeniden `RADYOZITE`).
 
+Odaya ait armatürler: plan halkasının içinde **ya da kenar çizgisi üzerinde** olanlar (`inRoomPlan`; duvar çizgisine konan
+duvar armatürü çözüme girer). Çözüm ve bayatlık imzası aynı ölçütü kullanır. `.vcad`'den yüklenen çözüm, oda o an farklıysa
+(ör. düzenlenip geri alınacaksa) silinmez: bekletilir, oda eski hâline dönünce bağlanır ve kaydedilirken korunur.
+
 ## Model
 
 Birimler metre; yamalar `room.js toPatches(room, maxSize)` çıktısıdır: döşeme (yukarı), tavan (aşağı), duvar parçaları
@@ -116,7 +120,7 @@ türleri `π·L` verir (testte doğrulanır). Örnekleme tohumludur (aynı nokta
 |---|---|---|
 | `registerIndirectSource(fn)` / `indirectFor(ctx)` | **yeni** (`// ---- d2v/radiosity ----`) | `YUZEYHESAP` dolaylı bileşen kaynağı: `ctx = {doc, surface, grid, measure, scene}` → `{values: Float64Array, engine}` |
 | `registerUgrBackground` | mevcut | `UGRNOKTA` arka planı: gözde dört yatay bakış yönünde düşey düzlem dolaylı aydınlık düzeyinin ortalaması, `Lb = E_ind / π` |
-| `registerLightReportPart` | mevcut | `AYDRAPOR`: geçerli çözüm varken motor "dolaylı bileşen dahil"; kabuller ve oda başına özet satırı |
+| `registerLightReportPart` | mevcut | `AYDRAPOR`: motor yalnız rapordaki tüm `YUZEYHESAP` sonuçları `engine: 'radiosity'` ise "dolaylı bileşen dahil" (çözümün varlığı yetmez); karışık durumda doğrudan motor notu kalır ve dolaylı bileşenli yüzeyler kabullerde sayılır; oda başına özet satırı |
 | `registerReportSection` | mevcut | Proje raporu: oda yüzeyi tablosu (A, ρ, Edir, Eind, E, L) |
 | `registerNativeHook('radiosity')` | mevcut | `.vcad` saklama |
 | `getRooms` | mevcut | Oda modelleri (ODA) |

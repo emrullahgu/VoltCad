@@ -109,7 +109,8 @@ test('RADYOZITE: oda yoksa ileti; oda + armatürler → çözüm, kontrol grupla
   assert.ok(uf.rad > 0.3 && uf.rad < 1.2, `UF ${uf.rad}`);
   assert.ok(Math.abs(uf.rad - uf.ap) / uf.ap < 0.1, `radyozite UF ${uf.rad} ↔ yaklaşık ${uf.ap}`);
   assert.equal(X.staleReason(doc, sol, LC.buildScene(doc, 0.8).scene), '');
-  assert.equal(registry.lightReportParts.find((p) => p.key === 'radiosity').engine, 'indirect');
+  // AYDRAPOR motoru yalnız dolaylı bileşenli YUZEYHESAP sonuçlarıyla 'indirect' olur (tests/radiosity-fix.test.js)
+  assert.equal(registry.lightReportParts.find((p) => p.key === 'radiosity').engine, undefined);
 });
 
 test('YUZEYHESAP dolaylı bileşen: Etoplam > Edir; MF değişince ölçeklenir; armatür taşınınca bayat', async () => {
