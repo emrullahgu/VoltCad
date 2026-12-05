@@ -479,7 +479,14 @@ function grid(h, rows) {
   return g;
 }
 function inputFor(h, P, k, a = {}) {
-  return h('input', { value: P[k] ?? '', ...a, oninput: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = a.text ? v : v === '' ? '' : +v; } });
+  return h('input', { value: P[k] ?? '', ...a, oninput: (e) => { P[k] = parseInput(e.target.value, a.text); } });
+}
+/** Giriş kutusu değeri: metin alanı olduğu gibi (yalnız kırpılır); sayı alanında ondalık virgül → nokta */
+export function parseInput(raw, text = false) {
+  const v = String(raw ?? '').trim();
+  if (text) return v;
+  const n = v.replace(',', '.');
+  return n === '' ? '' : +n;
 }
 function selectFor(h, P, k, opts) {
   return h('select', { onchange: (e) => { P[k] = e.target.value; } }, ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(P[k]) === v }, l)));

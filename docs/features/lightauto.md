@@ -113,7 +113,8 @@ EN 1838 bir yerleşim yöntemi tanımlamaz. Aşağıdaki yordam VoltCAD'in kendi
 3) Doldurma:
      - Yol üzerindeki mevcut ve konmuş armatürlerin merkez hattı izdüşümleri sıralanır.
      - 0,98·S'den büyük boşluklar eşit bölünür.
-     - Uçta 0,98·Se aşılıyorsa armatür eklenir.
+     - Uçta 0,98·Se aşılıyorsa armatür eklenir; uçtan tam Se'deki en dış armatürün gerekçesi "Yol ucu (Se)",
+       ona kadar eşit aralıklı dolgu armatürlerininki "Aralık (S)" olur.
      - Anti-panik alanında 0,98·Sa aralıklı, yarım aralık kenar paylı kare ızgara kurulur.
 4) Doğrulama döngüsü (emergency.js):
      - evalRoute, antiPanic ve emphasisCheck çalıştırılır; toFindings'ten hata/uyarı bulgusu kaldıkça devam edilir.
@@ -121,7 +122,10 @@ EN 1838 bir yerleşim yöntemi tanımlamaz. Aşağıdaki yordam VoltCAD'in kendi
          · dar yolda (≤ 2 m) merkez hattı izdüşümüne,
          · geniş yolda şerit merkezindeki noktaya,
          · alan ve vurgu noktasında noktanın kendisine.
-     - Aynı noktaya ikinci armatür konmaz. En çok 80 tur.
+     - Aynı noktaya ikinci armatür konmaz (0,05 m). Nokta doluysa çevresindeki ofsetli konumlar denenir:
+         · dar yolda merkez hattı boyunca ±0,5 m ve ±1 m,
+         · alan, geniş yol ve vurgu noktasında 0,5 m / 1 m yarıçaplı 8 yön (vurguda ≤ mesafe_max_m, alanda alan içi).
+       Böylece tek armatürün yetmediği bir vurgu noktası iki armatürle karşılanabilir. En çok 80 tur.
 ```
 
 Armatür nesnesi: `VC_ACIL_AYD` INSERT, `E-ACIL` katmanı, döndürme en yakın yol parçasına paralel. Nesne şu alanları taşır:

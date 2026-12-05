@@ -35,6 +35,8 @@ export const REASONS = {
   yangin: 'Yangın söndürme ekipmanı', ilkyardim: 'İlk yardım noktası', alarm: 'Yangın alarm butonu', isaret: 'Güvenlik işareti',
   aralik: 'Aralık (S)', uc: 'Yol ucu (Se)', alan: 'Anti-panik ızgarası', duzeltme: 'Doğrulama düzeltmesi',
 };
+/** Doğrulama düzeltmesinde nokta doluysa denenecek ofset yarıçapları [m] */
+const OFFSET_RADII = [0.5, 1];
 const num = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 
 // ------------------------------------------------------------------ merkez hattı geometrisi
@@ -210,13 +212,14 @@ export function placeEmergency(o = {}) {
     // uçlar: ilk / son armatür uçtan ≤ Se, aradaki eklemeler eşit aralıklı (≤ S); en dıştaki tam Se'de
     if (s[0] > Se + 1e-9) {
       const k = Math.max(1, Math.ceil((s[0] - Se) / S - 1e-9)), g = (s[0] - Se) / k, s0 = s[0];
-      for (let i = 1; i <= k; i++) add(...pointAt(r.F, s0 - i * g), r.z0, 'uc');
+      // yalnızca en dıştaki (uçtan tam Se'deki) armatür 'uc'; aradakiler S aralıklı dolgu → 'aralik'
+      for (let i = 1; i <= k; i++) add(...pointAt(r.F, s0 - i * g), r.z0, i === k ? 'uc' : 'aralik');
     }
     s = ss();
     const last = s[s.length - 1];
     if (r.F.L - last > Se + 1e-9) {
       const k = Math.max(1, Math.ceil((r.F.L - last - Se) / S - 1e-9)), g = (r.F.L - Se - last) / k;
-      for (let i = 1; i <= k; i++) add(...pointAt(r.F, last + i * g), r.z0, 'uc');
+      for (let i = 1; i <= k; i++) add(...pointAt(r.F, last + i * g), r.z0, i === k ? 'uc' : 'aralik');
     }
     s = ss();
     // ara boşluklar
@@ -268,25 +271,52 @@ export function placeEmergency(o = {}) {
     for (const { f, at } of fs) {
       let x, y, z0 = 0, why = 'duzeltme';
       if (at) { x = at.x; y = at.y; }
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      // aday konumlar: önce bulgu noktası (dar yolda merkez hattı izdüşümü); orada zaten armatür varsa çevresinde
+      // ofsetli konumlar (yolda merkez hattı boyunca ±0,5 / ±1 m; alan ve vurgu noktasında 0,5 / 1 m yarıçaplı 8 yön)
+      let cands = null;
+      const ring = (cx, cy, ok = () => true) => {
+        const out = [[cx, cy]];
+        for (const rad of OFFSET_RADII) for (let q = 0; q < 8; q++) {
+          const a = (q * Math.PI) / 4, px = cx + rad * Math.cos(a), py = cy + rad * Math.sin(a);
+          if (ok(px, py)) out.push([px, py]);
+        }
+        return out;
+      };
       if (f.code.startsWith('EM.KACIS')) {
         const nr = nearestRoute(x, y);
         // geniş (şeritli) yolda nokta şerit merkezindedir: noktanın kendisi; dar yolda merkez hattı izdüşümü
-        if (nr) { z0 = nr.r.z0; if (+nr.r.width <= (+rules.kacis_yolu.genislik_max_m || 2) + 1e-9) { x = nr.p.x; y = nr.p.y; } }
+        if (nr) {
+          z0 = nr.r.z0;
+          if (+nr.r.width <= (+rules.kacis_yolu.genislik_max_m || 2) + 1e-9) {
+            cands = [[nr.p.x, nr.p.y]];
+            for (const rad of OFFSET_RADII) for (const sg of [1, -1]) {
+              const sv = nr.p.s + sg * rad;
+              if (sv >= 0 && sv <= nr.r.F.L) cands.push(pointAt(nr.r.F, sv));
+            }
+          }
+        }
       } else if (f.code.startsWith('EM.ANTIPANIK')) {
-        z0 = areas.find((q) => insideRing(x, y, q.ring))?.z0 || 0;
+        const A = areas.find((q) => insideRing(x, y, q.ring));
+        z0 = A?.z0 || 0;
+        if (A) cands = ring(x, y, (px, py) => insideRing(px, py, A.ring));
       } else if (f.code.startsWith('EM.VURGU')) {
         const p = [...(o.points || []), ...autoPoints].find((q) => q && Math.hypot(q.x - x, q.y - y) < 1e-6);
         z0 = +p?.z || 0;
+        cands = ring(x, y, (px, py) => Math.hypot(px - x, py - y) <= dMax + 1e-9);
       }
-      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-      const key = `${x.toFixed(2)},${y.toFixed(2)}`;
-      if (tried.has(key) || near(x, y, 0.05)) { tried.add(key); continue; }
-      tried.add(key);
-      add(x, y, z0, why, `${REASONS.duzeltme}: ${f.code}`);
-      fixed = true;
-      break;
+      if (!cands) cands = ring(x, y);
+      for (const [cx, cy] of cands) {
+        const key = `${cx.toFixed(2)},${cy.toFixed(2)}`;
+        if (tried.has(key) || near(cx, cy, 0.05)) { tried.add(key); continue; }
+        tried.add(key);
+        add(cx, cy, z0, why, `${REASONS.duzeltme}: ${f.code}`);
+        fixed = true;
+        break;
+      }
+      if (fixed) break;
     }
-    if (!fixed) { log.push('Kalan bulgular için yeni armatür konumu bulunamadı (aynı noktaya ikinci armatür konmaz)'); break; }
+    if (!fixed) { log.push('Kalan bulgular için yeni armatür konumu bulunamadı (aynı noktaya ve çevresindeki ofsetli konumlara armatür zaten konmuş)'); break; }
     st = check();
   }
   if (st.findings.length && it >= maxIter) log.push(`Yineleme sınırı (${maxIter}) doldu; ${st.findings.length} bulgu kaldı`);
