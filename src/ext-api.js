@@ -467,3 +467,26 @@ export function gridConnResult(ctx = {}) {
   for (const fn of registry.gridConnSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES bağlantı kaynağı', err); } }
   return null;
 }
+// ---- d3a/formula ----
+// Formül motoru (src/formula/*.js, src/ext/formula.js FORMUL; docs/features/formula.md)
+//   registerFormulaFunction({en, tr?, aliases?, min?, max?, fn(args, ctx)}) → çıkış işlevi
+//       Izgara formüllerine (VERITABLO) ve FORMUL komutuna ek işlev tanımlar. Ad çakışmasını önlemek için 'VC.' ya da
+//       eklenti önekiyle adlandırın (ör. 'VC.KESIT'); yerleşik Excel adları ezilmez (ek tablo önce aranır, bu yüzden aynı
+//       ad verilirse yerleşiği gölgeler — yapmayın). args: değerlendirilmiş bağımsız değişkenler (aralıklar Arr; tek
+//       değer için ctx.scalar(v)); ctx.host = uygulama; hata için src/formula/values.js ERR.* döndürün.
+//       Bu işlevler XLSX'e formül olarak YAZILMAZ (Excel tanımaz); hücrenin değeri yazılır.
+//   formulaFunctionDefs() → kayıtlı ek işlev tanımları (kopya)
+registry.formulaFunctions = registry.formulaFunctions || [];
+registry.formulaFunctionListeners = registry.formulaFunctionListeners || [];
+export function registerFormulaFunction(def) {
+  if (!def || !def.en || typeof def.fn !== 'function') throw new Error('registerFormulaFunction: {en, fn} gerekli');
+  registry.formulaFunctions.push(def);
+  for (const fn of registry.formulaFunctionListeners) { try { fn(def, false); } catch (err) { console.warn('Formül işlevi dinleyicisi', err); } }
+  return () => {
+    const i = registry.formulaFunctions.indexOf(def);
+    if (i < 0) return;
+    registry.formulaFunctions.splice(i, 1);
+    for (const fn of registry.formulaFunctionListeners) { try { fn(def, true); } catch (err) { console.warn('Formül işlevi dinleyicisi', err); } }
+  };
+}
+export function formulaFunctionDefs() { return registry.formulaFunctions.slice(); }

@@ -67,15 +67,16 @@ function cellOut(col, v) {
  * Kaynağı profil sayfasına çevirir.
  * @param {object} source  datagrid.js kaynağı
  * @param {object} profile
- * @param {{value?: (row, col) => any}} opt value: hücre değeri (varsayılan col.get / row[key]; ızgaranın bekleyen
- *   düzenlemeleri dahil edilmek istenirse GridModel değeri verilir)
+ * @param {{value?: (row, col) => any, formula?: (row, col, cols) => ({f, v}|null)}} opt value: hücre değeri (varsayılan
+ *   col.get / row[key]; ızgaranın bekleyen düzenlemeleri dahil edilmek istenirse GridModel değeri verilir); formula: XLSX
+ *   formülü (src/formula/gridlayer.js xlsxFormula) — yalnız XLSX'te formül olarak yazılır, TXT / CSV değer alır
  * @returns {{name, rows: any[][], header: number, widths: number[]}}
  */
 export function exportSheet(source, profile, opt = {}) {
   const cols = profileColumns(source, profile);
   const val = opt.value || ((row, col) => { try { return typeof col.get === 'function' ? col.get(row) : row[col.key]; } catch { return null; } });
   const rows = [cols.map((c) => headerOf(c, profile?.header))];
-  for (const r of source.rows) rows.push(cols.map((c) => cellOut(c, val(r, c))));
+  for (const r of source.rows) rows.push(cols.map((c) => { const v = cellOut(c, val(r, c)); const f = opt.formula?.(r, c, cols); return f ? { f: f.f, v: f.v ?? v } : v; }));
   return { name: profile?.sheet || 'Veri', rows, header: 1, widths: cols.map((c) => Math.max(8, Math.min(60, Math.round((c.width || 100) / 7)))), freeze: true, autoFilter: true };
 }
 
@@ -109,14 +110,16 @@ export function exportWorkbook(source, profile, opt = {}) {
   const sh = exportSheet(source, profile, opt);
   return writeXlsx([sh, { name: META_SHEET, rows: metaRows(profile, source, opt), widths: [16, 80] }], { title: profile.name, ...(opt.meta || {}) });
 }
+/** Formül hücresinin metin dışa aktarmadaki değeri */
+const flat = (v) => (v != null && typeof v === 'object' ? v.error ?? '' : typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : v);
 /** Sekmeli metin (ATTOUT .txt benzeri; Excel doğrudan açar) */
 export function exportTsv(source, profile, opt = {}) {
   const sh = exportSheet(source, profile, opt);
-  return toTsv(sh.rows.map((r) => r.map((v) => (typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : v))));
+  return toTsv(sh.rows.map((r) => r.map((v) => (typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : v != null && typeof v === 'object' && 'f' in v ? flat(v.v) : v))));
 }
 /** CSV (Excel Türkçe: ';' ve ondalık virgül, BOM) */
 export function exportCsv(source, profile, opt = {}) {
-  return toCsv(exportSheet(source, profile, opt).rows.map((r) => r.map((v) => (typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : v))));
+  return toCsv(exportSheet(source, profile, opt).rows.map((r) => r.map((v) => (typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : v != null && typeof v === 'object' && 'f' in v ? flat(v.v) : v))));
 }
 
 /**

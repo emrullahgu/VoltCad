@@ -257,7 +257,7 @@ export class GridModel {
     this.setRows(opt.rows || []);
   }
 
-  _emit(what) { try { this.onChange?.(what); } catch (err) { console.warn('Izgara dinleyicisi', err); } }
+  _emit(what, info) { try { this.onChange?.(what, info); } catch (err) { console.warn('Izgara dinleyicisi', err); } }
 
   /** Satırları değiştirir; kimliği kalan satırların bekleyen düzenlemeleri korunur */
   setRows(rows) {
@@ -476,7 +476,7 @@ export class GridModel {
       this.undoStack.push(step);
       if (this.undoStack.length > this.maxHistory) this.undoStack.shift();
       this.redoStack = [];
-      this._emit('edit');
+      this._emit('edit', step.cells);
     }
     this.lastErrors = errors;
     return { applied, skipped, errors };
@@ -587,16 +587,18 @@ export class GridModel {
     const st = this.undoStack.pop();
     if (!st) return null;
     for (let i = st.cells.length - 1; i >= 0; i--) { const x = st.cells[i]; this._rawSet(x.key, x.colKey, x.before.has, x.before.value); }
+    st.undo?.(); // katman kancası (ör. formül metni: src/formula/gridlayer.js)
     this.redoStack.push(st);
-    this._emit('edit');
+    this._emit('edit', st.cells);
     return st.label;
   }
   redo() {
     const st = this.redoStack.pop();
     if (!st) return null;
     for (const x of st.cells) this._rawSet(x.key, x.colKey, x.after.has, x.after.value);
+    st.redo?.();
     this.undoStack.push(st);
-    this._emit('edit');
+    this._emit('edit', st.cells);
     return st.label;
   }
   get canUndo() { return this.undoStack.length > 0; }
@@ -668,6 +670,9 @@ const CSS = `
 .vg-edit.bad{border-color:#e5484d}
 .vg-status{flex:none;display:flex;gap:12px;padding:2px 6px;border-top:1px solid var(--line,#444);font-size:11px;color:var(--muted,#9aa3ad);white-space:nowrap;overflow:hidden}
 .vg-status .err{color:#e5484d}
+.vg-cl{opacity:.55;font-weight:400;font-size:10px;margin-right:3px}
+.vg-c.fx{box-shadow:inset 3px 0 0 rgba(74,140,255,.55)}
+.vg-c.fe{color:#e5484d}
 .vg-kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;resize:none;overflow:hidden;pointer-events:none}
 `;
 function ensureStyle(doc) {
@@ -712,7 +717,7 @@ export function createGrid(host, model, opt = {}) {
     const w = widths();
     const so = (k) => { const i = model.sort.findIndex((s) => s.key === k); if (i < 0) return ''; return `${model.sort[i].dir === 'asc' ? '▲' : '▼'}${model.sort.length > 1 ? i + 1 : ''}`; };
     head.innerHTML = (GUT ? `<div class="vg-h" style="width:${GUT}px;cursor:default" title="Satır">#</div>` : '') + model.columns.map((c, i) =>
-      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' (salt okunur)' : ''} — tıkla: sırala, Shift+tıkla: ikincil sıralama">${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:.6">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
+      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' (salt okunur)' : ''} — tıkla: sırala, Shift+tıkla: ikincil sıralama">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:.6">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
     // süzgeç satırı (değerler korunur)
     const old = new Map([...frow.querySelectorAll('input')].map((x) => [x.dataset.k, x]));
     frow.replaceChildren();
@@ -734,6 +739,8 @@ export function createGrid(host, model, opt = {}) {
     parts.push(`seçim ${R.r1 - R.r0 + 1}×${R.c1 - R.c0 + 1}${model.sel.ranges.length > 1 ? ` (+${model.sel.ranges.length - 1} aralık)` : ''}`);
     if (st.numeric > 1) parts.push(`Σ ${numText(st.sum, model.decimalComma)} · ort. ${numText(st.avg, model.decimalComma)} · en az ${numText(st.min, model.decimalComma)} · en çok ${numText(st.max, model.decimalComma)}`);
     parts.push(`${model.editCount} bekleyen değişiklik`);
+    const extra = opt.statusExtra?.(model);
+    if (extra) parts.push(extra);
     status.innerHTML = parts.map((p) => `<span>${esc(p)}</span>`).join('') + (msg ? `<span class="${msgErr ? 'err' : ''}" title="${esc(msg)}">${esc(msg)}</span>` : '');
     opt.onStatus?.(model);
   }
@@ -757,7 +764,7 @@ export function createGrid(host, model, opt = {}) {
       const key = model.keyAt(vr);
       const dirty = model.edits.has(key);
       html += `<div class="vg-r" style="height:${RH}px;line-height:${RH - 1}px">`;
-      if (GUT) html += `<div class="vg-g${dirty ? ' dirty' : ''}" data-g="${vr}" style="width:${GUT}px">${dirty ? '● ' : ''}${vr + 1}</div>`;
+      if (GUT) html += `<div class="vg-g${dirty ? ' dirty' : ''}" data-g="${vr}" style="width:${GUT}px">${dirty ? '● ' : ''}${opt.rowLabel ? esc(opt.rowLabel(vr)) : vr + 1}</div>`;
       for (let c = 0; c < w.length; c++) {
         const col = model.columns[c];
         const cls = ['vg-c'];
@@ -766,8 +773,10 @@ export function createGrid(host, model, opt = {}) {
         if (model.isEdited(vr, c)) cls.push('ed');
         if (inSel(vr, c)) cls.push('s');
         if (A.r === vr && A.c === c) cls.push('a');
-        const t = model.text(vr, c);
-        html += `<div class="${cls.join(' ')}" data-r="${vr}" data-c="${c}" style="width:${w[c]}px" title="${t.length > 24 ? esc(t) : ''}">${col.type === 'bool' ? (model.value(vr, c) ? '☑' : '☐') : esc(t)}</div>`;
+        let t = model.text(vr, c), tip = '';
+        const ci = opt.cellInfo?.(vr, c); // katman: formül hücresi işareti / hata metni / ipucu
+        if (ci) { if (ci.text != null) t = ci.text; if (ci.cls) cls.push(ci.cls); if (ci.title) tip = ci.title; }
+        html += `<div class="${cls.join(' ')}" data-r="${vr}" data-c="${c}" style="width:${w[c]}px" title="${tip ? esc(tip) : t.length > 24 ? esc(t) : ''}">${col.type === 'bool' ? (model.value(vr, c) ? '☑' : '☐') : esc(t)}</div>`;
       }
       html += '</div>';
     }
@@ -819,23 +828,25 @@ export function createGrid(host, model, opt = {}) {
     const col = model.columns[c];
     scrollTo(vr, c);
     let el;
-    if (col.type === 'enum') {
+    const fxText = initial == null ? opt.editText?.(vr, c) ?? null : null;
+    const fx = initial != null ? String(initial).startsWith('=') : fxText != null;
+    if (col.type === 'enum' && !fx) {
       el = mk('select', 'vg-edit');
       const cur = model.value(vr, c);
       const opts = optionsOf(col);
       if (col.nullable) opts.unshift({ value: '', label: '' });
       for (const o of opts) { const op = mk('option'); op.value = String(o.value ?? ''); op.textContent = o.label; if (o.value === cur) op.selected = true; el.append(op); }
-    } else if (col.type === 'bool') {
+    } else if (col.type === 'bool' && !fx) {
       el = mk('input', 'vg-edit', { type: 'checkbox' });
       el.checked = !!model.value(vr, c);
     } else {
       el = mk('input', 'vg-edit', { type: 'text', spellcheck: 'false' });
-      el.value = initial != null ? initial : model.text(vr, c, true);
+      el.value = initial != null ? initial : fxText != null ? fxText : model.text(vr, c, true);
     }
     const w = widths()[c];
     Object.assign(el.style, { left: colLeft(c) + 'px', top: vr * RH + 'px', width: Math.max(w, col.type === 'bool' ? 24 : 120) + 'px', height: RH + 'px' });
     sp.append(el);
-    editor = { el, vr, c, kind: col.type };
+    editor = { el, vr, c, kind: fx ? 'text' : col.type };
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') { e.preventDefault(); closeEditor(true, e.shiftKey ? -1 : 1, 0); }
@@ -843,11 +854,11 @@ export function createGrid(host, model, opt = {}) {
       else if (e.key === 'Escape') { e.preventDefault(); closeEditor(false); setStatus(''); }
       else if (kind() === 'text' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); closeEditor(true, e.key === 'ArrowUp' ? -1 : 1, 0); }
     });
-    const kind = () => col.type === 'enum' || col.type === 'bool' ? col.type : 'text';
+    const kind = () => (!fx && (col.type === 'enum' || col.type === 'bool') ? col.type : 'text');
     el.addEventListener('blur', () => { setTimeout(() => { if (editor && editor.el === el && !destroyed) closeEditor(true); }, 0); });
-    if (col.type === 'enum' || col.type === 'bool') el.addEventListener('change', () => { if (col.type === 'bool') closeEditor(true); });
+    if (!fx && (col.type === 'enum' || col.type === 'bool')) el.addEventListener('change', () => { if (col.type === 'bool') closeEditor(true); });
     el.focus();
-    if (el.select && initial == null && col.type !== 'enum') el.select();
+    if (el.select && initial == null && (fx || col.type !== 'enum')) el.select();
     else if (initial != null && el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length);
   }
 
@@ -968,7 +979,7 @@ export function createGrid(host, model, opt = {}) {
     }
   });
 
-  const unsub = (() => { const prev = model.onChange; model.onChange = (w) => { prev?.(w); if (w === 'view' || w === 'edit') request(); }; return () => { model.onChange = prev; }; })();
+  const unsub = (() => { const prev = model.onChange; model.onChange = (w, x) => { prev?.(w, x); if (w === 'view' || w === 'edit') request(); }; return () => { model.onChange = prev; }; })();
   render();
   const api = {
     el: root, model, render, request, focus, scrollTo, setStatus, openEditor, drawNow: () => { if (raf) { (doc.defaultView?.cancelAnimationFrame || clearTimeout)(raf); raf = 0; } drawRows(); },
