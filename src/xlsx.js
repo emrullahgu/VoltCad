@@ -148,13 +148,13 @@ export function autoWidths(rows, max = 60) {
 
 /**
  * Çalışma kitabının tüm sayfaları (basit tablolar: paylaşılan dizgiler + sayfa XML'i). Biçim ve formül yorumlanmaz;
- * formüllü hücrede önbellek değeri okunur.
+ * formüllü hücrede önbellek değeri okunur. o.percentScale: yüzde biçimli sayısal hücreler gösterilen değere (×100) çevrilir.
  * @returns {{sheets: {name: string, rows: (string|number)[][]}[]}}
  */
-export function readWorkbook(bytes) {
-  const first = readXlsx(bytes, { sheet: 0 });
+export function readWorkbook(bytes, o = {}) {
+  const first = readXlsx(bytes, { sheet: 0, percentScale: !!o.percentScale });
   const out = [{ name: first.sheet, rows: first.rows }];
-  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(bytes, { sheet: i }); out.push({ name: s.sheet, rows: s.rows }); }
+  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(bytes, { sheet: i, percentScale: !!o.percentScale }); out.push({ name: s.sheet, rows: s.rows }); }
   return { sheets: out };
 }
 
