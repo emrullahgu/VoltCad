@@ -45,7 +45,7 @@ Araçlar menüsünde "Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı,
 - **Yük faz bağlantısı**: devre başına `abc`, `L1-N`, `L2-N`, `L3-N`, `L1-L2`, `L2-L3`, `L3-L1`; 3F yük için üçgen
   (varsayılan; YUKAKISI ile aynı) ya da yıldız (nötr akımı çeker). Boş: pano cetvelindeki faz.
 - **Hat tanımı**: dal başına fazlar, model (kablo R/X · simetrili bileşen R1/X1/R0/X0 · havai hat geometrisi · eş merkezli
-  nötrlü kablo · faz matrisi), uzunluk (boş: pano kablo uzunluğu), nötr (topraklı = Kron / açık nötr), "trafo" seçeneği
+  nötrlü kablo · faz matrisi), uzunluk (boş: pano kablo uzunluğu), nötr (topraklı = Kron / açık nötr — yalnız havai hat geometrisinde), "trafo" seçeneği
   (dal Dyn11 / Dyn1 / YNyn0 transformatör olarak modellenir: Sn, uk, Pk, Uh, Ul, kademe). Geometri, kablo ve matris verisi
   JSON olarak girilir; alandaki yer tutucu biçim **kurgusal** örnektir.
 
@@ -79,7 +79,11 @@ bl. 8 trafo, bl. 9 yükler, bl. 10 süpürme) — yöntem; metin ve kod kopyalan
 (ft/mil biriminde sabit 7,6786; 60 Hz, 100 Ω·m için 0,0953 + j0,12134·(ln(1/GMR) + 7,93402) Ω/mil.)
 
 **Kron indirgemesi** (nötr her iki uçta topraklı): Z_abc = Z_ij − Z_in·Z_nn⁻¹·Z_nj; nötr iletken akımı I_n = t_n·I_abc,
-t_n = −Z_nn⁻¹·Z_nj. Açık nötr seçilirse 4×4 matris kullanılır ve nötr gerilimi izlenir (yalnız kaynakta topraklı).
+t_n = −Z_nn⁻¹·Z_nj. Açık nötr seçilirse ilkel Carson matrisinden 4×4 (a, b, c, n) kurulur (`kron: false` otomatik) ve nötr gerilimi izlenir
+(yalnız kaynakta topraklı). Bu yalnız **tek nötr iletkenli havai hat geometrisinde** mümkündür: Kron indirgenmiş, simetrili
+bileşen (R0/X0) ve kullanıcı faz matrisleri nötr/toprak dönüşünü zaten içerir; üzerine nötr Zn eklemek dönüş empedansını
+iki kez sayar. Bu modellerde (ve eş merkezli nötrlü kablo, nötrsüz ya da çok nötrlü geometride) "açık nötr" `lineSpec`
+uyarısıyla yok sayılır ve 3×3 kullanılır; arayüz seçeneği yalnız geometri modelinde gösterir.
 
 **Eş merkezli nötr**: GMR_cn = (GMR_s·k·R^(k−1))^(1/k), r_cn = r_s/k; faz–kendi nötrü R, faz–komşu nötrü
 (D^k − R^k)^(1/k), nötr–nötr D. Şönt: y = j·ω·2π·ε0·εr / [ln(R/RD_c) − (1/k)·ln(k·RD_s/R)] (εr = 2,3).
@@ -111,6 +115,10 @@ Hat tanımı verilmemiş dallar YUKAKISI ile **aynı fiziksel modelde** kalır: 
 empedans yok (Z4 = diag(Z, Z, Z, Zn)); 3F yük üçgen eşdeğeri, 1F yük faz-nötr; kaynak EMK + iç empedans. Bu durumda iki
 çözücü aynı ağda aynı sonucu verir (test: 10⁻⁹ pu; sekmede "mevcut yük akışıyla en büyük fark"). Hat tanımı, yük
 bağlantısı ya da trafo dalı eklendiğinde dengesiz akış daha ayrıntılı modeldir; YUKAKISI değişmez (geri dönüş korunur).
+
+YUKAKISI ayarlarındaki **kompanzasyon** kayıtları (`comp`) dengesiz akışa da aynen taşınır: devredeki güç Qsw (sabit ya da
+otomatik kademe seçimi) YUKAKISI sonucundan alınır ve bara üzerinde sabit empedanslı, üçgen bağlı 3F kondansatör yükü
+(`CAP:<bara>`, ks dışı) olarak eklenir. "Mevcut yük akışıyla en büyük fark" karşılaştırması da kondansatörlü aynı ağda yapılır.
 
 ## Doğrulama
 

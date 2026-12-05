@@ -405,7 +405,8 @@ export function summarizeUnbal(R) {
 /**
  * src/net/loadflow.js buildLfNetwork çıktısını (net) dengesiz akış girdisine çevirir. Hat tanımı yoksa dal, mevcut yük akışıyla
  * aynı fiziksel modelde kalır: açık nötrlü 4 iletken, Z4 = diag(Z, Z, Z, Zn) (karşılıklı endüktans yok) — böylece aynı veride
- * iki çözücü aynı sonucu verir. Hat tanımı (model.js branch.line) varsa linecalc ile 3×3 (Kron) ya da 4×4 (açık nötr) matris kullanılır.
+ * iki çözücü aynı sonucu verir. Hat tanımı (model.js branch.line) varsa linecalc ile 3×3 (Kron) ya da 4×4 (açık nötr; yalnız tek
+ * nötrlü havai hat geometrisi, ilkel Carson matrisi) matris kullanılır; diğer modellerde 'open' uyarıyla 3×3'e döner.
  * @param {{nodes, sources, branches, loads}} lfNet
  * @param {{lines?: Map|object (dal kimliği → hat tanımı), conns?: Map|object (yük kimliği → {conn, wiring}), phases?: (dal kimliği) → string, f?}} o
  * @returns {{net, issues}}
@@ -436,15 +437,14 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
     if (spec && spec.type && spec.type !== 'cable') {
       try {
         const L = pos(spec.L) ?? pos(b.meta?.L);
-        const r = lineFromSpec({ ...spec, L, phases: ph }, { f });
+        const open = spec.neutral === 'open';
+        // açık nötr: 4×4 yalnız ilkel Carson matrisinden kurulur (havai hat, tek nötr; kron: false). Kron / simetrili bileşen /
+        // faz matrisi zaten nötr-toprak dönüşünü içerir; üzerine nötr Zn eklemek dönüş empedansını iki kez sayar → 3×3 kullanılır.
+        const sp2 = open && spec.type === 'geometry' ? { ...spec, geom: { ...(spec.geom || {}), kron: false } } : spec;
+        const r = lineFromSpec({ ...sp2, L, phases: ph }, { f });
         o.Z = r.Z; o.Y = spec.shunt === false ? null : r.Y; o.tn = r.tn;
-        if (spec.neutral === 'open' && r.Z4) o.Z4 = r.Z4;
-        else if (spec.neutral === 'open') { // açık nötr istendi ama 4×4 yok: Kron matrisi + nötr iletkeni Zn
-          const Z4 = X.zeros(4);
-          for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Z4[i][j] = r.Z[i][j];
-          Z4[3][3] = b.Zn || b.Z || C();
-          o.Z4 = Z4;
-        }
+        if (open && r.Z4) o.Z4 = r.Z4;
+        else if (open) issues.push({ code: 'lineSpec', severity: 'warn', text: `${b.name || b.id}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — ${spec.type} modelinde topraklı nötr (3×3) kullanıldı`, ids: [b.id], source: 'unbal' });
         o.meta.lineType = spec.type; o.meta.L = L; o.meta.note = r.note;
       } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: `${b.name || b.id}: hat tanımı kullanılamadı (${err.message}) — kablo R/X modeli alındı`, ids: [b.id], source: 'unbal' }); }
     }

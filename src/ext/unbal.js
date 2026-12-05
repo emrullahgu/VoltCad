@@ -56,7 +56,7 @@ export function computeUnbal(ctx = {}) {
   let key = null;
   try { key = JSON.stringify([st, mode ?? null]); } catch { key = null; }
   if (key && memo.lf === lf && memo.key === key && memo.val) return memo.val;
-  const U = runUnbalanced({ M: lf.M, mode: lf.L?.mode, settings: st, lfSettings: lf.L?.settings || lfRead(), lookup: cableLookup, panelRes: lf.res, compare: true });
+  const U = runUnbalanced({ M: lf.M, mode: lf.L?.mode, settings: st, lfSettings: lf.L?.settings || lfRead(), lookup: cableLookup, panelRes: lf.res, compare: true, lf: lf.L });
   const val = { U, M: lf.M, L: lf.L };
   if (key) memo = { lf, key, val };
   return val;
@@ -268,7 +268,7 @@ function editNodes(M, { h, rerender }) {
         h('td', {}, sIn(sp, 'phases', [['', 'abc'], ['ab', 'ab'], ['bc', 'bc'], ['ac', 'ac'], ['a', 'a'], ['b', 'b'], ['c', 'c']])),
         h('td', {}, sIn(sp, 'type', [['', LINE_TYPES.cable], ...Object.entries(LINE_TYPES).filter(([k]) => k !== 'cable')])),
         h('td', {}, nIn(sp, 'L')), h('td', {}, nIn(sp, 'R1')), h('td', {}, nIn(sp, 'X1')), h('td', {}, nIn(sp, 'R0')), h('td', {}, nIn(sp, 'X0')),
-        h('td', {}, sIn(sp, 'neutral', [['', 'topraklı (Kron)'], ['open', 'açık nötr']])), h('td', {}, xfChk))];
+        h('td', { title: 'Açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulur' }, sIn(sp, 'neutral', [['', 'topraklı (Kron)'], ...(sp.type === 'geometry' ? [['open', 'açık nötr (4×4)']] : [])])), h('td', {}, xfChk))];
       if (sp.type === 'geometry' || sp.type === 'cn' || sp.type === 'matrix') {
         const field = sp.type === 'geometry' ? 'geom' : sp.type === 'cn' ? 'cn' : 'Z';
         const ta = h('textarea', { rows: 3, style: 'width:100%;font:11px monospace', placeholder: JSON_HINT[sp.type] }, sp[field] == null ? '' : JSON.stringify(sp[field]));
