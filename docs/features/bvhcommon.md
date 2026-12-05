@@ -75,7 +75,7 @@ Bölüntü yerinde yapılır (sıralama yok). Bu yüzden kurulum O(m log m) olur
 
 Noktaya üçgen üzerindeki en yakın nokta, barisentrik Voronoi bölgeleriyle bulunur (köşe A/B/C, kenar AB/AC/BC, iç). Yaklaşım
 Ericson (2005) §5.1.5'e dayanır, kod yeniden türetilmiştir. BVH'de dal ve sınır yöntemi kullanılır: kutuya uzaklığın karesi
-bulunan en iyi değeri aşan düğüm budanır, yakın çocuk önce gezilir. `maxDist` ile arama sınırlanabilir.
+bulunan en iyi değeri aşan düğüm budanır, yakın çocuk önce gezilir. `maxDist` ile arama sınırlanabilir (sınır dahil: uzaklığı tam `maxDist` olan nokta bulunur).
 
 ### 3.4 Düzlem–ağ kesişimi (kesit, FLATSHOT, IFC kat kesiti)
 
@@ -103,7 +103,7 @@ taraf uyarı vermelidir.
 ## 4. İşçi ve aktarım
 
 `createBvhClient()` tarayıcıda ya da Electron'da `new Worker(new URL('./bvhworker.js', import.meta.url), {type: 'module'})`
-açar. Vite bu kalıbı paketler. İşçi yoksa (Node testleri) aynı işleyici bir sonraki görevde satır içi çalışır.
+açar. Vite bu kalıbı paketler. İşçi yoksa (Node testleri) aynı işleyici bir sonraki görevde satır içi çalışır. Satır içi kipte ileti işçideki gibi yapısal kopyayla verilir: önbellekteki BVH çağıranın tamponlarını paylaşmaz.
 
 | İstek | Girdi (transfer) | Yanıt (transfer) |
 |---|---|---|

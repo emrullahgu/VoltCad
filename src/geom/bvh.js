@@ -363,7 +363,7 @@ function boxDist2(Bd, k, px, py, pz) {
 
 /**
  * Ağdaki en yakın nokta.
- * @returns {{point:number[], dist:number, tri:number, id:number}|null} maxDist içinde yoksa null
+ * @returns {{point:number[], dist:number, tri:number, id:number}|null} maxDist içinde (sınır dahil: uzaklık ≤ maxDist) yoksa null
  */
 export function closestPoint(B, p, { maxDist = Infinity } = {}) {
   if (!B || !B.m) return null;
@@ -379,7 +379,7 @@ export function closestPoint(B, p, { maxDist = Infinity } = {}) {
       for (let i = S[k], e = S[k] + C[k]; i < e; i++) {
         const t = O[i];
         const d2 = closestOnTriangle(T, t, px, py, pz, tmp);
-        if (d2 < best2 || (d2 === best2 && bt >= 0 && t < bt)) { best2 = d2; bt = t; bp[0] = tmp[0]; bp[1] = tmp[1]; bp[2] = tmp[2]; }
+        if (d2 < best2 || (d2 === best2 && (bt < 0 || t < bt))) { best2 = d2; bt = t; bp[0] = tmp[0]; bp[1] = tmp[1]; bp[2] = tmp[2]; }
       }
       continue;
     }

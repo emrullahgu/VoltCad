@@ -90,6 +90,15 @@ export function createBvhHandler(post) {
   return handler;
 }
 
+/** Satır içi kip için iletinin bağımsız kopyası (structuredClone yoksa tipli diziler tek tek kopyalanır) */
+function inlineCopy(msg) {
+  if (typeof structuredClone === 'function') return structuredClone(msg);
+  const o = { ...msg };
+  for (const k of ['positions', 'index', 'ids', 'rays', 'points']) if (o[k] && typeof o[k].slice === 'function') o[k] = o[k].slice();
+  if (o.bvh) o.bvh = structuredCloneBVH(o.bvh);
+  return o;
+}
+
 /** BVH'nin bağımsız kopyası (tipli diziler kopyalanır) */
 function structuredCloneBVH(B) {
   const o = { ...B };
@@ -104,7 +113,8 @@ function structuredCloneBVH(B) {
  *   const C = createBvhClient();
  *   await C.build('sahne', positions);           // positions tamponu varsayılan olarak işçiye devredilir (transfer)
  *   const { t, id } = await C.raycast('sahne', rays);
- * Not: transfer:true ile gönderilen dizilerin tamponu çağıran tarafta boşalır (byteLength 0); satır içi kipte boşalmaz.
+ * Not: transfer:true ile gönderilen dizilerin tamponu çağıran tarafta boşalır (byteLength 0); satır içi kipte boşalmaz,
+ * ancak ileti kopyalanır: her iki kipte de önbellek çağıranın tamponundan bağımsızdır.
  * İşçi çökerse bekleyen istekler hata ile reddedilir, istemci satır içi kipe geçer (önbellek yeniden kurulmalıdır).
  * @param {{worker?: boolean|'auto', WorkerImpl?: Function}} o WorkerImpl: test / özel ortam için Worker yapıcısı
  */
@@ -148,7 +158,10 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
       if (w) {
         try { w.postMessage(full, transfer); return; } catch (err) { pending.delete(id); reject(err); return; }
       }
-      setTimeout(() => inlineHandler()({ data: full }), 0);
+      // satır içi kip işçi kipiyle aynı anlamı taşısın: ileti yapısal kopyayla verilir (postMessage gibi). Aksi halde
+      // önbellekteki BVH çağıranın tamponunu paylaşır; çağıran tamponu yeniden kullanınca BVH sessizce bozulur.
+      const data = inlineCopy(full);
+      setTimeout(() => inlineHandler()({ data }), 0);
     });
   }
   const buf = (a, on) => (on && a && ArrayBuffer.isView(a) ? [a.buffer] : []);
