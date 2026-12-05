@@ -9,7 +9,9 @@
 //   - kuplaj şalterleri (bara ↔ bara, isteğe bağlı yönlü),
 //   - şalter kutup sayısı / normal durum / kilit (netgraph şalterleri dahil),
 //   - sistem topraklama tipi (kaynak başına; bara için isteğe bağlı), merkezi topraklama noktası (CEP),
-//   - işletme modları (anahtar durum kümeleri; bkz. opmodes.js).
+//   - işletme modları (anahtar durum kümeleri; bkz. opmodes.js),
+//   - (Dalga 3A unbal1) dal faz bağlantısı ve hat tanımı lines[dalId] = {phases, type, L, …} (src/net/linecalc.js lineFromSpec),
+//     yük faz bağlantısı loadConn[yükId] = {conn: 'abc'|'a'|'b'|'c'|'ab'|'bc'|'ca', wiring: 'Y'|'D'} — dengesiz akış (src/net/unbal.js).
 //
 // Model:
 //   nodes    Map(id → {id, kind: 'source'|'bus'|'load', …})
@@ -19,6 +21,7 @@
 // Bir dal yalnız tüm şalterleri kapalıyken iletir (dal = üst şalter + bağlantı + alt şalter zinciri).
 import { buildNetGraph, SRC, TR } from '../netgraph.js';
 import { transformerZ } from '../sc60909.js';
+import { normConn, normPhases, XF_CONNS } from './unbal.js';
 
 export const NET_VERSION = 1;
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
@@ -57,8 +60,46 @@ const idOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
 // ---------------------------------------------------------------- kalıcı veri (doc.net)
 /** Boş ağ verisi */
 export function emptyNet() {
-  return { version: NET_VERSION, system: '', grid: {}, sources: [], couplings: [], buses: [], switches: {}, cep: { bus: '', note: '' }, modes: [], activeMode: null };
+  return { version: NET_VERSION, system: '', grid: {}, sources: [], couplings: [], buses: [], switches: {}, cep: { bus: '', note: '' }, modes: [], activeMode: null, lines: {}, loadConn: {} };
 }
+
+// ---- d3a/unbal1: faz bağlantısı ve hat tanımı ----
+/** Faz bağlantıları: 3 faz, faz-nötr (a, b, c), faz-faz (ab, bc, ca) */
+export const PHASE_CONNS = ['abc', 'a', 'b', 'c', 'ab', 'bc', 'ca'];
+/** Hat tanımı türleri: cable = mevcut kablo R/X (diag), seq = R1/X1/R0/X0, geometry = havai hat Carson, cn = eş merkezli nötrlü kablo, matrix = faz matrisi */
+export const LINE_TYPES = { cable: 'Kablo R/X (pano verisi)', seq: 'Simetrili bileşen (R1, X1, R0, X0)', geometry: 'Havai hat geometrisi (Carson + Kron)', cn: 'Eş merkezli nötrlü kablo (Carson + Kron)', matrix: 'Faz empedans matrisi' };
+const plain = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : null);
+/** Hat tanımı normalleştirme (bilinmeyen alanlar atılır; sayılar sayı; geometri / matris düz kopya) */
+export function normLineSpec(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = {};
+  const ph = normPhases(raw.phases);
+  if (ph) o.phases = ph;
+  if (LINE_TYPES[raw.type]) o.type = raw.type;
+  for (const k of ['L', 'R1', 'X1', 'R0', 'X0', 'B1']) { const v = num(raw[k]); if (v != null) o[k] = v; }
+  if (raw.neutral === 'open' || raw.neutral === 'kron') o.neutral = raw.neutral;
+  if (raw.shunt === false) o.shunt = false;
+  if (o.type === 'geometry' && raw.geom) o.geom = plain(raw.geom);
+  if (o.type === 'cn' && raw.cn) o.cn = plain(raw.cn);
+  if (o.type === 'matrix' && Array.isArray(raw.Z)) { o.Z = plain(raw.Z); if (Array.isArray(raw.Y)) o.Y = plain(raw.Y); }
+  if (raw.xf && typeof raw.xf === 'object') { // dal transformatör olarak modellenecekse (bara ↔ bara)
+    const x = { conn: XF_CONNS[raw.xf.conn] ? raw.xf.conn : 'Dyn11' };
+    for (const k of ['Sn', 'Uh', 'Ul', 'R', 'X', 'uk', 'Pk', 'tapPct']) { const v = num(raw.xf[k]); if (v != null) x[k] = v; }
+    o.xf = x;
+  }
+  return Object.keys(o).length ? o : null;
+}
+/** Yük bağlantısı normalleştirme: {conn, wiring} | null */
+export function normLoadConn(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const conn = normConn(raw.conn);
+  const o = {};
+  if (conn) o.conn = conn;
+  if (raw.wiring === 'Y' || raw.wiring === 'D') o.wiring = raw.wiring;
+  return Object.keys(o).length ? o : null;
+}
+/** Pano cetveli faz alanından faz bağlantısı ('3F' → 'abc', 'L2' → 'b'); tanınmazsa null */
+export const connOfPhase = (phase) => normConn(phase);
 
 const normPoles = (v) => (+v === 3 || +v === 4 ? +v : null);
 const normState = (v, def) => (v === 'open' || v === 'closed' ? v : def);
@@ -122,6 +163,8 @@ export function normalizeNet(raw) {
     N.modes.push({ id, name: str(m.name) || id, kind: ['normal', 'emergency', 'coupling', 'parallel', 'other'].includes(m.kind) ? m.kind : 'other', sw, allowParallel: !!m.allowParallel, active: m.active !== false, note: str(m.note) });
   }
   N.activeMode = mids.has(o.activeMode) ? o.activeMode : (N.modes[0]?.id ?? null);
+  if (o.lines && typeof o.lines === 'object') for (const [k, v] of Object.entries(o.lines)) { const e = k && normLineSpec(v); if (e) N.lines[k] = e; }
+  if (o.loadConn && typeof o.loadConn === 'object') for (const [k, v] of Object.entries(o.loadConn)) { const e = k && normLoadConn(v); if (e) N.loadConn[k] = e; }
   return N;
 }
 function normParams(p) {
@@ -133,7 +176,8 @@ function normParams(p) {
 export function isEmptyNet(N) {
   if (!N) return true;
   return !N.system && !N.grid?.earthing && !N.grid?.nEarth && !Object.keys(N.grid?.params || {}).length && !N.sources?.length && !N.couplings?.length && !N.buses?.length
-    && !Object.keys(N.switches || {}).length && !N.cep?.bus && !N.cep?.note && !N.modes?.length;
+    && !Object.keys(N.switches || {}).length && !N.cep?.bus && !N.cep?.note && !N.modes?.length
+    && !Object.keys(N.lines || {}).length && !Object.keys(N.loadConn || {}).length;
 }
 /** .vcad için düz kopya (boşsa undefined: dosyaya yazılmaz) */
 export function serializeNet(N) {
@@ -288,11 +332,15 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   for (const n of G.nodes.values()) {
     if (n.kind !== 'circuit' || !M.nodes.has(`P:${n.pano}`)) continue;
     const r = n.row || {};
-    addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow });
+    const lc = N.loadConn[n.key] || null;
+    addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow,
+      conn: lc?.conn || connOfPhase(r.phase) || null, wiring: lc?.wiring || null, connSet: !!lc?.conn });
     const id = `B:${n.ck}`;
     addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), Spe: num(r.Spe), mat: r.mat || 'Cu', n: num(r.n) || 1 } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
   }
 
+  for (const [k, spec] of Object.entries(N.lines)) { const b = M.branches.get(k); if (b) { b.line = spec; if (spec.phases) b.phases = spec.phases; } else issue('staleLine', 'info', `Kayıtlı hat tanımı "${k}" artık modelde yok`, [k]); }
+  for (const k of Object.keys(N.loadConn)) if (M.nodes.get(k)?.kind !== 'load') issue('staleLoadConn', 'info', `Kayıtlı yük bağlantısı "${k}" artık modelde yok`, [k]);
   for (const k of Object.keys(N.switches)) if (!M.switches.has(k)) issue('staleSwitch', 'info', `Kayıtlı şalter ayarı "${k}" artık modelde yok (pano / devre silinmiş ya da adı değişmiş)`, [k]);
   if (N.cep.bus && !resolveBus(M, N.cep.bus)) issue('unknownBus', 'error', `Merkezi topraklama noktası (CEP) barası "${N.cep.bus}" modelde yok`, []);
   return M;
