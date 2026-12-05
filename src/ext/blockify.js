@@ -1,0 +1,361 @@
+// BLOKLAŞTIR (BLOCKIFY): patlatılmış sembol gruplarını bulup INSERT'e çevirme.
+// Saf mantık: src/blockify.js · Belge: docs/features/blockify.md
+//   BLOKLASTIR, BLOKLAŞTIR, BLOCKIFY        seçili nesneler örnek: (kütüphanede tanınmazsa baz noktası + blok adı) → arama
+//   BLOKLASTIRTUMU, BLOCKIFYALL             kütüphane kipi: çizimdeki blok tanımları + 36 yerleşik sembol birlikte aranır
+//                                           (önceden seçim varsa yalnız seçim içinde)
+//   BLOKLASTIRUYGULA, BLOCKIFYAPPLY         önizlemedeki eşleşmeleri dönüştür (tek geri alma adımı)
+//   BLOKLASTIRKAPAT, BLOCKIFYCLOSE          önizlemeyi kapat
+// Önizleme: eşleşmeler yeşil, dönüştürülebilir şüpheliler turuncu, kısmi eşleşmeler kırmızı çerçeve (çizim üstünde kaplama);
+// liste ve ayarlar "Bloklaştır" sekmesinde. Ayarlar .vcad'de belge verisi olarak saklanır (registerNativeHook 'blockify').
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerNativeHook, getHost } from '../ext-api.js';
+import {
+  DEFAULTS, buildTemplate, buildIndex, blockify, libraryBlocks, identifyTemplate, planConversion, blockFromTemplate,
+  templateSummary, REASON_LABEL, assignTexts,
+} from '../blockify.js';
+import { ensureSymbolBlock } from '../symbols.js';
+import { freshIdentity } from '../dxfident.js';
+import { newId } from '../editor.js';
+import { apply } from '../geometry.js';
+
+/** Oturum durumu */
+const S = {
+  doc: null, mode: 'sample', template: null, ident: null, sampleIds: null, scopeIds: null, newBlock: null, name: '',
+  result: null, accept: new Set(), opts: { ...DEFAULTS }, lastMs: 0, sampleEnts: null, base: null,
+};
+const OPT_KEYS = ['tol', 'mirror', 'scaleMin', 'scaleMax', 'attrs', 'attrRadius', 'sampleTextsAsAttr', 'interior', 'competitors', 'partial'];
+
+// ---------------- kayıtlar ----------------
+registerCommand(['BLOKLASTIR', 'BLOKLAŞTIR', 'BLOCKIFY'], 'blockify');
+registerCommand(['BLOKLASTIRTUMU', 'BLOKLAŞTIRTÜMÜ', 'BLOCKIFYALL'], 'blockifyall');
+registerCommand(['BLOKLASTIRUYGULA', 'BLOKLAŞTIRUYGULA', 'BLOCKIFYAPPLY'], 'blockifyapply');
+registerCommand(['BLOKLASTIRKAPAT', 'BLOKLAŞTIRKAPAT', 'BLOCKIFYCLOSE'], 'blockifyclose');
+registerAction('blockify', (ed) => startSample(ed), { needsSel: true });
+registerAction('blockifyall', (ed) => startLibrary(ed));
+registerAction('blockifyapply', (ed) => applyResult(ed));
+registerAction('blockifyclose', (ed) => { clear(); ed.app.message?.('Bloklaştır önizlemesi kapatıldı'); });
+registerTool('blockifybase', (ed) => baseTool(ed));
+registerMenuItem({ label: 'Bloklaştır (seçimi örnek al) — BLOKLASTIR', kbd: 'BLOKLASTIR', run: () => getHost().editor.run('blockify') });
+registerMenuItem({ label: 'Bloklaştır (kütüphanedeki tüm semboller) — BLOCKIFYALL', kbd: 'BLOKLASTIRTUMU', run: () => getHost().editor.run('blockifyall') });
+registerTab({ key: 'blockify', label: 'Bloklaştır', render: (el) => renderPanel(el) });
+// belge kapsamlı ayarlar (.vcad docExt.blockify); varsayılandan farklı olanlar yazılır
+registerNativeHook({
+  key: 'blockify',
+  save: (doc) => {
+    const o = doc?._blockifyOpts;
+    if (!o) return undefined;
+    const out = {};
+    for (const k of OPT_KEYS) {
+      const v = o[k];
+      if (v === DEFAULTS[k] || v == null) continue;
+      if (typeof v === 'boolean') out[k] = v;
+      else if (typeof v === 'number' && !Number.isNaN(v)) out[k] = v === Infinity ? null : v; // JSON'da Infinity yok → null
+    }
+    return Object.keys(out).length ? out : undefined;
+  },
+  load: (doc, data) => {
+    if (!data || typeof data !== 'object') return;
+    const o = {};
+    for (const k of OPT_KEYS) if (k in data) o[k] = data[k] === null ? Infinity : data[k];
+    doc._blockifyOpts = o;
+  },
+});
+
+// ---------------- yardımcılar ----------------
+const nf = (v, d = 2) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
+function currentOpts(doc) {
+  const o = { ...DEFAULTS, ...S.opts, ...(doc?._blockifyOpts || {}) };
+  S.opts = o;
+  return o;
+}
+function saveOpts(doc) {
+  if (!doc) return;
+  const o = {};
+  for (const k of OPT_KEYS) o[k] = S.opts[k];
+  doc._blockifyOpts = o;
+}
+const usable = (doc) => (it) => !doc.isLocked?.(it) && doc.isVisible?.(it) !== false;
+function suggestName(doc) {
+  let i = 1;
+  while (doc.blocks.has(`BLOK_${i}`)) i++;
+  return `BLOK_${i}`;
+}
+function showPanel() {
+  const b = typeof document !== 'undefined' && document.querySelector('.tab[data-tab="x-blockify"]');
+  if (b) b.click(); else if (panelEl) renderPanel(panelEl);
+}
+function clear() {
+  S.result = null; S.template = null; S.ident = null; S.accept.clear(); S.newBlock = null;
+  getHost()?.renderer?.request();
+  if (panelEl) renderPanel(panelEl);
+}
+function selectIds(ids) {
+  const ed = getHost().editor;
+  ed.sel.clear();
+  for (const id of ids) if (ed.doc.items.has(id)) ed.sel.add(id);
+  ed.selectionChanged();
+}
+function zoomTo(m) {
+  const H = getHost();
+  const r = Math.max(m.radius * 2.5, 1e-6);
+  H.renderer.zoomBox([m.center[0] - r, m.center[1] - r, m.center[0] + r, m.center[1] + r], 0.05);
+}
+function bboxCenter(ents) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const T = buildTemplate(ents);
+  const b = T.bbox;
+  if (Number.isFinite(b[0])) { x0 = b[0]; y0 = b[1]; x1 = b[2]; y1 = b[3]; }
+  return Number.isFinite(x0) ? [(x0 + x1) / 2, (y0 + y1) / 2] : [0, 0];
+}
+
+// ---------------- örnek kipi ----------------
+function startSample(ed) {
+  const doc = ed.doc;
+  const ids = [...ed.sel].filter((id) => doc.items.has(id));
+  const ents = ids.map((id) => doc.items.get(id).e);
+  const o = currentOpts(doc);
+  S.doc = doc; S.mode = 'sample'; S.sampleIds = ids; S.sampleEnts = ents; S.scopeIds = null;
+  const T0 = buildTemplate(ents, { sampleTextsAsAttr: o.sampleTextsAsAttr });
+  if (T0.error) { ed.app.message?.(`BLOKLAŞTIR: ${T0.error}`, true); return; }
+  const library = libraryBlocks(doc);
+  const ident = identifyTemplate(T0, library, o);
+  if (ident) {
+    S.ident = ident; S.template = ident.T; S.newBlock = null; S.name = ident.name;
+    ed.app.message?.(`BLOKLAŞTIR: örnek "${ident.label}" bloğuyla aynı — çizimde aranıyor…`);
+    runSearch();
+    return;
+  }
+  ed.sel.clear(); ed.selectionChanged();
+  ed.run('blockifybase');
+}
+
+function baseTool(ed) {
+  const center = bboxCenter(S.sampleEnts || []);
+  const t = {
+    prompt: `BLOKLAŞTIR — ${S.sampleIds?.length || 0} nesne; yeni bloğun baz (ekleme) noktası <sınır kutusu ortası>:`,
+    base: () => center,
+    onPoint(p) { finish(p); },
+    finish() { finish(center); },
+  };
+  let done = false;
+  async function finish(p) {
+    if (done) return; done = true;
+    ed.finishTool();
+    const doc = ed.doc;
+    const name = await ed.app.askName?.('Yeni blok adı (örnekten)', suggestName(doc));
+    if (!name) { ed.app.message?.('BLOKLAŞTIR iptal edildi'); return; }
+    if (doc.blocks.has(name)) { ed.app.message?.(`"${name}" adında blok zaten var — başka ad verin`, true); return; }
+    const o = currentOpts(doc);
+    const T = buildTemplate(S.sampleEnts, { base: p, name, label: name, sampleTextsAsAttr: o.sampleTextsAsAttr });
+    if (T.error) { ed.app.message?.(`BLOKLAŞTIR: ${T.error}`, true); return; }
+    if (T.skipped.length) getHost().toast(`${T.skipped.length} desteklenmeyen nesne örneğe katılmadı (${[...new Set(T.skipped.map((x) => x.type))].join(', ')})`);
+    if (T.geomN === 1) getHost().toast('Örnek tek geometrik nesne: aynı türdeki her nesne aday olur — sonuçları önizlemede denetleyin');
+    S.template = T; S.name = name; S.base = p;
+    S.newBlock = blockFromTemplate(T, name);
+    runSearch();
+  }
+  return t;
+}
+
+// ---------------- kütüphane kipi ----------------
+function startLibrary(ed) {
+  const doc = ed.doc;
+  S.doc = doc; S.mode = 'library'; S.template = null; S.ident = null; S.newBlock = null; S.name = '';
+  S.scopeIds = ed.sel.size ? [...ed.sel] : null;
+  runSearch();
+}
+
+// ---------------- arama + önizleme ----------------
+function runSearch() {
+  const H = getHost();
+  const doc = S.doc || H.doc;
+  const o = currentOpts(doc);
+  const t0 = performance.now();
+  let res;
+  try {
+    res = blockify(doc, {
+      ...o, mode: S.mode, template: S.template, ids: S.scopeIds || undefined, filter: usable(doc),
+      library: libraryBlocks(doc),
+    });
+  } catch (err) {
+    console.error(err);
+    H.toast(`BLOKLAŞTIR hatası: ${err.message}`, true);
+    return;
+  }
+  S.lastMs = performance.now() - t0;
+  S.result = res;
+  S.accept.clear();
+  H.renderer.request();
+  const nS = res.suspicious.length;
+  H.editor.app.message?.(`BLOKLAŞTIR: ${res.matches.length} eşleşme${nS ? `, ${nS} şüpheli` : ''}${res.truncated ? ' (süre sınırı — kapsamı daraltın)' : ''} — "Bloklaştır" sekmesinden uygulayın (BLOKLASTIRUYGULA)`);
+  showPanel();
+}
+
+/** Seçili dönüşüm listesi: tüm eşleşmeler + onaylanan şüpheliler */
+function selectedList() {
+  const r = S.result;
+  if (!r) return [];
+  return [...r.matches, ...r.suspicious.filter((s) => s.convertible && S.accept.has(s.key))];
+}
+
+function applyResult(ed) {
+  const H = getHost();
+  const doc = S.doc || ed.doc;
+  if (!S.result || doc !== ed.doc) { ed.app.message?.('Önce BLOKLASTIR ile arama yapın', true); return; }
+  const list = selectedList().filter((m) => m.ids.every((id) => doc.items.has(id)));
+  if (!list.length) { ed.app.message?.('Dönüştürülecek eşleşme yok', true); return; }
+  const o = currentOpts(doc);
+  // blok tanımları: yeni (örnekten) ya da yerleşik sembol (çizimde yoksa) — geri almada kaldırılır
+  const addBlocks = [];
+  if (S.newBlock && !doc.blocks.has(S.newBlock.name)) {
+    const b = structuredClone(S.newBlock);
+    for (const e of b.entities) freshIdentity(doc, e, { uid: true });
+    addBlocks.push(b);
+  }
+  const tmp = { blocks: new Map() };
+  for (const m of list) if (!doc.blocks.has(m.name) && !addBlocks.some((b) => b.name === m.name) && !tmp.blocks.has(m.name)) {
+    const b = ensureSymbolBlock(tmp, m.name);
+    if (b) addBlocks.push(b);
+  }
+  const plan = planConversion(doc, list, { ...o, newId, filter: usable(doc) });
+  if (!plan.inserts.length) { ed.app.message?.('Nesneler değişmiş — yeniden arayın', true); return; }
+  for (const b of addBlocks) doc.blocks.set(b.name, b);
+  const hooks = addBlocks.length ? {
+    undo: () => { for (const b of addBlocks) if (doc.blocks.get(b.name) === b) doc.blocks.delete(b.name); },
+    redo: () => { for (const b of addBlocks) doc.blocks.set(b.name, b); },
+  } : null;
+  const names = [...new Set(list.map((m) => m.label || m.name))];
+  doc.commit(`Bloklaştır: ${plan.inserts.length} ekleme (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''})`, plan.changes, hooks);
+  selectIds(plan.inserts);
+  H.toast(`${plan.inserts.length} blok eklendi, ${plan.entities} nesne kaldırıldı${plan.texts ? `, ${plan.texts} yazı öznitelik oldu` : ''} — tek adımda geri alınabilir`);
+  S.result = null; S.accept.clear();
+  H.renderer.request();
+  if (panelEl) renderPanel(panelEl);
+}
+
+// ---------------- kaplama ----------------
+function drawOverlay(ctx, r) {
+  const H = getHost();
+  const R = S.result;
+  if (!H || !R || H.doc !== S.doc) return;
+  const quad = (m) => {
+    const b = m.T.bbox;
+    const pad = Math.max((b[2] - b[0]), (b[3] - b[1])) * 0.08;
+    return [[b[0] - pad, b[1] - pad], [b[2] + pad, b[1] - pad], [b[2] + pad, b[3] + pad], [b[0] - pad, b[3] + pad]].map(([x, y]) => r.toScreen(...apply(m.H, x, y)));
+  };
+  const draw = (m, stroke, fill, dash = []) => {
+    const q = quad(m);
+    if (q.every(([x, y]) => x < -50 || y < -50 || x > r.W + 50 || y > r.H + 50)) return;
+    ctx.beginPath(); q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+    ctx.setLineDash(dash); ctx.strokeStyle = stroke; ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
+  };
+  ctx.save();
+  ctx.lineWidth = 1.5;
+  let n = 0;
+  for (const m of R.matches) { if (++n > 20000) break; draw(m, 'rgba(40,200,90,.95)', 'rgba(40,200,90,.12)'); }
+  for (const s of R.suspicious) {
+    if (++n > 20000) break;
+    if (s.convertible) draw(s, S.accept.has(s.key) ? 'rgba(40,200,90,.95)' : 'rgba(255,165,0,.95)', 'rgba(255,165,0,.10)', [5, 3]);
+    else draw(s, 'rgba(255,77,79,.95)', 'rgba(255,77,79,.10)', [2, 3]);
+  }
+  ctx.restore();
+}
+
+// ---------------- panel ----------------
+let panelEl = null;
+function renderPanel(el) {
+  panelEl = el;
+  const H = getHost();
+  if (!H) return;
+  const { h } = H;
+  const doc = H.doc;
+  const o = currentOpts(doc);
+  el.replaceChildren();
+  const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
+  el.append(h('div', { class: 'section-title' }, 'Bloklaştır — patlatılmış sembolleri bloğa çevir'));
+  el.append(h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap' },
+    btn('Seçimi örnek al', 'Seçili nesneler örnek: aynı şekiller (döndürülmüş, ölçeklenmiş, aynalanmış) aranır (BLOKLASTIR)', () => H.editor.run('blockify')),
+    btn('Kütüphanedekilerin tümü', 'Çizimdeki blok tanımları + yerleşik semboller birlikte aranır (BLOCKIFYALL)', () => H.editor.run('blockifyall')),
+    S.result ? btn('Kapat', 'Önizlemeyi kaldır', () => clear()) : null));
+  // ayarlar
+  const num = (key, label, title, step, scaleK = 1) => h('label', { title }, label, h('input', {
+    type: 'number', step, min: '0', style: 'width:6em', value: Number.isFinite(o[key]) && o[key] > 0 ? String(+(o[key] * scaleK).toPrecision(6)) : '',
+    onchange: (e) => { const v = +e.target.value; S.opts[key] = e.target.value === '' ? DEFAULTS[key] : v / scaleK; saveOpts(doc); },
+  }));
+  const chk = (key, label, title) => h('label', { class: 'chk', title }, h('input', { type: 'checkbox', checked: !!o[key], onchange: (e) => { S.opts[key] = e.target.checked; saveOpts(doc); } }), label);
+  el.append(h('details', { open: !S.result },
+    h('summary', { class: 'muted', style: 'cursor:pointer' }, 'Ayarlar'),
+    h('div', { class: 'prop-grid', style: 'margin-top:6px;gap:4px' },
+      num('tol', 'Tolerans %', 'Sembol boyuna göre konum/yarıçap toleransı (varsayılan %0,2)', 'any', 100),
+      num('scaleMin', 'En küçük ölçek', 'Boş: sınırsız', 'any'),
+      num('scaleMax', 'En büyük ölçek', 'Boş: sınırsız', 'any'),
+      num('attrRadius', 'Yazı arama payı', 'Yazı, sembol sınır yarıçapı × (1 + pay) içindeyse öznitelik olur', 'any')),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:4px' },
+      chk('mirror', 'Aynalı kopyalar', 'Aynalanmış (yansımalı) kopyalar da aranır'),
+      chk('attrs', 'Yakın yazılar → öznitelik', 'Eşleşmenin yakınındaki TEXT nesneleri INSERT özniteliği (ATTRIB) olur'),
+      chk('sampleTextsAsAttr', 'Örnek yazıları öznitelik', 'Örnekteki yazılar sabit değil: ATTDEF olur; farklı yazılı kopyalar da bulunur (yeni örnek seçiminde geçerli)'),
+      chk('interior', 'İçinde fazla nesne → şüpheli', 'Sembolün sınırı içinde ek nesne varsa eşleşme şüpheli listesine alınır'),
+      chk('competitors', 'Büyük sembolün parçası → şüpheli', 'Örnek, kütüphanedeki daha büyük bir sembolün parçası olarak bulunduysa şüpheli listesine alınır')),
+    S.result ? btn('Yeniden ara', 'Ayarlarla yeniden ara', () => runSearch()) : null));
+  const R = S.result;
+  if (!R) {
+    el.append(h('p', { class: 'note' }, 'Patlatılmış (EXPLODE) bir sembolün nesnelerini seçip BLOKLASTIR yazın: çizimdeki tüm kopyaları — döndürülmüş, ölçeklenmiş, aynalanmış — bulunur, önizlemede yeşil gösterilir ve tek geri alma adımıyla bloğa çevrilir. Kısmen silinmiş ya da başka bir sembolün parçası olan eşleşmeler ayrı "şüpheli" listesinde kalır.'));
+    return;
+  }
+  const T = S.template;
+  el.append(h('p', { class: 'muted' },
+    S.mode === 'library' ? `Kütüphane kipi: ${R.templates.length} şablon${S.scopeIds ? ` · seçim (${S.scopeIds.length} nesne)` : ' · tüm çizim'}`
+      : `${S.ident ? `Tanınan blok: ${S.ident.label}` : `Yeni blok: ${S.name}`} · ${templateSummary(T)}`,
+    h('br'), `${R.matches.length} eşleşme · ${R.suspicious.length} şüpheli · ${nf(S.lastMs, 0)} ms${R.truncated ? ' · süre sınırı aşıldı' : ''}`));
+  const list = selectedList();
+  const texts = o.attrs ? assignTexts(doc, list, { ...o, filter: usable(doc) }) : new Map();
+  const nText = [...texts.values()].reduce((s, a) => s + a.length, 0);
+  el.append(h('div', { class: 'row', style: 'gap:4px;margin:6px 0' },
+    btn(`Uygula (${list.length})`, 'Eşleşmeleri bloğa çevir — tek geri alma adımı', () => H.editor.run('blockifyapply'), 'btn primary'),
+    nText ? h('span', { class: 'muted' }, `${nText} yazı öznitelik olacak`) : null));
+  // eşleşmeler (ada göre)
+  const groups = new Map();
+  for (const m of R.matches) { const g = groups.get(m.name) || { label: m.label || m.name, items: [] }; g.items.push(m); groups.set(m.name, g); }
+  const ml = h('div', { class: 'find-results' });
+  for (const g of groups.values()) {
+    ml.append(h('div', { class: 'row', style: 'gap:4px;align-items:center' },
+      h('button', { style: 'flex:1;min-width:0', title: 'Hepsini seç', onclick: () => selectIds(g.items.flatMap((m) => m.ids)) }, `✔ ${g.label}`, h('small', {}, ` × ${g.items.length}`))));
+    for (const m of g.items.slice(0, 200)) {
+      ml.append(h('div', { class: 'row', style: 'gap:4px;padding-left:12px' },
+        h('button', { style: 'flex:1;min-width:0', title: 'Göster ve seç', onclick: () => { zoomTo(m); selectIds(m.ids); } },
+          h('small', {}, `(${nf(m.pt[0])}; ${nf(m.pt[1])}) · ${nf(m.rot * 180 / Math.PI, 1)}° · ölçek ${nf(m.s, 3)}${m.mir ? ' · aynalı' : ''}`))));
+    }
+  }
+  el.append(h('details', { open: true }, h('summary', { class: 'section-title', style: 'cursor:pointer' }, `Eşleşmeler — ${R.matches.length}`), ml));
+  // şüpheliler
+  if (R.suspicious.length) {
+    const sl = h('div', { class: 'find-results' });
+    for (const s of R.suspicious.slice(0, 500)) {
+      const cb = s.convertible ? h('input', { type: 'checkbox', title: 'Yine de dönüştür', checked: S.accept.has(s.key), onchange: (e) => { if (e.target.checked) S.accept.add(s.key); else S.accept.delete(s.key); H.renderer.request(); renderPanel(el); } }) : null;
+      sl.append(h('div', { class: 'row', style: 'gap:4px;align-items:center' }, cb,
+        h('button', { style: 'flex:1;min-width:0', title: 'Göster ve seç', onclick: () => { zoomTo(s); selectIds(s.ids); } },
+          `⚠ ${s.label || s.name} — ${REASON_LABEL[s.reason] || s.reason}`, h('small', {}, ` ${s.detail}`))));
+    }
+    el.append(h('details', { open: true }, h('summary', { class: 'section-title', style: 'cursor:pointer' }, `Şüpheli — ${R.suspicious.length}`), sl,
+      h('p', { class: 'note' }, 'Kısmi eşleşmeler (kırmızı) dönüştürülmez. Turuncu olanlar işaretlenirse "Uygula" ile birlikte dönüştürülür.')));
+  }
+}
+
+// ---------------- başlatma ----------------
+let tries = 0;
+function init() {
+  const H = getHost();
+  if (!H || !H.renderer || !H.modelDoc) { if (++tries < 400) setTimeout(init, 25); return; }
+  const prev = H.renderer.overlay;
+  H.renderer.overlay = (ctx, r) => { prev?.(ctx, r); try { drawOverlay(ctx, r); } catch { /* yok say */ } };
+  H.modelDoc.on((k) => {
+    if (k === 'load') { S.result = null; S.template = null; S.opts = { ...DEFAULTS }; }
+    if (k === 'change' && S.result) { // nesneler değiştiyse önizlemedeki geçersiz eşleşmeler düşer
+      const doc = S.doc;
+      const ok = (m) => m.ids.every((id) => doc?.items.has(id));
+      S.result.matches = S.result.matches.filter(ok);
+      S.result.suspicious = S.result.suspicious.filter(ok);
+      if (panelEl && panelEl.isConnected && !panelEl.classList.contains('hidden')) renderPanel(panelEl);
+    }
+  });
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
