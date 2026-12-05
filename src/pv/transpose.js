@@ -71,26 +71,25 @@ export function haydavies(tilt, surfAz, dhi, dni, dniExtra, zenith, azimuth, { r
 }
 
 /**
- * Perez 1990 "all sites composite" F1/F2 katsayıları (Perez ve ark. 1990, tablo 6). Satır = ε kutusu 1…8;
+ * Perez 1990 "all sites composite" F1/F2 katsayıları (Perez ve ark. 1990, tablo 6; yayımlanan 3 ondalıklı değerler —
+ * pvlib-python irradiance.perez 'allsitescomposite1990' kümesiyle aynı). Satır = ε kutusu 1…8;
  * sütunlar [f11, f12, f13] ve [f21, f22, f23]; F1 = f11 + f12·Δ + f13·θz(rad).
  */
 export const PEREZ_COEFFS = Object.freeze({
   allsitescomposite1990: Object.freeze({
-    F1: [[-0.0083117, 0.5877285, -0.0620636], [0.1299457, 0.6825954, -0.1513752], [0.3296958, 0.4868735, -0.2210958],
-      [0.5682053, 0.1874525, -0.295129], [0.873028, -0.3920403, -0.3616149], [1.1326077, -1.2367284, -0.4118494],
-      [1.0601591, -1.5999137, -0.3589221], [0.677747, -0.3272588, -0.2504286]],
-    F2: [[-0.0596012, 0.0721249, -0.0220216], [-0.0189325, 0.065965, -0.0288748], [0.055414, -0.0639588, -0.0260542],
-      [0.1088631, -0.1519229, -0.0139754], [0.2255647, -0.4620442, 0.0012448], [0.2877813, -0.8230357, 0.0558651],
-      [0.2642124, -1.127234, 0.1310694], [0.1561313, -1.3765031, 0.2506212]],
+    F1: [[-0.008, 0.588, -0.062], [0.130, 0.683, -0.151], [0.330, 0.487, -0.221], [0.568, 0.187, -0.295],
+      [0.873, -0.392, -0.362], [1.132, -1.237, -0.412], [1.060, -1.600, -0.359], [0.678, -0.327, -0.250]],
+    F2: [[-0.060, 0.072, -0.022], [-0.019, 0.066, -0.029], [0.055, -0.064, -0.026], [0.109, -0.152, -0.014],
+      [0.226, -0.462, 0.001], [0.288, -0.823, 0.056], [0.264, -1.127, 0.131], [0.156, -1.377, 0.251]],
   }),
 });
-/** ε kutu üst sınırları (Perez 1990 tablo 1): (1, 1,065], (1,065, 1,23] … (6,2, ∞) */
+/** ε kutu sınırları (Perez 1990 tablo 1): [1, 1,065), [1,065, 1,23) … [6,2, ∞) — alt sınır dahil, üst sınır hariç */
 export const PEREZ_EPS_BINS = Object.freeze([1.065, 1.23, 1.5, 1.95, 2.8, 4.5, 6.2]);
 
 export function perezBin(eps) {
   if (!Number.isFinite(eps)) return 0;
   let k = 0;
-  while (k < PEREZ_EPS_BINS.length && eps > PEREZ_EPS_BINS[k]) k++;
+  while (k < PEREZ_EPS_BINS.length && eps >= PEREZ_EPS_BINS[k]) k++;
   return k;
 }
 

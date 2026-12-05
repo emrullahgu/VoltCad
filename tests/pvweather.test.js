@@ -78,8 +78,8 @@ test('Perez 1990 (pvlib test_perez / test_perez_components) ±%0,5', () => {
     rel(v.horizon, comps.horizon[i], 0.005, `hor ${i}`);
     near(v.isotropic + v.circumsolar + v.horizon, v.sky_diffuse, 1e-9);
   }
-  // ε kutuları (Perez 1990 tablo 1)
-  assert.equal(perezBin(1.0), 0); assert.equal(perezBin(1.065), 0); assert.equal(perezBin(1.07), 1);
+  // ε kutuları (Perez 1990 tablo 1; alt sınır dahil, pvlib np.digitize ile aynı)
+  assert.equal(perezBin(1.0), 0); assert.equal(perezBin(1.0649), 0); assert.equal(perezBin(1.065), 1); assert.equal(perezBin(1.07), 1);
   assert.equal(perezBin(2.8839), 5); assert.equal(perezBin(7), 7); assert.equal(perezBin(NaN), 0);
   // hava kütlesi tanımsız: pvlib 0 verir; burada DHI > 0 ise izotropik değer (belgelenmiş sapma), istenirse 0
   near(perez(30, 180, 50, 0, DNI_ET, 91, 90, NaN), isotropic(30, 50), 1e-12);

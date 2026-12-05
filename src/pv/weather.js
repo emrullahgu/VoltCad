@@ -227,6 +227,22 @@ export function parseTimeStamp(s, tz = 0) {
 }
 
 /**
+ * Saat sütunu → ondalık saat: "10", "10.5", "10,5", "10:00", "10:30:15", "24:00". Geçersizse NaN.
+ */
+export function parseClock(x) {
+  const s = String(x ?? '').trim();
+  if (!s) return NaN;
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/.exec(s);
+  if (m) {
+    const h = +m[1], mi = +m[2], se = +(m[3] || 0);
+    if (h > 24 || mi > 59 || se > 59) return NaN;
+    return h + mi / 60 + se / 3600;
+  }
+  const v = fnum(s.replace(',', '.'));
+  return Number.isFinite(v) && v >= 0 && v <= 24 ? v : NaN;
+}
+
+/**
  * Genel CSV okuyucu.
  * @param {string} text
  * @param {{lat?:number, lon?:number, elev?:number, tz?:number, name?:string, year?:number, stepMin?:number,
@@ -269,14 +285,33 @@ export function parseWeatherCsv(text, opts = {}) {
   if (col.time != null || col.date != null) {
     for (let i = 0; i < n; i++) {
       const c = rows[i];
-      let ms;
-      if (col.time != null) ms = parseTimeStamp(c[col.time], tz);
-      else {
+      let ms, what = c[col.time ?? col.date];
+      if (col.time != null) {
+        ms = parseTimeStamp(c[col.time], tz);
+        // ayrı "Date" + "Time" sütunları: Time yalnız saatse ("10:00") tarihle birleştirilir
+        if (!Number.isFinite(ms) && col.date != null && col.date !== col.time) {
+          const h = parseClock(c[col.time]), d0 = parseTimeStamp(c[col.date], tz);
+          if (Number.isFinite(h) && Number.isFinite(d0)) ms = d0 + h * HOUR;
+          what = `${c[col.date]} ${c[col.time]}`;
+        }
+      } else {
         ms = parseTimeStamp(c[col.date], tz);
-        if (col.hour != null) { const h = fnum(c[col.hour]); if (Number.isFinite(h)) ms += h * HOUR; }
+        if (col.hour != null) {
+          const raw = c[col.hour], h = parseClock(raw);
+          if (Number.isFinite(h)) ms += h * HOUR;
+          else if (String(raw ?? '').trim() !== '') throw new Error(`CSV satır ${hi + 2 + i}: saat okunamadı: "${raw}" (sayı ya da SS:DD bekleniyor)`);
+        }
       }
-      if (!Number.isFinite(ms)) throw new Error(`CSV satır ${hi + 2 + i}: zaman okunamadı: "${c[col.time ?? col.date]}"`);
+      if (!Number.isFinite(ms)) throw new Error(`CSV satır ${hi + 2 + i}: zaman okunamadı: "${what}"`);
       w.t[i] = ms;
+    }
+    // zaman damgaları kesin artan olmalı: yinelenen / geri giden damga sessizce yanlış güneş konumu üretir
+    let bad = 0, first = -1;
+    for (let i = 1; i < n; i++) if (!(w.t[i] > w.t[i - 1])) { bad++; if (first < 0) first = i; }
+    if (bad) {
+      const msg = `CSV satır ${hi + 2 + first}: zaman damgası öncekinden büyük değil (${bad} satırda yinelenen ya da geri giden zaman)`;
+      if (bad * 2 >= n - 1) throw new Error(`${msg} — tarih/saat sütunları doğru okunamıyor`);
+      w.warnings.push(msg);
     }
     if (n > 1) {
       const diffs = [];

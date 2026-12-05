@@ -34,14 +34,47 @@ export function weatherOf(set) {
 }
 export const currentSet = () => { const s = pvwStore(); return s.sets.find((x) => x.id === s.cur) || s.sets[0] || null; };
 
-/** Metin → yeni kayıt (saf mantık weather.js'de; burada yalnız saklama) */
+/**
+ * Saklama bütçesi: pano projesinin tamamı tarayıcı yerel deposuna (localStorage, tipik ≈5 M karakter) yazılır ve
+ * kota aşımı sessizce yutulur. İklim serileri bu bütçeyi tek başına doldurmasın diye toplam boyut izlenir.
+ */
+export const PVW_STORE_BUDGET = 2_000_000; // karakter (JSON)
+const sizeCache = new WeakMap();
+/** Bir kaydın paketlenmiş serisinin JSON boyutu [karakter] */
+export function setSize(set) {
+  if (!set?.data) return 0;
+  let v = sizeCache.get(set.data);
+  if (v == null) { v = JSON.stringify(set.data).length; sizeCache.set(set.data, v); }
+  return v;
+}
+/** Tüm iklim serilerinin toplam boyutu [karakter] */
+export const storeSize = (s = pvwStore()) => s.sets.reduce((a, x) => a + setSize(x), 0);
+/** Bütçe aşılmışsa kullanıcıya gösterilecek uyarı, değilse null */
+export function storageWarning(s = pvwStore()) {
+  const tot = storeSize(s);
+  if (tot <= PVW_STORE_BUDGET) return null;
+  return `İklim serileri projede ${(tot / 1e6).toFixed(1)} M karakter yer kaplıyor (${s.sets.length} veri; sınır ${(PVW_STORE_BUDGET / 1e6).toFixed(1)} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.`;
+}
+/** Aynı dosyanın yeniden yüklenmesini tanımak için parmak izi */
+const fingerprint = (d) => (d ? [d.source, d.meta?.file || '', d.meta?.name || '', d.n, d.stepMin, d.t0].join('|') : '');
+
+/**
+ * Metin → kayıt (saf mantık weather.js'de; burada yalnız saklama). Aynı dosya (kaynak, ad, kayıt sayısı, adım, ilk an)
+ * zaten varsa yeni kayıt eklenmez; mevcut kaydın verisi yenilenir (ufuk profili korunur).
+ */
 export function addWeatherText(text, name = '', opts = {}) {
   const w = parseWeather(text, name, opts);
   const s = pvwStore();
-  const id = `iv-${(s.seq = (+s.seq || 0) + 1)}`;
-  const set = { id, name: w.meta.name || name || id, data: packWeather(w), horizon: null, added: new Date().toISOString().slice(0, 10) };
-  s.sets.push(set); s.cur = id;
-  cache.delete(id);
+  const data = packWeather(w), fp = fingerprint(data);
+  let set = s.sets.find((x) => fingerprint(x.data) === fp);
+  if (set) { set.data = data; set.name = w.meta.name || name || set.id; set.added = new Date().toISOString().slice(0, 10); }
+  else {
+    const id = `iv-${(s.seq = (+s.seq || 0) + 1)}`;
+    set = { id, name: w.meta.name || name || id, data, horizon: null, added: new Date().toISOString().slice(0, 10) };
+    s.sets.push(set);
+  }
+  s.cur = set.id;
+  cache.delete(set.id);
   persist();
   return set;
 }
@@ -89,8 +122,11 @@ function openDlg() {
     const f = await pickFile('.epw,.csv,.json,.txt,.tsv', WEATHER_FILTERS);
     if (!f) return;
     try {
+      const before = s.sets.length;
       const set = addWeatherText(asText(f.data), f.name, { lat: +csv.lat, lon: +csv.lon, tz: +csv.tz, stamp: csv.stamp, year: +csv.year });
-      msg(`İklim verisi yüklendi: ${set.name}`);
+      const warn = storageWarning(s);
+      if (warn) msg(warn, true);
+      else msg(`İklim verisi ${s.sets.length === before ? 'yenilendi' : 'yüklendi'}: ${set.name}`);
     } catch (err) { msg(`İklim verisi okunamadı: ${err.message}`, true); }
     render();
   };
@@ -112,7 +148,9 @@ function openDlg() {
         h('label', {}, 'Zaman etiketi (CSV)'), sel(csv, 'stamp', [['start', 'aralık başı'], ['center', 'aralık ortası'], ['end', 'aralık sonu'], ['instant', 'anlık değer']])),
       h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn primary', type: 'button', 'data-act': 'load', onclick: loadWeather }, 'İklim dosyası yükle…')));
     if (s.sets.length) {
-      parts.push(h('div', { class: 'prop-grid' }, h('label', {}, 'Etkin veri'), h('select', { 'data-k': 'cur', onchange: (e) => { s.cur = e.target.value; persist(); render(); } }, ...s.sets.map((x) => h('option', { value: x.id, selected: x.id === set?.id }, `${x.name} (${x.added || ''})`)))));
+      parts.push(h('div', { class: 'prop-grid' }, h('label', {}, 'Etkin veri'), h('select', { 'data-k': 'cur', onchange: (e) => { s.cur = e.target.value; persist(); render(); } }, ...s.sets.map((x) => h('option', { value: x.id, selected: x.id === set?.id }, `${x.name} (${x.added || ''}; ${f2(setSize(x) / 1e3, 0)} k)`)))));
+      const warn = storageWarning(s);
+      if (warn) parts.push(h('div', { class: 'bad', style: 'font-size:11px', 'data-pvw': 'store-warn' }, warn));
     }
     if (set) {
       let w = null;
@@ -174,5 +212,5 @@ registerCommand(['UFUKPROFILI', 'UFUK', 'PVHORIZON'], 'pvhorizon');
 registerAction('pvhorizon', () => openDlg());
 registerMenuItem({ label: 'İklim verisi ve ufuk profili (EPW, PVGIS TMY, CSV)…', kbd: 'IKLIMVERISI', run: () => getHost().editor.run('IKLIMVERISI') });
 registerFileImporter('epw', async (name, buffer) => {
-  try { const set = addWeatherText(asText(buffer), name); getHost().toast(`İklim verisi yüklendi: ${set.name}`); await openDlg(); } catch (err) { getHost().toast(`EPW okunamadı: ${err.message}`, true); }
+  try { const set = addWeatherText(asText(buffer), name); const warn = storageWarning(); getHost().toast(warn || `İklim verisi yüklendi: ${set.name}`, !!warn); await openDlg(); } catch (err) { getHost().toast(`EPW okunamadı: ${err.message}`, true); }
 });

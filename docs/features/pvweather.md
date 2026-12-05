@@ -42,7 +42,7 @@ Güneş konumu `src/pv/sun.js` (Meeus / PSA, Dalga 2e-8) ile hesaplanır; yeni b
 | `tAir, ws, rh, pressure, albedo` | °C, m/s, %, hPa, oran |
 | `warnings`, `missing` | okuma uyarıları, eksik ışınım sayıları |
 
-**Kalıcılık:** `extData('pvweather') = {v:1, sets:[{id, name, data, horizon, added}], cur, seq, plane}` → `.vcad`. `data` = `packWeather` çıktısı: sütunlar ×10 tamsayı (albedo ×1000), eksik = `null`; zaman düzenliyse yalnız `t0 + stepMin`. 8760 saatlik bir yıl yaklaşık 150–250 kB tutar. `horizon` = `{az[], el[], source, name}`; `plane` = pencere POA ayarları. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
+**Kalıcılık:** `extData('pvweather') = {v:1, sets:[{id, name, data, horizon, added}], cur, seq, plane}` → `.vcad`. `data` = `packWeather` çıktısı: sütunlar ×10 tamsayı (albedo ×1000), eksik = `null`; zaman düzenliyse yalnız `t0 + stepMin`. 8760 saatlik bir yıl yaklaşık 150–250 kB, 10 dakikalık bir yıl ≈ 1,3 MB tutar. Aynı dosya (kaynak, ad, kayıt sayısı, adım, ilk an) yeniden yüklenirse yeni kayıt eklenmez, mevcut kaydın verisi yenilenir (ufuk korunur). Pano projesi tarayıcıda localStorage'a bütün olarak yazıldığından iklim serilerinin toplamı 2 M karakteri (`PVW_STORE_BUDGET`) aşınca yüklemede ve pencerede uyarı gösterilir; seçicide her verinin boyutu yazar. `horizon` = `{az[], el[], source, name}`; `plane` = pencere POA ayarları. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
 
 **ext-api:** `registerWeatherSource((ctx) => W | null)` ve `getWeather(ctx?)` — `W = {id, name, weather, horizon, site:{lat, lon, tz, elev}, plane}`; `ctx.id` ile belirli kayıt, yoksa etkin kayıt. pvyield seriyi buradan alır.
 
@@ -61,6 +61,8 @@ Güneş konumu `src/pv/sun.js` (Meeus / PSA, Dalga 2e-8) ile hesaplanır; yeni b
 ### Genel CSV
 - Ayraç (`,` `;` sekme) ve ondalık virgül kendiliğinden bulunur. Sütunlar eş anlamlılardan tanınır (`CSV_ALIASES`): `time/timestamp/zaman/tarih saat`, `ghi/G(h)/küresel`, `dni/Gb(n)`, `dhi/Gd(h)/yaygın`, `temp_air/T2m/sıcaklık`, `wind_speed/WS10m/rüzgâr`, `rh/nem`, `pressure/SP/basınç`, `albedo`; birim ekleri (`(W/m2)`, `[°C]`) yok sayılır. `map:{ghi:'Sütun'}` ile elle eşleme.
 - Zaman biçimleri: ISO 8601 (`Z` / `+03:00` destekli), `GG.AA.YYYY SS:DD`, `A/G/YYYY` (ilk alan > 12 ise `G/A/Y`), `YYYYMMDD:HHMM`, Unix saniyesi. Dilimsiz zaman `tz` yerel saatidir. Zaman sütunu yoksa `year` yılının 1 Ocak 00:00'ından `stepMin` adımla ardışık.
+- Ayrı tarih + saat sütunları: `Tarih;Saat` / `Date;Hour` düzeninde saat sütunu tamsayı (`10`), ondalık (`10,5`) ya da `SS:DD[:ss]` (`10:00`) olabilir (`parseClock`); `Date` + `Time` sütunlarında `Time` yalnız saat taşıyorsa tarihle birleştirilir. Okunamayan saat değeri hata verir (sessizce atlanmaz).
+- Zaman damgaları kesin artan olmalıdır: yinelenen ya da geri giden damga uyarı üretir; satırların yarısı ya da fazlası böyleyse (ör. saat sütunu okunamadığı için tüm satırlar aynı ana düşüyorsa) dosya reddedilir.
 - Negatif ışınım 0 yapılır (uyarı); 1500 W/m² üstü değerler birim uyarısı verir; basınç ortalaması 20000'den büyükse Pa sayılıp hPa'ya, albedo 1,5'ten büyükse yüzde sayılıp orana çevrilir.
 
 ## Model ve formüller
@@ -82,7 +84,7 @@ DHI = Kd·GHI; DNI = (GHI − DHI)/cos θz. θz > 87°, GHI < 0 ya da DNI < 0 is
 **Gök yaygını:**
 - İzotropik (Liu & Jordan 1963): Id = DHI·(1 + cos β)/2.
 - Hay-Davies (1980): Ai = DNI/I0; Rb = max(cos θ, 0)/max(cos θz, 0,01745); Id = DHI·[(1 − Ai)(1 + cos β)/2 + Ai·Rb].
-- Perez 1990 (Perez ve ark., Solar Energy 44(5), denklem 9–10, tablo 6 "all sites composite"): ε = [(DHI + DNI)/DHI + κθz³]/(1 + κθz³), κ = 1,041 (θz radyan); Δ = DHI·AM/I0; ε kutusu (1,065 / 1,23 / 1,5 / 1,95 / 2,8 / 4,5 / 6,2 sınırları) F1 = max(f11 + f12Δ + f13θz, 0), F2 = f21 + f22Δ + f23θz; a = max(cos θ, 0), b = max(cos θz, cos 85°); Id = DHI·[(1 − F1)(1 + cos β)/2 + F1·a/b + F2·sin β] (≥ 0). Bileşenler: izotropik, çevre-güneş (F1·a/b), ufuk bandı (F2·sin β).
+- Perez 1990 (Perez ve ark., Solar Energy 44(5), denklem 9–10, tablo 6 "all sites composite", yayımlanan 3 ondalıklı katsayılar — pvlib `allsitescomposite1990` ile aynı): ε = [(DHI + DNI)/DHI + κθz³]/(1 + κθz³), κ = 1,041 (θz radyan); Δ = DHI·AM/I0; ε kutusu (tablo 1; 1,065 / 1,23 / 1,5 / 1,95 / 2,8 / 4,5 / 6,2 sınırları, alt sınır kutuya dahil: [1,065, 1,23) …) F1 = max(f11 + f12Δ + f13θz, 0), F2 = f21 + f22Δ + f23θz; a = max(cos θ, 0), b = max(cos θz, cos 85°); Id = DHI·[(1 − F1)(1 + cos β)/2 + F1·a/b + F2·sin β] (≥ 0). Bileşenler: izotropik, çevre-güneş (F1·a/b), ufuk bandı (F2·sin β).
 
 **Zemin yansıması:** Ig = GHI·ρ·(1 − cos β)/2. `SURFACE_ALBEDO` tipik yüzey değerleri (çim 0,20, kum 0,40, kar 0,65 …); EPW/CSV'de geçerli albedo sütunu varsa adım başına o kullanılır (`useWeatherAlbedo`).
 
@@ -100,7 +102,7 @@ DHI = Kd·GHI; DNI = (GHI − DHI)/cos θz. θz > 87°, GHI < 0 ya da DNI < 0 is
 ## Doğrulama (tests/pvweather.test.js)
 pvlib-python `tests/test_irradiance.py` / `tests/test_iam.py` fikstürleri (Tucson AZ, 24.06.2014, β = 40°, γ = 180°):
 - İzotropik ve Hay-Davies: 1e-3 W/m² içinde aynı; Kasten-Young AM ve Spencer I0 tam aynı.
-- Perez gök yaygını ve bileşenleri, `poa_components` POA global/direkt/yaygın: **±%0,5** (gözlenen en büyük sapma ≈ %0,15).
+- Perez gök yaygını ve bileşenleri, `poa_components` POA global/direkt/yaygın: **±%0,5**; Perez bileşenleri ayrıca pvlib `test_perez_components` değerleriyle **±1e-6 W/m²** sınanır (tests/pvweather-fix.test.js).
 - Erbs (`test_erbs`): DNI/DHI 1e-4 içinde.
 - Fizik tabanlı IAM: 22,5° / 45° / 67,5° değerleri 1e-7 içinde.
 - `sun.js` zenit ±0,02°, azimut ±0,05° (pvlib ephem fikstürü).
