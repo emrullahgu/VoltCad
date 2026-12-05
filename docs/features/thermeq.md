@@ -47,7 +47,7 @@ katmanlar yalıtım sayılır), metal ekran (tel/şerit/boru; kesit `A` ya da `R
 | yp | F(xp)·(dc/s)²·[0,312(dc/s)² + 1,18/(F(xp) + 0,27)] | §2.1.4 |
 | Wd | ω·C·U0²·tanδ, C = ε/(18·ln(Di/dc))·10⁻⁹ | §2.2 (Tablo 3 eşiğinin altında ihmal; seçenekle zorlanabilir) |
 | λ1′ üçgen | (Rs/R)/[1 + (Rs/X)²], X = 2ω·10⁻⁷·ln(2s/d) | §2.3.1 |
-| λ1′ düz | P = X + Xm, Q = X − Xm/3; dış (önde/geride) ve orta kablo ifadeleri, en büyüğü alınır | §2.3.1 |
+| λ1′ düz | P = X + Xm, Q = X − Xm/3, Xm = 2ω·10⁻⁷·ln2; dış kablolar (Rs/R)·[¾·P²/(Rs²+P²) + ¼·Q²/(Rs²+Q²) ± 2RsPQXm/(√3(Rs²+P²)(Rs²+Q²))], orta (Rs/R)·Q²/(Rs²+Q²); en büyüğü alınır | §2.3.1 c) |
 | λ1″ | Rs/R·[gs·λ0(1 + Δ1 + Δ2) + (β1ts)⁴/12·10¹²] — yalnız boru kılıf, tek nokta / çapraz bağlı | §2.3.6 |
 | T1, T2, T3 | ρT/2π·ln(1 + 2t/D) | 60287-2-1 §4.1 |
 | T4 toprak | tek: ρ/2π·ln(u + √(u²−1)); üçgen bitişik: 1,5ρ/π·[ln(2u) − 0,630]; düz bitişik: ρ·[0,475·ln(2u) − 0,346]; aralıklı: Kennelly Π d′/d | §4.2.2, §4.2.3 |
@@ -95,12 +95,18 @@ Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO 
   ≈ 0,05 K), ömür kaybı 8851 min ±%2.
 - IEC 60287: yayımlanmış basit öğretici örnek (R = 0,387 mΩ/m, ΣT = 8,38 K·m/W, Δθ = 65 K → 142 A) ±%3; 12/20 kV 1×240 Cu
   üçgen gömülü kablo için testte bağımsız olarak adım adım yazılmış el hesabı (R′, ys, yp, λ1, T1, T3, T4) ±%3.
+  Düz dizilişte iki uçtan topraklı ekran λ1′ değerleri, üç ekran devresinin (ΣIs = 0, eşit ekran gerilimi) doğrudan
+  karmaşık sayısal çözümüyle karşılaştırılır: toplam ve orta kablo %1, dış kablolar %15 içinde (tests/thermeq-fix.test.js).
   CIGRE TB 880 vakaları yeniden dağıtım hakkı nedeniyle depoya konmadı; kendi beklenen değerlerimiz kullanıldı.
 
 ## Kabuller ve sınırlar
 
 - Üç damarlı kablolar: ayrı ekranlı damarlar üçgen bitişik kabul edilir (SL tipi yaklaşımı); dolgu/yatak ısıl direnci T2
   silindirik kabuk yaklaşımıyla hesaplanır (IEC 60287-2-1 geometrik çarpanı yerine) — üretici değeri `Tover` ile girilebilir.
+- Gömme derinliği L, kablo (boruda boru) dış yarıçapından büyük olmalıdır (u = 2L/De > 1); aksi hâlde hesap hata verir
+  (çoğunlukla birim yanlışlığı: L metre cinsindendir).
+- Kablo adından anma gerilimi okunurken birimsiz yazımda (ör. `12/20`) yalnız U ≤ 45 kabul edilir; `300/500`, `450/750`
+  gibi AG volt değerleri OG sayılmaz.
 - Zırh kaybı λ2 kullanıcı girdisidir (manyetik olmayan zırh / zırhsız: 0).
 - Düz dizilişte iki uçtan topraklı ekranda en kayıplı kablonun λ1'i ile orta kablonun T4'ü birlikte kullanılır (güvenli yan).
 - Kapsam dışı: toprak kuruması (iki bölge modeli), beton kanal bloğu, çok devreli gruplar, eşit olmayan yüklü kablolar,

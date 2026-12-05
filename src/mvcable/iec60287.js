@@ -142,7 +142,8 @@ export function sheathLoss({ R, Rs, d, s, f = 50, formation = 'trefoil', bonding
       const Xm = 2 * w * MU * Math.log(2);
       const P = X + Xm, Q = X - Xm / 3;
       const a = Rs * Rs + P * P, b = Rs * Rs + Q * Q;
-      const base = 0.25 * P * P / a + 0.75 * Q * Q / b;
+      // §2.3.1 c): dış kablolar ¾·P²/(Rs²+P²) + ¼·Q²/(Rs²+Q²) ± çapraz terim
+      const base = 0.75 * P * P / a + 0.25 * Q * Q / b;
       const cross = (2 * Rs * P * Q * Xm) / (Math.sqrt(3) * a * b);
       const lead = (Rs / R) * (base + cross), lag = (Rs / R) * (base - cross), mid = (Rs / R) * (Q * Q / b);
       out.cases = { lead, lag, mid };
@@ -294,6 +295,12 @@ function buildCtx(cable, inst0) {
   const install = INSTALLS[inst.install] ? inst.install : 'ground';
   if (install !== 'air' && !(num(inst.L) > 0)) errors.push('Gömme derinliği L (m) girilmeli');
   if (install !== 'air' && !(num(inst.rhoSoil) > 0)) errors.push('Toprak ısıl direnci ρ (K·m/W) girilmeli');
+  if (g && install !== 'air' && num(inst.L) > 0) {
+    // u = 2L/De > 1 olmalı (T4 ifadeleri, 60287-2-1 §4.2); boruda boru dış yarıçapı esas (ductDims kabulü)
+    const Dod = install === 'duct' ? ductDims({ g, inst }).Do : g.De;
+    const rMm = Math.max(g.De, Dod) / 2;
+    if (!(num(inst.L) * 1000 > rMm)) errors.push(`Gömme derinliği L (${inst.L} m) kablo/boru yarıçapından (${rMm.toFixed(1)} mm) büyük olmalı — birim (m) denetlenmeli`);
+  }
   return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors };
 }
 
@@ -394,7 +401,7 @@ export function rateCable(cable, inst = {}) {
   const Wc = I * I * R;
   const l1 = sl.l1;
   if (install === 'duct' && Dx.assumed) warnings.push(`Boru çapı girilmedi: Di = ${Dx.Di} mm, Do = ${Dx.Do} mm kabul edildi`);
-  if (!three && formation === 'flat' && ctx.inst.bonding === 'both') warnings.push('Düz dizilişte iki uçtan topraklı ekran: λ1 en kayıplı dış kablonun değeri alındı, T4 orta kablonun (güvenli yan)');
+  if (!three && formation === 'flat' && ctx.inst.bonding === 'both') warnings.push('Düz dizilişte iki uçtan topraklı ekran: λ1 en kayıplı kablonun (dış, geride kalan faz) değeri alındı, T4 orta kablonun (güvenli yan)');
   if (sp.xs > 2.8) warnings.push(`xs = ${sp.xs.toFixed(2)} > 2,8: büyük kesit — bölümlü (Milliken) iletken için ks/kp değerlerini üreticiden alın`);
   const out = {
     ok: true, errors: [], warnings, I, n, f, thetaMax, theta0, install, formation, bonding: three ? 'both' : ctx.inst.bonding,
@@ -468,10 +475,12 @@ export function neherMcGrath(base, opts = {}) {
 /** Kablo adından anma gerilimi U0/U (kV): '12/20 kV', '18/30kV', 'N2XSY … 6/10' → {U0, U}; bulunamazsa null */
 export function cableVoltage(name) {
   const s = String(name || '');
-  const m = s.match(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*(?:\(\s*\d+(?:[.,]\d+)?\s*\))?\s*kV/i) || s.match(/\b(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\b(?!\s*mm)/);
+  const m = s.match(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*(?:\(\s*\d+(?:[.,]\d+)?\s*\))?\s*kV/i) || s.match(/\b(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\b(?!\s*(?:mm|V\b))/);
   if (!m) return null;
   const U0 = +m[1].replace(',', '.'), U = +m[2].replace(',', '.');
   if (!(U0 > 0 && U > U0 && U <= 500 && U / U0 > 1.5 && U / U0 < 1.9)) return null; // U = √3·U0 kalıbı (ör. 0,6/1; 12/20)
+  // birimsiz yazımda (ör. 'N2XSY 1x240 12/20') yalnız OG aralığı (U ≤ 45) kabul; '300/500', '450/750' gibi AG volt değerleri kV sanılmasın
+  if (!/kV/i.test(m[0]) && U > 45) return null;
   return { U0, U };
 }
 /** OG kablo tipi adı (ekranlı tek damarlı XLPE kalıpları): N2XSY, NA2XS(F)2Y, N2XSEY, NA2XSEYRGY … */
