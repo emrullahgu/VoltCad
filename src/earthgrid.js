@@ -16,6 +16,8 @@
 //   LM = LC + LR  ya da  LC + [1,55 + 1,22·Lr/√(Lx²+Ly²)]·LR (çubuklar köşe/çevrede),  LS = 0,75·LC + 0,85·LR
 //   IG = Df·Ig, Ig = Sf·If (If = 3I0),  Df = √(1 + Ta/tf·(1 − e^(−2tf/Ta))), Ta = (X/R)/(2πf),  GPR = IG·Rg
 
+import { resolveUTp, earthPotentialRise } from './earthing/method.js';
+
 export const K50 = 0.116; // √s·A — 50 kg vücut ağırlığı için IB = 0,116/√ts
 export const K70 = 0.157; // √s·A — 70 kg
 export const H0 = 1; // m — Kh için referans derinlik
@@ -229,10 +231,21 @@ export function ieee80(o) {
   if (rodFit.placed < nR) warnings.push(`${nR} çubuğun yalnız ${rodFit.placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)`);
 
   const checks = { touch: cm.Em <= Etouch, step: cs.Es <= Estep, gpr: GPR <= Etouch };
-  // Türkiye: Elektrik Tesislerinde Topraklamalar Yönetmeliği'ndeki izin verilen dokunma gerilimi (UTp, arıza süresine bağlı eğri).
-  // Değer yönetmelikten kullanıcı tarafından okunup girilir (kodlanmamıştır); girilirse Em ≤ UTp ve GPR ≤ UTp ayrıca raporlanır.
-  const UTp = num(o.UTp) > 0 ? num(o.UTp) : null;
+  // İzin verilen dokunma gerilimi UTp: yöntem profili (src/earthing/method.js — EN 50522 ya da TR Topraklamalar Yönetmeliği eğrisi,
+  // tf'ye göre log-log) ya da elle girilen değer (girilmişse eğriden önce gelir; eski projelerle geriye uyumlu). Yöntem verilmez ve
+  // elle değer yoksa UTp denetimi yapılmaz (önceki davranış). Girilirse Em ≤ UTp ve GPR ≤ UTp ayrıca raporlanır.
+  const tUTp = tf > 0 ? tf : ts; // UTp eğrisi arıza süresine göre okunur; tf yoksa şok süresi
+  const utp = resolveUTp({ method: o.earthMethod, tf: tUTp, manual: o.UTp, override: o.earthOverride });
+  const UTp = utp.UTp;
   if (UTp != null) { checks.etty = cm.Em <= UTp; checks.ettyGpr = GPR <= UTp; }
+  // EN 50522: UE = r·IE·ZE (IE = 3I0 = If; r boşsa If girişinde Sf, IG girişinde 1 ve IE = IG); ZE ≈ Rg
+  const rIn = num(o.rFactor);
+  const rFactor = rIn > 0 ? rIn : (Ig != null ? Sf : 1);
+  const IE = Ig != null ? If : IG;
+  const UE = earthPotentialRise({ r: rFactor, IE, ZE: Rg });
+  if (rIn > 1) warnings.push(`Azalma katsayısı r = ${fmtN(rIn)} > 1: r toprağa akan payı gösterir, 0 < r ≤ 1 olmalı`);
+  if (UTp != null && UE != null) checks.ue = UE <= UTp;
+  for (const w of utp.warnings) warnings.push(w);
   return {
     ok: true, errors, warnings, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,
@@ -241,7 +254,8 @@ export function ieee80(o) {
     Rg, IG, Ig, If, Sf, Df, Ta, dfSrc, f: num(o.f) > 0 ? num(o.f) : 50, GPR,
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
-    checks, UTp, safe: checks.touch && checks.step && (UTp == null || checks.etty),
+    checks, UTp, utp, rFactor, IE, UE, tUTp,
+    safe: checks.touch && checks.step && (UTp == null || checks.etty),
   };
 }
 
@@ -281,6 +295,8 @@ export function calcSteps(r) {
     R('IG', 'Df·Ig', r.IG, 'A', 1);
   } else R('IG', 'girdi', r.IG, 'A', 1);
   R('GPR', 'IG·Rg', r.GPR, 'V', 1);
+  if (r.UE != null && r.utp?.source !== 'none' && r.utp) R('UE', `r·IE·ZE (EN 50522; r = ${fmtN(r.rFactor, 3)}, IE = ${r.Ig != null ? '3I0 = If' : 'IG'}, ZE ≈ Rg)`, r.UE, 'V', 1);
+  if (r.UTp != null) R('UTp', r.utp?.source === 'curve' ? `eğri(tf = ${fmtN(r.tUTp, 3)} s), log-log — ${r.utp.profile?.ad || ''}` : 'elle girildi', r.UTp, 'V', 1);
   G('Geometrik katsayılar');
   R('na', '2·LC/Lp', r.na, '', 4);
   R('nb', '√(Lp/(4·√A))', r.nb, '', 4);
