@@ -260,3 +260,18 @@ export function sizeGenerator(p) {
   if (step && step.method === 'DOL' && Sdip > 2 * Scont) warnings.push(`${step.name || 'En büyük motor'} doğrudan yol vermede jeneratörü büyütüyor — yumuşak yol verici / frekans çevirici değerlendirin`);
   return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
 }
+
+// ---- d3a/thermeq ----
+/**
+ * Trafo ısıl modeli (IEC 60076-7, src/net/txaging.js) için kayıp verisi: R = Pk/P0 (anma yükünde yük kaybı / boşta kayıp)
+ * ve anma gücü. P0 kayıp durumundan (KAYIPRAPOR) önceliklidir; yoksa kaynak tanımından. Eksikse R = null.
+ * @param {object} source proje kaynak tanımı {Sr (kVA), Pk (kW), P0 (kW)}
+ * @param {object} [lossSt] kayıp durumu {P0 (kW)} (src/ext/losses.js lossState)
+ * @returns {{Sr, P0, Pk, R, from}}
+ */
+export function transformerLossRatio(source = {}, lossSt = {}) {
+  const Sr = pos(source?.Sr);
+  const P0 = pos(lossSt?.P0) ?? pos(source?.P0);
+  const Pk = pos(source?.Pk);
+  return { Sr, P0, Pk, R: P0 && Pk ? Pk / P0 : null, from: pos(lossSt?.P0) ? 'kayıp durumu (P0)' : pos(source?.P0) ? 'kaynak tanımı' : null };
+}
