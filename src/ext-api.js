@@ -497,3 +497,16 @@ export function registerView3dProvider(p) {
   registry.view3dProviders.push(pv);
   return () => { const i = registry.view3dProviders.indexOf(pv); if (i >= 0) registry.view3dProviders.splice(i, 1); };
 }
+// ---- d3a/unbal1 ----
+// Dengesiz 3 faz yük akışı, aşama 1 (src/net/unbal.js, src/net/linecalc.js, src/net/unbalrun.js; src/ext/unbal.js DENGESIZAKIS;
+// docs/features/unbal1.md)
+//   registerUnbalProvider((opts) => U | null)   opts = {mode?, settings?}; U = runUnbalanced çıktısı {S: {nodes (Ua/Ub/Uc, VUF, V0/V1/V2),
+//       branches (Ia/Ib/Ic, IN), loads, source, totals}, issues, converged, mode}. Sonraki birimler (AG tasarım sihirbazı, raporlar)
+//       faz gerilimi / nötr akımı / dengesizlik sonucunu buradan alır. Çıkış işlevi döndürür.
+//   unbalResult(opts?) → ilk dolu yanıt ya da null (hatalı sağlayıcı yok sayılır)
+registry.unbalProviders = registry.unbalProviders || [];
+export function registerUnbalProvider(fn) { registry.unbalProviders.push(fn); return () => { const i = registry.unbalProviders.indexOf(fn); if (i >= 0) registry.unbalProviders.splice(i, 1); }; }
+export function unbalResult(opts = {}) {
+  for (const fn of registry.unbalProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Dengesiz akış sağlayıcısı', err); } }
+  return null;
+}
