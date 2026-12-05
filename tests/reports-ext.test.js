@@ -13,7 +13,7 @@ import {
   importTableFlow, openManager,
 } from '../src/ext/reports.js';
 
-const RAW = Object.fromEntries(fs.readdirSync('forms').map((f) => [`../../forms/${f}`, fs.readFileSync(`forms/${f}`, 'utf8')]));
+const RAW = Object.fromEntries(fs.readdirSync('forms').filter((f) => f.endsWith('.vform')).map((f) => [`../../forms/${f}`, fs.readFileSync(`forms/${f}`, 'utf8')]));
 const latin = (b) => Buffer.from(b).toString('latin1');
 
 function node(tag, attrs, ...kids) {

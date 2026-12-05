@@ -1,0 +1,34 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "acil-ozerklik",
+  "name": "Acil aydınlatma özerklik ve test profili",
+  "title": "ACİL AYDINLATMA ÖZERKLİK VE TEST PROFİLİ",
+  "description": "Gerekli özerklik süresinin kaynakları (EN 1838, EN 50172 profili, TR yangın yönetmeliği profili), periyodik test aralıkları, kayıt defteri alanları ve merkezi akü kapasitesi; her satırda kaynak madde ve kullanıcı doğrulama durumu. Jenerik VoltCAD şablonu.",
+  "source": "acil_ozerklik",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "EN 50172 / TR profili", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      { "label": "PROJE", "value": "%<PROJE>%", "w": 3 },
+      { "label": "RAPOR", "value": "%<OZEL:RAPOR>%", "w": 2.5 },
+      { "label": "HAZIRLAYAN", "value": "%<MUELLIF>%", "w": 1.8 },
+      { "label": "TARİH", "value": "%<TARIH>%", "w": 1.2 },
+      { "label": "SAYFA", "value": "%<PAFTANO>% / %<PAFTASAYISI>%", "w": 1 }
+    ]
+  },
+  "groupBy": { "field": "group", "label": "{value}", "bookmark": true, "count": false },
+  "columns": [
+    { "field": "param", "header": "Parametre", "w": 60 },
+    { "field": "value", "header": "Değer", "w": 60 },
+    { "field": "madde", "header": "Kaynak madde", "w": 90 },
+    { "field": "verified", "header": "Kullanıcı doğruladı", "w": 30 }
+  ],
+  "notes": [
+    "Değerler standart / yönetmelik metninden kopyalanmamıştır; 'HAYIR — doğrulanmalı' satırları lisanslı nüsha ve yürürlükteki mevzuattan doğrulanmalıdır.",
+    "Gerekli süre, kaynakların en büyüğüdür (güvenli yönde)."
+  ],
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

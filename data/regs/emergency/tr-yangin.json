@@ -1,0 +1,30 @@
+{
+  "format": "voltcad-regs",
+  "version": 1,
+  "id": "tr-yangin",
+  "name": "TR yangın yönetmeliği — acil durum ve kaçış yolu aydınlatması profili (kullanıcı doğrulamalı)",
+  "surum": "Binaların Yangından Korunması Hakkında Yönetmelik (Resmî Gazete 19.12.2007, sayı 26735, ve değişiklikleri) — yürürlükteki sürüm DOĞRULANMADI",
+  "kaynak_madde": "Yönetmeliğin kaçış yolu aydınlatması / acil durum aydınlatması ve yönlendirme işaretleri maddeleri — madde numaraları DOĞRULANMADI (değişikliklerle numaralar kaymış olabilir)",
+  "kullanici_dogruladi": false,
+  "kaynaklar": [
+    { "ad": "Binaların Yangından Korunması Hakkında Yönetmelik", "rg": "Resmî Gazete 19.12.2007, sayı 26735 (ve değişiklikleri)", "url": null, "not": "Yürürlükteki metin mevzuat sisteminden kullanıcı tarafından açılmalıdır. Bu dosya yönetmelik metnini aktarmaz; her satır VoltCAD'in kendi ifadesiyle yazılmış bir denetim parametresidir." },
+    { "ad": "TS EN 1838, TS EN 50172, TS EN 50171", "rg": "TSE", "not": "Yönetmeliğin atıf yaptığı / uygulamada esas alınan standartlar; lisanslı nüshadan doğrulanmalı." }
+  ],
+  "notlar": [
+    "Bu dosyadaki değerlerin TAMAMI 'kullanıcı doğrulamalı'dır: yürürlükteki yönetmelik, itfaiye onayı ve mühendis değerlendirmesi esastır.",
+    "Değeri null olan satırlar denetimde kullanılmaz; değeri kullanıcı ACILBELGE penceresinden ya da kendi JSON dosyasıyla girer.",
+    "Değerler, yaygın olarak aktarılan uygulama değerleridir; birincil kaynaktan (Resmî Gazete metni) bu çalışmada doğrulanmamıştır.",
+    "Profil EN 1838 sınır tablosunun yerine geçmez: ikisinin büyük (güvenli yöndeki) değeri kullanılır."
+  ],
+  "degerler": [
+    { "anahtar": "sure_min_dk", "ad": "Acil durum aydınlatmasının en az çalışma süresi", "deger": 60, "birim": "dk", "kaynak_madde": "acil durum aydınlatması maddesi — madde no doğrulanmadı", "kullanici_dogruladi": false, "not": "Yaygın aktarılan değer 60 dakikadır; bina sınıfına göre daha uzun süre istenebilir." },
+    { "anahtar": "kacis_min_lx", "ad": "Kaçış yolu zemininde en az aydınlık düzeyi (acil durumda)", "deger": 1, "birim": "lx", "kaynak_madde": "kaçış yolu aydınlatması maddesi — madde no doğrulanmadı", "kullanici_dogruladi": false, "not": "EN 1838 merkez hattı değeriyle aynı alınmıştır; doğrulanmalı." },
+    { "anahtar": "devreye_girme_s", "ad": "Normal besleme kesildiğinde acil aydınlatmanın devreye girme süresi", "deger": null, "birim": "s", "kaynak_madde": "doğrulanmadı", "kullanici_dogruladi": false, "not": "EN 1838'de kaçış yolu için %50 akıya 5 s, tam akıya 60 s; yönetmelik değeri kullanıcı tarafından girilmeli." },
+    { "anahtar": "isaret_aydinlatmali", "ad": "Çıkış ve yönlendirme işaretleri acil durumda aydınlatmalı olmalı", "deger": true, "birim": "", "kaynak_madde": "yönlendirme işaretleri maddesi — madde no doğrulanmadı", "kullanici_dogruladi": false, "not": "Denetim: işaret kapsamı ISARETKONTROL ile yapılır." },
+    { "anahtar": "test_aylik", "ad": "Aylık işlev testi", "deger": true, "birim": "", "kaynak_madde": "bakım / periyodik kontrol maddesi — madde no doğrulanmadı", "kullanici_dogruladi": false, "not": "Test çizelgesi EN 50172 profilinden üretilir; yönetmelik daha sık test istiyorsa kullanıcı aralığı değiştirir." },
+    { "anahtar": "test_yillik", "ad": "Yıllık tam süre testi", "deger": true, "birim": "", "kaynak_madde": "bakım / periyodik kontrol maddesi — madde no doğrulanmadı", "kullanici_dogruladi": false, "not": "" }
+  ],
+  "kullanimlar": [
+    { "id": "genel", "ad": "Genel", "sure_dk": null, "kaynak_madde": "doğrulanmadı", "kullanici_dogruladi": false, "not": "Yönetmelikteki bina sınıfına göre süre kullanıcı tarafından girilir; boşsa sure_min_dk kullanılır." }
+  ]
+}

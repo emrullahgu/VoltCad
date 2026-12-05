@@ -11,7 +11,7 @@ import { newPanel } from '../src/panel.js';
 import { parseVform, normalizeForm, buildReport, tableReport, isGeneratedReportLayout, SOURCES, REPORT_LAYER } from '../src/reports.js';
 import { setBuiltinForms, allForms, state, makeLayouts, makeBook } from '../src/ext/reports.js';
 
-const RAW = Object.fromEntries(fs.readdirSync('forms').map((f) => [`../../forms/${f}`, fs.readFileSync(`forms/${f}`, 'utf8')]));
+const RAW = Object.fromEntries(fs.readdirSync('forms').filter((f) => f.endsWith('.vform')).map((f) => [`../../forms/${f}`, fs.readFileSync(`forms/${f}`, 'utf8')]));
 const FORM_TEXT = (id) => fs.readFileSync(`forms/${id}.vform`, 'utf8');
 
 function host() {

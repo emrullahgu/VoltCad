@@ -17,7 +17,7 @@ import {
 import { textW } from '../src/pdfdoc.js';
 
 const FORMS = {};
-for (const f of fs.readdirSync(new URL('../forms/', import.meta.url))) {
+for (const f of fs.readdirSync(new URL('../forms/', import.meta.url)).filter((n) => n.endsWith('.vform'))) {
   FORMS[f] = fs.readFileSync(new URL(`../forms/${f}`, import.meta.url), 'utf8');
 }
 const form = (id) => parseVform(FORMS[`${id}.vform`], { sources: SOURCES }).form;

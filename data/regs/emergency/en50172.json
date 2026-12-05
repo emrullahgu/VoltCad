@@ -1,0 +1,51 @@
+{
+  "format": "voltcad-regs",
+  "version": 1,
+  "id": "en50172",
+  "name": "EN 50172 acil kaçış aydınlatma sistemleri — özerklik süresi, periyodik testler ve kayıt defteri (kullanıcı doğrulamalı)",
+  "surum": "EN 50172:2004 madde yapısı; EN 50172:2024 baskısının farkları DOĞRULANMADI",
+  "kaynak_madde": "EN 50172 madde 6 (belgeler, kayıt defteri) ve madde 7 (muayene ve test) — madde numaraları doğrulanmalı",
+  "kullanici_dogruladi": false,
+  "kaynaklar": [
+    { "ad": "EN 50172 / TS EN 50172 — Acil kaçış aydınlatma sistemleri", "rg": "2004 baskısı; 2024 baskısı yayımlandı (CEN)", "not": "Lisanslı nüsha kullanıcı tarafından açılmalıdır. Bu dosya yalnız madde numarası, periyot ve VoltCAD'in kendi sözleriyle kısa notlar içerir; standart metni aktarılmamıştır." },
+    { "ad": "EN 1838 / TS EN 1838 — Acil durum aydınlatması", "rg": "2013 baskısı (2024 baskısı yayımlandı)", "not": "Kaçış yolu ve anti-panik için en az özerklik süresi buradan alınır (bkz. src/rules/en1838.json genel.sure_min_dk)." },
+    { "ad": "EN 50171 / TS EN 50171 — Merkezi güç kaynağı sistemleri", "rg": "baskı doğrulanmalı", "not": "Merkezi akü kapasitesi bağıntısı VoltCAD'in kendi ifadesidir; yaşlanma ve deşarj derinliği katsayıları proje kabulüdür." }
+  ],
+  "notlar": [
+    "Bu dosyadaki hiçbir değer standart metninden kopyalanmamıştır; her satır VoltCAD ekibinin kendi ifadesiyle yazılmış bir belge / test parametresidir.",
+    "Tüm satırların 'kullanici_dogruladi' alanı false'tur. Kullanıcı lisanslı nüshadan doğrulayıp ACILBELGE komutunda 'doğrulandı' işaretini koyabilir ya da kendi JSON dosyasını yükleyebilir (.vcad'de saklanır).",
+    "Ulusal mevzuat (Türkiye: Binaların Yangından Korunması Hakkında Yönetmelik — bkz. tr-yangin.json) daha uzun süre ya da daha sık test isteyebilir; en büyük değer kullanılır."
+  ],
+  "ozerklik": {
+    "varsayilan_dk": 60,
+    "kaynak_madde": "EN 1838:2013 madde 4.2 / 4.3 (kaçış yolu ve anti-panik için en az 1 saat)",
+    "kullanici_dogruladi": false,
+    "not": "Bina kullanımına göre daha uzun süre (ör. 3 saat) ulusal ekte ya da ulusal mevzuatta istenebilir. Aşağıdaki kullanım listesi yaygın uygulamadır, standart tablosu değildir.",
+    "kullanimlar": [
+      { "id": "genel", "ad": "Genel (ofis, işyeri, eğitim)", "sure_dk": 60, "kaynak_madde": "EN 1838 4.2 / 4.3 en az süre", "kullanici_dogruladi": false, "not": "En az değer." },
+      { "id": "konaklama", "ad": "Konaklama / uyuma amaçlı (otel, yurt, hastane yatakhanesi)", "sure_dk": 180, "kaynak_madde": "ulusal ek / mevzuat — doğrulanmadı", "kullanici_dogruladi": false, "not": "Tahliye sonrası binanın yeniden kullanılabileceği ya da tahliyenin uzun sürebileceği yapılarda yaygın uygulama 3 saattir; doğrulanmalı." },
+      { "id": "toplanma", "ad": "Toplanma amaçlı (sinema, tiyatro, AVM, spor salonu)", "sure_dk": 180, "kaynak_madde": "ulusal ek / mevzuat — doğrulanmadı", "kullanici_dogruladi": false, "not": "Yaygın uygulama; doğrulanmalı." },
+      { "id": "yuksek", "ad": "Yüksek bina / yer altı katlı otopark", "sure_dk": 180, "kaynak_madde": "ulusal mevzuat — doğrulanmadı", "kullanici_dogruladi": false, "not": "Yaygın uygulama; doğrulanmalı." }
+    ]
+  },
+  "testler": [
+    { "id": "gunluk", "ad": "Günlük gösterge denetimi (merkezi sistem)", "periyot": "gun", "aralik": 1, "kapsam": "merkezi", "sure": "—", "kaynak_madde": "EN 50172:2004 madde 7.2.2 — doğrulanmalı", "kullanici_dogruladi": false, "not": "Merkezi akü / merkezi güç kaynağı sisteminde durum göstergelerinin normal işletmeyi gösterdiği gözle denetlenir. Kendinden akülü armatürlerde uygulanmaz." },
+    { "id": "aylik", "ad": "Aylık işlev testi (kısa süreli)", "periyot": "ay", "aralik": 1, "kapsam": "tum", "sure": "kısa", "kaynak_madde": "EN 50172:2004 madde 7.2.3 — doğrulanmalı", "kullanici_dogruladi": false, "not": "Normal besleme kesilerek her armatürün ve aydınlatmalı işaretin acil kaynaktan yandığı görülür; süre, akünün gereksiz deşarj olmayacağı kadar kısa tutulur. Sonunda beslemenin geri geldiği ve şarjın başladığı denetlenir." },
+    { "id": "yillik", "ad": "Yıllık tam süre testi", "periyot": "yil", "aralik": 1, "kapsam": "tum", "sure": "anma", "kaynak_madde": "EN 50172:2004 madde 7.2.4 — doğrulanmalı", "kullanici_dogruladi": false, "not": "Her armatür ve işaret anma özerklik süresi boyunca acil kaynaktan çalıştırılır; süre sonunda ışık verdiği görülür. Test sonrası bina yeniden kullanılmadan önce akülerin şarj olması gerektiği dikkate alınır (testler bina boşken ya da dönüşümlü yapılır)." }
+  ],
+  "kayit_defteri": {
+    "kaynak_madde": "EN 50172:2004 madde 6 (kayıt defteri) — doğrulanmalı",
+    "kullanici_dogruladi": false,
+    "alanlar": ["Tarih", "Test / olay", "Kapsam", "Süre", "Sonuç", "Arıza ve düzeltme", "Yapan", "İmza"],
+    "not": "Devreye alma, periyodik testler, arızalar ve değişiklikler tarihli olarak kayda geçirilir; kayıt defteri bina yönetiminde saklanır."
+  },
+  "aku": {
+    "kaynak_madde": "EN 50171 (merkezi güç kaynağı) — bağıntı VoltCAD'in kendi ifadesidir",
+    "kullanici_dogruladi": false,
+    "formul": "C [Ah] = Σ P · t / (U · η · DoD) · k_yaşlanma",
+    "eta": 0.9,
+    "DoD": 0.8,
+    "yaslanma": 1.25,
+    "not": "η (evirici / dağıtım verimi), DoD (izin verilen deşarj derinliği) ve k_yaşlanma (ömür sonu kapasite payı) PROJE KABULÜDÜR; akü üreticisinin verisiyle değiştirilmelidir. Sıcaklık düzeltmesi ayrıca uygulanmaz."
+  }
+}
