@@ -10,8 +10,9 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerNativeHook, getHost } from '../ext-api.js';
 import {
   DEFAULTS, buildTemplate, buildIndex, blockify, libraryBlocks, identifyTemplate, planConversion, blockFromTemplate,
-  templateSummary, REASON_LABEL, assignTexts,
+  templateSummary, REASON_LABEL, assignTexts, withAttdefs,
 } from '../blockify.js';
+import { rebuildBlockRefs } from '../arrays.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { freshIdentity } from '../dxfident.js';
 import { newId } from '../editor.js';
@@ -218,10 +219,31 @@ function applyResult(ed) {
   }
   const plan = planConversion(doc, list, { ...o, newId, filter: usable(doc) });
   if (!plan.inserts.length) { ed.app.message?.('Nesneler değişmiş — yeniden arayın', true); return; }
+  // ATTRIB etiketleri için eksik ATTDEF'ler blok tanımına eklenir (yetim öznitelik kalmaz); mevcut tanım değişirse geri alınır
+  const swapBlocks = []; // [eski, yeni]
+  const fresh = (old, nb) => { for (const e of nb.entities.slice((old.entities || []).length)) freshIdentity(doc, e, { uid: true }); return nb; };
+  for (const [name, defs] of plan.attdefs || []) {
+    const k = addBlocks.findIndex((b) => b.name === name);
+    if (k >= 0) { const nb = withAttdefs(addBlocks[k], defs); if (nb) addBlocks[k] = fresh(addBlocks[k], nb); continue; }
+    const old = doc.blocks.get(name);
+    const nb = withAttdefs(old, defs);
+    if (nb) swapBlocks.push([old, fresh(old, nb)]);
+  }
   for (const b of addBlocks) doc.blocks.set(b.name, b);
-  const hooks = addBlocks.length ? {
-    undo: () => { for (const b of addBlocks) if (doc.blocks.get(b.name) === b) doc.blocks.delete(b.name); },
-    redo: () => { for (const b of addBlocks) doc.blocks.set(b.name, b); },
+  for (const [, nb] of swapBlocks) doc.blocks.set(nb.name, nb);
+  const swapped = swapBlocks.map(([, nb]) => nb.name);
+  if (swapped.length) rebuildBlockRefs(doc, swapped);
+  const hooks = addBlocks.length || swapBlocks.length ? {
+    undo: () => {
+      for (const b of addBlocks) if (doc.blocks.get(b.name) === b) doc.blocks.delete(b.name);
+      for (const [old, nb] of swapBlocks) if (doc.blocks.get(nb.name) === nb) doc.blocks.set(nb.name, old);
+      if (swapped.length) rebuildBlockRefs(doc, swapped);
+    },
+    redo: () => {
+      for (const b of addBlocks) doc.blocks.set(b.name, b);
+      for (const [, nb] of swapBlocks) doc.blocks.set(nb.name, nb);
+      if (swapped.length) rebuildBlockRefs(doc, swapped);
+    },
   } : null;
   const names = [...new Set(list.map((m) => m.label || m.name))];
   doc.commit(`Bloklaştır: ${plan.inserts.length} ekleme (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''})`, plan.changes, hooks);
@@ -335,8 +357,11 @@ function renderPanel(el) {
         h('button', { style: 'flex:1;min-width:0', title: 'Göster ve seç', onclick: () => { zoomTo(s); selectIds(s.ids); } },
           `⚠ ${s.label || s.name} — ${REASON_LABEL[s.reason] || s.reason}`, h('small', {}, ` ${s.detail}`))));
     }
+    const tek = R.suspicious.filter((s) => s.reason === 'tek');
     el.append(h('details', { open: true }, h('summary', { class: 'section-title', style: 'cursor:pointer' }, `Şüpheli — ${R.suspicious.length}`), sl,
-      h('p', { class: 'note' }, 'Kısmi eşleşmeler (kırmızı) dönüştürülmez. Turuncu olanlar işaretlenirse "Uygula" ile birlikte dönüştürülür.')));
+      tek.length ? btn(`Tek nesnelilerin tümünü onayla (${tek.length})`, 'Tek nesneli sembol eşleşmeleri (ör. Buat = tek daire) çizimdeki her benzer nesneyi kapsar; önizlemede denetledikten sonra onaylayın',
+        () => { for (const s of tek) S.accept.add(s.key); H.renderer.request(); renderPanel(el); }) : null,
+      h('p', { class: 'note' }, 'Kısmi eşleşmeler (kırmızı) dönüştürülmez. Turuncu olanlar işaretlenirse "Uygula" ile birlikte dönüştürülür. Tek nesneli semboller (ör. tek daire) kütüphane kipinde kendiliğinden dönüştürülmez.')));
   }
 }
 

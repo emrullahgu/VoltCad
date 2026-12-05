@@ -150,16 +150,22 @@ test('Kabul: 36 sembolün 200 döndürülmüş/ölçeklenmiş/aynalanmış kopya
   const dt = Date.now() - t0;
   assert.equal(r.truncated, false);
   const want = new Map(copies.map((c) => [keyOf(c.ids), c]));
+  // tek nesneli sembol (Buat = tek daire) geometriden ayırt edilemez: kütüphane kipinde "tek" şüphelisi (onayla dönüştürülür)
+  const single = new Set(SYMBOLS.filter((s) => s.ents.length === 1).map((s) => s.name));
+  const nSingle = copies.filter((c) => single.has(c.name)).length;
+  assert.ok(nSingle > 0);
   const got = new Map(r.matches.map((m) => [keyOf(m.ids), m]));
   let found = 0, wrong = 0;
   for (const [k, c] of want) { const m = got.get(k); if (m && m.name === c.name) found++; }
   for (const [k, m] of got) { const c = want.get(k); if (!c || c.name !== m.name) wrong++; }
-  assert.equal(found, 200, `bulunan ${found}/200`);
+  assert.equal(found, 200 - nSingle, `bulunan ${found}/${200 - nSingle}`);
   assert.equal(wrong, 0, 'yanlış eşleşme');
-  assert.equal(r.matches.length, 200);
-  assert.equal(r.suspicious.length, 0, JSON.stringify(r.suspicious.map((s) => [s.name, s.reason, s.detail])));
+  assert.equal(r.matches.length, 200 - nSingle);
+  assert.ok(r.suspicious.every((s) => s.reason === 'tek' && s.convertible && want.get(keyOf(s.ids))?.name === s.name),
+    JSON.stringify(r.suspicious.map((s) => [s.name, s.reason, s.detail])));
+  assert.equal(r.suspicious.length, nSingle);
   // her eşleşmenin INSERT'i patlatıldığında özgün geometriyi verir (konum, açı, ölçek, ayna doğru)
-  for (const m of r.matches) {
+  for (const m of [...r.matches, ...r.suspicious]) {
     const c = want.get(keyOf(m.ids));
     assert.ok(reproduces(doc, m, c.s * 1e-6), `${m.name}: INSERT geometriyi tutmuyor`);
     assert.ok(Math.abs(m.s - c.s) < c.s * 1e-9, `${m.name}: ölçek ${m.s} ≠ ${c.s}`);
@@ -183,10 +189,12 @@ test('Yuvarlanmış koordinatlar (DXF hassasiyeti) ve gürültü: varsayılan to
   const r = blockify(doc, { mode: 'library' });
   const want = new Map(copies.map((c) => [keyOf(c.ids), c.name]));
   const ok = r.matches.filter((m) => want.get(keyOf(m.ids)) === m.name).length;
-  // tek daire (Buat) gürültüdeki dairelerle de eşleşir: kütüphane kipinde bu beklenen bir davranıştır; yalnız gürültü dışı say
-  const wrong = r.matches.filter((m) => want.get(keyOf(m.ids)) !== m.name && !(m.name === 'VC_BUAT' && m.ids.every((id) => doc.items.get(id).e.center?.x >= 50000)));
-  assert.equal(ok, 120);
+  const nSingle = [...want.values()].filter((n) => n === 'VC_BUAT').length;
+  // gürültüdeki daireler hiçbir zaman kesin eşleşme olmaz (tek nesneli "Buat" yalnız onaylanabilir şüpheli)
+  const wrong = r.matches.filter((m) => want.get(keyOf(m.ids)) !== m.name);
+  assert.equal(ok, 120 - nSingle);
   assert.equal(wrong.length, 0, JSON.stringify(wrong.map((m) => m.name)));
+  assert.ok(r.suspicious.every((s) => s.reason === 'tek'), JSON.stringify(r.suspicious.map((s) => [s.name, s.reason])));
 });
 
 test('Kabul: örnek kipinde her sembol için yalnız kendi kopyaları bulunur; büyük sembol içindekiler şüpheli', () => {

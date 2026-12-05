@@ -316,7 +316,62 @@ function pickAnchors(T) {
     const text = T.items.find((x) => (x.cls === 'T' || x.cls === 'M') && dist(x.feats[0].p, circles[0].f.c) <= T.size * 1e-3);
     A.push({ kind: 'c0', ent: circles[0].x.idx, cls: 'C', f: circles[0].f, text: text ? { ent: text.idx, f: text.feats[0], cls: text.cls } : null });
   }
+  for (const a of A) if (a.kind === 'seg' || a.kind === 'arc') { a.junc = anchorJunctions(T, a); a.wit = anchorWitnesses(T, a); }
   return A;
+}
+
+/**
+ * Çapa çerçevesinde tanıklar: çapaya en yakın (en çok 2) başka nesnenin birer öğesi. Konum çapa çerçevesinde
+ * (orijin P1, x ekseni P1→P2, birim |P1P2|) u, v ile tutulur → çizimde dönüşüm kurmadan öngörülebilir (aynada v → −v).
+ */
+function anchorWitnesses(T, a) {
+  const L = dist(a.P1, a.P2);
+  const dx = (a.P2[0] - a.P1[0]) / L, dy = (a.P2[1] - a.P1[1]) / L;
+  const mid = [(a.P1[0] + a.P2[0]) / 2, (a.P1[1] + a.P2[1]) / 2];
+  const cands = [];
+  for (const x of T.items) {
+    if (x.idx === a.ent) continue;
+    let best = null;
+    for (const f of x.feats) {
+      const p = keyPt(f), d = dist(p, mid);
+      if (!best || d < best.d) best = { f, p, d };
+    }
+    if (best) cands.push({ x, ...best });
+  }
+  cands.sort((p, q) => p.d - q.d);
+  return cands.slice(0, 2).map(({ x, f, p }) => {
+    const rx = (p[0] - a.P1[0]) / L, ry = (p[1] - a.P1[1]) / L;
+    return { ent: x.idx, cls: x.cls, kind: f.k, u: rx * dx + ry * dy, v: -rx * dy + ry * dx,
+      len: f.k === 's' ? segLen(f) / L : null, r: f.k === 'c' || f.k === 'a' ? f.r / L : null, str: f.k === 't' ? f.str : null };
+  });
+}
+
+/** Öğenin "kiriş" uçları: kenarda a–b, yayda p–q (birleşim ön süzgeci için) */
+const chordOf = (f) => (f.k === 's' ? [f.a, f.b] : f.k === 'a' ? [f.p, f.q] : null);
+/**
+ * Çapa kenarının (ya da yay kirişinin) uçlarında birleşen öğeler — dönüşümden bağımsız ön süzgeç verisi:
+ * her uç için [{ent, cls, ang, lr}] — ang: çapanın o uçtan dışa yönü ile ortağın dışa yönü arasındaki işaretsiz açı,
+ * lr: ortak kiriş boyu / çapa boyu. Çizimdeki gerçek kopyada bu ortaklar aynı açı ve boy oranıyla bulunmak zorundadır.
+ */
+function anchorJunctions(T, a) {
+  const L = dist(a.P1, a.P2);
+  const jt = T.size * 1e-4;
+  const out = [[], []];
+  [[a.P1, a.P2], [a.P2, a.P1]].forEach(([P, O], k) => {
+    const u = Math.atan2(O[1] - P[1], O[0] - P[0]);
+    for (const x of T.items) for (const f of x.feats) {
+      if (f === a.f) continue;
+      const ch = chordOf(f);
+      if (!ch) continue;
+      for (const [E, F] of [[ch[0], ch[1]], [ch[1], ch[0]]]) {
+        if (!near(E, P, jt)) continue;
+        const lp = dist(E, F);
+        if (!(lp > jt)) continue;
+        out[k].push({ ent: x.idx, cls: x.cls, kind: f.k, ang: angDiff(u, Math.atan2(F[1] - E[1], F[0] - E[0])), lr: lp / L, lp });
+      }
+    }
+  });
+  return out;
 }
 
 // ---------------------------------------------------------------- çizim dizini (uzamsal ızgara)
@@ -366,6 +421,25 @@ export function buildIndex(doc, o = {}) {
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { for (const rec of ents.values()) for (const f of rec.feats) { const p = keyPt(f); if (Math.abs(p[0] - x) <= t && Math.abs(p[1] - y) <= t) cb(f); } return; }
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const f of grid.get(cellKey(i, j)) || []) cb(f);
   };
+  // kiriş uçları ızgarası (birleşim ön süzgeci): ilk çağrıda kurulur
+  let ends = null;
+  const endsAround = (x, y, t, cb) => {
+    if (!ends) {
+      ends = new Map();
+      for (const rec of ents.values()) for (const f of rec.feats) {
+        const ch = chordOf(f);
+        if (!ch) continue;
+        for (const [E, F] of [[ch[0], ch[1]], [ch[1], ch[0]]]) {
+          const k = cellKey(Math.floor(E[0] / q), Math.floor(E[1] / q));
+          const c = ends.get(k), v = { E, F, f };
+          if (c) c.push(v); else ends.set(k, [v]);
+        }
+      }
+    }
+    const i0 = Math.floor((x - t) / q), i1 = Math.floor((x + t) / q), j0 = Math.floor((y - t) / q), j1 = Math.floor((y + t) / q);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { for (const c of ends.values()) for (const v of c) cb(v); return; }
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const v of ends.get(cellKey(i, j)) || []) cb(v);
+  };
   /** sıralı dizide [lo, hi] aralığı */
   const range = (arr, lo, hi) => {
     let a = 0, b = arr.length;
@@ -374,7 +448,7 @@ export function buildIndex(doc, o = {}) {
     for (let i = a; i < arr.length && arr[i].v <= hi; i++) out.push(arr[i].f);
     return out;
   };
-  return { ents, segs, arcs, circles, texts, q, around, range, size: ents.size };
+  return { ents, segs, arcs, circles, texts, q, around, endsAround, range, size: ents.size };
 }
 
 // ---------------------------------------------------------------- arama
@@ -408,10 +482,10 @@ function findEntity(X, te, pfs, t, used, mir, atol) {
  * Bir varsayımı (H: şablon → çizim) doğrular.
  * @returns {{ids:(string|number|null)[], matched:number, pairs, missing:number[]}|null}  ids[i]: şablon nesnesi i'nin çizim karşılığı
  */
-function verify(T, X, H, o, order, maxMiss) {
+function verify(T, X, H, o, order, maxMiss, exclude = null) {
   const { s, rot, mir } = decompose(H);
   const t = tolOf(T, s, o);
-  const used = new Set();
+  const used = new Set(exclude || []);
   const ids = new Array(T.n).fill(null);
   const pairs = [], missing = [];
   for (const i of order) {
@@ -431,8 +505,69 @@ function orderFor(T, a) {
   return T.items.map((x) => x.idx).sort((i, j) => (i === a.ent ? -1 : j === a.ent ? 1 : dist(keyPt(T.items[i].feats[0]), k0) - dist(keyPt(T.items[j].feats[0]), k0)));
 }
 
+/**
+ * Birleşim ön süzgeci (varsayım kurulmadan, dönüşümden bağımsız): çapa uçlarındaki ortak öğeler çizimde de aynı uçta,
+ * aynı sınıf/türde, aynı işaretsiz açı ve boy oranıyla bulunmalı. Karşılanmayan ortakların nesne sayısı maxMiss'i
+ * aşarsa (ya da çapa nesnesinin kendi ortağı eksikse — ör. çoklu çizginin komşu kenarı) varsayım üretilmez.
+ * Gerekli koşuldur: gerçek bir kopya bu süzgeçten her zaman geçer (toleranslar doğrulamadakinden geniş).
+ */
+function junctionOk(T, X, a, g, Q1, Q2, o, maxMiss) {
+  if (!a.junc || (!a.junc[0].length && !a.junc[1].length)) return true;
+  const lg = dist(Q1, Q2), s = lg / dist(a.P1, a.P2);
+  if (!(s > 0)) return false;
+  const t = tolOf(T, s, o);
+  let missEnts = null;
+  for (let k = 0; k < 2; k++) {
+    const J = a.junc[k];
+    if (!J.length) continue;
+    const Q = k ? Q2 : Q1, O = k ? Q1 : Q2;
+    const u = Math.atan2(O[1] - Q[1], O[0] - Q[0]);
+    const cand = [];
+    X.endsAround(Q[0], Q[1], t, (v) => { if (v.f !== g && near(v.E, Q, t)) cand.push(v); });
+    for (const pr of J) {
+      const lp = pr.lp * s;
+      const at = 3 * (t / lg + t / lp) + 1e-9;
+      const ok = cand.some((v) => v.f.k === pr.kind && X.ents.get(v.f.id)?.cls === pr.cls && Math.abs(dist(v.E, v.F) - lp) <= 4 * t
+        && Math.abs(angDiff(u, Math.atan2(v.F[1] - v.E[1], v.F[0] - v.E[0])) - pr.ang) <= at);
+      if (ok) continue;
+      if (pr.ent === a.ent || maxMiss <= 0) return false;
+      (missEnts ||= new Set()).add(pr.ent);
+      if (missEnts.size > maxMiss) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Tanık ön süzgeci: çapa çerçevesinden öngörülen konumda (aynasız/aynalı) tanığın türünde, sınıfında ve boyunda bir öğe var mı.
+ * Karşılanmayan tanık nesnesi sayısı maxMiss'i aşan ayna seçeneği elenir. @returns {boolean} bu ayna için geçer mi
+ */
+function witnessOk(T, X, a, Q1, Q2, mir, o, maxMiss) {
+  if (!a.wit?.length || maxMiss >= a.wit.length) return true;
+  const Lq = dist(Q1, Q2), s = Lq / dist(a.P1, a.P2);
+  const t = tolOf(T, s, o);
+  const Dx = (Q2[0] - Q1[0]) / Lq, Dy = (Q2[1] - Q1[1]) / Lq, sg = mir ? -1 : 1;
+  let miss = 0;
+  for (const w of a.wit) {
+    const px = Q1[0] + Lq * (w.u * Dx - sg * w.v * Dy), py = Q1[1] + Lq * (w.u * Dy + sg * w.v * Dx);
+    const tw = t * (2 + 2 * (Math.abs(w.u) + Math.abs(w.v)));
+    let hit = false;
+    X.around(px, py, tw, (f) => {
+      if (hit || f.k !== w.kind) return;
+      const p = keyPt(f);
+      if (Math.abs(p[0] - px) > tw || Math.abs(p[1] - py) > tw || X.ents.get(f.id)?.cls !== w.cls) return;
+      if (w.len != null && Math.abs(segLen(f) - w.len * Lq) > 4 * t) return;
+      if (w.r != null && Math.abs(f.r - w.r * Lq) > 2 * t) return;
+      if (w.str != null && f.str !== w.str) return;
+      hit = true;
+    });
+    if (!hit && ++miss > maxMiss) return false;
+  }
+  return true;
+}
+
 /** Çapa → varsayım dönüşümleri (geri çağırmayla) */
-function hypotheses(T, X, a, o, emit) {
+function hypotheses(T, X, a, o, emit, maxMiss = 0) {
   const mirs = o.mirror ? [false, true] : [false];
   const smin = o.scaleMin > 0 ? o.scaleMin : 0, smax = o.scaleMax > 0 ? o.scaleMax : Infinity;
   const rel = 1 + Math.max(o.tol * 4, 1e-9);
@@ -443,6 +578,8 @@ function hypotheses(T, X, a, o, emit) {
       if (X.ents.get(g.id)?.cls !== a.cls) continue;
       const Q = a.kind === 'seg' ? [g.a, g.b] : [g.p, g.q];
       for (const [Q1, Q2] of [[Q[0], Q[1]], [Q[1], Q[0]]]) for (const mir of mirs) {
+        if (mir === mirs[0] && !junctionOk(T, X, a, g, Q1, Q2, o, maxMiss)) break;
+        if (!witnessOk(T, X, a, Q1, Q2, mir, o, maxMiss)) continue;
         const H = similarityFrom2(a.P1, a.P2, Q1, Q2, mir);
         if (H && emit(H, g) === false) return false;
       }
@@ -536,6 +673,23 @@ export function matchTemplate(T, X, opts = {}) {
   const minPart = Math.max(2, Math.ceil(T.n * o.partial));
   const wantPartial = o.findPartial !== false && T.n >= 3 && minPart < T.n;
   let budget = o.maxHypotheses, hyps = 0, truncated = false;
+  // birleşim ön süzgecinde izin verilen eksik ortak nesne sayısı (strictAnchors: kütüphane kipi — kısmi kopya yalnız
+  // çapasının komşuları duruyorsa aranır; büyük çizimlerde varsayım sayısını kısar)
+  const anchorMiss = wantPartial && !o.strictAnchors ? T.n - minPart : 0;
+  /** tam eşleşme kaydı (Procrustes / Kabsch onayıyla); onaylanmazsa false */
+  const addFull = (r, H0, d0) => {
+    let key = r.ids.filter((x) => x != null).map(String).sort().join('|');
+    if (o.allTransforms) key += `|${d0.mir ? 1 : 0}|${Math.round(((d0.rot % TAU) + TAU) % TAU * 1e4) % Math.round(TAU * 1e4)}`; // simetrik şekillerde her dönüşüm ayrı
+    // nokta çiftlerinden en küçük kareler benzerliği (yansıma varsayımdaki gibi)
+    const P = procrustes(r.pairs.map((p) => p[0]), r.pairs.map((p) => p[1]), d0.mir);
+    let H = H0, rms = 0;
+    if (P) { if (P.rms > r.t) return false; H = P.H; rms = P.rms; }
+    const d = decompose(H);
+    const m = { name: T.name, label: T.label, ids: r.ids.slice(), H, s: d.s, rot: d.rot, mir: d.mir, rms, t: r.t, n: T.n };
+    const prev = full.get(key);
+    if (!prev || preferScore(m) < preferScore(prev) - 1e-9) full.set(key, m);
+    return true;
+  };
   for (const a of T.anchors) {
     const order = orderFor(T, a);
     const ok = hypotheses(T, X, a, o, (H0) => {
@@ -553,25 +707,24 @@ export function matchTemplate(T, X, opts = {}) {
       if (!enough && !wantPartial) return true;
       const r = verify(T, X, H0, o, order, enough ? (wantPartial ? T.n - minPart : 0) : T.n - minPart);
       if (!r) return true;
-      let key = r.ids.filter((x) => x != null).map(String).sort().join('|');
-      if (o.allTransforms) key += `|${d0.mir ? 1 : 0}|${Math.round(((d0.rot % TAU) + TAU) % TAU * 1e4) % Math.round(TAU * 1e4)}`; // simetrik şekillerde her dönüşüm ayrı
       if (r.matched === T.n) {
-        // Procrustes / Kabsch onayı: nokta çiftlerinden en küçük kareler benzerliği (yansıma varsayımdaki gibi)
-        const P = procrustes(r.pairs.map((p) => p[0]), r.pairs.map((p) => p[1]), d0.mir);
-        let H = H0, rms = 0;
-        if (P) { if (P.rms > r.t) return true; H = P.H; rms = P.rms; }
-        const d = decompose(H);
-        const m = { name: T.name, label: T.label, ids: r.ids.slice(), H, s: d.s, rot: d.rot, mir: d.mir, rms, t: r.t, n: T.n };
-        const prev = full.get(key);
-        if (!prev || preferScore(m) < preferScore(prev) - 1e-9) full.set(key, m);
+        if (!addFull(r, H0, d0)) return true;
+        // birebir üst üste binmiş (iki kez patlatılmış/kopyalanmış) kopyalar: aynı dönüşümle, bulunan nesneler dışında yeniden ara
+        const ex = new Set(r.ids);
+        for (let k = 0; k < 16; k++) {
+          const r2 = verify(T, X, H0, o, order, 0, ex);
+          if (!r2 || r2.matched !== T.n || !addFull(r2, H0, d0)) break;
+          for (const id of r2.ids) ex.add(id);
+        }
       } else if (wantPartial) {
+        const key = r.ids.filter((x) => x != null).map(String).sort().join('|');
         const d = decompose(H0);
         const m = { name: T.name, label: T.label, ids: r.ids.slice(), H: H0, s: d.s, rot: d.rot, mir: d.mir, matched: r.matched, n: T.n, missing: r.missing.slice() };
         const prev = partial.get(key);
         if (!prev || m.matched > prev.matched) partial.set(key, m);
       }
       return true;
-    });
+    }, anchorMiss);
     if (!ok) break;
   }
   return { full: [...full.values()], partial: [...partial.values()], hypotheses: hyps, truncated };
@@ -675,7 +828,7 @@ function localIndex(X, c, R) {
 
 // ---------------------------------------------------------------- tam arama + sınıflandırma
 
-function footprintExtras(T, X, m, claimed) {
+function footprintExtras(T, X, m, claimed, textsAreAttrs = false) {
   const Hi = invert(m.H);
   const t = m.t ?? tolOf(T, m.s, DEFAULTS);
   const tt = t / (m.s || 1);
@@ -690,7 +843,9 @@ function footprintExtras(T, X, m, claimed) {
     seen.add(f.id);
     const rec = X.ents.get(f.id);
     if (!rec || claimed?.has(f.id)) return;
-    // sembolün sınır kutusunun içinde kalan yazı da fazla sayılır (ör. "Topraklı priz" içinde "2" → çift priz olabilir)
+    // tek satır yazı öznitelik olacaksa (ATTRIB: etiket, devre adı) fazla değildir; öznitelik kapalıysa ya da MTEXT ise
+    // sembolün sınır kutusunun içinde kalan yazı da fazla sayılır
+    if (textsAreAttrs && rec.cls === 'T') return;
     const inside = rec.feats.every((g) => featPts(g).every((p) => { const [x, y] = apply(Hi, p[0], p[1]); return x >= bb[0] - tt && x <= bb[2] + tt && y >= bb[1] - tt && y <= bb[3] + tt; }));
     if (inside) out.push(f.id);
   });
@@ -709,17 +864,19 @@ export function blockify(doc, opts = {}) {
   const o = { ...DEFAULTS, ...opts };
   const X = opts.index || buildIndex(doc, { ids: o.ids, filter: o.filter });
   const library = o.library || libraryBlocks(doc);
-  const templates = o.mode === 'library' ? library.map((L) => libTemplate(L, o)).filter((T) => !T.error) : [o.template];
+  const lib = o.mode === 'library';
+  // kütüphane kipi: büyük şablon önce; bütçe şablonlar arasında adil paylaşılır (biri tüketse de sonrakiler aranır)
+  const templates = lib ? library.map((L) => libTemplate(L, o)).filter((T) => !T.error).sort((a, b) => b.n - a.n) : [o.template];
   let hyps = 0, truncated = false;
   const fulls = [], partials = [];
-  for (const T of templates) {
-    if (!T || T.error) continue;
-    const r = matchTemplate(T, X, { ...o, maxHypotheses: Math.max(1, o.maxHypotheses - hyps) });
+  templates.forEach((T, i) => {
+    if (!T || T.error) return;
+    const share = lib ? Math.floor((o.maxHypotheses - hyps) / (templates.length - i)) : o.maxHypotheses - hyps;
+    const r = matchTemplate(T, X, { ...o, strictAnchors: lib || o.strictAnchors, maxHypotheses: Math.max(1, share) });
     hyps += r.hypotheses; truncated ||= r.truncated;
     for (const m of r.full) fulls.push({ ...m, T });
     for (const m of r.partial) partials.push({ ...m, T });
-    if (truncated) break;
-  }
+  });
   // çakışma çözümü: çok nesneli şablon önce (ör. "Çift priz" "Topraklı priz"den önce), sonra küçük artık
   fulls.sort((a, b) => b.n - a.n || (a.rms || 0) - (b.rms || 0) || preferScore(a) - preferScore(b));
   const claimed = new Set();
@@ -767,11 +924,23 @@ export function blockify(doc, opts = {}) {
       }
     }
   }
-  // içinde fazladan geometri olan eşleşme
-  if (o.interior) {
+  // kütüphane kipinde tek nesneli şablon (ör. "Buat" = tek daire) her benzer nesneyle (kolon, delik, oda dairesi…) eşleşir:
+  // geometriden ayırt edilemez → kendiliğinden dönüştürülmez, onaylanırsa dönüştürülebilir şüpheli
+  if (lib) {
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
-      const extra = footprintExtras(m.T, X, m, null);
+      if (m.T.n > 1) continue;
+      suspicious.push({ ...m, reason: 'tek', detail: 'tek nesneli sembol: aynı türdeki her nesneyle eşleşir — doğrulayın', convertible: true });
+      matches.splice(i, 1);
+    }
+  }
+  // içinde fazladan geometri olan eşleşme; başka (kesin) eşleşmelere ait nesneler (ör. üst üste binmiş kopyalar) ve
+  // öznitelik olacak yazılar (TEXT) fazla sayılmaz
+  if (o.interior) {
+    const others = new Set(matches.flatMap((m) => m.ids));
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const m = matches[i];
+      const extra = footprintExtras(m.T, X, m, others, o.attrs);
       if (extra.length) { suspicious.push({ ...m, reason: 'ic', detail: `içinde ${extra.length} fazla nesne`, extra, convertible: true }); matches.splice(i, 1); }
     }
   }
@@ -873,8 +1042,13 @@ export function blockFromTemplate(T, name) {
 /** Eşleşmenin INSERT'i */
 export function insertFor(m, name = m.name) {
   const { s, rot, mir } = decompose(m.H);
-  return { type: 'INSERT', layer: m.layer || '0', colorIndex: 256, name, insertionPoint: { x: r12(m.pt[0]), y: r12(m.pt[1]), z: 0 },
-    xScale: r12(s), yScale: r12(mir ? -s : s), zScale: r12(s), rotation: r12(((rot % TAU) + TAU) % TAU), columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  // yuvarlama gürültüsü (ör. −2,2e-17) sıfıra: koordinat büyüklüğüne / sembol boyuna göre 1e-12 altı
+  const ref = Math.max(Math.abs(m.pt[0]), Math.abs(m.pt[1]), m.radius || 0, s) * 1e-12;
+  const snap = (v) => (Math.abs(v) <= ref ? 0 : r12(v));
+  let rr = ((rot % TAU) + TAU) % TAU;
+  if (rr < 1e-12 || TAU - rr < 1e-12) rr = 0;
+  return { type: 'INSERT', layer: m.layer || '0', colorIndex: 256, name, insertionPoint: { x: snap(m.pt[0]), y: snap(m.pt[1]), z: 0 },
+    xScale: r12(s), yScale: r12(mir ? -s : s), zScale: r12(s), rotation: r12(rr), columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
 }
 
 /**
@@ -889,15 +1063,20 @@ export function planConversion(doc, list, o) {
   const gone = new Set();
   const texts = assignTexts(doc, list, o);
   let nt = 0, ne = 0;
+  const attdefs = new Map(); // blok adı → (etiket → ATTDEF, şablon çerçevesinde; ilk eşleşmenin yazısından)
   for (const m of list) {
     if (m.ids.some((id) => gone.has(id) || !doc.items.has(id))) continue;
-    const ins = insertFor(m, o.name || m.name);
+    const name = o.name || m.name;
+    const ins = insertFor(m, name);
     const atts = [];
     for (const x of texts.get(m.key) || []) {
       if (gone.has(x.id) || !doc.items.has(x.id)) continue;
       atts.push(textToAttrib(x.e, x.tag));
       gone.add(x.id); nt++;
       changes.push({ id: x.id, before: structuredClone(x.e), after: null });
+      let defs = attdefs.get(name);
+      if (!defs) attdefs.set(name, (defs = new Map()));
+      if (!defs.has(x.tag)) defs.set(x.tag, attdefFromText(x.e, x.tag, invert(m.H)));
     }
     if (atts.length) ins.attribs = atts;
     for (const id of m.ids) { gone.add(id); ne++; changes.push({ id, before: structuredClone(doc.items.get(id).e), after: null }); }
@@ -905,11 +1084,39 @@ export function planConversion(doc, list, o) {
     inserts.push(nid);
     changes.push({ id: nid, before: null, after: ins });
   }
-  return { changes, inserts, texts: nt, entities: ne };
+  return { changes, inserts, texts: nt, entities: ne, attdefs: new Map([...attdefs].map(([k, v]) => [k, [...v.values()]])) };
+}
+
+/** Dünya koordinatındaki yazıdan, şablon çerçevesinde (Hi: dünya → şablon) öznitelik tanımı; varsayılan değer boş */
+function attdefFromText(e, tag, Hi) {
+  const t = { type: 'TEXT', startPoint: { ...(e.startPoint || { x: 0, y: 0 }) }, endPoint: { ...(e.endPoint || e.startPoint || { x: 0, y: 0 }) },
+    textHeight: e.textHeight || 2.5, rotation: e.rotation || 0, halign: e.halign || 0, valign: e.valign || 0, text: '' };
+  transformEntity(t, Hi);
+  const a = { type: 'ATTDEF', layer: e.layer || '0', colorIndex: e.colorIndex ?? 256, tag, prompt: tag, text: '',
+    startPoint: { x: r12(t.startPoint.x), y: r12(t.startPoint.y), z: 0 }, endPoint: { x: r12(t.endPoint.x), y: r12(t.endPoint.y), z: 0 },
+    textHeight: r12(t.textHeight), rotation: r12(t.rotation || 0), xScale: e.xScale || 1, halign: e.halign || 0, valign: e.valign || 0, flags: 0 };
+  if (e.styleName) a.styleName = e.styleName;
+  return a;
+}
+
+/**
+ * Bloğa, eklemelerin ATTRIB etiketleri için eksik öznitelik tanımlarını (ATTDEF) ekler — yetim ATTRIB kalmasın
+ * (DXF/ATTSYNC uyumu). defs şablon çerçevesindedir; blok taban noktası eklenir. Eksik yoksa null, varsa yeni blok nesnesi.
+ */
+export function withAttdefs(block, defs) {
+  if (!block || !defs?.length) return null;
+  const have = new Set((block.entities || []).filter((e) => e?.type === 'ATTDEF').map((e) => String(e.tag).toUpperCase()));
+  const bx = +block.basePoint?.x || 0, by = +block.basePoint?.y || 0;
+  const add = defs.filter((d) => !have.has(String(d.tag).toUpperCase())).map((d) => {
+    const a = structuredClone(d);
+    a.startPoint.x += bx; a.startPoint.y += by; a.endPoint.x += bx; a.endPoint.y += by;
+    return a;
+  });
+  return add.length ? { ...block, entities: [...(block.entities || []), ...add] } : null;
 }
 
 /** Kullanıcıya şüphe nedeni */
-export const REASON_LABEL = { parca: 'Kısmi eşleşme', buyuk: 'Daha büyük sembolün parçası', ic: 'İçinde fazla nesne', cakisma: 'Çakışma' };
+export const REASON_LABEL = { tek: 'Tek nesneli sembol', parca: 'Kısmi eşleşme', buyuk: 'Daha büyük sembolün parçası', ic: 'İçinde fazla nesne', cakisma: 'Çakışma' };
 /** Şablon özeti (arayüz) */
 export function templateSummary(T) {
   if (!T) return '';

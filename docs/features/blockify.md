@@ -56,6 +56,12 @@ Her desteklenen nesne öğelere ayrılır (`count.js entityFeatures` + yazı aç
 4. `tpair`: iki farklı yazı (ör. motor "M" + "3~").
 5. `c0`: dönmeden bağımsız daire (tek ya da eş merkezli daireler); açı varsa merkezdeki yazının açısından.
 
+**Ön süzgeçler** (varsayım kurulmadan, dönüşümden bağımsız; yalnız *gerekli* koşullar — gerçek kopya her zaman geçer):
+- *Birleşim*: şablonda çapa kenarının (ya da yay kirişinin) uçlarında birleşen öğeler için işaretsiz birleşim açısı ve boy oranı (`ℓ_ortak / ℓ_çapa`) saklanır. Çizimde aday kenarın uçlarında (uç ızgarası, tolerans `t`) aynı sınıf/türden, boyu `oran·ℓ ± 4t`, açısı `±3(t/ℓ + t/ℓ_ortak)` içinde bir ortak bulunmalıdır.
+- *Tanık*: çapaya en yakın iki başka nesnenin birer öğesi çapa çerçevesinde `(u, v)` ile tutulur (orijin P₁, x ekseni P₁→P₂, birim |P₁P₂|); çizimde öngörülen noktada (aynada `v → −v`) aynı türden, aynı boy/yarıçap/yazıda bir öğe aranır.
+- Örnek kipinde kısmi eşleşmeler kaybolmasın diye, karşılanmayan ortak/tanık nesne sayısı kısmi eşleşmede izin verilen eksik nesne sayısını (`n − max(2, ⌈n·0,5⌉)`) aşmadıkça varsayım üretilir. Kütüphane kipinde (çok şablon) süzgeç katıdır: çapanın komşuları eksikse o çapadan varsayım üretilmez (kısmi kopya başka bir çapadan bulunabilir).
+- Etki: 200 sembol + 20 000 ilgisiz çizgi ile kütüphane kipi ≈ 1 M → ≈ 2 bin varsayıma, ~35 s → ~3 s'ye iner; arama kesilmez.
+
 Her varsayımda: (a) çapa nesnesinin kendisi tutmalı (ucuz ret), (b) şablonun sınır dairesi (`H(c)` merkezli, `rmax·s` yarıçaplı) içinde ızgaradan alınan **aday kümenin sınıf sayıları şablonun sınıf histogramını karşılamalı** (karşılamıyorsa yalnız kısmi eşleşme aranır), (c) doğrulama.
 
 ### Doğrulama ve onay (Procrustes / Kabsch)
@@ -68,20 +74,27 @@ Her varsayımda: (a) çapa nesnesinin kendisi tutmalı (ucuz ret), (b) şablonun
 Artık ≤ tolerans ise eşleşme onaylanır ve ekleme parametreleri bu dönüşümden okunur (gürültülü/yuvarlanmış koordinatlarda tek çapadan kurulan dönüşümden daha doğrudur). Simetrik şekillerde aynı nesne kümesi birden çok dönüşümle tutar; aynasız ve açısı 0'a en yakın olan seçilir. Yazı açısı eşleşmeye katılır (aynada okunur yazı için 180° çevrilmiş açı da kabul edilir), bu yüzden "kWh" yazılı sayaç gibi simetrik çerçeveli sembollerin açısı yazıdan doğru çıkar.
 
 ### Sınıflandırma (eşleşme / şüpheli)
+- **Üst üste binmiş kopyalar**: iki kez patlatılmış/kopyalanmış birebir aynı kopyalar için, tam eşleşme bulunduğunda aynı dönüşümle, bulunan nesneler dışarıda bırakılarak yeniden doğrulama yapılır; her kopya ayrı eşleşme olur.
+- **Tek nesneli sembol** (kütüphane kipi): tek nesneden oluşan şablon (ör. "Buat" = tek daire) çizimdeki her benzer nesneyle (kolon, delik, oda dairesi…) eşleşir ve geometriden ayırt edilemez. Bu eşleşmeler kendiliğinden dönüştürülmez; *Tek nesneli sembol* şüphelisi (turuncu, onaylanabilir) olur. Sekmedeki "Tek nesnelilerin tümünü onayla" düğmesi, önizlemede denetledikten sonra hepsini işaretler. Örnek kipinde (kullanıcının seçtiği tek nesneli örnek) davranış değişmedi; arayüz uyarır.
 - **Kütüphane kipinde çakışma**: tam eşleşmeler nesne sayısına göre büyükten küçüğe sıralanır; nesnelerinin tümü daha büyük bir eşleşmeye ait olan eşleşme atılır (alt küme), bir kısmı ait olan *Çakışma* şüphelisidir.
 - **Daha büyük sembolün parçası** (örnek kipi): örnek şablonu, kendisinden çok nesneli kütüphane bloklarının içinde aranır (gömülme ölçek oranları); her eşleşmenin çevresinde (yarıçap `2·rmax(C)·s_C`) yerel dizinle o büyük sembol aranır ve eşleşmeyi kapsayan tam bir kopya bulunursa eşleşme şüphelidir (ör. "Adi anahtar" örneği "Vavien" kopyalarında, "Buat" dairesi "Spot" kopyalarında). Simetrik şablonlarda gömülme dönüşümü tek olmadığından dönüşüm bileşimi yerine yerel arama yapılır.
-- **İçinde fazla nesne**: şablonun sınır kutusu (şablon çerçevesinde, tolerans payıyla) içinde kalan, eşleşmeye ait olmayan nesne (yazı dahil) varsa — ör. "Topraklı priz" örneği içinde "2" yazısı olan bir kopya (çift priz olabilir).
+- **İçinde fazla nesne**: şablonun sınır kutusu (şablon çerçevesinde, tolerans payıyla) içinde kalan, eşleşmeye ve başka bir kesin eşleşmeye ait olmayan nesne varsa. *Yakın yazılar → öznitelik* açıkken tek satır yazı (TEXT; ör. sembol içine yazılmış devre etiketi "L1") fazla sayılmaz, ATTRIB olur; öznitelik kapalıyken TEXT, her durumda MTEXT fazla nesnedir. ("Topraklı priz" örneği içinde "2" yazısı olan çift priz kopyası, kütüphanede çift priz varsa *Daha büyük sembolün parçası* olarak yakalanır.)
 - **Kısmi eşleşme**: nesnelerin en az `max(2, ⌈n·0,5⌉)`'i tutan ama tamamı tutmayan varsayım (en az 3 nesneli şablonlarda). Tam eşleşmelerle ortak nesnesi olanlar atılır; aynı nesnelerde en yüksek oranlı şablon kalır. **Dönüştürülmez.**
 
 ### Yazı → öznitelik
-Dönüştürülecek eşleşmelerin dışında kalan her TEXT, sınır yarıçapı × (1 + pay) içindeki **en yakın** eşleşmeye atanır (bir yazı yalnız bir eşleşmeye). Örnek yazıları öznitelik tanımıysa, tanımın taşınmış konumuna en yakın yazı o etiketi alır; kalanlar `ETIKET`, `ETIKET2`, … etiketleriyle mesafe sırasıyla eklenir. ATTRIB dünya koordinatındadır (konum, yükseklik, açı, hizalama, stil yazıdan aynen); yazı nesnesi aynı geri alma adımında silinir. Mevcut (kütüphane) blok tanımlarına ATTDEF eklenmez — VoltCAD'de INSERT özniteliği için tanım gerekmez (bkz. `devtag.js`).
+Dönüştürülecek eşleşmelerin dışında kalan her TEXT, sınır yarıçapı × (1 + pay) içindeki **en yakın** eşleşmeye atanır (bir yazı yalnız bir eşleşmeye). Örnek yazıları öznitelik tanımıysa, tanımın taşınmış konumuna en yakın yazı o etiketi alır; kalanlar `ETIKET`, `ETIKET2`, … etiketleriyle mesafe sırasıyla eklenir. ATTRIB dünya koordinatındadır (konum, yükseklik, açı, hizalama, stil yazıdan aynen); yazı nesnesi aynı geri alma adımında silinir. Yetim ATTRIB kalmasın diye (DXF / ATTSYNC uyumu) blok tanımında karşılığı olmayan her etiket için **ATTDEF** eklenir: konum ve yükseklik, o etiketi alan ilk yazının eşleşme dönüşümünün tersiyle blok çerçevesine taşınmış hâlidir (varsayılan değer boş, `planConversion(...).attdefs` + `withAttdefs`). Mevcut bir tanım değişirse eski tanım aynı geri alma adımında geri gelir; ATTDEF patlatmada ve çizimde görünmez.
+
+INSERT değerleri 12 anlamlı basamağa yuvarlanır; koordinat büyüklüğünün / sembol boyunun 1e-12'si altındaki yuvarlama gürültüsü (ör. −2,2e-17) 0 yazılır, 2π'ye çok yakın açı 0 olur.
 
 ### Kalıcılık
 Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıları (BLOCK/ATTDEF/INSERT/ATTRIB) değişmeden kullanılır. Ayarlar `registerNativeHook('blockify')` ile `.vcad` belge verisinde saklanır.
 
 ## Doğrulama (testler)
-- 36 yerleşik sembolün rastgele döndürülmüş, 40–600 ölçekli, %50 aynalanmış 200 patlatılmış kopyası (sentetik fikstür, sabit tohumlu): kütüphane kipinde **%100 bulunur, 0 yanlış eşleşme, 0 şüpheli**; her eşleşmenin INSERT'i patlatılınca özgün öğeler (yazı açıları dahil) 1e-6 göreli toleransla geri gelir.
-- Aynı fikstürde koordinatlar 0,001'e yuvarlanıp 300 ilgisiz çizgi/daire eklendiğinde de 120/120, 0 yanlış.
+- 36 yerleşik sembolün rastgele döndürülmüş, 40–600 ölçekli, %50 aynalanmış 200 patlatılmış kopyası (sentetik fikstür, sabit tohumlu): kütüphane kipinde **%100 bulunur (tek nesneli "Buat" kopyaları onaylanabilir *tek* şüphelisi olarak), 0 yanlış eşleşme, başka şüpheli yok**; her eşleşmenin INSERT'i patlatılınca özgün öğeler (yazı açıları dahil) 1e-6 göreli toleransla geri gelir.
+- Tek nesneli "Buat" kopyaları kütüphane kipinde *tek* şüphelisidir (onaylanınca INSERT'leri özgün geometriyi verir); yalnız düz dairelerden oluşan çizimde 0 eşleşme.
+- Aynı fikstürde koordinatlar 0,001'e yuvarlanıp 300 ilgisiz çizgi/daire eklendiğinde de tüm çok nesneli kopyalar bulunur, 0 yanlış.
+- Ölçek: 200 kopya + 12 000 rastgele ya da birbirine bağlı (duvar benzeri) çizgi: kesilmez, 200/200, sahte şüpheli yok, < 100 bin varsayım (`tests/blockify-fix.test.js`).
+- Üst üste binmiş iki kopya iki eşleşme; sembol içindeki etiket yazısı ATTRIB; ATTDEF ekleme ve yuvarlama gürültüsü.
 - Örnek kipi: her sembolün ilk kopyası örnek alınınca kütüphanede doğru sembol olarak tanınır, yalnız kendi kopyaları eşleşir; büyük sembollerin içindeki parçalar yalnız şüpheli listesine düşer.
 - Kısmen silinmiş kopyalar (≥ 3 nesneli her sembolde bir nesnesi silinmiş 2 kopya): hiçbir kipte kendi sembolü olarak dönüştürülmez; örnek kipinde *Kısmi eşleşme* şüphelisidir.
 - Procrustes: bilinen benzerlik dönüşümü (yansımalı/yansımasız) 1e-9 ile geri bulunur; gürültüde en küçük kareler.
@@ -90,9 +103,11 @@ Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıl
 ## Varsayımlar ve sınırlar
 - Yalnız **benzerlik dönüşümü** (eşit ölçek, dönme, öteleme, ayna). Eşit olmayan ölçekli (`xScale ≠ yScale`) patlatılmış kopyalar bulunmaz (patlatma bunları zaten çoklu çizgiye/parçalara çevirir).
 - Eşleşme nesne düzeyinde ve sınıf korumalıdır: örnekte çoklu çizgi olan dikdörtgen, çizimde dört ayrı LINE ise eşleşmez (tekrar patlatılmış kopyalar için örneği de aynı biçimde seçin).
-- Tek nesneli örnek (ör. yalnız bir daire) serbest ölçekte aynı türdeki her nesneyle eşleşir; arayüz uyarır, örnek kipinde büyük sembollerin parçaları şüpheliye ayrılır, kalan yanlış adaylar önizlemede ayıklanmalıdır (ölçek aralığı verin).
+- Tek nesneli örnek (ör. yalnız bir daire) serbest ölçekte aynı türdeki her nesneyle eşleşir; örnek kipinde arayüz uyarır, büyük sembollerin parçaları şüpheliye ayrılır, kalan yanlış adaylar önizlemede ayıklanmalıdır (ölçek aralığı verin). Kütüphane kipinde tek nesneli semboller hiçbir zaman kendiliğinden dönüştürülmez.
 - Bir sembolden parça silinince kalan geometri başka bir kütüphane sembolünün tam kopyasıysa (ör. "2" yazısı silinmiş çift priz = topraklı priz) kütüphane kipinde o sembol olarak bulunur; bu geometrik olarak ayırt edilemez.
 - "İçinde fazla nesne" denetimi sınır kutusuna bakar; sembolün içinden geçen bir hat da eşleşmeyi şüpheliye düşürebilir (onaylanarak dönüştürülebilir).
 - Dinamik (görünürlük durumlu) bloklar ve iç içe blok içeren tanımlar kütüphane şablonu olarak kullanılmaz.
-- Büyük çizimlerde varsayım bütçesi (3 milyon) aşılırsa arama yarıda kesilir ve "süre sınırı" uyarısı verilir; kapsamı seçimle daraltın.
+- Büyük çizimlerde varsayım bütçesi (3 milyon) aşılırsa arama yarıda kesilir ve "süre sınırı" uyarısı verilir; kapsamı seçimle daraltın. Kütüphane kipinde şablonlar büyükten küçüğe aranır ve bütçe kalan şablonlar arasında eşit paylaştırılır: bir şablon bütçeyi tüketse de sonrakiler aranır.
+- Ön süzgeçli kütüphane kipi birkaç on bin nesnede saniyeler sürer; arama hâlâ arayüz iş parçacığında, eşzamanlı çalışır (çok büyük çizimlerde kapsamı seçimle daraltın).
+- Çapasının uçtaki komşusu ve iki tanığı yanında olmayan çapa, ön süzgeç gereği o kopya için varsayım üretmez; bu yüzden kütüphane kipinde kısmi kopyalar yalnız sağlam bir çapadan bulunabildiğinde *Kısmi eşleşme* olarak listelenir.
 - Yerleşik semboller VoltCAD'in kendi genel gösterimleridir; hiçbir üretici kütüphanesi kullanılmaz ya da dağıtılmaz.
