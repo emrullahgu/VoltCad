@@ -36,21 +36,29 @@ const tri = (v) => (v === true || v === 'yes' || v === 'evet' ? true : v === fal
 
 /**
  * YKS (LPS) durumu ve ayırma mesafesi.
- * @param {{lps?: boolean|'yes'|'no'|null, sepKept?: boolean|'yes'|'no'|null, sep?: {cls, kc, km, l, dist}}} o
- *   sepKept açıkça verilmişse o kullanılır; yoksa sep verisiyle separationDistance hesaplanır (dist ≥ s → sağlanıyor)
- * @returns {{lps: boolean|null, sepOk: boolean|null, s: number|null, dist: number|null, source: string}}
+ * @param {{lps?: boolean|'yes'|'no'|null, sepKept?: boolean|'yes'|'no'|null, sep?: {cls, kc, km, l, dist},
+ *          risk?: {required: boolean, cls: string|null}|null}} o
+ *   sepKept açıkça verilmişse o kullanılır; yoksa sep verisiyle separationDistance hesaplanır (dist ≥ s → sağlanıyor).
+ *   risk (IEC 62305-2 YILDIRIMRISK sonucu, src/lightning/risk.js riskOutcome): YKS durumu bilinmiyorken risk YKS gerektiriyorsa
+ *   YKS var kabul edilir; ayırma verisinde sınıf yoksa risk sınıfı kullanılır. Kullanıcının açık YKS seçimi her zaman önce gelir.
+ * @returns {{lps: boolean|null, sepOk: boolean|null, s: number|null, dist: number|null, source: string, cls?: string|null}}
  */
 export function lpsSituation(o = {}) {
-  const lps = tri(o.lps);
+  let lps = tri(o.lps);
+  const risk = o.risk && typeof o.risk === 'object' ? o.risk : null;
+  const fromRisk = lps == null && risk?.required === true;
+  if (fromRisk) lps = true;
+  const rs = fromRisk ? ` — YKS IEC 62305-2 risk analizinden (sınıf ${risk.cls || '—'})` : '';
   const manual = tri(o.sepKept);
   if (lps !== true) return { lps, sepOk: null, s: null, dist: null, source: lps === false ? 'YKS yok' : 'YKS durumu bilinmiyor' };
-  if (manual != null) return { lps, sepOk: manual, s: null, dist: null, source: 'elle' };
-  const sp = o.sep;
+  if (manual != null) return { lps, sepOk: manual, s: null, dist: null, source: 'elle' + rs, cls: risk?.cls ?? null };
+  const sp = o.sep ? { ...o.sep } : (risk?.cls ? { cls: risk.cls } : null);
+  if (sp && !lpsClass(sp.cls) && lpsClass(risk?.cls)) sp.cls = risk.cls;
   if (sp && lpsClass(sp.cls) && numv(sp.l) != null && numv(sp.kc) != null && numv(sp.km) != null) {
     const r = separationDistance({ cls: sp.cls, kc: sp.kc, km: sp.km, l: sp.l, dist: sp.dist });
-    if (r.ok) return { lps, sepOk: r.pass, s: r.s, dist: r.dist, source: 'IEC 62305-3 6.3 (YILDIRIM verisi)' };
+    if (r.ok) return { lps, sepOk: r.pass, s: r.s, dist: r.dist, source: 'IEC 62305-3 6.3 (YILDIRIM verisi)' + rs, cls: sp.cls };
   }
-  return { lps, sepOk: null, s: null, dist: null, source: 'ayırma mesafesi bilinmiyor' };
+  return { lps, sepOk: null, s: null, dist: null, source: 'ayırma mesafesi bilinmiyor' + rs, cls: sp?.cls ?? risk?.cls ?? null };
 }
 
 /** Gerekli DC SPD tipi: {type: '1'|'2', reason} */

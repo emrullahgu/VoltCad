@@ -5,6 +5,7 @@
 import { checkDesign } from './strings.js';
 import { sizeCable, stringCableCurrent, cableLabel, CABLE_REFS, fmtTR as f } from './dccable.js';
 import { stringProtection, subArrayProtection, dcSwitch, combinerLayout, PROT_REFS, DC_RATINGS } from './dcprotect.js';
+import { riskOutcome } from '../lightning/risk.js';
 import { lpsSituation, dcSpdCheck, acSpdCheck, SPD_REFS, UP_MARGIN, NEAR_LIMIT_M } from './spd.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from '../ampacity.js';
 import { kcSimple, KM_TABLE } from '../lightning.js';
@@ -80,7 +81,8 @@ export function lpsFromProject(project, spdCfg = {}) {
     sep = { cls: lt.cls, kc, km, l: lt.l, dist: lt.dist };
   }
   const sepKept = spdCfg.sepKept === 'yes' ? true : spdCfg.sepKept === 'no' ? false : null;
-  return lpsSituation({ lps, sepKept, sep });
+  const risk = riskOutcome(lt?.risk); // IEC 62305-2 (YILDIRIMRISK): YKS gerekliyse ve durum bilinmiyorsa YKS var sayılır
+  return lpsSituation({ lps, sepKept, sep, risk });
 }
 
 /** AC kısmı: evirici başına akım, kesici, kablo, gerilim düşümü; toplam ve SPD */

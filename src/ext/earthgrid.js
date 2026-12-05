@@ -4,12 +4,13 @@ import { registerCommand, registerTool, registerAction, registerMenuItem, regist
 import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
+import { withEarthMethod, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
 
 // Varsayılanlar yalnız örnek amaçlıdır (proje kabulü değildir); kullanıcı kendi proje verisini girer.
 export const DEFAULTS = {
   rho: 400, rhoS: 2500, hs: 0.102, Lx: 70, Ly: 70, mode: 'D', D: 7, nX: 11, nY: 11, h: 0.5, d: 0.01,
   nR: 20, Lr: 7.5, rodPlace: 'perimeter', igMode: 'direct', IG: 1908, If: 3180, Sf: 0.6, Df: '', XR: '', f: 50,
-  tf: 0.5, ts: 0.5, weight: 50, UTp: '', report: false,
+  tf: 0.5, ts: 0.5, weight: 50, UTp: '', rFactor: '', report: false,
 };
 const KEY = 'earthgrid';
 let fallback = null;
@@ -22,6 +23,18 @@ export function egState() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in st)) st[k] = v;
   return st;
 }
+/** Proje kapsamlı topraklama yöntemi (tek seçim yeri: src/earthing/method.js; ayar ext.earthing) */
+function earthSetting(create = false) {
+  const H = getHost();
+  const p = H?.project?.();
+  if (!p) return null;
+  if (!create && !p.ext?.[EARTH_KEY]) return null;
+  const x = extData(EARTH_KEY, { method: DEFAULT_METHOD, profiles: {} });
+  if (!x.profiles || typeof x.profiles !== 'object') x.profiles = {};
+  return x;
+}
+/** ieee80 hesabı (projenin topraklama yöntemi ve UTp(tf) eğrisiyle) */
+export const egCalc = (st) => ieee80(withEarthMethod(st, getHost()?.project?.()));
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
@@ -69,7 +82,14 @@ function formView(st, { lockDims = false, onChange }) {
     add('Arıza süresi tf [s]', inp('tf', { step: '0.01' }), 'Df hesabında kullanılır');
     add('Şok süresi ts [s]', inp('ts', { step: '0.01' }), 'İzin verilen vücut akımı/gerilimi için');
     add('Kontrol ölçütü', sel('weight', [[50, '50 kg vücut ağırlığı (proje kabulü)'], [70, '70 kg vücut ağırlığı (proje kabulü)']]));
-    add('ETTY izin verilen dokunma gerilimi UTp [V]', inp('UTp', { placeholder: 'yönetmelikten, tf için' }), 'Elektrik Tesislerinde Topraklamalar Yönetmeliği: arıza süresine (tf) göre izin verilen dokunma gerilimi eğrisinden okunan değer. Girilirse Em ve GPR bu değerle de karşılaştırılır; Türkiye projelerinde esas alınan ölçüttür.');
+    sec('İzin verilen dokunma gerilimi UTp(tf) — yöntem profili');
+    const es = earthSetting();
+    const curM = es?.method || '';
+    add('Topraklama yöntemi (proje)', h('select', { 'data-k': 'earthMethod', onchange: (e) => { const x = earthSetting(true); if (x) x.method = e.target.value || null; onChange(); } },
+      h('option', { value: '', selected: !curM }, '— seçilmedi (yalnız elle UTp) —'),
+      ...METHODS.map((m) => h('option', { value: m.id, selected: m.id === curM }, m.label))), 'UTp(tf) eğrisinin tek seçim yeri (TOPRAKYONTEM ile eğri noktaları, kaynak ve doğrulama düzenlenir). Profil değişince UTp kaynağı raporda yazılır.');
+    add('Azalma katsayısı r', inp('rFactor', { step: '0.01', placeholder: st.igMode === 'fault' ? 'boş: Sf' : 'boş: 1' }), 'EN 50522: UE = r·IE·ZE. Kablo ekranı / toprak iletkenleriyle dönen payın dışında toprağa akan oran (0 < r ≤ 1)');
+    add('Elle UTp [V] (boş: eğriden)', inp('UTp', { placeholder: 'boş: profil eğrisinden' }), 'Girilirse profil eğrisi yerine bu değer kullanılır (eski projelerle uyumlu). Boşsa seçilen profilin UTp(tf) eğrisinden log-log enterpolasyonla okunur (tf boşsa ts).');
     const rep = h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { st.report = e.target.checked; onChange(); } });
     wrap.replaceChildren(g, h('label', { class: 'chk' }, rep, 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'));
   };
@@ -104,19 +124,23 @@ function checkNodes(r) {
   out.push(line('Em', r.Em, r.Etouch, `Edokunma,${w}`, r.checks.touch));
   out.push(line('Es', r.Es, r.Estep, `Eadım,${w}`, r.checks.step));
   if (r.UTp != null) {
-    out.push(line('Em', r.Em, r.UTp, 'UTp (ETTY)', r.checks.etty));
+    out.push(h('div', { style: 'color:var(--muted);font-size:11px' }, r.utp?.text || ''));
+    out.push(line('Em', r.Em, r.UTp, `UTp (${utpTag(r)})`, r.checks.etty));
+    if (r.UE != null) out.push(h('div', {}, `UE = r·IE·ZE = ${fmt(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ue ? ' — dokunma gerilimi ayrıca kanıtlanmasa da olur (EN 50522)' : ' — Em ≤ UTp ile kanıtlanmalı'}`));
     out.push(h('div', {}, `GPR = ${fmt(r.GPR, 0)} V ${r.checks.ettyGpr ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ettyGpr ? '' : ' — yönetmelikteki ek önlemler / ayrıntılı dokunma gerilimi ölçümü gerekir'}`));
-  } else out.push(h('div', { style: WARN }, '⚠ ETTY izin verilen dokunma gerilimi (UTp) girilmedi: Türkiye projelerinde Elektrik Tesislerinde Topraklamalar Yönetmeliği sınırı esas alınır'));
+  } else out.push(h('div', { style: WARN }, `⚠ İzin verilen dokunma gerilimi (UTp) belirlenemedi: ${r.utp?.text || 'girilmedi'} — TOPRAKYONTEM ile eğri girin ya da elle UTp yazın`));
   out.push(h('div', {}, r.checks.gpr
     ? `GPR = ${fmt(r.GPR, 0)} V ≤ Edokunma,${w}: ağ dokunma gerilimini aşacak potansiyele yükselmez (ayrıntılı analiz gerekmez)`
     : `GPR = ${fmt(r.GPR, 0)} V > Edokunma,${w}: ağ (Em) ve adım (Es) kontrolü belirleyicidir`));
   out.push(h('div', { style: 'margin-top:4px' }, h('span', { class: r.safe ? 'ok' : 'bad' }, r.safe
-    ? `Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini${r.UTp != null ? ' ve ETTY UTp sınırını' : ''} sağlıyor`
+    ? `Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini${r.UTp != null ? ` ve UTp sınırını (${utpTag(r)})` : ''} sağlıyor`
     : 'Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın')));
   for (const t of r.warnings) out.push(h('div', { style: WARN }, '⚠ ' + t));
   return out;
 }
 
+/** UTp kaynağının kısa adı */
+const utpTag = (r) => (r.utp?.source === 'curve' ? `${r.utp.method === 'tr' ? 'TR yönetmelik' : 'EN 50522'} eğrisi${r.utp.unverified ? ', doğrulanmadı' : ''}` : 'elle');
 const NOTE = 'IEEE Std 80-2013 basitleştirilmiş denklemleri: homojen toprak, eşit aralıklı dikdörtgen ağ. Denklem numarası yalnız kesin bilinen bağıntılarda verilmiştir (27, 29, 30, 32, 33, 52); '
   + 'diğerleri numarasız yazılmıştır, standart metniyle karşılaştırın. ρ yerinde ölçümle belirlenmeli; çok katmanlı toprak, düzensiz ağ veya geçerlilik sınırları dışındaki durumlarda bilgisayar destekli analiz gerekir. '
   + 'ρs, hs, Sf, Df ve vücut ağırlığı (50/70 kg) proje kabulüdür; varsayılan değerler yalnız örnektir. İletken kesiti (ısıl dayanım) ve aktarılan potansiyeller bu hesapta yoktur. '
@@ -131,7 +155,7 @@ registerCalc({
     const H = getHost(), { h } = H;
     const st = egState();
     const res = h('div', { class: 'result', 'data-eg': 'result' });
-    const upd = () => { persist(); res.replaceChildren(...resultNodes(ieee80(st))); };
+    const upd = () => { persist(); res.replaceChildren(...resultNodes(egCalc(st))); };
     const draw = h('button', { class: 'btn small', title: 'Çizimde bir dikdörtgen seçin veya iki köşe gösterin', onclick: () => H.editor.run('TOPRAKAG') },'Ağı çizime yerleştir (TOPRAKAG)');
     const wrap = h('div', {}, formView(st, { onChange: upd }), res, h('div', { class: 'row', style: 'margin-top:8px' }, draw), h('p', { class: 'note' }, NOTE));
     upd();
@@ -192,9 +216,9 @@ function openGridDialog(frame) {
   return H.openDlg((f, resolve, close) => {
     const sum = h('div', { class: 'result', 'data-eg': 'summary', style: 'max-height:24vh;overflow:auto' });
     let r = null;
-    const upd = () => { persist(); r = ieee80(st); sum.replaceChildren(...resultNodes(r, { full: false })); };
+    const upd = () => { persist(); r = egCalc(st); sum.replaceChildren(...resultNodes(r, { full: false })); };
     const place = () => {
-      r = ieee80(st);
+      r = egCalc(st);
       if (!r.ok) { H.toast(r.errors[0], true); return; }
       const doc = H.doc;
       ensureSymbolBlock(doc, ROD_BLOCK);
@@ -226,7 +250,7 @@ registerReportSection((D, ctx = {}) => {
   const st = getHost()?.project?.()?.ext?.[KEY];
   if (!st?.report) return;
   const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
-  const r = ieee80(st);
+  const r = egCalc(st);
   D.heading('Topraklama ağı — IEEE Std 80-2013 adım ve dokunma gerilimleri', 2);
   if (!r.ok) {
     D.para('Hesap yapılamadı: ' + r.errors.join('; '), 9, { color: BAD });
@@ -253,10 +277,12 @@ registerReportSection((D, ctx = {}) => {
   D.para(`Es = ${f(r.Es, 1)} V ${r.checks.step ? '≤' : '>'} Eadım,${w} = ${f(r.Estep, 1)} V — ${r.checks.step ? 'UYGUN' : 'UYGUN DEĞİL'}`, 9, { bold: true, color: r.checks.step ? OK : BAD, gap: 0.6 });
   D.para(`GPR = IG·Rg = ${f(r.GPR, 0)} V ${r.checks.gpr ? '≤' : '>'} Edokunma,${w}`, 8.5, { gap: 1 });
   if (r.UTp != null) {
-    D.para(`ETTY: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${r.checks.etty ? 'UYGUN' : 'UYGUN DEĞİL'}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: r.checks.etty ? OK : BAD, gap: 0.6 });
-    if (!r.checks.etty) ctx.issues?.push(`Topraklama ağı (ETTY): Em = ${f(r.Em, 1)} V > UTp = ${f(r.UTp, 0)} V`);
+    D.para(`UTp kaynağı: ${r.utp?.text || '—'}`, 8.2, { gap: 0.4 });
+    D.para(`${utpTag(r)}: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${r.checks.etty ? 'UYGUN' : 'UYGUN DEĞİL'}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: r.checks.etty ? OK : BAD, gap: 0.6 });
+    if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
+    if (!r.checks.etty) ctx.issues?.push(`Topraklama ağı (${utpTag(r)}): Em = ${f(r.Em, 1)} V > UTp = ${f(r.UTp, 0)} V`);
   } else {
-    D.para('ETTY izin verilen dokunma gerilimi (UTp) girilmedi — Elektrik Tesislerinde Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', 8.5, { color: WARNC, gap: 0.6 });
+    D.para(`İzin verilen dokunma gerilimi (UTp) belirlenemedi (${r.utp?.text || 'girilmedi'}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.`, 8.5, { color: WARNC, gap: 0.6 });
   }
   for (const t of r.warnings) D.para('Uyarı: ' + t, 8, { color: WARNC, gap: 0.4 });
   D.para(NOTE, 7.8, { color: '0.3 0.3 0.35' });

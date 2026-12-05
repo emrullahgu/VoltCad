@@ -20,6 +20,7 @@ import { boqCsv } from '../boq.js';
 import { lpsFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
+import { riskOutcome, fmtE } from '../lightning/risk.js';
 
 const KEY = 'lightning';
 /** Başlangıç değerleri: LPS sınıfı ve çubuk yüksekliği yalnız ÖRNEKTİR (proje girdisi); diğerleri boş başlar */
@@ -86,7 +87,9 @@ function classTable(cur) {
     h('tr', {}, ...['Sınıf', 'R [m]', 'Göz w [m]', 'İniş aralığı [m]', 'ki'].map((t) => h('th', {}, t))),
     ...LPS_CLASSES.map((c) => h('tr', { style: c === cur ? 'font-weight:700' : '' }, h('td', {}, c), h('td', { class: 'n' }, String(LPS[c].R)), h('td', { class: 'n' }, `${LPS[c].w} × ${LPS[c].w}`), h('td', { class: 'n' }, String(LPS[c].d)), h('td', { class: 'n' }, fmtN(LPS[c].ki, 2)))));
 }
-const SRC_NOTE = 'Değerler: IEC 62305-3:2010 Tablo 2 (küre yarıçapı, göz), Tablo 4 (iniş iletkenleri arası tipik uzaklık), Tablo 10 (ki). LPS sınıfı IEC 62305-2 risk değerlendirmesiyle belirlenir — bu değerlendirme VoltCAD kapsamı dışındadır (proje girdisi).';
+const SRC_NOTE = 'Değerler: IEC 62305-3:2010 Tablo 2 (küre yarıçapı, göz), Tablo 4 (iniş iletkenleri arası tipik uzaklık), Tablo 10 (ki). LPS sınıfı IEC 62305-2 risk değerlendirmesiyle belirlenir — YILDIRIMRISK komutuyla R1 hesaplanıp önerilen sınıf buraya uygulanabilir (proje girdisi).';
+/** IEC 62305-2 risk analizi (YILDIRIMRISK, ext.lightning.risk) özeti ya da null */
+const riskOf = (st) => { try { return riskOutcome(st?.risk); } catch { return null; } };
 /** Tek geri al adımında: eski çıktıları sil + yenilerini ekle (+ isteğe bağlı nesne değişiklikleri) */
 function commitAll(doc, label, delIds, ents, mods = []) {
   const changes = [
@@ -158,6 +161,7 @@ function hubDialog() {
     f.append(h('h2', {}, 'Yıldırımdan korunma — dış YKS (IEC 62305-3)'),
       h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' }, h('label', {}, 'LPS sınıfı (proje girdisi)'), clsSelect(st, () => tbl.replaceChildren(classTable(st.cls)))),
       tbl,
+      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, `IEC 62305-2 risk analizi: R1 = ${fmtE(ro.R1)} — ${ro.required ? `önerilen LPS ${ro.cls}${ro.cls && ro.cls !== st.cls ? ` (seçili ${st.cls})` : ''}` : 'YKS gerekmez'}`) : null; })(),
       h('p', { class: 'note' }, SRC_NOTE),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:8px' },
         btn('YKCUBUK', 'Çubuk yerleştir (YKCUBUK)', 'Planda yakalama çubuğu; yükseklik çatı referans düzleminden'),
@@ -167,7 +171,8 @@ function hubDialog() {
         btn('YKAG', 'Ağ denetimi (YKAG)', 'Çatı sınırı ve iletkenleri seçin: göz boyutu'),
         btn('YKINIS', 'İniş iletkenleri (YKINIS)', 'Çevre üzerinde gerekli iniş sayısı ve yerleşim'),
         btn('YKAYIRMA', 'Ayırma mesafesi (YKAYIRMA)', 's = ki·(kc/km)·l'),
-        btn('YKMETRAJ', 'Metraj (YKMETRAJ)', 'Çubuk, iletken ve iniş metrajı')),
+        btn('YKMETRAJ', 'Metraj (YKMETRAJ)', 'Çubuk, iletken ve iniş metrajı'),
+        btn('YILDIRIMRISK', 'Risk analizi (YILDIRIMRISK)', 'IEC 62305-2: R1 ve gerekli LPS sınıfı')),
       checkbox(!!st.report, 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)', (v) => { st.report = v; persist(); }),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
   });
@@ -712,7 +717,7 @@ registerCalc({
     return wrap;
   },
 });
-const LIMITS = 'Kapsam dışı: koruma açısı yöntemi (Şekil 1 grafiği sayısallaştırılmadı — yuvarlanan küre ve ağ yöntemi kullanın), IEC 62305-2 risk değerlendirmesi, yalıtılmış YKS iniş kuralları, '
+const LIMITS = 'Kapsam dışı: koruma açısı yöntemi (Şekil 1 grafiği sayısallaştırılmadı — yuvarlanan küre ve ağ yöntemi kullanın), yalıtılmış YKS iniş kuralları (IEC 62305-2 risk analizi: YILDIRIMRISK), '
   + 'Ek C ayrıntılı kc hesabı (kc kullanıcı girdisi), topraklama düzeni (A/B tipi) boyutlandırması, malzeme kesitleri (Tablo 6) ve iç YKS (eş potansiyel bağlama, SPD).';
 
 // =====================================================================================
@@ -731,6 +736,7 @@ registerReportSection((D, ctx = {}) => {
     ['Yuvarlanan küre yarıçapı R', `${c.R} m (Tablo 2)`],
     ['En büyük göz boyutu', `${c.w} × ${c.w} m (Tablo 2)`],
     ['İniş iletkenleri arası tipik uzaklık', `${c.d} m (Tablo 4); yalıtılmamış YKS'de en az 2 iniş (5.3.3)`],
+    ...(() => { const ro = riskOf(st); return ro ? [['IEC 62305-2 risk analizi', `R1 = ${fmtE(ro.R1, 2, true)} 1/yıl; ${ro.required ? `önerilen LPS ${ro.cls}` : 'YKS gerekmez'} (YILDIRIMRISK)`]] : []; })(),
   ], 8.5, 52);
   const L = st.last || {};
   if (L.plan) {
