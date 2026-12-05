@@ -328,9 +328,10 @@ const colIndex = (ref) => { let n = 0; for (const ch of ref) { const c = ch.char
 
 /**
  * XLSX (OOXML) okuyucu: sayfa adları ve seçilen sayfanın satırları. Sayısal hücreler sayı (number) döner.
- * Biçimlendirme, formül (yalnız önbellek değeri okunur) ve tarih biçimi yorumlanmaz.
+ * Biçimlendirme, formül (yalnız önbellek değeri okunur) ve tarih biçimi yorumlanmaz; percentScale: true iken yüzde
+ * biçimli sayısal hücreler 100 ile çarpılır (gösterilen değer: 0,05 → 5).
  * @param {Uint8Array|ArrayBuffer} bytes
- * @param {{sheet?: number|string}} o
+ * @param {{sheet?: number|string, percentScale?: boolean}} o
  * @returns {{sheets: string[], sheet: string, rows: (string|number)[][]}}
  */
 export function readXlsx(bytes, o = {}) {
@@ -352,6 +353,8 @@ export function readXlsx(bytes, o = {}) {
   const shared = [];
   const sst = get('xl/sharedStrings.xml');
   if (sst) for (const s of kids(kid(parseXml(sst), 'sst'), 'si')) shared.push(siText(s));
+  // isteğe bağlı: yüzde biçimli sayısal hücre (Excel 0,05 saklar, "%5" gösterir) gösterilen değere (5) çevrilir
+  const pctXf = o.percentScale ? percentStyles(get('xl/styles.xml')) : null;
   const rows = [];
   const sx = parseXml(sheetXml);
   let rAuto = 0;
@@ -372,6 +375,7 @@ export function readXlsx(bytes, o = {}) {
       else if (t === 'b') val = txt(v) === '1' ? 'TRUE' : txt(v) ? 'FALSE' : '';
       else if (t === 'e') val = '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
+      if (pctXf && typeof val === 'number' && pctXf.has(+(c.attrs.s || 0))) val = Math.round(val * 100 * 1e9) / 1e9;
       while (cells.length < ci) cells.push('');
       cells[ci] = val;
     }
@@ -380,6 +384,17 @@ export function readXlsx(bytes, o = {}) {
   }
   while (rows.length && rows[rows.length - 1].every((c) => c === '' || c == null)) rows.pop();
   return { sheets: sheets.map((s) => s.name), sheet: sheets[si]?.name || '', rows: rows.filter((r) => r.some((c) => c !== '' && c != null)) };
+}
+/** styles.xml → yüzde sayı biçimli hücre stili (cellXfs) indeksleri: yerleşik 9/10 ya da tırnak/kaçış dışında % içeren biçim kodu */
+function percentStyles(xml) {
+  const out = new Set();
+  if (!xml) return out;
+  const sx = parseXml(xml);
+  const custom = new Map(findAll(sx, 'numFmt').map((f) => [+f.attrs.numFmtId, String(f.attrs.formatCode || '')]));
+  const isPct = (id) => id === 9 || id === 10 || (custom.has(id) && /%/.test(custom.get(id).replace(/"[^"]*"|\\./g, '')));
+  const xfs = findAll(sx, 'cellXfs')[0] || null;
+  kids(xfs, 'xf').forEach((xf, i) => { if (isPct(+(xf.attrs.numFmtId || 0))) out.add(i); });
+  return out;
 }
 function siText(si) {
   if (!si) return '';

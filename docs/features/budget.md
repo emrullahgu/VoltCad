@@ -42,7 +42,7 @@ AutoCAD'de bu işlerin komutu yoktur. İngilizce adlar kavramsaldır, Türkçe k
    1. MALIYET eşlemesi (elle ya da otomatik).
    2. Eşleme yoksa katalog kaydının `commercial.poz_no` alanı. Poz yüklü listelerde varsa tarifi de alınır.
 3. **Katalog kaydı**: Öncelik sırası şöyledir:
-   1. **Açık başvuru**: pano devresinin `catalogId` / `rcdCatalogId` / `cableCatalogId`, besleme kablosunun `cableCatalogId`, panonun `mainCatalogId` / `enclosureCatalogId` alanları ve çizimdeki sembol eklemelerinin `catalogId` alanı. Kalem anahtarı `costQuantities` ile aynı kuralla (aynı `computeProject` sonucu) kurulur.
+   1. **Açık başvuru**: pano devresinin `catalogId` / `rcdCatalogId` / `cableCatalogId`, besleme kablosunun `cableCatalogId`, panonun `mainCatalogId` / `enclosureCatalogId` alanları ve çizimdeki sembol eklemelerinin `catalogId` alanı. Kalem anahtarı `costQuantities` ile aynı kuralla (aynı `computeProject` sonucu) kurulur. KAK kalemi yalnız `rcdCatalogId`'ye bağlanır; bu alan yoksa devrenin `catalogId` kaydı ancak RCBO ya da RCD ise KAK kalemine bağlanır (MCB kaydı KAK maddesinde "bağlı" görünmez, KAK kaydı tahminle bulunur).
    2. **Tahmin** (proje > kullanıcı > jenerik kayıtlar):
       - kablo: seri + kesit (+ damar sayısı)
       - MCB: eğri + In + kutup
@@ -134,7 +134,7 @@ Numaralandırma şöyledir: genel hükümler 1…g, bölümler g+1…, kalemler 
 ### Dosya türleri
 | Tür | Okuma |
 |---|---|
-| XLSX / XLSM | `src/xlsx.js readWorkbook` (yalnız okuma). Tüm sayfalar okunur, sihirbazda sayfa seçilir. Sayısal hücreler sayı olarak alınır; ondalık ayraç kestirimine yalnız metin hücreleri girer. Biçim, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur. |
+| XLSX / XLSM | `src/xlsx.js readWorkbook` (yalnız okuma). Tüm sayfalar okunur, sihirbazda sayfa seçilir. Sayısal hücreler sayı olarak alınır; ondalık ayraç kestirimine yalnız metin hücreleri girer. Yüzde sayı biçimli hücreler (yerleşik biçim 9/10 ya da `%` içeren özel biçim; Excel %5'i 0,05 saklar) gösterilen değere çevrilir (`readWorkbook(…, {percentScale: true})` → 5). Biçimi okunamayan 0 < değer < 1 sayısal Fire % / İşçilik % hücresi için uyarı verilir. Diğer biçimler, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur. |
 | PDF | `src/prices-pdf.js readPdfTable` (pdf.js metin katmanı; aşağıdaki tablo sezgisi). Açma/kapama ve sayfa aralığı yardımcıları `src/pdfimport2.js`'ten gelir (`openPdf`, `closePdf`, `parsePageRange`). |
 | CSV / TXT / TSV | `src/prices.js` (ayraç kestirimi, Windows-1254/UTF-8/UTF-16 çözme). Ondalık ipucu ayraçtan alınır: `;` için `,`. |
 
@@ -171,7 +171,7 @@ Numaralandırma şöyledir: genel hükümler 1…g, bölümler g+1…, kalemler 
   - ilk 14 satırın önizlemesi
   - canlı özet: okunacak poz sayısı ve ilk uyarılar
 - **Eşlemeyi hatırlama**: Eşleme, başlık imzasıyla (`mappingSignature`: katlanmış başlık hücreleri) projenin eklenti verisinde saklanır. Aynı düzendeki sonraki dosyada eşleme kendiliğinden uygulanır.
-- **İçe aktarma**: Liste MALIYET fiyat listelerine eklenir. Aynı adlı liste varsa yerine konur ve kimliği korunur, böylece eşlemeler poz numarasıyla korunur. Sonra eşlenmemiş kalemler otomatik eşlenir; elle yapılmış eşlemeler korunur. Yeni para birimleri için kur alanı açılır.
+- **İçe aktarma**: Liste MALIYET fiyat listelerine eklenir. Aynı adlı liste varsa yerine konur ve kimliği korunur, böylece eşlemeler poz numarasıyla korunur. Sonra eşlenmemiş kalemler otomatik eşlenir; elle yapılmış eşlemeler korunur. Yeni para birimleri için kur alanı açılır. Açık MALIYET sekmesi hemen yeniden çizilir (`refreshCostView`).
 
 ### PDF tablo sezgisi (x–y aralık kümelemesi)
 Metin tabanlı PDF'lerde tablo çizgileri güvenilir değildir. Bu yüzden sütunlar yalnız yazıların konumundan bulunur. Ölçüler punto, h yazı yüksekliğidir.
@@ -184,10 +184,12 @@ Metin tabanlı PDF'lerde tablo çizgileri güvenilir değildir. Bu yüzden sütu
    - Bir parçası iki sütuna taşan satırlar (üst/alt bilgi, başlık bloğu) tablo dışı sayılır. Histogram yalnız tablo satırlarıyla yinelenir (en çok 4 tur).
    - Başlık satırı varsa her başlık hücresi bir sütun çapasıdır. Aynı sütuna düşen iki başlık sütunu böler. Boşluğa düşen başlık yeni sütun açar; seyrek doldurulmuş sütunlar böyle korunur. Başlık, fiyat listesi başlık eşanlamlılarıyla tanınır.
 5. **Hücre yerleştirme**: Ham parçalar tek tek en çok örtüştükleri sütuna yerleştirilir. Böylece sütun sınırına dayanan uzun bir tanım komşu hücreyle birleşmez.
-6. **Tablo blokları**: Satır aralığı 2,6 × (ortanca satır adımı) değerini aşan yerde blok kesilir. 2'den az tablo satırı olan bloklar atılır (alt bilgi, tek satırlık not).
+6. **Tablo blokları**: Satır aralığı 2,6 × (ortanca satır adımı) değerini aşan yerde blok kesilir. 2'den az tablo satırı olan bloklar atılır (alt bilgi, tek satırlık not). Ancak tablo dışı bir satırın (grup başlığı) hemen altında (≤ 2,6 × satır adımı) duran ve anahtar sütunlarının tümü dolu (poz + fiyat) tek satır tutulur: tek kalemli bölüm ("2. PANOLAR" altında bir kalem) böyle kaybolmaz.
+   - **Grup / bölüm başlıkları** (`isSectionHeading`): tek dolu hücreli (ya da sütunlara taşan tek parçalı) satır; metni numaralı bölüm başlığı ("2. PANOLAR", "1.3 Kablolar", "IV) Aydınlatma") ya da en az 3 harfli ve küçük harfsizdir; önceki satırla aralığı satır adımının ≥ %85'idir. Bu satırlar atlanır (`stats.headings`, sihirbazda "grup başlığı atlandı") ve kaydırılmış hücre olarak önceki kaleme ya da tablo başlığına eklenmez.
 7. **Kaydırılmış hücreler**: Hücre metinleri üstten hizalıdır. Bu yüzden önceki satırın hemen altındaki (< 1,7·h) satır, şu iki koşulu sağlıyorsa önceki satırın hücrelerine eklenir:
    - "anahtar" sütunlarından hiçbirini doldurmuyor. Anahtar sütunlar, tablo satırlarının ≥ %90'ında dolu olan sütunlardan soldaki ilki (poz) ile sayısal olanlardır (fiyat).
    - Doluluğu tipik satırın yarısını aşmıyor.
+   - Grup başlığı değil (yukarıya bakınız; kaydırılmış satırlar satır adımından daha sık dizilir).
 
    Başlığın kaydırılmış hücresi ("Para" / "Birimi") de aynı yolla birleşir.
 8. **Son temizlik**: Çıktıda hep boş kalan sütunlar (yalnız tablo dışı yazıların doldurduğu sütunlar) atılır.
@@ -205,7 +207,7 @@ Parametreler `PDF_TABLE_DEFAULTS` içindedir: `yTol`, `wordGap`, `noise`, `block
 ## Varsayımlar ve sınırlar
 - **Taranmış PDF**: Görüntü olarak taranmış PDF okunamaz, çünkü OCR yoktur. Metin katmanı olmayan dosyada "tablo bulunamadı" uyarısı verilir.
 - **Tablo yapısı**: Çok sütunlu sayfa düzeni (yan yana iki tablo) ve birleştirilmiş başlık hücreleri sezgiyi şaşırtabilir. Bu durumda sihirbazda başlık satırı ve sütun alanları elle düzeltilir.
-- **Grup başlıkları**: Tek hücreli grup başlığı satırları ("KABLOLAR") tablo dışı sayılır. Kategori bilgisi bu satırlardan alınmaz.
+- **Grup başlıkları**: Tek hücreli grup başlığı satırları ("KABLOLAR") tablo dışı sayılır. Kategori bilgisi bu satırlardan alınmaz. Satır aralığı tablo satır adımına eşit olan PDF'lerde büyük harfle yazılmış gerçek bir kaydırılmış tanım satırı grup başlığı sanılıp atlanabilir; küçük harfli ya da numarasız karışık harfli bir grup başlığı ise kaydırılmış hücre sanılabilir. Bu durumda sihirbaz önizlemesinden denetlenmelidir.
 - **XLSX**: Okuyucu en küçük alt kümedir. Paylaşılan dizgi, satır içi dizgi, sayı ve mantıksal hücreler okunur; tarih biçimi yorumlanmaz.
 - **Katalog tahmini**: Yalnız kablo, MCB, KAK ve ana şalter için yapılır. Tahmin edilen kayıt `catFrom: "tahmin"` olarak işaretlenir ve kesin seçim için KATALOG ile kayıt atanmalıdır. Jenerik kayıtlar tipik değerlerdir.
 - **Şablon metinleri**: Jeneriktir ve hukuki/sözleşme metni değildir. İdare şartnamesiyle birlikte gözden geçirilmelidir.

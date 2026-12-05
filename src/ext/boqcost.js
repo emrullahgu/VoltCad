@@ -142,6 +142,8 @@ function schedule(delay = 400) {
   timer = setTimeout(() => { if (visible()) { try { render(panelEl); } catch (err) { console.warn('Maliyet sekmesi', err); } } }, delay);
 }
 function refresh() { if (visible()) schedule(0); }
+/** MALIYET sekmesi açıksa yeniden çizer (başka eklentiler listeyi / eşlemeyi değiştirdiğinde: FIYATAL) */
+export { refresh as refreshCostView };
 /** Pano projesi değişimi belge olayı üretmez: sekme açıkken özet imzası karşılaştırılır */
 function projectSig() {
   const P = getHost()?.project?.();

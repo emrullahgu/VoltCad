@@ -141,9 +141,12 @@ export function itemHint(row) {
  * Kalem adları src/boqcost.js costQuantities ile aynı kurallarla üretilir (aynı computeProject sonucu).
  * @param {object[]} list pano listesi
  * @param {object[]} inserts çizimdeki INSERT nesneleri (catalogId taşıyanlar)
+ * @param {object} [src] computeProject kaynak seçeneği
+ * @param {(id: string) => object|null} [lookup] katalog kaydı: rcdCatalogId yoksa KAK kalemi devrenin koruma kaydına
+ *   (catalogId) yalnız kayıt RCD/RCBO ise bağlanır — MCB kaydı KAK kalemine bağlanmaz
  * @returns {Map<string, string[]>}
  */
-export function catalogLinks(list = [], inserts = [], src = null) {
+export function catalogLinks(list = [], inserts = [], src = null, lookup = null) {
   const out = new Map();
   const add = (key, id) => { if (!id || typeof id !== 'string') return; const a = out.get(key) || []; if (!a.includes(id)) a.push(id); out.set(key, a); };
   let res = new Map();
@@ -157,7 +160,14 @@ export function catalogLinks(list = [], inserts = [], src = null) {
       const three = c.phase === '3F';
       const k = rcdOf(c);
       if (c.catalogId) add(`Şalt|Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, c.catalogId);
-      if (k && (c.rcdCatalogId || c.catalogId)) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, c.rcdCatalogId || c.catalogId);
+      // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
+      let rid = c.rcdCatalogId || null;
+      if (!rid && c.catalogId && typeof lookup === 'function') {
+        let rec = null;
+        try { rec = lookup(c.catalogId); } catch { rec = null; }
+        if (rec?.kind === 'RCBO' || rec?.kind === 'RCD') rid = c.catalogId;
+      }
+      if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid);
     }
     if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(pn.feeder.cable)}`, pn.feeder.cableCatalogId);
     if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId);

@@ -19,7 +19,7 @@ import { readPdfTable, priceListPdf } from '../prices-pdf.js';
 import { loadPdfjs } from '../pdfimport.js';
 import { readWorkbook, writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { autoMatch } from '../boqcost.js';
-import { compute, costState } from './boqcost.js';
+import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState } from './reports.js';
 
@@ -90,9 +90,10 @@ export function makeSpec(id = null, { spec = null, form = null } = {}) {
   let records = [];
   try { records = CAT.store.all(); } catch { records = []; }
   const st2 = budgetState();
+  const lookup = (cid) => { try { return catalogLookup(cid); } catch { return null; } };
   const res = buildSpec({
-    lines: cost.lines, state: st, spec: tpl.spec, links: catalogLinks(P.list || [], modelInserts(), P.source || null),
-    lookup: (cid) => { try { return catalogLookup(cid); } catch { return null; } }, records,
+    lines: cost.lines, state: st, spec: tpl.spec, links: catalogLinks(P.list || [], modelInserts(), P.source || null, lookup),
+    lookup, records,
     meta: { project: baseName(H), date: new Date().toLocaleDateString('tr-TR'), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
   });
   res.form = tpl.form || null;
@@ -224,11 +225,11 @@ async function getPdfjs() {
 export async function readPriceSource(name, data) {
   const ext = String(name).split('.').pop().toLowerCase();
   const u8 = data instanceof Uint8Array ? data : typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
-  if (ext === 'xlsx' || ext === 'xlsm') return { kind: 'xlsx', sheets: readWorkbook(u8).sheets.map((s) => ({ name: s.name, rows: s.rows })) };
+  if (ext === 'xlsx' || ext === 'xlsm') return { kind: 'xlsx', sheets: readWorkbook(u8, { percentScale: true }).sheets.map((s) => ({ name: s.name, rows: s.rows })) };
   if (ext === 'pdf') {
     const t = await readPdfTable(u8, await getPdfjs());
     if (t.rows.length - (t.header >= 0 ? 1 : 0) < 1) throw new Error('PDF\'te tablo bulunamadı (metin katmanı yok ya da taranmış görüntü — OCR desteklenmez)');
-    return { kind: 'pdf', sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: t.rows, labels: t.labels, headerRow: t.header, info: `${t.pageCount} sayfa, ${t.stats.rows} tablo satırı (${t.stats.merged} kaydırılmış satır birleştirildi, ${t.stats.dropped} tablo dışı satır atıldı)` }] };
+    return { kind: 'pdf', sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: t.rows, labels: t.labels, headerRow: t.header, info: `${t.pageCount} sayfa, ${t.stats.rows} tablo satırı (${t.stats.merged} kaydırılmış satır birleştirildi, ${t.stats.headings || 0} grup başlığı atlandı, ${t.stats.dropped} tablo dışı satır atıldı)` }] };
   }
   const text = decodeBytes(u8);
   const delim = detectDelimiter(text);
@@ -273,6 +274,7 @@ export function importParsedList(list, { sig = '', cfg = null } = {}) {
   } catch { /* metraj yok */ }
   if (sig && sig.replace(/\|/g, '') && cfg) budgetState().profiles[sig] = { map: cfg.map.slice(), decimal: cfg.decimal || null, headerRow: cfg.headerRow };
   persist();
+  refreshCostView(); // açık MALIYET sekmesi yeni listeyi ve eşlemeleri göstersin
   return { list, replaced: old >= 0, matched };
 }
 

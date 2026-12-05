@@ -330,6 +330,8 @@ export function parsePriceList(input, o = {}) {
       if (!t) return null;
       const v = numOf(raw(r, k));
       if (v == null || v < 0 || v > 100) { warnings.push(`Satır ${line}: ${label} 0–100 aralığında olmalı ("${t}")`); return null; }
+      // XLSX sayısal hücresi 0 < v < 1: yüzde biçimi okunamamış olabilir (Excel %5'i 0,05 saklar)
+      if (typeof raw(r, k) === 'number' && v > 0 && v < 1) warnings.push(`Satır ${line}: ${label} = ${v} — yüzde olarak okundu (%${v}); hücre Excel yüzde biçimindeyse değer %${Math.round(v * 1e4) / 100} olmalıydı, denetleyin`);
       return v;
     };
     const curCell = get(r, 'currency');

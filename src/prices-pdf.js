@@ -11,7 +11,9 @@
 //      sayılır ve histogram yalnız tablo satırlarıyla yinelenir. Başlık satırı bulunursa (isHeader) her başlık hücresi
 //      bir sütun çapasıdır: aynı sütuna düşen iki başlık sütunu böler, boşluğa düşen başlık yeni sütun açar (seyrek sütun).
 //   5) tablo bloğu: sayfada ardışık tablo satırları; satır aralığı > blockGap·(ortanca satır adımı) olan yerde blok kesilir,
-//      2'den az satırlı bloklar (alt bilgi, tek satır not) atılır
+//      2'den az satırlı bloklar (alt bilgi, tek satır not) atılır; ancak grup başlığının hemen altındaki, anahtar
+//      sütunları dolu tek satır (tek kalemli bölüm) tutulur. Grup / bölüm başlıkları (isSectionHeading: numaralı ya da
+//      büyük harfli tek hücre, normal satır adımında) atlanır ve kaydırılmış hücre sayılmaz (stats.headings)
 //   6) kaydırılmış (çok satırlı) hücreler: "anahtar" sütunları (tablo satırlarının ≥ %90'ında dolu: poz, fiyat …) boş olan ve
 //      bir önceki satırın hemen altındaki (< contGap·h) satır, önceki satırın hücrelerine eklenir
 // Çıktı satırları parsePriceList(rows, {lineLabels}) ile okunur (src/prices.js; sütun eşleme sihirbazı: src/ext/budget.js).
@@ -145,6 +147,22 @@ function anchorColumns(cols, header) {
   return res;
 }
 
+const SECTION_NUM_RE = /^(?:\d+(?:\.\d+)+\.?|\d+[.)]|[IVXLC]+[.)])\s+\p{L}{2}/u;
+/**
+ * Grup / bölüm başlığı satırı mı: tek dolu hücre (ya da sütunlara taşan tek parça), metin numaralı bölüm başlığı
+ * ("2. PANOLAR", "1.3 Kablolar", "IV) Aydınlatma") ya da en az 3 harfli ve küçük harfsiz; önceki satırla aralığı
+ * tablo satır adımının ≥ %85'i (kaydırılmış hücre satırları satır adımından daha sık dizilir).
+ */
+export function isSectionHeading(L, prev, pitch) {
+  const texts = (L.cells || []).filter((c) => c.length).map((c) => c.join(' '));
+  const one = texts.length === 1 ? texts[0] : L.straddle && L.segs?.length === 1 ? L.segs[0].s : null;
+  if (!one) return false;
+  if (prev && prev.page === L.page && prev.y - L.y < 0.85 * pitch) return false;
+  const s = one.trim();
+  if (SECTION_NUM_RE.test(s)) return true;
+  return !/\p{Ll}/u.test(s) && (s.match(/\p{Lu}/gu) || []).length >= 3;
+}
+
 /** Varsayılan başlık sezgisi: fiyat listesi başlığı (src/prices.js mapHeader ile en az 2 sütun tanınır) */
 export const priceHeaderScore = (texts) => mapHeader(texts).known;
 
@@ -152,7 +170,7 @@ export const priceHeaderScore = (texts) => mapHeader(texts).known;
  * Metin parçalarından tablo.
  * @param {{page, x, y, w, h, s}[]} items textItemsFromContent çıktıları (birden çok sayfa)
  * @param {object} o PDF_TABLE_DEFAULTS alanları + isHeader(texts) → puan (≥ 2: başlık; varsayılan priceHeaderScore)
- * @returns {{rows: string[][], labels: string[], columns: number[][], header: number, stats: {items, lines, tableLines, rows, merged, dropped, pages}}}
+ * @returns {{rows: string[][], labels: string[], columns: number[][], header: number, stats: {items, lines, tableLines, rows, merged, dropped, headings, pages}}}
  *   rows: tablo satırları (başlık dahil, belge sırasıyla); labels: satır etiketleri ("s.2 sat.5": sayfa ve sayfadaki satır);
  *   header: başlık satırının rows indeksi (yoksa −1)
  */
@@ -160,7 +178,7 @@ export function tableFromItems(items, o = {}) {
   const P = { ...PDF_TABLE_DEFAULTS, ...o };
   const isHeader = typeof o.isHeader === 'function' ? o.isHeader : priceHeaderScore;
   const lines = groupLines(items, P);
-  const stats = { items: items.length, lines: lines.length, tableLines: 0, rows: 0, merged: 0, dropped: 0, pages: new Set(items.map((i) => i.page)).size };
+  const stats = { items: items.length, lines: lines.length, tableLines: 0, rows: 0, merged: 0, dropped: 0, headings: 0, pages: new Set(items.map((i) => i.page)).size };
   if (!lines.length) return { rows: [], labels: [], columns: [], header: -1, stats };
   // sayfa içi satır numaraları (etiket)
   const perPage = new Map();
@@ -220,11 +238,16 @@ export function tableFromItems(items, o = {}) {
   });
   const fills = tl.map((L) => L.filled).sort((a, b) => a - b);
   const typFill = fills.length ? fills[fills.length >> 1] : 0;
+  // anahtar sütunlarının tümü dolu satır (poz + fiyat): tek başına da geçerli bir fiyat kalemidir
+  const keyFull = (L) => keyCols.some(Boolean) && keyCols.every((k, i) => !k || L.cells[i].length);
   const rows = [], labels = [];
   let headerIdx = -1, prev = null, block = [];
   const flush = () => {
     const n = block.filter((x) => x.L.table).length;
-    if (n >= 2 || block.some((x) => x.L === header)) for (const x of block) { rows.push(x.cells); labels.push(x.label); if (x.L === header && headerIdx < 0) headerIdx = rows.length - 1; }
+    // tek satırlı blok: grup başlığının hemen altındaki (attached) ve anahtar sütunları dolu satır tutulur
+    // (ör. tek kalemli "2. PANOLAR" bölümü); uzak duran tek satırlar (alt bilgi, not) atılır
+    const lone = n === 1 && block.length === 1 && block[0].attached && keyFull(block[0].L);
+    if (n >= 2 || lone || block.some((x) => x.L === header)) for (const x of block) { rows.push(x.cells); labels.push(x.label); if (x.L === header && headerIdx < 0) headerIdx = rows.length - 1; }
     else stats.dropped += block.length;
     block = [];
   };
@@ -232,10 +255,13 @@ export function tableFromItems(items, o = {}) {
     const label = `s.${L.page} sat.${L.no}`;
     const near = prev && prev.page === L.page && prev.y - L.y <= P.contGap * Math.max(prev.h, L.h);
     const lastB = block[block.length - 1];
+    // grup / bölüm başlığı ("2. PANOLAR", "KABLOLAR"): tek hücreli, numaralı ya da tümü büyük harf ve normal satır adımında
+    // (kaydırılmış hücrenin satır aralığı satır adımından dardır) — önceki kalemin hücresine ya da başlığa eklenmez
+    const heading = !!prev && L !== header && isSectionHeading(L, prev, pitch);
     // başlığın kaydırılmış hücresi ("Para" / "Birimi"): başlığın hemen altındaki, sayı içermeyen kısa satır
-    const headCont = near && lastB && lastB.L === header && lastB.L === prev && !L.straddle && L.filled > 0 && L.filled < header.filled
+    const headCont = !heading && near && lastB && lastB.L === header && lastB.L === prev && !L.straddle && L.filled > 0 && L.filled < header.filled
       && L.cells.every((c) => !c.length || !numRe.test(c.join(' ')));
-    const cont = headCont || (near && lastB && lastB.L !== header && !L.straddle && L !== header && L.filled > 0
+    const cont = headCont || (!heading && near && lastB && lastB.L !== header && !L.straddle && L !== header && L.filled > 0
       && (L.filled * 2 <= typFill || !L.table) && !L.cells.some((c, i) => c.length && keyCols[i]) && keyCols.some(Boolean));
     if (cont) {
       // 6) kaydırılmış hücre: önceki satıra eklenir
@@ -245,9 +271,10 @@ export function tableFromItems(items, o = {}) {
       prev = L;
       continue;
     }
-    if (!L.table && L !== header) { flush(); stats.dropped++; prev = L; continue; }
+    if (!L.table && L !== header) { flush(); if (heading) stats.headings++; else stats.dropped++; prev = L; continue; }
     if (prev && block.length && (prev.page !== L.page || prev.y - L.y > P.blockGap * pitch)) flush();
-    block.push({ L, label, cells: L.cells.map((c) => c.join(' ')) });
+    const attached = !block.length && !!prev && !prev.table && prev !== header && prev.page === L.page && prev.y - L.y <= P.blockGap * pitch;
+    block.push({ L, label, attached, cells: L.cells.map((c) => c.join(' ')) });
     prev = L;
   }
   flush();
