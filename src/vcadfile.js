@@ -7,8 +7,23 @@
 // Zip okuma/yazma: fflate 0.8 (MIT, three/examples/jsm/libs/fflate.module.js — three.js ile gelir, ek bağımlılık yok).
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 
+// d3a/kernel3d: katı (VSOLID) ağları varlıkta "mesh": "vcm1:<base64(deflate)>" olarak durur (kernel3d/mesh.js). Toplam ağ
+//   verisi meshZipMin'i (varsayılan 256 KiB base64) aşarsa dosya zip olur ve her ağ "mesh/<n>.vcm" girdisinde İKİLİ
+//   (zaten sıkıştırılmış; level 0) saklanır, JSON'da "vcad-mesh:mesh/<n>.vcm" başvurusu kalır (base64'ün %33 şişmesi yok).
 export const VCAD_ZIP_JSON = 'project.json';
 export const MEDIA_PREFIX = 'vcad-media:';
+export const MESH_REF_PREFIX = 'vcad-mesh:';
+const MESH_DATA_PREFIX = 'vcm1:';
+export const MESH_ZIP_MIN = 256 * 1024;
+/** Proje nesnesindeki VSOLID ağ verisinin toplam uzunluğu (model, bloklar, paftalar; yüzeysel tarama) */
+function meshPayload(obj) {
+  let s = 0;
+  const scan = (list) => { if (Array.isArray(list)) for (const e of list) if (e?.type === 'VSOLID' && typeof e.mesh === 'string' && e.mesh.startsWith(MESH_DATA_PREFIX)) s += e.mesh.length; };
+  scan(obj?.entities);
+  for (const b of obj?.blocks || []) scan(b?.entities);
+  for (const l of obj?.layouts || []) scan(l?.entities);
+  return s;
+}
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/tiff': 'tif' };
 const MIME = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
 const DATA_RE = /^data:([^;,]*)((?:;[^;,]*)*);base64,/i;
@@ -53,11 +68,19 @@ export function parseDataUrl(s) {
  * @param {{zip?: 'auto'|boolean}} opt  'auto' (varsayılan): gömülü resim varsa zip, yoksa JSON
  * @returns {{data: string|Uint8Array, zip: boolean, media: number, mime: string}}
  */
-export function encodeVcad(obj, { zip = 'auto' } = {}) {
+export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}) {
   if (zip === false) return { data: JSON.stringify(obj), zip: false, media: 0, mime: 'application/json' };
   const byUrl = new Map(), files = {};
-  let n = 0;
+  let n = 0, nm = 0;
+  const meshZip = zip === true || meshPayload(obj) >= meshZipMin; // d3a/kernel3d
   const json = JSON.stringify(obj, (k, v) => {
+    if (meshZip && k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_DATA_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi
+      let bytes;
+      try { bytes = base64ToBytes(v.slice(MESH_DATA_PREFIX.length)); } catch { return v; }
+      const path = `mesh/${++nm}.vcm`;
+      files[path] = [bytes, { level: 0 }];
+      return `${MESH_REF_PREFIX}${path}`;
+    }
     if (k !== '_src' || typeof v !== 'string' || !v.startsWith('data:')) return v;
     let ref = byUrl.get(v);
     if (!ref) {
@@ -70,12 +93,12 @@ export function encodeVcad(obj, { zip = 'auto' } = {}) {
     }
     return ref;
   });
-  if (!n && zip !== true) return { data: json, zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
+  if (!n && !nm && zip !== true) return { data: json, zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
   files[VCAD_ZIP_JSON] = [strToU8(json), { level: 6 }];
   // project.json ilk girdi olsun (zip okuyucuların içeriği hızlı tanıması için)
   const ordered = { [VCAD_ZIP_JSON]: files[VCAD_ZIP_JSON] };
   for (const [p, f] of Object.entries(files)) if (p !== VCAD_ZIP_JSON) ordered[p] = f;
-  return { data: zipSync(ordered), zip: true, media: n, mime: 'application/zip' };
+  return { data: zipSync(ordered), zip: true, media: n, meshes: nm, mime: 'application/zip' };
 }
 
 /**
@@ -95,6 +118,12 @@ export function decodeVcad(input) {
   const cache = new Map();
   let media = 0;
   const obj = parseJson(strFromU8(files[main]), (k, v) => {
+    if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
+      const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
+      if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
+      warnings.push(`Katı ağı bulunamadı: ${path}`);
+      return v;
+    }
     if (k !== '_src' || typeof v !== 'string' || !v.startsWith(MEDIA_PREFIX)) return v;
     if (cache.has(v)) return cache.get(v);
     const body = v.slice(MEDIA_PREFIX.length), hash = body.indexOf('#');

@@ -135,7 +135,9 @@ export function scanDxfPass(text) {
     if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
     const s = splitRecord(r);
-    const raw = isRawType(t);
+    // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
+    // (VERTEX/SEQEND alt kayıtlarıyla); VoltCAD katıları (VSOLID) src/ext/solid3d.js yükleme kancasında geri kurulur.
+    const raw = isRawType(t) || (t === 'POLYLINE' && (parseInt(val(r, 70), 10) & 80) !== 0);
     const xd = [], vx = [];
     for (const g of xdataGroups(s.xdata)) (up(g[0][1]) === 'VOLTCAD' ? vx : xd).push(...g);
     let info = null;

@@ -29,6 +29,10 @@ export function collect3D(doc, colorOf) {
   const tri = (col, a, b, c) => { get(faces, col).push(...a, ...b, ...c); stats.faces++; };
   const quad = (col, a, b, c, d) => { tri(col, a, b, c); if (!same(c, d)) tri(col, a, c, d); };
   const polyline = (col, pts, closed, fn = seg) => { for (let i = 0; i + 1 < pts.length; i++) fn(col, pts[i], pts[i + 1]); if (closed && pts.length > 2) fn(col, pts[pts.length - 1], pts[0]); };
+  // d3a/kernel3d: 3B geometri sağlayıcıları (ext-api registerView3dProvider; ör. VSOLID katıları)
+  const pv3 = registry.view3dProviders || [];
+  const triArray = (col, arr) => { const a = get(faces, col); for (let i = 0; i < arr.length; i++) a.push(arr[i]); stats.faces += Math.floor(arr.length / 9); };
+  const papi = { tri, quad, edge, seg, triArray, doc, colorOf, stats };
   const extrude = (col, pts2, z, h, closed) => {
     if (closed && pts2.length > 2) { const a = pts2[0], b = pts2[pts2.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9) pts2 = pts2.slice(0, -1); }
     const lo = pts2.map(([x, y]) => [x, y, z]), hi = pts2.map(([x, y]) => [x, y, z + h]);
@@ -45,6 +49,7 @@ export function collect3D(doc, colorOf) {
     if (L0 && (L0.off || L0.frozen)) return;
     // nesne rengi (ACI 1–255 / gerçek renk / ByBlock: üst bloktan); ByLayer ise katman rengi (colorOf)
     const col = colorOf({ layer: lay, color: entColor(e, color) ?? null, e });
+    if (pv3.length) for (const pv of pv3) { try { if (pv.entity?.(e, { ...papi, m, zOff, col, layer: lay, depth })) return; } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d
     const P2 = (x, y) => apply(m, x, y);
     // OCS'si ters (ekstrüzyon 0,0,−1) nesneler: keyfi eksen algoritması → WCS (x, y, z) = (−x, y, −z); kalınlık ekstrüzyon yönünde
     const s = ocsSign(e);
@@ -119,6 +124,7 @@ export function collect3D(doc, colorOf) {
     }
   };
   for (const id of doc.order) { const it = doc.items.get(id); if (it) visit(it.e, I, 0, null, null, 0); }
+  for (const pv of pv3) { try { pv.scene?.({ ...papi }); } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d
   return { lines, edges, faces, stats };
 }
 function scaleZ(e, k) {
