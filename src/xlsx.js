@@ -4,8 +4,9 @@
 // Yazılan paket (Excel, LibreOffice Calc ve Google E-Tablolar açar):
 //   [Content_Types].xml, _rels/.rels, docProps/core.xml, docProps/app.xml,
 //   xl/workbook.xml, xl/_rels/workbook.xml.rels, xl/styles.xml, xl/sharedStrings.xml, xl/worksheets/sheetN.xml
-// Hücre türleri: sayı (t="n"), mantıksal (t="b"), metin (paylaşılan dizgi, t="s"). Formül yazılmaz (değerler hesaplanmış
-// olarak gelir). Biçimler: 0 normal, 1 kalın (başlık), 2 kalın + gri dolgu (grup satırı), 3 iki ondalıklı sayı.
+// Hücre türleri: sayı (t="n"), mantıksal (t="b"), metin (paylaşılan dizgi, t="s"); formül hücresi {f, v} (ECMA-376
+// §18.3.1.40 <f>, önbellek değeriyle: t="str" metin, t="b", t="e" hata; çalışma kitabına fullCalcOnLoad yazılır — formül
+// dili: src/formula/parser.js toText({xlsx: true})). Biçimler: 0 normal, 1 kalın (başlık), 2 kalın + gri dolgu (grup satırı), 3 iki ondalıklı sayı.
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx } from './catalog-import.js';
@@ -52,6 +53,7 @@ function cellOf(v) {
   if (isNum(v)) return { t: 'n', v };
   if (typeof v === 'boolean') return { t: 'b', v: v ? 1 : 0 };
   if (v instanceof Date && !isNaN(v)) return { t: 's', v: v.toISOString().slice(0, 10) };
+  if (typeof v === 'object' && typeof v.f === 'string' && v.f) return { t: 'f', f: v.f.replace(/^=/, ''), v: v.v, s: v.s }; // formül + önbellek değeri
   if (typeof v === 'object' && 'v' in v) { const c = cellOf(v.v); return c ? { ...c, s: v.s } : null; } // {v, s: biçim}
   const s = String(v);
   return s ? { t: 's', v: s.slice(0, LIMITS.cellChars) } : null;
@@ -76,6 +78,7 @@ export function writeXlsx(sheets, meta = {}) {
   let sstCount = 0;
   const si = (s) => { sstCount++; let i = sstIndex.get(s); if (i == null) { i = sst.length; sst.push(s); sstIndex.set(s, i); } return i; };
   const files = {};
+  let formulas = 0;
   list.forEach((sh, k) => {
     const rows = (sh.rows || []).slice(0, LIMITS.rows);
     const header = Number.isInteger(sh.header) ? Math.max(0, sh.header) : 1;
@@ -90,7 +93,8 @@ export function writeXlsx(sheets, meta = {}) {
         maxC = Math.max(maxC, c + 1);
         const s = cell.s ?? rs;
         const sa = s ? ` s="${s}"` : '';
-        if (cell.t === 'n') cells.push(`<c r="${cellRef(r, c)}"${sa}><v>${cell.v}</v></c>`);
+        if (cell.t === 'f') { formulas++; cells.push(formulaCell(cellRef(r, c), sa, cell)); }
+        else if (cell.t === 'n') cells.push(`<c r="${cellRef(r, c)}"${sa}><v>${cell.v}</v></c>`);
         else if (cell.t === 'b') cells.push(`<c r="${cellRef(r, c)}"${sa} t="b"><v>${cell.v}</v></c>`);
         else cells.push(`<c r="${cellRef(r, c)}"${sa} t="s"><v>${si(cell.v)}</v></c>`);
       });
@@ -110,7 +114,7 @@ export function writeXlsx(sheets, meta = {}) {
   files['_rels/.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PNS}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
   files['docProps/core.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEscape(meta.title || '')}</dc:title><dc:creator>${xmlEscape(meta.creator || 'VoltCAD')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
   files['docProps/app.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>VoltCAD</Application></Properties>`;
-  files['xl/workbook.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${NS}" xmlns:r="${RNS}"><bookViews><workbookView/></bookViews><sheets>${names.map((n, k) => `<sheet name="${xmlEscape(n)}" sheetId="${k + 1}" r:id="rId${k + 1}"/>`).join('')}</sheets></workbook>`;
+  files['xl/workbook.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${NS}" xmlns:r="${RNS}"><bookViews><workbookView/></bookViews><sheets>${names.map((n, k) => `<sheet name="${xmlEscape(n)}" sheetId="${k + 1}" r:id="rId${k + 1}"/>`).join('')}</sheets>${formulas ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : ''}</workbook>`;
   files['xl/_rels/workbook.xml.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PNS}">${list.map((_, k) => `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k + 1}.xml"/>`).join('')}<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId${list.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`;
   files['xl/styles.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EAF0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   files['xl/sharedStrings.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="${NS}" count="${sstCount}" uniqueCount="${sst.length}">${sst.map((s) => `<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${xmlEscape(s)}</t></si>`).join('')}</sst>`;
@@ -119,11 +123,23 @@ export function writeXlsx(sheets, meta = {}) {
   return zipSync(u8, { level: 6 });
 }
 
+/** Formül hücresi XML'i: <f> + önbellek değeri (sayı / metin t="str" / mantıksal t="b" / hata t="e") */
+function formulaCell(ref, sa, cell) {
+  const f = `<f>${xmlEscape(cell.f)}</f>`;
+  const v = cell.v;
+  if (isNum(v)) return `<c r="${ref}"${sa}>${f}<v>${v}</v></c>`;
+  if (typeof v === 'boolean') return `<c r="${ref}"${sa} t="b">${f}<v>${v ? 1 : 0}</v></c>`;
+  if (v && typeof v === 'object' && typeof v.error === 'string') return `<c r="${ref}"${sa} t="e">${f}<v>${xmlEscape(v.error)}</v></c>`;
+  if (typeof v === 'string') return `<c r="${ref}"${sa} t="str">${f}<v>${xmlEscape(v.slice(0, LIMITS.cellChars))}</v></c>`;
+  return `<c r="${ref}"${sa}>${f}</c>`;
+}
+
 /** İçerikten sütun genişliği (karakter; en çok 60) */
 export function autoWidths(rows, max = 60) {
   const w = [];
   for (const row of rows || []) (row || []).forEach((v, i) => {
     const c = cellOf(v);
+    if (c && c.t === 'f') { w[i] = Math.max(w[i] || 6, Math.min(max, String(c.v ?? '').length + 2)); return; }
     const len = c ? (c.t === 'n' ? String(+c.v.toFixed(4)).length : String(c.v).split('\n').reduce((m, l) => Math.max(m, l.length), 0)) : 0;
     w[i] = Math.max(w[i] || 6, Math.min(max, len + 2));
   });

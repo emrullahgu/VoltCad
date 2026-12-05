@@ -123,7 +123,8 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
 ## Kalıcılık
 
 `project.ext.datagrid` (`.vcad` ve tarayıcı proje kaydı): `last` (son kaynak ve parametreler), `layout[kaynak anahtarı]`
-(sütun genişlikleri, sıralama), `profiles` (proje profilleri). Düzenlenen veri çizimin / projenin kendisidir: nesne ve
+(sütun genişlikleri, sıralama), `profiles` (proje profilleri), `formulas` ve `calc` (hücre formülleri ve hesap
+sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlenen veri çizimin / projenin kendisidir: nesne ve
 öznitelikler DXF/DWG ile, devreler ve katalog kayıtları `.vcad` ile taşınır. DXF'e ayrıca bir şey yazılmaz.
 
 ## Varsayımlar ve sınırlar
