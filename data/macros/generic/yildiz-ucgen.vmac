@@ -1,0 +1,2991 @@
+{
+ "format": "voltcad-vmac",
+ "version": 1,
+ "name": "Yıldız / üçgen yol verme",
+ "desc": "Yıldız / üçgen yol verme: hat kontaktörü -Q (ana), yıldız kontaktörü -Q:2, üçgen kontaktörü -Q:3, zaman rölesi -K (gecikmeli açan / kapayan), karşılıklı kilitleme. Motorun ikinci sargı uçları (U2, V2, W2) motor DT'sindeki klemens işlevleriyle gösterilir. Değerler örnektir; kurgusaldır.",
+ "category": "motor",
+ "source": "VoltCAD jenerik örnek (kurgusal; üretici / standart grafiği ya da verisi içermez)",
+ "created": "2026-12-05T00:00:00.000Z",
+ "units": "mm",
+ "base": {
+  "x": 0,
+  "y": 0
+ },
+ "bbox": [
+  -5,
+  -100,
+  135,
+  5
+ ],
+ "variants": [
+  {
+   "key": "A",
+   "label": "Çok hatlı (güç + kumanda)"
+  }
+ ],
+ "defaultVariant": "A",
+ "params": [
+  {
+   "key": "P",
+   "label": "Motor gücü",
+   "unit": "",
+   "default": "15 kW"
+  },
+  {
+   "key": "T",
+   "label": "Yıldız süresi",
+   "unit": "",
+   "default": "6 s"
+  }
+ ],
+ "valueSets": [
+  {
+   "key": "11",
+   "label": "11 kW (örnek)",
+   "values": {
+    "P": "11 kW",
+    "T": "5 s"
+   }
+  },
+  {
+   "key": "15",
+   "label": "15 kW (örnek)",
+   "values": {
+    "P": "15 kW",
+    "T": "6 s"
+   }
+  },
+  {
+   "key": "22",
+   "label": "22 kW (örnek)",
+   "values": {
+    "P": "22 kW",
+    "T": "8 s"
+   }
+  }
+ ],
+ "defaultValueSet": "15",
+ "potentials": [
+  "L1",
+  "L2",
+  "L3",
+  "N"
+ ],
+ "devices": [
+  {
+   "ph": "{=-K?}",
+   "letters": "K",
+   "kind": "coil",
+   "label": "Bobin",
+   "functions": [
+    "r48",
+    "r53",
+    "r60"
+   ],
+   "cap": "1NO+1NC"
+  },
+  {
+   "ph": "{=-M?}",
+   "letters": "M",
+   "kind": "motor",
+   "label": "Motor",
+   "functions": [
+    "r13",
+    "r17",
+    "r22",
+    "r27"
+   ],
+   "cap": ""
+  },
+  {
+   "ph": "{=-Q?}",
+   "letters": "Q",
+   "kind": "coil",
+   "label": "Bobin",
+   "functions": [
+    "r3",
+    "r6",
+    "r9",
+    "r41",
+    "r44"
+   ],
+   "cap": "3P+1NO"
+  },
+  {
+   "ph": "{=-Q?:2}",
+   "letters": "Q",
+   "kind": "coil",
+   "label": "Bobin",
+   "functions": [
+    "r19",
+    "r24",
+    "r29",
+    "r57",
+    "r62"
+   ],
+   "cap": "3P+1NC"
+  },
+  {
+   "ph": "{=-Q?:3}",
+   "letters": "Q",
+   "kind": "coil",
+   "label": "Bobin",
+   "functions": [
+    "r15",
+    "r20",
+    "r25",
+    "r55",
+    "r64"
+   ],
+   "cap": "3P+1NC"
+  },
+  {
+   "ph": "{=-S?}",
+   "letters": "S",
+   "kind": "pbnc",
+   "label": "Buton (açan)",
+   "functions": [
+    "r37"
+   ],
+   "cap": ""
+  },
+  {
+   "ph": "{=-S?:2}",
+   "letters": "S",
+   "kind": "pbno",
+   "label": "Buton (kapayan)",
+   "functions": [
+    "r39"
+   ],
+   "cap": ""
+  }
+ ],
+ "connections": [],
+ "net": {
+  "A": [
+   {
+    "name": "L1",
+    "type": "L",
+    "pins": [
+     "{=-K?}:15",
+     "{=-K?}:16",
+     "{=-K?}:17",
+     "{=-K?}:18",
+     "{=-K?}:A1",
+     "{=-M?}:U1",
+     "{=-M?}:U2/1",
+     "{=-M?}:U2/2",
+     "{=-M?}:V1",
+     "{=-M?}:V2/1",
+     "{=-M?}:V2/2",
+     "{=-M?}:W1",
+     "{=-M?}:W2/1",
+     "{=-M?}:W2/2",
+     "{=-Q?:2}:1",
+     "{=-Q?:2}:2",
+     "{=-Q?:2}:3",
+     "{=-Q?:2}:4",
+     "{=-Q?:2}:5",
+     "{=-Q?:2}:6",
+     "{=-Q?:2}:11",
+     "{=-Q?:2}:12",
+     "{=-Q?:2}:A1",
+     "{=-Q?:3}:1",
+     "{=-Q?:3}:2",
+     "{=-Q?:3}:3",
+     "{=-Q?:3}:4",
+     "{=-Q?:3}:5",
+     "{=-Q?:3}:6",
+     "{=-Q?:3}:11",
+     "{=-Q?:3}:12",
+     "{=-Q?:3}:A1",
+     "{=-Q?}:1",
+     "{=-Q?}:2",
+     "{=-Q?}:3",
+     "{=-Q?}:4",
+     "{=-Q?}:5",
+     "{=-Q?}:6",
+     "{=-Q?}:13",
+     "{=-Q?}:14",
+     "{=-Q?}:A1",
+     "{=-S?:2}:13",
+     "{=-S?:2}:14",
+     "{=-S?}:11",
+     "{=-S?}:12",
+     "↯L1",
+     "↯L1",
+     "↯L2",
+     "↯L3"
+    ]
+   },
+   {
+    "name": "N",
+    "type": "N",
+    "pins": [
+     "{=-K?}:A2",
+     "{=-Q?:2}:A2",
+     "{=-Q?:3}:A2",
+     "{=-Q?}:A2",
+     "↯N"
+    ]
+   }
+  ]
+ },
+ "blocks": {},
+ "entities": [
+  {
+   "ref": "r1",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KESINTI",
+    "insertionPoint": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 3.141592653589793,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KESINTI",
+      "text": "L1",
+      "startPoint": {
+       "x": -3,
+       "y": 0,
+       "z": 0
+      },
+      "endPoint": {
+       "x": -3,
+       "y": 0,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r2",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 0,
+     "y": -5,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 0,
+     "y": -15,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r3",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 0,
+     "y": -20,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?}",
+      "startPoint": {
+       "x": 3,
+       "y": -20,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 3,
+       "y": -20,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "1-2",
+      "startPoint": {
+       "x": 3,
+       "y": -20,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 3,
+       "y": -20,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r4",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KESINTI",
+    "insertionPoint": {
+     "x": 10,
+     "y": 0,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 3.141592653589793,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KESINTI",
+      "text": "L2",
+      "startPoint": {
+       "x": 7,
+       "y": 0,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 7,
+       "y": 0,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r5",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 10,
+     "y": -5,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 10,
+     "y": -15,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r6",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 10,
+     "y": -20,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?}",
+      "startPoint": {
+       "x": 13,
+       "y": -20,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 13,
+       "y": -20,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "3-4",
+      "startPoint": {
+       "x": 13,
+       "y": -20,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 13,
+       "y": -20,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r7",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KESINTI",
+    "insertionPoint": {
+     "x": 20,
+     "y": 0,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 3.141592653589793,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KESINTI",
+      "text": "L3",
+      "startPoint": {
+       "x": 17,
+       "y": 0,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 17,
+       "y": 0,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r8",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 20,
+     "y": -5,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 20,
+     "y": -15,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r9",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 20,
+     "y": -20,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?}",
+      "startPoint": {
+       "x": 23,
+       "y": -20,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 23,
+       "y": -20,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "5-6",
+      "startPoint": {
+       "x": 23,
+       "y": -20,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 23,
+       "y": -20,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r10",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 0,
+      "y": -25,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 0,
+      "y": -48,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 8,
+      "y": -48,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 8,
+      "y": -55,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r11",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 10,
+     "y": -25,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 10,
+     "y": -55,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r12",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 20,
+      "y": -25,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 20,
+      "y": -48,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 12,
+      "y": -48,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 12,
+      "y": -55,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r13",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_MOTOR_SEMA",
+    "insertionPoint": {
+     "x": 10,
+     "y": -60,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-M?}",
+      "startPoint": {
+       "x": 13,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 13,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r14",
+   "e": {
+    "type": "TEXT",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "text": "{$P}",
+    "startPoint": {
+     "x": 16,
+     "y": -63,
+     "z": 0
+    },
+    "textHeight": 2.5,
+    "rotation": 0
+   }
+  },
+  {
+   "ref": "r15",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 30,
+     "y": -40,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:3}",
+      "startPoint": {
+       "x": 33,
+       "y": -40,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 33,
+       "y": -40,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "1-2",
+      "startPoint": {
+       "x": 33,
+       "y": -40,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 33,
+       "y": -40,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r16",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 30,
+     "y": -45,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 30,
+     "y": -55,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r17",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KLEMENS",
+    "insertionPoint": {
+     "x": 30,
+     "y": -60,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-M?}",
+      "startPoint": {
+       "x": 33,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 33,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "W2",
+      "startPoint": {
+       "x": 33,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 33,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r18",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 30,
+     "y": -65,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 30,
+     "y": -75,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r19",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 30,
+     "y": -80,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:2}",
+      "startPoint": {
+       "x": 33,
+       "y": -80,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 33,
+       "y": -80,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "1-2",
+      "startPoint": {
+       "x": 33,
+       "y": -80,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 33,
+       "y": -80,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r20",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 40,
+     "y": -40,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:3}",
+      "startPoint": {
+       "x": 43,
+       "y": -40,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 43,
+       "y": -40,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "3-4",
+      "startPoint": {
+       "x": 43,
+       "y": -40,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 43,
+       "y": -40,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r21",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 40,
+     "y": -45,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 40,
+     "y": -55,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r22",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KLEMENS",
+    "insertionPoint": {
+     "x": 40,
+     "y": -60,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-M?}",
+      "startPoint": {
+       "x": 43,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 43,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "U2",
+      "startPoint": {
+       "x": 43,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 43,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r23",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 40,
+     "y": -65,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 40,
+     "y": -75,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r24",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 40,
+     "y": -80,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:2}",
+      "startPoint": {
+       "x": 43,
+       "y": -80,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 43,
+       "y": -80,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "3-4",
+      "startPoint": {
+       "x": 43,
+       "y": -80,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 43,
+       "y": -80,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r25",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 50,
+     "y": -40,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:3}",
+      "startPoint": {
+       "x": 53,
+       "y": -40,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 53,
+       "y": -40,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "5-6",
+      "startPoint": {
+       "x": 53,
+       "y": -40,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 53,
+       "y": -40,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r26",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 50,
+     "y": -45,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 50,
+     "y": -55,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r27",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KLEMENS",
+    "insertionPoint": {
+     "x": 50,
+     "y": -60,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-M?}",
+      "startPoint": {
+       "x": 53,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 53,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "V2",
+      "startPoint": {
+       "x": 53,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 53,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r28",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 50,
+     "y": -65,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 50,
+     "y": -75,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r29",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_GUC",
+    "insertionPoint": {
+     "x": 50,
+     "y": -80,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:2}",
+      "startPoint": {
+       "x": 53,
+       "y": -80,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 53,
+       "y": -80,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "5-6",
+      "startPoint": {
+       "x": 53,
+       "y": -80,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 53,
+       "y": -80,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r30",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 30,
+      "y": -35,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 30,
+      "y": -30,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 0,
+      "y": -30,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r31",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 40,
+      "y": -35,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 40,
+      "y": -32,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 10,
+      "y": -32,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r32",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 50,
+      "y": -35,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 50,
+      "y": -34,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 20,
+      "y": -34,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r33",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 30,
+      "y": -85,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 30,
+      "y": -90,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 50,
+      "y": -90,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 50,
+      "y": -85,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r34",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 40,
+     "y": -85,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 40,
+     "y": -90,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r35",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KESINTI",
+    "insertionPoint": {
+     "x": 80,
+     "y": 0,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 3.141592653589793,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KESINTI",
+      "text": "L1",
+      "startPoint": {
+       "x": 77,
+       "y": 0,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 77,
+       "y": 0,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r36",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 80,
+     "y": -5,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 80,
+     "y": -10,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r37",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_BUTON_NC",
+    "insertionPoint": {
+     "x": 80,
+     "y": -15,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-S?}",
+      "startPoint": {
+       "x": 83,
+       "y": -15,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -15,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "11-12",
+      "startPoint": {
+       "x": 83,
+       "y": -15,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -15,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r38",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 80,
+     "y": -20,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 80,
+     "y": -25,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r39",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_BUTON_NO",
+    "insertionPoint": {
+     "x": 80,
+     "y": -30,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-S?:2}",
+      "startPoint": {
+       "x": 83,
+       "y": -30,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -30,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "13-14",
+      "startPoint": {
+       "x": 83,
+       "y": -30,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -30,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r40",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 80,
+     "y": -35,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 80,
+     "y": -40,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r41",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_BOBIN",
+    "insertionPoint": {
+     "x": 80,
+     "y": -45,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "_dtClass": "QA",
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?}",
+      "startPoint": {
+       "x": 83,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "A1-A2",
+      "startPoint": {
+       "x": 83,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KONTAKLAR",
+      "text": "3P+1NO",
+      "startPoint": {
+       "x": 83,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r42",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 80,
+     "y": -50,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 80,
+     "y": -90,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r43",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KESINTI",
+    "insertionPoint": {
+     "x": 80,
+     "y": -95,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KESINTI",
+      "text": "N",
+      "startPoint": {
+       "x": 83,
+       "y": -95,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 83,
+       "y": -95,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r44",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_NO",
+    "insertionPoint": {
+     "x": 90,
+     "y": -30,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?}",
+      "startPoint": {
+       "x": 93,
+       "y": -30,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 93,
+       "y": -30,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "13-14",
+      "startPoint": {
+       "x": 93,
+       "y": -30,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 93,
+       "y": -30,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r45",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 90,
+      "y": -25,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 90,
+      "y": -22,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 80,
+      "y": -22,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r46",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 90,
+      "y": -35,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 90,
+      "y": -38,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 80,
+      "y": -38,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r47",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 100,
+      "y": -40,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 100,
+      "y": -38,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 90,
+      "y": -38,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r48",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_BOBIN",
+    "insertionPoint": {
+     "x": 100,
+     "y": -45,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-K?}",
+      "startPoint": {
+       "x": 103,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 103,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "A1-A2",
+      "startPoint": {
+       "x": 103,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 103,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KONTAKLAR",
+      "text": "1NO+1NC",
+      "startPoint": {
+       "x": 103,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 103,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r49",
+   "e": {
+    "type": "TEXT",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "text": "{$T}",
+    "startPoint": {
+     "x": 104,
+     "y": -47,
+     "z": 0
+    },
+    "textHeight": 2,
+    "rotation": 0
+   }
+  },
+  {
+   "ref": "r50",
+   "e": {
+    "type": "LWPOLYLINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "flag": 0,
+    "vertices": [
+     {
+      "x": 100,
+      "y": -50,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 100,
+      "y": -53,
+      "z": 0,
+      "bulge": 0
+     },
+     {
+      "x": 80,
+      "y": -53,
+      "z": 0,
+      "bulge": 0
+     }
+    ],
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r51",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 100,
+     "y": -38,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 130,
+     "y": -38,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r52",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 110,
+     "y": -38,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 110,
+     "y": -40,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r53",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_NC",
+    "insertionPoint": {
+     "x": 110,
+     "y": -45,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-K?}",
+      "startPoint": {
+       "x": 113,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "15-16",
+      "startPoint": {
+       "x": 113,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r54",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 110,
+     "y": -50,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 110,
+     "y": -55,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r55",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_NC",
+    "insertionPoint": {
+     "x": 110,
+     "y": -60,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:3}",
+      "startPoint": {
+       "x": 113,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "11-12",
+      "startPoint": {
+       "x": 113,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r56",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 110,
+     "y": -65,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 110,
+     "y": -70,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r57",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_BOBIN",
+    "insertionPoint": {
+     "x": 110,
+     "y": -75,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "_dtClass": "QA",
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:2}",
+      "startPoint": {
+       "x": 113,
+       "y": -75,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -75,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "A1-A2",
+      "startPoint": {
+       "x": 113,
+       "y": -75,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -75,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KONTAKLAR",
+      "text": "3P+1NC",
+      "startPoint": {
+       "x": 113,
+       "y": -75,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 113,
+       "y": -75,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r58",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 110,
+     "y": -80,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 110,
+     "y": -88,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r59",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 130,
+     "y": -38,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 130,
+     "y": -40,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r60",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_NO",
+    "insertionPoint": {
+     "x": 130,
+     "y": -45,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-K?}",
+      "startPoint": {
+       "x": 133,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "17-18",
+      "startPoint": {
+       "x": 133,
+       "y": -45,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -45,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r61",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 130,
+     "y": -50,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 130,
+     "y": -55,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r62",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_KONTAK_NC",
+    "insertionPoint": {
+     "x": 130,
+     "y": -60,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:2}",
+      "startPoint": {
+       "x": 133,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "11-12",
+      "startPoint": {
+       "x": 133,
+       "y": -60,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -60,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r63",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 130,
+     "y": -65,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 130,
+     "y": -70,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r64",
+   "e": {
+    "type": "INSERT",
+    "colorIndex": 256,
+    "name": "VC_BOBIN",
+    "insertionPoint": {
+     "x": 130,
+     "y": -75,
+     "z": 0
+    },
+    "xScale": 10,
+    "yScale": 10,
+    "rotation": 0,
+    "_dtClass": "QA",
+    "layer": "E-KUMANDA",
+    "attribs": [
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "DT",
+      "text": "{=-Q?:3}",
+      "startPoint": {
+       "x": 133,
+       "y": -75,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -75,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "BN",
+      "text": "A1-A2",
+      "startPoint": {
+       "x": 133,
+       "y": -75,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -75,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     },
+     {
+      "type": "ATTRIB",
+      "layer": "E-KUMANDA",
+      "colorIndex": 256,
+      "tag": "KONTAKLAR",
+      "text": "3P+1NC",
+      "startPoint": {
+       "x": 133,
+       "y": -75,
+       "z": 0
+      },
+      "endPoint": {
+       "x": 133,
+       "y": -75,
+       "z": 0
+      },
+      "textHeight": 1.6,
+      "rotation": 0,
+      "xScale": 1,
+      "halign": 0,
+      "valign": 2,
+      "flags": 0
+     }
+    ],
+    "zScale": 1,
+    "columnSpacing": 0,
+    "rowSpacing": 0
+   }
+  },
+  {
+   "ref": "r65",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 130,
+     "y": -80,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 130,
+     "y": -88,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  },
+  {
+   "ref": "r66",
+   "e": {
+    "type": "LINE",
+    "layer": "E-KUMANDA",
+    "colorIndex": 256,
+    "startPoint": {
+     "x": 80,
+     "y": -88,
+     "z": 0
+    },
+    "endPoint": {
+     "x": 130,
+     "y": -88,
+     "z": 0
+    },
+    "_wire": {}
+   }
+  }
+ ]
+}
