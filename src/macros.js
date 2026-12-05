@@ -701,17 +701,22 @@ export function assignDesignations(phs, taken, opt = {}) {
   const dtMap = {}, warnings = [];
   const start = Number.isInteger(opt.start) && opt.start > 0 ? opt.start : 1;
   const list = [...phs].sort(placeholderOrder);
+  // 1. geçiş: elle verilen (sabit) DT'ler önce ayrılır; otomatik numara bunlarla çakışamaz
+  const fixedDone = new Set();
   for (const ph of list) {
     const fx = opt.fixed?.[ph];
-    if (fx != null && String(fx).trim()) {
-      const lv = productLevels(fx);
-      if (lv) {
-        const t = '-' + lv.join('.');
-        if (taken.has(t)) warnings.push(`${t} projede zaten var (elle verildi)`);
-        dtMap[ph] = t; taken.add(t); continue;
-      }
-      warnings.push(`"${fx}" geçerli DT değil — otomatik numara verildi`);
+    if (fx == null || !String(fx).trim()) continue;
+    const lv = productLevels(fx);
+    if (!lv) { warnings.push(`"${fx}" geçerli DT değil — otomatik numara verildi`); continue; }
+    const t = '-' + lv.join('.');
+    if (taken.has(t)) {
+      warnings.push(Object.values(dtMap).includes(t) ? `${t} birden çok yer tutucuya elle verildi` : `${t} projede zaten var (elle verildi)`);
     }
+    dtMap[ph] = t; taken.add(t); fixedDone.add(ph);
+  }
+  // 2. geçiş: kalan yer tutuculara sıradaki boş numara
+  for (const ph of list) {
+    if (fixedDone.has(ph)) continue;
     const p = parsePlaceholder(ph);
     if (!p) continue;
     let n = start;
