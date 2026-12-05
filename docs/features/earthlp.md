@@ -22,10 +22,10 @@ Araçlar menüsü: "Topraklama yöntemi ve UTp(tf) eğrisi…", "Yıldırım ris
 
 ## Model ve kalıcılık
 
-- **Yöntem seçimi:** `project.ext.earthing = {method: 'en50522'|'tr'|'manual', profiles: {<id>: {noktalar?, surum?, kaynak_madde?, kullanici_dogruladi, dogrulama_tarihi, dogrulayan}}}` (`.vcad` proje verisi). Hiç seçilmemiş projede yöntem yoktur → **eski davranış** (yalnız elle UTp); böylece eski projelerin sonuçları değişmez. Seçim TOPRAKYONTEM'den ya da TOPRAKAG formundan yapılır.
+- **Yöntem seçimi:** `project.ext.earthing = {method: 'en50522'|'tr'|'manual', profiles: {<id>: {noktalar?, surum?, kaynak_madde?, kullanici_dogruladi, dogrulama_tarihi, dogrulayan}}}` (`.vcad` proje verisi). Hiç seçilmemiş projede yöntem yoktur → **eski davranış** (yalnız elle UTp); böylece eski projelerin sonuçları değişmez. Seçim TOPRAKYONTEM'den ya da TOPRAKAG formundan yapılır. TOPRAKYONTEM penceresini açıp kapatmak projeyi değiştirmez: `ext.earthing` ancak kullanıcı bir alanı (yöntem, noktalar, kaynak, doğrulama) değiştirdiğinde oluşturulur; "— seçilmedi —" seçeneği yöntemi `null` bırakır.
 - **Profil verisi:** `data/regs/earthing/en50522.json`, `data/regs/earthing/tr-topraklama.json` — biçim `voltcad-earthing-utp`, alanlar `{surum, kaynak_madde, kullanici_dogruladi, noktalar: [[tf s, UTp V], …]}`. Dağıtılan dosyalarda `kullanici_dogruladi: false`'tur; doğrulama yalnız projede kullanıcı tarafından işaretlenir. Kullanıcı noktaları girerse dağıtılan noktaların yerine geçer ve doğrulama bayrağı sıfırlanır (yeniden doğrulanmalı).
 - **IEEE 80 ağı:** `project.ext.earthgrid` (mevcut) + yeni `rFactor` alanı. Saf hesap `src/earthgrid.js ieee80(o)`; yöntem girdisi `o.earthMethod`, `o.earthOverride` (`src/earthing/method.js withEarthMethod`).
-- **Risk analizi:** `project.ext.lightning.risk = {input, report}` — `input`: `{NG, RT, special, structure: {L, W, H, Hp, cd}, measures: {lps, peb}, nt, zones: [...], lines: [...]}`. İlk açılışta **kurgusal** örnek veriyle başlar (proje verisi değildir).
+- **Risk analizi:** `project.ext.lightning.risk = {input, report}` — `input`: `{NG, RT, special, structure: {L, W, H, Hp, cd}, measures: {lps, peb}, nt, zones: [...], lines: [...]}`. İlk açılışta **kurgusal** örnek veriyle başlar (proje verisi değildir): örnek `input.sample = true` ile işaretlidir ve pencere/Hesap sekmesi açılınca projeye **yazılmaz**; kullanıcı ilk alanı değiştirdiğinde girdiler projeye kaydedilir ve işaret kalkar. İşaretli örnek `riskOutcome` (FV SPD / YK), kural paketi ve "sınıfı uygula" düğmesi tarafından yok sayılır. Bozuk / elle düzenlenmiş `.vcad`'deki `null` bölge ve hat öğeleri atlanır.
 - **Saf modüller:** `src/earthing/method.js` (profil, enterpolasyon, UE, bulgu), `src/lightning/risk.js` (risk hesabı, önlem seçimi, `riskOutcome`), `src/rules/earthlp.js` (kural paketi). Arayüz: `src/ext/earthlp.js`; değişen dosyalar `src/earthgrid.js`, `src/ext/earthgrid.js`, `src/ext/lightning.js`, `src/pv/spd.js`, `src/pv/elecdesign.js`.
 
 ## Bağıntılar — topraklama
@@ -38,7 +38,7 @@ Araçlar menüsü: "Topraklama yöntemi ve UTp(tf) eğrisi…", "Yıldırım ris
 
 ## Bağıntılar — IEC 62305-2:2010 (R1)
 
-Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, CI, CT, CE), Ek B (PTA, PB, PSPD/PEB, KS3, PTU, PLD, PLI, CLD/CLI) ve Ek C (rt, rp, rf, hz, LT, LF, LO) tablolarının sayısal değerleridir (`src/lightning/risk.js` sabitleri; numaralar doğrulanmalı).
+Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, CI, CT, CE), Ek B (PTA, PB, PSPD/PEB, KS3, PTU, PLD, PLI, CLD/CLI) ve Ek C (rt, rp, rf, hz, LT, LF, LO) tablolarının sayısal değerleridir (`src/lightning/risk.js` sabitleri; numaralar doğrulanmalı). IEC 62305-2:2010 tablo eşlemesi: CLD/CLI Tablo B.4, PLD Tablo B.8, PLI Tablo B.9 (enerji hattı 1 / 0,6 / 0,3 / 0,16 / 0,1; haberleşme hattı 1 / 0,5 / 0,2 / 0,08 / 0,04 — UW = 1 / 1,5 / 2,5 / 4 / 6 kV).
 
 - **Toplama alanları:** AD = L·W + 2·(3H)·(L + W) + π·(3H)² (çıkıntı Hp varsa AD′ = π·(3Hp)², büyük olan); AM = 2·500·(L + W) + π·500²; AL = 40·LL; AI = 4000·LL (LL bilinmiyorsa 1000 m); ADJ: hat ucundaki bitişik yapının AD'si.
 - **Olay sayıları [1/yıl]:** ND = NG·AD·CD·10⁻⁶; NM = NG·AM·10⁻⁶; NL = NG·AL·CI·CE·CT·10⁻⁶; NI = NG·AI·CI·CE·CT·10⁻⁶; NDJ = NG·ADJ·CDJ·CT·10⁻⁶.

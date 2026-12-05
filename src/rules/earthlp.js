@@ -37,7 +37,8 @@ export function earthLpFindings(project) {
   }
   const lt = project?.ext?.lightning;
   const risk = lt?.risk;
-  if (risk && typeof risk === 'object' && risk.input) {
+  // işaretli KURGUSAL örnek (input.sample, YILDIRIMRISK başlangıç verisi) proje verisi değildir → bulgu üretmez
+  if (risk && typeof risk === 'object' && risk.input && typeof risk.input === 'object' && !risk.input.sample) {
     let sel;
     try { sel = protectionSelection(clone(risk.input)); } catch (err) { sel = { ok: false, errors: [String(err?.message || err)] }; }
     if (!sel.ok) out.push({ code: 'LPR.INPUT', severity: 'unchecked', key: 'risk|input', message: `Yıldırım risk analizi: ${(sel.errors || []).join('; ')}` });

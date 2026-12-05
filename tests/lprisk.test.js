@@ -146,7 +146,7 @@ test('katsayı yardımcıları: AD (çıkıntı), AM, PLD/PLI sütun seçimi, fm
   within(collectionAreaM(10, 10), 2 * 500 * 20 + Math.PI * 250000);
   assert.equal(uwIndex(2), 1); assert.equal(uwIndex(0.5), 0); assert.equal(uwIndex(10), 4);
   assert.equal(pldOf('rs1', 4), 0.04); assert.equal(pldOf('unsh', 6), 1);
-  assert.equal(pliOf('telecom', 1.5), 0.2); assert.equal(pliOf('power', 6), 0.1);
+  assert.equal(pliOf('telecom', 1.5), 0.5); assert.equal(pliOf('power', 6), 0.1);
   assert.equal(fmtE(3.754673e-5), '3,75·10⁻⁵'); assert.equal(fmtE(3.754673e-5, 2, true), '3,75·10^-5');
   assert.equal(RT_DEFAULT.L1, 1e-5);
   assert.equal(riskR1(sampleInput()).ok, true); // kurgusal başlangıç verisi hesaplanabilir

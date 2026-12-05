@@ -50,7 +50,7 @@ export const SPD_OPTS = [opt('none', 'SPD yok', 1), opt('III-IV', 'LPL III–IV'
 export const KS3_OPTS = [opt('loop50', 'Ekransız, döngü önlemi yok (≈ 50 m²)', 1), opt('loop10', 'Ekransız, büyük döngüden kaçınılmış (≈ 10 m²)', 0.2), opt('loop05', 'Ekransız, döngüden kaçınılmış (≈ 0,5 m²)', 0.01), opt('shield', 'Ekranlı / metal boru içinde', 0.0001)];
 /** Tablo B.6 — PTU (hat girişinde dokunma koruma önlemi) */
 export const PTU_OPTS = [opt('none', 'Önlem yok', 1), opt('notice', 'Uyarı levhaları', 0.1), opt('insul', 'Elektriksel yalıtım', 0.01), opt('restrict', 'Fiziksel engel', 0)];
-/** Tablo B.9 — CLD / CLI (hat ekranı, topraklama, yalıtma) */
+/** Tablo B.4 — CLD / CLI (hat ekranı, topraklama, yalıtma) */
 export const CLD_OPTS = [
   Object.freeze({ key: 'aerial_unsh', label: 'Havai, ekransız', cld: 1, cli: 1 }),
   Object.freeze({ key: 'buried_unsh', label: 'Yeraltı, ekransız', cld: 1, cli: 1 }),
@@ -71,7 +71,7 @@ export const PLD_ROWS = [
   Object.freeze({ key: 'rs1', label: 'Ekranlı, bağlı, RS ≤ 1 Ω/km', p: [0.6, 0.4, 0.2, 0.04, 0.02] }),
 ];
 /** Tablo B.9 (PLI) — hat türü × UW */
-export const PLI_ROWS = { power: [1, 0.6, 0.3, 0.16, 0.1], telecom: [0.4, 0.2, 0.1, 0.04, 0.02] };
+export const PLI_ROWS = { power: [1, 0.6, 0.3, 0.16, 0.1], telecom: [1, 0.5, 0.2, 0.08, 0.04] };
 /** Tablo C.3 — rt (zemin / döşeme türü) */
 export const RT_OPTS = [opt('agri', 'Toprak, beton (≤ 1 kΩ)', 1e-2), opt('marble', 'Mermer, seramik (1–10 kΩ)', 1e-3), opt('gravel', 'Çakıl, halı, moket (10–100 kΩ)', 1e-4), opt('asphalt', 'Asfalt, linolyum, ahşap (≥ 100 kΩ)', 1e-5)];
 /** Tablo C.4 — rp (yangın önlemleri) */
@@ -124,9 +124,13 @@ export const collectionAreaM = (L, W) => 2 * AM_DIST * (L + W) + Math.PI * AM_DI
 export const collectionAreaL = (LL) => 40 * LL;
 export const collectionAreaI = (LL) => 4000 * LL;
 
-/** Örnek (KURGUSAL) başlangıç verisi — proje verisi değildir; kullanıcı kendi değerlerini girer */
+/**
+ * Örnek (KURGUSAL) başlangıç verisi — proje verisi değildir; kullanıcı kendi değerlerini girer.
+ * sample: true işaretlidir: riskOutcome (FV SPD / YK) ve kural paketi işaretli örneği yok sayar; arayüz ilk düzenlemede işareti kaldırır.
+ */
 export function sampleInput() {
   return {
+    sample: true,
     NG: 4, RT: 1e-5, special: false,
     structure: { L: 15, W: 20, H: 6, Hp: '', cd: 'isolated' },
     measures: { lps: 'none', peb: 'none' },
@@ -145,23 +149,25 @@ export function sampleInput() {
  * @param {object} [over] önlem denemesi: {lps?, peb?, spd?} (zon/hat değerlerini daha iyi olasılıkla geçersiz kılar)
  */
 export function riskR1(inp = {}, over = null) {
+  if (!inp || typeof inp !== 'object') inp = {};
   const errors = [], warnings = [];
   const NG = numv(inp.NG);
   if (!(NG > 0)) errors.push('Yer yıldırım yoğunluğu NG > 0 olmalı [1/km²/yıl]');
-  const s = inp.structure || {};
+  const s = (inp.structure && typeof inp.structure === 'object') ? inp.structure : {};
   const L = numv(s.L), W = numv(s.W), H = numv(s.H), Hp = numv(s.Hp);
   if (!(L > 0) || !(W > 0) || !(H > 0)) errors.push('Yapı boyutları L, W, H > 0 olmalı [m]');
   const CD = pick(CD_OPTS, s.cd, 'isolated');
-  const zones = Array.isArray(inp.zones) && inp.zones.length ? inp.zones : [];
+  const isObj = (x) => x != null && typeof x === 'object'; // elle düzenlenmiş / bozuk .vcad: null öğeler atlanır
+  const zones = Array.isArray(inp.zones) ? inp.zones.filter(isObj) : [];
   if (!zones.length) errors.push('En az bir bölge (zon) tanımlanmalı');
-  const lines = Array.isArray(inp.lines) ? inp.lines : [];
+  const lines = Array.isArray(inp.lines) ? inp.lines.filter(isObj) : [];
   const nzSum = zones.reduce((a, z) => a + (numv(z.nz) || 0), 0);
   const nt = numv(inp.nt) > 0 ? numv(inp.nt) : nzSum;
   if (!(nt > 0)) errors.push('Yapıdaki toplam kişi sayısı nt > 0 olmalı');
   const RT = numv(inp.RT) > 0 ? numv(inp.RT) : RT_DEFAULT.L1;
   if (errors.length) return { ok: false, errors, warnings };
 
-  const meas = inp.measures || {};
+  const meas = isObj(inp.measures) ? inp.measures : {};
   const better = (a, b) => (Number.isFinite(b) ? Math.min(a, b) : a);
   const PB = better(pick(PB_OPTS, meas.lps, 'none'), over?.lps ? pick(PB_OPTS, over.lps) : NaN);
   const PEBs = better(pick(SPD_OPTS, meas.peb, 'none'), over?.peb ? pick(SPD_OPTS, over.peb) : NaN);
@@ -184,7 +190,7 @@ export function riskR1(inp = {}, over = null) {
     const AL = collectionAreaL(LL), AI = collectionAreaI(LL);
     const NL = NG * AL * CI * CE * CT * 1e-6, NI = NG * AI * CI * CE * CT * 1e-6;
     let ADJ = 0, NDJ = 0;
-    const a = l.adj;
+    const a = isObj(l.adj) ? l.adj : null;
     if (a && numv(a.L) > 0 && numv(a.W) > 0 && numv(a.H) > 0) {
       ADJ = collectionAreaD(numv(a.L), numv(a.W), numv(a.H));
       NDJ = NG * ADJ * pick(CD_OPTS, a.cd, 'isolated') * CT * 1e-6;
@@ -242,6 +248,7 @@ export function riskR1(inp = {}, over = null) {
  */
 export function protectionSelection(inp = {}, { plain = false } = {}) {
   const E = (v) => fmtE(v, 2, plain);
+  if (!inp || typeof inp !== 'object') inp = {};
   const base = riskR1(inp);
   if (!base.ok) return { ok: false, errors: base.errors, base };
   const curCls = ['IV', 'III', 'II', 'I', 'I+', 'metal'].includes(inp.measures?.lps) ? inp.measures.lps : null;
@@ -265,11 +272,12 @@ export function protectionSelection(inp = {}, { plain = false } = {}) {
 }
 
 /**
- * Proje verisinden (ext.lightning.risk) YKS sonucu — lightning.js ve FV SPD (pv/spd.js) için.
+ * Proje verisinden (ext.lightning.risk) YKS sonucu — lightning.js ve FV SPD (pv/spd.js) için. İşaretli örnek (input.sample) → null.
  * @returns {{cls: string|null, required: boolean, achieved: boolean, R1: number, RT: number}|null}
  */
 export function riskOutcome(riskState) {
-  if (!riskState || typeof riskState !== 'object' || !riskState.input) return null;
+  if (!riskState || typeof riskState !== 'object' || !riskState.input || typeof riskState.input !== 'object') return null;
+  if (riskState.input.sample) return null; // kurgusal örnek veri proje sonucu değildir
   let sel;
   try { sel = protectionSelection(riskState.input); } catch { return null; }
   if (!sel?.ok) return null;

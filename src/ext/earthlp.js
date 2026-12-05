@@ -30,22 +30,55 @@ const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));
 // Proje durumu
 // =====================================================================================
 let fbEarth = null, fbRisk = null;
-/** ext.earthing (yöntem + profil geçersiz kılmaları); yoksa oluşturur */
-export function earthState() {
+/**
+ * ext.earthing (yöntem + profil geçersiz kılmaları). create = false: salt okunur — ayar yoksa null döner, proje DEĞİŞMEZ
+ * (yöntem seçilmemiş / eski proje yalnız pencere açılıp kapanınca EN 50522 eğrisine geçmez). create = true: kullanıcı bir alanı
+ * değiştirdiğinde oluşturulur (yeni ayarın yöntemi null: "seçilmedi"; seçim kullanıcıdan gelir).
+ */
+export function earthState(create = false) {
   const H = getHost();
-  if (!H?.project?.()) return (fbEarth ||= { method: DEFAULT_METHOD, profiles: {} });
-  const x = extData(EARTH_KEY, { method: DEFAULT_METHOD, profiles: {} });
-  if (!METHODS.some((m) => m.id === x.method)) x.method = DEFAULT_METHOD;
+  const p = H?.project?.();
+  if (!p) return (fbEarth ||= { method: null, profiles: {} });
+  const has = p.ext?.[EARTH_KEY] && typeof p.ext[EARTH_KEY] === 'object';
+  if (!has && !create) return null;
+  const x = extData(EARTH_KEY, { method: null, profiles: {} });
   if (!x.profiles || typeof x.profiles !== 'object') x.profiles = {};
   return x;
 }
-/** ext.lightning.risk ({input, report}); yoksa örnek girdiyle oluşturur */
+/** Projedeki yöntem (geçersiz/eksikse null — "seçilmedi") */
+const methodOf = (x) => (METHODS.some((m) => m.id === x?.method) ? x.method : null);
+
+const isObj = (x) => x != null && typeof x === 'object';
+/** Bozuk / elle düzenlenmiş girdide null bölge ve hatları ayıklar (form ve hesap kırılmasın) */
+function sanitizeRisk(rs) {
+  const inp = rs.input;
+  inp.zones = Array.isArray(inp.zones) ? inp.zones.filter(isObj) : [];
+  inp.lines = Array.isArray(inp.lines) ? inp.lines.filter(isObj) : [];
+  if (!isObj(inp.structure)) inp.structure = {};
+  if (!isObj(inp.measures)) inp.measures = {};
+  return rs;
+}
+/**
+ * ext.lightning.risk ({input, report}). Projede yoksa KURGUSAL örnek girdiyle (input.sample = true) geçici bir durum döner — projeye
+ * YAZILMAZ; kullanıcı ilk değişikliği yaptığında commitRisk ile projeye eklenir ve örnek işareti kalkar.
+ */
 export function riskState() {
   const H = getHost();
-  if (!H?.project?.()) return (fbRisk ||= { input: sampleInput(), report: false });
-  const lt = extData(LKEY, clone(LPS_DEFAULTS));
-  if (!lt.risk || typeof lt.risk !== 'object' || !lt.risk.input) lt.risk = { input: sampleInput(), report: false };
-  return lt.risk;
+  const p = H?.project?.();
+  if (!p) return (fbRisk ||= { input: sampleInput(), report: false });
+  const lt = p.ext?.[LKEY];
+  if (isObj(lt?.risk) && isObj(lt.risk.input)) return sanitizeRisk(lt.risk);
+  return { input: sampleInput(), report: false };
+}
+/** Kullanıcı düzenlemesi: durumu projeye bağlar (gerekirse), örnek işaretini kaldırır ve kaydeder */
+export function commitRisk(rs) {
+  if (rs?.input) delete rs.input.sample;
+  if (getHost()?.project?.()) {
+    const lt = extData(LKEY, clone(LPS_DEFAULTS));
+    if (lt.risk !== rs) lt.risk = rs;
+  }
+  persist();
+  return rs;
 }
 /** Önerilen YKS sınıfını YK penceresine (ext.lightning.cls) aktarır */
 export function applyRiskClass(cls) {
@@ -68,22 +101,27 @@ registerMenuItem({ label: 'Topraklama yöntemi ve UTp(tf) eğrisi…', kbd: 'TOP
 
 function methodDialog() {
   const H = getHost(), { h, fmt } = H;
-  const es = earthState();
+  // salt okunur görünüm: pencereyi açıp kapatmak projeyi değiştirmez; ayar ilk kullanıcı değişikliğinde oluşturulur (earthState(true))
+  const view = () => earthState() || { method: null, profiles: {} };
+  const edit = () => earthState(true);
   return H.openDlg((f, resolve, close) => {
     const body = h('div');
     const build = () => {
-      const id = es.method;
-      const ov = es.profiles[id] || null;
-      const prof = id === 'manual' ? null : effectiveProfile(id, ov);
-      const sel = h('select', { 'data-em': 'method', onchange: (e) => { es.method = e.target.value; persist(); build(); } },
+      const es = view();
+      const id = methodOf(es);
+      const ov = es.profiles?.[id] || null;
+      const prof = !id || id === 'manual' ? null : effectiveProfile(id, ov);
+      const sel = h('select', { 'data-em': 'method', onchange: (e) => { edit().method = e.target.value || null; persist(); build(); } },
+        h('option', { value: '', selected: !id }, '— seçilmedi (yalnız elle UTp) —'),
         ...METHODS.map((m) => h('option', { value: m.id, selected: m.id === id }, m.label)));
       const rows = [h('div', { class: 'prop-grid', style: 'grid-template-columns:200px 1fr' }, h('label', {}, 'Proje topraklama yöntemi'), sel)];
       if (!prof) {
-        rows.push(h('p', { class: 'note' }, 'Elle yöntem: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz.'));
+        rows.push(h('p', { class: 'note' }, id ? 'Elle yöntem: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz.'
+          : `Yöntem seçilmedi: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz (eski davranış). Eğri için yöntem seçin (önerilen: ${methodLabel(DEFAULT_METHOD)}).`));
         body.replaceChildren(...rows);
         return;
       }
-      const cur = () => (es.profiles[id] ||= {});
+      const cur = () => { const x = edit(); return (x.profiles[id] ||= {}); };
       const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: 'tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)' }, formatPoints(prof.noktalar));
       const msg = h('div', { class: 'muted', style: 'font-size:11px' });
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value; persist(); } });
@@ -105,7 +143,7 @@ function methodDialog() {
         msg.textContent = errors.length ? errors.join(' · ') : `${points.length} nokta kaydedildi; doğrulama bayrağı kaldırıldı`;
         build();
       };
-      const reset = () => { delete es.profiles[id]; persist(); build(); };
+      const reset = () => { const x = earthState(); if (x?.profiles?.[id]) { delete x.profiles[id]; persist(); } build(); };
       showPreview(prof);
       rows.push(
         h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, prof.aciklama || ''),
@@ -218,7 +256,8 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
 /** Sonuç düğümleri */
 function riskResultNodes(rs, { full = true, onApply = null } = {}) {
   const { h, fmt } = getHost();
-  const sel = protectionSelection(rs.input);
+  let sel;
+  try { sel = protectionSelection(rs.input); } catch (err) { sel = { ok: false, errors: [`Hesap yapılamadı: ${err?.message || err}`] }; }
   if (!sel.ok) return (sel.errors || []).map((e) => h('div', { class: 'bad' }, e));
   const r = sel.base;
   const out = [];
@@ -231,7 +270,7 @@ function riskResultNodes(rs, { full = true, onApply = null } = {}) {
   out.push(h('div', { style: 'margin-top:6px' }, 'R1 = ', h('b', { 'data-lr': 'R1' }, fmtE(r.R1)), ` ${r.tolerable ? '≤' : '>'} RT = ${fmtE(r.RT)}  `, h('span', { class: r.tolerable ? 'ok' : 'bad' }, r.tolerable ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ')));
   out.push(h('div', { style: 'margin-top:4px', 'data-lr': 'selection' }, h('span', { class: sel.achieved ? 'ok' : 'bad' }, sel.text)));
   if (full && sel.trials.length) out.push(h('div', { style: 'font-size:11px;color:var(--muted)' }, 'Denemeler: ' + sel.trials.map((t) => `YKS ${t.cls}: R1 = ${fmtE(t.R1)}`).join(' · ')));
-  if (onApply && sel.required && ['I', 'II', 'III', 'IV'].includes(sel.cls)) {
+  if (onApply && !rs.input?.sample && sel.required && ['I', 'II', 'III', 'IV'].includes(sel.cls)) {
     const cur = getHost()?.project?.()?.ext?.[LKEY]?.cls;
     out.push(h('div', { class: 'row', style: 'margin-top:6px;gap:6px;align-items:center' },
       h('button', { class: 'btn small', type: 'button', 'data-lr': 'apply', onclick: () => onApply(sel.cls) }, `LPS sınıfını YK'ya uygula (${sel.cls})`),
@@ -244,6 +283,9 @@ function riskResultNodes(rs, { full = true, onApply = null } = {}) {
 const NOTE = 'IEC 62305-2:2010 (Ed. 2) bağıntıları; yalnız insan hayatı kaybı riski R1 hesaplanır (R2–R4 ve ekonomik değerlendirme kapsam dışı). '
   + 'Katsayı seçenekleri standardın Ek A–C tablolarının sayısal değerleridir; tablo/madde numaraları lisanslı metinden doğrulanmalıdır. '
   + 'Tüm girdiler proje girdisidir; başlangıç verisi KURGUSAL bir örnektir. Önerilen sınıf, sınıf IV → I sırasıyla eşleşen eş potansiyel bağlama SPD\'si ile ilk R1 ≤ RT sağlayan sınıftır.';
+
+const SAMPLE_NOTE = 'Gösterilen değerler KURGUSAL örnek veridir; proje sonucu sayılmaz (FV SPD seçimi, YK ve bulgular bu örneği kullanmaz). '
+  + 'Bir alanı değiştirdiğinizde girdiler projeye kaydedilir.';
 
 function applyAndToast(cls) {
   const H = getHost();
@@ -258,17 +300,20 @@ function riskDialog() {
   dlg?.classList.add('wide');
   return H.openDlg((f, resolve, close) => {
     const res = h('div', { class: 'result', 'data-lr': 'result', style: 'max-height:30vh;overflow:auto' });
-    const upd = () => { persist(); res.replaceChildren(...riskResultNodes(rs, { onApply: (c) => { applyAndToast(c); upd(); } })); };
-    const rep = h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; persist(); } });
+    // ilk çizim kaydetmez (örnek veri projeye yazılmaz); kullanıcı değişikliği commitRisk ile projeye bağlanır
+    const render = () => res.replaceChildren(...riskResultNodes(rs, { onApply: (c) => { applyAndToast(c); render(); } }));
+    const upd = () => { commitRisk(rs); render(); };
+    const rep = h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; commitRisk(rs); } });
     f.append(h('h2', {}, 'Yıldırım risk analizi — IEC 62305-2 (R1)'),
       h('div', { style: 'max-height:42vh;overflow:auto;padding-right:6px' }, riskForm(rs, upd)),
       res,
       h('label', { class: 'chk' }, rep, 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'),
+      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:#c98a00' }, SAMPLE_NOTE) : null,
       h('p', { class: 'note' }, NOTE),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, 'Örnek veriye dön'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); if (getHost()?.project?.()?.ext?.[LKEY]?.risk === rs) persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, 'Örnek veriye dön'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
-    upd();
+    render();
   }).then((v) => { dlg?.classList.remove('wide'); return v; });
 }
 
@@ -282,15 +327,17 @@ registerCalc({
     const H = getHost(), { h } = H;
     const rs = riskState();
     const res = h('div', { class: 'result', 'data-lr': 'calc-result' });
-    const upd = () => { persist(); res.replaceChildren(...riskResultNodes(rs, { full: false, onApply: (c) => { applyAndToast(c); upd(); } })); };
+    const render = () => res.replaceChildren(...riskResultNodes(rs, { full: false, onApply: (c) => { applyAndToast(c); render(); } }));
+    const upd = () => { commitRisk(rs); render(); };
     const wrap = h('div', {}, riskForm(rs, upd, { cols: 'minmax(0,1.4fr) minmax(84px,1fr)' }), res,
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; persist(); } }), 'Elektrik hesap raporuna ekle'),
+      rs.input.sample ? h('p', { class: 'note', style: 'color:#c98a00' }, SAMPLE_NOTE) : null,
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; commitRisk(rs); } }), 'Elektrik hesap raporuna ekle'),
       h('div', { class: 'row', style: 'gap:6px;margin-top:6px' },
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YILDIRIMRISK') }, 'Geniş pencere (YILDIRIMRISK)'),
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YK') }, 'Yıldırım komutları (YK)'),
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TOPRAKYONTEM') }, 'Topraklama yöntemi')),
       h('p', { class: 'note' }, NOTE));
-    upd();
+    render();
     return wrap;
   },
 });
@@ -305,7 +352,9 @@ registerReportSection((D, ctx = {}) => {
   const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
   const E = (v) => fmtE(v, 2, true);
   D.heading('Yıldırım risk analizi — IEC 62305-2:2010 (insan hayatı kaybı R1)', 2);
-  const sel = protectionSelection(rs.input, { plain: true });
+  let sel;
+  try { sel = protectionSelection(rs.input, { plain: true }); } catch (err) { sel = { ok: false, errors: [String(err?.message || err)] }; }
+  if (rs.input.sample) D.para('Uyarı: girdiler KURGUSAL örnek veridir — proje sonucu değildir.', 8.5, { color: WARNC, gap: 0.6 });
   if (!sel.ok) {
     D.para('Hesap yapılamadı: ' + (sel.errors || []).join('; '), 9, { color: BADC });
     ctx.issues?.push('Yıldırım risk analizi: girdiler eksik/hatalı');
