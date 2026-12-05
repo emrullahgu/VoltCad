@@ -1,0 +1,387 @@
+// Teknik şartname (S25 kalanı) + fiyat listesi XLSX/PDF içe aktarma.
+//   SPECGEN (SARTNAME, TEKNIKSARTNAME)      keşif kalemleri + katalog nitelikleri + forms/sartname/*.vform → teknik şartname
+//                                           (önizleme, uyarılar; PDF, metin, XLSX; rapor yöneticisine ekleme)
+//   PRICEIMPORT (FIYATAL, FIYATICEAKTAR)    XLSX / PDF / CSV fiyat listesi → sütun eşleme sihirbazı → MALIYET fiyat listesi
+// Rapor kaynağı: registerReportSource('sartname') — forms/sartname/*.vform şablonları RAPORLAR'da da kullanılabilir.
+// Mantık: src/spec/sartname.js, src/prices.js (parsePriceList satır girişi, suggestMapping), src/prices-pdf.js (PDF tablo sezgisi),
+// src/xlsx.js readWorkbook (yalnız okuma). Keşif/maliyet durumu: src/ext/boqcost.js (salt okunur kullanım + liste ekleme).
+// Kalıcılık: proje eklenti verisi extData('budget') (.vcad): seçili şablon, hazırlayan, projeye özel şablonlar, hatırlanan
+// sütun eşlemeleri (başlık imzasına göre). Belge: docs/features/budget.md
+import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSource, extData, getHost } from '../ext-api.js';
+import {
+  parseSpecForm, normalizeSpec, buildSpec, catalogLinks, specText, specReportRows, specTableRows, specPdf, SPEC_SOURCE, SPEC_STATUS,
+} from '../spec/sartname.js';
+import {
+  parsePriceList, suggestMapping, mappingSignature, mappingMissing, normalizeMap, MAP_FIELDS, decodeBytes, detectDelimiter, parseCsv,
+  decimalHint, priceListRows, EXAMPLE_CSV, currencyCode,
+} from '../prices.js';
+import { readPdfTable, priceListPdf } from '../prices-pdf.js';
+import { loadPdfjs } from '../pdfimport.js';
+import { readWorkbook, writeXlsx, XLSX_MIME } from '../xlsx.js';
+import { autoMatch } from '../boqcost.js';
+import { compute, costState } from './boqcost.js';
+import { lookup as catalogLookup, S as CAT } from './catalog.js';
+import { state as reportsState } from './reports.js';
+
+const KEY = 'budget';
+
+// ---------------- şablonlar (Vite: forms/sartname/*.vform metin olarak; Node testlerinde setSpecForms) ----------------
+let RAW = {};
+try { RAW = import.meta.glob('../../forms/sartname/*.vform', { query: '?raw', import: 'default', eager: true }); } catch { RAW = {}; }
+/** Yerleşik şartname şablonları: id → {form, spec} */
+export const SPEC_FORMS = new Map();
+/** Şablon metinlerini yükler ({yol: metin}); hatalılar konsola yazılır */
+export function setSpecForms(map) {
+  SPEC_FORMS.clear();
+  const list = [];
+  for (const [p, text] of Object.entries(map || {})) {
+    const r = parseSpecForm(text);
+    if (!r.form || r.errors.length) { console.warn(`Şartname şablonu ${p}: ${r.errors.join('; ')}`); continue; }
+    list.push(r);
+  }
+  list.sort((a, b) => (a.form.id === 'teknik-sartname' ? -1 : b.form.id === 'teknik-sartname' ? 1 : a.form.name.localeCompare(b.form.name, 'tr')));
+  for (const r of list) SPEC_FORMS.set(r.form.id, { form: r.form, spec: r.spec });
+}
+setSpecForms(RAW);
+
+/** Proje durumu */
+export function budgetState() {
+  const st = extData(KEY, { template: 'teknik-sartname', author: '', forms: {}, profiles: {} });
+  if (!st.forms || typeof st.forms !== 'object') st.forms = {};
+  if (!st.profiles || typeof st.profiles !== 'object') st.profiles = {};
+  return st;
+}
+const persist = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
+
+/** Tüm şablonlar: yerleşik + projeye özel (aynı kimlikte proje şablonu kazanır) */
+export function allSpecForms() {
+  const out = new Map(SPEC_FORMS);
+  for (const [id, o] of Object.entries(budgetState().forms)) {
+    const r = parseSpecForm(JSON.stringify(o));
+    if (r.form && !r.errors.length) out.set(id, { form: { ...r.form, id, project: true }, spec: r.spec });
+  }
+  return out;
+}
+/** Şablon seçimi: kimlik → form + spec (yoksa ilk şablon) */
+export function specTemplate(id = null) {
+  const all = allSpecForms();
+  return all.get(id || budgetState().template) || all.values().next().value || null;
+}
+
+function modelInserts() {
+  const d = getHost()?.modelDoc;
+  if (!d?.order) return [];
+  const out = [];
+  for (const id of d.order) { const e = d.items.get(id)?.e; if (e?.type === 'INSERT' && e.catalogId) out.push(e); }
+  return out;
+}
+const baseName = (H) => String(H?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
+
+/**
+ * Güncel proje için şartname (MALIYET kalemleri + eşlemeler, katalog). id: şablon kimliği; spec: doğrudan şartname tanımı.
+ * @returns {object|null} buildSpec sonucu (+ form)
+ */
+export function makeSpec(id = null, { spec = null, form = null } = {}) {
+  const H = getHost();
+  const tpl = spec ? { spec, form } : specTemplate(id);
+  if (!tpl) return null;
+  const { cost, st } = compute();
+  const P = H?.project?.() || { list: [] };
+  let records = [];
+  try { records = CAT.store.all(); } catch { records = []; }
+  const st2 = budgetState();
+  const res = buildSpec({
+    lines: cost.lines, state: st, spec: tpl.spec, links: catalogLinks(P.list || [], modelInserts(), P.source || null),
+    lookup: (cid) => { try { return catalogLookup(cid); } catch { return null; } }, records,
+    meta: { project: baseName(H), date: new Date().toLocaleDateString('tr-TR'), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
+  });
+  res.form = tpl.form || null;
+  return res;
+}
+
+// ---------------- rapor kaynağı ----------------
+registerReportSource(SPEC_SOURCE, {
+  label: 'Teknik şartname (keşif + katalog)',
+  rows: (ctx, form) => {
+    // rapor yöneticisindeki şablonun kendi şartname tanımı (options.spec); yoksa SARTNAME'de seçili şablon
+    const spec = form?.options?.spec ? normalizeSpec(form.options.spec).spec : null;
+    const res = makeSpec(null, spec ? { spec, form } : {});
+    if (!res) return [];
+    const w = +form?.options?.textWidth || +form?.columns?.find((c) => c.field === 'text')?.w || 150;
+    return specReportRows(res, { width: w, pt: form?.page?.fontPt || 7 });
+  },
+  fields: [['no', 'Madde'], ['poz', 'Poz No'], ['title', 'Kalem / başlık'], ['text', 'Teknik tarif'], ['qty', 'Miktar'], ['unit', 'Birim'], ['status', 'Durum'], ['kind', 'Satır türü'], ['catalogId', 'Katalog kimliği']].map(([key, label]) => ({ key, label })),
+  note: 'Keşif kalemi yok: pano cetveli ya da çizimde sayılabilir sembol yok (MALIYET).',
+});
+
+// ---------------- çıktılar ----------------
+async function saveSpecPdf(res) {
+  const H = getHost();
+  const bytes = await specPdf(res);
+  await H.saveBlob(`${baseName(H)}_sartname.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+}
+async function saveSpecText(res) {
+  const H = getHost();
+  await H.saveBlob(`${baseName(H)}_sartname.txt`, '﻿' + specText(res).replace(/\n/g, '\r\n'), 'text/plain', [{ name: 'Metin', extensions: ['txt'] }]);
+}
+async function saveSpecXlsx(res) {
+  const H = getHost();
+  const bytes = writeXlsx([{ name: 'Şartname', rows: specTableRows(res), freeze: true, autoFilter: true, widths: [8, 14, 30, 34, 10, 8, 24, 10, 50, 90, 16, 50] },
+    { name: 'Uyarılar', rows: [['Madde', 'Kalem', 'Uyarı'], ...res.warnings.map((w) => [w.no, w.item, w.text])] }], { title: res.title });
+  await H.saveBlob(`${baseName(H)}_sartname.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: 'Excel çalışma kitabı', extensions: ['xlsx'] }]);
+}
+/** Seçili şablonu rapor yöneticisine (RAPORLAR) projeye özel şablon olarak ekler ve seçer */
+export function addToReports(id = null) {
+  const tpl = specTemplate(id);
+  if (!tpl?.form) return null;
+  const rs = reportsState();
+  const { project, ...form } = tpl.form;
+  rs.forms[form.id] = JSON.parse(JSON.stringify(form));
+  if (!rs.selected.includes(form.id)) rs.selected.push(form.id);
+  persist();
+  return form.id;
+}
+
+function guard(fn, name) {
+  const H = getHost();
+  return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`${name}: ${err.message}`, true); return null; });
+}
+
+/** SARTNAME penceresi (iletişim kutusu yoksa doğrudan PDF) */
+export async function specFlow() {
+  const H = getHost();
+  if (!H?.openDlg) { const res = makeSpec(); if (res) await saveSpecPdf(res); return res; }
+  const { h } = H;
+  return H.openDlg((dlg, resolve, close) => {
+    const st = budgetState();
+    const all = allSpecForms();
+    let res = null;
+    const sel = h('select', { onchange: (e) => { st.template = e.target.value; persist(); draw(); } },
+      ...[...all.values()].map(({ form }) => h('option', { value: form.id, selected: form.id === (specTemplate()?.form?.id) ? 'selected' : null }, `${form.name}${form.project ? ' (proje)' : ''}`)));
+    const author = h('input', { type: 'text', value: st.author || '', placeholder: 'Hazırlayan', onchange: (e) => { st.author = e.target.value; persist(); draw(); } });
+    const sum = h('div', {});
+    const warnBox = h('div', { style: 'max-height:22vh;overflow:auto' });
+    const prev = h('pre', { style: 'max-height:36vh;overflow:auto;white-space:pre-wrap;font-size:11px;border:1px solid var(--line,#ccc);padding:6px' });
+    const draw = () => {
+      res = makeSpec();
+      if (!res) { sum.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'Şartname şablonu yok (forms/sartname/*.vform).')); return; }
+      const c = res.counts;
+      sum.replaceChildren(h('p', {}, `${c.items} kalem · ${c.mapped} pozlu (${c.complete} tam) · ${c.unmapped} poz eşlenmemiş · ${c.missing} poz listede yok · ${c.nocatalog} katalogsuz · katalog: ${c.linked} bağlı, ${c.guessed} tahmin${c.skipped ? ` · ${c.skipped} hariç` : ''}`));
+      warnBox.replaceChildren(...res.warnings.slice(0, 80).map((w) => h('div', { class: 'note', style: 'margin-top:2px' }, `${w.no}: ${w.text}`)),
+        res.warnings.length > 80 ? h('div', { class: 'note' }, `… ${res.warnings.length - 80} uyarı daha`) : null);
+      prev.textContent = specText(res).split('\n').slice(0, 120).join('\n');
+    };
+    const loadTpl = () => guard(async () => {
+      const f = await pickFile('.vform,.json', [{ name: 'Şartname şablonu (.vform)', extensions: ['vform', 'json'] }]);
+      if (!f) return;
+      const text = typeof f.data === 'string' ? f.data : decodeBytes(new Uint8Array(f.data));
+      const r = parseSpecForm(text);
+      if (!r.form || r.errors.length) throw new Error(r.errors.join('; ') || 'şablon okunamadı');
+      st.forms[r.form.id] = JSON.parse(text.replace(/^﻿/, ''));
+      st.template = r.form.id;
+      persist();
+      close(); resolve(null); specFlow();
+    }, 'Şablon');
+    dlg.append(h('h2', {}, 'Teknik şartname — SARTNAME'),
+      h('div', { class: 'row', style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, h('label', {}, 'Şablon ', sel), h('label', {}, 'Hazırlayan ', author),
+        h('button', { class: 'btn small', type: 'button', onclick: loadTpl }, 'Şablon yükle…')),
+      sum, warnBox, prev,
+      h('p', { class: 'muted' }, 'Kalemler ve poz eşlemeleri MALIYET sekmesinden, teknik nitelikler katalogdan (KATALOG) gelir. Poz eşlenmemiş ya da katalog kaydı olmayan kalemler uyarı satırı üretir. Metinler jenerik VoltCAD şablonudur; idarenin şartnamesinin yerine geçmez.'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => { const id = addToReports(); H.toast(`"${id}" rapor yöneticisine eklendi (RAPORLAR)`); }, 'Rapor') }, 'Rapor kitabına ekle'),
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecXlsx(res), 'XLSX') }, 'XLSX'),
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecText(res), 'Metin') }, 'Metin'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => guard(() => saveSpecPdf(res), 'PDF') }, 'PDF'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(res); close(); } }, 'Kapat')));
+    draw();
+  });
+}
+
+// ---------------- fiyat listesi içe aktarma ----------------
+async function pickFile(accept, filters) {
+  const desk = typeof window !== 'undefined' ? window.desktop : null;
+  if (desk?.openFile) { const f = await desk.openFile(filters); return f ? { name: f.name, data: f.data } : null; }
+  if (typeof document === 'undefined') return null;
+  return new Promise((res) => {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = accept;
+    i.onchange = async () => { const f = i.files?.[0]; res(f ? { name: f.name, data: await f.arrayBuffer() } : null); };
+    i.click();
+  });
+}
+
+let pdfjsLoader = null;
+/** Testler: pdf.js modülünü dışarıdan verir */
+export function setPdfjs(lib) { pdfjsLoader = lib ? () => Promise.resolve(lib) : null; }
+async function getPdfjs() {
+  return pdfjsLoader ? pdfjsLoader() : loadPdfjs();
+}
+
+/**
+ * Dosya → sayfalar (satır dizileri). XLSX: tüm sayfalar (src/xlsx.js readWorkbook); PDF: tek tablo (src/prices-pdf.js);
+ * CSV/TXT/TSV: ayraç kestirimi. Her sayfa: {name, rows, labels?, decimalHint?, info?}
+ */
+export async function readPriceSource(name, data) {
+  const ext = String(name).split('.').pop().toLowerCase();
+  const u8 = data instanceof Uint8Array ? data : typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+  if (ext === 'xlsx' || ext === 'xlsm') return { kind: 'xlsx', sheets: readWorkbook(u8).sheets.map((s) => ({ name: s.name, rows: s.rows })) };
+  if (ext === 'pdf') {
+    const t = await readPdfTable(u8, await getPdfjs());
+    if (t.rows.length - (t.header >= 0 ? 1 : 0) < 1) throw new Error('PDF\'te tablo bulunamadı (metin katmanı yok ya da taranmış görüntü — OCR desteklenmez)');
+    return { kind: 'pdf', sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: t.rows, labels: t.labels, headerRow: t.header, info: `${t.pageCount} sayfa, ${t.stats.rows} tablo satırı (${t.stats.merged} kaydırılmış satır birleştirildi, ${t.stats.dropped} tablo dışı satır atıldı)` }] };
+  }
+  const text = decodeBytes(u8);
+  const delim = detectDelimiter(text);
+  return { kind: 'csv', sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: parseCsv(text, delim), decimalHint: decimalHint(delim) }] };
+}
+
+/** Sihirbaz başlangıç yapılandırması: hatırlanan eşleme (aynı başlık imzası) ya da öneri */
+export function initialMapping(sheet) {
+  const sug = suggestMapping(sheet.rows, Number.isInteger(sheet.headerRow) && sheet.headerRow >= 0 ? { headerRow: sheet.headerRow } : {});
+  const sig = mappingSignature(sheet.rows, sug.headerRow);
+  const prof = sig.replace(/\|/g, '') ? budgetState().profiles[sig] : null;
+  if (prof && Array.isArray(prof.map)) {
+    const map = normalizeMap(prof.map, sug.width);
+    if (!mappingMissing(map).length) return { ...sug, map, from: map.map((k) => (k ? 'profile' : null)), missing: [], ok: true, decimal: prof.decimal || null, remembered: true, sig };
+  }
+  return { ...sug, decimal: null, remembered: false, sig };
+}
+
+/** Eşleme ile ayrıştırır (sihirbaz önizlemesi ve içe aktarma) */
+export function parseWithMapping(sheet, cfg, o = {}) {
+  return parsePriceList(sheet.rows, {
+    name: o.name || sheet.name, currency: o.currency, source: o.source || sheet.name, map: cfg.map, headerRow: cfg.headerRow,
+    firstRow: cfg.firstRow ?? cfg.headerRow + 1, decimal: cfg.decimal || null, decimalHint: sheet.decimalHint ?? null, lineLabels: sheet.labels,
+  });
+}
+
+/**
+ * Ayrıştırılmış listeyi MALIYET fiyat listelerine ekler (aynı adlı liste yerine konur; eşlemeler poz numarasıyla korunur),
+ * eşlenmemiş kalemleri otomatik eşler ve eşlemeyi başlık imzasıyla hatırlar.
+ * @returns {{list, replaced: boolean, matched: number}}
+ */
+export function importParsedList(list, { sig = '', cfg = null } = {}) {
+  const st = costState();
+  const old = st.lists.findIndex((l) => l.name === list.name);
+  if (old >= 0) { list.id = st.lists[old].id; st.lists[old] = list; } else st.lists.push(list);
+  for (const it of list.items) if (it.currency && it.currency !== st.currency && !(it.currency in st.rates)) st.rates[it.currency] = '';
+  let matched = 0;
+  try {
+    const { q } = compute();
+    const r = autoMatch(q.rows, st.lists, st.map, { overwrite: false });
+    st.map = r.map; matched = r.matched.length;
+  } catch { /* metraj yok */ }
+  if (sig && sig.replace(/\|/g, '') && cfg) budgetState().profiles[sig] = { map: cfg.map.slice(), decimal: cfg.decimal || null, headerRow: cfg.headerRow };
+  persist();
+  return { list, replaced: old >= 0, matched };
+}
+
+/** FIYATAL: dosya seç → sihirbaz → içe aktar */
+export async function priceImportFlow(file = null) {
+  const H = getHost();
+  const f = file || await pickFile('.xlsx,.xlsm,.pdf,.csv,.txt,.tsv', [{ name: 'Fiyat listesi (XLSX, PDF, CSV)', extensions: ['xlsx', 'xlsm', 'pdf', 'csv', 'txt', 'tsv'] }]);
+  if (!f) return null;
+  const src = await readPriceSource(f.name, f.data);
+  const sheets = src.sheets.filter((s) => s.rows.length);
+  if (!sheets.length) throw new Error('Dosyada satır yok');
+  const st = costState();
+  if (!H?.openDlg) {
+    // iletişim kutusu yok (betik / test): öneri doğrudan uygulanır
+    const s = sheets[0];
+    const cfg = initialMapping(s);
+    if (!cfg.ok) throw new Error(`Sütun eşlemesi kurulamadı: ${cfg.missing.join(', ')} yok`);
+    const r = parseWithMapping(s, cfg, { name: f.name.replace(/\.[^.]+$/, ''), currency: st.currency, source: f.name });
+    if (r.errors.length) throw new Error(r.errors.join('; '));
+    return { ...importParsedList(r.list, { sig: cfg.sig, cfg }), warnings: r.warnings };
+  }
+  return wizard(H, f, src, sheets, st);
+}
+
+function wizard(H, f, src, sheets, st) {
+  const { h } = H;
+  return H.openDlg((dlg, resolve, close) => {
+    let si = 0, cfg = initialMapping(sheets[0]), parsed = null;
+    const name = h('input', { type: 'text', value: f.name.replace(/\.[^.]+$/, ''), style: 'width:22em' });
+    const cur = h('input', { type: 'text', value: st.currency, style: 'width:5em', title: 'Para birimi boş hücrelerde kullanılır', onchange: () => run() });
+    const dec = h('select', { onchange: (e) => { cfg.decimal = e.target.value || null; run(); } },
+      h('option', { value: '' }, 'kendiliğinden'), h('option', { value: ',' }, '1.234,56 (virgül)'), h('option', { value: '.' }, '1,234.56 (nokta)'));
+    const hdr = h('input', { type: 'number', min: '0', style: 'width:5em', title: 'Başlık satırı (1\'den; 0: başlık yok)', onchange: (e) => {
+      const n = Math.min(sheets[si].rows.length, Math.max(0, Math.round(+e.target.value || 0)));
+      cfg = { ...suggestMapping(sheets[si].rows, { headerRow: n - 1 }), decimal: cfg.decimal, remembered: false, sig: cfg.sig };
+      draw();
+    } });
+    const sheetSel = sheets.length > 1 ? h('select', { onchange: (e) => { si = +e.target.value; cfg = initialMapping(sheets[si]); draw(); } }, ...sheets.map((s, i) => h('option', { value: String(i) }, `${s.name} (${s.rows.length} satır)`))) : null;
+    const grid = h('div', { style: 'max-height:42vh;overflow:auto;border:1px solid var(--line,#ccc)' });
+    const sum = h('div', {});
+    const run = () => {
+      parsed = parseWithMapping(sheets[si], cfg, { name: name.value, currency: currencyCode(cur.value, st.currency), source: f.name });
+      const n = parsed.list.items.length;
+      sum.replaceChildren(
+        parsed.errors.length ? h('p', { style: 'color:var(--danger)' }, parsed.errors.join('; ')) : h('p', {}, `${n} poz okunacak${cfg.remembered ? ' (hatırlanan eşleme)' : ''}${sheets[si].info ? ` — ${sheets[si].info}` : ''}`),
+        ...parsed.warnings.slice(0, 12).map((t) => h('div', { class: 'note' }, t)),
+        parsed.warnings.length > 12 ? h('div', { class: 'note' }, `… ${parsed.warnings.length - 12} uyarı daha`) : null);
+    };
+    const draw = () => {
+      const s = sheets[si];
+      hdr.value = String(cfg.headerRow + 1);
+      dec.value = cfg.decimal || '';
+      const width = Math.max(cfg.width || 0, ...s.rows.slice(0, 50).map((r) => r.length));
+      const selects = Array.from({ length: width }, (_, c) => h('select', {
+        title: cfg.from?.[c] === 'content' ? 'içerikten tahmin' : cfg.from?.[c] === 'header' ? 'başlıktan' : '',
+        onchange: (e) => { const k = e.target.value || null; const m = normalizeMap(cfg.map, width); for (let i = 0; i < m.length; i++) if (k && m[i] === k) m[i] = null; m[c] = k; cfg.map = m; cfg.remembered = false; draw(); },
+      }, h('option', { value: '' }, '— yok say —'), ...MAP_FIELDS.map((x) => h('option', { value: x.key, selected: cfg.map[c] === x.key ? 'selected' : null }, x.label))));
+      const start = Math.max(0, cfg.headerRow);
+      const body = s.rows.slice(start, start + 14);
+      grid.replaceChildren(h('table', { class: 'grid', style: 'font-size:11px;border-collapse:collapse' },
+        h('thead', {}, h('tr', {}, h('th', {}, '#'), ...selects.map((x) => h('th', {}, x)))),
+        h('tbody', {}, ...body.map((r, i) => h('tr', { style: start + i === cfg.headerRow ? 'font-weight:bold;opacity:.7' : '' },
+          h('td', { class: 'muted' }, s.labels?.[start + i] || String(start + i + 1)),
+          ...Array.from({ length: width }, (_, c) => h('td', { style: 'padding:1px 4px;white-space:nowrap;max-width:18em;overflow:hidden;text-overflow:ellipsis' }, String(r[c] ?? ''))))))));
+      run();
+    };
+    const ok = () => guard(() => {
+      run();
+      if (parsed.errors.length) { H.toast(parsed.errors.join('; '), true); return; }
+      const sig = mappingSignature(sheets[si].rows, cfg.headerRow);
+      const r = importParsedList(parsed.list, { sig, cfg });
+      H.toast(`"${r.list.name}": ${r.list.items.length} poz ${r.replaced ? 'güncellendi' : 'yüklendi'}; ${r.matched} kalem otomatik eşlendi (MALIYET)`);
+      resolve(r); close();
+    }, 'FIYATAL');
+    dlg.append(h('h2', {}, `Fiyat listesi içe aktar — ${f.name}`),
+      h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' },
+        sheetSel ? h('label', {}, 'Sayfa ', sheetSel) : null, h('label', {}, 'Başlık satırı ', hdr), h('label', {}, 'Ondalık ', dec),
+        h('label', {}, 'Liste adı ', name), h('label', {}, 'Para birimi ', cur)),
+      h('p', { class: 'muted' }, 'Her sütunun üstünden alanı seçin. Zorunlu: Birim Fiyat ve (Poz No ya da Tanım). Aynı başlık düzenindeki dosyalar için eşleme hatırlanır. VoltCAD birim fiyat dağıtmaz; listeyi kullanıcı yükler.'),
+      grid, sum,
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'İçe aktar'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal')));
+    draw();
+  });
+}
+
+/** Kurgusal örnek fiyat listesi (XLSX ve PDF) — sihirbazı denemek için (gerçek fiyat değildir) */
+export async function sampleFiles() {
+  const list = parsePriceList(EXAMPLE_CSV, { name: 'KURGUSAL ÖRNEK (gerçek fiyat değil)' }).list;
+  const xlsx = writeXlsx([{ name: 'Fiyat listesi', rows: [['KURGUSAL ÖRNEK — GERÇEK FİYAT DEĞİLDİR (para birimi XTS: ISO 4217 deneme kodu)'], [], ...priceListRows(list)], header: 3 }], { title: list.name });
+  const pdf = await priceListPdf(list, { note: 'KURGUSAL ÖRNEK — GERÇEK FİYAT DEĞİLDİR. Tutarlar uydurmadır; para birimi XTS (ISO 4217 deneme kodu).' });
+  return { list, xlsx, pdf };
+}
+async function saveSamples() {
+  const H = getHost();
+  const { xlsx, pdf } = await sampleFiles();
+  await H.saveBlob('fiyat-listesi-kurgusal-ornek.xlsx', new Blob([xlsx], { type: XLSX_MIME }), XLSX_MIME, [{ name: 'Excel çalışma kitabı', extensions: ['xlsx'] }]);
+  await H.saveBlob('fiyat-listesi-kurgusal-ornek.pdf', new Blob([pdf], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+}
+
+// ---------------- komutlar ----------------
+registerCommand(['SPECGEN', 'TECHSPEC', 'SARTNAME', 'TEKNIKSARTNAME'], 'specgen');
+registerAction('specgen', () => guard(() => specFlow(), 'SARTNAME'));
+registerCommand(['PRICEIMPORT', 'FIYATAL', 'FIYATICEAKTAR'], 'priceimport');
+registerAction('priceimport', () => guard(() => priceImportFlow(), 'FIYATAL'));
+registerCommand(['PRICESAMPLE', 'FIYATORNEK'], 'pricesample');
+registerAction('pricesample', () => guard(() => saveSamples(), 'Örnek fiyat listesi'));
+registerMenuItem({ label: 'Teknik şartname (keşif + katalog) — SARTNAME', kbd: 'SARTNAME', run: () => getHost().editor.run('specgen') });
+registerMenuItem({ label: 'Fiyat listesi içe aktar (XLSX/PDF/CSV, sütun eşleme) — FIYATAL', kbd: 'FIYATAL', run: () => getHost().editor.run('priceimport') });
+registerExportItem({ label: 'Teknik şartname (PDF)…', kbd: 'SARTNAME', run: () => getHost().editor.run('specgen') });
+
+export { SPEC_STATUS };

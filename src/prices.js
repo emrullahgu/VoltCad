@@ -245,50 +245,91 @@ export function mapHeader(cells) {
 }
 
 /**
- * CSV metninden fiyat listesi.
- * @param {string} text
- * @param {{name?: string, currency?: string, source?: string, decimal?: ','|'.'|null}} o
+ * Fiyat listesi: CSV metninden ya da satır dizisinden (XLSX sayfası, PDF tablosu — src/prices-pdf.js).
+ * @param {string|(string|number|null)[][]} input CSV metni ya da satırlar (hücre: metin ya da sayı; XLSX sayısal hücresi olduğu gibi alınır)
+ * @param {{name?: string, currency?: string, source?: string, decimal?: ','|'.'|null, decimalHint?: ','|'.'|null,
+ *          map?: (string|null)[]|Object<string, number>, headerRow?: number, firstRow?: number, lastRow?: number,
+ *          lineLabels?: (string|number)[], skipRepeatedHeaders?: boolean}} o
+ *   Satır dizisi seçenekleri (sütun eşleme sihirbazı — suggestMapping):
+ *     map: sütun indeksi → alan anahtarı dizisi (['poz', 'desc', null, 'price', …]) ya da {alan: sütun indeksi}; verilirse
+ *          başlık satırı yalnız atlanır (eşleme ondan okunmaz)
+ *     headerRow: başlık satırı indeksi (−1: başlık yok); verilmezse satır dizisinde en iyi eşleşen başlık aranır
+ *          (findHeaderRow), CSV metninde ilk satırdır (önceki davranış)
+ *     firstRow / lastRow: veri satırı aralığı (indeks, dahil); lineLabels: uyarılarda satır numarası yerine etiketler
+ *     skipRepeatedHeaders: başlıkla aynı satırları atla (PDF'te her sayfada yinelenen başlık; satır dizisinde varsayılan açık)
+ *     decimalHint: metin hücreleri için ondalık ipucu (CSV'de ayraçtan gelir)
  * @returns {{list: {id, name, currency, source, date, items: object[]}, warnings: string[], errors: string[]}}
  */
-export function parsePriceList(text, o = {}) {
+export function parsePriceList(input, o = {}) {
   const warnings = [], errors = [];
-  const src = String(text ?? '').replace(/^\ufeff/, '');
-  const delim = detectDelimiter(src);
-  const rows = parseCsv(src, delim);
-  const list = { id: o.id || newListId(), name: String(o.name || 'Fiyat listesi').trim() || 'Fiyat listesi', currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || new Date().toISOString().slice(0, 10), items: [] };
-  if (!rows.length) { errors.push('Dosyada satır yok'); return { list, warnings, errors }; }
-  let { map, known } = mapHeader(rows[0]);
-  let body = rows.slice(1);
-  if (!map.includes('price') || !(map.includes('poz') || map.includes('desc'))) {
-    if (known >= 2) errors.push('Başlık satırında "Birim Fiyat" ve "Poz No" ya da "Tanım" sütunu bulunamadı');
-    else { map = COLUMNS.map((c) => c.key); body = rows; warnings.push('Başlık satırı tanınmadı: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)'); }
-    if (errors.length) return { list, warnings, errors };
+  const isRows = Array.isArray(input);
+  let rows, delim = null;
+  if (isRows) rows = input.map((r) => (Array.isArray(r) ? r : []));
+  else {
+    const src = String(input ?? '').replace(/^﻿/, '');
+    delim = detectDelimiter(src);
+    rows = parseCsv(src, delim);
   }
+  const list = { id: o.id || newListId(), name: String(o.name || 'Fiyat listesi').trim() || 'Fiyat listesi', currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || new Date().toISOString().slice(0, 10), items: [] };
+  if (!rows.length || rows.every((r) => r.every((c) => cellText(c).trim() === ''))) { errors.push('Dosyada satır yok'); return { list, warnings, errors }; }
+  let hRow = Number.isInteger(o.headerRow) ? o.headerRow : isRows ? findHeaderRow(rows).index : 0;
+  if (hRow >= rows.length) hRow = rows.length - 1;
+  let map, start;
+  if (o.map != null) {
+    map = normalizeMap(o.map, rows.reduce((m, r) => Math.max(m, r.length), 0));
+    start = Number.isInteger(o.firstRow) ? o.firstRow : hRow + 1;
+    const miss = mappingMissing(map);
+    if (miss.length) { errors.push(`Sütun eşlemesinde zorunlu alan yok: ${miss.join(', ')}`); return { list, warnings, errors }; }
+  } else if (hRow < 0) {
+    map = COLUMNS.map((c) => c.key);
+    start = Number.isInteger(o.firstRow) ? o.firstRow : 0;
+    warnings.push('Başlık satırı yok: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)');
+  } else {
+    let known;
+    ({ map, known } = mapHeader(rows[hRow].map(cellText)));
+    start = Number.isInteger(o.firstRow) ? o.firstRow : hRow + 1;
+    if (!map.includes('price') || !(map.includes('poz') || map.includes('desc'))) {
+      if (known >= 2) errors.push('Başlık satırında "Birim Fiyat" ve "Poz No" ya da "Tanım" sütunu bulunamadı');
+      else { map = COLUMNS.map((c) => c.key); start = hRow; warnings.push('Başlık satırı tanınmadı: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)'); }
+      if (errors.length) return { list, warnings, errors };
+    }
+  }
+  const last = Number.isInteger(o.lastRow) ? Math.min(o.lastRow, rows.length - 1) : rows.length - 1;
+  // PDF sayfalarında yinelenen başlık satırı (eşlenen sütunların hücreleri başlıkla aynı) atlanır
+  const sig = (r) => map.map((k, c) => (k ? fold(cellText(r[c])).trim() : '')).join('\u0001');
+  const headSig = isRows && hRow >= 0 && o.skipRepeatedHeaders !== false ? sig(rows[hRow]) : null;
+  const body = [];
+  for (let i = Math.max(0, start); i <= last; i++) if (!(headSig != null && i !== hRow && sig(rows[i]) === headSig)) body.push(i);
   const col = (k) => map.indexOf(k);
-  const get = (r, k) => (col(k) >= 0 ? String(r[col(k)] ?? '').trim() : '');
+  const raw = (r, k) => (col(k) >= 0 ? r[col(k)] : null);
+  const get = (r, k) => cellText(raw(r, k)).trim();
   let dec = o.decimal || null;
   if (!dec) {
-    const di = detectDecimalInfo(body.map((r) => get(r, 'price')), decimalHint(delim));
+    // XLSX sayısal hücreleri ayraç taşımaz: kestirime yalnız metin hücreleri girer
+    const texts = body.map((i) => raw(rows[i], 'price')).filter((v) => typeof v !== 'number').map((v) => cellText(v).trim());
+    const di = detectDecimalInfo(texts, isRows ? (o.decimalHint ?? null) : decimalHint(delim));
     dec = di.dec;
     if (di.ambiguous && di.basis !== 'strong') {
       const how = dec === ',' ? '"." binlik, "," ondalık' : dec === '.' ? '"." ondalık, "," binlik' : 'her hücre kendi içinden';
-      warnings.push(`${di.ambiguous} fiyat hücresi "1.250" gibi belirsiz (binlik mi ondalık mı?): ${how} kabul edildi${di.basis === 'hint' ? ` (CSV ayracı "${delim === '\t' ? 'sekme' : delim}")` : ''} — tutarları denetleyin`);
+      warnings.push(`${di.ambiguous} fiyat hücresi "1.250" gibi belirsiz (binlik mi ondalık mı?): ${how} kabul edildi${di.basis === 'hint' && delim ? ` (CSV ayracı "${delim === '\t' ? 'sekme' : delim}")` : ''} — tutarları denetleyin`);
     }
   }
+  const numOf = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v : null) : parseNumber(cellText(v).trim(), dec));
   const seen = new Map();
-  body.forEach((r, i) => {
-    const line = i + (body === rows ? 1 : 2);
+  for (const ri of body) {
+    const r = rows[ri];
+    const line = o.lineLabels?.[ri] ?? ri + 1;
     const poz = get(r, 'poz'), desc = get(r, 'desc');
-    if (!poz && !desc) return;
+    if (!poz && !desc) continue;
     const rawP = get(r, 'price');
-    const price = parseNumber(rawP, dec);
+    const price = rawP ? numOf(raw(r, 'price')) : null;
     if (rawP && price == null) warnings.push(`Satır ${line}: birim fiyat okunamadı ("${rawP}")`);
     if (price != null && price < 0) warnings.push(`Satır ${line}: negatif birim fiyat`);
     const pct = (k, label) => {
-      const raw = get(r, k);
-      if (!raw) return null;
-      const v = parseNumber(raw, dec);
-      if (v == null || v < 0 || v > 100) { warnings.push(`Satır ${line}: ${label} 0–100 aralığında olmalı ("${raw}")`); return null; }
+      const t = get(r, k);
+      if (!t) return null;
+      const v = numOf(raw(r, k));
+      if (v == null || v < 0 || v > 100) { warnings.push(`Satır ${line}: ${label} 0–100 aralığında olmalı ("${t}")`); return null; }
       return v;
     };
     const curCell = get(r, 'currency');
@@ -300,14 +341,135 @@ export function parsePriceList(text, o = {}) {
     };
     if (!poz) warnings.push(`Satır ${line}: poz no yok — "${item.poz}" atandı`);
     const k = fold(item.poz);
-    if (seen.has(k)) { warnings.push(`Satır ${line}: "${item.poz}" pozu yineleniyor (satır ${seen.get(k)}) — sonraki kayıt yok sayıldı`); return; }
+    if (seen.has(k)) { warnings.push(`Satır ${line}: "${item.poz}" pozu yineleniyor (satır ${seen.get(k)}) — sonraki kayıt yok sayıldı`); continue; }
     seen.set(k, line);
     list.items.push(item);
-  });
+  }
   if (!list.items.length) errors.push('Listede geçerli kalem yok');
   const noPrice = list.items.filter((x) => x.price == null).length;
   if (noPrice) warnings.push(`${noPrice} kalemde birim fiyat boş (eşlenirse maliyete girmez)`);
   return { list, warnings, errors };
+}
+
+/** Hücre metni (XLSX sayısal hücresi: JavaScript sayı yazımı, ayraç yok) */
+function cellText(c) { return c == null ? '' : typeof c === 'number' ? (Number.isFinite(c) ? String(c) : '') : String(c); }
+
+// ---------------------------------------------------------------- sütun eşleme sihirbazı (saf mantık; arayüz: src/ext/budget.js FIYATAL)
+
+/** Eşlenebilen alanlar (sihirbazın açılır listesi) */
+export const MAP_FIELDS = COLUMNS.map((c) => ({ key: c.key, label: c.head }));
+
+/** Eşlemede eksik zorunlu alanlar: Birim Fiyat ve (Poz No ya da Tanım) */
+export function mappingMissing(map) {
+  const m = Array.isArray(map) ? map : [];
+  const out = [];
+  if (!m.includes('price')) out.push('Birim Fiyat');
+  if (!m.includes('poz') && !m.includes('desc')) out.push('Poz No ya da Tanım');
+  return out;
+}
+
+/**
+ * Eşlemeyi sütun dizisine çevirir: ['poz', null, …] ya da {poz: 0, price: 3} → width uzunluğunda dizi.
+ * Bilinmeyen alan adı ve aynı alanın ikinci kullanımı atılır (ilk sütun kazanır).
+ */
+export function normalizeMap(map, width = 0) {
+  const keys = new Set(COLUMNS.map((c) => c.key));
+  const arr = [];
+  if (Array.isArray(map)) map.forEach((k, i) => { arr[i] = keys.has(k) ? k : null; });
+  else if (map && typeof map === 'object') for (const [k, i] of Object.entries(map)) if (keys.has(k) && Number.isInteger(i) && i >= 0 && i < 16384) arr[i] = k;
+  const n = Math.max(width, arr.length);
+  const out = [], used = new Set();
+  for (let i = 0; i < n; i++) { const k = arr[i] || null; if (k && !used.has(k)) { used.add(k); out.push(k); } else out.push(null); }
+  return out;
+}
+
+/**
+ * Başlık satırını arar: ilk maxScan satırda mapHeader ile en çok sütunu tanınan satır (zorunlu alanları tanınan satır önceliklidir).
+ * Sayısal hücre başlık sayılmaz. Hiçbir satırda 2 sütun tanınmazsa index 0, ok false.
+ * @returns {{index: number, map: (string|null)[], known: number, ok: boolean}}
+ */
+export function findHeaderRow(rows, maxScan = 40) {
+  let best = { index: 0, map: [], known: 0, ok: false }, bestScore = -1;
+  const n = Math.min(rows?.length || 0, maxScan);
+  for (let i = 0; i < n; i++) {
+    const r = rows[i];
+    if (!Array.isArray(r)) continue;
+    const { map, known } = mapHeader(r.map((c) => (typeof c === 'string' ? c : '')));
+    const ok = !mappingMissing(map).length;
+    const score = known + (ok ? 100 : 0);
+    if (known >= 2 && score > bestScore) { best = { index: i, map, known, ok }; bestScore = score; }
+  }
+  return best;
+}
+
+const isNumCell = (v) => typeof v === 'number' || (typeof v === 'string' && /\d/.test(v) && parseNumber(v) != null);
+/**
+ * Sütun içeriğinden alan tahmini (başlık tanınmayan sütunlar için): para birimi, birim, yüzde, fiyat, poz kodu, tanım.
+ * @param {(string|number)[]} values
+ * @returns {{key: string|null, score: number}}
+ */
+export function guessColumnKind(values) {
+  const v = (values || []).filter((x) => x != null && String(x).trim() !== '');
+  if (!v.length) return { key: null, score: 0 };
+  const s = (x) => String(x).trim();
+  const share = (fn) => v.filter(fn).length / v.length;
+  const cur = share((x) => typeof x === 'string' && s(x).length <= 4 && !!currencyCode(x, '') && !/\d/.test(x));
+  if (cur >= 0.8) return { key: 'currency', score: cur };
+  const unit = share((x) => typeof x === 'string' && UNIT_MAP.has(unitKey(x)));
+  if (unit >= 0.7) return { key: 'unit', score: unit };
+  const nums = v.filter(isNumCell);
+  const numShare = nums.length / v.length;
+  if (numShare >= 0.8) {
+    if (v.some((x) => /%/.test(String(x))) && nums.every((x) => { const y = parseNumber(x); return y != null && y >= 0 && y <= 100; })) return { key: 'waste', score: numShare * 0.6 };
+    return { key: 'price', score: numShare };
+  }
+  const code = share((x) => /^[\p{L}\d][\p{L}\d.\-/_]{1,24}$/u.test(s(x)) && /\d/.test(s(x)));
+  const uniq = new Set(v.map((x) => fold(s(x)))).size / v.length;
+  if (code >= 0.8 && uniq >= 0.9) return { key: 'poz', score: code };
+  const avgLen = v.reduce((a, x) => a + s(x).length, 0) / v.length;
+  if (avgLen >= 6 && share((x) => /\p{L}/u.test(s(x))) >= 0.7) return { key: 'desc', score: Math.min(1, avgLen / 20) };
+  return { key: null, score: 0 };
+}
+
+/**
+ * Sütun eşleme önerisi (FIYATAL sihirbazının başlangıç durumu): başlık satırı ve başlıktan tanınan alanlar; tanınmayan
+ * sütunlar içerikten tahmin edilir (başlık eşleşmesi önceliklidir; bir alan yalnız bir sütuna atanır).
+ * @param {(string|number)[][]} rows
+ * @param {{headerRow?: number, sample?: number}} o headerRow −1: başlık yok
+ * @returns {{headerRow: number, firstRow: number, width: number, map: (string|null)[], from: ('header'|'content'|null)[], missing: string[], ok: boolean}}
+ */
+export function suggestMapping(rows, o = {}) {
+  const list = (rows || []).map((r) => (Array.isArray(r) ? r : []));
+  const width = list.reduce((m, r) => Math.max(m, r.length), 0);
+  const headerRow = Number.isInteger(o.headerRow) ? o.headerRow : findHeaderRow(list).index;
+  const hdr = headerRow >= 0 && list[headerRow] ? list[headerRow].map((c) => (typeof c === 'string' ? c : '')) : [];
+  const map = normalizeMap(hdr.length ? mapHeader(hdr).map : [], width);
+  const from = map.map((k) => (k ? 'header' : null));
+  const firstRow = headerRow + 1;
+  const sample = list.slice(firstRow, firstRow + (o.sample || 200));
+  const used = new Set(map.filter(Boolean));
+  const guesses = [];
+  for (let c = 0; c < width; c++) {
+    if (map[c]) continue;
+    const g = guessColumnKind(sample.map((r) => r[c]));
+    if (g.key && !used.has(g.key)) guesses.push({ c, ...g });
+  }
+  guesses.sort((a, b) => b.score - a.score || a.c - b.c);
+  for (const g of guesses) if (!used.has(g.key)) { map[g.c] = g.key; from[g.c] = 'content'; used.add(g.key); }
+  const missing = mappingMissing(map);
+  return { headerRow, firstRow, width, map, from, missing, ok: !missing.length };
+}
+
+/** Başlık imzası (aynı düzendeki dosyalar için hatırlanan eşleme): başlık hücreleri katlanmış, '|' ile */
+export function mappingSignature(rows, headerRow) {
+  const r = Array.isArray(rows?.[headerRow]) ? rows[headerRow] : [];
+  return r.map((c) => headKey(typeof c === 'string' ? c : '')).join('|');
+}
+
+/** Fiyat listesi → satırlar (başlık + kalemler; şablon CSV ile aynı sütun sırası — XLSX/PDF yazımı için) */
+export function priceListRows(list) {
+  const n = (v) => (v == null ? '' : v);
+  return [COLUMNS.map((c) => c.head), ...(list?.items || []).map((x) => [x.poz, x.desc, x.unit, n(x.price), x.currency, n(x.waste), n(x.labor), x.cat || '', x.match || '', x.note || ''])];
 }
 
 /** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için) */
