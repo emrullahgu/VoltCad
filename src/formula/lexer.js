@@ -139,10 +139,11 @@ export function tokenize(text, { locale = 'tr' } = {}) {
       i += m[0].length;
       continue;
     }
-    // özellik başvurusu [..]
+    // özellik başvurusu [..]; iç köşeli ayraçlar dengeli olmalı: "etiket [birim]" alan adı → [L [m]], [Devre.Ib [A]]
     if (c === '[') {
-      const j = s.indexOf(']', i + 1);
-      if (j < 0) throw new FormulaSyntaxError("Kapanmayan özellik başvurusu ('[')", i);
+      let j = i + 1, depth = 1;
+      for (; j < n; j++) { if (s[j] === '[') depth++; else if (s[j] === ']' && --depth === 0) break; }
+      if (j >= n) throw new FormulaSyntaxError("Kapanmayan özellik başvurusu ('[')", i);
       const path = s.slice(i + 1, j).trim();
       if (!path) throw new FormulaSyntaxError('Boş özellik başvurusu []', i);
       out.push({ type: 'prop', value: path, pos: start });

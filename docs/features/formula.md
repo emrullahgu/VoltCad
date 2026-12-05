@@ -58,7 +58,8 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
   sütununda A1 satır numarası gösterilir.
 - **Özellik başvurusu** (VoltCAD'e özgü; köşeli parantez):
   - `[alan]` ya da `[Devre.alan]`, `[Satır.alan]`, `[Blok.alan]`, `[Nesne.alan]`, `[Kayıt.alan]` — aynı satırın alanı.
-    Alan adı sütun anahtarı, etiketi ya da "etiket [birim]" olabilir (`[Ib]`, `[calc:I]`, `[P]`, `[L [m]]`).
+    Alan adı sütun anahtarı, etiketi ya da "etiket [birim]" olabilir (`[Ib]`, `[calc:I]`, `[P]`, `[L [m]]`). Başvuru
+    içindeki köşeli parantezler dengeli olmalıdır (`[L [m]]` geçerli, `[L [m]` kapanmamış başvuru hatası).
   - `[ad.alan]` — adı verilen satırın alanı. Satır adları kaynağa göre: devrelerde `TP-1/3` (pano/devre no) ve devre no;
     nesne / öznitelik satırlarında UID ve DXF tutamacı; katalogda kayıt kimliği. `[#5.alan]`: A1'de 5. satır.
   - Örnek: `=[Devre.Ib]*1,25`, `=YUVARLA([TP-1/3.Ib];1)`, `=EĞER([P]>3;"3F";"1F")`.
@@ -89,9 +90,17 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
    Döngü kırılınca (formül değişince / silinince) hücreler normal hesaplanır.
 4. Yalnız değeri **değişen** formüller için `onValue` çağrılır; ızgara katmanı sonucu bekleyen düzenleme olarak yazar.
 5. `batch()` içindeki kurma / silmeler tek yeniden hesapla sonuçlanır (yükleme, yapıştırma, aşağı doldurma).
+6. **Büyüyen aralıklar** (aşağı doldurulmuş birikimli toplam `=TOPLA($B$2:B2)`, `…B3`, …): aralık öncülleri kirli
+   hücrelerin (sayfa, sütun) kovalarındaki sıralı satır listesinden ikili aramayla bulunur (maliyet aralık alanıyla
+   değil, içindeki kirli formül sayısıyla orantılı). Değerlendirmede 16 satırdan uzun tek sütun aralıkları hesap içi
+   **sütun önbelleğinden** kopyasız okunur; önbellek her yeniden hesapta sıfırdan kurulur ve hesaplanan formül
+   değeri değiştikçe güncellenir. Tek aralıklı `TOPLA` aynı başlangıçlı bir önceki toplamı kaldığı yerden sürdürür
+   (soldan katlama aynı sırayla yapıldığından sonuç birebir aynıdır; değeri değişen satırı kapsayan kayıt silinir).
 
 Başarım (Node 24, geliştirme makinesi): 10 000 hücrelik zincirde (`A2=A1+1` …) tek girdi değişikliği ≈ 4–13 ms
 (test sınırı < 50 ms); zincirin toplu kurulması ≈ 20–40 ms; 10 000 hücrenin tek aralığa bağlı olduğu yelpaze < 200 ms.
+10 000 satırlık birikimli toplamda (`=TOPLA($B$2:Bn)`, ızgara üzerinden) doldurma ≈ 0,4–0,6 s (önce ≈ 12 s), tek
+girdi değişikliği (10 000 formülün tümü değişir) ≈ 0,1–0,2 s (önce ≈ 8–26 s) — `tests/formula-fix.test.js`.
 
 ## Izgara katmanı (src/formula/gridlayer.js)
 

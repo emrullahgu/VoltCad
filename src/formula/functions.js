@@ -22,9 +22,16 @@ export function registerFunction(def, table = TABLE) {
   if (table === TABLE) DEFS.push(d);
   return d;
 }
+/** Yazılan ad → katlanmış arama anahtarı (toLocaleUpperCase her değerlendirmede pahalı) */
+const LOOKUP_KEYS = new Map();
 /** Ad → tanım (önce ek tablo) */
 export function lookupFunction(name, extra = null) {
-  const k = foldName(name).replace(/^_XLFN\./, '').replace(/^_XLWS\./, '');
+  let k = LOOKUP_KEYS.get(name);
+  if (k === undefined) {
+    k = foldName(name).replace(/^_XLFN\./, '').replace(/^_XLWS\./, '');
+    if (LOOKUP_KEYS.size > 4096) LOOKUP_KEYS.clear();
+    LOOKUP_KEYS.set(name, k);
+  }
   return (extra && extra.get(k)) || TABLE.get(k) || null;
 }
 /** Yerleşik işlev listesi (belgeleme / otomatik tamamlama) */
@@ -51,7 +58,10 @@ function nums(args, ctx, { direct = true } = {}) {
   const out = [];
   for (const a of args) {
     if (isMissing(a)) continue;
-    if (isArr(a)) {
+    if (isArr(a) && a.col && !a._data) {
+      const src = a.col, end = a.off + a.h;
+      for (let i = a.off; i < end; i++) { const v = src[i]; if (typeof v === 'number') out.push(v); else if (isErr(v)) return v; }
+    } else if (isArr(a)) {
       for (const v of a.values()) { if (typeof v === 'number') out.push(v); else if (isErr(v)) return v; }
     } else if (direct) {
       if (a == null) { out.push(0); continue; }
@@ -63,6 +73,23 @@ function nums(args, ctx, { direct = true } = {}) {
   return out;
 }
 const sum = (xs) => { let s = 0; for (const x of xs) s = addSnap(s, x); return s; };
+
+/**
+ * Sütun destekli tek aralığın TOPLA'sı, aynı başlangıçlı önceki toplamın kaldığı yerden sürdürülerek (soldan katlama
+ * aynı sırayla yapıldığından sonuç nums + sum ile birebir aynıdır). Bellek kaynak dizideki sumMemo'dadır: başlangıç →
+ * {end, s, err}; deps.js değeri değişen satırı kapsayan kayıtları siler. Birikimli toplam O(n²) → O(n).
+ */
+function columnSum(a) {
+  const src = a.col, off = a.off, end = a.off + a.h;
+  let memo = src.sumMemo;
+  if (!memo) src.sumMemo = memo = new Map();
+  let m = memo.get(off);
+  if (!m || m.end > end) m = { end: off, s: 0, err: null };
+  let { s, err } = m;
+  for (let i = m.end; i < end && !err; i++) { const v = src[i]; if (typeof v === 'number') s = addSnap(s, v); else if (isErr(v)) err = v; }
+  memo.set(off, { end, s, err });
+  return err || s;
+}
 
 // ---------------- ölçüt (EĞERSAY / ETOPLA ailesi)
 
@@ -250,7 +277,7 @@ const math1 = (en, tr, f, dom = null) => R({
 });
 
 // ---- matematik
-R({ en: 'SUM', tr: 'TOPLA', min: 1, fn: (a, ctx) => { const xs = nums(a, ctx); return isErr(xs) ? xs : sum(xs); } });
+R({ en: 'SUM', tr: 'TOPLA', min: 1, fn: (a, ctx) => { if (a.length === 1 && isArr(a[0]) && a[0].col && !a[0]._data) return columnSum(a[0]); const xs = nums(a, ctx); return isErr(xs) ? xs : sum(xs); } });
 R({ en: 'PRODUCT', tr: 'ÇARPIM', min: 1, fn: (a, ctx) => { const xs = nums(a, ctx); if (isErr(xs)) return xs; if (!xs.length) return 0; let p = 1; for (const x of xs) p *= x; return Number.isFinite(p) ? p : ERR.NUM; } });
 R({ en: 'SUMSQ', tr: 'TOPKARE', min: 1, fn: (a, ctx) => { const xs = nums(a, ctx); return isErr(xs) ? xs : sum(xs.map((x) => x * x)); } });
 R({ en: 'ROUND', tr: 'YUVARLA', min: 2, max: 2, fn: ([x, d], ctx) => { const a = num(ctx, x), b = num(ctx, d); return firstErr(a, b) || roundHalfAway(a, b); } });

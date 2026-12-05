@@ -9,6 +9,8 @@
 //     bileşen değerlendirilir, döngü bileşenindeki her hücre #DÖNGÜ! olur (döngüye bağlı hücrelere hata yayılır).
 //   - Özellik başvuruları ([Devre.Ib]) formül kurulurken resolveProp ile hücreye çözülür ve bağımlılık olarak yazılır.
 // Ölçüt: 10 000 hücrelik zincirde (A2=A1+1 …) tek girdi değişikliği < 50 ms (tests/formula.test.js).
+//   - Büyüyen aralık deseni (C2=TOPLA($B$2:B2) aşağı doldurulmuş): kirli öncüller sütun kovalarında ikili aramayla,
+//     uzun tek sütun aralıkları hesap içi sütun önbelleğinden (kopyasız) okunur (tests/formula-fix.test.js).
 import { parse, walk } from './parser.js';
 import { evaluate } from './eval.js';
 import { ERR, isErr } from './values.js';
@@ -48,6 +50,7 @@ export class FormulaEngine {
     /** sayfa → sütun → [{r0, r1, key}] */
     this.rangeIndex = new Map();
     this._batch = 0;
+    this._colCache = null;
     this._pending = new Set();
     this.stats = { lastRecalc: 0, lastCount: 0 };
   }
@@ -76,10 +79,33 @@ export class FormulaEngine {
     const x = this._ctxObj || (this._ctxObj = {
       getCell: (s, r, c) => this._cellValue(s, r, c),
       resolveProp: (path, pos) => (this.resolveProp ? this.resolveProp(path, pos) : ERR.NAME),
+      getColumn: (s, c, rMax) => this._column(s, c, rMax),
     });
     x.locale = this.locale; x.pos = cell; x.host = this.host; x.functions = this.functions;
     x.bounds = this.bounds; x.sheetIndex = this.sheetIndex;
     return x;
+  }
+
+  /**
+   * Hesap içi sütun önbelleği: (sayfa, sütun) → satır değerleri dizisi (0…rMax). Yalnız _recalc sırasında etkindir;
+   * hesaplanan formül değeri değiştikçe _colSet ile güncel tutulur. Böylece birikimli toplam ($B$2:B2, $B$2:B3, …)
+   * gibi büyüyen aralıklar her formülde ev sahibinden yeniden okunmaz.
+   */
+  _column(s, c, rMax) {
+    const cache = this._colCache;
+    if (!cache) return null;
+    const ck = s * COLS + c;
+    let a = cache.get(ck);
+    if (!a) cache.set(ck, (a = []));
+    for (let r = a.length; r <= rMax; r++) a.push(this._cellValue(s, r, c));
+    return a;
+  }
+  _colSet(cell, v) {
+    const a = this._colCache?.get((cell.sheet || 0) * COLS + cell.c);
+    if (!a || cell.r >= a.length) return;
+    a[cell.r] = v;
+    // bu satırı kapsayan sürdürülebilir toplamlar (functions.js columnSum) geçersiz
+    if (a.sumMemo) for (const [off, m] of a.sumMemo) if (cell.r >= off && cell.r < m.end) a.sumMemo.delete(off);
   }
 
   // ---------------------------------------------------------------- grafik
@@ -205,19 +231,35 @@ export class FormulaEngine {
       for (const d of out) if (!dirty.has(d)) { dirty.add(d); queue.push(d); }
     }
     if (!dirty.size) return new Set();
-    // 2) kirli alt grafikte öncüller (formül → kirli öncül formüller)
+    // 2) kirli alt grafikte öncüller (formül → kirli öncül formüller). Aralıklar için kirli hücreler (sayfa, sütun)
+    //    kovalarında sıralı satır listesine dizilir; aralık içi kirli hücreler ikili aramayla bulunur — maliyet
+    //    aralık alanıyla değil, içindeki kirli hücre sayısıyla orantılı (büyüyen aralıklarda O(n²) taramayı önler).
+    let dcols = null;
+    const dirtyCols = () => {
+      if (dcols) return dcols;
+      dcols = new Map();
+      for (const d of dirty) { const p = keyCell(d); const ck = p.sheet * COLS + p.c; let a = dcols.get(ck); if (!a) dcols.set(ck, (a = [])); a.push(p.r); }
+      for (const a of dcols.values()) a.sort((x, y) => x - y);
+      return dcols;
+    };
+    const rangeDirty = (rg, out) => {
+      const idx = dirtyCols();
+      const scan = (c, rows) => {
+        let lo = 0, hi = rows.length;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m] < rg.r0) lo = m + 1; else hi = m; }
+        for (let i = lo; i < rows.length && rows[i] <= rg.r1; i++) out.push(cellKey(rg.s, rows[i], c));
+      };
+      if (rg.c1 - rg.c0 + 1 <= idx.size) {
+        for (let c = rg.c0; c <= rg.c1; c++) { const rows = idx.get(rg.s * COLS + c); if (rows) scan(c, rows); }
+      } else {
+        for (const [ck, rows] of idx) { const c = ck % COLS; if ((ck - c) / COLS === rg.s && c >= rg.c0 && c <= rg.c1) scan(c, rows); }
+      }
+    };
     const preds = (k) => {
       const f = this.formulas.get(k);
       const out = [];
       for (const r of f.refs) if (dirty.has(r)) out.push(r);
-      for (const rg of f.ranges) {
-        const area = (rg.r1 - rg.r0 + 1) * (rg.c1 - rg.c0 + 1);
-        if (area <= dirty.size) {
-          for (let r = rg.r0; r <= rg.r1; r++) for (let c = rg.c0; c <= rg.c1; c++) { const kk = cellKey(rg.s, r, c); if (dirty.has(kk)) out.push(kk); }
-        } else {
-          for (const d of dirty) { const p = keyCell(d); if (p.sheet === rg.s && p.r >= rg.r0 && p.r <= rg.r1 && p.c >= rg.c0 && p.c <= rg.c1) out.push(d); }
-        }
-      }
+      for (const rg of f.ranges) rangeDirty(rg, out);
       return out;
     };
     // 3) Tarjan (yinelemeli): bileşenler öncüller önce çıkar
@@ -228,8 +270,10 @@ export class FormulaEngine {
       const f = this.formulas.get(k);
       let v;
       try { v = evaluate(f.ast, this._ctx(f.cell)); } catch (err) { console.warn('Formül hesaplanamadı', f.text, err); v = ERR.VALUE; }
-      if (!same(v, f.value)) { f.value = v; changed.add(k); }
+      if (!same(v, f.value)) { f.value = v; changed.add(k); this._colSet(f.cell, v); }
     };
+    this._colCache = new Map();
+    try {
     for (const start of dirty) {
       if (index.has(start)) continue;
       const work = [{ k: start, ps: null, i: 0 }];
@@ -252,12 +296,13 @@ export class FormulaEngine {
           let w;
           do { w = stack.pop(); onStack.delete(w); comp.push(w); } while (w !== fr.k);
           if (comp.length === 1 && !fr.ps.includes(fr.k)) evalOne(comp[0]);
-          else for (const c of comp) { const f = this.formulas.get(c); if (f.value !== ERR.CYCLE) { f.value = ERR.CYCLE; changed.add(c); } }
+          else for (const c of comp) { const f = this.formulas.get(c); if (f.value !== ERR.CYCLE) { f.value = ERR.CYCLE; changed.add(c); this._colSet(f.cell, f.value); } }
         }
         work.pop();
         if (work.length) { const p = work[work.length - 1]; low.set(p.k, Math.min(low.get(p.k), low.get(fr.k))); }
       }
     }
+    } finally { this._colCache = null; }
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.stats = { lastRecalc: t1 - t0, lastCount: dirty.size };
     if (this.onValue) for (const k of changed) { const f = this.formulas.get(k); try { this.onValue(k, f.value, f.cell); } catch (err) { console.warn('Formül dinleyicisi', err); } }

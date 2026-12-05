@@ -28,15 +28,41 @@ export const errText = (e, locale = 'tr') => (locale === 'tr' ? ERROR_CODES[e.co
  */
 export class Arr {
   constructor(data, ref = null) {
-    this.data = data;
-    this.h = data.length;
+    this._data = data;
+    this.h = data ? data.length : 0;
     this.w = this.h ? data[0].length : 0;
     this.ref = ref;
+    /** Sütun destekli dizi (Arr.column): kaynak düz dizi ve başlangıç; satır dizileri gerektiğinde üretilir */
+    this.col = null;
+    this.off = 0;
   }
-  at(i, j) { const row = this.data[i]; return row ? (row[j] === undefined ? null : row[j]) : null; }
+  get data() {
+    if (!this._data && this.col) {
+      const d = new Array(this.h);
+      for (let i = 0; i < this.h; i++) { const v = this.col[this.off + i]; d[i] = [v === undefined ? null : v]; }
+      this._data = d;
+    }
+    return this._data;
+  }
+  at(i, j) {
+    if (this.col && !this._data) { if (j !== 0 || i < 0 || i >= this.h) return null; const v = this.col[this.off + i]; return v === undefined ? null : v; }
+    const row = this.data[i]; return row ? (row[j] === undefined ? null : row[j]) : null;
+  }
   /** Satır satır tüm değerler */
-  *values() { for (const row of this.data) for (const v of row) yield v; }
+  *values() {
+    if (this.col && !this._data) { for (let i = 0; i < this.h; i++) { const v = this.col[this.off + i]; yield v === undefined ? null : v; } return; }
+    for (const row of this.data) for (const v of row) yield v;
+  }
   static scalar(v) { return new Arr([[v]]); }
+  /**
+   * Tek sütunluk başvuru dizisi; değerler src[off … off+h-1] üzerinden okunur (kopyalanmaz). Büyük aralıkların her
+   * değerlendirmede yeniden okunmasını önler (deps.js sütun önbelleği). src değerlendirme süresince değişmemeli.
+   */
+  static column(src, off, h, ref = null) {
+    const a = new Arr(null, ref);
+    a.col = src; a.off = off; a.h = h; a.w = h ? 1 : 0;
+    return a;
+  }
 }
 export const isArr = (v) => v instanceof Arr;
 

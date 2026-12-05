@@ -4,6 +4,7 @@
 //   locale         'tr' | 'en' (metin dönüşümü: ondalık ayırıcı, DOĞRU/YANLIŞ)
 //   pos            {sheet, r, c} formülün bulunduğu hücre (örtük kesişim, SATIR(), SÜTUN())
 //   getCell(sheet, r, c)                  hücre değeri (formül hücresinde hesaplanmış değer)
+//   getColumn(sheet, c, rMax) → dizi|null isteğe bağlı: sütunun 0…rMax satır değerleri (motorun hesap içi önbelleği)
 //   bounds(sheet)  {rows, cols}           tüm sütun aralığı (A:A) için kullanılan alan
 //   sheetIndex(name) → dizin | -1         sayfa adı çözümü (yoksa yalnız 0. sayfa, adsız)
 //   resolveProp(path, pos) → {sheet, r, c} | {value} | FErr    nesne / satır özelliği başvurusu
@@ -14,12 +15,20 @@
 import { ERR, isErr, isArr, Arr, toNum, toStr, compareValues, addSnap } from './values.js';
 import { lookupFunction, power } from './functions.js';
 
+/** Bu yükseklikten uzun tek sütun aralıkları ctx.getColumn ile okunur */
+const COLUMN_MIN = 16;
+
 /** Hücre aralığını okur (sınırlar tablo boyutuna kırpılır) */
 function readRange(ctx, sheet, r0, c0, r1, c1) {
   const b = ctx.bounds ? ctx.bounds(sheet) : null;
   if (b) { r1 = Math.min(r1, Math.max(r0, b.rows - 1)); c1 = Math.min(c1, Math.max(c0, b.cols - 1)); }
   if ((r1 - r0 + 1) * (c1 - c0 + 1) > 4e6) return ERR.NUM; // korunma: aşırı büyük aralık
   if (ctx.getRange) return new Arr(ctx.getRange(sheet, r0, c0, r1, c1), { sheet, r0, c0 });
+  // uzun tek sütun aralığı: motorun sütun önbelleğinden kopyasız okunur (birikimli toplam gibi O(n²) okumaları önler)
+  if (ctx.getColumn && c0 === c1 && r1 - r0 >= COLUMN_MIN) {
+    const col = ctx.getColumn(sheet, c0, r1);
+    if (col) return Arr.column(col, r0, r1 - r0 + 1, { sheet, r0, c0 });
+  }
   const data = [];
   for (let r = r0; r <= r1; r++) { const row = []; for (let c = c0; c <= c1; c++) row.push(ctx.getCell(sheet, r, c)); data.push(row); }
   return new Arr(data, { sheet, r0, c0 });
