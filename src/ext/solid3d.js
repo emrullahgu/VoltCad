@@ -408,6 +408,17 @@ const report = (ed, r) => {
   ed.app.message(r.msg, !r.ok);
 };
 
+/**
+ * KATIEXTRUDE iki nokta yüksekliği (işaretli): büyüklük = iki nokta arası mesafe; yön = Z farkının işareti, Z farkı yoksa
+ * (plan görünüşünde gösterilen noktalar) ikinci nokta birincinin altındaysa (dy < 0) aşağı (negatif), değilse yukarı.
+ */
+export function extrudeHeightFromPoints(p0, p1) {
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = (p1[2] || 0) - (p0[2] || 0);
+  const d = Math.hypot(dx, dy, dz);
+  const s = Math.abs(dz) > 1e-12 * Math.max(1, d) ? Math.sign(dz) : dy < 0 ? -1 : 1;
+  return s * d;
+}
+
 // KATIEXTRUDE: seçili profiller → yükseklik (sayı ya da iki nokta)
 registerTool('solidExtrude', (ed) => {
   const doc = ed.doc;
@@ -430,8 +441,8 @@ registerTool('solidExtrude', (ed) => {
     },
     onPoint(p) {
       if (busy) return;
-      if (!p0) { p0 = p; ed.setPrompt('KATIEXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe)'); return; }
-      t.run(Math.hypot(p[0] - p0[0], p[1] - p0[1], (p[2] || 0) - (p0[2] || 0)));
+      if (!p0) { p0 = p; ed.setPrompt('KATIEXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe; aşağıdaki nokta: negatif)'); return; }
+      t.run(extrudeHeightFromPoints(p0, p));
     },
     run(h) {
       if (!(Math.abs(h) > 1e-12)) { p0 = null; ed.app.message('KATIEXTRUDE: yükseklik sıfır olamaz', true); ed.setPrompt(text); return; }
@@ -441,7 +452,7 @@ registerTool('solidExtrude', (ed) => {
     preview(ctx, r, c) {
       if (!p0) return;
       linePath(ctx, r, [p0, c]);
-      drawLabel(ctx, r, c, `h = ${f3(Math.hypot(c[0] - p0[0], c[1] - p0[1], (c[2] || 0) - (p0[2] || 0)))} ${ed.unitName()}`);
+      drawLabel(ctx, r, c, `h = ${f3(extrudeHeightFromPoints(p0, c))} ${ed.unitName()}`);
     },
   };
   return t;

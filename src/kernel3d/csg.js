@@ -4,9 +4,11 @@
 // union / subtract / intersect sırası örnek alınmış, kod yeniden yazılmıştır (yinelemeli; derin özyineleme yok).
 // BSP çıktısı T-kavşaklı çokgenlerdir; su geçirmez ağ için son işlem: (1) toleranslı köşe kaynağı, (2) T-kavşak onarımı
 // (her çokgen kenarının iç bölgesine düşen köşeler kenara eklenir), (3) kulak kırpma ile üçgenleme (sıfır alanlı üçgen
-// üretmeden), (4) yön ve kapalılık denetimi. Sınırlar: eş düzlemli parçalar birleştirilmez (üçgen sayısı artar);
-// kayan nokta toleransı göreli 1e-9 (ağlar işlem öncesi ortak merkeze ötelenir).
-import { makeMesh, meshBBox, makeWelder, checkClosed, orientOutward, translateMesh } from './mesh.js';
+// üretmeden), (4) yön ve kapalılık denetimi, (5) eş düzlemli bölge birleştirme (mergeCoplanar: BSP'nin böldüğü yüzler
+// delikli çokgen olarak yeniden üçgenlenir; zincirleme boolean'larda üçgen sayısı katlanarak büyümez).
+// Kayan nokta toleransı göreli 1e-9 (ağlar işlem öncesi ortak merkeze ötelenir).
+import { ShapeUtils, Vector2 } from 'three';
+import { makeMesh, meshBBox, makeWelder, checkClosed, orientOutward, translateMesh, meshVolume, meshArea, triCount } from './mesh.js';
 
 const COPLANAR = 0, FRONT = 1, BACK = 2, SPANNING = 3;
 
@@ -231,6 +233,178 @@ function earClip(ids, n, P, tol, out) {
   for (let k = 1; k + 1 < poly.length; k++) if (Math.abs(area2(poly[0], poly[k], poly[k + 1])) > eps) out.push(poly[0], poly[k], poly[k + 1]);
 }
 
+/**
+ * Eş düzlemli bölge birleştirme (BSP parçalanmasını geri alır). Kapalı, dışa dönük ağda kenar komşuluğuyla bağlı ve aynı
+ * düzlemde (tüm köşeler tohum üçgenin düzlemine ≤ tol) kalan üçgenler tek bölge sayılır; bölgenin sınır halkaları
+ * (dış + delikler) çıkarılır, bölge içi köşeler atılır, yalnız iki bölgeye değen ve sınırda doğrusal kalan köşeler
+ * (ör. kesici düzlemlerinin plaka kenarında bıraktığı noktalar) halkadan çıkarılır, halkalar earcut (three.js ShapeUtils)
+ * ile delikli olarak yeniden üçgenlenir. Sonuç polysToMesh'ten geçer (kaynak + T-kavşak onarımı: komşu bölgede kalan
+ * bir köşe karşı kenara yeniden eklenir), böylece su geçirmezlik korunur. Bölge düzeyinde alan, ağ düzeyinde kapalılık
+ * ve hacim denetlenir; tutmazsa ilgili bölge (ya da tüm ağ) özgün üçgenleriyle kalır.
+ * @param {{pos, tri}} m  kapalı, dışa dönük ağ
+ * @param {number} tol  düzlem / kaynak toleransı
+ * @returns {{pos, tri}}
+ */
+export function mergeCoplanar(m, tol) {
+  const P = m.pos, T = m.tri, nT = T.length / 3, nV = P.length / 3;
+  if (nT < 4 || !checkClosed(m).closed) return m;
+  if (!tol) { const b = meshBBox(m); tol = b ? Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * 4e-9 : 1e-12; }
+  const N = new Float64Array(nT * 3), A = new Float64Array(nT);
+  for (let t = 0; t < nT; t++) {
+    const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
+    A[t] = l / 2;
+    if (l > 0) { N[t * 3] = nx / l; N[t * 3 + 1] = ny / l; N[t * 3 + 2] = nz / l; }
+  }
+  // yönlü kenar → üçgen
+  const edge = new Map();
+  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) edge.set(T[t * 3 + k] * nV + T[t * 3 + (k + 1) % 3], t);
+  // bölgeler: tohum üçgenin düzlemine göre taşma (sapma birikmez)
+  const grp = new Int32Array(nT).fill(-1), groups = [];
+  for (let s = 0; s < nT; s++) {
+    if (grp[s] >= 0) continue;
+    const g = groups.length, list = [s];
+    grp[s] = g;
+    const n = [N[s * 3], N[s * 3 + 1], N[s * 3 + 2]], q = T[s * 3] * 3;
+    const w = n[0] * P[q] + n[1] * P[q + 1] + n[2] * P[q + 2];
+    const flat = A[s] > 0;
+    for (let h = 0; h < list.length && flat; h++) {
+      const t = list[h];
+      for (let k = 0; k < 3; k++) {
+        const u = edge.get(T[t * 3 + (k + 1) % 3] * nV + T[t * 3 + k]);
+        if (u === undefined || grp[u] >= 0 || !(A[u] > 0)) continue;
+        if (n[0] * N[u * 3] + n[1] * N[u * 3 + 1] + n[2] * N[u * 3 + 2] <= 0.5) continue;
+        let ok = true;
+        for (let j = 0; j < 3 && ok; j++) { const p = T[u * 3 + j] * 3; ok = Math.abs(n[0] * P[p] + n[1] * P[p + 1] + n[2] * P[p + 2] - w) <= tol; }
+        if (ok) { grp[u] = g; list.push(u); }
+      }
+    }
+    groups.push({ tris: list, n });
+  }
+  if (groups.length === nT) return m; // birleşecek bölge yok
+  // köşe başına değen bölge sayısı (en çok 3'e kadar ayırt edilir)
+  const vg = new Int32Array(nV * 3).fill(-1), vgc = new Uint8Array(nV);
+  for (let t = 0; t < nT; t++) {
+    const g = grp[t];
+    for (let k = 0; k < 3; k++) {
+      const v = T[t * 3 + k];
+      if (vgc[v] >= 3) continue;
+      let seen = false;
+      for (let j = 0; j < vgc[v]; j++) if (vg[v * 3 + j] === g) seen = true;
+      if (!seen) { vg[v * 3 + vgc[v]] = g; vgc[v]++; }
+    }
+  }
+  const V = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+  const polys = [];
+  const keep = (list) => { for (const t of list) polys.push({ v: [V(T[t * 3]), V(T[t * 3 + 1]), V(T[t * 3 + 2])], n: [N[t * 3], N[t * 3 + 1], N[t * 3 + 2]] }); };
+  for (const G of groups) {
+    if (G.tris.length < 2) { keep(G.tris); continue; }
+    const loops = groupLoops(G, grp, edge, T, nV);
+    if (!loops) { keep(G.tris); continue; }
+    const tris = triangulateRegion(loops, G.n, P, vgc, tol);
+    let a0 = 0, a1 = 0;
+    for (const t of G.tris) a0 += A[t];
+    if (tris) for (const [a, b, c] of tris) a1 += triArea3(a, b, c);
+    if (!tris || Math.abs(a1 - a0) > 1e-9 * Math.max(a0, tol * tol) + tol * tol * 16) { keep(G.tris); continue; }
+    for (const [a, b, c] of tris) polys.push({ v: [a, b, c], n: G.n });
+  }
+  const out = orientOutward(polysToMesh(polys, tol));
+  const v0 = meshVolume(m), v1 = meshVolume(out);
+  if (!checkClosed(out).closed || Math.abs(v1 - v0) > 1e-9 * Math.abs(v0) + 4 * tol * meshArea(m) || triCount(out) >= nT) return m;
+  return out;
+}
+
+function triArea3(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+}
+
+/** Bölgenin sınır halkaları (yönlü sınır kenarları zincirlenir). Sıkışık köşe (iki çıkış kenarı) varsa null. */
+function groupLoops(G, grp, edge, T, nV) {
+  const g = grp[G.tris[0]], next = new Map();
+  for (const t of G.tris) {
+    for (let k = 0; k < 3; k++) {
+      const a = T[t * 3 + k], b = T[t * 3 + (k + 1) % 3];
+      const u = edge.get(b * nV + a);
+      if (u !== undefined && grp[u] === g) continue;
+      if (next.has(a)) return null;
+      next.set(a, b);
+    }
+  }
+  const loops = [], used = new Set();
+  for (const s of next.keys()) {
+    if (used.has(s)) continue;
+    const L = [];
+    let v = s;
+    while (!used.has(v)) { used.add(v); L.push(v); v = next.get(v); if (v === undefined) return null; }
+    if (v !== s || L.length < 3) return null;
+    loops.push(L);
+  }
+  return loops.length ? loops : null;
+}
+
+/** Düzlemsel bölge halkalarını (dış + delik) earcut ile üçgenler; [[a,b,c]…] (3B noktalar, normal yönünde) ya da null */
+function triangulateRegion(loops, n, P, vgc, tol) {
+  const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
+  const [u, v] = az >= ax && az >= ay ? [0, 1] : ax >= ay ? [1, 2] : [2, 0];
+  const sgn = (az >= ax && az >= ay ? n[2] : ax >= ay ? n[0] : n[1]) >= 0 ? 1 : -1;
+  const X = (i) => P[i * 3 + u], Y = (i) => P[i * 3 + v] * sgn;
+  // iki bölgeye değen, sınırda doğrusal köşeler atılır (komşu bölgede kalırsa polysToMesh T-kavşak onarımı geri ekler)
+  const tol2 = tol * tol;
+  const slim = loops.map((L) => {
+    const out = [];
+    for (let k = 0; k < L.length; k++) {
+      const p = L[(k + L.length - 1) % L.length], c = L[k], q = L[(k + 1) % L.length];
+      if (vgc[c] === 2) {
+        const dx = P[q * 3] - P[p * 3], dy = P[q * 3 + 1] - P[p * 3 + 1], dz = P[q * 3 + 2] - P[p * 3 + 2];
+        const ex = P[c * 3] - P[p * 3], ey = P[c * 3 + 1] - P[p * 3 + 1], ez = P[c * 3 + 2] - P[p * 3 + 2];
+        const L2 = dx * dx + dy * dy + dz * dz, t = L2 > 0 ? (ex * dx + ey * dy + ez * dz) / L2 : -1;
+        const cx = ey * dz - ez * dy, cy = ez * dx - ex * dz, cz = ex * dy - ey * dx;
+        if (t > 0 && t < 1 && (cx * cx + cy * cy + cz * cz) / L2 <= tol2) continue;
+      }
+      out.push(c);
+    }
+    return out.length >= 3 ? out : L;
+  });
+  const area = (L) => { let s = 0; for (let k = 0; k < L.length; k++) { const a = L[k], b = L[(k + 1) % L.length]; s += X(a) * Y(b) - X(b) * Y(a); } return s / 2; };
+  const inside = (x, y, L) => {
+    let c = false;
+    for (let k = 0, j = L.length - 1; k < L.length; j = k++) {
+      const xi = X(L[k]), yi = Y(L[k]), xj = X(L[j]), yj = Y(L[j]);
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const outers = [], holes = [];
+  for (const L of slim) { const s = area(L); if (Math.abs(s) <= tol2) continue; (s > 0 ? outers : holes).push({ L, s: Math.abs(s), holes: [] }); }
+  if (!outers.length) return null;
+  for (const H of holes) {
+    // deliğin içinde olduğu en küçük dış halka (deliğin bir köşesinin yerine kenar orta noktası: dokunan köşeler yanıltmasın)
+    const a = H.L[0], b = H.L[1], x = (X(a) + X(b)) / 2, y = (Y(a) + Y(b)) / 2;
+    let best = null;
+    for (const O of outers) if ((!best || O.s < best.s) && inside(x, y, O.L)) best = O;
+    if (!best) return null;
+    best.holes.push(H.L);
+  }
+  const res = [];
+  for (const O of outers) {
+    const all = O.L.concat(...O.holes);
+    const contour = O.L.map((i) => new Vector2(X(i), Y(i)));
+    const hs = O.holes.map((L) => L.map((i) => new Vector2(X(i), Y(i))));
+    const faces = ShapeUtils.triangulateShape(contour, hs);
+    if (contour.length !== O.L.length || hs.some((h, k) => h.length !== O.holes[k].length)) return null;
+    for (const [a, b, c] of faces) {
+      const ia = all[a], ib = all[b], ic = all[c];
+      const s = (X(ib) - X(ia)) * (Y(ic) - Y(ia)) - (Y(ib) - Y(ia)) * (X(ic) - X(ia));
+      if (s === 0) continue;
+      const pa = [P[ia * 3], P[ia * 3 + 1], P[ia * 3 + 2]], pb = [P[ib * 3], P[ib * 3 + 1], P[ib * 3 + 2]], pc = [P[ic * 3], P[ic * 3 + 1], P[ic * 3 + 2]];
+      res.push(s > 0 ? [pa, pb, pc] : [pa, pc, pb]);
+    }
+  }
+  return res;
+}
+
 /** Genel ağ onarımı: kaynak + T-kavşak + yeniden üçgenleme + yön (ör. earcut'un atladığı doğrusal köşeler) */
 export function healMesh(m, tol) {
   if (!tol) { const b = meshBBox(m); tol = b ? Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * 1e-9 : 1e-12; }
@@ -244,7 +418,7 @@ export function healMesh(m, tol) {
  * @param {{pos, tri}[]} meshes  union/intersect: hepsi; subtract: ilk ağdan diğerleri çıkarılır
  * @returns {{mesh, closed: boolean, check}}
  */
-export function csgBoolean(kind, meshes) {
+export function csgBoolean(kind, meshes, { merge = true } = {}) {
   if (!meshes.length) throw new Error('Boolean için katı yok');
   // ortak merkeze öteleme + göreli tolerans
   const bb = meshes.map(meshBBox).filter(Boolean);
@@ -265,11 +439,14 @@ export function csgBoolean(kind, meshes) {
     } else if (kind === 'intersect') {
       a.invert(); b.clipTo(a); b.invert(); a.clipTo(b); b.clipTo(a); a.build(b.all()); a.invert();
     } else throw new Error('Bilinmeyen boolean işlemi: ' + kind);
-    // ara sonuç düz çokgen listesinden yeniden kurulur (ağaç dengesi + sonraki işlenen için temiz düğümler)
-    acc = new Bsp(a.all(), eps);
+    // ara sonuç düz çokgen listesinden yeniden kurulur (ağaç dengesi + sonraki işlenen için temiz düğümler);
+    // çok işlenenli zincirde eş düzlemli parçalar her adımda birleştirilir (parça sayısı işlem başına katlanmasın)
+    if (merge && i + 1 < local.length) acc = new Bsp(meshToPolys(mergeCoplanar(orientOutward(polysToMesh(a.all(), tol)), tol), eps), eps);
+    else acc = new Bsp(a.all(), eps);
   }
   let mesh = polysToMesh(acc.all(), tol);
   mesh = orientOutward(mesh);
+  if (merge) mesh = mergeCoplanar(mesh, tol);
   mesh = translateMesh(mesh, c[0], c[1], c[2]);
   const check = checkClosed(mesh);
   return { mesh, closed: check.closed, check };
