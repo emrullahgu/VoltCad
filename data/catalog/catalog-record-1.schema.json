@@ -38,6 +38,8 @@
         "SENSOR",
         "PV_MODULE",
         "PV_INVERTER",
+        "BATTERY",
+        "RECTIFIER",
         "OTHER"
       ]
     },
@@ -631,6 +633,12 @@
       ]
     },
     "pv": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "dc": {
       "type": [
         "object",
         "null"

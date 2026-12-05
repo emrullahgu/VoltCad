@@ -1,0 +1,196 @@
+// DC sistem çalışması (DCKISADEVRE + AKUBOYUT) — proje durumunun normalleştirilmesi ve tüm hesapların tek çağrıda
+// yürütülmesi. Saf mantık, DOM yok. Kalıcılık: project.ext.dcsys (.vcad ve tarayıcı proje kaydı) — src/ext/dcsys.js.
+// Belge: docs/features/dcsys.md
+import { dcShortCircuit, acImpedance, SC61660_REF } from './sc61660.js';
+import { dcArc } from '../arcflash/dcarc.js';
+import { sizeBattery, cellCount, CHEMS, CHEM_KEYS } from './battery.js';
+import { upsAutonomy, upsRequired } from './ups.js';
+import { ventilation } from './ventilation.js';
+
+export const DC_STATE_VERSION = 1;
+export const SOURCE_KINDS = { battery: 'Akü', rectifier: 'Doğrultucu', custom: 'Elle (kondansatör / motor / diğer)' };
+export const IBF_BASIS = { Ik: 'Yarı kalıcı Ik (toplam)', ip: 'Tepe ip (en kötü durum)', manual: 'Elle' };
+
+const numOr = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+let seq = 0;
+const newId = () => `s${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+/** Örnek kaynak tanımları (varsayılan değerler yalnız örnektir) */
+export function newSource(kind = 'battery') {
+  if (kind === 'rectifier') {
+    return { id: newId(), kind, name: 'Doğrultucu', on: true, catalogId: null, UnN_V: 400, f_Hz: 50, c: 1.1, zMode: 'network',
+      SkQ_MVA: 250, RXQ: 0.1, Sr_kVA: 25, uk_pct: 6, Pk_W: 600, RN_ohm: null, XN_ohm: null, Rc_ohm: 0, Xc_ohm: 0,
+      RDBr_ohm: 0.02, LDBr_H: 0.002, kappa: null, tp_s: null, tau1_s: null, tau2_s: null, Ilim_A: null };
+  }
+  if (kind === 'custom') return { id: newId(), kind, name: 'Kondansatör / diğer', on: true, ip_A: null, Ik_A: 0, tp_s: null, tau1_s: null, tau2_s: null };
+  return { id: newId(), kind: 'battery', name: 'Akü', on: true, catalogId: null, UnB_V: 220, cells: 104, Ri_mOhm: 0.6, Rconn_mOhm: 2, RB_ohm: null,
+    RBL_ohm: 0.005, LBBr_H: 20e-6, tp_s: null, tau1_s: null };
+}
+
+export function defaultState() {
+  return {
+    version: DC_STATE_VERSION, report: true,
+    sc: { UnDC_V: 220, Rc_ohm: 0, Tk_s: 1, Icu_kA: null, sources: [newSource('battery'), newSource('rectifier')] },
+    arc: { on: true, method: 'doan', basis: 'Ik', Ibf_kA: null, T_s: 0.5, D_mm: 455, gap_mm: 25, box: false, boxFactor: 3, a_mm: null, k: null, thresholdCal: 40 },
+    batt: { chem: 'PbA-VRLA', Umax_V: 242, Umin_V: 187, n: null, catalogId: null, Cref_Ah: 100, table: null, T_C: 15, Tt: null, DM: 1.1, AF: 1.25,
+      periods: [{ label: 'Kesici açma + sürekli yük', A: 120, M: 1 }, { label: 'Sürekli yük', A: 40, M: 58 }, { label: 'Sürekli + kapama', A: 60, M: 1 }],
+      random: { A: 0, M: 1 } },
+    ups: { on: false, P_W: 10000, eta: 0.94, t_min: 15, chem: 'PbA-VRLA', n: 240, C_Ah: 100, strings: 1, H_h: null, k: null, AF: 1.25, Tt: null, catalogId: null, useTable: true },
+    vent: { on: true, n: null, Crt_Ah: null, Igas: null, mode: 'float', chem: null },
+  };
+}
+
+/** Kalıcı durumu tamamlar/düzeltir (yerinde değil; yeni nesne) */
+export function normalizeState(raw) {
+  const d = defaultState();
+  const r = obj(raw);
+  // usedSc / usedBatt: ilgili pencere en az bir kez açıldı (rapor yalnız kullanılan bölümleri yazar)
+  const out = { version: DC_STATE_VERSION, report: r.report !== false, usedSc: !!r.usedSc, usedBatt: !!r.usedBatt };
+  out.sc = { ...d.sc, ...obj(r.sc) };
+  out.sc.sources = Array.isArray(r.sc?.sources) ? r.sc.sources.filter((s) => s && typeof s === 'object').map((s) => {
+    const kind = SOURCE_KINDS[s.kind] ? s.kind : 'battery';
+    return { ...newSource(kind), ...s, kind, id: s.id || newId() };
+  }) : d.sc.sources;
+  out.arc = { ...d.arc, ...obj(r.arc) };
+  if (!['doan', 'stokes', 'both'].includes(out.arc.method)) out.arc.method = 'doan';
+  if (!IBF_BASIS[out.arc.basis]) out.arc.basis = 'Ik';
+  out.batt = { ...d.batt, ...obj(r.batt) };
+  if (!CHEM_KEYS.includes(out.batt.chem)) out.batt.chem = 'PbA-VRLA';
+  out.batt.periods = Array.isArray(r.batt?.periods) ? r.batt.periods.filter((x) => x && typeof x === 'object').map((x) => ({ label: String(x.label ?? ''), A: numOr(x.A, 0), M: numOr(x.M, 0) })) : d.batt.periods;
+  out.batt.random = r.batt && 'random' in r.batt ? (r.batt.random && typeof r.batt.random === 'object' ? { A: numOr(r.batt.random.A, 0), M: numOr(r.batt.random.M, 1) } : null) : d.batt.random;
+  out.ups = { ...d.ups, ...obj(r.ups) };
+  if (!CHEM_KEYS.includes(out.ups.chem)) out.ups.chem = 'PbA-VRLA';
+  out.vent = { ...d.vent, ...obj(r.vent) };
+  return out;
+}
+
+// ---------------------------------------------------------------- kaynak çözümleme (katalog + elle)
+
+/**
+ * Akü kaynağının hesap girdileri: RB = (hücre/blok sayısı · Ri + bağlantılar) ya da doğrudan RB; katalog kaydı (BATTERY)
+ * Ri / Isc / anma gerilimini tamamlar.
+ */
+export function resolveBattery(s, lookup = () => null) {
+  const rec = s.catalogId ? lookup(s.catalogId) : null;
+  const d = rec?.kind === 'BATTERY' ? rec.dc || {} : {};
+  const cells = numOr(s.cells) ?? null;
+  let Ri = numOr(s.Ri_mOhm);
+  if (!(Ri > 0) && d.Ri_mOhm > 0) Ri = d.Ri_mOhm;
+  if (!(Ri > 0) && d.Isc_A > 0 && d.Vnom_V > 0) Ri = (d.Vnom_V / d.Isc_A) * 1000;
+  let RB = numOr(s.RB_ohm);
+  let RBsrc = 'girdi';
+  if (!(RB > 0) && cells > 0 && Ri > 0) { RB = (cells * Ri + numOr(s.Rconn_mOhm, 0)) / 1000; RBsrc = `${cells} · ${Ri} mΩ + ${numOr(s.Rconn_mOhm, 0)} mΩ`; }
+  let Un = numOr(s.UnB_V);
+  if (!(Un > 0) && cells > 0 && d.Vnom_V > 0) Un = cells * d.Vnom_V;
+  return { kind: 'battery', name: s.name, UnB_V: Un, RB_ohm: RB, RBL_ohm: numOr(s.RBL_ohm, 0), LBBr_H: numOr(s.LBBr_H, 0), tp_s: numOr(s.tp_s), tau1_s: numOr(s.tau1_s), RBsrc, rec };
+}
+
+/** Doğrultucu kaynağının hesap girdileri: AC empedansı doğrudan (zMode 'direct') ya da şebeke + trafo verisinden */
+export function resolveRectifier(s, lookup = () => null) {
+  const rec = s.catalogId ? lookup(s.catalogId) : null;
+  const d = rec?.kind === 'RECTIFIER' ? rec.dc || {} : {};
+  const U = numOr(s.UnN_V, d.Uac_V ?? null);
+  let RN = numOr(s.RN_ohm), XN = numOr(s.XN_ohm), z = null;
+  if (s.zMode !== 'direct') {
+    z = acImpedance({ Ur_V: U, SkQ_MVA: s.SkQ_MVA, RXQ: s.RXQ, c: s.c, Sr_kVA: numOr(s.Sr_kVA, d.Sr_kVA ?? null), uk_pct: numOr(s.uk_pct, d.uk_pct ?? null), Pk_W: s.Pk_W, Rc_ohm: s.Rc_ohm, Xc_ohm: s.Xc_ohm });
+    if (z.ok) { RN = z.RN; XN = z.XN; }
+  }
+  return {
+    kind: 'rectifier', name: s.name, UnN_V: U, RN_ohm: RN, XN_ohm: XN, z,
+    RDBr_ohm: numOr(s.RDBr_ohm, d.RD_mOhm != null ? d.RD_mOhm / 1000 : 0), LDBr_H: numOr(s.LDBr_H, d.LD_mH != null ? d.LD_mH / 1000 : 0),
+    c: numOr(s.c, 1.1), f_Hz: numOr(s.f_Hz, 50), kappa: numOr(s.kappa), tp_s: numOr(s.tp_s), tau1_s: numOr(s.tau1_s), tau2_s: numOr(s.tau2_s),
+    Ilim_A: numOr(s.Ilim_A, d.Ilim_A ?? null), rec,
+  };
+}
+
+export function resolveSource(s, lookup) {
+  if (s.kind === 'battery') return resolveBattery(s, lookup);
+  if (s.kind === 'rectifier') return resolveRectifier(s, lookup);
+  return { kind: 'custom', name: s.name, ip_A: numOr(s.ip_A), Ik_A: numOr(s.Ik_A, 0), tp_s: numOr(s.tp_s), tau1_s: numOr(s.tau1_s), tau2_s: numOr(s.tau2_s) };
+}
+
+// ---------------------------------------------------------------- çalışmalar
+
+/** DC kısa devre + DC ark */
+export function runShortCircuit(st, { lookup = () => null } = {}) {
+  const S = normalizeState(st);
+  const sources = S.sc.sources.filter((s) => s.on !== false).map((s) => ({ ...resolveSource(s, lookup), id: s.id }));
+  const sc = dcShortCircuit({ sources, UnDC_V: numOr(S.sc.UnDC_V), Rc_ohm: numOr(S.sc.Rc_ohm, 0), Tk_s: numOr(S.sc.Tk_s, 1) });
+  const issues = [];
+  const add = (code, severity, text, data = {}) => issues.push({ code, severity, text, data });
+  for (const e of sc.errors) add('DC.SC.INPUT', 'error', e);
+  for (const w of sc.warnings) add('DC.SC.APPROX', 'info', w);
+  let arc = null;
+  const T = sc.total;
+  const Icu = numOr(S.sc.Icu_kA);
+  if (T?.ok && Icu > 0) {
+    if (T.Ik / 1000 > Icu) add('DC.SC.ICU', 'error', `Yarı kalıcı kısa devre akımı Ik = ${(T.Ik / 1000).toFixed(2)} kA > koruma cihazı DC kesme kapasitesi ${Icu} kA`, { Ik: T.Ik, Icu });
+    else if (T.ip / 1000 > Icu) add('DC.SC.IP', 'warning', `Tepe akım ip = ${(T.ip / 1000).toFixed(2)} kA, kesme kapasitesi ${Icu} kA'yı aşıyor (Ik uygun) — cihazın DC tepe dayanımını üretici verisiyle denetleyin`, { ip: T.ip, Icu });
+  }
+  if (S.arc.on) {
+    const basis = S.arc.basis;
+    const Ibf_kA = basis === 'manual' ? numOr(S.arc.Ibf_kA) : T?.ok ? (basis === 'ip' ? T.ip : T.Ik) / 1000 : null;
+    if (!(Ibf_kA > 0)) add('DC.ARC.INPUT', 'warning', 'DC ark: Ibf yok (kısa devre hesaplanamadı ya da elle girilmedi)');
+    else {
+      arc = dcArc({ method: S.arc.method, Vsys_V: numOr(S.sc.UnDC_V), Ibf_kA, T_s: numOr(S.arc.T_s), D_mm: numOr(S.arc.D_mm), gap_mm: numOr(S.arc.gap_mm),
+        box: !!S.arc.box, boxFactor: numOr(S.arc.boxFactor, 3), a_mm: numOr(S.arc.a_mm), k: numOr(S.arc.k) });
+      arc.Ibf_kA = Ibf_kA; arc.basis = basis;
+      if (!arc.ok) add('DC.ARC.INPUT', 'warning', `DC ark hesaplanamadı: ${(arc.main?.errors || []).join('; ')}`);
+      else {
+        const thr = numOr(S.arc.thresholdCal);
+        if (thr > 0 && arc.main.E_cal > thr) add('DC.ARC.THRESH', 'warning', `DC olay enerjisi ${arc.main.E_cal.toFixed(1)} cal/cm² > kullanıcı eşiği ${thr} cal/cm² (yaygın uygulama — standart hükmü değildir)`, { E_cal: arc.main.E_cal });
+        for (const w of [...(arc.doan?.warnings || []), ...(arc.stokes?.warnings || [])]) add('DC.ARC.NOTE', 'info', w);
+      }
+    }
+  }
+  return { state: S, sources, sc, arc, issues, ref: SC61660_REF };
+}
+
+/** Akü boyutlandırma + KGK özerkliği + havalandırma */
+export function runBattery(st, { lookup = () => null } = {}) {
+  const S = normalizeState(st);
+  const B = S.batt;
+  const issues = [];
+  const add = (code, severity, text, data = {}) => issues.push({ code, severity, text, data });
+  const rec = B.catalogId ? lookup(B.catalogId) : null;
+  const d = rec?.kind === 'BATTERY' ? rec.dc || {} : {};
+  const chem = d.chem && CHEMS[d.chem] ? d.chem : B.chem;
+  const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
+  const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
+  const sizes = Array.isArray(B.sizes) ? B.sizes : [];
+  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A > 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
+    T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
+  batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
+  if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);
+  else {
+    for (const w of batt.warnings) add('DC.BAT.NOTE', 'info', w);
+    if (rec && d.C_Ah > 0 && batt.C > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', `Seçili akü ${d.C_Ah} Ah < gereken ${batt.C.toFixed(1)} Ah (${batt.std})`, { C: batt.C, sel: d.C_Ah });
+  }
+  let ups = null;
+  if (S.ups.on) {
+    const U = S.ups;
+    const urec = U.catalogId ? lookup(U.catalogId) : null;
+    const ud = urec?.kind === 'BATTERY' ? urec.dc || {} : {};
+    const uchem = ud.chem && CHEMS[ud.chem] ? ud.chem : U.chem;
+    const common = { P_W: U.P_W, eta: U.eta, chem: uchem, n: U.n, strings: U.strings, H_h: numOr(U.H_h, ud.Crt_h ?? null), k: U.k, AF: U.AF, Tt: U.Tt, Vend: ud.Vend_V ?? null };
+    const useTab = U.useTable !== false && ud.power?.length >= 2;
+    const aut = upsAutonomy({ ...common, C_Ah: numOr(U.C_Ah, ud.C_Ah ?? null), table: useTab ? ud.power : null });
+    const req = upsRequired({ ...common, t_min: U.t_min });
+    ups = { autonomy: aut, required: req, catalog: urec ? { id: urec.id, description: urec.description } : null };
+    if (!aut.ok) add('DC.UPS.INPUT', 'warning', `KGK özerkliği hesaplanamadı: ${aut.errors.join('; ')}`);
+    else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', `KGK özerkliği ${aut.t_min.toFixed(1)} dk < istenen ${U.t_min} dk`, { t: aut.t_min });
+    for (const w of [...(aut.warnings || []), ...(req.warnings || [])]) add('DC.UPS.NOTE', 'info', w);
+  }
+  let vent = null;
+  if (S.vent.on) {
+    const n = numOr(S.vent.n, batt.cells?.n ?? null);
+    const C = numOr(S.vent.Crt_Ah, batt.ok ? (batt.pick ?? (rec && d.C_Ah > 0 ? d.C_Ah : Math.ceil(batt.C))) : null);
+    vent = ventilation({ n, Crt_Ah: C, Igas: S.vent.Igas, mode: S.vent.mode, chem: S.vent.chem || chem });
+    if (!vent.ok) add('DC.VENT.INPUT', 'warning', `Havalandırma hesaplanamadı: ${vent.errors.join('; ')}`);
+  }
+  return { state: S, batt, ups, vent, issues };
+}
+
+/** Hücre sayısı yardımcı (arayüz) */
+export { cellCount };
