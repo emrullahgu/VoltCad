@@ -1,0 +1,13 @@
+{
+  "_aciklama": "KURGUSAL ÖRNEK kablo yapıları — hiçbir üreticinin ürünü değildir; boyutlar tipik büyüklük sırasını göstermek içindir. Gerçek hesap için üretici veri sayfasındaki boyutları girin. R20: IEC 60228 sınıf 2 iletken en büyük d.a. direnci (Ω/km). Uzunluk birimi mm.",
+  "_kaynak": "VoltCAD örnek verisi (kurgusal) — docs/features/thermeq.md",
+  "cables": [
+    { "id": "ornek-12-20-cu-95", "name": "ÖRNEK XLPE 12/20 kV 1x95/16 Cu (kurgusal)", "cores": 1, "mat": "Cu", "S": 95, "dc": 11.4, "R20": 0.193, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 6.9, "screen": { "mat": "Cu", "type": "wire", "A": 16, "t": 0.8 }, "t3": 2.5, "jacket": "PE", "U0": 12, "U": 20 },
+    { "id": "ornek-12-20-cu-150", "name": "ÖRNEK XLPE 12/20 kV 1x150/25 Cu (kurgusal)", "cores": 1, "mat": "Cu", "S": 150, "dc": 14.3, "R20": 0.124, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 6.9, "screen": { "mat": "Cu", "type": "wire", "A": 25, "t": 0.8 }, "t3": 2.5, "jacket": "PE", "U0": 12, "U": 20 },
+    { "id": "ornek-12-20-cu-240", "name": "ÖRNEK XLPE 12/20 kV 1x240/25 Cu (kurgusal)", "cores": 1, "mat": "Cu", "S": 240, "dc": 18.4, "R20": 0.0754, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 6.9, "screen": { "mat": "Cu", "type": "wire", "A": 25, "t": 0.8 }, "t3": 2.5, "jacket": "PE", "U0": 12, "U": 20 },
+    { "id": "ornek-12-20-al-240", "name": "ÖRNEK XLPE 12/20 kV 1x240/25 Al (kurgusal)", "cores": 1, "mat": "Al", "S": 240, "dc": 18.4, "R20": 0.125, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 6.9, "screen": { "mat": "Cu", "type": "wire", "A": 25, "t": 0.8 }, "t3": 2.5, "jacket": "PE", "U0": 12, "U": 20 },
+    { "id": "ornek-18-30-cu-400", "name": "ÖRNEK XLPE 18/30 kV 1x400/35 Cu (kurgusal)", "cores": 1, "mat": "Cu", "S": 400, "dc": 23.3, "R20": 0.047, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 9.4, "screen": { "mat": "Cu", "type": "wire", "A": 35, "t": 0.9 }, "t3": 2.8, "jacket": "PE", "U0": 18, "U": 30 },
+    { "id": "ornek-18-30-al-630", "name": "ÖRNEK XLPE 18/30 kV 1x630/35 Al (kurgusal)", "cores": 1, "mat": "Al", "S": 630, "dc": 29.8, "R20": 0.0469, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 9.4, "screen": { "mat": "Cu", "type": "wire", "A": 35, "t": 0.9 }, "t3": 3.0, "jacket": "PE", "U0": 18, "U": 30 },
+    { "id": "ornek-6-10-cu-3x150", "name": "ÖRNEK XLPE 6/10 kV 3x150/25 Cu, damarlar ayrı ekranlı (kurgusal)", "cores": 3, "mat": "Cu", "S": 150, "dc": 14.3, "R20": 0.124, "ks": 1, "kp": 1, "ins": "XLPE", "ti": 4.8, "screen": { "mat": "Cu", "type": "tape", "A": 8, "t": 0.2 }, "t2": 1.5, "t3": 3.0, "jacket": "PVC", "U0": 6, "U": 10 }
+  ]
+}
