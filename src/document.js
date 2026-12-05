@@ -488,7 +488,7 @@ export function transformEntity(e, m) {
   const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5; // INSERT/TEXT/HATCH vb. (nadir)
   const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
 
-  if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY'].includes(e.type)
+  if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
     || (e.type === 'DIMENSION' && !e._native) || e._pass?.raw) { // _pass.raw: ham saklanan bilinmeyen varlık (dxfpass.js)
     e._xf = mul(m, e._xf || I); // blok tabanlı geometri
     return;

@@ -11,6 +11,7 @@ import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
+import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -327,6 +328,7 @@ export function writeDxf2004(doc) {
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && writeMLeader(e, owner)) return;
+    if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); extr(e); return; // 210: kalınlık yönü
@@ -478,6 +480,22 @@ export function writeDxf2004(doc) {
     }
     out.i(98, 0);
     for (const [c, v, t] of gradientDxfPairs(e)) { if (t === 's') out.s(c, v); else if (t === 'f') out.f(c, v); else out.i(c, v); } // gradyan 450–470
+  }
+
+  // d3a/kernel3d: VSOLID → POLYFACE MESH (POLYLINE 70=64; köşe VERTEX 70=192, yüz kaydı VERTEX 70=128, 71–73 1 tabanlı,
+  // negatif = görünmez kenar). 71/72 16 bitlik olduğundan büyük ağ parçalara bölünür; e._pfChunk: eklentinin (src/ext/solid3d.js)
+  // XDATA işaretiyle tek tek yazdırdığı parça. Ağ okunamazsa nesne yazılmaz.
+  function writeVSolid(e, owner) {
+    let chunks;
+    if (e._pfChunk) chunks = [e._pfChunk];
+    else { try { chunks = polyfaceChunks(xfMesh(decodeMesh(e.mesh), e._xf || null)); } catch { return; } }
+    for (const c of chunks) {
+      const ph = common('POLYLINE', e, owner, 'AcDbPolyFaceMesh');
+      out.i(66, 1); out.f(10, 0); out.f(20, 0); out.f(30, 0); out.i(70, 64); out.i(71, c.verts.length); out.i(72, c.faces.length);
+      for (const v of c.verts) { common('VERTEX', e, ph, 'AcDbVertex'); out.raw(100, 'AcDbPolyFaceMeshVertex'); out.f(10, v[0]); out.f(20, v[1]); out.f(30, v[2]); out.i(70, 192); }
+      for (const f of c.faces) { common('VERTEX', e, ph, 'AcDbFaceRecord'); out.f(10, 0); out.f(20, 0); out.f(30, 0); out.i(70, 128); out.i(71, f[0]); out.i(72, f[1]); out.i(73, f[2]); }
+      common('SEQEND', e, ph);
+    }
   }
 
   function writeExploded(e, owner) {

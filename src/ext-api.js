@@ -479,3 +479,21 @@ export function bvhService() {
   for (const fn of registry.bvhServices) { try { const s = fn(); if (s) return s; } catch (err) { console.warn('BVH hizmeti', err); } }
   return null;
 }
+// ---- d3a/kernel3d ----
+// 3B geometri sağlayıcısı (src/view3d.js collect3D içinde; docs/features/kernel3d.md). registerView3DAddon'dan farkı: o,
+// görüntüleyici sahnesine nesne ekler ve collect3D'ye girmez; bu ise collect3D'ye üçgen/kenar verir, böylece görsel stiller,
+// Z kesit düzlemi, 3B ölçüm (köşe yakalama) ve 3B dışa aktarma (export3d.js) sağlayıcı geometrisini de görür.
+//   registerView3dProvider({entity?, scene?}) → çıkış işlevi (kaydı kaldırır)
+//     entity(e, api) → true: nesne sağlayıcıca çizildi (yerleşik çizim atlanır). Model ve blok içi (INSERT) her nesne için;
+//         api = {tri(col, a, b, c), quad(col, a, b, c, d), edge(col, p, q), seg(col, p, q),
+//                triArray(col, [x,y,z ×3 …]) (toplu üçgen), m (2B afin; blok dönüşümü),
+//                zOff, col (çözülmüş renk), layer, depth, doc, colorOf, stats}  (noktalar [x, y, z] WCS)
+//     scene(api) → model gezildikten sonra bir kez: nesneye bağlı olmayan geometri (ör. tava ağı, IFC); api.m/zOff/col yok
+//   Hatalı sağlayıcı yok sayılır (uyarı yazılır).
+registry.view3dProviders = registry.view3dProviders || [];
+export function registerView3dProvider(p) {
+  const pv = typeof p === 'function' ? { scene: p } : p;
+  if (!pv || (typeof pv.entity !== 'function' && typeof pv.scene !== 'function')) throw new Error('registerView3dProvider: entity ya da scene işlevi gerekli');
+  registry.view3dProviders.push(pv);
+  return () => { const i = registry.view3dProviders.indexOf(pv); if (i >= 0) registry.view3dProviders.splice(i, 1); };
+}
