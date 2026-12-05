@@ -39,6 +39,7 @@ Kaynak: Dalga 3 planı (2026-12-02) "dcsys" birimi ve §4 madde 4–5; diğer ar
 | `tests/dcsys-sc61660.test.js` | IEC 61660-1 örneği (elle hesaba ±%3), toplam akım, σ, DC ark |
 | `tests/dcsys-battery.test.js` | IEEE 485 örnek görev çevrimi, Ni-Cd, Kt, hücre sayısı, havalandırma (tam eşitlik), KGK, katalog, çalışma durumu |
 | `tests/dcsys-ext.test.js` | Komutlar, pencereler, kalıcılık, katalog gömme, rapor bölümü ("Yöntem: Doan"), LISP, CSV |
+| `tests/dcsys-fix.test.js` | Katalog kaydının önceden dolu alanlara uygulanması, boşalma tablosu ayrıştırma ("t, I" satırları) |
 
 `src/reports.js`, `src/elreport.js`, `src/ext-api.js` düzenlenmedi: rapor bölümü `registerReportSection` ile eklenir;
 yeni kanca açılmadı.
@@ -87,9 +88,12 @@ Rapor yalnız kullanılan pencerenin bölümünü yazar (`usedSc`, `usedBatt`); 
 | BATTERY | `chem` (PbA-V, PbA-VRLA, NiCd), `Vnom_V` (birim), `cells` (birimdeki hücre), `C_Ah`, `Crt_h`, `Vend_V`, `Vfloat_V` (hücre başına), `Ri_mOhm`, `Isc_A`, `discharge: [[dk, A]]` (Vend'e sabit akım), `power: [[dk, W/hücre]]` (Vend'e sabit güç), `life_y` |
 | RECTIFIER | `Udc_V`, `Idc_A`, `Ilim_A`, `Uac_V`, `phases`, `pulses`, `eta`, `RD_mOhm`, `LD_mH`, `Sr_kVA`, `uk_pct` |
 
-Pencerelerde katalog kaydı seçilince kayıt projeye gömülür (`.vcad` kendi başına yeterli olur) ve boş alanlar kayıttan
-tamamlanır: akü iç direnci (`Ri` ya da `Unom/Isc`), boşalma tablosu ve referans kapasite (Kt), sabit güç tablosu (KGK),
-doğrultucu akım sınırı ve DC dal değerleri.
+Pencerelerde katalog kaydı seçilince kayıt projeye gömülür (`.vcad` kendi başına yeterli olur) ve kaydın değerleri
+**alanlara yazılır** (`applyCatalogRecord`; örnek varsayılanlarla önceden dolu alanların üzerine): akü kaynağında `Ri`
+(ya da `Vnom/Isc`), anma gerilimi `UnB = hücre/blok sayısı · Vnom` (doğrudan girilmiş RB silinir, RB = n·Ri + bağlantılar
+yeniden hesaplanır); doğrultucuda `UnN = Uac`, `Sr`, `uk`, `RDBr = RD`, `LDBr = LD`, `Ilim`; KGK'da `C`, `H = Crt` ve kimya;
+akü boyutlandırmada kimya. Kayıtta olmayan alanlara dokunulmaz; kullanıcı sonradan değiştirebilir. Hesap sırasında boş
+bırakılan alanlar yine kayıttan tamamlanır: boşalma tablosu ve referans kapasite (Kt), sabit güç tablosu (KGK), `Vend`.
 
 ## 1. DC kısa devre — IEC 61660-1:1997
 
@@ -213,7 +217,8 @@ C  = F · Tt · DM · AF                     gereken anma kapasitesi [Ah]
 ```
 
 - Bölümün son periyodundan sonra akım artıyorsa o bölüm belirleyici olamaz; yine de hesaplanır ve işaretlenir.
-- **Kt tablosu üretici verisidir** (katalogdaki `discharge` ya da pencereye "dk;A" satırları). Girilmezse kurgusal
+- **Kt tablosu üretici verisidir** (katalogdaki `discharge` ya da pencereye "dk;A" satırları; ayırıcı `;`, sekme, boşluk ya da "virgül + boşluk" —
+`1, 620` — olabilir, ondalık virgül desteklenir: `parseDischargeTable`). Girilmezse kurgusal
   Peukert eğrisi I(t) = C/H · (H/t)^(1/k) kullanılır ve sonuç "kurgusal tipik eğri — ön boyutlandırma" uyarısı taşır.
   Tablo dışındaki süreler log–log uzatılır ve uyarılır.
 - **Tt** (sıcaklık): girilen değer tercih edilir; girilmezse tipik doğrusal katsayıyla Tt = 1/(1 − kT·(25 − T)),

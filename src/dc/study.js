@@ -65,6 +65,53 @@ export function normalizeState(raw) {
   return out;
 }
 
+/**
+ * Boşalma tablosu metni → [[t_dk, I_A], …]. Her satır "t;I", "t I", "t<TAB>I" ya da "t, I" (virgül + boşluk ayırıcı);
+ * ondalık virgül desteklenir ("1,5;620"). Ayırıcı çevresindeki boşluklar boş sütun üretmez.
+ */
+export function parseDischargeTable(text) {
+  return String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+    .map((l) => l.split(/\s*[;\t]\s*|\s*,\s+|\s+/).filter((x) => x !== '').map((x) => +x.replace(',', '.')))
+    .filter((r) => r.length >= 2 && r[0] > 0 && r[1] > 0).map((r) => [r[0], r[1]]);
+}
+
+// ---------------------------------------------------------------- katalog kaydını alanlara uygulama
+
+/**
+ * Katalog kaydı seçildiğinde kaydın değerlerini hedef alanlara yazar (yerinde). Örnek varsayılanlarla önceden dolu alanlar
+ * (ör. UnB_V 220, Ri 0,6 mΩ, Sr 25 kVA, KGK C 100 Ah) aksi hâlde resolve* içindeki "yalnız boşsa kayıttan" kuralı yüzünden
+ * kayıt değerini hiç almazdı. Kayıtta bulunmayan alanlara dokunulmaz. target: 'battery' | 'rectifier' (kısa devre kaynağı),
+ * 'batt' (akü boyutlandırma), 'ups' (KGK). Dönüş: değiştirilen alan adları.
+ */
+export function applyCatalogRecord(o, rec, target) {
+  const changed = [];
+  if (!o || !rec || typeof rec !== 'object') return changed;
+  const d = obj(rec.dc);
+  const pos = (v) => (Number.isFinite(+v) && +v > 0 ? +v : null);
+  const nn = (v) => (v != null && v !== '' && Number.isFinite(+v) && +v >= 0 ? +v : null);
+  const set = (k, v) => { if (v == null) return; if (o[k] !== v) { o[k] = v; changed.push(k); } };
+  if (target === 'battery' && rec.kind === 'BATTERY') {
+    let Ri = pos(d.Ri_mOhm);
+    if (Ri == null && pos(d.Isc_A) && pos(d.Vnom_V)) Ri = (d.Vnom_V / d.Isc_A) * 1000;
+    if (Ri != null) {
+      set('Ri_mOhm', Ri);
+      // RB doğrudan girilmişse kayıt Ri'si hiç kullanılmazdı: RB = n · Ri + bağlantılar yeniden hesaplansın
+      if (o.RB_ohm != null && o.RB_ohm !== '') { o.RB_ohm = null; changed.push('RB_ohm'); }
+    }
+    const cells = pos(o.cells);
+    if (cells && pos(d.Vnom_V)) set('UnB_V', +(cells * d.Vnom_V).toFixed(6));
+  } else if (target === 'rectifier' && rec.kind === 'RECTIFIER') {
+    set('UnN_V', pos(d.Uac_V)); set('Sr_kVA', pos(d.Sr_kVA)); set('uk_pct', pos(d.uk_pct));
+    if (nn(d.RD_mOhm) != null) set('RDBr_ohm', d.RD_mOhm / 1000);
+    if (nn(d.LD_mH) != null) set('LDBr_H', d.LD_mH / 1000);
+    set('Ilim_A', pos(d.Ilim_A));
+  } else if ((target === 'batt' || target === 'ups') && rec.kind === 'BATTERY') {
+    if (d.chem && CHEMS[d.chem]) set('chem', d.chem);
+    if (target === 'ups') { set('C_Ah', pos(d.C_Ah)); set('H_h', pos(d.Crt_h)); }
+  }
+  return changed;
+}
+
 // ---------------------------------------------------------------- kaynak çözümleme (katalog + elle)
 
 /**

@@ -10,7 +10,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, getHost,
 } from '../ext-api.js';
 import { S as CAT, syncProjectLayer } from './catalog.js';
-import { normalizeState, defaultState, newSource, runShortCircuit, runBattery, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
+import { normalizeState, defaultState, newSource, runShortCircuit, runBattery, applyCatalogRecord, parseDischargeTable, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
 import { sampleCurve, SC61660_REF } from '../dc/sc61660.js';
 import { CHEMS, CHEM_KEYS, BATTERY_REF } from '../dc/battery.js';
 import { UPS_REF } from '../dc/ups.js';
@@ -53,6 +53,8 @@ export function dcRecords(kind) {
 }
 /** Kaydı projeye gömer (.vcad kendi başına yeterli olsun) */
 const embed = (id) => { try { if (id) CAT.store.embed(id); } catch { /* katalog yok */ } };
+/** Seçilen kaydın değerlerini alanlara yazar (örnek varsayılanların üzerine) */
+const pickRec = (o, id, target) => { if (id) applyCatalogRecord(o, lookup(id), target); };
 
 /** Geçerli proje için iki çalışma */
 export function computeSc(st = null) { return runShortCircuit(st || dcRead(), { lookup }); }
@@ -94,8 +96,8 @@ function sourceBlock(K, s, st, rerender) {
   if (s.kind === 'battery' || s.kind === 'rectifier') {
     const kind = s.kind === 'battery' ? 'BATTERY' : 'RECTIFIER';
     const recs = dcRecords(kind);
-    add('Katalog kaydı', sel(s, 'catalogId', [[null, '— elle —'], ...recs.map((r) => [r.id, r.description])], { onchange: (e) => { s.catalogId = e.target.value || null; embed(s.catalogId); rerender(); } }),
-      'Katalogdaki akü/doğrultucu (KATALOG). Boş alanlar kayıttan tamamlanır; kayıt projeye gömülür.');
+    add('Katalog kaydı', sel(s, 'catalogId', [[null, '— elle —'], ...recs.map((r) => [r.id, r.description])], { onchange: (e) => { s.catalogId = e.target.value || null; embed(s.catalogId); pickRec(s, s.catalogId, s.kind); rerender(); } }),
+      'Katalogdaki akü/doğrultucu (KATALOG). Seçimde kaydın değerleri alanlara yazılır; boş bırakılan alanlar hesapta kayıttan tamamlanır; kayıt projeye gömülür.');
   }
   if (s.kind === 'battery') {
     add('Anma gerilimi UnB [V]', numIn(s, 'UnB_V'));
@@ -238,8 +240,7 @@ export async function exportScCsv() {
 // ---------------- AKUBOYUT ----------------
 const BAT_NOTE = `${BATTERY_REF['PbA-VRLA']} / ${BATTERY_REF.NiCd}. ${BATTERY_REF.note} ${UPS_REF.note} Havalandırma: ${VENT_REF.std}, ${VENT_REF.Q}; ${VENT_REF.verify}`;
 
-const parseTable = (text) => String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-  .map((l) => l.split(/[;\t ]+|,(?=\s)/).map((x) => +x.replace(',', '.'))).filter((r) => r.length >= 2 && r[0] > 0 && r[1] > 0).map((r) => [r[0], r[1]]);
+const parseTable = parseDischargeTable;
 
 function battResultNodes(K, R) {
   const { h, title, tbl, td, issues } = K;
@@ -285,7 +286,7 @@ export function openBatteryDialog() {
       const g = grid();
       const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
       add('Kimya / yöntem', sel(B, 'chem', CHEM_KEYS.map((k) => [k, `${CHEMS[k].label} — ${CHEMS[k].std}`])));
-      add('Katalog kaydı (boşalma tablosu)', sel(B, 'catalogId', [[null, '— elle / kurgusal eğri —'], ...dcRecords('BATTERY').map((r) => [r.id, r.description])], { onchange: (e) => { B.catalogId = e.target.value || null; embed(B.catalogId); render(); } }));
+      add('Katalog kaydı (boşalma tablosu)', sel(B, 'catalogId', [[null, '— elle / kurgusal eğri —'], ...dcRecords('BATTERY').map((r) => [r.id, r.description])], { onchange: (e) => { B.catalogId = e.target.value || null; embed(B.catalogId); pickRec(B, B.catalogId, 'batt'); render(); } }));
       add('Sistem Umax / Umin [V]', h('span', {}, numIn(B, 'Umax_V'), numIn(B, 'Umin_V')));
       add('Hücre sayısı n', numIn(B, 'n', { step: '1', placeholder: 'otomatik' }));
       add('En düşük elektrolit sıcaklığı [°C]', numIn(B, 'T_C'));
@@ -309,7 +310,7 @@ export function openBatteryDialog() {
       if (U.on) {
         addu('Yük gücü P [W]', numIn(U, 'P_W')); addu('Evirici verimi η', numIn(U, 'eta', { step: '0.01' })); addu('İstenen özerklik [dk]', numIn(U, 't_min'));
         addu('Kimya', sel(U, 'chem', CHEM_KEYS.map((k) => [k, CHEMS[k].label])));
-        addu('Katalog kaydı', sel(U, 'catalogId', [[null, '— elle —'], ...dcRecords('BATTERY').map((r) => [r.id, r.description])], { onchange: (e) => { U.catalogId = e.target.value || null; embed(U.catalogId); render(); } }));
+        addu('Katalog kaydı', sel(U, 'catalogId', [[null, '— elle —'], ...dcRecords('BATTERY').map((r) => [r.id, r.description])], { onchange: (e) => { U.catalogId = e.target.value || null; embed(U.catalogId); pickRec(U, U.catalogId, 'ups'); render(); } }));
         addu('Seri hücre n / paralel dizi', h('span', {}, numIn(U, 'n', { step: '1' }), numIn(U, 'strings', { step: '1' })));
         addu('Kapasite C [Ah] / H [h]', h('span', {}, numIn(U, 'C_Ah'), numIn(U, 'H_h', { placeholder: 'tipik' })));
         addu('Peukert k', numIn(U, 'k', { placeholder: 'tipik', step: '0.01' })); addu('AF / Tt', h('span', {}, numIn(U, 'AF', { step: '0.01' }), numIn(U, 'Tt', { step: '0.01', placeholder: '1' })));
