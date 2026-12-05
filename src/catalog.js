@@ -10,6 +10,7 @@
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
+import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
 
 export const CATALOG_SCHEMA = 'voltcad.catalog/1';
 export const CATALOG_XKEY = 'catid';
@@ -23,6 +24,7 @@ export const KINDS = {
   CABLE: 'Kablo', BUSWAY: 'Bara kanalı', TRAFO: 'Transformatör', GEN: 'Jeneratör', UPS: 'KGK (UPS)', ENCLOSURE: 'Pano / muhafaza',
   RAIL: 'Ray', DUCT: 'Kablo kanalı', PLC: 'PLC', LUMINAIRE: 'Armatür', SENSOR: 'Sensör',
   PV_MODULE: 'FV modülü', PV_INVERTER: 'FV eviricisi', // d2z/pvstrings: "pv" alanı src/pv/schema.js
+  BATTERY: 'Akü', RECTIFIER: 'Doğrultucu / şarj cihazı', // d3a/dcsys: "dc" alanı src/dc/schema.js
   OTHER: 'Diğer',
 };
 export const KIND_KEYS = Object.keys(KINDS);
@@ -133,6 +135,7 @@ export const RECORD_SCHEMA = {
     commercial: { type: ['object', 'null'], properties: { maker: sn, orderNo: sn, gtin: sn, price: nn, currency: sn, poz_no: sn, unit: sn } },
     photometry: { type: ['object', 'null'] },
     pv: { type: ['object', 'null'] },
+    dc: { type: ['object', 'null'] }, // d3a/dcsys
     // IEC TR 61641 iç ark test beyanı (pano / muhafaza; üretici beyanı): Ip [kA], t [s], ölçüt metni (ör. "1–7")
     internalArc: { type: ['object', 'null'], properties: { Ip_kA: nn, t_s: nn, Ue: nn, criteria: sn, std: sn } },
     source: {
@@ -292,6 +295,7 @@ export function normalizeRecord(input, { idPrefix = 'user', sourceType = null } 
     } else r[key] = null;
   }
   if (r.pv != null) r.pv = normalizePv(r.pv, r.kind, toNum); // d2z/pvstrings
+  if (r.dc != null) r.dc = normalizeDc(r.dc, r.kind, toNum); // d3a/dcsys
   r.functionTemplates = Array.isArray(r.functionTemplates) ? r.functionTemplates : [];
   r.accessories = Array.isArray(r.accessories) ? r.accessories : [];
   r.source = { type: sourceType || 'user', ...(r.source || {}) };
@@ -350,6 +354,7 @@ export function validateRecord(rec) {
   }
   if (rec.source?.type === 'generic' && !rec.source.ref) e('/source/ref', 'jenerik kayıtta dayanak (ref) zorunlu');
   { const p = checkPv(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d2z/pvstrings
+  { const p = checkDc(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d3a/dcsys
   if (rec.trip?.curve_points) for (const side of ['lo', 'hi', 'hi_InGt32']) {
     const p = rec.trip.curve_points[side];
     if (Array.isArray(p) && p.some(([I, t]) => !(I > 0) || !(t > 0))) e(`/trip/curve_points/${side}`, 'akım ve süre pozitif olmalı');
@@ -521,7 +526,7 @@ export function searchCatalog(entries, q = {}) {
   res.sort((a, b) => b.score - a.score || KIND_KEYS.indexOf(a.rec.kind) - KIND_KEYS.indexOf(b.rec.kind) || sortKey(a.rec) - sortKey(b.rec) || a.rec.id.localeCompare(b.rec.id, 'tr'));
   return q.limit ? res.slice(0, q.limit) : res;
 }
-const sortKey = (r) => { if (PV_KINDS.includes(r.kind)) return pvSortKey(r); const el = r.electrical || {}; return el.Sr_kVA ?? el.S_mm2 ?? el.In?.[0] ?? 0; };
+const sortKey = (r) => { if (PV_KINDS.includes(r.kind)) return pvSortKey(r); if (DC_KINDS.includes(r.kind)) return dcSortKey(r); const el = r.electrical || {}; return el.Sr_kVA ?? el.S_mm2 ?? el.In?.[0] ?? 0; };
 
 // ---------------------------------------------------------------- özet / görüntü
 
@@ -539,6 +544,7 @@ export function recordSummary(r) {
   const el = r.electrical || {}, p = [];
   if (r.kind === 'CABLE') p.push(`${nf(el.S_mm2)} mm² ${el.mat || 'Cu'}`, el.R20_ohm_km ? `R20 ${nf(el.R20_ohm_km, 4)} Ω/km` : '', el.X_ohm_km != null ? `X ${nf(el.X_ohm_km, 3)} Ω/km` : '');
   else if (PV_KINDS.includes(r.kind)) p.push(pvSummary(r)); // d2z/pvstrings
+  else if (DC_KINDS.includes(r.kind)) p.push(dcSummary(r)); // d3a/dcsys
   else if (r.kind === 'TRAFO') p.push(`${nf(el.Sr_kVA, 0)} kVA`, el.uk_pct ? `uk %${nf(el.uk_pct, 1)}` : '', el.Pk_W ? `Pk ${nf(el.Pk_W / 1000, 2)} kW` : '', el.P0_W ? `P0 ${nf(el.P0_W / 1000, 3)} kW` : '');
   else {
     if (el.poles) p.push(`${el.poles}P`);

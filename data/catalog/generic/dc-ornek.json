@@ -1,0 +1,76 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik kurgusal örnek aküler ve doğrultucu",
+ "notice": "Jenerik kurgusal örnek kayıtlar (gerçek bir ürüne ait değildir): yalnız DCKISADEVRE ve AKUBOYUT komutlarını denemek için tipik büyüklükler. Gerçek akü boşalma tabloları, iç direnç ve doğrultucu verisi üretici veri sayfasından alınmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-dc-aku-vrla-2v-200ah-ornek",
+   "kind": "BATTERY",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek akü",
+   "description": "Jenerik örnek VRLA hücre 2 V 200 Ah (C10, 1,80 V/hücre) — kurgusal, tipik değerler",
+   "tags": ["akü", "VRLA", "örnek", "kurgusal"],
+   "dc": {
+    "chem": "PbA-VRLA",
+    "Vnom_V": 2,
+    "cells": 1,
+    "C_Ah": 200,
+    "Crt_h": 10,
+    "Vend_V": 1.8,
+    "Vfloat_V": 2.27,
+    "Ri_mOhm": 0.6,
+    "Isc_A": 3330,
+    "discharge": [[1, 620], [5, 480], [15, 300], [30, 200], [60, 125], [180, 54], [300, 36], [600, 20]],
+    "power": [[1, 1150], [5, 900], [15, 570], [30, 385], [60, 240], [180, 104], [300, 70], [600, 39]]
+   },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)", "date": "2026-12-05", "typical": true }
+  },
+  {
+   "id": "gen-dc-aku-nicd-1v2-100ah-ornek",
+   "kind": "BATTERY",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek akü",
+   "description": "Jenerik örnek Ni-Cd hücre 1,2 V 100 Ah (C5, 1,10 V/hücre) — kurgusal, tipik değerler",
+   "tags": ["akü", "Ni-Cd", "örnek", "kurgusal"],
+   "dc": {
+    "chem": "NiCd",
+    "Vnom_V": 1.2,
+    "cells": 1,
+    "C_Ah": 100,
+    "Crt_h": 5,
+    "Vend_V": 1.1,
+    "Vfloat_V": 1.42,
+    "Ri_mOhm": 1.0,
+    "Isc_A": 1200,
+    "discharge": [[1, 330], [5, 250], [15, 170], [30, 115], [60, 70], [180, 30], [300, 20]]
+   },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)", "date": "2026-12-05", "typical": true }
+  },
+  {
+   "id": "gen-dc-redresor-110v-50a-ornek",
+   "kind": "RECTIFIER",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kurgusal örnek doğrultucu",
+   "description": "Jenerik örnek akü şarj doğrultucusu 110 V DC 50 A, 3 faz 400 V, 6 darbeli — kurgusal, tipik değerler",
+   "tags": ["doğrultucu", "şarj", "örnek", "kurgusal"],
+   "dc": {
+    "Udc_V": 110,
+    "Idc_A": 50,
+    "Ilim_A": 55,
+    "Uac_V": 400,
+    "phases": 3,
+    "pulses": 6,
+    "eta": 0.92,
+    "RD_mOhm": 20,
+    "LD_mH": 2,
+    "Sr_kVA": 10,
+    "uk_pct": 6
+   },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik büyüklükler (üretici verisi değildir)", "date": "2026-12-05", "typical": true }
+  }
+ ]
+}
