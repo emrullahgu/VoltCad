@@ -510,3 +510,15 @@ export function unbalResult(opts = {}) {
   for (const fn of registry.unbalProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Dengesiz akış sağlayıcısı', err); } }
   return null;
 }
+// ---- d3a/pvweather ----
+// İklim verisi (src/pv/weather.js, decomp.js, transpose.js, horizon.js, iam.js; src/ext/pvweather.js IKLIMVERISI;
+// docs/features/pvweather.md). Verim motoru (pvyield) ve gün ışığı simülasyonu iklim serisini buradan alır:
+//   registerWeatherSource((ctx) => W | null) → çıkış işlevi. W = {weather (parseWeather çıktısı: t, ghi, dni, dhi, tAir, ws …),
+//       horizon (ufuk profili {az[], el[]} | null), site: {lat, lon, tz, elev}, id, name}. ctx = {doc, id?: kayıt kimliği}
+//   getWeather(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır)
+registry.weatherSources = registry.weatherSources || [];
+export function registerWeatherSource(fn) { registry.weatherSources.push(fn); return () => { const i = registry.weatherSources.indexOf(fn); if (i >= 0) registry.weatherSources.splice(i, 1); }; }
+export function getWeather(ctx = {}) {
+  for (const fn of registry.weatherSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r && r.weather) return r; } catch (err) { console.warn('İklim verisi kaynağı', err); } }
+  return null;
+}
