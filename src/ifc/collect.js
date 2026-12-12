@@ -169,12 +169,16 @@ export function collectExport(doc, o = {}) {
   const results = panelResults(project, o.computeProject);
   const layerHidden = (name) => { const L = doc.layers?.get?.(name); return !!(L && (L.off || L.frozen)); };
   const order = Array.isArray(doc.order) ? doc.order : [...(doc.items?.keys?.() || [])];
-  const keyOf = (e, id) => {
-    let k = typeof e?.uid === 'string' && e.uid ? e.uid : null;
-    if (!k) { skipped.noUid++; k = `id:${id}`; }
+  // Çakışan anahtara '+' eklenir: ilk nesnenin GlobalId'si kararlı kalır, sonrakiler ayrışır.
+  const uniqueKey = (k) => {
     while (keys.has(k)) k += '+';
     keys.add(k);
     return k;
+  };
+  const keyOf = (e, id) => {
+    let k = typeof e?.uid === 'string' && e.uid ? e.uid : null;
+    if (!k) { skipped.noUid++; k = `id:${id}`; }
+    return uniqueKey(k);
   };
   const mountZ = (e, kind, def) => {
     if (finite(e?._illum?.z)) return +e._illum.z;
@@ -230,7 +234,8 @@ export function collectExport(doc, o = {}) {
       const z0 = anchor === 'top' ? -dz : anchor === 'center' ? -dz / 2 : 0;
       const pano = getAttr(e, 'PANO') || null, devre = getAttr(e, 'DEVRE') || null;
       const guc = getAttr(e, 'GUC');
-      const powerW = finite(guc) ? +String(guc).replace(',', '.') : null;
+      const gucN = guc == null ? '' : String(guc).trim().replace(',', '.');
+      const powerW = finite(gucN) ? +gucN : null;
       const circuit = pano && devre && map.kind !== 'board' ? `${pano}/${devre}` : null;
       const dt = getTag(e, 'DT') || null;
       const label = info?.label || bn || e.name;
@@ -270,6 +275,7 @@ export function collectExport(doc, o = {}) {
     return c;
   };
   if (project?.list?.length) {
+    const seenPanels = new Set();
     for (const pn of project.list) {
       let board = boards.get(pn.name) || null;
       if (!board && inc.unplacedPanels && inc.devices) {
@@ -279,10 +285,17 @@ export function collectExport(doc, o = {}) {
           typeKey: `IfcElectricDistributionBoard|${pn.parent ? 'DISTRIBUTIONBOARD' : 'SWITCHBOARD'}|cetvel`, typeName: 'Pano', at: [0, 0, H.board], rot: 0, body: null,
           p: { source: 'VoltCAD pano cetveli', panel: pn.name, ratedVoltage: +pn.U || 400, ratedCurrent: +pn.mainIn > 0 ? +pn.mainIn : r?.main || null, poles: 3, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null, reference: pn.mainCatalogId || null },
         };
-        keys.add(board.key);
+        board.key = uniqueKey(board.key);
         items.push(board);
         boards.set(pn.name, board);
         warnings.push(`${pn.name}: planda pano sembolü yok — yerleşimsiz, gövdesiz pano olarak yazıldı`);
+      }
+      if (seenPanels.has(pn.name)) warnings.push(`"${pn.name}" adlı birden çok pano cetveli var — koruma cihazları aynı panoya yazıldı`);
+      seenPanels.add(pn.name);
+      const seenNo = new Set();
+      for (const c of pn.circuits || []) {
+        if (seenNo.has(String(c.no))) warnings.push(`${pn.name}: ${c.no} numaralı birden çok devre var — devre numaralarını düzeltin`);
+        seenNo.add(String(c.no));
       }
       for (const c of pn.circuits || []) circ(pn.name, c.no, { desc: c.desc || '', kind: c.kind || '', phase: c.phase || '' });
       if (!board || !inc.breakers) continue;
@@ -319,8 +332,7 @@ export function collectExport(doc, o = {}) {
         const col = i % perRow, row = Math.floor(i / perRow);
         const lx = -bw / 2 + 0.03 + (col + 0.5) * mw, lz = 0.3 - row * (mh + 0.03);
         const ca = Math.cos(board.rot), sa = Math.sin(board.rot);
-        const key = `${board.key}:${d.role}`;
-        keys.add(key);
+        const key = uniqueKey(`${board.key}:${d.role}`);
         items.push({
           key, uid: null, cls: 'IfcProtectiveDevice', pre: d.pre, name: d.name, desc: d.pre === 'CIRCUITBREAKER' ? 'Devre kesici' : 'Kaçak akım koruma',
           typeKey: `IfcProtectiveDevice|${d.pre}|${d.p.curve || ''}${d.p.ratedCurrent || ''}${d.p.sensitivity ? `|${d.p.sensitivity}` : ''}`,

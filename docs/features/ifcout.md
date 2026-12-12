@@ -75,6 +75,7 @@ SHA-1 burada güvenlik için değil, standart ve sınanabilir bir karma olarak k
 
 **Ad:** `"<belge UID'si>|<anahtar>|<rol>"`.
 - **Anahtar.** Anahtar nesnenin kalıcı UID'sidir (`src/uid.js`; .vcad ve DXF 2004 XDATA ile korunur). Pano cetvelinden gelen öğelerde anahtar türetilmiştir: `<pano anahtarı>:cb:<devre no>`, `:rcd:`, `:main`, `:feeder:<tali pano>`. Planda sembolü olmayan panoda anahtar `panel:<ad>` olur.
+  Anahtarlar tekilleştirilir: çakışan anahtarın sonuna `+` eklenir (ilk nesnenin GUID'i değişmez). Bu durum aynı panoda aynı numaralı iki devre ya da aynı adlı iki pano cetveli olduğunda ortaya çıkar; dışa aktarma sürer ve uyarı verilir. Bu nesnelerin GUID'i devre / pano sırasına bağlıdır, numaraları düzeltmeniz önerilir.
 - **Rol.** Aynı nesneden türeyen kayıtları ayırır: `pset:<küme>`, `rel:<küme>`, `rel:agg`, `rel:type`, `type:<tip anahtarı>`, `circuit:<PANO/DEVRE>` …
 
 **Sonuçlar:**
