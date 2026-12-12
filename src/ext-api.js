@@ -557,3 +557,17 @@ registry.noteBuilder = null;
 registry.mleaderWriter = null;
 export function registerNoteBuilder(fn) { registry.noteBuilder = typeof fn === 'function' ? fn : null; }
 export function registerMLeaderWriter(fn) { registry.mleaderWriter = typeof fn === 'function' ? fn : null; }
+// ---- d3b/ifcin ----
+// IFC içe aktarma (src/ifc/*.js, src/ext/ifc.js IFCAL / IFCKAT; docs/features/ifcin.md). Belgedeki IFC referans modellerini
+// sonraki birimlere (IFC4 dışa aktarma, çakışma denetimi, federasyon) açar:
+//   registerIfcSource((ctx) => Model[] | null)   ctx = {doc}; Model = {id, name, summary (katlar, mahaller, kapı/pencere zarfları,
+//       sayımlar), place: {k, ox, oy} (çizim = IFC metre · k + öteleme), imported: [{storey, z}], mesh: {meshes, origin} | null}.
+//       Çıkış işlevi döndürür.
+//   ifcModels(ctx?) → tüm kaynakların modelleri (hatalı kaynak yok sayılır)
+registry.ifcSources = registry.ifcSources || [];
+export function registerIfcSource(fn) { registry.ifcSources.push(fn); return () => { const i = registry.ifcSources.indexOf(fn); if (i >= 0) registry.ifcSources.splice(i, 1); }; }
+export function ifcModels(ctx = {}) {
+  const out = [];
+  for (const fn of registry.ifcSources) { try { for (const m of fn({ doc: host?.doc, ...ctx }) || []) if (m) out.push(m); } catch (err) { console.warn('IFC kaynağı', err); } }
+  return out;
+}
