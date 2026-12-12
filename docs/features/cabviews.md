@@ -55,7 +55,7 @@ Parça koordinatları (mm): **plaka** montaj yüzünden bakış, plaka sol alt k
 
 | Kaynak | Kural |
 |---|---|
-| Ray (`ray`) | TH35 ray ekseninde; uçlardan `railEnd` (25 mm), aralık ≤ `railPitch` (150 mm) eşit bölüm: `n = ⌈(L − 2e)/p⌉ + 1`, `L ≤ 2e` ise tek delik ortada. Ø `railHoleD` |
+| Ray (`ray`) | TH35 ray ekseninde; uçlardan `railEnd` (25 mm), aralık ≤ `railPitch` (150 mm) eşit bölüm: `n = ⌈(L − 2e)/p⌉ + 1`, `L ≤ 2e` ise tek delik ortada; aralık en az `Ø + minWeb` alınır ve bir eksende en çok 1000 delik üretilir. Ø `railHoleD` |
 | Kanal (`kanal`) | Kanal ekseninde aynı kural; `ductEnd` 30 mm, `ductPitch` 250 mm, Ø `ductHoleD` |
 | Katalog (`katalog`) | `mech.drillPatterns: [{x, y, d, face?}]` — cihaz (kontur) sol alt köşesinden mm; `face: 'door'` kapıya. Ray cihazının plaka delikleri yok sayılır (`always: true` zorlar) |
 | Varsayılan (`varsayılan`) | Yalnız `plateDevDefault` açıkken: şablonsuz plaka cihazının köşelerinden `plateDevInset` (10 mm) içeride 4 × Ø`plateDevHoleD`; kapalıyken delik üretilmez, `NC.SABLON` uyarısı |

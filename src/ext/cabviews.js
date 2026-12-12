@@ -30,14 +30,21 @@ let curName = null;
 let pending = null; // yerleştirme aracı için {kind, pn, opts}
 
 // ---------------- durum ----------------
+/** Normalleştirilmiş değerleri var olan nesneye yazar (kimlik korunur); nesne yoksa yenisini döndürür */
+function inPlace(cur, norm) {
+  if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return norm;
+  for (const k of Object.keys(cur)) if (!(k in norm)) delete cur[k];
+  return Object.assign(cur, norm);
+}
 function store() {
   const H = getHost();
   const init = () => ({ schema: CABVIEWS_SCHEMA, view: {}, nc: {}, solid: {}, panels: {}, preview: [] });
   const s = H?.project?.() ? extData(KEY, init()) : (fallback ||= init());
   if (!s.panels || typeof s.panels !== 'object') s.panels = {};
   if (!Array.isArray(s.preview)) s.preview = [];
-  s.view = normalizeViewSettings(s.view);
-  s.nc = normalizeNcSettings(s.nc);
+  // Yerinde normalleştir: iletişim kutusu denetimleri s.view / s.nc nesnesine bağlıdır; nesneyi değiştirmek düzenlemeleri koparır
+  s.view = inPlace(s.view, normalizeViewSettings(s.view));
+  s.nc = inPlace(s.nc, normalizeNcSettings(s.nc));
   if (!s.solid || typeof s.solid !== 'object') s.solid = {};
   return s;
 }

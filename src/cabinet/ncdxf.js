@@ -70,6 +70,9 @@ export function normalizeNcSettings(o = {}) {
   for (const k of ['railHoleD', 'railPitch', 'ductHoleD', 'ductPitch', 'plateDevHoleD', 'pushHole', 'pushMax']) { const v = pos(src[k]); if (v) s[k] = v; }
   for (const k of ['railEnd', 'ductEnd', 'plateDevInset', 'cutShrink', 'cutRadius', 'minWeb', 'partGap']) { const v = num(src[k]); if (isFinite(v) && v >= 0) s[k] = v; }
   if (['both', 'plate', 'door'].includes(src.parts)) s.parts = src.parts;
+  // en küçük aralık: komşu tespit delikleri arasında minWeb et kalmalı (merkezler arası ≥ Ø + minWeb)
+  s.railPitch = Math.max(s.railPitch, s.railHoleD + s.minWeb);
+  s.ductPitch = Math.max(s.ductPitch, s.ductHoleD + s.minWeb);
   return s;
 }
 
@@ -78,14 +81,16 @@ export function drillLayer(d) { return NC_LAYERS.drillPrefix + String(+(+d).toFi
 
 /**
  * Doğru parçası boyunca eşit aralıklı delik konumları (parametre t ∈ [0, L]): uçlardan e, aralık ≤ pitch.
- * L ≤ 2e → tek delik ortada. n = ⌈(L − 2e)/pitch⌉ + 1 ≥ 2.
+ * L ≤ 2e → tek delik ortada. n = ⌈(L − 2e)/pitch⌉ + 1 ≥ 2 (en çok MAX_STATIONS).
  */
+export const MAX_STATIONS = 1000; // bir eksen boyunca en çok delik (aralık sınırına ek güvenlik)
 export function holeStations(L, pitch, e) {
   const len = num(L, 0);
   if (!(len > 0)) return [];
   const span = len - 2 * num(e, 0);
   if (span <= 1e-9) return [len / 2];
-  const n = Math.max(2, Math.ceil(span / Math.max(1e-6, num(pitch, span)) - 1e-9) + 1);
+  const p = num(pitch, span) > 0 ? num(pitch, span) : span; // 0 / geçersiz aralık → iki uç delik
+  const n = Math.min(MAX_STATIONS, Math.max(2, Math.ceil(span / p - 1e-9) + 1)); // üst sınır: donma / bellek taşması olmasın
   const step = span / (n - 1);
   return Array.from({ length: n }, (_, i) => r3(num(e, 0) + i * step));
 }
@@ -188,12 +193,14 @@ export function ncModel(VM, { settings = {}, lookup = null, extra = null } = {})
     for (const h of part.holes) if (h.x - h.d / 2 < -1e-6 || h.y - h.d / 2 < -1e-6 || h.x + h.d / 2 > part.W + 1e-6 || h.y + h.d / 2 > part.H + 1e-6) warn('NC.DISARI', `${nm}: Ø${h.d} delik (${h.ref}) ${r3(h.x)}, ${r3(h.y)} parça dışına taşıyor`, h.ref);
     for (const c of part.cuts) if (c.x - c.w / 2 < -1e-6 || c.y - c.h / 2 < -1e-6 || c.x + c.w / 2 > part.W + 1e-6 || c.y + c.h / 2 > part.H + 1e-6) warn('NC.DISARI', `${nm}: ${c.w} × ${c.h} kesim (${c.ref}) parça dışına taşıyor`, c.ref);
     const hs = [...part.holes].sort((a, b) => a.x - b.x);
+    const maxD = hs.reduce((m, h) => Math.max(m, h.d), 0);
     let nClash = 0;
     for (let i = 0; i < hs.length && nClash < 50; i++) {
       for (let j = i + 1; j < hs.length; j++) {
         const a = hs[i], b = hs[j];
         const lim = (a.d + b.d) / 2 + s.minWeb;
-        if (b.x - a.x >= lim) break;
+        if (b.x - a.x >= (a.d + maxD) / 2 + s.minWeb) break; // sonraki daha büyük Ø delikler de taransın
+        if (Math.abs(b.x - a.x) >= lim) continue;
         if (Math.hypot(b.x - a.x, b.y - a.y) < lim - 1e-6) { warn('NC.CAKISMA', `${nm}: Ø${a.d} (${a.ref}) ile Ø${b.d} (${b.ref}) arası et < ${s.minWeb} mm`, a.ref); nClash++; }
       }
     }
