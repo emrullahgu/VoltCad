@@ -15,8 +15,9 @@
 //      üretilmez (uyarı). Tek geri alma adımı (src/multicommit.js commitAcross).
 // Kalıcılık: model belgesinde doc.vcPlcPages {v, settings, pages: [{pid, name, pageNo, card, from, to, hash, locked}],
 // alarmRules?} (.vcad docExt.plcpages); paftada L._vcPlcPg = pid; üretilen nesnelerde _plcpg = "pid" (donatı) ya da
-// "pid:kanal" (kanal makrosu); tek değer taşıyan metinlerde _plcf = parametre adı (reconcile metin güncellemesi için).
-// DXF: VOLTCAD XDATA "plcpages" ve "plcfield" alanları (src/ext/plcpages.js).
+// "pid:kanal" (kanal makrosu); tek değer taşıyan metinlerde _plcf = parametre adı (reconcile metin güncellemesi için);
+// donatı nesnelerinde _plccard = kart UID'si (DXF yüklemesinde kayıtlar olmadan sayfa ↔ kart eşlemesi).
+// DXF: VOLTCAD XDATA "plcpages", "plcfield" ve "plccard" alanları (src/ext/plcpages.js).
 import { assignmentRows, allocate, cardRange, cardLabel, cardOrder, stationByUid, CARD_KINDS } from '../plc.js';
 import { setAttr } from '../devices.js';
 import { productLevels } from '../devtag.js';
@@ -140,6 +141,8 @@ export function parseMarker(v) {
   return m ? { pid: m[1], locked: !!m[2], ch: m[3] == null ? null : +m[3] } : null;
 }
 export const validMarker = (v) => !!parseMarker(v);
+/** Donatı nesnesindeki kart UID'si (_plccard): DXF gidiş-dönüşünde doc.vcPlcPages olmadan sayfa ↔ kart eşlemesi */
+export const validCardId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(v);
 export const validField = (v) => typeof v === 'string' && /^[A-Z]{2,12}$/.test(v);
 
 // ---------------------------------------------------------------- kanal değerleri
@@ -203,7 +206,7 @@ export function splitPages(m, o = {}) {
 const paperOf = (md, L) => (typeof md.paperDoc === 'function' ? md.paperDoc(L) : L._doc);
 /**
  * Projedeki PLC kart sayfaları ve kilit durumları.
- * @returns {{L, index, pid, rec, hash, locked, reason: ''|'kilit'|'elle', card}[]}
+ * @returns {{L, index, pid, rec, hash, locked, reason: ''|'kilit'|'elle', card, from, to}[]}
  */
 export function scanPages(md, state = normalizeState(md?.vcPlcPages)) {
   const out = [];
@@ -211,14 +214,18 @@ export function scanPages(md, state = normalizeState(md?.vcPlcPages)) {
     const pd = paperOf(md, Ly);
     if (!pd) return;
     let pid = validPid(Ly._vcPlcPg) ? Ly._vcPlcPg : null;
-    let frameLocked = false, marked = 0, unmarked = 0;
+    let frameLocked = false, marked = 0, unmarked = 0, mkCard = '', chMin = Infinity, chMax = -Infinity;
     for (const id of pd.order || []) {
       const e = pd.items.get(id)?.e;
       if (!e) continue;
       const mk = parseMarker(e._plcpg);
       if (mk) {
         if (!pid && mk.ch == null) pid = mk.pid;
-        if (pid && mk.pid === pid) { marked++; if (mk.locked) frameLocked = true; }
+        if (pid && mk.pid === pid) {
+          marked++;
+          if (mk.locked) frameLocked = true;
+          if (mk.ch == null) { if (!mkCard && validCardId(e._plccard)) mkCard = e._plccard; } else { chMin = Math.min(chMin, mk.ch); chMax = Math.max(chMax, mk.ch); }
+        }
       } else if (!(e._cref || e._wno != null || e._vcReport)) unmarked++;
     }
     if (!pid || !marked) return;
@@ -227,7 +234,9 @@ export function scanPages(md, state = normalizeState(md?.vcPlcPages)) {
     let reason = '';
     if (rec?.locked || frameLocked) reason = 'kilit';
     else if (rec?.hash ? rec.hash !== hash : unmarked > 0) reason = 'elle';
-    out.push({ L: Ly, index, pid, rec, hash, locked: !!reason, reason, card: rec?.card || '' });
+    // kayıt yoksa (DXF / DWG yüklemesi) kart ve kanal aralığı nesne işaretlerinden türetilir
+    const from = rec ? rec.from : (Number.isFinite(chMin) ? chMin : 0), to = rec ? rec.to : (Number.isFinite(chMax) ? chMax : -1);
+    out.push({ L: Ly, index, pid, rec, hash, locked: !!reason, reason, card: rec?.card || mkCard, from, to });
   });
   return out;
 }
@@ -336,7 +345,7 @@ export function planPages(md, input = {}, opt = {}) {
       title: `PLC KARTI ${cardLabel(m, c)}${c.dt ? `  ${c.dt}` : ''}${c.comment ? `  — ${cut(c.comment, 60)}` : ''}`,
       sub: `Kanal ${part.from}–${part.to} · ${range}${c.sigType ? ` · ${c.sigType}` : ''}${c.partId ? ` · ${c.partId}` : ''} · sayfa ${k}/${total}`,
     });
-    for (const e of furn) { e.uid = newUid(); e._plcpg = pid; pd._insert(e); }
+    for (const e of furn) { e.uid = newUid(); e._plcpg = pid; if (validCardId(c.uid)) e._plccard = c.uid; pd._insert(e); }
     const xi0 = PAGE.rect[0] + PAGE.band, cw = (PAGE.rect[2] - PAGE.band - xi0) / settings.perPage;
     const chans = [];
     part.rows.forEach((r, i) => {
@@ -403,7 +412,7 @@ export function applyPages(md, plan, opt = {}) {
       grid: { cols: plan.settings.perPage, rows: PAGE.rows, rect: [...PAGE.rect] },
     });
   }
-  const keptRecs = plan.kept.map((k) => ({ ...(k.rec || { pid: k.pid, name: k.L.name, pageNo: '', card: k.card, from: 0, to: 0, hash: k.hash, locked: false }), name: k.L.name, locked: k.reason === 'kilit' ? true : !!k.rec?.locked, hash: k.rec?.hash || k.hash }));
+  const keptRecs = plan.kept.map((k) => ({ ...(k.rec || { pid: k.pid, name: k.L.name, pageNo: '', card: k.card, from: Math.max(0, k.from ?? 0), to: Math.max(0, k.to ?? 0), hash: k.hash, locked: false }), name: k.L.name, locked: k.reason === 'kilit' ? true : !!k.rec?.locked, hash: k.rec?.hash || k.hash }));
   const newRecs = plan.pages.map((p) => ({ pid: p.pid, name: p.name, pageNo: p.pageNo, card: p.card, from: p.from, to: p.to, hash: pageHash(p.pd), locked: false }));
   const prevState = normalizeState(md.vcPlcPages);
   md.vcPlcPages = { ...prevState, v: PP_VERSION, settings: plan.settings, pages: [...keptRecs, ...newRecs] };
@@ -442,15 +451,20 @@ export function setPageLock(md, Ly, locked, opt = {}) {
   const st0 = clone(md.vcPlcPages);
   const st = normalizeState(md.vcPlcPages);
   let rec = st.pages.find((r) => r.pid === g.pid);
-  if (!rec) { rec = { pid: g.pid, name: Ly.name, pageNo: '', card: g.card, from: 0, to: 0, hash: g.hash, locked: false }; st.pages.push(rec); }
+  if (!rec) { rec = { pid: g.pid, name: Ly.name, pageNo: '', card: g.card, from: Math.max(0, g.from ?? 0), to: Math.max(0, g.to ?? 0), hash: g.hash, locked: false }; st.pages.push(rec); }
   rec.locked = !!locked;
-  if (!locked) rec.hash = g.hash;
   const changes = [];
   if (frameId != null) {
     const it = pd.items.get(frameId);
     const aft = structuredClone(it.e);
     aft._plcpg = locked ? `${g.pid}!` : g.pid;
     changes.push({ id: frameId, before: structuredClone(it.e), after: aft });
+  }
+  // kilit açılınca özet, çerçeve işareti "pid!" → "pid" değiştikten SONRAKİ içerikle alınır (yoksa sayfa "elle" kalır)
+  if (!locked) {
+    const items = new Map(pd.items);
+    for (const c of changes) items.set(c.id, { ...items.get(c.id), e: c.after });
+    rec.hash = pageHash({ order: pd.order, items });
   }
   const st1 = clone(st);
   md.vcPlcPages = st;

@@ -12,7 +12,7 @@
 //      {op:'del', uid}) — src/ops.js işlem biçiminin PLC modeline uyarlaması.
 //   5. applyPlcOps: işlemler atomik doğrulanır; dryRun'da model değişmez, özet ve ters işlemler üretilir (önizleme). Üretilmiş
 //      PLC sayfalarındaki metinler için ayrıca belge işlemleri (src/ops.js applyOps, dryRun) hazırlanır: pageTextOps.
-import { allocate, assignmentRows, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS } from '../plc.js';
+import { allocate, assignmentRows, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
 import { readWorkbook, parseCsv } from '../xlsx.js';
 import { newUid, validUid } from '../uid.js';
 import { scanPages, parseMarker, validField, channelValues, normalizeState } from './pages.js';
@@ -29,6 +29,7 @@ export const FIELDS = {
   terminal: { label: 'Klemens', heads: ['klemens', 'terminal'] },
   core: { label: 'Damar', heads: ['damar', 'core', 'wire'] },
   spare: { label: 'Yedek', heads: ['yedek', 'spare', 'reserve'] },
+  sigType: { label: 'Sinyal', heads: ['sinyal', 'sinyal türü', 'sinyal turu', 'signal', 'signal type', 'sigtype'] },
 };
 export const ID_HEADS = ['kimlik', 'uid', 'id', 'kimlik (uid)'];
 /** Kimliksiz boş kanalın anahtarı */
@@ -127,6 +128,21 @@ export function diffSheet(m, table, o = {}) {
       const t = dt.toUpperCase();
       if (t && t !== r.dataType) { if (DATA_TYPES[t]) fields.dataType = [r.dataTypeSet ? r.dataType : '', t]; else warnings.push(`Satır ${line}: "${dt}" bilinen bir veri tipi değil — atlandı`); }
       else if (!t && r.dataTypeSet) fields.dataType = [r.dataType, ''];
+    }
+    // sinyal türü: tabloda kanalın etkin değeri (nokta, yoksa kart) yazılır; kartınkine eşitse nokta kartı izler (boş)
+    const sg = get('sigType');
+    if (sg !== undefined) {
+      const raw = sg.trim();
+      const cur = r.point?.sigType || '';
+      if (raw && raw.toLowerCase() !== String(r.sigType || '').toLowerCase()) {
+        const t = Object.keys(SIG_TYPES).find((k) => k.toLowerCase() === raw.toLowerCase());
+        if (!t) warnings.push(`Satır ${line}: "${raw}" bilinen bir sinyal türü değil (${Object.keys(SIG_TYPES).join(', ')}) — atlandı`);
+        else {
+          const want = t === r.card.sigType ? '' : t;
+          if (want !== cur) fields.sigType = [cur, want];
+          if (r.card.sigType && SIG_TYPES[t] !== SIG_TYPES[r.card.sigType]) warnings.push(`Satır ${line}: ${t} sinyali ${r.card.sigType} kartına uymuyor (PLC denetimi uyarır)`);
+        }
+      } else if (!raw && cur) fields.sigType = [cur, ''];
     }
     const ad = get('address');
     if (ad !== undefined) {
@@ -278,7 +294,7 @@ export function pageTextOps(md, next) {
       texts++;
     }
     // yedek işareti değişen kanal → yapı değişir
-    for (const r of byCard.get(p.card) || []) if (r.ch >= (p.rec?.from ?? 0) && r.ch <= (p.rec?.to ?? -1) && !!r.spare !== !!spareSeen.get(r.ch)) stale.add(p.L.name);
+    for (const r of byCard.get(p.card) || []) if (r.ch >= (p.from ?? 0) && r.ch <= (p.to ?? -1) && !!r.spare !== !!spareSeen.get(r.ch)) stale.add(p.L.name);
     if (ops.length) docs.push({ L: p.L, pd, pid: p.pid, ops, changes });
   }
   return { docs, stale: [...stale], texts };

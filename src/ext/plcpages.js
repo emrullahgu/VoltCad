@@ -9,13 +9,13 @@
 //   PLCALARM, ALARMLISTE, PLCALARMLIST    sinyal türü kural tablosundan alarm listesi (XLSX / CSV)
 //   PLCMIMIC, PLCMIMIK, SCADAMIMIK        etiket adlarıyla sade mimik SVG'si
 // Kalıcılık: .vcad → docExt.plcpages (ayarlar, sayfa kayıtları, alarm kuralları); DXF → nesne başına VOLTCAD XDATA
-// "plcpages" (sayfa / kanal işareti) ve "plcfield" (metnin parametre adı).
+// "plcpages" (sayfa / kanal işareti), "plcfield" (metnin parametre adı) ve "plccard" (donatıdaki kart UID'si).
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, getHost,
 } from '../ext-api.js';
 import { normalizeModel, isEmptyModel, modelOf, commitModel, deviceIndex, assignmentRows, allocate, cardLabel, cardOrder, CARD_KINDS } from '../plc.js';
 import {
-  planPages, applyPages, normalizeState, normalizeSettings, scanPages, setPageLock, validMarker, validField, splitPages, PAGE,
+  planPages, applyPages, normalizeState, normalizeSettings, scanPages, setPageLock, validMarker, validField, validCardId, splitPages, PAGE,
 } from '../plc/pages.js';
 import { readSheet, diffSheet, diffOps, applyPlcOps, describeSummary, pageTextOps, hashesAfter, FIELDS } from '../plc/reconcile.js';
 import { buildAlarms, normalizeRules as normalizeAlarmRules, defaultRules as defaultAlarmRules, alarmXlsx, alarmCsv, prioritySummary, DEFAULT_RULES as ALARM_RULES } from '../plc/alarms.js';
@@ -42,6 +42,11 @@ registerXdataField({
   key: 'plcpages', label: 'PLC kart sayfası / kanal işareti',
   get: (e) => (validMarker(e?._plcpg) ? e._plcpg : ''),
   set: (e, v) => { if (validMarker(v)) e._plcpg = v; },
+});
+registerXdataField({
+  key: 'plccard', label: 'PLC kart sayfası kart kimliği',
+  get: (e) => (validMarker(e?._plcpg) && validCardId(e?._plccard) ? e._plccard : ''),
+  set: (e, v) => { if (validCardId(v)) e._plccard = v; },
 });
 registerXdataField({
   key: 'plcfield', label: 'PLC kart sayfası metin alanı',
