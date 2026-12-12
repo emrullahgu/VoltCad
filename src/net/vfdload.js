@@ -1,0 +1,90 @@
+// Sürücülü motor (VFD) yük listesi (Dalga 3C vfdload) — saf mantık, DOM yok.
+// Yük tipi tanımı: src/net/model.js (vfdOfRow, loadClass 'vfd') · Arayüz: src/ext/vfdload.js (SURUCUYUK)
+// Belge: docs/features/vfdload.md · Testler: tests/vfdload*.test.js
+//
+// Pano cetveli satırlarından VFD yükü olan / olabilecek devreleri listeler ve satır alanlarını (start, loadType, pfIn, vfdSpec)
+// düzenler. Kestirim (koruma modülünün açıklama sezgisi loadTypeOf) yalnız ÖNERİDİR; satıra kendiliğinden yazılmaz.
+import { vfdOfRow, VFD_DEFAULTS } from './model.js';
+import { loadTypeOf } from './protection.js';
+import { kindOf } from '../panel.js';
+
+const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
+const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+
+/** VFD atamasının kaynağı (okunur) */
+export const VFD_FROM = { start: 'Kalkış yöntemi VFD', loadType: 'Koruma yük türü: frekans çevirici' };
+
+/**
+ * Pano listesinden VFD satırları: VFD yükleri + motor devreleri + açıklaması sürücüyü andıran devreler.
+ * @param {object[]} list pano listesi (src/panel.js)
+ * @returns {{pano, no, key, row, desc, P, phase, kind, vfd, suggested: boolean, conflict: boolean}[]}
+ */
+export function vfdRows(list = []) {
+  const out = [];
+  const seen = new Set();
+  for (const pn of Array.isArray(list) ? list : []) {
+    if (!pn || seen.has(pn)) continue;
+    seen.add(pn);
+    for (const c of pn.circuits || []) {
+      if (!c || c.virtual) continue;
+      const vfd = vfdOfRow(c);
+      const kind = kindOf(c);
+      const hint = loadTypeOf(c) === 'vfd';
+      if (!vfd && kind !== 'motor' && !hint) continue;
+      out.push({
+        pano: pn.name, no: c.no, key: `${pn.name}/${c.no}`, row: c, desc: c.desc || '', P: num(c.P) ?? 0, phase: c.phase || '', kind, vfd,
+        suggested: !vfd && hint && !c.loadType && !c.start, conflict: !vfd && c.loadType === 'vfd',
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Satırı VFD yükü yapar / VFD olmaktan çıkarır (yerinde). Açarken kalkış yöntemi 'VFD' yazılır; kapatırken start 'VFD' ve
+ * loadType 'vfd' silinir (pfIn / vfdSpec korunur — yeniden açılınca geri gelir, VFD değilken etkisizdir).
+ * @returns {boolean} değişti mi
+ */
+export function setVfd(row, on) {
+  if (!row || typeof row !== 'object' || row.virtual) return false;
+  const before = `${row.start ?? ''}|${row.loadType ?? ''}`;
+  if (on) row.start = 'VFD';
+  else { if (row.start === 'VFD') delete row.start; if (row.loadType === 'vfd') delete row.loadType; }
+  return before !== `${row.start ?? ''}|${row.loadType ?? ''}`;
+}
+
+/** Satır alanı yazımı: pfIn (0 < x ≤ 1) / vfdSpec (anahtar) — geçersiz ya da boş değer alanı siler */
+export function setVfdField(row, key, value) {
+  if (!row || typeof row !== 'object') return false;
+  if (key === 'pfIn') {
+    const x = num(value);
+    if (x != null && x > 0 && x <= 1) { row.pfIn = x; return true; }
+    delete row.pfIn; return true;
+  }
+  if (key === 'vfdSpec') {
+    const s = String(value ?? '').trim();
+    if (/^[\w.-]{1,40}$/.test(s) && s !== 'ext') { row.vfdSpec = s; return true; }
+    delete row.vfdSpec; return true;
+  }
+  return false;
+}
+
+/** Özet: VFD yük sayısı / toplam kW, öneri ve çelişki sayısı */
+export function vfdSummary(rows = []) {
+  const v = rows.filter((r) => r.vfd);
+  return { count: v.length, kW: v.reduce((s, r) => s + (r.P || 0), 0), suggested: rows.filter((r) => r.suggested).length, conflict: rows.filter((r) => r.conflict).length, motors: rows.length };
+}
+
+/** CSV (Excel, ; ayraç, BOM) */
+export function vfdCsv(rows = []) {
+  const out = [['Devre', 'Açıklama', 'P kW', 'Faz', 'VFD', 'Kaynak', 'Giriş cos φ', 'Spektrum', 'Not']];
+  for (const r of rows) {
+    const v = r.vfd;
+    out.push([r.key, r.desc, nf(r.P, 2), r.phase, v ? 'evet' : 'hayır', v ? VFD_FROM[v.from] : '', v ? `${nf(v.pfIn, 3)}${v.pfInSet ? '' : ' (varsayılan)'}` : '',
+      v ? `${v.spec}${v.specSet ? '' : ' (varsayılan, teori)'}` : '', r.conflict ? 'yük türü VFD ama kalkış yöntemi farklı' : r.suggested ? 'açıklamaya göre VFD olabilir (öneri)' : '']);
+  }
+  return '﻿' + out.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+}
+
+export { VFD_DEFAULTS };

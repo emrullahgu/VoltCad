@@ -337,8 +337,10 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     if (n.kind !== 'circuit' || !M.nodes.has(`P:${n.pano}`)) continue;
     const r = n.row || {};
     const lc = N.loadConn[n.key] || null;
+    const vfd = vfdOfRow(r); // d3c/vfdload
     addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow,
-      conn: lc?.conn || connOfPhase(r.phase) || null, wiring: lc?.wiring || null, connSet: !!lc?.conn });
+      conn: lc?.conn || connOfPhase(r.phase) || null, wiring: lc?.wiring || null, connSet: !!lc?.conn, loadClass: vfd ? 'vfd' : '', vfd });
+    if (!vfd && r.loadType === 'vfd' && !r.virtual) issue('vfdStartConflict', 'info', `${n.ck}: koruma yük türü "frekans çevirici" ama kalkış yöntemi ${r.start} — sürücülü (VFD) yük sayılmadı (kalkış yöntemini VFD yapın ya da yük türünü değiştirin)`, [n.key]);
     const id = `B:${n.ck}`;
     addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), Spe: num(r.Spe), mat: r.mat || 'Cu', n: num(r.n) || 1 } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
     withBusway(M.branches.get(id), r); // d3b/busbar: bara kanalı devresi
@@ -442,3 +444,33 @@ function withBusway(b, row) {
   b.type = 'busway';
   b.busway = bw;
 }
+
+// ---- d3c/vfdload: sürücülü motor (VFD) yük tipi ----
+// Belge: docs/features/vfdload.md · Testler: tests/vfdload*.test.js · Arayüz: src/ext/vfdload.js (SURUCUYUK)
+// Yük düğümü `loadClass: 'vfd'` ve `vfd: {from, pfIn, pfInSet, spec, specSet}` taşır (diğer yüklerde loadClass '' ve vfd null).
+// Kendiliğinden atanır (yeni alan gerekmez; değerler pano cetveli satırındadır, catalog.js kullanılmaz):
+//   - satırın kalkış yöntemi `start === 'VFD'` (src/net/motorstart.js MS_METHODS) ya da
+//   - koruma yük türü AÇIKÇA `loadType === 'vfd'` (src/net/protection.js LOAD_TYPES) ve kalkış yöntemi boş / DOL.
+//     (Açıklamadan kestirim — loadTypeOf'un metin sezgisi — KULLANILMAZ: eski projelerin sonuçları değişmesin.)
+//     loadType 'vfd' + YD / AT / SS çelişkisinde yük VFD sayılmaz; bilgi bulgusu 'vfdStartConflict'.
+// Satır alanları: pfIn = sürücü giriş (şebeke tarafı) güç katsayısı (yoksa VFD_DEFAULTS.pfIn), vfdSpec = harmonik spektrum
+//   anahtarı ('6p', '12p', kullanıcı spektrumu kimliği ya da 'none'; yoksa VFD_DEFAULTS.spec).
+/** Yük sınıfları (pano devre türünden — aydinlatma / motor / priz / diger — bağımsız ek sınıf) */
+export const LOAD_CLASSES = { vfd: 'Frekans çevirici (VFD) beslemeli yük' };
+/** Başlangıç değerleri (ÜRÜN KABULÜDÜR, standart değeri değildir): diyot doğrultuculu 6 darbeli sürücü, giriş cos φ ≈ 0,95 */
+export const VFD_DEFAULTS = Object.freeze({ pfIn: 0.95, spec: '6p' });
+/** Pano satırından VFD yük tanımı; VFD değilse null */
+export function vfdOfRow(r) {
+  if (!r || typeof r !== 'object' || r.virtual) return null;
+  let from = null;
+  if (r.start === 'VFD') from = 'start';
+  else if (r.loadType === 'vfd' && (r.start == null || r.start === '' || r.start === 'DOL')) from = 'loadType';
+  if (!from) return null;
+  const pf = num(r.pfIn), pfInSet = pf != null && pf > 0 && pf <= 1;
+  const sp = str(r.vfdSpec), specSet = /^[\w.-]{1,40}$/.test(sp) && sp !== 'ext';
+  return { from, pfIn: pfInSet ? pf : VFD_DEFAULTS.pfIn, pfInSet, spec: specSet ? sp : VFD_DEFAULTS.spec, specSet };
+}
+/** Yük düğümü sürücülü (VFD) mü */
+export const isVfdLoad = (n) => n?.kind === 'load' && n.loadClass === 'vfd' && !!n.vfd;
+/** Modeldeki VFD yükleri */
+export const vfdLoads = (M) => [...(M?.nodes?.values?.() || [])].filter(isVfdLoad);

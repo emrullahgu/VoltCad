@@ -580,7 +580,9 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     const UnLL = pos(M.nodes.get(`P:${n.pano}`)?.Un) ?? pos(pn?.U) ?? 400;
     const Unom = conn === '3F' ? UnLL : pos(pn?.U1) ?? UnLL / SQ3;
     const lim = pn ? rowLimits({ ...pn, supply: supplyOf(byName, pn) }, row) : null;
-    loads.push({ id: n.id, node: n.id, conn, P: Pel, Q: Pel * tanOf(cos), model, Unom, meta: { name: n.name, desc: n.desc, pano: n.pano, devre: n.devre, kind, cos, limT: lim?.limT ?? null, lim: lim?.lim ?? null } });
+    // d3c/vfdload: sürücülü (VFD) yükte şebeke tarafı Q = P·tan(acos PF_giriş) (motor cos φ'si değil); meta.vfd yalnız VFD yükünde
+    const qcos = n.vfd ? Math.min(1, Math.max(0.05, n.vfd.pfIn)) : cos;
+    loads.push({ id: n.id, node: n.id, conn, P: Pel, Q: Pel * tanOf(qcos), model, Unom, meta: { name: n.name, desc: n.desc, pano: n.pano, devre: n.devre, kind, cos, limT: lim?.limT ?? null, lim: lim?.lim ?? null, ...(n.vfd ? { vfd: { ...n.vfd } } : {}) } });
   }
   for (const e of extraLoads) loads.push(e);
   for (const n of nodes) info.set(n.id, n);

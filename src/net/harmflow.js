@@ -141,6 +141,28 @@ export function resolveSpectrum(id, st, ext = null) {
   return u ? { name: u.name, pct: u.pct, ang: u.ang || {} } : null;
 }
 
+// ---- d3c/vfdload ----
+/** VFD varsayılan spektrumu (src/net/model.js VFD_DEFAULTS.spec ile aynı anahtar) */
+export const VFD_SPEC_DEFAULT = '6p';
+/**
+ * Spektrumu atanmamış sürücülü (VFD) yükün spektrumu: yük satırı vfdSpec (model vfd.spec) → çözülemezse yerleşik 6 darbeli.
+ * vfd.spec === 'none' → kaynak değil (null). Yerleşik spektrum "teori" olarak işaretlenir.
+ * @param {{spec, specSet}} vfd · @returns {{spec, sp: {name, pct, ang}, theory: boolean}|null}
+ */
+export function vfdSpectrum(vfd, st, name = '', id = null, issue = null) {
+  if (!vfd || vfd.spec === 'none') return null;
+  let spec = vfd.spec || VFD_SPEC_DEFAULT;
+  let sp = resolveSpectrum(spec, st);
+  if (!sp || !Object.keys(sp.pct).length) {
+    if (issue) issue('vfdSpecMissing', 'warn', `${name || id}: VFD spektrumu "${spec}" tanımlı değil — yerleşik 6 darbeli (teori) spektrum kullanıldı`, id ? [id] : []);
+    spec = VFD_SPEC_DEFAULT;
+    sp = resolveSpectrum(spec, st);
+  }
+  if (!sp) return null;
+  const theory = !!BUILTIN_SPECTRA[spec];
+  return { spec, sp: { ...sp, name: `${sp.name} — VFD ${vfd.specSet && spec === vfd.spec ? 'yük satırı' : 'varsayılanı'}${theory ? ' (teori)' : ''}` }, theory };
+}
+
 // ---------------------------------------------------------------- deri etkisi
 /** IEC 60287-1-1 2.1.2 deri etkisi katsayısı ys (f [Hz], R′ [Ω/m] işletme sıcaklığında DC, ks) */
 export function skinYs(f, Rp, ks = 1) {
@@ -211,7 +233,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kVAr)`, 'lf');
   }
   // yükler: harmonik kaynağı ya da (isteğe bağlı) doğrusal sönüm
-  const injections = [], fund = [];
+  const injections = [], fund = [], vfdAuto = [];
   for (const l of net.loads) {
     if (!T.energized.has(l.node)) continue;
     const U = Un.get(l.node) ?? 400;
@@ -220,10 +242,12 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     const I1 = (S * 1e3) / (SQ3 * U), phi1 = Math.atan2(Q, P);
     fund.push({ node: l.node, I1, ang: -phi1 });
     const kind = l.meta?.kind || '';
-    const a = st.loads[l.id]?.spec ?? (profiles?.get?.(l.id) ? 'ext' : null) ?? st.byKind[kind] ?? null;
-    const sp = resolveSpectrum(a, st, profiles?.get?.(l.id));
+    let a = st.loads[l.id]?.spec ?? (profiles?.get?.(l.id) ? 'ext' : null) ?? st.byKind[kind] ?? null;
+    let sp = resolveSpectrum(a, st, profiles?.get?.(l.id));
     const name = `${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`;
-    if (sp && Object.keys(sp.pct).length) { injections.push({ id: l.id, node: l.node, name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: a, specName: sp.name, kind }); continue; }
+    let vx = null; // d3c/vfdload: spektrum atanmamış VFD yükü → yük satırı / varsayılan (6 darbeli, teori) spektrumla kaynak
+    if (a == null && l.meta?.vfd) { vx = vfdSpectrum(l.meta.vfd, st, name, l.id, issue); if (vx) { a = vx.spec; sp = vx.sp; } }
+    if (sp && Object.keys(sp.pct).length) { injections.push({ id: l.id, node: l.node, name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: a, specName: sp.name, kind, ...(vx ? { vfd: true, theory: vx.theory } : {}) }); if (vx) vfdAuto.push(name); continue; }
     if (st.motorX2 > 0 && kind === 'motor') { const Xm = (st.motorX2 / 100) * (U * U) / (S * 1e3); shunts.push({ id: `D:${l.id}`, node: l.node, name, kind: 'motor', conn: 'delta', R: Xm / 10, X: Xm }); }
     else if (st.loadDamping && P > 0) shunts.push({ id: `D:${l.id}`, node: l.node, name, kind: 'load', conn: l.conn === '3F' ? 'delta' : 'star', Rp: (U * U) / (P * 1e3), Xp: Q > 0 ? (U * U) / (Q * 1e3) : null });
   }
@@ -240,6 +264,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     fund.push({ node: k, I1, ang: -phi1 });
   });
   for (const sh of shunts) if (sh.kind === 'filter') fund.push({ node: sh.node, I1: sh.F.I1, ang: Math.PI / 2 });
+  if (vfdAuto.length) issue('vfdSpectrum', 'info', `${vfdAuto.length} sürücülü (VFD) yük, spektrum atanmadığı için yük satırındaki / varsayılan spektrumla harmonik kaynağı alındı (yerleşik spektrumlar TEORİDİR; üretici / ölçüm verisi esastır): ${vfdAuto.slice(0, 8).join(', ')}${vfdAuto.length > 8 ? ' …' : ''}`);
   if (!injections.length) issue('noInjection', 'info', 'Harmonik kaynağı atanmış yük yok — yük spektrumlarını (tür ya da devre bazında) ya da bara enjeksiyonu tanımlayın');
   // yük akışından yalnız kaynak akımı (IEEE 519 IL varsayılanı: eşzamanlılık katsayılı en büyük talep yaklaşığı)
   let ILsrc = null;

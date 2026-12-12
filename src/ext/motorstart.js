@@ -13,6 +13,7 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import { kindOf } from '../panel.js';
+import { vfdOfRow } from '../net/model.js'; // d3c/vfdload
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 
@@ -144,7 +145,7 @@ export const motorRows = (M) => {
   const out = [];
   const byName = M?.G?.topo?.byName;
   if (!byName) return out;
-  for (const pn of new Set(byName.values())) for (const c of pn.circuits || []) if (!c.virtual && kindOf(c) === 'motor') out.push({ pn, c, key: `${pn.name}/${c.no}` });
+  for (const pn of new Set(byName.values())) for (const c of pn.circuits || []) if (!c.virtual && (kindOf(c) === 'motor' || vfdOfRow(c))) out.push({ pn, c, key: `${pn.name}/${c.no}` }); // d3c/vfdload: VFD yükleri de
   return out;
 };
 
