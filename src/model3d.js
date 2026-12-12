@@ -1,7 +1,7 @@
 // 3B modelleme yardımcıları (DOM'suz, three.js'siz): yükseklik (elevation) / kalınlık (thickness),
 // EXTRUDE profil ağı, 3DFACE, kulak kırpma (ear clipping) üçgenlemesi ve 3B ölçüm için köşe yakalama.
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
-import { bulgePts } from './geometry.js';
+import { bulgePts, splinePts } from './geometry.js';
 
 /** 3B görsel stiller (AutoCAD VSCURRENT karşılıkları) */
 export const VISUAL_STYLES = { wire: 'Tel kafes', shaded: 'Gölgeli', shadedEdges: 'Gölgeli + kenar', hidden: 'Gizli çizgi' };
@@ -385,3 +385,311 @@ export function measure3(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z || 0) - (a.z || 0);
   return { d: Math.hypot(dx, dy, dz), dx, dy, dz, dxy: Math.hypot(dx, dy) };
 }
+
+// ---------------------------------------------------------------- SWEEP (süpürme) — döndürmesiz çerçeve (RMF)
+// Dalga 3C sweeptray. Belge: docs/features/sweeptray.md · Testler: tests/sweeptray*.test.js
+// Profil (2B halkalar, yerel u/v) bir 3B yol boyunca süpürülür. Çerçeve, Wang–Jüttler–Zheng–Liu (2008, ACM TOG 27(1)
+// "Computation of rotation minimizing frames") çift yansıma yöntemiyle taşınır: her adımda iki yansıma (kiriş ve teğet
+// farkı düzlemleri) — düzlemsel yolda yukarı vektör tam korunur (dönme ≈ makine duyarlığı). Kırık köşelerde kesit açıortay
+// düzlemine konur ve büküm yönünde 1/cos(θ/2) uzatılır (gönye birleşimi): kesit ağırlık merkezi yoldaysa hacim = A · yol boyu.
+const v3sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const v3add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const v3mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const v3dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const v3crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const v3len = (a) => Math.hypot(a[0], a[1], a[2]);
+const v3unit = (a) => { const l = v3len(a); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0]; };
+/** a vektörünü n normalli düzleme göre yansıtır (c = n·n; c = 0 ise değişmez) */
+const reflect = (a, n, c = v3dot(n, n)) => (c > 0 ? v3sub(a, v3mul(n, (2 / c) * v3dot(n, a))) : a);
+/** Rodrigues: v'yi birim eksen k etrafında ang radyan döndürür */
+function rotAxis(v, k, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang), kv = v3crs(k, v), d = v3dot(k, v) * (1 - c);
+  return [v[0] * c + kv[0] * s + k[0] * d, v[1] * c + kv[1] * s + k[1] * d, v[2] * c + kv[2] * s + k[2] * d];
+}
+const P3 = (p) => (Array.isArray(p) ? [+p[0] || 0, +p[1] || 0, +p[2] || 0] : [+p.x || 0, +p.y || 0, +p.z || 0]);
+
+/**
+ * Yolu temizler: ardışık çakışık noktalar atılır; kapalı yolda kapanış tekrarı atılır.
+ * @returns {{pts: number[][], closed: boolean}}
+ */
+export function cleanPath(pts, closed = false) {
+  const P = (pts || []).map(P3).filter((p) => p.every(Number.isFinite));
+  let ext = 1e-12;
+  for (const p of P) ext = Math.max(ext, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
+  const eps = ext * 1e-10;
+  const out = [];
+  for (const p of P) if (!out.length || v3len(v3sub(p, out[out.length - 1])) > eps) out.push(p);
+  if (out.length > 2 && v3len(v3sub(out[0], out[out.length - 1])) <= eps) { out.pop(); closed = true; }
+  if (out.length < 3) closed = false;
+  return { pts: out, closed };
+}
+
+/**
+ * Döndürmesiz çerçeveler (çift yansıma). pts: temizlenmiş yol (cleanPath) — yol bir çokgen zincirdir (yay / spline
+ * örneklenmiş gelir). Her düz parçanın çerçevesi sabittir (doğru boyunca RMF dönmez); köşede çerçeve iki yansımayla taşınır:
+ * önce açıortay yönüne b = d_gelen + d_giden dik düzleme, sonra d_giden'e dik düzleme göre. İki yansımanın bileşkesi
+ * d_gelen × d_giden ekseni etrafında tam dönüş açısı θ kadar dönmedir — Wang ve ark. (2008) çift yansıma adımının sıfır
+ * boylu kiriş limiti (kiriş yönü = açıortay); düzlemsel yolda yukarı vektör hiç değişmez.
+ * Çerçeve: T teğet, U yukarı (profilin +v ekseni), B = T × U sağ (profilin +u ekseni).
+ * Başlangıç U: `up` (varsayılan dünya +Z) vektörünün up'a paralel olmayan ilk parçaya dik izdüşümü (önceki düşey parçalara
+ * geriye taşınır); bütün yol up'a paralelse +Y, o da olmazsa +X.
+ * Kapalı yolda tur sonundaki açı farkı φ (holonomi) parça orta noktalarının yay boyuyla doğrusal dağıtılır.
+ * @returns {{T, U, B (köşe çerçeveleri: açıortay düzleminde, dönüşün yarısı), d, segU, segB (parça çerçeveleri), seg (boylar),
+ *   s: number[] (köşelerin yay boyu), L, miter: [{turn, f}] (θ ve 1/cos(θ/2)), closure: number (kapalı yolda φ, rad)}}
+ */
+export function rmfFrames(pts, { closed = false, up = [0, 0, 1] } = {}) {
+  const n = pts.length;
+  if (n < 2) throw new Error('Yol en az iki farklı nokta içermeli');
+  const ns = closed ? n : n - 1;
+  const d = [], seg = [];
+  for (let i = 0; i < ns; i++) { const v = v3sub(pts[(i + 1) % n], pts[i]); seg.push(v3len(v)); d.push(v3unit(v)); }
+  const inSeg = (i) => (closed ? (i - 1 + ns) % ns : i > 0 ? i - 1 : -1);
+  const outSeg = (i) => (closed ? i : i < n - 1 ? i : -1);
+  const T = [], miter = [];
+  for (let i = 0; i < n; i++) {
+    const a = inSeg(i), b = outSeg(i);
+    if (a >= 0 && b >= 0) {
+      const bv = v3add(d[a], d[b]);
+      if (v3len(bv) < 1e-9) throw new Error(`Yol ${i + 1}. noktada geri dönüyor (180° köşe)`);
+      const t = v3unit(bv), ch = v3dot(d[a], t); // cos(θ/2)
+      T.push(t); miter.push({ turn: 2 * Math.acos(Math.max(-1, Math.min(1, ch))), f: 1 / ch });
+    } else { T.push(d[a >= 0 ? a : b]); miter.push({ turn: 0, f: 1 }); }
+  }
+  const s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + seg[i - 1]);
+  const L = s[n - 1] + (closed ? seg[ns - 1] : 0);
+  /** çift yansıma: U (d_a'ya dik) → d_b'ye dik (ters yönde de aynı bağıntı: taşıma tersinirdir) */
+  const carry = (u, da, db) => {
+    const r = reflect(reflect(u, v3add(da, db)), db);
+    return v3unit(v3sub(r, v3mul(db, v3dot(r, db)))); // sayısal sapma: dikliği koru
+  };
+  // başlangıç yukarı vektörü: `up`'a dik olmayan İLK parçada U = up'ın izdüşümü; önceki (up'a paralel, ör. düşey çıkış)
+  // parçalara geriye taşınır — yol düşey başlasa da yatay kısımlarda profilin +v ekseni yukarı bakar (tava, kanal)
+  const upv = P3(up), ul = v3len(upv);
+  let j0 = -1, u0 = null;
+  for (let j = 0; j < ns && ul > 0; j++) {
+    const p = v3sub(upv, v3mul(d[j], v3dot(upv, d[j])));
+    if (v3len(p) > 1e-6 * ul) { j0 = j; u0 = v3unit(p); break; }
+  }
+  if (j0 < 0) {
+    j0 = 0;
+    for (const c of [[0, 1, 0], [1, 0, 0]]) { const p = v3sub(c, v3mul(d[0], v3dot(c, d[0]))); if (v3len(p) > 1e-6) { u0 = v3unit(p); break; } }
+  }
+  const segU = new Array(ns);
+  segU[j0] = u0;
+  for (let j = j0 - 1; j >= 0; j--) segU[j] = carry(segU[j + 1], d[j + 1], d[j]);
+  for (let j = j0 + 1; j < ns; j++) segU[j] = carry(segU[j - 1], d[j - 1], d[j]);
+  let closure = 0;
+  if (closed) {
+    const uEnd = carry(segU[ns - 1], d[ns - 1], d[0]);
+    closure = Math.atan2(v3dot(v3crs(segU[0], uEnd), d[0]), v3dot(segU[0], uEnd));
+    if (Math.abs(closure) > 1e-15) for (let j = 1; j < ns; j++) segU[j] = rotAxis(segU[j], d[j], (-closure * (s[j] + seg[j] / 2)) / L);
+  }
+  const segB = segU.map((u, j) => v3crs(d[j], u));
+  // köşe çerçevesi: gelen parça çerçevesi dönüşün yarısı kadar (açıortay düzlemine) döndürülür
+  const U = [];
+  for (let i = 0; i < n; i++) {
+    const a = inSeg(i), b = outSeg(i);
+    if (a < 0) { U.push(segU[b]); continue; }
+    if (b < 0 || !(miter[i].turn > 1e-15)) { U.push(a >= 0 && b >= 0 ? v3unit(v3sub(segU[a], v3mul(T[i], v3dot(segU[a], T[i])))) : segU[a]); continue; }
+    U.push(rotAxis(segU[a], v3unit(v3crs(d[a], d[b])), miter[i].turn / 2));
+  }
+  const B = U.map((u, i) => v3crs(T[i], u));
+  return { T, U, B, d, segU, segB, seg, s, L, miter, closure };
+}
+
+/** Açık yolu en az `count` kesit aralığına böler (doğrusal ara noktalar; köşeler korunur) */
+function subdividePath(pts, count) {
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) L += v3len(v3sub(pts[i], pts[i - 1]));
+  if (!(L > 0) || count <= pts.length - 1) return pts;
+  const step = L / count, out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], k = Math.max(1, Math.ceil(v3len(v3sub(b, a)) / step - 1e-9));
+    for (let j = 1; j < k; j++) out.push(v3add(a, v3mul(v3sub(b, a), j / k)));
+    out.push(b);
+  }
+  return out;
+}
+
+/** Halkayı CCW (dış) / CW (delik) yapar, kapanış tekrarını atar; geçersizse null */
+function normRing(r, outer) {
+  let pts = (r || []).map((p) => [+p[0], +p[1]]).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  if (pts.length < 3) return null;
+  const { pts: c } = cleanRing(pts, extentOf(pts) * 1e-12);
+  if (c.length < 3) return null;
+  const a = signedArea(c);
+  if (!(Math.abs(a) > 0)) return null;
+  return (a > 0) === outer ? c : c.slice().reverse();
+}
+
+/** Halkalar (dış + delikler) için ağırlık merkezi (alan ağırlıklı) */
+export function ringsCentroid(rings) {
+  let A = 0, cx = 0, cy = 0;
+  rings.forEach((r, k) => {
+    for (let i = 0, n = r.length; i < n; i++) {
+      const p = r[i], q = r[(i + 1) % n], c = p[0] * q[1] - q[0] * p[1];
+      A += c; cx += (p[0] + q[0]) * c; cy += (p[1] + q[1]) * c;
+    }
+    void k;
+  });
+  return Math.abs(A) > 0 ? [cx / (3 * A), cy / (3 * A)] : [0, 0];
+}
+
+/**
+ * SWEEP (saf): profil halkalarını yol boyunca süpürür → su geçirmez üçgen ağı.
+ * @param {number[][][]} rings  [dış, delik…] — profil yerel koordinatları [u, v] (yol noktası profilin `base` noktasına gelir)
+ * @param {Array} path  yol noktaları ([x,y,z] ya da {x,y,z})
+ * @param {object} o
+ *   closed: kapalı yol (kapak yok) · up: başlangıç yukarı vektörü · base: [u,v] profilde yola oturan nokta (varsayılan [0,0])
+ *   twist: toplam ek dönme (rad, yol boyunca doğrusal; açık yolda) · scale: son kesit ölçeği (> 0; doğrusal; açık yolda)
+ *   capTris(rings) → [[i,j,k]…] birleşik halka dizinleriyle kapak üçgenleri (delikli profil için gerekli; tek halkada
+ *     yerleşik kulak kırpma kullanılır) · maxTurnDeg: tek köşede izin verilen en büyük dönüş (varsayılan 150°)
+ * @returns {{mesh: {pos: Float64Array, tri: Uint32Array}, length, sections, area, frames, warnings: string[]}}
+ */
+export function sweepProfile(rings, path, o = {}) {
+  const { up = [0, 0, 1], base = [0, 0], capTris = null, maxTurnDeg = 150 } = o;
+  const rs = [];
+  (rings || []).forEach((r, i) => { const q = normRing(r, i === 0); if (q) rs.push(q.map((p) => [p[0] - (+base[0] || 0), p[1] - (+base[1] || 0)])); else if (i === 0) rs.push(null); });
+  if (!rs.length || !rs[0]) throw new Error('Profil geçersiz (en az üç köşeli, alanı sıfırdan büyük kapalı halka)');
+  const cp = cleanPath(path, !!o.closed);
+  if (cp.pts.length < 2) throw new Error('Yol en az iki farklı nokta içermeli');
+  const closed = cp.closed;
+  let pts = cp.pts;
+  const warnings = [];
+  let twist = Number.isFinite(+o.twist) ? +o.twist : 0, scale = Number.isFinite(+o.scale) && +o.scale > 0 ? +o.scale : 1;
+  if (closed && (twist || scale !== 1)) { warnings.push('Kapalı yolda burulma / ölçek uygulanmadı'); twist = 0; scale = 1; }
+  if (twist) pts = subdividePath(pts, 2 * Math.ceil(Math.abs(twist) / (Math.PI / 45))); // kesit başına ≤ 2° burulma, çift sayıda aralık
+  const n = pts.length;
+  if (o.scale != null && !(+o.scale > 0)) warnings.push('Ölçek sıfırdan büyük olmalı: 1 alındı');
+  const F = rmfFrames(pts, { closed, up });
+  const maxTurn = (maxTurnDeg * Math.PI) / 180;
+  F.miter.forEach((m, i) => { if (m.turn > maxTurn + 1e-12) throw new Error(`Yol ${i + 1}. noktada çok keskin dönüyor (${(m.turn * 180 / Math.PI).toFixed(1)}° > ${maxTurnDeg}°)`); });
+  const nr = rs.reduce((s, r) => s + r.length, 0);
+  const pos = new Float64Array(n * nr * 3), ns = closed ? n : n - 1;
+  for (let i = 0; i < n; i++) {
+    const fr = closed ? 0 : F.L > 0 ? F.s[i] / F.L : 0;
+    const ang = twist * fr, sc = 1 + (scale - 1) * fr, ca = Math.cos(ang), sa = Math.sin(ang);
+    // kesit: gelen parçanın çerçevesinde kurulur, gelen doğrultuda açıortay düzlemine izdüşürülür (gönye); uçlarda düz kesit
+    const a = closed ? (i - 1 + ns) % ns : i - 1, j = a >= 0 ? a : 0;
+    const B = F.segB[j], U = F.segU[j], dj = F.d[j], t = F.T[i], p = pts[i];
+    const miter = a >= 0 && F.miter[i].turn > 1e-15, dt = v3dot(dj, t);
+    let off = i * nr * 3;
+    for (const r of rs) {
+      for (const [u0, v0] of r) {
+        const u = (u0 * ca - v0 * sa) * sc, v = (u0 * sa + v0 * ca) * sc;
+        let w = [B[0] * u + U[0] * v, B[1] * u + U[1] * v, B[2] * u + U[2] * v];
+        if (miter) w = v3sub(w, v3mul(dj, v3dot(w, t) / dt));
+        pos[off++] = p[0] + w[0]; pos[off++] = p[1] + w[1]; pos[off++] = p[2] + w[2];
+      }
+    }
+  }
+  // öz kesişim: her parçada her profil köşesinin parça doğrultusundaki izdüşümü baştan sona artmalı (dar büküm → ters döner)
+  let bad = 0;
+  for (let i = 0; i < ns; i++) {
+    const j = (i + 1) % n, dj = F.d[i];
+    for (let q = 0; q < nr; q++) {
+      const A = (i * nr + q) * 3, Bq = (j * nr + q) * 3;
+      const da = (pos[Bq] - pos[A]) * dj[0] + (pos[Bq + 1] - pos[A + 1]) * dj[1] + (pos[Bq + 2] - pos[A + 2]) * dj[2];
+      if (da <= F.seg[i] * 1e-9) { bad++; break; }
+    }
+  }
+  if (bad) warnings.push(`Büküm yarıçapı profile göre küçük: ${bad} parçada katı kendini kesebilir`);
+  const tri = [];
+  const ringBase = [];
+  { let b = 0; for (const r of rs) { ringBase.push(b); b += r.length; } }
+  // yan yüzler (CCW profil, B×U = −T: dışa dönük dörtgen a_i → a_{i+1} → b_{i+1} → b_i)
+  for (let i = 0; i < ns; i++) {
+    const j = (i + 1) % n, si = i * nr, sj = j * nr;
+    rs.forEach((r, k) => {
+      const L = r.length, b0 = ringBase[k];
+      for (let q = 0; q < L; q++) {
+        const a = b0 + q, b = b0 + (q + 1) % L;
+        // köşegen her kesit aralığında değişir: burulmuş (düzlemsel olmayan) dörtgenlerde katlanma hacim hatası birinci
+        // mertebede birbirini götürür
+        if (i % 2 === 0) tri.push(si + a, sj + b, si + b, si + a, sj + a, sj + b);
+        else tri.push(si + a, sj + a, si + b, sj + a, sj + b, si + b);
+      }
+    });
+  }
+  if (!closed) {
+    let caps;
+    if (typeof capTris === 'function') caps = capTris(rs);
+    else if (rs.length === 1) caps = triangulate(rs[0]);
+    else throw new Error('Delikli profil kapağı için üçgenleyici (capTris) gerekli');
+    if (!caps?.length) throw new Error('Profil kapağı üçgenlenemedi');
+    const flat = rs.flat();
+    const last = (n - 1) * nr;
+    for (const [a, b, c] of caps) {
+      const A = flat[a], Bq = flat[b], C = flat[c];
+      const ccw = (Bq[0] - A[0]) * (C[1] - A[1]) - (Bq[1] - A[1]) * (C[0] - A[0]) > 0;
+      // başlangıç kapağı normali −T (CCW profil = −T), bitiş kapağı +T (ters)
+      if (ccw) { tri.push(a, b, c); tri.push(last + a, last + c, last + b); } else { tri.push(a, c, b); tri.push(last + a, last + b, last + c); }
+    }
+  }
+  const area = rs.reduce((s, r, i) => s + (i === 0 ? 1 : -1) * Math.abs(signedArea(r)), 0);
+  return { mesh: { pos, tri: Uint32Array.from(tri) }, length: F.L, sections: n, area, frames: F, warnings };
+}
+
+/**
+ * Süpürme yolu olarak kullanılabilecek nesnenin 3B noktaları (WCS).
+ * LINE, LWPOLYLINE / 2B POLYLINE (yaylı; yükseklik; OCS Z=−1 aynası), POLYLINE3D, ARC, CIRCLE (kapalı), SPLINE (düzlemsel,
+ * Z = 0 — kontrol noktası Z'si yok sayılır). segments: tam tur başına yay bölümü.
+ * @returns {{pts: number[][], closed: boolean}|null}
+ */
+export function pathOfEntity(e, { segments = 64 } = {}) {
+  if (!e) return null;
+  const fx = ocsSign(e) < 0 ? -1 : 1;
+  const arcPts = (cx, cy, r, a0, a1, z) => {
+    let sweep = a1 - a0;
+    while (sweep <= 0) sweep += 2 * Math.PI;
+    const k = Math.max(2, Math.ceil((sweep / (2 * Math.PI)) * segments));
+    const out = [];
+    for (let i = 0; i <= k; i++) { const a = a0 + (sweep * i) / k; out.push([fx * (cx + r * Math.cos(a)), cy + r * Math.sin(a), z]); }
+    return out;
+  };
+  switch (e.type) {
+    case 'LINE': return { pts: [P3(e.startPoint), P3(e.endPoint)], closed: false };
+    case 'POLYLINE3D': {
+      const v = (e.vertices || []).filter((q) => !(q.flag & 16));
+      return v.length >= 2 ? { pts: v.map(P3), closed: (e.flag & 1) === 1 } : null;
+    }
+    case 'LWPOLYLINE': case 'POLYLINE2D': {
+      const v = (e.vertices || []).filter((q) => !(q.flag & 16));
+      if (v.length < 2) return null;
+      const closed = (e.flag & 1) === 1, z = getElevation(e) || 0, n = v.length, out = [[fx * v[0].x, v[0].y, z]];
+      const segs = closed ? n : n - 1;
+      for (let i = 0; i < segs; i++) {
+        const p = v[i], q = v[(i + 1) % n], b = +p.bulge || 0;
+        if (Math.abs(b) < 1e-12) { out.push([fx * q.x, q.y, z]); continue; }
+        const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
+        if (ch < 1e-15) continue;
+        const r = ch / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2);
+        const cx = (p.x + q.x) / 2 - (h * dy) / ch, cy = (p.y + q.y) / 2 + (h * dx) / ch, a0 = Math.atan2(p.y - cy, p.x - cx), R = Math.abs(r);
+        const k = Math.max(2, Math.ceil((Math.abs(th) / (2 * Math.PI)) * segments));
+        for (let j = 1; j <= k; j++) { const a = a0 + (th * j) / k; out.push([fx * (cx + R * Math.cos(a)), cy + R * Math.sin(a), z]); }
+      }
+      return { pts: out, closed };
+    }
+    case 'ARC': {
+      if (!(e.radius > 0)) return null;
+      return { pts: arcPts(e.center.x, e.center.y, e.radius, e.startAngle || 0, e.endAngle ?? 2 * Math.PI, getElevation(e) || 0), closed: false };
+    }
+    case 'CIRCLE': {
+      if (!(e.radius > 0)) return null;
+      const pts = arcPts(e.center.x, e.center.y, e.radius, 0, 2 * Math.PI, getElevation(e) || 0);
+      pts.pop();
+      return { pts, closed: true };
+    }
+    case 'SPLINE': {
+      const flat = splinePts(e);
+      if (!flat || flat.length < 4) return null;
+      const pts = [];
+      for (let i = 0; i + 1 < flat.length; i += 2) pts.push([flat[i], flat[i + 1], 0]);
+      return { pts, closed: (e.flag & 1) === 1 };
+    }
+    default: return null;
+  }
+}
+/** Süpürme yolu olabilir mi */
+export const isSweepPath = (e) => !!e && ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'ARC', 'CIRCLE', 'SPLINE'].includes(e.type);
