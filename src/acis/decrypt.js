@@ -86,6 +86,12 @@ export function acdsRecord(rec) {
   return { handle, hex };
 }
 
+/** Önbellek kimliği: ACIS verisini taşıyan nesne / dizgi (değişmediyse aynı başvuru) | null */
+export function acisToken(e) {
+  const p = e?._pass && typeof e._pass === 'object' ? e._pass : null;
+  return (p && (p.sat || p.raw || p.sab)) || e?.acisSat || e?._acisSat || null;
+}
+
 /**
  * Varlığın ACIS kaynağı: {kind: 'sat', text} | {kind: 'sab', bytes} | null.
  * Arama sırası: _pass.sat (DWG SAT), _pass.raw (DXF 1/3 grupları), _pass.sab (DXF R2013+ ACDSDATA, onaltılık),
