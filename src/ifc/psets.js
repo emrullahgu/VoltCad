@@ -1,8 +1,8 @@
 // IFC4 dışa aktarma (Dalga 3D, ifcout): sınıf eşlemesi, standart özellik kümeleri (Pset_*), miktar kümeleri (Qto_*) ve
 // VoltCAD'e özgü küme. Saf mantık (DOM yok). Belge: docs/features/ifcout.md §4–5
 //
-// Kaynak: IFC4 ADD2 TC1 (ISO 16739-1:2018) — §7.6 IfcElectricalDomain varlıkları ve numaralandırmaları, Ek B özellik kümesi
-// tanımları. Yalnız küme / özellik ADLARI ve veri TÜRLERİ kullanılır (standart metni kopyalanmadı; açıklamalar kendi
+// Kaynak: IFC4 ADD2 TC1 (ISO 16739-1:2018) — IfcElectricalDomain / IfcSharedBldgServiceElements varlıkları ve
+// numaralandırmaları, özellik ve miktar kümesi tanımları (Pset_*, Qto_*). Yalnız küme / özellik ADLARI ve veri TÜRLERİ kullanılır (standart metni kopyalanmadı; açıklamalar kendi
 // ifademizdir). Numaralandırmalı özellikler IfcPropertyEnumeratedValue + IfcPropertyEnumeration olarak yazılır.
 //
 // "Pset_" öneki buildingSMART kümelerine ayrılmıştır; plan gereği VoltCAD kümesinin adı yine de 'Pset_VoltCAD'dir
@@ -14,7 +14,7 @@ const STATUS = ['NEW', 'EXISTING', 'DEMOLISH', 'TEMPORARY', 'OTHER', 'NOTKNOWN',
 const E = (values) => ({ enum: values });
 
 /**
- * Elektrik sınıfları: IFC sınıfı → tip sınıfı, izinli PredefinedType değerleri (IFC4 §7.6 numaralandırmaları), Türkçe etiket.
+ * Elektrik sınıfları: IFC sınıfı → tip sınıfı, izinli PredefinedType değerleri (IFC4 *TypeEnum numaralandırmaları), Türkçe etiket.
  * cls büyük/küçük harf: STEP'e büyük harfle yazılır.
  */
 export const IFC_CLASSES = Object.freeze({

@@ -79,7 +79,12 @@ export function buildIfc({ H = getHost(), settings = null, time = undefined } = 
   const model = collectExport(doc, {
     project, computeProject, xf, heights: S.heights, include: S.include, onlyVisible: S.onlyVisible, cableBody: S.cableBody, blockMap: parseBlockMap(S.blockMap, warnings),
   });
-  for (const it of ifcExportContributions({ doc, xf, heights: S.heights, project })) model.items.push(it);
+  const taken = new Set(model.items.map((i) => i.key));
+  for (const it of ifcExportContributions({ doc, xf, heights: S.heights, project })) {
+    if (taken.has(it.key)) { warnings.push(`IFC katkısı atlandı: "${it.key}" anahtarı zaten kullanılıyor`); continue; }
+    taken.add(it.key);
+    model.items.push(it);
+  }
   let storey = S.storey;
   if (am) {
     const st = am.summary?.storeys?.find((x) => x.gid === S.alignStorey) || am.summary?.storeys?.[0];

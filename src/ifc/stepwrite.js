@@ -1,7 +1,7 @@
 // IFC4 dışa aktarma (Dalga 3D, ifcout): STEP fiziksel dosya (ISO 10303-21) yazıcı. Saf mantık (DOM yok).
 // Belge: docs/features/ifcout.md §2
 //
-// Değer kodlaması (ISO 10303-21 §12.1 / §12.2 sözdizimi; kod yeniden yazıldı, okuyucu src/ifc/step.js ile aynı kurallar):
+// Değer kodlaması (ISO 10303-21 değer sözdizimi; kod yeniden yazıldı, okuyucu src/ifc/step.js ile aynı kurallar):
 //   dizgi 'a''b' (tek tırnak ikilenir, ters bölü ikilenir, ASCII dışı → \X2\hhhh\X0\ ya da \X4\hhhhhhhh\X0\)
 //   gerçek sayı daima nokta içerir: 1. · 0.25 · 1.5E-07 ; tam sayı noktasız
 //   numaralandırma .ENUM. · başvuru #n · eksik $ · türetilmiş * · liste (a,b) · türlenmiş değer IFCLABEL('x')

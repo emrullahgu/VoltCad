@@ -1,7 +1,7 @@
 // IFC4 dışa aktarma (Dalga 3D, ifcout): çizim + pano projesi → yansız dışa aktarma modeli (öğe listesi). Saf mantık (DOM yok).
 // Belge: docs/features/ifcout.md §4
 //
-// Eşleme (IFC4 §7.6 IfcElectricalDomain):
+// Eşleme (IFC4 IfcElectricalDomain sınıfları):
 //   aydınlatma sembolü (VC_ARMATUR_*, VC_SPOT, VC_APLIK, VC_ACIL_AYD, VC_PROJEKTOR; ARMATURTIPI atanmış ekleme) → IfcLightFixture
 //   priz (VC_PRIZ_*) → IfcOutlet POWEROUTLET; data / TV / telefon prizi → DATAOUTLET / AUDIOVISUALOUTLET / TELEPHONEOUTLET
 //   anahtar (VC_ANAHTAR*, VC_BUTON) → IfcSwitchingDevice TOGGLESWITCH / MOMENTARYSWITCH

@@ -1,6 +1,6 @@
 // IFC4 dışa aktarma (Dalga 3D, ifcout): belirlenimci IFC GlobalId. Saf mantık (DOM yok). Belge: docs/features/ifcout.md §3
 //
-// GlobalId (IfcGloballyUniqueId, ISO 16739-1:2018 §8.7.2.2 tip tanımı) 128 bitlik bir GUID'in 22 karakterlik base64
+// GlobalId (ISO 16739-1:2018, IfcUtilityResource şemasındaki IfcGloballyUniqueId tip tanımı) 128 bitlik bir GUID'in 22 karakterlik base64
 // gösterimidir. Alfabe "0-9 A-Z a-z _ $"; ilk hane yalnız 2 bit taşır (0–3), kalan 21 hane 6'şar bit (2 + 21·6 = 128).
 // Sıkıştırma kuralı (buildingSMART'ın yayımladığı yöntemle aynı bit düzeni, kod yeniden yazıldı): GUID'in kanonik 16 baytı
 // b0 … b15 olmak üzere b0 → 2 hane, ardından (b1 b2 b3), (b4 b5 b6) … (b13 b14 b15) üçlüleri → 4'er hane.
@@ -8,7 +8,7 @@
 // Belirlenimcilik: GUID = UUID sürüm 5 (RFC 9562 §5.5; SHA-1, ad tabanlı) — ad alanı VoltCAD'e özgü sabit bir UUID, ad
 // "<tohum>|<nesne UID'si>|<rol>". Aynı çizim (aynı UID'ler) her dışa aktarmada aynı GlobalId'leri verir; nesne silinip
 // yeniden çizilirse (yeni UID) GlobalId de değişir. SHA-1 burada güvenlik için değil, standart ve sınanabilir bir karma
-// olarak kullanılır (RFC 9562 §6.5: ad tabanlı UUID'ler gizlilik sağlamaz).
+// olarak kullanılır (ad tabanlı UUID'ler gizlilik sağlamaz; aynı ad herkes için aynı UUID'yi verir).
 
 const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 const IDX = new Map([...B64].map((c, i) => [c, i]));

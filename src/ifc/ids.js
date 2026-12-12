@@ -214,6 +214,7 @@ function attrNames(type, n) {
   if (n >= 8) return ELEM.slice(0, n);
   return OBJ.slice(0, n);
 }
+const GUID_RE = /^[0-3][0-9A-Za-z_$]{21}$/;
 const QTY_TYPE = { IFCQUANTITYLENGTH: 'IFCLENGTHMEASURE', IFCQUANTITYAREA: 'IFCAREAMEASURE', IFCQUANTITYVOLUME: 'IFCVOLUMEMEASURE', IFCQUANTITYCOUNT: 'IFCCOUNTMEASURE', IFCQUANTITYWEIGHT: 'IFCMASSMEASURE', IFCQUANTITYTIME: 'IFCTIMEMEASURE' };
 const LEN_T = new Set(['IFCLENGTHMEASURE', 'IFCPOSITIVELENGTHMEASURE', 'IFCNONNEGATIVELENGTHMEASURE']);
 
@@ -320,7 +321,7 @@ export function ifcView(input) {
   const roots = [];
   for (const [t] of M.types()) {
     if (!/^IFC/.test(t)) continue;
-    for (const id of M.byType(t)) { const a = M.get(id)?.args; if (typeof a?.[0] === 'string' && a[0].length === 22 && (a[1] == null || isRef(a[1]))) roots.push(id); }
+    for (const id of M.byType(t)) { const a = M.get(id)?.args; if (typeof a?.[0] === 'string' && GUID_RE.test(a[0]) && (a[1] == null || isRef(a[1]))) roots.push(id); }
   }
   roots.sort((a, b) => a - b);
   return { M, schema: M.schema, units: U, obj, roots, parents, classif, mats, typeOf };
