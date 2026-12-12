@@ -10,7 +10,7 @@
 // açıklık sayılır (kalıcı veri yazılmaz). Proje ayarları extData('room').
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerTab, registerView3DAddon,
-  registerRoomProvider, registry, getHost, extData,
+  registerRoomProvider, registry, getHost, extData, getRooms,
 } from '../ext-api.js';
 import {
   buildRoom, sanitizeRoomDef, encodeRoomDef, decodeRoomDef, sanitizeOpeningDef, encodeOpeningDef, decodeOpeningDef, sanitizeObstacleDef,
@@ -371,10 +371,12 @@ registerMenuItem({ label: 'Oda engeli (mobilya, kolon: yükseltilmiş iz)…', k
 
 // ---------------------------------------------------------------- ODAYUZEY: otomatik hesap yüzeyleri
 
-/** Hedef odalar: seçimdeki odalar, yoksa tümü */
+/** Hedef odalar: seçimdeki odalar, yoksa tümü; çizimde ODA yoksa diğer sağlayıcıların odaları (getRooms; ör. IFC mahalleri) */
 function targetRooms(ed) {
   const sel = new Set(selItems(ed).filter(([, e]) => isRoom(e)).map(([id]) => id));
-  return collectRooms(ed.doc, toMeter(), sel.size ? { only: sel } : {});
+  const R = collectRooms(ed.doc, toMeter(), sel.size ? { only: sel } : {});
+  if (sel.size || R.some((r) => r.room)) return R;
+  return getRooms({ doc: ed.doc }).map((room) => ({ room, warnings: room.warnings || [] }));
 }
 
 /** Oda → hesap yüzeyi nesneleri (_calcsurf; E-AYD-HESAP): çalışma düzlemi (rol mahal), tavan (aşağı), duvarlar (içe) */

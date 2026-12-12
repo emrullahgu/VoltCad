@@ -29,7 +29,7 @@ kapsam dışıdır (plan §0 madde 8).
 | `IFCKAT` | `IFCSTOREY`, `IFCKATKESITI`, `IFCKATKESİTİ` | Yüklü modelden başka bir katın kesitini alır. Aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. |
 | `IFCMODELLER` | `IFCMANAGER`, `IFCLISTE`, `IFCLİSTE` | Modeller: özet, 3B göster / gizle, mahalleri oda olarak ver / verme, mahal alanlarının IfcQuantityArea ile karşılaştırması, kat kesiti, dosyayı yeniden bağla, kaldır. |
 | `IFCYENILE` | `IFCYENİLE`, `IFCRELOAD` | Kayıtlı modelin dosyasını yeniden bağlar. .vcad dosyasında 3B ağ saklanmaz (bkz. §7). Yerleşim ve kesit kayıtları korunur. |
-| `IFCKALDIR` | `IFCREMOVE` | Modeli ve tüm altlığını kaldırır. Altlığın silinmesi tek geri alma adımıdır. |
+| `IFCKALDIR` | `IFCREMOVE` | Modeli ve tüm altlığını kaldırır. Model kaydı ve altlığın silinmesi tek geri alma adımıdır; geri alınan modelin 3B görünümü ve yeni kesiti için `IFCYENILE` gerekir (3B ağ bırakılır). |
 | `IFCORNEK` | `IFCÖRNEK`, `IFCSAMPLE` | Yerleşik KURGUSAL örnek modeli yükler (tanıtım). |
 
 - `.ifc` dosyası **Aç** ya da sürükle-bırak ile de içe aktarılır (`registerFileImporter('ifc')`).
@@ -169,12 +169,13 @@ Kullanılan öznitelikler IFC2X3'te aynı konumdadır.
   - Zarf, `attachToWall` ile oda kenarına bağlanır. Tolerans 0,4 m'dir: duvar kalınlığının yarısı artı pay. Ağırlık merkezi duvar içinde kalan kapı / pencere iç yüze bu mesafede durur.
   - Denizlik = eleman z_min − zf, lento = z_max − zf; değerler tavana kırpılır.
   - İki oda arasındaki kapı iki odaya da bağlanır.
-- **Kimlik ve ek bilgi.** Kimlik `ifc:<GlobalId>` biçimindedir. `room.ifc = {gid, storey, qArea}`.
+- **Kimlik ve ek bilgi.** Kimlik `ifc:<model kimliği>:<GlobalId>` biçimindedir; aynı dosya iki ayrı model olarak yüklense de kimlikler çakışmaz (saf işlevde `model` verilmezse `ifc:<GlobalId>`). `room.ifc = {gid, storey, qArea}`.
 - **Delikler.** Ayak izindeki delikler (avlu, şaft) oda modelinde yoktur; yok sayılır ve uyarı verilir.
 
 **Sağlayıcı.** Odalar mevcut `registerRoomProvider` ile verilir. Yalnız kesiti alınmış katların mahalleri verilir ve
 "mahaller oda olarak" seçeneği açık olmalıdır. Böylece ODAUF, RADYOZITE, ARMOTO, UGR gibi `getRooms` tüketicileri IFC
-mahallerini kendiliğinden görür. Odalar modelin sürümüne göre önbelleğe alınır.
+mahallerini kendiliğinden görür. ODAUF ve ODAYUZEY önce çizimdeki ODA nesnelerini kullanır; çizimde oda yoksa (ve seçim
+yoksa) `getRooms` odalarına, dolayısıyla IFC mahallerine düşer. Odalar modelin sürümüne göre önbelleğe alınır.
 
 **Alan denetimi.** `IFCMODELLER`, her mahal için ayak izi alanını IfcQuantityArea (NetFloorArea, yoksa GrossFloorArea) ile
 karşılaştırır ve göreli farkı gösterir.

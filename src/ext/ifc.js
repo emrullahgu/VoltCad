@@ -4,7 +4,7 @@
 //   IFCKAT / IFCSTOREY / IFCKATKESITI  yüklü modelden başka bir katın kesiti (aynı katı yeniden keserse eskisinin yerine)
 //   IFCMODELLER / IFCMANAGER           modeller: bilgi, 3B göster/gizle, mahalleri oda olarak ver, alan denetimi, kaldır
 //   IFCYENILE / IFCRELOAD              kayıtlı modelin dosyasını yeniden bağla (3B ağ ve kesit için; .vcad'de ağ saklanmaz)
-//   IFCKALDIR / IFCREMOVE              modeli ve altlığını kaldır (altlık silme tek geri alma adımı)
+//   IFCKALDIR / IFCREMOVE              modeli ve altlığını kaldır (model kaydı + altlık silme tek geri alma adımı)
 //   IFCORNEK / IFCSAMPLE               yerleşik KURGUSAL örnek IFC (tanıtım)
 // .ifc dosyası Aç / sürükle-bırak ile de içe aktarılır (registerFileImporter).
 // Kalıcılık: model özeti (katlar, mahal ayak izleri, kapı/pencere zarfları, yerleşim) .vcad'de belge verisi 'ifc'
@@ -108,7 +108,7 @@ export function ifcRooms(doc) {
     let c = roomCache.get(m);
     if (!c || c.key !== key) {
       const k = m.place?.k || 1000;
-      const list = roomsFromSummary(m.summary, { storeys: m.imported.map((x) => x.storey), dx: (m.place?.ox || 0) / k, dy: (m.place?.oy || 0) / k });
+      const list = roomsFromSummary(m.summary, { model: m.id, storeys: m.imported.map((x) => x.storey), dx: (m.place?.ox || 0) / k, dy: (m.place?.oy || 0) / k });
       c = { key, list };
       roomCache.set(m, c);
     }
@@ -186,14 +186,23 @@ export async function cutStorey(m, { storey, z = null, cats = CUT_CATS_DEFAULT, 
 
 function allocId(doc) { let id; do id = 7.3e9 + ++seq; while (doc.items.has(id)); return id; }
 
-/** Modeli ve altlığını kaldırır (altlık silme tek geri alma adımı; model kaydı geri alınamaz) */
+/**
+ * Modeli ve altlığını kaldırır: altlık silme ve model kaydı tek geri alma adımıdır (commit kancaları kaydı geri koyar /
+ * yeniden kaldırır). 3B ağ ve işçi önbelleği bırakılır; geri alınan modelin 3B görünümü ve yeni kesiti için IFCYENILE gerekir.
+ */
 export function removeModel(m, { H = getHost() } = {}) {
   const doc = docOf(H);
-  const S = ifcState(doc);
   const ids = [];
   for (const [id, it] of doc.items) if (it.e?._ifc?.m === m.id) ids.push(id);
-  if (ids.length) doc.commit(`IFC modeli kaldırıldı: ${m.name}`, ids.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })));
-  S.models = S.models.filter((x) => x.id !== m.id);
+  const at = ifcState(doc).models.indexOf(m);
+  const detach = () => { const S = ifcState(doc); S.models = S.models.filter((x) => x !== m && x.id !== m.id); m.version = (m.version || 0) + 1; };
+  const attach = () => {
+    const S = ifcState(doc);
+    if (!S.models.some((x) => x.id === m.id)) S.models.splice(at >= 0 ? Math.min(at, S.models.length) : S.models.length, 0, m);
+    m.version = (m.version || 0) + 1;
+  };
+  doc.commit(`IFC modeli kaldırıldı: ${m.name}`, ids.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), { undo: attach, redo: detach });
+  detach();
   MESH.delete(m.id);
   try { getClient().drop(m.id).catch(() => {}); } catch { /* yok say */ }
   return ids.length;
@@ -253,7 +262,7 @@ export function storeyDialog(m, H = getHost()) {
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...checks.map(({ cb, c }) => h('label', { class: 'chk' }, cb, `${c.label} (${c.layer})`))),
       h('label', { class: 'chk' }, only, 'Yalnız bu kata bağlı elemanlar (kesiti geçen diğer katların elemanları hariç)'),
       h('label', { class: 'chk' }, labels, 'Mahal adı ve alanı yazılsın (IFC-MAHAL)'),
-      h('label', { class: 'chk' }, rooms, 'Mahaller oda modeli olarak verilsin (ODAUF, RADYOZITE, ARMOTO … görür)'),
+      h('label', { class: 'chk' }, rooms, 'Mahaller oda modeli olarak verilsin (RADYOZITE, ARMOTO … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)'),
       h('label', { class: 'chk' }, show3d, '3B görünümde referans model gösterilsin (IFC-3B katmanı)'),
       h('p', { class: 'note' }, `Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = ${fmtN(k0, 3)} çizim birimi.`),
       h('div', { class: 'actions' },

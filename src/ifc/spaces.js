@@ -1,6 +1,6 @@
 // IFC içe aktarma (Dalga 3, ifcin): IfcSpace → oda modeli girdisi (src/light/room.js buildRoom; room.js DEĞİŞTİRİLMEZ).
-// Saf mantık (DOM yok). Odalar src/ext/ifc.js'te mevcut registerRoomProvider kancasıyla verilir; böylece ODAUF, RADYOZITE,
-// ARMOTO (otomatik armatür yerleşimi), UGR gibi getRooms tüketicileri IFC mahallerini de görür. Belge: docs/features/ifcin.md §5
+// Saf mantık (DOM yok). Odalar src/ext/ifc.js'te mevcut registerRoomProvider kancasıyla verilir; böylece RADYOZITE, ARMOTO
+// (otomatik armatür yerleşimi), UGR ve (çizimde ODA yoksa) ODAUF / ODAYUZEY gibi getRooms tüketicileri IFC mahallerini de görür. Belge: docs/features/ifcin.md §5
 //
 // Eşleme:
 //   ring  ← mahal ayak izi (gövde düşey ekstrüzyonsa profil; değilse yükseklik ortasından ağ kesiti), metre, CCW
@@ -13,6 +13,8 @@
 import { buildRoom, attachToWall, cleanRingInfo, ROOM_DEFAULTS } from '../light/room.js';
 
 export const ROOM_ID_PREFIX = 'ifc:';
+/** Oda kimliği: ifc:<model>:<GlobalId> (model verilirse; aynı dosya iki model olarak yüklenince kimlikler çakışmaz), yoksa ifc:<GlobalId> */
+export const roomId = (gid, model = null) => ROOM_ID_PREFIX + (model ? `${model}:` : '') + gid;
 
 const shift = (flat, dx, dy) => { const o = new Array(flat.length); for (let i = 0; i < flat.length; i += 2) { o[i] = flat[i] + dx; o[i + 1] = flat[i + 1] + dy; } return o; };
 
@@ -28,10 +30,11 @@ export function spaceHeight(sp) {
 /**
  * Tek mahal için buildRoom girdisi.
  * @param {object} sp özet mahal kaydı (src/ifc/model.js summarize().spaces[])
- * @param {{apertures?: object[], dx?: number, dy?: number, tol?: number, def?: object}} o dx/dy: çizim ötelemesi (metre)
+ * @param {{apertures?: object[], dx?: number, dy?: number, tol?: number, def?: object, model?: string|null}} o dx/dy: çizim ötelemesi
+ *   (metre); model: oda kimliğine eklenen model kimliği
  * @returns {{input: object, warnings: string[]}|null}
  */
-export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, def = {} } = {}) {
+export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, def = {}, model = null } = {}) {
   if (!sp?.ring || sp.ring.length < 6) return null;
   const warnings = [];
   const ring = shift(sp.ring, dx, dy);
@@ -55,7 +58,7 @@ export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, 
   }
   const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || 'Mahal';
   return {
-    input: { ring: clean, def: { n: nm.slice(0, 60), H: +H.toFixed(4), zf: +zf.toFixed(4), ...def }, id: ROOM_ID_PREFIX + sp.gid, name: nm, openings, tol },
+    input: { ring: clean, def: { n: nm.slice(0, 60), H: +H.toFixed(4), zf: +zf.toFixed(4), ...def }, id: roomId(sp.gid, model), name: nm, openings, tol },
     warnings,
   };
 }
@@ -63,16 +66,16 @@ export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, 
 /**
  * Özet modelden odalar (buildRoom çıktıları).
  * @param {object} summary src/ifc/model.js summarize çıktısı
- * @param {{storeys?: Iterable<string>|null, dx?: number, dy?: number, tol?: number, def?: object}} o storeys: yalnız bu kat
- *   GlobalId'leri (null: tümü)
+ * @param {{storeys?: Iterable<string>|null, dx?: number, dy?: number, tol?: number, def?: object, model?: string|null}} o storeys: yalnız
+ *   bu kat GlobalId'leri (null: tümü); model: oda kimliğine eklenen model kimliği (bkz. roomId)
  * @returns {{room, warnings, gid, storey}[]}
  */
-export function roomsFromSummary(summary, { storeys = null, dx = 0, dy = 0, tol = 0.4, def = {} } = {}) {
+export function roomsFromSummary(summary, { storeys = null, dx = 0, dy = 0, tol = 0.4, def = {}, model = null } = {}) {
   const want = storeys ? new Set(storeys) : null;
   const out = [];
   for (const sp of summary?.spaces || []) {
     if (want && !want.has(sp.storey)) continue;
-    const r = spaceRoomInput(sp, { apertures: summary.apertures || [], dx, dy, tol, def });
+    const r = spaceRoomInput(sp, { apertures: summary.apertures || [], dx, dy, tol, def, model });
     if (!r) continue;
     if (!r.input) { out.push({ room: null, warnings: r.warnings, gid: sp.gid, storey: sp.storey }); continue; }
     try {
