@@ -9,6 +9,7 @@ başarıyla çıkar.
 | `make_cases.mjs` | KURGUSAL örnek ağları VoltCAD ile çözer, tek dışa aktarıcı çekirdeğinden (`src/export/net/`) `.json` (vcnet + sonuçlar), `.dss`, `.py`, `.m` yazar | Node |
 | `lf_compare.py` | Yük akışı: bara faz-nötr gerilimleri VoltCAD ↔ OpenDSS (4 iletkenli dengesiz, birebir model) ve ↔ pandapower `runpp` (dengeli) | `pip install opendssdirect.py` ve/veya `pip install pandapower` |
 | `sc_pandapower.py` | Kısa devre (IEC 60909) en büyük akımlar VoltCAD ↔ pandapower (2c-6) | `pip install pandapower` |
+| `ids/export_sample.mjs`, `ids/validate_ids.py` | IFC4 dışa aktarma (ifcout): KURGUSAL örnek çizimin IFC'si `ifcopenshell.validate` ile, örnek IDS (`ids/ornek-elektrik.ids`) ifctester ile doğrulanır; belirtim sonuçları VoltCAD'in yerleşik IDS doğrulayıcısıyla karşılaştırılır (`docs/features/ifcout.md` §7.2) | `pip install ifcopenshell ifctester` |
 
 ## Kullanım
 

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VoltCAD örnek IDS (KURGUSAL proje gereksinimleri; VoltCAD tarafından yazıldı, GPL-3.0-or-later).
+     IDS şeması buildingSMART'ındır (CC BY-ND 4.0); depoya kopyalanmaz, yalnız schemaLocation ile başvurulur. -->
+<ids:ids xmlns:ids="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <ids:info>
+    <ids:title>VoltCAD örnek elektrik teslim gereksinimleri</ids:title>
+    <ids:version>1</ids:version>
+    <ids:description>Kurgusal örnek: VoltCAD IFC4 dışa aktarmasının temel bilgi gereksinimleri</ids:description>
+  </ids:info>
+  <ids:specifications>
+    <ids:specification name="Armatürlerde Pset_LightFixtureTypeCommon" ifcVersion="IFC4" identifier="E-01">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCLIGHTFIXTURE</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:property dataType="IFCIDENTIFIER" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Pset_LightFixtureTypeCommon</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>Reference</ids:simpleValue></ids:baseName>
+        </ids:property>
+        <ids:property dataType="IFCPOWERMEASURE" cardinality="optional">
+          <ids:propertySet><ids:simpleValue>Pset_LightFixtureTypeCommon</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>TotalWattage</ids:simpleValue></ids:baseName>
+          <ids:value><xs:restriction base="xs:double"><xs:minExclusive value="0"/></xs:restriction></ids:value>
+        </ids:property>
+        <ids:partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+          <ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity>
+        </ids:partOf>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Prizlerin türü belirtilmiş" ifcVersion="IFC4" identifier="E-02">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCOUTLET</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:attribute cardinality="required">
+          <ids:name><ids:simpleValue>PredefinedType</ids:simpleValue></ids:name>
+          <ids:value><xs:restriction base="xs:string"><xs:enumeration value="POWEROUTLET"/><xs:enumeration value="DATAOUTLET"/><xs:enumeration value="TELEPHONEOUTLET"/><xs:enumeration value="AUDIOVISUALOUTLET"/><xs:enumeration value="COMMUNICATIONSOUTLET"/></xs:restriction></ids:value>
+        </ids:attribute>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Kablolar bir devreye bağlı" ifcVersion="IFC4" identifier="E-03">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCCABLESEGMENT</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:property dataType="IFCLABEL" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Pset_VoltCAD</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>Devre</ids:simpleValue></ids:baseName>
+          <ids:value><xs:restriction base="xs:string"><xs:pattern value="[^/]+/.+"/></xs:restriction></ids:value>
+        </ids:property>
+        <ids:partOf relation="IFCRELASSIGNSTOGROUP" cardinality="required">
+          <ids:entity><ids:name><ids:simpleValue>IFCDISTRIBUTIONCIRCUIT</ids:simpleValue></ids:name></ids:entity>
+        </ids:partOf>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Koruma cihazlarının anma akımı" ifcVersion="IFC4" identifier="E-04">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name><ids:simpleValue>IFCPROTECTIVEDEVICE</ids:simpleValue></ids:name>
+          <ids:predefinedType><ids:simpleValue>CIRCUITBREAKER</ids:simpleValue></ids:predefinedType>
+        </ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:property dataType="IFCELECTRICCURRENTMEASURE" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Pset_ElectricalDeviceCommon</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>RatedCurrent</ids:simpleValue></ids:baseName>
+          <ids:value><xs:restriction base="xs:double"><xs:minInclusive value="0.5"/><xs:maxInclusive value="6300"/></xs:restriction></ids:value>
+        </ids:property>
+        <ids:partOf relation="IFCRELAGGREGATES" cardinality="required">
+          <ids:entity><ids:name><ids:simpleValue>IFCELECTRICDISTRIBUTIONBOARD</ids:simpleValue></ids:name></ids:entity>
+        </ids:partOf>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Mahallerde net alan ve ad" ifcVersion="IFC4" identifier="E-05">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Name</ids:simpleValue></ids:name></ids:attribute>
+        <ids:property dataType="IFCAREAMEASURE" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Qto_SpaceBaseQuantities</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>NetFloorArea</ids:simpleValue></ids:baseName>
+          <ids:value><xs:restriction base="xs:double"><xs:minExclusive value="0"/></xs:restriction></ids:value>
+        </ids:property>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Genel nesne (proxy) kullanılmamalı" ifcVersion="IFC4" identifier="E-06" description="Örnek yasak: elektrik modelinde sınıflandırılmamış genel nesne istenmez">
+      <ids:applicability minOccurs="0" maxOccurs="0">
+        <ids:entity>
+          <ids:name><ids:simpleValue>IFCBUILDINGELEMENTPROXY</ids:simpleValue></ids:name>
+          <ids:predefinedType><ids:simpleValue>NOTDEFINED</ids:simpleValue></ids:predefinedType>
+        </ids:entity>
+      </ids:applicability>
+    </ids:specification>
+  </ids:specifications>
+</ids:ids>
