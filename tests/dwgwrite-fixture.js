@@ -10,7 +10,7 @@ const P = (x, y, z = 0) => ({ x, y, z });
 
 export function fixtureDoc() {
   const doc = new CadDocument();
-  for (const [name, color] of [['E-AYDINLATMA', '#ffff00'], ['E-PRIZ', '#ff0000'], ['E-OLCU', '#00ff00'], ['E-TARAMA', '#808080'], ['E-KATI', '#0000ff']]) doc.addLayer(name, color);
+  for (const [name, color] of [['E-AYDINLATMA', '#ffff00'], ['E-PRIZ', '#ff0000'], ['E-OLCU', '#00ff00'], ['E-TARAMA', '#808080'], ['E-KATI', '#0000ff'], ['Ğ-ŞALT', '#ff00ff']]) doc.addLayer(name, color);
   doc.blocks.set('VC_PRIZ_ORNEK', {
     name: 'VC_PRIZ_ORNEK', basePoint: P(0, 0),
     entities: [
@@ -19,7 +19,11 @@ export function fixtureDoc() {
       { type: 'ATTDEF', layer: '0', tag: 'DEVRE', prompt: 'Devre no', text: 'S1', startPoint: P(3, 0), endPoint: P(3, 0), textHeight: 1 },
     ],
   });
+  // Türkçe (ASCII dışı) katman/blok adları: DXF'te \U+XXXX kaçışıyla yazılır, öz denetim çözülmüş adla karşılaştırmalı
+  doc.blocks.set('Ş-Blok', { name: 'Ş-Blok', basePoint: P(0, 0), entities: [{ type: 'CIRCLE', layer: '0', center: P(0, 0), radius: 1 }] });
   doc.addEntities('fikstür', [
+    { type: 'LINE', layer: 'Ğ-ŞALT', startPoint: P(600, 0), endPoint: P(610, 10) },
+    { type: 'INSERT', layer: 'Ğ-ŞALT', name: 'Ş-Blok', insertionPoint: P(620, 5), xScale: 1, yScale: 1, zScale: 1, rotation: 0 },
     { type: 'LINE', layer: 'E-AYDINLATMA', colorIndex: 1, startPoint: P(0, 0), endPoint: P(100, 50) },
     { type: 'LINE', layer: 'E-AYDINLATMA', startPoint: P(0, 10, 5), endPoint: P(50, 10, 7) },
     { type: 'ARC', layer: 'E-AYDINLATMA', center: P(10, 10), radius: 8, startAngle: 0, endAngle: Math.PI / 2 },

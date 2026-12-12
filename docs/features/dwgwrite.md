@@ -14,7 +14,7 @@ Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite"
 |---|---|---|
 | `DWGOUT` | `DWGKAYDET`, `DWGYAZ`, `SAVEASDWG` | Deneysel uyarıyı gösterir → DXF 2004 üretir → işçide DWG R2000'e çevirir → aynı LibreDWG WASM ile yeniden okuyup karşılaştırır → **öz denetim raporunu** gösterir → kullanıcı onaylarsa `<ad>_r2000.dwg` olarak kaydeder |
 
-- Menü: **Dışa aktar ▾ → DWG (deneysel, R2000)…**
+- Menü: **Dışa aktar ▾ → DWG (deneysel) olarak kaydet — R2000…** (VoltCAD'de "… olarak kaydet" seçenekleri — DXF 2004, DXF R12, .vcad — bu menüdedir; Ctrl+S / Ctrl+Shift+S DXF 2004 olarak kalır)
 - "Deneysel" uyarı kutusu hem başlangıç penceresinde hem rapor penceresinde **her seferinde** gösterilir.
 - Öz denetim farklar bulursa düğme "Farklara rağmen kaydet" olur; dosya hiç yeniden okunamazsa kayıt düğmesi gösterilmez.
 - "Raporu kopyala" düğmesi düz metin raporu panoya alır.
@@ -141,13 +141,16 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   olarak kalır ve beklenen envanter **ön-işlenmiş** DXF'ten çıkarılır (tutamaç eşlemesi ve ARC_DIMENSION → INSERT dahil);
   JS yazıcı listesinde olmayan türlerdeki farklar bu yolda hata değil uyarıdır. DWG adları karşılaştırma için DXF adına
   indirgenir (POLYLINE_PFACE → POLYLINE, VERTEX_PFACE_FACE → VERTEX, MINSERT → INSERT, DIMENSION_LINEAR → DIMENSION).
-- **Katmanlar** (ad, büyük/küçük harf duyarsız) ve **bloklar** (ad).
+- **Katmanlar** (ad, büyük/küçük harf duyarsız) ve **bloklar** (ad). writeDxf2004 ASCII dışı karakterleri `\U+XXXX` kaçışıyla
+  yazar (ör. `Ğ-ŞALT` → `\U+011E-\U+015EALT`); LibreDWG yeniden okumada bunları çözdüğü için beklenen adlar da
+  karşılaştırmadan önce çözülür (`decodeDxfText`: `\U+XXXX`, bilinen kod sayfalarında `\M+nXXXX`). Böylece Türkçe katman/blok
+  adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
 - R2000'e yazılamayan varlıklar (ör. MLINE, IMAGE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,
-katmanlar, MTEXT/TEXT (Türkçe), patlatılmış ölçü, HATCH (desen + dolu), patlatılmış MLEADER (LEADER + MTEXT),
+katmanlar (Türkçe adlı katman `Ğ-ŞALT` ve blok `Ş-Blok` dahil), MTEXT/TEXT (Türkçe), patlatılmış ölçü, HATCH (desen + dolu), patlatılmış MLEADER (LEADER + MTEXT),
 VSOLID çokyüzlü ağı, nokta, elips, eğri, SOLID, 3DFACE, XLINE → yeniden okumada tüm sayılar eşit, LibreDWG hata kodu 0.
 Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geometri, metin, katman, renk) karşılaştırılır.
 

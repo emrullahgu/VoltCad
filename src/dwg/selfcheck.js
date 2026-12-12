@@ -9,6 +9,21 @@ import { SUPPORTED_ENTITIES } from './r2000.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const SUB = ['VERTEX', 'ATTRIB', 'SEQEND'];
+/**
+ * DXF metin kaçışlarını çözer: \U+XXXX (Unicode) ve — bilinen kod sayfaları için — \M+nXXXX (çok baytlı).
+ * writeDxf2004 ASCII dışı karakterleri \U+XXXX olarak yazar; LibreDWG yeniden okumada bunları çözer.
+ * Karşılaştırma iki tarafı da çözülmüş biçimde yapmalı (aksi hâlde 'Ğ-ŞALT' gibi Türkçe adlar "eksik" görünür).
+ */
+export function decodeDxfText(s) {
+  return String(s ?? '')
+    .replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\M\+([1-5])([0-9A-Fa-f]{4})/g, (m, n, h) => {
+      // n: 1 = cp932, 2 = cp950, 3 = cp949, 4 = cp1361 (johab), 5 = cp936
+      const enc = { 1: 'shift_jis', 2: 'big5', 3: 'euc-kr', 5: 'gbk' }[n];
+      if (!enc || typeof TextDecoder === 'undefined') return m;
+      try { const v = parseInt(h, 16); return new TextDecoder(enc, { fatal: true }).decode(new Uint8Array([v >> 8, v & 0xff])); } catch { return m; }
+    });
+}
 /** DWG dxfname → karşılaştırma adı (DXF adı) */
 export function dxfNameOf(dwgName) {
   const n = up(dwgName);
@@ -39,10 +54,10 @@ export function expectedFromDxf(src, opt = {}) {
   for (const e of scan.entities) visit(e);
   for (const b of scan.blocks) for (const e of b.ents) visit(e);
   const layers = new Set(['0']);
-  for (const r of scan.tables.get('LAYER')?.records || []) if (r.type === 'LAYER') layers.add(r.s(2, '').trim());
+  for (const r of scan.tables.get('LAYER')?.records || []) if (r.type === 'LAYER') layers.add(decodeDxfText(r.s(2, '')).trim());
   const blocks = new Set();
-  for (const r of scan.tables.get('BLOCK_RECORD')?.records || []) if (r.type === 'BLOCK_RECORD') blocks.add(up(r.s(2)));
-  for (const b of scan.blocks) blocks.add(up(b.block.s(2)));
+  for (const r of scan.tables.get('BLOCK_RECORD')?.records || []) if (r.type === 'BLOCK_RECORD') blocks.add(up(decodeDxfText(r.s(2))));
+  for (const b of scan.blocks) blocks.add(up(decodeDxfText(b.block.s(2))));
   blocks.delete('');
   return { types, handles, layers, blocks, unsupported, native };
 }
