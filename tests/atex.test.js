@@ -97,7 +97,10 @@ test('Sıcaklık: T4 cihaz 135 °C altı tutuşmada EX.TSINIF; gaz T sınıfı s
   const r = checkEquipment(t4, req1({ group: 'IIB', ait_C: 130 }));
   assert.deepEqual(codes(r), ['EX.TSINIF']); assert.match(r.issues[0].message, /Tmax 135 °C > tutuşma sıcaklığı 130 °C/);
   assert.equal(checkEquipment(t4, req1({ group: 'IIB', ait_C: 140 })).ok, true);
-  assert.equal(checkEquipment(t4, req1({ group: 'IIB', ait_C: 135 })).ok, true, 'Tmax tutuşma sıcaklığını aşmaz (≤)');
+  // sınır eşitliği ihtiyatlı: T4 (135 °C) ancak AIT > 135 °C gazda uygun
+  const eq = checkEquipment(t4, req1({ group: 'IIB', ait_C: 135 }));
+  assert.equal(eq.ok, false, 'Tmax = AIT uygun değil (Tmax < AIT)'); assert.match(eq.issues[0].message, /Tmax 135 °C = tutuşma sıcaklığı 135 °C/);
+  assert.equal(checkEquipment(t4, req1({ group: 'IIB', tclass: 'T4' })).ok, true, 'gazın T sınıfına karşı ≤');
   assert.equal(checkEquipment(normalizeEx('Ex db IIB T5 Gb'), req1({ group: 'IIB', ait_C: 130 })).ok, true);
   // açık Tmax T sınıfından önce gelir
   assert.equal(checkEquipment(normalizeEx({ gas: { epl: 'Gb', group: 'IIB', tclass: 'T4', tmax_C: 120 } }), req1({ group: 'IIB', ait_C: 130 })).ok, true);
@@ -496,4 +499,71 @@ test('Pencereler: EXBOLGE (alan, madde, bölge, tahmin, çizim), EXLISTE, EXISAR
     assert.equal(doc.items.get(insId).e.exMark, 'II 2G Ex db eb IIB T4 Gb');
     assert.equal(ext.runAudit(doc, proj).rows[0].result, 'Uygun (uyarılı)'); // ortam 45 °C > Ta 40 °C → EX.TA uyarısı
   } finally { setHost(null); }
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (atex-fix)
+
+test('atex-fix: 3 iç içe bölgede tarama adası yalnız bir sonraki ağır bölge (Bölge 0 yeniden taranmaz)', () => {
+  const src = newSource({ id: 'S1', kind: 'point', pts: [[0, 0]], zones: [{ zone: '0', r_m: 1 }, { zone: '1', r_m: 2 }, { zone: '2', r_m: 4 }] });
+  const { ents } = zoneEntities(src, { toM: 1 });
+  const h = (z) => ents.find((e) => e.type === 'HATCH' && e.layer === `EX-BOLGE-${z}`);
+  assert.equal(h('0').boundaryPaths.length, 1);
+  assert.equal(h('1').boundaryPaths.length, 2);
+  assert.equal(h('2').boundaryPaths.length, 2, 'Bölge 2: kendi sınırı + Bölge 1 adası');
+  // tek-çift: (0, 0.5) noktası Bölge 2 taramasının yollarından çift sayıda içinde → boş
+  const inside = (path, x, y) => { const r = Math.hypot(path.vertices[0].x, path.vertices[0].y); return Math.hypot(x, y) < r; };
+  assert.equal(h('2').boundaryPaths.filter((p) => inside(p, 0, 0.5)).length % 2, 0);
+  assert.equal(h('2').boundaryPaths.filter((p) => inside(p, 0, 3)).length % 2, 1);
+});
+
+test('atex-fix: IIB+H2 yalnız tüm IIC kaynakları hidrojense; d / i korumada alt bölümsüz II reddedilir', () => {
+  const mix = combineRequirement([{ zone: '1', substance: { name: 'hidrojen', group: 'IIC', ait_C: 560 } }, { zone: '1', substance: { name: 'asetilen', group: 'IIC', ait_C: 305 } }]);
+  assert.equal(mix.gas.h2, false);
+  assert.deepEqual(codes(checkEquipment(normalizeEx('Ex db IIB+H2 T4 Gb'), mix)), ['EX.GRUP']);
+  const h2 = combineRequirement([{ zone: '1', substance: { name: 'hidrojen', group: 'IIC', ait_C: 560 } }, { zone: '2', substance: { group: 'IIA', ait_C: 450 } }]);
+  assert.equal(h2.gas.h2, true, 'IIA kaynak hidrojen koşulunu bozmaz');
+  assert.equal(checkEquipment(normalizeEx('Ex db IIB+H2 T4 Gb'), h2).ok, true);
+  const iic = combineRequirement([{ zone: '1', substance: { group: 'IIC', ait_C: 500 } }]);
+  const r = checkEquipment(normalizeEx('Ex d II T4 Gb'), iic);
+  assert.deepEqual(codes(r), ['EX.GRUP']); assert.match(r.issues[0].message, /alt grup IIA \/ IIB \/ IIC zorunlu/);
+  assert.equal(checkEquipment(normalizeEx('Ex ia II T4 Ga'), iic).ok, false);
+  assert.equal(checkEquipment(normalizeEx('Ex e II T4 Gb'), iic).ok, true, 'e korumada alt bölümsüz II kabul');
+  assert.equal(gasGroupOk('II', 'IIA', false, ['db']), false);
+  assert.equal(gasGroupOk('II', 'IIA', false, ['eb']), true);
+});
+
+test('atex-fix: etiketsiz bölge sınırında delik halkası aynı bölgeye katılır (delikteki ekipman bölge dışı)', () => {
+  const { loops } = sourceLoops({ kind: 'line', pts: [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]] }, 1);
+  assert.equal(loops.length, 2); assert.ok(loops.some((lp) => loopArea(lp) < 0));
+  const ents = loops.map((lp, i) => ({ id: i, sheet: 'Model', e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-2', flag: 1, vertices: lp.map((p) => ({ x: p.x, y: p.y, bulge: p.b || 0 })) } }));
+  ents.push({ id: 'L1', sheet: 'Model', e: { type: 'INSERT', name: 'VC_LAMBA', layer: '0', insertionPoint: { x: 5, y: 5 } } });
+  ents.push({ id: 'L2', sheet: 'Model', e: { type: 'INSERT', name: 'VC_LAMBA', layer: '0', insertionPoint: { x: 0, y: 5 } } });
+  const a = auditDrawing({ entities: ents });
+  assert.equal(a.zones.length, 1); assert.equal(a.zones[0].loops.length, 2); assert.equal(a.zones[0].refs.length, 2);
+  assert.deepEqual(a.rows.map((r) => r.ref.id), ['L2']);
+  // aynı yönlü iç içe iki etiketsiz sınır ayrı bölge kalır
+  const sq = (s, ccwDir = true) => { const v = [[-s, -s], [s, -s], [s, s], [-s, s]]; return (ccwDir ? v : v.reverse()).map(([x, y]) => ({ x, y, bulge: 0 })); };
+  const z2 = zonesFromEntities([{ id: 1, e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-1', flag: 1, vertices: sq(5) } }, { id: 2, e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-1', flag: 1, vertices: sq(2) } }]);
+  assert.equal(z2.length, 2);
+  // ters yönlü ama farklı bölge türü → birleşmez
+  const z3 = zonesFromEntities([{ id: 1, e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-2', flag: 1, vertices: sq(5) } }, { id: 2, e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-1', flag: 1, vertices: sq(2, false) } }]);
+  assert.equal(z3.length, 2);
+});
+
+test('atex-fix: ayrıştırıcı — ilişkili cihaz [Ex …], ayrık "T 135 °C", koruma tipi h', () => {
+  let p = parseExMarking('[Ex ia Ga] IIC');
+  assert.equal(p.gas.associated, true); assert.equal(p.gas.epl, 'Ga'); assert.deepEqual(p.gas.protection, ['ia']);
+  assert.ok(!p.warnings.some((w) => /tanınmayan/.test(w))); assert.ok(p.warnings.some((w) => /ilişkili cihaz/.test(w)));
+  const iic = combineRequirement([{ zone: '1', substance: { group: 'IIC', ait_C: 500 } }]);
+  const r = checkEquipment(normalizeEx('[Ex ia Ga] IIC'), iic);
+  assert.equal(r.ok, false); assert.deepEqual(codes(r), ['EX.EPL']); assert.match(r.issues[0].message, /ilişkili cihaz/);
+  // saha cihazı + ilişkili devre parantezi: cihaz Gb, parantez yok sayılır
+  p = parseExMarking('Ex db [ia Ga] IIC T4 Gb');
+  assert.equal(p.gas.associated, undefined); assert.equal(p.gas.epl, 'Gb'); assert.deepEqual(p.gas.protection, ['db']); assert.deepEqual(p.warnings, []);
+  assert.equal(checkEquipment(normalizeEx('Ex db [ia Ga] IIC T4 Gb'), iic).ok, true);
+  p = parseExMarking('Ex db IIC T 135 °C Gb');
+  assert.equal(p.gas.tmax_C, 135); assert.deepEqual(p.warnings, []);
+  assert.equal(parseExMarking('Ex tb IIIC T 85 °C Db').dust.tmax_C, 85);
+  p = parseExMarking('Ex h IIB T4 Gb');
+  assert.deepEqual(p.warnings, []); assert.deepEqual(p.gas.protection, ['h']); assert.equal(p.gas.epl, 'Gb');
 });

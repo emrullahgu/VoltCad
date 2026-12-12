@@ -6,8 +6,8 @@
 // isteğe bağlı "basitleştirilmiş serbest jet tahmini" (estimateJetExtent) her zaman dogrulanmali = true etiketlidir.
 // VoltCAD yalnız bölge içindeki ekipmanın uygunluğunu denetler:
 //   EPL ≥ gerekli EPL      IEC 60079-14 Md. 5.3–5.4 (bölge → EPL), 1999/92/AT Ek II-B (bölge → kategori)
-//   grup uyumu             IEC 60079-14 Md. 5.5 (IIC ⊇ IIB ⊇ IIA; IIIC ⊇ IIIB ⊇ IIIA; alt bölümsüz "II" tüm gazlar)
-//   sıcaklık               IEC 60079-14 Md. 5.6 (gaz: Tmax ≤ tutuşma sıcaklığı; toz: Tmax ≤ ⅔·TCL ve Tmax ≤ T5mm − 75 K)
+//   grup uyumu             IEC 60079-14 Md. 5.5 (IIC ⊇ IIB ⊇ IIA; IIIC ⊇ IIIB ⊇ IIIA; alt bölümsüz "II" tüm gazlar — d / i hariç)
+//   sıcaklık               IEC 60079-14 Md. 5.6 (gaz: Tmax < tutuşma sıcaklığı; toz: Tmax ≤ ⅔·TCL ve Tmax ≤ T5mm − 75 K)
 //   ortam sıcaklığı        IEC 60079-0 (işaretsiz Ta aralığı −20 °C … +40 °C)
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
@@ -58,6 +58,7 @@ export const PROTECTION = {
   ta: ['Muhafaza ile toz koruması (ta)', 'Da'], tb: ['Muhafaza ile toz koruması (tb)', 'Db'], tc: ['Muhafaza ile toz koruması (tc)', 'Dc'], tD: ['Muhafaza ile toz koruması (tD)', 'Db'],
   nA: ['Kıvılcımsız (nA)', 'Gc'], nC: ['Kıvılcımlı, korumalı (nC)', 'Gc'], nR: ['Solunum kısıtlı (nR)', 'Gc'], nL: ['Enerji sınırlı (nL)', 'Gc'], n: ['n tipi', 'Gc'],
   'op is': ['Optik ışıma (op is)', null], 'op pr': ['Optik ışıma (op pr)', null], 'op sh': ['Optik ışıma (op sh)', null],
+  h: ['Elektrik dışı ekipman (h)', null],
   sa: ['Özel koruma (sa)', 'Ga'], sb: ['Özel koruma (sb)', 'Gb'], sc: ['Özel koruma (sc)', 'Gc'], s: ['Özel koruma (s)', 'Gb'],
 };
 /** Toz için koruma tiplerinin EPL karşılığı (ia/ib/ic, ma/mb/mc toz bölümünde D olur) */
@@ -67,7 +68,7 @@ const DUST_PROT_EPL = { ia: 'Da', ib: 'Db', ic: 'Dc', ma: 'Da', mb: 'Db', mc: 'D
 export const CLAUSES = {
   'EX.EPL': 'IEC 60079-14:2013 Md. 5.3–5.4 (bölge → EPL); 1999/92/AT Ek II-B (bölge → kategori)',
   'EX.GRUP': 'IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri)',
-  'EX.TSINIF': 'IEC 60079-14:2013 Md. 5.6 (gaz: Tmax ≤ tutuşma sıcaklığı; toz: Tmax ≤ ⅔·TCL, Tmax ≤ T5mm − 75 K)',
+  'EX.TSINIF': 'IEC 60079-14:2013 Md. 5.6 (gaz: Tmax < tutuşma sıcaklığı, Tmax ≤ gaz T sınıfı sınırı; toz: Tmax ≤ ⅔·TCL, Tmax ≤ T5mm − 75 K)',
   'EX.TA': 'IEC 60079-0 (Ta işaretsizse −20 °C … +40 °C)',
   'EX.VERI': 'IEC 60079-14:2013 Md. 4 (belgeler) — ekipman Ex işareti / sertifikası',
   'EX.MADDE': 'IEC 60079-10-1 / -10-2 (madde özellikleri: grup, tutuşma sıcaklığı) — proje girdisi',
@@ -154,14 +155,22 @@ export function parseExMarking(text) {
   }
   // "Ex" bölümleri
   s = s.replace(/\bEEx\b/g, 'Ex');
+  // ilişkili cihaz: "[Ex ia Ga] IIC" (tümü köşeli parantezde; "Ex db [ia Ga] IIC T4 Gb" saha cihazıdır)
+  s = s.replace(/\[\s*Ex\b([^\]]*)\]/g, (_, body) => ` Ex __ILISKILI__ ${body} `);
+  // ayrık yazılmış en yüksek yüzey sıcaklığı: "T 135 °C", "T135 °C" → "T135°C"
+  s = s.replace(/\bT\s*(\d{2,3})\s*°?\s*C\b/g, 'T$1°C');
   const segs = s.split(/\bEx\b/).slice(1).map((x) => x.replace(/^[\s,;/]+|[\s,;/]+$/g, ''));
   if (!segs.length && !out.category.gas && !out.category.dust) { out.errors.push('Ex işareti bulunamadı ("Ex …" ya da "II 2G …" bekleniyor)'); return out; }
   for (const seg of segs) {
     const part = { epl: null, group: null, tclass: null, tmax_C: null, protection: [], eplFrom: null };
     const toks = seg.replace(/[,;/()]/g, ' ').replace(/\bop\s+(is|pr|sh)\b/gi, 'op_$1').split(/\s+/).filter(Boolean);
+    let inBr = false;
     for (const t0 of toks) {
       const t = t0.replace(/°/g, '');
       let m;
+      if (t === '__ILISKILI__') { part.associated = true; continue; }
+      // saha cihazındaki ilişkili devre parantezi "[ia Ga]": cihazın EPL / koruma tipi değildir → yok sayılır
+      if (t0.startsWith('[') || inBr) { inBr = !t0.endsWith(']'); continue; }
       if ((m = /^(I|II|IIA|IIB|IIC|IIIA|IIIB|IIIC)(\+H2)?$/i.exec(t))) { part.group = normGroup(m[1] + (m[2] || '')) || part.group; continue; }
       if ((m = /^T([1-6])$/i.exec(t))) { part.tclass = `T${m[1]}`; continue; }
       if ((m = /^T(\d{2,3})C?$/i.exec(t))) { part.tmax_C = +m[1]; continue; }
@@ -196,8 +205,9 @@ export function parseExMarking(text) {
     }
     if (part.epl && part.epl[0] !== (key === 'dust' ? 'D' : 'G') && part.epl[0] !== 'M') out.warnings.push(`${key === 'dust' ? 'toz' : 'gaz'} bölümünde ${part.epl} EPL'si uyumsuz`);
     if (!part.epl) out.warnings.push(`${key === 'dust' ? 'toz' : 'gaz'} bölümünde EPL / kategori yok`);
-    if (key === 'gas' && !part.tclass && part.tmax_C == null) out.warnings.push('gaz bölümünde sıcaklık sınıfı yok');
-    if (key === 'dust' && part.tmax_C == null && !part.tclass) out.warnings.push('toz bölümünde en yüksek yüzey sıcaklığı (T…°C) yok');
+    if (part.associated) out.warnings.push(`ilişkili cihaz ([Ex …]) — ${key === 'dust' ? 'toz' : 'gaz'} bölümü tehlikeli bölge dışına kurulmalı (IEC 60079-14 Md. 16)`);
+    if (key === 'gas' && !part.tclass && part.tmax_C == null && !part.associated) out.warnings.push('gaz bölümünde sıcaklık sınıfı yok');
+    if (key === 'dust' && part.tmax_C == null && !part.tclass && !part.associated) out.warnings.push('toz bölümünde en yüksek yüzey sıcaklığı (T…°C) yok');
     if (!part.group) out.warnings.push(`${key === 'dust' ? 'toz' : 'gaz'} bölümünde grup yok`);
   }
   if (!out.gas && !out.dust) out.errors.push('Ex işaretinde gaz ya da toz bölümü çözümlenemedi');
@@ -215,6 +225,7 @@ export function partTmax(part) {
 /** Bölümü kısa yazar: "Ex db eb IIC T4 Gb" */
 export function partText(part, dust = false) {
   if (!part) return '';
+  if (part.associated) return `[${['Ex', ...(part.protection || []), part.epl].filter(Boolean).join(' ')}]${part.group ? ' ' + part.group : ''}`;
   return ['Ex', ...(part.protection || []), part.group, dust ? (part.tmax_C != null ? `T${part.tmax_C}°C` : part.tclass) : part.tclass || (part.tmax_C != null ? `T${part.tmax_C}°C` : null), part.epl].filter(Boolean).join(' ');
 }
 
@@ -225,6 +236,7 @@ const partSchema = {
   properties: {
     epl: { enum: [...EPLS, null] }, group: { enum: [...EQUIP_GROUPS, null] }, tclass: { enum: [...T_KEYS, null] },
     tmax_C: { type: ['number', 'null'] }, protection: { type: 'array', items: { type: 'string' } }, eplFrom: { type: ['string', 'null'] },
+    associated: { type: 'boolean' },
   },
 };
 /** Katalog kaydının "ex" alt nesnesinin şeması (JSON Schema 2020-12 alt kümesi; catalog.js validateSchema uygular) */
@@ -248,6 +260,7 @@ function normPart(p) {
     protection: Array.isArray(p.protection) ? p.protection.map(String).filter(Boolean) : p.protection ? String(p.protection).split(/[\s,]+/).filter(Boolean) : [],
     eplFrom: p.eplFrom ? String(p.eplFrom) : (normEpl(p.epl) ? 'işaret' : null),
   };
+  if (p.associated === true) o.associated = true;
   if (!o.epl && !o.group && !o.tclass && o.tmax_C == null && !o.protection.length) return null;
   return o;
 }
@@ -352,7 +365,8 @@ export function combineRequirement(zones) {
       const g = GAS_GROUPS.includes(sub.group) ? sub.group : null;
       if (!g) r.missing.add('grup');
       else if (!r.group || gasRank(g) > gasRank(r.group)) r.group = g;
-      if (isHydrogen(sub)) r.h2 = true;
+      // IIB+H2 yalnız gerekli IIC'nin TÜM kaynağı hidrojense yeter (ör. hidrojen + asetilen → IIC ekipman gerekir)
+      if (g === 'IIC') { r._iic = (r._iic || 0) + 1; if (isHydrogen(sub)) r._h2 = (r._h2 || 0) + 1; }
       if (sub.ait_C != null) r.ait_C = r.ait_C == null ? sub.ait_C : Math.min(r.ait_C, sub.ait_C);
       else if (sub.tclass) { const t = T_CLASSES[sub.tclass]; r.tclassLimit = r.tclassLimit == null ? t : Math.min(r.tclassLimit, t); }
       else r.missing.add('tutuşma sıcaklığı');
@@ -366,6 +380,7 @@ export function combineRequirement(zones) {
       if (sub.tcl_C == null && sub.t5_C == null) r.missing.add('tutuşma sıcaklığı (bulut / tabaka)');
     }
   }
+  if (res.gas) { res.gas.h2 = !!res.gas._iic && res.gas._h2 === res.gas._iic; delete res.gas._iic; delete res.gas._h2; }
   for (const k of ['gas', 'dust']) if (res[k]) res[k].missing = [...res[k].missing];
   return res;
 }
@@ -394,10 +409,13 @@ export function dustTempLimit(req) {
 
 const issue = (code, severity, message, extra = {}) => ({ code, severity, message, clause: CLAUSES[code] || '', ...extra });
 
-/** Ekipman grubu madde grubuna uygun mu (gaz) */
-export function gasGroupOk(equip, need, h2 = false) {
+/** Alt grup (IIA/IIB/IIC) zorunlu koruma tipleri: alev geçirmez (d*) ve kendinden güvenli (i*) — IEC 60079-0 grup alt bölümleri */
+export const needsSubgroup = (protection) => (protection || []).some((p) => /^(d|i)[a-c]?$/.test(String(p)));
+
+/** Ekipman grubu madde grubuna uygun mu (gaz). protection verilirse d / i korumada alt bölümsüz "II" kabul edilmez. */
+export function gasGroupOk(equip, need, h2 = false, protection = null) {
   if (!need) return true;
-  if (equip === 'II') return true; // alt bölümsüz Grup II: tüm gaz alt grupları
+  if (equip === 'II') return !needsSubgroup(protection); // alt bölümsüz Grup II: tüm gaz alt grupları (d / i dışında)
   if (equip === 'IIB+H2') return gasRank(need) <= 2 || (need === 'IIC' && h2);
   if (!GAS_GROUPS.includes(equip)) return false;
   return gasRank(equip) >= gasRank(need);
@@ -437,12 +455,17 @@ export function checkEquipment(ex, req, o = {}) {
       push(issue('EX.EPL', 'error', `${zl} (${dust ? 'toz' : 'gaz'}) için ${r.req} gerekli; ekipmanda ${dust ? 'toz (D)' : 'gaz (G)'} EPL'si yok${ex[dust ? 'gas' : 'dust']?.epl ? ` (yalnız ${ex[dust ? 'gas' : 'dust'].epl})` : ''}`, { data: { zone: r.zone, req: r.req, epl: null } }));
       continue;
     }
+    if (p.associated) {
+      push(issue('EX.EPL', 'error', `${zl}: ilişkili cihaz ([${partText({ ...p, associated: false, group: null })}]) tehlikeli bölge içine kurulamaz — bölge dışına alın ya da uygun saha korumalı muhafazaya koyun`, { data: { zone: r.zone, req: r.req, epl: p.epl, associated: true } }));
+      continue;
+    }
     c.eplOk = p.epl[0] === r.req[0] && EPL_RANK[p.epl] >= EPL_RANK[r.req];
     if (!c.eplOk) push(issue('EX.EPL', 'error', `${zl}: gerekli EPL ${r.req} (kategori ${ZONES[r.zone].cat}), ekipman ${p.epl}${p.eplFrom && p.eplFrom !== 'işaret' ? ` (${p.eplFrom} üzerinden)` : ''}`, { data: { zone: r.zone, req: r.req, epl: p.epl } }));
     // grup
     if (r.group) {
-      c.groupOk = dust ? dustGroupOk(p.group, r.group) : gasGroupOk(p.group, r.group, r.h2);
-      if (!c.groupOk) push(issue('EX.GRUP', 'error', `${zl}: madde grubu ${r.group}${r.h2 ? ' (hidrojen)' : ''}, ekipman grubu ${p.group || 'yok'} — ${dust ? 'IIIC ⊇ IIIB ⊇ IIIA' : 'IIC ⊇ IIB ⊇ IIA'}`, { data: { need: r.group, equip: p.group || null } }));
+      c.groupOk = dust ? dustGroupOk(p.group, r.group) : gasGroupOk(p.group, r.group, r.h2, p.protection);
+      const sub = !dust && p.group === 'II' && needsSubgroup(p.protection) ? ' (d / i korumada alt grup IIA / IIB / IIC zorunlu; işaret geçersiz)' : '';
+      if (!c.groupOk) push(issue('EX.GRUP', 'error', `${zl}: madde grubu ${r.group}${r.h2 ? ' (hidrojen)' : ''}, ekipman grubu ${p.group || 'yok'}${sub} — ${dust ? 'IIIC ⊇ IIIB ⊇ IIIA' : 'IIC ⊇ IIB ⊇ IIA'}`, { data: { need: r.group, equip: p.group || null } }));
     }
     // sıcaklık
     const tmax = partTmax(p);
@@ -453,8 +476,11 @@ export function checkEquipment(ex, req, o = {}) {
       if (lim != null) {
         if (tmax == null) { c.tempOk = false; push(issue('EX.TSINIF', 'error', `${zl}: ekipmanın sıcaklık sınıfı yok; izin verilen en yüksek yüzey sıcaklığı ${fmt(lim, 0)} °C`, { data: { limit: lim, tmax: null } })); }
         else {
-          c.tempOk = tmax <= lim;
-          if (!c.tempOk) push(issue('EX.TSINIF', 'error', `${zl}: ekipman ${p.tclass ? p.tclass + ' → ' : ''}Tmax ${fmt(tmax, 0)} °C > ${r.ait_C != null && lim === r.ait_C ? `tutuşma sıcaklığı ${fmt(lim, 0)} °C` : `gaz sıcaklık sınıfı sınırı ${fmt(lim, 0)} °C`}`, { data: { limit: lim, tmax } }));
+          // tutuşma sıcaklığına karşı kesin küçük (T4 → AIT > 135 °C; sınırda eşitlik uygun sayılmaz — ihtiyatlı okuma);
+          // gazın kendi T sınıfı sınırına karşı ≤ (T4 gaz → T4 ekipman uygun)
+          const aitOk = r.ait_C == null || tmax < r.ait_C, tcOk = r.tclassLimit == null || tmax <= r.tclassLimit;
+          c.tempOk = aitOk && tcOk;
+          if (!c.tempOk) push(issue('EX.TSINIF', 'error', `${zl}: ekipman ${p.tclass ? p.tclass + ' → ' : ''}Tmax ${fmt(tmax, 0)} °C ${!aitOk ? `${tmax === r.ait_C ? '=' : '>'} tutuşma sıcaklığı ${fmt(r.ait_C, 0)} °C (Tmax < AIT olmalı)` : `> gaz sıcaklık sınıfı sınırı ${fmt(r.tclassLimit, 0)} °C`}`, { data: { limit: lim, tmax } }));
         }
       }
     } else {

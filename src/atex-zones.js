@@ -193,8 +193,11 @@ export function zoneEntities(src, o = {}) {
   for (const b of built) {
     const layer = zoneLayer(b.zone);
     for (const lp of b.loops) ents.push(lw(layer, lp, zoneTag(src, b.zone, 'b', loopArea(lp) < 0 ? { hole: 1 } : {})));
-    // ada: aynı atmosferde daha ağır (içteki) bölgelerin dış halkaları
-    const inner = built.filter((x) => x !== b && ZONES[x.zone].atm === ZONES[b.zone].atm && ZONE_KEYS.indexOf(x.zone) < ZONE_KEYS.indexOf(b.zone)).flatMap((x) => x.loops.filter((lp) => loopArea(lp) > 0));
+    // ada: aynı atmosferde bir sonraki daha ağır (içteki) bölgenin halkaları (dış + delik). Tarama tek-çift kuralıyla dolar;
+    // tüm ağır bölgeler eklenirse 3 iç içe bölgede en içteki (ör. Bölge 0) yeniden taranırdı.
+    const heavier = built.filter((x) => x !== b && ZONES[x.zone].atm === ZONES[b.zone].atm && ZONE_KEYS.indexOf(x.zone) < ZONE_KEYS.indexOf(b.zone));
+    const next = heavier.sort((x, y) => ZONE_KEYS.indexOf(y.zone) - ZONE_KEYS.indexOf(x.zone))[0];
+    const inner = next ? next.loops : [];
     const pat = zonePattern(b.zone);
     if (pat) {
       const f = hatchFields({ paths: [...b.loops, ...inner].map(pathOf), kind: 'pattern', pattern: pat, scale: spacing / PATTERN_BASE, angle: 0, custom: true, style: 0 });
@@ -263,10 +266,27 @@ export function zonesFromEntities(entities, state = null) {
       let g = groups.get(k);
       if (!g) { g = { zone: zoneKey(zone), loops: [], sid: tag.s, substance, sheet, refs: [], layer: e.layer, fromSource: !!src }; groups.set(k, g); out.push(g); }
       g.loops.push(loop); g.refs.push(ref);
-    } else out.push({ zone: zoneKey(zone), loops: [loop], sid: null, substance, sheet, refs: [ref], layer: e.layer, fromSource: false });
+    } else out.push({ zone: zoneKey(zone), loops: [loop], sid: null, substance, sheet, refs: [ref], layer: e.layer, fromSource: false, _area: loopArea(loop) });
   }
-  for (const z of out) z.box = loopsBox(z.loops);
-  return out;
+  // etiketsiz halkalar: ters yönlü ve başka bir etiketsiz halkanın içindeki halka (aynı pafta / bölge) o bölgenin deliği (ya da
+  // delikteki adası) sayılır — yoksa tek başına CW delik halkası sarım −1 ile "bölge içi" görünürdü
+  const loose = out.filter((z) => z._area != null);
+  const merged = new Set();
+  const byAbs = [...loose].sort((a, b) => Math.abs(a._area) - Math.abs(b._area));
+  const parent = new Map();
+  for (const z of byAbs) {
+    const a = Math.abs(z._area), p0 = z.loops[0][0];
+    const host = byAbs.find((h) => h !== z && h.sheet === z.sheet && h.zone === z.zone && Math.abs(h._area) > a && Math.sign(h._area) === -Math.sign(z._area) && insideLoops([h.loops[0]], p0.x, p0.y));
+    if (host) parent.set(z, host);
+  }
+  const root = (z) => { while (parent.has(z)) z = parent.get(z); return z; };
+  for (const z of loose) {
+    const r = root(z);
+    if (r !== z) { r.loops.push(...z.loops); r.refs.push(...z.refs); merged.add(z); }
+  }
+  const res = out.filter((z) => !merged.has(z));
+  for (const z of res) { delete z._area; z.box = loopsBox(z.loops); }
+  return res;
 }
 
 /** Noktayı içeren bölgeler (aynı pafta) */
