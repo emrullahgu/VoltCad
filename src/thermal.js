@@ -448,11 +448,13 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const three = c.phase === '3F';
     if (three) { phase.L1 += I; phase.L2 += I; phase.L3 += I; } else if (phase[c.phase] !== undefined) phase[c.phase] += I;
     const id = c.virtual ? c.no : String(c.no);
-    const poles = three ? 3 : c.rcd ? 2 : 1;
+    // d3c/cabcheck: KAK katalogdan ayrı satır olarak sayılıyorsa devre cihazı 1 kutuplu (KAK'ın kutupları KAK satırında)
+    const rcdSep = !!(look && In > 0 && c.rcd && c.rcdCatalogId && catPole(c.rcdCatalogId, In));
+    const poles = three ? 3 : c.rcd && !rcdSep ? 2 : 1;
     const label = c.virtual ? `${c.no.slice(1)} besleme şalteri` : `Devre ${c.no} ${c.desc || ''}`.trim();
     if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Array(poles).fill(I), catalogId: c.catalogId || null });
     // d3c/cabcheck: katalog kaydı olan KAK (RCCB) — yalnız lookup ile ve kayıtta kayıp verisi varsa ayrı satır
-    if (look && In > 0 && c.rcd && c.rcdCatalogId && catPole(c.rcdCatalogId, In)) {
+    if (rcdSep) {
       const rp = three ? 4 : 2;
       add({ key: 'r:' + id, kind: 'device', label: `${label} KAK (${rp}K)`, In, Ib: I, poles: rp, currents: three ? [I, I, I, 0] : [I, I], catalogId: c.rcdCatalogId });
     }
