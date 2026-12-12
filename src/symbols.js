@@ -217,3 +217,36 @@ export const PV_SYMBOLS = [
     ents: [line(0, 0.5, 0, 0.2), circle(0, -0.08, 0.28), arc(-0.07, -0.08, 0.07, 0, PI), arc(0.07, -0.08, 0.07, PI, 2 * PI), line(-0.2, -0.4, 0.2, -0.4)] },
 ];
 SYMBOLS.push(...PV_SYMBOLS);
+
+// ---- d3b/schemgen ----
+// SEMAURET (src/schemgen.js) için eksik IEC 60617 tarzı kumanda şeması sembolleri — VoltCAD'in kendi çizimi (standart
+// grafikleri kopyalanmadı). Akım yolu yukarıdan aşağı, uçlar y = ±0,5 (SCHEM_SYMBOLS düzeniyle aynı).
+//   VC_KESICI_KUTUP        devre kesici / motor koruma şalteri kutbu (ana kontak + kesici işareti ×), tür power
+//   VC_KONTAK_NO_GEC       çekmede gecikmeli kapayan kontak (zaman rölesi; "paraşüt" gecikme işareti), tür no
+//   VC_KONTAK_NC_GEC       çekmede gecikmeli açan kontak, tür nc
+//   VC_FREKANS_DONUSTURUCU frekans dönüştürücü (kare + köşegen dönüştürücü gösterimi; girişte L1 L2 L3, çıkışta U V W), tür drive
+//   VC_KORUMA_TETIK        koruma açtırma elemanı (termik ve manyetik açtırıcı; ucu yoktur — kesici kutuplarının ana işlevi), tür trip
+export const SCHEM_SYMBOLS_D3B = [
+  { name: 'VC_KESICI_KUTUP', label: 'Devre kesici kutbu (güç)', cat: 'sema', fn: 'power',
+    ents: [line(0, 0.5, 0, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, -0.2, 0.24), line(-0.07, 0.13, 0.07, 0.27), line(-0.07, 0.27, 0.07, 0.13)],
+    pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
+  { name: 'VC_KONTAK_NO_GEC', label: 'Gecikmeli kapayan kontak (zaman rölesi)', cat: 'sema', fn: 'no',
+    ents: [line(0, 0.5, 0, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, -0.2, 0.24), line(-0.1, 0.02, -0.3, 0.02), arc(-0.37, 0.02, 0.07, PI / 2, 3 * PI / 2)],
+    pins: [spin('3', 0, 0.5, 'up'), spin('4', 0, -0.5, 'down')] },
+  { name: 'VC_KONTAK_NC_GEC', label: 'Gecikmeli açan kontak (zaman rölesi)', cat: 'sema', fn: 'nc',
+    ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, 0.16, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, 0.2, 0.26), line(0.1, 0.03, 0.3, 0.03), arc(0.37, 0.03, 0.07, -PI / 2, PI / 2)],
+    pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
+  { name: 'VC_FREKANS_DONUSTURUCU', label: 'Frekans dönüştürücü (sürücü)', cat: 'sema', fn: 'drive', cls: 'TA',
+    ents: [rect(-0.5, -0.3, 0.5, 0.3), line(-0.5, -0.3, 0.5, 0.3),
+      line(-0.4, 0.5, -0.4, 0.3), line(0, 0.5, 0, 0.3), line(0.4, 0.5, 0.4, 0.3), line(-0.4, -0.5, -0.4, -0.3), line(0, -0.5, 0, -0.3), line(0.4, -0.5, 0.4, -0.3),
+      text('3~', -0.25, 0.14, 0.12), text('f~', 0.25, -0.15, 0.12)],
+    pins: [spin('L1', -0.4, 0.5, 'up'), spin('L2', 0, 0.5, 'up'), spin('L3', 0.4, 0.5, 'up'), spin('U', -0.4, -0.5, 'down'), spin('V', 0, -0.5, 'down'), spin('W', 0.4, -0.5, 'down')] },
+];
+SCHEM_SYMBOLS.push(...SCHEM_SYMBOLS_D3B);
+/** Ucu olmayan şema sembolleri (ana işlev olarak cihazı temsil eder; schemnet düğümü üretmez) */
+export const SCHEM_AUX_SYMBOLS = [
+  { name: 'VC_KORUMA_TETIK', label: 'Koruma açtırma elemanı (termik / manyetik)', cat: 'sema', fn: 'trip', cls: 'FC',
+    ents: [rect(-0.25, -0.3, 0.25, 0.3), text('I>', 0, 0.13, 0.15), poly([[-0.15, -0.21], [-0.15, -0.09], [-0.05, -0.09], [-0.05, -0.21], [0.05, -0.21], [0.05, -0.09], [0.15, -0.09], [0.15, -0.21]], false)],
+    pins: [] },
+];
+SYMBOLS.push(...SCHEM_SYMBOLS_D3B, ...SCHEM_AUX_SYMBOLS);

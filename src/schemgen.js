@@ -1,0 +1,674 @@
+// SEMAURET — devre / motor listesinden çok hatlı şema sayfası üretimi (E20) — saf mantık, DOM yok.
+// Arayüz: src/ext/schemgen.js (SEMAURET / SCHEMGEN, SEMAKILIT) · Yerleşik makrolar: src/schemgen-macros.js
+// Belge: docs/features/schemgen.md · Makro biçimi: docs/formats/vmac.md (src/macros.js)
+//
+// Akış (SIMARIS/EPLAN araştırması §5.3 E20 "cetvel → makro → sayfa"; Dalga 3 planı §2.3 "schemgen"):
+//   1. Devre listesi (pano projesi devreleri ya da çağıranın verdiği liste) normalize edilir: anahtar (pano/no), yük türü,
+//      güç (kW), anma akımı, kablo, sürücü isteği (vfd), elle seçilmiş yol verme türü.
+//   2. Kural tablosu (ilk eşleşen kazanır): yük türü + güç aralığı (+ sürücü isteği) → yol verme türü (dol / yd / vfd /
+//      feeder) ve isteğe bağlı makro adı. Makro adı kütüphanede (proje / kullanıcı / jenerik .vmac) aranır; yoksa yerleşik
+//      SEMAURET makrosu kullanılır.
+//   3. Sayfa ızgarasına yerleştirme: sayfa = A3 pafta, 8 sütun; her makro genişliğine göre 1–3 sütun kaplar ve sütunlar
+//      soldan sağa doldurulur (sıra korunur; sığmayan makro yeni sayfaya geçer; pano değişince yeni sayfa — isteğe bağlı).
+//      Baralar (L1 L2 L3 N PE) sayfa boyunca yatay tellerdir; makronun baraya inen telleri T bağlantısıyla bağlanır.
+//   4. Kesinti noktaları: zincirin ilk sayfasında baralar potansiyel tanım noktasıyla (POT) başlar; her sayfa geçişinde
+//      sayfanın sağ kenarında ve sonraki sayfanın sol kenarında aynı adlı kesinti noktaları (KESINTI) eşli olarak çizilir
+//      (IEC 61082-1'deki "devam / kesinti" gösterimi fikri; ad = potansiyel adı).
+//   5. DT ataması: makronun yer tutucuları ({=-Q?}) projede boş olan ilk numarayı alır (src/macros.js assignDesignations);
+//      yeniden üretimde aynı devre aynı makroyla üretiliyorsa önceki DT'leri korunur.
+//   6. Çapraz referans (src/crossref.js planCrossref) aynı işlemde yenilenir: kontak görüntüleri, CREF metinleri, kesinti
+//      noktası başvuruları. Bütün değişiklikler (paftalar, sayfa kayıtları, öteki alanlardaki CREF güncellemeleri) TEK geri
+//      alma adımıdır (src/multicommit.js commitAcross).
+//   7. Kilitli sayfa: yeniden üretimde elle değiştirilmiş (içerik özeti farklı) ya da açıkça kilitlenmiş (SEMAKILIT)
+//      sayfa olduğu gibi korunur; üzerindeki devreler yeniden üretilmez, DT'leri dolu sayılır.
+// Kalıcılık: model belgesinde doc.vcSchemgen {v, settings, pages: [{pid, name, pageNo, group, hash, locked, circuits}]}
+// (.vcad docExt.schemgen); paftada L._vcSchem = pid; üretilen nesnelerde _sg = "pid" (sayfa donatısı) ya da "pid:devre"
+// (makro nesneleri), kilitli sayfanın antet çerçevesinde "pid!" — DXF'te VOLTCAD XDATA "schemgen" alanı (src/ext/schemgen.js).
+import { kindOf } from './panel.js';
+import { getTag } from './devtag.js';
+import { setAttr, INT_TAG } from './devices.js';
+import { inherit, formatRefdes, natural } from './refdes.js';
+import { ensureData, setSheet, sheetMeta, sheetStructure, gridEntities, renameSheet } from './projstruct.js';
+import { collectPlaceholders, assignDesignations, instantiate, addBlocks, takenDesignations, resolveValues, normalizeMacro } from './macros.js';
+import { planCrossref } from './crossref.js';
+import { commitAcross } from './multicommit.js';
+import { POT_BLOCK } from './schemnet.js';
+import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
+import { newUid, validUid } from './uid.js';
+import { builtinMacros, BUS, BUS_NAMES } from './schemgen-macros.js';
+
+export const SG_VERSION = 1;
+/** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
+export const PAGE = Object.freeze({
+  W: 420, H: 297, rect: Object.freeze([10, 30, 410, 287]), title: Object.freeze([10, 10, 410, 30]), cols: 8, rows: 6, band: 4,
+  busY: 274, busInset: 6, pad: 4, slack: 10, symbol: 10,
+});
+export const ANTET_LAYER = 'VC-SEMA-ANTET';
+export const WIRE_LAYER = 'E-KUMANDA';
+/** Yol verme türleri */
+export const STARTS = Object.freeze({ dol: 'Doğrudan (DOL)', yd: 'Yıldız / üçgen', vfd: 'Frekans dönüştürücü', feeder: 'Besleme / genel', skip: 'Üretme' });
+/** Yük türleri (pano projesi devre türleri + motor alt türleri) */
+export const LOADS = Object.freeze({ motor: 'Motor', pompa: 'Pompa', fan: 'Fan', aydinlatma: 'Aydınlatma', priz: 'Priz', diger: 'Diğer güç / ısıtma', besleme: 'Besleme (tali pano)' });
+const MOTOR_LOADS = ['motor', 'pompa', 'fan'];
+
+/**
+ * Varsayılan kural tablosu (ilk eşleşen kazanır). Eşikler PROJE KABULÜDÜR, standart değeri değildir: doğrudan yol verme
+ * kalkış akımı (≈ 6–8 × In) şebekeye / dağıtım şirketinin bağlantı koşullarına göre sınırlanır; yıldız / üçgen bunu yaklaşık
+ * üçte birine indirir (IEC 60947-4-1 yol verici türleri). Büyük motorlarda ve hız ayarı istenen devrelerde frekans
+ * dönüştürücü (IEC 61800 ailesi). Değerleri projenize göre değiştirin.
+ *   when: {load?: [tür…], pMin?: kW (hariç: P > pMin), pMax?: kW (dahil: P ≤ pMax), vfd?: boolean}
+ */
+export const DEFAULT_RULES = Object.freeze([
+  { id: 'surucu', label: 'Sürücü istenen motor', when: { load: MOTOR_LOADS, vfd: true }, start: 'vfd' },
+  { id: 'dol', label: 'Küçük motor (≤ 4 kW)', when: { load: MOTOR_LOADS, pMax: 4 }, start: 'dol' },
+  { id: 'yd', label: 'Orta motor (4–45 kW)', when: { load: MOTOR_LOADS, pMin: 4, pMax: 45 }, start: 'yd' },
+  { id: 'buyuk', label: 'Büyük motor (> 45 kW)', when: { load: MOTOR_LOADS, pMin: 45 }, start: 'vfd' },
+  { id: 'genel', label: 'Öteki devreler', when: {}, start: 'feeder' },
+]);
+
+const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
+const numOrNull = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+const lc = (s) => String(s ?? '').trim().toLocaleLowerCase('tr');
+const clone = (o) => (o === undefined ? undefined : structuredClone(o));
+let _nid = 3e9;
+const localNewId = () => ++_nid;
+
+// ---------------------------------------------------------------- ayarlar ve durum
+
+/** Ayarlar: {prefix, startPage, byPanel, feeders, desc, fn, loc, rules, overrides?: {devre: {start?, vfd?, macro?}}} */
+export function normalizeSettings(o = {}) {
+  const s = { prefix: 'SEMA-', startPage: 1, byPanel: true, feeders: true, desc: 'Güç ve kumanda devreleri', fn: '', loc: '', rules: null };
+  if (!o || typeof o !== 'object') return s;
+  if (typeof o.prefix === 'string') s.prefix = o.prefix.replace(/[<>/\\":;?*|=`]/g, '').slice(0, 20);
+  if (Number.isFinite(+o.startPage) && +o.startPage >= 1) s.startPage = Math.min(9999, Math.floor(+o.startPage));
+  for (const k of ['byPanel', 'feeders']) if (typeof o[k] === 'boolean') s[k] = o[k];
+  if (typeof o.desc === 'string') s.desc = str(o.desc, 200);
+  if (typeof o.fn === 'string' && /^(=[A-Za-z0-9.]{1,30})?$/.test(o.fn.trim())) s.fn = o.fn.trim();
+  if (typeof o.loc === 'string' && /^(\+[A-Za-z0-9.]{1,30})?$/.test(o.loc.trim())) s.loc = o.loc.trim();
+  if (Array.isArray(o.rules)) { const r = normalizeRules(o.rules); if (r.length) s.rules = r; }
+  if (o.overrides && typeof o.overrides === 'object') {
+    for (const [k, v] of Object.entries(o.overrides).slice(0, 5000)) {
+      if (!k || k.length > 120 || !v || typeof v !== 'object') continue;
+      const ov = {};
+      if (STARTS[v.start]) ov.start = v.start;
+      if (typeof v.vfd === 'boolean') ov.vfd = v.vfd;
+      if (typeof v.macro === 'string' && v.macro.trim()) ov.macro = str(v.macro, 80);
+      if (Object.keys(ov).length) (s.overrides ||= {})[k] = ov;
+    }
+  }
+  return s;
+}
+/** Kural tablosunu doğrular (bozuk kurallar atılır) */
+export function normalizeRules(rules) {
+  const out = [];
+  for (const r of Array.isArray(rules) ? rules.slice(0, 100) : []) {
+    if (!r || typeof r !== 'object') continue;
+    const start = STARTS[r.start] && r.start !== 'skip' ? r.start : (r.start === 'skip' ? 'skip' : '');
+    const macro = str(r.macro, 80);
+    if (!start && !macro) continue;
+    const w = r.when && typeof r.when === 'object' ? r.when : {};
+    const when = {};
+    if (Array.isArray(w.load) && w.load.length) when.load = w.load.map((x) => lc(x)).filter(Boolean).slice(0, 20);
+    else if (typeof w.load === 'string' && w.load.trim()) when.load = [lc(w.load)];
+    for (const k of ['pMin', 'pMax']) { const n = numOrNull(w[k]); if (n != null) when[k] = n; }
+    if (typeof w.vfd === 'boolean') when.vfd = w.vfd;
+    out.push({ id: str(r.id, 40) || `k${out.length + 1}`, label: str(r.label, 80), when, start: start || '', macro, variant: str(r.variant, 8), valueSet: str(r.valueSet, 32) });
+  }
+  return out;
+}
+/** Kalıcı durum (doc.vcSchemgen) doğrulama */
+export function normalizeState(o) {
+  const st = { v: SG_VERSION, settings: normalizeSettings(o?.settings), pages: [] };
+  for (const p of Array.isArray(o?.pages) ? o.pages.slice(0, 2000) : []) {
+    if (!p || typeof p !== 'object' || !validPid(p.pid)) continue;
+    const circuits = [];
+    for (const c of Array.isArray(p.circuits) ? p.circuits.slice(0, 200) : []) {
+      if (!c || typeof c.key !== 'string' || !c.key) continue;
+      const dts = {};
+      if (c.dts && typeof c.dts === 'object') for (const [k, v] of Object.entries(c.dts)) if (/^\{=-[A-Z]{1,3}\?(:[A-Za-z0-9_]{1,12})?\}$/.test(k) && typeof v === 'string') dts[k] = v.slice(0, 40);
+      circuits.push({ key: c.key.slice(0, 120), macro: str(c.macro, 80), start: STARTS[c.start] ? c.start : '', dts, instance: str(c.instance, 40), col: Math.max(1, Math.round(+c.col || 1)), span: Math.max(1, Math.round(+c.span || 1)) });
+    }
+    st.pages.push({ pid: p.pid, name: str(p.name, 255), pageNo: str(p.pageNo, 16), group: str(p.group, 80), hash: typeof p.hash === 'string' ? p.hash.slice(0, 32) : '', locked: p.locked === true, circuits });
+  }
+  return st;
+}
+const validPid = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(s);
+/** Nesne işareti (_sg): "pid", "pid!" (kilitli antet), "pid:devre" */
+export function parseMarker(v) {
+  const m = /^([A-Za-z0-9_-]{1,24})(?:(!)|:(.{1,120}))?$/.exec(typeof v === 'string' ? v : '');
+  return m ? { pid: m[1], locked: !!m[2], key: m[3] ?? '' } : null;
+}
+export const validMarker = (v) => !!parseMarker(v);
+
+// ---------------------------------------------------------------- devre listesi
+
+/**
+ * Devre kaydı: {key, panel, no, name, load, pKw, inA, cable, vfd, start, macro}
+ * start: '' (kural tablosu) | dol | yd | vfd | feeder | skip · macro: kural tablosunu aşan makro adı
+ */
+export function normalizeCircuit(c) {
+  if (!c || typeof c !== 'object') return null;
+  const panel = str(c.panel, 60), no = str(c.no, 20), name = str(c.name ?? c.desc, 120);
+  const key = str(c.key, 120) || [panel, no || name].filter(Boolean).join('/');
+  if (!key) return null;
+  let load = lc(c.load ?? c.kind);
+  if (!LOADS[load]) load = load ? (MOTOR_LOADS.some((m) => load.includes(m)) ? 'motor' : 'diger') : 'diger';
+  return {
+    key, panel, no, name, load, pKw: numOrNull(c.pKw ?? c.P), inA: numOrNull(c.inA ?? c.In), cable: str(c.cable, 60),
+    vfd: c.vfd === true || /^(1|evet|e|true|yes)$/i.test(String(c.vfd ?? '')), start: STARTS[c.start] ? c.start : '', macro: str(c.macro, 80),
+  };
+}
+/**
+ * Pano projesinden devre listesi (src/panel.js: list[] = panolar; devre {no, desc, kind, P, In, cable}).
+ * @param {object[]} panels
+ * @param {{only?: string[], overrides?: Object<string, {start?, macro?, vfd?}>}} opt  only: yalnız bu panolar
+ */
+export function circuitsFromPanels(panels, opt = {}) {
+  const out = [];
+  const only = opt.only ? new Set(opt.only) : null;
+  for (const pn of Array.isArray(panels) ? panels : []) {
+    if (!pn || (only && !only.has(pn.name))) continue;
+    for (const c of Array.isArray(pn.circuits) ? pn.circuits : []) {
+      if (!c || c.virtual) continue;
+      const key = `${pn.name}/${c.no || c.desc || out.length + 1}`;
+      const ov = opt.overrides?.[key] || {};
+      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
+      if (n) out.push(n);
+    }
+  }
+  return out;
+}
+
+/** Devreye uyan ilk kural (yoksa null) */
+export function matchRule(c, rules = DEFAULT_RULES) {
+  for (const r of rules) {
+    const w = r.when || {};
+    if (w.load && !w.load.includes(c.load)) continue;
+    if (w.vfd != null && !!c.vfd !== w.vfd) continue;
+    if (w.pMin != null && !(c.pKw != null && c.pKw > w.pMin)) continue;
+    if (w.pMax != null && !(c.pKw != null && c.pKw <= w.pMax)) continue;
+    return r;
+  }
+  return null;
+}
+
+/**
+ * Devrenin makrosu: elle seçilen yol verme / makro → kural → kütüphane (ad) → yerleşik makro.
+ * @param {object[]} library  normalize edilmiş makrolar (proje / kullanıcı / jenerik)
+ * @returns {{start, macro, rule, source: 'library'|'builtin', warning?}|null}
+ */
+export function resolveMacro(c, rules = DEFAULT_RULES, library = [], builtins = builtinMacros()) {
+  const rule = c.start || c.macro ? { id: 'elle', label: 'Elle seçim', start: c.start, macro: c.macro } : matchRule(c, rules);
+  if (!rule) return null;
+  const start = rule.start || '';
+  if (start === 'skip') return { start, macro: null, rule, source: '' };
+  if (rule.macro) {
+    const want = lc(rule.macro);
+    const m = (library || []).find((x) => lc(x?.name) === want) || Object.values(builtins).find((x) => lc(x.name) === want);
+    if (m) return { start: start || m.sg?.start || '', macro: m, rule, source: (library || []).includes(m) ? 'library' : 'builtin' };
+    if (!builtins[start]) return { start, macro: null, rule, source: '', warning: `"${rule.macro}" makrosu kütüphanede yok` };
+    return { start, macro: builtins[start], rule, source: 'builtin', warning: `"${rule.macro}" makrosu kütüphanede yok — yerleşik makro kullanıldı` };
+  }
+  return builtins[start] ? { start, macro: builtins[start], rule, source: 'builtin' } : null;
+}
+
+/** Devre değerleri → makro parametreleri ({$BASLIK}, {$P}, {$IN}, {$KABLO}) */
+export function circuitValues(c) {
+  return {
+    BASLIK: [c.panel, [c.no, c.name].filter(Boolean).join(' ')].filter(Boolean).join(' / '),
+    P: c.pKw != null ? `${fmtNum(c.pKw)} kW` : '', IN: c.inA ? `${fmtNum(c.inA)} A` : '', KABLO: c.cable || '',
+  };
+}
+
+// ---------------------------------------------------------------- sayfa geometrisi
+
+export const colWidth = () => (PAGE.rect[2] - PAGE.rect[0]) / PAGE.cols;
+/** c. sütunun sol kenarı (1 tabanlı) */
+export const colX = (c) => PAGE.rect[0] + (c - 1) * colWidth();
+/** Bara uçları (sol / sağ) */
+export const busEnds = () => [PAGE.rect[0] + PAGE.band + PAGE.busInset, PAGE.rect[2] - PAGE.band - PAGE.busInset];
+/** Bara adı (birden çok pano zinciri varsa pano kodu eklenir: "L1-TP1") */
+export function busName(n, group, multi) {
+  if (!multi || !group) return n;
+  const code = String(group).toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^A-Z0-9.]/g, '').slice(0, 16);
+  return code ? `${n}-${code}` : n;
+}
+
+/**
+ * Makronun sütun genişliği ve yatay kayması. Baraya değen bağlantı noktaları bara uçları içinde kalmalıdır: son sütunda
+ * sağda `slack` kadar pay gerekir.
+ * @returns {{span, shift, reach, height}}
+ */
+export function macroSpan(m) {
+  const bb = m.bbox || [0, -100, 50, 0];
+  const shift = bb[0] < -PAGE.pad ? -PAGE.pad - bb[0] : 0;
+  const top = (m.connections || []).filter((c) => c.y >= BUS.PE - 1 && c.y <= 1);
+  const reach = top.length ? Math.max(...top.map((c) => c.x)) : bb[2];
+  const need = Math.max(PAGE.pad + shift + bb[2], PAGE.pad + shift + reach + PAGE.slack);
+  return { span: Math.max(1, Math.ceil(need / colWidth() - 1e-9)), shift, reach, height: -bb[1] };
+}
+
+/**
+ * Sütun doluluğu: öğeler sırayla, sığdığı sürece aynı sayfada soldan sağa; grup (pano) değişince yeni sayfa.
+ * @param {{span, group}[]} items
+ * @returns {{group, items, used}[]}  öğelere col (1 tabanlı) yazılır
+ */
+export function fillPages(items, cols = PAGE.cols) {
+  const pages = [];
+  let cur = null;
+  for (const it of items) {
+    const span = Math.min(cols, Math.max(1, it.span | 0));
+    if (!cur || cur.group !== (it.group || '') || cur.used + span > cols) { cur = { group: it.group || '', items: [], used: 0 }; pages.push(cur); }
+    it.col = cur.used + 1;
+    cur.used += span;
+    cur.items.push(it);
+  }
+  return pages;
+}
+
+// ---------------------------------------------------------------- sayfa içerik özeti (elle düzenleme tespiti)
+
+const DROP_KEYS = new Set(['uid', 'handle', 'ownerHandle', '_pass', '_sg', '_srcUid', '_vmac']);
+function canon(v, depth = 0) {
+  if (depth > 12) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 1e4) / 1e4 + 0 : 0;
+  if (v == null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => canon(x, depth + 1));
+  const o = {};
+  for (const k of Object.keys(v).sort()) {
+    if (DROP_KEYS.has(k) || v[k] === undefined || typeof v[k] === 'function') continue;
+    if (k === 'attribs' && Array.isArray(v[k])) { o[k] = v[k].filter((a) => String(a?.tag ?? '').toUpperCase() !== 'CREF').map((a) => canon(a, depth + 1)); continue; }
+    if (k === '_wire' && v[k] && typeof v[k] === 'object') { const w = { ...v[k] }; delete w.no; o[k] = canon(w, depth + 1); continue; }
+    o[k] = canon(v[k], depth + 1);
+  }
+  return o;
+}
+/** Türetilmiş nesne mi (kontak görüntüsü, tel no metni, rapor) — özet ve "işaretsiz nesne" denetimi dışında */
+export const isDerived = (e) => !!(e && (e._cref || e._wno != null || e._vcReport));
+function fnv(s) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ s.length;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0; h2 = Math.imul(h2 + c, 0x5bd1e995) >>> 0; }
+  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+}
+/** Sayfa içerik özeti: türetilmiş nesneler ve CREF öznitelikleri hariç, sıradan bağımsız */
+export function pageHash(pd) {
+  const parts = [];
+  for (const id of pd?.order || []) { const e = pd.items.get(id)?.e; if (e && !isDerived(e)) parts.push(JSON.stringify(canon(e))); }
+  parts.sort();
+  return fnv(parts.join('\n'));
+}
+
+// ---------------------------------------------------------------- mevcut üretilmiş sayfalar
+
+const paperOf = (md, L) => (typeof md.paperDoc === 'function' ? md.paperDoc(L) : L._doc);
+/**
+ * Projedeki SEMAURET sayfaları ve kilit durumları.
+ * @returns {{L, index, pid, rec, hash, locked, reason: ''|'kilit'|'elle', circuits: string[], group}[]}
+ */
+export function scanGenerated(md, state = normalizeState(md?.vcSchemgen)) {
+  const out = [];
+  (md?.layouts || []).forEach((L, index) => {
+    const pd = paperOf(md, L);
+    if (!pd) return;
+    let pid = validPid(L._vcSchem) ? L._vcSchem : null;
+    let frameLocked = false;
+    const keys = new Set();
+    let unmarked = 0, marked = 0;
+    for (const id of pd.order || []) {
+      const e = pd.items.get(id)?.e;
+      if (!e) continue;
+      const mk = parseMarker(e._sg);
+      if (mk) {
+        if (!pid && !mk.key) pid = mk.pid;
+        if (pid && mk.pid === pid) { marked++; if (mk.locked) frameLocked = true; if (mk.key) keys.add(mk.key); }
+      } else if (!isDerived(e)) unmarked++;
+    }
+    if (!pid || !marked) return;
+    const rec = state.pages.find((r) => r.pid === pid) || null;
+    const hash = pageHash(pd);
+    let reason = '';
+    if (rec?.locked || frameLocked) reason = 'kilit';
+    else if (rec?.hash ? rec.hash !== hash : unmarked > 0) reason = 'elle';
+    const circuits = rec ? rec.circuits.map((c) => c.key) : [...keys];
+    out.push({ L, index, pid, rec, hash, locked: !!reason, reason, circuits, group: rec?.group ?? '' });
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------- sayfa donatısı
+
+function T(x, y, text, h, opt = {}) {
+  return { type: 'TEXT', layer: opt.layer || ANTET_LAYER, colorIndex: 256, text, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: h, rotation: 0, xScale: 1, halign: opt.halign ?? 0, valign: opt.valign ?? 2 };
+}
+const rectPoly = (x0, y0, x1, y1, layer) => ({ type: 'LWPOLYLINE', layer, colorIndex: 256, flag: 1, vertices: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x, y, bulge: 0 })) });
+
+/**
+ * Sayfa donatısı: ızgara, antet, baralar ve bara uçlarında kesinti noktaları (sol: sayfa başı, sağ: sayfa sonu).
+ * Zincirin başı ve sonu da kesinti noktasıdır (potansiyel tanım noktası DEĞİL): baralar zayıf adlı kalır; yıldız / üçgen
+ * makrosunun yıldız kontağı schemnet'te (kontaklar kapalı sayılır) fazları birleştirdiğinden güçlü adlar kısa devre
+ * bulgusu verirdi. Her ad her sayfada en az iki kez geçer (sol + sağ) → tek kalan kesinti noktası olmaz.
+ * @param {{pageNo, desc, group, names: Object<string,string>}} o
+ */
+export function pageFurniture(o) {
+  const out = [];
+  out.push(rectPoly(...PAGE.title, ANTET_LAYER)); // antet çerçevesi (kilit işareti bunun üzerinde)
+  out.push(...gridEntities([...PAGE.rect], { cols: PAGE.cols, rows: PAGE.rows }, { band: PAGE.band, textHeight: 2.5 }));
+  const [tx0, ty0, , ty1] = PAGE.title;
+  out.push({ type: 'LINE', layer: ANTET_LAYER, colorIndex: 256, startPoint: { x: 300, y: ty0, z: 0 }, endPoint: { x: 300, y: ty1, z: 0 } });
+  out.push({ type: 'LINE', layer: ANTET_LAYER, colorIndex: 256, startPoint: { x: 370, y: ty0, z: 0 }, endPoint: { x: 370, y: ty1, z: 0 } });
+  out.push(T(tx0 + 4, 24, o.desc || '', 3.5));
+  out.push(T(tx0 + 4, 15, o.group ? `Pano: ${o.group}` : '', 2.5));
+  out.push(T(304, 24, 'SEMAURET — VoltCAD', 2.5));
+  out.push(T(304, 15, 'Otomatik üretildi; elle değiştirilen sayfa kilitlenir', 1.8));
+  out.push(T(374, 24, 'Sayfa', 2.5));
+  out.push(T(374, 14, String(o.pageNo ?? ''), 6));
+  const [xl, xr] = busEnds();
+  const S = PAGE.symbol;
+  for (const n of BUS_NAMES) {
+    const y = PAGE.busY + BUS[n];
+    const name = o.names?.[n] || n;
+    out.push({ type: 'LINE', layer: WIRE_LAYER, colorIndex: 256, startPoint: { x: xl, y, z: 0 }, endPoint: { x: xr, y, z: 0 } });
+    const a = { type: 'INSERT', layer: WIRE_LAYER, colorIndex: 256, name: 'VC_KESINTI', insertionPoint: { x: xl - S / 2, y, z: 0 }, xScale: S, yScale: S, rotation: -Math.PI / 2 };
+    setAttr(a, INT_TAG, name, { local: [-0.3, 0.12], halign: 0, valign: 2, height: 0.16 });
+    const b = { type: 'INSERT', layer: WIRE_LAYER, colorIndex: 256, name: 'VC_KESINTI', insertionPoint: { x: xr + S / 2, y, z: 0 }, xScale: S, yScale: S, rotation: Math.PI / 2 };
+    setAttr(b, INT_TAG, name, { local: [0.3, 0.12], halign: 2, valign: 2, height: 0.16 });
+    out.push(a, b);
+  }
+  return out;
+}
+
+/** Kesinti noktası kenarı: 'L' (sol, sayfa başı) / 'R' (sağ, sayfa sonu) / null — işaretli bara uçlarına göre */
+export function interruptSide(e) {
+  if (e?.type !== 'INSERT' || e.name !== 'VC_KESINTI') return null;
+  const x = e.insertionPoint?.x ?? 0;
+  const [xl, xr] = busEnds();
+  if (Math.abs(x - (xl - PAGE.symbol / 2)) < 1e-6) return 'L';
+  if (Math.abs(x - (xr + PAGE.symbol / 2)) < 1e-6) return 'R';
+  return null;
+}
+
+// ---------------------------------------------------------------- plan
+
+function macroBlocks(md, m, inst) {
+  const need = new Set();
+  const walk = (name, depth = 0) => {
+    if (!name || need.has(name) || depth > 16) return;
+    need.add(name);
+    for (const x of m.blocks?.[name]?.entities || []) if (x?.type === 'INSERT') walk(x.name, depth + 1);
+  };
+  for (const e of inst.entities) if (e.type === 'INSERT') walk(e.name);
+  const missing = [];
+  for (const name of need) {
+    if (md.blocks.has(name)) continue;
+    if (m.blocks?.[name]) missing.push(m.blocks[name]);
+    else if (name === POT_BLOCK || SYMBOLS.some((s) => s.name === name)) missing.push({ builtin: name });
+  }
+  addBlocks(md, missing);
+}
+
+/**
+ * Üretim planı (belgeye işlenmez; yalnız yeni paftalar ve kâğıt belgeleri kurulur, eksik bloklar eklenir).
+ * @param {object} md  model belgesi
+ * @param {{circuits: object[], rules?: object[], library?: object[], settings?: object}} input
+ * @param {{builtins?, pid?: () => string, uid?: () => string}} opt
+ * @returns {{settings, rules, pages, removed, kept, skipped, warnings, items}}
+ */
+export function planGeneration(md, input = {}, opt = {}) {
+  const state = normalizeState(md.vcSchemgen);
+  const settings = normalizeSettings({ ...state.settings, ...(input.settings || {}) });
+  const rules = input.rules ? normalizeRules(input.rules) : settings.rules || DEFAULT_RULES;
+  const builtins = opt.builtins || builtinMacros();
+  const library = (input.library || []).map((m) => { try { return normalizeMacro(m); } catch { return null; } }).filter(Boolean);
+  const warnings = [];
+  const mkPid = opt.pid || (() => `sg${newUid().replace(/[^A-Za-z0-9]/g, '').slice(0, 12)}`);
+  // devreler (anahtar tekil)
+  const seen = new Map();
+  const circuits = [];
+  for (const raw of input.circuits || []) {
+    const c = normalizeCircuit(raw);
+    if (!c) continue;
+    const n = (seen.get(c.key) || 0) + 1; seen.set(c.key, n);
+    if (n > 1) { warnings.push(`Devre anahtarı "${c.key}" yinelendi — "${c.key}#${n}" olarak üretildi`); c.key = `${c.key}#${n}`; }
+    circuits.push(c);
+  }
+  // mevcut sayfalar
+  const scan = scanGenerated(md, state);
+  const kept = scan.filter((p) => p.locked), removed = scan.filter((p) => !p.locked);
+  const lockedKeys = new Set(kept.flatMap((p) => p.circuits));
+  const prev = new Map();
+  for (const p of removed) for (const c of p.rec?.circuits || []) prev.set(c.key, c);
+  // makro seçimi
+  const items = [], skipped = [];
+  for (const c of circuits) {
+    if (lockedKeys.has(c.key)) { skipped.push({ c, reason: 'kilitli sayfada' }); continue; }
+    const r = resolveMacro(c, rules, library, builtins);
+    if (!r) { skipped.push({ c, reason: 'uyan kural yok' }); continue; }
+    if (r.warning) warnings.push(`${c.key}: ${r.warning}`);
+    if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? 'üretme seçildi' : 'makro yok' }); continue; }
+    if (r.start === 'feeder' && !settings.feeders && !c.start && !c.macro) { skipped.push({ c, reason: 'besleme devreleri kapalı' }); continue; }
+    const sp = macroSpan(r.macro);
+    if (sp.span > PAGE.cols) warnings.push(`${c.key}: "${r.macro.name}" ${sp.span} sütun — sayfaya sığmıyor (tüm sayfa)`);
+    if (PAGE.busY - sp.height < PAGE.rect[1] + PAGE.band) warnings.push(`${c.key}: "${r.macro.name}" sayfa yüksekliğini aşıyor`);
+    items.push({ c, ...r, ...sp, group: settings.byPanel ? c.panel : '' });
+  }
+  const pages = fillPages(items);
+  // ad ve sayfa no: korunan paftalarla çakışmaz
+  const removedSet = new Set(removed.map((p) => p.L));
+  const data = md.vcRefdes || null;
+  const keptLayouts = (md.layouts || []).filter((L) => !removedSet.has(L));
+  const usedNames = new Set(keptLayouts.map((L) => L.name));
+  const usedNos = new Set((md.layouts || []).map((L, i) => (removedSet.has(L) ? null : String(sheetMeta(data, L.name, i).pageNo))).filter(Boolean));
+  let n = settings.startPage;
+  for (const p of pages) {
+    while (usedNos.has(String(n)) || usedNames.has(`${settings.prefix}${n}`)) n++;
+    p.pageNo = String(n); p.name = `${settings.prefix}${n}`;
+    usedNames.add(p.name); usedNos.add(p.pageNo);
+    n++;
+  }
+  // dolu DT'ler (kaldırılacak sayfalar hariç)
+  const saved = md.layouts;
+  let takenMap;
+  try { md.layouts = keptLayouts; takenMap = takenDesignations(md); } finally { md.layouts = saved; }
+  const meta = { ...(settings.fn ? { fn: settings.fn } : {}), ...(settings.loc ? { loc: settings.loc } : {}) };
+  const structKey = formatRefdes(inherit(sheetStructure(meta), null), { order: data?.order });
+  const taken = new Set(takenMap.get(structKey) || []);
+  // bara zincirleri (grup başına)
+  const groups = [...new Set(pages.map((p) => p.group))];
+  const multi = groups.length > 1 || kept.some((k) => k.group && !groups.includes(k.group));
+  ensureSymbolBlock(md, 'VC_KESINTI');
+  const usedPids = new Set([...kept.map((k) => k.pid), ...state.pages.filter((r) => kept.some((k) => k.pid === r.pid)).map((r) => r.pid)]);
+  for (const g of groups) {
+    const list = pages.filter((p) => p.group === g);
+    list.forEach((p) => {
+      do { p.pid = mkPid(); } while (usedPids.has(p.pid) || !validPid(p.pid));
+      usedPids.add(p.pid);
+      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, busName(b, g, multi)]));
+      const L = { name: p.name, tab: 0, min: { x: 0, y: 0 }, max: { x: PAGE.W, y: PAGE.H }, entities: [], viewports: [], _vcSchem: p.pid };
+      const pd = paperOf(md, L) || null;
+      p.L = L; p.pd = pd;
+      for (const e of pageFurniture({ pageNo: p.pageNo, desc: settings.desc, group: g, names })) { e.uid = newUid(); e._sg = p.pid; pd._insert(e); }
+      p.circuits = [];
+      for (const it of p.items) {
+        const m = it.macro;
+        const variant = m.variants.some((v) => v.key === it.rule?.variant) ? it.rule.variant : m.defaultVariant;
+        const values = resolveValues(m, it.rule?.valueSet || null, circuitValues(it.c));
+        const phs = collectPlaceholders(m, variant, values);
+        const before = prev.get(it.c.key);
+        const fixed = before && before.macro === m.name ? before.dts : null;
+        // önceki DT öteki devrelerce alınmışsa (ör. kilitli sayfada) otomatik numara
+        const fx = fixed ? Object.fromEntries(Object.entries(fixed).filter(([, v]) => !taken.has(v))) : null;
+        const { dtMap, warnings: w } = assignDesignations(phs, taken, { fixed: fx });
+        for (const x of w) warnings.push(`${it.c.key}: ${x}`);
+        const at = { x: colX(it.col) + PAGE.pad + it.shift, y: PAGE.busY };
+        const instance = `vm${newUid().replace(/[^A-Za-z0-9]/g, '').slice(0, 10)}`;
+        const inst = instantiate(m, { at, variant, values: circuitValues(it.c), valueSet: it.rule?.valueSet || null, dtMap, instance });
+        macroBlocks(md, m, inst);
+        const marker = `${p.pid}:${it.c.key}`;
+        for (const e of inst.entities) { e._sg = marker; pd._insert(e); }
+        // bara kapsamı: baraya inen bağlantı noktaları bara uçları içinde mi
+        const [xl, xr] = busEnds();
+        for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(`${it.c.key}: bağlantı noktası bara dışında (x=${fmtNum(c.x)})`);
+        p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, instance, col: it.col, span: it.span });
+      }
+      pd.reindex?.();
+    });
+  }
+  return { settings, rules, pages, removed, kept, skipped, warnings, items, state };
+}
+
+// ---------------------------------------------------------------- uygulama (tek geri alma adımı)
+
+/** Yeni (henüz geri alma geçmişi olmayan) kâğıt belgesine değişiklikleri doğrudan uygular */
+function applyDirect(pd, changes, marker) {
+  for (const c of changes) {
+    if (c.before == null) {
+      const e = structuredClone(c.after);
+      if (!validUid(e.uid)) e.uid = newUid();
+      e._sg = marker;
+      pd._insert(e);
+    } else if (c.after == null) pd._applyChanges([{ ...c }], 'after');
+    else pd._applyChanges([{ id: c.id, before: c.before, after: c.after }], 'after');
+  }
+}
+
+/**
+ * Planı belgeye işler: kaldırılan / eklenen paftalar, sayfa kayıtları (doc.vcRefdes), SEMAURET durumu ve çapraz referans
+ * güncellemeleri tek geri alma adımıdır. Öncü adım `opt.lead` belgesindedir (yoksa model); öteki alanlardaki CREF
+ * değişiklikleri bağlı adımlardır (src/multicommit.js).
+ * @param {{lead?, newId?, crossref?: boolean, onChange?: Function, label?: string}} opt
+ * @returns {{pages: object[], removed: string[], kept: string[], linked: number, crossref: object|null}}
+ */
+export function applyGeneration(md, plan, opt = {}) {
+  const snap = () => ({ layouts: (md.layouts || []).slice(), tabs: (md.layouts || []).map((L) => L.tab), refdes: clone(md.vcRefdes), state: clone(md.vcSchemgen) });
+  const before = snap();
+  const removedSet = new Set(plan.removed.map((p) => p.L));
+  const fresh = plan.pages.map((p) => p.L);
+  const next = [];
+  let inserted = false;
+  for (const L of md.layouts || []) {
+    if (removedSet.has(L)) { if (!inserted) { next.push(...fresh); inserted = true; } continue; }
+    next.push(L);
+  }
+  if (!inserted) next.push(...fresh);
+  md.layouts = next;
+  md.layouts.forEach((L, i) => { L.tab = i + 1; });
+  // sayfa kayıtları
+  const data = ensureData(md);
+  const freshNames = new Set(plan.pages.map((p) => p.name));
+  for (const p of plan.removed) if (!freshNames.has(p.L.name) && !md.layouts.some((L) => L.name === p.L.name)) renameSheet(data, p.L.name, null);
+  for (const p of plan.pages) {
+    setSheet(data, p.name, {
+      pageNo: p.pageNo, desc: `${plan.settings.desc}${p.group ? ` — ${p.group}` : ''}`, type: 'multi',
+      ...(plan.settings.fn ? { fn: plan.settings.fn } : {}), ...(plan.settings.loc ? { loc: plan.settings.loc } : {}),
+      grid: { cols: PAGE.cols, rows: PAGE.rows, rect: [...PAGE.rect] },
+    });
+  }
+  // çapraz referans
+  const perExisting = new Map();
+  let cref = null;
+  if (opt.crossref !== false) {
+    cref = planCrossref(md, { newId: opt.newId || localNewId });
+    const freshDocs = new Map(plan.pages.map((p) => [p.pd, p.pid]));
+    for (const [d, ch] of cref.per) {
+      if (!ch.length) continue;
+      if (freshDocs.has(d)) applyDirect(d, ch, freshDocs.get(d));
+      else perExisting.set(d, ch);
+    }
+  }
+  // durum
+  const keptRecs = plan.kept.map((k) => ({ ...(k.rec || { pid: k.pid, name: k.L.name, pageNo: '', group: k.group, hash: k.hash, locked: false, circuits: k.circuits.map((key) => ({ key, macro: '', start: '', dts: {}, instance: '', col: 1, span: 1 })) }), name: k.L.name, locked: k.reason === 'kilit' ? true : !!k.rec?.locked, hash: k.rec?.hash || k.hash }));
+  const newRecs = plan.pages.map((p) => ({ pid: p.pid, name: p.name, pageNo: p.pageNo, group: p.group, hash: pageHash(p.pd), locked: false, circuits: p.circuits }));
+  md.vcSchemgen = { v: SG_VERSION, settings: plan.settings, pages: [...keptRecs, ...newRecs] };
+  const after = snap();
+  const restore = (s) => {
+    md.layouts = s.layouts.slice();
+    md.layouts.forEach((L, i) => { L.tab = s.tabs[i]; });
+    if (s.refdes) md.vcRefdes = clone(s.refdes); else delete md.vcRefdes;
+    if (s.state) md.vcSchemgen = clone(s.state); else delete md.vcSchemgen;
+    try { opt.onChange?.(); } catch (err) { console.warn('SEMAURET', err); }
+  };
+  let lead = opt.lead && opt.lead !== md && !plan.removed.some((p) => p.L._doc === opt.lead) ? opt.lead : md;
+  if (lead !== md && !md.layouts.some((L) => L._doc === lead)) lead = md;
+  const label = opt.label || `SEMAURET: ${plan.pages.length} sayfa`;
+  const { linked } = commitAcross(lead, perExisting, label, { undo: () => restore(before), redo: () => restore(after), journal: { cmd: 'SEMAURET' } });
+  md.dirty = true;
+  try { opt.onChange?.(); } catch (err) { console.warn('SEMAURET', err); }
+  return { pages: plan.pages.map((p) => ({ name: p.name, pageNo: p.pageNo, group: p.group, circuits: p.circuits.map((c) => c.key) })), removed: plan.removed.map((p) => p.L.name), kept: plan.kept.map((p) => p.L.name), linked, crossref: cref?.stats || null, lead };
+}
+
+/** Planla + uygula */
+export function generate(md, input = {}, opt = {}) {
+  const plan = planGeneration(md, input, opt);
+  const res = applyGeneration(md, plan, opt);
+  return { ...res, plan, warnings: plan.warnings, skipped: plan.skipped };
+}
+
+// ---------------------------------------------------------------- kilit
+
+/**
+ * Sayfayı kilitler / kilidi açar (antet çerçevesindeki işaret + durum kaydı; tek geri alma adımı, sayfanın kendi belgesinde).
+ * @returns {boolean} değişti mi
+ */
+export function setPageLock(md, L, locked, opt = {}) {
+  const pd = paperOf(md, L);
+  const g = scanGenerated(md).find((p) => p.L === L);
+  if (!pd || !g) return false;
+  const frameId = (pd.order || []).find((id) => { const e = pd.items.get(id)?.e; const mk = parseMarker(e?._sg); return mk && mk.pid === g.pid && !mk.key && e.type === 'LWPOLYLINE' && e.layer === ANTET_LAYER; });
+  const st0 = clone(md.vcSchemgen);
+  const st = normalizeState(md.vcSchemgen);
+  let rec = st.pages.find((r) => r.pid === g.pid);
+  const isLocked = g.reason === 'kilit';
+  if (isLocked === !!locked) return false;
+  if (!rec) { rec = { pid: g.pid, name: L.name, pageNo: '', group: g.group, hash: g.hash, locked: false, circuits: g.circuits.map((key) => ({ key, macro: '', start: '', dts: {}, instance: '', col: 1, span: 1 })) }; st.pages.push(rec); }
+  rec.locked = !!locked;
+  if (!locked) rec.hash = g.hash; // kilit açılınca geçerli içerik yeni taban: sonraki üretimde sayfa yeniden üretilir
+  const changes = [];
+  if (frameId != null) {
+    const it = pd.items.get(frameId);
+    const after = structuredClone(it.e);
+    after._sg = locked ? `${g.pid}!` : g.pid;
+    changes.push({ id: frameId, before: structuredClone(it.e), after });
+  }
+  const st1 = clone(st);
+  md.vcSchemgen = st;
+  const set = (s) => { if (s) md.vcSchemgen = clone(s); else delete md.vcSchemgen; try { opt.onChange?.(); } catch { /* yok */ } };
+  pd.commit(locked ? `SEMAKILIT: ${L.name} kilitlendi` : `SEMAKILIT: ${L.name} kilidi açıldı`, changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'SEMAKILIT' } });
+  md.dirty = true;
+  return true;
+}
+
+// ---------------------------------------------------------------- denetim yardımcıları
+
+/**
+ * Sayfa geçişlerindeki kesinti noktası eşleri: zincirde ardışık iki sayfa için sağ kenardaki adlar = sonraki sol kenardaki adlar.
+ * @returns {{from, to, names: string[], ok: boolean}[]}
+ */
+export function breakPairs(md, pages) {
+  const sideNames = (L, side) => {
+    const pd = paperOf(md, L);
+    const out = [];
+    for (const id of pd?.order || []) { const e = pd.items.get(id)?.e; if (interruptSide(e) === side) out.push({ name: String(getTag(e, INT_TAG) ?? '').trim(), y: e.insertionPoint.y }); }
+    return out.sort((a, b) => b.y - a.y);
+  };
+  const res = [];
+  for (let i = 0; i + 1 < pages.length; i++) {
+    const R = sideNames(pages[i], 'R'), Lf = sideNames(pages[i + 1], 'L');
+    const ok = R.length > 0 && R.length === Lf.length && R.every((r, k) => r.name === Lf[k].name && Math.abs(r.y - Lf[k].y) < 1e-6);
+    res.push({ from: pages[i].name, to: pages[i + 1].name, names: R.map((r) => r.name), ok });
+  }
+  return res;
+}
+
+/** Plan özeti (önizleme): devre → yol verme / makro / sütun */
+export function previewRows(circuits, rules = DEFAULT_RULES, library = [], builtins = builtinMacros()) {
+  return circuits.map((raw) => {
+    const c = normalizeCircuit(raw);
+    if (!c) return null;
+    const r = resolveMacro(c, rules, library, builtins);
+    const sp = r?.macro ? macroSpan(r.macro) : null;
+    return { key: c.key, name: c.name, load: c.load, pKw: c.pKw, start: r?.start || '', macro: r?.macro?.name || '', rule: r?.rule?.label || r?.rule?.id || '', span: sp?.span || 0, warning: r?.warning || (r ? '' : 'uyan kural yok') };
+  }).filter(Boolean);
+}
+
+export const _internal = { canon, fnv, applyDirect, localNewId, natural };
