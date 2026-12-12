@@ -34,6 +34,9 @@ export const BASE_LAYER = 'E-NET';
 export const ANTET_LAYER = 'E-NET-ANTET';
 /** Pafta katmanları ve renkleri (ACI) */
 export const VIEW_LAYERS = { [BASE_LAYER]: 7, [ANTET_LAYER]: 8, ...Object.fromEntries(Object.values(VIEW_KINDS).map((v) => [v.layer, v.color])) };
+const ACI_HEX = { 1: '#ff0000', 3: '#00ff00', 5: '#0000ff', 7: '#ffffff', 8: '#808080', 30: '#ff7f00' };
+/** Katman rengi "#rrggbb" (applyOps layer props) */
+export const layerHex = (name) => ACI_HEX[VIEW_LAYERS[name]] || '#ffffff';
 /** Renk kuralları (ACI) */
 export const VIEW_COLORS = Object.freeze({ closed: 1, open: 3, dead: 8, palette: Object.freeze([5, 30, 6, 4, 40, 200, 150, 220]) });
 /** Kâğıtlar (yatay, mm) */
@@ -325,11 +328,13 @@ export function modePage(M, mode, o = {}) {
   const [pname, W, H] = paper;
   const ox = G.margin + ((W - 2 * G.margin) - wN * s) / 2 - Lt.minX * s;
   const oy = H - G.margin - (Lt.maxY * s) - 2;
+  // at: pafta sol alt köşesi (çizim birimi) · unit: 1 mm kaç çizim birimi (mm çizimde 1, m çizimde 0,001)
   const at = o.at || { x: 0, y: 0 };
-  const tf = (x, y) => ({ x: at.x + ox + x * s, y: at.y + oy + y * s });
+  const k = o.unit > 0 ? +o.unit : 1;
+  const tf = (x, y) => ({ x: at.x + (ox + x * s) * k, y: at.y + (oy + y * s) * k });
   const E = [];
-  const D = painter(E, tf, s);
-  const paperD = painter(E, (x, y) => ({ x: at.x + x, y: at.y + y }), 1);
+  const D = painter(E, tf, s * k);
+  const paperD = painter(E, (x, y) => ({ x: at.x + x * k, y: at.y + y * k }), k);
 
   // renkler
   const srcColor = new Map(M.sources.map((sid, i) => [sid, VIEW_COLORS.palette[i % VIEW_COLORS.palette.length]]));
@@ -481,7 +486,7 @@ export function modePage(M, mode, o = {}) {
 
 /**
  * Her işletme modu için bir pafta (yerleşim bir kez kurulur — aynı ağ, aynı konumlar).
- * @param {object} M · @param {{modes?, views?, lf?: (modeId) => runLoadFlow sonucu | null, sc?: object, startPage?: number, gap?: number, at?: {x, y}, project?: string}} o
+ * @param {object} M · @param {{modes?, views?, lf?: (modeId) => runLoadFlow sonucu | null, sc?: object, startPage?: number, gap?: number (mm), at?: {x, y}, unit?: number, project?: string}} o
  * @returns {{layout, pages: object[]}}
  */
 export function modePages(M, o = {}) {
@@ -493,9 +498,9 @@ export function modePages(M, o = {}) {
   modes.forEach((m, i) => {
     let lf = null;
     if (typeof o.lf === 'function') { try { lf = o.lf(m.id) || null; } catch { lf = null; } }
-    const pg = modePage(M, m, { views: o.views, layout, lf, sc: o.sc, pageNo: (o.startPage ?? 1) + i, project: o.project, at: { x, y } });
+    const pg = modePage(M, m, { views: o.views, layout, lf, sc: o.sc, pageNo: (o.startPage ?? 1) + i, project: o.project, at: { x, y }, unit: o.unit });
     pages.push(pg);
-    x += pg.W + gap;
+    x += (pg.W + gap) * (o.unit > 0 ? +o.unit : 1);
   });
   return { layout, pages };
 }

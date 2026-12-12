@@ -24,7 +24,7 @@ import { vfdRows, vfdSummary } from './vfdload.js';
 import { projectBusways } from './busway.js';
 import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
-import { modePages } from './views.js';
+import { modePages, layerHex } from './views.js';
 
 export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
@@ -309,15 +309,16 @@ export function reportCsv(rep, { title = 'AGTASARIM raporu' } = {}) {
 /**
  * Mod paftalarını applyOps işlem listesine çevirir (katmanlar + nesne ekleme). Önceki AGGORUNUM nesneleri (aynı pafta
  * anahtarı) silinir: yeniden üretim tek adımdır.
- * @param {object} M ağ modeli · @param {{views?, at?, existing?: string[] (silinecek UID'ler), lf?, sc?, modes?, project?}} o
+ * @param {object} M ağ modeli · @param {{views?, at?, unit?, existing?: string[] (silinecek UID'ler), hasLayer?: (ad) => boolean, lf?, sc?, modes?, project?}} o
  * @returns {{ops: object[], pages: object[]}}
  */
 export function viewOps(M, o = {}) {
-  const { pages } = modePages(M, { views: o.views, at: o.at, lf: o.lf, sc: o.sc, modes: o.modes, project: o.project, startPage: o.startPage });
+  const { pages } = modePages(M, { views: o.views, at: o.at, unit: o.unit, lf: o.lf, sc: o.sc, modes: o.modes, project: o.project, startPage: o.startPage });
   const ops = [];
   const layers = {};
   for (const p of pages) Object.assign(layers, p.layers);
-  for (const [name, color] of Object.entries(layers)) ops.push({ op: 'layer', name, props: { colorIndex: color } });
+  const has = typeof o.hasLayer === 'function' ? o.hasLayer : () => false;
+  for (const name of Object.keys(layers)) if (!has(name)) ops.push({ op: 'layer', name, props: { color: layerHex(name) } });
   for (const u of o.existing || []) ops.push({ op: 'del', uid: u });
   for (const p of pages) for (const e of p.entities) ops.push({ op: 'add', entity: e });
   return { ops, pages };
@@ -339,7 +340,17 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
     if (errors.length) return { ok: false, errors, project: T, net: targetNet, added: [] };
     const N = normalizeNet(targetNet);
     const ids = new Set([...N.sources.map((s) => s.id), ...N.couplings.map((c) => c.id)]);
-    for (const s of B.net.sources) if (!ids.has(s.id)) N.sources.push(clone(s)); else errors.push(`"${s.id}" kaynak kimliği ağ modelinde zaten var — eklenmedi`);
+    for (const s of B.net.sources) {
+      const c = clone(s);
+      if (ids.has(c.id)) {
+        let k = 2;
+        while (ids.has(`${s.id}-${k}`)) k++;
+        c.id = `${s.id}-${k}`; if (c.name === s.id) c.name = c.id;
+        errors.push(`"${s.id}" kaynak kimliği ağ modelinde zaten var — "${c.id}" olarak eklendi`);
+      }
+      ids.add(c.id);
+      N.sources.push(c);
+    }
     Object.assign(N.switches, clone(B.net.switches));
     if (!N.cep.bus && B.net.cep.bus) N.cep = clone(B.net.cep);
     if (!N.system) N.system = B.net.system;
