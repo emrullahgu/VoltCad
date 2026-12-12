@@ -181,7 +181,7 @@ export function buildStarDelta() {
   return capture(doc, pd, d, ox, oy, { name: 'SEMAURET Y/D yol verme', start: 'yd', desc: 'Koruma şalteri, hat / yıldız / üçgen kontaktörleri, zaman rölesi ve karşılıklı kilitleme (VoltCAD jenerik örnek).' });
 }
 
-/** Frekans dönüştürücü ile sürme: -F, -T sürücü, -M; kumanda rölesi -K1 (mühürleme + çalışıyor lambası -H1) */
+/** Frekans dönüştürücü ile sürme: -F, -T sürücü, -M; kumanda rölesi -K1 (mühürleme, sürücünün çalıştırma girişi, çalışıyor lambası -H1) */
 export function buildVfd() {
   const ox = 60, oy = 270;
   const { doc, pd } = sheet(ox, oy, 82);
@@ -193,16 +193,22 @@ export function buildVfd() {
   motorLeads(d, vy - vs / 2, -78, -90);
   startStop(d, 56, '-K1');
   d.wire([56, -70], [56, -75]);
-  d.sym('VC_BOBIN', 56, -80, { DT: '-K1', BN: 'A1-A2', KONTAKLAR: '2NO' });
+  d.sym('VC_BOBIN', 56, -80, { DT: '-K1', BN: 'A1-A2', KONTAKLAR: '3NO' });
   d.wire([56, -85], [82, -85], [82, BUS.N]);
   d.wire([74, BUS.L1], [74, -45]);
   d.sym('VC_KONTAK_NO', 74, -50, { DT: '-K1', BN: '23-24' });
   d.wire([74, -55], [74, -65]);
   d.sym('VC_LAMBA', 74, -70, { DT: '-H1', BN: 'X1-X2' });
   d.wire([74, -75], [74, -85]);
+  // sürücünün çalıştırma girişi: -T1 kumanda gerilimi ucu (24V) → -K1 33-34 → -T1 çalıştırma / izin girişi (DI1)
+  d.sym('VC_KLEMENS', 42, -55, { DT: '-T1', BN: '24V' });
+  d.wire([42, -60], [42, -65]);
+  d.sym('VC_KONTAK_NO', 42, -70, { DT: '-K1', BN: '33-34' });
+  d.wire([42, -75], [42, -80]);
+  d.sym('VC_KLEMENS', 42, -85, { DT: '-T1', BN: 'DI1' });
   d.text('{$BASLIK}', 0, -100, 3);
   d.text('Frekans dönüştürücü · {$P} · {$IN}', 0, -105);
-  return capture(doc, pd, d, ox, oy, { name: 'SEMAURET Frekans dönüştürücü', start: 'vfd', desc: 'Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi ve çalışıyor lambası (VoltCAD jenerik örnek).' });
+  return capture(doc, pd, d, ox, oy, { name: 'SEMAURET Frekans dönüştürücü', start: 'vfd', desc: 'Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).' });
 }
 
 /** Besleme / genel devre: 3 kutuplu koruma şalteri + çıkış klemensleri (L1 L2 L3 N PE) */

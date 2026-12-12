@@ -79,14 +79,21 @@ export function context(H = getHost(), opt = {}) {
 export function runGenerate(opt = {}, H = getHost()) {
   const { md, settings, library, rules, circuits } = context(H, opt);
   if (!circuits.length) throw new Error('Üretilecek devre yok (pano projesinde devre tanımlayın — PANO)');
-  const plan = planGeneration(md, { circuits, settings, rules: opt.rules ? rules : undefined, library });
+  // kapsam: seçilen panolar (seçilmeyen panoların sayfaları silinmez); hepsi seçiliyse bütün kilitsiz sayfalar
+  const all = (H.project?.()?.list || []).map((p) => p.name);
+  const panels = opt.circuits && !opt.panels ? undefined
+    : !opt.panels || all.every((n) => opt.panels.includes(n)) ? '*' : opt.panels;
+  const plan = planGeneration(md, { circuits, settings, rules: opt.rules ? rules : undefined, library, panels });
   const cur = H.app?.inLayout ? md.layouts?.[H.app.layoutIndex] : null;
   if (cur && plan.removed.some((p) => p.L === cur)) H.app.setLayout?.(-1);
   const res = applyGeneration(md, plan, { lead: H.doc, newId, onChange: () => refreshUi(H) });
+  const lockedKept = plan.kept.filter((k) => k.reason !== 'kapsam').map((k) => k.L.name);
+  const scopeKept = plan.kept.filter((k) => k.reason === 'kapsam').map((k) => k.L.name);
   let findings = [];
   try { findings = crossrefFindings(md).filter((f) => f.severity !== 'info'); } catch (err) { console.warn('SEMAURET denetim', err); }
   const text = `SEMAURET: ${res.pages.length} sayfa (${res.pages.reduce((s, p) => s + p.circuits.length, 0)} devre)`
-    + `${res.kept.length ? ` · ${res.kept.length} kilitli sayfa korundu (${res.kept.join(', ')})` : ''}`
+    + `${lockedKept.length ? ` · ${lockedKept.length} kilitli sayfa korundu (${lockedKept.join(', ')})` : ''}`
+    + `${scopeKept.length ? ` · seçilmeyen panoların ${scopeKept.length} sayfasına dokunulmadı` : ''}`
     + `${res.removed.length ? ` · ${res.removed.length} sayfa yenilendi` : ''}`
     + `${plan.skipped.length ? ` · ${plan.skipped.length} devre atlandı` : ''}`
     + `${findings.length ? ` · ${findings.length} çapraz referans bulgusu (CAPRAZREF)` : ' · çapraz referans temiz'}`

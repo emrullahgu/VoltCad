@@ -410,7 +410,10 @@ function macroBlocks(md, m, inst) {
 /**
  * Üretim planı (belgeye işlenmez; yalnız yeni paftalar ve kâğıt belgeleri kurulur, eksik bloklar eklenir).
  * @param {object} md  model belgesi
- * @param {{circuits: object[], rules?: object[], library?: object[], settings?: object}} input
+ * Kapsam: `input.panels` (pano adları) verilirse yalnız o panoların sayfaları yenilenir; `'*'` bütün kilitsiz sayfalar
+ * (eski davranış); verilmezse devre listesindeki panolar. Kapsam dışı devre taşıyan kilitsiz sayfa olduğu gibi korunur
+ * (seçilmeyen panonun sayfası silinmez); kapsam içi devresi de varsa o devreler yeniden üretilmez, uyarı verilir.
+ * @param {{circuits: object[], rules?: object[], library?: object[], settings?: object, panels?: string[]|'*'}} input
  * @param {{builtins?, pid?: () => string, uid?: () => string}} opt
  * @returns {{settings, rules, pages, removed, kept, skipped, warnings, items}}
  */
@@ -434,14 +437,29 @@ export function planGeneration(md, input = {}, opt = {}) {
   }
   // mevcut sayfalar
   const scan = scanGenerated(md, state);
-  const kept = scan.filter((p) => p.locked), removed = scan.filter((p) => !p.locked);
+  const kept = scan.filter((p) => p.locked), removed = [];
+  const curKeys = new Set(circuits.map((c) => c.key));
+  const scope = input.panels === '*' ? null
+    : new Set((Array.isArray(input.panels) ? input.panels : circuits.map((c) => c.panel)).map((x) => String(x ?? '')).filter(Boolean));
+  const keyIn = (k) => curKeys.has(k) || [...scope].some((pn) => k.startsWith(`${pn}/`));
+  const scopeKeys = new Set(); // kapsam dışı sayfada kalan, kapsam içi devreler
+  for (const p of scan) {
+    if (p.locked) continue;
+    if (!scope) { removed.push(p); continue; }
+    const inK = p.circuits.filter(keyIn), outK = p.circuits.filter((k) => !keyIn(k));
+    const inScope = p.circuits.length ? outK.length === 0 : (!p.group || scope.has(p.group));
+    if (inScope) { removed.push(p); continue; }
+    kept.push({ ...p, reason: 'kapsam' });
+    for (const k of inK) scopeKeys.add(k);
+    if (inK.length) warnings.push(`${p.L.name}: seçilmeyen panoların devreleriyle ortak sayfa korundu — ${inK.join(', ')} yeniden üretilmedi (bütün panoları seçin)`);
+  }
   const lockedKeys = new Set(kept.flatMap((p) => p.circuits));
   const prev = new Map();
   for (const p of removed) for (const c of p.rec?.circuits || []) prev.set(c.key, c);
   // makro seçimi
   const items = [], skipped = [];
   for (const c of circuits) {
-    if (lockedKeys.has(c.key)) { skipped.push({ c, reason: 'kilitli sayfada' }); continue; }
+    if (lockedKeys.has(c.key)) { skipped.push({ c, reason: scopeKeys.has(c.key) ? 'kapsam dışı sayfada' : 'kilitli sayfada' }); continue; }
     const r = resolveMacro(c, rules, library, builtins);
     if (!r) { skipped.push({ c, reason: 'uyan kural yok' }); continue; }
     if (r.warning) warnings.push(`${c.key}: ${r.warning}`);
@@ -540,6 +558,10 @@ function applyDirect(pd, changes, marker) {
  * @returns {{pages: object[], removed: string[], kept: string[], linked: number, crossref: object|null}}
  */
 export function applyGeneration(md, plan, opt = {}) {
+  if (!plan.pages.length && !plan.removed.length) {
+    // değişiklik yok: boş geri alma adımı açılmaz
+    return { pages: [], removed: [], kept: plan.kept.map((p) => p.L.name), linked: 0, crossref: null, lead: opt.lead || md, noop: true };
+  }
   const snap = () => ({ layouts: (md.layouts || []).slice(), tabs: (md.layouts || []).map((L) => L.tab), refdes: clone(md.vcRefdes), state: clone(md.vcSchemgen) });
   const before = snap();
   const removedSet = new Set(plan.removed.map((p) => p.L));
@@ -551,6 +573,15 @@ export function applyGeneration(md, plan, opt = {}) {
     next.push(L);
   }
   if (!inserted) next.push(...fresh);
+  // SEMAURET paftalarının (yeni + korunan) yuvaları sayfa numarası sırasıyla doldurulur: kilitli sayfa zincirin ortasında
+  // kalınca sekmeler SEMA-1, SEMA-3, SEMA-2 olmaz. Kullanıcı paftaları yerinde kalır.
+  const pageNoOf = new Map(plan.pages.map((p) => [p.L, p.pageNo]));
+  const data0 = md.vcRefdes || null;
+  for (const k of plan.kept) pageNoOf.set(k.L, String(sheetMeta(data0, k.L.name, (md.layouts || []).indexOf(k.L)).pageNo ?? ''));
+  const slots = [];
+  next.forEach((L, i) => { if (pageNoOf.has(L)) slots.push(i); });
+  const ordered = slots.map((i) => next[i]).sort((a, b) => natural(pageNoOf.get(a), pageNoOf.get(b)) || natural(a.name, b.name));
+  slots.forEach((i, j) => { next[i] = ordered[j]; });
   md.layouts = next;
   md.layouts.forEach((L, i) => { L.tab = i + 1; });
   // sayfa kayıtları
