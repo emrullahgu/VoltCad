@@ -14,6 +14,7 @@ import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import { kindOf } from '../panel.js';
 import { vfdOfRow } from '../net/model.js'; // d3c/vfdload
+import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdload-fix
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 
@@ -185,14 +186,16 @@ export function render(el) {
   const rows = motorRows(M);
   const setRow = (c, k) => (e) => { const v = e.target.value; if (v === '') delete c[k]; else c[k] = e.target.type === 'number' ? +v : v; persist(); render(el); refreshRules(); };
   const rin = (c, k, w = 48, ph = '') => h('input', { type: 'number', step: 'any', value: c[k] == null ? '' : String(c[k]), placeholder: ph, style: `width:${w}px`, onchange: setRow(c, k) });
-  const motorTable = rows.map(({ c, key }) => h('tr', { 'data-motor': key },
+  // d3c/vfdload-fix: seçim ve parametre hücresi ETKİN yöntemden (loadType 'vfd' satırı VFD hesaplanır); DOL seçimi loadType 'vfd'yi de kaldırır
+  const setStart = (c) => (e) => { if (setStartMethod(c, e.target.value)) { persist(); render(el); refreshRules(); } };
+  const motorTable = rows.map(({ c, key }) => { const sm = startMethodOf(c); return h('tr', { 'data-motor': key },
     td(`${key} ${c.desc || ''}`, false), td(f(c.P, 2)),
-    h('td', {}, h('select', { onchange: setRow(c, 'start') }, ...Object.entries(MS_METHODS).map(([v, m]) => h('option', { value: v === 'DOL' ? '' : v, selected: (c.start || 'DOL') === v }, m.label)))),
+    h('td', {}, h('select', { onchange: setStart(c) }, ...Object.entries(MS_METHODS).map(([v, m]) => h('option', { value: v === 'DOL' ? '' : v, selected: sm === v }, m.label)))),
     td(rin(c, 'kst', 44, '7')), td(rin(c, 'slr', 44)),
     h('td', {}, h('select', { onchange: setRow(c, 'kstCode') }, h('option', { value: '' }, '—'), ...Object.keys(CODE_LETTERS).map((l) => h('option', { value: l, selected: c.kstCode === l }, l)))),
     td(rin(c, 'cosst', 44, String(st.cosst))), td(rin(c, 'tst', 40, String(st.tst))),
-    td(c.start === 'AT' ? rin(c, 'startTap', 40, String(st.atTap)) : c.start === 'SS' ? rin(c, 'startLim', 40, String(st.ssLim)) : c.start === 'VFD' ? rin(c, 'vfdK', 40, String(st.vfdK)) : '—'),
-    td(rin(c, 'tlr', 40))));
+    td(sm === 'AT' ? rin(c, 'startTap', 40, String(st.atTap)) : sm === 'SS' ? rin(c, 'startLim', 40, String(st.ssLim)) : sm === 'VFD' ? rin(c, 'vfdK', 40, String(st.vfdK)) : '—'),
+    td(rin(c, 'tlr', 40))); });
   // ---- sıralı kalkış ----
   const seq = st.sequence;
   const stepRows = seq.steps.map((s, i) => h('tr', {},

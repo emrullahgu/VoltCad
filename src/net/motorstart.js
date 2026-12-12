@@ -17,6 +17,7 @@
 //     VFD  frekans çevirici: hat akımı ≈ k·In (≈ anma akımı), cos φ ≈ 0,95, sabit akım
 //          (d3c/vfdload) Ağ etüdünde yöntem model yük tipinden okunur: model.js loadClass 'vfd' olan yük (start 'VFD' ya da
 //          loadType 'vfd') her zaman VFD ile kalkar (DOL akımı kullanılmaz); cos φ satırdaki pfIn, yoksa ayar vfdCos.
+//          Devre türü "motor" değilse P elektriksel giriş gücü sayılır (η = 1; yük akışıyla aynı güç tabanı).
 //   Diğer yükler yük akışı ayarındaki modelle (varsayılan sabit güç) kalır; kalkan motor "fixed" (bara ks uygulanmaz).
 //   Jeneratör: geçici reaktans x′d arkasında sabit EMK (sabit akı bağı): E′ = U_önce + Z′·I_önce, Z′ = R + j·x′d·Ur²/Sr.
 //     Yalnız jeneratör beslemeli, yüksüz ve R = 0, cos φst → 0 sınırında d = x′d·s/(1 + x′d·s), s = S_LR/Sr (sources.js voltageDip).
@@ -295,6 +296,9 @@ export function motorsOf(M, net, st = normalizeMsSettings()) {
     // cos φ: pano satırındaki değer; yük akışının 0,9 varsayılanı (meta.cos) motor verisine taşınmaz — motorData 0,85 kabul eder ve işaretler
     const src = { ...(row || {}), P: n?.P ?? row?.P, cos: row ? row.cos : ld.meta.cos };
     if (vfd) { src.start = 'VFD'; if (vfd.pfInSet) src.pfIn = vfd.pfIn; }
+    // d3c/vfdload: devre türü "motor" olmayan VFD yükünde P elektriksel giriş gücüdür (panel.js electricalP η'ya bölmez;
+    // yük akışı da P'yi öyle alır) → kalkış tabanı aynı güç olsun: η = 1 (S_giriş = P / cos φ)
+    if (vfd && ld.meta?.kind !== 'motor') src.eta = 1;
     const md = motorData(src, { Unom: ld.Unom, conn: ld.conn }, st);
     out.push({ key, id: ld.id, node: ld.node, name: `${ld.meta.name || key}${ld.meta.desc ? ' ' + ld.meta.desc : ''}`, pano: ld.meta.pano, devre: ld.meta.devre, row, base: ld, md });
   }

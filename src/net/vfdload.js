@@ -54,6 +54,29 @@ export function setVfd(row, on) {
   return before !== `${row.start ?? ''}|${row.loadType ?? ''}`;
 }
 
+/**
+ * Satırın ETKİN kalkış yöntemi (motor kalkışı etüdünün kullandığı): VFD yükü (vfdOfRow) → 'VFD', yoksa start ya da 'DOL'.
+ * (loadType 'vfd' + start boş / DOL satırı VFD ile hesaplanır; arayüz de bunu göstermeli.)
+ */
+export function startMethodOf(row) {
+  if (!row || typeof row !== 'object') return 'DOL';
+  return vfdOfRow(row) ? 'VFD' : row.start || 'DOL';
+}
+
+/**
+ * Kalkış yöntemi seçimini satıra yazar (yerinde; MOTORKALKIS motor tablosu). 'DOL' / boş → start silinir ve satır
+ * loadType 'vfd' ile VFD sayılıyorsa o da silinir (aksi hâlde seçim etkisiz kalırdı). Diğer yöntemler start'a yazılır.
+ * @returns {boolean} etkin yöntem ya da satır değişti mi
+ */
+export function setStartMethod(row, method) {
+  if (!row || typeof row !== 'object') return false;
+  const before = `${row.start ?? ''}|${row.loadType ?? ''}`;
+  const m = method == null || method === '' ? 'DOL' : String(method);
+  if (m === 'DOL') { delete row.start; if (row.loadType === 'vfd') delete row.loadType; }
+  else row.start = m;
+  return before !== `${row.start ?? ''}|${row.loadType ?? ''}`;
+}
+
 /** Satır alanı yazımı: pfIn (0 < x ≤ 1) / vfdSpec (anahtar) — geçersiz ya da boş değer alanı siler */
 export function setVfdField(row, key, value) {
   if (!row || typeof row !== 'object') return false;

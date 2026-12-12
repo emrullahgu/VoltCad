@@ -144,23 +144,44 @@ export function resolveSpectrum(id, st, ext = null) {
 // ---- d3c/vfdload ----
 /** VFD varsayılan spektrumu (src/net/model.js VFD_DEFAULTS.spec ile aynı anahtar) */
 export const VFD_SPEC_DEFAULT = '6p';
+/** Tek fazlı (1F) VFD varsayılan spektrumunun anahtarı (yalnız VFD varsayılanı; BUILTIN_SPECTRA'ya eklenmez — kullanıcı spektrum kimlikleriyle çakışmasın) */
+export const VFD_SPEC_1F = '1p';
 /**
- * Spektrumu atanmamış sürücülü (VFD) yükün spektrumu: yük satırı vfdSpec (model vfd.spec) → çözülemezse yerleşik 6 darbeli.
- * vfd.spec === 'none' → kaynak değil (null). Yerleşik spektrum "teori" olarak işaretlenir.
- * @param {{spec, specSet}} vfd · @returns {{spec, sp: {name, pct, ang}, theory: boolean}|null}
+ * İdeal tek fazlı diyot köprüsü (TEORİ): sonsuz endüktanslı DC tarafı ve anlık komütasyonla şebeke akımı kare dalgadır;
+ * Fourier açılımında yalnız tek harmonikler bulunur, Ih/I1 = 1/h (h = 3, 5, 7, 9 …; 3'ün katları DAHİL). 6 darbeli
+ * köprüden farkı 3. / 9. … harmoniklerdir (tek fazlı köprüde dengeleyici faz kayması yok). Kapasitif DC ara devreli gerçek
+ * sürücüde 3. harmonik genellikle daha büyüktür — üretici / ölçüm verisi esastır.
  */
-export function vfdSpectrum(vfd, st, name = '', id = null, issue = null) {
+export function singlePhaseBridgeSpectrum(hmax = H_MAX) {
+  const out = {};
+  for (let h = 3; h <= hmax; h += 2) out[h] = 100 / h;
+  return out;
+}
+const SPEC_1F_NAME = 'İdeal tek fazlı köprü (teori: tek h, 1/h)';
+/**
+ * Spektrumu atanmamış sürücülü (VFD) yükün spektrumu: yük satırı vfdSpec (model vfd.spec) → çözülemezse yerleşik varsayılan:
+ * 3F yükte ideal 6 darbeli, tek fazlı (single) yükte ideal tek fazlı köprü (3. harmonik dahil).
+ * vfd.spec === 'none' → kaynak değil (null). Yerleşik spektrum "teori" olarak işaretlenir.
+ * @param {{spec, specSet}} vfd · @param {{single?: boolean}} [o] · @returns {{spec, sp: {name, pct, ang}, theory: boolean}|null}
+ */
+export function vfdSpectrum(vfd, st, name = '', id = null, issue = null, { single = false } = {}) {
   if (!vfd || vfd.spec === 'none') return null;
-  let spec = vfd.spec || VFD_SPEC_DEFAULT;
-  let sp = resolveSpectrum(spec, st);
-  if (!sp || !Object.keys(sp.pct).length) {
-    if (issue) issue('vfdSpecMissing', 'warn', `${name || id}: VFD spektrumu "${spec}" tanımlı değil — yerleşik 6 darbeli (teori) spektrum kullanıldı`, id ? [id] : []);
-    spec = VFD_SPEC_DEFAULT;
+  const def = () => (single ? { name: SPEC_1F_NAME, pct: singlePhaseBridgeSpectrum(st?.hmax ?? H_MAX), ang: {} } : resolveSpectrum(VFD_SPEC_DEFAULT, st));
+  const defId = single ? VFD_SPEC_1F : VFD_SPEC_DEFAULT;
+  let spec, sp, fromRow = false;
+  if (vfd.spec && vfd.specSet !== false) { // specSet açıkça false → satırda spektrum yok (model VFD_DEFAULTS.spec yer tutucusu)
+    spec = vfd.spec;
     sp = resolveSpectrum(spec, st);
-  }
+    fromRow = true;
+    if (!sp || !Object.keys(sp.pct).length) {
+      fromRow = false;
+      if (issue) issue('vfdSpecMissing', 'warn', `${name || id}: VFD spektrumu "${spec}" tanımlı değil — yerleşik ${single ? 'tek fazlı köprü' : '6 darbeli'} (teori) spektrum kullanıldı`, id ? [id] : []);
+      spec = defId; sp = def();
+    }
+  } else { spec = defId; sp = def(); }
   if (!sp) return null;
-  const theory = !!BUILTIN_SPECTRA[spec];
-  return { spec, sp: { ...sp, name: `${sp.name} — VFD ${vfd.specSet && spec === vfd.spec ? 'yük satırı' : 'varsayılanı'}${theory ? ' (teori)' : ''}` }, theory };
+  const theory = fromRow ? !!BUILTIN_SPECTRA[spec] : true; // varsayılanlar her zaman yerleşik (teori)
+  return { spec, sp: { ...sp, name: `${sp.name} — VFD ${fromRow ? 'yük satırı' : 'varsayılanı'}${theory ? ' (teori)' : ''}` }, theory };
 }
 
 // ---------------------------------------------------------------- deri etkisi
@@ -246,7 +267,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     let sp = resolveSpectrum(a, st, profiles?.get?.(l.id));
     const name = `${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`;
     let vx = null; // d3c/vfdload: spektrum atanmamış VFD yükü → yük satırı / varsayılan (6 darbeli, teori) spektrumla kaynak
-    if (a == null && l.meta?.vfd) { vx = vfdSpectrum(l.meta.vfd, st, name, l.id, issue); if (vx) { a = vx.spec; sp = vx.sp; } }
+    if (a == null && l.meta?.vfd) { vx = vfdSpectrum(l.meta.vfd, st, name, l.id, issue, { single: l.conn !== '3F' }); if (vx) { a = vx.spec; sp = vx.sp; } }
     if (sp && Object.keys(sp.pct).length) { injections.push({ id: l.id, node: l.node, name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: a, specName: sp.name, kind, ...(vx ? { vfd: true, theory: vx.theory } : {}) }); if (vx) vfdAuto.push(name); continue; }
     if (st.motorX2 > 0 && kind === 'motor') { const Xm = (st.motorX2 / 100) * (U * U) / (S * 1e3); shunts.push({ id: `D:${l.id}`, node: l.node, name, kind: 'motor', conn: 'delta', R: Xm / 10, X: Xm }); }
     else if (st.loadDamping && P > 0) shunts.push({ id: `D:${l.id}`, node: l.node, name, kind: 'load', conn: l.conn === '3F' ? 'delta' : 'star', Rp: (U * U) / (P * 1e3), Xp: Q > 0 ? (U * U) / (Q * 1e3) : null });
