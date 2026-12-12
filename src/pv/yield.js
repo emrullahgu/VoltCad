@@ -206,7 +206,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const NST = STAGES.length;
   const E = new Float64Array(NST); // aşama çıkış enerjileri (STAGES ile hizalı) [kWh]
   const mon = Array.from({ length: 12 }, () => ({ H_ghi: 0, H_poa: 0, E_nom: 0, E_dc: 0, E_ac: 0, E_grid: 0, tSum: 0, tN: 0, tcMax: -Infinity }));
-  const ann = { H_ghi: 0, H_poa_free: 0, H_poa: 0, H_eff: 0, hoursProd: 0, missing: 0, mpptOut: 0, clipHours: 0, tcMax: -Infinity, pacMax: 0, pdcMax: 0 };
+  const ann = { H_ghi: 0, H_poa_free: 0, H_poa: 0, H_eff: 0, hoursProd: 0, missing: 0, mpptOut: 0, clipHours: 0, tcMax: -Infinity, pacMax: 0, pdcMax: 0, E_fixed: 0 };
   const want = opt.hourly !== false;
   const hr = want ? { t: w.t, poa: new Float32Array(n), eff: new Float32Array(n), tcell: new Float32Array(n), pdc: new Float32Array(n), pac: new Float32Array(n), pgrid: new Float32Array(n) } : null;
   const P0m = dc.P0;
@@ -331,6 +331,10 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     stage[21] = pa;
     const pg = pa > 0 ? pa * fAvail : pa;
     stage[22] = pg; // availability sonrası = şebeke
+    // yaşlanmadan bağımsız sabit terimler (ömür projeksiyonu için): üretimsiz adımın tamamı (gece tüketimi, trafo P0),
+    // üretimli adımda trafo boşta kaybı P0 (şebekeye ulaşan payı)
+    if (!(pac > 0)) ann.E_fixed += pg * kW;
+    else if (T) ann.E_fixed -= T.P0 * (pa > 0 ? fAvail : 1) * kW;
     for (let k = 0; k < NST; k++) E[k] += stage[k] * kW;
     if (pac > 0) ann.hoursProd += dt;
     if (pac > ann.pacMax) ann.pacMax = pac;
@@ -376,8 +380,9 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     const inverterSum = ['invThresh', 'invPdcMax', 'invEff', 'invClip', 'invNight'].reduce((s, k) => s + waterfall[ST_INDEX[k]].loss, 0);
     const lifetime = [];
     const d = pct(L.degradation_pct_yr);
-    const E1 = E_grid / (fDeg || 1);
-    for (let y = 1; y <= Math.max(1, Math.round(numv(L.lifetimeYears) ?? 25)); y++) lifetime.push({ year: y, E: E1 * (1 - d) ** (y - 1) });
+    // yalnız yaşlanan (değişken) pay ölçeklenir; gece tüketimi ve trafo P0 gibi sabit terimler her yıl aynıdır
+    const E_fix = ann.E_fixed, E1var = (E_grid - E_fix) / (fDeg || 1);
+    for (let y = 1; y <= Math.max(1, Math.round(numv(L.lifetimeYears) ?? 25)); y++) lifetime.push({ year: y, E: E1var * (1 - d) ** (y - 1) + E_fix });
     return {
       ok: true, notes, warnings, sizes,
       models: { temp: tempCfg.model, dc: dc.type, inv: inv.type, transposition: plane.model || 'perez', iam: plane.iam || 'none', kq: dc.kq, n: dc.n ?? null },

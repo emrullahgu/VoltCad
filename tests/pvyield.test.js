@@ -143,12 +143,12 @@ test('Evirici: verim eğrisi, eşik, Pdc_max, kırpma, gerilime göre eğri, Avr
   const pw = makeInverterModel({ Pac_nom_W: 95 }, { model: 'pvwatts', etaNom: 0.95 });
   near(pw.step(90).pac, 85.58556604752516, 1e-9, 'PVWatts evirici = pvlib');
   assert.throws(() => makeInverterModel({}), /Pac_nom/);
-  const ex = ondExtras(['PVObject_=pvGInverter', '  PVObject_Converter=TConverter', '    PSeuil=0.05', '    Night_Loss=2.5', '  End of TConverter', 'End of PVObject pvGInverter'].join('\n'));
+  const ex = ondExtras(['PVObject_=pvGInverter', '  PVObject_Converter=TConverter', '    PSeuil=50.0', '    Night_Loss=2.5', '  End of TConverter', 'End of PVObject pvGInverter'].join('\n'));
   near(ex.Pthresh_W, 50, 1e-9); near(ex.nightLoss_W, 2.5, 1e-12);
 });
 
 // ---------------- verim motoru ----------------
-test('Kabul: PVWatts başvuru zinciri — yıllık AC enerjisi ±%1 (pvlib ModelChain.with_pvwatts tanımları)', () => {
+test('Kabul: PVWatts başvuru zinciri — yıllık AC enerjisi ±%1 (pvlib ModelChain.with_pvwatts tanımlarıyla iç tutarlılık; dış pvlib çıktısı değil)', () => {
   const P0 = 100000, gamma = -0.0037, etaNom = 0.96, pdc0Inv = 100000, lossTot = combinedLossPct(PVWATTS_LOSSES);
   near(lossTot, 14.0757, 1e-3, 'PVWatts toplam kaybı');
   // başvuru: transpose.js (pvweather, pvlib vektörleriyle doğrulanmış) + bağımsız döngü

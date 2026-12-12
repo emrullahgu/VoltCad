@@ -9,16 +9,34 @@ import { parseTimeStamp } from './weather.js';
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).trim().replace(/\s/g, '').replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const DAY_MS = 86400000, H_MS = 3600000;
 
-/** Ayraç tahmini (`;` sekme `,`) */
-function detectSep(lines) {
+/** Ayraç tahmini (`;` sekme `,`). Tek sütun + ondalık virgül ("0,55") ayraç sanılmaz. */
+export function detectSep(lines) {
   const cand = [';', '\t', ','];
+  const sample = lines.slice(0, 20);
   let best = ';', bestN = -1;
   for (const c of cand) {
-    const counts = lines.slice(0, 20).map((l) => l.split(c).length - 1);
+    const counts = sample.map((l) => l.split(c).length - 1);
     const mn = Math.min(...counts);
     if (mn > bestN) { bestN = mn; best = c; }
   }
+  if (bestN > 0 && best === ',' && isDecimalCommaColumn(lines)) return null;
   return bestN > 0 ? best : null;
+}
+/**
+ * Her satır tam bir virgül içerip iki yanı yalnız rakamsa (`;` / sekme yok) virgül ondalık işaretidir — Türkçe Excel'in
+ * tek sütunlu çıktısı. İstisna: sol taraf ardışık tamsayı dizisiyse (0,1,2… / 1,2,3…) bu bir sıra no + değer sütunudur.
+ */
+function isDecimalCommaColumn(lines) {
+  const re = /^"?(-?\d+),(\d+)"?$/;
+  const left = [];
+  for (const l of lines) {
+    if (l.includes(';') || l.includes('\t')) return false;
+    const m = re.exec(l);
+    if (!m) return false;
+    if (left.length < 50) left.push(+m[1]);
+  }
+  if (left.length >= 3 && left.every((v, i) => i === 0 || v === left[i - 1] + 1)) return false;
+  return true;
 }
 const VALUE_HINT = /(kwh|kw\b|kw[\s(\[]|^w\b|\bw\b|watt|load|yük|yuk|tüketim|tuketim|consum|power|güç|guc|demand|talep|değer|deger|value|enerji|energy)/i;
 const TIME_HINT = /(time|zaman|tarih|date|saat|hour|timestamp)/i;
@@ -114,6 +132,14 @@ export function parseLoadCsv(text, opts = {}) {
   let ann = 0, pk = 0;
   for (const v of out.values) { ann += v; if (v / (out.stepMin / 60) > pk) pk = v / (out.stepMin / 60); }
   if (kind === 'day24') ann *= 365;
+  if (kind === 'series' && out.t && out.n > 1) {
+    const span = out.t[out.n - 1] - out.t[0] + out.stepMin * 60000;
+    const nYears = span / (365 * DAY_MS);
+    if (nYears > 1.01) {
+      ann /= nYears;
+      warnings.push(`Yük profili ${nYears.toFixed(2)} yıl kapsıyor — yıllık tüketim yıllık ortalamadır; hizalamada aynı takvim saatinin yılları ortalanır`);
+    }
+  }
   if (kind === 'month288') { ann = 0; const dm = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; for (let m = 0; m < 12; m++) for (let h = 0; h < 24; h++) ann += out.values[m * 24 + h] * dm[m]; }
   out.annual_kWh = ann; out.peak_kW = pk;
   return out;
@@ -157,8 +183,16 @@ export function alignLoad(load, prod) {
     }
     return { values: out, missing };
   }
+  // aynı takvim saatine düşen değerler toplanır (saat altı adımlar), çok yıllı seride yıl sayısına bölünür (ortalama)
+  const acc = new Map();
+  for (let i = 0; i < load.n; i++) {
+    const k = localKey(load.t[i], tz), y = new Date(load.t[i] + tz * H_MS).getUTCFullYear();
+    let a = acc.get(k);
+    if (!a) acc.set(k, (a = { s: 0, y: new Set() }));
+    a.s += load.values[i]; a.y.add(y);
+  }
   const map = new Map();
-  for (let i = 0; i < load.n; i++) { const k = localKey(load.t[i], tz); map.set(k, (map.get(k) || 0) + load.values[i]); }
+  for (const [k, a] of acc) map.set(k, a.s / a.y.size);
   const feb29 = (1 * 31 + 28) * 24, feb28 = (1 * 31 + 27) * 24;
   for (let i = 0; i < n; i++) {
     const k = localKey(prod.t[i], tz);

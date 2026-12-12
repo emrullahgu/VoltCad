@@ -13,6 +13,8 @@
 import { decodePvText, parsePvObjects, childOf, pvNum } from './import-panond.js';
 
 export const ETA_REF_PVWATTS = 0.9637;
+/** Başlama eşiği akıl sınırı (Pac_nom oranı) */
+export const PTH_MAX_FRAC = 0.1;
 export const INV_MODELS = Object.freeze({ curve: 'Verim eğrisi (OND / katalog)', pvwatts: 'PVWatts (Dobos 2014)', flat: 'Sabit verim (Avrupa)' });
 
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
@@ -55,7 +57,9 @@ export function curveAc(pts, pdc) {
 }
 
 /**
- * OND metninden katalog kaydında bulunmayan ek değerler: başlama eşiği ve gece tüketimi (anahtar adları doğrulanmalı).
+ * OND metninden katalog kaydında bulunmayan ek değerler: başlama eşiği ve gece tüketimi.
+ * OND dosyalarında her iki değer de W cinsindendir (ör. 250 kW evirici için PSeuil ≈ birkaç yüz W; Night_Loss birkaç W);
+ * olağan dışı büyük eşik makeInverterModel'de ayrıca denetlenir.
  * @returns {{Pthresh_W:number|null, nightLoss_W:number|null}}
  */
 export function ondExtras(data) {
@@ -65,7 +69,7 @@ export function ondExtras(data) {
     const get = (k) => { for (const n of [conv, root]) { const v = pvNum(n?.props?.[k.toLowerCase()]); if (v != null) return v; } return null; };
     const th = get('PSeuil') ?? get('PThresh');
     const nl = get('Night_Loss') ?? get('NightLoss');
-    return { Pthresh_W: th != null ? th * 1000 : null, nightLoss_W: nl };
+    return { Pthresh_W: th, nightLoss_W: nl };
   } catch { return { Pthresh_W: null, nightLoss_W: null }; }
 }
 
@@ -81,7 +85,13 @@ export function makeInverterModel(inv = {}, o = {}) {
   if (!(Pac_nom > 0)) throw new Error('Evirici AC anma gücü (Pac_nom) yok');
   const Pac_max = numv(o.Pac_max_W) ?? numv(inv.Pac_max_W) ?? Pac_nom;
   const Pdc_max = numv(o.Pdc_max_W) ?? numv(inv.Pdc_max_W) ?? null;
-  const Pth = Math.max(0, numv(o.Pthresh_W) ?? numv(inv.Pthresh_W) ?? 0);
+  let Pth = Math.max(0, numv(o.Pthresh_W) ?? numv(inv.Pthresh_W) ?? 0);
+  // akıl denetimi: başlama eşiği olağan olarak Pac_nom'un %1'inden küçüktür; %10'u aşan değer büyük olasılıkla birim
+  // hatasıdır (kW ↔ W) ve eviriciyi hiç çalıştırmaz — yok sayılır, not düşülür
+  if (Pth > PTH_MAX_FRAC * Pac_nom) {
+    notes.push(`Başlama eşiği ${Pth} W, AC anma gücünün %${(100 * PTH_MAX_FRAC).toFixed(0)}'unu aşıyor (birim hatası?) — eşik yok sayıldı`);
+    Pth = 0;
+  }
   const night = Math.max(0, numv(o.nightLoss_W) ?? numv(inv.nightLoss_W) ?? 0);
   const Vmin = numv(inv.Vmppt_min_V), Vmax = numv(inv.Vmppt_max_V);
   const etaEuro = numv(inv.eta_euro_pct), etaMax = numv(inv.eta_max_pct);
