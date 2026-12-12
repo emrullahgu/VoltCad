@@ -133,6 +133,6 @@ gerçek yedek_k = (kurulu_k − ihtiyaç_k) / kurulu_k
 - DIO kartının her kanalı tek yönlüdür; giriş ve çıkış alanının ikisi de kanal sayısı kadar yer kaplar.
 - 24 V DC bütçesi, L+/M beslemesi ve DO ortak (common) grupları bu birimde denetlenmez (E22 güç bütçesi işiyle birlikte yapılacaktır); `chCurrent` / `groupCurrent` girilirse yalnız akım sınırı denetlenir.
 - Klemens ve damar alanları 2c-11 gelene kadar elle girilir; kablo listesiyle eşitleme yoktur.
-- Kart / kanal şema sayfaları (E20 yerleştiricisi), tablodan geri okuma ile fark (reconcile), alarm listesi, AutomationML, OPC UA NodeSet, GSDML/ESI okuma Dalga 3/4 işleridir; genel bakış çizimi düz nesnelerden oluşur, modelle canlı bağlı değildir (yeniden çizilmelidir).
+- Kart / kanal şema sayfaları (PLCSAYFA), XLSX'ten UID ile geri okuma ve fark (PLCGERIOKU), alarm listesi (PLCALARM) ve SCADA mimik SVG'si (PLCMIMIK) Dalga 3C'de eklendi: `docs/features/plcpages.md` (atama listesi XLSX'inin son sütunu "Kimlik" bunun içindir). AutomationML, OPC UA NodeSet, GSDML/ESI okuma Dalga 4 işleridir; genel bakış çizimi düz nesnelerden oluşur, modelle canlı bağlı değildir (yeniden çizilmelidir).
 - IEC 61131-10 profili taslaktır; PLCopen tc6_0201 profili çoğu araçla daha uyumludur. İki çıktı da yalnız değişken listesidir (POU, görev, donanım yapılandırması yazılmaz).
 - Standart metni kopyalanmamıştır: yalnız madde numarası ve söz dizimi kuralları kendi ifademizle uygulanmıştır.

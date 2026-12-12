@@ -10,6 +10,8 @@
 //   PLCCIZ, PLCGENEL, PLCDRAW        kart genel bakışını (raf + kanal tabloları) çizime yerleştir
 //   PLCDISA, PLCDIŞA, PLCEXPORT      etiket CSV, PLCopen XML (tc6_0201 / IEC 61131-10 taslağı), genel SCADA CSV, XLSX
 //   IOSAYIM, IOCOUNT                 ön proje G/Ç sayımı ve kart boyutlandırma
+//   PLCSAYFA, PLCGERIOKU, PLCALARM, PLCMIMIK (+ PLCSAYFAKILIT): kart / kanal sayfaları, tablodan geri okuma, alarm listesi ve
+//   SCADA mimik SVG'si — src/ext/plcpages.js (aşağıda içe aktarılır; saf mantık src/plc/*.js)
 // Kalıcılık: model belgesinde doc.vcPlc → .vcad (yerel kanca "plc") ve DXF (VOLTCAD_PLC XRECORD). Her değişiklik tek geri
 // alma adımı (journal cmd: komut adı).
 import {
@@ -27,6 +29,8 @@ import { estimateIO, countFromDrawing, compareWithModel, estimateTable, typicalL
 import { PLC_PACK } from '../rules/plc.js';
 import { writePlcXrecord } from '../plcdxf.js';
 import { writeXlsx, toCsv, parseCsv } from '../xlsx.js';
+import { rowId, ID_COLUMN } from '../plc/reconcile.js';
+import './plcpages.js'; // PLCSAYFA / PLCGERIOKU / PLCALARM / PLCMIMIK komutları
 import { linePath } from '../editor.js';
 import { collectFunctions } from '../devices.js';
 import { collectDevices } from '../devtag.js';
@@ -417,7 +421,8 @@ export const EXPORTS = {
 };
 export function listXlsx(m, rows, { all = false } = {}) {
   const list = rows.filter((r) => !r.out && (all || usedRow(r) || r.spare));
-  const sheets = [{ name: 'Atama listesi', rows: [LIST_COLUMNS.map(([, l]) => l), ...list.map((r) => listCells(m, r))], autoFilter: true }];
+  // son sütun "Kimlik" (nokta UID'si / boş kanalda kart/kanal): PLCGERIOKU tabloyu UID ile eşler (src/plc/reconcile.js)
+  const sheets = [{ name: 'Atama listesi', rows: [[...LIST_COLUMNS.map(([, l]) => l), ID_COLUMN], ...list.map((r) => [...listCells(m, r), rowId(r)])], autoFilter: true }];
   const alloc = allocate(m);
   sheets.push({ name: 'Kartlar', rows: [['İstasyon', 'Raf', 'Yuva', 'Tür', 'Kanal', 'Sinyal', 'Adres aralığı', 'DT', 'Katalog'], ...[...m.cards].sort(cardOrder(m)).map((c) => [stationByUid(m, c.station)?.name || '', c.rack, c.slot, c.kind, c.channels, c.sigType, cardRange(c, alloc), c.dt, c.partId])] });
   return writeXlsx(sheets, { title: 'PLC atama listesi' });
