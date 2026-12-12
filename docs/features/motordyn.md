@@ -21,6 +21,7 @@ kopyalanmamıştır; formüller yeniden yazılmış, yalnız madde ve standart n
 | `src/ext/motorstart.js` | MOTORKALKIS sekmesine "Dinamik kalkış" ve "Flicker" düğmeleri |
 | `src/ext-api.js` | `// ---- d3b/motordyn ----` bloğu: `registerMotorDynProvider`, `motorDynResult` |
 | `tests/motordyn.test.js` | Kapalı biçim (Kloss) ve sayısal integral doğrulamaları, uydurma, eğri modeli, yol vericiler, durma, ağ modeli (çökme statikle aynı, Y-bus çözücü, jeneratör) |
+| `tests/motordyn-fix.test.js` | İnceleme düzeltmeleri: SS rampasında yanlış durma kararı, tMax'ta tAcc varken zaman aşımı |
 | `tests/flicker.test.js` | Pst örneği (elle hesap), ters hesap, Plt, toplama yasası, emisyon payı, d parametreleri, etüt |
 | `tests/motordyn-ext.test.js` | Komutlar, sekmeler, kalıcılık, CSV, rapor, kural bulguları, sağlayıcı, LISP |
 
@@ -79,7 +80,9 @@ Araçlar menüsünde "Dinamik motor kalkışı (hızlanma, zaman serisi) — DIN
 
 Sabit adımlı RK4; adım boyunca ağın Thevenin eşdeğeri sabit tutulur. ω = 0'da net ivme negatifse ω = 0 kalır (koparma).
 Son hız (endFrac·ns) iki adım arasında doğrusal ara değerle bulunur. Hız 2 s boyunca 0,2 % ns'den fazla artmazsa
-"durdu" (ω ≈ 0 ise "dönmüyor"); `tMax` aşılırsa "zaman aşımı".
+"durdu" (ω ≈ 0 ise "dönmüyor"); yumuşak yol vericide rampa sürerken (t < tr) bu 2 s'lik pencere işlemez, rampa
+bitiminden itibaren sayılır (motor rampanın sonlarında kopabilir). `tMax` son hıza ulaşılmadan aşılırsa "zaman aşımı";
+son hıza ulaşılmış ama `tAfter` süresi `tMax`'ı aşıyorsa sonuç yine "tamamlandı" sayılır.
 
 ### Motor momenti
 

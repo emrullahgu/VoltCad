@@ -527,7 +527,8 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     samples.t.push(t); samples.n.push((w * 60) / (2 * Math.PI)); samples.s.push(ls.s); samples.T.push(ls.T); samples.TL.push(tl);
     samples.I.push(ls.I); samples.U.push(toPct(ls.Ut)); samples.Um.push(toPct(ls.Um)); samples.k.push(solves.length - 1);
     if (tStop != null && t >= tStop - 1e-12) { status = 'ok'; break; }
-    if (t >= st.tMax - 1e-12) { status = 'timeout'; break; }
+    // son hıza ulaşıldıysa (tAcc var) tMax'ta kesilse de kalkış tamamlanmıştır
+    if (t >= st.tMax - 1e-12) { status = tAcc != null ? 'ok' : 'timeout'; break; }
     // RK4 (Thevenin adım boyunca sabit)
     const k1 = f(w, t).a;
     const k2 = f(w + (dt / 2) * k1, t + dt / 2).a;
@@ -553,6 +554,9 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     if (ctl.phase === 'vfd' && tAcc != null) ctl.phase = 'run';
     // durma denetimi
     if (w > wRef + 0.002 * mdl.ws) { wRef = w; tRef = t; }
+    // yumuşak yol verici rampası sürerken (t < tr) durma penceresi başlamaz: motor rampanın sonlarında kopabilir;
+    // 2 s'lik pencere rampa bitiminden (ya da akım sınırında kalınan noktadan) itibaren sayılır
+    if (tAcc == null && ctl.phase === 'start' && method === 'SS' && t < ctl.tr - 1e-12) { tRef = t; wRef = Math.max(wRef, w); }
     if (tAcc == null && ctl.phase === 'start' && (method === 'YD' || method === 'AT') && t - tRef > 1) {
       // azaltılmış gerilimde hız durdu: zaman rölesi geçişi (tam gerilime geçilir)
       ctl.phase = 'run'; tRef = t; wRef = w;
@@ -561,7 +565,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     }
     if (tAcc == null && t - tRef > 2) { status = w < 1e-6 ? 'noStart' : 'stall'; break; }
   }
-  if (!status) status = 'timeout';
+  if (!status) status = tAcc != null ? 'ok' : 'timeout';
   const n = samples.t.length;
   let pk = { I: 0, t: 0 }, Umin = Infinity, Umt = 0;
   for (let i = 0; i < n; i++) { if (samples.I[i] > pk.I) pk = { I: samples.I[i], t: samples.t[i] }; if (samples.U[i] < Umin) { Umin = samples.U[i]; Umt = samples.t[i]; } }
