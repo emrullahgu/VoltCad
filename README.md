@@ -169,6 +169,48 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 
 Araştırma ve yol haritası: [docs/arastirma/](docs/arastirma/).
 
+## Dalga 3 modülleri
+
+Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC alışverişi, dengesiz yük akışı ve ısıl hesaplar, GES verim zinciri, pano imalatı ve EPLAN tarzı kurallar. Dalga 2'deki gibi "doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. DWG yazma deneyseldir.
+
+| Modül | Belge |
+|---|---|
+| ACIS SAT okuma ve POLYFACE / çokgen ağı görüntüleme | [acis3d](docs/features/acis3d.md) |
+| Arıza simülasyonu ve seçicilik canlandırması (S10) | [faultsim](docs/features/faultsim.md) |
+| Ağ görünümleri, mod paftaları, belge CSV ve AGTASARIM sihirbazı | [agtasarim](docs/features/agtasarim.md) |
+| Bara kuvvetleri (IEC 60865-1), bara kanalı (S12) ve yangın dayanımı (S13) | [busbar](docs/features/busbar.md) |
+| Bara kuvvetleri / bara kanalı — inceleme düzeltmeleri | [busbar-fix](docs/features/busbar-fix.md) |
+| Bloklaştır: BLOKLASTIR / BLOCKIFY — patlatılmış sembolleri INSERT'e çevirme | [blockify](docs/features/blockify.md) |
+| Cihaz seçimi (CIHAZSEC), şema kuralları / ERC (SEMADENETIM) ve revizyon yönetimi (REVIZYON) | [eplanrules](docs/features/eplanrules.md) |
+| DC sistem hesapları: IEC 61660-1 DC kısa devre, DC ark, akü / KGK boyutlandırma, akü odası havalandırması | [dcsys](docs/features/dcsys.md) |
+| Deneysel DWG yazma (R2000 / AC1015) | [dwgwrite](docs/features/dwgwrite.md) |
+| Dengesiz 3 faz yük akışı, aşama 1 — radyal, abc | [unbal1](docs/features/unbal1.md) |
+| Dinamik motor hızlanması ve gerilim dalgalanması / flicker | [motordyn](docs/features/motordyn.md) |
+| Dış alan aydınlatması (EN 12464-2), kamaşma değerlendirmesi GR ve ışık kirliliği (CIE 150) | [outdoor](docs/features/outdoor.md) |
+| Formül motoru (ızgara katmanı) | [formula](docs/features/formula.md) |
+| FV topraklama / eşpotansiyel bağlama + IEC 62446-1 devreye alma formları | [pvcomm](docs/features/pvcomm.md) |
+| GES yıllık verim motoru, kayıp zinciri ve öz tüketim | [pvyield](docs/features/pvyield.md) |
+| IFC içe aktarma: mimari altlık, kat kesiti, IfcSpace → oda | [ifcin](docs/features/ifcin.md) |
+| IFC4 dışa aktarma (elektrik nesneleri + mahaller) ve IDS doğrulama | [ifcout](docs/features/ifcout.md) |
+| İklim verisi, ayrıştırma, transpozisyon, ufuk ve IAM | [pvweather](docs/features/pvweather.md) |
+| İlişkisel ölçü (DIMASSOC / DIMREASSOCIATE) ve yerel MLEADER (çoklu kılavuz, MLEADERSTYLE, devre balonu) | [annot](docs/features/annot.md) |
+| Katı modeli (VSOLID) ve katı çekirdeği | [kernel3d](docs/features/kernel3d.md) |
+| Keyfi kesit düzlemi, kesit dolgusu, 2B kesit ve FLATSHOT | [section3d](docs/features/section3d.md) |
+| OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7) | [thermeq](docs/features/thermeq.md) |
+| Ortak BVH ve ışın sorgu işçisi | [bvhcommon](docs/features/bvhcommon.md) |
+| Otomatik genel ve acil armatür yerleşimi + EN 50172 belgeleri + TR acil aydınlatma profili | [lightauto](docs/features/lightauto.md) |
+| Pano denetimleri: 2,5B çakışma (P3) + kanal doluluğu (P5) + ısıl entegrasyon (P11 / S28) | [cabcheck](docs/features/cabcheck.md) |
+| Pano görünüşleri (P9), 3B pano (P10) ve NC delik / kesim DXF'i (P8) | [cabviews](docs/features/cabviews.md) |
+| PLC kart sayfaları, tablodan geri okuma (reconcile), alarm listesi ve SCADA mimik SVG'si | [plcpages](docs/features/plcpages.md) |
+| Sanal kablolama (P4) + imalat tel listesi (P6) | [vwire](docs/features/vwire.md) |
+| SEMAURET — devre / motor listesinden şema sayfası üretimi (E20) | [schemgen](docs/features/schemgen.md) |
+| SWEEP (süpürme), 3B kablo tavası ağı, tava doluluğu ve 3B boy ile gerilim düşümü | [sweeptray](docs/features/sweeptray.md) |
+| Sürücülü motor (VFD) yük tipi | [vfdload](docs/features/vfdload.md) |
+| Tehlikeli bölge sınıflandırması (ATEX) ve Ex ekipman denetimi | [atex](docs/features/atex.md) |
+| Teknik şartname ve fiyat listesi içe aktarma (XLSX / PDF) | [budget](docs/features/budget.md) |
+| Topraklama yöntem profili (EN 50522 / TR) ve IEC 62305-2 yıldırım risk analizi | [earthlp](docs/features/earthlp.md) |
+| Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
+
 ## Geliştirme
 
 ```bash
