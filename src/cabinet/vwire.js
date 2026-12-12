@@ -44,11 +44,12 @@ export const REFS = {
   color: 'IEC 60204-1:2016 md. 13.2.2 (PE yeşil-sarı), 13.2.3 (N açık mavi), 13.2.4 (önerilen renkler: güç siyah, AC kumanda kırmızı, DC kumanda mavi, dış kaynaklı kilitleme turuncu)',
   ferrule: 'DIN 46228-1 (yalıtımsız yüksük) ve DIN 46228-4 (yalıtımlı yüksük; renk kodu)',
   pins: 'IEC 60947-1 Ek L (uç işaretleme)',
-  route: 'Güzergâh: kanal orta çizgisi grafiğinde Dijkstra en kısa yolu (EPLAN P4 fikri; kod alınmadı)',
+  route: 'Güzergâh: kanal orta çizgisi grafiğinde Dijkstra en kısa yolu (jenerik VoltCAD yöntemi)',
 };
 /** Bulgu kodları */
 export const CODES = {
   YOL: { code: 'TEL.YOL', severity: 'warning', title: 'Uç bir kablo kanalına ulaşamıyor ya da kanallar arasında yol yok', fix: 'Uca yakın kanal ekleyin, maxReach değerini büyütün ya da cihazı kanala yaklaştırın', fixCmd: 'SANALKABLO' },
+  UC: { code: 'TEL.UC', severity: 'warning', title: 'Bir uca ikiden çok tel bağlanıyor (ikiz yüksük en çok iki tel alır)', fix: 'Ara klemens, köprü tarağı ya da dağıtım bloğu kullanın; ya da bağlantıyı zincirleyin', fixCmd: 'SANALKABLO' },
   YERSIZ: { code: 'TEL.YERSIZ', severity: 'info', title: 'Şema bağlantısının cihazı pano yerleşiminde yok', fix: 'Cihazı pano yerleşimine ekleyin (PANOYERLESIM → ek cihaz) ya da DT\'yi eşleyin', fixCmd: 'PANOYERLESIM' },
 };
 
@@ -297,24 +298,38 @@ export function wireColor(potType, given = '', s = DEFAULTS) {
 }
 export const colorName = (code) => COLOR_TR[code] || String(code || '').toLowerCase();
 
-/** Kesit: şema değeri; yoksa güç potansiyelinde cihazların devre kesiti (en büyüğü) ya da powerCs; kumandada controlCs */
-export function wireSection(potType, given, deviceS, s = DEFAULTS) {
+/**
+ * Kesit: şema değeri; yoksa güç potansiyelinde — tel besleme cihazının (ana şalter, feed iletkenli) çıkış ucuyla aynı
+ * dağıtım düğümündeyse besleme kesiti (bu iletkenler yalnız besleme koruma cihazıyla korunur: IEC 60364-4-43 md. 433.1 fikri,
+ * birden çok giden devrenin akımını taşır) — ya da cihazların devre kesiti (en büyüğü) ya da powerCs; kumandada controlCs.
+ */
+export function wireSection(potType, given, deviceS, s = DEFAULTS, { feedS = null } = {}) {
   const g = num(String(given ?? '').replace(',', '.'));
   if (isFinite(g) && g > 0) return { cs: g, src: 'şema' };
   const power = ['L', 'N', 'PE', 'PEN'].includes(String(potType || '').toUpperCase());
   if (power) {
     const d = num(deviceS);
+    const f = num(feedS);
+    if (isFinite(f) && f > 0) return { cs: Math.max(f, isFinite(d) && d > 0 ? d : 0), src: 'besleme kesiti (dağıtım)' };
     if (isFinite(d) && d > 0) return { cs: d, src: 'devre kesiti' };
     return { cs: s.powerCs, src: 'varsayılan (güç)' };
   }
   return { cs: s.controlCs, src: 'varsayılan (kumanda)' };
 }
 
-/** Yüksük ve uç tipi (DIN 46228). twin: aynı uca iki tel → ikiz yüksük */
-export function ferruleFor(cs, { conductor = 'esnek', lugFrom = 25, twin = false } = {}) {
+/**
+ * Yüksük ve uç tipi (DIN 46228). n: aynı uçtaki tel sayısı (twin: eski arayüz, n = 2). n = 2 → ikiz yüksük;
+ * n > 2 → ikiz yüksük iki teli alır, uç "uygun değil" işaretlenir (over: true; TEL.UC bulgusu routeAll'da üretilir).
+ */
+export function ferruleFor(cs, { conductor = 'esnek', lugFrom = 25, twin = false, n = null } = {}) {
   const S = num(cs, 1.5);
+  const cnt = Number.isFinite(+n) && +n > 0 ? Math.floor(+n) : twin ? 2 : 1;
   if (S >= num(lugFrom, 25) - EPS) return { end: 'pabuç', ferrule: '', strip: null, note: 'Sıkıştırmalı kablo pabucu (cıvatalı bağlantı)' };
   if (conductor === 'tek') return { end: 'çıplak', ferrule: '', strip: S <= 2.5 ? 10 : 12, note: 'Tek telli iletken: yüksüksüz' };
+  if (cnt > 2) {
+    return { end: `uygun değil (${cnt} tel)`, ferrule: '', strip: null, over: true, n: cnt, note: `Bir uca ${cnt} tel: ikiz yüksük en çok iki tel alır — ara klemens / köprü / dağıtım bloğu gerekir` };
+  }
+  twin = cnt === 2;
   const keys = Object.keys(FERRULES).map(Number).sort((a, b) => a - b);
   const k = keys.find((x) => x >= S - EPS) ?? keys[keys.length - 1];
   const [col, len] = FERRULES[k];
@@ -473,6 +488,23 @@ export function routeAll(M, conns, settings = {}) {
   const perPin = new Map();
   const pinKey = (r) => `${normTag(r.dev.tag)}|${r.pin.name}`;
   for (const j of jobs) for (const r of [j.a, j.b]) perPin.set(pinKey(r), (perPin.get(pinKey(r)) || 0) + 1);
+  // dağıtım düğümleri: güç telleriyle birbirine bağlı uç kümeleri (birleşim-bul). Kümede besleme cihazının (feed
+  // iletkenli) bir ucu varsa kümedeki tüm teller besleme kesitini alır (ör. -Q1:2 → -F1:1 → -F2:1 zinciri).
+  const isPower = (t) => ['L', 'N', 'PE', 'PEN'].includes(String(t || '').toUpperCase());
+  const par = new Map();
+  const find = (k) => { let r = k; while (par.has(r) && par.get(r) !== r) r = par.get(r); par.set(k, r); return r; };
+  const feedOf = (d) => Math.max(0, ...(d.wires || []).filter((w) => w.feed).map((w) => +w.S || 0));
+  for (const j of jobs) {
+    if (!isPower(j.c.potType)) continue;
+    const ka = find(pinKey(j.a)), kb = find(pinKey(j.b));
+    if (ka !== kb) par.set(ka, kb);
+  }
+  const nodeFeed = new Map();
+  for (const j of jobs) {
+    if (!isPower(j.c.potType)) continue;
+    for (const r of [j.a, j.b]) { const f = feedOf(r.dev); if (f > 0) { const k = find(pinKey(r)); nodeFeed.set(k, Math.max(nodeFeed.get(k) || 0, f)); } }
+  }
+  const overPins = new Set();
   // 3) yönlendirme
   const wires = [];
   for (const j of jobs) {
@@ -509,10 +541,17 @@ export function routeAll(M, conns, settings = {}) {
     const raw = plan + zsum + entries * s.entry + bends * s.bend + transitions * s.transition + 2 * s.endReserve;
     const length = s.roundTo > 0 ? Math.ceil(raw / s.roundTo - 1e-9) * s.roundTo : r1(raw);
     const devS = Math.max(...[a.dev, b.dev].map((d) => Math.max(0, ...(d.wires || []).filter((w) => !w.feed).map((w) => +w.S || 0))));
-    const sec = wireSection(c.potType, c.cs, devS > 0 ? devS : null, s);
+    const feedS = isPower(c.potType) ? nodeFeed.get(find(pinKey(a))) || null : null;
+    const sec = wireSection(c.potType, c.cs, devS > 0 ? devS : null, s, { feedS });
     const col = wireColor(c.potType, c.color, s);
-    const fa = ferruleFor(sec.cs, { conductor: s.conductor, lugFrom: s.lugFrom, twin: perPin.get(pinKey(a)) > 1 });
-    const fb = ferruleFor(sec.cs, { conductor: s.conductor, lugFrom: s.lugFrom, twin: perPin.get(pinKey(b)) > 1 });
+    const fa = ferruleFor(sec.cs, { conductor: s.conductor, lugFrom: s.lugFrom, n: perPin.get(pinKey(a)) });
+    const fb = ferruleFor(sec.cs, { conductor: s.conductor, lugFrom: s.lugFrom, n: perPin.get(pinKey(b)) });
+    for (const [f, r, ref] of [[fa, a, fromRef], [fb, b, toRef]]) {
+      const pk = pinKey(r);
+      if (!f.over || overPins.has(pk)) continue;
+      overPins.add(pk);
+      findings.push({ code: CODES.UC.code, severity: CODES.UC.severity, message: `${ref}: uca ${f.n} tel bağlanıyor — ikiz yüksük en çok iki tel alır`, fix: CODES.UC.fix, fixCmd: CODES.UC.fixCmd, clause: REFS.ferrule, key: `uc|${pk}`, data: { pin: ref, n: f.n } });
+    }
     wires.push({
       key: c.key || `${fromRef}→${toRef}`, no: c.no || '', derived: !!c.derived, kind: R.kind,
       from: { ref: fromRef, tag: a.dev.tag, pin: a.pin.name, x: r1(a.pin.x), y: r1(a.pin.y), z: r1(a.pin.z), side: a.pin.side, src: a.pin.src, ferrule: fa },
@@ -580,11 +619,17 @@ export const WIRELIST_FORM = Object.freeze({
  * @param {object} result routeAll sonucu
  * @param {{origin?: [x, y], plate?: {x, y}, k?: number, panel?: string}} o
  */
-export function overlayEntities(result, { origin = [0, 0], plate = { x: 0, y: 0 }, k = 1, panel = '' } = {}) {
-  const X = (x) => origin[0] + (plate.x + x) * k, Y = (y) => origin[1] + (plate.y + y) * k;
+export function overlayEntities(result, { origin = [0, 0], plate = { x: 0, y: 0 }, k = 1, panel = '', matrix = null } = {}) {
+  // matrix [a, b, c, d, e, f] verilirse (INSERT dönüşümü, blok yerel → dünya) yerel nokta (plaka + xy)·k bu matrisle taşınır:
+  // döndürme, aynalama, x/y ölçeği ve blok taban noktası hesaba katılır; origin yok sayılır.
+  const M = Array.isArray(matrix) && matrix.length === 6 && matrix.every(Number.isFinite) ? matrix : null;
+  const P = (x, y) => {
+    const lx = (plate.x + x) * k, ly = (plate.y + y) * k;
+    return M ? { x: M[0] * lx + M[2] * ly + M[4], y: M[1] * lx + M[3] * ly + M[5] } : { x: origin[0] + lx, y: origin[1] + ly };
+  };
   return (result?.wires || []).map((w) => ({
     type: 'LWPOLYLINE', layer: LAYER, colorIndex: ACI[w.color] ?? 7, flag: 0, constantWidth: 0,
-    vertices: w.path.map(([x, y]) => ({ x: X(x), y: Y(y), bulge: 0 })),
+    vertices: w.path.map(([x, y]) => ({ ...P(x, y), bulge: 0 })),
     _vwire: { panel: String(panel), key: w.key, no: w.no || '', len: w.length },
   }));
 }

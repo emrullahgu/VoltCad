@@ -160,3 +160,28 @@ test('pencere ve tel listesi: SANALKABLO özeti, nokta göstererek kaplama, TELL
   await ed.run('TELLISTESI');
   assert.match(textOf({ kids: H.lastDlg.items }), /İmalat tel listesi/);
 });
+
+test('düzeltme: kaplama döndürülmüş / aynalanmış ön görünüş INSERT\'ine oturur (insertMatrix)', async () => {
+  const { insertMatrix, applyM } = await import('../src/devices.js');
+  const { pn, doc } = setup();
+  cabExt.placeFrontView(doc, pn, [1000, 0]);
+  const ins = ext.frontInsertOf(doc, pn.name);
+  const C = ext.computeFor(pn, doc);
+  ext.drawOverlay(doc, pn, C.R, C.A);
+  const v0 = ext.overlayIds(doc, 'TP-1').map((id) => doc.items.get(id).e.vertices.map((v) => [v.x, v.y]));
+  // INSERT'i 90° döndür, y ölçeğini −2 yap (aynala + ölçekle); kaplama aynı yerel noktaları dünya dönüşümüyle taşımalı
+  const m0 = insertMatrix(ins);
+  ins.rotation = Math.PI / 2; ins.yScale = -2; ins.xScale = 2;
+  const m1 = insertMatrix(ins);
+  const inv = (m, x, y) => { const det = m[0] * m[3] - m[1] * m[2]; const dx = x - m[4], dy = y - m[5]; return [(m[3] * dx - m[2] * dy) / det, (-m[1] * dx + m[0] * dy) / det]; };
+  ext.drawOverlay(doc, pn, C.R, C.A);
+  const v1 = ext.overlayIds(doc, 'TP-1').map((id) => doc.items.get(id).e.vertices.map((v) => [v.x, v.y]));
+  assert.equal(v1.length, v0.length);
+  for (let i = 0; i < v0.length; i++) {
+    for (let j = 0; j < v0[i].length; j++) {
+      const [lx, ly] = inv(m0, ...v0[i][j]);
+      const [ex, ey] = applyM(m1, lx, ly);
+      assert.ok(Math.abs(v1[i][j][0] - ex) < 1e-6 && Math.abs(v1[i][j][1] - ey) < 1e-6, `${i}/${j}`);
+    }
+  }
+});

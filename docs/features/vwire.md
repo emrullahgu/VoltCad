@@ -50,14 +50,15 @@ L = Σ plan uzunluğu (erişim bacakları + kanal orta çizgisi)
 `roundTo` > 0 ise boy bu adıma **yukarı** yuvarlanır. Paylar EPLAN sanal kablolama ayarlarındaki fikirle aynıdır (kanal payı, kesit geçişi payı, kıvrım düzeltmesi); değerler **proje kabulüdür, standart değeri değildir**. Ray kenarı köprüsünde erişim ve geçiş payı yoktur; köprü iki eksende ilerliyorsa bir kıvrım payı eklenir.
 
 ### Tel nitelikleri
-- **Kesit:** şemadaki `_wire.cs` → yoksa güç potansiyelinde (L, N, PE, PEN) uçlardaki cihazların devre kesiti (en büyüğü; besleme iletkeni sayılmaz) → yoksa `powerCs` (1,5 mm²); kumanda potansiyelinde `controlCs` (0,75 mm²).
+- **Kesit:** şemadaki `_wire.cs` → yoksa güç potansiyelinde (L, N, PE, PEN) tel besleme cihazının (besleme iletkeni tanımlı cihaz, ör. ana şalter) bir ucuyla aynı **dağıtım düğümündeyse** (güç telleriyle birbirine bağlı uç kümesi; ör. -Q1:2 → -F1:1 → -F2:1 → -F3:1 zinciri) **besleme kesiti** (cihaz kesitinden büyükse cihaz kesiti) — bu iletkenler birden çok giden devrenin akımını taşır ve yalnız besleme koruma cihazıyla korunur (IEC 60364-4-43 md. 433.1 fikri; kısa ara bağlantı istisnaları md. 433.2 / 434.2 kullanıcı kararıdır, şemada `cs` verilerek uygulanır); tel listesinde not "kesit: besleme kesiti (dağıtım)" → değilse uçlardaki cihazların devre kesiti (en büyüğü; besleme iletkeni sayılmaz) → yoksa `powerCs` (1,5 mm²); kumanda potansiyelinde `controlCs` (0,75 mm²).
 - **Renk:** şemadaki renk (IEC 60757 kısaltması) → yoksa potansiyel türüne göre IEC 60204-1:2016 md. 13.2.2 (PE yeşil-sarı), md. 13.2.3 (N açık mavi), md. 13.2.4 önerisi (AC/DC güç siyah, AC kumanda kırmızı — ayardan değiştirilebilir, DC kumanda mavi; dış kaynaklı kilitleme turuncu kullanıcıya bırakılır).
-- **Yüksük ve uç tipi** (DIN 46228-1 / -4 fikri): esnek iletkende (sınıf 5/6) yalıtımlı yüksük; kesit tablodaki bir üst değere yuvarlanır; DIN renk kodu ve kovan boyu **tipik** değerlerdir (`FERRULES`). Aynı uca iki tel bağlanıyorsa **ikiz yüksük**. Tek telli iletkende (sınıf 1/2) çıplak uç; `lugFrom` (25 mm²) ve üstünde sıkıştırmalı pabuç. Soyma boyu ≈ kovan boyu (ikizde +1 mm).
+- **Yüksük ve uç tipi** (DIN 46228-1 / -4 fikri): esnek iletkende (sınıf 5/6) yalıtımlı yüksük; kesit tablodaki bir üst değere yuvarlanır; DIN renk kodu ve kovan boyu **tipik** değerlerdir (`FERRULES`). Aynı uca iki tel bağlanıyorsa **ikiz yüksük**; üç ve daha çok tel bağlanıyorsa ikiz yüksük yetmez: uç tipi "uygun değil (n tel)" yazılır ve `TEL.UC` uyarısı üretilir (pabuçlu cıvatalı uçlar hariç). Tek telli iletkende (sınıf 1/2) çıplak uç; `lugFrom` (25 mm²) ve üstünde sıkıştırmalı pabuç. Soyma boyu ≈ kovan boyu (ikizde +1 mm).
 
 ## Bulgular
 | Kod | Şiddet | Anlamı | Düzeltme |
 |---|---|---|---|
 | `TEL.YOL` | uyarı | Uç bir kablo kanalına `maxReach` içinde ulaşamıyor ya da kanallar arasında yol yok (kopuk kanal ağı) | Uca yakın kanal ekleyin, maxReach'i büyütün, cihazı kanala yaklaştırın (`SANALKABLO`) |
+| `TEL.UC` | uyarı | Bir uca ikiden çok tel bağlanıyor (ikiz yüksük en çok iki tel alır; madde: DIN 46228-4) | Ara klemens, köprü tarağı ya da dağıtım bloğu kullanın; bağlantıyı zincirleyin |
 | `TEL.YERSIZ` | bilgi | Bağlantının bir ucu panoda, öteki pano yerleşiminde olmayan bir cihazda | Cihazı yerleşime ekleyin ya da DT'yi eşleyin (`PANOYERLESIM`) |
 
 Klemens ucundan pano dışındaki bir cihaza giden bağlantı saha kablosudur (pano içi tel değildir); bulgu üretilmez, tel listesine girmez. İki ucu da panoda olmayan bağlantılar başka panoya aittir ve yok sayılır.
@@ -68,7 +69,7 @@ Klemens ucundan pano dışındaki bir cihaza giden bağlantı saha kablosudur (p
 `TELLISTESI` yerleşik şablonu (`WIRELIST_FORM`, yatay A4) panoya göre gruplar, pano başına boy ara toplamı ve genel toplam verir; çıktı `src/reports.js` ile **XLSX** (`reportsXlsx`) ve **PDF** (`reportPdf`) olarak kaydedilir. RAPORLAR penceresinde `"source": "wirelist"` olan kendi `.vform` şablonlarınızla da kullanılabilir (sütun şablonu = kullanıcı şablonu).
 
 ## Sanal tel kaplaması
-Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah koyu zeminde görünsün diye gri). Koordinat: ön görünüş INSERT'inin yerleşim noktası + (plaka ötelemesi + plaka koordinatı) · (1 / çizim birimi mm) · INSERT ölçeği. Yeniden çizim eski kaplamayı aynı geri alma adımında siler. Nesneler `e._vwire = {panel, key, no, len}` taşır.
+Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah koyu zeminde görünsün diye gri). Koordinat: yerel nokta (plaka ötelemesi + plaka koordinatı) · (1 / çizim birimi mm), ön görünüş INSERT'inin tam dönüşümüyle (yerleşim noktası, döndürme, x/y ölçeği ve aynalama, blok taban noktası — `src/devices.js` `insertMatrix`) dünyaya taşınır; INSERT döndürülse ya da aynalansa da kaplama panoya oturur. INSERT yoksa gösterilen nokta + yerel nokta kullanılır. Yeniden çizim eski kaplamayı aynı geri alma adımında siler. Nesneler `e._vwire = {panel, key, no, len}` taşır.
 
 ## Kalıcılık
 - Ayarlar ve etkin panolar: proje eklenti verisi `extData('vwire')` → `{schema: 'voltcad.vwire/1', panels: {<pano>: {enabled, settings}}}` (.vcad'e yazılır).

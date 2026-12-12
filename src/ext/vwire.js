@@ -23,6 +23,7 @@ import {
   routeAll, wireListRows, overlayEntities, isOverlay, summaryText, colorName,
 } from '../cabinet/vwire.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
+import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
 
 const KEY = 'vwire';
@@ -106,9 +107,9 @@ registerReportSource('wirelist', {
 try {
   registerPack({
     id: 'vwire', name: 'Sanal kablolama (tel güzergâhı)', version: '1', source: 'cabinet',
-    desc: 'Kanala ulaşamayan uçlar (TEL.YOL) ve pano yerleşiminde olmayan şema cihazları (TEL.YERSIZ)',
+    desc: 'Kanala ulaşamayan uçlar (TEL.YOL), ikiden çok tel alan uçlar (TEL.UC) ve pano yerleşiminde olmayan şema cihazları (TEL.YERSIZ)',
     rules: Object.values(CODES).map((C) => ({
-      code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: REFS.route, fix: C.fix, fixCmd: C.fixCmd,
+      code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: C === CODES.UC ? REFS.ferrule : REFS.route, fix: C.fix, fixCmd: C.fixCmd,
       check: (t, ctx) => {
         const P = getHost()?.project?.();
         if (!P?.ext?.[KEY]?.panels || !Object.keys(P.ext[KEY].panels).length) return null; // SANALKABLO hiç çalıştırılmadı
@@ -154,10 +155,11 @@ export function overlayIds(doc, name) {
 export function drawOverlay(doc, pn, R, A, at = null) {
   const ins = at ? null : frontInsertOf(doc, pn.name);
   if (!at && !ins) return null;
-  const sc = ins ? (+ins.xScale || 1) : 1;
   const origin = at || [ins.insertionPoint?.x || 0, ins.insertionPoint?.y || 0];
   const plate = { x: A.layout.plate.x0, y: A.layout.plate.y0 };
-  const ents = overlayEntities(R, { origin, plate, k: kOf() * sc, panel: pn.name });
+  // INSERT'in tam dönüşümü (döndürme, aynalama, x/y ölçeği, blok taban noktası) — src/devices.js insertMatrix
+  const matrix = ins ? insertMatrix(ins, doc.blocks?.get?.(ins.name)?.basePoint) : null;
+  const ents = overlayEntities(R, { origin, plate, k: kOf(), panel: pn.name, matrix });
   if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ff7f00');
   const old = overlayIds(doc, pn.name);
   const changes = [

@@ -7,7 +7,7 @@ import {
   buildLayout, manualEnclosure, packRail, ductGeometry, pinSide, terminalPosition, poleCount, plateOrigin, PIN_RULE,
 } from '../src/cabinet.js';
 import {
-  DEFAULTS, CODES, normalizeSettings, buildRouteGraph, accessCandidates, shortestRoute, simplify, cabinetModel, resolveEnd, routeAll,
+  DEFAULTS, CODES, REFS, normalizeSettings, buildRouteGraph, accessCandidates, shortestRoute, simplify, cabinetModel, resolveEnd, routeAll,
   connectionsFromSchemNet, wireColor, wireSection, ferruleFor, wireListRows, WIRELIST_FORM, WIRELIST_FIELDS, overlayEntities, isOverlay,
   summaryText, endLabel, normTag, LAYER, ACI,
 } from '../src/cabinet/vwire.js';
@@ -205,7 +205,8 @@ test('örnek pano: 40 telin boyu elle ölçülen yolla ±1 mm (kabul ölçütü)
   const R = routeAll(M, CONNS);
   assert.equal(CONNS.length, 40);
   assert.equal(R.wires.length, 40, JSON.stringify(R.findings));
-  assert.deepEqual(R.findings, []);
+  // tek bulgu türü: ikiden çok tel alan uçlar (TEL.UC) — -Q1:2 (W1, W2, W9) ve -F2:1 (W2, W21, W22)
+  assert.deepEqual(R.findings.map((f) => [f.code, f.data.pin, f.data.n]), [['TEL.UC', '-Q1:2', 3], ['TEL.UC', '-F2:1', 3]]);
   for (const c of CONNS) {
     const w = R.wires.find((x) => x.key === c.key);
     const exp = handLength(pack.placed, c);
@@ -239,14 +240,19 @@ test('örnek pano: nitelikler — kesit, renk (IEC 60204-1 md. 13.2), yüksük /
   const { M } = samplePanel();
   const R = routeAll(M, CONNS);
   const w = (k) => R.wires.find((x) => x.key === k);
-  // güç: cihazın devre kesiti (F1: 2,5) en büyüğü; besleme (feed) iletkeni sayılmaz; F4 devre kesiti yok → powerCs 1,5
-  assert.deepEqual([w('W1').cs, w('W1').csSrc], [2.5, 'devre kesiti']);
-  assert.deepEqual([w('W4').cs, w('W4').csSrc], [1.5, 'varsayılan (güç)']);
+  // güç: ana şalter (-Q1, besleme 16 mm²) çıkış ucuyla aynı dağıtım düğümündeki teller besleme kesitini alır —
+  // W1 -Q1:2 → -F1:1, zincir W21 -F1:1 → -F2:1, W22 -F2:1 → -F3:1, W4 -Q1:6 → -F4:1, W15 -K1:1 → -K2:1
+  for (const k of ['W1', 'W2', 'W4', 'W9', 'W15', 'W21', 'W22']) assert.deepEqual([w(k).cs, w(k).csSrc], [16, 'besleme kesiti (dağıtım)'], k);
+  // giden devre: cihazın devre kesiti (F1: 2,5); F4 devre kesiti yok → powerCs 1,5
+  assert.deepEqual([w('W5').cs, w('W5').csSrc], [2.5, 'devre kesiti']);
+  assert.deepEqual([w('W8').cs, w('W8').csSrc], [1.5, 'varsayılan (güç)']);
   assert.deepEqual([w('W25').cs, w('W25').csSrc], [0.75, 'varsayılan (kumanda)']);
   assert.equal(w('W1').color, 'BK'); assert.equal(w('W24').color, 'BU'); assert.equal(w('W25').color, 'BU');
-  // -Q1:2 üç tele bağlı → ikiz yüksük; -F1:1 iki tel → ikiz
-  assert.equal(w('W1').from.ferrule.end, 'ikiz yüksük');
-  assert.match(w('W1').from.ferrule.ferrule, /^2×2,5 mm² \/ 8 mm \(mavi\)$/);
+  // -Q1:2 üç tele bağlı → ikiz yüksük yetmez (uygun değil + TEL.UC); -F1:1 iki tel → ikiz yüksük
+  assert.deepEqual([w('W1').from.ferrule.end, w('W1').from.ferrule.ferrule, w('W1').from.ferrule.over], ['uygun değil (3 tel)', '', true]);
+  assert.equal(w('W1').to.ferrule.end, 'ikiz yüksük');
+  assert.match(w('W1').to.ferrule.ferrule, /^2×16 mm² \/ 12 mm \(mavi\)$/);
+  assert.match(w('W5').from.ferrule.ferrule, /^2,5 mm² \/ 8 mm \(mavi\)$/);
   assert.equal(w('W25').to.ferrule.end, 'yüksük');
   assert.match(w('W25').to.ferrule.ferrule, /0,75 mm² \/ 8 mm \(gri\)/);
   // tek telli iletken → çıplak uç; yuvarlama 10 mm (yukarı)
@@ -284,7 +290,7 @@ test('TEL.YOL: kanala ulaşamayan uç, kanallar arasında yol yok; TEL.YERSIZ ve
   assert.deepEqual(R4.findings.map((f) => [f.code, f.severity]), [['TEL.YERSIZ', 'info']]);
   assert.equal(R4.external.length, 2);
   assert.ok(R4.external[1].field);
-  assert.deepEqual(Object.keys(CODES), ['YOL', 'YERSIZ']);
+  assert.deepEqual(Object.keys(CODES), ['YOL', 'UC', 'YERSIZ']);
   // konum süzgeci: farklı konumdaki uç alınmaz
   const loc = routeAll(M, [{ ...CONNS[0], from: { ...CONNS[0].from, location: 'TP2' } }], { location: 'TP1' });
   assert.equal(loc.wires.length + loc.findings.length, 0);
@@ -382,4 +388,69 @@ test('kaplama: ön görünüş koordinatı, katman, renk, e._vwire işareti', ()
   assert.deepEqual([e.vertices[0].x, e.vertices[0].y], [1061.875, 805.5]);
   assert.deepEqual(e._vwire, { panel: 'TP-1', key: 'W1', no: '1', len: 545 });
   assert.ok(isOverlay(e) && isOverlay(e, 'TP-1') && !isOverlay(e, 'TP-2') && !isOverlay({ type: 'LINE' }));
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (d3b/vwire-fix)
+
+test('düzeltme: bulgu maddesi (clause) ticari marka içermez — MESAJLAR satırına geçen metin', () => {
+  for (const v of Object.values(REFS)) assert.doesNotMatch(v, /EPLAN|SIMARIS|DIALux|Relux/i);
+  const { M } = samplePanel();
+  const R = routeAll(M, CONNS.slice(0, 3), { maxReach: 1 });
+  assert.ok(R.findings.length >= 1);
+  for (const f of R.findings) assert.doesNotMatch(`${f.clause} ${f.message} ${f.fix}`, /EPLAN/i);
+  for (const C of Object.values(CODES)) assert.doesNotMatch(`${C.title} ${C.fix}`, /EPLAN/i);
+});
+
+test('düzeltme: besleme cihazı çıkışındaki dağıtım telleri besleme kesitini alır (zincir dahil); giden devre kendi kesiti', () => {
+  assert.deepEqual(wireSection('L', '', 2.5, DEFAULTS, { feedS: 16 }), { cs: 16, src: 'besleme kesiti (dağıtım)' });
+  assert.deepEqual(wireSection('L', '', 25, DEFAULTS, { feedS: 16 }), { cs: 25, src: 'besleme kesiti (dağıtım)' });
+  assert.deepEqual(wireSection('L', '4', 2.5, DEFAULTS, { feedS: 16 }), { cs: 4, src: 'şema' }, 'şema değeri önceliklidir');
+  assert.deepEqual(wireSection('SIG', '', null, DEFAULTS, { feedS: 16 }), { cs: 0.75, src: 'varsayılan (kumanda)' });
+  const { M } = samplePanel();
+  // yalnız zincir: -Q1:2 → -F1:1 → -F2:1 → -F3:1 ve giden -F1:2 → -X1:1
+  const R = routeAll(M, [CONNS[0], CONNS[20], CONNS[21], CONNS[4]]);
+  const w = (k) => R.wires.find((x) => x.key === k);
+  assert.deepEqual(['W1', 'W21', 'W22'].map((k) => w(k).cs), [16, 16, 16]);
+  assert.deepEqual([w('W5').cs, w('W5').csSrc], [2.5, 'devre kesiti']);
+  assert.match(wireListRows(R).find((r) => r.key === 'W21').note, /kesit: besleme kesiti \(dağıtım\)/);
+  // besleme iletkeni olmayan panoda eski davranış: devre kesiti
+  const strip = (d) => ({ ...d, wires: (d.wires || []).filter((q) => !q.feed) });
+  const M2 = { ...M, devices: M.devices.map(strip), byTag: new Map([...M.byTag].map(([k, d]) => [k, strip(d)])) };
+  const R2 = routeAll(M2, [CONNS[0]]);
+  assert.deepEqual([R2.wires[0].cs, R2.wires[0].csSrc], [2.5, 'devre kesiti']);
+});
+
+test('düzeltme: bir uca üç ve daha çok tel → ikiz yüksük değil, "uygun değil" + TEL.UC (uç başına tek bulgu)', () => {
+  assert.equal(ferruleFor(2.5, { n: 1 }).end, 'yüksük');
+  assert.equal(ferruleFor(2.5, { n: 2 }).end, 'ikiz yüksük');
+  assert.equal(ferruleFor(2.5, { twin: true }).end, 'ikiz yüksük', 'eski arayüz');
+  const f3 = ferruleFor(2.5, { n: 3 });
+  assert.deepEqual([f3.end, f3.ferrule, f3.over, f3.n], ['uygun değil (3 tel)', '', true, 3]);
+  assert.equal(ferruleFor(35, { n: 3 }).end, 'pabuç', 'cıvatalı pabuç yığılabilir');
+  const { M } = samplePanel();
+  const R = routeAll(M, CONNS.slice(0, 2).concat([CONNS[8]])); // -Q1:2 → W1, W2, W9
+  const uc = R.findings.filter((f) => f.code === 'TEL.UC');
+  assert.equal(uc.length, 1);
+  assert.equal(uc[0].data.pin, '-Q1:2');
+  assert.equal(uc[0].clause, REFS.ferrule);
+  assert.ok(R.wires.every((w) => w.from.ferrule.over), 'üç telin de kaynak ucu işaretli');
+  assert.ok(R.wires.every((w) => !/ikiz/.test(w.from.ferrule.end)));
+  // iki tel: bulgu yok, ikiz yüksük
+  const R2 = routeAll(M, CONNS.slice(0, 2));
+  assert.deepEqual(R2.findings, []);
+  assert.equal(R2.wires[0].from.ferrule.end, 'ikiz yüksük');
+});
+
+test('düzeltme: kaplama INSERT dönüşümünü (döndürme, ölçek, aynalama) uygular', () => {
+  const { M, L } = samplePanel();
+  const R = routeAll(M, CONNS.slice(0, 1));
+  const plate = { x: L.plate.x0, y: L.plate.y0 };
+  const base = overlayEntities(R, { origin: [1000, 500], plate, k: 0.5 })[0].vertices;
+  // birim matris + öteleme = eski davranış
+  const same = overlayEntities(R, { plate, k: 0.5, matrix: [1, 0, 0, 1, 1000, 500] })[0].vertices;
+  assert.deepEqual(same, base);
+  // 90° döndürme: (x, y) → (ox − y, oy + x)
+  const rot = overlayEntities(R, { plate, k: 0.5, matrix: [0, 1, -1, 0, 1000, 500] })[0].vertices;
+  const lx = (35 + 88.75) * 0.5, ly = (35 + 576) * 0.5;
+  near(rot[0].x, 1000 - ly); near(rot[0].y, 500 + lx);
 });
