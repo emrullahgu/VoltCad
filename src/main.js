@@ -175,6 +175,7 @@ setHost({
   app, editor, renderer, get doc() { return editor.doc; }, get modelDoc() { return doc; }, h, $, openDlg, toast, fmt,
   saveBlob: (...a) => saveBlob(...a), project: () => panelProject, saveProject: () => savePanel(), unitMm: () => unitToMeter(doc.units) * 1000,
   renderLayers: () => renderLayers(), confirm: (...a) => confirmDialog(...a),
+  setProject: (p) => setPanelProject(p), // d3d/agtasarim: sihirbaz projeyi değiştirince geçerli pano eşlemesi
 });
 
 // ---------- Üst çubuk ----------
