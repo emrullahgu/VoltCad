@@ -67,26 +67,32 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 
 ### Katsayılar (tablo yerine türetme)
 
-- **γ** = λ1²/(2π), λ1 birinci mod öz değeri: basit–basit π (γ = 1,571), ankastre–basit 3,9266 (2,454), iki ucu ankastre 4,7300 (3,561).
-  Eşit açıklıklı sürekli kirişte birinci mod her açıklıkta basit mesnetli moddur (γ = π/2). Standart Tablo 3 değerleri sürekli kiriş için
-  farklıdır; lisanslı metinden **elle girilebilir**.
+- **γ** = λ1²/(2π), λ1 düzgün yükün uyardığı (simetrik) birinci modun öz değeri: basit–basit π (γ = 1,571), ankastre–basit 3,9266
+  (2,454), iki ucu ankastre 4,7300 (3,561). Sürekli kirişte her açıklığın basit mesnetli modu (γ = π/2) antisimetriktir ve düzgün
+  elektromanyetik yükle uyarılmaz: 2 eşit açıklıkta simetri gereği orta mesnette eğim sıfırdır → her açıklık ankastre–basit (γ ≈ 2,454);
+  ≥ 3 açıklıkta iç açıklıklar aynı yönde eğilir, mesnetlerde eğim sıfırdır → ankastre–ankastre (γ ≈ 3,561). Bu değerler IEC 60865-1
+  Tablo 3 ile uyumludur; frekans denklemlerinin (tan λ = tanh λ, cos λ·cosh λ = 1) bağımsız sayısal kökleriyle test edilir.
 - **α**: düzgün yayılı yükte statik mesnet tepkileri (basit 0,5/0,5; ankastre–basit 0,625/0,375; iki açıklık 0,375/1,25; üç açıklık 0,4/1,1).
 - **β**: "elastik" esasta en büyük elastik moment/(F·l/8) — basit 1; ankastre–basit 1; iki ucu ankastre 8/12; iki açıklık 1; ≥ 3 açıklık 0,8
-  (güvenli taraf, **varsayılan**). "Plastik" esasta plastik göçme momenti/(F·l/8) — basit 1; ankastre–basit ve sürekli kirişin uç açıklığı 0,686;
-  iki ucu ankastre 0,5.
+  (güvenli taraf, **varsayılan**). "Plastik" esasta plastik göçme momenti/(F·l/8) — basit 1; iki ucu ankastre 0,5; ankastre–basit ve sürekli
+  kiriş 0,73 (ideal plastik mafsal çözümü 8/11,657 = 0,686 verir; standart Tablo 3 bu durumlar için 0,73 kullandığından güvenli taraf
+  olarak 0,73 alınır).
 - **Vσ, Vr, VF**: "Basit" yöntemde en büyük değerler: Vσ·Vr = 1 (üç fazlı tekrar kapama varsa Vr = 1,8); VF·Vr plastik sınırla:
   σtot ≥ 0,8·R′p0,2 → 1; 0,8·R′p0,2 > σtot ≥ 0,8·R′p0,2/2,7 → 0,8·R′p0,2/σtot; daha küçük → 2,7.
   "Doğal frekans" yönteminde tek serbestlik dereceli kiriş modeli ẍ + 2ζωc·ẋ + ωc²·x = ωc²·g(t) RK4 ile çözülür; g(t) üç fazlı orta iletkende
   i2·(i3 − i1)/((√3/2)·κ²), iki fazlıda i²/κ² (akımlar sönümlü DC bileşenli, τ κ'dan). En kötü faz açısı taranır; VF = en büyük |x|
   (arıza süresince ve kesildikten sonraki serbest titreşim genliği). Vσ = min(1, VF), VF·Vr = min(VF·Vr, plastik sınır). Bu bir
   **program hesabıdır**; standart Şekil 4 eğrilerinin yerine geçmez — eğri değerleri elle girilebilir (Vσ, VF alanları).
+  Başarım: sonuç girdiye göre önbelleklenir; fc/f ≥ 10 (yarı statik bölge) iken benzetim DC bileşeni sönene dek (8τ + 2 periyot,
+  en az 0,1 s) yapılır — sonrasında kuvvet tepeleri küçülür, serbest titreşim genliği sona eklenen serbest genlikle kapsanır.
 
 ### Kabuller
 
 - Ana iletken alt iletkenleri varsayılan olarak bağımsız eğilir (Z = n·Zs, güvenli taraf). "Rijit" seçeneği tam bileşik kesittir
   (Steiner); yalnız gerçekten rijit bağlantı parçalarında geçerlidir.
 - Bara kaydı dik yerleşimde yüz yüze (b = genişlik, d = kalınlık, alt iletkenler fazlar doğrultusunda), yatık yerleşimde kuvvet yönündeki
-  boyut genişlik kabul edilir. Farklı düzenler elle girilir.
+  boyut genişlik kabul edilir. Alt iletken açıklığı her iki yerleşimde bir bara kalınlığıdır (açıklık alanı girilmişse o). Farklı düzenler
+  elle girilir.
 - Malzeme: E, yoğunluk, özgül ısı genel mühendislik değerleri; **Rp0,2 değerleri tipiktir** — malzeme sertifikasından girilmelidir (uyarı verilir).
 - ip pano alanlarından: "hesaplanan" = n·Ik3 (IEC 61439-1 Tablo 7 n), "anma" = Ipk (elle ya da n·Icw). κ = ip/(√2·Ik).
 
@@ -156,7 +162,9 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   "bağımsız" ve "tam rijit" uçlarıyla temsil edilir; ara değer elle Z/β ile verilmelidir.
 - Pano cetvelindeki eski tek panoluk ΔU hesabı (`panel.js computePanel` besleme satırı) bara kanalını bilmez ve besleme kablosunun kesitini
   kullanmaya devam eder; bara kanalı ΔU'su BARAKANALI tablosunda, raporda ve ağ yük akışında (YUKAKISI) doğrudur.
-- Kanal başı kısa devre akımı proje zincirinin kablo empedanslarıyla hesaplanır (üst pano beslemesi de bara kanalıysa küçük fark olabilir);
-  ağ kısa devresi (KISADEVRE) bara kanalı empedansını tam kullanır.
+- Klasik proje zinciri (`sc60909.projectShortCircuit`, pano cetvelindeki Ik3 ve buna bağlı BARAKUVVET ip'si, kesici denetimleri) pano
+  beslemesi bara kanalıysa kablo bağıntısı yerine tipin R′20 / X′ değerlerini kullanır (`feederBuswayZ`); faz-PE döngüsü (Ze) de
+  c = 1,2·(R′20 + R′pe)·L + j·2·X′·L ile bara kanalından alınır. Besleme satırındaki eski kablo kesiti (S) sonucu etkilemez. Ağ kısa
+  devresi (KISADEVRE) ile aynı Ik3 elde edilir (test).
 - Yangın bölgesinde Ikmin azalması (koruma cihazının açma koşulu) ayrıca hesaplanmaz; iki parçalı direnç çarpanı `fireZoneDrop().factor`
   ile raporlanır.

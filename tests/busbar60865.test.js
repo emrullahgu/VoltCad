@@ -1,6 +1,8 @@
 // IEC 60865-1 rijit bara kısa devre kuvvetleri (src/busbar-calc.js) — Dalga 3B "busbar".
 // Örnek hesaplar IEC 60865-2 TARZINDADIR ama standarttaki örnek değil: girdiler kendi seçimimiz, beklenen değerler testte bağıntılardan
-// ve bağımsız kaba kuvvet (filaman toplamı) ile elle hesaplanır; kabul ±%2.
+// ve bağımsız kaba kuvvet (filaman toplamı) ile elle hesaplanır; kabul ±%2. Bu örnekler kodun iç tutarlılığını gösterir; yayımlanmış
+// IEC 60865-2 örneği (lisanslı metin) burada YOKTUR. Kaynaktan bağımsız doğrulamalar tests/busbar-fix.test.js içindedir: zaman alanında
+// doğrudan Biot–Savart kuvvet tepesi ↔ Fm3 ve kiriş frekans denklemlerinin sayısal kökleri ↔ γ.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

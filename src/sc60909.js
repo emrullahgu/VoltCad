@@ -66,6 +66,23 @@ export function cableLoopZ({ L, S, Spe, mat = 'Cu', x = 0.08, n = 1, c = 1.2 }) 
 }
 
 /**
+ * d3b/busbar-fix: pano beslemesi bara kanalıysa (feeder.busway; tip kopyası, src/net/busway.js normBuswayRef biçimi) dal empedansı
+ * kablo bağıntısı yerine tipin birim boy değerlerinden: R = R′20·L, X = X′·L (R′, X′ mΩ/m; 20 °C, en büyük akım).
+ * loop: faz-PE döngüsü (sıcak iletken c = 1,2): R = c·(R′20 + R′pe)·L, X = 2·X′·L (cableLoopZ ile aynı kabul; R′pe yoksa R′20).
+ * Bara kanalı yoksa / geçersizse null (çağıran kablo bağıntısına döner — eski davranış). busway.js sc60909'u içe aktardığı için
+ * döngüsel bağımlılık olmasın diye burada yeniden yazıldı (busway.js buswayZ ile aynı bağıntı).
+ */
+export function feederBuswayZ(f, { loop = false, c = 1.2 } = {}) {
+  const bw = f?.busway;
+  const n = (v) => { const x = +String(v ?? '').replace(',', '.'); return Number.isFinite(x) && x > 0 ? x : null; };
+  if (!bw || typeof bw !== 'object' || !n(bw.R20) || !n(bw.In)) return null;
+  const L = n(f.L) ?? n(bw.L) ?? 0;
+  const R20 = n(bw.R20) / 1000, X = (n(bw.X) ?? 0) / 1000, Rpe = (n(bw.Rpe) ?? n(bw.R20)) / 1000;
+  if (loop) return { R: c * (R20 + Rpe) * L, X: 2 * X * L };
+  return { R: R20 * L, X: X * L };
+}
+
+/**
  * Proje zinciri: kaynak (şebeke + trafo) → kök panoların beslemesi → tali panolar.
  * @param {object} src {SkQ, Sr, uk, Pk, Ur, c}
  * @param {object[]} list panolar
@@ -84,7 +101,7 @@ export function projectShortCircuit(src, list) {
     const par = pn.parent && byName.get(pn.parent);
     const base = par && depth < 50 ? zOf(par, depth + 1) : Z0;
     const f = pn.feeder || {};
-    const Z = add(base, cableZ({ L: f.L, S: f.S, mat: f.mat, x: pn.x ?? 0.08, n: f.n }));
+    const Z = add(base, feederBuswayZ(f) || cableZ({ L: f.L, S: f.S, mat: f.mat, x: pn.x ?? 0.08, n: f.n })); // d3b/busbar-fix: bara kanalı beslemesi
     out.set(pn.name, { Z, sc: shortCircuit(Z, { Un, c }) });
     return Z;
   };

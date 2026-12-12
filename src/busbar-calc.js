@@ -22,7 +22,9 @@
 //   q (plastiklik katsayısı) = Zplastik / Zelastik: dikdörtgen 1,5; dolu daire 16/(3π) ≈ 1,70; boru 16D(D³−d³)/(3π(D⁴−d⁴)).
 // Mesnet kuvveti:    Fd = VF·Vr·α·Fm                                                   (IEC 60865-1 eş. 11)
 // Doğal frekans:     fc = (γ/l²)·√(E·J/m′)                                              (IEC 60865-1 eş. 12)
-//   γ = λ1²/(2π), λ1: kirişin birinci mod öz değeri (basit–basit π; ankastre–basit 3,9266; ankastre–ankastre 4,7300).
+//   γ = λ1²/(2π), λ1: düzgün yükün uyardığı (simetrik) birinci modun öz değeri (basit–basit π; ankastre–basit 3,9266;
+//   ankastre–ankastre 4,7300). Sürekli kirişte simetrik mod: 2 açıklık → orta mesnette eğim 0 (her açıklık ankastre–basit),
+//   ≥ 3 açıklık → iç açıklıklar aynı yönde eğilir, mesnetlerde eğim 0 (ankastre–ankastre).
 // Isıl dayanım (adyabatik, IEC 60865-1 madde 6 yaklaşımı):
 //   Sthr(Tkr) = (1/√Tkr)·√[(κ20·c·ρ/α20)·ln((1 + α20(θe − 20)) / (1 + α20(θb − 20)))]    Sth = Ith/S ≤ Sthr·√(Tkr/Tk)
 import { RHO20, ALPHA20 } from './losses.js';
@@ -39,7 +41,7 @@ export const REFS = {
   support: 'IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)',
   freq: 'IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)',
   thermal: 'IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)',
-  example: 'IEC 60865-2 (hesap örnekleri) — testte kendi sayısal tablomuzla karşılaştırma',
+  example: 'IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)',
   cabinet: 'IEC 61439-1:2011 md. 5.3.3 / 5.3.4 (Ipk / Icw) — src/cabinet.js ratingCheck (salt okuma)',
 };
 
@@ -61,16 +63,19 @@ const gammaOf = (lam) => (lam * lam) / (2 * Math.PI);
  *   alphaA / alphaB: düzgün yayılı yükte dış (A) ve iç (B) mesnet tepkisinin toplam yüke oranı (statik)
  *   betaEl: en büyük elastik moment / (F·l/8)   (basit 1; ankastre–basit 1 [ankastre uçta ql²/8]; iki ankastre 8/12;
  *           iki açıklık 1 [orta mesnette ql²/8]; ≥ 3 açıklık 0,8 [ilk iç mesnette 0,1·ql²])
- *   betaPl: plastik göçme momenti / (F·l/8)    (basit 1; ankastre–basit ve sürekli kirişin uç açıklığı 8/11,657 = 0,686;
- *           iki ankastre 8/16 = 0,5)
- *   gamma: γ = λ1²/(2π). Eşit açıklıklı sürekli kirişte birinci mod her açıklıkta basit mesnetli moddur (γ = π/2).
+ *   betaPl: plastik göçme momenti / (F·l/8)    (basit 1; iki ankastre 8/16 = 0,5; ankastre–basit ve sürekli kiriş: ideal plastik
+ *           mafsal çözümü 8/11,657 = 0,686'dır, ancak standart Tablo 3 bu durumlar için 0,73 kullanır — güvenli taraf için 0,73 alınır)
+ *   gamma: γ = λ1²/(2π), düzgün yükün uyardığı simetrik birinci mod. Sürekli kirişte basit mesnetli açıklık modu (γ = π/2)
+ *          antisimetriktir ve düzgün yükle uyarılmaz: 2 açıklıkta simetri gereği orta mesnette eğim 0 → ankastre–basit (γ ≈ 2,454);
+ *          ≥ 3 açıklıkta iç açıklıklar mesnetlerde eğimsiz → ankastre–ankastre (γ ≈ 3,561). (d3b/busbar-fix)
  */
+const BETA_PL_FS = 0.73;
 export const SUPPORTS = {
   ss: { label: 'Tek açıklık, iki ucu basit mesnetli', alphaA: 0.5, alphaB: 0.5, betaEl: 1, betaPl: 1, gamma: gammaOf(LAMBDA.ss) },
-  fs: { label: 'Tek açıklık, A ankastre – B basit', alphaA: 0.625, alphaB: 0.375, betaEl: 1, betaPl: 8 / 11.657, gamma: gammaOf(LAMBDA.fs) },
+  fs: { label: 'Tek açıklık, A ankastre – B basit', alphaA: 0.625, alphaB: 0.375, betaEl: 1, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.fs) },
   ff: { label: 'Tek açıklık, iki ucu ankastre', alphaA: 0.5, alphaB: 0.5, betaEl: 8 / 12, betaPl: 0.5, gamma: gammaOf(LAMBDA.ff) },
-  c2: { label: 'Sürekli kiriş, 2 eşit açıklık', alphaA: 0.375, alphaB: 1.25, betaEl: 1, betaPl: 8 / 11.657, gamma: gammaOf(LAMBDA.ss) },
-  c3: { label: 'Sürekli kiriş, ≥ 3 eşit açıklık', alphaA: 0.4, alphaB: 1.1, betaEl: 0.8, betaPl: 8 / 11.657, gamma: gammaOf(LAMBDA.ss) },
+  c2: { label: 'Sürekli kiriş, 2 eşit açıklık', alphaA: 0.375, alphaB: 1.25, betaEl: 1, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.fs) },
+  c3: { label: 'Sürekli kiriş, ≥ 3 eşit açıklık', alphaA: 0.4, alphaB: 1.1, betaEl: 0.8, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.ff) },
 };
 /** Alt iletken (aralayıcılar arası, iki ucu ankastre kabulü) γ */
 export const GAMMA_SUB = gammaOf(LAMBDA.ff);
@@ -234,9 +239,22 @@ export function forceShape({ phases = 3, kappa = 1.8, f = 50 } = {}) {
  * Tek serbestlik dereceli kiriş modeli: ẍ + 2ζωc·ẋ + ωc²·x = ωc²·g(t), x(0) = ẋ(0) = 0; RK4.
  * VF = en büyük |x| (arıza süresince ve arıza kesildikten sonraki serbest titreşim genliği √(x² + (ẋ/ωc)²)) — en kötü φ taranır.
  * Statik (çok rijit) sınırda VF → max|g| ≈ 1. Program hesabıdır; standart eğrilerinin yerine geçmez (elle Vσ / VF girilebilir).
- * @returns {{VF, gMax, phi, ratio, quasiStatic}}
+ * Başarım (d3b/busbar-fix): sonuçlar girdiye göre önbelleklenir (her yeniden çizimde / kural değerlendirmesinde tekrar çözülmez) ve
+ * fc/f ≥ 10 (yarı statik bölge, f ve 2f rezonansından uzak) iken benzetim süresi DC bileşeni sönene dek (8τ + 2 periyot, en az 0,1 s)
+ * kısaltılır: sonrasında kuvvetin tepeleri küçülür, serbest titreşim genliği sabit kalır ve sona eklenen serbest genlik ile kapsanır.
+ * full: true → kısaltma ve önbellek yok (test / karşılaştırma).
+ * @returns {{VF, gMax, phi, ratio, quasiStatic, Tsim}}
  */
-export function dynamicResponse({ fc, f = 50, kappa = 1.8, phases = 3, Tk = 0.1, zeta = 0, nPhi = 36 } = {}) {
+const DYN_CACHE = new Map();
+const DYN_CACHE_MAX = 128;
+export function dynamicResponse(o = {}) {
+  const key = o.full ? null : JSON.stringify([o.fc, o.f ?? 50, o.kappa ?? 1.8, o.phases ?? 3, o.Tk ?? 0.1, o.zeta ?? 0, o.nPhi ?? 36]);
+  if (key && DYN_CACHE.has(key)) return { ...DYN_CACHE.get(key) };
+  const r = dynamicResponseRaw(o);
+  if (key) { if (DYN_CACHE.size >= DYN_CACHE_MAX) DYN_CACHE.delete(DYN_CACHE.keys().next().value); DYN_CACHE.set(key, r); }
+  return { ...r };
+}
+function dynamicResponseRaw({ fc, f = 50, kappa = 1.8, phases = 3, Tk = 0.1, zeta = 0, nPhi = 36, full = false } = {}) {
   const g = forceShape({ phases, kappa, f });
   const T = Math.min(Math.max(num(Tk, 0.1), 0.01), 1);
   const ratio = fc / f;
@@ -247,8 +265,15 @@ export function dynamicResponse({ fc, f = 50, kappa = 1.8, phases = 3, Tk = 0.1,
   for (const phi of phis) for (let t = 0; t <= Math.min(T, 0.1) + 1e-12; t += dtg) { const v = Math.abs(g(t, phi)); if (v > gMax) { gMax = v; phiG = phi; } }
   if (!(fc > 0) || ratio > 40) return { VF: gMax, gMax, phi: phiG, ratio, quasiStatic: true };
   const wc = 2 * Math.PI * fc, z = Math.max(0, num(zeta, 0));
-  const dt = Math.min(1 / (f * 400), 1 / (fc * 80));
-  const steps = Math.ceil(T / dt);
+  // adım: periyot başına 80 (yarı statik bölgede kısaltılmış süre boyunca 40 yeterli — RK4 genlik hatası < %0,1)
+  const dt = Math.min(1 / (f * 400), 1 / (fc * (!full && ratio >= 10 ? 40 : 80)));
+  let Tsim = T;
+  if (!full && ratio >= 10) {
+    const rx = rxFromKappa(kappa);
+    const tau = rx === 0 ? Infinity : rx === Infinity ? 0 : 1 / (2 * Math.PI * f * rx);
+    if (Number.isFinite(tau)) Tsim = Math.min(T, Math.max(0.1, 8 * tau + 2 / f));
+  }
+  const steps = Math.ceil(Tsim / dt);
   let best = 0, phiB = 0;
   for (const phi of phis) {
     let x = 0, v = 0, t = 0, mx = 0;
@@ -267,7 +292,7 @@ export function dynamicResponse({ fc, f = 50, kappa = 1.8, phases = 3, Tk = 0.1,
     if (free > mx) mx = free;
     if (mx > best) { best = mx; phiB = phi; }
   }
-  return { VF: best, gMax, phi: phiB, ratio, quasiStatic: false };
+  return { VF: best, gMax, phi: phiB, ratio, quasiStatic: false, Tsim };
 }
 
 /**
@@ -335,12 +360,13 @@ export function ipFromCabinet(pn, res, { basis = 'auto' } = {}) {
 
 /**
  * Isıl hesabın bara kaydından (ext.thermal.panels[pano].bus) geometri: dik yerleşimde yüz yüze (b = genişlik, d = kalınlık),
- * yatık yerleşimde (flat) kuvvet yönündeki boyut genişliktir (b = kalınlık, d = genişlik). Kayıt değişmez.
+ * yatık yerleşimde (flat) kuvvet yönündeki boyut genişliktir (b = kalınlık, d = genişlik). Alt iletken açıklığı her iki durumda bir
+ * bara kalınlığıdır (üst üste yatık baralar da kalınlık kadar aralıkla dizilir; d3b/busbar-fix). Kayıt değişmez.
  */
 export function barFromThermal(bus) {
   const g = barGeometry(bus);
   if (!g) return null;
-  return g.flat ? { b: g.t, d: g.w, n: g.n, subAxis: 'y', gap: g.w, size: g.size, mat: g.mat, L: g.L } : { b: g.w, d: g.t, n: g.n, subAxis: 'x', gap: g.t, size: g.size, mat: g.mat, L: g.L };
+  return g.flat ? { b: g.t, d: g.w, n: g.n, subAxis: 'y', gap: g.t, size: g.size, mat: g.mat, L: g.L } : { b: g.w, d: g.t, n: g.n, subAxis: 'x', gap: g.t, size: g.size, mat: g.mat, L: g.L };
 }
 
 // ---------------------------------------------------------------- tam hesap
