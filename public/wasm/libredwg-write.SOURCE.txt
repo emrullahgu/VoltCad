@@ -1,0 +1,7 @@
+libredwg-write.mjs / libredwg-write.wasm — VoltCAD çatal derlemesi (deneysel DWG R2000 yazma)
+LibreDWG: https://github.com/LibreDWG/libredwg etiket 0.14 commit d9468ae9 (GPL-3.0-or-later)
+Yamalar: tools/libredwg-web-build/patches/0001-voltcad-libredwg-0.14.patch — sarmalayıcı: tools/libredwg-web-build/src/voltcad_dxf2dwg.c
+Derleme: tools/libredwg-web-build/build.sh — emcc 7.0.1 (ac0578743420bcbe9a4f77d0b6599c25f8d43702)
+Not: modül ilk olarak voltcad-dxf2dwg.{mjs,wasm} adıyla derlendi; VoltCAD işçisi locateFile/instantiateWasm ile libredwg-write.wasm dosyasını verir.
+d17214e8596a78e04dfbb356c16112bf593236d43fb8f8467430f22ff4fbea20  libredwg-write.mjs
+f2c1b3b8f0a98568a637d149d56a7911e78c2052be6f791941a57032c92b2ff9  libredwg-write.wasm

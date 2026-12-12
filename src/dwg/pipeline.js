@@ -1,0 +1,147 @@
+// DWG yazma hattı: DXF 2004 metni → (çatal LibreDWG WASM dxf_read + dwg_write R2000 | yerleşik JS R2000 yazıcı)
+// → aynı LibreDWG WASM ile yeniden okuma → envanter karşılaştırması. İşçi (src/dwgwriter.worker.js) ve testler bunu kullanır.
+// Saf modül: LibreDWG örneği (lib) ve isteğe bağlı çatal modülü (fork) dışarıdan verilir.
+import { dxfToDwgR2000 } from './r2000.js';
+import { scanDxf } from './dxfscan.js';
+import { expectedFromDxf, inventoryFromLibredwg, compareInventories } from './selfcheck.js';
+import { prepareDxfForDwg, dwgErrorNames } from './forkprep.js';
+
+export const DWG_VERSION_LABEL = 'R2000 (AC1015)';
+/** LibreDWG hata kodlarında "kritik" eşiği (DWG_ERR_CRITICAL = 128) */
+export const DWG_ERR_CRITICAL = 128;
+
+/**
+ * Emscripten modül örneğini çatal sözleşmesine uyarla: {FS, dxf_to_dwg(girdi, çıktı, sürüm) → kod, version, lastErrors()}.
+ * Desteklenen iki biçim (tools/libredwg-web-build/README.md):
+ *   a) public/wasm/libredwg-write.mjs (C sarmalayıcı): _vc_dxf2dwg / _vc_last_read_error / _vc_last_write_error / _vc_libredwg_version + ccall
+ *   b) embind biçimi: dxf_to_dwg(girdi, çıktı, 'R2000')
+ * @returns {object|null} uyumsuzsa null
+ */
+export function adaptFork(M) {
+  if (!M || !M.FS) return null;
+  if (typeof M.dxf_to_dwg === 'function') return M.__vcAdapted ? M : { FS: M.FS, dxf_to_dwg: (i, o, v) => M.dxf_to_dwg(i, o, v), version: String(M.version || ''), lastErrors: () => null, __vcAdapted: true };
+  if (typeof M._vc_dxf2dwg === 'function' && typeof M.ccall === 'function') {
+    let version = '';
+    try { version = typeof M.UTF8ToString === 'function' && M._vc_libredwg_version ? M.UTF8ToString(M._vc_libredwg_version()) : ''; } catch { /* yok say */ }
+    return {
+      FS: M.FS, version: version ? `LibreDWG ${version}` : 'LibreDWG',
+      dxf_to_dwg: (i, o) => M.ccall('vc_dxf2dwg', 'number', ['string', 'string', 'number'], [i, o, 0]),
+      lastErrors: () => ({ read: M._vc_last_read_error?.() | 0, write: M._vc_last_write_error?.() | 0 }),
+      __vcAdapted: true,
+    };
+  }
+  return null;
+}
+
+/**
+ * Çatal WASM ile DXF → DWG: önce LibreDWG uyumlu DXF ön-işlemesi (forkprep.js), sonra dxf_read + dwg_write R2000.
+ * Not: LibreDWG'nin DXF okuyucusu küresel durum tutar; işçi her dönüşümde TEMİZ bir modül örneği verir.
+ * @returns {{bytes: Uint8Array, rc: number, prepared: string, prep: object, errors: object|null}}
+ */
+export function forkWrite(forkIn, dxfText) {
+  const fork = adaptFork(forkIn);
+  if (!fork) throw new Error('Çatal WASM yazma işlevi yok');
+  const inP = '/vc_in.dxf', outP = '/vc_out.dwg';
+  const { text: prepared, report: prep } = prepareDxfForDwg(dxfText);
+  try {
+    try { if (fork.FS.analyzePath(outP, false).exists) fork.FS.unlink(outP); } catch { /* yok say */ }
+    fork.FS.writeFile(inP, new TextEncoder().encode(prepared));
+    let rc;
+    try { rc = fork.dxf_to_dwg(inP, outP, 'R2000') | 0; } catch (err) { throw new Error(`LibreDWG çöktü (${err?.message || err})`); }
+    const errors = fork.lastErrors?.() || null;
+    if (rc >= DWG_ERR_CRITICAL) throw new Error(`LibreDWG yazma hatası (kod ${rc}: ${dwgErrorNames(rc).join(', ')})`);
+    if (!fork.FS.analyzePath(outP, false).exists) throw new Error(`LibreDWG DWG dosyası üretmedi (kod ${rc})`);
+    const bytes = fork.FS.readFile(outP);
+    if (!bytes?.length) throw new Error('LibreDWG boş DWG üretti');
+    return { bytes, rc, prepared, prep, errors, version: fork.version || '' };
+  } finally {
+    for (const p of [inP, outP]) { try { if (fork.FS.analyzePath(p, false).exists) fork.FS.unlink(p); } catch { /* yok say */ } }
+  }
+}
+
+/** Ön-işleme raporunu okunur notlara çevir */
+export function prepNotes(prep) {
+  const n = [];
+  if (!prep) return n;
+  const hm = Object.entries(prep.handleMap || {});
+  if (hm.length) n.push(`LibreDWG sabit tutamaç çakışması için yeniden numaralandı: ${hm.map(([a, b]) => `${a}→${b}`).join(', ')}`);
+  const dr = Object.entries(prep.droppedObjects || {});
+  if (dr.length) n.push(`R2000'de karşılığı olmayan nesneler çıkarıldı: ${dr.map(([t, c]) => `${t} ×${c}`).join(', ')}`);
+  if (prep.arcDims) n.push(`${prep.arcDims} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı`);
+  if (prep.minserts) n.push(`${prep.minserts} dizili ekleme MINSERT olarak işaretlendi`);
+  if (prep.splines) n.push(`${prep.splines} eğride (kontrol + uydurma noktalı) uydurma noktaları atıldı`);
+  if (prep.mtexts) n.push(`${prep.mtexts} MTEXT'e varsayılan satır aralığı (73=1, 44=1,0) eklendi`);
+  if (prep.addedLayers?.length) n.push(`Tabloda olmayan katmanlar eklendi: ${prep.addedLayers.slice(0, 10).join(', ')}`);
+  if (prep.dimstyle) n.push(`$DIMSTYLE düzeltildi: ${prep.dimstyle}`);
+  return n;
+}
+
+/** LibreDWG sürüm bilgisini metne çevir (nesne {type, hdr, description} ya da dize) */
+const verText = (v) => (v == null ? '' : typeof v === 'object' ? String(v.hdr || v.type || v.description || v.name || '') : String(v));
+
+/** DWG baytlarını LibreDWG ile oku → envanter + LibreDWG hata kodu (okunamazsa {fatal}) */
+export function rereadDwg(lib, bytes, dwgType = 0) {
+  let ptr = null; let error = 0;
+  const wi = lib.wasmInstance;
+  try {
+    if (wi?.FS && typeof wi.dwg_read_file === 'function') {
+      // hata kodunu da almak için sarmalayıcıyı atla (dwg_read_data kodu yalnız konsola yazar)
+      const fn = '/vc_reread.dwg';
+      try { wi.FS.writeFile(fn, bytes); const r = wi.dwg_read_file(fn); ptr = r?.data || null; error = r?.error | 0; } finally { try { if (wi.FS.analyzePath(fn, false).exists) wi.FS.unlink(fn); } catch { /* yok say */ } }
+    } else {
+      const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      ptr = lib.dwg_read_data(ab, dwgType);
+    }
+  } catch { ptr = null; }
+  if (!ptr) return { fatal: true, error };
+  if (error >= DWG_ERR_CRITICAL) { try { lib.dwg_free(ptr); } catch { /* yok say */ } return { fatal: true, error }; }
+  try {
+    const inv = inventoryFromLibredwg(lib, ptr);
+    inv.error = error;
+    try { inv.version = verText(lib.dwg_get_version_type(ptr)); } catch { /* yok say */ }
+    if (!inv.numObjects) return { fatal: true, error };
+    return inv;
+  } finally { try { lib.dwg_free(ptr); } catch { /* yok say */ } }
+}
+
+/**
+ * @param {string} dxfText VoltCAD DXF 2004 çıktısı
+ * @param {{lib: object, fork?: object, backend?: 'auto'|'js'|'wasm', dwgType?: number}} opt
+ * @returns {{bytes: Uint8Array, writer: string, version: string, report: object, check: object, notes: string[], ms: number}}
+ */
+export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', dwgType = 0 } = {}) {
+  const t0 = Date.now();
+  const notes = [];
+  let bytes = null, writer = '', report = { written: {}, skipped: {}, notes: [], remapped: 0 };
+  let scan = scanDxf(dxfText);
+  let native = false, writerVersion = '';
+  if (backend !== 'js' && fork) {
+    try {
+      const fw = forkWrite(fork, dxfText);
+      bytes = fw.bytes; writer = 'libredwg-wasm'; native = true; writerVersion = fw.version;
+      // beklenen envanter ön-işlenmiş DXF'ten (tutamaç eşlemesi ve ARC_DIMENSION → INSERT dahil)
+      scan = scanDxf(fw.prepared);
+      report = { written: {}, skipped: {}, notes: prepNotes(fw.prep), remapped: 0, rc: fw.rc, errors: fw.errors };
+      if (fw.rc) notes.push(`LibreDWG yazma uyarı kodu ${fw.rc} (${dwgErrorNames(fw.rc).join(', ')}; kritik değil)`);
+    } catch (err) {
+      if (backend === 'wasm') throw err;
+      notes.push(`Çatal WASM yazamadı (${err.message}); yerleşik JS yazıcıya geçildi`);
+    }
+  } else if (backend === 'wasm') throw new Error('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı');
+  if (!bytes) { const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
+  const exp = expectedFromDxf(scan, { native });
+  let check;
+  const got = lib ? rereadDwg(lib, bytes, dwgType) : null;
+  if (!got || got.fatal) {
+    check = { ok: false, rows: [], layers: { expected: exp.layers.size, actual: 0, missing: [...exp.layers] }, blocks: { expected: exp.blocks.size, actual: 0, missing: [...exp.blocks] },
+      handles: { expected: exp.handles.size, kept: 0, missing: [], mismatched: [] }, errors: [lib ? `Yazılan DWG LibreDWG ile yeniden okunamadı${got?.error ? ` (hata kodu ${got.error})` : ''}` : 'Denetim için LibreDWG yüklenemedi'], warnings: [], fatal: true };
+  } else {
+    check = compareInventories(exp, got, report);
+    check.readError = got.error | 0;
+    check.version = got.version || '';
+    if (got.error) check.warnings.push(`LibreDWG okuma uyarı kodu ${got.error} (kritik değil)`);
+    if (got.version && !/2000|R_2000|AC1015/i.test(got.version)) check.warnings.push(`Okunan sürüm beklenmedik: ${got.version}`);
+    check.objects = got.numObjects;
+  }
+  return { bytes, writer, writerVersion, version: DWG_VERSION_LABEL, report, check, notes, ms: Date.now() - t0 };
+}
