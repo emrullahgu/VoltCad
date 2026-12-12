@@ -5,14 +5,17 @@
 // Bağıntılar (yeniden türetilmiş; standart metni çoğaltılmaz):
 //   T_hücre (ölçüm)  = ölçülen modül (arka yüz) sıcaklığı; yoksa T_ortam + (NOCT − 20 °C) · G / 800 W/m²
 //                      — STRING sıcaklık modeli: src/pv/strings.js cellTemps (aynı işlev çağrılır)
+//                      NOCT/NMOT yoksa T_ortam + ΔT · G / 1000 (ΔT = STRING dTcellDefault, 30 K; tasarım kabulü ışınımla ölçeklenir)
 //   Voc,mod(T)       = Voc,STC · [1 + βVoc/100 · (T − 25)]          (src/pv/strings.js moduleAt — STRING ile aynı)
 //   ΔVoc(G)          = Nc · n · (k·T/q) · ln(G / 1000)               (tek diyot modelinin açık devre bağıntısından; Nc: seri hücre
 //                      sayısı, n: ideallik çarpanı — proje girdisi, varsayılan 1,2; Nc bilinmiyorsa terim atlanır)
 //   Voc,string       = Ns · [Voc,mod(T) + ΔVoc(G)]
 //   Isc,string       = Isc,STC · (G / 1000) · [1 + αIsc/100 · (T − 25)]   (seri stringde akım modül akımıdır)
 //   Sapma            = (ölçülen − beklenen) / beklenen · 100 %;  |sapma| > tolerans (varsayılan %5) → FV.TEST
-//   Yalıtım direnci  : sistem gerilimi (STRING Voc,maks = Ns · Voc(T_min)) sınıfına göre test gerilimi ve en küçük direnç —
-//                      tablo PROJE GİRDİSİDİR (dağıtılan değerler doğrulanmamış başlangıç değeridir); min(R+, R−) ≥ R_min
+//   Yalıtım direnci  : sistem gerilimi sınıfına göre test gerilimi ve en küçük direnç — gerilim dayanağı proje girdisi
+//                      (usysBasis: 'stc125' Ns · Voc,STC · 1,25 · 'tmin' STRING Voc,maks = Ns · Voc(T_min) · 'max' ikisinin büyüğü,
+//                      varsayılan; dayanak lisanslı metinden doğrulanmalı). Tablo PROJE GİRDİSİDİR (dağıtılan değerler doğrulanmamış
+//                      başlangıç değeridir; strict satır: U < uMax); min(R+, R−) ≥ R_min
 // IEC 62446-1:2016+A1:2018 Kategori 1 test rejimi; madde numaraları lisanslı metinden doğrulanmalıdır.
 import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from './strings.js';
 
@@ -43,7 +46,7 @@ export const DEFAULT_RISO = Object.freeze({
   verified: false,
   source: 'IEC 62446-1 yalıtım direnci tablosu (değerler doğrulanmalı — proje girdisi)',
   rows: Object.freeze([
-    Object.freeze({ uMax: 120, testV: 250, min: 0.5 }),
+    Object.freeze({ uMax: 120, testV: 250, min: 0.5, strict: true }),
     Object.freeze({ uMax: 500, testV: 500, min: 1 }),
     Object.freeze({ uMax: null, testV: 1000, min: 1 }),
   ]),
@@ -57,9 +60,16 @@ export const META_FIELDS = [
 export const POLARITY = { '': '—', ok: 'doğru', rev: 'TERS' };
 export const ITEM_RESULTS = { '': '—', ok: 'uygun', fail: 'uygun değil', na: 'uygulanmaz' };
 
+/** Yalıtım testi için sistem gerilimi dayanağı (proje girdisi; lisanslı metinden doğrulanmalı) */
+export const USYS_BASIS = Object.freeze({
+  max: 'ikisinin büyüğü (Ns · Voc,STC · 1,25 ve Ns · Voc(Tmin))',
+  stc125: 'Ns · Voc,STC · 1,25',
+  tmin: 'Ns · Voc(Tmin) (STRING Voc,maks)',
+});
+
 export const COMM_DEFAULTS = Object.freeze({
   cond: Object.freeze({ G: null, Tamb: null, Tmod: null, n: 1.2, irr: true }),
-  tol: 5, tolSpread: 5,
+  tol: 5, tolSpread: 5, usysBasis: 'max',
   riso: DEFAULT_RISO,
   meta: Object.freeze({}), rows: Object.freeze({}), items: Object.freeze({}),
 });
@@ -74,7 +84,7 @@ const sgn = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : 
 /** Yalıtım tablosunu doğrular: satırlar uMax'a göre artan, son satır üst sınırsız */
 export function normalizeRiso(r) {
   const o = r && typeof r === 'object' ? r : DEFAULT_RISO;
-  const rows = (Array.isArray(o.rows) ? o.rows : DEFAULT_RISO.rows).slice(0, 12).map((x) => ({ uMax: numv(x?.uMax), testV: numv(x?.testV), min: numv(x?.min) }))
+  const rows = (Array.isArray(o.rows) ? o.rows : DEFAULT_RISO.rows).slice(0, 12).map((x) => ({ uMax: numv(x?.uMax), testV: numv(x?.testV), min: numv(x?.min), ...(x?.strict === true ? { strict: true } : {}) }))
     .filter((x) => x.testV > 0 && x.min > 0 && (x.uMax == null || x.uMax > 0));
   rows.sort((a, b) => (a.uMax ?? Infinity) - (b.uMax ?? Infinity));
   return { verified: o.verified === true, source: str(o.source) || DEFAULT_RISO.source, rows: rows.length ? rows : DEFAULT_RISO.rows.map((x) => ({ ...x })) };
@@ -94,7 +104,7 @@ export function normalizeComm(c = {}) {
     if (!r || typeof r !== 'object') continue;
     rows[id] = {
       voc: numv(r.voc), isc: numv(r.isc), pol: Object.prototype.hasOwnProperty.call(POLARITY, r.pol ?? '') ? (r.pol ?? '') : '',
-      risoP: numv(r.risoP), risoN: numv(r.risoN), testV: numv(r.testV), G: numv(r.G), Tmod: numv(r.Tmod), note: str(r.note),
+      risoP: numv(r.risoP), risoN: numv(r.risoN), testV: numv(r.testV), G: numv(r.G) > 0 ? numv(r.G) : null, Tmod: numv(r.Tmod), note: str(r.note),
     };
   }
   const items = {};
@@ -104,7 +114,8 @@ export function normalizeComm(c = {}) {
   }
   const meta = {};
   for (const [k] of META_FIELDS) if (o.meta?.[k] != null && str(o.meta[k])) meta[k] = str(o.meta[k]);
-  return { cond, tol: tol > 0 ? tol : COMM_DEFAULTS.tol, tolSpread: tolSpread > 0 ? tolSpread : COMM_DEFAULTS.tolSpread, riso: normalizeRiso(o.riso), meta, rows, items };
+  const usysBasis = Object.prototype.hasOwnProperty.call(USYS_BASIS, o.usysBasis ?? '') ? o.usysBasis : COMM_DEFAULTS.usysBasis;
+  return { cond, usysBasis, tol: tol > 0 ? tol : COMM_DEFAULTS.tol, tolSpread: tolSpread > 0 ? tolSpread : COMM_DEFAULTS.tolSpread, riso: normalizeRiso(o.riso), meta, rows, items };
 }
 
 /**
@@ -131,7 +142,13 @@ export function measurementCellTemp(mod = {}, cond = {}, opts = {}) {
   const Tamb = numv(cond.Tamb);
   if (Tamb == null) return { T: 25, basis: 'STC (ölçüm sıcaklığı girilmedi)' };
   const t = cellTemps(mod, { TambMax: Tamb, G, TcellMin: -100 }, opts);
-  return { T: t.Tmax, basis: t.basis === 'elle' ? 'ölçülen' : `ortam + ${t.basis}` };
+  if (t.basis === 'NOCT' || t.basis === 'NMOT') return { T: t.Tmax, basis: `ortam + ${t.basis}`, notes: [] };
+  // NOCT/NMOT yok: STRING'in tasarım kabulü (ortam + ΔT, en kötü durum) ölçüm anının ışınımıyla ölçeklenir
+  const dT = numv(opts.dTcellDefault) ?? (t.Tmax - Tamb);
+  return {
+    T: Tamb + dT * G / 1000, basis: `ortam + ${f(dT)} K · G/1000`,
+    notes: [`NOCT/NMOT yok: hücre sıcaklığı ortam + ${f(dT)} K · G/1000 W/m² kabul edildi (yaklaşık) — modül sıcaklığını ölçüp girin`],
+  };
 }
 
 /**
@@ -144,6 +161,7 @@ export function expectedString(mod = {}, ns = 1, cond = {}, opts = {}) {
   const G = numv(cond.G) ?? 1000;
   if (numv(cond.G) == null) notes.push('Işınım girilmedi: G = 1000 W/m² (STC) alındı');
   const Tc = measurementCellTemp(mod, cond, opts);
+  if (Tc.notes?.length) notes.push(...Tc.notes);
   const at = moduleAt(mod, Tc.T, opts);
   let dVocG = 0;
   const nc = numv(mod.cellsSeries);
@@ -159,11 +177,17 @@ export function expectedString(mod = {}, ns = 1, cond = {}, opts = {}) {
   };
 }
 
-/** Sistem gerilimine göre yalıtım sınırı: {testV, min, uMax} */
+/** Sistem gerilimine göre yalıtım sınırı: {testV, min, uMax}. strict satır: U < uMax (ör. "< 120 V"); diğerleri U ≤ uMax */
 export function isoLimit(riso, Usys) {
   const t = normalizeRiso(riso);
   const U = numv(Usys) ?? 0;
-  return t.rows.find((r) => r.uMax == null || U <= r.uMax + EPS) || t.rows[t.rows.length - 1];
+  return t.rows.find((r) => r.uMax == null || (r.strict ? U < r.uMax - EPS : U <= r.uMax + EPS)) || t.rows[t.rows.length - 1];
+}
+
+/** Yalıtım testi sistem gerilimi: basis 'max' | 'stc125' | 'tmin' (ns: seri modül, vocStc / vocTmin: modül değerleri) */
+export function systemVoltage(ns, vocStc, vocTmin, basis = COMM_DEFAULTS.usysBasis) {
+  const a = ns * (numv(vocStc) ?? 0) * 1.25, b = ns * (numv(vocTmin) ?? 0);
+  return basis === 'stc125' ? a : basis === 'tmin' ? b : Math.max(a, b);
 }
 
 const dev = (meas, exp) => (meas != null && exp ? ((meas - exp) / exp) * 100 : null);
@@ -186,16 +210,22 @@ export function commissioningModel(o = {}) {
   const tol = comm.tol;
   const list = enumerateStrings(design);
   const notes = [];
-  // sistem gerilimi: en büyük Voc,maks (STRING: Ns · Voc(T_min))
-  const Usys = Math.max(...list.map((s) => s.ns * L.vocTmin));
+  // sistem gerilimi: dayanak proje girdisi (usysBasis), stringlerin en büyüğü
+  const Usys = Math.max(...list.map((s) => systemVoltage(s.ns, mod.Voc_V, L.vocTmin, comm.usysBasis)));
   const iso = isoLimit(comm.riso, Usys);
+  notes.push(`Yalıtım testi sistem gerilimi: ${USYS_BASIS[comm.usysBasis]} = ${f(Usys, 0)} V (dayanak lisanslı metinden doğrulanmalı)`);
+  const rawTol = numv(o.comm?.tol);
+  if (rawTol != null && !(rawTol > 0)) notes.push(`Tolerans %${f(rawTol)} geçersiz: varsayılan ±%${f(COMM_DEFAULTS.tol)} kullanıldı`);
   if (!comm.riso.verified) notes.push(`Yalıtım direnci sınırları doğrulanmamış başlangıç değerleridir (${comm.riso.source}) — proje için doğrulayıp işaretleyin`);
   const findings = [];
   const strings = list.map((s, idx) => {
     const m = comm.rows[s.id] || {};
     const cond = { ...comm.cond, ...(m.G != null ? { G: m.G } : {}), ...(m.Tmod != null ? { Tmod: m.Tmod } : {}) };
     const e = expectedString(mod, s.ns, cond, d.opts);
-    const vocDev = dev(m.voc, e.voc), iscDev = dev(m.isc, e.isc);
+    // ışınım girilmediyse Isc STC'ye göre değerlendirilemez (sahada G ≠ 1000) → denetlenmez
+    const gKnown = cond.G != null;
+    const vocDev = dev(m.voc, e.voc), iscDev = gKnown ? dev(m.isc, e.isc) : null;
+    if (m.isc != null && !gKnown) e.notes.push('Işınım girilmedi: Isc değerlendirilmedi (G girin)');
     const risoMin = m.risoP != null || m.risoN != null ? Math.min(m.risoP ?? Infinity, m.risoN ?? Infinity) : null;
     const st = { voc: null, isc: null, riso: null, pol: null };
     if (vocDev != null) st.voc = Math.abs(vocDev) <= tol + EPS;

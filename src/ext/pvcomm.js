@@ -19,7 +19,7 @@ import {
   analyzePvEarthing, normalizeEarth, earthWorst, MODULE_CLASSES, INVERTER_TYPES, FE_DEVICES, RCD_TYPES, TRI, BOND_MIN, EARTH_VERSION,
 } from '../pv/earthing.js';
 import {
-  commissioningModel, normalizeComm, reportSources, META_FIELDS, POLARITY, ITEM_RESULTS, COMM_VERSION, COMM_REF, fmtTR,
+  commissioningModel, normalizeComm, reportSources, META_FIELDS, POLARITY, ITEM_RESULTS, COMM_VERSION, COMM_REF, fmtTR, USYS_BASIS,
 } from '../pv/commissioning.js';
 import { analyzePvElec, normalizeElec } from '../pv/elecdesign.js';
 import { EARTHING } from '../pv/dcprotect.js';
@@ -349,6 +349,7 @@ function commView() {
     cond.append(h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: c.cond.irr !== false, 'data-k': 'irr', onchange: (e) => { c.cond.irr = e.target.checked; refresh(); } }), 'Voc için ışınım düzeltmesi uygula (modülün seri hücre sayısı gerekir)'));
     addC('Voc / Isc sapma toleransı [%]', numIn(c, 'tol'), '|sapma| > tolerans → FV.TEST');
     addC('Aynı MPPT Voc farkı sınırı [%]', numIn(c, 'tolSpread'));
+    addC('Yalıtım testi sistem gerilimi', selIn(c, 'usysBasis', USYS_BASIS), 'Yalıtım tablosu satırını seçen gerilim dayanağı (proje girdisi; lisanslı metinden doğrulanmalı)');
     // yalıtım tablosu (proje girdisi)
     const riso = c.riso && typeof c.riso === 'object' ? c.riso : (c.riso = normalizeComm({}).riso);
     if (!Array.isArray(riso.rows)) riso.rows = normalizeComm({}).riso.rows;
