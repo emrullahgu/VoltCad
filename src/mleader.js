@@ -1,0 +1,599 @@
+// Yerel çok kılavuzlu not (MLEADER / MULTILEADER) — saf mantık, DOM yok.
+// Kayıt/komutlar: src/ext/annot.js (MLEADER, MLEADERSTYLE, MLEADEREDIT, DEVREBALON) · belge: docs/features/annot.md
+// Testler: tests/mleader.test.js
+//
+// Veri modeli libredwg-web MULTILEADER nesnesiyle aynıdır (geometry.js çizer, dxf2004.js yazar):
+//   leaderSections[{leaderLines[{vertices[]}], lastLeaderLinePoint, doglegVector, doglegLength}], textContent, textAnchor,
+//   textHeight, arrowheadSize, doglegEnabled, doglegLength, landingGap, textDirection, contentType (2 yazı, 1 blok)
+// VoltCAD'in kendi (yerel) MLEADER'ı ek olarak e._ml taşır:
+//   { v:1, style:'Standard', kind:'mtext'|'block', block?:ad, attrs?:{ETİKET:değer}, bs?:blok ölçeği (balon yarıçapı),
+//     ins?:{insertionPoint, xScale, yScale, zScale, rotation, name, attribs[]} }   ins: blok içeriğinin çizim eklemesi (türetilmiş)
+// Yapı ezdxf'in mleader.py modülünü (MIT, © Manfred Moitzi) örnek alır: bağlam verisi (CONTEXT_DATA) → LEADER{ → LEADER_LINE{
+// iç içe bölümleri, MText / blok içerik verisi, stil özelliklerini ezme bayrakları. Kod alınmadı; DXF grup kodları Autodesk
+// DXF başvurusundaki MULTILEADER / MLEADERSTYLE tanımlarıyla doğrulandı.
+import { textWidth, cleanMText } from './geometry.js';
+
+const clone = (o) => (o == null ? o : structuredClone(o));
+const P3 = (x, y) => ({ x, y, z: 0 });
+const xy = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null);
+const unit = (v, d = [1, 0]) => { const L = Math.hypot(v[0], v[1]); return L > 1e-12 ? [v[0] / L, v[1] / L] : d; };
+export const isMLeader = (e) => e?.type === 'MULTILEADER' || e?.type === 'MLEADER';
+/** VoltCAD'in düzenleyebildiği yerel MLEADER mı */
+export const isNativeML = (e) => isMLeader(e) && !!e._ml && !e._xf && !e._pass?.raw;
+
+// ============================================================ stiller (MLEADERSTYLE)
+/**
+ * Stil alanları (0 → yazı yüksekliğinden türetilir):
+ *   kind 'mtext'|'block' · h yazı yüksekliği · asz ok boyu (0: h) · dogleg kırılma (iniş) boyu (0: 2h) · gap yazı boşluğu (0: h/2)
+ *   doglegOn kırılma çizgisi · block içerik bloğu · bs blok ölçeği / balon yarıçapı (0: 1,6h) · frame yazı çerçevesi (yalnız DXF)
+ */
+export const STYLE_DEFAULTS = Object.freeze({ kind: 'mtext', h: 0, asz: 0, dogleg: 0, gap: 0, doglegOn: true, block: '', bs: 0, frame: false });
+export const BALLOON_BLOCK = 'VC_DEVREBALON';
+export const BUILTIN_STYLES = Object.freeze({
+  Standard: { ...STYLE_DEFAULTS, name: 'Standard', desc: 'Yazı içerikli' },
+  DEVREBALON: { ...STYLE_DEFAULTS, name: 'DEVREBALON', kind: 'block', block: BALLOON_BLOCK, desc: 'Devre balonu (devre no / kesit)' },
+});
+const num0 = (v) => { const x = +String(v ?? '').replace(',', '.'); return Number.isFinite(x) && x >= 0 ? x : 0; };
+/** Stil adı: harf, rakam, - _ (en çok 64) */
+export function cleanStyleName(s) { return String(s ?? '').trim().replace(/[^\p{L}\p{N}_\- ]/gu, '').slice(0, 64); }
+export function normalizeStyle(s, name = s?.name) {
+  const o = { ...STYLE_DEFAULTS, ...(s || {}) };
+  return {
+    name: cleanStyleName(name) || 'Standard', desc: String(o.desc || '').slice(0, 120), kind: o.kind === 'block' ? 'block' : 'mtext',
+    h: num0(o.h), asz: num0(o.asz), dogleg: num0(o.dogleg), gap: num0(o.gap), doglegOn: o.doglegOn !== false, bs: num0(o.bs),
+    block: String(o.block || '').slice(0, 255), frame: !!o.frame,
+  };
+}
+/** Belgenin stil tablosu (yerleşikler her zaman vardır); doc._mlStyles: {ad: stil} */
+export function styleTable(doc) {
+  const t = (doc._mlStyles ||= {});
+  for (const [k, v] of Object.entries(BUILTIN_STYLES)) if (!t[k]) t[k] = normalizeStyle(v, k);
+  return t;
+}
+export function getStyle(doc, name) { const t = styleTable(doc); return t[name] || t.Standard; }
+/** Stilin çözülmüş boyutları (h0: varsayılan yazı yüksekliği) */
+export function styleSizes(st, h0 = 2.5) {
+  const h = st.h > 0 ? st.h : h0 > 0 ? h0 : 2.5;
+  return { h, asz: st.asz > 0 ? st.asz : h, dogleg: st.doglegOn === false ? 0 : st.dogleg > 0 ? st.dogleg : 2 * h, gap: st.gap > 0 ? st.gap : h / 2, bs: st.bs > 0 ? st.bs : 1.6 * h };
+}
+/** .vcad saklama biçimi (yalnız kullanıcı stilleri ve değişmiş yerleşikler) */
+export function serializeStyles(doc) {
+  const t = doc._mlStyles;
+  if (!t) return undefined;
+  const out = {};
+  for (const [k, v] of Object.entries(t)) {
+    const n = normalizeStyle(v, k);
+    if (BUILTIN_STYLES[k] && JSON.stringify(n) === JSON.stringify(normalizeStyle(BUILTIN_STYLES[k], k))) continue;
+    out[k] = n;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+export function loadStyles(doc, data) {
+  doc._mlStyles = {};
+  if (data && typeof data === 'object') for (const [k, v] of Object.entries(data).slice(0, 200)) { const n = normalizeStyle(v, k); doc._mlStyles[n.name] = n; }
+  styleTable(doc);
+}
+
+// ============================================================ devre balonu bloğu
+/** Devre balonu: birim yarıçaplı daire, yatay ayırıcı, üstte DEVRE, altta KESIT öznitelikleri (kurgusal VoltCAD tasarımı) */
+export function balloonBlockDef() {
+  const att = (tag, prompt, y, h) => ({ type: 'ATTDEF', layer: '0', colorIndex: 0, tag, prompt, text: '', startPoint: P3(0, y), endPoint: P3(0, y), textHeight: h, rotation: 0, halign: 1, valign: 2, flags: 0 });
+  return {
+    name: BALLOON_BLOCK, basePoint: P3(0, 0), _vc: 'annot',
+    entities: [
+      { type: 'CIRCLE', layer: '0', colorIndex: 0, center: P3(0, 0), radius: 1 },
+      { type: 'LINE', layer: '0', colorIndex: 0, startPoint: P3(-1, 0), endPoint: P3(1, 0) },
+      att('DEVRE', 'Devre no', 0.42, 0.4),
+      att('KESIT', 'Kesit', -0.42, 0.3),
+    ],
+  };
+}
+/** Balon bloğu yoksa ekler (blok tablosu geri alma dışıdır; ensureSymbolBlock gibi) */
+export function ensureBalloonBlock(doc) {
+  if (!doc.blocks.has(BALLOON_BLOCK)) doc.blocks.set(BALLOON_BLOCK, balloonBlockDef());
+  return doc.blocks.get(BALLOON_BLOCK);
+}
+/** Kablo adından kesit yazısı ('NYM 3x2,5' → '3x2,5'); yoksa S mm² */
+export function sectionText(row) {
+  if (!row) return '';
+  const m = /(\d+\s*[xX×]\s*\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)?)/.exec(String(row.cable || ''));
+  if (m) return m[1].replace(/\s+/g, '').replace('×', 'x').replace('.', ',');
+  return row.S ? `${String(row.S).replace('.', ',')} mm²` : '';
+}
+
+// ============================================================ kurma
+/**
+ * Yerel MLEADER kurar.
+ * @param {{leaders:number[][][], landing:number[], text?:string, attrs?:object, style?:object, styleName?:string, h0?:number,
+ *          props?:object, blocks?:Map}} o
+ *   leaders: her kılavuz için [uç, ara köşe…] (iniş noktası hariç) · landing: kılavuzların birleştiği iniş noktası
+ * @returns {object} MULTILEADER varlığı
+ */
+export function buildMLeader(o) {
+  const st = normalizeStyle(o.style || BUILTIN_STYLES.Standard, o.styleName || o.style?.name);
+  const z = styleSizes(st, o.h0);
+  const L = o.landing;
+  const leaders = (o.leaders || []).filter((l) => Array.isArray(l) && l.length);
+  const last = leaders[0]?.[leaders[0].length - 1] || [L[0] - 1, L[1]];
+  const dir = L[0] >= last[0] ? 1 : -1;
+  const e = {
+    type: 'MULTILEADER', ...(o.props || {}),
+    contentType: st.kind === 'block' ? 1 : 2,
+    textHeight: z.h, arrowheadSize: z.asz, doglegEnabled: z.dogleg > 0, doglegLength: z.dogleg, landingGap: z.gap,
+    textDirection: P3(1, 0), textWidth: 0, textLineSpacingFactor: 1, textContent: st.kind === 'block' ? '' : String(o.text ?? ''),
+    leaderSections: [{
+      leaderLines: leaders.map((pts) => ({ vertices: pts.map((p) => P3(p[0], p[1])) })),
+      lastLeaderLinePoint: P3(L[0], L[1]), doglegVector: P3(dir, 0), doglegLength: z.dogleg,
+    }],
+    _ml: { v: 1, style: st.name, kind: st.kind, ...(st.kind === 'block' ? { block: st.block || BALLOON_BLOCK, attrs: { ...(o.attrs || {}) }, bs: z.bs } : {}) },
+  };
+  layoutMLeader(e, o.blocks);
+  return e;
+}
+
+/** Yazı genişliği tahmini (geometry.js ölçüsüyle; tarayıcıda Arial, düğümde karakter sayısı) */
+export function textExtent(text, h) {
+  const lines = cleanMText(String(text || '')).split('\n');
+  let w = 0;
+  for (const s of lines) w = Math.max(w, textWidth(s, h));
+  return { w, n: lines.length };
+}
+
+/**
+ * Türetilmiş alanları yeniler: yazı konumu (textAnchor) ve blok içeriğinin eklemesi (_ml.ins).
+ * Kılavuz uçları ve iniş noktası değişmez. Yazı ilk satırı iniş çizgisi hizasında, kırılma ucundan gap kadar uzakta.
+ */
+export function layoutMLeader(e, blocks = null) {
+  const sec = e.leaderSections?.[0];
+  const L = xy(sec?.lastLeaderLinePoint);
+  if (!L) return e;
+  const d = unit(xy(sec.doglegVector) || [1, 0]);
+  const dl = e.doglegEnabled === false ? 0 : +(sec.doglegLength ?? e.doglegLength) || 0;
+  const end = [L[0] + d[0] * dl, L[1] + d[1] * dl];
+  const h = +e.textHeight || 2.5, gap = e.landingGap ?? h / 2;
+  const ml = e._ml;
+  if (ml?.kind === 'block') {
+    const R = +ml.bs > 0 ? +ml.bs : 1.6 * h;
+    const c = [end[0] + d[0] * R, end[1] + d[1] * R];
+    ml.ins = { insertionPoint: P3(c[0], c[1]), xScale: R, yScale: R, zScale: R, rotation: 0, name: ml.block || BALLOON_BLOCK, attribs: blockAttribs(ml, c, R, blocks, e) };
+    e.textAnchor = P3(c[0], c[1]);
+    return e;
+  }
+  const u = unit(xy(e.textDirection) || [1, 0]);
+  const up = [-u[1], u[0]];
+  const right = d[0] * u[0] + d[1] * u[1] >= 0;
+  const { w } = textExtent(e.textContent, h);
+  const off = right ? gap : -(gap + w);
+  e.textAnchor = P3(end[0] + u[0] * off + up[0] * h / 2, end[1] + u[1] * off + up[1] * h / 2);
+  return e;
+}
+
+/** Blok içeriğinin öznitelikleri (dünya koordinatı): blok tanımındaki ATTDEF'lerden ya da yerleşik balon düzeninden */
+function blockAttribs(ml, c, R, blocks, e) {
+  const def = blocks?.get?.(ml.block) || (ml.block === BALLOON_BLOCK ? balloonBlockDef() : null);
+  const out = [];
+  const old = ml.ins;
+  if (!def && old?.attribs?.length && +old.xScale > 0) {
+    // blok tablosu yok (ör. dönüşüm): eski öznitelikler eklemeye göre aynı yerel konumda yeniden yerleşir
+    const o = old.insertionPoint, k = R / old.xScale;
+    return old.attribs.map((a) => {
+      const q = (p) => (p ? P3(c[0] + (p.x - o.x) * k, c[1] + (p.y - o.y) * k) : p);
+      return { ...clone(a), text: String(ml.attrs?.[a.tag] ?? a.text ?? ''), startPoint: q(a.startPoint), endPoint: q(a.endPoint), textHeight: (a.textHeight || 1) * k };
+    });
+  }
+  for (const a of def?.entities || []) {
+    if (a.type !== 'ATTDEF') continue;
+    const t = typeof a.text === 'object' && a.text ? a.text : a;
+    const ap = (t.halign || t.valign) && t.endPoint ? t.endPoint : t.startPoint;
+    const bp = def.basePoint || { x: 0, y: 0 };
+    const p = [c[0] + (ap.x - bp.x) * R, c[1] + (ap.y - bp.y) * R];
+    const val = ml.attrs?.[a.tag] ?? (typeof t.text === 'string' ? t.text : '');
+    out.push({ type: 'ATTRIB', layer: e.layer || '0', colorIndex: e.colorIndex ?? 256, tag: a.tag, text: String(val), startPoint: P3(p[0], p[1]), endPoint: P3(p[0], p[1]), textHeight: (t.textHeight || 1) * R, rotation: 0, halign: t.halign || 0, valign: t.valign || 0, flags: a.flags || 0 });
+  }
+  return out;
+}
+
+// ============================================================ düzenleme
+const tp = (m, p) => { if (p && Number.isFinite(p.x)) { const x = m[0] * p.x + m[2] * p.y + m[4], y = m[1] * p.x + m[3] * p.y + m[5]; p.x = x; p.y = y; } };
+const tv = (m, v) => { if (v && Number.isFinite(v.x)) { const x = m[0] * v.x + m[2] * v.y, y = m[1] * v.x + m[3] * v.y; v.x = x; v.y = y; } };
+
+/** Afin dönüşüm (taşı / döndür / ölçekle / aynala): kılavuz noktaları dönüşür, yazı okunur kalır, içerik yeniden yerleşir */
+export function transformMLeader(e, m, blocks = null) {
+  const det = m[0] * m[3] - m[1] * m[2];
+  const sc = Math.sqrt(Math.abs(det)) || 1;
+  for (const sec of e.leaderSections || []) {
+    for (const ln of sec.leaderLines || []) for (const v of ln.vertices || []) tp(m, v);
+    tp(m, sec.lastLeaderLinePoint);
+    if (sec.doglegVector) { tv(m, sec.doglegVector); const [x, y] = unit(xy(sec.doglegVector)); sec.doglegVector.x = x; sec.doglegVector.y = y; }
+    if (sec.doglegLength) sec.doglegLength *= sc;
+  }
+  e.textHeight = (+e.textHeight || 2.5) * sc;
+  if (e.arrowheadSize) e.arrowheadSize *= sc;
+  if (e.doglegLength) e.doglegLength *= sc;
+  if (e.landingGap != null) e.landingGap *= sc;
+  if (e._ml?.bs) e._ml.bs *= sc;
+  if (e.textDirection) {
+    tv(m, e.textDirection);
+    let [x, y] = unit(xy(e.textDirection));
+    if (det < 0 && x < -1e-9) { x = -x; y = -y; } // aynada yazı okunur kalır (MIRRTEXT = 0)
+    e.textDirection.x = x; e.textDirection.y = y;
+  }
+  return layoutMLeader(e, blocks);
+}
+
+/** Tutamaçlar: kılavuz köşeleri (mlv:s:l:v), iniş noktası (mll:s), içerik (mlt) */
+export function mleaderGrips(e) {
+  const g = [];
+  (e.leaderSections || []).forEach((sec, s) => {
+    (sec.leaderLines || []).forEach((ln, l) => (ln.vertices || []).forEach((v, k) => g.push({ k: `mlv:${s}:${l}:${k}`, x: v.x, y: v.y })));
+    if (sec.lastLeaderLinePoint) g.push({ k: `mll:${s}`, x: sec.lastLeaderLinePoint.x, y: sec.lastLeaderLinePoint.y });
+  });
+  const c = contentPoint(e);
+  if (c) g.push({ k: 'mlt', x: c[0], y: c[1] });
+  return g;
+}
+/** İçerik tutamacının konumu: blokta ekleme noktası, yazıda yazının sol üst köşesi */
+export function contentPoint(e) { return xy(e._ml?.ins?.insertionPoint) || xy(e.textAnchor); }
+
+/** Tutamaçla düzenleme; p dünya koordinatı. Değişirse true. */
+export function moveMLeaderGrip(e, k, p, blocks = null) {
+  let m = /^mlv:(\d+):(\d+):(\d+)$/.exec(k);
+  if (m) {
+    const v = e.leaderSections?.[+m[1]]?.leaderLines?.[+m[2]]?.vertices?.[+m[3]];
+    if (!v) return false;
+    v.x = p[0]; v.y = p[1];
+    if (+m[3] === (e.leaderSections[+m[1]].leaderLines[+m[2]].vertices.length - 1)) fixDogleg(e, +m[1]);
+    layoutMLeader(e, blocks);
+    return true;
+  }
+  m = /^mll:(\d+)$/.exec(k);
+  if (m) {
+    const sec = e.leaderSections?.[+m[1]];
+    if (!sec?.lastLeaderLinePoint) return false;
+    sec.lastLeaderLinePoint.x = p[0]; sec.lastLeaderLinePoint.y = p[1];
+    fixDogleg(e, +m[1]);
+    layoutMLeader(e, blocks);
+    return true;
+  }
+  if (k === 'mlt') {
+    const c = contentPoint(e);
+    if (!c) return false;
+    const dx = p[0] - c[0], dy = p[1] - c[1];
+    for (const sec of e.leaderSections || []) if (sec.lastLeaderLinePoint) { sec.lastLeaderLinePoint.x += dx; sec.lastLeaderLinePoint.y += dy; }
+    for (let s = 0; s < (e.leaderSections || []).length; s++) fixDogleg(e, s);
+    layoutMLeader(e, blocks);
+    return true;
+  }
+  return false;
+}
+/** Kırılma yönü: iniş noktası kılavuzların son köşelerinin hangi yanındaysa o yana (AutoCAD gibi) */
+function fixDogleg(e, s) {
+  const sec = e.leaderSections?.[s];
+  const L = xy(sec?.lastLeaderLinePoint);
+  if (!L || !sec.doglegVector) return;
+  let sx = 0;
+  for (const ln of sec.leaderLines || []) { const v = ln.vertices?.[ln.vertices.length - 1]; if (v) sx += Math.sign(L[0] - v.x); }
+  if (sx === 0) return;
+  const d = Math.sign(sx);
+  if (Math.abs(sec.doglegVector.y) < 1e-9) sec.doglegVector.x = d;
+}
+
+/** Kılavuz ekle (MLEADEREDIT / AIMLEADEREDITADD): pts = [uç, ara köşe…] */
+export function addLeader(e, pts, blocks = null) {
+  const sec = e.leaderSections?.[0];
+  if (!sec || !pts?.length) return false;
+  (sec.leaderLines ||= []).push({ vertices: pts.map((p) => P3(p[0], p[1])) });
+  fixDogleg(e, 0);
+  layoutMLeader(e, blocks);
+  return true;
+}
+/** Uca en yakın kılavuzu kaldırır (en az bir kılavuz kalır) */
+export function removeLeaderNear(e, p, blocks = null) {
+  let best = null;
+  (e.leaderSections || []).forEach((sec, s) => (sec.leaderLines || []).forEach((ln, l) => {
+    const v = ln.vertices?.[0];
+    if (!v) return;
+    const d = Math.hypot(v.x - p[0], v.y - p[1]);
+    if (!best || d < best.d) best = { s, l, d };
+  }));
+  const total = (e.leaderSections || []).reduce((n, sec) => n + (sec.leaderLines?.length || 0), 0);
+  if (!best || total <= 1) return false;
+  e.leaderSections[best.s].leaderLines.splice(best.l, 1);
+  layoutMLeader(e, blocks);
+  return true;
+}
+
+// ============================================================ parçalama / patlatma
+/** Kılavuz çizgileri (uç → … → iniş → kırılma ucu) */
+export function leaderPolylines(e) {
+  const out = [];
+  for (const sec of e.leaderSections || []) {
+    const L = sec.lastLeaderLinePoint;
+    for (const ln of sec.leaderLines || []) {
+      const v = (ln.vertices || []).map((p) => [p.x, p.y]);
+      if (L) v.push([L.x, L.y]);
+      if (L && sec.doglegVector && e.doglegEnabled !== false) {
+        const dl = +(sec.doglegLength ?? e.doglegLength) || 0;
+        if (dl > 0) v.push([L.x + sec.doglegVector.x * dl, L.y + sec.doglegVector.y * dl]);
+      }
+      if (v.length >= 2) out.push(v);
+    }
+  }
+  return out;
+}
+
+/** X / EXPLODE: polyline + dolu ok ucu + MTEXT ya da öznitelikli blok eklemesi */
+export function explodeMLeader(e) {
+  const base = { layer: e.layer || '0', colorIndex: e.colorIndex ?? 256, ...(e.lineType ? { lineType: e.lineType } : {}), ...(e.lineweight != null ? { lineweight: e.lineweight } : {}) };
+  if (e.color != null && e.colorIndex > 256) base.color = e.color;
+  const out = [];
+  const as = +e.arrowheadSize || +e.textHeight || 2.5;
+  for (const v of leaderPolylines(e)) {
+    out.push({ type: 'LWPOLYLINE', ...base, flag: 0, constantWidth: 0, vertices: v.map(([x, y]) => ({ x, y, bulge: 0 })) });
+    const [a, b] = v, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L > 0) {
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), w = Math.atan(1 / 6);
+      const s = Math.min(as, L) / Math.cos(w);
+      const p1 = [a[0] + s * Math.cos(ang - w), a[1] + s * Math.sin(ang - w)], p2 = [a[0] + s * Math.cos(ang + w), a[1] + s * Math.sin(ang + w)];
+      out.push({ type: 'SOLID', ...base, corner1: P3(a[0], a[1]), corner2: P3(p1[0], p1[1]), corner3: P3(p2[0], p2[1]), corner4: P3(p2[0], p2[1]), extrusionDirection: { x: 0, y: 0, z: 1 } });
+    }
+  }
+  const c = contentEntity(e, base);
+  if (c) out.push(c);
+  return out;
+}
+/** İçerik varlığı: MTEXT (sol üst bağlantı) ya da INSERT (öznitelikli) */
+export function contentEntity(e, base = { layer: e.layer || '0', colorIndex: e.colorIndex ?? 256 }) {
+  const ins = e._ml?.ins;
+  if (ins?.name) return { type: 'INSERT', ...base, name: ins.name, insertionPoint: { ...ins.insertionPoint }, xScale: ins.xScale, yScale: ins.yScale, zScale: ins.zScale, rotation: ins.rotation || 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 }, attribs: clone(ins.attribs || []) };
+  if (e.textContent && e.textAnchor) {
+    const rot = e.textDirection ? Math.atan2(e.textDirection.y, e.textDirection.x) : e.textRotation || 0;
+    return { type: 'MTEXT', ...base, insertionPoint: P3(e.textAnchor.x, e.textAnchor.y), textHeight: +e.textHeight || 2.5, rectWidth: e.textWidth || 0, attachmentPoint: 1, text: e.textContent, rotation: rot, lineSpacing: e.textLineSpacingFactor || 1 };
+  }
+  return null;
+}
+
+// ============================================================ XDATA (VoltCAD verisi)
+/** _ml'nin kalıcı kısmı (ins türetilir, saklanmaz) */
+export function mlXdata(e) {
+  if (!isNativeML(e)) return undefined;
+  const { ins, ...rest } = e._ml; void ins;
+  const s = JSON.stringify(rest);
+  return s.length <= 240 ? s : JSON.stringify({ v: 1, style: rest.style, kind: rest.kind, block: rest.block, bs: rest.bs });
+}
+export function mlXdataSet(e, v) {
+  let o;
+  try { o = JSON.parse(String(v || '')); } catch { return false; }
+  if (!o || typeof o !== 'object' || !isMLeader(e)) return false;
+  e._ml = { v: 1, style: cleanStyleName(o.style) || 'Standard', kind: o.kind === 'block' ? 'block' : 'mtext' };
+  if (e._ml.kind === 'block') { e._ml.block = String(o.block || BALLOON_BLOCK); e._ml.attrs = o.attrs && typeof o.attrs === 'object' ? { ...o.attrs } : {}; if (+o.bs > 0) e._ml.bs = +o.bs; e.textContent = ''; }
+  else if (typeof e.textContent === 'string') e.textContent = fixReadText(e.textContent);
+  return true;
+}
+
+/**
+ * libredwg-web (0.9.x) R2004 DXF'teki MULTILEADER yazısını UTF-16 olarak okuyor (her kod birimi iki ASCII bayt; XDATA
+ * uygulama adındaki hatanın aynısı, bkz. dxfcompat.js decodeAppName). VoltCAD yazısı yalnız ASCII + \U+XXXX kaçışı
+ * içerdiğinden baytlar çözülüp kaçışlar açılır. Yalnız VoltCAD verili (yerel) MLEADER'da uygulanır.
+ */
+export function fixReadText(s) {
+  s = String(s ?? '');
+  if (!/^[\x00-\x7e]*$/.test(s)) {
+    let out = '', ok = true;
+    for (let i = 0; i < s.length && ok; i++) {
+      const c = s.charCodeAt(i), lo = c & 0xff, hi = c >> 8;
+      if (!lo) break;
+      if (lo > 0x7e || (hi && (hi < 0x09 || hi > 0x7e))) ok = false;
+      out += String.fromCharCode(lo);
+      if (!hi) break;
+      out += String.fromCharCode(hi);
+    }
+    if (ok) s = out;
+  }
+  return s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+// ============================================================ DXF 2004 yazımı
+const BYBLOCK = -1056964608; // 0xC1000000: renk ByBlock (MLEADER ham int32)
+const BG_NONE = -939524096;  // 0xC8000000: arka plan rengi yok
+const OVR = { landingGap: 32, dogleg: 64, doglegLen: 128, arrowSize: 512, content: 1024, textHeight: 65536, block: 524288 };
+const wstate = new WeakMap();
+function stateOf(w) {
+  let s = wstate.get(w);
+  if (!s) { s = { styles: new Map(), anonN: 0, natives: 0 }; wstate.set(w, s); }
+  return s;
+}
+/** Şablondaki kayıt tutamacı: (0, tür) kaydında 2 = ad (ad verilmezse ilk kayıt) */
+function recordHandle(w, type, name = null) {
+  const P = w.P;
+  for (let i = 0; i < P.length; i++) {
+    if (P[i][0] !== 0 || P[i][1] !== type) continue;
+    let h = null, nm = null;
+    for (let j = i + 1; j < P.length && P[j][0] !== 0; j++) { if (P[j][0] === 5 && h == null) h = P[j][1]; if (P[j][0] === 2 && nm == null) nm = P[j][1]; }
+    if (name == null || String(nm).toUpperCase() === String(name).toUpperCase()) return h;
+  }
+  return null;
+}
+function styleHandle(w, e, doc) {
+  const s = stateOf(w);
+  const name = e._ml?.style || 'Standard';
+  let r = s.styles.get(name);
+  if (!r) {
+    const st = normalizeStyle(doc?._mlStyles?.[name] || BUILTIN_STYLES[name] || BUILTIN_STYLES.Standard, name);
+    const h = name.toUpperCase() === 'STANDARD' ? recordHandle(w, 'MLEADERSTYLE') || w.H() : w.H();
+    r = { name, handle: h, st, e };
+    s.styles.set(name, r);
+  }
+  return r.handle;
+}
+const mtx16 = (c, s, sx, sy, sz, tx, ty) => [sx * c, -sy * s, 0, tx, sx * s, sy * c, 0, ty, 0, 0, sz, 0, 0, 0, 0, 1];
+
+/**
+ * Yerel MLEADER'ın DXF yazımı. native: true → MULTILEADER nesnesi (+ MLEADERSTYLE, sınıf kaydı; blok içerik anonim *U
+ * bloğuna sabitlenir), false → düzenlenebilir LEADER + MTEXT / INSERT (varsayılan; AutoCAD dışı programlarla uyumlu).
+ * Yerel olmayan (dosyadan okunan) MLEADER'da false döner (çekirdek yazıcı yazar).
+ */
+export function writeMLeaderDxf(e, owner, w, { native = false } = {}) {
+  if (!isNativeML(e)) return false;
+  return native && !w.inBlockDef ? writeNative(e, owner, w) : writeExplodedML(e, owner, w);
+}
+
+function writeExplodedML(e, owner, w) {
+  const o = w.out;
+  const h = +e.textHeight || 2.5, as = +e.arrowheadSize || h;
+  const style = w.dimStyleFor({ _native: true, _dimTxt: h, _dimAsz: as, _prec: 2 });
+  let n = 0;
+  for (const v of leaderPolylines(e)) {
+    w.common('LEADER', e, owner, 'AcDbLeader');
+    o.s(3, style); o.i(71, 1); o.i(72, 0); o.i(73, 3); o.i(74, 0); o.i(75, 0);
+    o.f(40, h); o.f(41, 0); o.i(76, v.length);
+    for (const [x, y] of v) o.pt(10, P3(x, y));
+    n++;
+  }
+  const base = { layer: e.layer, colorIndex: e.colorIndex, color: e.color, ...(e._hex ? { _hex: e._hex } : {}) };
+  const c = contentEntity(e, base);
+  if (c && (c.type !== 'INSERT' || w.doc.blocks.has(c.name))) { w.writeEnt(c, owner); n++; }
+  return n > 0;
+}
+
+function writeNative(e, owner, w) {
+  const o = w.out, s = stateOf(w), doc = w.doc;
+  const sec0 = e.leaderSections?.[0];
+  if (!sec0?.lastLeaderLinePoint) return writeExplodedML(e, owner, w);
+  const block = e._ml?.kind === 'block' && e._ml.ins;
+  // blok içerik: öznitelik değerleri sabitlenmiş anonim blok (başka programlar ATTDEF tutamaçlarını bilmeden doğru çizer)
+  let blockBr = null, bins = null;
+  if (block) {
+    const src = doc.blocks.get(block.name) || (block.name === BALLOON_BLOCK ? balloonBlockDef() : null);
+    if (src) {
+      const ents = [];
+      for (const be of src.entities || []) if (be.type !== 'ATTDEF') ents.push({ ...clone(be), colorIndex: 0 });
+      const bp = src.basePoint || { x: 0, y: 0 };
+      for (const a of src.entities || []) {
+        if (a.type !== 'ATTDEF') continue;
+        const t = typeof a.text === 'object' && a.text ? a.text : a;
+        const val = e._ml.attrs?.[a.tag] ?? (typeof t.text === 'string' ? t.text : '');
+        if (!String(val)) continue;
+        const sp = { x: t.startPoint.x - bp.x, y: t.startPoint.y - bp.y, z: 0 }, ep = t.endPoint ? { x: t.endPoint.x - bp.x, y: t.endPoint.y - bp.y, z: 0 } : sp;
+        ents.push({ type: 'TEXT', layer: '0', colorIndex: 0, text: String(val), startPoint: sp, endPoint: ep, textHeight: t.textHeight || 1, rotation: t.rotation || 0, xScale: 1, halign: t.halign || 0, valign: t.valign || 0 });
+      }
+      let max = 0;
+      for (const k of doc.blocks.keys()) { const m = /^\*U(\d+)$/i.exec(k); if (m) max = Math.max(max, +m[1]); }
+      const name = `*U${max + 200000 + ++s.anonN}`;
+      blockBr = w.addBlock(name, ents);
+      bins = block;
+    }
+  }
+  const h = +e.textHeight || 2.5, as = +e.arrowheadSize || h, dl = e.doglegEnabled === false ? 0 : +(sec0.doglegLength ?? e.doglegLength) || 0;
+  const gap = e.landingGap ?? h / 2;
+  const sh = styleHandle(w, e, doc);
+  const tsh = recordHandle(w, 'STYLE', 'Standard');
+  const lth = recordHandle(w, 'LTYPE', 'ByBlock');
+  const L = sec0.lastLeaderLinePoint, d = sec0.doglegVector || { x: 1, y: 0 };
+  const base = { x: L.x + d.x * dl, y: L.y + d.y * dl, z: 0 };
+  const hasText = !bins && !!e.textContent;
+  w.common('MULTILEADER', e, owner, 'AcDbMLeader');
+  o.i(270, 2);
+  o.raw(300, 'CONTEXT_DATA{');
+  o.f(40, 1); o.pt(10, base); o.f(41, h); o.f(140, as); o.f(145, gap);
+  o.i(174, 1); o.i(175, 1); o.i(176, 0); o.i(177, 0);
+  if (hasText) {
+    const td = e.textDirection || { x: 1, y: 0 };
+    o.i(290, 1);
+    const txt = w.enc(e.textContent);
+    o.raw(304, txt);
+    o.f(11, 0); o.f(21, 0); o.f(31, 1);
+    if (tsh) o.raw(340, tsh);
+    o.pt(12, e.textAnchor); o.pt(13, { x: td.x, y: td.y, z: 0 });
+    o.f(42, 0); o.f(43, e.textWidth || 0); o.f(44, 0); o.f(45, e.textLineSpacingFactor || 1);
+    o.i(170, 1); o.i(90, BYBLOCK); o.i(171, 1); o.i(172, 1); o.i(91, BG_NONE); o.f(141, 1.5); o.i(92, 0);
+    o.i(291, 0); o.i(292, 0); o.i(173, 0); o.i(293, 0); o.f(142, 0); o.f(143, 0); o.i(294, 0); o.i(295, 0);
+  } else o.i(290, 0);
+  if (bins && blockBr) {
+    const R = bins.xScale || 1, rot = bins.rotation || 0;
+    o.i(296, 1);
+    o.raw(341, blockBr);
+    o.f(14, 0); o.f(24, 0); o.f(34, 1);
+    o.pt(15, bins.insertionPoint); o.f(16, R); o.f(26, bins.yScale || R); o.f(36, bins.zScale || R);
+    o.f(46, rot); o.i(93, BYBLOCK);
+    for (const x of mtx16(Math.cos(rot), Math.sin(rot), R, bins.yScale || R, bins.zScale || R, bins.insertionPoint.x, bins.insertionPoint.y)) o.f(47, x);
+  } else o.i(296, 0);
+  o.f(110, 0); o.f(120, 0); o.f(130, 0); o.f(111, 1); o.f(121, 0); o.f(131, 0); o.f(112, 0); o.f(122, 1); o.f(132, 0);
+  o.i(297, 0);
+  (e.leaderSections || []).forEach((sec, si) => {
+    if (!sec.lastLeaderLinePoint) return;
+    const sd = sec.doglegVector || { x: 1, y: 0 };
+    o.raw(302, 'LEADER{');
+    o.i(290, 1); o.i(291, 1);
+    o.pt(10, sec.lastLeaderLinePoint); o.pt(11, { x: sd.x, y: sd.y, z: 0 });
+    o.i(90, si); o.f(40, e.doglegEnabled === false ? 0 : +(sec.doglegLength ?? e.doglegLength) || 0);
+    (sec.leaderLines || []).forEach((ln, li) => {
+      o.raw(304, 'LEADER_LINE{');
+      for (const v of ln.vertices || []) o.pt(10, v);
+      o.i(91, li);
+      o.raw(305, '}');
+    });
+    o.raw(303, '}');
+  });
+  o.raw(301, '}');
+  o.raw(340, sh);
+  o.i(90, OVR.landingGap | OVR.dogleg | OVR.doglegLen | OVR.arrowSize | OVR.content | OVR.textHeight | (bins ? OVR.block : 0));
+  o.i(170, 1); o.i(91, BYBLOCK);
+  if (lth) o.raw(341, lth);
+  o.i(171, -2); o.i(290, 1); o.i(291, dl > 0 ? 1 : 0); o.f(41, dl); o.f(42, as);
+  o.i(172, bins ? 1 : hasText ? 2 : 0);
+  if (tsh) o.raw(343, tsh);
+  o.i(173, 1); o.i(95, 1); o.i(174, 1); o.i(175, 0); o.i(92, BYBLOCK); o.i(292, 0);
+  if (bins && blockBr) o.raw(344, blockBr);
+  o.i(93, BYBLOCK); o.f(10, 1); o.f(20, 1); o.f(30, 1); o.f(43, 0); o.i(176, 0); o.i(293, 0);
+  o.i(294, 0); o.i(178, 0); o.i(179, 1); o.f(45, 1);
+  // libredwg-web ENTITIES'te tanımadığı varlıkta okumayı keser: kayıt ENTITIES sonuna taşınır (dxf2004.js extW.tail)
+  const arr = o.a;
+  for (let k = arr.length - 1; k >= 0; k--) if (arr[k][0] === 0 && arr[k][1] === 'MULTILEADER') { (w.tail ||= new WeakSet()).add(arr[k]); break; }
+  s.natives++;
+  return true;
+}
+
+/**
+ * DXF sonlandırıcı: yerel MLEADER yazıldıysa MULTILEADER sınıfı ve kullanılan MLEADERSTYLE nesneleri eklenir
+ * (Standard şablondaki kayıt güncellenir; diğerleri şablondan çoğaltılıp ACAD_MLEADERSTYLE sözlüğüne bağlanır).
+ */
+export function mleaderFinalize(w) {
+  const s = wstate.get(w);
+  if (!s?.natives) return;
+  const P = w.P, num = (v) => w.num(v);
+  // sınıf kaydı
+  const cs = P.findIndex((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
+  if (cs >= 0) {
+    const ce = P.findIndex((p, i) => i > cs && p[0] === 0 && p[1] === 'ENDSEC');
+    let have = false;
+    for (let i = cs; i < ce; i++) if (P[i][0] === 1 && P[i][1] === 'MULTILEADER') have = true;
+    if (!have) P.splice(ce, 0, [0, 'CLASS'], [1, 'MULTILEADER'], [2, 'AcDbMLeader'], [3, 'ACDB_MLEADER_CLASS'], [90, '3071'], [91, String(s.natives)], [280, '0'], [281, '1']);
+  }
+  // stil nesneleri
+  const si = P.findIndex((p) => p[0] === 0 && p[1] === 'MLEADERSTYLE');
+  if (si < 0) return;
+  let se = si + 1; while (P[se][0] !== 0) se++;
+  const tpl = P.slice(si, se).map((x) => [...x]);
+  const dictH = (() => { for (let j = si + 1; j < se; j++) if (P[j][0] === 330) return P[j][1]; return 'F'; })();
+  const patch = (rec, r) => {
+    const z = styleSizes(r.st, +r.e.textHeight || 2.5);
+    const set = (code, v) => { const i = rec.findIndex((x) => x[0] === code); if (i >= 0) rec[i][1] = v; };
+    set(170, r.st.kind === 'block' ? '1' : '2'); set(42, num(z.gap)); set(43, num(z.dogleg)); set(44, num(z.asz)); set(45, num(z.h));
+    set(291, z.dogleg > 0 ? '1' : '0'); set(3, w.enc(r.st.desc || r.name));
+  };
+  const adds = [], dict = [];
+  for (const r of s.styles.values()) {
+    if (r.name.toUpperCase() === 'STANDARD') { const rec = P.slice(si, se); patch(rec, r); continue; }
+    const rec = tpl.map((x) => [...x]);
+    rec[rec.findIndex((x) => x[0] === 5)][1] = r.handle;
+    patch(rec, r);
+    adds.push(...rec);
+    dict.push([3, w.enc(r.name)], [350, r.handle]);
+  }
+  if (adds.length) {
+    P.splice(se, 0, ...adds);
+    const di = P.findIndex((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1]?.[0] === 5 && P[i + 1][1] === dictH);
+    if (di >= 0) { let j = di + 1; while (P[j][0] !== 0) j++; P.splice(j, 0, ...dict); }
+  }
+}

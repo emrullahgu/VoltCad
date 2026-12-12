@@ -120,6 +120,8 @@ export function writeDxf2004(doc) {
         if (!bwi(e.name)?.noEntities) visit((doc.blocks.get(e.name).entities || []).map(dyn));
         used.push(e.name);
       }
+      const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && e._ml?.ins?.name; // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
+      if (mb && doc.blocks.has(mb) && !usedSet.has(mb)) { usedSet.add(mb); visit((doc.blocks.get(mb).entities || []).map(dyn)); used.push(mb); }
     }
   };
   visit(ents);
@@ -327,7 +329,7 @@ export function writeDxf2004(doc) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && writeMLeader(e, owner)) return;
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && (EXT.mleaderWriter?.(e, owner, extW) || writeMLeader(e, owner))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {

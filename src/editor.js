@@ -8,7 +8,7 @@ import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
-import { polyGrips, stretchPolyGrip } from './gripedit.js';
+import { polyGrips, stretchPolyGrip, mleaderGrips, stretchGripEntity } from './gripedit.js';
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -509,6 +509,7 @@ export class Editor {
       case 'MTEXT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
       case 'INSERT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
       case 'POINT': g.push({ id, k: 'move', x: e.position.x, y: e.position.y }); break;
+      case 'MULTILEADER': case 'MLEADER': { const mg = mleaderGrips(id, e); if (mg.length) { g.push(...mg); break; } if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 }); break; } // d3b/annot: yerel MLEADER
       default: if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 });
     }
     for (const x of g) x.origin = [x.x, x.y];
@@ -537,6 +538,7 @@ export class Editor {
       else if (g.k === 'end') { e.endPoint.x = x; e.endPoint.y = y; }
       else if (g.k === 'radius') e.radius = Math.hypot(x - e.center.x * flip, y - e.center.y);
       else if (/^m\d+$/.test(g.k)) stretchPolyGrip(e, g.k, [x * flip, y]);
+      else if (/^ml[vlt]/.test(g.k)) stretchGripEntity(e, g.k, [x, y]); // d3b/annot: yerel MLEADER
       else if (g.k.startsWith('v')) { const v = e.vertices[+g.k.slice(1)]; v.x = x * flip; v.y = y; }
     });
     this.selectionChanged();
@@ -1147,6 +1149,8 @@ const TOOLS = {
         const res = await ed.app.askText({ title: 'Revizyon notu', text: '', height: h, rotation: 0 });
         if (!res || !res.text) { ed.finishTool(); return; }
         const L = ed.markupLayer();
+        const nb = EXT.noteBuilder?.(ed, { tip, elbow, text: res.text, height: res.height, props: L }); // d3b/annot: yerel MLEADER (NOTEMLEADER)
+        if (nb?.length) { ed.doc.addEntities('Revizyon notu', nb); ed.app.textHeight = res.height; ed.finishTool('Not eklendi'); return; }
         const dir = elbow[0] >= tip[0] ? 1 : -1;
         const land = [elbow[0] + dir * res.height * 1.5, elbow[1]];
         const a = Math.atan2(elbow[1] - tip[1], elbow[0] - tip[0]);

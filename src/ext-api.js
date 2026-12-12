@@ -545,3 +545,15 @@ export function registerFormulaFunction(def) {
   };
 }
 export function formulaFunctionDefs() { return registry.formulaFunctions.slice(); }
+// ---- d3b/annot ----
+// İlişkisel ölçü + yerel MLEADER (src/dimassoc.js, src/mleader.js, src/ext/annot.js; docs/features/annot.md)
+//   registerNoteBuilder((ed, {tip, elbow, text, height, props}) => entity[] | null)
+//       NOT / NOTE / QLEADER aracı (editor.js): yazı alındıktan sonra varlıkları kurar (ör. yerel MLEADER). null ya da boş
+//       dizi → yerleşik polyline + ok + yazı kullanılır (eski davranış).
+//   registerMLeaderWriter((e, owner, w) => boolean)
+//       DXF 2004 yazımında MULTILEADER/MLEADER (dxf2004.js, eklenti yazıcılarından sonra, çekirdek LEADER+MTEXT patlatmasından
+//       önce): true → yazıldı (ör. VoltCAD yerel MLEADER'ı: varsayılan LEADER+MTEXT/INSERT, isteğe bağlı yerel MULTILEADER)
+registry.noteBuilder = null;
+registry.mleaderWriter = null;
+export function registerNoteBuilder(fn) { registry.noteBuilder = typeof fn === 'function' ? fn : null; }
+export function registerMLeaderWriter(fn) { registry.mleaderWriter = typeof fn === 'function' ? fn : null; }
