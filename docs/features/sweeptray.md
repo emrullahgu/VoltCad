@@ -48,6 +48,8 @@ dönmesi makine duyarlığındadır (test: < 1e-6 rad; yatay, düşey ve eğik d
 
 **Kapalı yol.** Tur sonunda çerçeve başlangıca φ açısıyla döner (holonomi). φ, parça orta noktalarının yay boyuyla doğrusal
 dağıtılır: θⱼ = −φ·(sⱼ + ℓⱼ/2)/L. Dikiş kapanır ve ağ su geçirmez olur. Düzlemsel kapalı yolda φ = 0'dır.
+Son noktası ilkine eşit açık yol, son nokta atıldığında en az 3 nokta kalıyorsa kapalı sayılır; A→B→A gibi gidiş-dönüş yol
+açık kalır ve "geri dönüyor (180° köşe)" hatası verir (sessizce A→B'ye kısalmaz).
 
 **Gönye kesiti.** İç köşede kesit, gelen parçanın çerçevesinde kurulur ve gelen doğrultuda açıortay düzlemine izdüşürülür:
 w′ = w − d₁·(w·t)/(d₁·t). Burada t açıortay teğetidir. Büküm yönünde uzama 1/cos(θ/2)'dir. Kesitin ağırlık merkezi yoldaysa
@@ -82,6 +84,9 @@ eksenidir**, yükseklik taban kotudur (LWPOLYLINE `elevation`, LINE / 3B polylin
 - Uç noktası olmadan kesişen parçalar bağlanmaz. Gerçek tavalar farklı kotlarda kesişebilir; bağlantı için uç / köşe gerekir.
 - Düğüm türü kenar derecesinden ve açıdan çıkar: 1 uç; 2 düz ek (< 1°) ya da yatay / düşey dirsek (açı kaydedilir); 3 T;
   4 haç; ≥ 5 çoklu düğüm. Farklı w×h tavaların buluştuğu düğüm "boyut değişen" (redüksiyon) olarak sayılır.
+- Yay (ARC) ve yaylı polyline parçaları örneklenerek kenarlara bölünür; örneklemenin iç noktaları gerçek köşe değildir,
+  dirsek sayılmaz (düğüm türü `egri`). Her kesintisiz yay aralığı bir **kavisli parça** (`kavis`) olarak sayılır; yayın
+  uçlarında düz tavaya teğet olmayan geçiş yine dirsektir.
 - Bağlantısız grup sayısı birleşim-bul (union-find) ile bulunur.
 
 **Güzergâh (`routeBetween`, Dijkstra).**
@@ -93,6 +98,9 @@ eksenidir**, yükseklik taban kotudur (LWPOLYLINE `elevation`, LINE / 3B polylin
   doğrudan |t₁ − t₂|·ℓ alınır. İkili yığınlı Dijkstra kullanılır; eşitlikte küçük düğüm numarası seçilir (belirlenimli).
 - Boy = iniş + tava güzergâhı + iniş. "En çok iniş" (m) aşılırsa ya da uçlar bağlantısız gruplardaysa güzergâh bulunamaz
   (TAVA.GUZERGAH).
+- Çok yüklü devrede panodan **bir kez** tek kaynaklı Dijkstra çalışır (`distancesFrom`); her yükün boyu aynı toplama
+  sırasıyla bulunur, tam güzergâh yalnız en uzak yük için çıkarılır. TAVA3B tablosu listeyi güzergâh hesaplamadan
+  (`listRuns`) kurar; yalnız işaretli kablolar güzergâhlanır.
 
 **Kablolar (`cableRuns`).**
 - *Devre*: pano sembolü (`PANO` özniteliği eşleşen pano kategorisindeki ekleme) → devrenin yük sembolleri. Boy **en uzak

@@ -419,7 +419,9 @@ export function cleanPath(pts, closed = false) {
   const eps = ext * 1e-10;
   const out = [];
   for (const p of P) if (!out.length || v3len(v3sub(p, out[out.length - 1])) > eps) out.push(p);
-  if (out.length > 2 && v3len(v3sub(out[0], out[out.length - 1])) <= eps) { out.pop(); closed = true; }
+  // son nokta ilkine eşitse kapalı yol — yalnız atıldıktan sonra en az 3 nokta kalırsa (A→B→A gidiş-dönüş açık kalır,
+  // rmfFrames 180° köşe hatası verir; sessizce A→B'ye kısalmaz)
+  if (out.length > 3 && v3len(v3sub(out[0], out[out.length - 1])) <= eps) { out.pop(); closed = true; }
   if (out.length < 3) closed = false;
   return { pts: out, closed };
 }
@@ -635,7 +637,9 @@ export function sweepProfile(rings, path, o = {}) {
  * Süpürme yolu olarak kullanılabilecek nesnenin 3B noktaları (WCS).
  * LINE, LWPOLYLINE / 2B POLYLINE (yaylı; yükseklik; OCS Z=−1 aynası), POLYLINE3D, ARC, CIRCLE (kapalı), SPLINE (düzlemsel,
  * Z = 0 — kontrol noktası Z'si yok sayılır). segments: tam tur başına yay bölümü.
- * @returns {{pts: number[][], closed: boolean}|null}
+ * smooth (yalnız yay içeren nesnelerde): yay örneklemesinden gelen iç nokta sıraları — gerçek köşe değil (tava ağı bunları
+ * dirsek saymaz).
+ * @returns {{pts: number[][], closed: boolean, smooth?: number[]}|null}
  */
 export function pathOfEntity(e, { segments = 64 } = {}) {
   if (!e) return null;
@@ -657,7 +661,7 @@ export function pathOfEntity(e, { segments = 64 } = {}) {
     case 'LWPOLYLINE': case 'POLYLINE2D': {
       const v = (e.vertices || []).filter((q) => !(q.flag & 16));
       if (v.length < 2) return null;
-      const closed = (e.flag & 1) === 1, z = getElevation(e) || 0, n = v.length, out = [[fx * v[0].x, v[0].y, z]];
+      const closed = (e.flag & 1) === 1, z = getElevation(e) || 0, n = v.length, out = [[fx * v[0].x, v[0].y, z]], smooth = [];
       const segs = closed ? n : n - 1;
       for (let i = 0; i < segs; i++) {
         const p = v[i], q = v[(i + 1) % n], b = +p.bulge || 0;
@@ -667,19 +671,20 @@ export function pathOfEntity(e, { segments = 64 } = {}) {
         const r = ch / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2);
         const cx = (p.x + q.x) / 2 - (h * dy) / ch, cy = (p.y + q.y) / 2 + (h * dx) / ch, a0 = Math.atan2(p.y - cy, p.x - cx), R = Math.abs(r);
         const k = Math.max(2, Math.ceil((Math.abs(th) / (2 * Math.PI)) * segments));
-        for (let j = 1; j <= k; j++) { const a = a0 + (th * j) / k; out.push([fx * (cx + R * Math.cos(a)), cy + R * Math.sin(a), z]); }
+        for (let j = 1; j <= k; j++) { if (j < k) smooth.push(out.length); const a = a0 + (th * j) / k; out.push([fx * (cx + R * Math.cos(a)), cy + R * Math.sin(a), z]); }
       }
-      return { pts: out, closed };
+      return smooth.length ? { pts: out, closed, smooth } : { pts: out, closed };
     }
     case 'ARC': {
       if (!(e.radius > 0)) return null;
-      return { pts: arcPts(e.center.x, e.center.y, e.radius, e.startAngle || 0, e.endAngle ?? 2 * Math.PI, getElevation(e) || 0), closed: false };
+      const pts = arcPts(e.center.x, e.center.y, e.radius, e.startAngle || 0, e.endAngle ?? 2 * Math.PI, getElevation(e) || 0);
+      return { pts, closed: false, smooth: pts.slice(1, -1).map((_, i) => i + 1) };
     }
     case 'CIRCLE': {
       if (!(e.radius > 0)) return null;
       const pts = arcPts(e.center.x, e.center.y, e.radius, 0, 2 * Math.PI, getElevation(e) || 0);
       pts.pop();
-      return { pts, closed: true };
+      return { pts, closed: true, smooth: pts.map((_, i) => i) };
     }
     case 'SPLINE': {
       const flat = splinePts(e);

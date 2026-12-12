@@ -20,7 +20,7 @@ import { solidProfileOf } from '../kernel3d/profile.js';
 import { concatMeshes } from '../kernel3d/mesh.js';
 import {
   TRAY_KEY, TRAY_KINDS, TRAY_SETTINGS, FITTING_TR, normTray, encodeTrayTag, decodeTrayTag, normSettings, trayOf, isTrayPathType,
-  analyzeTrays, applyLengths, replayLengths, feederKey,
+  analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
 
@@ -320,7 +320,7 @@ function tray3dAction(ed) {
       const mode = h('select', { onchange: (e) => { st.settings = normSettings({ ...st.settings, dropMode: e.target.value }); persist(); render(); } },
         h('option', { value: 'ortho', selected: st.settings.dropMode === 'ortho' }, '|Δz| + yatay'), h('option', { value: 'direct', selected: st.settings.dropMode === 'direct' }, '3B doğrusal'));
       const all = [];
-      try { for (const r of analyzeTrays(doc, H.project(), { unitMm: A.unitMm, settings: st.settings, sel: {}, all: true }).results) all.push(r); } catch { /* yok say */ }
+      try { for (const r of listRuns(doc, H.project(), { unitMm: A.unitMm, settings: st.settings })) all.push(r); } catch { /* yok say */ }
       const byKey = new Map(A.results.map((r) => [r.key, r]));
       const rows = all.map((r0) => {
         const s = st.sel[r0.key] || {};

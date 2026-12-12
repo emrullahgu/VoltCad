@@ -19,7 +19,7 @@ export const TRAY_DEFAULT = { w: 300, h: 60, kind: 'tava', name: '', fill: null 
 export const TRAY_SETTINGS = {
   fillWarn: 0.4, fillMax: 0.5, usable: 1, reserve: 0, extra: 0, dropMode: 'ortho', maxDrop: 15, panelH: 0, loadH: 0, tolMm: 1,
 };
-export const FITTING_TR = { uc: 'Uç', duz: 'Düz ek', 'dirsek-yatay': 'Yatay dirsek', 'dirsek-dusey': 'Düşey dirsek', T: 'T', hac: 'Haç', dugum: 'Çoklu düğüm' };
+export const FITTING_TR = { uc: 'Uç', duz: 'Düz ek', 'dirsek-yatay': 'Yatay dirsek', 'dirsek-dusey': 'Düşey dirsek', T: 'T', hac: 'Haç', dugum: 'Çoklu düğüm', kavis: 'Kavisli parça' };
 
 const num = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -82,7 +82,9 @@ export function trayEntities(doc, { segments = 32 } = {}) {
     const p = pathOfEntity(e, { segments });
     if (!p || p.pts.length < 2) continue;
     const pts = p.closed ? [...p.pts, p.pts[0]] : p.pts;
-    out.push({ id, uid: e.uid || null, layer: e.layer || '0', pts, tray: t });
+    const o = { id, uid: e.uid || null, layer: e.layer || '0', pts, tray: t };
+    if (p.smooth?.length) o.smooth = p.smooth;
+    out.push(o);
   }
   return out;
 }
@@ -104,7 +106,7 @@ function closestOnSeg(p, a, b) {
 // ---------------------------------------------------------------- ağ
 
 /**
- * Tava ağı. segs: [{id, uid?, pts: [[x,y,z]…], tray}] (trayEntities çıktısı).
+ * Tava ağı. segs: [{id, uid?, pts: [[x,y,z]…], tray, smooth?: number[]}] (trayEntities çıktısı; smooth: yay örnek iç noktaları).
  * @param {{tol?: number}} o  tol: kaynak toleransı (çizim birimi)
  * @returns {{nodes: [{p, edges: number[], kind, deg, angle, reducer}], edges: [{a, b, len, seg, segId, tray}], segs,
  *   fittings: {[tür]: sayı}, components: number, tol}}
@@ -129,12 +131,27 @@ export function buildTrayNetwork(segs, { tol = 1 } = {}) {
     return id;
   };
   // ham parçalar
-  const raw = [];
+  // yay örneklemesinin iç noktaları (smooth) düğümde işaretlenir: dirsek sayılmaz; her kesintisiz yay aralığı bir 'kavis'
+  const raw = [], smoothNodes = new Set();
+  let arcSpans = 0;
   segs.forEach((s, si) => {
     const pts = s.pts.map(P3);
+    const sm = new Set(Array.isArray(s.smooth) ? s.smooth : []);
+    const ids = pts.map((p) => nodeAt(p));
+    // yay örnek noktasındaki kiriş dönüş açısı (°): yay ucundaki kiriş gerçek teğetten bunun yarısı kadar sapar
+    const stepAt = (i) => {
+      if (!sm.has(i) || i <= 0 || i >= pts.length - 1) return 0;
+      const u = sub(pts[i], pts[i - 1]), w = sub(pts[i + 1], pts[i]), lu = len3(u), lw = len3(w);
+      return lu > 0 && lw > 0 ? Math.acos(Math.max(-1, Math.min(1, dot(u, w) / (lu * lw)))) * 180 / Math.PI : 0;
+    };
     for (let i = 1; i < pts.length; i++) {
-      const a = nodeAt(pts[i - 1]), b = nodeAt(pts[i]);
-      if (a !== b) raw.push({ a, b, seg: si });
+      const a = ids[i - 1], b = ids[i];
+      if (a !== b) raw.push({ a, b, seg: si, dev: Math.max(stepAt(i - 1), stepAt(i)) / 2 });
+    }
+    for (let i = 0; i < pts.length; i++) {
+      if (!sm.has(i)) continue;
+      smoothNodes.add(ids[i]);
+      if (!sm.has(i - 1)) arcSpans++;
     }
   });
   // T bağlantı: parça içine düşen düğümlerde böl
@@ -157,7 +174,9 @@ export function buildTrayNetwork(segs, { tol = 1 } = {}) {
       const a = chain[i - 1], b = chain[i];
       if (a === b) continue;
       const s = segs[r.seg];
-      edges.push({ a, b, len: len3(sub(nodes[b].p, nodes[a].p)), seg: r.seg, segId: s.id, tray: s.tray });
+      const ed = { a, b, len: len3(sub(nodes[b].p, nodes[a].p)), seg: r.seg, segId: s.id, tray: s.tray };
+      if (r.dev > 0) ed.dev = r.dev;
+      edges.push(ed);
     }
   }
   edges.forEach((e, i) => { nodes[e.a].edges.push(i); nodes[e.b].edges.push(i); });
@@ -174,11 +193,14 @@ export function buildTrayNetwork(segs, { tol = 1 } = {}) {
     else if (deg === 2) {
       const turn = Math.acos(Math.max(-1, Math.min(1, -dot(dirs[0], dirs[1])))) * 180 / Math.PI;
       n.angle = turn;
-      if (turn < 1) n.kind = 'duz';
+      if (smoothNodes.has(i) && edges[n.edges[0]].seg === edges[n.edges[1]].seg) { n.kind = 'egri'; continue; } // yay içi
+      // yaya teğet geçiş: kiriş sapması (dev) toleransa eklenir
+      if (turn < 1 + (edges[n.edges[0]].dev || 0) + (edges[n.edges[1]].dev || 0)) n.kind = 'duz';
       else n.kind = Math.abs(dirs[0][2]) > 0.1 || Math.abs(dirs[1][2]) > 0.1 ? 'dirsek-dusey' : 'dirsek-yatay';
     } else n.kind = deg === 3 ? 'T' : deg === 4 ? 'hac' : 'dugum';
     fittings[n.kind] = (fittings[n.kind] || 0) + 1;
   }
+  if (arcSpans) fittings.kavis = arcSpans;
   // bileşenler (birleşim-bul)
   const par = nodes.map((_, i) => i);
   const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
@@ -438,14 +460,70 @@ export function lengthToMeters(lenUnits, unitMm, { reserve = 0, extra = 0 } = {}
 export function routeRun(net, run, { mode = 'ortho', maxDrop = Infinity } = {}) {
   if (!run.from) return { ok: false, reason: run.kind === 'feeder' ? 'Üst pano sembolü çizimde yok' : 'Pano sembolü çizimde yok', failed: 0 };
   if (!run.targets?.length) return { ok: false, reason: run.kind === 'feeder' ? 'Pano sembolü çizimde yok' : 'Devrenin çizimde yükü yok', failed: 0 };
-  let best = null, failed = 0, reason = '';
+  // tek kaynaklı Dijkstra (panodan bir kez) → her yükün boyu; tam güzergâh yalnız en uzak yük için routeBetween ile çıkarılır
+  const D = distancesFrom(net, run.from, { mode, maxDrop });
+  let best = -1, bestL = -Infinity, failed = 0, reason = '';
   run.targets.forEach((t, i) => {
-    const r = routeBetween(net, run.from, t, { mode, maxDrop });
+    const r = D.ok ? D.costTo(t) : D;
     if (!r.ok) { failed++; reason = r.reason; return; }
-    if (!best || r.length > best.route.length + 1e-9) best = { route: r, far: i };
+    if (best < 0 || r.length > bestL + 1e-9) { best = i; bestL = r.length; }
   });
-  if (!best) return { ok: false, reason, failed };
-  return { ok: true, length: best.route.length, route: best.route, far: best.far, failed, ...(failed ? { reason } : {}) };
+  if (best < 0) return { ok: false, reason, failed };
+  const route = routeBetween(net, run.from, run.targets[best], { mode, maxDrop });
+  if (!route.ok) return { ok: false, reason: route.reason, failed: failed + 1 };
+  return { ok: true, length: route.length, route, far: best, failed, ...(failed ? { reason } : {}) };
+}
+
+/**
+ * Tek kaynaklı Dijkstra: pA'dan ağın tüm düğümlerine uzaklık. costTo(pB) routeBetween(net, pA, pB).length ile aynı toplama
+ * sırasıyla hesaplanır (aynı sonuç), ama güzergâh parçalarını üretmez — çok yüklü devrede yük başına ayrı Dijkstra yerine.
+ * @returns {{ok, reason?, dist?: Float64Array, costTo?: (p) => {ok, reason?, length}}}
+ */
+export function distancesFrom(net, pA, { mode = 'ortho', maxDrop = Infinity, k = 4 } = {}) {
+  const A = P3(pA);
+  if (!net.edges.length) return { ok: false, reason: 'Tava ağı boş' };
+  const ca = attachCandidates(net, A, { mode, maxDrop, k });
+  if (!ca.length) return { ok: false, reason: 'Başlangıç noktası tava ağına en çok iniş boyundan uzak' };
+  const N = net.nodes.length;
+  const dist = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
+  const H = new Heap();
+  const relax = (v, c) => { if (c < dist[v]) { dist[v] = c; H.push(c, v); } };
+  for (const c of ca) {
+    const e = net.edges[c.edge];
+    relax(e.a, c.drop + c.t * e.len);
+    relax(e.b, c.drop + (1 - c.t) * e.len);
+  }
+  while (H.size) {
+    const [c, v] = H.pop();
+    if (done[v] || c > dist[v] + 1e-12) continue;
+    done[v] = 1;
+    for (const ei of net.nodes[v].edges) {
+      const e = net.edges[ei], o = e.a === v ? e.b : e.a;
+      if (!done[o]) relax(o, c + e.len);
+    }
+  }
+  const costTo = (pB) => {
+    const cb = attachCandidates(net, P3(pB), { mode, maxDrop, k });
+    if (!cb.length) return { ok: false, reason: 'Bitiş noktası tava ağına en çok iniş boyundan uzak' };
+    let L = Infinity;
+    for (const d of cb) {
+      const e = net.edges[d.edge];
+      L = Math.min(L, dist[e.a] + (d.t * e.len + d.drop), dist[e.b] + ((1 - d.t) * e.len + d.drop));
+      for (const c of ca) if (c.edge === d.edge) L = Math.min(L, c.drop + Math.abs(c.t - d.t) * e.len + d.drop);
+    }
+    return Number.isFinite(L) ? { ok: true, length: L } : { ok: false, reason: 'Başlangıç ve bitiş tava ağının bağlantısız parçalarında' };
+  };
+  return { ok: true, dist, costTo };
+}
+
+/**
+ * Listeleme için kablolar (güzergâh hesabı YOK — TAVA3B tablosu her çizimde bunu kullanır):
+ * [{key, kind, panel, no, cable, oldL, run}]
+ */
+export function listRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS } = {}) {
+  return cableRuns(doc, project, { unitMm, settings }).map((run) => ({
+    key: run.key, kind: run.kind, panel: run.panel, no: run.no, cable: run.cable, oldL: run.kind === 'feeder' ? +run.pn?.feeder?.L || 0 : +run.row?.L || 0, run,
+  }));
 }
 
 /**
