@@ -12,7 +12,7 @@
 // Uç işaretleri (varsayılan) IEC 60947-1 Ek L'deki alışkanlığa göredir: bobin A1-A2, ana kontaklar 1-2 / 3-4 / 5-6,
 // yardımcı kontaklarda ilk hane sıra no, ikinci hane işlev (açan 1-2, kapayan 3-4, değişken 1-2-4). Madde/ek no baskıya
 // göre doğrulanmalıdır; numaralar proje kabulüdür ve BN özniteliğiyle elle değiştirilebilir.
-import { SCHEM_SYMBOLS } from './symbols.js';
+import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS } from './symbols.js';
 import { getTag, productLevels, ownStructure, effectiveBlockName, DT_TAG, FN_TAG, LOC_TAG } from './devtag.js';
 import { inherit, formatRefdes, natural, upCode } from './refdes.js';
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
@@ -40,6 +40,9 @@ export const FN_KINDS = {
   terminal: { label: 'Klemens', short: 'Klemens', terminal: true, pins: [] },
   interrupt: { label: 'Kesinti noktası', short: 'Kesinti', nodevice: true, pins: ['1'] },
   pe: { label: 'Koruma iletkeni (PE)', short: 'PE', nodevice: true, pins: ['PE'] },
+  // d3b/schemgen: kesici / motor koruma şalterinin açtırma elemanı (kutupları power kontağıdır) ve frekans dönüştürücü (yük: aktarmaz)
+  trip: { label: 'Koruma açtırma elemanı', short: 'Açtırıcı', main: true, pins: [] },
+  drive: { label: 'Frekans dönüştürücü', short: 'Sürücü', main: true, pins: ['L1', 'L2', 'L3', 'U', 'V', 'W'] },
 };
 export const KIND_KEYS = Object.keys(FN_KINDS);
 /** Kontak görüntüsü sırası */
@@ -47,7 +50,7 @@ export const CONTACT_ORDER = ['power', 'no', 'nc', 'co'];
 /** Yardımcı kontak sıra noları paylaşılan kontak türleri (ana kontaklar kutup sırasıyla ayrı numaralanır) */
 const AUX = new Set(['no', 'nc', 'co']);
 
-const SYM = new Map(SCHEM_SYMBOLS.map((s) => [s.name, s]));
+const SYM = new Map([...SCHEM_SYMBOLS, ...SCHEM_AUX_SYMBOLS].map((s) => [s.name, s]));
 /** Şema sembolü tanımı (pins, fn, cls) ya da null */
 export const schemSymbol = (name) => SYM.get(name) || null;
 

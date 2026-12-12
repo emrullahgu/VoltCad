@@ -274,7 +274,7 @@ export function buildSchemNet(doc, opt = {}) {
     const ends = []; // uç gibi davranan düğümler (tel uçları, işlev uçları, tanım noktaları): T bağlantısı aranır
     for (const f of spFns) {
       const sym = schemSymbol(f.block) || schemSymbol(f.e.name);
-      if (!sym?.pins?.length) { noGeom.push(f); continue; }
+      if (!sym?.pins?.length) { if (!Array.isArray(sym?.pins)) noGeom.push(f); continue; } // d3b/schemgen: ucu tanımca olmayan sembol (açtırma elemanı) denetlenmez
       const m = insertMatrix(f.e, d.blocks?.get?.(f.e.name)?.basePoint);
       const list = sym.pins.map((p, i) => {
         const [x, y] = applyM(m, p.x, p.y);
