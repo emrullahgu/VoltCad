@@ -86,13 +86,18 @@ export function polyMeshOf(e) {
 
 const I2 = [1, 0, 0, 1, 0, 0];
 const mul2 = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
-/** Varlık dönüşümü: m (blok, 2B) · e._xf; Z, _xf'in benzerlik ölçeğiyle (√|det|) ölçeklenir (kernel3d xfMesh ile aynı kural) */
+/**
+ * Varlık dönüşümü: m (blok, 2B) · e._xf. Z ölçeği = _xf'in benzerlik ölçeği (√|det|, kernel3d xfMesh ile aynı kural)
+ * × e._zs (collect3D scaleZ'nin işlediği, üst INSERT'lerin birikmiş işaretli Z ölçeği; OCS ters bloklarda eksi).
+ * Yön (aynalama) 3B determinantın işaretinden: det(M₂ₓ₂) · zs < 0.
+ */
 export function entityXf(e, m, zOff = 0) {
   const x = Array.isArray(e?._xf) && e._xf.length === 6 ? e._xf : null;
   const M = mul2(m || I2, x || I2);
-  const zs = x ? Math.sqrt(Math.abs(x[0] * x[3] - x[1] * x[2])) || 1 : 1;
+  const bz = Number.isFinite(e?._zs) && e._zs !== 0 ? e._zs : 1;
+  const zs = (x ? Math.sqrt(Math.abs(x[0] * x[3] - x[1] * x[2])) || 1 : 1) * bz;
   const det = M[0] * M[3] - M[1] * M[2];
-  return { M, zs, zOff: zOff || 0, mirror: det < 0, ident: M[0] === 1 && M[1] === 0 && M[2] === 0 && M[3] === 1 && M[4] === 0 && M[5] === 0 && zs === 1 && !zOff };
+  return { M, zs, zOff: zOff || 0, mirror: det * zs < 0, ident: M[0] === 1 && M[1] === 0 && M[2] === 0 && M[3] === 1 && M[4] === 0 && M[5] === 0 && zs === 1 && !zOff };
 }
 const P = (T, x, y, z) => [T.M[0] * x + T.M[2] * y + T.M[4], T.M[1] * x + T.M[3] * y + T.M[5], z * T.zs + T.zOff];
 

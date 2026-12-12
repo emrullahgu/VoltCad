@@ -103,7 +103,7 @@ export function collect3D(doc, colorOf) {
         const bp = blk.basePoint || { x: 0, y: 0 };
         const ip = e.insertionPoint;
         // OCS'si ters blok: 2B'deki gibi x aynalanır; Z (ekleme noktası, içerik, kalınlık) işaret değiştirir
-        const zs = (e.zScale ?? 1) * s;
+        const zs = (e.zScale ?? 1) * s * (e._zs ?? 1); // _zs: üst blokların birikmiş Z ölçeği (iç içe blok)
         let ents = blk.entities || [];
         if (blk._vis?.states?.length) { const st = blk._vis.states.find((q) => q.name === e._state) || blk._vis.states[0]; const k = new Set(st.idx); ents = ents.filter((_, i) => k.has(i)); }
         // MINSERT (ilişkili dizi): her satır/sütun öğesi — geometry.js ile aynı bağıntı (DXF INSERT 70/71/44/45)
@@ -135,6 +135,7 @@ function scaleZ(e, k) {
   if (c.vertices) for (const v of c.vertices) if (v.z) v.z *= k;
   if (c.thickness) c.thickness *= k;
   if (c.elevation) c.elevation *= k;
+  c._zs = (e._zs ?? 1) * k; // birikmiş Z ölçeği (işaretli): 3B sağlayıcılar (ör. ACIS katısı) yerel Z'yi bununla ölçekler
   return c;
 }
 

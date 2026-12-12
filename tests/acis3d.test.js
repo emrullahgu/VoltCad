@@ -361,3 +361,78 @@ test('acis3d: yüzey değerlendiricileri — uv(ev(u, v)) tutarlı, normaller bi
   }
   assert.equal(makeSurface({ kind: 'cone', center: [0, 0, 0], normal: [0, 0, 1], major: [1, 0, 0], sin: 1, cos: 0 }), null);
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+
+const zRange = (f) => { let lo = Infinity, hi = -Infinity, xl = Infinity, xh = -Infinity; for (let i = 0; i < f.length; i += 3) { lo = Math.min(lo, f[i + 2]); hi = Math.max(hi, f[i + 2]); xl = Math.min(xl, f[i]); xh = Math.max(xh, f[i]); } return { lo, hi, xl, xh }; };
+
+test('acis3d: ölçekli / aynalı blok — INSERT Z ölçeği (işaretli) ACIS katısına uygulanır, iç içe bloklarda birikir', () => {
+  const fx = F.cylinder(5, 10);
+  const solid = { type: '3DSOLID', layer: '0', handle: 'C1', _pass: { sat: fx.B.sat(700) } };
+  const K = { name: 'K', basePoint: { x: 0, y: 0, z: 0 }, entities: [solid] };
+  const ins = (o) => ({ type: 'INSERT', layer: '0', name: 'K', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, ...o });
+  // eşit ölçek 2: x −10..10, z 0..20; hacim 8 kat, pozitif
+  const f1 = allFaces(collect3D(miniDoc([ins({ xScale: 2, yScale: 2, zScale: 2 })], { K }), () => '#f00'));
+  const r1 = zRange(f1);
+  assert.ok(Math.abs(r1.xl + 10) < 0.05 && Math.abs(r1.xh - 10) < 0.05, JSON.stringify(r1));
+  assert.ok(Math.abs(r1.lo) < 1e-9 && Math.abs(r1.hi - 20) < 1e-9, JSON.stringify(r1));
+  assert.ok(rel(soupVolume(f1), fx.VOLUME * 8) < 0.01);
+  // birim dönüşümü (25,4) — Z de ölçeklenir
+  const r2 = zRange(allFaces(collect3D(miniDoc([ins({ xScale: 25.4, yScale: 25.4, zScale: 25.4 })], { K }), () => '#f00')));
+  assert.ok(Math.abs(r2.hi - 254) < 1e-6, JSON.stringify(r2));
+  // zScale = −1: Z aynalanır (−10..0), üçgen yönü çevrilir (hacim pozitif kalır)
+  const f3 = allFaces(collect3D(miniDoc([ins({ zScale: -1 })], { K }), () => '#f00'));
+  const r3 = zRange(f3);
+  assert.ok(Math.abs(r3.lo + 10) < 1e-9 && Math.abs(r3.hi) < 1e-9, JSON.stringify(r3));
+  assert.ok(soupVolume(f3) > 0 && rel(soupVolume(f3), fx.VOLUME) < 0.01);
+  // OCS'si ters blok (ekstrüzyon 0,0,−1): x aynası + Z işareti → dönme; hacim pozitif, z −10..0
+  const f4 = allFaces(collect3D(miniDoc([ins({ extrusionDirection: { x: 0, y: 0, z: -1 } })], { K }), () => '#f00'));
+  const r4 = zRange(f4);
+  assert.ok(Math.abs(r4.lo + 10) < 1e-9 && Math.abs(r4.hi) < 1e-9, JSON.stringify(r4));
+  assert.ok(soupVolume(f4) > 0);
+  // iç içe: dış blok zScale 3, iç ekleme zScale 2 → z 0..60
+  const OUT = { name: 'OUT', basePoint: { x: 0, y: 0, z: 0 }, entities: [ins({ zScale: 2 })] };
+  const r5 = zRange(allFaces(collect3D(miniDoc([ins({ name: 'OUT', zScale: 3 })], { K, OUT }), () => '#f00')));
+  assert.ok(Math.abs(r5.lo) < 1e-9 && Math.abs(r5.hi - 60) < 1e-9, JSON.stringify(r5));
+  // entityXf: _zs ile 3B yön
+  assert.equal(entityXf({ _zs: -1 }, I, 0).mirror, true);
+  assert.equal(entityXf({ _zs: -1, _xf: [-1, 0, 0, 1, 0, 0] }, I, 0).mirror, false);
+  assert.equal(entityXf({ _zs: 2 }, I, 0).zs, 2);
+});
+
+test('acis3d: ince tor — yüz üçgen bütçesi ızgarayı seyreltir (donma yok), alan doğru kalır', () => {
+  const B = F.torus(1000, 1).B;
+  const A = 4 * Math.PI * Math.PI * 1000;
+  for (const angle of [5, 1]) {
+    const t0 = Date.now();
+    const t = tessellateModel(loadAcis(B.sat(700)), { angle });
+    const n = t.tri.length / 9;
+    assert.ok(n <= 130000, `açı ${angle}: ${n} üçgen`);
+    assert.ok(t.report.coarse >= 1);
+    assert.ok(rel(soupArea(t.tri), A) < 0.01, String(soupArea(t.tri)));
+    assert.ok(Date.now() - t0 < 4000, `açı ${angle}: ${Date.now() - t0} ms`);
+  }
+  // olağan tor bütçeye takılmaz
+  const r = tessellateModel(loadAcis(F.torus().B.sat(700)));
+  assert.equal(r.report.coarse, 0);
+  // model bütçesi de yüz bütçesini sınırlar
+  const small = tessellateModel(loadAcis(B.sat(700)), { maxTris: 5000 });
+  assert.ok(small.tri.length / 9 <= 6000, String(small.tri.length / 9));
+});
+
+test('acis3d: SAB eğri yüzler — silindir, küre, yarım küre, delikli plaka, koni, tor SAT ile aynı alan', () => {
+  const cases = { cylinder: F.cylinder(), sphere: F.sphere(), hemisphere: F.hemisphere(), plate: F.plateWithHole(), cone: F.cone(), torus: F.torus() };
+  for (const [nm, fx] of Object.entries(cases)) {
+    if (!fx) continue;
+    const sat = fx.B.sat(700);
+    const tSat = tessellateModel(loadAcis(sat));
+    for (const sig of ['ACIS BinaryFile', 'ASM BinaryFile4']) {
+      const tSab = tessellateModel(loadAcis(F.satToSab(sat, sig)));
+      assert.ok(rel(soupArea(tSab.tri), fx.AREA) < 0.01, `${nm} ${sig}: ${soupArea(tSab.tri)} / ${fx.AREA}`);
+      assert.ok(Math.abs(soupArea(tSab.tri) - soupArea(tSat.tri)) < 1e-6 * fx.AREA, `${nm}: SAB ≠ SAT`);
+    }
+  }
+  // tiplenmiş alanlar: kürenin yarıçapı double, koninin sin/cos/ölçek double
+  const sp = parseSab(F.satToSab(F.sphere().B.sat(700))).records.find((r) => r.name === 'sphere-surface');
+  assert.ok(sp.data.some((t) => t === 5), 'yarıçap ayrı double');
+});

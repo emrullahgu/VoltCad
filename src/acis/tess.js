@@ -33,7 +33,8 @@ function perp(n, hint) {
   return nrm(u);
 }
 
-export const TESS_DEFAULTS = Object.freeze({ angle: 5, tol: 0, maxDepth: 14, maxTris: 1500000 });
+// maxFaceTris: tek yüzün üçgen bütçesi (ince tor gibi yüzlerde ızgara bu bütçeye göre seyreltilir); maxTris: model bütçesi
+export const TESS_DEFAULTS = Object.freeze({ angle: 5, tol: 0, maxDepth: 14, maxTris: 1500000, maxFaceTris: 120000 });
 export const SUPPORTED_SURFACES = Object.freeze(['plane', 'cone', 'sphere', 'torus']);
 
 // ---------------------------------------------------------------- yüzeyler
@@ -460,8 +461,25 @@ export function tessFace(face, ctx) {
   }
   const regs = curvedRegions(pl, S, s, ctx);
   if (regs.fail) return { status: 'failed', reason: regs.fail, tris };
-  const tol = ctx.tolFor(S.R), step = ctx.angleRad;
+  const tol0 = ctx.tolFor(S.R), step0 = ctx.angleRad;
   let budget = ctx.maxDepth;
+  // yüz bütçesi: tek yüz ve modelin kalan bütçesi (ızgara hücresi ≈ 2 üçgen); aşılırsa adım büyütülür
+  const faceLim = Math.max(64, Math.min(ctx.maxFaceTris, ctx.maxTris - ctx.tris));
+  let est = 0;
+  const ext = regs.map((g) => {
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of g.ring) { u0 = Math.min(u0, p[0]); u1 = Math.max(u1, p[0]); v0 = Math.min(v0, p[1]); v1 = Math.max(v1, p[1]); }
+    const nu = S.fu > 0 ? Math.max(1, ((u1 - u0) * S.fu) / step0) : 1, nv = S.fv > 0 ? Math.max(1, ((v1 - v0) * S.fv) / step0) : 1;
+    est += 2 * nu * nv;
+    return [nu, nv];
+  });
+  let k = 1;
+  if (est > faceLim) {
+    const twoD = ext.some(([nu, nv]) => nu > 1 && nv > 1);
+    k = twoD ? Math.sqrt(est / faceLim) : est / faceLim;
+    ctx.rep.coarse++;
+  }
+  const step = step0 * k, tol = tol0 * k * k; // kiriş hatası adımın karesiyle büyür: inceltme seyreltilmiş ızgarayı geri sıklaştırmaz
   for (const g of regs) {
     const ring = densify(g.ring, S.fu, S.fv, step);
     const holes = g.holes.map((h) => densify(h, S.fu, S.fv, step));
@@ -477,7 +495,7 @@ export function tessFace(face, ctx) {
       const cerr = dist(S.ev(g0[0], g0[1]), scl(add(add(a, b), c), 1 / 3));
       let w = 0; for (let i = 1; i < 3; i++) if (e[i].err > e[w].err) w = i;
       const worst = Math.max(e[w].err, cerr);
-      if (worst <= tol * 2.2 || depth >= budget || ctx.tris + tris.length / 9 > ctx.maxTris) {
+      if (worst <= tol * 2.2 || depth >= budget || tris.length / 9 > faceLim || ctx.tris + tris.length / 9 > ctx.maxTris) {
         emit(a, b, c, scl(S.nrm(g0[0], g0[1]), fs));
         return;
       }
@@ -517,13 +535,14 @@ function modelScale(model) {
 
 /** Boş rapor */
 export function emptyReport() {
-  return { bodies: 0, faces: 0, drawn: 0, unsupported: 0, unsupportedKinds: {}, failed: 0, failedReasons: {}, approxEdges: 0, edges: 0, tris: 0, area: 0 };
+  return { bodies: 0, faces: 0, drawn: 0, unsupported: 0, unsupportedKinds: {}, failed: 0, failedReasons: {}, approxEdges: 0, edges: 0, tris: 0, area: 0, coarse: 0 };
 }
 
 /**
  * Model → {tri: Float64Array (x, y, z × 3 / üçgen; DÜNYA değil, ACIS gövde dönüşümü uygulanmış model koordinatı),
  *          edges: [Float64Array çoklu çizgi], report}
- * opts: {angle (derece, 5), tol (mutlak kiriş toleransı; 0 → açıdan), maxDepth, maxTris, edgesOnly (yalnız kenarlar)}
+ * opts: {angle (derece, 5), tol (mutlak kiriş toleransı; 0 → açıdan), maxDepth, maxTris, maxFaceTris, edgesOnly (yalnız kenarlar)}
+ * report.coarse: bütçe nedeniyle ızgarası seyreltilen yüz sayısı
  */
 export function tessellateModel(model, opts = {}) {
   const o = { ...TESS_DEFAULTS, ...opts };
@@ -531,7 +550,7 @@ export function tessellateModel(model, opts = {}) {
   const scale = modelScale(model);
   const rep = emptyReport();
   const ctx = {
-    rep, edgeCache: new Map(), eps: scale * 1e-9, angleRad, maxDepth: o.maxDepth, maxTris: o.maxTris, tris: 0,
+    rep, edgeCache: new Map(), eps: scale * 1e-9, angleRad, maxDepth: o.maxDepth, maxTris: o.maxTris, maxFaceTris: o.maxFaceTris > 0 ? o.maxFaceTris : TESS_DEFAULTS.maxFaceTris, tris: 0,
     minArea2: (scale * 1e-12) ** 2,
     angleStep: (R) => { let a = angleRad; if (o.tol > 0 && R > o.tol) a = Math.min(a, 2 * Math.acos(1 - o.tol / R)); return Math.max(a, 1e-3); },
     tolFor: (R) => { const t = Number.isFinite(R) ? R * (1 - Math.cos(angleRad / 2)) : Infinity; return o.tol > 0 ? Math.min(o.tol, t) : t; },

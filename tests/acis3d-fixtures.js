@@ -181,7 +181,13 @@ export function withSpline() {
 }
 
 // ---------------------------------------------------------------- SAB kodlayıcı (yalnız sınama)
-/** SAT metnini (sürüm ≥ 700) ezdxf sab.py etiket düzeniyle ikili SAB'ye çevirir */
+// Geometri kayıtlarının sayı alanı düzeni (sat.js readSurface / readCurve okuma sırası): L konum (0x13), D yön (0x14),
+// d double (0x06). Düzen bitince kalan sayılar double. Sayı olmayan belirteçler (I, forward_v …) düzende yer tutmaz.
+const SAB_LAYOUT = {
+  'plane-surface': 'LDD', 'cone-surface': 'LDDd', 'sphere-surface': 'LdDD', 'torus-surface': 'LDddD',
+  'straight-curve': 'LD', 'ellipse-curve': 'LDDd', point: 'L',
+};
+/** SAT metnini (sürüm ≥ 700) ezdxf sab.py etiket düzeniyle ikili SAB'ye çevirir (geometri alanları kayıt düzenine göre tiplenir) */
 export function satToSab(text, sig = 'ACIS BinaryFile') {
   const lines = text.split('\n');
   const version = parseInt(lines[0], 10);
@@ -202,14 +208,21 @@ export function satToSab(text, sig = 'ACIS BinaryFile') {
     const name = tk.shift();
     const parts = name.split('-');
     parts.forEach((p, i) => str(p, i === parts.length - 1 ? 0x0d : 0x0e));
-    const isGeom = /-(surface|curve)$/.test(name) || name === 'point';
-    let i = 0, sawId = false;
+    const layout = SAB_LAYOUT[name] || '';
+    let i = 0, sawId = false, li = 0;
     const nums = [];
-    const flushNums = () => {
-      // geometride sayı üçlüleri konum/yön vektörü (0x13/0x14), kalanı double
-      while (nums.length) {
-        if (isGeom && nums.length >= 3) { u8(0x13); f64(nums.shift()); f64(nums.shift()); f64(nums.shift()); } else { u8(0x06); f64(nums.shift()); }
+    const flushNums = () => { // yarım kalan vektör (bozuk kayıt) double olarak yazılır
+      while (nums.length) { u8(0x06); f64(nums.shift()); }
+    };
+    const pushNum = (x) => {
+      const kind = layout[li];
+      if (kind === 'L' || kind === 'D') {
+        nums.push(x);
+        if (nums.length === 3) { u8(kind === 'L' ? 0x13 : 0x14); for (const q of nums.splice(0)) f64(q); li++; }
+        return;
       }
+      if (kind) li++;
+      u8(0x06); f64(x);
     };
     if (name === 'transform') { // 12 sayı + ölçek → dizgi + double
       const t = tk.filter((x) => NUM.test(x));
@@ -225,8 +238,7 @@ export function satToSab(text, sig = 'ACIS BinaryFile') {
       if (t.startsWith('$')) { flushNums(); u8(0x0c); i32(parseInt(t.slice(1), 10)); continue; }
       if (NUM.test(t)) {
         if (!sawId && i === 1) { u8(0x04); i32(parseInt(t, 10)); sawId = true; continue; } // kimlik
-        nums.push(+t);
-        if (isGeom && nums.length === 3) flushNums();
+        pushNum(+t);
         continue;
       }
       flushNums();
