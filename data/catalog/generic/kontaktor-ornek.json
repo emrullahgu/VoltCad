@@ -1,0 +1,1032 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik kontaktör örnekleri (IEC 60947-4-1)",
+ "notice": "Jenerik kayıtlar: kurgusal örnek ve tipik değerler (üretici verisi değildir). Gerçek cihaz verisi üreticiden alınıp kullanıcı kütüphanesine aktarılmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-kontaktor-3p-9a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 9 A, bobin 230 V AC, 1NO (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     9
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 0,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-9a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 9 A, bobin 24 V DC, 1NO (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     9
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 0,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-12a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 12 A, bobin 230 V AC, 1NO (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     12
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 0,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-12a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 12 A, bobin 24 V DC, 1NO (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     12
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 0,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-18a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 18 A, bobin 230 V AC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     18
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-18a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 18 A, bobin 24 V DC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     18
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-25a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 25 A, bobin 230 V AC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-25a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 25 A, bobin 24 V DC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     25
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-32a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 32 A, bobin 230 V AC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     32
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-32a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 32 A, bobin 24 V DC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     32
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-40a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 40 A, bobin 230 V AC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     40
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-40a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 40 A, bobin 24 V DC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     40
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-65a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 65 A, bobin 230 V AC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     65
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-65a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 65 A, bobin 24 V DC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     65
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-95a-230vac",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 95 A, bobin 230 V AC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     95
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     230
+    ],
+    "UcType": "AC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-kontaktor-3p-95a-24vdc",
+   "kind": "CONTACTOR",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "Kontaktör",
+   "description": "Jenerik kontaktör 3P AC-3 95 A, bobin 24 V DC, 1NO+1NC (IEC 60947-4-1), tipik",
+   "tags": [
+    "jenerik",
+    "3p",
+    "kontaktor",
+    "ornek"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "In": [
+     95
+    ],
+    "poles": 3,
+    "Ue": 400,
+    "f": 50,
+    "Uc_V": [
+     24
+    ],
+    "UcType": "DC",
+    "auxNO": 1,
+    "auxNC": 1,
+    "utilCat": "AC-3",
+    "std": "IEC 60947-4-1"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [
+    {
+     "fnDef": "contactor3p",
+     "pins": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "A1",
+      "A2"
+     ],
+     "main": true
+    }
+   ],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "IEC 60947-4-1 kullanım kategorisi AC-3; değerler tipik çerçeve büyüklükleridir (kurgusal örnek)",
+    "date": "2026-12-12",
+    "version": "1",
+    "typical": true
+   }
+  }
+ ]
+}

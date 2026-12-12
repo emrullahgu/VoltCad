@@ -281,6 +281,34 @@
         "P_W": {
           "type": "number",
           "minimum": 0
+        },
+        "Uc_V": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "UcType": {
+          "enum": [
+            "AC",
+            "DC",
+            "ACDC"
+          ]
+        },
+        "auxNO": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "auxNC": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "utilCat": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
