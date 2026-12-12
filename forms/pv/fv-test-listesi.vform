@@ -1,0 +1,106 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "fv-test-listesi",
+  "name": "FV Kategori 1 test listesi",
+  "title": "FV DEVREYE ALMA — KATEGORİ 1 TEST LİSTESİ",
+  "description": "IEC 62446-1 Kategori 1 test rejiminin kendi sözlerimizle özeti: AC devre, koruyucu topraklama sürekliliği, kutup, birleştirici kutu, string Voc / Isc, işlevsel testler ve DC yalıtım direnci; ölçüm tablosundan türetilen durum ve elle işaretlenen sonuç. Jenerik VoltCAD şablonu.",
+  "source": "fv_test_listesi",
+  "page": {
+    "paper": "A4",
+    "landscape": true,
+    "margin": [
+      10,
+      10,
+      10,
+      20
+    ],
+    "rowH": 9,
+    "fontPt": 7.5,
+    "headPt": 7.5,
+    "titlePt": 12
+  },
+  "header": {
+    "left": "%<PROJE>%",
+    "center": "%<OZEL:RAPOR>%",
+    "right": "%<TARIH>%"
+  },
+  "footer": {
+    "left": "%<DOSYA>%",
+    "center": "IEC 62446-1 Kategori 1",
+    "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%"
+  },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      {
+        "label": "PROJE",
+        "value": "%<PROJE>%",
+        "w": 3
+      },
+      {
+        "label": "RAPOR",
+        "value": "%<OZEL:RAPOR>%",
+        "w": 2.5
+      },
+      {
+        "label": "TEST EDEN",
+        "value": "",
+        "w": 1.8
+      },
+      {
+        "label": "TARİH",
+        "value": "%<TARIH>%",
+        "w": 1.2
+      },
+      {
+        "label": "SAYFA",
+        "value": "%<PAFTANO>% / %<PAFTASAYISI>%",
+        "w": 1
+      }
+    ]
+  },
+  "columns": [
+    {
+      "field": "id",
+      "header": "No",
+      "w": 14
+    },
+    {
+      "field": "title",
+      "header": "Test",
+      "w": 48
+    },
+    {
+      "field": "criterion",
+      "header": "Ölçüt",
+      "w": 96
+    },
+    {
+      "field": "detail",
+      "header": "Kapsam / durum",
+      "w": 40
+    },
+    {
+      "field": "resultLabel",
+      "header": "Sonuç",
+      "w": 20
+    },
+    {
+      "field": "note",
+      "header": "Not",
+      "w": 40
+    }
+  ],
+  "notes": [
+    "Test adları ve ölçütler standart metni değildir; uygulanacak test yöntemi lisanslı IEC 62446-1 metninden alınmalıdır.",
+    "\"uygulanmaz\" satırları tasarım verisinden belirlenmiştir (ör. birleştirici kutu yok, sınıf II modülde bağlama iletkeni yok)."
+  ],
+  "empty": "Test listesi yok — GESTEST",
+  "export": [
+    "pdf",
+    "layout",
+    "xlsx",
+    "csv"
+  ]
+}

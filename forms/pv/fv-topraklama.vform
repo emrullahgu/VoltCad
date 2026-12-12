@@ -1,0 +1,96 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "fv-topraklama",
+  "name": "FV topraklama ve eşpotansiyel denetimi",
+  "title": "FV TOPRAKLAMA VE EŞPOTANSİYEL BAĞLAMA DENETİMİ",
+  "description": "Çerçeve koruyucu topraklama, yıldırım eşpotansiyeli (ayırma mesafesi), bağlama iletkeni kesiti, işlevsel topraklama, kaçak akım, TT ve OG bağlantı (UTp) denetimlerinin tasarım durumu; saha kontrolü sütunu elle doldurulur. Jenerik VoltCAD şablonu.",
+  "source": "fv_topraklama",
+  "page": {
+    "paper": "A4",
+    "landscape": true,
+    "margin": [
+      10,
+      10,
+      10,
+      20
+    ],
+    "rowH": 9,
+    "fontPt": 7.5,
+    "headPt": 7.5,
+    "titlePt": 12
+  },
+  "header": {
+    "left": "%<PROJE>%",
+    "center": "%<OZEL:RAPOR>%",
+    "right": "%<TARIH>%"
+  },
+  "footer": {
+    "left": "%<DOSYA>%",
+    "center": "IEC 60364-7-712 / IEC 62548-1 / IEC 62305-3",
+    "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%"
+  },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      {
+        "label": "PROJE",
+        "value": "%<PROJE>%",
+        "w": 3
+      },
+      {
+        "label": "RAPOR",
+        "value": "%<OZEL:RAPOR>%",
+        "w": 2.5
+      },
+      {
+        "label": "KONTROL EDEN",
+        "value": "",
+        "w": 1.8
+      },
+      {
+        "label": "TARİH",
+        "value": "%<TARIH>%",
+        "w": 1.2
+      },
+      {
+        "label": "SAYFA",
+        "value": "%<PAFTANO>% / %<PAFTASAYISI>%",
+        "w": 1
+      }
+    ]
+  },
+  "columns": [
+    {
+      "field": "code",
+      "header": "Kod",
+      "w": 26
+    },
+    {
+      "field": "message",
+      "header": "Denetim",
+      "w": 150
+    },
+    {
+      "field": "status",
+      "header": "Tasarım",
+      "w": 24
+    },
+    {
+      "field": "field",
+      "header": "Saha kontrolü",
+      "w": 30
+    }
+  ],
+  "notes": [
+    "Kesit ve karar akışı değerleri yeniden türetilmiştir; madde numaraları ve en küçük kesitler lisanslı metinden doğrulanmalıdır.",
+    "OG bağlantıda izin verilen dokunma gerilimi UTp proje topraklama yönteminden (TOPRAKYONTEM) alınır."
+  ],
+  "empty": "Topraklama denetimi yok — GESTOPRAK",
+  "export": [
+    "pdf",
+    "layout",
+    "xlsx",
+    "csv"
+  ]
+}
