@@ -11,6 +11,7 @@
 import { fold } from './prices.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
+import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex ekipman alanı (EPL, grup, T sınıfı)
 
 export const CATALOG_SCHEMA = 'voltcad.catalog/1';
 export const CATALOG_XKEY = 'catid';
@@ -136,6 +137,7 @@ export const RECORD_SCHEMA = {
     photometry: { type: ['object', 'null'] },
     pv: { type: ['object', 'null'] },
     dc: { type: ['object', 'null'] }, // d3a/dcsys
+    ex: { type: ['object', 'null'] }, // d3b/atex: {marking, cert, gas: {epl, group, tclass, tmax_C, protection}, dust: {…}, ta: [min, max]} — src/atex.js EX_SCHEMA
     // IEC TR 61641 iç ark test beyanı (pano / muhafaza; üretici beyanı): Ip [kA], t [s], ölçüt metni (ör. "1–7")
     internalArc: { type: ['object', 'null'], properties: { Ip_kA: nn, t_s: nn, Ue: nn, criteria: sn, std: sn } },
     source: {
@@ -296,6 +298,7 @@ export function normalizeRecord(input, { idPrefix = 'user', sourceType = null } 
   }
   if (r.pv != null) r.pv = normalizePv(r.pv, r.kind, toNum); // d2z/pvstrings
   if (r.dc != null) r.dc = normalizeDc(r.dc, r.kind, toNum); // d3a/dcsys
+  if (r.ex != null) { r.ex = normalizeEx(r.ex); if (r.ex == null) delete r.ex; } // d3b/atex
   r.functionTemplates = Array.isArray(r.functionTemplates) ? r.functionTemplates : [];
   r.accessories = Array.isArray(r.accessories) ? r.accessories : [];
   r.source = { type: sourceType || 'user', ...(r.source || {}) };
@@ -355,6 +358,7 @@ export function validateRecord(rec) {
   if (rec.source?.type === 'generic' && !rec.source.ref) e('/source/ref', 'jenerik kayıtta dayanak (ref) zorunlu');
   { const p = checkPv(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d2z/pvstrings
   { const p = checkDc(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d3a/dcsys
+  { const p = checkEx(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d3b/atex
   if (rec.trip?.curve_points) for (const side of ['lo', 'hi', 'hi_InGt32']) {
     const p = rec.trip.curve_points[side];
     if (Array.isArray(p) && p.some(([I, t]) => !(I > 0) || !(t > 0))) e(`/trip/curve_points/${side}`, 'akım ve süre pozitif olmalı');
@@ -487,7 +491,7 @@ export function haystack(r) {
   const el = r.electrical || {};
   return fold([r.id, KINDS[r.kind], r.kind, r.manufacturer, r.partNo, r.series, r.description, r.classification?.etim, r.classification?.eclass,
     ...(r.tags || []), r.trip?.params?.curve, el.std, el.insulation, el.rcdType && `tip ${el.rcdType}`, el.cores?.map((c) => `${c}x`).join(' '),
-    r.commercial?.orderNo, r.commercial?.poz_no].filter(Boolean).join(' '));
+    r.commercial?.orderNo, r.commercial?.poz_no, r.ex && `ex ${exSummary(r.ex)} ${r.ex.cert || ''}`].filter(Boolean).join(' ')); // d3b/atex: Ex işareti
 }
 
 /**
@@ -554,6 +558,7 @@ export function recordSummary(r) {
     const ic = el.Icn_kA ?? el.Icu_kA;
     if (ic != null) p.push(`${nf(ic, 1)} kA`);
   }
+  if (r.ex) p.push(exSummary(r.ex)); // d3b/atex
   if (r.source?.typical) p.push('tipik değer');
   return p.filter(Boolean).join(', ');
 }

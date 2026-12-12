@@ -1,0 +1,44 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik kurgusal örnek Ex ekipman",
+ "notice": "Jenerik KURGUSAL örnek kayıtlar (gerçek bir ürüne ve sertifikaya ait değildir): yalnız EXLISTE ve tehlikeli bölge kurallarını (EX.EPL, EX.GRUP, EX.TSINIF) denemek içindir. Gerçek Ex işareti, sertifika numarası ve Ta aralığı üreticinin sertifikasından alınmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-ex-armatur-db-iic-t4-gb-ornek",
+   "kind": "LUMINAIRE",
+   "manufacturer": null, "partNo": null, "series": "Kurgusal örnek Ex armatür",
+   "description": "Jenerik örnek alev geçirmez LED armatür Ex db eb IIC T4 Gb — kurgusal",
+   "tags": ["ex", "atex", "armatür", "örnek", "kurgusal"],
+   "ex": { "marking": "II 2G Ex db eb IIC T4 Gb", "ta": [-40, 55], "cert": null },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik Ex işareti (üretici / sertifika verisi değildir)", "date": "2026-12-12", "typical": true }
+  },
+  {
+   "id": "gen-ex-armatur-ec-iib-t4-gc-ornek",
+   "kind": "LUMINAIRE",
+   "manufacturer": null, "partNo": null, "series": "Kurgusal örnek Ex armatür",
+   "description": "Jenerik örnek artırılmış emniyet LED armatür Ex ec IIB T4 Gc (yalnız Bölge 2) — kurgusal",
+   "tags": ["ex", "atex", "armatür", "örnek", "kurgusal"],
+   "ex": { "marking": "II 3G Ex ec IIB T4 Gc", "ta": [-20, 40], "cert": null },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik Ex işareti (üretici / sertifika verisi değildir)", "date": "2026-12-12", "typical": true }
+  },
+  {
+   "id": "gen-ex-buat-eb-iic-t6-gb-ornek",
+   "kind": "OTHER",
+   "manufacturer": null, "partNo": null, "series": "Kurgusal örnek Ex buat",
+   "description": "Jenerik örnek artırılmış emniyet buat Ex eb IIC T6 Gb / Ex tb IIIC T85°C Db — kurgusal",
+   "tags": ["ex", "atex", "buat", "örnek", "kurgusal"],
+   "ex": { "marking": "II 2GD Ex eb IIC T6 Gb / Ex tb IIIC T85°C Db", "ta": [-40, 60], "cert": null },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik Ex işareti (üretici / sertifika verisi değildir)", "date": "2026-12-12", "typical": true }
+  },
+  {
+   "id": "gen-ex-armatur-tb-iiic-t100-db-ornek",
+   "kind": "LUMINAIRE",
+   "manufacturer": null, "partNo": null, "series": "Kurgusal örnek toz Ex armatür",
+   "description": "Jenerik örnek toz ortamı armatürü Ex tb IIIC T100°C Db — kurgusal",
+   "tags": ["ex", "atex", "toz", "armatür", "örnek", "kurgusal"],
+   "ex": { "marking": "II 2D Ex tb IIIC T100°C Db", "ta": [-30, 50], "cert": null },
+   "source": { "type": "generic", "ref": "Kurgusal örnek — tipik Ex işareti (üretici / sertifika verisi değildir)", "date": "2026-12-12", "typical": true }
+  }
+ ]
+}
