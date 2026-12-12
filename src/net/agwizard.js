@@ -162,6 +162,15 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
     pn.circuits = withCircuits ? phaseAssign(p.circuits).map((c) => ({ ...c, cable: defaultCable(c, c.phase === '3F'), In: c.In ?? 0, ...(c.rcd ? { rcdIdn: c.rcdIdn ?? 30, rcdType: c.rcdType ?? 'A' } : {}) })) : [];
     return pn;
   };
+  // devre numarası pano içinde benzersiz olmalı (ağ modeli C:<pano>/<no> kimliği; ikincisi modelden düşerdi)
+  const dupCheck = (p) => {
+    const seen = new Set(), dup = new Set();
+    for (const c of p.circuits) { if (seen.has(c.no)) dup.add(c.no); seen.add(c.no); }
+    if (dup.size) issue('dupCircuit', 'error', `${p.name}: devre numarası birden çok kullanılmış (${[...dup].join(', ')}) — numaralar pano içinde benzersiz olmalı`);
+  };
+  if (step >= 1) dupCheck(W.main);
+  if (step >= 2) for (const f of W.feeders) dupCheck(f);
+  if (s.kind === 'grid' && s.SkQmax == null) issue('noSkQ', 'warn', 'AG bağlantı noktası: S"kQ max girilmedi — kısa devre hesabı sonsuz güçlü şebeke kabul eder (I"k üst sınır); dağıtım şirketinin bildirdiği değeri girin');
   const list = [mkPanel(W.main, null, step >= 1)];
   const names = new Set([W.main.name]);
   if (step >= 2) {
@@ -203,6 +212,25 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   }
   if (step >= 1 && !W.main.circuits.length && !W.feeders.length) issue('empty', 'info', `${W.main.name}: henüz devre ya da tali pano yok`);
   return { W, project, net: normalizeNet(N), lf: { vdRef: W.settings.vdRef }, dim: { normProfile: W.settings.normProfile }, issues };
+}
+
+/** Yeni devre için pano içinde kullanılmayan numara (en büyük sayısal numara + 1) */
+export function nextCircuitNo(circuits = []) {
+  const used = new Set(circuits.map((c) => String(c?.no ?? '')));
+  let k = circuits.reduce((m, c) => Math.max(m, /^\d+$/.test(String(c?.no ?? '')) ? +c.no : 0), 0) + 1;
+  while (used.has(String(k))) k++;
+  return String(k);
+}
+/**
+ * Kaynak türünü değiştirir (yerinde). OG trafosu / trafo → AG bağlantı noktası (grid) geçişinde OG şebekesi için girilmiş
+ * S"kQ (ör. 500 MVA) AG bağlantı noktasına taşınmaz (gerçekçi olmayan AG kısa devre akımı verirdi): S"kQ max / min boşaltılır,
+ * kullanıcı dağıtım şirketinin bildirdiği değeri girer. Geri dönüşte boş S"kQ varsayılanla dolar (normalizeWizard).
+ */
+export function setSourceKind(W, kind) {
+  const prev = W.source?.kind;
+  W.source = { ...(W.source || {}), kind };
+  if (kind !== prev && (kind === 'grid' || prev === 'grid')) { W.source.SkQmax = null; W.source.SkQmin = null; }
+  return W;
 }
 
 /** Tek fazlı "auto" devreleri L1 → L2 → L3 sırasıyla dağıtır (pano başına; 3F ve açık faz değişmez) */
@@ -354,8 +382,21 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
     Object.assign(N.switches, clone(B.net.switches));
     if (!N.cep.bus && B.net.cep.bus) N.cep = clone(B.net.cep);
     if (!N.system) N.system = B.net.system;
+    // ağ (şebeke) verisi: hedefte boş olan alanlar sihirbazdan; dolu ve farklıysa korunur, uyarılır
+    const gp = N.grid.params || (N.grid.params = {}), wp = B.net.grid?.params || {};
+    for (const k of ['SkQmin', 'RX']) {
+      if (wp[k] == null) continue;
+      if (gp[k] == null) gp[k] = wp[k];
+      else if (+gp[k] !== +wp[k]) errors.push(`Şebeke ${k} mevcut projede ${gp[k]} — korunur (sihirbaz raporu ${wp[k]} ile hesaplandı)`);
+    }
+    if (!N.grid.earthing && B.net.grid?.earthing) N.grid.earthing = B.net.grid.earthing;
     T.list = [...(T.list || []), ...clone(src.list)];
     if (!T.source || !(+T.source.Sr > 0 || +T.source.SkQ > 0)) T.source = clone(src.source);
+    else {
+      const a = T.source, b = src.source || {};
+      const diff = ['Sr', 'uk', 'SkQ', 'Ur'].filter((k) => b[k] != null && a[k] != null && +a[k] !== +b[k]);
+      if (diff.length) errors.push(`Mevcut proje kaynağı korunur (${diff.map((k) => `${k} ${a[k]}`).join(', ')}); sihirbaz raporu ${diff.map((k) => `${k} ${b[k]}`).join(', ')} ile hesaplandı — sonuçlar rapordan farklı olabilir`);
+    }
     return { ok: true, errors, project: T, net: normalizeNet(N), added: src.list.map((p) => p.name) };
   }
   T.list = clone(src.list);

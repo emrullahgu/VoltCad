@@ -57,6 +57,10 @@ Aynı ağın her mod paftasında aynı yerde durması için yerleşim anahtar du
 - **Genişlik:** alt ağaç genişliği yaprak (devre) sayısıyla orantılıdır (`riserEntities` ile aynı ilke); bara en az ad
   uzunluğu ve bağlı kaynak sayısı kadar geniştir. Aynı baraya bağlı birden çok kaynak (ör. trafo + jeneratör) yan yana durur.
 - **Kuplaj:** ağaç kenarı değildir; baraların üstündeki bir şeritte yatay çizilir, şalter simgesi yatay parçadadır.
+- **Ağaç dışı yönlü dallar:** bir bara iki yönden beslenirse (ör. yedek kaynak tali panoya bağlı: tali pano BFS'te önce
+  jeneratörden ulaşılır ve kök bara olur; ana panodan gelen besleme ağaç kenarı değildir) ya da ağ gözlüyse, birincil
+  ebeveyn dalı olmayan besleme / devre dalları ayrı bir şeritte çizilir (`layout.extra`): hedef daha derindeyse hedef
+  baranın hemen üstünde, değilse iki baranın üstünde (kuplaj şeridinin altında). Böylece her şalter her paftadadır.
 
 Ölçüler (ölçek 1, mm): sütun 22, kaynak satırı 0, kuplaj şeridi −32, kök bara −48, katman aralığı 62, devre uzunluğu 34.
 
@@ -98,12 +102,17 @@ görünümün etiketi yazılmaz.
 
 Kâğıt A3 → A2 → A1 → A0 (yatay) içinde ölçek 1'de sığan en küçüğüdür; A0'a sığmazsa küçültülür (antette "ölçek" yazar).
 Antet: başlık "TEK HAT ŞEMASI — <mod>", mod türü, görünümler, kapalı / açık şalter ve enerjisiz devre sayısı, pafta no.
-Paftalar model alanına, çizimin sağındaki boş alana yan yana konur (20 mm aralık); ölçüler mm'dir ve çizim birimine
+Paftalar model alanına, çizimin sağındaki boş alana yan yana konur (20 mm aralık; yalnız bazı modlar yeniden
+üretilirse yerinde kalan diğer mod paftaları dolu alan sayılır, yeni paftalar onların sağına konur); ölçüler mm'dir ve çizim birimine
 çevrilir (`unitMm`). PDF / DXF: paftalar çizim nesnesidir — DXF / DWG ile kaydedilir, PLOT / PUBLISH ile pencereden basılır.
 
 ### Kalıcılık ve yeniden üretim
 
-Pafta nesneleri `_vcnet = "pg:<mod anahtarı>"` işaretini taşır (DXF'te VOLTCAD XDATA alanı `agview`). AGGORUNUM aynı
+Pafta nesneleri `_vcnet = "pg:<mod anahtarı>"` işaretini taşır (DXF'te VOLTCAD XDATA alanı `agview`). Mod anahtarı:
+kimlik yalnız `A-Z a-z 0-9 _ . -` karakterlerinden oluşuyor ve ≤ 40 karakterse kimliğin kendisi; değilse (Türkçe
+karakter, boşluk, uzun ad) 31 karakterlik kısaltma + `.` + kimliğin 8 haneli FNV-1a özeti (`EM-GÜÇ` ile `EM-GÖÇ` farklı
+anahtar alır). Eski sürümün anahtarıyla (ASCII dışı → `_`) çizilmiş pafta, o anahtar başka bir modla paylaşılmıyorsa
+yeniden üretimde silinir. AGGORUNUM aynı
 modun paftasını yeniden ürettiğinde eski nesneler aynı `applyOps` toplu işleminde silinir (tek geri alma adımı).
 Pafta ayarları (görünümler, seçili modlar) `project.ext.agtasarim.views`'tadır.
 
@@ -149,7 +158,9 @@ Dal · Tür · Başlangıç · Bitiş · Ortam (kablo / bara kanalı / kuplaj) �
 İletken · L (m) · Ib (A) · In (A) · Şalterler · Not. Ib ve In pano hesabından (`computeProject`: devre I, pano It, ana
 şalter), yoksa cihaz çözümlemesinden.
 
-**selectivity — Seçicilik dokümanı** — `dimension.selectivitySummary` çiftleri (ana şalter ↔ devre, üst çıkış ↔ tali ana şalter)
+**selectivity — Seçicilik dokümanı** — `dimension.selectivitySummary` çiftleri (ana şalter ↔ devre, üst çıkış ↔ tali ana şalter).
+AGBELGE çiftleri projenin **olduğu gibi** hâlinden kurar (`computeProject` sonucu, pano cetvelindeki In); BOYUTLANDIR'ın
+yeniden boyutlandırılmış çalışma kopyası kullanılmaz.
 
 Pano · Üst cihaz · Alt cihaz · Seçicilik (tam / kısmi / yok / bilinmiyor) · Is (kA) · Ik maks (kA) · Açıklama.
 Ölçüt `src/tcc/coord.js` (alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi; üretici tablosu varsa tablo).
@@ -172,7 +183,12 @@ yapılardan türetilir. Bu nedenle sihirbazla kurulan ağın BOYUTLANDIR sonucu,
    Sr / uk / Pk, Ur, sistem tipi (IEC 60364-1 312.2), ΔU referansı (YUKAKISI `vdRef`: kaynak AG uçları / OG boşta / Un),
    norm profili (TR-ETTY: İç Tesisler Yönetmeliği pano sınırları; IEC: IEC 60364-5-52 Ek G), isteğe bağlı yedek kaynak
    (jeneratör: Sr, x"d, cos φr; KGK: Sr, kısa devre akım sınırı ×Ir) ve bağlandığı bara.
-2. **Ana pano** — ad, Un, ks, kaynak → ana pano hattı (kablo, L, S, n), devreler.
+   Kaynak türü OG trafo / trafo ↔ AG bağlantı noktası arasında değişince S"kQ max / min boşaltılır (OG şebekesi için
+   girilen 500 MVA AG bağlantı noktasına taşınmaz); AG bağlantı noktasında S"kQ boşsa uyarı verilir (hesap sonsuz güçlü
+   şebeke kabul eder — I"k üst sınırı).
+2. **Ana pano** — ad, Un, ks, kaynak → ana pano hattı (kablo, L, S, n), devreler. Devre numarası pano içinde benzersiz
+   olmalıdır (ağ modeli kimliği `C:<pano>/<no>`); yinelenen numara hatadır ve Uygula'yı engeller. "+ <tür>" düğmesi
+   kullanılmayan numarayı (en büyük sayısal numara + 1) verir.
 3. **Beslemeler** — tali panolar (üst pano, ks, besleme hattı) ve devreleri.
 4. **BOYUTLANDIR** — `dimensionProject` (dört ölçüt: IEC 60364-4-43 433.1 aşırı yük, 434.5.2 I²t; IEC 60364-4-41 411
    otomatik kesme; IEC 60364-5-52 525 / Ek G gerilim düşümü), kısa devre sağlayıcısı işletme modları zarfıyla
@@ -205,7 +221,10 @@ Devre türü başlangıç değerleri (ürün kabulü): aydınlatma cos φ 0,95, 
 
 - **Projeyi değiştir:** pano projesi ve `doc.net` sihirbazdakiyle değiştirilir. **Mevcut projeye ekle:** panolar eklenir
   (ad çakışması hata), ek kaynaklar eklenir (kimlik çakışırsa `G1-2` gibi yeniden adlandırılır, uyarı), CEP / sistem
-  tipi boşsa doldurulur, proje kaynağı yalnız tanımsızsa yazılır.
+  tipi boşsa doldurulur, proje kaynağı yalnız tanımsızsa yazılır. Şebeke `SkQmin` / `RX` hedefte boşsa sihirbazdan
+  alınır. Mevcut kaynak / şebeke değerleri ve proje geneli ayarlar (`vdRef`, `normProfile` — mevcut panoları da etkiler)
+  **korunur**; sihirbazdakinden farklıysa rapor adımında ve Uygula sonrasında uyarılır (rapor sihirbazın kaynak verisiyle
+  hesaplandığından sonuçlar farklı olabilir).
 - Proje + ağ verisi + ayarlar **tek geri alma adımıdır** (etkin belgenin yığınında); mod paftaları ayrı bir `applyOps`
   adımıdır. Son sihirbaz girdisi `project.ext.agtasarim.wizard`'da saklanır (bir sonraki açılışta geri gelir).
 - **Şablonlar:** örnek şablon (KURGUSAL bina: 630 kVA trafo, ana pano, iki kat panosu, VFD'li hidrofor, 200 kVA
@@ -213,9 +232,8 @@ Devre türü başlangıç değerleri (ürün kabulü): aydınlatma cos φ 0,95, 
 
 ## Varsayımlar ve sınırlar
 
-- Yerleşim radyal / az gözlü ağlar içindir; çok gözlü ağlarda ağaç dışı dallar (kuplaj dışında) çizilmez — ağ modelinde
-  yalnız kuplajlar ağaç dışıdır, bu nedenle pano projesinden türeyen ağlarda kayıp yoktur. Yoğun panolarda etiketler
-  çakışabilir; kâğıt büyür, gerekirse küçültülür.
+- Yerleşim radyal / az gözlü ağlar içindir; ağaç dışı dallar ayrı şeritte çizilir ama çok gözlü ağlarda şeritler
+  başka hatlarla kesişebilir. Yoğun panolarda etiketler çakışabilir; kâğıt büyür, gerekirse küçültülür.
 - Renkler VoltCAD kabulüdür; kurum standardı farklıysa katman / nesne renkleri değiştirilebilir.
 - Rapordaki arıza simülasyonu yalnız ilk etkin modu tarar; ayrıntı ve diğer modlar ARIZASIM'dadır. Bara kanalı denetimi
   yalnız `busway` atanmış satırları kapsar; pano barası kuvvet hesabı BARAKUVVET'tedir. Dengesiz akış yük akışı ayarlarının

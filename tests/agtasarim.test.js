@@ -143,7 +143,7 @@ test('views: kâğıt seçimi, çizim birimi ölçeği, pafta anahtarı', () => 
   const fr = (q) => q.entities.find((e) => e.layer === 'E-NET-ANTET' && e.type === 'LWPOLYLINE');
   assert.ok(Math.abs(fr(pm).vertices[1].x - fr(p).vertices[1].x / 1000) < 1e-9);
   assert.equal(pageKey('EM-G1'), 'EM-G1');
-  assert.equal(pageKey('a b/ç'), 'a_b__');
+  assert.match(pageKey('a b/ç'), /^a_b__\.[0-9a-f]{8}$/);
 });
 
 // ================================================================ doccsv

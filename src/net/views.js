@@ -46,8 +46,21 @@ export const GRID = Object.freeze({ col: 22, src: 0, lane: -32, bus: -48, row: 6
 
 const str = (v) => (v == null ? '' : String(v));
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
-/** Pafta anahtarı (nesne işareti _vcnet = "pg:<anahtar>" — DXF XDATA "agview") */
-export const pageKey = (modeId) => str(modeId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'mod';
+/** Eski (v1) pafta anahtarı: ASCII dışı karakterler '_' — farklı kimlikler çakışabilir; yalnız eski paftaları bulmak için */
+export const pageKeyLegacy = (modeId) => str(modeId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'mod';
+/** FNV-1a 32 bit (onaltılık, 8 hane) */
+const fnv8 = (s) => { let h = 0x811c9dc5; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+/**
+ * Pafta anahtarı (nesne işareti _vcnet = "pg:<anahtar>" — DXF XDATA "agview"). Kimlik zaten güvenli karakterlerden
+ * oluşuyor ve ≤ 40 karakterse olduğu gibi; değilse (Türkçe karakter, boşluk, uzun ad) 31 karakterlik kısaltma + "." +
+ * özgün kimliğin 8 haneli özeti — "EM-GÜÇ" ile "EM-GÖÇ" farklı anahtar alır.
+ */
+export const pageKey = (modeId) => {
+  const s = str(modeId);
+  if (/^[A-Za-z0-9_.-]{1,40}$/.test(s)) return s;
+  if (!s) return 'mod';
+  return `${s.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 31)}.${fnv8(s)}`;
+};
 export const PAGE_MARK_RE = /^pg:[A-Za-z0-9_.-]{1,40}$/;
 
 // ---------------------------------------------------------------- yerleşim (moddan bağımsız)
@@ -172,11 +185,24 @@ export function layoutNet(M, o = {}) {
   const lanes = new Map();
   let li = 0;
   for (const b of M.branches.values()) if (b.kind === 'coupling' && pos.has(b.a) && pos.has(b.b)) lanes.set(b.id, G.lane + (li++ % 3) * 4);
+  // ağaç dışı yönlü dallar (iki yönden beslenen / gözlü ağ: hedefin birincil ebeveyni başka dal) — ayrı şeritte çizilir.
+  // Şerit: hedef daha derindeyse hedef baranın hemen üstü, değilse iki baranın üstü (kuplaj şeridinin altı).
+  const treeBr = new Set([...parent.values()].map((p) => p.branch));
+  const extra = new Map();
+  let ei = 0;
+  for (const b of M.branches.values()) {
+    if (b.kind === 'incomer' || !DIRECTED.has(b.kind) || treeBr.has(b.id) || !bars.has(b.a) || !pos.has(b.b)) continue;
+    const A = bars.get(b.a), tb = bars.get(b.b), ty = tb ? tb.y : pos.get(b.b).top;
+    if (ty == null) continue;
+    const y = ty < A.y - 1e-9 ? ty + G.row * 0.3 + (ei % 3) * 3 : Math.max(A.y, ty) + 6 + (ei % 3) * 3;
+    ei++;
+    extra.set(b.id, y);
+  }
   let minX = Infinity, maxX = -Infinity, minY = 0;
   for (const p of pos.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); }
   for (const b of bars.values()) { minX = Math.min(minX, b.x0); maxX = Math.max(maxX, b.x1); }
   if (!Number.isFinite(minX)) { minX = 0; maxX = 0; }
-  return { pos, bars, parent, kids, roots, lanes, minX: minX - G.col / 2, maxX: maxX + G.col / 2, minY: minY - G.loadLen * 1.4, maxY: G.src + 22, depthMax, grid: G, busSrcs };
+  return { pos, bars, parent, kids, roots, lanes, extra, minX: minX - G.col / 2, maxX: maxX + G.col / 2, minY: minY - G.loadLen * 1.4, maxY: G.src + 22, depthMax, grid: G, busSrcs };
 }
 
 // ---------------------------------------------------------------- etiketler
@@ -452,6 +478,17 @@ export function modePage(M, mode, o = {}) {
     const xa = left ? A.x1 - 1.5 : A.x0 + 1.5, xb = left ? B.x0 + 1.5 : B.x1 - 1.5;
     drawBranch(b, [[xa, A.y], [xa, yl], [xb, yl], [xb, B.y]], 1);
     D.text(b.name || bid, (xa + xb) / 2, yl + 9, 2.2, { ha: 1 });
+  }
+  // ağaç dışı yönlü dallar (ikinci besleme yolu): kaynak baranın ucundan şeride, şeritten hedefe
+  for (const [bid, yl] of Lt.extra || []) {
+    const b = M.branches.get(bid);
+    const A = Lt.bars.get(b.a), tb = Lt.bars.get(b.b), tp = P.get(b.b);
+    if (!A || !tp) continue;
+    const bx0 = tb ? tb.x0 : tp.x, bx1 = tb ? tb.x1 : tp.x, by = tb ? tb.y : tp.top;
+    const right = (bx0 + bx1) / 2 >= (A.x0 + A.x1) / 2;
+    const xa = right ? A.x1 - 3 : A.x0 + 3;
+    const xb = tb ? (right ? tb.x0 + 3 : tb.x1 - 3) : tp.x;
+    drawBranch(b, [[xa, A.y], [xa, yl], [xb, yl], [xb, by]], Math.abs(xb - xa) > 8 * b.switches.length ? 1 : null);
   }
 
   // antet
