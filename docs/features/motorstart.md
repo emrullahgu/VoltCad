@@ -151,8 +151,8 @@ Motor bulguları pano / devre başvurusu, bara bulguları pano başvurusu taşı
 ## Kabuller ve sınırlar
 
 - Statik (kararlı hal, temel frekans) etüttür: hızlanma süresi, moment-hız eğrisi, AVR / regülatör tepkisi, kontaktör geçiş
-  darbeleri ve asimetrik ilk akım tepesi hesaplanmaz (dinamik motor hızlanması Dalga 3).
-- Gerilim dalgalanması / flicker (IEC 61000-3-3/-3-5/-3-7, Pst/Plt) bu birimde yoktur (Dalga 3).
+  darbeleri ve asimetrik ilk akım tepesi hesaplanmaz — hızlanma zaman serisi için DINAMIKKALKIS ([motordyn](motordyn.md), Dalga 3B).
+- Gerilim dalgalanması / flicker (Pst/Plt) bu birimde yoktur — FLICKER ([motordyn](motordyn.md), Dalga 3B).
 - Dengeli kalkış kabulü: 3F motor dengeli üçgen eşdeğeridir; ağdaki dengesiz 1F yükler yük akışında faz bazında kalır.
 - Oto-trafo, yumuşak yol verici ve frekans çevirici basitleştirilmiş hat modelleridir; üretici kalkış verisi esastır.
 - Örnek ve test verileri **kurgusaldır**; gerçek motor / jeneratör verisi kullanıcı tarafından girilir.
