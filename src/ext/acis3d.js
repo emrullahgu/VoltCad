@@ -8,7 +8,7 @@
 // ACIS verisi değiştirilmez: DXF'e src/dxfpass.js geçişiyle aynen yazılır; ACIS yazma yoktur.
 import {
   registerCommand, registerAction, registerMenuItem, registerSysvar, getSysvar, registerView3dProvider, registerEntityTess,
-  registerReportSource, registerLoadHook, registerInit, getHost, registry,
+  registerReportSource, registerLoadHook, registerInit, registerView3DAddon, getHost, registry,
 } from '../ext-api.js';
 import { ACIS_TYPES } from '../acis/decrypt.js';
 import { view3dEntity, planTess, scanDocAcis, summaryText, isAcisEntity, isPolyMeshEntity } from '../acis/doc.js';
@@ -23,6 +23,15 @@ const tessOpts = () => { const a = Number(getSysvar('ACISTESS', 5)); return { an
 // ---------------------------------------------------------------- 3B görüntüleyici
 export const acisView3dProvider = { entity: (e, api) => view3dEntity(e, api, tessOpts()) };
 registerView3dProvider(acisView3dProvider);
+// 3B açılış iletisinden sonra ACIS özeti (görüntüleyicinin stats'ı collect3D sayaçlarını taşır)
+registerView3DAddon((viewer) => ({
+  onBuild() {
+    const s = viewer?.stats;
+    if (!s || !(s.acis || s.polyfaces)) return;
+    const msg = `3B: ${s.acis || 0} ACIS katısı, ${s.polyfaces || 0} POLYFACE/ağ çizildi${s.acisUnsupported ? ` — ${s.acisUnsupported} yüz çizilemedi (spline vb.; ayrıntı: ACISRAPOR)` : ''}`;
+    setTimeout(() => getHost()?.toast?.(msg, !!s.acisUnsupported), 2500);
+  },
+}));
 
 // ---------------------------------------------------------------- plan görünüşü
 const PLAN_TYPES = [...ACIS_TYPES].filter((t) => t !== 'REGION');
