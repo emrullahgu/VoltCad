@@ -29,7 +29,7 @@ const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleStri
 const lookup = (id) => { try { return catLookup(id) || null; } catch { return null; } };
 
 /** Oturum durumu (proje değişmez): son sonuç, seçili durum, canlandırma zamanlayıcısı, tarama önbelleği */
-export const FS = { last: null, node: null, caseIdx: 0, anim: 0, scan: null, scanSig: null, modeId: null, I: null };
+export const FS = { last: null, node: null, caseIdx: 0, anim: 0, scan: null, scanSig: null, modeId: null, I: null, saved: null, overlayKeys: null };
 
 // ---------------- kayıtlar ----------------
 registerCommand(['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZASIMULASYONU', 'ARIZASİMÜLASYONU', 'SECICILIKSIM', 'SEÇİCİLİKSİM'], 'faultsim');
@@ -161,6 +161,9 @@ function runAt(node, { caseIdx = null } = {}) {
 }
 
 // ---------------- kaplama (ETKI kaplaması yeniden kullanılır) ----------------
+// Kullanıcının ETKI / SALTERAC ile kurduğu "şalteri aç" simülasyonu ilk arıza kaplamasında saklanır ve ARIZAKAPAT'ta geri
+// yüklenir (FS.saved). Kullanıcı arada ETKI durumunu değiştirdiyse (açık küme son arıza kaplamasından farklı) geri yükleme yapılmaz.
+const sameSet = (set, arr) => set.size === arr.length && arr.every((k) => set.has(k));
 /** Açan şalterleri ETKI "şalteri aç" kaplamasına yazar: enerjisiz kalanlar kırmızı kesikli (çizim değişmez) */
 export async function showOverlay(trips) {
   const I = await import('./impact.js');
@@ -168,18 +171,32 @@ export async function showOverlay(trips) {
   const G = FS.last?.C?.G || buildNetGraph(H.modelDoc, H.project());
   const keys = (trips || []).filter((k) => G.nodes.has(k));
   const S = I.S;
+  if (FS.saved && !sameSet(S.open, FS.overlayKeys || [])) FS.saved = null; // kullanıcı arada ETKI durumunu değiştirdi
+  if (!FS.saved) FS.saved = { open: [...S.open], target: S.target, rep: S.rep };
   S.G = G; S.stale = true; S.target = null; S.rep = null;
   S.open.clear();
   for (const k of keys) S.open.add(k);
   S.sim = keys.length ? simulateOpen(G, keys) : null;
+  FS.overlayKeys = keys;
   H.renderer?.request?.();
   return S.sim;
 }
 async function clearOverlay() {
   const I = await import('./impact.js');
   const S = I.S;
+  const sv = FS.saved && sameSet(S.open, FS.overlayKeys || []) ? FS.saved : null;
+  FS.saved = null; FS.overlayKeys = null;
   S.open.clear(); S.sim = null; S.rep = null; S.target = null;
+  if (sv) {
+    // önceki ETKI simülasyonu geri yüklenir (yeni grafikte olmayan anahtarlar atılır)
+    const G = S.G;
+    for (const k of sv.open) if (!G || G.nodes.has(k)) S.open.add(k);
+    S.sim = S.open.size && G ? simulateOpen(G, [...S.open]) : null;
+    if (sv.target && (!G || G.nodes.has(sv.target))) { S.target = sv.target; S.rep = sv.rep; }
+    S.stale = true;
+  }
   getHost()?.renderer?.request?.();
+  return !!sv;
 }
 function stopAnim() { clearTimeout(FS.anim); FS.anim = 0; }
 /** Zaman çizelgesini adım adım oynatır: her açmada kaplama güncellenir, komut satırına olay yazılır */
@@ -276,7 +293,8 @@ async function simDialog() {
       `${x.label}${x.I ? ` ${fmtA(x.I)}` : ''}${x.selective === false ? ' ✗' : x.selective ? ' ✓' : ''}`));
     const modes = modesOf(C.M);
     const summary = !c ? 'Durum yok.' : !c.I ? `Akım yok: ${c.reason || '—'}` : !c.first ? `${fmtA(c.I)} — hiçbir koruma kesin açmıyor` :
-      `${fmtA(c.I)} — ilk açan: ${C.M.switches.get(c.first)?.label || c.first}, temizleme en geç ${fmtT(c.clearTime)}; ${c.selective ? 'SEÇİCİ (yalnız en yakın koruma açıyor)' : `SEÇİCİ DEĞİL — ${c.trips.length} cihaz açabilir`}`;
+      c.cleared === false ? `${fmtA(c.I)} — ilk açan: ${C.M.switches.get(c.first)?.label || c.first}; ARIZA TEMİZLENMİYOR (${c.feeds}. besleme yolunda açan koruma yok)` :
+      `${fmtA(c.I)} — ilk açan: ${C.M.switches.get(c.first)?.label || c.first}, temizleme en geç ${fmtT(c.clearTime)}; ${c.selective ? 'SEÇİCİ (yalnız en yakın koruma açıyor)' : c.selective == null ? `seçicilik BELİRSİZ — ${c.feeds} besleme yolu, ${c.trips.length} cihaz açar` : `SEÇİCİ DEĞİL — ${c.trips.length} cihaz açabilir`}`;
     f.append(
       h('h2', {}, `Arıza simülasyonu — ${R.label}`),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:6px;justify-content:flex-start' },
@@ -285,7 +303,7 @@ async function simDialog() {
         h('label', { title: 'Boş bırakılırsa kısa devre hesabı kullanılır' }, ' Elle akım [A] ', h('input', { type: 'number', min: 0, step: 1, value: FS.I ? String(FS.I) : '', style: 'width:90px', onchange: (e) => { FS.I = +e.target.value > 0 ? +e.target.value : null; rerun(); } })),
         ...FAULT_CASE_KEYS.map((k) => h('label', { title: FAULT_CASES[k].label }, ' ', h('input', { type: 'checkbox', checked: st.cases.includes(k), onchange: (e) => { const s2 = settings(); const set = new Set(s2.cases); if (e.target.checked) set.add(k); else set.delete(k); s2.cases = FAULT_CASE_KEYS.filter((x) => set.has(x)); if (!s2.cases.length) s2.cases = [k]; saveSettings(s2); rerun(); } }), ` ${k}`))),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:4px;justify-content:flex-start' }, ...caseTabs),
-      h('p', { style: `font-size:13px;color:${c?.selective === false || (c?.I && !c?.first) ? 'var(--danger)' : 'inherit'}` }, summary),
+      h('p', { style: `font-size:13px;color:${c?.selective === false || c?.cleared === false || (c?.I && !c?.first) ? 'var(--danger)' : 'inherit'}` }, summary),
       h('div', { class: 'section-title' }, 'Besleme yolundaki koruma cihazları (kaynaktan arızaya)'),
       h('div', { style: 'max-height:28vh;overflow:auto' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...['Şalter', 'Cihaz (TCC modeli)', 'Cihaz kaynağı', 'tmin', 'tmax', 'Durum'].map((x) => h('th', {}, x)))), h('tbody', {}, ...devRows))),
@@ -332,12 +350,12 @@ async function scanDialog() {
   const H = getHost(), { h } = H;
   const { S, C } = runScan();
   const lab = (id) => C.M.switches.get(id)?.label || id;
-  const bad = S.rows.flatMap((r) => r.cases.filter((c) => c.selective === false || (c.I && !c.first)).map((c) => ({ r, c })));
+  const bad = S.rows.flatMap((r) => r.cases.filter((c) => c.selective === false || c.cleared === false || (c.I && !c.first)).map((c) => ({ r, c })));
   return sized(H, 'min(980px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
     const rows = bad.map(({ r, c }) => h('tr', { title: 'Bu noktada simülasyonu aç', onclick: () => { end(); runAt(r.node, { caseIdx: Math.max(0, settings().cases.indexOf(c.kase)) }); } },
       h('td', {}, r.label), h('td', {}, c.label), h('td', { class: 'n' }, fmtA(c.I)),
-      h('td', {}, c.first ? lab(c.first) : h('span', { style: 'color:var(--danger)' }, 'açan yok')),
+      h('td', {}, c.first ? (c.cleared === false ? h('span', { style: 'color:var(--danger)' }, `${lab(c.first)} — temizlenmiyor`) : lab(c.first)) : h('span', { style: 'color:var(--danger)' }, 'açan yok')),
       h('td', {}, c.trips.filter((x) => x !== c.first).map(lab).join(', ') || '—'),
       h('td', { class: 'n' }, String(c.selectiveLoss?.loads?.length ?? 0))));
     f.append(
@@ -367,5 +385,5 @@ try { registerFaultPack(rulePackSource); } catch (err) { console.warn('Arıza si
 
 registerInit((H) => {
   if (typeof H?.modelDoc?.on !== 'function') return;
-  H.modelDoc.on((k) => { if (k === 'load') { stopAnim(); FS.last = null; FS.node = null; FS.scan = null; FS.scanSig = null; FS.modeId = null; FS.I = null; } });
+  H.modelDoc.on((k) => { if (k === 'load') { stopAnim(); FS.last = null; FS.node = null; FS.scan = null; FS.scanSig = null; FS.modeId = null; FS.I = null; FS.saved = null; FS.overlayKeys = null; } });
 });

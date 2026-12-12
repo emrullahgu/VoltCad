@@ -18,7 +18,10 @@
 //      açıyorsa seçicilik kaybıdır: ARIZA.SECICILIK bulgusu.
 //   6. Enerjisiz kalanlar: açan şalterler işletme moduna "açık" olarak eklenip topology() yeniden kurulur (enerjilendirme);
 //      önce enerjili olup sonra enerjisiz kalan yükler ve baralar listelenir. Pano / devre şalterlerinin anahtarları netgraph
-//      ile aynı olduğundan liste ETKI (src/netgraph.js impact / simulateOpen) ile aynıdır.
+//      ile aynı olduğundan liste ETKI (src/netgraph.js impact / simulateOpen) ile aynıdır. Tek kaynaklı gözsüz (radyal) adada
+//      topoloji yeniden kurulmaz: enerjisiz kalanlar mod ağacında açılan dalın alt ağacıdır (aynı sonuç, ağ taramasında O(N)).
+//      Açmalardan sonra arıza noktası başka bir yoldan (paralel kaynak, kapalı kuplaj, gözlü işletme) hâlâ enerjiliyse o yolun
+//      cihazları da değerlendirilir; açan yoksa arıza temizlenmez (ARIZA.ACMAYOK), açan varsa seçicilik 'belirsiz' (null) olur.
 //   7. Zaman çizelgesi: arıza (t = 0), açma bandı başlangıçları, açmalar, temizleme, açmayan cihazların geri dönmesi.
 //
 // Kabuller (belgede ayrıntılı): radyal akım kabulü — yol üzerindeki her cihazdan arıza akımının tamamı geçer (paralel kaynak
@@ -163,22 +166,87 @@ export function withOpen(mode, ids) {
   return { ...m, id: `${m.id}+ariza`, name: `${m.name} (arıza sonrası)`, sw, implicit: false };
 }
 
+// Radyal hızlı yol önbellekleri (topoloji / model başına bir kez; topology() her çağrıda yeni T döndürür)
+const TREE = new WeakMap(); // T → {kids: Map, order: Map}
+const SWBR = new WeakMap(); // M → şalter → dal kimlikleri
+function treeOf(T) {
+  let t = TREE.get(T);
+  if (!t) {
+    const kids = new Map(), order = new Map();
+    for (const [k, p] of T.parent) { if (!kids.has(p.from)) kids.set(p.from, []); kids.get(p.from).push(k); }
+    let i = 0;
+    for (const k of T.energized) order.set(k, i++);
+    t = { kids, order };
+    TREE.set(T, t);
+  }
+  return t;
+}
+function branchesOfSwitch(M, id) {
+  let m = SWBR.get(M);
+  if (!m) {
+    m = new Map();
+    for (const [bid, b] of M.branches) for (const s of b.switches || []) { if (!m.has(s)) m.set(s, []); m.get(s).push(bid); }
+    SWBR.set(M, m);
+  }
+  return m.get(id) || [];
+}
+/**
+ * Radyal hızlı yol: açılan şalterlerin dalları yalnız tek kaynaklı, gözsüz (ağaç) adalarda ise enerjisiz kalanlar mod ağacında
+ * o dalın alt ağacıdır (topology() yeniden kurulmaz). Koşul sağlanmazsa null (tam enerjilendirme).
+ */
+function radialOff(M, T, openIds) {
+  const { kids } = treeOf(T);
+  const off = new Set();
+  for (const id of openIds) {
+    for (const bid of branchesOfSwitch(M, id)) {
+      if (!T.closed.has(bid)) continue; // modda zaten açık dal: etkisiz
+      const b = M.branches.get(bid);
+      const child = T.parent.get(b.b)?.branch === bid ? b.b : T.parent.get(b.a)?.branch === bid ? b.a : null;
+      const isl = T.islands[T.islandOf.get(b.a)];
+      if (!isl || isl.mesh || isl.sources.length > 1) return null;
+      if (child == null) { if (isl.energized) return null; continue; } // enerjili ağaçta kapalı dal ağaçta olmalı
+      const st = [child];
+      while (st.length) { const k = st.pop(); if (off.has(k)) continue; off.add(k); for (const c of kids.get(k) || []) st.push(c); }
+    }
+  }
+  return off;
+}
+
 /**
  * Enerjilendirme: açılan şalterlerden sonra enerjisiz kalanlar (modun temel durumuna göre).
- * @returns {{loads: string[], buses: string[], kW: number, T: object}}
+ * Radyal (tek kaynaklı, gözsüz) adalarda mod ağacının alt ağacı kullanılır; paralel / gözlü adalarda topology() yeniden kurulur
+ * (sonuç bağlam önbelleğinde açık şalter kümesine göre saklanabilir: o.cache).
+ * @returns {{loads: string[], buses: string[], kW: number, T: object|null, fed: (k: string) => boolean}}
+ *   T: tam enerjilendirmede yeni topoloji (radyal hızlı yolda null) · fed: düğüm açmalardan sonra hâlâ enerjili mi
  */
-export function energize(M, mode, openIds, T0 = null) {
+export function energize(M, mode, openIds, T0 = null, o = {}) {
   const base = T0 || topology(M, mode);
-  if (!openIds?.length) return { loads: [], buses: [], kW: 0, T: base };
-  const T = topology(M, withOpen(mode, openIds));
-  const loads = [], buses = [];
-  for (const k of base.energized) {
-    if (T.energized.has(k)) continue;
-    const n = M.nodes.get(k);
-    if (n?.kind === 'load') loads.push(k); else if (n?.kind === 'bus') buses.push(k);
+  if (!openIds?.length) return { loads: [], buses: [], kW: 0, T: base, fed: (k) => base.energized.has(k) };
+  const key = [...new Set(openIds)].sort().join('\u0001');
+  const cache = o.cache instanceof Map ? o.cache : null;
+  if (cache?.has(key)) return cache.get(key);
+  let res;
+  const off = radialOff(M, base, openIds);
+  if (off) {
+    const { order } = treeOf(base);
+    const ks = [...off].filter((k) => base.energized.has(k)).sort((a, b) => order.get(a) - order.get(b));
+    const loads = [], buses = [];
+    for (const k of ks) { const n = M.nodes.get(k); if (n?.kind === 'load') loads.push(k); else if (n?.kind === 'bus') buses.push(k); }
+    const kW = loads.reduce((s, k) => s + (M.nodes.get(k).P || 0), 0);
+    res = { loads, buses, kW, T: null, fed: (k) => base.energized.has(k) && !off.has(k) };
+  } else {
+    const T = topology(M, withOpen(mode, openIds));
+    const loads = [], buses = [];
+    for (const k of base.energized) {
+      if (T.energized.has(k)) continue;
+      const n = M.nodes.get(k);
+      if (n?.kind === 'load') loads.push(k); else if (n?.kind === 'bus') buses.push(k);
+    }
+    const kW = loads.reduce((s, k) => s + (M.nodes.get(k).P || 0), 0);
+    res = { loads, buses, kW, T, fed: (k) => T.energized.has(k) };
   }
-  const kW = loads.reduce((s, k) => s + (M.nodes.get(k).P || 0), 0);
-  return { loads, buses, kW, T };
+  if (cache) cache.set(key, res);
+  return res;
 }
 
 /**
@@ -201,7 +269,7 @@ export function prepareFaultSim(M, o = {}) {
     if (!models.has(k)) { let m = null; try { m = tripModel(dev); } catch { m = null; } models.set(k, m); }
     return models.get(k);
   };
-  return { M, mode, T, sol, scError, settings, resolver, modelOf, table: Array.isArray(o.table) ? o.table : [], dt: o.dt != null ? +o.dt || 0 : settings.dt };
+  return { M, mode, T, sol, scError, settings, resolver, modelOf, table: Array.isArray(o.table) ? o.table : [], dt: o.dt != null ? +o.dt || 0 : settings.dt, energizeCache: new Map() };
 }
 
 /** Düğümdeki arıza akımı (kısa devre çözümünden) */
@@ -248,7 +316,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   const n = M.nodes.get(node);
   const out = {
     node, kase, label: kase === 'elle' ? 'Elle girilen akım' : FAULT_CASES[kase]?.label || kase, I: null, reason: null, skip: false,
-    devices: [], first: null, trips: [], clearTime: null, selective: null, nearest: null, timeline: [], deenergized: { loads: [], buses: [], kW: 0 },
+    devices: [], first: null, trips: [], clearTime: null, cleared: null, feeds: 0, selective: null, nearest: null, timeline: [], deenergized: { loads: [], buses: [], kW: 0 },
     findings: [], notes: [], missing: [],
   };
   if (!n) { out.reason = 'düğüm modelde yok'; return out; }
@@ -259,14 +327,9 @@ export function simulateCase(ctx, node, kase, o = {}) {
   const I = out.I;
   // cihazlar
   for (let i = 0; i < switches.length; i++) {
-    const s = switches[i];
-    const r = ctx.resolver(s.id);
-    const model = ctx.modelOf(r.dev);
-    const d = { ...s, index: i, dev: r.dev, source: r.source, devNote: r.note || null, devLabel: r.dev ? deviceLabel(r.dev) : '', ok: !!model?.ok, model: model?.ok ? model : null, tmin: null, tmax: null, status: model?.ok ? '—' : 'veri yok', trips: false, first: false };
-    if (r.dev && !model?.ok) d.devNote = model?.errors?.[0] || 'açma modeli kurulamadı';
-    if (d.model && I) { d.tmin = d.model.tmin(I); d.tmax = d.model.tmax(I); d.status = fin(d.tmax) ? 'açabilir' : fin(d.tmin) ? 'belirsiz' : 'açmaz'; }
+    const d = deviceRow(ctx, switches[i], i, I, 1);
     out.devices.push(d);
-    if (!d.model) out.missing.push(s.id);
+    if (!d.model) out.missing.push(d.id);
   }
   if (!I) {
     if (!out.skip) out.findings.push(finding('ARIZA.VERI', M, node, kase, `${netLabel(M, node)} (${out.label}): ${out.reason || 'akım yok'}`));
@@ -316,12 +379,38 @@ export function simulateCase(ctx, node, kase, o = {}) {
   const upstreamTrips = trips.filter((d) => d.index < nearest.index);
   out.selective = upstreamTrips.length === 0;
   if (!nearest.trips) out.notes.push(`Arızaya en yakın koruma ${nearest.label} bu akımda ${fin(nearest.tmax) ? `${fmtT(nearest.tmax)} içinde açmadan önce` : 'hiç'} açmıyor — üst kademe temizliyor`);
-  // enerjisiz kalanlar: açan şalterler açık → topology
-  const E = energize(M, ctx.mode, out.trips, T);
+  // enerjisiz kalanlar: açan şalterler açık → enerjilendirme (radyal adada alt ağaç; paralel / gözlü adada topology)
+  const ec = ctx.energizeCache;
+  let E = energize(M, ctx.mode, out.trips, T, { cache: ec });
+  out.feeds = 1;
+  // Çok yönlü besleme (paralel kaynak, kapalı kuplaj, gözlü işletme): ilk yolun cihazları açtıktan sonra arıza noktası başka bir
+  // yoldan hâlâ enerjiliyse o yolun cihazları da değerlendirilir (aynı radyal akım kabulüyle: yoldan arıza akımının tamamı geçer).
+  // Yeni yolda açan cihaz yoksa arıza temizlenmez (ARIZA.ACMAYOK).
+  let unclearedOn = null;
+  while (E.fed(node) && out.feeds < 32) {
+    out.feeds++;
+    const T2 = E.T || topology(M, withOpen(ctx.mode, out.trips));
+    const known = new Set(out.devices.map((d) => d.id));
+    const cand = pathSwitches(M, T2, node).switches.filter((s) => !known.has(s.id)).map((s) => {
+      const d = deviceRow(ctx, s, out.devices.length, I, out.feeds);
+      out.devices.push(d);
+      if (!d.model) out.missing.push(d.id);
+      return d;
+    });
+    let f2 = null;
+    for (const d of cand) if (d.model && fin(d.tmax) && (!f2 || d.tmax < f2.tmax - EPS || (Math.abs(d.tmax - f2.tmax) <= EPS && d.index > f2.index))) f2 = d;
+    if (!f2) { unclearedOn = cand; break; }
+    f2.trips = true; f2.feedTrip = true; f2.status = `açar (${out.feeds}. besleme yolu)`;
+    for (const d of cand) if (d !== f2 && d.model) d.status = fin(d.tmin) && d.tmin < f2.tmax + dt - EPS ? 'açabilir (belirsiz)' : 'açmaz';
+    out.trips.push(f2.id);
+    if (f2.tmax > out.clearTime) out.clearTime = f2.tmax;
+    E = energize(M, ctx.mode, out.trips, T, { cache: ec });
+  }
+  out.cleared = !E.fed(node);
   out.deenergized = { loads: E.loads, buses: E.buses, kW: E.kW };
-  if (!out.selective) {
+  if (out.selective === false) {
     // yalnız en yakın cihaz açsaydı (seçici durum) enerjisiz kalacaklar → seçicilik kaybının ek etkisi
-    const S = energize(M, ctx.mode, [nearest.id], T);
+    const S = energize(M, ctx.mode, [nearest.id, ...out.devices.filter((d) => d.feedTrip).map((d) => d.id)], T, { cache: ec });
     out.selectiveLoss = { loads: E.loads.filter((k) => !S.loads.includes(k)), kW: Math.max(0, E.kW - S.kW) };
     const names = upstreamTrips.map((d) => `${d.label}${d.pair ? ` [${d.pair.text}]` : ''}`).join('; ');
     const extra = out.selectiveLoss.loads.length
@@ -331,30 +420,59 @@ export function simulateCase(ctx, node, kase, o = {}) {
     if (!out.selectiveLoss.loads.length) f.severity = 'info'; // seri iki cihaz (besleme şalteri + tali ana şalter): kesinti aynı
     out.findings.push(f);
   }
+  if (!out.cleared) {
+    // arıza temizlenmedi: seçicilik değerlendirilemez
+    out.selective = null;
+    out.clearTime = null;
+    const rest = (unclearedOn || []).map((d) => d.label);
+    out.findings.push(finding('ARIZA.ACMAYOK', M, node, kase, `${netLabel(M, node)}: ${out.label} = ${fmtA(I)} — ${first.label} açtıktan sonra arıza noktası ${out.feeds}. besleme yolundan hâlâ besleniyor; bu yolda arızayı kesin açan koruma yok (${rest.length ? rest.join(', ') : 'yol üzerinde şalter yok'}) — arıza temizlenmiyor`, { I, trips: out.trips, feeds: out.feeds }));
+  } else if (out.feeds > 1) {
+    if (out.selective) out.selective = null; // akım yollara bölünür: radyal kabul altında seçicilik belirsiz
+    out.notes.push(`Arıza ${out.feeds} besleme yolundan besleniyor: her yolda açan koruma değerlendirildi (${out.devices.filter((d) => d.trips).map((d) => d.label).join(', ')}); akımın yollara dağılımı hesaplanmadı (her yoldan arıza akımının tamamı geçtiği varsayıldı) — seçicilik sonucu belirsiz, temizleme süresi en geç açan yola göre`);
+  }
   if (M.nodes.get(node)?.kind && T.islands[T.islandOf.get(node)]?.sources.length > 1) out.notes.push('Adada birden çok kaynak var: yol üzerindeki cihaz akımı arıza akımının tamamı alındı (üst cihazlar için üst sınır)');
-  out.timeline = timeline(out, tc);
+  out.timeline = timeline(out, out.cleared ? out.clearTime : null);
   return out;
 }
 
-/** Zaman çizelgesi olayları (zaman sıralı): fault, band, trip, clear, reset */
+/** Besleme yolundaki bir şalterin cihaz satırı (açma modeli ve arıza akımında tmin / tmax) */
+function deviceRow(ctx, s, index, I, feed) {
+  const r = ctx.resolver(s.id);
+  const model = ctx.modelOf(r.dev);
+  const d = { ...s, index, feed, dev: r.dev, source: r.source, devNote: r.note || null, devLabel: r.dev ? deviceLabel(r.dev) : '', ok: !!model?.ok, model: model?.ok ? model : null, tmin: null, tmax: null, status: model?.ok ? '—' : 'veri yok', trips: false, first: false };
+  if (r.dev && !model?.ok) d.devNote = model?.errors?.[0] || 'açma modeli kurulamadı';
+  if (d.model && I) { d.tmin = d.model.tmin(I); d.tmax = d.model.tmax(I); d.status = fin(d.tmax) ? 'açabilir' : fin(d.tmin) ? 'belirsiz' : 'açmaz'; }
+  return d;
+}
+
+/** Zaman çizelgesi olayları (zaman sıralı): fault, band, trip, clear, fed (temizlenmedi), reset */
 function timeline(out, tc) {
   const ev = [{ t: 0, kind: 'fault', text: `Arıza: ${out.label} = ${fmtA(out.I)}` }];
+  let lastTrip = 0;
   for (const d of out.devices) {
     if (!d.model) continue;
     if (d.trips) {
+      if (d.feedTrip) {
+        ev.push({ t: d.tmax, kind: 'trip', sw: d.id, feed: d.feed, text: `${d.label} açar (${d.feed}. besleme yolu, en geç ${fmtT(d.tmax)})` });
+        lastTrip = Math.max(lastTrip, d.tmax);
+        continue;
+      }
       const t = d.first ? d.tmax : d.tmin;
       if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status.includes('seçicilik'), text: `${d.label} açabilir (bant başı ${fmtT(d.tmin)}${d.first ? '' : ', seçicilik kaybı'})` });
       if (d.first) {
         if (fin(d.tmin) && d.tmin < d.tmax - EPS) ev.push({ t: d.tmin, kind: 'band', sw: d.id, text: `${d.label} açma bandı başlıyor` });
         ev.push({ t, kind: 'trip', sw: d.id, first: true, text: `${d.label} açar (en geç ${fmtT(d.tmax)})` });
+        lastTrip = Math.max(lastTrip, d.tmax);
       }
     }
   }
   if (tc != null) {
     ev.push({ t: tc, kind: 'clear', text: `Arıza temizlendi (en geç ${fmtT(tc)})` });
     for (const d of out.devices) if (d.model && !d.trips) ev.push({ t: tc, kind: 'reset', sw: d.id, text: `${d.label} açmaz${fin(d.tmin) ? ` (en erken ${fmtT(d.tmin)})` : ''} — kapalı kalır` });
+  } else if (out.cleared === false) {
+    ev.push({ t: lastTrip, kind: 'fed', text: `Arıza TEMİZLENMEDİ: ${out.feeds}. besleme yolundan beslenmeye devam ediyor` });
   }
-  const ord = { fault: 0, band: 1, trip: 2, clear: 3, reset: 4 };
+  const ord = { fault: 0, band: 1, trip: 2, clear: 3, fed: 3, reset: 4 };
   return ev.sort((a, b) => a.t - b.t || ord[a.kind] - ord[b.kind]);
 }
 
@@ -419,7 +537,7 @@ const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 export function faultCsv(M, R) {
   const rows = [['Arıza simülasyonu ve seçicilik'], ['Arıza noktası', R.label], ['İşletme modu', R.mode?.name || ''], []];
   for (const c of R.cases) {
-    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], ['Seçici', c.selective == null ? '—' : c.selective ? 'evet' : 'HAYIR'], ['Temizleme süresi (s)', c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
+    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], ['Seçici', c.selective == null ? '—' : c.selective ? 'evet' : 'HAYIR'], ['Arıza temizlendi', c.cleared == null ? '—' : c.cleared ? 'evet' : 'HAYIR'], ['Temizleme süresi (s)', c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
     rows.push(['Şalter', 'Rol', 'Cihaz', 'Cihaz kaynağı', 'tmin (s)', 'tmax (s)', 'Durum']);
     for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfx(d.tmin, 4) : d.tmin == null ? '' : 'açmaz', fin(d.tmax) ? nfx(d.tmax, 4) : d.tmax == null ? '' : 'açmaz', d.status]);
     rows.push(['Zaman (s)', 'Olay']);

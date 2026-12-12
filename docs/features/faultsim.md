@@ -21,7 +21,7 @@ Salt okunan mevcut modüller: `src/net/opmodes.js` (`topology`, `feedPath` — e
 |---|---|---|
 | `ARIZASIM` | `ARIZASİM`, `FAULTSIM`, `ARIZASIMULASYONU`, `SECICILIKSIM` | Arıza noktası seçilir (pano / devre / yük sembolü / linye güzergâhı ya da etiketine tıklama, ya da `TP-1`, `TP-1/3` yazma; tek seçili nesne varsa doğrudan). Ayarlardaki her arıza durumu için sonuç penceresi açılır ve ilk durumun enerjisiz bölgesi çizimde gösterilir. Seçenekler: `Tara(T)`, `Kapat(K)`. |
 | `ARIZATARA` | `FAULTSCAN`, `SECICILIKTARA` | Ağ çapında tarama: her enerjili devre ucu ve bara için simülasyon; seçici olmayan / açanı olmayan noktalar listesi (satıra tıklayınca o noktada ARIZASIM), CSV. |
-| `ARIZAKAPAT` | `FAULTCLEAR` | Arıza kaplamasını kaldırır (ETKIKAPAT ile aynı kaplama). |
+| `ARIZAKAPAT` | `FAULTCLEAR` | Arıza kaplamasını kaldırır; ARIZASIM öncesinde ETKI / SALTERAC ile kurulmuş şalter simülasyonu varsa geri yükler. |
 
 Menü: "Arıza simülasyonu / seçicilik canlandırması — ARIZASIM", "Ağ çapında arıza / seçicilik taraması — ARIZATARA";
 Dışa aktar: "Arıza / seçicilik taraması (CSV)…".
@@ -69,11 +69,22 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
    durumunda enerjili olup sonra enerjisiz kalan yükler (devreler) ve baralar listelenir. Pano ve devre şalterlerinin anahtarları
    netgraph ile aynı olduğundan liste ETKI (`impact` / `simulateOpen`) ile aynıdır (testle sabitlenir). Seçici değilse "yalnız en
    yakın koruma açsaydı" durumu da hesaplanır: fark, seçicilik kaybının ek etkisidir.
+   Tek kaynaklı, gözsüz (radyal) adada `topology()` yeniden kurulmaz: enerjisiz kalanlar mod ağacında açılan dalın alt ağacıdır
+   (aynı sonuç; ağ taraması düğüm başına O(alt ağaç)). Paralel / gözlü adada tam enerjilendirme yapılır ve sonuç bağlamda açık
+   şalter kümesine göre önbelleklenir.
+   **Çok yönlü besleme** — açmalardan sonra arıza noktası hâlâ enerjiliyse (paralel kaynak, kapalı kuplaj, gözlü işletme) yeni
+   topolojide kalan besleme yolu bulunur ve o yolun cihazları aynı akımla değerlendirilir; en küçük tmax'lı cihaz açar (`feedTrip`).
+   Bu, nokta enerjisiz kalana dek yinelenir. Yolda açan cihaz yoksa arıza **temizlenmez**: `cleared = false`, temizleme süresi
+   yok, ARIZA.ACMAYOK bulgusu. Temizlenirse sonuç `feeds > 1` ve seçicilik **belirsiz** (`selective = null`; akımın yollara dağılımı
+   hesaplanmaz); ilk yolda seçicilik kaybı bulunduysa ARIZA.SECICILIK korunur. Temizleme süresi en geç açan yolun tmax'ıdır.
 8. **Zaman çizelgesi** — `fault` (t = 0), `band` (ilk açanın bandı başlar, tmin), `trip` (eşzamanlı açabilenler tmin'de, ilk açan
-   tmax'ta), `clear` (tc), `reset` (açmayan cihazlar kapalı kalır, en erken süreleriyle).
+   tmax'ta; ek besleme yolunda açan tmax'ta), `clear` (tc), `fed` (arıza temizlenmedi), `reset` (açmayan cihazlar kapalı kalır,
+   en erken süreleriyle).
 
 Çizim kaplaması: açan şalterler ETKI'nin "şalteri aç" durumuna (`src/ext/impact.js` `S.open` / `S.sim`) yazılır; enerjisiz kalanlar
 kırmızı kesikli, açık şalterin panosu kırmızı halkayla gösterilir. ETKILISTE açık şalterleri gösterir; ETKIKAPAT / ARIZAKAPAT kaldırır.
+Kullanıcının önceden kurduğu ETKI şalter simülasyonu (açık şalterler, etki hedefi) ilk arıza kaplamasında saklanır ve ARIZAKAPAT'ta
+geri yüklenir; arada ETKI durumu elle değiştirildiyse geri yükleme yapılmaz.
 Çizim ve proje verisi değişmez (ayarlar dışında).
 
 ## Bulgular (kural paketi `faultsim`)
@@ -98,7 +109,9 @@ Normalleştirme bilinmeyen alanları atar; Δt 0…2 s; bilinmeyen durum adları
 
 - **Radyal akım kabulü**: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Paralel kaynak, motor ve evirici katkısında üst
   cihazların gerçek akımı daha küçüktür; bu kabul onları daha hızlı açtırır (seçicilik açısından güvenli taraf). Çok kaynaklı adada not düşülür.
-- Gözlü (ring) işletmede yol, kaynaktan genişlik öncelikli ağaç yoludur; diğer yollardaki cihazlar değerlendirilmez.
+- Gözlü (ring) ya da paralel işletmede ilk yol kaynaktan genişlik öncelikli ağaç yoludur; diğer yollar ancak ilk yolun açmasından
+  sonra arıza hâlâ besleniyorsa sırayla değerlendirilir (her yolda arıza akımının tamamı; akım paylaşımı ve açmalar sonrası yeniden
+  dağılım hesaplanmaz). Bu durumda seçicilik "belirsiz" raporlanır.
 - Cihaz eğrileri parametrik standart modeller ve ön ayar toleranslarıdır; ısıl bölge biçimi üreticiye özgüdür. Akım sınırlayıcı
   kesicilerin dinamik davranışı (80 ms altı) eğrilerde görünmez — üretici seçicilik tablosu girilmelidir. Örnek veriler KURGUSALDIR;
   üretici eğrisi / tablosu kullanıcı tarafından içe aktarılır.
