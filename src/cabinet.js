@@ -579,11 +579,23 @@ export function ductFill(layout, placed, { fillWarn = 0.4, fillMax = 0.5, wireOd
 
 // ---------------------------------------------------------------- derinlik
 
-/** Gerekli muhafaza derinliği = plaka ofseti + ray yüksekliği + en derin cihaz + kapı boşluğu */
+/**
+ * Gerekli muhafaza derinliği = plaka ofseti + max_cihaz[ray yüksekliği + cihaz derinliği + max(kapı boşluğu, ön montaj
+ * açıklığı clearance.f)]. Ön açıklık burada da hesaba katılır; böylece otomatik muhafaza seçimi 2,5B kapı denetiminin
+ * (src/cabinet/checks.js collisions25d) aynı ölçütünü kullanır. dmax: en derin cihaz + ray; gov: ölçütü belirleyen cihaz.
+ */
 export function depthCheck(enc, devices, { plateOffset = 20, doorGap = 25, railH = 7.5 } = {}) {
-  const dmax = devices.reduce((m, d) => Math.max(m, (d.mount === 'plate' ? 0 : railH) + (+d.d || 0)), 0);
-  const need = num(plateOffset, 20) + dmax + num(doorGap, 25);
-  return { need, have: enc.D, ok: enc.D >= need - EPS, dmax };
+  const gap = num(doorGap, 25);
+  let dmax = 0, front = 0, gov = null;
+  for (const d of devices) {
+    const z1 = (d.mount === 'plate' ? 0 : railH) + (+d.d || 0);
+    dmax = Math.max(dmax, z1);
+    const f = z1 + Math.max(gap, num(d.clearance?.f, 0));
+    if (f > front) { front = f; gov = d.tag ?? d.key ?? null; }
+  }
+  if (!devices.length) front = gap;
+  const need = num(plateOffset, 20) + front;
+  return { need, have: enc.D, ok: enc.D >= need - EPS, dmax, gov };
 }
 
 // ---------------------------------------------------------------- en küçük uygun muhafaza
@@ -694,7 +706,7 @@ export const FINDING_CODES = {
   'PANO.CAKISMA': { severity: 'error', clause: REFS.clash, fix: 'Cihaz konumlarını (sabitlemeleri) düzeltin' },
   'PANO.ACIKLIK': { severity: 'warning', clause: REFS.clash, fix: 'Cihazlar ve kanallar arasında üretici montaj açıklığını bırakın' },
   'PANO.KANAL': { severity: 'warning', clause: REFS.fill, fix: 'Daha büyük kanal seçin ya da iletkenleri iki yana dağıtın' },
-  'PANO.DERINLIK': { severity: 'error', clause: 'Muhafaza derinliği ≥ plaka ofseti + ray + cihaz derinliği + kapı boşluğu', fix: 'Daha derin muhafaza seçin' },
+  'PANO.DERINLIK': { severity: 'error', clause: 'Muhafaza derinliği ≥ plaka ofseti + ray + cihaz derinliği + max(kapı boşluğu, ön montaj açıklığı)', fix: 'Daha derin muhafaza seçin' },
   'PANO.YEDEK': { severity: 'info', clause: 'Ray yedek payı (proje kabulü, varsayılan %20)', fix: 'Daha büyük muhafaza seçin' },
   'PANO.INA': { severity: 'error', clause: `${REFS.InA}; ${REFS.rdf2}`, fix: 'Montaj anma akımını (bara / ana şalter) büyütün ya da yükleri azaltın' },
   'PANO.INC': { severity: 'warning', clause: REFS.rdfDef, fix: 'Devre yükü varsayılan yüklenmeyi (RDF·Inc) aşıyor: Inc büyütün ya da RDF\'yi doğrulayın' },
@@ -755,8 +767,14 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     findings.push(F(code, c.msg, { extra: { kind: c.code, a: c.a, b: c.b ?? null } }));
   }
   for (const d of fill) if (d.status !== 'ok') findings.push(F('PANO.KANAL', `Kanal ${d.id} (${d.orient === 'v' ? 'dikey' : 'yatay'}) doluluğu %${fmtN(d.fill * 100, 0)} > %${fmtN((d.status === 'over' ? s.fillMax : s.fillWarn) * 100, 0)} (${d.n} iletken)`, { severity: d.status === 'over' ? 'error' : 'warning' }));
-  for (const c of clashes25) findings.push(F(c.code, c.msg, { extra: { kind: c.kind, a: c.a, b: c.b ?? null, ...c.data } }));
-  if (!depth.ok) findings.push(F('PANO.DERINLIK', `Muhafaza derinliği ${fmtN(enc.D, 0)} mm < gerekli ${fmtN(depth.need, 0)} mm (en derin cihaz + ray ${fmtN(depth.dmax, 1)} mm)`));
+  // Muhafaza derinliği yetersizse cihaz önü ↔ kapı (KAPI) çakışmaları aynı nedenin yinelemesidir: tek PANO.DERINLIK
+  // bulgusunda (aşan cihaz listesiyle) toplanır; kanal / kapı cihazı çakışmaları ayrı kalır.
+  const doorHits = depth.ok ? [] : clashes25.filter((c) => c.kind === 'KAPI');
+  for (const c of clashes25) if (!doorHits.includes(c)) findings.push(F(c.code, c.msg, { extra: { kind: c.kind, a: c.a, b: c.b ?? null, ...c.data } }));
+  if (!depth.ok) {
+    const tags = doorHits.map((c) => model25.devices.find((d) => d.key === c.a)?.tag ?? c.a);
+    findings.push(F('PANO.DERINLIK', `Muhafaza derinliği ${fmtN(enc.D, 0)} mm < gerekli ${fmtN(depth.need, 0)} mm (en derin cihaz + ray ${fmtN(depth.dmax, 1)} mm${depth.gov && tags.length ? `; belirleyici ${depth.gov}` : ''})${tags.length ? ` — kapı arkasına sığmayan ${tags.length} cihaz: ${tags.slice(0, 6).join(', ')}${tags.length > 6 ? '…' : ''}` : ''}`, { extra: { keys: doorHits.map((c) => c.a) } }));
+  }
   if (pack.reserveShort && !pack.unplaced.length) findings.push(F('PANO.YEDEK', `Ray yedeği %${fmtN(pack.spare * 100, 0)} < hedef %${fmtN(s.reserve * 100, 0)}`));
   if (selection && !selection.enc) findings.push(F('PANO.YERLESIM', `Katalogda uygun muhafaza bulunamadı (${selection.tried.length} aday denendi) — en büyüğü gösteriliyor`));
   if (selection?.thermalFail) findings.push(F('PANO.ISI', 'Isıl koşulu sağlayan muhafaza bulunamadı — yalnız yerleşime göre en küçük muhafaza seçildi'));

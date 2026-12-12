@@ -18,29 +18,33 @@ const near = (a, b, tol = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= tol, `
 
 // ---------------------------------------------------------------- 2,5B çakışma
 
-test('kapı arkası derinliğini aşan cihaz PANO.CAKISMA üretir (elle 600×800×250 muhafaza, 210 mm derin ek cihaz)', () => {
+test('kapı arkası derinliğini aşan cihaz: 2,5B KAPI sonucu, bulgu tek PANO.DERINLIK içinde (elle 600×800×250, 210 mm derin ek cihaz)', () => {
   const pn = newPanel();
   const res = computePanel(pn);
-  // z_kapı = 250 − 20 = 230 mm; ek cihaz önü = 7,5 (ray) + 210 = 217,5; boşluk 12,5 < 25 → çakışma
+  // z_kapı = 250 − 20 = 230 mm; ek cihaz önü = 7,5 (ray) + 210 = 217,5; boşluk 12,5 < 25 → kapı çakışması
   const cab = { mode: 'manual', enclosure: { W: 600, H: 800, D: 250 }, extra: [{ name: 'Derin cihaz', tag: '-K9', W: 70, H: 90, D: 210 }] };
   const A = analyzeCabinet({ pn, res, cab });
-  const door = A.findings.filter((f) => f.code === 'PANO.CAKISMA' && f.data?.kind === 'KAPI');
+  const door = A.clashes25.filter((c) => c.code === 'PANO.CAKISMA' && c.kind === 'KAPI');
   assert.equal(door.length, 1);
-  assert.equal(door[0].data.a, 'e:0:0');
-  assert.equal(door[0].severity, 'error');
+  assert.equal(door[0].a, 'e:0:0');
   near(door[0].data.front, 217.5); near(door[0].data.door, 230); near(door[0].data.need, 25);
-  assert.match(door[0].message, /-K9/);
+  assert.match(door[0].msg, /-K9/);
+  // derinlik de yetersiz (20 + 217,5 + 25 = 262,5 > 250): aynı neden tek PANO.DERINLIK bulgusunda, KAPI yinelenmez
+  assert.ok(!A.findings.some((f) => f.code === 'PANO.CAKISMA' && f.data?.kind === 'KAPI'));
+  const dep = A.findings.filter((f) => f.code === 'PANO.DERINLIK');
+  assert.equal(dep.length, 1); assert.equal(dep[0].severity, 'error');
+  assert.deepEqual(dep[0].data.keys, ['e:0:0']); assert.match(dep[0].message, /-K9/);
   // diğer (70 mm) cihazlar: 77,5 + 25 ≤ 230 → bulgu yok; bulgu kuralı "cabinet" paketinde (kod yinelenmez)
   assert.ok(FINDING_CODES['PANO.CAKISMA']);
   assert.ok(A.clashes25.every((c) => c.a === 'e:0:0'));
   // aynı cihaz 150 mm: 157,5 + 25 = 182,5 ≤ 230 → yok
   const B = analyzeCabinet({ pn, res, cab: { ...cab, extra: [{ ...cab.extra[0], D: 150 }] } });
-  assert.ok(!B.findings.some((f) => f.code === 'PANO.CAKISMA'));
+  assert.ok(!B.findings.some((f) => f.code === 'PANO.CAKISMA' || f.code === 'PANO.DERINLIK'));
   // kural paketi üzerinden de görünür
   const pack = cabinetRulePack(() => ({ cab }));
-  const rule = pack.rules.find((r) => r.code === 'PANO.CAKISMA');
+  const rule = pack.rules.find((r) => r.code === 'PANO.DERINLIK');
   const out = rule.check({ pn, res });
-  assert.ok(Array.isArray(out) && out.some((x) => /kapı/.test(x.message)));
+  assert.ok(Array.isArray(out) && out.some((x) => /kapı arkasına/.test(x.message)));
 });
 
 test('collisions25d: kapı kapanmaz, kanal kapıya değer, kapı cihazı ↔ plaka cihazı, ön montaj açıklığı', () => {

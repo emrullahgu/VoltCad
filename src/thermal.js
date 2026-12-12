@@ -423,6 +423,10 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const v = rec ? poleLossOf(rec, In) : null;
     return v != null && isFinite(+v) && +v >= 0 ? { P: +v, id: rec.id || id } : null;
   };
+  const isRcbo = (c) => {
+    if (!look || c.virtual || !c.catalogId) return false;
+    try { return look(c.catalogId)?.kind === 'RCBO'; } catch { return false; }
+  };
   const rdf = num(st.rdf, 1) > 0 ? num(st.rdf, 1) : 1;
   const Lw = Math.max(0, num(st.Lw, 1)), thetaC = num(st.thetaCable, 70);
   const rows = [];
@@ -448,8 +452,9 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const three = c.phase === '3F';
     if (three) { phase.L1 += I; phase.L2 += I; phase.L3 += I; } else if (phase[c.phase] !== undefined) phase[c.phase] += I;
     const id = c.virtual ? c.no : String(c.no);
-    // d3c/cabcheck: KAK katalogdan ayrı satır olarak sayılıyorsa devre cihazı 1 kutuplu (KAK'ın kutupları KAK satırında)
-    const rcdSep = !!(look && In > 0 && c.rcd && c.rcdCatalogId && catPole(c.rcdCatalogId, In));
+    // d3c/cabcheck: KAK katalogdan ayrı satır olarak sayılıyorsa devre cihazı 1 kutuplu (KAK'ın kutupları KAK satırında).
+    // Devre cihazı RCBO ise (pano yerleşimi src/cabinet.js devicesFromPanel ayrı KAK koymaz) ayrı KAK satırı açılmaz.
+    const rcdSep = !!(look && In > 0 && c.rcd && c.rcdCatalogId && !isRcbo(c) && catPole(c.rcdCatalogId, In));
     const poles = three ? 3 : c.rcd && !rcdSep ? 2 : 1;
     const label = c.virtual ? `${c.no.slice(1)} besleme şalteri` : `Devre ${c.no} ${c.desc || ''}`.trim();
     if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Array(poles).fill(I), catalogId: c.catalogId || null });
