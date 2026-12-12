@@ -258,7 +258,7 @@ export function fmtGr(v) {
 /**
  * DISALAN çekirdeği: alan + istatistik + GR + denetim.
  * @param {{loops, z?, slope?, az?, name?}} area @param {object[]} scene
- * @param {{rules?, spacing?, req?, rho?, gr?: boolean, observers?: {x,y}[] (plan, m; boş: ızgara), from?, to?, step?, exp?, maxObs?, Ra?, visible?}} o
+ * @param {{rules?, spacing?, req?, rho?, gr?: boolean, observers?: {x,y}[] (plan, m; boş: ızgara), from?, to?, step?, exp?, maxObs?, Ra? (kurulu / armatür Ra — gereksinim değil; gereksinim req.Ra), visible?}} o
  */
 export function computeOutdoor(area, scene, o = {}) {
   const rules = o.rules || DEFAULT_OUTDOOR_RULES;
@@ -288,9 +288,13 @@ export function computeOutdoor(area, scene, o = {}) {
   }
   const values = { Em: st.Em, Uo: st.Uo, GR: gr ? gr.max.GR : NaN, Ra: numOrNull(o.Ra) ?? NaN };
   const checks = checkOutdoor(values, req);
+  // Ra gereksinimi var ama kurulu (armatür) Ra verilmedi: Ra denetimi listede “—” kalır, alan kararını belirsiz yapmaz
+  const raOpen = checks.find((c) => c.key === 'Ra' && c.value == null);
+  if (raOpen) warnings.push(`Ra gereksinimi ${raOpen.limit}: kurulu (armatür) Ra girilmedi — Ra denetlenmedi`);
+  const ok = verdictOf(checks.filter((c) => c !== raOpen));
   if (!rules.verified) warnings.push('Kural tablosu doğrulanmamış (src/rules/en12464-2.json “dogrulandi”: false)');
   if (req.sample) warnings.push(`Profil ${req.ref} KURGUSAL örnektir — gerçek değerleri TS EN 12464-2'den girin`);
-  return { surface: s, grid: res.grid, values: res.values, stats: st, Ehav: res.Ehav, area: res.area ?? loopsArea(s.loops), gr, req, checks, ok: verdictOf(checks), warnings, measure: res.measure };
+  return { surface: s, grid: res.grid, values: res.values, stats: st, Ehav: res.Ehav, area: res.area ?? loopsArea(s.loops), gr, req, checks, ok, warnings, measure: res.measure };
 }
 
 /** Yüzey düzleminin plan noktasındaki kotu (düşey izdüşüm; yatay/eğik yüzeyler) */

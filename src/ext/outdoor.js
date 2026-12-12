@@ -22,7 +22,7 @@ export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
 /** Başlangıç değerleri — PROJE KABULÜDÜR (standart değeri değildir) */
 const DEFAULTS = {
-  name: '', ref: '', Em: '', Uo: '', GRL: '', Ra: '', z: 0, slope: 0, az: 0, spacing: 0, rho: 0.2, gr: true, eyeH: 1.5, step: 45,
+  name: '', ref: '', Em: '', Uo: '', GRL: '', Ra: '', RaInst: '', z: 0, slope: 0, az: 0, spacing: 0, rho: 0.2, gr: true, eyeH: 1.5, step: 45,
   useMF: true, values: false, textH: 0.3,
 };
 const ODEFAULTS = { name: '', zone: 'E2', period: 'once', z0: 1, z1: 2.5, spacing: 0.5, face: 'auto', textH: 0.3 };
@@ -106,7 +106,7 @@ export function cmdOutdoor(ed, ids, over = {}) {
   const rows = items.map(([id, e], i) => {
     const name = (P.name || 'Dış alan') + (items.length > 1 ? ` ${i + 1}` : '');
     const res = computeOutdoor({ loops: [loopM(e, toM)], z: numOr(P.z, 0), slope: numOr(P.slope, 0), az: numOr(P.az, 0) }, scene, {
-      rules, spacing: numOr(P.spacing, 0), req, rho: numOr(P.rho, NaN), gr: P.gr !== false, eyeH: numOr(P.eyeH, rules.gr.eyeH), step: numOr(P.step, rules.gr.step), Ra: P.Ra,
+      rules, spacing: numOr(P.spacing, 0), req, rho: numOr(P.rho, NaN), gr: P.gr !== false, eyeH: numOr(P.eyeH, rules.gr.eyeH), step: numOr(P.step, rules.gr.step), Ra: P.RaInst, // kurulu Ra (gereksinim P.Ra → req.Ra)
     });
     return { id, e, name, res, req };
   });
@@ -262,6 +262,7 @@ function openAreaDialog(ed, ids) {
       h('option', { value: '', selected: !P.ref }, '— elle gereksinim —'),
       ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${p.name}${p.sample ? ' (KURGUSAL)' : ''}`))));
     add('Gereksinim Em [lx] / Uo / GRL / Ra (boş: profilden)', h('span', { style: 'display:flex;gap:4px' }, num('Em', { style: 'width:70px', placeholder: 'Em' }), num('Uo', { style: 'width:60px', placeholder: 'Uo' }), num('GRL', { style: 'width:60px', placeholder: 'GRL' }), num('Ra', { style: 'width:60px', placeholder: 'Ra' })));
+    add('Kurulu armatür Ra (boş: Ra denetlenmez)', num('RaInst', { min: '0', max: '100', style: 'width:70px', placeholder: 'Ra' }));
     add('Yüzey kotu z [m] / eğim [°] / yükselen yön [°]', h('span', { style: 'display:flex;gap:4px' }, num('z', { style: 'width:70px' }), num('slope', { style: 'width:60px' }), num('az', { style: 'width:60px' })));
     add('Izgara aralığı [m] (0: EN 12464-2 bağıntısı)', num('spacing', { min: '0' }));
     add('Alan yansıtması ρ (GR için Lve; proje kabulü)', num('rho', { min: '0', max: '1', step: '0.05' }));

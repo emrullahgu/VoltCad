@@ -19,6 +19,7 @@ Yeni `ext-api` kancası eklenmedi; mevcut `registerLightReportPart`, `registerRe
 
 - `DISALAN` / `DIŞALAN` / `DISALANHESAP` / `OUTDOORAREA` / `OUTDOOR` (Araçlar ▾ "Dış alan aydınlatması — EN 12464-2 + GR…"): önce alan sınırı olan kapalı polyline(lar) seçilir. Diyalogda şunlar girilir:
   - Görev profili (DISKURAL tablosundan) ya da elle gereksinim Em [lx] / Uo / GR_L / Ra. Elle girilen değer profildekinin önüne geçer; boş alan profilden alınır.
+  - Kurulu armatür Ra: tesisin sağladığı renksel geriverim (gereksinimden ayrı alan). Boş bırakılırsa Ra denetimi “—” gösterilir, uyarı verilir ve alan kararına (uygun / uygun değil) katılmaz.
   - Yüzey kotu z [m], eğim [°] ve yükselen yön [°]. Eğim 0 değilse yüzey eğik düzlem olur (rampa, şev).
   - Izgara aralığı [m]. 0 verilirse ızgara bağıntısı kullanılır (aşağıda).
   - Alan yansıtması ρ: GR'deki Lve için gerekir. Proje kabulüdür; varsayılan 0,2.
@@ -38,7 +39,7 @@ Yeni `ext-api` kancası eklenmedi; mevcut `registerLightReportPart`, `registerRe
 
 ```text
 extData('outdoor') = {
-  params:  {name, ref, Em, Uo, GRL, Ra, z, slope, az, spacing, rho, gr, eyeH, step, useMF, values, textH},
+  params:  {name, ref, Em, Uo, GRL, Ra, RaInst, z, slope, az, spacing, rho, gr, eyeH, step, useMF, values, textH},
   oparams: {name, zone: 'E0'…'E4', period: 'once'|'sonra', z0, z1, spacing, face: 'auto'|'right'|'left', textH},
   runs: [{name, date, ref, sample, area, n, su, sv, p, Em, Emin, Emax, Uo, g2, Ehav, rho, MF, nLum,
           GR, GRaz, GRobs:{x,y} (çizim birimi), Lve, exp, req:{Em,Uo,GRL,Ra}, checks[], ok, warnings[]}],
@@ -66,7 +67,7 @@ Her noktada E, `illum.js` doğrudan bileşenidir: E = Σ k · I(C, γ) · cos ε
 
 ### GR (CIE 112:1994 yöntemi)
 
-EN 12464-2'deki GR_L sınırıyla karşılaştırılır (EN 12464-2:2014 §4.3 / §5 tabloları — doğrulanmalı).
+EN 12464-2'deki GR_L sınırıyla karşılaştırılır (EN 12464-2:2014 §4.4 kamaşma maddesi ve §5 gereksinim tabloları — doğrulanmalı).
 
 ```text
 GR  = 27 + 24 · log10( Lvl / Lve^a )        a = 0,9   (DOĞRULANMALI — 0,8 olduğu da bildirilir; DR §9)
