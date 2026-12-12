@@ -159,7 +159,10 @@ function view() {
     wrap.replaceChildren(g, res,
       h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESSLD') }, 'Tek hat şeması çiz (GESSLD)'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESRAPOR') }, 'Proje dosyası (GESRAPOR)')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESRAPOR') }, 'Proje dosyası (GESRAPOR)'),
+        // d3b/pvcomm: topraklama denetimi ve IEC 62446-1 devreye alma formları (src/ext/pvcomm.js)
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESTOPRAK') }, 'Topraklama (GESTOPRAK)'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESTEST') }, 'Devreye alma testleri (GESTEST)')),
       h('p', { class: 'note' }, NOTE));
     render();
   };
