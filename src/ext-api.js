@@ -545,3 +545,15 @@ export function registerFormulaFunction(def) {
   };
 }
 export function formulaFunctionDefs() { return registry.formulaFunctions.slice(); }
+// ---- d3b/pvyield ----
+// GES yıllık verim motoru (src/pv/yield.js, celltemp.js, dcmodel.js, inverter.js, selfuse.js, yieldreport.js; src/ext/pvyield.js
+// GESVERIM; docs/features/pvyield.md). Ekonomi / rapor birimleri son verim sonucunu buradan alır:
+//   registerPvYieldProvider((ctx) => Y | null) → çıkış işlevi. Y = {annual: {E_grid, E_ac, E_dc, Yf, PR, H_poa …}, monthly[], waterfall[],
+//       sizes: {Pstc_W, Pac_W, nInv, dcac}, self: öz tüketim özeti | null, at: ISO zaman}. ctx = {doc, run?: true → yeniden hesapla}
+//   pvYieldResult(ctx?) → ilk dolu yanıt ya da null (hatalı sağlayıcı yok sayılır)
+registry.pvYieldProviders = registry.pvYieldProviders || [];
+export function registerPvYieldProvider(fn) { registry.pvYieldProviders.push(fn); return () => { const i = registry.pvYieldProviders.indexOf(fn); if (i >= 0) registry.pvYieldProviders.splice(i, 1); }; }
+export function pvYieldResult(ctx = {}) {
+  for (const fn of registry.pvYieldProviders) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES verim sağlayıcısı', err); } }
+  return null;
+}
