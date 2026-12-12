@@ -110,7 +110,7 @@ test('kanal doluluğu: %60 dolu kanal (sınır %50) uyarı üretir; en dolu kesi
   const F = routeFillFindings('ANA', rows);
   assert.equal(F.length, 1);
   assert.equal(F[0].code, 'PANO.KANAL.TEL'); assert.equal(F[0].severity, 'warning');
-  assert.match(F[0].message, /%61 > sınır %50 \(doğrulanmalı\)/);
+  assert.match(F[0].message, /%60,6 > sınır %50 \(doğrulanmalı\)/);
   // sınır %70 → uyarı yok (%40 üstü bilgi)
   const ok = routeDuctFill(ducts, wires, { limit: 0.7, odOf: (S) => wireOd(S) }).find((x) => x.id === 'H1');
   assert.equal(ok.status, 'info');
