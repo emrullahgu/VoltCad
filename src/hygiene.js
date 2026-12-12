@@ -546,9 +546,11 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     if (TEXTY.has(e.type)) { const t = textObj(e); if (t.styleName) usedSt.add(U(t.styleName)); }
     if (e.styleName && (e.type === 'DIMENSION' || e.type === 'LEADER' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) usedSt.add(U(e.styleName));
     for (const a of e.attribs || []) visit(a);
-    if (e.name && typeof e.name === 'string') {
+    const refs = [e.name];
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) refs.push(e._ml.ins?.name, e._ml.block); // d3b/annot: yerel MLEADER içerik bloğu
+    for (const rn of refs) if (rn && typeof rn === 'string') {
       // birebir ad; yoksa büyük-küçük harf duyarsız eşleşen tüm tanımlar kullanılmış sayılır
-      const names = M.blocks.has(e.name) ? [e.name] : (byUpper.get(U(e.name)) || []);
+      const names = M.blocks.has(rn) ? [rn] : (byUpper.get(U(rn)) || []);
       for (const n of names) if (!usedB.has(n)) { usedB.add(n); for (const x of M.blocks.get(n).entities || []) visit(x); }
     }
   };

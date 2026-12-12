@@ -181,7 +181,8 @@ const defaultLayer = (name) => ({ name, color: '#ffffff', off: false, frozen: fa
 /** Blok başvurusu taşıyan nesne tipleri (çizim: geometry.js tess — INSERT / ölçüler / tablo e.name ile; temizle: modify.js purgeInfo) */
 const BLOCK_REF_TYPES = new Set(['INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
 /** Bir nesnenin başvurduğu bloklar (name / blockName; DIMENSION için eski block alanı da) */
-const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockName, e.type === 'DIMENSION' ? e.block : null].filter((x) => typeof x === 'string' && x) : []);
+const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockName, e.type === 'DIMENSION' ? e.block : null].filter((x) => typeof x === 'string' && x)
+  : (e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml ? [e._ml.ins?.name, e._ml.block].filter((x) => typeof x === 'string' && x) : []); // d3b/annot: yerel MLEADER içerik bloğu
 
 // ---------------------------------------------------------------- applyOps
 /**
