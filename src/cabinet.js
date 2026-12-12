@@ -973,3 +973,93 @@ export function cabinetRulePack(getter) {
     })),
   };
 }
+
+// ---------------------------------------------------------------- d3b/vwire: uç konumu ve kanal geometrisi API'si
+// Sanal kablolama (src/cabinet/vwire.js, SANALKABLO) için salt okuma yardımcıları. Mevcut yerleşim davranışını değiştirmez.
+// Koordinatlar plaka koordinatlarıdır (mm; plaka sol alt köşesi 0,0; y yukarı); z montaj yüzeyinden (plaka) yüksekliktir.
+
+/** Uç konumu kuralları: kenardan içeri pay (mm) ve uç yüksekliği oranı (z = ray yüksekliği + oran · cihaz derinliği) — TİPİK kabul */
+export const PIN_RULE = { inset: 6, zRatio: 0.6 };
+export const PIN_REFS = 'IEC 60947-1 Ek L (uç işaretleme: tek numaralı uç besleme, çift numaralı uç çıkış; bobin A1/A2) ve IEC 60445 (uç ve iletken tanıtımı)';
+
+/**
+ * Kanal geometrisi: yerleşimdeki her kanal için dikdörtgen + orta çizgi (güzergâh ekseni).
+ * @returns {[{id, orient:'h'|'v', x, y, w, h, x0, y0, x1, y1, width, depth, area, ductId, below, side}]}
+ *   (x0,y0)–(x1,y1): orta çizgi; width: plakadaki görünür genişlik; depth: kanal yüksekliği (plakadan, z yönünde)
+ */
+export function ductGeometry(layout) {
+  return (layout?.ducts || []).map((d) => {
+    const hz = d.orient === 'h';
+    const c = hz ? d.y + d.h / 2 : d.x + d.w / 2;
+    return {
+      id: d.id, orient: hz ? 'h' : 'v', x: d.x, y: d.y, w: d.w, h: d.h,
+      x0: hz ? d.x : c, y0: hz ? c : d.y, x1: hz ? d.x + d.w : c, y1: hz ? c : d.y + d.h,
+      width: hz ? d.h : d.w, depth: pos(d.duct?.h) ?? 60, area: d.duct?.area ?? null, ductId: d.duct?.id ?? null,
+      below: d.below ?? null, side: d.side || null,
+    };
+  });
+}
+
+/**
+ * Uç adından cihaz yüzü: 't' (üst, besleme), 'b' (alt, çıkış) ya da null (bilinmiyor → en yakın kanal).
+ * Kural (IEC 60947-1 Ek L): son hanesi tek olan sayısal uç üstte (1, 3, 5, 13, 21, 95), çift olan altta (2, 4, 6, 14, 22, 96);
+ * A1 / X1 / L… üstte, A2 / X2 / T… / U V W altta; N üstte, N' altta.
+ */
+export function pinSide(name) {
+  const s = String(name ?? '').trim().toUpperCase();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) return (+s.slice(-1)) % 2 ? 't' : 'b';
+  if (/^[AX]1$/.test(s) || /^L\d*$/.test(s) || s === 'N' || /^L[+-]$/.test(s)) return 't';
+  if (/^[AX]2$/.test(s) || /^T\d+$/.test(s) || /^[UVW]\d?$/.test(s) || s === "N'" || s === 'N2') return 'b';
+  return null;
+}
+
+/** Cihazın kutup sayısı (yerleşim öğesi): poles → modül sayısı → 1 */
+export function poleCount(p) {
+  const n = Math.round(num(p?.poles, 0));
+  if (n > 0) return n;
+  const m = Math.round(num(p?.modules, 0));
+  return m > 0 ? m : 1;
+}
+
+/**
+ * Yerleşen cihazın ucunun plaka koordinatı.
+ * Öncelik: (1) öğe üzerinde açık uç tablosu p.pins[ad] = {x, y, z?, side?} (plaka koordinatı);
+ *          (2) katalog kaydı rec.mech.terminals: [{name|n, x, y, z?, side?}] — x, y cihaz sol alt köşesinden (mm),
+ *              z montaj yüzeyinden (ray cihazında ray üstünden);
+ *          (3) kural: kutup sırası ve yüz (pinSide) — x = cihaz solu + (kutup − ½)·G/kutup, y = üst/alt kenardan PIN_RULE.inset içeride.
+ * @returns {{name, x, y, z, side:'t'|'b'|null, src:'öğe'|'katalog'|'kural'}}
+ */
+export function terminalPosition(p, name, { rec = null, railH = 7.5, inset = PIN_RULE.inset, zRatio = PIN_RULE.zRatio } = {}) {
+  const nm = String(name ?? '').trim();
+  const rail = p?.mount !== 'plate';
+  const base = rail ? num(railH, 7.5) : 0;
+  const zDef = base + num(p?.d, DIN_D) * num(zRatio, PIN_RULE.zRatio);
+  const own = p?.pins && typeof p.pins === 'object' ? p.pins[nm] : null;
+  if (own && isFinite(+own.x) && isFinite(+own.y)) {
+    return { name: nm, x: +own.x, y: +own.y, z: isFinite(+own.z) ? +own.z : zDef, side: own.side === 't' || own.side === 'b' ? own.side : pinSide(nm), src: 'öğe' };
+  }
+  const list = Array.isArray(rec?.mech?.terminals) ? rec.mech.terminals : [];
+  const t = list.find((x) => String(x?.name ?? x?.n ?? '').trim().toUpperCase() === nm.toUpperCase());
+  if (t && isFinite(+t.x) && isFinite(+t.y)) {
+    return { name: nm, x: p.x + +t.x, y: p.y + +t.y, z: isFinite(+t.z) ? base + +t.z : zDef, side: t.side === 't' || t.side === 'b' ? t.side : pinSide(nm), src: 'katalog' };
+  }
+  const side = pinSide(nm);
+  const P = poleCount(p);
+  const w = num(p?.w, 17.5), h = num(p?.h, DIN_H);
+  let k = null; // kutup sırası (1…P)
+  const u = nm.toUpperCase();
+  if (/^\d+$/.test(u)) { const n = +u; if (n >= 1 && n <= 2 * P) k = Math.ceil(n / 2); }
+  else if (/^[LTUVW]\d$/.test(u)) { const n = +u.slice(1); if (n >= 1 && n <= P) k = n; }
+  else if (u === 'N' || u === "N'" || u === 'N2') k = P;
+  const x = k ? p.x + (k - 0.5) * w / P : p.x + w / 2;
+  const ins = Math.min(num(inset, PIN_RULE.inset), h / 2);
+  const y = side === 'b' ? p.y + ins : side === 't' ? p.y + h - ins : p.y + h / 2;
+  return { name: nm, x, y, z: zDef, side, src: 'kural' };
+}
+
+/** Plaka → ön görünüş (muhafaza sol alt köşesi 0,0) ötelemesi */
+export function plateOrigin(A) {
+  const P = A?.layout?.plate || {};
+  return { x: num(P.x0, 0), y: num(P.y0, 0) };
+}
