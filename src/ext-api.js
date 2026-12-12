@@ -594,3 +594,17 @@ export function motorDynResult(opts = {}) {
   for (const fn of registry.motorDynProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Dinamik kalkış sağlayıcısı', err); } }
   return null;
 }
+// ---- d3d/ifcout ----
+// IFC4 dışa aktarma + IDS doğrulama (src/ifc/{collect,export,psets,ids,guid,stepwrite}.js, src/ext/ifcout.js IFCVER / IFCEXPORT /
+// IFCIDS; docs/features/ifcout.md). Başka birimler dışa aktarılan modele öğe ekleyebilir:
+//   registerIfcExportContributor((ctx) => Item[] | null)  ctx = {doc, xf: {s, ox, oy}, heights, project}; Item biçimi src/ifc/collect.js
+//       collectExport öğesidir ({key, cls, pre, name, at, rot, body, p …}); key kalıcı ve benzersiz olmalı (GlobalId ondan
+//       türetilir, ör. nesne UID'si). Çıkış işlevi döndürür.
+//   ifcExportContributions(ctx?) → tüm katkıların öğeleri (hatalı katkı yok sayılır)
+registry.ifcExportContributors = registry.ifcExportContributors || [];
+export function registerIfcExportContributor(fn) { registry.ifcExportContributors.push(fn); return () => { const i = registry.ifcExportContributors.indexOf(fn); if (i >= 0) registry.ifcExportContributors.splice(i, 1); }; }
+export function ifcExportContributions(ctx = {}) {
+  const out = [];
+  for (const fn of registry.ifcExportContributors) { try { for (const it of fn({ doc: host?.doc, ...ctx }) || []) if (it && it.key && it.cls) out.push(it); } catch (err) { console.warn('IFC dışa aktarma katkısı', err); } }
+  return out;
+}

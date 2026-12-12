@@ -207,7 +207,7 @@ export function collectExport(doc, o = {}) {
       if (e?.type !== 'INSERT' || e._ifc) continue;
       if (onlyVisible && layerHidden(e.layer)) { skipped.hidden++; continue; }
       const bn = effectiveBlockName(e);
-      const info = symbolInfo(e.name) || symbolInfo(bn);
+      const info = symbolInfo(bn) || symbolInfo(e.name);
       let map = SYMBOL_MAP[bn] || SYMBOL_MAP[e.name] || null;
       const user = blockMap[String(e.name).toUpperCase()] || blockMap[String(bn).toUpperCase()];
       if (user) {

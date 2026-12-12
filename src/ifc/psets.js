@@ -119,7 +119,7 @@ const posNum = (v) => (Number.isFinite(+v) && +v > 0 ? +v : null);
 
 /**
  * Bir dışa aktarma öğesinin (src/ifc/collect.js) kümeleri.
- * @param {object} it öğe {cls, predefined, p: {…}}
+ * @param {object} it öğe {cls, pre, p: {…}}
  * @param {{status?: string, customName?: string, custom?: boolean}} o
  * @returns {object[]} buildPset çıktıları (boşlar atılmış)
  */
@@ -136,7 +136,7 @@ export function psetsFor(it, { status = 'NEW', customName = CUSTOM_PSET, custom 
       add('Pset_ElectricalDeviceCommon', elec);
       break;
     case 'IfcOutlet':
-      add('Pset_OutletTypeCommon', { Reference: ref, Status: st, IsPluggableOutlet: it.predefined === 'POWEROUTLET' ? true : null, NumberOfSockets: posNum(p.sockets) });
+      add('Pset_OutletTypeCommon', { Reference: ref, Status: st, IsPluggableOutlet: it.pre === 'POWEROUTLET' ? true : null, NumberOfSockets: posNum(p.sockets) });
       add('Pset_ElectricalDeviceCommon', elec);
       break;
     case 'IfcSwitchingDevice':
@@ -158,8 +158,8 @@ export function psetsFor(it, { status = 'NEW', customName = CUSTOM_PSET, custom 
       break;
     case 'IfcCableCarrierSegment':
       add('Pset_CableCarrierSegmentTypeCommon', { Reference: ref, Status: st });
-      if (it.predefined === 'CABLELADDERSEGMENT') add('Pset_CableCarrierSegmentTypeCableLadderSegment', { NominalWidth: posNum(p.trayW), NominalHeight: posNum(p.trayH) });
-      else if (it.predefined === 'CABLETRUNKINGSEGMENT') add('Pset_CableCarrierSegmentTypeCableTrunkingSegment', { NominalHeight: posNum(p.trayH), NominalLength: posNum(p.length) });
+      if (it.pre === 'CABLELADDERSEGMENT') add('Pset_CableCarrierSegmentTypeCableLadderSegment', { NominalWidth: posNum(p.trayW), NominalHeight: posNum(p.trayH) });
+      else if (it.pre === 'CABLETRUNKINGSEGMENT') add('Pset_CableCarrierSegmentTypeCableTrunkingSegment', { NominalHeight: posNum(p.trayH), NominalLength: posNum(p.length) });
       else add('Pset_CableCarrierSegmentTypeCableTraySegment', { NominalWidth: posNum(p.trayW), NominalHeight: posNum(p.trayH), HasCover: p.cover ?? null });
       break;
     case 'IfcFlowMeter': add('Pset_FlowMeterTypeCommon', { Reference: ref, Status: st }); break;

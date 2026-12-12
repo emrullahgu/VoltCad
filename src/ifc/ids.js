@@ -48,9 +48,11 @@ export function parseXml(xml) {
     if (s.startsWith('<!', lt)) { const e = s.indexOf('>', lt + 2); i = e < 0 ? N : e + 1; continue; }
     if (s[lt + 1] === '/') {
       const e = s.indexOf('>', lt);
+      if (e < 0) throw new Error('XML: kapanmamış bitiş etiketi');
       const nm = local(s.slice(lt + 2, e).trim());
-      while (stack.length > 1) { const top = stack.pop(); if (top.name === nm) break; }
-      i = e < 0 ? N : e + 1;
+      const top = stack.length > 1 ? stack.pop() : null;
+      if (!top || top.name !== nm) throw new Error(`XML: beklenmeyen bitiş etiketi </${nm}>${top ? ` (<${top.name}> açık)` : ''}`);
+      i = e + 1;
       continue;
     }
     // başlangıç etiketi
@@ -385,31 +387,32 @@ function materialNames(V, o) {
   for (const id of [o.id, o.typeId].filter((x) => x != null)) for (const m of V.mats.get(id) || []) visit(m);
   return out.filter(Boolean);
 }
-const RECURSIVE = new Set(['IFCRELAGGREGATES', 'IFCRELNESTS', 'IFCRELCONTAINEDINSPATIALSTRUCTURE']);
-/** Üst nesneler (ilişki zinciri boyunca) */
-function wholesOf(V, id, relation) {
-  const rels = relation ? [relation] : Object.keys(V.parents);
-  const out = new Set();
-  const stack = [[id, 0]];
+/** Başlangıç nesnesinin üstleri: verilen ilişkiler boyunca zincir (başlangıç hariç) */
+function chainUp(V, start, rels, out = new Set()) {
+  const stack = [[start, 0]];
   while (stack.length) {
     const [cur, d] = stack.pop();
     if (d > 32) continue;
-    for (const r of rels) {
-      for (const p of V.parents[r]?.get(cur) || []) {
-        if (out.has(p)) continue;
-        out.add(p);
-        if (!relation || RECURSIVE.has(r)) {
-          // zincir: belirtilen ilişki özyinelemeliyse aynı ilişkiyle, ilişki verilmemişse herhangi biriyle (kapsama ↔ birleşim)
-          stack.push([p, d + 1]);
-          if (relation && (relation === 'IFCRELCONTAINEDINSPATIALSTRUCTURE' || relation === 'IFCRELAGGREGATES')) {
-            for (const q of V.parents.IFCRELAGGREGATES.get(p) || []) if (!out.has(q)) { out.add(q); stack.push([q, d + 1]); }
-            for (const q of V.parents.IFCRELCONTAINEDINSPATIALSTRUCTURE.get(p) || []) if (!out.has(q)) { out.add(q); stack.push([q, d + 1]); }
-          }
-        }
-      }
-    }
+    for (const r of rels) for (const p of V.parents[r]?.get(cur) || []) if (!out.has(p)) { out.add(p); stack.push([p, d + 1]); }
   }
-  return [...out];
+  return out;
+}
+const AGG = ['IFCRELAGGREGATES', 'IFCRELNESTS'];
+/**
+ * partOf üst nesneleri. Birleşim / yuvalama: aynı ilişki zinciri (parça → bütün → bütünün bütünü). Kapsama: nesnenin (ya da
+ * birleşim atalarının) doğrudan uzamsal kapsayıcısı ve o kapsayıcının uzamsal ataları (kat → bina → arsa). Grup, boşluk,
+ * dolgu: doğrudan ilişki. İlişki verilmezse tüm ilişkiler boyunca zincir.
+ */
+function wholesOf(V, id, relation) {
+  if (!relation) return [...chainUp(V, id, Object.keys(V.parents))];
+  if (AGG.includes(relation)) return [...chainUp(V, id, [relation])];
+  if (relation === 'IFCRELCONTAINEDINSPATIALSTRUCTURE') {
+    const C = V.parents.IFCRELCONTAINEDINSPATIALSTRUCTURE;
+    const out = new Set();
+    for (const x of [id, ...chainUp(V, id, AGG)]) for (const c of C.get(x) || []) { out.add(c); chainUp(V, c, ['IFCRELAGGREGATES', 'IFCRELCONTAINEDINSPATIALSTRUCTURE'], out); }
+    return [...out];
+  }
+  return [...(V.parents[relation]?.get(id) || [])];
 }
 
 /**
