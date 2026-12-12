@@ -1,0 +1,137 @@
+// DWG yazma öz denetimi: kaynak DXF envanteri ↔ yazılan DWG'nin aynı LibreDWG WASM ile yeniden okunmuş envanteri.
+// Karşılaştırılan: varlık türü sayıları (alt varlıklar dahil), katman adları, blok adları, varlık tutamaçları (+tür).
+// Yerleşik JS yazıcı: R2000'de karşılığı olmayan türler yazıcı raporundaki "atlandı" sayılarıyla mahsup edilir; DIMENSION → INSERT
+// eşlemesi beklenir. Çatal LibreDWG (native: true): ölçüler ölçü nesnesi olarak kalır; JS yazıcının desteklemediği türler de beklenir,
+// bunlardaki farklar hata değil uyarıdır (LibreDWG'nin R2000 karşılığı olmayan türü düşürmesi beklenebilir).
+// Saf modül (DOM yok; lib = LibreDWG örneği dışarıdan verilir).
+import { scanDxf } from './dxfscan.js';
+import { SUPPORTED_ENTITIES } from './r2000.js';
+
+const up = (s) => String(s ?? '').trim().toUpperCase();
+const SUB = ['VERTEX', 'ATTRIB', 'SEQEND'];
+/** DWG dxfname → karşılaştırma adı (DXF adı) */
+export function dxfNameOf(dwgName) {
+  const n = up(dwgName);
+  if (n.startsWith('POLYLINE_')) return 'POLYLINE';
+  if (n.startsWith('VERTEX_')) return 'VERTEX';
+  if (n === 'MINSERT') return 'INSERT';
+  if (n.startsWith('DIMENSION')) return 'DIMENSION'; // LibreDWG: DIMENSION_LINEAR, DIMENSION_ALIGNED…
+  return n;
+}
+
+/**
+ * Kaynak DXF'ten beklenen envanter.
+ * @param {string|object} src DXF metni ya da scanDxf sonucu
+ * @param {{native?: boolean}} [opt] native: çatal LibreDWG yolu (ölçüler DIMENSION kalır, tüm türler beklenir)
+ */
+export function expectedFromDxf(src, opt = {}) {
+  const native = !!opt.native;
+  const scan = typeof src === 'string' ? scanDxf(src) : src;
+  const types = {}; const handles = new Map(); const unsupported = {};
+  const add = (t, h) => { types[t] = (types[t] || 0) + 1; const n = parseInt(String(h ?? ''), 16); if (Number.isSafeInteger(n) && n > 0) handles.set(n.toString(16).toUpperCase(), t); };
+  const visit = (e) => {
+    const t = e.type;
+    if (!native && !SUPPORTED_ENTITIES.includes(t) && !SUB.includes(t)) { unsupported[t] = (unsupported[t] || 0) + 1; return; }
+    add(t === 'DIMENSION' && !native ? 'INSERT' : t, e.handle);
+    for (const c of e.children || []) visit(c);
+    if (e.seqend && (e.type === 'POLYLINE' || (e.children || []).length)) visit(e.seqend);
+  };
+  for (const e of scan.entities) visit(e);
+  for (const b of scan.blocks) for (const e of b.ents) visit(e);
+  const layers = new Set(['0']);
+  for (const r of scan.tables.get('LAYER')?.records || []) if (r.type === 'LAYER') layers.add(r.s(2, '').trim());
+  const blocks = new Set();
+  for (const r of scan.tables.get('BLOCK_RECORD')?.records || []) if (r.type === 'BLOCK_RECORD') blocks.add(up(r.s(2)));
+  for (const b of scan.blocks) blocks.add(up(b.block.s(2)));
+  blocks.delete('');
+  return { types, handles, layers, blocks, unsupported, native };
+}
+
+/** Yeniden okunmuş DWG envanteri (LibreDWG Dwg_Data işaretçisinden) */
+export function inventoryFromLibredwg(lib, ptr) {
+  const types = {}; const handles = new Map(); const objTypes = {};
+  const n = lib.dwg_get_num_objects(ptr);
+  for (let i = 0; i < n; i++) {
+    const o = lib.dwg_get_object(ptr, i); if (!o) continue;
+    const name = lib.dwg_object_get_dxfname(o);
+    let h = '';
+    try { h = BigInt(lib.dwg_obj_get_handle_value(o)).toString(16).toUpperCase(); } catch { /* tutamaç okunamadı */ }
+    if (lib.dwg_object_get_supertype(o) === 0) {
+      const t = dxfNameOf(name);
+      if (t === 'BLOCK' || t === 'ENDBLK') continue;
+      types[t] = (types[t] || 0) + 1;
+      if (h) handles.set(h, t);
+    } else objTypes[name] = (objTypes[name] || 0) + 1;
+  }
+  const layers = new Set(); const blocks = new Set();
+  try {
+    const db = lib.convert(ptr);
+    for (const l of db.tables?.LAYER?.entries || []) layers.add(String(l.name).trim());
+    for (const b of db.tables?.BLOCK_RECORD?.entries || []) blocks.add(up(b.name));
+  } catch { /* dönüştürücü hata verdi: yalnız ham envanter */ }
+  return { types, handles, layers, blocks, objTypes, numObjects: n };
+}
+
+/**
+ * Envanter karşılaştırması.
+ * @param exp expectedFromDxf; got inventoryFromLibredwg; wrep yazıcı raporu (skipped, remapped) — yoksa {}
+ * @returns {{ok, rows, layers, blocks, handles, warnings, errors}}
+ */
+export function compareInventories(exp, got, wrep = {}) {
+  const skipped = wrep.skipped || {};
+  const rows = [];
+  for (const t of [...new Set([...Object.keys(exp.types), ...Object.keys(got.types)])].sort()) {
+    const src = exp.types[t] || 0;
+    // DIMENSION atlanırsa INSERT beklentisinden düşülür
+    const sk = (skipped[t] || 0) + (t === 'INSERT' ? (skipped.DIMENSION || 0) : 0);
+    const expected = Math.max(0, src - sk); const actual = got.types[t] || 0;
+    // çatal yolunda JS yazıcı listesinde olmayan türler "yumuşak" denetlenir (fark → uyarı)
+    const soft = !!exp.native && !SUPPORTED_ENTITIES.includes(t) && !SUB.includes(t);
+    rows.push({ type: t, source: src, skipped: sk, expected, actual, ok: expected === actual, soft });
+  }
+  for (const [t, n] of Object.entries(exp.unsupported)) rows.push({ type: t, source: n, skipped: n, expected: 0, actual: got.types[t] || 0, ok: !(got.types[t]), unsupported: true });
+  const missingLayers = [...exp.layers].filter((l) => ![...got.layers].some((g) => up(g) === up(l)));
+  const missingBlocks = [...exp.blocks].filter((b) => !got.blocks.has(b));
+  let kept = 0; const missing = []; const mismatched = [];
+  const skippedTypes = new Set(Object.keys(skipped));
+  for (const [h, t] of exp.handles) {
+    const g = got.handles.get(h);
+    if (g === t || (g === 'INSERT' && t === 'INSERT')) kept++;
+    else if (!g) { if (!skippedTypes.has(t)) missing.push(h); } else mismatched.push(`${h}: ${t} → ${g}`);
+  }
+  const remapped = wrep.remapped || 0;
+  const errors = []; const warnings = [];
+  const bad = rows.filter((r) => !r.ok && !r.soft);
+  const softBad = rows.filter((r) => !r.ok && r.soft);
+  if (softBad.length) warnings.push(`R2000 karşılığı belirsiz türlerde sayı farkı: ${softBad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ')}`);
+  if (bad.length) errors.push(`Nesne sayısı farkı: ${bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ')}`);
+  if (missingLayers.length) errors.push(`Eksik katman: ${missingLayers.slice(0, 10).join(', ')}`);
+  if (missingBlocks.length) errors.push(`Eksik blok: ${missingBlocks.slice(0, 10).join(', ')}`);
+  if (mismatched.length) errors.push(`Tutamaç türü uyuşmuyor: ${mismatched.slice(0, 5).join('; ')}`);
+  if (missing.length > remapped) errors.push(`Kayıp tutamaç: ${missing.length} (${missing.slice(0, 8).join(', ')})`);
+  else if (missing.length) warnings.push(`${missing.length} tutamaç çakışma nedeniyle yeniden numaralandı`);
+  const uns = Object.entries(exp.unsupported);
+  if (uns.length) warnings.push(`R2000'e yazılamayan varlıklar atlandı: ${uns.map(([t, n]) => `${t} ×${n}`).join(', ')}`);
+  return {
+    ok: errors.length === 0, rows,
+    layers: { expected: exp.layers.size, actual: got.layers.size, missing: missingLayers },
+    blocks: { expected: exp.blocks.size, actual: got.blocks.size, missing: missingBlocks },
+    handles: { expected: exp.handles.size, kept, missing, mismatched },
+    errors, warnings,
+  };
+}
+
+/** Raporun düz metin özeti (UI ve günlük için) */
+export function checkText(res) {
+  const c = res.check; const L = [];
+  L.push(`DWG yazma (deneysel) — ${res.version || 'R2000 (AC1015)'} — yazıcı: ${res.writer === 'libredwg-wasm' ? `${res.writerVersion || 'LibreDWG'} WASM (çatal)` : 'yerleşik JavaScript R2000'}`);
+  L.push(`Öz denetim: ${c.ok ? 'GEÇTİ' : 'FARK VAR'} — ${res.bytes?.length ?? 0} bayt`);
+  for (const r of c.rows) L.push(`  ${r.type.padEnd(12)} kaynak ${String(r.source).padStart(5)}  atlanan ${String(r.skipped).padStart(4)}  beklenen ${String(r.expected).padStart(5)}  okunan ${String(r.actual).padStart(5)}  ${r.ok ? 'tamam' : (r.soft ? 'fark (uyarı)' : 'FARK')}`);
+  L.push(`  Katman ${c.layers.actual}/${c.layers.expected}${c.layers.missing.length ? ' eksik: ' + c.layers.missing.join(', ') : ''}`);
+  L.push(`  Blok ${c.blocks.actual}/${c.blocks.expected}${c.blocks.missing.length ? ' eksik: ' + c.blocks.missing.join(', ') : ''}`);
+  L.push(`  Tutamaç korunan ${c.handles.kept}/${c.handles.expected}`);
+  for (const e of c.errors) L.push('HATA: ' + e);
+  for (const w of c.warnings) L.push('UYARI: ' + w);
+  for (const n of res.report?.notes || []) L.push('NOT: ' + n);
+  return L.join('\n');
+}
