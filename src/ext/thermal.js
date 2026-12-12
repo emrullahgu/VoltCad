@@ -3,6 +3,8 @@
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
+import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
+const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
 const KEY = 'thermal';
 const MANUAL = '*'; // proje panosu yokken (elle P) durum anahtarı
@@ -120,7 +122,7 @@ function view() {
 
     const render = () => {
       const { pn: p2, st: s2 } = thermalState(curName);
-      const a = thermalAnalysis(p2, panelResult(p2), s2);
+      const a = thermalAnalysis(p2, panelResult(p2), s2, thOpts);
       lossBox.replaceChildren(...(a.usePanel ? lossTable(a, s2, update) : []));
       res.replaceChildren(...resultNodes(a));
     };
@@ -150,7 +152,7 @@ function lossTable(a, st, update) {
     const o = ov[r.key] || {};
     const inc = h('input', { type: 'checkbox', checked: !r.off, title: 'Hesaba dahil', onchange: (e) => setOv(r.key, 'off', !e.target.checked) });
     const pp = r.kind === 'device'
-      ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleAuto, 1), style: 'width:60px', title: `Kutup başına anma kaybı In'de [W] (boş: ${r.PpoleSrc})`, onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
+      ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleCat ?? r.PpoleAuto, 1), style: 'width:60px', title: `Kutup başına anma kaybı In'de [W] (boş: ${r.PpoleSrc})`, onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
       : h('span', { class: 'muted' }, '—');
     const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: 'Toplam kayıp elle [W] (boş: hesaplanan)', onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
     return h('tr', { style: r.off ? 'opacity:.5' : '' },
@@ -250,7 +252,7 @@ export function reportSection(D, ctx = {}) {
     const pn = list.find((p) => p.name === name) || null;
     if (!pn && name !== MANUAL) continue;
     const res = pn ? (ctx.res?.get?.(pn.name) || panelResult(pn)) : null;
-    const a = thermalAnalysis(pn, res, st);
+    const a = thermalAnalysis(pn, res, st, thOpts);
     D.heading(`Pano ısıl hesabı — ${pn ? pn.name : 'elle girilen kayıp'} (IEC TR 60890)`, 2);
     if (!a.ok) { D.para('Hesap yapılamadı: ' + a.errors.join('; '), 9, { color: BAD }); ctx.issues?.push(`Pano ısıl hesabı (${name}): girdiler eksik/hatalı`); continue; }
     const r = a.r;
