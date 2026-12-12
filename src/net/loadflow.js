@@ -29,6 +29,7 @@ import { resolveBus } from './model.js';
 import { electricalP, kindOf, rowLimits } from '../panel.js';
 import { requiredQc, stepPlan, resonance, tanOf } from '../compensation.js';
 import { RHO20, ALPHA20 } from '../losses.js';
+import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -559,10 +560,11 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
       x = pn?.x; label = `${ld?.name}${ld?.desc ? ' ' + ld.desc : ''}`;
     }
     let z = { Z: C(), Zn: C(), ok: false };
-    if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
+    if (b.busway) z = buswayImpedance(b.busway, { theta: st.thetaVd, thetaCut: st.thetaCut }); // d3b/busbar: bara kanalı dalı
+    else if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
     if (cab && !z.ok && b.kind !== 'coupling') issue('noImpedance', 'info', `${label}: kablo uzunluğu / kesiti yok — dal empedansı sıfır alındı`, [bid]);
     const three = b.kind !== 'circuit' || M.nodes.get(b.b)?.phase === '3F';
-    branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
+    branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? `${b.busway.name} (bara kanalı)` : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
   }
   // yükler
   for (const n of M.nodes.values()) {

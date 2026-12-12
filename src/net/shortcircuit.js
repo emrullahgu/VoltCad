@@ -23,6 +23,7 @@ import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
 } from '../sc60909.js';
+import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, MODE_KINDS } from './opmodes.js';
 import { natural, SOURCE_KINDS } from './model.js';
@@ -138,14 +139,16 @@ function feederCable(M, b) {
   const name = M.nodes.get(b.b)?.panel;
   const pn = name ? M.G?.topo?.byName?.get(name) : null;
   const c = b.cable || (b.kind === 'incomer' ? pn?.feeder : null) || {};
-  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08 };
+  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null };
 }
 function circuitCable(M, b, load) {
   const c = b.cable || {};
   const pn = load?.pano ? M.G?.topo?.byName?.get(load.pano) : null;
-  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08 }; // n, Spe: boyutlandırma motoru (paralel kablo)
+  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null }; // n, Spe: boyutlandırma motoru (paralel kablo)
 }
-const cableOk = (c) => c.L > 0 && c.S > 0;
+const cableOk = (c) => (c.busway ? c.L > 0 && c.busway.R20 > 0 : c.L > 0 && c.S > 0);
+/** d3b/busbar: dal bileşen empedansı — bara kanalında src/net/busway.js, kabloda sc60909.cableSeqZ */
+const seqZ = (c, o) => (c.busway ? buswaySeqZ(c.busway, { L: c.L, theta: o.theta }) : cableSeqZ({ ...c, ...o }));
 function motorOf(M, load, Un) {
   if (load.loadKind !== 'motor' || load.phases !== 3 || !(load.P > 0)) return null;
   const row = M.G?.nodes?.get(load.id)?.row || {};
@@ -197,7 +200,7 @@ function islandNet(M, T, I, S, kase, issue) {
     const br = (M.adj.get(l) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit' && I.branches.has(b.id));
     if (!br) continue;
     const c = circuitCable(M, br, load);
-    const cz = cableOk(c) ? cableSeqZ({ ...c, theta: 20, x0: null }).Z1 : { R: 0, X: 0 };
+    const cz = cableOk(c) ? seqZ(c, { theta: 20, x0: null }).Z1 : { R: 0, X: 0 };
     motors.push({ id: l, g: idx.get(br.a), mz, cz, Ir: mz.Ir, P: load.P });
   }
   return { groups: roots, idx, vsrc, csrc, feeders, motors, Un };
@@ -210,7 +213,7 @@ function zbus1(net, S, kase, { xs = 1, withMotors = false } = {}) {
   const theta = kase === 'max' ? 20 : S.thetaE;
   const sx = (z) => ({ R: z.R, X: z.X * xs });
   for (const { b, c } of net.feeders) {
-    const z = cableSeqZ({ ...c, theta, x0: null }).Z1;
+    const z = seqZ(c, { theta, x0: null }).Z1;
     Y.addBranch(net.idx.get(b.a), net.idx.get(b.b), sx(z));
   }
   for (const q of net.vsrc) {
@@ -228,7 +231,7 @@ function zbus0(net, S, kase) {
   const ed = [];
   for (const { b, c } of net.feeders) {
     const i = net.idx.get(b.a), j = net.idx.get(b.b);
-    ed.push([i, j, cableSeqZ({ ...c, theta, x0: c.x * S.x0ratio }).Z0]);
+    ed.push([i, j, seqZ(c, { theta, x0: c.x * S.x0ratio }).Z0]);
     if (!adj.has(i)) adj.set(i, []); if (!adj.has(j)) adj.set(j, []);
     adj.get(i).push(j); adj.get(j).push(i);
   }
@@ -358,7 +361,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         const ok = cableOk(cab);
         if (!ok) issue('circuitCableMissing', 'info', `${load.name}: devre kablosunun uzunluğu / kesiti yok — uç değerleri bara değerine eşit alındı`, [l]);
         const theta = kase === 'max' ? 20 : S.thetaE;
-        const cz = ok ? cableSeqZ({ ...cab, theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
+        const cz = ok ? seqZ(cab, { theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
         const res = { phases: load.phases, sys: B.sys, Un: net.Un, c };
         if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
         const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));

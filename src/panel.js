@@ -2,7 +2,7 @@
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS, hasTable, isBuried, CMIN, GROUP_MODES } from './ampacity.js';
 import { selectivity, MAG } from './selectivity.js';
-import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag } from './sc60909.js';
+import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
 import { rowRuleHits } from './rules/panel-rows.js';
@@ -172,11 +172,13 @@ export function computeProject(list, src = null) {
       const par = pn.parent && byName.get(pn.parent);
       const zp = par && depth < 50 ? zeOf(par, depth + 1).z : null;
       const f = pn.feeder || {};
-      if (zp != null) {
+      const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
+      if (zp != null && bwLoop) { z = zp + zMag(bwLoop); derived = true; from = 'üst pano'; }
+      else if (zp != null) {
         const k = (f.mat || 'Cu') === 'Al' ? 35 : 56, np = Math.max(1, Math.round(+f.n || 1)), S = (+f.S || 1) * np, Spe = (+f.Spe || +f.S || 1) * np, L = +f.L || 0;
         z = zp + 1.2 * L / (k * S) + 1.2 * L / (k * Spe); derived = true; from = 'üst pano';
       } else if (!par && srcLoop) {
-        z = zMag(zAdd(srcLoop, cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: pn.x ?? 0.08, n: f.n }))); derived = true; from = 'IEC 60909';
+        z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: pn.x ?? 0.08, n: f.n }))); derived = true; from = 'IEC 60909';
       }
     }
     const r = { z, derived, from };

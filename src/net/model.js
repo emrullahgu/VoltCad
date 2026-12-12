@@ -16,12 +16,14 @@
 // Model:
 //   nodes    Map(id → {id, kind: 'source'|'bus'|'load', …})
 //   branches Map(id → {id, kind: 'incomer'|'feeder'|'coupling'|'circuit', a, b, switches: [swId], dir, cable})
+//            (d3b/busbar) besleme / devre satırında `busway` doluysa dal ayrıca {type: 'busway', busway} taşır (yoksa kablo).
 //   switches Map(id → {id, branch, role: 'incomer'|'main'|'feeder'|'coupling'|'circuit', poles: 3|4|null, normal, locked, label})
 //   adj      Map(nodeId → [branchId])
 // Bir dal yalnız tüm şalterleri kapalıyken iletir (dal = üst şalter + bağlantı + alt şalter zinciri).
 import { buildNetGraph, SRC, TR } from '../netgraph.js';
 import { transformerZ } from '../sc60909.js';
 import { normConn, normPhases, XF_CONNS } from './unbal.js';
+import { normBuswayRef } from './busway.js'; // d3b/busbar
 
 export const NET_VERSION = 1;
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
@@ -299,6 +301,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     if (!M.nodes.has(bus) || claimed.has(bus)) continue;
     const id = `I:${dsrc.id}/${pn.name}`;
     addBranch({ id, kind: 'incomer', a: dsrc.id, b: bus, dir: 'a2b', source: dsrc.id }, [addSwitch(`M:${pn.name}`, id, 'incomer', `${pn.name} ana şalteri (${dsrc.name} girişi)`)]);
+    withBusway(M.branches.get(id), pn.feeder); // d3b/busbar: kök pano beslemesi bara kanalı (trafo → ADP)
   }
   if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', `${dsrc.name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş (sw.id)`, [dsrc.id]);
   for (const p of T.missingParent) if (T.byName.get(p.name) === p) issue('missingParent', 'warn', `${p.name} panosunun üst panosu "${p.parent}" projede yok — ağ modelinde beslenmiyor`, [`P:${p.name}`]);
@@ -312,6 +315,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const f = pn.feeder || {};
     addBranch({ id, kind: 'feeder', a: `P:${par.name}`, b: `P:${pn.name}`, dir: 'a2b', cable: { cable: f.cable || '', L: num(f.L), S: num(f.S), Spe: num(f.Spe), mat: f.mat || 'Cu', n: num(f.n) || 1 } },
       [addSwitch(id, id, 'feeder', `${par.name} → ${pn.name} besleme şalteri`), addSwitch(`M:${pn.name}`, id, 'main', `${pn.name} ana şalteri`)]);
+    withBusway(M.branches.get(id), f); // d3b/busbar: bara kanalı beslemesi
   }
   // döngüdeki panoların ana şalterleri de listelensin (kaynaksız)
   for (const n of T.inCycle) if (!M.switches.has(`M:${n}`) && M.nodes.has(`P:${n}`)) {
@@ -337,6 +341,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
       conn: lc?.conn || connOfPhase(r.phase) || null, wiring: lc?.wiring || null, connSet: !!lc?.conn });
     const id = `B:${n.ck}`;
     addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), Spe: num(r.Spe), mat: r.mat || 'Cu', n: num(r.n) || 1 } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
+    withBusway(M.branches.get(id), r); // d3b/busbar: bara kanalı devresi
   }
 
   for (const [k, spec] of Object.entries(N.lines)) { const b = M.branches.get(k); if (b) { b.line = spec; if (spec.phases) b.phases = spec.phases; } else issue('staleLine', 'info', `Kayıtlı hat tanımı "${k}" artık modelde yok`, [k]); }
@@ -422,4 +427,18 @@ export function modelSummary(M) {
     sources: by('source').length, buses: by('bus').length, loads: loads.length, kW: loads.reduce((s, n) => s + (n.P || 0), 0),
     switches: M.switches.size, couplings: [...M.branches.values()].filter((b) => b.kind === 'coupling').length,
   };
+}
+
+// ---- d3b/busbar: bara kanalı dal tipi ----
+/** Dal ortamı türleri: kablo (varsayılan, `type` alanı yok) ve bara kanalı (src/net/busway.js) */
+export const BRANCH_TYPES = { cable: 'Kablo', busway: 'Bara kanalı' };
+/** Dalın ortamı ('cable' | 'busway') */
+export const branchType = (b) => (b?.type === 'busway' && b.busway ? 'busway' : 'cable');
+/** Satırın (pano beslemesi / devre) `busway` alanı geçerliyse dala bara kanalı verisini ekler; değilse dal değişmez (kablo). */
+function withBusway(b, row) {
+  if (!b || !row?.busway) return;
+  const bw = normBuswayRef(row.busway, num(row.L));
+  if (!bw) return;
+  b.type = 'busway';
+  b.busway = bw;
 }

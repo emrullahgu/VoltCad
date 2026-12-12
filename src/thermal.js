@@ -574,3 +574,18 @@ export function advice(r) {
   out.push('Alternatif: cihazları sıcaklığa göre azaltılmış (derating) anma akımıyla seçin — üretici sıcaklık azaltma tablolarına bakın');
   return out;
 }
+
+// ---- d3b/busbar: bara verisi paylaşımı (src/busbar-calc.js IEC 60865-1 kuvvet hesabı aynı bara kaydını okur) ----
+/**
+ * Isıl durumdaki bara kaydından (st.bus: {size:'60x10', n, painted, flat, L, kac}) geometri. Salt okunur; kayıt değişmez.
+ * w = genişlik, t = kalınlık [mm] (size "genişlik x kalınlık"; ters yazılmışsa büyük olan genişlik), n = faz başına paralel bara,
+ * L = bara boyu [m] (boşsa null). Geçersiz boyutta null.
+ */
+export function barGeometry(bus) {
+  if (!bus || typeof bus !== 'object') return null;
+  const [a, b] = String(bus.size || '').toLowerCase().replace(',', '.').split(/\s*[x×*]\s*/).map(Number);
+  if (!(a > 0) || !(b > 0)) return null;
+  const w = Math.max(a, b), t = Math.min(a, b);
+  const n = Math.max(1, Math.min(4, Math.round(num(bus.n, 1))));
+  return { size: `${w}x${t}`, w, t, n, S: w * t * n, painted: !!bus.painted, flat: !!bus.flat, L: pos(bus.L), mat: 'Cu', on: !!bus.on };
+}
