@@ -12,7 +12,7 @@ import {
   dassocXdataPart, dassocXdataSet, ANNOT_PACK,
 } from '../dimassoc.js';
 import {
-  buildMLeader, layoutMLeader, isNativeML, explodeMLeader, writeMLeaderDxf, mleaderFinalize, mlXdata, mlXdataSet, styleTable,
+  buildMLeader, layoutMLeader, isNativeML, explodeMLeader, writeMLeaderDxf, mleaderFinalize, mlXdataPart, mlXdataSet, ML_XKEYS, styleTable,
   getStyle, normalizeStyle, serializeStyles, loadStyles, ensureBalloonBlock, sectionText, addLeader, removeLeaderNear, styleSizes,
   cleanStyleName, BALLOON_BLOCK, BUILTIN_STYLES,
 } from '../mleader.js';
@@ -48,7 +48,7 @@ registerTxHook({
 
 // ================================================================ DXF ve .vcad
 DASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: 'İlişkisel ölçü', get: (e) => dassocXdataPart(e, k), set: (e, v) => { const nat = e._native; dassocXdataSet(e, k, v); if (e._native !== nat) e.__annotBuild = 1; } }));
-registerXdataField({ key: '_ml', label: 'Yerel MLEADER', get: (e) => mlXdata(e), set: (e, v) => { if (mlXdataSet(e, v)) e.__annotBuild = 1; } });
+ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: 'Yerel MLEADER', get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
 registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: getSysvar('MLEADERDXF', 0) === 1 }));
 registerDxfFinalizer((w) => mleaderFinalize(w));
 registerNativeHook({ key: 'mleader', save: (doc) => serializeStyles(doc), load: (doc, data) => { loadStyles(doc, data); afterLoad(doc); } });
@@ -58,6 +58,7 @@ registerExploder('MLEADER', (doc, e) => (isNativeML(e) ? explodeMLeader(e) : nul
 /** Yüklemeden sonra: XDATA'dan geri kurulan nesneler yeniden çizilir, balon bloğu sağlanır */
 export function afterLoad(doc) {
   if (!doc?.items) return 0;
+  markCache.delete(doc); // yeni dosya: kopuk işaretleri yeniden hesaplanır
   let n = 0;
   for (const it of doc.items.values()) {
     const e = it.e;
@@ -171,13 +172,15 @@ registerAction('dimassoclist', (ed) => {
 });
 
 // ---------------------------------------------------------------- kopuk işaretleri (turuncu)
+// Önbellek anahtarı sayılara ek olarak geri alma yığınlarının kimliğini de içerir: main.js her dosya için aynı CadDocument'i
+// kullanır, load()/loadNative() commit yapmaz ama yığınları yeni dizilerle değiştirir (önceki dosyanın işaretleri kalmaz).
 const markCache = new WeakMap();
-function marksOf(doc) {
+export function marksOf(doc) {
   const c = markCache.get(doc);
   const key = `${doc.items.size}|${doc.undoStack?.length}|${doc.redoStack?.length}`;
-  if (c && c.key === key) return c.marks;
+  if (c && c.key === key && c.us === doc.undoStack && c.rs === doc.redoStack) return c.marks;
   const marks = brokenMarks(doc);
-  markCache.set(doc, { key, marks });
+  markCache.set(doc, { key, us: doc.undoStack, rs: doc.redoStack, marks });
   return marks;
 }
 registerCommitHook(({ doc }) => { markCache.delete(doc); });

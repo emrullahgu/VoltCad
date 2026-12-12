@@ -9,6 +9,7 @@ import { transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import { polyGrips, stretchPolyGrip, mleaderGrips, stretchGripEntity } from './gripedit.js';
+import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -2145,6 +2146,8 @@ function stretchEntity(e, [x0, y0, x1, y1], dx, dy) {
     case 'DIMENSION':
       if (e._native) { for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint']) if (inw(e[k])) mv(e[k]); return; }
       transformEntity(e, translate(dx, dy)); return;
+    case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
+    // falls through
     default: {
       const ref = e.insertionPoint || e.center || e.startPoint || e.position;
       if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));

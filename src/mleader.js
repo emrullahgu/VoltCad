@@ -266,6 +266,26 @@ export function moveMLeaderGrip(e, k, p, blocks = null) {
   }
   return false;
 }
+/**
+ * STRETCH (UZAT-TAŞI): yalnız kesişme penceresi [x0, y0, x1, y1] içindeki kılavuz köşeleri taşınır; iniş noktası ya da
+ * içerik noktası penceredeyse iniş noktası (ve onunla içerik) taşınır. Hepsi içerdeyse sonuç bütün taşımadır (AutoCAD gibi).
+ * @returns {boolean} değişti mi
+ */
+export function stretchMLeader(e, [x0, y0, x1, y1], dx, dy, blocks = null) {
+  const inw = (p) => !!p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const c = contentPoint(e);
+  const cIn = !!c && inw({ x: c[0], y: c[1] });
+  let moved = false;
+  (e.leaderSections || []).forEach((sec, s) => {
+    for (const ln of sec.leaderLines || []) for (const v of ln.vertices || []) if (inw(v)) { v.x += dx; v.y += dy; moved = true; }
+    const L = sec.lastLeaderLinePoint;
+    if (L && (inw(L) || cIn)) { L.x += dx; L.y += dy; moved = true; }
+    fixDogleg(e, s);
+  });
+  if (moved) layoutMLeader(e, blocks);
+  return moved;
+}
+
 /** Kırılma yönü: iniş noktası kılavuzların son köşelerinin hangi yanındaysa o yana (AutoCAD gibi) */
 function fixDogleg(e, s) {
   const sec = e.leaderSections?.[s];
@@ -354,15 +374,41 @@ export function contentEntity(e, base = { layer: e.layer || '0', colorIndex: e.c
 }
 
 // ============================================================ XDATA (VoltCAD verisi)
-/** _ml'nin kalıcı kısmı (ins türetilir, saklanmaz) */
+// JSON yalnız ASCII'dir (ASCII dışı → \uXXXX): DXF yazıcısı ASCII dışını \U+XXXX'e genişletir ve 255'i aşan XDATA dizgisini
+// atar (dxfcompat.js xdataPairs). 240 karakteri aşan kayıt "n|parça" biçiminde en çok 4 alana bölünür (ML_XKEYS).
+export const ML_XKEYS = ['_ml', '_ml1', '_ml2', '_ml3'];
+const ML_CH = 240;
+const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+const mlRest = (e) => { const { ins, ...rest } = e._ml; void ins; return rest; };
+const mlShort = (rest) => asciiJson({ v: 1, style: rest.style, kind: rest.kind, block: rest.block, bs: rest.bs });
+/** _ml'nin kalıcı kısmı tek dizgi olarak (ins türetilir, saklanmaz); 240'ı aşarsa kısaltılmış kayıt */
 export function mlXdata(e) {
   if (!isNativeML(e)) return undefined;
-  const { ins, ...rest } = e._ml; void ins;
-  const s = JSON.stringify(rest);
-  return s.length <= 240 ? s : JSON.stringify({ v: 1, style: rest.style, kind: rest.kind, block: rest.block, bs: rest.bs });
+  const rest = mlRest(e);
+  const s = asciiJson(rest);
+  return s.length <= ML_CH ? s : mlShort(rest);
 }
-export function mlXdataSet(e, v) {
+/** k. XDATA alanı (ML_XKEYS[k]): kısa kayıt yalnız _ml'de düz JSON; uzun kayıt "n|parça" parçaları; 4 parçaya da sığmazsa kısaltılmış */
+export function mlXdataPart(e, k) {
+  if (!isNativeML(e)) return undefined;
+  const rest = mlRest(e);
+  const s = asciiJson(rest);
+  const n = Math.ceil(s.length / ML_CH);
+  if (n <= 1 || n > ML_XKEYS.length) return k === 0 ? (n <= 1 ? s : mlShort(rest)) : undefined;
+  return k < n ? `${n}|${s.slice(k * ML_CH, (k + 1) * ML_CH)}` : undefined;
+}
+/** XDATA'dan geri okuma (k: alan sırası); parçalı kayıtta tüm parçalar gelince uygulanır. Uygulandıysa true. */
+export function mlXdataSet(e, v, k = 0) {
   let o;
+  const pm = /^(\d+)\|([\s\S]*)$/.exec(String(v ?? ''));
+  if (pm) {
+    const n = +pm[1];
+    const parts = (e.__mlParts ||= []);
+    parts[k] = pm[2];
+    for (let i = 0; i < n; i++) if (parts[i] == null) return false;
+    delete e.__mlParts;
+    v = parts.slice(0, n).join('');
+  }
   try { o = JSON.parse(String(v || '')); } catch { return false; }
   if (!o || typeof o !== 'object' || !isMLeader(e)) return false;
   e._ml = { v: 1, style: cleanStyleName(o.style) || 'Standard', kind: o.kind === 'block' ? 'block' : 'mtext' };

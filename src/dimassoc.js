@@ -542,22 +542,27 @@ export function assocSummary(e) {
 // ============================================================ XDATA (DXF) saklama
 // JSON en çok 4 parçaya (≤ 240 karakter) bölünerek VOLTCAD XDATA'sına yazılır (registerXdataField, src/ext/annot.js).
 // Doğrusal/hizalı ölçüde VoltCAD ölçü özellikleri de saklanır (n): DXF'ten geri okunan ölçü yeniden yerel ölçüye çevrilir.
+// JSON yalnız ASCII'dir (ASCII dışı karakter \uXXXX): DXF yazıcısı ASCII dışını \U+XXXX'e (7 karakter) genişletir ve
+// 255'i aşan XDATA dizgisini atar (dxfcompat.js xdataPairs); parça uzunluğu ancak böyle yazılan uzunluğa eşit olur.
 export const DASSOC_XKEYS = ['_dassoc0', '_dassoc1', '_dassoc2', '_dassoc3'];
 const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec'];
 const CH = 240;
-function xdataJson(e) {
+/** JSON.stringify, ASCII dışı karakterler \uXXXX kaçışıyla (JSON.parse aynen çözer) */
+export const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+function xdataJson(e, withNative = true) {
   const a = e._dassoc;
   const o = { v: 1, r: a.r };
-  if (dimKind(e) === 'lin') {
+  if (withNative && dimKind(e) === 'lin') {
     const n = { t: (e.dimensionType ?? 0) & 15, a: +(e.rotationAngle || 0) };
     for (const k of NATIVE_KEYS) if (e[k] != null && e[k] !== '') n[k] = e[k];
     o.n = n;
   }
-  return JSON.stringify(o);
+  return asciiJson(o);
 }
 export function dassocXdataPart(e, k) {
   if (e?.type !== 'DIMENSION' || !e._dassoc?.r?.length || !isAssocCapable(e)) return undefined;
-  const s = xdataJson(e);
+  let s = xdataJson(e);
+  if (Math.ceil(s.length / CH) > DASSOC_XKEYS.length) s = xdataJson(e, false); // sığmazsa: ölçü özellikleri bırakılır, ilişki korunur
   const n = Math.ceil(s.length / CH);
   if (n > DASSOC_XKEYS.length || k >= n) return undefined;
   return `${n}|${s.slice(k * CH, (k + 1) * CH)}`;

@@ -2,7 +2,7 @@
 
 Dalga 3 / 3B birimi **annot** (plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.1; genel yol haritası §4 Dalga 3 "İlişkisel ölçü + DIMREASSOCIATE", "MLEADER", §5 annotative/MLEADER satırı).
 
-Kod: `src/dimassoc.js` (saf: ölçü yuvaları, nesne noktaları, başvuru çözümü, geri alma adımı kancası, DIMREASSOCIATE işlemleri, XDATA, `OLCU.KOPUK` kural paketi) · `src/mleader.js` (saf: MLEADER kurma/yerleşim, stiller, devre balonu bloğu, dönüşüm, tutamaçlar, parçalama, DXF 2004 yazımı) · `src/ext/annot.js` (komutlar, sistem değişkenleri, kancalar, iletişim kutusu, turuncu işaretler) · testler `tests/dimassoc.test.js`, `tests/mleader.test.js`.
+Kod: `src/dimassoc.js` (saf: ölçü yuvaları, nesne noktaları, başvuru çözümü, geri alma adımı kancası, DIMREASSOCIATE işlemleri, XDATA, `OLCU.KOPUK` kural paketi) · `src/mleader.js` (saf: MLEADER kurma/yerleşim, stiller, devre balonu bloğu, dönüşüm, tutamaçlar, parçalama, DXF 2004 yazımı) · `src/ext/annot.js` (komutlar, sistem değişkenleri, kancalar, iletişim kutusu, turuncu işaretler) · testler `tests/dimassoc.test.js`, `tests/mleader.test.js`, `tests/annot-fix.test.js` (PURGE içerik bloğu, XDATA ASCII/parçalama, STRETCH, kopuk işaret önbelleği).
 
 Ortak dosyalara cerrahi eklemeler: `src/ext-api.js` (`// ---- d3b/annot ----` bloğu: `registerNoteBuilder`, `registerMLeaderWriter`), `src/editor.js` (NOT aracı kancası, MLEADER tutamaçları), `src/document.js` (yerel MLEADER dönüşümü `_xf` yerine noktalarla), `src/gripedit.js` (`mleaderGrips`, `stretchGripEntity` içinde `ml*` tutamaçları), `src/dxf2004.js` (MLEADER yazıcı kancası; blok içeriğin bloğunun yazılması), `src/geometry.js` (yerel MLEADER blok içeriğinin çizimi).
 
@@ -54,7 +54,7 @@ Bağlama önceliği (aynı uzaklıkta): end → mid → cen → qua → nod → 
 
 ### Kalıcılık
 - `.vcad`: `_dassoc` nesneyle saklanır.
-- DXF 2004: VOLTCAD XDATA'sında `_dassoc0…3` (JSON en çok 4 × 240 karakter). Doğrusal/hizalı ölçüde VoltCAD ölçü özellikleri de (`n`: tür, açı, yazı/ok boyu, hane, ayırıcı…) yazılır; geri okumada ölçü **yerel ölçüye** çevrilir (`*D` bloğu yerine kendi özelliklerinden çizilir) ve ilişki etkin olur. Diğer türlerde ilişki XDATA'dan okunur ama ölçü blok tabanlı kaldığı için etkin değildir (sınır, aşağıda). AutoCAD için ölçüler ilişkisizdir (ACAD_DIMASSOC nesnesi yazılmaz).
+- DXF 2004: VOLTCAD XDATA'sında `_dassoc0…3` (JSON en çok 4 × 240 karakter). JSON yalnız ASCII'dir (ASCII dışı karakterler `\uXXXX`): DXF yazıcısı ASCII dışını `\U+XXXX`'e genişletir ve 255'i aşan XDATA dizgisini atar; ancak böylece ölçülen parça uzunluğu yazılan uzunluğa eşit olur. 4 parçaya sığmazsa ölçü özellikleri (`n`) bırakılır, ilişki korunur. MLEADER verisi de aynı kuralla yazılır: kısa kayıt tek `_ml` alanında düz JSON, uzun kayıt (ör. Türkçe uzun balon değerleri) `n|parça` biçiminde `_ml`, `_ml1…3` alanlarına bölünür. Doğrusal/hizalı ölçüde VoltCAD ölçü özellikleri de (`n`: tür, açı, yazı/ok boyu, hane, ayırıcı…) yazılır; geri okumada ölçü **yerel ölçüye** çevrilir (`*D` bloğu yerine kendi özelliklerinden çizilir) ve ilişki etkin olur. Diğer türlerde ilişki XDATA'dan okunur ama ölçü blok tabanlı kaldığı için etkin değildir (sınır, aşağıda). AutoCAD için ölçüler ilişkisizdir (ACAD_DIMASSOC nesnesi yazılmaz).
 
 ## MLEADER: model
 Veri modeli libredwg-web MULTILEADER nesnesiyle aynıdır (dosyadan okunan MLEADER'ı da `geometry.js` çizer): `leaderSections[{leaderLines[{vertices}], lastLeaderLinePoint, doglegVector, doglegLength}]`, `textContent`, `textAnchor`, `textHeight`, `arrowheadSize`, `doglegEnabled/doglegLength`, `landingGap`, `textDirection`, `contentType` (2 yazı, 1 blok). VoltCAD'in kendi MLEADER'ı ek olarak `e._ml = {v, style, kind:'mtext'|'block', block?, attrs?, bs?, ins?}` taşır (`ins`: blok içeriğinin türetilmiş eklemesi, öznitelikleriyle).
@@ -71,10 +71,12 @@ Alan (0 → yazı yüksekliğinden): yazı yüksekliği `h` (0: geçerli yazı y
 
 ### Devre balonu bloğu `VC_DEVREBALON`
 Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `DEVRE` (0,4 yükseklik), altta `KESIT` (0,3) öznitelikleri. Herhangi bir üreticinin sembol kütüphanesinden alınmadı.
+İçerik bloğu (`VC_DEVREBALON` ya da stilde seçilen kullanıcı bloğu) MLEADER'ın `_ml.block` / `_ml.ins.name` alanından başvurulur; PURGE (`purgeInfo`, `purgeScan`) ve işlem API'si (`applyOps` blok silme denetimi) bu başvuruyu kullanımda sayar — blok tablosu geri alma dışında olduğundan temizlenmesi geri alınamazdı.
 
 ### Düzenleme
 - **Tutamaçlar**: her kılavuz köşesi (`mlv:s:l:v`), iniş noktası (`mll:s`), içerik (`mlt`: iniş + içerik birlikte taşınır, uçlar yerinde). Mantık `src/mleader.js`, `src/gripedit.js` `stretchGripEntity` üzerinden (çoklu tutamaç QP de aynı yolu kullanır).
 - **Dönüşüm** (taşı, döndür, ölçekle, aynala): noktalar dönüşür, boyutlar ölçeklenir, yazı yönü aynada okunur kalır (MIRRTEXT = 0), içerik yeniden yerleşir. `_xf` matrisi kullanılmaz (dosyadan okunan MLEADER'da eskisi gibi kullanılır).
+- **STRETCH (UZAT-TAŞI)**: yalnız kesişme penceresindeki kılavuz köşeleri taşınır; iniş noktası ya da içerik noktası penceredeyse iniş noktası (ve onunla içerik) taşınır, uçlar yerinde kalır. Tümü içerdeyse sonuç bütün taşımadır (`stretchMLeader`).
 - **X / EXPLODE**: her kılavuz için LWPOLYLINE + dolu ok ucu (SOLID) + MTEXT ya da öznitelikli INSERT.
 
 ### DXF 2004 yazımı
