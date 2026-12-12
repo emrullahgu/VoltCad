@@ -8,7 +8,7 @@
 //   - özellik kenarı: komşu iki yüz normali arasındaki açı > featureAngle (varsayılan 30°; eş düzlemli köşegenler atılır),
 //   - siluet: izdüşümde komşu iki üçgenin üçüncü köşeleri kenarın AYNI yanında (yüzey izdüşümde katlanıyor).
 // Görünürlük: her kenar izdüşümde, önünde kalabilecek üçgenlerle (görünüş koordinatlarında kurulan ortak BVH üzerinde
-//   kutu sorgusu) karşılaştırılır; üçgenin 2B içinde (kenarlardan eps2 içeride) kalan ve üçgen düzleminin kenardan
+//   kutu sorgusu) karşılaştırılır; üçgenin 2B içinde (kenarlardan eps2 kadar dışa genişletilmiş) kalan ve üçgen düzleminin kenardan
 //   epsZ kadar öne geçtiği parametre aralıkları gizlidir (derinlik farkı kenar boyunca doğrusal → kapalı biçimde çözülür).
 //   Gizli aralıklar birleştirilir (eps2 boşlukları kapatılır: bitişik iki üçgen arasındaki köşegende boşluk kalmaz);
 //   tümleyen görünürdür.
@@ -125,13 +125,13 @@ function unionIntervals(iv, tolT) {
 
 /**
  * Bir kenarın (görünüş koordinatlarında) bir üçgen tarafından gizlenen parametre aralığı ya da null.
- * Üçgen 2B'de eps2 kadar içe alınır (kenar üzerinde yatan parçalar örtülmez); derinlik farkı > epsZ olmalı.
+ * Üçgen 2B'de eps2 kadar içe alınır (eps2 < 0: |eps2| kadar dışa genişletilir); derinlik farkı > epsZ olmalı.
  */
 function hiddenBy(T, o, ax, ay, az, bx, by, bz, eps2, epsZ) {
   const x0 = T[o], y0 = T[o + 1], z0 = T[o + 2], x1 = T[o + 3], y1 = T[o + 4], z1 = T[o + 5], x2 = T[o + 6], y2 = T[o + 7], z2 = T[o + 8];
   const area2 = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
   const scale = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(x2 - x0), Math.abs(y2 - y0), 1e-300);
-  if (Math.abs(area2) <= eps2 * scale) return null; // görüşe paralel (izdüşümü çizgi) üçgen örtmez
+  if (Math.abs(area2) <= Math.abs(eps2) * scale) return null; // görüşe paralel (izdüşümü çizgi) üçgen örtmez
   const sg = area2 > 0 ? 1 : -1;
   let t0 = 0, t1 = 1;
   const X = [x0, x1, x2], Y = [y0, y1, y2];
@@ -206,7 +206,10 @@ export function computeHLR(input) {
         if (Bd[b] > ex1 || Bd[b + 3] < ex0 || Bd[b + 1] > ey1 || Bd[b + 4] < ey0 || Bd[b + 5] <= ez + epsZ) continue;
         if (Lc[k] < 0) {
           for (let j = S[k], e = S[k] + C[k]; j < e; j++) {
-            const r = hiddenBy(T, 9 * O[j], ax, ay, az, bx, by, bz, eps2, epsZ);
+            // üçgen ε₂ kadar DIŞA genişletilir: arkadaki kenar öndeki eş düzlemli iki üçgenin ortak köşegeni üzerine
+            // düşerse de örtülür (içe almak onu iki üçgenin de dışında bırakıyordu); kendi üçgenindeki / önündeki kenarı
+            // derinlik testi (ε_z) korur
+            const r = hiddenBy(T, 9 * O[j], ax, ay, az, bx, by, bz, -eps2, epsZ);
             if (r) iv.push(r);
           }
         } else stack.push(Lc[k], Rc[k]);
@@ -245,7 +248,10 @@ export function mergeSegments(vis, hid, { tol = 1e-9 } = {}) {
     if (th <= -Math.PI / 2 + 1e-12) th += Math.PI;
     const ux = Math.cos(th), uy = Math.sin(th);
     const rho = -uy * x0 + ux * y0;
-    items.push({ th, rho, s0: ux * x0 + uy * y0, s1: ux * x1 + uy * y1, cls, ux, uy });
+    // th π kadar dolandıysa (dx ≈ −0 gürültüsüyle yer değiştirilmiş düşey parça) uçların sırası ters döner: aralığı sırala
+    let s0 = ux * x0 + uy * y0, s1 = ux * x1 + uy * y1;
+    if (s0 > s1) [s0, s1] = [s1, s0];
+    items.push({ th, rho, s0, s1, cls, ux, uy });
   };
   for (const s of vis) add(s, 0);
   for (const s of hid) add(s, 1);

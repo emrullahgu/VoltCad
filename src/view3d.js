@@ -8,7 +8,7 @@ import { displayColor } from './colors.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
-import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, closedTriangleMask } from './section3d.js'; // d3b/section3d
+import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 
 const TAU = Math.PI * 2;
@@ -317,11 +317,12 @@ export class Viewer3D {
     const soup = new Float64Array(total), col = [];
     let o = 0;
     for (const [c, a] of faces) { soup.set(a, o); o += a.length; for (let i = 0; i < a.length / 9; i++) col.push(c); }
-    this._sec = { soup, col, B: null, mask: null };
+    this._sec = { soup, col, B: null, comp: null };
   }
   _buildSection() {
     for (const o of this.section.children) { o.geometry?.dispose(); o.material?.dispose(); }
     this.section.clear();
+    clearTimeout(this._capTimer); this._capTimer = 0; this.sectionArea = null; // d3b/section3d: bekleyen kapak işi iptal
     const b = this.box && !this.box.isEmpty() ? this.box : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
     // düzlem dikdörtgeni: kutu köşelerinin düzlem tabanındaki izdüşümü + %6 pay (Z modunda eski XY dikdörtgeninin aynısı)
     const pl = this.sectionPlane, B = sectionBasis(pl);
@@ -338,12 +339,22 @@ export class Viewer3D {
     const pg = new THREE.BufferGeometry().setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]);
     this.section.add(new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x2f7cf6, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide })));
     if (!this.clip.on || !this.sectionCaps) return;
-    // kapaklar (su geçirmez bileşenlerin kesit yüzü) + kesit çizgileri; çok büyük modelde atlanır
+    // kapaklar (su geçirmez bileşenlerin kesit yüzü) + kesit çizgileri. Kaydırıcı her oninput'ta buraya gelir: düzlem
+    // dikdörtgeni ve kırpma hemen güncellenir; kapak küçük modelde (≤ 20 bin üçgen) eşzamanlı, büyükte kaydırma durunca
+    // (150 ms sessizlik) kurulur; 400 bin üçgenden büyük modelde atlanır (yalnız kırpma)
     const S = this._sec;
-    if (!S || S.soup.length < 9 || S.soup.length / 9 > 2e6) return;
+    const nTri = S ? S.soup.length / 9 : 0;
+    if (nTri < 1 || nTri > 4e5) return;
+    if (nTri <= 2e4) { this._buildCaps(pl, B); return; }
+    this._capTimer = setTimeout(() => { this._capTimer = 0; this._buildCaps(pl, B); this.render(); }, 150);
+  }
+  /** d3b/section3d: kesit kapaklarını ve kesit çizgilerini kurar (düzlem pl, taban B) */
+  _buildCaps(pl, B) {
+    const S = this._sec;
+    if (!S || !this.clip.on || !this.sectionCaps) return;
     try {
-      S.B ||= buildBVH(S.soup); S.mask ||= closedTriangleMask(S.soup);
-      const r = sectionCaps(S.soup, pl, { B: S.B, closedMask: S.mask, basis: B });
+      S.B ||= buildBVH(S.soup); S.comp ||= triangleComponents(S.soup);
+      const r = sectionCaps(S.soup, pl, { B: S.B, components: S.comp, basis: B });
       const byCol = new Map();
       for (const c of r.caps) { const col = S.col[c.tri] || '#888888'; let a = byCol.get(col); if (!a) byCol.set(col, (a = [])); for (const v of c.pos) a.push(v); }
       for (const [col, arr] of byCol) {
@@ -375,5 +386,5 @@ export class Viewer3D {
   }
   render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); this._addon('afterRender'); }
   _addon(m) { for (const a of this.addons || []) { try { a[m]?.(); } catch (err) { console.error(err); } } }
-  dispose() { this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
+  dispose() { clearTimeout(this._capTimer); this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
 }

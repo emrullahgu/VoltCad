@@ -55,19 +55,30 @@ yönünde (u = +X, v = +Z) çıkar.
   (`src/geom/bvh.js`) konur; `intersectPlane` düzlemi kesen yaprakları dolaşır ve simgesel pertürbasyonla
   (düzleme |s| ≤ ε uzaklıktaki köşe "pozitif" sayılır) kesişim parçalarını kenar kimliğiyle adlandırır; kapalı
   2-manifold ağda sonuç daima kapalı çoklu çizgidir (bkz. `docs/features/bvhcommon.md`).
+* **Yüzle çakışan düzlem**: pertürbasyon düzlemdeki köşeleri atılan tarafa saydığından, düzlem bir gövdenin normale ters
+  bakan (alt) yüzündeyse gövde bütünüyle atılan tarafta kalır. Simetri için düzleme değen köşe varsa ters çevrilmiş
+  düzlemle de kesilir; birinci geçişte hiç halkası olmayan bileşenlerin halkaları eklenir (aynı bileşen iki kez
+  sayılmaz). Böylece Z kaydırıcısının alt ucu ve "Yüzeye" modu üst uçtaki gibi tam kesit verir.
 * **VSOLID'ler**: Manifold (manifold-3d, Apache-2.0) yüklüyse `Manifold.slice(0)` — ağ önce düzlem tabanına
   dönüştürülür (`x' = p·u − cx`, `y' = p·v − cy`, `z' = p·n − c`; ortak merkeze öteleme Float32 hassasiyeti içindir),
   `CrossSection.toPolygons()` çokgenleri tabana geri taşınır. Manifold yoksa (bu dalda bağımlılık değildir; kernel3d ile
   aynı durum) aynı BVH yolu kullanılır — VSOLID ağları su geçirmez olduğundan sonuç aynıdır.
 * **Dolgu kuralı**: kapak yalnız *su geçirmez bileşenlerden* gelen kapalı halkalara uygulanır. Bileşen = kaynaklı
-  köşelerle bağlı üçgen kümesi; her kenarı tam iki üçgende kullanılıyorsa su geçirmezdir (`closedTriangleMask`).
+  köşelerle bağlı üçgen kümesi; her kenarı **çift sayıda** üçgende kullanılıyorsa su geçirmezdir (mod 2 kapalı yüzey;
+  `triangleComponents` / `closedTriangleMask`). Tek gövdede her kenar 2 üçgendedir; ortak yüzlü / ortak kenarlı üst üste
+  ya da yan yana gövdelerde (pano, duvar, kabin) ortak kenar 4 üçgendedir ve bunlar da dolar. Ölçüt sarım yönünden
+  bağımsızdır (tutarsız sarımlı 3DFACE kutuları). Açık yüzeyin sınır kenarı tek sayıdadır.
   Kalınlıklı daire / polyline gibi kapaksız yüzeylerin kesiti yalnız çizgidir (AutoCAD'de de bunlar yüzeydir, katı değil).
-* **Bölgeler**: dolu halkalar çift-tek iç içelikle ayrılır (derinliği çift: dış sınır, tek: delik; delik onu içeren en
-  küçük bir üst halkaya bağlanır). Alan = Σ dış − Σ delik (shoelace). Kapak üçgenlemesi Earcut (three.js ile gelir,
+* **Bölgeler**: dolu halkalar **gövde başına** çift-tek iç içelikle ayrılır (derinliği çift: dış sınır, tek: delik; delik
+  onu içeren en küçük bir üst halkaya bağlanır; `buildRegionsByBody`). Gövde = ağ bileşeni (VSOLID'de varlığın kendisi).
+  Ayrı bir gövdenin içindeki gövde (ör. yalıtım içinde iletken) delik sayılmaz, kendi kapağını alır. Alan = gövdeler
+  üzerinden Σ (Σ dış − Σ delik) (shoelace). Kapak üçgenlemesi Earcut (three.js ile gelir,
   ISC/MIT).
 * Görüntüleyicide kapaklar nesne renginin kırmızıya çekilmiş tonuyla, kesit çizgileri koyu renkle çizilir; kesit grubu
-  korunan tarafa `1e-6 · model köşegeni` kadar ötelenir (kendi düzlemiyle kırpılmasın). 2·10⁶ üçgenden büyük
-  modellerde kapak atlanır (yalnız kırpma).
+  korunan tarafa `1e-6 · model köşegeni` kadar ötelenir (kendi düzlemiyle kırpılmasın). Kaydırıcı her `oninput`'ta
+  kırpmayı ve düzlem dikdörtgenini hemen günceller; kapak 20 000 üçgene kadar eşzamanlı, daha büyük modelde kaydırma
+  durunca (150 ms sessizlik; her yeni adım bekleyen işi iptal eder) kurulur. 400 000 üçgenden büyük modellerde kapak
+  atlanır (yalnız kırpma).
 * KESIT2B çıktısında doğrudaş ara köşeler atılır (BVH kesişimi üçgen köşegenlerinde ara nokta üretir); tarama aralığı
   sonuç köşegeninin 1/40'ıdır (ANSI31: 45°, ölçek = aralık / 3,175).
 
@@ -82,14 +93,16 @@ derinlik `z = p·w` (büyük z göze yakın).
    köşeleri kenarın *aynı* yanındaysa yüzey izdüşümde katlanıyordur (yüz normali gerektirmez). Bağımsız tel parçaları
    (LINE, kalınlıksız polyline) da adaydır; bunlar örtülür ama örtmez.
 2. **Örtme**: aday kenarın 2B kutusuyla çakışan ve en arka ucundan önde olabilecek üçgenler, görünüş koordinatlarında
-   kurulan ortak BVH üzerinde kutu sorgusuyla bulunur. Her üçgen için kenarın, 2B'de üçgenin **ε₂ kadar içeride** kalan
-   parametre aralığı `[t₀, t₁]` kenar–yarım düzlem testleriyle bulunur (kenar üzerinde yatan siluet ve arka kenarlar
-   böylece örtülmez); üçgen düzlemi derinliği `z = z₀ + α(x − x₀) + β(y − y₀)` ile kenar derinliği arasındaki fark kenar
+   kurulan ortak BVH üzerinde kutu sorgusuyla bulunur. Her üçgen için kenarın, 2B'de üçgenin **ε₂ kadar dışa
+   genişletilmiş** hâlinde kalan parametre aralığı `[t₀, t₁]` kenar–yarım düzlem testleriyle bulunur. Genişletme,
+   izdüşümü öndeki eş düzlemli iki üçgenin ortak köşegeni üzerine düşen arka kenarın da örtülmesini sağlar (ör. küpün
+   izometrik görünüşünde gizli kenarlar); kenarın kendi üçgeni ya da önünde kaldığı üçgen derinlik testiyle elenir. Üçgen düzlemi derinliği `z = z₀ + α(x − x₀) + β(y − y₀)` ile kenar derinliği arasındaki fark kenar
    boyunca doğrusal olduğundan `g(t) > ε_z` aralığı kapalı biçimde çözülür (kesişen yüzlerde parça bölünür).
    İzdüşümü çizgiye inen (görüşe paralel) üçgenler örtmez.
 3. Gizli aralıklar birleştirilir; `4ε₂` altındaki boşluklar kapatılır (aynı yüzün iki üçgeni arasındaki köşegende yalancı
    görünür parça kalmaz). Tümleyen görünürdür.
-4. **Son işlem**: doğrudaş çakışan / bitişen parçalar birleştirilir; görünür parçayla çakışan gizli kısım atılır (ör.
+4. **Son işlem**: doğrudaş çakışan / bitişen parçalar birleştirilir (doğrultu açısı `(−π/2, π/2]`'ye indirgenir, parça
+   aralığı uç sırasından bağımsız sıralanır: düşey parçalar dx ≈ −0 gürültüsünde kaybolmaz); görünür parçayla çakışan gizli kısım atılır (ör.
    küpün arka kenarı ön kenarın üstüne düşer); uçları ortak parçalar `LWPOLYLINE` zincirlerine dönüştürülür.
 
 Toleranslar (model köşegeni `s` ile): `ε₂ = 1e-7 s`, `ε_z = 1e-6 s`, en kısa parça `1e-6 s`.
@@ -116,6 +129,8 @@ görünüşünde **7 görünür** (küp karesi 4, silindir üst çemberi 1, silu
 * FLATSHOT yalnız **dik izdüşüm** üretir (perspektif yok); sonuç blok değil, çizgilerdir (AutoCAD FLATSHOT blok ekler).
 * Siluet kenarları tesselasyon köşelerinden geçer (düzgün çokgen silindirde gerçek teğet çizgisinden en çok
   `r(1 − cos(π/n))` sapar).
+* Örtüşen **ayrı** gövdelerin (birleştirilmemiş iki katı) ortak kesit alanı her gövdede ayrı sayılır ve taramalar üst
+  üste biner; birleşik alan için gövdeler önce BOOLE ile birleştirilmelidir.
 * Görüntüleyicide 3B ölçüm köşe yakalaması keyfi düzlemde gizlenen köşeleri dışlamaz (Z modunda dışlar).
 * Plan belgesi `three-edge-projection` (MIT) `PlanarIntersectionGenerator` / `ProjectionGenerator` ve Manifold
   bağımlılığını öngörür; paralel dal kuralı gereği `package.json` değişmedi: aynı yöntemler ortak BVH üzerinde bağımsız
