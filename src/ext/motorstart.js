@@ -202,7 +202,10 @@ export function render(el) {
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { memo = { lf: null, key: null, val: null }; render(el); } }, 'Yeniden hesapla'),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, 'CSV'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMsSettings({ ...MS_DEFAULTS, sequence: st.sequence })); rerender(); } }, 'Varsayılanlar')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMsSettings({ ...MS_DEFAULTS, sequence: st.sequence })); rerender(); } }, 'Varsayılanlar'),
+      // Dalga 3B motordyn: dinamik hızlanma ve flicker sekmeleri (src/ext/motordyn.js)
+      h('button', { class: 'btn small', type: 'button', title: 'Hızlanma zaman serisi (DINAMIKKALKIS)', onclick: () => H.editor?.run?.('motordyn') }, 'Dinamik kalkış'),
+      h('button', { class: 'btn small', type: 'button', title: 'Pst / Plt (FLICKER)', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
     title('Ayarlar'), g,
     genRows.length ? tbl(['Jeneratör', 'Sr kVA', 'x′d %', 'R/x′d'], genRows) : null,
     title('Motorlar (pano cetveli satırı)'),

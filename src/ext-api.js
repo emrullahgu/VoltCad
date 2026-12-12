@@ -583,3 +583,14 @@ export function pvYieldResult(ctx = {}) {
   for (const fn of registry.pvYieldProviders) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES verim sağlayıcısı', err); } }
   return null;
 }
+// ---- d3b/motordyn ----
+// Dinamik motor hızlanması + flicker (src/net/motordyn.js, src/net/flicker.js, src/ext/motordyn.js; docs/features/motordyn.md)
+//   registerMotorDynProvider((opts) => sonuç | null) → çıkış işlevi
+//       sonuç: {dyn: runDynamicStart çıktısı | null, flicker: runFlicker çıktısı | null}; opts: {keys?, mode?, settings?}
+//   motorDynResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.motorDynProviders = registry.motorDynProviders || [];
+export function registerMotorDynProvider(fn) { registry.motorDynProviders.push(fn); return () => { const i = registry.motorDynProviders.indexOf(fn); if (i >= 0) registry.motorDynProviders.splice(i, 1); }; }
+export function motorDynResult(opts = {}) {
+  for (const fn of registry.motorDynProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Dinamik kalkış sağlayıcısı', err); } }
+  return null;
+}

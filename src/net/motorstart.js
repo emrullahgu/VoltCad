@@ -240,30 +240,37 @@ export function solveStartStep(net, { startNew = [], startPrev = [], off = [], g
   const preNet = { ...net, loads: [...keep, ...startPrev] };
   const Rp = solver(preNet, opt);
   const Sp = sum(Rp);
-  // jeneratör: E′ = U_önce + Z′·I_önce (faz başına), Z′ geçici
-  const sources = net.sources.map((s) => {
-    const Zp = gen.get(s.id);
-    if (!Zp || !Rp.V.has(s.id)) return s;
-    const V = Rp.V.get(s.id), I = Rp.Iout.get(s.id) || [C(), C(), C(), C()];
-    const E = [0, 1, 2].map((c) => X.add(X.sub(V[c], V[3]), X.mul(Zp, I[c])));
-    return { ...s, E, Z: Zp, meta: { ...(s.meta || {}), transient: true } };
-  });
+  const sources = transientSources(net, Rp, gen);
   const stNet = { ...net, sources, loads: [...keep, ...startPrev, ...startNew] };
   const Rs = solver(stNet, opt);
   const Ss = sum(Rs);
   return { pre: { R: Rp, S: Sp }, start: { R: Rs, S: Ss }, converged: !!(Rp.converged && Rs.converged) };
 }
 
+/**
+ * Jeneratör geçici modeli: E′ = U_önce + Z′·I_önce (faz başına), Z′ geçici — kaynak listesini döndürür (girdi değişmez).
+ * Dinamik kalkış (src/net/motordyn.js) aynı E′'yi tüm benzetim boyunca sabit tutar (AVR yok).
+ */
+export function transientSources(net, Rp, gen = new Map()) {
+  return net.sources.map((s) => {
+    const Zp = gen.get(s.id);
+    if (!Zp || !Rp.V.has(s.id)) return s;
+    const V = Rp.V.get(s.id), I = Rp.Iout.get(s.id) || [C(), C(), C(), C()];
+    const E = [0, 1, 2].map((c) => X.add(X.sub(V[c], V[3]), X.mul(Zp, I[c])));
+    return { ...s, E, Z: Zp, meta: { ...(s.meta || {}), transient: true } };
+  });
+}
+
 /** Düğüm gerilimi [V] (3F: en düşük fazlar arası, 1F: faz-nötr) ve anma değerine oranı */
-function nodeVolt(Snode, conn, Unom) {
+export function nodeVolt(Snode, conn, Unom) {
   if (!Snode?.energized) return null;
   if (conn === '3F') { const U = Math.min(...Snode.ll); return { U, pct: (100 * U) / Unom }; }
   const p = Math.max(0, PHASES.indexOf(conn));
   const U = Snode.mag[p];
   return { U, pct: (100 * U) / Unom };
 }
-const busVolt = (Snode) => (Snode?.energized ? { U: Math.min(...Snode.mag), pct: Math.min(...Snode.Uop) } : null);
-const dipOf = (a, b) => (a && b && a.U > 0 ? (100 * (a.U - b.U)) / a.U : null);
+export const busVolt = (Snode) => (Snode?.energized ? { U: Math.min(...Snode.mag), pct: Math.min(...Snode.Uop) } : null);
+export const dipOf = (a, b) => (a && b && a.U > 0 ? (100 * (a.U - b.U)) / a.U : null);
 
 // ---------------------------------------------------------------- ağ modelinde etüt
 /** Ağdaki motor yükleri (yük akışı girdisindeki kind = motor) ve kalkış verileri */
@@ -285,18 +292,18 @@ export function motorsOf(M, net, st = normalizeMsSettings()) {
 }
 
 /**
- * Motor kalkışı etüdü.
- * @param {{M, mode?, lfSettings?, settings?, lookup?, panelRes?}} o
- * @returns {{settings, lfSettings, mode, motors, cases, sequence, issues, net}}
+ * Etüt hazırlığı (statik ve dinamik kalkış ortak): ayarlar, işletme modu, yük akışı ağı, çözücü seçenekleri, jeneratör geçici
+ * empedansları ve kaynak bulguları. src/net/motordyn.js de kullanır.
+ * @returns {{lst, st, md0, T, B, issues, issue, solver, so, gen: Map<string, complex>}}
  */
-export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, lookup = null, panelRes = null }) {
+export function msPrepare({ M, mode = null, lfSettings = {}, settings = {}, lookup = null, panelRes = null, source = 'motorstart' }) {
   const lst = normalizeLfSettings(lfSettings);
   const st = normalizeMsSettings(settings);
   const md0 = mode && typeof mode === 'object' ? mode : pickMode(M, mode ?? st.mode ?? lst.mode);
   const T = topology(M, md0);
   const B = buildLfNetwork(M, T, lst, { lookup, panelRes });
   const issues = [];
-  const issue = (code, severity, text, ids = [], extra = {}) => issues.push({ code, severity, text, ids, source: 'motorstart', mode: md0.id, ...extra });
+  const issue = (code, severity, text, ids = [], extra = {}) => issues.push({ code, severity, text, ids, source, mode: md0.id, ...extra });
   const solver = LF_SOLVERS[lst.solver] || solveLoadFlow;
   const u1 = new Map(B.net.loads.filter((l) => l.conn !== '3F').map((l) => [l.node, l.Unom]));
   const so = { solver, maxIt: lst.maxIt, tol: lst.tol, diversity: lst.diversity, vdRef: lst.vdRef, U0: (k) => u1.get(k) ?? null };
@@ -317,6 +324,16 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       issue('msInverter', 'info', `${s.name}: evirici beslemeli kalkışta akım sınırı modellenmez (ideal kaynak) — üretici kalkış verisi esastır`, [s.id]);
     }
   }
+  return { lst, st, md0, T, B, issues, issue, solver, so, gen };
+}
+
+/**
+ * Motor kalkışı etüdü.
+ * @param {{M, mode?, lfSettings?, settings?, lookup?, panelRes?}} o
+ * @returns {{settings, lfSettings, mode, motors, cases, sequence, issues, net}}
+ */
+export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, lookup = null, panelRes = null }) {
+  const { lst, st, md0, T, B, issues, issue, so, gen } = msPrepare({ M, mode, lfSettings, settings, lookup, panelRes });
   const motors = motorsOf(M, B.net, st);
   const byKey = new Map(motors.map((m) => [m.key, m]));
   for (const m of motors) {
