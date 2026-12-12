@@ -17,6 +17,7 @@
 //     DWG girişinde yalnız 3DSOLID'in SAT (ACIS sürüm 1) metni okunabiliyor: AutoCAD'in DXF şifrelemesiyle (159 − c) yazılır.
 // Sınırlar: docs/features/dxfpass.md.
 import { contentHash } from './dxfident.js';
+import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -127,6 +128,7 @@ export function scanDxfPass(text) {
   };
   const out = { v: PASS_VERSION, acadver: '', ms: null, ents: {}, objs: {}, classes: {}, apps: {} };
   const allObjs = new Map();
+  const acds = new Map(); // d3c/acis3d: ACDSDATA tutamaç → SAB onaltılık
   let section = null, rec = null, blk = null, parent = null, any = false;
 
   const closeParent = () => { parent = null; };
@@ -178,6 +180,7 @@ export function scanDxfPass(text) {
         break;
       case 'ENTITIES': entity(r); break;
       case 'OBJECTS': { const h = normH(val(r, 5)); if (h) allObjs.set(h, r); break; }
+      case 'ACDSDATA': if (t === 'ACDSRECORD') { const a = acdsRecord(r); const h = a && normH(a.handle); if (h) acds.set(h, a.hex); } break; // d3c/acis3d
       default: break;
     }
   };
@@ -190,6 +193,7 @@ export function scanDxfPass(text) {
     if (code === 0) { flush(); rec = [[0, vl.trim()]]; } else if (rec) rec.push([code, vl]);
   }
   flush();
+  for (const [h, hex] of acds) if (out.ents[h]?.raw) out.ents[h].sab = hex; // d3c/acis3d: R2013+ 3DSOLID/REGION/BODY SAB verisi
   // uzantı sözlüklerinin nesne ağaçları (yalnız erişilebilir nesneler saklanır)
   for (const info of Object.values(out.ents)) {
     if (!info.xdict) continue;
@@ -492,6 +496,7 @@ export function applyPassthrough(db, doc, opts = {}) {
         p.raw = info.raw;
         if (info.sub?.length) p.sub = info.sub;
         if (!rawHasData(info.t, info.raw)) p.noData = true;
+        if (typeof info.sab === 'string') p.sab = info.sab; // d3c/acis3d: yalnız okuma (yazımda korunmaz: noData)
         if (typeof e.data === 'number') delete e.data; // libredwg-web WASM işaretçisi (anlamsız)
       }
       const cls = {};
