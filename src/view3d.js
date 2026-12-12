@@ -1,5 +1,5 @@
 // 3B görüntüleyici (three.js): 3DFACE, 3B çizgi/polyline, kalınlık (thickness) ile yükseltilmiş 2B nesneler, yükseklik (elevation)
-// Görsel stiller (tel kafes / gölgeli / gölgeli+kenar / gizli çizgi yaklaşımı), dik/perspektif izdüşüm, Z kesit düzlemi, 3B ölçüm.
+// Görsel stiller (tel kafes / gölgeli / gölgeli+kenar / gizli çizgi yaklaşımı), dik/perspektif izdüşüm, Z / keyfi kesit düzlemi (kapaklı; src/section3d.js), 3B ölçüm.
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -8,6 +8,8 @@ import { displayColor } from './colors.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
+import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
+import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 
 const TAU = Math.PI * 2;
 const arcPts = (cx, cy, r, a0, a1) => { let sw = a1 - a0; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
@@ -161,7 +163,8 @@ export class Viewer3D {
     const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-1.2, 1, -0.6); this.scene.add(d2);
     this.group = new THREE.Group(); this.scene.add(this.group);
     this.style = 'shadedEdges';
-    this.clip = { on: false, z: 0 };
+    this.clip = { on: false, z: 0, plane: null }; // d3b/section3d: plane {n, c} → keyfi kesit düzlemi; null → yatay Z kesiti
+    this.sectionCaps = true; // d3b/section3d: kesit yüzü (kapak) dolgusu
     this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0); // z ≤ kesit korunur
     this.section = new THREE.Group(); this.section.visible = false; this.scene.add(this.section);
     this.meshes = []; this.edgeLines = []; this._verts = null; this._vsrc = null;
@@ -210,6 +213,7 @@ export class Viewer3D {
     this.edgeLines = [...data.edges].map(([col, arr]) => seg(arr, col));
     this.meshes = [];
     const off = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: THREE.DoubleSide };
+    this._secPrep(data.faces); // d3b/section3d
     for (const [col, arr] of data.faces) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
       const mesh = new THREE.Mesh(g);
@@ -230,9 +234,8 @@ export class Viewer3D {
     this._vsrc = { arrays: [...data.lines.values(), ...data.edges.values(), ...data.faces.values()], tol: size * 1e-9 };
     this._verts = null;
     this.stats = data.stats;
-    this._buildSection();
     this.setStyle(this.style, false);
-    this.setClip(this.clip.on, this.clip.z, false);
+    this._applyClip(false); // d3b/section3d: Z ya da keyfi düzlem korunur (kesit dikdörtgeni/kapakları burada kurulur)
     this.tools?.onBuild();
     this.view('iso');
     this._addon('onBuild');
@@ -277,26 +280,94 @@ export class Viewer3D {
     this._addon('sync');
     if (redraw) this.render();
   }
-  /** Z kesit düzlemi: on ise z > kesit kısmı gizlenir */
+  /** Z kesit düzlemi: on ise z > kesit kısmı gizlenir (keyfi düzlem modundan da Z moduna döner) */
   setClip(on, z = this.clip.z, redraw = true) {
-    this.clip = { on: !!on, z: +z };
-    this.clipPlane.constant = this.clip.z;
+    this.clip = { on: !!on, z: +z, plane: null };
+    this._applyClip(redraw);
+  }
+  /**
+   * d3b/section3d: keyfi kesit düzlemi {n, c} (n·x > c tarafı gizlenir; src/section3d.js düzlem modeli).
+   * plane null → Z moduna döner (z korunur).
+   */
+  setSectionPlane(plane, on = true, redraw = true) {
+    const pl = plane ? makePlane(plane) : null;
+    this.clip = { on: !!on, z: this.clip.z, plane: pl };
+    this._applyClip(redraw);
+  }
+  /** Etkin kesit düzlemi {n, c} (Z modunda n = +Z) */
+  get sectionPlane() { return activePlane(this.clip); }
+  _applyClip(redraw) {
+    const cp = clipPlaneParams(this.clip); // Z modunda eskisiyle aynı: normal (0, 0, −1), sabit z
+    this.clipPlane.normal.set(cp.normal[0], cp.normal[1], cp.normal[2]);
+    this.clipPlane.constant = cp.constant;
     this.gl.clippingPlanes = this.clip.on ? [this.clipPlane] : [];
     const eps = (this.box && !this.box.isEmpty() ? this.box.getSize(new THREE.Vector3()).length() : 100) * 1e-6;
     this.section.visible = this.clip.on;
-    this.section.position.z = this.clip.z - eps;
+    this._buildSection();
+    const n = this.sectionPlane.n;
+    this.section.position.set(-n[0] * eps, -n[1] * eps, -n[2] * eps); // korunan tarafa (kırpılmasın)
     this.tools?.sync();
+    this._addon('onSection');
     if (redraw) this.render();
   }
+  /** d3b/section3d: kesit kapakları için üçgen çorbası ve üçgen başına renk */
+  _secPrep(faces) {
+    let total = 0;
+    for (const a of faces.values()) total += a.length;
+    const soup = new Float64Array(total), col = [];
+    let o = 0;
+    for (const [c, a] of faces) { soup.set(a, o); o += a.length; for (let i = 0; i < a.length / 9; i++) col.push(c); }
+    this._sec = { soup, col, B: null, comp: null };
+  }
   _buildSection() {
+    for (const o of this.section.children) { o.geometry?.dispose(); o.material?.dispose(); }
     this.section.clear();
+    clearTimeout(this._capTimer); this._capTimer = 0; this.sectionArea = null; // d3b/section3d: bekleyen kapak işi iptal
     const b = this.box && !this.box.isEmpty() ? this.box : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
-    const s = b.getSize(new THREE.Vector3()), m = Math.max(s.x, s.y) * 0.06 || 5;
-    const x0 = b.min.x - m, y0 = b.min.y - m, x1 = b.max.x + m, y1 = b.max.y + m;
-    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y0, 0), new THREE.Vector3(x1, y1, 0), new THREE.Vector3(x0, y1, 0)]);
-    this.section.add(new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0x2f7cf6 })));
-    const pg = new THREE.PlaneGeometry(x1 - x0, y1 - y0); pg.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    // düzlem dikdörtgeni: kutu köşelerinin düzlem tabanındaki izdüşümü + %6 pay (Z modunda eski XY dikdörtgeninin aynısı)
+    const pl = this.sectionPlane, B = sectionBasis(pl);
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      const u = x * B.u[0] + y * B.u[1] + z * B.u[2], v = x * B.v[0] + y * B.v[1] + z * B.v[2];
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const m = Math.max(u1 - u0, v1 - v0) * 0.06 || 5;
+    u0 -= m; v0 -= m; u1 += m; v1 += m;
+    const L = (u, v) => new THREE.Vector3(B.u[0] * u + B.v[0] * v + pl.n[0] * pl.c, B.u[1] * u + B.v[1] * v + pl.n[1] * pl.c, B.u[2] * u + B.v[2] * v + pl.n[2] * pl.c);
+    const q = [L(u0, v0), L(u1, v0), L(u1, v1), L(u0, v1)];
+    this.section.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(q), new THREE.LineBasicMaterial({ color: 0x2f7cf6 })));
+    const pg = new THREE.BufferGeometry().setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]);
     this.section.add(new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x2f7cf6, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide })));
+    if (!this.clip.on || !this.sectionCaps) return;
+    // kapaklar (su geçirmez bileşenlerin kesit yüzü) + kesit çizgileri. Kaydırıcı her oninput'ta buraya gelir: düzlem
+    // dikdörtgeni ve kırpma hemen güncellenir; kapak küçük modelde (≤ 20 bin üçgen) eşzamanlı, büyükte kaydırma durunca
+    // (150 ms sessizlik) kurulur; 400 bin üçgenden büyük modelde atlanır (yalnız kırpma)
+    const S = this._sec;
+    const nTri = S ? S.soup.length / 9 : 0;
+    if (nTri < 1 || nTri > 4e5) return;
+    if (nTri <= 2e4) { this._buildCaps(pl, B); return; }
+    this._capTimer = setTimeout(() => { this._capTimer = 0; this._buildCaps(pl, B); this.render(); }, 150);
+  }
+  /** d3b/section3d: kesit kapaklarını ve kesit çizgilerini kurar (düzlem pl, taban B) */
+  _buildCaps(pl, B) {
+    const S = this._sec;
+    if (!S || !this.clip.on || !this.sectionCaps) return;
+    try {
+      S.B ||= buildBVH(S.soup); S.comp ||= triangleComponents(S.soup);
+      const r = sectionCaps(S.soup, pl, { B: S.B, components: S.comp, basis: B });
+      const byCol = new Map();
+      for (const c of r.caps) { const col = S.col[c.tri] || '#888888'; let a = byCol.get(col); if (!a) byCol.set(col, (a = [])); for (const v of c.pos) a.push(v); }
+      for (const [col, arr] of byCol) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        const c3 = new THREE.Color(col).lerp(new THREE.Color(0xd8452e), 0.45); // kesit yüzü: nesne rengi kırmızıya çekilir
+        this.section.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
+      }
+      if (r.segments.length) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(r.segments, 3));
+        this.section.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: EDGE_DARK })));
+      }
+      this.sectionArea = r.area;
+    } catch (err) { console.warn('Kesit kapağı', err); }
   }
   view(kind) {
     const fit = this.fitBox || this.box;
@@ -315,5 +386,5 @@ export class Viewer3D {
   }
   render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); this._addon('afterRender'); }
   _addon(m) { for (const a of this.addons || []) { try { a[m]?.(); } catch (err) { console.error(err); } } }
-  dispose() { this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
+  dispose() { clearTimeout(this._capTimer); this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
 }
