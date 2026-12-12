@@ -12,10 +12,11 @@
 //      değişiklik listesi PDF'e (buildRevisionPdf) ya da rapor kitabına (revisionChangeRows kaynağı) çıkar.
 // Bulut + antet satırları tek geri alma adımıdır (planRevision → per: belge → değişiklikler; çağıran commitAcross ile uygular).
 // EPLAN revizyon yönetimi fikri (tamamlanmış revizyon, sayfa revizyon indeksi, en yüksek indeks) esas alındı; kod / biçim alınmadı.
-import { revcloudEntities, describeChange, entityLabel, KIND_LABEL, KINDS, summaryText, statsOf, fmtValue } from './compare.js';
+import { revcloudEntities, describeChange, entityLabel, KIND_LABEL, KINDS, summaryText, statsOf, fmtValue, compareDocs } from './compare.js';
 import { PdfDoc } from './pdfdoc.js';
 import {
   revisionRowEntity, revisionHeaderEntity, titleBlocksOf, bindRevAttr, REV_ROW_TAGS, revCustomName, REV_CURRENT_PROP, TB_H, REV_ROW_H,
+  REV_ROW_BLOCK, REV_HEAD_BLOCK,
 } from './titleblock.js';
 
 export const REV_LAYER = 'REVİZYON';
@@ -78,6 +79,80 @@ export function changeRows(res, { max = MAX_CHANGE_ROWS } = {}) {
     out.push({ n: ++n, kind: P.kind, kindLabel: KIND_LABEL[P.kind] || P.kind, object: `Pano ${P.name}`, layer: '', xy: '', detail: parts.join(', '), group: 'panel' });
   }
   return max > 0 ? out.slice(0, max) : out;
+}
+
+// ---------------------------------------------------------------- revizyonun kendi nesneleri (karşılaştırma dışı)
+
+/** VoltCAD'in revizyon için oluşturduğu blok tanımları (antet üstü revizyon tablosu) */
+export const REV_BLOCKS = [REV_HEAD_BLOCK, REV_ROW_BLOCK];
+/** Revizyonun kendi nesnesi mi: revizyon bulutu / satırı (_revId) ya da revizyon katmanındaki nesne */
+export const isRevisionEntity = (e, layer = REV_LAYER) => !!e && (!!e._revId || e.layer === layer);
+
+/**
+ * Sonuçtan revizyonun kendi izlerini ayıklar (yerinde): REVİZYON katmanındaki / _revId taşıyan nesneler, REVİZYON katmanı ve
+ * VC_REV_* blok tanımları. Taban sürüm önceki bir revizyondan eskiyse önceki bulutlar "eklendi" sayılmasın diye. Sayımlar yenilenir.
+ */
+export function stripRevisionNoise(res, { layer = REV_LAYER } = {}) {
+  if (!res) return res;
+  const ent = (s) => s && (isRevisionEntity(s.e, layer) || s.layer === layer);
+  res.items = (res.items || []).filter((it) => !(ent(it.a) || ent(it.b) || (!it.a && !it.b && it.layer === layer)));
+  res.items.forEach((it, i) => { it.n = i + 1; });
+  res.layers = (res.layers || []).filter((L) => L.name !== layer);
+  res.blocks = (res.blocks || []).filter((B) => !REV_BLOCKS.includes(B.name));
+  res.panels = res.panels || [];
+  res.stats = statsOf(res);
+  return res;
+}
+
+/** Revizyon karşılaştırması: compareDocs + revizyon nesneleri süzgeci (iki yönde) + stripRevisionNoise */
+export function compareForRevision(docA, docB, opts = {}) {
+  const layer = opts.layer || REV_LAYER;
+  const keep = (e) => !isRevisionEntity(e, layer);
+  const fa = opts.filterA, fb = opts.filterB;
+  const res = compareDocs(docA, docB, {
+    ...opts,
+    filterA: (e) => keep(e) && (typeof fa !== 'function' || fa(e)),
+    filterB: (e) => keep(e) && (typeof fb !== 'function' || fb(e)),
+  });
+  return stripRevisionNoise(res, { layer });
+}
+
+/** Model belgesi ve paftalarındaki tüm nesneleri gezer */
+function forEachEntity(modelDoc, fn) {
+  const docs = [modelDoc];
+  for (const L of modelDoc?.layouts || []) {
+    const pd = typeof modelDoc.paperDoc === 'function' ? modelDoc.paperDoc(L) : L._doc;
+    if (pd && pd !== modelDoc) docs.push(pd);
+  }
+  for (const d of docs) for (const it of d.items?.values?.() || []) fn(it, d);
+}
+
+/**
+ * Revizyonun oluşturduğu kaynakları (katman, blok tanımları) kullanılmıyorsa kaldırır — geri almada. created: {layer, blocks}
+ * (yalnız bu revizyonun yeni oluşturdukları). Dönüş: {layer: kaldırıldı mı, blocks: [kaldırılan]}
+ */
+export function dropUnusedRevResources(modelDoc, created = {}) {
+  const out = { layer: false, blocks: [] };
+  if (!modelDoc) return out;
+  const usedLayers = new Set(), usedBlocks = new Set();
+  forEachEntity(modelDoc, (it) => { usedLayers.add(it.e?.layer); if (it.e?.type === 'INSERT') usedBlocks.add(it.e.name); });
+  for (const b of modelDoc.blocks?.values?.() || []) for (const e of b.entities || []) if (e?.type === 'INSERT') usedBlocks.add(e.name);
+  if (created.layer && modelDoc.layers?.has(created.layer) && !usedLayers.has(created.layer)) { modelDoc.layers.delete(created.layer); out.layer = true; }
+  for (const n of created.blocks || []) if (modelDoc.blocks?.has(n) && !usedBlocks.has(n)) { modelDoc.blocks.delete(n); out.blocks.push(n); }
+  return out;
+}
+
+/**
+ * Kaldırılmış kaynakları geri koyar (yinelemede) ve bu bloklara başvuran INSERT'leri yeniden kurar. saved: {layer: katman nesnesi,
+ * blocks: [blok tanımı]}
+ */
+export function restoreRevResources(modelDoc, saved = {}) {
+  if (!modelDoc) return;
+  if (saved.layer?.name) modelDoc.layers.set(saved.layer.name, structuredClone(saved.layer));
+  const names = new Set();
+  for (const b of saved.blocks || []) if (b?.name && !modelDoc.blocks.has(b.name)) { modelDoc.blocks.set(b.name, structuredClone(b)); names.add(b.name); }
+  if (!names.size) return;
+  forEachEntity(modelDoc, (it, d) => { if (it.e?.type === 'INSERT' && names.has(it.e.name) && typeof d._build === 'function') d._build(it); });
 }
 
 // ---------------------------------------------------------------- kayıt
@@ -181,7 +256,7 @@ export function planRevision(modelDoc, r, o = {}) {
   let clouds = 0;
   const layer = o.cloudLayer || REV_LAYER;
   if (o.clouds !== false && o.items?.length) {
-    const ents = revcloudEntities(o.items.filter((it) => it.bbox), { ...(o.cloudOpts || {}), layer });
+    const ents = revcloudEntities(o.items.filter((it) => it.bbox && !isRevisionEntity(it.a?.e, layer) && !isRevisionEntity(it.b?.e, layer) && it.layer !== layer), { ...(o.cloudOpts || {}), layer });
     for (const e of ents) { e._revId = r.id; push(modelDoc, { id: newId(), before: null, after: e }); clouds++; }
   }
   const rows = [], skipped = [];

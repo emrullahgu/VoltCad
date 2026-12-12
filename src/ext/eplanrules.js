@@ -30,8 +30,9 @@ import { projectModel } from '../devices.js';
 import {
   makeRevision, planRevision, buildRevisionPdf, revisionCustomProps, reportEntry, revisionChangeRows, nextRevIndex, checkRevIndex,
   normalizeRevState, revStateOf, REV_LAYER, REV_LAYER_COLOR, CHANGE_FIELDS,
+  compareForRevision, REV_BLOCKS, dropUnusedRevResources, restoreRevResources,
 } from '../revisions.js';
-import { compareDocs, docFromNative, panelsOfNative } from '../compare.js';
+import { docFromNative, panelsOfNative } from '../compare.js';
 import { titleBlocksOf } from '../titleblock.js';
 import { ensureData, setSheet } from '../projstruct.js';
 import { listVersionsFor, loadVersion, saveVersion, defaultVersionName, listVersions } from '../versions.js';
@@ -418,11 +419,14 @@ export function completeRevision(form, native = null) {
   let res = null;
   if (native) {
     const other = docFromNative(native, form.base?.name || 'taban');
-    res = compareDocs(md, other, { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
+    res = compareForRevision(md, other, { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
   }
   const r = makeRevision({ ...form, rev, res });
   r.seq = (st.list.reduce((m, x) => Math.max(m, x.seq || 0), 0) || 0) + 1;
+  // bu revizyonun yeni oluşturduğu kaynaklar (geri almada kullanılmıyorsa kaldırılır)
+  const blocksBefore = new Set(REV_BLOCKS.filter((n) => md.blocks.has(n)));
   const plan = planRevision(md, r, { items: res?.items || [], clouds: form.clouds !== false, sheets: form.sheets || null, newId });
+  const created = { layer: plan.clouds && !md.layers.has(plan.layer) ? plan.layer : null, blocks: REV_BLOCKS.filter((n) => !blocksBefore.has(n) && md.blocks.has(n)) };
   r.clouds = plan.clouds;
   r.sheets = [...new Set(plan.rows.map((x) => x.sheet))];
   if (!plan.rows.length && !plan.clouds && !res) throw new Error('Antetli pafta yok ve taban sürüm seçilmedi: revizyon satırı eklenecek yer yok');
@@ -452,8 +456,15 @@ export function completeRevision(form, native = null) {
     for (const [s2, v] of Object.entries(sheetBefore)) setSheet(ensureData(md), s2, { rev: v });
   };
   apply();
+  let dropped = null; // geri almada kaldırılan kaynaklar: {layer: katman nesnesi, blocks: [tanım]}
+  const dropRes = () => {
+    const saved = { layer: created.layer ? structuredClone(md.layers.get(created.layer) || null) : null, blocks: created.blocks.map((n) => structuredClone(md.blocks.get(n))).filter(Boolean) };
+    const d = dropUnusedRevResources(md, created);
+    dropped = { layer: d.layer ? saved.layer : null, blocks: saved.blocks.filter((b) => d.blocks.includes(b.name)) };
+  };
+  const restoreRes = () => { if (dropped) restoreRevResources(md, dropped); dropped = null; };
   commitAcross(h0.doc || md, plan.per, `REVIZYON ${r.rev}`, {
-    undo: () => { revert(); afterChange(); }, redo: () => { apply(); afterChange(); }, journal: { cmd: 'REVIZYON' },
+    undo: () => { revert(); dropRes(); afterChange(); }, redo: () => { restoreRes(); apply(); afterChange(); }, journal: { cmd: 'REVIZYON' },
   });
   afterChange();
   return { rev: r, res, plan };
@@ -501,7 +512,7 @@ async function revisionDialog() {
       prev.replaceChildren(h('p', { class: 'muted' }, 'Karşılaştırılıyor…'));
       try {
         const native = await loadVersion(store, m.id);
-        const res = compareDocs(md, docFromNative(native, m.name), { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
+        const res = compareForRevision(md, docFromNative(native, m.name), { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
         const rows = makeRevision({ rev: revIn.value || '0', res }).changes;
         prev.replaceChildren(h('p', {}, h('b', {}, `${rows.length} değişiklik`), ` — ${res.stats ? Object.entries(res.stats).filter(([k, v]) => v && ['added', 'deleted', 'modified', 'moved', 'props'].includes(k)).map(([k, v]) => `${k} ${v}`).join(', ') : ''}`),
           h('table', { class: 'grid' }, h('tr', {}, ...['No', 'Değişiklik', 'Nesne', 'Katman', 'Ayrıntı'].map((t) => h('th', {}, t))),

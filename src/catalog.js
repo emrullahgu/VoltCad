@@ -549,8 +549,9 @@ export function breakingCapacity(rec) {
   const v = rec?.kind === 'MCB' || rec?.kind === 'RCBO' ? el.Icn_kA ?? el.Icu_kA : el.Icu_kA ?? el.Icn_kA;
   return v == null || !Number.isFinite(+v) ? null : +v;
 }
-/** Kesme kapasitesi denetimi uygulanmayan türler (kısa devre akımını kesmezler: koruyucu cihaz önlerinde olmalıdır) */
-export const NO_BREAKING_KINDS = ['CONTACTOR', 'TERMINAL', 'CABLE', 'RAIL', 'DUCT', 'ENCLOSURE', 'SENSOR', 'LUMINAIRE', 'RCD'];
+/** Kesme kapasitesi denetimi uygulanmayan türler (kısa devre akımını kesmezler: koruyucu cihaz önlerinde olmalıdır; parafudrun
+ * Icu/Icn değeri yoktur, kısa devre dayanımı ayrı bir anma değeridir — IEC 61643-11) */
+export const NO_BREAKING_KINDS = ['CONTACTOR', 'TERMINAL', 'CABLE', 'RAIL', 'DUCT', 'ENCLOSURE', 'SENSOR', 'LUMINAIRE', 'RCD', 'SPD'];
 const ucTypeOk = (have, want) => !want || have === 'ACDC' || have === want;
 
 /**

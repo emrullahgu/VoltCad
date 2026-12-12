@@ -23,7 +23,7 @@ Dalga 3C, birim **eplanrules** (SIMARIS/EPLAN araştırması §5.3 E12, E13, E14
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `DEVSELECT` | `CIHAZSEC`, `CİHAZSEÇ`, `PARTSELECT` | Cihaz seçimi penceresi. Seçili şema işlevinin cihazından (bobin → kontaktör, açtırıcı → koruma) ya da seçilen pano devresinden gereksinim alınır; elle düzenlenir. Sonuç listesi sıralıdır; "Ata" kaydı cihazın ana işlevine (yoksa seçili sembollere) `catalogId` olarak yazar, "Devreye" kaydı pano devresine uygular (KATALOG ile aynı `applyToProject`). Tek geri alma adımı. |
-| `-DEVSELECT` | `-CIHAZSEC` | Komut satırı: `3p 16a 6ka c`, `kontaktör 3p ib=20 24vdc 1no 1nc`, `kak 4p 40a 30ma tip a` → en uygun 10 kayıt iletide. |
+| `-DEVSELECT` | `-CIHAZSEC` | Komut satırı: `3p 16a 6ka c`, `kontaktör 3p ib=20 24vdc 1no 1nc`, `kak 4p 40a 30ma tip a` → en uygun 10 kayıt iletide. Eki olmayan gerilim (`400v`) tür kontaktör / röle ise bobin gerilimi Uc, değilse işletme gerilimi Ue sayılır; sayı ile birim arasında boşluk olabilir (`16 A`); Türkçe harfler katlanır (`şalter`). |
 | `SEMADENETIM` | `ŞEMADENETİM` | Şema denetimi penceresi: kurallar çalışır; şema bağlantı ("schemnet") ve ERC bulgu sayıları, ERC bulguları (tıklayınca nesneye gider), MESAJLAR kısayolları; "ERC matrisi" ve "Uç tipleri" sekmeleri. |
 | `ERCMATRIS` | `ERCMATRIX`, `UCTIPI` | Aynı pencere, matris sekmesiyle açılır. |
 | `REVISION` | `REVIZYON`, `REVİZYON` | Revizyon tamamla: taban sürüm, indeks, tarih, açıklama, hazırlayan / kontrol / onay, bulut, paftalar, sürüm kaydet, PDF. |
@@ -50,7 +50,8 @@ kaydeder; eklentiler alfabetik yüklendiği için bu birim başlatmada (`registe
 | Bobin | `Uc` kaydın `Uc_V` listesinde; `UcType` eşit (AC/DC bobin her ikisine uyar) | IEC 60947-4-1 (kontaktör), IEC 60947-5-1 (kumanda devresi aygıtları) |
 | Yardımcı kontak | `auxNO ≥ NO`, `auxNC ≥ NC` (yalnız yerleşik kontaklar; ek kontak blokları sayılmaz) | Proje kabulü |
 
-Kesme kapasitesi denetimi kısa devre akımını kesmeyen türlerde (kontaktör, klemens, kablo, RCCB …) uygulanmaz.
+Kesme kapasitesi denetimi kısa devre akımını kesmeyen türlerde (kontaktör, klemens, kablo, RCCB, parafudr …) uygulanmaz. Parafudrun
+Icu / Icn değeri yoktur; kısa devre dayanımı ayrı bir anma değeridir (IEC 61643-11) ve bu birimde denetlenmez.
 
 **Sıralama** (`devselect.js rankCandidates`; yalnız öneri sırasıdır, mühendislik doğrulaması değildir):
 
@@ -89,6 +90,9 @@ L1–L3 → PWRIN, U/V/W → PWROUT. Varsayılan şemalarda (yalnız pasif uçla
 2. Bağlantısız (NC) uç tele ya da başka uca bağlıysa `ERC.BAGSIZUC`.
 3. Potansiyel düzeyinde (kontaklar ve klemensler potansiyel aktarır): girişin ya da besleme girişinin potansiyelinde sürücü
    (OUT, BIDI, TRI, PWROUT, OC ucu) ya da potansiyel tanım noktası / PE yoksa `ERC.SURUCUSUZ` (uyarı) / `ERC.BESLEMESIZ` (bilgi).
+   Tanım noktası olmayan ama adı bir kesinti noktasından gelen besleme potansiyeli (L1…L3, N, PEN, L+ / L−; SEMAURET bara hatları
+   böyle çizilir) başka sayfadan / çizimden beslenmiş sayılır: besleme girişi için `ERC.BESLEMESIZ` üretilmez (sinyal girişi
+   denetimi sürer).
 
 | Kod | Varsayılan | Durum |
 |---|---|---|
@@ -131,7 +135,13 @@ kural motorunun ortak özellikleridir; `docs/features/rules.md`).
    bilgisi, taban sürüm, özet tablosu, değişiklik listesi, revizyon geçmişi, PDF yer imleri) kaydedilir.
 
 Bulutlar, başlık / revizyon satırları ve antet REV alanı **tek geri alma adımıdır** (`src/multicommit.js`; model ve paftalar);
-kayıt listesi, özel özellikler, RAPORLAR listesi ve sayfa indeksleri aynı adımla geri alınır / yinelenir.
+kayıt listesi, özel özellikler, RAPORLAR listesi ve sayfa indeksleri aynı adımla geri alınır / yinelenir. Revizyonun yeni
+oluşturduğu `REVİZYON` katmanı ve `VC_REV_BASLIK` / `VC_REV_SATIR` blok tanımları geri almada (başka nesne kullanmıyorsa)
+kaldırılır, yinelemede geri konur.
+
+**Revizyonun kendi nesneleri karşılaştırılmaz** (`compareForRevision`): `REVİZYON` katmanındaki ya da `_revId` taşıyan nesneler,
+`REVİZYON` katmanı ve `VC_REV_*` blok tanımları değişiklik listesine girmez ve bulut almaz — taban sürüm önceki bir revizyondan
+eskiyse önceki bulutlar / antet satırları "eklendi" sayılmaz.
 
 **İndeks:** sonraki indeks son kaydın (yoksa antetteki REV değerinin) devamıdır: `0 → 1`, `A → B`, `Z → AA`, `R09 → R10`. Aynı indeks
 ikinci kez tamamlanamaz.

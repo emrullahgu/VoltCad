@@ -178,6 +178,15 @@ export function pinTypes(sn, M = ercMatrix()) {
   return out;
 }
 
+/** Besleme potansiyeli tipleri (schemnet inferPotType): faz, nötr, PEN, DC + / − */
+export const SUPPLY_POT_TYPES = new Set(['L', 'N', 'PEN', 'DCP', 'DCM']);
+/**
+ * Potansiyel, kesinti noktası üzerinden (başka sayfa / çizim) beslenen bir besleme hattı mı: tanım noktası yok ama adı bir
+ * kesinti noktasından geliyor ve ad bir besleme potansiyeli (L1, N, L+ …). SEMAURET (schemgen) bara hatlarını böyle çizer;
+ * besleme girişi (PWRIN) bu durumda "beslenmiyor" sayılmaz (sinyal girişi IN için denetim sürer).
+ */
+export const externallyFed = (p) => !!p && !p.defs?.length && !!p.weak?.length && SUPPLY_POT_TYPES.has(p.type);
+
 const levelSev = { error: 'error', warning: 'warning', info: 'info' };
 const rank = (lv) => ERC_LEVELS.indexOf(lv);
 /**
@@ -231,8 +240,10 @@ export function ercFindings(sn, M = ercMatrix()) {
     if (!pins.length) continue;
     const driven = p.defs.length > 0 || p.strong.length > 0 || pins.some((n) => M.drivers.has(T.get(n)));
     if (driven) continue;
+    const fedAcross = externallyFed(p);
     for (const [t, u] of Object.entries(M.undriven)) {
       if (u.level === 'ok') continue;
+      if (fedAcross && t === 'PWRIN') continue;
       const list = pins.filter((n) => T.get(n) === t);
       if (!list.length) continue;
       const C = ERC_CODES[u.code] || ERC_CODES[ERC_GENERIC];

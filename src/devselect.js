@@ -225,11 +225,23 @@ const KIND_WORDS = {
 /**
  * Komut satırı gereksinimi (-CIHAZSEC): "3p 16a 6ka c", "kontaktor 3p ib=20 24vdc 1no 1nc", "rcd 4p 40a 30ma tip a".
  * Belirteçler: Np kutup · NNa anma akımı · ib=NN yük akımı · NNka kısa devre · NNma IΔn · NNv(ac|dc) bobin · Nno / Nnc
- * yardımcı kontak · B/C/D eğri · tür sözcüğü (mcb, mccb, kontaktör, kak, sigorta, parafudr) · "tip a" KAK tipi · ue=400.
+ * yardımcı kontak · B/C/D eğri · tür sözcüğü (mcb, mccb, şalter, kontaktör, kak, sigorta, parafudr) · "tip a" KAK tipi · ue=400.
+ * Ekli olmayan gerilim ("400v") tür kontaktör / röle ise bobin gerilimi Uc, değilse işletme gerilimi Ue sayılır. Sayı ile birim
+ * arasında boşluk olabilir ("16 A", "6 kA"). Türkçe harfler katlanır (şalter = salter).
  */
 export function parseRequirementText(text) {
   const r = {};
-  const toks = String(text ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').split(/[\s,;]+/).filter(Boolean);
+  const raw = String(text ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G')
+    .replace(/Ö/g, 'O').replace(/Ü/g, 'U').split(/[\s,;]+/).filter(Boolean);
+  // "16 A", "6 kA", "230 V AC" → tek belirteç (sayı + ayrı yazılmış birim)
+  const toks = [];
+  for (let i = 0; i < raw.length; i++) {
+    let t = raw[i];
+    if (/^\d+(?:[.,]\d+)?$/.test(t) && /^(A|KA|MA|P|V|VAC|VDC|NO|NA|NC|NK)$/.test(raw[i + 1] || '')) t += raw[++i];
+    if (/^\d+(?:[.,]\d+)?V$/.test(t) && /^(AC|DC|UC|AC\/DC)$/.test(raw[i + 1] || '')) t += raw[++i];
+    toks.push(t);
+  }
+  const bareV = []; // AC/DC eki olmayan gerilim: tür kontaktör / röle ise bobin (Uc), değilse işletme gerilimi (Ue)
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     let m;
@@ -244,9 +256,14 @@ export function parseRequirementText(text) {
     else if ((m = /^([BCDKZ])$/.exec(t))) r.curve = m[1];
     else if ((m = /^(\d+)(NO|NA)$/.exec(t))) r.NO = +m[1];
     else if ((m = /^(\d+)(NC|NK)$/.exec(t))) r.NC = +m[1];
+    else if ((m = /^(\d+(?:[.,]\d+)?)V$/.exec(t))) bareV.push(+m[1].replace(',', '.'));
     else if (/^\d+(?:[.,]\d+)?V/.test(t)) { const u = parseCoilVoltage(t); if (u) { r.Uc = u.Uc; if (u.UcType) r.UcType = u.UcType; } }
     else if ((t === 'TIP' || t === 'TYPE') && /^(AC|A|F|B)$/.test(toks[i + 1] || '')) r.rcdType = toks[++i];
     else if (KIND_WORDS[t]) r.role = KIND_WORDS[t];
+  }
+  for (const v of bareV) {
+    if (r.role === 'contactor' && r.Uc == null) r.Uc = v;
+    else if (r.Ue == null) r.Ue = v;
   }
   return normalizeRequirement(r);
 }
