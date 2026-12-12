@@ -15,6 +15,9 @@
 //     AT   oto-trafo (a):   Z = Z_LR/a² (motor gerilimi a·U, hat akımı a²·I_LR; oto-trafo kaçak empedansı ihmal)
 //     SS   yumuşak yol verici: hat akımı = k·In (akım sınırı), sabit akım  (k·In > I_LR ise I_LR'ye kırpılır)
 //     VFD  frekans çevirici: hat akımı ≈ k·In (≈ anma akımı), cos φ ≈ 0,95, sabit akım
+//          (d3c/vfdload) Ağ etüdünde yöntem model yük tipinden okunur: model.js loadClass 'vfd' olan yük (start 'VFD' ya da
+//          loadType 'vfd') her zaman VFD ile kalkar (DOL akımı kullanılmaz); cos φ satırdaki pfIn, yoksa ayar vfdCos.
+//          Devre türü "motor" değilse P elektriksel giriş gücü sayılır (η = 1; yük akışıyla aynı güç tabanı).
 //   Diğer yükler yük akışı ayarındaki modelle (varsayılan sabit güç) kalır; kalkan motor "fixed" (bara ks uygulanmaz).
 //   Jeneratör: geçici reaktans x′d arkasında sabit EMK (sabit akı bağı): E′ = U_önce + Z′·I_önce, Z′ = R + j·x′d·Ur²/Sr.
 //     Yalnız jeneratör beslemeli, yüksüz ve R = 0, cos φst → 0 sınırında d = x′d·s/(1 + x′d·s), s = S_LR/Sr (sources.js voltageDip).
@@ -166,7 +169,11 @@ export function motorData(row = {}, { Unom = 400, conn = '3F' } = {}, st = norma
     model = 'I';
     const k = ILR > 0 ? Math.min(ssLim * In, ILR) / In : ssLim;
     Sline = k * Sin; kT = ILR > 0 ? ((k * In) / ILR) ** 2 : null; note = `akım sınırı ${nf(k, 2)}×In`;
-  } else if (method === 'VFD') { model = 'I'; Sline = vfdK * Sin; cosLine = st.vfdCos; kT = null; note = `${nf(vfdK, 2)}×In, cos φ ${nf(st.vfdCos, 2)}`; }
+  } else if (method === 'VFD') {
+    // d3c/vfdload: satırda sürücü giriş güç katsayısı (pfIn) varsa o, yoksa etüt ayarı vfdCos
+    const vc = num(row.pfIn) > 0 && +row.pfIn <= 1 ? +row.pfIn : st.vfdCos;
+    model = 'I'; Sline = vfdK * Sin; cosLine = vc; kT = null; note = `${nf(vfdK, 2)}×In, cos φ ${nf(vc, 2)}`;
+  }
   return {
     Pn, eta, cos, Sin, In, kst, kstSrc, SLR, ILR, ZLR, cosst, method, methodLabel: MS_METHODS[method].label, tap, ssLim, vfdK, tst, tlr,
     Sline, Iline: Sline > 0 ? (Sline * 1e3) / (three ? SQ3 * Unom : Unom) : 0, cosLine, model, kT, note, assumed, Unom, conn,
@@ -278,13 +285,20 @@ export function motorsOf(M, net, st = normalizeMsSettings()) {
   const byName = M.G?.topo?.byName || new Map();
   const out = [];
   for (const ld of net.loads) {
-    if (ld.meta?.kind !== 'motor' || ld.meta?.cap) continue;
+    if (ld.meta?.cap) continue;
     const n = M.nodes.get(ld.node);
+    // d3c/vfdload: kalkış yöntemi model yük tipinden — sürücülü (VFD) yük devre türü "motor" olmasa da motordur ve VFD ile kalkar
+    const vfd = n?.kind === 'load' && n.loadClass === 'vfd' ? n.vfd : null;
+    if (ld.meta?.kind !== 'motor' && !vfd) continue;
     const pn = byName.get(ld.meta.pano);
     const row = pn?.circuits?.find((c) => String(c.no) === String(ld.meta.devre)) || null;
     const key = ld.meta.pano != null && ld.meta.devre != null ? `${ld.meta.pano}/${ld.meta.devre}` : ld.id;
     // cos φ: pano satırındaki değer; yük akışının 0,9 varsayılanı (meta.cos) motor verisine taşınmaz — motorData 0,85 kabul eder ve işaretler
     const src = { ...(row || {}), P: n?.P ?? row?.P, cos: row ? row.cos : ld.meta.cos };
+    if (vfd) { src.start = 'VFD'; if (vfd.pfInSet) src.pfIn = vfd.pfIn; }
+    // d3c/vfdload: devre türü "motor" olmayan VFD yükünde P elektriksel giriş gücüdür (panel.js electricalP η'ya bölmez;
+    // yük akışı da P'yi öyle alır) → kalkış tabanı aynı güç olsun: η = 1 (S_giriş = P / cos φ)
+    if (vfd && ld.meta?.kind !== 'motor') src.eta = 1;
     const md = motorData(src, { Unom: ld.Unom, conn: ld.conn }, st);
     out.push({ key, id: ld.id, node: ld.node, name: `${ld.meta.name || key}${ld.meta.desc ? ' ' + ld.meta.desc : ''}`, pano: ld.meta.pano, devre: ld.meta.devre, row, base: ld, md });
   }
