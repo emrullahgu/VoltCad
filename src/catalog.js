@@ -97,6 +97,9 @@ export const RECORD_SCHEMA = {
         R20_ohm_km: pos, X_ohm_km: { type: 'number', minimum: 0 }, Tmax_C: pos,
         Sr_kVA: pos, Ur_hv_kV: pos, Ur_lv_V: pos, uk_pct: pos, Pk_W: { type: 'number', minimum: 0 }, P0_W: { type: 'number', minimum: 0 },
         vector: sn, cooling: sn, P_W: { type: 'number', minimum: 0 },
+        // d3c/eplanrules: kontaktör / röle — bobin gerilimi listesi [V], bobin akım türü, yerleşik yardımcı kontaklar (IEC 60947-4-1, 60947-5-1)
+        Uc_V: { type: 'array', items: pos }, UcType: { enum: ['AC', 'DC', 'ACDC'] },
+        auxNO: { type: 'integer', minimum: 0 }, auxNC: { type: 'integer', minimum: 0 }, utilCat: sn,
       },
     },
     trip: {
@@ -280,6 +283,10 @@ export function normalizeRecord(input, { idPrefix = 'user', sourceType = null } 
   if (el.In != null) el.In = toNumList(el.In);
   if (el.IdN_mA != null) el.IdN_mA = toNumList(el.IdN_mA);
   if (el.cores != null) el.cores = toNumList(el.cores).map(Math.round);
+  if (el.Uc_V != null) el.Uc_V = toNumList(el.Uc_V); // d3c/eplanrules
+  for (const k of ['auxNO', 'auxNC']) if (el[k] != null) { const n = Math.round(toNum(el[k]) ?? NaN); if (n >= 0) el[k] = n; else delete el[k]; }
+  if (el.UcType != null) { const t = String(el.UcType).toUpperCase().replace(/[^A-Z]/g, ''); el.UcType = t === 'UC' || t === 'ACDC' ? 'ACDC' : t === 'DC' ? 'DC' : t === 'AC' ? 'AC' : undefined; }
+  if (el.utilCat != null) el.utilCat = strOrNull(el.utilCat);
   if (el.poles != null) { const p = Math.round(toNum(el.poles) ?? NaN); if (p >= 1 && p <= 4) el.poles = p; else delete el.poles; }
   for (const k of NUM_KEYS.electrical) if (el[k] != null) { const n = toNum(el[k]); if (n == null) delete el[k]; else el[k] = n; }
   if (el.rcdType) el.rcdType = String(el.rcdType).toUpperCase().replace(/^TİP|^TIP|^TYPE/i, '').trim();
@@ -459,6 +466,8 @@ export class CatalogStore {
   }
   exportPackage(layer, meta = {}) { return makePackage([...this._layer(layer).values()], { name: `${LAYER_LABEL[layer]}`, ...meta }); }
   search(q = {}) { return searchCatalog(this.entries(), q); }
+  /** d3c/eplanrules: işlev gereksinimine göre süzme (functionQuery) */
+  select(req = {}, opt = {}) { return functionQuery(this.entries(), req, opt); }
 }
 
 // ---------------------------------------------------------------- arama
@@ -532,6 +541,83 @@ export function searchCatalog(entries, q = {}) {
 }
 const sortKey = (r) => { if (PV_KINDS.includes(r.kind)) return pvSortKey(r); if (DC_KINDS.includes(r.kind)) return dcSortKey(r); const el = r.electrical || {}; return el.Sr_kVA ?? el.S_mm2 ?? el.In?.[0] ?? 0; };
 
+// ---------------------------------------------------------------- d3c/eplanrules: işlev gereksinimine göre seçim sorgusu
+
+/** Kaydın kesme kapasitesi [kA]: MCB/RCBO → Icn (IEC 60898-1), diğerleri → Icu (IEC 60947-2); yoksa öteki; bilinmiyorsa null */
+export function breakingCapacity(rec) {
+  const el = rec?.electrical || {};
+  const v = rec?.kind === 'MCB' || rec?.kind === 'RCBO' ? el.Icn_kA ?? el.Icu_kA : el.Icu_kA ?? el.Icn_kA;
+  return v == null || !Number.isFinite(+v) ? null : +v;
+}
+/** Kesme kapasitesi denetimi uygulanmayan türler (kısa devre akımını kesmezler: koruyucu cihaz önlerinde olmalıdır) */
+export const NO_BREAKING_KINDS = ['CONTACTOR', 'TERMINAL', 'CABLE', 'RAIL', 'DUCT', 'ENCLOSURE', 'SENSOR', 'LUMINAIRE', 'RCD'];
+const ucTypeOk = (have, want) => !want || have === 'ACDC' || have === want;
+
+/**
+ * İşlev gereksinimine göre katalog süzgeci (CIHAZSEC; sıralama src/devselect.js). entries: [{rec, layer}] ya da kayıt dizisi.
+ * req: {kind: tür | [türler], In: istenen anma akımı [A] (kaydın In listesinde olmalı), Ib: yük akımı [A] (seçilen In ≥ Ib),
+ *   Ik_kA: kurulum yerindeki beklenen kısa devre akımı (kesme kapasitesi ≥ Ik), poles (tam eşleşme; polesMin: true → ≥),
+ *   curve, Ue [V] (kaydın Ue ≥); poles dizi de olabilir ([1, 2] → biri), Uc [V] (bobin gerilimi kaydın listesinde), UcType 'AC'|'DC', NO / NC (en az yerleşik yardımcı
+ *   kontak), IdN [mA] (listede), rcdType, layer, sourceType}
+ * Her denetim {key, ok, have, want, text} olarak döner; bilinmeyen kayıt değeri (ör. Icn yok) başarısız sayılır (doğrulanmamış
+ * seçim önerilmez). strict (varsayılan): yalnız tüm denetimleri geçenler; strict: false → hepsi, fails dolu.
+ * Dönüş: [{rec, layer, In (seçilen anma akımı), Icap (kA), checks, fails, ok}]
+ */
+export function functionQuery(entries, req = {}, { strict = true } = {}) {
+  const list = (entries || []).map((x) => (x && x.rec ? x : { rec: x, layer: null }));
+  const kinds = req.kind ? [].concat(req.kind).map((k) => String(k).toUpperCase()) : null;
+  const num = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
+  const polesList = Array.isArray(req.poles) ? req.poles.map(num).filter((x) => x != null) : null;
+  const In = num(req.In), Ib = num(req.Ib), Ik = num(req.Ik_kA), poles = polesList ? (polesList.length ? polesList[0] : null) : num(req.poles), Ue = num(req.Ue), Uc = num(req.Uc), IdN = num(req.IdN);
+  const NO = num(req.NO), NC = num(req.NC);
+  const curve = req.curve ? String(req.curve).toUpperCase() : null;
+  const UcType = req.UcType ? String(req.UcType).toUpperCase() : null;
+  const out = [];
+  for (const { rec, layer } of list) {
+    if (!rec) continue;
+    if (kinds && !kinds.includes(rec.kind)) continue;
+    if (req.layer && layer !== req.layer) continue;
+    if (req.sourceType && rec.source?.type !== req.sourceType) continue;
+    const el = rec.electrical || {};
+    const checks = [];
+    const C = (key, ok, have, want, text) => checks.push({ key, ok: !!ok, have, want, text });
+    // anma akımı: istenen değer listede, yük akımı için en küçük uygun değer
+    const Ins = (el.In || []).filter((x) => x > 0).slice().sort((a, b) => a - b);
+    let pick = null;
+    if (In != null || Ib != null) {
+      const cand = Ins.filter((x) => (In == null || near(x, In)) && (Ib == null || x >= Ib - 1e-9));
+      pick = cand[0] ?? null;
+      const want = [In != null ? `In = ${In} A` : '', Ib != null ? `In ≥ Ib = ${Ib} A` : ''].filter(Boolean).join(', ');
+      C('In', pick != null, Ins.length ? rangeText(Ins) : 'yok', want, pick != null ? `In ${pick} A` : `uygun anma akımı yok (${want})`);
+    } else pick = Ins[0] ?? null;
+    const Icap = breakingCapacity(rec);
+    if (Ik != null && !NO_BREAKING_KINDS.includes(rec.kind)) C('Ik', Icap != null && Icap >= Ik - 1e-9, Icap, Ik, Icap == null ? 'kesme kapasitesi bilinmiyor' : `kesme kapasitesi ${Icap} kA ${Icap >= Ik - 1e-9 ? '≥' : '<'} Ik ${Ik} kA`);
+    if (poles != null) {
+      const p = el.poles;
+      const ok = p != null && (polesList ? polesList.includes(p) : req.polesMin ? p >= poles : p === poles);
+      const want = polesList ? polesList.join('/') : poles;
+      C('poles', ok, p ?? null, want, p == null ? 'kutup sayısı bilinmiyor' : `${p} kutup${req.polesMin && !polesList ? ` (en az ${poles})` : ok ? '' : ` (${want} gerekli)`}`);
+    }
+    if (curve) C('curve', rec.trip?.params?.curve === curve, rec.trip?.params?.curve ?? null, curve, `eğri ${rec.trip?.params?.curve || '—'}${rec.trip?.params?.curve === curve ? '' : ` (${curve} gerekli)`}`);
+    if (Ue != null) C('Ue', el.Ue != null && el.Ue >= Ue - 1e-9, el.Ue ?? null, Ue, el.Ue == null ? 'işletme gerilimi bilinmiyor' : `Ue ${el.Ue} V`);
+    if (Uc != null || UcType) {
+      const us = el.Uc_V || [];
+      const okV = Uc == null || us.some((x) => near(x, Uc));
+      const okT = !UcType || (el.UcType ? ucTypeOk(el.UcType, UcType) : false);
+      C('Uc', okV && okT, `${us.join('/') || '—'} V ${el.UcType || ''}`.trim(), `${Uc ?? ''} V ${UcType || ''}`.trim(),
+        !us.length && Uc != null ? 'bobin gerilimi bilinmiyor' : !okV ? `bobin ${us.join('/')} V (${Uc} V gerekli)` : !okT ? `bobin akım türü ${el.UcType || 'belirtilmemiş'} (${UcType} gerekli)` : `bobin ${Uc ?? us.join('/')} V ${UcType || el.UcType || ''}`.trim());
+    }
+    if (NO != null && NO > 0) C('NO', (el.auxNO || 0) >= NO, el.auxNO || 0, NO, `${el.auxNO || 0} yardımcı NO${(el.auxNO || 0) >= NO ? '' : ` (${NO} gerekli)`}`);
+    if (NC != null && NC > 0) C('NC', (el.auxNC || 0) >= NC, el.auxNC || 0, NC, `${el.auxNC || 0} yardımcı NC${(el.auxNC || 0) >= NC ? '' : ` (${NC} gerekli)`}`);
+    if (IdN != null) C('IdN', (el.IdN_mA || []).some((x) => near(x, IdN)), (el.IdN_mA || []).join('/') || null, IdN, `IΔn ${(el.IdN_mA || []).join('/') || '—'} mA`);
+    if (req.rcdType) C('rcdType', el.rcdType === String(req.rcdType).toUpperCase(), el.rcdType ?? null, req.rcdType, `tip ${el.rcdType || '—'}`);
+    const fails = checks.filter((c) => !c.ok);
+    if (strict && fails.length) continue;
+    out.push({ rec, layer, In: pick, Icap, checks, fails, ok: !fails.length });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- özet / görüntü
 
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -555,6 +641,8 @@ export function recordSummary(r) {
     if (r.trip?.params?.curve) p.push(r.trip.params.curve);
     if (el.In?.length) p.push(rangeText(el.In));
     if (el.IdN_mA?.length) p.push(rangeText(el.IdN_mA, 'mA') + (el.rcdType ? ` tip ${el.rcdType}` : ''));
+    if (el.Uc_V?.length) p.push(`bobin ${el.Uc_V.map((x) => nf(x, 0)).join('/')} V${el.UcType ? ' ' + (el.UcType === 'ACDC' ? 'AC/DC' : el.UcType) : ''}`); // d3c/eplanrules
+    if (el.auxNO || el.auxNC) p.push(`${el.auxNO || 0}NO+${el.auxNC || 0}NC`);
     const ic = el.Icn_kA ?? el.Icu_kA;
     if (ic != null) p.push(`${nf(ic, 1)} kA`);
   }

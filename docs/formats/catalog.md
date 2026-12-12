@@ -74,6 +74,10 @@ Okuyucu şunları da kabul eder:
 | `Ur_lv_V` | V | TRAFO |
 | `vector`, `cooling` | dizgi | TRAFO |
 | `P_W` | W | yükler, armatür |
+| `Uc_V` | V, bobin gerilimi seçenekleri dizisi | CONTACTOR (CIHAZSEC; d3c/eplanrules) |
+| `UcType` | `AC`, `DC`, `ACDC` | CONTACTOR |
+| `auxNO`, `auxNC` | adet, yerleşik yardımcı kontak | CONTACTOR |
+| `utilCat` | dizgi (ör. `AC-3`, IEC 60947-4-1 kullanım kategorisi; `In` bu kategorideki Ie) | CONTACTOR |
 
 ### Anlam denetimleri (`validateRecord`)
 

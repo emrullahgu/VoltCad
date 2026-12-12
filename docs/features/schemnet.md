@@ -24,7 +24,8 @@ jenerik).
 | `CABLE`, `KABLO` | Kablo listesi; seçili telleri yeni (DT, tip, katalog, uzunluk, elle damar listesi, ekran) ya da mevcut kabloya ata — damarlar otomatik; atamayı kaldır |
 | `WIRENUM`, `TELNUM`, `TELNO` | Tel numaralama: şema, biçim, başlangıç, mevcutları koru, etiket yerleşimi (her tel / sinyal başına / yok), yazı yüksekliği, yalnız seçili teller |
 | `WIREPROP`, `TELOZELLIK` | Seçili tellerin rengi (IEC 60757 kodu) ve kesiti |
-| `SCHEMCHECK`, `SEMADENETIM` | Kural denetimi → MESAJLAR ("schemnet" paketi süzülü) |
+| `SCHEMCHECK` | Kural denetimi → MESAJLAR ("schemnet" paketi süzülü) |
+| `SEMADENETIM` | Şema denetimi penceresi: şema bağlantı + ERC bulguları, ERC uç tipi matrisi, uç tipleri (`docs/features/eplanrules.md`) |
 
 Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa öteki alanların adımları öncü adıma bağlıdır
 (`src/multicommit.js`). Ayar değişiklikleri de aynı adımda geri alınır.
