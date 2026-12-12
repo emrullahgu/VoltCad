@@ -33,6 +33,7 @@ export const I_MAX_METHOD = 3150; // A — yöntemin uygulanabildiği en büyük
 // İletken ve cihaz kayıp işlevleri src/losses.js'e taşındı (ağ kaybı raporu da kullanır); geriye uyum için yeniden dışa açılır
 import { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent } from './losses.js';
 export { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent };
+import { poleLossOf } from './catalog.js'; // d3c/cabcheck: katalog Pv (kutup başına kayıp, In'de)
 export const DEFAULT_TA = 35; // °C — IEC 61439-1 madde 7.1.1: 24 saat ortalaması ≤ 35 °C
 export const DEFAULT_TLIM = 55; // °C — cihaz çevre sıcaklığı sınırı (kabul; üretici verisiyle değiştirin)
 
@@ -407,9 +408,21 @@ const PH = ['L1', 'L2', 'L3'];
  * @param {object} res computePanel sonucu
  * @param {object} st ısıl durum (fillDefaults)
  * @param {number} thetaBar bara iletken sıcaklığı (°C; yineleme için)
+ * @param {{lookup?: (id)=>object|null, extra?: [{key, label, P, src}]}} opts d3c/cabcheck: lookup verilirse cihazın katalog
+ *   kaydındaki Pv (losses.table / Pv_W_per_pole_at_In) kutup başına kayıp olarak kullanılır (öncelik: elle > katalog > tablo);
+ *   katalog kaydı olan KAK (rcdCatalogId) ayrı satır olur. extra: sabit kayıplı ek cihaz satırları (ör. pano yerleşimindeki
+ *   güç kaynağı, kontaktör — katalog P_W). opts verilmezse davranış eskisiyle aynıdır.
  */
-export function panelLosses(pn, res, st, thetaBar = 65) {
+export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   const ov = st.overrides || {};
+  const look = typeof opts?.lookup === 'function' ? opts.lookup : null;
+  const catPole = (id, In) => {
+    if (!look || !id) return null;
+    let rec = null;
+    try { rec = look(id); } catch { rec = null; }
+    const v = rec ? poleLossOf(rec, In) : null;
+    return v != null && isFinite(+v) && +v >= 0 ? { P: +v, id: rec.id || id } : null;
+  };
   const rdf = num(st.rdf, 1) > 0 ? num(st.rdf, 1) : 1;
   const Lw = Math.max(0, num(st.Lw, 1)), thetaC = num(st.thetaCable, 70);
   const rows = [];
@@ -419,8 +432,10 @@ export function panelLosses(pn, res, st, thetaBar = 65) {
     r.off = !!o.off;
     if (r.kind === 'device') {
       r.PpoleAuto = poleLoss(r.In);
-      r.Ppole = pos(o.Ppole) ?? r.PpoleAuto;
-      r.PpoleSrc = pos(o.Ppole) ? 'elle' : poleLossSource(r.In);
+      const cat = catPole(r.catalogId, r.In);
+      if (cat) { r.PpoleCat = cat.P; r.catalogId = cat.id; }
+      r.Ppole = pos(o.Ppole) ?? (cat ? cat.P : r.PpoleAuto);
+      r.PpoleSrc = pos(o.Ppole) ? 'elle' : cat ? `katalog ${cat.id}` : poleLossSource(r.In);
       r.Pcalc = breakerLoss({ In: r.In, currents: r.currents, Ppole: r.Ppole });
     }
     if (o.P !== '' && o.P != null && isFinite(+o.P) && +o.P >= 0) r.Pman = +o.P;
@@ -435,7 +450,12 @@ export function panelLosses(pn, res, st, thetaBar = 65) {
     const id = c.virtual ? c.no : String(c.no);
     const poles = three ? 3 : c.rcd ? 2 : 1;
     const label = c.virtual ? `${c.no.slice(1)} besleme şalteri` : `Devre ${c.no} ${c.desc || ''}`.trim();
-    if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Array(poles).fill(I) });
+    if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Array(poles).fill(I), catalogId: c.catalogId || null });
+    // d3c/cabcheck: katalog kaydı olan KAK (RCCB) — yalnız lookup ile ve kayıtta kayıp verisi varsa ayrı satır
+    if (look && In > 0 && c.rcd && c.rcdCatalogId && catPole(c.rcdCatalogId, In)) {
+      const rp = three ? 4 : 2;
+      add({ key: 'r:' + id, kind: 'device', label: `${label} KAK (${rp}K)`, In, Ib: I, poles: rp, currents: three ? [I, I, I, 0] : [I, I], catalogId: c.rcdCatalogId });
+    }
     const S = +c.S || 0;
     if (Lw > 0 && S > 0) {
       const nc = three ? 3 : 2;
@@ -452,7 +472,7 @@ export function panelLosses(pn, res, st, thetaBar = 65) {
   if (main > 0) {
     const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
     const cur = mp === 4 ? [...IL, IN] : IL;
-    add({ key: 'main', kind: 'device', label: `Ana şalter ${pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C')}${main} (${mp}K)`, In: main, Ib: Imax, poles: mp, currents: cur });
+    add({ key: 'main', kind: 'device', label: `Ana şalter ${pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C')}${main} (${mp}K)`, In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
   }
   const feed = pn.feeder || {};
   const LwF = Math.max(0, num(st.LwFeed, 1));
@@ -473,13 +493,17 @@ export function panelLosses(pn, res, st, thetaBar = 65) {
       add({ key: 'bus', kind: 'bus', label: `Ana bara ${n > 1 ? n + '×' : ''}${bus.size} mm Cu, ${fmtN(Lb, 2)} m (L1-L3 + N, θ ≈ ${fmtN(thetaBar, 0)} °C)`, Ib: Imax, S, L: Lb, nc: 4, currents: cur, theta: thetaBar, Pcalc: conductorLoss({ currents: cur, S, L: Lb, theta: thetaBar, mat: 'Cu', kac }) });
     }
   }
+  for (const x of Array.isArray(opts?.extra) ? opts.extra : []) {
+    if (!x || !x.key || !(num(x.P, -1) >= 0)) continue;
+    add({ key: x.key, kind: 'catalog', label: x.label || x.key, P: +x.P, Pcalc: +x.P, src: x.src || '' });
+  }
   for (let i = 0; i < st.custom.length; i++) {
     const c = st.custom[i];
     const q = Math.max(0, num(c.qty, 1)), Pw = Math.max(0, num(c.W, 0));
     rows.push({ key: 'x:' + i, kind: 'custom', label: `${c.name || 'Ek kayıp'}${q !== 1 ? ` × ${fmtN(q, 2)}` : ''}`, P: q * Pw, Pcalc: q * Pw, custom: true, idx: i });
   }
   const total = rows.reduce((s, r) => s + (r.P || 0), 0);
-  const fixed = rows.filter((r) => r.kind === 'custom' || r.Pman != null).reduce((s, r) => s + (r.P || 0), 0);
+  const fixed = rows.filter((r) => r.kind === 'custom' || r.kind === 'catalog' || r.Pman != null).reduce((s, r) => s + (r.P || 0), 0);
   return { rows, total, fixed, IL, IN, Imax, main, rdf, ks };
 }
 
@@ -492,13 +516,13 @@ export function panelLosses(pn, res, st, thetaBar = 65) {
 // Bara konumuna göre çevre havası: UI seçimi sayı (0.5) ya da metin ('0.5') olabilir — ikisi de kabul edilir
 const busAirT = (r, pos) => { const p = String(pos); return p === '0.5' ? r.T05 : p === '0.75' ? r.T075 : r.T10; };
 
-export function thermalAnalysis(pn, res, st) {
+export function thermalAnalysis(pn, res, st, opts = {}) {
   fillDefaults(st);
   const usePanel = st.src !== 'manual' && pn && res;
   let losses = null, r = null, bus = null, thetaBar = 65;
   const busOn = usePanel && st.bus?.on;
   for (let it = 0; it < 30; it++) {
-    losses = usePanel ? panelLosses(pn, res, st, thetaBar) : null;
+    losses = usePanel ? panelLosses(pn, res, st, thetaBar, opts) : null;
     const P = usePanel ? losses.total : Math.max(0, num(st.Pmanual, 0));
     r = iec60890({ ...st, P, Itot: usePanel ? losses.main || losses.Imax : 0, Pfixed: usePanel ? losses.fixed : 0 });
     if (!r.ok || !busOn) break;
@@ -522,7 +546,48 @@ export function thermalAnalysis(pn, res, st) {
     if (losses.main > 1600) warnings.push(`Pano anma akımı ${losses.main} A > 1600 A: hesapla doğrulama kapsam dışı — ${REFS.test}`);
     else if (losses.main > 630 && r?.ok && r.parts === 0) warnings.push('Anma akımı > 630 A: doğrulama ' + REFS.verify.split(' / ')[1] + ' kapsamındadır');
   }
-  return { ok: !!r?.ok, r, losses, bus, warnings, thetaBar, usePanel: !!usePanel, errors: r?.errors || [] };
+  // d3c/cabcheck: cihaz yükseklikleri verilirse her cihazın çevre havası sıcaklığı (Δt profili)
+  let devices = null;
+  if (r?.ok && Array.isArray(opts?.devices) && opts.devices.length) {
+    devices = deviceAmbient(r, opts.devices, { H: st.H, Tlim: st.Tlim });
+    const hot = devices.filter((d) => d.ok === false);
+    if (hot.length) warnings.push(`${hot.length} cihazın bulunduğu yükseklikte iç hava ${fmtN(Math.max(...hot.map((d) => d.T)), 1)} °C > sınır (${hot.slice(0, 4).map((d) => d.tag || d.key).join(', ')}${hot.length > 4 ? '…' : ''})`);
+  }
+  return { ok: !!r?.ok, r, losses, bus, warnings, thetaBar, usePanel: !!usePanel, errors: r?.errors || [], devices };
+}
+
+// ---------------- d3c/cabcheck: yüksekliğe göre iç hava sıcaklığı ----------------
+
+/**
+ * Göreli yükseklikte (z = h_cihaz / H, 0…1) hava sıcaklık artışı Δt(z) — IEC TR 60890 profili:
+ *   Ae > 1,25 m²: 0,5H'de Δt0,5, 1,0H'de Δt1,0, arası doğrusal;
+ *   Ae ≤ 1,25 m²: 0,5H'de Δt0,5, 0,75H'de Δt1,0 (üst değere ulaşır), 0,75H üstü sabit.
+ *   Alt yarı (z < 0,5) için yöntem ayrı değer vermez — Δt0,5 alınır (güvenli taraf; kabul, doğrulanmalı).
+ * @param {object} r iec60890 sonucu (dt05, dt10, large)
+ */
+export function airRiseAt(r, z) {
+  const t = Math.max(0, Math.min(1, num(z, 1)));
+  const a = r.dt05, b = r.dt10;
+  if (t <= 0.5) return a;
+  if (r.large) return a + (b - a) * (t - 0.5) / 0.5;
+  return t >= 0.75 ? b : a + (b - a) * (t - 0.5) / 0.25;
+}
+
+/**
+ * Cihaz çevre sıcaklıkları: T = Ta + Δt(z_üst / H). z_üst: cihaz üst kenarının muhafaza tabanından yüksekliği [mm].
+ * Cihazın kendi sınırı (Tlim) verilmezse pano sınırı alınır.
+ * @param {object} r iec60890 sonucu · @param {[{key, tag?, zTop, Tlim?}]} devices · @param {{H (mm), Tlim}} o
+ * @returns {[{key, tag, zTop, z, dt, T, Tlim, ok}]}
+ */
+export function deviceAmbient(r, devices, { H, Tlim } = {}) {
+  const Hm = pos(H);
+  return (devices || []).map((d) => {
+    const z = Hm ? Math.max(0, Math.min(1, num(d.zTop, Hm) / Hm)) : 1;
+    const dt = airRiseAt(r, z);
+    const T = r.Ta + dt;
+    const lim = num(d.Tlim, num(Tlim, r.Tlim));
+    return { key: d.key, tag: d.tag || '', label: d.label || '', zTop: num(d.zTop, null), z: Math.round(z * 1000) / 1000, dt, T, Tlim: lim, ok: isFinite(lim) ? T <= lim + 1e-9 : null };
+  });
 }
 
 /** Görüntüleme/rapor için adım adım bağıntılar */

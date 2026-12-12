@@ -9,6 +9,9 @@
 // Dağıtılan jenerik ölçüler "tipik" diye işaretlidir ve hiçbir üreticinin verisi değildir — gerçek ölçüler kullanıcı
 // tarafından katalog içe aktarmayla (src/catalog-import.js) girilir.
 import { thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
+// d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
+import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
+import { CABCHECK_CODES } from './rules/cabinet.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -254,6 +257,7 @@ export function normalizeCabinet(cab = {}) {
   if (!c.pins || typeof c.pins !== 'object') c.pins = {};
   if (!Array.isArray(c.extra)) c.extra = [];
   if (!('report' in c)) c.report = false;
+  if (!Array.isArray(c.door)) c.door = []; // d3c/cabcheck: kapı cihazları [{tag, name, x, y, W, H, D, catalogId?}] (ön görünüş koordinatı)
   return c;
 }
 /** Panonun IEC 61439 anma alanları (pn.iec61439 — tembel eklenir; eski projeler etkilenmez) */
@@ -669,13 +673,16 @@ export function ratingCheck(pn, res, rating = panelRating(pn)) {
   };
 }
 
-/** Pano ısıl kontrolü: src/thermal.js (IEC TR 60890) — muhafaza ölçüleri yerleşimden, kayıplar pano cetvelinden */
-export function cabinetThermal(pn, res, enc, thermalSt = null) {
+/**
+ * Pano ısıl kontrolü: src/thermal.js (IEC TR 60890) — muhafaza ölçüleri yerleşimden, kayıplar pano cetvelinden.
+ * opts (d3c/cabcheck): {lookup, extra, devices} → katalog Pv, ek cihaz sabit kayıpları ve cihaz yükseklikleri (thermalAnalysis)
+ */
+export function cabinetThermal(pn, res, enc, thermalSt = null, opts = {}) {
   const st = thermalDefaults(structuredClone(thermalSt && typeof thermalSt === 'object' ? thermalSt : {}));
   st.W = enc.W; st.H = enc.H; st.D = enc.D;
   if (!thermalSt || !('arrangement' in thermalSt)) st.arrangement = enc.mount === 'floor' ? 'free' : 'wall';
   if (!pn || !res) st.src = 'manual';
-  try { return thermalAnalysis(pn, res, st); } catch (err) { return { ok: false, errors: [String(err?.message || err)], warnings: [] }; }
+  try { return thermalAnalysis(pn, res, st, opts || {}); } catch (err) { return { ok: false, errors: [String(err?.message || err)], warnings: [] }; }
 }
 
 // ---------------------------------------------------------------- tam analiz
@@ -696,6 +703,8 @@ export const FINDING_CODES = {
   'PANO.FORM': { severity: 'unchecked', clause: REFS.form, fix: 'İç ayırma biçimini (1…4b) girin' },
   'PANO.IP': { severity: 'warning', clause: `${REFS.ip}; ${REFS.ipMin}`, fix: 'IP kodunu girin/düzeltin (ör. IP54)' },
   'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: 'IK darbe koruma kodunu girin (IK00…IK10)' },
+  // d3c/cabcheck: cihaz yüksekliğine göre ısıl denetim (kod tanımı src/rules/cabinet.js)
+  'PANO.ISI.CIHAZ': { severity: CABCHECK_CODES['PANO.ISI.CIHAZ'].severity, clause: CABCHECK_CODES['PANO.ISI.CIHAZ'].clause, fix: CABCHECK_CODES['PANO.ISI.CIHAZ'].fix },
 };
 const F = (code, message, o = {}) => ({ code, severity: o.severity || FINDING_CODES[code]?.severity || 'warning', clause: o.clause || FINDING_CODES[code]?.clause || '', fix: FINDING_CODES[code]?.fix || null, message, ...o.extra ? { data: o.extra } : {} });
 
@@ -714,12 +723,14 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   const devices = devicesFromPanel(pn || { feeder: {} }, res || { rows: [] }, { lookup: look, settings: s, extra: cab.extra });
   const encList = (enclosures && enclosures.length ? enclosures : genericRecords().filter((r) => r.kind === 'ENCLOSURE'));
   const rating = ratingCheck(pn, res, pn ? panelRating(pn) : RATING_DEFAULTS);
+  // d3c/cabcheck: katalog Pv (lookup) ve ek cihazların sabit kayıpları ısıl hesaba otomatik girer
+  const thOpts = { lookup: look, extra: extraLossRows(cab.extra, look) };
   let enc = null, selection = null, encRec = null;
   if (cab.mode === 'catalog' && cab.enclosureId) { encRec = look(cab.enclosureId); enc = enclosureOf(encRec); }
   if (!enc && cab.mode === 'manual') enc = manualEnclosure(cab.enclosure);
   if (!enc) {
     const useTh = s.thermal !== false && pn && res;
-    const accept = useTh ? (e) => { const t = cabinetThermal(pn, res, e, thermalSt); return !t.ok || t.r?.okDev !== false ? true : `ısıl: ${fmtN(t.r.Tdev, 1)} °C > ${fmtN(t.r.Tlim, 1)} °C`; } : null;
+    const accept = useTh ? (e) => { const t = cabinetThermal(pn, res, e, thermalSt, thOpts); return !t.ok || t.r?.okDev !== false ? true : `ısıl: ${fmtN(t.r.Tdev, 1)} °C > ${fmtN(t.r.Tlim, 1)} °C`; } : null;
     selection = selectEnclosure(devices, encList, { ductH, ductV, settings: s, pins: cab.pins, railRec, accept });
     if (!selection.enc && accept) { const s2 = selectEnclosure(devices, encList, { ductH, ductV, settings: s, pins: cab.pins, railRec }); if (s2.enc) { s2.thermalFail = true; s2.tried = selection.tried; selection = s2; } }
     enc = selection.enc;
@@ -730,7 +741,11 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   const clashes = detectClashes(layout, pack.placed);
   const fill = ductFill(layout, pack.placed, { fillWarn: num(s.fillWarn, 0.4), fillMax: num(s.fillMax, 0.5), wireOd: s.wireOd });
   const depth = depthCheck(enc, devices, { plateOffset: s.plateOffset, doorGap: s.doorGap, railH: pos(railRec?.mech?.H) ?? 7.5 });
-  const thermal = s.thermal !== false ? cabinetThermal(pn, res, enc, thermalSt) : null;
+  const thermal = s.thermal !== false ? cabinetThermal(pn, res, enc, thermalSt, { ...thOpts, devices: deviceHeights({ layout, pack }) }) : null;
+  // d3c/cabcheck: 2,5B çakışma (kapı arkası derinliği, kapı cihazları) ve ısı yoğunluğu haritası
+  const model25 = modelFromAnalysis({ enc, layout, pack, railRec, cab });
+  const clashes25 = collisions25d(model25);
+  const heat = thermal?.ok && thermal.losses ? heatDensity({ layout, pack }, thermal.losses.rows) : null;
   // ---- bulgular ----
   const findings = [];
   for (const e of layout.errors) findings.push(F('PANO.YERLESIM', e));
@@ -740,6 +755,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     findings.push(F(code, c.msg, { extra: { kind: c.code, a: c.a, b: c.b ?? null } }));
   }
   for (const d of fill) if (d.status !== 'ok') findings.push(F('PANO.KANAL', `Kanal ${d.id} (${d.orient === 'v' ? 'dikey' : 'yatay'}) doluluğu %${fmtN(d.fill * 100, 0)} > %${fmtN((d.status === 'over' ? s.fillMax : s.fillWarn) * 100, 0)} (${d.n} iletken)`, { severity: d.status === 'over' ? 'error' : 'warning' }));
+  for (const c of clashes25) findings.push(F(c.code, c.msg, { extra: { kind: c.kind, a: c.a, b: c.b ?? null, ...c.data } }));
   if (!depth.ok) findings.push(F('PANO.DERINLIK', `Muhafaza derinliği ${fmtN(enc.D, 0)} mm < gerekli ${fmtN(depth.need, 0)} mm (en derin cihaz + ray ${fmtN(depth.dmax, 1)} mm)`));
   if (pack.reserveShort && !pack.unplaced.length) findings.push(F('PANO.YEDEK', `Ray yedeği %${fmtN(pack.spare * 100, 0)} < hedef %${fmtN(s.reserve * 100, 0)}`));
   if (selection && !selection.enc) findings.push(F('PANO.YERLESIM', `Katalogda uygun muhafaza bulunamadı (${selection.tried.length} aday denendi) — en büyüğü gösteriliyor`));
@@ -767,8 +783,10 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   }
   if (thermal?.ok && thermal.r?.okDev === false) findings.push(F('PANO.ISI', `IEC TR 60890: cihaz seviyesinde iç hava ${fmtN(thermal.r.Tdev, 1)} °C > ${fmtN(thermal.r.Tlim, 1)} °C (P = ${fmtN(thermal.r.P, 0)} W, Ae = ${fmtN(thermal.r.Ae, 2)} m²)`));
   else if (thermal && !thermal.ok && pn && res) findings.push(F('PANO.ISI', 'Isıl hesap yapılamadı: ' + (thermal.errors || []).join('; '), { severity: 'unchecked' }));
+  const hot = (thermal?.devices || []).filter((d) => d.ok === false);
+  if (hot.length) findings.push(F('PANO.ISI.CIHAZ', `${hot.length} cihazın üst kenarı yüksekliğinde iç hava sınırı aşıyor: ${hot.slice(0, 6).map((d) => `${d.tag} ${fmtN(d.T, 1)} °C (${fmtN(d.zTop, 0)} mm)`).join(', ')}${hot.length > 6 ? '…' : ''} > ${fmtN(hot[0].Tlim, 1)} °C`, { extra: { keys: hot.map((d) => d.key) } }));
   for (const f of findings) if (!SEV[f.severity]) f.severity = 'warning';
-  return { cab, pn: pn || null, enc, encRec, selection, devices, layout, pack, clashes, fill, depth, rating, thermal, findings, ductH, ductV, railRec };
+  return { cab, pn: pn || null, enc, encRec, selection, devices, layout, pack, clashes, fill, depth, rating, thermal, findings, ductH, ductV, railRec, clashes25, model25, heat };
 }
 
 // ---------------------------------------------------------------- malzeme listesi ve lejant
