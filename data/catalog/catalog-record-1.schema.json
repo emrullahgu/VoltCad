@@ -644,6 +644,12 @@
         "null"
       ]
     },
+    "ex": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
     "internalArc": {
       "type": [
         "object",

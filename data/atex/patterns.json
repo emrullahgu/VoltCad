@@ -1,0 +1,17 @@
+{
+  "schema": "voltcad.atex-patterns/1",
+  "name": "VoltCAD tehlikeli bölge tarama desenleri",
+  "notice": "VoltCAD için özgün tasarım tarama desenleri (acad.pat / acadiso.pat ya da başka bir yazılımın desenleri kullanılmamıştır). Bölge başına ayırt edici desen ve katman rengi; kurumsal bir gösterim standardınız varsa EX-BOLGE-n katmanlarının rengini ve desenini değiştirebilirsiniz.",
+  "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+  "base": 6,
+  "zones": {
+    "0": { "pattern": "VC_EX_0", "color": "#ff2020", "label": "Bölge 0 — sık 45°/135° çapraz" },
+    "1": { "pattern": "VC_EX_1", "color": "#ff8c00", "label": "Bölge 1 — 45° çizgi" },
+    "2": { "pattern": "VC_EX_2", "color": "#e6c200", "label": "Bölge 2 — kesikli 45° çizgi" },
+    "20": { "pattern": "VC_EX_20", "color": "#a0522d", "label": "Bölge 20 — çapraz + nokta" },
+    "21": { "pattern": "VC_EX_21", "color": "#c08a2d", "label": "Bölge 21 — 135° çizgi + nokta" },
+    "22": { "pattern": "VC_EX_22", "color": "#c8aa78", "label": "Bölge 22 — seyrek kaydırmalı nokta" }
+  },
+  "source": { "layer": "EX-KAYNAK", "color": "#ff00ff" },
+  "pat": ";; VoltCAD tehlikeli bölge desenleri (özgün, GPL-3.0-or-later). Birim: desen birimi; taban çizgi aralığı 6.\n*VC_EX_0, Bölge 0 - sık 45/135 çapraz\n45, 0,0, 0,4\n135, 0,0, 0,4\n*VC_EX_1, Bölge 1 - 45 derece çizgi\n45, 0,0, 0,6\n*VC_EX_2, Bölge 2 - kesikli 45 derece çizgi\n45, 0,0, 4.5,6, 9,-4.5\n*VC_EX_20, Bölge 20 - çapraz + nokta\n45, 0,0, 0,6\n135, 0,0, 0,6\n0, 0,2.1213203436, 4.2426406871,4.2426406871, 0,-8.4852813742\n*VC_EX_21, Bölge 21 - 135 derece çizgi + nokta\n135, 0,0, 0,6\n0, 2.1213203436,0, 4.2426406871,4.2426406871, 0,-8.4852813742\n*VC_EX_22, Bölge 22 - seyrek kaydırmalı nokta\n0, 0,0, 4,6, 0,-8\n"
+}

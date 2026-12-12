@@ -1,0 +1,14 @@
+{
+  "schema": "voltcad.atex-substances/1",
+  "name": "Kurgusal örnek maddeler",
+  "notice": "KURGUSAL örnek kayıtlar (gerçek bir maddeye ait değildir): yalnız EXBOLGE ve kural denetimini denemek içindir. Gerçek grup, tutuşma sıcaklığı, LFL ve bağıl yoğunluk değerleri maddenin güvenlik bilgi formundan (SDS) ya da IEC 60079-20-1 verisinden alınmalı ve doğrulanmalıdır.",
+  "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+  "items": [
+    { "name": "Örnek gaz A (kurgusal, IIA)", "group": "IIA", "ait_C": 450, "lfl_pct": 2, "rd": 1.5, "source": "kurgusal örnek" },
+    { "name": "Örnek gaz B (kurgusal, IIB)", "group": "IIB", "ait_C": 280, "lfl_pct": 3, "rd": 1.0, "source": "kurgusal örnek" },
+    { "name": "Örnek gaz C (kurgusal, IIC)", "group": "IIC", "ait_C": 500, "lfl_pct": 4, "rd": 0.2, "source": "kurgusal örnek" },
+    { "name": "Örnek buhar D (kurgusal, düşük tutuşma sıcaklığı)", "group": "IIB", "ait_C": 130, "lfl_pct": 1.5, "rd": 2.5, "source": "kurgusal örnek" },
+    { "name": "Örnek toz E (kurgusal, IIIB)", "group": "IIIB", "tcl_C": 450, "t5_C": 300, "source": "kurgusal örnek" },
+    { "name": "Örnek iletken toz F (kurgusal, IIIC)", "group": "IIIC", "tcl_C": 600, "t5_C": 350, "source": "kurgusal örnek" }
+  ]
+}
