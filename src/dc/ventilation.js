@@ -13,13 +13,14 @@
 //   Akü yakınında güvenlik mesafesi (yarıküresel yayılım):  d = 28,8 · ∛Igas · ∛Crt  [mm]
 // Igas için verilen değerler TİPİKTİR (standart tablosundan kullanıcı doğrulamalıdır).
 import { CHEMS } from './battery.js';
+import { t } from '../i18n.js';
 
 export const VENT_REF = {
   std: 'IEC 62485-2 (EN IEC 62485-2)',
   Q: 'Q = 0,05 · n · Igas · Crt · 10⁻³ m³/h',
-  A: 'A = 28 · Q cm² (doğal havalandırma)',
+  A: t('A = 28 · Q cm² (doğal havalandırma)'),
   d: 'd = 28,8 · ∛Igas · ∛Crt mm',
-  verify: 'Madde numaraları ve Igas tablo değerleri baskıya göre doğrulanmalı.',
+  verify: t('Madde numaraları ve Igas tablo değerleri baskıya göre doğrulanmalı.'),
 };
 export const V_DILUTION = 24, Q_H2 = 0.42e-3, S_SAFETY = 5;
 export const VQS = V_DILUTION * Q_H2 * S_SAFETY; // 0,0504
@@ -35,8 +36,8 @@ const numOr = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? 
 export function ventilation(p = {}) {
   const errors = [], warnings = [];
   const n = numOr(p.n), C = numOr(p.Crt_Ah);
-  if (!(n > 0)) errors.push('Hücre sayısı n pozitif olmalı');
-  if (!(C > 0)) errors.push('Anma kapasitesi Crt pozitif olmalı');
+  if (!(n > 0)) errors.push(t('Hücre sayısı n pozitif olmalı'));
+  if (!(C > 0)) errors.push(t('Anma kapasitesi Crt pozitif olmalı'));
   let Igas = numOr(p.Igas), src = 'girdi';
   if (!(Igas > 0)) {
     const Ic = numOr(p.Icharge), fg = numOr(p.fg), fs = numOr(p.fs, 5);
@@ -44,8 +45,8 @@ export function ventilation(p = {}) {
     else {
       const ch = CHEMS[p.chem] || CHEMS['PbA-VRLA'];
       Igas = p.mode === 'boost' ? ch.IgasBoost : ch.IgasFloat;
-      src = `tipik (${ch.label}, ${p.mode === 'boost' ? 'hızlı şarj' : 'tampon şarj'})`;
-      warnings.push('Igas tipik değerden alındı — IEC 62485-2 tablosundan / üretici verisinden doğrulayın');
+      src = t('tipik ({label}, {mode})', { label: ch.label, mode: p.mode === 'boost' ? t('hızlı şarj') : t('tampon şarj') });
+      warnings.push(t('Igas tipik değerden alındı — IEC 62485-2 tablosundan / üretici verisinden doğrulayın'));
     }
   }
   if (errors.length) return { ok: false, errors, warnings };
