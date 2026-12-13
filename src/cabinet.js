@@ -12,7 +12,7 @@ import { thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
 import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
-import { t, tOut, numLocale, tn } from './i18n.js';
+import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -92,6 +92,8 @@ const EPS = 1e-6;
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
 export const fmtN = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+/** Çizime / ürün listesine / lejanta yazılan sayı (belgenin çıktı dili) */
+export const fmtNOut = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------------------------------------------------------------- jenerik katalog paketi (data/catalog/generic/pano.json)
@@ -340,7 +342,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
       const tw = terminalWidth(S);
       for (let i = 0; i < cores; i++) {
         const pe = i === cores - 1 && cores >= 3;
-        add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtN(S, 2), pe: pe ? ' PE' : '', no }), termLabel: tOut('Klemens {s} mm²', { s: fmtN(S, 2) }), group: 'X', kind: 'TERMINAL', role: 'X',
+        add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(S, 2) }), group: 'X', kind: 'TERMINAL', role: 'X',
           w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1 });
       }
     }
@@ -825,23 +827,23 @@ export function legendRows(A) {
     if (p.role === 'X') { const k = `${p.w}`; const t = term.get(k) || { w: p.w, n: 0, label: p.termLabel ?? p.label.replace(/ \(devre.*$/, '').replace(/ PE$/, '') }; t.n++; term.set(k, t); continue; }
     rows.push({ pos: rows.length + 1, key: p.key, tag: p.tag, label: p.label, modules: p.modules, w: p.w, rail: p.rail, qty: 1 });
   }
-  for (const t of term.values()) rows.push({ pos: rows.length + 1, key: `X:${t.w}`, tag: '-X1', label: tOut('{label} (genişlik {w} mm)', { label: t.label, w: fmtN(t.w, 1) }), modules: null, w: t.w, rail: null, qty: t.n });
+  for (const t of term.values()) rows.push({ pos: rows.length + 1, key: `X:${t.w}`, tag: '-X1', label: tOut('{label} (genişlik {w} mm)', { label: t.label, w: fmtNOut(t.w, 1) }), modules: null, w: t.w, rail: null, qty: t.n });
   return rows;
 }
 /** Malzeme listesi: muhafaza, plaka, ray, kanal (m), cihaz ve klemens adetleri */
 export function bomRows(A) {
   const out = [];
   const { enc, layout } = A;
-  out.push({ item: tOut('Muhafaza {w}×{h}×{d} mm', { w: enc.W, h: enc.H, d: enc.D }) + (enc.id ? ` (${enc.id})` : ''), qty: 1, unit: tOut('ad') });
-  out.push({ item: tOut('Montaj plakası {w}×{h} mm', { w: fmtN(enc.plate.W, 0), h: fmtN(enc.plate.H, 0) }), qty: 1, unit: tOut('ad') });
+  out.push({ item: tOut('Muhafaza {w}×{h}×{d} mm', { w: enc.W, h: enc.H, d: enc.D }) + (enc.id ? ` (${enc.id})` : ''), qty: 1, unit: tcOut('birim', 'ad') });
+  out.push({ item: tOut('Montaj plakası {w}×{h} mm', { w: fmtNOut(enc.plate.W, 0), h: fmtNOut(enc.plate.H, 0) }), qty: 1, unit: tcOut('birim', 'ad') });
   const railLen = layout.rails.filter((r) => r.kind === 'rail').reduce((a, r) => a + (r.x1 - r.x0), 0);
   if (railLen > 0) out.push({ item: tOut('TH35 ray {profile}', { profile: A.railRec?.mech?.cabinet?.profile || 'TH35-7.5' }), qty: r2(railLen / 1000), unit: 'm' });
   const dl = new Map();
   for (const d of layout.ducts) { const k = `${d.duct.w}×${d.duct.h}`; dl.set(k, (dl.get(k) || 0) + (d.orient === 'v' ? d.h : d.w)); }
   for (const [k, L] of dl) out.push({ item: tOut('Kablo kanalı {size} mm', { size: k }), qty: r2(L / 1000), unit: 'm' });
   const dev = new Map();
-  for (const p of A.pack.placed) { const k = p.role === 'X' ? tOut('Klemens genişlik {w} mm', { w: fmtN(p.w, 1) }) : p.bom || p.label; dev.set(k, (dev.get(k) || 0) + 1); }
-  for (const [k, n] of dev) out.push({ item: k, qty: n, unit: tOut('ad') });
+  for (const p of A.pack.placed) { const k = p.role === 'X' ? tOut('Klemens genişlik {w} mm', { w: fmtNOut(p.w, 1) }) : p.bom || p.label; dev.set(k, (dev.get(k) || 0) + 1); }
+  for (const [k, n] of dev) out.push({ item: k, qty: n, unit: tcOut('birim', 'ad') });
   return out;
 }
 export function bomCsv(A, sep = ';') {
@@ -920,17 +922,17 @@ export function frontViewEntities(A, { k = 1, th = 5, title = null } = {}) {
     line(x0, y1, xd + 3 * dir, y1, LAYERS.dim); line(x0, y2, xd + 3 * dir, y2, LAYERS.dim); line(xd, y1 - 3, xd, y2 + 3, LAYERS.dim);
     tick(xd, y1); tick(xd, y2); text(label, xd - 2, (y1 + y2) / 2, th * 0.8, LAYERS.dim, 1, 0, Math.PI / 2);
   };
-  dimH(0, enc.W, 0, -12 - th, `${fmtN(enc.W, 0)}`);
-  dimV(0, enc.H, 0, -12 - th, `${fmtN(enc.H, 0)}`);
+  dimH(0, enc.W, 0, -12 - th, `${fmtNOut(enc.W, 0)}`);
+  dimV(0, enc.H, 0, -12 - th, `${fmtNOut(enc.H, 0)}`);
   // ray aralıkları (sağda zincir ölçü)
   const ys = [0, ...layout.rails.map((r) => py + r.y).sort((a, b) => a - b), enc.H];
-  for (let i = 0; i < ys.length - 1; i++) dimV(ys[i], ys[i + 1], enc.W, enc.W + 12 + th, fmtN(ys[i + 1] - ys[i], 0));
-  text(`D = ${fmtN(enc.D, 0)} mm`, enc.W, -12 - th * 3, th * 0.8, LAYERS.dim, 2, 0);
+  for (let i = 0; i < ys.length - 1; i++) dimV(ys[i], ys[i + 1], enc.W, enc.W + 12 + th, fmtNOut(ys[i + 1] - ys[i], 0));
+  text(`D = ${fmtNOut(enc.D, 0)} mm`, enc.W, -12 - th * 3, th * 0.8, LAYERS.dim, 2, 0);
   // başlık
   const R = A.rating;
   const t1 = title || tOut('{name} ÖN GÖRÜNÜŞ', { name: A.pn?.name || 'PANO' });
   text(t1, 0, enc.H + th * 3.2, th * 1.4, LAYERS.legend);
-  const sub = [tOut('Muhafaza {w}×{h}×{d} mm', { w: enc.W, h: enc.H, d: enc.D }), R?.IP?.ok ? R.IP.code : null, R?.IK?.ok ? R.IK.code : null, R?.form ? `Form ${R.form}` : null, R?.InA ? `InA ${fmtN(R.InA, 0)} A` : null].filter(Boolean).join('  ·  ');
+  const sub = [tOut('Muhafaza {w}×{h}×{d} mm', { w: enc.W, h: enc.H, d: enc.D }), R?.IP?.ok ? R.IP.code : null, R?.IK?.ok ? R.IK.code : null, R?.form ? `Form ${R.form}` : null, R?.InA ? `InA ${fmtNOut(R.InA, 0)} A` : null].filter(Boolean).join('  ·  ');
   text(sub, 0, enc.H + th * 1.4, th * 0.8, LAYERS.legend);
   // lejant tablosu
   const lx = enc.W + 40 + th * 4, rh = th * 1.6;
@@ -960,12 +962,12 @@ export function summaryLines(A) {
   const out = [];
   const R = A.rating;
   const u = A.pack.use.filter((x) => x.kind === 'rail' && x.role !== 'X');
-  out.push(tOut('Raylar: {n} × {len} mm; doluluk {fill}; yedek %{spare}', { n: u.length, len: fmtN(u[0]?.len ?? 0, 0), fill: u.map((x) => '%' + fmtN(x.ratio * 100, 0)).join(' / ') || '—', spare: fmtN(A.pack.spare * 100, 0) }));
+  out.push(tOut('Raylar: {n} × {len} mm; doluluk {fill}; yedek %{spare}', { n: u.length, len: fmtNOut(u[0]?.len ?? 0, 0), fill: u.map((x) => '%' + fmtNOut(x.ratio * 100, 0)).join(' / ') || '—', spare: fmtNOut(A.pack.spare * 100, 0) }));
   const worst = [...A.fill].sort((a, b) => b.fill - a.fill)[0];
-  if (worst) out.push(tOut('En dolu kanal {id}: %{fill} ({n} iletken)', { id: worst.id, fill: fmtN(worst.fill * 100, 0), n: worst.n }));
-  if (R?.InA) out.push(`Σ Inc·RDF = ${fmtN(R.sumMax, 1)} A ${R.okInA ? '≤' : '>'} InA = ${fmtN(R.InA, 0)} A (RDF ${fmtN(R.rdfDist, 2)})`);
-  if (R?.IkA) out.push(`Ik3 = ${fmtN(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtN(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtN(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtN(R.Ipk, 1)} kA` : ''}`);
-  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtN(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', ','), tdev: fmtN(A.thermal.r.Tdev, 1), tlim: fmtN(A.thermal.r.Tlim, 0) }));
+  if (worst) out.push(tOut('En dolu kanal {id}: %{fill} ({n} iletken)', { id: worst.id, fill: fmtNOut(worst.fill * 100, 0), n: worst.n }));
+  if (R?.InA) out.push(`Σ Inc·RDF = ${fmtNOut(R.sumMax, 1)} A ${R.okInA ? '≤' : '>'} InA = ${fmtNOut(R.InA, 0)} A (RDF ${fmtNOut(R.rdfDist, 2)})`);
+  if (R?.IkA) out.push(`Ik3 = ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
+  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }));
   return out;
 }
 

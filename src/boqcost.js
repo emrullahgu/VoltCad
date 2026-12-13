@@ -292,12 +292,12 @@ export function computeCost(rows, st) {
   let subtotal = 0, waste = 0, labor = 0, nMapped = 0, nUnmapped = 0, nSkipped = 0, nProblem = 0;
   for (const r of rows) {
     const m = st.map?.[r.key] || null;
-    const L = { ...r, ref: m, status: 'unmapped', warnings: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
+    const L = { ...r, ref: m, status: 'unmapped', warnings: [], warningsOut: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
     lines.push(L);
     if (m?.skip) { L.status = 'skip'; nSkipped++; continue; }
     const hit = resolvePrice(st.lists || [], m);
     if (!hit) {
-      if (m?.poz) { L.status = 'missing'; L.warnings.push(t('"{poz}" pozu yüklü fiyat listelerinde yok', { poz: m.poz })); nProblem++; } else nUnmapped++;
+      if (m?.poz) { L.status = 'missing'; L.warnings.push(t('"{poz}" pozu yüklü fiyat listelerinde yok', { poz: m.poz })); L.warningsOut.push(tOut('"{poz}" pozu yüklü fiyat listelerinde yok', { poz: m.poz })); nProblem++; } else nUnmapped++;
       continue;
     }
     nMapped++;
@@ -308,14 +308,14 @@ export function computeCost(rows, st) {
     L.qtyGross = r.qty * (1 + L.wastePct / 100);
     const uf = unitFactor(r.unit, L.priceUnit);
     L.factor = uf.factor;
-    if (!uf.ok) L.warnings.push(t('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) }));
-    else if (uf.warn) L.warnings.push(t('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) }));
-    if (it.price == null) { L.status = 'noprice'; L.warnings.push(t('Pozun birim fiyatı boş')); nProblem++; continue; }
+    if (!uf.ok) { L.warnings.push(t('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); }
+    else if (uf.warn) { L.warnings.push(t('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); }
+    if (it.price == null) { L.status = 'noprice'; L.warnings.push(t('Pozun birim fiyatı boş')); L.warningsOut.push(tOut('Pozun birim fiyatı boş')); nProblem++; continue; }
     const rate = rateOf(st, L.currency);
     L.rate = rate;
     const gross = L.qtyGross * uf.factor * it.price, net = r.qty * uf.factor * it.price;
     if (rate == null) {
-      L.status = 'norate'; L.warnings.push(t('{from} → {to} kuru girilmemiş (toplama katılmadı)', { from: L.currency, to: st.currency })); nProblem++;
+      L.status = 'norate'; L.warnings.push(t('{from} → {to} kuru girilmemiş (toplama katılmadı)', { from: L.currency, to: st.currency })); L.warningsOut.push(tOut('{from} → {to} kuru girilmemiş (toplama katılmadı)', { from: L.currency, to: st.currency })); nProblem++;
       unconverted[L.currency] = round((unconverted[L.currency] || 0) + gross, 2);
       L.amountForeign = round(gross, 2);
       continue;
@@ -351,7 +351,7 @@ export function computeCost(rows, st) {
   };
 }
 
-export const STATUS_TEXT = { ok: '', warn: 'birim uyumsuz', unmapped: N_('eşlenmedi'), missing: N_('poz bulunamadı'), noprice: N_('fiyat yok'), norate: N_('kur yok'), skip: N_('hariç') };
+export const STATUS_TEXT = { ok: '', warn: N_('birim uyumsuz'), unmapped: N_('eşlenmedi'), missing: N_('poz bulunamadı'), noprice: N_('fiyat yok'), norate: N_('kur yok'), skip: N_('hariç') };
 
 /** Maliyet CSV'si (Excel; ; ayraçlı, UTF-8 BOM, ondalık virgül) */
 export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes = [] } = {}) {
@@ -363,7 +363,7 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
       L.poz ? unitLabel(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',
-      [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : '', ...L.warnings].filter(Boolean).join('; ')]);
+      [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : '', ...(L.warningsOut || L.warnings)].filter(Boolean).join('; ')]);
   }
   R.push([], [tOut('Kategori toplamları'), '', '', '', '', '', '', '', '', '', '', '', '', tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Fire payı ({cur})', { cur })]);
   for (const c of cost.byCat) R.push([tOut(c.cat), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(c.amount), csvNum(c.labor), csvNum(c.material), csvNum(c.waste)]);

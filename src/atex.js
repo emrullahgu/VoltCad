@@ -11,7 +11,7 @@
 //   ortam sıcaklığı        IEC 60079-0 (işaretsiz Ta aralığı −20 °C … +40 °C)
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
-import { t, tOut, N_, numLocale } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 // ---------------------------------------------------------------- sabitler
 
@@ -90,6 +90,7 @@ const num = (v) => {
   return m ? +m[1].replace(',', '.').replace('−', '-') : null;
 };
 const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmtOut = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 export const zoneKey = (z) => { const k = String(z ?? '').trim().replace(/^(bölge|bolge|zone|z)\s*/i, ''); return ZONE_KEYS.includes(k) ? k : null; };
 export const isGasZone = (z) => ZONES[zoneKey(z)]?.atm === 'G';
 export const isDustZone = (z) => ZONES[zoneKey(z)]?.atm === 'D';
@@ -657,11 +658,11 @@ export const LIST_FIELDS = [
   { key: 'result', get label() { return tOut('Sonuç'); } }, { key: 'codes', get label() { return tOut('Bulgular'); } },
 ];
 
-/** Satırın "gerekli" metni: "Bölge 1 · Gb · IIB · ≤ 280 °C" */
+/** Satırın "gerekli" metni: "Bölge 1 · Gb · IIB · ≤ 280 °C" (Ex listesi / CSV: belgenin çıktı dili) */
 export function requirementText(req) {
   const p = [];
-  if (req?.gas) { const r = req.gas, lim = gasTempLimit(r); p.push([ZONES[r.zone].label, r.req, r.group ? r.group + (r.h2 ? '+H2' : '') : 'grup ?', lim != null ? `≤ ${fmt(lim, 0)} °C` : 'T ?'].join(' · ')); }
-  if (req?.dust) { const r = req.dust, lim = dustTempLimit(r).limit; p.push([ZONES[r.zone].label, r.req, r.group || 'grup ?', lim != null ? `≤ ${fmt(lim, 0)} °C` : 'T ?'].join(' · ')); }
+  if (req?.gas) { const r = req.gas, lim = gasTempLimit(r); p.push([zoneLabelOut(r.zone), r.req, r.group ? r.group + (r.h2 ? '+H2' : '') : tOut('grup ?'), lim != null ? `≤ ${fmtOut(lim, 0)} °C` : 'T ?'].join(' · ')); }
+  if (req?.dust) { const r = req.dust, lim = dustTempLimit(r).limit; p.push([zoneLabelOut(r.zone), r.req, r.group || tOut('grup ?'), lim != null ? `≤ ${fmtOut(lim, 0)} °C` : 'T ?'].join(' · ')); }
   return p.join(' / ');
 }
 

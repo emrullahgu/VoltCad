@@ -262,12 +262,15 @@ export function ieee80(o) {
   };
 }
 
+const tUi = t, fmtNUi = fmtN;
 /**
  * Hesap adımları (arayüz ve rapor ortak): [{group}] | [{sym, formula, v, unit, dg, eq}]
  * v: sayı (biçimlendirme çağıranda), eq: kesin bilinen IEEE 80-2013 denklem numarası ya da ''.
+ * out: true → PDF raporu için belgenin çıktı dili (tOut, çıktı sayı biçimi); varsayılan arayüz dili.
  */
-export function calcSteps(r) {
+export function calcSteps(r, { out = false } = {}) {
   if (!r?.ok) return [];
+  const t = out ? tOut : tUi, fmtN = out ? fmtNOut : fmtNUi; // aşağıdaki t() / fmtN() çağrıları bu seçime uyar
   const S = [];
   const G = (g) => S.push({ group: g });
   const R = (sym, formula, v, unit = '', dg = 3, eq = '') => S.push({ sym, formula, v, unit, dg, eq });

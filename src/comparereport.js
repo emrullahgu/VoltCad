@@ -1,6 +1,6 @@
 // Karşılaştırma raporu (PDF) — saf mantık, DOM yok. Veri: src/compare.js compareDocs sonucu. Düzen motoru: src/pdfdoc.js.
 import { PdfDoc } from './pdfdoc.js';
-import { KINDS, KIND_LABEL, MATCH_LABEL, summaryText, describeChange, entityLabel, fmtValue, statsOf } from './compare.js';
+import { KINDS, kindLabelOut, matchLabelOut, summaryText, describeChange, entityLabel, fmtValue, fieldLabel, statsOf } from './compare.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 
 const num = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }));
@@ -13,6 +13,9 @@ const RGB = { added: '0.1 0.55 0.2', deleted: '0.8 0.1 0.1', modified: '0.6 0.45
  */
 export async function buildComparePdf(res, meta = {}) {
   const s = res.stats || statsOf(res);
+  // rapor metinleri belgenin çıktı dilinde (tOut); arayüz dilindeki KIND_LABEL / MATCH_LABEL kullanılmaz
+  const KIND_LABEL = kindLabelOut(), MATCH_LABEL = matchLabelOut(), O = { out: true };
+  const fv = (v) => fmtValue(v, 60, O);
   const D = new PdfDoc({ header: tOut('VoltCAD — Çizim karşılaştırma raporu'), footer: `${meta.a || ''} / ${meta.b || ''}`.slice(0, 120), title: tOut('Karşılaştırma raporu') });
   D.heading(tOut('Çizim karşılaştırma raporu'), 1);
   D.kv([
@@ -27,7 +30,7 @@ export async function buildComparePdf(res, meta = {}) {
     ...(res.ignore?.length ? [[tOut('Yok sayılan'), res.ignore.join(', ')]] : []),
   ]);
   if (res.handlesUnrelated) D.para(tOut('Not: iki dosyanın tutamaçları (handle) ilişkisiz göründüğü için tutamaç eşlemesi kullanılmadı.'), 8.5, { color: '0.45 0.3 0' });
-  D.para(summaryText(res), 10, { bold: true });
+  D.para(summaryText(res, O), 10, { bold: true });
 
   D.heading(tOut('Özet'), 2);
   D.table([{ t: tOut('Değişiklik'), w: 50 }, { t: tOut('Adet'), w: 20, align: 'right' }], [
@@ -44,7 +47,7 @@ export async function buildComparePdf(res, meta = {}) {
     const rows = res.items.slice(0, max).map((it) => {
       const b = it.bbox;
       const xy = b ? `${num((b[0] + b[2]) / 2)}; ${num((b[1] + b[3]) / 2)}` : '';
-      return { cells: [String(it.n), KIND_LABEL[it.kind], entityLabel(it), String(it.layer ?? ''), xy, describeChange(it) || '—'], colors: [null, RGB[it.kind]] };
+      return { cells: [String(it.n), KIND_LABEL[it.kind], entityLabel(it), String(it.layer ?? ''), xy, describeChange(it, O) || '—'], colors: [null, RGB[it.kind]] };
     });
     D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Değişiklik'), w: 18 }, { t: tOut('Nesne'), w: 26 }, { t: tOut('Katman'), w: 22 }, { t: tOut('Konum (X; Y)'), w: 28 }, { t: tOut('Ayrıntı'), w: 70 }], rows, { pt: 7.5 });
     if (res.items.length > max) D.para(tOut('… {n} satır daha (tam liste CSV raporunda).', { n: res.items.length - max }), 8);
@@ -61,7 +64,7 @@ export async function buildComparePdf(res, meta = {}) {
   if (res.layers.length) {
     D.heading(tOut('Katman farkları'), 2);
     D.table([{ t: tOut('Katman'), w: 40 }, { t: tOut('Değişiklik'), w: 20 }, { t: tOut('Ayrıntı'), w: 100 }],
-      res.layers.map((L) => ({ cells: [L.name, KIND_LABEL[L.kind], L.fields.map((f) => `${f.label}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(' · ') || '—'], colors: [null, RGB[L.kind]] })), { pt: 7.5 });
+      res.layers.map((L) => ({ cells: [L.name, KIND_LABEL[L.kind], L.fields.map((f) => `${fieldLabel(f, { out: true, layer: true })}: ${fv(f.from)} → ${fv(f.to)}`).join(' · ') || '—'], colors: [null, RGB[L.kind]] })), { pt: 7.5 });
   }
   if (res.blocks.length) {
     D.heading(tOut('Blok tanımı farkları'), 2);
@@ -73,10 +76,10 @@ export async function buildComparePdf(res, meta = {}) {
     for (const p of res.panels) {
       D.para(`${p.name} — ${KIND_LABEL[p.kind]}`, 9.5, { bold: true });
       const rows = [];
-      for (const f of p.props) rows.push([tOut('Pano'), '', f.key, fmtValue(f.from), fmtValue(f.to)]);
+      for (const f of p.props) rows.push([tOut('Pano'), '', f.key, fv(f.from), fv(f.to)]);
       for (const r of p.rows.added) rows.push({ cells: [KIND_LABEL.added, String(r.no ?? ''), String(r.desc ?? ''), '—', `${r.P ?? ''} kW`], colors: [RGB.added] });
       for (const r of p.rows.deleted) rows.push({ cells: [KIND_LABEL.deleted, String(r.no ?? ''), String(r.desc ?? ''), `${r.P ?? ''} kW`, '—'], colors: [RGB.deleted] });
-      for (const c of p.rows.changed) rows.push({ cells: [KIND_LABEL.modified, String(c.no), c.field, fmtValue(c.from), fmtValue(c.to)], colors: [RGB.modified] });
+      for (const c of p.rows.changed) rows.push({ cells: [KIND_LABEL.modified, String(c.no), c.field, fv(c.from), fv(c.to)], colors: [RGB.modified] });
       if (rows.length) D.table([{ t: tOut('Satır'), w: 20 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 40 }, { t: tOut('Sonra'), w: 40 }], rows, { pt: 7.5 });
     }
   }
