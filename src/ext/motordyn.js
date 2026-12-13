@@ -305,7 +305,7 @@ function dynResultNodes(D, { h, f, tbl, td, title }) {
     out.push(title(`Zaman serisi — ${sel.name}`));
     const svg = plotSvg(sel);
     if (svg) out.push(h('div', { style: 'margin:4px 0', 'data-md': 'plot', html: svg }));
-    if (sel.mdl.fit) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Uydurulan devre: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — moment düzeltmesiyle etiket değerlerine oturtuldu; uyum hatası %{v5}.', { TN: f(sel.mdl.fit.res.TN, 2), TLR: f(sel.mdl.fit.res.TLR, 2), Tmax: f(sel.mdl.fit.res.Tmax, 2), sk: f(sel.mdl.fit.res.sk, 3), v5: f(sel.mdl.fit.err * 100, 1) })));
+    if (sel.mdl.fit) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Uydurulan devre: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — moment düzeltmesiyle etiket değerlerine oturtuldu; uyum hatası %{err}.', { TN: f(sel.mdl.fit.res.TN, 2), TLR: f(sel.mdl.fit.res.TLR, 2), Tmax: f(sel.mdl.fit.res.Tmax, 2), sk: f(sel.mdl.fit.res.sk, 3), err: f(sel.mdl.fit.err * 100, 1) })));
     out.push(tbl([t('Bara'), 'Sk MVA', t('U önce %'), t('Çökme t=0 %'), t('En büyük çökme %'), t('U son %')], sel.buses.map((b) => h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Sk, 2)), td(f(b.pre, 2)), td(f(b.dip0, 2)), td(f(b.dipMax, 2)), td(f(b.end, 2))))));
   }
   return out;
@@ -404,7 +404,7 @@ export function flkReport(Dd, F, { top = 30 } = {}) {
   Dd.heading(tOut('Gerilim dalgalanması / flicker'), 2);
   Dd.kv([
     [tOut('Yöntem'), tOut('Analitik yöntem: tf = 2,3·(F·dmax)^3,2; Pst = (Σtf/Tp)^(1/3,2); Plt = (ΣPst³/12)^(1/3)')],
-    [tOut('Sınırlar'), tOut('Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {v5} ms (kullanıcı eşiği)', { pst: rf(L.pst), plt: rf(L.plt), dmax: rf(L.dmax, 1), dc: rf(L.dc, 1), v5: rf(L.tmax * 1000, 0) })],
+    [tOut('Sınırlar'), tOut('Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} ms (kullanıcı eşiği)', { pst: rf(L.pst), plt: rf(L.plt), dmax: rf(L.dmax, 1), dc: rf(L.dc, 1), tmax: rf(L.tmax * 1000, 0) })],
     [tOut('Toplam'), `α = ${F.settings.alpha}: Pst = ${rf(F.total.pst, 3)}, Plt = ${rf(F.total.plt, 3)} — ${F.ok ? tOut('uygun') : tOut('sınır aşıldı')}`],
   ], 8.5, 40);
   if (F.rows.length) Dd.table([{ t: tOut('Kaynak'), w: 34 }, { t: 'd %', w: 9, align: 'right' }, { t: 'F', w: 7, align: 'right' }, { t: tOut('1/saat'), w: 9, align: 'right' }, { t: 'Pst', w: 10, align: 'right' }, { t: 'Plt', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 12 }],

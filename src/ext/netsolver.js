@@ -17,7 +17,7 @@ import { modesOf } from '../net/opmodes.js';
 import { setZbusBackend, zSolveLDL } from '../net/sczbus.js';
 import { zSolveLU } from '../net/sparse.js';
 import { sharedSolver } from '../net/solver.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 import '../net/lfybus.js'; // LF_SOLVERS.ybus kaydı
 
 const KEY = 'netsolver';
@@ -87,7 +87,7 @@ export async function exportDialog() {
       try {
         const c = currentVcnet({ mode: md.value || null, results: false });
         const s = c && vcnetSummary(c.V);
-        info.textContent = s ? t('{buses} bara ({energized} enerjili), {lines} kapalı dal{zero}, {loads} yük — {P} kW / {Q} kVAr, {sources} kaynak', { buses: s.buses, energized: s.energized, lines: s.lines, zero: s.zero ? t(' ({zero} sıfır empedanslı)', { zero: s.zero }) : '', loads: s.loads, P: nf(s.P), Q: nf(s.Q), sources: s.sources }) : t('Ağ kurulamadı');
+        info.textContent = s ? t('{buses} ({energized} enerjili), {lines}{zero}, {loads} — {P} kW / {Q} kVAr, {sources}', { buses: tn('{n} bara', s.buses), energized: s.energized, lines: tn('{n} kapalı dal', s.lines), zero: s.zero ? t(' ({zero} sıfır empedanslı)', { zero: s.zero }) : '', loads: tn('{n} yük', s.loads), P: nf(s.P), Q: nf(s.Q), sources: tn('{n} kaynak', s.sources) }) : t('Ağ kurulamadı');
       } catch (err) { info.textContent = t('Ağ kurulamadı: {message}', { message: err.message }); }
     };
     md.onchange = upd;

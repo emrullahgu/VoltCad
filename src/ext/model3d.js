@@ -8,7 +8,7 @@ import {
   THICK_TYPES, VISUAL_STYLES, getElevation, setElevation, getThickness, setThickness, applyCurrent3D,
   isProfile, extrudeProfile, make3dFace,
 } from '../model3d.js';
-import { t, parseNum, numLocale } from '../i18n.js';
+import { t, tn, parseNum, numLocale } from '../i18n.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
 const cur = { elevation: 0, thickness: 0 };
@@ -59,7 +59,7 @@ registerTool('m3dExtrude', (ed) => {
     return { prompt: 'EXTRUDE' };
   }
   const o = { mode: 'thickness', caps: false, segments: 64, p0: null };
-  const text = () => t('EXTRUDE ({n} profil{skipped}) — Yükseklik yazın veya iki nokta gösterin', { n: ids.length, skipped: skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '' })
+  const text = () => tn('EXTRUDE ({n} profil{skipped}) — Yükseklik yazın veya iki nokta gösterin', ids.length, { skipped: skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '' })
     + t('  [K=Kalınlık (DXF 39) / A=3DFACE ağı / P=Kapak: {caps} / B=Daire bölüm: {segments}]  Yöntem: {mode}', { caps: o.caps ? t('Evet') : t('Hayır'), segments: o.segments, mode: o.mode === 'mesh' ? t('3DFACE ağı') : t('3B kalınlık') });
   const tool = {
     prompt: text(),
@@ -100,8 +100,8 @@ registerTool('m3dExtrude', (ed) => {
       ed.sel.clear(); ed.selectionChanged();
       const u = ed.unitName();
       const msg = o.mode === 'mesh'
-        ? t('EXTRUDE: {n} profil → {nf} 3DFACE (yan yüz{caps}), h = {h} {u}', { n: ids.length, nf, caps: o.caps ? t(' + alt/üst kapak') : '', h: f(h), u })
-        : t('EXTRUDE: {nm} profilin 3B kalınlığı = {h} {u}{caps}', { nm, h: f(h), u, caps: nf ? t(' + {nf} kapak 3DFACE', { nf }) : '' });
+        ? tn('EXTRUDE: {n} profil → {nf} 3DFACE (yan yüz{caps}), h = {h} {u}', ids.length, { nf, caps: o.caps ? t(' + alt/üst kapak') : '', h: f(h), u })
+        : tn('EXTRUDE: {n} profilin 3B kalınlığı = {h} {u}{caps}', nm, { h: f(h), u, caps: nf ? t(' + {nf} kapak 3DFACE', { nf }) : '' });
       ed.finishTool(warns.size ? t('{msg} — Uyarı: {warnings}', { msg, warnings: [...warns].join('; ') }) : msg);
     },
     preview(ctx, r, c) {
@@ -144,7 +144,7 @@ registerTool('m3dFace', (ed) => {
     },
     finish() {
       if (tool.pts.length === 3) tool.emit(3);
-      ed.finishTool(tool.made ? t('3DFACE: {made} yüz oluşturuldu', { made: tool.made }) : t('3DFACE: yüz oluşturulmadı'));
+      ed.finishTool(tool.made ? tn('3DFACE: {n} yüz oluşturuldu', tool.made) : t('3DFACE: yüz oluşturulmadı'));
     },
     preview(ctx, r, c) {
       if (!tool.pts.length) return;

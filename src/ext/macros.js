@@ -21,7 +21,7 @@ import {
 import { buildSchemNet } from '../schemnet.js';
 import { newId, linePath } from '../editor.js';
 import { apply } from '../geometry.js';
-import { t, parseNum } from '../i18n.js';
+import { t, tn, parseNum } from '../i18n.js';
 
 
 // ---------------------------------------------------------------- kütüphane kaynakları
@@ -196,7 +196,7 @@ export function placeMacro(macro, opt = {}, H = getHost()) {
     if (ref?.length) check = compareSignatures(ref, instanceSignature(md, plan.inst.instance, plan.dtMap, sn), { names: false });
   } catch (err) { console.warn('Makro denetimi', err); }
   const joined = status.filter((s) => s.joined).length;
-  const text = t('{name}: {n} nesne{dt}{conn}{check}{warn}', { name: m.name, n: ids.length, dt: dtText ? ` · ${dtText}` : '', conn: status.length ? t(' · {joined}/{total} bağlantı noktası bağlı', { joined, total: status.length }) : '', check: check ? (check.same ? t(' · potansiyeller makroyla eş yapıda') : t(' · dış bağlantılar bazı potansiyelleri birleştirdi')) : '', warn: plan.warnings.length ? t(' · {n} uyarı', { n: plan.warnings.length }) : '' });
+  const text = tn('{name}: {n} nesne{dt}{conn}{check}{warn}', ids.length, { name: m.name, dt: dtText ? ` · ${dtText}` : '', conn: status.length ? tn(' · {joined}/{n} bağlantı noktası bağlı', status.length, { joined }) : '', check: check ? (check.same ? t(' · potansiyeller makroyla eş yapıda') : t(' · dış bağlantılar bazı potansiyelleri birleştirdi')) : '', warn: plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : '' });
   S.lastPlace = { plan, ids, status, check, text };
   schedulePanel();
   return S.lastPlace;
@@ -214,7 +214,7 @@ export function instanceIds(instance, doc = getHost()?.doc) {
 function saveTool(ed) {
   const ids = [...ed.sel];
   return {
-    prompt: t('SEMAMAKROKAYDET — {ids} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)', { ids: ids.length }),
+    prompt: tn('SEMAMAKROKAYDET — {n} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)', ids.length),
     onPoint(p) {
       ed.finishTool(t('Taban noktası alındı'));
       guard(() => saveDialog(ids, { x: p[0], y: p[1] }), 'SEMAMAKROKAYDET');
@@ -234,8 +234,8 @@ async function saveDialog(ids, base) {
     const vlabel = h('input', { value: t('Çok hatlı'), style: 'width:100%' });
     const target = h('select', {}, h('option', { value: 'project' }, t('Proje kütüphanesi (.vcad içinde)')), h('option', { value: 'user' }, t('Kullanıcı kütüphanesi (bu bilgisayar)')), h('option', { value: 'file' }, t('.vmac dosyası')));
     const into = h('select', {}, h('option', { value: '' }, t('— yeni makro —')),
-      ...proj.map((m, i) => h('option', { value: `project:${i}` }, t('Proje: {name} ({variants} varyant)', { name: m.name, variants: m.variants.length }))),
-      ...user.map((m, i) => h('option', { value: `user:${i}` }, t('Kullanıcı: {name} ({variants} varyant)', { name: m.name, variants: m.variants.length }))));
+      ...proj.map((m, i) => h('option', { value: `project:${i}` }, tn('Proje: {name} ({n} varyant)', m.variants.length, { name: m.name }))),
+      ...user.map((m, i) => h('option', { value: `user:${i}` }, tn('Kullanıcı: {name} ({n} varyant)', m.variants.length, { name: m.name }))));
     const ph = h('input', { type: 'checkbox', checked: true });
     const ks = h('input', { type: 'checkbox', checked: false });
     const info = h('div', { class: 'muted' });
@@ -247,7 +247,7 @@ async function saveDialog(ids, base) {
       if (!name.value) name.value = m.name;
     };
     into.onchange = upd; upd();
-    f.append(h('h2', {}, t('Şema makrosu kaydet — {ids} nesne', { ids: ids.length })),
+    f.append(h('h2', {}, tn('Şema makrosu kaydet — {n} nesne', ids.length)),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Ad')), name, h('label', {}, t('Kategori')), cat, h('label', {}, t('Açıklama')), desc,
         h('label', {}, t('Varyant adı')), vlabel, h('label', {}, t('Hedef')), target, h('label', {}, t('Varyant olarak ekle')), into),
       info,
@@ -266,7 +266,7 @@ async function saveDialog(ids, base) {
   else if (res.target === 'user') addToUser(m);
   else await H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]);
   const s = macroSummary(m);
-  H.toast(t('Makro "{name}": {entities} nesne, {devices} cihaz ({placeholders}), {connections} bağlantı noktası{warn}', { name: m.name, entities: s.entities, devices: s.devices, placeholders: s.placeholders.join(' ') || t('yer tutucu yok'), connections: s.connections, warn: r.warnings.length ? t(' — {n} uyarı: {list}', { n: r.warnings.length, list: r.warnings.slice(0, 2).join('; ') }) : '' }));
+  H.toast(t('Makro "{name}": {entities}, {devices} ({placeholders}), {connections}{warn}', { name: m.name, entities: tn('{n} nesne', s.entities), devices: tn('{n} cihaz', s.devices), placeholders: s.placeholders.join(' ') || t('yer tutucu yok'), connections: tn('{n} bağlantı noktası', s.connections), warn: r.warnings.length ? tn(' — {n} uyarı: {list}', r.warnings.length, { list: r.warnings.slice(0, 2).join('; ') }) : '' }));
 }
 const fileName = (s) => String(s || 'makro').replace(/[^\p{L}\p{N}_ -]+/gu, '_').trim().slice(0, 60) || 'makro';
 
@@ -326,7 +326,7 @@ async function insertDialog(preset = null) {
       detail.replaceChildren(
         h('h3', {}, m.name), h('p', { class: 'muted' }, `${SRC_LABEL[cur.source] || ''}${m.category ? ` · ${m.category}` : ''}${m.source ? ` · ${m.source}` : ''}`),
         m.desc ? h('p', {}, m.desc) : '',
-        h('p', { class: 'muted' }, t('{entities} nesne · {devices} cihaz · {connections} bağlantı noktası · {w} × {h} birim', { entities: s.entities, devices: s.devices, connections: s.connections, w: Math.round(s.size[0]), h: Math.round(s.size[1]) })),
+        h('p', { class: 'muted' }, t('{entities} · {devices} · {connections} · {w} × {h} birim', { entities: tn('{n} nesne', s.entities), devices: tn('{n} cihaz', s.devices), connections: tn('{n} bağlantı noktası', s.connections), w: Math.round(s.size[0]), h: Math.round(s.size[1]) })),
         h('div', { class: 'prop-grid' }, h('label', {}, t('Varyant')), vsel,
  h('label', {}, t('Değer seti')), ssel, ...params,
           h('label', {}, t('Döndürme (°)')), rot, h('label', {}, t('Ölçek')), sc),
@@ -418,7 +418,7 @@ function renderPalette(el) {
         h('span', { class: 'muted' }, `${it.macro.variants.length} varyant`),
         btn(t('Yerleştir'), t('Bu makroyu yerleştir'), () => guard(() => insertDialog({ item: it }), 'MAKROYERLES')))),
     ]),
-    S.genericErrors.length ? h('p', { class: 'muted' }, t('{genericErrors} jenerik makro okunamadı', { genericErrors: S.genericErrors.length })) : '',
+    S.genericErrors.length ? h('p', { class: 'muted' }, tn('{n} jenerik makro okunamadı', S.genericErrors.length)) : '',
     h('h4', { style: 'margin:8px 0 2px' }, t('Yerleştirilmiş örnekler ({inst})', { inst: inst.length })),
     ...inst.slice(-50).reverse().map((r) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
       h('span', { style: 'flex:1' }, `${r.name} [${r.variant}]`), h('span', { class: 'muted' }, `${Object.values(r.dts).join(' ')} · ${r.space}`),

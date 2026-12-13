@@ -7,7 +7,7 @@ import {
   defaultTables, validateTables, parseTablesJson, maintenanceFactor, constantIlluminanceFactor, mfCurve, explainLines, roomIndex,
   DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL, LIMITS,
 } from '../light/maintenance.js';
-import { t, tOut } from '../i18n.js';
+import { t, tn, tOut } from '../i18n.js';
 
 const KEY = 'maint';
 const f3 = (v, d = 3) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
@@ -57,7 +57,7 @@ function curveSvg(pts, MF) {
     + `<text x="2" y="${(Y(1) + 4).toFixed(1)}" font-size="10" fill="currentColor">1,00</text>`
     + `<text x="2" y="${(Y(MF) + 4).toFixed(1)}" font-size="10" fill="currentColor">${f3(MF, 2)}</text>`
     + `<text x="30" y="${Hh - 2}" font-size="10" fill="currentColor">0</text>`
-    + `<text x="${W - 60}" y="${Hh - 2}" font-size="10" fill="currentColor">${t('{T} yıl', { T: f3(T, 1) })}</text></svg>`;
+    + `<text x="${W - 60}" y="${Hh - 2}" font-size="10" fill="currentColor">${tn('{T} yıl', +T, { T: f3(T, 1) })}</text></svg>`;
 }
 
 /**

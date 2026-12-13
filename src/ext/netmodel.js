@@ -12,7 +12,7 @@ import {
   sourceEquivalent, modelSummary, natural,
 } from '../net/model.js';
 import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, NORMAL_MODE, feedPath } from '../net/opmodes.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 
 // ---------------- kalıcılık ----------------
 registerNativeHook({
@@ -120,7 +120,7 @@ export async function netDialog(view = 'modes') {
       const S = modelSummary(M);
       body.replaceChildren(
         h('h2', {}, t('Ağ modeli ve işletme modları')),
-        h('p', { class: 'muted', style: 'font-size:12px' }, t('{sources} kaynak, {buses} bara, {couplings} kuplaj, {loads} devre ({kW} kW bağlı), {switches} şalter · Bulgular: {error} hata, {warn} uyarı, {unchecked} denetlenemedi{dirty}', { sources: S.sources, buses: S.buses, couplings: S.couplings, loads: S.loads, kW: nf(S.kW, 3), switches: S.switches, error: A.counts.error, warn: A.counts.warn, unchecked: A.counts.unchecked, dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
+        h('p', { class: 'muted', style: 'font-size:12px' }, t('{counts} · Bulgular: {findings}{dirty}', { counts: [tn('{n} kaynak', S.sources), tn('{n} bara', S.buses), tn('{n} kuplaj', S.couplings), tn('{n} devre ({kW} kW bağlı)', S.loads, { kW: nf(S.kW, 3) }), tn('{n} şalter', S.switches)].join(', '), findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked)].join(', '), dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px' }, tabBtn('model', t('Kaynaklar ve sistem')), tabBtn('modes', t('İşletme modları')), tabBtn('check', t('Denetim ({n})', { n: A.counts.error + A.counts.warn }))),
         view === 'model' ? modelView(M) : view === 'modes' ? modesView(M, A) : checkView(M, A),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
@@ -245,7 +245,7 @@ export async function netDialog(view = 'modes') {
         return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, 'enerjisiz')));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
-        h('div', { class: 'section-title' }, t('Bulgular — {error} hata, {warn} uyarı, {unchecked} denetlenemedi, {info} bilgi', { error: A.counts.error, warn: A.counts.warn, unchecked: A.counts.unchecked, info: A.counts.info })),
+        h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
         A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, t('Bulgu yok.')),
         h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),

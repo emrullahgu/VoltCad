@@ -3,7 +3,10 @@
   "{code}: nesneler başka paftada ({other})": "{code}: objects are on another sheet ({other})",
   "{code}: çizimde karşılığı yok — {where} (pano düzenleyicisi)": "{code}: no counterpart in the drawing — {where} (panel editor)",
   "{code}: çizimde karşılığı yok": "{code}: no counterpart in the drawing",
-  "{code}: {n} nesne seçildi{where}": "{code}: {n} objects selected{where}",
+  "{code}: {n} nesne seçildi{where}": {
+    "one": "{code}: {n} object selected{where}",
+    "other": "{code}: {n} objects selected{where}"
+  },
   "Denetle": "Check",
   "Tüm etkin kural paketlerini şimdi çalıştır (KURALDENETIM)": "Run all enabled rule packs now (KURALDENETIM)",
   "Her değişiklikten sonra gecikmeli yeniden denetim (RULELIVE)": "Re-check with a short delay after every change (RULELIVE)",
@@ -28,10 +31,15 @@
   "Süzgece uyan bulgu yok.": "No findings match the filter.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "No findings: all enabled rules are satisfied.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "Press Check or type KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": "Showing the first {max} of {n} findings — narrow the filter or export to CSV.",
-  "{n} kural çalıştırılamadı": "{n} rules could not be run",
+  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+    "one": "Showing the first {max} of {n} finding — narrow the filter or export to CSV.",
+    "other": "Showing the first {max} of {n} findings — narrow the filter or export to CSV."
+  },
+  "{n} kural çalıştırılamadı": {
+    "one": "{n} rule could not be run",
+    "other": "{n} rules could not be run"
+  },
   "Satıra tıklayın: ilgili nesneler seçilir ve yakınlaşılır.": "Click a row: the related objects are selected and zoomed to.",
-  "{packs} paket, {rules} kural, {ms} ms.": "{packs} packs, {rules} rules, {ms} ms.",
   "Y-bus + seyrek LU": "Y-bus + sparse LU",
   "Yerleşik LDLᵀ (pivotsuz)": "Built-in LDLᵀ (no pivoting)",
   "Seyrek LU (kısmi pivotlu)": "Sparse LU (partial pivoting)",
@@ -39,7 +47,6 @@
   "Kısa devre Z-bus çözücüsü: 0 yerleşik LDLᵀ, 1 seyrek LU, 2 otomatik (LDLᵀ; çözülemezse LU)": "Short-circuit Z-bus solver: 0 built-in LDLᵀ, 1 sparse LU, 2 automatic (LDLᵀ; LU if it fails)",
   "Ağ modeli kurulamadı (pano projesi boş mu?)": "Could not build the network model (is the panel project empty?)",
   "Tümü (dört dosya)": "All (four files)",
-  "{buses} bara ({energized} enerjili), {lines} kapalı dal{zero}, {loads} yük — {P} kW / {Q} kVAr, {sources} kaynak": "{buses} buses ({energized} energized), {lines} closed branches{zero}, {loads} loads — {P} kW / {Q} kvar, {sources} sources",
   " ({zero} sıfır empedanslı)": " ({zero} zero-impedance)",
   "Ağ kurulamadı": "Could not build the network",
   "Ağ kurulamadı: {message}": "Could not build the network: {message}",
@@ -119,16 +126,21 @@
   "ELEV — Yeni varsayılan 3B kalınlık (Z yönünde yükseltme) <{thickness}> (Enter: koru)": "ELEV — New default 3D thickness (extrusion along Z) <{thickness}> (Enter: keep)",
   "Geçerli yükseklik {elevation}, 3B kalınlık {thickness} {unit} — yeni çizilen nesnelere uygulanır": "Current elevation {elevation}, 3D thickness {thickness} {unit} — applied to newly drawn objects",
   "EXTRUDE: kapalı polyline veya daire seçilmedi": "EXTRUDE: no closed polyline or circle selected",
-  "EXTRUDE ({n} profil{skipped}) — Yükseklik yazın veya iki nokta gösterin": "EXTRUDE ({n} profiles{skipped}) — Enter a height or pick two points",
+  "EXTRUDE ({n} profil{skipped}) — Yükseklik yazın veya iki nokta gösterin": {
+    "one": "EXTRUDE ({n} profile{skipped}) — Enter a height or pick two points",
+    "other": "EXTRUDE ({n} profiles{skipped}) — Enter a height or pick two points"
+  },
   ", {skipped} uygun olmayan atlandı": ", {skipped} unsuitable skipped",
   "  [K=Kalınlık (DXF 39) / A=3DFACE ağı / P=Kapak: {caps} / B=Daire bölüm: {segments}]  Yöntem: {mode}": "  [K=Thickness (DXF 39) / A=3DFACE mesh / P=Caps: {caps} / B=Circle segments: {segments}]  Method: {mode}",
   "3DFACE ağı": "3DFACE mesh",
   "3B kalınlık": "3D thickness",
   "EXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe)": "EXTRUDE — Second point (height = distance between the two points)",
   "EXTRUDE: yükseklik sıfır olamaz": "EXTRUDE: height cannot be zero",
-  "EXTRUDE: {n} profil → {nf} 3DFACE (yan yüz{caps}), h = {h} {u}": "EXTRUDE: {n} profiles → {nf} 3DFACEs (side faces{caps}), h = {h} {u}",
+  "EXTRUDE: {n} profil → {nf} 3DFACE (yan yüz{caps}), h = {h} {u}": {
+    "one": "EXTRUDE: {n} profile → {nf} 3DFACEs (side faces{caps}), h = {h} {u}",
+    "other": "EXTRUDE: {n} profiles → {nf} 3DFACEs (side faces{caps}), h = {h} {u}"
+  },
   " + alt/üst kapak": " + bottom/top caps",
-  "EXTRUDE: {nm} profilin 3B kalınlığı = {h} {u}{caps}": "EXTRUDE: 3D thickness of {nm} profiles = {h} {u}{caps}",
   " + {nf} kapak 3DFACE": " + {nf} cap 3DFACEs",
   "{msg} — Uyarı: {warnings}": "{msg} — Warning: {warnings}",
   "3DFACE — 1. köşe (x,y[,z]; Z yazılmazsa geçerli yükseklik) [G=Sonraki kenar görünmez]": "3DFACE — 1st corner (x,y[,z]; current elevation if Z is omitted) [G=Next edge invisible]",
@@ -137,7 +149,6 @@
   "3DFACE — 3. köşe veya Enter (bitir){g} [G]": "3DFACE — 3rd corner or Enter (finish){g} [G]",
   "3DFACE — {i}. köşe{g} [G=Görünmez kenar]": "3DFACE — corner {i}{g} [G=Invisible edge]",
   "3DFACE: köşeler doğrusal / çakışık (sıfır alan) — yüz oluşturulmadı": "3DFACE: corners are collinear / coincident (zero area) — no face created",
-  "3DFACE: {made} yüz oluşturuldu": "3DFACE: {made} faces created",
   "3DFACE: yüz oluşturulmadı": "3DFACE: no face created",
   "GÖRSEL STİL — {styles}  [D=Dik / P=Perspektif]": "VISUAL STYLE — {styles}  [D=Orthographic / P=Perspective]",
   "3B görsel stil: {style}": "3D visual style: {style}",
@@ -151,7 +162,10 @@
   "3B kalınlık (THICKNESS, DXF 39): nesneyi Z yönünde yükseltir — çizgi kalınlığından (lineweight) farklıdır": "3D thickness (THICKNESS, DXF 39): extrudes the object along Z — not the same as lineweight",
   "3B kalınlık yalnız çizgi/daire/yay/polyline için ({te}/{ents}).": "3D thickness applies only to lines/circles/arcs/polylines ({te}/{ents}).",
   "MF zaman eğrisi": "MF over time",
-  "{T} yıl": "{T} years",
+  "{T} yıl": {
+    "one": "{T} year",
+    "other": "{T} years"
+  },
   "Lamba / LED modül verisi (LLMF, LSF)": "Lamp / LED module data (LLMF, LSF)",
   "LED Lx verisinde By tabanı": "By basis for LED Lx data",
   "B50 (medyan) — varsa": "B50 (median) — if available",
@@ -212,7 +226,6 @@
   "Denetlenemedi": "Not checkable",
   "Bilgi": "Info",
   "Ağ modeli ve işletme modları": "Network model and operating modes",
-  "{sources} kaynak, {buses} bara, {couplings} kuplaj, {loads} devre ({kW} kW bağlı), {switches} şalter · Bulgular: {error} hata, {warn} uyarı, {unchecked} denetlenemedi{dirty}": "{sources} sources, {buses} buses, {couplings} couplings, {loads} circuits ({kW} kW connected), {switches} switches · Findings: {error} errors, {warn} warnings, {unchecked} not checkable{dirty}",
   " · kaydedilmemiş değişiklik var": " · unsaved changes",
   "Kaynaklar ve sistem": "Sources and system",
   "İşletme modları": "Operating modes",
@@ -281,7 +294,6 @@
   "+ Boş mod": "+ Empty mode",
   " devre şalterlerini göster": " show circuit switches",
   "Soluk hücre: şalterin normal durumu (modda yazılmamış). Hücreye tıklamak o modda durumu tersine çevirir; yeniden tıklamak normale döndürür. Etkin mod (radyo) yük akışı ve kısa devre hesaplarına geçer; \"hesaba kat\" işaretli modlar zarf (en kötü durum) hesabına girer.": "Faded cell: the switch's normal state (not set in the mode). Clicking a cell toggles the state in that mode; clicking again returns it to normal. The active mode (radio) is used for load flow and short-circuit calculations; modes marked \"include in calculation\" enter the envelope (worst case) calculation.",
-  "Bulgular — {error} hata, {warn} uyarı, {unchecked} denetlenemedi, {info} bilgi": "Findings — {error} errors, {warn} warnings, {unchecked} not checkable, {info} info",
   "Bulgu yok.": "No findings.",
   "Besleme yolları ve bara sistem tipi — {name}": "Supply paths and busbar system type — {name}",
   "Besleme yolu (şalter → düğüm)": "Supply path (switch → node)",
@@ -328,7 +340,6 @@
   "Hesap hatası: {message}": "Calculation error: {message}",
   "Sonuç — {mode}": "Result — {mode}",
   "normal": "normal",
-  "Yakınsadı: {iterations} iterasyon": "Converged: {iterations} iterations",
   "Yakınsamadı": "Did not converge",
   "  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW, cos φ = {cos}  ·  kayıp (dallar) {Ploss} kW, kaynak içi {PlossSrc} kW": "  ·  Pload = {Pload} kW, Qload = {Qload} kvar  ·  source P = {Psrc} kW, cos φ = {cos}  ·  losses (branches) {Ploss} kW, inside sources {PlossSrc} kW",
   "Yüklenme %": "Loading %",
@@ -358,7 +369,10 @@
   "Yöntem": "Method",
   "Geri/ileri süpürme, faz (L1, L2, L3, N) bazında karmaşık; göz / paralel kaynak: kırılma noktası yöntemi": "Backward/forward sweep, complex per phase (L1, L2, L3, N); meshes / parallel sources: breakpoint method",
   "Yakınsama": "Convergence",
-  "{n} iterasyon": "{n} iterations",
+  "{n} iterasyon": {
+    "one": "{n} iteration",
+    "other": "{n} iterations"
+  },
   "YAKINSAMADI": "DID NOT CONVERGE",
   "İletken sıcaklığı": "Conductor temperature",
   "IEC 60228 / katalog": "IEC 60228 / catalogue",
@@ -368,7 +382,6 @@
   "Toplamlar": "Totals",
   "Pyük {Pload} kW, Qyük {Qload} kVAr; kaynak P {Psrc} kW, cos φ {cos}; kayıp (dallar) {Ploss} kW": "Pload {Pload} kW, Qload {Qload} kvar; source P {Psrc} kW, cos φ {cos}; losses (branches) {Ploss} kW",
   "Σ%e (panel)": "Σ%e (panel)",
-  "En büyük gerilim düşümlü {loads} yük (fazörsel ΔU ile yaklaşık formül karşılaştırması):": "{loads} loads with the largest voltage drop (phasor ΔU compared with the approximate formula):",
   "Kompanzasyon": "Compensation",
   "Imax önce→sonra A": "Imax before→after A",
   "Kaynaklar: {r20}; {alpha}; {trafo}; {method}.": "References: {r20}; {alpha}; {trafo}; {method}.",
@@ -383,12 +396,16 @@
   "Makro kütüphanesi: {name}": "Macro library: {name}",
   "Makroya alınacak nesneleri seçin": "Select the objects to include in the macro",
   "\"{name}\" makrosunda bu varyant / değerlerle yerleşecek nesne yok": "Macro \"{name}\" has no objects to insert with this variant / these values",
-  "{name}: {n} nesne{dt}{conn}{check}{warn}": "{name}: {n} objects{dt}{conn}{check}{warn}",
-  " · {joined}/{total} bağlantı noktası bağlı": " · {joined}/{total} connection points connected",
+  "{name}: {n} nesne{dt}{conn}{check}{warn}": {
+    "one": "{name}: {n} object{dt}{conn}{check}{warn}",
+    "other": "{name}: {n} objects{dt}{conn}{check}{warn}"
+  },
   " · potansiyeller makroyla eş yapıda": " · potentials match the macro structure",
   " · dış bağlantılar bazı potansiyelleri birleştirdi": " · external connections merged some potentials",
-  " · {n} uyarı": " · {n} warnings",
-  "SEMAMAKROKAYDET — {ids} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)": "SEMAMAKROKAYDET — {ids} objects: pick the macro's base (insertion) point (Esc: cancel)",
+  " · {n} uyarı": {
+    "one": " · {n} warning",
+    "other": " · {n} warnings"
+  },
   "Taban noktası alındı": "Base point picked",
   "Makro kaydı iptal edildi": "Macro save cancelled",
   "ör. DOL yol verme 4 kW": "e.g. DOL starter 4 kW",
@@ -398,11 +415,8 @@
   "Kullanıcı kütüphanesi (bu bilgisayar)": "User library (this computer)",
   ".vmac dosyası": ".vmac file",
   "— yeni makro —": "— new macro —",
-  "Proje: {name} ({variants} varyant)": "Project: {name} ({variants} variants)",
-  "Kullanıcı: {name} ({variants} varyant)": "User: {name} ({variants} variants)",
   "Yeni makro: tek varyant (A).": "New macro: single variant (A).",
   "\"{name}\" makrosuna yeni varyant {key} olarak eklenir (aynı DT sınıfları aynı yer tutucuları paylaşır).": "Added to macro \"{name}\" as new variant {key} (same DT classes share the same placeholders).",
-  "Şema makrosu kaydet — {ids} nesne": "Save schematic macro — {ids} objects",
   "Ad": "Name",
   "Kategori": "Category",
   "Açıklama": "Description",
@@ -413,9 +427,11 @@
   "Cihazların kendi ISLEV / KONUM özniteliklerini koru (kapalıysa hedef sayfanın yapısı geçerli)": "Keep the devices' own ISLEV / KONUM attributes (if off, the target page structure applies)",
   "Kontak görüntüleri, çapraz başvuru metinleri ve tel numaraları makroya alınmaz; yerleştirmeden sonra CAPRAZREF / TELNUM yeniden üretir. Metinlerde {$AD} biçimindeki alanlar makro parametresi olur.": "Contact images, cross-reference texts and wire numbers are not included in the macro; CAPRAZREF / TELNUM regenerate them after insertion. Fields of the form {$AD} in texts become macro parameters.",
   "VoltCAD şema makrosu": "VoltCAD schematic macro",
-  "Makro \"{name}\": {entities} nesne, {devices} cihaz ({placeholders}), {connections} bağlantı noktası{warn}": "Macro \"{name}\": {entities} objects, {devices} devices ({placeholders}), {connections} connection points{warn}",
   "yer tutucu yok": "no placeholders",
-  " — {n} uyarı: {list}": " — {n} warnings: {list}",
+  " — {n} uyarı: {list}": {
+    "one": " — {n} warning: {list}",
+    "other": " — {n} warnings: {list}"
+  },
   "Kütüphanede makro yok": "No macros in the library",
   "Ara (ad, kategori)": "Search (name, category)",
   "— varsayılanlar —": "— defaults —",
@@ -423,7 +439,6 @@
   "Projeye kopyala": "Copy to project",
   "Projeden sil": "Delete from project",
   ".vmac kaydet": "Save .vmac",
-  "{entities} nesne · {devices} cihaz · {connections} bağlantı noktası · {w} × {h} birim": "{entities} objects · {devices} devices · {connections} connection points · {w} × {h} units",
   "Varyant": "Variant",
   "Değer seti": "Value set",
   "Döndürme (°)": "Rotation (°)",
@@ -440,7 +455,6 @@
   "Seçimi kaydet…": "Save selection…",
   "Yerleştir": "Insert",
   "Bu makroyu yerleştir": "Insert this macro",
-  "{genericErrors} jenerik makro okunamadı": "{genericErrors} generic macros could not be read",
   "Yerleştirilmiş örnekler ({inst})": "Inserted instances ({inst})",
   "Geçerli alandaki nesneleri seç": "Select the objects in the current space",
   "Örneğin nesneleri bu alanda değil (ya da silinmiş)": "The instance's objects are not in this space (or have been deleted)",
@@ -1378,11 +1392,9 @@
   " (talep gücünün %{pct}'i)": " ({pct}% of the demand power)",
   "Yıllık enerji kaybı E = ": "Annual energy loss E = ",
   "  ·  maliyet {cost}": "  ·  cost {cost}",
-  "LF = {LF}, LLF = {LLF}{v3}, T = {T} h · akımlar: {v5}": "LF = {LF}, LLF = {LLF}{v3}, T = {T} h · currents: {v5}",
   " (yük profili)": " (load profile)",
   "yük akışı": "load flow",
   "devre Ib (panel.js)": "circuit Ib (panel.js)",
-  "Trafo {Sr} kVA: S = {S} kVA, β = %{v3}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{v6}{v7}; E0 = {E0} kWh, Eyük = {Ek} kWh": "Transformer {Sr} kVA: S = {S} kVA, β = {v3}%, P0 = {P0} kW, Pk·β² = {Pload} kW, η = {v6}%{v7}; E0 = {E0} kWh, Eload = {Ek} kWh",
   "Kayıp listesi CSV": "Loss list CSV",
   "Devre kayıpları (büyükten küçüğe)": "Circuit losses (largest first)",
   "Pano / devre": "Board / circuit",
@@ -1406,7 +1418,6 @@
   "Yük gücü yok (pano yok ya da elle değer girilmedi).": "No load power (no boards, or no manual value entered).",
   "Sgerek = {load} × {kd} × (1 + {reserve}) = {Sreq} kVA; birim başına ≥ {SperUnit} kVA → ": "Sreq = {load} × {kd} × (1 + {reserve}) = {Sreq} kVA; per unit ≥ {SperUnit} kVA → ",
   "uygun anma gücü yok": "no suitable rating",
-  "  ·  normal işletmede β = %{v1}": "  ·  β in normal operation = {v1}%",
   "Mevcut kaynak trafosu {Sr} kVA: ": "Existing source transformer {Sr} kVA: ",
   "PEI için P0 ve Pk gerekli": "P0 and Pk required for PEI",
   "Değerlendirme süresi [yıl]": "Evaluation period [years]",
@@ -1426,8 +1437,6 @@
   "⚠ Enerji fiyatı girilmedi: A = B = 0, TOC yalnız satın alma fiyatıdır": "⚠ Energy price not entered: A = B = 0, TOC is the purchase price only",
   "Ekotasarım / verim kademe tablosu (kullanıcı verisi)": "Ecodesign / efficiency tier table (user data)",
   "Kurgusal örnek yükle": "Load fictitious sample",
-  "{length} satır{v2} — {tiers}": "{length} rows{v2} — {tiers}",
-  " · {length} hata": " · {length} errors",
   "Jeneratör boyutlandırma (temel)": "Generator sizing (basic)",
   "Sürekli yüklenme sınırı [%]": "Continuous loading limit [%]",
   "Geçici reaktans (p.u.) — üretici verisi; 0,25 kabul": "Transient reactance (p.u.) — manufacturer data; 0.25 assumed",
@@ -1440,7 +1449,6 @@
   "Motor devreleri ayrı, diğer devreler pano başına ks ile toplam": "Motor circuits separately, other circuits summed per board with ks",
   "Panolardan doldur": "Fill from boards",
   "Ssürekli = {Srun} kVA / {bmax} = {Scont} kVA": "Scont = {Srun} kVA / {bmax} = {Scont} kVA",
-  "En büyük kalkış basamağı: {name} — Skalkış = {Sstart} kVA ({v3}); gerilim çökmesi ölçütü Sgen ≥ {Sdip} kVA; kalkış kVA ölçütü ≥ {Scap} kVA": "Largest starting step: {name} — Sstart = {Sstart} kVA ({v3}); voltage dip criterion Sgen ≥ {Sdip} kVA; starting kVA criterion ≥ {Scap} kVA",
   "Belirleyici: {governing} → ": "Governing: {governing} → ",
   "{Sgen} kVA jeneratör": "{Sgen} kVA generator",
   "listede uygun anma yok": "no suitable rating in the list",
@@ -1466,12 +1474,12 @@
   "Trafo {Sr} kVA: S = {S} kVA (β = %{beta}); P = P0 + Pk·β² = {P0} + {Pk}·{b}² = {P} kW; η = %{eta}{opt}{pei}.": "Transformer {Sr} kVA: S = {S} kVA (β = {beta}%); P = P0 + Pk·β² = {P0} + {Pk}·{b}² = {P} kW; η = {eta}%{opt}{pei}.",
   "; en yüksek verim β = √(P0/Pk) = %{opt}": "; maximum efficiency at β = √(P0/Pk) = {opt}%",
   "Trafo {Sr} kVA kullanıcı kademe tablosunu sağlamıyor ({tier})": "Transformer {Sr} kVA does not meet the user tier table ({tier})",
-  "Trafo aşırı yüklü: β = %{v1}": "Transformer overloaded: β = {v1}%",
-  "Trafo seçimi: Sgerek = {load} kVA × kd {kd} × (1 + {reserve}) = {Sreq} kVA, βmax = %{v5}{v6} → {v7}{Sr} kVA{v9}.": "Transformer selection: Sreq = {load} kVA × kd {kd} × (1 + {reserve}) = {Sreq} kVA, βmax = {v5}%{v6} → {v7}{Sr} kVA{v9}.",
   " (en düşük TOC: {name})": " (lowest TOC: {name})",
   "Alternatif": "Alternative",
-  "TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.": "TOC = price + A·P0 + B·Pk; PVF = {pvf} ({years} years, {rate}%); A = ce·Tenergized·PVF, B = ce·T·LLF·β²·PVF.",
-  "Jeneratör: sürekli {Scont} kVA{v2} → {v3} (belirleyici: {governing}).": "Generator: continuous {Scont} kVA{v2} → {v3} (governing: {governing}).",
+  "TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.": {
+    "one": "TOC = price + A·P0 + B·Pk; PVF = {pvf} ({years} year, {rate}%); A = ce·Tenergized·PVF, B = ce·T·LLF·β²·PVF.",
+    "other": "TOC = price + A·P0 + B·Pk; PVF = {pvf} ({years} years, {rate}%); A = ce·Tenergized·PVF, B = ce·T·LLF·β²·PVF."
+  },
   ", en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)": ", largest starting step {Sstart} kVA (dip criterion ≥ {Sdip} kVA)",
   "uygun anma yok": "no suitable rating",
   "Uyarı: {text}": "Warning: {text}",
@@ -1519,7 +1527,6 @@
   "Uç U min %": "Terminal U min %",
   "I tepe A": "I peak A",
   "Olaylar": "Events",
-  "Uydurulan devre: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — moment düzeltmesiyle etiket değerlerine oturtuldu; uyum hatası %{v5}.": "Fitted circuit: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — matched to the nameplate values with torque correction; fit error {v5}%.",
   "Çökme t=0 %": "Dip t=0 %",
   "En büyük çökme %": "Maximum dip %",
   "U son %": "U final %",
@@ -1559,7 +1566,6 @@
   "Gerilim dalgalanması / flicker": "Voltage fluctuation / flicker",
   "Analitik yöntem: tf = 2,3·(F·dmax)^3,2; Pst = (Σtf/Tp)^(1/3,2); Plt = (ΣPst³/12)^(1/3)": "Analytical method: tf = 2.3·(F·dmax)^3.2; Pst = (Σtf/Tp)^(1/3.2); Plt = (ΣPst³/12)^(1/3)",
   "Sınırlar": "Limits",
-  "Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {v5} ms (kullanıcı eşiği)": "Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ {dmax}%, dc ≤ {dc}%, Tmax ≤ {v5} ms (user threshold)",
   "Ters zamanlı eğriler IEC 60255-151:2009 denklem (1): t = TMS·[k/((I/Is)^α − 1) + c]; GD/GS üzerinde denklem (2) ile sabit süre. Eğrinin etkin aralığı 2·Is … GD (GD ≥ 20·Is ve GT, 1,0…1,3·Is arasında — üretici beyanı); aralık dışı noktalar uyarıyla gösterilir. IEEE eğrileri IEEE C37.112-1996 Tablo 1 sabitleriyle; TD seçilirse TMS = TD/5 (C37.112: Tablo 1 sabitleri 5 numaralı kadranın eğrisidir, A ve B kadranla orantılı) — üretici TD ölçeklemesi farklı olabilir, gerekirse \"Üretici sabitleri\" kullanın. Sigorta ve üretici eğrileri kullanıcının girdiği noktalardan log-log enterpolasyonla; hazır sigorta eğrisi yoktur. AG kesiciler IEC 60898-1 / 60947-2 standart noktalarıyla (MCCB ısıl bölgesi üreticiye özgüdür). Koordinasyon ölçütü: alt cihaz konumundaki arıza akımında t_üst − t_alt ≥ CTI (üst cihaz en erken, alt cihaz en geç açma süresiyle). CTI kesici açma süresi, röle aşımı ve hataları kapsamalıdır (varsayılan 0,3 s proje kabulüdür). Dyn trafoda AG arızalarının OG hat akımı: 3 faz ×1, faz-faz ×2/√3, faz-toprak ×1/√3 (S&C 240-110 Tablo III); OG toprak kademesi AG toprak arızasını görmez. Diğer trafo bağlantılarında yalnız 3 faz arıza değerlendirilir. Trafo ısıl dayanım noktası IEC 60076-5:2006 4.1.2–4.1.3 (I = U/(√3·(Zt+Zs)), 2 s); mıknatıslanma ani akımı noktası proje kabulüdür (üretici verisiyle değiştirin). Röle/kesici toleransları ve doyma etkileri hesaba katılmaz.": "Inverse-time curves per IEC 60255-151:2009 equation (1): t = TMS·[k/((I/Is)^α − 1) + c]; definite time above GD/GS per equation (2). Effective curve range 2·Is … GD (GD ≥ 20·Is and GT between 1.0…1.3·Is — manufacturer declaration); points outside the range are shown with a warning. IEEE curves use the IEEE C37.112-1996 Table 1 constants; if TD is selected, TMS = TD/5 (C37.112: the Table 1 constants are the curve for time dial 5, A and B proportional to the dial) — manufacturer TD scaling may differ, use \"Manufacturer constants\" if necessary. Fuse and manufacturer curves use log-log interpolation between user-entered points; no built-in fuse curves are provided. LV circuit-breakers use the IEC 60898-1 / 60947-2 standard points (the MCCB thermal region is manufacturer-specific). Coordination criterion: at the fault current at the downstream device location, t_up − t_down ≥ CTI (upstream device with earliest, downstream device with latest operating time). CTI must cover breaker opening time, relay overshoot and errors (the default 0.3 s is a project assumption). LV faults seen as MV line current on a Dyn transformer: three-phase ×1, phase-to-phase ×2/√3, phase-to-earth ×1/√3 (S&C 240-110 Table III); the MV earth-fault stage does not see an LV earth fault. For other transformer connections only three-phase faults are evaluated. Transformer thermal withstand point per IEC 60076-5:2006 4.1.2–4.1.3 (I = U/(√3·(Zt+Zs)), 2 s); the magnetizing inrush point is a project assumption (replace with manufacturer data). Relay/breaker tolerances and CT saturation effects are not taken into account.",
   "Röle (OG/AG)": "Relay (MV/LV)",
   "AG kesici (MCB/MCCB)": "LV circuit-breaker (MCB/MCCB)",
@@ -1642,7 +1648,6 @@
   "t üst [s]": "t up [s]",
   "t alt [s]": "t down [s]",
   "{up} / {down}: en küçük {name} = ": "{up} / {down}: minimum {name} = ",
-  " (hesap {raw}, şu an {current}){v3}{v4}": " (calculated {raw}, current {current}){v3}{v4}",
   " — röle en büyük değerini aşıyor": " — exceeds the relay maximum",
   "uygulanmış": "applied",
   "{name} / {name2} — {case}: {stage} = {t} s < {need} s gerekli; TMS ile sağlanamaz ({stage} ayarını değiştirin)": "{name} / {name2} — {case}: {stage} = {t} s < {need} s required; cannot be achieved with TMS (change the {stage} setting)",
@@ -1672,7 +1677,6 @@
   "PNG kaydet": "Save PNG",
   "KORUMA — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {W}; yeni genişlik için sayı yazın)": "KORUMA — Pick the lower-left corner of the time–current chart (width {W}; type a number for a new width)",
   "Zaman–akım grafiği (KORUMA)": "Time–current chart (KORUMA)",
-  "Zaman–akım grafiği {LAYER} katmanına yerleştirildi ({length} nesne)": "Time–current chart placed on layer {LAYER} ({length} objects)",
   "Eğri sabitleri geçersiz (k > 0, α > 0, c ≥ 0)": "Invalid curve constants (k > 0, α > 0, c ≥ 0)",
   "{mul} > 0 olmalı": "{mul} must be > 0",
   "I/Is > 0 olmalı": "I/Is must be > 0",
@@ -1683,7 +1687,6 @@
   "Üretici beyanı (1,0…1,3)": "Manufacturer declaration (1.0…1.3)",
   "Üretici beyanı (en az 20)": "Manufacturer declaration (at least 20)",
   "Tek eğri: IEC 60255-151 denklem (1)": "Single curve: IEC 60255-151 equation (1)",
-  "{length} kayıt ({v2} koruma cihazı), taban {v3} kV, CTI {cti} s": "{length} entries ({v2} protective devices), base {v3} kV, CTI {cti} s",
   "Koordinasyon çalışması yok — KORUMA düzenleyicisinde röle, trafo, AG kesici veya üretici eğrisi ekleyin.": "No coordination study — add a relay, transformer, LV circuit-breaker or manufacturer curve in the KORUMA editor.",
   "Koordinasyon çalışması": "Coordination study",
   "Düzenle (KORUMA)…": "Edit (KORUMA)…",
@@ -1695,8 +1698,6 @@
   ", ani bölge açma ≤ {tb} s (üretici)": ", instantaneous-region trip ≤ {tb} s (manufacturer)",
   "MCB {curve}{In} (IEC 60898-1 standart noktaları)": "MCB {curve}{In} (IEC 60898-1 standard points)",
   "Nokta tablosu, {U} kV": "Point table, {U} kV",
-  "toplam açma: {v1} nokta{v2} (kullanıcı/üretici verisi)": "total clearing: {v1} points{v2} (user/manufacturer data)",
-  "; en erken: {v1} nokta": "; earliest: {v1} points",
   "Cihaz": "Device",
   "Ayarlar / veriler": "Settings / data",
   "Hata: {text}": "Error: {text}",
@@ -2038,5 +2039,134 @@
   "Fotometrik katı {state} ({n} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir": {
     "one": "Photometric solid {state} ({n} luminaire, scale {size} m = Imax) — shown in the 3D view",
     "other": "Photometric solid {state} ({n} luminaires, scale {size} m = Imax) — shown in the 3D view"
-  }
+  },
+  "Yakınsadı: {n} iterasyon": {
+    "one": "Converged: {n} iteration",
+    "other": "Converged: {n} iterations"
+  },
+  "En büyük gerilim düşümlü {n} yük (fazörsel ΔU ile yaklaşık formül karşılaştırması):": {
+    "one": "The load with the largest voltage drop (phasor ΔU compared with the approximate formula):",
+    "other": "{n} loads with the largest voltage drop (phasor ΔU compared with the approximate formula):"
+  },
+  " · {n} hata": {
+    "one": " · {n} error",
+    "other": " · {n} errors"
+  },
+  "{n} satır{errors} — {tiers}": {
+    "one": "{n} row{errors} — {tiers}",
+    "other": "{n} rows{errors} — {tiers}"
+  },
+  "LF = {LF}, LLF = {LLF}{k}, T = {T} h · akımlar: {currents}": "LF = {LF}, LLF = {LLF}{k}, T = {T} h · currents: {currents}",
+  "Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh": "Transformer {Sr} kVA: S = {S} kVA, β = {beta}%, P0 = {P0} kW, Pk·β² = {Pload} kW, η = {eta}%{betaOpt}; E0 = {E0} kWh, Eload = {Ek} kWh",
+  "  ·  normal işletmede β = %{beta}": "  ·  β in normal operation = {beta}%",
+  "En büyük kalkış basamağı: {name} — Skalkış = {Sstart} kVA ({method}); gerilim çökmesi ölçütü Sgen ≥ {Sdip} kVA; kalkış kVA ölçütü ≥ {Scap} kVA": "Largest starting step: {name} — Sstart = {Sstart} kVA ({method}); voltage dip criterion Sgen ≥ {Sdip} kVA; starting kVA criterion ≥ {Scap} kVA",
+  "Trafo aşırı yüklü: β = %{beta}": "Transformer overloaded: β = {beta}%",
+  "Trafo seçimi: Sgerek = {load} kVA × kd {kd} × (1 + {reserve}) = {Sreq} kVA, βmax = %{bmax}{redundant} → {count}{Sr} kVA{criterion}.": "Transformer selection: Sreq = {load} kVA × kd {kd} × (1 + {reserve}) = {Sreq} kVA, βmax = {bmax}%{redundant} → {count}{Sr} kVA{criterion}.",
+  "Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).": "Generator: continuous {Scont} kVA{step} → {size} (governing: {governing}).",
+  " · {joined}/{n} bağlantı noktası bağlı": {
+    "one": " · {joined}/{n} connection point connected",
+    "other": " · {joined}/{n} connection points connected"
+  },
+  "SEMAMAKROKAYDET — {n} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)": {
+    "one": "SEMAMAKROKAYDET — {n} object: pick the macro's base (insertion) point (Esc: cancel)",
+    "other": "SEMAMAKROKAYDET — {n} objects: pick the macro's base (insertion) point (Esc: cancel)"
+  },
+  "Proje: {name} ({n} varyant)": {
+    "one": "Project: {name} ({n} variant)",
+    "other": "Project: {name} ({n} variants)"
+  },
+  "Kullanıcı: {name} ({n} varyant)": {
+    "one": "User: {name} ({n} variant)",
+    "other": "User: {name} ({n} variants)"
+  },
+  "Şema makrosu kaydet — {n} nesne": {
+    "one": "Save schematic macro — {n} object",
+    "other": "Save schematic macro — {n} objects"
+  },
+  "Makro \"{name}\": {entities}, {devices} ({placeholders}), {connections}{warn}": "Macro \"{name}\": {entities}, {devices} ({placeholders}), {connections}{warn}",
+  "{entities} · {devices} · {connections} · {w} × {h} birim": "{entities} · {devices} · {connections} · {w} × {h} units",
+  "{n} cihaz": {
+    "one": "{n} device",
+    "other": "{n} devices"
+  },
+  "{n} bağlantı noktası": {
+    "one": "{n} connection point",
+    "other": "{n} connection points"
+  },
+  "{n} jenerik makro okunamadı": {
+    "one": "{n} generic macro could not be read",
+    "other": "{n} generic macros could not be read"
+  },
+  "{packs}, {rules}, {ms} ms.": "{packs}, {rules}, {ms} ms.",
+  "{n} paket": {
+    "one": "{n} pack",
+    "other": "{n} packs"
+  },
+  "{n} kural": {
+    "one": "{n} rule",
+    "other": "{n} rules"
+  },
+  "EXTRUDE: {n} profilin 3B kalınlığı = {h} {u}{caps}": {
+    "one": "EXTRUDE: 3D thickness of {n} profile = {h} {u}{caps}",
+    "other": "EXTRUDE: 3D thickness of {n} profiles = {h} {u}{caps}"
+  },
+  "3DFACE: {n} yüz oluşturuldu": {
+    "one": "3DFACE: {n} face created",
+    "other": "3DFACE: {n} faces created"
+  },
+  "Zaman–akım grafiği {LAYER} katmanına yerleştirildi ({n} nesne)": {
+    "one": "Time–current chart placed on layer {LAYER} ({n} object)",
+    "other": "Time–current chart placed on layer {LAYER} ({n} objects)"
+  },
+  "{entries} ({devices}), taban {base} kV, CTI {cti} s": "{entries} ({devices}), base {base} kV, CTI {cti} s",
+  "{n} koruma cihazı": {
+    "one": "{n} protective device",
+    "other": "{n} protective devices"
+  },
+  "; en erken: {n} nokta": {
+    "one": "; earliest: {n} point",
+    "other": "; earliest: {n} points"
+  },
+  "toplam açma: {n} nokta{earliest} (kullanıcı/üretici verisi)": {
+    "one": "total clearing: {n} point{earliest} (user/manufacturer data)",
+    "other": "total clearing: {n} points{earliest} (user/manufacturer data)"
+  },
+  " (hesap {raw}, şu an {current}){note}{over}": " (calculated {raw}, current {current}){note}{over}",
+  "{counts} · Bulgular: {findings}{dirty}": "{counts} · Findings: {findings}{dirty}",
+  "Bulgular — {findings}": "Findings — {findings}",
+  "{n} kaynak": {
+    "one": "{n} source",
+    "other": "{n} sources"
+  },
+  "{n} bara": {
+    "one": "{n} bus",
+    "other": "{n} buses"
+  },
+  "{n} kuplaj": {
+    "one": "{n} coupling",
+    "other": "{n} couplings"
+  },
+  "{n} devre ({kW} kW bağlı)": {
+    "one": "{n} circuit ({kW} kW connected)",
+    "other": "{n} circuits ({kW} kW connected)"
+  },
+  "{n} şalter": {
+    "one": "{n} switch",
+    "other": "{n} switches"
+  },
+  "{n} denetlenemedi": {
+    "one": "{n} not checkable",
+    "other": "{n} not checkable"
+  },
+  "{buses} ({energized} enerjili), {lines}{zero}, {loads} — {P} kW / {Q} kVAr, {sources}": "{buses} ({energized} energized), {lines}{zero}, {loads} — {P} kW / {Q} kvar, {sources}",
+  "{n} kapalı dal": {
+    "one": "{n} closed branch",
+    "other": "{n} closed branches"
+  },
+  "{n} yük": {
+    "one": "{n} load",
+    "other": "{n} loads"
+  },
+  "Uydurulan devre: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — moment düzeltmesiyle etiket değerlerine oturtuldu; uyum hatası %{err}.": "Fitted circuit: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — matched to the nameplate values with torque correction; fit error {err}%.",
+  "Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} ms (kullanıcı eşiği)": "Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ {dmax}%, dc ≤ {dc}%, Tmax ≤ {tmax} ms (user threshold)"
 }

@@ -16,7 +16,7 @@ import { runLoadFlow, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS
 import { computeProject, KINDS } from '../panel.js';
 import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tnOut, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'loadflow';
 let fallback = null;
@@ -228,7 +228,7 @@ function resultNodes(L, M, { h, f }) {
     h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true) => h('td', { style: right ? 'text-align:right' : '' }, v);
   out.push(title(t('Sonuç — {mode}', { mode: L.mode?.name || t('normal') })));
-  out.push(h('div', {}, L.converged ? t('Yakınsadı: {iterations} iterasyon', { iterations: L.iterations }) : h('span', { class: 'bad' }, t('Yakınsamadı')),
+  out.push(h('div', {}, L.converged ? tn('Yakınsadı: {n} iterasyon', L.iterations) : h('span', { class: 'bad' }, t('Yakınsamadı')),
     t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW, cos φ = {cos}  ·  kayıp (dallar) {Ploss} kW, kaynak içi {PlossSrc} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3), PlossSrc: f(tot.PlossSrc, 3) })));
   for (const i of L.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
   // kaynaklar
@@ -287,7 +287,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
   D.kv([
     [tOut('İşletme modu'), L.mode?.name || tOut('normal')],
     [tOut('Yöntem'), tOut('Geri/ileri süpürme, faz (L1, L2, L3, N) bazında karmaşık; göz / paralel kaynak: kırılma noktası yöntemi')],
-    [tOut('Yakınsama'), L.converged ? tOut('{n} iterasyon', { n: L.iterations }) : tOut('YAKINSAMADI')],
+    [tOut('Yakınsama'), L.converged ? tnOut('{n} iterasyon', L.iterations) : tOut('YAKINSAMADI')],
     [tOut('İletken sıcaklığı'), `θ = ${f(st.thetaVd, 0)} °C (R(θ) = R20·[1 + α(θ − 20)]; R20: ${st.rMode === 'rho' ? 'ρ20/S' : tOut('IEC 60228 / katalog')})`],
     [tOut('ΔU referansı'), VD_REFS[st.vdRef]],
     [tOut('Eşzamanlılık'), st.diversity ? tOut('pano ks bara girişinde (panel.js ile aynı)') : tOut('uygulanmadı')],
@@ -298,7 +298,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
     buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), f(Math.max(...n.dU), 2), f(n.dUpanel, 2), f(n.vuf, 2)]), { pt: 7.5 });
   const loads = [...S.loads.values()].filter((l) => l.energized && !l.meta?.cap).sort((a, b) => b.dU - a.dU).slice(0, top);
   if (loads.length) {
-    D.para(tOut('En büyük gerilim düşümlü {loads} yük (fazörsel ΔU ile yaklaşık formül karşılaştırması):', { loads: loads.length }), 8.5);
+    D.para(tnOut('En büyük gerilim düşümlü {n} yük (fazörsel ΔU ile yaklaşık formül karşılaştırması):', loads.length), 8.5);
     D.table([{ t: tOut('Devre'), w: 30 }, { t: tOut('Faz'), w: 8 }, { t: 'U V', w: 11, align: 'right' }, { t: tOut('ΔU fazör %'), w: 13, align: 'right' }, { t: tOut('ΔU yaklaşık %'), w: 13, align: 'right' }, { t: 'Σ%e panel.js', w: 13, align: 'right' }, { t: tOut('Sınır %'), w: 12, align: 'right' }],
       loads.map((l) => [`${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, l.conn, f(l.Umin, 1), f(l.dU, 2), f(l.dUapprox, 2), f(l.dUpanel, 2), f(l.meta?.limT, 1)]), { pt: 7.2 });
   }

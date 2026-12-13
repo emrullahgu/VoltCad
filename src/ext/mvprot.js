@@ -9,7 +9,7 @@ import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tOut, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
+import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
 
 const KEY = 'mvprot';
 let fallback = null;
@@ -249,7 +249,7 @@ function resultsView(st, coord, onApply) {
         const name = it.param === 't' ? `${it.stage} t` : `${it.stage} ${it.param}`;
         const same = Math.abs(it.value - it.current) < 1e-9;
         sug.push(h('div', { class: 'row', style: 'font-size:12px;gap:6px;margin-top:3px' },
-          h('span', { style: 'flex:1' }, t('{up} / {down}: en küçük {name} = ', { up: p.up.name, down: p.down.name, name }), h('b', {}, fmtN(it.value, 3)), t(' (hesap {raw}, şu an {current}){v3}{v4}', { raw: fmtN(it.raw, 4), current: fmtN(it.current, 3), v3: it.note ? ' — ' + it.note : '', v4: it.over ? t(' — röle en büyük değerini aşıyor') : '' })),
+          h('span', { style: 'flex:1' }, t('{up} / {down}: en küçük {name} = ', { up: p.up.name, down: p.down.name, name }), h('b', {}, fmtN(it.value, 3)), t(' (hesap {raw}, şu an {current}){note}{over}', { raw: fmtN(it.raw, 4), current: fmtN(it.current, 3), note: it.note ? ' — ' + it.note : '', over: it.over ? t(' — röle en büyük değerini aşıyor') : '' })),
           same ? h('span', { class: 'ok', style: 'flex:0 0 auto;' + OKS }, t('uygulanmış')) : h('button', { class: 'btn small', type: 'button', style: 'flex:0 0 auto', 'data-apply': p.up.id + ':' + it.group, onclick: () => onApply(p.up, it) }, t('Uygula'))));
       }
       for (const b of p.sugg.blocked) sug.push(h('div', { class: 'bad', style: 'font-size:11.5px;color:var(--danger)' }, t('{name} / {name2} — {case}: {stage} = {t} s < {need} s gerekli; TMS ile sağlanamaz ({stage} ayarını değiştirin)', { name: p.up.name, name2: p.down.name, case: b.case, stage: b.stage, t: fmtN(b.t, 3), need: fmtN(b.need, 3) })));
@@ -416,7 +416,7 @@ registerTool('mvprotplace', (ed) => {
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffffff');
       doc.addEntities(t('Zaman–akım grafiği (KORUMA)'), ents);
       H.renderLayers?.();
-      ed.finishTool(t('Zaman–akım grafiği {LAYER} katmanına yerleştirildi ({length} nesne)', { LAYER, length: ents.length }));
+      ed.finishTool(tn('Zaman–akım grafiği {LAYER} katmanına yerleştirildi ({n} nesne)', ents.length, { LAYER }));
     },
     finish() { ed.finishTool(t('İptal edildi')); },
     preview(ctx, r, c) { const [W, Hh] = tool.size(); linePath(ctx, r, [c, [c[0] + W, c[1]], [c[0] + W, c[1] + Hh], [c[0], c[1] + Hh], c]); },
@@ -484,7 +484,7 @@ function renderCalc() {
   const coord = coordinate(st);
   const rep = h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { st.report = e.target.checked; persist(); } });
   const summary = st.devices.length
-    ? [h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{length} kayıt ({v2} koruma cihazı), taban {v3} kV, CTI {cti} s', { length: st.devices.length, v2: st.devices.filter(isProt).length, v3: st.Ubase || '—', cti: fmtN(+st.cti, 3) })),
+    ? [h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{entries} ({devices}), taban {base} kV, CTI {cti} s', { entries: tn('{n} kayıt', st.devices.length), devices: tn('{n} koruma cihazı', st.devices.filter(isProt).length), base: st.Ubase || '—', cti: fmtN(+st.cti, 3) })),
       chartBox(st, coord), ...resultsView(st, coord, (dev, it) => { applySuggestion(dev, it); persist(); box.replaceWith(renderCalc()); })]
     : [h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('Koordinasyon çalışması yok — KORUMA düzenleyicisinde röle, trafo, AG kesici veya üretici eğrisi ekleyin.'))];
   box.append(curveCalc(st),
@@ -528,7 +528,7 @@ registerReportSection((D, ctx = {}) => {
       rows.push([d.name, tOut('Trafo') + (d.conn === 'Dyn' ? ' Dyn' : ''), c ? `${f(c.Sr * 1000, 0)} kVA, ${f(c.U1, 3)}/${f(c.U2, 3)} kV, uk %${f(c.uk, 2)}; Ir1 ${f(c.Ir1, 2)} A; I = U1/(√3·(Zt+Zs)) = ${f(c.Ith1, 1)} A (${f(c.tk, 2)} s, IEC 60076-5)${c.inrush ? tOut('; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)', { k: f(c.inrush.k, 1), I: f(c.inrush.I, 1), t: f(c.inrush.t, 2) }) : ''}` : tOut('eksik veri')]);
     } else if (d.kind === 'lvcb') {
       rows.push([d.name, tOut('AG kesici, {U} kV', { U: f(+d.U, 3) }), d.type === 'MCCB' ? `MCCB In ${f(+d.In, 0)} A, Ii ${f(+d.Ii, 0)} A (±%20, IEC 60947-2)${+d.tb > 0 ? tOut(', ani bölge açma ≤ {tb} s (üretici)', { tb: f(+d.tb, 3) }) : ''}` : tOut('MCB {curve}{In} (IEC 60898-1 standart noktaları)', { curve: d.curve, In: d.In })]);
-    } else rows.push([d.name, tOut('Nokta tablosu, {U} kV', { U: f(+d.U, 3) }), tOut('toplam açma: {v1} nokta{v2} (kullanıcı/üretici verisi)', { v1: String(d.ptsMax || '').split(/\n/).filter((x) => x.trim()).length, v2: d.ptsMin ? tOut('; en erken: {v1} nokta', { v1: String(d.ptsMin).split(/\n/).filter((x) => x.trim()).length }) : '' })]);
+    } else rows.push([d.name, tOut('Nokta tablosu, {U} kV', { U: f(+d.U, 3) }), tnOut('toplam açma: {n} nokta{earliest} (kullanıcı/üretici verisi)', String(d.ptsMax || '').split(/\n/).filter((x) => x.trim()).length, { earliest: d.ptsMin ? tnOut('; en erken: {n} nokta', String(d.ptsMin).split(/\n/).filter((x) => x.trim()).length) : '' })]);
   }
   D.table([{ t: tOut('Cihaz'), w: 18 }, { t: tOut('Tür'), w: 20 }, { t: tOut('Ayarlar / veriler'), w: 62 }], rows, { pt: 7.2 });
   for (const e of coord.errors) D.para(tOut('Hata: {text}', { text: e }), 8, { color: BAD, gap: 0.4 });
