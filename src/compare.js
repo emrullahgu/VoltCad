@@ -33,7 +33,7 @@ import { validUid } from './uid.js';
 import { panelDiff } from './autocircuit.js';
 import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
-import { t, tOut, numLocale } from './i18n.js';
+import { t, tOut, numLocale, tn, tnOut } from './i18n.js';
 
 export const COMPARE_VERSION = 1;
 export const KIND = Object.freeze({ ADDED: 'added', DELETED: 'deleted', MODIFIED: 'modified', MOVED: 'moved', PROPS: 'props' });
@@ -666,7 +666,7 @@ export function statsOf(res) {
 export function summaryText(res) {
   const s = res.stats || statsOf(res);
   const parts = KINDS.filter((k) => s[k]).map((k) => `${KIND_LABEL[k].toLocaleLowerCase(numLocale())} ${s[k]}`);
-  const extra = [s.attribs && t('{n} öznitelik farkı', { n: s.attribs }), s.layers && t('{n} katman', { n: s.layers }), s.blocks && t('{n} blok tanımı', { n: s.blocks }), s.panelRows && t('{n} pano satırı', { n: s.panelRows })].filter(Boolean);
+  const extra = [s.attribs && tn('{n} öznitelik farkı', s.attribs), s.layers && tn('{n} katman', s.layers), s.blocks && tn('{n} blok tanımı', s.blocks), s.panelRows && tn('{n} pano satırı', s.panelRows)].filter(Boolean);
   if (!parts.length && !extra.length) return t('Fark yok — iki çizimin model alanı aynı');
   return [parts.join(', '), extra.join(', ')].filter(Boolean).join(' · ');
 }
@@ -681,7 +681,7 @@ export function fmtValue(v, max = 60) {
   if (typeof v === 'boolean') return v ? t('evet') : t('hayır');
   if (typeof v === 'string') return v.length > max ? v.slice(0, max - 1) + '…' : v;
   if (finPt(v)) return `(${num(v.x)}; ${num(v.y)})`;
-  if (Array.isArray(v)) return t('{n} öğe', { n: v.length });
+  if (Array.isArray(v)) return tn('{n} öğe', v.length);
   if (isObj(v) && typeof v.text === 'string') return fmtValue(v.text, max);
   let s; try { s = JSON.stringify(v); } catch { s = String(v); }
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
@@ -698,9 +698,9 @@ export function describeChange(it) {
     const simple = (v) => v == null || typeof v !== 'object' || finPt(v);
     parts.push(simple(f.from) && simple(f.to) ? `${f.label}: ${fmtValue(f.from, 24)} → ${fmtValue(f.to, 24)}` : f.label);
   }
-  if (fields.length > 4) parts.push('+' + t('{n} alan', { n: fields.length - 4 }));
+  if (fields.length > 4) parts.push('+' + tn('{n} alan', fields.length - 4));
   for (const at of it.attribs.slice(0, 3)) parts.push(`${at.tag}: ${at.from ?? '—'} → ${at.to ?? '—'}`);
-  if (it.attribs.length > 3) parts.push('+' + t('{n} öznitelik', { n: it.attribs.length - 3 }));
+  if (it.attribs.length > 3) parts.push('+' + tn('{n} öznitelik', it.attribs.length - 3));
   return parts.join(' · ');
 }
 /** Nesnenin görünen adı: tip (+ blok adı) */
@@ -731,7 +731,7 @@ export function compareCsv(res, { sep = ';', meta = {} } = {}) {
   for (const L of res.layers) P(tOut('Katman'), '', KIND_LABEL[L.kind], '', L.name, L.name, '', '', '', '', '', '', L.fields.map((f) => `${f.label}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(' · '));
   for (const b of res.blocks) P(tOut('Blok tanımı'), '', KIND_LABEL[b.kind], '', b.name, '', '', '', '', '', '', '', tOut('nesne sayısı {from} → {to}', { from: b.countB, to: b.countA }));
   for (const p of res.panels) {
-    if (p.kind !== KIND.MODIFIED) P(tOut('Pano'), '', KIND_LABEL[p.kind], '', p.name, '', '', '', '', '', '', '', tOut('{n} satır', { n: p.rows.added.length || p.rows.deleted.length }));
+    if (p.kind !== KIND.MODIFIED) P(tOut('Pano'), '', KIND_LABEL[p.kind], '', p.name, '', '', '', '', '', '', '', tnOut('{n} satır', p.rows.added.length || p.rows.deleted.length));
     for (const f of p.props) P(tOut('Pano'), '', KIND_LABEL.modified, '', p.name, '', '', '', '', '', '', '', `${f.key}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`);
     for (const r of p.rows.added) P(tOut('Pano satırı'), r.no, KIND_LABEL.added, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
     for (const r of p.rows.deleted) P(tOut('Pano satırı'), r.no, KIND_LABEL.deleted, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());

@@ -14,7 +14,7 @@
 import { functionQuery, KINDS, recordSummary, breakingCapacity, CIRCUIT_DEVICE_KINDS } from './catalog.js';
 import { contactCounts } from './devices.js';
 import { getTag } from './devtag.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 /** Rol → katalog türleri */
 export const ROLES = {
@@ -118,9 +118,9 @@ export function rankCandidates(cands, req = {}) {
     const Icap = c.Icap ?? breakingCapacity(c.rec);
     if (r.Ik_kA > 0 && Icap > 0) { const m = Math.log2(Icap / r.Ik_kA); s -= 15 * Math.max(0, m); if (Icap > r.Ik_kA * 1.0001) reasons.push(t('kesme kapasitesi {cap} kA ({ik} kA yeterli)', { cap: Icap, ik: r.Ik_kA })); }
     const want = Array.isArray(r.poles) ? Math.min(...r.poles) : r.poles;
-    if (want != null && el.poles > want) { s -= 10 * (el.poles - want); reasons.push(t('{n} fazla kutup', { n: el.poles - want })); }
+    if (want != null && el.poles > want) { s -= 10 * (el.poles - want); reasons.push(tn('{n} fazla kutup', el.poles - want)); }
     const extra = Math.max(0, (el.auxNO || 0) - (r.NO || 0)) + Math.max(0, (el.auxNC || 0) - (r.NC || 0));
-    if ((r.NO != null || r.NC != null) && extra) { s -= 4 * extra; reasons.push(t('{n} fazla yardımcı kontak', { n: extra })); }
+    if ((r.NO != null || r.NC != null) && extra) { s -= 4 * extra; reasons.push(tn('{n} fazla yardımcı kontak', extra)); }
     const price = +c.rec.commercial?.price;
     if (price > 0) s -= 0.01 * price;
     s += LAYER_BONUS[c.layer] || 0;

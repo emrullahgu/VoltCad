@@ -12,7 +12,7 @@ import { thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
 import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
-import { t, tOut, numLocale } from './i18n.js';
+import { t, tOut, numLocale, tn } from './i18n.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -623,8 +623,8 @@ export function selectEnclosure(devices, enclosures, { ductH, ductV, settings = 
       .filter((c) => c.code === 'RAYDISI' || c.code === 'PLAKADISI').map((c) => c.a)).size : 0;
     let reason = null;
     if (L.layout.errors.length) reason = L.layout.errors[0];
-    else if (L.pack.unplaced.length) reason = t('{n} cihaz sığmadı', { n: L.pack.unplaced.length });
-    else if (pinOut) reason = t('{n} sabitlenmiş cihaz ray / plaka dışında kalıyor', { n: pinOut });
+    else if (L.pack.unplaced.length) reason = tn('{n} cihaz sığmadı', L.pack.unplaced.length);
+    else if (pinOut) reason = tn('{n} sabitlenmiş cihaz ray / plaka dışında kalıyor', pinOut);
     else if (L.pack.reserveShort) reason = t('yedek %{a} < %{b}', { a: fmtN(L.pack.spare * 100, 0), b: fmtN(s.reserve * 100, 0) });
     else if (!dep.ok) reason = t('derinlik {d} < {need} mm', { d: enc.D, need: fmtN(dep.need, 0) });
     else if (accept) { const a = accept(enc, L); if (a !== true) reason = typeof a === 'string' ? a : t('ek koşul sağlanmadı'); }
@@ -768,7 +768,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   // ---- bulgular ----
   const findings = [];
   for (const e of layout.errors) findings.push(F('PANO.YERLESIM', e));
-  if (pack.unplaced.length) findings.push(F('PANO.YERLESIM', t('{n} cihaz yerleştirilemedi: {list}', { n: pack.unplaced.length, list: pack.unplaced.slice(0, 6).map((d) => d.tag).join(', ') + (pack.unplaced.length > 6 ? '…' : '') }) + (pack.unplaced.some((d) => d.mount === 'plate') && !layout.rails.some((r) => r.kind === 'plate') ? ' ' + t('(plaka bölgesi yok)') : ''), { extra: { keys: pack.unplaced.map((d) => d.key) } }));
+  if (pack.unplaced.length) findings.push(F('PANO.YERLESIM', tn('{n} cihaz yerleştirilemedi: {list}', pack.unplaced.length, { list: pack.unplaced.slice(0, 6).map((d) => d.tag).join(', ') + (pack.unplaced.length > 6 ? '…' : '') }) + (pack.unplaced.some((d) => d.mount === 'plate') && !layout.rails.some((r) => r.kind === 'plate') ? ' ' + t('(plaka bölgesi yok)') : ''), { extra: { keys: pack.unplaced.map((d) => d.key) } }));
   for (const c of clashes) {
     const code = c.code === 'ACIKLIK' ? 'PANO.ACIKLIK' : 'PANO.CAKISMA';
     findings.push(F(code, c.msg, { extra: { kind: c.code, a: c.a, b: c.b ?? null } }));
@@ -791,7 +791,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     if (R.okIncomer === false) findings.push(F('PANO.INA', t('InA {ina} A > ana şalter In {main} A — montaj anma akımı giriş devresinin anma akımını aşamaz', { ina: fmtN(R.InA, 0), main: fmtN(R.main, 0) })));
     if (!R.InA) findings.push(F('PANO.INA', t('Montaj anma akımı InA belirlenemedi (ana şalter ya da elle değer yok)'), { severity: 'unchecked' }));
     const over = R.items.filter((x) => x.over);
-    if (over.length) findings.push(F('PANO.INC', t('{n} devrede Ib > RDF·Inc: {list}', { n: over.length, list: over.slice(0, 5).map((x) => `${x.no} (${fmtN(x.Ib, 1)} > ${fmtN(x.load, 1)} A)`).join(', ') + (over.length > 5 ? '…' : '') })));
+    if (over.length) findings.push(F('PANO.INC', tn('{n} devrede Ib > RDF·Inc: {list}', over.length, { list: over.slice(0, 5).map((x) => `${x.no} (${fmtN(x.Ib, 1)} > ${fmtN(x.load, 1)} A)`).join(', ') + (over.length > 5 ? '…' : '') })));
     if (R.okIcw === false) findings.push(F('PANO.ICW', `Ik3 ${fmtN(R.IkA, 2)} kA > Icw ${fmtN(R.Icw, 1)} kA (${fmtN(R.tcw, 2)} s)`));
     if (R.okIpk === false) findings.push(F('PANO.ICW', `ip = n·Ik ${fmtN(R.ip, 1)} kA > Ipk ${fmtN(R.Ipk, 1)} kA (${R.IpkSrc}; n = ${fmtN(R.n, 1)})`));
     if (R.okIcc === false) findings.push(F('PANO.ICW', `Ik3 ${fmtN(R.IkA, 2)} kA > Icc ${fmtN(R.Icc, 1)} kA`));
@@ -809,7 +809,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   if (thermal?.ok && thermal.r?.okDev === false) findings.push(F('PANO.ISI', t('IEC TR 60890: cihaz seviyesinde iç hava {tdev} °C > {tlim} °C (P = {p} W, Ae = {ae} m²)', { tdev: fmtN(thermal.r.Tdev, 1), tlim: fmtN(thermal.r.Tlim, 1), p: fmtN(thermal.r.P, 0), ae: fmtN(thermal.r.Ae, 2) })));
   else if (thermal && !thermal.ok && pn && res) findings.push(F('PANO.ISI', t('Isıl hesap yapılamadı: {err}', { err: (thermal.errors || []).join('; ') }), { severity: 'unchecked' }));
   const hot = (thermal?.devices || []).filter((d) => d.ok === false);
-  if (hot.length) findings.push(F('PANO.ISI.CIHAZ', t('{n} cihazın üst kenarı yüksekliğinde iç hava sınırı aşıyor: {list} > {tlim} °C', { n: hot.length, list: hot.slice(0, 6).map((d) => `${d.tag} ${fmtN(d.T, 1)} °C (${fmtN(d.zTop, 0)} mm)`).join(', ') + (hot.length > 6 ? '…' : ''), tlim: fmtN(hot[0].Tlim, 1) }), { extra: { keys: hot.map((d) => d.key) } }));
+  if (hot.length) findings.push(F('PANO.ISI.CIHAZ', tn('{n} cihazın üst kenarı yüksekliğinde iç hava sınırı aşıyor: {list} > {tlim} °C', hot.length, { list: hot.slice(0, 6).map((d) => `${d.tag} ${fmtN(d.T, 1)} °C (${fmtN(d.zTop, 0)} mm)`).join(', ') + (hot.length > 6 ? '…' : ''), tlim: fmtN(hot[0].Tlim, 1) }), { extra: { keys: hot.map((d) => d.key) } }));
   for (const f of findings) if (!SEV[f.severity]) f.severity = 'warning';
   return { cab, pn: pn || null, enc, encRec, selection, devices, layout, pack, clashes, fill, depth, rating, thermal, findings, ductH, ductV, railRec, clashes25, model25, heat };
 }

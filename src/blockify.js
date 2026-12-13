@@ -20,7 +20,7 @@ import { mul, translate, rotate, scale, apply } from './geometry.js';
 import { entityFeatures, blockLabel } from './count.js';
 import { transformEntity } from './document.js';
 import { SYMBOLS } from './symbols.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 const TAU = Math.PI * 2;
 /** Desteklenen nesne türleri → eşleştirme sınıfı (aynı sınıftan nesneler birbirine eşlenir) */
@@ -1122,5 +1122,5 @@ export const REASON_LABEL = { tek: t('Tek nesneli sembol'), parca: t('Kısmi eş
 export function templateSummary(T) {
   if (!T) return '';
   const parts = Object.entries(T.counts).map(([k, v]) => `${v} ${CLASS_LABEL[k] || k}`);
-  return t('{n} nesne ({parts})', { n: T.n, parts: parts.join(', ') }) + (T.attrs.length ? ' + ' + t('{n} öznitelik', { n: T.attrs.length }) : '');
+  return tn('{n} nesne ({parts})', T.n, { parts: parts.join(', ') }) + (T.attrs.length ? ' + ' + tn('{n} öznitelik', T.attrs.length) : '');
 }

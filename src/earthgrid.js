@@ -17,7 +17,7 @@
 //   IG = Df·Ig, Ig = Sf·If (If = 3I0),  Df = √(1 + Ta/tf·(1 − e^(−2tf/Ta))), Ta = (X/R)/(2πf),  GPR = IG·Rg
 
 import { resolveUTp, earthPotentialRise } from './earthing/method.js';
-import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
 
 export const K50 = 0.116; // √s·A — 50 kg vücut ağırlığı için IB = 0,116/√ts
 export const K70 = 0.157; // √s·A — 70 kg
@@ -231,7 +231,7 @@ export function ieee80(o) {
   if (surface && rhoS < rho) warnings.push(t('ρs < ρ: yüzey tabakası toprak özdirencinden düşük, Cs > 1 çıkar ve izin verilen gerilimler yüzey tabakasız duruma göre düşer'));
   if (rodsPerimeter && nR < 4) warnings.push(t('Kii = 1 ve çubuklu LM bağıntısı çubukların köşelerde/çevre boyunca bulunduğu ağlar içindir; az sayıda çubukta "iç bölge" seçeneği daha temkinlidir'));
   const rodFit = rodPositions(g, nR, rodsPerimeter ? 'perimeter' : 'interior');
-  if (rodFit.placed < nR) warnings.push(t('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', { n: nR, placed: rodFit.placed }));
+  if (rodFit.placed < nR) warnings.push(tn('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', nR, { placed: rodFit.placed }));
 
   const checks = { touch: cm.Em <= Etouch, step: cs.Es <= Estep, gpr: GPR <= Etouch };
   // İzin verilen dokunma gerilimi UTp: yöntem profili (src/earthing/method.js — EN 50522 ya da TR Topraklamalar Yönetmeliği eğrisi,
@@ -384,7 +384,7 @@ export function gridEntities(frame, r, { toM = 1, layer = LAYER, noteLayer = NOT
     const th = Math.min(1.5, Math.max(0.2, Math.min(g.Dx, g.Dy) / 10)); // m
     const lines2 = [
       tOut('TOPRAKLAMA AĞI {lx} × {ly} m — {nx}+{ny} iletken (Dx {dx} m, Dy {dy} m), LC = {lc} m, h = {h} m', { lx: fmt(g.Lx), ly: fmt(g.Ly), nx: g.nX, ny: g.nY, dx: fmt(g.Dx), dy: fmt(g.Dy), lc: fmt(g.LC), h: fmt(r.h) }),
-      r.nR ? tOut('{n} çubuk × {lr} m ({place})', { n: r.nR, lr: fmt(r.Lr), place: r.rodsPerimeter ? tOut('köşe/çevre') : tOut('iç bölge') }) : tOut('Çubuk yok'),
+      r.nR ? tnOut('{n} çubuk × {lr} m ({place})', r.nR, { lr: fmt(r.Lr), place: r.rodsPerimeter ? tOut('köşe/çevre') : tOut('iç bölge') }) : tOut('Çubuk yok'),
       `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`,
     ];
     ents.push({ type: 'MTEXT', layer: noteLayer, colorIndex: 256, insertionPoint: W([0, -th * 2]), textHeight: th / toM, rectWidth: 0, attachmentPoint: 1, rotation: frame.angle, lineSpacing: 1, text: lines2.join('\\P') });

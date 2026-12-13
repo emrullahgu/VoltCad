@@ -14,7 +14,7 @@
 //   {k:'pause'}               kullanıcı girdisi (oynatmada kullanıcı girer — betikte "\")
 //   {k:'cmt', s}              yorum (ZOOM / PAN / görünüm komutları: oynatmada atlanır)
 //   {k:'msg', s}              kullanıcı iletisi (ACTUSERMESSAGE → (alert …))
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 export const ACTREC_FORMAT = 'voltcad-actrec';
 export const ACTREC_VERSION = 1;
@@ -111,7 +111,7 @@ export function critText(crit) {
   if (crit.mode === 'pause') return t('oynatmada kullanıcı seçer');
   if (crit.mode === 'last') return crit.n === 1 ? t('son nesne') : t('son {n} nesne', { n: crit.n });
   if (crit.mode === 'filter') return [crit.types?.length ? t('tür {list}', { list: crit.types.join(',') }) : '', crit.layers?.length ? t('katman {list}', { list: crit.layers.join(',') }) : ''].filter(Boolean).join(` ${t('ve')} `);
-  if (crit.mode === 'uids') return t('{n} nesne (UID — yalnız bu çizimde)', { n: crit.uids.length });
+  if (crit.mode === 'uids') return tn('{n} nesne (UID — yalnız bu çizimde)', crit.uids.length);
   return '?';
 }
 

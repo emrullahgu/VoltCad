@@ -9,7 +9,7 @@
 // (pn.feeder.cableCatalogId), devre koruma cihazı (c.catalogId) ve devre kablosu (c.cableCatalogId) değerlerini katalogdan
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
-import { t, numLocale } from './i18n.js';
+import { t, numLocale, tn } from './i18n.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
 import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex ekipman alanı (EPL, grup, T sınıfı)
@@ -598,7 +598,7 @@ export function functionQuery(entries, req = {}, { strict = true } = {}) {
       const p = el.poles;
       const ok = p != null && (polesList ? polesList.includes(p) : req.polesMin ? p >= poles : p === poles);
       const want = polesList ? polesList.join('/') : poles;
-      C('poles', ok, p ?? null, want, p == null ? t('kutup sayısı bilinmiyor') : t('{n} kutup', { n: p }) + (req.polesMin && !polesList ? ' ' + t('(en az {n})', { n: poles }) : ok ? '' : ' ' + t('({want} gerekli)', { want })));
+      C('poles', ok, p ?? null, want, p == null ? t('kutup sayısı bilinmiyor') : tn('{n} kutup', p) + (req.polesMin && !polesList ? ' ' + t('(en az {n})', { n: poles }) : ok ? '' : ' ' + t('({want} gerekli)', { want })));
     }
     if (curve) C('curve', rec.trip?.params?.curve === curve, rec.trip?.params?.curve ?? null, curve, t('eğri {curve}', { curve: rec.trip?.params?.curve || '—' }) + (rec.trip?.params?.curve === curve ? '' : ' ' + t('({want} gerekli)', { want: curve })));
     if (Ue != null) C('Ue', el.Ue != null && el.Ue >= Ue - 1e-9, el.Ue ?? null, Ue, el.Ue == null ? t('işletme gerilimi bilinmiyor') : `Ue ${el.Ue} V`);
@@ -609,8 +609,8 @@ export function functionQuery(entries, req = {}, { strict = true } = {}) {
       C('Uc', okV && okT, `${us.join('/') || '—'} V ${el.UcType || ''}`.trim(), `${Uc ?? ''} V ${UcType || ''}`.trim(),
         !us.length && Uc != null ? t('bobin gerilimi bilinmiyor') : !okV ? t('bobin {u} V ({want} V gerekli)', { u: us.join('/'), want: Uc }) : !okT ? t('bobin akım türü {type} ({want} gerekli)', { type: el.UcType || t('belirtilmemiş'), want: UcType }) : t('bobin {u} V {type}', { u: Uc ?? us.join('/'), type: UcType || el.UcType || '' }).trim());
     }
-    if (NO != null && NO > 0) C('NO', (el.auxNO || 0) >= NO, el.auxNO || 0, NO, t('{n} yardımcı NO', { n: el.auxNO || 0 }) + ((el.auxNO || 0) >= NO ? '' : ' ' + t('({want} gerekli)', { want: NO })));
-    if (NC != null && NC > 0) C('NC', (el.auxNC || 0) >= NC, el.auxNC || 0, NC, t('{n} yardımcı NC', { n: el.auxNC || 0 }) + ((el.auxNC || 0) >= NC ? '' : ' ' + t('({want} gerekli)', { want: NC })));
+    if (NO != null && NO > 0) C('NO', (el.auxNO || 0) >= NO, el.auxNO || 0, NO, tn('{n} yardımcı NO', el.auxNO || 0) + ((el.auxNO || 0) >= NO ? '' : ' ' + t('({want} gerekli)', { want: NO })));
+    if (NC != null && NC > 0) C('NC', (el.auxNC || 0) >= NC, el.auxNC || 0, NC, tn('{n} yardımcı NC', el.auxNC || 0) + ((el.auxNC || 0) >= NC ? '' : ' ' + t('({want} gerekli)', { want: NC })));
     if (IdN != null) C('IdN', (el.IdN_mA || []).some((x) => near(x, IdN)), (el.IdN_mA || []).join('/') || null, IdN, `IΔn ${(el.IdN_mA || []).join('/') || '—'} mA`);
     if (req.rcdType) C('rcdType', el.rcdType === String(req.rcdType).toUpperCase(), el.rcdType ?? null, req.rcdType, `tip ${el.rcdType || '—'}`);
     const fails = checks.filter((c) => !c.ok);
