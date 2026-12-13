@@ -9,6 +9,7 @@
 // (pn.feeder.cableCatalogId), devre koruma cihazı (c.catalogId) ve devre kablosu (c.cableCatalogId) değerlerini katalogdan
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
+import { t, numLocale } from './i18n.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
 import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex ekipman alanı (EPL, grup, T sınıfı)
@@ -16,17 +17,17 @@ import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex eki
 export const CATALOG_SCHEMA = 'voltcad.catalog/1';
 export const CATALOG_XKEY = 'catid';
 export const LAYERS = ['project', 'user', 'generic'];
-export const LAYER_LABEL = { project: 'Proje', user: 'Kullanıcı kütüphanesi', generic: 'Jenerik' };
+export const LAYER_LABEL = { project: 'Proje', user: t('Kullanıcı kütüphanesi'), generic: 'Jenerik' };
 
 /** Kayıt türleri (research §4.2 + DIALux belgesi §2: armatür, sensör) */
 export const KINDS = {
-  MCB: 'Minyatür devre kesici (MCB)', RCBO: 'Kaçak akım korumalı MCB (RCBO)', MCCB: 'Kompakt şalter (MCCB)', ACB: 'Açık tip şalter (ACB)',
-  FUSE: 'Sigorta', RCD: 'Kaçak akım rölesi (RCCB)', SPD: 'Parafudr (SPD)', CONTACTOR: 'Kontaktör', TERMINAL: 'Klemens',
-  CABLE: 'Kablo', BUSWAY: 'Bara kanalı', TRAFO: 'Transformatör', GEN: 'Jeneratör', UPS: 'KGK (UPS)', ENCLOSURE: 'Pano / muhafaza',
-  RAIL: 'Ray', DUCT: 'Kablo kanalı', PLC: 'PLC', LUMINAIRE: 'Armatür', SENSOR: 'Sensör',
-  PV_MODULE: 'FV modülü', PV_INVERTER: 'FV eviricisi', // d2z/pvstrings: "pv" alanı src/pv/schema.js
-  BATTERY: 'Akü', RECTIFIER: 'Doğrultucu / şarj cihazı', // d3a/dcsys: "dc" alanı src/dc/schema.js
-  OTHER: 'Diğer',
+  MCB: t('Minyatür devre kesici (MCB)'), RCBO: t('Kaçak akım korumalı MCB (RCBO)'), MCCB: t('Kompakt şalter (MCCB)'), ACB: t('Açık tip şalter (ACB)'),
+  FUSE: t('Sigorta'), RCD: t('Kaçak akım rölesi (RCCB)'), SPD: 'Parafudr (SPD)', CONTACTOR: t('Kontaktör'), TERMINAL: 'Klemens',
+  CABLE: t('Kablo'), BUSWAY: t('Bara kanalı'), TRAFO: t('Transformatör'), GEN: t('Jeneratör'), UPS: 'KGK (UPS)', ENCLOSURE: t('Pano / muhafaza'),
+  RAIL: 'Ray', DUCT: t('Kablo kanalı'), PLC: 'PLC', LUMINAIRE: t('Armatür'), SENSOR: t('Sensör'),
+  PV_MODULE: t('FV modülü'), PV_INVERTER: 'FV eviricisi', // d2z/pvstrings: "pv" alanı src/pv/schema.js
+  BATTERY: t('Akü'), RECTIFIER: t('Doğrultucu / şarj cihazı'), // d3a/dcsys: "dc" alanı src/dc/schema.js
+  OTHER: t('Diğer'),
 };
 export const KIND_KEYS = Object.keys(KINDS);
 /** Koruma cihazı türleri (devre/ana şalter olarak uygulanabilir) */
@@ -183,31 +184,31 @@ export function validateSchema(v, s, path = '', out = []) {
   if (!s || typeof s !== 'object') return out;
   if (s.type) {
     const ts = [].concat(s.type);
-    if (!ts.some((t) => typeOk(v, t))) { out.push({ path: path || '/', msg: `tür ${ts.join('|')} olmalı (${typeOf(v)})` }); return out; }
+    if (!ts.some((t) => typeOk(v, t))) { out.push({ path: path || '/', msg: t('tür {types} olmalı ({got})', { types: ts.join('|'), got: typeOf(v) }) }); return out; }
   }
-  if (s.enum && !s.enum.includes(v)) out.push({ path: path || '/', msg: `izinli değerler: ${s.enum.join(', ')}` });
-  if ('const' in s && v !== s.const) out.push({ path: path || '/', msg: `değer ${JSON.stringify(s.const)} olmalı` });
+  if (s.enum && !s.enum.includes(v)) out.push({ path: path || '/', msg: t('izinli değerler: {list}', { list: s.enum.join(', ') }) });
+  if ('const' in s && v !== s.const) out.push({ path: path || '/', msg: t('değer {v} olmalı', { v: JSON.stringify(s.const) }) });
   if (typeof v === 'string') {
-    if (s.pattern && !re(s.pattern).test(v)) out.push({ path, msg: `biçim uymuyor (${s.pattern})` });
+    if (s.pattern && !re(s.pattern).test(v)) out.push({ path, msg: t('biçim uymuyor ({pattern})', { pattern: s.pattern }) });
     if (s.minLength != null && v.length < s.minLength) out.push({ path, msg: `en az ${s.minLength} karakter` });
-    if (s.maxLength != null && v.length > s.maxLength) out.push({ path, msg: `en çok ${s.maxLength} karakter` });
+    if (s.maxLength != null && v.length > s.maxLength) out.push({ path, msg: t('en çok {n} karakter', { n: s.maxLength }) });
   }
   if (typeof v === 'number') {
-    if (!Number.isFinite(v)) out.push({ path, msg: 'sonlu sayı olmalı' });
-    if (s.minimum != null && v < s.minimum) out.push({ path, msg: `≥ ${s.minimum} olmalı` });
-    if (s.maximum != null && v > s.maximum) out.push({ path, msg: `≤ ${s.maximum} olmalı` });
-    if (s.exclusiveMinimum != null && !(v > s.exclusiveMinimum)) out.push({ path, msg: `> ${s.exclusiveMinimum} olmalı` });
+    if (!Number.isFinite(v)) out.push({ path, msg: t('sonlu sayı olmalı') });
+    if (s.minimum != null && v < s.minimum) out.push({ path, msg: t('≥ {v} olmalı', { v: s.minimum }) });
+    if (s.maximum != null && v > s.maximum) out.push({ path, msg: t('≤ {v} olmalı', { v: s.maximum }) });
+    if (s.exclusiveMinimum != null && !(v > s.exclusiveMinimum)) out.push({ path, msg: t('> {v} olmalı', { v: s.exclusiveMinimum }) });
   }
   if (Array.isArray(v)) {
-    if (s.minItems != null && v.length < s.minItems) out.push({ path, msg: `en az ${s.minItems} öğe` });
-    if (s.maxItems != null && v.length > s.maxItems) out.push({ path, msg: `en çok ${s.maxItems} öğe` });
+    if (s.minItems != null && v.length < s.minItems) out.push({ path, msg: t('en az {n} öğe', { n: s.minItems }) });
+    if (s.maxItems != null && v.length > s.maxItems) out.push({ path, msg: t('en çok {n} öğe', { n: s.maxItems }) });
     if (s.items) v.forEach((x, i) => validateSchema(x, s.items, `${path}/${i}`, out));
   } else if (v && typeof v === 'object') {
-    for (const k of s.required || []) if (v[k] === undefined) out.push({ path: `${path}/${k}`, msg: 'zorunlu alan eksik' });
+    for (const k of s.required || []) if (v[k] === undefined) out.push({ path: `${path}/${k}`, msg: t('zorunlu alan eksik') });
     for (const [k, x] of Object.entries(v)) {
       if (x === undefined) continue;
       if (s.properties?.[k]) validateSchema(x, s.properties[k], `${path}/${k}`, out);
-      else if (s.additionalProperties === false) out.push({ path: `${path}/${k}`, msg: 'tanımsız alan' });
+      else if (s.additionalProperties === false) out.push({ path: `${path}/${k}`, msg: t('tanımsız alan') });
     }
   }
   return out;
@@ -326,49 +327,49 @@ export function validateRecord(rec) {
   const warnings = [];
   const w = (path, msg) => warnings.push({ path, msg });
   const e = (path, msg) => errors.push({ path, msg });
-  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return { ok: false, errors: errors.length ? errors : [{ path: '/', msg: 'nesne değil' }], warnings };
-  for (const k of Object.keys(rec)) if (!RECORD_SCHEMA.properties[k] && !k.startsWith('x-')) w(`/${k}`, 'bilinmeyen alan (korunur; eklenti alanı için "x-" öneki kullanın)');
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return { ok: false, errors: errors.length ? errors : [{ path: '/', msg: t('nesne değil') }], warnings };
+  for (const k of Object.keys(rec)) if (!RECORD_SCHEMA.properties[k] && !k.startsWith('x-')) w(`/${k}`, t('bilinmeyen alan (korunur; eklenti alanı için "x-" öneki kullanın)'));
   const el = rec.electrical || {};
   const In = Array.isArray(el.In) ? el.In : [];
-  if (In.some((x, i) => i && x <= In[i - 1])) e('/electrical/In', 'artan sırada ve tekrarsız olmalı');
+  if (In.some((x, i) => i && x <= In[i - 1])) e('/electrical/In', t('artan sırada ve tekrarsız olmalı'));
   const isDev = DEVICE_KINDS.includes(rec.kind);
-  if (isDev && rec.kind !== 'RCD' && !In.length) e('/electrical/In', `${rec.kind} için anma akımı (In) gerekli`);
-  if (rec.kind === 'RCD' && !In.length) w('/electrical/In', 'RCCB anma akımı (In) girilmemiş');
+  if (isDev && rec.kind !== 'RCD' && !In.length) e('/electrical/In', t('{kind} için anma akımı (In) gerekli', { kind: rec.kind }));
+  if (rec.kind === 'RCD' && !In.length) w('/electrical/In', t('RCCB anma akımı (In) girilmemiş'));
   if ((rec.kind === 'MCB' || rec.kind === 'RCBO')) {
     const c = rec.trip?.params?.curve;
-    if (!c) e('/trip/params/curve', 'MCB için eğri (B/C/D) gerekli');
-    else if (!CURVES.includes(c)) w('/trip/params/curve', `bilinmeyen eğri: ${c}`);
-    if (el.Icn_kA == null) w('/electrical/Icn_kA', 'kısa devre kesme kapasitesi (Icn) yok');
+    if (!c) e('/trip/params/curve', t('MCB için eğri (B/C/D) gerekli'));
+    else if (!CURVES.includes(c)) w('/trip/params/curve', t('bilinmeyen eğri: {curve}', { curve: c }));
+    if (el.Icn_kA == null) w('/electrical/Icn_kA', t('kısa devre kesme kapasitesi (Icn) yok'));
   }
   if (rec.kind === 'MCCB' || rec.kind === 'ACB') {
-    if (el.Icu_kA == null) w('/electrical/Icu_kA', 'nihai kesme kapasitesi (Icu) yok');
-    if (el.Ics_kA != null && el.Icu_kA != null && el.Ics_kA > el.Icu_kA + 1e-9) e('/electrical/Ics_kA', 'Ics, Icu değerinden büyük olamaz');
+    if (el.Icu_kA == null) w('/electrical/Icu_kA', t('nihai kesme kapasitesi (Icu) yok'));
+    if (el.Ics_kA != null && el.Icu_kA != null && el.Ics_kA > el.Icu_kA + 1e-9) e('/electrical/Ics_kA', t('Ics, Icu değerinden büyük olamaz'));
   }
-  if (el.Ics_kA != null && el.Icn_kA != null && el.Ics_kA > el.Icn_kA + 1e-9) e('/electrical/Ics_kA', 'Ics, Icn değerinden büyük olamaz');
-  if ((rec.kind === 'RCD' || rec.kind === 'RCBO') && !(el.IdN_mA?.length)) e('/electrical/IdN_mA', 'anma kaçak akımı (IΔn) gerekli');
-  if (Array.isArray(el.IdN_mA) && el.IdN_mA.some((x, i) => i && x <= el.IdN_mA[i - 1])) e('/electrical/IdN_mA', 'artan sırada ve tekrarsız olmalı');
+  if (el.Ics_kA != null && el.Icn_kA != null && el.Ics_kA > el.Icn_kA + 1e-9) e('/electrical/Ics_kA', t('Ics, Icn değerinden büyük olamaz'));
+  if ((rec.kind === 'RCD' || rec.kind === 'RCBO') && !(el.IdN_mA?.length)) e('/electrical/IdN_mA', t('anma kaçak akımı (IΔn) gerekli'));
+  if (Array.isArray(el.IdN_mA) && el.IdN_mA.some((x, i) => i && x <= el.IdN_mA[i - 1])) e('/electrical/IdN_mA', t('artan sırada ve tekrarsız olmalı'));
   if (rec.kind === 'CABLE') {
-    if (!(el.S_mm2 > 0)) e('/electrical/S_mm2', 'kablo kesiti gerekli');
-    if (!el.mat) w('/electrical/mat', 'iletken malzemesi yok (Cu kabul edilir)');
+    if (!(el.S_mm2 > 0)) e('/electrical/S_mm2', t('kablo kesiti gerekli'));
+    if (!el.mat) w('/electrical/mat', t('iletken malzemesi yok (Cu kabul edilir)'));
     if (el.R20_ohm_km > 0 && el.S_mm2 > 0) {
       // ρ20 (Cu 0,017241, Al 0,028264 Ω·mm²/m; IEC 60028 / IEC 60889) ile kaba makullük: R20·S ≈ 17…25 (Cu), 28…40 (Al) Ω·mm²/km
       const k = el.R20_ohm_km * el.S_mm2, [lo, hi] = el.mat === 'Al' ? [25, 45] : [15, 26];
-      if (k < lo || k > hi) w('/electrical/R20_ohm_km', `R20·S = ${k.toFixed(1)} Ω·mm²/km kesitle uyumsuz görünüyor`);
+      if (k < lo || k > hi) w('/electrical/R20_ohm_km', t('R20·S = {k} Ω·mm²/km kesitle uyumsuz görünüyor', { k: k.toFixed(1) }));
     }
   }
   if (rec.kind === 'TRAFO') {
-    if (!(el.Sr_kVA > 0)) e('/electrical/Sr_kVA', 'trafo anma gücü (Sr) gerekli');
-    if (!(el.uk_pct > 0)) e('/electrical/uk_pct', 'kısa devre gerilimi (uk) gerekli');
-    if (el.Pk_W > 0 && el.Sr_kVA > 0 && el.Pk_W > el.Sr_kVA * 1000 * 0.05) w('/electrical/Pk_W', 'Pk, Sr\'nin %5\'inden büyük: birim (W/kW) denetleyin');
-    if (el.uk_pct > 25) w('/electrical/uk_pct', 'uk % olarak girilmeli');
+    if (!(el.Sr_kVA > 0)) e('/electrical/Sr_kVA', t('trafo anma gücü (Sr) gerekli'));
+    if (!(el.uk_pct > 0)) e('/electrical/uk_pct', t('kısa devre gerilimi (uk) gerekli'));
+    if (el.Pk_W > 0 && el.Sr_kVA > 0 && el.Pk_W > el.Sr_kVA * 1000 * 0.05) w('/electrical/Pk_W', t('Pk, Sr\'nin %5\'inden büyük: birim (W/kW) denetleyin'));
+    if (el.uk_pct > 25) w('/electrical/uk_pct', t('uk % olarak girilmeli'));
   }
-  if (rec.source?.type === 'generic' && !rec.source.ref) e('/source/ref', 'jenerik kayıtta dayanak (ref) zorunlu');
+  if (rec.source?.type === 'generic' && !rec.source.ref) e('/source/ref', t('jenerik kayıtta dayanak (ref) zorunlu'));
   { const p = checkPv(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d2z/pvstrings
   { const p = checkDc(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d3a/dcsys
   { const p = checkEx(rec, validateSchema); errors.push(...p.errors); warnings.push(...p.warnings); } // d3b/atex
   if (rec.trip?.curve_points) for (const side of ['lo', 'hi', 'hi_InGt32']) {
     const p = rec.trip.curve_points[side];
-    if (Array.isArray(p) && p.some(([I, t]) => !(I > 0) || !(t > 0))) e(`/trip/curve_points/${side}`, 'akım ve süre pozitif olmalı');
+    if (Array.isArray(p) && p.some(([I, t]) => !(I > 0) || !(t > 0))) e(`/trip/curve_points/${side}`, t('akım ve süre pozitif olmalı'));
   }
   return { ok: !errors.length, errors, warnings };
 }
@@ -376,13 +377,13 @@ export function validateRecord(rec) {
 /** Paket (ya da dizi / tek kayıt) → kayıt listesi; şema adı denetlenir */
 export function packageItems(pkg) {
   if (Array.isArray(pkg)) return pkg;
-  if (!pkg || typeof pkg !== 'object') throw new Error('Katalog verisi nesne ya da dizi olmalı');
+  if (!pkg || typeof pkg !== 'object') throw new Error(t('Katalog verisi nesne ya da dizi olmalı'));
   if (Array.isArray(pkg.items)) {
-    if (pkg.schema && pkg.schema !== CATALOG_SCHEMA) throw new Error(`Desteklenmeyen katalog şeması: ${pkg.schema}`);
+    if (pkg.schema && pkg.schema !== CATALOG_SCHEMA) throw new Error(t('Desteklenmeyen katalog şeması: {schema}', { schema: pkg.schema }));
     return pkg.items;
   }
   if (pkg.id || pkg.kind) return [pkg];
-  throw new Error('Katalog paketi "items" dizisi içermiyor');
+  throw new Error(t('Katalog paketi "items" dizisi içermiyor'));
 }
 
 /** Kayıt listesi → paket */
@@ -404,7 +405,7 @@ export class CatalogStore {
   }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   _changed(layer) { this.version++; for (const fn of [...this.listeners]) { try { fn(layer); } catch { /* yok say */ } } }
-  _layer(layer) { const m = this.layers[layer]; if (!m) throw new Error(`Bilinmeyen katalog katmanı: ${layer}`); return m; }
+  _layer(layer) { const m = this.layers[layer]; if (!m) throw new Error(t('Bilinmeyen katalog katmanı: {layer}', { layer })); return m; }
 
   /** Tek kayıt ekler/değiştirir; geçersizse Error (mesajda ilk hatalar) */
   put(layer, rec, { normalize = true, silent = false } = {}) {
@@ -589,27 +590,27 @@ export function functionQuery(entries, req = {}, { strict = true } = {}) {
       const cand = Ins.filter((x) => (In == null || near(x, In)) && (Ib == null || x >= Ib - 1e-9));
       pick = cand[0] ?? null;
       const want = [In != null ? `In = ${In} A` : '', Ib != null ? `In ≥ Ib = ${Ib} A` : ''].filter(Boolean).join(', ');
-      C('In', pick != null, Ins.length ? rangeText(Ins) : 'yok', want, pick != null ? `In ${pick} A` : `uygun anma akımı yok (${want})`);
+      C('In', pick != null, Ins.length ? rangeText(Ins) : t('yok'), want, pick != null ? `In ${pick} A` : t('uygun anma akımı yok ({want})', { want }));
     } else pick = Ins[0] ?? null;
     const Icap = breakingCapacity(rec);
-    if (Ik != null && !NO_BREAKING_KINDS.includes(rec.kind)) C('Ik', Icap != null && Icap >= Ik - 1e-9, Icap, Ik, Icap == null ? 'kesme kapasitesi bilinmiyor' : `kesme kapasitesi ${Icap} kA ${Icap >= Ik - 1e-9 ? '≥' : '<'} Ik ${Ik} kA`);
+    if (Ik != null && !NO_BREAKING_KINDS.includes(rec.kind)) C('Ik', Icap != null && Icap >= Ik - 1e-9, Icap, Ik, Icap == null ? t('kesme kapasitesi bilinmiyor') : t('kesme kapasitesi {icap} kA {op} Ik {ik} kA', { icap: Icap, op: Icap >= Ik - 1e-9 ? '≥' : '<', ik: Ik }));
     if (poles != null) {
       const p = el.poles;
       const ok = p != null && (polesList ? polesList.includes(p) : req.polesMin ? p >= poles : p === poles);
       const want = polesList ? polesList.join('/') : poles;
-      C('poles', ok, p ?? null, want, p == null ? 'kutup sayısı bilinmiyor' : `${p} kutup${req.polesMin && !polesList ? ` (en az ${poles})` : ok ? '' : ` (${want} gerekli)`}`);
+      C('poles', ok, p ?? null, want, p == null ? t('kutup sayısı bilinmiyor') : t('{n} kutup', { n: p }) + (req.polesMin && !polesList ? ' ' + t('(en az {n})', { n: poles }) : ok ? '' : ' ' + t('({want} gerekli)', { want })));
     }
-    if (curve) C('curve', rec.trip?.params?.curve === curve, rec.trip?.params?.curve ?? null, curve, `eğri ${rec.trip?.params?.curve || '—'}${rec.trip?.params?.curve === curve ? '' : ` (${curve} gerekli)`}`);
-    if (Ue != null) C('Ue', el.Ue != null && el.Ue >= Ue - 1e-9, el.Ue ?? null, Ue, el.Ue == null ? 'işletme gerilimi bilinmiyor' : `Ue ${el.Ue} V`);
+    if (curve) C('curve', rec.trip?.params?.curve === curve, rec.trip?.params?.curve ?? null, curve, t('eğri {curve}', { curve: rec.trip?.params?.curve || '—' }) + (rec.trip?.params?.curve === curve ? '' : ' ' + t('({want} gerekli)', { want: curve })));
+    if (Ue != null) C('Ue', el.Ue != null && el.Ue >= Ue - 1e-9, el.Ue ?? null, Ue, el.Ue == null ? t('işletme gerilimi bilinmiyor') : `Ue ${el.Ue} V`);
     if (Uc != null || UcType) {
       const us = el.Uc_V || [];
       const okV = Uc == null || us.some((x) => near(x, Uc));
       const okT = !UcType || (el.UcType ? ucTypeOk(el.UcType, UcType) : false);
       C('Uc', okV && okT, `${us.join('/') || '—'} V ${el.UcType || ''}`.trim(), `${Uc ?? ''} V ${UcType || ''}`.trim(),
-        !us.length && Uc != null ? 'bobin gerilimi bilinmiyor' : !okV ? `bobin ${us.join('/')} V (${Uc} V gerekli)` : !okT ? `bobin akım türü ${el.UcType || 'belirtilmemiş'} (${UcType} gerekli)` : `bobin ${Uc ?? us.join('/')} V ${UcType || el.UcType || ''}`.trim());
+        !us.length && Uc != null ? t('bobin gerilimi bilinmiyor') : !okV ? t('bobin {u} V ({want} V gerekli)', { u: us.join('/'), want: Uc }) : !okT ? t('bobin akım türü {type} ({want} gerekli)', { type: el.UcType || t('belirtilmemiş'), want: UcType }) : t('bobin {u} V {type}', { u: Uc ?? us.join('/'), type: UcType || el.UcType || '' }).trim());
     }
-    if (NO != null && NO > 0) C('NO', (el.auxNO || 0) >= NO, el.auxNO || 0, NO, `${el.auxNO || 0} yardımcı NO${(el.auxNO || 0) >= NO ? '' : ` (${NO} gerekli)`}`);
-    if (NC != null && NC > 0) C('NC', (el.auxNC || 0) >= NC, el.auxNC || 0, NC, `${el.auxNC || 0} yardımcı NC${(el.auxNC || 0) >= NC ? '' : ` (${NC} gerekli)`}`);
+    if (NO != null && NO > 0) C('NO', (el.auxNO || 0) >= NO, el.auxNO || 0, NO, t('{n} yardımcı NO', { n: el.auxNO || 0 }) + ((el.auxNO || 0) >= NO ? '' : ' ' + t('({want} gerekli)', { want: NO })));
+    if (NC != null && NC > 0) C('NC', (el.auxNC || 0) >= NC, el.auxNC || 0, NC, t('{n} yardımcı NC', { n: el.auxNC || 0 }) + ((el.auxNC || 0) >= NC ? '' : ' ' + t('({want} gerekli)', { want: NC })));
     if (IdN != null) C('IdN', (el.IdN_mA || []).some((x) => near(x, IdN)), (el.IdN_mA || []).join('/') || null, IdN, `IΔn ${(el.IdN_mA || []).join('/') || '—'} mA`);
     if (req.rcdType) C('rcdType', el.rcdType === String(req.rcdType).toUpperCase(), el.rcdType ?? null, req.rcdType, `tip ${el.rcdType || '—'}`);
     const fails = checks.filter((c) => !c.ok);
@@ -621,13 +622,13 @@ export function functionQuery(entries, req = {}, { strict = true } = {}) {
 
 // ---------------------------------------------------------------- özet / görüntü
 
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** In listesini kısa yazar: [6,10,…,63] → "6–63 A (10 değer)" */
 export function rangeText(list, unit = 'A') {
   if (!list?.length) return '';
   if (list.length === 1) return `${nf(list[0])} ${unit}`;
   if (list.length <= 3) return `${list.map((x) => nf(x)).join('/')} ${unit}`;
-  return `${nf(list[0])}–${nf(list[list.length - 1])} ${unit} (${list.length} değer)`;
+  return t('{from}–{to} {unit} ({n} değer)', { from: nf(list[0]), to: nf(list[list.length - 1]), unit, n: list.length });
 }
 
 /** Tek satırlık Türkçe özet */
@@ -648,7 +649,7 @@ export function recordSummary(r) {
     if (ic != null) p.push(`${nf(ic, 1)} kA`);
   }
   if (r.ex) p.push(exSummary(r.ex)); // d3b/atex
-  if (r.source?.typical) p.push('tipik değer');
+  if (r.source?.typical) p.push(t('tipik değer'));
   return p.filter(Boolean).join(', ');
 }
 
@@ -739,10 +740,10 @@ export function transformerFromRecord(rec) {
   return { Sr: el.Sr_kVA, uk: el.uk_pct, Pk: el.Pk_W != null ? +(el.Pk_W / 1000).toFixed(4) : undefined, P0: el.P0_W != null ? +(el.P0_W / 1000).toFixed(4) : undefined, Ur: el.Ur_lv_V };
 }
 /** Proje kaynağına (project.source) trafo kaydını uygular; değişiklik listesi döner */
-export function applyTransformer(src, rec, changes = [], where = 'Kaynak') {
-  const t = transformerFromRecord(rec);
-  if (!t) throw new Error(`${rec?.id}: trafo kaydı değil ya da Sr yok`);
-  for (const k of ['Sr', 'uk', 'Pk', 'P0', 'Ur']) if (t[k] != null) setF(src, k, t[k], changes, where);
+export function applyTransformer(src, rec, changes = [], where = t('Kaynak')) {
+  const tr = transformerFromRecord(rec);
+  if (!tr) throw new Error(t('{id}: trafo kaydı değil ya da Sr yok', { id: rec?.id }));
+  for (const k of ['Sr', 'uk', 'Pk', 'P0', 'Ur']) if (tr[k] != null) setF(src, k, tr[k], changes, where);
   setF(src, 'catalogId', rec.id, changes, where);
   return changes;
 }
@@ -759,9 +760,9 @@ export function cableFromRecord(rec, { phase = '3F', pe = true } = {}) {
   return { S: el.S_mm2, mat: el.mat || 'Cu', R20: el.R20_ohm_km ?? null, X: el.X_ohm_km ?? null, type, cores, name: cableName(type, cores, el.S_mm2) };
 }
 /** Devre ya da besleme (pn.feeder) kablosunu kayıttan ayarlar: S, mat, cable (ad), cableCatalogId */
-export function applyCable(target, rec, { phase = target?.phase || '3F', where = 'Kablo' } = {}, changes = []) {
+export function applyCable(target, rec, { phase = target?.phase || '3F', where = t('Kablo') } = {}, changes = []) {
   const c = cableFromRecord(rec, { phase, pe: target?.pe !== false });
-  if (!c) throw new Error(`${rec?.id}: kablo kaydı değil ya da kesit yok`);
+  if (!c) throw new Error(t('{id}: kablo kaydı değil ya da kesit yok', { id: rec?.id }));
   setF(target, 'S', c.S, changes, where);
   setF(target, 'mat', c.mat, changes, where);
   setF(target, 'cable', c.name, changes, where);
@@ -776,14 +777,14 @@ export function applyCable(target, rec, { phase = target?.phase || '3F', where =
  * RCBO'nun yerine KAK'sız bir kayıt gelirse RCBO'dan gelen kaçak akım koruması (rcd, rcdCatalogId) kaldırılır.
  * Kutup sayısı devre fazına uymuyorsa (3F devrede < 3 kutup, tek faz devrede > 2 kutup) warnings dizisine uyarı yazılır.
  */
-export function applyDevice(c, rec, { where = 'Devre', In = null, warnings = null } = {}, changes = []) {
-  if (!rec || !DEVICE_KINDS.includes(rec.kind)) throw new Error(`${rec?.id}: koruma cihazı kaydı değil`);
-  if (!CIRCUIT_DEVICE_KINDS.includes(rec.kind)) throw new Error(`${rec.id}: ${KINDS[rec.kind] || rec.kind} devre koruması olarak kullanılamaz (devre için MCB/RCBO/RCCB kaydı gerekli; MCCB/ACB ana şalter olarak uygulanır)`);
+export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = null } = {}, changes = []) {
+  if (!rec || !DEVICE_KINDS.includes(rec.kind)) throw new Error(t('{id}: koruma cihazı kaydı değil', { id: rec?.id }));
+  if (!CIRCUIT_DEVICE_KINDS.includes(rec.kind)) throw new Error(t('{id}: {kind} devre koruması olarak kullanılamaz (devre için MCB/RCBO/RCCB kaydı gerekli; MCCB/ACB ana şalter olarak uygulanır)', { id: rec.id, kind: KINDS[rec.kind] || rec.kind }));
   const el = rec.electrical || {};
   const poles = +el.poles;
   if (poles > 0 && warnings) {
-    if (c.phase === '3F' && poles < 3) warnings.push({ where, msg: `${rec.id}: ${poles} kutuplu cihaz 3 fazlı devrede (3 ya da 4 kutup gerekli)` });
-    else if (c.phase && c.phase !== '3F' && poles > 2) warnings.push({ where, msg: `${rec.id}: ${poles} kutuplu cihaz tek fazlı devrede` });
+    if (c.phase === '3F' && poles < 3) warnings.push({ where, msg: t('{id}: {n} kutuplu cihaz 3 fazlı devrede (3 ya da 4 kutup gerekli)', { id: rec.id, n: poles }) });
+    else if (c.phase && c.phase !== '3F' && poles > 2) warnings.push({ where, msg: t('{id}: {n} kutuplu cihaz tek fazlı devrede', { id: rec.id, n: poles }) });
   }
   if (rec.kind !== 'RCD' && rec.kind !== 'RCBO' && c.rcdCatalogId && c.rcdCatalogId === c.catalogId) {
     // önceki cihaz RCBO idi: tümleşik kaçak akım koruması onunla birlikte gider
@@ -814,9 +815,9 @@ export function applyDevice(c, rec, { where = 'Devre', In = null, warnings = nul
  * MCCB'de In otomatikse (mainIn boş) sabit Ii yazılmaz: panel.js mainDevice Ii = mainIix · (kullanılan In) hesaplar.
  * In sabitse mainIi = Ii_x · In yazılır.
  */
-export function applyMainDevice(pn, rec, { In = null, where = `Pano ${pn?.name || ''} ana şalter` } = {}, changes = []) {
+export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana şalter', { name: pn?.name || '' }) } = {}, changes = []) {
   const dev = deviceFromRecord(rec, pickIn(rec, In ?? (+pn.mainIn > 0 ? +pn.mainIn : null)));
-  if (!dev) throw new Error(`${rec?.id}: ana şalter olarak kullanılamaz (MCB/MCCB/ACB kaydı gerekli)`);
+  if (!dev) throw new Error(t('{id}: ana şalter olarak kullanılamaz (MCB/MCCB/ACB kaydı gerekli)', { id: rec?.id }));
   const fixedIn = In != null || +pn.mainIn > 0;
   setF(pn, 'mainKind', dev.kind, changes, where);
   if (dev.kind === 'MCB') setF(pn, 'mainCurve', dev.curve, changes, where);
@@ -847,13 +848,13 @@ export function syncProject(project, lookup) {
   const get = (id, where) => { if (!id) return null; const r = lookup(id); if (!r) missing.push({ where, id }); else used.add(id); return r; };
   const safe = (fn, where) => { try { fn(); } catch (err) { missing.push({ where, id: null, msg: err.message }); } };
   const src = project?.source;
-  if (src?.catalogId) { const r = get(src.catalogId, 'Kaynak'); if (r) safe(() => applyTransformer(src, r, changes), 'Kaynak'); }
+  if (src?.catalogId) { const r = get(src.catalogId, t('Kaynak')); if (r) safe(() => applyTransformer(src, r, changes), t('Kaynak')); }
   for (const pn of project?.list || []) {
-    const P = `Pano ${pn.name}`;
-    if (pn.mainCatalogId) { const r = get(pn.mainCatalogId, `${P} ana şalter`); if (r) safe(() => applyMainDevice(pn, r, {}, changes), P); }
-    if (pn.feeder?.cableCatalogId) { const r = get(pn.feeder.cableCatalogId, `${P} besleme`); if (r) safe(() => applyCable(pn.feeder, r, { phase: '3F', where: `${P} besleme` }, changes), P); }
+    const P = t('Pano {name}', { name: pn.name });
+    if (pn.mainCatalogId) { const r = get(pn.mainCatalogId, t('{panel} ana şalter', { panel: P })); if (r) safe(() => applyMainDevice(pn, r, {}, changes), P); }
+    if (pn.feeder?.cableCatalogId) { const r = get(pn.feeder.cableCatalogId, t('{panel} besleme', { panel: P })); if (r) safe(() => applyCable(pn.feeder, r, { phase: '3F', where: t('{panel} besleme', { panel: P }) }, changes), P); }
     for (const c of pn.circuits || []) {
-      const W = `${P} devre ${c.no}`;
+      const W = t('{panel} devre {no}', { panel: P, no: c.no });
       if (c.catalogId) { const r = get(c.catalogId, W); if (r) safe(() => applyDevice(c, r, { where: W, warnings }, changes), W); }
       if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) { const r = get(c.rcdCatalogId, W); if (r) safe(() => applyDevice(c, r, { where: W, warnings }, changes), W); }
       if (c.cableCatalogId) { const r = get(c.cableCatalogId, W); if (r) safe(() => applyCable(c, r, { where: W }, changes), W); }
@@ -897,17 +898,17 @@ export function idbLibrary(idb = globalThis.indexedDB, name = LIBRARY_DB) {
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(LIB_STORE)) r.result.createObjectStore(LIB_STORE); };
       r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };
       r.onerror = () => { dbp = null; rej(r.error); };
-      r.onblocked = () => { dbp = null; rej(new Error('Katalog veritabanı başka bir sekmede kilitli')); };
+      r.onblocked = () => { dbp = null; rej(new Error(t('Katalog veritabanı başka bir sekmede kilitli'))); };
     } catch (e) { dbp = null; rej(e); }
   }));
   const tx = async (mode, fn) => {
     const db = await open();
     return new Promise((res, rej) => {
-      const t = db.transaction(LIB_STORE, mode);
-      const req = fn(t.objectStore(LIB_STORE));
-      t.oncomplete = () => res(req?.result);
-      t.onerror = () => rej(t.error);
-      t.onabort = () => rej(t.error || new Error('İşlem iptal edildi'));
+      const tx = db.transaction(LIB_STORE, mode);
+      const req = fn(tx.objectStore(LIB_STORE));
+      tx.oncomplete = () => res(req?.result);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error || new Error(t('İşlem iptal edildi')));
     });
   };
   return {
