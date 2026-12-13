@@ -16,6 +16,7 @@ import {
 } from '../netgraph.js';
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
+import { t, tOut } from '../i18n.js';
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
 // çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -45,18 +46,18 @@ registerAction('impact', (ed) => {
 });
 registerTool('impactpick', (ed) => pickTool(ed, 'impact'));
 registerTool('breakeropen', (ed) => pickTool(ed, 'toggle'));
-registerAction('breakerclose', (ed) => { const n = S.open.size; S.open.clear(); refresh(); ed.app.message?.(n ? `${n} açık şalter kapatıldı — simülasyon sıfırlandı` : 'Açık şalter yok'); });
-registerAction('impactclear', (ed) => { S.target = null; S.rep = null; S.open.clear(); refresh(); ed.app.message?.('Etki vurgusu ve şalter simülasyonu kaldırıldı'); });
+registerAction('breakerclose', (ed) => { const n = S.open.size; S.open.clear(); refresh(); ed.app.message?.(n ? t('{n} açık şalter kapatıldı — simülasyon sıfırlandı', { n }) : t('Açık şalter yok')); });
+registerAction('impactclear', (ed) => { S.target = null; S.rep = null; S.open.clear(); refresh(); ed.app.message?.(t('Etki vurgusu ve şalter simülasyonu kaldırıldı')); });
 registerAction('impactlist', () => guard(listDialog));
 registerAction('netcheck', () => guard(issuesDialog));
-registerMenuItem({ label: 'Etki analizi — ETKI / IMPACT', kbd: 'ETKI', run: () => getHost().editor.run('impact') });
-registerMenuItem({ label: 'Şalteri aç simülasyonu — SALTERIAC', kbd: 'SALTERIAC', run: () => getHost().editor.run('breakeropen') });
-registerMenuItem({ label: 'Şalter ağacı / etki listesi — ETKILISTE', run: () => getHost().editor.run('impactlist') });
-registerMenuItem({ label: 'Bağlantı denetimi — NETDENETIM', run: () => getHost().editor.run('netcheck') });
+registerMenuItem({ label: t('Etki analizi — ETKI / IMPACT'), kbd: 'ETKI', run: () => getHost().editor.run('impact') });
+registerMenuItem({ label: t('Şalteri aç simülasyonu — SALTERIAC'), kbd: 'SALTERIAC', run: () => getHost().editor.run('breakeropen') });
+registerMenuItem({ label: t('Şalter ağacı / etki listesi — ETKILISTE'), run: () => getHost().editor.run('impactlist') });
+registerMenuItem({ label: t('Bağlantı denetimi — NETDENETIM'), run: () => getHost().editor.run('netcheck') });
 
 function guard(fn) {
   const H = getHost();
-  Promise.resolve().then(fn).catch((err) => { console.error(err); H.toast(`Etki analizi: ${err.message}`, true); });
+  Promise.resolve().then(fn).catch((err) => { console.error(err); H.toast(t('Etki analizi: {message}', { message: err.message }), true); });
 }
 
 // ---------------- grafik ----------------
@@ -111,42 +112,42 @@ function keyOfId(G, id) {
 
 // ---------------- komut satırı aracı ----------------
 function pickTool(ed, mode) {
-  const name = mode === 'impact' ? 'ETKI (IMPACT)' : 'ŞALTERİ AÇ (BREAKEROPEN)';
-  const opts = mode === 'impact' ? '[Liste(L)/Bulgular(B)/Temizle(T)] <Liste>' : '[Liste(L)/Hepsini kapat(K)] <bitir>';
+  const name = mode === 'impact' ? 'ETKI (IMPACT)' : t('ŞALTERİ AÇ (BREAKEROPEN)');
+  const opts = mode === 'impact' ? t('[Liste(L)/Bulgular(B)/Temizle(T)] <Liste>') : t('[Liste(L)/Hepsini kapat(K)] <bitir>');
   let done = 0;
   const act = (key) => {
     const G = graph();
-    if (mode === 'impact') { t.finish(true); showImpact(key); return; }
+    if (mode === 'impact') { tool.finish(true); showImpact(key); return; }
     const b = breakerOf(G, key);
-    if (!b) { ed.app.message?.(`${nodeLabel(G, key)}: şalteri yok (kaynağa bağlı değil)`, true); return; }
+    if (!b) { ed.app.message?.(t('{node}: şalteri yok (kaynağa bağlı değil)', { node: nodeLabel(G, key) }), true); return; }
     toggle(b);
     done++;
     const s = S.sim;
-    ed.app.message?.(`${nodeLabel(G, b)} ${S.open.has(b) ? 'AÇILDI' : 'kapatıldı'} — açık ${S.open.size} şalter, enerjisiz: ${s ? `${s.deenergized.n} yük sembolü, ${s.deenergized.circuits.length} devre, ${kw(s.deenergized.kW)}` : 'yok'}`);
+    ed.app.message?.(t('{node} {state} — açık {n} şalter, enerjisiz: {off}', { node: nodeLabel(G, b), state: S.open.has(b) ? t('AÇILDI') : t('kapatıldı'), n: S.open.size, off: s ? t('{n} yük sembolü, {circuits} devre, {kW}', { n: s.deenergized.n, circuits: s.deenergized.circuits.length, kW: kw(s.deenergized.kW) }) : t('yok') }));
   };
-  const t = {
-    prompt: `${name} — Pano, devre, güzergâh veya yük sembolü seçin ya da ad yazın (TP-1, TP-1/3, ADP/>TP-1, TRAFO) ${opts}:`,
+  const tool = {
+    prompt: t('{name} — Pano, devre, güzergâh veya yük sembolü seçin ya da ad yazın (TP-1, TP-1/3, ADP/>TP-1, TRAFO) {opts}:', { name, opts }),
     onPoint(p) {
       const G = graph();
       let key = null;
       for (const c of ed.hitCandidates(p[0], p[1], ed.tol(8))) { key = keyOfId(G, c.id); if (key) break; }
-      if (!key) { ed.app.message?.('Elektrik bağlantı grafiğinde nesne yok — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın', true); return; }
+      if (!key) { ed.app.message?.(t('Elektrik bağlantı grafiğinde nesne yok — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın'), true); return; }
       act(key);
     },
     onValue(s) {
       const v = up(s);
-      if (/^(L|LISTE|LIST)$/.test(v)) { t.finish(true); guard(listDialog); return true; }
-      if (mode === 'impact' && /^(B|BULGULAR|BULGU|ISSUES)$/.test(v)) { t.finish(true); guard(issuesDialog); return true; }
-      if (mode === 'impact' && /^(T|TEMIZLE|CLEAR)$/.test(v)) { t.finish(true); ed.run('impactclear'); return true; }
-      if (mode === 'toggle' && /^(K|KAPAT|HEPSINIKAPAT|CLOSE|CLOSEALL)$/.test(v)) { S.open.clear(); refresh(); ed.app.message?.('Tüm şalterler kapatıldı'); return true; }
+      if (/^(L|LISTE|LIST)$/.test(v)) { tool.finish(true); guard(listDialog); return true; }
+      if (mode === 'impact' && /^(B|BULGULAR|BULGU|ISSUES)$/.test(v)) { tool.finish(true); guard(issuesDialog); return true; }
+      if (mode === 'impact' && /^(T|TEMIZLE|CLEAR)$/.test(v)) { tool.finish(true); ed.run('impactclear'); return true; }
+      if (mode === 'toggle' && /^(K|KAPAT|HEPSINIKAPAT|CLOSE|CLOSEALL)$/.test(v)) { S.open.clear(); refresh(); ed.app.message?.(t('Tüm şalterler kapatıldı')); return true; }
       const key = resolveTarget(graph(), s);
       if (!key) {
         // ad değilse: OSNAP geçersiz kılma (PER, MID, FROM…) ya da yazılan koordinat — diğer seçim istemleri gibi
         if (ed.inputHook?.(s)) return true;
         const p = ed.parsePoint?.(s);
-        if (p) { t.onPoint(p); return true; }
+        if (p) { tool.onPoint(p); return true; }
       }
-      if (!key) { ed.app.message?.(`"${s}" bulunamadı — pano adı (TP-1), devre (TP-1/3), tali besleme (ADP/>TP-1) ya da TRAFO yazın`, true); return true; }
+      if (!key) { ed.app.message?.(t('"{s}" bulunamadı — pano adı (TP-1), devre (TP-1/3), tali besleme (ADP/>TP-1) ya da TRAFO yazın', { s }), true); return true; }
       act(key);
       return true;
     },
@@ -157,7 +158,7 @@ function pickTool(ed, mode) {
       else if (!done) guard(listDialog);
     },
   };
-  return t;
+  return tool;
 }
 
 function toggle(b) {
@@ -196,8 +197,8 @@ function drawOverlay(ctx, r) {
   const sheet = curSheet(H), doc = H.doc, budget = { n: 20000 };
   if (S.rep) {
     drawRefs(ctx, r, doc, S.rep.affected.refs, sheet, { color: 'rgba(255,176,32,.9)', width: 3.5 }, budget);
-    const t = S.G.nodes.get(S.target);
-    if (t) drawRefs(ctx, r, doc, t.refs, sheet, { color: 'rgba(0,200,255,.95)', width: 4 }, budget);
+    const tg = S.G.nodes.get(S.target);
+    if (tg) drawRefs(ctx, r, doc, tg.refs, sheet, { color: 'rgba(0,200,255,.95)', width: 4 }, budget);
   }
   if (S.sim) {
     drawRefs(ctx, r, doc, S.sim.deenergized.refs, sheet, { color: 'rgba(255,77,79,.95)', width: 2.5, dash: [7, 4], cross: true }, budget);
@@ -211,7 +212,7 @@ function drawOverlay(ctx, r) {
         if (!e?.insertionPoint) continue;
         const [x, y] = r.toScreen(e.insertionPoint.x, e.insertionPoint.y);
         ctx.save(); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#ff4d4f'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.breaker === 'main' ? 'AÇIK' : `AÇIK ${n.devre ?? '→' + n.child}`, x + 18, y - 10); ctx.restore();
+        ctx.fillStyle = '#ff4d4f'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.breaker === 'main' ? t('AÇIK') : t('AÇIK {circuit}', { circuit: n.devre ?? '→' + n.child }), x + 18, y - 10); ctx.restore();
       }
     }
   }
@@ -233,7 +234,7 @@ function selectRefs(refs, what) {
   for (const id of ids) { const bb = H.doc.items.get(id).bbox; if (bb) b = b ? [Math.min(b[0], bb[0]), Math.min(b[1], bb[1]), Math.max(b[2], bb[2]), Math.max(b[3], bb[3])] : [...bb]; }
   if (b) renderer.zoomBox(b, 0.2);
   renderer.request();
-  H.toast(`${ids.length} nesne seçildi — ${what}${other.length ? ` (ayrıca paftada: ${other.join(', ')})` : ''}`);
+  H.toast(t('{n} nesne seçildi — {what}{other}', { n: ids.length, what, other: other.length ? t(' (ayrıca paftada: {other})', { other: other.join(', ') }) : '' }));
 }
 
 /** Diyalog genişliği (paylaşılan #dlg) */
@@ -262,37 +263,38 @@ async function impactDialog() {
   if (!R) return;
   const A = R.affected, b = R.breaker;
   const label = nodeLabel(G, R.target);
-  H.app.message?.(`ETKI ${label}: ${A.n} yük sembolü, ${A.circuits.length} devre, ${kw(A.kW)}${A.sheets.length ? ` — pafta: ${A.sheets.join(', ')}` : ''}`);
+  H.app.message?.(t('ETKI {label}: {n} yük sembolü, {circuits} devre, {kW}{sheets}', { label, n: A.n, circuits: A.circuits.length, kW: kw(A.kW), sheets: A.sheets.length ? t(' — pafta: {sheets}', { sheets: A.sheets.join(', ') }) : '' }));
   return sized(H, 'min(860px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
     const td = (v, n = false) => h('td', n ? { class: 'n' } : {}, v);
-    const circRows = A.circuits.map((c) => h('tr', { title: 'Devrenin nesnelerini seç', onclick: () => { end(); selectRefs([...c.refs, ...c.children.flatMap((k) => G.nodes.get(k)?.refs || [])], c.ck); } },
-      td(c.ck), td(c.desc || ''), td(String(c.loads || 0), true), td(nf(c.kW, 3), true), td(c.kWDrawing != null ? 'çizim ΣGUC' : 'cetvel P'), td(c.missingRow ? 'cetvelde yok' : '')));
+    const circRows = A.circuits.map((c) => h('tr', { title: t('Devrenin nesnelerini seç'), onclick: () => { end(); selectRefs([...c.refs, ...c.children.flatMap((k) => G.nodes.get(k)?.refs || [])], c.ck); } },
+      td(c.ck), td(c.desc || ''), td(String(c.loads || 0), true), td(nf(c.kW, 3), true), td(c.kWDrawing != null ? t('çizim ΣGUC') : t('cetvel P')), td(c.missingRow ? t('cetvelde yok') : '')));
     const ph = R.path.map((k) => nodeLabel(G, k)).join(' → ');
     f.append(
-      h('h2', {}, `Etki analizi — ${label}`),
-      h('p', { class: 'muted', style: 'font-size:12px' }, R.path.connected ? `Besleme yolu: ${ph}` : `Kaynağa bağlı değil: ${ph}`),
-      R.alreadyOff ? h('p', { style: 'color:var(--danger);font-size:12px' }, 'Bu eleman şu an zaten enerjisiz (üstte açık şalter var ya da kaynağa bağlı değil) — şalteri açmanın ek etkisi yok. Aşağıdaki toplam, şalterin altındaki tüm yüktür.') : '',
+      h('h2', {}, t('Etki analizi — {label}', { label })),
+      h('p', { class: 'muted', style: 'font-size:12px' }, R.path.connected ? t('Besleme yolu: {ph}', { ph }) : t('Kaynağa bağlı değil: {ph}', { ph })),
+      R.alreadyOff ? h('p', { style: 'color:var(--danger);font-size:12px' }, t('Bu eleman şu an zaten enerjisiz (üstte açık şalter var ya da kaynağa bağlı değil) — şalteri açmanın ek etkisi yok. Aşağıdaki toplam, şalterin altındaki tüm yüktür.')) : '',
       h('table', { class: 'count-table' }, h('tbody', {},
-        h('tr', {}, td('Açılacak şalter'), td(b ? nodeLabel(G, b) : '—')),
-        h('tr', {}, td('Enerjisi kesilecek bağlı yük'), td(h('b', {}, kw(R.alreadyOff ? R.total.kW : A.kW)))),
-        h('tr', {}, td('Yük sembolü'), td(`${R.alreadyOff ? R.total.n : A.n} adet`)),
-        h('tr', {}, td('Devre'), td(String((R.alreadyOff ? R.total : A).circuits.length))),
-        h('tr', {}, td('Pano'), td((R.alreadyOff ? R.total : A).panels.join(', ') || '—')),
-        h('tr', {}, td('Pafta'), td((R.alreadyOff ? R.total : A).sheets.join(', ') || '—')))),
-      h('div', { class: 'section-title' }, 'Etkilenen devreler'),
+        h('tr', {}, td(t('Açılacak şalter')), td(b ? nodeLabel(G, b) : '—')),
+        h('tr', {}, td(t('Enerjisi kesilecek bağlı yük')), td(h('b', {}, kw(R.alreadyOff ? R.total.kW : A.kW)))),
+        h('tr', {}, td(t('Yük sembolü')), td(t('{n} adet', { n: R.alreadyOff ? R.total.n : A.n }))),
+        h('tr', {}, td(t('Devre')), td(String((R.alreadyOff ? R.total : A).circuits.length))),
+        h('tr', {}, td(t('Pano')), td((R.alreadyOff ? R.total : A).panels.join(', ') || '—')),
+        h('tr', {}, td(t('Pafta')), td((R.alreadyOff ? R.total : A).sheets.join(', ') || '—')))),
+      h('div', { class: 'section-title' }, t('Etkilenen devreler')),
+
       A.circuits.length ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Devre', 'Açıklama', 'Sembol', 'kW', 'Kaynak', ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...circRows)))
-        : h('div', { class: 'muted', style: 'font-size:12px' }, 'Etkilenen devre yok.'),
-      h('p', { class: 'note' }, 'kW: bağlı (kurulu) güç; devrenin çizimde sembolü varsa ΣGUC × adet, yoksa pano cetvelindeki P. Eşzamanlılık uygulanmaz. Turuncu: enerjisi kesilecek nesneler, mavi: seçilen eleman. Çizim değişmez.'),
+        h('thead', {}, h('tr', {}, ...[t('Devre'), t('Açıklama'), t('Sembol'), 'kW', t('Kaynak'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...circRows)))
+        : h('div', { class: 'muted', style: 'font-size:12px' }, t('Etkilenen devre yok.')),
+      h('p', { class: 'note' }, t('kW: bağlı (kurulu) güç; devrenin çizimde sembolü varsa ΣGUC × adet, yoksa pano cetvelindeki P. Eşzamanlılık uygulanmaz. Turuncu: enerjisi kesilecek nesneler, mavi: seçilen eleman. Çizim değişmez.')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        b && b !== SRC ? h('button', { class: 'btn' + (S.open.has(b) ? ' danger' : ''), type: 'button', title: 'Simülasyonda bu şalteri aç / kapat (yalnız kaplama)', onclick: () => { toggle(b); end(); H.toast(`${nodeLabel(G, b)} ${S.open.has(b) ? 'açıldı' : 'kapatıldı'} (simülasyon)`); } }, S.open.has(b) ? 'Şalteri kapat' : 'Şalteri aç') : '',
-        h('button', { class: 'btn', type: 'button', disabled: !liveIds(A.refs).length, onclick: () => { end(); selectRefs(A.refs, `${label} etkisi`); } }, 'Seç / göster'),
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_etki.csv`, impactCsv(G, { title: `Etki analizi: ${label}`, summary: R.alreadyOff ? R.total : A, path: R.path, open: [...S.open] })) }, 'CSV'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, 'Şalter listesi'),
+        b && b !== SRC ? h('button', { class: 'btn' + (S.open.has(b) ? ' danger' : ''), type: 'button', title: t('Simülasyonda bu şalteri aç / kapat (yalnız kaplama)'), onclick: () => { toggle(b); end(); H.toast(t('{node} {state} (simülasyon)', { node: nodeLabel(G, b), state: S.open.has(b) ? t('açıldı') : t('kapatıldı') })); } }, S.open.has(b) ? t('Şalteri kapat') : t('Şalteri aç')) : '',
+        h('button', { class: 'btn', type: 'button', disabled: !liveIds(A.refs).length, onclick: () => { end(); selectRefs(A.refs, t('{label} etkisi', { label })); } }, t('Seç / göster')),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_etki.csv`, impactCsv(G, { title: tOut('Etki analizi: {label}', { label }), summary: R.alreadyOff ? R.total : A, path: R.path, open: [...S.open] })) }, t('CSV')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter listesi')),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn', type: 'button', onclick: () => { S.target = null; refresh(); end(); } }, 'Vurguyu kaldır'),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { S.target = null; refresh(); end(); } }, t('Vurguyu kaldır')),
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });
 }
 
@@ -310,32 +312,32 @@ async function listDialog() {
       const isOpen = S.open.has(key);
       const on = live.has(key) && !isOpen;
       const L = totals.get(key) || { kW: 0, n: 0 };
-      const st = isOpen ? h('span', { style: 'color:var(--danger);font-weight:700' }, 'AÇIK') : on ? h('span', { style: 'color:var(--ok)' }, 'kapalı · enerjili') : h('span', { style: 'color:var(--danger)' }, 'enerjisiz');
+      const st = isOpen ? h('span', { style: 'color:var(--danger);font-weight:700' }, t('AÇIK')) : on ? h('span', { style: 'color:var(--ok)' }, t('kapalı · enerjili')) : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'));
       return h('tr', {},
-        h('td', { style: `padding-left:${6 + depth * 16}px;white-space:nowrap` }, nodeLabel(G, key), node.missing ? h('span', { class: 'muted' }, ' (cetvelde yok)') : '', node.breaker === 'circuit' && G.nodes.get(`C:${node.pano}/${node.devre}`)?.desc ? h('span', { class: 'muted' }, ` ${G.nodes.get(`C:${node.pano}/${node.devre}`).desc}`) : ''),
+        h('td', { style: `padding-left:${6 + depth * 16}px;white-space:nowrap` }, nodeLabel(G, key), node.missing ? h('span', { class: 'muted' }, t(' (cetvelde yok)')) : '', node.breaker === 'circuit' && G.nodes.get(`C:${node.pano}/${node.devre}`)?.desc ? h('span', { class: 'muted' }, ` ${G.nodes.get(`C:${node.pano}/${node.devre}`).desc}`) : ''),
         h('td', {}, st),
         h('td', { class: 'n' }, nf(L.kW, 3)),
         h('td', { class: 'n' }, String(L.n)),
         h('td', { style: 'white-space:nowrap;width:1%' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => { end(); showImpact(key); } }, 'Etki'), ' ',
-          h('button', { class: 'btn small' + (isOpen ? ' danger' : ''), type: 'button', onclick: () => { toggle(key); reopen(); } }, isOpen ? 'Kapat' : 'Aç')));
+          h('button', { class: 'btn small', type: 'button', onclick: () => { end(); showImpact(key); } }, t('Etki')), ' ',
+          h('button', { class: 'btn small' + (isOpen ? ' danger' : ''), type: 'button', onclick: () => { toggle(key); reopen(); } }, isOpen ? t('Kapat') : t('Aç'))));
     });
     const sim = S.sim;
     f.append(
-      h('h2', {}, 'Şalter ağacı — etki ve "şalteri aç" simülasyonu'),
+      h('h2', {}, t('Şalter ağacı — etki ve "şalteri aç" simülasyonu')),
       h('p', { class: 'muted', style: 'font-size:12px' }, sim
-        ? `Açık şalter: ${S.open.size} — enerjisiz kalan: ${sim.deenergized.n} yük sembolü, ${sim.deenergized.circuits.length} devre, ${kw(sim.deenergized.kW)}${sim.deenergized.sheets.length ? ` (pafta: ${sim.deenergized.sheets.join(', ')})` : ''}. Çizimde kırmızı kesikli gösterilir; çizim değişmez.`
-        : 'Tüm şalterler kapalı. "Aç" ile bir şalteri simülasyonda açın; enerjisiz kalan yükler çizimde kırmızı gösterilir.'),
+        ? t('Açık şalter: {n} — enerjisiz kalan: {loads} yük sembolü, {circuits} devre, {kW}{sheets}. Çizimde kırmızı kesikli gösterilir; çizim değişmez.', { n: S.open.size, loads: sim.deenergized.n, circuits: sim.deenergized.circuits.length, kW: kw(sim.deenergized.kW), sheets: sim.deenergized.sheets.length ? t(' (pafta: {sheets})', { sheets: sim.deenergized.sheets.join(', ') }) : '' })
+        : t('Tüm şalterler kapalı. "Aç" ile bir şalteri simülasyonda açın; enerjisiz kalan yükler çizimde kırmızı gösterilir.')),
       h('div', { style: 'max-height:58vh;overflow:auto' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Şalter', 'Durum', 'Bağlı yük kW', 'Sembol', ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
-      h('p', { class: 'note' }, 'Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).'),
+        h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Durum'), t('Bağlı yük kW'), t('Sembol'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
+      h('p', { class: 'note' }, t('Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, `Bulgular (${cnt.error} hata, ${cnt.warning} uyarı)`),
-        sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_salter_simulasyonu.csv`, impactCsv(G, { title: 'Şalteri aç simülasyonu — enerjisiz kalanlar', summary: sim.deenergized, open: [...S.open] })) }, 'Simülasyon CSV') : '',
-        sim ? h('button', { class: 'btn', type: 'button', disabled: !liveIds(sim.deenergized.refs).length, onclick: () => { end(); selectRefs(sim.deenergized.refs, 'enerjisiz kalanlar'); } }, 'Enerjisizleri seç') : '',
-        S.open.size ? h('button', { class: 'btn', type: 'button', onclick: () => { S.open.clear(); refresh(); reopen(); } }, 'Tümünü kapat') : '',
+        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, t('Bulgular ({error} hata, {warning} uyarı)', { error: cnt.error, warning: cnt.warning })),
+        sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_salter_simulasyonu.csv`, impactCsv(G, { title: tOut('Şalteri aç simülasyonu — enerjisiz kalanlar'), summary: sim.deenergized, open: [...S.open] })) }, t('Simülasyon CSV')) : '',
+        sim ? h('button', { class: 'btn', type: 'button', disabled: !liveIds(sim.deenergized.refs).length, onclick: () => { end(); selectRefs(sim.deenergized.refs, t('enerjisiz kalanlar')); } }, t('Enerjisizleri seç')) : '',
+        S.open.size ? h('button', { class: 'btn', type: 'button', onclick: () => { S.open.clear(); refresh(); reopen(); } }, t('Tümünü kapat')) : '',
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });
 }
 
@@ -359,28 +361,28 @@ async function issuesDialog() {
       const n = liveIds(refs).length;
       const sheets = [...new Set(refs.map((r) => r.sheet))];
       const off = x.state === 'ignored';
-      return h('tr', { title: `${x.code}${x.clause ? ' · ' + x.clause : ''}${x.fix ? '\nÖneri: ' + x.fix : ''}\n${x.id}`, style: off ? 'opacity:.55' : '' },
+      return h('tr', { title: `${x.code}${x.clause ? ' · ' + x.clause : ''}${x.fix ? t('\nÖneri: ') + x.fix : ''}\n${x.id}`, style: off ? 'opacity:.55' : '' },
         h('td', { style: `color:${SEV_COLOR[x.severity] || 'inherit'};white-space:nowrap;width:1%` }, SEVERITY_TR[x.severity] || x.severity),
         h('td', { style: 'white-space:normal;font-family:inherit' }, x.message, sheets.length && !(sheets.length === 1 && sheets[0] === curSheet(H)) ? h('span', { class: 'muted' }, ` [${sheets.join(', ')}]`) : '',
-          h('div', { class: 'muted', style: 'font-size:11px' }, [x.code, x.fix ? `Öneri: ${x.fix}` : '', off ? 'yok sayıldı' : ''].filter(Boolean).join(' · '))),
+          h('div', { class: 'muted', style: 'font-size:11px' }, [x.code, x.fix ? t('Öneri: {fix}', { fix: x.fix }) : '', off ? t('yok sayıldı') : ''].filter(Boolean).join(' · '))),
         h('td', { style: 'white-space:nowrap;width:1%' },
-          h('button', { class: 'btn small', type: 'button', disabled: !n, onclick: () => { end(); selectRefs(refs, x.message.slice(0, 60)); } }, n ? `Seç (${n})` : 'çizimde yok'), ' ',
-          h('button', { class: 'btn small', type: 'button', title: off ? 'Yok saymayı geri al' : 'Bulguyu yok say (MESAJLAR ile ortak liste; .vcad / DXF ile saklanır)',
+          h('button', { class: 'btn small', type: 'button', disabled: !n, onclick: () => { end(); selectRefs(refs, x.message.slice(0, 60)); } }, n ? t('Seç ({n})', { n }) : t('çizimde yok')), ' ',
+          h('button', { class: 'btn small', type: 'button', title: off ? t('Yok saymayı geri al') : t('Bulguyu yok say (MESAJLAR ile ortak liste; .vcad / DXF ile saklanır)'),
             onclick: () => {
-              try { if (!RX) throw new Error('kural motoru yüklenemedi'); if (off) RX.unignore(x); else RX.ignore(x); if (RX.R.everRun) RX.runCheck({ quiet: true }); } catch (err) { H.toast(`Yok sayma: ${err.message}`, true); }
+              try { if (!RX) throw new Error(t('kural motoru yüklenemedi')); if (off) RX.unignore(x); else RX.ignore(x); if (RX.R.everRun) RX.runCheck({ quiet: true }); } catch (err) { H.toast(t('Yok sayma: {message}', { message: err.message }), true); }
               reopen();
-            } }, off ? 'Geri al' : 'Yok say')));
+            } }, off ? t('Geri al') : t('Yok say'))));
     });
     f.append(
-      h('h2', {}, `Bağlantı denetimi — ${G.issues.length ? `${cnt.error} hata, ${cnt.warning} uyarı, ${cnt.info} bilgi` : 'sorun yok'}`),
+      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? t('{error} hata, {warning} uyarı, {info} bilgi', { error: cnt.error, warning: cnt.warning, info: cnt.info }) : t('sorun yok') })),
       list.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
-        : h('p', { class: 'muted' }, 'Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.'),
-      h('p', { class: 'note' }, `Grafik: ${[...G.nodes.values()].filter((n) => n.kind === 'panel').length} pano, ${[...G.nodes.values()].filter((n) => n.kind === 'circuit').length} devre, ${[...G.nodes.values()].filter((n) => n.kind === 'load').length} yük sembolü, ${G.nets.length} linye neti (bağlantı toleransı ${nf(G.tol, 6)} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).`),
+        : h('p', { class: 'muted' }, t('Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.')),
+      h('p', { class: 'note' }, t('Grafik: {panels} pano, {circuits} devre, {loads} yük sembolü, {nets} linye neti (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { panels: [...G.nodes.values()].filter((n) => n.kind === 'panel').length, circuits: [...G.nodes.values()].filter((n) => n.kind === 'circuit').length, loads: [...G.nodes.values()].filter((n) => n.kind === 'load').length, nets: G.nets.length, tol: nf(G.tol, 6) })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, 'Şalter ağacı'),
-        h('button', { class: 'btn', type: 'button', title: 'Tüm kural bulgularını MESAJLAR paletinde göster', onclick: () => { end(); H.editor?.run?.('messages'); } }, 'Mesajlar'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter ağacı')),
+        h('button', { class: 'btn', type: 'button', title: t('Tüm kural bulgularını MESAJLAR paletinde göster'), onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });
 }
 
