@@ -8,7 +8,7 @@ import {
   parseUndoOption, parseControlOption, parseOnOff, undoBegin, undoEnd, undoMark, undoBack, undoNumber, hasMark, setUndoControl,
   isGroupOpen, undoCtl,
 } from '../undomem.js';
-import { t } from '../i18n.js';
+import { t, decimalSep } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('undoopts', (ed) => ed.run('undoprompt')); // editor.js kancası: yazılan UNDO
@@ -34,7 +34,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') loadUndoPr
 
 // ---------------- Yardımcılar ----------------
 const allDocs = (ed) => { const H = getHost(); return [...new Set([ed?.doc, H?.doc, H?.modelDoc].filter(Boolean))]; };
-const mbText = (b) => { const v = b / MB; return (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')); };
+const mbText = (b) => { const v = b / MB; return (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2).replace('.', decimalSep())); };
 export function statusText(doc) {
   const s = undoStats(doc);
   const ctl = s.control === 'NONE' ? t(' · Denetim: YOK (geri alma kapalı)') : s.control === 'ONE' ? t(' · Denetim: TEK adım') : '';
