@@ -24,7 +24,10 @@ export const FROM_TAG = 'KAYNAK';
 export const TO_TAG = 'HEDEF';
 export const SHIELD_TAG = 'EKRAN';
 export const CORES_TAG = 'DAMARLAR';
-export const ROLES = { L: 'Faz', N: t('Nötr'), PE: 'Koruma (PE)', SH: 'Ekran', '': 'Sinyal / kumanda' };
+/** Damar rolü adları; t parametresi çeviricidir (ROLES: arayüz, rolesOut: damar planı raporu — belgenin çıktı dili) */
+const rolesIn = (t) => ({ L: t('Faz'), N: t('Nötr'), PE: t('Koruma (PE)'), SH: t('Ekran'), '': t('Sinyal / kumanda') });
+export const ROLES = rolesIn(t);
+export const rolesOut = () => rolesIn(tOut);
 
 /** HD 308 S2 renk dizileri (damar sayısı → renkler) */
 export const SEQ_PE = { 1: ['GNYE'], 3: ['GNYE', 'BU', 'BN'], 4: ['GNYE', 'BN', 'BK', 'GY'], 5: ['GNYE', 'BU', 'BN', 'BK', 'GY'] };
@@ -267,6 +270,7 @@ export function cableRows(sn, cables, usage = cableUsage(sn, cables), pattern = 
 /** Kablo damar planı satırları (rapor kaynağı "cablecores") */
 export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
   const out = [];
+  const RL = rolesOut();
   for (const c of cables) {
     const u = usage.get(c);
     for (const co of c.cores) {
@@ -274,7 +278,7 @@ export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
       const w = ws[0];
       out.push({
         cable: c.full || c.dt || tOut('(DT yok)'), type: c.type, core: co.id, no: co.no, color: co.color, colorName: COLORS[co.color] || '', role: co.role,
-        roleLabel: ROLES[co.role] ?? '', potential: w?.potential?.name || w?.signal?.name || '', wire: [...new Set(ws.map((x) => x.data?.no).filter(Boolean))].join(', '),
+        roleLabel: RL[co.role] ?? '', potential: w?.potential?.name || w?.signal?.name || '', wire: [...new Set(ws.map((x) => x.data?.no).filter(Boolean))].join(', '),
         from: w ? [...new Set(ws.flatMap((x) => x.ends[0].map((n) => n.ref)))].join(', ') : '', to: w ? [...new Set(ws.flatMap((x) => x.ends[1].map((n) => n.ref)))].join(', ') : '',
         used: ws.length ? tOut('Evet') : '',
       });

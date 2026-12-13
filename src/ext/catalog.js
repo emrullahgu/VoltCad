@@ -349,7 +349,7 @@ function mappingDialog(file, table) {
     const mapBox = h('div'), prevBox = h('div');
     const fieldSel = (i) => h('select', { onchange: (e) => { mapping[i] = e.target.value ? { key: e.target.value, scale: 1 } : null; update(); } },
       h('option', { value: '' }, '— alınmaz —'),
-      ...TARGET_FIELDS.map((fd) => h('option', { value: fd.key, selected: mapping[i]?.key === fd.key }, fd.head)));
+      ...TARGET_FIELDS.map((fd) => h('option', { value: fd.key, selected: mapping[i]?.key === fd.key }, fd.label ?? fd.head)));
     function drawMap() {
       const head = rows[0] || [];
       const sample = rows.slice(st.header ? 1 : 0, (st.header ? 1 : 0) + 3);

@@ -17,15 +17,15 @@ import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex eki
 export const CATALOG_SCHEMA = 'voltcad.catalog/1';
 export const CATALOG_XKEY = 'catid';
 export const LAYERS = ['project', 'user', 'generic'];
-export const LAYER_LABEL = { project: 'Proje', user: t('Kullanıcı kütüphanesi'), generic: 'Jenerik' };
+export const LAYER_LABEL = { project: t('Proje'), user: t('Kullanıcı kütüphanesi'), generic: t('Jenerik') };
 
 /** Kayıt türleri (research §4.2 + DIALux belgesi §2: armatür, sensör) */
 export const KINDS = {
   MCB: t('Minyatür devre kesici (MCB)'), RCBO: t('Kaçak akım korumalı MCB (RCBO)'), MCCB: t('Kompakt şalter (MCCB)'), ACB: t('Açık tip şalter (ACB)'),
-  FUSE: t('Sigorta'), RCD: t('Kaçak akım rölesi (RCCB)'), SPD: 'Parafudr (SPD)', CONTACTOR: t('Kontaktör'), TERMINAL: 'Klemens',
-  CABLE: t('Kablo'), BUSWAY: t('Bara kanalı'), TRAFO: t('Transformatör'), GEN: t('Jeneratör'), UPS: 'KGK (UPS)', ENCLOSURE: t('Pano / muhafaza'),
-  RAIL: 'Ray', DUCT: t('Kablo kanalı'), PLC: 'PLC', LUMINAIRE: t('Armatür'), SENSOR: t('Sensör'),
-  PV_MODULE: t('FV modülü'), PV_INVERTER: 'FV eviricisi', // d2z/pvstrings: "pv" alanı src/pv/schema.js
+  FUSE: t('Sigorta'), RCD: t('Kaçak akım rölesi (RCCB)'), SPD: t('Parafudr (SPD)'), CONTACTOR: t('Kontaktör'), TERMINAL: t('Klemens'),
+  CABLE: t('Kablo'), BUSWAY: t('Bara kanalı'), TRAFO: t('Transformatör'), GEN: t('Jeneratör'), UPS: t('KGK (UPS)'), ENCLOSURE: t('Pano / muhafaza'),
+  RAIL: t('Ray'), DUCT: t('Kablo kanalı'), PLC: 'PLC', LUMINAIRE: t('Armatür'), SENSOR: t('Sensör'),
+  PV_MODULE: t('FV modülü'), PV_INVERTER: t('FV eviricisi'), // d2z/pvstrings: "pv" alanı src/pv/schema.js
   BATTERY: t('Akü'), RECTIFIER: t('Doğrultucu / şarj cihazı'), // d3a/dcsys: "dc" alanı src/dc/schema.js
   OTHER: t('Diğer'),
 };

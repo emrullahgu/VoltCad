@@ -497,7 +497,7 @@ export function scopeText(o) {
  * Sayım tablosunun blok içi nesneleri (sol üst köşe 0,0; aşağı doğru). Katman 0, renk ByBlock: INSERT'in katman/rengini alır.
  * @returns {{entities: object[], width: number, height: number}}
  */
-export function countTableEntities(res, { h = 2.5, title = 'BLOK SAYIM TABLOSU' } = {}) {
+export function countTableEntities(res, { h = 2.5, title = tOut('BLOK SAYIM TABLOSU') } = {}) {
   const o = res.options;
   const E = [];
   const P = { layer: '0', colorIndex: 0 };
@@ -547,11 +547,11 @@ const CHUNK = 240;
 const num = (v) => String(+(+v).toPrecision(12));
 
 /** Tablo ayarları → saklanacak sade nesne (yalnız kalıcı tutulabilen kapsamlar: tüm çizim / pencere / sınır) */
-export function tableOptions(o, { h = 2.5, title = 'BLOK SAYIM TABLOSU' } = {}) {
+export function tableOptions(o, { h = 2.5, title = tOut('BLOK SAYIM TABLOSU') } = {}) {
   const n = normalizeOptions(o);
   const scope = n.scope === 'ids' ? 'all' : n.scope;
   return { v: 1, scope, window: scope === 'window' ? n.window : null, polygon: scope === 'polygon' ? n.polygon.map((p) => [+p[0], +p[1]]) : null,
-    nested: n.nested, states: n.states, byLayer: n.byLayer, attrs: n.attrs, h: +h > 0 ? +h : 2.5, title: String(title || 'BLOK SAYIM TABLOSU') };
+    nested: n.nested, states: n.states, byLayer: n.byLayer, attrs: n.attrs, h: +h > 0 ? +h : 2.5, title: String(title || tOut('BLOK SAYIM TABLOSU')) };
 }
 
 /** Ayarlar → ASCII dizgi parçaları (her biri ≤ 240 karakter; DXF XDATA 1000 sınırı 255 bayt) */
@@ -582,7 +582,7 @@ export function decodeTableOptions(chunks) {
   if (!['all', 'window', 'polygon'].includes(scope)) scope = 'all';
   const h = +kv.get('h');
   return { v: 1, scope, window, polygon, nested: kv.get('n') !== '0', states: kv.get('s') !== '0', byLayer: kv.get('l') === '1',
-    attrs: kv.get('a') ? kv.get('a').split(',').map(dec).filter(Boolean) : [], h: h > 0 ? h : 2.5, title: kv.has('t') ? dec(kv.get('t')) : 'BLOK SAYIM TABLOSU' };
+    attrs: kv.get('a') ? kv.get('a').split(',').map(dec).filter(Boolean) : [], h: h > 0 ? h : 2.5, title: kv.has('t') ? dec(kv.get('t')) : tOut('BLOK SAYIM TABLOSU') };
 }
 
 /** XDATA öğeleri (dxfcompat.js writeWithXdata _vcx biçimi): [[1000, anahtar], [1000, değer], ...] */

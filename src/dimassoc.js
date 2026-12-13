@@ -12,7 +12,7 @@
 // nesneye bağlı ölçüler yeniden hesaplanır; değişiklikler AYNI geri alma adımına eklenir (tek geri al).
 import { validUid } from './uid.js';
 import { entityShapes, extIntersections } from './snaps.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const TAU = Math.PI * 2;
@@ -25,7 +25,7 @@ const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 export const ASSOC_TARGETS = new Set(['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'INSERT', 'ELLIPSE']);
 /** Yakalama türü önceliği (aynı uzaklıkta önce gelen seçilir) */
 export const SNAP_ORDER = ['end', 'mid', 'cen', 'qua', 'nod', 'ins', 'int', 'nea'];
-export const SNAP_TR = { end: t('uç'), mid: t('orta'), cen: t('merkez'), qua: t('çeyrek'), nod: t('nokta'), ins: t('ekleme'), int: t('kesişim'), nea: t('yakın') };
+export const SNAP_TR = { end: t('uç'), mid: t('orta'), cen: t('merkez'), qua: t('çeyrek'), nod: tc('yakalama', 'nokta'), ins: t('ekleme'), int: t('kesişim'), nea: t('yakın') };
 
 // ============================================================ ölçü yuvaları
 /** Ölçünün tür anahtarı: 'lin' (doğrusal/hizalı), 'rad', 'dia', 'ang', 'ord' ya da null (desteklenmez) */
@@ -44,7 +44,7 @@ export function dimSlots(e) {
     case 'lin': return [{ key: 'subDefinitionPoint1', label: t('1. uzatma çizgisi başlangıcı') }, { key: 'subDefinitionPoint2', label: t('2. uzatma çizgisi başlangıcı') }];
     case 'rad': case 'dia': return [{ key: 'centerPoint', obj: true, label: t('daire / yay') }];
     case 'ang': return [{ key: 'centerPoint', label: t('açı köşesi') }, { key: 'firstPoint', label: t('1. kol noktası') }, { key: 'arcPoint', label: t('2. kol noktası') }];
-    case 'ord': return [{ key: 'firstPoint', label: t('nokta') }];
+    case 'ord': return [{ key: 'firstPoint', label: tc('ölçü', 'nokta') }];
     default: return [];
   }
 }

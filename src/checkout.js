@@ -78,14 +78,14 @@ export function lockPrompt(res, name) {
       text: [t('{name} için eski bir kilit bulundu: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Kilit bayat görünüyor: {why}.', { why }), t('Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.')],
       // zaman aşımı kesin değildir (saat farkı): varsayılan güvenli seçenek; süreç kapalı / bozuk kilitte devral
       choices: res.reason === 'zaman aşımı' && !res.own
-        ? [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }]
-        : [{ key: 'readonly', label: t('Salt okunur aç') }, { key: 'takeover', label: 'Kilidi devral', primary: true }],
+        ? [{ key: 'takeover', label: t('Kilidi devral') }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }]
+        : [{ key: 'readonly', label: t('Salt okunur aç') }, { key: 'takeover', label: t('Kilidi devral'), primary: true }],
     };
   }
   return {
     title: t('Dosya kullanımda'),
     text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.'), t('Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.')],
-    choices: [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }],
+    choices: [{ key: 'takeover', label: t('Kilidi devral') }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }],
   };
 }
 
@@ -105,7 +105,7 @@ export function changePrompt(ev, { name, dirty = false, readonly = false, desc =
     : t('"Yeniden yükle" diskteki son sürümü açar. "Benimkini koru" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.'));
   return {
     title: t('Dosya dışarıda değiştirildi'), text,
-    choices: [{ key: 'keep', label: 'Benimkini koru' }, { key: 'compare', label: t('Karşılaştır…') }, { key: 'reload', label: t('Yeniden yükle'), primary: true }],
+    choices: [{ key: 'keep', label: t('Benimkini koru') }, { key: 'compare', label: t('Karşılaştır…') }, { key: 'reload', label: t('Yeniden yükle'), primary: true }],
   };
 }
 

@@ -44,11 +44,11 @@ export const DUST_GROUPS = ['IIIA', 'IIIB', 'IIIC'];
 /** Ekipman grubu değerleri (II: alt bölümsüz; IIB+H2: IIB + hidrojen) */
 export const EQUIP_GROUPS = ['I', 'II', 'IIA', 'IIB', 'IIB+H2', 'IIC', 'IIIA', 'IIIB', 'IIIC'];
 export const GROUP_LABEL = {
-  IIA: t('IIA (ör. propan tipi)'), IIB: t('IIB (ör. etilen tipi)'), IIC: 'IIC (hidrojen / asetilen tipi)',
-  IIIA: t('IIIA yanıcı uçuşan lif'), IIIB: 'IIIB iletken olmayan toz', IIIC: 'IIIC iletken toz',
+  IIA: t('IIA (ör. propan tipi)'), IIB: t('IIB (ör. etilen tipi)'), IIC: t('IIC (hidrojen / asetilen tipi)'),
+  IIIA: t('IIIA yanıcı uçuşan lif'), IIIB: t('IIIB iletken olmayan toz'), IIIC: t('IIIC iletken toz'),
 };
 /** Salım derecesi (IEC 60079-10-1 terimleri) */
-export const GRADES = { continuous: t('Sürekli'), primary: 'Birincil', secondary: t('İkincil') };
+export const GRADES = { continuous: t('Sürekli'), primary: t('Birincil'), secondary: t('İkincil') };
 /** İşaretsiz ekipmanın ortam sıcaklığı aralığı [°C] (IEC 60079-0) */
 export const DEFAULT_TA = [-20, 40];
 /** Koruma tipi kısaltmaları → açıklama ve (EPL işareti olmayan eski işaretlerde) çıkarılan EPL */
@@ -59,9 +59,9 @@ export const PROTECTION = {
   ma: [t('Kapsülleme (ma)'), 'Ga'], mb: [t('Kapsülleme (mb)'), 'Gb'], mc: [t('Kapsülleme (mc)'), 'Gc'], m: [t('Kapsülleme (m)'), 'Gb'],
   pxb: [t('Basınçlı muhafaza (pxb)'), 'Gb'], pyb: [t('Basınçlı muhafaza (pyb)'), 'Gb'], pzc: [t('Basınçlı muhafaza (pzc)'), 'Gc'], p: [t('Basınçlı muhafaza (p)'), 'Gb'],
   pb: [t('Basınçlı muhafaza – toz (pb)'), 'Db'], pc: [t('Basınçlı muhafaza – toz (pc)'), 'Dc'],
-  q: ['Toz dolgu (q)', 'Gb'], ob: [t('Sıvı daldırma (ob)'), 'Gb'], oc: [t('Sıvı daldırma (oc)'), 'Gc'], o: [t('Sıvı daldırma (o)'), 'Gb'],
+  q: [t('Toz dolgu (q)'), 'Gb'], ob: [t('Sıvı daldırma (ob)'), 'Gb'], oc: [t('Sıvı daldırma (oc)'), 'Gc'], o: [t('Sıvı daldırma (o)'), 'Gb'],
   ta: [t('Muhafaza ile toz koruması (ta)'), 'Da'], tb: [t('Muhafaza ile toz koruması (tb)'), 'Db'], tc: [t('Muhafaza ile toz koruması (tc)'), 'Dc'], tD: [t('Muhafaza ile toz koruması (tD)'), 'Db'],
-  nA: [t('Kıvılcımsız (nA)'), 'Gc'], nC: [t('Kıvılcımlı, korumalı (nC)'), 'Gc'], nR: [t('Solunum kısıtlı (nR)'), 'Gc'], nL: [t('Enerji sınırlı (nL)'), 'Gc'], n: ['n tipi', 'Gc'],
+  nA: [t('Kıvılcımsız (nA)'), 'Gc'], nC: [t('Kıvılcımlı, korumalı (nC)'), 'Gc'], nR: [t('Solunum kısıtlı (nR)'), 'Gc'], nL: [t('Enerji sınırlı (nL)'), 'Gc'], n: [t('n tipi'), 'Gc'],
   'op is': [t('Optik ışıma (op is)'), null], 'op pr': [t('Optik ışıma (op pr)'), null], 'op sh': [t('Optik ışıma (op sh)'), null],
   h: [t('Elektrik dışı ekipman (h)'), null],
   sa: [t('Özel koruma (sa)'), 'Ga'], sb: [t('Özel koruma (sb)'), 'Gb'], sc: [t('Özel koruma (sc)'), 'Gc'], s: [t('Özel koruma (s)'), 'Gb'],
