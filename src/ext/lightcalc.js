@@ -20,7 +20,7 @@ import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum } from '../i18n.js';
+import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum } from '../i18n.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -227,23 +227,23 @@ registerAction('calcsurf', async (ed, app) => {
     const first = surfs[0][1]._calcsurf;
     const mode = surfs.every(([, e]) => e._calcsurf.o === 'v') ? 'line' : surfs.every(([, e]) => e._calcsurf.o !== 'v') ? 'closed' : 'edit';
     const def = multi ? {} : { ...first };
-    const patch = await surfDialog({ title: t('Hesap yüzeyi — {length} yüzey düzenle', { length: surfs.length }), def, mode: mode === 'edit' ? 'closed' : mode, multi });
+    const patch = await surfDialog({ title: tn('Hesap yüzeyi — {n} yüzey düzenle', surfs.length), def, mode: mode === 'edit' ? 'closed' : mode, multi });
     if (!patch) return;
     if (mode !== 'closed') delete patch.o;
     doc.modifyIds(t('Hesap yüzeyi ({length})', { length: surfs.length }), surfs.map(([id]) => id), (e) => {
       const nd = patchDef(e._calcsurf, patch);
       if (nd) { if (e._calcsurf.r === 'task') nd.r = 'task'; e._calcsurf = nd; }
     });
-    app.message(t('{length} hesap yüzeyi güncellendi', { length: surfs.length }));
+    app.message(tn('{n} hesap yüzeyi güncellendi', surfs.length));
     return;
   }
   const closed = items.filter(([, e]) => isClosedPoly(e));
   const lines = items.filter(([, e]) => e.type === 'LINE' || (isPoly(e) && !(e.flag & 1) && (e.vertices?.length || 0) >= 2));
   if (closed.length) {
-    const def = await surfDialog({ title: t('Hesap yüzeyi — {length} kapalı polyline\'dan', { length: closed.length }), def: { z: store().params.z }, mode: 'closed' });
+    const def = await surfDialog({ title: tn('Hesap yüzeyi — {n} kapalı polyline\'dan', closed.length), def: { z: store().params.z }, mode: 'closed' });
     if (!def) return;
     const ids = addSurfaces(doc, t('Hesap yüzeyi ({length})', { length: closed.length }), closed.map(([, e]) => ({ verts: vertsOf(e), closed: true, def })));
-    app.message(t('{length} hesap yüzeyi {LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın', { length: ids.length, LAYER }));
+    app.message(tn('{n} hesap yüzeyi {LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın', ids.length, { LAYER }));
     return;
   }
   if (lines.length) {
@@ -375,7 +375,7 @@ registerAction('taskarea', async (ed, app) => {
     doc.modifyIds(t('Görev alanı ({length})', { length: tasks.length }), tasks.map(([id]) => id), (e) => {
       const nd = patchDef(e._calcsurf, { ...patch, r: 'task', o: 'h' }); if (nd) e._calcsurf = nd;
     });
-    app.message(t('{length} görev alanı güncellendi', { length: tasks.length }));
+    app.message(tn('{n} görev alanı güncellendi', tasks.length));
     return;
   }
   const closed = items.filter(([, e]) => isClosedPoly(e) && !isSurf(e)).sort((a, b) => ringAreaOf(b[1]) - ringAreaOf(a[1]));
@@ -385,7 +385,7 @@ registerAction('taskarea', async (ed, app) => {
     if (!def) return;
     if (room?.uid) def.rm = room.uid;
     addSurfaces(ed.doc, t('Görev alanı ({length})', { length: taskVerts.length }), taskVerts.map((v) => ({ verts: v, closed: true, def })));
-    app.message(t('{length} görev alanı eklendi — YUZEYHESAP görev, yakın çevre ve arka planı hesaplar', { length: taskVerts.length }));
+    app.message(tn('{n} görev alanı eklendi — YUZEYHESAP görev, yakın çevre ve arka planı hesaplar', taskVerts.length));
   };
   if (closed.length >= 2) { await create(closed.slice(1).map(([, e]) => vertsOf(e)), closed[0][1]); return; }
   if (closed.length === 1) { await create([vertsOf(closed[0][1])], null); return; }
@@ -419,7 +419,7 @@ function buildScene(doc, MF) {
   }
   const lums = luminairesFromInserts(ents, C.c0, { blocks: doc.blocks, classify });
   const ignNote = ignored.size
-    ? t('{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın', { n: [...ignored.values()].reduce((a, b) => a + b, 0), blocks: [...ignored.keys()].slice(0, 4).join(', '), more: ignored.size > 4 ? ', …' : '' })
+    ? tn('{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın', [...ignored.values()].reduce((a, b) => a + b, 0), { blocks: [...ignored.keys()].slice(0, 4).join(', '), more: ignored.size > 4 ? ', …' : '' })
     : '';
   if (!lums.length) throw new Error(t('Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}', { note: ignNote ? ` — ${ignNote}` : '' }));
   const R = resolveInstances(lums, { types, blockMap: C.blockMap, defaultType: C.defType, Hm: C.Hm, toM, useElev: C.useElev });
@@ -448,7 +448,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
   const rules = rulesNow();
   const rows = [], warnings = [];
   if (ignNote) warnings.push(ignNote);
-  if (skipped) warnings.push(t('{skipped} armatür hesaba katılmadı: {issues}', { skipped, issues: R.issues.slice(0, 2).join('; ') }));
+  if (skipped) warnings.push(tn('{n} armatür hesaba katılmadı: {issues}', skipped, { issues: R.issues.slice(0, 2).join('; ') }));
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
   if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label || t('örnek') }));
   let nInd = 0;
@@ -551,7 +551,7 @@ registerAction('calcsurfrun', (ed, app) => {
     add(t('Yakın çevre / arka plan sınırlarını çiz'), chk('outlines'));
     add(t('Yazı yüksekliği [m]'), num('textH', { min: '0', step: '0.01' }));
     add(t('Dolaylı bileşen (RADYOZITE çözümü varsa Edir + Eind)'), h('input', { type: 'checkbox', checked: !!P.indirect, onchange: (e) => { P.indirect = e.target.checked; last = null; } }));
-    const out = h('div', { class: 'result' }, t('{length} hesap yüzeyi. “Hesapla”ya basın.', { length: list.length }));
+    const out = h('div', { class: 'result' }, tn('{n} hesap yüzeyi. “Hesapla”ya basın.', list.length));
     const calc = () => {
       try {
         const MF = +P.MF;
@@ -571,7 +571,7 @@ registerAction('calcsurfrun', (ed, app) => {
             cell(row.checks.length ? row.checks.map((c) => `${c.key} ${c.ok ? '✓' : '✗'} (${fmt(c.req, c.key === 'Em' ? 0 : 2)})`).join(' ') : st.Lm != null ? `L ${fmt(st.Lm, 1)} cd/m²` : '—', ok === false ? 'bad' : ''));
         });
         out.replaceChildren(
-          h('div', {}, t('{nLum} armatür · MF {MF} · {mode}', { nLum: last.nLum, MF: fmt(MF, 2), mode: last.nInd ? t('doğrudan + dolaylı bileşen (radyozite; {nInd} yüzey)', { nInd: last.nInd }) : t('yalnız doğrudan bileşen') })),
+          h('div', {}, tn('{n} armatür · MF {MF} · {mode}', last.nLum, { MF: fmt(MF, 2), mode: last.nInd ? tn('doğrudan + dolaylı bileşen (radyozite; {n} yüzey)', last.nInd) : t('yalnız doğrudan bileşen') })),
           h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Yüzey'), t('Tür'), t('Ölçü'), t('Hücre m'), 'n', 'Em lx', 'Emin', 'Emax', 'Uo', 'g2', t('Gereksinim')].map(th)), ...trs),
           ...last.warnings.map((w) => h('div', { class: 'bad' }, '⚠ ' + w)),
           h('div', { class: 'muted' }, t('Hücre: hesap hücresi boyutu (p: EN 12464-1 üst sınırı; ⚠ kullanıcı aralığı p\'yi aşıyor; ↔ armatür hizasından kaçınmak için hücre sayısı artırıldı). Uo = Emin/Em, g2 = Emin/Emax.')));
@@ -591,7 +591,7 @@ registerAction('calcsurfrun', (ed, app) => {
       ed.doc.addEntities(t('Hesap yüzeyi sonuçları ({n})', { n: last.rows.filter((r) => r.r).length }), ents);
       H.renderLayers?.();
       save();
-      H.toast(t('{length} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi', { length: ents.length, LAYER }));
+      H.toast(tn('{n} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi', ents.length, { LAYER }));
       resolve(true); close();
     };
     f.append(h('h2', {}, t('Hesap yüzeyleri — EN 12464-1 ızgarası, Em / Emin / Emax / Uo / g2')), g, out,
@@ -619,7 +619,7 @@ registerAction('lightrules', () => {
       const j = parse(); if (!j) return null;
       const { rules, errors } = validateRules(j);
       msg.replaceChildren(errors.length ? h('div', { class: 'bad' }, errors.join('; '))
-        : h('div', {}, t('Geçerli · ızgara p = {k}·{base}^log10(d) ≤ {pMax} m · yakın çevre {band} m, Uo ≥ {Uo} · arka plan {band2} m, Em oranı {ratio}, Uo ≥ {Uo2} · {length} profil · {verified}', { k: rules.grid.k, base: rules.grid.base, pMax: rules.grid.pMax, band: rules.surround.band, Uo: rules.surround.Uo, band2: rules.background.band, ratio: fmtNum(+rules.background.ratio, 3), Uo2: rules.background.Uo, length: rules.profiles.length, verified: rules.verified ? t('doğrulandı') : t('DOĞRULANMAMIŞ') })));
+        : h('div', {}, tn('Geçerli · ızgara p = {k}·{base}^log10(d) ≤ {pMax} m · yakın çevre {band} m, Uo ≥ {Uo} · arka plan {band2} m, Em oranı {ratio}, Uo ≥ {Uo2} · {n} profil · {verified}', rules.profiles.length, { k: rules.grid.k, base: rules.grid.base, pMax: rules.grid.pMax, band: rules.surround.band, Uo: rules.surround.Uo, band2: rules.background.band, ratio: fmtNum(+rules.background.ratio, 3), Uo2: rules.background.Uo, verified: rules.verified ? t('doğrulandı') : t('DOĞRULANMAMIŞ') })));
       return errors.length ? null : j;
     };
     f.append(h('h2', {}, t('EN 12464-1 kural tablosu (hesap yüzeyleri)')), ta, msg,

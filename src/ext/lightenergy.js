@@ -24,7 +24,7 @@ import { buildNetGraph } from '../netgraph.js';
 import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
-import { t, tOut, N_, parseNum } from '../i18n.js';
+import { t, tn, tOut, N_, parseNum } from '../i18n.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -201,7 +201,7 @@ registerLightResultHook((res) => {
   if (rec.lpd != null) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     const chk = lpdCheck(rec, prof);
-    H.toast?.(t('{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}', { name: rec.name, P: fmtTr(rec.P, 0), lpd: fmtTr(rec.lpd, 2), lpdn: rec.lpdn != null ? ` · ${fmtTr(rec.lpdn, 2)} W/(m²·100 lx)` : '', unknown: rec.unknown ? t(' ({unknown} armatürün gücü bilinmiyor)', { unknown: rec.unknown }) : '', check: chk ? (chk.ok ? ' ✓' : t(' ✗ sınır aşıldı')) : '' }), chk ? !chk.ok : false);
+    H.toast?.(t('{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}', { name: rec.name, P: fmtTr(rec.P, 0), lpd: fmtTr(rec.lpd, 2), lpdn: rec.lpdn != null ? ` · ${fmtTr(rec.lpdn, 2)} W/(m²·100 lx)` : '', unknown: rec.unknown ? tn(' ({n} armatürün gücü bilinmiyor)', rec.unknown) : '', check: chk ? (chk.ok ? ' ✓' : t(' ✗ sınır aşıldı')) : '' }), chk ? !chk.ok : false);
   }
 });
 
@@ -289,8 +289,8 @@ registerAction('lumpowerwrite', (ed) => {
   const sel = ed?.sel?.size ? [...ed.sel] : null;
   const r = writeLumPower(doc, sel);
   H.toast?.(r.written
-    ? t('{written} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin', { written: r.written, unknown: r.unknown ? t('; {unknown} armatürün gücü bilinmiyor', { unknown: r.unknown }) : '' })
-    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? t(' ({unknown} armatürün gücü bilinmiyor — LENI → armatür güçleri)', { unknown: r.unknown }) : '' }), !r.written && !!r.unknown);
+    ? tn('{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin', r.written, { unknown: r.unknown ? tn('; {n} armatürün gücü bilinmiyor', r.unknown) : '' })
+    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? tn(' ({n} armatürün gücü bilinmiyor — LENI → armatür güçleri)', r.unknown) : '' }), !r.written && !!r.unknown);
 });
 
 /** Devre özeti satırları (rapor / diyalog) */
@@ -319,7 +319,7 @@ registerAction('inrushcheck', () => {
   const sum = circuitSummary(doc);
   if (!sum.rows.length) { H.toast?.(t('Devreye bağlı armatür yok (PANO / DEVRE öznitelikleri ya da AUTODEVRE)'), true); return; }
   const nBad = sum.findings.filter((f) => f.severity === 'error').length, nWarn = sum.findings.filter((f) => f.severity === 'warning').length;
-  H.app?.message?.(t('Sürücü / bağlı yük denetimi: {length} devre, {nBad} hata, {nWarn} uyarı (MESAJLAR paletinde \'aydinlatma-enerji\' paketi)', { length: sum.rows.length, nBad, nWarn }), nBad > 0);
+  H.app?.message?.(t('Sürücü / bağlı yük denetimi: {circuits}, {errors}, {warnings} (MESAJLAR paletinde \'aydinlatma-enerji\' paketi)', { circuits: tn('{n} devre', sum.rows.length), errors: tn('{n} hata', nBad), warnings: tn('{n} uyarı', nWarn) }), nBad > 0);
   return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Aydınlatma devreleri — bağlı yük ve sürücü ani akımı')),
       h('table', { class: 'tbl', style: 'font-size:12px' },
@@ -328,7 +328,7 @@ registerAction('inrushcheck', () => {
           h('td', {}, x.key), h('td', {}, String(x.n)), h('td', {}, fmtTr(x.P, 1) + (x.unknownP ? ` (+${x.unknownP}?)` : '')), h('td', {}, x.declared == null ? '—' : fmtTr(x.declared, 1)),
           h('td', {}, x.mcb ? `${x.mcb.curve}${fmtTr(x.mcb.In, 1)}` : '?'), h('td', {}, Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—'),
           h('td', {}, fmtTr(x.r.Ipk, 1)), h('td', {}, fmtTr(x.r.Itrip, 1)), h('td', {}, x.r.ratio == null ? '—' : `%${fmtTr(100 * x.r.ratio, 0)}`), h('td', {}, (STATUS_TR[x.r.status] ? t(STATUS_TR[x.r.status]) : x.r.status))))),
-      sum.devresiz ? h('div', { class: 'muted' }, t('{devresiz} armatür devresiz.', { devresiz: sum.devresiz })) : null,
+      sum.devresiz ? h('div', { class: 'muted' }, tn('{n} armatür devresiz.', sum.devresiz)) : null,
       ...sum.findings.slice(0, 40).map((x) => h('div', { class: x.severity === 'error' ? 'bad' : 'muted' }, `• ${x.message}`)),
       h('p', { class: 'note' }, t(ASSUME)),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(sum); close(); } }, t('Kapat'))));
@@ -398,8 +398,8 @@ export function openLeniDialog() {
           h('tr', {}, ...[t('Ad'), 'A m²', 'Pn W', t('Bina tipi'), 'tD h', 'tN h', t('Doluluk kontrolü'), 'FA', t('Gün ışığı'), 'FD,S', 'A_D m²', 'FC', 'MF', t('FC elle'), t('Parazitik'), 'Ppc W', 'Pem W', t('Sahne programı'), ''].map((x) => h('th', {}, x))), ...rows),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', type: 'button', onclick: () => { if (S.zones.length >= LIMITS.zones) return; S.zones.push(normZone({ name: t('Bölge {n}', { n: S.zones.length + 1 }), profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length)); save(); renderZones(); } }, t('Bölge ekle')),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addStudyZones(doc, S); H.toast?.(n ? t('{n} bölge SAHNE çalışmalarından eklendi / güncellendi', { n }) : t('SAHNE çalışması yok'), !n); renderZones(); } }, t('SAHNE çalışmalarından bölge üret')),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addResultZones(S); H.toast?.(n ? t('{n} bölge FOTOMETRİ sonuçlarından eklendi', { n }) : t('FOTOMETRİ sonucu yok'), !n); renderZones(); } }, t('FOTOMETRİ sonuçlarından bölge üret'))));
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addStudyZones(doc, S); H.toast?.(n ? tn('{n} bölge SAHNE çalışmalarından eklendi / güncellendi', n) : t('SAHNE çalışması yok'), !n); renderZones(); } }, t('SAHNE çalışmalarından bölge üret')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addResultZones(S); H.toast?.(n ? tn('{n} bölge FOTOMETRİ sonuçlarından eklendi', n) : t('FOTOMETRİ sonucu yok'), !n); renderZones(); } }, t('FOTOMETRİ sonuçlarından bölge üret'))));
     };
     // --- armatür tipleri: güç ve sürücü
     const renderTypes = () => {
@@ -436,7 +436,7 @@ export function openLeniDialog() {
           h('button', { class: 'btn small', type: 'button', onclick: () => {
             const r = parseDriversJson(ta.value);
             for (const d of r.drivers) { const k = S.drivers.findIndex((x) => x.id === d.id); if (k >= 0) S.drivers[k] = d; else if (S.drivers.length < LIMITS.drivers) S.drivers.push(d); }
-            save(); msg.textContent = t('{length} sürücü eklendi{errors}', { length: r.drivers.length, errors: r.errors.length ? t('; hatalar: {list}', { list: r.errors.slice(0, 3).join('; ') }) : '' }); renderDrivers(); renderTypes();
+            save(); msg.textContent = tn('{n} sürücü eklendi{errors}', r.drivers.length, { errors: r.errors.length ? t('; hatalar: {list}', { list: r.errors.slice(0, 3).join('; ') }) : '' }); renderDrivers(); renderTypes();
           } }, t('JSON sürücüleri ekle')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { const d = normDriver(SAMPLE_DRIVER).driver; if (d && !S.drivers.some((x) => x.id === d.id)) S.drivers.push(d); save(); renderDrivers(); renderTypes(); } }, t('Kurgusal örnek sürücü ekle'))),
         msg,

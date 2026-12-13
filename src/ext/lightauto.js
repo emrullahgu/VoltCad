@@ -28,7 +28,7 @@ import {
 import { parseVform, composeBook, bookPdf } from '../reports.js';
 import { fieldEnv } from '../fields.js';
 import { ensureSymbolBlock } from '../symbols.js';
-import { t, tOut, decimalSep, getOutLang, parseNum } from '../i18n.js';
+import { t, tn, tOut, decimalSep, getOutLang, parseNum } from '../i18n.js';
 import { bulgePts } from '../geometry.js';
 import { validUid } from '../uid.js';
 
@@ -517,12 +517,12 @@ async function layoutDialog(ed, ids) {
     const place = () => {
       try {
         const r = cmdLayout(ed, ids, { place: true });
-        say(ed, t('ARMYERLES: {placed} armatür yerleştirildi{removed} — {rooms}', { placed: r.placed, removed: r.removed ? t(', {removed} eski otomatik armatür kaldırıldı', { removed: r.removed }) : '', rooms: r.rows.filter((x) => x.res).map((x) => `${x.room.name}: Em ${fmt(x.res.verify.Em, 0)} lx, U0 ${fmt(x.res.verify.U0)}`).join(' | ') }));
+        say(ed, tn('ARMYERLES: {n} armatür yerleştirildi{removed} — {rooms}', r.placed, { removed: r.removed ? tn(', {n} eski otomatik armatür kaldırıldı', r.removed) : '', rooms: r.rows.filter((x) => x.res).map((x) => `${x.room.name}: Em ${fmt(x.res.verify.Em, 0)} lx, U0 ${fmt(x.res.verify.U0)}`).join(' | ') }));
         H.renderLayers?.();
         resolve(r); close();
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     };
-    f.append(h('h2', {}, t('Otomatik armatür yerleşimi ({length} oda)', { length: ids.length })),
+    f.append(h('h2', {}, tn('Otomatik armatür yerleşimi ({n} oda)', ids.length)),
       grid(h, [
         [t('Armatür tipi'), selectFor(h, P, 'type', typeOpts)], [t('Hedef Ē [lx]'), inputFor(h, P, 'E')], [t('En küçük U0'), inputFor(h, P, 'U0min')],
         [t('Bakım faktörü MF'), inputFor(h, P, 'MF')], [t('SHR_max (üretici değeri)'), inputFor(h, P, 'shrMax')],
@@ -557,10 +557,10 @@ async function emergDialog(ed) {
       out.replaceChildren(h('div', {}, placementSummary(R, r.inputs.routes)),
         ...R.spacing.map((s) => h('div', { class: 'muted' }, t('{label} (w {width} m): S {S} m, uç Se {Se} m{weak}', { label: s.label || t('yol'), width: fmt(s.width), S: s.S ? fmt(s.S) : '—', Se: s.Se != null ? fmt(s.Se) : '—', weak: s.weak ? t(' — armatür yetersiz') : '' }))),
         R.Sa ? h('div', { class: 'muted' }, t('Anti-panik ızgarası Sa {Sa} m', { Sa: fmt(R.Sa) })) : null,
-        r.inputs.doors.length ? h('div', { class: 'muted' }, t('{length} oda kapısı çıkış noktası olarak eklendi', { length: r.inputs.doors.length })) : null,
+        r.inputs.doors.length ? h('div', { class: 'muted' }, tn('{n} oda kapısı çıkış noktası olarak eklendi', r.inputs.doors.length)) : null,
         ...R.findings.slice(0, 12).map((x) => h('div', { class: 'bad' }, `✗ ${x.message}`)),
         ...R.log.map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-        r.check ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : 'ok' }, t('ACILDENETIM: {n} hata/uyarı', { n: r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0 })) : null);
+        r.check ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : 'ok' }, tn('ACILDENETIM: {n} hata/uyarı', r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0)) : null);
     };
     const run = (place) => { try { const r = cmdEmergency(ed, { place }); show(r); if (place) { say(ed, `ACILYERLES: ${placementSummary(r.res, r.inputs.routes)}`); H.renderLayers?.(); } return r; } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); return null; } };
     f.append(h('h2', {}, t('Otomatik acil armatür yerleşimi (EN 1838)')),
@@ -594,7 +594,7 @@ async function docDialog(ed) {
       status.textContent = t('EN 50172 profili: {version} — {en} · TR profili: {tr}', { version: en.surum, en: en.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI'), tr: tr.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') });
       out.replaceChildren(
         h('div', {}, t('Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
-        h('div', {}, t('{lums} acil armatür · {tests} planlı test · {records} kayıt', { lums: d.instances.length, tests: d.plan ? d.plan.length : 0, records: d.records.length })),
+        h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
         d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : null);
     };
     const loadJson = (kind) => {
@@ -608,7 +608,7 @@ async function docDialog(ed) {
         const { bytes, book } = await makeEmergencyBook(H);
         const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
         await H.saveBlob(`${name}_acil_belgeler.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-        say(ed, t('Acil aydınlatma belgeleri: {pageCount} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)', { pageCount: book.pageCount }));
+        say(ed, tn('Acil aydınlatma belgeleri: {n} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)', book.pageCount));
       } catch (err) { say(ed, err.message, true); } finally { H.busy?.(false); }
     };
     const chk = (kind) => { const cur = profilesOf(doc)[kind]; return h('input', { type: 'checkbox', checked: !!cur.kullanici_dogruladi, onchange: (e) => { setVerified(doc, kind, e.target.checked); refresh(); } }); };

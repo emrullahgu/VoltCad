@@ -809,9 +809,6 @@
   "Otomatik acil armatür yerleşimi (EN 1838) — ACILYERLES": "Automatic emergency luminaire layout (EN 1838) — ACILYERLES",
   "Acil aydınlatma belgeleri (EN 50172, TR profili) — ACILBELGE": "Emergency lighting documents (EN 50172, TR profile) — ACILBELGE",
   "Adımlar: {steps}": "Steps: {steps}",
-  "ARMYERLES: {placed} armatür yerleştirildi{removed} — {rooms}": "ARMYERLES: {placed} luminaires placed{removed} — {rooms}",
-  ", {removed} eski otomatik armatür kaldırıldı": ", {removed} previous automatic luminaires removed",
-  "Otomatik armatür yerleşimi ({length} oda)": "Automatic luminaire layout ({length} rooms)",
   "Armatür tipi": "Luminaire type",
   "Hedef Ē [lx]": "Target Ē [lx]",
   "En küçük U0": "Minimum U0",
@@ -835,8 +832,10 @@
   "yol": "route",
   " — armatür yetersiz": " — insufficient luminaires",
   "Anti-panik ızgarası Sa {Sa} m": "Anti-panic grid Sa {Sa} m",
-  "{length} oda kapısı çıkış noktası olarak eklendi": "{length} room doors added as exit points",
-  "ACILDENETIM: {n} hata/uyarı": "ACILDENETIM: {n} errors/warnings",
+  "ACILDENETIM: {n} hata/uyarı": {
+    "one": "ACILDENETIM: {n} error/warning",
+    "other": "ACILDENETIM: {n} errors/warnings"
+  },
   "Otomatik acil armatür yerleşimi (EN 1838)": "Automatic emergency luminaire layout (EN 1838)",
   "Acil armatür tipi": "Emergency luminaire type",
   "Montaj yüksekliği [m] (boş: ACILTIP Hm)": "Mounting height [m] (empty: ACILTIP Hm)",
@@ -850,12 +849,10 @@
   "DOĞRULANMADI": "NOT VERIFIED",
   "Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})": "Required duration: {min} min (governed by: {src}{unverified})",
   ", doğrulanmadı": ", not verified",
-  "{lums} acil armatür · {tests} planlı test · {records} kayıt": "{lums} emergency luminaires · {tests} scheduled tests · {records} records",
   "Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)": "Central battery: ΣP {P} W → C ≈ {Ah} Ah ({U} V)",
   "Profil yüklendi": "Profile loaded",
   "Profil yüklenemedi: {errors}": "Could not load profile: {errors}",
   "Acil aydınlatma belgeleri hazırlanıyor…": "Preparing emergency lighting documents…",
-  "Acil aydınlatma belgeleri: {pageCount} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)": "Emergency lighting documents: {pageCount} pages (luminaire list, duration/test profile, test log book)",
   "Acil aydınlatma belgeleri (EN 50172) ve TR profili": "Emergency lighting documents (EN 50172) and TR profile",
   "Bina kullanımı": "Building use",
   "Test çizelgesi başlangıcı (yyyy-aa-gg)": "Test schedule start (yyyy-mm-dd)",
@@ -903,11 +900,7 @@
   "Yansıtma ρ (0…1, luminans için)": "Reflectance ρ (0…1, for luminance)",
   "Sayı değil: {sv}": "Not a number: {sv}",
   "Yüzey E-AYD-HESAP katmanında polyline olarak tutulur; taşınabilir, kopyalanabilir, geri alınabilir. Izgara aralığı boşsa EN 12464-1 kuralı p = 0,2·5^log10(d) (d: uzun kenar) üst sınırı ve en/boy ≤ 2 kullanılır. Hesap: YUZEYHESAP.": "The surface is stored as a polyline on layer E-AYD-HESAP; it can be moved, copied and undone. If the grid spacing is empty, the EN 12464-1 rule p = 0.2·5^log10(d) (d: long side) upper limit and aspect ratio ≤ 2 are used. Calculate with YUZEYHESAP.",
-  "Hesap yüzeyi — {length} yüzey düzenle": "Calculation surface — edit {length} surfaces",
   "Hesap yüzeyi ({length})": "Calculation surface ({length})",
-  "{length} hesap yüzeyi güncellendi": "{length} calculation surfaces updated",
-  "Hesap yüzeyi — {length} kapalı polyline'dan": "Calculation surface — from {length} closed polylines",
-  "{length} hesap yüzeyi {LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın": "{length} calculation surfaces added to layer {LAYER} — calculate with YUZEYHESAP",
   "Düşey hesap yüzeyi (duvar şeridi)": "Vertical calculation surface (wall strip)",
   "Her doğru / polyline parçası ayrı düşey yüzey olur (planda duvarın izi).": "Each line / polyline segment becomes a separate vertical surface (the wall trace in plan).",
   "Düşey hesap yüzeyi ({length})": "Vertical calculation surface ({length})",
@@ -931,18 +924,18 @@
   "Görev alanı E-AYD-HESAP katmanında polyline olarak tutulur. Yakın çevre ve arka plan, hesap sırasında görev alanının dış ötelemesiyle türetilir ve mahal sınırıyla kırpılır (görev alanı taşınırsa birlikte güncellenir). Gereksinim ilişkileri: yakın çevre Em tablodan, Uo ≥ 0,40; arka plan Em ≥ yakın çevrenin 1/3'ü, Uo ≥ 0,10 (doğrulanmalı).": "The task area is stored as a polyline on layer E-AYD-HESAP. The immediate surrounding and background are derived during calculation by offsetting the task area outwards and clipped to the room boundary (they follow the task area if it is moved). Requirement relations: immediate surrounding Em from the table, Uo ≥ 0.40; background Em ≥ 1/3 of the immediate surrounding, Uo ≥ 0.10 (to be verified).",
   "Görev alanı — {length} düzenle": "Task area — edit {length}",
   "Görev alanı ({length})": "Task area ({length})",
-  "{length} görev alanı güncellendi": "{length} task areas updated",
   "Mahal sınırı: seçimdeki en büyük kapalı polyline ({area} m²)": "Room boundary: largest closed polyline in the selection ({area} m²)",
   "Mahal sınırı yok — çevre bantları kırpılmaz (mahal sınırı için görev alanlarıyla birlikte oda polyline'ını seçin)": "No room boundary — the surrounding bands are not clipped (select the room polyline together with the task areas to define it)",
   "Görev alanı{n}": "Task area{n}",
-  "{length} görev alanı eklendi — YUZEYHESAP görev, yakın çevre ve arka planı hesaplar": "{length} task areas added — YUZEYHESAP calculates task, immediate surrounding and background",
   "Görev alanı + yakın çevre + arka plan (EN 12464-1)…": "Task area + immediate surrounding + background (EN 12464-1)…",
   "Çizim birimi tanımsız": "Drawing unit undefined",
   "Armatür tipi yok — FOTOMETRİ komutunda fotometri dosyası (.ldt / .ies) yükleyin": "No luminaire types — load a photometric file (.ldt / .ies) with the FOTOMETRİ command",
-  "{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın": "{n} block inserts not counted as luminaires ({blocks}{more}) — if they are luminaires, assign a type in the FOTOMETRİ block mapping or use ARMATURTIPI",
+  "{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın": {
+    "one": "{n} block insert not counted as a luminaire ({blocks}{more}) — if it is a luminaire, assign a type in the FOTOMETRİ block mapping or use ARMATURTIPI",
+    "other": "{n} block inserts not counted as luminaires ({blocks}{more}) — if they are luminaires, assign a type in the FOTOMETRİ block mapping or use ARMATURTIPI"
+  },
   "Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}": "No luminaires (lighting symbols / blocks) in the drawing{note}",
   "Armatür çözülemedi": "Luminaires could not be resolved",
-  "{skipped} armatür hesaba katılmadı: {issues}": "{skipped} luminaires were not included: {issues}",
   "Kural tablosu doğrulanmamış ({label})": "Rule table not verified ({label})",
   "Yüzey": "Surface",
   "Yatay / eğik yüzey kapalı polyline olmalı": "A horizontal / inclined surface must be a closed polyline",
@@ -955,10 +948,7 @@
   "Yakın çevre / arka plan sınırlarını çiz": "Draw immediate surrounding / background outlines",
   "Yazı yüksekliği [m]": "Text height [m]",
   "Dolaylı bileşen (RADYOZITE çözümü varsa Edir + Eind)": "Indirect component (Edir + Eind if a RADYOZITE solution exists)",
-  "{length} hesap yüzeyi. “Hesapla”ya basın.": "{length} calculation surfaces. Press “Calculate”.",
   "Bakım faktörü 0 < MF ≤ 1 olmalı": "Maintenance factor must satisfy 0 < MF ≤ 1",
-  "{nLum} armatür · MF {MF} · {mode}": "{nLum} luminaires · MF {MF} · {mode}",
-  "doğrudan + dolaylı bileşen (radyozite; {nInd} yüzey)": "direct + indirect component (radiosity; {nInd} surfaces)",
   "yalnız doğrudan bileşen": "direct component only",
   "Ölçü": "Measure",
   "Hücre m": "Cell m",
@@ -966,13 +956,11 @@
   "Hücre: hesap hücresi boyutu (p: EN 12464-1 üst sınırı; ⚠ kullanıcı aralığı p'yi aşıyor; ↔ armatür hizasından kaçınmak için hücre sayısı artırıldı). Uo = Emin/Em, g2 = Emin/Emax.": "Cell: calculation cell size (p: EN 12464-1 upper limit; ⚠ user spacing exceeds p; ↔ cell count increased to avoid alignment with luminaires). Uo = Emin/Em, g2 = Emin/Emax.",
   "Yazılacak sonuç yok": "No results to write",
   "Hesap yüzeyi sonuçları ({n})": "Calculation surface results ({n})",
-  "{length} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi": "{length} objects written to layer {LAYER}; results saved to the report",
   "Hesap yüzeyleri — EN 12464-1 ızgarası, Em / Emin / Emax / Uo / g2": "Calculation surfaces — EN 12464-1 grid, Em / Emin / Emax / Uo / g2",
   "Hesapla": "Calculate",
   "Çizime yaz ve rapora kaydet": "Write to drawing and save to report",
   "Hesap yüzeylerini hesapla (Em, Uo, g2, gereksinim)…": "Calculate calculation surfaces (Em, Uo, g2, requirement)…",
   "JSON okunamadı: {message}": "Could not read JSON: {message}",
-  "Geçerli · ızgara p = {k}·{base}^log10(d) ≤ {pMax} m · yakın çevre {band} m, Uo ≥ {Uo} · arka plan {band2} m, Em oranı {ratio}, Uo ≥ {Uo2} · {length} profil · {verified}": "Valid · grid p = {k}·{base}^log10(d) ≤ {pMax} m · immediate surrounding {band} m, Uo ≥ {Uo} · background {band2} m, Em ratio {ratio}, Uo ≥ {Uo2} · {length} profiles · {verified}",
   "doğrulandı": "verified",
   "DOĞRULANMAMIŞ": "NOT VERIFIED",
   "EN 12464-1 kural tablosu (hesap yüzeyleri)": "EN 12464-1 rule table (calculation surfaces)",
@@ -990,27 +978,21 @@
   "Armatür gücü ↔ GUC öznitelikleri (devre bağlı yükü), LED sürücü ani akımı → MCB başına sürücü sayısı, LPD sınırları (kullanıcı tablosu)": "Luminaire power ↔ GUC attributes (circuit connected load), LED driver inrush current → drivers per MCB, LPD limits (user table)",
   "Aydınlatma enerjisi / ani akım denetimi": "Lighting energy / inrush current check",
   "{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}": "{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}",
-  " ({unknown} armatürün gücü bilinmiyor)": " (power of {unknown} luminaires unknown)",
   " ✗ sınır aşıldı": " ✗ limit exceeded",
   "bağlı SAHNE çalışması yok — basit yöntem kullanıldı": "linked SAHNE study missing — quick method used",
   "Armatür gücü → GUC ({length})": "Luminaire power → GUC ({length})",
   "Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…": "Lighting energy — LENI / LPD / driver inrush current…",
-  "{written} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin": "GUC attribute of {written} luminaires updated with the luminaire power{unknown} — update the panel schedule from the drawing",
-  "; {unknown} armatürün gücü bilinmiyor": "; power of {unknown} luminaires unknown",
   "Yazılacak GUC yok{unknown}": "No GUC to write{unknown}",
-  " ({unknown} armatürün gücü bilinmiyor — LENI → armatür güçleri)": " (power of {unknown} luminaires unknown — LENI → luminaire powers)",
   "sınıra yakın": "near limit",
   "AŞIM": "EXCEEDED",
   "denetlenemedi": "not checked",
   "sürücü verisi yok": "no driver data",
   "Devreye bağlı armatür yok (PANO / DEVRE öznitelikleri ya da AUTODEVRE)": "No luminaires assigned to circuits (PANO / DEVRE attributes or AUTODEVRE)",
-  "Sürücü / bağlı yük denetimi: {length} devre, {nBad} hata, {nWarn} uyarı (MESAJLAR paletinde 'aydinlatma-enerji' paketi)": "Driver / connected load check: {length} circuits, {nBad} errors, {nWarn} warnings ('aydinlatma-enerji' pack in the MESAJLAR palette)",
   "Aydınlatma devreleri — bağlı yük ve sürücü ani akımı": "Lighting circuits — connected load and driver inrush current",
   "P armatür W": "P luminaires W",
   "Sürücü": "Driver",
   "Eşik A": "Threshold A",
   "Oran": "Ratio",
-  "{devresiz} armatür devresiz.": "{devresiz} luminaires without a circuit.",
   "LPD sonucu yok — FOTOMETRİ ile bir alan hesaplayın": "No LPD result — calculate an area with FOTOMETRİ",
   "Aydınlatma güç yoğunluğu (LPD)": "Lighting power density (LPD)",
   "LPD = ΣP / A; normalize LPD = ΣP / (A · Ē/100). Sınır profili: {profile}.": "LPD = ΣP / A; normalized LPD = ΣP / (A · Ē/100). Limit profile: {profile}.",
@@ -1032,10 +1014,16 @@
   "Sahne programı": "Scene schedule",
   "Bölge {n}": "Zone {n}",
   "Bölge ekle": "Add zone",
-  "{n} bölge SAHNE çalışmalarından eklendi / güncellendi": "{n} zones added / updated from SAHNE studies",
+  "{n} bölge SAHNE çalışmalarından eklendi / güncellendi": {
+    "one": "{n} zone added / updated from SAHNE studies",
+    "other": "{n} zones added / updated from SAHNE studies"
+  },
   "SAHNE çalışması yok": "No SAHNE studies",
   "SAHNE çalışmalarından bölge üret": "Create zones from SAHNE studies",
-  "{n} bölge FOTOMETRİ sonuçlarından eklendi": "{n} zones added from FOTOMETRİ results",
+  "{n} bölge FOTOMETRİ sonuçlarından eklendi": {
+    "one": "{n} zone added from FOTOMETRİ results",
+    "other": "{n} zones added from FOTOMETRİ results"
+  },
   "FOTOMETRİ sonucu yok": "No FOTOMETRİ results",
   "FOTOMETRİ sonuçlarından bölge üret": "Create zones from FOTOMETRİ results",
   "dosya": "file",
@@ -1055,7 +1043,6 @@
   "B16 / C16 en çok": "B16 / C16 max.",
   " (üretici)": " (manufacturer)",
   "Sürücü tanımlı değil — ani akım denetimi yapılamaz.": "No drivers defined — inrush check not possible.",
-  "{length} sürücü eklendi{errors}": "{length} drivers added{errors}",
   "; hatalar: {list}": "; errors: {list}",
   "JSON sürücüleri ekle": "Add JSON drivers",
   "Kurgusal örnek sürücü ekle": "Add fictitious sample driver",
@@ -1858,5 +1845,110 @@
   "OG/AG koruma koordinasyonu (IEC 60255-151)": "MV/LV protection coordination (IEC 60255-151)",
   "Röle, {U} kV{ct}": "Relay, {U} kV{ct}",
   "eksik veri": "missing data",
-  "AG kesici, {U} kV": "LV circuit-breaker, {U} kV"
+  "AG kesici, {U} kV": "LV circuit-breaker, {U} kV",
+  "ARMYERLES: {n} armatür yerleştirildi{removed} — {rooms}": {
+    "one": "ARMYERLES: {n} luminaire placed{removed} — {rooms}",
+    "other": "ARMYERLES: {n} luminaires placed{removed} — {rooms}"
+  },
+  ", {n} eski otomatik armatür kaldırıldı": {
+    "one": ", {n} previous automatic luminaire removed",
+    "other": ", {n} previous automatic luminaires removed"
+  },
+  "Otomatik armatür yerleşimi ({n} oda)": {
+    "one": "Automatic luminaire layout ({n} room)",
+    "other": "Automatic luminaire layout ({n} rooms)"
+  },
+  "{n} oda kapısı çıkış noktası olarak eklendi": {
+    "one": "{n} room door added as an exit point",
+    "other": "{n} room doors added as exit points"
+  },
+  "{n} acil armatür": {
+    "one": "{n} emergency luminaire",
+    "other": "{n} emergency luminaires"
+  },
+  "{n} planlı test": {
+    "one": "{n} scheduled test",
+    "other": "{n} scheduled tests"
+  },
+  "{n} kayıt": {
+    "one": "{n} record",
+    "other": "{n} records"
+  },
+  "Acil aydınlatma belgeleri: {n} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)": {
+    "one": "Emergency lighting documents: {n} page (luminaire list, duration/test profile, test log book)",
+    "other": "Emergency lighting documents: {n} pages (luminaire list, duration/test profile, test log book)"
+  },
+  "Hesap yüzeyi — {n} yüzey düzenle": {
+    "one": "Calculation surface — edit {n} surface",
+    "other": "Calculation surface — edit {n} surfaces"
+  },
+  "{n} hesap yüzeyi güncellendi": {
+    "one": "{n} calculation surface updated",
+    "other": "{n} calculation surfaces updated"
+  },
+  "Hesap yüzeyi — {n} kapalı polyline'dan": {
+    "one": "Calculation surface — from {n} closed polyline",
+    "other": "Calculation surface — from {n} closed polylines"
+  },
+  "{n} hesap yüzeyi {LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın": {
+    "one": "{n} calculation surface added to layer {LAYER} — calculate with YUZEYHESAP",
+    "other": "{n} calculation surfaces added to layer {LAYER} — calculate with YUZEYHESAP"
+  },
+  "{n} görev alanı güncellendi": {
+    "one": "{n} task area updated",
+    "other": "{n} task areas updated"
+  },
+  "{n} görev alanı eklendi — YUZEYHESAP görev, yakın çevre ve arka planı hesaplar": {
+    "one": "{n} task area added — YUZEYHESAP calculates task, immediate surrounding and background",
+    "other": "{n} task areas added — YUZEYHESAP calculates task, immediate surrounding and background"
+  },
+  "{n} armatür hesaba katılmadı: {issues}": {
+    "one": "{n} luminaire was not included: {issues}",
+    "other": "{n} luminaires were not included: {issues}"
+  },
+  "{n} hesap yüzeyi. “Hesapla”ya basın.": {
+    "one": "{n} calculation surface. Press “Calculate”.",
+    "other": "{n} calculation surfaces. Press “Calculate”."
+  },
+  "{n} armatür · MF {MF} · {mode}": {
+    "one": "{n} luminaire · MF {MF} · {mode}",
+    "other": "{n} luminaires · MF {MF} · {mode}"
+  },
+  "doğrudan + dolaylı bileşen (radyozite; {n} yüzey)": {
+    "one": "direct + indirect component (radiosity; {n} surface)",
+    "other": "direct + indirect component (radiosity; {n} surfaces)"
+  },
+  "{n} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi": {
+    "one": "{n} object written to layer {LAYER}; results saved to the report",
+    "other": "{n} objects written to layer {LAYER}; results saved to the report"
+  },
+  "Geçerli · ızgara p = {k}·{base}^log10(d) ≤ {pMax} m · yakın çevre {band} m, Uo ≥ {Uo} · arka plan {band2} m, Em oranı {ratio}, Uo ≥ {Uo2} · {n} profil · {verified}": {
+    "one": "Valid · grid p = {k}·{base}^log10(d) ≤ {pMax} m · immediate surrounding {band} m, Uo ≥ {Uo} · background {band2} m, Em ratio {ratio}, Uo ≥ {Uo2} · {n} profile · {verified}",
+    "other": "Valid · grid p = {k}·{base}^log10(d) ≤ {pMax} m · immediate surrounding {band} m, Uo ≥ {Uo} · background {band2} m, Em ratio {ratio}, Uo ≥ {Uo2} · {n} profiles · {verified}"
+  },
+  " ({n} armatürün gücü bilinmiyor)": {
+    "one": " (power of {n} luminaire unknown)",
+    "other": " (power of {n} luminaires unknown)"
+  },
+  "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin": {
+    "one": "GUC attribute of {n} luminaire updated with the luminaire power{unknown} — update the panel schedule from the drawing",
+    "other": "GUC attribute of {n} luminaires updated with the luminaire power{unknown} — update the panel schedule from the drawing"
+  },
+  "; {n} armatürün gücü bilinmiyor": {
+    "one": "; power of {n} luminaire unknown",
+    "other": "; power of {n} luminaires unknown"
+  },
+  " ({n} armatürün gücü bilinmiyor — LENI → armatür güçleri)": {
+    "one": " (power of {n} luminaire unknown — LENI → luminaire powers)",
+    "other": " (power of {n} luminaires unknown — LENI → luminaire powers)"
+  },
+  "Sürücü / bağlı yük denetimi: {circuits}, {errors}, {warnings} (MESAJLAR paletinde 'aydinlatma-enerji' paketi)": "Driver / connected load check: {circuits}, {errors}, {warnings} ('aydinlatma-enerji' pack in the MESAJLAR palette)",
+  "{n} armatür devresiz.": {
+    "one": "{n} luminaire without a circuit.",
+    "other": "{n} luminaires without a circuit."
+  },
+  "{n} sürücü eklendi{errors}": {
+    "one": "{n} driver added{errors}",
+    "other": "{n} drivers added{errors}"
+  }
 }
