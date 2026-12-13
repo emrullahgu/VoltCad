@@ -41,7 +41,7 @@ function listUids() {
       h('p', {}, 'Belge: ', h('code', { style: 'user-select:all' }, model.uid), ` · .vcad sürümü v${VCAD_VERSION}`),
       ids.length
         ? h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, ...['Nesne', 'UID', 'Katman / katman UID', 'Blok UID'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows)))
+          h('thead', {}, h('tr', {}, ...['Nesne', 'UID', 'Katman / katman UID', 'Blok UID'].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows)))
         : h('p', { class: 'muted' }, 'Nesne seçilmedi — yalnız belge UID\'si gösteriliyor.'),
       ids.length > 500 ? h('p', { class: 'muted' }, `İlk 500 nesne gösteriliyor (${ids.length} seçili).`) : null,
       h('p', { class: 'muted' }, 'UID kayıtta (.vcad, DXF 2004) korunur; kopyalanan nesne yeni UID alır, geri al / yinele UID\'yi değiştirmez.'),

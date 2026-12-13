@@ -110,7 +110,7 @@ try {
     desc: 'Kanala ulaşamayan uçlar (TEL.YOL), ikiden çok tel alan uçlar (TEL.UC) ve pano yerleşiminde olmayan şema cihazları (TEL.YERSIZ)',
     rules: Object.values(CODES).map((C) => ({
       code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: C === CODES.UC ? REFS.ferrule : REFS.route, fix: C.fix, fixCmd: C.fixCmd,
-      check: (t, ctx) => {
+      check: (tt, ctx) => {
         const P = getHost()?.project?.();
         if (!P?.ext?.[KEY]?.panels || !Object.keys(P.ext[KEY].panels).length) return null; // SANALKABLO hiç çalıştırılmadı
         const list = resultsFor(ctx).flatMap((x) => x.R.findings.filter((f) => f.code === C.code).map((f) => ({ message: `${x.pn.name}: ${f.message}`, severity: f.severity, key: `${x.pn.name}|${f.key || ''}`, data: f.data })));
@@ -254,7 +254,7 @@ async function openDialog() {
         try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, `Hesap yapılamadı: ${err.message}`)); C = null; }
         if (C) {
           const { R } = C;
-          for (const t of summaryText(R)) res.append(h('div', {}, t));
+          for (const tt of summaryText(R)) res.append(h('div', {}, tt));
           if (!C.conns.length) res.append(h('p', { class: 'note' }, 'Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).'));
           if (R.findings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
@@ -263,7 +263,7 @@ async function openDialog() {
             res.append(ul);
           }
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-          tb.append(h('tr', {}, ...['Tel no', 'Kaynak', 'Hedef', 'Boy mm', 'Kesit', 'Renk', 'Uç (K / H)', 'Güzergâh'].map((t) => h('th', {}, t))));
+          tb.append(h('tr', {}, ...['Tel no', 'Kaynak', 'Hedef', 'Boy mm', 'Kesit', 'Renk', 'Uç (K / H)', 'Güzergâh'].map((tt) => h('th', {}, tt))));
           for (const w of R.wires.slice(0, 300)) {
             tb.append(h('tr', {}, h('td', {}, w.no || ''), h('td', {}, w.from.ref), h('td', {}, w.to.ref), h('td', { style: 'text-align:right' }, fmt(w.length, 1)),
               h('td', {}, fmt(w.cs, 2)), h('td', { title: colorName(w.color) }, w.color), h('td', {}, `${w.from.ferrule.end} / ${w.to.ferrule.end}`),

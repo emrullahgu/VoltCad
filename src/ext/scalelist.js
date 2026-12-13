@@ -84,7 +84,7 @@ export function scaleListDialog(H = getHost()) {
       say(`Ölçek listesi kaydedildi (${l.length} ölçek)`);
       resolve(true); close();
     };
-    const b = (t, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, t);
+    const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);
     f.append(h('h2', {}, 'Ölçek listesi (SCALELISTEDIT)'),
       h('p', { class: 'muted' }, 'Bu çizimin ölçekleri. Ölçekli PDF / yazdırma ve pafta penceresi ölçeği (VPSCALE) diyaloglarında listelenir; .vcad ile kaydedilir.'),
       h('div', { style: 'display:flex;gap:10px' }, h('div', { style: 'flex:1' }, box),

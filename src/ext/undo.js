@@ -58,14 +58,14 @@ export function undoTool(ed) {
     const r = undoBack(ed.doc);
     done(r.count ? `İşarete kadar geri alındı (${r.count} adım)${r.mark ? '' : ' — işaret yoktu, tümü geri alındı'}` : r.mark ? 'İşarete ulaşıldı (geri alınacak adım yok)' : 'Geri alınacak işlem yok');
   };
-  const t = {
+  const tt = {
     prompt: '',
     refresh() {
-      if (mode === 'main') t.prompt = `UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>: (${statusText(ed.doc)})`;
-      else if (mode === 'control') t.prompt = 'UNDO Denetim — [Tümü(A)/Hiçbiri(N)/Bir(O)] <Tümü>:';
-      else if (mode === 'auto') t.prompt = `UNDO Otomatik — [Açık(ON)/Kapalı(OFF)] <${undoSettings.auto ? 'Açık' : 'Kapalı'}>:`;
-      else t.prompt = 'UNDO Geri — İşaret yok: HER ŞEY geri alınacak. Tamam mı? [Evet(E)/Hayır(H)] <E>:';
-      ed.setPrompt(t.prompt);
+      if (mode === 'main') tt.prompt = `UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>: (${statusText(ed.doc)})`;
+      else if (mode === 'control') tt.prompt = 'UNDO Denetim — [Tümü(A)/Hiçbiri(N)/Bir(O)] <Tümü>:';
+      else if (mode === 'auto') tt.prompt = `UNDO Otomatik — [Açık(ON)/Kapalı(OFF)] <${undoSettings.auto ? 'Açık' : 'Kapalı'}>:`;
+      else tt.prompt = 'UNDO Geri — İşaret yok: HER ŞEY geri alınacak. Tamam mı? [Evet(E)/Hayır(H)] <E>:';
+      ed.setPrompt(tt.prompt);
     },
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
@@ -108,24 +108,24 @@ export function undoTool(ed) {
       case 'begin': { const was = isGroupOpen(ed.doc); undoBegin(ed.doc); done(`Geri alma grubu başladı${was ? ' (önceki grup kapatıldı)' : ''} — UNDO → E ile kapatın; aradaki işlemler tek adımda geri alınır`); return; }
       case 'end': { if (!isGroupOpen(ed.doc)) { done('Açık geri alma grubu yok'); return; } const op = undoEnd(ed.doc); done(op ? `Geri alma grubu kapandı: ${op.label}` : 'Geri alma grubu kapandı (işlem yok)'); return; }
       case 'mark': undoMark(ed.doc); done('Geri alma işareti konuldu — UNDO → B ile buraya dönülür'); return;
-      case 'back': if (hasMark(ed.doc) || !ed.doc.undoStack.length) doBack(); else { mode = 'back'; t.refresh(); } return;
-      case 'control': mode = 'control'; t.refresh(); return;
-      case 'auto': mode = 'auto'; t.refresh(); return;
+      case 'back': if (hasMark(ed.doc) || !ed.doc.undoStack.length) doBack(); else { mode = 'back'; tt.refresh(); } return;
+      case 'control': mode = 'control'; tt.refresh(); return;
+      case 'auto': mode = 'auto'; tt.refresh(); return;
       default: done();
     }
   }
-  t.refresh();
-  return t;
+  tt.refresh();
+  return tt;
 }
 
 // ---------------- UNDOMEM istemi ----------------
 export function undoMemTool(ed) {
   const app = ed.app;
-  const t = {
+  const tt = {
     prompt: '',
     refresh() {
-      t.prompt = `UNDOMEM — Geri alma bellek bütçesi, MB (${UNDOMEM_MIN_MB}–${UNDOMEM_MAX_MB}; ör. 512, 1GB) <${mbText(undoSettings.budget)}>: (${statusText(ed.doc)})`;
-      ed.setPrompt(t.prompt);
+      tt.prompt = `UNDOMEM — Geri alma bellek bütçesi, MB (${UNDOMEM_MIN_MB}–${UNDOMEM_MAX_MB}; ör. 512, 1GB) <${mbText(undoSettings.budget)}>: (${statusText(ed.doc)})`;
+      ed.setPrompt(tt.prompt);
     },
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
@@ -141,8 +141,8 @@ export function undoMemTool(ed) {
     },
     finish() { ed.finishTool(); app.message(`UNDOMEM = ${mbText(undoSettings.budget)} MB (${statusText(ed.doc)})`); },
   };
-  t.refresh();
-  return t;
+  tt.refresh();
+  return tt;
 }
 
 // ---------------- LISP: (getvar "UNDOMEM") / (setvar "UNDOMEM" 512) / (getvar "UNDOCTL") ----------------

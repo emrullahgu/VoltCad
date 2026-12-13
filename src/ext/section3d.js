@@ -16,7 +16,7 @@ import {
   makePlane, zPlane, flipPlane, planeFromLine2D, planeFrom3Points, sanitizeState, SECTION_LAYER,
 } from '../section3d.js';
 
-const num = (s) => { const t = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? +t : null; };
+const num = (s) => { const tt = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tt) ? +tt : null; };
 const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
 const up = (s) => String(s || '').trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
 
@@ -157,9 +157,9 @@ export async function flatshotCommand(doc, view, { insert = null, hidden = getSy
 function currentView() {
   const v = viewer;
   if (!v?.camera) return null;
-  const c = v.camera, t = v.controls?.target;
-  if (!t) return null;
-  const d = [t.x - c.position.x, t.y - c.position.y, t.z - c.position.z];
+  const c = v.camera, tt = v.controls?.target;
+  if (!tt) return null;
+  const d = [tt.x - c.position.x, tt.y - c.position.y, tt.z - c.position.z];
   c.updateMatrixWorld?.();
   const e = c.matrixWorld?.elements;
   const u = e ? [e[4], e[5], e[6]] : [0, 0, 1]; // kameranın yerel +Y ekseni
@@ -189,7 +189,7 @@ registerTool('sectionPlane', (ed) => {
     viewer.tools.setSectionMode(mode);
     ed.app.message(mode === 'face' ? 'KESITDUZLEM: 3B görünümde bir yüze tıklayın' : 'KESITDUZLEM: düzlem görünüşe dik kuruldu');
   };
-  const t = {
+  const tt = {
     prompt: SP_PROMPT,
     base: () => (o.mode === 'line' || o.mode === 'p3' ? o.pts[o.pts.length - 1] || null : null),
     onValue(s) {
@@ -228,7 +228,7 @@ registerTool('sectionPlane', (ed) => {
     },
     preview(ctx, r, c) { if (o.mode === 'line' && o.pts.length === 1) linePath(ctx, r, [o.pts[0], c]); },
   };
-  return t;
+  return tt;
 });
 
 // ---------------------------------------------------------------- KESIT2B
@@ -236,7 +236,7 @@ registerTool('section2d', (ed) => {
   const doc = ed.doc;
   const o = { plane: activeSectionPlane(doc), pts: [], busy: false, z: false };
   const askInsert = () => ed.setPrompt('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)');
-  const t = {
+  const tt = {
     prompt: o.plane ? 'KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına) [Duzlem: yeni düzlem]' : 'KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]',
     base: () => (!o.plane && o.pts.length ? o.pts[0] : null),
     onValue(s) {
@@ -257,16 +257,16 @@ registerTool('section2d', (ed) => {
         if (!o.plane) { o.pts = []; ed.app.message('KESIT2B: iki nokta aynı olamaz', true); return; }
         askInsert(); return;
       }
-      t.run([p[0], p[1]]);
+      tt.run([p[0], p[1]]);
     },
-    finish() { if (o.plane && !o.busy) t.run(null); else if (!o.busy) ed.finishTool('KESIT2B iptal edildi'); },
+    finish() { if (o.plane && !o.busy) tt.run(null); else if (!o.busy) ed.finishTool('KESIT2B iptal edildi'); },
     run(ins) {
       o.busy = true; ed.setPrompt('KESIT2B — hesaplanıyor…');
       section2dCommand(doc, o.plane, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('KESIT2B: ' + (err?.message || err), true); });
     },
     preview(ctx, r, c) { if (!o.plane && o.pts.length === 1) linePath(ctx, r, [o.pts[0], c]); },
   };
-  return t;
+  return tt;
 });
 
 // ---------------------------------------------------------------- FLATSHOT
@@ -276,7 +276,7 @@ registerTool('flatshot', (ed) => {
   const o = { view: null, busy: false };
   const cur = viewer && ed.app.in3D ? currentView() : null;
   const askInsert = () => ed.setPrompt('FLATSHOT — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)');
-  const t = {
+  const tt = {
     prompt: `FLATSHOT — Görünüş [${cur ? 'Gecerli / ' : ''}On / Arka / Sol / Sag / Ust / Alt / Izo] <${cur ? 'Gecerli' : 'On'}>`,
     onValue(s) {
       if (o.busy) return false;
@@ -291,19 +291,19 @@ registerTool('flatshot', (ed) => {
     onPoint(p) {
       if (o.busy) return;
       if (!o.view) { o.view = cur || { dir: [0, 1, 0], up: [0, 0, 1] }; }
-      t.run([p[0], p[1]]);
+      tt.run([p[0], p[1]]);
     },
     finish() {
       if (o.busy) return;
       if (!o.view) { o.view = cur || { dir: [0, 1, 0], up: [0, 0, 1] }; askInsert(); return; }
-      t.run(null);
+      tt.run(null);
     },
     run(ins) {
       o.busy = true; ed.setPrompt('FLATSHOT — gizli çizgiler hesaplanıyor…');
       flatshotCommand(doc, o.view, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('FLATSHOT: ' + (err?.message || err), true); });
     },
   };
-  return t;
+  return tt;
 });
 
 // ---------------------------------------------------------------- komutlar ve menü

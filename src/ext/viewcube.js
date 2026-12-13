@@ -87,16 +87,16 @@ registerView3DAddon((v) => {
   const tgt = () => v.controls.target;
   const curDist = () => v.camera.position.distanceTo(tgt());
   const curDir = () => {
-    const p = v.camera.position, t = tgt(), d = [p.x - t.x, p.y - t.y, p.z - t.z], l = Math.hypot(...d);
+    const p = v.camera.position, tt = tgt(), d = [p.x - tt.x, p.y - tt.y, p.z - tt.z], l = Math.hypot(...d);
     return l > 0 ? d.map((c) => c / l) : [0, 0, 1];
   };
   const visH = () => (v.isOrtho ? v.orthoH / Math.max(1e-12, v.ortho.zoom) : curDist() * 2 * Math.tan((v.persp.fov * Math.PI) / 360));
   /** Kamerayı yerleştir: dir (birim), isteğe bağlı target [x,y,z], dist, zoom (yalnız dik izdüşüm) */
   function setPose({ dir, target, dist, zoom }) {
-    const t = tgt();
+    const tt = tgt();
     const d = dist ?? curDist();
-    if (target) t.set(target[0], target[1], target[2]);
-    v.camera.position.set(t.x + dir[0] * d, t.y + dir[1] * d, t.z + dir[2] * d);
+    if (target) tt.set(target[0], target[1], target[2]);
+    v.camera.position.set(tt.x + dir[0] * d, tt.y + dir[1] * d, tt.z + dir[2] * d);
     if (zoom != null && v.isOrtho) { v.ortho.zoom = zoom; v.ortho.updateProjectionMatrix(); }
     if (!v.controls.update()) v.render(); // değişiklik varsa 'change' → render
   }
@@ -147,8 +147,8 @@ registerView3DAddon((v) => {
   }
   function setHome() {
     if (!v.doc) return;
-    const t = tgt();
-    homes.set(v.doc.name, { dir: curDir(), target: [t.x, t.y, t.z], vis: visH() });
+    const tt = tgt();
+    homes.set(v.doc.name, { dir: curDir(), target: [tt.x, tt.y, tt.z], vis: visH() });
     flash('Ana görünüm: geçerli görünüm');
   }
   function resetHome() { homes.delete(v.doc?.name); flash('Ana görünüm: GB izometrik (varsayılan)'); }

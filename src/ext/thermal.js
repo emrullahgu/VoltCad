@@ -58,7 +58,7 @@ function view() {
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k]) === String(v) }, l)));
     const chk = (o, k, label, rebuild = false, title = null) => h('label', { class: 'chk', title }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { o[k] = e.target.checked; persist(); if (rebuild) build(); else render(); } }), label);
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const sec = (tt) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tt));
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
 
@@ -199,9 +199,9 @@ function resultNodes(a) {
     out.push(h('div', {}, `${s.sym} = `, h('b', {}, `${fmt(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`), h('span', { style: 'color:var(--muted);font-size:11px' }, `   ${s.formula}`)));
   }
   out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, 'Kontrol ve öneriler'));
-  advice(r).forEach((t, i) => out.push(h('div', {}, i === 0 ? h('span', { class: r.okDev ? 'ok' : 'bad' }, t) : '• ' + t)));
+  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
   if (a.bus) out.push(...busNodes(a.bus));
-  for (const t of a.warnings) out.push(h('div', { style: WARN }, '⚠ ' + t));
+  for (const tt of a.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
 }
 function busNodes(b) {
@@ -213,7 +213,7 @@ function busNodes(b) {
   out.push(h('div', {}, `${b.checkMode === 'load' ? 'Yük akımı' : 'Ana şalter In'} = ${fmt(b.I, 1)} A: Δθ ≈ 30·(I/I0)^1,7 = ${fmt(b.dTheta, 1)} K → θbara ≈ ${fmt(b.theta, 1)} °C  `,
     h('span', { class: b.pass ? 'ok' : 'bad' }, b.pass ? `UYGUN (%${fmt(b.util * 100, 0)})` : 'UYGUN DEĞİL — bara kesitini büyütün / paralel bara ekleyin')));
   if (b.checkMode !== 'load' && b.Iload != null) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `Hesaplanan yük akımında (${fmt(b.Iload, 1)} A) bara ≈ ${fmt(b.thetaLoad, 1)} °C (kayıp hesabında kullanılan)`));
-  for (const t of b.warnings) out.push(h('div', { style: WARN }, '⚠ ' + t));
+  for (const tt of b.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
 }
 
@@ -274,15 +274,15 @@ export function reportSection(D, ctx = {}) {
       rows.push([x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]);
     }
     D.table([{ t: 'Büyüklük', w: 18 }, { t: 'Bağıntı / kaynak', w: 62 }, { t: 'Değer', w: 20, align: 'right' }], rows, { pt: 7.2, zebra: false });
-    advice(r).forEach((t, i) => D.para(i === 0 ? t : '• ' + t, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev ? OK : BAD) : null, gap: 0.5 }));
+    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev ? OK : BAD) : null, gap: 0.5 }));
     if (!r.okDev) ctx.issues?.push(`Pano ısıl hesabı (${pn ? pn.name : 'elle'}): iç hava ${f(r.Tdev, 1)} °C > ${f(r.Tlim, 1)} °C`);
     const b = a.bus;
     if (b?.ok) {
       D.para(`Ana bara ${b.n > 1 ? b.n + ' × ' : ''}${b.size} mm Cu ${b.painted ? 'boyalı' : 'çıplak'}: Itab = ${f(b.Itab, 0)} A, kn = ${f(b.kn, 2)}, kd = ${f(b.kd, 2)}, k2 = ${f(b.k2, 3)} (θa = ${f(b.Ta, 1)} °C, θmax = ${f(b.thetaMax, 0)} °C) → Iizin = ${f(b.Iallow, 0)} A; I = ${f(b.I, 1)} A → θbara ≈ ${f(b.theta, 1)} °C — ${b.pass ? 'UYGUN' : 'UYGUN DEĞİL'}`, 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
       if (!b.pass) ctx.issues?.push(`Ana bara (${pn ? pn.name : ''}): I = ${f(b.I, 1)} A > Iizin = ${f(b.Iallow, 0)} A${b.Iallow > 0 ? '' : ' (θa ≥ θmax)'}`);
-      for (const t of b.warnings) D.para('Uyarı: ' + t, 7.8, { color: WARNC, gap: 0.3 });
+      for (const tt of b.warnings) D.para('Uyarı: ' + tt, 7.8, { color: WARNC, gap: 0.3 });
     } else if (b && !b.ok) D.para('Bara kontrolü yapılamadı: ' + b.errors.join('; '), 8.5, { color: BAD });
-    for (const t of a.warnings) D.para('Uyarı: ' + t, 7.8, { color: WARNC, gap: 0.3 });
+    for (const tt of a.warnings) D.para('Uyarı: ' + tt, 7.8, { color: WARNC, gap: 0.3 });
     D.para(NOTE, 7.4, { color: '0.3 0.3 0.35' });
   }
 }

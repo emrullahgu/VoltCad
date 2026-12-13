@@ -84,7 +84,7 @@ registerAction('ugrpoint', (ed, app) => {
 }, { needsSel: true });
 
 registerTool('ugrpoint_pick', (ed) => {
-  const t = {
+  const tt = {
     prompt: 'UGRNOKTA — Gözlemci noktası seçin (birden çok olabilir; Enter: bitir)',
     onPoint(p) {
       if (!pending) { ed.finishTool('Önce armatürleri seçip UGRNOKTA komutunu çalıştırın'); return; }
@@ -101,7 +101,7 @@ registerTool('ugrpoint_pick', (ed) => {
       for (const [x, y] of pending?.eyes || []) { linePath(ctx, r, [[x - k, y], [x + k, y]]); linePath(ctx, r, [[x, y - k], [x, y + k]]); }
     },
   };
-  return t;
+  return tt;
 });
 registerMenuItem({ label: 'UGR noktası — gözlemci kamaşma değeri (CIE 117)…', kbd: 'UGRNOKTA', run: () => getHost().editor.run('ugrpoint') });
 
@@ -257,9 +257,9 @@ function openTableDialog() {
     const typeSel = h('select', { onchange: (e) => { c.type = e.target.value; tab = null; lt = null; render(); } });
     const fill = () => {
       const { types, errors } = library();
-      typeSel.replaceChildren(...types.map((t) => h('option', { value: t.id, selected: c.type === t.id }, `${t.id} — ${t.ph.info?.lumName || t.file}`)));
-      if (!types.some((t) => t.id === c.type) && types.length) c.type = types[0].id;
-      T = types.find((t) => t.id === c.type) || null;
+      typeSel.replaceChildren(...types.map((tt) => h('option', { value: tt.id, selected: c.type === tt.id }, `${tt.id} — ${tt.ph.info?.lumName || tt.file}`)));
+      if (!types.some((tt) => tt.id === c.type) && types.length) c.type = types[0].id;
+      T = types.find((tt) => tt.id === c.type) || null;
       if (!types.length) out.replaceChildren(h('div', { class: 'bad' }, errors[0] || 'Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası (.ldt / .ies) yükleyin'));
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 270px 1fr' });
@@ -326,12 +326,12 @@ registerReportSection((D, ctx) => {
     for (const r of S.runs) r.eyes.forEach((E, i) => rows.push([i ? '' : r.name, i ? '' : (r.used || '—'), String(i + 1), E.UGR == null ? '<10' : fmtUgr(E.UGR), `${f(E.az, 0)}°`, f(E.Lb, 1), E.LbSrc || '—', i ? '' : `${f(r.eyeH, 2)} m; ${r.sweep}; ρ ${r.rho.map((x) => f(x, 2)).join('/')}`]));
     D.table([{ t: 'Ad', w: 12 }, { t: 'Armatür', w: 14 }, { t: 'Nokta', w: 6, align: 'right' }, { t: 'UGR maks', w: 8, align: 'right' }, { t: 'Yön', w: 6, align: 'right' }, { t: 'Lb cd/m²', w: 8, align: 'right' }, { t: 'Lb kaynağı', w: 16 }, { t: 'Göz / tarama / ρ', w: 30 }], rows, { pt: 7.5 });
   }
-  for (const t of S.tables) {
-    D.para(`UGR tablosu — ${t.typeId}: ${t.name} (${t.file}); 1000 lm normalize, bu tip için düzeltme ${t.correction >= 0 ? '+' : ''}${f(t.correction, 2)} (Φ ${f(t.actual, 0)} lm)${t.Lmax65 != null ? `; γ ≥ 65° en büyük parıltı ${f(t.Lmax65, 0)} cd/m²${t.limit ? ` (sınır ${f(t.limit, 0)}: ${t.over ? 'aşılıyor' : 'uygun'})` : ''}` : ''}`, 9);
+  for (const tt of S.tables) {
+    D.para(`UGR tablosu — ${tt.typeId}: ${tt.name} (${tt.file}); 1000 lm normalize, bu tip için düzeltme ${tt.correction >= 0 ? '+' : ''}${f(tt.correction, 2)} (Φ ${f(tt.actual, 0)} lm)${tt.Lmax65 != null ? `; γ ≥ 65° en büyük parıltı ${f(tt.Lmax65, 0)} cd/m²${tt.limit ? ` (sınır ${f(tt.limit, 0)}: ${tt.over ? 'aşılıyor' : 'uygun'})` : ''}` : ''}`, 9);
     D.table([{ t: 'X × Y', w: 10 }, ...REFL_HEAD.map((x) => ({ t: `en ${x}`, w: 9, align: 'right' })), ...REFL_HEAD.map((x) => ({ t: `boy ${x}`, w: 9, align: 'right' }))],
       [[4, 2], [4, 4], [4, 8], [8, 4], [8, 8], [8, 12], [12, 8]].map((rm) => {
         const i = UGR_ROOMS.findIndex((q) => q[0] === rm[0] && q[1] === rm[1]);
-        return [`${rm[0]}H×${rm[1]}H`, ...t.cross[i].map((v) => fmtUgr(v)), ...t.end[i].map((v) => fmtUgr(v))];
+        return [`${rm[0]}H×${rm[1]}H`, ...tt.cross[i].map((v) => fmtUgr(v)), ...tt.end[i].map((v) => fmtUgr(v))];
       }), { pt: 7 });
   }
   D.para('Kabuller: ' + ASSUME, 8.5, { color: '0.3 0.3 0.35' });

@@ -139,7 +139,7 @@ export function issueToFinding(i) {
   else if (id0.startsWith('B:')) { const s = id0.slice(2); const j = s.indexOf('/'); refs = j > 0 ? (s[j + 1] === '→' ? { panel: s.slice(j + 2) } : { panel: s.slice(0, j), circuit: s.slice(j + 1) }) : {}; }
   return { message: i.text, key: `${i.code}|${i.ids?.join(',') ?? ''}`, refs, data: { code: i.code } };
 }
-const byCodes = (codes) => (t, ctx) => {
+const byCodes = (codes) => (tt, ctx) => {
   const r = resultsFor(ctx);
   if (r?.error) throw r.error;
   return r ? r.issues.filter((i) => codes.includes(i.code)).map(issueToFinding) : null;
@@ -177,7 +177,7 @@ export function render(el) {
   const rerender = () => { persist(); memo = { lf: null, key: null, val: null }; refreshRules(); render(el); };
   const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
-  const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
+  const title = (tt) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tt);
   let r = null, err = null;
   try { r = computeUnbal(); } catch (e) { err = e; console.warn('Dengesiz akış', e); }
   const M = r?.M, U = r?.U;
@@ -207,14 +207,14 @@ export function render(el) {
 
 function resultNodes(U, M, { h, f }) {
   const out = [];
-  const S = U.S, t = S.totals;
+  const S = U.S, tt = S.totals;
   const title = (x) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, x);
   const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
     h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true) => h('td', { style: right ? 'text-align:right' : '' }, v);
   out.push(title(`Sonuç — ${U.mode?.name || 'normal'}`));
   out.push(h('div', {}, S.converged ? `Yakınsadı: ${S.iterations} iterasyon` : h('span', { class: 'bad' }, 'Yakınsamadı'),
-    `  ·  Pyük = ${f(t.Pload, 2)} kW, Qyük = ${f(t.Qload, 2)} kVAr  ·  kaynak P = ${f(t.Psrc, 2)} kW  ·  kayıp ${f(t.Ploss, 3)} kW`,
+    `  ·  Pyük = ${f(tt.Pload, 2)} kW, Qyük = ${f(tt.Qload, 2)} kVAr  ·  kaynak P = ${f(tt.Psrc, 2)} kW  ·  kayıp ${f(tt.Ploss, 3)} kW`,
     U.compare ? `  ·  mevcut yük akışıyla en büyük fark ${f(U.compare.maxDiffPu * 100, 4)} %` : ''));
   for (const i of U.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind !== 'load');
@@ -304,14 +304,14 @@ registerReportSection((D, ctx = {}) => {
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function ubReport(D, U, M) {
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
-  const S = U.S, t = S.totals;
+  const S = U.S, tt = S.totals;
   D.heading('Dengesiz 3 faz yük akışı (abc) — faz gerilimleri, nötr akımı, gerilim dengesizliği', 2);
   D.kv([
     ['İşletme modu', U.mode?.name || 'normal'],
     ['Yöntem', 'İleri-geri süpürme, abc faz koordinatları; hat: kablo R/X ya da Carson + Kron'],
     ['Yakınsama', S.converged ? `${S.iterations} iterasyon` : 'YAKINSAMADI'],
     ['Eşikler', `VUF ≤ %${f(U.settings.vufMax, 1)}, faz gerilimi %${f(U.settings.Umin, 0)}–%${f(U.settings.Umax, 0)}`],
-    ['Toplamlar', `Pyük ${f(t.Pload, 2)} kW, Qyük ${f(t.Qload, 2)} kVAr; kaynak P ${f(t.Psrc, 2)} kW; kayıp ${f(t.Ploss, 3)} kW`],
+    ['Toplamlar', `Pyük ${f(tt.Pload, 2)} kW, Qyük ${f(tt.Qload, 2)} kVAr; kaynak P ${f(tt.Psrc, 2)} kW; kayıp ${f(tt.Ploss, 3)} kW`],
   ], 8.5, 40);
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
   D.table([{ t: 'Bara', w: 26 }, { t: 'Ua V', w: 12, align: 'right' }, { t: 'Ub V', w: 12, align: 'right' }, { t: 'Uc V', w: 12, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }, { t: 'Vn V', w: 12, align: 'right' }],

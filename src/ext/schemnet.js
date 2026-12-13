@@ -308,7 +308,7 @@ async function potDialog() {
     const list = h('textarea', { rows: '4', style: 'width:100%', placeholder: 'L1=L\nN=N\n24V=DCP\n0V=DCM' }, potListText(st.potentials));
     const pname = h('input', { placeholder: 'L1, N, 24V …', style: 'width:110px' });
     const ptype = h('select', {}, h('option', { value: '' }, '(addan)'), ...POT_TYPE_KEYS.map((k) => h('option', { value: k }, POT_TYPES[k])));
-    const td = (t, s = '') => h('td', { style: `padding:1px 6px;${s}` }, t == null ? '' : String(t));
+    const td = (tt, s = '') => h('td', { style: `padding:1px 6px;${s}` }, tt == null ? '' : String(tt));
     const table = h('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' },
       h('tr', {}, ...['Ad', 'Tür', 'Sinyal', 'Uç', 'Tel', 'Adres', 'Sorun'].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
       ...rows.map((r) => h('tr', {}, td(r.name || '(adsız)'), td(r.typeLabel), td(r.signals), td(r.pins), td(r.wires), td(r.address), td(r.conflict ? `kısa devre: ${r.conflict}` : '', 'color:var(--err, #d33)'))));
@@ -345,7 +345,7 @@ async function termDialog() {
   const res = await sized(H, '760px', (f, resolve, close) => {
     const pick = h('select', {}, ...sum.map((s, i) => h('option', { value: String(i) }, `${s.key} — ${s.terminals} klemens${s.plug ? ` · fiş (${s.plug})` : ''}${s.bridges ? ` · ${s.bridges} köprü` : ''}`)));
     const box = h('div', { style: 'max-height:36vh;overflow:auto' });
-    const td = (t) => h('td', { style: 'padding:1px 6px' }, t == null ? '' : String(t));
+    const td = (tt) => h('td', { style: 'padding:1px 6px' }, tt == null ? '' : String(tt));
     const draw = () => {
       const s = strips[+pick.value];
       if (!s) { box.replaceChildren(h('p', { class: 'muted' }, 'Çizimde klemens yok. Semboller → sema → "Klemens" yerleştirin; DT (-X1) ve numara (BN) verin.')); return; }
@@ -398,7 +398,7 @@ async function cableDialog() {
   const ws = selectedWires(M.sn, H);
   const rows = schemRows(M).cables;
   const res = await sized(H, '720px', (f, resolve, close) => {
-    const td = (t) => h('td', { style: 'padding:1px 6px' }, t == null ? '' : String(t));
+    const td = (tt) => h('td', { style: 'padding:1px 6px' }, tt == null ? '' : String(tt));
     const table = h('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' },
       h('tr', {}, ...['Kablo', 'Tip', 'Kaynak', 'Hedef', 'Damar', 'Uzunluk', 'Adres'].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
       ...rows.map((r) => h('tr', {}, td(r.dt), td(r.type), td(r.from), td(r.to), td(r.cores), td(r.length ?? ''), td(r.address))));
@@ -462,7 +462,7 @@ async function wireNumDialog() {
       fmt.placeholder = SCHEMES[scheme.value].format;
       const plan = planWireNumbers(sn, read());
       const list = [...plan.numbers].filter(([s]) => s.wires.length).slice(0, 60);
-      preview.replaceChildren(...(plan.warnings || []).map((t) => h('div', { style: 'color:var(--warn,#c80)' }, `Uyarı: ${t}`)),
+      preview.replaceChildren(...(plan.warnings || []).map((tt) => h('div', { style: 'color:var(--warn,#c80)' }, `Uyarı: ${tt}`)),
         ...list.map(([s, no]) => h('div', {}, `${no || '—'} · ${s.name || 'adsız'} · ${[...new Set(s.pins.map((p) => p.ref))].slice(0, 4).join(', ')}`)));
     };
     for (const x of [scheme, fmt, unnamed, start, keep]) { x.oninput = upd; x.onchange = upd; }

@@ -29,7 +29,7 @@ export { TRAY3D_PACK };
 
 const clone = (o) => structuredClone(o);
 const f1 = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
-const num = (s) => { const t = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? +t : null; };
+const num = (s) => { const tt = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tt) ? +tt : null; };
 const mmPerUnit = (H = getHost()) => { const u = +H?.unitMm?.(); return u > 0 ? u : 1; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -76,7 +76,7 @@ registerNativeHook({ key: 'tray3d', save: (doc) => saveTrayNative(doc), load: (d
 registerXdataField({
   key: TRAY_KEY, label: 'Kablo tavası (3B)',
   get: (e) => (isTrayPathType(e) && e?.[TRAY_KEY] ? encodeTrayTag(e[TRAY_KEY]) || undefined : undefined),
-  set: (e, v) => { const t = decodeTrayTag(v); if (t) e[TRAY_KEY] = t; },
+  set: (e, v) => { const tt = decodeTrayTag(v); if (tt) e[TRAY_KEY] = tt; },
 });
 
 // ---------------------------------------------------------------- SWEEP
@@ -214,21 +214,21 @@ async function sweepAction(ed) {
  * yüksekliği değişir. Tek geri alma adımı. @returns {{ok, msg, n}}
  */
 export function trayDefine(doc, ids, tray, { elev = null } = {}) {
-  const t = tray ? normTray(tray) : null;
-  if (tray && !t) return { ok: false, msg: 'TAVATANIM: genişlik (1–5000 mm) ve yükseklik (1–2000 mm) geçersiz', n: 0 };
+  const tt = tray ? normTray(tray) : null;
+  if (tray && !tt) return { ok: false, msg: 'TAVATANIM: genişlik (1–5000 mm) ve yükseklik (1–2000 mm) geçersiz', n: 0 };
   const changes = [];
   for (const id of ids) {
     const e = doc.items.get(id)?.e;
     if (!isTrayPathType(e)) continue;
     const a = clone(e);
-    if (t) a[TRAY_KEY] = { ...t }; else delete a[TRAY_KEY];
+    if (tt) a[TRAY_KEY] = { ...tt }; else delete a[TRAY_KEY];
     if (elev != null && Number.isFinite(+elev) && e.type !== 'POLYLINE3D') setElevation(a, +elev);
     changes.push({ id, before: clone(e), after: a });
   }
   if (!changes.length) return { ok: false, msg: 'TAVATANIM: çizgi, polyline, 3B polyline ya da yay seçilmedi', n: 0 };
-  doc.commit(t ? `TAVATANIM ${t.w}×${t.h}` : 'TAVATANIM kaldır', changes);
+  doc.commit(tt ? `TAVATANIM ${tt.w}×${tt.h}` : 'TAVATANIM kaldır', changes);
   lastFill.delete(doc);
-  return { ok: true, n: changes.length, msg: t ? `TAVATANIM: ${changes.length} parça ${t.w}×${t.h} mm ${TRAY_KINDS[t.kind].toLocaleLowerCase('tr')}` : `TAVATANIM: ${changes.length} parçadan tava etiketi kaldırıldı` };
+  return { ok: true, n: changes.length, msg: tt ? `TAVATANIM: ${changes.length} parça ${tt.w}×${tt.h} mm ${TRAY_KINDS[tt.kind].toLocaleLowerCase('tr')}` : `TAVATANIM: ${changes.length} parçadan tava etiketi kaldırıldı` };
 }
 
 async function trayDefAction(ed) {
@@ -342,7 +342,7 @@ function tray3dAction(ed) {
           h('label', {}, 'İniş ölçüsü'), mode, h('label', { title: 'Bundan uzak pano / yük tavaya bağlanmaz (0: sınırsız)' }, 'En çok iniş (m)'), inp('maxDrop'),
           h('label', { title: 'Pano ekleme noktasının üstüne (kablo giriş yüksekliği)' }, 'Pano kotu + (m)'), inp('panelH'), h('label', { title: 'Yük ekleme noktasının üstüne (montaj yüksekliği)' }, 'Yük kotu + (m)'), inp('loadH')),
         h('table', { class: 'tbl', style: 'width:100%;margin-top:8px;font-size:12px' },
-          h('thead', {}, h('tr', {}, ...['', 'Kablo', 'Tip', 'Çap (mm)', 'Cetvel L (m)', '3B L (m)', 'Tavada (m)', 'Durum'].map((t) => h('th', {}, t)))),
+          h('thead', {}, h('tr', {}, ...['', 'Kablo', 'Tip', 'Çap (mm)', 'Cetvel L (m)', '3B L (m)', 'Tavada (m)', 'Durum'].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...rows)),
         h('p', { class: 'muted', style: 'font-size:11px' }, 'Boy = iniş + tava güzergâhı (Dijkstra) + iniş; devrede en uzak yüke kadar (yük sonda toplu kabulü). L = boy × (1 + rezerv) + ek boy; pano "güzergâh payı / düşey pay" bu boya eklenmez. Çap boşsa tahmin edilir (TAVA.CAP).'),
         h('div', { class: 'row' },
@@ -399,7 +399,7 @@ function tray3dFillAction(ed) {
         A.results.length ? '' : h('p', { style: 'color:#c98a00' }, 'Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.'),
         h('p', {}, `${A.fills.length} kenarda kablo var · sınır aşan: ${over} · uyarı: ${warn}${est ? ` · ${est} kablonun çapı tahmini` : ''}`),
         h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
-          h('thead', {}, h('tr', {}, ...['Tava', 'w×h (mm)', 'Kenar', 'Kablo', 'Σ alan (mm²)', 'Faydalı (mm²)', 'Doluluk', 'Sınır', ''].map((t) => h('th', {}, t)))),
+          h('thead', {}, h('tr', {}, ...['Tava', 'w×h (mm)', 'Kenar', 'Kablo', 'Σ alan (mm²)', 'Faydalı (mm²)', 'Doluluk', 'Sınır', ''].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...rows)),
         h('div', { class: 'row' },
           h('button', { class: 'btn', type: 'button', onclick: () => { close(); tray3dAction(ed); } }, 'Kablolar (TAVA3B)…'),
@@ -415,14 +415,14 @@ function tray3dFillAction(ed) {
 const meshCache = new Map();
 /** Tava parçasının U kesit ağı (dünya, çizim birimi): {tris: number[], edges: number[][]} */
 export function trayMesh(e, unitMm = 1) {
-  const t = trayOf(e);
-  if (!t) return null;
+  const tt = trayOf(e);
+  if (!tt) return null;
   const pa = pathOfEntity(e, { segments: 32 });
   if (!pa) return null;
-  const key = `${unitMm}|${t.w}|${t.h}|${JSON.stringify(pa.pts)}|${pa.closed}`;
+  const key = `${unitMm}|${tt.w}|${tt.h}|${JSON.stringify(pa.pts)}|${pa.closed}`;
   const hit = meshCache.get(key);
   if (hit) return hit;
-  const k = 1 / unitMm, w = t.w * k, hh = t.h * k, th = Math.min(2 * k, w / 10, hh / 4);
+  const k = 1 / unitMm, w = tt.w * k, hh = tt.h * k, th = Math.min(2 * k, w / 10, hh / 4);
   // U kesit (CCW): taban + iki yan duvar; yol tabanın eksenidir
   const ring = [[-w / 2, 0], [w / 2, 0], [w / 2, hh], [w / 2 - th, hh], [w / 2 - th, th], [-w / 2 + th, th], [-w / 2 + th, hh], [-w / 2, hh]];
   let r;

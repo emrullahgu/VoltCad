@@ -209,7 +209,7 @@ async function checkDialog() {
         h('p', {}, open.length ? h('b', {}, `${open.length} sorun`) : h('b', {}, 'Standart ihlali yok ✓'), ignCount ? ` · ${ignCount} yok sayılan` : '',
           ' ', h('label', { class: 'chk', style: 'display:inline-flex;margin-left:12px' }, h('input', { type: 'checkbox', checked: showIgnored, onchange: (e) => { showIgnored = e.target.checked; render(); } }), ' Yok sayılanları göster')),
         list.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, ...['Tür', 'Ad', 'Sorun (çizimde → standartta)', 'Kullanım', 'Değiştir', ''].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))) : null,
+          h('thead', {}, h('tr', {}, ...['Tür', 'Ad', 'Sorun (çizimde → standartta)', 'Kullanım', 'Değiştir', ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,
         list.length > MAX_ROWS ? h('p', { class: 'muted' }, `İlk ${MAX_ROWS} sorun gösteriliyor (toplam ${list.length}); raporlar tamamını içerir.`) : null,
         h('p', { class: 'muted' }, '★ önerilen hedef (çeviri kuralı veya yalnız Türkçe harf / büyük-küçük harf farkı). Ad düzeltmesi: hedef çizimde varsa nesneler ona taşınır ve standart dışı tanım silinir, yoksa yeniden adlandırılıp standart özellikler uygulanır. Her düzeltme tek adımda geri alınır.'),
         h('div', { class: 'actions' },
@@ -309,7 +309,7 @@ async function laytransDialog() {
       const p = byName.get(n);
       const s = h('select', { disabled: !p },
         h('option', { value: '' }, p ? '— değiştirme —' : 'standart'),
-        ...(p ? targets.map((t) => h('option', { value: t, selected: t === p.recommended }, t + (t === p.recommended ? ' ★' : ''))) : []));
+        ...(p ? targets.map((tt) => h('option', { value: tt, selected: tt === p.recommended }, tt + (tt === p.recommended ? ' ★' : ''))) : []));
       if (p) sels.push({ p, s });
       return h('tr', {}, h('td', {}, n), h('td', { class: 'n' }, String(p?.count ?? '')), h('td', {}, s), h('td', { class: 'muted' }, p?.reason || ''));
     });
@@ -322,7 +322,7 @@ async function laytransDialog() {
     f.append(h('h2', {}, 'Katman çevir (LAYTRANS)'),
       h('p', { class: 'muted' }, `Standart: ${std.name}. Standart dışı katmanlar seçilen standart katmana çevrilir: hedef çizimde varsa nesneler (bloklar ve paftalar dahil) taşınır ve kaynak silinir, yoksa katman yeniden adlandırılıp standart renk / çizgi tipi / kalınlık uygulanır. Tek adımda geri alınır.`),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Çizimdeki katman', 'Nesne', 'Çevir →', 'Öneri'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))),
+        h('thead', {}, h('tr', {}, ...['Çizimdeki katman', 'Nesne', 'Çevir →', 'Öneri'].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))),
       h('div', { class: 'actions' }, btn(h, 'İptal', () => { resolve(null); close(); }, 'btn'), btn(h, `Çevir`, go, 'btn primary', { disabled: !sels.length })));
   });
 }

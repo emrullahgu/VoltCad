@@ -158,7 +158,7 @@ async function dialog() {
       const circuits = circuitsFromPanels(panels, { only: [...chosen], overrides });
       const rows = previewRows(circuits, rules, library, builtinMacros());
       table.replaceChildren(h('table', { class: 'tbl', style: 'font-size:11px;border-collapse:collapse;width:100%' },
-        h('tr', {}, ...['Devre', 'Açıklama', 'Yük', 'P (kW)', 'Yol verme (elle)', 'Sürücü', 'Kural', 'Makro', 'Sütun'].map((t) => h('th', { style: 'text-align:left' }, t))),
+        h('tr', {}, ...['Devre', 'Açıklama', 'Yük', 'P (kW)', 'Yol verme (elle)', 'Sürücü', 'Kural', 'Makro', 'Sütun'].map((tt) => h('th', { style: 'text-align:left' }, tt))),
         ...rows.map((r) => {
           const ov = overrides[r.key] || {};
           const sel = h('select', { onchange: () => { const o = { ...(overrides[r.key] || {}) }; if (sel.value) o.start = sel.value; else delete o.start; setOv(r.key, o); draw(); } },

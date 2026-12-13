@@ -142,7 +142,7 @@ registerRoomProvider((ctx) => collectRooms(ctx?.doc || getHost()?.doc).map((x) =
 
 // ---------------------------------------------------------------- diyaloglar
 
-const parseNum = (t) => +String(t).trim().replace(',', '.');
+const parseNum = (tt) => +String(tt).trim().replace(',', '.');
 /** Ortak alan formu: fields [{k, label, ph, text?}] → değer nesnesi (çoklu düzenlemede boş = değiştirme) */
 function formDialog({ title, fields, def = {}, multi = false, note = '', extra = null }) {
   const H = getHost(), { h } = H;
@@ -181,9 +181,9 @@ function patch(cur, p, sanitize) {
 }
 const wrText = (wr) => (wr ? Object.entries(wr).map(([i, r]) => `${+i + 1}=${r}`).join('; ') : '');
 /** "1=0,3; 3=0,8" → {"0": 0.3, "2": 0.8} */
-export function parseWallRho(t) {
+export function parseWallRho(tt) {
   const out = {};
-  for (const part of String(t || '').split(/[;\n]+/)) {
+  for (const part of String(tt || '').split(/[;\n]+/)) {
     const m = part.trim().match(/^(\d+)\s*[=:]\s*([0-9.,]+)$/);
     if (!m) { if (part.trim()) throw new Error(`Duvar ρ biçimi "duvar no = ρ" olmalı: ${part.trim()}`); continue; }
     const i = +m[1] - 1, r = parseNum(m[2]);
@@ -282,16 +282,16 @@ registerAction('room', async (ed, app) => {
 registerMenuItem({ label: 'Oda modeli (sınır, yükseklik, ρ, açıklık, engel)…', kbd: 'ODA', run: () => getHost().editor.run('room') });
 
 registerTool('room_pick', (ed) => {
-  const t = {
+  const tt = {
     prompt: `${pending?.title || 'ODA'} — odanın içine tıklayın (sınır bulunur; açıklık varsa HPGAPTOL) ya da kapalı polyline'a tıklayın (Enter: iptal)`,
     pts: [],
-    base: () => t.pts[0],
+    base: () => tt.pts[0],
     onPoint(p) {
       const P = pending;
       if (!P) { ed.finishTool(); return; }
       if (P.mode === 'line') {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt('Açıklığın duvar üstündeki ikinci ucu'); return; }
-        const a = t.pts[0];
+        if (!tt.pts.length) { tt.pts.push(p); ed.setPrompt('Açıklığın duvar üstündeki ikinci ucu'); return; }
+        const a = tt.pts[0];
         if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 1e-9) { ed.app.message('Uçlar çakışık — farklı nokta seçin', true); return; }
         pending = null; ed.finishTool(); P.onLine(a, p);
         return;
@@ -306,9 +306,9 @@ registerTool('room_pick', (ed) => {
       pending = null; ed.finishTool(); P.onRing(verts);
     },
     finish() { pending = null; ed.finishTool('İptal edildi'); },
-    preview(ctx, r, c) { if (pending?.mode === 'line' && t.pts.length) linePath(ctx, r, [t.pts[0], c]); },
+    preview(ctx, r, c) { if (pending?.mode === 'line' && tt.pts.length) linePath(ctx, r, [tt.pts[0], c]); },
   };
-  return t;
+  return tt;
 });
 
 // ---------------------------------------------------------------- ODAACIKLIK
@@ -451,7 +451,7 @@ registerAction('roomuf', (ed, app) => {
       });
       out.replaceChildren(
         h('table', { class: 'tbl', style: 'font-size:12px' },
-          h('tr', {}, ...['Oda', 'A m²', 'hm m', 'k', 'ρ t/d/z', 'ρ̄ duvar', 'UF', 'Φ lamba lm', 'Lümen: N / Ē'].map((t) => h('th', {}, t))),
+          h('tr', {}, ...['Oda', 'A m²', 'hm m', 'k', 'ρ t/d/z', 'ρ̄ duvar', 'UF', 'Φ lamba lm', 'Lümen: N / Ē'].map((tt) => h('th', {}, tt))),
           ...rows.map((r) => h('tr', {},
             h('td', {}, r.room.name), h('td', {}, fmt(r.st.A, 2)), h('td', {}, fmt(r.st.hm, 2)), h('td', {}, r.st.k != null ? fmt(r.st.k, 2) : '—'),
             h('td', {}, `${fmt(r.room.rho.ceil, 2)}/${fmt(r.room.rho.wall, 2)}/${fmt(r.room.rho.floor, 2)}`), h('td', {}, fmt(r.st.rhoWallEff, 2)),

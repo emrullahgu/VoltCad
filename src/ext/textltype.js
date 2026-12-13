@@ -49,7 +49,7 @@ registerAction('textstyle', async () => {
     const body = h('tbody', {}, ...[...before.values()].map((s) => addRow(s)));
     f.append(h('h2', {}, 'Yazı stilleri (STYLE)'),
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
-        h('thead', {}, h('tr', {}, ...['Stil', 'Yazı tipi dosyası', 'Ekranda kullanılan', 'Sabit yük.', 'Genişlik', 'Eğiklik °'].map((t) => h('th', {}, t)))), body)),
+        h('thead', {}, h('tr', {}, ...['Stil', 'Yazı tipi dosyası', 'Ekranda kullanılan', 'Sabit yük.', 'Genişlik', 'Eğiklik °'].map((tt) => h('th', {}, tt)))), body)),
       h('p', { class: 'muted' }, 'SHX dosyaları programda yoktur: txt/simplex/romans/isocp… sans-serif, romanc/complex serif, monotxt eş aralıklı, scripts el yazısı ailesiyle YAKLAŞIK gösterilir (karakter genişlikleri farklı olabilir). ',
         'Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.'),
       h('div', { class: 'actions' },
@@ -105,7 +105,7 @@ registerAction('ltypeinfo', async () => {
       h('td', {}, (d.elems || []).map(elemText).filter(Boolean).join('; ') || '—'), h('td', { class: 'n' }, String(used.get(k) || 0))));
     f.append(h('h2', {}, 'Çizgi tipleri'),
       h('div', { style: 'overflow:auto;max-height:45vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Ad', 'Açıklama', 'Desen (birim)', 'Gömülü öğe', 'Kullanım'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))),
+        h('thead', {}, h('tr', {}, ...['Ad', 'Açıklama', 'Desen (birim)', 'Gömülü öğe', 'Kullanım'].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))),
       h('div', { class: 'row' }, h('label', {}, 'Genel ölçek LTSCALE', lts), h('label', { class: 'chk' }, ps, 'PSLTSCALE: paftada desen kâğıt birimiyle')),
       h('p', { class: 'muted' }, 'Desen uzunluğu = tanım × LTSCALE × nesne çizgi tipi ölçeği (48). PSLTSCALE açıkken pafta pencerelerinde desen pencere ölçeğine bölünür; kâğıtta her pencerede aynı boyda görünür. ',
         'Gömülü yazılar, taşıyan öğenin sonundan X/Y kaydırmasıyla, yükseklik S × ölçek olarak çizilir. Şekil (SHX) öğeleri çizilmez.'),

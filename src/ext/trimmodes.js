@@ -31,7 +31,7 @@ export function trimExtendTool(ed, kind) {
   const isTrim = kind === 'trim';
   const NAME = isTrim ? 'KIRP' : 'UZAT';
   const msg = (s, err = false) => ed.app.message?.(s, err);
-  const t = {
+  const tt = {
     phase: 'main', // 'main' | 'edges' | 'fence'
     edges: null,   // Set<id>: seçili kenarlar; null: tüm nesneler (hızlı mod)
     picked: null,  // kenar seçimi sırasında: Set<id>
@@ -40,41 +40,41 @@ export function trimExtendTool(ed, kind) {
     pts: [],       // çit noktaları
     hist: [],      // [{doc, op, edges}] — G ile geri alma
     prompt: '',
-    base: () => (t.phase === 'fence' ? t.pts[t.pts.length - 1] ?? null : null),
+    base: () => (tt.phase === 'fence' ? tt.pts[tt.pts.length - 1] ?? null : null),
 
     onPoint(p, ev) {
-      if (t.phase === 'edges') return pickEdge(p, ev);
-      if (t.phase === 'fence') { t.pts.push(p); refresh(); return; }
+      if (tt.phase === 'edges') return pickEdge(p, ev);
+      if (tt.phase === 'fence') { tt.pts.push(p); refresh(); return; }
       const doTrim = isTrim !== !!ev?.shiftKey;
       if (doTrim) trimPick(p); else extendPick(p);
     },
 
     onValue(s) {
       const v = up(s);
-      if (t.phase === 'edges') {
-        if (RX.undo.test(v)) { const b = t.batches.pop(); if (b) { b.forEach((id) => t.picked.delete(id)); showSel(t.picked); } else msg('Geri alınacak seçim yok'); refresh(); return true; }
+      if (tt.phase === 'edges') {
+        if (RX.undo.test(v)) { const b = tt.batches.pop(); if (b) { b.forEach((id) => tt.picked.delete(id)); showSel(tt.picked); } else msg('Geri alınacak seçim yok'); refresh(); return true; }
         return false;
       }
-      if (t.phase === 'fence') {
-        if (RX.undo.test(v)) { if (t.pts.pop() == null) msg('Geri alınacak çit noktası yok'); refresh(); return true; }
+      if (tt.phase === 'fence') {
+        if (RX.undo.test(v)) { if (tt.pts.pop() == null) msg('Geri alınacak çit noktası yok'); refresh(); return true; }
         return false;
       }
-      if (RX.edges.test(v)) { t.phase = 'edges'; t.picked = new Set(); t.batches = []; t.win = null; showSel(t.picked); refresh(); return true; }
-      if (RX.fence.test(v)) { t.phase = 'fence'; t.pts = []; refresh(); return true; }
+      if (RX.edges.test(v)) { tt.phase = 'edges'; tt.picked = new Set(); tt.batches = []; tt.win = null; showSel(tt.picked); refresh(); return true; }
+      if (RX.fence.test(v)) { tt.phase = 'fence'; tt.pts = []; refresh(); return true; }
       if (RX.mode.test(v)) { trimSettings.edgeExtend = !trimSettings.edgeExtend; msg(`Kenar modu: ${trimSettings.edgeExtend ? 'Uzat — kenarların sanal uzantıları da kullanılır' : 'Uzatma yok'}`); refresh(); return true; }
       if (RX.undo.test(v)) { undo(); refresh(); return true; }
       return false;
     },
 
     finish() {
-      if (t.phase === 'edges') {
-        t.edges = t.picked.size ? t.picked : null;
-        t.picked = null; t.win = null; t.phase = 'main';
-        showSel(t.edges);
-        msg(t.edges ? `${t.edges.size} nesne ${isTrim ? 'kesici' : 'sınır'} kenarı olarak seçildi` : `Kenar seçilmedi — tüm nesneler ${isTrim ? 'kesici' : 'sınır'} kenarıdır`);
+      if (tt.phase === 'edges') {
+        tt.edges = tt.picked.size ? tt.picked : null;
+        tt.picked = null; tt.win = null; tt.phase = 'main';
+        showSel(tt.edges);
+        msg(tt.edges ? `${tt.edges.size} nesne ${isTrim ? 'kesici' : 'sınır'} kenarı olarak seçildi` : `Kenar seçilmedi — tüm nesneler ${isTrim ? 'kesici' : 'sınır'} kenarıdır`);
         refresh(); return;
       }
-      if (t.phase === 'fence') { applyFence(); t.phase = 'main'; t.pts = []; refresh(); return; }
+      if (tt.phase === 'fence') { applyFence(); tt.phase = 'main'; tt.pts = []; refresh(); return; }
       clearSel();
       ed.finishTool();
     },
@@ -82,12 +82,12 @@ export function trimExtendTool(ed, kind) {
     cancel() { clearSel(); },
 
     preview(ctx, r, c) {
-      if (t.phase === 'fence' && t.pts.length) {
+      if (tt.phase === 'fence' && tt.pts.length) {
         ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ff6b6b';
-        linePath(ctx, r, [...t.pts, c]);
+        linePath(ctx, r, [...tt.pts, c]);
         ctx.restore();
-      } else if (t.phase === 'edges' && t.win) {
-        const a = t.win, crossing = c[0] < a[0];
+      } else if (tt.phase === 'edges' && tt.win) {
+        const a = tt.win, crossing = c[0] < a[0];
         ctx.save(); ctx.strokeStyle = crossing ? '#3cc85a' : '#3c78ff';
         if (crossing) ctx.setLineDash([5, 4]);
         linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]);
@@ -96,17 +96,17 @@ export function trimExtendTool(ed, kind) {
     },
   };
 
-  function edgeOpts() { return { ids: t.edges, extend: trimSettings.edgeExtend }; }
+  function edgeOpts() { return { ids: tt.edges, extend: trimSettings.edgeExtend }; }
 
   function promptText() {
-    if (t.phase === 'edges') {
-      return t.win
+    if (tt.phase === 'edges') {
+      return tt.win
         ? `${NAME} — Pencerenin karşı köşesi (sağdan sola: kesişen pencere)`
-        : `${NAME} — ${isTrim ? 'Kesici' : 'Sınır'} kenarlarını seçin: tıklayın ya da boş alanda pencere (${t.picked.size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)`;
+        : `${NAME} — ${isTrim ? 'Kesici' : 'Sınır'} kenarlarını seçin: tıklayın ya da boş alanda pencere (${tt.picked.size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)`;
     }
-    if (t.phase === 'fence') return t.pts.length ? `${NAME} — Çit: sonraki nokta (${t.pts.length} nokta) · G=son noktayı geri al · Enter: ${isTrim ? 'kırp' : 'uzat'}` : `${NAME} — Çit: ilk nokta`;
+    if (tt.phase === 'fence') return tt.pts.length ? `${NAME} — Çit: sonraki nokta (${tt.pts.length} nokta) · G=son noktayı geri al · Enter: ${isTrim ? 'kırp' : 'uzat'}` : `${NAME} — Çit: ilk nokta`;
     // durum başta (istem çubuğu dar ekranda sondan kısalır), seçenekler AutoCAD harfleriyle sonda
-    const st = `[${isTrim ? 'kenar' : 'sınır'}: ${t.edges ? `${t.edges.size} seçili` : 'tümü'} | E: ${trimSettings.edgeExtend ? 'uzat' : 'uzatma yok'}]`;
+    const st = `[${isTrim ? 'kenar' : 'sınır'}: ${tt.edges ? `${tt.edges.size} seçili` : 'tümü'} | E: ${trimSettings.edgeExtend ? 'uzat' : 'uzatma yok'}]`;
     const what = isTrim ? 'Kırpılacak parçaya tıklayın, Shift+tık: uzat' : 'Uzatılacak uca yakın tıklayın, Shift+tık: kırp';
     return `${NAME} ${st} — ${what} · K=Kenarlar Ç=Çit E=Kenar modu G=Geri al`;
   }
@@ -117,23 +117,23 @@ export function trimExtendTool(ed, kind) {
     if (ids) for (const id of ids) if (ed.doc.items.has(id)) ed.sel.add(id);
     ed.selectionChanged();
   }
-  function clearSel() { if (t.edges || t.picked) { ed.sel.clear(); ed.selectionChanged(); } }
+  function clearSel() { if (tt.edges || tt.picked) { ed.sel.clear(); ed.selectionChanged(); } }
 
   function pickEdge(p, ev) {
-    if (t.win) {
-      const a = t.win; t.win = null;
+    if (tt.win) {
+      const a = tt.win; tt.win = null;
       const box = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[0], p[0]), Math.max(a[1], p[1])];
-      const ids = ed.boxSelect(box, p[0] < a[0]).filter((id) => !t.picked.has(id));
-      ids.forEach((id) => t.picked.add(id));
-      if (ids.length) t.batches.push(ids);
+      const ids = ed.boxSelect(box, p[0] < a[0]).filter((id) => !tt.picked.has(id));
+      ids.forEach((id) => tt.picked.add(id));
+      if (ids.length) tt.batches.push(ids);
       msg(`${ids.length} nesne eklendi`);
     } else {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
-      if (id == null) t.win = p;
-      else if (ev?.shiftKey) t.picked.delete(id);
-      else if (!t.picked.has(id)) { t.picked.add(id); t.batches.push([id]); }
+      if (id == null) tt.win = p;
+      else if (ev?.shiftKey) tt.picked.delete(id);
+      else if (!tt.picked.has(id)) { tt.picked.add(id); tt.batches.push([id]); }
     }
-    showSel(t.picked); refresh();
+    showSel(tt.picked); refresh();
   }
 
   /** Tek geri alma adımı; kenar kümesinde silinen nesnelerin yerine yeni parçaları geçer (G için takas kaydı tutulur) */
@@ -142,19 +142,19 @@ export function trimExtendTool(ed, kind) {
     if (!changes.length) return;
     doc.commit(label, changes);
     const swaps = [];
-    if (t.edges && replaced) for (const [old, nids] of replaced) if (t.edges.has(old)) { t.edges.delete(old); nids.forEach((n) => t.edges.add(n)); swaps.push([old, nids]); }
-    t.hist.push({ doc, op: doc.undoStack[doc.undoStack.length - 1], set: t.edges, swaps });
-    if (t.edges) showSel(t.edges);
+    if (tt.edges && replaced) for (const [old, nids] of replaced) if (tt.edges.has(old)) { tt.edges.delete(old); nids.forEach((n) => tt.edges.add(n)); swaps.push([old, nids]); }
+    tt.hist.push({ doc, op: doc.undoStack[doc.undoStack.length - 1], set: tt.edges, swaps });
+    if (tt.edges) showSel(tt.edges);
   }
 
   function undo() {
-    const h = t.hist.pop();
+    const h = tt.hist.pop();
     if (!h) { msg('Geri alınacak işlem yok'); return; }
-    if (h.doc.undoStack[h.doc.undoStack.length - 1] !== h.op) { t.hist = []; msg('Geri alınamadı: çizimde başka bir değişiklik yapılmış', true); return; }
+    if (h.doc.undoStack[h.doc.undoStack.length - 1] !== h.op) { tt.hist = []; msg('Geri alınamadı: çizimde başka bir değişiklik yapılmış', true); return; }
     const l = h.doc.undo();
     // takaslar yalnız aynı kenar kümesi hâlâ geçerliyse geri çevrilir (araya K ile yeni seçim girdiyse ona dokunulmaz)
-    if (t.edges && t.edges === h.set) for (const [old, nids] of [...h.swaps].reverse()) { nids.forEach((n) => t.edges.delete(n)); t.edges.add(old); }
-    if (t.edges) showSel(t.edges);
+    if (tt.edges && tt.edges === h.set) for (const [old, nids] of [...h.swaps].reverse()) { nids.forEach((n) => tt.edges.delete(n)); tt.edges.add(old); }
+    if (tt.edges) showSel(tt.edges);
     msg(`Geri alındı: ${l}`);
   }
 
@@ -164,8 +164,8 @@ export function trimExtendTool(ed, kind) {
     if (id == null) { msg('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)'); return; }
     const it = doc.items.get(id);
     const edges = collectEdges(doc, { ...edgeOpts(), exclude: id, bbox: it.bbox });
-    const res = trimAt(it.e, p[0], p[1], edges, { deleteIsolated: !t.edges });
-    if (!res) { msg(t.edges ? 'Nesne seçili kesici kenarlarla kesişmiyor' : 'Kırpma için yeterli kesişim yok'); return; }
+    const res = trimAt(it.e, p[0], p[1], edges, { deleteIsolated: !tt.edges });
+    if (!res) { msg(tt.edges ? 'Nesne seçili kesici kenarlarla kesişmiyor' : 'Kırpma için yeterli kesişim yok'); return; }
     const add = res.add.map((e) => ({ id: newId(), e }));
     commit('Kırp', [{ id, before: clone(it.e), after: null }, ...add.map((a) => ({ id: a.id, before: null, after: a.e }))], [[id, add.map((a) => a.id)]]);
   }
@@ -182,10 +182,10 @@ export function trimExtendTool(ed, kind) {
   }
 
   function applyFence() {
-    if (t.pts.length < 2) { msg('Çit için en az iki nokta gerekli'); return; }
+    if (tt.pts.length < 2) { msg('Çit için en az iki nokta gerekli'); return; }
     const doc = ed.doc;
     if (isTrim) {
-      const res = fenceTrim(doc, t.pts, { edgeIds: t.edges, extendEdges: trimSettings.edgeExtend, deleteIsolated: !t.edges });
+      const res = fenceTrim(doc, tt.pts, { edgeIds: tt.edges, extendEdges: trimSettings.edgeExtend, deleteIsolated: !tt.edges });
       if (!res.length) { msg('Çit hiçbir nesneyi kırpmadı'); return; }
       const changes = [], replaced = [];
       for (const r of res) {
@@ -196,7 +196,7 @@ export function trimExtendTool(ed, kind) {
       commit('Çit ile kırp', changes, replaced);
       msg(`Çit: ${res.length} nesne kırpıldı`);
     } else {
-      const res = fenceExtend(doc, t.pts, { edgeIds: t.edges, extendEdges: trimSettings.edgeExtend });
+      const res = fenceExtend(doc, tt.pts, { edgeIds: tt.edges, extendEdges: trimSettings.edgeExtend });
       if (!res.length) { msg('Çit hiçbir nesneyi uzatmadı'); return; }
       commit('Çit ile uzat', res.map((r) => ({ id: r.id, before: clone(doc.items.get(r.id).e), after: r.after })));
       msg(`Çit: ${res.length} nesne uzatıldı`);
@@ -206,12 +206,12 @@ export function trimExtendTool(ed, kind) {
   // komuttan önce seçili nesneler varsa kesici/sınır kenarı olarak alınır (K ile değiştirilir; K + Enter: tümü)
   const pre = [...(ed.sel || [])].filter((id) => ed.doc.items.has(id));
   if (pre.length) {
-    t.edges = new Set(pre);
+    tt.edges = new Set(pre);
     msg(`Önceden seçili ${pre.length} nesne ${isTrim ? 'kesici' : 'sınır'} kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)`);
   }
 
-  t.prompt = promptText(); // editor.run araç atandıktan sonra tool.prompt'u gösterir
-  return t;
+  tt.prompt = promptText(); // editor.run araç atandıktan sonra tool.prompt'u gösterir
+  return tt;
 }
 
 registerTool('trim', (ed) => trimExtendTool(ed, 'trim'));

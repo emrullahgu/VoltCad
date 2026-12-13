@@ -113,14 +113,14 @@ function deviceCard(st, d, i, onChange) {
   if (m === 'FUSE' || m === 'POINTS' || d.curves.min.length || d.curves.max.length) body.append(pointsEditor(d, onChange));
   const M = tripModel(d);
   const msgs = [...M.errors.map((e) => [e, BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [`Temel: ${M.basis}`, 'opacity:.75']];
-  body.append(h('div', { style: 'font-size:11px;margin-top:3px;line-height:1.45' }, ...msgs.map(([t, s]) => h('div', { style: s }, t))));
+  body.append(h('div', { style: 'font-size:11px;margin-top:3px;line-height:1.45' }, ...msgs.map(([tt, s]) => h('div', { style: s }, tt))));
   return h('div', { class: 'tcc-dev', 'data-dev': d.id, style: `border:1px solid var(--border,#d0d7de);border-left:4px solid ${c.hex};border-radius:6px;padding:6px;margin-top:6px` }, head, body);
 }
 
 /** Nokta tablosu düzenleyicisi (min / max) + CSV içe aktarma */
 function pointsEditor(d, onChange) {
   const H = getHost(), { h } = H;
-  const fmtPts = (p) => p.map(([I, t]) => `${I}; ${t}`).join('\n');
+  const fmtPts = (p) => p.map(([I, tt]) => `${I}; ${tt}`).join('\n');
   const parse = (s) => { const r = parsePointText(s); if (r.errors.length) H.toast(`${r.errors.length} satır atlandı — ${r.errors[0]}`, true); return r.pts; };
   const ta = (k, ph) => h('textarea', { rows: 3, placeholder: ph, disabled: d.locked, style: 'width:100%;font-family:monospace;font-size:11px', onchange: (e) => { d.curves[k] = parse(e.target.value); onChange(true); } }, fmtPts(d.curves[k]));
   const imp = async () => {
@@ -241,7 +241,7 @@ function panelPicker(st, onChange) {
 }
 
 // ---------------------------------------------------------------- sonuçlar
-function badge(status) { const [t, s] = STATUS[status] || STATUS.unchecked; return getHost().h('b', { style: s }, t); }
+function badge(status) { const [tt, s] = STATUS[status] || STATUS.unchecked; return getHost().h('b', { style: s }, tt); }
 
 function resultsView(st, R, onChange) {
   const H = getHost(), { h } = H;
@@ -255,7 +255,7 @@ function resultsView(st, R, onChange) {
         p.res.ground ? h('div', { style: 'font-size:10.5px' }, `G: ${p.res.ground.level}${p.res.ground.Is ? `, Is ${fA(p.res.ground.Is)}` : ''}`) : null),
       h('td', {}, p.auto ? '' : small('✕', () => { st.extraPairs = st.extraPairs.filter((x) => !(x.up === p.up.id && x.down === p.down.id)); onChange(true); }))));
     out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, `Seçicilik (Ik maks ${fA(R.Ikmax)}, Ik min ${fA(R.Ikmin)})`),
-      h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table tcc-pairs' }, h('thead', {}, h('tr', {}, ...['Çift (üst → alt)', 'Düzey', 'Is', 'Açıklama', ''].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))));
+      h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table tcc-pairs' }, h('thead', {}, h('tr', {}, ...['Çift (üst → alt)', 'Düzey', 'Is', 'Açıklama', ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))));
     const sug = [];
     for (const p of R.pairs) for (const it of p.sugg) {
       const dev = st.devices.find((d) => d.id === it.dev);
@@ -307,8 +307,8 @@ function chartView(st, onCommit) {
   });
   box.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const [I, t] = toVal(e);
-    const vals = dragValues(drag.hd, I, t);
+    const [I, tt] = toVal(e);
+    const vals = dragValues(drag.hd, I, tt);
     for (const [k, v] of Object.entries(vals)) {
       const steps = stepsOf(drag.dev, k);
       applySetting(drag.dev, k, e.shiftKey || !steps.length ? +(+v).toPrecision(3) : snap(v, steps));
@@ -475,14 +475,14 @@ registerMenuItem({ label: 'Zaman–akım eğrileri ve seçicilik (TCC)…', kbd:
 // ---------------------------------------------------------------- çizime yerleştirme
 registerTool('tccplace', (ed) => {
   const H = getHost();
-  const t = {
+  const tt = {
     W: ed.tol(520),
-    size() { return [t.W, t.W * 2 / 3]; },
-    setP() { ed.setPrompt(`TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik ${String(+t.W.toFixed(2)).replace('.', ',')}; yeni genişlik için sayı yazın)`); },
-    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { t.W = v; t.setP(); return true; } return false; },
+    size() { return [tt.W, tt.W * 2 / 3]; },
+    setP() { ed.setPrompt(`TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik ${String(+tt.W.toFixed(2)).replace('.', ',')}; yeni genişlik için sayı yazın)`); },
+    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
     onPoint(p) {
       const R = runStudy(tccState(), { suggest: false });
-      const [Wd, Hd] = t.size();
+      const [Wd, Hd] = tt.size();
       const ents = tccEntities(R.chart, { x: p[0], y: p[1], W: Wd, H: Hd });
       const doc = ed.doc;
       if (!doc.layers.has('E-TCC')) doc.addLayer('E-TCC', '#ffffff');
@@ -491,10 +491,10 @@ registerTool('tccplace', (ed) => {
       ed.finishTool(`Zaman–akım grafiği E-TCC katmanına yerleştirildi (${ents.length} nesne)`);
     },
     finish() { ed.finishTool('İptal edildi'); },
-    preview(ctx, r, c) { const [Wd, Hd] = t.size(); linePath(ctx, r, [c, [c[0] + Wd, c[1]], [c[0] + Wd, c[1] + Hd], [c[0], c[1] + Hd], c]); },
+    preview(ctx, r, c) { const [Wd, Hd] = tt.size(); linePath(ctx, r, [c, [c[0] + Wd, c[1]], [c[0] + Wd, c[1] + Hd], [c[0], c[1] + Hd], c]); },
   };
-  t.prompt = `TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik ${String(+t.W.toFixed(2)).replace('.', ',')}; yeni genişlik için sayı yazın)`;
-  return t;
+  tt.prompt = `TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik ${String(+tt.W.toFixed(2)).replace('.', ',')}; yeni genişlik için sayı yazın)`;
+  return tt;
 });
 
 // ---------------------------------------------------------------- Hesap sekmesi

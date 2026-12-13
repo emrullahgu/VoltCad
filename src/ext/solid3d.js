@@ -27,7 +27,7 @@ const TAU = Math.PI * 2;
 if (!TYPE_TR.VSOLID) TYPE_TR.VSOLID = 'Katı (VSOLID)';
 export const VSOLID_XKEY = '_vsolid';
 const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
-const num = (s) => { const t = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? +t : null; };
+const num = (s) => { const tq = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tq) ? +tq : null; };
 
 // ---------------------------------------------------------------- sistem değişkenleri
 if (!registry.sysvars?.DELOBJ) {
@@ -156,7 +156,7 @@ registerXdataField({ key: '_vsop', label: 'Katı geçmişi: işlem', get: (e) =>
 registerXdataField({
   key: '_vsopr', label: 'Katı geçmişi: işlenenler (UID)',
   // XDATA dizgisi en çok 255 karakter: sığmayan işlenenler DXF'e yazılmaz (.vcad'de tam saklanır)
-  get: (e) => { if (e?.type !== VSOLID) return undefined; let s = ''; for (const u of opsOf(e)) { const t = s ? `${s},${u}` : u; if (t.length > 240) break; s = t; } return s || undefined; },
+  get: (e) => { if (e?.type !== VSOLID) return undefined; let s = ''; for (const u of opsOf(e)) { const tq = s ? `${s},${u}` : u; if (tq.length > 240) break; s = tq; } return s || undefined; },
   set: (e, v) => { if (typeof v === 'string') e._vsopr = v; },
 });
 
@@ -430,19 +430,19 @@ registerTool('solidExtrude', (ed) => {
   }
   let p0 = null, busy = false;
   const text = `KATIEXTRUDE (${ids.length} profil${skipped ? `, ${skipped} uygun olmayan atlandı` : ''}) — Yükseklik yazın ya da iki nokta gösterin`;
-  const t = {
+  const tq = {
     prompt: text,
     base: () => p0,
     onValue(s) {
       if (busy || p0) return false;
       const v = num(s);
       if (v == null) return false;
-      t.run(v); return true;
+      tq.run(v); return true;
     },
     onPoint(p) {
       if (busy) return;
       if (!p0) { p0 = p; ed.setPrompt('KATIEXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe; aşağıdaki nokta: negatif)'); return; }
-      t.run(extrudeHeightFromPoints(p0, p));
+      tq.run(extrudeHeightFromPoints(p0, p));
     },
     run(h) {
       if (!(Math.abs(h) > 1e-12)) { p0 = null; ed.app.message('KATIEXTRUDE: yükseklik sıfır olamaz', true); ed.setPrompt(text); return; }
@@ -455,7 +455,7 @@ registerTool('solidExtrude', (ed) => {
       drawLabel(ctx, r, c, `h = ${f3(extrudeHeightFromPoints(p0, c))} ${ed.unitName()}`);
     },
   };
-  return t;
+  return tq;
 }, { needsSel: true });
 
 // DONDUR3B: seçili profiller → eksen başlangıç/bitiş noktası (X / Y: dünya ekseni) → açı (Enter: 360)
@@ -467,14 +467,14 @@ registerTool('solidRevolve', (ed) => {
     return { prompt: 'DONDUR3B' };
   }
   const o = { p0: null, p1: null, busy: false };
-  const t = {
+  const tq = {
     prompt: `DONDUR3B (${ids.length} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]`,
     base: () => (o.p1 ? null : o.p0),
     onValue(s) {
       if (o.busy) return false;
       const u = s.trim().toLocaleUpperCase('tr-TR');
-      if (!o.p0 && (u === 'X' || u === 'Y')) { o.p0 = [0, 0]; o.p1 = u === 'X' ? [1, 0] : [0, 1]; t.askAngle(); return true; }
-      if (o.p1) { const v = num(s); if (v == null) return false; t.run(v); return true; }
+      if (!o.p0 && (u === 'X' || u === 'Y')) { o.p0 = [0, 0]; o.p1 = u === 'X' ? [1, 0] : [0, 1]; tq.askAngle(); return true; }
+      if (o.p1) { const v = num(s); if (v == null) return false; tq.run(v); return true; }
       return false;
     },
     onPoint(p) {
@@ -482,18 +482,18 @@ registerTool('solidRevolve', (ed) => {
       if (!o.p0) { o.p0 = [p[0], p[1]]; ed.setPrompt('DONDUR3B — Eksen bitiş noktası'); return; }
       if (!o.p1) {
         if (!(Math.hypot(p[0] - o.p0[0], p[1] - o.p0[1]) > 0)) { ed.app.message('DONDUR3B: eksenin iki noktası aynı olamaz', true); return; }
-        o.p1 = [p[0], p[1]]; t.askAngle(); return;
+        o.p1 = [p[0], p[1]]; tq.askAngle(); return;
       }
     },
     askAngle() { ed.setPrompt('DONDUR3B — Dönme açısı (derece, sağ el kuralı) <360>'); },
-    finish() { if (o.p1 && !o.busy) t.run(360); else if (!o.busy) ed.finishTool('DONDUR3B iptal edildi'); },
+    finish() { if (o.p1 && !o.busy) tq.run(360); else if (!o.busy) ed.finishTool('DONDUR3B iptal edildi'); },
     run(deg) {
       o.busy = true; ed.setPrompt('DONDUR3B — hesaplanıyor…');
       revolveCommand(doc, ids, o.p0, o.p1, deg).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('DONDUR3B: ' + (err?.message || err), true); });
     },
     preview(ctx, r, c) { if (o.p0 && !o.p1) linePath(ctx, r, [o.p0, c]); },
   };
-  return t;
+  return tq;
 }, { needsSel: true });
 
 async function runBoolean(ed, kind) {

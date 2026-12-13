@@ -109,7 +109,7 @@ function cableResultView(h, s) {
   const IL = +s.Iload > 0 ? +s.Iload : null;
   const thL = IL ? conductorTemperature(s.cable, s.inst, IL) : null;
   const tr = (a, b) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right' }, b));
-  const t = h('table', { class: 'count-table', style: 'font-size:11px', 'data-og': 'res' }, h('tbody', {},
+  const tt = h('table', { class: 'count-table', style: 'font-size:11px', 'data-og': 'res' }, h('tbody', {},
     tr('Sürekli akım I (IEC 60287)', h('b', {}, `${fmt(r.I, 0)} A`)),
     tr(`R′ (d.a., ${r.thetaMax} °C)`, `${fmt(r.Rdc * 1e6, 2)} µΩ/m`), tr('ys / yp', `${fmt(r.ys, 4)} / ${fmt(r.yp, 4)}`), tr('R (a.a.)', `${fmt(r.R * 1e6, 2)} µΩ/m`),
     tr('Wd (dielektrik)', `${fmt(r.WdCalc, 3)} W/m${r.wdIncluded ? '' : ' (ihmal — U0 eşiği altında)'}`),
@@ -118,7 +118,7 @@ function cableResultView(h, s) {
     tr('Ekran sıcaklığı θs', `${fmt(r.thetaS, 1)} °C`), tr('Dış yüzey θe', `${fmt(r.thetaE, 1)} °C`),
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
     IL ? tr(`Yük ${fmt(IL, 0)} A'de iletken sıcaklığı`, h('span', { class: IL > r.I ? 'bad' : 'ok' }, thL == null ? '> 400 °C' : `${fmt(thL, 1)} °C (%${fmt(IL / r.I * 100, 0)} yük)`)) : null));
-  return h('div', {}, t, ...r.warnings.map((w) => h('div', { class: 'note' }, 'Uyarı: ' + w)));
+  return h('div', {}, tt, ...r.warnings.map((w) => h('div', { class: 'note' }, 'Uyarı: ' + w)));
 }
 
 function cableEditor(h, st, rebuild) {

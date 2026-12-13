@@ -239,7 +239,7 @@ export async function scDialog(view = 'buses') {
           field('İletken son sıcaklığı θe (°C)', numIn(D.thetaE, set('thetaE')), 'en küçük akımda R = R20·[1 + 0,004·(θe − 20)]; varsayılan 80 °C'),
           field('Darbe akımı yöntemi', sel(D.method, [['C', 'C — eşdeğer frekans (fc)'], ['B', 'B — 1,15·κ']], set('method')), 'yalnız gözlü / çok kaynaklı adalarda; tek beslemeli radyal ağda R/X doğrudan'),
           field('Tk (s)', numIn(D.Tk, set('Tk')), 'ısıl eşdeğer akım Ith süresi'),
-          field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((t) => [t, nf(t, 2)]), (v) => set('tmin')(+v)), 'kesme akımı Ib için en kısa gecikme (μ, q)'),
+          field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((tt) => [tt, nf(tt, 2)]), (v) => set('tmin')(+v)), 'kesme akımı Ib için en kısa gecikme (μ, q)'),
           field('Frekans (Hz)', sel(D.f, [[50, '50'], [60, '60']], (v) => set('f')(+v))),
           field('Motor katkısı', sel(D.motors, [['auto', 'otomatik (ΣIrM > %1·I"k)'], ['on', 'her zaman'], ['off', 'hiç']], set('motors')), `${SC_CLAUSE.motor}; RM/XM = 0,42 (AG motor grubu)`),
           field('Evirici katkısı (en büyük)', h('input', { type: 'checkbox', checked: D.conv, onchange: (e) => set('conv')(e.target.checked) }), 'KGK / FV / depolama: akım sınırı (ürün verisi)'),

@@ -29,7 +29,7 @@ const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
 const desk = () => (typeof window !== 'undefined' && window.desktop) || null;
 const hostPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
-const msg = (t, err = false) => { const h = H(); if (h?.app?.message) h.app.message(t, err); else h?.toast?.(t, err); };
+const msg = (tt, err = false) => { const h = H(); if (h?.app?.message) h.app.message(tt, err); else h?.toast?.(tt, err); };
 
 // ---------------------------------------------------------------- sistem değişkenleri
 
@@ -170,7 +170,7 @@ function scheduleResolve(doc, { check = false } = {}) {
 function busy(on, text = 'Yükleniyor…') {
   if (typeof document === 'undefined') return;
   document.querySelector('#busy')?.classList.toggle('on', on);
-  const t = document.querySelector('#busyText'); if (t && on) t.textContent = text;
+  const tt = document.querySelector('#busyText'); if (tt && on) tt.textContent = text;
 }
 async function pickFile(title = 'DWG / DXF') {
   const dk = desk();
@@ -360,7 +360,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
 
 registerTool('xrefplace', (ed) => {
   const P = S.pendingAttach;
-  const t = {
+  const tt = {
     prompt: `XATTACH — "${P?.opts.name || ''}" ekleme noktasını belirtin (X,Y yazabilirsiniz):`,
     onPoint(p) { const pa = S.pendingAttach; S.pendingAttach = null; ed.finishTool(); pa?.commit(p); },
     cancel() { S.pendingAttach = null; },
@@ -375,8 +375,8 @@ registerTool('xrefplace', (ed) => {
       pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke(); ctx.restore();
     },
   };
-  if (!P) t.prompt = 'XATTACH — bekleyen dış referans yok';
-  return t;
+  if (!P) tt.prompt = 'XATTACH — bekleyen dış referans yok';
+  return tt;
 });
 
 function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
@@ -713,7 +713,7 @@ registerAction('xrefcmd', async (ed) => {
     msg(rows.length ? rows.map((r) => `${r.name} [${r.statusLabel}, ${r.overlay ? 'Bindirme' : 'Ekli'}, ${r.count} ekleme] ${r.path}`).join(' · ') : 'Çizimde dış referans yok');
     return;
   }
-  if (k === 'B' || k === 'BIND' || k === 'BAGLA') { const n = await askNames(ed, 'Bağlanacak dış referans'); if (!n) return; let t; try { t = await ed.ask('string', 'Bağlama türü [Bağla(B)/Ekle(I)] <Bağla>:'); } catch { return; } bindXrefs(n, { type: /^(I|E|INSERT|EKLE)$/i.test(String(t || '').trim()) ? 'insert' : 'bind' }); return; }
+  if (k === 'B' || k === 'BIND' || k === 'BAGLA') { const n = await askNames(ed, 'Bağlanacak dış referans'); if (!n) return; let tt; try { tt = await ed.ask('string', 'Bağlama türü [Bağla(B)/Ekle(I)] <Bağla>:'); } catch { return; } bindXrefs(n, { type: /^(I|E|INSERT|EKLE)$/i.test(String(tt || '').trim()) ? 'insert' : 'bind' }); return; }
   if (k === 'D' || k === 'DETACH' || k === 'AYIR') { const n = await askNames(ed, 'Ayrılacak dış referans'); if (n) await detachXrefs(n); return; }
   if (k === 'U' || k === 'UNLOAD' || k === 'BOSALT') { const n = await askNames(ed, 'Boşaltılacak dış referans'); if (n) unloadXrefs(n); return; }
   if (k === 'R' || k === 'RELOAD' || k === 'YENIDEN') { const n = await askNames(ed, 'Yeniden yüklenecek dış referans'); if (n) await reloadXrefs(n); return; }
@@ -746,7 +746,7 @@ registerTool('xclip', (ed) => {
   const NEWP = () => `XCLIP ${invert ? '(Ters: içi gizlenir) ' : ''}[Polyline seç(S)/Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:`;
   const has = () => ids.some((id) => doc.items.get(id)?.e?._xclip);
   const apply1 = (label, fn) => { doc.modifyIds(label, ids, fn); ed.r.request(); };
-  const t = {
+  const tt = {
     prompt: stage === 'pick' ? 'XCLIP — Kırpılacak blok / dış referans eklemesine tıklayın (birden çok seçim için önce seçip XCLIP yazın):' : OPT,
     pts: [],
     base: () => (mode === 'rect' && a ? a : mode === 'poly' && poly.length ? poly[poly.length - 1] : null),
@@ -845,7 +845,7 @@ registerTool('xclip', (ed) => {
     doc.addEntities('XCLIP sınır polyline', ents);
     ed.finishTool(`${ents.length} sınır polyline'ı üretildi`);
   }
-  return t;
+  return tt;
 });
 
 /** Kapalı nesnenin halkası (çizim ilkellerinden) */

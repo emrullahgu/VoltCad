@@ -121,9 +121,9 @@ function groupOfLeaf(leaf, top, circ) {
 /** Alan içinde (en az bir yaprağı) bulunan üst düzey armatürlerin UID'leri */
 function insideUids(doc, ring, tops = topLums(doc)) {
   const out = [];
-  for (const t of tops) {
-    if (!t.uid) continue;
-    if (leavesOf(t.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(t.uid);
+  for (const tt of tops) {
+    if (!tt.uid) continue;
+    if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid);
   }
   return out;
 }
@@ -141,18 +141,18 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
   const H = H_();
   const st = stateOf(doc);
   if (st.studies.length >= LIMITS.studies) throw new Error(`En çok ${LIMITS.studies} sahne çalışması`);
-  const tops = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((t) => t.e && lumKind(t.e, doc.blocks));
+  const tops = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((tt) => tt.e && lumKind(tt.e, doc.blocks));
   if (!tops.length) throw new Error('Seçimde armatür yok');
   if (!Array.isArray(ring) || ring.length < 6) throw new Error('Hesap alanı yok');
-  for (const t of tops) t.uid = ensureUid(t.e);
+  for (const tt of tops) tt.uid = ensureUid(tt.e);
   const P = { ...PARAM_DEFAULTS };
   const pp = phStore().params;
   for (const k of Object.keys(PARAM_DEFAULTS)) if (pp[k] !== undefined && pp[k] !== '') P[k] = pp[k];
-  const sel = new Set(tops.map((t) => t.uid));
+  const sel = new Set(tops.map((tt) => tt.uid));
   const study = {
     id: shortId('st'), name: String(name || '').trim() || `Çalışma ${st.studies.length + 1}`, ring: ring.slice(), params: P,
     toM: (H?.unitMm?.() || 1) / 1000,
-    lums: tops.map((t) => ({ uid: t.uid, fp: lumFingerprint(t.e), n: leavesOf(t.e, doc.blocks).length })),
+    lums: tops.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length })),
     excluded: insideUids(doc, ring).filter((u) => !sel.has(u)),
     typesFp: null, groups: [], scenes: defaultScenes(), activeScene: null, computedAt: null, issues: [], stale: null, field: null, perGroup: null, paramsDirty: false,
   };
@@ -182,11 +182,11 @@ export function computeStudy(doc, study) {
   if (!(sp > 0)) throw new Error('Izgara aralığı > 0 olmalı');
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
   const tops = topLums(doc);
-  const byUid = new Map(tops.filter((t) => t.uid).map((t) => [t.uid, t]));
+  const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt]));
   // armatür kümesi: hâlâ var olanlar + alana yeni girenler (dışarıda bırakılanlar hariç)
   const excl = new Set(study.excluded || []);
   const keep = study.lums.map((l) => byUid.get(l.uid)).filter(Boolean);
-  const have = new Set(keep.map((t) => t.uid));
+  const have = new Set(keep.map((tt) => tt.uid));
   for (const u of insideUids(doc, study.ring, tops)) if (!have.has(u) && !excl.has(u)) { keep.push(byUid.get(u)); have.add(u); }
   if (!keep.length) throw new Error('Çalışmanın armatürleri çizimde yok');
   study.excluded = (study.excluded || []).filter((u) => byUid.has(u));
@@ -194,9 +194,9 @@ export function computeStudy(doc, study) {
   const parts = new Map(); // gid → {group, lums: []}
   const issues = [];
   const leafGroups = [];
-  for (const t of keep) {
-    for (const leaf of leavesOf(t.e, doc.blocks, +P.c0 || 0)) {
-      const { group } = groupOfLeaf(leaf, t, circ);
+  for (const tt of keep) {
+    for (const leaf of leavesOf(tt.e, doc.blocks, +P.c0 || 0)) {
+      const { group } = groupOfLeaf(leaf, tt, circ);
       const p = parts.get(group.id) || { group, lums: [] };
       p.lums.push(leaf); parts.set(group.id, p);
       leafGroups.push({ group, n: 1 });
@@ -219,7 +219,7 @@ export function computeStudy(doc, study) {
   reconcileScenes(study.scenes, study.groups);
   if (!study.scenes.length) study.scenes = defaultScenes();
   if (!study.scenes.some((s) => s.id === study.activeScene)) study.activeScene = study.scenes[0].id;
-  study.lums = keep.map((t) => ({ uid: t.uid, fp: lumFingerprint(t.e), n: leavesOf(t.e, doc.blocks).length }));
+  study.lums = keep.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length }));
   study.params = P;
   study.toM = toM;
   study.typesFp = typesFingerprint(S);
@@ -233,7 +233,7 @@ export function computeStudy(doc, study) {
 }
 
 function staleCtx(doc, study, tops = topLums(doc)) {
-  const byUid = new Map(tops.filter((t) => t.uid).map((t) => [t.uid, t.e]));
+  const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt.e]));
   return { lookup: (u) => byUid.get(u) || null, inside: insideUids(doc, study.ring, tops), typesFp: typesFingerprint(phStore()) };
 }
 
@@ -302,10 +302,10 @@ export function daliMembers(doc, G = undefined) {
   const st = stateOf(doc);
   const circ = circuitResolver(doc, G);
   const out = [];
-  for (const t of topLums(doc)) {
-    for (const leaf of leavesOf(t.e, doc.blocks)) {
-      const { group, lg } = groupOfLeaf(leaf, t, circ);
-      out.push({ uid: t.uid, gid: group.id, gname: group.name, line: lg.l || st.dali.groupLine[group.id] || null, addr: lg.a ?? null, gears: lg.n ?? 1, label: leaf.name });
+  for (const tt of topLums(doc)) {
+    for (const leaf of leavesOf(tt.e, doc.blocks)) {
+      const { group, lg } = groupOfLeaf(leaf, tt, circ);
+      out.push({ uid: tt.uid, gid: group.id, gname: group.name, line: lg.l || st.dali.groupLine[group.id] || null, addr: lg.a ?? null, gears: lg.n ?? 1, label: leaf.name });
     }
   }
   return out;
@@ -323,7 +323,7 @@ try {
     desc: 'DALI hatlarında kısa adres (64), grup (16), sahne (16), bus akımı ve bus kablosu gerilim düşümü denetimi (SAHNE sekmesindeki hat tanımlarıyla)',
     rules: [{
       code: 'DALI', scope: 'project', severity: 'warning', title: 'DALI hat denetimi',
-      check: (t, ctx) => (ctx?.doc ? daliCheck(ctx.doc, typeof ctx.net === 'function' ? ctx.net() : undefined) : []),
+      check: (tt, ctx) => (ctx?.doc ? daliCheck(ctx.doc, typeof ctx.net === 'function' ? ctx.net() : undefined) : []),
     }],
   });
 } catch (err) { console.warn('DALI kural paketi', err); }
@@ -369,28 +369,28 @@ registerAction('lscene', (ed, app) => {
   ed.run('lscene_area');
 });
 registerTool('lscene_area', (ed) => {
-  const t = {
+  const tt = {
     prompt: 'SAHNE — Hesap alanı: kapalı polyline’a tıklayın veya dikdörtgenin ilk köşesini seçin (Enter: iptal)',
     pts: [],
-    base: () => t.pts[0],
+    base: () => tt.pts[0],
     onPoint(p) {
       if (!pending) { ed.finishTool('Önce armatürleri seçip SAHNE komutunu çalıştırın'); return; }
-      if (!t.pts.length) {
+      if (!tt.pts.length) {
         const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => isClosedPoly(it.e));
         if (id != null) { const ids = pending.ids; pending = null; ed.finishTool(); startStudy(ids, ringOf(ed.doc.items.get(id).e)); return; }
-        t.pts.push(p); ed.setPrompt('SAHNE — Dikdörtgen alanın karşı köşesi');
+        tt.pts.push(p); ed.setPrompt('SAHNE — Dikdörtgen alanın karşı köşesi');
         return;
       }
-      const [a] = t.pts;
+      const [a] = tt.pts;
       if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) { ed.app.message('Alan sıfır — karşı köşeyi farklı seçin', true); return; }
       const ids = pending.ids; pending = null;
       ed.finishTool();
       startStudy(ids, [a[0], a[1], p[0], a[1], p[0], p[1], a[0], p[1]]);
     },
     finish() { pending = null; ed.finishTool('Sahne çalışması iptal edildi'); },
-    preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); } },
+    preview(ctx, r, c) { if (tt.pts.length) { const a = tt.pts[0]; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); } },
   };
-  return t;
+  return tt;
 });
 registerAction('lscenerecalc', (ed, app) => {
   const doc = mdoc();
@@ -620,7 +620,7 @@ function studyPanel(H, doc, st, study, rerender) {
       h('label', {}, ' Izgara m '), pin('spacing', { min: '0', step: '0.05' }), h('label', {}, ' Genel Hm m '), pin('Hm'), h('label', {}, ' Ölçü '), msel),
     h('h4', {}, 'Sahneler'), chips, h('div', { class: 'row' }, h('label', {}, 'Sahne adı '), nameIn),
     study.groups.length ? h('table', { class: 'tbl', style: 'font-size:12px' },
-      h('tr', {}, ...['Kontrol grubu', 'Kaynak', 'Armatür', 'Düzey', 'DALI ark', 'DALI hattı'].map((t) => h('th', {}, t))), ...rows)
+      h('tr', {}, ...['Kontrol grubu', 'Kaynak', 'Armatür', 'Düzey', 'DALI ark', 'DALI hattı'].map((tt) => h('th', {}, tt))), ...rows)
       : h('div', { class: 'muted' }, 'Grup yok — çalışmayı hesaplayın.'),
     out,
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
@@ -669,7 +669,7 @@ function daliPanel(H, doc, st, rerender) {
   return h('div', {},
     h('h4', {}, 'DALI hatları'),
     h('div', { class: 'muted' }, `Sınırlar (IEC 62386, doğrulanmalı): hat başına ${DALI_LIMITS.addresses} kısa adres, ${DALI_LIMITS.groups} grup, ${DALI_LIMITS.scenes} sahne; bus kaynağı ≤ ${DALI_LIMITS.psuMaxMA} mA; cihaz başına ≤ ${DALI_LIMITS.gearMA} mA; bus kablosunda ΔU ≤ ${DALI_LIMITS.dropMaxV} V. Kontrol grubu → hat eşlemesi grup tablosunda; armatür başına SAHNEGRUP.`),
-    D.lines.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...fields.map(([, t]) => h('th', {}, t)), h('th', {}, 'Durum'), h('th', {}, '')), ...rows) : null,
+    D.lines.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...fields.map(([, tt]) => h('th', {}, tt)), h('th', {}, 'Durum'), h('th', {}, '')), ...rows) : null,
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('button', { class: 'btn small', type: 'button', disabled: D.lines.length >= LIMITS.lines, onclick: () => {
         let n = D.lines.length + 1;
