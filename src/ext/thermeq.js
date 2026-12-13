@@ -114,7 +114,7 @@ function cableResultView(h, s) {
   const tr = (a, b) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right' }, b));
   const tt = h('table', { class: 'count-table', style: 'font-size:11px', 'data-og': 'res' }, h('tbody', {},
     tr(t('Sürekli akım I (IEC 60287)'), h('b', {}, `${fmt(r.I, 0)} A`)),
-    tr(`R′ (d.a., ${r.thetaMax} °C)`, `${fmt(r.Rdc * 1e6, 2)} µΩ/m`), tr('ys / yp', `${fmt(r.ys, 4)} / ${fmt(r.yp, 4)}`), tr('R (a.a.)', `${fmt(r.R * 1e6, 2)} µΩ/m`),
+    tr(t('R′ (d.a., {v} °C)', { v: r.thetaMax }), `${fmt(r.Rdc * 1e6, 2)} µΩ/m`), tr('ys / yp', `${fmt(r.ys, 4)} / ${fmt(r.yp, 4)}`), tr(t('R (a.a.)'), `${fmt(r.R * 1e6, 2)} µΩ/m`),
     tr(t('Wd (dielektrik)'), `${fmt(r.WdCalc, 3)} W/m${r.wdIncluded ? '' : t(' (ihmal — U0 eşiği altında)')}`),
     tr(t('Wc (iletken)'), `${fmt(r.Wc, 2)} W/m`), tr('λ1 = λ1′ + λ1″', `${fmt(r.lambda1, 4)} (${fmt(r.lambda1p, 4)} + ${fmt(r.lambda1pp, 4)})`), tr(t('λ2 (zırh)'), fmt(r.lambda2, 4)),
     tr('T1 / T2 / T3', `${fmt(r.T1, 3)} / ${fmt(r.T2, 3)} / ${fmt(r.T3, 3)} K·m/W`), tr(`T4 (${r.T4method})`, `${fmt(r.T4, 3)} K·m/W${r.T4parts?.T4a != null ? ` = ${fmt(r.T4parts.T4a, 3)} + ${fmt(r.T4parts.T4b, 3)} + ${fmt(r.T4parts.T4c, 3)}` : ''}`),

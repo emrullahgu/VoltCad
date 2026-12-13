@@ -4,7 +4,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
-import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
 const KEY = 'thermal';
@@ -220,11 +220,11 @@ function busNodes(b) {
 }
 
 // arayüzde note(t), raporda note(tOut)
-const note = (tr = t) => tr('Analitik yöntem (FEA/CFD değildir): {method} hesap yöntemi; {verify} hesapla doğrulamanın dayanağıdır. ', { method: REFS.method, verify: REFS.verify })
-  + tr('k ve c katsayıları standarttaki eğrilerin yaklaşık sayısallaştırmasıdır — doğrulanmış hesapta eğriden okunan değeri elle girin. ')
-  + tr('Kabuller: kayıplar pano içinde düzgün dağılmış; hava akışı cihazlarca az engelleniyor; AC ≤ 60 Hz; ≤ 3150 A; girdap akımı kayıpları ihmal; en çok 3 yatay bölme; çok hücreli panoda her hücre ayrı hesaplanır. ')
-  + tr('Cihaz kayıpları: ≤ 125 A {ref} üst sınırları, üstünde tipik değerler (kabul) — üretici verisini girin. ', { ref: REFS.mcbLoss })
-  + tr('Bara: {ref} tablo akımları; ortam düzeltmesi Δθ ∝ I^1,7 yaklaşıklığıdır, kapalı panoda bara çevresindeki hava sıcaklığı esas alınır.', { ref: REFS.busbar });
+const note = (tr = t) => tr(N_('Analitik yöntem (FEA/CFD değildir): {method} hesap yöntemi; {verify} hesapla doğrulamanın dayanağıdır. '), { method: REFS.method, verify: REFS.verify })
+  + tr(N_('k ve c katsayıları standarttaki eğrilerin yaklaşık sayısallaştırmasıdır — doğrulanmış hesapta eğriden okunan değeri elle girin. '))
+  + tr(N_('Kabuller: kayıplar pano içinde düzgün dağılmış; hava akışı cihazlarca az engelleniyor; AC ≤ 60 Hz; ≤ 3150 A; girdap akımı kayıpları ihmal; en çok 3 yatay bölme; çok hücreli panoda her hücre ayrı hesaplanır. '))
+  + tr(N_('Cihaz kayıpları: ≤ 125 A {ref} üst sınırları, üstünde tipik değerler (kabul) — üretici verisini girin. '), { ref: REFS.mcbLoss })
+  + tr(N_('Bara: {ref} tablo akımları; ortam düzeltmesi Δθ ∝ I^1,7 yaklaşıklığıdır, kapalı panoda bara çevresindeki hava sıcaklığı esas alınır.'), { ref: REFS.busbar });
 
 // ---------------- Hesap sekmesi ----------------
 registerCalc({ key: 'thermal', label: t('Pano ısıl hesabı (IEC TR 60890) + bara'), render: () => view() });
