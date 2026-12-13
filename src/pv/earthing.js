@@ -180,7 +180,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
   if (c.inverter === 'tl') {
     const ok = c.rcd === 'inv' || c.rcd === 'B';
     add('FV.TOPRAK.KAK', ok, 'warning', ok
-      ? `Trafosuz evirici: ${RCD_TYPES[c.rcd]}`
+      ? t('Trafosuz evirici: {RCD_TYPES}', { RCD_TYPES: RCD_TYPES[c.rcd] })
       : t('Trafosuz evirici ve {v} KAK: evirici DC kaçak akımını önleyemiyorsa B tipi KAK gerekir (üretici beyanını denetleyin)', { v: c.rcd === 'A' ? t('A tipi') : t('hiç') }), EARTH_REFS.rcd);
   }
 

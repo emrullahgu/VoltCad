@@ -229,7 +229,7 @@ export function progressSheets(st, res, o = {}) {
   if (o.diff?.d) {
     const D = o.diff.d;
     const rows = [hdr(tOut('Metraj farkı — {label}', { label: o.diff.label || '' })), [note(tOut('Eski ve yeni miktarlar aynı metraj kurallarıyla (MALIYET / METRAJ) üretildi; fiyat: sözleşme, yoksa güncel maliyet.'))], [],
-      [tOut('Kategori'), tOut('Kalem'), tOut('Poz'), tOut('Birim'), tOut('Eski miktar'), tOut('Yeni miktar'), 'Δ miktar', 'Δ %', tOut('Birim fiyat ({cur})', { cur }), tOut('Eski tutar ({cur})', { cur }), tOut('Yeni tutar ({cur})', { cur }), `Δ tutar (${cur})`, tOut('Durum')].map(head)];
+      [tOut('Kategori'), tOut('Kalem'), tOut('Poz'), tOut('Birim'), tOut('Eski miktar'), tOut('Yeni miktar'), tOut('Δ miktar'), 'Δ %', tOut('Birim fiyat ({cur})', { cur }), tOut('Eski tutar ({cur})', { cur }), tOut('Yeni tutar ({cur})', { cur }), tOut('Δ tutar ({cur})', { cur }), tOut('Durum')].map(head)];
     const r0 = rows.length;
     for (const x of D.rows) {
       const r = rows.length;
