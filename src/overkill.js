@@ -19,7 +19,7 @@
 //   endToEnd     uç uca eklenmiş eş doğrultulu / eş merkezli nesneleri tek nesnede birleştir
 //   contained    başka nesnenin tamamen içinde kalan eş doğrultulu / eş merkezli nesneyi sil (AutoCAD'de her zaman açık)
 import { normalizeOcs } from './document.js';
-import { t, tn } from './i18n.js';
+import { t, tn, N_ } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -53,15 +53,15 @@ export function normalizeOverkillOptions(o = {}) {
   return r;
 }
 
-/** Sayaç etiketleri (rapor) */
+/** Sayaç etiketleri (rapor): Türkçe kaynak (N_) — kullanıldığı yerde t() (arayüz) ya da tOut() (CSV) */
 export const OVERKILL_COUNT_LABELS = {
-  zero: t('Sıfır uzunluklu / bozuk nesne silindi'),
-  duplicate: t('Yinelenen (çift) nesne silindi'),
-  contained: t('Başka nesnenin içinde kalan nesne silindi'),
-  merged: t('Örtüşen / uç uca nesne birleştirildi (silinen)'),
-  extended: t('Birleştirmede uzatılan nesne'),
-  plineVerts: t('Polyline: gereksiz köşe kaldırıldı'),
-  plines: t('Polyline: iyileştirilen nesne'),
+  zero: N_('Sıfır uzunluklu / bozuk nesne silindi'),
+  duplicate: N_('Yinelenen (çift) nesne silindi'),
+  contained: N_('Başka nesnenin içinde kalan nesne silindi'),
+  merged: N_('Örtüşen / uç uca nesne birleştirildi (silinen)'),
+  extended: N_('Birleştirmede uzatılan nesne'),
+  plineVerts: N_('Polyline: gereksiz köşe kaldırıldı'),
+  plines: N_('Polyline: iyileştirilen nesne'),
 };
 
 // ---------------------------------------------------------------- özellik anahtarı

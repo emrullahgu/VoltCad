@@ -5,6 +5,7 @@ import { registerCommand, registerAction, registerTool, registerMenuItem, getHos
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
+import { t } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('overkilldlg', (ed) => overkillDialog(ed)); // editor.js kancası
@@ -221,10 +222,10 @@ async function hygieneDialog(ed) {
           h('p', { class: 'muted' }, `Çizim: ${doc.name} · ${fmtN(doc.items.size)} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.`),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
-              h('b', {}, STEPS[0].label), box(o, 'audit', 'Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)'),
+              h('b', {}, t(STEPS[0].label)), box(o, 'audit', 'Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)'),
               box(o, 'emptyBlockRefs', 'Boş bloklara yapılan eklemeleri sil'),
-              h('b', { style: 'display:block;margin-top:8px' }, STEPS[1].label), box(o, 'degenerate', 'Sıfır uzunluklu / bozuk geometriyi sil'), box(o, 'emptyText', 'Boş yazıları sil'),
-              h('b', { style: 'display:block;margin-top:8px' }, STEPS[2].label), box(o, 'overkill', 'OVERKILL çalıştır'),
+              h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', 'Sıfır uzunluklu / bozuk geometriyi sil'), box(o, 'emptyText', 'Boş yazıları sil'),
+              h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[2].label)), box(o, 'overkill', 'OVERKILL çalıştır'),
               h('div', { style: 'margin-left:20px' },
                 h('label', { class: 'chk' }, 'Tolerans ', numIn(ok, 'tol')),
                 box(ok, 'plines', 'Polyline parçalarını iyileştir'), box(ok, 'overlap', 'Örtüşenleri birleştir'), box(ok, 'endToEnd', 'Uç uca olanları birleştir'),
@@ -232,12 +233,12 @@ async function hygieneDialog(ed) {
                 h('div', { class: 'chk', style: 'flex-wrap:wrap' }, 'Yok say: ', ...IGNORE_PROPS.map((p) => h('label', { style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: ok.ignore.includes(p.key), onchange: (e) => { ok.ignore = e.target.checked ? [...new Set([...ok.ignore, p.key])] : ok.ignore.filter((k) => k !== p.key); res = null; render(); } }), ' ', p.label.toLowerCase()))),
                 box(o, 'blocks', 'Blok tanımlarının içini de temizle'))),
             h('div', {},
-              h('b', {}, STEPS[3].label), box(o, 'gaps', 'Küçük boşluklarda uç noktaları birleştir'),
+              h('b', {}, t(STEPS[3].label)), box(o, 'gaps', 'Küçük boşluklarda uç noktaları birleştir'),
               h('div', { style: 'margin-left:20px' }, h('label', { class: 'chk' }, 'Boşluk toleransı (mm) ', numIn(o, 'gapTolMm')), h('div', { class: 'muted', style: 'font-size:11px' }, unitTxt)),
               box(o, 'joinPlines', 'Kopuk polyline\'ları birleştir (yalnız iki ucun buluştuğu yerde)'), box(o, 'joinLines', 'Zincirdeki LINE/ARC da polyline\'a katılsın'), box(o, 'closePlines', 'Ucu başlangıcına gelen polyline\'ı kapat'),
-              h('b', { style: 'display:block;margin-top:8px' }, STEPS[4].label), box(o, 'purge', 'Kullanılmayanları temizle'),
+              h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[4].label)), box(o, 'purge', 'Kullanılmayanları temizle'),
               h('div', { style: 'margin-left:20px' }, box(o, 'purgeLayers', 'Katmanlar'), box(o, 'purgeBlocks', 'Bloklar'), box(o, 'purgeStyles', 'Yazı stilleri'), box(o, 'purgeLtypes', 'Çizgi tipleri')),
-              h('b', { style: 'display:block;margin-top:8px' }, STEPS[5].label),
+              h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[5].label)),
               hasStd ? box(o, 'standards', 'Bağlı CAD standardına göre katmanları düzelt (CHECKSTANDARDS önerileri)') : h('p', { class: 'muted' }, 'Bağlı standart yok (STANDARDS).'))),
           h('h3', { style: 'margin:10px 0 4px' }, 'Önizleme raporu'),
           table,
