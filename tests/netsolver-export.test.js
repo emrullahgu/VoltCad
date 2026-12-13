@@ -16,6 +16,7 @@ import { buildNetModel } from '../src/net/model.js';
 import { buildVcnet, safeName, namer, fnum, vcnetSummary } from '../src/export/net/core.js';
 import { exportNet, vcnetFromModel, formatKey, NET_FORMATS, toDss, toMatpower, toPandapower } from '../src/export/net/index.js';
 import { buildingProject, buildingNet } from './netmodel-fixtures.js';
+import { python, tmpDir } from './_env.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3), E0 = 400 / SQ3;
@@ -228,15 +229,17 @@ test('pandapower: betik gömülü vcnet ile birebir; create_* çağrıları; pyt
   assert.deepEqual(JSON.parse(m[1]), JSON.parse(JSON.stringify(V)));
   assert.ok(!m[1].includes("'"), 'tek tırnak kaçışlı');
   for (const s of ['pp.create_empty_network', 'pp.create_bus', 'pp.create_ext_grid', 'pp.create_line_from_parameters', 'pp.create_switch', 'pp.create_load', 'pp.create_asymmetric_load', 'pp.runpp(net)', 'pp.runpp_3ph(net)', 'pp.to_json']) assert.ok(t.includes(s), s);
-  const dir = mkdtempSync(join(tmpdir(), 'vcnet-'));
+  const dir = tmpDir('vcnet-');
   try {
     const f = join(dir, 'ag.py');
     writeFileSync(f, t, 'utf-8');
-    const py = spawnSync('python', ['-I', '-c', "import sys, ast; ast.parse(open(sys.argv[1], encoding='utf-8').read())", f], { encoding: 'utf-8' });
+    const PYC = python();
+    if (!PYC) return; // python yok: yalnız metin denetimi
+    const py = spawnSync(PYC, ['-I', '-c', "import sys, ast; ast.parse(open(sys.argv[1], encoding='utf-8').read())", f], { encoding: 'utf-8' });
     if (py.error || py.status == null) return; // python yok: yalnız metin denetimi
     assert.equal(py.status, 0, py.stderr);
     // pandapower kurulu değilse betik nazikçe çıkar (kuruluysa çözer ve tabloyu yazar)
-    const r = spawnSync('python', ['-I', f], { encoding: 'utf-8', timeout: 120000 });
+    const r = spawnSync(PYC, ['-I', f], { encoding: 'utf-8', timeout: 120000 });
     assert.equal(r.status, 0, r.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

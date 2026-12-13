@@ -9,6 +9,7 @@ import '../src/ext/dxfcompat.js';
 import '../src/ext/dxfpass.js';
 import '../src/ext/region.js';
 import { extrudeHeightFromPoints } from '../src/ext/solid3d.js';
+import { budget } from './_env.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} ≠ ${b} (±${tol})`);
 // 32 kenarlı silindirin kesit alanı (düzgün çokgen): n/2 · r² · sin(2π/n)
@@ -29,7 +30,7 @@ test('zincirleme delme: plakaya tek tek delik açmada üçgen sayısı delik ba�
   const steps = counts.slice(1).map((c, k) => c - counts[k]);
   assert.ok(steps.every((s) => s === steps[0]), 'adım başına artış sabit: ' + counts.join(','));
   assert.ok(counts[7] < 1500, 'sekiz delikte üçgen sayısı makul: ' + counts[7]);
-  assert.ok(Date.now() - t0 < 20000, 'süre makul');
+  assert.ok(Date.now() - t0 < budget(20000), 'süre makul');
 });
 
 test('zincirleme delme: sık aralıklı 20 delik makul sürede biter', async () => {

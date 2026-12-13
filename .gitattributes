@@ -1,2 +1,30 @@
-*.dwg binary
+# Metin dosyaları depoda ve tüm çalışma kopyalarında (Windows dahil) LF.
+# core.autocrlf=true olan Windows makinelerinde de betikler (.sh) ve gömülü
+# Python/DXF metni taşıyan testler aynı baytlarla çalışsın diye eol=lf.
+* text=auto eol=lf
+
+# Windows'a özgü betikler CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# DXF: grup kodu/değer satırları aynen korunur (örnekler CRLF ve LF karışık olabilir).
 *.dxf -text
+
+# İkili dosyalar: satır sonu dönüşümü ve metin farkı yok.
+*.dwg binary
+*.wasm binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.xlsx binary
+*.zip binary
+*.vcad binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary

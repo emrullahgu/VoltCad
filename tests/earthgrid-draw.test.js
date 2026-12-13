@@ -10,6 +10,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock, countBlocks } from '../src/symbols.js';
 import { registry, setHost } from '../src/ext-api.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const V = (pts) => pts.map(([x, y]) => ({ x, y, bulge: 0 }));
@@ -100,8 +101,8 @@ test('gridEntities: mm çiziminde iletkenler, çubuklar ve not', () => {
   assert.equal(gridEntities(frame, r, { toM, note: false }).ents.length, 42);
 });
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 test('DXF 2004: döndürülmüş ağ ezdxf recover denetiminden hatasız geçer', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const doc = new CadDocument();
@@ -116,7 +117,7 @@ test('DXF 2004: döndürülmüş ağ ezdxf recover denetiminden hatasız geçer'
   const out = gridEntities(frame, r, { toM: 0.001 });
   doc.addEntities('ağ', out.ents);
   assert.equal(countBlocks(doc).find((b) => b.name === ROD_BLOCK)?.count, 12);
-  const file = path.join(os.tmpdir(), `voltcad-earthgrid-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-earthgrid-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import sys,json
 from ezdxf import recover
@@ -127,7 +128,7 @@ for e in msp: c[e.dxftype()] = c.get(e.dxftype(), 0) + 1
 print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in auditor.errors], "types": c,
   "layers": [l.dxf.name for l in doc.layers], "grid": len(msp.query('LINE[layer=="${LAYER}"]')), "rods": len(msp.query('INSERT[name=="${ROD_BLOCK}"]')),
   "mtext": [e.plain_text() for e in msp.query("MTEXT")]}))`;
-  const res = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const res = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.rmSync(file, { force: true });
   assert.equal(res.ver, 'AC1018');
   assert.deepEqual(res.errors, []);

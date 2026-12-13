@@ -12,6 +12,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { makeWipeout, wipeoutRing } from '../src/wipeout.js';
 import { bulgePolyInfo } from '../src/measuregeom.js';
 import { boundaryTool, wipeoutTool, measureGeomTool, matchPropTool, setWipeoutFrames, geomSettings } from '../src/ext/geomtools.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const rect = (x0, y0, x1, y1, extra = {}) => ({ type: 'LWPOLYLINE', layer: '0', colorIndex: 256, flag: 1, vertices: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], ...extra });
@@ -271,8 +272,8 @@ test('MA aracı: kaynak → tıklama ve pencere hedefleri; ayar kapalı özellik
   geomSettings.matchprop.color = true;
 });
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 function wipeoutDoc() {
   const doc = new CadDocument();
@@ -287,7 +288,7 @@ test('DXF 2004: WIPEOUT gerçek AcDbWipeout olarak yazılır (ezdxf recover 0 ha
   const txt = writeDxf2004(wipeoutDoc());
   assert.match(txt, /AcDbWipeout/);
   assert.match(txt, /ACAD_WIPEOUT_VARS/);
-  const file = path.join(os.tmpdir(), `voltcad-wipeout-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-wipeout-${process.pid}.dxf`);
   fs.writeFileSync(file, txt);
   const py = `import ezdxf,sys,json
 from ezdxf import recover
@@ -296,7 +297,7 @@ w = [[[round(v.x, 6), round(v.y, 6)] for v in e.boundary_path_wcs()] for e in do
 b = [[[round(v.x, 6), round(v.y, 6)] for v in e.boundary_path_wcs()] for e in doc.blocks.get('SEMBOL').query('WIPEOUT')]
 vars = doc.objects.query('WIPEOUTVARIABLES')
 print(json.dumps({"errors": [str(x.message) for x in auditor.errors], "fixes": [str(x.message) for x in auditor.fixes], "w": w, "b": b, "frame": vars[0].dxf.frame if len(vars) else None}))`;
-  const r = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.unlinkSync(file);
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.fixes, []);
@@ -356,14 +357,14 @@ test('DXF 2004: MATCHPROP ile aktarılan kalınlık (39) ve yazı stili (7) yaz�
   const doc = new CadDocument();
   doc.textStyles.set('ROMANS', { name: 'ROMANS', font: 'romans.shx', height: 0, widthFactor: 1 }); // tanımsız stil adı Standard'a düşer
   doc.addEntities('x', targets.map((t) => matchProps(src, t).e));
-  const file = path.join(os.tmpdir(), `voltcad-matchprop-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-matchprop-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover
 doc, aud = recover.readfile(sys.argv[1])
 r = [[e.dxftype(), e.dxf.layer, e.dxf.thickness, e.dxf.style if e.dxftype() == 'TEXT' else None] for e in doc.modelspace()]
 print(json.dumps({"errors": [str(x.message) for x in aud.errors], "fixes": [str(x.message) for x in aud.fixes], "r": r}))`;
-  const r = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.unlinkSync(file);
   assert.deepEqual(r.errors, []); assert.deepEqual(r.fixes, []);
   assert.deepEqual(r.r, [['TEXT', 'YAZI', 7, 'ROMANS'], ['LINE', 'YAZI', 7, null], ['CIRCLE', 'YAZI', 7, null], ['LWPOLYLINE', 'YAZI', 7, null], ['POINT', 'YAZI', 7, null], ['SOLID', 'YAZI', 7, null]]);

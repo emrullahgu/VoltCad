@@ -6,6 +6,7 @@ import { CadDocument } from '../src/document.js';
 import { GridModel } from '../src/ui/grid.js';
 import { attributeSource, entitySource } from '../src/datagrid.js';
 import { BUILTIN_PROFILES, normalizeProfile, exportTsv, exportCsv, readTable, diffTable } from '../src/xlsprofile.js';
+import { budget } from './_env.js';
 
 const attrib = (tag, text) => ({ type: 'ATTRIB', layer: '0', tag, text, startPoint: { x: 0, y: 0, z: 0 }, textHeight: 2.5, rotation: 0 });
 function mkDoc(ins) {
@@ -85,5 +86,5 @@ test('applyBatch anahtarla verilen öğelerde doğrusal: 100 000 satır × 100 0
   assert.equal(res.applied, N - 1);
   assert.equal(res.errors.length, 1);
   assert.equal(res.errors[0].vr, m.viewIndexOfKey(`r${N - 1}`));
-  assert.ok(ms < 1500, `süre ${ms} ms`);
+  assert.ok(ms < budget(1500), `süre ${ms} ms`);
 });

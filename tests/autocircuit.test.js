@@ -9,6 +9,7 @@ import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, getAttr, collectCircuits, routeLengths, syncPanel, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import {
   routeDist, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo, routeIndex, routeEntities,
   autoCircuitChanges, balanceNewPhases, panelDiff, applyPanelDiff, auditInstallation, rowIssues, planCat, circuitDefaults, applyCircuitKinds,
@@ -306,9 +307,9 @@ test('DXF 2004: AUTODEVRE sonrası çizim ezdxf recover ile hatasız', () => {
   plan.forEach((c, i) => { c.no = String(i + 1); });
   doc.commit('AUTODEVRE', autoCircuitChanges(doc, plan, { pano: 'TP-1', start: [0, 0], newId, textHeight: 100 }).changes);
   const dxf = writeDxf2004(doc);
-  let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+  const EZPY = ezdxfPython(); const ez = !!EZPY;
   if (!ez) return;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-autocircuit-'));
+  const dir = tmpDir('vc-autocircuit-');
   const f = path.join(dir, 'a.dxf');
   fs.writeFileSync(f, dxf);
   const py = `import ezdxf,json,sys
@@ -316,7 +317,7 @@ from ezdxf import recover
 d,a=recover.readfile(sys.argv[1])
 msp=d.modelspace()
 print(json.dumps({"err":[x.message for x in a.errors],"att":sorted([{t.dxf.tag:t.dxf.text for t in e.attribs}.get("DEVRE","") for e in msp.query('INSERT')]),"pl":len(msp.query('LWPOLYLINE[layer=="E-LINYE"]')),"tx":sorted(t.dxf.text for t in msp.query('TEXT[layer=="E-LINYE"]'))}))`;
-  const r = JSON.parse(execFileSync('python3', ['-c', py, f]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', py, f]).toString());
   fs.rmSync(dir, { recursive: true, force: true });
   assert.deepEqual(r.err, []);
   assert.deepEqual(r.att, ['', '1', '1', '1', '2', '2', '3', '3']); // pano sembolünde DEVRE yok

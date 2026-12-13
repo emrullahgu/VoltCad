@@ -17,6 +17,7 @@ import '../src/ext/dxfcompat.js';
 import { regionCommand, unionCommand, subtractCommand, intersectCommand, massPropsOf, restoreRegions } from '../src/ext/region.js';
 import '../src/ext/vcad2.js';
 import { registry, setSysvar, getSysvar, setHost } from '../src/ext-api.js';
+import { budget } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t * Math.max(1, Math.abs(b));
 const circle = (cx, cy, r) => [{ x: cx + r, y: cy, b: 1 }, { x: cx - r, y: cy, b: 1 }];
@@ -490,7 +491,7 @@ test('DXF geri kurma doğrusal zamanlı: çok sayıda bölge + çizgi, sıra kor
   const t0 = performance.now();
   assert.equal(restoreRegions({}, doc), R);
   const dt = performance.now() - t0;
-  assert.ok(dt < 1500, `restoreRegions ${dt.toFixed(0)} ms`);
+  assert.ok(dt < budget(1500), `restoreRegions ${dt.toFixed(0)} ms`);
   assert.equal(doc.order.length, N + R);
   assert.equal(new Set(doc.order).size, doc.order.length);
   assert.deepEqual(doc.order.slice(0, 4).map((id) => doc.items.get(id).e.type), ['LINE', 'REGION', 'LINE', 'LINE'], 'bölge ilk halkanın yerinde');

@@ -17,6 +17,7 @@ import { evaluate, matchRestriction, parsePackJson, validatePack, unsafePattern,
 import { rowIssues, computeProject } from '../src/panel.js';
 import { getAttr, setAttr } from '../src/electrical.js';
 import { fixture, panel } from './netgraph-fixtures.js';
+import { budget } from './_env.js';
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
 function reload(txt, into = new CadDocument()) {
@@ -102,7 +103,7 @@ test('ReDoS: iç içe sınırsız niceleyicili kalıplar reddedilir, eşleştirm
   for (const p of ['E-.*', '.*\\S.*', '\\s*[0-9]+([.,][0-9]+)?\\s*', '(ab)+', '(a{2})+', '[(+]+', '(?:E|X)-.*', 'VC_PRIZ.*']) assert.equal(unsafePattern(p), null, p);
   const t0 = Date.now();
   assert.equal(matchRestriction('a'.repeat(40) + '!', { pattern: '(a+)+' }), false);
-  assert.ok(Date.now() - t0 < 1000);
+  assert.ok(Date.now() - t0 < budget(1000));
   const json = JSON.stringify({ id: 'kotu', rules: [{ code: 'K.1', scope: 'entity', requirements: [{ facet: 'layer', value: { pattern: '(a+)+' } }] }] });
   const r = parsePackJson(json);
   assert.equal(r.pack, null);

@@ -7,6 +7,7 @@ import { CadDocument } from '../src/document.js';
 import { plotPdf, hatchSegments } from '../src/pdf.js';
 import { writeDxf, earClip } from '../src/dxfwriter.js';
 import { voltageDrop, minSection } from '../src/calc.js';
+import { hasPdfinfo, pdfPageInfo, tmpFile } from './_env.js';
 
 function demoDoc() {
   const doc = new CadDocument();
@@ -28,7 +29,7 @@ test('PDF: 1:100 A3 yatay — boyut ve Türkçe metin', async () => {
   const head = new TextDecoder('latin1').decode(bytes.slice(0, 2000));
   assert.ok(head.startsWith('%PDF-1.4'));
   assert.ok(/MediaBox \[0 0 1190\.551 841\.89\]/.test(new TextDecoder('latin1').decode(bytes)));
-  fs.writeFileSync('/tmp/voltcad-test.pdf', bytes);
+  fs.writeFileSync(tmpFile('voltcad-test.pdf'), bytes);
 });
 
 test('tarama: desen çizgileri sınır içinde', () => {
@@ -72,20 +73,29 @@ test('PDF: pafta (layout) 1:1 ve 1:50 model penceresi', async () => {
   const L = doc.layouts[0];
   assert.equal(L.viewports.length, 2);
   const { bytes } = await plotPdf(doc.paperDoc(L), { layout: { viewports: L.viewports, modelDoc: doc }, window: [0, 0, 420, 297], paper: 'A3', landscape: true, scaleN: 1, margin: 0, noFrame: true, mono: true, lineMm: 0.2, useLw: false, title: null });
-  fs.writeFileSync('/tmp/pafta-test.pdf', bytes);
+  fs.writeFileSync(tmpFile('pafta-test.pdf'), bytes);
   // 1:50 pencerede 10 m duvar -> 200 mm = 566.93 pt; pencere merkezi (215,165) mm, görünüm merkezi (5000,3000)
   // duvar sol alt köşesi: x = 215 + (0-5000)*0.02 = 115 mm -> 325.984 pt ; y = 165 + (0-3000)*0.02 = 105 mm -> 297.638 pt
   const raw = await import('node:zlib').then((z) => { const s = Buffer.from(bytes).toString('latin1'); const a = s.indexOf('stream\n') + 7, b = s.indexOf('\nendstream'); return z.inflateSync(Buffer.from(s.slice(a, b), 'latin1')).toString('latin1'); });
   assert.ok(raw.includes('325.984 297.638 m'), 'duvar köşesi 1:50 ölçekte beklenen konumda olmalı');
 });
 
-test('PDF: çok sayfalı (PUBLISH)', async () => {
+test('PDF: çok sayfalı (PUBLISH)', async (t) => {
   const { plotPdfMulti } = await import('../src/pdf.js');
   const doc = demoDoc();
   const base = { window: [0, 0, 10000, 5000], mono: true, lineMm: 0.18, useLw: false };
   const bytes = await plotPdfMulti([{ doc, opts: { ...base, paper: 'A3', landscape: true, scaleN: 100, title: { drawing: 'S1' } } }, { doc, opts: { ...base, paper: 'A4', landscape: false, scaleN: null, title: { drawing: 'S2' } } }], 'Set');
-  fs.writeFileSync('/tmp/multi.pdf', bytes);
-  const info = execFileSync('pdfinfo', ['-f', '1', '-l', '2', '/tmp/multi.pdf']).toString();
+  // poppler'dan bağımsız: sayfa ağacını saf JS ile oku (/Count + her sayfanın /MediaBox'ı)
+  const pi = pdfPageInfo(bytes);
+  assert.equal(pi.count, 2, JSON.stringify(pi));
+  assert.equal(pi.pages.length, 2, JSON.stringify(pi));
+  assert.ok(Math.abs(pi.pages[0].w - 1190.55) < 0.01 && Math.abs(pi.pages[0].h - 841.89) < 0.01, JSON.stringify(pi.pages[0])); // A3 yatay
+  assert.ok(Math.abs(pi.pages[1].w - 595.28) < 0.01 && Math.abs(pi.pages[1].h - 841.89) < 0.01, JSON.stringify(pi.pages[1])); // A4 dikey
+  const file = tmpFile('multi.pdf');
+  fs.writeFileSync(file, bytes);
+  // bağımsız denetim (poppler pdfinfo): varsa dosyanın gerçek bir PDF okuyucusunca da 2 sayfa okunduğunu doğrula
+  if (!hasPdfinfo()) { t.skip('pdfinfo yok (saf JS sayfa denetimi geçti)'); return; }
+  const info = execFileSync('pdfinfo', ['-f', '1', '-l', '2', file]).toString();
   assert.ok(/Pages:\s+2/.test(info), info);
   assert.ok(/Page\s+1 size:\s+1190.55 x 841.89/.test(info) && /Page\s+2 size:\s+595.2\d* x 841.89/.test(info), info);
 });

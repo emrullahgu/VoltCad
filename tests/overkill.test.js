@@ -8,6 +8,7 @@ import {
   overkillEntities, overkillPlan, applyOverkillPlan, simplifyPolylineVertices, simplifyPolyline, isDegenerate, propKey, deepEqualTol,
   normalizeOverkillOptions, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord, overkillSummary, IGNORE_PROPS,
 } from '../src/overkill.js';
+import { budget } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const L = (x1, y1, x2, y2, o = {}) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 }, ...o });
@@ -227,7 +228,7 @@ test('başarım: 20 000 doğruda tarama makul sürede', () => {
   const t0 = Date.now();
   const r = run(ents);
   assert.equal(r.del.length, 10000);
-  assert.ok(Date.now() - t0 < 5000, `süre ${Date.now() - t0} ms`);
+  assert.ok(Date.now() - t0 < budget(5000), `süre ${Date.now() - t0} ms`);
 });
 
 test('-OVERKILL AutoCAD harfleri: T kısmi örtüşme, A ilişkisellik; Ignore anahtar sözcükleri L/PL/M/T; seçim sözcükleri', () => {
@@ -257,14 +258,14 @@ test('başarım: uzun, örtüşen paralel doğrular (patlatılmış tarama) yakl
   let t0 = Date.now();
   let r = run(ents);
   assert.equal(r.del.length, 0);
-  assert.ok(Date.now() - t0 < 1500, `süre ${Date.now() - t0} ms`);
+  assert.ok(Date.now() - t0 < budget(1500), `süre ${Date.now() - t0} ms`);
   // aynı taşıyıcıda çok sayıda parça + her açıda içerilen doğru (kova sınırlarında da) hâlâ yakalanır
   const e2 = [];
   for (let i = 0; i < 5000; i++) e2.push(L(i * 2, i * 2, i * 2 + 3, i * 2 + 3)); // 45°, ardışıklar örtüşür
   for (let i = 0; i < 200; i++) { const a = (i / 200) * Math.PI, c = Math.cos(a), s = Math.sin(a); e2.push(L(-50, 100, -50 + 10 * c, 100 + 10 * s), L(-50 + 5 * c, 100 + 5 * s, -50 + 8 * c, 100 + 8 * s)); }
   t0 = Date.now();
   r = run(e2);
-  assert.ok(Date.now() - t0 < 1500, `süre ${Date.now() - t0} ms`);
+  assert.ok(Date.now() - t0 < budget(1500), `süre ${Date.now() - t0} ms`);
   assert.equal(r.counts.contained, 200, 'her açıdaki içerilen doğru silindi');
   assert.equal(r.counts.merged, 4999, '45° zincir tek doğruda birleşti');
 });

@@ -8,6 +8,7 @@ import { parseLdt, parseIes, computeGrid, gridField, evalField, isolines, niceLe
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ldtText, iesText, G19, C24 } from './photometry-fixtures.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const iso1000 = () => parseLdt(ldtText({ Isym: 1, Mc: 24, Dc: 15, cAngles: C24, gAngles: G19, planes: [G19.map(() => 100)], flux: 10000 }));
@@ -89,8 +90,8 @@ test('düzey yardımcıları', () => {
   assert.equal(fmtLux(523.4), '523'); assert.equal(fmtLux(7.25), '7,3'); assert.equal(fmtLux(9.96), '10');
 });
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 test('çizim nesneleri → DXF 2004 → ezdxf recover denetimi 0 hata', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const ph = iso1000();
@@ -108,7 +109,7 @@ test('çizim nesneleri → DXF 2004 → ezdxf recover denetimi 0 hata', { skip: 
   const doc = new CadDocument();
   doc.addLayer('E-AYD-HESAP', '#00ff7f');
   doc.addEntities('Fotometri', ents);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'phot-')), 'phot.dxf');
+  const file = path.join(tmpDir('phot-'), 'phot.dxf');
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover
@@ -117,7 +118,7 @@ msp = doc.modelspace()
 c = {}
 for e in msp: c[e.dxftype()] = c.get(e.dxftype(), 0) + 1
 print(json.dumps({"errors": [str(x.message) for x in auditor.errors], "types": c, "layers": [l.dxf.name for l in doc.layers]}))`;
-  const out = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const out = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   assert.deepEqual(out.errors, []);
   assert.ok(out.layers.includes('E-AYD-HESAP'));
   assert.equal(out.types.TEXT, ents.filter((e) => e.type === 'TEXT').length);

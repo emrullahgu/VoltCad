@@ -9,6 +9,7 @@ import { loadTypeOf, requiredRcdType, protectionCheck } from '../src/net/protect
 import { projectBoq } from '../src/boq.js';
 import { costQuantities } from '../src/boqcost.js';
 import { buildNetModel } from '../src/net/model.js';
+import { budget } from './_env.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
 function panel(c, o = {}) {
@@ -118,7 +119,7 @@ test('düzeltme: sağlanamayan ölçütte arama kısa kesilir; yalnız denetimde
   assert.ok(sub.every((r) => r.mode === 'partial' || r.mode === 'kept'));
   assert.ok(sub.every((r) => r.criteria.c1.status === 'ok'));
   // önceki sürümde ≈ 8 kat sürüyordu (tüm adaylar + ek geçişler); artık olağan çalışmayla aynı mertebede
-  assert.ok(bad.ms < good.ms * 4 + 1500, `sağlanamayan ${Math.round(bad.ms)} ms, olağan ${Math.round(good.ms)} ms`);
+  assert.ok(bad.ms < good.ms * 4 + budget(1500), `sağlanamayan ${Math.round(bad.ms)} ms, olağan ${Math.round(good.ms)} ms`);
   // yalnız denetim (kural paketi her işlemde çalıştırır): seçicilik özeti boş, normal çalışmada dolu
   assert.equal(dimensionProject(bigProject(false, 2, 4), { checkOnly: true }).selectivity.length, 0);
   assert.ok(dimensionProject(bigProject(false, 2, 4), {}).selectivity.length > 0);

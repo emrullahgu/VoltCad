@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as P from '../src/plugin-host.js';
+import { trySymlink, tmpDir } from './_env.js';
 
 const manifest = { id: 'tr.ornek.qodo', name: 'Qodo', version: '1.0.0', apiVersion: 1, permissions: ['read-drawing'] };
 const code = 'await voltcad.query({});\n';
@@ -21,7 +22,7 @@ function pkgDir(tmp) {
 }
 
 test('imzalama aracı: signature.json başka dosyaya (sabit) bağlıysa o dosya ezilmez', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-'));
+  const tmp = tmpDir('vc-qodo-');
   try {
     execFileSync(process.execPath, ['tools/eklenti-imzala.mjs', 'anahtar', path.join(tmp, 'k')], { stdio: 'pipe' });
     const dir = pkgDir(tmp);
@@ -38,14 +39,14 @@ test('imzalama aracı: signature.json başka dosyaya (sabit) bağlıysa o dosya 
 });
 
 test('imzalama aracı: sembolik bağlı kod dosyası imzalanmaz', (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-'));
+  const tmp = tmpDir('vc-qodo-');
   try {
     execFileSync(process.execPath, ['tools/eklenti-imzala.mjs', 'anahtar', path.join(tmp, 'k')], { stdio: 'pipe' });
     const dir = pkgDir(tmp);
     const outside = path.join(tmp, 'disari.js');
     fs.writeFileSync(outside, 'gizli();\n');
     fs.rmSync(path.join(dir, 'main.js'));
-    try { fs.symlinkSync(outside, path.join(dir, 'main.js'), 'file'); } catch (err) { if (err.code === 'EPERM') { t.skip('sembolik bağ için yetki yok'); return; } throw err; }
+    if (!trySymlink(t, outside, path.join(dir, 'main.js'), 'file')) return;
     const r = tool('imzala', dir, path.join(tmp, 'k.key.pem'));
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /sembolik bağ/);
@@ -81,8 +82,10 @@ test('eklenti iletisi: aşırı büyük / derin argümanlar işleyiciye ulaşmad
 // ---- tools/libredwg-web-build/build.sh (gerçek emscripten derlemesi yapılmaz; sahte emcc + yerel git deposu)
 const BUILD = path.resolve('tools/libredwg-web-build/build.sh');
 const EMCC_OK = 'emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.1 (ac0578743420bcbe9a4f77d0b6599c25f8d43702)';
-const hasBash = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).status === 0;
 const fwd = (p) => p.replace(/\\/g, '/');
+// bash + git var mı ve bash depo yolunu görüyor mu? (Windows'ta PATH'te WSL'in bash.exe'si önce gelirse
+// C:/… yolları görünmez — o durumda test başarısız olmak yerine atlanır.)
+const hasBash = spawnSync('bash', ['-c', 'command -v git > /dev/null && test -f "$1"', 'bash', fwd(BUILD)], { encoding: 'utf8' }).status === 0;
 
 function buildEnv(tmp, emccLine, extra = {}) {
   const bin = path.join(tmp, 'bin');
@@ -104,7 +107,7 @@ function fakeRepo(tmp) {
 }
 
 test('build.sh: uygulanamayan yama derlemeyi durdurur ve yarım kaynak ağacı bırakmaz', { skip: !hasBash && 'bash yok' }, () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-b-'));
+  const tmp = tmpDir('vc-qodo-b-');
   try {
     const up = fakeRepo(tmp);
     const work = path.join(tmp, 'work');
@@ -116,7 +119,7 @@ test('build.sh: uygulanamayan yama derlemeyi durdurur ve yarım kaynak ağacı b
 });
 
 test('build.sh: LibreDWG commit\'i ve emcc sürümü sabit; uyuşmazsa durur', { skip: !hasBash && 'bash yok' }, () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-b-'));
+  const tmp = tmpDir('vc-qodo-b-');
   try {
     const up = fakeRepo(tmp);
     const work = path.join(tmp, 'work');
@@ -149,7 +152,7 @@ function fakeEmsdk(tmp) {
 }
 
 test('build.sh: emsdk commit\'i sabit; uyuşmazsa emsdk betiği çalıştırılmadan durur', { skip: (!hasBash && 'bash yok') || (hasEmcc && 'emcc PATH\'te (emsdk yolu çalışmaz)') }, () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-e-'));
+  const tmp = tmpDir('vc-qodo-e-');
   try {
     const up = fakeRepo(tmp);
     const em = fakeEmsdk(tmp);

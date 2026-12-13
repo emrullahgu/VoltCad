@@ -10,6 +10,7 @@ import { lookupFunction, listFunctions, registerFunction, compileCriterion, form
 import { ERR, isErr, errText, textToNumber, numToText, roundHalfAway, compareValues } from '../src/formula/values.js';
 import { VECTORS } from './formula-vectors.js';
 import { evalOnSheet, plain } from './formula-fixture.js';
+import { budget } from './_env.js';
 
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
 
@@ -247,7 +248,7 @@ test('başarım: 10⁴ hücrelik zincirde tek girdi değişikliği < 50 ms', () 
   }
   times.sort((a, b) => a - b);
   const med = times[2];
-  assert.ok(med < 50, `ortanca yeniden hesap ${med.toFixed(1)} ms (kurulum ${build.toFixed(0)} ms)`);
+  assert.ok(med < budget(50), `ortanca yeniden hesap ${med.toFixed(1)} ms (kurulum ${build.toFixed(0)} ms)`);
   // zincir ortasındaki değişiklik yalnız aşağı akışı hesaplar
   e.setFormula({ r: 9000, c: 0 }, '=A9000+2');
   assert.equal(e.stats.lastCount, 1000);
@@ -257,7 +258,7 @@ test('başarım: 10⁴ hücrelik zincirde tek girdi değişikliği < 50 ms', () 
   e2.batch(() => { for (let i = 0; i < N; i++) e2.setFormula({ r: i, c: 1 }, `=A${i + 1}*2+TOPLA($A$1:$A$10)`); });
   const t = performance.now();
   e2.touch([{ r: 3, c: 0 }]);
-  assert.ok(performance.now() - t < 200, 'yelpaze');
+  assert.ok(performance.now() - t < budget(200), 'yelpaze');
   assert.equal(e2.value({ r: 5, c: 1 }), 10 + 45);
 });
 

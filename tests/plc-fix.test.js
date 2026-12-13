@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/plc.js';
+import { budget } from './_env.js';
 
 const tpl = (id) => P.BUILTIN_TEMPLATES.find((t) => t.id === id);
 
@@ -75,7 +76,7 @@ test('autoAssign: sonuç eskisiyle aynı ve büyük çizimde doğrusal süre', (
   assert.equal(r.added.length, 2400);
   assert.equal(r.missing.length, 0);
   assert.equal(r.model.points.length, 2400);
-  assert.ok(ms < 2000, `800 cihaz / 2400 sinyal ${ms} ms sürdü (eskiden ~8 s)`);
+  assert.ok(ms < budget(2000), `800 cihaz / 2400 sinyal ${ms} ms sürdü (eskiden ~8 s)`);
   // kanal sırası: ilk cihaz ilk DI kartının 0, 1. kanalı; ilk DO kartının 0. kanalı
   const di0 = r.model.cards.find((c) => c.kind === 'DI' && c.slot === 1), do0 = r.model.cards.find((c) => c.kind === 'DO' && c.slot === 1);
   assert.deepEqual(r.added.slice(0, 3).map((a) => [a.card, a.ch]), [[di0.uid, 0], [di0.uid, 1], [do0.uid, 0]]);

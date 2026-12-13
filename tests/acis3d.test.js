@@ -21,6 +21,7 @@ import '../src/ext/dxfpass.js';
 import '../src/ext/region.js';
 import { acisView3dProvider } from '../src/ext/acis3d.js';
 import * as F from './acis3d-fixtures.js';
+import { budget } from './_env.js';
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
 const rel = (a, b) => Math.abs(a / b - 1);
@@ -410,7 +411,7 @@ test('acis3d: ince tor — yüz üçgen bütçesi ızgarayı seyreltir (donma yo
     assert.ok(n <= 130000, `açı ${angle}: ${n} üçgen`);
     assert.ok(t.report.coarse >= 1);
     assert.ok(rel(soupArea(t.tri), A) < 0.01, String(soupArea(t.tri)));
-    assert.ok(Date.now() - t0 < 4000, `açı ${angle}: ${Date.now() - t0} ms`);
+    assert.ok(Date.now() - t0 < budget(4000), `açı ${angle}: ${Date.now() - t0} ms`);
   }
   // olağan tor bütçeye takılmaz
   const r = tessellateModel(loadAcis(F.torus().B.sat(700)));

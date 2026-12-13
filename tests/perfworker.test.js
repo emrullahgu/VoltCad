@@ -17,6 +17,7 @@ import {
   GeomPacker, GeomAssembler, streamGeometry, stopGeometry, stopAllGeometry, geomStreamCount,
 } from '../src/perfworker.js';
 import { statsText } from '../src/ext/perfworker.js';
+import { budget } from './_env.js';
 
 const P = (x, y) => ({ x, y, z: 0 });
 
@@ -471,7 +472,7 @@ test('Parça süre sınırı her nesneden sonra denetlenir (yavaş INSERT dizisi
   assert.ok(msg.to - msg.from >= 1, 'en az bir nesne');
   assert.ok(msg.to - msg.from < 512, 'eski 512 nesnelik denetim aralığı aşılmamalı: ' + (msg.to - msg.from));
   assert.equal(msg.last, false);
-  assert.ok(dt < 500, 'parça süresi bütçeye yakın kalmalı: ' + dt.toFixed(1) + ' ms');
+  assert.ok(dt < budget(500), 'parça süresi bütçeye yakın kalmalı: ' + dt.toFixed(1) + ' ms');
 });
 
 test('GEOMWORKER=2 bekleme süresi dolunca zorlamalı "dur": işçi akışı arka planda sürmez', async () => {

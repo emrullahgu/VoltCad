@@ -21,6 +21,7 @@ import {
 } from '../src/fields.js';
 import { registry, setHost, savePathNeedsRewrite } from '../src/ext-api.js';
 import '../src/ext/dxfcompat.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import '../src/ext/fields.js'; // yazıcı / sonlandırıcı / yükleme ve çizdirme kancaları
 
 const NOW = new Date(2026, 10, 28, 14, 5, 9); // 28 Kasım 2026 Cumartesi 14:05:09
@@ -331,8 +332,8 @@ test('PDF: çizdirme kancası alanları günceller (çizdirme tarihi, pafta yaz�
 
 // ---------------------------------------------------------------- DXF gidiş-dönüş
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-fields-'));
+const EZPY = ezdxfPython(); const ez = !!EZPY;
+const tmp = tmpDir('vc-fields-');
 const wasmDir = fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url));
 const lib = await LibreDwg.create(wasmDir.endsWith(path.sep) ? wasmDir : wasmDir + path.sep);
 function reload(txt) {
@@ -410,7 +411,7 @@ test('DXF 2004 gidiş-dönüş: değer yazılır, şablon VOLTCAD_FIELD XDATA il
     const d2 = reload(txt2);
     assert.equal([...d2.items.values()].find((it) => it.e.type === 'TEXT').e._fld, 'Oda: %<NESNE:FODA1.ALAN|m2;2;+>%');
     if (ez) {
-      const r = JSON.parse(execFileSync('python3', ['-c', `import ezdxf,sys,json
+      const r = JSON.parse(execFileSync(EZPY, ['-c', `import ezdxf,sys,json
 from ezdxf import recover
 d,a=recover.readfile(sys.argv[1])
 t=[e for e in d.modelspace() if e.dxftype()=='TEXT'][0]
