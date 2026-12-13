@@ -1042,7 +1042,7 @@ app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/x
 // ---------- Komut takma adları (PGP benzeri) ----------
 app.aliases = (() => { try { return JSON.parse(localStorage.getItem('voltcad.aliases') || '{}'); } catch { return {}; } })();
 app.aliasDialog = () => openDlg((f, resolve, close) => {
-  const ta = h('textarea', { rows: 12, spellcheck: false, style: 'font-family:ui-monospace,Consolas,monospace' });
+  const ta = h('textarea', { rows: 12, spellcheck: false, style: 'font-family:var(--font-mono)' });
   ta.value = Object.entries(app.aliases).map(([a, c]) => `${a},*${c}`).join('\n') || '; Örnek:\n; CC,*COPY\n; KK,*TRIM\n; SY,*BLOKSAY';
   const ok = () => {
     const map = {};
@@ -2248,7 +2248,7 @@ async function renderLisp() {
   const box = $('#tab-lisp');
   const lib = await getLispLib();
   const cmds = [...lisp.globals.keys()].map((s) => s.name).filter((n) => n.startsWith('C:')).sort();
-  const input = h('textarea', { rows: 4, placeholder: '(command "LINE" \'(0 0) \'(100 0) "")\nCtrl+Enter: çalıştır', spellcheck: false, style: 'font-family:ui-monospace,Consolas,monospace;font-size:12px' });
+  const input = h('textarea', { rows: 4, placeholder: '(command "LINE" \'(0 0) \'(100 0) "")\nCtrl+Enter: çalıştır', spellcheck: false, style: 'font-family:var(--font-mono);font-size:12px' });
   const run = async () => {
     const src = input.value.trim(); if (!src) return;
     lispPrint('\n_$ ' + src.split('\n').join('\n   '));

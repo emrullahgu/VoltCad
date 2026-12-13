@@ -1,6 +1,8 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
+import { CAD_SANS } from './fontstack.js';
+import { isSecondaryClick, classifyWheel } from './platform.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
 import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
@@ -2378,7 +2380,7 @@ function previewEntity(ctx, r, ed, e) {
     } else if (p.t === 'text') {
       const px = p.h * r.view.s; if (px < 2) continue;
       const [x, y] = r.toScreen(p.x, p.y);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.rot); ctx.font = `${px / 0.716}px Arial`; ctx.textAlign = p.ha; ctx.textBaseline = p.va; ctx.fillText(p.str, 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.rot); ctx.font = `${px / 0.716}px ${CAD_SANS}`; ctx.textAlign = p.ha; ctx.textBaseline = p.va; ctx.fillText(p.str, 0, 0); ctx.restore();
     }
   }
   ctx.restore();

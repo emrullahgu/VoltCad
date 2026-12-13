@@ -2,7 +2,7 @@
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
-import { textProps } from './textltype.js';
+import { textProps, DEFAULT_FONT } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
 
@@ -174,7 +174,7 @@ function textWidth(str, h) {
   // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
   return (textMeasureRaw(str) / 100) * (h / CAP);
 }
-/** 100 px Arial ile ölçülen ham genişlik (önbellekli); textWidth bunun ölçeklenmiş halidir */
+/** 100 px Arial (yoksa metrik eşi; bkz. DEFAULT_FONT) ile ölçülen ham genişlik (önbellekli); textWidth bunun ölçeklenmiş halidir */
 export function textMeasureRaw(str) {
   measureTally++;
   if (measureLog) measureLog.add(str);
@@ -183,7 +183,7 @@ export function textMeasureRaw(str) {
     if (!measureCtx) {
       try {
         measureCtx = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas')).getContext('2d');
-        measureCtx.font = '100px Arial, sans-serif';
+        measureCtx.font = '100px ' + DEFAULT_FONT; // Arial; Linux'ta metrik eşi Liberation Sans (src/fontstack.js)
       } catch { measureCtx = { measureText: (t) => ({ width: t.length * 60 }) }; }
     }
     w = measureCtx.measureText(str).width;

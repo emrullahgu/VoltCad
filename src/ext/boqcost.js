@@ -299,7 +299,7 @@ function render(el) {
       h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: !!st.nested, onchange: (e) => set(() => { st.nested = e.target.checked; }) }), 'İç içe blokları say (COUNT ile aynı model)'),
       h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: !!st.linear, onchange: (e) => set(() => { st.linear = e.target.checked; }) }), 'Kanal / boru boylarını katmandan al'),
       h('label', {}, 'Katman kuralları'),
-      h('textarea', { rows: '3', style: 'width:100%;font-family:ui-monospace,Consolas,monospace;font-size:11px', title: 'Her satır: düzenli ifade => kalem adı (katman adında aranır, Türkçe karakter/büyük-küçük harf duyarsız)',
+      h('textarea', { rows: '3', style: 'width:100%;font-family:var(--font-mono);font-size:11px', title: 'Her satır: düzenli ifade => kalem adı (katman adında aranır, Türkçe karakter/büyük-küçük harf duyarsız)',
         onchange: (e) => set(() => { st.linearRules = e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((s) => { const [p, ...l] = s.split('=>'); return { pattern: p.trim(), label: (l.join('=>').trim() || p.trim()) }; }); }) },
       st.linearRules.map((r) => `${r.pattern} => ${r.label}`).join('\n'))));
 

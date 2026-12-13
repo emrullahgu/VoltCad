@@ -11,6 +11,7 @@
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
+import { CAD_SANS } from './fontstack.js';
 
 export const PALETTE_FORMAT = 'voltcad-palettes';
 export const PALETTE_VERSION = 1;
@@ -250,7 +251,7 @@ export function blockPreviewSvg(payload, size = 40) {
     if (++n > 4000) break;
     if (p.t === 'pl' && p.pts.length >= 4) { const a = []; for (let i = 0; i < p.pts.length; i += 2) a.push((i ? 'L' : 'M') + P(p.pts[i], p.pts[i + 1])); parts.push(`<path d="${a.join('')}${p.closed ? 'Z' : ''}" fill="none" stroke="currentColor" stroke-width="${sw.toPrecision(3)}"/>`); }
     else if (p.t === 'fill') for (const r of p.rings) { const a = []; for (let i = 0; i < r.length; i += 2) a.push((i ? 'L' : 'M') + P(r[i], r[i + 1])); parts.push(`<path d="${a.join('')}Z" fill="currentColor" stroke="none"/>`); }
-    else if (p.t === 'text' && p.str) parts.push(`<text x="${(+p.x).toFixed(4)}" y="${(-p.y).toFixed(4)}" font-size="${(+p.h).toFixed(4)}" fill="currentColor" font-family="Arial">${escXml(p.str)}</text>`);
+    else if (p.t === 'text' && p.str) parts.push(`<text x="${(+p.x).toFixed(4)}" y="${(-p.y).toFixed(4)}" font-size="${(+p.h).toFixed(4)}" fill="currentColor" font-family="${CAD_SANS}">${escXml(p.str)}</text>`);
   }
   const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, side = d + 2 * pad;
   return `<svg viewBox="${(cx - side / 2).toFixed(4)} ${(-cy - side / 2).toFixed(4)} ${side.toFixed(4)} ${side.toFixed(4)}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet">${parts.join('')}</svg>`;

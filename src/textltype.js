@@ -11,10 +11,13 @@
 //    Yazı, taşıyan öğenin SONUNDAN itibaren X (çizgi yönünde) ve Y (çizgiye dik) kadar kaydırılmış noktaya,
 //    sol-taban hizalı yerleştirilir; yükseklik = S × (stil sabit yüksekliği, 0 ise 1) × çizgi tipi ölçeği.
 
-export const DEFAULT_FONT = 'Arial, "Segoe UI", sans-serif';
-const SERIF = '"Times New Roman", Times, serif';
-const MONO = '"Courier New", Courier, monospace';
-const SCRIPT = '"Segoe Script", "Brush Script MT", cursive';
+import { CAD_SANS, CAD_SERIF, CAD_MONO, CAD_SCRIPT, CAD_NARROW } from './fontstack.js';
+
+// Yığınlar macOS/Linux yedeklerini içerir (Linux'ta Arial yerine metrik uyumlu Liberation Sans / Arimo): src/fontstack.js
+export const DEFAULT_FONT = CAD_SANS;
+const SERIF = CAD_SERIF;
+const MONO = CAD_MONO;
+const SCRIPT = CAD_SCRIPT;
 
 /** SHX tek çizgili vektör yazı tipleri → tarayıcı yazı tipi ailesi YAKLAŞIMI (SHX dosyası bulunmaz; glif ve metrikler farklıdır) */
 export const SHX_FONTS = {
@@ -32,10 +35,10 @@ const KIND_FAMILY = { sans: DEFAULT_FONT, mono: MONO, serif: SERIF, 'serif-itali
 
 /** Yaygın TrueType dosya adları → CSS aile adı */
 const TTF_FONTS = [
-  [/^arialn/, '"Arial Narrow", Arial, sans-serif'], [/^arial|^arialuni/, DEFAULT_FONT],
-  [/^times|^tnr/, SERIF], [/^cour/, MONO], [/^consola/, 'Consolas, ' + MONO],
-  [/^calibri/, 'Calibri, ' + DEFAULT_FONT], [/^cambria/, 'Cambria, ' + SERIF], [/^tahoma/, 'Tahoma, ' + DEFAULT_FONT],
-  [/^verdana/, 'Verdana, ' + DEFAULT_FONT], [/^segoeui/, '"Segoe UI", ' + DEFAULT_FONT],
+  [/^arialn/, CAD_NARROW], [/^arial|^arialuni/, DEFAULT_FONT],
+  [/^times|^tnr/, SERIF], [/^cour/, MONO], [/^consola/, "Consolas, 'Cascadia Mono', Menlo, " + MONO],
+  [/^calibri/, "Calibri, Carlito, " + DEFAULT_FONT], [/^cambria/, "Cambria, Caladea, " + SERIF], [/^tahoma/, 'Tahoma, ' + DEFAULT_FONT],
+  [/^verdana/, 'Verdana, ' + DEFAULT_FONT], [/^segoeui/, "'Segoe UI', system-ui, -apple-system, " + DEFAULT_FONT],
   [/^isoc[pt]eu|^isocp|^isoct/, DEFAULT_FONT],
 ];
 

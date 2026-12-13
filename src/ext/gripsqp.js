@@ -110,7 +110,7 @@ function injectStyle() {
 .vc-qp-grid input, .vc-qp-grid select, .vc-qp-grid textarea { padding: 3px 6px; font-size: 12px; }
 .vc-qp-grid textarea { min-height: 38px; }
 .vc-qp-grid input[type=checkbox] { width: auto; justify-self: start; }
-.vc-qp-grid .ro { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.vc-qp-grid .ro { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .vc-gmenu { position: absolute; z-index: 26; display: flex; flex-direction: column; min-width: 160px; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; padding: 3px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .vc-gmenu button { text-align: left; border: 0; background: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .vc-gmenu button:hover:not(:disabled) { background: var(--bg3); }

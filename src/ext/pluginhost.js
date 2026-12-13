@@ -490,7 +490,7 @@ async function securityDialog() {
   await openDlg((f, resolve, close) => {
     const go = (fn) => () => { again = fn; resolve(null); close(); };
     const sel = h('select', {}, ...[0, 1, 2].map((i) => h('option', { value: String(i), selected: i === SEC.secureload }, P.SECURELOAD_TEXT[i])));
-    const ta = h('textarea', { rows: 4, spellcheck: false, placeholder: 'C:\\Eklentilerim\\...\nD:\\Ortak\\VoltCAD', style: 'font-family:ui-monospace,Consolas,monospace;font-size:12px' });
+    const ta = h('textarea', { rows: 4, spellcheck: false, placeholder: 'C:\\Eklentilerim\\...\nD:\\Ortak\\VoltCAD', style: 'font-family:var(--font-mono);font-size:12px' });
     ta.value = SEC.trustedPaths.split(';').filter(Boolean).join('\n');
     const keys = trustedKeys(), lt = lispTrust();
     add(f, h('h2', {}, 'Eklenti güvenliği'),

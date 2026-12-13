@@ -7,6 +7,7 @@
 //   -GUNLUK, -GÜNLÜK, -JOURNAL                       [Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]
 // Sistem değişkenleri: VCJOURNAL (1/0 günlük açık/kapalı), LOGINNAME (salt okunur; -GUNLUK → U ile değişir).
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
+import { CAD_SANS } from '../fontstack.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerCommitHook,
   registry, setSysvar, getHost,
@@ -188,7 +189,7 @@ function drawPrims(ctx, r, prims) {
       const [x, y] = r.toScreen(p.x, p.y);
       const px = (p.h / 0.716) * r.view.s;
       if (px < 2 || px > 2000) continue;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-(p.rot || 0)); ctx.font = `${px}px Arial, sans-serif`; ctx.fillText(p.str, 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-(p.rot || 0)); ctx.font = `${px}px ${CAD_SANS}`; ctx.fillText(p.str, 0, 0); ctx.restore();
     }
   }
 }

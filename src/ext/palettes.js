@@ -274,20 +274,20 @@ function injectStyle() {
 .pal-head{display:flex;gap:4px;align-items:center;margin-bottom:6px}.pal-head select{flex:1;min-width:0}
 .pal-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px}
 .pal-item{position:relative}.pal-item[draggable=true]{cursor:grab}
-.pal-badge{min-height:34px;display:flex;align-items:center;justify-content:center;font:700 13px ui-monospace,Consolas,monospace;color:var(--accent2);max-width:100%;overflow:hidden;white-space:nowrap}
-.pal-kbd{position:absolute;top:1px;right:3px;font-size:8.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.pal-badge{min-height:34px;display:flex;align-items:center;justify-content:center;font:700 13px var(--font-mono);color:var(--accent2);max-width:100%;overflow:hidden;white-space:nowrap}
+.pal-kbd{position:absolute;top:1px;right:3px;font-size:8.5px;color:var(--muted);font-family:var(--font-mono)}
 .pal-ctl{display:flex;gap:2px;justify-content:center;margin-top:2px}
 .pal-ctl span{padding:0 4px;font-size:11px;line-height:16px;border-radius:4px;border:1px solid var(--line);background:var(--bg3);cursor:pointer}
 .pal-ctl span:hover{border-color:var(--accent)}
 .pal-swatch{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);display:flex;align-items:flex-end;justify-content:flex-end;margin:2px 0}
 .pal-swatch i{width:12px;height:12px;border-radius:50%;border:1px solid #0008;margin:2px}
 .pal-kv{display:grid;grid-template-columns:110px 1fr;gap:6px 8px;align-items:center}.pal-kv>label{color:var(--muted);font-size:12px}
-.pal-mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.pal-mono{font-family:var(--font-mono);font-size:12px}
 .pal-msg{font-size:12px;color:var(--muted);white-space:pre-wrap}.pal-msg.bad{color:var(--danger)}.pal-msg.ok{color:var(--ok)}
 .pal-sc{width:100%;border-collapse:collapse;font-size:12px}.pal-sc td{padding:3px 5px;border-bottom:1px solid var(--line);vertical-align:top}
-.pal-sc td:first-child{white-space:nowrap;font-family:ui-monospace,Consolas,monospace;color:var(--accent2)}
+.pal-sc td:first-child{white-space:nowrap;font-family:var(--font-mono);color:var(--accent2)}
 .pal-scroll{max-height:200px;overflow:auto}
-.pal-capture{font-family:ui-monospace,Consolas,monospace;cursor:pointer}
+.pal-capture{font-family:var(--font-mono);cursor:pointer}
 details.pal-more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px 0}`;
   document.head.append(Object.assign(document.createElement('style'), { id: 'pal-style', textContent: css }));
 }

@@ -329,7 +329,7 @@ function injectStyle() {
 .vc-osm { position: absolute; z-index: 28; display: flex; flex-direction: column; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; padding: 3px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .vc-osm button { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; padding: 4px 10px 4px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; color: inherit; font: inherit; }
 .vc-osm button:hover { background: var(--bg3); }
-.vc-osm button kbd { margin-left: auto; color: var(--muted); font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+.vc-osm button kbd { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--font-mono); }
 .vc-osm hr { border: 0; border-top: 1px solid var(--line); margin: 3px 4px; }
 .vc-osm canvas, .vc-osn-grid canvas { width: 18px; height: 18px; flex: none; }
 .vc-osn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 10px 0; }
