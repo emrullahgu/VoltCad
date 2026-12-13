@@ -17,6 +17,8 @@
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
 import { isMod, isModClick } from '../platform.js';
+import * as i18n from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
 const lower = (s) => String(s ?? '').toLocaleLowerCase('tr-TR');
@@ -54,6 +56,9 @@ export function parseBool(text) {
   const s = lower(String(text ?? '').trim());
   if (TRUE_WORDS.has(s)) return true;
   if (FALSE_WORDS.has(s)) return false;
+  // arayüz dilindeki gösterim (formatCell: t('evet') / t('hayır')) geri okunabilsin
+  if (s === lower(t('evet'))) return true;
+  if (s === lower(t('hayır'))) return false;
   return null;
 }
 
@@ -78,18 +83,18 @@ export function parseCell(col, input, row = null) {
   if (t === 'num' || t === 'int') {
     const n = typeof input === 'number' ? input : input == null ? null : parseNumber(input);
     if (n == null) {
-      if (!col.nullable) return { ok: false, error: `${col.label || col.key}: sayı gerekli` };
+      if (!col.nullable) return { ok: false, error: i18n.t('{label}: sayı gerekli', { label: col.label || col.key }) };
       value = null;
     } else {
-      if (!Number.isFinite(n)) return { ok: false, error: `${col.label || col.key}: geçersiz sayı "${input}"` };
-      if (t === 'int' && !Number.isInteger(n)) return { ok: false, error: `${col.label || col.key}: tam sayı gerekli` };
-      if (col.min != null && n < col.min) return { ok: false, error: `${col.label || col.key}: en az ${col.min}` };
-      if (col.max != null && n > col.max) return { ok: false, error: `${col.label || col.key}: en çok ${col.max}` };
+      if (!Number.isFinite(n)) return { ok: false, error: i18n.t('{label}: geçersiz sayı "{input}"', { label: col.label || col.key, input }) };
+      if (t === 'int' && !Number.isInteger(n)) return { ok: false, error: i18n.t('{label}: tam sayı gerekli', { label: col.label || col.key }) };
+      if (col.min != null && n < col.min) return { ok: false, error: i18n.t('{label}: en az {min}', { label: col.label || col.key, min: col.min }) };
+      if (col.max != null && n > col.max) return { ok: false, error: i18n.t('{label}: en çok {max}', { label: col.label || col.key, max: col.max }) };
       value = n;
     }
   } else if (t === 'bool') {
     const b = parseBool(input);
-    if (b == null) return { ok: false, error: `${col.label || col.key}: evet/hayır bekleniyor ("${input}")` };
+    if (b == null) return { ok: false, error: i18n.t('{label}: evet/hayır bekleniyor ("{input}")', { label: col.label || col.key, input }) };
     value = b;
   } else if (t === 'enum') {
     const opts = optionsOf(col);
@@ -97,11 +102,11 @@ export function parseCell(col, input, row = null) {
     const hit = opts.find((o) => String(o.value) === s) || opts.find((o) => lower(o.value) === lower(s) || lower(o.label) === lower(s));
     if (!hit) {
       if (s === '' && col.nullable) value = null;
-      else return { ok: false, error: `${col.label || col.key}: "${s}" geçerli değil (${opts.slice(0, 8).map((o) => o.label).join(', ')}${opts.length > 8 ? '…' : ''})` };
+      else return { ok: false, error: i18n.t('{label}: "{value}" geçerli değil ({options}{more})', { label: col.label || col.key, value: s, options: opts.slice(0, 8).map((o) => o.label).join(', '), more: opts.length > 8 ? '…' : '' }) };
     } else value = hit.value;
   } else {
     value = input == null ? '' : String(input);
-    if (col.maxLength && value.length > col.maxLength) return { ok: false, error: `${col.label || col.key}: en çok ${col.maxLength} karakter` };
+    if (col.maxLength && value.length > col.maxLength) return { ok: false, error: i18n.t('{label}: en çok {maxLength} karakter', { label: col.label || col.key, maxLength: col.maxLength }) };
   }
   if (typeof col.validate === 'function') {
     let msg = null;
@@ -117,7 +122,7 @@ export function formatCell(col, v, { decimalComma = true, copy = false } = {}) {
   if (typeof col?.format === 'function' && !copy) { try { return String(col.format(v) ?? ''); } catch { /* düz biçime düş */ } }
   const t = col?.type || 'text';
   if (typeof v === 'number') return numText(v, decimalComma, copy ? null : col?.digits ?? null);
-  if (typeof v === 'boolean') return v ? 'evet' : 'hayır';
+  if (typeof v === 'boolean') return v ? i18n.t('evet') : i18n.t('hayır');
   if (t === 'enum') { const o = optionsOf(col).find((x) => x.value === v); return o ? (copy ? String(o.value) : o.label) : String(v); }
   if (typeof v === 'object') { try { return JSON.stringify(v); } catch { return String(v); } }
   return String(v);
@@ -439,7 +444,7 @@ export class GridModel {
    * ya da {key, colKey, …}. Salt okunur hücreler atlanır; geçersiz girdiler uygulanmaz ve errors'a yazılır.
    * @returns {{applied: number, skipped: number, errors: {vr, c, key, colKey, error}[]}}
    */
-  applyBatch(items, label = 'Düzenleme') {
+  applyBatch(items, label = t('Düzenleme')) {
     const step = { label, cells: [] };
     const errors = [];
     let applied = 0, skipped = 0;
@@ -486,8 +491,8 @@ export class GridModel {
 
   /** Tek hücre (metin girdisi) */
   setCell(vr, c, text) {
-    if (this.isReadOnly(vr, c)) return { ok: false, error: 'Salt okunur hücre' };
-    const r = this.applyBatch([{ vr, c, text }], 'Hücre');
+    if (this.isReadOnly(vr, c)) return { ok: false, error: t('Salt okunur hücre') };
+    const r = this.applyBatch([{ vr, c, text }], t('Hücre'));
     return r.errors.length ? { ok: false, error: r.errors[0].error } : { ok: true };
   }
 
@@ -504,13 +509,13 @@ export class GridModel {
 
   /** Seçili hücreleri boşaltır (sayı sütununda boş izinli değilse hata) */
   clearSelection() {
-    return this.applyBatch(this._cellsOf(this.rects()).filter(({ vr, c }) => !this.isReadOnly(vr, c)).map(({ vr, c }) => ({ vr, c, text: this.columns[c].type === 'bool' ? 'hayır' : '' })), 'Temizle');
+    return this.applyBatch(this._cellsOf(this.rects()).filter(({ vr, c }) => !this.isReadOnly(vr, c)).map(({ vr, c }) => ({ vr, c, text: this.columns[c].type === 'bool' ? 'hayır' : '' })), t('Temizle'));
   }
   /** Seçili hücrelerdeki bekleyen düzenlemeleri geri çevirir (özgün değere döner) */
   revertSelection() {
     const items = [];
     for (const { vr, c } of this._cellsOf(this.rects())) if (this.isEdited(vr, c)) items.push({ vr, c, value: this.baseOf(this.rowAt(vr), this.columns[c]) });
-    return this.applyBatch(items, 'Özgün değer');
+    return this.applyBatch(items, t('Özgün değer'));
   }
 
   /**
@@ -528,7 +533,7 @@ export class GridModel {
         for (let vr = from; vr <= r.r1; vr++) if (!this.isReadOnly(vr, c)) items.push({ vr, c, value: v ?? (this.columns[c].type === 'text' ? '' : null) });
       }
     }
-    return this.applyBatch(items, 'Aşağı doldur');
+    return this.applyBatch(items, t('Aşağı doldur'));
   }
 
   /** Birincil aralık → TSV (Excel'e yapıştırılabilir; sayılar decimalComma'ya göre) */
@@ -580,7 +585,7 @@ export class GridModel {
       }
       area = { r0: R.r0, c0: R.c0, r1: Math.min(this.rowCount - 1, R.r0 + dr - 1), c1: Math.min(this.colCount - 1, R.c0 + dc - 1) };
     }
-    const res = this.applyBatch(items, 'Yapıştır');
+    const res = this.applyBatch(items, t('Yapıştır'));
     if (area) { this.sel.ranges = [area]; this.sel.active = { r: area.r0, c: area.c0 }; this._emit('sel'); }
     return { ...res, rows: dr, cols: dc, clipped };
   }
@@ -706,7 +711,7 @@ export function createGrid(host, model, opt = {}) {
   const sp = mk('div', 'vg-sp'), rowsEl = mk('div', 'vg-rows');
   sp.append(rowsEl); body.append(sp);
   const status = mk('div', 'vg-status');
-  const kb = mk('textarea', 'vg-kb', { 'aria-label': 'Veri tablosu', autocomplete: 'off', spellcheck: 'false', tabindex: '0' });
+  const kb = mk('textarea', 'vg-kb', { 'aria-label': t('Veri tablosu'), autocomplete: 'off', spellcheck: 'false', tabindex: '0' });
   root.append(kb, headWrap, body, status);
   host.append(root);
 
@@ -718,15 +723,15 @@ export function createGrid(host, model, opt = {}) {
   function drawHead() {
     const w = widths();
     const so = (k) => { const i = model.sort.findIndex((s) => s.key === k); if (i < 0) return ''; return `${model.sort[i].dir === 'asc' ? '▲' : '▼'}${model.sort.length > 1 ? i + 1 : ''}`; };
-    head.innerHTML = (GUT ? `<div class="vg-h" style="width:${GUT}px;cursor:default" title="Satır">#</div>` : '') + model.columns.map((c, i) =>
-      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' (salt okunur)' : ''} — tıkla: sırala, Shift+tıkla: ikincil sıralama">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:.6">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
+    head.innerHTML = (GUT ? `<div class="vg-h" style="width:${GUT}px;cursor:default" title="${esc(t('Satır'))}">#</div>` : '') + model.columns.map((c, i) =>
+      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' ' + esc(t('(salt okunur)')) : ''} — ${esc(t('tıkla: sırala, Shift+tıkla: ikincil sıralama'))}">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:.6">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
     // süzgeç satırı (değerler korunur)
     const old = new Map([...frow.querySelectorAll('input')].map((x) => [x.dataset.k, x]));
     frow.replaceChildren();
-    if (GUT) { const g = mk('div', 'vg-f'); g.style.width = GUT + 'px'; g.title = 'Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'; g.textContent = '⧩'; g.style.textAlign = 'center'; frow.append(g); }
+    if (GUT) { const g = mk('div', 'vg-f'); g.style.width = GUT + 'px'; g.title = t('Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'); g.textContent = '⧩'; g.style.textAlign = 'center'; frow.append(g); }
     model.columns.forEach((c, i) => {
       const cell = mk('div', 'vg-f'); cell.style.width = w[i] + 'px';
-      const inp = old.get(c.key) || mk('input', '', { type: 'text', placeholder: 'süz…' });
+      const inp = old.get(c.key) || mk('input', '', { type: 'text', placeholder: t('süz…') });
       inp.dataset.k = c.key;
       if (!old.has(c.key)) inp.value = model.filters[c.key] || '';
       cell.append(inp); frow.append(cell);
@@ -737,10 +742,10 @@ export function createGrid(host, model, opt = {}) {
   function drawStatus() {
     const st = model.selectionStats();
     const R = model.primary();
-    const parts = [`${model.rowCount.toLocaleString('tr-TR')} / ${model.totalRows.toLocaleString('tr-TR')} satır`];
-    parts.push(`seçim ${R.r1 - R.r0 + 1}×${R.c1 - R.c0 + 1}${model.sel.ranges.length > 1 ? ` (+${model.sel.ranges.length - 1} aralık)` : ''}`);
-    if (st.numeric > 1) parts.push(`Σ ${numText(st.sum, model.decimalComma)} · ort. ${numText(st.avg, model.decimalComma)} · en az ${numText(st.min, model.decimalComma)} · en çok ${numText(st.max, model.decimalComma)}`);
-    parts.push(`${model.editCount} bekleyen değişiklik`);
+    const parts = [t('{shown} / {total} satır', { shown: model.rowCount.toLocaleString(numLocale()), total: model.totalRows.toLocaleString(numLocale()) })];
+    parts.push(t('seçim {rows}×{cols}', { rows: R.r1 - R.r0 + 1, cols: R.c1 - R.c0 + 1 }) + (model.sel.ranges.length > 1 ? ' ' + t('(+{n} aralık)', { n: model.sel.ranges.length - 1 }) : ''));
+    if (st.numeric > 1) parts.push(t('Σ {sum} · ort. {avg} · en az {min} · en çok {max}', { sum: numText(st.sum, model.decimalComma), avg: numText(st.avg, model.decimalComma), min: numText(st.min, model.decimalComma), max: numText(st.max, model.decimalComma) }));
+    parts.push(t('{editCount} bekleyen değişiklik', { editCount: model.editCount }));
     const extra = opt.statusExtra?.(model);
     if (extra) parts.push(extra);
     status.innerHTML = parts.map((p) => `<span>${esc(p)}</span>`).join('') + (msg ? `<span class="${msgErr ? 'err' : ''}" title="${esc(msg)}">${esc(msg)}</span>` : '');
@@ -802,8 +807,8 @@ export function createGrid(host, model, opt = {}) {
   const setStatus = (text, err = false) => { msg = text || ''; msgErr = err; drawStatus(); };
   const focus = () => { try { kb.focus({ preventScroll: true }); } catch { kb.focus(); } };
   const reportBatch = (r, what) => {
-    if (r.errors?.length) setStatus(`${what}: ${r.applied} hücre; ${r.errors.length} geçersiz — ${r.errors[0].error}`, true);
-    else setStatus(`${what}: ${r.applied} hücre${r.skipped ? `, ${r.skipped} salt okunur atlandı` : ''}${r.clipped ? ' (tablo kenarında kırpıldı)' : ''}`);
+    if (r.errors?.length) setStatus(t('{what}: {applied} hücre; {invalid} geçersiz — {error}', { what, applied: r.applied, invalid: r.errors.length, error: r.errors[0].error }), true);
+    else setStatus(t('{what}: {applied} hücre', { what, applied: r.applied }) + (r.skipped ? t(', {skipped} salt okunur atlandı', { skipped: r.skipped }) : '') + (r.clipped ? ' ' + t('(tablo kenarında kırpıldı)') : ''));
   };
 
   // ---------------- satır içi düzenleyici
@@ -826,7 +831,7 @@ export function createGrid(host, model, opt = {}) {
     if (editor) return;
     const { r: vr, c } = model.sel.active;
     if (!model.rowCount || !model.colCount) return;
-    if (model.isReadOnly(vr, c)) { setStatus('Salt okunur hücre', true); return; }
+    if (model.isReadOnly(vr, c)) { setStatus(t('Salt okunur hücre'), true); return; }
     const col = model.columns[c];
     scrollTo(vr, c);
     let el;
@@ -922,12 +927,12 @@ export function createGrid(host, model, opt = {}) {
   });
   frow.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); if (e.key === 'Escape') { e.target.value = ''; model.setFilter(e.target.dataset.k, ''); request(); } focus(); } });
 
-  kb.addEventListener('copy', (e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', model.copy()); setStatus('Kopyalandı (Excel\'e yapıştırılabilir)'); });
-  kb.addEventListener('cut', (e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', model.copy()); reportBatch(model.clearSelection(), 'Kes'); request(); });
+  kb.addEventListener('copy', (e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', model.copy()); setStatus(t('Kopyalandı (Excel\'e yapıştırılabilir)')); });
+  kb.addEventListener('cut', (e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', model.copy()); reportBatch(model.clearSelection(), t('Kes')); request(); });
   kb.addEventListener('paste', (e) => {
     e.preventDefault();
-    const t = e.clipboardData?.getData('text/plain') ?? '';
-    reportBatch(model.paste(t), 'Yapıştır');
+    const txt = e.clipboardData?.getData('text/plain') ?? '';
+    reportBatch(model.paste(txt), t('Yapıştır'));
     const a = model.sel.active; scrollTo(a.r, a.c); request();
   });
   // pano olaylarının yalnız ızgara odaktayken çalışması için seçili metin tutulur
@@ -963,12 +968,12 @@ export function createGrid(host, model, opt = {}) {
       else { openEditor(); void col; return void e.preventDefault(); }
     } else if (k === ' ' && !ctrl && model.columns[model.sel.active.c]?.type === 'bool') {
       const { r, c } = model.sel.active;
-      reportBatch(model.applyBatch([{ vr: r, c, value: !model.value(r, c) }], 'Onay'), 'Değiştir');
-    } else if (k === 'Delete' || k === 'Backspace') reportBatch(model.clearSelection(), 'Temizle');
+      reportBatch(model.applyBatch([{ vr: r, c, value: !model.value(r, c) }], t('Onay')), t('Değiştir'));
+    } else if (k === 'Delete' || k === 'Backspace') reportBatch(model.clearSelection(), t('Temizle'));
     else if (ctrl && (k === 'a' || k === 'A')) model.selectAll();
-    else if (ctrl && (k === 'd' || k === 'D')) reportBatch(model.fillDown(), 'Aşağı doldur');
-    else if (ctrl && !e.shiftKey && (k === 'z' || k === 'Z')) { const l = model.undo(); setStatus(l ? `Geri alındı: ${l}` : 'Geri alınacak düzenleme yok'); }
-    else if (ctrl && ((k === 'y' || k === 'Y') || (e.shiftKey && (k === 'z' || k === 'Z')))) { const l = model.redo(); setStatus(l ? `Yinelendi: ${l}` : 'Yinelenecek düzenleme yok'); }
+    else if (ctrl && (k === 'd' || k === 'D')) reportBatch(model.fillDown(), t('Aşağı doldur'));
+    else if (ctrl && !e.shiftKey && (k === 'z' || k === 'Z')) { const l = model.undo(); setStatus(l ? t('Geri alındı: {l}', { l }) : t('Geri alınacak düzenleme yok')); }
+    else if (ctrl && ((k === 'y' || k === 'Y') || (e.shiftKey && (k === 'z' || k === 'Z')))) { const l = model.redo(); setStatus(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek düzenleme yok')); }
     else if (ctrl && (k === 'c' || k === 'C' || k === 'x' || k === 'X' || k === 'v' || k === 'V')) { primeClipboard(); return; } // tarayıcı copy/cut/paste olayını üretir
     else if (k === 'Escape') { if (model.sel.ranges.length > 1 || model.primary().r1 !== model.primary().r0 || model.primary().c1 !== model.primary().c0) { model.select(model.sel.active.r, model.sel.active.c); } else handled = false; }
     else if (k.length === 1 && !ctrl && !e.altKey) { openEditor(k); e.preventDefault(); return; }
