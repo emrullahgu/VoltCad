@@ -15,6 +15,7 @@
 // Kurulum: kutulanmış yüzey alanı sezgiseli (binned SAH, 16 kutu; MacDonald ve Booth 1990, Wald 2007), en çok `leafSize`
 // üçgenli yapraklar. Işın–üçgen: Möller–Trumbore (1997), çift yüzlü; eşit t'de küçük üçgen no'su kazanır (kaba kuvvetle
 // bire bir aynı sonuç için belirlenimci kural).
+import { N_ } from '../i18n.js';
 const BINS = 16;
 
 /** Üçgen çorbasını (9·m) ya da konum + indeks dizisini Float64Array üçgen çorbasına çevirir */
@@ -168,7 +169,7 @@ export function bvhTransferables(B) {
 
 /** Yapılandırılmış klondan gelen düz nesneyi BVH olarak doğrular (alanlar zaten tipli dizidir) */
 export function reviveBVH(o) {
-  if (!o || o.kind !== 'vcbvh') throw new Error('Geçersiz BVH verisi');
+  if (!o || o.kind !== 'vcbvh') throw new Error(N_('Geçersiz BVH verisi'));
   for (const k of ['tris', 'order', 'bounds', 'left', 'right', 'start', 'count']) if (!ArrayBuffer.isView(o[k])) throw new Error(`BVH alanı eksik: ${k}`);
   return o;
 }
@@ -456,9 +457,9 @@ export function weldVertices(tris, tol = 0) {
 /** Düzlem tanımını {n (birim), c} biçimine çevirir: n·x = c */
 export function normalizePlane(plane) {
   const n0 = plane.normal || plane.n;
-  if (!n0) throw new Error('Düzlem normali gerekli');
+  if (!n0) throw new Error(N_('Düzlem normali gerekli'));
   const l = Math.hypot(n0[0], n0[1], n0[2]);
-  if (!(l > 0)) throw new Error('Düzlem normali sıfır');
+  if (!(l > 0)) throw new Error(N_('Düzlem normali sıfır'));
   const n = [n0[0] / l, n0[1] / l, n0[2] / l];
   let c;
   if (plane.point || plane.p) { const p = plane.point || plane.p; c = n[0] * p[0] + n[1] * p[1] + n[2] * p[2]; }

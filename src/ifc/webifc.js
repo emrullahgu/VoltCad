@@ -11,6 +11,7 @@
 // {geometryExpressID, flatTransformation: number[16] (sütun düzeni)}; GetGeometry(modelID, id) → {GetVertexData(),
 // GetVertexDataSize(), GetIndexData(), GetIndexDataSize()}; GetVertexArray / GetIndexArray; köşe düzeni [x,y,z,nx,ny,nz].
 // web-ifc ağları Y yukarı ve metre olarak verir (varsayılan ayarlar); burada Z yukarıya çevrilir: (x, y, z)_Z = (x, −z, y).
+import { N_ } from '../i18n.js';
 
 /**
  * web-ifc ile eleman üçgenleri.
@@ -21,7 +22,7 @@
  */
 export async function webIfcGeometry(bytes, mod, { yUp = true, wasmPath = null } = {}) {
   const Api = mod?.IfcAPI;
-  if (typeof Api !== 'function') throw new Error('web-ifc modülü geçersiz (IfcAPI yok)');
+  if (typeof Api !== 'function') throw new Error(N_('web-ifc modülü geçersiz (IfcAPI yok)'));
   const api = new Api();
   if (wasmPath && typeof api.SetWasmPath === 'function') api.SetWasmPath(wasmPath);
   await api.Init();
