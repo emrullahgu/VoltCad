@@ -15,10 +15,11 @@
 // Olaylar (on): {type: 'change', name, old, value, source} — yalnız değer gerçekten değişince; {type: 'define', name}.
 // Değişiklik olayları uygulamada işlem günlüğüne (journal) yazılır (src/ext/actrec.js).
 import { DOC_VARS, wcmatch } from './ops.js';
+import { t, tn } from './i18n.js';
 
 export const SYSVAR_SCOPES = ['session', 'drawing', 'registry'];
 export const SYSVAR_TYPES = ['int', 'real', 'string', 'point'];
-export const SCOPE_LABELS = { session: 'oturum', drawing: 'çizim', registry: 'kullanıcı' };
+export const SCOPE_LABELS = { session: t('oturum'), drawing: t('çizim'), registry: t('kullanıcı') };
 export const REGISTRY_KEY = 'voltcad.sysvars';
 
 const same = (a, b) => a === b || (a != null && b != null && typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
@@ -43,21 +44,21 @@ export function normalizeTyped(e, v) {
   const k = e.name;
   if (e.type === 'int' || e.type === 'real') {
     const n = toNumber(v);
-    if (!Number.isFinite(n)) throw new Error(`${k}: sayı bekleniyordu`);
-    if (e.type === 'int' && !Number.isInteger(n)) throw new Error(`${k}: tam sayı bekleniyordu`);
-    if (e.min != null && n < e.min) throw new Error(`${k}: en az ${e.min} olmalı`);
-    if (e.max != null && n > e.max) throw new Error(`${k}: en çok ${e.max} olmalı`);
-    if (Array.isArray(e.values) && !e.values.includes(n)) throw new Error(`${k}: geçerli değerler ${e.values.join(', ')}`);
+    if (!Number.isFinite(n)) throw new Error(t('{name}: sayı bekleniyordu', { name: k }));
+    if (e.type === 'int' && !Number.isInteger(n)) throw new Error(t('{name}: tam sayı bekleniyordu', { name: k }));
+    if (e.min != null && n < e.min) throw new Error(t('{name}: en az {min} olmalı', { name: k, min: e.min }));
+    if (e.max != null && n > e.max) throw new Error(t('{name}: en çok {max} olmalı', { name: k, max: e.max }));
+    if (Array.isArray(e.values) && !e.values.includes(n)) throw new Error(t('{name}: geçerli değerler {values}', { name: k, values: e.values.join(', ') }));
     return n;
   }
   if (e.type === 'point') {
     const a = Array.isArray(v) ? v.map(toNumber) : String(v ?? '').split(/[,;]/).map(toNumber);
-    if (a.length < 2 || a.length > 3 || a.some((x) => !Number.isFinite(x))) throw new Error(`${k}: nokta bekleniyordu (x,y[,z])`);
+    if (a.length < 2 || a.length > 3 || a.some((x) => !Number.isFinite(x))) throw new Error(t('{name}: nokta bekleniyordu (x,y[,z])', { name: k }));
     return [a[0], a[1], a[2] ?? 0];
   }
   const s = String(v ?? '');
-  if (e.maxLength != null && s.length > e.maxLength) throw new Error(`${k}: en çok ${e.maxLength} karakter`);
-  if (Array.isArray(e.values) && !e.values.some((x) => String(x).toUpperCase() === s.toUpperCase())) throw new Error(`${k}: geçerli değerler ${e.values.join(', ')}`);
+  if (e.maxLength != null && s.length > e.maxLength) throw new Error(t('{name}: en çok {n} karakter', { name: k, n: e.maxLength }));
+  if (Array.isArray(e.values) && !e.values.some((x) => String(x).toUpperCase() === s.toUpperCase())) throw new Error(t('{name}: geçerli değerler {values}', { name: k, values: e.values.join(', ') }));
   return s;
 }
 
@@ -93,7 +94,7 @@ export class SysvarTable {
   /** Değişken tanımlar ya da yeniden tanımlar (registerSysvar ile aynı biçim); kayıt nesnesini döndürür */
   define(name, spec = {}) {
     const k = up(name);
-    if (!k) throw new Error('Sistem değişkeni adı boş olamaz');
+    if (!k) throw new Error(t('Sistem değişkeni adı boş olamaz'));
     const table = this;
     const e = { type: 'real', desc: '', ...spec, name: k, scope: SYSVAR_SCOPES.includes(spec.scope) ? spec.scope : 'session' };
     e.typed = 'type' in spec || spec.min != null || spec.max != null || Array.isArray(spec.values);
@@ -124,8 +125,8 @@ export class SysvarTable {
   /** Doğrular; bilinmeyen / salt okunur değişkende Error */
   normalize(n, v) {
     const e = this.entry(n);
-    if (!e) throw new Error(`Bilinmeyen sistem değişkeni: ${n}`);
-    if (e.readOnly) throw new Error(`${e.name} salt okunurdur`);
+    if (!e) throw new Error(t('Bilinmeyen sistem değişkeni: {name}', { name: n }));
+    if (e.readOnly) throw new Error(t('{name} salt okunurdur', { name: e.name }));
     return this.normalizeEntry(e, v);
   }
 
@@ -244,58 +245,58 @@ const docVar = (k, desc, scope = 'drawing') => ({
 /** Çizim başlığında saklanan kullanıcı değişkeni ($USERI1…5, $USERR1…5) */
 const headerVar = (k, type) => ({
   type, scope: 'drawing', init: 0, dxf: true,
-  desc: `Kullanıcı ${type === 'int' ? 'tam sayı' : 'gerçek sayı'} değişkeni (çizimle ve DXF başlığında $${k} olarak saklanır)`,
+  desc: type === 'int' ? t('Kullanıcı tam sayı değişkeni (çizimle ve DXF başlığında ${name} olarak saklanır)', { name: k }) : t('Kullanıcı gerçek sayı değişkeni (çizimle ve DXF başlığında ${name} olarak saklanır)', { name: k }),
   get: (c) => { const h = docOf(c) ? hdr(c) : null; if (!h) return undefined; const v = Number(h[k] ?? 0); return Number.isFinite(v) ? v : 0; },
   set: (v, c) => { const h = docOf(c) ? hdr(c) : null; if (h) h[k] = v; },
-  normalize: (v) => { const n = toNumber(v); if (!Number.isFinite(n)) throw new Error(`${k}: sayı bekleniyordu`); if (type === 'int' && !(Number.isInteger(n) && Math.abs(n) <= 32767)) throw new Error(`${k}: -32767…32767 arası tam sayı olmalı`); return n; },
+  normalize: (v) => { const n = toNumber(v); if (!Number.isFinite(n)) throw new Error(t('{name}: sayı bekleniyordu', { name: k })); if (type === 'int' && !(Number.isInteger(n) && Math.abs(n) <= 32767)) throw new Error(t('{name}: -32767…32767 arası tam sayı olmalı', { name: k })); return n; },
 });
 
 export const BUILTIN_SYSVARS = {
   CLAYER: {
-    type: 'string', scope: 'drawing', desc: 'Geçerli katman',
+    type: 'string', scope: 'drawing', desc: t('Geçerli katman'),
     get: (c) => c.editor?.currentLayer,
-    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error('katman yok: ' + v); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
-    normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error('CLAYER: katman adı boş olamaz'); return s; },
+    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
+    normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error(t('CLAYER: katman adı boş olamaz')); return s; },
   },
   CECOLOR: {
-    type: 'string', scope: 'drawing', desc: 'Yeni nesne rengi (BYLAYER, BYBLOCK ya da ACI 1–255)',
+    type: 'string', scope: 'drawing', desc: t('Yeni nesne rengi (BYLAYER, BYBLOCK ya da ACI 1–255)'),
     get: (c) => { const n = c.editor?.currentColor; if (n == null) return undefined; return n === 256 ? 'BYLAYER' : n === 0 ? 'BYBLOCK' : String(n); },
     set: (v, c) => { if (c.editor) c.editor.currentColor = /bylayer/i.test(v) ? 256 : /byblock/i.test(v) ? 0 : Number(v); },
-    normalize: (v) => { const s = String(typeof v === 'bigint' ? Number(v) : v ?? '').trim(); if (/^(bylayer|byblock)$/i.test(s)) return s.toUpperCase(); const n = Number(s); if (!(Number.isInteger(n) && n >= 0 && n <= 256)) throw new Error('CECOLOR: BYLAYER, BYBLOCK ya da 1–255'); return String(n); },
+    normalize: (v) => { const s = String(typeof v === 'bigint' ? Number(v) : v ?? '').trim(); if (/^(bylayer|byblock)$/i.test(s)) return s.toUpperCase(); const n = Number(s); if (!(Number.isInteger(n) && n >= 0 && n <= 256)) throw new Error(t('CECOLOR: BYLAYER, BYBLOCK ya da 1–255')); return String(n); },
   },
   TEXTSIZE: {
-    type: 'real', scope: 'drawing', desc: 'Varsayılan yazı yüksekliği',
+    type: 'real', scope: 'drawing', desc: t('Varsayılan yazı yüksekliği'),
     get: (c) => c.app?.textHeight || c.editor?.defaultTextHeight?.(),
     set: (v, c) => { if (c.app) c.app.textHeight = v; },
-    normalize: (v) => { const n = toNumber(v); if (!(n > 0)) throw new Error('TEXTSIZE sıfırdan büyük olmalı'); return n; },
+    normalize: (v) => { const n = toNumber(v); if (!(n > 0)) throw new Error(t('TEXTSIZE sıfırdan büyük olmalı')); return n; },
   },
   // OSNAP eklentisinin sürekli yakalama maskesi (yoksa sabit 4133); F3 kapalıyken 16384 biti (AutoCAD).
   // 0 atanınca maske de 0 olur ve 0 okunur (AutoCAD: (setvar "OSMODE" 0) → (getvar "OSMODE") = 0)
   OSMODE: {
-    type: 'int', scope: 'registry', desc: 'Sürekli nesne yakalama kipleri (bit maskesi; 16384: kapalı)',
+    type: 'int', scope: 'registry', desc: t('Sürekli nesne yakalama kipleri (bit maskesi; 16384: kapalı)'),
     get: (c) => { const ed = c.editor; if (!ed) return undefined; return 'osmode' in ed ? ((ed.osmode | 0) === 0 ? 0 : (ed.osmode | 0) | (ed.osnap ? 0 : 16384)) : ed.osnap ? 4133 : 0; },
     set: (n, c) => { const ed = c.editor; if (!ed) return; ed.osnap = n !== 0 && !(n & 16384); if ('osmode' in ed && ((n & 16383) || n === 0)) ed.osmode = n & 16383; },
-    normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 32767)) throw new Error('OSMODE 0–32767 arası tam sayı olmalı'); return n; },
+    normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 32767)) throw new Error(t('OSMODE 0–32767 arası tam sayı olmalı')); return n; },
   },
   ORTHOMODE: {
-    type: 'int', scope: 'drawing', desc: 'Dik çizim kipi (0 kapalı, 1 açık)', values: [0, 1],
+    type: 'int', scope: 'drawing', desc: t('Dik çizim kipi (0 kapalı, 1 açık)'), values: [0, 1],
     get: (c) => (c.editor ? (c.editor.ortho ? 1 : 0) : undefined),
     set: (v, c) => { if (c.editor) c.editor.ortho = v !== 0; },
     normalize: (v) => (toNumber(v) ? 1 : 0),
   },
-  INSUNITS: docVar('INSUNITS', 'Çizim birimi (DXF 70: 4 = mm, 6 = m …)'),
-  LTSCALE: docVar('LTSCALE', 'Genel çizgi tipi ölçeği'),
-  PSLTSCALE: docVar('PSLTSCALE', 'Pafta pencerelerinde çizgi tipi ölçeği (0/1)'),
-  DWGNAME: { type: 'string', readOnly: true, desc: 'Çizim dosyasının adı', get: (c) => c.app?.fileName || 'Çizim.dxf' },
-  DWGPREFIX: { type: 'string', readOnly: true, desc: 'Çizimin klasörü (tarayıcıda boş)', get: () => '' },
-  ACADVER: { type: 'string', readOnly: true, desc: 'Uygulama sürümü', get: () => 'VoltCAD' },
-  PRODUCT: { type: 'string', readOnly: true, desc: 'Ürün adı', get: () => 'VoltCAD' },
-  CDATE: { type: 'real', readOnly: true, desc: 'Takvim tarihi ve saati (YYYYAAGG.SSDDss)', get: () => dateNum() },
-  EXTMIN: { type: 'point', readOnly: true, desc: 'Çizim sınırları — sol alt', get: (c) => { const e = docOf(c)?.extents?.(); return e ? [e[0], e[1], 0] : [0, 0, 0]; } },
-  EXTMAX: { type: 'point', readOnly: true, desc: 'Çizim sınırları — sağ üst', get: (c) => { const e = docOf(c)?.extents?.(); return e ? [e[2], e[3], 0] : [0, 0, 0]; } },
-  VIEWCTR: { type: 'point', readOnly: true, desc: 'Görünüm merkezi', get: (c) => { const v = c.app?.renderer?.view; return v ? [v.cx, v.cy, 0] : undefined; } },
+  INSUNITS: docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')),
+  LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),
+  PSLTSCALE: docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')),
+  DWGNAME: { type: 'string', readOnly: true, desc: t('Çizim dosyasının adı'), get: (c) => c.app?.fileName || 'Çizim.dxf' },
+  DWGPREFIX: { type: 'string', readOnly: true, desc: t('Çizimin klasörü (tarayıcıda boş)'), get: () => '' },
+  ACADVER: { type: 'string', readOnly: true, desc: t('Uygulama sürümü'), get: () => 'VoltCAD' },
+  PRODUCT: { type: 'string', readOnly: true, desc: t('Ürün adı'), get: () => 'VoltCAD' },
+  CDATE: { type: 'real', readOnly: true, desc: t('Takvim tarihi ve saati (YYYYAAGG.SSDDss)'), get: () => dateNum() },
+  EXTMIN: { type: 'point', readOnly: true, desc: t('Çizim sınırları — sol alt'), get: (c) => { const e = docOf(c)?.extents?.(); return e ? [e[0], e[1], 0] : [0, 0, 0]; } },
+  EXTMAX: { type: 'point', readOnly: true, desc: t('Çizim sınırları — sağ üst'), get: (c) => { const e = docOf(c)?.extents?.(); return e ? [e[2], e[3], 0] : [0, 0, 0]; } },
+  VIEWCTR: { type: 'point', readOnly: true, desc: t('Görünüm merkezi'), get: (c) => { const v = c.app?.renderer?.view; return v ? [v.cx, v.cy, 0] : undefined; } },
   LASTPOINT: {
-    type: 'point', desc: 'Son girilen nokta', init: [0, 0, 0],
+    type: 'point', desc: t('Son girilen nokta'), init: [0, 0, 0],
     get: (c) => c.lastPoint || undefined,
     set: (v, c) => { if (c && typeof c === 'object') c.lastPoint = v; },
   },
@@ -304,7 +305,7 @@ for (let i = 1; i <= 5; i++) {
   BUILTIN_SYSVARS['USERI' + i] = headerVar('USERI' + i, 'int');
   BUILTIN_SYSVARS['USERR' + i] = headerVar('USERR' + i, 'real');
   // AutoCAD'de USERS1–5 çizimle saklanmaz (oturum)
-  BUILTIN_SYSVARS['USERS' + i] = { type: 'string', init: '', desc: 'Kullanıcı dizi değişkeni (oturum; çizimle saklanmaz)', maxLength: 460 };
+  BUILTIN_SYSVARS['USERS' + i] = { type: 'string', init: '', desc: t('Kullanıcı dizi değişkeni (oturum; çizimle saklanmaz)'), maxLength: 460 };
 }
 for (const [k, spec] of Object.entries(BUILTIN_SYSVARS)) SYSVARS.define(k, { ...spec, builtin: true });
 
@@ -318,12 +319,12 @@ export function sysvarToLisp(e, v) {
 /** SETVAR ? listesi: desene uyan değişkenler, her biri bir satır (ad, değer, tür/kapsam, açıklama) */
 export function sysvarListText(pattern = '*', table = SYSVARS, ctx = null) {
   const rows = table.list(pattern);
-  if (!rows.length) return `"${pattern}" desenine uyan sistem değişkeni yok`;
+  if (!rows.length) return t('"{pattern}" desenine uyan sistem değişkeni yok', { pattern });
   const w = Math.min(24, Math.max(...rows.map((e) => e.name.length)));
   return rows.map((e) => {
-    const flags = [e.type, SCOPE_LABELS[e.scope] || e.scope, e.readOnly ? 'salt okunur' : ''].filter(Boolean).join(', ');
+    const flags = [e.type, SCOPE_LABELS[e.scope] || e.scope, e.readOnly ? t('salt okunur') : ''].filter(Boolean).join(', ');
     return `${e.name.padEnd(w)}  ${formatSysvar(e, table.get(e.name, ctx))}  [${flags}]${e.desc ? ' — ' + e.desc : ''}`;
-  }).join('\n') + `\n\n${rows.length} değişken`;
+  }).join('\n') + '\n\n' + tn('{n} değişken', rows.length);
 }
 /** Ad joker karakter içeriyor mu (SETVAR'da doğrudan listeleme) */
 export const isPattern = (s) => /[*?#@~,]/.test(String(s ?? ''));
