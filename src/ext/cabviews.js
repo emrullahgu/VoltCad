@@ -23,6 +23,7 @@ import { analyzeFor } from './cabinet.js';
 import { lookup as catLookup } from './catalog.js';
 import { makeSolidEntity } from '../kernel3d/api.js';
 import { linePath, newId } from '../editor.js';
+import { t, tOut } from '../i18n.js';
 
 const KEY = 'cabviews';
 let fallback = null;
@@ -107,7 +108,7 @@ export function placeViews(doc, pn, at = [0, 0], opts = {}) {
   const V = viewsFor(pn, { at, ...opts });
   ensureLayers(doc, viewLayerList());
   const old = idsWhere(doc, 'cabview', (v) => v === pn.name);
-  const ids = replaceIn(doc, `Pano görünüşleri: ${pn.name}`, old, V.entities);
+  const ids = replaceIn(doc, t('Pano görünüşleri: {name}', { name: pn.name }), old, V.entities);
   return { ids, removed: old.length, V };
 }
 
@@ -128,7 +129,7 @@ export function placeSolids(doc, pn, at = [0, 0], opts = {}) {
     return e;
   });
   const old = idsWhere(doc, 'cab3b', (v) => v.split('|')[0] === pn.name);
-  const ids = replaceIn(doc, `Pano 3B: ${pn.name}`, old, ents);
+  const ids = replaceIn(doc, t('Pano 3B: {name}', { name: pn.name }), old, ents);
   return { ids, removed: old.length, ...R };
 }
 
@@ -146,14 +147,14 @@ export function placeNc(doc, pn, at = [0, 0], { k = kOf() } = {}) {
   for (const e of ents) e.cabnc = pn.name;
   ensureLayers(doc, [...ncLayers(R.N).keys()].map((n) => [n, NC_HEX[n] || '#4080ff']));
   const old = idsWhere(doc, 'cabnc', (v) => v === pn.name);
-  const ids = replaceIn(doc, `Pano NC delik/kesim: ${pn.name}`, old, ents);
+  const ids = replaceIn(doc, t('Pano NC delik/kesim: {name}', { name: pn.name }), old, ents);
   return { ids, removed: old.length, ...R };
 }
 /** DXF metni ve dosya adı */
 export function ncDxfFor(pn) {
   const R = ncFor(pn);
   const safe = String(pn.name || 'pano').replace(/[^\w.-]+/g, '_');
-  return { ...R, name: `${safe}-nc.dxf`, text: writeNcDxf(R.N, { title: `VoltCAD pano NC verisi: ${pn.name}` }) };
+  return { ...R, name: `${safe}-nc.dxf`, text: writeNcDxf(R.N, { title: tOut('VoltCAD pano NC verisi: {name}', { name: pn.name }) }) };
 }
 
 /** Elle delik satırları: "yüz x y Ø" (yüz: plaka | kapi); kesim: "yüz x y G Y [r]" — boş / # satırlar atlanır */
@@ -165,10 +166,10 @@ export function parseExtra(text) {
     const p = tv.split(/[\s;]+/);
     const face = /^k/i.test(p[0]) ? 'door' : /^p/i.test(p[0]) ? 'plate' : null;
     const v = p.slice(1).map((x) => +String(x).replace(',', '.'));
-    if (!face || v.some((x) => !isFinite(x))) { errors.push(`${i + 1}. satır anlaşılamadı: ${tv}`); return; }
+    if (!face || v.some((x) => !isFinite(x))) { errors.push(t('{v}. satır anlaşılamadı: {tv}', { v: i + 1, tv })); return; }
     if (v.length === 3 && v[2] > 0) holes.push({ face, x: v[0], y: v[1], d: v[2] });
     else if ((v.length === 4 || v.length === 5) && v[2] > 0 && v[3] > 0) cuts.push({ face, x: v[0], y: v[1], w: v[2], h: v[3], r: v[4] || 0 });
-    else errors.push(`${i + 1}. satır: delik "yüz x y Ø", kesim "yüz x y G Y [r]"`);
+    else errors.push(t('{v}. satır: delik "yüz x y Ø", kesim "yüz x y G Y [r]"', { v: i + 1 }));
   });
   return { holes, cuts, errors };
 }
@@ -218,7 +219,7 @@ export function togglePreview(pn, at = [0, 0]) {
 }
 
 // ---------------- DXF XDATA alanları ----------------
-for (const [key, label] of [['cabview', 'Pano görünüşü'], ['cab3b', 'Pano 3B katısı'], ['cabnc', 'Pano NC çizimi']]) {
+for (const [key, label] of [['cabview', t('Pano görünüşü')], ['cab3b', t('Pano 3B katısı')], ['cabnc', t('Pano NC çizimi')]]) {
   registerXdataField({
     key, label,
     get: (e) => (typeof e?.[key] === 'string' && e[key] ? e[key] : ''),
@@ -233,9 +234,9 @@ registerCommand(['NCDXF', 'DELIKDXF', 'DELİKDXF', 'PANONC'], 'cabnc');
 registerAction('cabviews', () => guard(() => openDialog('views'), 'PANOGORUNUSLER'));
 registerAction('cab3d', () => guard(() => openDialog('3d'), 'PANO3B'));
 registerAction('cabnc', () => guard(() => openDialog('nc'), 'DELIKDXF'));
-registerMenuItem({ label: 'Pano görünüşleri (ön / yan / üst / kapı, ölçülü) — PANOGORUNUSLER', kbd: 'PANOGORUNUSLER', run: () => getHost().editor.run('cabviews') });
-registerMenuItem({ label: 'Pano 3B (katı kutular / önizleme) — PANO3B', kbd: 'PANO3B', run: () => getHost().editor.run('cab3d') });
-registerMenuItem({ label: 'Pano NC delik / kesim DXF — DELIKDXF', kbd: 'DELIKDXF', run: () => getHost().editor.run('cabnc') });
+registerMenuItem({ label: t('Pano görünüşleri (ön / yan / üst / kapı, ölçülü) — PANOGORUNUSLER'), kbd: 'PANOGORUNUSLER', run: () => getHost().editor.run('cabviews') });
+registerMenuItem({ label: t('Pano 3B (katı kutular / önizleme) — PANO3B'), kbd: 'PANO3B', run: () => getHost().editor.run('cab3d') });
+registerMenuItem({ label: t('Pano NC delik / kesim DXF — DELIKDXF'), kbd: 'DELIKDXF', run: () => getHost().editor.run('cabnc') });
 
 function guard(fn, name) {
   const H = getHost();
@@ -244,14 +245,14 @@ function guard(fn, name) {
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 function canPlace(name) {
   const H = getHost();
-  if (H.app?.inLayout) { H.app.message?.(`${name}: paftada yerleştirilemez — Model sekmesine geçin`, true); return false; }
-  if (!drawingOpen()) { H.toast?.('Önce bir çizim açın ya da "Boş çizim" oluşturun', true); return false; }
+  if (H.app?.inLayout) { H.app.message?.(t('{name}: paftada yerleştirilemez — Model sekmesine geçin', { name }), true); return false; }
+  if (!drawingOpen()) { H.toast?.(t('Önce bir çizim açın ya da "Boş çizim" oluşturun'), true); return false; }
   return true;
 }
 /** Yerleştirme aracını başlatır (kind: 'views' | '3d' | 'preview' | 'nc') */
 export function startPlace(kind, pn = curPanel()) {
   const H = getHost();
-  if (!pn) { H.toast?.('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun', true); return false; }
+  if (!pn) { H.toast?.(t('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun'), true); return false; }
   if (!canPlace(kind === 'nc' ? 'DELIKDXF' : kind === 'views' ? 'PANOGORUNUSLER' : 'PANO3B')) return false;
   pending = { kind, pn };
   H.editor.run('cabviewsplace');
@@ -260,10 +261,10 @@ export function startPlace(kind, pn = curPanel()) {
 
 async function openDialog(mode) {
   const H = getHost(), { h } = H;
-  if (!panelList().length) { H.toast('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun', true); return; }
+  if (!panelList().length) { H.toast(t('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun'), true); return; }
   const s = store();
   let action = null;
-  const TITLE = { views: 'Pano görünüşleri — ön, yan, üst, kapı (ölçülü)', '3d': 'Pano 3B — katı kutular ve önizleme', nc: 'Pano NC delik / kesim DXF (G-code üretilmez)' };
+  const TITLE = { views: t('Pano görünüşleri — ön, yan, üst, kapı (ölçülü)'), '3d': t('Pano 3B — katı kutular ve önizleme'), nc: t('Pano NC delik / kesim DXF (G-code üretilmez)') };
   await H.openDlg((f, resolve, close) => {
     const body = h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' });
     const finish = (a) => { action = a; resolve(true); close(); };
@@ -273,84 +274,84 @@ async function openDialog(mode) {
       const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
       const chk = (o, k, label, after = build) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { o[k] = e.target.checked; persist(); after(); } }), label);
       const numIn = (o, k, title) => h('input', { type: 'number', step: 'any', min: '0', value: String(o[k]), 'data-k': k, title, onchange: (e) => { o[k] = e.target.value === '' ? o[k] : +e.target.value; persist(); build(); } });
-      add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
+      add(t('Pano'), h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
       const res = h('div', { class: 'result', 'data-cv': 'result' });
       const btns = h('div', { class: 'actions', style: 'justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:8px' });
       let note = '';
       try {
         if (mode === 'views') {
-          add('İzdüşüm', h('select', { 'data-k': 'angle', onchange: (e) => { s.view.angle = +e.target.value; persist(); build(); } },
-            h('option', { value: '1', selected: s.view.angle !== 3 }, 'ISO 5456-2 1. açı (yöntem E)'), h('option', { value: '3', selected: s.view.angle === 3 }, 'ISO 5456-2 3. açı (yöntem A)')));
-          add('Görünüşler', h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, chk(s.view, 'side', 'Yan'), chk(s.view, 'top', 'Üst'), chk(s.view, 'door', 'Kapı')));
-          add('Yazı yüksekliği (mm)', numIn(s.view, 'th', 'Model ölçüsünde yazı ve ölçü metni yüksekliği'));
-          add('Görünüş aralığı (mm)', numIn(s.view, 'gap'));
+          add(t('İzdüşüm'), h('select', { 'data-k': 'angle', onchange: (e) => { s.view.angle = +e.target.value; persist(); build(); } },
+            h('option', { value: '1', selected: s.view.angle !== 3 }, t('ISO 5456-2 1. açı (yöntem E)')), h('option', { value: '3', selected: s.view.angle === 3 }, t('ISO 5456-2 3. açı (yöntem A)'))));
+          add(t('Görünüşler'), h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, chk(s.view, 'side', t('Yan')), chk(s.view, 'top', t('Üst')), chk(s.view, 'door', t('Kapı'))));
+          add(t('Yazı yüksekliği (mm)'), numIn(s.view, 'th', t('Model ölçüsünde yazı ve ölçü metni yüksekliği')));
+          add(t('Görünüş aralığı (mm)'), numIn(s.view, 'gap'));
           const V = viewsFor(pn, { k: 1 });
           for (const tv of viewSummary(V.VM)) res.append(h('div', {}, tv));
-          const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, 'Görünüş'), h('th', {}, 'Ölçü'), h('th', {}, 'mm')));
-          const VN = { front: 'Ön', side: 'Yan', top: 'Üst', door: 'Kapı' };
+          const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, t('Görünüş')), h('th', {}, t('Ölçü')), h('th', {}, 'mm')));
+          const VN = { front: t('Ön'), side: t('Yan'), top: t('Üst'), door: t('Kapı') };
           for (const d of V.dims) tb.append(h('tr', {}, h('td', {}, VN[d.view] || d.view), h('td', {}, d.label), h('td', { style: 'text-align:right' }, fmt(d.measured, 1))));
           res.append(tb);
-          btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'place', onclick: () => finish({ kind: 'views', pn }) }, 'Çizime yerleştir'));
+          btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'place', onclick: () => finish({ kind: 'views', pn }) }, t('Çizime yerleştir')));
           const n = idsWhere(modelDoc(), 'cabview', (v) => v === pn.name).length;
-          if (n) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cabview', pn }) }, `Görünüşleri sil (${n})`));
-          note = 'Ölçüler yerel ölçü (DIMENSION) nesneleridir ve geometriden okunur; yan/üst görünüşler kontur görünüşüdür (gizli kenarlar kaldırılmaz). Kapı görünüşü kapı cihazı varsa çizilir (PANODENETIM / pano kapı listesi).';
+          if (n) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cabview', pn }) }, t('Görünüşleri sil ({n})', { n })));
+          note = t('Ölçüler yerel ölçü (DIMENSION) nesneleridir ve geometriden okunur; yan/üst görünüşler kontur görünüşüdür (gizli kenarlar kaldırılmaz). Kapı görünüşü kapı cihazı varsa çizilir (PANODENETIM / pano kapı listesi).');
         } else if (mode === '3d') {
-          add('Gövde', h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, chk(s.view, 'shell', 'Gövde duvarları'), chk(s.view, 'door3d', 'Kapı levhası')));
-          add('Sac kalınlığı (mm)', numIn(s.view, 'shellT'));
+          add(t('Gövde'), h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, chk(s.view, 'shell', t('Gövde duvarları')), chk(s.view, 'door3d', t('Kapı levhası'))));
+          add(t('Sac kalınlığı (mm)'), numIn(s.view, 'shellT'));
           const R = boxesFor(pn, { k: 1 });
           const sm = boxSummary(R.boxes);
           for (const tv of viewSummary(R.VM)) res.append(h('div', {}, tv));
-          res.append(h('div', { 'data-cv': 'boxes' }, `3B kutular: ${R.boxes.length} (cihaz ${sm.device || 0}, kapı cihazı ${sm.door || 0}, ray ${sm.rail || 0}, kanal ${sm.duct || 0}, gövde ${sm.shell || 0})`));
+          res.append(h('div', { 'data-cv': 'boxes' }, t('3B kutular: {length} (cihaz {device}, kapı cihazı {door}, ray {rail}, kanal {duct}, gövde {shell})', { length: R.boxes.length, device: sm.device || 0, door: sm.door || 0, rail: sm.rail || 0, duct: sm.duct || 0, shell: sm.shell || 0 })));
           const on = s.preview.some((p) => p.panel === pn.name);
-          btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'solid', onclick: () => finish({ kind: '3d', pn }) }, 'Katı (VSOLID) olarak ekle'));
-          btns.append(h('button', { class: 'btn small', type: 'button', 'data-cv': 'preview', onclick: () => (on ? finish({ kind: 'preview-off', pn }) : finish({ kind: 'preview', pn })) }, on ? '3B önizlemeyi kapat' : '3B önizleme (nesne eklemeden)'));
+          btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'solid', onclick: () => finish({ kind: '3d', pn }) }, t('Katı (VSOLID) olarak ekle')));
+          btns.append(h('button', { class: 'btn small', type: 'button', 'data-cv': 'preview', onclick: () => (on ? finish({ kind: 'preview-off', pn }) : finish({ kind: 'preview', pn })) }, on ? t('3B önizlemeyi kapat') : t('3B önizleme (nesne eklemeden)')));
           const n = idsWhere(modelDoc(), 'cab3b', (v) => v.split('|')[0] === pn.name).length;
-          if (n) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cab3b', pn }) }, `Katıları sil (${n})`));
-          note = 'Koordinatlar: X genişlik, Y derinlik (kapı önde, Y = 0), Z yükseklik; nokta muhafaza ön sol alt köşesidir. Katılar DXF\'e çok yüzlü ağ (POLYFACE) olarak yazılır; 3B görünümde (3BGORUNUM) ve 3B dışa aktarmada görünür.';
+          if (n) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cab3b', pn }) }, t('Katıları sil ({n})', { n })));
+          note = t('Koordinatlar: X genişlik, Y derinlik (kapı önde, Y = 0), Z yükseklik; nokta muhafaza ön sol alt köşesidir. Katılar DXF\'e çok yüzlü ağ (POLYFACE) olarak yazılır; 3B görünümde (3BGORUNUM) ve 3B dışa aktarmada görünür.');
         } else {
           const n = s.nc;
-          add('Parçalar', h('select', { 'data-k': 'parts', onchange: (e) => { n.parts = e.target.value; persist(); build(); } }, ...[['both', 'Plaka + kapı'], ['plate', 'Yalnız plaka'], ['door', 'Yalnız kapı']].map(([v, l]) => h('option', { value: v, selected: n.parts === v }, l))));
-          add('Ray delikleri', h('div', { class: 'row', style: 'gap:6px' }, chk(n, 'rails', 'Var'), numIn(n, 'railHoleD', 'Delik çapı (mm)'), numIn(n, 'railPitch', 'En büyük aralık (mm)'), numIn(n, 'railEnd', 'Uçtan mesafe (mm)')), 'Ø, aralık, uç payı');
-          add('Kanal delikleri', h('div', { class: 'row', style: 'gap:6px' }, chk(n, 'ducts', 'Var'), numIn(n, 'ductHoleD', 'Delik çapı (mm)'), numIn(n, 'ductPitch', 'En büyük aralık (mm)'), numIn(n, 'ductEnd', 'Uçtan mesafe (mm)')), 'Ø, aralık, uç payı');
-          add('Plaka cihazları', chk(n, 'plateDevDefault', 'Şablonu olmayanlara köşe delikleri varsay'));
-          add('Kapı kesimleri', h('div', { class: 'row', style: 'gap:6px' }, chk(n, 'doorCuts', 'Var'), numIn(n, 'pushHole', '22 mm seri düğme deliği Ø (mm)'), numIn(n, 'cutRadius', 'Kesim köşe yarıçapı (mm)')));
-          add('Yazılar (NC-BILGI)', chk(n, 'labels', 'Parça adı'));
+          add(t('Parçalar'), h('select', { 'data-k': 'parts', onchange: (e) => { n.parts = e.target.value; persist(); build(); } }, ...[['both', t('Plaka + kapı')], ['plate', t('Yalnız plaka')], ['door', t('Yalnız kapı')]].map(([v, l]) => h('option', { value: v, selected: n.parts === v }, l))));
+          add(t('Ray delikleri'), h('div', { class: 'row', style: 'gap:6px' }, chk(n, 'rails', t('Var')), numIn(n, 'railHoleD', t('Delik çapı (mm)')), numIn(n, 'railPitch', t('En büyük aralık (mm)')), numIn(n, 'railEnd', t('Uçtan mesafe (mm)'))), t('Ø, aralık, uç payı'));
+          add(t('Kanal delikleri'), h('div', { class: 'row', style: 'gap:6px' }, chk(n, 'ducts', t('Var')), numIn(n, 'ductHoleD', t('Delik çapı (mm)')), numIn(n, 'ductPitch', t('En büyük aralık (mm)')), numIn(n, 'ductEnd', t('Uçtan mesafe (mm)'))), t('Ø, aralık, uç payı'));
+          add(t('Plaka cihazları'), chk(n, 'plateDevDefault', t('Şablonu olmayanlara köşe delikleri varsay')));
+          add(t('Kapı kesimleri'), h('div', { class: 'row', style: 'gap:6px' }, chk(n, 'doorCuts', t('Var')), numIn(n, 'pushHole', t('22 mm seri düğme deliği Ø (mm)')), numIn(n, 'cutRadius', t('Kesim köşe yarıçapı (mm)'))));
+          add(t('Yazılar (NC-BILGI)'), chk(n, 'labels', t('Parça adı')));
           const st = panelState(pn);
           const ta = h('textarea', { rows: '4', style: 'width:100%;font-family:monospace', 'data-k': 'extra', placeholder: 'plaka 100 50 6,5\nkapi 300 400 92 92 2', value: extraText(st) });
           ta.onchange = (e) => { const r = parseExtra(e.target.value); st.holes = r.holes; st.cuts = r.cuts; persist(); if (r.errors.length) H.toast(r.errors.join('; '), true); build(); };
-          g.append(h('label', { title: 'Delik: yüz x y Ø · Kesim (merkez): yüz x y G Y [r] — yüz: plaka | kapi; plaka koordinatı plaka sol alt köşesinden, kapı koordinatı dıştan sol alt köşeden (mm)' }, 'Ek delik / kesim'), ta);
+          g.append(h('label', { title: t('Delik: yüz x y Ø · Kesim (merkez): yüz x y G Y [r] — yüz: plaka | kapi; plaka koordinatı plaka sol alt köşesinden, kapı koordinatı dıştan sol alt köşeden (mm)') }, t('Ek delik / kesim')), ta);
           const R = ncFor(pn);
           const N = R.N;
-          res.append(h('div', { 'data-cv': 'ncsum' }, `${N.summary.holes} delik (${Object.entries(N.summary.byD).map(([d, c]) => `Ø${d.replace('.', ',')} × ${c}`).join(', ') || '—'}), ${N.summary.cuts} kesim`));
-          for (const p of N.parts) res.append(h('div', {}, `${p.name} ${fmt(p.W, 0)} × ${fmt(p.H, 0)} mm: ${p.holes.length} delik, ${p.cuts.length} kesim`));
+          res.append(h('div', { 'data-cv': 'ncsum' }, t('{holes} delik ({v}), {cuts} kesim', { holes: N.summary.holes, v: Object.entries(N.summary.byD).map(([d, c]) => `Ø${d.replace('.', ',')} × ${c}`).join(', ') || '—', cuts: N.summary.cuts })));
+          for (const p of N.parts) res.append(h('div', {}, t('{name} {W} × {H} mm: {length} delik, {length2} kesim', { name: p.name, W: fmt(p.W, 0), H: fmt(p.H, 0), length: p.holes.length, length2: p.cuts.length })));
           if (N.warnings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
             for (const w of N.warnings.slice(0, 40)) ul.append(h('li', { style: 'color:#c98a00' }, `${w.code}: ${w.message}`));
-            if (N.warnings.length > 40) ul.append(h('li', {}, `… ${N.warnings.length - 40} uyarı daha`));
+            if (N.warnings.length > 40) ul.append(h('li', {}, t('… {v} uyarı daha', { v: N.warnings.length - 40 })));
             res.append(ul);
           }
-          btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'save', onclick: () => guard(() => saveNcDxf(pn), 'DELIKDXF') }, 'DXF kaydet'));
-          btns.append(h('button', { class: 'btn small', type: 'button', 'data-cv': 'placeNc', onclick: () => finish({ kind: 'nc', pn }) }, 'Çizime yerleştir'));
+          btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'save', onclick: () => guard(() => saveNcDxf(pn), 'DELIKDXF') }, t('DXF kaydet')));
+          btns.append(h('button', { class: 'btn small', type: 'button', 'data-cv': 'placeNc', onclick: () => finish({ kind: 'nc', pn }) }, t('Çizime yerleştir')));
           const m = idsWhere(modelDoc(), 'cabnc', (v) => v === pn.name).length;
-          if (m) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cabnc', pn }) }, `NC çizimini sil (${m})`));
-          note = `${NC_REFS.safety} Katmanlar: ${NC_LAYERS.cut} (kesim), ${drillLayer(4.2)} … (delik Ø), ${NC_LAYERS.part} (parça konturu), ${NC_LAYERS.info} (yazı). Kapı kesimleri: katalog mech.cutout; yoksa ${NC_REFS.iec61554} ve ${NC_REFS.push}. Tespit deliği: ${NC_REFS.tap}. Delik aralıkları proje kabulüdür.`;
+          if (m) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cabnc', pn }) }, t('NC çizimini sil ({m})', { m })));
+          note = t('{safety} Katmanlar: {cut} (kesim), {v} … (delik Ø), {part} (parça konturu), {info} (yazı). Kapı kesimleri: katalog mech.cutout; yoksa {iec61554} ve {push}. Tespit deliği: {tap}. Delik aralıkları proje kabulüdür.', { safety: NC_REFS.safety, cut: NC_LAYERS.cut, v: drillLayer(4.2), part: NC_LAYERS.part, info: NC_LAYERS.info, iec61554: NC_REFS.iec61554, push: NC_REFS.push, tap: NC_REFS.tap });
         }
-      } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, `Hesap yapılamadı: ${err.message}`)); }
+      } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Hesap yapılamadı: {message}', { message: err.message }))); }
       body.replaceChildren(g, res, btns, h('p', { class: 'note' }, note));
     };
     build();
-    f.append(h('h2', {}, TITLE[mode]), body, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+    f.append(h('h2', {}, TITLE[mode]), body, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
   if (!action) return;
   const md = modelDoc();
   if (action.kind === 'clear') {
     const ids = action.field === 'cab3b' ? idsWhere(md, 'cab3b', (v) => v.split('|')[0] === action.pn.name) : idsWhere(md, action.field, (v) => v === action.pn.name);
-    if (ids.length) md.deleteIds(`Pano çizimi silindi: ${action.pn.name}`, ids);
+    if (ids.length) md.deleteIds(t('Pano çizimi silindi: {name}', { name: action.pn.name }), ids);
     getHost().renderLayers?.();
-    H.toast(`${ids.length} nesne silindi`);
+    H.toast(t('{idsCount} nesne silindi', { idsCount: ids.length }));
     return;
   }
-  if (action.kind === 'preview-off') { togglePreview(action.pn); refresh3d(); H.toast('3B önizleme kapatıldı'); return; }
+  if (action.kind === 'preview-off') { togglePreview(action.pn); refresh3d(); H.toast(t('3B önizleme kapatıldı')); return; }
   startPlace(action.kind, action.pn);
 }
 
@@ -358,7 +359,7 @@ export async function saveNcDxf(pn) {
   const H = getHost();
   const R = ncDxfFor(pn);
   await H.saveBlob(R.name, R.text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
-  H.toast?.(`NC DXF: ${R.N.summary.holes} delik, ${R.N.summary.cuts} kesim${R.N.warnings.length ? ` — ${R.N.warnings.length} uyarı` : ''} (G-code değildir)`);
+  H.toast?.(t('NC DXF: {holes} delik, {cuts} kesim{v} (G-code değildir)', { holes: R.N.summary.holes, cuts: R.N.summary.cuts, v: R.N.warnings.length ? t(' — {length} uyarı', { length: R.N.warnings.length }) : '' }));
   return R;
 }
 
@@ -373,39 +374,39 @@ registerTool('cabviewsplace', (ed) => {
     else if (pn) { const R = boxesFor(pn, { k }); box = [0, 0, R.VM.enc.W * k, R.VM.enc.D * k]; }
   } catch { box = null; }
   const PROMPT = {
-    views: 'PANOGÖRÜNÜŞLER — Ön görünüşün (muhafaza sol alt köşesi) noktasını gösterin (Esc: iptal)',
-    '3d': 'PANO3B — Muhafazanın ön sol alt köşesinin noktasını gösterin (Esc: iptal)',
-    preview: 'PANO3B önizleme — Muhafazanın ön sol alt köşesinin noktasını gösterin (Esc: iptal)',
-    nc: 'DELIKDXF — Plaka parçasının sol alt köşesinin noktasını gösterin (Esc: iptal)',
+    views: t('PANOGÖRÜNÜŞLER — Ön görünüşün (muhafaza sol alt köşesi) noktasını gösterin (Esc: iptal)'),
+    '3d': t('PANO3B — Muhafazanın ön sol alt köşesinin noktasını gösterin (Esc: iptal)'),
+    preview: t('PANO3B önizleme — Muhafazanın ön sol alt köşesinin noktasını gösterin (Esc: iptal)'),
+    nc: t('DELIKDXF — Plaka parçasının sol alt köşesinin noktasını gösterin (Esc: iptal)'),
   };
   return {
     prompt: PROMPT[kind] || PROMPT.views,
     onPoint(p) {
       pending = null;
-      if (!pn) { ed.finishTool('Pano yok'); return; }
+      if (!pn) { ed.finishTool(t('Pano yok')); return; }
       const H = getHost();
       try {
         if (kind === 'views') {
           const r = placeViews(ed.doc, pn, [p[0], p[1]]);
-          ed.finishTool(`${pn.name}: ${Object.keys(r.V.views).length} görünüş, ${r.V.dims.length} ölçü yerleştirildi${r.removed ? ` (${r.removed} eski nesne kaldırıldı)` : ''}`);
+          ed.finishTool(t('{name}: {v} görünüş, {length} ölçü yerleştirildi{v2}', { name: pn.name, v: Object.keys(r.V.views).length, length: r.V.dims.length, v2: r.removed ? t(' ({removed} eski nesne kaldırıldı)', { removed: r.removed }) : '' }));
         } else if (kind === '3d') {
           const r = placeSolids(ed.doc, pn, [p[0], p[1], 0]);
           const sm = boxSummary(r.boxes);
-          ed.finishTool(`${pn.name}: ${r.boxes.length} katı kutu (cihaz ${(sm.device || 0) + (sm.door || 0)}) eklendi${r.removed ? ` (${r.removed} eski katı kaldırıldı)` : ''}`);
+          ed.finishTool(t('{name}: {length} katı kutu (cihaz {v}) eklendi{v2}', { name: pn.name, length: r.boxes.length, v: (sm.device || 0) + (sm.door || 0), v2: r.removed ? t(' ({removed} eski katı kaldırıldı)', { removed: r.removed }) : '' }));
         } else if (kind === 'preview') {
           const s = store();
           s.preview = s.preview.filter((x) => x.panel !== pn.name);
           togglePreview(pn, [p[0], p[1]]);
           refresh3d();
-          ed.finishTool(`${pn.name}: 3B önizleme açıldı (3B görünümde görünür; nesne eklenmedi)`);
+          ed.finishTool(t('{name}: 3B önizleme açıldı (3B görünümde görünür; nesne eklenmedi)', { name: pn.name }));
         } else if (kind === 'nc') {
           const r = placeNc(ed.doc, pn, [p[0], p[1]]);
-          ed.finishTool(`${pn.name}: NC çizimi — ${r.N.summary.holes} delik, ${r.N.summary.cuts} kesim${r.N.warnings.length ? `, ${r.N.warnings.length} uyarı` : ''}`);
+          ed.finishTool(t('{name}: NC çizimi — {holes} delik, {cuts} kesim{v}', { name: pn.name, holes: r.N.summary.holes, cuts: r.N.summary.cuts, v: r.N.warnings.length ? t(', {length} uyarı', { length: r.N.warnings.length }) : '' }));
         }
         H.renderLayers?.();
-      } catch (err) { console.error(err); ed.finishTool(`Hata: ${err.message}`); }
+      } catch (err) { console.error(err); ed.finishTool(t('Hata: {message}', { message: err.message })); }
     },
-    finish() { pending = null; ed.finishTool('Pano görünüşü yerleştirme iptal edildi'); },
+    finish() { pending = null; ed.finishTool(t('Pano görünüşü yerleştirme iptal edildi')); },
     preview(ctx, rr, c) {
       if (!box) return;
       const q = [[c[0] + box[0], c[1] + box[1]], [c[0] + box[2], c[1] + box[1]], [c[0] + box[2], c[1] + box[3]], [c[0] + box[0], c[1] + box[3]]];
