@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { selectK, robustExtents, extentsReference, removeFromOrder, orderedCandidates, placeInserted } from '../src/perf.js';
 import { CadDocument } from '../src/document.js';
 import { textWidth } from '../src/geometry.js';
+import { budget } from './_env.js';
 
 // tekrarlanabilir sözde rastgele (mulberry32)
 function rng(seed) {
@@ -212,7 +213,7 @@ test('toplu silme ölçeklenir: 90 bin öğeden 30 bin silme + geri al < 2 sn (e
   doc.undo();
   const ms = performance.now() - t;
   assert.strictEqual(doc.items.size, 90000);
-  assert.ok(ms < 2000, `süre ${ms.toFixed(0)} ms`);
+  assert.ok(ms < budget(2000), `süre ${ms.toFixed(0)} ms`);
 });
 
 test('kopyala (transformIds copy): yeni kimlikler, taşınmış taze kopyalar, geri al', () => {

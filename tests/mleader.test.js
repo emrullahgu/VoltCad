@@ -15,6 +15,7 @@ import { mleaderGrips, stretchGripEntity } from '../src/gripedit.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/vcad2.js';
 import { afterLoad } from '../src/ext/annot.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 import {
   buildMLeader, layoutMLeader, transformMLeader, moveMLeaderGrip, addLeader, removeLeaderNear, leaderPolylines, explodeMLeader,
   ensureBalloonBlock, balloonBlockDef, styleTable, normalizeStyle, styleSizes, serializeStyles, loadStyles, sectionText, mlXdata,
@@ -266,19 +267,19 @@ test('DXF yerel (MLEADERDXF = 1): MULTILEADER yapısı, sınıf kaydı, stil nes
   assert.ok(bb.prims.some((p) => p.t === 'text' && p.str === 'L1-3'), 'balon değerleri çizilir');
 });
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+const EZPY = ezdxfPython(); const ez = !!EZPY;
 for (const native of [0, 1]) {
   test(`DXF MLEADER ezdxf ile 0 hata (MLEADERDXF = ${native})`, { skip: !ez && 'ezdxf yok' }, () => {
     const prev = getSysvar('MLEADERDXF');
     setSysvar('MLEADERDXF', native);
-    const f = path.join(os.tmpdir(), `vc_mleader_${native}.dxf`);
+    const f = tmpFile(`vc_mleader_${native}.dxf`);
     try {
       const { doc } = balloonDoc();
       const m = mtext(); addLeader(m, [[0, 160]]);
       doc.addEntities('m', [m]);
       fs.writeFileSync(f, writeDxf2004(doc));
     } finally { setSysvar('MLEADERDXF', prev); }
-    const r = JSON.parse(execFileSync('python3', ['-c', `import ezdxf,json,sys
+    const r = JSON.parse(execFileSync(EZPY, ['-c', `import ezdxf,json,sys
 from ezdxf import recover
 d,a=recover.readfile(sys.argv[1])
 m=d.modelspace()

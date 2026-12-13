@@ -9,6 +9,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { extendEntity } from '../src/modify.js';
 import { collectEdges, trimAt, trimMulti, extendAt, fenceTrim, fenceExtend, fenceCrossings } from '../src/trimmodes.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const L = (x1, y1, x2, y2) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1 }, endPoint: { x: x2, y: y2 } });
@@ -229,8 +230,8 @@ test('elips: kesici çizgilerle tam elipsin seçilen yarısı silinir', () => {
   assert.ok(near(k.startAngle, Math.PI / 2, 1e-6) && near(k.endAngle, (3 * Math.PI) / 2, 1e-6));
 });
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 test('DXF 2004: kırpma/uzatma sonuçları ezdxf recover denetiminden hatasız geçer', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const doc = new CadDocument();
@@ -246,7 +247,7 @@ test('DXF 2004: kırpma/uzatma sonuçları ezdxf recover denetiminden hatasız g
   }
   ch.push({ id: pl, before: doc.items.get(pl).e, after: extendAt(doc.items.get(pl).e, 20, 110, collectEdges(doc, { exclude: pl })).e });
   doc.commit('kırp/uzat', ch);
-  const file = path.join(os.tmpdir(), `voltcad-trimmodes-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-trimmodes-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover
@@ -255,7 +256,7 @@ msp = doc.modelspace()
 pl = [e for e in msp if e.dxftype() == "LWPOLYLINE"][0]
 print(json.dumps({"errors": [str(x.message) for x in auditor.errors], "types": sorted(e.dxftype() for e in msp),
   "pl": [list(p) for p in pl.get_points("xyb")], "arcs": [[e.dxf.start_angle, e.dxf.end_angle] for e in msp.query("ARC")]}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.unlinkSync(file);
   assert.deepEqual(a.errors, []);
   assert.deepEqual(a.types, ['ARC', 'LINE', 'LINE', 'LINE', 'LINE', 'LINE', 'LINE', 'LWPOLYLINE']);

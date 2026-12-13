@@ -21,7 +21,7 @@ const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(sr
 const insertAll = (P, at, src) => { const tail = P.splice(at); pushAll(P, src); pushAll(P, tail); };
 
 function parseTemplate(txt) {
-  const lines = txt.split(/\r?\n/);
+  const lines = txt.split(/\r\n|\r|\n/);
   const out = [];
   for (let i = 0; i + 1 < lines.length; i += 2) out.push([parseInt(lines[i].trim(), 10), lines[i + 1]]);
   return out;

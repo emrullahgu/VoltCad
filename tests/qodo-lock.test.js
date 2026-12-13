@@ -7,16 +7,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
+import { SYMLINK_DENIED, budget, tmpDir as mkTmp } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
 
-const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qlock-'));
+const tmpDir = () => mkTmp('vc-qlock-');
 const ME = V.identity({ user: 'emre', machine: 'OFIS-PC', pid: 4242, session: 'oturum-A' });
 const OTHER = V.identity({ user: 'ali', machine: 'SAHA-PC', pid: 77, session: 'oturum-B' });
 const T0 = Date.parse('2026-11-28T10:00:00Z');
 const alive = () => true;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => setTimeout(r, budget(ms))); // CI yükünde zamanlayıcılara pay (VC_TEST_TIME_FACTOR)
 const sessionOf = (lp) => JSON.parse(fs.readFileSync(lp, 'utf8')).session;
 
 /** Kilit dosyası ilk kez okunduktan hemen sonra (okuma ile değişiklik arasında) hook() çalıştıran fs */
@@ -109,10 +110,13 @@ test('3: dışlama dosyası çökmüş sahipten kaldıysa (kendi saatimizle) bir
   const dwg = path.join(tmpDir(), 'pano.dxf'); fs.writeFileSync(dwg, 'X');
   fs.writeFileSync(V.mutexPathFor(dwg), 'cokmus-surec');
   let t = 1000;
-  const mutex = { waitMs: 30, staleMs: 5000, now: () => t };
+  // waitMs gerçek zamanlı üst sınırdır (bayat dışlamayı kırma yükte 30 ms'yi aşabiliyordu); bayatlık sahte now() ile ölçülür
+  const mutex = { waitMs: 500, staleMs: 5000, now: () => t };
   assert.equal(V.acquire(fs, dwg, ME, { mutex }).error, 'EBUSY');
   t += 6000;
-  assert.equal(V.acquire(fs, dwg, ME, { mutex }).status, 'acquired');
+  // kırıldıktan sonra yeniden "wx": Windows'ta silinen dosya yük altında kısa süre "silinmek üzere" kalıp EPERM verebilir,
+  // yavaş CI koşucusunda da 30 ms yetmeyebilir — bayatlık kararı sahte saatle verildiğinden bekleme süresi uzatılabilir
+  assert.equal(V.acquire(fs, dwg, ME, { mutex: { ...mutex, waitMs: 2000 } }).status, 'acquired');
   assert.equal(fs.existsSync(V.mutexPathFor(dwg)), false);
   assert.deepEqual(fs.readdirSync(path.dirname(dwg)).sort(), ['pano.dxf', 'pano.dxf.vclock']);
 });
@@ -175,7 +179,10 @@ test('6: yeniden adlandırma başarısız olunca kilit yoluna doğrudan yazılma
   const victim = path.join(dir, 'kurban.txt');
   fs.writeFileSync(victim, 'DOKUNMA');
   let linked = false;
-  try { fs.symlinkSync(victim, lp); linked = true; } catch { fs.writeFileSync(lp, 'DOKUNMA'); } // Windows: bağlantı yetkisi yoksa düz dosya
+  try { fs.symlinkSync(victim, lp); linked = true; } catch (err) { // Windows: bağlantı yetkisi yoksa (EPERM) düz dosya
+    if (!SYMLINK_DENIED.has(err.code)) throw err;
+    fs.writeFileSync(lp, 'DOKUNMA');
+  }
   const target = linked ? victim : lp;
   const noRename = { ...fs, renameSync: () => { throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' }); } };
   // bozuk içerikli (bayat) kilidi zorla devralma: yazılamaz → hata, hedef dosya değişmez
@@ -218,7 +225,7 @@ test('3: .lck "wx" ile EEXIST verip okunurken ENOENT veriyorsa (hedefi olmayan b
   };
   const t0 = Date.now();
   assert.deepEqual(V.withMutex(F, dwg, () => 1, { waitMs: 80 }), { ok: false, error: 'EBUSY' });
-  assert.ok(Date.now() - t0 < 2000);
+  assert.ok(Date.now() - t0 < budget(2000));
   assert.ok(reads < 100, `boş dönmemeli (okuma sayısı ${reads})`);
 });
 
@@ -232,7 +239,7 @@ test('3: "wx" kısa süreli EPERM verirse (Windows: silinmek üzere olan .lck) y
   const denied = { ...fs, writeFileSync: (p, d, o) => { if (String(p) === mp) throw err('EACCES'); return fs.writeFileSync(p, d, o); } };
   const t0 = Date.now();
   assert.deepEqual(V.withMutex(denied, dwg, () => 1), { ok: false, error: 'EACCES' }); // salt okunur klasör: 2 sn bekletmez
-  assert.ok(Date.now() - t0 < 1500);
+  assert.ok(Date.now() - t0 < budget(1500));
 });
 
 test('3: çökmüş sahipten kalan .lck aynı çağrıda kırılır (aynı makinede süreç kapalı ya da değişiklik tarihi eski)', () => {

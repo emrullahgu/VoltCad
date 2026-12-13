@@ -7,6 +7,7 @@ import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 const parse = (buf, dxf) => {
@@ -15,8 +16,8 @@ const parse = (buf, dxf) => {
   const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
   return { header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities };
 };
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 function audit(file) {
   const py = `import ezdxf,sys,json
@@ -27,7 +28,7 @@ c = {}
 for e in msp: c[e.dxftype()] = c.get(e.dxftype(), 0) + 1
 print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in auditor.errors], "fixes": len(auditor.fixes), "types": c,
   "layers": [l.dxf.name for l in doc.layers], "texts": [e.dxf.text for e in msp.query("TEXT")][:50], "mtext": [e.plain_text() for e in msp.query("MTEXT")][:20]}))`;
-  return JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  return JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
 }
 
 test('DXF 2004: örnek DWG -> ezdxf denetimi + libredwg geri okuma', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
@@ -41,8 +42,9 @@ test('DXF 2004: örnek DWG -> ezdxf denetimi + libredwg geri okuma', { skip: !ha
       definitionLines: [{ angle: Math.PI / 4, base: { x: 0, y: 0 }, offset: { x: -22.4, y: 22.4 } }] },
   ]);
   const txt = writeDxf2004(doc);
-  fs.writeFileSync('/tmp/voltcad-2004.dxf', txt);
-  const a = audit('/tmp/voltcad-2004.dxf');
+  const file = tmpFile('voltcad-2004.dxf');
+  fs.writeFileSync(file, txt);
+  const a = audit(file);
   console.log('ezdxf:', JSON.stringify({ ver: a.ver, errors: a.errors, fixes: a.fixes, types: a.types }));
   assert.equal(a.ver, 'AC1018');
   assert.deepStrictEqual(a.errors, []);
@@ -70,7 +72,7 @@ test('DXF 2004: paftalar (kâğıt alanı + görünüm pencereleri) yazılır ve
   const n0 = doc.layouts[0].entities.length, v0 = doc.layouts[0].viewports.length;
   doc.layouts.push({ name: 'PAFTA-02', tab: 2, min: { x: 0, y: 0 }, max: { x: 297, y: 210 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 10, y: 10, z: 0 }, endPoint: { x: 287, y: 10, z: 0 } }],
     viewports: [{ viewportCenter: { x: 148.5, y: 110 }, width: 250, height: 150, displayCenter: { x: 500, y: 300 }, viewHeight: 15000, targetPoint: { x: 0, y: 0, z: 0 } }] });
-  const out = '/tmp/vc_layout_rt.dxf';
+  const out = tmpFile('vc_layout_rt.dxf');
   fs.writeFileSync(out, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover
@@ -81,7 +83,7 @@ for name in doc.layouts.names():
   l = doc.layouts.get(name)
   r["layouts"][name] = {"types": [e.dxftype() for e in l], "vp": [round(e.dxf.view_height) for e in l.viewports()]}
 print(json.dumps(r))`;
-  const r = JSON.parse(execFileSync('python3', ['-c', py, out]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', py, out]).toString());
   assert.deepEqual(r.errors, []);
   assert.ok(r.layouts['PAFTA-02'], JSON.stringify(r));
   assert.ok(r.layouts['PAFTA-02'].vp.includes(15000));

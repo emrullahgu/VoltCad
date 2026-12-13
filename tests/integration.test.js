@@ -22,14 +22,15 @@ import { kitchenSink } from './integration-fixtures.js';
 import { plotPdf } from '../src/pdf.js';
 import { newPanel } from '../src/panel.js';
 import { electricalReport } from '../src/elreport.js';
+import { ezdxfPython, hasPdftotext, hasPdfinfo, pdfPageInfo, tmpDir } from './_env.js';
 
 // main.js gibi tüm eklentileri yükle (import.meta.glob ile aynı: alfabetik)
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT_DIR));
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
-let poppler = true; try { execFileSync('pdftotext', ['-v'], { stdio: 'pipe' }); } catch { poppler = false; }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-integ-'));
+const EZPY = ezdxfPython(); const ez = !!EZPY;
+const poppler = hasPdftotext();
+const tmp = tmpDir('vc-integ-');
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 /** parser.worker.js ile aynı: convert + enrichTables + normalize + gruplar → CadDocument.load (yükleme kancaları çalışır) */
@@ -70,7 +71,7 @@ print(json.dumps(out, ensure_ascii=False))`;
 function audit(txt, tag) {
   const f = path.join(tmp, `${tag}.dxf`);
   fs.writeFileSync(f, txt, 'latin1');
-  return JSON.parse(execFileSync('python3', ['-c', AUDIT_PY, f]).toString());
+  return JSON.parse(execFileSync(EZPY, ['-c', AUDIT_PY, f]).toString());
 }
 
 // Not: libredwg-web INSERT'e ait ATTRIB'leri ayrıca üst düzey nesne olarak da verir; bu kopyaların atılması
@@ -211,7 +212,7 @@ from ezdxf import recover
 d, a = recover.readfile(sys.argv[1])
 dims = [(e.dxf.dimtype & 0x4F, [round(v, 3) for v in e.dxf.defpoint.xy]) for e in d.modelspace().query('DIMENSION')]
 print(json.dumps({"errors": [str(x.message) for x in a.errors], "dims": sorted(dims), "lines": len(d.modelspace().query('LINE'))}))`;
-  const run = (txt, tag) => { const f = path.join(tmp, `${tag}.dxf`); fs.writeFileSync(f, txt, 'latin1'); return JSON.parse(execFileSync('python3', ['-c', PY, f]).toString()); };
+  const run = (txt, tag) => { const f = path.join(tmp, `${tag}.dxf`); fs.writeFileSync(f, txt, 'latin1'); return JSON.parse(execFileSync(EZPY, ['-c', PY, f]).toString()); };
   const g1 = run(writeDxf2004(doc), 'dim1');
   const g2 = run(writeDxf2004(loadDxfText(writeDxf2004(doc))), 'dim2');
   assert.deepEqual(g1.errors, []); assert.deepEqual(g2.errors, []);
@@ -220,7 +221,8 @@ print(json.dumps({"errors": [str(x.message) for x in a.errors], "dims": sorted(d
   assert.equal(g2.lines, 0, 'ölçü patlatılmamalı');
 });
 
-test('PDF çizim çıktısı: model (1:100) ve pafta (antet + görünüm penceresi) hatasız', { skip: !poppler && 'poppler yok' }, async () => {
+// PDF başlığı ve sayfa sayısı saf JS ile her ortamda; pdftotext ayrıştırması yalnız poppler varken.
+test('PDF çizim çıktısı: model (1:100) ve pafta (antet + görünüm penceresi) hatasız', async (t) => {
   const { doc } = kitchenSink();
   const m = await plotPdf(doc, { window: doc.extents(false), paper: 'A3', landscape: true, scaleN: null, mono: false, lineMm: 0.18, useLw: true, title: { project: 'Entegrasyon', drawing: 'Her şey' } });
   const L = doc.layouts[0];
@@ -229,10 +231,11 @@ test('PDF çizim çıktısı: model (1:100) ve pafta (antet + görünüm pencere
     const f = path.join(tmp, `${tag}.pdf`);
     fs.writeFileSync(f, bytes);
     assert.equal(Buffer.from(bytes.slice(0, 5)).toString('latin1'), '%PDF-');
-    const info = execFileSync('pdfinfo', [f], { stdio: ['ignore', 'pipe', 'pipe'] }).toString();
-    assert.match(info, /Pages:\s+1/);
-    execFileSync('pdftotext', [f, '-'], { stdio: ['ignore', 'pipe', 'pipe'] }); // ayrıştırma hatası fırlatır
+    assert.equal(pdfPageInfo(bytes).count, 1);
+    if (hasPdfinfo()) assert.match(execFileSync('pdfinfo', [f], { stdio: ['ignore', 'pipe', 'pipe'] }).toString(), /Pages:\s+1/);
+    if (poppler) execFileSync('pdftotext', [f, '-'], { stdio: ['ignore', 'pipe', 'pipe'] }); // ayrıştırma hatası fırlatır
   }
+  if (!poppler) { t.skip('poppler yok: metin denetimleri atlandı (sayfa sayısı denetlendi)'); return; }
   const txt = execFileSync('pdftotext', [path.join(tmp, 'model.pdf'), '-']).toString();
   assert.ok(txt.includes('Şalter odası'), 'stilli yazı PDF metninde');
 });

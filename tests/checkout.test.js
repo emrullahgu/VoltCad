@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { docPathOf, samePath, baseName, parsePrefs, fmtBytes, fmtTime, badgeModel, lockPrompt, changePrompt, entitySig, diffEntities, diffSummary } from '../src/checkout.js';
+import { budget } from './_env.js';
 
 test('docPathOf: kaydedilen yol açılandan önce gelir; yalnız DWG/DXF/VCAD', () => {
   assert.equal(docPathOf({ filePath: 'C:\\a\\x.dwg', savePath: null }), 'C:\\a\\x.dwg');
@@ -121,7 +122,7 @@ test('diffEntities: 20 000 nesnede hızlı (imza eşleştirmesi O(n))', () => {
   const t0 = performance.now();
   const d = diffEntities(mine, disk);
   assert.equal(d.changed.length, 20); assert.equal(d.same, 19980);
-  assert.ok(performance.now() - t0 < 3000);
+  assert.ok(performance.now() - t0 < budget(3000));
 });
 
 test('entitySig: varsayılan değerli alanlar (DXF geri okumasının eklediği) yok sayılır; gerçek farklar korunur', () => {

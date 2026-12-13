@@ -16,6 +16,8 @@
 //   validate?(value, row) → hata metni | null, unit?, title?}
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
+import { isMod, isModClick } from '../platform.js';
+
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
 const lower = (s) => String(s ?? '').toLocaleLowerCase('tr-TR');
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -871,13 +873,13 @@ export function createGrid(host, model, opt = {}) {
     const g = e.target.closest?.('[data-g]');
     if (g) {
       const vr = +g.dataset.g;
-      if (e.shiftKey) { const a = model.sel.active.r; model.selectRows(Math.min(a, vr), Math.max(a, vr)); } else model.selectRows(vr, vr, e.ctrlKey || e.metaKey);
+      if (e.shiftKey) { const a = model.sel.active.r; model.selectRows(Math.min(a, vr), Math.max(a, vr)); } else model.selectRows(vr, vr, isModClick(e)); // macOS: ⌘+tık (Ctrl+tık sağ tıktır)
       e.preventDefault(); focus(); request(); return;
     }
     const p = cellAt(e.target);
     if (!p) return;
     e.preventDefault();
-    model.select(p.vr, p.c, { extend: e.shiftKey, add: (e.ctrlKey || e.metaKey) && !e.shiftKey });
+    model.select(p.vr, p.c, { extend: e.shiftKey, add: isModClick(e) && !e.shiftKey });
     dragging = true; focus(); request();
   });
   body.addEventListener('mousemove', (e) => {
@@ -941,7 +943,7 @@ export function createGrid(host, model, opt = {}) {
 
   kb.addEventListener('keydown', (e) => {
     if (editor) return;
-    const ctrl = e.ctrlKey || e.metaKey;
+    const ctrl = isMod(e);
     const k = e.key;
     const page = Math.max(1, Math.floor((body.clientHeight || 400) / RH) - 1);
     let handled = true;

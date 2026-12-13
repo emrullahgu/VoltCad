@@ -14,6 +14,7 @@ import { SAMPLE_TYPES, buswayRefFromType, projectBusways, buswayZ, normBuswayRef
 import { newPanel, computeProject } from '../src/panel.js';
 import { buildNetModel } from '../src/net/model.js';
 import { scAnalyze } from '../src/net/shortcircuit.js';
+import { budget } from './_env.js';
 
 const near = (a, b, rel = 0.02, msg = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${msg} ${a} ≠ ${b} (±${rel * 100}%)`);
 
@@ -115,11 +116,11 @@ test('düzeltme 5: SDOF dinamik yanıt — önbellek ve kısaltılmış benzetim
   assert.ok(fast.Tsim < 1, `Tsim = ${fast.Tsim}`);
   t0 = Date.now();
   const again = dynamicResponse({ ...o, nPhi: 36 });
-  assert.ok(Date.now() - t0 < 20, 'önbellekten');
+  assert.ok(Date.now() - t0 < budget(20), 'önbellekten');
   assert.equal(again.VF, fast.VF);
   again.VF = -1; // dönen nesne önbelleği bozmamalı
   assert.equal(dynamicResponse({ ...o, nPhi: 36 }).VF, fast.VF);
-  assert.ok(tFast < full.Tsim * 1000 + 2000, `süre ${tFast} ms`); // gevşek sınır (CI)
+  assert.ok(tFast < full.Tsim * 1000 + budget(2000), `süre ${tFast} ms`); // gevşek sınır (CI)
   // rezonans bölgesine yakın (fc/f < 10): süre kısaltılmaz
   assert.equal(dynamicResponse({ fc: 120, kappa: 1.8, Tk: 0.3 }).Tsim, 0.3);
   // inceleme örneği (alt iletkenli, Tk = 1 s) ikinci kez anında
@@ -127,7 +128,7 @@ test('düzeltme 5: SDOF dinamik yanıt — önbellek ve kısaltılmış benzetim
   const r1 = busbarForces(p);
   t0 = Date.now();
   const r2 = busbarForces(p);
-  assert.ok(Date.now() - t0 < 50);
+  assert.ok(Date.now() - t0 < budget(50));
   assert.equal(r2.FdA, r1.FdA);
 });
 

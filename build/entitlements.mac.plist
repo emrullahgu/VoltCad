@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  VoltCAD Viewer macOS yetkileri (entitlements).
+  Şu an uygulama ad-hoc imzalanır ve hardenedRuntime kapalıdır; bu dosya o durumda
+  zararsızdır. Gerçek Developer ID imzası + noter onayı (notarization) eklendiğinde
+  hardenedRuntime: true yapılmalı; Electron'un V8 JIT'i ve WebAssembly (libredwg-web,
+  planegcs) için aşağıdaki yetkiler gerekir.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+</dict>
+</plist>

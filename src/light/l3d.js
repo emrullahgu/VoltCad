@@ -117,7 +117,7 @@ export function parseObj(text) {
   const v = [], faces = [], groups = ['default'], mtllibs = [], warnings = [];
   let mat = null, group = 0, groupUsed = false;
   const groupCount = [0];
-  const lines = String(text).split(/\r?\n/);
+  const lines = String(text).split(/\r\n|\r|\n/);
   let bad = 0;
   for (let ln = 0; ln < lines.length; ln++) {
     let s = lines[ln];
@@ -157,7 +157,7 @@ export function parseObj(text) {
 export function parseMtl(text) {
   const out = {};
   let cur = null;
-  for (const raw of String(text).split(/\r?\n/)) {
+  for (const raw of String(text).split(/\r\n|\r|\n/)) {
     const sp = raw.trim().split(/\s+/);
     if (sp[0] === 'newmtl') { cur = sp.slice(1).join(' '); out[cur] = out[cur] || [0.8, 0.8, 0.8]; } else if (sp[0] === 'Kd' && cur) out[cur] = [num(sp[1], 0.8), num(sp[2], 0.8), num(sp[3], 0.8)].map((x) => Math.min(1, Math.max(0, x)));
   }

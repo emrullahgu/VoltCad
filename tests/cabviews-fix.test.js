@@ -6,6 +6,7 @@ import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { newPanel } from '../src/panel.js';
 import { ncModel, holeStations, normalizeNcSettings, MAX_STATIONS } from '../src/cabinet/ncdxf.js';
+import { budget } from './_env.js';
 
 const cabExt = await import('../src/ext/cabinet.js');
 const ext = await import('../src/ext/cabviews.js');
@@ -93,7 +94,7 @@ test('holeStations: sıfır / çok küçük aralık donmaz, delik sayısı sın�
   assert.deepEqual(a, [25, 175]);
   const b = holeStations(1e6, 1e-9, 0);
   assert.equal(b.length, MAX_STATIONS);
-  assert.ok(Date.now() - t0 < 1000);
+  assert.ok(Date.now() - t0 < budget(1000));
   const s = normalizeNcSettings({ railPitch: 0.001, ductPitch: 0.001 });
   assert.equal(s.railPitch, s.railHoleD + s.minWeb);
   assert.equal(s.ductPitch, s.ductHoleD + s.minWeb);

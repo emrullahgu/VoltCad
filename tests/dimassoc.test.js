@@ -18,6 +18,7 @@ import {
   dassocXdataPart, dassocXdataSet, DASSOC_XKEYS, assocSummary, ANNOT_PACK, brokenCount,
 } from '../src/dimassoc.js';
 import { evaluate } from '../src/rules.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const props = { _dimTxt: 2.5, _dimAsz: 2.5, _prec: 2, _dsep: ',', styleName: 'VOLTCAD' };
 const P = (x, y) => ({ x, y, z: 0 });
@@ -282,15 +283,15 @@ test('XDATA: ilişki DXF 2004 VOLTCAD verisinde saklanır, LibreDWG ile geri oku
   assert.ok(Math.abs(meas(d2.items.get(dims[0].id).e) - 140) < 1e-6);
 });
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+const EZPY = ezdxfPython(); const ez = !!EZPY;
 test('DXF: ilişkili ölçü + kopuk ölçü ezdxf ile 0 hata', { skip: !ez && 'ezdxf yok' }, () => {
   const { doc, L } = setup();
   doc.addEntities('ç2', [line(0, 50, 80, 50)]);
   doc.addEntities('ö2', [dimLin([0, 50], [80, 50], [40, 60])]);
   doc.deleteIds('sil', [L]);
-  const f = path.join(os.tmpdir(), 'vc_dimassoc.dxf');
+  const f = tmpFile('vc_dimassoc.dxf');
   fs.writeFileSync(f, writeDxf2004(doc));
-  const r = JSON.parse(execFileSync('python3', ['-c', `import ezdxf,json,sys
+  const r = JSON.parse(execFileSync(EZPY, ['-c', `import ezdxf,json,sys
 from ezdxf import recover
 d,a=recover.readfile(sys.argv[1])
 print(json.dumps({"err":[x.message for x in a.errors],"dims":len(d.modelspace().query('DIMENSION')),"x":[len(e.get_xdata('VOLTCAD')) for e in d.modelspace().query('DIMENSION')]}))`, f]).toString());

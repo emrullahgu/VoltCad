@@ -10,6 +10,7 @@ import { Lisp, PAUSE } from '../src/lisp.js';
 import { CommandEngine } from '../src/cmdengine.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ACI } from '../src/colors.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 
@@ -424,7 +425,8 @@ test('blok önizleme SVG: metin kaçışlı, görünüm kutusu kare', () => {
   assert.match(P.blockPreviewSvg({ name: 'BOS', entities: [] }), /viewBox="0 0 1 1"/);
 });
 
-test('palet öğesiyle eklenen blok DXF 2004 çıktısında geçerli (ezdxf denetimi)', { skip: (() => { try { execFileSync('python3', ['-c', 'import ezdxf']); return false; } catch { return 'ezdxf yok'; } })() }, () => {
+const EZPY = ezdxfPython();
+test('palet öğesiyle eklenen blok DXF 2004 çıktısında geçerli (ezdxf denetimi)', { skip: !EZPY && 'ezdxf yok' }, () => {
   const item = P.sanitizeItem({ kind: 'block', block: JSON.parse(JSON.stringify(P.serializeBlock(blockDoc(), 'PANO_A'))), scale: 2, rotation: 90 });
   const t = new CadDocument();
   t.blocks.set('*D7', { name: '*D7', basePoint: { x: 0, y: 0, z: 0 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 2, y: 2, z: 0 } }] });
@@ -432,14 +434,14 @@ test('palet öğesiyle eklenen blok DXF 2004 çıktısında geçerli (ezdxf dene
   const ins = { type: 'INSERT', layer: 'E-PANO', colorIndex: 256, name: r.name, insertionPoint: { x: 10, y: 20, z: 0 }, xScale: 2, yScale: 2, zScale: 2, rotation: Math.PI / 2, columnCount: 1, rowCount: 1 };
   ins.attribs = P.attribsFor(t.blocks.get(r.name), ins);
   t.addEntities('Palet', [ins]);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-pal-')), 'palet.dxf');
+  const file = path.join(tmpDir('vc-pal-'), 'palet.dxf');
   fs.writeFileSync(file, writeDxf2004(t), 'latin1');
   const py = `import ezdxf,sys,json
 from ezdxf import recover
 doc, aud = recover.readfile(sys.argv[1])
 ins = doc.modelspace().query("INSERT")[0]
 print(json.dumps({"errors": [str(e.message) for e in aud.errors], "blocks": sorted(b.name for b in doc.blocks if not b.name.startswith("*")), "name": ins.dxf.name, "att": [(a.dxf.tag, a.dxf.text) for a in ins.attribs], "layers": [l.dxf.name for l in doc.layers]}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   assert.deepEqual(a.errors, []);
   assert.equal(a.name, 'PANO_A');
   assert.ok(a.blocks.includes('PANO_A') && a.blocks.includes('KUTU'), JSON.stringify(a.blocks));

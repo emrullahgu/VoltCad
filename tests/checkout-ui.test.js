@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setHost, registry } from '../src/ext-api.js';
+import { budget } from './_env.js';
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => setTimeout(r, budget(ms))); // CI yükünde zamanlayıcılara pay (VC_TEST_TIME_FACTOR)
 
 // ---- sahte masaüstü köprüsü (preload API'si) ----
 const calls = [];

@@ -9,6 +9,7 @@ import { parse, toText } from '../src/formula/parser.js';
 import { tokenize, FormulaSyntaxError } from '../src/formula/lexer.js';
 import { FormulaEngine, cellKey, evaluateFormula } from '../src/formula/deps.js';
 import { Arr, ERR } from '../src/formula/values.js';
+import { budget } from './_env.js';
 
 // ---------------------------------------------------------------- 1) [etiket [birim]]
 
@@ -64,8 +65,8 @@ test('birikimli toplam (10⁴ satır, =TOPLA($B$2:Bn)): doldurma ve tek girdi de
   assert.equal(m.value(N - 1, 2), N + 99);
   assert.equal(L.engine.stats.lastCount, N);
   // önceden ~12 s / ~8 s; makine farkına pay bırakılır
-  assert.ok(fill < 5000, `doldurma ${fill.toFixed(0)} ms`);
-  assert.ok(edit < 1500, `düzenleme ${edit.toFixed(0)} ms`);
+  assert.ok(fill < budget(5000), `doldurma ${fill.toFixed(0)} ms`);
+  assert.ok(edit < budget(1500), `düzenleme ${edit.toFixed(0)} ms`);
 });
 
 /** Basit sayfa: değerler Map'te, motor sınırlarla */

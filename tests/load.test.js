@@ -5,6 +5,7 @@ import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { translate, rotate, mul } from '../src/geometry.js';
+import { tmpFile } from './_env.js';
 
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 function parse(file) {
@@ -47,7 +48,7 @@ test('DXF dışa aktar ve geri oku (round-trip)', async () => {
   doc.load(parse('samples/example_2018.dwg'), 'x');
   doc.addEntities('ekle', [{ type: 'TEXT', layer: 'REVİZYON', colorIndex: 1, text: 'Ş ğ ı İ ç ö ü — kablo NYY 4x16', startPoint: { x: 1, y: 2 }, textHeight: 50, rotation: 0 }]);
   const txt = writeDxf(doc);
-  fs.writeFileSync('/tmp/rt.dxf', txt);
+  fs.writeFileSync(tmpFile('rt.dxf'), txt);
   const ptr = lib.dwg_read_data(new TextEncoder().encode(txt).buffer, Dwg_File_Type.DXF);
   assert.ok(ptr, 'libredwg geri okuyamadı');
   const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);

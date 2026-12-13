@@ -1,6 +1,7 @@
 // Elektrik tesisat sembolleri (plan ve tek hat şeması için genel gösterimler).
 // Semboller 1 birimlik kutuya göre tanımlanır; ekleme ölçeği = sembol boyu (çizim birimi).
 // Renk ByBlock (0), katman 0: eklendiği katmanın/rengin özelliklerini alır.
+import { CAD_SANS } from './fontstack.js';
 
 const P = { layer: '0', colorIndex: 0 };
 const line = (x1, y1, x2, y2) => ({ type: 'LINE', ...P, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
@@ -72,7 +73,7 @@ export function symbolSvg(sym, tess, size = 44) {
   for (const p of prims) {
     if (p.t === 'pl') { const d = []; for (let i = 0; i < p.pts.length; i += 2) d.push(`${i ? 'L' : 'M'}${p.pts[i].toFixed(3)} ${(-p.pts[i + 1]).toFixed(3)}`); parts.push(`<path d="${d.join('')}${p.closed ? 'Z' : ''}" fill="none" stroke="currentColor" stroke-width="0.045"/>`); }
     else if (p.t === 'fill') { for (const r of p.rings) { const d = []; for (let i = 0; i < r.length; i += 2) d.push(`${i ? 'L' : 'M'}${r[i].toFixed(3)} ${(-r[i + 1]).toFixed(3)}`); parts.push(`<path d="${d.join('')}Z" fill="currentColor"/>`); } }
-    else if (p.t === 'text') parts.push(`<text x="${p.x.toFixed(3)}" y="${(-p.y).toFixed(3)}" font-size="${p.h.toFixed(3)}" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-family="Arial">${p.str.replace(/[<>&]/g, '')}</text>`);
+    else if (p.t === 'text') parts.push(`<text x="${p.x.toFixed(3)}" y="${(-p.y).toFixed(3)}" font-size="${p.h.toFixed(3)}" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-family="${CAD_SANS}">${p.str.replace(/[<>&]/g, '')}</text>`);
   }
   return `<svg viewBox="-0.65 -0.75 1.3 1.5" width="${size}" height="${size}">${parts.join('')}</svg>`;
 }

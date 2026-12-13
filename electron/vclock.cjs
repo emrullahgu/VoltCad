@@ -64,7 +64,7 @@ function readLock(fsx, lockPath) {
 }
 
 const sameText = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
-/** process.kill(pid, 0): süreç var mı (EPERM: var ama başka kullanıcının) */
+/** process.kill(pid, 0): süreç var mı. POSIX'te EPERM = süreç var ama başka kullanıcının (canlı); ESRCH = yok. Windows'ta da aynı kodlar. */
 function pidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
@@ -118,7 +118,8 @@ function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer
  * (yalnız yoksa) oluşturulur; yeniden adlandırma dizin girdisini değiştirir, var olan kilit bir bağlantı (symlink) olsa
  * bile hedefini İZLEMEZ. Yeniden adlandırma başarısız olursa doğrudan yazmaya düşülmez (bağlantı izlenip başka dosya
  * ezilebilirdi, yazım da atomik olmazdı): kısa geçici hatalar (EPERM/EBUSY/EACCES — ör. virüs tarayıcısı) birkaç kez
- * yeniden denenir, sonra hata fırlatılır (çağıran {status:'error'} döndürür).
+ * yeniden denenir, sonra hata fırlatılır (çağıran {status:'error'} döndürür). macOS/Linux'ta rename(2) var olan hedefin
+ * üzerine atomik yazar ve bu hatalar genelde kalıcıdır (salt okunur klasör): birkaç kısa denemeden sonra yine hata verilir.
  */
 function writeAtomic(fsx, file, text) {
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`;
@@ -168,7 +169,14 @@ function tryBreakMutex(fsx, mp, token) {
   let got = null;
   try { got = fsx.readFileSync(aside, 'utf8'); } catch { /* yok (ör. hedefi olmayan bağlantı) */ }
   // arada sahibi bırakıp başkası yenisini aldıysa onunkini geri koy ("yoksa oluştur" anlamında: link var olanı ezmez)
-  if (got !== token) { try { fsx.linkSync(aside, mp); } catch { /* yok */ } }
+  // Sabit bağlantı desteklemeyen dosya sistemlerinde (FAT/exFAT USB bellek, bazı SMB/NFS bağlamaları — macOS/Linux'ta
+  // EPERM/ENOTSUP/ENOSYS/EXDEV) aynı içerik "wx" ile (yine yalnız yoksa) yeniden yazılır: sahibi bırakırken içeriği
+  // karşılaştırdığından kendi dışlamasını tanır.
+  if (got !== token) {
+    try { fsx.linkSync(aside, mp); } catch (e) {
+      if (got != null && !(e && e.code === 'EEXIST')) { try { fsx.writeFileSync(mp, got, { flag: 'wx' }); } catch { /* yok */ } }
+    }
+  }
   try { fsx.unlinkSync(aside); } catch { /* yok */ }
 }
 

@@ -1,6 +1,8 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
+import { CAD_SANS } from './fontstack.js';
+import { isSecondaryClick, classifyWheel } from './platform.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
 import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
@@ -118,11 +120,15 @@ export class Editor {
   // ---------------- Olaylar ----------------
   bind() {
     const c = this.canvas;
+    let lastWheel = null; // izleme yüzeyi hareketi sürerken yakınlaştır/kaydır türü korunur (src/platform.js classifyWheel)
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       const rect = c.getBoundingClientRect();
-      const f = Math.exp(-(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY) * 0.0015);
-      this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, f);
+      const now = performance.now();
+      const w = classifyWheel(e, { prev: lastWheel, now });
+      lastWheel = { kind: w.kind, t: now };
+      if (w.kind === 'pan') this.r.panBy(w.dx, w.dy); // macOS iki parmak kaydırma
+      else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, w.f); // tekerlek / kıstırma (Ctrl+tekerlek)
     }, { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => this.onDown(e));
@@ -151,7 +157,7 @@ export class Editor {
       e.preventDefault();
       return;
     }
-    if (e.button === 2) { this.enter(); return; }
+    if (isSecondaryClick(e)) { this.enter(); return; } // sağ tık = Enter (macOS: Ctrl+tık da sağ tıktır)
     if (e.button !== 0) return;
     this.updateCursor(sx, sy);
     if (this.tool) {
@@ -2378,7 +2384,7 @@ function previewEntity(ctx, r, ed, e) {
     } else if (p.t === 'text') {
       const px = p.h * r.view.s; if (px < 2) continue;
       const [x, y] = r.toScreen(p.x, p.y);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.rot); ctx.font = `${px / 0.716}px Arial`; ctx.textAlign = p.ha; ctx.textBaseline = p.va; ctx.fillText(p.str, 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.rot); ctx.font = `${px / 0.716}px ${CAD_SANS}`; ctx.textAlign = p.ha; ctx.textBaseline = p.va; ctx.fillText(p.str, 0, 0); ctx.restore();
     }
   }
   ctx.restore();

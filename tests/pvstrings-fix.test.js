@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { stringLimits, checkDesign, stringOptions, iscMax, normalizeDesign, DEFAULTS } from '../src/pv/strings.js';
 import { readPan, readOnd, parsePvObjects } from '../src/pv/import-panond.js';
 import { MOD, INV, SITE, PAN_TEXT, OND_TEXT } from './pvstrings-fixtures.js';
+import { budget } from './_env.js';
 
 const close = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
 
@@ -46,7 +47,7 @@ test('stringOptions: Np 50 ile sınırlı değil (merkezi evirici hedef DC/AC or
 test('stringOptions: uç girdilerde hızlı (64 MPPT, küçük Voc) ve sıralama kararlı', () => {
   const t0 = Date.now();
   const r = stringOptions({ ...MOD, Voc_V: 5, Vmp_V: 4, Imp_A: 9, Isc_A: 10 }, { ...INV, nMppt: 64, Isc_max_mppt_A: 100, inputsPerMppt: undefined }, SITE, {}, { max: 12 });
-  assert.ok(Date.now() - t0 < 300, `${Date.now() - t0} ms`);
+  assert.ok(Date.now() - t0 < budget(300), `${Date.now() - t0} ms`);
   assert.equal(r.options.length, 12);
   assert.ok(r.total > 50000);
   // sonuçlar: uyarısızlar önce, hedefe uzaklık artan

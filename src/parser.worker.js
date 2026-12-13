@@ -11,7 +11,8 @@ import { dxfPassFromBuffer, extractDwgAcis } from './dxfpass.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dxfUserInts } from './sysvars.js'; // d2x/actrec
-import { streamGeometry, stopGeometry, stopAllGeometry } from './perfworker.js'; // d2/perfworker: işçide tesselasyon + kutu + sınırlar
+import { streamGeometry, stopGeometry, stopAllGeometry } from './perfworker.js';
+import { fixLoneCr } from './filename.js'; // d2/perfworker: işçide tesselasyon + kutu + sınırlar
 
 let libPromise = null;
 function getLib() {
@@ -22,12 +23,14 @@ function getLib() {
 
 self.onmessage = async (ev) => {
   if (ev.data?.geomStop !== undefined) { stopGeometry(ev.data.geomStop, ev.data.force === true); return; } // d2/perfworker: ana taraf hazır
-  const { id, name, buffer } = ev.data;
+  const { id, name } = ev.data;
+  let { buffer } = ev.data;
   if (id === 0) { getLib().catch(() => {}); return; } // önden yükleme
   stopAllGeometry(); // d2/perfworker: önceki açılışın süren geometri akışı (varsa) durur
   try {
     const lib = await getLib();
     const isDxf = /\.dxf$/i.test(name);
+    if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
     const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
     const pass = isDxf ? dxfPassFromBuffer(buffer) : null; // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
     const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);

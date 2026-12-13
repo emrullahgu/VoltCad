@@ -7,7 +7,7 @@
 /** CSV / TSV ayrıştırıcı: ayıraç kendiliğinden (; , sekme), tırnaklı alanlar, BOM ve boş satırlar */
 export function parseCsv(text) {
   const s = String(text || '').replace(/^﻿/, '');
-  const firstLine = s.split(/\r?\n/).find((l) => l.trim()) || '';
+  const firstLine = s.split(/\r\n|\r|\n/).find((l) => l.trim()) || '';
   const cnt = (ch) => (firstLine.match(new RegExp(ch === '\t' ? '\\t' : `\\${ch}`, 'g')) || []).length;
   const delim = cnt('\t') > Math.max(cnt(';'), cnt(',')) ? '\t' : cnt(';') >= cnt(',') && cnt(';') > 0 ? ';' : ',';
   const rows = [];
@@ -153,7 +153,7 @@ export function parseCurveCsv(text, { unit = null } = {}) {
  */
 export function parsePointText(text) {
   const out = { pts: [], errors: [] };
-  String(text || '').split(/\r?\n/).forEach((raw, i) => {
+  String(text || '').split(/\r\n|\r|\n/).forEach((raw, i) => {
     const l = raw.trim();
     if (!l || l.startsWith('#')) return;
     let parts;

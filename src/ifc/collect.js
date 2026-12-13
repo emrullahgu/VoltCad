@@ -76,7 +76,7 @@ const KIND_OF_CLS = { IfcLightFixture: 'light', IfcOutlet: 'outlet', IfcSwitchin
  */
 export function parseBlockMap(text, warnings = []) {
   const out = {};
-  String(text || '').split(/\r?\n/).forEach((line, i) => {
+  String(text || '').split(/\r\n|\r|\n/).forEach((line, i) => {
     const s = line.trim();
     if (!s || s.startsWith('#')) return;
     const m = /^(.+?)\s*[=:]\s*(Ifc[A-Za-z]+)(?:\s*[:.]\s*([A-Z_]+))?$/i.exec(s);

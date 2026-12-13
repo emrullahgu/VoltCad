@@ -13,7 +13,10 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "electron": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win --x64 --publish never"
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "dist:all": "npm run build && electron-builder --win --mac --linux --publish never"
   },
   "dependencies": {
     "@mlightcad/libredwg-web": "0.9.4",
@@ -29,6 +32,10 @@
   "build": {
     "appId": "tr.voltcad.viewer",
     "productName": "VoltCAD Viewer",
+    "extraMetadata": {
+      "homepage": "https://github.com/emrullahgu/VoltCad",
+      "desktopName": "voltcad-viewer.desktop"
+    },
     "directories": {
       "output": "release"
     },
@@ -36,33 +43,47 @@
       "dist/**/*",
       "electron/**/*",
       "package.json",
+      "build/icon.png",
       "!node_modules/**/*"
     ],
     "fileAssociations": [
       {
         "ext": "vcad",
         "name": "VoltCAD Projesi",
-        "role": "Editor"
+        "description": "VoltCAD Projesi",
+        "role": "Editor",
+        "rank": "Owner",
+        "mimeType": "application/x-voltcad"
       },
       {
         "ext": "dwg",
         "name": "AutoCAD Drawing",
-        "role": "Viewer"
+        "description": "AutoCAD Çizimi (DWG)",
+        "role": "Viewer",
+        "rank": "Default"
       },
       {
         "ext": "dxf",
         "name": "Drawing Exchange Format",
-        "role": "Editor"
+        "description": "DXF Çizimi",
+        "role": "Editor",
+        "rank": "Default"
       },
       {
         "ext": "lsp",
         "name": "AutoLISP",
-        "role": "Editor"
+        "description": "AutoLISP Programı",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "text/x-autolisp"
       },
       {
         "ext": "scr",
         "name": "AutoCAD Script",
-        "role": "Editor"
+        "description": "AutoCAD Betiği",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "text/x-autocad-script"
       }
     ],
     "win": {
@@ -99,6 +120,113 @@
     },
     "portable": {
       "artifactName": "VoltCAD-Viewer-Portable-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.graphics-design",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "darkModeSupport": true,
+      "artifactName": "VoltCAD-Viewer-${version}-${arch}-mac.${ext}",
+      "extendInfo": {
+        "NSHumanReadableCopyright": "GPL-3.0-or-later",
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "tr.voltcad.viewer.vcad",
+            "UTTypeDescription": "VoltCAD Projesi",
+            "UTTypeConformsTo": [
+              "public.data"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "vcad"
+              ],
+              "public.mime-type": [
+                "application/x-voltcad"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "dmg": {
+      "title": "VoltCAD Viewer ${version}",
+      "writeUpdateInfo": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Graphics;Engineering",
+      "mimeTypes": [
+        "image/vnd.dwg",
+        "image/vnd.dxf"
+      ],
+      "executableName": "voltcad-viewer",
+      "maintainer": "VoltCAD <noreply@voltcad.invalid>",
+      "vendor": "VoltCAD",
+      "synopsis": "DWG/DXF görüntüleyici ve elektrik proje editörü",
+      "description": "Elektrik projelerine odaklı DWG / DXF çizim, revizyon ve hesap aracı (VoltCAD Viewer).",
+      "artifactName": "VoltCAD-Viewer-${version}-${arch}-linux.${ext}",
+      "desktop": {
+        "entry": {
+          "GenericName": "CAD Viewer",
+          "GenericName[tr]": "CAD Görüntüleyici",
+          "Keywords": "CAD;DWG;DXF;elektrik;electrical;"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "deb": {
+      "executableArgs": [
+        "%F"
+      ],
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2t64 | libasound2"
+      ],
+      "packageCategory": "graphics",
+      "priority": "optional"
     }
   }
 }

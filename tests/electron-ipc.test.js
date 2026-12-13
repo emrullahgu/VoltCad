@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
+import { tmpDir } from './_env.js';
 
 test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnız güvenilir yolları okur', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-ipc-'));
+  const tmp = tmpDir('vc-ipc-');
   const handlers = {};
   const calls = { save: [] };
   let chosen = null, opened = null;

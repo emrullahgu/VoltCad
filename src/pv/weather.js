@@ -57,7 +57,7 @@ const EPW_MISSING = { 6: 99.9, 8: 999, 9: 999999, 13: 9999, 14: 9999, 15: 9999, 
  *   Şubat 29 içeren dosyada 2024, değilse 2023 kullanılır. false → dosyadaki yıllar korunur.
  */
 export function parseEpw(text, opts = {}) {
-  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/);
+  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
   const loc = lines.find((l) => /^LOCATION\s*,/i.test(l));
   if (!loc) throw new Error('EPW: LOCATION satırı yok');
   const L = loc.split(',');
@@ -136,7 +136,7 @@ function pvgisRecords(records, meta, opts) {
 
 /** PVGIS TMY CSV okuyucu (outputformat=csv) */
 export function parsePvgisTmyCsv(text, opts = {}) {
-  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/);
+  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
   const meta = {};
   const mval = (re) => { const l = lines.find((x) => re.test(x)); if (!l) return NaN; const m = /:\s*(-?[\d.]+)/.exec(l); return m ? +m[1] : NaN; };
   meta.lat = mval(/^Latitude/i); meta.lon = mval(/^Longitude/i); meta.elev = mval(/^Elevation/i);
@@ -251,7 +251,7 @@ export function parseClock(x) {
  *   map: {ghi:'Sütun adı', …} elle sütun eşlemesi; time sütunu yoksa year/stepMin ile ardışık seri kurulur
  */
 export function parseWeatherCsv(text, opts = {}) {
-  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
+  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
   if (!lines.length) throw new Error('CSV boş');
   const sep = detectSep(lines);
   const dc = sep === ';' || sep === '\t' ? lines.slice(1, 30).some((l) => /\d,\d/.test(l)) : false;

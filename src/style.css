@@ -10,13 +10,16 @@
   --danger: #ff5d5d;
   --ok: #3cc85a;
   --radius: 8px;
+  /* yazı tipi yığınları: Windows / macOS / Linux, Türkçe glif kapsamlı (src/fontstack.js ile aynı) */
+  --font-ui: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', 'Helvetica Neue', Ubuntu, Cantarell, 'Noto Sans', 'DejaVu Sans', 'Liberation Sans', Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono', 'Courier New', monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg); color: var(--fg);
-  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 13px/1.4 var(--font-ui);
   display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
 }
 button { font: inherit; color: inherit; }
@@ -42,7 +45,7 @@ button { font: inherit; color: inherit; }
 .menu.open .menu-list { display: block; }
 .menu-list button { display: flex; width: 100%; justify-content: space-between; gap: 16px; padding: 7px 10px; background: none; border: 0; border-radius: 5px; cursor: pointer; text-align: left; }
 .menu-list button:hover { background: var(--bg3); }
-.menu-list kbd, .kbd { color: var(--muted); font: 11px ui-monospace, Consolas, monospace; }
+.menu-list kbd, .kbd { color: var(--muted); font: 11px var(--font-mono); }
 
 /* Çalışma alanı */
 .workspace { display: grid; grid-template-columns: auto 1fr 310px; min-height: 0; }
@@ -105,7 +108,7 @@ textarea { resize: vertical; min-height: 70px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid #2c5596; outline-offset: -1px; }
 .prop-grid { display: grid; grid-template-columns: 96px 1fr; gap: 6px 8px; align-items: center; }
 .prop-grid label { color: var(--muted); font-size: 12px; }
-.prop-grid .ro { font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.prop-grid .ro { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 12px 0 6px; font-weight: 700; }
 .muted { color: var(--muted); }
 .find-results { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
@@ -121,8 +124,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #2c5596; outline-
 .bottom { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 5px 10px; background: var(--bg2); border-top: 1px solid var(--line); }
 .cmdline { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cmdline label { flex: none; color: var(--accent2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; font-weight: 600; }
-.cmdline input { font-family: ui-monospace, Consolas, monospace; padding: 5px 8px; }
-.status { display: flex; gap: 14px; color: var(--muted); font: 12px ui-monospace, Consolas, monospace; white-space: nowrap; }
+.cmdline input { font-family: var(--font-mono); padding: 5px 8px; }
+.status { display: flex; gap: 14px; color: var(--muted); font: 12px var(--font-mono); white-space: nowrap; }
 .status .file { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
 
 /* Diyalog */
@@ -133,7 +136,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #2c5596; outline-
 .dlg .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .dlg table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .dlg td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.dlg td:first-child { white-space: nowrap; color: var(--accent2); font-family: ui-monospace, Consolas, monospace; }
+.dlg td:first-child { white-space: nowrap; color: var(--accent2); font-family: var(--font-mono); }
 
 /* Açık tema (açık arka plan) */
 body.light .canvas-wrap { background: #fff; }
@@ -168,10 +171,10 @@ body.light .canvas-wrap { background: #fff; }
 .cat-title { grid-column: 1 / -1; font-size: 11px; color: var(--muted); margin: 8px 0 2px; text-transform: uppercase; letter-spacing: .5px; }
 .count-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
 .count-table td, .count-table th { padding: 4px 5px; border-bottom: 1px solid var(--line); text-align: left; }
-.count-table td.n { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+.count-table td.n { text-align: right; font-family: var(--font-mono); }
 .count-table tr:hover td { background: var(--bg3); cursor: pointer; }
 .count-table td.ok { color: var(--ok); font-weight: 700; } .count-table td.warn { color: var(--accent2); font-weight: 700; } .count-table td.bad { color: var(--danger); font-weight: 700; }
-.result { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.6; }
+.result { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
 .result .ok { color: var(--ok); font-weight: 700; }
 .result .bad { color: var(--danger); font-weight: 700; }
 .note { font-size: 11px; color: var(--muted); margin-top: 8px; }
@@ -185,7 +188,7 @@ body.light .canvas-wrap { background: #fff; }
 .cmdline { position: relative; }
 .autocomplete { position: absolute; bottom: calc(100% + 6px); left: 80px; min-width: 260px; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 3px; z-index: 40; }
 .ac-item { display: flex; gap: 12px; justify-content: space-between; padding: 5px 9px; border-radius: 5px; cursor: pointer; font-size: 12.5px; }
-.ac-item b { font-family: ui-monospace, Consolas, monospace; color: var(--accent2); }
+.ac-item b { font-family: var(--font-mono); color: var(--accent2); }
 .ac-item span { color: var(--muted); }
 .ac-item.sel, .ac-item:hover { background: var(--bg3); }
 .layout-tabs { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 2px; background: rgba(20,23,28,.9); border: 1px solid var(--line); border-radius: 8px; padding: 3px; z-index: 5; max-width: calc(100% - 16px); overflow-x: auto; }

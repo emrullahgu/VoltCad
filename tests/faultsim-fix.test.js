@@ -13,6 +13,7 @@ import { registry, setHost } from '../src/ext-api.js';
 import { FS } from '../src/ext/faultsim.js';
 import { S } from '../src/ext/impact.js';
 import { fixture } from './netgraph-fixtures.js';
+import { budget } from './_env.js';
 
 // ---------------------------------------------------------------- çok yönlü besleme
 function building() {
@@ -129,7 +130,7 @@ test('ağ taraması: 1.500 düğümlü ağ makul sürede (eskiden ~9 s; topology
   const S1 = scanFaults(M, { ctx });
   const ms = Date.now() - t0;
   assert.equal(S1.counts.nodes, M.nodes.size - 1);
-  assert.ok(ms < 4000, `tarama ${ms} ms`);
+  assert.ok(ms < budget(4000), `tarama ${ms} ms`);
   // örnek bir düğümde sonuç tam yöntemle aynı
   const c = simulateCase(ctx, 'C:SP5-2/7', 'Ik3max');
   assert.deepEqual(c.deenergized.loads, fullEnergize(M, NORMAL_MODE, c.trips).loads);

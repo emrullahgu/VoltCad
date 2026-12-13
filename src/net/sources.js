@@ -72,7 +72,7 @@ export const SAMPLE_TIER_CSV = [
 /** Kademe CSV'si: ';' / ',' / sekme ayraçlı; '#' ile başlayan satır açıklama; ondalık virgül kabul. */
 export function parseTierCsv(text) {
   const rows = [], errors = [];
-  const lines = String(text || '').split(/\r?\n/).map((l) => l.replace(/^﻿/, '').trim()).filter((l) => l && !l.startsWith('#'));
+  const lines = String(text || '').split(/\r\n|\r|\n/).map((l) => l.replace(/^﻿/, '').trim()).filter((l) => l && !l.startsWith('#'));
   for (const [i, l] of lines.entries()) {
     const sep = l.includes(';') ? ';' : l.includes('\t') ? '\t' : ',';
     const c = l.split(sep).map((x) => x.trim());

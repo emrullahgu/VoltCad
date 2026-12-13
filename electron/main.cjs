@@ -1,8 +1,12 @@
-// VoltCAD Viewer — Windows masaüstü kabuğu (Electron)
+// VoltCAD Viewer — masaüstü kabuğu (Electron): Windows, macOS ve Linux
+// İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
 const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
+const plat = require('./platform.cjs');
+
+const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platformu taklit eder)
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
@@ -12,8 +16,9 @@ let pendingFile = null;
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
-function fileArg(argv) {
-  return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
+/** argv'den açılacak dosya (Windows / Linux: ilk örnek process.argv, sonrakiler 'second-instance'); cwd göreli yollar için */
+function fileArg(argv, cwd) {
+  return plat.fileFromArgv(argv, { skip: app.isPackaged ? 1 : 2, cwd, exists: (p) => fs.existsSync(p), platform: PLATFORM });
 }
 
 // ---------- Güvenilir yollar ----------
@@ -24,7 +29,7 @@ function fileArg(argv) {
 const TRUST_MAX = 200;
 const OPEN_EXT = /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i;
 const SAVE_EXT = /\.(dxf|vcad|svg|png|pdf|csv|lsp|scr|txt|json)$/i;
-const keyOf = (p) => { const r = path.resolve(String(p)); return process.platform === 'win32' ? r.toLowerCase() : r; };
+const keyOf = (p) => plat.pathKey(p, PLATFORM);
 let trusted = null;
 const trustFile = () => path.join(app.getPath('userData'), 'trusted-paths.json');
 function loadTrusted() {
@@ -132,10 +137,25 @@ function readForRenderer(p) {
 }
 
 let rendererReady = false;
+let appReady = false;
+const hasWin = () => !!win && !(typeof win.isDestroyed === 'function' && win.isDestroyed());
+/**
+ * Tek açma yolu: Windows / Linux komut satırı (process.argv), ikinci örnek ('second-instance') ve macOS 'open-file'
+ * (Finder çift tık, Dock'a bırakma — 'ready'den ÖNCE de gelebilir) hepsi buraya gelir. Pencere / oluşturucu hazır
+ * değilse yol bekletilir ve 'did-finish-load'da açılır; macOS'ta pencere kapalıyken gelen dosya için pencere açılır.
+ */
 function sendOpen(p) {
   if (!p) return;
-  if (!win || !rendererReady) { pendingFile = p; return; }
+  if (!hasWin() || !rendererReady) {
+    pendingFile = p;
+    if (appReady && !hasWin()) createWindow();
+    return;
+  }
   try { trust(p); win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox('Dosya açılamadı', String(e.message || e)); }
+}
+function focusWin() {
+  if (!hasWin()) return;
+  try { if (win.isMinimized()) win.restore(); if (typeof win.show === 'function') win.show(); win.focus(); } catch { /* pencere kapanıyor */ }
 }
 
 function createWindow() {
@@ -143,9 +163,11 @@ function createWindow() {
     width: 1400, height: 900, minWidth: 800, minHeight: 500,
     backgroundColor: '#14171c',
     title: 'VoltCAD Viewer',
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
+    icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  rendererReady = false;
   win.loadURL('app://local/index.html');
   win.webContents.on('did-finish-load', () => { rendererReady = true; if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); } });
   // Dış bağlantıları varsayılan tarayıcıda aç
@@ -156,39 +178,57 @@ function createWindow() {
   win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
-    const r = dialog.showMessageBoxSync(win, {
-      type: 'warning', buttons: ['Kaydetmeden çık', 'İptal'], defaultId: 1, cancelId: 1,
-      title: 'Kaydedilmemiş değişiklikler', message: 'Çizimde kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?',
-    });
+    const r = dialog.showMessageBoxSync(win, plat.closePrompt(PLATFORM));
     if (r === 1) e.preventDefault();
+  });
+  // Pencere kapandı (macOS'ta uygulama açık kalır): çizim artık açık değil — kilitler bırakılır, izleme durur,
+  // sonraki 'open-file' / 'activate' yeni pencere açar
+  const self = win;
+  win.on('closed', () => {
+    if (win !== self) return;
+    unwatch(); releaseAllLocks();
+    win = null; rendererReady = false; state = { dirty: false, title: 'VoltCAD Viewer' };
   });
 }
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else {
-  app.on('second-instance', (_e, argv) => {
-    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
-    sendOpen(fileArg(argv));
+  app.on('second-instance', (_e, argv, workingDirectory) => {
+    const p = fileArg(argv, workingDirectory);
+    focusWin();
+    if (p) sendOpen(p);
+    else if (appReady && !hasWin()) createWindow();
   });
+  // macOS: Finder / Dock dosyaları argv ile değil bu olayla gelir; 'ready'den önce gelirse sendOpen bekletir
+  app.on('open-file', (e, p) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (typeof p !== 'string' || !plat.ARG_EXT.test(p)) return;
+    const full = path.resolve(p);
+    if (!fs.existsSync(full)) return; // silinmiş / taşınmış dosya: sessizce yok sayılır
+    focusWin();
+    sendOpen(full);
+  });
+  // Özel adres şeması (setAsDefaultProtocolClient) kayıtlı değil: 'open-url' bilerek dinlenmiyor
+  app.on('activate', () => { if (appReady && !hasWin()) createWindow(); }); // macOS Dock simgesi
 
   app.whenReady().then(() => {
     protocol.handle('app', (req) => {
-      const u = new URL(req.url);
-      let rel = decodeURIComponent(u.pathname);
-      if (rel === '/' || rel === '') rel = '/index.html';
-      const full = path.normalize(path.join(DIST, rel));
-      if (!full.startsWith(DIST)) return new Response('Forbidden', { status: 403 });
+      const full = plat.resolveAppPath(DIST, req.url, PLATFORM);
+      if (!full) return new Response('Forbidden', { status: 403 });
       return net.fetch(pathToFileURL(full).toString()).then(async (res) => {
-        if (full.endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm' } });
+        if (full.toLowerCase().endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm' } });
         return res;
-      });
+      }, () => new Response('Not found', { status: 404 }));
     });
-    Menu.setApplicationMenu(null);
-    pendingFile = fileArg(process.argv);
+    // Windows / Linux: menü çubuğu yok. macOS: rol tabanlı en küçük menü (Cmd+C/V/Q için şart)
+    const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || 'VoltCAD Viewer', isPackaged: app.isPackaged });
+    Menu.setApplicationMenu(tpl && typeof Menu.buildFromTemplate === 'function' ? Menu.buildFromTemplate(tpl) : null);
+    appReady = true;
+    if (!pendingFile) pendingFile = fileArg(process.argv, process.cwd()); // macOS 'open-file' önceden geldiyse ezilmez
     createWindow();
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => { if (plat.quitOnAllClosed(PLATFORM)) app.quit(); });
   app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
   process.on('exit', releaseAllLocks);
 }

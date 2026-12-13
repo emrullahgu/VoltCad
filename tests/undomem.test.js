@@ -12,6 +12,7 @@ import {
   formatBytes, undoBegin, undoEnd, isGroupOpen, undoMark, undoBack, hasMark, undoNumber, setUndoControl, undoCtl,
   parseUndoOption, parseControlOption, parseOnOff, runUndoTokens,
 } from '../src/undomem.js';
+import { budget } from './_env.js';
 
 // tüm eklentiler main.js'teki gibi yüklü (src/ext/undo.js dahil)
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
@@ -88,7 +89,7 @@ test('opBytes: önbellekli, JSON\'a girmez, büyük adım örneklemesi tam ölç
   const est = opBytes(big);
   const ms = performance.now() - t;
   assert.ok(Math.abs(est - exact) / exact < 0.1, `örnek ${est} / tam ${exact}`);
-  assert.ok(ms < 500, `kestirim süresi ${ms.toFixed(0)} ms`);
+  assert.ok(ms < budget(500), `kestirim süresi ${ms.toFixed(0)} ms`);
   // kanca ipucu
   const withHint = { label: 'x', changes: [], hooks: { bytes: 5 * MB, undo() {}, redo() {} } };
   assert.ok(opBytes(withHint) > 5 * MB);
@@ -465,7 +466,7 @@ test('bütçe denetimi commit başına O(1): 50 bin commit doğrusal sürede, ö
   const t30 = performance.now() - t1;
   assert.equal(doc.undoStack.length, 50000);
   // O(N²) olsaydı sonraki 30 bin commit ilk 20 binin ~5 katı sürerdi; doğrusal ≈ 1,5 kat
-  assert.ok(t30 < 4 * t20 + 300, `doğrusal değil: ilk 20k ${t20.toFixed(0)} ms, sonraki 30k ${t30.toFixed(0)} ms`);
+  assert.ok(t30 < 4 * t20 + budget(300), `doğrusal değil: ilk 20k ${t20.toFixed(0)} ms, sonraki 30k ${t30.toFixed(0)} ms`);
   const full = () => doc.undoStack.reduce((s, o) => s + opBytes(o), 0);
   assert.equal(undoStats(doc).undoBytes, full());
   // undo / redo / undo + yeni commit / dışarıdan pop sonrası önbellek tutarlı kalır

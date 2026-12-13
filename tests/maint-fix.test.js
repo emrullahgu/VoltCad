@@ -6,6 +6,7 @@ import {
   defaultTables, validateTables, lmfOf, maintenanceFactor, mfCurve, constantIlluminanceFactor, explainLines,
   CATEGORIES, ENVS, LIMITS,
 } from '../src/light/maintenance.js';
+import { budget } from './_env.js';
 
 test('bölünmeyen temizlik aralığı: formül birleşimi muhafazakâr olarak bildirilir, zamana bağlı en düşük MF verilir', () => {
   const T = defaultTables();
@@ -80,7 +81,7 @@ test('girdi sınırları: çevrim ve temizlik sıklığı sınırlı; sınırda 
   const fc = constantIlluminanceFactor({ cic: true, years: y, lumClean: ci, roomClean: ci, k: 2 }, T);
   const dt = Date.now() - t0;
   assert.ok(Number.isFinite(fc.FC) && fc.FC > 0 && fc.FC <= 1, String(fc.FC));
-  assert.ok(dt < 1500, `${dt} ms`);
+  assert.ok(dt < budget(1500), `${dt} ms`);
   const big = constantIlluminanceFactor({ cic: true, years: LIMITS.maxYears, k: 2 }, T);
   assert.ok(Number.isFinite(big.FC) && big.FC > 0 && big.FC <= 1, String(big.FC));
 });
