@@ -24,14 +24,12 @@ import { buildNetGraph } from '../netgraph.js';
 import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
+import { t, tOut, N_ } from '../i18n.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
-const ASSUME = 'LENI basit yöntemle hesaplanır (EN 15193-1:2017; madde numaraları ve varsayılan değerler doğrulanmalı): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, '
-  + 'W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A. Sahne programlı bölgede W_L = FC·Σ_s h_s·Σ_g P_g·p(k)/1000, p(k) = p0 + (1 − p0)·k. '
-  + 'Pn armatür tipi gücüdür (kullanıcı değeri, yoksa fotometri dosyasındaki giriş gücü). Ani akım denetiminde aynı devredeki sürücülerin aynı anda '
-  + 'anahtarlandığı (tepe akımlar toplanır) ve MCB anlık açma aralığının alt sınırına (B 3, C 5, D 10 × In) varıldığı kabul edilir; hat empedansının '
-  + 'ani akımı azaltması yok sayılır (temkinli). Darbe süresi düzeltmesi yalnız kullanıcı / üretici verisiyle uygulanır.';
+/** Kabuller (N_ ile işaretli; arayüzde t(), raporda tOut()) */
+const ASSUME = N_('LENI basit yöntemle hesaplanır (EN 15193-1:2017; madde numaraları ve varsayılan değerler doğrulanmalı): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A. Sahne programlı bölgede W_L = FC·Σ_s h_s·Σ_g P_g·p(k)/1000, p(k) = p0 + (1 − p0)·k. Pn armatür tipi gücüdür (kullanıcı değeri, yoksa fotometri dosyasındaki giriş gücü). Ani akım denetiminde aynı devredeki sürücülerin aynı anda anahtarlandığı (tepe akımlar toplanır) ve MCB anlık açma aralığının alt sınırına (B 3, C 5, D 10 × In) varıldığı kabul edilir; hat empedansının ani akımı azaltması yok sayılır (temkinli). Darbe süresi düzeltmesi yalnız kullanıcı / üretici verisiyle uygulanır.');
 
 // ---------------- proje verisi ----------------
 const STORE_INIT = () => ({ v: 1, zones: [], typeP: {}, typeDrv: {}, drivers: [], inrush: {}, defaultsUser: null, lpdUser: null, lpdProfile: '', results: [], tol: 0.05 });
@@ -170,10 +168,10 @@ export function energyCheck(doc = mdoc(), ctx = null) {
 
 // ---------------- kural paketi ----------------
 const PACK = {
-  id: 'aydinlatma-enerji', name: 'Aydınlatma enerjisi ve sürücü ani akımı', version: '1', source: 'lightenergy',
-  desc: 'Armatür gücü ↔ GUC öznitelikleri (devre bağlı yükü), LED sürücü ani akımı → MCB başına sürücü sayısı, LPD sınırları (kullanıcı tablosu)',
+  id: 'aydinlatma-enerji', name: t('Aydınlatma enerjisi ve sürücü ani akımı'), version: '1', source: 'lightenergy',
+  desc: t('Armatür gücü ↔ GUC öznitelikleri (devre bağlı yükü), LED sürücü ani akımı → MCB başına sürücü sayısı, LPD sınırları (kullanıcı tablosu)'),
   rules: [{
-    code: 'AYD', scope: 'project', severity: 'warning', title: 'Aydınlatma enerjisi / ani akım denetimi', clause: CLAUSE.mcb,
+    code: 'AYD', scope: 'project', severity: 'warning', title: t('Aydınlatma enerjisi / ani akım denetimi'), clause: CLAUSE.mcb,
     check: (t, ctx) => (ctx?.doc ? energyCheck(ctx.doc, ctx) : []),
   }],
 };
@@ -188,7 +186,7 @@ export function lpdFromResult(res, S = store()) {
   const pw = instancesPower(res.instances || [], (i) => typePower(i.type, S));
   const r = lpd({ P: pw.unknown === pw.n ? null : pw.P, A, Eavg: res.stats?.Eavg });
   return {
-    name: String(res.name || res.source || 'Alan').slice(0, LIMITS.name), source: res.source || '', date: new Date().toISOString().slice(0, 10),
+    name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: new Date().toISOString().slice(0, 10),
     n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh',
   };
 }
@@ -203,7 +201,7 @@ registerLightResultHook((res) => {
   if (rec.lpd != null) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     const chk = lpdCheck(rec, prof);
-    H.toast?.(`${rec.name}: Ptot ${fmtTr(rec.P, 0)} W · LPD ${fmtTr(rec.lpd, 2)} W/m²${rec.lpdn != null ? ` · ${fmtTr(rec.lpdn, 2)} W/(m²·100 lx)` : ''}${rec.unknown ? ` (${rec.unknown} armatürün gücü bilinmiyor)` : ''}${chk ? (chk.ok ? ' ✓' : ' ✗ sınır aşıldı') : ''}`, chk ? !chk.ok : false);
+    H.toast?.(t('{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}', { name: rec.name, P: fmtTr(rec.P, 0), lpd: fmtTr(rec.lpd, 2), lpdn: rec.lpdn != null ? ` · ${fmtTr(rec.lpdn, 2)} W/(m²·100 lx)` : '', unknown: rec.unknown ? t(' ({unknown} armatürün gücü bilinmiyor)', { unknown: rec.unknown }) : '', check: chk ? (chk.ok ? ' ✓' : t(' ✗ sınır aşıldı')) : '' }), chk ? !chk.ok : false);
   }
 });
 
@@ -236,7 +234,7 @@ export function zonesFromStudies(doc = mdoc()) {
 function resolveZone(z, doc) {
   if (!z.schedule?.length || !z.study) return { ...z, schedule: null };
   const s = (sceneState(doc).studies || []).find((x) => x.id === z.study);
-  if (!s) return { ...z, schedule: null, _issue: 'bağlı SAHNE çalışması yok — basit yöntem kullanıldı' };
+  if (!s) return { ...z, schedule: null, _issue: t('bağlı SAHNE çalışması yok — basit yöntem kullanıldı') };
   const sched = z.schedule.map((e) => ({ scene: (s.scenes || []).find((x) => x.id === e.scene || x.name === e.scene), h: e.h })).filter((e) => e.scene);
   return { ...z, schedule: sched };
 }
@@ -270,7 +268,7 @@ export function writeLumPower(doc = mdoc(), ids = null) {
   let written = 0;
   // modifyIds işlevi kimlik sırasıyla çağırır (tümü az önce bulundu): değerler aynı sırayla tüketilir
   const queue = todo.map((t) => t.v);
-  doc.modifyIds(`Armatür gücü → GUC (${todo.length})`, todo.map((t) => t.id), (e) => {
+  doc.modifyIds(t('Armatür gücü → GUC ({length})', { length: todo.length }), todo.map((t) => t.id), (e) => {
     const v = queue.shift();
     if (v != null && setAttr(doc, e, 'GUC', String(v).replace('.', ','))) written++;
   });
@@ -282,7 +280,7 @@ registerCommand(['LENI', 'AYDENERJI', 'AYDENERJİ', 'AYDINLATMAENERJISI', 'AYDIN
 registerCommand(['AYDGUCYAZ', 'AYDGÜÇYAZ', 'ARMATURGUCYAZ', 'ARMATÜRGÜÇYAZ', 'LUMPOWERWRITE'], 'lumpowerwrite');
 registerCommand(['SURUCUDENETIM', 'SÜRÜCÜDENETİM', 'ANIAKIM', 'INRUSHCHECK'], 'inrushcheck');
 registerCommand(['LPD', 'GUCYOGUNLUGU', 'GÜÇYOĞUNLUĞU', 'LPDLIST'], 'lpdlist');
-registerMenuItem({ label: 'Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…', kbd: 'LENI', run: () => H_().editor.run('lightenergy') });
+registerMenuItem({ label: t('Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…'), kbd: 'LENI', run: () => H_().editor.run('lightenergy') });
 
 registerAction('lumpowerwrite', (ed) => {
   const H = H_();
@@ -291,8 +289,8 @@ registerAction('lumpowerwrite', (ed) => {
   const sel = ed?.sel?.size ? [...ed.sel] : null;
   const r = writeLumPower(doc, sel);
   H.toast?.(r.written
-    ? `${r.written} armatürün GUC özniteliği armatür gücüyle güncellendi${r.unknown ? `; ${r.unknown} armatürün gücü bilinmiyor` : ''} — pano cetvelini çizimden güncelleyin`
-    : `Yazılacak GUC yok${r.unknown ? ` (${r.unknown} armatürün gücü bilinmiyor — LENI → armatür güçleri)` : ''}`, !r.written && !!r.unknown);
+    ? t('{written} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin', { written: r.written, unknown: r.unknown ? t('; {unknown} armatürün gücü bilinmiyor', { unknown: r.unknown }) : '' })
+    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? t(' ({unknown} armatürün gücü bilinmiyor — LENI → armatür güçleri)', { unknown: r.unknown }) : '' }), !r.written && !!r.unknown);
 });
 
 /** Devre özeti satırları (rapor / diyalog) */
@@ -312,48 +310,48 @@ export function circuitSummary(doc = mdoc()) {
   rows.sort((a, b) => a.key.localeCompare(b.key, 'tr', { numeric: true }));
   return { rows, findings: electricalFindings(loads, { lib, mcbOf, cfg, tol: +S.tol || 0.05 }), devresiz: loads.get('')?.n || 0 };
 }
-const STATUS_TR = { ok: 'uygun', warn: 'sınıra yakın', fail: 'AŞIM', unchecked: 'denetlenemedi', nodata: 'sürücü verisi yok', none: '—' };
+const STATUS_TR = { ok: N_('uygun'), warn: N_('sınıra yakın'), fail: N_('AŞIM'), unchecked: N_('denetlenemedi'), nodata: N_('sürücü verisi yok'), none: '—' };
 
 registerAction('inrushcheck', () => {
   const H = H_(), { h } = H;
   const doc = mdoc(H);
   if (!doc) return;
   const sum = circuitSummary(doc);
-  if (!sum.rows.length) { H.toast?.('Devreye bağlı armatür yok (PANO / DEVRE öznitelikleri ya da AUTODEVRE)', true); return; }
+  if (!sum.rows.length) { H.toast?.(t('Devreye bağlı armatür yok (PANO / DEVRE öznitelikleri ya da AUTODEVRE)'), true); return; }
   const nBad = sum.findings.filter((f) => f.severity === 'error').length, nWarn = sum.findings.filter((f) => f.severity === 'warning').length;
-  H.app?.message?.(`Sürücü / bağlı yük denetimi: ${sum.rows.length} devre, ${nBad} hata, ${nWarn} uyarı (MESAJLAR paletinde 'aydinlatma-enerji' paketi)`, nBad > 0);
+  H.app?.message?.(t('Sürücü / bağlı yük denetimi: {length} devre, {nBad} hata, {nWarn} uyarı (MESAJLAR paletinde \'aydinlatma-enerji\' paketi)', { length: sum.rows.length, nBad, nWarn }), nBad > 0);
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'Aydınlatma devreleri — bağlı yük ve sürücü ani akımı'),
+    f.append(h('h2', {}, t('Aydınlatma devreleri — bağlı yük ve sürücü ani akımı')),
       h('table', { class: 'tbl', style: 'font-size:12px' },
-        h('tr', {}, ...['Devre', 'Armatür', 'P armatür W', 'GUC W', 'MCB', 'Sürücü', 'ΣÎ A', 'Eşik A', 'Oran', 'Durum'].map((t) => h('th', {}, t))),
+        h('tr', {}, ...[t('Devre'), t('Armatür'), t('P armatür W'), 'GUC W', 'MCB', t('Sürücü'), 'ΣÎ A', t('Eşik A'), t('Oran'), t('Durum')].map((x) => h('th', {}, x))),
         ...sum.rows.map((x) => h('tr', { class: x.r.status === 'fail' ? 'bad' : '' },
           h('td', {}, x.key), h('td', {}, String(x.n)), h('td', {}, fmtTr(x.P, 1) + (x.unknownP ? ` (+${x.unknownP}?)` : '')), h('td', {}, x.declared == null ? '—' : fmtTr(x.declared, 1)),
           h('td', {}, x.mcb ? `${x.mcb.curve}${fmtTr(x.mcb.In, 1)}` : '?'), h('td', {}, Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—'),
-          h('td', {}, fmtTr(x.r.Ipk, 1)), h('td', {}, fmtTr(x.r.Itrip, 1)), h('td', {}, x.r.ratio == null ? '—' : `%${fmtTr(100 * x.r.ratio, 0)}`), h('td', {}, STATUS_TR[x.r.status] || x.r.status)))),
-      sum.devresiz ? h('div', { class: 'muted' }, `${sum.devresiz} armatür devresiz.`) : null,
+          h('td', {}, fmtTr(x.r.Ipk, 1)), h('td', {}, fmtTr(x.r.Itrip, 1)), h('td', {}, x.r.ratio == null ? '—' : `%${fmtTr(100 * x.r.ratio, 0)}`), h('td', {}, (STATUS_TR[x.r.status] ? t(STATUS_TR[x.r.status]) : x.r.status))))),
+      sum.devresiz ? h('div', { class: 'muted' }, t('{devresiz} armatür devresiz.', { devresiz: sum.devresiz })) : null,
       ...sum.findings.slice(0, 40).map((x) => h('div', { class: x.severity === 'error' ? 'bad' : 'muted' }, `• ${x.message}`)),
-      h('p', { class: 'note' }, ASSUME),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(sum); close(); } }, 'Kapat')));
+      h('p', { class: 'note' }, t(ASSUME)),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(sum); close(); } }, t('Kapat'))));
   });
 });
 
 registerAction('lpdlist', () => {
   const H = H_(), { h } = H;
   const S = store();
-  if (!S.results.length) { H.toast?.('LPD sonucu yok — FOTOMETRİ ile bir alan hesaplayın', true); return; }
+  if (!S.results.length) { H.toast?.(t('LPD sonucu yok — FOTOMETRİ ile bir alan hesaplayın'), true); return; }
   const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'Aydınlatma güç yoğunluğu (LPD)'),
+    f.append(h('h2', {}, t('Aydınlatma güç yoğunluğu (LPD)')),
       lpdTableEl(h, S.results, prof),
-      h('p', { class: 'note' }, `LPD = ΣP / A; normalize LPD = ΣP / (A · Ē/100). Sınır profili: ${prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : 'seçili değil (VoltCAD sınır değeri dağıtmaz)'}.`),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+      h('p', { class: 'note' }, t('LPD = ΣP / A; normalize LPD = ΣP / (A · Ē/100). Sınır profili: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : t('seçili değil (VoltCAD sınır değeri dağıtmaz)') })),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 });
 function lpdTableEl(h, results, prof) {
   return h('table', { class: 'tbl', style: 'font-size:12px' },
-    h('tr', {}, ...['Alan', 'Armatür', 'ΣP W', 'A m²', 'Ē lx', 'LPD W/m²', 'W/(m²·100 lx)', 'Sınır'].map((t) => h('th', {}, t))),
+    h('tr', {}, ...[t('Alan'), t('Armatür'), 'ΣP W', 'A m²', 'Ē lx', 'LPD W/m²', 'W/(m²·100 lx)', t('Sınır')].map((x) => h('th', {}, x))),
     ...results.map((r) => { const c = lpdCheck(r, prof); return h('tr', { class: c && !c.ok ? 'bad' : '' },
-      h('td', {}, r.name), h('td', {}, `${r.n}${r.unknown ? ` (${r.unknown} güç ?)` : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
+      h('td', {}, r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
       h('td', {}, fmtTr(r.lpd, 2)), h('td', {}, fmtTr(r.lpdn, 2)), h('td', {}, c ? (c.ok ? '✓' : '✗') : '—')); }));
 }
 
@@ -379,96 +377,96 @@ export function openLeniDialog() {
     const T = () => table(S);
     // --- bölgeler
     const renderZones = () => {
-      const t = T();
-      const prof = optionsOf(t.bina_tipleri, 'tD'), ctrl = optionsOf(t.FO?.secenekler, 'FOC'), dl = optionsOf(t.FD?.kontrol, 'FDC'), fcm = optionsOf(t.FC?.yontemler);
+      const tb = T();
+      const prof = optionsOf(tb.bina_tipleri, 'tD'), ctrl = optionsOf(tb.FO?.secenekler, 'FOC'), dl = optionsOf(tb.FD?.kontrol, 'FDC'), fcm = optionsOf(tb.FC?.yontemler);
       const studies = sceneState(doc).studies || [];
       const sel = (z, k, opts, def) => h('select', { onchange: (e) => { z[k] = e.target.value; save(); } }, ...opts.map(([v, lbl]) => h('option', { value: v, selected: (z[k] || def) === v }, lbl)));
       const inp = (z, k, w = 60, ph = '') => h('input', { value: z[k] ?? '', placeholder: ph, style: `width:${w}px`, onchange: (e) => { const v = num(e.target.value); if (v === '') delete z[k]; else z[k] = v; save(); } });
       const rows = S.zones.map((z, i) => h('tr', {},
         h('td', {}, h('input', { value: z.name, style: 'width:110px', onchange: (e) => { z.name = e.target.value.trim() || z.name; save(); } })),
-        h('td', {}, inp(z, 'A', 60)), h('td', {}, inp(z, 'Pn', 60, z.groups ? 'grup Σ' : '')),
-        h('td', {}, sel(z, 'profile', prof, 'buro')), h('td', {}, inp(z, 'tD', 50, 'tip')), h('td', {}, inp(z, 'tN', 50, 'tip')),
-        h('td', {}, sel(z, 'control', ctrl, 'elle')), h('td', {}, inp(z, 'FA', 40, 'tip')),
+        h('td', {}, inp(z, 'A', 60)), h('td', {}, inp(z, 'Pn', 60, z.groups ? t('grup Σ') : '')),
+        h('td', {}, sel(z, 'profile', prof, 'buro')), h('td', {}, inp(z, 'tD', 50, t('tip'))), h('td', {}, inp(z, 'tN', 50, t('tip'))),
+        h('td', {}, sel(z, 'control', ctrl, 'elle')), h('td', {}, inp(z, 'FA', 40, t('tip'))),
         h('td', {}, sel(z, 'daylight', dl, 'yok')), h('td', {}, inp(z, 'FDS', 40, '0')), h('td', {}, inp(z, 'AD', 50, 'A')),
-        h('td', {}, sel(z, 'fc', fcm, 'yok')), h('td', {}, inp(z, 'MF', 40)), h('td', {}, inp(z, 'FC', 40, 'elle')),
-        h('td', {}, sel(z, 'parasitic', [['yok', 'yok'], ['guc', 'güç (Ppc, Pem)'], ['varsayilan', 'varsayılan kWh/m²']], 'yok')), h('td', {}, inp(z, 'Ppc', 40)), h('td', {}, inp(z, 'Pem', 40)),
-        h('td', {}, z.study ? h('input', { value: scheduleText(z.schedule, studies.find((s) => s.id === z.study)), placeholder: 'Sahne=saat; …', style: 'width:140px',
+        h('td', {}, sel(z, 'fc', fcm, 'yok')), h('td', {}, inp(z, 'MF', 40)), h('td', {}, inp(z, 'FC', 40, t('elle'))),
+        h('td', {}, sel(z, 'parasitic', [['yok', t('yok')], ['guc', t('güç (Ppc, Pem)')], ['varsayilan', t('varsayılan kWh/m²')]], 'yok')), h('td', {}, inp(z, 'Ppc', 40)), h('td', {}, inp(z, 'Pem', 40)),
+        h('td', {}, z.study ? h('input', { value: scheduleText(z.schedule, studies.find((s) => s.id === z.study)), placeholder: t('Sahne=saat; …'), style: 'width:140px',
           onchange: (e) => { const st = studies.find((s) => s.id === z.study); z.schedule = parseSchedule(e.target.value).map((x) => ({ scene: st?.scenes?.find((s) => s.name === x.scene)?.id || x.scene, h: x.h })); save(); } }) : '—'),
-        h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { S.zones.splice(i, 1); save(); renderZones(); } }, 'Sil'))));
-      zonesBox.replaceChildren(h('h3', {}, 'Bölgeler (LENI)'),
+        h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { S.zones.splice(i, 1); save(); renderZones(); } }, t('Sil')))));
+      zonesBox.replaceChildren(h('h3', {}, t('Bölgeler (LENI)')),
         h('table', { class: 'tbl', style: 'font-size:11px' },
-          h('tr', {}, ...['Ad', 'A m²', 'Pn W', 'Bina tipi', 'tD h', 'tN h', 'Doluluk kontrolü', 'FA', 'Gün ışığı', 'FD,S', 'A_D m²', 'FC', 'MF', 'FC elle', 'Parazitik', 'Ppc W', 'Pem W', 'Sahne programı', ''].map((x) => h('th', {}, x))), ...rows),
+          h('tr', {}, ...[t('Ad'), 'A m²', 'Pn W', t('Bina tipi'), 'tD h', 'tN h', t('Doluluk kontrolü'), 'FA', t('Gün ışığı'), 'FD,S', 'A_D m²', 'FC', 'MF', t('FC elle'), t('Parazitik'), 'Ppc W', 'Pem W', t('Sahne programı'), ''].map((x) => h('th', {}, x))), ...rows),
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => { if (S.zones.length >= LIMITS.zones) return; S.zones.push(normZone({ name: `Bölge ${S.zones.length + 1}`, profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length)); save(); renderZones(); } }, 'Bölge ekle'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addStudyZones(doc, S); H.toast?.(n ? `${n} bölge SAHNE çalışmalarından eklendi / güncellendi` : 'SAHNE çalışması yok', !n); renderZones(); } }, 'SAHNE çalışmalarından bölge üret'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addResultZones(S); H.toast?.(n ? `${n} bölge FOTOMETRİ sonuçlarından eklendi` : 'FOTOMETRİ sonucu yok', !n); renderZones(); } }, 'FOTOMETRİ sonuçlarından bölge üret')));
+          h('button', { class: 'btn small', type: 'button', onclick: () => { if (S.zones.length >= LIMITS.zones) return; S.zones.push(normZone({ name: t('Bölge {n}', { n: S.zones.length + 1 }), profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length)); save(); renderZones(); } }, t('Bölge ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addStudyZones(doc, S); H.toast?.(n ? t('{n} bölge SAHNE çalışmalarından eklendi / güncellendi', { n }) : t('SAHNE çalışması yok'), !n); renderZones(); } }, t('SAHNE çalışmalarından bölge üret')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addResultZones(S); H.toast?.(n ? t('{n} bölge FOTOMETRİ sonuçlarından eklendi', { n }) : t('FOTOMETRİ sonucu yok'), !n); renderZones(); } }, t('FOTOMETRİ sonuçlarından bölge üret'))));
     };
     // --- armatür tipleri: güç ve sürücü
     const renderTypes = () => {
       const { types } = typesFromLibrary(phStore());
-      const rows = types.map((t) => {
-        const fw = lampSetFlux(t.ph, t.lampSet ?? 0).watt;
-        const d = S.typeDrv[t.id] || {};
-        return h('tr', {}, h('td', {}, t.id), h('td', {}, t.ph?.info?.lumName || t.file || ''), h('td', {}, fw > 0 ? fmtTr(fw, 1) : '—'),
-          h('td', {}, h('input', { value: S.typeP[t.id] ?? '', placeholder: fw > 0 ? 'dosya' : 'gerekli', style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (v === '') delete S.typeP[t.id]; else S.typeP[t.id] = v; save(); } })),
-          h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete S.typeDrv[t.id]; else S.typeDrv[t.id] = { d: v, n: d.n || 1 }; save(); } },
-            h('option', { value: '', selected: !d.d }, '(yok)'), ...S.drivers.map((x) => h('option', { value: x.id, selected: d.d === x.id }, x.id)))),
-          h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[t.id]) { S.typeDrv[t.id].n = v; save(); } } })));
+      const rows = types.map((ty) => {
+        const fw = lampSetFlux(ty.ph, ty.lampSet ?? 0).watt;
+        const d = S.typeDrv[ty.id] || {};
+        return h('tr', {}, h('td', {}, ty.id), h('td', {}, ty.ph?.info?.lumName || ty.file || ''), h('td', {}, fw > 0 ? fmtTr(fw, 1) : '—'),
+          h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
+          h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete S.typeDrv[ty.id]; else S.typeDrv[ty.id] = { d: v, n: d.n || 1 }; save(); } },
+            h('option', { value: '', selected: !d.d }, t('(yok)')), ...S.drivers.map((x) => h('option', { value: x.id, selected: d.d === x.id }, x.id)))),
+          h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
       });
-      typesBox.replaceChildren(h('h3', {}, 'Armatür tipleri — güç ve sürücü'),
-        types.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...['Tip', 'Armatür', 'Dosya gücü W', 'Güç W (kullanıcı)', 'Sürücü', 'Sürücü/armatür'].map((x) => h('th', {}, x))), ...rows)
-          : h('div', { class: 'muted' }, 'Armatür tipi yok — FOTOMETRİ ile fotometri dosyası yükleyin.'),
-        h('div', { class: 'muted' }, 'Armatür başına farklı sürücü için SURUCU özniteliği ("ID" ya da "ID*2") kullanılabilir; tip atamasından önce gelir.'));
+      typesBox.replaceChildren(h('h3', {}, t('Armatür tipleri — güç ve sürücü')),
+        types.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Tip'), t('Armatür'), t('Dosya gücü W'), t('Güç W (kullanıcı)'), t('Sürücü'), t('Sürücü/armatür')].map((x) => h('th', {}, x))), ...rows)
+          : h('div', { class: 'muted' }, t('Armatür tipi yok — FOTOMETRİ ile fotometri dosyası yükleyin.')),
+        h('div', { class: 'muted' }, t('Armatür başına farklı sürücü için SURUCU özniteliği ("ID" ya da "ID*2") kullanılabilir; tip atamasından önce gelir.')));
     };
     // --- sürücü kütüphanesi ve ani akım ayarları
     const renderDrivers = () => {
       const cfg = normInrushCfg(S.inrush);
       const ta = h('textarea', { rows: 4, style: 'width:100%', placeholder: '[{"id":"SRC1","name":"…","Ipeak":25,"tw":250,"P":36,"standby":0.4,"maxPerMcb":{"B16":20}}]' });
       const msg = h('div', { class: 'muted' });
-      drvBox.replaceChildren(h('h3', {}, 'LED sürücüleri (kullanıcı verisi) ve ani akım ayarları'),
+      drvBox.replaceChildren(h('h3', {}, t('LED sürücüleri (kullanıcı verisi) ve ani akım ayarları')),
         S.drivers.length ? h('table', { class: 'tbl', style: 'font-size:12px' },
-          h('tr', {}, ...['Kimlik', 'Ad', 'Îpeak A', 'Darbe µs', 'P W', 'Bekleme W', 'Üretici tablosu', 'B16 / C16 en çok', ''].map((x) => h('th', {}, x))),
+          h('tr', {}, ...[t('Kimlik'), t('Ad'), 'Îpeak A', t('Darbe µs'), 'P W', t('Bekleme W'), t('Üretici tablosu'), t('B16 / C16 en çok'), ''].map((x) => h('th', {}, x))),
           ...S.drivers.map((d, i) => h('tr', {}, h('td', {}, d.id), h('td', {}, d.name || ''), h('td', {}, fmtTr(d.Ipeak, 1)), h('td', {}, fmtTr(d.tw, 0)), h('td', {}, fmtTr(d.P, 1)), h('td', {}, fmtTr(d.standby, 2)),
             h('td', {}, d.maxPerMcb ? Object.entries(d.maxPerMcb).map(([k, v]) => `${k}: ${v}`).join(', ') : '—'),
-            h('td', {}, ['B', 'C'].map((c) => { const m = maxDriversPerMcb(d, { curve: c, In: 16 }, cfg); return `${c}16: ${m.n ?? '?'}${m.by === 'uretici' ? ' (üretici)' : ''}`; }).join(' · ')),
-            h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { S.drivers.splice(i, 1); save(); renderDrivers(); renderTypes(); } }, 'Sil')))))
-          : h('div', { class: 'muted' }, 'Sürücü tanımlı değil — ani akım denetimi yapılamaz.'),
+            h('td', {}, ['B', 'C'].map((c) => { const m = maxDriversPerMcb(d, { curve: c, In: 16 }, cfg); return `${c}16: ${m.n ?? '?'}${m.by === 'uretici' ? t(' (üretici)') : ''}`; }).join(' · ')),
+            h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { S.drivers.splice(i, 1); save(); renderDrivers(); renderTypes(); } }, t('Sil'))))))
+          : h('div', { class: 'muted' }, t('Sürücü tanımlı değil — ani akım denetimi yapılamaz.')),
         ta,
         h('div', { class: 'row' },
           h('button', { class: 'btn small', type: 'button', onclick: () => {
             const r = parseDriversJson(ta.value);
             for (const d of r.drivers) { const k = S.drivers.findIndex((x) => x.id === d.id); if (k >= 0) S.drivers[k] = d; else if (S.drivers.length < LIMITS.drivers) S.drivers.push(d); }
-            save(); msg.textContent = `${r.drivers.length} sürücü eklendi${r.errors.length ? `; hatalar: ${r.errors.slice(0, 3).join('; ')}` : ''}`; renderDrivers(); renderTypes();
-          } }, 'JSON sürücüleri ekle'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const d = normDriver(SAMPLE_DRIVER).driver; if (d && !S.drivers.some((x) => x.id === d.id)) S.drivers.push(d); save(); renderDrivers(); renderTypes(); } }, 'Kurgusal örnek sürücü ekle')),
+            save(); msg.textContent = t('{length} sürücü eklendi{errors}', { length: r.drivers.length, errors: r.errors.length ? t('; hatalar: {list}', { list: r.errors.slice(0, 3).join('; ') }) : '' }); renderDrivers(); renderTypes();
+          } }, t('JSON sürücüleri ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const d = normDriver(SAMPLE_DRIVER).driver; if (d && !S.drivers.some((x) => x.id === d.id)) S.drivers.push(d); save(); renderDrivers(); renderTypes(); } }, t('Kurgusal örnek sürücü ekle'))),
         msg,
         h('div', { class: 'prop-grid', style: 'grid-template-columns: 320px 1fr' },
-          h('label', {}, 'Darbe süresi düzeltmesi k(tw) "µs=k; …" (boş: temkinli k = 1)'),
-          h('input', { value: (S.inrush.pulse && typeof S.inrush.pulse === 'string') ? S.inrush.pulse : (cfg.pulse.length > 1 || cfg.pulse[0]?.[1] !== 1 ? cfg.pulse.map((r) => `${r[0]}=${r[1]}`).join('; ') : ''), placeholder: `örnek (kurgusal): ${SAMPLE_PULSE_TABLE.map((r) => `${r[0]}=${r[1]}`).join('; ')}`,
+          h('label', {}, t('Darbe süresi düzeltmesi k(tw) "µs=k; …" (boş: temkinli k = 1)')),
+          h('input', { value: (S.inrush.pulse && typeof S.inrush.pulse === 'string') ? S.inrush.pulse : (cfg.pulse.length > 1 || cfg.pulse[0]?.[1] !== 1 ? cfg.pulse.map((r) => `${r[0]}=${r[1]}`).join('; ') : ''), placeholder: t('örnek (kurgusal): {sample}', { sample: SAMPLE_PULSE_TABLE.map((r) => `${r[0]}=${r[1]}`).join('; ') }),
             onchange: (e) => { S.inrush.pulse = parsePulseTable(e.target.value); save(); renderDrivers(); } }),
-          h('label', {}, 'Darbe tablosu üretici / ölçüm verisinden (aşım = hata)'),
+          h('label', {}, t('Darbe tablosu üretici / ölçüm verisinden (aşım = hata)')),
           h('input', { type: 'checkbox', checked: !!S.inrush.pulseUser, onchange: (e) => { S.inrush.pulseUser = e.target.checked; save(); } }),
-          h('label', {}, 'Uyarı eşiği (oran, 0–1)'),
+          h('label', {}, t('Uyarı eşiği (oran, 0–1)')),
           h('input', { value: cfg.warn, style: 'width:60px', onchange: (e) => { S.inrush.warn = num(e.target.value); save(); } }),
-          h('label', {}, 'GUC karşılaştırma toleransı (oran)'),
+          h('label', {}, t('GUC karşılaştırma toleransı (oran)')),
           h('input', { value: S.tol, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); S.tol = v > 0 && v < 1 ? v : 0.05; save(); } })));
     };
     // --- tablolar (JSON)
     const renderTables = () => {
-      const t = T();
+      const tb = T();
       const profs = lpdProfiles(lpdTable(S));
-      const ta = h('textarea', { rows: 3, style: 'width:100%', placeholder: 'en15193-defaults.json biçiminde (yalnız değişen alanlar yeterli) ya da lpd-limits.json biçiminde JSON' });
+      const ta = h('textarea', { rows: 3, style: 'width:100%', placeholder: t('en15193-defaults.json biçiminde (yalnız değişen alanlar yeterli) ya da lpd-limits.json biçiminde JSON') });
       const msg = h('div', { class: 'muted' });
-      tabBox.replaceChildren(h('h3', {}, 'Varsayılan ve sınır tabloları'),
-        h('div', {}, `EN 15193 varsayılanları: ${S.defaultsUser ? 'kullanıcı tablosu (varsayılanın üstüne birleştirildi)' : `${t.surum} — kullanici_dogruladi: false`}`),
-        h('div', {}, `LPD sınırları: ${S.lpdUser ? 'kullanıcı tablosu' : 'varsayılan BOŞ (VoltCAD sınır değeri dağıtmaz)'} · `,
-          h('select', { onchange: (e) => { S.lpdProfile = e.target.value; save(); } }, h('option', { value: '', selected: !S.lpdProfile }, '(denetim yok)'),
+      tabBox.replaceChildren(h('h3', {}, t('Varsayılan ve sınır tabloları')),
+        h('div', {}, t('EN 15193 varsayılanları: {state}', { state: S.defaultsUser ? t('kullanıcı tablosu (varsayılanın üstüne birleştirildi)') : `${tb.surum} — kullanici_dogruladi: false` })),
+        h('div', {}, t('LPD sınırları: {state} · ', { state: S.lpdUser ? t('kullanıcı tablosu') : t('varsayılan BOŞ (VoltCAD sınır değeri dağıtmaz)') }),
+          h('select', { onchange: (e) => { S.lpdProfile = e.target.value; save(); } }, h('option', { value: '', selected: !S.lpdProfile }, t('(denetim yok)')),
             ...Object.entries(profs).map(([k, p]) => h('option', { value: k, selected: S.lpdProfile === k }, p.ad || k)))),
         ta,
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const r = parseDefaultsJson(ta.value); if (r.errors.length) msg.textContent = `Yüklenemedi: ${r.errors.slice(0, 3).join('; ')}`; else { S.defaultsUser = r.user; save(); msg.textContent = 'EN 15193 kullanıcı tablosu yüklendi'; renderTables(); renderZones(); } } }, 'EN 15193 tablosu yükle'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const r = parseLpdLimitsJson(ta.value); if (r.errors.length) msg.textContent = `Yüklenemedi: ${r.errors.slice(0, 3).join('; ')}`; else { S.lpdUser = r.table; save(); msg.textContent = 'LPD sınır tablosu yüklendi'; renderTables(); } } }, 'LPD sınır tablosu yükle'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { S.defaultsUser = null; S.lpdUser = null; S.lpdProfile = ''; save(); msg.textContent = 'Gömülü tablolara dönüldü'; renderTables(); renderZones(); } }, 'Gömülü tablolara dön')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const r = parseDefaultsJson(ta.value); if (r.errors.length) msg.textContent = t('Yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).join('; ') }); else { S.defaultsUser = r.user; save(); msg.textContent = t('EN 15193 kullanıcı tablosu yüklendi'); renderTables(); renderZones(); } } }, t('EN 15193 tablosu yükle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const r = parseLpdLimitsJson(ta.value); if (r.errors.length) msg.textContent = t('Yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).join('; ') }); else { S.lpdUser = r.table; save(); msg.textContent = t('LPD sınır tablosu yüklendi'); renderTables(); } } }, t('LPD sınır tablosu yükle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { S.defaultsUser = null; S.lpdUser = null; S.lpdProfile = ''; save(); msg.textContent = t('Gömülü tablolara dönüldü'); renderTables(); renderZones(); } }, t('Gömülü tablolara dön'))),
         msg);
     };
     const calc = () => {
@@ -478,21 +476,21 @@ export function openLeniDialog() {
       return r;
     };
     renderZones(); renderTypes(); renderDrivers(); renderTables();
-    f.append(h('h2', {}, 'Aydınlatma enerjisi — LENI (EN 15193-1 basit yöntem), LPD, sürücüler'), zonesBox, out, typesBox, drvBox, tabBox,
-      h('p', { class: 'note' }, ASSUME),
+    f.append(h('h2', {}, t('Aydınlatma enerjisi — LENI (EN 15193-1 basit yöntem), LPD, sürücüler')), zonesBox, out, typesBox, drvBox, tabBox,
+      h('p', { class: 'note' }, t(ASSUME)),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); close(); H.editor?.run?.('inrushcheck'); } }, 'Bağlı yük / ani akım denetimi'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); close(); H.editor?.run?.('inrushcheck'); } }, t('Bağlı yük / ani akım denetimi')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { save(); calc(); } }, 'LENI hesapla')));
   });
 }
 function leniTableEl(h, r) {
   return h('table', { class: 'tbl', style: 'font-size:12px' },
-    h('tr', {}, ...['Bölge', 'Yöntem', 'A m²', 'Pn W', 'LPD W/m²', 'tD/tN h', 'FO', 'FD', 'FC', 'W_L kWh/a', 'W_P kWh/a', 'LENI kWh/(m²·a)'].map((t) => h('th', {}, t))),
-    ...r.zones.map((z) => h('tr', {}, h('td', {}, z.name), h('td', {}, z.method === 'program' ? 'sahne programı' : 'basit'), h('td', {}, fmtTr(z.A, 1)), h('td', {}, fmtTr(z.Pn, 0)), h('td', {}, fmtTr(z.lpd, 2)),
+    h('tr', {}, ...[t('Bölge'), t('Yöntem'), 'A m²', 'Pn W', 'LPD W/m²', 'tD/tN h', 'FO', 'FD', 'FC', 'W_L kWh/a', 'W_P kWh/a', 'LENI kWh/(m²·a)'].map((t) => h('th', {}, t))),
+    ...r.zones.map((z) => h('tr', {}, h('td', {}, z.name), h('td', {}, z.method === 'program' ? t('sahne programı') : t('basit')), h('td', {}, fmtTr(z.A, 1)), h('td', {}, fmtTr(z.Pn, 0)), h('td', {}, fmtTr(z.lpd, 2)),
       h('td', {}, z.method === 'program' ? `Σ ${fmtTr(z.opHours, 0)}` : `${fmtTr(z.tD, 0)}/${fmtTr(z.tN, 0)}`), h('td', {}, fmtTr(z.FO, 3)), h('td', {}, fmtTr(z.FD, 3)), h('td', {}, fmtTr(z.FC, 3)),
       h('td', {}, fmtTr(z.WL, 1)), h('td', {}, fmtTr(z.WP, 1)), h('td', {}, fmtTr(z.LENI, 2)))),
-    h('tr', {}, h('td', {}, h('b', {}, 'Toplam')), h('td', {}, ''), h('td', {}, fmtTr(r.A, 1)), h('td', {}, fmtTr(r.Pn, 0)), h('td', {}, r.A > 0 ? fmtTr(r.Pn / r.A, 2) : '—'), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''),
+    h('tr', {}, h('td', {}, h('b', {}, t('Toplam'))), h('td', {}, ''), h('td', {}, fmtTr(r.A, 1)), h('td', {}, fmtTr(r.Pn, 0)), h('td', {}, r.A > 0 ? fmtTr(r.Pn / r.A, 2) : '—'), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''),
       h('td', {}, fmtTr(r.WL, 1)), h('td', {}, fmtTr(r.WP, 1)), h('td', {}, h('b', {}, fmtTr(r.LENI, 2)))));
 }
 
@@ -533,30 +531,30 @@ registerReportSection((D, ctx) => {
   let sum = null;
   try { sum = S.drivers.length && doc ? circuitSummary(doc) : null; } catch { sum = null; }
   if (!hasZones && !hasRes && !sum?.rows?.length) return;
-  D.heading('Aydınlatma enerjisi — LENI, LPD ve sürücü ani akımı', 2);
+  D.heading(tOut('Aydınlatma enerjisi — LENI, LPD ve sürücü ani akımı'), 2);
   if (hasZones) {
     const r = computeLeni(doc, S);
-    const t = table(S);
-    D.para(`LENI (EN 15193-1:2017 basit yöntem; ${t.surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır (kullanici_dogruladi: ${S.defaultsUser ? 'kullanıcı tablosu' : 'false'}).`, 9);
-    D.table([{ t: 'Bölge', w: 16 }, { t: 'Yöntem', w: 9 }, { t: 'A m²', w: 8, align: 'right' }, { t: 'Pn W', w: 8, align: 'right' }, { t: 'tD/tN h', w: 11, align: 'right' }, { t: 'FO', w: 6, align: 'right' },
+    const tb = table(S);
+    D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır (kullanici_dogruladi: {verified}).', { surum: tb.surum, verified: S.defaultsUser ? tOut('kullanıcı tablosu') : 'false' }), 9);
+    D.table([{ t: tOut('Bölge'), w: 16 }, { t: tOut('Yöntem'), w: 9 }, { t: 'A m²', w: 8, align: 'right' }, { t: 'Pn W', w: 8, align: 'right' }, { t: 'tD/tN h', w: 11, align: 'right' }, { t: 'FO', w: 6, align: 'right' },
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
-    [...r.zones.map((z) => [z.name, z.method === 'program' ? 'program' : 'basit', f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
-      ['Toplam', '', f(r.A, 1), f(r.Pn, 0), '', '', '', '', f(r.WL, 1), f(r.WP, 1), f(r.LENI, 2)]], { pt: 7.5 });
-    if (r.issues.length) D.para('Uyarılar: ' + r.issues.slice(0, 10).join('; '), 8.5, { color: '0.6 0.2 0.1' });
+    [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
+      [tOut('Toplam'), '', f(r.A, 1), f(r.Pn, 0), '', '', '', '', f(r.WL, 1), f(r.WP, 1), f(r.LENI, 2)]], { pt: 7.5 });
+    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.slice(0, 10).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (hasRes) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
-    D.para(`Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: ${prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : 'tanımlanmadı'}.`, 9);
-    D.table([{ t: 'Alan', w: 20 }, { t: 'Armatür', w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: 'Sınır', w: 7 }],
-      S.results.map((x) => { const c = lpdCheck(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok ? 'uygun' : 'AŞIM') : '—']; }), { pt: 7.5 });
+    D.para(tOut('Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : tOut('tanımlanmadı') }), 9);
+    D.table([{ t: tOut('Alan'), w: 20 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: tOut('Sınır'), w: 7 }],
+      S.results.map((x) => { const c = lpdCheck(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok ? tOut('uygun') : tOut('AŞIM')) : '—']; }), { pt: 7.5 });
   }
   if (sum?.rows?.length) {
-    D.para(`Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) (${CLAUSE.mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).`, 9);
-    D.table([{ t: 'Devre', w: 12 }, { t: 'Armatür', w: 8, align: 'right' }, { t: 'P W', w: 9, align: 'right' }, { t: 'GUC W', w: 9, align: 'right' }, { t: 'MCB', w: 8 }, { t: 'Sürücü', w: 18 }, { t: 'ΣÎ A', w: 8, align: 'right' }, { t: 'Eşik A', w: 8, align: 'right' }, { t: 'Oran', w: 7, align: 'right' }, { t: 'Durum', w: 12 }],
+    D.para(tOut('Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).', { mcb: CLAUSE.mcb }), 9);
+    D.table([{ t: tOut('Devre'), w: 12 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'P W', w: 9, align: 'right' }, { t: 'GUC W', w: 9, align: 'right' }, { t: 'MCB', w: 8 }, { t: tOut('Sürücü'), w: 18 }, { t: 'ΣÎ A', w: 8, align: 'right' }, { t: tOut('Eşik A'), w: 8, align: 'right' }, { t: tOut('Oran'), w: 7, align: 'right' }, { t: tOut('Durum'), w: 12 }],
       sum.rows.map((x) => [x.key, f(x.n, 0), f(x.P, 1), x.declared == null ? '—' : f(x.declared, 1), x.mcb ? `${x.mcb.curve}${f(x.mcb.In, 1)}` : '?', Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—',
-        f(x.r.Ipk, 1), f(x.r.Itrip, 1), x.r.ratio == null ? '—' : `%${f(100 * x.r.ratio, 0)}`, STATUS_TR[x.r.status] || x.r.status]), { pt: 7.5 });
+        f(x.r.Ipk, 1), f(x.r.Itrip, 1), x.r.ratio == null ? '—' : `%${f(100 * x.r.ratio, 0)}`, STATUS_TR[x.r.status] ? tOut(STATUS_TR[x.r.status]) : x.r.status]), { pt: 7.5 });
   }
-  D.para('Kabuller: ' + ASSUME, 8.5, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
 export { ASSUME, DEFAULTS as EN15193_DEFAULTS };
