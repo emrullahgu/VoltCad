@@ -4,6 +4,7 @@ import { CAP } from './geometry.js';
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
+import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -63,7 +64,9 @@ export class Renderer {
       const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
       ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
-      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs });
+      // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
+      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
+      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView });
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
     }
@@ -179,6 +182,7 @@ export class Renderer {
     const dark = opts.darkBg ?? this.darkBg;
     const doc = opts.doc || this.doc;
     const ltK = opts.ltK || 1;
+    const annoView = opts.annoView !== undefined ? opts.annoView : annoViewOf(doc); // anno/annoscale: görünürlük / pencere ölçeği
     if (!opts.noClear) { ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff'); ctx.fillRect(0, 0, W, H); }
     if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
 
@@ -208,9 +212,12 @@ export class Renderer {
     };
 
     // yakın görünümde yalnız ızgara adayları (çizim sırası korunur); uzakta doc.order
-    for (const id of orderedCandidates(doc, vx0, vy0, vx1, vy1)) {
-      const it = doc.items.get(id);
+    // anno/annoscale: pencerede büyüyen ek açıklamalı nesneler için ızgara sorgusu payı (kayıtlı sınır CANNOSCALE boyutunda)
+    const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
+    for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
+      let it = doc.items.get(id);
       if (!it || !it.bbox) continue;
+      if (annoView && it.e._anno) { const v = annoView(it); if (!v || !v.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
       const b = it.bbox;
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       const isSel = sel?.has(id);

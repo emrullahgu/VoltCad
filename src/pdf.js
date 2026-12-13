@@ -7,6 +7,7 @@ import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
 import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 import { formatN } from './scalelist.js';
+import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -126,10 +127,12 @@ async function pageContent(doc, o) {
     // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
     ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
   };
-  const drawDoc = (D) => {
+  const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
   for (const id of D.order) {
-    const it = D.items.get(id);
-    if (!it?.bbox || !inWin(it.bbox)) continue;
+    let it = D.items.get(id);
+    if (!it?.bbox) continue;
+    if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
+    if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
       if (!D.primVisible(p) || p.infinite) continue;
       const col = colorOf(p);
@@ -188,7 +191,7 @@ async function pageContent(doc, o) {
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
-    drawDoc(o.layout.modelDoc);
+    drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc)) }));
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
     ({ X, Y, k, inWin } = save);
