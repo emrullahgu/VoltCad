@@ -18,7 +18,7 @@ import { idbStore, memoryStore } from '../histstore.js';
 import { formatBytes as formatBytesTr } from '../undomem.js';
 import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
 import { CadDocument } from '../document.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tc, numLocale } from '../i18n.js';
 import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
@@ -437,7 +437,7 @@ function versionTool(ed) {
 }
 
 function journalTool(ed) {
-  const MAIN = () => t('-GUNLUK ({state}, kullanıcı: {user}) — [Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]:', { state: journal.enabled ? t('açık') : t('kapalı'), user: journal.user });
+  const MAIN = () => t('-GUNLUK ({state}, kullanıcı: {user}) — [Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]:', { state: journal.enabled ? tc('etkin', 'açık') : tc('etkin', 'kapalı'), user: journal.user });
   const tool = {
     step: 'main', prompt: MAIN(),
     onPoint() { /* nokta beklenmiyor */ },

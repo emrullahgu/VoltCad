@@ -5,7 +5,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -47,7 +47,8 @@ export function computeAll(ctx = {}) {
   if (!res) { try { res = computeProject(list, source); } catch { res = new Map(); } }
   const lsrc = lossLoadSource({ list, res, source });
   const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, busbars: busbarsFromThermal(P) });
-  if (lsrc?.label) net.currentLabel = lsrc.label;
+  // currentLabel → rapor (çıktı dili), currentLabelUi → diyalog (arayüz dili); not (lsrc.note) bir ileti kimliğidir
+  if (lsrc?.label) { net.currentLabel = lsrc.label + (lsrc.note ? tOut(lsrc.note) : ''); net.currentLabelUi = lsrc.label + (lsrc.note ? t(lsrc.note) : ''); }
   const tiers = parseTierCsv(st.tiers || '');
   // trafo seçimi
   const s = st.sel;
@@ -68,7 +69,7 @@ export function computeAll(ctx = {}) {
   return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn };
 }
 
-/** Panolardan jeneratör yük listesi: motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
+/** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
 export function genLoadsFromPanels(list) {
   const out = [];
   for (const pn of list) {
@@ -77,7 +78,7 @@ export function genLoadsFromPanels(list) {
       if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || 0.85, eta: +c.eta || 0.9, motor: true, kst: +c.kst || 7, start: 'DOL' });
       else { other += +c.P || 0; cosW += (+c.P || 0) * (+c.cos || 1); }
     }
-    if (other > 0) out.push({ name: t('{name} diğer yükler (ks = {v2})', { name: pn.name, v2: pn.ks ?? 1 }), kW: +(other * (+pn.ks > 0 ? +pn.ks : 1)).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
+    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks: pn.ks ?? 1 }), kW: +(other * (+pn.ks > 0 ? +pn.ks : 1)).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
   }
   return out;
 }
@@ -154,7 +155,7 @@ function resultNodes(A, { update, build }) {
   out.push(title(t('Kayıp özeti (tepe yükte)'), 'sum'));
   out.push(h('div', {}, t('Toplam kayıp P = '), h('b', {}, `${fmt(net.totalW / 1000, 3)} kW`), net.pct != null ? t(' (talep gücünün %{pct}\'i)', { pct: fmt(net.pct, 2) }) : ''));
   out.push(h('div', {}, t('Yıllık enerji kaybı E = '), h('b', {}, `${fmt(net.E, 0)} kWh`), t('  ·  maliyet {cost}', { cost: money(net.cost) })));
-  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('LF = {LF}, LLF = {LLF}{v3}, T = {T} h · akımlar: {v5}', { LF: fmt(net.lf.LF, 3), LLF: fmt(net.lf.LLF, 3), v3: net.lf.k != null ? ` (k = ${fmt(net.lf.k, 2)})` : t(' (yük profili)'), T: fmt(net.lf.T, 0), v5: net.currentSrc === 'loadflow' ? (net.currentLabel || t('yük akışı')) : t('devre Ib (panel.js)') })));
+  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('LF = {LF}, LLF = {LLF}{v3}, T = {T} h · akımlar: {v5}', { LF: fmt(net.lf.LF, 3), LLF: fmt(net.lf.LLF, 3), v3: net.lf.k != null ? ` (k = ${fmt(net.lf.k, 2)})` : t(' (yük profili)'), T: fmt(net.lf.T, 0), v5: net.currentSrc === 'loadflow' ? (net.currentLabelUi || net.currentLabel || t('yük akışı')) : t('devre Ib (panel.js)') })));
   out.push(h('div', {}, ...Object.entries(net.byKind).map(([k, v]) => h('span', { style: 'margin-right:12px' }, `${KIND[k] ? t(KIND[k]) : k}: ${fmt(v, 1)} W`))));
   if (net.trafo) {
     const tf = net.trafo;
@@ -225,7 +226,7 @@ function resultNodes(A, { update, build }) {
   if (C) {
     out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `PVF = ${fmt(C.pvf, 3)}; A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF`));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'toc', style: 'font-size:11px' },
-      h('thead', {}, h('tr', {}, ...['#', t('Ad'), 'β %', 'A /kW', 'B /kW', 'A·P0', 'B·Pk', 'TOC', t('Fark'), 'η %', 'PEI %', t('Kademe')].map((x) => h('th', {}, x)))),
+      h('thead', {}, h('tr', {}, ...['#', t('Ad'), 'β %', 'A /kW', 'B /kW', 'A·P0', 'B·Pk', 'TOC', t('Fark'), 'η %', 'PEI %', tc('trafo verimlilik', 'Kademe')].map((x) => h('th', {}, x)))),
       h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:.55' : '' },
         h('td', {}, r.rank ?? (r.overload ? t('aşırı') : '')), h('td', {}, r.name), h('td', {}, fmt(r.beta * 100, 0)), h('td', {}, fmt(r.A, 0)), h('td', {}, fmt(r.B, 0)),
         h('td', {}, fmt(r.capP0, 0)), h('td', {}, fmt(r.capPk, 0)), h('td', {}, fmt(r.TOC, 0)), h('td', {}, r.delta == null ? '' : fmt(r.delta, 0)),

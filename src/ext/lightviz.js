@@ -22,7 +22,7 @@ import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
-import { t, tOut, parseNum } from '../i18n.js';
+import { t, tc, tOut, parseNum } from '../i18n.js';
 
 const KEY = 'lightviz';
 const L_LVK = 'E-AYD-LVK', L_RENK = 'E-AYD-RENK', L_ISO = 'E-AYD-IZOLUKS';
@@ -398,7 +398,7 @@ registerAction('photosolid', (ed, app) => {
   if (!res) return;
   if (!res.scene?.length) { app.message(t('Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın'), true); return; }
   st.solids = !st.solids; save(); refresh3D();
-  app.message(t('Fotometrik katı {state} ({length} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir', { state: st.solids ? t('açık') : t('kapalı'), length: res.scene.length, size: fmtVal(num(st.solidSize, 0.5)) }));
+  app.message(t('Fotometrik katı {state} ({length} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir', { state: st.solids ? tc('etkin', 'açık') : tc('etkin', 'kapalı'), length: res.scene.length, size: fmtVal(num(st.solidSize, 0.5)) }));
 });
 registerMenuItem({ label: t('Fotometrik katı (3B) aç / kapat'), kbd: 'FOTOKATI', run: () => getHost().editor.run('photosolid') });
 

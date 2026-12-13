@@ -16,7 +16,7 @@ import { runLoadFlow, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS
 import { computeProject, KINDS } from '../panel.js';
 import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'loadflow';
 let fallback = null;
@@ -119,7 +119,8 @@ registerLossLoadSource(({ list, source } = {}) => {
   if (!r?.L?.converged || !r.L.S.sources.size) return null;
   const a = lossAdapter(r.L, r.M);
   // yük akışı akımları ve kaynak |S| kullanılır: KAYIPRAPOR'un RDF ve trafo ks ayarları bu durumda etkisizdir
-  if (a && a.label) a.label += a.transformerKVA != null ? tOut(' — RDF ve trafo eşzamanlılık katsayısı uygulanmaz') : tOut(' — RDF uygulanmaz');
+  // not ayrı alan (ileti kimliği): arayüzde t(), raporda tOut() ile etikete eklenir (losses.js computeAll)
+  if (a && a.label) a.note = a.transformerKVA != null ? N_(' — RDF ve trafo eşzamanlılık katsayısı uygulanmaz') : N_(' — RDF uygulanmaz');
   return a;
 });
 // Sonraki birimler: ext-api loadFlowResult({mode?, settings?})
