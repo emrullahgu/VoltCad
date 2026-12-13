@@ -13,10 +13,13 @@ import { findBoundary } from './boundary.js';
 import { polyGrips, stretchPolyGrip, mleaderGrips, stretchGripEntity } from './gripedit.js';
 import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 import * as i18n from './i18n.js';
-import { t, tn, tOut, numLocale, parseNum } from './i18n.js';
+import { t, tn, tOut, parseNum } from './i18n.js';
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+// İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
+// girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
+const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
 
 export const COMMANDS = {
@@ -1217,7 +1220,7 @@ const TOOLS = {
         if (v === 'R') { t.ref = 'pick1'; t.refPts = []; ed.setPrompt(i18n.t('DÖNDÜR — Referans açı (derece) yazın veya 1. noktasını tıklayın')); return true; }
         if ((t.ref === 'pick1' || t.ref === 'pick2') && /^-?[\d.]+[,;]-?[\d.]+$/.test(v)) return false; // nokta girişi
         if (/^-?[\d.,]+$/.test(v)) {
-          const a = (parseNum(v) * Math.PI) / 180;
+          const a = (parseVal(v) * Math.PI) / 180;
           if (t.ref === 'pick1') { t.refAng = a; t.ref = 'new'; ed.setPrompt(i18n.t('DÖNDÜR — Yeni açı (derece) yazın veya nokta tıklayın')); return true; }
           t.apply(t.ref === 'new' ? a - t.refAng : a); return true;
         }
@@ -1350,7 +1353,7 @@ const TOOLS = {
         if (v === 'K' || v === 'C') { t.copy = !t.copy; t.ask(); return true; }
         if (v === 'R') { t.ref = 'pick1'; t.refPts = []; ed.setPrompt(i18n.t('ÖLÇEKLE — Referans uzunluk yazın veya 1. noktasını seçin')); return true; }
         if ((t.ref === 'pick1' || t.ref === 'pick2' || t.ref === 'new') && /[,;]/.test(v) && /^-?[\d.]+[,;]-?[\d.]+$/.test(v) && t.ref !== 'new') return false; // nokta girişi
-        const n = parseNum(v);
+        const n = parseVal(v);
         if (n > 0 && /^[\d.,]+$/.test(v)) {
           if (t.ref === 'pick1') { t.refLen = n; t.ref = 'new'; ed.setPrompt(i18n.t('ÖLÇEKLE — Yeni uzunluk (referans {n})', { n: fmt(n) })); return true; }
           t.apply(t.ref === 'new' ? n / t.refLen : n); return true;
@@ -1405,7 +1408,7 @@ const TOOLS = {
     if (EXT.tools.offset) return EXT.tools.offset(ed); // eklenti: src/ext/offset2d.js (Through/Erase/Layer/Multiple, yaylı polyline)
     const t = {
       prompt: i18n.t('ÖTELE — Mesafe <{offsetDist}> (Enter: varsayılan)', { offsetDist: fmt(ed.app.offsetDist || 1) }), d: null, src: null,
-      onValue(s) { const v = parseNum(s); if (t.d == null && v > 0) { t.d = v; ed.app.offsetDist = v; ed.setPrompt(i18n.t('ÖTELE ({v}) — Ötelenecek nesneyi seçin', { v: fmt(v) })); return true; } return false; },
+      onValue(s) { const v = parseVal(s); if (t.d == null && v > 0) { t.d = v; ed.app.offsetDist = v; ed.setPrompt(i18n.t('ÖTELE ({v}) — Ötelenecek nesneyi seçin', { v: fmt(v) })); return true; } return false; },
       finish() {
         if (t.d == null) { t.d = ed.app.offsetDist || 1; ed.setPrompt(i18n.t('ÖTELE ({d}) — Ötelenecek nesneyi seçin', { d: fmt(t.d) })); return; }
         ed.finishTool();
@@ -1443,7 +1446,7 @@ const TOOLS = {
       onValue(s) {
         if (/^[Pp]$/.test(s.trim())) { if (!(ed.app.filletR > 0)) { ed.app.message(i18n.t('Önce yarıçap girin (R<değer>)'), true); return true; } t.poly = true; ed.setPrompt(i18n.t('YUVARLA (R={filletR}) — Polyline seçin: tüm köşeler yuvarlatılır', { filletR: fmt(ed.app.filletR) })); return true; }
         const m = s.match(/^[Rr]\s*([\d.,]*)$/);
-        if (m) { if (m[1]) { ed.app.filletR = parseNum(m[1]); ed.setPrompt(i18n.t('YUVARLA (R={filletR}) — 1. çizgiyi seçin', { filletR: fmt(ed.app.filletR) })); } else ed.setPrompt(i18n.t('YUVARLA — Yarıçap girin: R<değer> (örn. R5)')); return true; }
+        if (m) { if (m[1]) { ed.app.filletR = parseVal(m[1]); ed.setPrompt(i18n.t('YUVARLA (R={filletR}) — 1. çizgiyi seçin', { filletR: fmt(ed.app.filletR) })); } else ed.setPrompt(i18n.t('YUVARLA — Yarıçap girin: R<değer> (örn. R5)')); return true; }
         return false;
       },
       onPoint(p) {
@@ -1543,7 +1546,7 @@ const TOOLS = {
         if (w > 0) ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], w)]);
         ed.finishTool(i18n.t('{name} eklendi — ölçek için SC (referans uzunluk) kullanabilirsiniz', { name: t.img.name }));
       },
-      onValue(s) { const v = parseNum(s); if (t.pts.length && v > 0) { ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], v)]); ed.finishTool(i18n.t("{name} eklendi", { name: t.img.name })); return true; } return false; },
+      onValue(s) { const v = parseVal(s); if (t.pts.length && v > 0) { ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], v)]); ed.finishTool(i18n.t("{name} eklendi", { name: t.img.name })); return true; } return false; },
       preview(ctx, r, c) {
         const p0 = t.pts[0] || c;
         const w = t.pts.length ? Math.hypot(c[0] - p0[0], c[1] - p0[1]) : (t.img.pxWorld ? t.img.pxWorld * t.img.w : 0);
@@ -1718,7 +1721,7 @@ const TOOLS = {
         else if (t.pts.length === 2) ed.setPrompt(i18n.t('ELİPS — Diğer yarı eksen uzunluğu (nokta veya değer)'));
         else { const el = t.make(p); if (el) ed.doc.addEntities(i18n.t('Elips'), [el]); ed.finishTool(); }
       },
-      onValue(s) { const v = parseNum(s); if (t.pts.length === 2 && v > 0) { const el = t.make(v); if (el) ed.doc.addEntities(i18n.t('Elips'), [el]); ed.finishTool(); return true; } return false; },
+      onValue(s) { const v = parseVal(s); if (t.pts.length === 2 && v > 0) { const el = t.make(v); if (el) ed.doc.addEntities(i18n.t('Elips'), [el]); ed.finishTool(); return true; } return false; },
       preview(ctx, r, c) { if (t.pts.length === 1) linePath(ctx, r, [t.pts[0], c]); if (t.pts.length === 2) { const el = t.make(c); if (el) previewEntity(ctx, r, ed, el); } },
     };
     return t;
@@ -1751,7 +1754,7 @@ const TOOLS = {
       onValue(s) {
         if (t.n == null) { const k = Math.round(+s); if (k >= 3 && k <= 1024) { t.n = k; ed.app.polySides = k; ed.setPrompt(i18n.t('ÇOKGEN — Merkez noktası')); return true; } return false; }
         if (t.c && /^[IiCcDd]$/.test(s)) { t.mode = /^[Cc]$/.test(s) ? 'C' : 'I'; ed.setPrompt((t.mode === 'I' ? i18n.t('ÇOKGEN — Çembere içten yarıçap (nokta/değer)') : i18n.t('ÇOKGEN — Çembere dıştan yarıçap (nokta/değer)'))); return true; }
-        const v = parseNum(s); if (t.c && v > 0) { ed.doc.addEntities(i18n.t('Çokgen'), [t.make(v)]); ed.finishTool(); return true; }
+        const v = parseVal(s); if (t.c && v > 0) { ed.doc.addEntities(i18n.t('Çokgen'), [t.make(v)]); ed.finishTool(); return true; }
         return false;
       },
       finish() { if (t.n == null) { t.n = ed.app.polySides || 6; ed.setPrompt(i18n.t('ÇOKGEN — Merkez noktası')); return; } ed.finishTool(); },
@@ -1774,7 +1777,7 @@ const TOOLS = {
         const m = s.match(/^[Uu]\s*([\d.,]+)?(?:[\/;x*]\s*([\d.,]+))?$/);
         if (!m) return false;
         if (!m[1]) { ed.setPrompt(i18n.t('PAH — Mesafeleri girin: U<d1>[/<d2>] (örn. U5 veya U5/3)')); return true; }
-        const a = parseNum(m[1]), b = m[2] ? parseNum(m[2]) : a;
+        const a = parseVal(m[1]), b = m[2] ? parseVal(m[2]) : a;
         ed.app.chamferD = [a, b];
         ed.setPrompt(i18n.t('PAH ({a} / {b}) — 1. çizgiyi seçin', { a: fmt(a), b: fmt(b) }));
         return true;
@@ -1852,7 +1855,7 @@ const TOOLS = {
       onValue(s) {
         if (!t.c) return false;
         if (t.n == null) { const k = Math.round(+s); if (k >= 2) { t.n = k; ed.app.apN = k; ed.setPrompt(i18n.t('DAİRESEL DİZİ — Doldurma açısı <360> (negatif: saat yönü)')); return true; } return false; }
-        const a = parseNum(s); if (!isNaN(a) && a !== 0) { t.make(a); return true; } return false;
+        const a = parseVal(s); if (!isNaN(a) && a !== 0) { t.make(a); return true; } return false;
       },
       finish() { if (t.c && t.n == null) { t.n = ed.app.apN || 6; ed.setPrompt(i18n.t('DAİRESEL DİZİ — Doldurma açısı <360>')); return; } if (t.c && t.n) { t.make(360); return; } ed.finishTool(); },
       make(fillDeg) {
@@ -1898,7 +1901,7 @@ const TOOLS = {
       onValue(s) {
         const m = s.trim().toUpperCase().match(/^(DE|P|T)\s*(-?[\d.,]+)$/);
         if (!m) return false;
-        st.mode = m[1]; st.v = parseNum(m[2]);
+        st.mode = m[1]; st.v = parseVal(m[2]);
         ed.setPrompt(i18n.t('UZUNLUK DEĞİŞTİR ({mode}) — Nesnenin değişecek ucuna tıklayın', { mode: label() })); return true;
       },
       onPoint(p) {
@@ -1967,7 +1970,7 @@ const TOOLS = {
         let m;
         if (v === 'K') e.flag = (e.flag || 0) | 1;
         else if (v === 'A') e.flag = (e.flag || 0) & ~1;
-        else if ((m = v.match(/^G\s*([\d.,]+)$/))) e.constantWidth = parseNum(m[1]);
+        else if ((m = v.match(/^G\s*([\d.,]+)$/))) e.constantWidth = parseVal(m[1]);
         else if (v === 'T') { const r = reverseEntity(e); Object.assign(e, r); }
         else if (v === 'B') {
           const pid = t.id;
@@ -2003,7 +2006,7 @@ const TOOLS = {
     const st = ed.app.donut || (ed.app.donut = { din: 0, dout: +(ed.defaultTextHeight() * 2).toPrecision(2) });
     const t = {
       prompt: i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası [İ<iç çap> / D<dış çap>] (Esc: bitir)', { din: fmt(st.din), dout: fmt(st.dout) }),
-      onValue(s) { const m = s.trim().toUpperCase().match(/^([İID])\s*([\d.,]+)$/); if (!m) return false; if (m[1] === 'D') st.dout = parseNum(m[2]); else st.din = parseNum(m[2]); ed.setPrompt(i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası', { din: fmt(st.din), dout: fmt(st.dout) })); return true; },
+      onValue(s) { const m = s.trim().toUpperCase().match(/^([İID])\s*([\d.,]+)$/); if (!m) return false; if (m[1] === 'D') st.dout = parseVal(m[2]); else st.din = parseVal(m[2]); ed.setPrompt(i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası', { din: fmt(st.din), dout: fmt(st.dout) })); return true; },
       onPoint(p) { if (!(st.dout > st.din)) { ed.app.message(i18n.t('Dış çap iç çaptan büyük olmalı'), true); return; } ed.doc.addEntities(i18n.t('Halka'), [donut(p[0], p[1], st.din, st.dout, ed.newEntityProps())]); },
       preview(ctx, r, c) { previewEntity(ctx, r, ed, donut(c[0], c[1], st.din, st.dout, ed.newEntityProps())); },
     };
@@ -2020,7 +2023,7 @@ const TOOLS = {
         if (/^[ÖöPp]$/.test(v)) { const pr = ed.ucsPrev ?? null; ed.ucsPrev = ed.ucs; ed.setUcs(pr); ed.finishTool(i18n.t('UCS: önceki')); return true; }
         if (/^[Nn]$/.test(v)) { t.obj = true; ed.setPrompt(i18n.t('UCS — Hizalanacak çizgi/polyline kenarı seçin')); return true; }
         let m;
-        if ((m = v.match(/^[Zz]\s*(-?[\d.,]+)$/))) { const d = parseNum(m[1]) * Math.PI / 180; const c = ed.ucs || { o: [0, 0], a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: c.o, a: c.a + d }); ed.finishTool(`UCS: Z ${fmt(parseNum(m[1]))}°`); return true; }
+        if ((m = v.match(/^[Zz]\s*(-?[\d.,]+)$/))) { const d = parseVal(m[1]) * Math.PI / 180; const c = ed.ucs || { o: [0, 0], a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: c.o, a: c.a + d }); ed.finishTool(`UCS: Z ${fmt(parseVal(m[1]))}°`); return true; }
         return false;
       },
       onPoint(p) {
@@ -2264,7 +2267,7 @@ function divideTool(ed, isMeasure) {
         ed.setPrompt(i18n.t('{name} ({nm}) — Blok yola hizalansın mı? [E/H] (Enter: Evet)', { name, nm })); t.askAlign = true; return true;
       }
       if (t.askAlign && /^[EeHhYyNn]$/.test(v)) { t.align = /^[EeYy]$/.test(v); t.askAlign = false; ed.setPrompt(isMeasure ? i18n.t('{name} — Aralık mesafesi', { name }) : i18n.t('{name} — Parça sayısı', { name })); return true; }
-      const num = parseNum(v);
+      const num = parseVal(v);
       if (!(num > 0)) return false;
       const e = ed.doc.items.get(t.id).e;
       let fromEnd = false;
@@ -2359,7 +2362,7 @@ function symbolTool(ed, name) {
     },
     onValue(s) {
       const m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/) || s.match(/^(-?\d+(?:\.\d+)?)$/);
-      if (m) { rot = (parseNum(m[1]) * Math.PI) / 180; ed.setPrompt(i18n.t('SEMBOL: {name} — Yerleştirme noktası [A=açı, şu an {deg}°]', { name: label0, deg: fmt((rot * 180) / Math.PI, 1) })); return true; }
+      if (m) { rot = (parseVal(m[1]) * Math.PI) / 180; ed.setPrompt(i18n.t('SEMBOL: {name} — Yerleştirme noktası [A=açı, şu an {deg}°]', { name: label0, deg: fmt((rot * 180) / Math.PI, 1) })); return true; }
       return false;
     },
     onPoint(p) {
