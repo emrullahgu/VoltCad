@@ -205,6 +205,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
   for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', `${b.name || b.id}: göz oluşturan dal — radyal olmayan kısım yok sayıldı`, [b.id]);
   // yükler
   const loadsAt = new Map();
+  const skipped = new Set(); // girdi yük nesneleri değiştirilmez (yeniden çözümde eski işaret kalmasın)
   for (const ld of net.loads || []) {
     if (!nodes.has(ld.node)) { issue('badLoad', 'warn', `${ld.meta?.name || ld.id}: düğüm yok`, [ld.id]); continue; }
     if (!loadsAt.has(ld.node)) loadsAt.set(ld.node, []);
@@ -213,7 +214,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       const ph = nodePh.get(ld.node);
       const need = loadElements(ld, pos(nodes.get(ld.node)?.Un) ?? 400).flatMap((e) => (e.q === 3 ? [e.p] : [e.p, e.q]));
       const miss = [...new Set(need.filter((p) => !ph.includes(p)))];
-      if (miss.length) { ld._skip = true; issue('loadPhase', 'error', `${ld.meta?.name || ld.id}: bağlı olduğu ${miss.map((x) => 'abc'[x]).join(', ')} fazı düğümde yok — yük çözüme katılmadı`, [ld.id]); }
+      if (miss.length) { skipped.add(ld); issue('loadPhase', 'error', `${ld.meta?.name || ld.id}: bağlı olduğu ${miss.map((x) => 'abc'[x]).join(', ')} fazı düğümde yok — yük çözüme katılmadı`, [ld.id]); }
     }
   }
   const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1);
@@ -259,7 +260,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
     for (const [k, arr] of loadsAt) {
       if (!energized.has(k)) continue;
       for (const ld of arr) {
-        if (ld._skip) continue;
+        if (skipped.has(ld)) continue;
         const I = loadCurrents4(ld, V.get(k), pos(nodes.get(k)?.Un) ?? 400);
         Iload.set(ld.id, I);
         if (ld.fixed) F.set(k, add4(F.get(k), I)); else D.set(k, add4(D.get(k), I));
@@ -308,9 +309,9 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
     if (dVmax <= tol * UrefLN) { converged = true; break; }
   }
   if (it > maxIt) it = maxIt;
-  for (const [k, arr] of loadsAt) if (energized.has(k)) for (const ld of arr) if (!ld._skip) Iload.set(ld.id, loadCurrents4(ld, V.get(k), pos(nodes.get(k)?.Un) ?? 400));
+  for (const [k, arr] of loadsAt) if (energized.has(k)) for (const ld of arr) if (!skipped.has(ld)) Iload.set(ld.id, loadCurrents4(ld, V.get(k), pos(nodes.get(k)?.Un) ?? 400));
   if (!converged) issue('notConverged', 'error', `Dengesiz yük akışı ${maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi ${nf(dVmax, 4)} V) — yük çok büyük ya da empedans hatalı olabilir`);
-  return { nodes, branches: brs, root, source: { ...src, Vsrc, Zs }, parent, order, energized, tree, nodePh, grounded, V, Ibr, Isrc, Iearth, Iload, loads: net.loads || [], iterations: it, converged, dVmax, issues, UrefLN };
+  return { nodes, branches: brs, root, source: { ...src, Vsrc, Zs }, parent, order, energized, tree, nodePh, grounded, V, Ibr, Isrc, Iearth, Iload, loads: net.loads || [], skipped, iterations: it, converged, dVmax, issues, UrefLN };
 }
 
 // ---------------------------------------------------------------- sonuç
@@ -374,9 +375,10 @@ export function summarizeUnbal(R) {
   }
   for (const b of R.branches.values()) if (!branches.has(b.id)) branches.set(b.id, { id: b.id, name: b.name || b.id, kind: b.kind, from: b.from, to: b.to, deenergized: true, mag: [0, 0, 0], In: 0, P: 0, Q: 0, loss: { P: 0, Q: 0 }, meta: b.meta || null });
   const loads = new Map();
+  const skipped = R.skipped || new Set();
   for (const ld of R.loads) {
     const nd = nodes.get(ld.node);
-    if (!nd?.energized || ld._skip) { loads.set(ld.id, { id: ld.id, node: ld.node, conn: normConn(ld.conn) || 'abc', energized: false, skipped: !!ld._skip, P: 0, Q: 0, meta: ld.meta || null }); continue; }
+    if (!nd?.energized || skipped.has(ld)) { loads.set(ld.id, { id: ld.id, node: ld.node, conn: normConn(ld.conn) || 'abc', energized: false, skipped: skipped.has(ld), P: 0, Q: 0, meta: ld.meta || null }); continue; }
     const I = R.Iload.get(ld.id) || V4();
     const v = R.V.get(ld.node);
     const els = loadElements(ld, nd.Un);

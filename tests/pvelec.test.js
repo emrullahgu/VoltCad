@@ -222,7 +222,8 @@ test('ayar normalizasyonu: sayısal dizgiler, bilinmeyen değerler varsayılana'
 });
 
 test('birleştirici: STRING tasarımı → MPPT grupları, kutu, sigorta, kablolar, kayıp (el hesabı)', () => {
-  const r = analyzePvElec(design(), { main: { L: 40 }, spd: { dc: { type: '2', Ucpv: 1000, Iscpv: 40, Up: 3.5, lead: 0.3 }, UwInv: 6, Lcable: 8 } }, { sit: { lps: false } });
+  // evirici MPPT kısa devre sınırı 40 A: 3 × 12,8125 = 38,44 A ≤ 40 (32 A'lık örnek eviricide PV.ISC hatası karara taşınır — PVE.STRING)
+  const r = analyzePvElec(design({}, { Isc_max_mppt_A: 40 }), { main: { L: 40 }, spd: { dc: { type: '2', Ucpv: 1000, Iscpv: 40, Up: 3.5, lead: 0.3 }, UwInv: 6, Lcable: 8 } }, { sit: { lps: false } });
   assert.deepEqual(r.errors, []);
   assert.equal(r.groups.length, 2); // 2 MPPT
   const g = r.groups[0];
@@ -245,6 +246,7 @@ test('birleştirici: STRING tasarımı → MPPT grupları, kutu, sigorta, kablol
   assert.equal(g.spd.req.type, '2');
   assert.ok(!r.checks.some((k) => k.code.startsWith('PVE.SPD') && k.ok === false));
   assert.equal(elecWorst(r) === 'error', false);
+  assert.equal(analyzePvElec(design(), { main: { L: 40 } }, { sit: { lps: false } }).checks.filter((k) => k.code === 'PVE.STRING').length, 2, '32 A sınırında iki MPPT için PV.ISC');
 });
 
 test('birleştirici: kutu yok (Np = 2), string koruması gerekmez, ortak bara (parallelGroup) ve STRING "sigorta" işareti', () => {
