@@ -1,9 +1,9 @@
 # VoltCAD Viewer
 
-Tarayıcıda ve Windows'ta çalışan, elektrik projelerine odaklı **DWG / DXF çizim, revizyon ve hesap aracı**.
+Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine odaklı **DWG / DXF çizim, revizyon ve hesap aracı**.
 
 - **Web:** GitHub Pages üzerinde yayınlanır, kurulum gerekmez. Dosyalar tarayıcıda işlenir, sunucuya yüklenmez. PWA olarak yüklenebilir; bir kez açıldıktan sonra **internetsiz** de çalışır.
-- **Windows:** Aynı kod tabanından Electron ile derlenen masaüstü uygulaması (kurulum `.exe` + taşınabilir `.exe`). `.dwg` / `.dxf` dosya ilişkilendirmesi, son dosyalar, doğrudan diske kaydetme.
+- **Masaüstü:** Aynı kod tabanından Electron ile derlenen uygulama — Windows (kurulum `.exe` + taşınabilir `.exe` + `.zip`), macOS (Apple Silicon ve Intel için `.dmg` / `.zip`), Linux (`.AppImage` + `.deb`). `.vcad` / `.dwg` / `.dxf` dosya ilişkilendirmesi, son dosyalar, doğrudan diske kaydetme. Ayrıntılar: [Platformlar ve kurulum](docs/features/platforms.md).
 - Web ve masaüstü **aynı özelliklere** sahiptir; fark yalnızca dosya erişimi (masaüstünde doğrudan kaydetme) ve kurulumdur.
 
 ## Özellikler
@@ -213,6 +213,18 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
+## Kurulum
+
+| Platform | Dosya | Not |
+|---|---|---|
+| Windows 10/11 (x64) | `VoltCAD-Viewer-Setup-<sürüm>-x64.exe` veya `…-Portable-…` | İmzasız: SmartScreen'de *Ek bilgi → Yine de çalıştır* |
+| macOS 12+ Apple Silicon | `VoltCAD-Viewer-<sürüm>-arm64-mac.dmg` | İmzasız: ilk açılışta sağ tık → *Aç* (macOS 15+: *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç*) |
+| macOS 12+ Intel | `VoltCAD-Viewer-<sürüm>-x64-mac.dmg` | Aynı Gatekeeper adımı; gerekirse `xattr -dr com.apple.quarantine "/Applications/VoltCAD Viewer.app"` |
+| Linux (x64) | `VoltCAD-Viewer-<sürüm>-x86_64-linux.AppImage` | `chmod +x` ile çalıştırılabilir yapıp açın |
+| Debian / Ubuntu (x64) | `VoltCAD-Viewer-<sürüm>-amd64-linux.deb` | `sudo apt install ./VoltCAD-Viewer-*-amd64-linux.deb` |
+
+Tüm dosyalar GitHub *Releases* sayfasındadır. Ayrıntılı adımlar, dosya ilişkilendirmeleri ve bilinen platform farkları: [docs/features/platforms.md](docs/features/platforms.md).
+
 ## Geliştirme
 
 ```bash
@@ -222,18 +234,20 @@ npm test             # DWG/DXF okuma, düzenleme ve DXF gidiş-dönüş testleri
 npm run build        # dist/ (statik web sitesi)
 npm run electron     # masaüstü uygulamasını yerelde çalıştır
 npm run dist:win     # Windows kurulum dosyaları (Windows'ta çalıştırın) -> release/
+npm run dist:mac     # macOS dmg + zip, x64 + arm64 (yalnız macOS'ta) -> release/
+npm run dist:linux   # Linux AppImage + deb (Linux'ta) -> release/
 ```
 
 ## Yayınlama (GitHub)
 
 1. **Web sitesi:** Depo ayarlarında *Settings → Pages → Build and deployment → Source: GitHub Actions* seçin. `main` dalına her gönderimde `Web sürümü (GitHub Pages)` iş akışı siteyi `https://<kullanıcı>.github.io/<depo>/` adresine yayınlar.
-2. **Windows uygulaması:** Sürüm etiketi gönderin:
+2. **Masaüstü uygulamaları:** Sürüm etiketi gönderin:
    ```bash
    git tag v0.1.0 && git push origin v0.1.0
    ```
-   `Windows uygulaması` iş akışı `windows-latest` üzerinde derler ve kurulum dosyalarını *Releases* sayfasına ekler. Web sitesindeki **“Windows uygulamasını indir”** düğmesi otomatik olarak `releases/latest` sayfasına gider.
+   `Sürüm paketleri` iş akışı (`release.yml`) Windows, macOS ve Linux paketlerini paralel derler; üçü de başarılı olursa hepsini tek bir *Releases* girdisine ekler. `CI` iş akışı (`ci.yml`) testleri her gönderimde üç işletim sisteminde çalıştırır. Web sitesindeki **“Windows uygulamasını indir”** düğmesi otomatik olarak `releases/latest` sayfasına gider.
 
-> Kurulum dosyası kod imzalı değildir; Windows SmartScreen ilk çalıştırmada uyarı verebilir (*Ek bilgi → Yine de çalıştır*). Kurumsal dağıtım için bir kod imzalama sertifikası (`CSC_LINK`, `CSC_KEY_PASSWORD` gizli değişkenleri) eklenebilir.
+> Paketler kod imzalı değildir (macOS paketleri yalnız ad-hoc imzalıdır); Windows SmartScreen ilk çalıştırmada uyarı verebilir (*Ek bilgi → Yine de çalıştır*). Kurumsal dağıtım için bir kod imzalama sertifikası (`CSC_LINK`, `CSC_KEY_PASSWORD` gizli değişkenleri) eklenebilir.
 
 ## 0.8.1 — mühendislik incelemesi düzeltmeleri
 
