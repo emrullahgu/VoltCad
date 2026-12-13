@@ -13,6 +13,7 @@ import { evaluateFormula } from '../formula/deps.js';
 import { FormulaSyntaxError, foldName } from '../formula/lexer.js';
 import { isErr, ERR, errText, numToText } from '../formula/values.js';
 import { getParamValue } from '../params.js';
+import { t } from '../i18n.js';
 
 /** Ek (Excel dışı) işlev tablosu: ızgara katmanına ve FORMUL komutuna verilir */
 export const VC_FUNCTIONS = new Map();
@@ -21,7 +22,7 @@ const wild = (p) => new RegExp('^' + String(p).replace(/[.+^${}()|[\]\\]/g, '\\$
 
 const BUILTIN = [
   {
-    en: 'VC.PARAM', tr: 'VC.PARAMETRE', min: 1, max: 1, vc: true, help: 'Belge parametresi / boyutsal kısıt değeri',
+    en: 'VC.PARAM', tr: 'VC.PARAMETRE', min: 1, max: 1, vc: true, help: t('Belge parametresi / boyutsal kısıt değeri'),
     fn: ([n], ctx) => {
       const name = ctx.scalar(n);
       if (isErr(name)) return name;
@@ -31,7 +32,7 @@ const BUILTIN = [
     },
   },
   {
-    en: 'VC.QTY', tr: 'VC.ADET', min: 1, max: 2, vc: true, help: 'Blok yerleşimi sayısı (blok adı; [katman]) — joker * ?',
+    en: 'VC.QTY', tr: 'VC.ADET', min: 1, max: 2, vc: true, help: t('Blok yerleşimi sayısı (blok adı; [katman]) — joker * ?'),
     fn: ([b, l], ctx) => {
       const bn = ctx.scalar(b), ln = l === undefined ? '*' : ctx.scalar(l);
       if (isErr(bn)) return bn;
@@ -88,10 +89,10 @@ export function displayValue(v, locale = 'tr') {
  * @returns {{ok: boolean, value?: any, text?: string, error?: string, pos?: number}}
  */
 export function calcFormula(text, { H = getHost(), locale = 'tr' } = {}) {
-  const t = String(text ?? '').trim();
-  if (!t || t === '=') return { ok: false, error: 'Formül boş' };
+  const tl = String(text ?? '').trim();
+  if (!tl || tl === '=') return { ok: false, error: t('Formül boş') };
   try {
-    const value = evaluateFormula(t, { locale, functions: VC_FUNCTIONS, host: H });
+    const value = evaluateFormula(tl, { locale, functions: VC_FUNCTIONS, host: H });
     return { ok: true, value, text: displayValue(value, locale) };
   } catch (err) {
     if (err instanceof FormulaSyntaxError) return { ok: false, error: err.message, pos: err.pos };
@@ -105,11 +106,11 @@ export function openFormulaDialog(H = getHost()) {
   return H.openDlg((f, resolve, close) => {
     const input = h('input', { type: 'text', spellcheck: 'false', placeholder: '=YUVARLA(230*16*0,8/1000;2)', style: 'width:100%;font-family:monospace' });
     const out = h('div', { style: 'min-height:1.6em;font-size:15px;margin:6px 0;font-family:monospace' });
-    const search = h('input', { type: 'search', placeholder: 'İşlev ara (TOPLA, SUM, yuvarla…)', style: 'width:240px' });
+    const search = h('input', { type: 'search', placeholder: t('İşlev ara (TOPLA, SUM, yuvarla…)'), style: 'width:240px' });
     const list = h('div', { style: 'max-height:42vh;overflow:auto;border:1px solid var(--line,#444);margin-top:6px;font-size:12px' });
     const calc = () => {
       const r = calcFormula(input.value, { H });
-      out.textContent = r.ok ? `= ${r.text}` : input.value.trim() ? `Hata: ${r.error}${r.pos != null ? ` (konum ${r.pos + 1})` : ''}` : '';
+      out.textContent = r.ok ? `= ${r.text}` : input.value.trim() ? t('Hata: {error}', { error: r.error }) + (r.pos != null ? t(' (konum {pos})', { pos: r.pos + 1 }) : '') : '';
       out.style.color = r.ok && !isErr(r.value) ? '' : '#e5484d';
       return r;
     };
@@ -122,8 +123,8 @@ export function openFormulaDialog(H = getHost()) {
     const fill = () => {
       const rows = searchFunctions(search.value);
       list.replaceChildren(h('table', { style: 'width:100%;border-collapse:collapse' },
-        h('thead', {}, h('tr', {}, ...['Türkçe', 'İngilizce', 'Bağ. değ.', 'Not'].map((t) => h('th', { style: 'text-align:left;padding:2px 6px;position:sticky;top:0;background:var(--panel,#222)' }, t)))),
-        h('tbody', {}, ...rows.map((d) => h('tr', { style: 'cursor:pointer', title: 'Formüle ekle', onclick: () => insert(d.tr) },
+        h('thead', {}, h('tr', {}, ...[t('Türkçe'), t('İngilizce'), t('Bağ. değ.'), t('Not')].map((tl) => h('th', { style: 'text-align:left;padding:2px 6px;position:sticky;top:0;background:var(--panel,#222)' }, tl)))),
+        h('tbody', {}, ...rows.map((d) => h('tr', { style: 'cursor:pointer', title: t('Formüle ekle'), onclick: () => insert(d.tr) },
           h('td', { style: 'padding:1px 6px' }, d.tr), h('td', { style: 'padding:1px 6px' }, d.en), h('td', { style: 'padding:1px 6px' }, arity(d)),
           h('td', { style: 'padding:1px 6px', class: 'muted' }, d.vc ? `VoltCAD${d.help ? ` — ${d.help}` : ''}` : d.xlfn ? 'Excel 2010+' : ''))))));
     };
@@ -131,14 +132,14 @@ export function openFormulaDialog(H = getHost()) {
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const r = calc(); if (r.ok) H.toast?.(`${input.value.trim()} = ${r.text}`); } };
     search.oninput = fill;
     f.append(
-      h('h2', {}, 'Formül hesaplayıcı'),
-      h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, 'Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;"a";"b")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.'),
+      h('h2', {}, t('Formül hesaplayıcı')),
+      h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, t('Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;"a";"b")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.')),
       input, out,
-      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, search, h('span', { class: 'muted', style: 'font-size:12px' }, `${functionCatalog().length} işlev`)),
+      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, search, h('span', { class: 'muted', style: 'font-size:12px' }, t('{n} işlev', { n: functionCatalog().length }))),
       list,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { const r = calc(); if (r.ok) { try { navigator.clipboard?.writeText(r.text); H.toast?.('Sonuç panoya kopyalandı'); } catch { /* pano yok */ } } } }, 'Sonucu kopyala'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { const r = calc(); if (r.ok) { try { navigator.clipboard?.writeText(r.text); H.toast?.(t('Sonuç panoya kopyalandı')); } catch { /* pano yok */ } } } }, t('Sonucu kopyala')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
     fill();
     setTimeout(() => input.focus(), 0);
   });
@@ -146,4 +147,4 @@ export function openFormulaDialog(H = getHost()) {
 
 registerCommand(['FORMULA', 'FORMUL', 'FORMÜL', 'FORMULHESAP'], 'formulaCalc');
 registerAction('formulaCalc', () => Promise.resolve().then(() => openFormulaDialog()).catch((err) => { console.error(err); getHost()?.toast?.(`FORMUL: ${err.message}`, true); return null; }));
-registerMenuItem({ label: 'Formül hesaplayıcı ve işlev listesi — FORMUL', kbd: 'FORMUL', run: () => getHost().editor.run('formulaCalc') });
+registerMenuItem({ label: t('Formül hesaplayıcı ve işlev listesi — FORMUL'), kbd: 'FORMUL', run: () => getHost().editor.run('formulaCalc') });

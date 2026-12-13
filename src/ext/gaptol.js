@@ -10,9 +10,10 @@ import { registerCommand, registerTool, registerSysvar, getSysvar, setSysvar, re
 import { normalizeGapTol, parseGapTolOption, pickRegion, HPGAPTOL_MAX } from '../gaptol.js';
 import { sym, LispError } from '../lisp.js';
 import { sysvarListText, isPattern } from '../sysvars.js';
+import { t, numLocale } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.hpgaptol';
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString('tr-TR', { maximumFractionDigits: 6 });
+const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
 
 function loadTol() {
   try { const s = globalThis.localStorage?.getItem(PREF_KEY); if (s != null) return normalizeGapTol(s); } catch { /* yok say */ }
@@ -21,7 +22,7 @@ function loadTol() {
 
 registerSysvar('HPGAPTOL', {
   init: loadTol(), type: 'real',
-  desc: `Tarama/sınır boşluk toleransı (çizim birimi, 0–${HPGAPTOL_MAX}); 0: yalnız tam kapalı bölgeler`,
+  desc: t('Tarama/sınır boşluk toleransı (çizim birimi, 0–{HPGAPTOL_MAX}); 0: yalnız tam kapalı bölgeler', { HPGAPTOL_MAX }),
   normalize: normalizeGapTol,
   onChange: (v) => { try { globalThis.localStorage?.setItem(PREF_KEY, String(v)); } catch { /* yok say */ } },
 });
@@ -38,27 +39,27 @@ registerTool('hpgaptol', (ed) => sysvarTool(ed, 'HPGAPTOL'));
 /** SETVAR aracı: name null ise önce ad sorulur */
 export function sysvarTool(ed, name) {
   const msg = (s, err = false) => ed.app?.message?.(s, err);
-  const t = {
+  const tt = {
     prompt: '',
     name0: name,
     ask() {
-      t.prompt = t.name0
-        ? `${t.name0} için yeni değer girin <${sysvarText(t.name0)}>:`
-        : t.listMode ? 'Listelenecek değişken(ler)i girin <*>:' : 'SETVAR — Değişken adını girin veya [?]:';
-      ed.setPrompt(t.prompt);
+      tt.prompt = tt.name0
+        ? t('{name0} için yeni değer girin <{v}>:', { name0: tt.name0, v: sysvarText(tt.name0) })
+        : tt.listMode ? t('Listelenecek değişken(ler)i girin <*>:') : t('SETVAR — Değişken adını girin veya [?]:');
+      ed.setPrompt(tt.prompt);
     },
     onValue(s) {
       const v = s.trim();
-      if (!t.name0) {
-        if (v === '?' && !t.listMode) { t.listMode = true; t.ask(); return true; }
-        if (t.listMode || isPattern(v)) { t.list(v || '*'); return true; }
+      if (!tt.name0) {
+        if (v === '?' && !tt.listMode) { tt.listMode = true; tt.ask(); return true; }
+        if (tt.listMode || isPattern(v)) { tt.list(v || '*'); return true; }
         const k = v.toUpperCase();
-        if (!registry.sysvars[k]) { msg(`Bilinmeyen değişken: ${v}`, true); return true; }
-        t.name0 = k; t.ask(); return true;
+        if (!registry.sysvars[k]) { msg(t('Bilinmeyen değişken: {v}', { v }), true); return true; }
+        tt.name0 = k; tt.ask(); return true;
       }
       try {
-        setSysvar(t.name0, v);
-        ed.finishTool(`${t.name0} = ${sysvarText(t.name0)}`);
+        setSysvar(tt.name0, v);
+        ed.finishTool(`${tt.name0} = ${sysvarText(tt.name0)}`);
         return true;
       } catch (err) { msg(err.message, true); return true; }
     },
@@ -66,12 +67,12 @@ export function sysvarTool(ed, name) {
     list(pattern) {
       const text = sysvarListText(pattern);
       ed.finishTool();
-      if (ed.app?.showText) ed.app.showText(`SETVAR — sistem değişkenleri (${pattern})`, text); else msg(text.split('\n').slice(0, 12).join('  |  '));
+      if (ed.app?.showText) ed.app.showText(t('SETVAR — sistem değişkenleri ({pattern})', { pattern }), text); else msg(text.split('\n').slice(0, 12).join('  |  '));
     },
-    finish() { if (t.listMode && !t.name0) { t.list('*'); return; } ed.finishTool(t.name0 ? `${t.name0} = ${sysvarText(t.name0)} (değişmedi)` : undefined); },
+    finish() { if (tt.listMode && !tt.name0) { tt.list('*'); return; } ed.finishTool(tt.name0 ? t('{name0} = {v} (değişmedi)', { name0: tt.name0, v: sysvarText(tt.name0) }) : undefined); },
   };
-  t.ask();
-  return t;
+  tt.ask();
+  return tt;
 }
 
 // ---------------- LISP getvar/setvar köprüsü ----------------
@@ -95,7 +96,7 @@ registerLispInstaller((lisp) => {
 });
 
 // ---------------- HATCH iç nokta isteminde T seçeneği ----------------
-const hatchHint = () => ` · T=boşluk toleransı (${fmtNum(getSysvar('HPGAPTOL', 0))})`;
+const hatchHint = () => t(' · T=boşluk toleransı ({v})', { v: fmtNum(getSysvar('HPGAPTOL', 0)) });
 
 /**
  * Araç seçeneği işleyicisi (BO ve HATCH ortak): "T" → değer istemi, "T0,5" → doğrudan.
@@ -108,7 +109,7 @@ export function gapTolOption(ed, s, tool, restorePrompt) {
     try {
       const v = setSysvar('HPGAPTOL', s);
       tool._askTol = false;
-      msg(`HPGAPTOL = ${fmtNum(v)}${v > 0 ? ' — bu boyuta kadar açıklıklar köprülenir' : ' — yalnız tam kapalı bölgeler'}`);
+      msg(`HPGAPTOL = ${fmtNum(v)}${v > 0 ? t(' — bu boyuta kadar açıklıklar köprülenir') : t(' — yalnız tam kapalı bölgeler')}`);
       restorePrompt();
     } catch (err) { msg(err.message, true); }
     return true;
@@ -118,7 +119,7 @@ export function gapTolOption(ed, s, tool, restorePrompt) {
   if (o.error) { msg(o.error, true); return true; }
   if (o.ask) {
     tool._askTol = true;
-    ed.setPrompt(`Boşluk toleransı (HPGAPTOL) girin <${fmtNum(getSysvar('HPGAPTOL', 0))}>:`);
+    ed.setPrompt(t('Boşluk toleransı (HPGAPTOL) girin <{v}>:', { v: fmtNum(getSysvar('HPGAPTOL', 0)) }));
     return true;
   }
   setSysvar('HPGAPTOL', o.value);
@@ -155,6 +156,6 @@ registerRingFinder((ed, p, kind) => {
   const reg = pickRegion(ed.doc, p[0], p[1], view, { gapTol: tol, mode: 'ring' });
   if (!reg || reg.tooMany) return null;
   const n = reg.bridges?.length || 0;
-  if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? 'Tarama sınırı' : 'Sınır'} bulundu${n ? ` — ${n} boşluk köprülendi (HPGAPTOL = ${fmtNum(tol)})` : ''}${reg.expanded ? ' — bölge ekran dışına taşıyor, tüm sınır kullanıldı' : ''}`);
+  if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? t('Tarama sınırı bulundu') : t('Sınır bulundu')}${n ? t(' — {n} boşluk köprülendi (HPGAPTOL = {tol})', { n, tol: fmtNum(tol) }) : ''}${reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : ''}`);
   return reg.outer;
 });
