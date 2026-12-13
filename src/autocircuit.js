@@ -13,8 +13,9 @@ import {
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
 import { panelTopology } from './netgraph.js';
+import { t, fmtNum } from './i18n.js';
 
-export const CAT_LABEL = { aydinlatma: 'Aydınlatma', priz: 'Priz', priz3f: 'Trifaze priz' };
+export const CAT_LABEL = { aydinlatma: t('Aydınlatma'), priz: t('Priz'), priz3f: t('Trifaze priz') };
 export const DEFAULT_CAT_ORDER = ['aydinlatma', 'priz', 'priz3f'];
 const THREE_PHASE_KEYS = new Set(['VC_PRIZ_TRIFAZE', 'VC_DIN_PRIZ|Trifaze']);
 /** Gruplama kategorisi: aydinlatma / priz / priz3f (trifaze priz, dinamik priz 'Trifaze' durumu dahil) */
@@ -138,10 +139,10 @@ export function parseCircuitNo(s) {
 /** count adet devre numarası; isUsed(no) true olan numaralar atlanır */
 export function circuitNumbers(startNo, count, isUsed = () => false) {
   const p = parseCircuitNo(startNo);
-  if (!p) throw new Error(`Başlangıç devre numarası ${MAX_CIRCUIT_NO.toLocaleString('tr-TR')} değerini aşmayan bir sayıyla bitmelidir (ör. 5, L01, A-3)`);
+  if (!p) throw new Error(t('Başlangıç devre numarası {max} değerini aşmayan bir sayıyla bitmelidir (ör. 5, L01, A-3)', { max: fmtNum(MAX_CIRCUIT_NO, 0, { group: true }) }));
   const out = [];
   for (let k = p.n, guard = 0; out.length < count; k++) {
-    if (++guard > 100000) throw new Error('Boş devre numarası bulunamadı');
+    if (++guard > 100000) throw new Error(t('Boş devre numarası bulunamadı'));
     const no = p.prefix + String(k).padStart(p.width, '0');
     if (!isUsed(no)) out.push(no);
   }
@@ -237,10 +238,10 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
   const newKeys = new Set();
   for (const c of circuits) {
     const key = circuitKey(pano, c.no);
-    if (newKeys.has(key)) throw new Error(`Devre numarası iki kez kullanıldı: ${key}`);
+    if (newKeys.has(key)) throw new Error(t('Devre numarası iki kez kullanıldı: {key}', { key }));
     newKeys.add(key);
     const ex = existing.get(key);
-    if (ex && ex.ids.some((id) => !planIds.has(id))) throw new Error(`${key} devresinde dağıtılmayan semboller var; bu numara kullanılamaz`);
+    if (ex && ex.ids.some((id) => !planIds.has(id))) throw new Error(t('{key} devresinde dağıtılmayan semboller var; bu numara kullanılamaz', { key }));
   }
   const removeKey = (key) => {
     const r = idx.get(key);
@@ -270,7 +271,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
       changes.push({ id: it.id, before: clone(before), after: e });
     }
   }
-  if (noBlock.size) throw new Error(`Öznitelik yazılamadı — blok tanımı bulunamadı: ${[...noBlock].join(', ')}`);
+  if (noBlock.size) throw new Error(t('Öznitelik yazılamadı — blok tanımı bulunamadı: {names}', { names: [...noBlock].join(', ') }));
   // yeniden dağıtılan sembollerin eski devreleri: önce silinecekler belirlenir
   const emptied = [], redrawn = [], oldPanos = new Set(), redraw = [];
   for (const [key, c] of existing) {
