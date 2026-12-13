@@ -9,7 +9,7 @@ import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
 
 const KEY = 'mvprot';
 let fallback = null;
@@ -405,7 +405,7 @@ registerTool('mvprotplace', (ed) => {
     prompt: '',
     size() { return [tool.W, tool.W * 2 / 3]; },
     setP() { ed.setPrompt(t('KORUMA — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {W}; yeni genişlik için sayı yazın)', { W: fmtN(tool.W, 2) })); },
-    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tool.W = v; tool.setP(); return true; } return false; },
+    onValue(s) { const v = parseNum(s); if (v > 0) { tool.W = v; tool.setP(); return true; } return false; },
     onPoint(p) {
       const st = mpState();
       const m = chartModel(st);

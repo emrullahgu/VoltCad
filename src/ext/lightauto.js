@@ -28,7 +28,7 @@ import {
 import { parseVform, composeBook, bookPdf } from '../reports.js';
 import { fieldEnv } from '../fields.js';
 import { ensureSymbolBlock } from '../symbols.js';
-import { t, tOut, decimalSep, getOutLang } from '../i18n.js';
+import { t, tOut, decimalSep, getOutLang, parseNum } from '../i18n.js';
 import { bulgePts } from '../geometry.js';
 import { validUid } from '../uid.js';
 
@@ -488,8 +488,7 @@ function inputFor(h, P, k, a = {}) {
 export function parseInput(raw, text = false) {
   const v = String(raw ?? '').trim();
   if (text) return v;
-  const n = v.replace(',', '.');
-  return n === '' ? '' : +n;
+  return v === '' ? '' : parseNum(v);
 }
 function selectFor(h, P, k, opts) {
   return h('select', { onchange: (e) => { P[k] = e.target.value; } }, ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(P[k]) === v }, l)));

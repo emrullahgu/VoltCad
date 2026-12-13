@@ -20,7 +20,7 @@ import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum } from '../i18n.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -178,7 +178,7 @@ function surfDialog({ title, def = {}, mode = 'closed', multi = false, note = ''
     const apply = () => {
       const o = {};
       for (const [k, v] of Object.entries(d)) {
-        if (typeof v === 'string') { const sv = v.trim(); if (sv === '') { o[k] = multi ? undefined : null; continue; } o[k] = ['n', 'r', 'o', 'm', 'p', 'rm'].includes(k) ? sv : +sv.replace(',', '.'); if (typeof o[k] === 'number' && !Number.isFinite(o[k])) { H.toast(t('Sayı değil: {sv}', { sv }), true); return; } } else o[k] = v;
+        if (typeof v === 'string') { const sv = v.trim(); if (sv === '') { o[k] = multi ? undefined : null; continue; } o[k] = ['n', 'r', 'o', 'm', 'p', 'rm'].includes(k) ? sv : parseNum(sv); if (typeof o[k] === 'number' && !Number.isFinite(o[k])) { H.toast(t('Sayı değil: {sv}', { sv }), true); return; } } else o[k] = v;
       }
       if (o.f != null) o.f = +o.f === -1 ? -1 : 1;
       resolve(o); close();
@@ -329,7 +329,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
     add(t('Izgara aralığı [m] (boş: EN 12464-1 otomatik)'), txt('s', t('otomatik')));
     const out = h('div', { class: 'result' });
     const upd = () => {
-      const E = +String(d.E).replace(',', '.'), U = +String(d.U).replace(',', '.');
+      const E = parseNum(String(d.E)), U = parseNum(String(d.U));
       const req = taskRequirements({ Em: Number.isFinite(E) && String(d.E).trim() ? E : null, Uo: Number.isFinite(U) && String(d.U).trim() ? U : null }, R);
       out.replaceChildren(
         h('div', {}, t('Görev alanı: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.task.Em ?? '—', Uo: req.task.Uo ?? '—' })),
@@ -346,7 +346,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
         const sv = String(v).trim();
         if (sv === '') { o[k] = multi ? undefined : null; continue; }
         if (['n', 'p', 'm', 'rm', 'r', 'o'].includes(k)) { o[k] = sv; continue; }
-        const x = +sv.replace(',', '.');
+        const x = parseNum(sv);
         if (!Number.isFinite(x)) { H.toast(t('Sayı değil: {sv}', { sv }), true); return; }
         o[k] = x;
       }

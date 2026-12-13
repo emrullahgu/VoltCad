@@ -8,11 +8,11 @@ import {
   THICK_TYPES, VISUAL_STYLES, getElevation, setElevation, getThickness, setThickness, applyCurrent3D,
   isProfile, extrudeProfile, make3dFace,
 } from '../model3d.js';
-import { t, parseNum } from '../i18n.js';
+import { t, parseNum, numLocale } from '../i18n.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
 const cur = { elevation: 0, thickness: 0 };
-const f = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
+const f = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : null; };
 const refreshProps = () => { const H = getHost(); H?.editor.selectionChanged(); };
 

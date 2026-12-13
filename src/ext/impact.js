@@ -16,13 +16,13 @@ import {
 } from '../netgraph.js';
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
 // çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kw = (v) => `${nf(v, 3)} kW`;
 
 /** Oturum durumu: grafik önbelleği, açık şalterler, etki hedefi (proje / çizim değişmez) */

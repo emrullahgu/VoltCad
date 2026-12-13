@@ -24,7 +24,7 @@ import { buildNetGraph } from '../netgraph.js';
 import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
-import { t, tOut, N_ } from '../i18n.js';
+import { t, tOut, N_, parseNum } from '../i18n.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -356,13 +356,13 @@ function lpdTableEl(h, results, prof) {
 }
 
 // ---------------- LENI diyaloğu ----------------
-const num = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? '' : Number.isFinite(+s) ? +s : ''; };
+const num = (v) => { const s = String(v ?? '').trim(); const x = parseNum(s); return s === '' ? '' : Number.isFinite(x) ? x : ''; };
 function optionsOf(obj, key) { return Object.entries(obj || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, v?.ad || k, v?.[key]]); }
 
 /** Sahne programı metni "Tam ışık=2000; Akşam=500" ↔ [{scene, h}] */
 export function parseSchedule(text) {
   return String(text ?? '').split(/[;\n]+/).map((p) => p.split('=')).filter((p) => p.length === 2)
-    .map(([a, b]) => ({ scene: a.trim(), h: +String(b).trim().replace(',', '.') })).filter((x) => x.scene && x.h > 0);
+    .map(([a, b]) => ({ scene: a.trim(), h: parseNum(String(b)) })).filter((x) => x.scene && x.h > 0);
 }
 const scheduleText = (sch, study) => (sch || []).map((e) => `${(study?.scenes || []).find((s) => s.id === e.scene)?.name || e.scene}=${e.h}`).join('; ');
 

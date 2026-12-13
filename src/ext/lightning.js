@@ -21,7 +21,7 @@ import { lpsFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI } from '../i18n.js';
 
 const KEY = 'lightning';
 /** Başlangıç değerleri: LPS sınıfı ve çubuk yüksekliği yalnız ÖRNEKTİR (proje girdisi); diğerleri boş başlar */
@@ -42,7 +42,7 @@ let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 const toM = () => getHost().unitMm() / 1000;
-const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));
+const num = (v) => (v === '' || v == null ? NaN : parseNumUI(v));
 const LPS_INPUT = new Set([LAYERS.rod, LAYERS.cond, LAYERS.down]);
 const layerU = (e) => String(e?.layer || '').toUpperCase();
 const isOutputLayer = (e) => /^YK-/.test(layerU(e)) && !LPS_INPUT.has(layerU(e));
@@ -187,7 +187,7 @@ registerAction('lps_rod', (ed, app) => { if (guard(app)) ed.run('lps_rodplace');
 /** Yükseklik girdisi: "3", "2.5" ya da "H=2,5" / "Y=2,5" (virgüllü ondalık yalnız önekle — "x,y" koordinatıyla karışmasın) */
 export const parseH = (s) => {
   const m = String(s).trim().match(/^(?:[YyHh]\s*=?\s*(\d+(?:[.,]\d+)?)|(\d+(?:\.\d+)?))$/);
-  return m ? +(m[1] ?? m[2]).replace(',', '.') : NaN;
+  return m ? parseNumUI(m[1] ?? m[2]) : NaN;
 };
 registerTool('lps_rodplace', (ed) => {
   const st = state();

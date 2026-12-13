@@ -22,7 +22,7 @@ import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, parseNum } from '../i18n.js';
 
 const KEY = 'lightviz';
 const L_LVK = 'E-AYD-LVK', L_RENK = 'E-AYD-RENK', L_ISO = 'E-AYD-IZOLUKS';
@@ -41,7 +41,7 @@ function store() {
   return s;
 }
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
-const num = (v, d) => { const x = +String(v ?? '').replace(',', '.'); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
+const num = (v, d) => { const x = parseNum(String(v ?? '')); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
 
 // ---------------------------------------------------------------- son hesap sonucu
 
