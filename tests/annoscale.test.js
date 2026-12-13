@@ -79,7 +79,7 @@ test('CANNOSCALE değişimi: yazı/MTEXT/ölçü/MLEADER bağlantı noktası çe
   assert.equal(setCannoscale(doc, 'yok'), null);
 });
 
-test('ek açıklamasız nesneler dokunulmaz; değişen nesne yoksa geri alma adımı oluşmaz', () => {
+test('ek açıklamasız nesneler dokunulmaz; değişen nesne yoksa da ölçek değişimi geri alınabilir adımdır (aynı ölçek: adım yok)', () => {
   const { doc, ids } = setup(4, [text(), text({ textHeight: 77 })]);
   doc.modifyIds('kaldır', [ids[1]], (e) => { delete e._anno; });
   const n0 = doc.undoStack.length;
@@ -90,9 +90,13 @@ test('ek açıklamasız nesneler dokunulmaz; değişen nesne yoksa geri alma ad�
   empty.addEntities('x', [text()]);
   const m0 = empty.undoStack.length;
   assert.equal(setCannoscale(empty, '1:20').count, 0);
-  assert.equal(empty.undoStack.length, m0);
+  assert.equal(empty.undoStack.length, m0 + 1);
   assert.equal(cfgOf(empty).cur, '1:20');
   assert.equal(empty.items.values().next().value.e.textHeight, 250);
+  assert.equal(setCannoscale(empty, '1:20').count, 0);
+  assert.equal(empty.undoStack.length, m0 + 1); // aynı ölçek yeniden: adım yok
+  empty.undo();
+  assert.equal(cfgOf(empty).cur, '1:100');
 });
 
 test('ANNOAUTOSCALE: açıkken yeni ölçek eklenir, kapalıyken eklenmez', () => {

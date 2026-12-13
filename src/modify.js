@@ -406,7 +406,11 @@ export function explodeEntity(doc, e) {
       for (const be of bents) {
         if (be.type === 'ATTDEF') continue;
         let parts;
-        if (uniform) { const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x]; }
+        if (uniform) {
+          const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
+          // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
+          if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
+        }
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); parts = primsToEntities(prims); }
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;

@@ -9,11 +9,13 @@
 //       paper  kâğıt boyutları (yazı için {h}, MTEXT {h, w}, ölçü {txt, asz, exo?, exe?}, MLEADER {h, asz, dl, gap, bs?})
 //       scales desteklenen ölçek ADLARI (çizimin ölçek listesinden, src/scalelist.js; listede yoksa "1:N" olarak çözülür)
 //       k      geometrinin kurulduğu model/kâğıt katsayısı (model = kâğıt × k); k = N / birimMm
-//   - Çizim ayarı: doc.annoscale = { cur, auto, allVis, newAnno, textH, dimTxt } (.vcad 'annoscale' belge verisi)
+//   - Çizim ayarı: doc.annoscale = { cur, n, nFor, auto, allVis, newAnno, textH, dimTxt } (.vcad 'annoscale' belge verisi)
 //       cur     CANNOSCALE (ölçek adı)          auto   ANNOAUTOSCALE (1: ölçek değişince nesnelere eklenir)
+//       n       CANNOSCALE'in 1:N değeri (nFor = n'nin kurulduğu ad). Ölçek listesinden ad silinse / yeniden adlandırılsa /
+//               değeri değiştirilse bile geçerli ölçek n'de kalır (nesne boyutları ile CANNOSCALE ayrışmaz); görünen ad n'den çözülür.
 //       allVis  ANNOALLVISIBLE (1: hepsi görünür, 0: yalnız geçerli ölçeği destekleyenler)
 //       newAnno yeni yazı/ölçü/MLEADER ek açıklamalı · textH, dimTxt yeni nesnelerin kâğıt yüksekliği (mm)
-import { scaleListOf, resolveScale, scaleN, findByN } from './scalelist.js';
+import { scaleListOf, resolveScale, scaleN, findByN, sanitizeList } from './scalelist.js';
 import { isNativeML, layoutMLeader } from './mleader.js';
 import { unitToMeter } from './calc.js';
 import { tess, primsBBox, I } from './geometry.js';
@@ -99,11 +101,43 @@ export function defaultScaleName(doc) {
   const list = scaleListOf(doc);
   return (list.find((s) => s.name === '1:100') || findByN(list, 100) || list[0])?.name || '1:100';
 }
-/** Okuma: çizim ayarı (belgeye yazmaz); eksik alanlar varsayılandan */
-export function cfgOf(doc) {
+/** Ham ayar (görünen ad düzeltmesi yok) */
+function rawCfg(doc) {
   const c = { ...DEFAULT_CFG, ...(doc?.annoscale && typeof doc.annoscale === 'object' ? doc.annoscale : {}) };
   if (!c.cur) c.cur = defaultScaleName(doc);
   return c;
+}
+/** Ham ayardan geçerli 1:N: önce adla birlikte kaydedilmiş n, sonra ad çözümü, sonra kayıtlı n, sonra nesnelerin k'si */
+function effN(doc, c) {
+  if (okN(+c.n) && c.nFor === c.cur) return +c.n;
+  const r = nOfName(doc, c.cur);
+  if (okN(r)) return r;
+  if (okN(+c.n)) return +c.n;
+  return inferN(doc) || 1;
+}
+/** Ad çözülemiyor ve n kaydı yoksa (eski dosya): ek açıklamalı nesnelerin en sık k değerinden N */
+function inferN(doc) {
+  if (!doc?.items?.values) return 0;
+  const votes = new Map();
+  for (const it of doc.items.values()) { const k = it?.e?._anno?.k; if (okN(k) && annoKind(it.e)) { const key = +k.toPrecision(10); votes.set(key, (votes.get(key) || 0) + 1); } }
+  let best = 0, kb = 0;
+  for (const [k, v] of votes) if (v > best) { best = v; kb = k; }
+  return kb ? kb * unitMmOf(doc) : 0;
+}
+/** Okuma: çizim ayarı (belgeye yazmaz); eksik alanlar varsayılandan. cur, geçerli N'nin görünen adıdır. */
+export function cfgOf(doc) {
+  const c = rawCfg(doc);
+  const N = effN(doc, c);
+  const r = nOfName(doc, c.cur);
+  if (!(okN(r) && near(r, N))) c.cur = nameOfN(doc, N); // ad listeden silinmiş / değeri değişmiş: N'nin adı
+  c.n = N;
+  return c;
+}
+/** Geçerli ölçeği ham olarak yazar (ad + N birlikte) */
+export function setCurRaw(doc, name, N) {
+  const c = cfgRef(doc);
+  c.cur = name;
+  if (okN(N)) { c.n = N; c.nFor = name; } else { delete c.n; delete c.nFor; }
 }
 /** Yazma: belgedeki ayar nesnesi (yoksa oluşturulur) */
 export function cfgRef(doc) {
@@ -116,6 +150,7 @@ export function sanitizeCfg(o, doc = null) {
   const c = { ...DEFAULT_CFG };
   if (o && typeof o === 'object') {
     if (typeof o.cur === 'string' && o.cur.trim()) c.cur = o.cur.trim().slice(0, 64);
+    if (c.cur && okN(+o.n) && +o.n < 1e9 && typeof o.nFor === 'string') { c.n = +o.n; c.nFor = o.nFor.trim().slice(0, 64); }
     for (const k of ['auto', 'allVis', 'newAnno']) if (o[k] != null) c[k] = o[k] ? 1 : 0;
     for (const k of ['textH', 'dimTxt']) if (okN(+o[k]) && +o[k] < 1e6) c[k] = +o[k];
   }
@@ -138,8 +173,8 @@ export function nOfName(doc, name) {
   }
   return n;
 }
-/** Geçerli ek açıklama ölçeğinin N değeri (çözülemezse 1) */
-export function curN(doc) { const n = nOfName(doc, cfgOf(doc).cur); return okN(n) ? n : 1; }
+/** Geçerli ek açıklama ölçeğinin N değeri (ayardaki n; yoksa ad çözümü; çözülemezse nesnelerden ya da 1) */
+export function curN(doc) { return effN(doc, rawCfg(doc)); }
 /** model = kâğıt × k; k = N / birimMm */
 export const kOfN = (doc, N) => N / unitMmOf(doc);
 export const curK = (doc) => kOfN(doc, curN(doc));
@@ -254,8 +289,9 @@ export function planCannoscale(doc, name, { auto = cfgOf(doc).auto } = {}) {
 }
 
 /**
- * CANNOSCALE'i değiştirir. Ek açıklamalı nesne değişiyorsa tek geri alınabilir adım (geri alma ölçeği de geri alır: nesne
- * boyutu ile CANNOSCALE hiçbir zaman ayrışmaz); değişen nesne yoksa yalnız ayar değişir (geri alma adımı oluşmaz).
+ * CANNOSCALE'i değiştirir: her değişim tek geri alınabilir adımdır (değişen ek açıklamalı nesne olmasa bile). Böylece geri al /
+ * yinele sırası her zaman nesne boyutlarıyla CANNOSCALE'in birlikte kaydedildiği bir duruma döner (ör. silinmiş ek açıklamalı
+ * nesneyi geri getiren adımdan önce ölçek de geri alınır) ve yinele yığını temizlenir. Aynı ölçek yeniden seçilirse adım yok.
  * Dönüş: {name, N, count} ya da null (geçersiz ölçek).
  */
 export function setCannoscale(doc, name, { auto, label } = {}) {
@@ -263,14 +299,15 @@ export function setCannoscale(doc, name, { auto, label } = {}) {
   const r = resolveScale(scaleListOf(doc), name);
   if (!r) return null;
   const nm = scaleListOf(doc).find((s) => s.name.toLocaleUpperCase('tr') === r.name.toLocaleUpperCase('tr'))?.name || nameOfN(doc, scaleN(r));
-  const old = c.cur;
+  const old = { cur: c.cur, n: c.n, nFor: c.nFor };
   const plan = planCannoscale(doc, nm, { auto: auto ?? c.auto });
   if (!plan) return null;
-  c.cur = nm;
-  if (plan.changes.length) {
-    const setCur = (v) => () => { cfgRef(doc).cur = v; };
-    doc.commit(label || `Ek açıklama ölçeği: ${nm}`, plan.changes, { undo: setCur(old), redo: setCur(nm), anno: true });
-  } else { doc.dirty = true; doc.emit?.('change'); }
+  if (!plan.changes.length && old.cur === nm && near(curN(doc), plan.N)) { setCurRaw(doc, nm, plan.N); return { name: nm, N: plan.N, count: 0 }; }
+  const restore = (v) => () => { const R = cfgRef(doc); R.cur = v.cur; for (const key of ['n', 'nFor']) { if (v[key] === undefined) delete R[key]; else R[key] = v[key]; } };
+  setCurRaw(doc, nm, plan.N);
+  const now = { cur: nm, n: plan.N, nFor: nm };
+  if (typeof doc.commit === 'function') doc.commit(label || `Ek açıklama ölçeği: ${nm}`, plan.changes, { undo: restore(old), redo: restore(now), anno: true });
+  else { doc.dirty = true; doc.emit?.('change'); }
   return { name: nm, N: plan.N, count: plan.changes.length };
 }
 
@@ -362,12 +399,28 @@ export function annoViewOf(doc, { vpN = null } = {}) {
     return (it) => (!isAnno(it.e) || supportsN(doc, it.e, N0) ? it : null);
   }
   if (!okN(vpN)) return null;
-  const same = near(vpN, N0);
-  return (it) => {
+  const kv = kOfN(doc, vpN);
+  // geometri nesnenin k'sinde kuruludur: pencere k'sine eşitse olduğu gibi, değilse pencere ölçeğinde yeniden kurulur
+  // (CANNOSCALE ile karşılaştırmak yerine nesnenin k'si — eski / uyumsuz k'li nesne de doğru kâğıt boyutunda çizilir)
+  const fn = (it) => {
     if (!isAnno(it.e)) return it;
     if (!supportsN(doc, it.e, vpN)) return c.allVis ? it : null;
-    return same ? it : scaledPrims(doc, it, vpN);
+    return near(+it.e._anno.k, kv) ? it : scaledPrims(doc, it, vpN);
   };
+  // uzamsal ızgara sorgusu için pay (model birimi): pencerede büyüyen nesnenin kayıtlı sınırı görünümün dışında kalsa da
+  // büyütülmüş görüntüsü içeri girebilir. Bağlantı noktası sınır içinde olduğundan büyüme ≤ (g − 1) × (en + boy).
+  let pad = null;
+  fn.pad = () => {
+    if (pad != null) return pad;
+    pad = 0;
+    for (const it of doc.items?.values?.() || []) {
+      if (!it?.bbox || !isAnno(it.e) || !supportsN(doc, it.e, vpN)) continue;
+      const g = kv / (+it.e._anno.k > 0 ? +it.e._anno.k : kOfN(doc, N0));
+      if (g > 1 + 1e-9) { const b = it.bbox; pad = Math.max(pad, (g - 1) * ((b[2] - b[0]) + (b[3] - b[1]))); }
+    }
+    return pad;
+  };
+  return fn;
 }
 /** Pafta penceresinin 1:N değeri (vp.viewHeight model birimi, vp.height kâğıt mm) */
 export const viewportN = (vp, unitMm) => (vp && vp.height > 0 && vp.viewHeight > 0 ? (vp.viewHeight * unitMm) / vp.height : NaN);
@@ -389,23 +442,45 @@ export function markImportedAnnotative(doc, appNamesOf) {
 }
 
 // ============================================================ XDATA (VoltCAD verisi, DXF gidiş-dönüş)
-// {"p":{…},"s":[…],"c":"1:100"} — c: yazım anındaki CANNOSCALE (DXF'te başlık değişkeni yazılmadığından yüklemede çıkarılır).
+// {"p":{…},"s":[…],"c":"1:100","n":100,"m":{"Detay":75}}
+//   c: yazım anındaki CANNOSCALE adı (DXF'te başlık değişkeni yazılmadığından yüklemede çıkarılır)
+//   n: geometrinin yazıldığı 1:N (nesnenin k × birimMm) — ad çözülemese de kâğıt ↔ model oranı korunur
+//   m: "1:N" biçiminde olmayan (ölçek listesine özgü) adların N değerleri — ölçek listesi DXF'e yazılmadığından yüklemede listeye eklenir
 // 240 karakteri aşan kayıt "n|parça" biçiminde en çok 3 alana bölünür (ANNO_XKEYS). JSON yalnız ASCII'dir.
 export const ANNO_XKEYS = ['_anno', '_anno1', '_anno2'];
 const CH = 240;
 const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
 const round = (v) => +(+v).toPrecision(10);
+/** Ad "1:N" / "K:1" gibi ayrıştırılabiliyorsa ve listede başka anlama gelmiyorsa false (eşleme gerekmez) */
+const customName = (doc, nm) => { const r = resolveScale([], nm); return !(r && near(scaleN(r), nOfName(doc, nm))); };
+function xdataBase(e, doc) {
+  const p = {}; for (const [k, v] of Object.entries(e._anno.paper || {})) p[k] = round(v);
+  const o = { p, s: e._anno.scales || [], c: cfgOf(doc).cur };
+  const nW = okN(+e._anno.k) ? +e._anno.k * unitMmOf(doc) : curN(doc);
+  o.n = round(nW);
+  return o;
+}
+function withMap(o, doc, names) {
+  const m = {};
+  for (const nm of names) if (!(nm in m) && customName(doc, nm)) { const N = nOfName(doc, nm); if (okN(N)) m[nm] = round(N); }
+  if (Object.keys(m).length) o.m = m;
+  return o;
+}
 function xdataString(e, doc) {
   if (!isAnno(e)) return null;
-  const p = {}; for (const [k, v] of Object.entries(e._anno.paper || {})) p[k] = round(v);
-  return asciiJson({ p, s: e._anno.scales || [], c: cfgOf(doc).cur });
+  const o = xdataBase(e, doc);
+  return asciiJson(withMap(o, doc, [...o.s, o.c]));
 }
 export function annoXdataPart(e, k, doc) {
   const s = xdataString(e, doc);
   if (!s) return undefined;
   const n = Math.ceil(s.length / CH);
   if (n <= 1) return k === 0 ? s : undefined;
-  if (n > ANNO_XKEYS.length) return k === 0 ? asciiJson({ p: JSON.parse(s).p, s: (e._anno.scales || []).slice(0, 1), c: cfgOf(doc).cur }) : undefined;
+  if (n > ANNO_XKEYS.length) {
+    if (k) return undefined;
+    const o = xdataBase(e, doc); o.s = o.s.slice(0, 1);
+    return asciiJson(withMap(o, doc, [...o.s, o.c]));
+  }
   return k < n ? `${n}|${s.slice(k * CH, (k + 1) * CH)}` : undefined;
 }
 /** XDATA'dan geri okuma; tüm parçalar gelince uygulanır. Uygulandıysa true (k yükleme sonunda belirlenir). */
@@ -425,6 +500,12 @@ export function annoXdataSet(e, v, k = 0) {
   const paper = {};
   for (const [key, val] of Object.entries(o.p)) if (Number.isFinite(+val)) paper[key] = +val;
   e._anno = { paper, scales: (Array.isArray(o.s) ? o.s : []).map(String).filter(Boolean).slice(0, 200), k: 0, ...(typeof o.c === 'string' ? { _c: o.c } : {}) };
+  if (okN(+o.n)) e._anno._n = +o.n;
+  if (o.m && typeof o.m === 'object') {
+    const m = {};
+    for (const [nm, N] of Object.entries(o.m).slice(0, 200)) if (okN(+N) && String(nm).trim()) m[String(nm).trim().slice(0, 64)] = +N;
+    if (Object.keys(m).length) e._anno._m = m;
+  }
   if (!e._anno.scales.length) delete e._anno.scales;
   return true;
 }
@@ -433,27 +514,38 @@ export function annoXdataSet(e, v, k = 0) {
  * (geometri DXF'te zaten o ölçekte yazılmıştır). Dönüş: {cur, count}.
  */
 export function finishDxfLoad(doc) {
-  const votes = new Map();
+  const votes = new Map(); // ad → {v: oy, n: yazılmış N}
+  const custom = new Map(); // listede olmayan özel ad → N
   let count = 0;
   for (const it of doc.items.values()) {
     const a = it.e._anno;
     if (!a) continue;
     if (!annoKind(it.e)) { delete it.e._anno; continue; }
-    if (a._c) votes.set(a._c, (votes.get(a._c) || 0) + 1);
+    if (a._c) { const r = votes.get(a._c) || { v: 0, n: a._n }; r.v++; votes.set(a._c, r); }
+    for (const [nm, N] of Object.entries(a._m || {})) if (!custom.has(nm)) custom.set(nm, N);
   }
+  // ölçek listesi DXF'te yok: nesnelerin kullandığı özel adlar listeye geri eklenir (aynı ad varsa dokunulmaz)
+  const add = [...custom].filter(([nm]) => !okN(nOfName(doc, nm)));
+  if (add.length) doc._scaleList = sanitizeList([...scaleListOf(doc), ...add.map(([name, N]) => (N >= 1 ? { name, paper: 1, drawing: N } : { name, paper: 1 / N, drawing: 1 }))]);
   let cur = null, best = 0;
-  for (const [nm, v] of votes) if (v > best && okN(nOfName(doc, nm))) { cur = nm; best = v; }
-  if (cur) cfgRef(doc).cur = cur;
-  const k = curK(doc), cn = cfgOf(doc).cur;
+  for (const [nm, r] of votes) { const N = okN(nOfName(doc, nm)) ? nOfName(doc, nm) : r.n; if (r.v > best && okN(N)) { cur = { nm, N }; best = r.v; } }
+  if (cur) setCurRaw(doc, cur.nm, cur.N);
+  const k = curK(doc), cn = cfgOf(doc).cur, N0 = curN(doc), uMm = unitMmOf(doc);
   for (const it of doc.items.values()) {
     const e = it.e, a = e._anno;
     if (!a) continue;
-    const nW = a._c ? nOfName(doc, a._c) : NaN; // yazım anındaki ölçek
-    delete a._c;
     if (!a.scales?.length) a.scales = [cn];
-    if (!a.paper || !Object.keys(a.paper).length) a.paper = scaleSizes(readSizes(e), 1 / k);
-    // geometri yazıldığı ölçekte; çoğunluktan farklı ölçekte yazılmışsa geçerli ölçeğe göre yeniden kurulur
-    if (okN(nW) && !near(nW, curN(doc))) { applyK(e, k, doc.blocks); it.__annoRebuild = 1; } else a.k = k;
+    // geometrinin yazıldığı ölçek: kayıtlı n, yoksa adı, yoksa model / kâğıt oranı
+    let nW = okN(a._n) ? a._n : a._c ? nOfName(doc, a._c) : NaN;
+    const hasPaper = a.paper && Object.keys(a.paper).length;
+    if (!okN(nW) && hasPaper) {
+      const s = readSizes(e), key = 'txt' in a.paper ? 'txt' : 'h';
+      if (okN(+s?.[key]) && okN(+a.paper[key])) nW = (s[key] / a.paper[key]) * uMm;
+    }
+    delete a._c; delete a._n; delete a._m;
+    if (!hasPaper) { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; count++; continue; }
+    // geometri yazıldığı ölçekte; geçerli ölçekten farklıysa (ya da bilinmiyorsa) kâğıt boyutundan yeniden kurulur
+    if (okN(nW) && near(nW, N0)) a.k = k; else { applyK(e, k, doc.blocks); it.__annoRebuild = 1; }
     count++;
   }
   return { cur: cfgOf(doc).cur, count };
