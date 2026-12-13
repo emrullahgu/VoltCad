@@ -110,7 +110,8 @@ test('3: dışlama dosyası çökmüş sahipten kaldıysa (kendi saatimizle) bir
   const dwg = path.join(tmpDir(), 'pano.dxf'); fs.writeFileSync(dwg, 'X');
   fs.writeFileSync(V.mutexPathFor(dwg), 'cokmus-surec');
   let t = 1000;
-  const mutex = { waitMs: 30, staleMs: 5000, now: () => t };
+  // waitMs gerçek zamanlı üst sınırdır (bayat dışlamayı kırma yükte 30 ms'yi aşabiliyordu); bayatlık sahte now() ile ölçülür
+  const mutex = { waitMs: 500, staleMs: 5000, now: () => t };
   assert.equal(V.acquire(fs, dwg, ME, { mutex }).error, 'EBUSY');
   t += 6000;
   // kırıldıktan sonra yeniden "wx": Windows'ta silinen dosya yük altında kısa süre "silinmek üzere" kalıp EPERM verebilir,
