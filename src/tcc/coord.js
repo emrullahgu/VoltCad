@@ -11,6 +11,7 @@ import { tripModel, normalizeTccDevice, applySetting, stepsOf, SETTING_KEYS } fr
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
+import { fmtNum, t } from '../i18n.js';
 
 export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
 const RANK = { tam: 3, kısmi: 2, yok: 1, bilinmiyor: 0 };
@@ -28,8 +29,8 @@ export function evaluatePair(up, down, o = {}) {
   const Ikmax = +o.Ikmax > 0 ? +o.Ikmax : null, Ikmin = +o.Ikmin > 0 ? +o.Ikmin : null;
   const dt = +o.dt >= 0 ? +o.dt : P.study.dt;
   const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null };
-  if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [`Üst cihaz: ${U.errors.join('; ')}`]), ...(D.ok ? [] : [`Alt cihaz: ${D.errors.join('; ')}`])); return res; }
-  if (U.pickLo < D.pickLo) res.warnings.push('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin');
+  if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
+  if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
   const Ia = Math.min(D.pickLo, U.pickLo) * 0.98;
   const Ib = Ikmax || Math.max(D.instI, U.instI, D.pickHi * 50) * 20;
   const scan = scanSelectivity(U.tmin, D.tmax, Ia, Ib, { n: o.n || 400, dt });
@@ -48,7 +49,7 @@ export function evaluatePair(up, down, o = {}) {
   }
   if (scan.first != null) {
     const tc = D.tmax(scan.first);
-    if (isFinite(tc) && tc < P.study.tTableOnly) { res.below80 = true; res.notes.push(`Çakışma ${Math.round(tc * 1000)} ms'de (< ${P.study.tTableOnly * 1000} ms): eğri karşılaştırması geçerli değil — üretici seçicilik tablosu gerekir`); }
+    if (isFinite(tc) && tc < P.study.tTableOnly) { res.below80 = true; res.notes.push(t('Çakışma {ms} ms\'de (< {limit} ms): eğri karşılaştırması geçerli değil — üretici seçicilik tablosu gerekir', { ms: Math.round(tc * 1000), limit: P.study.tTableOnly * 1000 })); }
   }
   // sigorta–sigorta: kısa süreli bölgede I²t ölçütü
   if (U.model === 'FUSE' && D.model === 'FUSE' && Ikmax) {
@@ -65,30 +66,30 @@ export function evaluatePair(up, down, o = {}) {
     else if (Ikmax) res.level = Ikmax <= IsT ? 'tam' : 'kısmi';
     else res.level = 'kısmi';
     if (res.overloadOverlap && res.level === 'tam' && scan.first != null && scan.first < fast) { res.level = 'kısmi'; res.reason = 'gecikmeli'; res.fastI = fast; }
-    res.notes.push(`Üretici tablosu: ${row.total ? 'tam seçici (T)' : `Is = ${row.Is_kA} kA`}${row.source ? ` — ${row.source}` : ''}${row.date ? `, ${row.date}` : ''}`);
-  } else if (Ikmax && res.level === 'tam' && scan.first == null) res.notes.push(`Ik maks = ${fmtA(Ikmax)}'e kadar bantlar ayrık`);
+    res.notes.push(t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${row.Is_kA} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' }));
+  } else if (Ikmax && res.level === 'tam' && scan.first == null) res.notes.push(t('Ik maks = {I}\'e kadar bantlar ayrık', { I: fmtA(Ikmax) }));
   // Ik min'de alt cihaz açıyor mu (koruma yeterliliği; ayrıntılı kontrol boyutlandırma motorundadır)
   if (Ikmin) {
-    const t = D.tmax(Ikmin);
-    if (!isFinite(t)) res.warnings.push(`Alt cihaz Ik min = ${fmtA(Ikmin)}'de kesin açmıyor`);
-    else if (t > P.study.tDisc) res.warnings.push(`Alt cihaz Ik min = ${fmtA(Ikmin)}'de ${+t.toPrecision(3)} s'de açıyor (> ${P.study.tDisc} s)`);
+    const tm = D.tmax(Ikmin);
+    if (!isFinite(tm)) res.warnings.push(t('Alt cihaz Ik min = {I}\'de kesin açmıyor', { I: fmtA(Ikmin) }));
+    else if (tm > P.study.tDisc) res.warnings.push(t('Alt cihaz Ik min = {I}\'de {t} s\'de açıyor (> {limit} s)', { I: fmtA(Ikmin), t: +tm.toPrecision(3), limit: P.study.tDisc }));
   }
   // toprak arızası (G) — iki cihazda da varsa
   if (U.ground && D.ground) {
     const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ikmin || Ikmax || D.ground.pickHi * 100, { n: 200, dt });
     res.ground = { level: g.first == null ? 'tam' : 'kısmi', Is: g.first };
   }
-  if (res.overloadOverlap && res.level !== 'yok') res.warnings.push(`Alt cihazın gecikmeli (ısıl / L) bölgesinde bantlar örtüşüyor (${fmtA(res.IsCurve)} – ${fmtA(fast)})`);
+  if (res.overloadOverlap && res.level !== 'yok') res.warnings.push(t('Alt cihazın gecikmeli (ısıl / L) bölgesinde bantlar örtüşüyor ({from} – {to})', { from: fmtA(res.IsCurve), to: fmtA(fast) }));
   return res;
 }
 
 /** Sonucun Türkçe özeti */
 export function pairText(r) {
-  const b = r.basis === 'tablo' ? ' (üretici tablosu)' : r.basis === 'I²t' ? ' (I²t)' : ' (eğri)';
-  if (r.level === 'tam') return `tam seçici${r.Ikmax ? ` — Ik maks ${fmtA(r.Ikmax)}` : ''}${isFinite(r.Is) && r.Is ? `, Is = ${fmtA(r.Is)}` : ''}${b}`;
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? `kısmi seçici: Is = ${fmtA(r.IsCurve)} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ ${fmtA(r.fastI)}) ayrık${b}` : `kısmi seçici: Is = ${fmtA(r.Is)}'e kadar${r.Ikmax ? ` (Ik maks ${fmtA(r.Ikmax)})` : ''}${b}`;
-  if (r.level === 'yok') return `seçici değil — bantlar ${fmtA(r.Is)}'den itibaren örtüşüyor${b}`;
-  return `değerlendirilemedi${r.notes.length ? ': ' + r.notes[0] : ''}`;
+  const b = r.basis === 'tablo' ? t(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : t(' (eğri)');
+  if (r.level === 'tam') return t('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? t(' — Ik maks {I}', { I: fmtA(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${fmtA(r.Is)}` : '', basis: b });
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? t('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: fmtA(r.IsCurve), fast: fmtA(r.fastI), basis: b }) : t('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: fmtA(r.Is), ik: r.Ikmax ? t(' (Ik maks {I})', { I: fmtA(r.Ikmax) }) : '', basis: b });
+  if (r.level === 'yok') return t('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: fmtA(r.Is), basis: b });
+  return r.notes.length ? t('değerlendirilemedi: {note}', { note: r.notes[0] }) : t('değerlendirilemedi');
 }
 
 /** Çalışmadaki ardışık çiftler (cihaz listesi kaynaktan yüke sıralı) ve özel çiftler */
@@ -151,11 +152,11 @@ export function suggestSettings(up, down, o = {}) {
   return { base, items: out };
 }
 const cost = (a, b) => (a == null || b == null ? 3 : Math.abs(Math.log(Math.max(b, 1e-6) / Math.max(a, 1e-6))));
-const fv = (v) => (v == null ? 'kapalı' : String(+(+v).toFixed(3)).replace('.', ','));
+const fv = (v) => (v == null ? t('kapalı') : fmtNum(+v, 3));
 export function suggestionText(it) {
   const ch = it.changes.map((c) => `${c.key} ${fv(c.from)} → ${fv(c.to)}`).join(', ');
-  const extra = it.changes.some((c) => c.key === 'Ii' && c.to == null) ? ' — ani açma kapatılınca kablo kısa devre korumasını (I²t) ve Ik maks dayanımını (Icw) denetleyin' : it.which === 'up' ? ' — üst cihazın kendi kablo/Ik min koşullarını yeniden denetleyin' : ' — yük akımı ve yol alma koşullarını yeniden denetleyin';
-  const res = it.level === 'tam' ? 'tam seçici' : it.level === 'kısmi' ? `kısmi, Is = ${fmtA(it.Is)}` : `hâlâ seçici değil, ilk çakışma ${fmtA(it.Is)}'e kayar`;
+  const extra = it.changes.some((c) => c.key === 'Ii' && c.to == null) ? t(' — ani açma kapatılınca kablo kısa devre korumasını (I²t) ve Ik maks dayanımını (Icw) denetleyin') : it.which === 'up' ? t(' — üst cihazın kendi kablo/Ik min koşullarını yeniden denetleyin') : t(' — yük akımı ve yol alma koşullarını yeniden denetleyin');
+  const res = it.level === 'tam' ? t('tam seçici') : it.level === 'kısmi' ? t('kısmi, Is = {I}', { I: fmtA(it.Is) }) : t('hâlâ seçici değil, ilk çakışma {I}\'e kayar', { I: fmtA(it.Is) });
   return `${it.devName}: ${ch} → ${res}${extra}`;
 }
 

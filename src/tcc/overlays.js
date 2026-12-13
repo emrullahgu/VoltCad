@@ -10,6 +10,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { logspace } from './envelope.js';
 import { ggConventional } from './fuse.js';
+import { t } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !isFinite(+v) ? d : +v);
@@ -22,9 +23,9 @@ export const K_TABLE = {
   PVC: { label: 'PVC (70 °C)', Cu: 115, Al: 76, CuGt300: 103, AlGt300: 68 },
   'PVC90': { label: 'PVC 90 °C', Cu: 100, Al: 66, CuGt300: 86, AlGt300: 57 },
   XLPE: { label: 'XLPE / EPR (90 °C)', Cu: 143, Al: 94 },
-  RUBBER60: { label: 'Kauçuk 60 °C', Cu: 141, Al: 93 },
-  MI_PVC: { label: 'Mineral yalıtımlı, PVC kılıflı', Cu: 115, Al: null },
-  MI_BARE: { label: 'Mineral yalıtımlı, çıplak', Cu: 135, Al: null },
+  RUBBER60: { label: t('Kauçuk 60 °C'), Cu: 141, Al: 93 },
+  MI_PVC: { label: t('Mineral yalıtımlı, PVC kılıflı'), Cu: 115, Al: null },
+  MI_BARE: { label: t('Mineral yalıtımlı, çıplak'), Cu: 135, Al: null },
 };
 export const INS_KEYS = Object.keys(K_TABLE);
 
@@ -49,29 +50,29 @@ export function insKey(ins) {
 export function cableOverlay(c = {}) {
   const S = num(c.S, 0) * Math.max(1, Math.round(num(c.n, 1))), mat = c.mat === 'Al' ? 'Al' : 'Cu';
   const k = num(c.k, null) ?? kValue({ mat, ins: c.ins, S: num(c.S, 0) });
-  if (!(S > 0) || !(k > 0)) return { error: 'Kablo kesiti ve k değeri gerekli', pts: [] };
+  if (!(S > 0) || !(k > 0)) return { error: t('Kablo kesiti ve k değeri gerekli'), pts: [] };
   const kS = k * S, tMax = P.cable.tMaxAdiabatic;
   const Ia = kS / Math.sqrt(tMax), Ib = kS / Math.sqrt(1e-3);
   const pts = logspace(Ia, Ib, 40).map((I) => [I, (kS / I) ** 2]);
-  return { kind: 'cable', k, kS, k2S2: kS * kS, pts, Iz: num(c.Iz, null), tMax, label: c.label || `Kablo ${num(c.n, 1) > 1 ? `${num(c.n, 1)}×` : ''}${num(c.S, 0)} mm² ${mat} (k = ${k})` };
+  return { kind: 'cable', k, kS, k2S2: kS * kS, pts, Iz: num(c.Iz, null), tMax, label: c.label || t('Kablo {n}{S} mm² {mat} (k = {k})', { n: num(c.n, 1) > 1 ? `${num(c.n, 1)}×` : '', S: num(c.S, 0), mat, k }) };
 }
 /** Kablonun dayanım süresi (s) — t ≤ 5 s dışında null */
 export const cableTime = (ov, I) => (ov?.kS > 0 && I > 0 ? (ov.kS / I) ** 2 : null);
 
 /** Trafo kaplaması (AG tarafı akımları): Ir, ani akım noktası, IEC 60076-5 dayanım noktası ve I²t uzatması */
-export function trafoOverlay(t = {}) {
-  const Sr = num(t.Sr, 0) * 1000, U = num(t.U, 400), uk = num(t.uk, 0);
-  if (!(Sr > 0) || !(U > 0) || !(uk > 0)) return { error: 'Trafo Sr, U ve uk gerekli', pts: [] };
+export function trafoOverlay(T = {}) {
+  const Sr = num(T.Sr, 0) * 1000, U = num(T.U, 400), uk = num(T.uk, 0);
+  if (!(Sr > 0) || !(U > 0) || !(uk > 0)) return { error: t('Trafo Sr, U ve uk gerekli'), pts: [] };
   const Ir = Sr / (SQ3 * U);
   const Zt = (uk / 100) * U * U / Sr;
-  const Zs = num(t.SkQ, 0) > 0 ? (U * U) / (num(t.SkQ) * 1e6) : 0;
+  const Zs = num(T.SkQ, 0) > 0 ? (U * U) / (num(T.SkQ) * 1e6) : 0;
   const Ith = U / (SQ3 * (Zt + Zs));
-  const tk = num(t.tk, P.trafo.tk), kI = num(t.inrushK, P.trafo.inrushK), tI = num(t.inrushT, P.trafo.inrushT);
+  const tk = num(T.tk, P.trafo.tk), kI = num(T.inrushK, P.trafo.inrushK), tI = num(T.inrushT, P.trafo.inrushT);
   const IaExt = Math.max(2 * Ir, Ith / Math.sqrt(1000 / tk));
   const pts = logspace(IaExt, Ith, 30).map((I) => [I, tk * (Ith / I) ** 2]);
   return {
     kind: 'trafo', Ir, Ith, tk, Zt, Zs, inrush: kI > 0 && tI > 0 ? { I: kI * Ir, t: tI, k: kI } : null, pts,
-    label: t.label || `Trafo ${num(t.Sr, 0)} kVA uk %${uk}`,
+    label: T.label || t('Trafo {Sr} kVA uk %{uk}', { Sr: num(T.Sr, 0), uk }),
   };
 }
 
@@ -79,7 +80,7 @@ export function trafoOverlay(t = {}) {
 export function motorOverlay(m = {}) {
   let In = num(m.In, null);
   if (!(In > 0) && num(m.P, 0) > 0) { const U = num(m.U, 400), cos = num(m.cos, 0.85), eta = num(m.eta, 0.9); In = (num(m.P) * 1000) / (SQ3 * U * cos * eta); }
-  if (!(In > 0)) return { error: 'Motor In (ya da P) gerekli', pts: [] };
+  if (!(In > 0)) return { error: t('Motor In (ya da P) gerekli'), pts: [] };
   const kst = num(m.kst, P.motor.kst), tst = num(m.tst, P.motor.tst), pk = num(m.peakK, P.motor.peakK), tpk = num(m.tPeak, P.motor.tPeak);
   const Ist = kst * In, Ipk = pk * Ist;
   const pts = [[In, 1e4], [In, tst], [Ist, tst], [Ist, tpk], [Ipk, tpk], [Ipk, 1e-3]];
@@ -105,7 +106,7 @@ export function ikFromPanelResult(r) {
 
 // ---------------------------------------------------------------- kontroller
 
-const tS = (t) => (t == null ? '—' : isFinite(t) ? `${+t.toPrecision(3)} s` : 'açmıyor');
+const tS = (v) => (v == null ? '—' : isFinite(v) ? `${+v.toPrecision(3)} s` : t('açmıyor'));
 
 /**
  * Kablo koruma kontrolü: aşırı yük (I2 ≤ 1,45·Iz, In ≤ Iz) ve kısa devre (koruyucu en geç açma ≤ (kS/I)², [Ikmin, Ikmax]).
@@ -118,28 +119,28 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null } 
     const dv = model.dev?.device || {}, isFuse = model.model === 'FUSE';
     const gg = isFuse && dv.fuseClass !== 'aM' ? ggConventional(dv.In) : null;
     if (isFuse && dv.fuseClass === 'aM') {
-      out.push({ key: 'I2', status: 'bad', text: 'Aşırı yük: aM sigorta yalnız kısa devre korumasıdır, I2 tanımsız — aşırı yük koruması ayrıca sağlanmalı (IEC 60364-4-43 433.1)' });
+      out.push({ key: 'I2', status: 'bad', text: t('Aşırı yük: aM sigorta yalnız kısa devre korumasıdır, I2 tanımsız — aşırı yük koruması ayrıca sağlanmalı (IEC 60364-4-43 433.1)') });
     } else {
       // I2: gG sigortada geleneksel erime akımı If (IEC 60269-1 Tablo 2); diğerlerinde en geç alma akımı (MCB 1,45·In, TM / ETU 1,30·Ir)
       const I2 = gg ? gg.IfA : model.pickHi, why = gg ? ` (If = ${String(gg.If).replace('.', ',')}·In, ${gg.ref})` : '';
-      out.push({ key: 'I2', status: I2 <= 1.45 * ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: `Aşırı yük: I2 = ${+I2.toFixed(1)} A${why} ${I2 <= 1.45 * ov.Iz ? '≤' : '>'} 1,45·Iz = ${+(1.45 * ov.Iz).toFixed(1)} A (IEC 60364-4-43 433.1)` });
+      out.push({ key: 'I2', status: I2 <= 1.45 * ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: t('Aşırı yük: I2 = {I2} A{why} {op} 1,45·Iz = {lim} A (IEC 60364-4-43 433.1)', { I2: +I2.toFixed(1), why, op: I2 <= 1.45 * ov.Iz ? '≤' : '>', lim: +(1.45 * ov.Iz).toFixed(1) }) });
     }
-    if (In > 0) out.push({ key: 'In', status: In <= ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: `Aşırı yük: In/Ir = ${+(+In).toFixed(1)} A ${In <= ov.Iz ? '≤' : '>'} Iz = ${ov.Iz} A` });
+    if (In > 0) out.push({ key: 'In', status: In <= ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: t('Aşırı yük: In/Ir = {In} A {op} Iz = {Iz} A', { In: +(+In).toFixed(1), op: In <= ov.Iz ? '≤' : '>', Iz: ov.Iz }) });
   }
   const pts = [];
   if (Ikmin > 0) pts.push(['Ik min', +Ikmin]);
   if (Ikmax > 0) pts.push(['Ik maks', +Ikmax]);
   for (const [nm, I] of pts) {
-    const t = model.tmax(I), tc = cableTime(ov, I);
-    if (!isFinite(t)) { out.push({ key: nm, status: 'bad', text: `${nm} = ${Math.round(I)} A: koruyucu açmıyor (kablo ${tS(tc)} dayanır)` }); continue; }
-    if (t < 0.1) {
+    const tt = model.tmax(I), tc = cableTime(ov, I);
+    if (!isFinite(tt)) { out.push({ key: nm, status: 'bad', text: t('{name} = {I} A: koruyucu açmıyor (kablo {tc} dayanır)', { name: nm, I: Math.round(I), tc: tS(tc) }) }); continue; }
+    if (tt < 0.1) {
       const i2t = i2tFrom(model.dev, I);
-      if (i2t == null) out.push({ key: nm, status: 'unchecked', text: `${nm} = ${Math.round(I)} A: açma < 0,1 s — I²t ≤ k²S² = ${Math.round(ov.k2S2)} A²s üretici I²t verisiyle doğrulanmalı` });
+      if (i2t == null) out.push({ key: nm, status: 'unchecked', text: t('{name} = {I} A: açma < 0,1 s — I²t ≤ k²S² = {k2S2} A²s üretici I²t verisiyle doğrulanmalı', { name: nm, I: Math.round(I), k2S2: Math.round(ov.k2S2) }) });
       else out.push({ key: nm, status: i2t <= ov.k2S2 ? 'ok' : 'bad', text: `${nm} = ${Math.round(I)} A: I²t = ${Math.round(i2t)} ${i2t <= ov.k2S2 ? '≤' : '>'} k²S² = ${Math.round(ov.k2S2)} A²s` });
       continue;
     }
-    const ok = tc != null && t <= tc * (1 + 1e-9);
-    out.push({ key: nm, status: ok ? 'ok' : 'bad', text: `${nm} = ${Math.round(I)} A: en geç açma ${tS(t)} ${ok ? '≤' : '>'} kablo dayanımı (kS/I)² = ${tS(tc)}${tc > P.cable.tMaxAdiabatic ? ' (t > 5 s: adyabatik bağıntı geçerli değil, aşırı yük koşuluna bakın)' : ''}` });
+    const ok = tc != null && tt <= tc * (1 + 1e-9);
+    out.push({ key: nm, status: ok ? 'ok' : 'bad', text: t('{name} = {I} A: en geç açma {t} {op} kablo dayanımı (kS/I)² = {tc}{note}', { name: nm, I: Math.round(I), t: tS(tt), op: ok ? '≤' : '>', tc: tS(tc), note: tc > P.cable.tMaxAdiabatic ? t(' (t > 5 s: adyabatik bağıntı geçerli değil, aşırı yük koşuluna bakın)') : '' }) });
   }
   return out;
 }
@@ -156,9 +157,9 @@ function i2tFrom(dev, I) {
 export function trafoCheck(model, ov) {
   if (!model?.ok || !ov || ov.error) return [];
   const out = [];
-  if (ov.inrush) { const t = model.tmin(ov.inrush.I); out.push({ key: 'inrush', status: t > ov.inrush.t ? 'ok' : 'bad', text: `Ani akım ${Math.round(ov.inrush.I)} A / ${ov.inrush.t} s: en erken açma ${tS(t)} ${t > ov.inrush.t ? '>' : '≤'} ${ov.inrush.t} s (proje kabulü noktası)` }); }
+  if (ov.inrush) { const ti = model.tmin(ov.inrush.I); out.push({ key: 'inrush', status: ti > ov.inrush.t ? 'ok' : 'bad', text: t('Ani akım {I} A / {ts} s: en erken açma {t} {op} {ts} s (proje kabulü noktası)', { I: Math.round(ov.inrush.I), ts: ov.inrush.t, t: tS(ti), op: ti > ov.inrush.t ? '>' : '≤' }) }); }
   const t2 = model.tmax(ov.Ith);
-  out.push({ key: 'withstand', status: t2 <= ov.tk ? 'ok' : 'bad', text: `Dayanım ${Math.round(ov.Ith)} A / ${ov.tk} s (IEC 60076-5): en geç açma ${tS(t2)} ${t2 <= ov.tk ? '≤' : '>'} ${ov.tk} s` });
+  out.push({ key: 'withstand', status: t2 <= ov.tk ? 'ok' : 'bad', text: t('Dayanım {I} A / {tk} s (IEC 60076-5): en geç açma {t} {op} {tk} s', { I: Math.round(ov.Ith), tk: ov.tk, t: tS(t2), op: t2 <= ov.tk ? '≤' : '>' }) });
   return out;
 }
 
@@ -167,7 +168,7 @@ export function motorCheck(model, ov) {
   if (!model?.ok || !ov || ov.error) return [];
   const t1 = model.tmin(ov.Ist), t2 = model.tmin(ov.Ipk);
   return [
-    { key: 'start', status: t1 > ov.tst ? 'ok' : 'bad', text: `Yol alma ${Math.round(ov.Ist)} A / ${ov.tst} s: en erken açma ${tS(t1)} ${t1 > ov.tst ? '>' : '≤'} ${ov.tst} s` },
-    { key: 'peak', status: t2 > ov.tpk ? 'ok' : 'bad', text: `Tepe ${Math.round(ov.Ipk)} A / ${ov.tpk} s: en erken açma ${tS(t2)} ${t2 > ov.tpk ? '>' : '≤'} ${ov.tpk} s (proje kabulü)` },
+    { key: 'start', status: t1 > ov.tst ? 'ok' : 'bad', text: t('Yol alma {I} A / {ts} s: en erken açma {t} {op} {ts} s', { I: Math.round(ov.Ist), ts: ov.tst, t: tS(t1), op: t1 > ov.tst ? '>' : '≤' }) },
+    { key: 'peak', status: t2 > ov.tpk ? 'ok' : 'bad', text: t('Tepe {I} A / {ts} s: en erken açma {t} {op} {ts} s (proje kabulü)', { I: Math.round(ov.Ipk), ts: ov.tpk, t: tS(t2), op: t2 > ov.tpk ? '>' : '≤' }) },
   ];
 }

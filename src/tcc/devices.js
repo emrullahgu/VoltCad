@@ -20,22 +20,23 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { curveFn, minOf, logspace, sampleFn, longest } from './envelope.js';
 import { pointsModel } from './fuse.js';
+import { t } from '../i18n.js';
 
 export const PRESETS = P;
 export const TCC_SCHEMA = 'voltcad.tcc/1';
 export const MODELS = {
   'MCB-60898': { label: 'MCB (IEC 60898-1)', type: 'MCB' },
-  'TM-60947': { label: 'Kompakt şalter, termik-manyetik (IEC 60947-2)', type: 'MCCB' },
-  'ETU-LSIG': { label: 'Elektronik açma birimi (LSIG)', type: 'MCCB' },
-  FUSE: { label: 'Sigorta gG/aM (nokta tablosu)', type: 'FUSE' },
-  POINTS: { label: 'Nokta tablosu (kullanıcı / sayısallaştırılmış)', type: 'USER' },
+  'TM-60947': { label: t('Kompakt şalter, termik-manyetik (IEC 60947-2)'), type: 'MCCB' },
+  'ETU-LSIG': { label: t('Elektronik açma birimi (LSIG)'), type: 'MCCB' },
+  FUSE: { label: t('Sigorta gG/aM (nokta tablosu)'), type: 'FUSE' },
+  POINTS: { label: t('Nokta tablosu (kullanıcı / sayısallaştırılmış)'), type: 'USER' },
 };
 export const MODEL_KEYS = Object.keys(MODELS);
 export const SOURCE_TYPES = ['standard', 'parametric', 'catalog', 'user', 'digitised'];
 /** Ayarlanabilir parametreler (sürgü / öneri): model → anahtarlar */
 export const SETTING_KEYS = { 'TM-60947': ['Ir', 'Ii'], 'ETU-LSIG': ['Ir', 'tr', 'Isd', 'tsd', 'Ii', 'Ig', 'tg'] };
 export const SETTING_LABEL = {
-  Ir: 'Ir [×In]', tr: 'tr [s] (6·Ir)', Isd: 'Isd [×Ir]', tsd: 'tsd [s]', Ii: 'Ii [×In]', Ig: 'Ig [×In]', tg: 'tg [s]', i2tS: 'S: I²t açık', i2tG: 'G: I²t açık',
+  Ir: 'Ir [×In]', tr: 'tr [s] (6·Ir)', Isd: 'Isd [×Ir]', tsd: 'tsd [s]', Ii: 'Ii [×In]', Ig: 'Ig [×In]', tg: 'tg [s]', i2tS: t('S: I²t açık'), i2tG: t('G: I²t açık'),
 };
 
 const num = (v, d = null) => (v === '' || v == null || !isFinite(+v) ? d : +v);
@@ -55,7 +56,7 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
   const In = num(o.In, m === 'MCB-60898' ? 16 : m === 'TM-60947' ? 160 : m === 'ETU-LSIG' ? 400 : m === 'FUSE' ? 63 : 100);
   return normalizeTccDevice({
     id: o.id || newId(),
-    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : 'Eğri'} ${In} A`),
+    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : t('Eğri')} ${In} A`),
     color: o.color ?? null,
     locked: !!o.locked,
     device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', settings: { ...defaultSettings(m), ...(o.settings || {}) } },
@@ -123,10 +124,10 @@ export function fromOpenJson(obj) {
   const list = Array.isArray(obj) ? obj : Array.isArray(obj?.devices) ? obj.devices : [obj];
   const devices = [], errors = [];
   list.forEach((o, i) => {
-    if (!o || typeof o !== 'object' || (o.schema && o.schema !== TCC_SCHEMA)) { errors.push(`${i + 1}. kayıt: şema "${TCC_SCHEMA}" değil`); return; }
+    if (!o || typeof o !== 'object' || (o.schema && o.schema !== TCC_SCHEMA)) { errors.push(t('{n}. kayıt: şema "{schema}" değil', { n: i + 1, schema: TCC_SCHEMA })); return; }
     const d = normalizeTccDevice({ ...o, id: o.app?.id || o.id, name: o.app?.name || o.name || o.device?.catalogId, locked: o.app?.locked });
     const v = validateTccDevice(d);
-    if (v.errors.length) errors.push(`${i + 1}. kayıt (${d.name}): ${v.errors.join('; ')}`);
+    if (v.errors.length) errors.push(t('{n}. kayıt ({name}): {errors}', { n: i + 1, name: d.name, errors: v.errors.join('; ') }));
     devices.push(d);
   });
   return { devices, errors };
@@ -136,22 +137,22 @@ export function fromOpenJson(obj) {
 export function validateTccDevice(d) {
   const errors = [], warnings = [];
   const m = d.parametric.model, s = d.device.settings, In = d.device.In;
-  if (!(In > 0) && m !== 'POINTS') errors.push('In > 0 olmalı');
-  if (m === 'MCB-60898' && !P.mcb.mag[d.device.curve]) errors.push(`bilinmeyen MCB eğrisi: ${d.device.curve}`);
-  if (m === 'MCB-60898' && (d.device.curve === 'K' || d.device.curve === 'Z')) warnings.push(`${d.device.curve} eğrisi IEC 60898-1'de tanımlı değil — ani açma katları tipik kabul`);
+  if (!(In > 0) && m !== 'POINTS') errors.push(t('In > 0 olmalı'));
+  if (m === 'MCB-60898' && !P.mcb.mag[d.device.curve]) errors.push(t('bilinmeyen MCB eğrisi: {curve}', { curve: d.device.curve }));
+  if (m === 'MCB-60898' && (d.device.curve === 'K' || d.device.curve === 'Z')) warnings.push(t('{curve} eğrisi IEC 60898-1\'de tanımlı değil — ani açma katları tipik kabul', { curve: d.device.curve }));
   if (m === 'TM-60947' || m === 'ETU-LSIG') {
-    if (!(s.Ir > 0)) errors.push('Ir > 0 olmalı'); else if (s.Ir > 1 + 1e-9) warnings.push('Ir > 1·In (ayar anma akımını aşıyor)');
-    if (s.Ii != null && !(s.Ii > 0)) errors.push('Ii > 0 olmalı (kapalı için boş bırakın)');
+    if (!(s.Ir > 0)) errors.push(t('Ir > 0 olmalı')); else if (s.Ir > 1 + 1e-9) warnings.push(t('Ir > 1·In (ayar anma akımını aşıyor)'));
+    if (s.Ii != null && !(s.Ii > 0)) errors.push(t('Ii > 0 olmalı (kapalı için boş bırakın)'));
   }
-  if (m === 'TM-60947' && !(s.Ii > 0)) errors.push('Ii > 0 olmalı');
+  if (m === 'TM-60947' && !(s.Ii > 0)) errors.push(t('Ii > 0 olmalı'));
   if (m === 'ETU-LSIG') {
-    if (!(s.tr > 0)) errors.push('tr > 0 olmalı');
-    if (s.Isd != null && !(s.Isd > 1)) errors.push('Isd > 1·Ir olmalı (kapalı için boş bırakın)');
-    if (s.Isd != null && !(s.tsd >= 0)) errors.push('tsd ≥ 0 olmalı');
-    if (s.Ig != null && !(s.Ig > 0)) errors.push('Ig > 0 olmalı (kapalı için boş bırakın)');
-    if (s.Ig != null && !(s.tg >= 0)) errors.push('tg ≥ 0 olmalı');
-    if (s.Isd != null && s.Ii != null && s.Isd * s.Ir >= s.Ii) warnings.push('Isd·Ir ≥ Ii: S bölgesi ani açmanın üstünde kalıyor');
-    if (s.Isd == null && s.Ii == null) warnings.push('S ve I kapalı: kısa devrede yalnız L bölgesi açar');
+    if (!(s.tr > 0)) errors.push(t('tr > 0 olmalı'));
+    if (s.Isd != null && !(s.Isd > 1)) errors.push(t('Isd > 1·Ir olmalı (kapalı için boş bırakın)'));
+    if (s.Isd != null && !(s.tsd >= 0)) errors.push(t('tsd ≥ 0 olmalı'));
+    if (s.Ig != null && !(s.Ig > 0)) errors.push(t('Ig > 0 olmalı (kapalı için boş bırakın)'));
+    if (s.Ig != null && !(s.tg >= 0)) errors.push(t('tg ≥ 0 olmalı'));
+    if (s.Isd != null && s.Ii != null && s.Isd * s.Ir >= s.Ii) warnings.push(t('Isd·Ir ≥ Ii: S bölgesi ani açmanın üstünde kalıyor'));
+    if (s.Isd == null && s.Ii == null) warnings.push(t('S ve I kapalı: kısa devrede yalnız L bölgesi açar'));
   }
   return { errors, warnings };
 }
@@ -179,10 +180,10 @@ function fastCurrent(tmax, Ia, t = P.mcb.magTime) {
 export function overrideIssue(d) {
   const cv = d.curves || {}, In = +d.device?.In || 0;
   const mn = cv.min || [], mx = cv.max || [];
-  if (mn.length < 2 && mx.length < 2) return 'eğri için en az 2 nokta gerekli (tek nokta geleneksel akım işareti sayıldı)';
+  if (mn.length < 2 && mx.length < 2) return t('eğri için en az 2 nokta gerekli (tek nokta geleneksel akım işareti sayıldı)');
   if (cv.unit !== 'xIn' && In > 0) {
     const Imax = Math.max(...[...mn, ...mx].map((p) => +p[0]));
-    if (Imax < In) return `tüm noktalar In = ${In} A altında — birim ×In olabilir (birim seçimini denetleyin)`;
+    if (Imax < In) return t('tüm noktalar In = {In} A altında — birim ×In olabilir (birim seçimini denetleyin)', { In });
   }
   return null;
 }
@@ -199,14 +200,14 @@ export function tripModel(raw) {
   const hasPts = d.curves.min.length || d.curves.max.length;
   const ptsWhy = hasPts && m !== 'FUSE' && m !== 'POINTS' ? overrideIssue(d) : null;
   if (v.errors.length) out = { errors: [...v.errors], warnings: [], notes: [], tmin: () => Infinity, tmax: () => Infinity, breaks: [], handles: [] };
-  else if (m === 'FUSE' || m === 'POINTS' || (hasPts && !ptsWhy)) { out = pointsModel(d); if (m !== 'FUSE' && m !== 'POINTS') out.notes.push('Üretici / kullanıcı eğrisi parametrik modelin yerine kullanıldı'); }
+  else if (m === 'FUSE' || m === 'POINTS' || (hasPts && !ptsWhy)) { out = pointsModel(d); if (m !== 'FUSE' && m !== 'POINTS') out.notes.push(t('Üretici / kullanıcı eğrisi parametrik modelin yerine kullanıldı')); }
   else if (m === 'MCB-60898') out = mcbModel(d);
   else if (m === 'TM-60947') out = tmModel(d);
   else out = etuModel(d);
-  if (ptsWhy) (out.warnings ||= []).push(`Eğri noktaları yok sayıldı, parametrik model kullanıldı: ${ptsWhy}`);
+  if (ptsWhy) (out.warnings ||= []).push(t('Eğri noktaları yok sayıldı, parametrik model kullanıldı: {why}', { why: ptsWhy }));
   out.errors ||= []; out.warnings = [...v.warnings, ...(out.warnings || [])]; out.notes ||= [];
   out.model = m; out.dev = d; out.ok = !out.errors.length;
-  out.basis ||= 'standart noktaları';
+  out.basis ||= t('standart noktaları');
   out.label = deviceLabel(d);
   if (out.ok) {
     if (!(out.pickLo > 0)) out.pickLo = In || 1;
@@ -223,12 +224,12 @@ function mcbModel(d) {
   const fLo = curveFn([[c.Int * In, c.t], [c.I255 * In, c.t255min], [m1 * In, tMag]], { beyond: 'inf' });
   const fHi = curveFn([[c.It * In, c.t], [c.I255 * In, In > 32 ? c.t255maxGt32 : c.t255maxLe32], [m2 * In, tMag]], { beyond: 'inf' });
   return {
-    basis: `IEC 60898-1 madde 8.6.1 noktaları (${d.device.curve}: ${m1}…${m2}·In)`,
+    basis: t('IEC 60898-1 madde 8.6.1 noktaları ({curve}: {m1}…{m2}·In)', { curve: d.device.curve, m1, m2 }),
     tmin: (I) => (I >= m1 * In ? tMin : I > c.Int * In ? fLo(I) : Infinity),
     tmax: (I) => (I >= m2 * In ? tMax : I >= c.It * In ? fHi(I) : Infinity),
     pickLo: c.Int * In, pickHi: c.It * In, breaks: [m1 * In, m2 * In], handles: [],
     marks: [{ I: c.Int * In, t: c.t, label: '1,13·In' }, { I: c.It * In, t: c.t, label: '1,45·In' }],
-    notes: [`Ani açma bölgesi süreleri (${tMin}…${tMax} s) tipik kabuldür; < 0,1 s bölgesinde üretici I²t / seçicilik tablosu esastır`],
+    notes: [t('Ani açma bölgesi süreleri ({tMin}…{tMax} s) tipik kabuldür; < 0,1 s bölgesinde üretici I²t / seçicilik tablosu esastır', { tMin, tMax })],
   };
 }
 
@@ -241,13 +242,13 @@ function tmModel(d) {
   const thLo = th(c.Int * IrA, t6lo), thHi = th(c.It * IrA, t6hi);
   const iLo = IiA * (1 + tolI[0]), iHi = IiA * (1 + tolI[1]);
   return {
-    basis: `IEC 60947-2 geleneksel akımlar (1,05 / 1,30·Ir, ${Tc / 3600} sa) + Ii ±%${Math.round(tolI[1] * 100)}; ısıl bölge biçimi proje kabulü (6·Ir'de ${t6lo}…${t6hi} s)`,
+    basis: t('IEC 60947-2 geleneksel akımlar (1,05 / 1,30·Ir, {hours} sa) + Ii ±%{tol}; ısıl bölge biçimi proje kabulü (6·Ir\'de {t6lo}…{t6hi} s)', { hours: Tc / 3600, tol: Math.round(tolI[1] * 100), t6lo, t6hi }),
     tmin: (I) => (I >= iLo ? Math.min(P.tm.tInstMin, thLo(I)) : thLo(I)),
     tmax: (I) => (I >= iHi ? P.tm.tInstMax : thHi(I)),
     pickLo: c.Int * IrA, pickHi: c.It * IrA, breaks: [iLo, iHi],
     handles: [{ param: 'Ir', I: 6 * IrA, t: Math.sqrt(t6lo * t6hi), axis: 'I', scale: 1 / (6 * In) }, { param: 'Ii', I: IiA, t: 0.05, axis: 'I', scale: 1 / In }],
     marks: [{ I: c.Int * IrA, t: Tc, label: '1,05·Ir' }, { I: c.It * IrA, t: Tc, label: '1,30·Ir' }],
-    notes: ['Termik bölgenin ara biçimi üreticiye özgüdür: 6·Ir süre bandı proje kabulü — üretici eğrisini nokta tablosu olarak girin'],
+    notes: [t('Termik bölgenin ara biçimi üreticiye özgüdür: 6·Ir süre bandı proje kabulü — üretici eğrisini nokta tablosu olarak girin')],
   };
 }
 
@@ -270,7 +271,7 @@ function etuModel(d) {
     hi.push((I) => (I >= b ? g(I / (1 + tS[1])) * (1 + ttS[1]) : Infinity));
     breaks.push(a, b);
     handles.push({ param: 'Isd', param2: 'tsd', I: IsdA, t: Math.max(s.tsd, 1e-3), axis: 'both', scale: 1 / IrA });
-    if (s.i2tS) notes.push(`S bölgesi I²t açık: t = tsd·(${E.i2tRef}·Ir/I)², en az tsd (referans akım proje kabulü)`);
+    if (s.i2tS) notes.push(t('S bölgesi I²t açık: t = tsd·({ref}·Ir/I)², en az tsd (referans akım proje kabulü)', { ref: E.i2tRef }));
   }
   if (s.Ii != null) {
     const IiA = s.Ii * In, a = IiA * (1 + tI[0]), b = IiA * (1 + tI[1]);
@@ -291,9 +292,9 @@ function etuModel(d) {
       handle: { param: 'Ig', param2: 'tg', I: IgA, t: Math.max(s.tg, 1e-3), axis: 'both', scale: 1 / In, ground: true },
     };
   }
-  notes.push(`L: t = tr·(6·Ir/I)², alma ${pL0}…${pL1}·Ir; akım toleransları L ±%${Math.round(tL[1] * 100)}, S ±%${Math.round(tS[1] * 100)}, I ±%${Math.round(tI[1] * 100)} (üretici beyanı — düzenlenebilir varsayılan)`);
+  notes.push(t('L: t = tr·(6·Ir/I)², alma {p0}…{p1}·Ir; akım toleransları L ±%{tL}, S ±%{tS}, I ±%{tI} (üretici beyanı — düzenlenebilir varsayılan)', { p0: pL0, p1: pL1, tL: Math.round(tL[1] * 100), tS: Math.round(tS[1] * 100), tI: Math.round(tI[1] * 100) }));
   return {
-    basis: 'parametrik ETU-LSIG (formül), toleranslar düzenlenebilir varsayılan',
+    basis: t('parametrik ETU-LSIG (formül), toleranslar düzenlenebilir varsayılan'),
     tmin: minOf(lo), tmax: minOf(hi), pickLo: pL0 * IrA, pickHi: pL1 * IrA, breaks, handles, ground, notes,
     marks: [{ I: pL0 * IrA, t: null, label: '1,05·Ir' }, { I: pL1 * IrA, t: null, label: '1,30·Ir' }],
   };
@@ -302,12 +303,12 @@ function etuModel(d) {
 /** Kısa etiket */
 export function deviceLabel(d) {
   const m = d.parametric?.model, In = d.device?.In, s = d.device?.settings || {};
-  const f = (v) => (v == null ? 'kapalı' : String(+(+v).toFixed(3)).replace('.', ','));
+  const f = (v) => (v == null ? t('kapalı') : String(+(+v).toFixed(3)).replace('.', ','));
   if (m === 'MCB-60898') return `${d.device.curve}${In} (IEC 60898-1)`;
   if (m === 'TM-60947') return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${f(s.Ii)}`;
   if (m === 'ETU-LSIG') return `ETU In ${In} A — L ${f(s.Ir)}/${f(s.tr)} s, S ${f(s.Isd)}/${f(s.tsd)} s${s.i2tS ? ' I²t' : ''}, I ${f(s.Ii)}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}`;
   if (m === 'FUSE') return `${d.device.fuseClass} ${In} A`;
-  return `Eğri${In ? ` ${In} A` : ''}`;
+  return In ? t('Eğri {In} A', { In }) : t('Eğri');
 }
 
 /**
