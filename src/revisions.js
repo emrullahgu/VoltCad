@@ -18,6 +18,7 @@ import {
   revisionRowEntity, revisionHeaderEntity, titleBlocksOf, bindRevAttr, REV_ROW_TAGS, revCustomName, REV_CURRENT_PROP, TB_H, REV_ROW_H,
   REV_ROW_BLOCK, REV_HEAD_BLOCK,
 } from './titleblock.js';
+import { t, tOut, numLocale, getOutLang } from './i18n.js';
 
 export const REV_LAYER = 'REVİZYON';
 export const REV_LAYER_COLOR = '#ff0000';
@@ -26,7 +27,7 @@ export const REV_FORMAT = 'voltcad-revisions';
 
 const str = (v) => (v == null ? '' : String(v));
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
-const num = (v) => (Math.abs(v) < 1e-9 ? '0' : (+(+v).toFixed(3)).toLocaleString('tr-TR', { maximumFractionDigits: 3 }));
+const num = (v) => (Math.abs(v) < 1e-9 ? '0' : (+(+v).toFixed(3)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }));
 
 /**
  * Sonraki revizyon indeksi: son kaydın (yoksa antetteki geçerli değerin) devamı. Sayısal → +1 ("0" → "1"), harf → sonraki harf
@@ -50,11 +51,11 @@ export function nextRevIndex(list = [], current = '', scheme = 'num') {
 
 /** Revizyon indeksi doğrulama (1–16 karakter, denetim karakteri yok); geçersizse Error */
 export function checkRevIndex(s) {
-  const t = str(s).trim();
-  if (!t) throw new Error('Revizyon indeksi boş olamaz');
-  if (t.length > 16) throw new Error('Revizyon indeksi en çok 16 karakter olabilir');
-  if (/[\u0000-\u001f%<>]/.test(t)) throw new Error('Revizyon indeksinde denetim karakteri, %, < ya da > olamaz');
-  return t;
+  const v = str(s).trim();
+  if (!v) throw new Error(t('Revizyon indeksi boş olamaz'));
+  if (v.length > 16) throw new Error(t('Revizyon indeksi en çok 16 karakter olabilir'));
+  if (/[\u0000-\u001f%<>]/.test(v)) throw new Error(t('Revizyon indeksinde denetim karakteri, %, < ya da > olamaz'));
+  return v;
 }
 
 // ---------------------------------------------------------------- değişiklik listesi
@@ -71,12 +72,12 @@ export function changeRows(res, { max = MAX_CHANGE_ROWS } = {}) {
     out.push({ n: it.n, kind: it.kind, kindLabel: KIND_LABEL[it.kind] || it.kind, object: entityLabel(it), layer: str(it.layer), xy: b ? `${num((b[0] + b[2]) / 2)}; ${num((b[1] + b[3]) / 2)}` : '', detail: describeChange(it) || '', group: 'entity' });
   }
   let n = out.length;
-  for (const L of res.layers || []) out.push({ n: ++n, kind: L.kind, kindLabel: KIND_LABEL[L.kind] || L.kind, object: `Katman ${L.name}`, layer: L.name, xy: '', detail: (L.fields || []).map((f) => `${f.label}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(' · '), group: 'layer' });
-  for (const B of res.blocks || []) out.push({ n: ++n, kind: B.kind, kindLabel: KIND_LABEL[B.kind] || B.kind, object: `Blok ${B.name}`, layer: '', xy: '', detail: `nesne sayısı ${B.countB ?? '—'} → ${B.countA ?? '—'}`, group: 'block' });
+  for (const L of res.layers || []) out.push({ n: ++n, kind: L.kind, kindLabel: KIND_LABEL[L.kind] || L.kind, object: tOut('Katman {name}', { name: L.name }), layer: L.name, xy: '', detail: (L.fields || []).map((f) => `${f.label}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(' · '), group: 'layer' });
+  for (const B of res.blocks || []) out.push({ n: ++n, kind: B.kind, kindLabel: KIND_LABEL[B.kind] || B.kind, object: tOut('Blok {name}', { name: B.name }), layer: '', xy: '', detail: tOut('nesne sayısı {before} → {after}', { before: B.countB ?? '—', after: B.countA ?? '—' }), group: 'block' });
   for (const P of res.panels || []) {
     const r = P.rows || { added: [], deleted: [], changed: [] };
-    const parts = [r.added.length && `${r.added.length} devre eklendi`, r.deleted.length && `${r.deleted.length} devre silindi`, r.changed.length && `${r.changed.length} alan değişti`, P.props?.length && `${P.props.length} pano özelliği`].filter(Boolean);
-    out.push({ n: ++n, kind: P.kind, kindLabel: KIND_LABEL[P.kind] || P.kind, object: `Pano ${P.name}`, layer: '', xy: '', detail: parts.join(', '), group: 'panel' });
+    const parts = [r.added.length && tOut('{n} devre eklendi', { n: r.added.length }), r.deleted.length && tOut('{n} devre silindi', { n: r.deleted.length }), r.changed.length && tOut('{n} alan değişti', { n: r.changed.length }), P.props?.length && tOut('{n} pano özelliği', { n: P.props.length })].filter(Boolean);
+    out.push({ n: ++n, kind: P.kind, kindLabel: KIND_LABEL[P.kind] || P.kind, object: tOut('Pano {name}', { name: P.name }), layer: '', xy: '', detail: parts.join(', '), group: 'panel' });
   }
   return max > 0 ? out.slice(0, max) : out;
 }
@@ -170,7 +171,7 @@ export function makeRevision(o = {}) {
   const stats = o.res ? (o.res.stats || statsOf(o.res)) : null;
   return {
     id: o.id || newRevId(t), seq: o.seq ?? null, rev: checkRevIndex(o.rev),
-    date: str(o.date).trim().slice(0, 32) || new Date(t).toLocaleDateString('tr-TR'),
+    date: str(o.date).trim().slice(0, 32) || new Date(t).toLocaleDateString(numLocale(getOutLang())),
     desc: str(o.desc).slice(0, 400), by: str(o.by).slice(0, 60), checked: str(o.checked).slice(0, 60), approved: str(o.approved).slice(0, 60),
     base: o.base ? { id: str(o.base.id), name: str(o.base.name), t: +o.base.t || null } : null,
     t, stats, summary: o.res ? summaryText(o.res) : '',
@@ -293,7 +294,7 @@ export function revisionChangeRows(list, { rev = null } = {}) {
   }
   return out;
 }
-export const CHANGE_FIELDS = [['rev', 'Rev.'], ['date', 'Tarih'], ['n', 'No'], ['kind', 'Değişiklik'], ['object', 'Nesne'], ['layer', 'Katman'], ['xy', 'Konum (X; Y)'], ['detail', 'Ayrıntı']];
+export const CHANGE_FIELDS = [['rev', t('Rev.')], ['date', t('Tarih')], ['n', t('No')], ['kind', t('Değişiklik')], ['object', t('Nesne')], ['layer', t('Katman')], ['xy', t('Konum (X; Y)')], ['detail', t('Ayrıntı')]];
 
 // ---------------------------------------------------------------- PDF
 
@@ -304,41 +305,41 @@ const RGB = { added: '0.1 0.55 0.2', deleted: '0.8 0.1 0.1', modified: '0.6 0.45
  * Dönüş: PDF baytları (Uint8Array)
  */
 export async function buildRevisionPdf(r, meta = {}) {
-  const D = new PdfDoc({ header: `VoltCAD — Revizyon ${r.rev}${meta.project ? ' — ' + meta.project : ''}`.slice(0, 120), footer: str(meta.file).slice(0, 120), title: `Revizyon ${r.rev}` });
-  D.bookmark(`Revizyon ${r.rev}`, 0);
-  D.heading(`Revizyon ${r.rev} — değişiklik listesi`, 1);
+  const D = new PdfDoc({ header: (tOut('VoltCAD — Revizyon {rev}', { rev: r.rev }) + (meta.project ? ' — ' + meta.project : '')).slice(0, 120), footer: str(meta.file).slice(0, 120), title: tOut('Revizyon {rev}', { rev: r.rev }) });
+  D.bookmark(tOut('Revizyon {rev}', { rev: r.rev }), 0);
+  D.heading(tOut('Revizyon {rev} — değişiklik listesi', { rev: r.rev }), 1);
   D.kv([
-    ['Revizyon', r.rev], ['Tarih', r.date || '—'], ['Açıklama', r.desc || '—'], ['Hazırlayan', r.by || '—'], ['Kontrol', r.checked || '—'],
-    ...(r.approved ? [['Onay', r.approved]] : []),
-    ['Taban sürüm', r.base ? `${r.base.name}${r.base.t ? ` (${new Date(r.base.t).toLocaleString('tr-TR')})` : ''}` : '— (karşılaştırma yok)'],
-    ['Paftalar', r.sheets?.length ? r.sheets.join(', ') : '—'],
-    ['Revizyon bulutu', String(r.clouds || 0)],
+    [tOut('Revizyon'), r.rev], [tOut('Tarih'), r.date || '—'], [tOut('Açıklama'), r.desc || '—'], [tOut('Hazırlayan'), r.by || '—'], [tOut('Kontrol'), r.checked || '—'],
+    ...(r.approved ? [[tOut('Onay'), r.approved]] : []),
+    [tOut('Taban sürüm'), r.base ? `${r.base.name}${r.base.t ? ` (${new Date(r.base.t).toLocaleString(numLocale(getOutLang()))})` : ''}` : tOut('— (karşılaştırma yok)')],
+    [tOut('Paftalar'), r.sheets?.length ? r.sheets.join(', ') : '—'],
+    [tOut('Revizyon bulutu'), String(r.clouds || 0)],
   ]);
   if (r.summary) D.para(r.summary, 10, { bold: true });
   const s = r.stats;
   if (s) {
-    D.heading('Özet', 2);
-    D.table([{ t: 'Değişiklik', w: 50 }, { t: 'Adet', w: 20, align: 'right' }], [
+    D.heading(tOut('Özet'), 2);
+    D.table([{ t: tOut('Değişiklik'), w: 50 }, { t: tOut('Adet'), w: 20, align: 'right' }], [
       ...KINDS.map((k) => ({ cells: [KIND_LABEL[k], String(s[k] || 0)], colors: [RGB[k], null] })),
-      ['Katman farkı', String(s.layers || 0)], ['Blok tanımı farkı', String(s.blocks || 0)], ['Pano satırı farkı', String(s.panelRows || 0)],
+      [tOut('Katman farkı'), String(s.layers || 0)], [tOut('Blok tanımı farkı'), String(s.blocks || 0)], [tOut('Pano satırı farkı'), String(s.panelRows || 0)],
     ]);
   }
   const max = meta.maxRows > 0 ? meta.maxRows : MAX_CHANGE_ROWS;
-  D.bookmark('Değişiklik listesi', 1);
-  D.heading('Değişiklik listesi', 2);
+  D.bookmark(tOut('Değişiklik listesi'), 1);
+  D.heading(tOut('Değişiklik listesi'), 2);
   if (r.changes?.length) {
-    D.table([{ t: 'No', w: 9, align: 'right' }, { t: 'Değişiklik', w: 18 }, { t: 'Nesne', w: 28 }, { t: 'Katman', w: 22 }, { t: 'Konum (X; Y)', w: 26 }, { t: 'Ayrıntı', w: 71 }],
+    D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Değişiklik'), w: 18 }, { t: tOut('Nesne'), w: 28 }, { t: tOut('Katman'), w: 22 }, { t: tOut('Konum (X; Y)'), w: 26 }, { t: tOut('Ayrıntı'), w: 71 }],
       r.changes.slice(0, max).map((c) => ({ cells: [String(c.n), c.kindLabel || KIND_LABEL[c.kind] || c.kind, c.object, c.layer, c.xy, c.detail || '—'], colors: [null, RGB[c.kind] || null] })), { pt: 7.5 });
     const more = Math.max(0, r.changes.length - max) + (r.truncated || 0);
-    if (more) D.para(`… ${more} değişiklik daha listelenmedi.`, 8);
-  } else D.para('Değişiklik yok (ya da taban sürüm seçilmedi).', 9);
+    if (more) D.para(tOut('… {more} değişiklik daha listelenmedi.', { more }), 8);
+  } else D.para(tOut('Değişiklik yok (ya da taban sürüm seçilmedi).'), 9);
   const hist = (meta.history || []).filter(isObj);
   if (hist.length) {
-    D.bookmark('Revizyon geçmişi', 1);
-    D.heading('Revizyon geçmişi', 2);
-    D.table([{ t: 'Rev.', w: 14 }, { t: 'Tarih', w: 24 }, { t: 'Açıklama', w: 70 }, { t: 'Hazırlayan', w: 30 }, { t: 'Kontrol', w: 36 }],
+    D.bookmark(tOut('Revizyon geçmişi'), 1);
+    D.heading(tOut('Revizyon geçmişi'), 2);
+    D.table([{ t: 'Rev.', w: 14 }, { t: tOut('Tarih'), w: 24 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 30 }, { t: tOut('Kontrol'), w: 36 }],
       hist.map((h) => [str(h.rev), str(h.date), str(h.desc), str(h.by), str(h.checked)]), { pt: 8 });
   }
-  D.para('Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: docs/features/eplanrules.md.', 7.5, { color: '0.4 0.4 0.45' });
+  D.para(tOut('Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: docs/features/eplanrules.md.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();
 }
