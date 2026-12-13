@@ -17,6 +17,7 @@ import {
 import { writeGcXrecord, applyGcRecord, serializeGcNative, restoreGcNative } from '../gcdxf.js';
 import { voltcadXdata } from '../dxfcompat.js';
 import { validUid } from '../uid.js';
+import { t } from '../i18n.js';
 
 const H = () => getHost();
 const msg = (s, err = false) => (H()?.app?.message ? H().app.message(s, err) : H()?.toast?.(s, err));
@@ -32,15 +33,15 @@ try { if (globalThis.localStorage?.getItem(PREF) === '0') prefSolver = 0; } catc
 if (!prefSolver) setGcsEnabled(false);
 registerSysvar('GCSOLVER', {
   init: prefSolver, type: 'int',
-  desc: 'Kısıt çözücü: 1 PlaneGCS (FreeCAD, WASM), 0 yalnız yedek Gauss–Seidel çözücü',
+  desc: t('Kısıt çözücü: 1 PlaneGCS (FreeCAD, WASM), 0 yalnız yedek Gauss–Seidel çözücü'),
   normalize: (v) => (Number(v) ? 1 : 0),
   onChange: (v) => { setGcsEnabled(!!v); if (v) startGcs(); try { globalThis.localStorage?.setItem(PREF, String(v)); } catch { /* yok say */ } epoch++; overlay(); },
 });
-registerSysvar('GCDISTTOL', { init: 0.05, type: 'real', desc: 'AUTOCONSTRAIN uzaklık toleransı (çizim birimi; AutoCAD varsayılanı 0,05)', normalize: (v) => { const n = Number(v); if (!(n > 0)) throw new Error('GCDISTTOL pozitif olmalı'); return n; } });
-registerSysvar('GCANGTOL', { init: 1, type: 'real', desc: 'AUTOCONSTRAIN açı toleransı (derece; AutoCAD varsayılanı 1)', normalize: (v) => { const n = Number(v); if (!(n > 0 && n < 45)) throw new Error('GCANGTOL 0–45 derece arasında olmalı'); return n; } });
+registerSysvar('GCDISTTOL', { init: 0.05, type: 'real', desc: t('AUTOCONSTRAIN uzaklık toleransı (çizim birimi; AutoCAD varsayılanı 0,05)'), normalize: (v) => { const n = Number(v); if (!(n > 0)) throw new Error(t('GCDISTTOL pozitif olmalı')); return n; } });
+registerSysvar('GCANGTOL', { init: 1, type: 'real', desc: t('AUTOCONSTRAIN açı toleransı (derece; AutoCAD varsayılanı 1)'), normalize: (v) => { const n = Number(v); if (!(n > 0 && n < 45)) throw new Error(t('GCANGTOL 0–45 derece arasında olmalı')); return n; } });
 registerSysvar('CONSTRAINTNAMEFORMAT', {
-  init: 2, type: 'int', desc: 'Boyutsal kısıt gösterimi: 0 ad, 1 değer, 2 ad ve ifade (AutoCAD)',
-  normalize: (v) => { const n = Math.trunc(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error('CONSTRAINTNAMEFORMAT 0, 1 ya da 2'); return n; },
+  init: 2, type: 'int', desc: t('Boyutsal kısıt gösterimi: 0 ad, 1 değer, 2 ad ve ifade (AutoCAD)'),
+  normalize: (v) => { const n = Math.trunc(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('CONSTRAINTNAMEFORMAT 0, 1 ya da 2')); return n; },
   onChange: () => overlay(),
 });
 
@@ -91,18 +92,18 @@ export function diagFor(doc) {
 }
 
 const COLORS = { full: '#2e7d32', conflict: '#d32f2f', redundant: '#ef6c00', broken: '#757575' };
-const STATUS_TR = { full: 'tam kısıtlı', under: 'eksik kısıtlı', conflict: 'çelişkili', redundant: 'gereksiz kısıt var', broken: 'geçersiz başvuru' };
+const STATUS_TR = { full: t('tam kısıtlı'), under: t('eksik kısıtlı'), conflict: t('çelişkili'), redundant: t('gereksiz kısıt var'), broken: t('geçersiz başvuru') };
 
 /** Teşhisin tek satır özeti */
 export function diagSummary(d) {
-  if (!d) return 'Kısıt teşhisi yapılamadı';
+  if (!d) return t('Kısıt teşhisi yapılamadı');
   const n = d.status.size;
-  const parts = [`${n} kısıt`, `serbestlik derecesi (SD) ${d.dof}`];
-  if (d.conflicting.size) parts.push(`${d.conflicting.size} çelişkili`);
-  if (d.redundant.size) parts.push(`${d.redundant.size} gereksiz`);
-  if (d.broken.length) parts.push(`${d.broken.length} geçersiz`);
-  if (!d.conflicting.size && !d.redundant.size && d.components.length && d.components.every((c) => c.status === 'full')) parts.push('tam kısıtlı');
-  return parts.join(' · ') + (d.engine === 'planegcs' ? '' : ' (yedek çözücü)');
+  const parts = [t('{n} kısıt', { n }), t('serbestlik derecesi (SD) {dof}', { dof: d.dof })];
+  if (d.conflicting.size) parts.push(t('{n} çelişkili', { n: d.conflicting.size }));
+  if (d.redundant.size) parts.push(t('{n} gereksiz', { n: d.redundant.size }));
+  if (d.broken.length) parts.push(t('{n} geçersiz', { n: d.broken.length }));
+  if (!d.conflicting.size && !d.redundant.size && d.components.length && d.components.every((c) => c.status === 'full')) parts.push(t('tam kısıtlı'));
+  return parts.join(' · ') + (d.engine === 'planegcs' ? '' : t(' (yedek çözücü)'));
 }
 
 // ---------------------------------------------------------------- gösterim
@@ -176,12 +177,12 @@ registerConstraintOverlay((ctx, r, ed) => {
 // ---------------------------------------------------------------- etkileşimli kısıt aracı
 
 const NAMES = {
-  HOR: 'YATAY', VER: 'DÜŞEY', PAR: 'PARALEL', PERP: 'DİK', EQ: 'EŞİT', COIN: 'ÇAKIŞIK', FIX: 'SABİT', CONC: 'EŞMERKEZLİ', LEN: 'HİZALI UZUNLUK', RAD: 'YARIÇAP',
-  TAN: 'TEĞET', SYM: 'SİMETRİK', COL: 'EŞDOĞRUSAL', MID: 'ORTA NOKTA', PON: 'NESNE ÜZERİNDE NOKTA', ANG: 'AÇI', DX: 'YATAY UZAKLIK', DY: 'DÜŞEY UZAKLIK', DIA: 'ÇAP',
+  HOR: t('YATAY'), VER: t('DÜŞEY'), PAR: t('PARALEL'), PERP: t('DİK'), EQ: t('EŞİT'), COIN: t('ÇAKIŞIK'), FIX: t('SABİT'), CONC: t('EŞMERKEZLİ'), LEN: t('HİZALI UZUNLUK'), RAD: t('YARIÇAP'),
+  TAN: t('TEĞET'), SYM: t('SİMETRİK'), COL: t('EŞDOĞRUSAL'), MID: t('ORTA NOKTA'), PON: t('NESNE ÜZERİNDE NOKTA'), ANG: t('AÇI'), DX: t('YATAY UZAKLIK'), DY: t('DÜŞEY UZAKLIK'), DIA: t('ÇAP'),
 };
 const ROLE_TXT = {
-  point: 'noktayı (uç, köşe, merkez)', line: 'çizgiyi ya da polyline düz parçasını', circ: 'daireyi ya da yayı', curve: 'çizgi, daire ya da yayı',
-  lc: 'çizgiyi ya da daire/yayı', lp: 'çizgiyi ya da ilk noktayı', la: 'çizgiyi ya da yayı', any: 'noktayı ya da nesneyi', sym: 'simetri çizgisini',
+  point: t('noktayı (uç, köşe, merkez)'), line: t('çizgiyi ya da polyline düz parçasını'), circ: t('daireyi ya da yayı'), curve: t('çizgi, daire ya da yayı'),
+  lc: t('çizgiyi ya da daire/yayı'), lp: t('çizgiyi ya da ilk noktayı'), la: t('çizgiyi ya da yayı'), any: t('noktayı ya da nesneyi'), sym: t('simetri çizgisini'),
 };
 const SUPPORTED = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'POINT', 'INSERT']);
 
@@ -304,15 +305,15 @@ export function tryAddConstraint(doc, c) {
   syncConstraintIds(doc);
   const chk = checkConstraint(doc, c);
   if (!chk.ok) {
-    const why = chk.reason === 'invalid' ? 'seçilen öğeler bu kısıtı alamaz' : chk.reason === 'redundant' ? 'kısıt zaten (dolaylı olarak) sağlanıyor — gereksiz, aşırı kısıtlama' : 'mevcut kısıtlarla çelişiyor';
-    return { ok: false, message: `${CONSTRAINT_LABEL[c.type]} kısıtı eklenmedi: ${why}` };
+    const why = chk.reason === 'invalid' ? t('seçilen öğeler bu kısıtı alamaz') : chk.reason === 'redundant' ? t('kısıt zaten (dolaylı olarak) sağlanıyor — gereksiz, aşırı kısıtlama') : t('mevcut kısıtlarla çelişiyor');
+    return { ok: false, message: t('{type} kısıtı eklenmedi: {why}', { type: CONSTRAINT_LABEL[c.type], why }) };
   }
   if (DIMENSIONAL.has(c.type) && !c.name) c.name = newDimName(doc, c.type);
   addConstraintRef(doc, c); // referans nesneler (ilk seçilen; nokta-nesne kısıtında nesne) yerinde kalır
   const d = diagnoseDoc(doc);
   const comp = d.components.find((q) => q.cons.includes(c));
-  const st = comp ? (comp.status === 'full' ? 'tam kısıtlı' : `SD ${comp.dof}`) : '';
-  return { ok: true, c, message: `${CONSTRAINT_LABEL[c.type]} kısıtı eklendi${c.name ? ` (${c.name})` : ''}${st ? ` — ${st}` : ''}` };
+  const st = comp ? (comp.status === 'full' ? t('tam kısıtlı') : t('SD {dof}', { dof: comp.dof })) : '';
+  return { ok: true, c, message: t('{type} kısıtı eklendi{name}{st}', { type: CONSTRAINT_LABEL[c.type], name: c.name ? ` (${c.name})` : '', st: st ? ` — ${st}` : '' }) };
 }
 
 /** Değer girişi: sayı ya da ifade (parametrelere başvurabilir). {value, expr?} ya da Error */
@@ -321,8 +322,8 @@ export function parseValueInput(doc, type, str, c = null) {
   const plain = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s);
   const env = evaluateDoc(doc).values;
   const v = plain ? Number(s) : evaluate(s, env, { lenFactor: 1 / unitFactorMm(doc.units ?? 4) });
-  if (!Number.isFinite(v)) throw new Error('Geçersiz değer');
-  if (!validDimValue(type, v, c)) throw new Error(`Geçersiz değer: ${fmtNum(v)} (${dimValueHint(type, c)})`); // c: yay açısı 0–360
+  if (!Number.isFinite(v)) throw new Error(t('Geçersiz değer'));
+  if (!validDimValue(type, v, c)) throw new Error(t('Geçersiz değer: {v} ({hint})', { v: fmtNum(v), hint: dimValueHint(type, c) })); // c: yay açısı 0–360
   return plain ? { value: v } : { value: v, expr: s };
 }
 
@@ -331,12 +332,12 @@ function constraintTool(ed, type) {
   const doc = ed.doc;
   const say = (s, err = false) => (ed.app?.message ? ed.app.message(s, err) : msg(s, err));
   const tv = { refs: [], mode: null, stage: 'pick', pending: null };
-  const opts = () => (tv.refs.length ? '' : type === 'HOR' || type === 'VER' || type === 'SYM' ? ' veya [2Nokta(2)]' : type === 'COIN' ? ' veya [Nesne(N)]' : '');
+  const opts = () => (tv.refs.length ? '' : type === 'HOR' || type === 'VER' || type === 'SYM' ? t(' veya [2Nokta(2)]') : type === 'COIN' ? t(' veya [Nesne(N)]') : '');
   const promptNow = () => {
-    if (tv.stage === 'value') { const c = tv.pending; return `${NAMES[type]} — ${c.name} değeri ya da ifade (ör. 25, d1*2, uzunluk/2) <${f4(c.value)}>:`; }
+    if (tv.stage === 'value') { const c = tv.pending; return t('{type} — {name} değeri ya da ifade (ör. 25, d1*2, uzunluk/2) <{v}>:', { type: NAMES[type], name: c.name, v: f4(c.value) }); }
     const role = nextRole(type, tv.refs, tv.mode);
     const ord = tv.refs.length ? `${tv.refs.length + 1}. ` : '';
-    return `${NAMES[type]} KISITI — ${ord}${ROLE_TXT[role] || 'nesneyi'} seçin${opts()}`;
+    return t('{type} KISITI — {ord}{role} seçin{opts}', { type: NAMES[type], ord, role: ROLE_TXT[role] || t('nesneyi'), opts: opts() });
   };
   const refresh = () => { tv.prompt = promptNow(); ed.setPrompt(tv.prompt); };
   const finishWith = (m, err = false) => { ed.sel.clear(); ed.selectionChanged?.(); ed.finishTool(); say(m, err); overlay(); };
@@ -345,7 +346,7 @@ function constraintTool(ed, type) {
     if (DIMENSIONAL.has(c.type)) {
       const ents = new Map(consIds(c).map((id) => [id, doc.items.get(id).e]));
       c.value = measure(ents, { ...c, value: 1 });
-      if (!(c.value >= 0)) { finishWith('Ölçülemedi', true); return; }
+      if (!(c.value >= 0)) { finishWith(t('Ölçülemedi'), true); return; }
       c.name = newDimName(doc, c.type);
       tv.pending = c; tv.stage = 'value'; refresh();
       return;
@@ -359,10 +360,10 @@ function constraintTool(ed, type) {
       if (tv.stage !== 'pick') return;
       const role = nextRole(type, tv.refs, tv.mode);
       const r = pickRef(ed, p, role);
-      if (!r) { say(`Uygun öğe yok: ${ROLE_TXT[role]} seçin`, true); return; }
-      if (type === 'TAN' && tv.refs.length === 1 && tv.refs[0].kind === 'line' && r.kind === 'line') { say('Teğet: biri daire ya da yay olmalı', true); return; }
-      if (tv.refs.some((q) => q.id === r.id && q.k === r.k && q.s === r.s)) { say('Aynı öğe iki kez seçilemez', true); return; }
-      if (type === 'COIN' && tv.mode === 'obj' && tv.refs.length === 1 && tv.refs[0].id === r.id && !(r.kind === 'line' && r.s != null)) { say('Nokta kendi nesnesinin üzerine kısıtlanamaz', true); return; }
+      if (!r) { say(t('Uygun öğe yok: {role} seçin', { role: ROLE_TXT[role] }), true); return; }
+      if (type === 'TAN' && tv.refs.length === 1 && tv.refs[0].kind === 'line' && r.kind === 'line') { say(t('Teğet: biri daire ya da yay olmalı'), true); return; }
+      if (tv.refs.some((q) => q.id === r.id && q.k === r.k && q.s === r.s)) { say(t('Aynı öğe iki kez seçilemez'), true); return; }
+      if (type === 'COIN' && tv.mode === 'obj' && tv.refs.length === 1 && tv.refs[0].id === r.id && !(r.kind === 'line' && r.s != null)) { say(t('Nokta kendi nesnesinin üzerine kısıtlanamaz'), true); return; }
       tv.refs.push(r);
       ed.sel.add(r.id); ed.selectionChanged?.();
       if (!nextRole(type, tv.refs, tv.mode)) complete(); else refresh();
@@ -418,18 +419,18 @@ registerAction('autoconstrain', (ed) => runAutoConstrain(ed), { needsSel: true }
 export function runAutoConstrain(ed, opts = {}) {
   const doc = ed.doc;
   const ids = [...ed.sel].filter((id) => doc.items.has(id) && SUPPORTED.has(doc.items.get(id).e.type));
-  if (!ids.length) { msg('AUTOCONSTRAIN: kısıtlanabilir nesne seçilmedi (çizgi, polyline, daire, yay, nokta, blok)', true); return []; }
+  if (!ids.length) { msg(t('AUTOCONSTRAIN: kısıtlanabilir nesne seçilmedi (çizgi, polyline, daire, yay, nokta, blok)'), true); return []; }
   const ents = new Map(ids.map((id) => [id, doc.items.get(id).e]));
   for (const c of doc.constraints) for (const id of consIds(c)) if (!ents.has(id) && doc.items.has(id)) ents.set(id, doc.items.get(id).e);
   const existing = doc.constraints.filter((c) => consIds(c).every((id) => ents.has(id)));
   // adaylar autoConstrain içinde teşhisle sınanır (gereksiz / çelişkili olan eklenmez)
   const list = autoConstrain(ents, ids, existing, { dist: getSysvar('GCDISTTOL', 0.05), angle: getSysvar('GCANGTOL', 1), ...opts });
   syncConstraintIds(doc);
-  if (!list.length) { msg('AUTOCONSTRAIN: eklenecek kısıt bulunamadı (toleranslar: GCDISTTOL, GCANGTOL)'); return []; }
+  if (!list.length) { msg(t('AUTOCONSTRAIN: eklenecek kısıt bulunamadı (toleranslar: GCDISTTOL, GCANGTOL)')); return []; }
   addConstraintsToDoc(doc, list, 'AUTOCONSTRAIN');
   const counts = {};
   for (const c of list) counts[c.type] = (counts[c.type] || 0) + 1;
-  msg(`AUTOCONSTRAIN: ${list.length} kısıt eklendi (${Object.entries(counts).map(([k, n]) => `${CONSTRAINT_LABEL[k].toLocaleLowerCase('tr')} ${n}`).join(', ')}) — ${diagSummary(diagFor(doc))}`);
+  msg(t('AUTOCONSTRAIN: {n} kısıt eklendi ({counts}) — {summary}', { n: list.length, counts: Object.entries(counts).map(([k, n]) => `${CONSTRAINT_LABEL[k].toLocaleLowerCase('tr')} ${n}`).join(', '), summary: diagSummary(diagFor(doc)) }));
   ed.sel.clear(); ed.selectionChanged?.(); overlay();
   return list;
 }
@@ -440,11 +441,11 @@ registerCommand(['DELCONSTRAINT', 'KISITSIL', 'KISITKALDIR'], 'delconstraint');
 registerAction('delconstraint', (ed) => {
   const doc = ed.doc, sel = new Set(ed.sel);
   const gone = doc.constraints.filter((c) => consIds(c).some((id) => sel.has(id)));
-  if (!gone.length) { msg('Seçili nesnelerde kısıt yok'); return; }
+  if (!gone.length) { msg(t('Seçili nesnelerde kısıt yok')); return; }
   const drop = () => { doc.constraints = doc.constraints.filter((c) => !gone.includes(c)); };
   drop();
-  doc.commit('Kısıt sil', [], { undo: () => doc.constraints.push(...gone), redo: drop });
-  msg(`${gone.length} kısıt kaldırıldı`); overlay();
+  doc.commit(t('Kısıt sil'), [], { undo: () => doc.constraints.push(...gone), redo: drop });
+  msg(t('{n} kısıt kaldırıldı', { n: gone.length })); overlay();
 }, { needsSel: true });
 
 // ---------------------------------------------------------------- Kısıt durumu (teşhis listesi)
@@ -453,7 +454,7 @@ registerCommand(['CONSTRAINTSTATUS', 'GCSTATUS', 'KISITDURUM', 'KISITDURUMU'], '
 registerAction('gcstatus', () => statusDialog());
 
 function constraintDesc(doc, c) {
-  const nm = (r) => { const e = doc.items.get(r?.id)?.e; if (!e) return '?'; return `${e.type}${r.s != null ? ` parça ${r.s + 1}` : ''}${r.k ? ` ${r.k}` : ''}`; };
+  const nm = (r) => { const e = doc.items.get(r?.id)?.e; if (!e) return '?'; return `${e.type}${r.s != null ? t(' parça {n}', { n: r.s + 1 }) : ''}${r.k ? ` ${r.k}` : ''}`; };
   return [c.a, c.b, c.m].filter(Boolean).map(nm).join(' · ');
 }
 function statusDialog() {
@@ -467,18 +468,18 @@ function statusDialog() {
       h('td', {}, DIMENSIONAL.has(c.type) ? dimText(c) : ''),
       h('td', {}, constraintDesc(doc, c)),
       h('td', { style: `color:${COLORS[st] || 'inherit'};font-weight:600` }, STATUS_TR[st] || st),
-      h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Nesneleri seç', onclick: () => { host.editor.sel.clear(); consIds(c).forEach((id) => host.editor.sel.add(id)); host.editor.selectionChanged?.(); host.editor.r.request?.(); } }, 'Seç')));
+      h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Nesneleri seç'), onclick: () => { host.editor.sel.clear(); consIds(c).forEach((id) => host.editor.sel.add(id)); host.editor.selectionChanged?.(); host.editor.r.request?.(); } }, t('Seç'))));
   });
   host.openDlg((f, resolve, close) => {
     const st = gcsStatus();
-    f.append(h('h2', {}, 'Kısıt durumu'),
+    f.append(h('h2', {}, t('Kısıt durumu')),
       h('p', {}, diagSummary(d)),
-      h('p', { class: 'muted' }, `Çözücü: ${gcsReady() ? 'PlaneGCS (FreeCAD Sketcher, WASM)' : `yedek Gauss–Seidel${st.error ? ` — PlaneGCS yüklenemedi: ${st.error}` : getSysvar('GCSOLVER', 1) ? ' (PlaneGCS yükleniyor)' : ' (GCSOLVER=0)'}`}`),
-      d?.components.length ? h('p', { class: 'muted' }, d.components.map((q, i) => `Grup ${i + 1}: ${q.ids.length} nesne, ${q.cons.length} kısıt, SD ${q.dof} — ${STATUS_TR[q.status]}`).join(' · ')) : null,
+      h('p', { class: 'muted' }, t('Çözücü: {solver}', { solver: gcsReady() ? 'PlaneGCS (FreeCAD Sketcher, WASM)' : t('yedek Gauss–Seidel{extra}', { extra: st.error ? t(' — PlaneGCS yüklenemedi: {error}', { error: st.error }) : getSysvar('GCSOLVER', 1) ? t(' (PlaneGCS yükleniyor)') : ' (GCSOLVER=0)' }) })),
+      d?.components.length ? h('p', { class: 'muted' }, d.components.map((q, i) => t('Grup {i}: {n} nesne, {c} kısıt, SD {dof} — {status}', { i: i + 1, n: q.ids.length, c: q.cons.length, dof: q.dof, status: STATUS_TR[q.status] })).join(' · ')) : null,
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['#', 'Kısıt', 'Değer', 'Nesneler', 'Durum', ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
-      h('p', { class: 'muted' }, 'Renkler: yeşil tam kısıtlı (SD 0), kırmızı çelişkili, turuncu gereksiz, mavi/gri eksik kısıtlı. Çelişkili kısıtı DELCONSTRAINT ile kaldırın.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+        h('thead', {}, h('tr', {}, ...['#', t('Kısıt'), t('Değer'), t('Nesneler'), t('Durum'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
+      h('p', { class: 'muted' }, t('Renkler: yeşil tam kısıtlı (SD 0), kırmızı çelişkili, turuncu gereksiz, mavi/gri eksik kısıtlı. Çelişkili kısıtı DELCONSTRAINT ile kaldırın.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }
 
@@ -503,18 +504,18 @@ function paramsDialog() {
     const draw = () => {
       const v = vals();
       body.replaceChildren(
-        h('tr', {}, h('th', { colspan: 6 }, `Boyutsal kısıtlar (${dims.length})`)),
+        h('tr', {}, h('th', { colspan: 6 }, t('Boyutsal kısıtlar ({n})', { n: dims.length }))),
         ...dims.map((r) => h('tr', {},
           h('td', {}, inp(r, 'name')), h('td', {}, inp(r, 'expr')),
           h('td', { class: 'n' }, f4(v.get(r.c.name) ?? r.c.value)),
           h('td', {}, `${CONSTRAINT_LABEL[r.c.type]} · ${PARAM_UNITS[unitOfConstraint(r.c)]}`), h('td', {}), h('td', {}))),
-        h('tr', {}, h('th', { colspan: 6 }, `Kullanıcı parametreleri (${params.filter((r) => !removed.has(r)).length})`)),
+        h('tr', {}, h('th', { colspan: 6 }, t('Kullanıcı parametreleri ({n})', { n: params.filter((r) => !removed.has(r)).length }))),
         ...params.filter((r) => !removed.has(r)).map((r) => h('tr', {},
           h('td', {}, inp(r, 'name')), h('td', {}, inp(r, 'expr')),
           h('td', { class: 'n' }, f4(v.get(r.name))),
           h('td', {}, h('select', { onchange: (ev) => { r.unit = ev.target.value; } }, ...Object.entries(PARAM_UNITS).map(([k, l]) => h('option', { value: k, selected: r.unit === k }, l)))),
-          h('td', {}, inp(r, 'desc', { placeholder: 'Açıklama' })),
-          h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Sil', onclick: () => { removed.add(r); draw(); } }, '✕')))));
+          h('td', {}, inp(r, 'desc', { placeholder: t('Açıklama') })),
+          h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Sil'), onclick: () => { removed.add(r); draw(); } }, '✕')))));
     };
     const apply = () => {
       try {
@@ -522,31 +523,31 @@ function paramsDialog() {
           for (const r of dims) { r.c.name = r.name.trim(); r.c.expr = r.expr.trim(); }
           const keep = params.filter((r) => !removed.has(r));
           doc.vcParams = keep.map((r) => ({ name: r.name.trim(), expr: r.expr.trim(), unit: r.unit, desc: r.desc.trim() }));
-          for (const r of keep) if (!r.expr.trim()) throw new Error(`${r.name || '(adsız)'}: ifade boş`);
-          for (const r of dims) if (!r.expr.trim()) throw new Error(`${r.name}: ifade boş`);
+          for (const r of keep) if (!r.expr.trim()) throw new Error(t('{name}: ifade boş', { name: r.name || t('(adsız)') }));
+          for (const r of dims) if (!r.expr.trim()) throw new Error(t('{name}: ifade boş', { name: r.name }));
         });
         // düz sayı ifadesi: ifade alanı kaldırılır (değer sabit)
         for (const r of dims) if (/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(r.c.expr ?? '')) delete r.c.expr;
         err.textContent = ''; overlay(); draw();
-        msg('Parametreler uygulandı');
+        msg(t('Parametreler uygulandı'));
         return true;
       } catch (e) { err.textContent = e.message; return false; }
     };
     draw();
-    f.append(h('h2', {}, 'Parametre yöneticisi'),
-      h('p', { class: 'muted' }, 'İfadeler: + − * / ^ ( ), sin cos tan (derece) asin acos atan sqrt abs min max round floor ceil, pi; diğer parametre ve kısıt adlarına başvurabilir. Birim sonekleri: 10mm 2m 30deg.'),
+    f.append(h('h2', {}, t('Parametre yöneticisi')),
+      h('p', { class: 'muted' }, t('İfadeler: + − * / ^ ( ), sin cos tan (derece) asin acos atan sqrt abs min max round floor ceil, pi; diğer parametre ve kısıt adlarına başvurabilir. Birim sonekleri: 10mm 2m 30deg.')),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Ad', 'İfade', 'Değer', 'Tür / birim', 'Açıklama', ''].map((x) => h('th', {}, x)))), body)),
+        h('thead', {}, h('tr', {}, ...[t('Ad'), t('İfade'), t('Değer'), t('Tür / birim'), t('Açıklama'), ''].map((x) => h('th', {}, x)))), body)),
       err,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => {
           const taken = new Set([...dims.map((r) => r.name), ...params.filter((r) => !removed.has(r)).map((r) => r.name)]);
           let i = 1; while (taken.has(`user${i}`)) i++;
           params.push({ p: null, name: `user${i}`, expr: '1', unit: 'len', desc: '' }); draw();
-        } }, '+ Parametre'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { apply(); } }, 'Uygula'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (apply()) { resolve(true); close(); } } }, 'Tamam'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, 'Kapat')));
+        } }, t('+ Parametre')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { apply(); } }, t('Uygula')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (apply()) { resolve(true); close(); } } }, t('Tamam')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Kapat'))));
   }).finally(() => { if (dlg) dlg.style.width = prevW; });
 }
 
@@ -562,7 +563,7 @@ registerLispInstaller((lisp, host) => {
   lisp.def('SETPARAM', ([n, v]) => {
     const name = String(n ?? ''), doc = docOf();
     const val = num(v);
-    if (!validName(name) || (typeof val !== 'number' && typeof val !== 'string')) { host?.print?.(`\n; setparam: geçersiz bağımsız değişken`); return null; }
+    if (!validName(name) || (typeof val !== 'number' && typeof val !== 'string')) { host?.print?.('\n; setparam: ' + t('geçersiz bağımsız değişken')); return null; }
     try { setParam(doc, name, val); overlay(); return getParamValue(doc, name) ?? null; } catch (err) { host?.print?.(`\n; setparam: ${err.message}`); return null; }
   });
   // (vc:constraint-dof) → serbestlik derecesi
@@ -571,7 +572,7 @@ registerLispInstaller((lisp, host) => {
 
 // ---------------------------------------------------------------- menü
 
-registerMenuItem({ label: 'Parametre yöneticisi…', kbd: 'PARAMETERS', run: () => paramsDialog() });
-registerMenuItem({ label: 'Kısıt durumu (SD / çelişki)…', kbd: 'KISITDURUM', run: () => statusDialog() });
+registerMenuItem({ label: t('Parametre yöneticisi…'), kbd: 'PARAMETERS', run: () => paramsDialog() });
+registerMenuItem({ label: t('Kısıt durumu (SD / çelişki)…'), kbd: 'KISITDURUM', run: () => statusDialog() });
 
 export { deleteParam, allDefs };
