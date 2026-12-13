@@ -249,7 +249,8 @@ test('3: çökmüş sahipten kalan .lck aynı çağrıda kırılır (aynı makin
   // değişiklik tarihi eski: ilk görüşte kırılır
   const old = new Date(Date.now() - 10 * 60 * 1000);
   fs.utimesSync(mp, old, old);
-  assert.equal(V.release(fs, dwg, ME, { mutex: { waitMs: 40 } }), true);
+  // Windows'ta kırılan dışlama dosyası kısa süre "silinmek üzere" kalıp EPERM verebilir: yük altında 40 ms yetmeyebilir
+  assert.equal(V.release(fs, dwg, ME, { mutex: { waitMs: 2000 } }), true);
   assert.deepEqual(fs.readdirSync(path.dirname(dwg)).sort(), ['pano.dxf']);
 });
 
