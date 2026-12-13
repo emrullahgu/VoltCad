@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // Güneş konumu (Dalga 2e-8): saf, DOM'suz. src/light/sky.js (2d) henüz yok; araştırma belgesi §4.2/1 gereği
 // güneş konumu kısmı bu birimde öne çekildi. sky.js geldiğinde aynı imzalar oradan yeniden dışa aktarılabilir.
 // Belge: docs/features/pvlayout.md
@@ -16,6 +15,7 @@ import { t } from '../i18n.js';
 // Kurallar: enlem kuzey +, boylam DOĞU + (derece). Azimut kuzeyden saat yönünde (K = 0°, D = 90°, G = 180°, B = 270°).
 // Zaman: UTC milisaniye (Date ya da sayı) ya da {year, month, day, hour, minute, second, tz} (tz = UTC'ye göre saat farkı,
 // İstanbul +3). ΔT (TT − UT ≈ 69 s) ihmal edilir: güneş boylamında < 0,001° etki.
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const mod = (x, m) => ((x % m) + m) % m;

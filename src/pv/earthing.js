@@ -26,7 +26,7 @@ import { analyzePvElec, normalizeElec, lpsFromProject } from './elecdesign.js';
 import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
-import { t, getLang } from '../i18n.js';
+import { t, getLang, numLocale } from '../i18n.js';
 export const EARTH_VERSION = 1;
 
 export const EARTH_REFS = {
@@ -64,7 +64,7 @@ export const EARTH_DEFAULTS = Object.freeze({
 const EPS = 1e-9;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const oneOf = (v, obj, def) => (Object.prototype.hasOwnProperty.call(obj, v) ? v : def);
-export const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+export const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const f = fmtTR;
 
 /** Ayarı kanonik biçime getirir (kopya; bilinmeyen alanlar atılır) */

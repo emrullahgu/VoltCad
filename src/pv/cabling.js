@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // FV string ataması, string kablo güzergâh tahmini ve metraj (Dalga 2e-8): saf, DOM'suz. Belge: docs/features/pvlayout.md
 // Girdi: src/pv/layout.js layoutArray() sonucu (modüller yerel u/v ile, m) ve string düzeni (src/pv/strings.js tasarımından
 // ya da elle: Ns, MPPT başına string, MPPT sayısı, evirici sayısı).
@@ -13,6 +12,7 @@ import { t } from '../i18n.js';
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
+import { t } from '../i18n.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 

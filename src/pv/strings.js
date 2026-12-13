@@ -19,7 +19,7 @@
 // arasında ters akım yolu olmadığı kabul edilir (bağımsız DC/DC girişleri). Ortak bara için design.parallelGroup verilir.
 import { perMppt } from './schema.js';
 
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır; metin çoğaltılmaz) */
 export const REFS = {
   std: t('IEC 62548-1:2023 (FV diziler — tasarım gereklilikleri; IEC 62548:2016 yerine)'),
@@ -204,7 +204,7 @@ export function normalizeDesign(d = {}) {
   };
 }
 
-const f1 = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const f1 = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : (+v.toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /**
  * Tasarımı denetler.

@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // GES iklim zinciri — ufuk profili ve direkt bileşen maskesi (Dalga 3, pvweather). Saf, DOM'suz.
 // Belge: docs/features/pvweather.md
 //
@@ -13,6 +12,7 @@ import { t } from '../i18n.js';
 //  • Genel iki sütun "azimut, yükseklik" (varsayılan kuzey = 0, saat yönünde; convention:'south' ile güney = 0)
 //  • Elle: "0:5, 90:10, 180:3, 270:8" ya da [[az, el], …] ya da sabit sayı
 // İç kural (sun.js ile aynı): azimut kuzeyden saat yönünde, 0…360.
+import { t } from '../i18n.js';
 
 const mod = (x, m) => ((x % m) + m) % m;
 

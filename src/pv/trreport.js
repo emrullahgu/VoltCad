@@ -10,10 +10,7 @@ import { EARTHING } from './dcprotect.js';
 
 import { tOut, N_ } from '../i18n.js';
 export const TR_CHECKLIST = CHECKLIST;
-export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. '
-  + 'Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. '
-  + 'Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. '
-  + 'Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
+export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
 export const META_FIELDS = [
   ['proje', N_('Proje adı')], ['tesis', N_('Tesis türü')], ['il', N_('İl / ilçe')], ['ada', N_('Ada / parsel')], ['adres', N_('Adres')], ['sahip', N_('Yapı / tesis sahibi')],
   ['abone', N_('İlişkili tüketim tesisi (abone / tesisat no.)')], ['gorus', N_('Bağlantı görüşü (tarih / sayı)')], ['edas', N_('Dağıtım şirketi')],

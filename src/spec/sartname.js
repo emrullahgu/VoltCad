@@ -17,6 +17,7 @@ import { fold } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
 
+import { numLocale, getOutLang } from '../i18n.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
@@ -26,7 +27,7 @@ export const SPEC_STATUS = { ok: 'tam', nopoz: 'poz eşlenmedi', missing: 'poz l
 const str = (v) => (v == null ? '' : String(v));
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const arr = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- şablon dili
 

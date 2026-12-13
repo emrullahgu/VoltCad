@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // GES iklim zinciri — iklim (hava) verisi okuyucuları: EPW, PVGIS TMY (CSV/JSON) ve genel kullanıcı CSV'si
 // (Dalga 3, pvweather). Saf, DOM'suz. Belge: docs/features/pvweather.md
 //
@@ -12,6 +11,7 @@ import { t } from '../i18n.js';
 // Ortak çıktı (iklim nesnesi):
 //   {source, meta:{name, lat, lon, elev, tz, attribution, …}, n, stepMin, stamp, t: Float64Array (UTC ms; güneş konumunun
 //    hesaplanacağı an), ghi, dni, dhi, tAir, ws, rh, pressure [hPa], albedo: Float64Array (eksik = NaN), warnings: string[]}
+import { t } from '../i18n.js';
 
 const HOUR = 3600000, MIN = 60000;
 

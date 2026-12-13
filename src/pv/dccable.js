@@ -17,7 +17,7 @@
 import CABLE_JSON from '../../data/pv/cable-en50618.json' with { type: 'json' };
 import { groupFactor, GROUP_MODES } from '../ampacity.js';
 
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 export const CABLE_DATA = CABLE_JSON;
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır) */
 export const CABLE_REFS = {
@@ -152,5 +152,5 @@ export function sizeCable(o = {}) {
 /** Kablo gösterimi: "H1Z2Z2-K 1×6 mm²" */
 export const cableLabel = (S, n = 1) => `H1Z2Z2-K ${n > 1 ? n + '×' : ''}1×${fmt(S)} mm²`;
 
-function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }); }
+function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }); }
 export { fmt as fmtTR };

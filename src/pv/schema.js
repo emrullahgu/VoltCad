@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // FV katalog türleri (Dalga 2e-6): FV modülü (PV_MODULE) ve FV eviricisi (PV_INVERTER) için katalog kaydının "pv" alt nesnesi.
 // Saf mantık, DOM yok. Tek kayıt biçimi src/catalog.js'tedir; bu modül yalnız "pv" alanının şemasını, normalleştirmesini ve
 // anlam denetimlerini tanımlar. data/pv/schema.json bu dosyadaki PV_SCHEMA'nın kopyasıdır (testte eşitliği denetlenir).
@@ -8,6 +7,7 @@ import { t } from '../i18n.js';
 //
 // Birimler alan adında: _W, _V, _A, _pct (%/K ya da %), _C (°C). Sıcaklık katsayıları her zaman %/K olarak saklanır
 // (PAN dosyasındaki mA/K ve mV/K değerleri içe aktarmada %/K'ya çevrilir: src/pv/import-panond.js).
+import { t, numLocale } from '../i18n.js';
 
 export const PV_KINDS = ['PV_MODULE', 'PV_INVERTER'];
 export const PV_KIND_LABEL = { PV_MODULE: t('FV modülü'), PV_INVERTER: t('FV eviricisi (inverter)') };
@@ -190,7 +190,7 @@ export function checkPv(rec, validateSchema) {
   return { errors, warnings };
 }
 
-const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Katalog listesi / önizleme için kısa özet */
 export function pvSummary(rec) {

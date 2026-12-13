@@ -4,10 +4,10 @@ import { unitLabel } from '../prices.js';
 import { contractTotal } from './contract.js';
 import { ICMAL_ROWS, PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
-import { tOut } from '../i18n.js';
+import { tOut, numLocale, getOutLang } from '../i18n.js';
 
-const fm = (v) => (+v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fq = (v) => (+v || 0).toLocaleString('tr-TR', { maximumFractionDigits: 3 });
+const fm = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 });
 
 /**
  * Seçili dönemin hak ediş bölümünü D (PdfDoc) üzerine yazar.

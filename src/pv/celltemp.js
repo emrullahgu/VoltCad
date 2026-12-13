@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // GES verim motoru — hücre (modül) sıcaklığı modelleri (Dalga 3, pvyield). Saf, DOM'suz. Belge: docs/features/pvyield.md
 //
 // Bağıntılar yeniden türetilmiştir; pvlib-python (BSD-3-Clause, © pvlib python Developers) pvlib.temperature
@@ -12,6 +11,7 @@ import { t } from '../i18n.js';
 //    Açık sehpa cam/cam a = −3,47, b = −0,0594, ΔT = 3; cam/polimer a = −3,56, b = −0,075, ΔT = 3 (PVWatts referans zinciri).
 // E: eğik düzlem ışınımı [W/m²] (IAM/kirlenme öncesi, gölge sonrası toplam), Ta: hava sıcaklığı [°C], ws: rüzgâr hızı [m/s].
 // Rüzgâr hızı iklim dosyasında genellikle 10 m yüksekliğindedir; katsayılar bu kabulle seçilmelidir (belgeye bakın).
+import { t } from '../i18n.js';
 
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 

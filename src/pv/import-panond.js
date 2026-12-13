@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // FV modülü (.PAN) ve evirici (.OND) metin dosyası okuyucu (Dalga 2e-6) — saf mantık, DOM yok.
 // Biçim: yaygın simülasyon yazılımının kamuya açık belgelenmiş "anahtar=değer" metin yapısı; nesneler
 //   PVObject_=pvModule … End of PVObject pvModule  (iç içe: PVObject_Commercial=pvCommercial … End of PVObject pvCommercial)
@@ -7,6 +6,7 @@ import { t } from '../i18n.js';
 // dosyaları okunmaz (açık hata). Dosyadaki veri kullanıcının kendi verisidir; VoltCAD bu dosyalardan veritabanı dağıtmaz.
 // Çıktı: src/catalog.js kayıt biçimi (kind PV_MODULE / PV_INVERTER, pv alanı: src/pv/schema.js).
 // Belge: docs/features/pvstrings.md
+import { t } from '../i18n.js';
 
 /** Dosya içeriği → metin (UTF-8; geçersizse Windows-1252) */
 export function decodePvText(data) {

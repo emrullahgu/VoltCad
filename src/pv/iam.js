@@ -1,4 +1,3 @@
-import { t } from '../i18n.js';
 // GES iklim zinciri — geliş açısı değiştiricisi (IAM) (Dalga 3, pvweather). Saf, DOM'suz.
 // Belge: docs/features/pvweather.md
 //
@@ -13,6 +12,7 @@ import { t } from '../i18n.js';
 //  • Yaygın IAM integrali: Marion, B. (2017) "Numerical method for angle-of-incidence correction factors for diffuse
 //    radiation incident photovoltaic modules", Solar Energy 147:344–348.
 // Açılar derece. θ = geliş açısı (AOI); |θ| ≥ 90° → IAM = 0.
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 
