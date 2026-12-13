@@ -277,7 +277,7 @@ registerReportSection((D, ctx = {}) => {
   for (const r of det) {
     D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from)} → ${cfg(r.to)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ' (kabul)' : ''}`, 8, { bold: true, gap: 0.6 });
     for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${CRITERIA[k]} [${statusText(r.criteria[k].status)}]: ${l}`, 7.2, { indent: 4, gap: 0.3 });
-    for (const n of r.notes) D.para(`Not: ${n}`, 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
+    for (const n of r.notes) D.para(tOut('Not: {n}', { n }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => CRITERIA[k]).join(', ') }));
   }
   if (R.selectivity.length) {

@@ -278,7 +278,7 @@ registerReportSection((D, ctx = {}) => {
     if (s.group) { rows.push({ cells: ['', s.group, '', ''], bold: true, fill: '0.93 0.95 0.98' }); continue; }
     rows.push([s.sym, s.formula, s.v == null ? '' : `${f(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`, s.eq ? `(${s.eq})` : '']);
   }
-  D.table([{ t: tOut('Büyüklük'), w: 15 }, { t: tOut('Bağıntı'), w: 60 }, { t: tOut('Değer'), w: 17, align: 'right' }, { t: 'Denk.', w: 8, align: 'center' }], rows, { pt: 7.2, zebra: false });
+  D.table([{ t: tOut('Büyüklük'), w: 15 }, { t: tOut('Bağıntı'), w: 60 }, { t: tOut('Değer'), w: 17, align: 'right' }, { t: tOut('Denk.'), w: 8, align: 'center' }], rows, { pt: 7.2, zebra: false });
   const w = r.weight;
   D.para(tOut('Em = {v} V {v2} Edokunma,{w} = {v3} V — {v4}', { v: f(r.Em, 1), v2: r.checks.touch ? '≤' : '>', w, v3: f(r.Etouch, 1), v4: r.checks.touch ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 9, { bold: true, color: r.checks.touch ? OK : BAD, gap: 0.6 });
   D.para(tOut('Es = {v} V {v2} Eadım,{w} = {v3} V — {v4}', { v: f(r.Es, 1), v2: r.checks.step ? '≤' : '>', w, v3: f(r.Estep, 1), v4: r.checks.step ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 9, { bold: true, color: r.checks.step ? OK : BAD, gap: 0.6 });

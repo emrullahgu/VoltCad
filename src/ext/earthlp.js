@@ -16,6 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
+import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -97,7 +98,7 @@ export function applyRiskClass(cls) {
 const SAMPLE_T = [0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5, 10];
 registerCommand(['TOPRAKYONTEM', 'TOPRAKYÖNTEM', 'EARTHMETHOD'], 'earthmethod');
 registerAction('earthmethod', () => methodDialog());
-registerMenuItem({ label: 'Topraklama yöntemi ve UTp(tf) eğrisi…', kbd: 'TOPRAKYONTEM', run: () => getHost().editor.run('TOPRAKYONTEM') });
+registerMenuItem({ label: t('Topraklama yöntemi ve UTp(tf) eğrisi…'), kbd: 'TOPRAKYONTEM', run: () => getHost().editor.run('TOPRAKYONTEM') });
 
 function methodDialog() {
   const H = getHost(), { h, fmt } = H;
@@ -112,17 +113,17 @@ function methodDialog() {
       const ov = es.profiles?.[id] || null;
       const prof = !id || id === 'manual' ? null : effectiveProfile(id, ov);
       const sel = h('select', { 'data-em': 'method', onchange: (e) => { edit().method = e.target.value || null; persist(); build(); } },
-        h('option', { value: '', selected: !id }, '— seçilmedi (yalnız elle UTp) —'),
+        h('option', { value: '', selected: !id }, t('— seçilmedi (yalnız elle UTp) —')),
         ...METHODS.map((m) => h('option', { value: m.id, selected: m.id === id }, m.label)));
-      const rows = [h('div', { class: 'prop-grid', style: 'grid-template-columns:200px 1fr' }, h('label', {}, 'Proje topraklama yöntemi'), sel)];
+      const rows = [h('div', { class: 'prop-grid', style: 'grid-template-columns:200px 1fr' }, h('label', {}, t('Proje topraklama yöntemi')), sel)];
       if (!prof) {
-        rows.push(h('p', { class: 'note' }, id ? 'Elle yöntem: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz.'
-          : `Yöntem seçilmedi: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz (eski davranış). Eğri için yöntem seçin (önerilen: ${methodLabel(DEFAULT_METHOD)}).`));
+        rows.push(h('p', { class: 'note' }, id ? t('Elle yöntem: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz.')
+          : t('Yöntem seçilmedi: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz (eski davranış). Eğri için yöntem seçin (önerilen: {v}).', { v: methodLabel(DEFAULT_METHOD) })));
         body.replaceChildren(...rows);
         return;
       }
       const cur = () => { const x = edit(); return (x.profiles[id] ||= {}); };
-      const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: 'tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)' }, formatPoints(prof.noktalar));
+      const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }, formatPoints(prof.noktalar));
       const msg = h('div', { class: 'muted', style: 'font-size:11px' });
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
@@ -131,8 +132,8 @@ function methodDialog() {
       const preview = h('div', { class: 'result', 'data-em': 'preview' });
       const showPreview = (p) => {
         preview.replaceChildren(h('table', { class: 'count-table' }, h('tr', {}, h('th', {}, 'tf [s]'), h('th', {}, 'UTp [V]')),
-          ...SAMPLE_T.map((t) => { const r = utpAt(p, t); return h('tr', {}, h('td', { class: 'n' }, fmt(t, 2)), h('td', { class: 'n' }, r.ok ? fmt(r.UTp, 1) + (r.clamped ? ' *' : '') : '—')); })),
-        h('div', { class: 'muted', style: 'font-size:11px' }, '* eğri dışında: uç değerde sabit'));
+          ...SAMPLE_T.map((tl) => { const r = utpAt(p, tl); return h('tr', {}, h('td', { class: 'n' }, fmt(tl, 2)), h('td', { class: 'n' }, r.ok ? fmt(r.UTp, 1) + (r.clamped ? ' *' : '') : '—')); })),
+        h('div', { class: 'muted', style: 'font-size:11px' }, t('* eğri dışında: uç değerde sabit')));
       };
       const applyPts = () => {
         const { points, errors } = parsePoints(txt.value);
@@ -140,7 +141,7 @@ function methodDialog() {
         o.noktalar = points;
         o.kullanici_dogruladi = false; // noktalar değişince doğrulama yenilenmeli
         persist();
-        msg.textContent = errors.length ? errors.join(' · ') : `${points.length} nokta kaydedildi; doğrulama bayrağı kaldırıldı`;
+        msg.textContent = errors.length ? errors.join(' · ') : t('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', { n: points.length });
         build();
       };
       const reset = () => { const x = earthState(); if (x?.profiles?.[id]) { delete x.profiles[id]; persist(); } build(); };
@@ -148,26 +149,25 @@ function methodDialog() {
       rows.push(
         h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, prof.aciklama || ''),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:200px 1fr;margin-top:6px' },
-          h('label', {}, 'Sürüm'), field('surum', 'Sürüm', prof.surum),
-          h('label', {}, 'Kaynak madde / şekil'), field('kaynak_madde', 'Kaynak', prof.kaynak_madde),
-          h('label', {}, 'Doğrulayan'), field('dogrulayan', 'Doğrulayan', prof.dogrulayan)),
-        h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, `UTp(tf) noktaları ${prof.userPoints ? '(proje verisi)' : '(dağıtılan veri)'}`),
+          h('label', {}, t('Sürüm')), field('surum', t('Sürüm'), prof.surum),
+          h('label', {}, t('Kaynak madde / şekil')), field('kaynak_madde', t('Kaynak'), prof.kaynak_madde),
+          h('label', {}, t('Doğrulayan')), field('dogrulayan', t('Doğrulayan'), prof.dogrulayan)),
+        h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('UTp(tf) noktaları {v}', { v: prof.userPoints ? t('(proje verisi)') : t('(dağıtılan veri)') })),
         txt,
         h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
-          h('button', { class: 'btn small', type: 'button', 'data-em': 'apply', onclick: applyPts }, 'Noktaları kaydet'),
-          h('button', { class: 'btn small', type: 'button', onclick: reset }, 'Dağıtılan veriye dön')),
+          h('button', { class: 'btn small', type: 'button', 'data-em': 'apply', onclick: applyPts }, t('Noktaları kaydet')),
+          h('button', { class: 'btn small', type: 'button', onclick: reset }, t('Dağıtılan veriye dön'))),
         msg,
-        h('label', { class: 'chk', style: 'margin-top:6px' }, ver, `Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım (kullanici_dogruladi)${prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : ''}`),
-        prof.kullanici_dogruladi ? h('div', { class: 'ok' }, 'Doğrulandı') : h('div', { class: 'bad' }, 'DOĞRULANMADI — bu eğriyle yapılan hesaplarda TOPRAK.VERI bulgusu üretilir'),
+        h('label', { class: 'chk', style: 'margin-top:6px' }, ver, t('Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım (kullanici_dogruladi){v}', { v: prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : '' })),
+        prof.kullanici_dogruladi ? h('div', { class: 'ok' }, t('Doğrulandı')) : h('div', { class: 'bad' }, t('DOĞRULANMADI — bu eğriyle yapılan hesaplarda TOPRAK.VERI bulgusu üretilir')),
         ...prof.errors.map((e) => h('div', { style: 'color:#c98a00' }, '⚠ ' + e)),
-        h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, 'Önizleme (log-log enterpolasyon)'), preview);
+        h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Önizleme (log-log enterpolasyon)')), preview);
       body.replaceChildren(...rows);
     };
     build();
-    f.append(h('h2', {}, 'Topraklama yöntemi — izin verilen dokunma gerilimi UTp(tf)'), body,
-      h('p', { class: 'note' }, 'Yöntem seçimi projede tek yerdedir; TOPRAKAG (IEEE 80 ağı) ve ileride FV topraklama denetimleri bu profili kullanır. '
-        + 'EN 50522 ile TR Topraklamalar Yönetmeliği eğrileri aynı değildir. Elle girilen UTp her zaman eğriden önce gelir. Standart ve yönetmelik metni kopyalanmamıştır.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+    f.append(h('h2', {}, t('Topraklama yöntemi — izin verilen dokunma gerilimi UTp(tf)')), body,
+      h('p', { class: 'note' }, t('Yöntem seçimi projede tek yerdedir; TOPRAKAG (IEEE 80 ağı) ve ileride FV topraklama denetimleri bu profili kullanır. EN 50522 ile TR Topraklamalar Yönetmeliği eğrileri aynı değildir. Elle girilen UTp her zaman eğriden önce gelir. Standart ve yönetmelik metni kopyalanmamıştır.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }
 
@@ -176,7 +176,7 @@ function methodDialog() {
 // =====================================================================================
 registerCommand(['YILDIRIMRISK', 'YILDIRIMRİSK', 'YKRISK', 'LPRISK'], 'lprisk');
 registerAction('lprisk', () => riskDialog());
-registerMenuItem({ label: 'Yıldırım risk analizi (IEC 62305-2)…', kbd: 'YILDIRIMRISK', run: () => getHost().editor.run('YILDIRIMRISK') });
+registerMenuItem({ label: t('Yıldırım risk analizi (IEC 62305-2)…'), kbd: 'YILDIRIMRISK', run: () => getHost().editor.run('YILDIRIMRISK') });
 
 const selOf = (obj, k, opts, onChange, attrs = {}) => {
   const { h, fmt } = getHost();
@@ -194,59 +194,59 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
   const inp = rs.input;
   const build = () => {
     const g = (...kids) => h('div', { class: 'prop-grid', style: `grid-template-columns:${cols};margin-top:4px` }, ...kids);
-    const sec = (t) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t);
-    const L = (t, title) => h('label', { title }, t);
+    const sec = (tl) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, tl);
+    const L = (tl, title) => h('label', { title }, tl);
     inp.structure ||= {}; inp.measures ||= {}; inp.zones ||= []; inp.lines ||= [];
     const kids = [
-      sec('Yapı ve konum'),
-      g(L('Yer yıldırım yoğunluğu NG [1/km²/yıl]', 'Yerel yıldırım verisi (ölçüm ağı / harita); proje girdisi'), numOf(inp, 'NG', onChange, { 'data-lr': 'NG' }),
+      sec(t('Yapı ve konum')),
+      g(L(t('Yer yıldırım yoğunluğu NG [1/km²/yıl]'), t('Yerel yıldırım verisi (ölçüm ağı / harita); proje girdisi')), numOf(inp, 'NG', onChange, { 'data-lr': 'NG' }),
         L('Boy L [m]'), numOf(inp.structure, 'L', onChange, { 'data-lr': 'L' }),
         L('En W [m]'), numOf(inp.structure, 'W', onChange, { 'data-lr': 'W' }),
-        L('Yükseklik H [m]'), numOf(inp.structure, 'H', onChange, { 'data-lr': 'H' }),
-        L('Çıkıntı yüksekliği Hp [m]', 'Çatıdaki baca / anten gibi yüksek çıkıntı (isteğe bağlı): AD\' = π·(3Hp)²'), numOf(inp.structure, 'Hp', onChange, { placeholder: 'isteğe bağlı' }),
-        L('Konum katsayısı CD'), selOf(inp.structure, 'cd', CD_OPTS, onChange),
-        L('Kabul edilebilir risk RT [1/yıl]', 'L1 için tipik değer 10⁻⁵ (proje / mevzuat kabulü)'), numOf(inp, 'RT', onChange, { placeholder: String(RT_DEFAULT.L1) }),
-        L('Patlama riski / hastane (RC, RM, RW, RZ R1\'e katılır)'), h('input', { type: 'checkbox', checked: !!inp.special, onchange: (e) => { inp.special = e.target.checked; onChange(); } })),
-      sec('Mevcut koruma önlemleri'),
-      g(L('YKS (PB)'), selOf(inp.measures, 'lps', PB_OPTS, onChange, { 'data-lr': 'lps' }),
-        L('Hat girişi eş potansiyel SPD (PEB)'), selOf(inp.measures, 'peb', SPD_OPTS, onChange),
-        L('Yapıdaki toplam kişi nt'), numOf(inp, 'nt', onChange)),
+        L(t('Yükseklik H [m]')), numOf(inp.structure, 'H', onChange, { 'data-lr': 'H' }),
+        L(t('Çıkıntı yüksekliği Hp [m]'), t('Çatıdaki baca / anten gibi yüksek çıkıntı (isteğe bağlı): AD\' = π·(3Hp)²')), numOf(inp.structure, 'Hp', onChange, { placeholder: t('isteğe bağlı') }),
+        L(t('Konum katsayısı CD')), selOf(inp.structure, 'cd', CD_OPTS, onChange),
+        L(t('Kabul edilebilir risk RT [1/yıl]'), t('L1 için tipik değer 10⁻⁵ (proje / mevzuat kabulü)')), numOf(inp, 'RT', onChange, { placeholder: String(RT_DEFAULT.L1) }),
+        L(t('Patlama riski / hastane (RC, RM, RW, RZ R1\'e katılır)')), h('input', { type: 'checkbox', checked: !!inp.special, onchange: (e) => { inp.special = e.target.checked; onChange(); } })),
+      sec(t('Mevcut koruma önlemleri')),
+      g(L(t('YKS (PB)')), selOf(inp.measures, 'lps', PB_OPTS, onChange, { 'data-lr': 'lps' }),
+        L(t('Hat girişi eş potansiyel SPD (PEB)')), selOf(inp.measures, 'peb', SPD_OPTS, onChange),
+        L(t('Yapıdaki toplam kişi nt')), numOf(inp, 'nt', onChange)),
     ];
     inp.zones.forEach((z, i) => {
-      kids.push(h('div', { class: 'row', style: 'margin-top:10px;gap:6px;align-items:center' }, h('b', {}, `Bölge ${i + 1}`),
-        inp.zones.length > 1 ? h('button', { class: 'btn small', type: 'button', onclick: () => { inp.zones.splice(i, 1); build(); onChange(); } }, 'Sil') : null));
+      kids.push(h('div', { class: 'row', style: 'margin-top:10px;gap:6px;align-items:center' }, h('b', {}, t('Bölge {v}', { v: i + 1 })),
+        inp.zones.length > 1 ? h('button', { class: 'btn small', type: 'button', onclick: () => { inp.zones.splice(i, 1); build(); onChange(); } }, t('Sil')) : null));
       kids.push(g(L('Ad'), txtOf(z, 'name', onChange),
-        L('Kişi nz'), numOf(z, 'nz', onChange), L('Bulunma süresi tz [saat/yıl]'), numOf(z, 'tz', onChange),
-        L('Zemin rt'), selOf(z, 'rt', RT_OPTS, onChange), L('Dokunma/adım önlemi PTA'), selOf(z, 'pta', PTA_OPTS, onChange),
-        L('Hat girişi dokunma önlemi PTU'), selOf(z, 'ptu', PTU_OPTS, onChange),
-        L('Yangın önlemi rp'), selOf(z, 'rp', RP_OPTS, onChange), L('Yangın / patlama riski rf'), selOf(z, 'rf', RF_OPTS, onChange),
-        L('Özel tehlike hz'), selOf(z, 'hz', HZ_OPTS, onChange),
-        L('LT (yaralanma kaybı)'), numOf(z, 'LT', onChange, { placeholder: String(LT_DEFAULT) }),
-        L('LF (fiziksel hasar kaybı)'), selOf(z, 'LF', LF_OPTS, onChange), L('LO (iç sistem arızası kaybı)'), selOf(z, 'LO', LO_OPTS, onChange),
-        L('Koordineli SPD (PSPD)'), selOf(z, 'spd', SPD_OPTS, onChange), L('İç kablolama KS3'), selOf(z, 'ks3', KS3_OPTS, onChange),
-        L('İç sistem dayanımı UW [kV]'), numOf(z, 'UW', onChange),
-        L('Yapı ekranı göz genişliği wm1 [m]', 'Boş: ekran yok (KS1 = 1)'), numOf(z, 'wm1', onChange, { placeholder: 'boş: yok' }),
-        L('İç ekran göz genişliği wm2 [m]'), numOf(z, 'wm2', onChange, { placeholder: 'boş: yok' })));
+        L(t('Kişi nz')), numOf(z, 'nz', onChange), L(t('Bulunma süresi tz [saat/yıl]')), numOf(z, 'tz', onChange),
+        L(t('Zemin rt')), selOf(z, 'rt', RT_OPTS, onChange), L(t('Dokunma/adım önlemi PTA')), selOf(z, 'pta', PTA_OPTS, onChange),
+        L(t('Hat girişi dokunma önlemi PTU')), selOf(z, 'ptu', PTU_OPTS, onChange),
+        L(t('Yangın önlemi rp')), selOf(z, 'rp', RP_OPTS, onChange), L(t('Yangın / patlama riski rf')), selOf(z, 'rf', RF_OPTS, onChange),
+        L(t('Özel tehlike hz')), selOf(z, 'hz', HZ_OPTS, onChange),
+        L(t('LT (yaralanma kaybı)')), numOf(z, 'LT', onChange, { placeholder: String(LT_DEFAULT) }),
+        L(t('LF (fiziksel hasar kaybı)')), selOf(z, 'LF', LF_OPTS, onChange), L(t('LO (iç sistem arızası kaybı)')), selOf(z, 'LO', LO_OPTS, onChange),
+        L(t('Koordineli SPD (PSPD)')), selOf(z, 'spd', SPD_OPTS, onChange), L(t('İç kablolama KS3')), selOf(z, 'ks3', KS3_OPTS, onChange),
+        L(t('İç sistem dayanımı UW [kV]')), numOf(z, 'UW', onChange),
+        L(t('Yapı ekranı göz genişliği wm1 [m]'), t('Boş: ekran yok (KS1 = 1)')), numOf(z, 'wm1', onChange, { placeholder: t('boş: yok') }),
+        L(t('İç ekran göz genişliği wm2 [m]')), numOf(z, 'wm2', onChange, { placeholder: t('boş: yok') })));
     });
-    kids.push(h('button', { class: 'btn small', type: 'button', style: 'margin-top:4px', 'data-lr': 'addzone', onclick: () => { inp.zones.push({ ...clone(sampleInput().zones[0]), name: `Z${inp.zones.length + 1}`, nz: 0 }); build(); onChange(); } }, '+ Bölge'));
+    kids.push(h('button', { class: 'btn small', type: 'button', style: 'margin-top:4px', 'data-lr': 'addzone', onclick: () => { inp.zones.push({ ...clone(sampleInput().zones[0]), name: `Z${inp.zones.length + 1}`, nz: 0 }); build(); onChange(); } }, t('+ Bölge')));
     inp.lines.forEach((l, i) => {
-      kids.push(h('div', { class: 'row', style: 'margin-top:10px;gap:6px;align-items:center' }, h('b', {}, `Hat ${i + 1}`),
-        h('button', { class: 'btn small', type: 'button', onclick: () => { inp.lines.splice(i, 1); build(); onChange(); } }, 'Sil')));
+      kids.push(h('div', { class: 'row', style: 'margin-top:10px;gap:6px;align-items:center' }, h('b', {}, t('Hat {v}', { v: i + 1 })),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { inp.lines.splice(i, 1); build(); onChange(); } }, t('Sil'))));
       l.adj ||= null;
       const adjChk = h('input', { type: 'checkbox', checked: !!l.adj, onchange: (e) => { l.adj = e.target.checked ? { L: '', W: '', H: '', cd: 'isolated' } : null; build(); onChange(); } });
       kids.push(g(L('Ad'), txtOf(l, 'name', onChange),
-        L('Tür'), selOf(l, 'type', [{ key: 'power', label: 'Enerji' }, { key: 'telecom', label: 'Haberleşme / veri' }], onChange),
-        L('Uzunluk LL [m]', 'Bilinmiyorsa 1000 m alınır'), numOf(l, 'LL', onChange),
-        L('Tesis CI'), selOf(l, 'ci', CI_OPTS, onChange), L('Çevre CE'), selOf(l, 'ce', CE_OPTS, onChange), L('Hat tipi CT'), selOf(l, 'ct', CT_OPTS, onChange),
-        L('Ekran / topraklama (CLD, CLI)'), h('select', { onchange: (e) => { l.cld = e.target.value; onChange(); } }, ...CLD_OPTS.map((o) => h('option', { value: o.key, selected: l.cld === o.key }, `${o.label} (${o.cld}; ${o.cli})`))),
-        L('Ekran direnci (PLD satırı)'), h('select', { onchange: (e) => { l.shield = e.target.value; onChange(); } }, ...PLD_ROWS.map((o) => h('option', { value: o.key, selected: l.shield === o.key }, o.label))),
-        L('Bağlı donanım dayanımı UW [kV]'), numOf(l, 'UW', onChange),
-        L('Bu hatta PEB (boş: yapı değeri)'), h('select', { onchange: (e) => { l.peb = e.target.value; onChange(); } }, h('option', { value: '', selected: !l.peb }, '— yapı değeri —'), ...SPD_OPTS.map((o) => h('option', { value: o.key, selected: l.peb === o.key }, `${o.label} (${o.v})`))),
-        L('Karşı uçta bitişik yapı (ADJ)'), adjChk));
-      if (l.adj) kids.push(g(L('Bitişik yapı LJ / WJ / HJ [m]'), h('div', { class: 'row', style: 'gap:4px' }, numOf(l.adj, 'L', onChange, { style: 'width:30%' }), numOf(l.adj, 'W', onChange, { style: 'width:30%' }), numOf(l.adj, 'H', onChange, { style: 'width:30%' })),
-        L('Bitişik yapı konumu CDJ'), selOf(l.adj, 'cd', CD_OPTS, onChange)));
+        L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: t('Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
+        L(t('Uzunluk LL [m]'), t('Bilinmiyorsa 1000 m alınır')), numOf(l, 'LL', onChange),
+        L(t('Tesis CI')), selOf(l, 'ci', CI_OPTS, onChange), L(t('Çevre CE')), selOf(l, 'ce', CE_OPTS, onChange), L(t('Hat tipi CT')), selOf(l, 'ct', CT_OPTS, onChange),
+        L(t('Ekran / topraklama (CLD, CLI)')), h('select', { onchange: (e) => { l.cld = e.target.value; onChange(); } }, ...CLD_OPTS.map((o) => h('option', { value: o.key, selected: l.cld === o.key }, `${o.label} (${o.cld}; ${o.cli})`))),
+        L(t('Ekran direnci (PLD satırı)')), h('select', { onchange: (e) => { l.shield = e.target.value; onChange(); } }, ...PLD_ROWS.map((o) => h('option', { value: o.key, selected: l.shield === o.key }, o.label))),
+        L(t('Bağlı donanım dayanımı UW [kV]')), numOf(l, 'UW', onChange),
+        L(t('Bu hatta PEB (boş: yapı değeri)')), h('select', { onchange: (e) => { l.peb = e.target.value; onChange(); } }, h('option', { value: '', selected: !l.peb }, t('— yapı değeri —')), ...SPD_OPTS.map((o) => h('option', { value: o.key, selected: l.peb === o.key }, `${o.label} (${o.v})`))),
+        L(t('Karşı uçta bitişik yapı (ADJ)')), adjChk));
+      if (l.adj) kids.push(g(L(t('Bitişik yapı LJ / WJ / HJ [m]')), h('div', { class: 'row', style: 'gap:4px' }, numOf(l.adj, 'L', onChange, { style: 'width:30%' }), numOf(l.adj, 'W', onChange, { style: 'width:30%' }), numOf(l.adj, 'H', onChange, { style: 'width:30%' })),
+        L(t('Bitişik yapı konumu CDJ')), selOf(l.adj, 'cd', CD_OPTS, onChange)));
     });
-    kids.push(h('button', { class: 'btn small', type: 'button', style: 'margin-top:4px', 'data-lr': 'addline', onclick: () => { inp.lines.push({ ...clone(sampleInput().lines[0]), name: `Hat ${inp.lines.length + 1}` }); build(); onChange(); } }, '+ Hat'));
+    kids.push(h('button', { class: 'btn small', type: 'button', style: 'margin-top:4px', 'data-lr': 'addline', onclick: () => { inp.lines.push({ ...clone(sampleInput().lines[0]), name: t('Hat {v}', { v: inp.lines.length + 1 }) }); build(); onChange(); } }, t('+ Hat')));
     wrap.replaceChildren(...kids);
   };
   build();
@@ -257,40 +257,38 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
 function riskResultNodes(rs, { full = true, onApply = null } = {}) {
   const { h, fmt } = getHost();
   let sel;
-  try { sel = protectionSelection(rs.input); } catch (err) { sel = { ok: false, errors: [`Hesap yapılamadı: ${err?.message || err}`] }; }
+  try { sel = protectionSelection(rs.input); } catch (err) { sel = { ok: false, errors: [t('Hesap yapılamadı: {v}', { v: err?.message || err })] }; }
   if (!sel.ok) return (sel.errors || []).map((e) => h('div', { class: 'bad' }, e));
   const r = sel.base;
   const out = [];
-  out.push(h('div', {}, `AD = ${fmt(r.AD, 0)} m² · ND = ${fmtE(r.ND)} · AM = ${fmtE(r.AM)} m² · NM = ${fmtE(r.NM)} (1/yıl)`));
+  out.push(h('div', {}, t('AD = {AD} m² · ND = {v} · AM = {v2} m² · NM = {v3} (1/yıl)', { AD: fmt(r.AD, 0), v: fmtE(r.ND), v2: fmtE(r.AM), v3: fmtE(r.NM) })));
   if (full) for (const l of r.lines) out.push(h('div', { style: 'font-size:11px' }, `${l.name}: AL = ${fmt(l.AL, 0)} m², NL = ${fmtE(l.NL)}, NI = ${fmtE(l.NI)}${l.NDJ ? `, NDJ = ${fmtE(l.NDJ)}` : ''}; PLD = ${fmt(l.PLD, 3)}, PLI = ${fmt(l.PLI, 3)}, CLD = ${l.CLD}, CLI = ${l.CLI}`));
   const c = r.comp;
   const keys = r.special ? ['RA', 'RB', 'RC', 'RM', 'RU', 'RV', 'RW', 'RZ'] : ['RA', 'RB', 'RU', 'RV'];
   out.push(h('table', { class: 'count-table', style: 'margin-top:6px', 'data-lr': 'components' }, h('tr', {}, ...keys.map((k) => h('th', {}, k))),
     h('tr', {}, ...keys.map((k) => h('td', { class: 'n' }, fmtE(c[k]))))));
-  out.push(h('div', { style: 'margin-top:6px' }, 'R1 = ', h('b', { 'data-lr': 'R1' }, fmtE(r.R1)), ` ${r.tolerable ? '≤' : '>'} RT = ${fmtE(r.RT)}  `, h('span', { class: r.tolerable ? 'ok' : 'bad' }, r.tolerable ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ')));
+  out.push(h('div', { style: 'margin-top:6px' }, 'R1 = ', h('b', { 'data-lr': 'R1' }, fmtE(r.R1)), ` ${r.tolerable ? '≤' : '>'} RT = ${fmtE(r.RT)}  `, h('span', { class: r.tolerable ? 'ok' : 'bad' }, r.tolerable ? t('KABUL EDİLEBİLİR') : t('KABUL EDİLEMEZ'))));
   out.push(h('div', { style: 'margin-top:4px', 'data-lr': 'selection' }, h('span', { class: sel.achieved ? 'ok' : 'bad' }, sel.text)));
-  if (full && sel.trials.length) out.push(h('div', { style: 'font-size:11px;color:var(--muted)' }, 'Denemeler: ' + sel.trials.map((t) => `YKS ${t.cls}: R1 = ${fmtE(t.R1)}`).join(' · ')));
+  if (full && sel.trials.length) out.push(h('div', { style: 'font-size:11px;color:var(--muted)' }, t('Denemeler: ') + sel.trials.map((tl) => `YKS ${tl.cls}: R1 = ${fmtE(tl.R1)}`).join(' · ')));
   if (onApply && !rs.input?.sample && sel.required && ['I', 'II', 'III', 'IV'].includes(sel.cls)) {
     const cur = getHost()?.project?.()?.ext?.[LKEY]?.cls;
     out.push(h('div', { class: 'row', style: 'margin-top:6px;gap:6px;align-items:center' },
-      h('button', { class: 'btn small', type: 'button', 'data-lr': 'apply', onclick: () => onApply(sel.cls) }, `LPS sınıfını YK'ya uygula (${sel.cls})`),
-      h('span', { class: 'muted', style: 'font-size:11px' }, `YK penceresindeki sınıf: ${cur || '—'}; FV SPD seçimi (GESDC) YKS durumunu bu analizden alır`)));
+      h('button', { class: 'btn small', type: 'button', 'data-lr': 'apply', onclick: () => onApply(sel.cls) }, t('LPS sınıfını YK\'ya uygula ({cls})', { cls: sel.cls })),
+      h('span', { class: 'muted', style: 'font-size:11px' }, t('YK penceresindeki sınıf: {cur}; FV SPD seçimi (GESDC) YKS durumunu bu analizden alır', { cur: cur || '—' }))));
   }
   for (const w of r.warnings) out.push(h('div', { style: 'color:#c98a00' }, '⚠ ' + w));
   return out;
 }
 
-const NOTE = 'IEC 62305-2:2010 (Ed. 2) bağıntıları; yalnız insan hayatı kaybı riski R1 hesaplanır (R2–R4 ve ekonomik değerlendirme kapsam dışı). '
-  + 'Katsayı seçenekleri standardın Ek A–C tablolarının sayısal değerleridir; tablo/madde numaraları lisanslı metinden doğrulanmalıdır. '
-  + 'Tüm girdiler proje girdisidir; başlangıç verisi KURGUSAL bir örnektir. Önerilen sınıf, sınıf IV → I sırasıyla eşleşen eş potansiyel bağlama SPD\'si ile ilk R1 ≤ RT sağlayan sınıftır.';
+const NOTE_SRC = N_('IEC 62305-2:2010 (Ed. 2) bağıntıları; yalnız insan hayatı kaybı riski R1 hesaplanır (R2–R4 ve ekonomik değerlendirme kapsam dışı). Katsayı seçenekleri standardın Ek A–C tablolarının sayısal değerleridir; tablo/madde numaraları lisanslı metinden doğrulanmalıdır. Tüm girdiler proje girdisidir; başlangıç verisi KURGUSAL bir örnektir. Önerilen sınıf, sınıf IV → I sırasıyla eşleşen eş potansiyel bağlama SPD\'si ile ilk R1 ≤ RT sağlayan sınıftır.');
+const NOTE = t(NOTE_SRC);
 
-const SAMPLE_NOTE = 'Gösterilen değerler KURGUSAL örnek veridir; proje sonucu sayılmaz (FV SPD seçimi, YK ve bulgular bu örneği kullanmaz). '
-  + 'Bir alanı değiştirdiğinizde girdiler projeye kaydedilir.';
+const SAMPLE_NOTE = t('Gösterilen değerler KURGUSAL örnek veridir; proje sonucu sayılmaz (FV SPD seçimi, YK ve bulgular bu örneği kullanmaz). Bir alanı değiştirdiğinizde girdiler projeye kaydedilir.');
 
 function applyAndToast(cls) {
   const H = getHost();
-  if (applyRiskClass(cls)) H.toast?.(`YK LPS sınıfı ${cls} olarak ayarlandı (IEC 62305-2 risk analizi)`);
-  else H.toast?.('LPS sınıfı uygulanamadı (proje yok)', true);
+  if (applyRiskClass(cls)) H.toast?.(t('YK LPS sınıfı {cls} olarak ayarlandı (IEC 62305-2 risk analizi)', { cls }));
+  else H.toast?.(t('LPS sınıfı uygulanamadı (proje yok)'), true);
 }
 
 function riskDialog() {
@@ -304,15 +302,15 @@ function riskDialog() {
     const render = () => res.replaceChildren(...riskResultNodes(rs, { onApply: (c) => { applyAndToast(c); render(); } }));
     const upd = () => { commitRisk(rs); render(); };
     const rep = h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; commitRisk(rs); } });
-    f.append(h('h2', {}, 'Yıldırım risk analizi — IEC 62305-2 (R1)'),
+    f.append(h('h2', {}, t('Yıldırım risk analizi — IEC 62305-2 (R1)')),
       h('div', { style: 'max-height:42vh;overflow:auto;padding-right:6px' }, riskForm(rs, upd)),
       res,
-      h('label', { class: 'chk' }, rep, 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'),
+      h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')),
       rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:#c98a00' }, SAMPLE_NOTE) : null,
       h('p', { class: 'note' }, NOTE),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); if (getHost()?.project?.()?.ext?.[LKEY]?.risk === rs) persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, 'Örnek veriye dön'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); if (getHost()?.project?.()?.ext?.[LKEY]?.risk === rs) persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, t('Örnek veriye dön')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
     render();
   }).then((v) => { dlg?.classList.remove('wide'); return v; });
 }
@@ -322,7 +320,7 @@ function riskDialog() {
 // =====================================================================================
 registerCalc({
   key: 'lprisk',
-  label: 'Yıldırım risk analizi (IEC 62305-2)',
+  label: t('Yıldırım risk analizi (IEC 62305-2)'),
   render() {
     const H = getHost(), { h } = H;
     const rs = riskState();
@@ -331,11 +329,11 @@ registerCalc({
     const upd = () => { commitRisk(rs); render(); };
     const wrap = h('div', {}, riskForm(rs, upd, { cols: 'minmax(0,1.4fr) minmax(84px,1fr)' }), res,
       rs.input.sample ? h('p', { class: 'note', style: 'color:#c98a00' }, SAMPLE_NOTE) : null,
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; commitRisk(rs); } }), 'Elektrik hesap raporuna ekle'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; commitRisk(rs); } }), t('Elektrik hesap raporuna ekle')),
       h('div', { class: 'row', style: 'gap:6px;margin-top:6px' },
-        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YILDIRIMRISK') }, 'Geniş pencere (YILDIRIMRISK)'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YK') }, 'Yıldırım komutları (YK)'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TOPRAKYONTEM') }, 'Topraklama yöntemi')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YILDIRIMRISK') }, t('Geniş pencere (YILDIRIMRISK)')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YK') }, t('Yıldırım komutları (YK)')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TOPRAKYONTEM') }, t('Topraklama yöntemi'))),
       h('p', { class: 'note' }, NOTE));
     render();
     return wrap;
@@ -349,39 +347,39 @@ const OKC = '0.05 0.5 0.2', BADC = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 registerReportSection((D, ctx = {}) => {
   const rs = getHost()?.project?.()?.ext?.[LKEY]?.risk;
   if (!rs?.report || !rs.input) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const E = (v) => fmtE(v, 2, true);
-  D.heading('Yıldırım risk analizi — IEC 62305-2:2010 (insan hayatı kaybı R1)', 2);
+  D.heading(tOut('Yıldırım risk analizi — IEC 62305-2:2010 (insan hayatı kaybı R1)'), 2);
   let sel;
   try { sel = protectionSelection(rs.input, { plain: true }); } catch (err) { sel = { ok: false, errors: [String(err?.message || err)] }; }
-  if (rs.input.sample) D.para('Uyarı: girdiler KURGUSAL örnek veridir — proje sonucu değildir.', 8.5, { color: WARNC, gap: 0.6 });
+  if (rs.input.sample) D.para(tOut('Uyarı: girdiler KURGUSAL örnek veridir — proje sonucu değildir.'), 8.5, { color: WARNC, gap: 0.6 });
   if (!sel.ok) {
-    D.para('Hesap yapılamadı: ' + (sel.errors || []).join('; '), 9, { color: BADC });
-    ctx.issues?.push('Yıldırım risk analizi: girdiler eksik/hatalı');
+    D.para(tOut('Hesap yapılamadı: ') + (sel.errors || []).join('; '), 9, { color: BADC });
+    ctx.issues?.push(tOut('Yıldırım risk analizi: girdiler eksik/hatalı'));
     return;
   }
   const r = sel.base, s = rs.input.structure || {};
   const lab = (opts, k) => opts.find((o) => o.key === k)?.label || String(k ?? '—');
   D.kv([
-    ['Yer yıldırım yoğunluğu NG', `${f(r.NG, 2)} 1/km²/yıl (proje girdisi)`],
-    ['Yapı', `L × W × H = ${f(num(s.L), 2)} × ${f(num(s.W), 2)} × ${f(num(s.H), 2)} m; CD = ${f(r.CD, 2)} (${lab(CD_OPTS, s.cd)})`],
-    ['Toplama alanları', `AD = ${f(r.AD, 0)} m², AM = ${E(r.AM)} m²`],
-    ['Tehlikeli olay sayıları', `ND = ${E(r.ND)}, NM = ${E(r.NM)} 1/yıl`],
-    ['Mevcut önlemler', `${lab(PB_OPTS, rs.input.measures?.lps)} (PB = ${f(r.PB, 3)}), PEB = ${f(r.PEB, 3)}`],
-    ['Kabul edilebilir risk', `RT = ${E(r.RT)} 1/yıl`],
+    [tOut('Yer yıldırım yoğunluğu NG'), tOut('{v} 1/km²/yıl (proje girdisi)', { v: f(r.NG, 2) })],
+    [tOut('Yapı'), `L × W × H = ${f(num(s.L), 2)} × ${f(num(s.W), 2)} × ${f(num(s.H), 2)} m; CD = ${f(r.CD, 2)} (${lab(CD_OPTS, s.cd)})`],
+    [tOut('Toplama alanları'), `AD = ${f(r.AD, 0)} m², AM = ${E(r.AM)} m²`],
+    [tOut('Tehlikeli olay sayıları'), tOut('ND = {v}, NM = {v2} 1/yıl', { v: E(r.ND), v2: E(r.NM) })],
+    [tOut('Mevcut önlemler'), `${lab(PB_OPTS, rs.input.measures?.lps)} (PB = ${f(r.PB, 3)}), PEB = ${f(r.PEB, 3)}`],
+    [tOut('Kabul edilebilir risk'), tOut('RT = {v} 1/yıl', { v: E(r.RT) })],
   ], 8.5, 40);
   const rows = r.lines.map((l) => [l.name, `${f(l.LL, 0)} m`, E(l.NL), E(l.NI), f(l.PLD, 3), f(l.PLI, 3), `${l.CLD} / ${l.CLI}`]);
-  if (rows.length) D.table([{ t: 'Hat', w: 26 }, { t: 'LL', w: 10, align: 'right' }, { t: 'NL', w: 14, align: 'right' }, { t: 'NI', w: 14, align: 'right' }, { t: 'PLD', w: 10, align: 'right' }, { t: 'PLI', w: 10, align: 'right' }, { t: 'CLD/CLI', w: 16, align: 'center' }], rows, { pt: 7.4 });
+  if (rows.length) D.table([{ t: tOut('Hat'), w: 26 }, { t: 'LL', w: 10, align: 'right' }, { t: 'NL', w: 14, align: 'right' }, { t: 'NI', w: 14, align: 'right' }, { t: 'PLD', w: 10, align: 'right' }, { t: 'PLI', w: 10, align: 'right' }, { t: 'CLD/CLI', w: 16, align: 'center' }], rows, { pt: 7.4 });
   const keys = ['RA', 'RB', 'RC', 'RM', 'RU', 'RV', 'RW', 'RZ'];
-  D.table([{ t: 'Bileşen', w: 20 }, { t: 'Değer [1/yıl]', w: 30, align: 'right' }, { t: 'R1\'e katılır', w: 50 }],
-    keys.map((k) => [k, E(r.comp[k]), ['RA', 'RB', 'RU', 'RV'].includes(k) || r.special ? 'evet' : 'hayır (patlama riski / hastane değil)']), { pt: 7.4 });
-  D.para(`R1 = ${E(r.R1)} ${r.tolerable ? '≤' : '>'} RT = ${E(r.RT)} — ${r.tolerable ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ (önlem gerekir)'}`, 9, { bold: true, color: r.tolerable ? OKC : BADC, gap: 0.6 });
-  D.para(`Önlem: ${sel.text}${sel.trials.length ? ' — denemeler: ' + sel.trials.map((t) => `YKS ${t.cls}: R1 = ${E(t.R1)}`).join('; ') : ''}`, 8.5, { color: sel.achieved ? OKC : BADC, gap: 0.6 });
+  D.table([{ t: tOut('Bileşen'), w: 20 }, { t: tOut('Değer [1/yıl]'), w: 30, align: 'right' }, { t: tOut('R1\'e katılır'), w: 50 }],
+    keys.map((k) => [k, E(r.comp[k]), ['RA', 'RB', 'RU', 'RV'].includes(k) || r.special ? tOut('evet') : tOut('hayır (patlama riski / hastane değil)')]), { pt: 7.4 });
+  D.para(`R1 = ${E(r.R1)} ${r.tolerable ? '≤' : '>'} RT = ${E(r.RT)} — ${r.tolerable ? tOut('KABUL EDİLEBİLİR') : tOut('KABUL EDİLEMEZ (önlem gerekir)')}`, 9, { bold: true, color: r.tolerable ? OKC : BADC, gap: 0.6 });
+  D.para(tOut('Önlem: {text}{v}', { text: sel.text, v: sel.trials.length ? tOut(' — denemeler: ') + sel.trials.map((tl) => `YKS ${tl.cls}: R1 = ${E(tl.R1)}`).join('; ') : '' }), 8.5, { color: sel.achieved ? OKC : BADC, gap: 0.6 });
   const lt = getHost()?.project?.()?.ext?.[LKEY];
-  if (sel.required && sel.cls && lt?.cls) D.para(`YK penceresindeki LPS sınıfı: ${lt.cls} (risk analizi önerisi: ${sel.cls})`, 8.5, { gap: 0.6 });
-  if (!r.tolerable) ctx.issues?.push(`Yıldırım risk analizi: R1 = ${E(r.R1)} > RT = ${E(r.RT)} (mevcut önlemlerle)`);
-  for (const w of r.warnings) D.para('Uyarı: ' + w, 8, { color: WARNC, gap: 0.4 });
-  D.para(NOTE, 7.6, { color: '0.3 0.3 0.35' });
+  if (sel.required && sel.cls && lt?.cls) D.para(tOut('YK penceresindeki LPS sınıfı: {cls} (risk analizi önerisi: {cls2})', { cls: lt.cls, cls2: sel.cls }), 8.5, { gap: 0.6 });
+  if (!r.tolerable) ctx.issues?.push(tOut('Yıldırım risk analizi: R1 = {v} > RT = {v2} (mevcut önlemlerle)', { v: E(r.R1), v2: E(r.RT) }));
+  for (const w of r.warnings) D.para(tOut('Uyarı: ') + w, 8, { color: WARNC, gap: 0.4 });
+  D.para(tOut(NOTE_SRC), 7.6, { color: '0.3 0.3 0.35' });
 });
 
 export const _test = { riskForm, riskResultNodes, methodLabel, PROFILE_IDS };
