@@ -931,7 +931,7 @@ export function blockify(doc, opts = {}) {
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
       if (m.T.n > 1) continue;
-      suspicious.push({ ...m, reason: t('tek'), detail: t('tek nesneli sembol: aynı türdeki her nesneyle eşleşir — doğrulayın'), convertible: true });
+      suspicious.push({ ...m, reason: 'tek', detail: t('tek nesneli sembol: aynı türdeki her nesneyle eşleşir — doğrulayın'), convertible: true });
       matches.splice(i, 1);
     }
   }

@@ -223,25 +223,26 @@ const pos0 = (v) => (v == null || v >= 0 ? null : t('0 veya büyük olmalı'));
 const frac = (v) => (v == null || (v > 0 && v <= 1) ? null : t('0 < değer ≤ 1'));
 
 /** Devre alanları (sütun anahtarı = devre nesnesi alanı) */
+/** xh: XLSX başlığı — sabit Türkçe (dilden bağımsız; içe aktarmada sütun eşleme anahtarı), label arayüz dilinde */
 export const CIRCUIT_FIELDS = [
-  { key: 'no', label: t('Devre'), type: 'text', width: 60, validate: (v) => (String(v).trim() ? null : t('boş olamaz')) },
-  { key: 'desc', label: t('Açıklama'), type: 'text', width: 180 },
-  { key: 'kind', label: t('Tür'), type: 'enum', width: 120, options: Object.entries(PANEL_KINDS).map(([value, label]) => ({ value, label })), nullable: true },
-  { key: 'phase', label: t('Faz'), type: 'enum', width: 55, options: PHASES },
+  { key: 'no', label: t('Devre'), xh: 'Devre', type: 'text', width: 60, validate: (v) => (String(v).trim() ? null : t('boş olamaz')) },
+  { key: 'desc', label: t('Açıklama'), xh: 'Açıklama', type: 'text', width: 180 },
+  { key: 'kind', label: t('Tür'), xh: 'Tür', type: 'enum', width: 120, options: Object.entries(PANEL_KINDS).map(([value, label]) => ({ value, label })), nullable: true },
+  { key: 'phase', label: t('Faz'), xh: 'Faz', type: 'enum', width: 55, options: PHASES },
   { key: 'P', label: 'P', unit: 'kW', type: 'num', width: 70, min: 0 },
   { key: 'cos', label: 'cos φ', type: 'num', width: 60, validate: frac },
   { key: 'eta', label: 'η', type: 'num', width: 55, nullable: true, validate: frac, title: t('Motor verimi (boş: varsayılan)') },
   { key: 'kst', label: 'Ist/In', type: 'num', width: 60, nullable: true, validate: pos0, title: t('Motor kalkış akımı oranı (boş: varsayılan)') },
   { key: 'L', label: 'L', unit: 'm', type: 'num', width: 60, min: 0 },
-  { key: 'cable', label: t('Kablo'), type: 'text', width: 110 },
+  { key: 'cable', label: t('Kablo'), xh: 'Kablo', type: 'text', width: 110 },
   { key: 'S', label: 'S', unit: 'mm²', type: 'num', width: 60, validate: (v) => (v > 0 ? null : t('sıfırdan büyük olmalı')) },
-  { key: 'mat', label: t('İletken'), type: 'enum', width: 60, options: ['Cu', 'Al'], nullable: true },
-  { key: 'curve', label: t('Eğri'), type: 'enum', width: 50, options: CURVE_OPTS },
+  { key: 'mat', label: t('İletken'), xh: 'İletken', type: 'enum', width: 60, options: ['Cu', 'Al'], nullable: true },
+  { key: 'curve', label: t('Eğri'), xh: 'Eğri', type: 'enum', width: 50, options: CURVE_OPTS },
   { key: 'In', label: 'In', unit: 'A', type: 'num', width: 55, min: 0, title: t('0: otomatik (sonraki standart değer)') },
-  { key: 'rcd', label: t('KAK'), type: 'bool', width: 45 },
+  { key: 'rcd', label: t('KAK'), xh: 'KAK', type: 'bool', width: 45 },
   { key: 'rcdIdn', label: 'IΔn', unit: 'mA', type: 'num', width: 55, nullable: true, validate: pos0 },
-  { key: 'rcdType', label: t('KAK tipi'), type: 'enum', width: 60, options: RCD_TYPES, nullable: true },
-  { key: 'catalogId', label: t('Katalog'), type: 'text', width: 120 },
+  { key: 'rcdType', label: t('KAK tipi'), xh: 'KAK tipi', type: 'enum', width: 60, options: RCD_TYPES, nullable: true },
+  { key: 'catalogId', label: t('Katalog'), xh: 'Katalog', type: 'text', width: 120 },
 ];
 
 /**
@@ -263,7 +264,7 @@ export function circuitSource(project, { panels = null } = {}) {
   });
   const columns = [
     { key: 'panel', label: t('Pano'), xh: 'PANO', type: 'text', readOnly: true, width: 80 },
-    ...CIRCUIT_FIELDS.map((f) => ({ ...f, xh: f.label + (f.unit ? ` [${f.unit}]` : ''), get: (r) => { const v = r.c[f.key]; return f.type === 'num' ? (v === '' || v == null || !Number.isFinite(+v) ? (f.nullable ? null : 0) : +v) : f.type === 'bool' ? !!v : f.type === 'enum' ? (v === '' ? null : v ?? null) : v ?? ''; } })),
+    ...CIRCUIT_FIELDS.map((f) => ({ ...f, xh: (f.xh ?? f.label) + (f.unit ? ` [${f.unit}]` : ''), get: (r) => { const v = r.c[f.key]; return f.type === 'num' ? (v === '' || v == null || !Number.isFinite(+v) ? (f.nullable ? null : 0) : +v) : f.type === 'bool' ? !!v : f.type === 'enum' ? (v === '' ? null : v ?? null) : v ?? ''; } })),
     { key: 'calc:I', label: 'Ib', unit: 'A', xh: 'Ib [A]', type: 'num', digits: 2, readOnly: true, nullable: true, width: 60, get: (r) => r.calc?.I ?? null },
     { key: 'calc:InUsed', label: t('In (seçilen)'), unit: 'A', xh: 'In seçilen [A]', type: 'num', readOnly: true, nullable: true, width: 70, get: (r) => r.calc?.InUsed ?? null },
     { key: 'calc:pct', label: '%e', xh: '%e', type: 'num', digits: 2, readOnly: true, nullable: true, width: 55, get: (r) => r.calc?.pct ?? null },
@@ -320,18 +321,18 @@ export function applyCircuitPatches(project, patches, side = 'after') {
 // ---------------------------------------------------------------- katalog
 
 const catGet = (path) => (r) => { let o = r.rec; for (const p of path) o = o?.[p]; return o ?? null; };
-/** Katalog sütunları: [anahtar, etiket, yol, tür] */
+/** Katalog sütunları: [anahtar, etiket (arayüz), yol, tür, genişlik, XLSX başlığı (sabit, dilden bağımsız: içe aktarma eşlemesi)] */
 const CAT_COLS = [
-  ['description', t('Açıklama'), ['description'], 'text', 260],
-  ['manufacturer', t('Üretici'), ['manufacturer'], 'text', 120],
-  ['partNo', t('Parça no'), ['partNo'], 'text', 120],
-  ['series', t('Seri'), ['series'], 'text', 100],
-  ['maker', t('Tedarikçi'), ['commercial', 'maker'], 'text', 110],
-  ['orderNo', t('Sipariş no'), ['commercial', 'orderNo'], 'text', 110],
-  ['price', t('Fiyat'), ['commercial', 'price'], 'num', 80],
-  ['currency', t('Para birimi'), ['commercial', 'currency'], 'text', 70],
-  ['unit', t('Birim'), ['commercial', 'unit'], 'text', 60],
-  ['poz_no', t('Poz no'), ['commercial', 'poz_no'], 'text', 100],
+  ['description', t('Açıklama'), ['description'], 'text', 260, 'Açıklama'],
+  ['manufacturer', t('Üretici'), ['manufacturer'], 'text', 120, 'Üretici'],
+  ['partNo', t('Parça no'), ['partNo'], 'text', 120, 'Parça no'],
+  ['series', t('Seri'), ['series'], 'text', 100, 'Seri'],
+  ['maker', t('Tedarikçi'), ['commercial', 'maker'], 'text', 110, 'Tedarikçi'],
+  ['orderNo', t('Sipariş no'), ['commercial', 'orderNo'], 'text', 110, 'Sipariş no'],
+  ['price', t('Fiyat'), ['commercial', 'price'], 'num', 80, 'Fiyat'],
+  ['currency', t('Para birimi'), ['commercial', 'currency'], 'text', 70, 'Para birimi'],
+  ['unit', t('Birim'), ['commercial', 'unit'], 'text', 60, 'Birim'],
+  ['poz_no', t('Poz no'), ['commercial', 'poz_no'], 'text', 100, 'Poz no'],
 ];
 /**
  * Katalog kaydı kaynağı (CatalogStore.entries()); jenerik kayıtlar salt okunurdur (proje / kullanıcı katmanı düzenlenir).
@@ -344,8 +345,8 @@ export function catalogSource(entries, { kind = null } = {}) {
     { key: 'id', label: t('Kimlik'), xh: 'ID', type: 'text', readOnly: true, width: 160, get: (r) => r.rec.id },
     { key: 'layer', label: t('Katman'), xh: 'KATMAN', type: 'text', readOnly: true, width: 90, get: (r) => LAYER_LABEL[r.layer] || r.layer },
     { key: 'kind', label: t('Tür'), xh: 'TUR', type: 'text', readOnly: true, width: 70, get: (r) => r.rec.kind, title: Object.entries(CAT_KINDS).map(([k, v]) => `${k}: ${v}`).join(', ') },
-    ...CAT_COLS.map(([key, label, path, type, width]) => ({
-      key, label, xh: label, type, width, readOnly: ro, get: catGet(path), nullable: type === 'num',
+    ...CAT_COLS.map(([key, label, path, type, width, xh]) => ({
+      key, label, xh, type, width, readOnly: ro, get: catGet(path), nullable: type === 'num',
       validate: key === 'description' ? (v) => (String(v).trim() ? null : t('boş olamaz')) : type === 'num' ? (v) => (v == null || v >= 0 ? null : t('negatif olamaz')) : null,
       path,
     })),

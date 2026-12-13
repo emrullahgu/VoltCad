@@ -15,7 +15,7 @@
 import { cellAddress } from './projstruct.js';
 import {
   projectModel, functionOrder, insertMatrix, applyM, pinWorld, symbolSize, setAttr, contactCounts, capacityExcess, pinClashes,
-  FN_KINDS, CONTACT_ORDER, CREF_TAG, STAR_TAG, ATTR_PLACE, pinsText,
+  FN_KINDS, fnShortOut, CONTACT_ORDER, CREF_TAG, STAR_TAG, ATTR_PLACE, pinsText,
 } from './devices.js';
 import { getTag } from './devtag.js';
 import { natural } from './refdes.js';
@@ -136,7 +136,7 @@ export function imageEntities(dev, rows, opt = {}) {
     const y = y0 - (i + 0.5) * rh;
     out.push(...glyph(r.kind, bx - 0.2 * s, y, rh, P));
     const T = (x, str, ha) => ({ type: 'TEXT', ...P, text: str, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: ha, valign: 2 });
-    out.push(T(bx - 0.02 * s, r.pins || (r.used ? '?' : FN_KINDS[r.kind].short), 0));
+    out.push(T(bx - 0.02 * s, r.pins || (r.used ? '?' : fnShortOut(r.kind)), 0));
     if (r.addr) out.push(T(bx - 0.35 * s + w, r.addr, 2));
   });
   return out;

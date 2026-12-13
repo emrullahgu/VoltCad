@@ -13,7 +13,7 @@
 // yardımcı kontaklarda ilk hane sıra no, ikinci hane işlev (açan 1-2, kapayan 3-4, değişken 1-2-4). Madde/ek no baskıya
 // göre doğrulanmalıdır; numaralar proje kabulüdür ve BN özniteliğiyle elle değiştirilebilir.
 import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS } from './symbols.js';
-import { t } from './i18n.js';
+import { t, tOut } from './i18n.js';
 import { getTag, productLevels, ownStructure, effectiveBlockName, DT_TAG, FN_TAG, LOC_TAG } from './devtag.js';
 import { inherit, formatRefdes, natural, upCode } from './refdes.js';
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
@@ -46,6 +46,25 @@ export const FN_KINDS = {
   drive: { label: t('Frekans dönüştürücü'), short: t('Sürücü'), main: true, pins: ['L1', 'L2', 'L3', 'U', 'V', 'W'] },
 };
 export const KIND_KEYS = Object.keys(FN_KINDS);
+/** Çizime yazılan kısa tür adı (kontak görüntüsü TEXT'i): belgenin çıktı dili — FN_KINDS[].short arayüz dilindedir */
+const SHORT_OUT = {
+  coil: () => tOut('Bobin'),
+  power: () => tOut('Ana'),
+  no: () => 'NO',
+  nc: () => 'NC',
+  co: () => 'CO',
+  pbno: () => tOut('Buton NO'),
+  pbnc: () => tOut('Buton NC'),
+  lamp: () => tOut('Lamba'),
+  motor: () => tOut('Motor'),
+  terminal: () => tOut('Klemens'),
+  interrupt: () => tOut('Kesinti'),
+  pe: () => 'PE',
+  trip: () => tOut('Açtırıcı'),
+  drive: () => tOut('Sürücü'),
+};
+export function fnShortOut(kind) { return SHORT_OUT[kind]?.() ?? FN_KINDS[kind]?.short ?? String(kind ?? ''); }
+
 /** Kontak görüntüsü sırası */
 export const CONTACT_ORDER = ['power', 'no', 'nc', 'co'];
 /** Yardımcı kontak sıra noları paylaşılan kontak türleri (ana kontaklar kutup sırasıyla ayrı numaralanır) */
