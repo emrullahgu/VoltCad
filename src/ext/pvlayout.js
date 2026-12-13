@@ -15,6 +15,7 @@ import { sunPosition, equationOfTime } from '../pv/sun.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
+import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'pvlayout';
 export const MOD_BLOCK = 'VC_FV_MODUL';
@@ -54,7 +55,7 @@ function nextLayoutNo(s) {
   const used = new Set(s.layouts.map((l) => l.id));
   const H = getHost();
   for (const doc of new Set([H?.modelDoc, H?.doc].filter(Boolean))) {
-    try { for (const id of doc.order || []) { const t = doc.items.get(id)?.e?.pvLayout; if (t) used.add(t); } } catch { /* belge yok */ }
+    try { for (const id of doc.order || []) { const tt = doc.items.get(id)?.e?.pvLayout; if (tt) used.add(tt); } } catch { /* belge yok */ }
   }
   let n = Math.max(+s.seq || 0, 0) + 1;
   for (const id of used) { const m = /^gy-(\d+)$/.exec(id); if (m && +m[1] >= n) n = +m[1] + 1; }
@@ -71,8 +72,8 @@ export function newLayout(geom, name = null) {
   p.lat = s.site?.lat ?? p.lat; p.lon = s.site?.lon ?? null; p.tz = s.site?.tz ?? 3;
   p.azimuth = defaultAzimuth(p.lat);
   const L = {
-    id: `gy-${n}`, name: name || `GES yerleşimi ${n}`, geom: clone(geom), prm: p,
-    module: { ...SAMPLE_MODULE, sample: true, label: 'Örnek modül (kurgusal ölçüler)' },
+    id: `gy-${n}`, name: name || tOut('GES yerleşimi {no}', { no: n }), geom: clone(geom), prm: p,
+    module: { ...SAMPLE_MODULE, sample: true, label: tOut('Örnek modül (kurgusal ölçüler)') },
     strings: { source: 'manual', designId: null, ns: 20, stringsPerMppt: 2, mppts: 2, nInv: 1 },
     cab: { ...CABLING_DEFAULTS }, struct: { ...STRUCT_DEFAULTS }, targets: [], report: false, placed: false, last: null,
   };
@@ -98,7 +99,7 @@ function catalogDims(id) {
 /** Yerleşimi STRING tasarımına bağlar: Pmax ve (varsa) ölçüler modülden, Ns/Np/MPPT/evirici düzeni tasarımdan */
 export function linkDesign(L, d, dims = null) {
   L.strings = { ...L.strings, source: 'design', designId: d.id };
-  if (d.module?.Pmax_W) L.module = { ...L.module, Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || 'Tasarım modülü', catId: d.moduleId || null, sample: false };
+  if (d.module?.Pmax_W) L.module = { ...L.module, Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null, sample: false };
   const dm = dims || (d.moduleId ? catalogDims(d.moduleId) : null);
   if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog' });
   return L;
@@ -166,7 +167,7 @@ export function layoutEntities(L, res, k = toM()) {
     const s = strOf.get(m.id);
     E.push({ type: 'INSERT', layer: LAYERS.mod, colorIndex: s ? INV_COLORS[s.inv % INV_COLORS.length] : 256, name: MOD_BLOCK, insertionPoint: { x: x * inv, y: y * inv, z: 0 }, xScale: m.w * inv, yScale: m.d * inv, zScale: 1, rotation: rot, columnCount: 1, rowCount: 1, pvLayout: L.id, pvString: s ? s.id : '' });
   }
-  for (const t of layout.tables) E.push({ type: 'LWPOLYLINE', layer: LAYERS.table, colorIndex: 256, flag: 1, constantWidth: 0, vertices: t.corners.map(([x, y]) => ({ x: x * inv, y: y * inv, bulge: 0 })), pvLayout: L.id });
+  for (const tt of layout.tables) E.push({ type: 'LWPOLYLINE', layer: LAYERS.table, colorIndex: 256, flag: 1, constantWidth: 0, vertices: tt.corners.map(([x, y]) => ({ x: x * inv, y: y * inv, bulge: 0 })), pvLayout: L.id });
   if (cabling?.ok) {
     const F = layout.frame, cu = Math.cos(F.thetaU), su = Math.sin(F.thetaU);
     const W = (u, v) => [(u * cu - v * su) * inv, (u * su + v * cu) * inv];
@@ -196,7 +197,7 @@ export function placeLayout(doc, L, k = toM()) {
   ensureBlock(doc); ensureLayers(doc);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
   const ents = layoutEntities(L, res, k);
-  doc.commit(`FV yerleşimi: ${L.name}`, [
+  doc.commit(t('FV yerleşimi: {name}', { name: L.name }), [
     ...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })),
     ...ents.map((e) => ({ id: newId(), before: null, after: e })),
   ]);
@@ -247,89 +248,89 @@ function view(L0 = null, { onPlace = null } = {}) {
   const wrap = h('div', { 'data-pvl': 'root' });
   const build = () => {
     const s = pvlStore();
-    if (!s.layouts.length) { wrap.replaceChildren(h('p', { class: 'muted' }, 'Henüz yerleşim yok: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri seçip GESYERLES komutunu çalıştırın.'), pitchView()); return; }
+    if (!s.layouts.length) { wrap.replaceChildren(h('p', { class: 'muted' }, t('Henüz yerleşim yok: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri seçip GESYERLES komutunu çalıştırın.')), pitchView()); return; }
     const L = L0 || s.layouts.find((x) => x.id === (curId || s.cur)) || s.layouts[0];
     curId = s.cur = L.id;
     const out = h('div', { 'data-pvl': 'result' });
     const update = () => { persist(); render(); };
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const sec = (tt) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tt));
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
     const num = (o, kk, a = {}, title = null) => h('input', { type: 'number', step: 'any', value: o[kk] == null ? '' : String(o[kk]), 'data-k': kk, title, ...a, oninput: (e) => { o[kk] = e.target.value === '' ? null : +e.target.value; update(); } });
-    const sel = (o, kk, opts, after = update) => h('select', { 'data-k': kk, onchange: (e) => { o[kk] = e.target.value; after(); } }, ...opts.map(([v, t]) => h('option', { value: v, selected: String(o[kk]) === String(v) }, t)));
+    const sel = (o, kk, opts, after = update) => h('select', { 'data-k': kk, onchange: (e) => { o[kk] = e.target.value; after(); } }, ...opts.map(([v, tt]) => h('option', { value: v, selected: String(o[kk]) === String(v) }, tt)));
     const chk = (o, kk, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[kk], 'data-k': kk, onchange: (e) => { o[kk] = e.target.checked; update(); } }), label);
     const P = L.prm;
 
-    sec('Yerleşim');
-    if (!L0) add('Kayıt', h('select', { 'data-k': 'layout', onchange: (e) => { curId = s.cur = e.target.value; build(); } }, ...s.layouts.map((x) => h('option', { value: x.id, selected: x.id === L.id }, x.name))));
-    add('Ad', h('input', { value: L.name, 'data-k': 'name', onchange: (e) => { L.name = e.target.value || L.id; persist(); } }));
-    full(h('div', { class: 'muted', style: 'font-size:11px' }, `Sınır ${L.geom.boundary.length} köşe · ${L.geom.obstacles?.length || 0} engel · ${L.geom.paths?.length || 0} yol çizgisi (çizim birimi → m: ${fmt(toM(), 4)})`));
+    sec(t('Yerleşim'));
+    if (!L0) add(t('Kayıt'), h('select', { 'data-k': 'layout', onchange: (e) => { curId = s.cur = e.target.value; build(); } }, ...s.layouts.map((x) => h('option', { value: x.id, selected: x.id === L.id }, x.name))));
+    add(t('Ad'), h('input', { value: L.name, 'data-k': 'name', onchange: (e) => { L.name = e.target.value || L.id; persist(); } }));
+    full(h('div', { class: 'muted', style: 'font-size:11px' }, tn('Sınır {n} köşe · {n2} engel · {n3} yol çizgisi (çizim birimi → m: {v})', L.geom.boundary.length, { n2: L.geom.obstacles?.length || 0, n3: L.geom.paths?.length || 0, v: fmt(toM(), 4) })));
 
-    sec('Modül ve masa');
+    sec(t('Modül ve masa'));
     const ds = pvDesigns();
-    add('String tasarımı (STRING)', h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
-      h('option', { value: '', selected: L.strings.source !== 'design' }, '— elle —'), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
-    add('Modül uzun kenar [m]', num(L.module, 'length', { min: '0.1' }));
-    add('Modül kısa kenar [m]', num(L.module, 'width', { min: '0.1' }));
-    add('Modül gücü Pmax [W]', num(L.module, 'Pmax_W', { min: '0' }));
-    if (L.module.sample) full(h('div', { class: 'muted', style: 'font-size:11px;' + SEV.warn }, 'Örnek modül ölçüleri kurgusaldır — veri sayfasındaki değerleri girin ya da STRING tasarımına bağlayın.'));
-    add('Yerleşim', sel(P, 'orient', [['portrait', 'Dikey (uzun kenar eğim yönünde)'], ['landscape', 'Yatay']]));
-    add('Masa: sütun × şerit', h('span', { class: 'row', style: 'gap:4px' }, num(P, 'nCols', { min: '1', step: '1', style: 'width:64px' }), num(P, 'nRows', { min: '1', step: '1', style: 'width:64px' })));
-    add('Modül arası boşluk x / y [m]', h('span', { class: 'row', style: 'gap:4px' }, num(P, 'gapX', { style: 'width:64px' }), num(P, 'gapY', { style: 'width:64px' })));
-    add('Masa arası boşluk [m]', num(P, 'tableGap', { min: '0' }));
-    full(chk(P, 'fillPartial', 'Sıra sonlarını eksik sütunlu masalarla doldur'));
-    add('Eksik masada en az sütun', num(P, 'minCols', { min: '1', step: '1' }));
+    add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
+      h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
+    add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1' }));
+    add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1' }));
+    add(t('Modül gücü Pmax [W]'), num(L.module, 'Pmax_W', { min: '0' }));
+    if (L.module.sample) full(h('div', { class: 'muted', style: 'font-size:11px;' + SEV.warn }, t('Örnek modül ölçüleri kurgusaldır — veri sayfasındaki değerleri girin ya da STRING tasarımına bağlayın.')));
+    add(t('Yerleşim'), sel(P, 'orient', [['portrait', t('Dikey (uzun kenar eğim yönünde)')], ['landscape', t('Yatay')]]));
+    add(t('Masa: sütun × şerit'), h('span', { class: 'row', style: 'gap:4px' }, num(P, 'nCols', { min: '1', step: '1', style: 'width:64px' }), num(P, 'nRows', { min: '1', step: '1', style: 'width:64px' })));
+    add(t('Modül arası boşluk x / y [m]'), h('span', { class: 'row', style: 'gap:4px' }, num(P, 'gapX', { style: 'width:64px' }), num(P, 'gapY', { style: 'width:64px' })));
+    add(t('Masa arası boşluk [m]'), num(P, 'tableGap', { min: '0' }));
+    full(chk(P, 'fillPartial', t('Sıra sonlarını eksik sütunlu masalarla doldur')));
+    add(t('Eksik masada en az sütun'), num(P, 'minCols', { min: '1', step: '1' }));
 
-    sec('Montaj ve yönlenme');
-    add('Montaj', sel(P, 'mount', [['flat', 'Düz çatı / arazi — eğimli sehpa'], ['inplane', 'Eğik çatı — çatı düzleminde']], () => { update(); build(); }));
-    add(P.mount === 'inplane' ? 'Çatı eğimi [°]' : 'Modül eğimi [°]', num(P, 'tilt', { min: '0', max: '89' }));
-    add('Azimut [°] (K=0, D=90, G=180)', num(P, 'azimuth'), 'Modül yüzeyinin baktığı yön; eğik çatıda çatı yüzünün baktığı yön');
-    add('Kuzeyin çizim açısı [°]', num(P, 'northDeg'), '+X ekseninden saat yönünün tersine; çizimde kuzey yukarıysa 90');
-    if (P.mount === 'inplane') add('Sıra arası boşluk (eğik) [m]', num(P, 'rowGap', { min: '0' }));
+    sec(t('Montaj ve yönlenme'));
+    add(t('Montaj'), sel(P, 'mount', [['flat', t('Düz çatı / arazi — eğimli sehpa')], ['inplane', t('Eğik çatı — çatı düzleminde')]], () => { update(); build(); }));
+    add(P.mount === 'inplane' ? t('Çatı eğimi [°]') : t('Modül eğimi [°]'), num(P, 'tilt', { min: '0', max: '89' }));
+    add(t('Azimut [°] (K=0, D=90, G=180)'), num(P, 'azimuth'), t('Modül yüzeyinin baktığı yön; eğik çatıda çatı yüzünün baktığı yön'));
+    add(t('Kuzeyin çizim açısı [°]'), num(P, 'northDeg'), t('+X ekseninden saat yönünün tersine; çizimde kuzey yukarıysa 90'));
+    if (P.mount === 'inplane') add(t('Sıra arası boşluk (eğik) [m]'), num(P, 'rowGap', { min: '0' }));
     else {
-      add('Sıra adımı ölçütü', sel(P, 'pitchMode', [['shade', 'Kış gündönümü gölgesiz (saat aralığı)'], ['gcr', 'GCR (zemin kaplama oranı)'], ['manual', 'Elle adım']], () => { update(); build(); }));
+      add(t('Sıra adımı ölçütü'), sel(P, 'pitchMode', [['shade', t('Kış gündönümü gölgesiz (saat aralığı)')], ['gcr', t('GCR (zemin kaplama oranı)')], ['manual', t('Elle adım')]], () => { update(); build(); }));
       if (P.pitchMode === 'gcr') add('GCR', num(P, 'gcr', { min: '0.05', max: '1', step: '0.01' }));
-      else if (P.pitchMode === 'manual') add('Sıra adımı (önden öne) [m]', num(P, 'pitch', { min: '0' }));
+      else if (P.pitchMode === 'manual') add(t('Sıra adımı (önden öne) [m]'), num(P, 'pitch', { min: '0' }));
       else {
-        add('Enlem / boylam [°]', h('span', { class: 'row', style: 'gap:4px' }, num(P, 'lat', { style: 'width:80px' }), num(P, 'lon', { style: 'width:80px', placeholder: 'güneş saati' })));
-        add('Saat aralığı', h('span', { class: 'row', style: 'gap:4px' }, num(P, 'from', { style: 'width:56px' }), num(P, 'to', { style: 'width:56px' }), sel(P, 'time', [['solar', 'gerçek güneş saati'], ['clock', 'yerel saat (boylam + dilim)']])));
-        if (P.time === 'clock') add('Saat dilimi (UTC+) [h]', num(P, 'tz'));
+        add(t('Enlem / boylam [°]'), h('span', { class: 'row', style: 'gap:4px' }, num(P, 'lat', { style: 'width:80px' }), num(P, 'lon', { style: 'width:80px', placeholder: t('güneş saati') })));
+        add(t('Saat aralığı'), h('span', { class: 'row', style: 'gap:4px' }, num(P, 'from', { style: 'width:56px' }), num(P, 'to', { style: 'width:56px' }), sel(P, 'time', [['solar', t('gerçek güneş saati')], ['clock', t('yerel saat (boylam + dilim)')]])));
+        if (P.time === 'clock') add(t('Saat dilimi (UTC+) [h]'), num(P, 'tz'));
       }
-      add('En dar sıra arası geçiş [m]', num(P, 'minAisle', { min: '0' }));
+      add(t('En dar sıra arası geçiş [m]'), num(P, 'minAisle', { min: '0' }));
     }
 
-    sec('Paylar, engeller ve yollar');
-    add('Sınır kenar payı [m]', num(P, 'setback', { min: '0' }), 'Çatı kenarı / parsel sınırı ile modül arasındaki en az uzaklık (yerel yönetmelik ve itfaiye şartına göre proje girdisi)');
-    add('Engel payı [m]', num(P, 'clearance', { min: '0' }));
-    add('Yol çizgisi genişliği [m]', num(P, 'pathWidth', { min: '0' }), 'Seçimdeki açık çizgiler yangın/bakım yolu ekseni sayılır');
-    add('Kesintisiz blok en çok [m]', num(P, 'fireRun', { min: '0', placeholder: 'sınırsız' }), 'Bu uzunluğu aşan blokta yangın/bakım geçidi bırakılır (her iki yönde)');
-    add('Geçit genişliği [m]', num(P, 'fireWidth', { min: '0' }));
-    add('Hizalama', sel(P, 'align', [['center', 'Ortala'], ['start', 'Baştan']]));
-    full(chk(P, 'optimize', 'Sıra başlangıcını en çok modül için kaydır'));
+    sec(t('Paylar, engeller ve yollar'));
+    add(t('Sınır kenar payı [m]'), num(P, 'setback', { min: '0' }), t('Çatı kenarı / parsel sınırı ile modül arasındaki en az uzaklık (yerel yönetmelik ve itfaiye şartına göre proje girdisi)'));
+    add(t('Engel payı [m]'), num(P, 'clearance', { min: '0' }));
+    add(t('Yol çizgisi genişliği [m]'), num(P, 'pathWidth', { min: '0' }), t('Seçimdeki açık çizgiler yangın/bakım yolu ekseni sayılır'));
+    add(t('Kesintisiz blok en çok [m]'), num(P, 'fireRun', { min: '0', placeholder: t('sınırsız') }), t('Bu uzunluğu aşan blokta yangın/bakım geçidi bırakılır (her iki yönde)'));
+    add(t('Geçit genişliği [m]'), num(P, 'fireWidth', { min: '0' }));
+    add(t('Hizalama'), sel(P, 'align', [['center', t('Ortala')], ['start', t('Baştan')]]));
+    full(chk(P, 'optimize', t('Sıra başlangıcını en çok modül için kaydır')));
 
-    sec('String ve kablo');
+    sec(t('String ve kablo'));
     if (L.strings.source !== 'design') {
-      add('Seri modül Ns', num(L.strings, 'ns', { min: '1', step: '1' }));
-      add('MPPT başına string', num(L.strings, 'stringsPerMppt', { min: '1', step: '1' }));
-      add('MPPT / evirici sayısı', h('span', { class: 'row', style: 'gap:4px' }, num(L.strings, 'mppts', { min: '1', step: '1', style: 'width:64px' }), num(L.strings, 'nInv', { min: '1', step: '1', style: 'width:64px' })));
+      add(t('Seri modül Ns'), num(L.strings, 'ns', { min: '1', step: '1' }));
+      add(t('MPPT başına string'), num(L.strings, 'stringsPerMppt', { min: '1', step: '1' }));
+      add(t('MPPT / evirici sayısı'), h('span', { class: 'row', style: 'gap:4px' }, num(L.strings, 'mppts', { min: '1', step: '1', style: 'width:64px' }), num(L.strings, 'nInv', { min: '1', step: '1', style: 'width:64px' })));
     }
-    add('Bağlantı deseni', sel(L.cab, 'pattern', PATTERNS.map((p) => [p, PATTERN_LABEL[p]])));
-    add('Modül kablosu erişimi [m]', num(L.cab, 'leadReach', { min: '0' }), 'Ardışık iki modül merkezi arasında ek kablo gerektirmeyen en büyük uzaklık (≈ iki modül kablosu boyu)');
-    add('Uç başına iniş payı [m] / pay [%]', h('span', { class: 'row', style: 'gap:4px' }, num(L.cab, 'riser', { style: 'width:64px' }),
+    add(t('Bağlantı deseni'), sel(L.cab, 'pattern', PATTERNS.map((p) => [p, PATTERN_LABEL[p]])));
+    add(t('Modül kablosu erişimi [m]'), num(L.cab, 'leadReach', { min: '0' }), t('Ardışık iki modül merkezi arasında ek kablo gerektirmeyen en büyük uzaklık (≈ iki modül kablosu boyu)'));
+    add(t('Uç başına iniş payı [m] / pay [%]'), h('span', { class: 'row', style: 'gap:4px' }, num(L.cab, 'riser', { style: 'width:64px' }),
       h('input', { type: 'number', step: 'any', style: 'width:64px', value: String(+(L.cab.slack * 100).toFixed(2)), 'data-k': 'slack', oninput: (e) => { L.cab.slack = (+e.target.value || 0) / 100; update(); } })));
-    full(h('div', { class: 'muted', style: 'font-size:11px' }, L.targets?.length ? `Evirici / toplama noktası: ${L.targets.length} nokta` : 'Evirici / toplama noktası: yerleşimin ağırlık merkezi (çizimde göstermek için "Noktayı göster")'));
-    sec('Taşıyıcı');
-    add(P.mount === 'inplane' ? 'Kanca aralığı [m]' : 'Ayak aralığı [m]', P.mount === 'inplane' ? num(L.struct, 'hookSpacing', { min: '0.1' }) : num(L.struct, 'supportSpacing', { min: '0.1' }));
-    full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!L.report, 'data-k': 'report', onchange: (e) => { L.report = e.target.checked; persist(); } }), 'Elektrik hesap raporuna ekle'));
+    full(h('div', { class: 'muted', style: 'font-size:11px' }, L.targets?.length ? tn('Evirici / toplama noktası: {n} nokta', L.targets.length) : t('Evirici / toplama noktası: yerleşimin ağırlık merkezi (çizimde göstermek için "Noktayı göster")')));
+    sec(t('Taşıyıcı'));
+    add(P.mount === 'inplane' ? t('Kanca aralığı [m]') : t('Ayak aralığı [m]'), P.mount === 'inplane' ? num(L.struct, 'hookSpacing', { min: '0.1' }) : num(L.struct, 'supportSpacing', { min: '0.1' }));
+    full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!L.report, 'data-k': 'report', onchange: (e) => { L.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle')));
 
     const render = () => { out.replaceChildren(...resultNodes(L)); };
     const buttons = h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
-      h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L); render(); } }, 'Çizime yerleştir'),
-      h('button', { class: 'btn', type: 'button', 'data-pvl': 'pick', onclick: () => { onPlace ? onPlace(L, true) : startPick(L); } }, 'Noktayı göster ve yerleştir'),
-      h('button', { class: 'btn', type: 'button', onclick: () => { L.targets = []; update(); build(); } }, 'Noktayı sıfırla'),
-      h('button', { class: 'btn', type: 'button', disabled: s.layouts.length < 1, onclick: () => { s.layouts.splice(s.layouts.indexOf(L), 1); curId = s.cur = s.layouts[0]?.id || null; persist(); build(); } }, 'Kaydı sil'));
-    wrap.replaceChildren(g, out, buttons, h('p', { class: 'note' }, NOTE));
+      h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L); render(); } }, t('Çizime yerleştir')),
+      h('button', { class: 'btn', type: 'button', 'data-pvl': 'pick', onclick: () => { onPlace ? onPlace(L, true) : startPick(L); } }, t('Noktayı göster ve yerleştir')),
+      h('button', { class: 'btn', type: 'button', onclick: () => { L.targets = []; update(); build(); } }, t('Noktayı sıfırla')),
+      h('button', { class: 'btn', type: 'button', disabled: s.layouts.length < 1, onclick: () => { s.layouts.splice(s.layouts.indexOf(L), 1); curId = s.cur = s.layouts[0]?.id || null; persist(); build(); } }, t('Kaydı sil')));
+    wrap.replaceChildren(g, out, buttons, h('p', { class: 'note' }, t(NOTE)));
     render();
   };
   build();
@@ -343,35 +344,32 @@ function resultNodes(L) {
   const { layout, cabling, structure } = res;
   if (!layout.ok) return layout.errors.map((e) => h('div', { class: 'bad' }, e));
   const T = layout.totals, P = layout.pitch, out = [];
-  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, `${T.modules} modül · ${T.tables} masa · ${T.rows} sıra${T.kWp != null ? ` · ${fmt(T.kWp, 2)} kWp` : ''}`));
+  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('{modules} modül · {tables} masa · {rows} sıra{v}', { modules: T.modules, tables: T.tables, rows: T.rows, v: T.kWp != null ? ` · ${fmt(T.kWp, 2)} kWp` : '' })));
   const w = P.shade?.worst;
-  out.push(h('div', {}, `Masa ${fmt(layout.table.width, 2)} × ${fmt(layout.table.depth, 2)} m (eğik) · sıra adımı ${fmt(P.pitch, 2)} m · GCR ${fmt(P.gcr, 3)} · sınır açısı ${fmt(P.limitAngle, 1)}°`
-    + (w ? ` · ölçüt anı ${fmt(w.hour, 2)} h, güneş ${fmt(w.elevation, 1)}° / az. ${fmt(w.azimuth, 1)}°` : '')));
-  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `Sınır alanı ${fmt(T.boundaryArea, 1)} m² · modül plan kaplaması %${fmt((T.planCoverage || 0) * 100, 1)} · masa türleri: ${Object.entries(T.tableSizes).map(([k, v]) => `${k} × ${v}`).join(', ') || '—'}`));
+  out.push(h('div', {}, t('Masa {width} × {depth} m (eğik) · sıra adımı {pitch} m · GCR {gcr} · sınır açısı {limitAngle}°', { width: fmt(layout.table.width, 2), depth: fmt(layout.table.depth, 2), pitch: fmt(P.pitch, 2), gcr: fmt(P.gcr, 3), limitAngle: fmt(P.limitAngle, 1) })
+    + (w ? t(' · ölçüt anı {hour} h, güneş {elevation}° / az. {azimuth}°', { hour: fmt(w.hour, 2), elevation: fmt(w.elevation, 1), azimuth: fmt(w.azimuth, 1) }) : '')));
+  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Sınır alanı {boundaryArea} m² · modül plan kaplaması %{v} · masa türleri: {v2}', { boundaryArea: fmt(T.boundaryArea, 1), v: fmt((T.planCoverage || 0) * 100, 1), v2: Object.entries(T.tableSizes).map(([k, v]) => `${k} × ${v}`).join(', ') || '—' })));
   if (cabling?.ok) {
     const C = cabling.totals;
-    out.push(h('div', {}, `${C.strings} string (${PATTERN_LABEL[cabling.pattern]}) · DC ana hat ${fmt(C.homeRun, 1)} m (+ ${fmt(C.plus, 1)} / − ${fmt(C.minus, 1)}) · köprü ${fmt(C.jumper, 1)} m · konnektör ${C.connectors} · en uzun uç ${fmt(C.longest, 1)} m`));
+    out.push(h('div', {}, t('{strings} string ({v}) · DC ana hat {homeRun} m (+ {plus} / − {minus}) · köprü {jumper} m · konnektör {connectors} · en uzun uç {longest} m', { strings: C.strings, v: PATTERN_LABEL[cabling.pattern], homeRun: fmt(C.homeRun, 1), plus: fmt(C.plus, 1), minus: fmt(C.minus, 1), jumper: fmt(C.jumper, 1), connectors: C.connectors, longest: fmt(C.longest, 1) })));
   } else if (cabling) out.push(...cabling.errors.map((e) => h('div', { style: SEV.warn }, e)));
-  if (structure) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `Ray ${fmt(structure.railLength, 1)} m · uç kelepçe ${structure.endClamps} · ara kelepçe ${structure.midClamps}${structure.supports ? ` · ayak ${structure.supports}` : ''}${structure.hooks ? ` · kanca ${structure.hooks}` : ''}`));
+  if (structure) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Ray {railLength} m · uç kelepçe {endClamps} · ara kelepçe {midClamps}{v}{v2}', { railLength: fmt(structure.railLength, 1), endClamps: structure.endClamps, midClamps: structure.midClamps, v: structure.supports ? t(' · ayak {supports}', { supports: structure.supports }) : '', v2: structure.hooks ? t(' · kanca {hooks}', { hooks: structure.hooks }) : '' })));
   for (const n of [...layout.notes, ...(cabling?.notes || [])]) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n));
   return out;
 }
 
-const NOTE = 'Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; '
-  + 'eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi '
-  + 'yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü '
-  + 'DC kablo hesabında (Dalga 2e-7) yapılır. Örnek modül ölçüleri kurgusaldır.';
+const NOTE = N_('Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü DC kablo hesabında (Dalga 2e-7) yapılır. Örnek modül ölçüleri kurgusaldır.');
 
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 function doPlace(L) {
   const H = getHost();
-  if (H.app?.inLayout) { H.app.message?.('FV yerleşimi paftada yapılamaz — Model sekmesine geçin', true); return null; }
-  if (!drawingOpen()) { H.toast?.('Önce bir çizim açın', true); return null; }
+  if (H.app?.inLayout) { H.app.message?.(t('FV yerleşimi paftada yapılamaz — Model sekmesine geçin'), true); return null; }
+  if (!drawingOpen()) { H.toast?.(t('Önce bir çizim açın'), true); return null; }
   const r = placeLayout(H.doc, L);
   if (!r.ok) { H.toast?.(r.errors.join('; '), true); return r; }
   H.renderLayers?.(); H.renderer?.request?.();
-  const t = r.res.layout.totals;
-  H.toast?.(`${L.name}: ${t.modules} modül, ${t.tables} masa${r.res.cabling?.ok ? `, ${r.res.cabling.totals.strings} string` : ''} yerleştirildi${r.removed ? ' (önceki çıktı silindi)' : ''}`);
+  const tt = r.res.layout.totals;
+  H.toast?.(t('{name}: {modules} modül, {tables} masa{v} yerleştirildi{v2}', { name: L.name, modules: tt.modules, tables: tt.tables, v: r.res.cabling?.ok ? `, ${r.res.cabling.totals.strings} string` : '', v2: r.removed ? t(' (önceki çıktı silindi)') : '' }));
   return r;
 }
 let pickFor = null;
@@ -380,12 +378,12 @@ registerTool('pvlayout_target', (ed) => {
   const L = pickFor;
   const pts = [];
   return {
-    prompt: 'GESYERLES — Evirici / toplama noktası(ları)nı gösterin (evirici sırasıyla); Enter: yerleştir, Esc: iptal',
-    onPoint(p) { pts.push([p[0], p[1]]); ed.app?.prompt?.(`${pts.length}. nokta alındı — sonraki evirici noktası ya da Enter`); },
+    prompt: t('GESYERLES — Evirici / toplama noktası(ları)nı gösterin (evirici sırasıyla); Enter: yerleştir, Esc: iptal'),
+    onPoint(p) { pts.push([p[0], p[1]]); ed.app?.prompt?.(tn('{n}. nokta alındı — sonraki evirici noktası ya da Enter', pts.length)); },
     finish() {
       if (L && pts.length) { L.targets = pts; persist(); }
       const r = L ? doPlace(L) : null;
-      ed.finishTool(r?.ok ? 'FV yerleşimi çizime işlendi' : 'FV yerleşimi yapılmadı');
+      ed.finishTool(r?.ok ? t('FV yerleşimi çizime işlendi') : t('FV yerleşimi yapılmadı'));
     },
   };
 });
@@ -394,9 +392,9 @@ function openLayoutDlg(L = null) {
   const H = getHost(), { h } = H;
   let after = null;
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'GES yerleşimi — modül masaları, sıra aralığı, string kablolama'),
+    f.append(h('h2', {}, t('GES yerleşimi — modül masaları, sıra aralığı, string kablolama')),
       h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' }, view(L, { onPlace: (LL, pick) => { after = [LL, pick]; resolve(true); close(); } })),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   }).then((v) => { if (after) { const [LL, pick] = after; if (pick) startPick(LL); else doPlace(LL); } return v; });
 }
 
@@ -410,15 +408,15 @@ function pitchView() {
     const r = shadingPitch(st);
     if (!r.ok) { out.replaceChildren(...r.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
     out.replaceChildren(
-      h('div', { style: 'font-weight:700;margin-top:6px' }, `Sıra adımı d = ${fmt(r.pitch, 3)} m · GCR = ${fmt(r.gcr, 3)} · sınır açısı ${fmt(r.limitAngle, 2)}°`),
-      h('div', {}, `Ölçüt günü ${r.date.day}.${r.date.month} (δ = ${fmt(r.declination, 2)}°); en kötü an ${fmt(r.worst.hour, 2)} h: güneş ${fmt(r.worst.elevation, 2)}°, azimut ${fmt(r.worst.azimuth, 2)}°, profil açısı ${fmt(r.worst.profile, 2)}°`),
+      h('div', { style: 'font-weight:700;margin-top:6px' }, t('Sıra adımı d = {pitch} m · GCR = {gcr} · sınır açısı {limitAngle}°', { pitch: fmt(r.pitch, 3), gcr: fmt(r.gcr, 3), limitAngle: fmt(r.limitAngle, 2) })),
+      h('div', {}, t('Ölçüt günü {day}.{month} (δ = {declination}°); en kötü an {hour} h: güneş {elevation}°, azimut {azimuth}°, profil açısı {profile}°', { day: r.date.day, month: r.date.month, declination: fmt(r.declination, 2), hour: fmt(r.worst.hour, 2), elevation: fmt(r.worst.elevation, 2), azimuth: fmt(r.worst.azimuth, 2), profile: fmt(r.worst.profile, 2) })),
       h('div', { class: 'muted', style: 'font-size:11px' }, 'd = L·cosβ + L·sinβ·cos(γs − γ)/tan αs ; GCR = L/d ; tan α_lim = L·sinβ/(d − L·cosβ)'),
       ...r.notes.map((n) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n)));
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; persist(); render(); } })];
-  const g = h('div', { class: 'prop-grid' }, ...num('L', 'Masa eğik derinliği L [m]'), ...num('tilt', 'Eğim β [°]'), ...num('azimuth', 'Azimut γ [°]'), ...num('lat', 'Enlem [°]'), ...num('from', 'Başlangıç (güneş saati)'), ...num('to', 'Bitiş (güneş saati)'));
+  const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', 'Azimut γ [°]'), ...num('lat', 'Enlem [°]'), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
   render();
-  return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, 'Sıra aralığı / GCR (kış gündönümü gölge ölçütü)'), g, out);
+  return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Sıra aralığı / GCR (kış gündönümü gölge ölçütü)')), g, out);
 }
 
 function sunView() {
@@ -431,26 +429,26 @@ function sunView() {
     try {
       const p = sunPosition({ ...st, second: 0 }, +st.lat, +st.lon);
       const eot = equationOfTime({ ...st, second: 0 });
-      out.replaceChildren(h('div', { style: 'font-weight:700;margin-top:6px' }, `Yükselti ${fmt(p.elevation, 3)}° · azimut ${fmt(p.azimuth, 3)}° · zenit ${fmt(p.zenith, 3)}°`),
-        h('div', {}, `Deklinasyon ${fmt(p.declination, 3)}° · saat açısı ${fmt(p.hourAngle, 3)}° · zaman denklemi ${fmt(eot, 2)} dk`),
-        h('div', { class: 'muted', style: 'font-size:11px' }, 'Meeus (Astronomical Algorithms böl. 25) düşük doğruluk + kırılma düzeltmesi (1010 mbar, 10 °C); azimut kuzeyden saat yönünde.'));
+      out.replaceChildren(h('div', { style: 'font-weight:700;margin-top:6px' }, t('Yükselti {elevation}° · azimut {azimuth}° · zenit {zenith}°', { elevation: fmt(p.elevation, 3), azimuth: fmt(p.azimuth, 3), zenith: fmt(p.zenith, 3) })),
+        h('div', {}, t('Deklinasyon {declination}° · saat açısı {hourAngle}° · zaman denklemi {eot} dk', { declination: fmt(p.declination, 3), hourAngle: fmt(p.hourAngle, 3), eot: fmt(eot, 2) })),
+        h('div', { class: 'muted', style: 'font-size:11px' }, t('Meeus (Astronomical Algorithms böl. 25) düşük doğruluk + kırılma düzeltmesi (1010 mbar, 10 °C); azimut kuzeyden saat yönünde.')));
     } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, String(err?.message || err))); }
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = +e.target.value; persist(); render(); } })];
   render();
-  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', 'Enlem [°]'), ...num('lon', 'Boylam [°] (doğu +)'), ...num('tz', 'Saat dilimi (UTC+)'), ...num('year', 'Yıl'), ...num('month', 'Ay'), ...num('day', 'Gün'), ...num('hour', 'Saat'), ...num('minute', 'Dakika')), out);
+  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', 'Enlem [°]'), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', 'Ay'), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
 }
 
 // ---------------- komutlar, menü, hesap sekmesi ----------------
 registerCommand(['GESYERLES', 'FVYERLES', 'PVLAYOUT', 'GESYERLEŞ'], 'pvlayout');
 registerAction('pvlayout', (ed, app) => {
   const H = getHost();
-  if ((app || H.app)?.inLayout) { (app || H.app).message?.('GESYERLES paftada kullanılamaz — Model sekmesine geçin', true); return null; }
+  if ((app || H.app)?.inLayout) { (app || H.app).message?.(t('GESYERLES paftada kullanılamaz — Model sekmesine geçin'), true); return null; }
   const doc = ed.doc;
   const geom = geomFromEntities([...ed.sel].map((id) => doc.items.get(id)?.e), doc.blocks);
   if (!geom) {
     if (pvlStore().layouts.length) return openLayoutDlg();
-    (app || H.app)?.message?.('GESYERLES: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri / yol çizgilerini seçip komutu çalıştırın', true);
+    (app || H.app)?.message?.(t('GESYERLES: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri / yol çizgilerini seçip komutu çalıştırın'), true);
     return null;
   }
   const L = newLayout(geom);
@@ -459,21 +457,21 @@ registerAction('pvlayout', (ed, app) => {
 registerCommand(['GESSIRA', 'SIRAARALIGI', 'SIRAARALIĞI', 'PVPITCH'], 'pvpitch');
 registerAction('pvpitch', () => {
   const H = getHost(), { h } = H;
-  return H.openDlg((f, resolve, close) => { f.append(h('h2', {}, 'FV sıra aralığı ve GCR'), pitchView(), h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat'))); });
+  return H.openDlg((f, resolve, close) => { f.append(h('h2', {}, t('FV sıra aralığı ve GCR')), pitchView(), h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat')))); });
 });
 registerCommand(['GUNESKONUM', 'GÜNEŞKONUM', 'SUNPOS'], 'pvsun');
 registerAction('pvsun', () => {
   const H = getHost(), { h } = H;
-  return H.openDlg((f, resolve, close) => { f.append(h('h2', {}, 'Güneş konumu'), sunView(), h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat'))); });
+  return H.openDlg((f, resolve, close) => { f.append(h('h2', {}, t('Güneş konumu')), sunView(), h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat')))); });
 });
-registerMenuItem({ label: 'GES yerleşimi (modül masaları, string)…', kbd: 'GESYERLES', run: () => getHost().editor.run('GESYERLES') });
-registerMenuItem({ label: 'FV sıra aralığı / GCR…', kbd: 'GESSIRA', run: () => getHost().editor.run('GESSIRA') });
-registerMenuItem({ label: 'Güneş konumu…', kbd: 'GUNESKONUM', run: () => getHost().editor.run('GUNESKONUM') });
-registerCalc({ key: 'pvlayout', label: 'GES yerleşimi, sıra aralığı ve güneş konumu', render: () => { const { h } = getHost(); return h('div', {}, view(), sunView()); } });
+registerMenuItem({ label: t('GES yerleşimi (modül masaları, string)…'), kbd: 'GESYERLES', run: () => getHost().editor.run('GESYERLES') });
+registerMenuItem({ label: t('FV sıra aralığı / GCR…'), kbd: 'GESSIRA', run: () => getHost().editor.run('GESSIRA') });
+registerMenuItem({ label: t('Güneş konumu…'), kbd: 'GUNESKONUM', run: () => getHost().editor.run('GUNESKONUM') });
+registerCalc({ key: 'pvlayout', label: t('GES yerleşimi, sıra aralığı ve güneş konumu'), render: () => { const { h } = getHost(); return h('div', {}, view(), sunView()); } });
 
 // VOLTCAD XDATA: yerleşim kimliği ve string adı (DXF'te korunur)
-registerXdataField({ key: 'pvLayout', label: 'FV yerleşimi', get: (e) => (typeof e?.pvLayout === 'string' ? e.pvLayout : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvLayout = v.trim(); } });
-registerXdataField({ key: 'pvString', label: 'FV string', get: (e) => (typeof e?.pvString === 'string' ? e.pvString : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvString = v.trim(); } });
+registerXdataField({ key: 'pvLayout', label: t('FV yerleşimi'), get: (e) => (typeof e?.pvLayout === 'string' ? e.pvLayout : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvLayout = v.trim(); } });
+registerXdataField({ key: 'pvString', label: t('FV string'), get: (e) => (typeof e?.pvString === 'string' ? e.pvString : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvString = v.trim(); } });
 
 // ---------------- metraj ----------------
 /** Metraj bölümü: çizimde çıktısı bulunan yerleşimler; modül adedi çizimdeki INSERT'lerden, diğerleri yerleştirme özetinden */
@@ -489,10 +487,10 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
     const n = count.get(L.id) || 0;
     if (!n || !L.last?.boq) continue;
     for (const r of L.last.boq) rows.push(r.unit === 'adet' && /^FV modülü/.test(r.item) ? { ...r, qty: n } : r);
-    if (n !== L.last.modules) notes.push(`${L.name}: çizimde ${n} modül var, yerleştirmede ${L.last.modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin`);
+    if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
   if (free.n) rows.push({ grp: 'FV yerleşimi', item: 'FV modülü (yerleşim kaydı olmayan)', qty: free.n, unit: 'adet' });
-  if (rows.length) notes.push('FV yerleşimi: ray, kelepçe, ayak/kanca adetleri tipik masa kabulleriyle; DC kablo boyları dik açılı güzergâh tahmini (uç iniş payı ve yüzde pay dahil); konnektörler alan kablosu uçları başına bir parça sayılmıştır.');
+  if (rows.length) notes.push(tOut('FV yerleşimi: ray, kelepçe, ayak/kanca adetleri tipik masa kabulleriyle; DC kablo boyları dik açılı güzergâh tahmini (uç iniş payı ve yüzde pay dahil); konnektörler alan kablosu uçları başına bir parça sayılmıştır.'));
   return { rows, notes, skipBlocks: [MOD_BLOCK] };
 }
 registerBoqSection((doc) => pvBoq(doc));
@@ -500,20 +498,20 @@ registerBoqSection((doc) => pvBoq(doc));
 // ---------------- elektrik hesap raporu ----------------
 export function reportSection(D, ctx = {}) {
   const layouts = ctx.layouts || getHost()?.project?.()?.ext?.[KEY]?.layouts || [];
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   for (const L of layouts) {
     if (!L?.report || !L.last) continue;
     const S = L.last, P = L.prm;
-    D.heading(`FV yerleşimi — ${L.name}`, 2);
+    D.heading(tOut('FV yerleşimi — {name}', { name: L.name }), 2);
     D.kv([
-      ['Modül / masa', `${L.module?.label || 'modül'} ${f(L.module?.length, 3)} × ${f(L.module?.width, 3)} m; masa ${P.nCols} × ${P.nRows} (${P.orient === 'landscape' ? 'yatay' : 'dikey'})`],
-      ['Montaj', `${P.mount === 'inplane' ? 'çatı düzleminde' : 'eğimli sehpa'}, eğim ${f(P.tilt, 1)}°, azimut ${f(P.azimuth, 1)}°`],
-      ['Sıra adımı', `${f(S.pitch, 3)} m (${S.mode === 'shade' ? `kış gündönümü ${f(P.from, 1)}–${f(P.to, 1)} h gölgesiz` : S.mode === 'gcr' ? 'GCR girdisi' : S.mode === 'inplane' ? 'çatı düzlemi' : 'elle'}); GCR ${f(S.gcr, 3)}; sınır açısı ${f(S.limitAngle, 2)}°`],
-      ['Sonuç', `${S.modules} modül, ${S.tables} masa, ${S.rows} sıra${S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : ''}`],
-      ...(S.strings ? [['String / DC kablo', `${S.strings.strings} string; ana hat ${f(S.strings.homeRun, 1)} m, köprü ${f(S.strings.jumper, 1)} m, konnektör ${S.strings.connectors}`]] : []),
+      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: L.module?.label || tOut('modül'), length: f(L.module?.length, 3), width: f(L.module?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tOut('yatay') : tOut('dikey') })],
+      [tOut('Montaj'), tOut('{v}, eğim {tilt}°, azimut {azimuth}°', { v: P.mount === 'inplane' ? tOut('çatı düzleminde') : tOut('eğimli sehpa'), tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) })],
+      [tOut('Sıra adımı'), tOut('{pitch} m ({v}); GCR {gcr}; sınır açısı {limitAngle}°', { pitch: f(S.pitch, 3), v: S.mode === 'shade' ? tOut('kış gündönümü {from}–{to} h gölgesiz', { from: f(P.from, 1), to: f(P.to, 1) }) : S.mode === 'gcr' ? tOut('GCR girdisi') : S.mode === 'inplane' ? tOut('çatı düzlemi') : tOut('elle'), gcr: f(S.gcr, 3), limitAngle: f(S.limitAngle, 2) })],
+      [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
+      ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
-    for (const n of S.notes || []) D.para('Not: ' + n, 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
-    D.para(NOTE, 7.4, { color: '0.3 0.3 0.35' });
+    for (const n of S.notes || []) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
+    D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }
 registerReportSection(reportSection);
