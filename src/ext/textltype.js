@@ -16,10 +16,10 @@ function rebuild(md, full) {
 function fontLabel(file) {
   const f = fontFor(file);
   const fam = f.family === DEFAULT_FONT ? 'Arial' : f.family.split(',')[0].replace(/['"]/g, '').trim();
-  const kind = { shx: t('SHX yaklaşımı'), 'shx?': 'bilinmeyen SHX', ttf: 'TrueType', none: t('varsayılan') }[f.kind];
+  const kind = { shx: t('SHX yaklaşımı'), 'shx?': t('bilinmeyen SHX'), ttf: 'TrueType', none: t('varsayılan') }[f.kind];
   // bilinmeyen TrueType: dosya adı aile adı olarak denenir; sistemde yoksa tarayıcı Arial'a düşer
   const guess = f.kind === 'ttf' && f.family.startsWith(`"${f.base}"`) ? t(' (yüklü değilse Arial)') : '';
-  return `${fam}${f.italic ? ' italik' : ''} · ${kind}${guess}`;
+  return `${fam}${f.italic ? t(' italik') : ''} · ${kind}${guess}`;
 }
 /** Geniş diyalog (tablo); kapanınca normal genişliğe döner */
 async function wideDlg(H, build) {
@@ -50,13 +50,13 @@ registerAction('textstyle', async () => {
     const body = h('tbody', {}, ...[...before.values()].map((s) => addRow(s)));
     f.append(h('h2', {}, t('Yazı stilleri (STYLE)')),
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
-        h('thead', {}, h('tr', {}, ...['Stil', t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °')].map((tt) => h('th', {}, tt)))), body)),
+        h('thead', {}, h('tr', {}, ...[t('Stil'), t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °')].map((tt) => h('th', {}, tt)))), body)),
       h('p', { class: 'muted' }, t('SHX dosyaları programda yoktur: txt/simplex/romans/isocp… sans-serif, romanc/complex serif, monotxt eş aralıklı, scripts el yazısı ailesiyle YAKLAŞIK gösterilir (karakter genişlikleri farklı olabilir). '),
         t('Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => body.append(addRow({ name: `Stil${rows.length + 1}`, font: 'romans.shx', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 }, true)) }, t('Yeni stil')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Uygula')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Uygula'))));
   });
   if (!res) return;
   const after = new Map();
@@ -106,13 +106,13 @@ registerAction('ltypeinfo', async () => {
       h('td', {}, (d.elems || []).map(elemText).filter(Boolean).join('; ') || '—'), h('td', { class: 'n' }, String(used.get(k) || 0))));
     f.append(h('h2', {}, t('Çizgi tipleri')),
       h('div', { style: 'overflow:auto;max-height:45vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Ad', t('Açıklama'), 'Desen (birim)', t('Gömülü öğe'), t('Kullanım')].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))),
+        h('thead', {}, h('tr', {}, ...[t('Ad'), t('Açıklama'), t('Desen (birim)'), t('Gömülü öğe'), t('Kullanım')].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))),
       h('div', { class: 'row' }, h('label', {}, t('Genel ölçek LTSCALE'), lts), h('label', { class: 'chk' }, ps, t('PSLTSCALE: paftada desen kâğıt birimiyle'))),
       h('p', { class: 'muted' }, t('Desen uzunluğu = tanım × LTSCALE × nesne çizgi tipi ölçeği (48). PSLTSCALE açıkken pafta pencerelerinde desen pencere ölçeğine bölünür; kâğıtta her pencerede aynı boyda görünür. '),
         t('Gömülü yazılar, taşıyan öğenin sonundan X/Y kaydırmasıyla, yükseklik S × ölçek olarak çizilir. Şekil (SHX) öğeleri çizilmez.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Uygula')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Uygula'))));
   });
   if (!res) return;
   const v = +lts.value;

@@ -194,7 +194,7 @@ export async function scDialog(view = 'buses') {
         tdr(c.atMin?.Zloop == null ? '—' : nf(c.atMin.Zloop * 1000, 1))));
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th(t('Devre')), th(t('Açıklama')), th('Faz'), th(t('Kablo')), th('L m'), th('S mm²'), th(t('Şalterde I"k3 max')), th(t('Şalterde ip')), th(t('Şalterde I"k1 max')), th(t('Uçta I"k3 min')), th(t('Uçta I"k2 min')), th(t('Uçta I"k1 min')), th('Zloop mΩ'))),
+          h('thead', {}, h('tr', {}, th(t('Devre')), th(t('Açıklama')), th(t('Faz')), th(t('Kablo')), th('L m'), th('S mm²'), th(t('Şalterde I"k3 max')), th(t('Şalterde ip')), th(t('Şalterde I"k1 max')), th(t('Uçta I"k3 min')), th(t('Uçta I"k2 min')), th(t('Uçta I"k1 min')), th('Zloop mΩ'))),
           h('tbody', {}, ...rows))),
         h('p', { class: 'note' }, t('Cihaz yeri: şalter (devre başı) = bara değeri — kesme kapasitesi (Icn / Icu) için en büyük; kablo sonu — otomatik kesme ve kablo koruması için en küçük. Tek fazlı devrelerde uçta yalnız faz-toprak akımı verilir.')));
     }
@@ -210,7 +210,7 @@ export async function scDialog(view = 'buses') {
           td(h('span', { style: 'font-size:11px' }, (a?.contrib || []).map((x) => `${name(x.id)} ${kA(x.I)}`).join(', '))));
       }) : [];
       return h('div', {},
-        h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' }, 'Mod: ', sel(modeSel, R.modes.map((m) => [m.id, m.name]), (v) => { modeSel = v; render(); })),
+        h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' }, t('Mod:'), ' ', sel(modeSel, R.modes.map((m) => [m.id, m.name]), (v) => { modeSel = v; render(); })),
         h('div', { style: 'max-height:52vh;overflow:auto' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, th(t('Bara')), th('I"k3 max'), th('ip'), th('κ'), th('I"k1 max'), th('I"k3 min'), th('I"k1 min'), th('Z1 mΩ (max)'), th(t('Kaynak katkıları kA')))),
           h('tbody', {}, ...rows))),

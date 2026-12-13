@@ -24,7 +24,7 @@ const applyPrefs = () => { for (const i of instances) i.applyPrefs(); };
 /** Oturum boyunca çizim adına göre kullanıcı ana görünümü ("Geçerli görünümü ana görünüm yap") */
 const homes = new Map();
 
-const FROM = { K: 'Kuzeyden', D: t('Doğudan'), G: t('Güneyden'), B: t('Batıdan') };
+const FROM = { K: t('Kuzeyden'), D: t('Doğudan'), G: t('Güneyden'), B: t('Batıdan') };
 const DEFAULT_TIP = t('Görünüm küpü — yüz, kenar veya köşeye tıklayın; sürükleyerek döndürün; sağ tık: seçenekler');
 const ICON_HOME = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.5 8 2.5l6 5M3.8 6.3V13.5h3v-4h2.4v4h3V6.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const ICON_MENU = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -342,7 +342,7 @@ registerCommand(['NAVVCUBE', 'VIEWCUBE', 'GORUNUMKUPU', 'GÖRÜNÜMKÜPÜ', 'GKU
 registerMenuItem({ label: t('3B: Görünüm küpü (NAVVCUBE)'), kbd: 'NAVVCUBE', run: () => getHost()?.editor.run('NAVVCUBE') });
 
 registerTool('navvcube', (ed) => {
-  const text = () => t('NAVVCUBE — Görünüm küpü {v}:  A=Aç (ON) / K=Kapat (OFF) / P=Pusula: {v1}', { v: prefs.on ? 'AÇIK' : 'KAPALI', v1: prefs.compass ? t('Açık') : t('Kapalı') })
+  const text = () => t('NAVVCUBE — Görünüm küpü {v}:  A=Aç (ON) / K=Kapat (OFF) / P=Pusula: {v1}', { v: prefs.on ? t('AÇIK') : t('KAPALI'), v1: prefs.compass ? t('Açık') : t('Kapalı') })
     + t(' / B=Boyut: {v} / H=Ana görünüm / G=Geçerli görünümü ana görünüm yap', { v: SIZES[prefs.size].name });
   const set = (fn, msg) => { fn(); savePrefs(); applyPrefs(); ed.finishTool(msg()); };
   const withViewer = async (fn) => {

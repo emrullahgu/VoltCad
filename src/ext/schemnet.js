@@ -432,7 +432,7 @@ async function cableDialog() {
         h('button', { class: 'btn primary', type: 'button', disabled: !ws.length, onclick: () => {
           resolve(target.value === 'new' ? { act: 'assign', spec: { dt: dt.value.trim(), type: type.value.trim(), partId: part.value.trim(), length: len.value.trim(), cores: cores.value.trim(), shield: shield.checked } } : { act: 'assign', cable: M.cables[+target.value] });
           close();
-        } }, 'Ata')));
+        } }, t('Ata'))));
   });
   if (!res) return;
   if (res.act === 'remove') { H.toast(t('KABLO: {v} telin ataması kaldırıldı', { v: unassignCable() })); return; }
@@ -481,7 +481,7 @@ async function wireNumDialog() {
   });
   if (!res) return;
   const r = runWireNumbering(res);
-  H.toast(t('TELNUM: {signals} sinyal, {wires} tel güncellendi · etiket +{labelsAdded} / −{labelsRemoved} / ~{labelsChanged}{v}', { signals: r.signals, wires: r.wires, labelsAdded: r.labelsAdded, labelsRemoved: r.labelsRemoved, labelsChanged: r.labelsChanged, v: r.kept ? ` · ${r.kept} korundu` : '' }));
+  H.toast(t('TELNUM: {signals} sinyal, {wires} tel güncellendi · etiket +{labelsAdded} / −{labelsRemoved} / ~{labelsChanged}{v}', { signals: r.signals, wires: r.wires, labelsAdded: r.labelsAdded, labelsRemoved: r.labelsRemoved, labelsChanged: r.labelsChanged, v: r.kept ? t(' · {n} korundu', { n: r.kept }) : '' }));
 }
 
 // ---------------------------------------------------------------- TELOZELLIK

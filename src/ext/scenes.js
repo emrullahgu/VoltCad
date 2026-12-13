@@ -524,7 +524,7 @@ registerTab({ key: TAB, label: t('Sahneler'), render: (el) => { try { ui.el = el
 const pct = (k) => Math.round(clampLevel(k) * 100);
 function badge(h, s) {
   if (!s.perGroup) return h('span', { class: 'bad', title: s.issues?.[0] || '' }, t(' [hesaplanmadı]'));
-  if (s.stale?.stale) return h('span', { class: 'bad', title: staleText(s.stale) }, ' [BAYAT]');
+  if (s.stale?.stale) return h('span', { class: 'bad', title: staleText(s.stale) }, t(' [BAYAT]'));
   return h('span', { class: 'muted' }, t(' [güncel]'));
 }
 
@@ -541,7 +541,7 @@ export function renderTab(el) {
   const rerender = () => { touchDoc(doc); refreshUi(); };
   const head = h('div', {},
     h('h3', {}, t('Işık sahneleri ve kontrol grupları')),
-    h('div', { class: 'muted' }, t('{n} çalışma{v}. Yeni çalışma: armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın.', { n: st.studies.length, v: nStale ? ` · ${nStale} bayat` : '' })),
+    h('div', { class: 'muted' }, t('{n} çalışma{v}. Yeni çalışma: armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın.', { n: st.studies.length, v: nStale ? t(' · {n} bayat', { n: nStale }) : '' })),
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('lscene') }, t('Seçimden yeni çalışma')),
       h('button', { class: `btn small${nStale ? ' primary' : ''}`, type: 'button', disabled: !nStale, onclick: () => {

@@ -47,10 +47,7 @@ export async function exportCsv() {
   await H.saveBlob(`${name}_vfd_yukleri.csv`, vfdCsv(vfdRows(listOf())), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
-const NOTE = t('Kalkış yöntemi VFD olan ya da koruma yük türü açıkça "frekans çevirici" seçilmiş devre sürücülü (VFD) yüktür: ')
-  + t('yük akışında şebeke tarafı Q = P·tan(acos cos φgiriş), motor kalkışında VFD yöntemi (≈ k·In, DOL akımı kullanılmaz), ')
-  + t('harmonik akışta spektrum atanmamışsa satırdaki ya da varsayılan (ideal 6 darbeli — TEORİ) spektrumla harmonik kaynağıdır. ')
-  + t('Açıklamaya göre yapılan kestirim yalnız öneridir. Varsayılan giriş cos φ ürün kabulüdür; üretici verisi esastır.');
+const NOTE = t('Kalkış yöntemi VFD olan ya da koruma yük türü açıkça "frekans çevirici" seçilmiş devre sürücülü (VFD) yüktür: yük akışında şebeke tarafı Q = P·tan(acos cos φgiriş), motor kalkışında VFD yöntemi (≈ k·In, DOL akımı kullanılmaz), harmonik akışta spektrum atanmamışsa satırdaki ya da varsayılan (ideal 6 darbeli — TEORİ) spektrumla harmonik kaynağıdır. Açıklamaya göre yapılan kestirim yalnız öneridir. Varsayılan giriş cos φ ürün kabulüdür; üretici verisi esastır.');
 
 export function render(el) {
   const H = getHost();
@@ -83,7 +80,7 @@ export function render(el) {
     h('div', { class: 'muted', style: 'font-size:11px;margin-bottom:4px' }, t('{count} VFD yükü, toplam {kW} kW · {motors} aday devre{v}', { count: sum.count, kW: f(sum.kW, 1), motors: sum.motors, v: sum.conflict ? t(' · {conflict} çelişki', { conflict: sum.conflict }) : '' })),
     rows.length
       ? h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
-        h('thead', {}, h('tr', {}, ...[t('Devre'), 'P kW', 'Faz', 'VFD', t('Giriş cos φ'), 'Spektrum', 'Not'].map((x) => h('th', {}, x)))), h('tbody', {}, ...body)))
+        h('thead', {}, h('tr', {}, ...[t('Devre'), 'P kW', t('Faz'), 'VFD', t('Giriş cos φ'), t('Spektrum'), t('Not')].map((x) => h('th', {}, x)))), h('tbody', {}, ...body)))
       : h('div', { class: 'muted' }, t('Motor ya da sürücülü devre yok (devre türü "Motor", kalkış yöntemi VFD ya da yük türü frekans çevirici).')),
     h('p', { class: 'note' }, NOTE),
   ];

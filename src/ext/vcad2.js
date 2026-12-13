@@ -39,7 +39,7 @@ function listUids() {
   };
   H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Kalıcı kimlikler (UID)')),
-      h('p', {}, 'Belge: ', h('code', { style: 'user-select:all' }, model.uid), t(' · .vcad sürümü v{VCAD_VERSION}', { VCAD_VERSION })),
+      h('p', {}, t('Belge:'), ' ', h('code', { style: 'user-select:all' }, model.uid), t(' · .vcad sürümü v{VCAD_VERSION}', { VCAD_VERSION })),
       ids.length
         ? h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, ...[t('Nesne'), 'UID', t('Katman / katman UID'), t('Blok UID')].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows)))

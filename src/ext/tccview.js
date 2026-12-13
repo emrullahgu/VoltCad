@@ -340,9 +340,9 @@ function editorView(st) {
     const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', onchange: (e) => { ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; ik.from = 'elle'; onChange(true); } });
     g.append(h('label', {}, t('Başlık')), I.txt(st, 'title', { placeholder: t('grafik başlığı') }),
       h('label', {}, t('Gerilim Un [V]')), I.num(st, 'Un', { min: '0' }),
-      h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, 'Ik maks [kA]'), ikIn('max'),
-      h('label', { title: t('En küçük arıza akımı (I"k1min, faz-PE)') }, 'Ik min [kA]'), ikIn('min'),
-      h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, 'Ek pay Δt [s]'), I.num(st, 'dt', { min: '0', step: '0.01' }));
+      h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, t('Ik maks [kA]')), ikIn('max'),
+      h('label', { title: t('En küçük arıza akımı (I"k1min, faz-PE)') }, t('Ik min [kA]')), ikIn('min'),
+      h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, t('Ek pay Δt [s]')), I.num(st, 'dt', { min: '0', step: '0.01' }));
     const add = (model, label) => small(label, () => { st.devices.push(newTccDevice(model)); onChange(true); }, { 'data-add': model });
     const impJson = async () => {
       const f = await readText('.json');

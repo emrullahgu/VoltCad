@@ -133,11 +133,11 @@ export function scalePicker(H, { N = null, fit = false, onChange = null } = {}) 
   };
   addBtn.addEventListener('click', () => {
     const r = read();
-    if (!r?.entry) { say('Geçerli bir ölçek yazın (ör. 1:75)', true); return; }
+    if (!r?.entry) { say(t('Geçerli bir ölçek yazın (ör. 1:75)'), true); return; }
     const rec = addScale(doc, r.entry);
     list.splice(0, list.length, ...scaleListOf(doc));
     fill(scaleN(rec)); sync();
-    say(`${rec.name} ölçek listesine eklendi`);
+    say(t('{name} ölçek listesine eklendi', { name: rec.name }));
     onChange?.();
   });
   return { el: h('span', { style: 'display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap' }, sel, custom, addBtn), read, setN: (n) => { fill(n); sync(); } };
