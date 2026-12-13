@@ -5,6 +5,11 @@
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost } from '../ext-api.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { checkText } from '../dwg/selfcheck.js';
+import { trDwgMsg } from '../dwg/r2000.js';
+import { t } from '../i18n.js';
+
+// İşçiden gelen (N_ / dwgMsg ile işaretli) DWG iletileri ana iş parçacığında arayüz diline çevrilir
+const trMsg = (s) => trDwgMsg(s, t);
 
 const KEY = 'dwgout';
 export const DWG_NOTICE = 'DENEYSEL: DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; '
@@ -21,7 +26,7 @@ let worker = null; let seq = 0; const pending = new Map();
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../dwgwriter.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (ev) => { const p = pending.get(ev.data?.id); if (!p) return; pending.delete(ev.data.id); if (ev.data.ok === false) p.reject(new Error(ev.data.error)); else p.resolve(ev.data); };
+  worker.onmessage = (ev) => { const p = pending.get(ev.data?.id); if (!p) return; pending.delete(ev.data.id); if (ev.data.ok === false) p.reject(new Error(trMsg(ev.data.error))); else p.resolve(ev.data); };
   worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || 'DWG işçisi hatası')); pending.clear(); worker = null; };
   return worker;
 }
@@ -41,7 +46,7 @@ function reportView(h, res) {
     h('thead', {}, h('tr', {}, ...['Tür', 'Kaynak', 'Atlanan', 'Beklenen', 'Okunan', 'Durum'].map((t) => h('th', { style: 'text-align:left;border-bottom:1px solid #888;padding:2px 6px' }, t)))),
     h('tbody', {}, ...c.rows.map((r) => h('tr', {}, ...[r.type, r.source, r.skipped, r.expected, r.actual].map((v) => h('td', { style: 'padding:2px 6px' }, String(v))),
       h('td', { style: `padding:2px 6px;color:${r.ok ? '#2a8a2a' : (r.soft ? '#a06800' : '#c03030')}` }, r.ok ? 'tamam' : (r.unsupported ? 'yazılmadı' : (r.soft ? 'fark (uyarı)' : 'FARK')))))));
-  const list = (title, items, color) => (items.length ? h('div', { style: `margin-top:6px;color:${color}` }, h('b', {}, title), h('ul', { style: 'margin:2px 0 0 18px;padding:0' }, ...items.map((x) => h('li', {}, x)))) : null);
+  const list = (title, items, color) => (items.length ? h('div', { style: `margin-top:6px;color:${color}` }, h('b', {}, title), h('ul', { style: 'margin:2px 0 0 18px;padding:0' }, ...items.map((x) => h('li', {}, trMsg(x))))) : null);
   return h('div', {},
     h('p', {}, h('b', { style: `color:${c.ok ? '#2a8a2a' : '#c03030'}` }, c.ok ? 'Öz denetim geçti' : (c.fatal ? 'Öz denetim başarısız — dosya yeniden okunamadı' : 'Öz denetim farklar buldu')),
       ` — ${res.version}, ${(res.bytes?.length / 1024 || 0).toFixed(1)} KB, yazıcı: ${res.writer === 'libredwg-wasm' ? `${res.writerVersion || 'LibreDWG'} WASM (çatal)` : 'yerleşik JS R2000'}, ${res.ms} ms`),

@@ -25,7 +25,15 @@ const loadInline = () => (inlineOps ||= import('./manifold-backend.js'));
 /** Satır içi (ana iş parçacığı) çalıştırma */
 export async function runInline(op, payload) {
   const m = await loadInline();
-  return m.runOp(op, payload);
+  try { return await m.runOp(op, payload); } catch (err) { throw trErr(err); }
+}
+
+// Çekirdek modülleri (mesh/csg/manifold-backend) işçide de çalışır: iletileri N_ ile işaretli Türkçe taşınır,
+// burada (ana iş parçacığı) arayüz diline çevrilir
+const trMsg = (msg, params) => t(msg, params);
+function trErr(err) {
+  if (err && typeof err.message === 'string') { try { err.message = trMsg(err.message); } catch { /* yok say */ } }
+  return err;
 }
 
 /**
@@ -56,7 +64,7 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
       if (!p) return;
       pend.delete(id); clearTimeout(p.t);
       if (ok) p.resolve(result);
-      else { const err = new Error(error?.message || t('Katı çekirdeği hatası')); err.name = error?.name || 'Error'; p.reject(err); }
+      else { const err = new Error(error?.message ? trMsg(error.message) : t('Katı çekirdeği hatası')); err.name = error?.name || 'Error'; p.reject(err); }
     };
     w.onerror = (e) => { try { e?.preventDefault?.(); } catch { /* yok say */ } try { w?.terminate?.(); } catch { /* yok say */ } fallbackAll(); };
   }

@@ -1,7 +1,7 @@
 // Electron ana süreç i18n: src/i18n.js ile aynı katalogları (src/locales/<dil>/*.json) okur, aynı t()/tn() arayüzünü sunar.
 // Türkçe kaynak metin ileti kimliğidir; katalogda çevirisi olmayan metin Türkçe kalır.
-// Katalog yeri: paketlenmiş uygulamada dist/locales/<dil>/*.json (tools/vite-locales.mjs derlemede kopyalar),
-// geliştirmede src/locales/<dil>/*.json. Dil, oluşturucudan IPC 'i18n:set' ile gelir (electron/preload.cjs);
+// Katalog yeri: geliştirmede src/locales/<dil>/*.json (önce denenir: eski bir dist/ derlemesi güncel kataloğu gölgelemesin),
+// paketlenmiş uygulamada (src/ pakete girmez) dist/locales/<dil>/*.json (tools/vite-locales.mjs derlemede kopyalar). Dil, oluşturucudan IPC 'i18n:set' ile gelir (electron/preload.cjs);
 // gelene dek kaynak dil (tr) kullanılır — oluşturucu da kayıtlı tercih yokken Türkçe açılır (en autoDetect:false).
 const path = require('node:path');
 const fs = require('node:fs');
@@ -11,7 +11,7 @@ const CTX = '\u0004';
 let lang = SOURCE_LANG;
 let catalog = null; // lang için birleştirilmiş katalog
 const listeners = new Set();
-let roots = [path.join(__dirname, '..', 'dist', 'locales'), path.join(__dirname, '..', 'src', 'locales')];
+let roots = [path.join(__dirname, '..', 'src', 'locales'), path.join(__dirname, '..', 'dist', 'locales')];
 
 function loadCatalog(code, fsx = fs) {
   if (code === SOURCE_LANG) return null;

@@ -6,7 +6,7 @@
 // fark başarısız olursa kesit olduğu gibi bırakılır ve uyarı sayılır.
 import { CATEGORIES } from './model.js';
 import { subtractAll } from '../region.js';
-import { t, decimalSep, getOutLang } from '../i18n.js';
+import { t, tOut, decimalSep, getOutLang } from '../i18n.js';
 
 export const SPACE_LAYER = CATEGORIES.space.layer;
 /** Altlık katmanları: ad → renk (kategori tablosundan) */
@@ -67,7 +67,7 @@ export function underlayEntities(cut, { model, storey, k = 1000, ox = 0, oy = 0,
     nSp++;
     if (!labels) continue;
     const [cx, cy] = labelPoint(L);
-    const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || 'Mahal';
+    const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || tOut('Mahal');
     const T = (text, y, h) => ({ type: 'TEXT', layer: SPACE_LAYER, colorIndex: 256, text, startPoint: { x: cx, y, z: 0 }, endPoint: { x: cx, y, z: 0 }, textHeight: h, rotation: 0, xScale: 1, halign: 1, valign: 2, styleName: 'Standard', _ifc: ifc });
     ents.push(T(nm, cy + 0.6 * th, th));
     ents.push(T(`${fmtTr(sp.area, 2, getOutLang())} m²`, cy - 0.9 * th, 0.8 * th));
