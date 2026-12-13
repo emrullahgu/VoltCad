@@ -14,6 +14,7 @@ import {
   trToCode, codeToTr, colorCodes, exportLas, parseLas, stateFromXrecord, layerStatesFromLibredwg, layerStatesDxfFinalizer,
   serializeLayerData, restoreLayerData, validateName, renameLayerRefs, numMatch, wcValid,
 } from '../src/layerstates.js';
+import { budget } from './_env.js';
 
 function sampleDoc() {
   const doc = new CadDocument();
@@ -341,7 +342,7 @@ test('inceleme düzeltmesi: grup filtresi üye kümesi önbelleğe alınır (bü
   for (let pass = 0; pass < 2; pass++) for (const L of layers) if (filterMatch(L, f)) n++;
   const ms = Date.now() - t0;
   assert.equal(n, 5000);
-  assert.ok(ms < 300, `çok yavaş: ${ms} ms`);
+  assert.ok(ms < budget(300), `çok yavaş: ${ms} ms`);
   f.layers.push('k-1');
   assert.equal(filterMatch({ name: 'K-1' }, f), true, 'yerinde eklenen üye görülür');
   f.layers = ['K-3'];

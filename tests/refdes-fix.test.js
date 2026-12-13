@@ -7,6 +7,7 @@ import { registerCommitHook } from '../src/ext-api.js';
 import { ensureData, normalizeData } from '../src/projstruct.js';
 import { collectDevices, planNumbering, assignmentChanges, checkDevices, setTag, getTag, DT_TAG, FN_TAG, LOC_TAG } from '../src/devtag.js';
 import { commitAcross } from '../src/multicommit.js';
+import { budget } from './_env.js';
 
 const BLK = (name) => ({ name, basePoint: { x: 0, y: 0 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: -0.4, y: -0.5 }, endPoint: { x: 0.4, y: 0.5 } }] });
 const INS = (name, x, y, extra = {}) => ({ type: 'INSERT', layer: '0', colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: 1, yScale: 1, rotation: 0, ...extra });
@@ -120,7 +121,7 @@ test('planNumbering: {N}\'siz şablonda ekler doğrusal sürede, sıra ve teklik
   assert.deepEqual(plan.assign.slice(0, 3).map((a) => a.dt), ['-F', '-F.1', '-F.2']);
   assert.equal(plan.assign[2999].dt, '-F.2999');
   assert.equal(new Set(plan.assign.map((a) => a.dt)).size, 3000);
-  assert.ok(ms < 1500, `çok yavaş: ${ms} ms`);
+  assert.ok(ms < budget(1500), `çok yavaş: ${ms} ms`);
 });
 
 test('planNumbering: {N}\'siz şablonda dolu ekler atlanır (ara boşluk doldurulur)', () => {

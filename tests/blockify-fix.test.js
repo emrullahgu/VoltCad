@@ -6,6 +6,7 @@ import { ensureSymbolBlock, SYMBOLS } from '../src/symbols.js';
 import { explodeEntity } from '../src/modify.js';
 import { apply } from '../src/geometry.js';
 import { blockify, libraryBlocks, buildTemplate, planConversion, insertFor, withAttdefs, assignTexts } from '../src/blockify.js';
+import { budget } from './_env.js';
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -74,7 +75,7 @@ test('Kütüphane kipi ölçeklenir: 200 sembol + binlerce ilgisiz çizgi → ke
     assert.equal(found, 200, `${kind}: bulunan ${found}/200`);
     assert.ok(r.matches.every((m) => want.get(keyOf(m.ids)) === m.name), `${kind}: yanlış eşleşme`);
     assert.ok(r.suspicious.every((s) => s.reason === 'tek'), `${kind}: ${JSON.stringify(r.suspicious.map((s) => s.reason + ':' + s.name))}`);
-    assert.ok(dt < 30000, `${kind}: süre ${dt} ms`);
+    assert.ok(dt < budget(30000), `${kind}: süre ${dt} ms`);
   }
 });
 

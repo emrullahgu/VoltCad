@@ -13,6 +13,7 @@ import {
   checkStandards, fixProblems, commitFix, problemIds, reportCsv, reportHtml, newViolations,
   parseColor, parseLineweight, similarity, sameColor, wild, fontNorm, setDimStyleTable, getDimStyleTable, scanUsage, candidatesFor, nativeDimDiffs,
 } from '../src/standards.js';
+import { budget } from './_env.js';
 
 const line = (layer, extra = {}) => ({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: 0, y: 0 }, endPoint: { x: 10, y: 0 }, ...extra });
 const text = (layer, styleName, extra = {}) => ({ type: 'TEXT', layer, text: 'A', startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 2.5, rotation: 0, styleName, ...extra });
@@ -341,7 +342,7 @@ test('aday önerisi: büyük standartta hızlı, sonuç önbellekli, açılır l
   assert.equal(r1.problems.length, 300);
   assert.ok(r1.problems.every((p) => p.candidates.length <= 60));
   assert.deepEqual(r2.problems.map((p) => p.candidates), r1.problems.map((p) => p.candidates));
-  assert.ok(t2 - t1 < Math.max(50, (t1 - t0) / 2), `önbellekli ikinci denetim yavaş: ${t2 - t1} ms (ilk ${t1 - t0} ms)`);
+  assert.ok(t2 - t1 < Math.max(budget(50), (t1 - t0) / 2), `önbellekli ikinci denetim yavaş: ${t2 - t1} ms (ilk ${t1 - t0} ms)`);
   // erken çıkışlı benzerlik, tam hesapla aynı sonucu verir
   const s = parseStandard({ name: 'S', layers: [{ name: 'E-PRIZ' }, { name: 'E-PRİZLER' }, { name: 'X' }] });
   assert.deepEqual(candidatesFor(s, 'layer', 'E-PRIZ1').best, { name: 'E-PRIZ', score: similarity('E-PRIZ1', 'E-PRIZ') });

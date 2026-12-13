@@ -11,6 +11,7 @@ import {
 } from '../src/constraints.js';
 import { setParam, getParamValue, unitFactorMm, validDimValue } from '../src/params.js';
 import { parseValueInput } from '../src/ext/constraints2.js';
+import { budget } from './_env.js';
 
 await loadGcs();
 
@@ -88,10 +89,10 @@ test('başarım: 10×10 ızgara (220 çizgi) AUTOCONSTRAIN + teşhis + bir çizg
   const t4 = performance.now();
   assert.equal(d2.redundant.size + d2.conflicting.size, 0);
   // ilk sürüm: teşhis ~1 s, taşıma ~5 s (4× Aborted(OOM)); geniş sınırlar (yavaş CI)
-  assert.ok(t1 - t0 < 8000, `AUTOCONSTRAIN ${t1 - t0} ms`);
-  assert.ok(t2 - t1 < 1500, `teşhis ${t2 - t1} ms`);
-  assert.ok(t3 - t2 < 4000, `taşıma ${t3 - t2} ms`);
-  assert.ok(t4 - t3 < 1500, `teşhis ${t4 - t3} ms`);
+  assert.ok(t1 - t0 < budget(8000), `AUTOCONSTRAIN ${t1 - t0} ms`);
+  assert.ok(t2 - t1 < budget(1500), `teşhis ${t2 - t1} ms`);
+  assert.ok(t3 - t2 < budget(4000), `taşıma ${t3 - t2} ms`);
+  assert.ok(t4 - t3 < budget(1500), `teşhis ${t4 - t3} ms`);
 });
 
 test('başarım: AUTOCONSTRAIN ile 500 paralel çizgi; teşhis hızlı, ilgisiz çizgi taşınınca bileşen önbelleği kullanılır', () => {
@@ -105,12 +106,12 @@ test('başarım: AUTOCONSTRAIN ile 500 paralel çizgi; teşhis hızlı, ilgisiz 
   const cache = new (class extends Map { set(k, v) { sets++; return super.set(k, v); } })();
   let t = performance.now();
   const d1 = diagnoseDoc(doc, [], { cache });
-  assert.ok(performance.now() - t < 1500, `teşhis ${performance.now() - t} ms`);
+  assert.ok(performance.now() - t < budget(1500), `teşhis ${performance.now() - t} ms`);
   assert.equal(sets, 1);
   doc.transformIds('Taşı', [free], translate(3, 7));
   t = performance.now();
   const d2 = diagnoseDoc(doc, [], { cache });
-  assert.ok(performance.now() - t < 500, `önbellekli teşhis ${performance.now() - t} ms`);
+  assert.ok(performance.now() - t < budget(500), `önbellekli teşhis ${performance.now() - t} ms`);
   assert.equal(sets, 1, 'değişmeyen bileşen yeniden teşhis edilmez');
   assert.equal(d2.dof, d1.dof);
   assert.equal(d2.status.size, d1.status.size);
@@ -161,7 +162,7 @@ test('PlaneGCS: belleği aşan taslak boyutu hatırlanır, yeniden denenmez; bü
     const t = performance.now();
     const r = solveSketch(sk.prims, { apply: false });
     assert.equal(r.oom, true); assert.equal(r.ok, false);
-    assert.ok(performance.now() - t < 50);
+    assert.ok(performance.now() - t < budget(50));
     // çözüm yine yapılır (yedek)
     ents.get(1).startPoint.x += 2;
     assert.ok(solve(ents, cons) < 1e-6);

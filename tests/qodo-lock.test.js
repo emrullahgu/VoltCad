@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
-import { SYMLINK_DENIED } from './_env.js';
+import { SYMLINK_DENIED, budget } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
@@ -17,7 +17,7 @@ const ME = V.identity({ user: 'emre', machine: 'OFIS-PC', pid: 4242, session: 'o
 const OTHER = V.identity({ user: 'ali', machine: 'SAHA-PC', pid: 77, session: 'oturum-B' });
 const T0 = Date.parse('2026-11-28T10:00:00Z');
 const alive = () => true;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => setTimeout(r, budget(ms))); // CI yükünde zamanlayıcılara pay (VC_TEST_TIME_FACTOR)
 const sessionOf = (lp) => JSON.parse(fs.readFileSync(lp, 'utf8')).session;
 
 /** Kilit dosyası ilk kez okunduktan hemen sonra (okuma ile değişiklik arasında) hook() çalıştıran fs */
@@ -222,7 +222,7 @@ test('3: .lck "wx" ile EEXIST verip okunurken ENOENT veriyorsa (hedefi olmayan b
   };
   const t0 = Date.now();
   assert.deepEqual(V.withMutex(F, dwg, () => 1, { waitMs: 80 }), { ok: false, error: 'EBUSY' });
-  assert.ok(Date.now() - t0 < 2000);
+  assert.ok(Date.now() - t0 < budget(2000));
   assert.ok(reads < 100, `boş dönmemeli (okuma sayısı ${reads})`);
 });
 
@@ -236,7 +236,7 @@ test('3: "wx" kısa süreli EPERM verirse (Windows: silinmek üzere olan .lck) y
   const denied = { ...fs, writeFileSync: (p, d, o) => { if (String(p) === mp) throw err('EACCES'); return fs.writeFileSync(p, d, o); } };
   const t0 = Date.now();
   assert.deepEqual(V.withMutex(denied, dwg, () => 1), { ok: false, error: 'EACCES' }); // salt okunur klasör: 2 sn bekletmez
-  assert.ok(Date.now() - t0 < 1500);
+  assert.ok(Date.now() - t0 < budget(1500));
 });
 
 test('3: çökmüş sahipten kalan .lck aynı çağrıda kırılır (aynı makinede süreç kapalı ya da değişiklik tarihi eski)', () => {

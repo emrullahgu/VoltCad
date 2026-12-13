@@ -11,6 +11,7 @@ import { collectDevices, planNumbering, assignmentChanges, checkDevices, getTag,
 import { setAttr, projectModel } from '../src/devices.js';
 import { planCrossref, crossrefFindings, changeCount } from '../src/crossref.js';
 import { S, runUpdate } from '../src/ext/devices.js';
+import { budget } from './_env.js';
 
 const INS = (name, x, y, attrs = {}, extra = {}) => {
   const e = { type: 'INSERT', layer: 'E-KUMANDA', colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: 10, yScale: 10, rotation: 0, ...extra };
@@ -135,9 +136,9 @@ test('işlem kancası: aynı alan aynı adımda, öteki alanlar ertelenmiş tam 
   const left = planCrossref(doc);
   assert.equal(left.per.get(pds[3])?.length || 0, 0, 'aynı alan aynı adımda güncellendi');
   assert.ok(changeCount(left.per) > 0, 'öteki paftadaki kontak henüz eski');
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, budget(300)));
   assert.equal(changeCount(planCrossref(doc).per), 0, 'ertelenmiş güncelleme öteki alanı yazdı');
-  assert.ok(dt < 2000, `kanca süresi ${dt.toFixed(0)} ms`);
+  assert.ok(dt < budget(2000), `kanca süresi ${dt.toFixed(0)} ms`);
 });
 
 // ---------------------------------------------------------------- bulgu 4: sembol grubu adı

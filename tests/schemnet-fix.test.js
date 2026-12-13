@@ -10,6 +10,7 @@ import { schemModel, schemRows, schemFindings } from '../src/schemrules.js';
 import '../src/ext/vcad2.js';
 import { assignCable } from '../src/ext/schemnet.js';
 import { makeProject, LN, INS, POTDEF, wireAt } from './schemnet-fixture.js';
+import { budget } from './_env.js';
 
 function host(doc, cur) {
   const H = { modelDoc: doc, doc: cur, renderer: { request() {} }, toast() {}, editor: { sel: new Set(), run() {} }, app: {} };
@@ -38,7 +39,7 @@ test('TELNUM: {N} içermeyen biçim döngüye girmez, uyarı verir', () => {
   const sn = buildSchemNet(makeProject().doc);
   const t0 = performance.now();
   const plan = planWireNumbers(sn, { scheme: 'page', format: '{S}.{C}' });
-  assert.ok(performance.now() - t0 < 100, 'hızlı');
+  assert.ok(performance.now() - t0 < budget(100), 'hızlı');
   assert.ok(plan.warnings.length && /\{N\}/.test(plan.warnings[0]));
   const ok = planWireNumbers(sn, { scheme: 'page' });
   assert.deepEqual(ok.warnings, []);

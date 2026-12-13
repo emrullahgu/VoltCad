@@ -9,6 +9,7 @@ import {
   procrustes, similarityFrom2, invert, decompose, shapeSignature, sameSignature, buildTemplate, buildIndex, matchTemplate,
   blockify, libraryBlocks, identifyTemplate, assignTexts, planConversion, blockFromTemplate, insertFor, featuresOf, CLASS_OF,
 } from '../src/blockify.js';
+import { budget } from './_env.js';
 
 // ---------------------------------------------------------------- yardımcılar
 
@@ -170,7 +171,7 @@ test('Kabul: 36 sembolün 200 döndürülmüş/ölçeklenmiş/aynalanmış kopya
     assert.ok(reproduces(doc, m, c.s * 1e-6), `${m.name}: INSERT geometriyi tutmuyor`);
     assert.ok(Math.abs(m.s - c.s) < c.s * 1e-9, `${m.name}: ölçek ${m.s} ≠ ${c.s}`);
   }
-  assert.ok(dt < 60000, `süre ${dt} ms`);
+  assert.ok(dt < budget(60000), `süre ${dt} ms`);
 });
 
 test('Yuvarlanmış koordinatlar (DXF hassasiyeti) ve gürültü: varsayılan toleransla yine %100, 0 yanlış', () => {

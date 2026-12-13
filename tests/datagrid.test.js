@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GridModel, parseNumber, parseBool, parseCell, formatCell, parseTsv, toTsv, compileFilter, compareCells, numText } from '../src/ui/grid.js';
+import { budget } from './_env.js';
 
 const COLS = [
   { key: 'id', label: 'Kimlik', type: 'text', readOnly: true },
@@ -249,11 +250,11 @@ test('100 000 satır: süzgeç + sıralama + yapıştırma hızlı ve doğru', (
   const dt = Date.now() - t0;
   assert.equal(m.rowCount, Math.floor(N / 3) + (N % 3 > 1 ? 1 : 0));
   for (let i = 1; i < 200; i++) assert.ok(m.value(i - 1, 2) >= m.value(i, 2));
-  assert.ok(dt < 5000, `süre ${dt} ms`);
+  assert.ok(dt < budget(5000), `süre ${dt} ms`);
   m.select(0, 1); m.select(9999, 1, { extend: true });
   const t1 = Date.now();
   const r = m.paste('X');
   assert.equal(r.applied, 10000);
-  assert.ok(Date.now() - t1 < 3000);
+  assert.ok(Date.now() - t1 < budget(3000));
   assert.equal(m.changes().length, 10000);
 });

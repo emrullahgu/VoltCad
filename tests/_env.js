@@ -14,7 +14,7 @@ const f = Number(process.env.VC_TEST_TIME_FACTOR);
 /** Süre eşiği çarpanı (≥ 1). CI yükü altında eşikleri gevşetmek için. */
 export const TIME_FACTOR = Number.isFinite(f) && f > 0 ? Math.max(1, f) : 1;
 /** `ms` milisaniyelik eşiği ortam çarpanıyla ölçekler. */
-export const ms = (n) => n * TIME_FACTOR;
+export const budget = (n) => n * TIME_FACTOR;
 /** `fn`'yi `runs` kez çalıştırıp en kısa süreyi (ms) ve son sonucu döndürür. */
 export function bestOf(runs, fn) {
   let best = Infinity, result;

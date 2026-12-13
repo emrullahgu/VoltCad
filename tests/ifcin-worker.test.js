@@ -8,6 +8,7 @@ import { createIfcClient, createIfcHandler } from '../src/ifc/loader.js';
 import { webIfcGeometry } from '../src/ifc/webifc.js';
 import { loadModelSteps } from '../src/ifc/model.js';
 import { sampleIfc, largeIfc } from '../src/ifc/sample.js';
+import { budget } from './_env.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 
@@ -48,7 +49,7 @@ test('satır içi kip: büyük IFC (≈ 5 MB, 10 000 duvar) yüklenirken olay d�
   assert.equal(res.summary.counts.triangles, 10000 * 12);
   assert.ok(prog.length >= 3, `ilerleme ${prog.length}`);
   assert.ok(prog.some((p) => p.phase === 'parse') && prog.some((p) => p.phase === 'geom'));
-  assert.ok(maxGap < 150, `en uzun bloklanma ${maxGap.toFixed(0)} ms (toplam ${dt.toFixed(0)} ms, ${ticks} tik)`);
+  assert.ok(maxGap < budget(150), `en uzun bloklanma ${maxGap.toFixed(0)} ms (toplam ${dt.toFixed(0)} ms, ${ticks} tik)`);
   assert.ok(ticks > 5);
   // kesit: tüm duvarlar z = 1 m'de
   const cut = await C.cut('buyuk', { z: 1 });
@@ -71,7 +72,7 @@ test('işçi (worker_threads): yükleme ana iş parçacığını bloklamaz, gird
     const { maxGap } = W.stop();
     assert.equal(big.buffer.byteLength, 0, 'ArrayBuffer işçiye devredildi');
     assert.equal(res.summary.counts.elements, 10000);
-    assert.ok(maxGap < 100, `ana iş parçacığı en uzun ${maxGap.toFixed(0)} ms bekledi`);
+    assert.ok(maxGap < budget(100), `ana iş parçacığı en uzun ${maxGap.toFixed(0)} ms bekledi`);
     assert.ok(res.meshes.length === 1 && res.meshes[0].positions instanceof Float32Array);
     assert.equal(res.meshes[0].positions.length, 10000 * 12 * 9);
     const { text } = sampleIfc({ schema: 'IFC4', unit: 'mm' });

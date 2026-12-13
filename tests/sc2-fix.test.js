@@ -9,6 +9,7 @@ import { analyze } from '../src/net/opmodes.js';
 import { scAnalyze, normalizeSc, sourceModel, scCsv } from '../src/net/shortcircuit.js';
 import { CMatrix, cInvert, SparseY, zSolve } from '../src/net/sczbus.js';
 import { newPanel } from '../src/panel.js';
+import { budget } from './_env.js';
 
 const S3 = Math.sqrt(3);
 const near = (a, b, r = 1e-9) => Math.abs(a - b) <= r * Math.max(1, Math.abs(b));
@@ -58,7 +59,7 @@ test('performans: 1000 panoluk ikili ağaç (1600 kVA) tek modda hızlı; sonuç
   const R = scAnalyze(M, { modes: A.modes, topo: A.topo });
   const ms = performance.now() - t;
   // önceki yoğun O(n³) ters: ~12 s; seyrek çözüm onlarca ms — CI payıyla 3 s sınır
-  assert.ok(ms < 3000, `${ms.toFixed(0)} ms`);
+  assert.ok(ms < budget(3000), `${ms.toFixed(0)} ms`);
   // P0 kökü: ZQ + KT·ZT + 20 m 16 mm² (20 °C) — radyal zincir, Thevenin = seri toplam
   const T = transformerZ({ Sr: 1600, uk: 6, Pk: 14, Ur: 400, cmax: 1.1 });
   const Q = gridZ({ SkQ: 500, Un: 400, c: 1.1, RX: 0.1 });

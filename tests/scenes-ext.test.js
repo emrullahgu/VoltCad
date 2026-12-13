@@ -14,10 +14,11 @@ import { sceneResult, newScene, normalizeLine } from '../src/light/scenes.js';
 import { getPack, evaluate, createContext } from '../src/rules.js';
 import { entityXdataItems } from '../src/dxfcompat.js';
 import { ldtText, G19, C24 } from './photometry-fixtures.js';
+import { budget } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const isoText = (I = 1000) => ldtText({ Isym: 1, Mc: 24, Dc: 15, cAngles: C24, gAngles: G19, planes: [G19.map(() => I / 10)], flux: 10000 });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((r) => setTimeout(r, budget(ms))); // CI yükünde zamanlayıcılara pay (VC_TEST_TIME_FACTOR)
 
 function el(tag, attrs = {}, ...kids) {
   const o = { tag, attrs, kids: kids.flat().filter((k) => k != null), value: attrs.value ?? '', checked: !!attrs.checked, files: [],

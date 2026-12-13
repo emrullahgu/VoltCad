@@ -11,6 +11,7 @@ import { setAttr, CREF_TAG, projectModel, planPinNumbers } from '../src/devices.
 import { planCrossref, changeCount } from '../src/crossref.js';
 import { listPacks } from '../src/rules.js';
 import { S, relevantChange, runUpdate, resolveTarget, assignFunctions, autoRefresh } from '../src/ext/devices.js';
+import { budget } from './_env.js';
 
 const INS = (name, x, y, attrs = {}) => {
   const e = { type: 'INSERT', layer: 'E-KUMANDA', colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: 10, yScale: 10, rotation: 0 };
@@ -36,7 +37,7 @@ function host(doc, cur) {
   return H;
 }
 const find = (pd, name, dt) => [...pd.items.values()].find((it) => it.e.name === name && (dt === undefined || getTag(it.e, DT_TAG) === dt));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => setTimeout(r, budget(ms))); // CI yükünde zamanlayıcılara pay (VC_TEST_TIME_FACTOR)
 
 test('komut, sekme, kalıcılık ve kural paketi kayıtları', () => {
   for (const c of ['CROSSREF', 'CAPRAZREF', 'CREF', 'CROSSREFUPDATE', 'CAPRAZGUNCELLE', 'CROSSREFGO', 'CREFGIT', 'FNASSIGN', 'KONTAKATA', 'ISLEVATA', 'PINNUM', 'UCNUM', 'BNNUM', 'DEVICES', 'CIHAZLAR']) assert.ok(registry.commands[c], c);
