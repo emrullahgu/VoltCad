@@ -18,7 +18,11 @@
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
 import { symbolInfo, isLoadSymbol, getAttr, typeKey, circuitKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
-import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+
+// Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
+// nodeLabel(G, key, tOut) ile belge çıktı dilinde yeniden çevrilir.
+const lab = (msg, params) => ({ label: t(msg, params), labelSrc: [msg, params] });
 
 /** Sürücü öncelikleri (KiCad GetDriverPriority karşılığı) */
 export const PRIORITY = { source: 4, transformer: 3, panel: 2, circuit: 1 };
@@ -191,7 +195,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   const addRef = (n, r) => { n.refs.push(r); G.byRef.set(refKey(r), n.key); if (validUid(r.uid)) G.byUid.set(r.uid, n.key); };
 
   // kaynak ve trafo
-  const src = add({ key: SRC, kind: 'source', label: t('Kaynak (şebeke)'), priority: PRIORITY.source });
+  const src = add({ key: SRC, kind: 'source', ...lab(N_('Kaynak (şebeke)')), priority: PRIORITY.source });
   const s = project?.source;
   let top = src;
   if (s && +s.Sr > 0) {
@@ -201,7 +205,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
 
   // panolar: ana şalter + bara
   for (const pn of topo.byName.values()) {
-    const m = add({ key: `M:${pn.name}`, kind: 'breaker', breaker: 'main', pano: pn.name, label: t('{panel} ana şalter', { panel: pn.name }), In: +pn.mainIn > 0 ? +pn.mainIn : null, curve: pn.mainKind === 'MCCB' ? 'MCCB' : pn.mainCurve || 'C' });
+    const m = add({ key: `M:${pn.name}`, kind: 'breaker', breaker: 'main', pano: pn.name, ...lab(N_('{panel} ana şalter'), { panel: pn.name }), In: +pn.mainIn > 0 ? +pn.mainIn : null, curve: pn.mainKind === 'MCCB' ? 'MCCB' : pn.mainCurve || 'C' });
     const p = add({ key: `P:${pn.name}`, kind: 'panel', pano: pn.name, label: pn.name, priority: PRIORITY.panel, uid: validUid(pn.uid) ? pn.uid : null });
     link(m, p);
   }
@@ -210,7 +214,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const par = topo.parentOf(pn);
     if (par) {
       const f = pn.feeder || {};
-      const fb = add({ key: `B:${par.name}/→${pn.name}`, kind: 'breaker', breaker: 'feeder', pano: par.name, child: pn.name, label: t('{parent} → {panel} besleme şalteri', { parent: par.name, panel: pn.name }), In: +f.In > 0 ? +f.In : null, curve: f.curve || 'C', cable: f.cable || '', L: +f.L || 0 });
+      const fb = add({ key: `B:${par.name}/→${pn.name}`, kind: 'breaker', breaker: 'feeder', pano: par.name, child: pn.name, ...lab(N_('{parent} → {panel} besleme şalteri'), { parent: par.name, panel: pn.name }), In: +f.In > 0 ? +f.In : null, curve: f.curve || 'C', cable: f.cable || '', L: +f.L || 0 });
       link(G.nodes.get(`P:${par.name}`), fb); link(fb, m);
     } else if (!pn.parent || opt.missingParentAsRoot) link(top, m);
   }
@@ -226,7 +230,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     let c = G.nodes.get(`C:${ck}`);
     if (c) return c;
     const pNode = G.nodes.get(`P:${pano}`);
-    const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), label: t('{circuit} devre şalteri', { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
+    const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
     c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: row?.cable || '', noPanel: !pNode, missingRow: !row });
     if (pNode) link(pNode, b);
     link(b, c);
@@ -410,7 +414,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   routes.forEach((rt, i) => {
     const net = routeNet[i];
     const ck = rt.tag || net?.circuit || null;
-    const node = add({ key: `R:${validUid(rt.e.uid) ? rt.e.uid : `${rt.ref.sheet}#${rt.ref.id ?? 'i' + rt.ref.idx}`}`, kind: 'route', label: ck ? t('{circuit} güzergâhı', { circuit: ck }) : t('güzergâh'), sheet: rt.ref.sheet, net: net?.id ?? null, tag: rt.tag, uid: validUid(rt.e.uid) ? rt.e.uid : null, length: rt.pts.reduce((s2, p, k) => (k ? s2 + Math.hypot(p[0] - rt.pts[k - 1][0], p[1] - rt.pts[k - 1][1]) : 0), 0) });
+    const node = add({ key: `R:${validUid(rt.e.uid) ? rt.e.uid : `${rt.ref.sheet}#${rt.ref.id ?? 'i' + rt.ref.idx}`}`, kind: 'route', ...(ck ? lab(N_('{circuit} güzergâhı'), { circuit: ck }) : lab(N_('güzergâh'))), sheet: rt.ref.sheet, net: net?.id ?? null, tag: rt.tag, uid: validUid(rt.e.uid) ? rt.e.uid : null, length: rt.pts.reduce((s2, p, k) => (k ? s2 + Math.hypot(p[0] - rt.pts[k - 1][0], p[1] - rt.pts[k - 1][1]) : 0), 0) });
     addRef(node, rt.ref);
     if (!ck) return;
     const c = G.nodes.get(`C:${ck}`);
@@ -648,10 +652,11 @@ export function resolveTarget(G, text) {
 /** Çizim nesnesi → düğüm anahtarı (sheet: 'Model' ya da pafta adı) */
 export const nodeOfEntity = (G, id, sheet = 'Model') => G.byRef.get(`${sheet}#${id}`) ?? null;
 
-/** Düğümün okunur adı */
-export function nodeLabel(G, key) {
-  const n = G.nodes.get(key);
-  if (!n) return String(key);
+/** Düğümün okunur adı; tr verilirse (ör. tOut) kaynak metinli adlar o dilde çevrilir (varsayılan: arayüz adı) */
+export function nodeLabel(G, key, tr = null) {
+  const n0 = G.nodes.get(key);
+  if (!n0) return String(key);
+  const n = tr && n0.labelSrc ? { ...n0, label: tr(...n0.labelSrc) } : n0;
   if (n.kind === 'load') return `${n.label}${n.pano ? ` (${n.pano}/${n.devre})` : ''}`;
   if (n.kind === 'circuit') return `${n.ck}${n.desc ? ` ${n.desc}` : ''}`;
   if (n.kind === 'breaker') return `${n.label}${n.In ? ` ${n.curve && n.curve !== 'MCCB' ? n.curve : ''}${n.In} A` : ''}`;
@@ -668,8 +673,8 @@ const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 export function impactCsv(G, rep) {
   const S = rep.summary;
   const rows = [[rep.title || tOut('Etki analizi')], []];
-  if (rep.path?.length) rows.push([tOut('Besleme yolu'), rep.path.map((k) => nodeLabel(G, k)).join(' → ')]);
-  if (rep.open?.length) rows.push([tOut('Açık şalterler'), rep.open.map((k) => nodeLabel(G, k)).join('; ')]);
+  if (rep.path?.length) rows.push([tOut('Besleme yolu'), rep.path.map((k) => nodeLabel(G, k, tOut)).join(' → ')]);
+  if (rep.open?.length) rows.push([tOut('Açık şalterler'), rep.open.map((k) => nodeLabel(G, k, tOut)).join('; ')]);
   rows.push([tOut('Etkilenen bağlı yük (kW)'), nfOut(S.kW, 3)], [tOut('Yük sembolü (adet)'), S.n], [tOut('Devre sayısı'), S.circuits.length], [tOut('Pano'), S.panels.join(', ') || '—'], [tOut('Pafta'), S.sheets.join(', ') || '—'], []);
   rows.push([tOut('DEVRELER')], [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tOut('Faz'), tOut('Kablo'), tOut('Sembol (adet)'), tOut('Çizim ΣGUC (kW)'), tOut('Cetvel P (kW)'), tOut('Hesaba alınan (kW)')]);
   for (const c of S.circuits) rows.push([c.pano, c.devre, c.desc || '', c.phase || '', c.cable || '', c.loads || 0, c.kWDrawing == null ? '' : nfOut(c.kWDrawing, 3), c.kWRow == null ? '' : nfOut(c.kWRow, 3), nfOut(c.kW, 3)]);
