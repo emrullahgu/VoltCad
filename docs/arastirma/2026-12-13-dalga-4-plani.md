@@ -1210,6 +1210,17 @@ Her maddede önerilen seçenek **kalın** yazılı. Kararı bekleyen birimler pa
 
 ---
 
+
+### Kullanıcının verdiği kararlar (2026-12-13)
+
+- **K-A1/K-A2 Yapay zekâ sağlayıcısı:** Claude **ve** OpenAI uyumlu uç noktalar (ör. Azure, yerel sunucular) desteklenir; yerel Ollama da. Model kimlikleri koda gömülmez, kullanıcı listeden seçer. Kullanıcı kendi anahtarını getirir; bulut kullanımı varsayılan kapalı, sağlayıcı + proje başına rızayla açılır.
+- **K-C1 Ortak çalışma:** Bu dalgada aynı makine ve LAN; kendi barındırılan GPL sunucu Dalga 5'te değerlendirilir.
+- **K-R1 Bulutta render:** (A) Yerel Blender + kullanıcının kendi barındırdığı render düğümü; VoltCAD'in işlettiği hizmet yok. render-selfhost-runner yapılır.
+- **K-B2 B-rep dağıtımı:** OCCT WASM kuruluma gömülmez; ilk kullanımda onayla indirilen imzalı modül (web'de de aynı).
+- Diğer kararlarda bu belgedeki **kalın** önerilen seçenekler uygulanır; kullanıcı aksini söylerse değiştirilir.
+
+---
+
 ## 7. Toplam efor
 
 | Tema | 4A | 4B | 4C | 4D | 4E | 4F | Toplam | Önceki tahmin |
