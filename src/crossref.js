@@ -281,7 +281,7 @@ export function crossrefFindings(doc, o = {}) {
     if (noPins.length) F(CODES.NOPINS, noPins, t('{dev}: {n} işlevin uç adı (BN) boş', { dev: dev.full, n: noPins.length }));
     if (dev.capText && !dev.capacity) F(CODES.CAPBAD, [dev.main || dev.functions[0]], t('{dev}: KONTAKLAR "{text}" anlaşılamadı', { dev: dev.full, text: dev.capText }));
     const ex = capacityExcess(dev);
-    if (ex.length) F(CODES.CAPACITY, [dev.main, ...dev.contacts.filter((f) => ex.some((x) => x.kind === f.def.contact))].filter(Boolean), `${dev.full}: ${ex.map((x) => `${FN_KINDS[x.kind].short} ${x.used}/${x.cap}`).join(', ')} (kapasite ${dev.capText})`);
+    if (ex.length) F(CODES.CAPACITY, [dev.main, ...dev.contacts.filter((f) => ex.some((x) => x.kind === f.def.contact))].filter(Boolean), t('{dev}: {list} (kapasite {cap})', { dev: dev.full, list: ex.map((x) => `${FN_KINDS[x.kind].short} ${x.used}/${x.cap}`).join(', '), cap: dev.capText }));
   }
   for (const f of model.unassigned) if (f.def.needsMain || f.def.terminal) F(CODES.NODT, [f], t('{fn} ({where}): DT yok — hiçbir cihaza bağlı değil', { fn: FN_KINDS[f.kind].label, where: where(f) }));
   const { groups, unnamed } = interruptGroups(model.interrupts);

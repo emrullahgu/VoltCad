@@ -14,23 +14,24 @@
 import { functionQuery, KINDS, recordSummary, breakingCapacity, CIRCUIT_DEVICE_KINDS } from './catalog.js';
 import { contactCounts } from './devices.js';
 import { getTag } from './devtag.js';
+import { t } from './i18n.js';
 
 /** Rol → katalog türleri */
 export const ROLES = {
-  protect: { label: 'Koruma (devre kesici)', kinds: ['MCB', 'RCBO', 'MCCB', 'ACB'] },
-  mcb: { label: 'Minyatür devre kesici', kinds: ['MCB'] },
-  mccb: { label: 'Kompakt / açık tip şalter', kinds: ['MCCB', 'ACB'] },
-  rcd: { label: 'Kaçak akım koruması', kinds: ['RCD', 'RCBO'] },
-  fuse: { label: 'Sigorta', kinds: ['FUSE'] },
-  contactor: { label: 'Kontaktör / röle', kinds: ['CONTACTOR'] },
-  spd: { label: 'Parafudr', kinds: ['SPD'] },
+  protect: { label: t('Koruma (devre kesici)'), kinds: ['MCB', 'RCBO', 'MCCB', 'ACB'] },
+  mcb: { label: t('Minyatür devre kesici'), kinds: ['MCB'] },
+  mccb: { label: t('Kompakt / açık tip şalter'), kinds: ['MCCB', 'ACB'] },
+  rcd: { label: t('Kaçak akım koruması'), kinds: ['RCD', 'RCBO'] },
+  fuse: { label: t('Sigorta'), kinds: ['FUSE'] },
+  contactor: { label: t('Kontaktör / röle'), kinds: ['CONTACTOR'] },
+  spd: { label: t('Parafudr'), kinds: ['SPD'] },
 };
 export const ROLE_KEYS = Object.keys(ROLES);
 /** Gereksinim alanları (diyalog ve doğrulama): [anahtar, etiket, birim] */
 export const REQ_FIELDS = [
-  ['In', 'Anma akımı In', 'A'], ['Ib', 'Yük akımı Ib (In ≥ Ib)', 'A'], ['Ik_kA', 'Beklenen kısa devre Ik', 'kA'], ['poles', 'Kutup', ''],
-  ['curve', 'Eğri', ''], ['Ue', 'İşletme gerilimi Ue', 'V'], ['Uc', 'Bobin gerilimi Uc', 'V'], ['UcType', 'Bobin akım türü', ''],
-  ['NO', 'Yardımcı NO (en az)', ''], ['NC', 'Yardımcı NC (en az)', ''], ['IdN', 'Kaçak akım IΔn', 'mA'], ['rcdType', 'KAK tipi', ''],
+  ['In', t('Anma akımı In'), 'A'], ['Ib', t('Yük akımı Ib (In ≥ Ib)'), 'A'], ['Ik_kA', t('Beklenen kısa devre Ik'), 'kA'], ['poles', t('Kutup'), ''],
+  ['curve', t('Eğri'), ''], ['Ue', t('İşletme gerilimi Ue'), 'V'], ['Uc', t('Bobin gerilimi Uc'), 'V'], ['UcType', t('Bobin akım türü'), ''],
+  ['NO', t('Yardımcı NO (en az)'), ''], ['NC', t('Yardımcı NC (en az)'), ''], ['IdN', t('Kaçak akım IΔn'), 'mA'], ['rcdType', t('KAK tipi'), ''],
 ];
 /** Şema özniteliği adları (işlevin ana sembolünde): bobin gerilimi, anma / yük akımı, kısa devre akımı */
 export const ATTR = { Uc: ['UC', 'BOBIN', 'BOBINGERILIMI', 'COIL'], In: ['IN', 'ANMA'], Ib: ['IB', 'YUK'], Ik: ['IK', 'IKMAX'] };
@@ -83,17 +84,17 @@ export function requirementText(req) {
   const p = [];
   if (r.kind) p.push(r.kind.join('/'));
   if (r.poles != null) p.push(Array.isArray(r.poles) ? `${r.poles.join('/')}P` : `${r.poles}P${r.polesMin ? '+' : ''}`);
-  if (r.curve) p.push(`eğri ${r.curve}`);
+  if (r.curve) p.push(t('eğri {c}', { c: r.curve }));
   if (r.In != null) p.push(`In ${r.In} A`);
   if (r.Ib != null) p.push(`Ib ${r.Ib} A`);
   if (r.Ik_kA != null) p.push(`Ik ${r.Ik_kA} kA`);
   if (r.Ue != null) p.push(`Ue ${r.Ue} V`);
-  if (r.Uc != null || r.UcType) p.push(`bobin ${r.Uc ?? ''} V ${r.UcType === 'ACDC' ? 'AC/DC' : r.UcType || ''}`.replace(/\s+/g, ' ').trim());
+  if (r.Uc != null || r.UcType) p.push(t('bobin {u} V {type}', { u: r.Uc ?? '', type: r.UcType === 'ACDC' ? 'AC/DC' : r.UcType || '' }).replace(/\s+/g, ' ').trim());
   if (r.NO) p.push(`${r.NO} NO`);
   if (r.NC) p.push(`${r.NC} NC`);
   if (r.IdN != null) p.push(`IΔn ${r.IdN} mA`);
-  if (r.rcdType) p.push(`tip ${r.rcdType}`);
-  return p.join(', ') || 'gereksinim yok';
+  if (r.rcdType) p.push(t('tip {type}', { type: r.rcdType }));
+  return p.join(', ') || t('gereksinim yok');
 }
 
 const LAYER_BONUS = { project: 3, user: 2, generic: 0 };
@@ -113,17 +114,17 @@ export function rankCandidates(cands, req = {}) {
     const el = c.rec.electrical || {};
     const reasons = [];
     let s = 1000;
-    if (ref != null && c.In > 0) { const m = c.In / ref - 1; s -= 100 * Math.max(0, m); if (m > 1e-9) reasons.push(`akım payı %${Math.round(m * 100)}`); }
+    if (ref != null && c.In > 0) { const m = c.In / ref - 1; s -= 100 * Math.max(0, m); if (m > 1e-9) reasons.push(t('akım payı %{pct}', { pct: Math.round(m * 100) })); }
     const Icap = c.Icap ?? breakingCapacity(c.rec);
-    if (r.Ik_kA > 0 && Icap > 0) { const m = Math.log2(Icap / r.Ik_kA); s -= 15 * Math.max(0, m); if (Icap > r.Ik_kA * 1.0001) reasons.push(`kesme kapasitesi ${Icap} kA (${r.Ik_kA} kA yeterli)`); }
+    if (r.Ik_kA > 0 && Icap > 0) { const m = Math.log2(Icap / r.Ik_kA); s -= 15 * Math.max(0, m); if (Icap > r.Ik_kA * 1.0001) reasons.push(t('kesme kapasitesi {cap} kA ({ik} kA yeterli)', { cap: Icap, ik: r.Ik_kA })); }
     const want = Array.isArray(r.poles) ? Math.min(...r.poles) : r.poles;
-    if (want != null && el.poles > want) { s -= 10 * (el.poles - want); reasons.push(`${el.poles - want} fazla kutup`); }
+    if (want != null && el.poles > want) { s -= 10 * (el.poles - want); reasons.push(t('{n} fazla kutup', { n: el.poles - want })); }
     const extra = Math.max(0, (el.auxNO || 0) - (r.NO || 0)) + Math.max(0, (el.auxNC || 0) - (r.NC || 0));
-    if ((r.NO != null || r.NC != null) && extra) { s -= 4 * extra; reasons.push(`${extra} fazla yardımcı kontak`); }
+    if ((r.NO != null || r.NC != null) && extra) { s -= 4 * extra; reasons.push(t('{n} fazla yardımcı kontak', { n: extra })); }
     const price = +c.rec.commercial?.price;
     if (price > 0) s -= 0.01 * price;
     s += LAYER_BONUS[c.layer] || 0;
-    if (c.rec.source?.typical) { s -= 1; reasons.push('tipik değer (jenerik)'); }
+    if (c.rec.source?.typical) { s -= 1; reasons.push(t('tipik değer (jenerik)')); }
     c.score = Math.round(s * 1000) / 1000;
     c.reasons = reasons;
   }
@@ -165,9 +166,9 @@ const tagOf = (e, names) => { for (const n of names) { const v = getTag(e, n); i
  * Desteklenmeyen işlev: {req: null, reason}.
  */
 export function requirementFromDevice(dev) {
-  if (!dev) return { req: null, reason: 'Cihaz yok' };
+  if (!dev) return { req: null, reason: t('Cihaz yok') };
   const main = dev.main;
-  if (!main) return { req: null, reason: `${dev.full || dev.dt || '?'}: ana işlev (bobin / açtırıcı) yok` };
+  if (!main) return { req: null, reason: t('{dev}: ana işlev (bobin / açtırıcı) yok', { dev: dev.full || dev.dt || '?' }) };
   const used = contactCounts(dev);
   const cap = dev.capacity || { power: 0, no: 0, nc: 0, co: 0 };
   const e = main.e;
@@ -190,7 +191,7 @@ export function requirementFromDevice(dev) {
     const poles = Math.max(cap.power || 0, used.power || 0);
     if (poles) req.poles = poles;
     if (Ik != null) req.Ik_kA = Ik;
-  } else return { req: null, reason: `${dev.full || dev.dt}: ${main.def?.label || main.kind} için katalog seçimi yok (bobinli cihaz ya da açtırıcı seçin)` };
+  } else return { req: null, reason: t('{dev}: {fn} için katalog seçimi yok (bobinli cihaz ya da açtırıcı seçin)', { dev: dev.full || dev.dt, fn: main.def?.label || main.kind }) };
   return { req: normalizeRequirement(req), reason: '', target: main };
 }
 
@@ -199,7 +200,7 @@ export function requirementFromDevice(dev) {
  * In (sabitse), Ib (hesaplanan akım: o.Ib ya da c.I), eğri, Ik (o.Ik_kA: devre başındaki en büyük kısa devre akımı).
  */
 export function requirementFromCircuit(c, o = {}) {
-  if (!c) return { req: null, reason: 'Devre yok' };
+  if (!c) return { req: null, reason: t('Devre yok') };
   const req = { kind: c.rcd ? ['MCB', 'RCBO'] : ['MCB'], poles: c.phase === '3F' ? 3 : [1, 2] };
   if (+c.In > 0) req.In = +c.In;
   const Ib = num(o.Ib ?? c.I);
