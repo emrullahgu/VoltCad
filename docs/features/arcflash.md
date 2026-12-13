@@ -23,7 +23,7 @@ ayrıca ve açıkça etiketlenerek sunulur.
 - "Araçlar ▾" menüsü (ARKPARLAMA) ve "Dışa aktar ▾" (CSV, etiket PDF).
 - "Elektrik hesap raporuna ekle" işaretlenirse elektrik hesap raporuna "Ark parlaması (IEEE 1584-2018)" bölümü eklenir.
 - Kural paketi **arc** (MESAJLAR / kural denetimi): `ARC.IEEE`, `ARC.THRESH`, `ARC.DGUV`, `ARC.IAC` kuralları.
-- LISP: `(vc:arc-e "ADP")` → en kötü durum olay enerjisi [cal/cm²], `(vc:arc-afb "ADP")` → AFB [mm].
+- LISP: `(vc:arc-e "ADP")` → en kötü durum olay enerjisi [cal/cm²], `(vc:arc-afb "ADP")` → AFB [mm]. Etiketle aynı denetim uygulanır: model aralığı dışı sonuç, açma süresi eksik mod / durum ya da Ibf'si belirsiz (sonsuz kaynak) mod varsa `nil` döner.
 
 ## Kalıcılık
 
@@ -91,7 +91,8 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
 
 - Kısa devre: `getShortCircuit()` (KISADEVRE, IEC 60909-0) → her etkin işletme modunda bara başına I"k3 max ve min
   (Ibf olarak simetrik üç faz akım). "Ibf min durumu da" kapalıysa yalnız max. Sonsuz kaynakta (S"kQ yok) hesap yapılmaz
-  (`ARC.INF`). Kısa devre sonucu yoksa baraya elle Ibf ve Un girilebilir (ya da "Elle bara ekle").
+  (`ARC.INF`); bara o modda enerjili ama Ibf belirsiz olduğundan en kötü durum bilinemez — diğer modlar hesaplansa da
+  etiket üretilmez ve LISP değeri `nil` olur. Bara bir modda hiç beslenmiyorsa (I"k3 = 0) bu belirsizlik sayılmaz. Kısa devre sonucu yoksa baraya elle Ibf ve Un girilebilir (ya da "Elle bara ekle").
 - Bara gerilimi: ağ modelindeki Un (elle değiştirilebilir); Voc = Un.
 - Koruma (ark süresi):
   - **TCC cihazı** (`src/tcc/*`): `tripModel(dev).tmax(I)` — bandın **en geç** (toplam açma) kenarı. İsteğe bağlı kesici

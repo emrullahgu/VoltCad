@@ -151,7 +151,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
   for (const bus of studyBuses(sc, st)) {
     const cfg = st.buses[bus.id] ? st.buses[bus.id] : normalizeBusCfg({}, bus.Un_V || 400);
     if (cfg.on === false) continue;
-    const ent = { id: bus.id, name: bus.name, cfg, rows: [], worst: null, dguv: null, dc: null, iac: null, configured: !!st.buses[bus.id] };
+    const ent = { id: bus.id, name: bus.name, cfg, rows: [], unresolved: [], worst: null, dguv: null, dc: null, iac: null, configured: !!st.buses[bus.id] };
     buses.push(ent);
     // DC bara: Doan yöntemi (IEEE 1584 AC modeli uygulanmaz)
     if (cfg.dc?.on) {
@@ -165,7 +165,12 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
     if (!cases.length) { issue('ARC.NOSC', 'info', `${bus.name}: kısa devre sonucu yok (KISADEVRE) ve elle Ibf girilmedi — hesaplanmadı`, bus); continue; }
     for (const c of cases) {
       if (c.Ibf_kA == null) {
-        if (c.infinite) issue('ARC.INF', 'warning', `${bus.name} (${c.modeName}, ${c.kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin)`, bus);
+        // sonsuz kaynak: bara enerjili ama Ibf belirsiz → en kötü durum bilinemez (etiket / LISP değeri engellenir).
+        // Ik3 = 0 (bu modda bara beslenmiyor) belirsizlik değildir, atlanır.
+        if (c.infinite) {
+          ent.unresolved.push({ modeId: c.modeId, modeName: c.modeName, kase: c.kase, reason: 'infinite' });
+          issue('ARC.INF', 'warning', `${bus.name} (${c.modeName}, ${c.kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin); en kötü durum belirlenemez, etiket üretilmez`, bus);
+        }
         continue;
       }
       const Voc_kV = (c.Un_V || 400) / 1000;

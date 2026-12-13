@@ -28,6 +28,33 @@ export const LABEL_BLOCK = 'VC_ARK_ETIKET';
 export const LABEL_LAYER = 'E-ARK';
 
 /**
+ * AC en kötü durumun geçerliliği (etiket ve LISP sayısal yardımcıları ortak kullanır).
+ * @returns {string|null} engel nedeni; null → ent.worst güvenle kullanılabilir
+ */
+export function worstCaseBlock(ent) {
+  const w = ent?.worst;
+  if (!w) return 'Hesap sonucu yok (açma süresi ya da kısa devre eksik)';
+  const un = (ent.unresolved || [])[0];
+  if (un) return `Kısa devre akımı belirsiz (${un.modeName}, ${un.kase}: sonsuz kaynak) — en kötü durum belirlenemedi, etiket üretilmez`;
+  if (!w.inRange || (ent.rows || []).some((r) => r.res.ok && !r.inRange)) return 'IEEE 1584-2018 model aralığı dışında — etiket üretilmez';
+  // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz
+  const bad = (ent.rows || []).find((r) => !r.res.ok);
+  if (bad) return `Açma süresi eksik (${bad.modeName}, ${bad.kase}) — en kötü durum belirlenemedi, etiket üretilmez`;
+  return null;
+}
+
+/**
+ * LISP sayısal değeri: geçerli en kötü durum yoksa (model aralığı dışı, eksik süre, belirsiz Ibf) nil — etiketle aynı denetim.
+ * @param {object|null} b runArcStudy().buses[i] · @param {'E'|'AFB'} what
+ */
+export function arcValue(b, what) {
+  if (!b) return null;
+  if (b.dc) return b.dc.ok ? (what === 'E' ? b.dc.E_cal : b.dc.AFB_mm) : null;
+  if (worstCaseBlock(b)) return null;
+  return (what === 'E' ? b.worst.E_cal : b.worst.AFB_mm) ?? null;
+}
+
+/**
  * Bara sonucu → etiket verisi.
  * @param {object} ent runArcStudy().buses[i] · @param {object} settings · @param {{version, date, project?}} meta
  * @returns {{ok, reason?, missing?, signal, lines: [{k, v, big?}], fields, dc}}
@@ -51,11 +78,8 @@ export function labelData(ent, settings = {}, meta = {}) {
     };
   } else {
     const w = ent?.worst;
-    if (!w) return { ok: false, reason: 'Hesap sonucu yok (açma süresi ya da kısa devre eksik)', missing };
-    if (!w.inRange || ent.rows.some((r) => r.res.ok && !r.inRange)) return { ok: false, reason: 'IEEE 1584-2018 model aralığı dışında — etiket üretilmez', missing };
-    // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz
-    const bad = ent.rows.find((r) => !r.res.ok);
-    if (bad) return { ok: false, reason: `Açma süresi eksik (${bad.modeName}, ${bad.kase}) — en kötü durum belirlenemedi, etiket üretilmez`, missing };
+    const block = worstCaseBlock(ent);
+    if (block) return { ok: false, reason: block, missing };
     fields = {
       bus: ent.name, equip: cfg.equipLabel || '', Un: w.Un_V >= 1000 ? `${f(w.Un_V / 1000, 1)} kV AC` : `${f(w.Un_V, 0)} V AC`,
       E_cal: w.E_cal, E_J: w.E_J, D_mm: D, AFB_mm: w.AFB_mm, mode: `${w.modeName} / Ibf ${w.kase}`,

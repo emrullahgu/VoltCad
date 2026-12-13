@@ -18,7 +18,7 @@ import EN1838 from '../rules/en1838.json' with { type: 'json' };
 import { prepareInstance, illuminanceAt, measureSpec, localAngles, intensityC, lampSetScale } from './illum.js';
 import { luminousFlux, insideRing, ringArea } from '../photometry.js';
 
-const D2R = Math.PI / 180;
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 export const DEFAULT_RULES = EN1838;
 export const SAMPLE_LABEL = 'Kurgusal örnek — gerçek ürün verisi değildir';
 /** Bulgu ve rapor dipnotu (can güvenliği) */
@@ -432,18 +432,52 @@ export function glareLimit(h, kind = 'kacis', rules = DEFAULT_RULES) {
  * Armatürün dünya çerçevesinde düşeyden gamma_min…gamma_max bölgesindeki en büyük şiddeti (tüm azimutlar; eğimli armatür dahil).
  * prep: illum.js prepareInstance (MF = 1 ile hazırlanmalı: kamaşma gerçek akıyla değerlendirilir).
  */
-export function maxIntensityInZone(prep, { gMin = 60, gMax = 90, dA = 5, dG = 1 } = {}) {
+export function maxIntensityInZone(prep, { gMin = 60, gMax = 90, dA = 5, dG = 1, dB = 0.1 } = {}) {
   let best = { I: 0, az: 0, gamma: gMin };
+  const ph = prep.ph, R = prep.R;
+  // dünya yönü (az, γ) [°] için şiddet
+  const atWorld = (azD, gD) => {
+    const sg = Math.sin(gD * D2R), cg = Math.cos(gD * D2R);
+    const { C, gamma } = localAngles(prep, sg * Math.cos(azD * D2R), sg * Math.sin(azD * D2R), -cg);
+    const I = intensityC(ph, C, gamma) * prep.k;
+    if (I > best.I) best = { I, az: azD, gamma: gD };
+  };
+  // 1) kaba ızgara
   const nA = Math.round(360 / dA), nG = Math.max(1, Math.round((gMax - gMin) / dG));
-  for (let i = 0; i < nA; i++) {
-    const a = i * dA * D2R;
-    for (let j = 0; j <= nG; j++) {
-      const g = gMin + ((gMax - gMin) * j) / nG;
-      const sg = Math.sin(g * D2R), cg = Math.cos(g * D2R);
-      const { C, gamma } = localAngles(prep, sg * Math.cos(a), sg * Math.sin(a), -cg);
-      const I = intensityC(prep.ph, C, gamma) * prep.k;
-      if (I > best.I) best = { I, az: i * dA, gamma: g };
+  for (let i = 0; i < nA; i++) for (let j = 0; j <= nG; j++) atWorld(i * dA, gMin + ((gMax - gMin) * j) / nG);
+  // I(C, γ) ölçüm hücrelerinde çift doğrusaldır: bölgedeki en büyük değer ya bölge içindeki bir ölçüm düğümünde ya da bölge
+  // sınırında (dünya γ = gMin / gMax) bulunur. Izgara arasına düşen dar tepe bu yüzden düğümlerden yakalanır.
+  // 2) simetriyle açılmış tüm C düzlemleri (yerel)
+  const Cs = new Set();
+  if (ph.sym === 'rot' || ph.planes.length === 1) { for (let c = 0; c < 360; c += 0.5) Cs.add(c); } else {
+    const m = (c) => ((c % 360) + 360) % 360;
+    for (const { a } of ph.planes) {
+      Cs.add(m(a));
+      if (ph.sym === 'c0') Cs.add(m(360 - a));
+      else if (ph.sym === 'quad') { Cs.add(m(180 - a)); Cs.add(m(180 + a)); Cs.add(m(360 - a)); } else if (ph.sym === 'c90') Cs.add(m(180 - a));
     }
+  }
+  const s = prep.s < 0 ? -1 : 1;
+  const toWorld = (Cd, gd) => {
+    const sg = Math.sin(gd * D2R), lx = sg * Math.cos(Cd * D2R), ly = s * sg * Math.sin(Cd * D2R), lz = -Math.cos(gd * D2R);
+    const wx = R[0] * lx + R[1] * ly + R[2] * lz, wy = R[3] * lx + R[4] * ly + R[5] * lz, wz = R[6] * lx + R[7] * ly + R[8] * lz;
+    return { az: ((Math.atan2(wy, wx) * R2D) % 360 + 360) % 360, gamma: Math.atan2(Math.hypot(wx, wy), -wz) * R2D };
+  };
+  const evalLocal = (Cd, gd, w) => {
+    const I = intensityC(ph, Cd, gd) * prep.k;
+    if (I > best.I) best = { I, az: w.az, gamma: w.gamma };
+  };
+  const eps = 1e-9;
+  for (const c of Cs) for (const g of ph.gAngles) {
+    const w = toWorld(c, g);
+    if (w.gamma >= gMin - eps && w.gamma <= gMax + eps) evalLocal(c, g, w);
+  }
+  // 3) bölge sınırı. Eğimsiz armatürde dünya γ = yerel γ → sınır köşeleri (C düzlemi, gMin/gMax) kesin;
+  //    eğimli armatürde sınır eğrisi dB adımla taranır.
+  const upright = Math.abs(R[8] - 1) < 1e-12;
+  if (upright) { for (const c of Cs) for (const g of [gMin, gMax]) evalLocal(c, g, toWorld(c, g)); } else {
+    const nB = Math.round(360 / dB);
+    for (let i = 0; i < nB; i++) { atWorld(i * dB, gMin); atWorld(i * dB, gMax); }
   }
   return best;
 }
