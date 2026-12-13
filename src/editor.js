@@ -16,7 +16,7 @@ import * as i18n from './i18n.js';
 import { t, tn, tOut, numLocale, parseNum } from './i18n.js';
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
-const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
 
 export const COMMANDS = {

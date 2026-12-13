@@ -255,10 +255,12 @@ function insertCalcNote() {
   const hgt = app.textHeight || editor.defaultTextHeight();
   const name = 'E-HESAP';
   if (!doc.layers.has(name)) doc.addLayer(name, '#00ff7f');
+  // çizime yazılan not: sayılar çıktı dilinde (tr'de fmt ile aynı: gruplu)
+  const fo = (v, d) => fmtNumOut(v, d, { group: true });
   const lines = [
     `${st.cable} ${st.parallel > 1 ? st.parallel + 'x(' : ''}${st.phase === 3 ? (st.cores || '4x') : (st.cores || '3x')}${fmtNumOut(st.S)}${st.parallel > 1 ? ')' : ''} mm² ${st.mat}`,
-    `L=${fmt(st.L, 1)} m  P=${fmt(r.P, 2)} kW  I=${fmt(r.I, 1)} A  cosφ=${fmt(st.cosphi, 2)}`,
-    tOut('ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}', { dU: fmt(r.dU, 2), pct: fmt(r.pct, 2), limit: fmt(st.limit, 2), verdict: st.last.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }),
+    `L=${fo(st.L, 1)} m  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
+    tOut('ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}', { dU: fo(r.dU, 2), pct: fo(r.pct, 2), limit: fo(st.limit, 2), verdict: st.last.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }),
   ];
   doc.addEntities(t('Gerilim düşümü notu'), [{ type: 'MTEXT', layer: name, colorIndex: 256, insertionPoint: { x: at[0] + hgt, y: at[1] + hgt * 4 }, textHeight: hgt, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: 0, lineSpacing: 1 }]);
   toast(t('Hesap notu {layer} katmanına eklendi', { layer: name }));

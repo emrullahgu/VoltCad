@@ -40,7 +40,7 @@ import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.body);
 
 const $ = (s) => document.querySelector(s);
@@ -854,8 +854,9 @@ app.lightDialog = (ring) => {
       const ents = res.points.map(([x, y]) => ({ type: 'INSERT', layer: L, colorIndex: 256, name: st.sym, insertionPoint: { x, y, z: 0 }, xScale: sz, yScale: sz, zScale: sz, rotation: 0, columnCount: 1, rowCount: 1 }));
       let cx = 0, cy = 0; for (let i = 0; i < ring.length; i += 2) { cx += ring[i]; cy += ring[i + 1]; } cx /= ring.length / 2; cy /= ring.length / 2;
       const th = 0.18 / toM;
+      const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
-        text: [`A=${fmt(res.A, 1)} m²  Ē=${fmt(res.Eavg, 0)} lx (hedef ${st.E})`, `${res.n} × ${fmt(st.phi, 0)} lm / ${fmt(st.P, 0)} W  UF=${st.UF} MF=${st.MF}`, `${fmt(res.wpm2, 1)} W/m²`].join('\\P') });
+        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${fo(st.P, 0)} W  UF=${st.UF} MF=${st.MF}`, `${fo(res.wpm2, 1)} W/m²`].join('\\P') });
       doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
@@ -1494,7 +1495,7 @@ async function pickRoute(i) {
         const th = app.textHeight || editor.defaultTextHeight();
         const mx = (a[0] + b[0]) / 2 - Math.sin(ang) * th * 0.6, my = (a[1] + b[1]) / 2 + Math.cos(ang) * th * 0.6;
         if (!doc.layers.has('E-KABLO-ETIKET')) doc.addLayer('E-KABLO-ETIKET', '#00ffff');
-        const txt = `${panelData.name}/${c.no} ${c.cable} L=${fmt(c.L, 1)} m`;
+        const txt = `${panelData.name}/${c.no} ${c.cable} L=${fmtNumOut(c.L, 1, { group: true })} m`;
         doc.addEntities(t('Güzergâh etiketi'), [{ type: 'TEXT', layer: 'E-KABLO-ETIKET', colorIndex: 256, text: txt, startPoint: { x: mx, y: my }, endPoint: { x: mx, y: my }, textHeight: th, rotation: ang, xScale: 1, halign: 1, valign: 1 }]);
         renderLayers();
       }
