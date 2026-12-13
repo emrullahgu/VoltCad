@@ -24,6 +24,7 @@ import { applyOps } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
 import { XLSX_MIME } from '../xlsx.js';
 import { library as vmacLibrary } from './macros.js';
+import { t, tOut, tn } from '../i18n.js';
 
 /** Oturum durumu (testler de okur) */
 export const S = { last: null, reconcile: null };
@@ -39,17 +40,17 @@ registerNativeHook({
 // DXF / DWG yüklemesi: önceki projenin kayıtları taşınmaz; sayfalar nesne işaretlerinden yeniden tanınır (scanPages)
 registerLoadHook((db, doc) => { delete doc.vcPlcPages; });
 registerXdataField({
-  key: 'plcpages', label: 'PLC kart sayfası / kanal işareti',
+  key: 'plcpages', label: t('PLC kart sayfası / kanal işareti'),
   get: (e) => (validMarker(e?._plcpg) ? e._plcpg : ''),
   set: (e, v) => { if (validMarker(v)) e._plcpg = v; },
 });
 registerXdataField({
-  key: 'plccard', label: 'PLC kart sayfası kart kimliği',
+  key: 'plccard', label: t('PLC kart sayfası kart kimliği'),
   get: (e) => (validMarker(e?._plcpg) && validCardId(e?._plccard) ? e._plccard : ''),
   set: (e, v) => { if (validCardId(v)) e._plccard = v; },
 });
 registerXdataField({
-  key: 'plcfield', label: 'PLC kart sayfası metin alanı',
+  key: 'plcfield', label: t('PLC kart sayfası metin alanı'),
   get: (e) => (validField(e?._plcf) ? e._plcf : ''),
   set: (e, v) => { if (validField(v)) e._plcf = v; },
 });
@@ -66,10 +67,10 @@ registerAction('plcPageLock', () => guard(() => toggleLock(), 'PLCSAYFAKILIT'));
 registerAction('plcReconcile', () => guard(reconcileDialog, 'PLCGERIOKU'));
 registerAction('plcAlarm', () => guard(alarmDialog, 'PLCALARM'));
 registerAction('plcMimic', () => guard(mimicDialog, 'PLCMIMIK'));
-registerMenuItem({ label: 'PLC kart / kanal sayfalarını üret — PLCSAYFA', kbd: 'PLCSAYFA', run: () => getHost().editor.run('PLCSAYFA') });
-registerMenuItem({ label: 'PLC atama listesini tablodan geri oku — PLCGERIOKU', kbd: 'PLCGERIOKU', run: () => getHost().editor.run('PLCGERIOKU') });
-registerMenuItem({ label: 'PLC alarm listesi — PLCALARM', kbd: 'PLCALARM', run: () => getHost().editor.run('PLCALARM') });
-registerMenuItem({ label: 'SCADA mimik SVG — PLCMIMIK', kbd: 'PLCMIMIK', run: () => getHost().editor.run('PLCMIMIK') });
+registerMenuItem({ label: t('PLC kart / kanal sayfalarını üret — PLCSAYFA'), kbd: 'PLCSAYFA', run: () => getHost().editor.run('PLCSAYFA') });
+registerMenuItem({ label: t('PLC atama listesini tablodan geri oku — PLCGERIOKU'), kbd: 'PLCGERIOKU', run: () => getHost().editor.run('PLCGERIOKU') });
+registerMenuItem({ label: t('PLC alarm listesi — PLCALARM'), kbd: 'PLCALARM', run: () => getHost().editor.run('PLCALARM') });
+registerMenuItem({ label: t('SCADA mimik SVG — PLCMIMIK'), kbd: 'PLCMIMIK', run: () => getHost().editor.run('PLCMIMIK') });
 
 function guard(fn, name) {
   const H = getHost();
@@ -102,15 +103,15 @@ function macroLibrary(md) {
 export function runPages(opt = {}, H = getHost()) {
   const md = H.modelDoc;
   const m = modelOf(md);
-  if (isEmptyModel(m) || !m.cards.some((c) => CARD_KINDS[c.kind].io && c.channels > 0)) throw new Error('PLC modelinde G/Ç kartı yok (PLCKART)');
+  if (isEmptyModel(m) || !m.cards.some((c) => CARD_KINDS[c.kind].io && c.channels > 0)) throw new Error(t('PLC modelinde G/Ç kartı yok (PLCKART)'));
   const plan = planPages(md, { model: m, settings: opt.settings, cards: opt.cards, force: opt.force, library: opt.library || [], devices: deviceIndex(md) });
   const cur = H.app?.inLayout ? md.layouts?.[H.app.layoutIndex] : null;
   if (cur && plan.removed.some((p) => p.L === cur)) H.app.setLayout?.(-1);
   const res = applyPages(md, plan, { lead: H.doc, onChange: () => refreshUi(H) });
-  const text = `PLCSAYFA: ${res.pages.length} sayfa`
-    + `${res.removed.length ? ` · ${res.removed.length} sayfa yenilendi` : ''}`
-    + `${plan.kept.filter((k) => k.reason === 'kilit' || k.reason === 'elle').length ? ` · ${plan.kept.filter((k) => k.reason === 'kilit' || k.reason === 'elle').length} korunan sayfa` : ''}`
-    + `${plan.warnings.length ? ` · ${plan.warnings.length} uyarı` : ''}`;
+  const text = tn('PLCSAYFA: {n} sayfa', res.pages.length)
+    + `${res.removed.length ? tn(' · {n} sayfa yenilendi', res.removed.length) : ''}`
+    + `${plan.kept.filter((k) => k.reason === 'kilit' || k.reason === 'elle').length ? t(' · {v} korunan sayfa', { v: plan.kept.filter((k) => k.reason === 'kilit' || k.reason === 'elle').length }) : ''}`
+    + `${plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : ''}`;
   S.last = { ...res, plan, text };
   return S.last;
 }
@@ -119,12 +120,12 @@ export function runPages(opt = {}, H = getHost()) {
 export function toggleLock(locked = null, H = getHost()) {
   const md = H.modelDoc;
   const L = H.app?.inLayout ? md.layouts?.[H.app.layoutIndex] : null;
-  if (!L) throw new Error('Bir PLC kart sayfasına geçin (pafta sekmesi)');
+  if (!L) throw new Error(t('Bir PLC kart sayfasına geçin (pafta sekmesi)'));
   const g = scanPages(md).find((p) => p.L === L);
-  if (!g) throw new Error(`"${L.name}" PLCSAYFA ile üretilmiş bir sayfa değil`);
+  if (!g) throw new Error(t('"{name}" PLCSAYFA ile üretilmiş bir sayfa değil', { name: L.name }));
   const want = locked == null ? g.reason !== 'kilit' : !!locked;
   const changed = setPageLock(md, L, want, { onChange: () => refreshUi(H) });
-  H.toast?.(changed ? `${L.name}: ${want ? 'kilitlendi — yeniden üretimde korunur' : 'kilit açıldı'}` : `${L.name}: değişiklik yok`);
+  H.toast?.(changed ? `${L.name}: ${want ? t('kilitlendi — yeniden üretimde korunur') : t('kilit açıldı')}` : t('{name}: değişiklik yok', { name: L.name }));
   return changed;
 }
 
@@ -132,7 +133,7 @@ async function pagesDialog() {
   const H = getHost(), { h } = H;
   const md = H.modelDoc;
   const m = normalizeModel(modelOf(md));
-  if (isEmptyModel(m)) throw new Error('PLC modeli boş — önce PLCKART ile istasyon ve kart ekleyin');
+  if (isEmptyModel(m)) throw new Error(t('PLC modeli boş — önce PLCKART ile istasyon ve kart ekleyin'));
   const st = normalizeState(md.vcPlcPages);
   const s = normalizeSettings(st.settings);
   const io = [...m.cards].sort(cardOrder(m)).filter((c) => CARD_KINDS[c.kind].io && c.channels > 0);
@@ -146,26 +147,26 @@ async function pagesDialog() {
     const force = h('input', { type: 'checkbox' });
     const info = h('div', { class: 'muted' });
     const macSel = {};
-    for (const k of ['DI', 'DO', 'AI', 'AO']) macSel[k] = h('select', {}, h('option', { value: '' }, `Yerleşik ${k} makrosu`), ...library.map((x) => h('option', { value: x.name, selected: s.macros[k] === x.name }, x.name)));
-    const upd = () => { const n = splitPages(m, { perPage: +perPage.value || 16, cards: [...chosen] }).length; const sc = scanPages(md, st); info.textContent = `${n} sayfa üretilecek` + (sc.length ? ` · mevcut PLC sayfaları: ${sc.map((p) => `${p.L.name}${p.locked ? (p.reason === 'kilit' ? ' (kilitli)' : ' (elle değişmiş)') : ''}`).join(', ')}` : ''); };
+    for (const k of ['DI', 'DO', 'AI', 'AO']) macSel[k] = h('select', {}, h('option', { value: '' }, t('Yerleşik {k} makrosu', { k })), ...library.map((x) => h('option', { value: x.name, selected: s.macros[k] === x.name }, x.name)));
+    const upd = () => { const n = splitPages(m, { perPage: +perPage.value || 16, cards: [...chosen] }).length; const sc = scanPages(md, st); info.textContent = tn('{n} sayfa üretilecek', n) + (sc.length ? t(' · mevcut PLC sayfaları: {v}', { v: sc.map((p) => `${p.L.name}${p.locked ? (p.reason === 'kilit' ? t(' (kilitli)') : t(' (elle değişmiş)')) : ''}`).join(', ') }) : ''); };
     perPage.oninput = upd;
     const list = h('div', { style: 'max-height:30vh;overflow:auto;border:1px solid var(--line,#444);padding:4px' }, ...io.map((c) => {
       const cb = h('input', { type: 'checkbox', checked: true, onchange: () => { if (cb.checked) chosen.add(c.uid); else chosen.delete(c.uid); upd(); } });
       return h('label', { class: 'row', style: 'gap:6px' }, cb, `${cardLabel(m, c)}${c.dt ? ` ${c.dt}` : ''}`);
     }));
     upd();
-    f.append(h('h2', {}, 'PLC kart / kanal sayfaları (PLCSAYFA)'),
-      h('p', { class: 'muted' }, 'Her G/Ç kartı A3 sayfalara bölünür (sayfa başına kanal sayısı kadar sütun); her kanal bir .vmac kanal makrosuyla çizilir: kart ucu, adres, saha cihazı, sembol, açıklama ve cihaz. Tek geri alma adımıdır; elle değiştirilen ya da kilitli (PLCSAYFAKILIT) sayfalar korunur.'),
-      h('div', { class: 'prop-grid' }, h('label', {}, 'Kartlar'), list, h('label', {}, 'Sayfa başına kanal'), perPage, h('label', {}, 'Pafta öneki / ilk no'), h('span', {}, prefix, ' ', startPage),
-        h('label', {}, 'Açıklama'), desc, ...['DI', 'DO', 'AI', 'AO'].flatMap((k) => [h('label', {}, `${k} makrosu`), macSel[k]])),
-      h('label', { class: 'row', style: 'gap:6px' }, force, 'Elle değiştirilmiş (kilitsiz) sayfaları da yenile'), info,
+    f.append(h('h2', {}, t('PLC kart / kanal sayfaları (PLCSAYFA)')),
+      h('p', { class: 'muted' }, t('Her G/Ç kartı A3 sayfalara bölünür (sayfa başına kanal sayısı kadar sütun); her kanal bir .vmac kanal makrosuyla çizilir: kart ucu, adres, saha cihazı, sembol, açıklama ve cihaz. Tek geri alma adımıdır; elle değiştirilen ya da kilitli (PLCSAYFAKILIT) sayfalar korunur.')),
+      h('div', { class: 'prop-grid' }, h('label', {}, t('Kartlar')), list, h('label', {}, t('Sayfa başına kanal')), perPage, h('label', {}, t('Pafta öneki / ilk no')), h('span', {}, prefix, ' ', startPage),
+        h('label', {}, t('Açıklama')), desc, ...['DI', 'DO', 'AI', 'AO'].flatMap((k) => [h('label', {}, `${k} makrosu`), macSel[k]])),
+      h('label', { class: 'row', style: 'gap:6px' }, force, t('Elle değiştirilmiş (kilitsiz) sayfaları da yenile')), info,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           const macros = {}; for (const k of Object.keys(macSel)) if (macSel[k].value) macros[k] = macSel[k].value;
           resolve({ settings: { prefix: prefix.value, startPage: +startPage.value || 1, perPage: +perPage.value || 16, desc: desc.value, macros }, cards: chosen.size === io.length ? undefined : [...chosen], force: force.checked });
           close();
-        } }, 'Üret')));
+        } }, t('Üret'))));
   });
   if (!res) return;
   const r = runPages({ ...res, library }, H);
@@ -187,11 +188,11 @@ export function previewReconcile(src, H = getHost()) {
   const d = diffSheet(m, table);
   const ops = diffOps(d.diffs);
   const dry = applyPlcOps(m, ops, { dryRun: true });
-  if (!dry.ok) throw new Error(`İşlemler doğrulanamadı: ${dry.errors.map((e) => e.message).join('; ')}`);
+  if (!dry.ok) throw new Error(t('İşlemler doğrulanamadı: {v}', { v: dry.errors.map((e) => e.message).join('; ') }));
   const pages = pageTextOps(md, dry.preview);
   const docs = pages.docs.map((x) => ({ ...x, dry: applyOps(x.pd, x.ops, { dryRun: true, label: 'PLCGERIOKU', cmd: 'PLCGERIOKU' }) }));
   const bad = docs.filter((x) => !x.dry.ok);
-  if (bad.length) for (const x of bad) d.warnings.push(`${x.L.name}: sayfa metinleri güncellenemiyor (${x.dry.errors.map((e) => e.message).join('; ')}) — PLCSAYFA ile yeniden üretin`);
+  if (bad.length) for (const x of bad) d.warnings.push(t('{name}: sayfa metinleri güncellenemiyor ({v}) — PLCSAYFA ile yeniden üretin', { name: x.L.name, v: x.dry.errors.map((e) => e.message).join('; ') }));
   S.reconcile = { model: m, table, ...d, ops, dry, pages: { ...pages, docs: docs.filter((x) => x.dry.ok) } };
   return S.reconcile;
 }
@@ -201,7 +202,7 @@ export function previewReconcile(src, H = getHost()) {
  * @returns {{changed: boolean, summary, texts: number, stale: string[]}}
  */
 export function applyReconcile(pre = S.reconcile, H = getHost()) {
-  if (!pre) throw new Error('Önce tabloyu okuyun');
+  if (!pre) throw new Error(t('Önce tabloyu okuyun'));
   const md = H.modelDoc;
   if (!pre.ops.length) return { changed: false, summary: pre.dry.summary, texts: 0, stale: [] };
   const res = applyPlcOps(normalizeModel(modelOf(md)), pre.ops);
@@ -234,30 +235,30 @@ function pickFile(accept) {
 async function reconcileDialog() {
   const H = getHost(), { h } = H;
   const m = modelOf(modelDoc(H));
-  if (isEmptyModel(m)) throw new Error('PLC modeli boş (PLCKART)');
+  if (isEmptyModel(m)) throw new Error(t('PLC modeli boş (PLCKART)'));
   const file = await pickFile('.xlsx,.csv,.txt');
   if (!file) return;
   const src = /\.xlsx$/i.test(file.name) ? file.bytes : new TextDecoder().decode(file.bytes);
   const pre = previewReconcile(src, H);
-  const fmtV = (k, v) => (k === 'spare' ? (v ? 'evet' : '—') : v === '' || v == null ? '—' : String(v));
-  const label = (k) => (k === 'addr' ? 'Elle adres' : FIELDS[k]?.label || k);
+  const fmtV = (k, v) => (k === 'spare' ? (v ? t('evet') : '—') : v === '' || v == null ? '—' : String(v));
+  const label = (k) => (k === 'addr' ? t('Elle adres') : FIELDS[k]?.label || k);
   const ok = await sized(H, '900px', (f, resolve, close) => {
     const rows = pre.diffs.flatMap((d) => Object.entries(d.fields).map(([k, [a, b]]) => h('tr', {},
-      h('td', {}, String(d.line)), h('td', {}, d.label), h('td', {}, d.address || ''), h('td', {}, d.kind === 'add' ? 'yeni' : d.kind === 'del' ? 'boşalt' : 'değiş'),
+      h('td', {}, String(d.line)), h('td', {}, d.label), h('td', {}, d.address || ''), h('td', {}, d.kind === 'add' ? t('yeni') : d.kind === 'del' ? t('boşalt') : t('değiş')),
       h('td', {}, label(k)), h('td', { style: 'color:#e57373' }, fmtV(k, a)), h('td', { style: 'color:#81c784' }, fmtV(k, b)))));
-    f.append(h('h2', {}, `Tablodan geri okuma — ${file.name}`),
-      h('p', {}, `${pre.matched} satır eşlendi${pre.byAddress ? ` (${pre.byAddress} satır kimliksiz, adresle)` : ''} · ${pre.diffs.length} kanalda fark · ${describeSummary(pre.dry.summary)}`),
-      h('p', { class: 'muted' }, `Üretilmiş PLC sayfalarında ${pre.pages.texts} metin güncellenecek (belge işlemleri doğrulandı)${pre.pages.stale.length ? ` · yeniden üretilmesi gereken sayfalar: ${pre.pages.stale.join(', ')}` : ''}`),
+    f.append(h('h2', {}, t('Tablodan geri okuma — {name}', { name: file.name })),
+      h('p', {}, t('{matched} satır eşlendi{v} · {n} kanalda fark · {summary}', { matched: pre.matched, v: pre.byAddress ? t(' ({byAddress} satır kimliksiz, adresle)', { byAddress: pre.byAddress }) : '', n: pre.diffs.length, summary: describeSummary(pre.dry.summary) })),
+      h('p', { class: 'muted' }, t('Üretilmiş PLC sayfalarında {texts} metin güncellenecek (belge işlemleri doğrulandı){v}', { texts: pre.pages.texts, v: pre.pages.stale.length ? t(' · yeniden üretilmesi gereken sayfalar: {stale}', { stale: pre.pages.stale.join(', ') }) : '' })),
       pre.diffs.length ? h('div', { style: 'max-height:46vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' },
-        h('tr', {}, ...['Satır', 'Kanal', 'Adres', 'İşlem', 'Alan', 'Modelde', 'Tabloda'].map((t) => h('th', {}, t))), ...rows)) : h('p', { class: 'muted' }, 'Fark yok.'),
-      pre.warnings.length ? h('details', {}, h('summary', {}, `${pre.warnings.length} uyarı`), h('ul', {}, ...pre.warnings.slice(0, 200).map((w) => h('li', {}, w)))) : '',
+        h('tr', {}, ...[t('Satır'), t('Kanal'), t('Adres'), t('İşlem'), t('Alan'), t('Modelde'), t('Tabloda')].map((tt) => h('th', {}, tt))), ...rows)) : h('p', { class: 'muted' }, t('Fark yok.')),
+      pre.warnings.length ? h('details', {}, h('summary', {}, tn('{n} uyarı', pre.warnings.length)), h('ul', {}, ...pre.warnings.slice(0, 200).map((w) => h('li', {}, w)))) : '',
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, 'Vazgeç'),
-        h('button', { class: 'btn primary', type: 'button', disabled: !pre.diffs.length, onclick: () => { resolve(true); close(); } }, 'Uygula')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', disabled: !pre.diffs.length, onclick: () => { resolve(true); close(); } }, t('Uygula'))));
   });
   if (!ok) return;
   const r = applyReconcile(pre, H);
-  H.toast(`PLCGERIOKU: ${describeSummary(r.summary)}${r.texts ? ` · ${r.texts} sayfa metni güncellendi` : ''}${r.stale.length ? ` · PLCSAYFA ile yenileyin: ${r.stale.join(', ')}` : ''}`);
+  H.toast(t('PLCGERIOKU: {summary}{v}{v2}', { summary: describeSummary(r.summary), v: r.texts ? t(' · {texts} sayfa metni güncellendi', { texts: r.texts }) : '', v2: r.stale.length ? t(' · PLCSAYFA ile yenileyin: {stale}', { stale: r.stale.join(', ') }) : '' }));
 }
 
 // ---------------------------------------------------------------- PLCALARM
@@ -283,7 +284,7 @@ export function saveAlarmRules(md, rules) {
   const set = (s) => { if (s) md.vcPlcPages = structuredClone(s); else delete md.vcPlcPages; };
   if (JSON.stringify(before?.alarmRules ?? null) === JSON.stringify(after.alarmRules ?? null)) return false;
   set(after);
-  md.commit('PLCALARM: alarm kuralları', [], { undo: () => set(before), redo: () => set(after), journal: { cmd: 'PLCALARM' } });
+  md.commit(t('PLCALARM: alarm kuralları'), [], { undo: () => set(before), redo: () => set(after), journal: { cmd: 'PLCALARM' } });
   md.dirty = true;
   return true;
 }
@@ -291,7 +292,7 @@ export function saveAlarmRules(md, rules) {
 async function alarmDialog() {
   const H = getHost(), { h } = H;
   const md = modelDoc(H);
-  if (isEmptyModel(modelOf(md))) throw new Error('PLC modeli boş (PLCKART)');
+  if (isEmptyModel(modelOf(md))) throw new Error(t('PLC modeli boş (PLCKART)'));
   let rulesText = JSON.stringify(alarmRulesOf(md), null, 1);
   const res = await sized(H, '980px', (f, resolve, close) => {
     const ta = h('textarea', { rows: 10, style: 'width:100%;font-family:monospace;font-size:11px' }); ta.value = rulesText;
@@ -300,32 +301,32 @@ async function alarmDialog() {
     let cur = null;
     const draw = () => {
       let rules = null;
-      try { rules = normalizeAlarmRules(JSON.parse(ta.value)); err.textContent = `${rules.length} kural`; } catch (e) { err.textContent = `Kural tablosu okunamadı: ${e.message}`; rules = defaultAlarmRules(); }
+      try { rules = normalizeAlarmRules(JSON.parse(ta.value)); err.textContent = `${rules.length} kural`; } catch (e) { err.textContent = t('Kural tablosu okunamadı: {message}', { message: e.message }); rules = defaultAlarmRules(); }
       cur = { rules, ...buildAlarms(modelOf(md), { rules, devices: deviceIndex(md) }) };
       const ps = prioritySummary(cur.alarms);
-      out.replaceChildren(h('p', {}, `${cur.alarms.length} alarm · ${Object.entries(ps).map(([k, v]) => `${k} ${v}`).join(' · ')}${cur.unmatched.length ? ` · kuralsız ${cur.unmatched.length} etiket` : ''}`),
+      out.replaceChildren(h('p', {}, `${cur.alarms.length} alarm · ${Object.entries(ps).map(([k, v]) => `${k} ${v}`).join(' · ')}${cur.unmatched.length ? tn(' · kuralsız {n} etiket', cur.unmatched.length) : ''}`),
         h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:11px' },
-          h('tr', {}, ...['Alarm etiketi', 'Adres', 'Tür', 'Koşul', 'Öncelik', 'Mesaj'].map((t) => h('th', {}, t))),
+          h('tr', {}, ...[t('Alarm etiketi'), t('Adres'), t('Tür'), t('Koşul'), t('Öncelik'), t('Mesaj')].map((tt) => h('th', {}, tt))),
           ...cur.alarms.slice(0, 1000).map((a) => h('tr', {}, h('td', {}, a.tag), h('td', {}, a.address), h('td', {}, a.typeLabel), h('td', {}, a.cond), h('td', {}, a.priorityLabel), h('td', {}, a.message))))),
-        cur.warnings.length ? h('details', {}, h('summary', {}, `${cur.warnings.length} uyarı`), h('ul', {}, ...cur.warnings.slice(0, 100).map((w) => h('li', {}, w)))) : '');
+        cur.warnings.length ? h('details', {}, h('summary', {}, tn('{n} uyarı', cur.warnings.length)), h('ul', {}, ...cur.warnings.slice(0, 100).map((w) => h('li', {}, w)))) : '');
     };
     ta.oninput = () => { rulesText = ta.value; draw(); };
     draw();
     const done = (fmt) => { resolve({ fmt, rules: cur.rules, alarms: cur.alarms, text: ta.value }); close(); };
-    f.append(h('h2', {}, 'PLC alarm listesi (PLCALARM)'),
-      h('p', { class: 'muted' }, 'Kural tablosu (ilk eşleşen kazanır): G/Ç türü, sinyal türü ve sembol/açıklama deseni → alarmlar (HH/H/L/LL ayar değeri % ölçüm aralığı, sinyal hatası, durum, komut/geri bildirim uyuşmazlığı). Öncelik ve ayar değerleri proje kabulüdür; alarm rasyonalizasyonunda gözden geçirin (IEC 62682 kavramları).'),
-      out, h('details', {}, h('summary', {}, 'Kural tablosu (JSON)'), ta, err,
-        h('button', { class: 'btn small', type: 'button', onclick: () => { ta.value = JSON.stringify(normalizeAlarmRules(ALARM_RULES), null, 1); rulesText = ta.value; draw(); } }, 'Varsayılan kurallar')),
+    f.append(h('h2', {}, t('PLC alarm listesi (PLCALARM)')),
+      h('p', { class: 'muted' }, t('Kural tablosu (ilk eşleşen kazanır): G/Ç türü, sinyal türü ve sembol/açıklama deseni → alarmlar (HH/H/L/LL ayar değeri % ölçüm aralığı, sinyal hatası, durum, komut/geri bildirim uyuşmazlığı). Öncelik ve ayar değerleri proje kabulüdür; alarm rasyonalizasyonunda gözden geçirin (IEC 62682 kavramları).')),
+      out, h('details', {}, h('summary', {}, t('Kural tablosu (JSON)')), ta, err,
+        h('button', { class: 'btn small', type: 'button', onclick: () => { ta.value = JSON.stringify(normalizeAlarmRules(ALARM_RULES), null, 1); rulesText = ta.value; draw(); } }, t('Varsayılan kurallar'))),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn', type: 'button', onclick: () => done('save') }, 'Kuralları projeye kaydet'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn', type: 'button', onclick: () => done('save') }, t('Kuralları projeye kaydet')),
         h('button', { class: 'btn', type: 'button', onclick: () => done('csv') }, 'CSV'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => done('xlsx') }, 'XLSX')));
   });
   if (!res) return;
   const isDefault = JSON.stringify(res.rules) === JSON.stringify(defaultAlarmRules());
-  if (res.fmt === 'save') { const ch = saveAlarmRules(md, isDefault ? null : res.rules); H.toast(ch ? 'Alarm kuralları projeye kaydedildi' : 'Alarm kuralları değişmedi'); return; }
-  if (res.fmt === 'csv') await H.saveBlob(`${baseName(H)}_alarm.csv`, new Blob([alarmCsv(res.alarms)], { type: 'text/csv' }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  if (res.fmt === 'save') { const ch = saveAlarmRules(md, isDefault ? null : res.rules); H.toast(ch ? t('Alarm kuralları projeye kaydedildi') : t('Alarm kuralları değişmedi')); return; }
+  if (res.fmt === 'csv') await H.saveBlob(`${baseName(H)}_alarm.csv`, new Blob([alarmCsv(res.alarms)], { type: 'text/csv' }), 'text/csv', [{ name: t('CSV (Excel)'), extensions: ['csv'] }]);
   else await H.saveBlob(`${baseName(H)}_alarm.xlsx`, new Blob([alarmXlsx(res.alarms, res.rules)], { type: XLSX_MIME }), XLSX_MIME, [{ name: 'Excel', extensions: ['xlsx'] }]);
 }
 
@@ -335,33 +336,33 @@ async function alarmDialog() {
 export function runMimic(o = {}, H = getHost()) {
   const md = modelDoc(H);
   const m = modelOf(md);
-  if (isEmptyModel(m)) throw new Error('PLC modeli boş (PLCKART)');
-  return mimicSvg(m, { title: o.title || `${baseName(H)} — PLC mimik`, flow: o.flow || null, devices: deviceIndex(md) });
+  if (isEmptyModel(m)) throw new Error(t('PLC modeli boş (PLCKART)'));
+  return mimicSvg(m, { title: o.title || tOut('{H} — PLC mimik', { H: baseName(H) }), flow: o.flow || null, devices: deviceIndex(md) });
 }
 
 async function mimicDialog() {
   const H = getHost(), { h } = H;
-  if (isEmptyModel(modelOf(modelDoc(H)))) throw new Error('PLC modeli boş (PLCKART)');
+  if (isEmptyModel(modelOf(modelDoc(H)))) throw new Error(t('PLC modeli boş (PLCKART)'));
   const res = await sized(H, '620px', (f, resolve, close) => {
-    const title = h('input', { value: `${baseName(H)} — PLC mimik`, style: 'width:100%' });
-    const flowTa = h('textarea', { rows: 8, placeholder: '[{"id":"TP1","label":"Tali pano","kind":"panel"},{"id":"P1","label":"Pompa 1","parent":"TP1","devices":["=AYD+TP1-M1"]}]', style: 'width:100%;font-family:monospace;font-size:11px' });
+    const title = h('input', { value: tOut('{H} — PLC mimik', { H: baseName(H) }), style: 'width:100%' });
+    const flowTa = h('textarea', { rows: 8, placeholder: t('[{"id":"TP1","label":"Tali pano","kind":"panel"},{"id":"P1","label":"Pompa 1","parent":"TP1","devices":["=AYD+TP1-M1"]}]'), style: 'width:100%;font-family:monospace;font-size:11px' });
     const err = h('div', { class: 'muted' });
-    f.append(h('h2', {}, 'SCADA mimik SVG (PLCMIMIK)'),
-      h('p', { class: 'muted' }, 'Etiketler (PLC sembolleri) cihazlarına göre gruplanır ve sade bir tek hat / proses hattına asılır. Her etiket data-tag / data-addr öznitelikli bir metindir; SCADA aracında bağlama bu özniteliklerle yapılır. İsterseniz akış (düğüm ağacı) JSON\'u verin.'),
-      h('div', { class: 'prop-grid' }, h('label', {}, 'Başlık'), title),
-      h('details', {}, h('summary', {}, 'Akış (isteğe bağlı JSON düğüm listesi)'), flowTa), err,
+    f.append(h('h2', {}, t('SCADA mimik SVG (PLCMIMIK)')),
+      h('p', { class: 'muted' }, t('Etiketler (PLC sembolleri) cihazlarına göre gruplanır ve sade bir tek hat / proses hattına asılır. Her etiket data-tag / data-addr öznitelikli bir metindir; SCADA aracında bağlama bu özniteliklerle yapılır. İsterseniz akış (düğüm ağacı) JSON\'u verin.')),
+      h('div', { class: 'prop-grid' }, h('label', {}, t('Başlık')), title),
+      h('details', {}, h('summary', {}, t('Akış (isteğe bağlı JSON düğüm listesi)')), flowTa), err,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           let flow = null;
-          if (flowTa.value.trim()) { try { flow = JSON.parse(flowTa.value); if (!Array.isArray(flow)) throw new Error('dizi bekleniyor'); } catch (e) { err.textContent = `Akış okunamadı: ${e.message}`; return; } }
+          if (flowTa.value.trim()) { try { flow = JSON.parse(flowTa.value); if (!Array.isArray(flow)) throw new Error(t('dizi bekleniyor')); } catch (e) { err.textContent = t('Akış okunamadı: {message}', { message: e.message }); return; } }
           resolve({ title: title.value, flow }); close();
-        } }, 'SVG kaydet')));
+        } }, t('SVG kaydet'))));
   });
   if (!res) return;
   const r = runMimic(res, H);
   await H.saveBlob(`${baseName(H)}_mimik.svg`, new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]);
-  H.toast(`PLCMIMIK: ${r.tags} etiket, ${r.groups} grup${r.unbound ? ` · ${r.unbound} etiket akışa bağlanmadı` : ''}`);
+  H.toast(t('PLCMIMIK: {tags} etiket, {groups} grup{v}', { tags: r.tags, groups: r.groups, v: r.unbound ? t(' · {unbound} etiket akışa bağlanmadı', { unbound: r.unbound }) : '' }));
 }
 
 export const _internal = { PAGE, assignmentRows, allocate, commitModel };
