@@ -23,9 +23,10 @@ import { gridLayout } from '../lighting.js';
 import { lumenFromRoom, utilisationFactor, calcSurfaces, pointInRing, signedArea, ringCentroid } from './room.js';
 import { prepareScene, lampSets } from './illum.js';
 import { evalSurface } from './calcsurf.js';
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180;
-export const SAMPLE_LABEL = 'Kurgusal örnek — gerçek ürün verisi değildir';
+export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
 
 /** Varsayılanlar — PROJE KABULÜDÜR (standart değeri değildir; SHR_max üreticiden alınmalıdır) */
 export const AUTO_DEFAULTS = Object.freeze({
@@ -81,7 +82,7 @@ export function shrMinCounts(L, W, hm, shrMax) {
 export function shrGrid(ring, N, { hm, shrMax = AUTO_DEFAULTS.shrMax } = {}) {
   const B = bbox(ring);
   const L = B[2] - B[0], W = B[3] - B[1];
-  if (!(L > 0 && W > 0)) throw new Error('Oda sınırı geçersiz (sıfır boyut)');
+  if (!(L > 0 && W > 0)) throw new Error(t('Oda sınırı geçersiz (sıfır boyut)'));
   const g = gridLayout(ring, B, Math.max(1, N | 0));
   const m = shrMinCounts(L, W, hm, shrMax);
   let nx = Math.max(g.nx || 1, m.nx), ny = Math.max(g.ny || 1, m.ny);
@@ -146,28 +147,29 @@ const passes = (v, E, U0min) => v.Em >= E * (1 - 1e-9) && v.U0 >= U0min - 1e-9;
  */
 export function autoLayout(room, o = {}) {
   const type = o.type;
-  if (!type?.ph) throw new Error('Armatür tipi (fotometri) gerekli');
+  if (!type?.ph) throw new Error(t('Armatür tipi (fotometri) gerekli'));
   const E = num(o.E, AUTO_DEFAULTS.E), U0min = num(o.U0min, AUTO_DEFAULTS.U0min), MF = num(o.MF, room.MF ?? AUTO_DEFAULTS.MF);
   const shrMax = num(o.shrMax, AUTO_DEFAULTS.shrMax), maxIter = Math.max(0, Math.round(num(o.maxIter, AUTO_DEFAULTS.maxIter)));
   const indirect = o.indirect !== false, maxLum = num(o.maxLum, AUTO_DEFAULTS.maxLum);
-  if (!(E > 0)) throw new Error('Hedef Ē > 0 olmalı');
-  if (!(MF > 0 && MF <= 1)) throw new Error('Bakım faktörü 0 < MF ≤ 1 olmalı');
-  if (!(shrMax > 0)) throw new Error('SHR_max > 0 olmalı');
+  if (!(E > 0)) throw new Error(t('Hedef Ē > 0 olmalı'));
+  if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
+  if (!(shrMax > 0)) throw new Error(t('SHR_max > 0 olmalı'));
   const hm = hmOf(room);
-  if (!(hm > 0)) throw new Error('Armatür düzlemi çalışma düzleminin üstünde olmalı (hm = H − wp − sarkma > 0)');
+  if (!(hm > 0)) throw new Error(t('Armatür düzlemi çalışma düzleminin üstünde olmalı (hm = H − wp − sarkma > 0)'));
   const A = Math.abs(signedArea(room.ring));
   const warnings = [];
   const phi = num(o.phi, 0) > 0 ? +o.phi : typeLampFlux(type, room);
-  if (!(phi > 0)) throw new Error('Armatür akısı sıfır');
+  if (!(phi > 0)) throw new Error(t('Armatür akısı sıfır'));
   const B = bbox(room.ring), L = B[2] - B[0], W = B[3] - B[1];
   const z = mountZ(room);
   // UF: verilmişse sabit; değilse yerleşime göre yinelemeli yaklaşık (room.js utilisationFactor)
-  let UF = num(o.UF, 0) > 0 ? +o.UF : null;
-  const ufSrc = UF ? 'kullanıcı' : 'yaklaşık (room.js utilisationFactor)';
+  const ufUser = num(o.UF, 0) > 0;
+  let UF = ufUser ? +o.UF : null;
+  const ufSrc = UF ? t('kullanıcı') : t('yaklaşık (room.js utilisationFactor)');
   let lumen = null, grid = null;
   const layoutFor = (uf) => {
     lumen = lumenFromRoom(room, { E, phi, P: num(o.P, type.P || 0), UF: uf, MF });
-    if (lumen.N > maxLum) throw new Error(`Gereken armatür sayısı ${lumen.N} > ${maxLum} — armatür akısını ya da UF'yi denetleyin`);
+    if (lumen.N > maxLum) throw new Error(t('Gereken armatür sayısı {N} > {maxLum} — armatür akısını ya da UF\'yi denetleyin', { N: lumen.N, maxLum }));
     grid = shrGrid(room.ring, lumen.N, { hm, shrMax });
   };
   if (UF) layoutFor(UF);
@@ -184,7 +186,7 @@ export function autoLayout(room, o = {}) {
     }
     layoutFor(UF);
   }
-  if (!(UF > 0)) throw new Error('UF sıfır: armatür ışığı çalışma düzlemine ulaşmıyor');
+  if (!(UF > 0)) throw new Error(t('UF sıfır: armatür ışığı çalışma düzlemine ulaşmıyor'));
   const smax = shrMax * hm;
   const okShr = (nx, ny) => L / nx <= smax * (1 + 1e-9) && W / ny <= smax * (1 + 1e-9);
   const cache = new Map();
@@ -198,7 +200,7 @@ export function autoLayout(room, o = {}) {
     return r;
   };
   let cur = evalAt(grid.nx, grid.ny);
-  const steps = [{ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: 'lümen yöntemi + SHR' }];
+  const steps = [{ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: t('lümen yöntemi + SHR') }];
   const firstOk = cur.ok;
   for (let it = 0; it < maxIter && !cur.ok; it++) {
     const cands = [evalAt(cur.nx + 1, cur.ny), evalAt(cur.nx, cur.ny + 1)].filter((c) => c.points.length <= maxLum);
@@ -208,7 +210,7 @@ export function autoLayout(room, o = {}) {
     const okC = cands.filter((c) => c.ok).sort((a, b) => a.points.length - b.points.length || score(b) - score(a));
     const next = okC[0] || cands.sort((a, b) => score(b) - score(a) || a.points.length - b.points.length)[0];
     cur = next;
-    steps.push({ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: `+1 ${cur.nx > steps[steps.length - 1].nx ? 'sütun (x)' : 'sıra (y)'}` });
+    steps.push({ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: `+1 ${cur.nx > steps[steps.length - 1].nx ? t('sütun (x)') : t('sıra (y)')}` });
   }
   if (firstOk && o.reduce !== false && AUTO_DEFAULTS.reduce) {
     const cands = [cur.nx > 1 ? evalAt(cur.nx - 1, cur.ny) : null, cur.ny > 1 ? evalAt(cur.nx, cur.ny - 1) : null]
@@ -217,13 +219,13 @@ export function autoLayout(room, o = {}) {
     if (cands[0]) {
       const prev = cur;
       cur = cands[0];
-      steps.push({ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: `−1 ${cur.nx < prev.nx ? 'sütun (x)' : 'sıra (y)'}` });
+      steps.push({ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: `−1 ${cur.nx < prev.nx ? t('sütun (x)') : t('sıra (y)')}` });
     }
   }
-  if (!cur.ok) warnings.push(`Ölçüt ${maxIter} düzeltme adımında sağlanamadı (Em ${cur.verify.Em.toFixed(0)} lx, U0 ${cur.verify.U0.toFixed(2)}) — armatür tipini, SHR_max'ı ya da hedefi gözden geçirin`);
-  if (!cur.shrOk) warnings.push(`Aralık SHR_max·hm = ${smax.toFixed(2)} m'yi aşıyor`);
-  if (type.sample) warnings.push(`${SAMPLE_LABEL}: gerçek fotometri (FOTOMETRİ) yükleyin`);
-  if (UF && ufSrc !== 'kullanıcı') warnings.push('UF eşdeğer kutu yaklaşığıdır; üretici UF tablosu ya da radyozite önceliklidir');
+  if (!cur.ok) warnings.push(t('Ölçüt {maxIter} düzeltme adımında sağlanamadı (Em {Em} lx, U0 {U0}) — armatür tipini, SHR_max\'ı ya da hedefi gözden geçirin', { maxIter, Em: cur.verify.Em.toFixed(0), U0: cur.verify.U0.toFixed(2) }));
+  if (!cur.shrOk) warnings.push(t('Aralık SHR_max·hm = {smax} m\'yi aşıyor', { smax: smax.toFixed(2) }));
+  if (type.sample) warnings.push(t('{SAMPLE_LABEL}: gerçek fotometri (FOTOMETRİ) yükleyin', { SAMPLE_LABEL }));
+  if (UF && !ufUser) warnings.push(t('UF eşdeğer kutu yaklaşığıdır; üretici UF tablosu ya da radyozite önceliklidir'));
   const P = num(o.P, type.P || 0);
   return {
     points: cur.points, nx: cur.nx, ny: cur.ny, sx: cur.sx, sy: cur.sy, shr: Math.max(cur.sx, cur.sy) / hm, shrMax, n: cur.points.length,
@@ -236,6 +238,8 @@ export function autoLayout(room, o = {}) {
 export function layoutSummary(r, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', ',')) {
   if (!r) return '';
   const v = r.verify;
-  return `${r.n} armatür (${r.nx}×${r.ny}, aralık ${fmt(r.sx)}×${fmt(r.sy)} m, SHR ${fmt(r.shr)} ≤ ${fmt(r.shrMax)}) · UF ${fmt(r.UF, 3)} · `
-    + `Em ${fmt(v.Em, 0)} lx (hedef ${fmt(r.E, 0)}) ${v.Em >= r.E - 1e-9 ? '✓' : '✗'} · U0 ${fmt(v.U0)} (≥ ${fmt(r.U0min)}) ${v.U0 >= r.U0min - 1e-9 ? '✓' : '✗'}`;
+  return t(t('{n} armatür ({nx}×{ny}, aralık {sx}×{sy} m, SHR {shr} ≤ {shrMax}) · UF {UF} · Em {Em} lx (hedef {E}) {EmOk} · U0 {U0} (≥ {U0min}) {U0Ok}'), {
+    n: r.n, nx: r.nx, ny: r.ny, sx: fmt(r.sx), sy: fmt(r.sy), shr: fmt(r.shr), shrMax: fmt(r.shrMax), UF: fmt(r.UF, 3),
+    Em: fmt(v.Em, 0), E: fmt(r.E, 0), EmOk: v.Em >= r.E - 1e-9 ? '✓' : '✗', U0: fmt(v.U0), U0min: fmt(r.U0min), U0Ok: v.U0 >= r.U0min - 1e-9 ? '✓' : '✗',
+  });
 }
