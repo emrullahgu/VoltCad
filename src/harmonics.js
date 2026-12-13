@@ -11,6 +11,19 @@
 import { harmFindings, reportFinding } from './rules/calcfind.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
+// analyze() iletileri (errors / warnings, yük ve kablo devresi adları) hem diyalogda hem PDF raporunda gösterilir:
+// N_ ile işaretlenir, tl() o anki dilde çevirir — varsayılan arayüz dili (t, sayılar fmtUI); harmonicsReport
+// inOutLang(() => analyze(st)) ile belge çıktı dilinde (tOut, sayılar fmtTR) üretir.
+let T = t;
+const tl = (msg, params) => T(msg, params);
+const nfl = (v, d) => (T === tOut ? fmtTR(v, d) : fmtUI(v, d));
+/** fn'i çıktı dilinde (tOut) çalıştır: içinde üretilen hesap iletileri belgeye yazılacak dilde olur */
+export function inOutLang(fn) {
+  const prev = T;
+  T = tOut;
+  try { return fn(); } finally { T = prev; }
+}
+
 export const H_MAX = 50;
 const SQ3 = Math.sqrt(3);
 
@@ -111,9 +124,9 @@ export function aggregate(loads, Un, law = 'arith') {
   const errors = [], parts = [];
   let re = 0, im = 0;
   (loads || []).forEach((L, i) => {
-    const name = String(L?.name || t('Yük {n}', { n: i + 1 }));
+    const name = String(L?.name || tl(N_('Yük {n}'), { n: i + 1 }));
     const I1 = loadFundamental(L, Un);
-    if (!(I1 > 0)) { errors.push(`${name}: ${L?.mode === 'P' ? 'P [kW]' : 'I1 [A]'} > 0 girilmeli`); return; }
+    if (!(I1 > 0)) { errors.push(tl(N_('{name}: {field} > 0 girilmeli'), { name, field: L?.mode === 'P' ? 'P [kW]' : 'I1 [A]' })); return; }
     const nn = Math.round(num(L.n));
     const n = nn >= 1 ? nn : 1;
     const c = num(L.cos), cos = c > 0 && c <= 1 ? c : 1;
@@ -141,16 +154,16 @@ export function aggregate(loads, Un, law = 'arith') {
  */
 export function sourceImpedance(st) {
   const Un = num(st?.Un);
-  if (!(Un > 0)) return { error: 'Bara gerilimi Un > 0 [V] girilmeli' };
+  if (!(Un > 0)) return { error: tl(N_('Bara gerilimi Un > 0 [V] girilmeli')) };
   let X1, parts;
   if (st.src === 'sk') {
     const Sk = num(st.Sk);
-    if (!(Sk > 0)) return { error: t('Bara kısa devre gücü Sk > 0 [MVA] girilmeli') };
+    if (!(Sk > 0)) return { error: tl(N_('Bara kısa devre gücü Sk > 0 [MVA] girilmeli')) };
     X1 = (Un * Un) / (Sk * 1e6);
     parts = { mode: 'sk' };
   } else {
     const Sn = num(st.Sn), uk = num(st.uk), SkQ = num(st.SkQ);
-    if (!(Sn > 0) || !(uk > 0)) return { error: t('Trafo Sn [kVA] ve uk [%] > 0 girilmeli') };
+    if (!(Sn > 0) || !(uk > 0)) return { error: tl(N_('Trafo Sn [kVA] ve uk [%] > 0 girilmeli')) };
     const XT = ((uk / 100) * Un * Un) / (Sn * 1e3);
     const XQ = SkQ > 0 ? (Un * Un) / (SkQ * 1e6) : 0;
     X1 = XT + XQ;
@@ -170,7 +183,7 @@ export function capacitorBank(st, Un) {
   const Qc = num(st?.Qc);
   if (!(Qc > 0)) return null;
   const pv = num(st.p), p = pv > 0 ? pv / 100 : 0;
-  if (p >= 1) return { error: t('Reaktör oranı p < %100 olmalı') };
+  if (p >= 1) return { error: tl(N_('Reaktör oranı p < %100 olmalı')) };
   const X1c = (Un * Un) / (Qc * 1e3); // kolun temel frekanstaki net kapasitif reaktansı
   const Xc = X1c / (1 - p);
   return { Qc, p, Xc, XL: p * Xc, X1c, hs: p > 0 ? 1 / Math.sqrt(p) : null };
@@ -253,7 +266,7 @@ export function annexE2009(Iphase, I3n) {
 export const DEFAULTS = {
   Un: 400, f: 50, src: 'trafo', Sk: '', Sn: 1000, uk: 6, SkQ: '', RX: '',
   Qc: '', p: '', IL: '', sum: 'arith', PECR: '', PLLR: '', cableOf: 'total', report: false,
-  loads: [{ name: t('Yük {n}', { n: 1 }), n: 1, mode: 'I', I1: 500, P: '', cos: 1, spec: '6p', pct: {} }],
+  loads: [{ name: tl(N_('Yük {n}'), { n: 1 }), n: 1, mode: 'I', I1: 500, P: '', cos: 1, spec: '6p', pct: {} }],
 };
 
 /** Varsayılanları tamamlar (aynı nesne korunur) */
@@ -274,7 +287,7 @@ export function analyze(st) {
   const cap = net.error ? null : capacitorBank(st, Un);
   if (cap?.error) errors.push(cap.error);
   const loads = st?.loads || [];
-  if (!loads.length) errors.push(t('En az bir yük girilmeli'));
+  if (!loads.length) errors.push(tl(N_('En az bir yük girilmeli')));
   const law = st?.sum === 'iec' ? 'iec' : 'arith';
   const agg = aggregate(loads, Un > 0 ? Un : 400, law);
   errors.push(...agg.errors);
@@ -284,13 +297,13 @@ export function analyze(st) {
   const ILin = num(st.IL);
   const ILassumed = !(ILin > 0);
   const IL = ILassumed ? I1 : ILin;
-  if (ILassumed) warnings.push(t('IL (en büyük talep akımı) girilmedi: IL = I1 = {i1} A alındı (proje kabulü) — TDD ve Isc/IL sınıfı buna göre', { i1: fmtTR(I1, 1) }));
+  if (ILassumed) warnings.push(tl(N_('IL (en büyük talep akımı) girilmedi: IL = I1 = {i1} A alındı (proje kabulü) — TDD ve Isc/IL sınıfı buna göre'), { i1: nfl(I1, 1) }));
   const ratio = net.Isc / IL;
   const inRange = Un >= 120 && Un <= 69000;
   const cls = inRange ? ieee519Class(ratio) : null;
   const vlim = ieee519Voltage(Un);
-  if (!inRange) warnings.push(t('IEEE 519 Tablo 2 akım sınırları 120 V – 69 kV için verilmiştir; bu gerilimde akım sınırı kontrolü yapılmadı'));
-  if (!vlim) warnings.push(t('Un > 69 kV: IEEE 519 gerilim sınırları bu araçta kodlanmamıştır'));
+  if (!inRange) warnings.push(tl(N_('IEEE 519 Tablo 2 akım sınırları 120 V – 69 kV için verilmiştir; bu gerilimde akım sınırı kontrolü yapılmadı')));
+  if (!vlim) warnings.push(tl(N_('Un > 69 kV: IEEE 519 gerilim sınırları bu araçta kodlanmamıştır')));
   const Uph = Un / SQ3;
   const rows = [];
   let sI = 0, sV = 0, anyInf = false;
@@ -309,7 +322,7 @@ export function analyze(st) {
   const Ihrms = Math.sqrt(sI);
   const Irms = Math.sqrt(I1 * I1 + sI);
   const THDi = (Ihrms / I1) * 100, TDD = (Ihrms / IL) * 100, THDv = Math.sqrt(sV);
-  if (anyInf) warnings.push(t('R/X = 0 ve rezonans tam bir harmonik mertebesinde: |Z| sonsuz — gerçekçi sönüm için R/X girin'));
+  if (anyInf) warnings.push(tl(N_('R/X = 0 ve rezonans tam bir harmonik mertebesinde: |Z| sonsuz — gerçekçi sönüm için R/X girin')));
   // rezonans
   const hr = resonanceOrder(net);
   const res = hr ? {
@@ -317,10 +330,10 @@ export function analyze(st) {
     near: rows.filter((r) => r.I > 0 && Math.abs(hr - r.h) <= 0.1 * r.h).map((r) => r.h),
     Zpeak: netZ(hr, net).Z,
   } : null;
-  if (res?.near.length) warnings.push(t('Paralel rezonans h_r = {hr}: akım bulunan {list}. harmoniğe ±%10 yakın (kabul) — rezonans riski', { hr: fmtTR(hr, 2), list: res.near.join(', ') }));
+  if (res?.near.length) warnings.push(tl(N_('Paralel rezonans h_r = {hr}: akım bulunan {list}. harmoniğe ±%10 yakın (kabul) — rezonans riski'), { hr: nfl(hr, 2), list: res.near.join(', ') }));
   if (cap?.p && res && Number.isFinite(res.hs)) {
     const below = rows.filter((r) => r.I > 0 && r.h < res.hs).map((r) => r.h);
-    if (below.length) warnings.push(t('Filtreli kademe seri rezonansı h_s = {hs}: altında kalan {list}. harmonik(ler)de kol endüktif değildir — filtre seçimini üreticiyle doğrulayın', { hs: fmtTR(res.hs, 2), list: below.join(', ') }));
+    if (below.length) warnings.push(tl(N_('Filtreli kademe seri rezonansı h_s = {hs}: altında kalan {list}. harmonik(ler)de kol endüktif değildir — filtre seçimini üreticiyle doğrulayın'), { hs: nfl(res.hs, 2), list: below.join(', ') }));
   }
   // trafo
   const rel = { 1: 1 };
@@ -352,7 +365,7 @@ export function analyze(st) {
     let s = 0;
     for (let h = 2; h <= H_MAX; h++) s += cAgg.Ih[h] ** 2;
     const cI1 = cAgg.I1, cIrms = Math.sqrt(cI1 * cI1 + s);
-    cab = { of: sel, name: sel === 'total' ? tOut('Toplam (bara)') : String(loads[sel].name || t('Yük {n}', { n: sel + 1 })), I1: cI1, Irms: cIrms, IN: cn.IN, I3n: cn.I3n,
+    cab = { of: sel, name: sel === 'total' ? tl(N_('Toplam (bara)')) : String(loads[sel].name || tl(N_('Yük {n}'), { n: sel + 1 })), I1: cI1, Irms: cIrms, IN: cn.IN, I3n: cn.I3n,
       e2024: annexE2024(cI1, cn.I3n), e2009: annexE2009(cIrms, cn.I3n) };
   }
   return {
@@ -476,7 +489,10 @@ export function resultsCsv(r) {
 }
 
 // ---------------- Biçimleme ----------------
+/** Çıktı biçimi (SVG / çizim / PDF raporu): belge çıktı dilinin sayı yereli */
 export const fmtTR = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+/** Arayüz biçimi (diyalog, geri al etiketi, analyze() arayüz iletileri): arayüz dilinin sayı yereli */
+export const fmtUI = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r2 = (v) => Math.round(v * 100) / 100;
 /** Eksen etiketi verilecek mertebeler: 25'e kadar tekler, sonra 5'in katları */
@@ -747,7 +763,8 @@ function pdfSpectrum(D, r) {
  */
 export function harmonicsReport(D, st, ctx = {}) {
   const f = ctx.f || fmtTR;
-  const r = analyze(st);
+  // hesap iletileri (errors / warnings) ve yük / kablo devresi adları belge çıktı dilinde
+  const r = inOutLang(() => analyze(st));
   D.heading(tOut('Harmonik analizi (IEEE 519-2022, IEC 61000-3-6, IEEE C57.110)'), 2);
   if (!r.ok) {
     D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: RC.bad });

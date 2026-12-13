@@ -3,7 +3,7 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerHarmonicSource, extData, getHost } from '../ext-api.js';
 import {
   analyze, normalizeState, DEFAULTS, SPECTRUM_KINDS, H_MAX, idealSpectrum, parseSpectrumCsv, resultsCsv, spectrumSvg, impedanceSvg,
-  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtTR, projectHarmonicProfiles,
+  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtUI, projectHarmonicProfiles,
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
@@ -154,7 +154,7 @@ function formView(st, { onChange, labelW = '45%' }) {
 const okSpan = (h, ok, yes = 'UYGUN', no = 'UYGUN DEĞİL') => h('span', { class: ok ? 'ok' : 'bad' }, ok ? yes : no);
 function resultNodes(r) {
   const { h } = getHost();
-  const f = fmtTR;
+  const f = fmtUI;
   if (!r.ok) return r.errors.map((e) => h('div', { class: 'bad' }, e));
   const out = [];
   const n = r.net, ie = r.ieee;
@@ -188,7 +188,7 @@ function resultNodes(r) {
 
 function harmonicTable(r, all = false) {
   const { h } = getHost();
-  const f = fmtTR;
+  const f = fmtUI;
   const rows = all ? r.rows : r.rows.filter((x) => x.I > 0);
   const tb = h('table', { class: 'count-table', 'data-hm': 'table' }, h('thead', {}, h('tr', {}, ...['h', 'f Hz', 'Ih A', '% I1', '% IL', 'Sınır % IL', '|Z| mΩ', '|Z|/|Zs|', 'Vh %', 'Sınır %'].map((t) => h('th', {}, t)))));
   const body = h('tbody');
@@ -328,7 +328,7 @@ registerTool('harmonicsplace', (ed) => {
       const doc = ed.doc;
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ff7fbf');
       const ents = harmonicEntities(r, { at: p, th });
-      doc.addEntities(`Harmonik analizi: THDi %${fmtTR(r.THDi, 1)}, THDv %${fmtTR(r.THDv, 1)}`, ents);
+      doc.addEntities(`Harmonik analizi: THDi %${fmtUI(r.THDi, 1)}, THDv %${fmtUI(r.THDv, 1)}`, ents);
       const st = hmState(); st.report = true; persist();
       H.renderLayers?.();
       panelRefresh?.();
