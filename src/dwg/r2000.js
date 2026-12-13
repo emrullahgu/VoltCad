@@ -7,7 +7,78 @@ import { BitWriter, crc16, modularShort, modularChar, modularCharU, encodeTv } f
 import { writeHeaderVars, HEADER_R2000 } from './r2000header.js';
 import { Enc, SPECS, T, CLASS_DEFS, DIMSTYLE_FIELDS, entityCommon, entityHandles, objectCommon } from './r2000spec.js';
 import { scanDxf, hdrVal, hdrPt, Rec } from './dxfscan.js';
-import { N_ } from '../i18n.js';
+import { N_, interpolate } from '../i18n.js';
+
+/**
+ * Değişkenli DWG yazma iletileri. Yazıcı ve öz denetim worker'da çalışır (katalog yok): ileti Türkçe şablondan
+ * doldurularak DÜZ DİZGİ olarak taşınır (rapor yapısı değişmez); gösterimde ana iş parçacığı trDwgMsg() ile şablonu
+ * geri tanıyıp parametreleriyle çevirir. Yeni değişkenli ileti eklerken şablonu buraya da yazın.
+ */
+export const DWG_MSG_TEMPLATES = [
+  N_('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)'),
+  N_('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)'),
+  N_('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)'),
+  N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'),
+  N_('LibreDWG çöktü ({err})'),
+  N_('LibreDWG yazma hatası (kod {code}: {names})'),
+  N_('LibreDWG DWG dosyası üretmedi (kod {code})'),
+  N_('LibreDWG sabit tutamaç çakışması için yeniden numaralandı: {list}'),
+  N_('R2000\'de karşılığı olmayan nesneler çıkarıldı: {list}'),
+  N_('{n} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı'),
+  N_('{n} dizili ekleme MINSERT olarak işaretlendi'),
+  N_('{n} eğride (kontrol + uydurma noktalı) uydurma noktaları atıldı'),
+  N_('{n} MTEXT\'e varsayılan satır aralığı (73=1, 44=1,0) eklendi'),
+  N_('Tabloda olmayan katmanlar eklendi: {list}'),
+  N_('$DIMSTYLE düzeltildi: {value}'),
+  N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'),
+  N_('Çatal WASM yazamadı ({err}); yerleşik JS yazıcıya geçildi'),
+  N_('Yazılan DWG LibreDWG ile yeniden okunamadı (hata kodu {code})'),
+  N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'),
+  N_('Okunan sürüm beklenmedik: {version}'),
+  N_('R2000 karşılığı belirsiz türlerde sayı farkı: {list}'),
+  N_('Nesne sayısı farkı: {list}'),
+  N_('Eksik katman: {list}'),
+  N_('Eksik blok: {list}'),
+  N_('Tutamaç türü uyuşmuyor: {list}'),
+  N_('Kayıp tutamaç: {n} ({list})'),
+  N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'),
+  N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
+];
+
+/** Şablonu doldur (worker'da da güvenli: çeviri yok, yalnız yer tutucu doldurma) */
+export const dwgMsg = (tpl, params) => interpolate(tpl, params);
+
+let msgRes = null;
+/**
+ * Worker'dan gelen düz DWG iletisini çevir: önce birebir (N_ ile işaretli statik iletiler), sonra DWG_MSG_TEMPLATES
+ * şablonlarından biriyle eşleşirse parametreleri ayıklayıp çevirir; tanınmazsa olduğu gibi döner.
+ * @param {string} s
+ * @param {(msg: string, params?: object) => string} tr  çeviri işlevi (ör. t)
+ */
+export function trDwgMsg(s, tr) {
+  const str = String(s ?? '');
+  const direct = tr(str);
+  if (direct !== str) return direct;
+  if (!msgRes) {
+    msgRes = DWG_MSG_TEMPLATES.map((tpl) => {
+      const names = [];
+      const src = tpl.split(/(\{\w+\})/).map((part) => {
+        const m = /^\{(\w+)\}$/.exec(part);
+        if (m) { names.push(m[1]); return '([\\s\\S]*?)'; }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }).join('');
+      return { tpl, names, re: new RegExp('^' + src + '$') };
+    });
+  }
+  for (const { tpl, names, re } of msgRes) {
+    const m = re.exec(str);
+    if (!m) continue;
+    const params = {};
+    names.forEach((n, i) => { params[n] = m[i + 1]; });
+    return tr(tpl, params);
+  }
+  return str;
+}
 
 const D2R = Math.PI / 180;
 export const SENTINELS = {
@@ -111,7 +182,7 @@ class Ctx {
     this.dimstyles = new Map(); this.vports = [];
     for (const r of recs('DIMSTYLE')) if (r.type === 'DIMSTYLE' && !this.dimstyles.has(up(r.s(2)))) this.dimstyles.set(up(r.s(2)), { rec: r, h: this.claim(r) });
     for (const r of recs('VPORT')) if (r.type === 'VPORT') this.vports.push({ rec: r, h: this.claim(r) });
-    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, `${tn} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)`); }
+    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, dwgMsg('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)', { type: tn })); }
     // zorunlu kayıtlar
     const need = (m, name, mk) => { if (!m.has(name)) m.set(name, { rec: null, h: this.alloc(), mk }); };
     need(this.layers, '0'); need(this.ltypes, 'BYBLOCK'); need(this.ltypes, 'BYLAYER'); need(this.ltypes, 'CONTINUOUS'); need(this.styles, 'STANDARD');
@@ -131,7 +202,7 @@ class Ctx {
     dxf.entities.forEach(claimEnt);
     this.objRecs = [];
     for (const r of dxf.objects) {
-      if (SUPPORTED_OBJECTS.includes(r.type)) { r._h = this.claim(r); this.objRecs.push(r); } else { this.skip(r.type, `${r.type} nesneleri R2000'e yazılmadı (sözlük girdileri kaldırıldı)`); }
+      if (SUPPORTED_OBJECTS.includes(r.type)) { r._h = this.claim(r); this.objRecs.push(r); } else { this.skip(r.type, dwgMsg('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)', { type: r.type })); }
     }
     // kök sözlük
     this.root = this.objRecs.find((r) => r.type === 'DICTIONARY');
@@ -178,7 +249,7 @@ class Ctx {
       o.plotstyle = this.ref(r?.s(390));
       o.ltype = this.ltypeH(r?.s(6) || 'CONTINUOUS');
       this.add('LAYER', L.h, o); this.ctl.LAYER_CONTROL.entries.push(L.h);
-      if (key === '0' && !r) this.note('Katman 0 yoktu, eklendi');
+      if (key === '0' && !r) this.note(N_('Katman 0 yoktu, eklendi'));
     }
     // LTYPE
     for (const [key, L] of this.ltypes) {
@@ -262,7 +333,7 @@ class Ctx {
     const out = [];
     for (const x of rec.xdata()) {
       const app = this.appids.get(up(x.app));
-      if (!app) { this.note(`XDATA uygulaması APPID tablosunda yok: ${x.app} (atlandı)`); continue; }
+      if (!app) { this.note(dwgMsg('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)', { app: x.app })); continue; }
       const d = [];
       const rd = (v) => { const f = new Float64Array([Number(v) || 0]); for (const b of new Uint8Array(f.buffer)) d.push(b); };
       const items = x.items;
@@ -369,7 +440,7 @@ class Ctx {
         return one('LEADER');
       }
       default:
-        this.skip(r.type, `${r.type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)`);
+        this.skip(r.type, dwgMsg('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)', { type: r.type }));
         return [];
     }
   }
