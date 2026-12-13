@@ -5,11 +5,12 @@ import { parseIes, parseLdt } from '../photometry.js';
 import { C_DOMAIN, bracket, lampSetFlux } from './illum.js';
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const num = (s, what) => {
   const v = parseFloat(String(s ?? '').trim().replace(',', '.'));
-  if (!Number.isFinite(v)) throw new Error(`${what} okunamadı ("${String(s ?? '').trim().slice(0, 30)}")`);
+  if (!Number.isFinite(v)) throw new Error(t('{what} okunamadı ("{value}")', { what, value: String(s ?? '').trim().slice(0, 30) }));
   return v;
 };
 
@@ -22,7 +23,7 @@ const num = (s, what) => {
 function splitIes(text) {
   const lines = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
   const i = lines.findIndex((l) => /^\s*TILT\s*=/i.test(l));
-  if (i < 0) throw new Error('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)');
+  if (i < 0) throw new Error(t('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)'));
   return { head: lines.slice(0, i), tilt: lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim(), tok: lines.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean) };
 }
 
@@ -32,15 +33,15 @@ function splitIes(text) {
  * @returns {{tilt:{geometry:number, angles:number[], mult:number[]}, next:number}}
  */
 export function parseTiltBlock(tok, p = 0) {
-  const geometry = Math.round(num(tok[p++], 'TILT lamba-armatür geometrisi'));
-  const n = Math.round(num(tok[p++], 'TILT açı/çarpan sayısı'));
-  if (!(geometry >= 1 && geometry <= 3)) throw new Error(`TILT: lamba-armatür geometrisi 1, 2 ya da 3 olmalı (dosyada ${geometry})`);
-  if (!(n >= 1) || p + 2 * n > tok.length) throw new Error(`TILT: ${n} açı/çarpan çifti okunamadı`);
+  const geometry = Math.round(num(tok[p++], t('TILT lamba-armatür geometrisi')));
+  const n = Math.round(num(tok[p++], t('TILT açı/çarpan sayısı')));
+  if (!(geometry >= 1 && geometry <= 3)) throw new Error(t('TILT: lamba-armatür geometrisi 1, 2 ya da 3 olmalı (dosyada {geometry})', { geometry }));
+  if (!(n >= 1) || p + 2 * n > tok.length) throw new Error(t('TILT: {n} açı/çarpan çifti okunamadı', { n }));
   const angles = [], mult = [];
-  for (let k = 0; k < n; k++) angles.push(num(tok[p++], 'TILT açısı'));
-  for (let k = 0; k < n; k++) mult.push(num(tok[p++], 'TILT çarpanı'));
-  for (let k = 1; k < n; k++) if (!(angles[k] > angles[k - 1])) throw new Error('TILT açıları artan sırada değil');
-  if (mult.some((m) => !(m >= 0))) throw new Error('TILT çarpanları negatif olamaz');
+  for (let k = 0; k < n; k++) angles.push(num(tok[p++], t('TILT açısı')));
+  for (let k = 0; k < n; k++) mult.push(num(tok[p++], t('TILT çarpanı')));
+  for (let k = 1; k < n; k++) if (!(angles[k] > angles[k - 1])) throw new Error(t('TILT açıları artan sırada değil'));
+  if (mult.some((m) => !(m >= 0))) throw new Error(t('TILT çarpanları negatif olamaz'));
   return { tilt: { geometry, angles, mult }, next: p };
 }
 
@@ -60,22 +61,22 @@ export function parseIesEx(text, name = '', { tiltText = null } = {}) {
     if (tiltText) {
       const r = parseTiltBlock(String(tiltText).split(/[\s,]+/).filter(Boolean), 0);
       tilt = { ...r.tilt, source: tiltKey };
-    } else warnings.push(`TILT=${tiltKey}: dış eğim dosyası verilmedi; lamba eğim çarpanı 1 alındı`);
+    } else warnings.push(t('TILT={file}: dış eğim dosyası verilmedi; lamba eğim çarpanı 1 alındı', { file: tiltKey }));
   }
   const rest = tok.slice(p);
-  if (rest.length < 13) throw new Error('IES: fotometrik veri satırları eksik');
-  const ptype = Math.round(num(rest[5], 'IES fotometri tipi'));
+  if (rest.length < 13) throw new Error(t('IES: fotometrik veri satırları eksik'));
+  const ptype = Math.round(num(rest[5], t('IES fotometri tipi')));
   let ph;
   if (ptype === 1) {
     // tip C: mevcut ayrıştırıcıya TILT=NONE ile verilir (anahtar sözcükler ve sürüm kuralları aynı kalır)
     ph = parseIes([...head, 'TILT=NONE', rest.join(' ')].join('\n'), name);
   } else if (ptype === 2) {
     ph = typeBToC(head, rest, name);
-  } else throw new Error(`IES: fotometri tipi ${ptype === 3 ? 'A' : ptype} desteklenmez (C ve B desteklenir)`);
+  } else throw new Error(t('IES: fotometri tipi {type} desteklenmez (C ve B desteklenir)', { type: ptype === 3 ? 'A' : ptype }));
   ph.warnings.push(...warnings);
   if (tilt) {
     ph.tilt = tilt;
-    ph.info.tilt = `${tilt.source}: geometri ${tilt.geometry}, ${tilt.angles.length} açı (${tilt.angles[0]}…${tilt.angles[tilt.angles.length - 1]}°)`;
+    ph.info.tilt = t('{source}: geometri {geometry}, {n} açı ({from}…{to}°)', { source: tilt.source, geometry: tilt.geometry, n: tilt.angles.length, from: tilt.angles[0], to: tilt.angles[tilt.angles.length - 1] });
   }
   return ph;
 }
@@ -129,26 +130,27 @@ function typeBToC(head, tok, name) {
     if (key === 'MORE' && last) kw[last] += ' ' + m[2]; else { kw[key] = kw[key] ? `${kw[key]} ${m[2]}` : m[2]; last = key; }
   }
   let p = 0;
-  const nx = (what) => num(tok[p++], `IES ${what}`);
-  const nLamps = nx('lamba adedi'), lmPerLamp = nx('lamba akısı'), mult = nx('çarpan');
-  const nV = Math.round(nx('düşey açı sayısı')), nH = Math.round(nx('yatay açı sayısı'));
+  const nx = (what) => num(tok[p++], t('IES {what}', { what }));
+  const nLamps = nx(t('lamba adedi')), lmPerLamp = nx(t('lamba akısı')), mult = nx(t('çarpan'));
+  const nV = Math.round(nx(t('düşey açı sayısı'))), nH = Math.round(nx(t('yatay açı sayısı')));
   p++; // fotometri tipi (2)
-  const utype = Math.round(nx('birim tipi'));
-  const width = nx('en'), length = nx('boy'), height = nx('yükseklik');
-  const BF = nx('balast faktörü'), second = nx('balast-lamba faktörü / dosya üretim türü'), watts = nx('giriş gücü');
+  const utype = Math.round(nx(t('birim tipi')));
+  const width = nx(t('en')), length = nx(t('boy')), height = nx(t('yükseklik'));
+  const BF = nx(t('balast faktörü')), second = nx(t('balast-lamba faktörü / dosya üretim türü')), watts = nx(t('giriş gücü'));
   const year = +(/LM-63-(\d{4})/i.exec(version)?.[1] || (/^IESNA\s*91/i.test(version) ? 1991 : 1986));
   const BLPF = year < 2002 ? second : 1;
-  if (!(nV >= 2) || !(nH >= 1)) throw new Error(`IES: geçersiz açı sayısı (düşey ${nV}, yatay ${nH})`);
-  if (tok.length < p + nV + nH + nV * nH) throw new Error('IES: sayısal veri eksik');
-  const v = []; for (let k = 0; k < nV; k++) v.push(nx('düşey açı'));
-  const h = []; for (let k = 0; k < nH; k++) h.push(nx('yatay açı'));
-  for (let k = 1; k < nV; k++) if (!(v[k] > v[k - 1])) throw new Error('IES düşey açılar artan sırada değil');
-  for (let k = 1; k < nH; k++) if (!(h[k] > h[k - 1])) throw new Error('IES yatay açılar artan sırada değil');
-  if (h[0] < -90 - 1e-9 || h[nH - 1] > 90 + 1e-9 || v[0] < -90 - 1e-9 || v[nV - 1] > 90 + 1e-9) throw new Error(`IES tip B: açılar −90…90° aralığında olmalı (yatay ${h[0]}…${h[nH - 1]}, düşey ${v[0]}…${v[nV - 1]})`);
+  if (!(nV >= 2) || !(nH >= 1)) throw new Error(t('IES: geçersiz açı sayısı (düşey {nV}, yatay {nH})', { nV, nH }));
+  if (tok.length < p + nV + nH + nV * nH) throw new Error(t('IES: sayısal veri eksik'));
+  const v = []; for (let k = 0; k < nV; k++) v.push(nx(t('düşey açı')));
+  const h = []; for (let k = 0; k < nH; k++) h.push(nx(t('yatay açı')));
+  for (let k = 1; k < nV; k++) if (!(v[k] > v[k - 1])) throw new Error(t('IES düşey açılar artan sırada değil'));
+  for (let k = 1; k < nH; k++) if (!(h[k] > h[k - 1])) throw new Error(t('IES yatay açılar artan sırada değil'));
+  if (h[0] < -90 - 1e-9 || h[nH - 1] > 90 + 1e-9 || v[0] < -90 - 1e-9 || v[nV - 1] > 90 + 1e-9) throw new Error(t('IES tip B: açılar −90…90° aralığında olmalı (yatay {h0}…{h1}, düşey {v0}…{v1})', { h0: h[0], h1: h[nH - 1], v0: v[0], v1: v[nV - 1] }));
   const f = mult * (BF > 0 ? BF : 1) * (BLPF > 0 ? BLPF : 1);
   const cd = [];
-  for (let a = 0; a < nH; a++) { const row = []; for (let k = 0; k < nV; k++) row.push(nx('ışık şiddeti') * f); cd.push(row); }
-  if (tok.length > p) warnings.push(`Dosya sonunda ${tok.length - p} fazla değer yok sayıldı`);
+  const lblI = t('ışık şiddeti');
+  for (let a = 0; a < nH; a++) { const row = []; for (let k = 0; k < nV; k++) row.push(nx(lblI) * f); cd.push(row); }
+  if (tok.length > p) warnings.push(t('Dosya sonunda {n} fazla değer yok sayıldı', { n: tok.length - p }));
   const symH = h[0] >= -1e-9, symV = v[0] >= -1e-9;
   const B = { h, v, cd, symH, symV };
   // simetri: ±H ayna → Y_C aynası (C0–C180 düzlemi), ±V ayna → X_C aynası (C90–C270 düzlemi)
@@ -166,7 +168,7 @@ function typeBToC(head, tok, name) {
     if (sym === 'none' && i === nC) break; // 360 = 0
     planes.push({ a, v: gAngles.map((g) => { const b = cToB(a, g); return bIntensity(B, b.H, b.V); }) });
   }
-  warnings.push(`Tip B fotometri tip C'ye çevrildi (ana eksen nadire, ${planes.length} C düzlemi × ${gAngles.length} γ, ${dC}° × ${dG}°); projektör yönü eğimle verilir`);
+  warnings.push(t('Tip B fotometri tip C\'ye çevrildi (ana eksen nadire, {nC} C düzlemi × {nG} γ, {dC}° × {dG}°); projektör yönü eğimle verilir', { nC: planes.length, nG: gAngles.length, dC, dG }));
   let Imax = 0;
   for (const pl of planes) for (const x of pl.v) if (x > Imax) Imax = x;
   const absolute = lmPerLamp < 0;
@@ -191,7 +193,7 @@ export function parsePhotometryEx(text, name = '', o = {}) {
   const tiltMeas = parseFloat(String(lines[24] ?? '').trim().replace(',', '.'));
   const mm = (k) => { const v = parseFloat(String(lines[k] ?? '').trim().replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
   ph.info.emitL = mm(15); ph.info.emitW = mm(16); // satır 16–17: ışık yayan alan boy (çap) / en [mm]
-  if (Number.isFinite(tiltMeas) && Math.abs(tiltMeas) > 1e-9) ph.warnings.push(`EULUMDAT ölçüm eğimi ${tiltMeas}° (satır 25): dağılım olduğu gibi kullanılır, armatür eğimini buna göre girin`);
+  if (Number.isFinite(tiltMeas) && Math.abs(tiltMeas) > 1e-9) ph.warnings.push(t('EULUMDAT ölçüm eğimi {tilt}° (satır 25): dağılım olduğu gibi kullanılır, armatür eğimini buna göre girin', { tilt: tiltMeas }));
   return ph;
 }
 
@@ -221,10 +223,10 @@ export function packText(name, text) {
 }
 /** packText kaydından metin; bozuksa Error */
 export function unpackText(rec) {
-  if (!rec || typeof rec !== 'object') throw new Error('Fotometri kaydı yok');
+  if (!rec || typeof rec !== 'object') throw new Error(t('Fotometri kaydı yok'));
   if (rec.enc === 'txt' || rec.enc == null) return String(rec.data ?? rec.text ?? '');
   if (rec.enc === 'deflate') return strFromU8(inflateSync(base64ToBytes(String(rec.data || ''))));
-  throw new Error(`Bilinmeyen fotometri kodlaması: ${rec.enc}`);
+  throw new Error(t('Bilinmeyen fotometri kodlaması: {enc}', { enc: rec.enc }));
 }
 
 /**
@@ -249,12 +251,12 @@ export function libStoredChars(lib) {
  */
 export function addFile(lib, name, text) {
   lib.files = lib.files || {};
-  const t = String(text);
-  if (t.length > MAX_FILE_CHARS) throw new Error(`Fotometri dosyası çok büyük (${Math.round(t.length / 1000)} kB > ${MAX_FILE_CHARS / 1000} kB) — projeye eklenmedi`);
-  const rec = packText(name, t);
+  const txt = String(text);
+  if (txt.length > MAX_FILE_CHARS) throw new Error(t('Fotometri dosyası çok büyük ({size} kB > {max} kB) — projeye eklenmedi', { size: Math.round(txt.length / 1000), max: MAX_FILE_CHARS / 1000 }));
+  const rec = packText(name, txt);
   if (lib.files[rec.hash]) return rec.hash;
   const total = libStoredChars(lib) + String(rec.data).length;
-  if (total > MAX_LIB_CHARS) throw new Error(`Projedeki fotometri verisi sınırı aşılıyor (${Math.round(total / 1000)} kB > ${MAX_LIB_CHARS / 1000} kB) — kullanılmayan tipleri silin`);
+  if (total > MAX_LIB_CHARS) throw new Error(t('Projedeki fotometri verisi sınırı aşılıyor ({size} kB > {max} kB) — kullanılmayan tipleri silin', { size: Math.round(total / 1000), max: MAX_LIB_CHARS / 1000 }));
   lib.files[rec.hash] = rec;
   return rec.hash;
 }
@@ -276,10 +278,10 @@ export function typesFromLibrary(lib, { emitFromFile = true } = {}) {
   const out = [], errors = [];
   for (const r of lib?.types || []) {
     const rec = lib.files?.[r.hash];
-    if (!rec) { errors.push(`Tip ${r.id}: fotometri dosyası projede yok`); continue; }
+    if (!rec) { errors.push(t('Tip {id}: fotometri dosyası projede yok', { id: r.id })); continue; }
     let ph = phCache.get(r.hash);
     if (!ph) {
-      try { ph = parsePhotometryEx(unpackText(rec), rec.name); } catch (err) { errors.push(`Tip ${r.id} (${rec.name}): ${err.message}`); continue; }
+      try { ph = parsePhotometryEx(unpackText(rec), rec.name); } catch (err) { errors.push(t('Tip {id} ({file}): {message}', { id: r.id, file: rec.name, message: err.message })); continue; }
       phCache.set(r.hash, ph);
       if (phCache.size > 64) phCache.delete(phCache.keys().next().value);
     }

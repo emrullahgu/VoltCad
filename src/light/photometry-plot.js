@@ -14,6 +14,7 @@
 //   (sin γ·cos C, sin γ·sin C, −cos γ), yüzey noktası r·ŵ, r = I(C, γ)/I_maks (5° × 5° varsayılan ağ).
 import { intensityC, lampSetScale } from './illum.js';
 import { niceStep, xml, fmtVal, colorAt } from './falsecolor.js';
+import { t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 
@@ -66,12 +67,12 @@ export function distributionFlux(ph, { dC = 5, dG = 1 } = {}) {
 export function unitFactor(ph, { unit = 'cdklm', type = null } = {}) {
   if (unit === 'cd') {
     const f = (type?.fluxScale ?? 1) * lampSetScale(ph, type?.lampSet ?? 0);
-    return { f, unit: 'cd', basis: f !== 1 ? 'armatür tipi akısına ölçekli' : 'dosyadaki gibi', flux: null };
+    return { f, unit: 'cd', basis: f !== 1 ? tOut('armatür tipi akısına ölçekli') : tOut('dosyadaki gibi'), flux: null };
   }
-  if (!ph.absolute && ph.phiLamp > 0) return { f: 1000 / ph.phiLamp, unit: 'cd/klm', basis: 'lamba akısına göre', flux: ph.phiLamp };
+  if (!ph.absolute && ph.phiLamp > 0) return { f: 1000 / ph.phiLamp, unit: 'cd/klm', basis: tOut('lamba akısına göre'), flux: ph.phiLamp };
   const fl = distributionFlux(ph);
-  if (!(fl > 0)) throw new Error('Dağılımdan akı hesaplanamadı (tüm şiddetler 0)');
-  return { f: 1000 / fl, unit: 'cd/klm', basis: 'armatür akısına göre (mutlak fotometri)', flux: fl };
+  if (!(fl > 0)) throw new Error(t('Dağılımdan akı hesaplanamadı (tüm şiddetler 0)'));
+  return { f: 1000 / fl, unit: 'cd/klm', basis: tOut('armatür akısına göre (mutlak fotometri)'), flux: fl };
 }
 
 /** Düzlem çiftinin değerleri: γ = 0…gMax (adım step) için [γ, I(a, γ)·f, I(b, γ)·f] */
@@ -96,7 +97,7 @@ export function niceAxis(Imax, rings = 5) {
  * @returns {{curves:{pair:number[], label:string, pts:number[][], values:number[][]}[], axis:object, Imax:number, unit:string, basis:string, f:number}}
  */
 export function polarData(ph, { pairs = DEFAULT_PAIRS, unit = 'cdklm', type = null, step = 1, gMax = 180 } = {}) {
-  if (!ph?.planes?.length) throw new Error('Fotometri verisi yok');
+  if (!ph?.planes?.length) throw new Error(t('Fotometri verisi yok'));
   const U = unitFactor(ph, { unit, type });
   const raw = pairs.map((p) => ({ pair: p, values: pairValues(ph, p, { step, gMax, f: U.f }) }));
   let Imax = 0;
@@ -170,7 +171,7 @@ export function polarSvg(P, { size = 420, title = '', subtitle = '', font = 11, 
     const st = CURVE_STYLES[i % CURVE_STYLES.length];
     const col = i % 2, row = Math.floor(i / 2), x0 = 20 + col * (size / 2), y0 = ly + row * 18;
     s += `<line x1="${x0}" y1="${y0}" x2="${x0 + 28}" y2="${y0}" stroke="${st.stroke}" stroke-width="2"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''}/>`;
-    s += `<text x="${x0 + 34}" y="${f2(y0 + font * 0.35)}" fill="#222">${xml(c.label)} (sağ: C${c.pair[0]}, sol: C${c.pair[1]})</text>`;
+    s += `<text x="${x0 + 34}" y="${f2(y0 + font * 0.35)}" fill="#222">${xml(tOut('{label} (sağ: C{right}, sol: C{left})', { label: c.label, right: c.pair[0], left: c.pair[1] }))}</text>`;
   });
   if (subtitle) s += `<text x="${size / 2}" y="${f2(H - 6)}" text-anchor="middle" fill="#555" font-size="${font - 1}">${xml(subtitle)}</text>`;
   return s + '</svg>';
@@ -249,7 +250,7 @@ export function polarEntities(P, { center = [0, 0], radius = 1, layer = 'E-AYD-L
   P.curves.forEach((c, i) => {
     const st = CURVE_STYLES[i % CURVE_STYLES.length];
     ents.push(LN(cx - R, y, cx - R + th * 3, y, layer, st.aci));
-    ents.push(T(`${c.label} (sağ C${c.pair[0]}, sol C${c.pair[1]})`, cx - R + th * 3.6, y, th, layer, 0, 2));
+    ents.push(T(tOut('{label} (sağ C{right}, sol C{left})', { label: c.label, right: c.pair[0], left: c.pair[1] }), cx - R + th * 3.6, y, th, layer, 0, 2));
     y -= th * 1.8;
   });
   for (const s of lines) { ents.push(T(s, cx - R, y, th * 0.9, layer, 0, 2)); y -= th * 1.6; }
@@ -344,7 +345,7 @@ export function coneSvg(cd, { width = 420, font = 11, title = '', bg = '#ffffff'
     s += `<text x="${width * 0.62}" y="${f2(y + font * 0.35)}" fill="#222">${xml(fmtVal(r.h))}   ${xml(fmtVal(r.E0))}   ${r.D.map((d) => xml(d == null ? '—' : d.toFixed(2).replace('.', ','))).join('   ')}</text>`;
   }
   s += `<text x="8" y="${H - 22}" fill="#555" font-size="${font - 1}">γ½: ${xml(cd.half.map((x) => `${x.label} ${x.gHalf == null ? '—' : x.gHalf.toFixed(1).replace('.', ',') + '°'}`).join(', '))} · I(0) = ${xml(fmtVal(cd.I0))} cd</text>`;
-  s += `<text x="8" y="${H - 8}" fill="#555" font-size="${font - 1}">D = 2·h·tan γ½, E(0) = I(0)/h² (MF ve yansıma yok)</text>`;
+  s += `<text x="8" y="${H - 8}" fill="#555" font-size="${font - 1}">${xml(tOut('D = 2·h·tan γ½, E(0) = I(0)/h² (MF ve yansıma yok)'))}</text>`;
   return s + '</svg>';
 }
 

@@ -45,6 +45,7 @@ import { illuminanceAt, measureSpec } from './illum.js';
 import { surfaceGrid, surfaceMeasure, surfaceStats, loopsArea, horizontalSurface } from './calcsurf.js';
 import { hashStr, encodeF32, decodeF32 } from './scenes.js';
 import { buildBVH as buildSharedBVH, raycast as sharedRaycast } from '../geom/bvh.js';
+import { N_, t } from '../i18n.js';
 
 const PI = Math.PI, TWO_PI = 2 * Math.PI;
 
@@ -708,7 +709,7 @@ export function solvePatches(P, Edir, o = {}) {
   }
 }
 
-function cancelError() { const e = new Error('Radyozite hesabı iptal edildi'); e.name = 'AbortError'; return e; }
+function cancelError() { const e = new Error(N_('Radyozite hesabı iptal edildi')); e.name = 'AbortError'; return e; }
 
 // ------------------------------------------------------------------ oda çözümü (üst düzey)
 
@@ -737,7 +738,7 @@ export function autoPatchSize(room, { maxPatches = RADIOSITY_DEFAULTS.maxPatches
  */
 export function normalizeGroups(groups) {
   if (!groups) return [];
-  if (Array.isArray(groups) && groups.length && !('scene' in groups[0])) return [{ id: 'all', name: 'Tümü', scene: groups }];
+  if (Array.isArray(groups) && groups.length && !('scene' in groups[0])) return [{ id: 'all', name: N_('Tümü'), scene: groups }];
   return groups.map((g, i) => ({ id: String(g.id ?? `g${i}`), name: g.name || String(g.id ?? `Grup ${i + 1}`), scene: g.scene || [] }));
 }
 
@@ -755,7 +756,7 @@ export function* solveRoomSteps(room, groups, o = {}) {
   const { patches } = toPatches(room, size, { maxPatches: Math.max(opt.maxPatches * 4, 1000) });
   const P = packPatches(patches);
   const G = normalizeGroups(groups);
-  if (!G.length) G.push({ id: 'all', name: 'Tümü', scene: [] });
+  if (!G.length) G.push({ id: 'all', name: N_('Tümü'), scene: [] });
   const visible = (room.obstacles?.length || !isConvex(room.ring)) ? occluder(room) : null;
   const Edir = [];
   for (let g = 0; g < G.length; g++) {
@@ -766,7 +767,7 @@ export function* solveRoomSteps(room, groups, o = {}) {
   const res = yield* solveSteps(P, Edir, { ...opt, occluders });
   return {
     v: 1, engine: 'radiosity',
-    room: { id: room.id || '', name: room.name || 'Oda', ring: room.ring.slice(), zF: room.zF || 0, H: room.H, wp: room.wp, obstacles: (room.obstacles || []).map((b) => ({ ring: b.ring.slice(), z0: b.z0, h: b.h })) },
+    room: { id: room.id || '', name: room.name || N_('Oda'), ring: room.ring.slice(), zF: room.zF || 0, H: room.H, wp: room.wp, obstacles: (room.obstacles || []).map((b) => ({ ring: b.ring.slice(), z0: b.z0, h: b.h })) },
     groups: G.map((g) => ({ id: g.id, name: g.name, n: g.scene.length })),
     patchSize: size, patches: P, G: res.G, N: res.N, Edir: res.Edir, Eind: res.Eind, M: res.M,
     stats: { ...res.stats, timeMs: Date.now() - t0, patches: P.n },
@@ -1055,7 +1056,7 @@ export function evalSurfaceRadiosity(s, sol, groups, o = {}) {
  * @param {{lampFlux:number, spacing?:number, rays?:number}} o
  */
 export function utilisationFromRadiosity(room, sol, groups, { lampFlux, spacing = 0.25, rays = 64, levels = null } = {}) {
-  if (!(lampFlux > 0)) throw new Error('Lamba akısı > 0 olmalı');
+  if (!(lampFlux > 0)) throw new Error(N_('Lamba akısı > 0 olmalı'));
   const s = horizontalSurface({ loops: [room.ring], z: (room.zF || 0) + room.wp, role: 'free' });
   const r = evalSurfaceRadiosity(s, sol, groups, { spacing, edgeBand: 0, rays, levels, avoidLum: false });
   const A = Math.abs(signedArea(room.ring));
@@ -1070,7 +1071,7 @@ export function utilisationFromRadiosity(room, sol, groups, { lampFlux, spacing 
  * olarak da geçerlidir (her noktanın küreyi görme çarpanı alanıyla orantılı).
  */
 export function cavityIndirect(Phi, A, rho) {
-  if (!(A > 0) || !(rho >= 0 && rho < 1)) throw new Error('A > 0 ve 0 ≤ ρ < 1 olmalı');
+  if (!(A > 0) || !(rho >= 0 && rho < 1)) throw new Error(N_('A > 0 ve 0 ≤ ρ < 1 olmalı'));
   return (Phi * rho) / (A * (1 - rho));
 }
 
@@ -1147,7 +1148,7 @@ export function restoreSolution(data, room) {
     if (!Ed || !Ei || !M) return null;
     return {
       v: 1, engine: 'radiosity',
-      room: { id: room.id || '', name: room.name || 'Oda', ring: room.ring.slice(), zF: room.zF || 0, H: room.H, wp: room.wp, obstacles: (room.obstacles || []).map((b) => ({ ring: b.ring.slice(), z0: b.z0, h: b.h })) },
+      room: { id: room.id || '', name: room.name || N_('Oda'), ring: room.ring.slice(), zF: room.zF || 0, H: room.H, wp: room.wp, obstacles: (room.obstacles || []).map((b) => ({ ring: b.ring.slice(), z0: b.z0, h: b.h })) },
       groups: Array.isArray(data.groups) ? data.groups : [], patchSize: data.patchSize, patches: P, G: data.G, N: data.N,
       Edir: Float64Array.from(Ed), Eind: Float64Array.from(Ei), M: Float64Array.from(M), stats: data.stats || {}, opts: data.opts || {},
       occluders: occluderTriangles(room), roomFp: data.roomFp || null, sig: data.sig || null, at: data.at || null, MF: data.MF ?? null,
@@ -1218,7 +1219,7 @@ export function createRadiositySolver({ worker = 'auto', WorkerImpl = null } = {
       if (m.type === 'progress') { try { job.onProgress?.(m); } catch { /* yok say */ } return; }
       jobs.delete(m.id);
       if (m.type === 'done') job.resolve(m.result);
-      else { const err = new Error(m.error?.message || 'Radyozite hatası'); err.name = m.error?.name || 'Error'; job.reject(err); }
+      else { const err = new Error(m.error?.message ? t(m.error.message) : t('Radyozite hatası')); err.name = m.error?.name || 'Error'; job.reject(err); }
     };
     w.onerror = (e) => {
       try { e?.preventDefault?.(); } catch { /* yok say */ }
@@ -1238,7 +1239,7 @@ export function createRadiositySolver({ worker = 'auto', WorkerImpl = null } = {
       const promise = new Promise((a, b) => { resolve = a; reject = b; });
       const G = normalizeGroups(groups).map((g) => ({ id: g.id, name: g.name, scene: serializeScene(g.scene) }));
       const job = { id, room, groups: G, opts, onProgress, resolve, reject, cancelled: false };
-      if (dead) { reject(new Error('Çözücü kapatıldı')); return { id, promise, cancel() {} }; }
+      if (dead) { reject(new Error(t('Çözücü kapatıldı'))); return { id, promise, cancel() {} }; }
       if (w) {
         jobs.set(id, job);
         try { w.postMessage({ id, cmd: 'solve', room, groups: G, opts }); } catch { jobs.delete(id); inline(job); }
@@ -1255,7 +1256,7 @@ export function createRadiositySolver({ worker = 'auto', WorkerImpl = null } = {
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const j of jobs.values()) j.reject(new Error('Çözücü kapatıldı'));
+      for (const j of jobs.values()) j.reject(new Error(t('Çözücü kapatıldı')));
       jobs.clear();
     },
   };
