@@ -182,7 +182,7 @@ class Ctx {
     this.dimstyles = new Map(); this.vports = [];
     for (const r of recs('DIMSTYLE')) if (r.type === 'DIMSTYLE' && !this.dimstyles.has(up(r.s(2)))) this.dimstyles.set(up(r.s(2)), { rec: r, h: this.claim(r) });
     for (const r of recs('VPORT')) if (r.type === 'VPORT') this.vports.push({ rec: r, h: this.claim(r) });
-    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, dwgMsg('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)', { type: tn })); }
+    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, dwgMsg(N_('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)'), { type: tn })); }
     // zorunlu kayıtlar
     const need = (m, name, mk) => { if (!m.has(name)) m.set(name, { rec: null, h: this.alloc(), mk }); };
     need(this.layers, '0'); need(this.ltypes, 'BYBLOCK'); need(this.ltypes, 'BYLAYER'); need(this.ltypes, 'CONTINUOUS'); need(this.styles, 'STANDARD');
@@ -202,7 +202,7 @@ class Ctx {
     dxf.entities.forEach(claimEnt);
     this.objRecs = [];
     for (const r of dxf.objects) {
-      if (SUPPORTED_OBJECTS.includes(r.type)) { r._h = this.claim(r); this.objRecs.push(r); } else { this.skip(r.type, dwgMsg('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)', { type: r.type })); }
+      if (SUPPORTED_OBJECTS.includes(r.type)) { r._h = this.claim(r); this.objRecs.push(r); } else { this.skip(r.type, dwgMsg(N_('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)'), { type: r.type })); }
     }
     // kök sözlük
     this.root = this.objRecs.find((r) => r.type === 'DICTIONARY');
@@ -333,7 +333,7 @@ class Ctx {
     const out = [];
     for (const x of rec.xdata()) {
       const app = this.appids.get(up(x.app));
-      if (!app) { this.note(dwgMsg('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)', { app: x.app })); continue; }
+      if (!app) { this.note(dwgMsg(N_('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)'), { app: x.app })); continue; }
       const d = [];
       const rd = (v) => { const f = new Float64Array([Number(v) || 0]); for (const b of new Uint8Array(f.buffer)) d.push(b); };
       const items = x.items;
@@ -440,7 +440,7 @@ class Ctx {
         return one('LEADER');
       }
       default:
-        this.skip(r.type, dwgMsg('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)', { type: r.type }));
+        this.skip(r.type, dwgMsg(N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'), { type: r.type }));
         return [];
     }
   }

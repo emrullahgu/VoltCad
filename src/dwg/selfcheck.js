@@ -6,7 +6,7 @@
 // Saf modül (DOM yok; lib = LibreDWG örneği dışarıdan verilir).
 import { scanDxf } from './dxfscan.js';
 import { SUPPORTED_ENTITIES, dwgMsg, trDwgMsg } from './r2000.js';
-import { t } from '../i18n.js'; // checkText ana iş parçacığında; worker yolunda (pipeline) t() kullanılmaz
+import { t, N_ } from '../i18n.js'; // checkText ana iş parçacığında; worker yolunda (pipeline) t() kullanılmaz
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const SUB = ['VERTEX', 'ATTRIB', 'SEQEND'];
@@ -119,15 +119,15 @@ export function compareInventories(exp, got, wrep = {}) {
   const errors = []; const warnings = [];
   const bad = rows.filter((r) => !r.ok && !r.soft);
   const softBad = rows.filter((r) => !r.ok && r.soft);
-  if (softBad.length) warnings.push(dwgMsg('R2000 karşılığı belirsiz türlerde sayı farkı: {list}', { list: softBad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
-  if (bad.length) errors.push(dwgMsg('Nesne sayısı farkı: {list}', { list: bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
-  if (missingLayers.length) errors.push(dwgMsg('Eksik katman: {list}', { list: missingLayers.slice(0, 10).join(', ') }));
-  if (missingBlocks.length) errors.push(dwgMsg('Eksik blok: {list}', { list: missingBlocks.slice(0, 10).join(', ') }));
-  if (mismatched.length) errors.push(dwgMsg('Tutamaç türü uyuşmuyor: {list}', { list: mismatched.slice(0, 5).join('; ') }));
-  if (missing.length > remapped) errors.push(dwgMsg('Kayıp tutamaç: {n} ({list})', { n: missing.length, list: missing.slice(0, 8).join(', ') }));
-  else if (missing.length) warnings.push(dwgMsg('{n} tutamaç çakışma nedeniyle yeniden numaralandı', { n: missing.length }));
+  if (softBad.length) warnings.push(dwgMsg(N_('R2000 karşılığı belirsiz türlerde sayı farkı: {list}'), { list: softBad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
+  if (bad.length) errors.push(dwgMsg(N_('Nesne sayısı farkı: {list}'), { list: bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
+  if (missingLayers.length) errors.push(dwgMsg(N_('Eksik katman: {list}'), { list: missingLayers.slice(0, 10).join(', ') }));
+  if (missingBlocks.length) errors.push(dwgMsg(N_('Eksik blok: {list}'), { list: missingBlocks.slice(0, 10).join(', ') }));
+  if (mismatched.length) errors.push(dwgMsg(N_('Tutamaç türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
+  if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp tutamaç: {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));
+  else if (missing.length) warnings.push(dwgMsg(N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'), { n: missing.length }));
   const uns = Object.entries(exp.unsupported);
-  if (uns.length) warnings.push(dwgMsg('R2000\'e yazılamayan varlıklar atlandı: {list}', { list: uns.map(([t, n]) => `${t} ×${n}`).join(', ') }));
+  if (uns.length) warnings.push(dwgMsg(N_('R2000\'e yazılamayan varlıklar atlandı: {list}'), { list: uns.map(([t, n]) => `${t} ×${n}`).join(', ') }));
   return {
     ok: errors.length === 0, rows,
     layers: { expected: exp.layers.size, actual: got.layers.size, missing: missingLayers },
