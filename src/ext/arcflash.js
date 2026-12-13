@@ -7,7 +7,7 @@ import {
 import { CONFIGS, CONFIG_LABEL, TYPICAL, OPEN_AIR, COEF } from '../arcflash/ieee1584.js';
 import { DEFAULT_STATE, normalizeState, normalizeBusCfg, applyTypical, runArcStudy, studyBuses, arcCsv, resultRows, RESULT_COLS, PROT_SOURCES } from '../arcflash/study.js';
 import { defaultDguvSettings } from '../arcflash/dguv.js';
-import { labelData, labelEntities, labelsPdf, LABEL_LAYER } from '../arcflash/labels.js';
+import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue } from '../arcflash/labels.js';
 import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
@@ -325,8 +325,8 @@ registerReportSection((D, ctx = {}) => {
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
   const find = (name) => { const s = String(name ?? ''); return computeArc().R.buses.find((b) => b.name === s || b.id === s) || null; };
-  lisp.def('VC:ARC-E', ([a]) => { const b = find(a); return b?.dc?.ok ? b.dc.E_cal : b?.worst?.E_cal ?? null; });
-  lisp.def('VC:ARC-AFB', ([a]) => { const b = find(a); return b?.dc?.ok ? b.dc.AFB_mm : b?.worst?.AFB_mm ?? null; });
+  lisp.def('VC:ARC-E', ([a]) => arcValue(find(a), 'E'));
+  lisp.def('VC:ARC-AFB', ([a]) => arcValue(find(a), 'AFB'));
 });
 
 export { openWindow, exportCsv, exportLabelsPdf };
