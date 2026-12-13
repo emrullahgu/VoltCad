@@ -18,16 +18,17 @@ import DEFAULTS_JSON from '../rules/en15193-defaults.json' with { type: 'json' }
 import LPD_JSON from '../rules/lpd-limits.json' with { type: 'json' };
 import { fcLinear } from './maintenance.js';
 import { levelOf } from './scenes.js';
+import { t } from '../i18n.js';
 
 export const DEFAULTS = DEFAULTS_JSON;
 export const LPD_LIMITS = LPD_JSON;
-export const SAMPLE_LABEL = 'Kurgusal örnek — gerçek ürün verisi değildir';
+export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
 export const LIMITS = Object.freeze({ zones: 500, drivers: 200, results: 200, schedule: 64, name: 80, groups: 256 });
 export const CLAUSE = Object.freeze({
-  leni: 'EN 15193-1:2017 §6 basit yöntem (madde no. doğrulanmalı)',
-  mcb: 'IEC 60898-1 anlık açma aralıkları B 3–5, C 5–10, D 10–20 × In (tablo no. doğrulanmalı)',
-  inrush: 'Sürücü ani akımı: üretici verisi (Ipeak, darbe süresi) — IEC 61347 / NEMA 410 ölçüm koşulları ürün belgesinden doğrulanmalı',
-  lpd: 'LPD = ΣP/A (kullanıcı sınır tablosu)',
+  leni: t('EN 15193-1:2017 §6 basit yöntem (madde no. doğrulanmalı)'),
+  mcb: t('IEC 60898-1 anlık açma aralıkları B 3–5, C 5–10, D 10–20 × In (tablo no. doğrulanmalı)'),
+  inrush: t('Sürücü ani akımı: üretici verisi (Ipeak, darbe süresi) — IEC 61347 / NEMA 410 ölçüm koşulları ürün belgesinden doğrulanmalı'),
+  lpd: t('LPD = ΣP/A (kullanıcı sınır tablosu)'),
 });
 
 const D2 = Math.SQRT2;
@@ -50,65 +51,65 @@ function deepMerge(a, b) {
 export function defaultsTable(user = null) { return isObj(user) ? deepMerge(DEFAULTS, user) : DEFAULTS; }
 
 /** Tabloyu doğrular → hata iletileri (boş: geçerli) */
-export function validateDefaults(t) {
+export function validateDefaults(tbl) {
   const e = [];
-  if (!isObj(t)) return ['Tablo nesne olmalı'];
-  const ty = finite(t.ty_h);
-  if (!(ty > 0 && ty <= 8784)) e.push('ty_h (yıllık saat) 0 < ty ≤ 8784 olmalı');
-  for (const [k, b] of Object.entries(t.bina_tipleri || {})) {
+  if (!isObj(tbl)) return [t('Tablo nesne olmalı')];
+  const ty = finite(tbl.ty_h);
+  if (!(ty > 0 && ty <= 8784)) e.push(t('ty_h (yıllık saat) 0 < ty ≤ 8784 olmalı'));
+  for (const [k, b] of Object.entries(tbl.bina_tipleri || {})) {
     if (k.startsWith('_')) continue;
-    if (!isObj(b)) { e.push(`bina_tipleri.${k}: nesne olmalı`); continue; }
+    if (!isObj(b)) { e.push(t('bina_tipleri.{k}: nesne olmalı', { k })); continue; }
     const tD = finite(b.tD), tN = finite(b.tN);
-    if (!(tD >= 0) || !(tN >= 0)) e.push(`bina_tipleri.${k}: tD ve tN ≥ 0 olmalı`);
-    else if (ty > 0 && tD + tN > ty) e.push(`bina_tipleri.${k}: tD + tN ≤ ty olmalı`);
-    if (b.FA != null && !(finite(b.FA) >= 0 && finite(b.FA) <= 1)) e.push(`bina_tipleri.${k}: 0 ≤ FA ≤ 1 olmalı`);
+    if (!(tD >= 0) || !(tN >= 0)) e.push(t('bina_tipleri.{k}: tD ve tN ≥ 0 olmalı', { k }));
+    else if (ty > 0 && tD + tN > ty) e.push(t('bina_tipleri.{k}: tD + tN ≤ ty olmalı', { k }));
+    if (b.FA != null && !(finite(b.FA) >= 0 && finite(b.FA) <= 1)) e.push(t('bina_tipleri.{k}: 0 ≤ FA ≤ 1 olmalı', { k }));
   }
-  for (const [k, o] of Object.entries(t.FO?.secenekler || {})) {
+  for (const [k, o] of Object.entries(tbl.FO?.secenekler || {})) {
     const v = finite(o?.FOC);
-    if (!(v >= 0 && v <= 1)) e.push(`FO.secenekler.${k}: 0 ≤ FOC ≤ 1 olmalı`);
+    if (!(v >= 0 && v <= 1)) e.push(t('FO.secenekler.{k}: 0 ≤ FOC ≤ 1 olmalı', { k }));
   }
-  for (const [k, o] of Object.entries(t.FD?.kontrol || {})) {
+  for (const [k, o] of Object.entries(tbl.FD?.kontrol || {})) {
     const v = finite(o?.FDC);
-    if (!(v >= 0 && v <= 1)) e.push(`FD.kontrol.${k}: 0 ≤ FDC ≤ 1 olmalı`);
+    if (!(v >= 0 && v <= 1)) e.push(t('FD.kontrol.{k}: 0 ≤ FDC ≤ 1 olmalı', { k }));
   }
-  const te = finite(t.parazitik?.te_h);
-  if (t.parazitik && !(te >= 0 && (!(ty > 0) || te <= ty))) e.push('parazitik.te_h 0 ≤ te ≤ ty olmalı');
+  const te = finite(tbl.parazitik?.te_h);
+  if (tbl.parazitik && !(te >= 0 && (!(ty > 0) || te <= ty))) e.push(t('parazitik.te_h 0 ≤ te ≤ ty olmalı'));
   for (const k of ['acil', 'kontrol']) {
-    const v = t.parazitik?.varsayilan_kWh_m2?.[k];
-    if (v != null && !(finite(v) >= 0)) e.push(`parazitik.varsayilan_kWh_m2.${k} ≥ 0 olmalı`);
+    const v = tbl.parazitik?.varsayilan_kWh_m2?.[k];
+    if (v != null && !(finite(v) >= 0)) e.push(t('parazitik.varsayilan_kWh_m2.{k} ≥ 0 olmalı', { k }));
   }
-  const p0 = finite(t.karartma?.p0);
-  if (t.karartma && !(p0 >= 0 && p0 < 1)) e.push('karartma.p0 0 ≤ p0 < 1 olmalı');
+  const p0 = finite(tbl.karartma?.p0);
+  if (tbl.karartma && !(p0 >= 0 && p0 < 1)) e.push(t('karartma.p0 0 ≤ p0 < 1 olmalı'));
   return e;
 }
 
 /** Kullanıcı JSON'u → {table (birleşik), user (ham), errors} */
 export function parseDefaultsJson(text) {
   let o;
-  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { table: null, user: null, errors: [`JSON okunamadı: ${err.message}`] }; }
-  if (!isObj(o)) return { table: null, user: null, errors: ['JSON nesne olmalı'] };
+  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { table: null, user: null, errors: [t('JSON okunamadı: {message}', { message: err.message })] }; }
+  if (!isObj(o)) return { table: null, user: null, errors: [t('JSON nesne olmalı')] };
   const table = defaultsTable(o);
   const errors = validateDefaults(table);
   return errors.length ? { table: null, user: null, errors } : { table, user: o, errors: [] };
 }
 
 /** LPD sınır tablosu doğrulama */
-export function validateLpdLimits(t) {
+export function validateLpdLimits(tbl) {
   const e = [];
-  if (!isObj(t)) return ['Tablo nesne olmalı'];
-  if (t.profiller != null && !isObj(t.profiller)) return ['profiller nesne olmalı'];
-  for (const [k, p] of Object.entries(t.profiller || {})) {
-    if (!isObj(p)) { e.push(`profiller.${k}: nesne olmalı`); continue; }
+  if (!isObj(tbl)) return [t('Tablo nesne olmalı')];
+  if (tbl.profiller != null && !isObj(tbl.profiller)) return [t('profiller nesne olmalı')];
+  for (const [k, p] of Object.entries(tbl.profiller || {})) {
+    if (!isObj(p)) { e.push(t('profiller.{k}: nesne olmalı', { k })); continue; }
     const a = finite(p.lpd_max), b = finite(p.lpdn_max);
-    if (a == null && b == null) e.push(`profiller.${k}: lpd_max ya da lpdn_max gerekli`);
-    if (a != null && !(a > 0)) e.push(`profiller.${k}: lpd_max > 0 olmalı`);
-    if (b != null && !(b > 0)) e.push(`profiller.${k}: lpdn_max > 0 olmalı`);
+    if (a == null && b == null) e.push(t('profiller.{k}: lpd_max ya da lpdn_max gerekli', { k }));
+    if (a != null && !(a > 0)) e.push(t('profiller.{k}: lpd_max > 0 olmalı', { k }));
+    if (b != null && !(b > 0)) e.push(t('profiller.{k}: lpdn_max > 0 olmalı', { k }));
   }
   return e;
 }
 export function parseLpdLimitsJson(text) {
   let o;
-  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { table: null, errors: [`JSON okunamadı: ${err.message}`] }; }
+  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { table: null, errors: [t('JSON okunamadı: {message}', { message: err.message })] }; }
   const errors = validateLpdLimits(o);
   return errors.length ? { table: null, errors } : { table: o, errors: [] };
 }
@@ -179,7 +180,7 @@ export function foFromFA(FOC, FA) {
 export function usageHours(zone = {}, table = DEFAULTS) {
   const b = table.bina_tipleri?.[zone.profile] || null;
   const tD = finite(zone.tD, finite(b?.tD)), tN = finite(zone.tN, finite(b?.tN));
-  return { tD, tN, src: zone.tD != null && zone.tD !== '' ? 'elle' : b ? `bina tipi: ${b.ad || zone.profile}` : 'yok' };
+  return { tD, tN, src: zone.tD != null && zone.tD !== '' ? 'elle' : b ? t('bina tipi: {ad}', { ad: b.ad || zone.profile }) : t('yok') };
 }
 /** Doluluk faktörü → {FO, FOC, FA, src} */
 export function occupancyFactor(zone = {}, table = DEFAULTS) {
@@ -200,16 +201,16 @@ export function daylightFactor(zone = {}, table = DEFAULTS) {
   const A = finite(zone.A), AD = finite(zone.AD);
   const share = AD != null && A > 0 ? Math.min(1, Math.max(0, AD / A)) : (FDS > 0 ? 1 : 0);
   const FD = 1 - FDS * FDC * share;
-  return { FD, FDS, FDC, share, src: k.ad || zone.daylight || 'yok' };
+  return { FD, FDS, FDC, share, src: k.ad || zone.daylight || t('yok') };
 }
 /** Sabit aydınlık düzeyi faktörü → {FC, src} */
 export function constantIlluminance(zone = {}) {
   const m = zone.fc || 'yok';
-  if (m === 'elle') { const v = finite(zone.FC); if (v > 0 && v <= 1) return { FC: v, src: 'elle' }; return { FC: 1, src: 'elle (geçersiz → 1)' }; }
+  if (m === 'elle') { const v = finite(zone.FC); if (v > 0 && v <= 1) return { FC: v, src: 'elle' }; return { FC: 1, src: t('elle (geçersiz → 1)') }; }
   const MF = finite(zone.MF);
   if (m === 'yaklasik' && MF > 0 && MF <= 1) return { FC: (1 + MF) / 2, src: `(1 + MF)/2, MF ${nf(MF, 2)}` };
   if (m === 'dogrusal' && MF > 0 && MF <= 1) return { FC: fcLinear(MF), src: `MF·ln(1/MF)/(1 − MF), MF ${nf(MF, 2)}` };
-  return { FC: 1, src: m === 'yok' ? 'kontrol yok' : 'MF yok → 1' };
+  return { FC: 1, src: m === 'yok' ? t('kontrol yok') : t('MF yok → 1') };
 }
 
 /** Karartma düzeyi k (akı oranı) → güç oranı p(k) = p0 + (1 − p0)·k; k ≤ 0 → 0 */
@@ -242,7 +243,7 @@ export function scheduleEnergy(groups, schedule, { p0 = DEFAULTS.karartma?.p0 ??
       perGroup[g.id] += e; E += e;
     }
   }
-  if (hours > ty) issues.push(`Program saatleri toplamı ${nf(hours, 0)} h > ty ${nf(ty, 0)} h`);
+  if (hours > ty) issues.push(t('Program saatleri toplamı {hours} h > ty {ty} h', { hours: nf(hours, 0), ty: nf(ty, 0) }));
   return { E, hours, perGroup, issues };
 }
 
@@ -251,7 +252,7 @@ export function scheduleEnergy(groups, schedule, { p0 = DEFAULTS.karartma?.p0 ??
 /** Bölge kaydını temizler (kaydetme / yükleme) */
 export function normZone(z, i = 0) {
   if (!isObj(z)) return null;
-  const out = { id: clampName(z.id, `z${i + 1}`).slice(0, 40), name: clampName(z.name, `Bölge ${i + 1}`) };
+  const out = { id: clampName(z.id, `z${i + 1}`).slice(0, 40), name: clampName(z.name, t('Bölge {i}', { i: i + 1 })) };
   for (const k of ['A', 'Pn', 'tD', 'tN', 'FO', 'FOC', 'FA', 'FD', 'FDS', 'AD', 'FC', 'MF', 'Ppc', 'Pem', 'te']) {
     const v = finite(z[k]);
     if (v != null && v >= 0) out[k] = v;
@@ -280,8 +281,8 @@ export function zoneEnergy(zone, table = DEFAULTS) {
   const A = finite(zone.A);
   const gP = Array.isArray(zone.groups) ? zone.groups.reduce((s, g) => s + (finite(g.P, 0) || 0), 0) : null;
   const Pn = finite(zone.Pn, gP);
-  if (!(A > 0)) issues.push('Alan A tanımlı değil');
-  if (!(Pn >= 0)) issues.push('Anma gücü Pn tanımlı değil');
+  if (!(A > 0)) issues.push(t('Alan A tanımlı değil'));
+  if (!(Pn >= 0)) issues.push(t('Anma gücü Pn tanımlı değil'));
   const { FC, src: fcSrc } = constantIlluminance(zone);
   const sched = Array.isArray(zone.schedule) ? zone.schedule.filter((s) => s && s.scene && finite(s.h, 0) > 0) : [];
   let WL = 0, tD = null, tN = null, FO = null, FD = null, method, foSrc = '', fdSrc = '', hSrc = '', opHours = 0;
@@ -292,11 +293,11 @@ export function zoneEnergy(zone, table = DEFAULTS) {
     issues.push(...r.issues);
     WL = (FC * r.E) / 1000;
     opHours = r.hours;
-    hSrc = 'sahne programı';
+    hSrc = t('sahne programı');
   } else {
     method = 'basit';
     ({ tD, tN, src: hSrc } = usageHours(zone, table));
-    if (tD == null || tN == null) { issues.push('Kullanım saatleri (tD, tN) yok — bina tipi seçin ya da girin'); tD = tD ?? 0; tN = tN ?? 0; }
+    if (tD == null || tN == null) { issues.push(t('Kullanım saatleri (tD, tN) yok — bina tipi seçin ya da girin')); tD = tD ?? 0; tN = tN ?? 0; }
     if (tD + tN > ty) issues.push(`tD + tN = ${nf(tD + tN, 0)} h > ty ${nf(ty, 0)} h`);
     const o = occupancyFactor(zone, table); FO = o.FO; foSrc = o.src;
     const d = daylightFactor(zone, table); FD = d.FD; fdSrc = d.src;
@@ -304,17 +305,17 @@ export function zoneEnergy(zone, table = DEFAULTS) {
     opHours = tD + tN;
   }
   // parazitik
-  let WP = 0, wpSrc = 'yok';
+  let WP = 0, wpSrc = t('yok');
   const par = zone.parasitic || 'yok';
   if (par === 'guc') {
     const Ppc = finite(zone.Ppc, 0), Pem = finite(zone.Pem, 0), te = finite(zone.te, finite(table.parazitik?.te_h, ty));
     WP = (Ppc * Math.max(0, ty - opHours) + Pem * te) / 1000;
-    wpSrc = `Ppc ${nf(Ppc, 1)} W, Pem ${nf(Pem, 1)} W × ${nf(te, 0)} h`;
+    wpSrc = t('Ppc {Ppc} W, Pem {Pem} W × {te} h', { Ppc: nf(Ppc, 1), Pem: nf(Pem, 1), te: nf(te, 0) });
   } else if (par === 'varsayilan') {
     const v = table.parazitik?.varsayilan_kWh_m2 || {};
     const q = (finite(v.acil, 0) || 0) + (finite(v.kontrol, 0) || 0);
     WP = A > 0 ? q * A : 0;
-    wpSrc = `varsayılan ${nf(q, 2)} kWh/(m²·a) (doğrulanmalı)`;
+    wpSrc = t('varsayılan {q} kWh/(m²·a) (doğrulanmalı)', { q: nf(q, 2) });
   }
   const W = WL + WP;
   const L = lpd({ P: Pn, A });
@@ -374,7 +375,7 @@ export function parsePulseTable(v) {
 /** Biçimi gösteren ÖRNEK darbe tablosu — kurgusal, hiçbir denetimde kendiliğinden kullanılmaz */
 export const SAMPLE_PULSE_TABLE = Object.freeze([[100, 2], [200, 1.6], [500, 1.3], [1000, 1.1], [10000, 1]]);
 /** Kurgusal örnek sürücü (yalnız biçim / test) */
-export const SAMPLE_DRIVER = Object.freeze({ id: 'ORNEK-SRC-40', name: `Örnek LED sürücü 40 W (${SAMPLE_LABEL})`, Ipeak: 30, tw: 200, P: 40, standby: 0.5, sample: true });
+export const SAMPLE_DRIVER = Object.freeze({ id: 'ORNEK-SRC-40', name: t('Örnek LED sürücü 40 W ({SAMPLE_LABEL})', { SAMPLE_LABEL }), Ipeak: 30, tw: 200, P: 40, standby: 0.5, sample: true });
 
 const MCB_KEY_RE = /^([BCD])\s*(\d+(?:[.,]\d+)?)$/i;
 /** 'B16' / 'c 10' → {curve, In} | null */
@@ -393,26 +394,26 @@ export const driverKey = (s) => String(s ?? '').trim().toUpperCase().replace(/İ
 /** Sürücü kaydını doğrular → {driver, errors} */
 export function normDriver(o) {
   const errors = [];
-  if (!isObj(o)) return { driver: null, errors: ['Sürücü kaydı nesne olmalı'] };
+  if (!isObj(o)) return { driver: null, errors: [t('Sürücü kaydı nesne olmalı')] };
   const id = driverKey(clampName(o.id, '')).slice(0, 40);
-  if (!id) errors.push('Sürücü kimliği (id) gerekli');
+  if (!id) errors.push(t('Sürücü kimliği (id) gerekli'));
   const d = { id, name: clampName(o.name, id) };
   const Ipeak = finite(o.Ipeak), tw = finite(o.tw), P = finite(o.P), Iin = finite(o.Iin), standby = finite(o.standby);
-  if (Ipeak != null) { if (Ipeak > 0 && Ipeak < 10000) d.Ipeak = Ipeak; else errors.push(`${id}: Ipeak 0–10000 A olmalı`); }
-  if (tw != null) { if (tw > 0 && tw <= 1e6) d.tw = tw; else errors.push(`${id}: darbe süresi 0–10⁶ µs olmalı`); }
-  if (P != null) { if (P >= 0 && P < 1e5) d.P = P; else errors.push(`${id}: güç geçersiz`); }
-  if (Iin != null) { if (Iin > 0 && Iin < 1000) d.Iin = Iin; else errors.push(`${id}: giriş akımı geçersiz`); }
-  if (standby != null) { if (standby >= 0 && standby < 1000) d.standby = standby; else errors.push(`${id}: bekleme gücü geçersiz`); }
+  if (Ipeak != null) { if (Ipeak > 0 && Ipeak < 10000) d.Ipeak = Ipeak; else errors.push(t('{id}: Ipeak 0–10000 A olmalı', { id })); }
+  if (tw != null) { if (tw > 0 && tw <= 1e6) d.tw = tw; else errors.push(t('{id}: darbe süresi 0–10⁶ µs olmalı', { id })); }
+  if (P != null) { if (P >= 0 && P < 1e5) d.P = P; else errors.push(t('{id}: güç geçersiz', { id })); }
+  if (Iin != null) { if (Iin > 0 && Iin < 1000) d.Iin = Iin; else errors.push(t('{id}: giriş akımı geçersiz', { id })); }
+  if (standby != null) { if (standby >= 0 && standby < 1000) d.standby = standby; else errors.push(t('{id}: bekleme gücü geçersiz', { id })); }
   if (isObj(o.maxPerMcb)) {
     const m = {};
     for (const [k, v] of Object.entries(o.maxPerMcb)) {
       const key = parseMcbKey(k), n = finite(v);
-      if (!key || !(Number.isInteger(n) && n >= 0 && n < 100000)) { errors.push(`${id}: "${k}" tablosu geçersiz (ör. "B16": 20)`); continue; }
+      if (!key || !(Number.isInteger(n) && n >= 0 && n < 100000)) { errors.push(t('{id}: "{k}" tablosu geçersiz (ör. "B16": 20)', { id, k })); continue; }
       m[mcbKey(key.curve, key.In)] = n;
     }
     if (Object.keys(m).length) d.maxPerMcb = m;
   }
-  if (d.Ipeak == null && !d.maxPerMcb) errors.push(`${id}: Ipeak ya da üretici "MCB başına en çok sürücü" tablosu gerekli`);
+  if (d.Ipeak == null && !d.maxPerMcb) errors.push(t('{id}: Ipeak ya da üretici "MCB başına en çok sürücü" tablosu gerekli', { id }));
   if (o.sample) d.sample = true;
   return { driver: errors.length ? null : d, errors };
 }
@@ -420,9 +421,9 @@ export function normDriver(o) {
 /** Sürücü listesi (JSON dizisi ya da {surucu: […]}) → {drivers, errors} */
 export function parseDriversJson(text) {
   let o;
-  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { drivers: [], errors: [`JSON okunamadı: ${err.message}`] }; }
+  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { drivers: [], errors: [t('JSON okunamadı: {message}', { message: err.message })] }; }
   const list = Array.isArray(o) ? o : Array.isArray(o?.surucu) ? o.surucu : Array.isArray(o?.drivers) ? o.drivers : null;
-  if (!list) return { drivers: [], errors: ['Sürücü dizisi bekleniyor ([{id, Ipeak, tw, P, …}])'] };
+  if (!list) return { drivers: [], errors: [t('Sürücü dizisi bekleniyor ([{id, Ipeak, tw, P, …}])')] };
   const drivers = [], errors = [];
   for (const x of list.slice(0, LIMITS.drivers)) {
     const r = normDriver(x);
@@ -492,9 +493,9 @@ export function circuitInrush(c, lib, mcb, cfg = DEFAULT_INRUSH) {
   const nTotal = items.reduce((s, [, n]) => s + n, 0);
   const unknown = items.filter(([id]) => !get(id)).map(([id]) => id);
   const base = { ratio: null, Ipk: null, Itrip: null, tw: null, nTotal, nMax: null, by: null, steady: null, unknown };
-  if (!nTotal) return { ...base, status: c?.noDriver ? 'nodata' : 'none', text: c?.noDriver ? 'sürücü verisi yok' : 'sürücü yok' };
-  if (unknown.length === items.length) return { ...base, status: 'nodata', text: `tanımsız sürücü: ${unknown.join(', ')}` };
-  if (!mcb || !MCB_TRIP[mcb.curve] || !(mcb.In > 0)) return { ...base, status: 'unchecked', text: 'MCB eğrisi / anma akımı bilinmiyor' };
+  if (!nTotal) return { ...base, status: c?.noDriver ? 'nodata' : 'none', text: c?.noDriver ? t('sürücü verisi yok') : t('sürücü yok') };
+  if (unknown.length === items.length) return { ...base, status: 'nodata', text: t('tanımsız sürücü: {unknown}', { unknown: unknown.join(', ') }) };
+  if (!mcb || !MCB_TRIP[mcb.curve] || !(mcb.In > 0)) return { ...base, status: 'unchecked', text: t('MCB eğrisi / anma akımı bilinmiyor') };
   const known = items.filter(([id]) => get(id));
   const mult = Math.max(1, finite(cfg?.simultaneous, 1));
   // sürekli akım
@@ -522,7 +523,7 @@ export function circuitInrush(c, lib, mcb, cfg = DEFAULT_INRUSH) {
       else noTable.push(id);
     }
     if (noTable.length) {
-      const txt = `${noTable.join(', ')}: Ipeak yok ve üretici tablosunda ${mcbKey(mcb.curve, mcb.In)} satırı yok`;
+      const txt = t('{noTable}: Ipeak yok ve üretici tablosunda {curve} satırı yok', { noTable: noTable.join(', '), curve: mcbKey(mcb.curve, mcb.In) });
       if (noTable.length === known.length) return { ...base, status: 'unchecked', steady, text: txt };
       base.partial = txt;
     }
@@ -575,25 +576,25 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
     const refs = { uids: c.uids || [], panel: c.pano || null, circuit: c.devre || null };
     if (!c.key) {
       if (c.n) out.push({ code: 'AYD.DEVRESIZ', severity: 'info', key: 'devresiz', refs: { uids: c.uids || [] },
-        message: `${c.n} armatür hiçbir devreye bağlı değil — bağlı yük ve ani akım denetlenemedi`, fix: 'AUTODEVRE ya da PANO / DEVRE öznitelikleriyle devre atayın' });
+        message: t('{n} armatür hiçbir devreye bağlı değil — bağlı yük ve ani akım denetlenemedi', { n: c.n }), fix: t('AUTODEVRE ya da PANO / DEVRE öznitelikleriyle devre atayın') });
       continue;
     }
     const nm = `${c.pano}/${c.devre}`;
     // bağlı yük
     if (c.unknownP) {
       out.push({ code: 'AYD.GUCBILINMIYOR', severity: 'info', key: c.key, refs,
-        message: `${nm}: ${c.unknownP} armatürün gücü bilinmiyor (fotometri dosyasında güç yok, LENI → armatür güçleri tablosunda girilmemiş)`,
-        fix: 'LENI komutunda armatür tipi gücünü girin' });
+        message: t('{nm}: {unknownP} armatürün gücü bilinmiyor (fotometri dosyasında güç yok, LENI → armatür güçleri tablosunda girilmemiş)', { nm, unknownP: c.unknownP }),
+        fix: t('LENI komutunda armatür tipi gücünü girin') });
     }
     if (c.P > 0) {
       if (!c.nDeclared) {
         out.push({ code: 'AYD.GUCYOK', severity: 'warning', key: c.key, refs, fixCmd: 'AYDGUCYAZ',
-          message: `${nm}: armatür GUC öznitelikleri boş — armatür gücünden bağlı yük ${nf(c.P, 1)} W (${c.n} armatür)`,
-          fix: 'AYDGUCYAZ ile armatür güçlerini GUC özniteliğine yazın, sonra pano cetvelini çizimden güncelleyin', data: { P: c.P } });
+          message: t('{nm}: armatür GUC öznitelikleri boş — armatür gücünden bağlı yük {P} W ({n} armatür)', { nm, P: nf(c.P, 1), n: c.n }),
+          fix: t('AYDGUCYAZ ile armatür güçlerini GUC özniteliğine yazın, sonra pano cetvelini çizimden güncelleyin'), data: { P: c.P } });
       } else if (Math.abs(c.declared - c.P) > tol * Math.max(c.P, c.declared)) {
         out.push({ code: 'AYD.GUC', severity: 'warning', key: c.key, refs, fixCmd: 'AYDGUCYAZ',
-          message: `${nm}: GUC öznitelikleri toplamı ${nf(c.declared, 1)} W ≠ armatür gücünden ${nf(c.P, 1)} W (fark %${nf((100 * (c.declared - c.P)) / c.P, 1)})${c.nEmptyDeclared ? `; ${c.nEmptyDeclared} armatürde GUC boş` : ''}`,
-          fix: 'AYDGUCYAZ ile GUC özniteliklerini armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin', data: { P: c.P, declared: c.declared } });
+          message: t('{nm}: GUC öznitelikleri toplamı {declared} W ≠ armatür gücünden {P} W (fark %{v}){v2}', { nm, declared: nf(c.declared, 1), P: nf(c.P, 1), v: nf((100 * (c.declared - c.P)) / c.P, 1), v2: c.nEmptyDeclared ? t('; {nEmptyDeclared} armatürde GUC boş', { nEmptyDeclared: c.nEmptyDeclared }) : '' }),
+          fix: t('AYDGUCYAZ ile GUC özniteliklerini armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin'), data: { P: c.P, declared: c.declared } });
       }
     }
     // ani akım
@@ -602,43 +603,43 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
     const mcbTxt = mcb ? `${mcb.curve}${nf(mcb.In, 1)}` : '?';
     if (r.status === 'fail' || r.status === 'warn') {
       const pct = Number.isFinite(r.ratio) ? nf(100 * r.ratio, 0) : '∞';
-      const how = r.by === 'uretici' ? `üretici tablosu: ${mcbTxt} için en çok ${r.nMax} sürücü`
-        : `ΣÎ = ${nf(r.Ipk, 1)} A, açma eşiği √2·${MCB_TRIP[mcb.curve].min}·${nf(mcb.In, 1)} A${r.tw ? `·k(${nf(r.tw, 0)} µs)` : ''} = ${nf(r.Itrip, 1)} A${r.nMax != null ? `; en çok ${r.nMax} sürücü` : ''}`;
+      const how = r.by === 'uretici' ? t('üretici tablosu: {mcbTxt} için en çok {nMax} sürücü', { mcbTxt, nMax: r.nMax })
+        : t('ΣÎ = {Ipk} A, açma eşiği √2·{v}·{In} A{v2} = {Itrip} A{v3}', { Ipk: nf(r.Ipk, 1), v: MCB_TRIP[mcb.curve].min, In: nf(mcb.In, 1), v2: r.tw ? `·k(${nf(r.tw, 0)} µs)` : '', Itrip: nf(r.Itrip, 1), v3: r.nMax != null ? t('; en çok {nMax} sürücü', { nMax: r.nMax }) : '' });
       // Üretici tablosu ya da kullanıcının girdiği darbe tablosu yoksa (k = 1) sonuç temkinli bir tahmindir: uyarı düzeyinde kalır
       const firm = r.by === 'uretici' || cfg?.pulseUser === true;
-      const est = firm ? '' : ' — temkinli tahmin (darbe süresi düzeltmesi yok); üretici "MCB başına sürücü" tablosuyla doğrulayın';
+      const est = firm ? '' : t(' — temkinli tahmin (darbe süresi düzeltmesi yok); üretici "MCB başına sürücü" tablosuyla doğrulayın');
       if (r.ratio > 1 + 1e-9) {
         out.push({ code: 'AYD.ANIAKIM', severity: firm ? 'error' : 'warning', key: c.key, refs, clause: `${CLAUSE.mcb}; ${CLAUSE.inrush}`,
-          message: `${nm} (${mcbTxt}): ${r.nTotal} LED sürücü — ani akım açma eşiğinin %${pct}'i (${how})${est}`,
-          fix: 'Devreyi bölün, C eğrisi / daha büyük In seçin (kablo korumasıyla birlikte), ani akım sınırlayıcı kullanın ya da sürücüleri kademeli anahtarlayın',
+          message: t('{nm} ({mcbTxt}): {nTotal} LED sürücü — ani akım açma eşiğinin %{pct}\'i ({how}){est}', { nm, mcbTxt, nTotal: r.nTotal, pct, how, est }),
+          fix: t('Devreyi bölün, C eğrisi / daha büyük In seçin (kablo korumasıyla birlikte), ani akım sınırlayıcı kullanın ya da sürücüleri kademeli anahtarlayın'),
           data: { ratio: r.ratio, nTotal: r.nTotal, nMax: r.nMax, Ipk: r.Ipk, Itrip: r.Itrip, by: r.by, firm } });
       } else if (r.ratio > finite(cfg?.warn, 0.9)) {
         out.push({ code: 'AYD.ANIAKIMSINIR', severity: 'warning', key: c.key, refs, clause: `${CLAUSE.mcb}; ${CLAUSE.inrush}`,
-          message: `${nm} (${mcbTxt}): ${r.nTotal} LED sürücü — ani akım açma eşiğinin %${pct}'i, sınıra yakın (${how})${est}`,
-          fix: 'Genişleme payı için devreyi bölün ya da üretici tablosuyla doğrulayın', data: { ratio: r.ratio } });
+          message: t('{nm} ({mcbTxt}): {nTotal} LED sürücü — ani akım açma eşiğinin %{pct}\'i, sınıra yakın ({how}){est}', { nm, mcbTxt, nTotal: r.nTotal, pct, how, est }),
+          fix: t('Genişleme payı için devreyi bölün ya da üretici tablosuyla doğrulayın'), data: { ratio: r.ratio } });
       }
       if (r.steady && !r.steady.ok) {
         out.push({ code: 'AYD.SUREKLI', severity: 'warning', key: c.key, refs,
-          message: `${nm} (${mcbTxt}): sürücülerin sürekli giriş akımı toplamı ${nf(r.steady.I, 2)} A > In ${nf(mcb.In, 1)} A`,
-          fix: 'Devreyi bölün ya da koruma / kesit boyutunu yeniden seçin', data: { I: r.steady.I } });
+          message: t('{nm} ({mcbTxt}): sürücülerin sürekli giriş akımı toplamı {I} A > In {In} A', { nm, mcbTxt, I: nf(r.steady.I, 2), In: nf(mcb.In, 1) }),
+          fix: t('Devreyi bölün ya da koruma / kesit boyutunu yeniden seçin'), data: { I: r.steady.I } });
       }
     } else if (r.status === 'unchecked') {
       out.push({ code: 'AYD.MCB', severity: 'unchecked', key: c.key, refs,
-        message: `${nm}: ${r.nTotal} LED sürücü — ani akım denetlenemedi (${r.text})`,
-        fix: mcb ? 'Sürücünün Ipeak / darbe süresini ya da bu MCB için üretici tablosunu girin' : 'Pano cetvelinde devreyi tanımlayın (eğri B/C/D ve In)' });
+        message: t('{nm}: {nTotal} LED sürücü — ani akım denetlenemedi ({text})', { nm, nTotal: r.nTotal, text: r.text }),
+        fix: mcb ? t('Sürücünün Ipeak / darbe süresini ya da bu MCB için üretici tablosunu girin') : t('Pano cetvelinde devreyi tanımlayın (eğri B/C/D ve In)') });
     }
     if (r.partial) {
-      out.push({ code: 'AYD.SURUCUVERI', severity: 'info', key: `${c.key}#kismi`, refs, message: `${nm}: ${r.partial} — bu sürücüler ani akım toplamına katılmadı`,
-        fix: 'Sürücünün Ipeak / darbe süresini girin' });
+      out.push({ code: 'AYD.SURUCUVERI', severity: 'info', key: `${c.key}#kismi`, refs, message: t('{nm}: {partial} — bu sürücüler ani akım toplamına katılmadı', { nm, partial: r.partial }),
+        fix: t('Sürücünün Ipeak / darbe süresini girin') });
     }
     if (r.unknown.length) {
       out.push({ code: 'AYD.SURUCUTANIMSIZ', severity: 'warning', key: `${c.key}#tanimsiz`, refs,
-        message: `${nm}: tanımsız sürücü kimliği: ${[...new Set(r.unknown)].join(', ')}`, fix: 'LENI → sürücü kütüphanesinde tanımlayın' });
+        message: t('{nm}: tanımsız sürücü kimliği: {v}', { nm, v: [...new Set(r.unknown)].join(', ') }), fix: t('LENI → sürücü kütüphanesinde tanımlayın') });
     }
     if (c.noDriver && r.nTotal) {
       out.push({ code: 'AYD.SURUCUVERI', severity: 'info', key: `${c.key}#veri`, refs,
-        message: `${nm}: ${c.noDriver} armatürün sürücü verisi yok — ani akım yalnız ${r.nTotal} sürücüyle değerlendirildi`,
-        fix: 'Armatür tipine sürücü atayın (LENI → armatür güçleri ve sürücüler)' });
+        message: t('{nm}: {noDriver} armatürün sürücü verisi yok — ani akım yalnız {nTotal} sürücüyle değerlendirildi', { nm, noDriver: c.noDriver, nTotal: r.nTotal }),
+        fix: t('Armatür tipine sürücü atayın (LENI → armatür güçleri ve sürücüler)') });
     }
   }
   return out;
@@ -657,7 +658,7 @@ export function lpdFindings(results, profiles = {}, defProfile = '') {
     if (!chk || chk.ok) continue;
     const parts = chk.fails.map((f) => (f.k === 'lpd' ? `LPD ${nf(f.val, 2)} W/m² > ${nf(f.max, 2)}` : `LPD/100 lx ${nf(f.val, 2)} > ${nf(f.max, 2)} W/(m²·100 lx)`));
     out.push({ code: 'AYD.LPD', severity: 'warning', key: `lpd#${r.name}`, refs: { uids: r.uids || [] }, clause: `${CLAUSE.lpd}: ${p.ad || key}${p.kaynak ? ` (${p.kaynak})` : ''}`,
-      message: `${r.name}: ${parts.join('; ')}`, fix: 'Daha verimli armatür seçin ya da armatür sayısını / gücünü azaltın', data: { lpd: r.lpd, lpdn: r.lpdn } });
+      message: `${r.name}: ${parts.join('; ')}`, fix: t('Daha verimli armatür seçin ya da armatür sayısını / gücünü azaltın'), data: { lpd: r.lpd, lpdn: r.lpdn } });
   }
   return out;
 }
