@@ -12,33 +12,34 @@ import { selectTransformer } from './net/sources.js';
 import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' };
 import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json' };
 import SAMPLE_PROFILE from '../data/demand/ornek-kullanici.json' with { type: 'json' };
+import { t, tOut, numLocale, getOutLang } from './i18n.js';
 
 export const PROFILE_FORMAT = 'voltcad-demand-profile';
 
 /** Yük sınıfları (anahtar → Türkçe ad) */
 export const LOAD_CLASSES = {
-  konut: 'Konut (daire)',
-  aydinlatma: 'Aydınlatma',
-  priz: 'Priz',
-  motor: 'Motor',
-  isitma: 'Isıtma',
-  hvac: 'İklimlendirme (HVAC)',
-  mutfak: 'Mutfak',
-  asansor: 'Asansör',
-  yedek: 'Yedek',
-  diger: 'Diğer',
-  tali: 'Tali pano beslemesi',
+  konut: t('Konut (daire)'),
+  aydinlatma: t('Aydınlatma'),
+  priz: t('Priz'),
+  motor: t('Motor'),
+  isitma: t('Isıtma'),
+  hvac: t('İklimlendirme (HVAC)'),
+  mutfak: t('Mutfak'),
+  asansor: t('Asansör'),
+  yedek: t('Yedek'),
+  diger: t('Diğer'),
+  tali: t('Tali pano beslemesi'),
 };
 /** Kural yöntemleri */
 export const METHODS = {
-  constant: 'Sabit katsayı',
-  byCount: 'Adede göre (n ≤ sınır → katsayı)',
-  byLoad: 'Yük kademeli (ilk X kW × k1, kalan × k2 …)',
-  largestMotor: 'En büyük motor (en büyük × kE + diğerleri × k)',
+  constant: t('Sabit katsayı'),
+  byCount: t('Adede göre (n ≤ sınır → katsayı)'),
+  byLoad: t('Yük kademeli (ilk X kW × k1, kalan × k2 …)'),
+  largestMotor: t('En büyük motor (en büyük × kE + diğerleri × k)'),
 };
 const isClass = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(LOAD_CLASSES, c);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------- Sınıflandırma ----------------
 const RX = [
@@ -88,12 +89,12 @@ export function parseSteps(text) {
     const s = part.trim();
     if (!s) continue;
     const m = s.match(/^([^:=]+)[:=](.+)$/);
-    if (!m) throw new Error(`Kademe anlaşılamadı: "${s}" (biçim: sınır:katsayı, ör. 8:0,6; *:0,4)`);
+    if (!m) throw new Error(t('Kademe anlaşılamadı: "{s}" (biçim: sınır:katsayı, ör. 8:0,6; *:0,4)', { s }));
     const a = m[1].trim(), b = m[2].trim().replace(',', '.');
     const upTo = /^(\*|∞|inf|sonsuz|kalan)$/i.test(a) ? null : +a.replace(',', '.');
-    if (upTo !== null && !(upTo > 0)) throw new Error(`Kademe sınırı pozitif olmalı: "${a}"`);
+    if (upTo !== null && !(upTo > 0)) throw new Error(t('Kademe sınırı pozitif olmalı: "{a}"', { a }));
     const factor = +b.replace('%', '') / (/%/.test(b) ? 100 : 1);
-    if (!Number.isFinite(factor) || factor < 0) throw new Error(`Katsayı geçersiz: "${m[2].trim()}"`);
+    if (!Number.isFinite(factor) || factor < 0) throw new Error(t('Katsayı geçersiz: "{v}"', { v: m[2].trim() }));
     out.push({ upTo, factor });
   }
   return out;
@@ -105,30 +106,30 @@ export function formatSteps(steps) {
 
 // ---------------- Profil doğrulama ----------------
 function normSteps(steps, where, errors) {
-  if (!Array.isArray(steps) || !steps.length) { errors.push(`${where}: kademe listesi (steps) boş`); return []; }
+  if (!Array.isArray(steps) || !steps.length) { errors.push(t('{where}: kademe listesi (steps) boş', { where })); return []; }
   const out = [];
   let prev = 0, open = false;
   steps.forEach((s, i) => {
     const upTo = s?.upTo == null || s.upTo === '' || s.upTo === '*' ? null : num(s.upTo);
     const factor = num(s?.factor);
-    if (open) errors.push(`${where}: sınırsız kademeden sonra kademe olamaz (#${i + 1})`);
-    if (upTo !== null && !(upTo > prev)) errors.push(`${where}: kademe sınırları artan ve pozitif olmalı (#${i + 1})`);
-    if (factor == null || factor < 0 || factor > 2) errors.push(`${where}: katsayı 0…2 aralığında olmalı (#${i + 1})`);
+    if (open) errors.push(t('{where}: sınırsız kademeden sonra kademe olamaz (#{n})', { where, n: i + 1 }));
+    if (upTo !== null && !(upTo > prev)) errors.push(t('{where}: kademe sınırları artan ve pozitif olmalı (#{n})', { where, n: i + 1 }));
+    if (factor == null || factor < 0 || factor > 2) errors.push(t('{where}: katsayı 0…2 aralığında olmalı (#{n})', { where, n: i + 1 }));
     if (upTo === null) open = true; else prev = upTo;
     out.push({ upTo, factor: factor ?? 1 });
   });
   return out;
 }
 /** Kural → normalize kural (hatalar errors dizisine) */
-export function normalizeRule(r, where = 'kural', errors = []) {
-  if (!r || typeof r !== 'object') { errors.push(`${where}: kural nesnesi yok`); return { method: 'constant', factor: 1 }; }
+export function normalizeRule(r, where = t('kural'), errors = []) {
+  if (!r || typeof r !== 'object') { errors.push(t('{where}: kural nesnesi yok', { where })); return { method: 'constant', factor: 1 }; }
   const method = METHODS[r.method] ? r.method : null;
-  if (!method) { errors.push(`${where}: bilinmeyen yöntem "${r.method}"`); return { method: 'constant', factor: 1 }; }
+  if (!method) { errors.push(t('{where}: bilinmeyen yöntem "{method}"', { where, method: r.method })); return { method: 'constant', factor: 1 }; }
   const out = { method };
   if (r.note) out.note = String(r.note);
   if (method === 'constant') {
     const f = num(r.factor, Array.isArray(r.steps) && r.steps.length ? num(r.steps[0]?.factor) : null);
-    if (f == null || f < 0 || f > 2) errors.push(`${where}: sabit katsayı 0…2 aralığında olmalı`);
+    if (f == null || f < 0 || f > 2) errors.push(t('{where}: sabit katsayı 0…2 aralığında olmalı', { where }));
     out.factor = f ?? 1;
   } else if (method === 'byCount' || method === 'byLoad') {
     out.steps = normSteps(r.steps, where, errors);
@@ -136,8 +137,8 @@ export function normalizeRule(r, where = 'kural', errors = []) {
     // son kademe sınırlıysa sınırın ötesi son katsayıyla devam eder (uyarı validateProfile'da)
   } else if (method === 'largestMotor') {
     const L = num(r.largest, 1.25), f = num(r.factor, 1);
-    if (!(L > 0) || L > 3) errors.push(`${where}: en büyük motor katsayısı 0…3 aralığında olmalı`);
-    if (f < 0 || f > 2) errors.push(`${where}: diğer motorlar katsayısı 0…2 aralığında olmalı`);
+    if (!(L > 0) || L > 3) errors.push(t('{where}: en büyük motor katsayısı 0…3 aralığında olmalı', { where }));
+    if (f < 0 || f > 2) errors.push(t('{where}: diğer motorlar katsayısı 0…2 aralığında olmalı', { where }));
     out.largest = L; out.factor = f;
   }
   return out;
@@ -148,24 +149,24 @@ export function normalizeRule(r, where = 'kural', errors = []) {
  */
 export function validateProfile(raw) {
   const errors = [], warnings = [];
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['Profil bir JSON nesnesi olmalı'], warnings, profile: null };
-  if (raw.format != null && raw.format !== PROFILE_FORMAT) warnings.push(`Biçim "${raw.format}" beklenen "${PROFILE_FORMAT}" değil`);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: [t('Profil bir JSON nesnesi olmalı')], warnings, profile: null };
+  if (raw.format != null && raw.format !== PROFILE_FORMAT) warnings.push(t('Biçim "{got}" beklenen "{want}" değil', { got: raw.format, want: PROFILE_FORMAT }));
   const id = String(raw.id ?? '').trim();
-  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(id)) errors.push('Profil kimliği (id) harf/rakam/-/_ ile 1–64 karakter olmalı');
-  if (id === 'yok') errors.push('"yok" ayrılmış kimliktir');
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(id)) errors.push(t('Profil kimliği (id) harf/rakam/-/_ ile 1–64 karakter olmalı'));
+  if (id === 'yok') errors.push(t('"yok" ayrılmış kimliktir'));
   const name = String(raw.name ?? '').trim();
-  if (!name) errors.push('Profil adı (name) boş');
+  if (!name) errors.push(t('Profil adı (name) boş'));
   const rules = {};
-  if (!raw.rules || typeof raw.rules !== 'object' || Array.isArray(raw.rules)) errors.push('Kurallar (rules) nesnesi yok');
+  if (!raw.rules || typeof raw.rules !== 'object' || Array.isArray(raw.rules)) errors.push(t('Kurallar (rules) nesnesi yok'));
   else {
     for (const [cls, r] of Object.entries(raw.rules)) {
-      if (!isClass(cls)) { warnings.push(`Bilinmeyen yük sınıfı "${cls}" yok sayıldı`); continue; }
-      rules[cls] = normalizeRule(r, `${LOAD_CLASSES[cls]} kuralı`, errors);
-      if ((rules[cls].steps || []).length && rules[cls].steps[rules[cls].steps.length - 1].upTo !== null) warnings.push(`${LOAD_CLASSES[cls]}: son kademe sınırlı — sınırın ötesinde son katsayı kullanılır`);
-      if (rules[cls].method === 'largestMotor' && cls !== 'motor' && cls !== 'asansor') warnings.push(`${LOAD_CLASSES[cls]}: "en büyük motor" yöntemi motor dışı sınıfta`);
+      if (!isClass(cls)) { warnings.push(t('Bilinmeyen yük sınıfı "{cls}" yok sayıldı', { cls })); continue; }
+      rules[cls] = normalizeRule(r, t('{cls} kuralı', { cls: LOAD_CLASSES[cls] }), errors);
+      if ((rules[cls].steps || []).length && rules[cls].steps[rules[cls].steps.length - 1].upTo !== null) warnings.push(t('{cls}: son kademe sınırlı — sınırın ötesinde son katsayı kullanılır', { cls: LOAD_CLASSES[cls] }));
+      if (rules[cls].method === 'largestMotor' && cls !== 'motor' && cls !== 'asansor') warnings.push(t('{cls}: "en büyük motor" yöntemi motor dışı sınıfta', { cls: LOAD_CLASSES[cls] }));
     }
   }
-  const def = raw.default ? normalizeRule(raw.default, 'Varsayılan kural', errors) : { method: 'constant', factor: 1 };
+  const def = raw.default ? normalizeRule(raw.default, t('Varsayılan kural'), errors) : { method: 'constant', factor: 1 };
   const profile = {
     format: PROFILE_FORMAT, version: 1, id, name,
     status: String(raw.status || 'kullanici'),
@@ -230,10 +231,10 @@ export function applyRule(rule, items) {
     text = `n = ${fmt(n, 0)} → k = ${fmt(f, 3)}`;
   } else if (r.method === 'byLoad') {
     const X = r.basis === 'kVA' ? S : P;
-    const t = tiered(r.steps, X);
-    f = X > 0 ? t.value / X : (r.steps?.[0]?.factor ?? 1);
+    const tt = tiered(r.steps, X);
+    f = X > 0 ? tt.value / X : (r.steps?.[0]?.factor ?? 1);
     const u = r.basis === 'kVA' ? 'kVA' : 'kW';
-    text = `${t.parts.map((p) => `${fmt(p.take, 2)} ${u} × ${fmt(p.factor, 3)}`).join(' + ') || `0 ${u}`} = ${fmt(t.value, 3)} ${u}`;
+    text = `${tt.parts.map((p) => `${fmt(p.take, 2)} ${u} × ${fmt(p.factor, 3)}`).join(' + ') || `0 ${u}`} = ${fmt(tt.value, 3)} ${u}`;
   } else if (r.method === 'largestMotor') {
     let best = null;
     for (const x of its) { const pu = x.P / x.units; if (!best || pu > best.P) best = { P: pu, Q: x.Q / x.units, S: x.S / x.units }; }
@@ -241,8 +242,8 @@ export function applyRule(rule, items) {
     if (best) {
       Pd = L * best.P + fo * (P - best.P); Qd = L * best.Q + fo * (Q - best.Q); Sd = L * best.S + fo * (S - best.S);
       f = P > 0 ? Pd / P : 1;
-      text = `en büyük ${fmt(best.P, 2)} kW × ${fmt(L, 2)} + diğerleri ${fmt(P - best.P, 2)} kW × ${fmt(fo, 2)} = ${fmt(Pd, 3)} kW`;
-    } else { f = 1; text = 'motor yok'; }
+      text = t('en büyük {big} kW × {kE} + diğerleri {rest} kW × {k} = {Pd} kW', { big: fmt(best.P, 2), kE: fmt(L, 2), rest: fmt(P - best.P, 2), k: fmt(fo, 2), Pd: fmt(Pd, 3) });
+    } else { f = 1; text = t('motor yok'); }
   } else {
     f = num(r.factor, 1);
     text = `k = ${fmt(f, 3)}`;
@@ -280,7 +281,7 @@ export function panelDemand(pn, rows, profile, opts = {}) {
     if (!its) continue;
     const rule = profile?.rules?.[cls] || profile?.default || { method: 'constant', factor: 1 };
     const a = applyRule(rule, its);
-    classes.push({ cls, label: LOAD_CLASSES[cls], count: its.length, method: rule.method, rule, ruleFrom: profile?.rules?.[cls] ? 'sınıf' : 'varsayılan', ...a });
+    classes.push({ cls, label: LOAD_CLASSES[cls], count: its.length, method: rule.method, rule, ruleFrom: profile?.rules?.[cls] ? t('sınıf') : t('varsayılan'), ...a });
     Pk += a.P; Pd += a.Pd; Qd += a.Qd; Sd += a.Sd;
   }
   const useKs = opts.useKs ?? !!profile?.useKs;
@@ -407,27 +408,27 @@ export function transformerForDemand(summary, o = {}) {
 
 /** Yük özeti CSV (Excel uyumlu ; ayraç, UTF-8 BOM) */
 export function summaryCsv(sum) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
-  const rows = [['Pano', 'Üst pano', 'Kurulu (kendi) kW', 'Kurulu (alt ağaç) kW', 'Pk kW', 'Yöntem', 'Profil', 'k', 'Talep kW', 'Talep kVA', 'cos φ', 'Talep akımı A', 'Ana şalter A']];
-  for (const p of sum.panels) rows.push([`${'· '.repeat(p.depth)}${p.name}`, p.parent || 'kaynak', f(p.installedOwn), f(p.installed), f(p.Pk), p.method === 'profil' ? 'talep profili' : 'ks', p.profileName, f(p.k, 3), f(p.Pt), f(p.S), f(p.cos, 3), f(p.I, 1), p.main ?? '']);
+  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+  const rows = [[tOut('Pano'), tOut('Üst pano'), tOut('Kurulu (kendi) kW'), tOut('Kurulu (alt ağaç) kW'), 'Pk kW', tOut('Yöntem'), tOut('Profil'), 'k', tOut('Talep kW'), tOut('Talep kVA'), 'cos φ', tOut('Talep akımı A'), tOut('Ana şalter A')]];
+  for (const p of sum.panels) rows.push([`${'· '.repeat(p.depth)}${p.name}`, p.parent || tOut('kaynak'), f(p.installedOwn), f(p.installed), f(p.Pk), p.method === 'profil' ? tOut('talep profili') : 'ks', p.profileName, f(p.k, 3), f(p.Pt), f(p.S), f(p.cos, 3), f(p.I, 1), p.main ?? '']);
   rows.push([]);
   const b = sum.building;
-  rows.push(['Bina', '', '', f(b.installed), '', '', '', f(b.k, 3), f(b.Pd), f(b.Sd), f(b.cos, 3), f(b.I, 1), '']);
-  rows.push(['Kök panolar arası eşzamanlılık', f(b.buildingFactor, 3)]);
+  rows.push([tOut('Bina'), '', '', f(b.installed), '', '', '', f(b.k, 3), f(b.Pd), f(b.Sd), f(b.cos, 3), f(b.I, 1), '']);
+  rows.push([tOut('Kök panolar arası eşzamanlılık'), f(b.buildingFactor, 3)]);
   rows.push([]);
-  rows.push(['Sınıf', 'Kurulu kW']);
+  rows.push([tOut('Sınıf'), tOut('Kurulu kW')]);
   for (const c of sum.byClass) rows.push([c.label, f(c.installed)]);
   for (const p of sum.panels) {
     if (!p.classes) continue;
     rows.push([]);
-    rows.push([`${p.name} — ${p.profileName}`, 'Sınıf', 'Adet', 'Kurulu kW', 'Yöntem', 'k', 'Talep kW', 'Açılım']);
+    rows.push([`${p.name} — ${p.profileName}`, tOut('Sınıf'), tOut('Adet'), tOut('Kurulu kW'), tOut('Yöntem'), 'k', tOut('Talep kW'), tOut('Açılım')]);
     for (const c of p.classes) rows.push(['', c.label, f(c.n, 0), f(c.P), METHODS[c.method] || c.method, f(c.f, 3), f(c.Pd), c.text]);
   }
   return '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
 
 export const REFS = {
-  tr: 'Elektrik İç Tesisleri Yönetmeliği (eşzamanlılık katsayıları) — yürürlükteki metin ve EDAŞ şartları kullanıcı tarafından doğrulanmalıdır',
-  iec: 'IEC 60364-3 / IEC 60364-1 (talep ve eşzamanlılığın belirlenmesi tasarımcıya bırakılır; katsayı tablosu standartta zorunlu değildir)',
-  trafo: 'Trafo seçimi: src/net/sources.js selectTransformer (Sgerek = S · (1 + yedek) / βmax)',
+  tr: t('Elektrik İç Tesisleri Yönetmeliği (eşzamanlılık katsayıları) — yürürlükteki metin ve EDAŞ şartları kullanıcı tarafından doğrulanmalıdır'),
+  iec: t('IEC 60364-3 / IEC 60364-1 (talep ve eşzamanlılığın belirlenmesi tasarımcıya bırakılır; katsayı tablosu standartta zorunlu değildir)'),
+  trafo: t('Trafo seçimi: src/net/sources.js selectTransformer (Sgerek = S · (1 + yedek) / βmax)'),
 };
