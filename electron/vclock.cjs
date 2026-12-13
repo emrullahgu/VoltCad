@@ -109,74 +109,176 @@ function classify(info, me, { now = Date.now(), staleMs = STALE_MS, alive = pidA
   return { state: 'foreign', own, ageMs: Math.max(0, now - t) };
 }
 
-/** Geçici dosya + yeniden adlandırma ile (yarım yazılmış kilit okunmasın) üzerine yazar */
+const errCode = (e) => (e && (e.code || e.message)) || 'hata';
+/** Eşzamanlı (senkron) kısa bekleme — ana süreçte yalnız milisaniyelik yarış pencerelerinde kullanılır */
+function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* yok */ } }
+
+/**
+ * Geçici dosya + yeniden adlandırma ile (yarım yazılmış kilit okunmasın) üzerine yazar. Geçici dosya "wx" ile
+ * (yalnız yoksa) oluşturulur; yeniden adlandırma dizin girdisini değiştirir, var olan kilit bir bağlantı (symlink) olsa
+ * bile hedefini İZLEMEZ. Yeniden adlandırma başarısız olursa doğrudan yazmaya düşülmez (bağlantı izlenip başka dosya
+ * ezilebilirdi, yazım da atomik olmazdı): kısa geçici hatalar (EPERM/EBUSY/EACCES — ör. virüs tarayıcısı) birkaç kez
+ * yeniden denenir, sonra hata fırlatılır (çağıran {status:'error'} döndürür).
+ */
 function writeAtomic(fsx, file, text) {
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`;
+  fsx.writeFileSync(tmp, text, { flag: 'wx' });
   try {
-    fsx.writeFileSync(tmp, text);
-    fsx.renameSync(tmp, file);
+    for (let i = 0; ; i++) {
+      try { fsx.renameSync(tmp, file); return; } catch (e) {
+        if (i >= 3 || !e || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+        sleepSync(20 * (i + 1));
+      }
+    }
   } catch (e) {
     try { fsx.unlinkSync(tmp); } catch { /* yok */ }
-    fsx.writeFileSync(file, text); // ör. ağ sürücüsünde rename reddedildi
+    throw e;
+  }
+}
+
+// ---------- Kilit üzerinde süreçler arası kısa karşılıklı dışlama ----------
+// Kilit dosyasını okuyup sonra ayrı bir işlemle değiştiren/silen her şey (devralma, yeniden alma, kalp atışı, bırakma,
+// korumalı kaydetme) aynı çizimin "<çizim>.vclock.lck" dosyasını "wx" ile (atomik "yoksa oluştur") alarak sıraya girer;
+// böylece okuma ile değişiklik arasına başka bir VoltCAD süreci giremez (Windows/macOS/Linux'ta aynı). Dosya yalnız
+// milisaniyeler boyunca tutulur; kullanıcıya soru sorulurken TUTULMAZ.
+const MUTEX_EXT = '.lck';
+const MUTEX_WAIT_MS = 2000;   // meşgulse en çok bu kadar beklenir, sonra 'EBUSY'
+const MUTEX_STALE_MS = 10000; // aynı belirteçle bu kadar süre (KENDİ saatimizle) değişmeden görülen kilit çökmüş sahibindir
+const mutexPathFor = (p) => lockPathFor(p) + MUTEX_EXT;
+const mutexSeen = new Map();  // mutex yolu → {token, since}: saat farkından etkilenmeyen bayatlık gözlemi
+
+function tryBreakMutex(fsx, mp, token) {
+  const aside = `${mp}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.old`;
+  try { fsx.renameSync(mp, aside); } catch { return; } // başkası kırdı ya da sahibi bıraktı
+  let got = null;
+  try { got = fsx.readFileSync(aside, 'utf8'); } catch { /* yok */ }
+  // arada sahibi bırakıp başkası yenisini aldıysa onunkini geri koy ("yoksa oluştur" anlamında: link var olanı ezmez)
+  if (got !== token) { try { fsx.linkSync(aside, mp); } catch { /* yok */ } }
+  try { fsx.unlinkSync(aside); } catch { /* yok */ }
+}
+
+/**
+ * fn'i çizimin karşılıklı dışlama dosyası tutulurken çalıştırır. Dönüş {ok:true, value} | {ok:false, error}.
+ * fn istisna fırlatırsa dışlama bırakılır ve istisna yukarı iletilir.
+ */
+function withMutex(fsx, filePath, fn, { waitMs = MUTEX_WAIT_MS, staleMs = MUTEX_STALE_MS, now = () => Date.now() } = {}) {
+  const mp = mutexPathFor(filePath);
+  const mine = `${process.pid}.${Math.random().toString(36).slice(2)}.${Date.now()}`;
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    try { fsx.writeFileSync(mp, mine, { flag: 'wx' }); break; } catch (e) {
+      if (!e || e.code !== 'EEXIST') return { ok: false, error: errCode(e) };
+    }
+    let token = null;
+    try { token = fsx.readFileSync(mp, 'utf8'); } catch (e) { if (e && e.code === 'ENOENT') continue; }
+    if (token != null) {
+      const t = now(), prev = mutexSeen.get(mp);
+      if (!prev || prev.token !== token) mutexSeen.set(mp, { token, since: t });
+      else if (t - prev.since >= staleMs) { mutexSeen.delete(mp); tryBreakMutex(fsx, mp, token); continue; }
+      while (mutexSeen.size > 256) mutexSeen.delete(mutexSeen.keys().next().value);
+    }
+    if (Date.now() >= deadline) return { ok: false, error: 'EBUSY' };
+    sleepSync(10);
+  }
+  mutexSeen.delete(mp);
+  try { return { ok: true, value: fn() }; } finally {
+    try { if (fsx.readFileSync(mp, 'utf8') === mine) fsx.unlinkSync(mp); } catch { /* yok */ }
   }
 }
 
 /**
  * Kilidi almaya çalışır. Başkasının (veya bayat) kilidi varsa force olmadan DOKUNMAZ, {status:'locked'} döner.
+ * Okuma, sınıflandırma ve değişiklik (devralma/yeniden alma) tek bir dışlama içinde yapılır: arada başkası kilidi
+ * alır ya da devralırsa onun kilidi ezilmez.
  * Dönüş: {status:'acquired'|'locked'|'error', lockPath, info, state?, reason?, own?, tookOver?, again?, error?}
  */
 function acquire(fsx, filePath, me, opts = {}) {
+  const lockPath = lockPathFor(filePath);
+  const m = withMutex(fsx, filePath, () => acquireHeld(fsx, filePath, me, opts), opts.mutex);
+  return m.ok ? m.value : { status: 'error', lockPath, error: m.error };
+}
+function acquireHeld(fsx, filePath, me, opts) {
   const now = opts.now ?? Date.now();
   const lockPath = lockPathFor(filePath);
   const info = makeInfo(me, filePath, now);
-  try {
-    fsx.writeFileSync(lockPath, serialize(info), { flag: 'wx' }); // atomik "yoksa oluştur"
-    return { status: 'acquired', lockPath, info };
-  } catch (e) {
-    if (!e || e.code !== 'EEXIST') return { status: 'error', lockPath, error: (e && (e.code || e.message)) || 'hata' };
+  for (let i = 0; ; i++) {
+    try {
+      fsx.writeFileSync(lockPath, serialize(info), { flag: 'wx' }); // atomik "yoksa oluştur"
+      return { status: 'acquired', lockPath, info };
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') return { status: 'error', lockPath, error: errCode(e) };
+    }
+    const cur = readLock(fsx, lockPath);
+    const c = classify(cur, me, opts);
+    if (c.state === 'none') { if (i >= 3) return { status: 'error', lockPath, error: 'EBUSY' }; continue; } // arada silindi
+    if (c.state === 'mine') {
+      const again = makeInfo(me, filePath, now, cur.opened || null);
+      try { writeAtomic(fsx, lockPath, serialize(again)); } catch (e) { return { status: 'error', lockPath, error: errCode(e) }; }
+      return { status: 'acquired', lockPath, info: again, again: true };
+    }
+    if (!opts.force) return { status: 'locked', lockPath, info: cur, state: c.state, reason: c.reason, own: !!c.own };
+    try { writeAtomic(fsx, lockPath, serialize(info)); } catch (e) { return { status: 'error', lockPath, error: errCode(e) }; }
+    return { status: 'acquired', lockPath, info, tookOver: cur, tookOverState: c.state };
   }
-  const cur = readLock(fsx, lockPath);
-  const c = classify(cur, me, opts);
-  if (c.state === 'none') { // arada silindi: yeniden dene (sınırlı)
-    if ((opts._retry || 0) >= 3) return { status: 'error', lockPath, error: 'EBUSY' };
-    return acquire(fsx, filePath, me, { ...opts, _retry: (opts._retry || 0) + 1 });
-  }
-  if (c.state === 'mine') {
-    const again = makeInfo(me, filePath, now, cur.opened || null);
-    try { writeAtomic(fsx, lockPath, serialize(again)); } catch (e) { return { status: 'error', lockPath, error: e.code || e.message }; }
-    return { status: 'acquired', lockPath, info: again, again: true };
-  }
-  if (!opts.force) return { status: 'locked', lockPath, info: cur, state: c.state, reason: c.reason, own: !!c.own };
-  try { writeAtomic(fsx, lockPath, serialize(info)); } catch (e) { return { status: 'error', lockPath, error: e.code || e.message }; }
-  return { status: 'acquired', lockPath, info, tookOver: cur, tookOverState: c.state };
 }
 
-/** Yalnız bu oturumun kilidini siler (başkasının kilidine asla dokunmaz). true: silindi */
-function release(fsx, filePath, me) {
+/** Yalnız bu oturumun kilidini siler (başkasının kilidine asla dokunmaz; sahiplik dışlama içinde doğrulanır). true: silindi */
+function release(fsx, filePath, me, opts = {}) {
   const lockPath = lockPathFor(filePath);
-  const cur = readLock(fsx, lockPath);
-  if (!cur || cur.corrupt || cur.unreadable || cur.session !== me.session) return false;
-  try { fsx.unlinkSync(lockPath); return true; } catch { return false; }
+  const m = withMutex(fsx, filePath, () => {
+    const cur = readLock(fsx, lockPath);
+    if (!cur || cur.corrupt || cur.unreadable || cur.session !== me.session) return false;
+    try { fsx.unlinkSync(lockPath); return true; } catch { return false; }
+  }, opts.mutex);
+  return m.ok ? m.value : false;
 }
 
 /**
  * Kalp atışı: kilit bizimse beat yenilenir; silinmişse yeniden oluşturulur; başkası devraldıysa ya da içerik bozulduysa
- * 'lost'. Kilit dosyası geçici olarak okunamıyorsa (EBUSY, EACCES, ağ kesintisi) 'error': kilit bizde sayılır,
- * bir sonraki atışta yeniden denenir (yanlış "kilit kaybedildi" sorusu ve çıkışta silinmeyen kilit olmasın).
+ * 'lost'. Kilit dosyası geçici olarak okunamıyorsa (EBUSY, EACCES, ağ kesintisi) ya da dışlama o an alınamıyorsa 'error':
+ * kilit bizde sayılır, bir sonraki atışta yeniden denenir (yanlış "kilit kaybedildi" sorusu ve çıkışta silinmeyen kilit
+ * olmasın). Okuma ile yenileme aynı dışlama içindedir: arada devralan birinin kilidi ezilmez, 'lost' bildirilir.
  */
-function refresh(fsx, filePath, me, now = Date.now(), _retry = 0) {
+function refresh(fsx, filePath, me, now = Date.now(), opts = {}) {
   const lockPath = lockPathFor(filePath);
-  const cur = readLock(fsx, lockPath);
-  if (!cur) {
-    try { fsx.writeFileSync(lockPath, serialize(makeInfo(me, filePath, now)), { flag: 'wx' }); return { status: 'recreated' }; } catch (e) {
-      if (e && e.code === 'EEXIST' && _retry < 3) return refresh(fsx, filePath, me, now, _retry + 1);
-      return { status: 'error', error: e && (e.code || e.message) };
+  const m = withMutex(fsx, filePath, () => {
+    for (let i = 0; ; i++) {
+      const cur = readLock(fsx, lockPath);
+      if (!cur) {
+        try { fsx.writeFileSync(lockPath, serialize(makeInfo(me, filePath, now)), { flag: 'wx' }); return { status: 'recreated' }; } catch (e) {
+          if (e && e.code === 'EEXIST' && i < 3) continue;
+          return { status: 'error', error: errCode(e) };
+        }
+      }
+      if (cur.unreadable) return { status: 'error', error: cur.error };
+      if (cur.corrupt || cur.session !== me.session) return { status: 'lost', info: cur.corrupt ? null : cur };
+      try { writeAtomic(fsx, lockPath, serialize(makeInfo(me, filePath, now, cur.opened || null))); } catch (e) { return { status: 'error', error: errCode(e) }; }
+      return { status: 'ok' };
     }
-  }
-  if (cur.unreadable) return { status: 'error', error: cur.error };
-  if (cur.corrupt || cur.session !== me.session) return { status: 'lost', info: cur.corrupt ? null : cur };
-  try { writeAtomic(fsx, lockPath, serialize(makeInfo(me, filePath, now, cur.opened || null))); } catch (e) { return { status: 'error', error: e.code || e.message }; }
-  return { status: 'ok' };
+  }, opts.mutex);
+  return m.ok ? m.value : { status: 'error', error: m.error };
+}
+
+/**
+ * Korumalı kaydetme: kilit durumu dışlama içinde YENİDEN okunur ve write() aynı dışlama tutulurken çağrılır; böylece
+ * kullanıcıya soru sorulduktan sonra başkası kilidi alır ya da devralırsa çizimin üzerine yazılmaz.
+ *   approved: kullanıcının "Yine de kaydet" dediği (zaman aşımıyla bayat) kilit; yalnız aynı oturum + aynı beat hâlâ
+ *             duruyorsa üzerine yazılır.
+ * Dönüş: {status:'written'} | {status:'locked', info, state, reason} | {status:'error', error}. write() istisnası iletilir.
+ */
+function guardedWrite(fsx, target, me, write, { approved = null, mutex, ...opts } = {}) {
+  if (!isLockable(target)) { write(); return { status: 'written' }; }
+  const m = withMutex(fsx, target, () => {
+    const cur = readLock(fsx, lockPathFor(target));
+    const c = classify(cur, me, opts);
+    const ok = c.state === 'none' || c.state === 'mine'
+      || (c.state === 'stale' && (c.reason !== 'zaman aşımı' || c.own
+        || (!!approved && !!cur && approved.session === cur.session && approved.beat === cur.beat)));
+    if (!ok) return { status: 'locked', info: cur, state: c.state, reason: c.reason };
+    write();
+    return { status: 'written' };
+  }, mutex);
+  return m.ok ? m.value : { status: 'error', error: m.error };
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -217,5 +319,5 @@ function sameStat(a, b) {
 
 module.exports = {
   LOCK_EXT, LOCKABLE, STALE_MS, BEAT_MS, isLockable, lockPathFor, identity, makeInfo, serialize, parse, readLock, pidAlive,
-  classify, noteBeat, acquire, release, refresh, describe, stamp, age, statOf, sameStat, writeAtomic,
+  classify, noteBeat, acquire, release, refresh, guardedWrite, withMutex, mutexPathFor, describe, stamp, age, statOf, sameStat, writeAtomic,
 };

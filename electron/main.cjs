@@ -86,10 +86,14 @@ function checkWatched() {
 function unwatch() { if (!watched) return; clearTimeout(watched.timer); try { fs.unwatchFile(watched.path, watched.listener); } catch { /* yok */ } watched = null; }
 /** Kendi kaydımız dış değişiklik sayılmaz */
 function noteSelfWrite(p) { if (watched && keyOf(watched.path) === keyOf(p)) { clearTimeout(watched.timer); watched.known = statNow(watched.path); watched.pending = null; watched.notified = undefined; } }
-/** Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null */
+/**
+ * Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null.
+ * Dönüş {target, approved}: approved, kullanıcının "Yine de kaydet" dediği bayat kilittir. Bu yalnız bir ön denetimdir
+ * (soru sorulurken kilit tutulmaz); asıl karar yazma anında vclock.guardedWrite içinde yeniden verilir.
+ */
 async function checkoutGuard(target, filters) {
   for (let i = 0; target && i < 5; i++) {
-    if (!vclock.isLockable(target)) return target;
+    if (!vclock.isLockable(target)) return { target, approved: null };
     const info = vclock.readLock(fs, vclock.lockPathFor(target));
     const c = vclock.classify(info, ME, { seen: beatSeen, key: path.resolve(target) });
     if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
@@ -101,14 +105,14 @@ async function checkoutGuard(target, filters) {
 
 Kilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.`,
       });
-      if (r.response === 0) return target;
+      if (r.response === 0) return { target, approved: info };
       if (r.response !== 1) return null;
       const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
       if (s.canceled || !s.filePath) return null;
       target = s.filePath;
       continue;
     }
-    if (c.state !== 'foreign') return target;
+    if (c.state !== 'foreign') return { target, approved: null };
     const r = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['Farklı kaydet…', 'İptal'], defaultId: 0, cancelId: 1, noLink: true, title: 'Dosya kilitli',
       message: `${path.basename(target)} başka biri tarafından düzenleniyor.`,
@@ -213,12 +217,21 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
   }
-  target = await checkoutGuard(target, filters); // başkasının kilitlediği dosyanın üzerine yazılmaz
-  if (!target) return null;
-  fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data));
-  trust(target);
-  noteSelfWrite(target);
-  return target;
+  // başkasının kilitlediği dosyanın üzerine yazılmaz: önce sorulur (checkoutGuard), sonra kilit yazma anında
+  // süreçler arası dışlama içinde yeniden denetlenir; arada kilit değiştiyse yeniden sorulur
+  for (let i = 0; i < 5; i++) {
+    const g = await checkoutGuard(target, filters);
+    if (!g) return null;
+    target = g.target;
+    const r = vclock.guardedWrite(fs, target, ME, () => fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data)),
+      { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
+    if (r.status === 'error') throw new Error(`Dosya kilidi denetlenemedi (${r.error}); kaydedilmedi.`);
+    if (r.status !== 'written') continue;
+    trust(target);
+    noteSelfWrite(target);
+    return target;
+  }
+  return null;
 });
 
 ipcMain.on('set-state', (_e, s) => { state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
