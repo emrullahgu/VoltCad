@@ -14,7 +14,7 @@ import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, DISCLAIMER } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
 import { docState as emState, analyze as emAnalyze } from './emergency.js';
-import { t, tOut } from '../i18n.js';
+import { t, tn, tnOut, tOut } from '../i18n.js';
 
 const KEY = 'lightreport';
 const OPT_DEFAULTS = { typePages: true, roomPages: true, images: true, emergency: true, energy: true, palette: 'viridis', elreport: true };
@@ -79,7 +79,7 @@ function emergencyData(doc) {
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.unchecked ? null : !!r.ok }); }
   for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: !!r.ok });
-  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tOut('Güvenlik işareti kapsamı {label}: {covered}/{total} yol noktası görüş mesafesinde', { label: r.label || '', covered: r.covered, total: r.total }), ok: !!r.ok });
+  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: !!r.ok });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   return { ...last, lines, disclaimer: DISCLAIMER };
 }
@@ -167,7 +167,7 @@ registerAction('lightreport', (ed, app) => {
         rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
           : h('div', { class: 'muted' }, t('Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.')),
         h('div', { class: 'muted' }, t('Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.')));
-      msg.replaceChildren(h('div', {}, t('{types} armatür tipi · {rooms} mahal · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: M.types.length, rooms: M.rooms.length, ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => R.ok === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
+      msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => R.ok === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
         ...M.warnings.slice(0, 5).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
     }
     const make = async () => {

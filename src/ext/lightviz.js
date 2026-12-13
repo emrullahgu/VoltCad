@@ -22,7 +22,7 @@ import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
-import { t, tc, tOut, parseNum } from '../i18n.js';
+import { t, tn, tc, tOut, parseNum } from '../i18n.js';
 
 const KEY = 'lightviz';
 const L_LVK = 'E-AYD-LVK', L_RENK = 'E-AYD-RENK', L_ISO = 'E-AYD-IZOLUKS';
@@ -145,8 +145,8 @@ function falseColorDialog(res) {
           h('div', { html: legendSvg(Sc, { title: unitLabel(res) }) }));
         const s = res.stats;
         info.replaceChildren(
-          h('div', {}, t('{name} — {source} · {nx}×{ny} düğüm · {unit}', { name: res.name || t('Alan'), source: res.source || '', nx: res.field.nx, ny: res.field.ny, unit: unitLabel(res) })),
-          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · U0 {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min), max: fmtVal(Sc.max), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? t(', {n} kademe', { n: Sc.steps }) : '' })));
+          h('div', {}, tn('{name} — {source} · {nx}×{n} düğüm · {unit}', res.field.ny, { name: res.name || t('Alan'), source: res.source || '', nx: res.field.nx, unit: unitLabel(res) })),
+          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · U0 {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min), max: fmtVal(Sc.max), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? tn(', {n} kademe', Sc.steps) : '' })));
         if (Sc.note) info.append(h('div', { class: 'bad' }, Sc.note));
       } catch (err) { info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
@@ -171,7 +171,7 @@ function falseColorDialog(res) {
         if (back.length) doc.reorder(back, 'back');
         H.renderLayers();
         save(); refresh3D();
-        H.toast(t('Sahte renk: {length} nesne {L_RENK} katmanına yazıldı{note}', { length: ents.length, L_RENK, note: Sc.note ? ` (${Sc.note})` : '' }));
+        H.toast(tn('Sahte renk: {n} nesne {L_RENK} katmanına yazıldı{note}', ents.length, { L_RENK, note: Sc.note ? ` (${Sc.note})` : '' }));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
@@ -253,7 +253,7 @@ function isoluxDialog(res) {
         if (!doc.layers.has(L_ISO)) doc.addLayer(L_ISO, '#ffaa00');
         doc.addEntities(t('Eş aydınlık eğrileri: {name}', { name: res.name || '' }), ents);
         H.renderLayers(); save();
-        H.toast(t('{curves} eğri, {length} nesne {L_ISO} katmanına yazıldı', { curves: contours.reduce((s, c) => s + c.lines.length, 0), length: ents.length, L_ISO }));
+        H.toast(t('{curves}, {objects} {L_ISO} katmanına yazıldı', { curves: tn('{n} eğri', contours.reduce((s, c) => s + c.lines.length, 0)), objects: tn('{n} nesne', ents.length), L_ISO }));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
@@ -340,7 +340,7 @@ function lvkDialog() {
           const subtitle = `${sub} · ${P.unit} (${P.basis})`;
           svg = st.lvkKind === 'polar' ? polarSvg(P, { title, subtitle }) : cartesianSvg(P, { title, subtitle });
           cur = { T, kind: st.lvkKind, P, title, lines: [`${P.unit} — ${P.basis}`, `Imax ${fmtVal(P.Imax)} ${P.unit}`, sub] };
-          info.replaceChildren(h('div', {}, t('En büyük değer {Imax} {unit} · eksen {max} ({length} halka) · {basis}', { Imax: fmt(P.Imax, 0), unit: P.unit, max: fmtVal(P.axis.max), length: P.axis.rings.length, basis: P.basis })), h('div', { class: 'muted' }, sub));
+          info.replaceChildren(h('div', {}, tn('En büyük değer {Imax} {unit} · eksen {max} ({n} halka) · {basis}', P.axis.rings.length, { Imax: fmt(P.Imax, 0), unit: P.unit, max: fmtVal(P.axis.max), basis: P.basis })), h('div', { class: 'muted' }, sub));
         }
         if (pairs.ignored?.length) info.append(h('div', { class: 'bad' }, t('Okunamayan C düzlemi girdisi yok sayıldı: {ignored}{fallback}', { ignored: pairs.ignored.join('; '), fallback: pairs.fallback ? t(' — varsayılan çiftler ({pairs}) kullanılıyor', { pairs: pairs.map(pairLabel).join(', ') }) : '' })));
         view.innerHTML = svg; // SVG yalnız bu modülce üretilir; dosyadan gelen metinler xml() ile kaçışlıdır
@@ -383,7 +383,7 @@ registerTool('lvk_place', (ed) => ({
     doc.addEntities(t('Işık dağılım eğrisi (LVK)'), ents);
     H.renderLayers();
     placing = null;
-    ed.finishTool(t('LVK: {length} nesne {L_LVK} katmanına yazıldı', { length: ents.length, L_LVK }));
+    ed.finishTool(tn('LVK: {n} nesne {L_LVK} katmanına yazıldı', ents.length, { L_LVK }));
   },
   finish() { placing = null; ed.finishTool(t('LVK yerleştirme iptal edildi')); },
   preview(ctx, r, c) { if (placing) for (const pts of placing.outline(c)) linePath(ctx, r, pts); },
@@ -398,7 +398,7 @@ registerAction('photosolid', (ed, app) => {
   if (!res) return;
   if (!res.scene?.length) { app.message(t('Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın'), true); return; }
   st.solids = !st.solids; save(); refresh3D();
-  app.message(t('Fotometrik katı {state} ({length} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir', { state: st.solids ? tc('etkin', 'açık') : tc('etkin', 'kapalı'), length: res.scene.length, size: fmtVal(num(st.solidSize, 0.5)) }));
+  app.message(tn('Fotometrik katı {state} ({n} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir', res.scene.length, { state: st.solids ? tc('etkin', 'açık') : tc('etkin', 'kapalı'), size: fmtVal(num(st.solidSize, 0.5)) }));
 });
 registerMenuItem({ label: t('Fotometrik katı (3B) aç / kapat'), kbd: 'FOTOKATI', run: () => getHost().editor.run('photosolid') });
 

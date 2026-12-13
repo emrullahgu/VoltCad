@@ -67,7 +67,6 @@
   "Ağ çözücüsü (yük akışı yöntemi, Z-bus, ölçüm) — AGCOZUCU": "Network solver (load flow method, Z-bus, benchmark) — AGCOZUCU",
   "Ağ modeli — OpenDSS / pandapower / MATPOWER…": "Network model — OpenDSS / pandapower / MATPOWER…",
   "Vurgu noktası": "Emphasis point",
-  "Güvenlik işareti kapsamı {label}: {covered}/{total} yol noktası görüş mesafesinde": "Safety sign coverage {label}: {covered}/{total} route points within viewing distance",
   "Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)": "Type {typeId}: rated duration {value} min (required ≥ {required} min)",
   "Proje": "Project",
   "Yer": "Location",
@@ -93,7 +92,6 @@
   "Alma": "Exclude",
   "Henüz sonuç yok — FOTOMETRİ (\"Çizime yaz ve rapora kaydet\") ya da YUZEYHESAP ile hesap yapın.": "No results yet — calculate with FOTOMETRİ (\"Write to drawing and save to report\") or YUZEYHESAP.",
   "Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.": "Empty fields are taken from the profile (AYDKURAL rule table; UGRL / Ra fields can be added to the profile) or from the task area definition. The UGR value comes from the UGRNOKTA result with the same name.",
-  "{types} armatür tipi · {rooms} mahal · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}": "{types} luminaire types · {rooms} rooms · {ok} ✓ / {bad} ✗{emergency} · engine: {engineLabel}",
   " · acil denetimi var": " · emergency check included",
   "Aydınlatma raporu oluşturuldu": "Lighting report created",
   "Rapor oluşturulamadı: {message}": "Could not create the report: {message}",
@@ -1115,46 +1113,36 @@
   "YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), LPS {cls} — Enter: bitir": "YKÇUBUK — Click the rod point; height h = {hRod} m (type 3 / 2.5 / H=2,5 to change), LPS {cls} — Enter: finish",
   "Çubuk yüksekliği > 0 olmalı": "Rod height must be > 0",
   "Yakalama çubuğu": "Air-termination rod",
-  "{n}. çubuk: h = {hM} m, referans düzleminde koruma yarıçapı r = √(2Rh − h²) = {v3} m (R = {R} m)": "Rod {n}: h = {hM} m, protection radius on the reference plane r = √(2Rh − h²) = {v3} m (R = {R} m)",
-  "{n} yakalama çubuğu yerleştirildi ({rod})": "{n} air-termination rods placed ({rod})",
+  "{n} yakalama çubuğu yerleştirildi ({rod})": {
+    "one": "{n} air-termination rod placed ({rod})",
+    "other": "{n} air-termination rods placed ({rod})"
+  },
   "YKPLAN: çatı sınırını (kapalı polyline) ve isteğe bağlı olarak çubukları seçip komutu çalıştırın": "YKPLAN: select the roof boundary (closed polyline) and optionally the rods, then run the command",
-  "R = {R} m (Tablo 2, LPS {cls}) · {length} çubuk{v4}": "R = {R} m (Table 2, LPS {cls}) · {length} rods{v4}",
   " (çatı içindekiler otomatik alındı)": " (those inside the roof taken automatically)",
-  "h = {k} m ({n} adet): r = √(2·{R}·{k} − {k}²) = ": "h = {k} m ({n} pcs): r = √(2·{R}·{k} − {k}²) = ",
-  ", en büyük uç aralığı 2r = {v1} m": ", maximum rod spacing 2r = {v1} m",
   "Komşu uç çiftleri: {length}, p ≤ h sağlanmayan: {length2}": "Adjacent rod pairs: {length}, not satisfying p ≤ h: {length2}",
-  "Uç {v1}–{v2}: d = {v3} m, p = R − √(R² − (d/2)²) = {v4} m > h = {v5} m": "Rods {v1}–{v2}: d = {v3} m, p = R − √(R² − (d/2)²) = {v4} m > h = {v5} m",
-  "… ve {v1} çift daha": "… and {v1} more pairs",
-  "En büyük komşu aralık d = {dmax} m → bu aralık için gereken uç yüksekliği h ≥ p = {v2}": "Largest adjacent spacing d = {dmax} m → required rod height for this spacing h ≥ p = {v2}",
-  "Çatı alanı {v1} m², korunmayan alan ": "Roof area {v1} m², unprotected area ",
   "ÇATI KORUNUYOR": "ROOF PROTECTED",
   "KORUNMAYAN ALAN VAR": "UNPROTECTED AREA EXISTS",
   "Yıldırım plan analizi (LPS {cls})": "Lightning plan analysis (LPS {cls})",
-  "Plan analizi: korunmayan {v1} m² (%{v2}), {pairsBad} çiftte p > h": "Plan analysis: unprotected {v1} m² ({v2}%), p > h for {pairsBad} pairs",
   "Çatının (referans düzleminin) kotu; nota ve iniş boyu önerisine yazılır": "Level of the roof (reference plane); written to the note and the down-conductor length suggestion",
   "Çatı referans düzlemi kotu [m]": "Roof reference plane level [m]",
   "ör. 12": "e.g. 12",
   "Yuvarlanan küre — plan (YKPLAN)": "Rolling sphere — plan (YKPLAN)",
-  "Çatı: {A} m², çevre {P} m · çubuklar: {v3} (yükseklikler çatı referans düzleminden, YK_H özniteliği)": "Roof: {A} m², perimeter {P} m · rods: {v3} (heights from the roof reference plane, YK_H attribute)",
   "Bu çatıdaki önceki plan analizi çıktılarını sil": "Delete previous plan analysis outputs on this roof",
   "Her çubuğun referans düzleminde koruduğu daire r = √(2Rh − h²) (h ≥ R ise r = R); korunmayan alan = çatı − dairelerin birleşimi (kesin, Green teoremi). ": "Each rod protects a circle on the reference plane r = √(2Rh − h²) (r = R if h ≥ R); unprotected area = roof − union of circles (exact, Green's theorem). ",
   "Komşu uç çiftlerinde (Gabriel komşuluğu; kare düzende köşegenler dahil) sehim p = R − √(R² − (d/2)²) ≤ min(h1, h2) aranır. Tüm uçlar aynı düz çatı referans düzlemi üzerinde kabul edilir; çatı üstü yapılar, çatı kenarından yan darbeler ve farklı kotlar ayrıca (kesit) değerlendirilmelidir.": "For adjacent rod pairs (Gabriel neighbourhood; diagonals included in a square layout) the sag p = R − √(R² − (d/2)²) ≤ min(h1, h2) is checked. All rods are assumed to stand on the same flat roof reference plane; rooftop structures, side flashes at the roof edge and different levels must be assessed separately (section).",
   "Çizime işle": "Write to drawing",
   "YKUÇ — Kesitte ucun taban noktasını tıklayın; uç boyu {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın) — Enter: bitir": "YKUÇ — Click the base point of the air-termination in the section; length {hRod} m (type 3 / 2.5 / H=2,5 to change) — Enter: finish",
   "Uç boyu > 0 olmalı": "Air-termination length must be > 0",
-  "{n} kesit yakalama ucu çizildi ({rod})": "{n} section air-terminations drawn ({rod})",
+  "{n} kesit yakalama ucu çizildi ({rod})": {
+    "one": "{n} section air-termination drawn ({rod})",
+    "other": "{n} section air-terminations drawn ({rod})"
+  },
   "YKKESIT: kesit profilini (çizgi/polyline) ve yakalama uçlarını (YK-CUBUK katmanı) seçip komutu çalıştırın": "YKKESIT: select the section profile (line/polyline) and the air-terminations (YK-CUBUK layer), then run the command",
-  "R = {R} m (Tablo 2, LPS {cls}) · {nEnt} nesne ({nLps} yakalama ucu/iletkeni) · zemin kotu: profilin en alt noktası": "R = {R} m (Table 2, LPS {cls}) · {nEnt} objects ({nLps} air-terminations/conductors) · ground level: lowest point of the profile",
   "Köprü yayları (kürenin iki noktaya birden değdiği konumlar): {length}": "Bridging arcs (positions where the sphere touches two points at once): {length}",
-  "merkez x = {v1} m, kot {v2} m; değme noktaları kot {v3} m ve {v4} m; yay altı en düşük kot {v5} m": "centre x = {v1} m, level {v2} m; contact points at levels {v3} m and {v4} m; lowest level under the arc {v5} m",
-  "Yakalama ucu/iletkenine değme: {length} · yapıya değme: ": "Contacts with air-terminations/conductors: {length} · contacts with the structure: ",
   "YAPI KORUNUYOR": "STRUCTURE PROTECTED",
   "KORUNMASIZ NOKTA VAR": "UNPROTECTED POINTS EXIST",
-  "nokta: x = {v1} m, kot {v2} m": "point: x = {v1} m, level {v2} m",
-  "yüzey: x = {v1} … {v2} m, kot {v3} … {v4} m": "surface: x = {v1} … {v2} m, level {v3} … {v4} m",
   "Yıldırım kesit analizi (LPS {cls})": "Lightning section analysis (LPS {cls})",
   "Kesit: küre yapıya değmiyor — yapı korunan bölgede": "Section: the sphere does not touch the structure — structure within the protected zone",
-  "Kesit: küre yapıya {length} yerde değiyor (kırmızı)": "Section: the sphere touches the structure at {length} places (red)",
   "Yuvarlanan küre — kesit (YKKESIT)": "Rolling sphere — section (YKKESIT)",
   "Kesitte x yatay, y kot (çizim birimi → m: {tm}). {rod} / {cond} / {down} katmanındaki nesneler yakalama düzeni, diğerleri yapı sayılır.": "In the section x is horizontal, y is level (drawing unit → m: {tm}). Objects on layers {rod} / {cond} / {down} are treated as the air-termination system, all others as the structure.",
   "Profilin en alt kotunda yatay zemin ekle": "Add horizontal ground at the lowest level of the profile",
@@ -1163,21 +1151,14 @@
   "Zarfın kırık noktalarında küre iki engele birden değer: aradaki yay korunan bölgenin sınırıdır. Düşey yüzey boyunca kayan küre o yüzeye değer (R'den yüksek yapılarda yan darbe bölgesi). ": "At the kinks of the envelope the sphere touches two obstacles at once: the arc between them bounds the protected zone. A sphere sliding along a vertical surface touches that surface (side-flash zone on structures taller than R). ",
   "Küre yalnız yukarıdan erişebildiği konumlarda değerlendirilir; çıkma/saçak altı gibi yandan erişilen boşluklar hesaba katılmaz. Kesit 2B'dir: planda başka yöndeki uçların etkisi yoktur.": "The sphere is evaluated only where it can reach from above; cavities reached from the side, such as under overhangs/eaves, are not considered. The section is 2D: air-terminations in other directions in plan have no effect.",
   "YKAG: çatı sınırını (kapalı polyline) ve yakalama iletkenlerini seçip komutu çalıştırın": "YKAG: select the roof boundary (closed polyline) and the air-termination conductors, then run the command",
-  "İzin verilen göz w × w = {w} × {w} m (Tablo 2, LPS {cls}) · {length} iletken nesnesi{v5}": "Permitted mesh w × w = {w} × {w} m (Table 2, LPS {cls}) · {length} conductor objects{v5}",
   " ({cond} katmanından otomatik)": " (automatically from layer {cond})",
   "İletkenler kapalı göz oluşturmuyor (uçlar birleşmiyor ya da çevre iletkeni yok)": "The conductors do not form closed meshes (ends not joined or no perimeter conductor)",
-  "{length} göz · en büyük göz (en küçük çevreleyen dikdörtgen) ": "{length} meshes · largest mesh (minimum bounding rectangle) ",
-  "göz {v1} × {v2} m (alan {v3} m²) > {w} m": "mesh {v1} × {v2} m (area {v3} m²) > {w} m",
-  "Ağ dışında kalan çatı: {v1} m² (%{v2}) · çatı kenarının iletkenle örtülen kısmı %{v3}": "Roof outside the mesh: {v1} m² ({v2}%) · roof edge covered by conductors {v3}%",
   "AĞ YÖNTEMİ KOŞULU SAĞLANIYOR": "MESH METHOD CONDITION MET",
   "AĞ YÖNTEMİ KOŞULU SAĞLANMIYOR": "MESH METHOD CONDITION NOT MET",
   "Yıldırım ağ denetimi (LPS {cls})": "Lightning mesh check (LPS {cls})",
   "Ağ denetimi: uygun": "Mesh check: compliant",
-  "Ağ denetimi: {length} göz sınırı aşıyor, ağ dışı {v2} m²": "Mesh check: {length} meshes exceed the limit, {v2} m² outside the mesh",
   "Ağ (göz) denetimi (YKAG)": "Mesh check (YKAG)",
-  "Çatı {v1} m². Gözler yalnız iletkenlerin kapattığı yüzlerdir; göz boyutu, gözü çevreleyen en küçük alanlı dikdörtgenin kenarlarıdır (dikdörtgen gözde gerçek boyut).": "Roof {v1} m². Meshes are only the faces enclosed by conductors; the mesh size is the sides of the minimum-area rectangle enclosing the mesh (the true size for a rectangular mesh).",
   "Çatı kenarı çevre iletkeni sayılsın (ör. doğal bileşen olarak metal parapet örtüsü; boyut koşulları ayrıca sağlanmalı)": "Treat the roof edge as a perimeter conductor (e.g. metal parapet capping as a natural component; dimensional requirements must be met separately)",
-  "{length} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)": "Move {length} conductors to layer {cond} (quantities are taken from this layer)",
   "Bu çatıdaki önceki ağ denetimi çıktılarını sil": "Delete previous mesh check outputs on this roof",
   "Ağ yöntemi koşulu burada: her göz w × w içine sığmalı (Tablo 2) ve çatının tamamı gözlerle örtülmeli. Kenar iletkenleri çatı kenarına olabildiğince yakın döşenmelidir (DEHN kılavuzu). ": "Mesh method condition here: each mesh must fit within w × w (Table 2) and the whole roof must be covered by meshes. Edge conductors should be laid as close to the roof edge as possible (DEHN guide). ",
   "Eğimli çatıda göz boyutu plan izdüşümünde değil eğim yüzeyinde ölçülmelidir — bu denetim plan izdüşümünü kullanır. Çatı üstü yapılar ve iletkenlerin yere/ inişlere en az iki yoldan bağlanması ayrıca kontrol edilmelidir.": "On a pitched roof the mesh size must be measured on the sloped surface, not in plan projection — this check uses the plan projection. Rooftop structures and the connection of conductors to earth/down-conductors via at least two paths must be checked separately.",
@@ -1186,13 +1167,10 @@
   "Çevre P = {P} m · tipik aralık d = {d} m (Tablo 4, LPS {cls})": "Perimeter P = {P} m · typical spacing d = {d} m (Table 4, LPS {cls})",
   "Gerekli iniş sayısı n = max(2, ⌈P/d⌉) = max(2, ⌈{raw}⌉) = ": "Required number of down-conductors n = max(2, ⌈P/d⌉) = max(2, ⌈{raw}⌉) = ",
   " (yalıtılmamış YKS'de en az 2 iniş — 5.3.3)": " (at least 2 down-conductors for a non-isolated LPS — 5.3.3)",
-  "Yerleşim: {length} iniş, çevre boyunca en büyük aralık {v2} m": "Placement: {length} down-conductors, largest spacing along the perimeter {v2} m",
-  " ({corners} dışbükey köşe)": " ({corners} convex corners)",
   "Yerleşim gerekli sayının altında ({length} < {n})": "Placement is below the required number ({length} < {n})",
   "⚠ İniş boyu girilmedi: metrajda iniş iletkeni boyu hesaplanmaz": "⚠ Down-conductor length not entered: the down-conductor length is not included in the quantities",
   "İ{n}": "D{n}",
   "İniş iletkenleri ({length})": "Down-conductors ({length})",
-  "{length} iniş iletkeni yerleştirildi (gerekli en az {n})": "{length} down-conductors placed (at least {n} required)",
   "Yerleşim": "Placement",
   "Eşit aralık (başlangıç: seçilen köşe)": "Equal spacing (start: selected corner)",
   "Dışbükey köşeler + ara inişler (aralık ≤ d)": "Convex corners + intermediate down-conductors (spacing ≤ d)",
@@ -1227,7 +1205,6 @@
   "Not": "Note",
   "Bu satırlar genel \"Metraj / keşif özeti\" penceresinde de yer alır.": "These rows also appear in the general \"Bill of quantities / estimate summary\" window.",
   "Yıldırımdan korunma (IEC 62305-3)": "Lightning protection (IEC 62305-3)",
-  "Eşit yükseklikte iki uç için en büyük aralık d = 2r = {v1} m": "Maximum spacing for two air-terminations of equal height d = 2r = {v1} m",
   "p ≤ h UYGUN": "p ≤ h COMPLIANT",
   "p > h UYGUN DEĞİL": "p > h NOT COMPLIANT",
   "Çubuk yüksekliği h ve/veya uç aralığı d girin": "Enter rod height h and/or spacing d",
@@ -1260,31 +1237,24 @@
   "R1 = {R1} 1/yıl; {result} (YILDIRIMRISK)": "R1 = {R1} 1/year; {result} (YILDIRIMRISK)",
   "önerilen LPS {cls}": "recommended LPS {cls}",
   "Yuvarlanan küre — plan (LPS {cls}, R = {R} m)": "Rolling sphere — plan (LPS {cls}, R = {R} m)",
-  "{nRods} yakalama çubuğu ({v2}), {v3}r = √(2Rh − h²). Komşu uç çifti {pairs}, p = R − √(R² − (d/2)²) > h olan {pairsBad}. ": "{nRods} air-termination rods ({v2}), {v3}r = √(2Rh − h²). Adjacent rod pairs {pairs}, with p = R − √(R² − (d/2)²) > h: {pairsBad}. ",
   "çatı referans düzlemi +{refZ} m, ": "roof reference plane +{refZ} m, ",
-  "Çatı {roofArea} m², korunmayan {area} m² (%{v3}).": "Roof {roofArea} m², unprotected {area} m² ({v3}%).",
   "Çatı referans düzlemi yuvarlanan küreye karşı korunuyor.": "The roof reference plane is protected against the rolling sphere.",
   "Çatıda korunmayan alan var.": "There is an unprotected area on the roof.",
   "Yuvarlanan küre — kesit (LPS {cls}, R = {R} m)": "Rolling sphere — section (LPS {cls}, R = {R} m)",
   "Profil yüksekliği {height} m; köprü yayı {bridges}, yakalama düzenine değme {nLps}, yapıya değme {nStruct}.": "Profile height {height} m; bridging arcs {bridges}, contacts with the air-termination system {nLps}, contacts with the structure {nStruct}.",
   "Kesitte küre yapıya değmiyor.": "In the section the sphere does not touch the structure.",
-  "Kesitte küre yapıya {nStruct} yerde değiyor.": "In the section the sphere touches the structure at {nStruct} places.",
   "Ağ (göz) yöntemi (LPS {cls}, w = {w} × {w} m)": "Mesh method (LPS {cls}, w = {w} × {w} m)",
-  "{cells} göz, en büyük {maxA} × {maxB} m; sınırı aşan {bad}; ağ dışı çatı {uncovered} m² / {roofArea} m²; kenar örtüsü %{v7}{v8}.": "{cells} meshes, largest {maxA} × {maxB} m; exceeding the limit {bad}; roof outside the mesh {uncovered} m² / {roofArea} m²; edge coverage {v7}%{v8}.",
   " (çatı kenarı çevre iletkeni sayıldı)": " (roof edge treated as perimeter conductor)",
   "Ağ yöntemi koşulu sağlanıyor.": "The mesh method condition is met.",
   "Ağ yöntemi koşulu sağlanmıyor.": "The mesh method condition is not met.",
   "İniş iletkenleri (LPS {cls})": "Down-conductors (LPS {cls})",
-  "Çevre P = {P} m, d = {d} m → n = max(2; P/d yukarı yuvarlanır) = {nReq}; yerleştirilen {n} ({v5}), en büyük aralık {maxGap} m{v7}.": "Perimeter P = {P} m, d = {d} m → n = max(2; P/d rounded up) = {nReq}; placed {n} ({v5}), largest spacing {maxGap} m{v7}.",
   "köşeler + ara inişler": "corners + intermediate down-conductors",
   "eşit aralık": "equal spacing",
   ", iniş boyu {Hb} m": ", down-conductor length {Hb} m",
   "Ayırma mesafesi (6.3, Denk. 4)": "Separation distance (6.3, Eq. 4)",
-  "s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Tablo 10, km {v6}, kc {v7})": "s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Table 10, km {v6}, kc {v7})",
   "üretici verisi": "manufacturer data",
   "Tablo 11": "Table 11",
   "kullanıcı girdisi": "user input",
-  "Tablo 12, n = {v1}": "Table 12, n = {v1}",
   "; mevcut d = {dist} m — {result}": "; actual d = {dist} m — {result}",
   "Metraj kalemi": "Quantity item",
   "Kabuller: tüm uçlar düz çatı referans düzleminde; yükseklikler bu düzlemden. ": "Assumptions: all air-terminations on a flat roof reference plane; heights measured from this plane. ",
@@ -1306,14 +1276,15 @@
   "3B görünümde duvarlar (En, içe bakan)": "Walls in the 3D view (En, facing inwards)",
   "Duvar yüksekliği [m] (boş: en yüksek armatür)": "Wall height [m] (empty: highest luminaire)",
   "sahte renk önizleme": "false colour preview",
-  "{name} — {source} · {nx}×{ny} düğüm · {unit}": "{name} — {source} · {nx}×{ny} nodes · {unit}",
   "Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · U0 {U0} · ölçek {min}…{max} ({mode}{steps})": "Emin {Emin} · Eavg {Eavg} · Emax {Emax} lx · U0 {U0} · scale {min}…{max} ({mode}{steps})",
   "doğrusal": "linear",
-  ", {n} kademe": ", {n} steps",
+  ", {n} kademe": {
+    "one": ", {n} step",
+    "other": ", {n} steps"
+  },
   "sahte renk {name}": "false colour {name}",
   "Yazılacak 2B nesne yok (2B çıktı: Yok, lejant kapalı)": "No 2D objects to write (2D output: None, legend off)",
   "Sahte renk: {name}": "False colour: {name}",
-  "Sahte renk: {length} nesne {L_RENK} katmanına yazıldı{note}": "False colour: {length} objects written to layer {L_RENK}{note}",
   "Sahte renk — aydınlık düzeyi dağılımı": "False colour — illuminance distribution",
   "Renkler son FOTOMETRİ ızgarasından (hesap noktası değerleri) üretilir; SOLID hücreleri hücre merkezli ızgara hücreleridir, aynı renkli komşu hücreler birleştirilir (sürekli ölçekte 64 renk kademesi). Raster resim değerleri düğümler arasında çift doğrusal enterpole eder ve DXF’e yazılmaz. 3B gösterim (çalışma düzlemi, duvarlar) 3B görünüm açıkken güncellenir; duvarlar yalnız doğrudan bileşen ve içe bakan yüzey normaliyle hesaplanır.": "Colours are generated from the latest FOTOMETRİ grid (calculation point values); SOLID cells are cell-centred grid cells, adjacent cells of the same colour are merged (64 colour steps on a continuous scale). The raster image interpolates values bilinearly between nodes and is not written to DXF. The 3D display (working plane, walls) is updated while the 3D view is open; walls are calculated with the direct component only and an inward-facing surface normal.",
   "3B gösterim güncellendi (3B görünüm açıksa)": "3D display updated (if the 3D view is open)",
@@ -1336,7 +1307,6 @@
   "Çizilecek düzey yok": "No levels to draw",
   "Eğri bulunamadı": "No contours found",
   "Eş aydınlık eğrileri: {name}": "Isolux contours: {name}",
-  "{curves} eğri, {length} nesne {L_ISO} katmanına yazıldı": "{curves} contours, {length} objects written to layer {L_ISO}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "Isolux contours — enhanced",
   "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Contours are found with marching squares and smoothed with Chaikin corner cutting (end points are kept; this is a visual enhancement, contours shift by at most about half a grid spacing). The Ē line is drawn 0.50 mm thick, the ratio·Ē line 0.35 mm. The 0.6 ratio is a U0 limit common in EN 12464-1 tables — the value applicable to the room must be verified against the standard.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "Luminous intensity distribution (polar / Cartesian / cone)…",
@@ -1354,7 +1324,6 @@
   "Koni yükseklikleri [m]": "Cone heights [m]",
   "Çizimdeki boyut [m] (yarıçap / genişlik)": "Size in drawing [m] (radius / width)",
   "Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin": "No luminaire types — load a photometric file in the FOTOMETRİ dialog or choose a file with “Preview from file”",
-  "En büyük değer {Imax} {unit} · eksen {max} ({length} halka) · {basis}": "Maximum value {Imax} {unit} · axis {max} ({length} rings) · {basis}",
   "Okunamayan C düzlemi girdisi yok sayıldı: {ignored}{fallback}": "Unreadable C-plane entries ignored: {ignored}{fallback}",
   " — varsayılan çiftler ({pairs}) kullanılıyor": " — using default pairs ({pairs})",
   "Koni diyagramı yalnız SVG olarak kaydedilir": "The cone diagram can only be saved as SVG",
@@ -1365,10 +1334,8 @@
   "Çizime yerleştir": "Place in drawing",
   "LVK — diyagramın yerini seçin (polar: merkez, kartezyen: sol alt köşe; Enter: iptal)": "LVK — pick the diagram position (polar: centre, Cartesian: lower-left corner; Enter: cancel)",
   "Önce LVK komutuyla bir diyagram hazırlayın": "Prepare a diagram with the LVK command first",
-  "LVK: {length} nesne {L_LVK} katmanına yazıldı": "LVK: {length} objects written to layer {L_LVK}",
   "LVK yerleştirme iptal edildi": "LVK placement cancelled",
   "Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın": "The luminaire scene could not be built (photometric types missing from the project?) — recalculate with FOTOMETRİ",
-  "Fotometrik katı {state} ({length} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir": "Photometric solid {state} ({length} luminaires, scale {size} m = Imax) — shown in the 3D view",
   "Fotometrik katı (3B) aç / kapat": "Photometric solid (3D) on / off",
   ", n−1 yedekli": ", n−1 redundant",
   "Kablolar": "Cables",
@@ -1950,5 +1917,126 @@
   "{n} sürücü eklendi{errors}": {
     "one": "{n} driver added{errors}",
     "other": "{n} drivers added{errors}"
+  },
+  "h = {k} m ({n} adet): r = √(2·{R}·{k} − {k}²) = {r}": {
+    "one": "h = {k} m ({n} pc): r = √(2·{R}·{k} − {k}²) = {r}",
+    "other": "h = {k} m ({n} pcs): r = √(2·{R}·{k} − {k}²) = {r}"
+  },
+  "Çatı alanı {roof} m², korunmayan alan {unprotected}": "Roof area {roof} m², unprotected area {unprotected}",
+  "Yakalama ucu/iletkenine değme: {lps} · yapıya değme: {struct}": "Contacts with air-terminations/conductors: {lps} · contacts with the structure: {struct}",
+  "{n}. çubuk: h = {hM} m, referans düzleminde koruma yarıçapı r = √(2Rh − h²) = {r} m (R = {R} m)": "Rod {n}: h = {hM} m, protection radius on the reference plane r = √(2Rh − h²) = {r} m (R = {R} m)",
+  "R = {R} m (Tablo 2, LPS {cls}) · {n} çubuk{auto}": {
+    "one": "R = {R} m (Table 2, LPS {cls}) · {n} rod{auto}",
+    "other": "R = {R} m (Table 2, LPS {cls}) · {n} rods{auto}"
+  },
+  ", en büyük uç aralığı 2r = {spacing} m": ", maximum rod spacing 2r = {spacing} m",
+  "Uç {i}–{j}: d = {d} m, p = R − √(R² − (d/2)²) = {p} m > h = {h} m": "Rods {i}–{j}: d = {d} m, p = R − √(R² − (d/2)²) = {p} m > h = {h} m",
+  "… ve {n} çift daha": {
+    "one": "… and {n} more pair",
+    "other": "… and {n} more pairs"
+  },
+  "En büyük komşu aralık d = {dmax} m → bu aralık için gereken uç yüksekliği h ≥ p = {p}": "Largest adjacent spacing d = {dmax} m → required rod height for this spacing h ≥ p = {p}",
+  "Plan analizi: korunmayan {area} m² (%{pct}), {n} çiftte p > h": {
+    "one": "Plan analysis: unprotected {area} m² ({pct}%), p > h for {n} pair",
+    "other": "Plan analysis: unprotected {area} m² ({pct}%), p > h for {n} pairs"
+  },
+  "Çatı: {A} m², çevre {P} m · çubuklar: {rods} (yükseklikler çatı referans düzleminden, YK_H özniteliği)": "Roof: {A} m², perimeter {P} m · rods: {rods} (heights from the roof reference plane, YK_H attribute)",
+  "merkez x = {x} m, kot {z} m; değme noktaları kot {z1} m ve {z2} m; yay altı en düşük kot {zmin} m": "centre x = {x} m, level {z} m; contact points at levels {z1} m and {z2} m; lowest level under the arc {zmin} m",
+  "nokta: x = {x} m, kot {z} m": "point: x = {x} m, level {z} m",
+  "yüzey: x = {x1} … {x2} m, kot {z1} … {z2} m": "surface: x = {x1} … {x2} m, level {z1} … {z2} m",
+  "İzin verilen göz w × w = {w} × {w} m (Tablo 2, LPS {cls}) · {n} iletken nesnesi{auto}": {
+    "one": "Permitted mesh w × w = {w} × {w} m (Table 2, LPS {cls}) · {n} conductor object{auto}",
+    "other": "Permitted mesh w × w = {w} × {w} m (Table 2, LPS {cls}) · {n} conductor objects{auto}"
+  },
+  "göz {a} × {b} m (alan {area} m²) > {w} m": "mesh {a} × {b} m (area {area} m²) > {w} m",
+  "Ağ dışında kalan çatı: {area} m² (%{pct}) · çatı kenarının iletkenle örtülen kısmı %{edge}": "Roof outside the mesh: {area} m² ({pct}%) · roof edge covered by conductors {edge}%",
+  "Ağ denetimi: {n} göz sınırı aşıyor, ağ dışı {area} m²": {
+    "one": "Mesh check: {n} mesh exceeds the limit, {area} m² outside the mesh",
+    "other": "Mesh check: {n} meshes exceed the limit, {area} m² outside the mesh"
+  },
+  "Çatı {area} m². Gözler yalnız iletkenlerin kapattığı yüzlerdir; göz boyutu, gözü çevreleyen en küçük alanlı dikdörtgenin kenarlarıdır (dikdörtgen gözde gerçek boyut).": "Roof {area} m². Meshes are only the faces enclosed by conductors; the mesh size is the sides of the minimum-area rectangle enclosing the mesh (the true size for a rectangular mesh).",
+  "Yerleşim: {n} iniş, çevre boyunca en büyük aralık {spacing} m": {
+    "one": "Placement: {n} down-conductor, largest spacing along the perimeter {spacing} m",
+    "other": "Placement: {n} down-conductors, largest spacing along the perimeter {spacing} m"
+  },
+  "Eşit yükseklikte iki uç için en büyük aralık d = 2r = {spacing} m": "Maximum spacing for two air-terminations of equal height d = 2r = {spacing} m",
+  "{n} yakalama çubuğu ({heights}), {ref}r = √(2Rh − h²). Komşu uç çifti {pairs}, p = R − √(R² − (d/2)²) > h olan {pairsBad}. ": {
+    "one": "{n} air-termination rod ({heights}), {ref}r = √(2Rh − h²). Adjacent rod pairs {pairs}, with p = R − √(R² − (d/2)²) > h: {pairsBad}. ",
+    "other": "{n} air-termination rods ({heights}), {ref}r = √(2Rh − h²). Adjacent rod pairs {pairs}, with p = R − √(R² − (d/2)²) > h: {pairsBad}. "
+  },
+  "Çatı {roofArea} m², korunmayan {area} m² (%{pct}).": "Roof {roofArea} m², unprotected {area} m² ({pct}%).",
+  "{n} göz, en büyük {maxA} × {maxB} m; sınırı aşan {bad}; ağ dışı çatı {uncovered} m² / {roofArea} m²; kenar örtüsü %{edge}{edgeNote}.": {
+    "one": "{n} mesh, largest {maxA} × {maxB} m; exceeding the limit {bad}; roof outside the mesh {uncovered} m² / {roofArea} m²; edge coverage {edge}%{edgeNote}.",
+    "other": "{n} meshes, largest {maxA} × {maxB} m; exceeding the limit {bad}; roof outside the mesh {uncovered} m² / {roofArea} m²; edge coverage {edge}%{edgeNote}."
+  },
+  "Çevre P = {P} m, d = {d} m → n = max(2; P/d yukarı yuvarlanır) = {nReq}; yerleştirilen {n} ({mode}), en büyük aralık {maxGap} m{height}.": "Perimeter P = {P} m, d = {d} m → n = max(2; P/d rounded up) = {nReq}; placed {n} ({mode}), largest spacing {maxGap} m{height}.",
+  "s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Tablo 10, km {kmSrc}, kc {kcSrc})": "s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Table 10, km {kmSrc}, kc {kcSrc})",
+  "Tablo 12, n = {n}": "Table 12, n = {n}",
+  "Kesit: küre yapıya {n} yerde değiyor (kırmızı)": {
+    "one": "Section: the sphere touches the structure at {n} place (red)",
+    "other": "Section: the sphere touches the structure at {n} places (red)"
+  },
+  "{n} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)": {
+    "one": "Move {n} conductor to layer {cond} (quantities are taken from this layer)",
+    "other": "Move {n} conductors to layer {cond} (quantities are taken from this layer)"
+  },
+  " ({n} dışbükey köşe)": {
+    "one": " ({n} convex corner)",
+    "other": " ({n} convex corners)"
+  },
+  "{n} iniş iletkeni yerleştirildi (gerekli en az {req})": {
+    "one": "{n} down-conductor placed (at least {req} required)",
+    "other": "{n} down-conductors placed (at least {req} required)"
+  },
+  "R = {R} m (Tablo 2, LPS {cls}) · {objects} ({lps}) · zemin kotu: profilin en alt noktası": "R = {R} m (Table 2, LPS {cls}) · {objects} ({lps}) · ground level: lowest point of the profile",
+  "{n} yakalama ucu/iletkeni": {
+    "one": "{n} air-termination/conductor",
+    "other": "{n} air-terminations/conductors"
+  },
+  "Kesitte küre yapıya {n} yerde değiyor.": {
+    "one": "In the section the sphere touches the structure at {n} place.",
+    "other": "In the section the sphere touches the structure at {n} places."
+  },
+  "{n} göz · en büyük göz (en küçük çevreleyen dikdörtgen) {size}": {
+    "one": "{n} mesh · largest mesh (minimum bounding rectangle) {size}",
+    "other": "{n} meshes · largest mesh (minimum bounding rectangle) {size}"
+  },
+  "Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde": {
+    "one": "Safety sign coverage {label}: {covered}/{n} route point within viewing distance",
+    "other": "Safety sign coverage {label}: {covered}/{n} route points within viewing distance"
+  },
+  "{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}": "{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · engine: {engineLabel}",
+  "{n} armatür tipi": {
+    "one": "{n} luminaire type",
+    "other": "{n} luminaire types"
+  },
+  "{n} mahal": {
+    "one": "{n} room",
+    "other": "{n} rooms"
+  },
+  "{name} — {source} · {nx}×{n} düğüm · {unit}": {
+    "one": "{name} — {source} · {nx}×{n} node · {unit}",
+    "other": "{name} — {source} · {nx}×{n} nodes · {unit}"
+  },
+  "Sahte renk: {n} nesne {L_RENK} katmanına yazıldı{note}": {
+    "one": "False colour: {n} object written to layer {L_RENK}{note}",
+    "other": "False colour: {n} objects written to layer {L_RENK}{note}"
+  },
+  "{curves}, {objects} {L_ISO} katmanına yazıldı": "{curves}, {objects} written to layer {L_ISO}",
+  "{n} eğri": {
+    "one": "{n} contour",
+    "other": "{n} contours"
+  },
+  "En büyük değer {Imax} {unit} · eksen {max} ({n} halka) · {basis}": {
+    "one": "Maximum value {Imax} {unit} · axis {max} ({n} ring) · {basis}",
+    "other": "Maximum value {Imax} {unit} · axis {max} ({n} rings) · {basis}"
+  },
+  "LVK: {n} nesne {L_LVK} katmanına yazıldı": {
+    "one": "LVK: {n} object written to layer {L_LVK}",
+    "other": "LVK: {n} objects written to layer {L_LVK}"
+  },
+  "Fotometrik katı {state} ({n} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir": {
+    "one": "Photometric solid {state} ({n} luminaire, scale {size} m = Imax) — shown in the 3D view",
+    "other": "Photometric solid {state} ({n} luminaires, scale {size} m = Imax) — shown in the 3D view"
   }
 }

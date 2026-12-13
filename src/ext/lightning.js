@@ -21,7 +21,7 @@ import { lpsFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
-import { t, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI } from '../i18n.js';
+import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI } from '../i18n.js';
 
 const KEY = 'lightning';
 /** Başlangıç değerleri: LPS sınıfı ve çubuk yüksekliği yalnız ÖRNEKTİR (proje girdisi); diğerleri boş başlar */
@@ -75,6 +75,8 @@ export function rodsOf(id, e) {
   }
   return out;
 }
+/** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
+const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const clsLabel = (c) => t('LPS {c} (R = {R} m, göz {w} × {w} m)', { c, R: LPS[c].R, w: LPS[c].w });
 function clsSelect(st, onChange) {
   const { h } = getHost();
@@ -209,9 +211,9 @@ registerTool('lps_rodplace', (ed) => {
       getHost().renderLayers?.();
       n++;
       const c = lpsClass(st.cls);
-      ed.app.message(t('{n}. çubuk: h = {hM} m, referans düzleminde koruma yarıçapı r = √(2Rh − h²) = {v3} m (R = {R} m)', { n, hM: fmtN(hM, 2), v3: fmtN(protectedRadius(c.R, hM), 2), R: c.R }));
+      ed.app.message(t('{n}. çubuk: h = {hM} m, referans düzleminde koruma yarıçapı r = √(2Rh − h²) = {r} m (R = {R} m)', { n, hM: fmtN(hM, 2), r: fmtN(protectedRadius(c.R, hM), 2), R: c.R }));
     },
-    finish() { ed.finishTool(n ? t('{n} yakalama çubuğu yerleştirildi ({rod})', { n, rod: LAYERS.rod }) : null); },
+    finish() { ed.finishTool(n ? tn('{n} yakalama çubuğu yerleştirildi ({rod})', n, { rod: LAYERS.rod }) : null); },
     preview(ctx, r, cur) {
       const c = lpsClass(st.cls), tm = toM();
       if (!c || !(tm > 0)) return;
@@ -260,18 +262,18 @@ function planDialog(ring, rods, auto) {
       const c = lpsClass(st.cls);
       res = planAnalysis(ring, rods.map((r) => ({ x: r.x, y: r.y, h: r.hM > 0 ? r.hM / tm : 0 })), c.R / tm);
       if (!res.ok) { out.replaceChildren(...res.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
-      const rows = [h('div', {}, t('R = {R} m (Tablo 2, LPS {cls}) · {length} çubuk{v4}', { R: c.R, cls: st.cls, length: rods.length, v4: auto ? t(' (çatı içindekiler otomatik alındı)') : '' }))];
+      const rows = [h('div', {}, tn('R = {R} m (Tablo 2, LPS {cls}) · {n} çubuk{auto}', rods.length, { R: c.R, cls: st.cls, auto: auto ? t(' (çatı içindekiler otomatik alındı)') : '' }))];
       for (const [k, n] of hs) {
         const hM = num(k);
-        rows.push(h('div', {}, t('h = {k} m ({n} adet): r = √(2·{R}·{k} − {k}²) = ', { k, n, R: c.R }), h('b', {}, `${hM > 0 ? fmt(protectedRadius(c.R, hM), 2) : '—'} m`), hM > 0 ? t(', en büyük uç aralığı 2r = {v1} m', { v1: fmt(maxSpacing(c.R, hM), 2) }) : ''));
+        rows.push(h('div', {}, ...boldIn(h, tn('h = {k} m ({n} adet): r = √(2·{R}·{k} − {k}²) = {r}', n, { k, R: c.R, r: '\u0001' }), `${hM > 0 ? fmt(protectedRadius(c.R, hM), 2) : '—'} m`), hM > 0 ? t(', en büyük uç aralığı 2r = {spacing} m', { spacing: fmt(maxSpacing(c.R, hM), 2) }) : ''));
       }
       const bad = res.pairs.filter((p) => !p.ok);
       rows.push(h('div', { style: 'margin-top:6px;font-weight:700' }, t('Komşu uç çiftleri: {length}, p ≤ h sağlanmayan: {length2}', { length: res.pairs.length, length2: bad.length })));
-      for (const p of bad.slice(0, 12)) rows.push(h('div', { class: 'bad' }, t('Uç {v1}–{v2}: d = {v3} m, p = R − √(R² − (d/2)²) = {v4} m > h = {v5} m', { v1: p.i + 1, v2: p.j + 1, v3: fmt(p.d * tm, 2), v4: isFinite(p.p) ? fmt(p.p * tm, 3) : '∞ (d/2 > R)', v5: fmt(p.h * tm, 2) })));
-      if (bad.length > 12) rows.push(h('div', { class: 'muted' }, t('… ve {v1} çift daha', { v1: bad.length - 12 })));
+      for (const p of bad.slice(0, 12)) rows.push(h('div', { class: 'bad' }, t('Uç {i}–{j}: d = {d} m, p = R − √(R² − (d/2)²) = {p} m > h = {h} m', { i: p.i + 1, j: p.j + 1, d: fmt(p.d * tm, 2), p: isFinite(p.p) ? fmt(p.p * tm, 3) : '∞ (d/2 > R)', h: fmt(p.h * tm, 2) })));
+      if (bad.length > 12) rows.push(h('div', { class: 'muted' }, tn('… ve {n} çift daha', bad.length - 12)));
       const dmax = res.pairs.reduce((m, p) => Math.max(m, p.d), 0) * tm;
-      if (dmax > 0) rows.push(h('div', { class: 'muted' }, t('En büyük komşu aralık d = {dmax} m → bu aralık için gereken uç yüksekliği h ≥ p = {v2}', { dmax: fmt(dmax, 2), v2: isFinite(sphereSag(c.R, dmax)) ? fmt(sphereSag(c.R, dmax), 3) + ' m' : '— (d/2 > R)' })));
-      rows.push(h('div', { style: 'margin-top:6px' }, t('Çatı alanı {v1} m², korunmayan alan ', { v1: fmt(res.roofArea * tm * tm, 2) }), h('b', {}, `${fmt(res.area * tm * tm, 2)} m² (%${fmt(res.ratio * 100, 2)})`), '  ', okSpan(res.protected, t('ÇATI KORUNUYOR'), t('KORUNMAYAN ALAN VAR'))));
+      if (dmax > 0) rows.push(h('div', { class: 'muted' }, t('En büyük komşu aralık d = {dmax} m → bu aralık için gereken uç yüksekliği h ≥ p = {p}', { dmax: fmt(dmax, 2), p: isFinite(sphereSag(c.R, dmax)) ? fmt(sphereSag(c.R, dmax), 3) + ' m' : '— (d/2 > R)' })));
+      rows.push(h('div', { style: 'margin-top:6px' }, ...boldIn(h, t('Çatı alanı {roof} m², korunmayan alan {unprotected}', { roof: fmt(res.roofArea * tm * tm, 2), unprotected: '\u0001' }), `${fmt(res.area * tm * tm, 2)} m² (%${fmt(res.ratio * 100, 2)})`), '  ', okSpan(res.protected, t('ÇATI KORUNUYOR'), t('KORUNMAYAN ALAN VAR'))));
       for (const w of res.warnings) rows.push(h('div', { style: 'color:#c98a00' }, '⚠ ' + w));
       out.replaceChildren(...rows);
     };
@@ -288,14 +290,14 @@ function planDialog(ring, rods, auto) {
         ratio: res.ratio, pairs: res.pairs.length, pairsBad: res.pairsBad, refZ: num(st.refZ) >= 0 ? num(st.refZ) : null, protected: res.protected };
       st.report = true; persist();
       H.renderLayers?.();
-      H.toast(t('Plan analizi: korunmayan {v1} m² (%{v2}), {pairsBad} çiftte p > h', { v1: fmt(res.area * tm * tm, 2), v2: fmt(res.ratio * 100, 2), pairsBad: res.pairsBad }), !res.protected);
+      H.toast(tn('Plan analizi: korunmayan {area} m² (%{pct}), {n} çiftte p > h', res.pairsBad, { area: fmt(res.area * tm * tm, 2), pct: fmt(res.ratio * 100, 2) }), !res.protected);
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
     g.append(h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, calc));
     g.append(h('label', { title: t('Çatının (referans düzleminin) kotu; nota ve iniş boyu önerisine yazılır') }, t('Çatı referans düzlemi kotu [m]')), numInput(st, 'refZ', { placeholder: t('ör. 12') }));
     f.append(h('h2', {}, t('Yuvarlanan küre — plan (YKPLAN)')),
-      h('div', { class: 'muted', style: 'font-size:12px' }, t('Çatı: {A} m², çevre {P} m · çubuklar: {v3} (yükseklikler çatı referans düzleminden, YK_H özniteliği)', { A: fmt(A, 2), P: fmt(P, 2), v3: [...hs].map(([k, n]) => `h = ${k} m × ${n}`).join(', ') || t('yok') })),
+      h('div', { class: 'muted', style: 'font-size:12px' }, t('Çatı: {A} m², çevre {P} m · çubuklar: {rods} (yükseklikler çatı referans düzleminden, YK_H özniteliği)', { A: fmt(A, 2), P: fmt(P, 2), rods: [...hs].map(([k, n]) => `h = ${k} m × ${n}`).join(', ') || t('yok') })),
       g, out,
       checkbox(true, t('Bu çatıdaki önceki plan analizi çıktılarını sil'), (v) => { delOld = v; }),
       h('p', { class: 'note' }, t('Her çubuğun referans düzleminde koruduğu daire r = √(2Rh − h²) (h ≥ R ise r = R); korunmayan alan = çatı − dairelerin birleşimi (kesin, Green teoremi). ')
@@ -327,7 +329,7 @@ registerTool('lps_secrodplace', (ed) => {
       getHost().renderLayers?.();
       n++;
     },
-    finish() { ed.finishTool(n ? t('{n} kesit yakalama ucu çizildi ({rod})', { n, rod: LAYERS.rod }) : null); },
+    finish() { ed.finishTool(n ? tn('{n} kesit yakalama ucu çizildi ({rod})', n, { rod: LAYERS.rod }) : null); },
     preview(ctx, r, cur) { const tm = toM(); if (tm > 0 && +st.hRod > 0) linePath(ctx, r, [cur, [cur[0], cur[1] + +st.hRod / tm]]); },
   };
 });
@@ -366,13 +368,13 @@ function sectionDialog(segs, nEnt, nLps) {
       res = sectionAnalysis(segs, c.R / tm, { ground });
       if (!res.ok) { out.replaceChildren(...res.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
       const z = (y) => fmt(nz((y - res.groundY) * tm, 2), 2);
-      const rows = [h('div', {}, t('R = {R} m (Tablo 2, LPS {cls}) · {nEnt} nesne ({nLps} yakalama ucu/iletkeni) · zemin kotu: profilin en alt noktası', { R: c.R, cls: st.cls, nEnt, nLps }))];
+      const rows = [h('div', {}, t('R = {R} m (Tablo 2, LPS {cls}) · {objects} ({lps}) · zemin kotu: profilin en alt noktası', { R: c.R, cls: st.cls, objects: tn('{n} nesne', nEnt), lps: tn('{n} yakalama ucu/iletkeni', nLps) }))];
       rows.push(h('div', {}, t('Köprü yayları (kürenin iki noktaya birden değdiği konumlar): {length}', { length: res.bridges.length })));
-      for (const b of res.bridges.slice(0, 10)) rows.push(h('div', { class: 'muted' }, t('merkez x = {v1} m, kot {v2} m; değme noktaları kot {v3} m ve {v4} m; yay altı en düşük kot {v5} m', { v1: fmt(nz((b.c[0] - res.xmin) * tm, 2), 2), v2: z(b.c[1]), v3: z(b.t1[1]), v4: z(b.t2[1]), v5: z(b.c[1] - b.r) })));
-      rows.push(h('div', { style: 'margin-top:6px' }, t('Yakalama ucu/iletkenine değme: {length} · yapıya değme: ', { length: res.lpsTouches.length }), h('b', {}, String(res.structTouches.length)), '  ', okSpan(res.protected, t('YAPI KORUNUYOR'), t('KORUNMASIZ NOKTA VAR'))));
+      for (const b of res.bridges.slice(0, 10)) rows.push(h('div', { class: 'muted' }, t('merkez x = {x} m, kot {z} m; değme noktaları kot {z1} m ve {z2} m; yay altı en düşük kot {zmin} m', { x: fmt(nz((b.c[0] - res.xmin) * tm, 2), 2), z: z(b.c[1]), z1: z(b.t1[1]), z2: z(b.t2[1]), zmin: z(b.c[1] - b.r) })));
+      rows.push(h('div', { style: 'margin-top:6px' }, ...boldIn(h, t('Yakalama ucu/iletkenine değme: {lps} · yapıya değme: {struct}', { lps: res.lpsTouches.length, struct: '\u0001' }), String(res.structTouches.length)), '  ', okSpan(res.protected, t('YAPI KORUNUYOR'), t('KORUNMASIZ NOKTA VAR'))));
       for (const tc of res.structTouches.slice(0, 12)) {
-        rows.push(h('div', { class: 'bad' }, tc.k === 'pt' ? t('nokta: x = {v1} m, kot {v2} m', { v1: fmt(nz((tc.p[0] - res.xmin) * tm, 2), 2), v2: z(tc.p[1]) })
-          : t('yüzey: x = {v1} … {v2} m, kot {v3} … {v4} m', { v1: fmt(nz((tc.a[0] - res.xmin) * tm, 2), 2), v2: fmt(nz((tc.b[0] - res.xmin) * tm, 2), 2), v3: z(tc.a[1]), v4: z(tc.b[1]) })));
+        rows.push(h('div', { class: 'bad' }, tc.k === 'pt' ? t('nokta: x = {x} m, kot {z} m', { x: fmt(nz((tc.p[0] - res.xmin) * tm, 2), 2), z: z(tc.p[1]) })
+          : t('yüzey: x = {x1} … {x2} m, kot {z1} … {z2} m', { x1: fmt(nz((tc.a[0] - res.xmin) * tm, 2), 2), x2: fmt(nz((tc.b[0] - res.xmin) * tm, 2), 2), z1: z(tc.a[1]), z2: z(tc.b[1]) })));
       }
       for (const w of res.warnings) rows.push(h('div', { style: 'color:#c98a00' }, '⚠ ' + w));
       out.replaceChildren(...rows);
@@ -390,7 +392,7 @@ function sectionDialog(segs, nEnt, nLps) {
       st.last.section = { cls: st.cls, R: c.R, bridges: res.bridges.length, nStruct: res.structTouches.length, nLps: res.lpsTouches.length, protected: res.protected, height: (Math.max(...pts.map((p) => p[1])) - res.groundY) * tm };
       st.report = true; persist();
       H.renderLayers?.();
-      H.toast(res.protected ? t('Kesit: küre yapıya değmiyor — yapı korunan bölgede') : t('Kesit: küre yapıya {length} yerde değiyor (kırmızı)', { length: res.structTouches.length }), !res.protected);
+      H.toast(res.protected ? t('Kesit: küre yapıya değmiyor — yapı korunan bölgede') : tn('Kesit: küre yapıya {n} yerde değiyor (kırmızı)', res.structTouches.length), !res.protected);
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
@@ -453,13 +455,13 @@ function meshDialog(ring, condIds, auto) {
       const c = lpsClass(st.cls);
       res = meshAnalysis(ring, edgeAsCond ? [...edgeSegs, ...segs] : segs, c.w / tm);
       if (!res.ok) { out.replaceChildren(...res.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
-      const rows = [h('div', {}, t('İzin verilen göz w × w = {w} × {w} m (Tablo 2, LPS {cls}) · {length} iletken nesnesi{v5}', { w: c.w, cls: st.cls, length: condIds.length, v5: auto ? t(' ({cond} katmanından otomatik)', { cond: LAYERS.cond }) : '' }))];
+      const rows = [h('div', {}, tn('İzin verilen göz w × w = {w} × {w} m (Tablo 2, LPS {cls}) · {n} iletken nesnesi{auto}', condIds.length, { w: c.w, cls: st.cls, auto: auto ? t(' ({cond} katmanından otomatik)', { cond: LAYERS.cond }) : '' }))];
       if (!res.cells.length) rows.push(h('div', { class: 'bad' }, t('İletkenler kapalı göz oluşturmuyor (uçlar birleşmiyor ya da çevre iletkeni yok)')));
       else {
-        rows.push(h('div', {}, t('{length} göz · en büyük göz (en küçük çevreleyen dikdörtgen) ', { length: res.cells.length }), h('b', {}, `${fmt(res.maxA * tm, 2)} × ${fmt(res.maxB * tm, 2)} m`), `  `, okSpan(!res.badCells.length)));
-        for (const cl of res.badCells.slice(0, 10)) rows.push(h('div', { class: 'bad' }, t('göz {v1} × {v2} m (alan {v3} m²) > {w} m', { v1: fmt(cl.a * tm, 2), v2: fmt(cl.b * tm, 2), v3: fmt(cl.area * tm * tm, 1), w: c.w })));
+        rows.push(h('div', {}, ...boldIn(h, tn('{n} göz · en büyük göz (en küçük çevreleyen dikdörtgen) {size}', res.cells.length, { size: '\u0001' }), `${fmt(res.maxA * tm, 2)} × ${fmt(res.maxB * tm, 2)} m`), `  `, okSpan(!res.badCells.length)));
+        for (const cl of res.badCells.slice(0, 10)) rows.push(h('div', { class: 'bad' }, t('göz {a} × {b} m (alan {area} m²) > {w} m', { a: fmt(cl.a * tm, 2), b: fmt(cl.b * tm, 2), area: fmt(cl.area * tm * tm, 1), w: c.w })));
       }
-      rows.push(h('div', {}, t('Ağ dışında kalan çatı: {v1} m² (%{v2}) · çatı kenarının iletkenle örtülen kısmı %{v3}', { v1: fmt(res.uncoveredArea * tm * tm, 2), v2: fmt(res.uncoveredRatio * 100, 2), v3: fmt(res.edgeRatio * 100, 1) })));
+      rows.push(h('div', {}, t('Ağ dışında kalan çatı: {area} m² (%{pct}) · çatı kenarının iletkenle örtülen kısmı %{edge}', { area: fmt(res.uncoveredArea * tm * tm, 2), pct: fmt(res.uncoveredRatio * 100, 2), edge: fmt(res.edgeRatio * 100, 1) })));
       rows.push(h('div', { style: 'margin-top:4px' }, okSpan(res.pass, t('AĞ YÖNTEMİ KOŞULU SAĞLANIYOR'), t('AĞ YÖNTEMİ KOŞULU SAĞLANMIYOR'))));
       out.replaceChildren(...rows);
     };
@@ -476,17 +478,17 @@ function meshDialog(ring, condIds, auto) {
         bad: res.badCells.length, uncovered: res.uncoveredArea * tm * tm, roofArea: res.roofArea * tm * tm, edgeRatio: res.edgeRatio, pass: res.pass, edgeAsCond };
       st.report = true; persist();
       H.renderLayers?.();
-      H.toast(res.pass ? t('Ağ denetimi: uygun') : t('Ağ denetimi: {length} göz sınırı aşıyor, ağ dışı {v2} m²', { length: res.badCells.length, v2: fmt(res.uncoveredArea * tm * tm, 1) }), !res.pass);
+      H.toast(res.pass ? t('Ağ denetimi: uygun') : tn('Ağ denetimi: {n} göz sınırı aşıyor, ağ dışı {area} m²', res.badCells.length, { area: fmt(res.uncoveredArea * tm * tm, 1) }), !res.pass);
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
     g.append(h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, calc));
     f.append(h('h2', {}, t('Ağ (göz) denetimi (YKAG)')),
-      h('div', { class: 'muted', style: 'font-size:12px' }, t('Çatı {v1} m². Gözler yalnız iletkenlerin kapattığı yüzlerdir; göz boyutu, gözü çevreleyen en küçük alanlı dikdörtgenin kenarlarıdır (dikdörtgen gözde gerçek boyut).', { v1: fmt(signedArea(ring) * tm * tm, 2) })),
+      h('div', { class: 'muted', style: 'font-size:12px' }, t('Çatı {area} m². Gözler yalnız iletkenlerin kapattığı yüzlerdir; göz boyutu, gözü çevreleyen en küçük alanlı dikdörtgenin kenarlarıdır (dikdörtgen gözde gerçek boyut).', { area: fmt(signedArea(ring) * tm * tm, 2) })),
       g,
       checkbox(false, t('Çatı kenarı çevre iletkeni sayılsın (ör. doğal bileşen olarak metal parapet örtüsü; boyut koşulları ayrıca sağlanmalı)'), (v) => { edgeAsCond = v; calc(); }, { 'data-yk': 'edgeAsCond' }),
       out,
-      notOnLayer.length ? checkbox(true, t('{length} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)', { length: notOnLayer.length, cond: LAYERS.cond }), (v) => { moveLayer = v; }) : null,
+      notOnLayer.length ? checkbox(true, tn('{n} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)', notOnLayer.length, { cond: LAYERS.cond }), (v) => { moveLayer = v; }) : null,
       checkbox(true, t('Bu çatıdaki önceki ağ denetimi çıktılarını sil'), (v) => { delOld = v; }),
       h('p', { class: 'note' }, t('Ağ yöntemi koşulu burada: her göz w × w içine sığmalı (Tablo 2) ve çatının tamamı gözlerle örtülmeli. Kenar iletkenleri çatı kenarına olabildiğince yakın döşenmelidir (DEHN kılavuzu). ')
         + t('Eğimli çatıda göz boyutu plan izdüşümünde değil eğim yüzeyinde ölçülmelidir — bu denetim plan izdüşümünü kullanır. Çatı üstü yapılar ve iletkenlerin yere/ inişlere en az iki yoldan bağlanması ayrıca kontrol edilmelidir.')),
@@ -539,7 +541,7 @@ function downDialog(ring0, start) {
       const rows = [
         h('div', {}, t('Çevre P = {P} m · tipik aralık d = {d} m (Tablo 4, LPS {cls})', { P: fmt(P, 2), d: c.d, cls: st.cls })),
         h('div', {}, t('Gerekli iniş sayısı n = max(2, ⌈P/d⌉) = max(2, ⌈{raw}⌉) = ', { raw: fmt(req.raw, 3) }), h('b', {}, String(req.n)), req.minRule ? t(' (yalıtılmamış YKS\'de en az 2 iniş — 5.3.3)') : ''),
-        h('div', {}, t('Yerleşim: {length} iniş, çevre boyunca en büyük aralık {v2} m', { length: pos.pts.length, v2: fmt(pos.spacing * tm, 2) }), st.downMode === 'corner' ? t(' ({corners} dışbükey köşe)', { corners: pos.corners }) : ''),
+        h('div', {}, tn('Yerleşim: {n} iniş, çevre boyunca en büyük aralık {spacing} m', pos.pts.length, { spacing: fmt(pos.spacing * tm, 2) }), st.downMode === 'corner' ? tn(' ({n} dışbükey köşe)', pos.corners) : ''),
       ];
       if (pos.pts.length < req.n) rows.push(h('div', { class: 'bad' }, t('Yerleşim gerekli sayının altında ({length} < {n})', { length: pos.pts.length, n: req.n })));
       if (!(num(st.Hb) > 0)) rows.push(h('div', { style: 'color:#c98a00' }, t('⚠ İniş boyu girilmedi: metrajda iniş iletkeni boyu hesaplanmaz')));
@@ -555,7 +557,7 @@ function downDialog(ring0, start) {
       st.last.down = { cls: st.cls, P, d: lpsClass(st.cls).d, nReq: plan.req.n, n: ents.length, mode: st.downMode, maxGap: plan.pos.spacing * tm, Hb: Hb > 0 ? Hb : null };
       st.report = true; persist();
       H.renderLayers?.();
-      H.toast(t('{length} iniş iletkeni yerleştirildi (gerekli en az {n})', { length: ents.length, n: plan.req.n }));
+      H.toast(tn('{n} iniş iletkeni yerleştirildi (gerekli en az {req})', ents.length, { req: plan.req.n }));
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
@@ -682,7 +684,7 @@ registerCalc({
       const rr = [];
       if (hh > 0) {
         rr.push(h('div', {}, `r = √(2·R·h − h²) = √(2·${c.R}·${fmt(hh, 3)} − ${fmt(hh, 3)}²) = `, h('b', {}, `${fmt(protectedRadius(c.R, hh), 3)} m`), hh >= c.R ? ' (h ≥ R → r = R)' : ''));
-        rr.push(h('div', {}, t('Eşit yükseklikte iki uç için en büyük aralık d = 2r = {v1} m', { v1: fmt(maxSpacing(c.R, hh), 3) })));
+        rr.push(h('div', {}, t('Eşit yükseklikte iki uç için en büyük aralık d = 2r = {spacing} m', { spacing: fmt(maxSpacing(c.R, hh), 3) })));
       }
       if (d > 0) {
         const p = sphereSag(c.R, d);
@@ -741,31 +743,31 @@ registerReportSection((D, ctx = {}) => {
   if (L.plan) {
     const p = L.plan;
     D.para(tOut('Yuvarlanan küre — plan (LPS {cls}, R = {R} m)', { cls: p.cls, R: p.R }), 9, { bold: true, gap: 0.6 });
-    D.para(tOut('{nRods} yakalama çubuğu ({v2}), {v3}r = √(2Rh − h²). Komşu uç çifti {pairs}, p = R − √(R² − (d/2)²) > h olan {pairsBad}. ', { nRods: p.nRods, v2: p.heights || '—', v3: p.refZ != null ? tOut('çatı referans düzlemi +{refZ} m, ', { refZ: f(p.refZ, 2) }) : '', pairs: p.pairs, pairsBad: p.pairsBad })
-      + tOut('Çatı {roofArea} m², korunmayan {area} m² (%{v3}).', { roofArea: f(p.roofArea, 1), area: f(p.area, 2), v3: f(p.ratio * 100, 2) }), 8.5, { gap: 0.6 });
+    D.para(tnOut('{n} yakalama çubuğu ({heights}), {ref}r = √(2Rh − h²). Komşu uç çifti {pairs}, p = R − √(R² − (d/2)²) > h olan {pairsBad}. ', p.nRods, { heights: p.heights || '—', ref: p.refZ != null ? tOut('çatı referans düzlemi +{refZ} m, ', { refZ: f(p.refZ, 2) }) : '', pairs: p.pairs, pairsBad: p.pairsBad })
+      + tOut('Çatı {roofArea} m², korunmayan {area} m² (%{pct}).', { roofArea: f(p.roofArea, 1), area: f(p.area, 2), pct: f(p.ratio * 100, 2) }), 8.5, { gap: 0.6 });
     D.para(p.protected ? tOut('Çatı referans düzlemi yuvarlanan küreye karşı korunuyor.') : tOut('Çatıda korunmayan alan var.'), 8.5, { bold: true, color: p.protected ? OKC : BADC, gap: 1 });
   }
   if (L.section) {
     const s = L.section;
     D.para(tOut('Yuvarlanan küre — kesit (LPS {cls}, R = {R} m)', { cls: s.cls, R: s.R }), 9, { bold: true, gap: 0.6 });
     D.para(tOut('Profil yüksekliği {height} m; köprü yayı {bridges}, yakalama düzenine değme {nLps}, yapıya değme {nStruct}.', { height: f(s.height, 2), bridges: s.bridges, nLps: s.nLps, nStruct: s.nStruct }), 8.5, { gap: 0.6 });
-    D.para(s.protected ? tOut('Kesitte küre yapıya değmiyor.') : tOut('Kesitte küre yapıya {nStruct} yerde değiyor.', { nStruct: s.nStruct }), 8.5, { bold: true, color: s.protected ? OKC : BADC, gap: 1 });
+    D.para(s.protected ? tOut('Kesitte küre yapıya değmiyor.') : tnOut('Kesitte küre yapıya {n} yerde değiyor.', s.nStruct), 8.5, { bold: true, color: s.protected ? OKC : BADC, gap: 1 });
   }
   if (L.mesh) {
     const m = L.mesh;
     D.para(tOut('Ağ (göz) yöntemi (LPS {cls}, w = {w} × {w} m)', { cls: m.cls, w: m.w }), 9, { bold: true, gap: 0.6 });
-    D.para(tOut('{cells} göz, en büyük {maxA} × {maxB} m; sınırı aşan {bad}; ağ dışı çatı {uncovered} m² / {roofArea} m²; kenar örtüsü %{v7}{v8}.', { cells: m.cells, maxA: f(m.maxA, 2), maxB: f(m.maxB, 2), bad: m.bad, uncovered: f(m.uncovered, 2), roofArea: f(m.roofArea, 1), v7: f(m.edgeRatio * 100, 1), v8: m.edgeAsCond ? tOut(" (çatı kenarı çevre iletkeni sayıldı)") : "" }), 8.5, { gap: 0.6 });
+    D.para(tnOut('{n} göz, en büyük {maxA} × {maxB} m; sınırı aşan {bad}; ağ dışı çatı {uncovered} m² / {roofArea} m²; kenar örtüsü %{edge}{edgeNote}.', m.cells, { maxA: f(m.maxA, 2), maxB: f(m.maxB, 2), bad: m.bad, uncovered: f(m.uncovered, 2), roofArea: f(m.roofArea, 1), edge: f(m.edgeRatio * 100, 1), edgeNote: m.edgeAsCond ? tOut(" (çatı kenarı çevre iletkeni sayıldı)") : "" }), 8.5, { gap: 0.6 });
     D.para(m.pass ? tOut('Ağ yöntemi koşulu sağlanıyor.') : tOut('Ağ yöntemi koşulu sağlanmıyor.'), 8.5, { bold: true, color: m.pass ? OKC : BADC, gap: 1 });
   }
   if (L.down) {
     const d = L.down;
     D.para(tOut('İniş iletkenleri (LPS {cls})', { cls: d.cls }), 9, { bold: true, gap: 0.6 });
-    D.para(tOut('Çevre P = {P} m, d = {d} m → n = max(2; P/d yukarı yuvarlanır) = {nReq}; yerleştirilen {n} ({v5}), en büyük aralık {maxGap} m{v7}.', { P: f(d.P, 2), d: d.d, nReq: d.nReq, n: d.n, v5: d.mode === 'corner' ? tOut('köşeler + ara inişler') : tOut('eşit aralık'), maxGap: f(d.maxGap, 2), v7: d.Hb ? tOut(', iniş boyu {Hb} m', { Hb: f(d.Hb, 2) }) : '' }), 8.5, { gap: 1 });
+    D.para(tOut('Çevre P = {P} m, d = {d} m → n = max(2; P/d yukarı yuvarlanır) = {nReq}; yerleştirilen {n} ({mode}), en büyük aralık {maxGap} m{height}.', { P: f(d.P, 2), d: d.d, nReq: d.nReq, n: d.n, mode: d.mode === 'corner' ? tOut('köşeler + ara inişler') : tOut('eşit aralık'), maxGap: f(d.maxGap, 2), height: d.Hb ? tOut(', iniş boyu {Hb} m', { Hb: f(d.Hb, 2) }) : '' }), 8.5, { gap: 1 });
   }
   const r = separationDistance(sepInputs(st));
   if (r.ok) {
     D.para(tOut('Ayırma mesafesi (6.3, Denk. 4)'), 9, { bold: true, gap: 0.6 });
-    D.para(tOut('s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Tablo 10, km {v6}, kc {v7})', { ki: f(r.ki, 2), kc: f(r.kc, 2), km: f(r.km, 2), l: f(r.l, 2), s: f(r.s, 3), v6: st.kmKey === 'user' ? tOut('üretici verisi') : tOut('Tablo 11'), v7: st.kcMode === 'user' ? tOut('kullanıcı girdisi') : tOut('Tablo 12, n = {v1}', { v1: Math.round(num(st.nDown)) }) })
+    D.para(tOut('s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Tablo 10, km {kmSrc}, kc {kcSrc})', { ki: f(r.ki, 2), kc: f(r.kc, 2), km: f(r.km, 2), l: f(r.l, 2), s: f(r.s, 3), kmSrc: st.kmKey === 'user' ? tOut('üretici verisi') : tOut('Tablo 11'), kcSrc: st.kcMode === 'user' ? tOut('kullanıcı girdisi') : tOut('Tablo 12, n = {n}', { n: Math.round(num(st.nDown)) }) })
       + (r.pass != null ? tOut('; mevcut d = {dist} m — {result}', { dist: f(r.dist, 3), result: r.pass ? tOut('uygun') : tOut('UYGUN DEĞİL') }) : ''), 8.5, { gap: 1, color: r.pass === false ? BADC : null });
   }
   // uygunsuzluklar (plan, kesit, ağ, iniş, ayırma — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
