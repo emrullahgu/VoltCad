@@ -11,6 +11,34 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="stylesheet" href="./src/style.css" />
+  <style id="rtl-overrides">
+    /* RTL (ör. Arapça): boot.js <html dir="rtl"> ayarlar. Izgara/flex düzeni yönü kendiliğinden aynalar;
+       burada yalnız style.css'teki fiziksel yönler (left/right, border-left, text-align:left) çevrilir.
+       Çizim tuvali, komut satırı girdisi, koordinat/durum göstergeleri ve 3B görünüm LTR kalır. */
+    [dir="rtl"] .brand { margin-right: 0; margin-left: 8px; }
+    [dir="rtl"] .tb-group { border-left: 0; border-right: 1px solid var(--line); }
+    [dir="rtl"] .menu-list { left: auto; right: 0; }
+    [dir="rtl"] .menu-list button,
+    [dir="rtl"] .find-results button,
+    [dir="rtl"] .count-table td,
+    [dir="rtl"] .count-table th { text-align: right; }
+    [dir="rtl"] .count-table td.n { text-align: left; }
+    [dir="rtl"] .find-results small { margin-left: 0; margin-right: 6px; }
+    [dir="rtl"] .toolbar { border-right: 0; border-left: 1px solid var(--line); }
+    [dir="rtl"] .panel { border-left: 0; border-right: 1px solid var(--line); }
+    [dir="rtl"] .autocomplete { left: auto; right: 80px; direction: ltr; text-align: left; }
+    [dir="rtl"] .dlg { text-align: start; }
+    /* Tuval alanı LTR: CAD koordinatları ve tuval üzerindeki araç çubukları aynalanmaz */
+    [dir="rtl"] #cad, [dir="rtl"] .view3d-wrap, [dir="rtl"] .layout-tabs, [dir="rtl"] .status, [dir="rtl"] #cmdInput { direction: ltr; }
+    [dir="rtl"] .empty-card, [dir="rtl"] .toast, [dir="rtl"] .busy, [dir="rtl"] .drop-hint { direction: rtl; }
+    @media (max-width: 900px) {
+      [dir="rtl"] .panel { right: auto; left: 0; transform: translateX(-105%); box-shadow: 10px 0 30px rgba(0,0,0,.5); }
+      [dir="rtl"] .panel.open { transform: none; }
+    }
+    @media (max-width: 560px) {
+      [dir="rtl"] .toolbar { border-left: 0; }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
