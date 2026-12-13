@@ -10,6 +10,7 @@
 //   Harf kodları IEC 81346-2 sınıflarıdır (data/iec81346-2.json): ilk harf ana sınıf, ikinci harf alt sınıf.
 // Bu modül yalnız sözdizimini denetler; kodların anlamını (hangi cihaza hangi harf) kullanıcı ve proje belirler.
 import TABLE from '../data/iec81346-2.json' with { type: 'json' };
+import { t } from './i18n.js';
 
 /** Önekler (uzun önce: "==" / "++" tek "=" / "+"dan önce denenir) */
 export const PREFIXES = ['==', '++', '=', '+', '&', '-'];
@@ -18,7 +19,7 @@ export const STRUCT_PREFIXES = ['==', '=', '++', '+', '&'];
 /** Varsayılan yön sırası (biçimlendirme ve karşılaştırma) */
 export const DEFAULT_ORDER = ['==', '=', '++', '+', '&', '-'];
 export const ASPECT_NAMES = {
-  '==': 'Üst işlev (işlev grubu)', '=': 'İşlev', '++': 'Tesis yeri', '+': 'Konum (montaj yeri)', '&': 'Belge türü', '-': 'Ürün (cihaz)', ':': 'Bağlantı noktası',
+  '==': t('Üst işlev (işlev grubu)'), '=': t('İşlev'), '++': t('Tesis yeri'), '+': t('Konum (montaj yeri)'), '&': t('Belge türü'), '-': t('Ürün (cihaz)'), ':': t('Bağlantı noktası'),
 };
 /** Kısa alan adları (veri kaydı ve öznitelik eşlemesi için) */
 export const ASPECT_KEYS = { '==': 'fg', '=': 'fn', '++': 'site', '+': 'loc', '&': 'doc', '-': 'prod' };
@@ -89,18 +90,18 @@ export const natural = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 
 export function tokenize(input) {
   const errors = [], warnings = [];
   let s = String(input ?? '');
-  if (/\s/.test(s)) { warnings.push({ code: 'BOSLUK', text: 'Boşluklar atıldı' }); s = s.replace(/\s+/g, ''); }
+  if (/\s/.test(s)) { warnings.push({ code: 'BOSLUK', text: t('Boşluklar atıldı') }); s = s.replace(/\s+/g, ''); }
   const tokens = [];
   let terminal = null, i = 0;
-  if (s && !PREFIX_CHARS.has(s[0])) errors.push({ code: 'ONEK_YOK', text: `"${s}" bir önekle (=, +, -, &, :) başlamalı` });
+  if (s && !PREFIX_CHARS.has(s[0])) errors.push({ code: 'ONEK_YOK', text: t('"{code}" bir önekle (=, +, -, &, :) başlamalı', { code: s }) });
   while (i < s.length) {
     if (s[i] === ':') {
-      const t = s.slice(i + 1);
-      if (terminal != null) errors.push({ code: 'IKI_BAGLANTI', text: 'Birden çok bağlantı noktası (:)' });
-      else if (!t) errors.push({ code: 'BOS_BAGLANTI', text: 'Bağlantı noktası boş (:)' });
-      else if (t.includes(':')) errors.push({ code: 'IKI_BAGLANTI', text: 'Birden çok bağlantı noktası (:)' });
-      else if (!TERMINAL_RE.test(t)) errors.push({ code: 'BAGLANTI_KARAKTER', text: `Bağlantı noktasında geçersiz karakter: "${t}"` });
-      terminal = t || null;
+      const term = s.slice(i + 1);
+      if (terminal != null) errors.push({ code: 'IKI_BAGLANTI', text: t('Birden çok bağlantı noktası (:)') });
+      else if (!term) errors.push({ code: 'BOS_BAGLANTI', text: t('Bağlantı noktası boş (:)') });
+      else if (term.includes(':')) errors.push({ code: 'IKI_BAGLANTI', text: t('Birden çok bağlantı noktası (:)') });
+      else if (!TERMINAL_RE.test(term)) errors.push({ code: 'BAGLANTI_KARAKTER', text: t('Bağlantı noktasında geçersiz karakter: "{text}"', { text: term }) });
+      terminal = term || null;
       break;
     }
     const p = PREFIXES.find((x) => s.startsWith(x, i));
@@ -111,7 +112,7 @@ export function tokenize(input) {
     let j = i + p.length;
     while (j < s.length && !PREFIX_CHARS.has(s[j])) j++;
     const body = s.slice(i + p.length, j);
-    if (!body) errors.push({ code: 'BOS_DUZEY', text: `"${p}" önekinden sonra kod yok` });
+    if (!body) errors.push({ code: 'BOS_DUZEY', text: t('"{prefix}" önekinden sonra kod yok', { prefix: p }) });
     else for (const lv of body.split('.')) tokens.push({ prefix: p, value: lv });
     i = j;
   }
@@ -130,32 +131,32 @@ export function parseRefdes(input, opt = {}) {
   const raw = String(input ?? '').trim();
   const tk = tokenize(raw.includes(':') ? upCode(raw.slice(0, raw.indexOf(':'))) + raw.slice(raw.indexOf(':')) : upCode(raw));
   const errors = [...tk.errors], warnings = [...tk.warnings];
-  if (!raw) errors.push({ code: 'BOS', text: 'Tanımlayıcı boş' });
+  if (!raw) errors.push({ code: 'BOS', text: t('Tanımlayıcı boş') });
   const aspects = {};
   let last = null;
   const closed = new Set();
-  for (const t of tk.tokens) {
-    if (t.prefix !== last) {
-      if (closed.has(t.prefix)) warnings.push({ code: 'KARISIK_YON', text: `"${t.prefix}" yönü ardışık değil; düzeyler birleştirildi` });
+  for (const tok of tk.tokens) {
+    if (tok.prefix !== last) {
+      if (closed.has(tok.prefix)) warnings.push({ code: 'KARISIK_YON', text: t('"{prefix}" yönü ardışık değil; düzeyler birleştirildi', { prefix: tok.prefix }) });
       if (last) closed.add(last);
-      last = t.prefix;
+      last = tok.prefix;
     }
-    const v = t.value;
-    if (!v) { errors.push({ code: 'BOS_DUZEY', text: `"${t.prefix}" yönünde boş düzey (iki nokta yan yana)` }); continue; }
-    if (!LEVEL_LOOSE.test(v)) errors.push({ code: 'KARAKTER', text: `"${t.prefix}${v}": yalnız harf ve rakam kullanılabilir` });
-    else if (!LEVEL_STRICT.test(v)) (strict ? errors : warnings).push({ code: 'OZEL_KARAKTER', text: `"${t.prefix}${v}": Türkçe harf / alt çizgi uluslararası değişimde sorun çıkarabilir` });
-    (aspects[t.prefix] ||= []).push(v);
+    const v = tok.value;
+    if (!v) { errors.push({ code: 'BOS_DUZEY', text: t('"{prefix}" yönünde boş düzey (iki nokta yan yana)', { prefix: tok.prefix }) }); continue; }
+    if (!LEVEL_LOOSE.test(v)) errors.push({ code: 'KARAKTER', text: t('"{prefix}{level}": yalnız harf ve rakam kullanılabilir', { prefix: tok.prefix, level: v }) });
+    else if (!LEVEL_STRICT.test(v)) (strict ? errors : warnings).push({ code: 'OZEL_KARAKTER', text: t('"{prefix}{level}": Türkçe harf / alt çizgi uluslararası değişimde sorun çıkarabilir', { prefix: tok.prefix, level: v }) });
+    (aspects[tok.prefix] ||= []).push(v);
   }
   // ürün yönü: harf kodu IEC 81346-2 sınıfı mı
   for (const lv of aspects['-'] || []) {
     const { letters } = splitCode(lv);
     if (!letters) continue; // yalnız sayı (ör. -1) kabul edilir
     const st = letterStatus(letters[0]);
-    if (st === 'unused') errors.push({ code: 'HARF_KULLANILMAZ', text: `"-${lv}": ${letters[0]} harfi sınıf kodunda kullanılmaz (1 ve 0 ile karışır)` });
-    else if (st === 'reserved') warnings.push({ code: 'HARF_AYRILMIS', text: `"-${lv}": ${letters[0]} harfi IEC 81346-2'de ayrılmış (tanımsız) sınıftır` });
-    else if (st === 'unknown') warnings.push({ code: 'HARF_BILINMIYOR', text: `"-${lv}": ${letters[0]} bilinen bir sınıf harfi değil` });
-    else if (letters.length > 3) warnings.push({ code: 'HARF_UZUN', text: `"-${lv}": sınıf kodu en çok 3 harf olmalı` });
-    else if (letters.length >= 2 && !classInfo(letters, classes)) warnings.push({ code: 'ALT_SINIF', text: `"-${lv}": ${letters} alt sınıfı tabloda yok (proje kodu olarak ekleyebilirsiniz)` });
+    if (st === 'unused') errors.push({ code: 'HARF_KULLANILMAZ', text: t('"-{code}": {letter} harfi sınıf kodunda kullanılmaz (1 ve 0 ile karışır)', { code: lv, letter: letters[0] }) });
+    else if (st === 'reserved') warnings.push({ code: 'HARF_AYRILMIS', text: t('"-{code}": {letter} harfi IEC 81346-2\'de ayrılmış (tanımsız) sınıftır', { code: lv, letter: letters[0] }) });
+    else if (st === 'unknown') warnings.push({ code: 'HARF_BILINMIYOR', text: t('"-{code}": {letter} bilinen bir sınıf harfi değil', { code: lv, letter: letters[0] }) });
+    else if (letters.length > 3) warnings.push({ code: 'HARF_UZUN', text: t('"-{code}": sınıf kodu en çok 3 harf olmalı', { code: lv }) });
+    else if (letters.length >= 2 && !classInfo(letters, classes)) warnings.push({ code: 'ALT_SINIF', text: t('"-{code}": {letters} alt sınıfı tabloda yok (proje kodu olarak ekleyebilirsiniz)', { code: lv, letters }) });
   }
   return { ok: errors.length === 0, aspects, seq: tk.tokens, terminal: tk.terminal, errors, warnings };
 }

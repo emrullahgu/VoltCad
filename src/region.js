@@ -22,6 +22,7 @@
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
 import { normalizeOcs } from './document.js';
+import { t } from './i18n.js';
 
 const { mkSeg, intersectSegs, nearestOnSeg, pointAt } = OX;
 const TAU = Math.PI * 2;
@@ -571,24 +572,24 @@ export function massProps(loops) {
 export function massPropsReport(mp, fmt = (v) => String(+(+v).toFixed(4))) {
   if (!mp) return '';
   const f = (v) => fmt(Math.abs(v) < 1e-12 ? 0 : v);
-  const L = ['----------------   BÖLGELER   ----------------', ''];
+  const L = ['----------------   ' + t('BÖLGELER') + '   ----------------', ''];
   const row = (k, v) => L.push(`${k.padEnd(34)}${v}`);
-  row('Alan:', f(mp.area));
-  row('Çevre:', f(mp.perimeter));
-  row('Sınır kutusu:', `X: ${f(mp.bbox[0])} -- ${f(mp.bbox[2])}`);
+  row(t('Alan:'), f(mp.area));
+  row(t('Çevre:'), f(mp.perimeter));
+  row(t('Sınır kutusu:'), `X: ${f(mp.bbox[0])} -- ${f(mp.bbox[2])}`);
   row('', `Y: ${f(mp.bbox[1])} -- ${f(mp.bbox[3])}`);
   if (!mp.centroid) return L.join('\n');
-  row('Ağırlık merkezi:', `X: ${f(mp.centroid[0])}`);
+  row(t('Ağırlık merkezi:'), `X: ${f(mp.centroid[0])}`);
   row('', `Y: ${f(mp.centroid[1])}`);
-  row('Atalet momentleri (orijine göre):', `X: ${f(mp.Ix)}`);
+  row(t('Atalet momentleri (orijine göre):'), `X: ${f(mp.Ix)}`);
   row('', `Y: ${f(mp.Iy)}`);
-  row('Çarpım ataleti:', `XY: ${f(mp.Ixy)}`);
-  row('Eylemsizlik yarıçapları:', `X: ${f(mp.kx)}`);
+  row(t('Çarpım ataleti:'), `XY: ${f(mp.Ixy)}`);
+  row(t('Eylemsizlik yarıçapları:'), `X: ${f(mp.kx)}`);
   row('', `Y: ${f(mp.ky)}`);
-  row('Ağırlık merkezine göre asal momentler ve X-Y yönleri:', '');
+  row(t('Ağırlık merkezine göre asal momentler ve X-Y yönleri:'), '');
   const [p, q] = mp.principal;
-  row('', `I: ${f(p.I)} yönü [${f(p.dir[0])} ${f(p.dir[1])}]`);
-  row('', `J: ${f(q.I)} yönü [${f(q.dir[0])} ${f(q.dir[1])}]`);
+  row('', t('I: {i} yönü [{x} {y}]', { i: f(p.I), x: f(p.dir[0]), y: f(p.dir[1]) }));
+  row('', t('J: {i} yönü [{x} {y}]', { i: f(q.I), x: f(q.dir[0]), y: f(q.dir[1]) }));
   return L.join('\n');
 }
 
@@ -641,7 +642,7 @@ export function regionAreaInfo(e) {
   if (!loops.length) return null;
   let A = 0, L = 0;
   for (const lp of loops) { A += loopArea(lp); L += loopLength(lp); }
-  return { area: Math.abs(A), perimeter: L, kind: 'Bölge', exact: true, closed: true };
+  return { area: Math.abs(A), perimeter: L, kind: t('Bölge'), exact: true, closed: true };
 }
 
 // ---------------------------------------------------------------- REGION oluşturma (kapalı nesnelerden)
@@ -727,7 +728,7 @@ export function buildRegions(items, opts = {}) {
     // sıfır alan sınaması halkanın kendi boyutuna göre (büyük çizimlerle birlikte seçilen küçük daire reddedilmesin)
     const ext = loopExtent(v);
     const lp = cleanLoop(v, Math.min(S, ext) * 1e-9);
-    if (lp.length < 2 || Math.abs(loopArea(lp)) <= ext * ext * 1e-9) { for (const id of ids) rejected.push({ id, why: 'alanı sıfır' }); return; }
+    if (lp.length < 2 || Math.abs(loopArea(lp)) <= ext * ext * 1e-9) { for (const id of ids) rejected.push({ id, why: t('alanı sıfır') }); return; }
     if (loopSelfIntersects(lp)) { for (const id of ids) rejected.push({ id, why: 'kendini kesiyor' }); return; }
     regions.push({ loop: loopArea(lp) < 0 ? reverseLoop(lp) : lp, ids, approx });
   };

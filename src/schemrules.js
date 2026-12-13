@@ -7,6 +7,7 @@ import { wireFindings, wireRows, CODES as TEL } from './wirenum.js';
 import { findingRefs, fnTag, potKey } from './schemnet.js'; // d3c/eplanrules
 import { getTag } from './devtag.js'; // d3c/eplanrules
 import ERC_DEFAULT from './rules/erc-matrix.json' with { type: 'json' }; // d3c/eplanrules
+import { t } from './i18n.js';
 
 /**
  * Tüm şema verisi tek geçişte: ağ, kablolar, damar kullanımı, klemens dizileri.
@@ -65,8 +66,8 @@ function modelFor(ctx) {
 export const ALL_CODES = [...Object.values(NET), ...Object.values(KLM), ...Object.values(KBL), ...Object.values(TEL)];
 /** Kural paketi (src/rules.js registerPack) */
 export const SCHEMNET_PACK = {
-  id: 'schemnet', name: 'Şema bağlantıları, klemens, kablo ve tel numaraları', version: '1', source: 'schem',
-  desc: 'Açık uçlar, boşta tel uçları, kısa devre (farklı potansiyeller), yeşil-sarı renk kuralı, klemens köprüleri, fiş pinleri, kablo damarları ve tel numaraları',
+  id: 'schemnet', name: t('Şema bağlantıları, klemens, kablo ve tel numaraları'), version: '1', source: 'schem',
+  desc: t('Açık uçlar, boşta tel uçları, kısa devre (farklı potansiyeller), yeşil-sarı renk kuralı, klemens köprüleri, fiş pinleri, kablo damarları ve tel numaraları'),
   rules: ALL_CODES.map((C) => ({
     code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: C.clause || NET_CLAUSE, fix: C.fix, fixCmd: C.fixCmd || null,
     check: (t, ctx) => findingsFor(ctx).filter((f) => f.code === C.code),
@@ -87,10 +88,10 @@ export const ERC_DEFAULTS = ERC_DEFAULT;
 export const ERC_TYPES = Object.keys(ERC_DEFAULT.types);
 export const ERC_TYPE_LABEL = Object.fromEntries(ERC_TYPES.map((t) => [t, ERC_DEFAULT.types[t].label]));
 export const ERC_LEVELS = ['ok', 'info', 'warning', 'error'];
-export const ERC_LEVEL_TR = { ok: 'Uygun', info: 'Bilgi', warning: 'Uyarı', error: 'Hata' };
+export const ERC_LEVEL_TR = { ok: t('Uygun'), info: t('Bilgi'), warning: t('Uyarı'), error: t('Hata') };
 export const ERC_CODES = ERC_DEFAULT.codes;
 const ERC_GENERIC = 'ERC.UYUMSUZ';
-export const ERC_CLAUSE = 'IEC 61082-1 (bağlantı gösterimi); uç tipi matrisi VoltCAD proje kabulü (src/rules/erc-matrix.json)';
+export const ERC_CLAUSE = t('IEC 61082-1 (bağlantı gösterimi); uç tipi matrisi VoltCAD proje kabulü (src/rules/erc-matrix.json)');
 const foldUp = (s) => String(s ?? '').trim().toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
 const TYPE_ALIAS = new Map();
 for (const t of ERC_TYPES) { TYPE_ALIAS.set(t, t); for (const a of ERC_DEFAULT.types[t].aliases || []) TYPE_ALIAS.set(foldUp(a), t); }
@@ -207,7 +208,7 @@ export function ercFindings(sn, M = ercMatrix()) {
       if (!h) hits.set(cell.code, (h = { level: cell.level, pins: new Set(), pairs: new Set() }));
       if (rank(cell.level) > rank(h.level)) h.level = cell.level;
       h.pins.add(a); if (b) h.pins.add(b);
-      h.pairs.add(b ? `${label(a)} ↔ ${label(b)}` : `${label(a)} bağlı`);
+      h.pairs.add(b ? `${label(a)} ↔ ${label(b)}` : t('{a} bağlı', { a: label(a) }));
     };
     for (let i = 0; i < s.pins.length; i++) {
       const a = s.pins[i];
@@ -241,16 +242,16 @@ export function ercFindings(sn, M = ercMatrix()) {
     const driven = p.defs.length > 0 || p.strong.length > 0 || pins.some((n) => M.drivers.has(T.get(n)));
     if (driven) continue;
     const fedAcross = externallyFed(p);
-    for (const [t, u] of Object.entries(M.undriven)) {
+    for (const [ty, u] of Object.entries(M.undriven)) {
       if (u.level === 'ok') continue;
-      if (fedAcross && t === 'PWRIN') continue;
-      const list = pins.filter((n) => T.get(n) === t);
+      if (fedAcross && ty === 'PWRIN') continue;
+      const list = pins.filter((n) => T.get(n) === ty);
       if (!list.length) continue;
       const C = ERC_CODES[u.code] || ERC_CODES[ERC_GENERIC];
       out.push({
         code: u.code, severity: levelSev[u.level] || 'warning', clause: ERC_CLAUSE, fix: C.fix, fixCmd: 'SEMADENETIM',
-        message: `${C.title}: ${list.slice(0, 6).map((n) => n.ref).join(', ')}${list.length > 6 ? ` (+${list.length - 6})` : ''}${p.name ? ` — potansiyel ${p.name}` : ''} — ${where(list[0].fn, list[0].fn.sheet)}`,
-        refs: findingRefs(list), key: `${t}|${list.map((n) => n.ref).sort().join('|')}|${potKey(p.name)}`,
+        message: `${C.title}: ${list.slice(0, 6).map((n) => n.ref).join(', ')}${list.length > 6 ? ` (+${list.length - 6})` : ''}${p.name ? ` — ${t('potansiyel {name}', { name: p.name })}` : ''} — ${where(list[0].fn, list[0].fn.sheet)}`,
+        refs: findingRefs(list), key: `${ty}|${list.map((n) => n.ref).sort().join('|')}|${potKey(p.name)}`,
       });
     }
   }
@@ -281,8 +282,8 @@ const codeLevel = (code) => {
 };
 /** ERC kural paketi (src/rules.js registerPack; src/ext/eplanrules.js kaydeder) */
 export const ERC_PACK = {
-  id: 'erc', name: 'Şema ERC (uç tipi matrisi)', version: '1', source: 'schem',
-  desc: 'Aynı hattaki uç tiplerinin uyumu (iki çıkış, çıkış–besleme, bağlantısız uç …) ve sürülmeyen girişler; matris projeye özel düzenlenebilir',
+  id: 'erc', name: t('Şema ERC (uç tipi matrisi)'), version: '1', source: 'schem',
+  desc: t('Aynı hattaki uç tiplerinin uyumu (iki çıkış, çıkış–besleme, bağlantısız uç …) ve sürülmeyen girişler; matris projeye özel düzenlenebilir'),
   rules: Object.entries(ERC_CODES).map(([code, C]) => ({
     code, scope: 'project', severity: codeLevel(code), title: C.title, clause: ERC_CLAUSE, fix: C.fix, fixCmd: 'SEMADENETIM',
     check: (t, ctx) => ercFor(ctx).filter((f) => f.code === code),
