@@ -726,7 +726,7 @@ export const governingText = (g) => (g === 'min' ? t('en küçük kesit') : CRIT
 
 /** Kablo hesap cetveli CSV (Ib, In, Iz, k1, k2, ΔU, Ikmin, I²t, belirleyici ölçüt) */
 export function dimensionCsv(R) {
-  const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tOut('Sistem'), 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', tOut('Cihaz'), tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', tOut('Ik maks (kA)'), 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), 'Notlar'];
+  const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tOut('Sistem'), 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', tOut('Cihaz'), tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', tOut('Ik maks (kA)'), 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), tOut('Notlar')];
   const f = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
   const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${f(o.S, 1)}` : '');
   const lines = R.rows.map((r) => {

@@ -727,7 +727,7 @@ export const MD_STATUS = { ok: t('tamamlandı'), stall: 'DURDU', noStart: 'DÖNM
 /** Sonuç CSV (noktalı virgül, ondalık virgül); her motor için özet + zaman serisi (seyreltilmiş) */
 export function motorDynCsv(D, { points = 500 } = {}) {
   const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = {v1} % ns', { v1: D.settings.endFrac * 100 })], []];
-  rows.push(['Motor', tOut('Anahtar'), tOut('Yöntem'), 'Model', 'J kg·m²', 'Tn N·m', 'ns d/dk', tOut('Hızlanma s'), 'Durum', tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
+  rows.push([tOut('Motor'), tOut('Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', 'ns d/dk', tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
   for (const r of D.results) rows.push([r.name, r.key, r.methodLabel, r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), MD_STATUS[r.sim.status] || r.sim.status, fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;

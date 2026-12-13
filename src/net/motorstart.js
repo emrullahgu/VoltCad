@@ -452,15 +452,15 @@ const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(
 export function motorStartCsv(R) {
   const st = R.settings;
   const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
-  rows.push(['Motorlar', tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', 'Kabuller']);
+  rows.push([tOut('Motorlar'), tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', 'Kabuller']);
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), m.md.kstSrc, fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), m.md.methodLabel, fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
-    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? 'uygun' : tOut('SINIR AŞILDI')) : 'YAKINSAMADI']);
-    rows.push(['Motor', tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', 'Moment ×Tn', 'Durum']);
-    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? 'uygun' : tOut('aşıldı')]);
-    rows.push(['Bara', tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', 'Durum']);
-    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? 'uygun' : tOut('aşıldı')]);
+    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
+    rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', 'Moment ×Tn', tOut('Durum')]);
+    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : tOut('aşıldı')]);
+    rows.push([tOut('Bara'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', tOut('Durum')]);
+    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : tOut('aşıldı')]);
   };
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);

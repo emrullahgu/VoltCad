@@ -539,13 +539,13 @@ const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
   for (const c of R.cases) {
-    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : 'HAYIR'], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
+    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
     rows.push([tOut('Şalter'), tOut('Rol'), tOut('Cihaz'), tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', tOut('Durum')]);
     for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfx(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfx(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), d.status]);
     rows.push(['Zaman (s)', 'Olay']);
     for (const e of c.timeline) rows.push([nfx(e.t, 4), e.text]);
     rows.push([tOut('Enerjisiz kalan devreler'), c.deenergized.loads.map((k) => netLabel(M, k)).join('; ')], [tOut('Enerjisiz bağlı güç (kW)'), nfx(c.deenergized.kW)]);
-    for (const nt of c.notes) rows.push(['Not', nt]);
+    for (const nt of c.notes) rows.push([tOut('Not'), nt]);
     rows.push([]);
   }
   if (R.findings.length) { rows.push([tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]); for (const f of R.findings) rows.push([f.code, f.message]); }
@@ -558,7 +558,7 @@ export function scanCsv(M, S) {
   rows.push([tOut('Düğüm'), tOut('Durum'), tOut('Akım (kA)'), tOut('İlk açan'), tOut('Açanlar'), tOut('Temizleme (s)'), tOut('Seçici'), tOut('Enerjisiz devre')]);
   for (const r of S.rows) for (const c of r.cases) {
     const lab = (id) => M.switches.get(id)?.label || id;
-    rows.push([r.label, c.label, c.I ? nfx(c.I / 1000) : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : nfx(c.clearTime, 4), c.selective == null ? '' : c.selective ? tOut('evet') : 'HAYIR', c.deenergized.loads.length]);
+    rows.push([r.label, c.label, c.I ? nfx(c.I / 1000) : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : nfx(c.clearTime, 4), c.selective == null ? '' : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);

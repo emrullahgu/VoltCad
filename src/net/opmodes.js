@@ -348,7 +348,7 @@ const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), wa
 export function modesCsv(M, A = analyze(M)) {
   const modes = A.modes;
   const rows = [[tOut('İşletme modları ve ağ modeli')], []];
-  rows.push(['KAYNAKLAR'], ['Kimlik', 'Ad', tOut('Tür'), 'Rol', 'Sistem tipi', tOut('Yıldız noktası'), tOut('Giriş şalteri'), 'Kutup']);
+  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Rol'), 'Sistem tipi', tOut('Yıldız noktası'), tOut('Giriş şalteri'), 'Kutup']);
   for (const s of M.sources) {
     const n = M.nodes.get(s);
     for (const sw of incomerSwitches(M, s).length ? incomerSwitches(M, s) : ['']) {
@@ -357,15 +357,15 @@ export function modesCsv(M, A = analyze(M)) {
     }
   }
   rows.push([], [tOut('CEP (merkezi topraklama noktası)'), A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
-  rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), 'Rol', 'Kutup', ...modes.map((m) => m.name)]);
+  rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), tOut('Rol'), 'Kutup', ...modes.map((m) => m.name)]);
   for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? 'AÇIK' : tOut('kapalı')) + (c.explicit ? '' : ' (normal)'))]);
-  rows.push([], [tOut('MOD ÖZETİ')], ['Mod', tOut('Tür'), 'Devredeki kaynaklar', 'Enerjili kW', 'Enerjisiz kW', tOut('Enerjisiz devre'), tOut('Paralel'), 'Ada']);
+  rows.push([], [tOut('MOD ÖZETİ')], [tOut('Mod'), tOut('Tür'), 'Devredeki kaynaklar', 'Enerjili kW', 'Enerjisiz kW', tOut('Enerjisiz devre'), tOut('Paralel'), 'Ada']);
   for (const m of modes) {
     const T = A.topo.get(m.id);
     const srcs = T.islands.filter((I) => I.energized && I.loads.length + I.buses.length).flatMap((I) => I.sources).map((s) => M.nodes.get(s).name);
     rows.push([m.name, MODE_KINDS[m.kind] || m.kind, [...new Set(srcs)].join(', '), nf(T.kWOn, 3), nf(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? tOut('evet') : tOut('hayır'), T.islands.filter((I) => I.energized).length]);
   }
-  rows.push([], ['BULGULAR'], [tOut('Önem'), 'Kod', 'Mod', tOut('Açıklama')]);
+  rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);
   for (const i of A.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }

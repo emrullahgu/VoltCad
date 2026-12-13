@@ -651,7 +651,7 @@ export function dgCsv(A) {
   rows.push([]);
   if (A.sc) {
     rows.push([tOut('Kısa devre (I"k3 max)'), tOut('üretimsiz kA'), tOut('üretimli kA'), tOut('artış kA'), tOut('ip üretimli kA'), tOut('evirici payı %'), 'Icn kA', tOut('Icn uygun (önce/sonra)')]);
-    for (const b of A.sc.buses) rows.push([b.name, fx(b.Ik3a / 1000, 3), fx(b.Ik3b / 1000, 3), fx(b.dIk / 1000, 3), fx(b.ipb / 1000, 3), fx(b.convShare == null ? null : b.convShare * 100, 1), fx(b.Icn, 1), `${b.okBefore == null ? '—' : b.okBefore ? tOut('evet') : 'HAYIR'} / ${b.okAfter == null ? '—' : b.okAfter ? tOut('evet') : 'HAYIR'}`]);
+    for (const b of A.sc.buses) rows.push([b.name, fx(b.Ik3a / 1000, 3), fx(b.Ik3b / 1000, 3), fx(b.dIk / 1000, 3), fx(b.ipb / 1000, 3), fx(b.convShare == null ? null : b.convShare * 100, 1), fx(b.Icn, 1), `${b.okBefore == null ? '—' : b.okBefore ? tOut('evet') : tOut('HAYIR')} / ${b.okAfter == null ? '—' : b.okAfter ? tOut('evet') : tOut('HAYIR')}`]);
     rows.push([]);
   }
   rows.push([tOut('Kural kümesi'), A.regs?.name || '', A.regs?.date || '', A.regs?.status || '']);
