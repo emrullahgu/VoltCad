@@ -3,7 +3,7 @@
 // okur; proje DEĞİŞMEZ. Paket src/ext/sweeptray.js tarafından kaydedilir (registerTray3dPack). Belge: docs/features/sweeptray.md
 import { findingId, registerPack, getPack } from '../rules.js';
 import { analyzeTrays, trayStateOf } from '../tray3d.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
 export const TRAY_CLAUSE = t('Doluluk = Σ π·d²/4 ÷ (w·h·faydalı oran); sınır proje girdisidir (yaygın uygulama %40–50, doğrulanmalı). ')
   + t('Tava ürün/deney standardı IEC 61537 doluluk sınırı vermez; grup azaltma katsayıları IEC 60364-5-52 Tablo B.52.20/B.52.21.');
@@ -16,7 +16,7 @@ export const TRAY_CODES = {
   'TAVA.CAP': { severity: 'info', title: t('Doluluk hesabında kablo dış çapı tahmini'), clause: t('Tahmin: src/tray3d.js estimateCableOd (kabul) — üretici kataloğundaki dış çap girilmeli'), fix: t('TAVA3B penceresinde kablonun dış çapını (mm) girin') },
 };
 
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const pct = (v) => `%${fmt(v * 100, 1)}`;
 
 /**

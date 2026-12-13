@@ -27,7 +27,7 @@ import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, MODE_KINDS } from './opmodes.js';
 import { natural, SOURCE_KINDS } from './model.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 export const SC_VERSION = 1;
 /** Hesap ayarları (DEĞİŞTİRİLEBİLİR proje varsayılanları) */
@@ -130,7 +130,7 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
   if (CONV.has(kind)) {
     const C = converterSource({ Sr: p.Sr, Ur: U, Ilimit: p.Ilimit, Ilimit1: sc.Ilimit1 });
     if (!C) return { type: null, error: 'evirici Sr girilmedi' };
-    return { type: 'i', Ilim: C.Ilim, Ilim1: C.Ilim1, U, Ir: C.Ir, note: t('akım sınırlı {v1}·Ir (ürün / kullanıcı verisi)', { v1: (C.Ilim / C.Ir).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) }) };
+    return { type: 'i', Ilim: C.Ilim, Ilim1: C.Ilim1, U, Ir: C.Ir, note: t('akım sınırlı {v1}·Ir (ürün / kullanıcı verisi)', { v1: (C.Ilim / C.Ir).toLocaleString(numLocale(), { maximumFractionDigits: 2 }) }) };
   }
   return { type: null, error: t('bilinmeyen kaynak türü {kind}', { kind }) };
 }
@@ -453,7 +453,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 }
 
 // ---------------------------------------------------------------- CSV
-const nf = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v)); // sonsuz kaynak: en büyük akım verilmez
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

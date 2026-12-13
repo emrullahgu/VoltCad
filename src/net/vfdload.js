@@ -7,11 +7,11 @@
 import { vfdOfRow, VFD_DEFAULTS } from './model.js';
 import { loadTypeOf } from './protection.js';
 import { kindOf } from '../panel.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /** VFD atamasının kaynağı (okunur) */
 export const VFD_FROM = { start: t('Kalkış yöntemi VFD'), loadType: t('Koruma yük türü: frekans çevirici') };

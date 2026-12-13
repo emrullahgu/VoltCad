@@ -17,7 +17,7 @@
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, SOURCE_KINDS } from './model.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 
 export const MODE_KINDS = { normal: 'Normal', emergency: t('Acil / jeneratör'), coupling: 'Kuplaj', parallel: t('Paralel'), other: t('Diğer') };
 export const CLAUSE = {
@@ -28,7 +28,7 @@ export const CLAUSE = {
 };
 const TN_RANK = { 'TN-C': 0, 'TN-C-S': 1, 'TN-S': 2 };
 const isTN = (s) => s in TN_RANK;
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /** Kayıtlı modu yoksa örtük normal mod */
 export const NORMAL_MODE = Object.freeze({ id: '_normal', name: t('Normal (şalterlerin normal durumu)'), kind: 'normal', sw: Object.freeze({}), allowParallel: false, active: true, implicit: true });

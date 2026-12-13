@@ -36,7 +36,7 @@ import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLab
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { deviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 export const FAULTSIM_VERSION = 1;
@@ -66,9 +66,9 @@ const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
 const pos = (v) => (num(v) > 0 ? +v : null);
 const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
-const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
-export const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString('tr-TR')} kA` : `${Math.round(I).toLocaleString('tr-TR')} A`);
-export const fmtT = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('açmaz') : t < 1 ? `${Math.round(t * 1000).toLocaleString('tr-TR')} ms` : `${(+t.toPrecision(3)).toLocaleString('tr-TR')} s`);
+const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+export const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString(numLocale())} kA` : `${Math.round(I).toLocaleString(numLocale())} A`);
+export const fmtT = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('açmaz') : t < 1 ? `${Math.round(t * 1000).toLocaleString(numLocale())} ms` : `${(+t.toPrecision(3)).toLocaleString(numLocale())} s`);
 
 // ---------------------------------------------------------------- ayarlar (project.ext.faultsim)
 /** Boş / eksik ayarı tamamlar; bilinmeyen alanları atar. Girdi değişmez. */

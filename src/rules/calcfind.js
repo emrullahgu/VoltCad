@@ -8,13 +8,13 @@
 // (rapor çıktısı ve mevcut testler değişmez). report: false (varsayılan) iken rapora girmeyen bilgi / denetlenemedi
 // bulguları da eklenir (MESAJLAR paleti için); report: true yalnız raporun uygunsuzluklarını verir.
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
-import { t } from '../i18n.js';
+import { t, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
-/** Rapor sayı biçimi (tr-TR, en çok d ondalık) — rapor bölümleri ctx.f vermezse kullanılan biçimle aynı */
-export const fmtF = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+/** Rapor sayı biçimi (çıktı dili, en çok d ondalık) — rapor bölümleri ctx.f vermezse kullanılan biçimle aynı */
+export const fmtF = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 /** Harmonik raporunun öntanımlı biçimi (src/harmonics.js fmtTR ile aynı: ∞ desteği) */
-export const fmtH = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+export const fmtH = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /**
  * Bulgu kodları: şiddet, madde, düzeltme önerisi, başlık (kural paketleri ve rapor ortak kullanır).

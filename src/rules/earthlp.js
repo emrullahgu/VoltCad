@@ -5,7 +5,7 @@ import { findingId, registerPack, getPack } from '../rules.js';
 import { ieee80 } from '../earthgrid.js';
 import { withEarthMethod, verifyFinding } from '../earthing/method.js';
 import { protectionSelection, fmtE } from '../lightning/risk.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
 export const EARTHLP_CODES = {
   'TOPRAK.VERI': { severity: 'warning', title: t('UTp(tf) eğrisi kullanıcı tarafından doğrulanmadı ya da tanımsız'), clause: t('EN 50522:2010 Ek B / TR Topraklamalar Yönetmeliği UTp(tf) eğrisi — data/regs/earthing (kullanici_dogruladi)'), fix: t('TOPRAKYONTEM: eğri noktalarını lisanslı standart / Resmî Gazete metniyle karşılaştırıp "doğruladım" işaretleyin ya da elle UTp girin') },
@@ -17,7 +17,7 @@ export const EARTHLP_CODES = {
 
 /** YKS sınıf gücü (I en güçlü) */
 const CLASS_RANK = { 'I+': 0, metal: 0, I: 1, II: 2, III: 3, IV: 4 };
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const clone = (o) => { try { return structuredClone(o); } catch { return JSON.parse(JSON.stringify(o)); } };
 
 /** Ham bulgular (proje) */

@@ -8,7 +8,7 @@
 //     bulgularına eklenir; "cabinet" paketindeki mevcut kurallarla raporlanır (kod yinelenmez).
 //   - PANO.ISI.CIHAZ → analyzeCabinet bulgusu ("cabinet" paketine FINDING_CODES üzerinden girer).
 //   - PANO.KANAL.TEL → şema bağlantılarının sanal kablolamasını (vwire) gerektirdiği için proje kapsamlı "cabcheck" paketinde.
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
 export const CABCHECK_PACK_ID = 'cabcheck';
 
@@ -26,7 +26,7 @@ export const CABCHECK_CODES = {
   },
 };
 
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /**
  * Tel güzergâhı doluluk satırlarından (src/cabinet/checks.js routeDuctFill) bulgular.

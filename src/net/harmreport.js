@@ -3,9 +3,9 @@
 import { LAWS, SKIN, TRIPLEN, HF_REFS } from './harmflow.js';
 import { FILTER_TYPES } from './filters.js';
 import { limitsCitation } from './harmlimits.js';
-import { tOut } from '../i18n.js';
+import { tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 
-export const fmt = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+export const fmt = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -23,7 +23,7 @@ export const HF_ASSUMPTIONS = [
 // ---------------------------------------------------------------- CSV
 /** Çalışma sonucu CSV (; ayırıcı, ondalık virgül) */
 export function harmflowCsv(S) {
-  const n = (v, d = 4) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+  const n = (v, d = 4) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
   const L = [];
   L.push(tOut('Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum'));
   for (const b of S.buses) L.push(['Bara', b.id, b.name, n(b.Un, 0), n(b.THDv), b.worst?.h ?? '', n(b.worst?.pct), n(b.lim?.thd, 1), b.okThd === false || b.badV.length ? 'AŞIM' : 'uygun'].join(';'));

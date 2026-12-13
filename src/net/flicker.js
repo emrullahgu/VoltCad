@@ -19,10 +19,10 @@
 //     Planlama seviyeleri (gösterge): OG Pst 0,9 / Plt 0,7; YG-ÇYG Pst 0,8 / Plt 0,6. Aşama 2 emisyon payı:
 //     G = (L_OG^α − T^α·L_YG^α)^(1/α),  E_i = G·(S_i / S_t)^(1/α)  (T: YG → OG aktarım katsayısı).
 //   Gerilim değişimi yaklaşık: d ≈ (R·ΔP + X·ΔQ)/U² (doğrusal; motor kalkışı için src/net/motorstart.js approxDipZ).
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 export const FLK_VERSION = 1;
 export const TP_DEFAULT = 600; // s — Pst gözlem süresi (10 dk)
@@ -216,7 +216,7 @@ export function runFlicker({ rows = [], settings = {} } = {}) {
 }
 
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Flicker sonucu CSV */
 export function flickerCsv(R) {
   const L = R.settings.limits;

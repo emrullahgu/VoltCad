@@ -41,7 +41,7 @@ import { kValue } from '../tcc/overlays.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 export const DIM_VERSION = 1;
@@ -103,7 +103,7 @@ export function serializeDimSettings(st) {
 // ---------------------------------------------------------------- yardımcılar
 export const stdCeil = (S) => SECTIONS.find((x) => x >= S - 1e-9) ?? null;
 const nextRating = (I) => RATINGS.find((r) => r >= I - 1e-9) ?? null;
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const sec = (S) => nf(S, 1);
 const tS = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('∞ (açmıyor)') : `${nf(t, t < 0.1 ? 4 : 3)} s`);
 
@@ -727,7 +727,7 @@ export const governingText = (g) => (g === 'min' ? t('en küçük kesit') : CRIT
 /** Kablo hesap cetveli CSV (Ib, In, Iz, k1, k2, ΔU, Ikmin, I²t, belirleyici ölçüt) */
 export function dimensionCsv(R) {
   const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), 'Sistem', 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', 'Cihaz', tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', 'Ik maks (kA)', 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), 'Notlar'];
-  const f = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+  const f = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
   const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${f(o.S, 1)}` : '');
   const lines = R.rows.map((r) => {
     const c = r.criteria;

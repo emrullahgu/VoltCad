@@ -17,7 +17,7 @@
 // Kademe tabloları (EN 50708-2-1 / 548/2014 Ek I) DAĞITILMAZ: kullanıcı CSV ile girer. Örnek tablo KURGUSALDIR.
 
 import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 export const REFS = {
@@ -41,7 +41,7 @@ export const START_METHODS = {
 
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
-const fmt = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 // ---------------- PEI ve verim ----------------
 /** PEI = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk)); P0, Pc0, Pk [kW], Sr [kVA]. Döner: oran (0…1) */

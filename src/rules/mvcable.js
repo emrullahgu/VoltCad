@@ -5,9 +5,9 @@
 // Paket src/ext/thermeq.js tarafından kaydedilir; testler doğrudan kullanabilir. Belge: docs/features/thermeq.md
 import { mvTableGuard, rateCable } from '../mvcable/iec60287.js';
 import { simulateCycle } from '../net/txaging.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
-const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const CLAUSE_LV = t('IEC 60364-5-52 Ek B tabloları (0,6/1 kV); OG kablo: IEC 60287-1-1 / -2-1 ya da IEC 60502-2 / üretici verisi');
 
 /** Devre satırı için OG.AMPASITE denetimi (pano hesabı satırı) */

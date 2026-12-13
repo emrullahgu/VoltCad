@@ -33,7 +33,7 @@ import { incomerSwitches, resolveBus, natural, SOURCE_KINDS } from './model.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { converterSource } from '../sc60909.js';
 import { DEFAULT_REGS, applyRegOverrides, normalizeRegOverrides, normalizeRegs, regClause, DURUM_TR } from './dgregs.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 
 export const DG_VERSION = 1;
 export const DG_KINDS = new Set(['pv', 'storage']);
@@ -79,7 +79,7 @@ const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const clamp = (v, a, b, d) => { const n = num(v); return n == null ? d : Math.min(b, Math.max(a, n)); };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const EPS_P = 0.01; // kW — ters güç algılama eşiği
 
 // ---------------------------------------------------------------- ayarlar (project.ext.gridconn)
@@ -624,7 +624,7 @@ function finish(A, regs, issue) {
 
 // ---------------------------------------------------------------- CSV
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 const SEV_TR = { error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: 'Denetlenmedi', info: tOut('Bilgi') };
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
 export function dgCsv(A) {

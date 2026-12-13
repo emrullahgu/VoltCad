@@ -25,7 +25,7 @@ import { projectBusways } from './busway.js';
 import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 
 export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
@@ -66,12 +66,12 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {
   const o = c && typeof c === 'object' ? c : {};
-  const kind = CIRCUIT_DEFAULTS[o.kind] ? o.kind : t('priz');
+  const kind = CIRCUIT_DEFAULTS[o.kind] ? o.kind : 'priz';
   const D = CIRCUIT_DEFAULTS[kind];
   const out = {
     no: str(o.no, 12) || String(i + 1), desc: str(o.desc, 60), kind, phase: ['3F', 'L1', 'L2', 'L3'].includes(o.phase) ? o.phase : D.phase,
@@ -322,13 +322,13 @@ export function reportLines(rep) {
   if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));
   else if (rep.vfd) L.push(tOut('VFD yükleri: {count} devre, {kW} kW{v1}', { count: rep.vfd.count, kW: nf(rep.vfd.kW, 1), v1: rep.vfd.rows?.length ? ` (${rep.vfd.rows.join(', ')})` : '' }));
   if (rep.busbar?.error) L.push(tOut('Bara kanalı: {error}', { error: rep.busbar.error }));
-  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? `, uygun olmayan: ${rep.busbar.failed.join(', ')}` : rep.busbar.count ? tOut(', tümü uygun') : '' }));
+  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
   if (rep.unbal?.error) L.push(tOut('Dengesiz akış: {error}', { error: rep.unbal.error }));
-  else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : 'YAKINSAMADI', v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
+  else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : tOut('YAKINSAMADI'), v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
   return L;
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */
-export function reportCsv(rep, { title = 'AGTASARIM raporu' } = {}) {
+export function reportCsv(rep, { title = tOut('AGTASARIM raporu') } = {}) {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [[title], [], [tOut('Bölüm'), tOut('Sonuç')], ...reportLines(rep).map((l) => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; })];
   return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
@@ -424,7 +424,7 @@ export const WIZ_SAMPLE = Object.freeze({
     ],
   },
   feeders: [
-    { name: 'KAT-1', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 40, S: 16 }, circuits: [{ desc: t('Aydınlatma'), kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: t('Priz'), kind: 'priz', P: 2.5, L: 25 }, { desc: 'Klima', kind: 'diger', P: 3, L: 20 }] },
+    { name: 'KAT-1', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 40, S: 16 }, circuits: [{ desc: t('Aydınlatma'), kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: t('Priz'), kind: 'priz', P: 2.5, L: 25 }, { desc: t('Klima'), kind: 'diger', P: 3, L: 20 }] },
     { name: 'KAT-2', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 55, S: 16 }, circuits: [{ desc: t('Aydınlatma'), kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: t('Priz'), kind: 'priz', P: 2.5, L: 25 }] },
   ],
 });

@@ -4,10 +4,10 @@
 import { ROW_RULES } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { levelText } from '../selectivity.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** "Iz′ elle girilmeli" denetlenemeyen durumdur (§4.3 'unchecked'); diğer satır kuralları tablodaki şiddeti korur */
 const SEVERITY = { IzEl: 'unchecked' };
 const SEL_CLAUSE = t('IEC 60364-5-53 koruma cihazları arası seçicilik; IEC 60898-1 / IEC 60947-2 açma bantları');

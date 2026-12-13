@@ -18,7 +18,7 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
 export const PROT_VERSION = 1;
 
@@ -164,7 +164,7 @@ export function rcdSelectivity(up, down) {
   const ratio = up.IdN / down.IdN;
   const sOk = !!up.S;
   const rOk = ratio >= 3 - 1e-9;
-  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: sOk ? 'S tipi' : t('S tipi değil'), v3: (+ratio.toFixed(2)).toLocaleString('tr-TR'), v4: rOk ? '≥' : '<' }) };
+  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: sOk ? 'S tipi' : t('S tipi değil'), v3: (+ratio.toFixed(2)).toLocaleString(numLocale()), v4: rOk ? '≥' : '<' }) };
 }
 
 // ---------------------------------------------------------------- SPD
@@ -192,7 +192,7 @@ export function normalizeProtSettings(raw) {
   return { lps: !!o.lps, spdRequired: !!o.spdRequired || !!o.lps, finalLimit: o.finalLimit === '2005' ? '2005' : '2017', uwCat: UW_KV[o.uwCat] ? o.uwCat : 'II' };
 }
 
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const circuitRcd = (c) => (c?.rcd ? { IdN: +c.rcdIdn > 0 ? +c.rcdIdn : 30, type: rcdTypeOf(c.rcdType), S: !!c.rcdS } : null);
 const mainRcd = (pn) => (+pn?.mainRcd > 0 ? { IdN: +pn.mainRcd, type: rcdTypeOf(pn.mainRcdType), S: !!pn.mainRcdS } : null);
 

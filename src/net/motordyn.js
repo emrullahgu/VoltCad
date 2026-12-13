@@ -26,14 +26,14 @@
 import * as X from './cmatrix.js';
 import { msPrepare, motorsOf, transientSources, theveninZ } from './motorstart.js';
 import { busSk } from './loadflow.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const S_MIN = 1e-6;
 const ETA_DRIVE = 0.97; // frekans çevirici verimi (kabul)
 
@@ -722,7 +722,7 @@ export function decimate(samples, n = 400) {
   return out;
 }
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 export const MD_STATUS = { ok: t('tamamlandı'), stall: 'DURDU', noStart: 'DÖNMÜYOR', timeout: t('ZAMAN AŞIMI'), notConverged: 'YAKINSAMADI' };
 /** Sonuç CSV (noktalı virgül, ondalık virgül); her motor için özet + zaman serisi (seyreltilmiş) */
 export function motorDynCsv(D, { points = 500 } = {}) {

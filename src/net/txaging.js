@@ -16,7 +16,7 @@
 //   Isıl sabitler Tablo 5'ten (soğutma türüne göre önerilen değerler); trafoya özgü değerler girilebilir.
 //   Sınırlar Tablo 4 (normal çevrimsel / uzun süreli acil / kısa süreli acil yükleme).
 // Kayıp oranı R = Pk/P0 kayıp verisinden (src/net/sources.js transformerLossRatio) alınır.
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 
 export const REFS = {
   model: t('IEC 60076-7:2005 §8.2.3 ve Ek C (fark denklemleri); 2018 baskısı Ek F'),
@@ -55,7 +55,7 @@ export const BUBBLE_TEMP = 140;
 export const SAMPLE_PROFILE = [0.55, 0.5, 0.48, 0.47, 0.48, 0.55, 0.68, 0.8, 0.86, 0.88, 0.9, 0.9, 0.88, 0.87, 0.86, 0.87, 0.9, 0.95, 1.0, 1.0, 0.96, 0.85, 0.72, 0.62];
 
 const num = (v, d = NaN) => (v === '' || v == null || !isFinite(+v) ? d : +v);
-const trf = (v, d = 2) => (+v).toLocaleString('tr-TR', { maximumFractionDigits: d });
+const trf = (v, d = 2) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: d });
 
 /** Göreli yaşlanma hızı V (§6.2) */
 export function ageingRate(thetaH, paper = 'normal') {
@@ -248,7 +248,7 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="sans-serif" font-size="10">`];
   for (let v = y0; v <= y1; v += 10) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
   for (let hh = 0; hh <= 24; hh += 3) parts.push(`<text x="${X(hh * 60).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="${fg}">${String(hh).padStart(2, '0')}</text>`);
-  for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', ',')}</text>`);
+  for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`);
   if (lim) parts.push(tOut('<line x1="{L}" x2="{v1}" y1="{v2}" y2="{v2}" stroke="#c33" stroke-dasharray="5 3"/><text x="{v3}" y="{v4}" fill="#c33">θh sınırı {lim} °C</text>', { L, v1: L + W, v2: Y(lim).toFixed(1), v3: L + 4, v4: (Y(lim) - 3).toFixed(1), lim }));
   parts.push(`<path d="${path((r) => r.K, YK)}" fill="none" stroke="#7a5" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaA)}" fill="none" stroke="#888" stroke-width="1"/>`);
@@ -263,7 +263,7 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
 /** CSV (; ayraçlı, Türkçe ondalık) — saatlik özet */
 export function agingCsv(res) {
   if (!res?.ok) return '';
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '' : (+v).toFixed(d).replace('.', ','));
+  const f = (v, d = 2) => (v == null || !isFinite(v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
   const lines = [tOut('Saat;K (p.u.);θa (°C);θo (°C);θh en yüksek (°C);V ortalama')];
   for (const r of res.hourly) lines.push([`${String(r.h).padStart(2, '0')}:00`, f(r.K, 3), f(r.thetaA, 1), f(r.thetaO, 1), f(r.thetaH, 1), f(r.V, 4)].join(';'));
   lines.push(tOut('Günlük ömür kaybı (h);{v1}', { v1: f(res.Lh, 3) }));

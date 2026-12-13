@@ -5,7 +5,7 @@
 import { findingId, registerPack, getPack } from '../rules.js';
 import { busbarForces, panelBusbarInput, REFS as BREFS } from '../busbar-calc.js';
 import { projectBusways, REFS as WREFS } from '../net/busway.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 
 export const BUSBAR_KEY = 'busbar';
 
@@ -21,7 +21,7 @@ export const BUSBAR_CODES = {
   'BARA.KANAL.ORNEK': { severity: 'warning', title: t('Bara kanalında KURGUSAL örnek tip kullanılıyor'), clause: t('Gerçek ürün verisi kullanıcı tarafından girilir (katalog / tip tablosu)'), fix: t('BARAKANALI penceresinde gerçek tipi seçin ya da tip tablosunu içe aktarın') },
 };
 
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Ham bulgular (proje). panels: computeProject sonucu (Map) — yoksa pano sonuçsuz değerlendirilir (ip yalnız elle / Ipk). */
 export function busbarFindings(project, panels = null) {
