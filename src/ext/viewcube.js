@@ -37,7 +37,7 @@ const CSS = `
 .vc-root .vc-btn:hover,.vc-root .vc-btn:focus-visible{opacity:1;background:var(--vc-mhov);border-color:var(--vc-line);outline:none}
 .vc-root .vc-home{left:0;top:0}
 .vc-root .vc-more{right:0;bottom:0}
-.vc-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:236px;padding:4px;border-radius:8px;border:1px solid var(--vc-line);background:var(--vc-mbg);color:var(--vc-mfg);box-shadow:0 6px 20px rgba(0,0,0,.28);font:12.5px system-ui,-apple-system,"Segoe UI",sans-serif;z-index:4}
+.vc-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:236px;padding:4px;border-radius:8px;border:1px solid var(--vc-line);background:var(--vc-mbg);color:var(--vc-mfg);box-shadow:0 6px 20px rgba(0,0,0,.28);font:12.5px var(--font-ui);z-index:4}
 .vc-menu button{white-space:nowrap;display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:5px 8px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .vc-menu button:hover:not(:disabled),.vc-menu button:focus-visible{background:var(--vc-mhov);outline:none}
 .vc-menu button:disabled{opacity:.45;cursor:default}

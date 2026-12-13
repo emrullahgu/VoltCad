@@ -2,6 +2,8 @@
 // Kilit dosyasını yazan/okuyan taraf Electron ana sürecidir (electron/vclock.cjs); burada yalnız
 // "hangi dosya", "kullanıcıya ne sorulur" ve "diskteki sürümle fark" hesapları vardır. Arayüz: src/ext/checkout.js.
 import { lwValue } from './geometry.js';
+import { isLinux } from './platform.js';
+import { nfc, baseName as fileBaseName } from './filename.js';
 
 /** Kilitlenen / izlenen çizim türleri */
 export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
@@ -15,13 +17,19 @@ export function docPathOf(app) {
   return typeof p === 'string' && LOCKABLE.test(p) ? p : null;
 }
 
-/** Yol karşılaştırma (Windows: büyük/küçük harf ve ayraç duyarsız) */
+/**
+ * Yol karşılaştırma: ayraç (/ ve \\) ve Unicode biçimi (macOS NFD ↔ NFC) duyarsız. Büyük/küçük harf: Windows yolu
+ * (sürücü harfi / UNC) ya da Windows / macOS'ta (varsayılan dosya sistemleri) duyarsız; Linux'ta duyarlı.
+ */
 export function samePath(a, b) {
   if (!a || !b) return !a && !b;
-  const n = (p) => String(p).replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+  const winLike = (p) => /^[A-Za-z]:|^[\\/]{2}[^\\/]/.test(String(p));
+  const fold = winLike(a) || winLike(b) || !isLinux();
+  const n = (p) => { const t = nfc(p).replace(/\//g, '\\').replace(/\\+$/, ''); return fold ? t.toLowerCase() : t; };
   return n(a) === n(b);
 }
-export const baseName = (p) => String(p || '').split(/[\\/]/).pop();
+/** Yolun son bileşeni (her iki ayraç, NFC) */
+export const baseName = (p) => fileBaseName(p);
 
 export const DEFAULT_PREFS = Object.freeze({ lock: true, watch: true });
 /** Tercihler (tarayıcı deposundaki JSON); bozuksa varsayılan */

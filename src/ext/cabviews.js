@@ -159,7 +159,7 @@ export function ncDxfFor(pn) {
 /** Elle delik satırları: "yüz x y Ø" (yüz: plaka | kapi); kesim: "yüz x y G Y [r]" — boş / # satırlar atlanır */
 export function parseExtra(text) {
   const holes = [], cuts = [], errors = [];
-  String(text || '').split(/\r?\n/).forEach((ln, i) => {
+  String(text || '').split(/\r\n|\r|\n/).forEach((ln, i) => {
     const t = ln.trim();
     if (!t || t.startsWith('#')) return;
     const p = t.split(/[\s;]+/);

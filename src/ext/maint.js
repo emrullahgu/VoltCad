@@ -139,7 +139,7 @@ export function openMfDialog(ctx = {}) {
       ...v.errors.map((e) => h('div', { class: 'bad' }, e)));
     }
     // ---- JSON tablo düzenleyici ----
-    const ta = h('textarea', { rows: 14, style: 'width:100%;font-family:ui-monospace,Consolas,monospace;font-size:11.5px', spellcheck: false });
+    const ta = h('textarea', { rows: 14, style: 'width:100%;font-family:var(--font-mono);font-size:11.5px', spellcheck: false });
     const edMsg = h('div', { class: 'muted' });
     const fileIn = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async () => {
       const fl = fileIn.files?.[0]; if (!fl) return;

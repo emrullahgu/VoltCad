@@ -135,7 +135,7 @@ export function relayTime(dev, Iph, Ie = 0, stages = relayStages(dev).stages) {
 /** "I t" satırlarından nokta tablosu (ondalık virgül desteklenir), akıma göre sıralı */
 export function parsePoints(text) {
   const pts = [], errors = [];
-  String(text || '').split(/\r?\n/).forEach((ln, i) => {
+  String(text || '').split(/\r\n|\r|\n/).forEach((ln, i) => {
     const s = ln.trim();
     if (!s || s.startsWith('#')) return;
     let tok = /[;\t ]/.test(s) ? s.split(/[;\t ]+/).filter(Boolean).map((x) => x.replace(',', '.')) : s.split(',');

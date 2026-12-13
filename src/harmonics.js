@@ -434,7 +434,7 @@ export function projectHarmonicProfiles(st) {
  * (yük adları) ve "I1" satırı (temel akım, A). h = 1 satırı (%100) yok sayılır. Ayırıcı ; , veya sekme; ; ve sekmede ondalık virgül.
  */
 export function parseSpectrumCsv(text) {
-  const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+  const lines = String(text || '').replace(/^﻿/, '').split(/\r\n|\r|\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
   if (!lines.length) throw new Error('CSV boş');
   const sep = lines.some((l) => l.includes(';')) ? ';' : lines.some((l) => l.includes('\t')) ? '\t' : ',';
   const cell = (s) => { let v = String(s).trim().replace(/^"(.*)"$/, '$1').replace('%', '').trim(); if (sep !== ',') v = v.replace(',', '.'); return v; };

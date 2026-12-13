@@ -86,7 +86,7 @@ export function docCsv(kind, rows, { header = true } = {}) {
 
 /** CSV metninden başlık satırı (BOM ve tırnaklar atılır) — doğrulama / test */
 export function csvHeader(text) {
-  const first = String(text || '').replace(/^﻿/, '').split(/\r?\n/)[0] || '';
+  const first = String(text || '').replace(/^﻿/, '').split(/\r\n|\r|\n/)[0] || '';
   const out = [];
   let cur = '', q = false;
   for (let i = 0; i < first.length; i++) {

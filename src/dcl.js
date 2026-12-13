@@ -69,8 +69,8 @@ export function installDcl(lisp, host) {
   const d = (n, f) => lisp.def(n, f);
   const S = (x) => String(x ?? '');
   d('LOAD_DIALOG', async ([name]) => {
-    const n = S(name).split(/[\\/]/).pop();
-    const src = await host.dclSource(n.endsWith('.dcl') ? n : n + '.dcl') ?? await host.dclSource(n);
+    const n = S(name).normalize('NFC').split(/[\\/]/).pop(); // macOS NFD adları; eğik ve ters eğik çizgi ayraçları
+    const src = await host.dclSource(/\.dcl$/i.test(n) ? n : n + '.dcl') ?? await host.dclSource(n); // .DCL = .dcl
     if (src == null) return -1n;
     const defs = parseDCL(src);
     const id = nextId++;

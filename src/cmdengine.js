@@ -17,7 +17,7 @@ const JUST = { L: [0, 0], C: [1, 0], R: [2, 0], A: [3, 0], M: [4, 0], F: [5, 0],
 export function parseScript(text) {
   const toks = [];
   let cur = '', i = 0;
-  const lines = text.replace(/\r/g, '');
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n'); // \r\n, \n ve tek \r satır sonları
   while (i < lines.length) {
     const ch = lines[i];
     if (cur === '' && ch === ';' && (i === 0 || lines[i - 1] === '\n')) { while (i < lines.length && lines[i] !== '\n') i++; i++; continue; }

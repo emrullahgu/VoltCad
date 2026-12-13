@@ -179,7 +179,7 @@ export function toCsv(rows, { sep = ';', bom = true, eol = '\r\n' } = {}) {
 export function parseCsv(text, sep = null) {
   let s = String(text ?? '').replace(/^﻿/, '');
   if (!sep) {
-    const line = s.split(/\r?\n/, 1)[0] || '';
+    const line = s.split(/\r\n|\r|\n/, 1)[0] || '';
     const cnt = (ch) => line.split(ch).length - 1;
     sep = [';', '\t', ','].reduce((best, ch) => (cnt(ch) > cnt(best) ? ch : best), ';');
   }

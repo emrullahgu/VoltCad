@@ -197,7 +197,7 @@ export function evaluateEarthing(o = {}) {
 /** "tf UTp" satırları (ayırıcı: boşluk, ; ya da sekme; ondalık virgül kabul) → [[tf, UTp]] */
 export function parsePoints(text) {
   const out = [], errors = [];
-  for (const line of String(text || '').split(/\r?\n/)) {
+  for (const line of String(text || '').split(/\r\n|\r|\n/)) {
     const s = line.trim();
     if (!s || s.startsWith('#')) continue;
     const parts = s.split(/[;\t ]+/).filter(Boolean);

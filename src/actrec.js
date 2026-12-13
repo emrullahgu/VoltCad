@@ -231,7 +231,7 @@ export function toScript(events, { target = 'play', name = '', desc = '', date =
 /** Oynatma metnini dışa aktarma .scr'sine çevirir (yalnız "^C" satırları Enter olur) */
 export function scriptForExport(script) {
   const out = [];
-  for (const l of String(script ?? '').split(/\r?\n/)) {
+  for (const l of String(script ?? '').split(/\r\n|\r|\n/)) {
     if (l !== CANCEL_TOKEN) { out.push(l); continue; }
     // Esc → Enter; önceki giriş zaten Enter ise atlanır (komut isteminde fazladan Enter son komutu yineler)
     let i = out.length - 1;

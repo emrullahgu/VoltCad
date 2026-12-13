@@ -106,7 +106,7 @@ export function parseHorizon(text, opts = {}) {
     if (!Array.isArray(prof)) throw new Error('JSON içinde horizon_profile yok');
     return normalizeHorizon(prof.map((p) => [+p.A + 180, +p.H_hor]), { source: 'pvgis', name: opts.name || 'PVGIS ufuk profili' });
   }
-  const lines = s.split(/\r?\n/);
+  const lines = s.split(/\r\n|\r|\n/);
   // PVGIS printhorizon CSV: "A  H_hor  A_sun(w) …" başlığı
   const hi = lines.findIndex((l) => /\bH_hor\b/.test(l));
   if (hi >= 0) {

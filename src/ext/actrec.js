@@ -681,7 +681,7 @@ function managerDialog() {
       if (!m) { right.replaceChildren(); return; }
       const name = h('input', { value: m.name, maxlength: 60 });
       const desc = h('input', { value: m.desc || '', placeholder: 'Açıklama' });
-      const ta = h('textarea', { rows: 14, spellcheck: false, style: 'width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px' });
+      const ta = h('textarea', { rows: 14, spellcheck: false, style: 'width:100%;font-family:var(--font-mono);font-size:12px' });
       ta.value = m.script;
       const inD = h('input', { type: 'checkbox', checked: m.inDrawing, onchange: (e) => { m.inDrawing = e.target.checked; persistMacros(); render(); } });
       const sum = m.events ? summarize(m.events) : null;

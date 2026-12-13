@@ -186,9 +186,9 @@ export function mimicSvg(m, o = {}) {
   }
   const title = o.title || 'PLC mimik';
   const css = [
-    'svg{background:#fff;font-family:Arial,Helvetica,sans-serif}', '.bus{stroke:#1f4e79;stroke-width:4;fill:none}', '.drop{stroke:#1f4e79;stroke-width:2}',
+    "svg{background:#fff;font-family:Arial,'Liberation Sans',Helvetica,'DejaVu Sans',sans-serif}", '.bus{stroke:#1f4e79;stroke-width:4;fill:none}', '.drop{stroke:#1f4e79;stroke-width:2}',
     '.sym{fill:#eef3f8;stroke:#1f4e79;stroke-width:2}', '.symtxt{font-size:13px;font-weight:bold;text-anchor:middle;fill:#1f4e79}',
-    '.dev-label{font-size:11px;font-weight:bold;text-anchor:middle}', '.st-label{font-size:14px;font-weight:bold}', '.tag{font-size:10px;font-family:Consolas,monospace}',
+    '.dev-label{font-size:11px;font-weight:bold;text-anchor:middle}', '.st-label{font-size:14px;font-weight:bold}', ".tag{font-size:10px;font-family:Consolas,Menlo,'DejaVu Sans Mono','Liberation Mono',monospace}",
     '.ind{fill:#bbb;stroke:#555;stroke-width:.5}', '.ind.do,.ind.ao{fill:#9cc3e6}', '.ind.ai{fill:#c6e0b4}', '.title{font-size:16px;font-weight:bold}',
   ].join('');
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${f(W)}" height="${f(Hh)}" viewBox="0 0 ${f(W)} ${f(Hh)}">`

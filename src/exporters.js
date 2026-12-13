@@ -1,5 +1,6 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayColor } from './colors.js';
+import { CAD_SANS } from './fontstack.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -38,7 +39,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
       } else if (p.t === 'text') {
         const anchor = p.ha === 'center' ? 'middle' : p.ha === 'right' ? 'end' : 'start';
         const base = { alphabetic: 'auto', middle: 'middle', top: 'hanging', bottom: 'text-after-edge' }[p.va] || 'auto';
-        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.obl ? ` skewX(${f((-p.obl * 180) / Math.PI)})` : ''}${p.wf && p.wf !== 1 ? ` scale(${p.wf} 1)` : ''}" font-family="${esc(p.ff || 'Arial, sans-serif')}"${p.fi ? ' font-style="italic"' : ''} font-size="${f(p.h / 0.716)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
+        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.obl ? ` skewX(${f((-p.obl * 180) / Math.PI)})` : ''}${p.wf && p.wf !== 1 ? ` scale(${p.wf} 1)` : ''}" font-family="${esc(p.ff || CAD_SANS)}"${p.fi ? ' font-style="italic"' : ''} font-size="${f(p.h / 0.716)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
       }
     }
     out.push('</g>');

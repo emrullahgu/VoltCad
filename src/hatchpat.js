@@ -36,7 +36,7 @@ export function parsePat(text, { unitFactor = 1 } = {}) {
   const patterns = [], errors = [];
   const f = Number.isFinite(+unitFactor) && +unitFactor > 0 ? +unitFactor : 1;
   let cur = null, type = null;
-  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/);
+  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
   lines.forEach((raw, i) => {
     const ln = i + 1;
     let s = raw.trim();

@@ -14,7 +14,7 @@ function rebuild(md, full) {
 
 function fontLabel(file) {
   const f = fontFor(file);
-  const fam = f.family === DEFAULT_FONT ? 'Arial' : f.family.split(',')[0].replace(/"/g, '');
+  const fam = f.family === DEFAULT_FONT ? 'Arial' : f.family.split(',')[0].replace(/['"]/g, '').trim();
   const kind = { shx: 'SHX yaklaşımı', 'shx?': 'bilinmeyen SHX', ttf: 'TrueType', none: 'varsayılan' }[f.kind];
   // bilinmeyen TrueType: dosya adı aile adı olarak denenir; sistemde yoksa tarayıcı Arial'a düşer
   const guess = f.kind === 'ttf' && f.family.startsWith(`"${f.base}"`) ? ' (yüklü değilse Arial)' : '';

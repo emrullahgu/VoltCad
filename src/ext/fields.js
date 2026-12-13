@@ -354,9 +354,9 @@ function fieldDialog(ed) {
     const fmtBox = h('div', {});
     const acad = h('input', { type: 'checkbox', checked: fieldPrefs.syntax === 'acad' });
     const acadLbl = h('label', { class: 'chk' }, acad, 'AutoCAD sözdizimi (\\AcVar …)');
-    const code = h('input', { style: 'font-family:ui-monospace,Consolas,monospace;width:100%', spellcheck: false });
+    const code = h('input', { style: 'font-family:var(--font-mono);width:100%', spellcheck: false });
     const preview = h('div', { style: 'padding:6px 8px;border:1px solid var(--line,#444);border-radius:4px;min-height:1.4em;white-space:pre-wrap' });
-    const tplArea = h('textarea', { rows: 3, spellcheck: false, style: 'font-family:ui-monospace,Consolas,monospace;width:100%' });
+    const tplArea = h('textarea', { rows: 3, spellcheck: false, style: 'font-family:var(--font-mono);width:100%' });
     tplArea.value = ui.template;
     const height = h('input', { type: 'number', step: 'any', min: '0', value: String(+(H.app.textHeight || ed.defaultTextHeight()).toPrecision(3)) });
 
@@ -404,7 +404,7 @@ function fieldDialog(ed) {
         parts.push(h('div', { class: 'row' }, h('label', {}, 'Özellik adı', inp, h('datalist', { id: 'vc-field-custom' }, ...names.map((n) => h('option', { value: n })))), caseSel()),
           h('button', { class: 'btn small', type: 'button', onclick: () => { done(null); setTimeout(propsDialog, 0); } }, 'Özel özellikleri düzenle (DWGPROPS)…'));
       } else if (kind === 'expr') {
-        const ex = h('input', { value: ui.expr, placeholder: 'örn. %<NESNE:F1.ALAN>% / 1000000 * 2', style: 'font-family:ui-monospace,Consolas,monospace', oninput: (e) => { ui.expr = e.target.value; refresh(); } });
+        const ex = h('input', { value: ui.expr, placeholder: 'örn. %<NESNE:F1.ALAN>% / 1000000 * 2', style: 'font-family:var(--font-mono)', oninput: (e) => { ui.expr = e.target.value; refresh(); } });
         parts.push(h('label', {}, 'İfade (+ − * / ^ ( ), sqrt, round, min, max; iç içe alanlar sayısal değerleriyle)', ex), numberOpts(false));
       } else if (kind === 'object') {
         const res = ui.objId ? fieldResolver(H.modelDoc)(ui.objId) : null;
