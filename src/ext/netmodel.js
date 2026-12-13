@@ -12,6 +12,7 @@ import {
   sourceEquivalent, modelSummary, natural,
 } from '../net/model.js';
 import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, NORMAL_MODE, feedPath } from '../net/opmodes.js';
+import { t, numLocale } from '../i18n.js';
 
 // ---------------- kalıcılık ----------------
 registerNativeHook({
@@ -27,8 +28,8 @@ registerCommand(['TOPRAKLAMADENETIM', 'TOPRAKLAMADENETİM', 'SISTEMTIPIDENETIM',
 registerAction('netopmodes', () => guard(() => netDialog('modes')));
 registerAction('netmodel', () => guard(() => netDialog('model')));
 registerAction('netearthcheck', () => guard(() => netDialog('check')));
-registerMenuItem({ label: 'İşletme modları — ISLETMEMODU', kbd: 'ISLETMEMODU', run: () => getHost().editor.run('netopmodes') });
-registerMenuItem({ label: 'Ağ modeli: kaynak, kuplaj, sistem tipi — AGMODELI', run: () => getHost().editor.run('netmodel') });
+registerMenuItem({ label: t('İşletme modları — ISLETMEMODU'), kbd: 'ISLETMEMODU', run: () => getHost().editor.run('netopmodes') });
+registerMenuItem({ label: t('Ağ modeli: kaynak, kuplaj, sistem tipi — AGMODELI'), run: () => getHost().editor.run('netmodel') });
 
 // LISP: (vc:opmode-list) → ("id" …) · (vc:opmode-set "id") → T / nil · (vc:opmode) → etkin mod kimliği
 registerLispInstaller((lisp) => {
@@ -36,12 +37,12 @@ registerLispInstaller((lisp) => {
   const T = sym('T');
   lisp.def('VC:OPMODE-LIST', () => (netOf().modes || []).map((m) => m.id));
   lisp.def('VC:OPMODE', () => netOf().activeMode ?? null);
-  lisp.def('VC:OPMODE-SET', ([a]) => { const N = netOf(); if (!N.modes.some((m) => m.id === String(a))) return null; commitNet({ ...N, activeMode: String(a) }, 'Etkin işletme modu'); return T; });
+  lisp.def('VC:OPMODE-SET', ([a]) => { const N = netOf(); if (!N.modes.some((m) => m.id === String(a))) return null; commitNet({ ...N, activeMode: String(a) }, t('Etkin işletme modu')); return T; });
 });
 
 function guard(fn) {
   const H = getHost();
-  Promise.resolve().then(fn).catch((err) => { console.error(err); H.toast(`Ağ modeli: ${err.message}`, true); });
+  Promise.resolve().then(fn).catch((err) => { console.error(err); H.toast(t('Ağ modeli: {message}', { message: err.message }), true); });
 }
 
 // ---------------- model erişimi (diğer birimler için) ----------------
@@ -65,7 +66,7 @@ export function activeTopology() {
  * doc.net'i tek geri alma adımıyla değiştirir. Veri model belgesinde (modelDoc) durur; geri alma adımı ise ETKİN
  * belgeye (H.doc — yerleşim sekmesinde kâğıt belgesi) yazılır: UNDO / Ctrl+Z etkin belgenin yığınını geri alır.
  */
-export function commitNet(next, label = 'Ağ modeli') {
+export function commitNet(next, label = t('Ağ modeli')) {
   const d = mdoc();
   const active = getHost().doc || d;
   const clone = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
@@ -79,8 +80,8 @@ export function commitNet(next, label = 'Ağ modeli') {
 }
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const SEV = { error: ['Hata', 'var(--danger)'], dimfail: ['Boyutlandırma', 'var(--danger)'], warn: ['Uyarı', '#e0a030'], unchecked: ['Denetlenemedi', '#a080e0'], info: ['Bilgi', 'var(--muted)'] };
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: [t('Denetlenemedi'), '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
 const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {
   const dlg = H.$('#dlg');
@@ -118,15 +119,15 @@ export async function netDialog(view = 'modes') {
       const A = analyze(M);
       const S = modelSummary(M);
       body.replaceChildren(
-        h('h2', {}, 'Ağ modeli ve işletme modları'),
-        h('p', { class: 'muted', style: 'font-size:12px' }, `${S.sources} kaynak, ${S.buses} bara, ${S.couplings} kuplaj, ${S.loads} devre (${nf(S.kW, 3)} kW bağlı), ${S.switches} şalter · Bulgular: ${A.counts.error} hata, ${A.counts.warn} uyarı, ${A.counts.unchecked} denetlenemedi${dirty ? ' · kaydedilmemiş değişiklik var' : ''}`),
-        h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px' }, tabBtn('model', 'Kaynaklar ve sistem'), tabBtn('modes', 'İşletme modları'), tabBtn('check', `Denetim (${A.counts.error + A.counts.warn})`)),
+        h('h2', {}, t('Ağ modeli ve işletme modları')),
+        h('p', { class: 'muted', style: 'font-size:12px' }, t('{sources} kaynak, {buses} bara, {couplings} kuplaj, {loads} devre ({kW} kW bağlı), {switches} şalter · Bulgular: {error} hata, {warn} uyarı, {unchecked} denetlenemedi{dirty}', { sources: S.sources, buses: S.buses, couplings: S.couplings, loads: S.loads, kW: nf(S.kW, 3), switches: S.switches, error: A.counts.error, warn: A.counts.warn, unchecked: A.counts.unchecked, dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
+        h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px' }, tabBtn('model', t('Kaynaklar ve sistem')), tabBtn('modes', t('İşletme modları')), tabBtn('check', t('Denetim ({n})', { n: A.counts.error + A.counts.warn }))),
         view === 'model' ? modelView(M) : view === 'modes' ? modesView(M, A) : checkView(M, A),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_isletme_modlari.csv`, modesCsv(M, A), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
+          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_isletme_modlari.csv`, modesCsv(M, A), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV')),
           h('span', { style: 'flex:1' }),
-          h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? 'Vazgeç' : 'Kapat'),
-          h('button', { class: 'btn primary', type: 'button', disabled: !dirty, onclick: () => { commitNet(draft, 'Ağ modeli / işletme modları'); dirty = false; H.toast('Ağ modeli kaydedildi (.vcad ile saklanır)'); render(); } }, 'Kaydet')));
+          h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? t('Vazgeç') : t('Kapat')),
+          h('button', { class: 'btn primary', type: 'button', disabled: !dirty, onclick: () => { commitNet(draft, t('Ağ modeli / işletme modları')); dirty = false; H.toast(t('Ağ modeli kaydedildi (.vcad ile saklanır)')); render(); } }, t('Kaydet'))));
     }
 
     // ---- kaynaklar, kuplajlar, sistem tipi, CEP
@@ -134,7 +135,7 @@ export async function netDialog(view = 'modes') {
       const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').map((n) => n.name).sort(natural);
       const busOpts = [['', '—'], ...buses.map((b) => [b, b])];
       const earthOpts = (blank) => [['', blank], ...EARTHING.map((e) => [e, e])];
-      const nEarthOpts = [['', '—'], ['cep', 'CEP\'te'], ['local', 'kaynakta (N-PE köprüsü)']];
+      const nEarthOpts = [['', '—'], ['cep', t('CEP\'te')], ['local', t('kaynakta (N-PE köprüsü)')]];
       const polesOpts = [['', '—'], ['3', '3P'], ['4', '4P']];
       const ds = M.nodes.get(M.defaultSource);
       const dsw = switchList(M).filter((s) => M.branches.get(s.branch)?.source === ds.id);
@@ -145,51 +146,52 @@ export async function netDialog(view = 'modes') {
         return h('tr', {},
           td(h('b', {}, s.id), h('br'), txtIn(s.name, (v) => edit((D) => { D.sources[i].name = v; }), '80px')),
           td(sel(s.kind, Object.entries(SOURCE_KINDS), (v) => edit((D) => { D.sources[i].kind = v; D.sources[i].params = { ...SOURCE_DEFAULTS[v] }; D.sources[i].role = SOURCE_ROLE[v]; }))),
-          td(sel(s.role, [['normal', 'asıl'], ['backup', 'yedek']], (v) => edit((D) => { D.sources[i].role = v; }))),
+          td(sel(s.role, [['normal', t('asıl')], ['backup', t('yedek')]], (v) => edit((D) => { D.sources[i].role = v; }))),
           td(sel(s.bus, busOpts, (v) => edit((D) => { D.sources[i].bus = v; }))),
           td(sel(s.earthing, earthOpts(`(${draft.system || 'TN-S'})`), (v) => edit((D) => { D.sources[i].earthing = v; }))),
           td(sel(s.nEarth, nEarthOpts, (v) => edit((D) => { D.sources[i].nEarth = v; }))),
           td(...keys.map((k) => h('label', { style: 'display:inline-block;margin:0 6px 2px 0;font-size:11px' }, PARAM_LABELS[k], ' ', numIn(s.params[k], (v) => edit((D) => { D.sources[i].params[k] = v; }), '62px')))),
-          td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', 'normalde kapalı'], ['open', 'normalde açık']], (v) => edit((D) => { D.sources[i].sw.normal = v; })), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : 'bağlanmadı')),
-          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.sources.splice(i, 1); }) }, 'Sil')));
+          td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.sources[i].sw.normal = v; })), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : t('bağlanmadı'))),
+          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.sources.splice(i, 1); }) }, t('Sil'))));
       });
       const cpRows = draft.couplings.map((c, i) => h('tr', {},
         td(h('b', {}, c.id), h('br'), txtIn(c.name, (v) => edit((D) => { D.couplings[i].name = v; }), '80px')),
         td(sel(c.a, busOpts, (v) => edit((D) => { D.couplings[i].a = v; }))),
         td(sel(c.b, busOpts, (v) => edit((D) => { D.couplings[i].b = v; }))),
-        td(sel(c.dir, [['none', 'iki yönlü'], ['a2b', 'yönlü (A → B)']], (v) => edit((D) => { D.couplings[i].dir = v; }))),
+        td(sel(c.dir, [['none', t('iki yönlü')], ['a2b', t('yönlü (A → B)')]], (v) => edit((D) => { D.couplings[i].dir = v; }))),
         td(sel(c.poles, polesOpts, (v) => edit((D) => { D.couplings[i].poles = v ? +v : null; }))),
-        td(sel(c.normal, [['open', 'normalde açık'], ['closed', 'normalde kapalı']], (v) => edit((D) => { D.couplings[i].normal = v; }))),
+        td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }))),
         td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' kilitli')),
-        td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, 'Sil'))));
+        td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, t('Sil')))));
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
         td(s.label), td(s.role),
         td(sel(draft.switches[s.id]?.poles ?? '', polesOpts, (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), poles: v ? +v : null }; }))),
-        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? 'açık' : 'kapalı'})`], ['closed', 'normalde kapalı'], ['open', 'normalde açık']], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
+        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? t('açık') : t('kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
       const busRows = buses.map((b) => {
         const o = draft.buses.find((x) => x.name === b);
-        return h('tr', {}, td(b), td(sel(o?.sys || '', earthOpts('(kaynaktan)'), (v) => edit((D) => { const x = D.buses.find((y) => y.name === b); if (x) x.sys = v; else D.buses.push({ name: b, sys: v }); }))));
+        return h('tr', {}, td(b), td(sel(o?.sys || '', earthOpts(t('(kaynaktan)')), (v) => edit((D) => { const x = D.buses.find((y) => y.name === b); if (x) x.sys = v; else D.buses.push({ name: b, sys: v }); }))));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
-        h('div', { class: 'section-title' }, 'Sistem'),
+        h('div', { class: 'section-title' }, t('Sistem')),
         h('table', { class: 'count-table' }, h('tbody', {},
-          h('tr', {}, td('Varsayılan sistem tipi (IEC 60364-1 312.2)'), td(sel(draft.system, earthOpts('(TN-S varsayılır)'), (v) => edit((D) => { D.system = v; })))),
-          h('tr', {}, td(`Proje kaynağı: ${ds.name} — sistem tipi / yıldız noktası`), td(sel(draft.grid.earthing, earthOpts('(varsayılan)'), (v) => edit((D) => { D.grid.earthing = v; })), ' ', sel(draft.grid.nEarth, nEarthOpts, (v) => edit((D) => { D.grid.nEarth = v; })), h('span', { class: 'muted', style: 'font-size:11px' }, ` giriş: ${dsw.map((s) => s.id).join(', ') || '—'} · ${eq(ds)}`))),
-          h('tr', {}, td('Proje kaynağı S"kQ min (MVA) · RQ/XQ'), td(numIn(draft.grid.params.SkQmin ?? null, (v) => edit((D) => { D.grid.params.SkQmin = v; })), ' ', numIn(draft.grid.params.RX ?? null, (v) => edit((D) => { D.grid.params.RX = v; })), h('span', { class: 'muted', style: 'font-size:11px' }, ' (S"kQ max, Sr, uk, Pk pano projesinin kaynak bilgisinden)'))),
-          h('tr', {}, td('Merkezi topraklama noktası (CEP) barası'), td(sel(draft.cep.bus, busOpts, (v) => edit((D) => { D.cep.bus = v; })), ' ', txtIn(draft.cep.note, (v) => edit((D) => { D.cep.note = v; }), '220px'))))),
-        h('div', { class: 'section-title' }, 'Ek kaynaklar'),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Kimlik / ad', 'Tür', 'Rol', 'Bara', 'Sistem', 'Yıldız noktası', 'Parametreler (katalogsuz)', 'Giriş şalteri', ''].map((x) => th(x)))), h('tbody', {}, ...srcRows)),
+          h('tr', {}, td(t('Varsayılan sistem tipi (IEC 60364-1 312.2)')), td(sel(draft.system, earthOpts(t('(TN-S varsayılır)')), (v) => edit((D) => { D.system = v; })))),
+          h('tr', {}, td(t('Proje kaynağı: {name} — sistem tipi / yıldız noktası', { name: ds.name })), td(sel(draft.grid.earthing, earthOpts(t('(varsayılan)')), (v) => edit((D) => { D.grid.earthing = v; })), ' ', sel(draft.grid.nEarth, nEarthOpts, (v) => edit((D) => { D.grid.nEarth = v; })), h('span', { class: 'muted', style: 'font-size:11px' }, t(' giriş: {ids} · {eq}', { ids: dsw.map((s) => s.id).join(', ') || '—', eq: eq(ds) })
+))),
+          h('tr', {}, td(t('Proje kaynağı S"kQ min (MVA) · RQ/XQ')), td(numIn(draft.grid.params.SkQmin ?? null, (v) => edit((D) => { D.grid.params.SkQmin = v; })), ' ', numIn(draft.grid.params.RX ?? null, (v) => edit((D) => { D.grid.params.RX = v; })), h('span', { class: 'muted', style: 'font-size:11px' }, t(' (S"kQ max, Sr, uk, Pk pano projesinin kaynak bilgisinden)')))),
+          h('tr', {}, td(t('Merkezi topraklama noktası (CEP) barası')), td(sel(draft.cep.bus, busOpts, (v) => edit((D) => { D.cep.bus = v; })), ' ', txtIn(draft.cep.note, (v) => edit((D) => { D.cep.note = v; }), '220px'))))),
+        h('div', { class: 'section-title' }, t('Ek kaynaklar')),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Tür'), t('Rol'), t('Bara'), t('Sistem'), t('Yıldız noktası'), t('Parametreler (katalogsuz)'), t('Giriş şalteri'), ''].map((x) => th(x)))), h('tbody', {}, ...srcRows)),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px' },
-          ...[['mvtrafo', 'TR', '+ Trafo'], ['gen', 'G', '+ Jeneratör'], ['ups', 'UPS', '+ KGK'], ['pv', 'PV', '+ FV'], ['storage', 'BAT', '+ Depolama']].map(([k, p, l]) =>
+          ...[['mvtrafo', 'TR', t('+ Trafo')], ['gen', 'G', t('+ Jeneratör')], ['ups', 'UPS', t('+ KGK')], ['pv', 'PV', t('+ FV')], ['storage', 'BAT', t('+ Depolama')]].map(([k, p, l]) =>
             h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, p); D.sources.push({ id, kind: k, name: id, bus: buses[0] || '', params: { ...SOURCE_DEFAULTS[k] }, sw: {} }); }) }, l))),
-        h('div', { class: 'section-title' }, 'Kuplajlar'),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Kimlik / ad', 'Bara A', 'Bara B', 'Yön', 'Kutup', 'Normal', 'Kilit', ''].map((x) => th(x)))), h('tbody', {}, ...cpRows)),
-        h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, 'K'); D.couplings.push({ id, name: id, a: buses[0] || '', b: buses[1] || '', normal: 'open' }); }) }, '+ Kuplaj')),
-        h('div', { class: 'section-title' }, 'Pano şalterleri (kutup / normal durum)'),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Şalter', 'Rol', 'Kutup', 'Normal durum'].map((x) => th(x)))), h('tbody', {}, ...swRows)),
-        h('div', { class: 'section-title' }, 'Bara sistem tipi (boş: besleyen kaynaktan)'),
+        h('div', { class: 'section-title' }, t('Kuplajlar')),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Bara A'), t('Bara B'), t('Yön'), t('Kutup'), t('Normal'), t('Kilit'), ''].map((x) => th(x)))), h('tbody', {}, ...cpRows)),
+        h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, 'K'); D.couplings.push({ id, name: id, a: buses[0] || '', b: buses[1] || '', normal: 'open' }); }) }, t('+ Kuplaj'))),
+        h('div', { class: 'section-title' }, t('Pano şalterleri (kutup / normal durum)')),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Rol'), t('Kutup'), t('Normal durum')].map((x) => th(x)))), h('tbody', {}, ...swRows)),
+        h('div', { class: 'section-title' }, t('Bara sistem tipi (boş: besleyen kaynaktan)')),
         h('table', { class: 'count-table' }, h('tbody', {}, ...busRows)),
-        h('p', { class: 'note' }, 'Parametreler katalogsuz ve değiştirilebilir varsayılanlardır (ör. KGK kısa devre sınırı 1,5·Ir ürün varsayılanıdır, standart değeri değildir). Asıl (normal) rollü ek kaynak, proje kaynağına başka bir kök pano kalıyorsa bağlandığı kök panonun ana şalterini giriş şalteri olarak devralır (proje kaynağı o panoyu artık beslemez). Yedek kaynak ya da tek kök pano: kaynak kendi Q şalteriyle aynı baraya bağlanır, proje kaynağının girişi korunur.'));
+        h('p', { class: 'note' }, t('Parametreler katalogsuz ve değiştirilebilir varsayılanlardır (ör. KGK kısa devre sınırı 1,5·Ir ürün varsayılanıdır, standart değeri değildir). Asıl (normal) rollü ek kaynak, proje kaynağına başka bir kök pano kalıyorsa bağlandığı kök panonun ana şalterini giriş şalteri olarak devralır (proje kaynağı o panoyu artık beslemez). Yedek kaynak ya da tek kök pano: kaynak kendi Q şalteriyle aynı baraya bağlanır, proje kaynağının girişi korunur.')));
     }
 
     // ---- mod matrisi
@@ -202,32 +204,32 @@ export async function netDialog(view = 'modes') {
         if (cur == null) m.sw[sid] = norm === 'open' ? 'closed' : 'open';
         else delete m.sw[sid];
       });
-      const head = h('tr', {}, th('Şalter'), th('Kutup'), ...modes.map((m, mi) => th(
-        h('input', { type: 'radio', name: 'actmode', checked: draft.activeMode === m.id, title: 'Etkin mod', onchange: () => edit((D) => { D.activeMode = m.id; }) }), ' ',
+      const head = h('tr', {}, th(t('Şalter')), th(t('Kutup')), ...modes.map((m, mi) => th(
+        h('input', { type: 'radio', name: 'actmode', checked: draft.activeMode === m.id, title: t('Etkin mod'), onchange: () => edit((D) => { D.activeMode = m.id; }) }), ' ',
         txtIn(m.name, (v) => edit((D) => { D.modes[mi].name = v; }), '120px'), h('br'),
         sel(m.kind, Object.entries(MODE_KINDS), (v) => edit((D) => { D.modes[mi].kind = v; })),
-        h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.allowParallel, onchange: (e) => edit((D) => { D.modes[mi].allowParallel = e.target.checked; }) }), ' paralele izin'),
-        h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.active, onchange: (e) => edit((D) => { D.modes[mi].active = e.target.checked; }) }), ' hesaba kat'),
-        h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.modes.splice(mi, 1); if (D.activeMode === m.id) D.activeMode = D.modes[0]?.id ?? null; }) }, 'Sil'))));
+        h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.allowParallel, onchange: (e) => edit((D) => { D.modes[mi].allowParallel = e.target.checked; }) }), t(' paralele izin')),
+        h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.active, onchange: (e) => edit((D) => { D.modes[mi].active = e.target.checked; }) }), t(' hesaba kat')),
+        h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.modes.splice(mi, 1); if (D.activeMode === m.id) D.activeMode = D.modes[0]?.id ?? null; }) }, t('Sil')))));
       const body2 = rows.map((r) => h('tr', {}, td(r.sw.label), td(r.sw.poles ? `${r.sw.poles}P` : '—'), ...r.cells.map((c, mi) => h('td', {
         style: `cursor:pointer;text-align:center;${c.state === 'open' ? 'color:var(--danger);font-weight:700' : 'color:var(--ok)'}${c.explicit ? '' : ';opacity:.55'}`,
-        title: 'Tıkla: normal durumdan farklı yap / normale döndür', onclick: () => cycle(mi, r.sw.id),
-      }, c.state === 'open' ? 'AÇIK' : 'kapalı'))));
+        title: t('Tıkla: normal durumdan farklı yap / normale döndür'), onclick: () => cycle(mi, r.sw.id),
+      }, c.state === 'open' ? t('AÇIK') : t('kapalı')))));
       const sumRow = (label, fn) => h('tr', {}, td(h('b', {}, label)), td(''), ...modes.map((m) => td(fn(A.topo.get(m.id), m))));
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, modes.length
           ? h('table', { class: 'count-table' }, h('thead', {}, head), h('tbody', {}, ...body2,
-            sumRow('Enerjili kW', (T) => (T ? nf(T.kWOn, 3) : 'hesaba katılmıyor')),
-            sumRow('Enerjisiz devre', (T) => (T ? `${T.loadsOff.length} (${nf(T.kWOff, 3)} kW)` : '')),
-            sumRow('Kaynaklar', (T) => (T ? [...new Set(T.islands.filter((I) => I.energized && I.buses.length).flatMap((I) => I.sources))].map((s) => M.nodes.get(s).name).join(', ') : '')),
-            sumRow('Paralel', (T) => (T ? (T.islands.some((I) => I.parallel) ? 'EVET' : 'hayır') : '')),
-            sumRow('Hata', (T) => (T ? String(T.issues.filter((i) => i.severity === 'error').length) : ''))))
-          : h('p', { class: 'muted' }, 'Kayıtlı işletme modu yok — hesaplar şalterlerin normal durumuyla yapılır. "Önerilen modları ekle" normal, kaynak devre dışı (kuplajla aktarma) ve jeneratör/KGK acil modlarını üretir.')),
+            sumRow(t('Enerjili kW'), (T) => (T ? nf(T.kWOn, 3) : t('hesaba katılmıyor'))),
+            sumRow(t('Enerjisiz devre'), (T) => (T ? `${T.loadsOff.length} (${nf(T.kWOff, 3)} kW)` : '')),
+            sumRow(t('Kaynaklar'), (T) => (T ? [...new Set(T.islands.filter((I) => I.energized && I.buses.length).flatMap((I) => I.sources))].map((s) => M.nodes.get(s).name).join(', ') : '')),
+            sumRow(t('Paralel'), (T) => (T ? (T.islands.some((I) => I.parallel) ? t('EVET') : t('hayır')) : '')),
+            sumRow(t('Hata'), (T) => (T ? String(T.issues.filter((i) => i.severity === 'error').length) : ''))))
+          : h('p', { class: 'muted' }, t('Kayıtlı işletme modu yok — hesaplar şalterlerin normal durumuyla yapılır. "Önerilen modları ekle" normal, kaynak devre dışı (kuplajla aktarma) ve jeneratör/KGK acil modlarını üretir.'))),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;flex-wrap:wrap' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const have = new Set(D.modes.map((m) => m.id)); for (const m of suggestModes(M)) if (!have.has(m.id)) D.modes.push(m); }) }, 'Önerilen modları ekle'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: `Mod ${i}`, kind: 'other', sw: {}, active: true }); }) }, '+ Boş mod'),
-          h('label', { style: 'font-size:12px' }, h('input', { type: 'checkbox', checked: showCircuits, onchange: (e) => { showCircuits = e.target.checked; render(); } }), ' devre şalterlerini göster')),
-        h('p', { class: 'note' }, 'Soluk hücre: şalterin normal durumu (modda yazılmamış). Hücreye tıklamak o modda durumu tersine çevirir; yeniden tıklamak normale döndürür. Etkin mod (radyo) yük akışı ve kısa devre hesaplarına geçer; "hesaba kat" işaretli modlar zarf (en kötü durum) hesabına girer.'));
+          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const have = new Set(D.modes.map((m) => m.id)); for (const m of suggestModes(M)) if (!have.has(m.id)) D.modes.push(m); }) }, t('Önerilen modları ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: `Mod ${i}`, kind: 'other', sw: {}, active: true }); }) }, t('+ Boş mod')),
+          h('label', { style: 'font-size:12px' }, h('input', { type: 'checkbox', checked: showCircuits, onchange: (e) => { showCircuits = e.target.checked; render(); } }), t(' devre şalterlerini göster'))),
+        h('p', { class: 'note' }, t('Soluk hücre: şalterin normal durumu (modda yazılmamış). Hücreye tıklamak o modda durumu tersine çevirir; yeniden tıklamak normale döndürür. Etkin mod (radyo) yük akışı ve kısa devre hesaplarına geçer; "hesaba kat" işaretli modlar zarf (en kötü durum) hesabına girer.')));
     }
 
     // ---- denetim
@@ -243,11 +245,11 @@ export async function netDialog(view = 'modes') {
         return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, 'enerjisiz')));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
-        h('div', { class: 'section-title' }, `Bulgular — ${A.counts.error} hata, ${A.counts.warn} uyarı, ${A.counts.unchecked} denetlenemedi, ${A.counts.info} bilgi`),
-        A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, 'Bulgu yok.'),
-        h('div', { class: 'section-title' }, `Besleme yolları ve bara sistem tipi — ${T0.mode.name}`),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th('Bara'), th('Sistem'), th('Besleme yolu (şalter → düğüm)'))), h('tbody', {}, ...pathRows)),
-        h('p', { class: 'note' }, 'Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.'));
+        h('div', { class: 'section-title' }, t('Bulgular — {error} hata, {warn} uyarı, {unchecked} denetlenemedi, {info} bilgi', { error: A.counts.error, warn: A.counts.warn, unchecked: A.counts.unchecked, info: A.counts.info })),
+        A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, t('Bulgu yok.')),
+        h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
+        h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));
     }
 
     f.append(body);
