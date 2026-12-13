@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
+import { hasPdftotext } from './_env.js';
 import { CadDocument } from '../src/document.js';
 import { ROD_BLOCK, DOWN_BLOCK, LAYERS, ensureLpsBlock, makeInsert } from '../src/lightning.js';
 
@@ -79,7 +80,7 @@ test('rapor bölümü: yalnız işaretliyse yazar; plan/ağ/iniş/ayırma sonuç
 
 test('gerçek PDF raporu: "3A. Ek hesaplar" altında yıldırım bölümü, Türkçe ve simge karakterleri okunur', async (t) => {
   const { execFileSync } = await import('node:child_process');
-  try { execFileSync('pdftotext', ['-v'], { stdio: 'pipe' }); } catch { t.skip('poppler yok'); return; }
+  if (!hasPdftotext()) { t.skip('poppler yok'); return; }
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const { electricalReport } = await import('../src/elreport.js');
   const { newPanel } = await import('../src/panel.js');

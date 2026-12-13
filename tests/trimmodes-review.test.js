@@ -10,6 +10,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { collectEdges, trimAt, extendAt } from '../src/trimmodes.js';
 import { trimExtendTool, trimSettings } from '../src/ext/trimmodes.js';
+import { ezdxfPython } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const L = (x1, y1, x2, y2) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1 }, endPoint: { x: x2, y: y2 } });
@@ -222,8 +223,8 @@ test('araç: UZAT içinde B (Boundary edges) kenar seçimini başlatır', () => 
   assert.ok(doc.items.has(b1));
 });
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 test('DXF 2004: elips/spline kesicili kırpma ve 180°+ yay ucu uzatma ezdxf recover denetiminden hatasız geçer', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const doc = new CadDocument();
@@ -248,7 +249,7 @@ msp = doc.modelspace()
 el = [e for e in msp if e.dxftype() == "ELLIPSE"][0]
 pl = [e for e in msp if e.dxftype() == "LWPOLYLINE"][0]
 print(json.dumps({"errors": [str(x.message) for x in auditor.errors], "el": [el.dxf.start_param, el.dxf.end_param], "pl": [list(p) for p in pl.get_points("xyb")]}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.unlinkSync(file);
   assert.deepEqual(a.errors, []);
   const t = Math.atan2(Math.sqrt(175 / 3) / 10, Math.sqrt(500 / 3) / 20);

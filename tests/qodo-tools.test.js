@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as P from '../src/plugin-host.js';
+import { trySymlink } from './_env.js';
 
 const manifest = { id: 'tr.ornek.qodo', name: 'Qodo', version: '1.0.0', apiVersion: 1, permissions: ['read-drawing'] };
 const code = 'await voltcad.query({});\n';
@@ -45,7 +46,7 @@ test('imzalama aracı: sembolik bağlı kod dosyası imzalanmaz', (t) => {
     const outside = path.join(tmp, 'disari.js');
     fs.writeFileSync(outside, 'gizli();\n');
     fs.rmSync(path.join(dir, 'main.js'));
-    try { fs.symlinkSync(outside, path.join(dir, 'main.js'), 'file'); } catch (err) { if (err.code === 'EPERM') { t.skip('sembolik bağ için yetki yok'); return; } throw err; }
+    if (!trySymlink(t, outside, path.join(dir, 'main.js'), 'file')) return;
     const r = tool('imzala', dir, path.join(tmp, 'k.key.pem'));
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /sembolik bağ/);

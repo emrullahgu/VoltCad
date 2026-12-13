@@ -10,10 +10,11 @@ import { normalizeLibredwg } from '../src/normalize.js';
 import { enrichTables } from '../src/textltype.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { ezdxfPython } from './_env.js';
 
 const D2R = Math.PI / 180;
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+const EZPY = ezdxfPython(); const ez = !!EZPY;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-textltype-'));
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
@@ -35,7 +36,7 @@ function loadDxf(text, name = 'x.dxf') {
 
 test('ezdxf ile üretilen DXF: STYLE (sabit yükseklik, genişlik, eğiklik), GAS/HW gömülü yazı ve stil başvurusu, PSLTSCALE', { skip: !ez && 'ezdxf yok' }, () => {
   const f = path.join(tmp, 'ez.dxf');
-  const py = `import ezdxf
+  const py = `import ezdxf, sys
 d = ezdxf.new('R2018', setup=False)
 d.header['$PSLTSCALE'] = 0
 d.styles.new('ROMANS', dxfattribs={'font': 'romans.shx', 'width': 0.8, 'oblique': 15.0})
@@ -52,8 +53,8 @@ b = d.blocks.new('ETIKET')
 b.add_circle((0, 0), 5)
 b.add_attdef('NO', (6, 0), dxfattribs={'height': 3, 'style': 'ROMANS', 'width': 0.8, 'oblique': 15})
 m.add_blockref('ETIKET', (50, 0)).add_auto_attribs({'NO': 'P-12'})
-d.saveas(r'${f}')`;
-  execFileSync('python3', ['-c', py]);
+d.saveas(sys.argv[1])`;
+  execFileSync(EZPY, ['-c', py, f]);
   const doc = loadDxf(fs.readFileSync(f, 'latin1'));
   assert.equal(doc.psltscale, 0);
   const R = doc.textStyles.get('ROMANS');
@@ -145,7 +146,7 @@ print(json.dumps({"err": [x.message for x in a.errors], "fix": len(a.fixes), "ps
   "rot": [v for c, v in d.linetypes.get('ABSROT').pattern_tags.tags if c == 50],
   "shape": [(c, v) for c, v in d.linetypes.get('KUTU').pattern_tags.tags if c in (74, 75)],
   "text": [[e.dxf.style, round(e.dxf.oblique, 6), e.dxf.width] for e in d.modelspace().query('TEXT')]}))`;
-  const r = JSON.parse(execFileSync('python3', ['-c', py, f]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', py, f]).toString());
   assert.deepEqual(r.err, []);
   assert.equal(r.ps, 0);
   assert.deepEqual(r.styles.ROMANS, ['romans.shx', 0.8, 15, 0, 0]);

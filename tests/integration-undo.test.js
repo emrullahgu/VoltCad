@@ -17,11 +17,12 @@ import { explodeEntity } from '../src/modify.js';
 import { trimAt, collectEdges } from '../src/trimmodes.js';
 import { writeDxf } from '../src/dxfwriter.js';
 import { orderedCandidates } from '../src/perf.js';
+import { ezdxfPython } from './_env.js';
 
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT_DIR));
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+const EZPY = ezdxfPython(); const ez = !!EZPY;
 let seq = 0; const nid = () => 5e9 + ++seq;
 
 /** Belgenin geri al/yinele ile karşılaştırılabilir durumu: nesneler (sırasıyla), bloklar, gruplar, yazı stilleri, ölçekler */
@@ -146,7 +147,7 @@ test('DXF R12: ilişkili dizideki dinamik blok duruma özel statik bloğa yazıl
   createRectArray(doc, src, { rows: 2, cols: 2, rowSpacing: 500, colSpacing: 500, angle: 0 }, { assoc: true, newId: nid });
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-integ-r12-')), 'r12.dxf');
   fs.writeFileSync(f, writeDxf(doc), 'latin1');
-  const r = JSON.parse(execFileSync('python3', ['-c', `import ezdxf, sys, json
+  const r = JSON.parse(execFileSync(EZPY, ['-c', `import ezdxf, sys, json
 from ezdxf import recover
 d, a = recover.readfile(sys.argv[1])
 print(json.dumps({"errors": [str(x.message) for x in a.errors], "blocks": {b.name: [x.dxf.name for x in b.query('INSERT')] for b in d.blocks if b.name.upper().startswith('VC_ARRAY')}, "names": [b.name for b in d.blocks]}))`, f]).toString());

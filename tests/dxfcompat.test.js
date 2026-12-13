@@ -13,12 +13,13 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureDynamicSymbol, ensureSymbolBlock, makeVisibilityBlock, staticBlockFor } from '../src/symbols.js';
 import { ensureTitleBlock, TB_NAME } from '../src/titleblock.js';
 import { rotate, translate, mul } from '../src/geometry.js';
+import { ezdxfPython } from './_env.js';
 import {
   decodeAppName, decodeDxfText, staticNameOf, arcLenGeom, matrixToInsert, parseXdataValues, xdataPairs, propsXdataItems, compatSummary,
 } from '../src/dxfcompat.js';
 import '../src/ext/dxfcompat.js'; // yazıcı / sonlandırıcı / yükleme kancası kaydı
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+const EZPY = ezdxfPython(); const ez = !!EZPY;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-dxfcompat-'));
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -42,7 +43,7 @@ function readDwg(file) {
   return { header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, entities: db.entities,
     blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({ name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle })) };
 }
-function py(code, file) { return JSON.parse(execFileSync('python3', ['-c', code, file]).toString()); }
+function py(code, file) { return JSON.parse(execFileSync(EZPY, ['-c', code, file]).toString()); }
 const ents = (d) => [...d.items.values()].map((it) => it.e);
 
 const DIMP = { _dimTxt: 50, _dimAsz: 40, _prec: 2, _dsep: ',' };
@@ -222,7 +223,7 @@ test('LibreDWG yeniden yükleme: XDATA alanları, dinamik bloklar ve yay uzunlu�
 
 test('Başka yazıcının (ezdxf) VOLTCAD XDATA\'sı da LibreDWG üzerinden geri yüklenir', { skip: !ez && 'ezdxf yok' }, () => {
   const file = path.join(tmp, 'ezdxf_xdata.dxf');
-  execFileSync('python3', ['-c', `import ezdxf,sys
+  execFileSync(EZPY, ['-c', `import ezdxf,sys
 d=ezdxf.new('R2004')
 d.appids.new('VOLTCAD')
 m=d.modelspace()

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
+import { SYMLINK_DENIED } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
@@ -175,7 +176,10 @@ test('6: yeniden adlandırma başarısız olunca kilit yoluna doğrudan yazılma
   const victim = path.join(dir, 'kurban.txt');
   fs.writeFileSync(victim, 'DOKUNMA');
   let linked = false;
-  try { fs.symlinkSync(victim, lp); linked = true; } catch { fs.writeFileSync(lp, 'DOKUNMA'); } // Windows: bağlantı yetkisi yoksa düz dosya
+  try { fs.symlinkSync(victim, lp); linked = true; } catch (err) { // Windows: bağlantı yetkisi yoksa (EPERM) düz dosya
+    if (!SYMLINK_DENIED.has(err.code)) throw err;
+    fs.writeFileSync(lp, 'DOKUNMA');
+  }
   const target = linked ? victim : lp;
   const noRename = { ...fs, renameSync: () => { throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' }); } };
   // bozuk içerikli (bayat) kilidi zorla devralma: yazılamaz → hata, hedef dosya değişmez

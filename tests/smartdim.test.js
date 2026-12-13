@@ -17,6 +17,7 @@ import {
 } from '../src/smartdim.js';
 import { polySegmentAt } from '../src/measuregeom.js';
 import { smartDimTool, chainTool, qdimTool, dimDliTool, lastDim, smartDimSettings } from '../src/ext/smartdim.js';
+import { ezdxfPython } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const H = Math.PI / 2;
@@ -475,7 +476,7 @@ test('DXF: akıllı ölçüler gerçek DIMENSION olarak yazılır ve LibreDWG il
   assert.ok(near(r.ent.definitionPoint.y, -500 - 900, 1e-6));
 });
 
-let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+const EZPY = ezdxfPython(); const ez = !!EZPY;
 test('DXF: ezdxf denetimi — tür ve ölçü değerleri', { skip: !ez && 'ezdxf yok' }, () => {
   const f = path.join(os.tmpdir(), 'vc_smartdim.dxf');
   fs.writeFileSync(f, writeDxf2004(sampleDoc()));
@@ -487,7 +488,7 @@ for e in d.modelspace().query('DIMENSION'):
   m=e.get_measurement()
   out.append([e.dxf.dimtype & 15, round(m,3) if isinstance(m,float) else None])
 print(json.dumps({"err":[x.message for x in a.errors],"d":out}))`;
-  const r = JSON.parse(execFileSync('python3', ['-c', py, f]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', py, f]).toString());
   assert.deepEqual(r.err, []);
   const lin = r.d.filter((x) => x[0] === 0).map((x) => x[1]);
   assert.deepEqual(lin, [3000, 5000, 8000, 2500, 2500]);

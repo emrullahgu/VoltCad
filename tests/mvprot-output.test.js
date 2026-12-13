@@ -14,6 +14,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { registry, setHost } from '../src/ext-api.js';
 import { exampleState, coordinate, chartModel, chartAxes, chartSvg, chartEntities, drawChartPdf, LAYER } from '../src/mvprot.js';
+import { ezdxfPython } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 
@@ -81,9 +82,8 @@ test('çizim nesneleri: çerçeve, ızgara, eğriler; DXF 2004 ezdxf denetimi ve
   const count = (arr, t) => arr.filter((e) => e.type === t).length;
   for (const t of ['LINE', 'LWPOLYLINE', 'TEXT']) assert.equal(count(back, t), count(ents, t), t);
   assert.ok(back.some((e) => e.type === 'TEXT' && /kV tabanında/.test(e.text)));
-  let hasEzdxf = true;
-  try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
-  if (!hasEzdxf) return;
+  const EZPY = ezdxfPython();
+  if (!EZPY) return;
   const file = path.join(os.tmpdir(), `voltcad-mvprot-${process.pid}.dxf`);
   fs.writeFileSync(file, dxf);
   const py = `import sys,json
@@ -94,7 +94,7 @@ q = msp.query('*[layer=="${LAYER}"]')
 c = {}
 for e in q: c[e.dxftype()] = c.get(e.dxftype(), 0) + 1
 print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in auditor.errors], "types": c}))`;
-  const res = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const res = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.rmSync(file, { force: true });
   assert.equal(res.ver, 'AC1018');
   assert.deepEqual(res.errors, []);

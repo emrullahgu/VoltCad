@@ -12,6 +12,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { projectBoq } from '../src/boq.js';
 import { registerBoqSection } from '../src/ext-api.js';
+import { ezdxfPython } from './_env.js';
 import {
   ROD_BLOCK, DOWN_BLOCK, LAYERS, ensureLpsBlock, makeInsert, lpsBoq, planAnalysis, planEntities, sectionAnalysis, sectionEntities,
   meshAnalysis, meshEntities, equalPositions, getAttrText,
@@ -69,8 +70,8 @@ const parse = (buf) => {
   const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
   return { header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities };
 };
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 test('DXF 2004: YK blokları/öznitelikleri, tarama (yay sınırlı), yaylar → ezdxf 0 hata, libredwg geri okuma', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const { doc, roof, rods } = sampleDoc();
@@ -101,7 +102,7 @@ hb = [len(list(h.paths)) for h in msp.query("HATCH")]
 blk = {b.name: [e.dxftype() for e in b] for b in doc.blocks if b.name.startswith("VC_YK")}
 print(json.dumps({"errors": [str(x.message) for x in auditor.errors], "types": c, "atts": atts, "hatchPaths": hb, "blocks": blk,
   "layers": [l.dxf.name for l in doc.layers]}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   assert.deepEqual(a.errors, []);
   assert.ok(a.types.INSERT === 13 && a.types.HATCH >= 3 && a.types.ARC >= 2 && a.types.CIRCLE >= 6 && a.types.MTEXT === 3, JSON.stringify(a.types));
   assert.ok(a.atts.some(([n, t, v]) => n === ROD_BLOCK && t === 'YK_H' && v === 'h=3 m'));

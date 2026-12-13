@@ -16,6 +16,7 @@ import { writeDxf } from '../src/dxfwriter.js';
 import { collect3D } from '../src/view3d.js';
 import { Editor } from '../src/editor.js';
 import { tess, I, translate } from '../src/geometry.js';
+import { ezdxfPython } from './_env.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} ≠ ${b}`);
 const triSum = (pts, tris) => tris.reduce((s, [a, b, c]) => s + signedArea([pts[a], pts[b], pts[c]]), 0);
@@ -262,8 +263,8 @@ test('3B ölçüm: köşe yakalama (derinlik önceliği, kesit filtresi) ve mesa
   near(triArea3({ x: 0, y: 0, z: 0 }, { x: 3, y: 0, z: 0 }, { x: 0, y: 0, z: 4 }), 6);
 });
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 test('DXF 2004 ve R12: LINE/CIRCLE/ARC/(LW)POLYLINE kalınlık (39), yükseklik ve 3DFACE bayrakları — ezdxf denetimi', { skip: !hasEzdxf && 'ezdxf yok' }, async () => {
   const doc = new CadDocument();
@@ -292,7 +293,7 @@ print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in aud.
   // kendi yazıcılarımız: DXF 2004 (varsayılan) ve R12 (AC1009; 2004 yazılamazsa yedek)
   for (const [ver, out] of [['AC1018', txt], ['AC1009', writeDxf(doc)]]) {
     fs.writeFileSync(file, out);
-    const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+    const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
     console.log('ezdxf:', JSON.stringify(a));
     assert.equal(a.ver, ver);
     assert.deepStrictEqual(a.errors, []); assert.equal(a.fixes, 0);

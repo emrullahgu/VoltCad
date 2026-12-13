@@ -14,11 +14,11 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { registry, setHost } from '../src/ext-api.js';
+import { ezdxfPython, hasPdftotext, pythonWith } from './_env.js';
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
-let hasPoppler = true;
-try { execFileSync('pdftotext', ['-v'], { stdio: 'pipe' }); } catch { hasPoppler = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
+const hasPoppler = hasPdftotext();
 
 /** Örnek: 1000 kVA / %6 trafo, 300 kVAr kondansatör (h_r ≈ 7,45), ideal 6 darbeli sürücü + LED grubu (3. harmonik) */
 const sample = () => ({
@@ -43,13 +43,12 @@ test('SVG grafikleri: geçerli XML, kaçışlı metin, sınır işaretleri ve re
   assert.ok(!/NaN|undefined/.test(z));
   // ezdxf yoksa bile XML ayrıştırması python ile yapılabilir mi? (yalnız python varsa)
   // (SVG'ler komut satırı yerine geçici dosyadan okunur: Windows'ta argüman uzunluğu sınırı — ENAMETOOLONG)
-  let hasPy = true;
-  try { execFileSync('python3', ['-I', '-c', 'import xml.dom.minidom'], { stdio: 'pipe' }); } catch { hasPy = false; }
-  if (hasPy) {
+  const PYX = pythonWith('xml.dom.minidom');
+  if (PYX) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-harm-svg-'));
     const fa = path.join(dir, 's.svg'), fb = path.join(dir, 'z.svg');
     fs.writeFileSync(fa, s); fs.writeFileSync(fb, z);
-    const ok = execFileSync('python3', ['-I', '-c', 'import sys,xml.dom.minidom as m\nfor a in sys.argv[1:]: m.parse(a)\nprint("ok")', fa, fb]).toString().trim();
+    const ok = execFileSync(PYX, ['-I', '-c', 'import sys,xml.dom.minidom as m\nfor a in sys.argv[1:]: m.parse(a)\nprint("ok")', fa, fb]).toString().trim();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.equal(ok, 'ok');
   }
@@ -87,7 +86,7 @@ c = {}
 for e in msp: c[e.dxftype()] = c.get(e.dxftype(), 0) + 1
 print(json.dumps({"ver": doc.dxfversion, "errors": [str(x.message) for x in auditor.errors], "types": c,
   "layers": [l.dxf.name for l in doc.layers], "mtext": [e.plain_text() for e in msp.query("MTEXT")]}))`;
-  const res = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const res = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   fs.rmSync(file, { force: true });
   const want = {};
   for (const e of ents) want[e.type] = (want[e.type] || 0) + 1;

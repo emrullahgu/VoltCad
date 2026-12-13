@@ -10,6 +10,7 @@ import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, getAttr, syncPanel, polyLength, routeLengths, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { ezdxfPython } from './_env.js';
 import {
   parseCircuitNo, circuitNumbers, routeEntities, planCircuits, circuitRoute, loadItems, autoCircuitChanges, applyCircuitKinds,
   unsyncedCircuits, auditInstallation, circuitCable, MAX_CIRCUIT_NO,
@@ -159,7 +160,7 @@ test('DXF 2004: KKS 30° güzergâh, trifaze priz ve dizi ekleme — ezdxf recov
   assert.ok(near(routeLengths(doc).get('TP-1/2'), 3000, 1e-6));
   assert.equal(getAttr(doc.items.get(ids[2]).e, 'DEVRE'), '3');
   const dxf = writeDxf2004(doc);
-  let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+  const EZPY = ezdxfPython(); const ez = !!EZPY;
   if (!ez) return;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-autocircuit-v-'));
   const f = path.join(dir, 'a.dxf');
@@ -175,7 +176,7 @@ for e in msp.query('LWPOLYLINE[layer=="${LINYE_LAYER}"]'):
         dx,dy=p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]
         if math.hypot(dx,dy)>1e-6: angs.append(round(math.degrees(math.atan2(dy,dx))%90,6))
 print(json.dumps({"err":[x.message for x in a.errors],"pl":len(msp.query('LWPOLYLINE[layer=="${LINYE_LAYER}"]')),"angs":sorted(set(angs)),"tx":sorted(t.dxf.text for t in msp.query('TEXT[layer=="${LINYE_LAYER}"]'))}))`;
-  const res = JSON.parse(execFileSync('python3', ['-c', py, f]).toString());
+  const res = JSON.parse(execFileSync(EZPY, ['-c', py, f]).toString());
   fs.rmSync(dir, { recursive: true, force: true });
   assert.deepEqual(res.err, []);
   assert.equal(res.pl, 3);

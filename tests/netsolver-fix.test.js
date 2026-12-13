@@ -16,6 +16,7 @@ import { buildVcnet } from '../src/export/net/core.js';
 import { vcnetFromModel, toDss, toMatpower, toPandapower } from '../src/export/net/index.js';
 import { pyDoc } from '../src/export/net/pandapower.js';
 import { buildingProject, buildingNet } from './netmodel-fixtures.js';
+import { python } from './_env.js';
 
 const { C } = X;
 const E0 = 400 / Math.sqrt(3);
@@ -117,7 +118,9 @@ test('kullanıcı adları: işletme modu / başlıkta """, \\x, satır sonu → 
   try {
     const f = join(dir, 'ag.py');
     writeFileSync(f, py, 'utf-8');
-    const r = spawnSync('python', ['-I', '-c', "import sys, ast; sys.stdout.reconfigure(encoding='utf-8'); t = ast.parse(open(sys.argv[1], encoding='utf-8').read()); print(ast.get_docstring(t))", f], { encoding: 'utf-8' });
+    const PYC = python();
+    if (!PYC) return; // python yok: yalnız metin denetimi
+    const r = spawnSync(PYC, ['-I', '-c', "import sys, ast; sys.stdout.reconfigure(encoding='utf-8'); t = ast.parse(open(sys.argv[1], encoding='utf-8').read()); print(ast.get_docstring(t))", f], { encoding: 'utf-8' });
     if (r.error || r.status == null) return; // python yok: yalnız metin denetimi
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.includes('Kış\\x mod """ x yeni satır\\N{'), r.stdout);

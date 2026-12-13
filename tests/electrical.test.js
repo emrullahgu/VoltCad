@@ -7,6 +7,7 @@ import { newPanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const ins = (name, x, y) => ({ type: 'INSERT', layer: 'E-PRIZ', name, insertionPoint: { x, y, z: 0 }, xScale: 300, yScale: 300, zScale: 1, rotation: 0 });
 
@@ -50,15 +51,16 @@ test('çizimden pano cetveline aktarım + DXF öznitelikleri', () => {
   assert.ok(/AcDbAttribute\r\n {2}2\r\nDEVRE/.test(dxf) || dxf.includes('DEVRE'));
   assert.ok(dxf.includes('AcDbAttributeDefinition'));
   // bağımsız denetim (ezdxf): öznitelikler geri okunur
-  let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
+  const EZPY = ezdxfPython(); const ez = !!EZPY;
   if (ez) {
-    fs.writeFileSync('/tmp/vc_el.dxf', dxf);
-    const py = `import ezdxf,json
+    const file = tmpFile('vc_el.dxf');
+    fs.writeFileSync(file, dxf);
+    const py = `import ezdxf,json,sys
 from ezdxf import recover
-d,a=recover.readfile('/tmp/vc_el.dxf')
+d,a=recover.readfile(sys.argv[1])
 ins=[e for e in d.modelspace().query('INSERT')]
 print(json.dumps({"err":[x.message for x in a.errors],"att":[{t.dxf.tag:t.dxf.text for t in e.attribs} for e in ins]}))`;
-    const r = JSON.parse(execFileSync('python3', ['-c', py]).toString());
+    const r = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
     assert.deepEqual(r.err, []);
     assert.deepEqual(r.att[0], { PANO: 'TP-1', DEVRE: '7', GUC: '300' });
   }

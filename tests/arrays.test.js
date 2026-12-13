@@ -9,6 +9,7 @@ import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { apply } from '../src/geometry.js';
+import { ezdxfPython } from './_env.js';
 import {
   rectParams, rectOffset, rectArrayCopies, assocRectArray, editAssocRect, nextArrayBlockName, isArrayInsert, arrayParamsOf,
   createRectArray, editRectArray, pathModel, pathPoint, reversePath, pathArrayItems, createPathArray, MAX_ARRAY_ENTITIES,
@@ -297,8 +298,8 @@ test('AYNALA (MIRROR) ilişkili diziyi ilişkisiz kopyalarla aynı sonuca götü
 });
 
 // ---------------------------------------------------------------- DXF (ezdxf) + LibreDWG geri okuma
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 test('DXF 2004: ilişkili dizi → ezdxf 0 hata, satır/sütun/aralık/açı ve MINSERT konumları; LibreDWG ile yeniden yükleme', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
@@ -321,7 +322,7 @@ ins = [e for e in msp.query("INSERT") if e.dxf.name.startswith("VC_ARRAY")][0]
 print(json.dumps({"errors": [str(x.message) for x in a.errors], "name": ins.dxf.name, "rows": ins.dxf.row_count, "cols": ins.dxf.column_count,
   "rs": ins.dxf.row_spacing, "cs": ins.dxf.column_spacing, "rot": ins.dxf.rotation, "ins": list(ins.dxf.insert)[:2],
   "pos": [list(v.dxf.insert)[:2] for v in ins.multi_insert()], "blk": len(doc.blocks.get(ins.dxf.name)), "lines": len(msp.query("LINE"))}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   assert.deepEqual(a.errors, []);
   assert.equal(a.name, r.name);
   assert.equal(a.rows, 2); assert.equal(a.cols, 3); near(a.rs, 5); near(a.cs, 10); near(a.rot, 30, 1e-9);
@@ -413,7 +414,7 @@ doc, a = recover.readfile(sys.argv[1])
 i = doc.modelspace().query("INSERT")[0]
 print(json.dumps({"errors": [str(x.message) for x in a.errors], "name": i.dxf.name, "rows": i.dxf.row_count, "cols": i.dxf.column_count, "rs": i.dxf.row_spacing, "cs": i.dxf.column_spacing,
   "att": sorted(x.dxf.tag + "=" + x.dxf.text for x in i.attribs), "n": len(list(i.multi_insert()))}))`;
-  const a = JSON.parse(execFileSync('python3', ['-c', py, file]).toString());
+  const a = JSON.parse(execFileSync(EZPY, ['-c', py, file]).toString());
   assert.deepEqual(a.errors, []);
   assert.equal(a.name, 'VC_PRIZ_TOPRAKLI'); assert.equal(a.rows, 2); assert.equal(a.cols, 5); near(a.rs, 4); near(a.cs, 3); assert.equal(a.n, 10);
   assert.deepEqual(a.att, ['DEVRE=P3', 'GUC=300', 'PANO=TP2']);

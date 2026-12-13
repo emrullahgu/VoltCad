@@ -11,10 +11,11 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { createGroup, groupsFromLibredwg } from '../src/groups.js';
+import { ezdxfPython } from './_env.js';
 import '../src/ext/gripsqp.js'; // DXF gözlemcisi + sonlandırıcı + yükleme kancası kaydı
 
-let hasEzdxf = true;
-try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
+const EZPY = ezdxfPython();
+const hasEzdxf = !!EZPY;
 
 const PY = `import ezdxf, sys, json
 from ezdxf import recover
@@ -52,7 +53,7 @@ test('GROUP: DXF 2004 → ezdxf recover 0 hata / 0 düzeltme, doc.groups üyeler
   const txt = writeDxf2004(doc);
   const file = path.join(os.tmpdir(), `voltcad-groups-${process.pid}.dxf`);
   fs.writeFileSync(file, txt);
-  const r = JSON.parse(execFileSync('python3', ['-c', PY, file]).toString());
+  const r = JSON.parse(execFileSync(EZPY, ['-c', PY, file]).toString());
   console.log('ezdxf:', JSON.stringify(r));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.fixes, []); // eksik kalıcı reaktör vb. düzeltme gerekmedi

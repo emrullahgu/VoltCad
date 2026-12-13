@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
@@ -23,6 +23,7 @@ import { attachFormulas, persistFormulas, setCalcColumn, removeCalcColumn, calcD
 import { ERR } from '../src/formula/values.js';
 import { VECTORS } from './formula-vectors.js';
 import { SHEET, FCOL } from './formula-fixture.js';
+import { findSoffice } from './_env.js';
 
 const COLS = [
   { key: 'id', label: 'Kimlik', type: 'text', readOnly: true },
@@ -275,7 +276,7 @@ test('FORMUL komutu, işlev kataloğu ve eklenti işlevleri (registerFormulaFunc
 
 // LibreOffice (soffice) kuruluysa: vektör formülleri önbelleksiz XLSX'e yazılır, LibreOffice yeniden hesaplayıp CSV'ye
 // dönüştürür; sonuçlar motorla karşılaştırılır. Kurulu değilse atlanır (Excel denetimi: tools/formula-excel-check.ps1).
-const SOFFICE = [process.env.SOFFICE, 'C:/Program Files/LibreOffice/program/soffice.exe', '/usr/bin/soffice', '/usr/local/bin/soffice', '/Applications/LibreOffice.app/Contents/MacOS/soffice'].find((p) => p && existsSync(p));
+const SOFFICE = findSoffice();
 test('LibreOffice yeniden hesabı motorla aynı sonucu verir', { skip: !SOFFICE && 'LibreOffice (soffice) bulunamadı' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'vc-formula-'));
   try {
