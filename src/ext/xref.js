@@ -8,6 +8,7 @@
 //   XRELOAD / XYENILE, XUNLOAD / XBOSALT, XDETACH / XAYIR, XBIND / XKAT (tümünü bağla iletişim kutusu)
 //   XCLIP / XC / XKIRP                                kırpma sınırı [ON/OFF/Delete/generate Polyline/New boundary]
 // Sistem değişkenleri: VISRETAIN (0/1), XCLIPFRAME (0/1/2), XREFTYPE (0 Ekli / 1 Bindirme).
+import { t } from '../i18n.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
@@ -386,7 +387,7 @@ function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
   const xt = overlay == null ? getSysvar('XREFTYPE', 0) : overlay ? 1 : 0;
   return h.openDlg((form, resolve, close) => {
     const name = el('input', { value: defName, disabled: !!existing });
-    const pt = el('select', {}, ...['full', 'relative', 'none'].map((v) => el('option', { value: v, disabled: (v === 'relative' && (!hp || !f.path)) || (v !== 'none' && !f.path) }, PATH_LABEL[v])));
+    const pt = el('select', {}, ...['full', 'relative', 'none'].map((v) => el('option', { value: v, disabled: (v === 'relative' && (!hp || !f.path)) || (v !== 'none' && !f.path) }, t(PATH_LABEL[v]))));
     pt.value = f.path ? (hp ? 'relative' : 'full') : 'none';
     if (pt.value === 'relative' && !makeStoredPath(f.path, hp, 'relative').match(/^\.{1,2}[\\/]/)) pt.value = 'full'; // farklı sürücü
     const ov = el('select', {}, el('option', { value: '0' }, 'Ekli (Attachment)'), el('option', { value: '1' }, 'Bindirme (Overlay)'));
@@ -497,7 +498,7 @@ async function bindDialog(names) {
   if (bad.length) { msg(`Yüklü olmayan referans bağlanamaz: ${bad.join(', ')}`, true); return; }
   const r = await h.openDlg((form, resolve, close) => {
     const tBind = el('input', { type: 'radio', name: 'bt', checked: true }), tIns = el('input', { type: 'radio', name: 'bt' });
-    const pol = el('select', {}, ...Object.values(CONFLICT).map((v) => el('option', { value: v }, CONFLICT_LABEL[v])));
+    const pol = el('select', {}, ...Object.values(CONFLICT).map((v) => el('option', { value: v }, t(CONFLICT_LABEL[v]))));
     pol.value = CONFLICT.XREF_PREFIX;
     tBind.onchange = tIns.onchange = () => { pol.value = tIns.checked ? CONFLICT.KEEP : CONFLICT.XREF_PREFIX; };
     form.append(el('h2', {}, `Dış referansı bağla (BIND) — ${names.join(', ')}`),
@@ -532,7 +533,7 @@ async function pathDialog(name) {
   if (!x) return;
   const hp = hostPath();
   const r = await h.openDlg((form, resolve, close) => {
-    const pt = el('select', {}, ...['full', 'relative', 'none'].map((v) => el('option', { value: v, disabled: v !== 'none' && !x.found || (v === 'relative' && !hp) }, PATH_LABEL[v])));
+    const pt = el('select', {}, ...['full', 'relative', 'none'].map((v) => el('option', { value: v, disabled: v !== 'none' && !x.found || (v === 'relative' && !hp) }, t(PATH_LABEL[v]))));
     pt.value = x.pathType || pathTypeOf(x.path);
     const txt = el('input', { value: x.path || '' });
     pt.onchange = () => { if (x.found) txt.value = makeStoredPath(x.found, hp, pt.value); };
@@ -617,7 +618,7 @@ function renderPalette(el) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
     add('Ad', r.name); add('Durum', r.statusLabel); add('Tür', r.overlay ? 'Bindirme (Overlay)' : 'Ekli (Attachment)');
-    add('Dosya', r.file || '—'); add('Kayıtlı yol', r.path || '—'); add('Yol türü', PATH_LABEL[r.pathType] || r.pathType);
+    add('Dosya', r.file || '—'); add('Kayıtlı yol', r.path || '—'); add('Yol türü', (PATH_LABEL[r.pathType] ? t(PATH_LABEL[r.pathType]) : r.pathType));
     add('Bulunduğu yol', r.found || '—'); add('Boyut', fmtSize(r.size)); add('Yüklenme', fmtDate(r.loadedAt));
     add('Birim', r.units != null ? (INSUNITS_NAME[r.units] ?? String(r.units)) : '—'); add('Bağımlı', `${r.layers} katman, ${r.blocks} blok`);
     if (r.nestedIn.length) add('İç içe', r.nestedIn.join(', '));

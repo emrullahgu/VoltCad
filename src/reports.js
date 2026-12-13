@@ -15,12 +15,12 @@ import { evaluateTemplate } from './fields.js';
 import { PdfDoc, textW } from './pdfdoc.js';
 import { PAPERS, buildPdf } from './pdf.js';
 import { collectDevices, effectiveBlockName } from './devtag.js';
-import { listPages, pageDesignation, PAGE_TYPES } from './projstruct.js';
+import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
-import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
 export const REPORT_LAYER = 'VC-RAPOR';
@@ -278,7 +278,7 @@ function bomRows(ctx, form) {
 function pageRows(ctx, form) {
   if (!ctx.doc) return [];
   return listPages(ctx.doc, ctx.data || {}, form?.options?.by === 'structure' ? 'structure' : 'tab').map((p) => ({
-    pageNo: p.pageNo, designation: pageDesignation(p.meta), name: p.name, desc: p.meta.desc || '', type: PAGE_TYPES[p.meta.type] || '',
+    pageNo: p.pageNo, designation: pageDesignation(p.meta), name: p.name, desc: p.meta.desc || '', type: pageTypeOut(p.meta.type),
     rev: p.meta.rev || '', fn: [p.meta.fg, p.meta.fn].filter(Boolean).join(''), loc: [p.meta.site, p.meta.loc].filter(Boolean).join(''),
     sheet: p.name, index: p.index,
   }));
@@ -329,7 +329,7 @@ function revisionRows(ctx) {
 export const SOURCES = {
   devices: {
     label: 'Cihaz listesi (DT)', rows: deviceRows,
-    fields: [['full', t('Tam tanımlayıcı')], ['dt', t('DT')], ['fn', t('İşlev (=)')], ['loc', t('Konum (+)')], ['cls', t('Sınıf')], ['clsName', t('Sınıf adı')], ['block', t('Sembol')], ['page', t('Sayfa')], ['address', t('Sayfa/ızgara')], ['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')]],
+    fields: [['full', t('Tam tanımlayıcı')], ['dt', t('DT')], ['fn', t('İşlev (=)')], ['loc', t('Konum (+)')], ['cls', t('Sınıf')], ['clsName', t('Sınıf adı')], ['block', tc('rapor alanı', 'Sembol')], ['page', t('Sayfa')], ['address', t('Sayfa/ızgara')], ['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')]],
   },
   bom: {
     label: 'Malzeme listesi (katalog + DT)', rows: bomRows,

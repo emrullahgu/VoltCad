@@ -21,7 +21,7 @@ import { ensureData, setSheet } from './projstruct.js';
 import { setAttr } from './devices.js';
 import { captureMacro } from './macros.js';
 import { ensurePotBlock, potDefEntity } from './schemnet.js';
-import { t, tOut } from './i18n.js';
+import { tOut, N_, getOutLang } from './i18n.js';
 
 /** Bara yükseklikleri (taban noktasına göre, mm) */
 export const BUS = Object.freeze({ L1: 0, L2: -5, L3: -10, N: -15, PE: -20 });
@@ -29,16 +29,18 @@ export const BUS_NAMES = Object.freeze(['L1', 'L2', 'L3', 'N', 'PE']);
 /** Bara potansiyel türleri (schemnet POT_TYPES) */
 export const BUS_TYPES = Object.freeze({ L1: 'L', L2: 'L', L3: 'L', N: 'N', PE: 'PE' });
 export const SG_CATEGORY = 'SEMAURET';
-export const SG_SOURCE = t('VoltCAD SEMAURET yerleşik makrosu (kurgusal; üretici / standart grafiği ya da verisi içermez)');
+// Ad, açıklama, kaynak ve parametre etiketleri sabit Türkçe kaynaktır (N_): makro adı kimliktir (.vcad
+// md.vcSchemgen, kural / devre makro eşlemesi); gösterimde t() ile çevrilir. Çizime yazılan metin tOut() ile.
+export const SG_SOURCE = N_('VoltCAD SEMAURET yerleşik makrosu (kurgusal; üretici / standart grafiği ya da verisi içermez)');
 const CREATED = '2026-12-12T00:00:00.000Z';
 const S = 10;
 const LAYER = 'E-KUMANDA';
 
 /** Makro parametreleri (SEMAURET devre listesinden doldurulur) */
 const PARAMS = [
-  { key: 'BASLIK', label: t('Devre (pano / no / açıklama)'), default: '' },
-  { key: 'P', label: t('Güç'), default: '' },
-  { key: 'IN', label: t('Anma akımı'), default: '' },
+  { key: 'BASLIK', label: N_('Devre (pano / no / açıklama)'), default: '' },
+  { key: 'P', label: N_('Güç'), default: '' },
+  { key: 'IN', label: N_('Anma akımı'), default: '' },
 ];
 
 /** Çizim kurucu: A3 sayfa P1, (ox, oy) kökünden göreli koordinatlar; baralar seçilmez (bağlantı noktası adları için) */
@@ -109,7 +111,7 @@ function motorLeads(d, yTop, yJog, yMotor) {
 function capture(doc, pd, d, ox, oy, o) {
   const { macro, warnings } = captureMacro(doc, pd, d.ids, {
     base: { x: ox, y: oy }, name: o.name, desc: o.desc, category: SG_CATEGORY, source: SG_SOURCE, now: CREATED,
-    variant: { key: 'A', label: t('Çok hatlı (güç + kumanda)') }, params: o.params || PARAMS,
+    variant: { key: 'A', label: N_('Çok hatlı (güç + kumanda)') }, params: o.params || PARAMS,
   });
   if (warnings.length) throw new Error(`${o.name}: ${warnings.join('; ')}`);
   macro.sg = { start: o.start, cols: o.cols };
@@ -131,7 +133,7 @@ export function buildDol() {
   d.wire([56, -85], [76, -85], [76, BUS.N]);
   d.text('{$BASLIK}', 0, -100, 3);
   d.text(tOut('Doğrudan yol verme · {$P} · {$IN}'), 0, -105);
-  return capture(doc, pd, d, ox, oy, { name: t('SEMAURET DOL yol verme'), start: 'dol', desc: t('Motor koruma şalteri, kontaktör ve motor; başlat / durdur butonları ve mühürleme kontağı (VoltCAD jenerik örnek).') });
+  return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET DOL yol verme'), start: 'dol', desc: N_('Motor koruma şalteri, kontaktör ve motor; başlat / durdur butonları ve mühürleme kontağı (VoltCAD jenerik örnek).') });
 }
 
 /** Yıldız / üçgen yol verme: -F, hat -Q1, yıldız -Q2, üçgen -Q3, zaman rölesi -K1, karşılıklı kilitleme */
@@ -179,7 +181,7 @@ export function buildStarDelta() {
   d.wire([64, -125], [124, -125], [124, BUS.N]);
   d.text('{$BASLIK}', 0, -140, 3);
   d.text(tOut('Yıldız / üçgen yol verme · {$P} · {$IN}'), 0, -145);
-  return capture(doc, pd, d, ox, oy, { name: t('SEMAURET Y/D yol verme'), start: 'yd', desc: t('Koruma şalteri, hat / yıldız / üçgen kontaktörleri, zaman rölesi ve karşılıklı kilitleme (VoltCAD jenerik örnek).') });
+  return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Y/D yol verme'), start: 'yd', desc: N_('Koruma şalteri, hat / yıldız / üçgen kontaktörleri, zaman rölesi ve karşılıklı kilitleme (VoltCAD jenerik örnek).') });
 }
 
 /** Frekans dönüştürücü ile sürme: -F, -T sürücü, -M; kumanda rölesi -K1 (mühürleme, sürücünün çalıştırma girişi, çalışıyor lambası -H1) */
@@ -209,7 +211,7 @@ export function buildVfd() {
   d.sym('VC_KLEMENS', 42, -85, { DT: '-T1', BN: 'DI1' });
   d.text('{$BASLIK}', 0, -100, 3);
   d.text(tOut('Frekans dönüştürücü · {$P} · {$IN}'), 0, -105);
-  return capture(doc, pd, d, ox, oy, { name: t('SEMAURET Frekans dönüştürücü'), start: 'vfd', desc: t('Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).') });
+  return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Frekans dönüştürücü'), start: 'vfd', desc: N_('Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).') });
 }
 
 /** Besleme / genel devre: 3 kutuplu koruma şalteri + çıkış klemensleri (L1 L2 L3 N PE) */
@@ -225,16 +227,18 @@ export function buildFeeder() {
   d.text('{$BASLIK}', 0, -75, 3);
   d.text(tOut('Besleme · {$P} · {$KABLO}'), 0, -80);
   return capture(doc, pd, d, ox, oy, {
-    name: t('SEMAURET Besleme'), start: 'feeder', desc: t('Koruma şalteri ve çıkış klemensleri (L1 L2 L3 N PE) — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
-    params: [...PARAMS, { key: 'KABLO', label: t('Kablo'), default: '' }],
+    name: N_('SEMAURET Besleme'), start: 'feeder', desc: N_('Koruma şalteri ve çıkış klemensleri (L1 L2 L3 N PE) — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
+    params: [...PARAMS, { key: 'KABLO', label: N_('Kablo'), default: '' }],
   });
 }
 
 /** Yol verme türü → yerleşik makro kurucusu */
 export const BUILTIN_BUILDERS = Object.freeze({ dol: buildDol, yd: buildStarDelta, vfd: buildVfd, feeder: buildFeeder });
-let CACHE = null;
+// Çizilen metin belgenin çıktı diline bağlı: önbellek çıktı dili başına
+const CACHE = new Map();
 /** Yerleşik makrolar (bir kez üretilir; her çağrı kopya döndürmez — değiştirmeyin) */
 export function builtinMacros() {
-  if (!CACHE) CACHE = Object.fromEntries(Object.entries(BUILTIN_BUILDERS).map(([k, f]) => [k, f()]));
-  return CACHE;
+  const lang = getOutLang();
+  if (!CACHE.has(lang)) CACHE.set(lang, Object.fromEntries(Object.entries(BUILTIN_BUILDERS).map(([k, f]) => [k, f()])));
+  return CACHE.get(lang);
 }

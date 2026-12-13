@@ -12,11 +12,13 @@ import { writeXlsx, readWorkbook, parseCsv, toCsv } from './xlsx.js';
 import { parseCell, formatCell, sameValue, parseTsv, toTsv } from './ui/grid.js';
 import { MISSING } from './datagrid.js';
 import { decodeBytes } from './prices.js';
-import { t, tn, tOut } from './i18n.js';
+import { t, tn, tOut, tcOut, N_ } from './i18n.js';
 
 export const PROFILE_SCHEMA = 'voltcad.xlsprofile/1';
 export const META_SHEET = '_VoltCAD';
-export const SOURCE_KINDS = { attributes: t('Blok öznitelikleri'), entities: t('Nesneler'), circuits: t('Pano devreleri'), catalog: t('Katalog kayıtları') };
+// Kaynak türü adları (Türkçe kaynak = anahtar); arayüzde t(), varsayılan XLSX sayfa adında tOut() ile çevrilir
+const SOURCE_KIND_KEYS = { attributes: N_('Blok öznitelikleri'), entities: N_('Nesneler'), circuits: N_('Pano devreleri'), catalog: N_('Katalog kayıtları') };
+export const SOURCE_KINDS = Object.fromEntries(Object.entries(SOURCE_KIND_KEYS).map(([k, v]) => [k, t(v)]));
 
 /** Yerleşik profiller (jenerik; proje profilleri extData('datagrid').profiles içinde) */
 export const BUILTIN_PROFILES = [
@@ -40,7 +42,7 @@ export function normalizeProfile(o) {
   return {
     schema: PROFILE_SCHEMA, id, name: String(o.name || id).slice(0, 120), source: o.source,
     params: isObj(o.params) ? structuredClone(o.params) : {}, columns,
-    sheet: String(o.sheet || SOURCE_KINDS[o.source]).slice(0, 31), header: o.header === 'label' ? 'label' : 'xh',
+    sheet: String(o.sheet || tOut(SOURCE_KIND_KEYS[o.source])).slice(0, 31), header: o.header === 'label' ? 'label' : 'xh',
   };
 }
 
@@ -84,7 +86,7 @@ export function exportSheet(source, profile, opt = {}) {
 /** Üst veri sayfası satırları */
 export function metaRows(profile, source, meta = {}) {
   return [
-    [tOut('Alan'), tOut('Değer')],
+    [tcOut('alan/değer tablosu', 'Alan'), tOut('Değer')],
     ['Biçim', PROFILE_SCHEMA],
     ['Profil', profile.id],
     ['Profil adı', profile.name],

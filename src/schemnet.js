@@ -24,7 +24,7 @@ import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref
 import { getTag } from './devtag.js';
 import { sheetMeta, layoutRect, gridRect, gridCell, pageOfModelPoint, cellAddress, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
 import { natural } from './refdes.js';
-import { t } from './i18n.js';
+import { t, tOut, N_ } from './i18n.js';
 
 export const POT_TAG = 'POT';
 export const POTTYPE_TAG = 'POTTUR';
@@ -41,10 +41,13 @@ export const POT_TYPE_KEYS = Object.keys(POT_TYPES);
 /**
  * İletken renk kodları (IEC 60757 kısaltmaları) ve Türkçe adları. normColor Türkçe / İngilizce yazımları koda çevirir.
  */
-export const COLORS = {
-  BK: t('siyah'), BN: t('kahverengi'), RD: t('kırmızı'), OG: t('turuncu'), YE: t('sarı'), GN: t('yeşil'), BU: t('mavi'), VT: t('mor'), GY: t('gri'),
-  WH: t('beyaz'), PK: t('pembe'), GD: t('altın'), TQ: t('turkuaz'), SR: t('gümüş'), GNYE: t('yeşil-sarı'),
+const COLOR_NAMES = {
+  BK: N_('siyah'), BN: N_('kahverengi'), RD: N_('kırmızı'), OG: N_('turuncu'), YE: N_('sarı'), GN: N_('yeşil'), BU: N_('mavi'), VT: N_('mor'), GY: N_('gri'),
+  WH: N_('beyaz'), PK: N_('pembe'), GD: N_('altın'), TQ: N_('turkuaz'), SR: N_('gümüş'), GNYE: N_('yeşil-sarı'),
 };
+/** Kod → renk adı; ad belgenin çıktı dilinde (damar planı raporuna yazılır), her okumada çevrilir. */
+export const COLORS = {};
+for (const [k, v] of Object.entries(COLOR_NAMES)) Object.defineProperty(COLORS, k, { get: () => tOut(v), enumerable: true });
 const COLOR_ALIAS = {
   SIYAH: 'BK', BLACK: 'BK', KAHVE: 'BN', KAHVERENGI: 'BN', BROWN: 'BN', KIRMIZI: 'RD', RED: 'RD', TURUNCU: 'OG', ORANGE: 'OG',
   SARI: 'YE', YELLOW: 'YE', YESIL: 'GN', GREEN: 'GN', MAVI: 'BU', BLUE: 'BU', ACIKMAVI: 'BU', MOR: 'VT', VIOLET: 'VT', GRI: 'GY',

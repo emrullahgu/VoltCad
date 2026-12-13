@@ -263,7 +263,7 @@ export function reportSection(D, ctx = {}) {
       ['Ortam / sınır', `Ta = ${f(r.Ta, 1)} °C; cihaz çevre sıcaklığı sınırı ${f(r.Tlim, 1)} °C (kontrol seviyesi ${r.level.replace('.', ',')}h)`],
     ], 8.5, 40);
     if (a.usePanel) {
-      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleSrc === 'elle' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? 'dahil değil' : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
+      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleKind === 'manual' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? 'dahil değil' : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
       rows.push({ cells: ['Toplam', '', '', '', f(a.losses.total, 1)], bold: true });
       D.table([{ t: 'Kalem', w: 52 }, { t: 'Ppol W', w: 11, align: 'right' }, { t: 'I A', w: 11, align: 'right' }, { t: 'In A', w: 10, align: 'right' }, { t: 'P W', w: 16, align: 'right' }], rows, { pt: 7.2 });
       D.para(`Cihaz kaybı P = n·Ppol·(I/In)², I = RDF·Ib (RDF = ${f(a.losses.rdf, 2)}); ana şalter/bara/besleme akımları ks = ${f(a.losses.ks, 2)} ile. İletken/bara P = Σ I²·ρ20·(1 + α(θ − 20))·L/S. * elle girilmiş değer.`, 7.6, { color: '0.3 0.3 0.35' });

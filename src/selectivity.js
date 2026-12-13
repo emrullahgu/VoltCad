@@ -12,7 +12,7 @@
 
 import { evaluatePair } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
-import { t } from './i18n.js';
+import { t, tOut, N_ } from './i18n.js';
 
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
 
@@ -61,14 +61,19 @@ export function selectivity(up, down, Ik = null, opts = null) {
   return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
-export const levelText = (s) => (s.tcc ? s.text : {
-  tam: t('tam seçici (Ik ≤ Is = {is} A)', { is: Math.round(s.Is) }),
+// tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
+const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
+  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
   kısmi: s.reason === 'aşırı yük'
-    ? t('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici', { is: Math.round(s.Is) })
-    : t('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın', { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
-  'kısmi?': t('Is = {is} A\'e kadar seçici (Ik bilinmiyor)', { is: Math.round(s.Is) }),
-  yok: t('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A', { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
+    ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
+    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
+  'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
+  yok: tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
 }[s.level]);
+/** Seçicilik metni (arayüz dili). Rapora/belgeye yazılan metin için levelTextOut. */
+export const levelText = (s) => levelTextIn(s, t);
+/** Seçicilik metni belgenin çıktı dilinde (PDF/rapor) */
+export const levelTextOut = (s) => levelTextIn(s, tOut);
 
 const LEGACY = new Set(['MCB', 'MCCB']);
 /**
@@ -83,15 +88,16 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'yok' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
   const fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
-  const text = r.level === 'bilinmiyor' ? t('değerlendirilemedi: {note}', { note: r.notes[0] || t('cihaz verisi eksik') })
-    : level === 'kısmi?' ? t('Is = {is}\'e kadar seçici (Ik bilinmiyor)', { is: fa(Is) }) : levelTextTcc(r, fa);
-  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r };
+  const textFor = (tr) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
+    : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) : levelTextTcc(r, fa, tr));
+  const text = textFor(t);
+  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
 }
-function levelTextTcc(r, fa) {
-  const src = r.basis === 'tablo' ? t('üretici tablosu') : r.basis === 'I²t' ? t('I²t verisi') : t('zaman–akım bantları');
-  if (r.level === 'tam') return isFinite(r.Is) && r.Is ? t('tam seçici ({src}: Is = {is})', { src, is: fa(r.Is) }) : t('tam seçici ({src})', { src });
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? t('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})', { is: fa(r.IsCurve), src }) : t('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})', { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + t('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın') : '');
-  return t('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})', { is: fa(r.Is), src });
+function levelTextTcc(r, fa, tr) {
+  const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : tr(N_('zaman–akım bantları'));
+  if (r.level === 'tam') return isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src });
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: fa(r.IsCurve), src }) : tr(N_('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})'), { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + tr(N_('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın')) : '');
+  return tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: fa(r.Is), src });
 }
 
 /** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */

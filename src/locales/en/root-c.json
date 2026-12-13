@@ -1183,5 +1183,10 @@
   "Arşiv": "Archive",
   "{what}: çok fazla girdi (> {max})": "{what}: too many entries (> {max})",
   "{what}: \"{name}\" açılınca çok büyük ({size} MB > {max} MB)": "{what}: \"{name}\" is too large when extracted ({size} MB > {max} MB)",
-  "{what}: açılmış toplam boyut sınırı aşıldı (> {max} MB)": "{what}: total extracted size limit exceeded (> {max} MB)"
+  "{what}: açılmış toplam boyut sınırı aşıldı (> {max} MB)": "{what}: total extracted size limit exceeded (> {max} MB)",
+  "3B izdüşüm\u0004Dik": "Orthographic",
+  "3B kesit düzlemi\u0004Kesit": "Section",
+  "rapor alanı\u0004Sembol": "Symbol",
+  "rapor sütunu\u0004Özellik": "Property",
+  "alan/değer tablosu\u0004Alan": "Field"
 }

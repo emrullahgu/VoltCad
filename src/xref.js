@@ -24,17 +24,18 @@ import { lwValue } from './geometry.js';
 import { ltypeDef } from './textltype.js';
 import { commitAcross } from './multicommit.js';
 import { nfc } from './filename.js';
-import { t } from './i18n.js';
+import { t, N_ } from './i18n.js';
 
 export const XREF_STATUS = { LOADED: 'loaded', UNLOADED: 'unloaded', NOTFOUND: 'notfound', RELOAD: 'reload', UNRESOLVED: 'unresolved' };
+// Etiket tabloları worker'ın da içe aktardığı modülde: N_ ile işaretli Türkçe kaynak, gösterimde t() ile çevrilir.
 export const STATUS_LABEL = {
-  loaded: t('Yüklü'), unloaded: t('Yüklenmedi (boşaltıldı)'), notfound: t('Bulunamadı'), reload: t('Yeniden yüklenmeli'), unresolved: t('Çözülmedi'),
+  loaded: N_('Yüklü'), unloaded: N_('Yüklenmedi (boşaltıldı)'), notfound: N_('Bulunamadı'), reload: N_('Yeniden yüklenmeli'), unresolved: N_('Çözülmedi'),
 };
 export const CONFLICT = { KEEP: 'keep', XREF_PREFIX: 'xref_prefix', NUM_PREFIX: 'num_prefix' };
 export const CONFLICT_LABEL = {
-  keep: t('Mevcut olanı koru (KEEP)'), xref_prefix: t('Her zaman AD$0$ öneki (XREF_PREFIX)'), num_prefix: t('Çakışmada $0$ öneki (NUM_PREFIX)'),
+  keep: N_('Mevcut olanı koru (KEEP)'), xref_prefix: N_('Her zaman AD$0$ öneki (XREF_PREFIX)'), num_prefix: N_('Çakışmada $0$ öneki (NUM_PREFIX)'),
 };
-export const PATH_LABEL = { full: t('Tam yol'), relative: t('Göreli yol'), none: t('Yol yok') };
+export const PATH_LABEL = { full: N_('Tam yol'), relative: N_('Göreli yol'), none: N_('Yol yok') };
 
 // ---------------------------------------------------------------- yollar
 
@@ -216,7 +217,7 @@ export function listXrefs(doc) {
     const x = b._xref, refs = referencesOf(doc, name);
     const parents = [...refs.blocks].filter((p) => xs.has(p) || [...xs.keys()].some((q) => isDep(p, q)));
     rows.push({
-      kind: 'xref', name, status: x.status || XREF_STATUS.UNRESOLVED, statusLabel: STATUS_LABEL[x.status] || x.status,
+      kind: 'xref', name, status: x.status || XREF_STATUS.UNRESOLVED, statusLabel: STATUS_LABEL[x.status] ? t(STATUS_LABEL[x.status]) : x.status,
       overlay: !!x.overlay, path: x.path || '', pathType: x.pathType || pathTypeOf(x.path), found: x.found || null, file: x.file || baseName(x.path),
       size: x.size || 0, loadedAt: x.loadedAt || null, units: x.units ?? null, count: refs.count, nestedIn: parents, nested: x.nested || [],
       layers: depLayers(doc, name).length, blocks: depBlocks(doc, name).length,

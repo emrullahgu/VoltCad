@@ -4,7 +4,7 @@ import { PdfDoc } from './pdfdoc.js';
 import { computeProject, rowIssues, rcdLabel, mainRcdLabel, KINDS, SUPPLY, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { METHODS, MAGNETIC, GROUP_MODES, isBuried, CMIN } from './ampacity.js';
-import { levelText } from './selectivity.js';
+import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
 

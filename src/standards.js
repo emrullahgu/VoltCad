@@ -28,7 +28,7 @@ import { LAYER_COLORS } from './palettes.js';
 import { LINYE_LAYER } from './electrical.js';
 import { LAYER as EARTH_LAYER, NOTE_LAYER } from './earthgrid.js';
 import { TB_LAYER } from './titleblock.js';
-import { t, tn, tOut, tnOut, N_, numLocale, getOutLang, parseNum } from './i18n.js';
+import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
@@ -129,7 +129,7 @@ export const layerColorText = (hex) => colorText({ hex: hexNorm(hex) });
 export function parseLineweight(v) {
   if (v === undefined) return undefined;
   if (v === null || v === -3 || /^(default|varsay[ıi]lan|bylayer)$/i.test(String(v).trim())) return null;
-  const mm = typeof v === 'string' ? parseNum(v) : Number(v);
+  const mm = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v);
   if (!Number.isFinite(mm) || mm < 0) throw new Error(t('Geçersiz çizgi kalınlığı: {v}', { v }));
   // 2,11 mm'den büyük değerler yüzde-mm (DXF 370) kabul edilir: 25 → 0,25 mm
   const hund = Math.round(mm > 2.11 ? mm : mm * 100);
@@ -788,7 +788,7 @@ export function problemIds(doc, p) {
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
 export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
-  const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tOut('Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];
+  const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tcOut('rapor sütunu', 'Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];
   const rows = [];
   for (const p of result.problems) {
     const base = [kindOut(p.kind), p.code === 'name' ? tOut('Standart dışı ad') : tOut('Özellik uyumsuz'), p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name, p.count];

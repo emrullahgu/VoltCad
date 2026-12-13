@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { VISUAL_STYLES, pickVertex, measure3 } from './model3d.js';
 import { planeFrom3Points, planeFromView, planeFromFace, flipPlane, zPlane, keepsPoint, planeRange } from './section3d.js'; // d3b/section3d
-import { t, numLocale } from './i18n.js';
+import { t, tc, numLocale } from './i18n.js';
 
 // d3b/section3d: kesit düzlemi türleri (KESITDUZLEM ile aynı)
 export const SECTION_MODES = { z: t('Z (yatay)'), p3: t('3 nokta'), view: t('Görünüşe dik'), face: t('Yüzeye'), plane: t('Özel düzlem') };
@@ -170,7 +170,7 @@ export function attachViewerTools(v) {
 
   function sync() {
     styleSel.value = v.style;
-    projBtn.textContent = v.isOrtho ? t('Dik') : t('Perspektif');
+    projBtn.textContent = v.isOrtho ? tc('3B izdüşüm', 'Dik') : t('Perspektif');
     projBtn.classList.toggle('primary', v.isOrtho);
     clipChk.checked = v.clip.on;
     const pl = v.clip.plane; // d3b/section3d
@@ -181,7 +181,7 @@ export function attachViewerTools(v) {
       clipRng.min = String(lo); clipRng.max = String(hi); clipRng.step = String((hi - lo) / 200); clipRng.disabled = false; clipChk.disabled = false;
       if (Math.abs(+clipRng.value - pl.c) > 1e-9) clipRng.value = String(pl.c);
       clipVal.textContent = v.clip.on ? `n·x ≤ ${f(pl.c, dec() - 1)}` : '';
-      clipLbl.textContent = t('Kesit');
+      clipLbl.textContent = tc('3B kesit düzlemi', 'Kesit');
     } else {
       if (st.zRange) { clipRng.min = st.zRange[0]; clipRng.max = st.zRange[1]; clipRng.step = st.zRange[2]; clipRng.disabled = st.zRange[3]; clipChk.disabled = st.zRange[3]; }
       if (Math.abs(+clipRng.value - v.clip.z) > 1e-9) clipRng.value = String(v.clip.z);
