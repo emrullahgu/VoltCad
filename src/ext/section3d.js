@@ -15,10 +15,10 @@ import { linePath } from '../editor.js';
 import {
   makePlane, zPlane, flipPlane, planeFromLine2D, planeFrom3Points, sanitizeState, SECTION_LAYER,
 } from '../section3d.js';
-import { t } from '../i18n.js';
+import { t, numLocale, parseNum } from '../i18n.js';
 
-const num = (s) => { const tt = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tt) ? +tt : null; };
-const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
+const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
+const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const up = (s) => String(s || '').trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
 
 // ---------------------------------------------------------------- sistem değişkenleri
@@ -150,7 +150,7 @@ export async function flatshotCommand(doc, view, { insert = null, hidden = getSy
   const ids = doc.addEntities('FLATSHOT', ents);
   return {
     ok: true, ids, res,
-    msg: t('FLATSHOT: {n} görünür{v} kenar parçası ({triangles} üçgen) → {FLAT_LAYER}{v1}', { n: res.visible.length, v: hidden ? `, ${res.hidden.length} gizli` : '', triangles: res.stats.triangles, FLAT_LAYER: H.FLAT_LAYER, v1: hidden ? ` / ${H.HIDDEN_LAYER}` : '' }),
+    msg: t('FLATSHOT: {n} görünür{v} kenar parçası ({triangles} üçgen) → {FLAT_LAYER}{v1}', { n: res.visible.length, v: hidden ? t(', {n} gizli', { n: res.hidden.length }) : '', triangles: res.stats.triangles, FLAT_LAYER: H.FLAT_LAYER, v1: hidden ? ` / ${H.HIDDEN_LAYER}` : '' }),
   };
 }
 
@@ -181,7 +181,7 @@ registerTool('sectionPlane', (ed) => {
     if (!pl) { ed.app.message(t('KESITDUZLEM: düzlem tanımlanamadı (noktalar çakışık / doğrusal)'), true); return; }
     setSectionState(doc, pl.n[0] === 0 && pl.n[1] === 0 && pl.n[2] === 1 ? { on: true, plane: null, z: pl.c } : { on: true, plane: pl, z: sectionState(doc)?.z ?? 0 });
     ed.finishTool();
-    ed.app.message(`KESITDUZLEM: ${label} — n = (${pl.n.map((x) => f3(x, 4)).join('; ')}), n·x ≤ ${f3(pl.c, 4)} korunur${viewer ? '' : t(' (3B görünümde uygulanır)')}`);
+    ed.app.message(t('KESITDUZLEM: {label} — n = ({n}), n·x ≤ {c} korunur', { label, n: pl.n.map((x) => f3(x, 4)).join('; '), c: f3(pl.c, 4) }) + (viewer ? '' : t(' (3B görünümde uygulanır)')));
   };
   const via3D = async (mode) => {
     ed.finishTool();
@@ -225,7 +225,7 @@ registerTool('sectionPlane', (ed) => {
     },
     finish() {
       if (o.mode === 'z') { const z = sectionState(doc)?.z ?? 0; apply(zPlane(z), t('Z = {z} yatay kesit', { z: f3(z) })); return; }
-      ed.finishTool('KESITDUZLEM iptal edildi');
+      ed.finishTool(t('KESITDUZLEM iptal edildi'));
     },
     preview(ctx, r, c) { if (o.mode === 'line' && o.pts.length === 1) linePath(ctx, r, [o.pts[0], c]); },
   };
@@ -260,7 +260,7 @@ registerTool('section2d', (ed) => {
       }
       tt.run([p[0], p[1]]);
     },
-    finish() { if (o.plane && !o.busy) tt.run(null); else if (!o.busy) ed.finishTool('KESIT2B iptal edildi'); },
+    finish() { if (o.plane && !o.busy) tt.run(null); else if (!o.busy) ed.finishTool(t('KESIT2B iptal edildi')); },
     run(ins) {
       o.busy = true; ed.setPrompt(t('KESIT2B — hesaplanıyor…'));
       section2dCommand(doc, o.plane, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('KESIT2B: ' + (err?.message || err), true); });
