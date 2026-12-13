@@ -160,12 +160,12 @@ export function ncDxfFor(pn) {
 export function parseExtra(text) {
   const holes = [], cuts = [], errors = [];
   String(text || '').split(/\r\n|\r|\n/).forEach((ln, i) => {
-    const t = ln.trim();
-    if (!t || t.startsWith('#')) return;
-    const p = t.split(/[\s;]+/);
+    const tv = ln.trim();
+    if (!tv || tv.startsWith('#')) return;
+    const p = tv.split(/[\s;]+/);
     const face = /^k/i.test(p[0]) ? 'door' : /^p/i.test(p[0]) ? 'plate' : null;
     const v = p.slice(1).map((x) => +String(x).replace(',', '.'));
-    if (!face || v.some((x) => !isFinite(x))) { errors.push(`${i + 1}. satır anlaşılamadı: ${t}`); return; }
+    if (!face || v.some((x) => !isFinite(x))) { errors.push(`${i + 1}. satır anlaşılamadı: ${tv}`); return; }
     if (v.length === 3 && v[2] > 0) holes.push({ face, x: v[0], y: v[1], d: v[2] });
     else if ((v.length === 4 || v.length === 5) && v[2] > 0 && v[3] > 0) cuts.push({ face, x: v[0], y: v[1], w: v[2], h: v[3], r: v[4] || 0 });
     else errors.push(`${i + 1}. satır: delik "yüz x y Ø", kesim "yüz x y G Y [r]"`);
@@ -285,7 +285,7 @@ async function openDialog(mode) {
           add('Yazı yüksekliği (mm)', numIn(s.view, 'th', 'Model ölçüsünde yazı ve ölçü metni yüksekliği'));
           add('Görünüş aralığı (mm)', numIn(s.view, 'gap'));
           const V = viewsFor(pn, { k: 1 });
-          for (const t of viewSummary(V.VM)) res.append(h('div', {}, t));
+          for (const tv of viewSummary(V.VM)) res.append(h('div', {}, tv));
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, 'Görünüş'), h('th', {}, 'Ölçü'), h('th', {}, 'mm')));
           const VN = { front: 'Ön', side: 'Yan', top: 'Üst', door: 'Kapı' };
           for (const d of V.dims) tb.append(h('tr', {}, h('td', {}, VN[d.view] || d.view), h('td', {}, d.label), h('td', { style: 'text-align:right' }, fmt(d.measured, 1))));
@@ -299,7 +299,7 @@ async function openDialog(mode) {
           add('Sac kalınlığı (mm)', numIn(s.view, 'shellT'));
           const R = boxesFor(pn, { k: 1 });
           const sm = boxSummary(R.boxes);
-          for (const t of viewSummary(R.VM)) res.append(h('div', {}, t));
+          for (const tv of viewSummary(R.VM)) res.append(h('div', {}, tv));
           res.append(h('div', { 'data-cv': 'boxes' }, `3B kutular: ${R.boxes.length} (cihaz ${sm.device || 0}, kapı cihazı ${sm.door || 0}, ray ${sm.rail || 0}, kanal ${sm.duct || 0}, gövde ${sm.shell || 0})`));
           const on = s.preview.some((p) => p.panel === pn.name);
           btns.append(h('button', { class: 'btn small primary', type: 'button', 'data-cv': 'solid', onclick: () => finish({ kind: '3d', pn }) }, 'Katı (VSOLID) olarak ekle'));

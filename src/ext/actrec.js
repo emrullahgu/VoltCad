@@ -116,12 +116,12 @@ export function instrument(ed) {
   const rec = () => (state.rec && !state.feeding ? state.rec : null);
   const userEvent = () => { if (state.awaitUser && !state.feeding) { const w = state.awaitUser; state.awaitUser = null; setTimeout(w.resolve, 0); } };
 
-  const wrapTool = (t) => {
-    if (!t || typeof t !== 'object' || t.__actrec) return;
-    try { Object.defineProperty(t, '__actrec', { value: true }); } catch { return; }
-    if (typeof t.onPoint !== 'function') return;
-    const f = t.onPoint;
-    t.onPoint = function (p, e) {
+  const wrapTool = (tv) => {
+    if (!tv || typeof tv !== 'object' || tv.__actrec) return;
+    try { Object.defineProperty(tv, '__actrec', { value: true }); } catch { return; }
+    if (typeof tv.onPoint !== 'function') return;
+    const f = tv.onPoint;
+    tv.onPoint = function (p, e) {
       if (inInput == null) { rec()?.point(p); userEvent(); }
       else if (ddPend && ddPend.s === inInput && samePt(p, ddPend.p)) { ddPend = null; rec()?.valueToPoint(inInput, p); }
       return f.call(this, p, e);
@@ -132,7 +132,7 @@ export function instrument(ed) {
   Object.defineProperty(ed, 'tool', {
     configurable: true, enumerable: true,
     get: () => cur,
-    set: (t) => { if (t && t !== cur) wrapTool(t); const prev = cur; cur = t; if (prev && !t) state.rec?.toolEnded(); },
+    set: (tv) => { if (tv && tv !== cur) wrapTool(tv); const prev = cur; cur = tv; if (prev && !tv) state.rec?.toolEnded(); },
   });
 
   ed.run = function (cmdRaw) {
@@ -290,18 +290,18 @@ function waitUser() {
 }
 
 /** Belirteci düzenleyiciye verir */
-function feed(ed, t) {
-  if (t === '' || t == null) { ed.enter(); return; }
-  if (t === CANCEL_TOKEN) { ed.cancel(); return; }
-  if (Array.isArray(t)) {
-    const p = [Number(t[0]), Number(t[1]), Number(t[2] ?? 0)];
+function feed(ed, tv) {
+  if (tv === '' || tv == null) { ed.enter(); return; }
+  if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
+  if (Array.isArray(tv)) {
+    const p = [Number(tv[0]), Number(tv[1]), Number(tv[2] ?? 0)];
     if (ed.tool?.onPoint) ed.tool.onPoint(p);
     else if (ed.lispSelect || ed.pendingCommand) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
-  if (t instanceof PickSet) { addSel(ed, t.ids); return; }
-  if (t instanceof Ename) { addSel(ed, [t.id]); return; }
-  const s = String(t);
+  if (tv instanceof PickSet) { addSel(ed, tv.ids); return; }
+  if (tv instanceof Ename) { addSel(ed, [tv.id]); return; }
+  const s = String(tv);
   if (!ed.tool && (ed.lispSelect || ed.pendingCommand)) {
     const u = s.toUpperCase();
     if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
@@ -360,10 +360,10 @@ export async function driveCommand(raw, eng) {
       if (!eng.q.length) break; // betik bitti: komut kullanıcıya bırakılır (AutoCAD gibi)
       if (eng.peek() === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
       state.feeding = false;
-      const t = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
+      const tv = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
       state.feeding = true;
-      if (t === PAUSE) { state.feeding = false; await waitUser(); state.feeding = true; continue; }
-      feed(ed, t);
+      if (tv === PAUSE) { state.feeding = false; await waitUser(); state.feeding = true; continue; }
+      feed(ed, tv);
       ed.r?.request?.();
     }
   } finally { state.feeding = false; }
@@ -485,7 +485,7 @@ export function actPlayTool(ed) {
   const list = macros();
   const def = (state.lastPlayed && findMacro(list, state.lastPlayed)) || list.at(-1) || null;
   const go = (m) => { ed.finishTool(); playSafe(m); };
-  const t = {
+  const tv = {
     prompt: list.length ? `ACTPLAY — Makro adını girin [?=liste]${def ? ` <${def.name}>` : ''}:` : 'ACTPLAY — kayıtlı makro yok (ACTRECORD ile kaydedin; Enter: çık)',
     onValue(s) {
       const v = s.trim();
@@ -496,7 +496,7 @@ export function actPlayTool(ed) {
     },
     finish() { if (def) go(def); else ed.finishTool(); },
   };
-  return t;
+  return tv;
 }
 
 // ---------------------------------------------------------------- değişken adları komut olarak (SETVAR istemi)

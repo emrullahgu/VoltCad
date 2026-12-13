@@ -128,7 +128,7 @@ async function startWith(src, other, panels) {
 function busy(on, text = 'Yükleniyor…') {
   if (typeof document === 'undefined') return;
   document.querySelector('#busy')?.classList.toggle('on', on);
-  const t = document.querySelector('#busyText'); if (t && on) t.textContent = text;
+  const tv = document.querySelector('#busyText'); if (tv && on) tv.textContent = text;
 }
 function decodeText(buffer) {
   const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -360,7 +360,7 @@ function drawOverlay(ctx, r) {
   let x = 10;
   const y = r.H - 12;
   ctx.fillStyle = r.darkBg ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.8)';
-  const w = 24 + parts.reduce((t, [, txt]) => t + ctx.measureText(txt).width + 22, 0) + ctx.measureText('KARŞILAŞTIR').width;
+  const w = 24 + parts.reduce((tv, [, txt]) => tv + ctx.measureText(txt).width + 22, 0) + ctx.measureText('KARŞILAŞTIR').width;
   ctx.fillRect(4, y - 14, Math.min(w, r.W - 8), 20);
   ctx.fillStyle = r.darkBg ? '#fff' : '#000'; ctx.fillText(S.stale ? 'KARŞILAŞTIR…' : 'KARŞILAŞTIR', x, y); x += ctx.measureText('KARŞILAŞTIR').width + 14;
   for (const [k, txt] of parts) { ctx.fillStyle = KIND_COLOR[k]; ctx.fillRect(x, y - 9, 10, 10); ctx.fillStyle = r.darkBg ? '#fff' : '#000'; ctx.fillText(txt, x + 14, y); x += ctx.measureText(txt).width + 22; }
@@ -544,23 +544,23 @@ const OPT = {
 };
 function compareTool(ed) {
   const MAIN = () => `-KARSILASTIR${S.res ? ` (${S.res.items.length} fark)` : ''} — [Dosya(F)/Sürüm(V)/Sonraki(N)/Önceki(P)/Al(A)/Bulut(B)/CSV(C)/PDF/Liste(?)/Kapat(K)] <${S.res ? 'Sonraki' : 'Dosya'}>:`;
-  const t = {
+  const tv = {
     step: 'main', prompt: MAIN(),
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const v = up(s), raw = String(s ?? '').trim();
-      if (t.step === 'path') {
+      if (tv.step === 'path') {
         ed.finishTool();
         (raw ? readPath(raw.replace(/^"|"$/g, '')) : pickFile()).then(compareFile).catch((err) => msg(err.message, true));
         return true;
       }
-      if (t.step === 'ver') {
+      if (tv.step === 'ver') {
         ed.finishTool();
         findVersion(raw).then((m) => { if (!m) { msg(`"${raw}" adlı sürüm yok`, true); return; } return compareVersion(m); }).catch((err) => msg(err.message, true));
         return true;
       }
-      if (OPT.file.test(v)) { t.step = 'path'; ed.setPrompt('Karşılaştırılacak dosyanın yolu <seç>:'); return true; }
-      if (OPT.ver.test(v)) { t.step = 'ver'; ed.setPrompt('Karşılaştırılacak sürümün adı:'); return true; }
+      if (OPT.file.test(v)) { tv.step = 'path'; ed.setPrompt('Karşılaştırılacak dosyanın yolu <seç>:'); return true; }
+      if (OPT.ver.test(v)) { tv.step = 'ver'; ed.setPrompt('Karşılaştırılacak sürümün adı:'); return true; }
       if (OPT.list.test(v)) { listVersionsText(); return true; }
       if (OPT.next.test(v)) { step(1); ed.setPrompt(MAIN()); return true; }
       if (OPT.prev.test(v)) { step(-1); ed.setPrompt(MAIN()); return true; }
@@ -572,14 +572,14 @@ function compareTool(ed) {
       return false;
     },
     finish() {
-      if (t.step === 'path') { ed.finishTool(); pickFile().then(compareFile).catch((err) => msg(err.message, true)); return; }
-      if (t.step === 'main' && S.res) { step(1); ed.setPrompt(MAIN()); return; }
+      if (tv.step === 'path') { ed.finishTool(); pickFile().then(compareFile).catch((err) => msg(err.message, true)); return; }
+      if (tv.step === 'main' && S.res) { step(1); ed.setPrompt(MAIN()); return; }
       ed.finishTool();
-      if (t.step === 'main') pickFile().then(compareFile).catch((err) => msg(err.message, true));
+      if (tv.step === 'main') pickFile().then(compareFile).catch((err) => msg(err.message, true));
     },
   };
   ed.setPrompt(MAIN());
-  return t;
+  return tv;
 }
 async function listVersionsText() {
   const l = await listMyVersions().catch(() => []);

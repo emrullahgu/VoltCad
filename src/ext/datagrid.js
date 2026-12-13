@@ -280,13 +280,13 @@ export function openDataGrid(o = {}) {
     const selCb = h('input', { type: 'checkbox', checked: onlySel || undefined, disabled: selUids.length ? undefined : true });
     const editedCb = h('input', { type: 'checkbox' });
     const applyBtn = h('button', { class: 'btn primary', type: 'button' }, 'Uygula');
-    const setInfo = (t, err = false) => { info.textContent = t || ''; info.style.color = err ? '#e5484d' : ''; };
+    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? '#e5484d' : ''; };
 
     for (const [k, v] of Object.entries(KIND_LABEL)) kindSel.append(opt(h, k, v, k === kind));
     const fillParams = () => {
       paramSel.replaceChildren();
       const add = (v, l, s) => paramSel.append(opt(h, v, l, s));
-      if (kind === 'entities') { add('*', 'Tüm türler', !params.type || params.type === '*'); for (const t of entityTypes(H.doc)) add(t.type, `${t.label} (${t.count})`, params.type === t.type); }
+      if (kind === 'entities') { add('*', 'Tüm türler', !params.type || params.type === '*'); for (const tv of entityTypes(H.doc)) add(tv.type, `${tv.label} (${tv.count})`, params.type === tv.type); }
       else if (kind === 'attributes') { add('*', 'Tüm bloklar', !params.block || params.block === '*'); for (const b of attributeBlocks(H.doc)) add(b.name, `${b.name} (${b.count})`, params.block === b.name); }
       else if (kind === 'circuits') { add('', 'Tüm panolar', !params.panels); for (const pn of H.project?.()?.list || []) add(pn.name, pn.name, params.panels?.[0] === pn.name); }
       else if (kind === 'catalog') { add('', 'Tüm türler', !params.kind); for (const [k, l] of Object.entries(CAT_KINDS)) add(k, l, params.kind === k); }
@@ -510,7 +510,7 @@ async function attOut(H = getHost()) {
         H.h('button', { class: 'btn primary', type: 'button', onclick: () => go('xlsx') }, 'Excel (.xlsx)')));
   });
 }
-const h2 = (H, t) => H.h('h2', {}, t);
+const h2 = (H, tv) => H.h('h2', {}, tv);
 
 async function attIn(H = getHost()) {
   const file = await pickFile('.xlsx,.txt,.tsv,.csv', TABLE_FILTERS);

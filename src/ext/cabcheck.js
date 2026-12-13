@@ -97,7 +97,7 @@ async function openDialog() {
         // kapı cihazları
         const door = cab.door;
         const dt = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-        dt.append(h('tr', {}, ...['DT', 'Ad', 'x [mm]', 'y [mm]', 'G', 'Y', 'D (içeri)', ''].map((t) => h('th', {}, t))));
+        dt.append(h('tr', {}, ...['DT', 'Ad', 'x [mm]', 'y [mm]', 'G', 'Y', 'D (içeri)', ''].map((tv) => h('th', {}, tv))));
         const cell = (o, k, type = 'number', w = 56) => h('td', {}, h('input', { type, step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: (e) => { o[k] = type === 'number' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value.trim(); upd(); } }));
         door.forEach((x, i) => dt.append(h('tr', {}, cell(x, 'tag', 'text', 50), cell(x, 'name', 'text', 110), cell(x, 'x'), cell(x, 'y'), cell(x, 'W', 'number', 44), cell(x, 'H', 'number', 44), cell(x, 'D', 'number', 44),
           h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Sil', onclick: () => { door.splice(i, 1); upd(); } }, '×')))));
@@ -122,7 +122,7 @@ async function openDialog() {
           res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `Kanal doluluğu (sınır %${fmt(num(s.fillMax, 0.5) * 100, 0)} — doğrulanmalı)`));
           if (!RF.wires) res.append(h('p', { class: 'note' }, 'Tel güzergâhı yok — yalnız yerleşim tahmini gösteriliyor. Gerçek doluluk için şema bağlantılarını SANALKABLO ile yönlendirin.'));
           const ft = h('table', { class: 'tbl', style: 'font-size:11px' });
-          ft.append(h('tr', {}, ...['Kanal', 'Tahmin %', 'Güzergâh %', 'Tel (en dolu kesit)', 'Konum mm', 'Durum'].map((t) => h('th', {}, t))));
+          ft.append(h('tr', {}, ...['Kanal', 'Tahmin %', 'Güzergâh %', 'Tel (en dolu kesit)', 'Konum mm', 'Durum'].map((tv) => h('th', {}, tv))));
           const rows = RF.rows.length ? RF.rows : [...est.values()].map((d) => ({ id: d.id, fill: null, n: null, at: null, status: 'unchecked' }));
           for (const d of rows) {
             const e = est.get(d.id);
@@ -138,14 +138,14 @@ async function openDialog() {
             const sumCat = cat.reduce((a, r) => a + (r.P || 0), 0);
             res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `Isıl (IEC TR 60890): P = ${fmt(T.r.P, 1)} W (katalogdan ${cat.length} satır, ${fmt(sumCat, 1)} W) · Ta = ${fmt(T.r.Ta, 1)} °C · sınır ${fmt(T.r.Tlim, 1)} °C`));
             const tt = h('table', { class: 'tbl', style: 'font-size:11px' });
-            tt.append(h('tr', {}, ...['Cihaz', 'Üst kenar mm', 'z/H', 'Δt K', 'T °C', ''].map((t) => h('th', {}, t))));
+            tt.append(h('tr', {}, ...['Cihaz', 'Üst kenar mm', 'z/H', 'Δt K', 'T °C', ''].map((tv) => h('th', {}, tv))));
             const devs = [...(T.devices || [])].sort((a, b) => b.T - a.T).slice(0, 40);
             for (const d of devs) tt.append(h('tr', {}, h('td', {}, d.tag || d.key), h('td', { style: 'text-align:right' }, fmt(d.zTop, 0)), h('td', { style: 'text-align:right' }, fmt(d.z, 2)),
               h('td', { style: 'text-align:right' }, fmt(d.dt, 1)), h('td', { style: 'text-align:right' }, fmt(d.T, 1)), h('td', { style: d.ok === false ? SEV_STYLE.error : '' }, d.ok === false ? 'sınır aşıldı' : 'uygun')));
             res.append(tt);
             if (A.heat) {
               const ht = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:4px' });
-              ht.append(h('tr', {}, ...['Sıra', 'Tür', 'Σ P W', 'Alan dm²', 'W/dm²'].map((t) => h('th', {}, t))));
+              ht.append(h('tr', {}, ...['Sıra', 'Tür', 'Σ P W', 'Alan dm²', 'W/dm²'].map((tv) => h('th', {}, tv))));
               for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? 'plaka' : r.role === 'X' ? 'klemens' : 'ray'), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
               res.append(h('div', { style: 'margin-top:6px' }, `Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp ${fmt(A.heat.unassigned, 1)} W)`), ht);
             }

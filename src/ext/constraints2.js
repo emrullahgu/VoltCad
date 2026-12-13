@@ -236,8 +236,8 @@ export function classifyRef(e, id, p, role, ptTol) {
         if (!polySegment(e, s)) continue;
         const L = lineView(e, { s });
         const dx = L.endPoint.x - L.startPoint.x, dy = L.endPoint.y - L.startPoint.y, d2 = dx * dx + dy * dy || 1;
-        const t = Math.max(0, Math.min(1, ((p[0] - L.startPoint.x) * dx + (p[1] - L.startPoint.y) * dy) / d2));
-        const d = Math.hypot(p[0] - L.startPoint.x - t * dx, p[1] - L.startPoint.y - t * dy);
+        const tv = Math.max(0, Math.min(1, ((p[0] - L.startPoint.x) * dx + (p[1] - L.startPoint.y) * dy) / d2));
+        const d = Math.hypot(p[0] - L.startPoint.x - tv * dx, p[1] - L.startPoint.y - tv * dy);
         if (d < bdd) { bdd = d; bs = s; }
       }
       return bs >= 0 ? { id, s: bs, kind: 'line' } : null;
@@ -292,8 +292,8 @@ export function buildConstraint(doc, type, refs, mode) {
 }
 const mirrorPt = (p, L) => {
   const ax = L.startPoint.x, ay = L.startPoint.y, dx = L.endPoint.x - ax, dy = L.endPoint.y - ay, d2 = dx * dx + dy * dy || 1;
-  const t = ((p.x - ax) * dx + (p.y - ay) * dy) / d2;
-  return { x: 2 * (ax + t * dx) - p.x, y: 2 * (ay + t * dy) - p.y };
+  const tv = ((p.x - ax) * dx + (p.y - ay) * dy) / d2;
+  return { x: 2 * (ax + tv * dx) - p.x, y: 2 * (ay + tv * dy) - p.y };
 };
 
 /**
@@ -330,67 +330,67 @@ function constraintTool(ed, type) {
   if (!NAMES[type]) return null;
   const doc = ed.doc;
   const say = (s, err = false) => (ed.app?.message ? ed.app.message(s, err) : msg(s, err));
-  const t = { refs: [], mode: null, stage: 'pick', pending: null };
-  const opts = () => (t.refs.length ? '' : type === 'HOR' || type === 'VER' || type === 'SYM' ? ' veya [2Nokta(2)]' : type === 'COIN' ? ' veya [Nesne(N)]' : '');
+  const tv = { refs: [], mode: null, stage: 'pick', pending: null };
+  const opts = () => (tv.refs.length ? '' : type === 'HOR' || type === 'VER' || type === 'SYM' ? ' veya [2Nokta(2)]' : type === 'COIN' ? ' veya [Nesne(N)]' : '');
   const promptNow = () => {
-    if (t.stage === 'value') { const c = t.pending; return `${NAMES[type]} — ${c.name} değeri ya da ifade (ör. 25, d1*2, uzunluk/2) <${f4(c.value)}>:`; }
-    const role = nextRole(type, t.refs, t.mode);
-    const ord = t.refs.length ? `${t.refs.length + 1}. ` : '';
+    if (tv.stage === 'value') { const c = tv.pending; return `${NAMES[type]} — ${c.name} değeri ya da ifade (ör. 25, d1*2, uzunluk/2) <${f4(c.value)}>:`; }
+    const role = nextRole(type, tv.refs, tv.mode);
+    const ord = tv.refs.length ? `${tv.refs.length + 1}. ` : '';
     return `${NAMES[type]} KISITI — ${ord}${ROLE_TXT[role] || 'nesneyi'} seçin${opts()}`;
   };
-  const refresh = () => { t.prompt = promptNow(); ed.setPrompt(t.prompt); };
+  const refresh = () => { tv.prompt = promptNow(); ed.setPrompt(tv.prompt); };
   const finishWith = (m, err = false) => { ed.sel.clear(); ed.selectionChanged?.(); ed.finishTool(); say(m, err); overlay(); };
   const complete = () => {
-    const c = buildConstraint(doc, type, t.refs, t.mode);
+    const c = buildConstraint(doc, type, tv.refs, tv.mode);
     if (DIMENSIONAL.has(c.type)) {
       const ents = new Map(consIds(c).map((id) => [id, doc.items.get(id).e]));
       c.value = measure(ents, { ...c, value: 1 });
       if (!(c.value >= 0)) { finishWith('Ölçülemedi', true); return; }
       c.name = newDimName(doc, c.type);
-      t.pending = c; t.stage = 'value'; refresh();
+      tv.pending = c; tv.stage = 'value'; refresh();
       return;
     }
     const r = tryAddConstraint(doc, c);
     finishWith(r.message, !r.ok);
   };
-  Object.assign(t, {
+  Object.assign(tv, {
     prompt: promptNow(),
     onPoint(p) {
-      if (t.stage !== 'pick') return;
-      const role = nextRole(type, t.refs, t.mode);
+      if (tv.stage !== 'pick') return;
+      const role = nextRole(type, tv.refs, tv.mode);
       const r = pickRef(ed, p, role);
       if (!r) { say(`Uygun öğe yok: ${ROLE_TXT[role]} seçin`, true); return; }
-      if (type === 'TAN' && t.refs.length === 1 && t.refs[0].kind === 'line' && r.kind === 'line') { say('Teğet: biri daire ya da yay olmalı', true); return; }
-      if (t.refs.some((q) => q.id === r.id && q.k === r.k && q.s === r.s)) { say('Aynı öğe iki kez seçilemez', true); return; }
-      if (type === 'COIN' && t.mode === 'obj' && t.refs.length === 1 && t.refs[0].id === r.id && !(r.kind === 'line' && r.s != null)) { say('Nokta kendi nesnesinin üzerine kısıtlanamaz', true); return; }
-      t.refs.push(r);
+      if (type === 'TAN' && tv.refs.length === 1 && tv.refs[0].kind === 'line' && r.kind === 'line') { say('Teğet: biri daire ya da yay olmalı', true); return; }
+      if (tv.refs.some((q) => q.id === r.id && q.k === r.k && q.s === r.s)) { say('Aynı öğe iki kez seçilemez', true); return; }
+      if (type === 'COIN' && tv.mode === 'obj' && tv.refs.length === 1 && tv.refs[0].id === r.id && !(r.kind === 'line' && r.s != null)) { say('Nokta kendi nesnesinin üzerine kısıtlanamaz', true); return; }
+      tv.refs.push(r);
       ed.sel.add(r.id); ed.selectionChanged?.();
-      if (!nextRole(type, t.refs, t.mode)) complete(); else refresh();
+      if (!nextRole(type, tv.refs, tv.mode)) complete(); else refresh();
     },
     onValue(str) {
       const s = String(str).trim();
-      if (t.stage === 'value') {
+      if (tv.stage === 'value') {
         try {
-          const v = parseValueInput(doc, t.pending.type, s, t.pending);
-          t.pending.value = v.value; if (v.expr) t.pending.expr = v.expr;
-          const r = tryAddConstraint(doc, t.pending);
+          const v = parseValueInput(doc, tv.pending.type, s, tv.pending);
+          tv.pending.value = v.value; if (v.expr) tv.pending.expr = v.expr;
+          const r = tryAddConstraint(doc, tv.pending);
           finishWith(r.message, !r.ok);
         } catch (err) { say(err.message, true); }
         return true;
       }
-      if (!t.refs.length) {
+      if (!tv.refs.length) {
         const u = s.toLocaleUpperCase('tr');
-        if ((type === 'HOR' || type === 'VER' || type === 'SYM') && (u === '2' || u === '2N' || u === '2P' || u === '2NOKTA' || u === '2POINTS')) { t.mode = '2p'; refresh(); return true; }
-        if (type === 'COIN' && (u === 'N' || u === 'O' || u === 'NESNE' || u === 'OBJECT')) { t.mode = 'obj'; refresh(); return true; }
+        if ((type === 'HOR' || type === 'VER' || type === 'SYM') && (u === '2' || u === '2N' || u === '2P' || u === '2NOKTA' || u === '2POINTS')) { tv.mode = '2p'; refresh(); return true; }
+        if (type === 'COIN' && (u === 'N' || u === 'O' || u === 'NESNE' || u === 'OBJECT')) { tv.mode = 'obj'; refresh(); return true; }
       }
       return false;
     },
     finish() {
-      if (t.stage === 'value') { const r = tryAddConstraint(doc, t.pending); finishWith(r.message, !r.ok); return; }
+      if (tv.stage === 'value') { const r = tryAddConstraint(doc, tv.pending); finishWith(r.message, !r.ok); return; }
       ed.sel.clear(); ed.selectionChanged?.(); ed.finishTool();
     },
   });
-  return t;
+  return tv;
 }
 registerConstraintTool((ed, type) => constraintTool(ed, type));
 

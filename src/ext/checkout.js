@@ -37,8 +37,8 @@ function init() {
   // belge yüklenince (aç, yeniden yükle) yol değişmese de durum yeniden değerlendirilir
   H.modelDoc.on((k) => { if (k === 'load') { S.loadTick++; setTimeout(sync, 30); } });
   D.onExternalChange(onFileEvent);
-  const t = setInterval(sync, 1000); // Kaydet / Farklı kaydet / Yeni çizim yol değişikliklerini yakalar
-  t?.unref?.(); // (yalnız Node testlerinde anlamlı)
+  const tv = setInterval(sync, 1000); // Kaydet / Farklı kaydet / Yeni çizim yol değişikliklerini yakalar
+  tv?.unref?.(); // (yalnız Node testlerinde anlamlı)
   sync();
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
@@ -164,11 +164,11 @@ function ask(model, extra = []) {
   let form = null, settle = null;
   const p = H.openDlg((f, resolve, close) => {
     form = f; settle = resolve;
-    f.append(h('h2', {}, model.title), ...model.text.map((t) => h('p', { class: 'muted' }, t)), ...extra,
+    f.append(h('h2', {}, model.title), ...model.text.map((tv) => h('p', { class: 'muted' }, tv)), ...extra,
       h('div', { class: 'actions' }, ...model.choices.map((c) => h('button', { class: 'btn' + (c.primary ? ' primary' : ''), type: 'button', autofocus: !!c.primary, onclick: () => { resolve(c.key); close(); } }, c.label))));
   });
-  const t = setInterval(() => { if (form && form.isConnected === false) settle(REPLACED); }, 250);
-  return Promise.resolve(p).finally(() => clearInterval(t));
+  const tv = setInterval(() => { if (form && form.isConnected === false) settle(REPLACED); }, 250);
+  return Promise.resolve(p).finally(() => clearInterval(tv));
 }
 
 const HANDLERS = {
@@ -255,7 +255,7 @@ async function compareFlow(path, fromPrompt) {
   const types = Object.entries(d.byType).sort((a, b) => (b[1].mine + b[1].disk + b[1].changed) - (a[1].mine + a[1].disk + a[1].changed));
   const extra = [];
   if (types.length) extra.push(h('table', { class: 'co-table' }, h('tr', {}, h('th', {}, 'Tür'), h('th', {}, 'Yalnız sizde'), h('th', {}, 'Yalnız diskte'), h('th', {}, 'Değişmiş')),
-    ...types.slice(0, 15).map(([t, c]) => h('tr', {}, h('td', {}, t), h('td', { class: 'n' }, String(c.mine)), h('td', { class: 'n' }, String(c.disk)), h('td', { class: 'n' }, String(c.changed))))));
+    ...types.slice(0, 15).map(([tv, c]) => h('tr', {}, h('td', {}, tv), h('td', { class: 'n' }, String(c.mine)), h('td', { class: 'n' }, String(c.disk)), h('td', { class: 'n' }, String(c.changed))))));
   if (onlyLA.length || onlyLB.length) extra.push(h('p', { class: 'muted' }, [onlyLA.length && `Yalnız sizde olan katmanlar: ${onlyLA.slice(0, 12).join(', ')}${onlyLA.length > 12 ? '…' : ''}`, onlyLB.length && `Yalnız diskte olan katmanlar: ${onlyLB.slice(0, 12).join(', ')}${onlyLB.length > 12 ? '…' : ''}`].filter(Boolean).join(' · ')));
   const mineDiff = [...d.onlyMine, ...d.changed.map((c) => c.mine)].map((i) => A.ids[i]);
   const choices = [];

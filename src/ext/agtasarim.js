@@ -292,7 +292,7 @@ export function appendNotes(W) {
     const B = buildWizardProject(W);
     const cl = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
     const m = mergeBuild({ list: [], source: cl(P.source) }, cl(mdoc()?.net ?? null), B, { mode: 'append' });
-    const out = m.errors.filter((t) => !/kaynak kimliği/.test(t));
+    const out = m.errors.filter((tv) => !/kaynak kimliği/.test(tv));
     const lf = P.ext?.loadflow?.vdRef, np = P.ext?.dimension?.dim?.normProfile;
     if (lf && lf !== B.lf.vdRef) out.push(`ΔU referansı mevcut projede "${lf}" — korunur`);
     if (np && np !== B.dim.normProfile) out.push(`Norm profili mevcut projede "${np}" — korunur`);
@@ -406,7 +406,7 @@ async function wizardDialog() {
         if (report.error) return h('div', { class: 'bad' }, report.error);
         return h('div', {},
           h('ul', { style: 'font-size:12px' }, ...reportLines(report).map((l) => h('li', {}, l))),
-          ...(mergeMode === 'append' ? appendNotes(W).map((t) => h('div', { class: 'bad', style: 'font-size:11px' }, `⚠ ${t}`)) : []),
+          ...(mergeMode === 'append' ? appendNotes(W).map((tv) => h('div', { class: 'bad', style: 'font-size:11px' }, `⚠ ${tv}`)) : []),
           h('table', { class: 'count-table' }, h('tbody', {},
             row('Projeye yazım', sel(mergeMode, [['replace', 'Projeyi değiştir (mevcut panolar silinir)'], ['append', 'Mevcut projeye ekle']], (v) => { mergeMode = v; render(); })),
             row('Mod paftaları', h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: draw, onchange: (e) => { draw = e.target.checked; render(); } }), ' çiz'), ' ',
@@ -427,7 +427,7 @@ async function wizardDialog() {
         const iss = B.issues.map((i) => `${i.severity === 'error' ? '✖' : '⚠'} ${i.text}`);
         return h('div', { class: 'muted', style: 'font-size:11px;border-top:1px solid var(--line,#444);margin-top:6px;padding-top:4px' },
           `Önizleme: ${B.project.list.length} pano, ${nC} devre, ${M.sources.length} kaynak, ${A.modes.length} işletme modu · bulgular ${A.counts.error} hata / ${A.counts.warn} uyarı · tek hat (dry-run): ${dr.ok ? `${ops.pages.length} pafta, ${describe(dr.summary)}` : (dr.errors || []).map((e) => e.message).join('; ')}`,
-          ...iss.map((t) => h('div', { class: 'bad' }, t)));
+          ...iss.map((tv) => h('div', { class: 'bad' }, tv)));
       } catch (err) { return h('div', { class: 'bad', style: 'font-size:11px' }, `Önizleme: ${err.message}`); }
     };
 

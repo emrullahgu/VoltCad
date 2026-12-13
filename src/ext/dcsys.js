@@ -73,7 +73,7 @@ function kit(H, rerender) {
   const sel = (o, k, opts, a = {}) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); }, ...a },
     ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
-  const title = (t) => h('div', { style: 'margin:10px 0 4px;font-weight:700' }, t);
+  const title = (tv) => h('div', { style: 'margin:10px 0 4px;font-weight:700' }, tv);
   const grid = () => h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(120px,48%) 1fr' });
   const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:30vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
     h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
@@ -165,7 +165,7 @@ export function curveSvg(T) {
   const pts = sampleCurve(T, null, 120);
   if (!pts.length) return '';
   const W = 360, Hh = 120, tMax = pts[pts.length - 1][0] || 1, iMax = Math.max(...pts.map((p) => p[1])) || 1;
-  const d = pts.map(([t, i], j) => `${j ? 'L' : 'M'}${(30 + (t / tMax) * (W - 40)).toFixed(1)},${(Hh - 15 - (i / iMax) * (Hh - 25)).toFixed(1)}`).join(' ');
+  const d = pts.map(([tv, i], j) => `${j ? 'L' : 'M'}${(30 + (tv / tMax) * (W - 40)).toFixed(1)},${(Hh - 15 - (i / iMax) * (Hh - 25)).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" xmlns="http://www.w3.org/2000/svg">`
     + `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5"/>`
     + `<text x="2" y="12" font-size="9" fill="currentColor">${f(iMax / 1000, 2)} kA</text>`
@@ -230,7 +230,7 @@ export async function exportScCsv() {
   const R = computeSc();
   const T = R.sc.total;
   if (!T?.ok) { H.toast('DC kısa devre hesaplanamadı', true); return null; }
-  const rows = ['t_ms;i_A', ...sampleCurve(T, null, 400).map(([t, i]) => `${(t * 1000).toFixed(4).replace('.', ',')};${i.toFixed(1).replace('.', ',')}`)];
+  const rows = ['t_ms;i_A', ...sampleCurve(T, null, 400).map(([tv, i]) => `${(tv * 1000).toFixed(4).replace('.', ',')};${i.toFixed(1).replace('.', ',')}`)];
   const text = rows.join('\r\n') + '\r\n';
   const name = String(H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
   await H.saveBlob?.(`${name}_dc_kisadevre.csv`, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
@@ -294,7 +294,7 @@ export function openBatteryDialog() {
       add('Tasarım payı DM', numIn(B, 'DM', { step: '0.01' })); add('Yaşlanma çarpanı AF', numIn(B, 'AF', { step: '0.01' }));
       add('Referans kapasite Cref [Ah]', numIn(B, 'Cref_Ah'), 'Girilen boşalma tablosunun ait olduğu hücrenin anma kapasitesi');
       add('Boşalma tablosu (dk;A satırları)', h('textarea', { rows: 3, style: 'width:160px', placeholder: '1;620\n60;125\n600;20', 'data-k': 'table',
-        onchange: (e) => { const t = parseTable(e.target.value); B.table = t.length >= 2 ? t : null; render(); } }, (B.table || []).map((r) => r.join(';')).join('\n')));
+        onchange: (e) => { const tv = parseTable(e.target.value); B.table = tv.length >= 2 ? tv : null; render(); } }, (B.table || []).map((r) => r.join(';')).join('\n')));
       add('Seçilebilir boyutlar [Ah]', h('input', { type: 'text', value: (B.sizes || []).join(' '), placeholder: '100 150 200 …', style: 'width:140px',
         onchange: (e) => { B.sizes = String(e.target.value).split(/[\s;,]+/).map(Number).filter((x) => x > 0); render(); } }));
       const pRows = B.periods.map((p, i) => h('tr', {},

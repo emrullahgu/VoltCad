@@ -227,9 +227,9 @@ export async function readPriceSource(name, data) {
   const u8 = data instanceof Uint8Array ? data : typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
   if (ext === 'xlsx' || ext === 'xlsm') return { kind: 'xlsx', sheets: readWorkbook(u8, { percentScale: true }).sheets.map((s) => ({ name: s.name, rows: s.rows })) };
   if (ext === 'pdf') {
-    const t = await readPdfTable(u8, await getPdfjs());
-    if (t.rows.length - (t.header >= 0 ? 1 : 0) < 1) throw new Error('PDF\'te tablo bulunamadı (metin katmanı yok ya da taranmış görüntü — OCR desteklenmez)');
-    return { kind: 'pdf', sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: t.rows, labels: t.labels, headerRow: t.header, info: `${t.pageCount} sayfa, ${t.stats.rows} tablo satırı (${t.stats.merged} kaydırılmış satır birleştirildi, ${t.stats.headings || 0} grup başlığı atlandı, ${t.stats.dropped} tablo dışı satır atıldı)` }] };
+    const tv = await readPdfTable(u8, await getPdfjs());
+    if (tv.rows.length - (tv.header >= 0 ? 1 : 0) < 1) throw new Error('PDF\'te tablo bulunamadı (metin katmanı yok ya da taranmış görüntü — OCR desteklenmez)');
+    return { kind: 'pdf', sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: tv.rows, labels: tv.labels, headerRow: tv.header, info: `${tv.pageCount} sayfa, ${tv.stats.rows} tablo satırı (${tv.stats.merged} kaydırılmış satır birleştirildi, ${tv.stats.headings || 0} grup başlığı atlandı, ${tv.stats.dropped} tablo dışı satır atıldı)` }] };
   }
   const text = decodeBytes(u8);
   const delim = detectDelimiter(text);
@@ -320,7 +320,7 @@ function wizard(H, f, src, sheets, st) {
       const n = parsed.list.items.length;
       sum.replaceChildren(
         parsed.errors.length ? h('p', { style: 'color:var(--danger)' }, parsed.errors.join('; ')) : h('p', {}, `${n} poz okunacak${cfg.remembered ? ' (hatırlanan eşleme)' : ''}${sheets[si].info ? ` — ${sheets[si].info}` : ''}`),
-        ...parsed.warnings.slice(0, 12).map((t) => h('div', { class: 'note' }, t)),
+        ...parsed.warnings.slice(0, 12).map((tv) => h('div', { class: 'note' }, tv)),
         parsed.warnings.length > 12 ? h('div', { class: 'note' }, `… ${parsed.warnings.length - 12} uyarı daha`) : null);
     };
     const draw = () => {

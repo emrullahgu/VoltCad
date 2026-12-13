@@ -109,15 +109,15 @@ registerTool('dimreassoc', (ed) => {
   for (const id of ids) dimSlots(ed.doc.items.get(id).e).forEach((sl, i) => queue.push({ id, i, sl }));
   const picks = new Map(ids.map((id) => [id, dimSlots(ed.doc.items.get(id).e).map(() => 'skip')]));
   let k = 0;
-  const t = {
+  const tv = {
     prompt: '',
     refresh() {
       const q = queue[k];
-      t.prompt = `ÖLÇÜYÜ İLİŞKİLENDİR (${ids.indexOf(q.id) + 1}/${ids.length}) — ${q.sl.label} için nokta seçin <atla> · O=otomatik (kalan tüm noktalar şimdiki yerinde)`;
-      ed.setPrompt(t.prompt);
+      tv.prompt = `ÖLÇÜYÜ İLİŞKİLENDİR (${ids.indexOf(q.id) + 1}/${ids.length}) — ${q.sl.label} için nokta seçin <atla> · O=otomatik (kalan tüm noktalar şimdiki yerinde)`;
+      ed.setPrompt(tv.prompt);
     },
     cur() { const q = queue[k]; const e = ed.doc.items.get(q?.id)?.e; const p = e?.[q.sl.key]; return p ? [p.x, p.y] : null; },
-    next() { k++; if (k >= queue.length) t.done(); else t.refresh(); },
+    next() { k++; if (k >= queue.length) tv.done(); else tv.refresh(); },
     done() {
       const tol = ed.tol(8);
       const r = reassociateIds(ed.doc, ids, { picks, tol });
@@ -128,22 +128,22 @@ registerTool('dimreassoc', (ed) => {
       const v = s.trim().toUpperCase();
       if (v === 'O' || v === 'OTOMATIK' || v === 'OTOMATİK' || v === 'A' || v === 'AUTO') {
         for (; k < queue.length; k++) picks.get(queue[k].id)[queue[k].i] = undefined; // şimdiki nokta
-        t.done();
+        tv.done();
         return true;
       }
       return false;
     },
-    onPoint(p) { const q = queue[k]; picks.get(q.id)[q.i] = [p[0], p[1]]; t.next(); },
-    finish() { t.next(); }, // Enter: bu noktayı atla
-    preview(ctx, r) { const p = t.cur(); if (p) crossMark(ctx, r, p, 8, '#ffb020'); },
+    onPoint(p) { const q = queue[k]; picks.get(q.id)[q.i] = [p[0], p[1]]; tv.next(); },
+    finish() { tv.next(); }, // Enter: bu noktayı atla
+    preview(ctx, r) { const p = tv.cur(); if (p) crossMark(ctx, r, p, 8, '#ffb020'); },
   };
   if (!queue.length) {
     setTimeout(() => ed.finishTool(skipped ? 'Seçimde ilişkilendirilebilir ölçü yok (yalnız VoltCAD doğrusal, hizalı, yarıçap, çap, açı ve koordinat ölçüleri)' : 'Ölçü seçilmedi'), 0);
-    t.prompt = 'ÖLÇÜYÜ İLİŞKİLENDİR';
-    return t;
+    tv.prompt = 'ÖLÇÜYÜ İLİŞKİLENDİR';
+    return tv;
   }
-  t.refresh();
-  return t;
+  tv.refresh();
+  return tv;
 }, { needsSel: true });
 
 registerCommand(['DIMDISASSOCIATE', 'DDA', 'OLCUCOZ', 'ÖLÇÜÇÖZ', 'OLCUILISKIKALDIR'], 'dimdisassoc');
@@ -210,82 +210,82 @@ function mleaderTool(ed, mode = 'auto') {
   const doc = ed.doc;
   let st = mode === 'balloon' ? (curStyle(doc).kind === 'block' ? curStyle(doc) : getStyle(doc, 'DEVREBALON')) : curStyle(doc);
   const name = mode === 'balloon' ? 'DEVRE BALONU' : 'MLEADER';
-  const t = {
+  const tv = {
     phase: 'tip', pts: [], leaders: [], landing: null, info: null, vals: {},
     prompt: '',
-    base: () => (t.phase === 'land' ? t.pts[0] : t.landing) || null,
+    base: () => (tv.phase === 'land' ? tv.pts[0] : tv.landing) || null,
     refresh() {
       const sname = `stil ${st.name}`;
-      t.prompt = t.phase === 'tip' ? `${name} (${sname}) — Ok ucu noktası · ST=stil seç`
-        : t.phase === 'land' ? `${name} — İniş (kırılma) noktası`
-          : t.phase === 'more' ? `${name} — Ek ok ucu (çoklu kılavuz) <Enter: ${st.kind === 'block' ? 'balon değerleri' : 'yazı'}>`
-            : t.phase === 'devre' ? `Devre no <${t.vals.DEVRE || ''}>:`
-              : t.phase === 'kesit' ? `Kesit <${t.vals.KESIT || ''}>:`
-                : t.phase === 'style' ? `Stil adı <${st.name}> (${Object.keys(styleTable(doc)).join(', ')}):` : name;
-      ed.setPrompt(t.prompt);
+      tv.prompt = tv.phase === 'tip' ? `${name} (${sname}) — Ok ucu noktası · ST=stil seç`
+        : tv.phase === 'land' ? `${name} — İniş (kırılma) noktası`
+          : tv.phase === 'more' ? `${name} — Ek ok ucu (çoklu kılavuz) <Enter: ${st.kind === 'block' ? 'balon değerleri' : 'yazı'}>`
+            : tv.phase === 'devre' ? `Devre no <${tv.vals.DEVRE || ''}>:`
+              : tv.phase === 'kesit' ? `Kesit <${tv.vals.KESIT || ''}>:`
+                : tv.phase === 'style' ? `Stil adı <${st.name}> (${Object.keys(styleTable(doc)).join(', ')}):` : name;
+      ed.setPrompt(tv.prompt);
     },
     onValue(s) {
       const v = s.trim();
-      if (t.phase === 'style') {
+      if (tv.phase === 'style') {
         const n = cleanStyleName(v);
         const tab = styleTable(doc);
         const hit = Object.keys(tab).find((k) => k.toUpperCase() === n.toUpperCase());
         if (!hit) { msg(`Stil yok: ${v}`, true); return true; }
-        st = tab[hit]; setSysvar('CMLEADERSTYLE', hit); t.phase = 'tip'; t.refresh(); return true;
+        st = tab[hit]; setSysvar('CMLEADERSTYLE', hit); tv.phase = 'tip'; tv.refresh(); return true;
       }
-      if (t.phase === 'devre') { t.vals.DEVRE = v; t.phase = 'kesit'; t.refresh(); return true; }
-      if (t.phase === 'kesit') { t.vals.KESIT = v; t.make(); return true; }
-      if (t.phase === 'tip' && /^(ST|S|STIL|STİL|STYLE)$/i.test(v)) { t.phase = 'style'; t.refresh(); return true; }
+      if (tv.phase === 'devre') { tv.vals.DEVRE = v; tv.phase = 'kesit'; tv.refresh(); return true; }
+      if (tv.phase === 'kesit') { tv.vals.KESIT = v; tv.make(); return true; }
+      if (tv.phase === 'tip' && /^(ST|S|STIL|STİL|STYLE)$/i.test(v)) { tv.phase = 'style'; tv.refresh(); return true; }
       return false;
     },
     onPoint(p) {
-      if (t.phase === 'tip') {
-        t.pts = [p];
-        if (st.kind === 'block' && !t.info) t.info = circuitAt(ed, p);
-        t.phase = 'land'; t.refresh(); return;
+      if (tv.phase === 'tip') {
+        tv.pts = [p];
+        if (st.kind === 'block' && !tv.info) tv.info = circuitAt(ed, p);
+        tv.phase = 'land'; tv.refresh(); return;
       }
-      if (t.phase === 'land') { t.landing = p; t.leaders = [t.pts.slice()]; t.phase = 'more'; t.refresh(); return; }
-      if (t.phase === 'more') { t.leaders.push([p]); return; }
+      if (tv.phase === 'land') { tv.landing = p; tv.leaders = [tv.pts.slice()]; tv.phase = 'more'; tv.refresh(); return; }
+      if (tv.phase === 'more') { tv.leaders.push([p]); return; }
     },
     async finish() {
-      if (t.phase === 'tip' || t.phase === 'style') { ed.finishTool(); return; }
-      if (t.phase === 'land') { ed.finishTool(); return; }
-      if (t.phase === 'more') {
+      if (tv.phase === 'tip' || tv.phase === 'style') { ed.finishTool(); return; }
+      if (tv.phase === 'land') { ed.finishTool(); return; }
+      if (tv.phase === 'more') {
         if (st.kind === 'block') {
-          t.vals = { DEVRE: t.info?.devre || '', KESIT: t.info?.kesit || '' };
-          t.phase = 'devre'; t.refresh(); return;
+          tv.vals = { DEVRE: tv.info?.devre || '', KESIT: tv.info?.kesit || '' };
+          tv.phase = 'devre'; tv.refresh(); return;
         }
-        t.phase = 'text';
+        tv.phase = 'text';
         const res = await ed.app.askText({ title: 'Çok kılavuzlu not', text: '', height: styleSizes(st, h0(ed)).h, rotation: 0 });
         if (!res || !res.text) { ed.finishTool(); return; }
-        t.text = res.text.split('\n').join('\\P');
-        t.height = res.height;
-        t.make();
+        tv.text = res.text.split('\n').join('\\P');
+        tv.height = res.height;
+        tv.make();
         return;
       }
-      if (t.phase === 'devre') { t.phase = 'kesit'; t.refresh(); return; }
-      if (t.phase === 'kesit') { t.make(); return; }
+      if (tv.phase === 'devre') { tv.phase = 'kesit'; tv.refresh(); return; }
+      if (tv.phase === 'kesit') { tv.make(); return; }
       ed.finishTool();
     },
     make() {
       if (st.kind === 'block' && st.block === BALLOON_BLOCK) ensureBalloonBlock(doc);
-      const style = t.height > 0 && st.kind !== 'block' ? { ...st, h: t.height } : st;
-      const e = buildMLeader({ leaders: t.leaders, landing: t.landing, text: t.text, attrs: t.vals, style, styleName: st.name, h0: h0(ed), props: ed.newEntityProps(), blocks: doc.blocks });
+      const style = tv.height > 0 && st.kind !== 'block' ? { ...st, h: tv.height } : st;
+      const e = buildMLeader({ leaders: tv.leaders, landing: tv.landing, text: tv.text, attrs: tv.vals, style, styleName: st.name, h0: h0(ed), props: ed.newEntityProps(), blocks: doc.blocks });
       doc.addEntities(st.kind === 'block' ? 'Devre balonu' : 'MLEADER', [e]);
-      ed.finishTool(st.kind === 'block' ? `Devre balonu eklendi (${t.vals.DEVRE || '—'} · ${t.vals.KESIT || '—'})` : 'MLEADER eklendi');
+      ed.finishTool(st.kind === 'block' ? `Devre balonu eklendi (${tv.vals.DEVRE || '—'} · ${tv.vals.KESIT || '—'})` : 'MLEADER eklendi');
     },
     preview(ctx, r, c) {
-      if (t.phase === 'land') strokePts(ctx, r, [...t.pts, c]);
-      if (t.phase === 'more') {
-        for (const L of t.leaders) strokePts(ctx, r, [...L, t.landing]);
-        strokePts(ctx, r, [c, t.landing]);
-        const z = styleSizes(st, h0(ed)), d = t.landing[0] >= (t.leaders[0]?.at(-1)?.[0] ?? t.landing[0]) ? 1 : -1;
-        strokePts(ctx, r, [t.landing, [t.landing[0] + d * z.dogleg, t.landing[1]]]);
+      if (tv.phase === 'land') strokePts(ctx, r, [...tv.pts, c]);
+      if (tv.phase === 'more') {
+        for (const L of tv.leaders) strokePts(ctx, r, [...L, tv.landing]);
+        strokePts(ctx, r, [c, tv.landing]);
+        const z = styleSizes(st, h0(ed)), d = tv.landing[0] >= (tv.leaders[0]?.at(-1)?.[0] ?? tv.landing[0]) ? 1 : -1;
+        strokePts(ctx, r, [tv.landing, [tv.landing[0] + d * z.dogleg, tv.landing[1]]]);
       }
     },
   };
-  t.refresh();
-  return t;
+  tv.refresh();
+  return tv;
 }
 registerCommand(['MLEADER', 'MLD', 'COKLUNOT', 'ÇOKLUNOT', 'KILAVUZNOT'], 'mleader');
 registerTool('mleader', (ed) => mleaderTool(ed, 'auto'));
@@ -295,38 +295,38 @@ registerTool('devrebalon', (ed) => mleaderTool(ed, 'balloon'));
 // ---------------------------------------------------------------- MLEADEREDIT: kılavuz ekle / kaldır
 registerCommand(['MLEADEREDIT', 'MLE', 'NOTDUZENLE', 'NOTDÜZENLE', 'AIMLEADEREDITADD'], 'mleaderedit');
 registerTool('mleaderedit', (ed) => {
-  const t = {
+  const tv = {
     id: null, mode: 'add', prompt: '',
     refresh() {
-      t.prompt = t.id == null ? 'MLEADEREDIT — MLEADER seçin' : t.mode === 'add' ? 'MLEADEREDIT — Yeni ok ucu <bitir> · S=kılavuz kaldır' : 'MLEADEREDIT — Kaldırılacak kılavuzun ucunu seçin <bitir> · E=kılavuz ekle';
-      ed.setPrompt(t.prompt);
+      tv.prompt = tv.id == null ? 'MLEADEREDIT — MLEADER seçin' : tv.mode === 'add' ? 'MLEADEREDIT — Yeni ok ucu <bitir> · S=kılavuz kaldır' : 'MLEADEREDIT — Kaldırılacak kılavuzun ucunu seçin <bitir> · E=kılavuz ekle';
+      ed.setPrompt(tv.prompt);
     },
     onValue(s) {
       const v = s.trim().toUpperCase();
-      if (v === 'S' || v === 'R' || v === 'SIL' || v === 'SİL') { t.mode = 'remove'; t.refresh(); return true; }
-      if (v === 'E' || v === 'A' || v === 'EKLE') { t.mode = 'add'; t.refresh(); return true; }
+      if (v === 'S' || v === 'R' || v === 'SIL' || v === 'SİL') { tv.mode = 'remove'; tv.refresh(); return true; }
+      if (v === 'E' || v === 'A' || v === 'EKLE') { tv.mode = 'add'; tv.refresh(); return true; }
       return false;
     },
     onPoint(p) {
-      if (t.id == null) {
+      if (tv.id == null) {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isNativeML(it?.e));
         if (id == null) { msg('Yerel MLEADER bulunamadı (dosyadan okunan MLEADER yalnız taşınabilir)', true); return; }
-        t.id = id; t.refresh(); return;
+        tv.id = id; tv.refresh(); return;
       }
-      const it = ed.doc.items.get(t.id);
-      if (!it) { t.id = null; t.refresh(); return; }
+      const it = ed.doc.items.get(tv.id);
+      if (!it) { tv.id = null; tv.refresh(); return; }
       const x = clone(it.e);
-      const ok = t.mode === 'add' ? addLeader(x, [p], ed.doc.blocks) : removeLeaderNear(x, p, ed.doc.blocks);
-      if (ok) ed.doc.commit(t.mode === 'add' ? 'MLEADER: kılavuz ekle' : 'MLEADER: kılavuz kaldır', [{ id: t.id, before: clone(it.e), after: x }]);
-      else msg(t.mode === 'add' ? 'Kılavuz eklenemedi' : 'Son kılavuz kaldırılamaz', true);
-      t.refresh();
+      const ok = tv.mode === 'add' ? addLeader(x, [p], ed.doc.blocks) : removeLeaderNear(x, p, ed.doc.blocks);
+      if (ok) ed.doc.commit(tv.mode === 'add' ? 'MLEADER: kılavuz ekle' : 'MLEADER: kılavuz kaldır', [{ id: tv.id, before: clone(it.e), after: x }]);
+      else msg(tv.mode === 'add' ? 'Kılavuz eklenemedi' : 'Son kılavuz kaldırılamaz', true);
+      tv.refresh();
     },
     finish() { ed.finishTool(); },
   };
   const pre = [...ed.sel].find((id) => isNativeML(ed.doc.items.get(id)?.e));
-  if (pre != null) t.id = pre;
-  t.refresh();
-  return t;
+  if (pre != null) tv.id = pre;
+  tv.refresh();
+  return tv;
 });
 
 // ---------------------------------------------------------------- MLEADERSTYLE

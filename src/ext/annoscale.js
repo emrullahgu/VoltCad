@@ -153,9 +153,9 @@ export function annoScaleDialog(H = getHost()) {
 }
 
 registerTool('cannoscale', (ed) => {
-  const t = {
+  const tv = {
     prompt: '',
-    ask() { t.prompt = `CANNOSCALE — yeni ek açıklama ölçeği (ad ya da oran, ör. 1:50) <${cfgOf(md() || {}).cur}> [Enter: diyalog]:`; ed.setPrompt(t.prompt); },
+    ask() { tv.prompt = `CANNOSCALE — yeni ek açıklama ölçeği (ad ya da oran, ör. 1:50) <${cfgOf(md() || {}).cur}> [Enter: diyalog]:`; ed.setPrompt(tv.prompt); },
     onValue(s) {
       const v = s.trim();
       if (!v) return false;
@@ -165,8 +165,8 @@ registerTool('cannoscale', (ed) => {
     },
     finish() { ed.finishTool(); annoScaleDialog(); },
   };
-  t.ask();
-  return t;
+  tv.ask();
+  return tv;
 });
 registerCommand(['CANNOSCALE', 'EKOLCEK', 'EKÖLÇEK', 'ANNOSCALE', 'EKACIKLAMAOLCEGI'], 'cannoscale');
 registerMenuItem({ label: 'Ek açıklama ölçeği (CANNOSCALE)', run: () => annoScaleDialog() });
@@ -184,9 +184,9 @@ export function setAnnotative(doc, ids, on) {
 registerTool('annotative', (ed) => {
   const ids = [...ed.sel];
   const doc = ed.doc;
-  const t = {
+  const tv = {
     prompt: '',
-    ask() { t.prompt = 'EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:'; ed.setPrompt(t.prompt); },
+    ask() { tv.prompt = 'EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:'; ed.setPrompt(tv.prompt); },
     run(on) {
       ed.finishTool();
       if (doc.isPaper) { say('Pafta (kâğıt) alanında ek açıklama ölçeği kullanılmaz — model sekmesine geçin', true); return; }
@@ -198,14 +198,14 @@ registerTool('annotative', (ed) => {
     },
     onValue(s) {
       const v = s.trim().toLocaleUpperCase('tr');
-      if (/^(E|EVET|Y|YES|1)$/.test(v)) { t.run(true); return true; }
-      if (/^(H|HAYIR|N|NO|0)$/.test(v)) { t.run(false); return true; }
+      if (/^(E|EVET|Y|YES|1)$/.test(v)) { tv.run(true); return true; }
+      if (/^(H|HAYIR|N|NO|0)$/.test(v)) { tv.run(false); return true; }
       return false;
     },
-    finish() { t.run(true); },
+    finish() { tv.run(true); },
   };
-  t.ask();
-  return t;
+  tv.ask();
+  return tv;
 }, { needsSel: true });
 registerCommand(['ANNOTATIVE', 'EKACIKLAMALI', 'EKAÇIKLAMALI', 'ANNO'], 'annotative');
 
@@ -342,7 +342,7 @@ function initStatus(H) {
 registerPropsSection(({ doc, ids, ents, h, refresh: re }) => {
   if (doc?.isPaper) return null;
   const sec = (rows) => { const g = h('div', { class: 'prop-grid' }); for (const [l, el] of rows) g.append(h('label', {}, l), el); return h('div', {}, h('div', { class: 'section-title' }, 'Ek açıklama'), g); };
-  const ro = (t) => h('div', { class: 'ro' }, t);
+  const ro = (tv) => h('div', { class: 'ro' }, tv);
   if (!ids.length) {
     const c = cfgOf(doc);
     const list = scaleListOf(doc).map((s) => s.name);

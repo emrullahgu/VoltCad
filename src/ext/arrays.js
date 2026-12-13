@@ -226,103 +226,103 @@ function pathTool(ed) {
   const app = ed.app, doc = ed.doc;
   const st = app._arrPath || (app._arrPath = { method: 'divide', count: 5, spacing: 0, align: true });
   const src = [...ed.sel];
-  const t = {
+  const tv = {
     prompt: 'YOL DİZİSİ — Yol eğrisini seçin (çizgi, yay, daire, polyline, spline, elips)',
     state: 'path', pathId: null, P0: null, rev: false, bp: null, ref: null, tan1: null, ids: src, layout: null,
-    base: () => (t.state === 'tan2' ? t.tan1 : null),
-    path() { return t.P0 && (t.rev ? reversePath(t.P0) : t.P0); },
+    base: () => (tv.state === 'tan2' ? tv.tan1 : null),
+    path() { return tv.P0 && (tv.rev ? reversePath(tv.P0) : tv.P0); },
     compute() {
-      const P = t.path();
-      t.layout = P ? pathArrayItems(P, { method: st.method, count: st.method === 'divide' ? st.count : st.limit || 0, spacing: st.spacing, align: st.align, base: t.bp, refAngle: t.ref }) : null;
-      return t.layout;
+      const P = tv.path();
+      tv.layout = P ? pathArrayItems(P, { method: st.method, count: st.method === 'divide' ? st.count : st.limit || 0, spacing: st.spacing, align: st.align, base: tv.bp, refAngle: tv.ref }) : null;
+      return tv.layout;
     },
     status() {
-      const L = t.layout;
+      const L = tv.layout;
       if (!L) return '';
       const how = st.method === 'divide' ? `eşit böl, aralık ${fmt(L.spacing)}` : `aralık ${fmt(L.spacing)}${L.clipped ? ` (en çok ${L.fit} sığar)` : ''}`;
-      return `${L.count} öğe (${how}; yol ${fmt(L.length)}), hizalama ${st.align ? 'açık' : 'kapalı'}${t.bp ? ', baz noktası seçili' : ''}${t.ref != null ? ', teğet yönü seçili' : ''}${t.rev ? ', ters yön' : ''}`;
+      return `${L.count} öğe (${how}; yol ${fmt(L.length)}), hizalama ${st.align ? 'açık' : 'kapalı'}${tv.bp ? ', baz noktası seçili' : ''}${tv.ref != null ? ', teğet yönü seçili' : ''}${tv.rev ? ', ters yön' : ''}`;
     },
     opts() {
-      t.state = 'opts'; t.compute();
-      ed.setPrompt(`YOL DİZİSİ — ${t.status()} · Enter: oluştur [A=adet / M=aralık / E=eşit böl / H=hizala / B=baz noktası / T=teğet yönü / R=ters yön]`);
+      tv.state = 'opts'; tv.compute();
+      ed.setPrompt(`YOL DİZİSİ — ${tv.status()} · Enter: oluştur [A=adet / M=aralık / E=eşit böl / H=hizala / B=baz noktası / T=teğet yönü / R=ters yön]`);
       ed.r.request();
     },
     onPoint(p) {
-      if (t.state === 'path') {
+      if (tv.state === 'path') {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => PATH_TYPES.includes(it.e.type) && !src.includes(it.id));
         if (id == null) { app.message('Yol olarak çizgi, yay, daire, polyline, spline ya da elips seçin (dizilecek nesneler yol olamaz)'); return; }
         const P = pathModel(doc.items.get(id).e);
         if (!P) { app.message('Bu nesne yol olarak kullanılamıyor (sıfır uzunluk)', true); return; }
-        t.pathId = id; t.P0 = P; t.ids = src.filter((x) => x !== id);
-        if (!t.ids.length) { ed.finishTool('Dizilecek nesne kalmadı (yol nesnesi kaynak olamaz)'); return; }
+        tv.pathId = id; tv.P0 = P; tv.ids = src.filter((x) => x !== id);
+        if (!tv.ids.length) { ed.finishTool('Dizilecek nesne kalmadı (yol nesnesi kaynak olamaz)'); return; }
         // varsayılan aralık (ilk kullanım ya da önceki çizimden kalan değer bu yola sığmıyorsa): max(seçim boyutu, L/10) × 1,5
-        if (!(st.spacing > 0) || st.spacing >= P.length) { const b = unionBox(doc, t.ids) || [0, 0, 1, 1]; st.spacing = round3(Math.max(b[2] - b[0], b[3] - b[1], P.length / 10) * 1.5) || 1; }
-        t.prims = t.ids.flatMap((x) => doc.items.get(x)?.prims || []);
-        t.opts(); return;
+        if (!(st.spacing > 0) || st.spacing >= P.length) { const b = unionBox(doc, tv.ids) || [0, 0, 1, 1]; st.spacing = round3(Math.max(b[2] - b[0], b[3] - b[1], P.length / 10) * 1.5) || 1; }
+        tv.prims = tv.ids.flatMap((x) => doc.items.get(x)?.prims || []);
+        tv.opts(); return;
       }
-      if (t.state === 'base') { t.bp = p; t.opts(); return; }
-      if (t.state === 'tan1') { t.tan1 = p; t.state = 'tan2'; ed.setPrompt('YOL DİZİSİ — Teğet yönü: 2. nokta (kaynakta yola teğet olacak doğrultu)'); return; }
-      if (t.state === 'tan2') {
-        const dx = p[0] - t.tan1[0], dy = p[1] - t.tan1[1];
+      if (tv.state === 'base') { tv.bp = p; tv.opts(); return; }
+      if (tv.state === 'tan1') { tv.tan1 = p; tv.state = 'tan2'; ed.setPrompt('YOL DİZİSİ — Teğet yönü: 2. nokta (kaynakta yola teğet olacak doğrultu)'); return; }
+      if (tv.state === 'tan2') {
+        const dx = p[0] - tv.tan1[0], dy = p[1] - tv.tan1[1];
         if (Math.hypot(dx, dy) < 1e-12) { app.message('İki nokta çakışık', true); return; }
-        t.ref = Math.atan2(dy, dx); t.opts(); return;
+        tv.ref = Math.atan2(dy, dx); tv.opts(); return;
       }
     },
     onValue(s) {
-      if (t.state === 'path') return false;
+      if (tv.state === 'path') return false;
       const v = s.trim().toUpperCase().replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G');
       const setCount = (n) => {
-        if (st.method === 'measure' && n === 0) { st.limit = 0; t.opts(); return; } // aralıkla: 0 = yol boyunca sığan kadar
+        if (st.method === 'measure' && n === 0) { st.limit = 0; tv.opts(); return; } // aralıkla: 0 = yol boyunca sığan kadar
         if (!(n >= 1) || !Number.isFinite(n)) { app.message('Adet en az 1 olmalı', true); return; }
         if (st.method === 'divide') st.count = Math.round(n); else st.limit = Math.round(n);
-        t.opts();
+        tv.opts();
       };
-      const setSpacing = (d) => { if (!(d > 0)) { app.message('Aralık pozitif olmalı', true); return; } st.spacing = d; st.method = 'measure'; t.opts(); };
-      if (t.state === 'valA' || t.state === 'valM') {
+      const setSpacing = (d) => { if (!(d > 0)) { app.message('Aralık pozitif olmalı', true); return; } st.spacing = d; st.method = 'measure'; tv.opts(); };
+      if (tv.state === 'valA' || tv.state === 'valM') {
         const n = num(v); if (!Number.isFinite(n)) return false;
-        (t.state === 'valA' ? setCount : setSpacing)(n); return true;
+        (tv.state === 'valA' ? setCount : setSpacing)(n); return true;
       }
-      if (t.state !== 'opts') return false;
+      if (tv.state !== 'opts') return false;
       let m;
-      if ((m = v.match(/^(A|ADET)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setCount(num(m[2])); else { t.state = 'valA'; ed.setPrompt(st.method === 'divide' ? `YOL DİZİSİ — Öğe sayısı <${st.count}>` : `YOL DİZİSİ — En çok öğe sayısı (0: yol boyunca sığan kadar) <${st.limit || 0}>`); } return true; }
-      if ((m = v.match(/^(M|ARALIK|MESAFE)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setSpacing(num(m[2])); else { t.state = 'valM'; ed.setPrompt(`YOL DİZİSİ — Öğeler arası mesafe (yol boyunca) <${fmt(st.spacing)}>`); } return true; }
-      if (/^(E|ESIT|BOL)$/.test(v)) { st.method = 'divide'; t.opts(); return true; }
-      if (/^(H|HIZALA)$/.test(v)) { st.align = !st.align; t.opts(); return true; }
-      if (/^(B|BAZ)$/.test(v)) { t.state = 'base'; ed.setPrompt('YOL DİZİSİ — Baz noktası (kaynak nesnelerde; yolun başlangıcına gelir) <Enter: yol başlangıcı>'); return true; }
-      if (/^(T|TEGET)$/.test(v)) { t.state = 'tan1'; ed.setPrompt('YOL DİZİSİ — Teğet yönü: 1. nokta <Enter: ilk öğenin mevcut yönü>'); return true; }
-      if (/^(R|TERS)$/.test(v)) { t.rev = !t.rev; t.opts(); return true; }
+      if ((m = v.match(/^(A|ADET)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setCount(num(m[2])); else { tv.state = 'valA'; ed.setPrompt(st.method === 'divide' ? `YOL DİZİSİ — Öğe sayısı <${st.count}>` : `YOL DİZİSİ — En çok öğe sayısı (0: yol boyunca sığan kadar) <${st.limit || 0}>`); } return true; }
+      if ((m = v.match(/^(M|ARALIK|MESAFE)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setSpacing(num(m[2])); else { tv.state = 'valM'; ed.setPrompt(`YOL DİZİSİ — Öğeler arası mesafe (yol boyunca) <${fmt(st.spacing)}>`); } return true; }
+      if (/^(E|ESIT|BOL)$/.test(v)) { st.method = 'divide'; tv.opts(); return true; }
+      if (/^(H|HIZALA)$/.test(v)) { st.align = !st.align; tv.opts(); return true; }
+      if (/^(B|BAZ)$/.test(v)) { tv.state = 'base'; ed.setPrompt('YOL DİZİSİ — Baz noktası (kaynak nesnelerde; yolun başlangıcına gelir) <Enter: yol başlangıcı>'); return true; }
+      if (/^(T|TEGET)$/.test(v)) { tv.state = 'tan1'; ed.setPrompt('YOL DİZİSİ — Teğet yönü: 1. nokta <Enter: ilk öğenin mevcut yönü>'); return true; }
+      if (/^(R|TERS)$/.test(v)) { tv.rev = !tv.rev; tv.opts(); return true; }
       if (/^-?[\d.,]+$/.test(v)) { const n = num(v); if (st.method === 'divide') setCount(n); else setSpacing(n); return true; }
       return false;
     },
     finish() {
-      if (t.state === 'path') { ed.finishTool(); return; }
-      if (t.state === 'base') { t.bp = null; t.opts(); return; }
-      if (t.state === 'tan1' || t.state === 'tan2') { t.ref = null; t.tan1 = null; t.opts(); return; }
-      if (t.state === 'valM') { st.method = 'measure'; t.opts(); return; } // Enter: varsayılan aralığı kabul et
-      if (t.state === 'valA') { t.opts(); return; }
-      t.create();
+      if (tv.state === 'path') { ed.finishTool(); return; }
+      if (tv.state === 'base') { tv.bp = null; tv.opts(); return; }
+      if (tv.state === 'tan1' || tv.state === 'tan2') { tv.ref = null; tv.tan1 = null; tv.opts(); return; }
+      if (tv.state === 'valM') { st.method = 'measure'; tv.opts(); return; } // Enter: varsayılan aralığı kabul et
+      if (tv.state === 'valA') { tv.opts(); return; }
+      tv.create();
     },
     create() {
-      const L = t.compute();
+      const L = tv.compute();
       if (!L || !L.items.length) { app.message('Yerleşim hesaplanamadı (aralık/adet?)', true); return; }
       if (L.count < 2) { app.message(`Yalnız 1 öğe sığıyor — adedi artırın ya da aralığı yol uzunluğundan (${fmt(L.length)}) küçük girin`, true); return; }
-      const r = createPathArray(doc, t.ids, L, { newId });
+      const r = createPathArray(doc, tv.ids, L, { newId });
       if (r.error) { app.message(r.error, true); return; }
-      ed.sel.clear(); for (const id of [...t.ids, ...r.ids]) if (doc.items.has(id)) ed.sel.add(id); ed.selectionChanged();
+      ed.sel.clear(); for (const id of [...tv.ids, ...r.ids]) if (doc.items.has(id)) ed.sel.add(id); ed.selectionChanged();
       ed.finishTool(`Yol dizisi: ${L.count} öğe, aralık ${fmt(L.spacing)} — ${r.ids.length} yeni nesne${r.moved ? ' (kaynaklar ilk öğe konumuna alındı)' : ''}`);
     },
     preview(ctx, r, c) {
-      if (t.state === 'path') return;
-      if (t.state === 'tan2' && t.tan1) linePath(ctx, r, [t.tan1, c]);
-      const L = t.state === 'base' ? (() => { const keep = t.bp; t.bp = c; const x = t.compute(); t.bp = keep; return x; })() : t.layout;
+      if (tv.state === 'path') return;
+      if (tv.state === 'tan2' && tv.tan1) linePath(ctx, r, [tv.tan1, c]);
+      const L = tv.state === 'base' ? (() => { const keep = tv.bp; tv.bp = c; const x = tv.compute(); tv.bp = keep; return x; })() : tv.layout;
       if (!L) return;
       // yol vurgusu
-      const P = t.path();
+      const P = tv.path();
       ctx.save(); ctx.strokeStyle = 'rgba(0,200,255,.55)'; ctx.lineWidth = 3;
       const pts = []; const N = Math.min(600, Math.max(32, P.segs.length * 16));
       for (let i = 0; i <= N; i++) { const q = pathPointSafe(P, (P.length * i) / N); pts.push([q.x, q.y]); }
       linePath(ctx, r, pts); ctx.restore();
-      drawPrims(ctx, r, t.prims, L.items.slice(0, PREVIEW_ITEMS).map((it) => it.m));
+      drawPrims(ctx, r, tv.prims, L.items.slice(0, PREVIEW_ITEMS).map((it) => it.m));
       ctx.save(); ctx.fillStyle = '#00c8ff';
       for (const it of L.items.slice(0, PREVIEW_ITEMS)) { const [x, y] = r.toScreen(it.x, it.y); ctx.fillRect(x - 2, y - 2, 4, 4); }
       ctx.restore();
@@ -330,7 +330,7 @@ function pathTool(ed) {
       drawLabel(ctx, r, [last.x, last.y], `${L.count} öğe · aralık ${fmt(L.spacing)}${L.items.length > PREVIEW_ITEMS ? ` (önizleme ${PREVIEW_ITEMS})` : ''}`);
     },
   };
-  return t;
+  return tv;
 }
 
 function pathPointSafe(P, s) { return pathPoint(P, Math.min(s, P.length)); }

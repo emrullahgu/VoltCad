@@ -105,7 +105,7 @@ function view({ onPlace = null } = {}) {
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k]) === String(v) }, l)));
     const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { o[k] = e.target.checked; update(); } }), label);
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const sec = (tv) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tv));
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
 
@@ -175,7 +175,7 @@ function resultNodes(A, { cab, rebuild, onPlace }) {
   const e = A.enc;
   out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, `Muhafaza ${e.W}×${e.H}×${e.D} mm (${e.mount === 'floor' ? 'dikili' : 'duvar'})${A.selection ? ' — otomatik seçim' : ''}`));
   out.push(h('div', { html: frontViewSvg(A, { width: 340 }), style: 'margin:4px 0', 'data-cab': 'svg' }));
-  for (const t of summaryLines(A)) out.push(h('div', {}, t));
+  for (const tv of summaryLines(A)) out.push(h('div', {}, tv));
   const R = A.rating;
   if (R.form) out.push(h('div', {}, R.formText));
   out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? `Denetim (${A.findings.length})` : 'Denetim: sorun bulunmadı'));
@@ -183,11 +183,11 @@ function resultNodes(A, { cab, rebuild, onPlace }) {
   if (A.selection) {
     const tr = A.selection.tried.slice(-8);
     out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, `Muhafaza seçimi (${A.selection.tried.length} aday)`),
-      ...tr.map((t) => h('div', { style: 'font-size:11px' + (t.ok ? ';font-weight:700' : '') }, `${t.W}×${t.H}×${t.D}: ${t.ok ? 'UYGUN' : t.reason}`))));
+      ...tr.map((tv) => h('div', { style: 'font-size:11px' + (tv.ok ? ';font-weight:700' : '') }, `${tv.W}×${tv.H}×${tv.D}: ${tv.ok ? 'UYGUN' : tv.reason}`))));
   }
   const leg = legendRows(A);
   out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, `Lejant (${leg.length} satır)`),
-    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['Poz', 'DT', 'Açıklama', 'Modül', 'Adet'].map((t) => h('th', {}, t)))),
+    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['Poz', 'DT', 'Açıklama', 'Modül', 'Adet'].map((tv) => h('th', {}, tv)))),
       h('tbody', {}, ...leg.map((r) => h('tr', {}, h('td', {}, String(r.pos)), h('td', {}, r.tag), h('td', {}, r.label), h('td', {}, String(r.modules ?? '')), h('td', {}, String(r.qty))))))));
   out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, 'Malzeme listesi'),
     h('table', { class: 'count-table', style: 'font-size:11px' }, h('tbody', {}, ...bomRows(A).map((r) => h('tr', {}, h('td', {}, r.item), h('td', { style: 'text-align:right' }, fmtN(r.qty, 2)), h('td', {}, r.unit)))))));
@@ -340,7 +340,7 @@ export function reportSection(D, ctx = {}) {
       ['RDF', `${fmtN(R.rdfDist, 2)} — ${R.rdfManual ? 'elle' : `${R.tableLabel}, ${R.nDist} dağıtım devresi`}`],
       ['Kısa devre', R.IkA ? `Ik3 = ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : 'Ik3 bilinmiyor'],
     ], 8.5, 40);
-    for (const t of summaryLines(A)) D.para(t, 8.5, { gap: 0.3 });
+    for (const tv of summaryLines(A)) D.para(tv, 8.5, { gap: 0.3 });
     const rows = R.items.map((x) => [String(x.no), x.phase, fmtN(x.Inc, 0), fmtN(x.rdf, 2), fmtN(x.load, 1), fmtN(x.Ib, 1)]);
     if (rows.length) D.table([{ t: 'Devre', w: 16 }, { t: 'Faz', w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
     D.para(`Σ Inc·RDF (en yüklü faz) = ${fmtN(R.sumMax, 1)} A ${R.okInA === false ? '>' : '≤'} InA = ${fmtN(R.InA, 0)} A — ${R.okInA === false ? 'UYGUN DEĞİL' : R.okInA ? 'UYGUN' : 'denetlenemedi'}`, 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });

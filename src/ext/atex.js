@@ -37,7 +37,7 @@ export { ATEX_PACK };
 registerXdataField({
   key: 'exzone', label: 'Tehlikeli bölge',
   get: (e) => (e?._exz && typeof e._exz === 'object' ? JSON.stringify(e._exz) : ''),
-  set: (e, v) => { const t = readZoneTag(v); if (t) e._exz = t; },
+  set: (e, v) => { const tv = readZoneTag(v); if (tv) e._exz = tv; },
 });
 registerXdataField({
   key: 'exmark', label: 'Ex işareti',
@@ -92,8 +92,8 @@ export function drawZones(doc = modelDoc(), sourceIds = null, st = atexState(tru
   let removed = 0, added = 0;
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
-    const t = e && readZoneTag(e._exz);
-    if (t?.s && (target.has(t.s) || !srcIds.has(t.s))) { changes.push({ id, before: clone(e), after: null }); removed++; }
+    const tv = e && readZoneTag(e._exz);
+    if (tv?.s && (target.has(tv.s) || !srcIds.has(tv.s))) { changes.push({ id, before: clone(e), after: null }); removed++; }
   }
   const toM = toMOf();
   const zonesUsed = new Set();
@@ -225,7 +225,7 @@ function sourceCard(s0, rebuild) {
   const grpSel = h('select', { 'data-ex': `${sid}-group`, onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, group: e.target.value || null }) || {}; }, true) },
     h('option', { value: '' }, '— grup —'), ...[...GAS_GROUPS, ...DUST_GROUPS].map((g) => h('option', { value: g, selected: sub.group === g }, g)));
   const tcSel = h('select', { 'data-ex': `${sid}-tclass`, title: 'Gazın sıcaklık sınıfı (tutuşma sıcaklığı bilinmiyorsa)', onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, tclass: e.target.value || null }) || {}; }, true) },
-    h('option', { value: '' }, '— T —'), ...T_KEYS.map((t) => h('option', { value: t, selected: sub.tclass === t }, t)));
+    h('option', { value: '' }, '— T —'), ...T_KEYS.map((tv) => h('option', { value: tv, selected: sub.tclass === tv }, tv)));
   const sampleSel = h('select', { title: 'Kurgusal örnek madde ile doldur', onchange: (e) => { const m = SAMPLES[+e.target.value]; if (m) ch((s) => { s.substance = clone(m); }, true); } },
     h('option', { value: '' }, 'Örnek madde (kurgusal)…'), ...SAMPLES.map((m, i) => h('option', { value: String(i) }, m.name)));
   const zoneRows = sortedZones(s0).map((z) => {

@@ -94,15 +94,15 @@ registerTool('arclabelplace', (ed) => {
   const st = peekState();
   const { R } = computeArc(st);
   const { ok, skipped } = collectLabels(R, st);
-  const t = {
+  const tv = {
     W: ed.tol(300),
-    size() { return [t.W, (t.W * (+st.settings.labelH || 105)) / (+st.settings.labelW || 148)]; },
-    text() { return `ARKETIKET — ${ok.length} etiket: ilk etiketin sol alt köşesini seçin (genişlik ${String(+t.W.toFixed(2)).replace('.', ',')}; yeni genişlik için sayı yazın)`; },
-    setP() { ed.setPrompt(t.text()); },
-    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { t.W = v; t.setP(); return true; } return false; },
+    size() { return [tv.W, (tv.W * (+st.settings.labelH || 105)) / (+st.settings.labelW || 148)]; },
+    text() { return `ARKETIKET — ${ok.length} etiket: ilk etiketin sol alt köşesini seçin (genişlik ${String(+tv.W.toFixed(2)).replace('.', ',')}; yeni genişlik için sayı yazın)`; },
+    setP() { ed.setPrompt(tv.text()); },
+    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
     onPoint(p) {
       if (!ok.length) { ed.finishTool(`Üretilecek etiket yok${skipped.length ? ` — ${skipped[0]}` : ''}`); return; }
-      const [Wd, Hd] = t.size();
+      const [Wd, Hd] = tv.size();
       const ents = [];
       ok.forEach((L, i) => ents.push(...labelEntities(L, { x: p[0] + i * Wd * 1.1, y: p[1], W: Wd, H: Hd })));
       const doc = ed.doc;
@@ -112,10 +112,10 @@ registerTool('arclabelplace', (ed) => {
       ed.finishTool(`${ok.length} ark parlaması etiketi ${LABEL_LAYER} katmanına yerleştirildi${skipped.length ? ` (${skipped.length} bara atlandı: ${skipped[0]})` : ''}`);
     },
     finish() { ed.finishTool('İptal edildi'); },
-    preview(ctx, r, c) { const [Wd, Hd] = t.size(); const n = Math.max(1, ok.length); linePath(ctx, r, [c, [c[0] + Wd * (1.1 * n - 0.1), c[1]], [c[0] + Wd * (1.1 * n - 0.1), c[1] + Hd], [c[0], c[1] + Hd], c]); },
+    preview(ctx, r, c) { const [Wd, Hd] = tv.size(); const n = Math.max(1, ok.length); linePath(ctx, r, [c, [c[0] + Wd * (1.1 * n - 0.1), c[1]], [c[0] + Wd * (1.1 * n - 0.1), c[1] + Hd], [c[0], c[1] + Hd], c]); },
   };
-  t.prompt = t.text();
-  return t;
+  tv.prompt = tv.text();
+  return tv;
 });
 
 // ---------------------------------------------------------------- pencere
@@ -133,7 +133,7 @@ function busCard(st, bus, R, ctx) {
   const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
   const sec = (s) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, s));
   sec('Donanım (IEEE 1584-2018 Tablo 8/10 tipik değerleri yalnız başlangıçtır — gerçek ölçüleri girin)');
-  add('Tipik sınıf', h('select', { 'data-k': 'typical', onchange: (e) => { applyTypical(cfg, e.target.value); save(true); } }, h('option', { value: '' }, '—'), ...TYPICAL.map((t) => h('option', { value: t.key, selected: cfg.typical === t.key }, t.label))));
+  add('Tipik sınıf', h('select', { 'data-k': 'typical', onchange: (e) => { applyTypical(cfg, e.target.value); save(true); } }, h('option', { value: '' }, '—'), ...TYPICAL.map((tv) => h('option', { value: tv.key, selected: cfg.typical === tv.key }, tv.label))));
   add('Ekipman adı (etiket)', txt(cfg, 'equipLabel'));
   add('Elektrot düzeni', sel(cfg, 'config', CONFIGS.map((c) => [c, CONFIG_LABEL[c]]), true));
   add('İletken aralığı G [mm]', num(cfg, 'G'));

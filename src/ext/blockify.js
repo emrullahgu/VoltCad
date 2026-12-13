@@ -131,7 +131,7 @@ function startSample(ed) {
 
 function baseTool(ed) {
   const center = bboxCenter(S.sampleEnts || []);
-  const t = {
+  const tv = {
     prompt: `BLOKLAŞTIR — ${S.sampleIds?.length || 0} nesne; yeni bloğun baz (ekleme) noktası <sınır kutusu ortası>:`,
     base: () => center,
     onPoint(p) { finish(p); },
@@ -154,7 +154,7 @@ function baseTool(ed) {
     S.newBlock = blockFromTemplate(T, name);
     runSearch();
   }
-  return t;
+  return tv;
 }
 
 // ---------------- kütüphane kipi ----------------

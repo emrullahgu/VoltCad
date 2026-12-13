@@ -122,8 +122,8 @@ function report(title, errors, warnings, bad) {
   const { h } = H;
   H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, title),
-      ...errors.map((t) => h('p', { style: 'color:var(--danger)' }, t)),
-      warnings.length ? h('div', { style: 'max-height:40vh;overflow:auto' }, ...warnings.slice(0, 200).map((t) => h('div', { class: 'note', style: 'margin-top:2px' }, t)), warnings.length > 200 ? h('div', { class: 'note' }, `… ${warnings.length - 200} uyarı daha`) : null) : null,
+      ...errors.map((tv) => h('p', { style: 'color:var(--danger)' }, tv)),
+      warnings.length ? h('div', { style: 'max-height:40vh;overflow:auto' }, ...warnings.slice(0, 200).map((tv) => h('div', { class: 'note', style: 'margin-top:2px' }, tv)), warnings.length > 200 ? h('div', { class: 'note' }, `… ${warnings.length - 200} uyarı daha`) : null) : null,
       h('div', { class: 'actions' }, h('button', { class: bad ? 'btn' : 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Tamam')));
   });
 }
@@ -239,7 +239,7 @@ function render(el) {
     const f = UI.filter.trim().toLocaleLowerCase('tr-TR');
     const match = (L) => !f || `${L.cat} ${L.item} ${L.poz || ''} ${L.pozDesc || ''}`.toLocaleLowerCase('tr-TR').includes(f);
     const body = h('tbody');
-    const head = (t, extra = '') => body.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, t, extra ? h('span', { class: 'muted', style: 'float:right;font-weight:400' }, extra) : null)));
+    const head = (tv, extra = '') => body.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, tv, extra ? h('span', { class: 'muted', style: 'float:right;font-weight:400' }, extra) : null)));
     const lines = cost.lines.filter(match);
     if (view === 'panel') {
       const panelNames = [...new Set(lines.flatMap((L) => Object.keys(L.byPanel || {})))].sort((a, b) => (a === UNASSIGNED) - (b === UNASSIGNED) || a.localeCompare(b, 'tr', { numeric: true }));
@@ -318,7 +318,7 @@ function render(el) {
     }));
 
   el.replaceChildren(h('div', { class: 'muted', style: 'font-weight:700;margin-bottom:4px' }, 'Keşif / maliyet (canlı)'), sum, tools, viewSel, dl, tableBox,
-    ...q.issues.map((t) => h('p', { class: 'note', style: 'color:var(--danger)' }, t)),
+    ...q.issues.map((tv) => h('p', { class: 'note', style: 'color:var(--danger)' }, tv)),
     lists, settings, extra, ...COST_NOTES.map((n) => h('p', { class: 'note' }, n)));
   el.scrollTop = keepScroll;
 }

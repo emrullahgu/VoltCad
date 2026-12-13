@@ -18,7 +18,7 @@ registerBvhService(() => client || (client = createBvhClient()));
 /** Tohumlu kurgusal sahne: rastgele üçgen bulutu (sınama içindir, gerçek veri değildir) */
 function sampleScene(m, seed = 7) {
   let s = seed >>> 0;
-  const R = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const R = () => { s = (s + 0x6d2b79f5) >>> 0; let tv = s; tv = Math.imul(tv ^ (tv >>> 15), tv | 1); tv ^= tv + Math.imul(tv ^ (tv >>> 7), tv | 61); return ((tv ^ (tv >>> 14)) >>> 0) / 4294967296; };
   const tris = new Float64Array(9 * m);
   for (let i = 0; i < m; i++) {
     const c = [R() * 50, R() * 50, R() * 50];

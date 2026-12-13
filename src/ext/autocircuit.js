@@ -180,20 +180,20 @@ function setupDialog(H, doc, ids, proj) {
     const effIds = () => (reChk.checked ? ids : ids.filter((id) => !isAssigned(doc.items.get(id).e)));
     function renderPower() {
       const types = new Map();
-      for (const id of effIds()) { const e = doc.items.get(id).e, t = typeKey(e); const r = types.get(t.key) || { ...t, pcat: planCat(e), n: 0, attrs: new Set() }; r.n += symbolCount(e); r.attrs.add(numText(getAttr(e, 'GUC'))); types.set(t.key, r); }
+      for (const id of effIds()) { const e = doc.items.get(id).e, tv = typeKey(e); const r = types.get(tv.key) || { ...tv, pcat: planCat(e), n: 0, attrs: new Set() }; r.n += symbolCount(e); r.attrs.add(numText(getAttr(e, 'GUC'))); types.set(tv.key, r); }
       powGrid.replaceChildren();
-      for (const t of [...types.values()].sort((a, b) => a.label.localeCompare(b.label, 'tr'))) {
-        let inp = pw.get(t.key);
+      for (const tv of [...types.values()].sort((a, b) => a.label.localeCompare(b.label, 'tr'))) {
+        let inp = pw.get(tv.key);
         if (!inp) {
-          const attr = t.attrs.size === 1 && isFinite(+[...t.attrs][0]) ? [...t.attrs][0] : '';
-          const v = attr !== '' ? attr : symPow[t.key] ?? DEFAULT_POWER[t.pcat] ?? '';
-          inp = h('input', { type: 'number', name: `power-${t.key}`, step: 'any', min: '0', value: String(v), placeholder: 'W girin' });
-          inp.dataset.src = attr !== '' ? 'öznitelik' : symPow[t.key] != null ? 'hatırlanan' : DEFAULT_POWER[t.pcat] != null ? 'proje kabulü' : '';
+          const attr = tv.attrs.size === 1 && isFinite(+[...tv.attrs][0]) ? [...tv.attrs][0] : '';
+          const v = attr !== '' ? attr : symPow[tv.key] ?? DEFAULT_POWER[tv.pcat] ?? '';
+          inp = h('input', { type: 'number', name: `power-${tv.key}`, step: 'any', min: '0', value: String(v), placeholder: 'W girin' });
+          inp.dataset.src = attr !== '' ? 'öznitelik' : symPow[tv.key] != null ? 'hatırlanan' : DEFAULT_POWER[tv.pcat] != null ? 'proje kabulü' : '';
           inp.addEventListener('input', update);
-          pw.set(t.key, inp);
+          pw.set(tv.key, inp);
         }
         const src = inp.dataset.src;
-        powGrid.append(h('label', { title: t.key }, `${t.label} × ${t.n} (${catName(t.pcat).toLowerCase()})${src ? ` — ${src}` : ''}`), inp);
+        powGrid.append(h('label', { title: tv.key }, `${tv.label} × ${tv.n} (${catName(tv.pcat).toLowerCase()})${src ? ` — ${src}` : ''}`), inp);
       }
       for (const c of allCats) {
         const n = effIds().reduce((s, id) => { const e = doc.items.get(id).e; return s + (planCat(e) === c ? symbolCount(e) : 0); }, 0);
@@ -253,7 +253,7 @@ function setupDialog(H, doc, ids, proj) {
       });
       preview.replaceChildren(
         h('div', {}, `${plan.length} devre, ${items.reduce((s, i) => s + i.n, 0)} sembol — pano noktası (${H.fmt(start[0], 1)}; ${H.fmt(start[1], 1)})`),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Devre', 'Tür', 'Sembol', 'Güç W', 'Güzergâh m', ''].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows)));
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Devre', 'Tür', 'Sembol', 'Güç W', 'Güzergâh m', ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)));
     }
 
     pSel.onchange = () => { noIn.value = suggestStartNo(doc, pnOf(pSel.value), pSel.value); update(); };
@@ -301,8 +301,8 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
     if (plan.some((c) => c.over)) notes.push('Tek başına sınırı aşan sembol (ör. dizi ekleme) kendi devresine konuldu.');
     if (kindFixes.length) notes.push(`Dolu numarası kullanılan cetvel satırlarının faz türü devreye uyduruldu: ${kindFixes.map((k) => `${k.no} (${k.from} → ${k.to})`).join(', ')} — kesit ve korumayı cetvelde gözden geçirin.`);
     f.append(h('h2', {}, `AUTODEVRE — ${res.pano}: ${plan.length} devre oluşturuldu`),
-      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Devre', 'Tür', 'Sembol', 'Güç W', 'Güzergâh m', 'Faz', 'Kablo', ''].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows)),
-      ...notes.map((t) => h('p', { class: 'muted', style: 'margin:0' }, t)),
+      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['Devre', 'Tür', 'Sembol', 'Güç W', 'Güzergâh m', 'Faz', 'Kablo', ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
+      ...notes.map((tv) => h('p', { class: 'muted', style: 'margin:0' }, tv)),
       h('p', { class: 'note' }, `Devreler ${res.pano} cetveline aktarıldı (P = ΣGUC; L = güzergâh × (1 + güzergâh payı) + düşey pay). Kesit ve koruma için cetveli açın; uygunluk için TESISATDENETIM. Geri al (U) tüm işlemi — semboller, güzergâhlar ve cetvel — tek adımda geri alır.`),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, 'Tesisat denetimi'),
@@ -315,7 +315,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
   const r = commitWithPanels(H, doc, `Cetvel çizimden güncellendi: ${names.join(', ')}`, [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, syncOpt(p)) })));
-  const msg = r.map((x) => `${x.name}: ${x.added.length ? `eklenen ${x.added.join(', ')}` : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((t) => !/: $/.test(t));
+  const msg = r.map((x) => `${x.name}: ${x.added.length ? `eklenen ${x.added.join(', ')}` : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((tv) => !/: $/.test(tv));
   H.toast(msg.length ? msg.join(' — ') : 'Cetvel zaten güncel');
 }
 

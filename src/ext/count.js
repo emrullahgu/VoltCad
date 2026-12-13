@@ -165,10 +165,10 @@ function attrTags(doc) {
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'INSERT' || !e.attribs?.length) continue;
-    for (const a of e.attribs) { const t = String(a.tag || '').toLocaleUpperCase('tr-TR'); if (t) m.set(t, (m.get(t) || 0) + 1); }
+    for (const a of e.attribs) { const tv = String(a.tag || '').toLocaleUpperCase('tr-TR'); if (tv) m.set(tv, (m.get(tv) || 0) + 1); }
     if (++n > 20000) break;
   }
-  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t]) => t);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([tv]) => tv);
 }
 
 function renderPalette(el) {
@@ -202,11 +202,11 @@ function renderPalette(el) {
   // ayarlar
   const attrIn = h('input', { value: S.attrs, placeholder: 'ör. PANO,DEVRE', title: 'Öznitelik etiketleri (virgülle). Boş: yalnız blok adına göre', onchange: (e) => { S.attrs = e.target.value; savePrefs(); renderPalette(el); } });
   const tags = attrTags(doc);
-  const tagBtns = tags.map((t) => btn(t, `${t} özniteliğine göre grupla / kaldır`, () => {
+  const tagBtns = tags.map((tv) => btn(tv, `${tv} özniteliğine göre grupla / kaldır`, () => {
     const cur = normalizeOptions({ attrs: S.attrs }).attrs;
-    S.attrs = (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]).join(',');
+    S.attrs = (cur.includes(tv) ? cur.filter((x) => x !== tv) : [...cur, tv]).join(',');
     savePrefs(); renderPalette(el);
-  }, o.attrs.includes(t) ? 'btn small primary' : 'btn small'));
+  }, o.attrs.includes(tv) ? 'btn small primary' : 'btn small'));
   const settings = h('details', { open: false },
     h('summary', { class: 'muted', style: 'cursor:pointer' }, 'Ayarlar'),
     chk('nested', 'İç içe blokları say', 'Blok tanımlarının içindeki blokları da sayar (dünya konumuyla kapsama uygulanır)'),
@@ -220,7 +220,7 @@ function renderPalette(el) {
   // tablo
   const filter = h('input', { placeholder: 'Süz…', value: S.filter, oninput: (e) => { S.filter = e.target.value; fillRows(); } });
   const table = h('table', { class: 'count-table' });
-  const head = h('tr', {}, h('th', {}, 'Blok / sembol'), ...o.attrs.map((t) => h('th', {}, t)), o.byLayer ? h('th', {}, 'Katman') : null, h('th', { style: 'text-align:right' }, 'Adet'), h('th', { title: 'Olası hata' }, ''));
+  const head = h('tr', {}, h('th', {}, 'Blok / sembol'), ...o.attrs.map((tv) => h('th', {}, tv)), o.byLayer ? h('th', {}, 'Katman') : null, h('th', { style: 'text-align:right' }, 'Adet'), h('th', { title: 'Olası hata' }, ''));
   const fillRows = () => {
     const q = S.filter.trim().toLocaleLowerCase('tr');
     const rows = r.rows.filter((x) => !q || `${x.label} ${x.name} ${Object.values(x.attrs).join(' ')} ${x.layer}`.toLocaleLowerCase('tr').includes(q));
@@ -234,7 +234,7 @@ function renderPalette(el) {
         ondblclick: () => zoomPts(x.pts),
       },
       h('td', {}, x.label),
-      ...o.attrs.map((t) => h('td', {}, x.attrs[t] || '—')),
+      ...o.attrs.map((tv) => h('td', {}, x.attrs[tv] || '—')),
       o.byLayer ? h('td', {}, x.layer) : null,
       h('td', { class: 'n' }, fmtCount(x.count), x.nested && x.top ? h('small', { class: 'muted', title: 'iç içe' }, ` (${fmtCount(x.nested)} iç)`) : x.nested ? h('small', { class: 'muted' }, ' (iç)') : null),
       h('td', { title: warn, style: 'color:#ff6b6b' }, warn ? '⚠' : ''));
@@ -308,7 +308,7 @@ function reblock(doc, g) {
 // ---------------- araçlar ----------------
 function countPickTool(ed) {
   const picked = [];
-  const t = {
+  const tv = {
     prompt: 'SAY (COUNT) — Sayılacak bloğa tıklayın veya [Liste(L)/Pencere(P)/Sınır(S)/Tümü(T)/Tablo(TB)] <Liste>:',
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type === 'INSERT' && !ed.doc.blocks.get(it.e.name)?._countTable);
@@ -325,7 +325,7 @@ function countPickTool(ed) {
     },
     onValue(s) {
       const v = up(s);
-      if (/^(L|LISTE|LIST)$/.test(v)) { t.finish(); return true; }
+      if (/^(L|LISTE|LIST)$/.test(v)) { tv.finish(); return true; }
       if (/^(P|PENCERE|A|AREA|ALAN)$/.test(v)) { setTimeout(() => ed.run('countarea'), 0); return true; }
       if (/^(S|SINIR|B|BOUNDARY)$/.test(v)) { setTimeout(() => ed.run('countboundary'), 0); return true; }
       if (/^(T|TUMU|TUM|W|WHOLE|ALL)$/.test(v)) { setScope({ scope: 'all' }); ed.app.message?.('SAY: kapsam tüm çizim'); return true; }
@@ -338,12 +338,12 @@ function countPickTool(ed) {
       showPalette();
     },
   };
-  return t;
+  return tv;
 }
 
 function countAreaTool(ed) {
   let a = null;
-  const t = {
+  const tv = {
     prompt: 'SAYALAN (COUNTAREA) — Sayım penceresinin ilk köşesi:',
     onPoint(p) {
       if (!a) { a = p; ed.setPrompt('SAYALAN (COUNTAREA) — Karşı köşe:'); return; }
@@ -361,7 +361,7 @@ function countAreaTool(ed) {
       ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#00c8ff'; ctx.strokeRect(Math.min(x0, x1) + 0.5, Math.min(y0, y1) + 0.5, Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.restore();
     },
   };
-  return t;
+  return tv;
 }
 
 /** Kapalı nesnenin sınır halkası (çizim ilkellerinden: yay/daire/eğri zaten noktalara açılmıştır) */
@@ -380,7 +380,7 @@ export function closedRingOf(it) {
 }
 
 function countBoundaryTool(ed) {
-  const t = {
+  const tv = {
     prompt: 'SAYSINIR (COUNTBOUNDARY) — Kapalı sınır nesnesini seçin (polyline, daire, elips, tarama…):',
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type !== 'INSERT' && !!closedRingOf(it));
@@ -394,7 +394,7 @@ function countBoundaryTool(ed) {
       if (r) ed.app.message?.(`SAY: sınır içinde ${fmtCount(r.total)} blok`);
     },
   };
-  return t;
+  return tv;
 }
 
 async function placeTable(ed) {

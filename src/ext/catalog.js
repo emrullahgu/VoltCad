@@ -167,8 +167,8 @@ registerReportSection((D, ctx = {}) => {
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 export function sourceText(r) {
   const s = r.source || {};
-  const t = s.type === 'generic' ? 'jenerik' : s.type === 'import' ? 'içe aktarılmış' : 'kullanıcı';
-  return `${t}${s.typical ? ', tipik değer' : ''}${s.ref ? ` — ${s.ref}` : ''}${s.date ? ` (${s.date})` : ''}`;
+  const tv = s.type === 'generic' ? 'jenerik' : s.type === 'import' ? 'içe aktarılmış' : 'kullanıcı';
+  return `${tv}${s.typical ? ', tipik değer' : ''}${s.ref ? ` — ${s.ref}` : ''}${s.date ? ` (${s.date})` : ''}`;
 }
 function modelInserts() {
   const d = getHost()?.modelDoc;
@@ -316,7 +316,7 @@ function layerConflictRow(h, onLayer, onConflict) {
 function recordsPreview(h, recs, n = 8) {
   if (!recs.length) return h('p', { class: 'muted' }, 'Geçerli kayıt yok.');
   return h('table', { class: 'count-table' },
-    h('thead', {}, h('tr', {}, ...['Kimlik', 'Tür', 'Açıklama', 'Değerler'].map((t) => h('th', {}, t)))),
+    h('thead', {}, h('tr', {}, ...['Kimlik', 'Tür', 'Açıklama', 'Değerler'].map((tv) => h('th', {}, tv)))),
     h('tbody', {}, ...recs.slice(0, n).map((r) => h('tr', {}, h('td', {}, r.id), h('td', {}, r.kind), h('td', {}, r.description), h('td', {}, recordSummary(r)))),
       recs.length > n ? h('tr', {}, h('td', { colspan: '4', class: 'muted' }, `… ${recs.length - n} kayıt daha`)) : null));
 }

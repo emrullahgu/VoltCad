@@ -63,12 +63,12 @@ export function storeBusway(create = false) {
 export async function buswayTypes() {
   const out = [];
   const seen = new Set();
-  for (const t of normalizeBuswayStore(project()?.ext?.[BUSWAY_KEY]).types) { seen.add(t.id); out.push({ ...t, origin: 'proje' }); }
+  for (const tv of normalizeBuswayStore(project()?.ext?.[BUSWAY_KEY]).types) { seen.add(tv.id); out.push({ ...tv, origin: 'proje' }); }
   try {
     const cat = await import('./catalog.js');
-    for (const r of cat.S.store.all().filter((x) => x.kind === 'BUSWAY')) { const t = buswayFromRecord(r); if (t && !seen.has(t.id)) { seen.add(t.id); out.push({ ...t, origin: 'katalog' }); } }
+    for (const r of cat.S.store.all().filter((x) => x.kind === 'BUSWAY')) { const tv = buswayFromRecord(r); if (tv && !seen.has(tv.id)) { seen.add(tv.id); out.push({ ...tv, origin: 'katalog' }); } }
   } catch { /* katalog yok */ }
-  for (const t of SAMPLE_TYPES) if (!seen.has(t.id)) out.push({ ...t, origin: 'örnek' });
+  for (const tv of SAMPLE_TYPES) if (!seen.has(tv.id)) out.push({ ...tv, origin: 'örnek' });
   return out;
 }
 let fbFire = null;
@@ -113,7 +113,7 @@ function busbarView() {
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(150px,1fr) minmax(90px,1fr)' });
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
-    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const sec = (tv) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tv));
     const pSel = h('select', { 'data-bb': 'panel', onchange: (e) => { curPanel = e.target.value; build(); } },
       ...(list.length ? list.map((p) => h('option', { value: p.name, selected: p.name === name }, p.name)) : [h('option', { value: '*' }, '(pano yok — elle)')]));
     add('Pano', pSel);
@@ -243,12 +243,12 @@ async function buswayDialog() {
       const cSel = h('select', { 'data-bw': 'target' });
       const fillC = () => { const pn = list.find((p) => p.name === pSel.value); cSel.replaceChildren(h('option', { value: '' }, 'Pano beslemesi'), ...(pn?.circuits || []).map((c) => h('option', { value: String(c.no) }, `Devre ${c.no} ${c.desc || ''}`))); };
       pSel.onchange = fillC; fillC();
-      const tSel = h('select', { 'data-bw': 'type' }, h('option', { value: '' }, '— kaldır (kablo) —'), ...types.map((t) => h('option', { value: t.id }, `${t.name} · ${fmt(t.In, 0)} A · ${t.origin}`)));
+      const tSel = h('select', { 'data-bw': 'type' }, h('option', { value: '' }, '— kaldır (kablo) —'), ...types.map((tv) => h('option', { value: tv.id }, `${tv.name} · ${fmt(tv.In, 0)} A · ${tv.origin}`)));
       const dSel = h('select', { 'data-bw': 'dist' }, h('option', { value: 'end' }, 'Yük uçta (k = 1)'), h('option', { value: 'uniform' }, 'Eşit dağılmış (k = 0,5)'));
       const apply = () => {
         const pn = list.find((p) => p.name === pSel.value);
-        const t = types.find((x) => x.id === tSel.value) || null;
-        if (assignBusway(pn, cSel.value === '' ? null : cSel.value, t, { dist: dSel.value })) { H.saveProject?.(); calcInputChanged(); build(); H.toast?.(t ? `${t.name} atandı` : 'Bara kanalı kaldırıldı'); }
+        const tv = types.find((x) => x.id === tSel.value) || null;
+        if (assignBusway(pn, cSel.value === '' ? null : cSel.value, tv, { dist: dSel.value })) { H.saveProject?.(); calcInputChanged(); build(); H.toast?.(tv ? `${tv.name} atandı` : 'Bara kanalı kaldırıldı'); }
       };
       const assign = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, pSel, cSel, tSel, dSel, h('button', { class: 'btn', type: 'button', 'data-bw': 'apply', onclick: apply }, 'Uygula'));
       // sonuç tablosu
@@ -334,7 +334,7 @@ function fireDialog() {
       const clsIn = (it) => {
         const mc = mediaClass(it.row);
         return h('input', { type: 'text', value: mc.text, placeholder: 'PH90 / E30 / FE180', style: 'width:110px', title: mc.media === 'busway' ? 'Bara kanalı sınıfı' : 'Kablo / sistem sınıfı',
-          onchange: (e) => { const v = e.target.value.trim(); const t = mc.media === 'busway' ? it.row.busway : it.row; if (v) t.fireClass = v; else delete t.fireClass; H.saveProject?.(); calcInputChanged(); build(); } });
+          onchange: (e) => { const v = e.target.value.trim(); const tv = mc.media === 'busway' ? it.row.busway : it.row; if (v) tv.fireClass = v; else delete tv.fireClass; H.saveProject?.(); calcInputChanged(); build(); } });
       };
       const found = fireFindings(project() || { list: [] }, P);
       const fmap = new Map();
