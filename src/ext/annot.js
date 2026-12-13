@@ -19,17 +19,18 @@ import {
 import { registerPack, getPack } from '../rules.js';
 import { getAttr } from '../electrical.js';
 import { sysvarTool } from './gaptol.js';
+import { t } from '../i18n.js';
 
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
 const clone = (o) => (o == null ? o : structuredClone(o));
 
 // ================================================================ sistem değişkenleri
-const intIn = (a, b) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!(x >= a && x <= b)) throw new Error(`${a}–${b} arası tam sayı girin`); return x; };
+const intIn = (a, b) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!(x >= a && x <= b)) throw new Error(t('{a}–{b} arası tam sayı girin', { a, b })); return x; };
 const SV = [
-  ['DIMASSOC', 'int', 2, 'Ölçü ilişkisi: 2 ilişkisel (geometri değişince güncellenir), 1 ilişkisiz, 0 patlatılmış (VoltCAD: 1 gibi)', intIn(0, 2), 'drawing'],
-  ['MLEADERDXF', 'int', 0, 'MLEADER DXF yazımı: 0 LEADER + MTEXT / INSERT (varsayılan, uyumlu), 1 yerel MULTILEADER', intIn(0, 1), 'registry'],
-  ['NOTEMLEADER', 'int', 1, 'NOT / QLEADER aracı: 1 yerel MLEADER kurar, 0 polyline + ok + yazı (eski)', intIn(0, 1), 'registry'],
-  ['CMLEADERSTYLE', 'string', 'Standard', 'Geçerli MLEADER stili', (v) => cleanStyleName(v) || 'Standard', 'drawing'],
+  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel (geometri değişince güncellenir), 1 ilişkisiz, 0 patlatılmış (VoltCAD: 1 gibi)'), intIn(0, 2), 'drawing'],
+  ['MLEADERDXF', 'int', 0, t('MLEADER DXF yazımı: 0 LEADER + MTEXT / INSERT (varsayılan, uyumlu), 1 yerel MULTILEADER'), intIn(0, 1), 'registry'],
+  ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 yerel MLEADER kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
+  ['CMLEADERSTYLE', 'string', 'Standard', t('Geçerli MLEADER stili'), (v) => cleanStyleName(v) || 'Standard', 'drawing'],
 ];
 for (const [name, type, init, desc, normalize, scope] of SV) {
   registerSysvar(name, { init, type, desc, normalize, scope });
@@ -42,13 +43,13 @@ registerDxfHeaderHook(() => [['$DIMASSOC', [[280, String(getSysvar('DIMASSOC', 2
 registerTxHook({
   after: (doc, changes) => dimAssocAfterCommit(doc, changes, {
     mode: getSysvar('DIMASSOC', 2),
-    onBroken: (n) => msg(`${n} ilişkisel ölçü kopuk (bağlı nesne silindi ya da çözülemedi) — DIMREASSOCIATE ile yeniden bağlayın`, true),
+    onBroken: (n) => msg(t('{n} ilişkisel ölçü kopuk (bağlı nesne silindi ya da çözülemedi) — DIMREASSOCIATE ile yeniden bağlayın', { n }), true),
   }),
 });
 
 // ================================================================ DXF ve .vcad
-DASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: 'İlişkisel ölçü', get: (e) => dassocXdataPart(e, k), set: (e, v) => { const nat = e._native; dassocXdataSet(e, k, v); if (e._native !== nat) e.__annotBuild = 1; } }));
-ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: 'Yerel MLEADER', get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
+DASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('İlişkisel ölçü'), get: (e) => dassocXdataPart(e, k), set: (e, v) => { const nat = e._native; dassocXdataSet(e, k, v); if (e._native !== nat) e.__annotBuild = 1; } }));
+ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('Yerel MLEADER'), get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
 registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: getSysvar('MLEADERDXF', 0) === 1 }));
 registerDxfFinalizer((w) => mleaderFinalize(w));
 registerNativeHook({ key: 'mleader', save: (doc) => serializeStyles(doc), load: (doc, data) => { loadStyles(doc, data); afterLoad(doc); } });
@@ -113,7 +114,7 @@ registerTool('dimreassoc', (ed) => {
     prompt: '',
     refresh() {
       const q = queue[k];
-      tv.prompt = `ÖLÇÜYÜ İLİŞKİLENDİR (${ids.indexOf(q.id) + 1}/${ids.length}) — ${q.sl.label} için nokta seçin <atla> · O=otomatik (kalan tüm noktalar şimdiki yerinde)`;
+      tv.prompt = t('ÖLÇÜYÜ İLİŞKİLENDİR ({v}/{idsCount}) — {label} için nokta seçin <atla> · O=otomatik (kalan tüm noktalar şimdiki yerinde)', { v: ids.indexOf(q.id) + 1, idsCount: ids.length, label: q.sl.label });
       ed.setPrompt(tv.prompt);
     },
     cur() { const q = queue[k]; const e = ed.doc.items.get(q?.id)?.e; const p = e?.[q.sl.key]; return p ? [p.x, p.y] : null; },
@@ -121,8 +122,8 @@ registerTool('dimreassoc', (ed) => {
     done() {
       const tol = ed.tol(8);
       const r = reassociateIds(ed.doc, ids, { picks, tol });
-      if (r.changes.length) ed.doc.commit(`${r.changes.length} ölçü ilişkilendirildi`, r.changes);
-      ed.finishTool(`${r.linked} nokta bağlandı${r.failed ? `, ${r.failed} nokta için nesne bulunamadı` : ''}${skipped ? ` (${skipped} ölçü desteklenmiyor)` : ''}`);
+      if (r.changes.length) ed.doc.commit(t('{length} ölçü ilişkilendirildi', { length: r.changes.length }), r.changes);
+      ed.finishTool(t('{linked} nokta bağlandı{v}{v2}', { linked: r.linked, v: r.failed ? t(', {failed} nokta için nesne bulunamadı', { failed: r.failed }) : '', v2: skipped ? t(' ({skipped} ölçü desteklenmiyor)', { skipped }) : '' }));
     },
     onValue(s) {
       const v = s.trim().toUpperCase();
@@ -138,8 +139,8 @@ registerTool('dimreassoc', (ed) => {
     preview(ctx, r) { const p = tv.cur(); if (p) crossMark(ctx, r, p, 8, '#ffb020'); },
   };
   if (!queue.length) {
-    setTimeout(() => ed.finishTool(skipped ? 'Seçimde ilişkilendirilebilir ölçü yok (yalnız VoltCAD doğrusal, hizalı, yarıçap, çap, açı ve koordinat ölçüleri)' : 'Ölçü seçilmedi'), 0);
-    tv.prompt = 'ÖLÇÜYÜ İLİŞKİLENDİR';
+    setTimeout(() => ed.finishTool(skipped ? t('Seçimde ilişkilendirilebilir ölçü yok (yalnız VoltCAD doğrusal, hizalı, yarıçap, çap, açı ve koordinat ölçüleri)') : t('Ölçü seçilmedi')), 0);
+    tv.prompt = t('ÖLÇÜYÜ İLİŞKİLENDİR');
     return tv;
   }
   tv.refresh();
@@ -149,9 +150,9 @@ registerTool('dimreassoc', (ed) => {
 registerCommand(['DIMDISASSOCIATE', 'DDA', 'OLCUCOZ', 'ÖLÇÜÇÖZ', 'OLCUILISKIKALDIR'], 'dimdisassoc');
 registerAction('dimdisassoc', (ed) => {
   const changes = disassociateIds(ed.doc, selDims(ed));
-  if (!changes.length) { msg('Seçimde ilişkili ölçü yok'); return; }
-  ed.doc.commit(`${changes.length} ölçünün ilişkisi kaldırıldı`, changes);
-  msg(`${changes.length} ölçünün ilişkisi kaldırıldı`);
+  if (!changes.length) { msg(t('Seçimde ilişkili ölçü yok')); return; }
+  ed.doc.commit(t('{changesCount} ölçünün ilişkisi kaldırıldı', { changesCount: changes.length }), changes);
+  msg(t('{changesCount} ölçünün ilişkisi kaldırıldı', { changesCount: changes.length }));
 }, { needsSel: true });
 
 registerCommand(['DIMASSOCLIST', 'OLCUILISKI', 'ÖLÇÜİLİŞKİ'], 'dimassoclist');
@@ -166,9 +167,9 @@ registerAction('dimassoclist', (ed) => {
     if (!e._dassoc) free++; else if (/KOPUK/.test(s)) broken++; else assoc++;
     if (ids.length && lines.length < 40) lines.push(s);
   }
-  const head = `${src.length} ölçü: ${assoc} ilişkili, ${broken} kopuk, ${free} ilişkisiz`;
+  const head = t('{srcCount} ölçü: {assoc} ilişkili, {broken} kopuk, {free} ilişkisiz', { srcCount: src.length, assoc, broken, free });
   const H = getHost();
-  if (ids.length && H?.app?.showText) H.app.showText('Ölçü ilişkileri', [head, '', ...lines].join('\n')); else msg(head);
+  if (ids.length && H?.app?.showText) H.app.showText(t('Ölçü ilişkileri'), [head, '', ...lines].join('\n')); else msg(head);
 });
 
 // ---------------------------------------------------------------- kopuk işaretleri (turuncu)
@@ -215,13 +216,13 @@ function mleaderTool(ed, mode = 'auto') {
     prompt: '',
     base: () => (tv.phase === 'land' ? tv.pts[0] : tv.landing) || null,
     refresh() {
-      const sname = `stil ${st.name}`;
-      tv.prompt = tv.phase === 'tip' ? `${name} (${sname}) — Ok ucu noktası · ST=stil seç`
-        : tv.phase === 'land' ? `${name} — İniş (kırılma) noktası`
-          : tv.phase === 'more' ? `${name} — Ek ok ucu (çoklu kılavuz) <Enter: ${st.kind === 'block' ? 'balon değerleri' : 'yazı'}>`
-            : tv.phase === 'devre' ? `Devre no <${tv.vals.DEVRE || ''}>:`
-              : tv.phase === 'kesit' ? `Kesit <${tv.vals.KESIT || ''}>:`
-                : tv.phase === 'style' ? `Stil adı <${st.name}> (${Object.keys(styleTable(doc)).join(', ')}):` : name;
+      const sname = t('stil {name}', { name: st.name });
+      tv.prompt = tv.phase === 'tip' ? t('{name} ({sname}) — Ok ucu noktası · ST=stil seç', { name, sname })
+        : tv.phase === 'land' ? t('{name} — İniş (kırılma) noktası', { name })
+          : tv.phase === 'more' ? t('{name} — Ek ok ucu (çoklu kılavuz) <Enter: {v}>', { name, v: st.kind === 'block' ? t('balon değerleri') : t('yazı') })
+            : tv.phase === 'devre' ? t('Devre no <{DEVRE}>:', { DEVRE: tv.vals.DEVRE || '' })
+              : tv.phase === 'kesit' ? t('Kesit <{KESIT}>:', { KESIT: tv.vals.KESIT || '' })
+                : tv.phase === 'style' ? t('Stil adı <{name}> ({v}):', { name: st.name, v: Object.keys(styleTable(doc)).join(', ') }) : name;
       ed.setPrompt(tv.prompt);
     },
     onValue(s) {
@@ -230,7 +231,7 @@ function mleaderTool(ed, mode = 'auto') {
         const n = cleanStyleName(v);
         const tab = styleTable(doc);
         const hit = Object.keys(tab).find((k) => k.toUpperCase() === n.toUpperCase());
-        if (!hit) { msg(`Stil yok: ${v}`, true); return true; }
+        if (!hit) { msg(t('Stil yok: {v}', { v }), true); return true; }
         st = tab[hit]; setSysvar('CMLEADERSTYLE', hit); tv.phase = 'tip'; tv.refresh(); return true;
       }
       if (tv.phase === 'devre') { tv.vals.DEVRE = v; tv.phase = 'kesit'; tv.refresh(); return true; }
@@ -256,7 +257,7 @@ function mleaderTool(ed, mode = 'auto') {
           tv.phase = 'devre'; tv.refresh(); return;
         }
         tv.phase = 'text';
-        const res = await ed.app.askText({ title: 'Çok kılavuzlu not', text: '', height: styleSizes(st, h0(ed)).h, rotation: 0 });
+        const res = await ed.app.askText({ title: t('Çok kılavuzlu not'), text: '', height: styleSizes(st, h0(ed)).h, rotation: 0 });
         if (!res || !res.text) { ed.finishTool(); return; }
         tv.text = res.text.split('\n').join('\\P');
         tv.height = res.height;
@@ -271,8 +272,8 @@ function mleaderTool(ed, mode = 'auto') {
       if (st.kind === 'block' && st.block === BALLOON_BLOCK) ensureBalloonBlock(doc);
       const style = tv.height > 0 && st.kind !== 'block' ? { ...st, h: tv.height } : st;
       const e = buildMLeader({ leaders: tv.leaders, landing: tv.landing, text: tv.text, attrs: tv.vals, style, styleName: st.name, h0: h0(ed), props: ed.newEntityProps(), blocks: doc.blocks });
-      doc.addEntities(st.kind === 'block' ? 'Devre balonu' : 'MLEADER', [e]);
-      ed.finishTool(st.kind === 'block' ? `Devre balonu eklendi (${tv.vals.DEVRE || '—'} · ${tv.vals.KESIT || '—'})` : 'MLEADER eklendi');
+      doc.addEntities(st.kind === 'block' ? t('Devre balonu') : 'MLEADER', [e]);
+      ed.finishTool(st.kind === 'block' ? t('Devre balonu eklendi ({v} · {v2})', { v: tv.vals.DEVRE || '—', v2: tv.vals.KESIT || '—' }) : t('MLEADER eklendi'));
     },
     preview(ctx, r, c) {
       if (tv.phase === 'land') strokePts(ctx, r, [...tv.pts, c]);
@@ -298,7 +299,7 @@ registerTool('mleaderedit', (ed) => {
   const tv = {
     id: null, mode: 'add', prompt: '',
     refresh() {
-      tv.prompt = tv.id == null ? 'MLEADEREDIT — MLEADER seçin' : tv.mode === 'add' ? 'MLEADEREDIT — Yeni ok ucu <bitir> · S=kılavuz kaldır' : 'MLEADEREDIT — Kaldırılacak kılavuzun ucunu seçin <bitir> · E=kılavuz ekle';
+      tv.prompt = tv.id == null ? t('MLEADEREDIT — MLEADER seçin') : tv.mode === 'add' ? t('MLEADEREDIT — Yeni ok ucu <bitir> · S=kılavuz kaldır') : t('MLEADEREDIT — Kaldırılacak kılavuzun ucunu seçin <bitir> · E=kılavuz ekle');
       ed.setPrompt(tv.prompt);
     },
     onValue(s) {
@@ -310,15 +311,15 @@ registerTool('mleaderedit', (ed) => {
     onPoint(p) {
       if (tv.id == null) {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isNativeML(it?.e));
-        if (id == null) { msg('Yerel MLEADER bulunamadı (dosyadan okunan MLEADER yalnız taşınabilir)', true); return; }
+        if (id == null) { msg(t('Yerel MLEADER bulunamadı (dosyadan okunan MLEADER yalnız taşınabilir)'), true); return; }
         tv.id = id; tv.refresh(); return;
       }
       const it = ed.doc.items.get(tv.id);
       if (!it) { tv.id = null; tv.refresh(); return; }
       const x = clone(it.e);
       const ok = tv.mode === 'add' ? addLeader(x, [p], ed.doc.blocks) : removeLeaderNear(x, p, ed.doc.blocks);
-      if (ok) ed.doc.commit(tv.mode === 'add' ? 'MLEADER: kılavuz ekle' : 'MLEADER: kılavuz kaldır', [{ id: tv.id, before: clone(it.e), after: x }]);
-      else msg(tv.mode === 'add' ? 'Kılavuz eklenemedi' : 'Son kılavuz kaldırılamaz', true);
+      if (ok) ed.doc.commit(tv.mode === 'add' ? t('MLEADER: kılavuz ekle') : t('MLEADER: kılavuz kaldır'), [{ id: tv.id, before: clone(it.e), after: x }]);
+      else msg(tv.mode === 'add' ? t('Kılavuz eklenemedi') : t('Son kılavuz kaldırılamaz'), true);
       tv.refresh();
     },
     finish() { ed.finishTool(); },
@@ -340,9 +341,9 @@ export function mleaderStyleDialog(ed) {
   if (!work[cur]) cur = 'Standard';
   return H.openDlg((f, resolve, close) => {
     const list = h('select', { size: 6, style: 'min-width:160px' });
-    const fill = () => list.replaceChildren(...Object.keys(work).map((k) => h('option', { value: k, selected: k === cur }, k + (k === getSysvar('CMLEADERSTYLE', 'Standard') ? ' (geçerli)' : ''))));
+    const fill = () => list.replaceChildren(...Object.keys(work).map((k) => h('option', { value: k, selected: k === cur }, k + (k === getSysvar('CMLEADERSTYLE', 'Standard') ? t(' (geçerli)') : ''))));
     const numIn = () => h('input', { type: 'number', step: 'any', min: '0', style: 'width:7em' });
-    const F = { kind: h('select', {}, h('option', { value: 'mtext' }, 'Yazı (MTEXT)'), h('option', { value: 'block' }, 'Blok (devre balonu)')), h: numIn(), asz: numIn(), dogleg: numIn(), gap: numIn(), bs: numIn(), block: h('input', { type: 'text', style: 'width:12em' }), doglegOn: h('input', { type: 'checkbox', style: 'width:auto' }), desc: h('input', { type: 'text', style: 'width:16em' }) };
+    const F = { kind: h('select', {}, h('option', { value: 'mtext' }, t('Yazı (MTEXT)')), h('option', { value: 'block' }, t('Blok (devre balonu)'))), h: numIn(), asz: numIn(), dogleg: numIn(), gap: numIn(), bs: numIn(), block: h('input', { type: 'text', style: 'width:12em' }), doglegOn: h('input', { type: 'checkbox', style: 'width:auto' }), desc: h('input', { type: 'text', style: 'width:16em' }) };
     const show = () => {
       const s = work[cur];
       F.kind.value = s.kind; for (const k of ['h', 'asz', 'dogleg', 'gap', 'bs']) F[k].value = String(s[k] || 0);
@@ -352,34 +353,34 @@ export function mleaderStyleDialog(ed) {
     for (const el of Object.values(F)) el.addEventListener('change', read);
     list.addEventListener('change', () => { read(); cur = list.value; show(); });
     const btn = (label, fn) => h('button', { class: 'btn small', type: 'button', onclick: fn }, label);
-    const newName = h('input', { type: 'text', placeholder: 'Yeni stil adı', style: 'width:10em' });
-    const add = btn('Kopyala', () => {
+    const newName = h('input', { type: 'text', placeholder: t('Yeni stil adı'), style: 'width:10em' });
+    const add = btn(t('Kopyala'), () => {
       read();
       const n = cleanStyleName(newName.value || `${cur}_KOPYA`);
-      if (!n || work[n]) { if (n) H.toast?.('Bu adda stil var', true); return; }
+      if (!n || work[n]) { if (n) H.toast?.(t('Bu adda stil var'), true); return; }
       work[n] = normalizeStyle({ ...work[cur] }, n); cur = n; fill(); show();
     });
-    const del = btn('Sil', () => {
-      if (BUILTIN_STYLES[cur]) { H.toast?.('Yerleşik stil silinemez', true); return; }
+    const del = btn(t('Sil'), () => {
+      if (BUILTIN_STYLES[cur]) { H.toast?.(t('Yerleşik stil silinemez'), true); return; }
       const used = [...doc.items.values()].some((it) => it.e?._ml?.style === cur);
-      if (used) { H.toast?.('Stil çizimde kullanılıyor', true); return; }
+      if (used) { H.toast?.(t('Stil çizimde kullanılıyor'), true); return; }
       delete work[cur]; cur = 'Standard'; fill(); show();
     });
-    const setCur = btn('Geçerli yap', () => { read(); setSysvar('CMLEADERSTYLE', cur); fill(); });
+    const setCur = btn(t('Geçerli yap'), () => { read(); setSysvar('CMLEADERSTYLE', cur); fill(); });
     const row = (label, el, hint) => h('label', { title: hint || '' }, label, el);
-    f.append(h('h2', {}, 'MLEADER stilleri'),
+    f.append(h('h2', {}, t('MLEADER stilleri')),
       h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' },
         h('div', {}, list, h('div', { class: 'row' }, newName, add), h('div', { class: 'row' }, del, setCur)),
         h('div', { style: 'flex:1;min-width:280px' },
-          row('İçerik', F.kind), row('Açıklama', F.desc),
-          h('div', { class: 'row' }, row('Yazı yüksekliği', F.h, '0: geçerli yazı yüksekliği'), row('Ok boyu', F.asz, '0: yazı yüksekliği')),
-          h('div', { class: 'row' }, row('Kırılma boyu', F.dogleg, '0: 2 × yazı yüksekliği'), row('Yazı boşluğu', F.gap, '0: yazı yüksekliğinin yarısı')),
-          h('div', { class: 'row' }, row('Blok', F.block, 'Blok içerik adı (devre balonu: ' + BALLOON_BLOCK + ')'), row('Balon yarıçapı / blok ölçeği', F.bs, '0: 1,6 × yazı yüksekliği')),
-          h('label', { class: 'chk' }, F.doglegOn, ' Kırılma (iniş) çizgisi'),
-          h('p', { class: 'muted', style: 'font-size:11px;max-width:340px' }, 'DXF kaydında varsayılan LEADER + MTEXT / INSERT yazılır; MLEADERDXF = 1 ile yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır.'))),
+          row(t('İçerik'), F.kind), row(t('Açıklama'), F.desc),
+          h('div', { class: 'row' }, row(t('Yazı yüksekliği'), F.h, t('0: geçerli yazı yüksekliği')), row(t('Ok boyu'), F.asz, t('0: yazı yüksekliği'))),
+          h('div', { class: 'row' }, row(t('Kırılma boyu'), F.dogleg, t('0: 2 × yazı yüksekliği')), row(t('Yazı boşluğu'), F.gap, t('0: yazı yüksekliğinin yarısı'))),
+          h('div', { class: 'row' }, row(t('Blok'), F.block, t('Blok içerik adı (devre balonu: {block})', { block: BALLOON_BLOCK })), row(t('Balon yarıçapı / blok ölçeği'), F.bs, t('0: 1,6 × yazı yüksekliği'))),
+          h('label', { class: 'chk' }, F.doglegOn, t(' Kırılma (iniş) çizgisi')),
+          h('p', { class: 'muted', style: 'font-size:11px;max-width:340px' }, t('DXF kaydında varsayılan LEADER + MTEXT / INSERT yazılır; MLEADERDXF = 1 ile yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır.')))),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); doc._mlStyles = work; styleTable(doc); doc.dirty = true; resolve(work); close(); msg(`MLEADER stilleri kaydedildi (${Object.keys(work).length})`); } }, 'Tamam')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); doc._mlStyles = work; styleTable(doc); doc.dirty = true; resolve(work); close(); msg(t('MLEADER stilleri kaydedildi ({v})', { v: Object.keys(work).length })); } }, t('Tamam'))));
     fill(); show();
   });
 }
@@ -405,15 +406,15 @@ registerInit((H) => {
       const e = it.e;
       if (e._ml.kind === 'block') {
         const cur = `${e._ml.attrs?.DEVRE ?? ''}\n${e._ml.attrs?.KESIT ?? ''}`;
-        const res = await app.askText({ title: 'Devre balonu (1. satır devre no, 2. satır kesit)', text: cur, height: e.textHeight, rotation: 0 });
+        const res = await app.askText({ title: t('Devre balonu (1. satır devre no, 2. satır kesit)'), text: cur, height: e.textHeight, rotation: 0 });
         if (!res) return;
         const [d, k] = res.text.split('\n');
-        ed.doc.modifyIds('Devre balonu düzenle', [id], (x) => { x._ml.attrs = { ...(x._ml.attrs || {}), DEVRE: d ?? '', KESIT: k ?? '' }; layoutMLeader(x, ed.doc.blocks); });
+        ed.doc.modifyIds(t('Devre balonu düzenle'), [id], (x) => { x._ml.attrs = { ...(x._ml.attrs || {}), DEVRE: d ?? '', KESIT: k ?? '' }; layoutMLeader(x, ed.doc.blocks); });
         return;
       }
-      const res = await app.askText({ title: 'MLEADER yazısı', text: String(e.textContent || '').split('\\P').join('\n'), height: e.textHeight, rotation: 0 });
+      const res = await app.askText({ title: t('MLEADER yazısı'), text: String(e.textContent || '').split('\\P').join('\n'), height: e.textHeight, rotation: 0 });
       if (!res || !res.text) return;
-      ed.doc.modifyIds('MLEADER yazısı', [id], (x) => { x.textContent = res.text.split('\n').join('\\P'); if (res.height > 0) x.textHeight = res.height; layoutMLeader(x, ed.doc.blocks); });
+      ed.doc.modifyIds(t('MLEADER yazısı'), [id], (x) => { x.textContent = res.text.split('\n').join('\\P'); if (res.height > 0) x.textHeight = res.height; layoutMLeader(x, ed.doc.blocks); });
     };
   }
   // kopuk ilişkisel ölçü işaretleri (turuncu daire + çarpı)
@@ -431,10 +432,10 @@ registerInit((H) => {
   }
 });
 
-registerMenuItem({ label: 'Çok kılavuzlu not (MLEADER)', kbd: 'MLEADER', run: () => getHost().editor.run('MLEADER') });
-registerMenuItem({ label: 'Devre balonu', kbd: 'DEVREBALON', run: () => getHost().editor.run('DEVREBALON') });
-registerMenuItem({ label: 'MLEADER stilleri…', kbd: 'MLEADERSTYLE', run: () => getHost().editor.run('MLEADERSTYLE') });
-registerMenuItem({ label: 'Ölçüyü geometriye bağla', kbd: 'DIMREASSOCIATE', run: () => getHost().editor.run('DIMREASSOCIATE') });
-registerMenuItem({ label: 'Ölçü ilişkisini kaldır', kbd: 'DIMDISASSOCIATE', run: () => getHost().editor.run('DIMDISASSOCIATE') });
+registerMenuItem({ label: t('Çok kılavuzlu not (MLEADER)'), kbd: 'MLEADER', run: () => getHost().editor.run('MLEADER') });
+registerMenuItem({ label: t('Devre balonu'), kbd: 'DEVREBALON', run: () => getHost().editor.run('DEVREBALON') });
+registerMenuItem({ label: t('MLEADER stilleri…'), kbd: 'MLEADERSTYLE', run: () => getHost().editor.run('MLEADERSTYLE') });
+registerMenuItem({ label: t('Ölçüyü geometriye bağla'), kbd: 'DIMREASSOCIATE', run: () => getHost().editor.run('DIMREASSOCIATE') });
+registerMenuItem({ label: t('Ölçü ilişkisini kaldır'), kbd: 'DIMDISASSOCIATE', run: () => getHost().editor.run('DIMDISASSOCIATE') });
 
 export const _test = { mleaderTool, circuitAt, marksOf };
