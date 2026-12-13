@@ -21,16 +21,15 @@ import { flattenLoop, sanitizeSurfDef } from '../light/calcsurf.js';
 import { findBoundary } from '../boundary.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
-import { t } from '../i18n.js';
+import { t, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
 
 const LAYER = 'E-AYD-ODA';
 const SURF_LAYER = 'E-AYD-HESAP';
 const KEY = 'room';
 /** Başlangıç ayarları (proje kabulü): açıklık bağlama toleransı [m], 3B gösterim, blok adı desenleri, lümen hedefi [lx] */
 const DEFAULTS = { tol: 0.3, show3d: true, winPat: '', doorPat: '', E: 500 };
-const ASSUME = t('Oda indeksi k = 2A/(hm·P), hm = H − wp − sarkma (dikdörtgende L·W/(hm·(L+W))). UF yaklaşığı: fotometri akı kutularıyla doğrudan akı paylaşımı + ')
-  + t('aynı alan ve çevreli eşdeğer dikdörtgen kutuda üç yüzeyli karşılıklı yansıma (çalışma düzleminin altı döşeme ρ\'su ile temsil edilir, engeller UF\'de yok sayılır). ')
-  + t('Üretici UF tablosu ya da radyozite sonucu varsa o kullanılmalıdır. Varsayılan ρ (tavan 0,7 / duvar 0,5 / döşeme 0,2), açıklık kotları ve geçirgenlikleri proje kabulüdür.');
+// arayüzde t(ASSUME), raporda tOut(ASSUME)
+const ASSUME = N_('Oda indeksi k = 2A/(hm·P), hm = H − wp − sarkma (dikdörtgende L·W/(hm·(L+W))). UF yaklaşığı: fotometri akı kutularıyla doğrudan akı paylaşımı + aynı alan ve çevreli eşdeğer dikdörtgen kutuda üç yüzeyli karşılıklı yansıma (çalışma düzleminin altı döşeme ρ\'su ile temsil edilir, engeller UF\'de yok sayılır). Üretici UF tablosu ya da radyozite sonucu varsa o kullanılmalıdır. Varsayılan ρ (tavan 0,7 / duvar 0,5 / döşeme 0,2), açıklık kotları ve geçirgenlikleri proje kabulüdür.');
 
 // ---------------------------------------------------------------- saklama
 
@@ -143,7 +142,7 @@ registerRoomProvider((ctx) => collectRooms(ctx?.doc || getHost()?.doc).map((x) =
 
 // ---------------------------------------------------------------- diyaloglar
 
-const parseNum = (tt) => +String(tt).trim().replace(',', '.');
+// sayı girdisi: i18n parseNum (virgül / nokta ondalık)
 /** Ortak alan formu: fields [{k, label, ph, text?}] → değer nesnesi (çoklu düzenlemede boş = değiştirme) */
 function formDialog({ title, fields, def = {}, multi = false, note = '', extra = null }) {
   const H = getHost(), { h } = H;
@@ -171,7 +170,7 @@ function formDialog({ title, fields, def = {}, multi = false, note = '', extra =
     f.append(h('h2', {}, title), g, extra, note ? h('p', { class: 'note' }, note) : null,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: apply }, 'Uygula')));
+        h('button', { class: 'btn primary', type: 'button', onclick: apply }, t('Uygula'))));
   });
 }
 /** Tanım yaması: undefined → değiştirme, null → sil */
@@ -195,12 +194,12 @@ export function parseWallRho(tt) {
 }
 
 const ROOM_FIELDS = [
-  { k: 'n', label: 'Ad', ph: t('ör. Ofis 1'), text: true },
+  { k: 'n', label: t('Ad'), ph: t('ör. Ofis 1'), text: true },
   { k: 'H', label: t('Net yükseklik H [m] (döşeme → tavan)'), ph: String(ROOM_DEFAULTS.H) },
   { k: 'wp', label: t('Çalışma düzlemi [m] (döşemeden)'), ph: String(ROOM_DEFAULTS.wp) },
   { k: 'zf', label: t('Döşeme kotu [m]'), ph: '0' },
   { k: 'su', label: t('Armatür sarkması [m] (tavandan)'), ph: '0' },
-  { k: 'rc', label: 'ρ tavan', ph: String(DEFAULT_RHO.ceil) },
+  { k: 'rc', label: t('ρ tavan'), ph: String(DEFAULT_RHO.ceil) },
   { k: 'rw', label: t('ρ duvar'), ph: String(DEFAULT_RHO.wall) },
   { k: 'rf', label: t('ρ döşeme'), ph: String(DEFAULT_RHO.floor) },
   { k: 'wr', label: t('Duvar başına ρ (ör. 1=0,3; 3=0,8)'), ph: '', text: true },
@@ -210,7 +209,7 @@ const ROOM_FIELDS = [
 async function roomDialog({ title, def = {}, multi = false }) {
   const d = { ...def, wr: wrText(def.wr), ao: def.ao === 0 ? '0' : multi ? def.ao : '1' };
   for (const k of ['H', 'wp', 'zf', 'su', 'rc', 'rw', 'rf', 'mf']) if (d[k] != null) d[k] = String(d[k]).replace('.', ',');
-  const o = await formDialog({ title, fields: ROOM_FIELDS, def: d, multi, note: t('Oda sınırı E-AYD-ODA katmanında kapalı polyline olarak tutulur (TAŞI / KOPYALA / geri al ile birlikte gider). Duvar numarası sınırın çizim (köşe) sırasıdır: 1. köşe → 2. köşe = 1. duvar (numaralar Oda paletinde listelenir). Boş alanlar varsayılanı kullanır: ') + t('H {H} m, çalışma düzlemi {wp} m, ρ {ceil}/{wall}/{floor} (proje kabulü).', { H: ROOM_DEFAULTS.H, wp: ROOM_DEFAULTS.wp, ceil: DEFAULT_RHO.ceil, wall: DEFAULT_RHO.wall, floor: DEFAULT_RHO.floor }) });
+  const o = await formDialog({ title, fields: ROOM_FIELDS, def: d, multi, note: t('Oda sınırı E-AYD-ODA katmanında kapalı polyline olarak tutulur (TAŞI / KOPYALA / geri al ile birlikte gider). Duvar numarası sınırın çizim (köşe) sırasıdır: 1. köşe → 2. köşe = 1. duvar (numaralar Oda paletinde listelenir). Boş alanlar varsayılanı kullanır: H {H} m, çalışma düzlemi {wp} m, ρ {ceil}/{wall}/{floor} (proje kabulü).', { H: ROOM_DEFAULTS.H, wp: ROOM_DEFAULTS.wp, ceil: DEFAULT_RHO.ceil, wall: DEFAULT_RHO.wall, floor: DEFAULT_RHO.floor }) });
   if (!o) return null;
   if (o.wr != null) { try { o.wr = parseWallRho(o.wr); } catch (err) { getHost().toast(err.message, true); return null; } if (!Object.keys(o.wr).length) o.wr = null; }
   if (o.ao != null) o.ao = o.ao === '0' ? 0 : null;
@@ -223,14 +222,14 @@ const OP_FIELDS = [
   { k: 't', label: t('Lento kotu [m] (döşemeden)'), ph: '' },
   { k: 'tau', label: t('Işık geçirgenliği τ (0…1)'), ph: '' },
   { k: 'rho', label: t('Yansıtma ρ (cam / kanat)'), ph: '' },
-  { k: 'n', label: 'Ad', ph: t('ör. P1'), text: true },
+  { k: 'n', label: t('Ad'), ph: t('ör. P1'), text: true },
 ];
-const opNote = () => t('Açıklık duvarın üstünde (tolerans ') + t('{v} m) çizilmiş doğru / polyline ya da kapı / pencere bloğudur; en yakın oda duvarına bağlanır. Varsayılanlar (proje kabulü): pencere {sill}–{head} m, τ {tau}; kapı 0–{head2} m.', { v: store().params.tol, sill: OPENING_DEFAULTS.window.sill, head: OPENING_DEFAULTS.window.head, tau: OPENING_DEFAULTS.window.tau, head2: OPENING_DEFAULTS.door.head });
+const opNote = () => t('Açıklık duvarın üstünde (tolerans {v} m) çizilmiş doğru / polyline ya da kapı / pencere bloğudur; en yakın oda duvarına bağlanır. Varsayılanlar (proje kabulü): pencere {sill}–{head} m, τ {tau}; kapı 0–{head2} m.', { v: store().params.tol, sill: OPENING_DEFAULTS.window.sill, head: OPENING_DEFAULTS.window.head, tau: OPENING_DEFAULTS.window.tau, head2: OPENING_DEFAULTS.door.head });
 const OB_FIELDS = [
   { k: 'z', label: t('Alt kot [m] (döşemeden)'), ph: '0' },
   { k: 'h', label: t('Yükseklik [m]'), ph: '0,75' },
   { k: 'rho', label: t('Yansıtma ρ'), ph: '0,5' },
-  { k: 'n', label: 'Ad', ph: t('ör. Dolap'), text: true },
+  { k: 'n', label: t('Ad'), ph: t('ör. Dolap'), text: true },
 ];
 
 const ensureLayer = (doc, name = LAYER, color = '#66cc99') => { if (!doc.layers.has(name)) doc.addLayer(name, color); };
@@ -387,12 +386,12 @@ export function roomSurfaceEntities(room, k, { workplane = true, ceiling = true,
   const V = [];
   for (let i = 0; i < ring.length; i += 2) V.push({ x: ring[i] / k, y: ring[i + 1] / k, bulge: 0 });
   const poly = (verts, closed, def) => ({ type: 'LWPOLYLINE', layer: SURF_LAYER, colorIndex: 256, flag: closed ? 1 : 0, constantWidth: 0, vertices: verts.map((v) => ({ ...v })), _calcsurf: sanitizeSurfDef(def) });
-  const nm = room.name || t('Oda');
-  if (workplane) ents.push(poly(V, true, { r: 'room', o: 'h', z: room.zF + room.wp, n: t('{nm} çalışma düzlemi', { nm }) }));
-  if (ceiling) ents.push(poly(V, true, { r: 'free', o: 'h', z: room.zF + room.H, f: -1, rho: room.rho.ceil, n: `${nm} tavan` }));
+  const nm = room.name || tOut('Oda');
+  if (workplane) ents.push(poly(V, true, { r: 'room', o: 'h', z: room.zF + room.wp, n: tOut('{nm} çalışma düzlemi', { nm }) }));
+  if (ceiling) ents.push(poly(V, true, { r: 'free', o: 'h', z: room.zF + room.H, f: -1, rho: room.rho.ceil, n: tOut('{nm} tavan', { nm }) }));
   if (wallSurfaces) for (const w of walls(room)) {
     // halka CCW: içe bakan yüz çizim yönünün SOLU (f = −1)
-    ents.push(poly([{ x: w.p0[0] / k, y: w.p0[1] / k, bulge: 0 }, { x: w.p1[0] / k, y: w.p1[1] / k, bulge: 0 }], false, { r: 'free', o: 'v', z: room.zF, h: room.H, f: -1, rho: w.rho, n: t('{nm} duvar {no}', { nm, no: w.no ?? w.i + 1 }) }));
+    ents.push(poly([{ x: w.p0[0] / k, y: w.p0[1] / k, bulge: 0 }, { x: w.p1[0] / k, y: w.p1[1] / k, bulge: 0 }], false, { r: 'free', o: 'v', z: room.zF, h: room.H, f: -1, rho: w.rho, n: tOut('{nm} duvar {no}', { nm, no: w.no ?? w.i + 1 }) }));
   }
   return ents;
 }
@@ -452,7 +451,7 @@ registerAction('roomuf', (ed, app) => {
       });
       out.replaceChildren(
         h('table', { class: 'tbl', style: 'font-size:12px' },
-          h('tr', {}, ...[t('Oda'), 'A m²', 'hm m', 'k', 'ρ t/d/z', t('ρ̄ duvar'), 'UF', 'Φ lamba lm', t('Lümen: N / Ē')].map((tt) => h('th', {}, tt))),
+          h('tr', {}, ...[t('Oda'), 'A m²', 'hm m', 'k', 'ρ t/d/z', t('ρ̄ duvar'), 'UF', t('Φ lamba lm'), t('Lümen: N / Ē')].map((tt) => h('th', {}, tt))),
           ...rows.map((r) => h('tr', {},
             h('td', {}, r.room.name), h('td', {}, fmt(r.st.A, 2)), h('td', {}, fmt(r.st.hm, 2)), h('td', {}, r.st.k != null ? fmt(r.st.k, 2) : '—'),
             h('td', {}, `${fmt(r.room.rho.ceil, 2)}/${fmt(r.room.rho.wall, 2)}/${fmt(r.room.rho.floor, 2)}`), h('td', {}, fmt(r.st.rhoWallEff, 2)),
@@ -463,10 +462,10 @@ registerAction('roomuf', (ed, app) => {
     };
     f.append(h('h2', {}, t('Oda indeksi k ve kullanım faktörü (UF) yaklaşığı')),
       h('div', { class: 'prop-grid', style: 'grid-template-columns: 260px 1fr' }, h('label', {}, t('Hedef Ē [lx] (lümen yöntemi)')), eIn),
-      out, h('p', { class: 'note' }, ASSUME),
+      out, h('p', { class: 'note' }, t(ASSUME)),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
-        h('button', { class: 'btn primary', type: 'button', onclick: calc }, 'Hesapla')));
+        h('button', { class: 'btn primary', type: 'button', onclick: calc }, t('Hesapla'))));
     calc();
   });
 });
@@ -492,16 +491,16 @@ function renderPalette(el) {
     return h('div', { class: 'card', style: 'margin:4px 0;padding:4px;border-bottom:1px solid #8884' },
       h('div', {}, h('b', {}, room.name), ` — A ${fmt(st.A, 2)} m², P ${fmt(st.P, 2)} m, H ${fmt(room.H, 2)} m, wp ${fmt(room.wp, 2)} m`),
       h('div', { class: 'muted' }, t('k {v} · ρ {ceil}/{wall}/{floor} (ρ̄ duvar {rhoWallEff}) · {n} açıklık (pencere {windowArea} m², oran {glazingRatio} %) · {n2} engel', { v: st.k != null ? fmt(st.k, 2) : '—', ceil: fmt(room.rho.ceil, 2), wall: fmt(room.rho.wall, 2), floor: fmt(room.rho.floor, 2), rhoWallEff: fmt(st.rhoWallEff, 2), n: room.openings.length, windowArea: fmt(st.windowArea, 2), glazingRatio: fmt(st.glazingRatio * 100, 1), n2: room.obstacles.length })),
-      h('div', { class: 'muted' }, t('Duvarlar (çizim sırası): ') + walls(room).sort((a, b) => a.no - b.no).map((w) => `${w.no}: ${fmt(w.L, 2)} m, ρ ${fmt(w.rho, 2)}`).join(' · ')),
+      h('div', { class: 'muted' }, t('Duvarlar (çizim sırası): {list}', { list: walls(room).sort((a, b) => a.no - b.no).map((w) => `${w.no}: ${fmt(w.L, 2)} m, ρ ${fmt(w.rho, 2)}`).join(' · ') })),
       ...warnings.slice(0, 3).map((w) => h('div', { class: 'bad' }, `⚠ ${w}`)),
       h('div', {}, btn(t('Seç / düzenle'), () => { selectRoom(id); ed?.run('room'); }), btn(t('Yüzeyler'), () => { selectRoom(id); ed?.run('roomsurf'); }), btn('k / UF', () => { selectRoom(id); ed?.run('roomuf'); })));
   });
   el.replaceChildren(
-    h('div', {}, btn(t('Yeni oda'), () => { if (ed) { ed.sel = new Set(); ed.run('room'); } }), btn(t('Açıklık'), () => ed?.run('roomopening')), btn('Engel', () => ed?.run('roomobstacle')), btn('Yenile', () => renderPalette(el))),
+    h('div', {}, btn(t('Yeni oda'), () => { if (ed) { ed.sel = new Set(); ed.run('room'); } }), btn(t('Açıklık'), () => ed?.run('roomopening')), btn(t('Engel'), () => ed?.run('roomobstacle')), btn(t('Yenile'), () => renderPalette(el))),
     h('label', {}, h('input', { type: 'checkbox', checked: !!P.show3d, onchange: (e) => { P.show3d = e.target.checked; save(); refreshViews(); } }), t(' 3B görünümde odaları göster')),
     list.length ? h('div', {}, ...rows) : h('p', { class: 'muted' }, t('Çizimde oda yok. "Yeni oda" ile odanın içine tıklayın ya da kapalı polyline seçip ODA yazın.')));
 }
-registerTab({ key: t('oda'), label: t('Oda'), render: (el) => { try { renderPalette(el); } catch (err) { console.warn('Oda paleti', err); } } });
+registerTab({ key: 'oda', label: t('Oda'), render: (el) => { try { renderPalette(el); } catch (err) { console.warn('Oda paleti', err); } } });
 
 // ---------------------------------------------------------------- 3B görünüm
 
@@ -529,7 +528,7 @@ registerView3DAddon((viewer) => {
       const R = collectRooms(viewer.doc, k).filter((r) => r.room);
       if (!R.length) return;
       group = new THREE.Group();
-      group.name = t('oda-modeli');
+      group.name = 'oda-modeli';
       for (const r of R) { try { group.add(toThree(r.room, THREE, { scale: 1 / k })); } catch (err) { console.warn('Oda 3B', err); } }
       viewer.scene.add(group);
       viewer.render?.();
@@ -548,12 +547,12 @@ registerReportSection((D, ctx) => {
   let list = [];
   try { list = collectRooms(doc, toMeter()).filter((r) => r.room); } catch { return; }
   if (!list.length) return;
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
-  D.heading(t('Oda modelleri (aydınlatma)'), 2);
-  D.table([{ t: t('Oda'), w: 20 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'H m', w: 7, align: 'right' }, { t: 'wp m', w: 7, align: 'right' }, { t: 'k', w: 7, align: 'right' },
-    { t: t('ρ tavan/duvar/döşeme'), w: 18 }, { t: t('Açıklık'), w: 9, align: 'right' }, { t: 'Pencere m²', w: 11, align: 'right' }, { t: 'Engel', w: 8, align: 'right' }],
+  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  D.heading(tOut('Oda modelleri (aydınlatma)'), 2);
+  D.table([{ t: tOut('Oda'), w: 20 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'H m', w: 7, align: 'right' }, { t: 'wp m', w: 7, align: 'right' }, { t: 'k', w: 7, align: 'right' },
+    { t: tOut('ρ tavan/duvar/döşeme'), w: 18 }, { t: tOut('Açıklık'), w: 9, align: 'right' }, { t: tOut('Pencere m²'), w: 11, align: 'right' }, { t: tOut('Engel'), w: 8, align: 'right' }],
   list.map(({ room }) => { const s = roomStats(room); return [room.name, f(s.A, 2), f(room.H, 2), f(room.wp, 2), f(s.k, 2), `${f(room.rho.ceil, 2)} / ${f(room.rho.wall, 2)} / ${f(room.rho.floor, 2)}`, f(room.openings.length, 0), f(s.windowArea, 2), f(room.obstacles.length, 0)]; }), { pt: 7.5 });
-  D.para('Kabuller: ' + ASSUME, 8.5, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
 // test / iç kullanım

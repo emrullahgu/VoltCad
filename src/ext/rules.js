@@ -18,7 +18,7 @@ import {
 } from '../rules.js';
 import { validUid } from '../uid.js';
 import { dxfUidOptions } from '../uiddxf.js';
-import { t } from '../i18n.js';
+import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
 
 const DEBOUNCE_MS = 600;
 
@@ -230,7 +230,7 @@ export function runCheck({ quiet = false } = {}) {
   } catch (err) {
     console.error(err);
     R.errors = [{ pack: null, rule: null, message: String(err?.message || err) }];
-    if (!quiet) H.toast?.(`Kural denetimi: ${err.message}`, true);
+    if (!quiet) H.toast?.(t('Kural denetimi: {msg}', { msg: err.message }), true);
   } finally { R.running = false; }
   updateBadge();
   emit();
@@ -251,7 +251,7 @@ function updateBadge() {
   const b = document.querySelector('.tab[data-tab="x-messages"]');
   if (!b) return;
   const n = (R.counts.error || 0) + (R.counts.dimfail || 0) + (R.counts.warning || 0);
-  b.textContent = n ? `Mesajlar (${n})` : 'Mesajlar';
+  b.textContent = n ? t('Mesajlar ({n})', { n }) : t('Mesajlar');
   b.title = summaryText();
 }
 
@@ -305,7 +305,7 @@ registerCommand(['YOKSAYSIFIRLA', 'RULEIGNORERESET'], 'ruleignorereset');
 registerAction('rulecheck', (ed) => {
   const r = runCheck();
   showMessages();
-  ed?.app?.message?.(`Kural denetimi: ${summaryText(r.counts)}${r.counts.ignored ? t(' · {ignored} yok sayıldı', { ignored: r.counts.ignored }) : ''}${r.errors.length ? t(' · {n} kural çalışmadı', { n: r.errors.length }) : ''}`, (r.counts.error || 0) > 0);
+  ed?.app?.message?.(t('Kural denetimi: {summary}', { summary: summaryText(r.counts) }) + (r.counts.ignored ? t(' · {ignored} yok sayıldı', { ignored: r.counts.ignored }) : '') + (r.errors.length ? t(' · {n} kural çalışmadı', { n: r.errors.length }) : ''), (r.counts.error || 0) > 0);
 });
 registerAction('messages', () => { if (!R.everRun) runCheck(); showMessages(); });
 registerAction('ruleslive', (ed) => {
@@ -322,13 +322,13 @@ registerAction('ruleignorereset', (ed) => {
   const n = clearIgnores();
   ed?.app?.message?.(n ? t('{n} yok sayma kaldırıldı', { n }) : t('Yok sayılan bulgu yok'));
 });
-registerMenuItem({ label: 'Kural denetimi — KURALDENETIM', kbd: 'KURALDENETIM', run: () => getHost().editor.run('rulecheck') });
-registerMenuItem({ label: 'Mesajlar paleti — MESAJLAR', run: () => getHost().editor.run('messages') });
-registerMenuItem({ label: 'Kural paketleri — KURALLAR', run: () => getHost().editor.run('rulepacks') });
+registerMenuItem({ label: t('Kural denetimi — KURALDENETIM'), kbd: 'KURALDENETIM', run: () => getHost().editor.run('rulecheck') });
+registerMenuItem({ label: t('Mesajlar paleti — MESAJLAR'), run: () => getHost().editor.run('messages') });
+registerMenuItem({ label: t('Kural paketleri — KURALLAR'), run: () => getHost().editor.run('rulepacks') });
 
 function guard(fn) {
   const H = getHost();
-  return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`Kural motoru: ${err.message}`, true); });
+  return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(t('Kural motoru: {msg}', { msg: err.message }), true); });
 }
 /** Mesajlar sekmesini öne getirir */
 export function showMessages() {
@@ -341,7 +341,7 @@ export function exportCsv(list = null) {
   const H = getHost();
   if (!R.everRun) runCheck();
   const rows = list || R.findings;
-  const text = findingsCsv(rows, { title: `VoltCAD kural denetimi — ${fileBase(H)}`, date: new Date().toLocaleString('tr-TR') });
+  const text = findingsCsv(rows, { title: tOut('VoltCAD kural denetimi — {name}', { name: fileBase(H) }), date: new Date().toLocaleString(numLocale(getOutLang())) });
   H.saveBlob(`${fileBase(H)}-mesajlar.csv`, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   return rows.length;
 }
@@ -380,7 +380,7 @@ async function packsDialog() {
         const on = !st.disabledPacks.has(p.id) && p.enabled !== false;
         const head = h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' },
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { setPackEnabled(p.id, e.target.checked, doc); draw(); } }), h('b', {}, p.name || p.id)),
-          h('span', { class: 'muted' }, `${p.id} · ${p.user ? t('kullanıcı') : t('yerleşik')} · ${p.rules.length} kural`),
+          h('span', { class: 'muted' }, `${p.id} · ${p.user ? t('kullanıcı') : t('yerleşik')} · ${tn('{n} kural', '{n} kural', p.rules.length)}`),
           p.user ? h('button', { class: 'btn small', type: 'button', onclick: () => { removeUserPack(p.id, doc); draw(); } }, t('Kaldır')) : '',
           h('button', { class: 'btn small', type: 'button', title: t('Paketi JSON olarak indir (işlev içeren kurallar yalnız tanım olarak yazılır)'), onclick: () => H.saveBlob(`${p.id}.voltcad-rules.json`, packJson(p), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, 'JSON'));
         const rows = p.rules.map((r) => h('tr', {},
@@ -394,7 +394,7 @@ async function packsDialog() {
     };
     draw();
     f.append(
-      h('h2', {}, 'Kural paketleri'),
+      h('h2', {}, t('Kural paketleri')),
       body,
       h('p', { class: 'note' }, t('Yok sayılan bulgu: {H}. Paket ve kural seçimleri, kullanıcı paketleri ve yok saymalar .vcad dosyasında saklanır; nesneye bağlı yok saymalar DXF\'te nesnenin VOLTCAD XDATA\'sına da yazılır. Biçim: docs/features/rules.md.', { H: ignoredCount(ignoreStore(H)) })),
       h('div', { class: 'actions' },
