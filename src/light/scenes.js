@@ -15,6 +15,7 @@
 //    Madde numaraları kullanıcının lisanslı IEC 62386-101 / -102 nüshasıyla doğrulanmalıdır.
 import { illuminanceAt, measureSpec } from './illum.js';
 import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { t } from '../i18n.js';
 
 // ------------------------------------------------------------------ sabitler
 
@@ -33,7 +34,7 @@ export const KAPPA_CU = 56;
 /** Saklama sınırları */
 export const LIMITS = Object.freeze({ studies: 50, scenes: 64, groups: 256, lines: 64, name: 80, storeChars: 4_000_000 });
 /** Grup kaynakları */
-export const GROUP_SRC_TR = { elle: 'elle atanmış', devre: 'elektrik devresi', yok: 'devresiz' };
+export const GROUP_SRC_TR = { elle: t('elle atanmış'), devre: t('elektrik devresi'), yok: t('devresiz') };
 
 const clampName = (s, d = '') => String(s ?? d).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, LIMITS.name) || d;
 const upTr = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR');
@@ -89,7 +90,7 @@ export function controlGroupOf(o = {}) {
   if (g) return { id: `G:${upTr(g)}`, name: clampName(g), src: 'elle' };
   const p = String(o.pano ?? '').trim(), d = String(o.devre ?? '').trim();
   if (p && d) return { id: `C:${p}/${d}`, name: `${p}/${d}`, src: 'devre' };
-  return { id: 'N:', name: 'Devresiz', src: 'yok' };
+  return { id: 'N:', name: t('Devresiz'), src: 'yok' };
 }
 
 const natCmp = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true, sensitivity: 'base' });
@@ -209,10 +210,10 @@ export function shortId(prefix = 's') { seq = (seq + 1) % 1e6; return `${prefix}
 
 /** Yeni sahne: tüm gruplar def düzeyinde */
 export function newScene(name, def = 1, levels = {}) {
-  return { id: shortId('sc'), name: clampName(name, 'Sahne'), def: clampLevel(def, 1), levels: { ...levels } };
+  return { id: shortId('sc'), name: clampName(name, t('Sahne')), def: clampLevel(def, 1), levels: { ...levels } };
 }
 /** Varsayılan sahneler: "Tam ışık" (%100) */
-export function defaultScenes() { return [newScene('Tam ışık', 1)]; }
+export function defaultScenes() { return [newScene(t('Tam ışık'), 1)]; }
 
 /** Grup listesi değişince sahne düzeylerini uyarlar: artık olmayan grupların düzeyi silinir */
 export function reconcileScenes(scenes, groups) {
@@ -264,7 +265,7 @@ export function typesFingerprint(store) {
 }
 
 /** Bayatlık nedenleri (Türkçe) */
-export const STALE_TR = { deleted: 'armatür silindi', changed: 'armatür taşındı / düzenlendi', added: 'alana yeni armatür eklendi', types: 'armatür tipleri değişti', params: 'hesap değerleri değişti', missing: 'sonuç önbelleği yok' };
+export const STALE_TR = { deleted: t('armatür silindi'), changed: t('armatür taşındı / düzenlendi'), added: t('alana yeni armatür eklendi'), types: t('armatür tipleri değişti'), params: t('hesap değerleri değişti'), missing: t('sonuç önbelleği yok') };
 
 /**
  * Çalışmanın bayatlığını denetler.
@@ -356,7 +357,7 @@ const numOrNull = (v) => (Number.isFinite(+v) && v !== '' && v != null ? +v : nu
 /** DALI hattı kaydı (geçersiz alanlar varsayılana döner) */
 export function normalizeLine(l, i = 0) {
   return {
-    id: clampName(l?.id, `H${i + 1}`), name: clampName(l?.name, l?.id || `DALI hattı ${i + 1}`),
+    id: clampName(l?.id, `H${i + 1}`), name: clampName(l?.name, l?.id || t('DALI hattı {n}', { n: i + 1 })),
     psuMA: Math.max(0, finite(l?.psuMA, 250)), lenM: Math.max(0, finite(l?.lenM, 0)), mm2: Math.max(0, finite(l?.mm2, 1.5)),
     otherMA: Math.max(0, finite(l?.otherMA, 0)), gearMA: Math.max(0, finite(l?.gearMA, DALI_LIMITS.gearMA)),
   };
@@ -365,7 +366,7 @@ export function normalizeLine(l, i = 0) {
 function normScene(s) {
   const levels = {};
   if (s?.levels && typeof s.levels === 'object') for (const [k, v] of Object.entries(s.levels)) if (typeof k === 'string' && k.length <= 200) levels[k] = clampLevel(v, 1);
-  return { id: typeof s?.id === 'string' && s.id ? s.id.slice(0, 40) : shortId('sc'), name: clampName(s?.name, 'Sahne'), def: clampLevel(s?.def, 1), levels };
+  return { id: typeof s?.id === 'string' && s.id ? s.id.slice(0, 40) : shortId('sc'), name: clampName(s?.name, t('Sahne')), def: clampLevel(s?.def, 1), levels };
 }
 
 /**
@@ -382,7 +383,7 @@ export function normalizeState(data) {
   for (const s of (Array.isArray(data.studies) ? data.studies : []).slice(0, LIMITS.studies)) {
     if (!s || typeof s !== 'object' || !Array.isArray(s.ring) || s.ring.length < 6 || !s.ring.every(Number.isFinite)) continue;
     const study = {
-      id: typeof s.id === 'string' && s.id ? s.id.slice(0, 40) : shortId('st'), name: clampName(s.name, 'Çalışma'),
+      id: typeof s.id === 'string' && s.id ? s.id.slice(0, 40) : shortId('st'), name: clampName(s.name, t('Çalışma')),
       ring: s.ring.slice(), params: { ...(s.params || {}) }, toM: finite(s.toM, 1),
       lums: (Array.isArray(s.lums) ? s.lums : []).filter((l) => typeof l?.uid === 'string').map((l) => ({ uid: l.uid, fp: String(l.fp ?? ''), n: Math.max(1, finite(l.n, 1)) })),
       excluded: (Array.isArray(s.excluded) ? s.excluded : []).filter((u) => typeof u === 'string'),
@@ -494,64 +495,64 @@ export function daliFindings(lines, members, { reservePct = 10, scenes = [] } = 
   if (!lines?.length) return [];
   const out = [];
   const S = daliSummary(lines, members);
-  const C101 = 'IEC 62386-101 (bus güç kaynağı / kablolama; madde no. doğrulanmalı)';
-  const C102 = 'IEC 62386-102 (kısa adres / grup / sahne; madde no. doğrulanmalı)';
+  const C101 = t('IEC 62386-101 (bus güç kaynağı / kablolama; madde no. doğrulanmalı)');
+  const C102 = t('IEC 62386-102 (kısa adres / grup / sahne; madde no. doğrulanmalı)');
   for (const r of S.rows) {
     const L = r.line, nm = `${L.name} (${L.id})`, key = upTr(L.id);
     if (r.gears > DALI_LIMITS.addresses) {
       out.push({ code: 'DALI.ADRES', severity: 'error', key, refs: { uids: uidsOf(r.members) }, clause: C102,
-        message: `${nm}: ${r.gears} kontrol cihazı — DALI hattında en çok ${DALI_LIMITS.addresses} kısa adres (0–63) olabilir`,
-        fix: 'Armatürleri ikinci bir DALI hattına bölün (SAHNEGRUP ile hat atayın)', data: { gears: r.gears } });
+        message: t('{line}: {n} kontrol cihazı — DALI hattında en çok {max} kısa adres (0–63) olabilir', { line: nm, n: r.gears, max: DALI_LIMITS.addresses }),
+        fix: t('Armatürleri ikinci bir DALI hattına bölün (SAHNEGRUP ile hat atayın)'), data: { gears: r.gears } });
     }
     if (r.groups.size > DALI_LIMITS.groups) {
       out.push({ code: 'DALI.GRUP', severity: 'error', key, refs: { uids: uidsOf(r.members) }, clause: C102,
-        message: `${nm}: ${r.groups.size} kontrol grubu — DALI hattında en çok ${DALI_LIMITS.groups} grup adresi (0–15) olabilir`,
-        fix: 'Grupları birleştirin ya da hattı bölün', data: { groups: r.groups.size } });
+        message: t('{line}: {n} kontrol grubu — DALI hattında en çok {max} grup adresi (0–15) olabilir', { line: nm, n: r.groups.size, max: DALI_LIMITS.groups }),
+        fix: t('Grupları birleştirin ya da hattı bölün'), data: { groups: r.groups.size } });
     }
     for (const [a, list] of r.addrs) {
       if (a < 0 || a >= DALI_LIMITS.addresses) {
         out.push({ code: 'DALI.ADRESARALIK', severity: 'error', key: `${key}#${a}`, refs: { uids: uidsOf(list) }, clause: C102,
-          message: `${nm}: kısa adres ${a} geçersiz (0–63 olmalı)`, fix: 'SAHNEGRUP ile adresi düzeltin' });
+          message: t('{line}: kısa adres {addr} geçersiz (0–63 olmalı)', { line: nm, addr: a }), fix: t('SAHNEGRUP ile adresi düzeltin') });
       } else if (list.length > 1) {
         out.push({ code: 'DALI.ADRESCIFT', severity: 'error', key: `${key}#${a}`, refs: { uids: uidsOf(list) }, clause: C102,
-          message: `${nm}: kısa adres ${a} ${list.length} armatürde kullanılmış`, fix: 'Her kontrol cihazına ayrı kısa adres verin' });
+          message: t('{line}: kısa adres {addr} {n} armatürde kullanılmış', { line: nm, addr: a, n: list.length }), fix: t('Her kontrol cihazına ayrı kısa adres verin') });
       }
     }
     if (L.psuMA > DALI_LIMITS.psuMaxMA) {
       out.push({ code: 'DALI.KAYNAK', severity: 'error', key, refs: { uids: [] }, clause: C101,
-        message: `${nm}: bus güç kaynağı ${f1(L.psuMA, 0)} mA — standart üst sınır ${DALI_LIMITS.psuMaxMA} mA`, fix: 'Bus güç kaynağı akımını 250 mA ya da altına indirin' });
+        message: t('{line}: bus güç kaynağı {psu} mA — standart üst sınır {max} mA', { line: nm, psu: f1(L.psuMA, 0), max: DALI_LIMITS.psuMaxMA }), fix: t('Bus güç kaynağı akımını 250 mA ya da altına indirin') });
     }
     if (r.loadMA > L.psuMA) {
       out.push({ code: 'DALI.AKIM', severity: 'error', key, refs: { uids: uidsOf(r.members) }, clause: C101,
-        message: `${nm}: bus akımı ${f1(r.loadMA)} mA (${r.gears} × ${f1(L.gearMA)} mA + ${f1(L.otherMA)} mA diğer) > güç kaynağı ${f1(L.psuMA, 0)} mA`,
-        fix: 'Güç kaynağını büyütün (≤ 250 mA) ya da hattı bölün', data: { loadMA: r.loadMA } });
+        message: t('{line}: bus akımı {load} mA ({n} × {gear} mA + {other} mA diğer) > güç kaynağı {psu} mA', { line: nm, load: f1(r.loadMA), n: r.gears, gear: f1(L.gearMA), other: f1(L.otherMA), psu: f1(L.psuMA, 0) }),
+        fix: t('Güç kaynağını büyütün (≤ 250 mA) ya da hattı bölün'), data: { loadMA: r.loadMA } });
     } else if (L.psuMA > 0 && r.gears > 0 && r.loadMA > L.psuMA * (1 - reservePct / 100)) {
       out.push({ code: 'DALI.AKIMREZERV', severity: 'warning', key, refs: { uids: uidsOf(r.members) }, clause: C101,
-        message: `${nm}: bus akımı ${f1(r.loadMA)} mA — güç kaynağının %${f1((100 * r.loadMA) / L.psuMA, 0)}'i (proje rezervi %${f1(reservePct, 0)})`,
-        fix: 'Genişleme için rezerv bırakın', data: { loadMA: r.loadMA } });
+        message: t('{line}: bus akımı {load} mA — güç kaynağının %{pct}\'i (proje rezervi %{reserve})', { line: nm, load: f1(r.loadMA), pct: f1((100 * r.loadMA) / L.psuMA, 0), reserve: f1(reservePct, 0) }),
+        fix: t('Genişleme için rezerv bırakın'), data: { loadMA: r.loadMA } });
     }
     if (r.drop > DALI_LIMITS.dropMaxV) {
       out.push({ code: 'DALI.GD', severity: 'error', key, refs: { uids: [] }, clause: C101,
-        message: `${nm}: bus kablosu gerilim düşümü ΔU = 2·L·I/(κ·A) = 2·${f1(L.lenM)}·${f1(L.psuMA / 1000, 3)}/(${KAPPA_CU}·${f1(L.mm2, 2)}) = ${f1(r.drop, 2)} V > ${DALI_LIMITS.dropMaxV} V`,
-        fix: `Kesiti en az ${f1(r.minMm2, 2)} mm² yapın ya da hattı kısaltın`, data: { drop: r.drop } });
+        message: t('{line}: bus kablosu gerilim düşümü ΔU = 2·L·I/(κ·A) = 2·{len}·{amp}/({kappa}·{mm2}) = {drop} V > {max} V', { line: nm, len: f1(L.lenM), amp: f1(L.psuMA / 1000, 3), kappa: KAPPA_CU, mm2: f1(L.mm2, 2), drop: f1(r.drop, 2), max: DALI_LIMITS.dropMaxV }),
+        fix: t('Kesiti en az {mm2} mm² yapın ya da hattı kısaltın', { mm2: f1(r.minMm2, 2) }), data: { drop: r.drop } });
     }
     if (L.lenM > DALI_LIMITS.lenMaxM) {
       out.push({ code: 'DALI.UZUNLUK', severity: 'warning', key, refs: { uids: [] }, clause: C101,
-        message: `${nm}: bus uzunluğu ${f1(L.lenM)} m > önerilen ${DALI_LIMITS.lenMaxM} m`, fix: 'Hattı bölün' });
+        message: t('{line}: bus uzunluğu {len} m > önerilen {max} m', { line: nm, len: f1(L.lenM), max: DALI_LIMITS.lenMaxM }), fix: t('Hattı bölün') });
     }
   }
   for (const [id, list] of S.unknown) {
     out.push({ code: 'DALI.HATYOK', severity: 'warning', key: upTr(id), refs: { uids: uidsOf(list) },
-      message: `${list.length} armatüre tanımsız DALI hattı "${id}" atanmış`, fix: 'Hattı SAHNE sekmesinde tanımlayın ya da atamayı düzeltin' });
+      message: t('{n} armatüre tanımsız DALI hattı "{id}" atanmış', { n: list.length, id }), fix: t('Hattı SAHNE sekmesinde tanımlayın ya da atamayı düzeltin') });
   }
   if (S.unassigned.length) {
     out.push({ code: 'DALI.ATANMAMIS', severity: 'info', key: 'atanmamis', refs: { uids: uidsOf(S.unassigned) },
-      message: `${S.unassigned.length} armatür hiçbir DALI hattına atanmamış`, fix: 'Grubu bir hatta eşleyin (SAHNE sekmesi) ya da SAHNEGRUP ile hat atayın' });
+      message: t('{n} armatür hiçbir DALI hattına atanmamış', { n: S.unassigned.length }), fix: t('Grubu bir hatta eşleyin (SAHNE sekmesi) ya da SAHNEGRUP ile hat atayın') });
   }
   for (const s of scenes || []) {
     if (s.n > DALI_LIMITS.scenes) {
       out.push({ code: 'DALI.SAHNE', severity: 'warning', key: `sahne#${s.id || s.study}`, refs: { uids: [] }, clause: C102,
-        message: `"${s.study}" çalışmasında ${s.n} sahne — DALI kontrol cihazı en çok ${DALI_LIMITS.scenes} sahne (0–15) saklar`, fix: 'Sahne sayısını 16 ile sınırlayın' });
+        message: t('"{study}" çalışmasında {n} sahne — DALI kontrol cihazı en çok {max} sahne (0–15) saklar', { study: s.study, n: s.n, max: DALI_LIMITS.scenes }), fix: t('Sahne sayısını 16 ile sınırlayın') });
     }
   }
   return out;
