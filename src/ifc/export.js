@@ -18,6 +18,7 @@ import { StepWriter, stepStr, stepReal, stepInt, stepEnum, stepBool, ref, list, 
 import { ifcGuid, validIfcGuid } from './guid.js';
 import { IFC_CLASSES, psetsFor, CUSTOM_PSET } from './psets.js';
 import { parseStep } from './step.js';
+import { t, tOut } from '../i18n.js'; // IFC dosyasına yazılan varsayılan adlar: çıktı dili
 
 export const IFC_SCHEMA = 'IFC4';
 /** Dışa aktarılan ürün sınıfları (yeniden açma sayım karşılaştırmasında kullanılır) */
@@ -48,7 +49,7 @@ export function exportIfc(model, o = {}) {
   const usedGuids = new Set();
   const G = (key, role = '') => {
     const g = ifcGuid(key, role, seed);
-    if (usedGuids.has(g)) throw new Error(`GlobalId çakışması: ${key} ${role}`);
+    if (usedGuids.has(g)) throw new Error(t('GlobalId çakışması: {key} {role}', { key, role }));
     usedGuids.add(g);
     if (!role) guids.set(key, g);
     return stepStr(g);
@@ -78,15 +79,15 @@ export function exportIfc(model, o = {}) {
   const ctxBody = W.add('IFCGEOMETRICREPRESENTATIONSUBCONTEXT', [stepStr('Body'), stepStr('Model'), '*', '*', '*', '*', ref(ctx), '$', '.MODEL_VIEW.', '$']);
   const ctxAxis = W.add('IFCGEOMETRICREPRESENTATIONSUBCONTEXT', [stepStr('Axis'), stepStr('Model'), '*', '*', '*', '*', ref(ctx), '$', '.GRAPH_VIEW.', '$']);
   // ---- uzamsal yapı
-  const project = W.add('IFCPROJECT', [G('project'), oh, stepStr(o.projectName || 'VoltCAD projesi'), stepStr(o.projectDesc || null), '$', '$', '$', list([ref(ctx)]), ref(units)]);
+  const project = W.add('IFCPROJECT', [G('project'), oh, stepStr(o.projectName || tOut('VoltCAD projesi')), stepStr(o.projectDesc || null), '$', '$', '$', list([ref(ctx)]), ref(units)]);
   const sitePl = W.add('IFCLOCALPLACEMENT', ['$', ref(ax3())]);
-  const site = W.add('IFCSITE', [G('site'), oh, stepStr(o.siteName || 'Arsa'), '$', '$', ref(sitePl), '$', '$', '.ELEMENT.', '$', '$', '$', '$', '$']);
+  const site = W.add('IFCSITE', [G('site'), oh, stepStr(o.siteName || tOut('Arsa')), '$', '$', ref(sitePl), '$', '$', '.ELEMENT.', '$', '$', '$', '$', '$']);
   const bldPl = W.add('IFCLOCALPLACEMENT', [ref(sitePl), ref(ax3())]);
-  const building = W.add('IFCBUILDING', [G('building'), oh, stepStr(o.buildingName || 'Bina'), '$', '$', ref(bldPl), '$', '$', '.ELEMENT.', '$', '$', '$']);
+  const building = W.add('IFCBUILDING', [G('building'), oh, stepStr(o.buildingName || tOut('Bina')), '$', '$', ref(bldPl), '$', '$', '.ELEMENT.', '$', '$', '$']);
   const st = o.storey || {};
   const elev = Number.isFinite(+st.elevation) ? +st.elevation : 0;
   const stPl = W.add('IFCLOCALPLACEMENT', [ref(bldPl), ref(ax3(0, 0, elev))]);
-  const storey = W.add('IFCBUILDINGSTOREY', [G('storey'), oh, stepStr(st.name || 'Kat 1'), '$', '$', ref(stPl), '$', stepStr(st.longName || null), '.ELEMENT.', stepReal(elev)]);
+  const storey = W.add('IFCBUILDINGSTOREY', [G('storey'), oh, stepStr(st.name || tOut('Kat 1')), '$', '$', ref(stPl), '$', stepStr(st.longName || null), '.ELEMENT.', stepReal(elev)]);
   const relAgg = (key, whole, parts) => W.add('IFCRELAGGREGATES', [G(key, 'rel:agg'), oh, '$', '$', ref(whole), list(parts.map(ref))]);
   relAgg('project', project, [site]);
   relAgg('site', site, [building]);
@@ -167,7 +168,7 @@ export function exportIfc(model, o = {}) {
   const typeGroups = new Map(); // typeKey → {cls, pre, name, block, members: []}
   for (const it of items) {
     const C = IFC_CLASSES[it.cls];
-    if (!C && it.cls !== 'IfcSpace') { warnings.push(`Desteklenmeyen sınıf atlandı: ${it.cls}`); continue; }
+    if (!C && it.cls !== 'IfcSpace') { warnings.push(t('Desteklenmeyen sınıf atlandı: {cls}', { cls: it.cls })); continue; }
     const at = it.at || [0, 0, 0];
     const pl = W.add('IFCLOCALPLACEMENT', [ref(stPl), ref(ax3(at[0], at[1], at[2], it.rot || 0))]);
     const reps = [];
@@ -185,7 +186,7 @@ export function exportIfc(model, o = {}) {
       if (it.parent && byKey.has(it.parent)) { let a = children.get(it.parent); if (!a) children.set(it.parent, (a = [])); a.push(id); } else contained.push(id);
       if (o.types !== false && it.typeKey) {
         let g = typeGroups.get(it.typeKey);
-        if (!g) { g = { cls: it.cls, pre, name: it.typeName || C.label, block: it.p?.block || null, objectType: it.objectType || null, members: [] }; typeGroups.set(it.typeKey, g); }
+        if (!g) { g = { cls: it.cls, pre, name: it.typeName || tOut(C.label), block: it.p?.block || null, objectType: it.objectType || null, members: [] }; typeGroups.set(it.typeKey, g); }
         g.members.push(id);
       }
     }

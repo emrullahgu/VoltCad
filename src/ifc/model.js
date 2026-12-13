@@ -18,23 +18,24 @@
 import { parseStepSteps, isRef, num, str, enumOf } from './step.js';
 import { createGeometry } from './geom.js';
 import { buildBVH, intersectPlane, ringArea2D } from '../geom/bvh.js';
+import { N_ } from '../i18n.js'; // işçide çalışır: etiketler yalnız işaretlenir, arayüz gösterirken t() ile çevirir
 
-/** Eleman kategorileri: çizim katmanı, 3B rengi, Türkçe etiket */
+/** Eleman kategorileri: çizim katmanı, 3B rengi, Türkçe etiket (ileti kimliği; gösterimde t(label)) */
 export const CATEGORIES = Object.freeze({
-  wall: { label: 'Duvar', layer: 'IFC-DUVAR', color: '#cfc8b8', aci: 8, cut: true },
-  column: { label: 'Kolon', layer: 'IFC-KOLON', color: '#9aa4b0', aci: 9, cut: true },
-  slab: { label: 'Döşeme', layer: 'IFC-DOSEME', color: '#b8b8b8', aci: 253, cut: true },
-  roof: { label: 'Çatı', layer: 'IFC-CATI', color: '#a0665a', aci: 22, cut: false },
-  beam: { label: 'Kiriş', layer: 'IFC-KIRIS', color: '#8f9aa6', aci: 251, cut: false },
-  door: { label: 'Kapı', layer: 'IFC-KAPI', color: '#a87b4f', aci: 32, cut: true },
-  window: { label: 'Pencere', layer: 'IFC-PENCERE', color: '#8cc4e8', aci: 4, cut: true },
-  stair: { label: 'Merdiven / rampa', layer: 'IFC-MERDIVEN', color: '#b5a48a', aci: 42, cut: true },
-  railing: { label: 'Korkuluk', layer: 'IFC-KORKULUK', color: '#7a7a7a', aci: 250, cut: true },
-  furniture: { label: 'Mobilya / donatı', layer: 'IFC-MOBILYA', color: '#c9a66b', aci: 40, cut: false },
-  covering: { label: 'Kaplama', layer: 'IFC-KAPLAMA', color: '#d8d0c0', aci: 254, cut: false },
-  other: { label: 'Diğer', layer: 'IFC-DIGER', color: '#b0b0b0', aci: 8, cut: true },
-  space: { label: 'Mahal', layer: 'IFC-MAHAL', color: '#7fbf7f', aci: 3, cut: false },
-  opening: { label: 'Boşluk', layer: null, color: null, aci: 0, cut: false },
+  wall: { label: N_('Duvar'), layer: 'IFC-DUVAR', color: '#cfc8b8', aci: 8, cut: true },
+  column: { label: N_('Kolon'), layer: 'IFC-KOLON', color: '#9aa4b0', aci: 9, cut: true },
+  slab: { label: N_('Döşeme'), layer: 'IFC-DOSEME', color: '#b8b8b8', aci: 253, cut: true },
+  roof: { label: N_('Çatı'), layer: 'IFC-CATI', color: '#a0665a', aci: 22, cut: false },
+  beam: { label: N_('Kiriş'), layer: 'IFC-KIRIS', color: '#8f9aa6', aci: 251, cut: false },
+  door: { label: N_('Kapı'), layer: 'IFC-KAPI', color: '#a87b4f', aci: 32, cut: true },
+  window: { label: N_('Pencere'), layer: 'IFC-PENCERE', color: '#8cc4e8', aci: 4, cut: true },
+  stair: { label: N_('Merdiven / rampa'), layer: 'IFC-MERDIVEN', color: '#b5a48a', aci: 42, cut: true },
+  railing: { label: N_('Korkuluk'), layer: 'IFC-KORKULUK', color: '#7a7a7a', aci: 250, cut: true },
+  furniture: { label: N_('Mobilya / donatı'), layer: 'IFC-MOBILYA', color: '#c9a66b', aci: 40, cut: false },
+  covering: { label: N_('Kaplama'), layer: 'IFC-KAPLAMA', color: '#d8d0c0', aci: 254, cut: false },
+  other: { label: N_('Diğer'), layer: 'IFC-DIGER', color: '#b0b0b0', aci: 8, cut: true },
+  space: { label: N_('Mahal'), layer: 'IFC-MAHAL', color: '#7fbf7f', aci: 3, cut: false },
+  opening: { label: N_('Boşluk'), layer: null, color: null, aci: 0, cut: false },
 });
 const TYPE_CAT = [
   [/^IFCWALL|^IFCCURTAINWALL/, 'wall'], [/^IFCCOLUMN/, 'column'], [/^IFCSLAB|^IFCFOOTING|^IFCPILE/, 'slab'], [/^IFCROOF/, 'roof'],
