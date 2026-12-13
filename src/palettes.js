@@ -12,12 +12,13 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
+import { t } from './i18n.js';
 
 export const PALETTE_FORMAT = 'voltcad-palettes';
 export const PALETTE_VERSION = 1;
 export const STORAGE_KEYS = { palettes: 'voltcad.palettes', shortcuts: 'voltcad.shortcuts' };
 export const LIMITS = { palettes: 50, items: 300, label: 60, name: 60, macro: 20000, blockJson: 1_000_000, deps: 200, shortcuts: 200 };
-export const ITEM_KINDS = { macro: 'Komut / makro', symbol: 'Sembol', block: 'Blok', preset: 'Katman / renk' };
+export const ITEM_KINDS = { macro: t('Komut / makro'), symbol: t('Sembol'), block: t('Blok'), preset: t('Katman / renk') };
 
 /** Sembol kategorisi katmanlarının renkleri (editor.js sembol aracıyla aynı uygulama kabulü) + linye katmanı (main.js) */
 export const LAYER_COLORS = { 'E-PRIZ': '#ff7f00', 'E-AYDINLATMA': '#ffff00', 'E-PANO': '#ff00ff', 'E-ZAYIF-AKIM': '#00ffff', 'E-TEK-HAT': '#ffffff', 'E-TOPRAKLAMA': '#00ff00', [LINYE_LAYER]: '#ff5050' };
@@ -104,9 +105,9 @@ function cleanBlock(b) {
  */
 export function serializeBlock(doc, name) {
   const root = doc.blocks.get(name);
-  if (!root) throw new Error(`blok bulunamadı: ${name}`);
+  if (!root) throw new Error(t('blok bulunamadı: {name}', { name }));
   if (/^\*/.test(name)) throw new Error('anonim bloklar (*…) palete eklenemez');
-  if ((root.flags & 12) || root._xref) throw new Error('dış referans (XREF) blokları palete eklenemez');
+  if ((root.flags & 12) || root._xref) throw new Error(t('dış referans (XREF) blokları palete eklenemez'));
   const payload = cleanBlock(root);
   const deps = [], seen = new Set([name]), missing = [];
   const queue = refsOf(root.entities);
@@ -116,7 +117,7 @@ export function serializeBlock(doc, name) {
     seen.add(n);
     const b = doc.blocks.get(n);
     if (!b) { missing.push(n); continue; }
-    if (deps.length >= LIMITS.deps) throw new Error(`çok fazla iç içe blok (>${LIMITS.deps})`);
+    if (deps.length >= LIMITS.deps) throw new Error(t('çok fazla iç içe blok (>{n})', { n: LIMITS.deps }));
     deps.push(cleanBlock(b));
     queue.push(...refsOf(b.entities));
   }
@@ -128,16 +129,16 @@ export function serializeBlock(doc, name) {
   payload.units = Number.isInteger(doc.units) ? doc.units : 0;
   if (missing.length) payload.missing = missing;
   const size = JSON.stringify(payload).length;
-  if (size > LIMITS.blockJson) throw new Error(`blok çok büyük (${Math.round(size / 1024)} KB > ${Math.round(LIMITS.blockJson / 1024)} KB)`);
+  if (size > LIMITS.blockJson) throw new Error(t('blok çok büyük ({size} KB > {max} KB)', { size: Math.round(size / 1024), max: Math.round(LIMITS.blockJson / 1024) }));
   return payload;
 }
 
 /** İçe aktarılan / depodan okunan blok yükünü denetler (geçersizse null) */
 export function sanitizeBlockPayload(b, warn = () => {}) {
-  if (!b || typeof b !== 'object' || typeof b.name !== 'string' || !b.name || /^\*/.test(b.name) || !Array.isArray(b.entities)) { warn('geçersiz blok yükü atlandı'); return null; }
+  if (!b || typeof b !== 'object' || typeof b.name !== 'string' || !b.name || /^\*/.test(b.name) || !Array.isArray(b.entities)) { warn(t('geçersiz blok yükü atlandı')); return null; }
   let size;
-  try { size = JSON.stringify(b).length; } catch { warn(`blok "${b.name}" JSON'a dönüştürülemedi`); return null; }
-  if (size > LIMITS.blockJson) { warn(`blok "${b.name}" çok büyük (${Math.round(size / 1024)} KB)`); return null; }
+  try { size = JSON.stringify(b).length; } catch { warn(t('blok "{name}" JSON\'a dönüştürülemedi', { name: b.name })); return null; }
+  if (size > LIMITS.blockJson) { warn(t('blok "{name}" çok büyük ({size} KB)', { name: b.name, size: Math.round(size / 1024) })); return null; }
   const blk = (x) => (x && typeof x.name === 'string' && x.name && Array.isArray(x.entities) ? cleanBlock(x) : null);
   const out = blk(b);
   out.deps = (Array.isArray(b.deps) ? b.deps : []).slice(0, LIMITS.deps).map(blk).filter(Boolean);
@@ -203,7 +204,7 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
  * 18 (AU), 19 (ışık yılı), 20 (parsek) ve 0 (birimsiz) çevrilmez.
  */
 export const UNIT_MM = { 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100, 15: 1e4, 16: 1e5, 17: 1e12 };
-export const UNIT_NAMES = { 0: 'birimsiz', 1: 'inç', 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: 'mil (0,001 in)', 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: 'ışık yılı', 20: 'pc' };
+export const UNIT_NAMES = { 0: t('birimsiz'), 1: t('inç'), 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: t('mil (0,001 in)'), 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: t('ışık yılı'), 20: 'pc' };
 /** Kaynak çizim biriminden hedef birime ölçek (biri bilinmiyor / birimsiz ise 1) */
 export function unitFactor(from, to) {
   const a = UNIT_MM[from], b = UNIT_MM[to];
@@ -260,17 +261,17 @@ export function blockPreviewSvg(payload, size = 40) {
 // ---------------------------------------------------------------- öğe / palet doğrulama
 /** Tek öğeyi doğrular ve temizler; geçersizse null (uyarı warn ile bildirilir) */
 export function sanitizeItem(it, warn = () => {}) {
-  if (!it || typeof it !== 'object') { warn('geçersiz öğe atlandı'); return null; }
+  if (!it || typeof it !== 'object') { warn(t('geçersiz öğe atlandı')); return null; }
   const base = { id: typeof it.id === 'string' && ID_RE.test(it.id) ? it.id : newId('i'), kind: it.kind, label: oneLine(it.label, LIMITS.label) };
   switch (it.kind) {
     case 'macro': {
       const macro = str(it.macro, LIMITS.macro).replace(/\r\n?/g, '\n');
-      if (!macro.trim()) { warn(`boş makro atlandı (${base.label || 'adsız'})`); return null; }
+      if (!macro.trim()) { warn(t('boş makro atlandı ({label})', { label: base.label || t('adsız') })); return null; }
       return { ...base, label: base.label || oneLine(macro.split('\n').find((l) => l.trim()) || 'Makro', LIMITS.label), macro };
     }
     case 'symbol': {
       const symbol = oneLine(it.symbol, 80).toUpperCase();
-      if (!isKnownSymbol(symbol)) { warn(`bilinmeyen sembol atlandı: ${symbol || '?'}`); return null; }
+      if (!isKnownSymbol(symbol)) { warn(t('bilinmeyen sembol atlandı: {symbol}', { symbol: symbol || '?' })); return null; }
       return { ...base, label: base.label || symbolLabel(symbol), symbol };
     }
     case 'block': {
@@ -282,17 +283,17 @@ export function sanitizeItem(it, warn = () => {}) {
     }
     case 'preset': {
       const layer = typeof it.layer === 'string' ? it.layer.trim() : '';
-      if (!layerNameOk(layer)) { warn(`geçersiz katman adı atlandı: ${layer || '?'}`); return null; }
+      if (!layerNameOk(layer)) { warn(t('geçersiz katman adı atlandı: {layer}', { layer: layer || '?' })); return null; }
       return { ...base, label: base.label || layer, layer, color: aci(it.color), layerColor: hexColor(it.layerColor) || LAYER_COLORS[layer] || '#ffffff' };
     }
-    default: warn(`bilinmeyen öğe türü atlandı: ${String(it.kind)}`); return null;
+    default: warn(t('bilinmeyen öğe türü atlandı: {kind}', { kind: String(it.kind) })); return null;
   }
 }
 
 export function sanitizePalette(p, warn = () => {}) {
-  if (!p || typeof p !== 'object') { warn('geçersiz palet atlandı'); return null; }
+  if (!p || typeof p !== 'object') { warn(t('geçersiz palet atlandı')); return null; }
   const items = (Array.isArray(p.items) ? p.items : []);
-  if (items.length > LIMITS.items) warn(`"${p.name}": ${items.length - LIMITS.items} öğe sınır nedeniyle atlandı`);
+  if (items.length > LIMITS.items) warn(t('"{name}": {n} öğe sınır nedeniyle atlandı', { name: p.name, n: items.length - LIMITS.items }));
   return { id: typeof p.id === 'string' && ID_RE.test(p.id) ? p.id : newId('p'), name: oneLine(p.name, LIMITS.name) || 'Palet', items: items.slice(0, LIMITS.items).map((x) => sanitizeItem(x, warn)).filter(Boolean) };
 }
 
@@ -309,7 +310,7 @@ function dedupeIds(palettes, taken = new Set(), idMap = {}) {
 /** Depo nesnesini doğrular → { palettes, active } (geçersizse null) */
 export function sanitizeStore(o, warn = () => {}) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.palettes)) return null;
-  if (o.palettes.length > LIMITS.palettes) warn(`${o.palettes.length - LIMITS.palettes} palet sınır nedeniyle atlandı`);
+  if (o.palettes.length > LIMITS.palettes) warn(t('{n} palet sınır nedeniyle atlandı', { n: o.palettes.length - LIMITS.palettes }));
   const palettes = o.palettes.slice(0, LIMITS.palettes).map((p) => sanitizePalette(p, warn)).filter(Boolean);
   dedupeIds(palettes);
   const active = palettes.some((p) => p.id === o.active) ? o.active : palettes[0]?.id ?? null;
@@ -324,27 +325,27 @@ const pre = (id, label, layer) => ({ id: 'd_' + id, kind: 'preset', label, layer
 /** Varsayılan "Elektrik" ve "Sık komutlar" paletleri (her çağrıda yeni kopya) */
 export function defaultPalettes() {
   const el = [
-    pre('k_priz', 'Priz katmanı', 'E-PRIZ'),
+    pre('k_priz', t('Priz katmanı'), 'E-PRIZ'),
     ...['VC_PRIZ_TOPRAKLI', 'VC_PRIZ_CIFT', 'VC_PRIZ_ETANJ', 'VC_PRIZ_TRIFAZE'].map(sym),
-    pre('k_ayd', 'Aydınlatma katmanı', 'E-AYDINLATMA'),
+    pre('k_ayd', t('Aydınlatma katmanı'), 'E-AYDINLATMA'),
     ...['VC_ANAHTAR', 'VC_ANAHTAR_KOMUTATOR', 'VC_ANAHTAR_VAVIEN', 'VC_BUTON', 'VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_APLIK', 'VC_ACIL_AYD'].map(sym),
     ...['VC_TALI_PANO', 'VC_ANA_PANO', 'VC_BUAT', 'VC_DATA', 'VC_TV', 'VC_DUMAN', 'VC_TOPRAKLAMA'].map(sym),
-    mac('linye', 'Linye çiz', `; ${LINYE_LAYER} katmanı yoksa oluştur (ACI 1), geçerli yap, polyline çiz\n(if (not (tblsearch "LAYER" "${LINYE_LAYER}")) (command "-LAYER" "M" "${LINYE_LAYER}" "C" "1" "${LINYE_LAYER}" ""))\n-LAYER S ${LINYE_LAYER}\nPL`),
-    mac('devre', 'Devre ata', 'DEVRE'), mac('pano', 'Pano cetveli', 'PANO'), mac('metraj', 'Metraj', 'METRAJ'),
-    mac('ayd', 'Aydınlatma hesabı', 'AYD'), mac('rapor', 'Hesap raporu', 'RAPOR'), mac('antet', 'Antet', 'ANTET'),
+    mac('linye', t('Linye çiz'), `; ${LINYE_LAYER} katmanı yoksa oluştur (ACI 1), geçerli yap, polyline çiz\n(if (not (tblsearch "LAYER" "${LINYE_LAYER}")) (command "-LAYER" "M" "${LINYE_LAYER}" "C" "1" "${LINYE_LAYER}" ""))\n-LAYER S ${LINYE_LAYER}\nPL`),
+    mac('devre', t('Devre ata'), 'DEVRE'), mac('pano', t('Pano cetveli'), 'PANO'), mac('metraj', t('Metraj'), 'METRAJ'),
+    mac('ayd', t('Aydınlatma hesabı'), 'AYD'), mac('rapor', t('Hesap raporu'), 'RAPOR'), mac('antet', t('Antet'), 'ANTET'),
   ];
-  const cmds = [['L', 'Çizgi'], ['PL', 'Polyline'], ['REC', 'Dikdörtgen'], ['C', 'Daire'], ['A', 'Yay'], ['T', 'Yazı'], ['DLI', 'Doğrusal ölçü'], ['DAL', 'Hizalı ölçü'],
-    ['M', 'Taşı'], ['CO', 'Kopyala'], ['RO', 'Döndür'], ['SC', 'Ölçekle'], ['MI', 'Aynala'], ['O', 'Ötele'], ['TR', 'Kırp'], ['EX', 'Uzat'], ['F', 'Yuvarla'],
-    ['H', 'Tarama'], ['AA', 'Alan'], ['DI', 'Mesafe'], ['Z', 'Tümünü göster']];
+  const cmds = [['L', t('Çizgi')], ['PL', t('Polyline')], ['REC', t('Dikdörtgen')], ['C', t('Daire')], ['A', t('Yay')], ['T', t('Yazı')], ['DLI', t('Doğrusal ölçü')], ['DAL', t('Hizalı ölçü')],
+    ['M', t('Taşı')], ['CO', t('Kopyala')], ['RO', t('Döndür')], ['SC', t('Ölçekle')], ['MI', t('Aynala')], ['O', t('Ötele')], ['TR', t('Kırp')], ['EX', t('Uzat')], ['F', t('Yuvarla')],
+    ['H', t('Tarama')], ['AA', t('Alan')], ['DI', t('Mesafe')], ['Z', t('Tümünü göster')]];
   const sik = [
     ...cmds.map(([c, l]) => mac('c_' + c.toLowerCase(), `${l} (${c})`, c)),
-    mac('a3', 'A3 çerçeve 420×297 mm', '; ISO 216 A3 kâğıt boyutu 420 × 297 mm (1:1), sol alt köşe 0,0 — mm, çizim birimine (INSUNITS) çevrilir\n'
+    mac('a3', t('A3 çerçeve 420×297 mm'), '; ISO 216 A3 kâğıt boyutu 420 × 297 mm (1:1), sol alt köşe 0,0 — mm, çizim birimine (INSUNITS) çevrilir\n'
       + `(setq vc_mm (cdr (assoc (getvar "INSUNITS") '(${Object.entries(UNIT_MM).map(([k, v]) => `(${k} . ${Number.isInteger(v) ? v + '.0' : v})`).join(' ')}))))\n`
       + '(if (not vc_mm) (progn (setq vc_mm 1.0) (princ "\\nA3: çizim birimi birimsiz/çevrilemez, 1 birim = 1 mm alındı")))\n'
       + '(command "RECTANG" "0,0" (list (/ 420.0 vc_mm) (/ 297.0 vc_mm)))\nZOOM E'),
-    mac('sayi', 'Nesne sayısı (LISP)', '(setq ss (ssget "X"))\n(princ (strcat "\\nÇizimdeki nesne sayısı: " (itoa (if ss (sslength ss) 0))))'),
+    mac('sayi', t('Nesne sayısı (LISP)'), '(setq ss (ssget "X"))\n(princ (strcat "\\nÇizimdeki nesne sayısı: " (itoa (if ss (sslength ss) 0))))'),
   ];
-  return [{ id: 'pal_elektrik', name: 'Elektrik', items: el }, { id: 'pal_sik', name: 'Sık komutlar', items: sik }];
+  return [{ id: 'pal_elektrik', name: t('Elektrik'), items: el }, { id: 'pal_sik', name: t('Sık komutlar'), items: sik }];
 }
 export function defaultStore() { const palettes = defaultPalettes(); return { palettes, active: palettes[0].id }; }
 
@@ -355,13 +356,13 @@ export function loadAll(storage) {
   let store = null, shortcuts = [];
   try {
     const raw = storage?.getItem(STORAGE_KEYS.palettes);
-    if (raw) { store = sanitizeStore(JSON.parse(raw), (w) => warnings.push(w)); if (!store) warnings.push('palet verisi okunamadı; varsayılan paletler yüklendi'); }
-  } catch { warnings.push('palet verisi bozuk; varsayılan paletler yüklendi'); store = null; }
+    if (raw) { store = sanitizeStore(JSON.parse(raw), (w) => warnings.push(w)); if (!store) warnings.push(t('palet verisi okunamadı; varsayılan paletler yüklendi')); }
+  } catch { warnings.push(t('palet verisi bozuk; varsayılan paletler yüklendi')); store = null; }
   if (!store) store = defaultStore();
   try {
     const raw = storage?.getItem(STORAGE_KEYS.shortcuts);
     if (raw) shortcuts = sanitizeShortcuts(JSON.parse(raw), (w) => warnings.push(w));
-  } catch { warnings.push('kısayol verisi bozuk; kısayollar sıfırlandı'); shortcuts = []; }
+  } catch { warnings.push(t('kısayol verisi bozuk; kısayollar sıfırlandı')); shortcuts = []; }
   return { store, shortcuts, warnings };
 }
 /** → { ok, error? } (ör. tarayıcı depolama kotası doldu) */
@@ -370,7 +371,7 @@ export function saveAll(storage, store, shortcuts) {
     storage.setItem(STORAGE_KEYS.palettes, JSON.stringify({ format: PALETTE_FORMAT, version: PALETTE_VERSION, active: store.active, palettes: store.palettes }));
     storage.setItem(STORAGE_KEYS.shortcuts, JSON.stringify(shortcuts));
     return { ok: true };
-  } catch (err) { return { ok: false, error: /quota/i.test(String(err?.name) + String(err?.message)) ? 'tarayıcı depolama alanı doldu (büyük blok öğelerini silin)' : String(err?.message || err) }; }
+  } catch (err) { return { ok: false, error: /quota/i.test(String(err?.name) + String(err?.message)) ? t('tarayıcı depolama alanı doldu (büyük blok öğelerini silin)') : String(err?.message || err) }; }
 }
 
 // ---------------------------------------------------------------- dışa / içe aktarma
@@ -384,16 +385,16 @@ export function exportPalettes(store, shortcuts = [], { onlyId = null } = {}) {
 /** Dosya metnini çözümler → { palettes, shortcuts, warnings } ; tanınmayan biçimde hata fırlatır */
 export function parsePaletteFile(text) {
   let o;
-  try { o = JSON.parse(String(text).replace(/^﻿/, '')); } catch (err) { throw new Error('JSON okunamadı: ' + err.message); }
+  try { o = JSON.parse(String(text).replace(/^﻿/, '')); } catch (err) { throw new Error(t('JSON okunamadı: {msg}', { msg: err.message })); }
   const warnings = [];
   const warn = (w) => warnings.push(w);
   let list;
   if (o && o.format === PALETTE_FORMAT && Array.isArray(o.palettes)) {
-    if (o.version > PALETTE_VERSION) warn(`dosya daha yeni bir sürümle (v${o.version}) yazılmış; tanınmayan alanlar yok sayıldı`);
+    if (o.version > PALETTE_VERSION) warn(t('dosya daha yeni bir sürümle (v{version}) yazılmış; tanınmayan alanlar yok sayıldı', { version: o.version }));
     list = o.palettes;
   } else if (o && typeof o.name === 'string' && Array.isArray(o.items)) list = [o]; // tek palet nesnesi
-  else throw new Error('VoltCAD palet dosyası değil (format: "voltcad-palettes" bekleniyordu)');
-  if (list.length > LIMITS.palettes) warn(`${list.length - LIMITS.palettes} palet sınır nedeniyle atlandı`);
+  else throw new Error(t('VoltCAD palet dosyası değil (format: "voltcad-palettes" bekleniyordu)'));
+  if (list.length > LIMITS.palettes) warn(t('{n} palet sınır nedeniyle atlandı', { n: list.length - LIMITS.palettes }));
   const palettes = list.slice(0, LIMITS.palettes).map((p) => sanitizePalette(p, warn)).filter(Boolean);
   const shortcuts = Array.isArray(o.shortcuts) ? sanitizeShortcuts(o.shortcuts, warn) : [];
   return { palettes, shortcuts, warnings };
@@ -435,7 +436,7 @@ export function parseMacro(text) {
     li++;
     if (!line || line.startsWith(';')) continue;
     if (/^\*\^[Cc]/.test(line)) { errors.push({ line: lineNo, msg: 'yinelenen makro (*^C^C) desteklenmez' }); continue; }
-    if (/^\$[A-Za-z]+=/.test(line)) { errors.push({ line: lineNo, msg: 'DIESEL / menü ifadeleri ($M=…) desteklenmez' }); continue; }
+    if (/^\$[A-Za-z]+=/.test(line)) { errors.push({ line: lineNo, msg: t('DIESEL / menü ifadeleri ($M=…) desteklenmez') }); continue; }
     let cui = false;
     const pre = /^(?:\^[CcPp])+/.exec(line);
     if (pre) {
@@ -448,7 +449,7 @@ export function parseMacro(text) {
       // LISP: parantezler dengelenene kadar sonraki satırları da al
       let buf = line, r = lispSpan(buf, 0);
       while ((r.depth > 0 || r.inStr) && li < lines.length) { buf += '\n' + lines[li].t; li++; r = lispSpan(buf, 0); }
-      if (r.depth !== 0 || r.inStr) { errors.push({ line: lineNo, msg: r.inStr ? 'kapanmamış tırnak (")' : r.depth > 0 ? 'kapanmamış parantez' : 'fazladan ")"' }); continue; }
+      if (r.depth !== 0 || r.inStr) { errors.push({ line: lineNo, msg: r.inStr ? t('kapanmamış tırnak (")') : r.depth > 0 ? t('kapanmamış parantez') : t('fazladan ")"') }); continue; }
       steps.push({ t: 'lisp', src: buf.slice(0, r.end), line: lineNo });
       const rest = buf.slice(r.end).trim();
       if (rest && !rest.startsWith(';')) lines.splice(li, 0, { t: rest, no: lines[li - 1].no }); // aynı satırda kalan metin ayrı satır gibi işlenir
@@ -460,7 +461,7 @@ export function parseMacro(text) {
     if (cui && toks.length > 1 && toks.slice(1).every((x) => x === '')) toks = toks.slice(0, 1); // "_LINE;" → tek (etkileşimli) komut
     if (!toks.length) continue;
     const t0 = toks[0];
-    if (typeof t0 !== 'string' && !t0.lisp) { errors.push({ line: lineNo, msg: 'satır komut adıyla başlamalı ("\\" yalnız komut bağımsız değişkeni olarak kullanılabilir)' }); continue; }
+    if (typeof t0 !== 'string' && !t0.lisp) { errors.push({ line: lineNo, msg: t('satır komut adıyla başlamalı ("\\" yalnız komut bağımsız değişkeni olarak kullanılabilir)') }); continue; }
     if (toks.length === 1 && typeof t0 === 'string' && t0 !== '') steps.push({ t: 'word', text: cui ? t0.replace(/^[_.']+/, '') : t0, line: lineNo });
     else if (toks.length === 1 && t0.lisp) steps.push({ t: 'lisp', src: t0.lisp, line: lineNo });
     else steps.push({ t: 'script', tokens: toks, line: lineNo });
@@ -491,7 +492,7 @@ function tokenize(line, cui) {
     const c = line[i];
     if (cur === '' && c === '(') {
       const r = lispSpan(line, i);
-      if (r.depth !== 0 || r.inStr) return { error: r.inStr ? 'kapanmamış tırnak (")' : r.depth > 0 ? 'kapanmamış parantez' : 'fazladan ")"' };
+      if (r.depth !== 0 || r.inStr) return { error: r.inStr ? t('kapanmamış tırnak (")') : r.depth > 0 ? t('kapanmamış parantez') : t('fazladan ")"') };
       toks.push({ lisp: line.slice(i, r.end) });
       i = r.end;
       if (i < line.length && isSep(line[i])) i++;
@@ -500,11 +501,11 @@ function tokenize(line, cui) {
     if (!cui && cur === '' && c === '"') {
       let j = i + 1, s = '';
       for (; j < line.length; j++) { if (line[j] === '"') { if (line[j + 1] === '"') { s += '"'; j++; continue; } break; } s += line[j]; }
-      if (j >= line.length) return { error: 'kapanmamış tırnak (")' };
+      if (j >= line.length) return { error: t('kapanmamış tırnak (")') };
       toks.push(s);
       i = j + 1;
       if (i < line.length && isSep(line[i])) i++;
-      else if (i < line.length) return { error: 'tırnaktan sonra boşluk bekleniyordu' };
+      else if (i < line.length) return { error: t('tırnaktan sonra boşluk bekleniyordu') };
       continue;
     }
     if (cui && c === '\\') { if (cur !== '') { toks.push(cur); cur = ''; } toks.push({ pause: true }); i++; continue; }
@@ -522,12 +523,12 @@ export const isValueWord = (w) => /^[@*]?[-+]?(\d|\.\d)/.test(w) || /^@\*?[-+]?(
 export function describeMacro(text) {
   const { steps, errors } = parseMacro(text);
   const d = steps.map((s) => {
-    if (s.t === 'cancel') return 'iptal (^C)';
+    if (s.t === 'cancel') return t('iptal (^C)');
     if (s.t === 'lisp') return 'LISP ' + s.src.replace(/\s+/g, ' ').slice(0, 40);
-    if (s.t === 'word') return (isValueWord(s.text) ? 'değer ' : 'komut ') + s.text;
-    return 'betik ' + s.tokens.map((t) => (typeof t === 'string' ? (t === '' ? '↵' : t) : t.pause ? '\\' : '(…)')).join(' ');
+    if (s.t === 'word') return (isValueWord(s.text) ? t('değer {text}', { text: s.text }) : t('komut {text}', { text: s.text }));
+    return t('betik {steps}', { steps: s.tokens.map((t) => (typeof t === 'string' ? (t === '' ? '↵' : t) : t.pause ? '\\' : '(…)')).join(' ') });
   });
-  return { steps: d, errors: errors.map((e) => `satır ${e.line}: ${e.msg}`) };
+  return { steps: d, errors: errors.map((e) => t('satır {line}: {msg}', { line: e.line, msg: e.msg })) };
 }
 
 // ---------------------------------------------------------------- klavye kısayolları
@@ -536,24 +537,24 @@ export function describeMacro(text) {
  * (e.key.toLowerCase()) denetlediğinden Ctrl+Shift+O/P/Y/F da aynı işi yapar; bunlar da ayrılmıştır.
  */
 export const RESERVED_SHORTCUTS = {
-  'Ctrl+O': 'Dosya aç', 'Ctrl+Shift+O': 'Dosya aç', 'Ctrl+S': 'DXF kaydet', 'Ctrl+Shift+S': 'Farklı kaydet (DXF)', 'Ctrl+P': 'Ölçekli PDF / yazdır', 'Ctrl+Shift+P': 'Ölçekli PDF / yazdır',
-  'Ctrl+Z': 'Geri al', 'Ctrl+Shift+Z': 'Yinele', 'Ctrl+Y': 'Yinele', 'Ctrl+Shift+Y': 'Yinele', 'Ctrl+A': 'Tümünü seç', 'Ctrl+Shift+A': 'Grup seçimi aç/kapat (PICKSTYLE)', 'Ctrl+F': 'Yazı bul', 'Ctrl+Shift+F': 'Yazı bul',
-  Esc: 'İptal', Del: 'Seçimi sil', Backspace: 'Seçimi sil', Enter: 'Komutu bitir / yinele', Space: 'Enter · Boşluk+sürükle: kaydır', Tab: 'Otomatik tamamlama',
-  Up: 'Komut geçmişi', Down: 'Komut geçmişi',
-  F3: 'Nesne yakalama (OSNAP)', F7: 'Izgara', F8: 'ORTHO', F10: 'POLAR', F11: 'OTRACK', F12: 'Dinamik giriş (DYN)',
+  'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('DXF kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet (DXF)'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
+  'Ctrl+Z': t('Geri al'), 'Ctrl+Shift+Z': t('Yinele'), 'Ctrl+Y': t('Yinele'), 'Ctrl+Shift+Y': t('Yinele'), 'Ctrl+A': t('Tümünü seç'), 'Ctrl+Shift+A': t('Grup seçimi aç/kapat (PICKSTYLE)'), 'Ctrl+F': t('Yazı bul'), 'Ctrl+Shift+F': t('Yazı bul'),
+  Esc: t('İptal'), Del: t('Seçimi sil'), Backspace: t('Seçimi sil'), Enter: t('Komutu bitir / yinele'), Space: t('Enter · Boşluk+sürükle: kaydır'), Tab: t('Otomatik tamamlama'),
+  Up: t('Komut geçmişi'), Down: t('Komut geçmişi'),
+  F3: t('Nesne yakalama (OSNAP)'), F7: t('Izgara'), F8: 'ORTHO', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
 };
 /** Tarayıcı / işletim sistemi ve metin düzenleme kısayolları — sayfa tarafından güvenle ele geçirilemez veya beklenen davranışı bozar */
 export const SYSTEM_SHORTCUTS = {
-  'Ctrl+C': 'Kopyala', 'Ctrl+V': 'Yapıştır', 'Ctrl+X': 'Kes', 'Ctrl+Ins': 'Kopyala', 'Shift+Ins': 'Yapıştır', 'Shift+Del': 'Kes',
-  'Ctrl+Backspace': 'Sözcük sil', 'Ctrl+Del': 'Sözcük sil', 'Ctrl+Left': 'Sözcük atla', 'Ctrl+Right': 'Sözcük atla', 'Ctrl+Shift+Left': 'Sözcük seç', 'Ctrl+Shift+Right': 'Sözcük seç',
-  'Ctrl+W': 'Sekmeyi kapat', 'Ctrl+Shift+W': 'Pencereyi kapat', 'Ctrl+F4': 'Sekmeyi kapat', 'Alt+F4': 'Pencereyi kapat', 'Ctrl+T': 'Yeni sekme', 'Ctrl+Shift+T': 'Kapatılan sekmeyi aç',
-  'Ctrl+N': 'Yeni pencere', 'Ctrl+Shift+N': 'Gizli pencere', 'Ctrl+Tab': 'Sonraki sekme', 'Ctrl+Shift+Tab': 'Önceki sekme', 'Ctrl+PgUp': 'Önceki sekme', 'Ctrl+PgDn': 'Sonraki sekme',
-  'Ctrl+R': 'Sayfayı yenile', 'Ctrl+Shift+R': 'Sayfayı yenile', F5: 'Sayfayı yenile', 'Ctrl+F5': 'Sayfayı yenile', 'Shift+F5': 'Sayfayı yenile', F1: 'Tarayıcı yardımı',
-  'Ctrl+L': 'Adres çubuğu', 'Alt+D': 'Adres çubuğu', F6: 'Adres çubuğu', 'Alt+Left': 'Geri (uygulamadan çıkar)', 'Alt+Right': 'İleri', 'Alt+Home': 'Ana sayfa',
-  'Alt+F': 'Tarayıcı menüsü', 'Alt+E': 'Tarayıcı menüsü', 'Alt+Space': 'Pencere menüsü', 'Alt+Tab': 'Pencere geçişi', 'Alt+Shift+Tab': 'Pencere geçişi', 'Ctrl+Esc': 'Başlat menüsü',
-  'Ctrl+Shift+I': 'Geliştirici araçları', 'Ctrl+Shift+J': 'Geliştirici konsolu', 'Ctrl+Shift+C': 'Öğe denetimi', 'Ctrl+Shift+Del': 'Tarama verilerini temizle', 'Ctrl+Q': 'Çıkış', 'Ctrl+Shift+Q': 'Çıkış',
-  'Ctrl+Plus': 'Sayfa yakınlaştır', 'Ctrl+Shift+Plus': 'Sayfa yakınlaştır', 'Ctrl+=': 'Sayfa yakınlaştır', 'Ctrl+-': 'Sayfa uzaklaştır', 'Ctrl+0': 'Sayfa yakınlığını sıfırla', 'Ctrl+Num+': 'Sayfa yakınlaştır', 'Ctrl+Num-': 'Sayfa uzaklaştır', 'Ctrl+Num0': 'Sayfa yakınlığını sıfırla',
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`Ctrl+${n}`, `${n}. sekmeye geç`])),
+  'Ctrl+C': t('Kopyala'), 'Ctrl+V': t('Yapıştır'), 'Ctrl+X': t('Kes'), 'Ctrl+Ins': t('Kopyala'), 'Shift+Ins': t('Yapıştır'), 'Shift+Del': t('Kes'),
+  'Ctrl+Backspace': t('Sözcük sil'), 'Ctrl+Del': t('Sözcük sil'), 'Ctrl+Left': t('Sözcük atla'), 'Ctrl+Right': t('Sözcük atla'), 'Ctrl+Shift+Left': t('Sözcük seç'), 'Ctrl+Shift+Right': t('Sözcük seç'),
+  'Ctrl+W': t('Sekmeyi kapat'), 'Ctrl+Shift+W': t('Pencereyi kapat'), 'Ctrl+F4': t('Sekmeyi kapat'), 'Alt+F4': t('Pencereyi kapat'), 'Ctrl+T': t('Yeni sekme'), 'Ctrl+Shift+T': t('Kapatılan sekmeyi aç'),
+  'Ctrl+N': t('Yeni pencere'), 'Ctrl+Shift+N': t('Gizli pencere'), 'Ctrl+Tab': t('Sonraki sekme'), 'Ctrl+Shift+Tab': t('Önceki sekme'), 'Ctrl+PgUp': t('Önceki sekme'), 'Ctrl+PgDn': t('Sonraki sekme'),
+  'Ctrl+R': t('Sayfayı yenile'), 'Ctrl+Shift+R': t('Sayfayı yenile'), F5: t('Sayfayı yenile'), 'Ctrl+F5': t('Sayfayı yenile'), 'Shift+F5': t('Sayfayı yenile'), F1: t('Tarayıcı yardımı'),
+  'Ctrl+L': t('Adres çubuğu'), 'Alt+D': t('Adres çubuğu'), F6: t('Adres çubuğu'), 'Alt+Left': t('Geri (uygulamadan çıkar)'), 'Alt+Right': t('İleri'), 'Alt+Home': t('Ana sayfa'),
+  'Alt+F': t('Tarayıcı menüsü'), 'Alt+E': t('Tarayıcı menüsü'), 'Alt+Space': t('Pencere menüsü'), 'Alt+Tab': t('Pencere geçişi'), 'Alt+Shift+Tab': t('Pencere geçişi'), 'Ctrl+Esc': t('Başlat menüsü'),
+  'Ctrl+Shift+I': t('Geliştirici araçları'), 'Ctrl+Shift+J': t('Geliştirici konsolu'), 'Ctrl+Shift+C': t('Öğe denetimi'), 'Ctrl+Shift+Del': t('Tarama verilerini temizle'), 'Ctrl+Q': t('Çıkış'), 'Ctrl+Shift+Q': t('Çıkış'),
+  'Ctrl+Plus': t('Sayfa yakınlaştır'), 'Ctrl+Shift+Plus': t('Sayfa yakınlaştır'), 'Ctrl+=': t('Sayfa yakınlaştır'), 'Ctrl+-': t('Sayfa uzaklaştır'), 'Ctrl+0': t('Sayfa yakınlığını sıfırla'), 'Ctrl+Num+': t('Sayfa yakınlaştır'), 'Ctrl+Num-': t('Sayfa uzaklaştır'), 'Ctrl+Num0': t('Sayfa yakınlığını sıfırla'),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`Ctrl+${n}`, t('{n}. sekmeye geç', { n })])),
 };
 
 const NAMED_KEYS = { ' ': 'Space', Spacebar: 'Space', Escape: 'Esc', Esc: 'Esc', Delete: 'Del', Del: 'Del', Backspace: 'Backspace', Enter: 'Enter', Tab: 'Tab', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Up: 'Up', Down: 'Down', Left: 'Left', Right: 'Right' };
@@ -600,8 +601,8 @@ export function typedComboFromEvent(ev) {
 export function reservedFor(ev) {
   for (const c of [comboFromEvent(ev), typedComboFromEvent(ev)]) {
     if (!c) continue;
-    if (RESERVED_SHORTCUTS[c]) return { combo: c, reason: `VoltCAD kısayolu: ${RESERVED_SHORTCUTS[c]}` };
-    if (SYSTEM_SHORTCUTS[c]) return { combo: c, reason: `Tarayıcı / sistem kısayolu: ${SYSTEM_SHORTCUTS[c]}` };
+    if (RESERVED_SHORTCUTS[c]) return { combo: c, reason: t('VoltCAD kısayolu: {name}', { name: RESERVED_SHORTCUTS[c] }) };
+    if (SYSTEM_SHORTCUTS[c]) return { combo: c, reason: t('Tarayıcı / sistem kısayolu: {name}', { name: SYSTEM_SHORTCUTS[c] }) };
   }
   return null;
 }
@@ -638,15 +639,15 @@ export function normalizeCombo(s) {
 /** Kısayol atanabilir mi? existing: [{combo, label}], selfIndex: düzenlenen kaydın sırası → {ok, combo?, reason?} */
 export function validateCombo(combo, existing = [], selfIndex = -1) {
   const c = normalizeCombo(combo);
-  if (!c) return { ok: false, reason: 'Geçersiz tuş birleşimi' };
+  if (!c) return { ok: false, reason: t('Geçersiz tuş birleşimi') };
   const parts = c.split('+'), key = parts.pop(), mods = new Set(parts);
-  if (RESERVED_SHORTCUTS[c]) return { ok: false, combo: c, reason: `VoltCAD kısayolu: ${RESERVED_SHORTCUTS[c]}` };
-  if (SYSTEM_SHORTCUTS[c]) return { ok: false, combo: c, reason: `Tarayıcı / sistem kısayolu: ${SYSTEM_SHORTCUTS[c]}` };
-  if (mods.has('Ctrl') && mods.has('Alt')) return { ok: false, combo: c, reason: 'Ctrl+Alt kullanılamaz: AltGr ile aynıdır (Türkçe klavyede @ € { [ ] } \\ | yazar)' };
+  if (RESERVED_SHORTCUTS[c]) return { ok: false, combo: c, reason: t('VoltCAD kısayolu: {name}', { name: RESERVED_SHORTCUTS[c] }) };
+  if (SYSTEM_SHORTCUTS[c]) return { ok: false, combo: c, reason: t('Tarayıcı / sistem kısayolu: {name}', { name: SYSTEM_SHORTCUTS[c] }) };
+  if (mods.has('Ctrl') && mods.has('Alt')) return { ok: false, combo: c, reason: t('Ctrl+Alt kullanılamaz: AltGr ile aynıdır (Türkçe klavyede @ € { [ ] } \\ | yazar)') };
   const fkey = /^F\d+$/.test(key);
-  if (!fkey && !mods.has('Ctrl') && !mods.has('Alt')) return { ok: false, combo: c, reason: 'Ctrl veya Alt gerekir (harf/rakamlar komut satırına yazılır); işlev tuşları (F2, F4, F9…) tek başına kullanılabilir' };
+  if (!fkey && !mods.has('Ctrl') && !mods.has('Alt')) return { ok: false, combo: c, reason: t('Ctrl veya Alt gerekir (harf/rakamlar komut satırına yazılır); işlev tuşları (F2, F4, F9…) tek başına kullanılabilir') };
   const dup = existing.findIndex((b, i) => i !== selfIndex && normalizeCombo(b.combo) === c);
-  if (dup >= 0) return { ok: false, combo: c, reason: `Bu kısayol zaten atanmış: ${existing[dup].label || existing[dup].macro || 'öğe'}` };
+  if (dup >= 0) return { ok: false, combo: c, reason: t('Bu kısayol zaten atanmış: {name}', { name: existing[dup].label || existing[dup].macro || t('öğe') }) };
   return { ok: true, combo: c };
 }
 
@@ -657,10 +658,10 @@ export function sanitizeShortcuts(list, warn = () => {}) {
   for (const b of list.slice(0, LIMITS.shortcuts)) {
     if (!b || typeof b !== 'object') continue;
     const v = validateCombo(b.combo, out);
-    if (!v.ok) { warn(`kısayol ${b.combo ?? '?'} atlandı: ${v.reason}`); continue; }
+    if (!v.ok) { warn(t('kısayol {combo} atlandı: {reason}', { combo: b.combo ?? '?', reason: v.reason })); continue; }
     const macro = str(b.macro, LIMITS.macro).replace(/\r\n?/g, '\n');
     const itemId = typeof b.itemId === 'string' && ID_RE.test(b.itemId) ? b.itemId : null;
-    if (!itemId && !macro.trim()) { warn(`kısayol ${v.combo} atlandı: komut boş`); continue; }
+    if (!itemId && !macro.trim()) { warn(t('kısayol {combo} atlandı: komut boş', { combo: v.combo })); continue; }
     const rec = { combo: v.combo, label: oneLine(b.label, LIMITS.label) };
     if (itemId) rec.itemId = itemId; else rec.macro = macro;
     out.push(rec);
@@ -671,7 +672,7 @@ export function sanitizeShortcuts(list, warn = () => {}) {
 export function mergeShortcuts(existing, incoming, mode = 'merge', warn = () => {}) {
   if (mode === 'replace') return sanitizeShortcuts(incoming, warn);
   const out = existing.slice();
-  for (const b of incoming) { const v = validateCombo(b.combo, out); if (v.ok) out.push(b); else warn(`kısayol ${b.combo} atlandı: ${v.reason}`); }
+  for (const b of incoming) { const v = validateCombo(b.combo, out); if (v.ok) out.push(b); else warn(t('kısayol {combo} atlandı: {reason}', { combo: b.combo, reason: v.reason })); }
   return out.slice(0, LIMITS.shortcuts);
 }
 
