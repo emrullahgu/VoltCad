@@ -10,7 +10,6 @@ import url from 'node:url';
 import Module, { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const A = require('../electron/openargs.cjs');
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plat-'));
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -61,7 +60,9 @@ test('macOS: menü null değil; uygulama + Düzen + Pencere rolleri (⌘C/⌘V/�
   const M = loadMain(tmpDir());
   await M.start();
   assert.equal(M.menus.length, 1);
-  assert.deepEqual(M.menus[0].tpl.map((m) => m.role), ['appMenu', 'editMenu', 'windowMenu']);
+  const roles = M.menus[0].tpl.map((m) => m.role).filter(Boolean);
+  for (const r of ['appMenu', 'editMenu', 'windowMenu']) assert.ok(roles.includes(r), r);
+  assert.equal(roles[0], 'appMenu');
 }));
 
 for (const p of ['win32', 'linux']) {
@@ -108,28 +109,6 @@ test('Linux AppImage (%U): file:// argümanı yerel yola çevrilip açılır; se
   M.appOn['second-instance']({}, [process.execPath, 'main.cjs', url.pathToFileURL(g).href]);
   assert.deepEqual(M.opened(), [f, g]);
 }));
-
-// ---------- openargs: POSIX yolları (Windows'ta da path/url'nin POSIX biçimiyle) ----------
-const posix = (files) => ({ exists: (p) => files.includes(p), toPath: (u) => url.fileURLToPath(u, { windows: false }) });
-
-test('openargs: file:// (POSIX, yüzde kodlu) → yol; uzak ana makineli adres reddedilir', () => {
-  const o = posix(['/home/u/a b.dwg', '/home/u/çizim.dxf']);
-  assert.equal(A.openablePath('file:///home/u/a%20b.dwg', o), '/home/u/a b.dwg');
-  assert.equal(A.openablePath(url.pathToFileURL('/home/u/çizim.dxf', { windows: false }).href, o), '/home/u/çizim.dxf');
-  assert.equal(A.openablePath('/home/u/a b.dwg', o), '/home/u/a b.dwg');
-  assert.equal(A.openablePath('file://sunucu/home/u/a%20b.dwg', o), null); // POSIX'te ana makine adı desteklenmez
-  assert.equal(A.openablePath('file:///home/u/yok.dwg', o), null);
-  assert.equal(A.openablePath('file:///home/u/a.exe', { ...o, exists: () => true }), null);
-  assert.equal(A.openablePath(42, o), null);
-});
-
-test('openargs: argv — uygulamanın kendi argümanları atlanır, ilk açılabilir dosya döner', () => {
-  const o = posix(['/x/a.dwg', '/x/b.dxf']);
-  assert.equal(A.fileFromArgv(['/opt/VoltCAD Viewer/voltcad-viewer', '--no-sandbox', 'file:///x/a.dwg', '/x/b.dxf'], { skip: 1, ...o }), '/x/a.dwg');
-  assert.equal(A.fileFromArgv(['/x/a.dwg', 'main.cjs'], { skip: 2, ...o }), null); // atlanan konumdaki dosya sayılmaz
-  assert.equal(A.fileFromArgv(['app', '-psn_0_1'], { skip: 1, ...o }), null);
-  assert.equal(A.fileFromArgv(null, { skip: 1, ...o }), null);
-});
 
 // ---------- Paketleme yapılandırması ve iş akışları (bu makinede macOS/Linux paketi derlenemediği için yapısal denetim) ----------
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));

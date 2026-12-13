@@ -204,8 +204,10 @@ else {
   app.on('open-file', (e, p) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (typeof p !== 'string' || !plat.ARG_EXT.test(p)) return;
+    const full = path.resolve(p);
+    if (!fs.existsSync(full)) return; // silinmiş / taşınmış dosya: sessizce yok sayılır
     focusWin();
-    sendOpen(path.resolve(p));
+    sendOpen(full);
   });
   // Özel adres şeması (setAsDefaultProtocolClient) kayıtlı değil: 'open-url' bilerek dinlenmiyor
   app.on('activate', () => { if (appReady && !hasWin()) createWindow(); }); // macOS Dock simgesi
