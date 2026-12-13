@@ -112,8 +112,8 @@ export function validateTemplate(tp) {
   return e;
 }
 /** Şablonu varsayılanlarla tamamlar (geçersiz alanlar düzeltilir) */
-export function normalizeTemplate(t) {
-  const o = t && typeof t === 'object' ? t : {};
+export function normalizeTemplate(tp) {
+  const o = tp && typeof tp === 'object' ? tp : {};
   const mode = o.mode === 'slot' ? 'slot' : 'linear';
   const dg = o.digital || {}, an = o.analog || {};
   const start = {};
