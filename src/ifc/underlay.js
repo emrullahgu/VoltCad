@@ -6,7 +6,7 @@
 // fark başarısız olursa kesit olduğu gibi bırakılır ve uyarı sayılır.
 import { CATEGORIES } from './model.js';
 import { subtractAll } from '../region.js';
-import { t } from '../i18n.js';
+import { t, decimalSep, getOutLang } from '../i18n.js';
 
 export const SPACE_LAYER = CATEGORIES.space.layer;
 /** Altlık katmanları: ad → renk (kategori tablosundan) */
@@ -21,7 +21,8 @@ const toLoop = (flat, k, ox, oy) => { const o = []; for (let i = 0; i + 1 < flat
 const area = (L) => { let s = 0; for (let i = 0, n = L.length; i < n; i++) { const p = L[i], q = L[(i + 1) % n]; s += p.x * q.y - q.x * p.y; } return s / 2; };
 
 /** Türkçe sayı biçimi (yazılar için) */
-export const fmtTr = (v, d = 2) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
+/** Sabit ondalıklı sayı: ondalık ayırıcı arayüz dilinden (code verilirse o dilden; çizime yazılanda çıktı dili) */
+export const fmtTr = (v, d = 2, code) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', decimalSep(code)) : '—');
 
 /**
  * Kat kesiti ve mahallerden altlık nesneleri.
@@ -69,7 +70,7 @@ export function underlayEntities(cut, { model, storey, k = 1000, ox = 0, oy = 0,
     const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || 'Mahal';
     const T = (text, y, h) => ({ type: 'TEXT', layer: SPACE_LAYER, colorIndex: 256, text, startPoint: { x: cx, y, z: 0 }, endPoint: { x: cx, y, z: 0 }, textHeight: h, rotation: 0, xScale: 1, halign: 1, valign: 2, styleName: 'Standard', _ifc: ifc });
     ents.push(T(nm, cy + 0.6 * th, th));
-    ents.push(T(`${fmtTr(sp.area, 2)} m²`, cy - 0.9 * th, 0.8 * th));
+    ents.push(T(`${fmtTr(sp.area, 2, getOutLang())} m²`, cy - 0.9 * th, 0.8 * th));
   }
   if (nSp) counts.space = nSp;
   return { ents, counts, warnings };

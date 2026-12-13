@@ -20,7 +20,7 @@
 //   unevaluated  değerlendirilmeyen cihazlar: seçicilik çiftlerinde yer almayan şalterler ve nedeni
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
-import { N_, t, tOut, numLocale, getOutLang } from '../../i18n.js';
+import { N_, t, tOut, tcOut, numLocale, getOutLang } from '../../i18n.js';
 // CSV dosyaya yazılır: başlık ve hücre metinleri tOut (belgenin çıktı dili). Şemadaki Türkçe etiketler ileti kimliğidir
 // (N_ ile işaretli); başlık satırı docHeaders/docCsv'de çevrilir, şema dondurulmuş veri olarak kalır.
 
@@ -156,7 +156,7 @@ export function settingsRows(M, { resolver = null, circuits = true } = {}) {
     const etu = m === 'ETU-LSIG', tm = m === 'TM-60947';
     rows.push({
       id: sw.id, label: sw.label, bus: switchEnds(M, sw).bus, model: d ? (MODELS[m]?.label || m) : '', In: d ? nf(d.device.In, 1) : '',
-      Ir: etu || tm ? nf(s.Ir, 3) : '', tr: etu ? nf(s.tr, 3) : '', Isd: etu ? nf(s.Isd, 3) : '', tsd: etu ? nf(s.tsd, 3) : '', i2tS: etu ? (s.i2tS ? tOut('açık') : tOut('kapalı')) : '',
+      Ir: etu || tm ? nf(s.Ir, 3) : '', tr: etu ? nf(s.tr, 3) : '', Isd: etu ? nf(s.Isd, 3) : '', tsd: etu ? nf(s.tsd, 3) : '', i2tS: etu ? (s.i2tS ? tcOut('ayar', 'açık') : tcOut('ayar', 'kapalı')) : '',
       Ii: etu || tm ? nf(s.Ii, 3) : '', Ig: etu ? nf(s.Ig, 3) : '', tg: etu && s.Ig != null ? nf(s.tg, 3) : '',
       curve: m === 'MCB-60898' ? d.device.curve : m === 'FUSE' ? d.device.fuseClass : '', data: srcText(r.source || 'yok'), text: d ? deviceLabel(d) : r.note || tOut('cihaz verisi yok'),
     });
