@@ -44,7 +44,9 @@ Dördü de çizimle (`.vcad`) saklanır. AutoCAD'de ANNOAUTOSCALE kullanıcı ay
 
 ## Davranış
 
-**Ölçek değişimi.** CANNOSCALE değişince model alanındaki tüm ek açıklamalı nesneler yeni ölçekte, kendi sabit noktaları çevresinde yeniden boyutlanır. Bu **tek bir geri alma adımıdır** ve geri alma ölçeği de geri alır: nesne boyutu ile CANNOSCALE hiçbir zaman ayrışmaz. Ek açıklamalı nesne yoksa yalnız ayar değişir; geri alma adımı oluşmaz. AutoCAD CANNOSCALE'i geri alınamayan bir sistem değişkeni sayar, ama VoltCAD'de nesnenin geometri alanları gerçekten değiştiği için geri alma tutarlı kalsın diye adım oluşturulur.
+**Ölçek değişimi.** CANNOSCALE değişince model alanındaki tüm ek açıklamalı nesneler yeni ölçekte, kendi sabit noktaları çevresinde yeniden boyutlanır. Bu **tek bir geri alma adımıdır** ve geri alma ölçeği de geri alır: nesne boyutu ile CANNOSCALE hiçbir zaman ayrışmaz. Değişen ek açıklamalı nesne olmasa da (ör. hepsi silinmişken) ölçek değişimi bir geri alma adımıdır ve yinele yığınını temizler; böylece silinmiş bir nesneyi geri getiren adıma ulaşmadan önce ölçek de geri alınır. Aynı ölçek yeniden seçilirse adım oluşmaz. AutoCAD CANNOSCALE'i geri alınamayan bir sistem değişkeni sayar, ama VoltCAD'de nesnenin geometri alanları gerçekten değiştiği için geri alma tutarlı kalsın diye adım oluşturulur.
+
+**Ölçek listesi değişince.** CANNOSCALE, adıyla birlikte 1:N değerini de saklar. Geçerli ölçeğin adı SCALELISTEDIT ile silinir, yeniden adlandırılır, değeri değiştirilir ya da liste varsayılanlara döndürülürse geçerli ölçek eski 1:N değerinde kalır (nesneler yeniden boyutlanmaz); görünen ad listede aynı değerli kayıt varsa onun adı, yoksa `1:N` olur. Yeni değeri kullanmak için ölçeği yeniden seçin.
 
 **Model boyutu esastır.** Ek açıklamalı nesnenin olağan alanları (yazı yüksekliği, ölçü boyutları…) her zaman geçerli ölçekteki model boyutundadır. Seçim, yakalama, tutamaçlar, sınırlar, ölçüm, DXF / DWG / IFC dışa aktarma bu yüzden değişmeden çalışır. Her düzenlemede kâğıt boyutu modelden yeniden türetilir: SCALE ile 2 kat büyütülen 2,5 mm'lik yazı 5 mm'lik yazı olur, özellik panelinden ya da MATCHPROP ile değişen yükseklik de kâğıt boyutuna yansır.
 
@@ -63,17 +65,19 @@ Dördü de çizimle (`.vcad`) saklanır. AutoCAD'de ANNOAUTOSCALE kullanıcı ay
 
 ## Saklama ve değiş tokuş
 
-- `.vcad`: nesnenin `_anno` alanı (`paper` kâğıt boyutları, `scales` ölçek adları, `k` geometri katsayısı) nesneyle; çizim ayarı `annoscale` belge verisi olarak saklanır. Kopyala / yapıştır, geri al / yinele ve blok düzenleme nesneyle birlikte taşır.
-- DXF / DWG yazma: nesneler geçerli model boyutunda yazılır (her CAD programında doğru görünür). Ek açıklama verisi VOLTCAD XDATA'sına `_anno` alanı olarak eklenir (gerekirse `_anno1`, `_anno2` parçaları); VoltCAD bu dosyayı açınca nesneler yine ek açıklamalıdır. DXF başlığına `$CANNOSCALE` yazılmaz (şablonda ve okuyucuda yok); açarken CANNOSCALE, nesnelerin yazıldığı ölçekten çıkarılır.
+- `.vcad`: nesnenin `_anno` alanı (`paper` kâğıt boyutları, `scales` ölçek adları, `k` geometri katsayısı) nesneyle; çizim ayarı `annoscale` belge verisi olarak saklanır. Kopyala / yapıştır, geri al / yinele ve blok düzenleme nesneyle birlikte taşır. Çizim ayarı geçerli ölçeğin 1:N değerini de (`n`) tutar.
+- DXF / DWG yazma: nesneler geçerli model boyutunda yazılır (her CAD programında doğru görünür). Ek açıklama verisi VOLTCAD XDATA'sına `_anno` alanı olarak eklenir (gerekirse `_anno1`, `_anno2` parçaları): kâğıt boyutları, ölçek adları, yazım anındaki CANNOSCALE adı, geometrinin yazıldığı 1:N değeri ve ölçek listesine özgü adların (ör. `Detay`) 1:N değerleri. VoltCAD bu dosyayı açınca **TEXT ve MTEXT** yine ek açıklamalıdır; ölçek listesi DXF'e yazılmadığından özel adlar açılışta çizimin ölçek listesine geri eklenir. DXF başlığına `$CANNOSCALE` yazılmaz (şablonda ve okuyucuda yok); açarken CANNOSCALE, nesnelerin yazıldığı ölçekten çıkarılır.
 - DXF / DWG okuma: AutoCAD'de ek açıklamalı olan nesne (`AcadAnnotative` XDATA'sı) ek açıklamalı işaretlenir: kâğıt boyutu = okunan boyut / geçerli ölçek katsayısı, ölçek listesi `[CANNOSCALE]`. AutoCAD'in nesne bağlamı sözlükleri (AcDbContextDataManager: ölçek başına ayrı konum ve boyut) okunmaz ve yazılmaz; AutoCAD'de VoltCAD'den gelen nesneler ek açıklamasız görünür.
 
 ## Sınırlamalar
 
 - Ölçek başına ayrı konum yoktur (AutoCAD'de her ölçek temsili ayrı taşınabilir). Tüm ölçeklerde aynı sabit nokta kullanılır.
 - MTEXT içindeki mutlak yükseklik kodları (`\H5;`) ve sabit yükseklikli yazı stilleri ölçeklenmez; göreli kodlar (`\H2x;`) ölçeklenir.
-- Blok içindeki ek açıklamalı nesneler ölçek değişiminde yeniden boyutlanmaz; patlatılınca uyum kancası onları geçerli ölçekte kurar.
+- Blok içindeki ek açıklamalı nesneler ölçek değişiminde yeniden boyutlanmaz. EXPLODE ile patlatılınca göründükleri boyutta (INSERT ölçeği dahil) kalır; kâğıt boyutu bu boyuttan geçerli ölçekte yeniden türetilir.
+- DXF / DWG gidiş-dönüşünde yalnız TEXT ve MTEXT ek açıklamalı kalır. VoltCAD ölçüleri DXF'ten düz (blok tabanlı) DIMENSION olarak, yerel MLEADER'lar LEADER + MTEXT olarak geri okunur (mevcut DXF yazıcısının sınırı); bu nesnelerin ek açıklama verisi açılışta düşer. Ek açıklamayı korumak için `.vcad` kullanın.
+- Ölçek listesinden silinen / yeniden adlandırılan ad, nesnelerin ölçek listesinde eski adıyla kalır ve çözülemez; böyle bir ad ANNOALLVISIBLE = 0 iken ve pafta pencerelerinde "desteklenmiyor" sayılır (OBJECTSCALE ile düzeltin).
 - Öznitelikler (ATTRIB / ATTDEF) ve tarama desen ölçeği ek açıklamalı değildir.
 - ANNOALLVISIBLE her pencere için ayrı değil, çizim geneli tek değerdir.
 - Model alanında ek açıklamalı nesnenin "birden çok ölçek temsili" ayrı ayrı gösterilmez (SELECTIONANNODISPLAY yok).
 
-Saf mantık: `src/annoscale.js`. Arayüz: `src/ext/annoscale.js`. Çizim kancaları: `src/renderer.js` (drawTo / drawLayout), `src/pdf.js` (drawDoc), `src/document.js` (isVisible, paperDoc). Testler: `tests/annoscale.test.js`, `tests/annoscale-ext.test.js`.
+Saf mantık: `src/annoscale.js`. Arayüz: `src/ext/annoscale.js`. Çizim kancaları: `src/renderer.js` (drawTo / drawLayout), `src/pdf.js` (drawDoc), `src/document.js` (isVisible, paperDoc). Testler: `tests/annoscale.test.js`, `tests/annoscale-ext.test.js`, `tests/annoscale-fix.test.js`.
