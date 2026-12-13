@@ -377,6 +377,8 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
     const r = req.gas || req.dust;
     if (r?.missing?.length) zoneNotes.push({ zone: z.zone, sid: z.sid, refs: z.refs, missing: r.missing, sheet: z.sheet });
   }
-  rows.sort((a, b) => (a.ok === b.ok ? 0 : a.ok ? 1 : -1) || String(a.tag).localeCompare(String(b.tag), 'tr'));
+  // sıra: uygun değil → kısmen denetlendi → uygun; aynı durumda etikete göre
+  const RANK = { fail: 0, partial: 1, ok: 2 };
+  rows.sort((a, b) => (RANK[a.status] - RANK[b.status]) || String(a.tag).localeCompare(String(b.tag), 'tr'));
   return { zones, rows, zoneNotes };
 }

@@ -60,6 +60,22 @@ test('qodo #13: ATEX denetiminde madde verisi eksik satır "partial" — toplamd
   assert.equal(a.rows.filter((x) => x.status !== 'ok').length, 1, 'uygun değil / denetlenemedi toplamı');
 });
 
+test('qodo #13: ATEX listesi sırası uygun değil → kısmen denetlendi → uygun', () => {
+  const sq = (x0) => [[x0, 0], [x0 + 10, 0], [x0 + 10, 10], [x0, 10]].map(([x, y]) => ({ x, y, bulge: 0 }));
+  const ins = (id, tag, x, exMark) => ({ id, sheet: 'Model', e: { type: 'INSERT', name: 'VC_LAMBA', layer: '0', insertionPoint: { x, y: 5 }, exMark, attribs: [{ tag: 'ETIKET', text: tag }] } });
+  const ents = [
+    // madde verili bölge (IIB, 280 °C) ve madde verisi olmayan bölge
+    { id: 'ZA', sheet: 'Model', e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-1', flag: 1, vertices: sq(0), _exz: { s: 'A', z: '1', g: 'IIB', a: 280 } } },
+    { id: 'ZB', sheet: 'Model', e: { type: 'LWPOLYLINE', layer: 'EX-BOLGE-1', flag: 1, vertices: sq(100) } },
+    ins('A', 'A', 5, 'II 2G Ex db IIC T4 Gb'), // uygun
+    ins('B', 'B', 6, 'II 3G Ex nA IIA T6 Gc'), // uygun değil (kategori / grup)
+    ins('C', 'C', 105, 'II 2G Ex db IIC T4 Gb'), // kısmen denetlendi
+  ];
+  const a = auditDrawing({ entities: ents });
+  assert.deepEqual(a.rows.map((r) => r.status), ['fail', 'partial', 'ok']);
+  assert.deepEqual(a.rows.map((r) => r.tag), ['B', 'C', 'A']);
+});
+
 test('qodo #14: uygun muhafaza bulunamazsa gösterilen yedek istenen montaj türünü korur', () => {
   const floor = { id: 'dikili-1', kind: 'ENCLOSURE', description: 'dikili', mech: { W: 800, H: 2000, D: 400, cabinet: { mount: 'floor' } } };
   const wall = { id: 'duvar-1', kind: 'ENCLOSURE', description: 'duvar', mech: { W: 300, H: 400, D: 200, cabinet: { mount: 'wall' } } };
