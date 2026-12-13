@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import * as P from '../src/plugin-host.js';
 import { generateKeyPair, signManifest } from '../tools/eklenti-imzala.mjs';
+import { tmpDir } from './_env.js';
 
 // DOM'suz ortamda bu cihaz ayarları (güvenilir anahtarlar, eklenti durumu) için bellek içi localStorage
 const store = new Map();
@@ -76,7 +77,7 @@ test('imza: BOM ile başlayan main.js — klasörden imzalanan paket zip içinde
 });
 
 test('imzalama aracı: BOM\'lu manifest.json + main.js klasörü imzalanır; zip\'lenmiş hali doğrulanır', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-bom-'));
+  const tmp = tmpDir('vc-bom-');
   try {
     execFileSync(process.execPath, ['tools/eklenti-imzala.mjs', 'anahtar', path.join(tmp, 'k')], { stdio: 'pipe' });
     const dir = path.join(tmp, 'paket');

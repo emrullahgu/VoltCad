@@ -9,7 +9,7 @@ import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { apply } from '../src/geometry.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import {
   rectParams, rectOffset, rectArrayCopies, assocRectArray, editAssocRect, nextArrayBlockName, isArrayInsert, arrayParamsOf,
   createRectArray, editRectArray, pathModel, pathPoint, reversePath, pathArrayItems, createPathArray, MAX_ARRAY_ENTITIES,
@@ -312,7 +312,7 @@ test('DXF 2004: ilişkili dizi → ezdxf 0 hata, satır/sütun/aralık/açı ve 
   const sid = d.addEntities('k2', [line(-1, 49, 1, 49)]);
   createPathArray(d, sid, pathArrayItems(pathModel(d.items.get(pid[0]).e), { method: 'divide', count: 4, base: [0, 49] }), { newId: nid });
   const txt = writeDxf2004(d);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-arrays-')), 'arrays.dxf');
+  const file = path.join(tmpDir('vc-arrays-'), 'arrays.dxf');
   fs.writeFileSync(file, txt, 'latin1');
   const py = `import ezdxf,sys,json
 from ezdxf import recover
@@ -406,7 +406,7 @@ test('DXF 2004: öznitelikli doğrudan sembol MINSERT → ezdxf 0 hata, 70/71/44
   const r = createRectArray(d, [id], rectParams({ rows: 2, cols: 5, rowSpacing: 4, colSpacing: 3 }), { assoc: true, newId: nid });
   assert.ok(r.direct);
   const txt = writeDxf2004(d);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-arrays-')), 'minsert.dxf');
+  const file = path.join(tmpDir('vc-arrays-'), 'minsert.dxf');
   fs.writeFileSync(file, txt, 'latin1');
   const py = `import sys,json
 from ezdxf import recover

@@ -10,7 +10,7 @@ import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, getAttr, syncPanel, polyLength, routeLengths, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import {
   parseCircuitNo, circuitNumbers, routeEntities, planCircuits, circuitRoute, loadItems, autoCircuitChanges, applyCircuitKinds,
   unsyncedCircuits, auditInstallation, circuitCable, MAX_CIRCUIT_NO,
@@ -162,7 +162,7 @@ test('DXF 2004: KKS 30° güzergâh, trifaze priz ve dizi ekleme — ezdxf recov
   const dxf = writeDxf2004(doc);
   const EZPY = ezdxfPython(); const ez = !!EZPY;
   if (!ez) return;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-autocircuit-v-'));
+  const dir = tmpDir('vc-autocircuit-v-');
   const f = path.join(dir, 'a.dxf');
   fs.writeFileSync(f, dxf);
   const py = `import ezdxf,json,sys,math

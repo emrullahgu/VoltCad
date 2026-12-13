@@ -9,7 +9,7 @@ import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, getAttr, collectCircuits, routeLengths, syncPanel, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import {
   routeDist, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo, routeIndex, routeEntities,
   autoCircuitChanges, balanceNewPhases, panelDiff, applyPanelDiff, auditInstallation, rowIssues, planCat, circuitDefaults, applyCircuitKinds,
@@ -309,7 +309,7 @@ test('DXF 2004: AUTODEVRE sonrası çizim ezdxf recover ile hatasız', () => {
   const dxf = writeDxf2004(doc);
   const EZPY = ezdxfPython(); const ez = !!EZPY;
   if (!ez) return;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-autocircuit-'));
+  const dir = tmpDir('vc-autocircuit-');
   const f = path.join(dir, 'a.dxf');
   fs.writeFileSync(f, dxf);
   const py = `import ezdxf,json,sys

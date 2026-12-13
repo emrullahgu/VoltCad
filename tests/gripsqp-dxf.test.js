@@ -11,7 +11,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { createGroup, groupsFromLibredwg } from '../src/groups.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 import '../src/ext/gripsqp.js'; // DXF gözlemcisi + sonlandırıcı + yükleme kancası kaydı
 
 const EZPY = ezdxfPython();
@@ -51,7 +51,7 @@ function sampleDoc() {
 test('GROUP: DXF 2004 → ezdxf recover 0 hata / 0 düzeltme, doc.groups üyeleri ve reaktörler', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const { doc } = sampleDoc();
   const txt = writeDxf2004(doc);
-  const file = path.join(os.tmpdir(), `voltcad-groups-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-groups-${process.pid}.dxf`);
   fs.writeFileSync(file, txt);
   const r = JSON.parse(execFileSync(EZPY, ['-c', PY, file]).toString());
   console.log('ezdxf:', JSON.stringify(r));

@@ -5,11 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { tmpDir as mkTmp } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
 
-const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-lock-'));
+const tmpDir = () => mkTmp('vc-lock-');
 const ME = V.identity({ user: 'emre', machine: 'OFIS-PC', pid: 4242, session: 'oturum-A' });
 const OTHER = V.identity({ user: 'ali', machine: 'SAHA-PC', pid: 77, session: 'oturum-B' });
 const T0 = Date.parse('2026-11-28T10:00:00Z');

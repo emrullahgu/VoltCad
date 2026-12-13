@@ -14,7 +14,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { registry, setHost } from '../src/ext-api.js';
 import { exampleState, coordinate, chartModel, chartAxes, chartSvg, chartEntities, drawChartPdf, LAYER } from '../src/mvprot.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 
@@ -84,7 +84,7 @@ test('çizim nesneleri: çerçeve, ızgara, eğriler; DXF 2004 ezdxf denetimi ve
   assert.ok(back.some((e) => e.type === 'TEXT' && /kV tabanında/.test(e.text)));
   const EZPY = ezdxfPython();
   if (!EZPY) return;
-  const file = path.join(os.tmpdir(), `voltcad-mvprot-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-mvprot-${process.pid}.dxf`);
   fs.writeFileSync(file, dxf);
   const py = `import sys,json
 from ezdxf import recover

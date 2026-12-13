@@ -12,7 +12,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { projectBoq } from '../src/boq.js';
 import { registerBoqSection } from '../src/ext-api.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import {
   ROD_BLOCK, DOWN_BLOCK, LAYERS, ensureLpsBlock, makeInsert, lpsBoq, planAnalysis, planEntities, sectionAnalysis, sectionEntities,
   meshAnalysis, meshEntities, equalPositions, getAttrText,
@@ -87,7 +87,7 @@ test('DXF 2004: YK blokları/öznitelikleri, tarama (yay sınırlı), yaylar →
     ...meshEntities(mesh, { toM, cls: 'II', th: 500 }),
   ]);
   const txt = writeDxf2004(doc);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-yk-')), 'lightning.dxf');
+  const file = path.join(tmpDir('vc-yk-'), 'lightning.dxf');
   fs.writeFileSync(file, txt, 'latin1');
   const py = `import ezdxf,sys,json
 from ezdxf import recover

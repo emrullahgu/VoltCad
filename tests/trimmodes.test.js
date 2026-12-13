@@ -9,7 +9,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { extendEntity } from '../src/modify.js';
 import { collectEdges, trimAt, trimMulti, extendAt, fenceTrim, fenceExtend, fenceCrossings } from '../src/trimmodes.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const L = (x1, y1, x2, y2) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1 }, endPoint: { x: x2, y: y2 } });
@@ -247,7 +247,7 @@ test('DXF 2004: kırpma/uzatma sonuçları ezdxf recover denetiminden hatasız g
   }
   ch.push({ id: pl, before: doc.items.get(pl).e, after: extendAt(doc.items.get(pl).e, 20, 110, collectEdges(doc, { exclude: pl })).e });
   doc.commit('kırp/uzat', ch);
-  const file = path.join(os.tmpdir(), `voltcad-trimmodes-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-trimmodes-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover

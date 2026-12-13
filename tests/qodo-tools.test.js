@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as P from '../src/plugin-host.js';
-import { trySymlink } from './_env.js';
+import { trySymlink, tmpDir } from './_env.js';
 
 const manifest = { id: 'tr.ornek.qodo', name: 'Qodo', version: '1.0.0', apiVersion: 1, permissions: ['read-drawing'] };
 const code = 'await voltcad.query({});\n';
@@ -22,7 +22,7 @@ function pkgDir(tmp) {
 }
 
 test('imzalama aracı: signature.json başka dosyaya (sabit) bağlıysa o dosya ezilmez', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-'));
+  const tmp = tmpDir('vc-qodo-');
   try {
     execFileSync(process.execPath, ['tools/eklenti-imzala.mjs', 'anahtar', path.join(tmp, 'k')], { stdio: 'pipe' });
     const dir = pkgDir(tmp);
@@ -39,7 +39,7 @@ test('imzalama aracı: signature.json başka dosyaya (sabit) bağlıysa o dosya 
 });
 
 test('imzalama aracı: sembolik bağlı kod dosyası imzalanmaz', (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-'));
+  const tmp = tmpDir('vc-qodo-');
   try {
     execFileSync(process.execPath, ['tools/eklenti-imzala.mjs', 'anahtar', path.join(tmp, 'k')], { stdio: 'pipe' });
     const dir = pkgDir(tmp);
@@ -105,7 +105,7 @@ function fakeRepo(tmp) {
 }
 
 test('build.sh: uygulanamayan yama derlemeyi durdurur ve yarım kaynak ağacı bırakmaz', { skip: !hasBash && 'bash yok' }, () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-b-'));
+  const tmp = tmpDir('vc-qodo-b-');
   try {
     const up = fakeRepo(tmp);
     const work = path.join(tmp, 'work');
@@ -117,7 +117,7 @@ test('build.sh: uygulanamayan yama derlemeyi durdurur ve yarım kaynak ağacı b
 });
 
 test('build.sh: LibreDWG commit\'i ve emcc sürümü sabit; uyuşmazsa durur', { skip: !hasBash && 'bash yok' }, () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-b-'));
+  const tmp = tmpDir('vc-qodo-b-');
   try {
     const up = fakeRepo(tmp);
     const work = path.join(tmp, 'work');
@@ -150,7 +150,7 @@ function fakeEmsdk(tmp) {
 }
 
 test('build.sh: emsdk commit\'i sabit; uyuşmazsa emsdk betiği çalıştırılmadan durur', { skip: (!hasBash && 'bash yok') || (hasEmcc && 'emcc PATH\'te (emsdk yolu çalışmaz)') }, () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-e-'));
+  const tmp = tmpDir('vc-qodo-e-');
   try {
     const up = fakeRepo(tmp);
     const em = fakeEmsdk(tmp);

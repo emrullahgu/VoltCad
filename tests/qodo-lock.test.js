@@ -7,12 +7,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
-import { SYMLINK_DENIED, budget } from './_env.js';
+import { SYMLINK_DENIED, budget, tmpDir as mkTmp } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
 
-const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qlock-'));
+const tmpDir = () => mkTmp('vc-qlock-');
 const ME = V.identity({ user: 'emre', machine: 'OFIS-PC', pid: 4242, session: 'oturum-A' });
 const OTHER = V.identity({ user: 'ali', machine: 'SAHA-PC', pid: 77, session: 'oturum-B' });
 const T0 = Date.parse('2026-11-28T10:00:00Z');

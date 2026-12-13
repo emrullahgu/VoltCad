@@ -22,7 +22,7 @@ import { kitchenSink } from './integration-fixtures.js';
 import { plotPdf } from '../src/pdf.js';
 import { newPanel } from '../src/panel.js';
 import { electricalReport } from '../src/elreport.js';
-import { ezdxfPython, hasPdftotext, hasPdfinfo, pdfPageInfo } from './_env.js';
+import { ezdxfPython, hasPdftotext, hasPdfinfo, pdfPageInfo, tmpDir } from './_env.js';
 
 // main.js gibi tüm eklentileri yükle (import.meta.glob ile aynı: alfabetik)
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
@@ -30,7 +30,7 @@ for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort())
 
 const EZPY = ezdxfPython(); const ez = !!EZPY;
 const poppler = hasPdftotext();
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-integ-'));
+const tmp = tmpDir('vc-integ-');
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 /** parser.worker.js ile aynı: convert + enrichTables + normalize + gruplar → CadDocument.load (yükleme kancaları çalışır) */

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
-import { hasPdftotext } from './_env.js';
+import { hasPdftotext, tmpDir } from './_env.js';
 import { CadDocument } from '../src/document.js';
 import { ROD_BLOCK, DOWN_BLOCK, LAYERS, ensureLpsBlock, makeInsert } from '../src/lightning.js';
 
@@ -91,7 +91,7 @@ test('gerçek PDF raporu: "3A. Ek hesaplar" altında yıldırım bölümü, Tür
   const a = newPanel(); a.name = 'ADP';
   const bytes = await electricalReport([a], { project: 'YK deneme' });
   setHost(null);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-yk-pdf-')), 'r.pdf');
+  const file = path.join(tmpDir('vc-yk-pdf-'), 'r.pdf');
   fs.writeFileSync(file, bytes);
   const txt = execFileSync('pdftotext', ['-layout', file, '-']).toString();
   const sec = txt.slice(txt.indexOf('3A. Ek hesaplar'));

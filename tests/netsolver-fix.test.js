@@ -16,7 +16,7 @@ import { buildVcnet } from '../src/export/net/core.js';
 import { vcnetFromModel, toDss, toMatpower, toPandapower } from '../src/export/net/index.js';
 import { pyDoc } from '../src/export/net/pandapower.js';
 import { buildingProject, buildingNet } from './netmodel-fixtures.js';
-import { python } from './_env.js';
+import { python, tmpDir } from './_env.js';
 
 const { C } = X;
 const E0 = 400 / Math.sqrt(3);
@@ -114,7 +114,7 @@ test('kullanıcı adları: işletme modu / başlıkta """, \\x, satır sonu → 
     assert.ok(!/\n(yeni|B)\b/.test(t), 'ad satır kırmamalı');
     assert.ok(t.includes('İşletme modu: Kış\\x mod """ x yeni satır\\N{'));
   }
-  const dir = mkdtempSync(join(tmpdir(), 'vcnetfix-'));
+  const dir = tmpDir('vcnetfix-');
   try {
     const f = join(dir, 'ag.py');
     writeFileSync(f, py, 'utf-8');

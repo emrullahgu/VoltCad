@@ -17,7 +17,7 @@ import { explodeEntity } from '../src/modify.js';
 import { trimAt, collectEdges } from '../src/trimmodes.js';
 import { writeDxf } from '../src/dxfwriter.js';
 import { orderedCandidates } from '../src/perf.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT_DIR));
@@ -145,7 +145,7 @@ test('DXF R12: ilişkili dizideki dinamik blok duruma özel statik bloğa yazıl
   const src = doc.addEntities('k', [{ type: 'INSERT', layer: 'E-PRIZ', name: 'VC_DIN_PRIZ', _state: 'Etanj', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 200, yScale: 200, zScale: 200, rotation: 0 },
     { type: 'TEXT', layer: 'E-PRIZ', text: 'P', startPoint: { x: 0, y: 300 }, textHeight: 80, rotation: 0 }]);
   createRectArray(doc, src, { rows: 2, cols: 2, rowSpacing: 500, colSpacing: 500, angle: 0 }, { assoc: true, newId: nid });
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-integ-r12-')), 'r12.dxf');
+  const f = path.join(tmpDir('vc-integ-r12-'), 'r12.dxf');
   fs.writeFileSync(f, writeDxf(doc), 'latin1');
   const r = JSON.parse(execFileSync(EZPY, ['-c', `import ezdxf, sys, json
 from ezdxf import recover

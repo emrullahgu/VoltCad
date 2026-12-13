@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import * as P from '../src/plugin-host.js';
 import { generateKeyPair, signManifest } from '../tools/eklenti-imzala.mjs';
+import { tmpDir } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const plugfs = require('../electron/plugins.cjs');
@@ -81,7 +82,7 @@ test('güvenilir anahtar listesi: biçim, parmak izi, tekrar ve çıkarma', () =
 });
 
 test('imzalama aracı: klasör ve tek .js paketini imzalar, dogrula komutu doğrular', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-sig-'));
+  const tmp = tmpDir('vc-sig-');
   try {
     execFileSync(process.execPath, ['tools/eklenti-imzala.mjs', 'anahtar', path.join(tmp, 'yayinci')], { stdio: 'pipe' });
     const pem = path.join(tmp, 'yayinci.key.pem');

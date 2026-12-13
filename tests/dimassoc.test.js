@@ -18,7 +18,7 @@ import {
   dassocXdataPart, dassocXdataSet, DASSOC_XKEYS, assocSummary, ANNOT_PACK, brokenCount,
 } from '../src/dimassoc.js';
 import { evaluate } from '../src/rules.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const props = { _dimTxt: 2.5, _dimAsz: 2.5, _prec: 2, _dsep: ',', styleName: 'VOLTCAD' };
 const P = (x, y) => ({ x, y, z: 0 });
@@ -289,7 +289,7 @@ test('DXF: ilişkili ölçü + kopuk ölçü ezdxf ile 0 hata', { skip: !ez && '
   doc.addEntities('ç2', [line(0, 50, 80, 50)]);
   doc.addEntities('ö2', [dimLin([0, 50], [80, 50], [40, 60])]);
   doc.deleteIds('sil', [L]);
-  const f = path.join(os.tmpdir(), 'vc_dimassoc.dxf');
+  const f = tmpFile('vc_dimassoc.dxf');
   fs.writeFileSync(f, writeDxf2004(doc));
   const r = JSON.parse(execFileSync(EZPY, ['-c', `import ezdxf,json,sys
 from ezdxf import recover

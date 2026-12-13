@@ -10,12 +10,12 @@ import { normalizeLibredwg } from '../src/normalize.js';
 import { enrichTables } from '../src/textltype.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 
 const D2R = Math.PI / 180;
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 const EZPY = ezdxfPython(); const ez = !!EZPY;
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-textltype-'));
+const tmp = tmpDir('vc-textltype-');
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 /** parser.worker.js ile aynı yol: convert + enrichTables + belgeye yükleme */

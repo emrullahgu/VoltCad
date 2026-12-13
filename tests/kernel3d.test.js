@@ -37,7 +37,7 @@ import {
   solidView3dProvider, wrapRegionActions, VSOLID_XKEY,
 } from '../src/ext/solid3d.js';
 import '../src/ext/vcad2.js'; // main.js ile aynı sıra: dxfcompat < dxfpass < region < solid3d < vcad2
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} ≠ ${b} (±${tol})`);
@@ -747,7 +747,7 @@ test('DXF 2004: VSOLID çıktısı ezdxf recover + audit 0 hata; POLYFACE köşe
   const r = await solidBooleanCommand(doc, 'subtract', [a], [b], OPT);
   doc.addEntities('silindir', [makeSolidEntity(cylinder(5, 5, 0, 1, 2, 24), { layer: '0' })]);
   const info = solidInfo(doc.items.get(r.id).e);
-  const file = path.join(os.tmpdir(), `voltcad-vsolid-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-vsolid-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc), 'latin1');
   const py = `import sys,json
 from ezdxf import recover

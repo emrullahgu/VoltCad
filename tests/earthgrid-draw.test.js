@@ -10,7 +10,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock, countBlocks } from '../src/symbols.js';
 import { registry, setHost } from '../src/ext-api.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const V = (pts) => pts.map(([x, y]) => ({ x, y, bulge: 0 }));
@@ -117,7 +117,7 @@ test('DXF 2004: döndürülmüş ağ ezdxf recover denetiminden hatasız geçer'
   const out = gridEntities(frame, r, { toM: 0.001 });
   doc.addEntities('ağ', out.ents);
   assert.equal(countBlocks(doc).find((b) => b.name === ROD_BLOCK)?.count, 12);
-  const file = path.join(os.tmpdir(), `voltcad-earthgrid-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-earthgrid-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import sys,json
 from ezdxf import recover

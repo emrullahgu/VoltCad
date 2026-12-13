@@ -16,7 +16,7 @@ import { buildNetModel } from '../src/net/model.js';
 import { buildVcnet, safeName, namer, fnum, vcnetSummary } from '../src/export/net/core.js';
 import { exportNet, vcnetFromModel, formatKey, NET_FORMATS, toDss, toMatpower, toPandapower } from '../src/export/net/index.js';
 import { buildingProject, buildingNet } from './netmodel-fixtures.js';
-import { python } from './_env.js';
+import { python, tmpDir } from './_env.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3), E0 = 400 / SQ3;
@@ -229,7 +229,7 @@ test('pandapower: betik gömülü vcnet ile birebir; create_* çağrıları; pyt
   assert.deepEqual(JSON.parse(m[1]), JSON.parse(JSON.stringify(V)));
   assert.ok(!m[1].includes("'"), 'tek tırnak kaçışlı');
   for (const s of ['pp.create_empty_network', 'pp.create_bus', 'pp.create_ext_grid', 'pp.create_line_from_parameters', 'pp.create_switch', 'pp.create_load', 'pp.create_asymmetric_load', 'pp.runpp(net)', 'pp.runpp_3ph(net)', 'pp.to_json']) assert.ok(t.includes(s), s);
-  const dir = mkdtempSync(join(tmpdir(), 'vcnet-'));
+  const dir = tmpDir('vcnet-');
   try {
     const f = join(dir, 'ag.py');
     writeFileSync(f, t, 'utf-8');

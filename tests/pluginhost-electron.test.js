@@ -7,13 +7,14 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import Module, { createRequire } from 'node:module';
+import { tmpDir } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const plugfs = require('../electron/plugins.cjs');
 const man = (x = {}) => JSON.stringify({ id: 'tr.ornek.klasor', name: 'Klasör', version: '1.0.0', apiVersion: 1, ...x });
 
 test('plugins.cjs: listeleme — geçerli, hatalı, gizli ve imzalı klasörler', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plug-'));
+  const root = tmpDir('vc-plug-');
   try {
     const mk = (d, files) => { fs.mkdirSync(path.join(root, d)); for (const [n, t] of Object.entries(files)) fs.writeFileSync(path.join(root, d, n), t); };
     mk('tr.ornek.klasor', { 'manifest.json': man(), 'main.js': 'kod', 'signature.json': '{"alg":"ed25519"}' });
@@ -33,7 +34,7 @@ test('plugins.cjs: listeleme — geçerli, hatalı, gizli ve imzalı klasörler'
 });
 
 test('plugins.cjs: kurulum kimlikten türetilen klasöre, güncelleme yerinde; geçersiz istekler reddedilir', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plug-'));
+  const root = tmpDir('vc-plug-');
   try {
     const p = plugfs.installPlugin(fs, root, { id: 'tr.ornek.klasor', manifest: man(), code: 'v1' });
     assert.equal(p, path.join(root, 'tr.ornek.klasor'));
@@ -76,7 +77,7 @@ function loadMain(tmp) {
 }
 
 test('IPC: kurulum ve kaldırma ana süreçte onay ister; iptalde diske dokunulmaz; listeleme ve doğrulama', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plugipc-'));
+  const tmp = tmpDir('vc-plugipc-');
   try {
     const { handlers, ctl } = loadMain(tmp);
     const root = path.join(tmp, 'userData', 'plugins');

@@ -12,7 +12,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { makeWipeout, wipeoutRing } from '../src/wipeout.js';
 import { bulgePolyInfo } from '../src/measuregeom.js';
 import { boundaryTool, wipeoutTool, measureGeomTool, matchPropTool, setWipeoutFrames, geomSettings } from '../src/ext/geomtools.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const rect = (x0, y0, x1, y1, extra = {}) => ({ type: 'LWPOLYLINE', layer: '0', colorIndex: 256, flag: 1, vertices: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], ...extra });
@@ -288,7 +288,7 @@ test('DXF 2004: WIPEOUT gerçek AcDbWipeout olarak yazılır (ezdxf recover 0 ha
   const txt = writeDxf2004(wipeoutDoc());
   assert.match(txt, /AcDbWipeout/);
   assert.match(txt, /ACAD_WIPEOUT_VARS/);
-  const file = path.join(os.tmpdir(), `voltcad-wipeout-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-wipeout-${process.pid}.dxf`);
   fs.writeFileSync(file, txt);
   const py = `import ezdxf,sys,json
 from ezdxf import recover
@@ -357,7 +357,7 @@ test('DXF 2004: MATCHPROP ile aktarılan kalınlık (39) ve yazı stili (7) yaz�
   const doc = new CadDocument();
   doc.textStyles.set('ROMANS', { name: 'ROMANS', font: 'romans.shx', height: 0, widthFactor: 1 }); // tanımsız stil adı Standard'a düşer
   doc.addEntities('x', targets.map((t) => matchProps(src, t).e));
-  const file = path.join(os.tmpdir(), `voltcad-matchprop-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-matchprop-${process.pid}.dxf`);
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover

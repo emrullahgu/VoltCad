@@ -14,7 +14,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { registry, setHost } from '../src/ext-api.js';
-import { ezdxfPython, hasPdftotext, pythonWith } from './_env.js';
+import { ezdxfPython, hasPdftotext, pythonWith, tmpDir, tmpFile } from './_env.js';
 
 const EZPY = ezdxfPython();
 const hasEzdxf = !!EZPY;
@@ -45,7 +45,7 @@ test('SVG grafikleri: geçerli XML, kaçışlı metin, sınır işaretleri ve re
   // (SVG'ler komut satırı yerine geçici dosyadan okunur: Windows'ta argüman uzunluğu sınırı — ENAMETOOLONG)
   const PYX = pythonWith('xml.dom.minidom');
   if (PYX) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-harm-svg-'));
+    const dir = tmpDir('vc-harm-svg-');
     const fa = path.join(dir, 's.svg'), fb = path.join(dir, 'z.svg');
     fs.writeFileSync(fa, s); fs.writeFileSync(fb, z);
     const ok = execFileSync(PYX, ['-I', '-c', 'import sys,xml.dom.minidom as m\nfor a in sys.argv[1:]: m.parse(a)\nprint("ok")', fa, fb]).toString().trim();
@@ -76,7 +76,7 @@ test('DXF 2004: ezdxf recover denetimi 0 hata ve libredwg ile geri okuma', { ski
   const ents = harmonicEntities(r, { at: [0, 0], th: 250 });
   doc.addEntities('harmonik', ents);
   const txt = writeDxf2004(doc);
-  const file = path.join(os.tmpdir(), `voltcad-harmonics-${process.pid}.dxf`);
+  const file = tmpFile(`voltcad-harmonics-${process.pid}.dxf`);
   fs.writeFileSync(file, txt, 'latin1');
   const py = `import sys,json
 from ezdxf import recover
@@ -115,7 +115,7 @@ test('Rapor bölümü: PdfDoc ile PDF metni ve uygunsuzluk listesi', { skip: !ha
   const issues = [];
   const r = harmonicsReport(D, sample(), { issues });
   assert.ok(r.ok);
-  const file = path.join(os.tmpdir(), `voltcad-harmonics-${process.pid}.pdf`);
+  const file = tmpFile(`voltcad-harmonics-${process.pid}.pdf`);
   fs.writeFileSync(file, await D.build());
   const txt = execFileSync('pdftotext', ['-layout', file, '-']).toString();
   fs.rmSync(file, { force: true });

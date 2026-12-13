@@ -10,7 +10,7 @@ import { Lisp, PAUSE } from '../src/lisp.js';
 import { CommandEngine } from '../src/cmdengine.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ACI } from '../src/colors.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 
@@ -434,7 +434,7 @@ test('palet öğesiyle eklenen blok DXF 2004 çıktısında geçerli (ezdxf dene
   const ins = { type: 'INSERT', layer: 'E-PANO', colorIndex: 256, name: r.name, insertionPoint: { x: 10, y: 20, z: 0 }, xScale: 2, yScale: 2, zScale: 2, rotation: Math.PI / 2, columnCount: 1, rowCount: 1 };
   ins.attribs = P.attribsFor(t.blocks.get(r.name), ins);
   t.addEntities('Palet', [ins]);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vc-pal-')), 'palet.dxf');
+  const file = path.join(tmpDir('vc-pal-'), 'palet.dxf');
   fs.writeFileSync(file, writeDxf2004(t), 'latin1');
   const py = `import ezdxf,sys,json
 from ezdxf import recover

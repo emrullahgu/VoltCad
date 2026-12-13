@@ -17,7 +17,7 @@ import {
 } from '../src/smartdim.js';
 import { polySegmentAt } from '../src/measuregeom.js';
 import { smartDimTool, chainTool, qdimTool, dimDliTool, lastDim, smartDimSettings } from '../src/ext/smartdim.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 
 const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
 const H = Math.PI / 2;
@@ -478,7 +478,7 @@ test('DXF: akıllı ölçüler gerçek DIMENSION olarak yazılır ve LibreDWG il
 
 const EZPY = ezdxfPython(); const ez = !!EZPY;
 test('DXF: ezdxf denetimi — tür ve ölçü değerleri', { skip: !ez && 'ezdxf yok' }, () => {
-  const f = path.join(os.tmpdir(), 'vc_smartdim.dxf');
+  const f = tmpFile('vc_smartdim.dxf');
   fs.writeFileSync(f, writeDxf2004(sampleDoc()));
   const py = `import ezdxf,json,sys
 from ezdxf import recover

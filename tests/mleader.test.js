@@ -15,7 +15,7 @@ import { mleaderGrips, stretchGripEntity } from '../src/gripedit.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/vcad2.js';
 import { afterLoad } from '../src/ext/annot.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpFile } from './_env.js';
 import {
   buildMLeader, layoutMLeader, transformMLeader, moveMLeaderGrip, addLeader, removeLeaderNear, leaderPolylines, explodeMLeader,
   ensureBalloonBlock, balloonBlockDef, styleTable, normalizeStyle, styleSizes, serializeStyles, loadStyles, sectionText, mlXdata,
@@ -272,7 +272,7 @@ for (const native of [0, 1]) {
   test(`DXF MLEADER ezdxf ile 0 hata (MLEADERDXF = ${native})`, { skip: !ez && 'ezdxf yok' }, () => {
     const prev = getSysvar('MLEADERDXF');
     setSysvar('MLEADERDXF', native);
-    const f = path.join(os.tmpdir(), `vc_mleader_${native}.dxf`);
+    const f = tmpFile(`vc_mleader_${native}.dxf`);
     try {
       const { doc } = balloonDoc();
       const m = mtext(); addLeader(m, [[0, 160]]);

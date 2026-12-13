@@ -8,7 +8,7 @@ import { parseLdt, parseIes, computeGrid, gridField, evalField, isolines, niceLe
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ldtText, iesText, G19, C24 } from './photometry-fixtures.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const iso1000 = () => parseLdt(ldtText({ Isym: 1, Mc: 24, Dc: 15, cAngles: C24, gAngles: G19, planes: [G19.map(() => 100)], flux: 10000 }));
@@ -109,7 +109,7 @@ test('çizim nesneleri → DXF 2004 → ezdxf recover denetimi 0 hata', { skip: 
   const doc = new CadDocument();
   doc.addLayer('E-AYD-HESAP', '#00ff7f');
   doc.addEntities('Fotometri', ents);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'phot-')), 'phot.dxf');
+  const file = path.join(tmpDir('phot-'), 'phot.dxf');
   fs.writeFileSync(file, writeDxf2004(doc));
   const py = `import ezdxf,sys,json
 from ezdxf import recover

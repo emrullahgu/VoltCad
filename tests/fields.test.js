@@ -21,7 +21,7 @@ import {
 } from '../src/fields.js';
 import { registry, setHost, savePathNeedsRewrite } from '../src/ext-api.js';
 import '../src/ext/dxfcompat.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import '../src/ext/fields.js'; // yazıcı / sonlandırıcı / yükleme ve çizdirme kancaları
 
 const NOW = new Date(2026, 10, 28, 14, 5, 9); // 28 Kasım 2026 Cumartesi 14:05:09
@@ -333,7 +333,7 @@ test('PDF: çizdirme kancası alanları günceller (çizdirme tarihi, pafta yaz�
 // ---------------------------------------------------------------- DXF gidiş-dönüş
 
 const EZPY = ezdxfPython(); const ez = !!EZPY;
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-fields-'));
+const tmp = tmpDir('vc-fields-');
 const wasmDir = fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url));
 const lib = await LibreDwg.create(wasmDir.endsWith(path.sep) ? wasmDir : wasmDir + path.sep);
 function reload(txt) {

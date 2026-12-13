@@ -13,14 +13,14 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureDynamicSymbol, ensureSymbolBlock, makeVisibilityBlock, staticBlockFor } from '../src/symbols.js';
 import { ensureTitleBlock, TB_NAME } from '../src/titleblock.js';
 import { rotate, translate, mul } from '../src/geometry.js';
-import { ezdxfPython } from './_env.js';
+import { ezdxfPython, tmpDir } from './_env.js';
 import {
   decodeAppName, decodeDxfText, staticNameOf, arcLenGeom, matrixToInsert, parseXdataValues, xdataPairs, propsXdataItems, compatSummary,
 } from '../src/dxfcompat.js';
 import '../src/ext/dxfcompat.js'; // yazıcı / sonlandırıcı / yükleme kancası kaydı
 
 const EZPY = ezdxfPython(); const ez = !!EZPY;
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-dxfcompat-'));
+const tmp = tmpDir('vc-dxfcompat-');
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
 

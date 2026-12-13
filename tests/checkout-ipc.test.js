@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
-import { budget } from './_env.js';
+import { budget, tmpDir } from './_env.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
@@ -44,7 +44,7 @@ function loadMain(tmp) {
 }
 
 test('kilit IPC: güvenilir yol, başkasının kilidi, kaydetme koruması, bırakma ve çıkışta temizlik', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-co-'));
+  const tmp = tmpDir('vc-co-');
   const M = loadMain(tmp);
   await wait(10); // whenReady → createWindow
   const H = M.handlers;
@@ -200,7 +200,7 @@ test('kilit IPC: güvenilir yol, başkasının kilidi, kaydetme koruması, bıra
 });
 
 test('dış değişiklik: kendi kaydımız sayılmaz, dışarıdan yazma durulunca bir kez bildirilir; onay ve yeniden yükleme', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-watch-'));
+  const tmp = tmpDir('vc-watch-');
   const M = loadMain(tmp);
   await wait(10);
   const H = M.handlers;

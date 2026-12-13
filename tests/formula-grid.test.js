@@ -23,7 +23,7 @@ import { attachFormulas, persistFormulas, setCalcColumn, removeCalcColumn, calcD
 import { ERR } from '../src/formula/values.js';
 import { VECTORS } from './formula-vectors.js';
 import { SHEET, FCOL } from './formula-fixture.js';
-import { findSoffice } from './_env.js';
+import { findSoffice, tmpDir } from './_env.js';
 
 const COLS = [
   { key: 'id', label: 'Kimlik', type: 'text', readOnly: true },
@@ -278,7 +278,7 @@ test('FORMUL komutu, işlev kataloğu ve eklenti işlevleri (registerFormulaFunc
 // dönüştürür; sonuçlar motorla karşılaştırılır. Kurulu değilse atlanır (Excel denetimi: tools/formula-excel-check.ps1).
 const SOFFICE = findSoffice();
 test('LibreOffice yeniden hesabı motorla aynı sonucu verir', { skip: !SOFFICE && 'LibreOffice (soffice) bulunamadı' }, () => {
-  const dir = mkdtempSync(join(tmpdir(), 'vc-formula-'));
+  const dir = tmpDir('vc-formula-');
   try {
     const rows = [];
     const list = VECTORS.filter(([f]) => !/METNEÇEVİR|TEXT\(|SAYIDÜZENLE|FIXED|&/.test(f)); // yerel ayara bağlı metin biçimleri hariç
