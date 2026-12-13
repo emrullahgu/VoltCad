@@ -110,7 +110,7 @@ function deviceCard(st, d, i, onChange) {
     }
     add(t('TMS adımı (röle)'), I.num(d, 'tmsStep', { min: '0', step: '0.001' }), t('Röle kılavuzundaki TMS/TD ayar adımı'));
     add(t('TMS en küçük / en büyük'), h('div', { class: 'row' }, I.num(d, 'tmsMin', { min: '0', placeholder: t('boş: sınırsız') }), I.num(d, 'tmsMax', { min: '0', placeholder: t('boş: sınırsız') })));
-    const unit = d.setMode === 'sec' ? 'A sek.' : t('A bir.');
+    const unit = d.setMode === 'sec' ? t('A sek.') : t('A bir.');
     stageI1(g, d.ph.I1, unit, I, 'I> (faz, 51)');
     stageDT(g, d.ph.I2, unit, I, t('I>> (faz, 50/51 sabit zaman)'));
     stageDT(g, d.ph.I3, unit, I, t('I>>> (faz, ani/sabit zaman)'));
@@ -121,10 +121,10 @@ function deviceCard(st, d, i, onChange) {
     body.append(g, h('div', { class: 'muted', style: 'font-size:11px;margin-top:3px' }, info ? t('Birincil ayarlar: {info}', { info }) : ''), ...errors.map((e) => h('div', { class: 'bad', style: 'font-size:11px;color:var(--danger)' }, e)));
   } else if (d.kind === 'trafo') {
     add(t('Anma gücü Sr [kVA]'), I.num(d, 'Sr', { min: '0' }));
-    add('OG gerilimi U1 [kV]', I.num(d, 'U1', { min: '0' }));
-    add('AG gerilimi U2 [kV]', I.num(d, 'U2', { min: '0' }));
+    add(t('OG gerilimi U1 [kV]'), I.num(d, 'U1', { min: '0' }));
+    add(t('AG gerilimi U2 [kV]'), I.num(d, 'U2', { min: '0' }));
     add(t('Kısa devre empedansı uk [%]'), I.num(d, 'uk', { min: '0' }));
-    add(t('Şebeke S"k [MVA] (boş: sonsuz)'), I.num(d, 'SkQ', { min: '0' }), 'IEC 60076-5: Zs = Us²/S; I. kategori trafoda Zs ≤ 0,05·Zt ise ihmal edilir');
+    add(t('Şebeke S"k [MVA] (boş: sonsuz)'), I.num(d, 'SkQ', { min: '0' }), t('IEC 60076-5: Zs = Us²/S; I. kategori trafoda Zs ≤ 0,05·Zt ise ihmal edilir'));
     add(t('Bağlantı'), I.sel(d, 'conn', [['Dyn', t('Dyn (üçgen / topraklı yıldız)')], ['diger', t('Diğer (yalnız 3 faz arıza)')]]));
     add(t('Ani akım k·Ir1 — proje kabulü'), I.num(d, 'inrushK', { min: '0' }), t('Mıknatıslanma ani akımı tepe değeri / OG anma akımı — üretici verisi yoksa proje kabulü'));
     add(t('Ani akım süresi [s] — proje kabulü'), I.num(d, 'inrushT', { min: '0' }));
@@ -175,7 +175,7 @@ function scSources(st) {
 /** Kaynak akımı yalnız aynı gerilim seviyesindeki alt cihaza önerilir */
 const sameKV = (a, b) => Math.abs(+a - +b) <= 1e-6 * Math.max(Math.abs(+a), Math.abs(+b), 1e-9);
 
-const connText = (p) => (p.conn === 'none' ? t('aynı gerilim') : p.conn === 'Dyn' ? `Dyn trafo ${p.up.U}/${p.down.U} kV` : t('{U}/{U2} kV (bağlantı tanımsız: yalnız 3 faz)', { U: p.up.U, U2: p.down.U }));
+const connText = (p) => (p.conn === 'none' ? t('aynı gerilim') : p.conn === 'Dyn' ? t('Dyn trafo {U}/{U2} kV', { U: p.up.U, U2: p.down.U }) : t('{U}/{U2} kV (bağlantı tanımsız: yalnız 3 faz)', { U: p.up.U, U2: p.down.U }));
 const pairName = (p) => `${p.up.name} → ${p.down.name}`;
 /** Çift başlıklarını (ad, gerilim/bağlantı) form yeniden kurulmadan günceller */
 function updatePairLabels(root, coord) {
@@ -213,6 +213,8 @@ function pairsForm(st, coord, onChange) {
 }
 
 // ---------------------------------------------------------------- sonuç görünümleri
+/** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
+const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const OKS = 'color:var(--ok);font-weight:700', BADS = 'color:var(--danger);font-weight:700';
 /** UYGUN / UYGUN DEĞİL / değerlendirilemedi etiketi */
 function badge(status, extra = '') {
@@ -249,7 +251,7 @@ function resultsView(st, coord, onApply) {
         const name = it.param === 't' ? `${it.stage} t` : `${it.stage} ${it.param}`;
         const same = Math.abs(it.value - it.current) < 1e-9;
         sug.push(h('div', { class: 'row', style: 'font-size:12px;gap:6px;margin-top:3px' },
-          h('span', { style: 'flex:1' }, t('{up} / {down}: en küçük {name} = ', { up: p.up.name, down: p.down.name, name }), h('b', {}, fmtN(it.value, 3)), t(' (hesap {raw}, şu an {current}){note}{over}', { raw: fmtN(it.raw, 4), current: fmtN(it.current, 3), note: it.note ? ' — ' + it.note : '', over: it.over ? t(' — röle en büyük değerini aşıyor') : '' })),
+          h('span', { style: 'flex:1' }, ...boldIn(h, t('{up} / {down}: en küçük {name} = {value} (hesap {raw}, şu an {current}){note}{over}', { up: p.up.name, down: p.down.name, name, value: '\u0001', raw: fmtN(it.raw, 4), current: fmtN(it.current, 3), note: it.note ? ' — ' + it.note : '', over: it.over ? t(' — röle en büyük değerini aşıyor') : '' }), fmtN(it.value, 3))),
           same ? h('span', { class: 'ok', style: 'flex:0 0 auto;' + OKS }, t('uygulanmış')) : h('button', { class: 'btn small', type: 'button', style: 'flex:0 0 auto', 'data-apply': p.up.id + ':' + it.group, onclick: () => onApply(p.up, it) }, t('Uygula'))));
       }
       for (const b of p.sugg.blocked) sug.push(h('div', { class: 'bad', style: 'font-size:11.5px;color:var(--danger)' }, t('{name} / {name2} — {case}: {stage} = {t} s < {need} s gerekli; TMS ile sağlanamaz ({stage} ayarını değiştirin)', { name: p.up.name, name2: p.down.name, case: b.case, stage: b.stage, t: fmtN(b.t, 3), need: fmtN(b.need, 3) })));
@@ -365,7 +367,7 @@ function openEditor() {
     // aynı diyalog öğesi kullanıldığından onay ikinci tıklamayla alınır
     let armed = false;
     const ex = (e) => {
-      if (st.devices.length && !armed) { armed = true; e.target.textContent = 'Onayla: mevcut cihazlar silinir'; return; }
+      if (st.devices.length && !armed) { armed = true; e.target.textContent = t('Onayla: mevcut cihazlar silinir'); return; }
       armed = false; e.target.textContent = t('Örnek yükle');
       const x = exampleState();
       for (const k of Object.keys(x)) st[k] = x[k];

@@ -317,12 +317,12 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
       d.p = p ? p.ref : '';
       if (p) { d.E = String(p.Em); eIn.value = d.E; if (p.Uo != null) { d.U = String(p.Uo); uIn.value = d.U; } }
       upd();
-    } }, h('option', { value: '', selected: !d.p }, '(elle gir)'), ...R.profiles.map((p) => h('option', { value: p.ref, selected: d.p === p.ref }, `${p.ref} — ${p.name}: ${p.Em} lx${p.Uo != null ? `, Uo ${p.Uo}` : ''}`)));
+    } }, h('option', { value: '', selected: !d.p }, t('(elle gir)')), ...R.profiles.map((p) => h('option', { value: p.ref, selected: d.p === p.ref }, `${p.ref} — ${p.name}: ${p.Em} lx${p.Uo != null ? `, Uo ${p.Uo}` : ''}`)));
     add(t('Ad'), txt('n', t('ör. Masa 1')));
     add(t('Kot z [m] (çalışma düzlemi)'), txt('z', '0,85'));
-    add('Etkinlik profili (src/rules/en12464-1.json)', prof);
-    add('Gerekli Em [lx]', eIn);
-    add('Gerekli Uo', uIn);
+    add(t('Etkinlik profili (src/rules/en12464-1.json)'), prof);
+    add(t('Gerekli Em [lx]'), eIn);
+    add(t('Gerekli Uo'), uIn);
     add(t('Yakın çevre bandı [m] (boş: {band})', { band: R.surround.band }), txt('sb', String(R.surround.band)));
     add(t('Arka plan bandı [m] (boş: {band})', { band: R.background.band }), txt('bg', String(R.background.band)));
     add(t('Ölçü türü'), h('select', { onchange: (e) => { d.m = e.target.value; } }, ...Object.entries(SURF_MEASURES).filter(([k]) => k !== 'Eperp').map(([v, l]) => h('option', { value: v, selected: (d.m || 'auto') === v }, l))));
@@ -334,7 +334,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
       out.replaceChildren(
         h('div', {}, t('Görev alanı: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.task.Em ?? '—', Uo: req.task.Uo ?? '—' })),
         h('div', {}, t('Yakın çevre: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.surround.Em != null ? fmt(req.surround.Em, 0) : '—', Uo: fmt(req.surround.Uo, 2) })),
-        h('div', {}, `Arka plan: Em ≥ ${req.background.Em != null ? fmt(req.background.Em, 0) : '—'} lx, Uo ≥ ${fmt(req.background.Uo, 2)}`),
+        h('div', {}, t('Arka plan: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.background.Em != null ? fmt(req.background.Em, 0) : '—', Uo: fmt(req.background.Uo, 2) })),
         roomInfo ? h('div', { class: 'muted' }, roomInfo) : null,
         R.verified ? null : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
     };
@@ -632,7 +632,7 @@ registerAction('lightrules', () => {
     check();
   });
 });
-registerMenuItem({ label: 'EN 12464-1 kural tablosu (JSON)…', kbd: 'AYDKURAL', run: () => getHost().editor.run('lightrules') });
+registerMenuItem({ label: t('EN 12464-1 kural tablosu (JSON)…'), kbd: 'AYDKURAL', run: () => getHost().editor.run('lightrules') });
 
 // ---------------------------------------------------------------- rapor
 

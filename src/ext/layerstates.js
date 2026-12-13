@@ -145,7 +145,7 @@ registerLayerPanel({
       else if (v.startsWith('s:')) restoreNamed(v.slice(2));
       else if (v === '#mgr') stateManager();
     } },
-    h('option', { value: '' }, 'Durum uygula…'),
+    h('option', { value: '' }, t('Durum uygula…')),
     h('optgroup', { label: t('Hazır elektrik durumları') }, ...PRESETS.map((p) => h('option', { value: 'p:' + p.key, title: p.desc }, p.name))),
     states.length ? h('optgroup', { label: t('Kayıtlı durumlar') }, ...states.map((s) => h('option', { value: 's:' + s.name, title: s.desc }, s.name))) : null,
     h('option', { value: '#mgr' }, t('Katman durumları yöneticisi…')));

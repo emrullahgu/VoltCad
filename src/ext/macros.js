@@ -135,7 +135,7 @@ export function removeFromProject(index, H = getHost()) {
   const before = structuredClone(cur);
   const after = { lib: cur.lib.filter((_, i) => i !== index), inst: [...cur.inst] };
   setStore(md, after);
-  md.commit(`Makro silindi: ${before.lib[index].name}`, [], { undo: () => { setStore(md, structuredClone(before)); schedulePanel(); }, redo: () => { setStore(md, structuredClone(after)); schedulePanel(); } });
+  md.commit(t('Makro silindi: {name}', { name: before.lib[index].name }), [], { undo: () => { setStore(md, structuredClone(before)); schedulePanel(); }, redo: () => { setStore(md, structuredClone(after)); schedulePanel(); } });
   md.dirty = true;
   schedulePanel();
   return true;
@@ -371,7 +371,9 @@ function placeTool(ed) {
       S.pending = null;
     },
     onValue(s) {
-      const a = parseNum(String(s).trim());
+      // baştaki sayı alınır (parseFloat gibi): '45°' / '30d' → 45 / 30; ondalık ayırıcı dile göre (parseNum)
+      const m = String(s).trim().match(/^[+\-−]?(?:\d[\d.,]*|[.,]\d+)(?:e[+-]?\d+)?/i);
+      const a = m ? parseNum(m[0]) : NaN;
       if (!Number.isFinite(a) || !S.pending) return false;
       S.pending.opt.rotation = (a * Math.PI) / 180;
       ed.app.message?.(t('Döndürme {a}°', { a }));

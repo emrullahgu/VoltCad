@@ -325,7 +325,7 @@ registerTool('lps_secrodplace', (ed) => {
       const tm = toM(), hM = +st.hRod;
       if (!(hM > 0) || !(tm > 0)) { ed.app.message(t('Uç boyu > 0 olmalı'), true); return; }
       ensureLayers(ed.doc, [LAYERS.rod]);
-      ed.doc.addEntities('Kesit yakalama ucu', [{ type: 'LINE', layer: LAYERS.rod, colorIndex: 256, startPoint: { x: p[0], y: p[1], z: 0 }, endPoint: { x: p[0], y: p[1] + hM / tm, z: 0 } }]);
+      ed.doc.addEntities(t('Kesit yakalama ucu'), [{ type: 'LINE', layer: LAYERS.rod, colorIndex: 256, startPoint: { x: p[0], y: p[1], z: 0 }, endPoint: { x: p[0], y: p[1] + hM / tm, z: 0 } }]);
       getHost().renderLayers?.();
       n++;
     },
@@ -565,7 +565,7 @@ function downDialog(ring0, start) {
     g.append(h('label', {}, t('Yerleşim')), h('select', { 'data-yk': 'downMode', onchange: (e) => { st.downMode = e.target.value; persist(); calc(); } },
       h('option', { value: 'equal', selected: st.downMode !== 'corner' }, t('Eşit aralık (başlangıç: seçilen köşe)')),
       h('option', { value: 'corner', selected: st.downMode === 'corner' }, t('Dışbükey köşeler + ara inişler (aralık ≤ d)'))));
-    g.append(h('label', { title: t('Her iniş iletkeninin boyu (çatıdan test klemensine/topraklamaya); metrajda kullanılır') }, t('İniş boyu (yapı yüksekliği) [m]')), numInput(st, 'Hb', { placeholder: 'proje girdisi' }, calc));
+    g.append(h('label', { title: t('Her iniş iletkeninin boyu (çatıdan test klemensine/topraklamaya); metrajda kullanılır') }, t('İniş boyu (yapı yüksekliği) [m]')), numInput(st, 'Hb', { placeholder: t('proje girdisi') }, calc));
     f.append(h('h2', {}, t('İniş iletkenleri (YKINIS)')), g, out,
       h('p', { class: 'note' }, t('Tablo 4 aralıkları "tipik tercih edilen" değerlerdir; iniş iletkenleri çevre boyunca olabildiğince eşit aralıklı ve mümkünse her açık köşede bulunmalıdır. ')
         + t('Gerçek iniş sayısı ayırma mesafesi (YKAYIRMA) ile birlikte değerlendirilir. Yalıtılmış YKS (5.3.2) kuralları bu hesapta yoktur. Köşe: yön değişimi ≥ 20° olan dışbükey köşe (geometrik ölçüt).')),
@@ -704,7 +704,7 @@ registerCalc({
       h('label', {}, t('Uç yüksekliği h [m] (referans düzleminden)')), numInput(st, 'hCalc', { min: '0' }, upd),
       h('label', {}, t('Uç aralığı d [m]')), numInput(st, 'dCalc', { min: '0', placeholder: t('isteğe bağlı') }, upd));
     const g3 = h('div', { class: 'prop-grid', style: 'grid-template-columns:' + NARROW },
-      h('label', {}, t('Yapı çevresi P [m]')), numInput(st, 'Pcalc', { min: '0', placeholder: 'proje girdisi' }, upd));
+      h('label', {}, t('Yapı çevresi P [m]')), numInput(st, 'Pcalc', { min: '0', placeholder: t('proje girdisi') }, upd));
     const btns = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:8px' },
       ...[['YK', t('Yıldırım komutları (YK)')], ['YKPLAN', t('Plan analizi')], ['YKKESIT', t('Kesit')], ['YKAG', t('Ağ denetimi')], ['YKINIS', t('İnişler')], ['YKMETRAJ', t('Metraj')]]
         .map(([cmd, l]) => h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run(cmd) }, l)));

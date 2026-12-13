@@ -144,7 +144,7 @@ async function exportVersion(meta) {
   const pack = encodeVcad(native);
   const base = (meta.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '');
   const safe = meta.name.replace(/[<>\\/":;?*|=,`]/g, '_');
-  await H().saveBlob(`${base}_${safe}.vcad`, pack.data, pack.mime, [{ name: 'VoltCAD projesi', extensions: ['vcad'] }]);
+  await H().saveBlob(`${base}_${safe}.vcad`, pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]);
 }
 
 // ---------------- Önizleme (salt okunur kaplama) ----------------

@@ -481,7 +481,7 @@ export function openLeniDialog() {
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn', type: 'button', onclick: () => { save(); close(); H.editor?.run?.('inrushcheck'); } }, t('Bağlı yük / ani akım denetimi')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { save(); calc(); } }, 'LENI hesapla')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { save(); calc(); } }, t('LENI hesapla'))));
   });
 }
 function leniTableEl(h, r) {

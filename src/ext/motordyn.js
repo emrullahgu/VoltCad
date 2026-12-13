@@ -283,7 +283,7 @@ export function renderDyn(el) {
       h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMdSettings({ ...MD_DEFAULTS, motors: st.motors, keys: st.keys })); rerender(); } }, t('Varsayılanlar')),
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
     title(t('Ayarlar')), g,
-    title('Motorlar (dinamik veri)'),
+    title(t('Motorlar (dinamik veri)')),
     live.length ? tbl(['', 'Motor', t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
@@ -302,7 +302,7 @@ function dynResultNodes(D, { h, f, tbl, td, title }) {
     td((r.sim.events || []).map((e) => `${f(e.t, 2)} s ${e.text}`).join('; '), false)))));
   const sel = D.results.find((r) => r.key === viewKey) || D.results[0];
   if (sel) {
-    out.push(title(`Zaman serisi — ${sel.name}`));
+    out.push(title(t('Zaman serisi — {name}', { name: sel.name })));
     const svg = plotSvg(sel);
     if (svg) out.push(h('div', { style: 'margin:4px 0', 'data-md': 'plot', html: svg }));
     if (sel.mdl.fit) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Uydurulan devre: T(sN) {TN}·Tn, T_LR {TLR}·Tn, Tmax {Tmax}·Tn (sk {sk}) — moment düzeltmesiyle etiket değerlerine oturtuldu; uyum hatası %{err}.', { TN: f(sel.mdl.fit.res.TN, 2), TLR: f(sel.mdl.fit.res.TLR, 2), Tmax: f(sel.mdl.fit.res.Tmax, 2), sk: f(sel.mdl.fit.res.sk, 3), err: f(sel.mdl.fit.err * 100, 1) })));
@@ -348,7 +348,7 @@ export function renderFlicker(el) {
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.sources.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
-      h('button', { class: 'btn small primary', type: 'button', onclick: () => { clearMemo(); renderFlicker(el); } }, 'Yeniden hesapla'),
+      h('button', { class: 'btn small primary', type: 'button', onclick: () => { clearMemo(); renderFlicker(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportFlickerCsv().catch((e) => H.toast(e.message, true)) }, 'CSV')),
     title(t('Ayarlar')), g,
     title(t('El ile girilen dalgalı yükler')),

@@ -84,6 +84,8 @@ export function genLoadsFromPanels(list) {
 }
 
 // ---------------- Görünüm ----------------
+/** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
+const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const WARN = 'color:#c98a00';
 const KIND = { cable: N_('Kablolar'), device: N_('Çıkış cihazları'), feeder: N_('Kök besleme kabloları'), main: N_('Ana şalterler'), bus: N_('Baralar'), trafo: N_('Trafo') };
 
@@ -129,9 +131,9 @@ function view(focus = null) {
     add(t('Boşta kayıp P0 [kW]'), num(st, 'P0', { min: '0' }), t('Trafo etiketi / üretici verisi (kaynak tanımında P0 alanı yok)'));
     add(t('Trafo yükü eşzamanlılık katsayısı'), num(st, 'trafoKs', { min: '0', max: '1', step: '0.05' }), t('Kök panoların talep güçleri toplamına uygulanır'));
     add(t('Enerjili süre [h/yıl]'), num(st, 'Tenergized', { placeholder: 'T', min: '0' }), t('Boşta kayıp trafo enerjili olduğu sürece oluşur (boş: T)'));
-    sec('Enerji maliyeti');
+    sec(t('Enerji maliyeti'));
     add(t('Enerji birim fiyatı [/kWh]'), num(st, 'price', { min: '0', placeholder: t('girilmedi') }), t('Kullanıcı verisi (tarife) — VoltCAD fiyat dağıtmaz'));
-    add('Para birimi', txt(st, 'currency', { style: 'width:60px' }));
+    add(t('Para birimi'), txt(st, 'currency', { style: 'width:60px' }));
     full(chk(st, 'report', t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
     add(t('Raporda en büyük kayıplı devre sayısı'), num(st, 'topN', { min: '1', step: '1' }));
 
@@ -153,7 +155,7 @@ function resultNodes(A, { update, build }) {
   const title = (t, id) => h('div', { style: 'margin-top:10px;font-weight:700', 'data-sec': id || '' }, t);
   // ---- özet ----
   out.push(title(t('Kayıp özeti (tepe yükte)'), 'sum'));
-  out.push(h('div', {}, t('Toplam kayıp P = '), h('b', {}, `${fmt(net.totalW / 1000, 3)} kW`), net.pct != null ? t(' (talep gücünün %{pct}\'i)', { pct: fmt(net.pct, 2) }) : ''));
+  out.push(h('div', {}, ...boldIn(h, net.pct != null ? t('Toplam kayıp P = {P} (talep gücünün %{pct}\'i)', { P: '\u0001', pct: fmt(net.pct, 2) }) : t('Toplam kayıp P = {P}', { P: '\u0001' }), `${fmt(net.totalW / 1000, 3)} kW`)));
   out.push(h('div', {}, t('Yıllık enerji kaybı E = '), h('b', {}, `${fmt(net.E, 0)} kWh`), t('  ·  maliyet {cost}', { cost: money(net.cost) })));
   out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('LF = {LF}, LLF = {LLF}{k}, T = {T} h · akımlar: {currents}', { LF: fmt(net.lf.LF, 3), LLF: fmt(net.lf.LLF, 3), k: net.lf.k != null ? ` (k = ${fmt(net.lf.k, 2)})` : t(' (yük profili)'), T: fmt(net.lf.T, 0), currents: net.currentSrc === 'loadflow' ? (net.currentLabelUi || net.currentLabel || t('yük akışı')) : t('devre Ib (panel.js)') })));
   out.push(h('div', {}, ...Object.entries(net.byKind).map(([k, v]) => h('span', { style: 'margin-right:12px' }, `${KIND[k] ? t(KIND[k]) : k}: ${fmt(v, 1)} W`))));
@@ -206,7 +208,7 @@ function resultNodes(A, { update, build }) {
       c.tier ? h('span', { class: c.tier.ok === false ? 'bad' : c.tier.ok ? 'ok' : '' }, `  ·  kademe: ${tierText(c.tier, fmt)}`) : ''));
   }
   // ---- TOC ----
-  out.push(title('Alternatif trafolar — TOC = fiyat + A·P0 + B·Pk', 'toc'));
+  out.push(title(t('Alternatif trafolar — TOC = fiyat + A·P0 + B·Pk'), 'toc'));
   const tg = h('div', { class: 'prop-grid' });
   tg.append(h('label', {}, t('Değerlendirme süresi [yıl]')), numIn(st.toc, 'years', { min: '1' }));
   tg.append(h('label', {}, t('İskonto oranı [%]')), numIn(st.toc, 'rate', { min: '0' }));
