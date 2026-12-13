@@ -6,10 +6,11 @@
 import { registerCommand, registerAction, registerSysvar, registerBvhService, getHost } from '../ext-api.js';
 import { createBvhClient } from '../geom/bvhservice.js';
 import { raycastBrute } from '../geom/bvh.js';
+import { t } from '../i18n.js';
 
 registerSysvar('RADBVH', {
   type: 'int', init: 0, values: [0, 1], scope: 'registry',
-  desc: 'Radyozite görünürlük BVH\'si: 0 yerleşik, 1 ortak BVH (src/geom/bvh.js; aynı sonuç, büyük sahnede hızlı)',
+  desc: t('Radyozite görünürlük BVH\'si: 0 yerleşik, 1 ortak BVH (src/geom/bvh.js; aynı sonuç, büyük sahnede hızlı)'),
 });
 
 let client = null;
@@ -47,8 +48,8 @@ registerAction('bvhtest', async () => {
       if ((h ? h.tri : -1) !== r.tri[i]) bad++;
     }
     await C.drop('__bvhtest');
-    H.toast(`BVH (${C.mode === 'worker' ? 'işçi' : 'satır içi'}): ${b.stats.triangles} üçgen, ${b.stats.nodes} düğüm, kurulum ${(t1 - t0).toFixed(0)} ms; 2000 ışın ${(t2 - t1).toFixed(0)} ms; kaba kuvvet farkı ${bad}/200`);
+    H.toast(t('BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200', { v: C.mode === 'worker' ? t('işçi') : t('satır içi'), triangles: b.stats.triangles, nodes: b.stats.nodes, v2: (t1 - t0).toFixed(0), v3: (t2 - t1).toFixed(0), bad }));
   } catch (err) {
-    H.toast(`BVH sınaması başarısız: ${err?.message || err}`);
+    H.toast(t('BVH sınaması başarısız: {message}', { message: err?.message || err }));
   }
 });
