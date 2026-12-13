@@ -8,6 +8,7 @@ import { registerCommand, registerAction, registerMenuItem, registerFileImporter
 import { parseWeather, weatherSummary, packWeather, unpackWeather } from '../pv/weather.js';
 import { parseHorizon, manualHorizon, packHorizon, unpackHorizon, skyViewFactor } from '../pv/horizon.js';
 import { poaSeries } from '../pv/transpose.js';
+import { t } from '../i18n.js';
 
 const KEY = 'pvweather';
 let fallback = null;
@@ -53,7 +54,7 @@ export const storeSize = (s = pvwStore()) => s.sets.reduce((a, x) => a + setSize
 export function storageWarning(s = pvwStore()) {
   const tot = storeSize(s);
   if (tot <= PVW_STORE_BUDGET) return null;
-  return `İklim serileri projede ${(tot / 1e6).toFixed(1)} M karakter yer kaplıyor (${s.sets.length} veri; sınır ${(PVW_STORE_BUDGET / 1e6).toFixed(1)} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.`;
+  return t('İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.', { v: (tot / 1e6).toFixed(1), n: s.sets.length, v2: (PVW_STORE_BUDGET / 1e6).toFixed(1) });
 }
 /** Aynı dosyanın yeniden yüklenmesini tanımak için parmak izi */
 const fingerprint = (d) => (d ? [d.source, d.meta?.file || '', d.meta?.name || '', d.n, d.stepMin, d.t0].join('|') : '');
@@ -100,8 +101,8 @@ async function pickFile(accept, filters) {
   });
 }
 const asText = (data) => (typeof data === 'string' ? data : new TextDecoder('utf-8').decode(data instanceof ArrayBuffer ? new Uint8Array(data) : data));
-const WEATHER_FILTERS = [{ name: 'İklim verisi (EPW, PVGIS TMY CSV/JSON, CSV)', extensions: ['epw', 'csv', 'json', 'txt', 'tsv'] }];
-const HORIZON_FILTERS = [{ name: 'Ufuk profili (PVGIS CSV/JSON, CSV, TXT)', extensions: ['csv', 'json', 'txt', 'tsv'] }];
+const WEATHER_FILTERS = [{ name: t('İklim verisi (EPW, PVGIS TMY CSV/JSON, CSV)'), extensions: ['epw', 'csv', 'json', 'txt', 'tsv'] }];
+const HORIZON_FILTERS = [{ name: t('Ufuk profili (PVGIS CSV/JSON, CSV, TXT)'), extensions: ['csv', 'json', 'txt', 'tsv'] }];
 
 /** Pano projesindeki GES yerleşimi sahasından varsayılan konum */
 function defaultSite() {
@@ -116,7 +117,7 @@ function openDlg() {
   const csv = { ...defaultSite(), stamp: 'start', year: 2023 };
   const body = h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px', 'data-pvw': 'body' });
   const f2 = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : fmt(+v, d));
-  const msg = (t, bad = false) => H.toast(t, bad);
+  const msg = (tt, bad = false) => H.toast(tt, bad);
 
   const loadWeather = async () => {
     const f = await pickFile('.epw,.csv,.json,.txt,.tsv', WEATHER_FILTERS);
@@ -126,14 +127,14 @@ function openDlg() {
       const set = addWeatherText(asText(f.data), f.name, { lat: +csv.lat, lon: +csv.lon, tz: +csv.tz, stamp: csv.stamp, year: +csv.year });
       const warn = storageWarning(s);
       if (warn) msg(warn, true);
-      else msg(`İklim verisi ${s.sets.length === before ? 'yenilendi' : 'yüklendi'}: ${set.name}`);
-    } catch (err) { msg(`İklim verisi okunamadı: ${err.message}`, true); }
+      else msg(t('İklim verisi {v}: {name}', { v: s.sets.length === before ? t('yenilendi') : t('yüklendi'), name: set.name }));
+    } catch (err) { msg(t('İklim verisi okunamadı: {message}', { message: err.message }), true); }
     render();
   };
   const loadHorizon = async (set) => {
     const f = await pickFile('.csv,.json,.txt,.tsv', HORIZON_FILTERS);
     if (!f) return;
-    try { set.horizon = packHorizon(parseHorizon(asText(f.data), { name: f.name })); persist(); msg('Ufuk profili yüklendi'); } catch (err) { msg(`Ufuk profili okunamadı: ${err.message}`, true); }
+    try { set.horizon = packHorizon(parseHorizon(asText(f.data), { name: f.name })); persist(); msg(t('Ufuk profili yüklendi')); } catch (err) { msg(t('Ufuk profili okunamadı: {message}', { message: err.message }), true); }
     render();
   };
 
@@ -141,14 +142,14 @@ function openDlg() {
     const set = currentSet();
     const parts = [];
     const num = (o, k, l, after = null) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(o[k] ?? ''), 'data-k': k, oninput: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; if (after) after(); } })];
-    const sel = (o, k, opts, after = null) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; if (after) after(); } }, ...opts.map(([v, t]) => h('option', { value: v, selected: String(o[k]) === String(v) }, t)));
-    parts.push(h('div', { style: 'font-weight:700' }, 'İklim dosyası'),
-      h('div', { class: 'muted', style: 'font-size:11px' }, 'EPW ve PVGIS TMY (CSV/JSON) dosyası konum ve saat dilimini kendisi taşır. Genel CSV için aşağıdaki konum ve zaman etiketi kullanılır. Veri kullanıcı tarafından indirilir; VoltCAD iklim verisi dağıtmaz ve ağa bağlanmaz.'),
-      h('div', { class: 'prop-grid' }, ...num(csv, 'lat', 'Enlem [°] (CSV)'), ...num(csv, 'lon', 'Boylam [°] doğu + (CSV)'), ...num(csv, 'tz', 'Saat dilimi UTC+ (CSV)'), ...num(csv, 'year', 'Yıl (zaman sütunu yoksa)'),
-        h('label', {}, 'Zaman etiketi (CSV)'), sel(csv, 'stamp', [['start', 'aralık başı'], ['center', 'aralık ortası'], ['end', 'aralık sonu'], ['instant', 'anlık değer']])),
-      h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn primary', type: 'button', 'data-act': 'load', onclick: loadWeather }, 'İklim dosyası yükle…')));
+    const sel = (o, k, opts, after = null) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; if (after) after(); } }, ...opts.map(([v, tt]) => h('option', { value: v, selected: String(o[k]) === String(v) }, tt)));
+    parts.push(h('div', { style: 'font-weight:700' }, t('İklim dosyası')),
+      h('div', { class: 'muted', style: 'font-size:11px' }, t('EPW ve PVGIS TMY (CSV/JSON) dosyası konum ve saat dilimini kendisi taşır. Genel CSV için aşağıdaki konum ve zaman etiketi kullanılır. Veri kullanıcı tarafından indirilir; VoltCAD iklim verisi dağıtmaz ve ağa bağlanmaz.')),
+      h('div', { class: 'prop-grid' }, ...num(csv, 'lat', 'Enlem [°] (CSV)'), ...num(csv, 'lon', t('Boylam [°] doğu + (CSV)')), ...num(csv, 'tz', t('Saat dilimi UTC+ (CSV)')), ...num(csv, 'year', t('Yıl (zaman sütunu yoksa)')),
+        h('label', {}, t('Zaman etiketi (CSV)')), sel(csv, 'stamp', [['start', t('aralık başı')], ['center', t('aralık ortası')], ['end', t('aralık sonu')], ['instant', t('anlık değer')]])),
+      h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn primary', type: 'button', 'data-act': 'load', onclick: loadWeather }, t('İklim dosyası yükle…'))));
     if (s.sets.length) {
-      parts.push(h('div', { class: 'prop-grid' }, h('label', {}, 'Etkin veri'), h('select', { 'data-k': 'cur', onchange: (e) => { s.cur = e.target.value; persist(); render(); } }, ...s.sets.map((x) => h('option', { value: x.id, selected: x.id === set?.id }, `${x.name} (${x.added || ''}; ${f2(setSize(x) / 1e3, 0)} k)`)))));
+      parts.push(h('div', { class: 'prop-grid' }, h('label', {}, t('Etkin veri')), h('select', { 'data-k': 'cur', onchange: (e) => { s.cur = e.target.value; persist(); render(); } }, ...s.sets.map((x) => h('option', { value: x.id, selected: x.id === set?.id }, `${x.name} (${x.added || ''}; ${f2(setSize(x) / 1e3, 0)} k)`)))));
       const warn = storageWarning(s);
       if (warn) parts.push(h('div', { class: 'bad', style: 'font-size:11px', 'data-pvw': 'store-warn' }, warn));
     }
@@ -158,51 +159,51 @@ function openDlg() {
       if (w) {
         const S = weatherSummary(w), m = w.meta;
         parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, `${set.name} — ${m.format || w.source}`),
-          h('div', {}, `Konum ${f2(m.lat, 4)}°, ${f2(m.lon, 4)}° · rakım ${f2(m.elev, 0)} m · UTC${m.tz >= 0 ? '+' : ''}${f2(m.tz, 1)} · ${w.n} kayıt × ${f2(w.stepMin, 0)} dk${m.coercedYear ? ` · yıl ${m.coercedYear}'e taşındı` : ''}`),
-          h('div', {}, `Yıllık GHI ${f2(S.H_ghi, 0)} kWh/m² · DNI ${f2(S.H_dni, 0)} · DHI ${f2(S.H_dhi, 0)} · sıcaklık ort. ${f2(S.tMean)} °C (${f2(S.tMin)} … ${f2(S.tMax)}) · rüzgâr ort. ${f2(S.wsMean)} m/s`),
-          h('div', { class: 'muted', style: 'font-size:11px' }, 'Aylık GHI [kWh/m²]: ' + S.monthly.H_ghi.map((v, k) => `${k + 1}: ${f2(v, 0)}`).join(' · ')),
+          h('div', {}, t('Konum {lat}°, {lon}° · rakım {elev} m · UTC{v}{tz} · {n} kayıt × {stepMin} dk{v2}', { lat: f2(m.lat, 4), lon: f2(m.lon, 4), elev: f2(m.elev, 0), v: m.tz >= 0 ? '+' : '', tz: f2(m.tz, 1), n: w.n, stepMin: f2(w.stepMin, 0), v2: m.coercedYear ? t(' · yıl {coercedYear}\'e taşındı', { coercedYear: m.coercedYear }) : '' })),
+          h('div', {}, t('Yıllık GHI {H_ghi} kWh/m² · DNI {H_dni} · DHI {H_dhi} · sıcaklık ort. {tMean} °C ({tMin} … {tMax}) · rüzgâr ort. {wsMean} m/s', { H_ghi: f2(S.H_ghi, 0), H_dni: f2(S.H_dni, 0), H_dhi: f2(S.H_dhi, 0), tMean: f2(S.tMean), tMin: f2(S.tMin), tMax: f2(S.tMax), wsMean: f2(S.wsMean) })),
+          h('div', { class: 'muted', style: 'font-size:11px' }, t('Aylık GHI [kWh/m²]: ') + S.monthly.H_ghi.map((v, k) => `${k + 1}: ${f2(v, 0)}`).join(' · ')),
           ...(m.attribution ? [h('div', { class: 'muted', style: 'font-size:11px' }, m.attribution)] : []),
-          ...(w.warnings || []).map((t) => h('div', { class: 'bad', style: 'font-size:11px' }, '• ' + t)));
+          ...(w.warnings || []).map((tt) => h('div', { class: 'bad', style: 'font-size:11px' }, '• ' + tt)));
         // ufuk
         const hz = unpackHorizon(set.horizon);
         const manual = { text: '' };
-        parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, 'Ufuk profili'),
-          h('div', {}, hz ? `${hz.name || hz.source}: ${hz.az.length} nokta, en yüksek ${f2(Math.max(...hz.el))}°, gök görüş faktörü ${f2(skyViewFactor(hz), 3)}` : 'Ufuk yok (açık ufuk).'),
-          h('div', { class: 'prop-grid' }, h('label', { title: 'Sabit yükseklik (ör. 10) ya da "azimut:yükseklik" çiftleri (ör. 0:5, 90:12, 180:3, 270:8); azimut kuzeyden saat yönünde' }, 'Elle profil'),
+        parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Ufuk profili')),
+          h('div', {}, hz ? t('{name}: {n} nokta, en yüksek {v}°, gök görüş faktörü {v2}', { name: hz.name || hz.source, n: hz.az.length, v: f2(Math.max(...hz.el)), v2: f2(skyViewFactor(hz), 3) }) : t('Ufuk yok (açık ufuk).')),
+          h('div', { class: 'prop-grid' }, h('label', { title: t('Sabit yükseklik (ör. 10) ya da "azimut:yükseklik" çiftleri (ör. 0:5, 90:12, 180:3, 270:8); azimut kuzeyden saat yönünde') }, t('Elle profil')),
             h('input', { type: 'text', 'data-k': 'horizonText', placeholder: '10  ya da  0:5, 90:12, 180:3, 270:8', oninput: (e) => { manual.text = e.target.value; } })),
           h('div', { class: 'actions', style: 'justify-content:flex-start' },
-            h('button', { class: 'btn', type: 'button', 'data-act': 'hfile', onclick: () => loadHorizon(set) }, 'Ufuk dosyası…'),
-            h('button', { class: 'btn', type: 'button', 'data-act': 'hman', onclick: () => { try { set.horizon = packHorizon(manualHorizon(manual.text)); persist(); render(); } catch (err) { msg(err.message, true); } } }, 'Elle profili uygula'),
-            h('button', { class: 'btn', type: 'button', 'data-act': 'hclear', onclick: () => { set.horizon = null; persist(); render(); } }, 'Ufku kaldır')));
+            h('button', { class: 'btn', type: 'button', 'data-act': 'hfile', onclick: () => loadHorizon(set) }, t('Ufuk dosyası…')),
+            h('button', { class: 'btn', type: 'button', 'data-act': 'hman', onclick: () => { try { set.horizon = packHorizon(manualHorizon(manual.text)); persist(); render(); } catch (err) { msg(err.message, true); } } }, t('Elle profili uygula')),
+            h('button', { class: 'btn', type: 'button', 'data-act': 'hclear', onclick: () => { set.horizon = null; persist(); render(); } }, t('Ufku kaldır'))));
         // POA denetimi
         const P = s.plane, out = h('div', { 'data-pvw': 'poa' });
         const calc = () => {
           try {
             const r = poaSeries(w, { tilt: +P.tilt, surfAz: +P.surfAz, model: P.model, albedo: +P.albedo, horizon: hz, horizonDiffuse: !!P.horizonDiffuse, iam: P.iam && P.iam !== 'none' ? { model: P.iam } : null });
             const x = r.sums;
-            out.replaceChildren(h('div', { style: 'font-weight:700' }, `POA ${f2(x.H_poa, 0)} kWh/m²·yıl (GHI ${f2(x.H_ghi, 0)}; oran ${f2(x.H_poa / x.H_ghi, 3)}) · direkt ${f2(x.H_poa_direct, 0)} · yaygın+zemin ${f2(x.H_poa_diffuse, 0)}`),
-              h('div', {}, `IAM sonrası etkin ${f2(x.H_poa_effective, 0)} kWh/m² (IAM kaybı %${f2(100 * (1 - x.H_poa_effective / x.H_poa), 2)})${hz ? ` · ufuk kaybı ${f2(x.horizonLoss, 1)} kWh/m² (%${f2(100 * x.horizonLoss / (x.H_poa + x.horizonLoss), 2)})` : ''}`),
-              ...(r.filled.dni || r.filled.dhi ? [h('div', { class: 'muted', style: 'font-size:11px' }, `Eksik bileşen tamamlandı (Erbs / kapanış): DNI ${r.filled.dni}, DHI ${r.filled.dhi}, GHI ${r.filled.ghi} adım`)] : []));
+            out.replaceChildren(h('div', { style: 'font-weight:700' }, t('POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}', { H_poa: f2(x.H_poa, 0), H_ghi: f2(x.H_ghi, 0), v: f2(x.H_poa / x.H_ghi, 3), H_poa_direct: f2(x.H_poa_direct, 0), H_poa_diffuse: f2(x.H_poa_diffuse, 0) })),
+              h('div', {}, t('IAM sonrası etkin {H_poa_effective} kWh/m² (IAM kaybı %{v}){v2}', { H_poa_effective: f2(x.H_poa_effective, 0), v: f2(100 * (1 - x.H_poa_effective / x.H_poa), 2), v2: hz ? t(' · ufuk kaybı {horizonLoss} kWh/m² (%{v})', { horizonLoss: f2(x.horizonLoss, 1), v: f2(100 * x.horizonLoss / (x.H_poa + x.horizonLoss), 2) }) : '' })),
+              ...(r.filled.dni || r.filled.dhi ? [h('div', { class: 'muted', style: 'font-size:11px' }, t('Eksik bileşen tamamlandı (Erbs / kapanış): DNI {dni}, DHI {dhi}, GHI {ghi} adım', { dni: r.filled.dni, dhi: r.filled.dhi, ghi: r.filled.ghi }))] : []));
           } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
         };
         const upd = () => { persist(); calc(); };
-        parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, 'Eğik düzlem (POA) denetimi'),
-          h('div', { class: 'prop-grid' }, ...num(P, 'tilt', 'Eğim β [°]', upd), ...num(P, 'surfAz', 'Yüzey azimutu [°] (güney 180)', upd), ...num(P, 'albedo', 'Albedo ρ', upd),
-            h('label', {}, 'Gök modeli'), sel(P, 'model', [['perez', 'Perez 1990'], ['haydavies', 'Hay-Davies'], ['isotropic', 'İzotropik']], upd),
-            h('label', {}, 'IAM'), sel(P, 'iam', [['ashrae', 'ASHRAE (b0 = 0,05)'], ['martin_ruiz', 'Martin-Ruiz (a_r = 0,16)'], ['physical', 'Fizik (Fresnel)'], ['none', 'yok']], upd),
-            h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!P.horizonDiffuse, 'data-k': 'horizonDiffuse', onchange: (e) => { P.horizonDiffuse = e.target.checked; upd(); } }), 'Ufuk yaygını da azaltsın (gök görüş faktörü)')),
+        parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Eğik düzlem (POA) denetimi')),
+          h('div', { class: 'prop-grid' }, ...num(P, 'tilt', t('Eğim β [°]'), upd), ...num(P, 'surfAz', t('Yüzey azimutu [°] (güney 180)'), upd), ...num(P, 'albedo', 'Albedo ρ', upd),
+            h('label', {}, t('Gök modeli')), sel(P, 'model', [['perez', 'Perez 1990'], ['haydavies', 'Hay-Davies'], ['isotropic', t('İzotropik')]], upd),
+            h('label', {}, 'IAM'), sel(P, 'iam', [['ashrae', 'ASHRAE (b0 = 0,05)'], ['martin_ruiz', 'Martin-Ruiz (a_r = 0,16)'], ['physical', t('Fizik (Fresnel)')], ['none', t('yok')]], upd),
+            h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!P.horizonDiffuse, 'data-k': 'horizonDiffuse', onchange: (e) => { P.horizonDiffuse = e.target.checked; upd(); } }), t('Ufuk yaygını da azaltsın (gök görüş faktörü)'))),
           out);
         calc();
         parts.push(h('div', { class: 'actions', style: 'justify-content:flex-start' },
-          h('button', { class: 'btn', type: 'button', 'data-act': 'del', onclick: (e) => { const b = e.currentTarget; if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Silmeyi onayla'; return; } s.sets = s.sets.filter((x) => x !== set); cache.delete(set.id); s.cur = s.sets[0]?.id || null; persist(); render(); } }, 'Bu veriyi sil')));
+          h('button', { class: 'btn', type: 'button', 'data-act': 'del', onclick: (e) => { const b = e.currentTarget; if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = t('Silmeyi onayla'); return; } s.sets = s.sets.filter((x) => x !== set); cache.delete(set.id); s.cur = s.sets[0]?.id || null; persist(); render(); } }, t('Bu veriyi sil'))));
       }
     }
     body.replaceChildren(...parts);
   };
   render();
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'İklim verisi, ufuk ve eğik düzlem ışınımı'), body,
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+    f.append(h('h2', {}, t('İklim verisi, ufuk ve eğik düzlem ışınımı')), body,
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }
 
@@ -210,7 +211,7 @@ registerCommand(['IKLIMVERISI', 'İKLİMVERİSİ', 'HAVAVERISI', 'PVWEATHER'], '
 registerAction('pvweather', () => openDlg());
 registerCommand(['UFUKPROFILI', 'UFUK', 'PVHORIZON'], 'pvhorizon');
 registerAction('pvhorizon', () => openDlg());
-registerMenuItem({ label: 'İklim verisi ve ufuk profili (EPW, PVGIS TMY, CSV)…', kbd: 'IKLIMVERISI', run: () => getHost().editor.run('IKLIMVERISI') });
+registerMenuItem({ label: t('İklim verisi ve ufuk profili (EPW, PVGIS TMY, CSV)…'), kbd: 'IKLIMVERISI', run: () => getHost().editor.run('IKLIMVERISI') });
 registerFileImporter('epw', async (name, buffer) => {
-  try { const set = addWeatherText(asText(buffer), name); const warn = storageWarning(); getHost().toast(warn || `İklim verisi yüklendi: ${set.name}`, !!warn); await openDlg(); } catch (err) { getHost().toast(`EPW okunamadı: ${err.message}`, true); }
+  try { const set = addWeatherText(asText(buffer), name); const warn = storageWarning(); getHost().toast(warn || t('İklim verisi yüklendi: {name}', { name: set.name }), !!warn); await openDlg(); } catch (err) { getHost().toast(t('EPW okunamadı: {message}', { message: err.message }), true); }
 });
