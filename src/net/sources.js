@@ -18,6 +18,7 @@
 
 import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
 import { t } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 export const REFS = {
   pei: t('IEC TS 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik'),
@@ -99,7 +100,7 @@ export function tierCheck({ Sr, P0, Pk }, tiers) {
   let interp = false;
   if (!lim) {
     const i = rows.findIndex((r) => r.Sr > Sr);
-    if (i <= 0) return { ok: null, outside: true, text: t('Sr = {Sr} kVA kademe tablosu aralığı dışında', { Sr: fmt(Sr, 0) }) };
+    if (i <= 0) return { ok: null, outside: true, text: i18n.t('Sr = {Sr} kVA kademe tablosu aralığı dışında', { Sr: fmt(Sr, 0) }) };
     const a = rows[i - 1], b = rows[i], t = (Sr - a.Sr) / (b.Sr - a.Sr);
     const L = (x, y) => (x == null || y == null ? null : x + t * (y - x));
     lim = { Sr, P0max: L(a.P0max, b.P0max), Pkmax: L(a.Pkmax, b.Pkmax), PEImin: L(a.PEImin, b.PEImin), label: a.label === b.label ? a.label : `${a.label}/${b.label}` };

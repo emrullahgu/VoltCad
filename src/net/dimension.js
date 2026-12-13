@@ -42,6 +42,7 @@ import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
 import { t, tOut } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 export const DIM_VERSION = 1;
 export const DIM_CLAUSE = {
@@ -104,7 +105,7 @@ export const stdCeil = (S) => SECTIONS.find((x) => x >= S - 1e-9) ?? null;
 const nextRating = (I) => RATINGS.find((r) => r >= I - 1e-9) ?? null;
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const sec = (S) => nf(S, 1);
-const tS = (t) => (t == null ? '—' : !isFinite(t) ? t('∞ (açmıyor)') : `${nf(t, t < 0.1 ? 4 : 3)} s`);
+const tS = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('∞ (açmıyor)') : `${nf(t, t < 0.1 ? 4 : 3)} s`);
 
 /** IEC 60364-5-54 Tablo 54.2: aynı malzemede en küçük PE kesiti [mm²] */
 export function peTable(S) {
@@ -199,13 +200,13 @@ export function iaFor(model, t) {
 export function letThrough(model, row, Ik, { fallback = false } = {}) {
   if (!model?.ok || !(Ik > 0)) return null;
   const t = model.tmax(Ik);
-  if (!isFinite(t)) return { t, i2t: null, basis: t('açmıyor'), adiabatic: false };
-  if (t >= 0.1) return { t, i2t: Ik * Ik * t, basis: t('süre'), adiabatic: t <= 5 + 1e-9 };
+  if (!isFinite(t)) return { t, i2t: null, basis: i18n.t('açmıyor'), adiabatic: false };
+  if (t >= 0.1) return { t, i2t: Ik * Ik * t, basis: i18n.t('süre'), adiabatic: t <= 5 + 1e-9 };
   const d = i2tAt(model.dev?.letThrough?.i2t, Ik);
   if (d != null) return { t, i2t: d, basis: 'veri', adiabatic: true };
   if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true };
   const est = Ik * Ik * Math.max(t, 0.01);
-  return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true } : { t, i2t: null, basis: t('yok'), adiabatic: true, estimate: est };
+  return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true } : { t, i2t: null, basis: i18n.t('yok'), adiabatic: true, estimate: est };
 }
 
 // ---------------------------------------------------------------- akım taşıma kapasitesi
@@ -402,16 +403,16 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
     c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.st.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
-    c3.lines.push(t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
+    c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO) c3.status = 'ok';
     else if (X.rcd && sys !== 'TN-C' && sys !== 'TT') {
       const v = end.Zs * X.rcd.IdN / 1000;
       const ok = v <= X.U0 + 1e-9;
       c3.status = ok ? 'ok' : 'bad'; c3.viaRcd = ok;
-      c3.lines.push(t('KAK ile ({tnRcd}): Zs·IΔn = {Zs} × {v1} = {v2} V {v3} U0 = {U0} V', { tnRcd: PROT_CLAUSE.tnRcd, Zs: nf(end.Zs, 4), v1: nf(X.rcd.IdN / 1000, 3), v2: nf(v, 2), v3: ok ? '≤' : '>', U0: nf(X.U0, 0) }));
+      c3.lines.push(i18n.t('KAK ile ({tnRcd}): Zs·IΔn = {Zs} × {v1} = {v2} V {v3} U0 = {U0} V', { tnRcd: PROT_CLAUSE.tnRcd, Zs: nf(end.Zs, 4), v1: nf(X.rcd.IdN / 1000, 3), v2: nf(v, 2), v3: ok ? '≤' : '>', U0: nf(X.U0, 0) }));
     } else if (sys === 'TT') {
       c3.status = 'bad';
-      c3.lines.push(t('TT: KAK yok ve aşırı akım cihazıyla kesme sağlanmıyor (411.5.4) — KAK ekleyin'));
+      c3.lines.push(i18n.t('TT: KAK yok ve aşırı akım cihazıyla kesme sağlanmıyor (411.5.4) — KAK ekleyin'));
     } else c3.status = 'bad';
   }
   // ---- ölçüt 4
@@ -772,7 +773,7 @@ export function dimensionPack(get = null) {
             out.push({
               code: `DIM.${k.toUpperCase()}`, severity: sev, message: `${r.pano}/${r.no}${r.desc ? ' ' + r.desc : ''}: ${CRITERIA[k]} ${statusText(c.status).toLocaleLowerCase('tr')} — ${c.lines.filter((l) => /[<>]|yok|açmıyor|denetlen/.test(l)).slice(0, 2).join('; ') || c.lines[0] || ''}`,
               clause: k === 'c1' ? DIM_CLAUSE.overload : k === 'c2' ? DIM_CLAUSE.thermal : k === 'c3' ? DIM_CLAUSE.disc : DIM_CLAUSE.vd,
-              fix: t('BOYUTLANDIR komutuyla kesiti / koruma cihazını yeniden seçin'), fixCmd: 'BOYUTLANDIR',
+              fix: i18n.t('BOYUTLANDIR komutuyla kesiti / koruma cihazını yeniden seçin'), fixCmd: 'BOYUTLANDIR',
               refs: { uids: [], panel: r.virtual ? r.pano : r.pano, circuit: r.no, ents: [] }, key: k,
             });
           }

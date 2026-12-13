@@ -27,6 +27,7 @@ import * as X from './cmatrix.js';
 import { msPrepare, motorsOf, transientSources, theveninZ } from './motorstart.js';
 import { busSk } from './loadflow.js';
 import { t, tOut } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -539,18 +540,18 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     wn = Math.min(Math.max(0, wn), mdl.ws * (1 - S_MIN));
     if (tAcc == null && wn >= wEnd && w < wEnd) {
       tAcc = t + (dt * (wEnd - w)) / ((wn - w) || 1e-12);
-      events.push({ t: tAcc, kind: 'end', text: t('{v1} % ns hızına ulaşıldı', { v1: nf(st.endFrac * 100, 0) }) });
+      events.push({ t: tAcc, kind: 'end', text: i18n.t('{v1} % ns hızına ulaşıldı', { v1: nf(st.endFrac * 100, 0) }) });
       tStop = tAcc + st.tAfter;
     }
     w = wn; t += dt;
     // yol verici geçişleri
     const swTime = method === 'YD' ? st.ydTime : st.atTime;
     if (ctl.phase === 'start' && (method === 'YD' || method === 'AT') && (w >= (method === 'YD' ? st.ydSwitch : st.atSwitch) * mdl.ws || (swTime > 0 && t >= swTime - 1e-12))) {
-      ctl.phase = 'run'; events.push({ t, kind: 'switch', text: method === 'YD' ? t('yıldız → üçgen geçişi') : t('oto-trafo köprülendi') });
+      ctl.phase = 'run'; events.push({ t, kind: 'switch', text: method === 'YD' ? i18n.t('yıldız → üçgen geçişi') : i18n.t('oto-trafo köprülendi') });
     }
     if (ctl.phase === 'start' && method === 'SS') {
       const lsN = lineState(mdl, ctl, w, t, th);
-      if (lsN.u >= 0.9999) { ctl.phase = 'run'; events.push({ t, kind: 'bypass', text: t('yumuşak yol verici köprülendi') }); }
+      if (lsN.u >= 0.9999) { ctl.phase = 'run'; events.push({ t, kind: 'bypass', text: i18n.t('yumuşak yol verici köprülendi') }); }
     }
     if (ctl.phase === 'vfd' && tAcc != null) ctl.phase = 'run';
     // durma denetimi
@@ -561,7 +562,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     if (tAcc == null && ctl.phase === 'start' && (method === 'YD' || method === 'AT') && t - tRef > 1) {
       // azaltılmış gerilimde hız durdu: zaman rölesi geçişi (tam gerilime geçilir)
       ctl.phase = 'run'; tRef = t; wRef = w;
-      events.push({ t, kind: 'switch', stalled: true, text: t('{v1} hız durdu — tam gerilime geçiş (zaman rölesi)', { v1: method === 'YD' ? t('yıldızda') : 'oto-trafoda' }) });
+      events.push({ t, kind: 'switch', stalled: true, text: i18n.t('{v1} hız durdu — tam gerilime geçiş (zaman rölesi)', { v1: method === 'YD' ? i18n.t('yıldızda') : 'oto-trafoda' }) });
       continue;
     }
     if (tAcc == null && t - tRef > 2) { status = w < 1e-6 ? 'noStart' : 'stall'; break; }

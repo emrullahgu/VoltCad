@@ -9,6 +9,7 @@
 // bulguları da eklenir (MESAJLAR paleti için); report: true yalnız raporun uygunsuzluklarını verir.
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
 import { t } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 /** Rapor sayı biçimi (tr-TR, en çok d ondalık) — rapor bölümleri ctx.f vermezse kullanılan biçimle aynı */
 export const fmtF = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -70,18 +71,18 @@ export function harmFindings(r, { f = fmtH, report = false } = {}) {
   const out = [];
   if (!r || !r.ok) {
     const errs = (r?.errors || []).filter(Boolean);
-    out.push(mk('HARM.INPUT', report || !errs.length ? t('Harmonik analizi: girdiler eksik/hatalı') : t('Harmonik analizi: girdiler eksik/hatalı ({errs})', { errs: errs.join('; ') }), 'input', { data: { errors: errs } }));
+    out.push(mk('HARM.INPUT', report || !errs.length ? i18n.t('Harmonik analizi: girdiler eksik/hatalı') : i18n.t('Harmonik analizi: girdiler eksik/hatalı ({errs})', { errs: errs.join('; ') }), 'input', { data: { errors: errs } }));
     return out;
   }
   const ie = r.ieee || {};
   const rs = r.res;
-  if (rs?.near?.length) out.push(mk('HARM.RES', t('Harmonik: paralel rezonans h_r = {v1} — {near}. harmoniğe yakın', { v1: f(rs.hr, 2), near: rs.near.join(', ') }), 'res', { data: { hr: rs.hr, near: [...rs.near] } }));
+  if (rs?.near?.length) out.push(mk('HARM.RES', i18n.t('Harmonik: paralel rezonans h_r = {v1} — {near}. harmoniğe yakın', { v1: f(rs.hr, 2), near: rs.near.join(', ') }), 'res', { data: { hr: rs.hr, near: [...rs.near] } }));
   const t = r.tr || {};
-  if (t.Imax != null && Number.isFinite(t.Imax) && t.ok === false) out.push(mk('HARM.TRAFO', t('Harmonik: trafo yükü Irms/IR = {v1} > Imax = {v2} pu (IEEE C57.110)', { v1: f(t.loadPu, 2), v2: f(t.Imax, 2) }), 'trafo', { data: { loadPu: t.loadPu, Imax: t.Imax } }));
+  if (t.Imax != null && Number.isFinite(t.Imax) && t.ok === false) out.push(mk('HARM.TRAFO', i18n.t('Harmonik: trafo yükü Irms/IR = {v1} > Imax = {v2} pu (IEEE C57.110)', { v1: f(t.loadPu, 2), v2: f(t.Imax, 2) }), 'trafo', { data: { loadPu: t.loadPu, Imax: t.Imax } }));
   if (ie.cls && !ie.tddOk) out.push(mk('HARM.TDD', `Harmonik: TDD = %${f(r.TDD, 2)} > %${f(ie.cls.tdd, 1)} (IEEE 519)`, 'tdd', { data: { TDD: r.TDD, lim: ie.cls.tdd } }));
-  if (ie.cls && !ie.indIok) out.push(mk('HARM.IH', t('Harmonik: {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { badI: ie.badI.join(', ') }), 'ih', { data: { h: [...ie.badI] } }));
+  if (ie.cls && !ie.indIok) out.push(mk('HARM.IH', i18n.t('Harmonik: {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { badI: ie.badI.join(', ') }), 'ih', { data: { h: [...ie.badI] } }));
   if (ie.vlim && !ie.thdvOk) out.push(mk('HARM.THDV', `Harmonik: THDv = %${f(r.THDv, 2)} > %${f(ie.vlim.thd, 1)} (IEEE 519)`, 'thdv', { data: { THDv: r.THDv, lim: ie.vlim.thd } }));
-  if (ie.vlim && !ie.indVok) out.push(mk('HARM.VH', t('Harmonik: {badV}. gerilim harmonikleri IEEE 519 sınırını aşıyor', { badV: ie.badV.join(', ') }), 'vh', { data: { h: [...ie.badV] } }));
+  if (ie.vlim && !ie.indVok) out.push(mk('HARM.VH', i18n.t('Harmonik: {badV}. gerilim harmonikleri IEEE 519 sınırını aşıyor', { badV: ie.badV.join(', ') }), 'vh', { data: { h: [...ie.badV] } }));
   if (!report) for (const w of r.warnings || []) out.push(mk('HARM.NOTE', `Harmonik: ${w}`, `note:${w}`));
   return out;
 }
@@ -104,7 +105,7 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
     // anahtar kararlı kontrol kimliğiyle (c.key: inrush / th3 / th1): etiket tk değerini içerir, tk değişince yok sayma kaybolmasın
     const ck = c.key || c.label;
     const code = (c.key ? c.key === 'inrush' : /^Mıknatıslanma/.test(c.label)) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
-    out.push(mk(code, t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
+    out.push(mk(code, i18n.t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
   if (!report) {
     for (const e of coord.errors || []) out.push(mk('PROT.INPUT', `Koruma koordinasyonu: ${e}`, `err:${e}`));

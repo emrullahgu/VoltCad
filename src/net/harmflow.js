@@ -36,6 +36,7 @@ import {
   getLimits, voltageLimit, currentClass, currentLimit, currentApplies, alphaOf, levelOf, planningLevel, planningThd, emissionAllocation,
 } from './harmlimits.js';
 import { t } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -229,8 +230,8 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
       sh.R = s.Z.re; sh.X = s.Z.im;
       const t = kind === 'mvtrafo' ? sourceModel({ ...n, srcKind: 'trafo' }).Z : s.Z;
       sh.R0 = kind === 'grid' ? sh.R : t.re; sh.X0 = kind === 'grid' ? sh.X : t.im;
-      if (!(Math.hypot(sh.R, sh.X) > 0)) { sh.ground = true; issue('idealSource', 'info', t('{name}: kaynak empedansı yok (S"kQ / trafo verisi eksik) — harmonik gerilimi kaynak barasında ≈ 0 kabul edildi (iyimser; PCC denetimi yapılamaz)', { name: sh.name }), [s.id]); }
-      if (kind === 'grid') sh.note = t('şebeke (Z0 bilinmiyor: 3k için Z1 kullanıldı)');
+      if (!(Math.hypot(sh.R, sh.X) > 0)) { sh.ground = true; issue('idealSource', 'info', i18n.t('{name}: kaynak empedansı yok (S"kQ / trafo verisi eksik) — harmonik gerilimi kaynak barasında ≈ 0 kabul edildi (iyimser; PCC denetimi yapılamaz)', { name: sh.name }), [s.id]); }
+      if (kind === 'grid') sh.note = i18n.t('şebeke (Z0 bilinmiyor: 3k için Z1 kullanıldı)');
     } else if (kind === 'gen') {
       const Ur = pos(p.Ur) ?? 400, Sr = pos(p.Sr), xd = pos(p.xd2);
       if (Sr && xd) { sh.X = (xd / 100) * (Ur * Ur) / (Sr * 1e3); sh.R = (num(p.RGX) >= 0 ? +p.RGX : 0.15) * sh.X; sh.R0 = sh.R; sh.X0 = sh.X; sh.note = t('jeneratör X"d·h (negatif bileşen ≈ X"d kabulü)'); }

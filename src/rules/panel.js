@@ -5,6 +5,7 @@ import { ROW_RULES } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { levelText } from '../selectivity.js';
 import { t } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** "Iz′ elle girilmeli" denetlenemeyen durumdur (§4.3 'unchecked'); diğer satır kuralları tablodaki şiddeti korur */
@@ -44,12 +45,12 @@ export default {
     {
       code: 'PNL.MAINSEL', scope: 'panel', severity: 'info', clause: SEL_CLAUSE,
       fix: t('Üst çıkış cihazını büyütün ya da eğrisini değiştirin; üretici seçicilik tablosuyla doğrulayın'),
-      check: (t) => (t.res.mainSel?.level === 'yok' ? { message: t('{mainSelUp} → ana şalter: {v1}', { mainSelUp: t.res.mainSelUp, v1: levelText(t.res.mainSel) }) } : null),
+      check: (t) => (t.res.mainSel?.level === 'yok' ? { message: i18n.t('{mainSelUp} → ana şalter: {v1}', { mainSelUp: t.res.mainSelUp, v1: levelText(t.res.mainSel) }) } : null),
     },
     {
       code: 'PNL.SEL', scope: 'circuit', severity: 'info', clause: SEL_CLAUSE,
       fix: t('Ana şalter ile devre cihazı arasındaki anma akımı / eğri oranını büyütün'),
-      check: (t) => (t.row.sel?.level === 'yok' ? { message: t('Ana şalterle {v1}', { v1: levelText(t.row.sel) }) } : null),
+      check: (t) => (t.row.sel?.level === 'yok' ? { message: i18n.t('Ana şalterle {v1}', { v1: levelText(t.row.sel) }) } : null),
     },
     {
       code: 'PNL.CALC', scope: 'project', severity: 'error', clause: '',
@@ -58,7 +59,7 @@ export default {
         ctx.panels();
         if (!ctx.panelError) return null;
         const sk = ctx.panelSkipped || [];
-        return { message: t('Pano hesabı yapılamadı: {message}{v1}', { message: ctx.panelError.message, v1: sk.length ? t(' — {sk} hesaba katılmadı (diğer panolar denetlendi)', { sk: sk.join(', ') }) : '' }) };
+        return { message: i18n.t('Pano hesabı yapılamadı: {message}{v1}', { message: ctx.panelError.message, v1: sk.length ? i18n.t(' — {sk} hesaba katılmadı (diğer panolar denetlendi)', { sk: sk.join(', ') }) : '' }) };
       },
     },
   ],

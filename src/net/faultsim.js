@@ -37,6 +37,7 @@ import { evaluatePair, pairText } from '../tcc/coord.js';
 import { deviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { t, tOut } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 export const FAULTSIM_VERSION = 1;
 export const FAULTSIM_KEY = 'faultsim';
@@ -67,7 +68,7 @@ const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
 const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 export const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString('tr-TR')} kA` : `${Math.round(I).toLocaleString('tr-TR')} A`);
-export const fmtT = (t) => (t == null ? '—' : !isFinite(t) ? t('açmaz') : t < 1 ? `${Math.round(t * 1000).toLocaleString('tr-TR')} ms` : `${(+t.toPrecision(3)).toLocaleString('tr-TR')} s`);
+export const fmtT = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('açmaz') : t < 1 ? `${Math.round(t * 1000).toLocaleString('tr-TR')} ms` : `${(+t.toPrecision(3)).toLocaleString('tr-TR')} s`);
 
 // ---------------------------------------------------------------- ayarlar (project.ext.faultsim)
 /** Boş / eksik ayarı tamamlar; bilinmeyen alanları atar. Girdi değişmez. */
@@ -454,15 +455,15 @@ function timeline(out, tc) {
     if (!d.model) continue;
     if (d.trips) {
       if (d.feedTrip) {
-        ev.push({ t: d.tmax, kind: 'trip', sw: d.id, feed: d.feed, text: t('{label} açar ({feed}. besleme yolu, en geç {v1})', { label: d.label, feed: d.feed, v1: fmtT(d.tmax) }) });
+        ev.push({ t: d.tmax, kind: 'trip', sw: d.id, feed: d.feed, text: i18n.t('{label} açar ({feed}. besleme yolu, en geç {v1})', { label: d.label, feed: d.feed, v1: fmtT(d.tmax) }) });
         lastTrip = Math.max(lastTrip, d.tmax);
         continue;
       }
       const t = d.first ? d.tmax : d.tmin;
-      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status.includes('seçicilik'), text: t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : t(', seçicilik kaybı') }) });
+      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status.includes('seçicilik'), text: i18n.t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : i18n.t(', seçicilik kaybı') }) });
       if (d.first) {
-        if (fin(d.tmin) && d.tmin < d.tmax - EPS) ev.push({ t: d.tmin, kind: 'band', sw: d.id, text: t('{label} açma bandı başlıyor', { label: d.label }) });
-        ev.push({ t, kind: 'trip', sw: d.id, first: true, text: t('{label} açar (en geç {v1})', { label: d.label, v1: fmtT(d.tmax) }) });
+        if (fin(d.tmin) && d.tmin < d.tmax - EPS) ev.push({ t: d.tmin, kind: 'band', sw: d.id, text: i18n.t('{label} açma bandı başlıyor', { label: d.label }) });
+        ev.push({ t, kind: 'trip', sw: d.id, first: true, text: i18n.t('{label} açar (en geç {v1})', { label: d.label, v1: fmtT(d.tmax) }) });
         lastTrip = Math.max(lastTrip, d.tmax);
       }
     }

@@ -2,6 +2,7 @@
 // Grafik bulgusu {kind, severity, text, keys, refs} → bulgu {code: 'NET.<KIND>', refs: {uids, panel, circuit, ents}}.
 import { splitCircuitKey } from '../netgraph.js';
 import { t } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 /** Bulgu türü → düzeltme önerisi */
 const FIX = {
@@ -58,7 +59,7 @@ export default {
     codes: Object.keys(FIX).map((k) => `NET.${k.toUpperCase()}`),
     check: (t, ctx) => {
       const G = ctx.net();
-      if (!G) return ctx.netError ? { code: 'NET.BUILD', severity: 'error', message: t('Bağlantı grafiği kurulamadı: {message}', { message: ctx.netError.message }) } : null;
+      if (!G) return ctx.netError ? { code: 'NET.BUILD', severity: 'error', message: i18n.t('Bağlantı grafiği kurulamadı: {message}', { message: ctx.netError.message }) } : null;
       return G.issues.map((i) => netIssueToFinding(G, i));
     },
   }],

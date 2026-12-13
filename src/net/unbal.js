@@ -18,6 +18,7 @@
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
 import { t, tOut } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -118,7 +119,7 @@ export function xfWindings(conn) {
 export function xfModel(t = {}) {
   const conn = XF_CONNS[t.conn] ? t.conn : 'YNyn0';
   const Sn = pos(t.Sn), Uh = pos(t.Uh), Ul = pos(t.Ul);
-  if (!Sn || !Uh || !Ul) throw new Error(t('Transformatör Sn / Uh / Ul eksik'));
+  if (!Sn || !Uh || !Ul) throw new Error(i18n.t('Transformatör Sn / Uh / Ul eksik'));
   const Zb = (Ul * Ul) / (Sn * 1e3);
   let R = num(t.R), Xp = num(t.X);
   if (R == null || Xp == null) {
