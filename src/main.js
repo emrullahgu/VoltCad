@@ -40,7 +40,7 @@ import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
-import { applyDom, t, tn, tOut, numLocale, getOutLang, parseNum } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, numLocale, getOutLang, parseNum } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.body);
 
 const $ = (s) => document.querySelector(s);
@@ -1131,7 +1131,7 @@ app.insertTitleBlock = () => {
 app.layoutNew = () => openDlg((f, resolve, close) => {
   const nm = h('input', { value: `PAFTA-${String((doc.layouts?.length || 0) + 1).padStart(2, '0')}` });
   const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === 'A3' }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
-  const orient = h('select', {}, h('option', { value: '1', selected: true }, t('Yatay')), h('option', { value: '0' }, t('Dikey')));
+  const orient = h('select', {}, h('option', { value: '1', selected: true }, tc('kağıt yönü', 'Yatay')), h('option', { value: '0' }, tc('kağıt yönü', 'Dikey')));
   const title = h('input', { value: baseName() });
   const ok = () => {
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
@@ -1208,7 +1208,7 @@ function plotDialog() {
   if (!st.drawing) st.drawing = baseName();
   openDlg((f, resolve, close) => {
     const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === st.paper }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
-    const orient = h('select', {}, h('option', { value: '1', selected: st.landscape }, t('Yatay')), h('option', { value: '0', selected: !st.landscape }, t('Dikey')));
+    const orient = h('select', {}, h('option', { value: '1', selected: st.landscape }, tc('kağıt yönü', 'Yatay')), h('option', { value: '0', selected: !st.landscape }, tc('kağıt yönü', 'Dikey')));
     if (app.inLayout) { st.area = 'layout'; st.scale = 1; }
     else if (st.area === 'layout') st.area = 'extents';
     const scale = scalePicker(getHost(), { N: st.scale === 'fit' ? null : st.scale, fit: true, onChange: () => upd() });

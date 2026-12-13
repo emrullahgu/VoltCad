@@ -2243,7 +2243,7 @@ function circum(a, b, c) {
 }
 
 function divideTool(ed, isMeasure) {
-  const name = isMeasure ? i18n.t('ÖLÇÜYLE BÖL') : 'BÖL';
+  const name = isMeasure ? i18n.t('ÖLÇÜYLE BÖL') : i18n.t('BÖL');
   const t = {
     prompt: i18n.t('{name} — Nesne seçin (çizgi, yay, daire, polyline, elips, spline)', { name }), id: null, pick: null, block: null, align: true,
     onPoint(p) {
