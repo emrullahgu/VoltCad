@@ -30,10 +30,12 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
-import { registry as EXT, setHost, savePathNeedsRewrite } from './ext-api.js';
+import { registry as EXT, setHost, getHost, savePathNeedsRewrite } from './ext-api.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
+import { scalePicker } from './ext/scalelist.js';
+import { formatN } from './scalelist.js';
 
 const $ = (s) => document.querySelector(s);
 const desktop = window.desktop || null; // Electron köprüsü (preload)
@@ -1097,13 +1099,13 @@ app.addViewport = async (vp) => {
 };
 app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
   const N0 = (vp.viewHeight * unitMmModel()) / vp.height;
-  const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(+N0.toPrecision(6)) });
+  const sc = scalePicker(getHost(), { N: +N0.toPrecision(9) });
   const cx = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.x.toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.y.toFixed(3)) });
-  const apply = () => { const N = +sc.value; vpChange('Pencere ölçeği', () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; }); renderer.request(); updateTitle(); resolve(true); close(); };
+  const apply = () => { const r = sc.read(); if (!r) { toast('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)', true); return; } const N = r.N; vpChange('Pencere ölçeği', () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; }); renderer.request(); updateTitle(); resolve(true); close(); };
   const del = () => { const L = doc.layouts[app.layoutIndex]; vpChange('Pencere sil', () => { const i = L.viewports.indexOf(vp); if (i >= 0) L.viewports.splice(i, 1); }); renderer.request(); resolve(true); close(); toast('Pencere silindi'); };
   const fit = () => { const ext = doc.extents(); if (!ext) return; cx.value = String(+((ext[0] + ext[2]) / 2).toFixed(3)); cy.value = String(+((ext[1] + ext[3]) / 2).toFixed(3)); };
   f.append(h('h2', {}, 'Görünüm penceresi'), h('p', { class: 'muted' }, `Boyut: ${fmt(vp.width, 1)} × ${fmt(vp.height, 1)} (kâğıt birimi, mm)`),
-    h('label', {}, 'Ölçek 1:N  (N)', sc), h('div', { class: 'row' }, h('label', {}, 'Model merkezi X', cx), h('label', {}, 'Model merkezi Y', cy)),
+    h('label', {}, 'Ölçek', sc.el), h('p', { class: 'muted' }, 'Listede olmayan ölçek için "Özel…" seçip 1:75 ya da 2:1 yazın; listeyi SCALELISTEDIT ile düzenleyin.'), h('div', { class: 'row' }, h('label', {}, 'Model merkezi X', cx), h('label', {}, 'Model merkezi Y', cy)),
     h('button', { class: 'btn small', type: 'button', onclick: fit }, 'Merkezi model sınırlarına al'),
     h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: del }, 'Pencereyi sil'), h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: apply }, 'Uygula')));
 });
@@ -1198,10 +1200,9 @@ function plotDialog() {
   openDlg((f, resolve, close) => {
     const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === st.paper }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
     const orient = h('select', {}, h('option', { value: '1', selected: st.landscape }, 'Yatay'), h('option', { value: '0', selected: !st.landscape }, 'Dikey'));
-    const scales = ['fit', 1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000];
-    const scale = h('select', {}, ...scales.map((s) => h('option', { value: String(s), selected: String(st.scale) === String(s) }, s === 'fit' ? 'Kâğıda sığdır' : `1:${s}`)));
     if (app.inLayout) { st.area = 'layout'; st.scale = 1; }
     else if (st.area === 'layout') st.area = 'extents';
+    const scale = scalePicker(getHost(), { N: st.scale === 'fit' ? null : st.scale, fit: true, onChange: () => upd() });
     const area = h('select', {}, ...(app.inLayout ? [h('option', { value: 'layout', selected: true }, `Pafta: ${renderer.layout.name}`)] : []), h('option', { value: 'extents', selected: st.area === 'extents' }, 'Tüm çizim'), h('option', { value: 'view', selected: st.area === 'view' }, 'Mevcut görünüm'),
       h('option', { value: 'window', selected: st.area === 'window' }, st.window ? 'Seçilen pencere ✓' : 'Pencere seç…'));
     const mono = h('input', { type: 'checkbox', checked: st.mono });
@@ -1209,7 +1210,7 @@ function plotDialog() {
     const lw = h('input', { type: 'number', step: '0.01', min: '0.05', value: String(st.lineMm) });
     const proj = h('input', { value: st.project, placeholder: 'Proje adı' }), drw = h('input', { value: st.drawing }), auth = h('input', { value: st.author, placeholder: 'Çizen / kontrol' });
     const info = h('p', { class: 'muted' });
-    const read = () => { Object.assign(st, { paper: paper.value, landscape: orient.value === '1', scale: scale.value === 'fit' ? 'fit' : +scale.value, area: area.value, mono: mono.checked, useLw: uselw.checked, lineMm: +lw.value || 0.18, project: proj.value, drawing: drw.value, author: auth.value }); };
+    const read = () => { Object.assign(st, { paper: paper.value, landscape: orient.value === '1', scale: (() => { const r = scale.read(); return !r ? st.scale : r.N == null ? 'fit' : r.N; })(), area: area.value, mono: mono.checked, useLw: uselw.checked, lineMm: +lw.value || 0.18, project: proj.value, drawing: drw.value, author: auth.value }); };
     const winOf = () => st.area === 'layout' && renderer.layout ? renderer.layout.limits : st.area === 'view' ? renderer.viewRect() : st.area === 'window' && st.window ? st.window : doc.extents();
     const upd = () => {
       read();
@@ -1220,9 +1221,9 @@ function plotDialog() {
       const w = (win[2] - win[0]) * unitMm, hh = (win[3] - win[1]) * unitMm; // gerçek mm
       const availW = PW - 20, availH = PH - 38;
       const fitN = Math.max(w / availW, hh / availH);
-      info.textContent = `Alan: ${fmt(w / 1000, 2)} × ${fmt(hh / 1000, 2)} m — sığdırma ölçeği ≈ 1:${fmt(fitN, 1)}` + (st.scale !== 'fit' && st.scale < fitN ? `  ⚠ 1:${st.scale} ölçeğinde çizim kâğıda sığmaz, kenarlar kırpılır.` : '');
+      info.textContent = `Alan: ${fmt(w / 1000, 2)} × ${fmt(hh / 1000, 2)} m — sığdırma ölçeği ≈ 1:${fmt(fitN, 1)}` + (st.scale !== 'fit' && st.scale < fitN ? `  ⚠ ${formatN(st.scale)} ölçeğinde çizim kâğıda sığmaz, kenarlar kırpılır.` : '');
     };
-    [paper, orient, scale, area, mono, uselw, lw].forEach((el) => el.addEventListener('change', upd));
+    [paper, orient, area, mono, uselw, lw].forEach((el) => el.addEventListener('change', upd));
     area.addEventListener('change', () => {
       if (area.value === 'window') { read(); close(); resolve(null); editor.run('plotwin'); }
     });
@@ -1236,14 +1237,14 @@ function plotDialog() {
         const lay = st.area === 'layout' && renderer.layout;
         const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
           title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString('tr-TR') } });
-        const name = `${st.drawing || baseName()}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : '1-' + st.scale}.pdf`;
+        const name = `${st.drawing || baseName()}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
         await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
         toast(`PDF hazır: ${st.paper} ${scaleText}`);
       } catch (err) { console.error(err); toast('PDF oluşturulamadı: ' + err.message, true); } finally { busy(false); }
     };
     f.append(h('h2', {}, 'Ölçekli PDF / yazdırma'),
       h('div', { class: 'row' }, h('label', {}, 'Kâğıt', paper), h('label', {}, 'Yön', orient)),
-      h('div', { class: 'row' }, h('label', {}, 'Ölçek', scale), h('label', {}, 'Alan', area)),
+      h('div', { class: 'row' }, h('label', {}, 'Ölçek', scale.el), h('label', {}, 'Alan', area)),
       h('div', { class: 'row' }, h('label', {}, 'Çizgi kalınlığı (mm)', lw), h('div', {}, h('label', { class: 'chk' }, mono, 'Siyah-beyaz (monochrome)'), h('label', { class: 'chk' }, uselw, 'Nesne kalınlıklarını kullan'))),
       h('div', { class: 'section-title' }, 'Antet'),
       h('div', { class: 'row' }, proj, drw), auth, info,

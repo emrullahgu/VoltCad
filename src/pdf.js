@@ -6,6 +6,7 @@ import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
 import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
+import { formatN } from './scalelist.js';
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -70,7 +71,7 @@ async function pageContent(doc, o) {
   let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
   else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (o.layout ? 1 : 0.96); // %4 kenar payı
-  const scaleText = o.scaleN ? `1:${o.scaleN}` : `~1:${Math.round(unitMm / k)}`;
+  const scaleText = o.scaleN ? formatN(o.scaleN) : `~1:${Math.round(unitMm / k)}`;
   const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
   let X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
 

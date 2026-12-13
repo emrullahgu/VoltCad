@@ -1,6 +1,7 @@
 // Pafta çerçevesi ve antet. Çerçeve: ISO 5457 kenar boşlukları (sol 20 mm dosyalama payı, diğer kenarlar 10 mm).
 // Antet: 180 mm genişlik (ISO 7200 üst sınırı), sağ alt köşede. Alanlar ATTDEF/ATTRIB: özellik panelinden düzenlenir, DWG/DXF ile taşınır.
 import { setAttr } from './electrical.js';
+import { formatN } from './scalelist.js';
 
 export const TB_NAME = 'VC_ANTET';
 export const TB_W = 180, TB_H = 56;
@@ -79,7 +80,7 @@ export function titleFieldCodes(fields = {}, meta = {}, fileBase = '') {
 /** 1:N metni (görünüm penceresi ölçeğinden) */
 export function scaleText(vps, unitMm) {
   const ns = [...new Set((vps || []).map((v) => Math.round((v.viewHeight * unitMm) / v.height * 100) / 100))];
-  return ns.length ? ns.map((n) => `1/${n}`).join(', ') : '';
+  return ns.length ? ns.map((n) => (n > 0 && n < 1 ? formatN(n, '/') : `1/${n}`)).join(', ') : '';
 }
 
 /**

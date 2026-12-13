@@ -210,6 +210,7 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Teknik şartname ve fiyat listesi içe aktarma (XLSX / PDF) | [budget](docs/features/budget.md) |
 | Topraklama yöntem profili (EN 50522 / TR) ve IEC 62305-2 yıldırım risk analizi | [earthlp](docs/features/earthlp.md) |
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
+| Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
 ## Geliştirme
 
