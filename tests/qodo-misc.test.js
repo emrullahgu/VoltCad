@@ -41,6 +41,39 @@ test('qodo #9: XREF DETACH — açık paftadaki eklemeler model ile birlikte ger
   assert.ok(pd.items.has(pIds[0]));
 });
 
+// #9 (pafta): DETACH paftadan çalıştırılınca adım model belgesine yazılırdı; düzenleyicinin Ctrl+Z'si pafta yığınını
+// geri aldığından yalnız pafta eklemesi dönerdi, xref bloğu ve model eklemesi silik kalırdı
+test('qodo #9: XREF DETACH paftadan — pafta belgesinde tek geri al tüm ayırmayı döndürür', async () => {
+  const host = new CadDocument();
+  host.units = 4;
+  const db = { header: { INSUNITS: 4 }, layers: [{ name: 'DUVAR', colorIndex: 1 }], blocks: [], entities: [L(0, 0, 1000, 0)] };
+  attachXref(host, 'PLAN', buildXrefContent(db, 'PLAN', { doc: host }), {});
+  const mIds = host.addEntities('ekle', [ins('PLAN')]);
+  const lay = { name: 'Pafta1', entities: [] };
+  host.layouts = [lay];
+  const pd = host.paperDoc(lay);
+  const pIds = pd.addEntities('pafta ekle', [ins('PLAN', 500)]);
+  const hUndo0 = host.undoStack.length;
+  setHost({ editor: { sel: new Set(), doc: pd }, get doc() { return pd; }, get modelDoc() { return host; }, confirm: async () => true, toast: () => {}, app: { message: () => {} } });
+  await _xrefInternals.detachXrefs(['PLAN']);
+  assert.equal(host.blocks.has('PLAN'), false);
+  assert.equal(host.items.has(mIds[0]), false);
+  assert.equal(pd.items.has(pIds[0]), false);
+  assert.equal(pd.undoStack.at(-1).label, 'XREF ayır: PLAN');
+  pd.undo();
+  assert.ok(host.blocks.get('PLAN')?._xref, 'xref tanımı geri gelir');
+  assert.ok(pd.items.has(pIds[0]), 'pafta eklemesi geri gelir');
+  assert.ok(host.items.has(mIds[0]), 'model eklemesi aynı adımla geri gelir');
+  assert.equal(host.undoStack.length, hUndo0, 'model yığınında askıda adım kalmaz');
+  assert.ok(pd.items.get(pIds[0]).prims.length > 0 && host.items.get(mIds[0]).prims.length > 0, 'geri gelen eklemeler çizilir');
+  pd.redo();
+  assert.equal(host.blocks.has('PLAN'), false);
+  assert.equal(host.items.has(mIds[0]), false, 'yinele model eklemesini yeniden siler');
+  assert.equal(pd.items.has(pIds[0]), false);
+  pd.undo();
+  assert.ok(host.blocks.has('PLAN') && host.items.has(mIds[0]) && pd.items.has(pIds[0]));
+});
+
 // #16: CSV içe aktarma UTF-8'i hatasız (fatal olmayan) çözüyordu; Windows-1254 (Türkçe Excel) dosyada Türkçe harfler
 // U+FFFD olur, "Açıklama"/"Hazırlayan" başlıkları tanınmaz ve o sütunlar boş içe aktarılırdı
 test('qodo #16: revizyon CSV içe aktarma — Windows-1254 Türkçe başlık ve hücreler korunur', () => {

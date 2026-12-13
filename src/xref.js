@@ -444,8 +444,10 @@ export function rebuildRefs(doc, names) {
  * {linked} (açık pafta belgesi → değişiklikler; Map ya da [belge, değişiklikler] dizisi) döndürür. Pafta değişiklikleri
  * o belgelerin kendi commit hattından geçer ve model adımına bağlanır (commitAcross): model geri alınınca/yinelenince
  * onlar da geri alınır/yinelenir.
+ * lead: geri al adımının (blok/katman farkı kancalarıyla) yazılacağı belge — etkin belge (pafta açıkken pafta belgesi);
+ * düzenleyicinin Ctrl+Z'si etkin belgenin yığınını kullandığından tek geri al tüm işlemi döndürür. Varsayılan: doc.
  */
-export function xrefTransaction(doc, label, mutate, { onRefresh = null } = {}) {
+export function xrefTransaction(doc, label, mutate, { onRefresh = null, lead = null } = {}) {
   const before = snapshot(doc);
   let res;
   try { res = mutate() || {}; } catch (err) { restoreSnapshot(doc, before); throw err; }
@@ -453,9 +455,11 @@ export function xrefTransaction(doc, label, mutate, { onRefresh = null } = {}) {
   const names = new Set(diff.blocks.map(([k]) => k));
   const refresh = () => { rebuildRefs(doc, names); onRefresh?.(); };
   // yalnız dokunulan bloklar/katmanlar geri yazılır (tam kopya geri yüklemesi sonraki kayıtsız blok/katman değişikliklerini silerdi)
-  const per = new Map([[doc, res.changes || []]]);
-  for (const [d, ch] of res.linked || []) if (d && d !== doc && ch?.length) per.set(d, ch);
-  commitAcross(doc, per, label, { undo: () => { applyDiff(doc, diff, 'before'); refresh(); }, redo: () => { applyDiff(doc, diff, 'after'); refresh(); } });
+  const per = new Map();
+  const add = (d, ch) => { if (d && ch?.length) per.set(d, [...(per.get(d) || []), ...ch]); };
+  add(doc, res.changes);
+  for (const [d, ch] of res.linked || []) add(d, ch);
+  commitAcross(lead || doc, per, label, { undo: () => { applyDiff(doc, diff, 'before'); refresh(); }, redo: () => { applyDiff(doc, diff, 'after'); refresh(); } });
   refresh();
   return res;
 }

@@ -486,7 +486,7 @@ async function detachXrefs(names) {
       const changes = [];
       for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = detachXref(doc, n); changes.push(...r.changes); papers.push(...r.paperDeletes); }
       return { changes, linked: paperDeleteChanges(papers) }; // açık paftalardaki eklemeler aynı geri al adımına bağlanır
-    }, { onRefresh });
+    }, { onRefresh, lead: h.doc || doc }); // adım etkin belgeye yazılır: paftadan Ctrl+Z de tüm ayırmayı geri alır
   } catch (err) { msg(err.message, true); return; }
   const ed = h.editor; for (const id of [...ed.sel]) if (!ed.doc.items.has(id)) ed.sel.delete(id); ed.selectionChanged?.();
   msg(`Ayrıldı: ${names.join(', ')}`);
