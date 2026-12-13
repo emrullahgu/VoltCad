@@ -26,4 +26,23 @@ contextBridge.exposeInMainWorld('desktop', {
     verify: (req) => ipcRenderer.invoke('plugins-verify', req),
     reveal: () => ipcRenderer.invoke('plugins-reveal'),
   },
+  // arayüz dili: ana süreç diyalog / menü metinlerini bu dilde gösterir (electron/i18n.cjs)
+  setLang: (code) => ipcRenderer.send('i18n:set', String(code || '')),
 });
+
+// Arayüz dilini ana sürece kendiliğinden bildir: kayıtlı tercih (src/i18n.js STORAGE_KEY) açılışta, DIL komutuyla
+// değişince (setLang → window 'voltcad:lang' olayı) yeniden. Tercih yoksa oluşturucu Türkçe açılır; ana süreç de 'tr'.
+const LANG_KEY = 'voltcad.lang';
+let sentLang = null;
+function syncLang() {
+  let code = 'tr';
+  try { code = (globalThis.localStorage && localStorage.getItem(LANG_KEY)) || 'tr'; } catch { /* depolama kapalı */ }
+  if (code === sentLang) return;
+  sentLang = code;
+  ipcRenderer.send('i18n:set', code);
+}
+try {
+  syncLang();
+  globalThis.addEventListener?.('voltcad:lang', syncLang);
+  globalThis.addEventListener?.('DOMContentLoaded', syncLang);
+} catch { /* yok say */ }
