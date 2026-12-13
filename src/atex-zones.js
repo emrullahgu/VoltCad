@@ -362,6 +362,9 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
       result: !x.ex ? 'Ex verisi yok' : hasErr ? 'UYGUN DEĞİL' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'Kısmen denetlendi' : res.issues.length ? 'Uygun (uyarılı)' : 'Uygun',
+      // status: 'ok' tam denetlendi ve uygun; 'partial' madde verisi eksik (EX.MADDE) — grup / sıcaklık denetlenemedi;
+      // 'fail' uygun değil ya da Ex verisi yok. Liste toplamı "uygun değil / denetlenemedi" ok dışındakileri sayar.
+      status: !res.ok ? 'fail' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'partial' : 'ok',
       ok: res.ok, codes: codes.join(' '), issues: res.issues, checks: res.checks, reqObj: req, ex: x.ex,
       gasText: partText(x.ex?.gas), dustText: partText(x.ex?.dust, true),
       ref: { sheet, id: it.id ?? null, uid: e.uid ?? null },
@@ -374,6 +377,8 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
     const r = req.gas || req.dust;
     if (r?.missing?.length) zoneNotes.push({ zone: z.zone, sid: z.sid, refs: z.refs, missing: r.missing, sheet: z.sheet });
   }
-  rows.sort((a, b) => (a.ok === b.ok ? 0 : a.ok ? 1 : -1) || String(a.tag).localeCompare(String(b.tag), 'tr'));
+  // sıra: uygun değil → kısmen denetlendi → uygun; aynı durumda etikete göre
+  const RANK = { fail: 0, partial: 1, ok: 2 };
+  rows.sort((a, b) => (RANK[a.status] - RANK[b.status]) || String(a.tag).localeCompare(String(b.tag), 'tr'));
   return { zones, rows, zoneNotes };
 }

@@ -170,6 +170,7 @@ body.light .canvas-wrap { background: #fff; }
 .count-table td, .count-table th { padding: 4px 5px; border-bottom: 1px solid var(--line); text-align: left; }
 .count-table td.n { text-align: right; font-family: ui-monospace, Consolas, monospace; }
 .count-table tr:hover td { background: var(--bg3); cursor: pointer; }
+.count-table td.ok { color: var(--ok); font-weight: 700; } .count-table td.warn { color: var(--accent2); font-weight: 700; } .count-table td.bad { color: var(--danger); font-weight: 700; }
 .result { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.6; }
 .result .ok { color: var(--ok); font-weight: 700; }
 .result .bad { color: var(--danger); font-weight: 700; }
