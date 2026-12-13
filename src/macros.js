@@ -708,11 +708,11 @@ export function assignDesignations(phs, taken, opt = {}) {
     if (fx == null || !String(fx).trim()) continue;
     const lv = productLevels(fx);
     if (!lv) { warnings.push(`"${fx}" geçerli DT değil — otomatik numara verildi`); continue; }
-    const t = '-' + lv.join('.');
-    if (taken.has(t)) {
-      warnings.push(Object.values(dtMap).includes(t) ? `${t} birden çok yer tutucuya elle verildi` : `${t} projede zaten var (elle verildi)`);
+    const tag = '-' + lv.join('.');
+    if (taken.has(tag)) {
+      warnings.push(Object.values(dtMap).includes(tag) ? `${tag} birden çok yer tutucuya elle verildi` : `${tag} projede zaten var (elle verildi)`);
     }
-    dtMap[ph] = t; taken.add(t); fixedDone.add(ph);
+    dtMap[ph] = tag; taken.add(tag); fixedDone.add(ph);
   }
   // 2. geçiş: kalan yer tutuculara sıradaki boş numara
   for (const ph of list) {
