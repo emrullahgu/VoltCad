@@ -20,7 +20,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { curveFn, minOf, logspace, sampleFn, longest } from './envelope.js';
 import { pointsModel } from './fuse.js';
-import { t } from '../i18n.js';
+import { decimalSep, t } from '../i18n.js';
 
 export const PRESETS = P;
 export const TCC_SCHEMA = 'voltcad.tcc/1';
@@ -303,7 +303,7 @@ function etuModel(d) {
 /** Kısa etiket */
 export function deviceLabel(d) {
   const m = d.parametric?.model, In = d.device?.In, s = d.device?.settings || {};
-  const f = (v) => (v == null ? t('kapalı') : String(+(+v).toFixed(3)).replace('.', ','));
+  const f = (v) => (v == null ? t('kapalı') : String(+(+v).toFixed(3)).replace('.', decimalSep()));
   if (m === 'MCB-60898') return `${d.device.curve}${In} (IEC 60898-1)`;
   if (m === 'TM-60947') return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${f(s.Ii)}`;
   if (m === 'ETU-LSIG') return `ETU In ${In} A — L ${f(s.Ir)}/${f(s.tr)} s, S ${f(s.Isd)}/${f(s.tsd)} s${s.i2tS ? ' I²t' : ''}, I ${f(s.Ii)}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}`;

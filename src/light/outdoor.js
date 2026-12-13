@@ -16,7 +16,7 @@
 // Bağıntılar ve sabitler src/rules/en12464-2.json'dadır (kullanıcı doğrulamalı). Standart metni kopyalanmamıştır.
 import { illuminanceAt, measureSpec, contribution } from './illum.js';
 import { horizontalSurface, inclinedSurface, surfaceGrid, evalSurface, surfaceStats, loopsArea, normalizeRules as normalizeGridRules } from './calcsurf.js';
-import { fmtNum, t } from '../i18n.js';
+import { decimalSep, fmtNum, t } from '../i18n.js';
 import RULES_JSON from '../rules/en12464-2.json' with { type: 'json' };
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -253,7 +253,7 @@ export function grArea(scene, observers, o = {}) {
 /** GR gösterimi: < 10 ya da −∞ → '<10'; 1 ondalık, virgül */
 export function fmtGr(v) {
   if (v == null || !Number.isFinite(v) || v < 10) return '<10';
-  return (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+  return (Math.round(v * 10) / 10).toFixed(1).replace('.', decimalSep());
 }
 
 /**

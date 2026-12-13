@@ -25,7 +25,7 @@ import {
   DEFAULT_RULES, evalRoute, antiPanic, emphasisCheck, toFindings, toPts, polylineLength, segDist, ringEdgeDist, autoSpacing,
 } from './emergency.js';
 import { insideRing } from '../photometry.js';
-import { t } from '../i18n.js';
+import { decimalSep, t } from '../i18n.js';
 
 export const AUTO_EM_DEFAULTS = Object.freeze({
   h: 2.8, MF: 0.8, step: 0.5, turnDeg: 30, maxIter: 80, sMin: 0.5, sMax: 60, ends: false, maxLum: 2000,
@@ -328,7 +328,7 @@ export function placeEmergency(o = {}) {
 }
 
 /** Kaçış yolu toplam uzunluğu ve armatür başına uzunluk (özet) */
-export function placementSummary(res, routes = [], fmt = (v, d = 1) => (+v).toFixed(d).replace('.', ',')) {
+export function placementSummary(res, routes = [], fmt = (v, d = 1) => (+v).toFixed(d).replace('.', decimalSep())) {
   const L = routes.reduce((s, r) => s + polylineLength(toPts(r.pts)), 0);
   const by = {};
   for (const p of res.placed) by[p.reason] = (by[p.reason] || 0) + 1;

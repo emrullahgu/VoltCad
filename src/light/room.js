@@ -30,7 +30,7 @@ import { horizontalSurface, surfaceFromLoops3D, DEFAULT_RULES } from './calcsurf
 import { interreflect, fluxBins, fluxSplit } from './glare.js';
 import { lampSets } from './illum.js';
 import { lumenCalc } from '../lighting.js';
-import { t } from '../i18n.js';
+import { decimalSep, t } from '../i18n.js';
 
 const EPS = 1e-9;
 
@@ -852,7 +852,7 @@ export function orientedFootprint(pts, angle = 0) {
 }
 
 /** Kısa metin özeti (palet / rapor) */
-export function describeRoom(room, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', ',')) {
+export function describeRoom(room, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', decimalSep())) {
   const s = roomStats(room);
   return t('{name}: A {A} m², H {H} m, k {k}, ρ {rc}/{rw}/{rf}, {nOpen} açıklık, {nObs} engel', { name: room.name, A: fmt(s.A), H: fmt(room.H), k: s.k != null ? fmt(s.k) : '—', rc: fmt(room.rho.ceil, 2), rw: fmt(room.rho.wall, 2), rf: fmt(room.rho.floor, 2), nOpen: room.openings.length, nObs: room.obstacles.length });
 }

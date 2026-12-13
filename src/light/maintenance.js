@@ -15,7 +15,7 @@
 //   FC = (1/T)·∫ p(τ) dτ  (T: bakım/değişim çevrimi). Burada sayısal integral olarak hesaplanır.
 //   MF(τ) çevrim boyunca 1'den MF'ye doğrusal düşerse kapalı biçim: FC = MF·ln(1/MF)/(1 − MF).
 //   Kaba yaklaşım (1 + MF)/2 yalnız karşılaştırma için verilir.
-import { N_, t, tOut } from '../i18n.js';
+import { N_, decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 export const TABLE_SCHEMA = 'voltcad.bakim/1';
 export const SAMPLE_LABEL = t('kullanıcı doğrulamalı örnek');
@@ -28,7 +28,7 @@ export const DISTS = ['direct', 'mixed', 'indirect'];
 export const DIST_LABELS = { direct: t('Doğrudan'), mixed: t('Doğrudan/dolaylı'), indirect: t('Dolaylı') };
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const trn = (v) => String(r3(v)).replace('.', ',');
+const trn = (v) => String(r3(v)).replace('.', decimalSep());
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // ---------- Örnek tabloların kurgusal üretici modeli (CIE değeri değildir) ----------
@@ -451,7 +451,7 @@ export function constantIlluminanceFactor(input, tables, { segments = 64 } = {})
 }
 
 /** Rapor / arayüz için Türkçe açıklama satırları */
-export function explainLines(res, fc = null, fmt = (v, d = 3) => (+v).toFixed(d).replace('.', ',')) {
+export function explainLines(res, fc = null, fmt = (v, d = 3) => (+v).toFixed(d).replace('.', decimalSep(getOutLang()))) {
   const i = res.input;
   const lines = [
     tOut('Lamba: {label}{basis}', { label: i.lampLabel, basis: res.basis != null ? tOut(' (B{basis} verisi)', { basis: res.basis }) : '' }),

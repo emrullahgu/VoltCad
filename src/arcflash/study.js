@@ -12,7 +12,7 @@ import { arcFlash, suggestTypical, typicalFor, OPEN_AIR, calToJ, levelOf, bounda
 import { dguvAssess, dcDoan, defaultDguvSettings } from './dguv.js';
 import { tripModel } from '../tcc/devices.js';
 import { deviceTime } from '../mvprot.js';
-import { t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 export const STATE_VERSION = 1;
 export const PROT_SOURCES = { manual: t('Elle süre'), tcc: t('TCC cihazı (en geç açma eğrisi)'), mvprot: t('OG koruma rölesi / sigortası') };
@@ -251,7 +251,8 @@ export const RESULT_COLS = [t('Bara'), t('Mod'), t('Durum'), 'Un [V]', 'Ibf [kA]
 const resultColsOut = () => [tOut('Bara'), tOut('Mod'), tOut('Durum'), 'Un [V]', 'Ibf [kA]', 'Iarc [kA]', tOut('Senaryo'), 'T [ms]', tOut('Süre kaynağı'), 'E [J/cm²]', 'E [cal/cm²]', 'AFB [mm]', tOut('Aralıkta')];
 /** @param {{out?: boolean}} o out: dosyaya yazılacak (çıktı dili) — varsayılan arayüz dili */
 export function resultRows(R, { out = false } = {}) {
-  const f = (v, d = 2) => (v == null || !fin(v) ? '' : (+v).toFixed(d).replace('.', ','));
+  const ds = out ? decimalSep(getOutLang()) : decimalSep();
+  const f = (v, d = 2) => (v == null || !fin(v) ? '' : (+v).toFixed(d).replace('.', ds));
   return R.rows.map((r) => [r.bus, r.modeName, r.kase, f(r.Un_V, 0), f(r.Ibf_kA, 3), f(r.Iarc_kA, 3), r.which === 'reduced' ? (out ? tOut('azaltılmış') : t('azaltılmış')) : r.which === 'full' ? (out ? tOut('tam') : t('tam')) : '', f(r.T_ms, 1), r.Tsource, f(r.E_J, 2), f(r.E_cal, 2), f(r.AFB_mm, 0), r.inRange ? (out ? tOut('evet') : t('evet')) : (out ? tOut('hayır') : t('hayır'))]);
 }
 /** CSV (; ayraçlı, UTF-8 BOM) */

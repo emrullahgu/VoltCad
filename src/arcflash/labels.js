@@ -8,10 +8,10 @@
 // (ör. 40 cal/cm² — yaygın uygulama / kullanıcı eşiği; standart hükmü değildir).
 // Zorunlu alanlar: hesap tarihi, VoltCAD sürümü, işletme modu, açma süresi kaynağı, sorumlu mühendis.
 import { PdfDoc, wrap } from '../pdfdoc.js';
-import { t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
-const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', ',') : '—');
+const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
 /** Basit kelime kaydırma (çizim yazısı; karakter genişliği ≈ 0,6·yükseklik) */
 export function wrapChars(s, maxChars) {
   const out = [];

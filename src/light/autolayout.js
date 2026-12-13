@@ -23,7 +23,7 @@ import { gridLayout } from '../lighting.js';
 import { lumenFromRoom, utilisationFactor, calcSurfaces, pointInRing, signedArea, ringCentroid } from './room.js';
 import { prepareScene, lampSets } from './illum.js';
 import { evalSurface } from './calcsurf.js';
-import { t } from '../i18n.js';
+import { decimalSep, t } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
@@ -235,7 +235,7 @@ export function autoLayout(room, o = {}) {
 }
 
 /** Komut satırı / rapor özeti */
-export function layoutSummary(r, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', ',')) {
+export function layoutSummary(r, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', decimalSep())) {
   if (!r) return '';
   const v = r.verify;
   return t('{n} armatür ({nx}×{ny}, aralık {sx}×{sy} m, SHR {shr} ≤ {shrMax}) · UF {UF} · Em {Em} lx (hedef {E}) {EmOk} · U0 {U0} (≥ {U0min}) {U0Ok}', {

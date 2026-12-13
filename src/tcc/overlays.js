@@ -10,7 +10,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { logspace } from './envelope.js';
 import { ggConventional } from './fuse.js';
-import { t } from '../i18n.js';
+import { decimalSep, t } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !isFinite(+v) ? d : +v);
@@ -122,7 +122,7 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null } 
       out.push({ key: 'I2', status: 'bad', text: t('Aşırı yük: aM sigorta yalnız kısa devre korumasıdır, I2 tanımsız — aşırı yük koruması ayrıca sağlanmalı (IEC 60364-4-43 433.1)') });
     } else {
       // I2: gG sigortada geleneksel erime akımı If (IEC 60269-1 Tablo 2); diğerlerinde en geç alma akımı (MCB 1,45·In, TM / ETU 1,30·Ir)
-      const I2 = gg ? gg.IfA : model.pickHi, why = gg ? ` (If = ${String(gg.If).replace('.', ',')}·In, ${gg.ref})` : '';
+      const I2 = gg ? gg.IfA : model.pickHi, why = gg ? ` (If = ${String(gg.If).replace('.', decimalSep())}·In, ${gg.ref})` : '';
       out.push({ key: 'I2', status: I2 <= 1.45 * ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: t('Aşırı yük: I2 = {I2} A{why} {op} 1,45·Iz = {lim} A (IEC 60364-4-43 433.1)', { I2: +I2.toFixed(1), why, op: I2 <= 1.45 * ov.Iz ? '≤' : '>', lim: +(1.45 * ov.Iz).toFixed(1) }) });
     }
     if (In > 0) out.push({ key: 'In', status: In <= ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: t('Aşırı yük: In/Ir = {In} A {op} Iz = {Iz} A', { In: +(+In).toFixed(1), op: In <= ov.Iz ? '≤' : '>', Iz: ov.Iz }) });

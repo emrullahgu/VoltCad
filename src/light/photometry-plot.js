@@ -14,7 +14,7 @@
 //   (sin γ·cos C, sin γ·sin C, −cos γ), yüzey noktası r·ŵ, r = I(C, γ)/I_maks (5° × 5° varsayılan ağ).
 import { intensityC, lampSetScale } from './illum.js';
 import { niceStep, xml, fmtVal, colorAt } from './falsecolor.js';
-import { t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 
@@ -342,9 +342,9 @@ export function coneSvg(cd, { width = 420, font = 11, title = '', bg = '#ffffff'
   for (const r of cd.rows) {
     const y = top + r.h * scaleY;
     s += `<line x1="${f2(apexX - width * 0.3)}" y1="${f2(y)}" x2="${f2(width * 0.6)}" y2="${f2(y)}" stroke="#ddd"/>`;
-    s += `<text x="${width * 0.62}" y="${f2(y + font * 0.35)}" fill="#222">${xml(fmtVal(r.h))}   ${xml(fmtVal(r.E0))}   ${r.D.map((d) => xml(d == null ? '—' : d.toFixed(2).replace('.', ','))).join('   ')}</text>`;
+    s += `<text x="${width * 0.62}" y="${f2(y + font * 0.35)}" fill="#222">${xml(fmtVal(r.h))}   ${xml(fmtVal(r.E0))}   ${r.D.map((d) => xml(d == null ? '—' : d.toFixed(2).replace('.', decimalSep(getOutLang())))).join('   ')}</text>`;
   }
-  s += `<text x="8" y="${H - 22}" fill="#555" font-size="${font - 1}">γ½: ${xml(cd.half.map((x) => `${x.label} ${x.gHalf == null ? '—' : x.gHalf.toFixed(1).replace('.', ',') + '°'}`).join(', '))} · I(0) = ${xml(fmtVal(cd.I0))} cd</text>`;
+  s += `<text x="8" y="${H - 22}" fill="#555" font-size="${font - 1}">γ½: ${xml(cd.half.map((x) => `${x.label} ${x.gHalf == null ? '—' : x.gHalf.toFixed(1).replace('.', decimalSep(getOutLang())) + '°'}`).join(', '))} · I(0) = ${xml(fmtVal(cd.I0))} cd</text>`;
   s += `<text x="8" y="${H - 8}" fill="#555" font-size="${font - 1}">${xml(tOut('D = 2·h·tan γ½, E(0) = I(0)/h² (MF ve yansıma yok)'))}</text>`;
   return s + '</svg>';
 }

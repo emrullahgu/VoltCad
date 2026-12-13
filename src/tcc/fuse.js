@@ -6,7 +6,7 @@
 // kapı tablosu içe aktarılır. aM sigortalar yalnız kısa devre korumasıdır (aşırı yük bölgesi tanımsız).
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { curveFn, shiftI } from './envelope.js';
-import { t } from '../i18n.js';
+import { decimalSep, t } from '../i18n.js';
 
 /**
  * IEC 60269-1 Tablo 2 — gG sigorta bağlantıları için geleneksel süre ve akımlar (In aralığına göre).
@@ -98,7 +98,7 @@ export function checkConventional(model, In) {
   ];
 }
 const fmtT = (s) => (isFinite(s) ? `${trN(+s.toPrecision(3))} s` : t('açmıyor'));
-const trN = (v) => String(v).replace('.', ',');
+const trN = (v) => String(v).replace('.', decimalSep());
 
 /**
  * Kapı (gate) kontrolü — kapı tablosu kullanıcı verisidir ({In, Imin10, Imax5, Imin01, Imax01} A).

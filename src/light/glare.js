@@ -33,7 +33,7 @@
 // Standart metni ve çizelgeleri kopyalanmamıştır; bağıntılar ilk ilkelerden yeniden türetilmiştir (docs/features/ugr.md).
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
-import { t, tOut } from '../i18n.js';
+import { decimalSep, t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
@@ -96,7 +96,7 @@ export function ugrFromSum(sum, Lb) {
 export function fmtUgr(u, d = 1) {
   if (!Number.isFinite(u)) return '<10';
   if (u < 10) return '<10';
-  return u.toFixed(d).replace('.', ',');
+  return u.toFixed(d).replace('.', decimalSep());
 }
 
 // ------------------------------------------------------------------ ışık yayan yüzey ve parıltı

@@ -10,7 +10,7 @@
 // sRGB'de doğrusal enterpolasyonla elde edilir; "gri" ve "gökkuşağı" genel amaçlıdır. Gökkuşağı algısal olarak düzgün
 // değildir; renk körlüğüne duyarlı sunumda viridis / cividis önerilir.
 import { zlibSync, deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 // ------------------------------------------------------------------ paletler
 
@@ -150,7 +150,7 @@ export function fmtVal(v) {
   if (!Number.isFinite(v)) return '—';
   const a = Math.abs(v);
   const s = a >= 9.95 ? String(Math.round(v)) : a >= 0.995 ? v.toFixed(1) : a === 0 ? '0' : v.toPrecision(2);
-  return s.replace('.', ',');
+  return s.replace('.', decimalSep(getOutLang()));
 }
 
 // ------------------------------------------------------------------ 2B: SOLID hücreleri + lejant

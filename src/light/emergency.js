@@ -17,7 +17,7 @@
 import EN1838 from '../rules/en1838.json' with { type: 'json' };
 import { prepareInstance, illuminanceAt, measureSpec, localAngles, intensityC, lampSetScale } from './illum.js';
 import { luminousFlux, insideRing, ringArea } from '../photometry.js';
-import { t, tOut } from '../i18n.js';
+import { decimalSep, t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 export const DEFAULT_RULES = EN1838;
@@ -210,7 +210,7 @@ const statsOf = (vals) => {
   const avg = vals.length ? s / vals.length : 0;
   return { Emin: vals.length ? mn : 0, Emax: vals.length ? mx : 0, Eavg: avg, iMin, ratio: vals.length ? (mn > 0 ? mx / mn : Infinity) : NaN, U0: avg > 0 ? mn / avg : 0 };
 };
-const fmt = (v, d = 2) => (Number.isFinite(v) ? (+v).toFixed(d).replace('.', ',') : v === Infinity ? '∞' : '—');
+const fmt = (v, d = 2) => (Number.isFinite(v) ? (+v).toFixed(d).replace('.', decimalSep()) : v === Infinity ? '∞' : '—');
 export { fmt as fmtTr };
 
 // ------------------------------------------------------------------ 4.2 kaçış yolu
