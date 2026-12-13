@@ -164,7 +164,7 @@ export function rcdSelectivity(up, down) {
   const ratio = up.IdN / down.IdN;
   const sOk = !!up.S;
   const rOk = ratio >= 3 - 1e-9;
-  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: sOk ? 'S tipi' : 'S tipi değil', v3: (+ratio.toFixed(2)).toLocaleString('tr-TR'), v4: rOk ? '≥' : '<' }) };
+  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: sOk ? 'S tipi' : t('S tipi değil'), v3: (+ratio.toFixed(2)).toLocaleString('tr-TR'), v4: rOk ? '≥' : '<' }) };
 }
 
 // ---------------------------------------------------------------- SPD
@@ -226,7 +226,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     // SPD
     const spd = spdOf(pn);
     if (isRoot) {
-      if (!spd && st.spdRequired) add('PROT.SPD_MISSING', 'warning', t('{name}: kaynak girişinde aşırı gerilim koruma cihazı (SPD) tanımlı değil{v1}', { name: pn.name, v1: st.lps ? ' — yapıda yıldırımlık var (Tip 1 gerekir)' : '' }), PROT_CLAUSE.spdNeed, { panel: pn.name }, t('Pano SPD alanlarını doldurun'));
+      if (!spd && st.spdRequired) add('PROT.SPD_MISSING', 'warning', t('{name}: kaynak girişinde aşırı gerilim koruma cihazı (SPD) tanımlı değil{v1}', { name: pn.name, v1: st.lps ? t(' — yapıda yıldırımlık var (Tip 1 gerekir)') : '' }), PROT_CLAUSE.spdNeed, { panel: pn.name }, t('Pano SPD alanlarını doldurun'));
       if (spd && st.lps && spd.type !== '1' && spd.type !== '1+2') add('PROT.SPD_TYPE', 'error', t('{name}: yapıda yıldırımlık (LPS) var; kaynak girişinde Tip 1 (ya da 1+2) SPD gerekir — tanımlı Tip {type}', { name: pn.name, type: spd.type }), PROT_CLAUSE.spd, { panel: pn.name }, t('Tip 1 ya da Tip 1+2 SPD seçin'));
     }
     if (spd) {

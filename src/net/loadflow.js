@@ -644,7 +644,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   for (const c of st.comp) {
     if (!c.on) continue;
     const k = resolveBus(M, c.bus);
-    if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? 'bu modda enerjisiz' : 'modelde yok' }), ids: k ? [k] : [], source: 'net' }); continue; }
+    if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? 'bu modda enerjisiz' : t('modelde yok') }), ids: k ? [k] : [], source: 'net' }); continue; }
     const inc = busIncoming(base.R, base.S, k);
     const P = Math.max(0, inc?.P || 0), Q1 = inc?.Q || 0;
     const S1 = Math.hypot(P, Q1), cos1 = S1 > 0 ? P / S1 : 1;
@@ -759,7 +759,7 @@ export function lossAdapter(L, M) {
   };
   const dsrc = M?.defaultSource ? S.sources.get(M.defaultSource) : null;
   return {
-    label: t('yük akışı ({v1}, θ = {thetaVd} °C, {v2})', { v1: L.mode?.name || 'normal', thetaVd: nf(L.settings.thetaVd, 0), v2: L.settings.diversity ? 'ks bara girişinde' : 'ks yok' }),
+    label: t('yük akışı ({v1}, θ = {thetaVd} °C, {v2})', { v1: L.mode?.name || 'normal', thetaVd: nf(L.settings.thetaVd, 0), v2: L.settings.diversity ? t('ks bara girişinde') : t('ks yok') }),
     currentOf: (kind, pn, row) => (kind === 'feeder' ? feeder(pn) : kind === 'circuit' ? circuit(pn, row) : null),
     transformerKVA: dsrc ? dsrc.kVA : null,
   };

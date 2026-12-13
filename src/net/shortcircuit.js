@@ -445,7 +445,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const issues = [];
   const seen = new Set();
   for (const r of perMode.values()) for (const i of r.issues) { const k = i.code + '|' + i.text; if (seen.has(k)) continue; seen.add(k); issues.push(i); }
-  for (const b of buses) if (b.energizedIn.length && b.Ik1min == null && b.atMin && isTN(b.atMin.sys) && !b.infinite) issues.push({ code: 'noIk1', severity: 'warn', text: t('{name}: faz-toprak (Ik1) hesaplanamadı — {v1}', { name: b.name, v1: b.atMin.ik1Reason || 'sıfır bileşen yolu yok' }), ids: [b.id], source: 'sc' });
+  for (const b of buses) if (b.energizedIn.length && b.Ik1min == null && b.atMin && isTN(b.atMin.sys) && !b.infinite) issues.push({ code: 'noIk1', severity: 'warn', text: t('{name}: faz-toprak (Ik1) hesaplanamadı — {v1}', { name: b.name, v1: b.atMin.ik1Reason || t('sıfır bileşen yolu yok') }), ids: [b.id], source: 'sc' });
   const sev = { error: 0, warn: 1, unchecked: 2, info: 3 };
   issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
   const counts = issues.reduce((m, i) => { m[i.severity] = (m[i.severity] || 0) + 1; return m; }, { error: 0, warn: 0, info: 0 });

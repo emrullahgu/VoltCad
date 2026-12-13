@@ -176,7 +176,7 @@ export function vfdSpectrum(vfd, st, name = '', id = null, issue = null, { singl
     fromRow = true;
     if (!sp || !Object.keys(sp.pct).length) {
       fromRow = false;
-      if (issue) issue('vfdSpecMissing', 'warn', t('{v1}: VFD spektrumu "{spec}" tanımlı değil — yerleşik {v2} (teori) spektrum kullanıldı', { v1: name || id, spec, v2: single ? 'tek fazlı köprü' : '6 darbeli' }), id ? [id] : []);
+      if (issue) issue('vfdSpecMissing', 'warn', t('{v1}: VFD spektrumu "{spec}" tanımlı değil — yerleşik {v2} (teori) spektrum kullanıldı', { v1: name || id, spec, v2: single ? t('tek fazlı köprü') : '6 darbeli' }), id ? [id] : []);
       spec = defId; sp = def();
     }
   } else { spec = defId; sp = def(); }
@@ -276,7 +276,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   st.inj.forEach((j, i) => {
     if (!j.on) return;
     const k = resolveBus(M, j.bus);
-    if (!k || !T.energized.has(k)) { issue('injBus', 'warn', t('{name}: bara "{bus}" {v1} — enjeksiyon yok sayıldı', { name: j.name, bus: j.bus, v1: k ? 'enerjisiz' : 'modelde yok' }), k ? [k] : []); return; }
+    if (!k || !T.energized.has(k)) { issue('injBus', 'warn', t('{name}: bara "{bus}" {v1} — enjeksiyon yok sayıldı', { name: j.name, bus: j.bus, v1: k ? 'enerjisiz' : t('modelde yok') }), k ? [k] : []); return; }
     const U = Un.get(k) ?? 400;
     const I1 = j.I1 ?? (j.P ? (j.P * 1e3) / (SQ3 * U * j.cos) : null);
     const sp = resolveSpectrum(j.spec, st);
@@ -676,7 +676,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     if (em.lv) issue('emisLv', 'warn', t('Emisyon tahsisi yapılmadı: {v1} (OG şebeke / trafo OG barasını PCC olarak modelleyin ya da AG için işletmeci sınırlarını kullanın)', { v1: em.errors[0] }), [pcc.node]);
     else for (const e of em.errors) issue('emisInput', 'warn', `Emisyon tahsisi: ${e}`);
     const badV = em.rows.filter((r) => r.okV === false).map((r) => r.h), badI = em.rows.filter((r) => r.okI === false).map((r) => r.h);
-    if (badV.length || badI.length) issue('emission', 'error', t('PCC emisyonu IEC TR 61000-3-6 aşama 2 tahsisini aşıyor{v1}{v2}', { v1: badV.length ? ` — gerilim h = ${badV.join(', ')}` : '', v2: badI.length ? ` — akım h = ${badI.join(', ')}` : '' }), [pcc.node], { badV, badI });
+    if (badV.length || badI.length) issue('emission', 'error', t('PCC emisyonu IEC TR 61000-3-6 aşama 2 tahsisini aşıyor{v1}{v2}', { v1: badV.length ? ` — gerilim h = ${badV.join(', ')}` : '', v2: badI.length ? t(' — akım h = {badI}', { badI: badI.join(', ') }) : '' }), [pcc.node], { badV, badI });
     const ex = em.rows.filter((r) => r.exhausted).map((r) => r.h);
     if (ex.length) issue('emisExhausted', 'warn', t('Emisyon tahsisi: h = {ex} için üst şebekeden aktarılan pay planlama seviyesini dolduruyor (G_h = 0)', { ex: ex.join(', ') }), [pcc.node], { h: ex });
   }

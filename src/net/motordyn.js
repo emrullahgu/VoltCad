@@ -561,7 +561,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     if (tAcc == null && ctl.phase === 'start' && (method === 'YD' || method === 'AT') && t - tRef > 1) {
       // azaltılmış gerilimde hız durdu: zaman rölesi geçişi (tam gerilime geçilir)
       ctl.phase = 'run'; tRef = t; wRef = w;
-      events.push({ t, kind: 'switch', stalled: true, text: t('{v1} hız durdu — tam gerilime geçiş (zaman rölesi)', { v1: method === 'YD' ? 'yıldızda' : 'oto-trafoda' }) });
+      events.push({ t, kind: 'switch', stalled: true, text: t('{v1} hız durdu — tam gerilime geçiş (zaman rölesi)', { v1: method === 'YD' ? t('yıldızda') : 'oto-trafoda' }) });
       continue;
     }
     if (tAcc == null && t - tRef > 2) { status = w < 1e-6 ? 'noStart' : 'stall'; break; }

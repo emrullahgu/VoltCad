@@ -343,7 +343,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       if (X.annex.outOfTable) { c1.lines.push(t('Ek E: I3n/I1 = %{x} tablo dışı — elle değerlendirin', { x: nf(X.annex.x, 1) })); c1.status = 'unchecked'; }
       else {
         okD = X.annex.Isize <= iz.IzTot + 1e-9;
-        c1.lines.push(t('Ek E ({edition}): THDi3 = %{thd3}, esas {v1} akımı {Ibase} A / k = {k} = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)', { edition: X.annex.edition, thd3: nf(X.thd3, 1), v1: X.annex.basis === 'phase' ? 'faz' : 'nötr', Ibase: nf(X.annex.Ibase, 1), k: nf(X.annex.k, 2), Isize: nf(X.annex.Isize, 1), v2: okD ? '≤' : '>', IzTot: nf(iz.IzTot, 1), IN: nf(X.annex.IN, 1) }));
+        c1.lines.push(t('Ek E ({edition}): THDi3 = %{thd3}, esas {v1} akımı {Ibase} A / k = {k} = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)', { edition: X.annex.edition, thd3: nf(X.thd3, 1), v1: X.annex.basis === 'phase' ? 'faz' : t('nötr'), Ibase: nf(X.annex.Ibase, 1), k: nf(X.annex.k, 2), Isize: nf(X.annex.Isize, 1), v2: okD ? '≤' : '>', IzTot: nf(iz.IzTot, 1), IN: nf(X.annex.IN, 1) }));
       }
     }
     if (!(okB && okC && okD)) c1.status = 'bad';
@@ -362,7 +362,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const lt = where === 'start' && X.ltStart ? X.ltStart : { ...letThrough(X.model, X.devRow, Ik, { fallback: X.st.i2tFallback }), Ik };
     let s;
     if (!lt || lt.basis === undefined) { s = 'unchecked'; c2.lines.push(t('{lbl}: koruyucu modeli yok', { lbl })); }
-    else if (lt.basis === 'açmıyor') { s = where === 'start' ? 'bad' : 'na'; c2.lines.push(t('{lbl} = {v1} kA: koruyucu açmıyor{v2}', { lbl, v1: nf(Ik / 1000, 3), v2: where === 'end' ? ' (ölçüt 3)' : '' })); }
+    else if (lt.basis === 'açmıyor') { s = where === 'start' ? 'bad' : 'na'; c2.lines.push(t('{lbl} = {v1} kA: koruyucu açmıyor{v2}', { lbl, v1: nf(Ik / 1000, 3), v2: where === 'end' ? t(' (ölçüt 3)') : '' })); }
     else if (!lt.adiabatic) { s = 'na'; c2.lines.push(t('{lbl} = {v1} kA: t = {v2} > 5 s — adyabatik bağıntı geçerli değil (aşırı yük koşulu, ölçüt 1)', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t) })); }
     else if (lt.i2t == null) { s = 'unchecked'; c2.lines.push(t('{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; k²S² = {kS2} A²s üretici verisiyle doğrulanmalı (kaba tahmin Ik²·t = {estimate} A²s)', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t), kS2: nf(kS2, 0), estimate: nf(lt.estimate, 0) })); }
     else {
@@ -395,14 +395,14 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     if (Ra == null) c3.lines.push(t('TT, KAK {IdN} mA: RA girilmemiş — RA·IΔn ≤ 50 V denetlenemedi ({ttRcd})', { IdN: X.rcd.IdN, ttRcd: PROT_CLAUSE.ttRcd }));
     else { const v = (Ra * X.rcd.IdN) / 1000; c3.status = v <= 50 + 1e-9 ? 'ok' : 'bad'; c3.viaRcd = true; c3.lines.push(`TT, KAK: RA·IΔn = ${nf(Ra)} × ${nf(X.rcd.IdN / 1000, 3)} = ${nf(v, 1)} V ${v <= 50 + 1e-9 ? '≤' : '>'} 50 V (${PROT_CLAUSE.ttRcd})`); }
   } else if (!end) {
-    c3.lines.push(t('Ik1 min yok ({v1}) — denetlenemedi', { v1: X.ikFrom === 'yok' ? 'kısa devre hesabı ya da pano Ze gerekli' : X.ikFrom }));
+    c3.lines.push(t('Ik1 min yok ({v1}) — denetlenemedi', { v1: X.ikFrom === 'yok' ? t('kısa devre hesabı ya da pano Ze gerekli') : X.ikFrom }));
   } else {
     const t = X.model?.ok ? X.model.tmax(end.Ik) : Infinity;
     c3.t = t;
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
     c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.st.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
-    c3.lines.push(t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? ' (MCB ani açma üst sınırı, IEC 60898-1)' : '', v3: okO ? '≥' : '<', v4: mcb ? '' : `, açma süresi ${tS(t)} ${t <= X.tA.t + 1e-9 ? '≤' : '>'} ${nf(X.tA.t, 2)} s`, v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
+    c3.lines.push(t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO) c3.status = 'ok';
     else if (X.rcd && sys !== 'TN-C' && sys !== 'TT') {
       const v = end.Zs * X.rcd.IdN / 1000;
@@ -522,12 +522,12 @@ export function dimensionRow(args) {
           }
         }
         const names = never.map((k) => t('ölçüt {v1} ({v2})', { v1: k.slice(1), v2: CRITERIA[k].toLocaleLowerCase('tr') })).join(', ');
-        if (alt) { chosen = alt; mode = 'partial'; notes.push(t('{v1} hiçbir kesitle (en büyük kesit / paralel sayısı sınırında) sağlanamıyor — diğer ölçütleri sağlayan kesit seçildi; koruma cihazını, eğriyi, KAK\'ı ya da besleme empedansını gözden geçirin', { v1: names || 'Bazı ölçütler' })); }
-        else { chosen = cur; mode = 'none'; notes.push(t('{v1} sağlayan kesit bulunamadı (en büyük kesit / paralel sayısı sınırında) — mevcut kesit korundu', { v1: names || 'Tüm ölçütleri' })); }
+        if (alt) { chosen = alt; mode = 'partial'; notes.push(t('{v1} hiçbir kesitle (en büyük kesit / paralel sayısı sınırında) sağlanamıyor — diğer ölçütleri sağlayan kesit seçildi; koruma cihazını, eğriyi, KAK\'ı ya da besleme empedansını gözden geçirin', { v1: names || t('Bazı ölçütler') })); }
+        else { chosen = cur; mode = 'none'; notes.push(t('{v1} sağlayan kesit bulunamadı (en büyük kesit / paralel sayısı sınırında) — mevcut kesit korundu', { v1: names || t('Tüm ölçütleri') })); }
       }
     }
   }
-  if (chosen.c1.deviceBad) notes.push(t('Ib = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', { Ib: nf(X.Ib, 1), In: X.In, v1: st.sizeDevice ? '' : ' (ayarlarda "cihazı da boyutlandır")' }));
+  if (chosen.c1.deviceBad) notes.push(t('Ib = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', { Ib: nf(X.Ib, 1), In: X.In, v1: st.sizeDevice ? '' : t(' (ayarlarda "cihazı da boyutlandır")') }));
   if (chosen.c3.status === 'bad' && X.model?.model === 'MCB-60898' && X.row.curve && X.row.curve !== 'B') notes.push(t('Otomatik kesme için daha düşük ani açma eğrisi (ör. B) ya da KAK düşünün'));
   const to = { S: chosen.S, n: chosen.n, Spe: chosen.Spe, SN: chosen.SN };
   const changed = to.S !== from.S || to.n !== from.n || (to.Spe !== from.Spe && (pos(target.Spe) || to.Spe !== to.S));
@@ -742,7 +742,7 @@ export function dimensionCsv(R) {
 /** Rapor / komut satırı özeti */
 export function summaryText(R) {
   const c = R.counts;
-  return t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v1}', { rows: c.rows, changed: c.changed, bad: c.bad, unchecked: c.unchecked, iterations: R.iterations, v1: R.converged ? '' : ' (kararsız)' });
+  return t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v1}', { rows: c.rows, changed: c.changed, bad: c.bad, unchecked: c.unchecked, iterations: R.iterations, v1: R.converged ? '' : t(' (kararsız)') });
 }
 
 /**

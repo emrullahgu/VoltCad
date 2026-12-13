@@ -41,7 +41,7 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
     const code = f.status === 'over' ? 'TAVA.DOLULUK' : 'TAVA.DOLULUK.ESIK';
     out.push({
       code, key: `${uid || f.segId}|${f.edge}`, refs, data: { fill: f.fill, limit: f.limit, warn: f.warn, area: f.area, usable: f.usableArea, n: f.keys.length },
-      message: t('Tava {name} (kenar {v1}): doluluk {fill} > {v2} — {length} kablo, Σ {area} mm² / {usableArea} mm²', { name, v1: f.edge + 1, fill: pct(f.fill), v2: f.status === 'over' ? `sınır ${pct(f.limit)}` : `uyarı ${pct(f.warn)}`, length: f.keys.length, area: fmt(f.area, 0), usableArea: fmt(f.usableArea, 0) }),
+      message: t('Tava {name} (kenar {v1}): doluluk {fill} > {v2} — {length} kablo, Σ {area} mm² / {usableArea} mm²', { name, v1: f.edge + 1, fill: pct(f.fill), v2: f.status === 'over' ? t('sınır {limit}', { limit: pct(f.limit) }) : t('uyarı {warn}', { warn: pct(f.warn) }), length: f.keys.length, area: fmt(f.area, 0), usableArea: fmt(f.usableArea, 0) }),
     });
   }
   for (const r of A.results) {
@@ -54,7 +54,7 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
       out.push({ code: 'TAVA.BOY', key: `${r.key}|boy`, refs, data: { L: +r.oldL || 0, L3d: r.Lm }, message: t('{label}: cetvelde L = {v1} m, 3B tava güzergâhı {Lm} m', { label, v1: fmt(+r.oldL || 0), Lm: fmt(r.Lm) }) });
     }
     if (r.cable?.estimated) {
-      out.push({ code: 'TAVA.CAP', key: `${r.key}|cap`, refs, message: t('{label}: dış çap tahmini {od} mm ({v1})', { label, od: fmt(r.cable.od), v1: r.run?.cable || 'kablo adı yok' }) });
+      out.push({ code: 'TAVA.CAP', key: `${r.key}|cap`, refs, message: t('{label}: dış çap tahmini {od} mm ({v1})', { label, od: fmt(r.cable.od), v1: r.run?.cable || t('kablo adı yok') }) });
     }
   }
   return out;

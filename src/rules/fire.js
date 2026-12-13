@@ -171,7 +171,7 @@ export function checkRow(row, rule, info = {}) {
   const data = { category: cat.id, auto: cat.auto, media: mc.media, fireClass: mc.text || null };
   if (!fc.recognized) {
     out.push({ code: 'YANGIN.KABLO', key: `${info.key || ''}|kablo`, data,
-      message: t('{label}: {catLabel} — {what} için yangın dayanım sınıfı {v1}', { label: info.label, catLabel, what, v1: mc.text ? `"${mc.text}" tanınmadı` : 'tanımlı değil' }) });
+      message: t('{label}: {catLabel} — {what} için yangın dayanım sınıfı {v1}', { label: info.label, catLabel, what, v1: mc.text ? t('"{text}" tanınmadı', { text: mc.text }) : t('tanımlı değil') }) });
     return out;
   }
   const best = req.system ? fc.systemMin : Math.max(fc.cableMin ?? -1, fc.systemMin ?? -1);

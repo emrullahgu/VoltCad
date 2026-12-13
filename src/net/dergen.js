@@ -411,7 +411,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
 
   // ---- bulgular (hesap)
   for (const c of Object.values(A.cases)) for (const i of c.issues || []) if (i.code === 'lfSingular') issue('GEN.LF', i.text, i.ids);
-  for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? ` (yüklenme %${nf(s.loading, 0)})` : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
+  for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
   for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
   for (const p of A.protection) if (p.risk) issue('GEN.SYMP', t('{name}: aşağıdaki eviricilerin ({down}) Σ Ik sınırı {sumIlim} A > besleme korumasının ani açma eşiği {Ipick} A ({pickFrom}) — başka fiderde arızada ters yönde ani açma olabilir', { name: p.name, down: p.down.join(', '), sumIlim: nf(p.sumIlim, 0), Ipick: nf(p.Ipick, 0), pickFrom: p.pickFrom }), [p.id], { data: { sumIlim: p.sumIlim, In: p.In, Ipick: p.Ipick } });
   return finish(A, regs, issue);
@@ -585,7 +585,7 @@ function finish(A, regs, issue) {
         if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — denetlenmedi', { id: c.id, label: c.label }), [], { rule: c.id }); break; }
         out.ok = (A.export.P ?? 0) <= lim + 1e-9;
         A.export.ok = out.ok; A.export.checkedBy = c.id;
-        if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? 'GESBAGLANTI ayarı' : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
+        if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? t('GESBAGLANTI ayarı') : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
         break;
       }
       case 'scRatio': {

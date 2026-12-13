@@ -191,7 +191,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       if (tree.has(bid)) continue;
       const o = b.from === k ? b.to : b.from;
       if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer (gözlü ağ Dalga 4); dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
-      if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? 'transformatör' : 'regülatör' }), [b.id]); continue; }
+      if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? t('transformatör') : t('regülatör') }), [b.id]); continue; }
       tree.add(bid); seen.add(o); order.push(o);
       parent.set(o, { from: k, branch: bid });
       const pp = nodePh.get(k);

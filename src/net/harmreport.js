@@ -126,7 +126,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   const e = S.emission;
   if (e?.lv) D.para(tOut('Emisyon tahsisi yapılmadı: {v1}.', { v1: e.errors[0] }), 8);
   else if (e) {
-    D.para(tOut('Emisyon tahsisi (IEC TR 61000-3-6 aşama 2, {level}{v1}, Si/St = {ratio}):', { level: e.level, v1: e.usLevel ? ` / üst ${e.usLevel}` : '', ratio: fmt(e.ratio, 4) }), 8.5);
+    D.para(tOut('Emisyon tahsisi (IEC TR 61000-3-6 aşama 2, {level}{v1}, Si/St = {ratio}):', { level: e.level, v1: e.usLevel ? tOut(' / üst {usLevel}', { usLevel: e.usLevel }) : '', ratio: fmt(e.ratio, 4) }), 8.5);
     D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: 'Durum', w: 13 }],
       e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? 'AŞIM' : r.EU == null ? '—' : 'uygun']), { pt: 7.2 });
   }

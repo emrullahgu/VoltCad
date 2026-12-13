@@ -258,7 +258,7 @@ export function sizeGenerator(p) {
   const Sgen = ratings.find((r) => r >= Sreq - 1e-9) ?? null;
   if (Sgen == null) warnings.push(t('Gereken güç {Sreq} kVA listedeki en büyük jeneratörü aşıyor — paralel jeneratör ya da kalkış yöntemi değişikliği düşünün', { Sreq: fmt(Sreq, 0) }));
   const dipAt = step && Sgen ? voltageDip(step.Sstart, Sgen, xd) : 0;
-  if (step && step.method === 'DOL' && Sdip > 2 * Scont) warnings.push(t('{v1} doğrudan yol vermede jeneratörü büyütüyor — yumuşak yol verici / frekans çevirici değerlendirin', { v1: step.name || 'En büyük motor' }));
+  if (step && step.method === 'DOL' && Sdip > 2 * Scont) warnings.push(t('{v1} doğrudan yol vermede jeneratörü büyütüyor — yumuşak yol verici / frekans çevirici değerlendirin', { v1: step.name || t('En büyük motor') }));
   return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
 }
 

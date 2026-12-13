@@ -379,7 +379,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   out.trips = trips.map((d) => d.id);
   const upstreamTrips = trips.filter((d) => d.index < nearest.index);
   out.selective = upstreamTrips.length === 0;
-  if (!nearest.trips) out.notes.push(t('Arızaya en yakın koruma {label} bu akımda {v1} açmıyor — üst kademe temizliyor', { label: nearest.label, v1: fin(nearest.tmax) ? `${fmtT(nearest.tmax)} içinde açmadan önce` : 'hiç' }));
+  if (!nearest.trips) out.notes.push(t('Arızaya en yakın koruma {label} bu akımda {v1} açmıyor — üst kademe temizliyor', { label: nearest.label, v1: fin(nearest.tmax) ? t('{v1} içinde açmadan önce', { v1: fmtT(nearest.tmax) }) : t('hiç') }));
   // enerjisiz kalanlar: açan şalterler açık → enerjilendirme (radyal adada alt ağaç; paralel / gözlü adada topology)
   const ec = ctx.energizeCache;
   let E = energize(M, ctx.mode, out.trips, T, { cache: ec });
@@ -417,7 +417,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
     const extra = out.selectiveLoss.loads.length
       ? t(' — ek {length} devre enerjisiz ({v1} kW)', { length: out.selectiveLoss.loads.length, v1: nfx(out.selectiveLoss.kW) })
       : t(' — aynı dal üzerinde: ek enerjisiz devre yok');
-    const f = finding('ARIZA.SECICILIK', M, node, kase, t('{v1} ({label} = {v2}): en yakın koruma {label2}{v3}; üst kademe de açıyor — {names}{extra}', { v1: netLabel(M, node), label: out.label, v2: fmtA(I), label2: nearest.label, v3: nearest.trips ? '' : ' açmıyor', names, extra }), { I, trips: out.trips, nearest: nearest.id, extraLoads: out.selectiveLoss.loads });
+    const f = finding('ARIZA.SECICILIK', M, node, kase, t('{v1} ({label} = {v2}): en yakın koruma {label2}{v3}; üst kademe de açıyor — {names}{extra}', { v1: netLabel(M, node), label: out.label, v2: fmtA(I), label2: nearest.label, v3: nearest.trips ? '' : t(' açmıyor'), names, extra }), { I, trips: out.trips, nearest: nearest.id, extraLoads: out.selectiveLoss.loads });
     if (!out.selectiveLoss.loads.length) f.severity = 'info'; // seri iki cihaz (besleme şalteri + tali ana şalter): kesinti aynı
     out.findings.push(f);
   }
@@ -426,7 +426,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
     out.selective = null;
     out.clearTime = null;
     const rest = (unclearedOn || []).map((d) => d.label);
-    out.findings.push(finding('ARIZA.ACMAYOK', M, node, kase, t('{v1}: {label} = {v2} — {label2} açtıktan sonra arıza noktası {feeds}. besleme yolundan hâlâ besleniyor; bu yolda arızayı kesin açan koruma yok ({v3}) — arıza temizlenmiyor', { v1: netLabel(M, node), label: out.label, v2: fmtA(I), label2: first.label, feeds: out.feeds, v3: rest.length ? rest.join(', ') : 'yol üzerinde şalter yok' }), { I, trips: out.trips, feeds: out.feeds }));
+    out.findings.push(finding('ARIZA.ACMAYOK', M, node, kase, t('{v1}: {label} = {v2} — {label2} açtıktan sonra arıza noktası {feeds}. besleme yolundan hâlâ besleniyor; bu yolda arızayı kesin açan koruma yok ({v3}) — arıza temizlenmiyor', { v1: netLabel(M, node), label: out.label, v2: fmtA(I), label2: first.label, feeds: out.feeds, v3: rest.length ? rest.join(', ') : t('yol üzerinde şalter yok') }), { I, trips: out.trips, feeds: out.feeds }));
   } else if (out.feeds > 1) {
     if (out.selective) out.selective = null; // akım yollara bölünür: radyal kabul altında seçicilik belirsiz
     out.notes.push(t('Arıza {feeds} besleme yolundan besleniyor: her yolda açan koruma değerlendirildi ({v1}); akımın yollara dağılımı hesaplanmadı (her yoldan arıza akımının tamamı geçtiği varsayıldı) — seçicilik sonucu belirsiz, temizleme süresi en geç açan yola göre', { feeds: out.feeds, v1: out.devices.filter((d) => d.trips).map((d) => d.label).join(', ') }));
@@ -459,7 +459,7 @@ function timeline(out, tc) {
         continue;
       }
       const t = d.first ? d.tmax : d.tmin;
-      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status.includes('seçicilik'), text: t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : ', seçicilik kaybı' }) });
+      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status.includes('seçicilik'), text: t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : t(', seçicilik kaybı') }) });
       if (d.first) {
         if (fin(d.tmin) && d.tmin < d.tmax - EPS) ev.push({ t: d.tmin, kind: 'band', sw: d.id, text: t('{label} açma bandı başlıyor', { label: d.label }) });
         ev.push({ t, kind: 'trip', sw: d.id, first: true, text: t('{label} açar (en geç {v1})', { label: d.label, v1: fmtT(d.tmax) }) });

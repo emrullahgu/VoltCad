@@ -58,7 +58,7 @@ export default {
         ctx.panels();
         if (!ctx.panelError) return null;
         const sk = ctx.panelSkipped || [];
-        return { message: t('Pano hesabı yapılamadı: {message}{v1}', { message: ctx.panelError.message, v1: sk.length ? ` — ${sk.join(', ')} hesaba katılmadı (diğer panolar denetlendi)` : '' }) };
+        return { message: t('Pano hesabı yapılamadı: {message}{v1}', { message: ctx.panelError.message, v1: sk.length ? t(' — {sk} hesaba katılmadı (diğer panolar denetlendi)', { sk: sk.join(', ') }) : '' }) };
       },
     },
   ],

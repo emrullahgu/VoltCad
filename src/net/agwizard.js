@@ -313,7 +313,7 @@ export function reportLines(rep) {
   const m = rep.model || {};
   L.push(tOut('Ağ: {sources} kaynak, {buses} bara, {loads} devre, {kW} kW bağlı güç, {switches} şalter', { sources: m.sources ?? 0, buses: m.buses ?? 0, loads: m.loads ?? 0, kW: nf(m.kW, 1), switches: m.switches ?? 0 }));
   L.push(tOut('Bulgular: {error} hata, {warn} uyarı, {unchecked} denetlenemedi', { error: rep.issues?.error ?? 0, warn: rep.issues?.warn ?? 0, unchecked: rep.issues?.unchecked ?? 0 }));
-  for (const md of rep.modes || []) L.push(tOut('Mod "{name}": enerjili {kWOn} kW, enerjisiz {off} devre{v1}', { name: md.name, kWOn: nf(md.kWOn, 1), off: md.off, v1: md.parallel ? ', paralel çalışma' : '' }));
+  for (const md of rep.modes || []) L.push(tOut('Mod "{name}": enerjili {kWOn} kW, enerjisiz {off} devre{v1}', { name: md.name, kWOn: nf(md.kWOn, 1), off: md.off, v1: md.parallel ? tOut(', paralel çalışma') : '' }));
   if (rep.sc?.error) L.push(tOut('Kısa devre: hesaplanamadı ({error})', { error: rep.sc.error }));
   else if (rep.sc) L.push(tOut('Kısa devre (IEC 60909-0): en büyük I"k3 {v1} · en küçük I"k1 {v2}', { v1: rep.sc.maxIk3 ? `${nf(rep.sc.maxIk3.kA, 2)} kA (${rep.sc.maxIk3.bus})` : '—', v2: rep.sc.minIk1 ? `${nf(rep.sc.minIk1.kA, 3)} kA (${rep.sc.minIk1.node})` : '—' }));
   if (rep.dimension) L.push(tOut('BOYUTLANDIR: {text} · seçicilik: {tam} tam, {v1} kısmi, {yok} yok', { text: rep.dimension.text, tam: rep.dimension.selectivity.tam, v1: rep.dimension.selectivity['kısmi'], yok: rep.dimension.selectivity.yok }));
@@ -322,9 +322,9 @@ export function reportLines(rep) {
   if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));
   else if (rep.vfd) L.push(tOut('VFD yükleri: {count} devre, {kW} kW{v1}', { count: rep.vfd.count, kW: nf(rep.vfd.kW, 1), v1: rep.vfd.rows?.length ? ` (${rep.vfd.rows.join(', ')})` : '' }));
   if (rep.busbar?.error) L.push(tOut('Bara kanalı: {error}', { error: rep.busbar.error }));
-  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? `, uygun olmayan: ${rep.busbar.failed.join(', ')}` : rep.busbar.count ? ', tümü uygun' : '' }));
+  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? `, uygun olmayan: ${rep.busbar.failed.join(', ')}` : rep.busbar.count ? tOut(', tümü uygun') : '' }));
   if (rep.unbal?.error) L.push(tOut('Dengesiz akış: {error}', { error: rep.unbal.error }));
-  else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? 'yakınsadı' : 'YAKINSAMADI', v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
+  else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : 'YAKINSAMADI', v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
   return L;
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */

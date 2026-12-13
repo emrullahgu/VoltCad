@@ -294,7 +294,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const useMain = claimed.get(bus) === s;
     const swId = s.sw.id || (useMain ? `M:${pn.name}` : `Q:${s.id}`);
     addBranch({ id: `I:${s.id}`, kind: 'incomer', a: `SRC:${s.id}`, b: bus, dir: 'a2b', source: `SRC:${s.id}` },
-      [addSwitch(swId, `I:${s.id}`, 'incomer', t('{name} giriş şalteri{v1}', { name: s.name, v1: useMain ? ` (${pn.name} ana şalteri)` : '' }), s.sw)]);
+      [addSwitch(swId, `I:${s.id}`, 'incomer', t('{name} giriş şalteri{v1}', { name: s.name, v1: useMain ? t(' ({name} ana şalteri)', { name: pn.name }) : '' }), s.sw)]);
   }
   for (const pn of T.roots) {
     if (T.byName.get(pn.name) !== pn || pn.parent) continue; // üst panosu projede olmayan: enerjisiz (netgraph ile aynı)

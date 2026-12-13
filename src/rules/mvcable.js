@@ -31,8 +31,8 @@ export function cableStudyFindings(st) {
     if (!(IL > 0) || !s.cable) continue;
     let r;
     try { r = rateCable(s.cable, s.inst || {}); } catch { r = null; }
-    if (!r?.ok) { out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1: s.name || 'OG kablo etüdü', v2: (r?.errors || ['geçersiz veri']).join('; ') }), key: `calc|${s.id || s.name}`, severity: 'unchecked' }); continue; }
-    if (IL > r.I + 1e-9) out.push({ message: t('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', { v1: s.name || 'OG kablo etüdü', IL: nf(IL, 0), I: nf(r.I, 0), v2: r.T4method || r.install }), key: `I|${s.id || s.name}` });
+    if (!r?.ok) { out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1: s.name || t('OG kablo etüdü'), v2: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: `calc|${s.id || s.name}`, severity: 'unchecked' }); continue; }
+    if (IL > r.I + 1e-9) out.push({ message: t('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', { v1: s.name || t('OG kablo etüdü'), IL: nf(IL, 0), I: nf(r.I, 0), v2: r.T4method || r.install }), key: `I|${s.id || s.name}` });
   }
   return out;
 }
@@ -47,7 +47,7 @@ export function agingFindings(st, simulate = simulateCycle) {
   if (!tx?.enabled) return [];
   let r;
   try { r = simulate(txResolve(tx)); } catch { r = null; }
-  if (!r?.ok) return [{ message: t('Trafo ısıl yaşlanma etüdü yapılamadı — {v1}', { v1: (r?.errors || ['geçersiz veri']).join('; ') }), key: 'calc', severity: 'unchecked' }];
+  if (!r?.ok) return [{ message: t('Trafo ısıl yaşlanma etüdü yapılamadı — {v1}', { v1: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: 'calc', severity: 'unchecked' }];
   const out = [];
   for (const c of r.checks) if (c.ok === false) out.push({ message: t('Trafo {label}: {value} > sınır {limit} (IEC 60076-7 Tablo 4)', { label: c.label, value: nf(c.value, c.key === 'K' ? 2 : 1), limit: nf(c.limit, 2) }), key: `lim|${c.key}` });
   if (r.Vavg > 1 + 1e-9) out.push({ message: t('Trafo günlük ortalama göreli yaşlanma V = {Vavg} > 1 (günde {Lh} h ömür tüketimi)', { Vavg: nf(r.Vavg, 2), Lh: nf(r.Lh, 1) }), key: 'V', severity: 'info' });
