@@ -465,7 +465,7 @@ function render(el) {
     const box = h('div');
     const d = UI.diff || st.lastDiff;
     const verSel = h('select', { style: 'max-width:180px' }, h('option', { value: '' }, t('sürümler yükleniyor…')));
-    myVersions().then((vs) => { verSel.replaceChildren(...(vs.length ? vs.slice().reverse().map((m) => h('option', { value: m.id }, `${m.name} — ${new Date(m.t).toLocaleDateString('tr-TR')}`)) : [h('option', { value: '' }, t('kayıtlı sürüm yok'))])); verSel._vs = vs; }).catch(() => verSel.replaceChildren(h('option', { value: '' }, t('sürüm deposu yok'))));
+    myVersions().then((vs) => { verSel.replaceChildren(...(vs.length ? vs.slice().reverse().map((m) => h('option', { value: m.id }, `${m.name} — ${new Date(m.t).toLocaleDateString(numLocale())}`)) : [h('option', { value: '' }, t('kayıtlı sürüm yok'))])); verSel._vs = vs; }).catch(() => verSel.replaceChildren(h('option', { value: '' }, t('sürüm deposu yok'))));
     const go = (src) => runDiff(src).catch((err) => toast(t('Metraj farkı alınamadı: {message}', { message: err.message }), true));
     const ctl = h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap;align-items:center' },
       btn(t('Sözleşme ↔ güncel'), t('Dondurulmuş sözleşme keşfi ile güncel çizim metrajı'), () => go({ kind: 'contract' })),

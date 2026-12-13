@@ -19,7 +19,7 @@ import { pvStore } from './pvstrings.js';
 import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout } from './pvlayout.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, parseNum } from '../i18n.js';
 
 const KEY = 'pvyield';
 const VERSION = 1;
@@ -27,7 +27,7 @@ let fallback = null;
 let last = null; // {res, self, load, at, inputs}
 
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
-const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
+const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseNum(String(v)); return Number.isFinite(n) ? n : null; };
 
 /** Varsayılan ayar */
 export function defaultCfg() {

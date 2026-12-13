@@ -9,7 +9,7 @@
 import { registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerFileImporter, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
 import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, optionsToFilter, DEFAULT_FILTER, FILTER_MAX, LAYER_MODES } from '../pdfimport2.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, parseNum } from '../i18n.js';
 
 const PREF = 'voltcad.pdfimport';
 const loadPref = (k, def) => { try { const v = globalThis.localStorage?.getItem(`${PREF}.${k}`); return v == null ? def : JSON.parse(v); } catch { return def; } };
@@ -34,7 +34,7 @@ const MODE_OF = LAYER_MODES;
 registerCommand(['PDFICEAKTAR', 'PDFIÇEAKTAR', 'PDFİÇEAKTAR', 'PDFAL'], 'pdfimport2');
 registerAction('pdfimport2', () => { getHost()?.app?.lispCommand?.('PDFIMPORT'); });
 
-const num = (s, def) => { const v = Number(String(s ?? '').trim().replace(',', '.')); return Number.isFinite(v) ? v : def; };
+const num = (s, def) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : def; };
 
 /** Diyalog: info = inspectPdf sonucu → seçenekler | null */
 function optionsDialog(H, name, info) {

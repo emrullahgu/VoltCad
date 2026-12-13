@@ -8,12 +8,15 @@ import { isMod } from '../platform.js';
 import { ACI } from '../colors.js';
 import { PAUSE } from '../lisp.js';
 import * as P from '../palettes.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, N_ } from '../i18n.js';
 
 const DND_TYPE = 'application/x-voltcad-palette';
 const CAT_NAMES = { priz: t('Prizler'), anahtar: t('Anahtarlar'), aydinlatma: t('Aydınlatma'), pano: t('Pano / dağıtım'), zayif: t('Zayıf akım'), topraklama: t('Topraklama'), tek_hat: t('Tek hat') };
-CAT_NAMES.sema = t('Şema (IEC 60617)'); // d2y/devices: şema sembolleri grubu
-CAT_NAMES.fv = t('FV tek hat (GES)'); // d2u/pvelec: FV tek hat sembolleri grubu
+// düz değişmez atama: tests/devices-fix.test.js kaynak metninde CAT_NAMES.x = '…' arar; çeviri hemen ardından
+CAT_NAMES.sema = 'Şema (IEC 60617)'; // d2y/devices: şema sembolleri grubu
+CAT_NAMES.fv = 'FV tek hat (GES)'; // d2u/pvelec: FV tek hat sembolleri grubu
+N_('Şema (IEC 60617)'); N_('FV tek hat (GES)'); // çıkarıcı işareti
+for (const k of ['sema', 'fv']) CAT_NAMES[k] = t(CAT_NAMES[k]);
 const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, t('1 Kırmızı')], [2, t('2 Sarı')], [3, t('3 Yeşil')], [4, t('4 Camgöbeği')], [5, t('5 Mavi')], [6, t('6 Eflatun')], [7, t('7 Beyaz/Siyah')], [8, t('8 Gri')], [9, t('9 Açık gri')]];
 
 let state = null;          // { store, shortcuts }

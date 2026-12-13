@@ -17,7 +17,7 @@ import {
 } from '../ext-api.js';
 import { COMMANDS } from '../editor.js';
 import * as P from '../plugin-host.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 
 const KEY_SEC = 'voltcad.secureload', KEY_STATE = 'voltcad.plugins', KEY_KEYS = 'voltcad.plugins.keys', KEY_LISP = 'voltcad.lisptrust';
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -236,7 +236,7 @@ function stop(e, status = STATUS.stopped) {
   renderTab();
 }
 const actionOf = (e, name) => `plugin:${e.id}:${name}`;
-function logLine(e, s) { e.log.push(`${new Date().toLocaleTimeString('tr-TR')}  ${s}`); if (e.log.length > 200) e.log.shift(); }
+function logLine(e, s) { e.log.push(`${new Date().toLocaleTimeString(numLocale())}  ${s}`); if (e.log.length > 200) e.log.shift(); }
 
 // ---- eklenti çağrılarının uygulama tarafı ----
 const SAVE_EXT = /\.(txt|csv|tsv|json|xml|dxf|svg|md|lsp|scr|log)$/i;
