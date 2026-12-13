@@ -41,7 +41,7 @@ export const SAFETY_CATS = {
 };
 export const SAFETY_IDS = Object.keys(SAFETY_CATS);
 /** Açıkça güvenlik servisi değil (anahtar kelime eşleşse bile denetlenmez) */
-export const SAFETY_NONE = [t('yok'), 'none', '-'];
+export const SAFETY_NONE = ['yok', 'none', '-'];
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+String(v).replace(',', '.')) ? d : +String(v).replace(',', '.'));
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
@@ -118,7 +118,7 @@ export function safetyCategory(obj, rule = defaultFireRule(), text = null) {
 export function mediaClass(row) {
   if (row?.busway && typeof row.busway === 'object') return { media: 'busway', text: String(row.busway.fireClass ?? row.fireClass ?? '').trim(), name: row.busway.name || row.busway.type || t('bara kanalı') };
   const fe = row?.fe && typeof row.fe === 'object' ? row.fe : null;
-  return { media: 'cable', text: String(row?.fireClass ?? fe?.class ?? '').trim(), name: row?.cable || t('kablo') };
+  return { media: 'cable', text: String(row?.fireClass ?? fe?.class ?? '').trim(), name: row?.cable || 'kablo' };
 }
 
 // ---------------------------------------------------------------- yangın bölgesi gerilim düşümü (S13)

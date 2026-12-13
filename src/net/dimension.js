@@ -200,13 +200,13 @@ export function iaFor(model, t) {
 export function letThrough(model, row, Ik, { fallback = false } = {}) {
   if (!model?.ok || !(Ik > 0)) return null;
   const t = model.tmax(Ik);
-  if (!isFinite(t)) return { t, i2t: null, basis: i18n.t('açmıyor'), adiabatic: false };
-  if (t >= 0.1) return { t, i2t: Ik * Ik * t, basis: i18n.t('süre'), adiabatic: t <= 5 + 1e-9 };
+  if (!isFinite(t)) return { t, i2t: null, basis: 'açmıyor', adiabatic: false };
+  if (t >= 0.1) return { t, i2t: Ik * Ik * t, basis: 'süre', adiabatic: t <= 5 + 1e-9 };
   const d = i2tAt(model.dev?.letThrough?.i2t, Ik);
   if (d != null) return { t, i2t: d, basis: 'veri', adiabatic: true };
   if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true };
   const est = Ik * Ik * Math.max(t, 0.01);
-  return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true } : { t, i2t: null, basis: i18n.t('yok'), adiabatic: true, estimate: est };
+  return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true } : { t, i2t: null, basis: 'yok', adiabatic: true, estimate: est };
 }
 
 // ---------------------------------------------------------------- akım taşıma kapasitesi
@@ -217,7 +217,7 @@ export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
   const g0 = +(row.group || pn.group) || 1;
   const o = { ins, method, loaded, ambient: num(pn.ambient, 30), ground: num(row.groundTemp ?? pn.groundTemp, 20), group: g0 + n - 1, groupMode: pn.groupMode, kgBuried: row.kgBuried || pn.kgBuried, ksoil: row.ksoil || pn.ksoil };
   const uIz = pos(user?.Iz);
-  if ((row.mat || 'Cu') !== 'Cu' || uIz || !hasTable(ins)) return { manual: true, ins, method, Iz0: uIz, IzTot: uIz, why: (row.mat || 'Cu') !== 'Cu' ? 'Al iletken' : !hasTable(ins) ? t('60 °C kauçuk yalıtım') : t('Iz elle girilmiş') };
+  if ((row.mat || 'Cu') !== 'Cu' || uIz || !hasTable(ins)) return { manual: true, ins, method, Iz0: uIz, IzTot: uIz, why: (row.mat || 'Cu') !== 'Cu' ? t('Al iletken') : !hasTable(ins) ? t('60 °C kauçuk yalıtım') : t('Iz elle girilmiş') };
   const r = izCorrected(S, o);
   if (!r) return { manual: false, ins, method, Iz0: null, IzTot: null, why: t('{method} yönteminde {S} mm² için tablo değeri yok', { method, S }) };
   return { manual: false, ins, method, Iz0: r.Iz, kt: r.kt, kg: r.kg, ksoil: r.ksoil, group: o.group, IzC: r.IzC, IzTot: r.IzC * n };
@@ -250,7 +250,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const scIk = (q) => (B && pos(B[q]) ? +B[q] : null);
   const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0) || pos(res.Ik) || pos(panelIk(pn, res.Ze)) || null;
   const Ik1minBus = scIk('Ik1min') ?? (pos(res.Ze) ? (CMIN * U0) / res.Ze : null);
-  const ikFrom = B ? t('kısa devre hesabı (işletme modları zarfı)') : pos(res.Ze) ? t('pano Ze') : t('yok');
+  const ikFrom = B ? t('kısa devre hesabı (işletme modları zarfı)') : pos(res.Ze) ? t('pano Ze') : 'yok';
   const Zb = Ik1minBus ? (CMIN * U0) / Ik1minBus : null;
   // kesme süresi
   const final = isFinalCircuit(row, In, { finalLimit: st.finalLimit });
@@ -369,7 +369,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     else {
       const okP = lt.i2t <= kS2 * (1 + 1e-9), okE = lt.i2t <= kpe2 * (1 + 1e-9);
       s = okP && okE ? 'ok' : 'bad';
-      const how = lt.basis === 'süre' ? `Ik²·t = ${nf(Ik, 0)}² × ${nf(lt.t, 3)}` : lt.basis === 'veri' ? 'cihaz verisi (letThrough)' : lt.basis === 'elle' ? 'elle girilen I²t' : `kabul Ik²·${nf(Math.max(lt.t, 0.01), 3)}`;
+      const how = lt.basis === 'süre' ? `Ik²·t = ${nf(Ik, 0)}² × ${nf(lt.t, 3)}` : lt.basis === 'veri' ? t('cihaz verisi (letThrough)') : lt.basis === 'elle' ? t('elle girilen I²t') : `kabul Ik²·${nf(Math.max(lt.t, 0.01), 3)}`;
       c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} k²·(n·S)² = ${X.k}² × ${n > 1 ? `(${n}×${sec(S)})` : sec(S)}² = ${nf(kS2, 0)} A²s; Smin = √(I²t)/k = ${nf(Math.sqrt(lt.i2t) / X.k / n, 2)} mm²`);
       if (pe !== S || X.kpe !== X.k) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
     }
@@ -465,7 +465,7 @@ export function dimensionRow(args) {
   if (izProbe.manual) notes.push(t('Iz tablosu kullanılmıyor ({why}) — yalnız denetlendi', { why: izProbe.why }));
   if (locked) notes.push(t('Kesit kilitli (kullanıcı) — yalnız denetlendi'));
   const stdCur = SECTIONS.includes(Scur);
-  if (!stdCur) notes.push(t('Kesit {Scur} mm² standart dizide değil{v1}', { Scur, v1: evalOnly ? '' : ' — standart kesite getirildi' }));
+  if (!stdCur) notes.push(t('Kesit {Scur} mm² standart dizide değil{v1}', { Scur, v1: evalOnly ? '' : t(' — standart kesite getirildi') }));
   const cur = evaluateCandidate(X, Scur, nCur, { Spe: Math.min(SpeCur, Scur), SN: pos(target.SN) ?? null });
   let chosen = cur, mode = 'kept';
   let governing = null;
@@ -522,7 +522,7 @@ export function dimensionRow(args) {
             if (okSome(e)) { alt = e; break; }
           }
         }
-        const names = never.map((k) => t('ölçüt {v1} ({v2})', { v1: k.slice(1), v2: CRITERIA[k].toLocaleLowerCase('tr') })).join(', ');
+        const names = never.map((k) => t('ölçüt {v1} ({v2})', { v1: k.slice(1), v2: CRITERIA[k].toLocaleLowerCase(numLocale()) })).join(', ');
         if (alt) { chosen = alt; mode = 'partial'; notes.push(t('{v1} hiçbir kesitle (en büyük kesit / paralel sayısı sınırında) sağlanamıyor — diğer ölçütleri sağlayan kesit seçildi; koruma cihazını, eğriyi, KAK\'ı ya da besleme empedansını gözden geçirin', { v1: names || t('Bazı ölçütler') })); }
         else { chosen = cur; mode = 'none'; notes.push(t('{v1} sağlayan kesit bulunamadı (en büyük kesit / paralel sayısı sınırında) — mevcut kesit korundu', { v1: names || t('Tüm ölçütleri') })); }
       }
@@ -726,7 +726,7 @@ export const governingText = (g) => (g === 'min' ? t('en küçük kesit') : CRIT
 
 /** Kablo hesap cetveli CSV (Ib, In, Iz, k1, k2, ΔU, Ikmin, I²t, belirleyici ölçüt) */
 export function dimensionCsv(R) {
-  const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), 'Sistem', 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', 'Cihaz', tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', 'Ik maks (kA)', 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), 'Notlar'];
+  const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tOut('Sistem'), 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', tOut('Cihaz'), tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', tOut('Ik maks (kA)'), 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), 'Notlar'];
   const f = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
   const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${f(o.S, 1)}` : '');
   const lines = R.rows.map((r) => {

@@ -39,7 +39,7 @@ export const DG_VERSION = 1;
 export const DG_KINDS = new Set(['pv', 'storage']);
 export const BESS_MODES = { discharge: t('Deşarj (en kötü: üretimle birlikte)'), charge: t('Şarj (FV fazlasını depolar)'), idle: t('Boşta') };
 export const Q_MODES = { cap: t('Kapasitif (Q verir — gerilimi yükseltir)'), ind: t('Endüktif (Q çeker — gerilimi düşürür)') };
-export const CONNS = { '3F': '3 faz', L1: t('L1 (tek faz)'), L2: t('L2 (tek faz)'), L3: t('L3 (tek faz)') };
+export const CONNS = { '3F': t('3 faz'), L1: t('L1 (tek faz)'), L2: t('L2 (tek faz)'), L3: t('L3 (tek faz)') };
 export const PCC_LEVELS = { auto: t('Otomatik (kaynak türünden)'), AG: 'AG', OG: t('OG (trafo OG tarafı, yaklaşık)') };
 export const CASES = {
   ref: 'Üretim yok, en düşük yük',
@@ -157,7 +157,7 @@ export function invSC(src, cfg = null) {
   const single = !!cfg?.conn && cfg.conn !== '3F';
   const c = converterSource({ Sr: p.Sr, Ur: U, Ilimit: k });
   if (!c) return null;
-  const how = pos(cfg?.k) ? t('GESBAGLANTI ayarı') : pos(p.Ilimit) ? 'kaynak verisi' : t('varsayılan');
+  const how = pos(cfg?.k) ? t('GESBAGLANTI ayarı') : pos(p.Ilimit) ? t('kaynak verisi') : t('varsayılan');
   if (!single) return { Ir: c.Ir, k, Ilim: c.Ilim, Ilim1: c.Ilim1, U, U0: U / SQ3, single: false, Sr: +p.Sr, note: `Ik = ${nf(k, 2)}·Ir (${how})` };
   const U0 = phaseU(U), Ir = (+p.Sr * 1e3) / U0;
   return { Ir, k, Ilim: k * Ir, Ilim1: k * Ir, U, U0, single: true, Sr: +p.Sr, note: t('Ik = {k}·Ir, tek faz {conn}: Ir = Sr/U0 ({how})', { k: nf(k, 2), conn: cfg.conn, how }) };
@@ -404,7 +404,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   const Pexp = -nonDg.reduce((s, id) => s + G.S.sources.get(id).P, 0);
   const Qexp = -nonDg.reduce((s, id) => s + G.S.sources.get(id).Q, 0);
   const regExp = regs.checks.find((c) => c.kind === 'exportLimit' && c.enabled);
-  A.export = { P: Pexp, Q: Qexp, limit: st.exportLimit ?? regExp?.value ?? null, from: st.exportLimit != null ? t('ayar') : regExp?.value != null ? 'kural' : null };
+  A.export = { P: Pexp, Q: Qexp, limit: st.exportLimit ?? regExp?.value ?? null, from: st.exportLimit != null ? 'ayar' : regExp?.value != null ? 'kural' : null };
 
   // ---- kısa devre: üretimsiz / üretimli
   A.sc = shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue });
@@ -611,9 +611,9 @@ function finish(A, regs, issue) {
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)
   if (A.export && A.export.checkedBy == null && A.settings?.exportLimit != null) {
     const lim = A.settings.exportLimit;
-    A.export.limit = lim; A.export.from = t('ayar');
+    A.export.limit = lim; A.export.from = 'ayar';
     A.export.ok = (A.export.P ?? 0) <= lim + 1e-9;
-    A.export.checkedBy = t('ayar');
+    A.export.checkedBy = 'ayar';
     if (!A.export.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
   }
   const sev ={ error: 0, warning: 1, unchecked: 2, info: 3 };
@@ -625,14 +625,14 @@ function finish(A, regs, issue) {
 // ---------------------------------------------------------------- CSV
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
-const SEV_TR = { error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: 'Denetlenmedi', info: tOut('Bilgi') };
+const SEV_TR = { error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: tOut('Denetlenmedi'), info: tOut('Bilgi') };
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
 export function dgCsv(A) {
   const rows = [];
   rows.push([tOut('VoltCAD — Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), A.mode?.name || '', tOut('en düşük yük %{minLoad}', { minLoad: A.settings.minLoad }), tOut('en yüksek yük %{maxLoad}', { maxLoad: A.settings.maxLoad })]);
   rows.push([REFS_LINE]);
   rows.push([]);
-  rows.push([tOut('Üretim kaynakları'), tOut('Tür'), 'Bara', 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), 'BESS kipi', 'Ir A', 'k', tOut('Ik sınırı A')]);
+  rows.push([tOut('Üretim kaynakları'), tOut('Tür'), tOut('Bara'), 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), tOut('BESS kipi'), 'Ir A', 'k', tOut('Ik sınırı A')]);
   for (const d of A.dg) rows.push([d.name, d.kindLabel || d.kind, d.busName || '', fx(d.Sr, 1), fx(d.Pmax, 1), fx(d.pf, 3), d.q, d.conn, d.bess || '', fx(d.Ir, 1), fx(d.k, 2), fx(d.Ilim, 1)]);
   rows.push([]);
   const p = A.pcc;
@@ -640,12 +640,12 @@ export function dgCsv(A) {
     rows.push([tOut('Bağlantı noktası'), p.name, p.level, tOut('ΔU (seçilen) % {rise}', { rise: fx(p.rise, 3) }), tOut('AG fazörsel % {rise}', { rise: fx(p.lv?.rise, 3) }), tOut('yaklaşık % {approx}', { approx: fx(p.approx, 3) }), tOut('OG yaklaşık % {rise}', { rise: fx(p.mv?.rise, 3) }), `ΔP ${fx(p.dP, 2)} kW`, `ΔQ ${fx(p.dQ, 2)} kVAr`]);
     rows.push([]);
   }
-  rows.push(['Baralar', 'U ref %', tOut('U üretim %'), tOut('ΔU yükselme %'), 'U normal (min) %', tOut('U şarj (min) %'), 'R Ω', 'X Ω']);
+  rows.push([tOut('Baralar'), 'U ref %', tOut('U üretim %'), tOut('ΔU yükselme %'), tOut('U normal (min) %'), tOut('U şarj (min) %'), 'R Ω', 'X Ω']);
   for (const b of A.buses) rows.push([b.name, fx(b.Uref, 2), fx(b.Ugen, 2), fx(b.rise, 3), fx(b.Unormal, 2), fx(b.Ucharge, 2), fx(b.R, 5), fx(b.X, 5)]);
   rows.push([]);
-  rows.push([tOut('Kaynaklar (ters güç)'), tOut('P üretimde kW'), 'Q kVAr', 'S kVA', 'Sr kVA', tOut('yüklenme %'), 'P normal kW', tOut('P şarj kW'), tOut('ters akış')]);
+  rows.push([tOut('Kaynaklar (ters güç)'), tOut('P üretimde kW'), 'Q kVAr', 'S kVA', 'Sr kVA', tOut('yüklenme %'), tOut('P normal kW'), tOut('P şarj kW'), tOut('ters akış')]);
   for (const s of A.reverse.sources) rows.push([s.name, fx(s.P, 2), fx(s.Q, 2), fx(s.kVA, 2), fx(s.Sr, 0), fx(s.loading, 1), fx(s.Pnormal, 2), fx(s.Pcharge, 2), s.reverse ? tOut('evet') : tOut('hayır')]);
-  rows.push(['Dallar', 'P normal kW', tOut('P üretimde kW'), 'I max A', 'In A', tOut('Σ Ik evirici (aşağı) A'), tOut('yön dönüyor')]);
+  rows.push([tOut('Dallar'), tOut('P normal kW'), tOut('P üretimde kW'), 'I max A', 'In A', tOut('Σ Ik evirici (aşağı) A'), tOut('yön dönüyor')]);
   for (const b of A.reverse.branches) rows.push([b.name, fx(b.Pnormal, 2), fx(b.Pgen, 2), fx(b.Imax, 1), fx(b.In, 0), fx(b.sumIlim, 1), b.reverse ? tOut('evet') : tOut('hayır')]);
   if (A.export) rows.push([tOut('İhracat (bağlantı noktası)'), `P ${fx(A.export.P, 2)} kW`, `Q ${fx(A.export.Q, 2)} kVAr`, tOut('sınır {limit} kW', { limit: fx(A.export.limit, 1) })]);
   rows.push([]);
@@ -655,10 +655,10 @@ export function dgCsv(A) {
     rows.push([]);
   }
   rows.push([tOut('Kural kümesi'), A.regs?.name || '', A.regs?.date || '', A.regs?.status || '']);
-  rows.push(['Denetim', tOut('Açıklama'), tOut('Sınır'), 'Birim', 'Bulunan', tOut('Sonuç'), 'Durum', 'Dayanak']);
-  for (const c of A.checks) rows.push([c.id, c.label, fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (c.note || 'denetlenmedi') : c.ok ? 'uygun' : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clause]);
+  rows.push([tOut('Denetim'), tOut('Açıklama'), tOut('Sınır'), tOut('Birim'), tOut('Bulunan'), tOut('Sonuç'), tOut('Durum'), tOut('Dayanak')]);
+  for (const c of A.checks) rows.push([c.id, c.label, fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (c.note || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clause]);
   rows.push([]);
-  for (const i of A.issues) rows.push(['Bulgu', SEV_TR[i.severity] || i.severity, i.code, i.text]);
+  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR[i.severity] || i.severity, i.code, i.text]);
   rows.push([DG_REFS.disclaimer]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
