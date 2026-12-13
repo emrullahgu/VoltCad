@@ -6,6 +6,7 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
+import { t, tn } from './i18n.js';
 
 /** Şablon sütunları (sıra = başlıksız dosyada konumsal okuma sırası) */
 export const COLUMNS = [
@@ -270,8 +271,8 @@ export function parsePriceList(input, o = {}) {
     delim = detectDelimiter(src);
     rows = parseCsv(src, delim);
   }
-  const list = { id: o.id || newListId(), name: String(o.name || 'Fiyat listesi').trim() || 'Fiyat listesi', currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || new Date().toISOString().slice(0, 10), items: [] };
-  if (!rows.length || rows.every((r) => r.every((c) => cellText(c).trim() === ''))) { errors.push('Dosyada satır yok'); return { list, warnings, errors }; }
+  const list = { id: o.id || newListId(), name: String(o.name || t('Fiyat listesi')).trim() || t('Fiyat listesi'), currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || new Date().toISOString().slice(0, 10), items: [] };
+  if (!rows.length || rows.every((r) => r.every((c) => cellText(c).trim() === ''))) { errors.push(t('Dosyada satır yok')); return { list, warnings, errors }; }
   let hRow = Number.isInteger(o.headerRow) ? o.headerRow : isRows ? findHeaderRow(rows).index : 0;
   if (hRow >= rows.length) hRow = rows.length - 1;
   let map, start;
@@ -279,18 +280,18 @@ export function parsePriceList(input, o = {}) {
     map = normalizeMap(o.map, rows.reduce((m, r) => Math.max(m, r.length), 0));
     start = Number.isInteger(o.firstRow) ? o.firstRow : hRow + 1;
     const miss = mappingMissing(map);
-    if (miss.length) { errors.push(`Sütun eşlemesinde zorunlu alan yok: ${miss.join(', ')}`); return { list, warnings, errors }; }
+    if (miss.length) { errors.push(t('Sütun eşlemesinde zorunlu alan yok: {fields}', { fields: miss.join(', ') })); return { list, warnings, errors }; }
   } else if (hRow < 0) {
     map = COLUMNS.map((c) => c.key);
     start = Number.isInteger(o.firstRow) ? o.firstRow : 0;
-    warnings.push('Başlık satırı yok: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)');
+    warnings.push(t('Başlık satırı yok: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)'));
   } else {
     let known;
     ({ map, known } = mapHeader(rows[hRow].map(cellText)));
     start = Number.isInteger(o.firstRow) ? o.firstRow : hRow + 1;
     if (!map.includes('price') || !(map.includes('poz') || map.includes('desc'))) {
-      if (known >= 2) errors.push('Başlık satırında "Birim Fiyat" ve "Poz No" ya da "Tanım" sütunu bulunamadı');
-      else { map = COLUMNS.map((c) => c.key); start = hRow; warnings.push('Başlık satırı tanınmadı: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)'); }
+      if (known >= 2) errors.push(t('Başlık satırında "Birim Fiyat" ve "Poz No" ya da "Tanım" sütunu bulunamadı'));
+      else { map = COLUMNS.map((c) => c.key); start = hRow; warnings.push(t('Başlık satırı tanınmadı: sütunlar şablon sırasıyla okundu (Poz No; Tanım; Birim; Birim Fiyat; …)')); }
       if (errors.length) return { list, warnings, errors };
     }
   }
@@ -310,8 +311,11 @@ export function parsePriceList(input, o = {}) {
     const di = detectDecimalInfo(texts, isRows ? (o.decimalHint ?? null) : decimalHint(delim));
     dec = di.dec;
     if (di.ambiguous && di.basis !== 'strong') {
-      const how = dec === ',' ? '"." binlik, "," ondalık' : dec === '.' ? '"." ondalık, "," binlik' : 'her hücre kendi içinden';
-      warnings.push(`${di.ambiguous} fiyat hücresi "1.250" gibi belirsiz (binlik mi ondalık mı?): ${how} kabul edildi${di.basis === 'hint' && delim ? ` (CSV ayracı "${delim === '\t' ? 'sekme' : delim}")` : ''} — tutarları denetleyin`);
+      const how = dec === ',' ? t('"." binlik, "," ondalık') : dec === '.' ? t('"." ondalık, "," binlik') : t('her hücre kendi içinden');
+      const p = { n: di.ambiguous, how, delim: delim === '\t' ? t('sekme') : delim };
+      warnings.push(di.basis === 'hint' && delim
+        ? tn('{n} fiyat hücresi "1.250" gibi belirsiz (binlik mi ondalık mı?): {how} kabul edildi (CSV ayracı "{delim}") — tutarları denetleyin', di.ambiguous, p)
+        : tn('{n} fiyat hücresi "1.250" gibi belirsiz (binlik mi ondalık mı?): {how} kabul edildi — tutarları denetleyin', di.ambiguous, p));
     }
   }
   const numOf = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v : null) : parseNumber(cellText(v).trim(), dec));
@@ -323,33 +327,33 @@ export function parsePriceList(input, o = {}) {
     if (!poz && !desc) continue;
     const rawP = get(r, 'price');
     const price = rawP ? numOf(raw(r, 'price')) : null;
-    if (rawP && price == null) warnings.push(`Satır ${line}: birim fiyat okunamadı ("${rawP}")`);
-    if (price != null && price < 0) warnings.push(`Satır ${line}: negatif birim fiyat`);
+    if (rawP && price == null) warnings.push(t('Satır {line}: birim fiyat okunamadı ("{value}")', { line, value: rawP }));
+    if (price != null && price < 0) warnings.push(t('Satır {line}: negatif birim fiyat', { line }));
     const pct = (k, label) => {
-      const t = get(r, k);
-      if (!t) return null;
+      const txt = get(r, k);
+      if (!txt) return null;
       const v = numOf(raw(r, k));
-      if (v == null || v < 0 || v > 100) { warnings.push(`Satır ${line}: ${label} 0–100 aralığında olmalı ("${t}")`); return null; }
+      if (v == null || v < 0 || v > 100) { warnings.push(t('Satır {line}: {label} 0–100 aralığında olmalı ("{value}")', { line, label, value: txt })); return null; }
       // XLSX sayısal hücresi 0 < v < 1: yüzde biçimi okunamamış olabilir (Excel %5'i 0,05 saklar)
-      if (typeof raw(r, k) === 'number' && v > 0 && v < 1) warnings.push(`Satır ${line}: ${label} = ${v} — yüzde olarak okundu (%${v}); hücre Excel yüzde biçimindeyse değer %${Math.round(v * 1e4) / 100} olmalıydı, denetleyin`);
+      if (typeof raw(r, k) === 'number' && v > 0 && v < 1) warnings.push(t('Satır {line}: {label} = {v} — yüzde olarak okundu (%{v}); hücre Excel yüzde biçimindeyse değer %{pct} olmalıydı, denetleyin', { line, label, v, pct: Math.round(v * 1e4) / 100 }));
       return v;
     };
     const curCell = get(r, 'currency');
     const cur = currencyCode(curCell, '') || currencyCode((CUR_SYM.exec(rawP) || [])[0], '') || list.currency;
-    if (curCell && !currencyCode(curCell, '')) warnings.push(`Satır ${line}: para birimi tanınmadı ("${curCell}") — ${list.currency} kabul edildi`);
+    if (curCell && !currencyCode(curCell, '')) warnings.push(t('Satır {line}: para birimi tanınmadı ("{value}") — {currency} kabul edildi', { line, value: curCell, currency: list.currency }));
     const item = {
       poz: poz || `#${line}`, desc: desc || poz, unit: unitLabel(get(r, 'unit')) || '', price, currency: cur,
-      waste: pct('waste', 'fire %'), labor: pct('labor', 'işçilik %'), cat: get(r, 'cat'), match: get(r, 'match'), note: get(r, 'note'),
+      waste: pct('waste', t('fire %')), labor: pct('labor', t('işçilik %')), cat: get(r, 'cat'), match: get(r, 'match'), note: get(r, 'note'),
     };
-    if (!poz) warnings.push(`Satır ${line}: poz no yok — "${item.poz}" atandı`);
+    if (!poz) warnings.push(t('Satır {line}: poz no yok — "{poz}" atandı', { line, poz: item.poz }));
     const k = fold(item.poz);
-    if (seen.has(k)) { warnings.push(`Satır ${line}: "${item.poz}" pozu yineleniyor (satır ${seen.get(k)}) — sonraki kayıt yok sayıldı`); continue; }
+    if (seen.has(k)) { warnings.push(t('Satır {line}: "{poz}" pozu yineleniyor (satır {first}) — sonraki kayıt yok sayıldı', { line, poz: item.poz, first: seen.get(k) })); continue; }
     seen.set(k, line);
     list.items.push(item);
   }
-  if (!list.items.length) errors.push('Listede geçerli kalem yok');
+  if (!list.items.length) errors.push(t('Listede geçerli kalem yok'));
   const noPrice = list.items.filter((x) => x.price == null).length;
-  if (noPrice) warnings.push(`${noPrice} kalemde birim fiyat boş (eşlenirse maliyete girmez)`);
+  if (noPrice) warnings.push(tn('{n} kalemde birim fiyat boş (eşlenirse maliyete girmez)', noPrice));
   return { list, warnings, errors };
 }
 
@@ -359,14 +363,14 @@ function cellText(c) { return c == null ? '' : typeof c === 'number' ? (Number.i
 // ---------------------------------------------------------------- sütun eşleme sihirbazı (saf mantık; arayüz: src/ext/budget.js FIYATAL)
 
 /** Eşlenebilen alanlar (sihirbazın açılır listesi) */
-export const MAP_FIELDS = COLUMNS.map((c) => ({ key: c.key, label: c.head }));
+export const MAP_FIELDS = COLUMNS.map((c) => ({ key: c.key, label: t(c.head) }));
 
 /** Eşlemede eksik zorunlu alanlar: Birim Fiyat ve (Poz No ya da Tanım) */
 export function mappingMissing(map) {
   const m = Array.isArray(map) ? map : [];
   const out = [];
-  if (!m.includes('price')) out.push('Birim Fiyat');
-  if (!m.includes('poz') && !m.includes('desc')) out.push('Poz No ya da Tanım');
+  if (!m.includes('price')) out.push(t('Birim Fiyat'));
+  if (!m.includes('poz') && !m.includes('desc')) out.push(t('Poz No ya da Tanım'));
   return out;
 }
 
