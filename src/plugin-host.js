@@ -18,7 +18,7 @@ export const PROTOCOL_VERSION = 1;
 export const SUPPORTED_API_VERSIONS = Object.freeze([API_VERSION]);
 export const LIMITS = Object.freeze({
   manifestBytes: 64 * 1024, codeBytes: 4 * 1024 * 1024, packageBytes: 8 * 1024 * 1024,
-  messageBytes: 8 * 1024 * 1024, args: 8, opsPerCall: 20000, storageBytes: 1024 * 1024, storageKeys: 256,
+  messageBytes: 8 * 1024 * 1024, inboundBytes: 8 * 1024 * 1024, inboundFileBytes: 48 * 1024 * 1024, inboundDepth: 32, args: 8, opsPerCall: 20000, storageBytes: 1024 * 1024, storageKeys: 256,
   fetchBodyBytes: 1024 * 1024, fetchResponseBytes: 5 * 1024 * 1024, panelItems: 200, tableRows: 2000, tableCols: 20, text: 4000,
   modifyPerWindow: 30, callsPerWindow: 2000, toastPerWindow: 10, windowMs: 10000,
 });
@@ -600,6 +600,42 @@ export function checkMessage(msg) {
   if (!Number.isSafeInteger(msg.id) || msg.id <= 0) return 'Geçersiz çağrı kimliği';
   if (typeof msg.method !== 'string' || !Object.prototype.hasOwnProperty.call(API_METHODS, msg.method)) return null; // ENOSYS çağrı düzeyinde yanıtlanır
   if (msg.args != null && (!Array.isArray(msg.args) || msg.args.length > LIMITS.args)) return 'Argümanlar en çok 8 öğeli dizi olmalı';
+  if (msg.args != null) {
+    // files.save: 32 MB dosya base64 ile ~43 MB metin olur; diğer çağrılar yanıtlarla aynı 8 MB bütçede
+    const budget = msg.method === 'files.save' ? LIMITS.inboundFileBytes : LIMITS.inboundBytes;
+    const why = inboundOverBudget(msg.args, budget, LIMITS.inboundDepth);
+    if (why) return why;
+  }
+  return null;
+}
+
+/**
+ * Gelen argümanların yaklaşık JSON boyutunu ve iç içelik derinliğini sınırlar (bütçe aşılınca hemen durur, yani en çok
+ * bütçe kadar iş yapar; nesne grafiği metne çevrilmez). Döngü derinlik sınırına takılır. Dönüş: null ya da hata metni.
+ * Not: Worker → ana iş parçacığı yapısal kopyası (structured clone) bu denetimden ÖNCE tarayıcıda yapılır; burada
+ * yalnız aşırı büyük verinin işleyicilere (çizim, depo, panel…) ulaşması engellenir.
+ */
+export function inboundOverBudget(value, maxBytes, maxDepth) {
+  let used = 0;
+  const stack = [[value, 0]];
+  while (stack.length) {
+    const [v, d] = stack.pop();
+    if (d > maxDepth) return `İleti çok derin (en çok ${maxDepth} düzey)`;
+    if (typeof v === 'string') used += v.length + 2;
+    else if (v == null || typeof v !== 'object') used += 8;
+    else if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) used += v.byteLength;
+    else if (Array.isArray(v)) { used += 2 + v.length; for (let i = v.length - 1; i >= 0 && used <= maxBytes; i--) stack.push([v[i], d + 1]); }
+    else {
+      used += 2;
+      for (const k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        used += k.length + 4;
+        if (used > maxBytes) break;
+        stack.push([v[k], d + 1]);
+      }
+    }
+    if (used > maxBytes) return `İleti çok büyük (en çok ${Math.round(maxBytes / 1048576)} MB)`;
+  }
   return null;
 }
 
