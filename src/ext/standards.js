@@ -7,7 +7,7 @@ import {
   parseStandard, serializeStandard, mergeStandards, builtinStandard, standardFromDb, standardFromDoc, checkStandards, fixProblems, commitFix,
   problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 const KEY = 'standards';
 const store = () => {
@@ -72,7 +72,7 @@ async function loadStandardFile() {
   const ext = (f.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
   const base = f.name.replace(/\.[^.]+$/, '');
   if (ext === FILE_EXT || ext === 'json') return { name: f.name, source: ext, std: parseStandard(decode(f.data), base) };
-  if (!['dwg', 'dxf', 'dws'].includes(ext)) throw new Error(t('Desteklenmeyen dosya: ') + f.name);
+  if (!['dwg', 'dxf', 'dws'].includes(ext)) throw new Error(t('Desteklenmeyen dosya: {name}', { name: f.name }));
   const db = await parseCad(ext === 'dws' ? base + '.dwg' : f.name, f.data);
   return { name: f.name, source: ext, std: standardFromDb(db, base) };
 }
@@ -116,7 +116,7 @@ function scheduleLive(doc, opened) {
         if (opened && open.length) msg(t('Standart denetimi: {n} sorun ({name}) — ayrıntı: CHECKSTANDARDS', { n: open.length, name: std.name }));
       } else {
         const nv = newViolations(live.known, r);
-        if (nv.length) getHost()?.toast?.(`Standart ihlali: ${nv[0].text}${nv.length > 1 ? ` (+${nv.length - 1})` : ''} — CHECKSTANDARDS`, true);
+        if (nv.length) getHost()?.toast?.(t('Standart ihlali: {text}{more} — CHECKSTANDARDS', { text: nv[0].text, more: nv.length > 1 ? ` (+${nv.length - 1})` : '' }), true);
       }
       live.known = new Set(r.problems.map((p) => p.key));
     } catch (err) { console.warn('Canlı standart denetimi', err); }
@@ -171,7 +171,7 @@ async function checkDialog() {
       const open = result.problems.filter((p) => !p.ignored);
       const list = result.problems.filter((p) => showIgnored || !p.ignored);
       const fixable = open.filter((p) => (choice.get(p.key) ?? p.recommended));
-      const stats = Object.entries(result.stats).map(([k, s]) => `${KIND_LABEL[k]}: ${s.ok}/${s.checked} uygun${s.skipped ? t(' ({skipped} XREF atlandı)', { skipped: s.skipped }) : ''}`).join(' · ');
+      const stats = Object.entries(result.stats).map(([k, s]) => t('{kind}: {ok}/{checked} uygun', { kind: KIND_LABEL[k], ok: s.ok, checked: s.checked }) + `${s.skipped ? t(' ({skipped} XREF atlandı)', { skipped: s.skipped }) : ''}`).join(' · ');
       const rows = list.slice(0, MAX_ROWS).map((p) => {
         let sel = null;
         if (p.code === 'name') {
@@ -207,10 +207,10 @@ async function checkDialog() {
       f.replaceChildren(...[
         h('h2', {}, t('Standartları denetle (CHECKSTANDARDS)')),
         h('p', { class: 'muted' }, t('Standart: {name} · Çizim: {name2} · {stats}', { name: std.name, name2: md.name, stats })),
-        h('p', {}, open.length ? h('b', {}, `${open.length} sorun`) : h('b', {}, t('Standart ihlali yok ✓')), ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
+        h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', {}, t('Standart ihlali yok ✓')), ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
           ' ', h('label', { class: 'chk', style: 'display:inline-flex;margin-left:12px' }, h('input', { type: 'checkbox', checked: showIgnored, onchange: (e) => { showIgnored = e.target.checked; render(); } }), t(' Yok sayılanları göster'))),
         list.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, ...[t('Tür'), 'Ad', t('Sorun (çizimde → standartta)'), t('Kullanım'), t('Değiştir'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,
+          h('thead', {}, h('tr', {}, ...[t('Tür'), t('Ad'), t('Sorun (çizimde → standartta)'), t('Kullanım'), t('Değiştir'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,
         list.length > MAX_ROWS ? h('p', { class: 'muted' }, t('İlk {MAX_ROWS} sorun gösteriliyor (toplam {n}); raporlar tamamını içerir.', { MAX_ROWS, n: list.length })) : null,
         h('p', { class: 'muted' }, t('★ önerilen hedef (çeviri kuralı veya yalnız Türkçe harf / büyük-küçük harf farkı). Ad düzeltmesi: hedef çizimde varsa nesneler ona taşınır ve standart dışı tanım silinir, yoksa yeniden adlandırılıp standart özellikler uygulanır. Her düzeltme tek adımda geri alınır.')),
         h('div', { class: 'actions' },
@@ -243,10 +243,10 @@ async function standardsDialog() {
       const s = store();
       const rows = s.files.map((x, i) => {
         let info;
-        try { info = counts(stdOf(x)); } catch (err) { info = t('okunamadı: ') + err.message; }
+        try { info = counts(stdOf(x)); } catch (err) { info = t('okunamadı: {msg}', { msg: err.message }); }
         const move = (d) => { const j = i + d; if (j < 0 || j >= s.files.length) return; [s.files[i], s.files[j]] = [s.files[j], s.files[i]]; save(); render(); };
         return h('tr', {},
-          h('td', {}, h('input', { type: 'checkbox', checked: x.enabled !== false, title: 'Denetimde kullan', onchange: (e) => { x.enabled = e.target.checked; save(); render(); } })),
+          h('td', {}, h('input', { type: 'checkbox', checked: x.enabled !== false, title: t('Denetimde kullan'), onchange: (e) => { x.enabled = e.target.checked; save(); render(); } })),
           h('td', {}, h('b', {}, x.name), h('div', { class: 'muted' }, `${(x.source || '').toLocaleUpperCase('tr-TR')} · ${info}`)),
           h('td', { style: 'white-space:nowrap' }, btn(h, '↑', () => move(-1), 'btn small', { title: t('Öncelik: yukarı') }), ' ', btn(h, '↓', () => move(1), 'btn small', { title: t('Öncelik: aşağı') }), ' ',
             btn(h, t('Dışa aktar'), () => exportStd(stdOf(x), x.name)), ' ',
@@ -263,9 +263,9 @@ async function standardsDialog() {
           t(' Canlı bildirim (STANDARDSVIOLATION): çizim değiştikçe yeni standart ihlallerini bildir')),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
           btn(h, t('Standart dosyası ekle (.vcstd / .dws / .dwg / .dxf)…'), async () => {
-            status.textContent = 'Okunuyor…';
+            status.textContent = t('Okunuyor…');
             try { const e = await loadStandardFile(); if (e) { attach(e); render(); msg(t('{name} bağlandı — {std}', { name: e.name, std: counts(e.std) })); } else status.textContent = ''; }
-            catch (err) { console.error(err); status.textContent = ''; msg(t('Standart dosyası okunamadı: ') + err.message, true); }
+            catch (err) { console.error(err); status.textContent = ''; msg(t('Standart dosyası okunamadı: {msg}', { msg: err.message }), true); }
           }, 'btn'),
           btn(h, t('Bu çizimden standart oluştur'), () => {
             const std = standardFromDoc(md, t('{md} standardı', { md: baseName(md) }));
@@ -276,7 +276,7 @@ async function standardsDialog() {
           status),
         h('div', { class: 'actions' },
           btn(h, t('Katman çevir (LAYTRANS)…'), () => { done(); setTimeout(() => laytransDialog(), 0); }, 'btn'),
-          btn(h, 'Denetle (CHECKSTANDARDS)', () => { done(); setTimeout(() => checkDialog(), 0); }, 'btn'),
+          btn(h, t('Denetle (CHECKSTANDARDS)'), () => { done(); setTimeout(() => checkDialog(), 0); }, 'btn'),
           btn(h, t('Kapat'), done, 'btn primary')));
     };
     render();
@@ -288,7 +288,7 @@ registerCommand(['STANDARDSVIOLATION', 'STANDARTBILDIRIM'], 'standardsviolation'
 registerAction('standardsviolation', () => {
   const s = store();
   s.live = !s.live; live.known = null; save();
-  msg(t('Canlı standart bildirimi {v}{v1}', { v: s.live ? 'AÇIK' : 'KAPALI', v1: s.live && !activeStandard() ? t(' — bağlı standart yok (STANDARDS)') : '' }));
+  msg(t('Canlı standart bildirimi {v}{v1}', { v: s.live ? t('AÇIK') : t('KAPALI'), v1: s.live && !activeStandard() ? t(' — bağlı standart yok (STANDARDS)') : '' }));
   if (s.live) scheduleLive(getHost().modelDoc, false);
 });
 
@@ -309,7 +309,7 @@ async function laytransDialog() {
     const rows = [...md.layers.keys()].filter((n) => !n.includes('|')).sort((a, b) => a.localeCompare(b, 'tr')).map((n) => {
       const p = byName.get(n);
       const s = h('select', { disabled: !p },
-        h('option', { value: '' }, p ? t('— değiştirme —') : 'standart'),
+        h('option', { value: '' }, p ? t('— değiştirme —') : t('standart')),
         ...(p ? targets.map((tt) => h('option', { value: tt, selected: tt === p.recommended }, tt + (tt === p.recommended ? ' ★' : ''))) : []));
       if (p) sels.push({ p, s });
       return h('tr', {}, h('td', {}, n), h('td', { class: 'n' }, String(p?.count ?? '')), h('td', {}, s), h('td', { class: 'muted' }, p?.reason || ''));
