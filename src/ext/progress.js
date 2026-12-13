@@ -29,7 +29,7 @@ import { docFromNative, panelsOfNative } from '../compare.js';
 import { decodeVcad, isZip } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
-import { t, tOut, tn, numLocale } from '../i18n.js';
+import { t, tOut, tn, tnOut, numLocale } from '../i18n.js';
 
 let fallback = null;
 /** Proje kapsamlı durum (proje yoksa oturumluk) */
@@ -165,7 +165,7 @@ async function measureSelectionDialog(ed) {
   if (!r) return;
   const it = st.contract.items.find((x) => x.id === r.itemId);
   const m = measureEntities(ed.doc, ents, r.mode);
-  p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tn('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: Math.round(measureToPoz(it, m.value, r.mode) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
+  p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tnOut('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: Math.round(measureToPoz(it, m.value, r.mode) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
   UI.open.add(it.id);
   persist();
   toast(`${it.poz || it.desc}: +${qf(measureToPoz(it, m.value, r.mode))} ${unitLabel(it.unit)} eklendi`);

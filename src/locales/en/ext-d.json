@@ -662,6 +662,7 @@
   "Boşlukları doldur (kapalıysa grubun en büyük numarasından devam)": "Fill gaps (if off, continue from the group's highest number)",
   "Boşta kayıp P0 [W]": "No-load loss P0 [W]",
   "Boylam [°] (doğu +)": "Longitude [°] (east +)",
+  "Enlem [°] (CSV)": "Latitude [°] (CSV)",
   "Boylam [°] doğu + (CSV)": "Longitude [°] east + (CSV)",
   "Bölge": "Zone",
   "Bölge (REGION)": "Region (REGION)",

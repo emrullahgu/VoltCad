@@ -245,7 +245,7 @@ function openAreaDialog(ed, ids) {
   const H = getHost(), { h } = H;
   const S = store(), P = S.params;
   const rules = rulesNow();
-  if (!P.name) P.name = t('Dış alan {v}', { v: S.runs.length + 1 });
+  if (!P.name) P.name = tOut('Dış alan {v}', { v: S.runs.length + 1 });
   let last = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, tn('{n} alan seçildi. “Hesapla”ya basın.', ids.length));
@@ -342,7 +342,7 @@ function openObtrusiveDialog(ed, lines) {
   const H = getHost(), { h } = H;
   const S = store(), P = S.oparams;
   const rules = obtrusiveRulesNow();
-  if (!P.name) P.name = t('Işık kirliliği {v}', { v: S.obtr.length + 1 });
+  if (!P.name) P.name = tOut('Işık kirliliği {v}', { v: S.obtr.length + 1 });
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, tn('{n} pencere. “Hesapla”ya basın.', lines.length));
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(P[k] ?? ''), ...a, oninput: (e) => { P[k] = e.target.value === '' ? '' : +e.target.value; } });

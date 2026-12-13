@@ -145,7 +145,7 @@ function openDlg() {
     const sel = (o, k, opts, after = null) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; if (after) after(); } }, ...opts.map(([v, tt]) => h('option', { value: v, selected: String(o[k]) === String(v) }, tt)));
     parts.push(h('div', { style: 'font-weight:700' }, t('İklim dosyası')),
       h('div', { class: 'muted', style: 'font-size:11px' }, t('EPW ve PVGIS TMY (CSV/JSON) dosyası konum ve saat dilimini kendisi taşır. Genel CSV için aşağıdaki konum ve zaman etiketi kullanılır. Veri kullanıcı tarafından indirilir; VoltCAD iklim verisi dağıtmaz ve ağa bağlanmaz.')),
-      h('div', { class: 'prop-grid' }, ...num(csv, 'lat', 'Enlem [°] (CSV)'), ...num(csv, 'lon', t('Boylam [°] doğu + (CSV)')), ...num(csv, 'tz', t('Saat dilimi UTC+ (CSV)')), ...num(csv, 'year', t('Yıl (zaman sütunu yoksa)')),
+      h('div', { class: 'prop-grid' }, ...num(csv, 'lat', t('Enlem [°] (CSV)')), ...num(csv, 'lon', t('Boylam [°] doğu + (CSV)')), ...num(csv, 'tz', t('Saat dilimi UTC+ (CSV)')), ...num(csv, 'year', t('Yıl (zaman sütunu yoksa)')),
         h('label', {}, t('Zaman etiketi (CSV)')), sel(csv, 'stamp', [['start', t('aralık başı')], ['center', t('aralık ortası')], ['end', t('aralık sonu')], ['instant', t('anlık değer')]])),
       h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn primary', type: 'button', 'data-act': 'load', onclick: loadWeather }, t('İklim dosyası yükle…'))));
     if (s.sets.length) {

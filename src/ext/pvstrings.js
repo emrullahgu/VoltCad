@@ -64,7 +64,7 @@ export function newDesign(name = null) {
   const s = pvStore();
   let n = s.designs.length + 1;
   while (s.designs.some((d) => d.id === `fv-${n}`)) n++;
-  const d = { id: `fv-${n}`, name: name || t('FV dizi {no}', { no: n }), site: { ...DEFAULTS.site }, opts: { ...DEFAULTS.opts }, config: { ns: 0, np: 1, mpptsUsed: null, nInv: 1 }, stringFuse: false, parallelGroup: null, report: false };
+  const d = { id: `fv-${n}`, name: name || tOut('FV dizi {no}', { no: n }), site: { ...DEFAULTS.site }, opts: { ...DEFAULTS.opts }, config: { ns: 0, np: 1, mpptsUsed: null, nInv: 1 }, stringFuse: false, parallelGroup: null, report: false };
   const m = pvRecords('PV_MODULE'), v = pvRecords('PV_INVERTER');
   if (m.length) assignRecord(d, m[m.length > 1 ? 1 : 0]);
   if (v.length) assignRecord(d, v[0]);
@@ -166,7 +166,7 @@ function view(onClose = null) {
 
     sec(t('Tasarım'));
     add(t('Tasarım'), h('select', { 'data-k': 'design', onchange: (e) => { curId = s.cur = e.target.value; build(); } }, ...s.designs.map((x) => h('option', { value: x.id, selected: x.id === d.id }, x.name))));
-    add('Ad', h('input', { value: d.name, 'data-k': 'name', onchange: (e) => { d.name = e.target.value || d.id; persist(); build(); } }));
+    add(t('Ad'), h('input', { value: d.name, 'data-k': 'name', onchange: (e) => { d.name = e.target.value || d.id; persist(); build(); } }));
     full(h('div', { class: 'row', style: 'gap:6px' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { newDesign(); build(); } }, t('+ Yeni tasarım')),
       h('button', { class: 'btn small', type: 'button', disabled: s.designs.length < 2, onclick: () => { s.designs.splice(s.designs.indexOf(d), 1); curId = s.cur = s.designs[0]?.id || null; persist(); build(); } }, t('Tasarımı sil')),
