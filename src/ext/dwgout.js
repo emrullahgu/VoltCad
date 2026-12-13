@@ -40,7 +40,7 @@ function noticeBox(h) {
 function reportView(h, res) {
   const c = res.check;
   const tbl = h('table', { class: 'grid', style: 'width:100%;border-collapse:collapse;font-size:12px' },
-    h('thead', {}, h('tr', {}, ...[t('Tür'), 'Kaynak', 'Atlanan', 'Beklenen', 'Okunan', 'Durum'].map((tl) => h('th', { style: 'text-align:left;border-bottom:1px solid #888;padding:2px 6px' }, tl)))),
+    h('thead', {}, h('tr', {}, ...[t('Tür'), t('Kaynak'), t('Atlanan'), t('Beklenen'), t('Okunan'), t('Durum')].map((tl) => h('th', { style: 'text-align:left;border-bottom:1px solid #888;padding:2px 6px' }, tl)))),
     h('tbody', {}, ...c.rows.map((r) => h('tr', {}, ...[r.type, r.source, r.skipped, r.expected, r.actual].map((v) => h('td', { style: 'padding:2px 6px' }, String(v))),
       h('td', { style: `padding:2px 6px;color:${r.ok ? '#2a8a2a' : (r.soft ? '#a06800' : '#c03030')}` }, r.ok ? t('tamam') : (r.unsupported ? t('yazılmadı') : (r.soft ? t('fark (uyarı)') : t('FARK'))))))));
   const list = (title, items, color) => (items.length ? h('div', { style: `margin-top:6px;color:${color}` }, h('b', {}, title), h('ul', { style: 'margin:2px 0 0 18px;padding:0' }, ...items.map((x) => h('li', {}, x)))) : null);
@@ -49,7 +49,7 @@ function reportView(h, res) {
       t(' — {version}, {kb} KB, yazıcı: {writer}, {ms} ms', { version: res.version, kb: (res.bytes?.length / 1024 || 0).toFixed(1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
     h('p', { class: 'muted' }, t('Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Tutamaç korunan {kept}/{handlesExp}', { layers: c.layers.actual, layersExp: c.layers.expected, blocks: c.blocks.actual, blocksExp: c.blocks.expected, kept: c.handles.kept, handlesExp: c.handles.expected })),
     h('div', { style: 'max-height:40vh;overflow:auto' }, tbl),
-    list('Hatalar', c.errors, '#c03030'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], '#a06800'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
+    list(t('Hatalar'), c.errors, '#c03030'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], '#a06800'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
 }
 
 export async function runDwgOut() {
@@ -80,7 +80,7 @@ export async function runDwgOut() {
         res.check.fatal ? null : h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, res.check.ok ? t('DWG olarak kaydet') : t('Farklara rağmen kaydet'))));
   });
   if (!save) return;
-  const p = await H.saveBlob(`${baseName(H)}_r2000.dwg`, new Blob([res.bytes], { type: 'application/acad' }), 'application/acad', [{ name: 'DWG (deneysel, AutoCAD R2000)', extensions: ['dwg'] }]);
+  const p = await H.saveBlob(`${baseName(H)}_r2000.dwg`, new Blob([res.bytes], { type: 'application/acad' }), 'application/acad', [{ name: t('DWG (deneysel, AutoCAD R2000)'), extensions: ['dwg'] }]);
   if (p) H.toast(res.check.ok ? t('DWG (deneysel R2000) kaydedildi') : t('DWG (deneysel R2000) kaydedildi — öz denetim farkları var, raporu inceleyin'), !res.check.ok);
 }
 

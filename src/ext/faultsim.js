@@ -307,14 +307,14 @@ async function simDialog() {
       h('p', { style: `font-size:13px;color:${c?.selective === false || c?.cleared === false || (c?.I && !c?.first) ? 'var(--danger)' : 'inherit'}` }, summary),
       h('div', { class: 'section-title' }, t('Besleme yolundaki koruma cihazları (kaynaktan arızaya)')),
       h('div', { style: 'max-height:28vh;overflow:auto' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...[t('Şalter'), 'Cihaz (TCC modeli)', t('Cihaz kaynağı'), 'tmin', 'tmax', 'Durum'].map((x) => h('th', {}, x)))), h('tbody', {}, ...devRows))),
+        h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Cihaz (TCC modeli)'), t('Cihaz kaynağı'), 'tmin', 'tmax', t('Durum')].map((x) => h('th', {}, x)))), h('tbody', {}, ...devRows))),
       h('div', { class: 'section-title' }, t('Zaman çizelgesi')),
       tl.length ? h('div', { style: 'max-height:22vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...tl))) : h('p', { class: 'muted' }, '—'),
       h('div', { class: 'section-title' }, t('Enerjisiz kalanlar ({n} devre, {kW} kW)', { n: offs.length, kW: nf(c?.deenergized?.kW, 3) })),
       h('p', { style: 'font-size:12px' }, offs.join(', ') || '—'),
       c?.selectiveLoss?.loads?.length ? h('p', { style: 'font-size:12px;color:var(--danger)' }, t('Seçicilik kaybının ek etkisi: {v} ({kW} kW)', { v: c.selectiveLoss.loads.map((k) => netLabel(C.M, k)).join(', '), kW: nf(c.selectiveLoss.kW, 3) })) : '',
       ...(c?.notes || []).map((n) => h('p', { class: 'note' }, n)),
-      R.findings.length ? h('div', {}, h('div', { class: 'section-title' }, 'Bulgular'), ...R.findings.map((x) => h('p', { style: 'font-size:12px' }, h('b', {}, `${SEVERITY_TR[x.severity] || x.severity} ${x.code}: `), x.message))) : '',
+      R.findings.length ? h('div', {}, h('div', { class: 'section-title' }, t('Bulgular')), ...R.findings.map((x) => h('p', { style: 'font-size:12px' }, h('b', {}, `${SEVERITY_TR[x.severity] || x.severity} ${x.code}: `), x.message))) : '',
       h('p', { class: 'note' }, t('Arıza akımı: IEC 60909-0 (KISADEVRE ayarları, "{name}" modu); açma süreleri TCC modelleri ({PRESET_NOTE}). Radyal kabul: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Enerjisiz kalanlar ETKI ile aynı yöntemle bulunur ve çizimde kırmızı kesikli gösterilir; çizim değişmez.', { name: mode.name, PRESET_NOTE })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', disabled: !c?.timeline?.length, title: t('Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir'), onclick: () => { end(); animate(c); } }, t('Canlandır')),
@@ -356,19 +356,19 @@ async function scanDialog() {
     const end = () => { resolve(null); close(); };
     const rows = bad.map(({ r, c }) => h('tr', { title: t('Bu noktada simülasyonu aç'), onclick: () => { end(); runAt(r.node, { caseIdx: Math.max(0, settings().cases.indexOf(c.kase)) }); } },
       h('td', {}, r.label), h('td', {}, c.label), h('td', { class: 'n' }, fmtA(c.I)),
-      h('td', {}, c.first ? (c.cleared === false ? h('span', { style: 'color:var(--danger)' }, `${lab(c.first)} — temizlenmiyor`) : lab(c.first)) : h('span', { style: 'color:var(--danger)' }, t('açan yok'))),
+      h('td', {}, c.first ? (c.cleared === false ? h('span', { style: 'color:var(--danger)' }, t('{v} — temizlenmiyor', { v: lab(c.first) })) : lab(c.first)) : h('span', { style: 'color:var(--danger)' }, t('açan yok'))),
       h('td', {}, c.trips.filter((x) => x !== c.first).map(lab).join(', ') || '—'),
       h('td', { class: 'n' }, String(c.selectiveLoss?.loads?.length ?? 0))));
     f.append(
       h('h2', {}, t('Arıza / seçicilik taraması — {nodes} düğüm, {nonSelective} seçici değil', { nodes: S.counts.nodes, nonSelective: S.counts.nonSelective })),
       h('p', { class: 'muted', style: 'font-size:12px' }, t('"{name}" modu; durumlar: {v}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.', { name: S.mode.name, v: settings().cases.join(', ') })),
       bad.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...[t('Arıza noktası'), 'Durum', t('Akım'), t('İlk açan'), t('Ayrıca açabilen'), 'Ek enerjisiz'].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
+        h('thead', {}, h('tr', {}, ...[t('Arıza noktası'), t('Durum'), t('Akım'), t('İlk açan'), t('Ayrıca açabilen'), t('Ek enerjisiz')].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
         : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
       h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, S)) }, 'CSV'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { end(); H.editor?.run?.('messages'); } }, 'Mesajlar'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });

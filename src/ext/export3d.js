@@ -42,7 +42,7 @@ async function runExport(format, o) {
   let saved = 0;
   for (const f of r.files) {
     const ext = f.name.split('.').pop();
-    const p = await H.saveBlob(f.name, f.data, f.mime, [{ name: ext === 'mtl' ? 'MTL malzeme' : F.label, extensions: [ext] }]);
+    const p = await H.saveBlob(f.name, f.data, f.mime, [{ name: ext === 'mtl' ? t('MTL malzeme') : F.label, extensions: [ext] }]);
     if (p) saved++;
     else if (!saved) return null; // ilk (ana) dosya iptal edildi
   }
@@ -103,7 +103,7 @@ async function exportDialog(preset = null) {
     f.append(
       h('h2', {}, t('3B dışa aktar (3DEXPORT)')),
       h('div', { class: 'row' }, h('label', {}, t('Biçim'), fmtSel), h('label', {}, t('Çıktı birimi'), unitSel)),
-      h('div', { class: 'row' }, h('label', {}, 'Orijin', orgSel), h('span')),
+      h('div', { class: 'row' }, h('label', {}, t('Orijin'), orgSel), h('span')),
       h('label', { class: 'chk' }, selChk, sel ? t('Yalnız seçili nesneler ({n})', { n: sel.length }) : t('Yalnız seçili nesneler (seçim yok)')),
       lineLbl, yLbl, mtlLbl,
       info,
@@ -164,6 +164,6 @@ registerTool('stlout', (ed) => {
 });
 
 registerMenuItem({ label: t('3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…'), kbd: '3DEXPORT', run: () => exportDialog() });
-registerExportItem({ label: '3B model — glTF / GLB…', kbd: '3DEXPORT', run: () => exportDialog('glb') });
+registerExportItem({ label: t('3B model — glTF / GLB…'), kbd: '3DEXPORT', run: () => exportDialog('glb') });
 registerExportItem({ label: t('3B baskı — STL / 3MF…'), kbd: 'STLOUT', run: () => exportDialog('3mf') });
-registerExportItem({ label: '3B model — OBJ + MTL…', run: () => exportDialog('obj') });
+registerExportItem({ label: t('3B model — OBJ + MTL…'), run: () => exportDialog('obj') });
