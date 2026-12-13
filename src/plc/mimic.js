@@ -15,8 +15,9 @@
 // Cihaz türü sembolü IEC 81346-2 sınıf harfi önekinden sezgiyle seçilir (M motor, Q/K anahtarlama, B ölçüm, P/H gösterge,
 // T dönüştürücü, Y/QM vana; proje kabulüdür) — sembol grafiği VoltCAD'in kendi sade çizimidir.
 import { assignmentRows, allocate, usedRow, stationByUid } from '../plc.js';
+import { t, tOut } from '../i18n.js';
 
-export const SYM = Object.freeze({ motor: 'Motor', valve: 'Vana', sensor: 'Ölçüm / verici', switch: 'Anahtarlama', lamp: 'Gösterge', drive: 'Sürücü', panel: 'Pano', generic: 'Genel' });
+export const SYM = Object.freeze({ motor: t('Motor'), valve: t('Vana'), sensor: t('Ölçüm / verici'), switch: t('Anahtarlama'), lamp: t('Gösterge'), drive: t('Sürücü'), panel: t('Pano'), generic: t('Genel') });
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '');
 const f = (v) => String(Math.round(v * 100) / 100);
@@ -107,7 +108,7 @@ export function mimicSvg(m, o = {}) {
   const byDevice = (list) => {
     const map = new Map();
     for (const t of list) { const k = t.device || ''; if (!map.has(k)) map.set(k, []); map.get(k).push(t); }
-    return [...map].sort(([a], [b]) => (a === '') - (b === '') || a.localeCompare(b, 'tr')).map(([dev, ts]) => ({ label: dev || 'Diğer', device: dev, kind: dev ? deviceKind(dev) : 'generic', tags: ts }));
+    return [...map].sort(([a], [b]) => (a === '') - (b === '') || a.localeCompare(b, 'tr')).map(([dev, ts]) => ({ label: dev || tOut('Diğer'), device: dev, kind: dev ? deviceKind(dev) : 'generic', tags: ts }));
   };
   if (!Array.isArray(o.flow) || !o.flow.length) {
     // istasyon başına yatay hat
@@ -175,7 +176,7 @@ export function mimicSvg(m, o = {}) {
     let maxY = levelY[levelY.length - 1] + (depthH.get(depthH.size - 1) || 0) + 40;
     if (rest.length) {
       unbound = rest.length;
-      parts.push(`<text class="st-label" x="30" y="${f(maxY)}">Bağlanmamış etiketler</text>`);
+      parts.push(`<text class="st-label" x="30" y="${f(maxY)}">${esc(tOut('Bağlanmamış etiketler'))}</text>`);
       const gs = byDevice(rest);
       let bottom = maxY;
       gs.forEach((g, i) => { bottom = Math.max(bottom, groupBox(g, 40 + i * (GW + 10), maxY + 36)); groups.push(g); });
@@ -184,7 +185,7 @@ export function mimicSvg(m, o = {}) {
     }
     W = Math.max(400, x0 + 20); Hh = Math.max(200, maxY);
   }
-  const title = o.title || 'PLC mimik';
+  const title = o.title || tOut('PLC mimik');
   const css = [
     "svg{background:#fff;font-family:Arial,'Liberation Sans',Helvetica,'DejaVu Sans',sans-serif}", '.bus{stroke:#1f4e79;stroke-width:4;fill:none}', '.drop{stroke:#1f4e79;stroke-width:2}',
     '.sym{fill:#eef3f8;stroke:#1f4e79;stroke-width:2}', '.symtxt{font-size:13px;font-weight:bold;text-anchor:middle;fill:#1f4e79}',
@@ -192,7 +193,7 @@ export function mimicSvg(m, o = {}) {
     '.ind{fill:#bbb;stroke:#555;stroke-width:.5}', '.ind.do,.ind.ao{fill:#9cc3e6}', '.ind.ai{fill:#c6e0b4}', '.title{font-size:16px;font-weight:bold}',
   ].join('');
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${f(W)}" height="${f(Hh)}" viewBox="0 0 ${f(W)} ${f(Hh)}">`
-    + `<title>${esc(title)}</title><desc>VoltCAD PLC mimik — ${tags.length} etiket; etiket bağlama data-tag / data-addr öznitelikleriyle</desc>`
+    + `<title>${esc(title)}</title><desc>${esc(tOut('VoltCAD PLC mimik — {n} etiket; etiket bağlama data-tag / data-addr öznitelikleriyle', { n: tags.length }))}</desc>`
     + `<style>${css}</style><text class="title" x="30" y="30">${esc(title)}</text>${parts.join('')}</svg>\n`;
   return { svg, tags: tags.length, groups: groups.length, unbound, width: W, height: Hh };
 }
@@ -204,15 +205,15 @@ export function svgWellFormed(svg) {
   const re = /<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>|<!--[\s\S]*?-->|([<>])/g;
   let mm, roots = 0;
   while ((mm = re.exec(s))) {
-    if (mm[5]) return `Kaçışsız "${mm[5]}" (konum ${mm.index})`;
+    if (mm[5]) return t('Kaçışsız "{mm}" (konum {index})', { mm: mm[5], index: mm.index });
     if (mm[0].startsWith('<!--')) continue;
     const [, close, name, , self] = mm;
-    if (close) { const top = stack.pop(); if (top !== name) return `</${name}> beklenmedik (açık: ${top || 'yok'})`; }
+    if (close) { const top = stack.pop(); if (top !== name) return t('</{name}> beklenmedik (açık: {top})', { name, top: top || t('yok') }); }
     else if (!self) { if (!stack.length) roots++; stack.push(name); }
     else if (!stack.length) roots++;
   }
-  if (stack.length) return `Kapanmamış öğe: ${stack.join(' > ')}`;
-  if (roots !== 1) return `Kök öğe sayısı ${roots}`;
+  if (stack.length) return t('Kapanmamış öğe: {stack}', { stack: stack.join(' > ') });
+  if (roots !== 1) return t('Kök öğe sayısı {roots}', { roots });
   return null;
 }
 
