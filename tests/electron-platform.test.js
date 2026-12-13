@@ -26,8 +26,8 @@ async function withPlatform(name, fn) {
 }
 
 function loadMain(tmp, { argv = null } = {}) {
-  const handlers = {}, appEvents = {}, windows = [], menus = [];
-  const ctl = { quit: 0, ready: null, setMenu: [] };
+  const handlers = {}, ons = {}, appEvents = {}, windows = [], menus = [];
+  const ctl = { quit: 0, ready: null, setMenu: [], prompts: [], promptAnswer: 1 };
   const readyP = new Promise((r) => { ctl.ready = r; });
   function FakeWindow(opts) {
     const w = {
@@ -48,8 +48,8 @@ function loadMain(tmp, { argv = null } = {}) {
       quit() { ctl.quit++; }, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
-    dialog: { showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 1 }), showErrorBox() {} },
+    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on: (n, f) => { ons[n] = f; } },
+    dialog: { showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 1 }), showMessageBoxSync: (_w, o) => { ctl.prompts.push(o); return ctl.promptAnswer; }, showErrorBox() {} },
     BrowserWindow: FakeWindow, shell: {}, net: {},
     Menu: { setApplicationMenu: (m) => ctl.setMenu.push(m), buildFromTemplate: (t) => { menus.push(t); return { template: t }; } },
   };
@@ -60,7 +60,7 @@ function loadMain(tmp, { argv = null } = {}) {
   delete require.cache[require.resolve('../electron/main.cjs')];
   try { require('../electron/main.cjs'); } finally { Module._load = orig; }
   const ready = async () => { ctl.ready(); await wait(5); process.argv = origArgv; };
-  return { handlers, appEvents, windows, menus, ctl, ready, restoreArgv: () => { process.argv = origArgv; } };
+  return { handlers, ons, appEvents, windows, menus, ctl, ready, restoreArgv: () => { process.argv = origArgv; } };
 }
 const opened = (w) => w.sent.filter((s) => s.ch === 'open-file').map((s) => s.payload.path);
 const ev = () => ({ prevented: false, preventDefault() { this.prevented = true; } });
@@ -150,15 +150,17 @@ test('macOS: uygulama menüsü ilk sırada ve rol tabanlı; Düzen menüsünde g
 
 // ---------- Windows / Linux ----------
 for (const plat of ['win32', 'linux']) {
-  test(`${plat}: menü çubuğu yok, son pencere kapanınca çıkılır, pencere simgesi verilir`, async () => {
+  test(`${plat}: menü çubuğu yok, son pencere kapanınca çıkılır, pencere simgesi yalnız Linux'ta verilir`, async () => {
     const tmp = tmpDir();
     await withPlatform(plat, async () => {
       const M = loadMain(tmp);
       await M.ready();
       assert.deepEqual(M.menus, []);
       assert.deepEqual(M.ctl.setMenu, [null]);
-      assert.equal(typeof M.windows[0].opts.icon, 'string', 'Linux pencere simgesi açıkça verilmeli');
-      assert.ok(fs.existsSync(M.windows[0].opts.icon));
+      if (plat === 'linux') {
+        assert.equal(typeof M.windows[0].opts.icon, 'string', 'Linux pencere simgesi açıkça verilmeli');
+        assert.ok(fs.existsSync(M.windows[0].opts.icon));
+      } else assert.equal(M.windows[0].opts.icon, undefined, "Windows: exe'ye gömülü çok boyutlu .ico kullanılır");
       M.windows[0].close();
       assert.equal(M.ctl.quit, 1);
     });
@@ -259,6 +261,7 @@ test('iconPath ve quitOnAllClosed', () => {
   assert.equal(P.iconPath('/opt/v', { platform: 'linux', exists: () => true }), '/opt/v/build/icon.png');
   assert.equal(P.iconPath('/opt/v', { platform: 'linux', exists: () => false }), undefined);
   assert.equal(P.iconPath('/x', { platform: 'darwin', exists: () => true }), undefined);
+  assert.equal(P.iconPath('C:\\x', { platform: 'win32', exists: () => true }), undefined);
   assert.equal(P.quitOnAllClosed('darwin'), false);
   assert.equal(P.quitOnAllClosed('linux'), true);
   assert.equal(P.quitOnAllClosed('win32'), true);
@@ -287,4 +290,38 @@ test('vclock: sabit bağlantı desteklenmeyen dosya sisteminde (FAT/SMB) kırma 
   assert.deepEqual(r, { ok: false, error: 'EBUSY' });
   assert.equal(fs.readFileSync(mp, 'utf8'), fresh, 'yeni sahibin dışlaması geri konur');
   assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith('.old')), []);
+});
+
+test('kaydedilmemiş değişiklik sorusu: macOS "pencere kapatılsın", Windows / Linux "çıkılsın"; İptal kapatmayı durdurur', async () => {
+  for (const plat of ['darwin', 'win32', 'linux']) {
+    const tmp = tmpDir();
+    await withPlatform(plat, async () => {
+      const M = loadMain(tmp);
+      await M.ready();
+      const w = M.windows[0];
+      const e0 = ev();
+      w.events.close(e0); // değişiklik yok: soru sorulmaz
+      assert.equal(M.ctl.prompts.length, 0);
+      assert.equal(e0.prevented, false);
+      M.ons['set-state']({}, { dirty: true });
+      const e1 = ev();
+      w.events.close(e1);
+      assert.equal(e1.prevented, true, 'İptal: pencere kapanmaz');
+      const o = M.ctl.prompts[0];
+      if (plat === 'darwin') {
+        assert.match(o.message, /pencere kapatılsın mı\?$/);
+        assert.equal(o.buttons[0], 'Kaydetmeden kapat');
+        assert.doesNotMatch(o.message + o.buttons.join(' '), /çık/);
+      } else {
+        assert.match(o.message, /çıkılsın mı\?$/);
+        assert.equal(o.buttons[0], 'Kaydetmeden çık');
+      }
+      assert.equal(o.cancelId, 1);
+      M.ctl.promptAnswer = 0;
+      const e2 = ev();
+      w.events.close(e2);
+      assert.equal(e2.prevented, false, 'Kaydetmeden kapat / çık: kapanır');
+    });
+  }
+  assert.deepEqual(P.closePrompt('darwin').buttons, ['Kaydetmeden kapat', 'İptal']);
 });

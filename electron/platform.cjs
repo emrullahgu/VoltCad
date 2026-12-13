@@ -66,9 +66,13 @@ function resolveAppPath(dist, reqUrl, platform = process.platform) {
   return full;
 }
 
-/** Pencere simgesi: geliştirmede build/icon.png, paketli uygulamada dist/icon-512.png (public/'ten kopyalanır). */
+/**
+ * Pencere simgesi — yalnız Linux'ta verilir (geliştirmede build/icon.png, paketli uygulamada dist/icon-512.png).
+ * macOS uygulama paketinin (.icns), Windows exe'ye gömülü çok boyutlu .ico simgesini kullanır: Windows'ta tek bir
+ * 512 px PNG verilirse başlık çubuğu / görev çubuğu / Alt-Tab simgesi küçültülmüş PNG olur.
+ */
 function iconPath(appDir, { exists = () => true, platform = process.platform } = {}) {
-  if (platform === 'darwin') return undefined; // macOS: uygulama paketinin (.icns) simgesi kullanılır
+  if (platform !== 'linux') return undefined;
   const P = pathFor(platform);
   for (const c of [P.join(appDir, 'build', 'icon.png'), P.join(appDir, 'dist', 'icon-512.png')]) {
     try { if (exists(c)) return c; } catch { /* yok */ }
@@ -115,7 +119,20 @@ function menuTemplate(platform = process.platform, { appName = 'VoltCAD Viewer',
   ];
 }
 
+/**
+ * Kaydedilmemiş değişiklik sorusu. macOS'ta pencereyi kapatmak (Cmd+W / kırmızı düğme) uygulamadan çıkmaz:
+ * "çıkılsın mı" yerine "kapatılsın mı" denir (Cmd+Q'da da pencere kapanır, ifade yine doğrudur).
+ */
+function closePrompt(platform = process.platform) {
+  const mac = platform === 'darwin';
+  return {
+    type: 'warning', buttons: [mac ? 'Kaydetmeden kapat' : 'Kaydetmeden çık', 'İptal'], defaultId: 1, cancelId: 1,
+    title: 'Kaydedilmemiş değişiklikler',
+    message: `Çizimde kaydedilmemiş değişiklikler var. Yine de ${mac ? 'pencere kapatılsın' : 'çıkılsın'} mı?`,
+  };
+}
+
 /** Son pencere kapanınca uygulama kapansın mı: macOS'ta hayır (Dock'ta kalır, 'activate' ile yeni pencere açılır). */
 const quitOnAllClosed = (platform = process.platform) => platform !== 'darwin';
 
-module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, quitOnAllClosed };
+module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed };

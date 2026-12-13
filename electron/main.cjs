@@ -7,7 +7,6 @@ const { pathToFileURL } = require('node:url');
 const plat = require('./platform.cjs');
 
 const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platformu taklit eder)
-const IS_MAC = PLATFORM === 'darwin';
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
@@ -164,7 +163,7 @@ function createWindow() {
     width: 1400, height: 900, minWidth: 800, minHeight: 500,
     backgroundColor: '#14171c',
     title: 'VoltCAD Viewer',
-    // Linux'ta pencere simgesi açıkça verilmeli; Windows exe'nin, macOS uygulama paketinin simgesini de kullanır
+    // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -179,10 +178,7 @@ function createWindow() {
   win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
-    const r = dialog.showMessageBoxSync(win, {
-      type: 'warning', buttons: ['Kaydetmeden çık', 'İptal'], defaultId: 1, cancelId: 1,
-      title: 'Kaydedilmemiş değişiklikler', message: 'Çizimde kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?',
-    });
+    const r = dialog.showMessageBoxSync(win, plat.closePrompt(PLATFORM));
     if (r === 1) e.preventDefault();
   });
   // Pencere kapandı (macOS'ta uygulama açık kalır): çizim artık açık değil — kilitler bırakılır, izleme durur,
