@@ -58,14 +58,14 @@ export function moveInArray(arr, i, delta) {
 
 /** JSON'a güvenle yazılabilir derin kopya: tipli diziler → dizi, işlev/undefined atılır, döngü hatadır */
 export function jsonSafe(v, depth = 0, seen = new WeakSet()) {
-  if (depth > 64) throw new Error('nesne çok derin (64 düzeyden fazla)');
+  if (depth > 64) throw new Error(t('nesne çok derin (64 düzeyden fazla)'));
   if (v == null || typeof v === 'string' || typeof v === 'boolean') return v;
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   if (typeof v === 'bigint') return Number(v);
   if (typeof v !== 'object') return undefined;
   if (ArrayBuffer.isView(v)) return Array.from(v, (x) => (typeof x === 'bigint' ? Number(x) : x));
   if (v instanceof ArrayBuffer) return undefined;
-  if (seen.has(v)) throw new Error('döngüsel başvuru');
+  if (seen.has(v)) throw new Error(t('döngüsel başvuru'));
   seen.add(v);
   let out;
   if (Array.isArray(v)) out = v.map((x) => { const y = jsonSafe(x, depth + 1, seen); return y === undefined ? null : y; });

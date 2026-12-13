@@ -19,6 +19,7 @@
 //   endToEnd     uç uca eklenmiş eş doğrultulu / eş merkezli nesneleri tek nesnede birleştir
 //   contained    başka nesnenin tamamen içinde kalan eş doğrultulu / eş merkezli nesneyi sil (AutoCAD'de her zaman açık)
 import { normalizeOcs } from './document.js';
+import { t, tn } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -26,14 +27,14 @@ const norm = (a) => ((a % TAU) + TAU) % TAU;
 
 /** Yok sayılabilir özellikler (AutoCAD OVERKILL "Ignore object property") */
 export const IGNORE_PROPS = [
-  { key: 'color', label: 'Renk' },
-  { key: 'layer', label: 'Katman' },
-  { key: 'linetype', label: 'Çizgi tipi' },
-  { key: 'ltscale', label: 'Çizgi tipi ölçeği' },
-  { key: 'lineweight', label: 'Çizgi kalınlığı' },
-  { key: 'thickness', label: 'Kalınlık' },
-  { key: 'transparency', label: 'Saydamlık' },
-  { key: 'plotstyle', label: 'Çizim stili' },
+  { key: 'color', label: t('Renk') },
+  { key: 'layer', label: t('Katman') },
+  { key: 'linetype', label: t('Çizgi tipi') },
+  { key: 'ltscale', label: t('Çizgi tipi ölçeği') },
+  { key: 'lineweight', label: t('Çizgi kalınlığı') },
+  { key: 'thickness', label: t('Kalınlık') },
+  { key: 'transparency', label: t('Saydamlık') },
+  { key: 'plotstyle', label: t('Çizim stili') },
   { key: 'material', label: 'Malzeme' },
 ];
 
@@ -54,13 +55,13 @@ export function normalizeOverkillOptions(o = {}) {
 
 /** Sayaç etiketleri (rapor) */
 export const OVERKILL_COUNT_LABELS = {
-  zero: 'Sıfır uzunluklu / bozuk nesne silindi',
-  duplicate: 'Yinelenen (çift) nesne silindi',
-  contained: 'Başka nesnenin içinde kalan nesne silindi',
-  merged: 'Örtüşen / uç uca nesne birleştirildi (silinen)',
-  extended: 'Birleştirmede uzatılan nesne',
-  plineVerts: 'Polyline: gereksiz köşe kaldırıldı',
-  plines: 'Polyline: iyileştirilen nesne',
+  zero: t('Sıfır uzunluklu / bozuk nesne silindi'),
+  duplicate: t('Yinelenen (çift) nesne silindi'),
+  contained: t('Başka nesnenin içinde kalan nesne silindi'),
+  merged: t('Örtüşen / uç uca nesne birleştirildi (silinen)'),
+  extended: t('Birleştirmede uzatılan nesne'),
+  plineVerts: t('Polyline: gereksiz köşe kaldırıldı'),
+  plines: t('Polyline: iyileştirilen nesne'),
 };
 
 // ---------------------------------------------------------------- özellik anahtarı
@@ -754,10 +755,10 @@ export function parseIgnoreList(s) {
 /** Sayaçların kısa metni */
 export function overkillSummary(counts) {
   const parts = [];
-  if (counts.duplicate) parts.push(`${counts.duplicate} çift`);
-  if (counts.zero) parts.push(`${counts.zero} sıfır uzunluklu`);
-  if (counts.contained) parts.push(`${counts.contained} örtüşen (içerilen)`);
-  if (counts.merged) parts.push(`${counts.merged} birleştirilen`);
-  if (counts.plineVerts) parts.push(`${counts.plineVerts} polyline köşesi`);
-  return parts.length ? parts.join(', ') : 'değişiklik yok';
+  if (counts.duplicate) parts.push(tn('{n} çift', '{n} çift', counts.duplicate));
+  if (counts.zero) parts.push(tn('{n} sıfır uzunluklu', '{n} sıfır uzunluklu', counts.zero));
+  if (counts.contained) parts.push(tn('{n} örtüşen (içerilen)', '{n} örtüşen (içerilen)', counts.contained));
+  if (counts.merged) parts.push(tn('{n} birleştirilen', '{n} birleştirilen', counts.merged));
+  if (counts.plineVerts) parts.push(tn('{n} polyline köşesi', '{n} polyline köşesi', counts.plineVerts));
+  return parts.length ? parts.join(', ') : t('değişiklik yok');
 }
