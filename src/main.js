@@ -30,7 +30,7 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
-import { registry as EXT, setHost, getHost, savePathNeedsRewrite } from './ext-api.js';
+import { registry as EXT, setHost, getHost, savePathNeedsRewrite, propsSections } from './ext-api.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
@@ -1692,7 +1692,7 @@ function renderProps() {
     add('Geçerli katman', layerSelect(editor.currentLayer, (v) => { editor.currentLayer = v; renderLayers(); }));
     add('Yeni nesne rengi', colorSelect(editor.currentColor, (v) => { editor.currentColor = v; }));
     add('Yazı yüksekliği', numIn(app.textHeight || editor.defaultTextHeight(), (v) => { app.textHeight = v; }));
-    box.replaceChildren(h('div', { class: 'section-title' }, 'Çizim'), grid, h('p', { class: 'muted', style: 'margin-top:12px' }, 'Bir nesne seçtiğinizde özellikleri burada düzenlenir.'));
+    box.replaceChildren(h('div', { class: 'section-title' }, 'Çizim'), grid, ...propsSections({ doc, ids, ents: [], h, refresh: () => renderProps() }), h('p', { class: 'muted', style: 'margin-top:12px' }, 'Bir nesne seçtiğinizde özellikleri burada düzenlenir.'));
     return;
   }
   const ents = ids.map((id) => doc.items.get(id)?.e).filter(Boolean);
@@ -1815,7 +1815,7 @@ function renderProps() {
     }
     if (g2.childNodes.length) extra.append(h('div', { class: 'section-title' }, e.type), g2);
   }
-  box.replaceChildren(h('div', { class: 'section-title' }, 'Genel'), grid, extra,
+  box.replaceChildren(h('div', { class: 'section-title' }, 'Genel'), grid, extra, ...propsSections({ doc, ids, ents, h, refresh: () => renderProps() }),
     h('div', { class: 'row', style: 'margin-top:14px' },
       h('button', { class: 'btn small', onclick: () => { const b = selBox(); if (b) renderer.zoomBox(b, 0.3); } }, 'Seçime yakınlaş'),
       h('button', { class: 'btn small', title: 'Aynı tür + katman (blokta aynı blok adı) olan tüm nesneleri seçer', onclick: () => selectSimilar() }, 'Benzerlerini seç'),

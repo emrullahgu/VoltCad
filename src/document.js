@@ -12,6 +12,7 @@ import { trimUndo } from './undomem.js';
 import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
 import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
+import { annoHidden } from './annoscale.js'; // anno/annoscale
 
 let nextId = 1;
 
@@ -174,6 +175,7 @@ export class CadDocument {
     const pd = new CadDocument();
     pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
     pd.textStyles = this.textStyles; pd.psltscale = this.psltscale;
+    pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
     for (const e of layout.entities) pd._insert(e);
     pd.reindex();
     layout._doc = pd;
@@ -277,7 +279,8 @@ export class CadDocument {
 
   isVisible(it) {
     const L = this.layers.get(it.e.layer);
-    return !L || (!L.off && !L.frozen);
+    if (L && (L.off || L.frozen)) return false;
+    return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 
   primVisible(p) {

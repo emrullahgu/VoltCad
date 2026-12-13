@@ -608,3 +608,15 @@ export function ifcExportContributions(ctx = {}) {
   for (const fn of registry.ifcExportContributors) { try { for (const it of fn({ doc: host?.doc, ...ctx }) || []) if (it && it.key && it.cls) out.push(it); } catch (err) { console.warn('IFC dışa aktarma katkısı', err); } }
   return out;
 }
+// ---- anno/annoscale ----
+// Ek açıklama ölçeği (src/annoscale.js, src/ext/annoscale.js CANNOSCALE / ANNOTATIVE / OBJECTSCALE; docs/features/annoscale.md)
+//   registerPropsSection((ctx) => HTMLElement | null)   Özellikler sekmesine bölüm ekler (main.js renderProps, "Genel"den sonra).
+//       ctx = {doc, ids, ents, h, refresh()} — ids boşsa seçim yok (çizim özellikleri). Hatalı bölüm yok sayılır.
+registry.propsSections = registry.propsSections || [];
+export function registerPropsSection(fn) { registry.propsSections.push(fn); return () => { const i = registry.propsSections.indexOf(fn); if (i >= 0) registry.propsSections.splice(i, 1); }; }
+/** Kayıtlı özellik bölümleri (hatalı bölüm atlanır) */
+export function propsSections(ctx) {
+  const out = [];
+  for (const fn of registry.propsSections) { try { const el = fn(ctx); if (el) out.push(el); } catch (err) { console.warn('Özellik bölümü', err); } }
+  return out;
+}
