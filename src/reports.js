@@ -1,0 +1,879 @@
+// Rapor motoru: proje verisinden tablo raporları (cihaz listesi, malzeme listesi, içindekiler, sayfa listesi, pano
+// cetvelleri, revizyon listesi; klemens planı ve kablo listesi için yer tutucu kaynaklar) — saf mantık, DOM yok.
+// Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları) ve §5.2 satır 2c-12. Belge: docs/features/reports.md
+// Arayüz: src/ext/reports.js (RAPORLAR / REPORTS). Şablonlar: forms/*.vform (JSON, şema "voltcad.vform/1").
+//
+// Tek sorgu katmanı (QElectroTech dersi): her rapor türü bir "kaynak"tır (satır üreticisi). Şablon (form) kaynağı, sütunları,
+// süzgeci, sıralamayı, gruplamayı, sayfa çerçevesini ve üst/alt bilgi alanlarını tanımlar. Üst/alt bilgi ve antet değerleri
+// FIELD sözdizimiyle yazılır (src/fields.js: %<PROJE>%, %<TARIH|dd.MM.yyyy>%, %<PAFTANO>%, %<OZEL:RAPOR>% …).
+// Rapor sayfası bağlamında PAFTANO / PAFTASAYISI kitap (birleşik PDF) sayfa no / sayısı, PAFTA rapor başlığıdır; özel
+// alanlar: OZEL:RAPOR (başlık), OZEL:RAPORSAYFA / OZEL:RAPORSAYFASAYISI (rapor içi sayfa), OZEL:KAYIT (satır sayısı).
+//
+// Çıktılar aynı sayfa çiziminden (ilkel listesi: çizgi, yazı, dolgu — mm) üretilir: PDF (yer imi + iç bağlantılar),
+// çizim paftası (LINE/TEXT varlıkları), XLSX ve CSV (ham değerler).
+import { evaluateTemplate } from './fields.js';
+import { PdfDoc, textW } from './pdfdoc.js';
+import { PAPERS, buildPdf } from './pdf.js';
+import { collectDevices, effectiveBlockName } from './devtag.js';
+import { listPages, pageDesignation, PAGE_TYPES } from './projstruct.js';
+import { classInfo, natural, formatRefdes } from './refdes.js';
+import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
+import { KINDS as CAT_KINDS } from './catalog.js';
+import { writeXlsx, toCsv } from './xlsx.js';
+
+export const VFORM_SCHEMA = 'voltcad.vform/1';
+export const REPORT_LAYER = 'VC-RAPOR';
+const PT = 72 / 25.4;
+/** Yazı yüksekliği (mm, büyük harf) / punto: Helvetica büyük harf ≈ 0,718 em */
+const CAP = 0.718 / PT;
+
+const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+const str = (v) => (v == null ? '' : String(v));
+const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const trLower = (s) => str(s).toLocaleLowerCase('tr-TR');
+
+// ---------------------------------------------------------------- şablon (.vform)
+
+export const ALIGNS = ['left', 'center', 'right'];
+export const FILTER_OPS = ['eq', 'ne', 'contains', 'notContains', 'startsWith', 'regex', 'gt', 'gte', 'lt', 'lte', 'empty', 'notEmpty', 'in'];
+export const EXPORTS = ['pdf', 'layout', 'xlsx', 'csv'];
+
+const DEFAULT_PAGE = { paper: 'A4', landscape: false, margin: [10, 10, 10, 20], rowH: 6, rowsPerPage: 0, fontPt: 8, headPt: 8, titlePt: 12 };
+const DEFAULT_HEADER = { left: '%<PROJE>%', center: '', right: '%<TARIH>%' };
+const DEFAULT_FOOTER = { left: '%<DOSYA>%', center: '%<OZEL:RAPOR>%', right: 'Sayfa %<PAFTANO>% / %<PAFTASAYISI>%' };
+
+const slugId = (s) => str(s).toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+
+/** "a,-b" ya da [{field, dir}] → [{field, dir: 'asc'|'desc'}] */
+export function normalizeSort(s) {
+  const list = Array.isArray(s) ? s : typeof s === 'string' ? s.split(',') : s ? [s] : [];
+  const out = [];
+  for (const x of list) {
+    if (typeof x === 'string') { const t = x.trim(); if (!t) continue; out.push(t[0] === '-' ? { field: t.slice(1), dir: 'desc' } : { field: t.replace(/^\+/, ''), dir: 'asc' }); }
+    else if (isObj(x) && x.field) out.push({ field: str(x.field), dir: x.dir === 'desc' ? 'desc' : 'asc' });
+  }
+  return out;
+}
+
+/**
+ * Şablonu doğrular ve tamamlar. Bilinmeyen alanlar atılır; hatalar errors'a yazılır (form yine döner, kullanılabilir olmayabilir).
+ * @returns {{form: object, errors: string[], warnings: string[]}}
+ */
+export function normalizeForm(o, { sources = null } = {}) {
+  const errors = [], warnings = [];
+  if (!isObj(o)) return { form: null, errors: ['Şablon bir JSON nesnesi olmalı'], warnings };
+  if (o.schema && o.schema !== VFORM_SCHEMA) warnings.push(`Bilinmeyen şema "${o.schema}" (beklenen ${VFORM_SCHEMA})`);
+  const name = str(o.name || o.title || o.id).trim();
+  const f = {
+    schema: VFORM_SCHEMA, id: slugId(o.id || name) || 'rapor', name: name || 'Rapor', title: str(o.title || name || 'RAPOR'),
+    description: str(o.description), source: str(o.source).trim(), options: isObj(o.options) ? { ...o.options } : {},
+    sample: !!o.sample,
+  };
+  if (!f.source) errors.push('"source" (veri kaynağı) gerekli');
+  else if (sources && !sources[f.source]) warnings.push(`Kaynak "${f.source}" bu kurulumda yok (kayıt bekleniyor) — rapor boş çıkar`);
+  const pg = isObj(o.page) ? o.page : {};
+  const paper = String(pg.paper || DEFAULT_PAGE.paper).toUpperCase();
+  if (!PAPERS[paper]) warnings.push(`Kâğıt "${pg.paper}" tanınmadı, A4 kullanıldı`);
+  const m = Array.isArray(pg.margin) && pg.margin.length === 4 && pg.margin.every((v) => Number.isFinite(+v)) ? pg.margin.map((v) => clamp(+v, 0, 60)) : DEFAULT_PAGE.margin.slice();
+  f.page = {
+    paper: PAPERS[paper] ? paper : 'A4', landscape: !!pg.landscape, margin: m,
+    rowH: clamp(num(pg.rowH, DEFAULT_PAGE.rowH), 3, 40), rowsPerPage: Math.max(0, Math.round(num(pg.rowsPerPage, 0))),
+    fontPt: clamp(num(pg.fontPt, DEFAULT_PAGE.fontPt), 4, 24), headPt: clamp(num(pg.headPt, DEFAULT_PAGE.headPt), 4, 24), titlePt: clamp(num(pg.titlePt, DEFAULT_PAGE.titlePt), 5, 36),
+  };
+  const fr = isObj(o.frame) ? o.frame : {};
+  f.frame = {
+    border: fr.border !== false,
+    titleBlockH: clamp(num(fr.titleBlockH, 14), 6, 60),
+    titleBlock: (Array.isArray(fr.titleBlock) ? fr.titleBlock : []).filter(isObj).slice(0, 12).map((c) => ({ label: str(c.label), value: str(c.value), w: Math.max(1, num(c.w, 1)) })),
+  };
+  const hf = (x, def) => (x === null ? { left: '', center: '', right: '' } : isObj(x) ? { left: str(x.left), center: str(x.center), right: str(x.right) } : { ...def });
+  f.header = hf(o.header, DEFAULT_HEADER);
+  f.footer = hf(o.footer, DEFAULT_FOOTER);
+  f.columns = (Array.isArray(o.columns) ? o.columns : []).filter((c) => isObj(c) && c.field).map((c) => ({
+    field: str(c.field), header: str(c.header ?? c.field), w: Math.max(1, num(c.w, 20)), align: ALIGNS.includes(c.align) ? c.align : 'left',
+    fmt: str(c.fmt), unit: str(c.unit), link: c.link === 'sheet' || c.link === 'page' ? c.link : null,
+  }));
+  if (!f.columns.length) errors.push('En az bir sütun ("columns": [{field, header, w}]) gerekli');
+  const g = typeof o.groupBy === 'string' ? { field: o.groupBy } : isObj(o.groupBy) ? o.groupBy : null;
+  f.groupBy = g && g.field ? { field: str(g.field), label: str(g.label || '{value}'), newPage: !!g.newPage, bookmark: g.bookmark !== false, count: g.count !== false, subtotal: (Array.isArray(g.subtotal) ? g.subtotal : []).map(str) } : null;
+  f.sort = normalizeSort(o.sort);
+  f.filter = (Array.isArray(o.filter) ? o.filter : o.filter ? [o.filter] : []).filter((x) => isObj(x) && x.field).map((x) => {
+    const op = FILTER_OPS.includes(x.op) ? x.op : 'eq';
+    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(`Süzgeç işleci "${x.op}" tanınmadı, "eq" kullanıldı`);
+    return { field: str(x.field), op, value: x.value };
+  });
+  f.totals = isObj(o.totals) ? { label: str(o.totals.label || 'TOPLAM'), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
+  f.export = (Array.isArray(o.export) ? o.export : EXPORTS).filter((x) => EXPORTS.includes(x));
+  if (!f.export.length) f.export = EXPORTS.slice();
+  f.notes = (Array.isArray(o.notes) ? o.notes : o.notes ? [o.notes] : []).map(str).filter(Boolean);
+  f.empty = str(o.empty || 'Kayıt yok');
+  return { form: f, errors, warnings };
+}
+
+/** .vform metni → {form, errors, warnings} (JSON hatası errors'a) */
+export function parseVform(text, opt = {}) {
+  let o;
+  try { o = JSON.parse(String(text ?? '').replace(/^﻿/, '')); } catch (err) { return { form: null, errors: [`JSON okunamadı: ${err.message}`], warnings: [] }; }
+  return normalizeForm(o, opt);
+}
+/** Şablon → .vform metni (düzenli JSON) */
+export const vformText = (form) => JSON.stringify({ ...form, schema: VFORM_SCHEMA }, null, 2) + '\n';
+
+// ---------------------------------------------------------------- değer, süzgeç, sıralama, biçim
+
+/** Satırdan alan ("a.b" yolu) */
+export function fieldValue(row, path) {
+  if (row == null) return undefined;
+  if (Object.prototype.hasOwnProperty.call(row, path)) return row[path];
+  let v = row;
+  for (const k of String(path).split('.')) { if (v == null) return undefined; v = v[k]; }
+  return v;
+}
+const isEmpty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
+const asNum = (v) => (typeof v === 'number' ? v : Number.isFinite(+String(v ?? '').replace(',', '.')) && String(v ?? '').trim() !== '' ? +String(v).replace(',', '.') : null);
+
+/** Tek süzgeç koşulu */
+export function matchFilter(row, c) {
+  const v = fieldValue(row, c.field);
+  switch (c.op) {
+    case 'empty': return isEmpty(v);
+    case 'notEmpty': return !isEmpty(v);
+    case 'in': return (Array.isArray(c.value) ? c.value : [c.value]).some((x) => trLower(x) === trLower(v));
+    case 'contains': return trLower(v).includes(trLower(c.value));
+    case 'notContains': return !trLower(v).includes(trLower(c.value));
+    case 'startsWith': return trLower(v).startsWith(trLower(c.value));
+    case 'regex': { try { return new RegExp(str(c.value), 'i').test(str(v)); } catch { return false; } }
+    case 'gt': case 'gte': case 'lt': case 'lte': {
+      const a = asNum(v), b = asNum(c.value);
+      if (a == null || b == null) return false;
+      return c.op === 'gt' ? a > b : c.op === 'gte' ? a >= b : c.op === 'lt' ? a < b : a <= b;
+    }
+    case 'ne': return trLower(v) !== trLower(c.value);
+    default: return trLower(v) === trLower(c.value);
+  }
+}
+/** Değer karşılaştırma: sayılar sayısal, metin doğal sıra (Türkçe, "F2" < "F10"); boşlar sona */
+export function compareValues(a, b) {
+  const ea = isEmpty(a), eb = isEmpty(b);
+  if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return natural(str(a), str(b));
+}
+export function sortRows(rows, sort) {
+  if (!sort?.length) return rows.slice();
+  return rows.map((r, i) => ({ r, i })).sort((x, y) => {
+    for (const s of sort) {
+      const a = fieldValue(x.r, s.field), b = fieldValue(y.r, s.field);
+      if (isEmpty(a) !== isEmpty(b)) return isEmpty(a) ? 1 : -1; // boşlar her iki yönde sonda
+      const c = compareValues(a, b);
+      if (c) return s.dir === 'desc' ? -c : c;
+    }
+    return x.i - y.i;
+  }).map((x) => x.r);
+}
+
+const nf = (v, d) => v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+/**
+ * Hücre metni. fmt: '' (olduğu gibi; sayılar en çok 3 ondalık) | 'int' | 'num:N' | 'pct:N' | 'upper' | 'lower' | 'bool' |
+ * 'list' (dizi → ", " ile) ; unit: boş olmayan değere eklenir.
+ */
+export function formatCell(v, col = {}) {
+  if (isEmpty(v)) return '';
+  const [k, a] = String(col.fmt || '').split(':');
+  let s;
+  if (Array.isArray(v)) s = v.map(str).join(', ');
+  else if (k === 'int' && asNum(v) != null) s = nf(Math.round(asNum(v)), 0);
+  else if ((k === 'num' || k === 'pct') && asNum(v) != null) s = nf(asNum(v), clamp(Math.round(num(a, 2)), 0, 8)) + (k === 'pct' ? ' %' : '');
+  else if (k === 'upper') s = str(v).toLocaleUpperCase('tr-TR');
+  else if (k === 'lower') s = trLower(v);
+  else if (k === 'bool') s = v ? 'evet' : 'hayır';
+  else if (typeof v === 'number') s = Number.isFinite(v) ? (+v.toFixed(3)).toLocaleString('tr-TR', { maximumFractionDigits: 3 }) : '';
+  else if (typeof v === 'boolean') s = v ? 'evet' : 'hayır';
+  else s = str(v);
+  return col.unit && s ? `${s} ${col.unit}` : s;
+}
+/** Dışa aktarma (XLSX/CSV) değeri: sayılar sayı kalır, birim sütun başlığına yazılır */
+export function rawCell(v, col = {}) {
+  if (isEmpty(v)) return '';
+  if (Array.isArray(v)) return v.map(str).join(', ');
+  const k = String(col.fmt || '').split(':')[0];
+  const a = String(col.fmt || '').split(':')[1];
+  // sayısal biçimde değer raporda görünen hassasiyete yuvarlanır (int: tam sayı, num:N / pct:N: N ondalık)
+  const round = (x) => (k === 'int' ? Math.round(x) : k === 'num' || k === 'pct' ? +x.toFixed(clamp(Math.round(num(a, 2)), 0, 8)) : x);
+  if (typeof v === 'number') return Number.isFinite(v) ? round(v) : '';
+  if ((k === 'int' || k === 'num' || k === 'pct') && asNum(v) != null) return round(asNum(v));
+  if (typeof v === 'boolean') return v ? 'evet' : 'hayır';
+  return formatCell(v, { ...col, unit: '' });
+}
+
+// ---------------------------------------------------------------- veri kaynakları
+
+const aspectsText = (p, only) => formatRefdes(p || {}, { only });
+const catOf = (ctx, id) => { if (!id || typeof ctx.catalog !== 'function') return null; try { return ctx.catalog(id) || null; } catch { return null; } };
+
+function deviceRows(ctx) {
+  const doc = ctx.doc;
+  if (!doc) return [];
+  const data = ctx.data || {};
+  let devs;
+  try { devs = collectDevices(doc, data, { codeLevel: 2 }); } catch { devs = []; }
+  return devs.map((d) => {
+    const rec = catOf(ctx, d.e.catalogId);
+    const ci = classInfo(d.letters, data.classes) || classInfo(d.letters?.[0], data.classes);
+    const pageNo = d.page ? d.page.no : '';
+    const cell = d.cell ? `${d.cell.col}${d.cell.rowLabel}` : '';
+    return {
+      full: d.full || (d.dt ? d.dt : ''), dt: d.dt || '', fn: aspectsText(d.struct, ['==', '=']), loc: aspectsText(d.struct, ['++', '+']),
+      structure: d.structKey, cls: d.letters, clsName: ci?.ad || '', block: effectiveBlockName(d.e) || d.e.name || '',
+      page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
+      catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
+      kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? 'Model' : d.space,
+      valid: d.valid, uid: d.e.uid || '',
+    };
+  });
+}
+
+function bomRows(ctx, form) {
+  const groups = new Map();
+  // side: 'sym' (çizim sembolü) | 'pan' (pano cetveli başvurusu); iki taraf aynı cihazı anlatabilir → options.panelMerge
+  const add = (key, base, qty, tag, side = 'sym') => {
+    let g = groups.get(key);
+    if (!g) { g = { ...base, qty: 0, tags: [], _q: { sym: 0, pan: 0 } }; groups.set(key, g); }
+    g._q[side] += qty;
+    if (tag) g.tags.push(tag);
+  };
+  const recBase = (rec, id, unit = 'adet') => ({
+    catalogId: id, description: rec?.description || id, maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
+    kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', unit: rec?.commercial?.unit || unit,
+    origin: rec ? (rec.source?.type === 'generic' ? 'jenerik' : rec.source?.type === 'import' ? 'içe aktarılmış' : 'kullanıcı') : 'katalogda yok',
+  });
+  for (const d of deviceRows(ctx)) {
+    if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
+    else if (form?.options?.uncataloged !== false) add('b:' + d.block, { catalogId: '', description: `${d.block} (katalog kaydı yok)`, maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: 'adet', origin: 'sembol' }, 1, d.full || d.dt);
+  }
+  if (form?.options?.panels) {
+    for (const pn of ctx.project?.list || []) {
+      if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, `${pn.name} ana şalter`, 'pan');
+      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0), `${pn.name} besleme`, 'pan');
+      for (const c of pn.circuits || []) {
+        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`, 'pan');
+        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`, 'pan');
+        if (c.cableCatalogId) add('m:' + c.cableCatalogId, recBase(catOf(ctx, c.cableCatalogId), c.cableCatalogId, 'm'), num(c.L, 0), `${pn.name}/${c.no}`, 'pan');
+      }
+    }
+  }
+  // Aynı katalog kimliği hem sembolde hem pano devresinde varsa: 'max' (varsayılan; tek hat sembolü ile devre aynı cihaz
+  // sayılır → büyük olan taraf) ya da 'sum' (iki taraf ayrı cihazlar → toplam).
+  const sum = form?.options?.panelMerge === 'sum';
+  const maxTags = Math.max(1, num(form?.options?.maxTags, 12));
+  return [...groups.values()].map(({ _q, ...g }) => {
+    const qty = sum ? _q.sym + _q.pan : Math.max(_q.sym, _q.pan);
+    const tags = g.tags.filter(Boolean).sort(natural);
+    return { ...g, qty: +qty.toFixed(3), tagList: tags, tags: tags.length > maxTags ? `${tags.slice(0, maxTags).join(', ')} … (+${tags.length - maxTags})` : tags.join(', ') };
+  });
+}
+
+function pageRows(ctx, form) {
+  if (!ctx.doc) return [];
+  return listPages(ctx.doc, ctx.data || {}, form?.options?.by === 'structure' ? 'structure' : 'tab').map((p) => ({
+    pageNo: p.pageNo, designation: pageDesignation(p.meta), name: p.name, desc: p.meta.desc || '', type: PAGE_TYPES[p.meta.type] || '',
+    rev: p.meta.rev || '', fn: [p.meta.fg, p.meta.fn].filter(Boolean).join(''), loc: [p.meta.site, p.meta.loc].filter(Boolean).join(''),
+    sheet: p.name, index: p.index,
+  }));
+}
+
+function tocRows(ctx) {
+  if (Array.isArray(ctx.book?.toc)) return ctx.book.toc.map((e, i) => ({ no: i + 1, ...e }));
+  // kitap dışında: çizim sayfaları (sayfa no = pafta sayfa no)
+  return pageRows(ctx, {}).map((p, i) => ({ no: i + 1, title: p.desc || p.name, kind: 'Pafta', page: p.pageNo, designation: p.designation, rev: p.rev, sheet: p.sheet }));
+}
+
+function panelRows(ctx) {
+  const list = ctx.project?.list || [];
+  if (!list.length) return [];
+  let res;
+  try { res = computeProject(list, ctx.project?.source || null); } catch { res = new Map(list.map((pn) => { try { return [pn.name, computePanel(pn)]; } catch { return [pn.name, null]; } })); }
+  const out = [];
+  for (const pn of list) {
+    const r = res.get(pn.name);
+    if (!r) continue;
+    for (const c of r.rows || []) {
+      const rec = catOf(ctx, c.catalogId);
+      out.push({
+        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? 'tali pano' : PANEL_KINDS[c.kind] || '', phase: c.phase || '',
+        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
+        cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
+        okIz: c.okIz == null ? '' : c.okIz ? 'uygun' : 'YETERSİZ', catalogId: c.catalogId || '', description: rec?.description || '',
+        panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',
+      });
+    }
+  }
+  return out;
+}
+
+function revisionRows(ctx) {
+  const pages = ctx.doc ? pageRows(ctx, {}) : [];
+  return (Array.isArray(ctx.revisions) ? ctx.revisions : []).filter(isObj).map((r) => {
+    const rev = str(r.rev).trim();
+    const sheets = pages.filter((p) => p.rev && p.rev === rev).map((p) => p.pageNo);
+    return { rev, date: str(r.date), desc: str(r.desc), by: str(r.by), checked: str(r.checked), approved: str(r.approved), pages: sheets.join(', ') };
+  });
+}
+
+/**
+ * Yerleşik kaynaklar. fields: şablon düzenleyicisinde önerilen alanlar. Kayıtlı (registerReportSource) kaynak aynı adı gölgeler.
+ * terminals / cables yer tutucudur (klemens ve kablo modeli Dalga 2c-11 ile gelir).
+ */
+export const SOURCES = {
+  devices: {
+    label: 'Cihaz listesi (DT)', rows: deviceRows,
+    fields: [['full', 'Tam tanımlayıcı'], ['dt', 'DT'], ['fn', 'İşlev (=)'], ['loc', 'Konum (+)'], ['cls', 'Sınıf'], ['clsName', 'Sınıf adı'], ['block', 'Sembol'], ['page', 'Sayfa'], ['address', 'Sayfa/ızgara'], ['catalogId', 'Katalog kimliği'], ['description', 'Açıklama'], ['maker', 'Üretici'], ['orderNo', 'Sipariş no'], ['kindLabel', 'Tür']],
+  },
+  bom: {
+    label: 'Malzeme listesi (katalog + DT)', rows: bomRows,
+    fields: [['catalogId', 'Katalog kimliği'], ['description', 'Açıklama'], ['maker', 'Üretici'], ['orderNo', 'Sipariş no'], ['kindLabel', 'Tür'], ['qty', 'Miktar'], ['unit', 'Birim'], ['tags', 'Tanımlayıcılar'], ['origin', 'Veri kaynağı']],
+  },
+  pages: {
+    label: 'Sayfa listesi', rows: pageRows,
+    fields: [['pageNo', 'Sayfa no'], ['designation', 'Sayfa tanımı'], ['name', 'Pafta'], ['desc', 'Açıklama'], ['type', 'Tür'], ['rev', 'Rev.'], ['fn', 'İşlev'], ['loc', 'Konum']],
+  },
+  toc: {
+    label: 'İçindekiler', rows: tocRows,
+    fields: [['no', 'Sıra'], ['title', 'Başlık'], ['kind', 'Tür'], ['page', 'Sayfa'], ['designation', 'Sayfa tanımı'], ['rev', 'Rev.']],
+  },
+  panels: {
+    label: 'Pano cetvelleri', rows: panelRows,
+    fields: [['panel', 'Pano'], ['no', 'Devre'], ['desc', 'Açıklama'], ['kind', 'Tür'], ['phase', 'Faz'], ['P', 'P (kW)'], ['I', 'I (A)'], ['protection', 'Koruma'], ['rcd', 'KAK'], ['cable', 'Kablo'], ['L', 'L (m)'], ['pct', '%e'], ['okIz', 'Iz denetimi']],
+  },
+  revisions: {
+    label: 'Revizyon listesi', rows: revisionRows,
+    fields: [['rev', 'Rev.'], ['date', 'Tarih'], ['desc', 'Açıklama'], ['by', 'Hazırlayan'], ['checked', 'Kontrol'], ['approved', 'Onay'], ['pages', 'Sayfalar']],
+  },
+  table: {
+    label: 'İçe aktarılan tablo (XLSX/CSV)', rows: (ctx) => (Array.isArray(ctx.table) ? ctx.table : []),
+    fields: [],
+  },
+  terminals: {
+    label: 'Klemens planı (yer tutucu)', rows: () => [], placeholder: true,
+    note: 'Klemens modeli henüz yok: klemens planı Dalga 2c-11 (klemens/kablo modeli) registerReportSource("terminals") ile bağlanınca dolar.',
+    fields: [['strip', 'Klemens dizisi'], ['no', 'Klemens'], ['inner', 'İç bağlantı'], ['outer', 'Dış bağlantı'], ['cable', 'Kablo'], ['core', 'Damar']],
+  },
+  cables: {
+    label: 'Kablo listesi (yer tutucu)', rows: () => [], placeholder: true,
+    note: 'Kablo modeli henüz yok: kablo listesi Dalga 2c-11 (klemens/kablo modeli) registerReportSource("cables") ile bağlanınca dolar.',
+    fields: [['dt', 'Kablo'], ['type', 'Tip'], ['from', 'Kaynak'], ['to', 'Hedef'], ['length', 'Uzunluk (m)'], ['cores', 'Damar']],
+  },
+  // d2z/schemnet: tel listesi ve kablo damar planı (src/ext/schemnet.js registerReportSource ile dolar)
+  wires: {
+    label: 'Tel listesi (yer tutucu)', rows: () => [], placeholder: true,
+    note: 'Tel listesi şema ağı birimi (src/ext/schemnet.js) registerReportSource("wires") ile bağlanınca dolar.',
+    fields: [['no', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef'], ['potential', 'Potansiyel'], ['color', 'Renk'], ['cs', 'Kesit'], ['cable', 'Kablo'], ['core', 'Damar'], ['page', 'Sayfa']],
+  },
+  cablecores: {
+    label: 'Kablo damar planı (yer tutucu)', rows: () => [], placeholder: true,
+    note: 'Damar planı şema ağı birimi (src/ext/schemnet.js) registerReportSource("cablecores") ile bağlanınca dolar.',
+    fields: [['cable', 'Kablo'], ['core', 'Damar'], ['color', 'Renk'], ['roleLabel', 'İşlev'], ['potential', 'Potansiyel'], ['wire', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef']],
+  },
+};
+for (const s of Object.values(SOURCES)) s.fields = s.fields.map(([key, label]) => ({ key, label }));
+
+/** Kaynak bul: kayıtlı (extra) önce, sonra yerleşik */
+export function resolveSource(key, extra = null) {
+  return (extra && extra[key]) || SOURCES[key] || null;
+}
+
+// ---------------------------------------------------------------- rapor (veri + sayfalama)
+
+/** Sayfa geometrisi (mm, alt-sol orijin): kâğıt, tablo alanı, satır sayısı */
+export function geometry(form) {
+  let [W, H] = PAPERS[form.page.paper] || PAPERS.A4;
+  if (!form.page.landscape) [W, H] = [Math.min(W, H), Math.max(W, H)];
+  else [W, H] = [Math.max(W, H), Math.min(W, H)];
+  const [mt, mr, mb, ml] = form.page.margin;
+  const x0 = ml, x1 = W - mr, top = H - mt, bottom = mb;
+  const hasHead = !!(form.header.left || form.header.center || form.header.right);
+  const hasFoot = !!(form.footer.left || form.footer.center || form.footer.right);
+  const headH = hasHead ? 7 : 0, footH = hasFoot ? 6 : 0;
+  const tbH = form.frame.titleBlock.length ? form.frame.titleBlockH : 0;
+  const titleH = form.title ? Math.max(8, form.page.titlePt * 0.55) : 0;
+  const rowH = form.page.rowH;
+  const colH = rowH * 1.25;
+  const tableTop = top - headH - titleH;
+  const tableBottom = bottom + tbH + footH;
+  const fit = Math.max(1, Math.floor((tableTop - colH - tableBottom - 0.5) / rowH));
+  const rows = form.page.rowsPerPage > 0 ? Math.min(form.page.rowsPerPage, fit) : fit;
+  return { W, H, x0, x1, top, bottom, headH, footH, tbH, titleH, rowH, colH, tableTop, tableBottom, rows };
+}
+
+/** Sütun genişlikleri (mm): oransal w değerleri tablo genişliğine ölçeklenir */
+export function columnWidths(form, g = geometry(form)) {
+  const tot = form.columns.reduce((s, c) => s + c.w, 0) || 1;
+  return form.columns.map((c) => (c.w / tot) * (g.x1 - g.x0));
+}
+
+/**
+ * Raporu hesaplar: satırlar → süzgeç → sıralama → gruplama → sayfalama.
+ * @param {object} form normalizeForm çıktısı
+ * @param {object} ctx  {doc, data, project, catalog(id), revisions, now, book?}
+ * @param {{sources?: object}} opt sources: kayıtlı kaynaklar (registry.reportSources)
+ * @returns {{form, source, rows, items, pages, pageCount, notes, geometry}}
+ *   items: {type: 'row', cells, raw, row} | {type: 'group', text, key, count} | {type: 'subtotal'|'total', cells, raw}
+ */
+export function buildReport(form, ctx = {}, opt = {}) {
+  const src = resolveSource(form.source, opt.sources);
+  const notes = [...form.notes];
+  let rows = [];
+  if (!src) notes.push(`Veri kaynağı "${form.source}" yok.`);
+  else {
+    try { rows = (src.rows(ctx, form) || []).filter(isObj); } catch (err) { notes.push(`Kaynak hatası: ${err.message}`); rows = []; }
+    if (src.note && !rows.length) notes.push(src.note);
+  }
+  for (const c of form.filter) rows = rows.filter((r) => matchFilter(r, c));
+  const sort = form.groupBy ? [{ field: form.groupBy.field, dir: 'asc' }, ...form.sort.filter((s) => s.field !== form.groupBy.field)] : form.sort;
+  // grup alanı açık sıralamada desc ise ona uy
+  const gs = form.groupBy && form.sort.find((s) => s.field === form.groupBy.field);
+  if (gs) sort[0] = gs;
+  rows = sortRows(rows, sort);
+  const cols = form.columns;
+  // birim sütun başlığında yazılır; hücreye eklenmez
+  const cellsOf = (r) => cols.map((c) => formatCell(fieldValue(r, c.field), { ...c, unit: '' }));
+  const items = [];
+  const pushRows = (list) => { for (const r of list) items.push({ type: 'row', cells: cellsOf(r), raw: cols.map((c) => rawCell(fieldValue(r, c.field), c)), row: r }); };
+  /** Toplam satırı: toplanan sütunlar + etiket (ilk toplanan sütundan önceki en geniş metin sütununda) */
+  const sumItem = (type, label, list, fields, count) => {
+    const firstSum = cols.findIndex((c) => fields.includes(c.field));
+    const before = cols.map((c, i) => ({ c, i })).filter((x) => (firstSum < 0 || x.i < firstSum) && !fields.includes(x.c.field));
+    const li = before.length ? before.reduce((a, b) => (b.c.w > a.c.w ? b : a)).i : 0;
+    const raw = cols.map((c) => {
+      if (!fields.includes(c.field)) return '';
+      let s = 0, any = false;
+      for (const r of list) { const v = asNum(fieldValue(r, c.field)); if (v != null) { s += v; any = true; } }
+      return any ? rawCell(+s.toFixed(6), c) : '';
+    });
+    const text = `${label}${count ? ` (${list.length})` : ''}`;
+    if (!fields.includes(cols[li]?.field)) raw[li] = text;
+    items.push({ type, raw, cells: raw.map((v, i) => (i === li && v === text ? v : formatCell(v, { ...cols[i], unit: '' }))) });
+  };
+  if (form.groupBy) {
+    const g = form.groupBy;
+    let cur = null, list = [];
+    const flush = () => { if (!list.length) return; pushRows(list); if (g.subtotal.length) sumItem('subtotal', 'Ara toplam', list, g.subtotal, false); list = []; };
+    for (const r of rows) {
+      const key = str(fieldValue(r, g.field));
+      if (cur === null || key !== cur) {
+        flush();
+        cur = key;
+        const n = rows.filter((x) => str(fieldValue(x, g.field)) === key).length;
+        const text = g.label.replace(/\{value\}/g, key || '—').replace(/\{count\}/g, String(n));
+        items.push({ type: 'group', key, text: g.count && !g.label.includes('{count}') ? `${text} (${n})` : text, count: n, newPage: g.newPage, bookmark: g.bookmark });
+      }
+      list.push(r);
+    }
+    flush();
+  } else pushRows(rows);
+  if (form.totals && rows.length) sumItem('total', form.totals.label, rows, form.totals.fields, form.totals.count);
+  const geo = geometry(form);
+  const pages = paginate(items, geo.rows);
+  return { form, source: src, rows, items, pages, pageCount: pages.length, notes, geometry: geo };
+}
+
+/** Sayfalama: grup başlığı sayfa sonunda yalnız kalmaz; newPage grupları yeni sayfada başlar. Boş rapor bir sayfadır. */
+export function paginate(items, perPage) {
+  const n = Math.max(1, perPage | 0);
+  const pages = [[]];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    let page = pages[pages.length - 1];
+    const startNew = (it.type === 'group' && it.newPage && page.length) || page.length >= n || (it.type === 'group' && page.length >= n - 1 && i < items.length - 1 && page.length);
+    if (startNew) { page = []; pages.push(page); }
+    page.push(it);
+  }
+  return pages;
+}
+
+// ---------------------------------------------------------------- sayfa çizimi (ilkeller)
+
+/** Metni genişliğe sığdırır (sonuna "…") */
+export function fitText(s, pt, maxW, bold = false) {
+  s = str(s).replace(/\s*\n\s*/g, ' ');
+  if (maxW <= 0) return '';
+  if (textW(s, pt, bold) <= maxW) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (textW(s.slice(0, mid) + '…', pt, bold) <= maxW) lo = mid; else hi = mid - 1; }
+  return lo ? s.slice(0, lo).trimEnd() + '…' : '';
+}
+
+/** Alan değerlendirme bağlamı (rapor sayfası) */
+export function fieldContext(base, info) {
+  const b = base || {};
+  return {
+    ...b, now: b.now instanceof Date ? b.now : new Date(), file: b.file || { name: '', path: null }, project: b.project || {},
+    custom: { ...(b.custom || {}), RAPOR: info.title, RAPORADI: info.name, RAPORSAYFA: String(info.page), RAPORSAYFASAYISI: String(info.pages), KAYIT: String(info.records ?? '') },
+    sheet: { name: info.title, number: info.bookPage, count: info.bookPages }, scales: [],
+  };
+}
+const evalField = (tpl, ctx) => (tpl ? evaluateTemplate(tpl, ctx).text : '');
+
+/**
+ * Bir rapor sayfasının ilkelleri (mm): {t:'line', x1,y1,x2,y2,w} | {t:'text', x,y,s,pt,bold,align} | {t:'rect', x,y,w,h,fill}
+ * ve bağlantı alanları ({x,y,w,h, target: {sheet}|{bookPage}}), yer imi y'leri.
+ * @param {object} rep buildReport çıktısı
+ * @param {number} pi rapor içi sayfa indeksi
+ * @param {{base?, bookPage?, bookPages?}} o base: alan bağlamı (file, project, custom, now)
+ */
+export function drawPage(rep, pi, o = {}) {
+  const { form } = rep, g = rep.geometry;
+  const prims = [], links = [], marks = [];
+  const line = (x1, y1, x2, y2, w = 0.18) => prims.push({ t: 'line', x1, y1, x2, y2, w });
+  const text = (x, y, s, pt, opt = {}) => { if (s !== '' && s != null) prims.push({ t: 'text', x, y, s: str(s), pt, bold: !!opt.bold, align: opt.align || 'left' }); };
+  const ctx = fieldContext(o.base, { title: form.title, name: form.name, page: pi + 1, pages: rep.pageCount, records: rep.rows.length, bookPage: o.bookPage ?? pi + 1, bookPages: o.bookPages ?? rep.pageCount });
+  const { x0, x1, top, bottom } = g;
+  const fpt = form.page.fontPt, hpt = form.page.headPt;
+  const cap = (pt) => pt * CAP;
+  // çerçeve
+  if (form.frame.border) { line(x0, bottom, x1, bottom, 0.35); line(x1, bottom, x1, top, 0.35); line(x1, top, x0, top, 0.35); line(x0, top, x0, bottom, 0.35); }
+  // üst bilgi
+  const band = (y0, h, hf, pt) => {
+    const ty = y0 + (h - cap(pt)) / 2, w3 = (x1 - x0 - 4) / 3;
+    text(x0 + 2, ty, fitText(evalField(hf.left, ctx), pt, hf.center ? w3 : (x1 - x0 - 4) * 0.62), pt);
+    text((x0 + x1) / 2, ty, fitText(evalField(hf.center, ctx), pt, w3), pt, { align: 'center' });
+    text(x1 - 2, ty, fitText(evalField(hf.right, ctx), pt, hf.center ? w3 : (x1 - x0 - 4) * 0.36), pt, { align: 'right' });
+  };
+  if (g.headH) { band(top - g.headH, g.headH, form.header, 7.5); line(x0, top - g.headH, x1, top - g.headH, 0.25); }
+  if (g.titleH) {
+    const ty = top - g.headH - g.titleH + (g.titleH - cap(form.page.titlePt)) / 2;
+    text(x0 + 2, ty, fitText(form.title, form.page.titlePt, x1 - x0 - 24, true), form.page.titlePt, { bold: true });
+    if (rep.pageCount > 1) text(x1 - 2, ty, `${pi + 1}/${rep.pageCount}`, 7.5, { align: 'right' });
+  }
+  // tablo
+  const ws = columnWidths(form, g);
+  const pad = 1.2;
+  let y = g.tableTop;
+  const colX = [x0];
+  ws.forEach((w) => colX.push(colX[colX.length - 1] + w));
+  const cellText = (cells, y0, h, pt, bold) => cells.forEach((c, i) => {
+    const al = form.columns[i].align, w = ws[i] - pad * 2;
+    const s = fitText(c, pt, w, bold);
+    const tx = al === 'right' ? colX[i + 1] - pad : al === 'center' ? (colX[i] + colX[i + 1]) / 2 : colX[i] + pad;
+    text(tx, y0 + (h - cap(pt)) / 2, s, pt, { bold, align: al });
+  });
+  prims.push({ t: 'rect', x: x0, y: y - g.colH, w: x1 - x0, h: g.colH, fill: '0.86 0.9 0.96' });
+  line(x0, y, x1, y, 0.3);
+  cellText(form.columns.map((c) => c.header + (c.unit && !c.header.includes(c.unit) ? ` (${c.unit})` : '')), y - g.colH, g.colH, hpt, true);
+  y -= g.colH;
+  line(x0, y, x1, y, 0.3);
+  const page = rep.pages[pi] || [];
+  const rowTop = y;
+  page.forEach((it, k) => {
+    const yb = y - g.rowH;
+    if (it.type === 'group') {
+      prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: g.rowH, fill: '0.93 0.94 0.96' });
+      text(x0 + pad, yb + (g.rowH - cap(fpt)) / 2, fitText(it.text, fpt, x1 - x0 - pad * 2, true), fpt, { bold: true });
+      if (it.bookmark) marks.push({ title: it.text, y: y });
+      line(x0, yb, x1, yb, 0.15);
+    } else {
+      if (it.type === 'total' || it.type === 'subtotal') prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: g.rowH, fill: '0.95 0.95 0.95' });
+      else if (k % 2) prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: g.rowH, fill: '0.975 0.98 0.985' });
+      cellText(it.cells, yb, g.rowH, fpt, it.type !== 'row');
+      line(x0, yb, x1, yb, it.type === 'total' ? 0.3 : 0.12);
+      if (it.type === 'row') {
+        const r = it.row || {};
+        if (r._bookPage != null) links.push({ x: x0, y: yb, w: x1 - x0, h: g.rowH, target: { bookPage: r._bookPage } });
+        else form.columns.forEach((c, i) => {
+          if (c.link === 'sheet' && r.sheet) links.push({ x: colX[i], y: yb, w: ws[i], h: g.rowH, target: { sheet: r.sheet } });
+        });
+      }
+    }
+    y = yb;
+  });
+  if (!page.length) { text(x0 + pad, y - g.rowH + (g.rowH - cap(fpt)) / 2, form.empty, fpt); y -= g.rowH; line(x0, y, x1, y, 0.12); }
+  // sütun çizgileri (grup satırları dışında tam boy)
+  for (let i = 0; i < colX.length; i++) {
+    if (i === 0 || i === colX.length - 1) { line(colX[i], g.tableTop, colX[i], y, 0.25); continue; }
+    line(colX[i], g.tableTop, colX[i], rowTop, 0.15);
+    let yy = rowTop;
+    for (const it of page) { const yb = yy - g.rowH; if (it.type !== 'group') line(colX[i], yy, colX[i], yb, 0.15); yy = yb; }
+  }
+  // notlar (son sayfa)
+  if (pi === rep.pageCount - 1 && rep.notes.length) {
+    let ny = y - 3;
+    for (const t of rep.notes) {
+      if (ny - cap(7) < g.tableBottom + 1) break;
+      text(x0 + pad, ny - cap(7), fitText(`Not: ${t}`, 7, x1 - x0 - pad * 2), 7);
+      ny -= cap(7) * 1.8;
+    }
+  }
+  // alt bilgi + antet
+  if (g.footH) { const fy = bottom + g.tbH; line(x0, fy + g.footH, x1, fy + g.footH, 0.25); band(fy, g.footH, form.footer, 7); }
+  if (g.tbH) {
+    const tb = form.frame.titleBlock, tot = tb.reduce((s, c) => s + c.w, 0);
+    line(x0, bottom + g.tbH, x1, bottom + g.tbH, 0.3);
+    let x = x0;
+    tb.forEach((c, i) => {
+      const w = (c.w / tot) * (x1 - x0);
+      if (i) line(x, bottom, x, bottom + g.tbH, 0.2);
+      text(x + 1.5, bottom + g.tbH - 1.5 - cap(5.5), fitText(c.label, 5.5, w - 3), 5.5);
+      text(x + 1.5, bottom + 2.2, fitText(evalField(c.value, ctx), 8.5, w - 3, true), 8.5, { bold: true });
+      x += w;
+    });
+  }
+  return { W: g.W, H: g.H, prims, links, marks };
+}
+
+// ---------------------------------------------------------------- rapor kitabı (birleşik çıktı)
+
+/**
+ * Birden çok raporu tek kitapta birleştirir: [içindekiler] + raporlar + [paftalar]. İçindekiler sayfa numaraları ve
+ * bağlantıları kitap sayfasına göredir. Sayfa sayıları sabit satır yüksekliğinden önceden bilinir (tek geçiş yeter).
+ * @param {object[]} forms     rapor şablonları (sıralı)
+ * @param {object} ctx         veri bağlamı (buildReport)
+ * @param {{tocForm?, drawings?: {sheet, title, pageNo?}[], sources?}} opt  drawings: kitaba eklenecek paftalar (her biri 1 sayfa)
+ * @returns {{parts: {kind, title, rep?, start, count, sheet?}[], pageCount, outline, sheetPage: Map}}
+ */
+export function composeBook(forms, ctx = {}, opt = {}) {
+  const reps = forms.map((f) => buildReport(f, ctx, opt));
+  const drawings = (opt.drawings || []).filter((d) => d && d.sheet);
+  let tocRep = null, tocCount = 0;
+  const parts = [];
+  // önce içindekiler dışı parçaların sayfa sayıları; içindekiler satır sayısı onlardan bağımsız
+  const entries = [...reps.map((r) => ({ kind: 'Rapor', title: r.form.title, rep: r })), ...drawings.map((d) => ({ kind: 'Pafta', title: d.title || d.sheet, sheet: d.sheet, pageNo: d.pageNo }))];
+  if (opt.tocForm) {
+    const tmp = buildReport(opt.tocForm, { ...ctx, book: { toc: entries.map((e) => ({ title: e.title, kind: e.kind, page: 0 })) } }, opt);
+    tocCount = tmp.pageCount;
+  }
+  let p = tocCount;
+  for (const e of entries) { e.start = p; e.count = e.rep ? e.rep.pageCount : 1; p += e.count; }
+  const total = p;
+  const sheetPage = new Map(entries.filter((e) => e.sheet).map((e) => [e.sheet, e.start]));
+  if (opt.tocForm) {
+    const toc = entries.map((e) => ({ title: e.title, kind: e.kind, page: e.start + 1, designation: e.pageNo ? `/${e.pageNo}` : '', sheet: e.sheet || '', _bookPage: e.start }));
+    tocRep = buildReport(opt.tocForm, { ...ctx, book: { toc } }, opt);
+    parts.push({ kind: 'toc', title: tocRep.form.title, rep: tocRep, start: 0, count: tocRep.pageCount });
+  }
+  for (const e of entries) parts.push(e.rep ? { kind: 'report', title: e.title, rep: e.rep, start: e.start, count: e.count } : { kind: 'drawing', title: e.title, sheet: e.sheet, start: e.start, count: 1 });
+  return { parts, pageCount: total, sheetPage };
+}
+
+/** Kitap ana hattı (yer imleri): rapor başlıkları (grup başlıkları alt düzey), paftalar "Paftalar" altında */
+function bookOutline(parts, drawn) {
+  const out = [];
+  const draw = [];
+  for (const p of parts) {
+    if (p.kind === 'drawing') { draw.push({ title: p.title, page: p.start }); continue; }
+    const node = { title: p.title, page: p.start, children: [] };
+    for (const d of drawn.get(p) || []) for (const m of d.marks) node.children.push({ title: m.title, page: d.page, y: m.y * PT });
+    out.push(node);
+  }
+  if (draw.length) out.push({ title: 'Paftalar', page: draw[0].page, children: draw });
+  return out;
+}
+
+/**
+ * Kitabın PDF'i. drawingPages: paftaların çizdirilmiş sayfa nesneleri (pdf.js plotPages) — parts sırasıyla.
+ * @returns {Promise<Uint8Array>}
+ */
+export async function bookPdf(book, { base = null, title = 'VoltCAD rapor', drawingPages = [] } = {}) {
+  const all = [];
+  const drawn = new Map();
+  let di = 0;
+  for (const part of book.parts) {
+    if (part.kind === 'drawing') {
+      const pg = drawingPages[di++];
+      all.push(pg || await blankPage(part.title));
+      continue;
+    }
+    const pages = [];
+    for (let i = 0; i < part.rep.pageCount; i++) pages.push({ page: part.start + i, ...drawPage(part.rep, i, { base, bookPage: part.start + i + 1, bookPages: book.pageCount }) });
+    drawn.set(part, pages);
+    all.push(...await renderPrims(pages, book));
+  }
+  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn) });
+}
+
+/** Tek raporun PDF'i (kitap olmadan) */
+export async function reportPdf(rep, { base = null } = {}) {
+  return bookPdf({ parts: [{ kind: 'report', title: rep.form.title, rep, start: 0, count: rep.pageCount }], pageCount: rep.pageCount, sheetPage: new Map() }, { base, title: rep.form.title });
+}
+
+async function blankPage(title) {
+  const D = new PdfDoc({ W: 297, H: 210, chrome: false, title });
+  D.text(20, 105, `${title} — pafta çizdirilemedi`, 12);
+  return (await D.render()).pages[0];
+}
+
+/** İlkel sayfaları PDF sayfa nesnelerine çevirir (bağlantılar kitap sayfasına) */
+async function renderPrims(pages, book) {
+  if (!pages.length) return [];
+  const D = new PdfDoc({ W: pages[0].W, H: pages[0].H, chrome: false, margin: [0, 0, 0, 0] });
+  pages.forEach((pg, i) => {
+    if (i) D.newPage();
+    for (const p of pg.prims) {
+      if (p.t === 'rect') D.rect(p.x, p.y, p.w, p.h, p.fill);
+      else if (p.t === 'line') D.line(p.x1, p.y1, p.x2, p.y2, p.w);
+      else if (p.t === 'text') D.text(p.x, p.y, p.s, p.pt, { bold: p.bold, align: p.align });
+    }
+    for (const l of pg.links) {
+      const target = l.target.bookPage != null ? l.target.bookPage : book.sheetPage?.get(l.target.sheet);
+      if (Number.isInteger(target) && target !== pg.page) D.link(l.x, l.y, l.w, l.h, { page: target - pages[0].page });
+    }
+  });
+  // bağlantı hedefleri kitaptaki mutlak sayfaya kaydırılır (render pageOffset)
+  return (await D.render(pages[0].page)).pages;
+}
+
+// ---------------------------------------------------------------- çizim paftası (LINE / TEXT)
+
+/**
+ * Sayfa ilkellerini kâğıt alanı varlıklarına çevirir (mm = kâğıt birimi). Dolgular çizilmez (yalnız çizgi ve yazı).
+ * @returns {object[]} LINE / TEXT varlıkları (katman REPORT_LAYER)
+ */
+export function pageEntities(pg, layer = REPORT_LAYER) {
+  const E = [];
+  for (const p of pg.prims) {
+    // kalın çizgiler (çerçeve, başlık) 0,35 mm: lineweight LW_TABLE indeksi 9 (src/geometry.js); ötekiler katmandan
+    if (p.t === 'line') E.push({ type: 'LINE', layer, colorIndex: 256, ...(p.w >= 0.25 ? { lineweight: 9 } : {}), startPoint: { x: +p.x1.toFixed(4), y: +p.y1.toFixed(4), z: 0 }, endPoint: { x: +p.x2.toFixed(4), y: +p.y2.toFixed(4), z: 0 } });
+    else if (p.t === 'text') {
+      const ha = p.align === 'right' ? 2 : p.align === 'center' ? 1 : 0;
+      const pt = { x: +p.x.toFixed(4), y: +p.y.toFixed(4), z: 0 };
+      E.push({ type: 'TEXT', layer, colorIndex: 256, text: p.s, startPoint: pt, endPoint: pt, textHeight: +(p.pt * CAP).toFixed(3), rotation: 0, xScale: 1, halign: ha, valign: 0 });
+    }
+  }
+  return E;
+}
+
+/** Raporun tüm sayfaları → pafta tanımları [{name, W, H, entities}] */
+export function reportLayouts(rep, { base = null, prefix = null } = {}) {
+  const pre = prefix || `RAPOR ${rep.form.id.toUpperCase()}`;
+  const out = [];
+  for (let i = 0; i < rep.pageCount; i++) {
+    const pg = drawPage(rep, i, { base });
+    out.push({ name: rep.pageCount > 1 ? `${pre} ${i + 1}` : pre, W: pg.W, H: pg.H, entities: pageEntities(pg) });
+  }
+  return out;
+}
+/** Rapor paftası adı mı (yeniden üretimde eskiler silinir) */
+export const isReportLayoutName = (name, rep, prefix = null) => {
+  const pre = prefix || `RAPOR ${rep.form.id.toUpperCase()}`;
+  return name === pre || new RegExp(`^${pre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`).test(String(name));
+};
+
+/**
+ * Pafta üretilmiş bir rapor paftası mı? Öncelik `_vcReport` işaretidir (.vcad'de korunur). İşaret yoksa (DXF/DWG'den
+ * yeniden açılmış) ad yedeği yalnız bilinen şablon kimliklerinin ad deseniyle (`RAPOR <KİMLİK>[ n]`) ve içerik
+ * rapor paftasına benziyorsa geçerlidir: görünüm penceresi yok, tüm varlıklar REPORT_LAYER katmanında. Böylece kullanıcının
+ * "RAPOR 1" gibi adlandırdığı çizim paftaları rapor sayılmaz (kitaptan düşmez, yeniden üretimde silinmez).
+ * @param {object} L pafta
+ * @param {Iterable<string>} ids bilinen şablon kimlikleri (ad yedeği için; yoksa yalnız işaret)
+ */
+export function isGeneratedReportLayout(L, ids = null) {
+  if (!L) return false;
+  if (L._vcReport) return true;
+  if (!ids) return false;
+  const name = String(L.name || '');
+  let hit = false;
+  for (const id of ids) if (id && isReportLayoutName(name, null, `RAPOR ${String(id).toUpperCase()}`)) { hit = true; break; }
+  if (!hit) return false;
+  if ((L.viewports || []).length) return false;
+  // kâğıt dokümanı açılmışsa güncel varlıklar oradadır (öğe sarmalayıcısı {e})
+  const ents = L._doc?.items ? [...L._doc.items.values()].map((it) => it?.e || it) : L.entities || [];
+  return ents.length > 0 && ents.every((e) => e && e.layer === REPORT_LAYER);
+}
+
+// ---------------------------------------------------------------- tablo dışa aktarma
+
+/** Rapor → tablo satırları (başlık + veri + grup/ara toplam satırları); dışa aktarma için ham değerler */
+export function reportTable(rep, { groups = true } = {}) {
+  const cols = rep.form.columns;
+  const head = cols.map((c) => c.header + (c.unit && !c.header.includes(c.unit) ? ` (${c.unit})` : ''));
+  const rows = [head], styles = {};
+  for (const it of rep.items) {
+    if (it.type === 'group') { if (!groups) continue; styles[rows.length] = 2; rows.push([it.text]); }
+    else if (it.type === 'row') rows.push(it.raw.slice());
+    else { styles[rows.length] = 1; rows.push(it.raw.map((v) => v ?? '')); }
+  }
+  return { rows, styles, widths: cols.map((c) => Math.max(6, Math.round(c.w * 0.9))) };
+}
+/** Raporlar → XLSX baytları (rapor başına bir sayfa) */
+export function reportsXlsx(reps, meta = {}) {
+  return writeXlsx(reps.map((rep) => {
+    const t = reportTable(rep);
+    const rows = t.rows.slice();
+    if (rep.notes.length) { rows.push([]); for (const n of rep.notes) rows.push([`Not: ${n}`]); }
+    return { name: rep.form.title || rep.form.name, rows, header: 1, widths: t.widths, styles: t.styles, autoFilter: !rep.form.groupBy };
+  }), meta);
+}
+/** Rapor → CSV metni (';' ayırıcı, BOM) */
+export function reportCsv(rep, opt = {}) {
+  const t = reportTable(rep, opt);
+  const rows = t.rows.slice();
+  if (rep.notes.length) { rows.push([]); for (const n of rep.notes) rows.push(['Not', n]); }
+  return toCsv(rows, opt);
+}
+
+/**
+ * İçe aktarılan basit tablo (ilk satır başlık) → {form, table}: "table" kaynağıyla rapor/pafta üretmek için.
+ * Sütun genişliği içerikten; sayısal sütunlar sağa yaslanır.
+ */
+export function tableReport(rows, { title = 'TABLO', name = 'İçe aktarılan tablo', landscape = null } = {}) {
+  const list = (rows || []).filter((r) => Array.isArray(r));
+  const head = (list[0] || []).map((h, i) => str(h).trim() || `Sütun ${i + 1}`);
+  const body = list.slice(1);
+  const n = body.reduce((m, r) => (r.length > m ? r.length : m), Math.max(head.length, 1)); // büyük tablolarda yayma (spread) argüman sınırını aşar
+  while (head.length < n) head.push(`Sütun ${head.length + 1}`);
+  const table = body.map((r) => Object.fromEntries(head.map((_, i) => [`c${i}`, r[i] ?? ''])));
+  const numeric = head.map((_, i) => body.length > 0 && body.every((r) => r[i] === '' || r[i] == null || typeof r[i] === 'number'));
+  const widths = head.map((h, i) => clamp(Math.max(str(h).length, ...body.slice(0, 200).map((r) => str(r[i]).length)) + 2, 6, 60));
+  const tot = widths.reduce((s, w) => s + w, 0);
+  const { form } = normalizeForm({
+    id: 'tablo', name, title, source: 'table',
+    page: { paper: 'A4', landscape: landscape ?? tot > 110, rowH: 5.5, fontPt: 7.5, headPt: 7.5 },
+    frame: { titleBlock: [] },
+    columns: head.map((h, i) => ({ field: `c${i}`, header: h, w: widths[i], align: numeric[i] ? 'right' : 'left' })),
+  });
+  return { form, table };
+}
+
+// ---------------------------------------------------------------- çizim paftası çizdirme yardımcıları (PUBLISH ile aynı kurallar)
+
+/** Kâğıt boyutu seçimi: w × h (mm) içeriği alan en küçük A serisi kâğıt */
+export function paperFor(w, h) {
+  const land = w >= h;
+  const big = Math.max(w, h), small = Math.min(w, h);
+  for (const k of ['A4', 'A3', 'A2', 'A1', 'A0']) { const [a, b] = PAPERS[k]; if (a >= big - 0.5 && b >= small - 0.5) return { paper: k, landscape: land }; }
+  return { paper: 'A0', landscape: land };
+}
+/** Paftanın çizdirme penceresi: içerik + görünüm pencereleri; pafta sınırları içeriği kapsıyorsa sınırlar (main.js layoutLimits ile aynı) */
+export function layoutWindow(L, pd) {
+  let b = pd?.extents ? pd.extents(false) : null;
+  const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
+  for (const vp of L.viewports || []) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  if (L.min && L.max && L.max.x > L.min.x && L.max.y > L.min.y) {
+    const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
+    if (!b || (lim[0] <= b[0] + 1e-6 && lim[1] <= b[1] + 1e-6 && lim[2] >= b[2] - 1e-6 && lim[3] >= b[3] - 1e-6)) return lim;
+  }
+  return b || [0, 0, 420, 297];
+}
+
+// ---------------------------------------------------------------- revizyon listesi verisi
+
+/** Revizyon kaydını doğrular */
+export function normalizeRevision(r) {
+  if (!isObj(r)) return null;
+  const rev = str(r.rev).trim().slice(0, 16);
+  if (!rev) return null;
+  return { rev, date: str(r.date).trim().slice(0, 32), desc: str(r.desc).slice(0, 400), by: str(r.by).slice(0, 60), checked: str(r.checked).slice(0, 60), approved: str(r.approved).slice(0, 60) };
+}
+/** Tablo satırları (XLSX/CSV içe aktarma) → revizyon kayıtları. Başlık satırı tanınırsa sütunlar eşlenir. */
+export function revisionsFromTable(rows) {
+  const list = (rows || []).filter((r) => Array.isArray(r) && r.some((c) => str(c).trim()));
+  if (!list.length) return [];
+  const keys = { rev: /^rev/i, date: /tarih|date/i, desc: /a[cç][ıi]klama|desc|konu/i, by: /haz[ıi]rlayan|by|[çc]izen/i, checked: /kontrol|check/i, approved: /onay|appr/i };
+  const head = list[0].map((c) => str(c));
+  const map = {};
+  for (const [k, rx] of Object.entries(keys)) { const i = head.findIndex((h) => rx.test(h)); if (i >= 0) map[k] = i; }
+  const hasHead = map.rev != null;
+  const order = ['rev', 'date', 'desc', 'by', 'checked', 'approved'];
+  const body = hasHead ? list.slice(1) : list;
+  return body.map((r) => normalizeRevision(Object.fromEntries(order.map((k, i) => [k, r[hasHead ? map[k] ?? -1 : i] ?? ''])))).filter(Boolean);
+}

@@ -309,7 +309,7 @@ print(json.dumps({"errors": [str(x.message) for x in auditor.errors], "fixes": [
 test('DXF 2004: WIPEOUT LibreDWG ile geri okunur, maske ve çerçeve ilkelleri oluşur', async () => {
   const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
   const { normalizeLibredwg } = await import('../src/normalize.js');
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = Buffer.from(writeDxf2004(wipeoutDoc()));
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
   const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);

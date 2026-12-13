@@ -1,0 +1,144 @@
+VoltCAD patches for LibreDWG 0.14 (tag 0.14, commit d9468ae9), DXF -> DWG R2000 path only.
+Each fixes a loss measured when converting VoltCAD DXF 2004 output with dxf2dwg --as r2000
+(see docs/features/dwgwrite.md). License: GPL-3.0-or-later, same as LibreDWG.
+
+1. common_entity_data.spec / common_entity_handle_data.spec — block entity mode.
+   The DXF importer keeps entities of ordinary block definitions as entmode 3 and the
+   encoder wrote it verbatim. ODA "Open Design Specification for .dwg files" v5.4.1,
+   20.4.1: entmode 11 is "Not used"; BLOCK, ENDBLK and the defining entities of all block
+   defs except *MODEL_SPACE/*PAPER_SPACE are 00 with the owner handle present.
+   Effect without patch: readers (libredwg-web) put ATTDEFs of blocks into model space.
+2. dynapi.c — MTEXT DXF codes. rect_width was mapped to DXF 40 and rect_height to 41
+   (taken from the R2018 annotative sub-object), so the DXF importer stored the text
+   height (40) as rect_width and the text height became 0. DXF reference MTEXT:
+   40 = nominal (initial) text height, 41 = reference rectangle width; ODA spec 20.4.46:
+   rect height = 46 (R2007+).
+3. encode.c dwg_set_dataflags — TEXT/ATTRIB/ATTDEF alignment point. Bit 0x02 ("alignment
+   point absent") was set whenever 11 == 10, also for justified text (72/73 != 0), where
+   the alignment point is the one that is used (DXF reference TEXT, group 11); readers then
+   got (0,0). Keep it for justified text.
+4. in_dxf.c add_SPLINE — a spline given only by fit points (73 = 0, 74 > 0) is stored as
+   fit data (scenario 2); before, scenario 1 was kept and the fit points were dropped.
+5. dwg.spec DIMENSION_ORDINATE — ODA spec 20.4.23 "Flags 2": lowest bit is bit 6 (64)
+   of the DXF 70 group (X-type ordinate). The DXF importer never set it.
+6. in_dxf.c dxf_read_string — performance only, output unchanged: memBEGINc (s, "\\M+")
+   called strlen () on the remainder of the DXF buffer for every character of every
+   string value (quadratic). Measured on a 4000-entity / 1 MB DXF: native 1.1 s -> 0.12 s,
+   WebAssembly 17 s -> see docs (musl strlen is byte-wise).
+
+diff --git a/src/common_entity_data.spec b/src/common_entity_data.spec
+index f537a5f2..366359b0 100644
+--- a/src/common_entity_data.spec
++++ b/src/common_entity_data.spec
+@@ -367,6 +367,17 @@
+ 
+   SINCE (R_13b1) {
+     // TODO: r13-r14: 6B flags + 6B common params
++#ifdef IS_ENCODER
++    // VoltCAD patch: DXF import keeps block entities as entmode 3, but in
++    // R13+ DWG the value 11 is "not used" (ODA spec 20.4.1): block entities
++    // are written as 00 with the owner handle present (as AutoCAD does).
++    if (_ent->entmode == 3 && _ent->ownerhandle)
++      {
++        bit_write_BB (dat, 0);
++        LOG_TRACE ("entmode: 0 [BB 0] (internal 3, owner handle follows)\n");
++      }
++    else
++#endif
+     FIELD_BB (entmode, 0);
+     FIELD_BL (num_reactors, 0); // ODA bug: BB as BS
+   }
+diff --git a/src/common_entity_handle_data.spec b/src/common_entity_handle_data.spec
+index a0dffb7a..2da0744f 100644
+--- a/src/common_entity_handle_data.spec
++++ b/src/common_entity_handle_data.spec
+@@ -22,7 +22,12 @@
+   ENT_REACTORS (4)
+   ENT_XDICOBJHANDLE (3)
+ #endif
+-  if (FIELD_VALUE (entmode) == 0)
++  if (FIELD_VALUE (entmode) == 0
++#ifdef IS_ENCODER
++      // VoltCAD patch: see common_entity_data.spec (entmode 3 -> 0)
++      || (FIELD_VALUE (entmode) == 3 && _ent->ownerhandle)
++#endif
++  )
+     {
+       FIELD_HANDLE (ownerhandle, 4, 330);
+     }
+diff --git a/src/dwg.spec b/src/dwg.spec
+index 14d48714..cb70d075 100644
+--- a/src/dwg.spec
++++ b/src/dwg.spec
+@@ -1727,6 +1727,12 @@ DWG_ENTITY (DIMENSION_ORDINATE)
+     FIELD_3BD (def_pt, 0);
+     FIELD_3BD (feature_location_pt, 13);
+     FIELD_3BD (leader_endpt, 14);
++#ifdef IS_ENCODER
++    // VoltCAD patch: ODA spec 20.4.23 "Flags 2": lowest bit = bit 6 (64)
++    // of the DXF 70 group (X-type ordinate); not set by the DXF importer.
++    if (dat->opts & DWG_OPTS_INDXF)
++      FIELD_VALUE (flag2) = (FIELD_VALUE (flag) & 64) ? 1 : 0;
++#endif
+     FIELD_RC (flag2, 0);
+   }
+   DECODER {
+diff --git a/src/dynapi.c b/src/dynapi.c
+index 26b8be27..1039745b 100644
+--- a/src/dynapi.c
++++ b/src/dynapi.c
+@@ -2681,9 +2681,9 @@ static const Dwg_DYNAPI_field _dwg_MTEXT_fields[] = {
+   { "x_axis_dir",	"3BD", sizeof (BITCODE_3BD),  OFF (struct _dwg_entity_MTEXT, x_axis_dir),
+     1,0,0, 11 },
+   { "rect_height",	"BD", sizeof (BITCODE_BD),  OFF (struct _dwg_entity_MTEXT, rect_height),
+-    0,0,0, 41 },
++    0,0,0, 46 },
+   { "rect_width",	"BD", sizeof (BITCODE_BD),  OFF (struct _dwg_entity_MTEXT, rect_width),
+-    0,0,0, 40 },
++    0,0,0, 41 },
+   { "text_height",	"BD", sizeof (BITCODE_BD),  OFF (struct _dwg_entity_MTEXT, text_height),
+     0,0,0, 40 },
+   { "attachment",	"BS", sizeof (BITCODE_BS),  OFF (struct _dwg_entity_MTEXT, attachment),
+diff --git a/src/encode.c b/src/encode.c
+index e394d128..b15c515a 100644
+--- a/src/encode.c
++++ b/src/encode.c
+@@ -8136,8 +8136,9 @@ dwg_set_dataflags (Dwg_Object *obj)
+   if (_obj->elevation != 0.0)                                                 \
+     _obj->dataflags &= ~1;                                                    \
+   if (_obj->alignment_pt.x != _obj->ins_pt.x                                  \
+-      || _obj->alignment_pt.y != _obj->ins_pt.y)                              \
+-    _obj->dataflags &= ~2;                                                    \
++      || _obj->alignment_pt.y != _obj->ins_pt.y                               \
++      || _obj->horiz_alignment != 0 || _obj->vert_alignment != 0)             \
++    _obj->dataflags &= ~2; /* VoltCAD patch: keep 11 for justified text */    \
+   if (_obj->oblique_angle != 0.0)                                             \
+     _obj->dataflags &= ~4;                                                    \
+   if (_obj->rotation != 0.0)                                                  \
+diff --git a/src/in_dxf.c b/src/in_dxf.c
+index 7e6b98ff..560eb0f1 100644
+--- a/src/in_dxf.c
++++ b/src/in_dxf.c
+@@ -658,7 +658,10 @@ dxf_read_string (Bit_Chain *dat, char **string)
+            dat->byte++)
+         {
+           char *s = (char *)&dat->chain[dat->byte];
+-          if (memBEGINc (s, "\\M+") && s[3] >= '1' && s[3] <= '5')
++          // VoltCAD patch: memBEGINc () ran strlen () over the rest of the
++          // file for every character (quadratic); compare bounded instead.
++          if (dat->size - dat->byte > 3 && s[0] == '\\' && s[1] == 'M'
++              && s[2] == '+' && s[3] >= '1' && s[3] <= '5')
+             {
+               const Dwg_Codepage mif_tbl[]
+                   = { CP_UNDEFINED, CP_ANSI_932,  CP_ANSI_950,
+@@ -7863,6 +7866,10 @@ add_SPLINE (Dwg_Entity_SPLINE *restrict o, Bit_Chain *restrict dat,
+         }
+       j = 0;
+       // o->scenario = 2;
++      // VoltCAD patch: a spline given only by fit points (73 = 0) is stored
++      // as fit data (scenario 2), otherwise the fit points were dropped.
++      if (!o->num_ctrl_pts && o->num_fit_pts)
++        o->scenario = 2;
+       o->flag |= 1024;
+       LOG_TRACE ("SPLINE.num_fit_pts = %d [BS 74]\n", o->num_fit_pts);
+       return 1; // found

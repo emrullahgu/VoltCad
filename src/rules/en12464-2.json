@@ -1,0 +1,45 @@
+{
+  "_aciklama": "EN 12464-2 dış çalışma alanları ve CIE 150 / EN 12464-2 ışık kirliliği (rahatsız edici ışık) için VoltCAD kural ŞABLONU (src/light/outdoor.js ve src/light/obtrusive.js okur). Standart metni ve sınır tabloları AKTARILMAMIŞTIR. Çevre bölgesi sınır değerleri bilerek BOŞ (null) bırakılmıştır: kullanıcı lisanslı TS EN 12464-2 / CIE 150 nüshasından girer ya da JSON olarak içe aktarır; ardından \"dogrulandi\": true yapılır. Görev profilleri yalnız KURGUSAL ÖRNEKTİR (ornek: true). Madde numaraları araştırma belgesine (docs/arastirma/2026-11-30-dialux-relux-entegrasyonu.md §3, §9) göredir ve doğrulanmalıdır.",
+  "surum": 1,
+  "etiket": "VoltCAD dış alan kural şablonu (doğrulanmamış)",
+  "kaynak_madde": "EN 12464-2:2014 (dış çalışma alanları); CIE 112:1994 (GR); CIE 150:2017 (rahatsız edici ışık) — madde numaraları doğrulanmalı",
+  "dogrulandi": false,
+  "izgara": {
+    "madde": "EN 12464-2 ızgara kuralı (EN 12464-1 ile aynı bağıntı) — madde numarası doğrulanmalı",
+    "katsayi": 0.2,
+    "taban": 5,
+    "p_ust_sinir_m": 10,
+    "en_boy_orani_ust": 2,
+    "kenar_bandi_m": 0,
+    "not": "p = katsayi · taban^log10(d), d: hesap alanının uzun kenarı [m]; p bir üst sınırdır. Dış alanda varsayılan kenar bandı 0'dır."
+  },
+  "gr": {
+    "madde": "CIE 112:1994 (GR yöntemi); EN 12464-2 kamaşma maddesi — doğrulanmalı",
+    "us": 0.9,
+    "us_dogrulandi": false,
+    "goz_yuksekligi_m": 1.5,
+    "bakis_asagi_derece": 2,
+    "theta_min_derece": 1.5,
+    "theta_max_derece": 60,
+    "aci_adimi_derece": 45,
+    "lve_katsayi": 0.035,
+    "not": "GR = 27 + 24·log10(Lvl / Lve^us); Lvl = 10·Σ E_göz,i / θi² (θ derece), Lve = lve_katsayi · ρ · E_hav / π. Üs 0,9 araştırma belgesine göredir; 0,8 olduğu da bildirilmektedir — CIE 112 metninden DOĞRULANMALI (DR §9)."
+  },
+  "profiller": [
+    { "ref": "ORNEK-D1", "ad": "Örnek dış görev profili D1 (kurgusal, doğrulanmamış)", "Em": 20, "Uo": 0.25, "GRL": 55, "Ra": 20, "ornek": true },
+    { "ref": "ORNEK-D2", "ad": "Örnek dış görev profili D2 (kurgusal, doğrulanmamış)", "Em": 50, "Uo": 0.4, "GRL": 50, "Ra": 20, "ornek": true },
+    { "ref": "ORNEK-D3", "ad": "Örnek dış görev profili D3 (kurgusal, doğrulanmamış)", "Em": 100, "Uo": 0.4, "GRL": 45, "Ra": 60, "ornek": true }
+  ],
+  "isik_kirliligi": {
+    "madde": "CIE 150:2017 (çevre bölgeleri ve sınırlar); EN 12464-2:2014 rahatsız edici ışık maddesi — doğrulanmalı",
+    "dogrulandi": false,
+    "not": "Sınır değerleri kullanıcı girer (null: denetim yapılmaz). Ev: mülk penceresinde düşey aydınlık düzeyi [lx]; I: rahatsızlık doğabilecek yöne her kaynağın ışık şiddeti [cd]; ULR: tesisin yukarı ışık oranı (kurulu duruşta yatayın üstüne çıkan akı / armatür akısı). 'once' / 'sonra': gece kısıtlama saatinden (curfew) önce / sonra.",
+    "bolgeler": [
+      { "kod": "E0", "ad": "Korunan karanlık alan (ör. karanlık gökyüzü parkı)", "Ev_once": null, "Ev_sonra": null, "I_once": null, "I_sonra": null, "ULR": null },
+      { "kod": "E1", "ad": "Doğal, çok karanlık çevre", "Ev_once": null, "Ev_sonra": null, "I_once": null, "I_sonra": null, "ULR": null },
+      { "kod": "E2", "ad": "Kırsal, düşük parlaklıklı çevre", "Ev_once": null, "Ev_sonra": null, "I_once": null, "I_sonra": null, "ULR": null },
+      { "kod": "E3", "ad": "Banliyö, orta parlaklıklı çevre", "Ev_once": null, "Ev_sonra": null, "I_once": null, "I_sonra": null, "ULR": null },
+      { "kod": "E4", "ad": "Kent merkezi, yüksek parlaklıklı çevre", "Ev_once": null, "Ev_sonra": null, "I_once": null, "I_sonra": null, "ULR": null }
+    ]
+  }
+}

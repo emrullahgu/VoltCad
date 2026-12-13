@@ -1,60 +1,148 @@
 // Pano hesap cetveli ve tek hat şeması üretimi
 import { voltageDrop, minSection } from './calc.js';
-import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS } from './ampacity.js';
-import { selectivity } from './selectivity.js';
-import { projectShortCircuit } from './sc60909.js';
+import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS, hasTable, isBuried, CMIN, GROUP_MODES } from './ampacity.js';
+import { selectivity, MAG } from './selectivity.js';
+import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
+import { panelTopology } from './netgraph.js';
+import { rowRuleHits } from './rules/panel-rows.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
 export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
 
+// ---- Devre türü ve gerilim düşümü sınırları ----
+// Devre türüne göre %e sınırı (pano içi, devre). Varsayılanlar Elektrik İç Tesisleri Yönetmeliği'ndeki sayaçtan sonraki
+// değerlerdir (aydınlatma ve priz %1,5; motor ve diğer güç/ısıtma %3); proje şartnamesine göre değiştirilebilir.
+// Kaynaktan toplam Σ%e: besleme şekline göre hazır değerler (sayaçtan: 1,5 / 3; kendi trafosunun AG çıkışından: 6,5 / 8)
+// veya pano alanındaki "Σ%e sınırı" (girilmişse tüm devre türleri için o kullanılır).
+export const KINDS = { aydinlatma: 'Aydınlatma', priz: 'Priz', motor: 'Motor', diger: 'Diğer güç / ısıtma' };
+export const SUPPLY = {
+  sayac: { label: 'Sayaçtan (AG şebeke aboneliği)', aydinlatma: 1.5, priz: 1.5, motor: 3, diger: 3 },
+  trafo: { label: 'Kendi trafosunun AG çıkışından', aydinlatma: 6.5, priz: 6.5, motor: 8, diger: 8 },
+};
+export const VD_DEFAULTS = { limitLight: 1.5, limitSocket: 1.5, limitMotor: 3, limit: 3 };
+export const ETA_DEFAULT = 0.85; // motor verimi girilmemişse kabul (güvenli taraf: akımı büyütür)
+export const KST_DEFAULT = 7; // motor kalkış akımı oranı Ist/In (doğrudan yol verme) girilmemişse kabul
+export const RCD_TYPES = ['AC', 'A', 'F', 'B'];
+
+/** Devre türü: c.kind; yoksa açıklamadan tahmin */
+export function kindOf(c) {
+  if (c.kind && KINDS[c.kind]) return c.kind;
+  const d = String(c.desc || '').toLocaleLowerCase('tr');
+  if (/aydınlat|aydinlat|armatür|armatur|lamba|spot|projektör|ışık|isik|led/.test(d)) return 'aydinlatma';
+  if (/motor|pompa|fan|kompresör|kompresor|asansör|asansor|vantilatör|aspiratör/.test(d)) return 'motor';
+  if (/priz/.test(d)) return 'priz';
+  return 'diger';
+}
+const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
+/** Satırın devre (%e) ve kaynaktan toplam (Σ%e) sınırları */
+export function rowLimits(pn, row) {
+  const kind = row.virtual ? 'besleme' : kindOf(row);
+  const lim = kind === 'aydinlatma' ? numOr(pn.limitLight, VD_DEFAULTS.limitLight)
+    : kind === 'priz' ? numOr(pn.limitSocket, VD_DEFAULTS.limitSocket)
+      : kind === 'motor' ? numOr(pn.limitMotor, VD_DEFAULTS.limitMotor) : numOr(pn.limit, VD_DEFAULTS.limit);
+  let limT = +pn.limitTotal > 0 ? +pn.limitTotal : null;
+  const sup = SUPPLY[pn.supply];
+  if (limT == null && sup) limT = sup[kind === 'besleme' ? 'diger' : kind];
+  return { kind, lim, limT };
+}
+/** KAK tanımı (yoksa null) */
+export const rcdOf = (c) => (c.rcd ? { IdN: +c.rcdIdn > 0 ? +c.rcdIdn : 30, type: RCD_TYPES.includes(c.rcdType) ? c.rcdType : 'A' } : null);
+export const rcdLabel = (c) => { const r = rcdOf(c); return r ? `${r.IdN} mA ${r.type}` : ''; };
+/** Ana (yangın) KAK etiketi */
+export const mainRcdLabel = (pn) => (+pn.mainRcd > 0 ? `${+pn.mainRcd} mA ${RCD_TYPES.includes(pn.mainRcdType) ? pn.mainRcdType : 'A'}` : '');
+
+/** Elektriksel güç: motorda P mil gücüdür, Pel = P / η */
+export function electricalP(c, kind = kindOf(c)) {
+  const P = +c.P || 0;
+  if (kind !== 'motor' || c.virtual) return { Pel: P, eta: null, etaAssumed: false };
+  const e = +c.eta > 0 && +c.eta <= 1 ? +c.eta : null;
+  return { Pel: P / (e ?? ETA_DEFAULT), eta: e ?? ETA_DEFAULT, etaAssumed: e == null };
+}
+
+/**
+ * Motor devresi kalkış kontrolü (doğrudan yol verme): Ist = kst · Ib.
+ * MCB ani açmama sınırı (IEC 60898-1: B 3·In, C 5·In, D 10·In) kalkış akımının en az 1,2 katı olmalı (asimetrik ilk tepe payı, kabul).
+ * MCB motoru aşırı yüke karşı korumaz: termik röle veya motor koruma şalteri (IEC 60947-4-1) gerekir.
+ */
+export function motorCheck(row) {
+  const kst = +row.kst > 0 ? +row.kst : KST_DEFAULT;
+  const Ist = kst * (row.I || 0);
+  const m1 = (MAG[row.curve] || MAG.B)[0];
+  const noTrip = m1 * (row.InUsed || 0);
+  const ok = noTrip >= 1.2 * Ist - 1e-9;
+  return { kst, Ist, noTrip, ok, kstAssumed: !(+row.kst > 0) };
+}
+
 export function newPanel() {
   return {
-    name: 'TP-1', U: 400, U1: 230, ks: 0.7, x: 0.08, limit: 3, method: 'C', ambient: 30, group: 1, groupMode: 'bunch', Ze: '', Ik3: '', Icn: 6,
+    name: 'TP-1', U: 400, U1: 230, ks: 0.7, x: 0.08, ...VD_DEFAULTS, supply: 'trafo', limitTotal: '', method: 'C', ambient: 30, group: 1, groupMode: 'bunch',
+    groundTemp: 20, ksoil: '', kgBuried: '', Ze: '', Ik3: '', Icn: 6, mainRcd: '', mainRcdType: 'A',
     feeder: { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' },
     circuits: [
-      { no: '1', desc: 'Aydınlatma', phase: 'L1', P: 0.8, cos: 0.95, L: 25, cable: 'NYM 3x1,5', S: 1.5, curve: 'B', In: 0, rcd: false },
-      { no: '2', desc: 'Priz', phase: 'L2', P: 2.0, cos: 0.9, L: 30, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true },
-      { no: '3', desc: 'Klima', phase: 'L3', P: 2.5, cos: 0.85, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'C', In: 0, rcd: true },
-      { no: '4', desc: 'Motor / pompa', phase: '3F', P: 5.5, cos: 0.85, L: 40, cable: 'NYY 4x4', S: 4, curve: 'C', In: 0, rcd: false },
+      { no: '1', desc: 'Aydınlatma', kind: 'aydinlatma', phase: 'L1', P: 0.8, cos: 0.95, L: 25, cable: 'NYM 3x1,5', S: 1.5, curve: 'B', In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' },
+      { no: '2', desc: 'Priz', kind: 'priz', phase: 'L2', P: 2.0, cos: 0.9, L: 25, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' },
+      { no: '3', desc: 'Klima', kind: 'diger', phase: 'L3', P: 2.5, cos: 0.85, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'C', In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' },
+      { no: '4', desc: 'Motor / pompa', kind: 'motor', phase: '3F', P: 5.5, eta: 0.89, kst: 7, cos: 0.85, L: 40, cable: 'NYY 4x4', S: 4, curve: 'D', In: 0, rcd: false },
     ],
   };
 }
 
 const nextRating = (I) => RATINGS.find((r) => r >= I - 1e-9) ?? null;
 
+// ---- d2z/demand ----
+// Talep katsayısı kancası (src/demand.js makePanelDemandHook, src/ext/demand.js TALEP kaydeder).
+// fn(pn, rows) → {Pt, cos, k, …} | null. Kayıt yoksa ya da null dönerse (profil seçilmemiş) Pt = Pk · ks (eski davranış).
+let panelDemandFn = null;
+export function setPanelDemand(fn) { const prev = panelDemandFn; panelDemandFn = typeof fn === 'function' ? fn : null; return () => { if (panelDemandFn === fn) panelDemandFn = prev; }; }
+function panelDemandOf(pn, rows) {
+  if (!panelDemandFn) return null;
+  try { const r = panelDemandFn(pn, rows); return r && Number.isFinite(r.Pt) && Number.isFinite(r.k) ? r : null; } catch (err) { console.warn('Talep katsayısı kancası', err); return null; }
+}
+
 /** Devre ve pano sonuçları */
 export function computePanel(pn, virtual = []) {
   const rows = [...pn.circuits, ...virtual].map((c) => {
     const three = c.phase === '3F';
-    const r = voltageDrop({ phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: +c.P || 0, cosphi: +c.cos || 1, L: +c.L || 0, S: +c.S || 1.5, mat: c.mat || 'Cu', x: pn.x });
+    const { kind, lim, limT } = rowLimits(pn, c);
+    const pe = electricalP(c, kind);
+    const np = Math.max(1, Math.round(+c.n || 1)); // paralel kablo sayısı (d2w/dimension; yoksa 1 — eski sonuçlar aynı)
+    const vdIn = { phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: pe.Pel, cosphi: +c.cos || 1, L: +c.L || 0, mat: c.mat || 'Cu', x: pn.x, parallel: np };
+    const r = voltageDrop({ ...vdIn, S: +c.S || 1.5 });
     const sug = nextRating(r.I);
     const In = +c.In || sug;
     const amp = ampCheck(pn, c, three ? 3 : 2, In);
-    const loop = pn.Ze !== '' && pn.Ze != null && In ? loopCheck({ Ze: +pn.Ze, L: +c.L || 0, S: +c.S || 1.5, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, curve: c.curve || 'B', In, U0: pn.U1 }) : null;
-    const Se = minSection({ phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: +c.P || 0, cosphi: +c.cos || 1, L: +c.L || 0, mat: c.mat || 'Cu', x: pn.x }, pn.limit);
-    return { ...c, I: r.I, pct: r.pct, dU: r.dU, sug, InUsed: In, warnIn: In && In < r.I - 1e-9, ...amp, loop, Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    const loop = pn.Ze !== '' && pn.Ze != null && In ? loopCheck({ Ze: +pn.Ze, L: +c.L || 0, S: (+c.S || 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, curve: c.curve || 'B', In, U0: pn.U1, rcd: rcdOf(c) }) : null;
+    const Se = minSection(vdIn, lim);
+    const row = { ...c, kind, lim, limT, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: r.I, pct: r.pct, dU: r.dU, sug, InUsed: In, warnIn: In && In < r.I - 1e-9, ...amp, loop, Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    if (kind === 'motor' && !c.virtual && In) row.motor = motorCheck(row);
+    return row;
   });
   const phases = { L1: 0, L2: 0, L3: 0 };
   let Pk = 0, S = 0;
   for (const r of rows) {
-    const P = +r.P || 0;
+    const P = +r.Pel || 0;
     Pk += P; S += P / Math.max(0.05, +r.cos || 1);
     if (r.phase === '3F') { phases.L1 += P / 3; phases.L2 += P / 3; phases.L3 += P / 3; }
     else if (phases[r.phase] !== undefined) phases[r.phase] += P;
   }
-  const cos = S ? Pk / S : 1;
-  const Pt = Pk * (+pn.ks || 1);
+  let cos = S ? Pk / S : 1;
+  const dm = panelDemandOf(pn, rows); // talep profili (src/demand.js); yoksa null → Pt = Pk · ks (eski yol)
+  if (dm && dm.cos > 0) cos = dm.cos;
+  const kd = dm ? dm.k : (+pn.ks || 1);
+  const Pt = dm ? dm.Pt : Pk * (+pn.ks || 1);
   const It = Pt ? (Pt * 1000) / (Math.sqrt(3) * pn.U * cos) : 0;
   const vals = Object.values(phases), avg = (vals[0] + vals[1] + vals[2]) / 3;
   const unbalance = avg ? ((Math.max(...vals) - Math.min(...vals)) / avg) * 100 : 0;
   // en yüklü faz akımı (talep katsayısı uygulanmış, faz gerilimi)
-  const Imax = (Math.max(...vals) * (+pn.ks || 1) * 1000) / (pn.U1 * cos);
+  const Imax = (Math.max(...vals) * kd * 1000) / (pn.U1 * cos);
   const feed = voltageDrop({ phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, S: +pn.feeder.S || 1, mat: pn.feeder.mat || 'Cu', x: pn.x });
   const mainAuto = nextRating(Math.max(It, Imax));
   const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
   const feedAmp = main ? ampCheck(pn, pn.feeder, 3, main) : {};
   const res = { rows, phases, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, warnMain: main && main < Math.max(It, Imax) - 1e-9 };
+  if (dm) res.demand = dm;
+  if (pn.Ze !== '' && pn.Ze != null && +pn.Ze > 0) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;
   applySelectivity(pn, res);
   return res;
 }
@@ -66,23 +154,34 @@ export function computePanel(pn, virtual = []) {
  */
 export function computeProject(list, src = null) {
   const scMap = projectShortCircuit(src, list);
-  const byName = new Map(list.map((p) => [p.name, p]));
+  const topo = panelTopology(list); // besleme ağacı: src/netgraph.js (aynı kurallar)
+  const byName = topo.byName;
   const memo = new Map(), busy = new Set();
-  // etkin Ze: girilmişse o; değilse üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c=1,2; PE kesiti feeder.Spe ya da faz kesiti)
+  // besleme şekli (sayaç / trafo) kaynağa bağlı: kök panonun değeri tali panolara geçer
+  const supplyOf = (pn, depth = 0) => { const par = pn.parent && byName.get(pn.parent); return par && depth < 50 ? supplyOf(par, depth + 1) : pn.supply || ''; };
+  // etkin Ze: girilmişse o; değilse
+  //  - tali panoda: üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c=1,2; PE kesiti feeder.Spe ya da faz kesiti)
+  //  - kök panoda: kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsü (Dyn, Z(0)T = Z(1)T) + besleme kablosu döngüsü
   const zeMemo = new Map();
+  const srcLoop = scMap?.source?.loop || null;
   const zeOf = (pn, depth = 0) => {
     if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
-    let z = null, derived = false;
-    if (pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze)) z = +pn.Ze;
+    let z = null, derived = false, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
+    if (from) z = +pn.Ze;
     else {
       const par = pn.parent && byName.get(pn.parent);
       const zp = par && depth < 50 ? zeOf(par, depth + 1).z : null;
-      if (zp != null) {
-        const f = pn.feeder || {}, k = (f.mat || 'Cu') === 'Al' ? 35 : 56, S = +f.S || 1, Spe = +f.Spe || S, L = +f.L || 0;
-        z = zp + 1.2 * L / (k * S) + 1.2 * L / (k * Spe); derived = true;
+      const f = pn.feeder || {};
+      const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
+      if (zp != null && bwLoop) { z = zp + zMag(bwLoop); derived = true; from = 'üst pano'; }
+      else if (zp != null) {
+        const k = (f.mat || 'Cu') === 'Al' ? 35 : 56, np = Math.max(1, Math.round(+f.n || 1)), S = (+f.S || 1) * np, Spe = (+f.Spe || +f.S || 1) * np, L = +f.L || 0;
+        z = zp + 1.2 * L / (k * S) + 1.2 * L / (k * Spe); derived = true; from = 'üst pano';
+      } else if (!par && srcLoop) {
+        z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: pn.x ?? 0.08, n: f.n }))); derived = true; from = 'IEC 60909';
       }
     }
-    const r = { z, derived };
+    const r = { z, derived, from };
     zeMemo.set(pn.name, r);
     return r;
   };
@@ -90,16 +189,18 @@ export function computeProject(list, src = null) {
     if (memo.has(pn.name)) return memo.get(pn.name);
     if (busy.has(pn.name)) throw new Error(`Pano besleme döngüsü: ${pn.name}`);
     busy.add(pn.name);
-    const kids = list.filter((c) => c !== pn && c.parent === pn.name);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz }; });
+    const kids = topo.kids(pn);
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     const ik3Auto = !(+pn.Ik3 > 0) && sc;
     const eff = { ...pn };
     if (ze.derived) eff.Ze = ze.z;
+    eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
-    res.Ze = ze.z; res.zeDerived = ze.derived; res.sc = sc; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
+    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.sc = sc; res.supply = eff.supply;
+    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
     return res;
@@ -131,7 +232,7 @@ export function computeProject(list, src = null) {
 }
 
 /** Ana şalter cihaz tanımı */
-export const mainDevice = (pn, In) => (pn.mainKind === 'MCCB' ? { kind: 'MCCB', In, Ii: +pn.mainIi || 10 * In } : { kind: 'MCB', curve: pn.mainCurve || 'C', In });
+export const mainDevice = (pn, In) => (pn.mainKind === 'MCCB' ? { kind: 'MCCB', In, Ii: +pn.mainIi || (+pn.mainIix > 0 ? +pn.mainIix : 10) * In } : { kind: 'MCB', curve: pn.mainCurve || 'C', In });
 /** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 girilmişse o, Ze'den Ik1 = U0/Ze; ikisinin büyüğü */
 export function panelIk(pn, Ze) {
   const v = [];
@@ -152,13 +253,20 @@ function applySelectivity(pn, res) {
 export function ampCheck(pn, c, loaded, In) {
   const ins = c.ins || insulationOf(c.cable);
   const method = c.method || pn.method || 'C';
-  const o = { ins, method, loaded, ambient: +pn.ambient || 30, group: +(c.group || pn.group) || 1, groupMode: pn.groupMode };
-  if ((c.mat || 'Cu') !== 'Cu' || +c.Iz > 0) {
+  const o = { ins, method, loaded, ambient: numOr(pn.ambient, 30), ground: numOr(c.groundTemp ?? pn.groundTemp, 20), group: +(c.group || pn.group) || 1, groupMode: pn.groupMode, kgBuried: c.kgBuried || pn.kgBuried, ksoil: c.ksoil || pn.ksoil };
+  if ((c.mat || 'Cu') !== 'Cu' || +c.Iz > 0 || !hasTable(ins)) {
     const IzC = +c.Iz > 0 ? +c.Iz : null;
-    return { ins, method, Iz: IzC, IzC, kt: 1, kg: 1, okIz: IzC == null ? null : In <= IzC + 1e-9, Sin: null, izManual: true };
+    const why = (c.mat || 'Cu') !== 'Cu' ? 'Al iletken' : !hasTable(ins) ? '60 °C kauçuk yalıtım (H05RN/H07RN): IEC 60364-5-52 tablosu yok' : '';
+    return { ins, method, Iz: IzC, IzC, kt: 1, kg: 1, okIz: IzC == null ? null : In <= IzC + 1e-9, Sin: null, izManual: true, needIz: IzC == null, needIzWhy: why };
+  }
+  const np = Math.max(1, Math.round(+c.n || 1));
+  if (np > 1) { // paralel kablolar (d2w/dimension): Iz' = n·Iz·kθ·kg, gruplamada her kablo ayrı devre
+    o.group += np - 1;
+    const q = izCorrected(+c.S, o);
+    return { ins, method, Iz: q?.Iz ?? null, IzC: q ? q.IzC * np : null, kt: q?.kt, kg: q?.kg, ksoil: q?.ksoil, kgMissing: !!q?.kgMissing, buried: isBuried(method), okIz: q ? In <= q.IzC * np + 1e-9 : null, Sin: In ? minSectionForIn(In / np, o) : null, needIz: !q, needIzWhy: q ? '' : `${method} yönteminde ${c.S} mm² için tablo değeri yok`, parallel: np };
   }
   const r = izCorrected(+c.S, o);
-  return { ins, method, Iz: r?.Iz ?? null, IzC: r?.IzC ?? null, kt: r?.kt, kg: r?.kg, okIz: r ? In <= r.IzC + 1e-9 : null, Sin: In ? minSectionForIn(In, o) : null };
+  return { ins, method, Iz: r?.Iz ?? null, IzC: r?.IzC ?? null, kt: r?.kt, kg: r?.kg, ksoil: r?.ksoil, kgMissing: !!r?.kgMissing, buried: isBuried(method), okIz: r ? In <= r.IzC + 1e-9 : null, Sin: In ? minSectionForIn(In, o) : null, needIz: !r, needIzWhy: r ? '' : `${method} yönteminde ${c.S} mm² için tablo değeri yok` };
 }
 
 /** Kablo adını kesite göre güncelle (NYM/NYY/N2XH/H05/H07 kalıbı) */
@@ -169,8 +277,13 @@ export function cableName(c) {
   return `${base} ${core}${String(c.S).replace('.', ',')}`;
 }
 
+// ---- d2w/dimension: boyutlandırma motoru (src/net/dimension.js) setSizingEngine ile bağlanır; bağlı değilse ya da
+// motor dizi döndürmezse aşağıdaki eski yol çalışır (sonuçlar aynı).
+let sizingEngine = null;
+export function setSizingEngine(fn) { sizingEngine = typeof fn === 'function' ? fn : null; }
 /** Her devrenin kesitini Iz (In ≤ Iz') ve gerilim düşümü sınırını birlikte sağlayan en küçük standart kesite getirir; değişenleri döndürür */
 export function sizeCircuits(pn, onlyIncrease = true) {
+  if (sizingEngine) { const r = sizingEngine(pn, onlyIncrease); if (Array.isArray(r)) return r; }
   const res = computePanel(pn);
   const changed = [];
   res.rows.forEach((r, i) => {
@@ -225,7 +338,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   line(feedX, y0 - h * 3, feedX, y0 - h * 8);
   text(`${pn.feeder.cable}  L=${f(pn.feeder.L, 1)} m  %e=${f(res.feed.pct)}`, feedX + h, y0 - h * 5.5, h * 0.9);
   sym('VC_MCB', feedX, y0 - h * 8 - sz / 2, sz);
-  text(`ANA ŞALTER 3x${res.main ?? '?'} A`, feedX + h * 1.5, y0 - h * 10.5, h);
+  text(`ANA ŞALTER 3x${res.main ?? '?'} A${mainRcdLabel(pn) ? `  +  KAK 4P ${mainRcdLabel(pn)}` : ''}`, feedX + h * 1.5, y0 - h * 10.5, h);
   line(feedX, y0 - h * 8 - sz, feedX, busY);
   // bara
   line(busX0, busY, busX1, busY, LY, { lineweight: 13 });
@@ -238,7 +351,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
     const x = busX0 + sp * (i + 0.75);
     let y = busY;
     line(x, y, x, y - topDrop); y -= topDrop;
-    if (c.rcd) { sym('VC_KAK', x, y - sz / 2, sz); text('30 mA', x + h * 1.7, y - sz / 2, h * 0.75, 0, 0, 2); y -= sz; line(x, y, x, y - h); y -= h; }
+    if (c.rcd) { sym('VC_KAK', x, y - sz / 2, sz); text(rcdLabel(c), x + h * 1.7, y - sz / 2, h * 0.75, 0, 0, 2); y -= sz; line(x, y, x, y - h); y -= h; }
     else { line(x, y, x, y - rcdH); y -= rcdH; }
     sym('VC_MCB', x, y - sz / 2, sz); y -= sz;
     line(x, y, x, yEnd);
@@ -247,14 +360,14 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
     text(c.no, x, yEnd - h * 0.6, h, 0, 1, 3);
   });
   // cetvel
-  const cols = [['No', 3], ['Açıklama', 14], ['Faz', 3.5], ['P (kW)', 5], ['cos φ', 4], ['I (A)', 5], ['Koruma', 6], ['RCD', 4], ['Kablo', 11], ['L (m)', 4.5], ['%e', 4.5], ["Iz' (A)", 5]];
+  const cols = [['No', 3], ['Açıklama', 14], ['Faz', 3.5], ['P (kW)', 5], ['cos φ', 4], ['I (A)', 5], ['Koruma', 6], ['KAK', 6], ['Kablo', 11], ['L (m)', 4.5], ['%e', 4.5], ["Iz' (A)", 5]];
   const tw = cols.reduce((s, c) => s + c[1], 0) * h;
   const rowH = h * 1.8;
   let ty = yEnd - h * 6;
   const tx0 = x0;
   const hline = (y) => line(tx0, y, tx0 + tw, y, LT);
   text(`${pn.name} PANO HESAP CETVELİ`, tx0, ty + h * 1.2, h * 1.3, 0, 0, 0, LT, 2);
-  const rowsData = [cols.map((c) => c[0]), ...res.rows.map((c) => [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? '30mA' : '-', c.cable, f(c.L, 1), f(c.pct), c.IzC == null ? '-' : f(c.IzC, 0) + (c.okIz === false ? ' !' : '')])];
+  const rowsData = [cols.map((c) => c[0]), ...res.rows.map((c) => [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? rcdLabel(c) : '-', c.cable, f(c.L, 1), f(c.pct), c.IzC == null ? '-' : f(c.IzC, 0) + (c.okIz === false ? ' !' : '')])];
   const top = ty;
   hline(ty);
   for (const r of rowsData) {
@@ -266,7 +379,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }
   // özet
   const sum = [
-    `Kurulu güç: ${f(res.Pk)} kW   Eşzamanlılık: ${f(pn.ks)}   Talep gücü: ${f(res.Pt)} kW   cos φ (ort.): ${f(res.cos)}`,
+    `Kurulu güç: ${f(res.Pk)} kW   ${res.demand ? `Talep katsayısı (${res.demand.profileName}): ${f(res.demand.k, 3)}` : `Eşzamanlılık: ${f(pn.ks)}`}   Talep gücü: ${f(res.Pt)} kW   cos φ (ort.): ${f(res.cos)}`,
     `Talep akımı: ${f(res.It, 1)} A (dengeli)   En yüklü faz: ${f(res.Imax, 1)} A   Ana şalter: 3x${res.main ?? '?'} A`,
     `Faz yükleri (kurulu): L1=${f(res.phases.L1)} kW  L2=${f(res.phases.L2)} kW  L3=${f(res.phases.L3)} kW   Dengesizlik: %${f(res.unbalance, 1)}`,
     `Besleme: ${pn.feeder.cable}, L=${f(pn.feeder.L, 1)} m, %e=${f(res.feed.pct)} (talep gücü ile)${res.cumFeed != null ? `, kaynaktan Σ%e=${f(res.cumFeed)}${pn.parent ? ` (üst pano ${pn.parent})` : ''}` : ''}`,
@@ -277,13 +390,13 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
 
 export function panelCsv(pn, list = null, src = null) {
   const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
-  const head = ['No', 'Açıklama', 'Faz', 'P (kW)', 'cos φ', 'I (A)', 'Koruma', 'RCD', 'Kablo', 'Kesit (mm²)', 'L (m)', '%e', "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', 'Zs·Ia ≤ U0', 'Σ%e kaynaktan'];
-  const rows = res.rows.map((c) => [c.no, c.desc, c.phase, f(c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? ''}`, c.rcd ? '30 mA' : '', c.cable, f(c.S), f(c.L, 1), f(c.pct), c.IzC == null ? '' : f(c.IzC, 1), c.okIz == null ? '' : c.okIz ? 'UYGUN' : 'YETERSİZ', c.loop ? f(c.loop.Zs, 3) : '', c.loop ? (c.loop.ok ? 'UYGUN' : 'YETERSİZ') : '', c.cum == null ? '' : f(c.cum)]);
+  const head = ['No', 'Açıklama', 'Tür', 'Faz', 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', 'Koruma', 'KAK', 'Kablo', 'Kesit (mm²)', 'L (m)', '%e', '%e sınırı', "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', 'Otomatik kesme', 'Σ%e kaynaktan', 'Σ%e sınırı'];
+  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? 'tali pano' : KINDS[c.kind] || '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? ' (kabul)' : '') : '', f(c.Pel), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), c.cable, f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? 'ELLE GİRİLMELİ' : '') : f(c.IzC, 1), c.okIz == null ? '' : c.okIz ? 'UYGUN' : 'YETERSİZ', c.loop ? f(c.loop.Zs, 3) : '', c.loop ? (c.loop.ok ? 'UYGUN (MCB)' : c.loop.viaRcd ? 'UYGUN (KAK)' : 'YETERSİZ') : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1)]);
   rows.push([]);
-  rows.push(['Üst pano', pn.parent || '—'], ['Kaynaktan Σ%e (pano girişi)', res.cumFeed == null ? '' : f(res.cumFeed)], ['Kurulu güç (kW)', f(res.Pk)], ['Eşzamanlılık', f(pn.ks)], ['Talep gücü (kW)', f(res.Pt)], ['Talep akımı (A)', f(res.It, 1)], ['Ana şalter (A)', res.main ?? ''],
+  rows.push(['Üst pano', pn.parent || '—'], ['Kaynaktan Σ%e (pano girişi)', res.cumFeed == null ? '' : f(res.cumFeed)], ['Kurulu güç (kW)', f(res.Pk)], ['Eşzamanlılık', res.demand ? `${f(res.demand.k, 3)} (talep profili: ${res.demand.profileName})` : f(pn.ks)], ['Talep gücü (kW)', f(res.Pt)], ['Talep akımı (A)', f(res.It, 1)], ['Ana şalter (A)', res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], ['Dengesizlik (%)', f(res.unbalance, 1)],
-    ['Döşeme / ortam / gruplama', `${pn.method || 'C'} / ${pn.ambient ?? 30} °C / ${pn.group || 1} devre`], ['Ik3 panoda / Icn (kA)', `${pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', pn.Ze === '' || pn.Ze == null ? 'girilmedi' : f(pn.Ze, 3)],
-    ['Iz kaynağı', 'IEC 60364-5-52 Tablo B.52.4 (PVC) / B.52.5 (XLPE), Cu; kθ B.52.14, kg B.52.17']);
+    ['Döşeme / ortam / gruplama', `${pn.method || 'C'} / ${isBuried(pn.method) ? `toprak ${pn.groundTemp ?? 20}` : pn.ambient ?? 30} °C / ${pn.group || 1} devre (${GROUP_MODES[pn.groupMode] || GROUP_MODES.bunch})`], ['Ik3 panoda / Icn (kA)', `${pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? 'girilmedi' : f(pn.Ze, 3)], ['I"k1min panoda (kA)', res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], ['Ana KAK', mainRcdLabel(pn) || '—'], ['Besleme şekli', SUPPLY[res.supply || pn.supply]?.label || 'belirtilmedi'],
+    ['Iz kaynağı', 'IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17']);
   return '﻿' + [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
 
@@ -296,9 +409,9 @@ export function riserEntities(doc, list, at, h, src = null) {
   const line = (x1, y1, x2, y2) => E.push({ type: 'LINE', layer: LY, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
   const text = (s, x, y, th = h, ha = 0, rot = 0) => E.push({ type: 'TEXT', layer: LY, colorIndex: 256, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: ha ? 2 : 0 });
   const BW = h * 22, BH = h * 7, GX = h * 8, GY = h * 20;
-  const names = new Set(list.map((p) => p.name));
-  const kids = (p) => list.filter((c) => c !== p && c.parent === p.name);
-  const roots = list.filter((p) => !p.parent || !names.has(p.parent));
+  const topo = panelTopology(list); // src/netgraph.js
+  const kids = topo.kids;
+  const roots = topo.roots;
   // yaprak sayısına göre yatay yerleşim
   const width = new Map();
   const W = (p) => { if (width.has(p.name)) return width.get(p.name); const k = kids(p); const w = k.length ? k.reduce((s, c) => s + W(c), 0) + GX * (k.length - 1) : BW; width.set(p.name, Math.max(w, BW)); return width.get(p.name); };
@@ -339,4 +452,19 @@ export function riserEntities(doc, list, at, h, src = null) {
     x += w + GX * 2;
   }
   return { entities: E, res };
+}
+
+// ---- Satır uygunsuzlukları (cetvel, rapor, tesisat denetimi ortak) ----
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '?' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+/**
+ * @returns {{kind:string, text:string, warn?:boolean}[]} warn: true olanlar uyarıdır (uygunsuzluk sayılmaz)
+ */
+export function rowIssues(pn, row) {
+  // denetimler kural paketine taşındı (src/rules/panel-rows.js); bu işlev bağdaştırıcıdır — çıktı aynıdır
+  return rowRuleHits(rowRuleContext(pn, row)).map(({ rule, text }) => (rule.warn ? { kind: rule.kind, warn: true, text } : { kind: rule.kind, text }));
+}
+/** Kural motoru için satır bağlamı (src/rules/panel.js) */
+export function rowRuleContext(pn, row) {
+  const L = row.lim != null || row.limT !== undefined ? { lim: row.lim, limT: row.limT } : rowLimits(pn, row);
+  return { pn, row, lim: L.lim ?? +pn.limit, limT: L.limT ?? (+pn.limitTotal > 0 ? +pn.limitTotal : null), EPS: 1e-9, nf, KINDS, kindOf, rcdOf, rcdLabel };
 }

@@ -1,0 +1,2525 @@
+{
+ "schema": "voltcad.catalog/1",
+ "name": "Jenerik kablolar (IEC 60228 iletken dirençleri)",
+ "notice": "Jenerik kayıtlar: standart noktaları ve tipik değerler. Gerçek cihaz verisi üreticiden alınıp kullanıcı kütüphanesine aktarılmalıdır.",
+ "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+ "items": [
+  {
+   "id": "gen-cable-nyy-1p5",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 1,5 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 1.5,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 12.1,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-2p5",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 2,5 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 2.5,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 7.41,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-4",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 4 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 4,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 4.61,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-6",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 6 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 6,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 3.08,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-10",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 10 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 10,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 1.83,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-16",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 16 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 16,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 1.15,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-25",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 25 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 25,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.727,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-35",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 35 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 35,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.524,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-50",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 50 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 50,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.387,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-70",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 70 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 70,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.268,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-95",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 95 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 95,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.193,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-120",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 120 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 120,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.153,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-150",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 150 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 150,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.124,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-185",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 185 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 185,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.0991,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-240",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 240 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 240,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.0754,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nyy-300",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYY",
+   "description": "NYY 300 mm² — PVC yalıtımlı, PVC kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYY",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 300,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.0601,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-1p5",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 1,5 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 1.5,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 1,
+    "R20_ohm_km": 12.1,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-2p5",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 2,5 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 2.5,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 1,
+    "R20_ohm_km": 7.41,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-4",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 4 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 4,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 1,
+    "R20_ohm_km": 4.61,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-6",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 6 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 6,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 1,
+    "R20_ohm_km": 3.08,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-10",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 10 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 10,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 1,
+    "R20_ohm_km": 1.83,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-16",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 16 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 16,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 2,
+    "R20_ohm_km": 1.15,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-25",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 25 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 25,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.727,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nym-35",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NYM",
+   "description": "NYM 35 mm² — PVC yalıtımlı, PVC kılıflı bakır tesisat kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NYM",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 35,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "PVC",
+    "U0U": "300/500 V",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.524,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-1p5",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 1,5 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 1.5,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 12.1,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-2p5",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 2,5 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 2.5,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 7.41,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-4",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 4 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 4,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 4.61,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-6",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 6 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 6,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 3.08,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-10",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 10 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 10,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 1,
+    "R20_ohm_km": 1.83,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 1/2 aynı değer); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-16",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 16 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 16,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 1.15,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-25",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 25 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 25,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.727,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-35",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 35 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 35,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.524,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-50",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 50 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 50,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.387,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-70",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 70 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 70,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.268,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-95",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 95 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 95,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.193,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-120",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 120 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 120,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.153,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-150",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 150 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 150,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.124,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-185",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 185 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 185,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.0991,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-240",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 240 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 240,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.0754,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-n2xh-300",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "N2XH",
+   "description": "N2XH 300 mm² — XLPE yalıtımlı, halojensiz kılıflı bakır güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "N2XH",
+    "Cu"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 300,
+    "cores": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "mat": "Cu",
+    "insulation": "XLPE, halojensiz (LSZH)",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.0601,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 90,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Cu, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (XLPE 90 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-16",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 16 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 16,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 1.91,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-25",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 25 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 25,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 1.2,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-35",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 35 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 35,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.868,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-50",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 50 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 50,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.641,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-70",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 70 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 70,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.443,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-95",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 95 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 95,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.32,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-120",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 120 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 120,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.253,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-150",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 150 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 150,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.206,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-185",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 185 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 185,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.164,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-240",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 240 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 240,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.125,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  },
+  {
+   "id": "gen-cable-nayy-300",
+   "kind": "CABLE",
+   "manufacturer": null,
+   "partNo": null,
+   "series": "NAYY",
+   "description": "NAYY 300 mm² — PVC yalıtımlı, PVC kılıflı alüminyum güç kablosu (jenerik)",
+   "tags": [
+    "jenerik",
+    "NAYY",
+    "Al"
+   ],
+   "classification": {
+    "etim": null,
+    "etimVersion": null,
+    "eclass": null,
+    "irdi": []
+   },
+   "electrical": {
+    "S_mm2": 300,
+    "cores": [
+     4
+    ],
+    "mat": "Al",
+    "insulation": "PVC",
+    "U0U": "0,6/1 kV",
+    "conductorClass": 2,
+    "R20_ohm_km": 0.1,
+    "X_ohm_km": 0.08,
+    "Tmax_C": 70,
+    "std": "IEC 60228 (iletken)"
+   },
+   "trip": null,
+   "losses": null,
+   "mech": null,
+   "functionTemplates": [],
+   "accessories": [],
+   "commercial": null,
+   "source": {
+    "type": "generic",
+    "ref": "R20: IEC 60228 en büyük DC direnç (Al, sınıf 2); X: tipik 0,08 Ω/km; θmax: IEC 60364-5-52 Tablo 52.1 (PVC 70 °C)",
+    "date": "2026-11-30",
+    "version": "1",
+    "license": "GPL-3.0-or-later (VoltCAD jenerik veri)",
+    "typical": true
+   }
+  }
+ ]
+}

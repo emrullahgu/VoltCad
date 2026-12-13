@@ -30,7 +30,7 @@ for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort())
 let ez = true; try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { ez = false; }
 let poppler = true; try { execFileSync('pdftotext', ['-v'], { stdio: 'pipe' }); } catch { poppler = false; }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-integ-'));
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 /** parser.worker.js ile aynı: convert + enrichTables + normalize + gruplar → CadDocument.load (yükleme kancaları çalışır) */
 function loadDxfText(txt, name = 'geri.dxf') {

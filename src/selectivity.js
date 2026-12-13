@@ -10,6 +10,9 @@
 //
 // MCCB (IEC 60947-2): ani açma ayarı Ii için ±%20 tolerans kabulüyle en erken açma 0,8·Ii, en geç 1,2·Ii.
 
+import { evaluatePair } from './tcc/coord.js';
+import { tccFromLegacy } from './tcc/devices.js';
+
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
 
 /**
@@ -38,24 +41,57 @@ export function band(dev) {
  *   Alt cihaz noktasındaki en büyük kısa devre akımı Ik ≤ Is ise tam seçicilik (standart noktalarla), değilse kısmi seçicilik (Is'e kadar).
  * @param {number|null} Ik  alt cihazın bulunduğu noktadaki en büyük kısa devre akımı (A)
  */
-export function selectivity(up, down, Ik = null) {
+export function selectivity(up, down, Ik = null, opts = null) {
+  // TCC paketi (src/tcc): ETU / sigorta / nokta tablosu cihazları, üretici seçicilik tablosu ya da açık istek
+  if (opts?.tcc || opts?.table?.length || !LEGACY.has(up?.kind) || !LEGACY.has(down?.kind)) {
+    const r = tccSelectivity(up, down, Ik, opts || {});
+    if (r) return r;
+  }
   const U = band(up), D = band(down);
   const overload = D.thHi <= U.thLo + 1e-9;
   const Is = U.magLo;
   const magOk = D.magHi < Is; // alt cihaz Is'ten önce kesin olarak ani açar
-  let level;
+  let level, reason = null;
   if (!magOk) level = 'yok';
   else if (Ik != null && Ik > 0) level = Ik <= Is ? 'tam' : 'kısmi';
   else level = 'kısmi?';
-  return { overload, Is, magOk, level, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+  // aşırı yük bantları örtüşüyorsa kısa devre bölgesi ne olursa olsun tam seçicilik yoktur
+  if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; }
+  return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
-export const levelText = (s) => ({
+export const levelText = (s) => (s.tcc ? s.text : {
   tam: `tam seçici (Ik ≤ Is = ${Math.round(s.Is)} A)`,
-  kısmi: `kısmi seçici: Is = ${Math.round(s.Is)} A'e kadar (Ik = ${Math.round(s.Ik)} A) — üretici seçicilik tablosuyla doğrulayın`,
+  kısmi: s.reason === 'aşırı yük'
+    ? `kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = ${Math.round(s.Is)} A'e kadar seçici`
+    : `kısmi seçici: Is = ${Math.round(s.Is)} A'e kadar (Ik = ${Math.round(s.Ik)} A) — üretici seçicilik tablosuyla doğrulayın`,
   'kısmi?': `Is = ${Math.round(s.Is)} A'e kadar seçici (Ik bilinmiyor)`,
   yok: `seçici değil — alt cihazın ani açma üst sınırı ${Math.round(s.downMagHi)} A ≥ üst cihazın ani açma alt sınırı ${Math.round(s.upMagLo)} A`,
 }[s.level]);
+
+const LEGACY = new Set(['MCB', 'MCCB']);
+/**
+ * src/tcc paketiyle seçicilik (aynı sonuç biçimi + {tcc: true, text, basis, notes}). Cihazlar eski biçim
+ * ({kind:'MCB'|'MCCB'|'ETU'|'FUSE', …}) ya da TCC kaydı olabilir; dönüştürülemezse null (eski yol).
+ * opts: {table: seçicilik tablosu satırları, Ikmin, dt}
+ */
+export function tccSelectivity(up, down, Ik = null, opts = {}) {
+  const u = tccFromLegacy(up), d = tccFromLegacy(down);
+  if (!u || !d) return null;
+  const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt });
+  const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'yok' : r.level;
+  const Is = r.Is == null ? Infinity : r.Is;
+  const fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
+  const text = r.level === 'bilinmiyor' ? `değerlendirilemedi: ${r.notes[0] || 'cihaz verisi eksik'}`
+    : level === 'kısmi?' ? `Is = ${fa(Is)}'e kadar seçici (Ik bilinmiyor)` : levelTextTcc(r, fa);
+  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r };
+}
+function levelTextTcc(r, fa) {
+  const src = r.basis === 'tablo' ? 'üretici tablosu' : r.basis === 'I²t' ? 'I²t verisi' : 'zaman–akım bantları';
+  if (r.level === 'tam') return `tam seçici (${src}${isFinite(r.Is) && r.Is ? `: Is = ${fa(r.Is)}` : ''})`;
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? `kısmi seçici: Is = ${fa(r.IsCurve)} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık (${src})` : `kısmi seçici: Is = ${fa(r.Is)}'e kadar (Ik = ${fa(r.Ikmax)}; ${src})${r.below80 && r.basis !== 'tablo' ? ' — < 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın' : ''}`;
+  return `seçici değil — bantlar ${fa(r.Is)}'den itibaren örtüşüyor (${src})`;
+}
 
 /** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */
 export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}) {

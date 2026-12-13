@@ -67,7 +67,7 @@ print(json.dumps({"err":[x.message for x in a.errors],"att":[{t.dxf.tag:t.dxf.te
 test('DXF gidiş-dönüş: öznitelikler ve etiketten güzergâh ilişkisi korunur', async () => {
   const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
   const { normalizeLibredwg } = await import('../src/normalize.js');
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const doc = new CadDocument();
   ensureSymbolBlock(doc, 'VC_PRIZ_TOPRAKLI'); ensureAttdefs(doc, 'VC_PRIZ_TOPRAKLI');
   const es = [ins('VC_PRIZ_TOPRAKLI', 0, 0), ins('VC_PRIZ_TOPRAKLI', 3000, 0)];

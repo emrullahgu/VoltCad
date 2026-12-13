@@ -1,0 +1,114 @@
+// Hak ediş — proje durumu (project.ext.progress) ve tek giriş noktası hesap — saf mantık, DOM yok.
+// Kayıt / arayüz: src/ext/progress.js · belge: docs/features/progress.md
+// Parçalar: contract.js (sözleşme keşfi), periods.js (dönem / ataşman / miktar), icmal.js (fiyat farkı, KDV, kesinti, icmal),
+// revdiff.js (metraj farkı), xlsxf.js + workbook.js (formüllü XLSX), report.js (PDF).
+import { normalizeContract, emptyContract, contractTotal } from './contract.js';
+import { normalizePeriods, computeQuantities, snapshotOf } from './periods.js';
+import { keepIdentity } from './contract.js';
+import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
+import { toCsv, csvNum, unitLabel } from '../prices.js';
+
+export const PROGRESS_KEY = 'progress';
+export const PROGRESS_VERSION = 1;
+
+/** Varsayılan durum */
+export function defaultProgress() {
+  return { v: PROGRESS_VERSION, contract: emptyContract(), periods: [], template: emptyTemplate(), cur: '', report: false, lastDiff: null, meta: { project: '', employer: '', contractor: '', contractNo: '' } };
+}
+
+/** Durumu düzeltir (eski / elle düzenlenmiş veri); aynı nesneyi döndürür */
+export function normalizeProgress(st) {
+  if (!st || typeof st !== 'object') return defaultProgress();
+  st.v = PROGRESS_VERSION;
+  // Düzeltme yerinde ve tekrarlanabilir: dönem / satır / kalem / şablon / künye nesnelerinin kimliği korunur, böylece
+  // arayüzün tuttuğu başvurular (sekme düğmeleri) başka bir progressState() çağrısından sonra da projeye yazar.
+  st.contract = normalizeContract(st.contract);
+  st.periods = normalizePeriods(st.periods);
+  st.template = st.template && typeof st.template === 'object' && !Array.isArray(st.template) ? keepIdentity(st.template, normalizeTemplate(st.template)) : normalizeTemplate(st.template);
+  st.cur = String(st.cur || '');
+  st.report = !!st.report;
+  // son metraj farkı (XLSX / PDF çıktısına girer): {label, t, d: quantityDiff sonucu}
+  if (!(st.lastDiff && typeof st.lastDiff === 'object' && Array.isArray(st.lastDiff.d?.rows) && st.lastDiff.d.totals)) st.lastDiff = null;
+  const m = st.meta && typeof st.meta === 'object' ? st.meta : {};
+  const meta = { project: String(m.project || ''), employer: String(m.employer || ''), contractor: String(m.contractor || ''), contractNo: String(m.contractNo || '') };
+  st.meta = m === st.meta ? keepIdentity(m, meta) : meta;
+  // yinelenen dönem numaraları: sırayla yeniden numaralanır
+  const seen = new Set();
+  for (const p of st.periods) { while (seen.has(p.no)) p.no++; seen.add(p.no); }
+  return st;
+}
+
+/**
+ * Tüm hesap: sözleşme bedeli, dönem miktarları, icmal.
+ * Onaylı (kilitli) olup anlık görüntüsü bulunmayan dönemler (eski dosya / elle kilitlenmiş) bu hesapta dondurulur:
+ * p.snap yazılır (durum değişir, proje kaydında saklanır).
+ */
+export function computeAll(st) {
+  let q = computeQuantities(st.contract, st.periods);
+  let ic = computeIcmal(st.template, q);
+  let froze = false;
+  st.periods.forEach((p, n) => { if (p.locked && !p.snap) { p.snap = snapshotOf(q.periods[n], ic.rows[n]); froze = true; } });
+  if (froze) { q = computeQuantities(st.contract, st.periods); ic = computeIcmal(st.template, q); }
+  return { total: contractTotal(st.contract), q: q.periods, icmal: ic.rows, currency: st.contract.currency };
+}
+
+/** Dönemi onaylar (kilitler: o anki değerlerin anlık görüntüsü alınır) ya da onayı kaldırır (anlık görüntü silinir) */
+export function setLocked(st, p, on) {
+  if (!p) return;
+  delete p.snap;
+  p.locked = !!on;
+  if (on) computeAll(st);
+}
+
+/** Seçili dönemin indeksi (yoksa son dönem) */
+export function periodIndex(st, id = st.cur) {
+  const i = st.periods.findIndex((p) => p.id === id);
+  return i >= 0 ? i : st.periods.length - 1;
+}
+
+/** Dönem kilitli mi (onaylanmış hak ediş düzenlenmez) */
+export const isLocked = (p) => !!p?.locked;
+
+const n3 = (v) => csvNum(v, 3), n2 = (v) => csvNum(v, 2);
+
+/** Seçili dönemin hak ediş tablosu + icmali CSV (Excel Türkçe; ; ayraçlı, ondalık virgül) */
+export function progressCsv(st, res, idx) {
+  const P = res.q[idx], I = res.icmal[idx];
+  if (!P) return toCsv([['Hak ediş dönemi yok']]);
+  const cur = st.contract.currency;
+  const R = [[`${P.p.no} No'lu hak ediş — ${P.p.date || ''}`], [],
+    ['Sıra', 'Poz No', 'Tanım', 'Birim', 'Sözleşme miktarı', `Birim fiyat (${cur})`, 'Önceki kümülatif', 'Bu dönem', 'Kümülatif', `Önceki tutar (${cur})`, `Kümülatif tutar (${cur})`, `Bu dönem tutar (${cur})`, 'Gerçekleşme %']];
+  for (const it of st.contract.items) {
+    const r = P.items.get(it.id);
+    R.push([it.no, it.poz, it.desc, unitLabel(it.unit), n3(it.qty), csvNum(it.price, 4), n3(r.prev), n3(r.now), n3(r.cum), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
+  }
+  R.push(['', '', 'Toplam', '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
+  R.push([], ['İcmal', '', '', 'Kümülatif', 'Önceki', 'Bu dönem']);
+  for (const [label, k] of ICMAL_ROWS) {
+    if (k === 'ded') { for (const d of I.ded) R.push([d.label, '', '', n2(d.cum), n2(d.prev), n2(d.now)]); continue; }
+    R.push([label(I), '', '', n2(I.cum[k]), n2(I.prev[k]), n2(I.now[k])]);
+  }
+  if (P.warnings.length || I.warnings.length) { R.push([], ['Uyarılar']); for (const w of [...new Set(I.warnings)]) R.push(['', w]); }
+  R.push([], ['Not', PROGRESS_NOTES[0]]);
+  return toCsv(R);
+}
+
+/** İcmal satır sırası: [etiket(I), alan] ('ded' → şablondaki kesintiler) */
+export const ICMAL_ROWS = [
+  [() => 'Sözleşme fiyatlarıyla yapılan iş (A)', 'work'],
+  [(I) => `Fiyat farkı (F)${I.pn != null ? ` — Pn = ${I.pn}` : ''}`, 'esc'],
+  [() => 'Toplam (A + F)', 'total'],
+  [(I) => `KDV (%${I.vatPct ?? 0})`, 'vat'],
+  [() => 'Tahakkuk (KDV dahil)', 'gross'],
+  [() => '', 'ded'],
+  [() => 'Kesintiler toplamı', 'dedTotal'],
+  [() => 'Ödenecek tutar', 'pay'],
+];
+
+/** Kabuller ve sınırlar (rapor / XLSX / arayüz) */
+export const PROGRESS_NOTES = [
+  'Bu tablo bir mühendislik yardımcısıdır; resmî hak ediş formu, kesin hesap ya da mevzuat yorumu değildir. Geçici hak ediş ilgili genel şartnamenin yürürlükteki metnine göre düzenlenir; madde numarası baskıya göre değişebilir, güncel Resmî Gazete metninden doğrulanmalıdır.',
+  'Kesinti türleri ve oranları, KDV oranı, fiyat farkı katsayıları ve B katsayısı kullanıcı şablonudur; VoltCAD yasal oran dağıtmaz. "KURGUSAL" etiketli örnek şablon gerçek değer içermez.',
+  'Sözleşme birim fiyatları keşif dondurulduğu andaki fiyat listesinden kopyalanır; fiyat listesi sonradan değişse de hak ediş sözleşme fiyatıyla hesaplanır.',
+  'Bu dönem = kümülatif(n) − kümülatif(n−1). Tutarlar kuruşa yuvarlanır (yarım değer sıfırdan uzağa, Excel ROUND ile aynı).',
+];

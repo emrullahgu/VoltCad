@@ -10,6 +10,10 @@
 // C açısı: armatürün C0 yönünden (planda) ölçülür; armatür eklemesinin dönüş açısı C0 yönüdür ve C, çizimde
 // saat yönünün tersine artar (aynalanmış eklemede saat yönünde). γ: düşey aşağı yönden (nadir) ölçülür.
 
+// C katlama, I(C, γ) enterpolasyonu ve 3B nokta hesabı src/light/illum.js çekirdeğindedir; bu modül eski API'yi korur.
+import { foldC, intensityC, prepareInstance, contribution, measureSpec } from './light/illum.js';
+export { foldC };
+
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 /** Simetri türleri: none (yok), rot (düşey eksene göre dönel), c0 (C0–C180 düzlemi), c90 (C90–C270 düzlemi), quad (her iki düzlem) */
@@ -20,17 +24,6 @@ const LDT_SYM = ['none', 'rot', 'c0', 'c90', 'quad'];
 
 const mod360 = (a) => ((a % 360) + 360) % 360;
 
-/** C açısını simetri türünün temel (ölçülmüş) bölgesine katlar. c90 bölgesi [-90, 90] olarak ifade edilir. */
-export function foldC(sym, C) {
-  let c = mod360(C);
-  switch (sym) {
-    case 'rot': return 0;
-    case 'c0': return c > 180 ? 360 - c : c;
-    case 'quad': if (c > 180) c = 360 - c; return c > 90 ? 180 - c : c;
-    case 'c90': if (c > 180) c -= 360; if (c > 90) return 180 - c; if (c < -90) return -180 - c; return c;
-    default: return c;
-  }
-}
 const DOMAIN = { none: [0, 360], c0: [0, 180], quad: [0, 90], c90: [-90, 90] };
 
 function toNum(s, what) {
@@ -224,52 +217,11 @@ export function parsePhotometry(text, name = '') {
   return parseLdt(s, name);
 }
 
-/** Artan dizide x için alt indeks ve kesir: x ∈ [a[i], a[i+1]] */
-function bracket(a, x) {
-  let lo = 0, hi = a.length - 1;
-  if (x <= a[0]) return [0, 0];
-  if (x >= a[hi]) return [hi, 0];
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m; else hi = m; }
-  return [lo, (x - a[lo]) / (a[lo + 1] - a[lo])];
-}
-
-/** Bir düzlemde γ'ya göre doğrusal enterpolasyon; ölçülen γ aralığı dışında 0 (o yönde ışık yok) */
-function alongGamma(g, v, gamma) {
-  const n = g.length;
-  if (gamma < g[0] - 1e-9 || gamma > g[n - 1] + 1e-9) return 0;
-  const [i, t] = bracket(g, gamma);
-  return t === 0 ? v[i] : v[i] + (v[i + 1] - v[i]) * t;
-}
-
 /**
  * Işık şiddeti I(C, γ) [cd] — C ve γ'da çift doğrusal enterpolasyon, simetri açılımıyla.
- * Değerler dosyadaki lamba akısına göredir (farklı akı için Φ_kullanıcı/Φ_dosya ile ölçekleyin).
+ * Değerler dosyadaki lamba akısına göredir (farklı akı için Φ_kullanıcı/Φ_dosya ile ölçekleyin). Çekirdek: illum.js intensityC.
  */
-export function intensity(ph, C, gamma) {
-  const P = ph.planes, g = ph.gAngles;
-  if (P.length === 1 || ph.sym === 'rot') return alongGamma(g, P[0].v, gamma);
-  let c = foldC(ph.sym, C);
-  let a, b, t;
-  if (ph.sym === 'none') {
-    const n = P.length;
-    if (c >= P[0].a && c <= P[n - 1].a) {
-      const [i, tt] = bracket(ph.pa, c);
-      a = P[i]; b = P[Math.min(i + 1, n - 1)]; t = tt;
-    } else {
-      // son düzlem ile (ilk düzlem + 360°) arası
-      if (c < P[0].a) c += 360;
-      a = P[n - 1]; b = P[0];
-      const span = P[0].a + 360 - P[n - 1].a;
-      t = span > 0 ? (c - P[n - 1].a) / span : 0;
-    }
-  } else {
-    const [i, tt] = bracket(ph.pa, c);
-    a = P[i]; b = P[Math.min(i + 1, P.length - 1)]; t = tt;
-  }
-  const Ia = alongGamma(g, a.v, gamma);
-  if (t === 0 || a === b) return Ia;
-  return Ia + (alongGamma(g, b.v, gamma) - Ia) * t;
-}
+export function intensity(ph, C, gamma) { return intensityC(ph, C, gamma); }
 
 /**
  * Armatür akısı [lm]: Φ = ∫∫ I(C, γ) · sin γ dγ dC (bölgesel katı açılarla sayısal integral; dağılım ve simetri denetimi için)
@@ -295,13 +247,15 @@ export function luminousFlux(ph, { dC = 2, dG = 0.5 } = {}) {
  * başka değer atlanır. Armatür konumu eklemenin ekleme noktasıdır; C0 yönü blok yerel +X ekseninin dünyadaki yönüdür.
  * @param {object[]} ents INSERT nesneleri  @param {number} c0Offset C0 yönüne eklenecek açı (derece, armatür ekseninde)
  * @param {{blocks?: Map, classify?: (e:object) => ('leaf'|'container'|null), maxDepth?: number}} [o]
- * @returns {{x:number, y:number, a0:number, s:number, name:string}[]} a0: C0 yönünün çizimdeki açısı (rad), s: +1 (C saat yönü tersine) / −1 (aynalı)
+ * @returns {{x:number, y:number, a0:number, s:number, name:string, e:object, path:object[], z:number}[]} a0: C0 yönünün çizimdeki açısı (rad),
+ *   s: +1 (C saat yönü tersine) / −1 (aynalı); e: armatür eklemesi, path: üstten armatüre ekleme zinciri,
+ *   z: zincirdeki ekleme noktası Z'lerinin toplamı (çizim birimi; 3B çekirdek montaj yüksekliği için kullanır)
  */
 export function luminairesFromInserts(ents, c0Offset = 0, { blocks = null, classify = () => 'leaf', maxDepth = 8 } = {}) {
   const out = [];
   // afin matris [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f
   const mul = (P, Q) => [P[0] * Q[0] + P[2] * Q[1], P[1] * Q[0] + P[3] * Q[1], P[0] * Q[2] + P[2] * Q[3], P[1] * Q[2] + P[3] * Q[3], P[0] * Q[4] + P[2] * Q[5] + P[4], P[1] * Q[4] + P[3] * Q[5] + P[5]];
-  const walk = (list, P, depth) => {
+  const walk = (list, P, depth, chain = [], z0 = 0) => {
     for (const e of list) {
       if (e?.type !== 'INSERT' || !e.insertionPoint) continue;
       const kind = classify(e);
@@ -320,9 +274,10 @@ export function luminairesFromInserts(ents, c0Offset = 0, { blocks = null, class
         const m0 = cr * sx, m1 = sr * sx, m2 = -sr * sy, m3 = cr * sy;
         const tx = ip.x + ox * cr - oy * sr - (m0 * (bp.x || 0) + m2 * (bp.y || 0)), ty = ip.y + ox * sr + oy * cr - (m1 * (bp.x || 0) + m3 * (bp.y || 0));
         const M = mul(P, [f * m0, m1, f * m2, m3, f * tx, ty]);
-        if (kind === 'container') { walk(blk.entities || [], M, depth + 1); continue; }
+        const z = z0 + (Number.isFinite(ip.z) ? ip.z * (e.extrusionDirection?.z < -0.5 ? -1 : 1) : 0);
+        if (kind === 'container') { walk(blk.entities || [], M, depth + 1, [...chain, e], z); continue; }
         const s = M[0] * M[3] - M[1] * M[2] < 0 ? -1 : 1;
-        out.push({ x: M[4], y: M[5], a0: Math.atan2(M[1], M[0]) + s * c0Offset * D2R, s, name: e.name || '' });
+        out.push({ x: M[4], y: M[5], a0: Math.atan2(M[1], M[0]) + s * c0Offset * D2R, s, name: e.name || '', e, path: [...chain, e], z });
       }
     }
   };
@@ -341,21 +296,28 @@ export function cAngleOf(lum, dx, dy) { return mod360(lum.s * (Math.atan2(dy, dx
  */
 export function pointIlluminance(x, y, lums, ph, { h, MF = 1, fluxScale = 1, toM = 1, detail = false }) {
   if (!(h > 0)) throw new Error('Armatür ile çalışma düzlemi arası yükseklik h > 0 olmalı');
+  // 3B çekirdeğin özel durumu: armatürler z = h'de, eğimsiz; nokta z = 0'da, normal yukarı (illum.js)
+  const scene = legacyScene(lums, ph, h, fluxScale, toM);
+  const px = x * toM, py = y * toM;
   let E = 0;
   const parts = detail ? [] : null;
-  const h2 = h * h;
-  for (const L of lums) {
-    const dx = x - L.x, dy = y - L.y;
-    const d = Math.hypot(dx, dy) * toM;
-    const gamma = Math.atan2(d, h) * R2D;
-    const C = d > 1e-12 ? cAngleOf(L, dx, dy) : 0;
-    const I = intensity(ph, C, gamma) * fluxScale;
-    const cg = h / Math.sqrt(h2 + d * d);
-    const e = (I * cg * cg * cg) / h2;
-    E += e;
-    if (parts) parts.push({ d, gamma, C, I, E: e * MF });
+  for (const L of scene) {
+    const c = contribution(L, px, py, 0, UP);
+    E += c.E;
+    if (parts) parts.push({ d: Math.hypot(px - L.x, py - L.y), gamma: c.gamma, C: c.C, I: c.I, E: c.E * MF });
   }
   return detail ? { E: E * MF, parts } : E * MF;
+}
+const UP = measureSpec('Eh');
+/** Aynı armatür listesi ve parametrelerle art arda çağrılarda (ızgara) hazırlanmış sahne yeniden kullanılır */
+const sceneCache = new WeakMap();
+function legacyScene(lums, ph, h, fluxScale, toM) {
+  const c = sceneCache.get(lums);
+  if (c && c.ph === ph && c.h === h && c.fs === fluxScale && c.toM === toM && c.n === lums.length && c.refs.every((r, i) => r === lums[i] && r.x === c.xy[2 * i] && r.y === c.xy[2 * i + 1] && r.a0 === c.a[i] && r.s === c.s[i])) return c.scene;
+  const type = { id: '', ph, fluxScale };
+  const scene = lums.map((L) => prepareInstance({ x: L.x * toM, y: L.y * toM, z: h, rotZ: L.a0, s: L.s }, type));
+  sceneCache.set(lums, { ph, h, fs: fluxScale, toM, n: lums.length, refs: [...lums], xy: lums.flatMap((L) => [L.x, L.y]), a: lums.map((L) => L.a0), s: lums.map((L) => L.s), scene });
+  return scene;
 }
 
 /** Çokgen alanı (düz dizi [x0,y0,x1,y1,...]) */

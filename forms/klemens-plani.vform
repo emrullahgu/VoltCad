@@ -1,0 +1,23 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "klemens-plani",
+  "name": "Klemens planı",
+  "title": "KLEMENS PLANI",
+  "description": "Yer tutucu: klemens dizileri ve bağlantıları. Veri kaynağı (terminals) klemens/kablo modeli birimi (Dalga 2c-11) registerReportSource ile kaydolunca dolar. Jenerik VoltCAD şablonu.",
+  "source": "terminals",
+  "page": { "paper": "A4", "landscape": false, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Sayfa %<PAFTANO>% / %<PAFTASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "groupBy": { "field": "strip", "label": "Klemens dizisi {value}", "newPage": true, "bookmark": true },
+  "sort": ["strip", "no"],
+  "columns": [
+    { "field": "no", "header": "Klemens", "w": 14, "align": "right" },
+    { "field": "inner", "header": "İç bağlantı", "w": 40 },
+    { "field": "outer", "header": "Dış bağlantı", "w": 40 },
+    { "field": "cable", "header": "Kablo", "w": 24 },
+    { "field": "core", "header": "Damar", "w": 14 },
+    { "field": "page", "header": "Sayfa", "w": 16, "link": "sheet" }
+  ],
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

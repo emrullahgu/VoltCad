@@ -1,0 +1,98 @@
+# İlişkisel ölçü (DIMASSOC / DIMREASSOCIATE) ve yerel MLEADER (çoklu kılavuz, MLEADERSTYLE, devre balonu)
+
+Dalga 3 / 3B birimi **annot** (plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.1; genel yol haritası §4 Dalga 3 "İlişkisel ölçü + DIMREASSOCIATE", "MLEADER", §5 annotative/MLEADER satırı).
+
+Kod: `src/dimassoc.js` (saf: ölçü yuvaları, nesne noktaları, başvuru çözümü, geri alma adımı kancası, DIMREASSOCIATE işlemleri, XDATA, `OLCU.KOPUK` kural paketi) · `src/mleader.js` (saf: MLEADER kurma/yerleşim, stiller, devre balonu bloğu, dönüşüm, tutamaçlar, parçalama, DXF 2004 yazımı) · `src/ext/annot.js` (komutlar, sistem değişkenleri, kancalar, iletişim kutusu, turuncu işaretler) · testler `tests/dimassoc.test.js`, `tests/mleader.test.js`, `tests/annot-fix.test.js` (PURGE içerik bloğu, XDATA ASCII/parçalama, STRETCH, kopuk işaret önbelleği).
+
+Ortak dosyalara cerrahi eklemeler: `src/ext-api.js` (`// ---- d3b/annot ----` bloğu: `registerNoteBuilder`, `registerMLeaderWriter`), `src/editor.js` (NOT aracı kancası, MLEADER tutamaçları), `src/document.js` (yerel MLEADER dönüşümü `_xf` yerine noktalarla), `src/gripedit.js` (`mleaderGrips`, `stretchGripEntity` içinde `ml*` tutamaçları), `src/dxf2004.js` (MLEADER yazıcı kancası; blok içeriğin bloğunun yazılması), `src/geometry.js` (yerel MLEADER blok içeriğinin çizimi).
+
+## Komutlar
+| Komut (AutoCAD) | Türkçe takma ad | İş |
+|---|---|---|
+| **DIMREASSOCIATE / DRE** | OLCUBAGLA, ÖLÇÜBAĞLA, OLCUILISKILENDIR | Seçili ölçülerin her tanım noktası için sırayla nokta ister (nesne yakalama ile). **Enter**: o noktayı atla (eski bağ korunur), **O**: kalan tüm noktaları ölçünün şimdiki noktalarında otomatik bağla. Sonuç **tek geri alma adımıdır**; seçilen nokta ölçünün noktasından farklıysa ölçü oraya taşınır |
+| **DIMDISASSOCIATE / DDA** | OLCUCOZ, ÖLÇÜÇÖZ, OLCUILISKIKALDIR | Seçili ölçülerin ilişkisini kaldırır (tek adım) |
+| **DIMASSOCLIST** | OLCUILISKI, ÖLÇÜİLİŞKİ | Seçili (yoksa tüm) ölçülerin ilişki özeti: ilişkili / kopuk / ilişkisiz |
+| **MLEADER / MLD** | COKLUNOT, ÇOKLUNOT, KILAVUZNOT | Ok ucu → iniş (kırılma) noktası → **ek ok uçları** (çoklu kılavuz; Enter: içerik) → yazı. İlk istemde **ST** ile stil seçilir. Stil blok içerikliyse (DEVREBALON) yazı yerine devre no / kesit sorulur |
+| **DEVREBALON** | BALON, CIRCUITBALLOON | Devre balonu: ok ucunun gösterdiği sembolün `PANO` / `DEVRE` özniteliği ya da güzergâhın devre anahtarı (`_circuit`) okunur; kesit pano cetvelindeki devre satırının kablo adından (`NYM 3x2,5` → `3x2,5`) ya da `S`'ten önerilir. İstemde Enter önerilen değeri kabul eder |
+| **MLEADEREDIT / MLE** | NOTDUZENLE, NOTDÜZENLE, AIMLEADEREDITADD | Yerel MLEADER'a kılavuz **E**kle (varsayılan) ya da **S**il (uca en yakın kılavuz; en az bir kılavuz kalır). Her ekleme / kaldırma tek adım |
+| **MLEADERSTYLE / MLS** | NOTSTILI, NOTSTİLİ | MLEADER stilleri iletişim kutusu: içerik (yazı / blok), yazı yüksekliği, ok boyu, kırılma boyu, yazı boşluğu, blok adı, balon yarıçapı, kırılma çizgisi; kopyala / sil / geçerli yap |
+| **NOT / N / NOTE / LE / QLEADER** | — | Revizyon notu: NOTEMLEADER = 1 iken (varsayılan) işaretleme katmanında yerel MLEADER kurar; 0 ise eski polyline + ok + yazı |
+
+Çift tıklama: yerel MLEADER'da yazıyı (blok içerikte 1. satır devre no, 2. satır kesit) düzenler.
+
+## Sistem değişkenleri
+| Ad | Tür | Varsayılan | Kapsam | Anlam |
+|---|---|---|---|---|
+| DIMASSOC | tam | 2 | çizim | 2: yeni ölçüler geometriye bağlanır; 1 / 0: bağlanmaz (VoltCAD'de 0 da 1 gibi davranır; ölçüler patlatılmaz). DXF başlığına `$DIMASSOC` yazılır |
+| MLEADERDXF | tam | 0 | kayıt | 0: DXF 2004'te LEADER + MTEXT (blokta LEADER + öznitelikli INSERT); 1: yerel MULTILEADER + MLEADERSTYLE nesneleri |
+| NOTEMLEADER | tam | 1 | kayıt | NOT aracı yerel MLEADER kursun mu |
+| CMLEADERSTYLE | dizgi | Standard | çizim | Geçerli MLEADER stili |
+
+## İlişkisel ölçü: model
+Ölçünün tanım noktaları kalıcı UID'lerle (`src/uid.js`) geometriye bağlanır; kayıt nesnenin kendisinde, `e._dassoc = {v:1, r:[ref|null…]}`:
+
+| Ölçü türü | Yuvalar (r sırası) |
+|---|---|
+| Doğrusal / hizalı (DIMLINEAR, DIMALIGNED) | `subDefinitionPoint1`, `subDefinitionPoint2` |
+| Yarıçap / çap | `centerPoint` → daire / yay nesnesi (merkez + yarıçap) |
+| Açı (3 nokta) | `centerPoint` (köşe), `firstPoint`, `arcPoint` |
+| Koordinat | `firstPoint` |
+
+Başvuru `ref = {u: uid, s: tür, i?, t?, u2?, k?}`; türler: **end** (çizgi/yay ucu, polyline köşesi `i`), **mid** (orta, polyline parçası `i`; yaylı parçada yay ortası), **cen** (daire/yay/elips merkezi), **qua** (çeyrek), **nod** (nokta), **ins** (ekleme noktası), **int** (iki nesnenin kesişimi; birden çok kökte önceki konuma en yakın), **nea** (nesne üzerinde parametre `t`: çizgide 0–1 oranı, yay/dairede açı, polyline'da parça + oran). `k = 1` → **kopuk**.
+
+Bağlama önceliği (aynı uzaklıkta): end → mid → cen → qua → nod → ins → int → nea. Yeni ölçünün noktası nesne noktasıyla çakışmalıdır (göreli tolerans 10⁻⁶·(1+|x|+|y|); nesne yakalaması tam koordinat verir). DIMREASSOCIATE'te seçilen nokta için tolerans 8 piksel.
+
+### Değişiklik akışı (tek geri alma adımı)
+`src/hatchassoc.js` deseni: `document.commit` → `registerTxHook.after` → `dimAssocAfterCommit`. Kancanın döndürdüğü değişiklikler aynı geri alma adımına eklenir; geri al / yinele kancayı çalıştırmaz (kayıtlı durum aynen geri gelir).
+1. **Eklenen ölçü** (çizim, DIM, cmdengine, API): DIMASSOC = 2 ise noktaları bağlanır (ekleme kaydı yerinde güncellenir). **Kopyalanan ölçü**: eski ilişki kopyanın noktalarıyla tutarlıysa korunur, değilse noktalarında yeniden aranır — böylece çizgiyle birlikte kopyalanan ölçü kopya çizgiye bağlanır, yalnız kopyalanan ölçü ilişkisiz olur.
+2. **Bağlı nesne değişti** (taşı, döndür, ölçekle, uzat, tutamaç, STRETCH, kısıt çözümü…): ölçü noktaları başvurulardan yeniden hesaplanır.
+   - Doğrusal ölçüde iki nokta aynı vektörle taşındıysa ölçü çizgisi (`definitionPoint`) ve yazı konumu da taşınır. Farklı taşındıysa: **hizalı** ölçüde ölçü çizgisinin ölçülen doğruya dik uzaklığı ve boyuna konumu korunur (`off = (dl − p₂)·n`, `dl' = p₂' + n'·off + u'·along`), **döndürülmüş** (yatay/düşey) ölçüde ölçü çizgisi yerinde kalır (AutoCAD davranışı).
+   - Yarıçap/çapta merkez ve yarıçap nesneden; ok noktası aynı doğrultuda, daire dışındaki uzunluk korunarak (`L' = L − r + r'`).
+   - Açıda yay konumu köşenin yer değiştirmesiyle taşınır.
+3. **Bağlı nesne silindi** ya da nokta çözülemiyor (ör. polyline köşesi silindi, kesişim kalmadı): yuva **kopuk** işaretlenir, ölçü olduğu yerde kalır, değeri güncellenmez. Ekranda tanım noktasında **turuncu daire + çarpı**; MESAJLAR'da `OLCU.KOPUK` bulgusu (şiddet: uyarı, düzeltme komutu DIMREASSOCIATE).
+4. **Ölçü tek başına düzenlendi** (taşındı, tutamaçla tanım noktası değişti): konumu değişen yuvaların ilişkisi kalkar (AutoCAD gibi). Yalnız ölçü çizgisi / yazı konumu değişirse ilişki korunur. Aynı adımda ilişki kaydı açıkça değiştiyse (DIMREASSOCIATE) dokunulmaz.
+
+### Kalıcılık
+- `.vcad`: `_dassoc` nesneyle saklanır.
+- DXF 2004: VOLTCAD XDATA'sında `_dassoc0…3` (JSON en çok 4 × 240 karakter). JSON yalnız ASCII'dir (ASCII dışı karakterler `\uXXXX`): DXF yazıcısı ASCII dışını `\U+XXXX`'e genişletir ve 255'i aşan XDATA dizgisini atar; ancak böylece ölçülen parça uzunluğu yazılan uzunluğa eşit olur. 4 parçaya sığmazsa ölçü özellikleri (`n`) bırakılır, ilişki korunur. MLEADER verisi de aynı kuralla yazılır: kısa kayıt tek `_ml` alanında düz JSON, uzun kayıt (ör. Türkçe uzun balon değerleri) `n|parça` biçiminde `_ml`, `_ml1…3` alanlarına bölünür. Doğrusal/hizalı ölçüde VoltCAD ölçü özellikleri de (`n`: tür, açı, yazı/ok boyu, hane, ayırıcı…) yazılır; geri okumada ölçü **yerel ölçüye** çevrilir (`*D` bloğu yerine kendi özelliklerinden çizilir) ve ilişki etkin olur. Diğer türlerde ilişki XDATA'dan okunur ama ölçü blok tabanlı kaldığı için etkin değildir (sınır, aşağıda). AutoCAD için ölçüler ilişkisizdir (ACAD_DIMASSOC nesnesi yazılmaz).
+
+## MLEADER: model
+Veri modeli libredwg-web MULTILEADER nesnesiyle aynıdır (dosyadan okunan MLEADER'ı da `geometry.js` çizer): `leaderSections[{leaderLines[{vertices}], lastLeaderLinePoint, doglegVector, doglegLength}]`, `textContent`, `textAnchor`, `textHeight`, `arrowheadSize`, `doglegEnabled/doglegLength`, `landingGap`, `textDirection`, `contentType` (2 yazı, 1 blok). VoltCAD'in kendi MLEADER'ı ek olarak `e._ml = {v, style, kind:'mtext'|'block', block?, attrs?, bs?, ins?}` taşır (`ins`: blok içeriğinin türetilmiş eklemesi, öznitelikleriyle).
+
+Yapı ezdxf'in `mleader.py` modülünü (MIT lisanslı, © Manfred Moitzi) örnek alır: bağlam verisi (`CONTEXT_DATA{`) → `LEADER{` → `LEADER_LINE{` iç içe bölümleri, MText / blok içerik verisi ve stil özelliklerini ezme bayrakları. Kod alınmadı; grup kodları Autodesk DXF başvurusundaki MULTILEADER / MLEADERSTYLE tanımlarıyla kendi yazımımızdır.
+
+### Yerleşim (layoutMLeader)
+- Kırılma yönü `d = ±x`: iniş noktası kılavuzların son köşelerinin sağındaysa +x, solundaysa −x (iniş tutamacı karşı yana geçince yön değişir).
+- Kırılma ucu `E = L + d·dl`. Yazı (sol üst bağlantı, MTEXT 71 = 1): sağda `A = E + u·gap + v·h/2`, solda `A = E − u·(gap + w) + v·h/2` (`u` yazı yönü, `v` dik, `w` en uzun satırın genişliği — `geometry.js` ölçüsüyle). İlk satırın ortası iniş çizgisi hizasındadır.
+- Blok içerik (devre balonu): blok merkezi `C = E + d·R`, ölçek `R` (balon yarıçapı). Öznitelikler blok tanımındaki ATTDEF konumlarından `C + R·(p − taban)` ile yerleşir.
+
+### Stiller (MLEADERSTYLE)
+Alan (0 → yazı yüksekliğinden): yazı yüksekliği `h` (0: geçerli yazı yüksekliği), ok boyu `asz` (0: h), kırılma boyu (0: 2h), yazı boşluğu (0: h/2), balon yarıçapı / blok ölçeği (0: 1,6h), kırılma çizgisi aç/kapa, blok adı. Yerleşikler: **Standard** (yazı), **DEVREBALON** (blok `VC_DEVREBALON`). `.vcad`'de `docExt.mleader` (yalnız kullanıcı stilleri ve değişmiş yerleşikler).
+
+### Devre balonu bloğu `VC_DEVREBALON`
+Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `DEVRE` (0,4 yükseklik), altta `KESIT` (0,3) öznitelikleri. Herhangi bir üreticinin sembol kütüphanesinden alınmadı.
+İçerik bloğu (`VC_DEVREBALON` ya da stilde seçilen kullanıcı bloğu) MLEADER'ın `_ml.block` / `_ml.ins.name` alanından başvurulur; PURGE (`purgeInfo`, `purgeScan`) ve işlem API'si (`applyOps` blok silme denetimi) bu başvuruyu kullanımda sayar — blok tablosu geri alma dışında olduğundan temizlenmesi geri alınamazdı.
+
+### Düzenleme
+- **Tutamaçlar**: her kılavuz köşesi (`mlv:s:l:v`), iniş noktası (`mll:s`), içerik (`mlt`: iniş + içerik birlikte taşınır, uçlar yerinde). Mantık `src/mleader.js`, `src/gripedit.js` `stretchGripEntity` üzerinden (çoklu tutamaç QP de aynı yolu kullanır).
+- **Dönüşüm** (taşı, döndür, ölçekle, aynala): noktalar dönüşür, boyutlar ölçeklenir, yazı yönü aynada okunur kalır (MIRRTEXT = 0), içerik yeniden yerleşir. `_xf` matrisi kullanılmaz (dosyadan okunan MLEADER'da eskisi gibi kullanılır).
+- **STRETCH (UZAT-TAŞI)**: yalnız kesişme penceresindeki kılavuz köşeleri taşınır; iniş noktası ya da içerik noktası penceredeyse iniş noktası (ve onunla içerik) taşınır, uçlar yerinde kalır. Tümü içerdeyse sonuç bütün taşımadır (`stretchMLeader`).
+- **X / EXPLODE**: her kılavuz için LWPOLYLINE + dolu ok ucu (SOLID) + MTEXT ya da öznitelikli INSERT.
+
+### DXF 2004 yazımı
+- **Varsayılan (MLEADERDXF = 0)**: her kılavuz bir AutoCAD **LEADER** (ok boyu kendi DIMSTYLE kaydıyla), yazı **MTEXT**; blok içerikte `VC_DEVREBALON` bloğuna **INSERT + ATTRIB** (öznitelikler başka programlarda düzenlenebilir). VoltCAD verisi (`_ml`) ilk LEADER'ın XDATA'sında. Bu kip kayıplıdır: geri okununca MLEADER değil LEADER + MTEXT/INSERT olur (Autodesk dışı programlarda MLEADER uyumsuzluğu nedeniyle varsayılan budur — GEN §5).
+- **Yerel (MLEADERDXF = 1)**: MULTILEADER varlığı (`270` sürüm, bağlam verisi, `LEADER{`/`LEADER_LINE{`, özellik ezme bayrakları `90`), `CLASSES`'a `MULTILEADER / AcDbMLeader / ACDB_MLEADER_CLASS` kaydı, kullanılan stiller `ACAD_MLEADERSTYLE` sözlüğünde MLEADERSTYLE nesneleri (Standard şablondaki kayıt güncellenir). Blok içerik başka programların ATTDEF tutamaçlarını bilmesi gerekmesin diye değerleri sabitlenmiş anonim `*U` bloğuna yazılır (`341`, `15/16/46`, dönüşüm matrisi `47`×16: satır düzeninde, öteleme 4. sütunda). Kayıt ENTITIES sonuna taşınır (libredwg-web tanımadığı varlıkta okumayı keser). libredwg-web geri okur; VoltCAD verisi XDATA'dan (`_ml`) geri yüklenir ve nesne yine yerel MLEADER olur. libredwg-web 0.9.x R2004 MLEADER yazısını UTF-16 olarak okuduğundan yerel nesnede yazı baytları düzeltilir (`fixReadText`).
+- Dosyadan okunan (yerel olmayan) MLEADER çekirdek yazıcıyla eskisi gibi LEADER + MTEXT olarak yazılır.
+
+## Doğrulama
+- `tests/dimassoc.test.js`: yeni ölçünün bağlanması; çizgi **taşınınca / uzatılınca / döndürülünce** DIMLINEAR değerinin güncellenmesi; hizalı ölçüde dik uzaklık; STRETCH benzeri birlikte değişim; **silinince kopuk** (işaret, `OLCU.KOPUK` bulgusu); her işlemin **tek geri alma adımı** olması; kopyalama kuralları; orta / merkez / yakın / kesişim / polyline köşesi; yarıçap ve açı ölçüleri; DIMREASSOCIATE / DIMDISASSOCIATE; XDATA ve LibreDWG gidiş-dönüşünde ilişkinin UID ile etkin kalması; ezdxf 0 hata (ezdxf kuruluysa).
+- `tests/mleader.test.js`: kurma ve yerleşim, çoklu kılavuz, tutamaçlar, dönüşümler, NOT kancası, devre balonu (çizim ilkelleri), parçalama, tek adım, stiller, XDATA; DXF **patlatılmış** kipte LEADER + MTEXT + INSERT/ATTRIB yapısı, **yerel** kipte MULTILEADER bölüm dengesi / sınıf / stil / anonim blok / benzersiz tutamaçlar ve libredwg-web geri okuması (Türkçe yazı dahil); **ezdxf ile her iki kipte 0 hata** (ezdxf kuruluysa; yoksa test atlanır).
+
+## Kabuller ve sınırlar
+- İlişki yalnız VoltCAD'in kendi (yerel) ölçülerinde etkindir; DWG/DXF'ten gelen blok tabanlı ölçüler (doğrusal olanlar hariç, VoltCAD XDATA'lı ise yerel ölçüye çevrilir) bağlanmaz. Yay uzunluğu ölçüsü ve 2 doğrulu açı desteklenmez.
+- Bağlanabilir hedefler: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE (2B, 3B köşe), POINT, INSERT, ELLIPSE (merkez). Yaylı polyline parçasında 'yakın' (nea) desteklenmez (uç/orta kullanılır); spline ve blok içi nesneler bağlanmaz.
+- Kopuk ölçü kendiliğinden yeniden bağlanmaz (DIMREASSOCIATE gerekir).
+- AutoCAD'e ilişki aktarılmaz (ACAD_DIMASSOC yazılmaz); AutoCAD ölçüleri ilişkisiz görür.
+- MLEADER yazı genişliği ekranda Arial ölçüsüyle tahmin edilir; sol yana yazılan notta başka programlar yazıyı kendi yazı tipine göre birkaç birim kaydırabilir. Annotative ölçek desteklenmez (Dalga 4).
+- Yerel kipte okunan DXF'teki MLEADERSTYLE nesneleri stil tablosuna geri alınmaz (nesne kendi değerleriyle çizilir; stil adı XDATA'dan korunur).
+- Devre balonu değerleri yerleştirme anındaki proje verisinden önerilir; devre kesiti sonradan değişirse balon kendiliğinden güncellenmez.

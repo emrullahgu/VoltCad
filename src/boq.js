@@ -1,7 +1,11 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
-import { computeProject } from './panel.js';
+import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { insertCount } from './count.js';
+import { registry as EXT } from './ext-api.js';
 
+// paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
+export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
 /**
@@ -17,15 +21,17 @@ export function projectBoq(list, doc = null, src = null) {
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const c of pn.circuits) {
-      add(cables, normCable(c.cable), +c.L || 0);
+      add(cables, normCable(c.cable), (+c.L || 0) * parallelCount(c));
       const row = r?.rows.find((x) => x.no === c.no && !x.virtual);
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       add(mcb, `Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, 1);
-      if (c.rcd) add(rcd, `Kaçak akım rölesi (RCD) 30 mA ${three ? '4P' : '2P'}`, 1);
+      const k = rcdOf(c);
+      if (k) add(rcd, `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 1);
     }
-    if (pn.feeder?.cable) add(cables, normCable(pn.feeder.cable), +pn.feeder.L || 0);
+    if (pn.feeder?.cable) add(cables, normCable(pn.feeder.cable), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
     if (r?.main) add(mains, `Pano ana şalteri 3x${r.main} A`, 1);
+    if (mainRcdLabel(pn)) add(rcd, `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
   for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: 'Kablolar', item: k, qty: +v.toFixed(1), unit: 'm' });
@@ -33,13 +39,16 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
   if (list.length) rows.push({ grp: 'Pano', item: 'Dağıtım panosu', qty: list.length, unit: 'adet', note: list.map((p) => p.name).join(', ') });
+  // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
+  const skip = new Set(), extNotes = [];
+  if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label]));
     const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
-      if (!e || e.type !== 'INSERT' || e.name.startsWith('*')) continue;
-      const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
+      if (!e || e.type !== 'INSERT' || e.name.startsWith('*') || skip.has(e.name)) continue;
+      const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(e.name) || e.name;
       add(sym, name, n);
@@ -47,8 +56,9 @@ export function projectBoq(list, doc = null, src = null) {
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: 'Semboller / bloklar', item: k, qty: v, unit: 'adet' });
   }
   const notes = [
-    'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
-    'Her işaretli devre için ayrı RCD kabul edilmiştir (1F: 2P, 3F: 4P). RCD tipi (AC/A/F/B) ve ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
+    'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
+    'Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
+    ...extNotes,
   ];
   return { rows, notes };
 }
@@ -90,3 +100,6 @@ export function boqEntities(doc, b, at, h) {
   b.notes.forEach((t, i) => text(`Not ${i + 1}: ${t}`, x0, y - h * (1.6 + i * 1.4), h * 0.75));
   return E;
 }
+
+// Maliyet (src/boqcost.js) aynı kablo adı normalleştirmesini kullanır
+export { normCable };

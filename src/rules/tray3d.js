@@ -1,0 +1,82 @@
+// Kural paketi "tray3d": 3B kablo tavası doluluğu ve güzergâh bulguları (Dalga 3C sweeptray) — saf mantık, DOM yok.
+// Çizimden (`_tray` etiketli tava parçaları) ve belge durumundan (doc._tray3d: ayarlar, seçili kablolar, çizim birimi)
+// okur; proje DEĞİŞMEZ. Paket src/ext/sweeptray.js tarafından kaydedilir (registerTray3dPack). Belge: docs/features/sweeptray.md
+import { findingId, registerPack, getPack } from '../rules.js';
+import { analyzeTrays, trayStateOf } from '../tray3d.js';
+
+export const TRAY_CLAUSE = 'Doluluk = Σ π·d²/4 ÷ (w·h·faydalı oran); sınır proje girdisidir (yaygın uygulama %40–50, doğrulanmalı). '
+  + 'Tava ürün/deney standardı IEC 61537 doluluk sınırı vermez; grup azaltma katsayıları IEC 60364-5-52 Tablo B.52.20/B.52.21.';
+
+export const TRAY_CODES = {
+  'TAVA.DOLULUK': { severity: 'error', title: 'Kablo tavası doluluğu proje sınırını aşıyor', clause: TRAY_CLAUSE, fix: 'Daha geniş / yüksek tava seçin, kabloları başka tavaya dağıtın ya da sınırı proje şartnamesine göre gözden geçirin (TAVADOLULUK)' },
+  'TAVA.DOLULUK.ESIK': { severity: 'warning', title: 'Kablo tavası doluluğu uyarı eşiğinin üstünde', clause: TRAY_CLAUSE, fix: 'Genişleme payı için tava boyutunu gözden geçirin (TAVADOLULUK)' },
+  'TAVA.GUZERGAH': { severity: 'warning', title: 'Kablo tava ağı üzerinden güzergâhlanamadı', clause: 'TAVA3B: iniş boyu en çok değeri ve ağ bağlantısı', fix: 'Tava parçalarının birleştiğini (uç / T noktaları) ve pano / yük sembollerinin ağa yakın olduğunu denetleyin (TAVA3B)' },
+  'TAVA.BOY': { severity: 'warning', title: 'Cetveldeki kablo boyu 3B tava güzergâhından farklı', clause: 'Gerilim düşümü (ΔU) cetvel boyuyla hesaplanır: IEC 60364-5-52 madde 525', fix: 'TAVA3B penceresinde "Devrelere yaz" ile 3B boyu cetvele aktarın' },
+  'TAVA.CAP': { severity: 'info', title: 'Doluluk hesabında kablo dış çapı tahmini', clause: 'Tahmin: src/tray3d.js estimateCableOd (kabul) — üretici kataloğundaki dış çap girilmeli', fix: 'TAVA3B penceresinde kablonun dış çapını (mm) girin' },
+};
+
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const pct = (v) => `%${fmt(v * 100, 1)}`;
+
+/**
+ * Ham bulgular. doc: model belgesi; project: {list}. Tava parçası ya da seçili kablo yoksa boş.
+ * @param {{tolL?: number}} o  tolL: TAVA.BOY için mutlak tolerans (m, varsayılan 0,5) — ayrıca %5 bağıl
+ */
+export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
+  if (!doc) return [];
+  const st = trayStateOf(doc);
+  const sel = st.sel || {};
+  if (!Object.values(sel).some((s) => s?.on)) return [];
+  let A;
+  try { A = analyzeTrays(doc, project, { unitMm: st.unitMm, settings: st.settings, sel }); } catch { return []; }
+  if (!A.net.edges.length) return [];
+  const out = [];
+  const segUid = new Map(A.net.segs.map((s) => [s.id, s.uid]));
+  for (const f of A.fills) {
+    if (f.status === 'ok') continue;
+    const uid = segUid.get(f.segId);
+    const refs = { uids: uid ? [uid] : [], panel: null, circuit: null, ents: [{ sheet: 'Model', id: f.segId, uid }] };
+    const name = f.tray.name || `${f.tray.w}×${f.tray.h}`;
+    const code = f.status === 'over' ? 'TAVA.DOLULUK' : 'TAVA.DOLULUK.ESIK';
+    out.push({
+      code, key: `${uid || f.segId}|${f.edge}`, refs, data: { fill: f.fill, limit: f.limit, warn: f.warn, area: f.area, usable: f.usableArea, n: f.keys.length },
+      message: `Tava ${name} (kenar ${f.edge + 1}): doluluk ${pct(f.fill)} > ${f.status === 'over' ? `sınır ${pct(f.limit)}` : `uyarı ${pct(f.warn)}`} — ${f.keys.length} kablo, Σ ${fmt(f.area, 0)} mm² / ${fmt(f.usableArea, 0)} mm²`,
+    });
+  }
+  for (const r of A.results) {
+    const refs = { uids: [], panel: r.panel, circuit: r.kind === 'feeder' ? null : r.no, ents: [] };
+    const label = r.kind === 'feeder' ? `${r.panel} beslemesi` : `${r.panel}/${r.no}`;
+    if (!r.ok || r.failed) {
+      out.push({ code: 'TAVA.GUZERGAH', key: `${r.key}|guz`, refs, message: `${label}: ${r.reason || 'güzergâh bulunamadı'}${r.ok ? ` (${r.failed} yük için; boy güzergâhı bulunan en uzak yükle hesaplandı)` : ''}` });
+    }
+    if (r.ok && r.Lm != null && Math.abs((+r.oldL || 0) - r.Lm) > Math.max(tolL, 0.05 * r.Lm)) {
+      out.push({ code: 'TAVA.BOY', key: `${r.key}|boy`, refs, data: { L: +r.oldL || 0, L3d: r.Lm }, message: `${label}: cetvelde L = ${fmt(+r.oldL || 0)} m, 3B tava güzergâhı ${fmt(r.Lm)} m` });
+    }
+    if (r.cable?.estimated) {
+      out.push({ code: 'TAVA.CAP', key: `${r.key}|cap`, refs, message: `${label}: dış çap tahmini ${fmt(r.cable.od)} mm (${r.run?.cable || 'kablo adı yok'})` });
+    }
+  }
+  return out;
+}
+
+function ctxFindings(ctx) {
+  if (ctx._trayF) return ctx._trayF;
+  ctx._trayF = trayFindings(ctx?.doc, ctx?.project).map((x) => ({ ...x, clause: TRAY_CODES[x.code]?.clause || '', id: findingId(x.code, x.refs, x.key) }));
+  return ctx._trayF;
+}
+
+export const TRAY3D_PACK = {
+  id: 'tray3d', name: '3B kablo tavası (doluluk, güzergâh)', version: '1', source: 'tray3d',
+  desc: 'TAVA.DOLULUK / DOLULUK.ESIK (proje sınırı), TAVA.GUZERGAH, TAVA.BOY (cetvel boyu ↔ 3B güzergâh), TAVA.CAP (tahmini çap)',
+  rules: Object.entries(TRAY_CODES).map(([code, x]) => ({
+    code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, title: x.title, fixCmd: code.startsWith('TAVA.DOLULUK') ? 'TAVADOLULUK' : 'TAVA3B',
+    check: (t, ctx) => ctxFindings(ctx).filter((f) => f.code === code),
+  })),
+};
+
+/** Paketi yerleşik olarak kaydeder (yinelenen çağrı zararsız) */
+export function registerTray3dPack() {
+  const cur = getPack(TRAY3D_PACK.id);
+  if (!(cur && cur.builtin && cur.rules === TRAY3D_PACK.rules)) registerPack({ ...TRAY3D_PACK, builtin: true });
+  return TRAY3D_PACK.id;
+}

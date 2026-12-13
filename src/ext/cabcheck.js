@@ -1,0 +1,162 @@
+// Pano denetimleri (Dalga 3C "cabcheck") — arayüz ve kayıtlar. Hesap: src/cabinet/checks.js (DOM'suz, tests/cabcheck.test.js)
+// Belge: docs/features/cabcheck.md
+//
+// Komutlar:
+//   CABINETCHECK, PANODENETIM, PANODENETİM, PDENETIM   seçili panonun 2,5B çakışma denetimi (kapı arkası derinliği, kapı
+//                                                     cihazları), tel güzergâhından kanal doluluğu ve cihaz yüksekliğine
+//                                                     göre ısıl tablo (katalog Pv + IEC TR 60890 Δt profili)
+// Kalıcılık: kapı cihazları ve denetim ayarları pano yerleşim durumunda (extData('cabinet').panels[pano].door / .settings
+// → .vcad). Bulgular: PANO.CAKISMA / PANO.ACIKLIK / PANO.ISI.CIHAZ "cabinet" paketinde; PANO.KANAL.TEL "cabcheck" paketinde.
+import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
+import { registerPack } from '../rules.js';
+import { ductGeometry, wireOd, WIRE_OD, ductFill as ductFill2d } from '../cabinet.js';
+import { routeDuctFill, REFS, CHECK_DEFAULTS } from '../cabinet/checks.js';
+import { cabcheckRulePack } from '../rules/cabinet.js';
+import { analyzeFor, cabinetOf } from './cabinet.js';
+import { computeFor } from './vwire.js';
+
+let curName = null;
+const panelList = () => getHost()?.project?.()?.list || [];
+const num = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
+const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+let saveTimer = null;
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+
+/** Pano için tel güzergâhı doluluğu (sanal kablolama yapılmışsa) */
+export function routeFillFor(pn, C = null) {
+  const cab = cabinetOf(pn);
+  const s = cab.settings;
+  let X = C;
+  if (!X) { try { X = computeFor(pn); } catch { X = null; } }
+  if (!X) return { rows: [], wires: 0, A: null };
+  const odT = s.wireOd && typeof s.wireOd === 'object' ? s.wireOd : null;
+  const T = odT ? { ...WIRE_OD, ...odT } : WIRE_OD;
+  const odOf = (S) => wireOd(S, T);
+  const rows = routeDuctFill(ductGeometry(X.A.layout), X.R.wires, { limit: num(s.fillMax, CHECK_DEFAULTS.fillLimit), warn: num(s.fillWarn, CHECK_DEFAULTS.fillWarn), odOf });
+  return { rows, wires: X.R.wires.length, A: X.A };
+}
+
+// ---------------- kural paketi (MESAJLAR) ----------------
+function panelsWithWiring(P) {
+  const vs = P?.ext?.vwire?.panels || {};
+  return (P?.list || []).filter((p) => vs[p.name] && vs[p.name].enabled !== false);
+}
+try {
+  registerPack(cabcheckRulePack((ctx) => {
+    const P = ctx?.project?.list ? ctx.project : getHost()?.project?.();
+    const out = [];
+    for (const pn of panelsWithWiring(P)) {
+      try { out.push({ panel: pn.name, fill: routeFillFor(pn).rows }); } catch (err) { console.warn('Pano denetimi', pn.name, err); }
+    }
+    return out;
+  }));
+} catch (err) { console.warn('Pano denetimi kural paketi kaydedilemedi', err); }
+
+// ---------------- komut ----------------
+registerCommand(['CABINETCHECK', 'PANODENETIM', 'PANODENETİM', 'PDENETIM'], 'cabcheck');
+registerAction('cabcheck', () => guard(openDialog, 'PANODENETIM'));
+registerMenuItem({ label: 'Pano denetimi (2,5B çakışma, kanal doluluğu, cihaz ısıl) — PANODENETIM', kbd: 'PANODENETIM', run: () => getHost().editor.run('cabcheck') });
+
+function guard(fn, name) {
+  const H = getHost();
+  return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`${name}: ${err.message}`, true); });
+}
+function curPanel() {
+  const list = panelList();
+  let pn = list.find((p) => p.name === curName) || null;
+  if (!pn && list.length) { const cur = getHost().project().cur; pn = list[cur] || list[0]; }
+  curName = pn?.name || null;
+  return pn;
+}
+
+const SEV_STYLE = { error: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const ST_STYLE = { over: 'color:#c0392b', warn: 'color:#c98a00', info: 'color:#c98a00', ok: '', unchecked: 'color:var(--muted)' };
+
+async function openDialog() {
+  const H = getHost(), { h } = H;
+  if (!panelList().length) { H.toast('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun', true); return; }
+  const dlg = globalThis.document?.getElementById?.('dlg');
+  dlg?.classList.add('wide');
+  try {
+    await H.openDlg((f, resolve, close) => {
+      const body = h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' });
+      const build = () => {
+        const pn = curPanel();
+        const cab = cabinetOf(pn);
+        const s = cab.settings;
+        const upd = () => { persist(); build(); };
+        const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
+        const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
+        const numIn = (o, k, def, title = null, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? String(def ?? '') : String(o[k]), 'data-k': k, title, ...a,
+          onchange: (e) => { o[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+        add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
+        add('Plaka ofseti [mm]', numIn(s, 'plateOffset', 20, 'Muhafaza arka iç yüzü → montaj plakası yüzeyi', { min: '0' }));
+        add('Kapı boşluğu [mm]', numIn(s, 'doorGap', 25, 'Cihaz önü ↔ kapı iç yüzü en küçük boşluk (cihazın ön montaj açıklığı büyükse o alınır)', { min: '0' }));
+        add('Kapı cihazı boşluğu [mm]', numIn(s, 'doorDevGap', CHECK_DEFAULTS.doorDevGap, 'Kapı cihazının arkası ↔ plaka cihazının önü', { min: '0' }));
+        add('Kanal doluluk sınırı', numIn(s, 'fillMax', 0.5, `${REFS.fill}`, { min: '0', max: '1', step: '0.05' }));
+        // kapı cihazları
+        const door = cab.door;
+        const dt = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
+        dt.append(h('tr', {}, ...['DT', 'Ad', 'x [mm]', 'y [mm]', 'G', 'Y', 'D (içeri)', ''].map((t) => h('th', {}, t))));
+        const cell = (o, k, type = 'number', w = 56) => h('td', {}, h('input', { type, step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: (e) => { o[k] = type === 'number' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value.trim(); upd(); } }));
+        door.forEach((x, i) => dt.append(h('tr', {}, cell(x, 'tag', 'text', 50), cell(x, 'name', 'text', 110), cell(x, 'x'), cell(x, 'y'), cell(x, 'W', 'number', 44), cell(x, 'H', 'number', 44), cell(x, 'D', 'number', 44),
+          h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Sil', onclick: () => { door.splice(i, 1); upd(); } }, '×')))));
+        const addDoor = h('button', { class: 'btn small', type: 'button', onclick: () => { door.push({ tag: `-P${door.length + 1}`, name: 'Ölçü aleti', x: 50, y: 50, W: 72, H: 72, D: 60 }); upd(); } }, 'Kapı cihazı ekle');
+        // hesap
+        const res = h('div', { class: 'result' });
+        let A = null;
+        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, `Yerleşim hesaplanamadı: ${err.message}`)); }
+        if (A) {
+          res.append(h('div', { style: 'font-weight:700;margin-top:6px' }, `Muhafaza ${fmt(A.enc.W, 0)} × ${fmt(A.enc.H, 0)} × ${fmt(A.enc.D, 0)} mm — kapı iç yüzü plakadan ${fmt(A.model25.zDoor, 1)} mm`));
+          // 2,5B çakışma
+          const cl = A.clashes25;
+          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `2,5B çakışma: ${cl.length ? cl.length + ' bulgu' : 'yok'}`));
+          if (cl.length) {
+            const ul = h('ul', { style: 'margin:4px 0;padding-left:18px;font-size:12px' });
+            for (const c of cl.slice(0, 60)) ul.append(h('li', { style: c.code === 'PANO.CAKISMA' ? SEV_STYLE.error : SEV_STYLE.warning }, `${c.code}: ${c.msg}`));
+            res.append(ul);
+          }
+          // kanal doluluğu: tahmin (yerleşim kabulü) + tel güzergâhı
+          const est = new Map(ductFill2d(A.layout, A.pack.placed, { fillWarn: num(s.fillWarn, 0.4), fillMax: num(s.fillMax, 0.5), wireOd: s.wireOd }).map((d) => [d.id, d]));
+          const RF = routeFillFor(pn);
+          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `Kanal doluluğu (sınır %${fmt(num(s.fillMax, 0.5) * 100, 0)} — doğrulanmalı)`));
+          if (!RF.wires) res.append(h('p', { class: 'note' }, 'Tel güzergâhı yok — yalnız yerleşim tahmini gösteriliyor. Gerçek doluluk için şema bağlantılarını SANALKABLO ile yönlendirin.'));
+          const ft = h('table', { class: 'tbl', style: 'font-size:11px' });
+          ft.append(h('tr', {}, ...['Kanal', 'Tahmin %', 'Güzergâh %', 'Tel (en dolu kesit)', 'Konum mm', 'Durum'].map((t) => h('th', {}, t))));
+          const rows = RF.rows.length ? RF.rows : [...est.values()].map((d) => ({ id: d.id, fill: null, n: null, at: null, status: 'unchecked' }));
+          for (const d of rows) {
+            const e = est.get(d.id);
+            ft.append(h('tr', {}, h('td', {}, d.id), h('td', { style: 'text-align:right' }, e ? fmt(e.fill * 100, 0) : '—'), h('td', { style: 'text-align:right' }, d.fill == null ? '—' : fmt(d.fill * 100, 1)),
+              h('td', { style: 'text-align:right' }, d.n == null ? '—' : String(d.n)), h('td', { style: 'text-align:right' }, fmt(d.at, 0)),
+              h('td', { style: ST_STYLE[d.status] || '' }, { over: 'sınır aşıldı', info: 'yüksek', ok: 'uygun', unchecked: '—' }[d.status] || d.status)));
+          }
+          res.append(ft);
+          // ısıl: katalog Pv ve cihaz yükseklikleri
+          const T = A.thermal;
+          if (T?.ok) {
+            const cat = T.losses?.rows?.filter((r) => /^katalog/.test(r.PpoleSrc || r.src || '')) || [];
+            const sumCat = cat.reduce((a, r) => a + (r.P || 0), 0);
+            res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `Isıl (IEC TR 60890): P = ${fmt(T.r.P, 1)} W (katalogdan ${cat.length} satır, ${fmt(sumCat, 1)} W) · Ta = ${fmt(T.r.Ta, 1)} °C · sınır ${fmt(T.r.Tlim, 1)} °C`));
+            const tt = h('table', { class: 'tbl', style: 'font-size:11px' });
+            tt.append(h('tr', {}, ...['Cihaz', 'Üst kenar mm', 'z/H', 'Δt K', 'T °C', ''].map((t) => h('th', {}, t))));
+            const devs = [...(T.devices || [])].sort((a, b) => b.T - a.T).slice(0, 40);
+            for (const d of devs) tt.append(h('tr', {}, h('td', {}, d.tag || d.key), h('td', { style: 'text-align:right' }, fmt(d.zTop, 0)), h('td', { style: 'text-align:right' }, fmt(d.z, 2)),
+              h('td', { style: 'text-align:right' }, fmt(d.dt, 1)), h('td', { style: 'text-align:right' }, fmt(d.T, 1)), h('td', { style: d.ok === false ? SEV_STYLE.error : '' }, d.ok === false ? 'sınır aşıldı' : 'uygun')));
+            res.append(tt);
+            if (A.heat) {
+              const ht = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:4px' });
+              ht.append(h('tr', {}, ...['Sıra', 'Tür', 'Σ P W', 'Alan dm²', 'W/dm²'].map((t) => h('th', {}, t))));
+              for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? 'plaka' : r.role === 'X' ? 'klemens' : 'ray'), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
+              res.append(h('div', { style: 'margin-top:6px' }, `Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp ${fmt(A.heat.unassigned, 1)} W)`), ht);
+            }
+          } else if (T) res.append(h('p', { class: 'note' }, 'Isıl hesap yapılamadı: ' + (T.errors || []).join('; ')));
+        }
+        body.replaceChildren(g, h('div', { style: 'font-weight:700;margin-top:8px' }, 'Kapı cihazları (muhafaza ön görünüş koordinatı: sol alt köşe 0,0)'), dt, addDoor, res,
+          h('p', { class: 'note' }, `${REFS.clash}. ${REFS.fill}. ${REFS.thermal}. ${REFS.pv}. Menteşe tarafı kapı açılma süpürmesi ve kablo demeti eğilme yarıçapı denetlenmez.`));
+      };
+      build();
+      f.append(h('h2', {}, 'Pano denetimi — 2,5B çakışma, kanal doluluğu, cihaz ısıl'), body,
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+    });
+  } finally { dlg?.classList.remove('wide'); }
+}

@@ -1,6 +1,6 @@
 // DXF uyumluluğu: VOLTCAD XDATA, yerel ARC_DIMENSION, tablo → anonim blok + INSERT (mantık: src/dxfcompat.js).
 // Komutlar: XDLIST / XVERI (seçili nesnelerin DXF verisi), DXFUYUM (çizim geneli özet; Araçlar menüsünde de var).
-import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, getHost, registry } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
 
 for (const fn of dxfWriters) registerDxfWriter(fn);
@@ -27,7 +27,7 @@ registerAction('dxfxdlist', (ed) => {
     if (!e) return null;
     const items = entityXdataItems(doc, e, index);
     const xd = [];
-    for (let i = 0; i + 1 < items.length; i += 2) xd.push(`${LABEL[items[i][1]] || items[i][1]}: ${items[i + 1][1]}`);
+    for (let i = 0; i + 1 < items.length; i += 2) xd.push(`${LABEL[items[i][1]] || registry.xdataFields?.find((f) => f.key === items[i][1])?.label || items[i][1]}: ${items[i + 1][1]}`);
     const g = e.type === 'DIMENSION' && e._kind === 'arclen' ? arcLenGeom(e) : null;
     const form = dxfFormOf(doc, e);
     const foreign = foreignAppNames(e);
@@ -41,7 +41,7 @@ registerAction('dxfxdlist', (ed) => {
     f.append(h('h2', {}, `DXF verisi — ${ids.length} nesne`),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...['Nesne', `${APPID} XDATA (DXF'e yazılır)`, 'DXF 2004 yazımı', 'Kaynak dosyadaki diğer XDATA'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))),
-      h('p', { class: 'muted' }, `${APPID} XDATA, DXF 2004 kaydında nesnenin sonuna eklenir ve VoltCAD'de dosya açılırken geri yüklenir. Diğer uygulamaların XDATA'sı (ACAD vb.) okunur ama yeniden yazılmaz.`),
+      h('p', { class: 'muted' }, `${APPID} XDATA, DXF 2004 kaydında nesnenin sonuna eklenir ve VoltCAD'de dosya açılırken geri yüklenir. Diğer uygulamaların XDATA'sı (ACAD vb.) DXF 2004 kaydında korunur (DXFPASS).`),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
   });
 }, { needsSel: true });

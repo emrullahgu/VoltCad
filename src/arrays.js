@@ -8,6 +8,7 @@
 // için ROTATE). Bu yüzden blok içeriği −açı kadar ters döndürülerek saklanır: ilişkili ve ilişkisiz sonuç aynı geometriyi verir.
 import { mul, translate, rotate, apply, splinePts, tess, primsBBox, I } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
+import { estimateBytes } from './undomem.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -395,6 +396,8 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
     hooks = inPlace
       ? { undo: () => { doc.blocks.set(oldName, oldBlock); rebuildBlockRefs(doc, [oldName]); }, redo: () => { doc.blocks.set(oldName, nb); rebuildBlockRefs(doc, [oldName]); } }
       : { undo: () => { doc.blocks.delete(nm); }, redo: () => { doc.blocks.set(nm, nb); rebuildBlockRefs(doc, [nm]); } };
+    // kapanışlarda tutulan blok tanımları geri alma bellek bütçesine (UNDOMEM) sayılsın (undomem.js opBytes)
+    hooks.bytes = estimateBytes(nb) + (inPlace && oldBlock ? estimateBytes(oldBlock) : 0);
   }
   doc.commit(`Dizi düzenle ${p.rows}×${p.cols}`, [{ id, before: clone(ins), after: r.insert }], hooks);
   // renamed: VC_ARRAY olmayan blok (sembol / içe aktarılmış MINSERT) döndürülmüş VC_ARRAY kopyasıyla değişti

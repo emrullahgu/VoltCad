@@ -1,0 +1,150 @@
+// .vcad dosya kapsayıcısı — saf mantık, DOM yok.
+// Bir .vcad dosyası iki biçimden biridir; açarken ilk baytlara (magic) bakılarak ayırt edilir:
+//   (a) düz JSON (UTF-8) — gömülü resim yoksa (v1 dosyaları dahil);
+//   (b) zip (PK\x03\x04) — gömülü resim (altlık IMAGE, _src) varsa: "project.json" + "media/<n>.<uzantı>".
+//       JSON'daki data URL'ler "vcad-media:media/1.png#image/png" başvurusuyla değiştirilir; resimler ikili ve
+//       sıkıştırmasız saklanır (PNG/JPEG zaten sıkıştırılmış; base64'ün %33 şişmesi ortadan kalkar), aynı resim bir kez yazılır.
+// Zip okuma/yazma: fflate 0.8 (MIT, three/examples/jsm/libs/fflate.module.js — three.js ile gelir, ek bağımlılık yok).
+import { zipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { unzipLimited, ZipLimitError } from './zipsafe.js';
+
+// d3a/kernel3d: katı (VSOLID) ağları varlıkta "mesh": "vcm1:<base64(deflate)>" olarak durur (kernel3d/mesh.js). Toplam ağ
+//   verisi meshZipMin'i (varsayılan 256 KiB base64) aşarsa dosya zip olur ve her ağ "mesh/<n>.vcm" girdisinde İKİLİ
+//   (zaten sıkıştırılmış; level 0) saklanır, JSON'da "vcad-mesh:mesh/<n>.vcm" başvurusu kalır (base64'ün %33 şişmesi yok).
+export const VCAD_ZIP_JSON = 'project.json';
+export const MEDIA_PREFIX = 'vcad-media:';
+export const MESH_REF_PREFIX = 'vcad-mesh:';
+const MESH_DATA_PREFIX = 'vcm1:';
+export const MESH_ZIP_MIN = 256 * 1024;
+/** Proje nesnesindeki VSOLID ağ verisinin toplam uzunluğu (model, bloklar, paftalar; yüzeysel tarama) */
+function meshPayload(obj) {
+  let s = 0;
+  const scan = (list) => { if (Array.isArray(list)) for (const e of list) if (e?.type === 'VSOLID' && typeof e.mesh === 'string' && e.mesh.startsWith(MESH_DATA_PREFIX)) s += e.mesh.length; };
+  scan(obj?.entities);
+  for (const b of obj?.blocks || []) scan(b?.entities);
+  for (const l of obj?.layouts || []) scan(l?.entities);
+  return s;
+}
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/tiff': 'tif' };
+const MIME = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
+const DATA_RE = /^data:([^;,]*)((?:;[^;,]*)*);base64,/i;
+
+/** Baytlar zip mi? (yerel dosya başlığı PK\x03\x04 ya da boş arşiv PK\x05\x06) */
+export function isZip(bytes) {
+  const b = toBytes(bytes);
+  return !!b && b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6));
+}
+
+function toBytes(x) {
+  if (x instanceof Uint8Array) return x;
+  if (x instanceof ArrayBuffer) return new Uint8Array(x);
+  if (ArrayBuffer.isView(x)) return new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
+  return null;
+}
+
+// ---- base64 (tarayıcı ve Node'da ortak: atob/btoa) ----
+export function base64ToBytes(s) {
+  const bin = atob(s.replace(/\s+/g, ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+export function bytesToBase64(b) {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** data URL → {mime, bytes} (yalnız base64 data URL; değilse null) */
+export function parseDataUrl(s) {
+  if (typeof s !== 'string') return null;
+  const m = DATA_RE.exec(s);
+  if (!m) return null;
+  try { return { mime: (m[1] || 'application/octet-stream').toLowerCase(), bytes: base64ToBytes(s.slice(m[0].length)) }; } catch { return null; }
+}
+
+/**
+ * Proje nesnesi → dosya içeriği.
+ * @param {object} obj   doc.toNative(...) çıktısı (değiştirilmez)
+ * @param {{zip?: 'auto'|boolean}} opt  'auto' (varsayılan): gömülü resim varsa zip, yoksa JSON
+ * @returns {{data: string|Uint8Array, zip: boolean, media: number, mime: string}}
+ */
+export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}) {
+  if (zip === false) return { data: JSON.stringify(obj), zip: false, media: 0, mime: 'application/json' };
+  const byUrl = new Map(), files = {};
+  let n = 0, nm = 0;
+  const meshZip = zip === true || meshPayload(obj) >= meshZipMin; // d3a/kernel3d
+  const json = JSON.stringify(obj, (k, v) => {
+    if (meshZip && k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_DATA_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi
+      let bytes;
+      try { bytes = base64ToBytes(v.slice(MESH_DATA_PREFIX.length)); } catch { return v; }
+      const path = `mesh/${++nm}.vcm`;
+      files[path] = [bytes, { level: 0 }];
+      return `${MESH_REF_PREFIX}${path}`;
+    }
+    if (k !== '_src' || typeof v !== 'string' || !v.startsWith('data:')) return v;
+    let ref = byUrl.get(v);
+    if (!ref) {
+      const d = parseDataUrl(v);
+      if (!d) return v; // base64 olmayan data URL olduğu gibi kalır
+      const path = `media/${++n}.${EXT[d.mime] || 'bin'}`;
+      files[path] = [d.bytes, { level: 0 }];
+      ref = `${MEDIA_PREFIX}${path}#${d.mime}`;
+      byUrl.set(v, ref);
+    }
+    return ref;
+  });
+  if (!n && !nm && zip !== true) return { data: json, zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
+  files[VCAD_ZIP_JSON] = [strToU8(json), { level: 6 }];
+  // project.json ilk girdi olsun (zip okuyucuların içeriği hızlı tanıması için)
+  const ordered = { [VCAD_ZIP_JSON]: files[VCAD_ZIP_JSON] };
+  for (const [p, f] of Object.entries(files)) if (p !== VCAD_ZIP_JSON) ordered[p] = f;
+  return { data: zipSync(ordered), zip: true, media: n, meshes: nm, mime: 'application/zip' };
+}
+
+/**
+ * Dosya içeriği (ArrayBuffer / Uint8Array / string) → proje nesnesi. Göç yapılmaz (bkz. vcad-migrate.js).
+ * @returns {{obj: object, zip: boolean, media: number, warnings: string[]}}
+ */
+export function decodeVcad(input) {
+  const warnings = [];
+  if (typeof input === 'string') return { obj: parseJson(input), zip: false, media: 0, warnings };
+  const bytes = toBytes(input);
+  if (!bytes) throw new Error('Proje dosyası okunamadı');
+  if (!isZip(bytes)) return { obj: parseJson(decodeUtf8(bytes)), zip: false, media: 0, warnings };
+  let files;
+  try { files = unzipLimited(bytes, { what: 'Proje arşivi' }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error('Proje arşivi (zip) bozuk: ' + (err?.message || err)); } // zip bombasına karşı sınırlı (zipsafe.js)
+  const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
+  if (!main) throw new Error(`Proje arşivinde ${VCAD_ZIP_JSON} yok`);
+  const cache = new Map();
+  let media = 0;
+  const obj = parseJson(strFromU8(files[main]), (k, v) => {
+    if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
+      const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
+      if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
+      warnings.push(`Katı ağı bulunamadı: ${path}`);
+      return v;
+    }
+    if (k !== '_src' || typeof v !== 'string' || !v.startsWith(MEDIA_PREFIX)) return v;
+    if (cache.has(v)) return cache.get(v);
+    const body = v.slice(MEDIA_PREFIX.length), hash = body.indexOf('#');
+    const path = hash >= 0 ? body.slice(0, hash) : body;
+    const mime = (hash >= 0 ? body.slice(hash + 1) : '') || MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
+    const f = files[path];
+    let url;
+    if (f) { url = `data:${mime};base64,${bytesToBase64(f)}`; media++; } else warnings.push(`Gömülü resim bulunamadı: ${path}`);
+    cache.set(v, url);
+    return url;
+  });
+  return { obj, zip: true, media, warnings };
+}
+
+function decodeUtf8(bytes) {
+  let s = new TextDecoder('utf-8').decode(bytes);
+  if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+  return s;
+}
+function parseJson(s, reviver) {
+  if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+  try { return JSON.parse(s, reviver); } catch (err) { throw new Error('Proje dosyası JSON değil ya da bozuk: ' + (err?.message || err)); }
+}

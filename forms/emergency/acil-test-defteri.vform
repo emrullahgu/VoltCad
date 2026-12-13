@@ -1,0 +1,40 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "acil-test-defteri",
+  "name": "Acil aydınlatma test kayıt defteri",
+  "title": "ACİL AYDINLATMA TEST KAYIT DEFTERİ",
+  "description": "EN 50172 periyodik test çizelgesi (günlük gösterge — merkezi sistem, aylık işlev, yıllık tam süre) ve girilen test sonuçları. Sonuç, yapan ve imza sütunları elle doldurulabilir. Jenerik VoltCAD şablonu.",
+  "source": "acil_test_defteri",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 7, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "EN 50172", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      { "label": "PROJE", "value": "%<PROJE>%", "w": 3 },
+      { "label": "RAPOR", "value": "%<OZEL:RAPOR>%", "w": 2.5 },
+      { "label": "BİNA SORUMLUSU", "value": "", "w": 1.8 },
+      { "label": "TARİH", "value": "%<TARIH>%", "w": 1.2 },
+      { "label": "SAYFA", "value": "%<PAFTANO>% / %<PAFTASAYISI>%", "w": 1 }
+    ]
+  },
+  "columns": [
+    { "field": "no", "header": "No", "w": 7, "align": "right" },
+    { "field": "dateText", "header": "Planlanan", "w": 30 },
+    { "field": "test", "header": "Test", "w": 40 },
+    { "field": "duration", "header": "Süre", "w": 18 },
+    { "field": "doneText", "header": "Yapıldı", "w": 16 },
+    { "field": "result", "header": "Sonuç", "w": 18 },
+    { "field": "by", "header": "Yapan", "w": 24 },
+    { "field": "note", "header": "Arıza / not", "w": 36 },
+    { "field": "sign", "header": "İmza", "w": 16 },
+    { "field": "clause", "header": "Kaynak madde", "w": 34 }
+  ],
+  "notes": [
+    "Test periyotları ve madde numaraları data/regs/emergency/en50172.json profilindendir ve kullanıcı doğrulamalıdır (bkz. 'Özerklik ve test profili' raporu).",
+    "Yıllık tam süre testinin yapıldığı ay aylık işlev testi ayrıca yazılmaz. Tam süre testinden sonra akülerin yeniden dolması için bina kullanımı planlanmalıdır."
+  ],
+  "empty": "Test çizelgesi yok — ACILBELGE ile başlangıç tarihi girin",
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

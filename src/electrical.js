@@ -66,10 +66,11 @@ export function setAttr(doc, e, tag, value) {
   return true;
 }
 
-/** Yeni devre varsayılanları (proje kabulü; cetvelde değiştirilebilir): aydınlatma 1,5 mm², diğer 2,5 mm² + 30 mA RCD */
+/** Yeni devre varsayılanları (proje kabulü; cetvelde değiştirilebilir): aydınlatma 1,5 mm², diğer 2,5 mm²; her ikisinde 30 mA A tipi KAK */
 export function newCircuitDefaults(cats) {
   const isLight = cats.has('aydinlatma') && !cats.has('priz');
-  return isLight ? { cos: 0.95, cable: 'NYM 3x1,5', S: 1.5, rcd: false } : { cos: 0.9, cable: 'NYM 3x2,5', S: 2.5, rcd: true };
+  // aydınlatma son devrelerinde de 30 mA KAK varsayılan (konutlarda HD 60364-4-41:2017 411.3.4); gerekmeyen projede kaldırılabilir
+  return isLight ? { kind: 'aydinlatma', cos: 0.95, cable: 'NYM 3x1,5', S: 1.5, rcd: true, rcdIdn: 30, rcdType: 'A' } : { kind: 'priz', cos: 0.9, cable: 'NYM 3x2,5', S: 2.5, rcd: true, rcdIdn: 30, rcdType: 'A' };
 }
 
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;

@@ -1,0 +1,180 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "fv-string-olcum",
+  "name": "FV string ölçüm tablosu",
+  "title": "FV STRING ÖLÇÜMLERİ — Voc, Isc, KUTUP, YALITIM DİRENCİ",
+  "description": "Her string için ölçüm koşuluna (hücre sıcaklığı, ışınım) çevrilmiş beklenen Voc ve Isc, ölçülen değerler, sapma yüzdesi, kutup ve artı / eksi–toprak yalıtım direnci. Boş formda beklenen değerler yazılır, ölçüm sütunları sahada doldurulur. Jenerik VoltCAD şablonu.",
+  "source": "fv_string_olcum",
+  "page": {
+    "paper": "A4",
+    "landscape": true,
+    "margin": [
+      10,
+      10,
+      10,
+      20
+    ],
+    "rowH": 6.5,
+    "fontPt": 7.5,
+    "headPt": 7.5,
+    "titlePt": 12
+  },
+  "header": {
+    "left": "%<PROJE>%",
+    "center": "%<OZEL:RAPOR>%",
+    "right": "%<TARIH>%"
+  },
+  "footer": {
+    "left": "%<DOSYA>%",
+    "center": "IEC 62446-1 Kategori 1",
+    "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%"
+  },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      {
+        "label": "PROJE",
+        "value": "%<PROJE>%",
+        "w": 3
+      },
+      {
+        "label": "RAPOR",
+        "value": "%<OZEL:RAPOR>%",
+        "w": 2.5
+      },
+      {
+        "label": "TEST EDEN",
+        "value": "",
+        "w": 1.8
+      },
+      {
+        "label": "TARİH",
+        "value": "%<TARIH>%",
+        "w": 1.2
+      },
+      {
+        "label": "SAYFA",
+        "value": "%<PAFTANO>% / %<PAFTASAYISI>%",
+        "w": 1
+      }
+    ]
+  },
+  "groupBy": {
+    "field": "mppt",
+    "label": "MPPT {value}",
+    "bookmark": true,
+    "count": true
+  },
+  "columns": [
+    {
+      "field": "label",
+      "header": "String",
+      "w": 20
+    },
+    {
+      "field": "ns",
+      "header": "Ns",
+      "w": 8,
+      "align": "right"
+    },
+    {
+      "field": "T",
+      "header": "T hücre °C",
+      "w": 13,
+      "align": "right"
+    },
+    {
+      "field": "G",
+      "header": "G W/m²",
+      "w": 13,
+      "align": "right"
+    },
+    {
+      "field": "vocExp",
+      "header": "Voc beklenen V",
+      "w": 17,
+      "align": "right"
+    },
+    {
+      "field": "vocMeas",
+      "header": "Voc ölçülen V",
+      "w": 17,
+      "align": "right"
+    },
+    {
+      "field": "vocDev",
+      "header": "Sapma %",
+      "w": 12,
+      "align": "right"
+    },
+    {
+      "field": "iscExp",
+      "header": "Isc beklenen A",
+      "w": 16,
+      "align": "right"
+    },
+    {
+      "field": "iscMeas",
+      "header": "Isc ölçülen A",
+      "w": 16,
+      "align": "right"
+    },
+    {
+      "field": "iscDev",
+      "header": "Sapma %",
+      "w": 12,
+      "align": "right"
+    },
+    {
+      "field": "polLabel",
+      "header": "Kutup",
+      "w": 12
+    },
+    {
+      "field": "risoP",
+      "header": "R+ MΩ",
+      "w": 12,
+      "align": "right"
+    },
+    {
+      "field": "risoN",
+      "header": "R− MΩ",
+      "w": 12,
+      "align": "right"
+    },
+    {
+      "field": "risoLimit",
+      "header": "R min MΩ",
+      "w": 13,
+      "align": "right"
+    },
+    {
+      "field": "testV",
+      "header": "Test V",
+      "w": 11,
+      "align": "right"
+    },
+    {
+      "field": "result",
+      "header": "Sonuç",
+      "w": 18
+    },
+    {
+      "field": "note",
+      "header": "Not",
+      "w": 28
+    }
+  ],
+  "notes": [
+    "Beklenen Voc: STRING sıcaklık modeli (Voc,STC · [1 + βVoc/100 · (T − 25)]) ve tek diyot ışınım düzeltmesi; beklenen Isc: Isc,STC · G/1000 · [1 + αIsc/100 · (T − 25)].",
+    "Sapma toleransı ve yalıtım direnci sınırları proje girdisidir (GESTEST); |sapma| > tolerans FV.TEST bulgusu üretir."
+  ],
+  "empty": "String yok — STRING tasarımında MPPT düzenini girin",
+  "export": [
+    "pdf",
+    "layout",
+    "xlsx",
+    "csv"
+  ]
+}

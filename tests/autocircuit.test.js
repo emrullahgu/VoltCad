@@ -92,7 +92,7 @@ test('trifaze priz: tek fazlı prizlerle karışmaz, cetvele 3F ve 5 damarlı ka
   const { items } = loadItems(doc, ids, { [PRIZ]: 300, VC_PRIZ_TRIFAZE: 3000, 'VC_DIN_PRIZ|Trifaze': 3000, 'VC_DIN_PRIZ|Topraklı': 300 });
   const plan = planCircuits(items, [0, 0], { limits: { priz: { maxCount: 10 }, priz3f: { maxCount: 10 } } });
   assert.deepEqual(plan.map((c) => [c.cat, c.ids.length, c.W]), [['priz', 3, 900], ['priz3f', 2, 6000]]);
-  assert.deepEqual(circuitDefaults('priz3f'), { cos: 0.9, cable: 'NYM 5x2,5', S: 2.5, rcd: true, phase: '3F' });
+  assert.deepEqual(circuitDefaults('priz3f'), { kind: 'priz', cos: 0.9, cable: 'NYM 5x2,5', S: 2.5, rcd: true, rcdIdn: 30, rcdType: 'A', phase: '3F' });
   plan.forEach((c, i) => { c.no = String(i + 1); });
   const out = autoCircuitChanges(doc, plan, { pano: 'TP-1', start: [0, 0], newId, textHeight: 100 });
   assert.deepEqual(out.routes.map((r) => r.cable), ['NYM 3x2,5', 'NYM 5x2,5']);
@@ -280,10 +280,11 @@ test('tesisat denetimi: atanmamış, projede olmayan pano, güzergâhsız devre,
   assert.deepEqual(A.noRoute.map((c) => c.key), ['TP-9/2']);
   assert.deepEqual(A.orphanRoutes.map((o) => [o.key, o.routes, o.labels]), [['TP-1/3', 1, 1]]);
   assert.deepEqual(A.staleRows.map((s) => s.no), ['6']);
-  // devre 4: 5 kW, 1,5 mm², 50 m → Ib = 5000/(230·0,95) = 22,9 A, In = 25 A > Iz′(1,5 mm²) ve %e > 3
+  // devre 4: 5 kW, 1,5 mm², 50 m → Ib = 5000/(230·0,95) = 22,9 A, In = 25 A > Iz′(1,5 mm²), %e > 3 ve
+  // trafodan beslenen tesiste (newPanel: supply 'trafo') kaynaktan Σ%e > 8
   const b4 = A.badRows.find((b) => b.no === '4');
   assert.ok(b4, 'uygunsuz devre bulundu');
-  assert.deepEqual(b4.issues.map((i) => i.kind), ['Iz', 'e']);
+  assert.deepEqual(b4.issues.map((i) => i.kind), ['Iz', 'e', 'cum']);
   assert.equal(A.badRows.some((b) => b.no === '1'), false);
   // besleme döngüsü hata olarak raporlanır
   const p2 = newPanel(); p2.name = 'TP-2'; p2.parent = 'TP-1'; const p1 = structuredClone(pn); p1.parent = 'TP-2';

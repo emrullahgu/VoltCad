@@ -1,0 +1,91 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "fv-kunye",
+  "name": "FV devreye alma künyesi",
+  "title": "FV SİSTEM DEVREYE ALMA — KÜNYE VE ÖLÇÜM KOŞULU",
+  "description": "IEC 62446-1 Kategori 1 devreye alma belgesinin künyesi: tesis, test eden, ölçü aletleri, FV dizi tasarımı, ölçüm koşulu (ışınım, sıcaklık) ve kabul ölçütleri. Boş formda künye ve ölçüm koşulu elle doldurulur. Jenerik VoltCAD şablonu.",
+  "source": "fv_kunye",
+  "page": {
+    "paper": "A4",
+    "landscape": true,
+    "margin": [
+      10,
+      10,
+      10,
+      20
+    ],
+    "rowH": 6.5,
+    "fontPt": 7.5,
+    "headPt": 7.5,
+    "titlePt": 12
+  },
+  "header": {
+    "left": "%<PROJE>%",
+    "center": "%<OZEL:RAPOR>%",
+    "right": "%<TARIH>%"
+  },
+  "footer": {
+    "left": "%<DOSYA>%",
+    "center": "IEC 62446-1 Kategori 1",
+    "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%"
+  },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      {
+        "label": "PROJE",
+        "value": "%<PROJE>%",
+        "w": 3
+      },
+      {
+        "label": "RAPOR",
+        "value": "%<OZEL:RAPOR>%",
+        "w": 2.5
+      },
+      {
+        "label": "TEST EDEN",
+        "value": "",
+        "w": 1.8
+      },
+      {
+        "label": "TARİH",
+        "value": "%<TARIH>%",
+        "w": 1.2
+      },
+      {
+        "label": "SAYFA",
+        "value": "%<PAFTANO>% / %<PAFTASAYISI>%",
+        "w": 1
+      }
+    ]
+  },
+  "groupBy": {
+    "field": "bolum",
+    "label": "{value}",
+    "bookmark": true,
+    "count": false
+  },
+  "columns": [
+    {
+      "field": "alan",
+      "header": "Alan",
+      "w": 70
+    },
+    {
+      "field": "deger",
+      "header": "Değer",
+      "w": 140
+    }
+  ],
+  "notes": [
+    "Bu belge proje verisinden üretilmiştir; madde numaraları ve yalıtım direnci sınırları lisanslı standart metninden doğrulanmalıdır."
+  ],
+  "empty": "FV dizi tasarımı yok — STRING ve GESTEST",
+  "export": [
+    "pdf",
+    "layout",
+    "xlsx",
+    "csv"
+  ]
+}

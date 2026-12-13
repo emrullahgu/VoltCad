@@ -4,6 +4,10 @@ import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
+import { registry as EXT } from './ext-api.js';
+import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
+import { formatN } from './scalelist.js';
+import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -12,18 +16,21 @@ const PT = 72 / 25.4; // mm -> pt
 const TR = { 'Ğ': 0xd0, 'İ': 0xdd, 'Ş': 0xde, 'ğ': 0xf0, 'ı': 0xfd, 'ş': 0xfe };
 const W1252 = { '′': 0x27, '″': 0x22, '−': 0x2d, '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, '‹': 0x8b, 'Œ': 0x8c, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, '›': 0x9b, 'œ': 0x9c, 'Ÿ': 0x9f };
 // Adobe Symbol yazı tipindeki karşılıklar (Helvetica'da olmayan işaretler)
-const SYM = { 'α': 0x61, 'β': 0x62, 'γ': 0x67, 'δ': 0x64, 'Δ': 0x44, 'ε': 0x65, 'θ': 0x71, 'λ': 0x6c, 'μ': 0x6d, 'π': 0x70, 'ρ': 0x72, 'σ': 0x73, 'Σ': 0x53, 'τ': 0x74,
+const SYM = { 'α': 0x61, 'β': 0x62, 'γ': 0x67, 'δ': 0x64, 'Δ': 0x44, 'ε': 0x65, 'η': 0x68, 'θ': 0x71, 'λ': 0x6c, 'μ': 0x6d, 'π': 0x70, 'ρ': 0x72, 'σ': 0x73, 'Σ': 0x53, 'τ': 0x74,
   'φ': 0x66, 'ϕ': 0x6a, 'Φ': 0x46, 'ω': 0x77, 'Ω': 0x57, '√': 0xd6, '≤': 0xa3, '≥': 0xb3, '≈': 0xbb, '≠': 0xb9, '∞': 0xa5, '→': 0xae, '←': 0xac, '∑': 0xe5 };
 const esc = (c) => (c === 0x28 || c === 0x29 || c === 0x5c ? '\\' + String.fromCharCode(c) : c < 0x20 || c > 0x7e ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c));
-/** Metni Helvetica / Symbol parçalarına ayırıp PDF metin operatörleri üretir */
-export function textOps(s, fs, bold = false) {
+// ZapfDingbats karşılıkları (uygunluk işaretleri; yalnız opts.ding ile — sayfaya /F4 kaynağı eklenmelidir: buildPdf pages[i].dingbats)
+export const DING = { '✓': 0x33, '✔': 0x34, '✗': 0x37, '✘': 0x38 };
+/** Metni Helvetica / Symbol (/ ZapfDingbats) parçalarına ayırıp PDF metin operatörleri üretir */
+export function textOps(s, fs, bold = false, { ding = false } = {}) {
   const runs = [];
   for (const ch of s) {
-    const sym = SYM[ch] !== undefined;
+    const sym = ding && DING[ch] !== undefined ? 2 : SYM[ch] !== undefined ? 1 : 0;
     const last = runs[runs.length - 1];
     if (last && last.sym === sym) last.s += ch; else runs.push({ sym, s: ch });
   }
-  return runs.map((r) => r.sym ? `/F2 ${n(fs)} Tf (${[...r.s].map((ch) => esc(SYM[ch])).join('')}) Tj` : `/${bold ? 'F3' : 'F1'} ${n(fs)} Tf (${encText(r.s)}) Tj`).join(' ');
+  return runs.map((r) => r.sym === 2 ? `/F4 ${n(fs)} Tf (${[...r.s].map((ch) => esc(DING[ch])).join('')}) Tj`
+    : r.sym ? `/F2 ${n(fs)} Tf (${[...r.s].map((ch) => esc(SYM[ch])).join('')}) Tj` : `/${bold ? 'F3' : 'F1'} ${n(fs)} Tf (${encText(r.s)}) Tj`).join(' ');
 }
 function encText(s) {
   let out = '';
@@ -54,6 +61,7 @@ const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
+  for (const fn of EXT.plotHooks || []) { try { fn(doc, o); } catch (err) { console.warn('Çizdirme kancası hatası', err); } } // ör. alanların (FIELD) güncellenmesi
   let [PW, PH] = PAPERS[o.paper] || PAPERS.A3;
   if (!o.landscape) [PW, PH] = [PH, PW];
   const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;
@@ -64,7 +72,7 @@ async function pageContent(doc, o) {
   let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
   else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (o.layout ? 1 : 0.96); // %4 kenar payı
-  const scaleText = o.scaleN ? `1:${o.scaleN}` : `~1:${Math.round(unitMm / k)}`;
+  const scaleText = o.scaleN ? formatN(o.scaleN) : `~1:${Math.round(unitMm / k)}`;
   const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
   let X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
 
@@ -74,6 +82,7 @@ async function pageContent(doc, o) {
   ops.push(`q ${n(ax0 * PT)} ${n(ay0 * PT)} ${n((ax1 - ax0) * PT)} ${n((ay1 - ay0) * PT)} re W n`);
   const layerCol = (name) => doc.layers.get(name)?.color || '#ffffff';
   let curStroke = '', curFill = '', curW = -1, curDash = '';
+  const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
   const colorOf = (p) => (o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
@@ -118,10 +127,12 @@ async function pageContent(doc, o) {
     // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
     ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
   };
-  const drawDoc = (D) => {
+  const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
   for (const id of D.order) {
-    const it = D.items.get(id);
-    if (!it?.bbox || !inWin(it.bbox)) continue;
+    let it = D.items.get(id);
+    if (!it?.bbox) continue;
+    if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
+    if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
       if (!D.primVisible(p) || p.infinite) continue;
       const col = colorOf(p);
@@ -144,6 +155,10 @@ async function pageContent(doc, o) {
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
+        if (p.gradient) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading)
+          const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, o.mono);
+          if (sh) { const nm = `Sh${shadings.length}`; shadings.push(`/${nm} ${sh}`); ops.push(`q ${path} W* n /${nm} sh Q`); continue; }
+        }
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
         const lines = hatchSegments(p, k);
@@ -176,7 +191,7 @@ async function pageContent(doc, o) {
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
-    drawDoc(o.layout.modelDoc);
+    drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc)) }));
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
     ({ X, Y, k, inWin } = save);
@@ -198,7 +213,7 @@ async function pageContent(doc, o) {
   }
   const content = ops.join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
-  return { W: PW * PT, H: PH * PT, stream, scaleText };
+  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings };
 }
 
 export async function plotPdf(doc, o) {
@@ -206,44 +221,22 @@ export async function plotPdf(doc, o) {
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD'), scaleText: pg.scaleText };
 }
 
-/** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] */
-export async function plotPdfMulti(pages, title = 'VoltCAD') {
+/** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
+export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
+  return buildPdf(await plotPages(pages), title, pdfOpts);
+}
+/** Çizdirilmiş sayfa nesneleri (buildPdf girdisi) — rapor kitabında rapor sayfalarıyla birleştirmek için */
+export async function plotPages(pages) {
   const out = [];
   for (const p of pages) out.push(await pageContent(p.doc, p.opts));
-  return buildPdf(out, title);
+  return out;
 }
 
 /** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
 export function hatchSegments(p, k = 1, maxLines = 20000) {
-  const out = [];
-  if (!p.lines?.length) return out;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { minX = Math.min(minX, r[i]); maxX = Math.max(maxX, r[i]); minY = Math.min(minY, r[i + 1]); maxY = Math.max(maxY, r[i + 1]); }
-  const diag = Math.hypot(maxX - minX, maxY - minY), mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
-  const edges = [];
-  for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; edges.push([r[i], r[i + 1], r[j], r[j + 1]]); }
-  for (const L of p.lines) {
-    const dx = Math.cos(L.angle), dy = Math.sin(L.angle), nx = -dy, ny = dx;
-    const step = Math.abs(L.offset.x * nx + L.offset.y * ny);
-    if (!(step > 0) || step * k < 0.05) continue;
-    const d0 = (mx - L.base.x) * nx + (my - L.base.y) * ny;
-    const k0 = Math.floor((d0 - diag / 2) / step), k1 = Math.ceil((d0 + diag / 2) / step);
-    if (k1 - k0 > maxLines) continue;
-    for (let q = k0; q <= k1; q++) {
-      const px = L.base.x + nx * q * step, py = L.base.y + ny * q * step;
-      const ts = [];
-      for (const [ax, ay, bx, by] of edges) {
-        const ex = bx - ax, ey = by - ay, den = dx * ey - dy * ex;
-        if (Math.abs(den) < 1e-14) continue;
-        const t = ((ax - px) * ey - (ay - py) * ex) / den, u = ((ax - px) * dy - (ay - py) * dx) / den;
-        if (u >= 0 && u < 1) ts.push(t);
-      }
-      ts.sort((a, b) => a - b);
-      for (let i = 0; i + 1 < ts.length; i += 2) out.push([px + dx * ts[i], py + dy * ts[i], px + dx * ts[i + 1], py + dy * ts[i + 1]]);
-      if (out.length > maxLines * 4) return out;
-    }
-  }
-  return out;
+  // kesikli desenler (DXF 49), adalar ve sağlam tepe noktası kuralı: src/hatchpat.js (k·adım < 0,05 mm aile atlanır)
+  if (!p.lines?.length) return [];
+  return patternSegments(p.rings, p.lines, { k, minStep: 0.05, maxLines, maxSegs: maxLines * 4 });
 }
 
 const latin1Safe = (s) => s.replace(/[^\x00-\x7f]/g, '?');
@@ -255,7 +248,24 @@ export async function deflate(bytes) {
   return { data: new Uint8Array(buf), filter: '/Filter /FlateDecode ' };
 }
 
-export function buildPdf(pages, title) {
+/** PDF metin dizgisi (UTF-16BE, BOM'lu onaltılık) — yer imi başlığı */
+const pdfUtf16 = (s) => `<FEFF${[...String(s ?? '')].flatMap((c) => { const u = c.codePointAt(0); return u > 0xffff ? [0xd800 + ((u - 0x10000) >> 10), 0xdc00 + ((u - 0x10000) & 0x3ff)] : [u]; }).map((u) => u.toString(16).padStart(4, '0')).join('').toUpperCase()}>`;
+/** URI dizgisi: ASCII dışı yüzde kodlanır; ( ) \ kaçışlanır */
+const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => encodeURIComponent(c)).replace(/[()\\]/g, (c) => '\\' + c)})`;
+
+/**
+ * PDF dosyası (PDF 1.4). pages = [{W, H, stream, shadings?, links?}] (pt).
+ * Gezinme (ISO 32000-1 §12.3.3 belge ana hattı, §12.5.6.5 bağlantı açıklaması, §12.3.2 hedefler):
+ *   pages[i].links = [{rect: [x0, y0, x1, y1] (pt), page?: hedef sayfa indeksi, y?: hedef yükseklik (pt), uri?: string}]
+ *   opts.outline   = [{title, page, y?, open?, children?: [...]}]  → /Outlines ağacı (yer imleri); katalogda /PageMode /UseOutlines
+ * Gezinme verisi yoksa çıktı eskisiyle aynıdır.
+ * Görüntü (ISO 32000-1 §8.9 görüntü XObject'i; d2z/lightreport):
+ *   pages[i].images = [{name, w, h, data: Uint8Array, filter: '/Filter /FlateDecode ' | '' | 'DCT', alpha?: {data, filter}}]
+ *       data: 8 bit DeviceRGB örnekleri (filter boşsa sıkıştırmasız; 'DCT': JPEG dosyası olduğu gibi), alpha: DeviceGray yumuşak maske.
+ *       İçerik akışı görüntüyü "/<name> Do" ile çizer. pages[i].dingbats: /F4 ZapfDingbats kaynağı eklenir (textOps ding).
+ *   Görüntü ve /F4 yoksa çıktı eskisiyle aynıdır.
+ */
+export function buildPdf(pages, title, opts = {}) {
   const enc = new TextEncoder();
   const parts = [];
   const offsets = [];
@@ -266,7 +276,26 @@ export function buildPdf(pages, title) {
   // 1 katalog, 2 sayfalar, 3 font F1, 4 bilgi, 5 font F2 (Symbol), 6 font F3 (kalın), 7.. sayfa/içerik çiftleri
   const first = 7;
   const kids = pages.map((_, i) => `${first + i * 2} 0 R`).join(' ');
-  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  // gezinme nesneleri sayfa çiftlerinden sonra numaralanır (önce bağlantı açıklamaları, sonra ana hat)
+  let next = first + pages.length * 2;
+  const pageRef = (i) => `${first + Math.max(0, Math.min(pages.length - 1, i | 0)) * 2} 0 R`;
+  const dest = (i, y) => `[${pageRef(i)} /XYZ null ${Number.isFinite(y) ? n(y) : 'null'} null]`;
+  const annots = pages.map((pg) => (pg.links || []).filter((l) => Array.isArray(l?.rect) && l.rect.length === 4 && l.rect.every(Number.isFinite) && (l.uri || (Number.isInteger(l.page) && l.page >= 0 && l.page < pages.length)))
+    .map((l) => ({ num: next++, l })));
+  const okNode = (o) => o && Number.isInteger(o.page) && o.page >= 0 && o.page < pages.length;
+  const olRoot = Array.isArray(opts.outline) && opts.outline.some(okNode) ? next++ : 0;
+  const numberOl = (items, parent) => items.filter(okNode).map((o) => {
+    const node = { o, num: next++, parent, kids: [] };
+    node.kids = numberOl(Array.isArray(o.children) ? o.children : [], node.num);
+    return node;
+  });
+  const olTop = olRoot ? numberOl(opts.outline, olRoot) : [];
+  // d2z/lightreport: görüntü XObject'leri ve ZapfDingbats yazı tipi (ana hattan sonra numaralanır)
+  const okImg = (im) => im && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(im.name)) && im.w > 0 && im.h > 0 && im.data?.length;
+  const imgs = pages.map((pg) => (Array.isArray(pg.images) ? pg.images.filter(okImg) : []).map((im) => ({ im, num: next++, smask: im.alpha?.data?.length ? next++ : 0 })));
+  const dingNum = pages.some((pg) => pg.dingbats) ? next++ : 0;
+  const visible = (nodes) => nodes.reduce((c, x) => c + 1 + (x.o.open !== false ? visible(x.kids) : 0), 0);
+  obj(1, `<< /Type /Catalog /Pages 2 0 R${olRoot ? ` /Outlines ${olRoot} 0 R /PageMode /UseOutlines` : ''} >>`);
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
   obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   obj(4, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
@@ -274,10 +303,34 @@ export function buildPdf(pages, title) {
   obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   pages.forEach((pg, i) => {
     const pn = first + i * 2, cn = pn + 1;
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents ${cn} 0 R >>`);
+    const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
+    const xo = imgs[i].length ? ` /XObject << ${imgs[i].map((x) => `/${x.im.name} ${x.num} 0 R`).join(' ')} >>` : '';
+    const f4 = pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '';
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo} >> /Contents ${cn} 0 R${an} >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
-  const total = first + pages.length * 2;
+  for (const list of annots) for (const { num, l } of list) {
+    const act = l.uri ? `/A << /S /URI /URI ${pdfAscii(l.uri)} >>` : `/Dest ${dest(l.page, l.y)}`;
+    obj(num, `<< /Type /Annot /Subtype /Link /Rect [${l.rect.map(n).join(' ')}] /Border [0 0 0] /H /I ${act} >>`);
+  }
+  if (olRoot) {
+    obj(olRoot, `<< /Type /Outlines /First ${olTop[0].num} 0 R /Last ${olTop[olTop.length - 1].num} 0 R /Count ${visible(olTop)} >>`);
+    const writeLevel = (nodes) => nodes.forEach((x, i) => {
+      const k = x.kids;
+      const cnt = k.length ? ` /First ${k[0].num} 0 R /Last ${k[k.length - 1].num} 0 R /Count ${x.o.open !== false ? visible(k) : -visible(k)}` : '';
+      obj(x.num, `<< /Title ${pdfUtf16(x.o.title)} /Parent ${x.parent} 0 R${i ? ` /Prev ${nodes[i - 1].num} 0 R` : ''}${i < nodes.length - 1 ? ` /Next ${nodes[i + 1].num} 0 R` : ''}${cnt} /Dest ${dest(x.o.page, x.o.y)} >>`);
+      writeLevel(k);
+    });
+    writeLevel(olTop);
+  }
+  for (const list of imgs) for (const { im, num, smask } of list) {
+    const dct = im.filter === 'DCT';
+    const filt = dct ? '/Filter /DCTDecode ' : String(im.filter || '');
+    obj(num, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceRGB /BitsPerComponent 8${smask ? ` /SMask ${smask} 0 R` : ''} /Length ${im.data.length} ${filt}>>\nstream\n`); push(im.data); push('\nendstream'); });
+    if (smask) obj(smask, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${im.alpha.data.length} ${String(im.alpha.filter || '')}>>\nstream\n`); push(im.alpha.data); push('\nendstream'); });
+  }
+  if (dingNum) obj(dingNum, '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>');
+  const total = next;
   const xref = pos;
   let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
   for (let i = 1; i < total; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';

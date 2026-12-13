@@ -1,0 +1,24 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "revizyon-listesi",
+  "name": "Revizyon listesi",
+  "title": "REVİZYON LİSTESİ",
+  "description": "Proje revizyonları (RAPORLAR penceresindeki revizyon tablosu) ve o revizyon işaretli sayfalar. Jenerik VoltCAD şablonu.",
+  "source": "revisions",
+  "page": { "paper": "A4", "landscape": false, "margin": [10, 10, 10, 20], "rowH": 6.5, "fontPt": 8, "headPt": 8, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Sayfa %<PAFTANO>% / %<PAFTASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "sort": "-rev",
+  "columns": [
+    { "field": "rev", "header": "Rev.", "w": 10, "align": "center" },
+    { "field": "date", "header": "Tarih", "w": 20 },
+    { "field": "desc", "header": "Açıklama", "w": 70 },
+    { "field": "by", "header": "Hazırlayan", "w": 22 },
+    { "field": "checked", "header": "Kontrol", "w": 20 },
+    { "field": "approved", "header": "Onay", "w": 20 },
+    { "field": "pages", "header": "Sayfalar", "w": 26 }
+  ],
+  "empty": "Revizyon kaydı yok (RAPORLAR → Revizyonlar)",
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

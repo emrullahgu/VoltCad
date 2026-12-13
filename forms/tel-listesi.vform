@@ -1,0 +1,25 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "tel-listesi",
+  "name": "Tel listesi",
+  "title": "TEL LİSTESİ",
+  "description": "Teller: numara, kaynak/hedef uç, potansiyel, renk, kesit, kablo damarı. Veri kaynağı (wires) şema ağı biriminden (Dalga 2c-11, TELNUM) gelir. Jenerik VoltCAD şablonu.",
+  "source": "wires",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Sayfa %<PAFTANO>% / %<PAFTASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "sort": ["no", "page"],
+  "columns": [
+    { "field": "no", "header": "Tel no", "w": 16 },
+    { "field": "from", "header": "Kaynak", "w": 36 },
+    { "field": "to", "header": "Hedef", "w": 36 },
+    { "field": "potential", "header": "Potansiyel", "w": 18 },
+    { "field": "color", "header": "Renk", "w": 12 },
+    { "field": "cs", "header": "Kesit", "unit": "mm²", "w": 12, "align": "right" },
+    { "field": "cable", "header": "Kablo", "w": 18 },
+    { "field": "core", "header": "Damar", "w": 12 },
+    { "field": "page", "header": "Sayfa", "w": 12, "link": "sheet" }
+  ],
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

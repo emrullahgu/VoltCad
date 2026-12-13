@@ -1,0 +1,91 @@
+{
+  "format": "voltcad-regs",
+  "version": 1,
+  "id": "tr-lisanssiz",
+  "name": "TR lisanssız üretim — bağlantı ön değerlendirme eşikleri (kullanıcı doğrulamalı)",
+  "status": "kullanici-dogrulamali",
+  "verify": true,
+  "date": "2026-12-01",
+  "verifiedAt": null,
+  "sources": [
+    { "ad": "Elektrik Piyasasında Lisanssız Elektrik Üretim Yönetmeliği", "rg": "Resmî Gazete 12.05.2019, sayı 30772 (ve değişiklikleri)", "url": null, "not": "Madde numaraları bu dosyada doğrulanmadı; yürürlükteki metin Resmî Gazete / mevzuat sisteminden kullanıcı tarafından açılmalıdır." },
+    { "ad": "Lisanssız üretim tesislerinin şebekeye bağlantısına ilişkin teknik usul ve esaslar (EPDK / dağıtım şirketi uygulaması)", "rg": "sürüm ve tarih doğrulanmalı", "url": null, "not": "Bağlantı gerilim seviyesi, trafo payı ve gerilim yükselmesi eşikleri bu tür düzenlemelerde ve EDAŞ bağlantı görüşünde verilir." },
+    { "ad": "EMO — rüzgâr santrali bağlantı uygulamasına ilişkin değerlendirme (kurulu güç ≤ %5·Sk,min bildirimi)", "rg": "ikincil kaynak", "url": "https://www.emo.org.tr/ekler/f63799de75e8f3b_ek.pdf", "not": "Yalnız RES için bildirilen uygulama; varsayılan olarak kapalıdır." },
+    { "ad": "EN 50160 (AG besleme gerilimi değişimi, Un ± %10)", "rg": "madde 4.2.2 (baskıya göre doğrulanmalı)", "url": null, "not": "Bara gerilim üst / alt sınırının dayanağı; standart metni kopyalanmadı." }
+  ],
+  "notes": [
+    "Bu dosyadaki hiçbir değer yönetmelik metninden kopyalanmamıştır; her satır kendi ifademizle yazılmış bir denetim parametresidir.",
+    "Değerlerin tamamı 'kullanıcı doğrulamalı'dır: yürürlükteki mevzuat, EPDK kararları ve ilgili EDAŞ bağlantı görüşü esastır. 2025-11 ve 2026-04 yönetmelik değişiklikleri ile 2026 tarihli EPDK kararları bu çalışmada birincil kaynaktan açılamadı; hiçbir değer bunlara dayandırılmadı.",
+    "Değeri boş (null) bırakılan denetimler 'denetlenmedi' bulgusu üretir; değeri kullanıcı GESBAGLANTI sekmesinden ya da kendi JSON dosyasıyla girer.",
+    "'Bağlanabilirlik oranı' için alan raporlarında geçen Ik3/In tanımı yönetmelik metninden doğrulanamadı; formül adıyla kodlanmadı, kullanıcı tanımlı oran denetimi olarak kapalı durur.",
+    "Rapor 'Bağlantı Görüşü Ön Değerlendirmesi'dir; resmî başvuru formu ya da mevzuat yorumu değildir."
+  ],
+  "checks": [
+    {
+      "id": "TR.1F.MAX", "kind": "singlePhaseMax", "enabled": true, "value": 10, "unit": "kW", "severity": "error",
+      "label": "Tek fazlı bağlanan evirici başına en büyük kurulu güç",
+      "dayanak": "Lisanssız üretim bağlantı usul ve esasları", "madde": "doğrulanmalı", "durum": "kullanici-dogrulamali",
+      "note": "Sık kullanılan uygulama değeri; yürürlükteki düzenleme ve EDAŞ şartı ile doğrulanmalı."
+    },
+    {
+      "id": "TR.AG.MAX", "kind": "lvMaxPower", "enabled": true, "value": null, "unit": "kW", "severity": "error",
+      "label": "AG seviyesinden bağlanabilecek toplam en büyük kurulu güç (üstü OG bağlantı)",
+      "dayanak": "Lisanssız üretim bağlantı usul ve esasları / EDAŞ bağlantı görüşü", "madde": "doğrulanmalı", "durum": "kullanici-dogrulamali",
+      "note": "Bağlantı gerilim seviyesi eşiği; değer kullanıcı tarafından girilir (koda gömülmedi)."
+    },
+    {
+      "id": "TR.TRAFO.PAY", "kind": "trafoShare", "enabled": true, "value": 50, "unit": "%", "severity": "warning",
+      "label": "Bağlanılan dağıtım trafosu anma gücüne göre toplam üretim payı",
+      "dayanak": "Lisanssız üretim bağlantı usul ve esasları", "madde": "doğrulanmalı", "durum": "kullanici-dogrulamali",
+      "note": "Örnek değer; trafo kapasitesi ve önceki bağlantılar EDAŞ tarafından ayrıca değerlendirilir."
+    },
+    {
+      "id": "TR.DU.AG", "kind": "voltageRise", "level": "AG", "enabled": true, "value": 3, "unit": "%", "severity": "error",
+      "label": "AG bağlantı noktasında üretimden kaynaklanan gerilim yükselmesi",
+      "dayanak": "Bağlantı usul ve esasları / EDAŞ bağlantı görüşü", "madde": "doğrulanmalı", "durum": "kullanici-dogrulamali",
+      "note": "Avrupa AG bağlantı uygulamalarındaki tipik değer; TR karşılığı doğrulanmalı."
+    },
+    {
+      "id": "TR.DU.OG", "kind": "voltageRise", "level": "OG", "enabled": true, "value": 2, "unit": "%", "severity": "error",
+      "label": "OG bağlantı noktasında üretimden kaynaklanan gerilim yükselmesi (yaklaşık, S\"kQ min ile)",
+      "dayanak": "Bağlantı usul ve esasları / EDAŞ bağlantı görüşü", "madde": "doğrulanmalı", "durum": "kullanici-dogrulamali",
+      "note": "Avrupa OG bağlantı uygulamalarındaki tipik değer; TR karşılığı doğrulanmalı."
+    },
+    {
+      "id": "TR.U.MAX", "kind": "busUmax", "enabled": true, "value": 110, "unit": "%", "severity": "warning",
+      "label": "En yüksek üretim / en düşük yükte bara gerilimi üst sınırı (anma gerilimine göre)",
+      "dayanak": "EN 50160 AG besleme gerilimi değişimi", "madde": "4.2.2 (doğrulanmalı)", "durum": "muhendislik-varsayimi",
+      "note": "Tesis içi baralar için mühendislik sınırı."
+    },
+    {
+      "id": "TR.U.MIN", "kind": "busUmin", "enabled": true, "value": 90, "unit": "%", "severity": "warning",
+      "label": "Depolama şarjı + en yüksek yükte bara gerilimi alt sınırı",
+      "dayanak": "EN 50160 AG besleme gerilimi değişimi", "madde": "4.2.2 (doğrulanmalı)", "durum": "muhendislik-varsayimi",
+      "note": "Yalnız depolama (BESS) varsa değerlendirilir."
+    },
+    {
+      "id": "TR.TERS.TRAFO", "kind": "reverseTrafo", "enabled": true, "value": 100, "unit": "%", "severity": "error",
+      "label": "Ters güç akışında trafo / kaynak yüklenmesi üst sınırı (Sr'ye göre)",
+      "dayanak": "Mühendislik varsayımı (trafo anma gücü)", "madde": null, "durum": "muhendislik-varsayimi",
+      "note": "Ters akışın kendisi bilgi bulgusudur; yüklenme bu değeri aşarsa bulgu şiddeti uygulanır."
+    },
+    {
+      "id": "TR.IHRACAT", "kind": "exportLimit", "enabled": true, "value": null, "unit": "kW", "severity": "error",
+      "label": "Bağlantı noktasından şebekeye verilebilecek en büyük güç (bağlantı anlaşması / ihracat sınırı)",
+      "dayanak": "Bağlantı anlaşması / EDAŞ bağlantı görüşü", "madde": "doğrulanmalı", "durum": "kullanici-dogrulamali",
+      "note": "Değer projeye özgüdür; GESBAGLANTI 'İhracat sınırı' alanı bu değerin önüne geçer."
+    },
+    {
+      "id": "TR.BAG.ORAN", "kind": "scRatio", "enabled": false, "value": null, "unit": "", "severity": "warning",
+      "label": "Kullanıcı tanımlı bağlanabilirlik oranı: S\"k,min (bağlantı noktası) / Σ Sr (üretim) en küçük değeri",
+      "dayanak": "Kullanıcı tanımlı (yönetmelik tanımı doğrulanamadı)", "madde": null, "durum": "kullanici-tanimli",
+      "note": "Alan raporlarındaki Ik3/In tanımı doğrulanamadı; oranı ve eşiği kullanıcı tanımlar."
+    },
+    {
+      "id": "TR.RES.SK", "kind": "skShare", "enabled": false, "value": 5, "unit": "%", "severity": "warning",
+      "label": "Toplam kurulu gücün bağlantı noktası S\"k,min değerine oranı üst sınırı (RES uygulaması)",
+      "dayanak": "EMO ikincil kaynağı (TEİAŞ RES uygulaması bildirimi)", "madde": null, "durum": "kullanici-dogrulamali",
+      "note": "Yalnız rüzgâr santrali uygulaması olarak bildirilmiştir; GES/BESS için varsayılan kapalı."
+    }
+  ]
+}

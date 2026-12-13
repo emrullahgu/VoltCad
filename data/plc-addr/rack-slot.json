@@ -1,0 +1,11 @@
+{
+  "id": "rack-slot",
+  "name": "Hiyerarşik raf.yuva.kanal (%IX1.3.0)",
+  "desc": "Adres kartın fiziksel konumundan türetilir: raf.yuva.kanal (IEC 61131-3'ün çok alanlı hiyerarşik adresi). Sayaç kullanılmaz; çakışma ancak aynı raf/yuva iki kez kullanılırsa olur. Genel şablon.",
+  "source": "VoltCAD genel şablonu — IEC 61131-3 madde 6.5.5 hiyerarşik adres",
+  "mode": "slot",
+  "digital": { "unitBits": 8, "format": "%{A}X{R}.{S}.{C}" },
+  "analog": { "unitBits": 16, "chBits": 16, "format": "%{A}W{R}.{S}.{C}" },
+  "start": { "DI": 0, "DO": 0, "AI": 0, "AO": 0 },
+  "dataTypes": { "digital": "BOOL", "analog": "INT" }
+}

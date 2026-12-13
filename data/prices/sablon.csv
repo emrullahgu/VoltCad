@@ -1,0 +1,4 @@
+﻿"# VoltCAD birim fiyat listesi şablonu. ""#"" ile başlayan satırlar okunmaz. Ayraç ; (Excel) — , ve sekme de kabul edilir."
+# Zorunlu: Birim Fiyat ve (Poz No veya Tanım). Para Birimi boşsa liste para birimi (TRY). Fire % ve İşçilik % 0–100.
+"# Eşleşme: otomatik eşleştirme kuralı — + VE, | VEYA (ör. MCB+B16 A 1P|C16 A 1P) ya da /düzenli ifade/. Boşsa tanım sözcükleri benzerliği."
+Poz No;Tanım;Birim;Birim Fiyat;Para Birimi;Fire %;İşçilik %;Kategori;Eşleşme;Not

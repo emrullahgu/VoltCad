@@ -1,0 +1,46 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "acil-armatur-listesi",
+  "name": "Acil armatür listesi",
+  "title": "ACİL ARMATÜR LİSTESİ",
+  "description": "Çizimdeki acil (güvenlik) aydınlatma armatürleri: tip, işletme, besleme, acil akı, anma süresi ve gerekli özerklik denetimi, konum ve yerleşim gerekçesi (ACILYERLES). Jenerik VoltCAD şablonu.",
+  "source": "acil_armaturler",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "EN 1838 / EN 50172", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      { "label": "PROJE", "value": "%<PROJE>%", "w": 3 },
+      { "label": "RAPOR", "value": "%<OZEL:RAPOR>%", "w": 2.5 },
+      { "label": "HAZIRLAYAN", "value": "%<MUELLIF>%", "w": 1.8 },
+      { "label": "TARİH", "value": "%<TARIH>%", "w": 1.2 },
+      { "label": "SAYFA", "value": "%<PAFTANO>% / %<PAFTASAYISI>%", "w": 1 }
+    ]
+  },
+  "groupBy": { "field": "typeName", "label": "{value}", "bookmark": true },
+  "sort": ["y", "x"],
+  "columns": [
+    { "field": "no", "header": "No", "w": 8, "align": "right" },
+    { "field": "tag", "header": "Tanım", "w": 16 },
+    { "field": "type", "header": "Tip kodu", "w": 20 },
+    { "field": "mode", "header": "İşletme", "w": 20 },
+    { "field": "supply", "header": "Besleme", "w": 20 },
+    { "field": "emFlux", "header": "Φ acil", "unit": "lm", "w": 12, "align": "right" },
+    { "field": "duration", "header": "Süre", "unit": "dk", "w": 10, "align": "right" },
+    { "field": "durationOk", "header": "Süre denetimi", "w": 16 },
+    { "field": "x", "header": "x", "unit": "m", "w": 11, "align": "right", "fmt": "num:2" },
+    { "field": "y", "header": "y", "unit": "m", "w": 11, "align": "right", "fmt": "num:2" },
+    { "field": "z", "header": "z", "unit": "m", "w": 9, "align": "right", "fmt": "num:2" },
+    { "field": "reason", "header": "Yerleşim gerekçesi", "w": 40 },
+    { "field": "sample", "header": "Veri", "w": 9 }
+  ],
+  "totals": { "label": "TOPLAM ACİL ARMATÜR", "fields": [], "count": true },
+  "notes": [
+    "Hesap yalnız doğrudan bileşenle yapılır (yansıma 0). Tasarım yardımıdır; Binaların Yangından Korunması Hakkında Yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.",
+    "'örnek' işaretli tipler kurgusal örnek fotometridir, gerçek ürün verisi değildir."
+  ],
+  "empty": "Çizimde acil armatür yok",
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

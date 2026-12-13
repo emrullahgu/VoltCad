@@ -9,10 +9,16 @@ import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
+import { planHandles } from './dxfident.js';
+import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
+import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
 const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
+// Büyük diziyi yayma (...) olmadan ekle: splice/push(...a) argüman sayısı yığın sınırına takılır (~10 bin nesne üstü RangeError)
+const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
+const insertAll = (P, at, src) => { const tail = P.splice(at); pushAll(P, src); pushAll(P, tail); };
 
 function parseTemplate(txt) {
   const lines = txt.split(/\r?\n/);
@@ -45,6 +51,7 @@ export function writeDxf2004(doc) {
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   let seed = parseInt(P[hsIdx][1], 16);
+  const HP = planHandles(doc, P, seed); seed = HP.seed; // d2/dxfpass: özgün tutamaçlar korunur, tohum en büyüğün üstünden
   const H = () => (seed++).toString(16).toUpperCase();
 
   const setHeader = (name, pairs) => {
@@ -60,6 +67,7 @@ export function writeDxf2004(doc) {
   setHeader('$PSLTSCALE', [[70, doc.psltscale === 0 ? '0' : '1']]);
   setHeader('$EXTMIN', [[10, num(ext[0])], [20, num(ext[1])], [30, '0.0']]);
   setHeader('$EXTMAX', [[10, num(ext[2])], [20, num(ext[3])], [30, '0.0']]);
+  for (const fn of EXT.dxfHeaderHooks || []) { try { for (const [n, pairs] of fn(doc) || []) setHeader(n, pairs); } catch (err) { console.warn('DXF başlık kancası', err); } } // d2x/actrec: $USERI1…
 
   const tableRange = (name) => {
     const s = find((p, i) => p[0] === 0 && p[1] === 'TABLE' && P[i + 1][1] === name);
@@ -97,6 +105,8 @@ export function writeDxf2004(doc) {
   // dinamik blok eklemesi → duruma özel statik blok; blok tanımlarının içindeki eklemeler (ör. ilişkili dizi VC_ARRAY_n) dahil,
   // aksi halde iç içe ekleme tüm durumların birleşimini taşıyan görünürlük bloğuna başvurur (AutoCAD'de durumlar üst üste çizilir)
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  // eklenti blok başlığı (ör. dış referans: 70 bayrağı 4/8, yol, içeriksiz) — registerBlockWriteHook
+  const bwi = (n) => { for (const fn of EXT.blockWriteHooks || []) { try { const r = fn(doc.blocks.get(n), n, doc); if (r) return r; } catch { /* yok say */ } } return null; };
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   // paftalar (kâğıt alanı)
   const lays = (doc.layouts || []).map((l) => ({ l, ents: (l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : l.entities || []).filter(Boolean).map(dyn) }));
@@ -107,9 +117,11 @@ export function writeDxf2004(doc) {
       scanLt(e);
       if (e.type === 'INSERT' && !e._xf && doc.blocks.has(e.name) && !usedSet.has(e.name)) {
         usedSet.add(e.name);
-        visit((doc.blocks.get(e.name).entities || []).map(dyn));
+        if (!bwi(e.name)?.noEntities) visit((doc.blocks.get(e.name).entities || []).map(dyn));
         used.push(e.name);
       }
+      const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && e._ml?.ins?.name; // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
+      if (mb && doc.blocks.has(mb) && !usedSet.has(mb)) { usedSet.add(mb); visit((doc.blocks.get(mb).entities || []).map(dyn)); used.push(mb); }
     }
   };
   visit(ents);
@@ -162,7 +174,7 @@ export function writeDxf2004(doc) {
   const dimStyles = new Map(); // anahtar → ad
   let dimN = 0;
   const common = (type, e, owner, sub) => {
-    const h = H();
+    const h = HP.handleFor(e, H, inBlockDef);
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
     if (inPaper) out.i(67, 1);
     out.s(8, e.layer || '0');
@@ -311,12 +323,14 @@ export function writeDxf2004(doc) {
     get inBlockDef() { return inBlockDef; }, get inPaper() { return inPaper; }, doc, P, find, tableRange, addRecords,
     addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
+  extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
 
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && writeMLeader(e, owner)) return;
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && (EXT.mleaderWriter?.(e, owner, extW) || writeMLeader(e, owner))) return; // d3b/annot: yerel MLEADER
+    if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); extr(e); return; // 210: kalınlık yönü
@@ -455,10 +469,10 @@ export function writeDxf2004(doc) {
       }
       out.i(97, 0);
     });
-    out.i(75, e.hatchStyle || 0); out.i(76, 1);
+    out.i(75, e.hatchStyle || 0); out.i(76, !solid && [0, 2].includes(e.patternType) ? e.patternType : 1); // 0 kullanıcı tanımlı, 1 öntanımlı, 2 özel (.PAT)
     if (!solid) {
-      out.f(52, ((e.patternAngle || 0) * R2D)); out.f(41, e.patternScale || 1); out.i(77, 0);
-      const lines = e.definitionLines || [];
+      out.f(52, ((e.patternAngle || 0) * R2D)); out.f(41, e.patternScale || 1); out.i(77, e.patternDouble ? 1 : 0);
+      const lines = defLinesOf(e); // tanım çizgisi yoksa yerleşik desenden (src/hatchpat.js)
       out.i(78, lines.length);
       for (const L of lines) {
         out.f(53, L.angle * R2D); out.f(43, L.base?.x || 0); out.f(44, L.base?.y || 0); out.f(45, L.offset?.x || 0); out.f(46, L.offset?.y || 0);
@@ -467,6 +481,23 @@ export function writeDxf2004(doc) {
       }
     }
     out.i(98, 0);
+    for (const [c, v, t] of gradientDxfPairs(e)) { if (t === 's') out.s(c, v); else if (t === 'f') out.f(c, v); else out.i(c, v); } // gradyan 450–470
+  }
+
+  // d3a/kernel3d: VSOLID → POLYFACE MESH (POLYLINE 70=64; köşe VERTEX 70=192, yüz kaydı VERTEX 70=128, 71–73 1 tabanlı,
+  // negatif = görünmez kenar). 71/72 16 bitlik olduğundan büyük ağ parçalara bölünür; e._pfChunk: eklentinin (src/ext/solid3d.js)
+  // XDATA işaretiyle tek tek yazdırdığı parça. Ağ okunamazsa nesne yazılmaz.
+  function writeVSolid(e, owner) {
+    let chunks;
+    if (e._pfChunk) chunks = [e._pfChunk];
+    else { try { chunks = polyfaceChunks(xfMesh(decodeMesh(e.mesh), e._xf || null)); } catch { return; } }
+    for (const c of chunks) {
+      const ph = common('POLYLINE', e, owner, 'AcDbPolyFaceMesh');
+      out.i(66, 1); out.f(10, 0); out.f(20, 0); out.f(30, 0); out.i(70, 64); out.i(71, c.verts.length); out.i(72, c.faces.length);
+      for (const v of c.verts) { common('VERTEX', e, ph, 'AcDbVertex'); out.raw(100, 'AcDbPolyFaceMeshVertex'); out.f(10, v[0]); out.f(20, v[1]); out.f(30, v[2]); out.i(70, 192); }
+      for (const f of c.faces) { common('VERTEX', e, ph, 'AcDbFaceRecord'); out.f(10, 0); out.f(20, 0); out.f(30, 0); out.i(70, 128); out.i(71, f[0]); out.i(72, f[1]); out.i(73, f[2]); }
+      common('SEQEND', e, ph);
+    }
   }
 
   function writeExploded(e, owner) {
@@ -486,12 +517,13 @@ export function writeDxf2004(doc) {
     const bh = brHandles.get(name);
     const bp = b.basePoint || { x: 0, y: 0, z: 0 };
     blk.raw(0, 'BLOCK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockBegin');
-    blk.s(2, name); blk.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0); blk.pt(10, bp); blk.s(3, name); blk.raw(1, '');
+    const bx = bwi(name);
+    blk.s(2, name); blk.i(70, bx?.flags ?? (name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0)); blk.pt(10, bp); blk.s(3, name); if (bx?.path) blk.s(1, bx.path); else blk.raw(1, '');
     out.a = [];
     inBlockDef = true;
-    for (const be of b.entities || []) writeEnt(dyn(be), bh);
+    for (const be of bx?.noEntities ? [] : b.entities || []) writeEnt(dyn(be), bh);
     inBlockDef = false;
-    blk.a.push(...out.a);
+    pushAll(blk.a, out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');
   }
   out.a = saveOut;
@@ -610,13 +642,16 @@ export function writeDxf2004(doc) {
     addRecords('DIMSTYLE', recs);
   }
 
+  // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
+  if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
+
   // Bölümlere yerleştir
   const bs = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'BLOCKS');
   const be = find((p) => p[0] === 0 && p[1] === 'ENDSEC', bs);
-  P.splice(be, 0, ...blk.a);
+  insertAll(P, be, blk.a);
   const es = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'ENTITIES');
   const ee = find((p) => p[0] === 0 && p[1] === 'ENDSEC', es);
-  P.splice(ee, 0, ...out.a);
+  insertAll(P, ee, out.a);
   const hs = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   P[hs][1] = (seed + 1).toString(16).toUpperCase();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';

@@ -22,7 +22,7 @@ export const registry = {
 
 let host = null;
 /** main.js tarafından: {app, editor, renderer, doc (getter), h, openDlg, toast, saveBlob, fmt, project(), saveProject(), unitMm()} */
-export function setHost(h) { host = h; }
+export function setHost(h) { host = h; runInits(h); }
 export function getHost() { return host; }
 
 export function registerCommand(aliases, name) { for (const a of [].concat(aliases)) registry.commands[String(a).toUpperCase()] = name; }
@@ -44,4 +44,579 @@ export function extData(key, init = {}) {
   p.ext = p.ext || {};
   if (!p.ext[key]) p.ext[key] = init;
   return p.ext[key];
+}
+
+// Ek kayıt türü (.vcad v2 / kalıcı UID):
+//   registerXdataField({key, label?, inBlocks?, get(e, doc), set(e, value, doc)})
+//     DXF 2004'te nesnenin VOLTCAD XDATA'sına ek dizgi alanı (get boş dönerse yazılmaz); yüklemede set ile geri yüklenir
+//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
+registry.xdataFields = [];
+export function registerXdataField(f) { registry.xdataFields.push(f); }
+// ---- Ek uzantı noktaları (sona eklenir) ----
+//   registerNativeHook({key, save: (doc) => data|undefined, load: (doc, data) => void})
+//       .vcad'de belge kapsamlı eklenti verisi (toNative → o.docExt[key]; loadNative → load(doc, o.docExt?.[key]); veri yoksa undefined)
+//   registerLayerPanel({render?: (ctx) => HTMLElement|null, filter?: (L, ctx) => boolean})
+//       Katmanlar sekmesi: araç satırı ekleme ve liste süzgeci; ctx = {doc, counts: Map(katman → nesne sayısı), refresh()}
+registry.nativeHooks = [];
+registry.layerPanel = [];
+export function registerNativeHook(h) { registry.nativeHooks.push(h); }
+export function registerLayerPanel(p) { registry.layerPanel.push(p); }
+//   registerLayerRename((doc, oldName, newName) => void)
+//       Katman yeniden adlandırılınca (Katmanlar sekmesi katman diyaloğu) çağrılır; eklentiler kendi katman adı başvurularını günceller
+registry.layerRename = [];
+export function registerLayerRename(fn) { registry.layerRename.push(fn); }
+// Ek kancalar (genel):
+//   registerInit((host) => void)              uygulama hazır olduğunda bir kez (setHost sonrası): dinleyici, kaplama kurulumu
+//   registerPlotHook((doc, opts) => void)     PDF sayfası (plot / PUBLISH) çizilmeden hemen önce (pdf.js); doc: model ya da pafta dokümanı
+registry.inits = [];
+registry.plotHooks = [];
+function runInits(h) { for (const fn of registry.inits) { try { fn(h); } catch (err) { console.warn('Eklenti başlatma hatası', err); } } }
+export function registerInit(fn) { registry.inits.push(fn); if (host) { try { fn(host); } catch (err) { console.warn('Eklenti başlatma hatası', err); } } }
+export function registerPlotHook(fn) { registry.plotHooks.push(fn); }
+
+//   registerSavePathHook((path) => boolean)    masaüstü DXF kaydı: hedef yol diyalogdan sonra belli olunca (app.savePath atanmış);
+//                                              bir kanca true dönerse DXF yeni yolla yeniden yazılır (ör. DOSYA alanları)
+registry.savePathHooks = [];
+export function registerSavePathHook(fn) { registry.savePathHooks.push(fn); }
+/** Kancalardan biri yeniden yazım istiyor mu (hatalı kanca yok sayılır) */
+export function savePathNeedsRewrite(path) {
+  let need = false;
+  for (const fn of registry.savePathHooks) { try { if (fn(path)) need = true; } catch (err) { console.warn('Kayıt yolu kancası', err); } }
+  return need;
+}
+// ---------------- Sistem değişkenleri ----------------
+// registerSysvar('HPGAPTOL', {init, type: 'real'|'int'|'string'|'point', desc, normalize(v), onChange(v), readOnly,
+//                             scope: 'session'|'drawing'|'registry', min, max, values, get(ctx), set(v, ctx)})
+// Komut satırında SETVAR / değişken adı ve LISP (getvar)/(setvar) ile okunur/yazılır.
+// Tek kaynak: src/sysvars.js (SYSVARS); registry.sysvars aynı kayıt nesnesidir (yerleşik CLAYER, OSMODE … dahil).
+import { SYSVARS } from './sysvars.js';
+registry.sysvars = SYSVARS.entries;
+export function registerSysvar(name, spec = {}) { return SYSVARS.define(name, spec); }
+/** Kayıtlı sistem değişkeninin değeri (kayıtlı değilse def) */
+export function getSysvar(name, def = undefined) { return SYSVARS.has(name) ? SYSVARS.get(name) : def; }
+/** Değeri doğrulayıp atar ve döndürür; geçersizse Error fırlatır (mesajı kullanıcıya gösterilir). Değişiklik olayı yayılır. */
+export function setSysvar(name, v) { return SYSVARS.set(name, v, { source: 'api' }); }
+
+// ---------------- Yerleşik araçlara komut satırı seçeneği ----------------
+// registerToolOption('hatch', {hint: (ed, tool) => ' · T=…', onValue: (ed, s, tool) => boolean})
+// editor.input: aracın kendi onValue'su girdiyi işlemezse bu işleyici denenir.
+// onEnter: (ed, tool) => boolean — editor.enter: true dönerse Enter aracı bitirmez (alt istemde <varsayılan> kuralı).
+registry.toolOptions = registry.toolOptions || {};
+export function registerToolOption(toolName, opt) { registry.toolOptions[toolName] = opt; }
+
+// ---------------- İç noktadan sınır halkası bulucu ----------------
+// registerRingFinder((ed, p, kind) => number[]|null)   kind: 'hatch' | 'light' | 'area'
+// Kayıtlı değilse editor.js boundary.js/findBoundary'yi (yalnız görünür ekran, boşluksuz) kullanır.
+registry.ringFinder = registry.ringFinder || null;
+export function registerRingFinder(fn) { registry.ringFinder = fn; }
+// 3B görüntüleyici eklentileri: registerView3DAddon((viewer) => addon | null)
+// Viewer3D (src/view3d.js) her oluşturulduğunda çağrılır; addon isteğe bağlı olarak şunları sağlar:
+//   onBuild()      model yeniden kurulduktan (ve görünüm sığdırıldıktan) sonra
+//   afterRender()  her 3B çizimden sonra (kamera değişince)
+//   sync()         izdüşüm (dik/perspektif) değişince
+//   dispose()      görüntüleyici kapatılınca
+registry.view3dAddons = [];
+export function registerView3DAddon(fn) { registry.view3dAddons.push(fn); }
+// "Dışa aktar ▾" menüsüne öğe: registerExportItem({label, kbd, run})  (main.js menüyü kurarken ekler)
+registry.exportItems = [];
+export function registerExportItem(item) { registry.exportItems.push(item); }
+// ---- d2/journal ----
+// Belge değişiklik kancası ve sürümlü, dar "VoltCAD İşlem API'si" (v1). Ayrıntı: docs/features/journal.md
+//   registerCommitHook(({doc, kind, op}) => void)   her commit / geri al / yinele sonrası (document.js notifyCommit çağırır)
+//       kind: 'commit' | 'undo' | 'redo';  op: geri alma adımı {label, changes:[{id, before, after}], hooks, ops?}
+//   getApi() → dondurulmuş nesne {apiVersion: 1, query(filter), entget(uid), entmod(uid, patch), applyOps(ops, opts),
+//       getvar(name), setvar(name, value), onChange(cb) → aboneliği kaldıran işlev}
+//   getHost() İÇ KULLANIM içindir (uygulama nesneleri, kararlılık güvencesi yok); eklentiler mümkünse getApi() kullanmalı.
+import { applyOps as opsApply, queryEntities, entityByUid, makeVarAdapter } from './ops.js';
+registry.commitHooks = registry.commitHooks || [];
+export function registerCommitHook(fn) { registry.commitHooks.push(fn); return () => { const i = registry.commitHooks.indexOf(fn); if (i >= 0) registry.commitHooks.splice(i, 1); }; }
+/** document.js: değişiklik sonrası kancaları çağırır (hatalı kanca yok sayılır) */
+export function notifyCommit(doc, kind, op) {
+  for (const fn of registry.commitHooks) { try { fn({ doc, kind, op }); } catch (err) { console.warn('Değişiklik kancası hatası', err); } }
+}
+export const API_VERSION = 1;
+const apiListeners = new Set();
+/** Geri alma adımındaki değişiklikler → {added, modified, deleted} UID listeleri (birleşik adımlar düzleştirilir) */
+export function opUidSummary(op, kind = 'commit') {
+  const out = { added: [], modified: [], deleted: [] };
+  const undo = kind === 'undo';
+  const walk = (o) => {
+    for (const c of o?.changes || []) {
+      const b = undo ? c.after : c.before, a = undo ? c.before : c.after;
+      if (b == null && a != null) out.added.push(a.uid);
+      else if (a == null && b != null) out.deleted.push(b.uid);
+      else if (a != null) out.modified.push(a.uid);
+    }
+    for (const x of o?.ops || []) walk(x);
+  };
+  walk(op);
+  return out;
+}
+registry.commitHooks.push(({ doc, kind, op }) => {
+  if (!apiListeners.size || !host) return;
+  const space = doc === host.modelDoc ? 'model' : 'layout';
+  const ev = Object.freeze({ kind, label: op?.label ?? '', space, ...opUidSummary(op, kind), cmd: op?.hooks?.journal?.cmd ?? null });
+  for (const cb of [...apiListeners]) { try { cb(ev); } catch (err) { console.warn('API onChange dinleyicisi hatası', err); } }
+});
+let apiObj = null;
+/** Sürümlü dar API (v1): düz veri alır / verir; tüm düzenlemeler UID ile ve tek geri alma adımı olarak yapılır */
+export function getApi() {
+  if (apiObj) return apiObj;
+  const curDoc = () => { const d = host?.doc; if (!d) throw new Error('VoltCAD API: belge hazır değil'); return d; };
+  const vars = (d) => makeVarAdapter(d, registry.sysvars, setSysvar);
+  const run = (ops, opts = {}) => {
+    const d = curDoc();
+    return opsApply(d, ops, { ...opts, vars: vars(d), currentLayer: host?.editor?.currentLayer, cmd: opts.cmd || 'API' });
+  };
+  apiObj = Object.freeze({
+    apiVersion: API_VERSION,
+    query: (filter = {}) => queryEntities(curDoc(), filter),
+    entget: (uid) => entityByUid(curDoc(), uid),
+    entmod: (uid, patch, opts = {}) => run([{ op: 'mod', uid, patch }], { label: 'API: nesne değiştir', ...opts }),
+    applyOps: (ops, opts = {}) => run(ops, opts),
+    getvar: (name) => vars(curDoc()).get(name),
+    setvar: (name, value) => {
+      const d = curDoc(), v = vars(d);
+      if (!v.has(name)) throw new Error(`Bilinmeyen sistem değişkeni: ${name}`);
+      const r = v.set(String(name).toUpperCase(), v.normalize(name, value));
+      d.emit('change');
+      return r;
+    },
+    onChange: (cb) => { if (typeof cb !== 'function') throw new Error('onChange bir işlev bekler'); apiListeners.add(cb); return () => apiListeners.delete(cb); },
+  });
+  return apiObj;
+}
+// ---- d2/constraints2 ----
+//   registerConstraintTool((ed, type) => tool | null)   GH/GV/GPA… ('gc:<TÜR>' komutları) için etkileşimli araç; null: yerleşik araç (editor.js)
+//   registerConstraintOverlay((ctx, r, ed) => boolean)  kısıt simgelerini çizer (renkli teşhis); true: yerleşik çizim atlanır
+registry.constraintTool = null;
+registry.constraintOverlay = null;
+export function registerConstraintTool(fn) { registry.constraintTool = fn; }
+export function registerConstraintOverlay(fn) { registry.constraintOverlay = fn; }
+// ---- d2/hatchless ----
+//   registerEntityTess('REGION', (e, api) => void)   geometry.js tess: yerleşik çizimi olmayan türün ilkelleri;
+//       api = {pl(pts, closed, curve, m?), fill(rings, m?, extra?), m, ctx, out} (m: _xf dahil matris)
+//   registerExploder('REGION', (doc, e) => entity[] | null)   modify.js explodeEntity (X / EXPLODE): türe özel parçalama
+registry.entityTess = registry.entityTess || {};
+registry.exploders = registry.exploders || {};
+export function registerEntityTess(type, fn) { registry.entityTess[String(type).toUpperCase()] = fn; }
+export function registerExploder(type, fn) { registry.exploders[String(type).toUpperCase()] = fn; }
+// ---- d2/hatch2 ----
+// Tarama (src/ext/hatch2.js) için kancalar:
+//   registerTxHook({before?: (doc, changes) => void, after?: (doc, changes) => change[]|void})
+//       document.commit: before — UID damgasından önce (changes yerinde düzenlenebilir: ör. kopyalanan ilişkili tarama);
+//       after — değişiklikler uygulanıp kısıtlar çözüldükten sonra; dönen [{id, before, after}] aynı geri alma adımına eklenir
+//       (ilişkili taramanın sınırı değişince yeniden kurulması). Hatalı kanca yok sayılır.
+//   registerHatchBuilder((ed, {paths, ids, rings, res}) => entity[] | null)
+//       HATCH aracı: iletişim kutusu sonucundan tarama varlık(lar)ı kurar (null: yerleşik makeHatch kullanılır).
+//       rings[i].seed: o halkanın iç noktası (tıklanan nokta)
+//   registerHatchBoundaryFilter((e) => boolean)   HATCH aracında "kapalı nesne seç" için ek nesne türleri (ELLIPSE, SPLINE…)
+registry.txHooks = [];
+registry.hatchBuilder = null;
+registry.hatchBoundaryOk = null;
+export function registerTxHook(h) { registry.txHooks.push(h); }
+export function registerHatchBuilder(fn) { registry.hatchBuilder = fn; }
+export function registerHatchBoundaryFilter(fn) { registry.hatchBoundaryOk = fn; }
+// ---- d2/pdfimport2 ----
+// registerFileImporter('pdf', async (name, buffer, ctx) => void)   uzantıya göre dosya içe aktarıcı. main.js openAny
+//   DWG/DXF/VCAD/resim/LSP/DCL/SCR/CSV dışındaki uzantılarda yerleşik içe aktarmadan önce bunu çağırır.
+//   ctx = {path, ensureDrawing(), busy(on, text)}. Kayıtlı değilse eski yol çalışır (ör. main.js importPdfFile).
+registry.fileImporters = registry.fileImporters || {};
+export function registerFileImporter(ext, fn) { registry.fileImporters[String(ext).toLowerCase()] = fn; }
+// ---- d2/xref ----
+//   registerBlockWriteHook((b, name, doc) => ({flags?, path?, noEntities?}) | null)
+//       DXF 2004 BLOCK yazımı: blok bayrağı (70), dış referans yolu (1) ve içeriksiz yazım (dış referans blokları)
+//   registerPrimFilter((e, prims, doc) => prims | undefined)
+//       doc._build sonrası nesnenin çizim ilkellerini değiştirir (ör. XCLIP kırpması); yeni dizi dönerse yerine konur
+registry.blockWriteHooks = [];
+registry.primFilters = [];
+export function registerBlockWriteHook(fn) { registry.blockWriteHooks.push(fn); }
+export function registerPrimFilter(fn) { registry.primFilters.push(fn); }
+/** Kayıtlı kancalardan ilk dolu yanıt (hatalı kanca yok sayılır) */
+export function blockWriteInfo(b, name, doc) {
+  for (const fn of registry.blockWriteHooks) { try { const r = fn(b, name, doc); if (r) return r; } catch (err) { console.warn('Blok yazım kancası', err); } }
+  return null;
+}
+// ---- d2x/legacy ----
+//   registerBoqSection((doc) => ({rows, notes?, skipBlocks?}))
+//       metraj (boq.js projectBoq) ek satırları; skipBlocks: genel "Semboller / bloklar" sayımından çıkarılacak blok adları
+registry.boqSections = registry.boqSections || [];
+export function registerBoqSection(fn) { registry.boqSections.push(fn); }
+//   registerHarmonicSource((doc) => [{key, label, I1?, Irms?, THDi, THDi3n?, TDD?, IN?, K?, lossFactor?, spectrum?}])
+//       harmonik (THDi) sonuçlarını sonraki modüllere (N kesiti, kayıplar, VFD yükü) açar; çıkış fonksiyonu döndürür
+//   getHarmonics(doc?) → tüm kaynakların profilleri ({source} alanı eklenir; hatalı kaynak yok sayılır)
+//   getHarmonicThdi(key = 'bus', doc?) → ilk eşleşen profilin THDi'si [%] ya da null
+registry.harmonicSources = registry.harmonicSources || [];
+export function registerHarmonicSource(fn, name = 'harmonics') {
+  const ent = { fn, name };
+  registry.harmonicSources.push(ent);
+  return () => { const i = registry.harmonicSources.indexOf(ent); if (i >= 0) registry.harmonicSources.splice(i, 1); };
+}
+export function getHarmonics(doc = host?.doc) {
+  const out = [];
+  for (const { fn, name } of registry.harmonicSources) {
+    try { for (const p of fn(doc) || []) if (p && Number.isFinite(p.THDi)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
+  }
+  return out;
+}
+export function getHarmonicThdi(key = 'bus', doc = host?.doc) {
+  const p = getHarmonics(doc).find((x) => x.key === key);
+  return p ? p.THDi : null;
+}
+// ---- d2x/losses ----
+//   registerLossLoadSource(({list, res, source}) => {label, currentOf?(kind, pn, row), transformerKVA?} | null)
+//       Kayıp raporu (KAYIPRAPOR, src/ext/losses.js) için yük akımı kaynağı. Kayıtlı ve dolu yanıt veren ilk kaynak
+//       kullanılır; yoksa devre Ib'leri (panel.js) esas alınır. Yük akışı (Dalga 2c-5) burada kayıt olur.
+//       currentOf: kind 'circuit' (row: devre satırı) → A ya da [I1, I2, I3(, IN)]; kind 'feeder' (row: null) → pano girişi
+//       faz akımları [I1, I2, I3(, IN)] ya da tek değer; null → Ib yedeği. transformerKVA: trafo yükü [kVA].
+registry.lossLoadSources = registry.lossLoadSources || [];
+export function registerLossLoadSource(fn) { registry.lossLoadSources.push(fn); return () => { const i = registry.lossLoadSources.indexOf(fn); if (i >= 0) registry.lossLoadSources.splice(i, 1); }; }
+/** İlk dolu yük kaynağı yanıtı (hatalı kaynak yok sayılır) */
+export function lossLoadSource(ctx) {
+  for (const fn of registry.lossLoadSources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Kayıp yük kaynağı', err); } }
+  return null;
+}
+// ---- d2x/maint ----
+// Bakım faktörü yardımcısı (CIE 97 yöntemi, src/ext/maint.js kaydeder):
+//   registerMfAssist((input, ctx, onPick) => HTMLElement)  MF giriş alanını "hesapla" düğmesiyle sarar.
+//     ctx: {source, k?: () => oda indeksi, ring?, toM?, hm?: () => m}; onPick(MF) seçilen tasarım MF'sini alana yazar.
+//   mfAssist(input, ctx, onPick)  kayıt yoksa (ya da hata olursa) alanı aynen döndürür — eski davranış korunur.
+registry.mfAssist = null;
+export function registerMfAssist(fn) { registry.mfAssist = fn; }
+export function mfAssist(input, ctx, onPick) {
+  if (!registry.mfAssist) return input;
+  try { return registry.mfAssist(input, ctx || {}, onPick) || input; } catch (err) { console.warn('MF yardımcısı hatası', err); return input; }
+}
+// ---- d2x/actrec ----
+// Makro kaydedici ve sistem değişkenleri (src/ext/actrec.js, src/actrec.js, src/sysvars.js). Ayrıntı: docs/features/actrec.md
+//   registerScriptHook({pre?: (raw, eng) => boolean|Promise<boolean>, fallback?: (raw, eng) => boolean|Promise<boolean>})
+//       Komut motoru (cmdengine.js exec, .scr / (command …)): pre — her komuttan önce (true: işlendi, yerleşik yol atlanır);
+//       fallback — motorun ve LISP c:KOMUT'larının tanımadığı komutta (true: işlendi; yoksa "bilinmeyen komut" hatası).
+//       eng: CommandEngine (eng.next(), eng.selection(), eng.point() ile sıradaki belirteçleri tüketir).
+//   registerDxfHeaderHook((doc) => [['$AD', [[kod, değer], …]], …])
+//       DXF 2004 yazımında başlık değişkenleri (şablonda olan $AD kayıtlarının değeri değiştirilir; ör. $USERI1)
+registry.scriptHooks = registry.scriptHooks || [];
+registry.dxfHeaderHooks = registry.dxfHeaderHooks || [];
+export function registerScriptHook(h) { registry.scriptHooks.push(h); return () => { const i = registry.scriptHooks.indexOf(h); if (i >= 0) registry.scriptHooks.splice(i, 1); }; }
+export function registerDxfHeaderHook(fn) { registry.dxfHeaderHooks.push(fn); }
+// ---- d2x/pluginhost ----
+// Çalışma anında eklenti yükleme ve SECURELOAD (src/plugin-host.js, src/ext/pluginhost.js; docs/features/pluginhost.md)
+//   registerLispAutoloadGuard(async (name, code) => boolean)
+//       main.js açılışta LISP kütüphanesindeki "otomatik yükle" dosyalarını yüklemeden önce sorar; bir koruyucu false dönerse
+//       (ya da hata verirse) dosya yüklenmez. Koruyucu yoksa eski davranış (hepsi yüklenir).
+registry.lispAutoloadGuards = [];
+export function registerLispAutoloadGuard(fn) { registry.lispAutoloadGuards.push(fn); }
+/** Otomatik yüklenecek LISP dosyasına izin var mı (tüm koruyucular onaylamalı; hatalı koruyucu = izin yok) */
+export async function lispAutoloadAllowed(name, code) {
+  for (const fn of registry.lispAutoloadGuards) {
+    try { if (!(await fn(name, code))) return false; } catch (err) { console.warn('LISP otomatik yükleme koruyucusu', err); return false; }
+  }
+  return true;
+}
+registry.lispAutoloadAllowed = lispAutoloadAllowed; // main.js EXT.lispAutoloadAllowed(...) olarak çağırır
+// ---- d2y/loadflow ----
+// Yük akışı (src/net/loadflow.js, src/ext/loadflow.js YUKAKISI; docs/features/loadflow.md)
+//   registerLoadFlowProvider((opts) => sonuç | null)
+//       Yük akışı sonucunu sonraki birimlere (boyutlandırma, ağ şeması etiketleri) açar; çıkış fonksiyonu döndürür.
+//       opts: {mode?: işletme modu kimliği, settings?: ayar yaması}. Sonuç: runLoadFlow çıktısı ({S, R, mode, settings, issues…}).
+//   loadFlowResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.loadFlowProviders = registry.loadFlowProviders || [];
+export function registerLoadFlowProvider(fn) { registry.loadFlowProviders.push(fn); return () => { const i = registry.loadFlowProviders.indexOf(fn); if (i >= 0) registry.loadFlowProviders.splice(i, 1); }; }
+export function loadFlowResult(opts = {}) {
+  for (const fn of registry.loadFlowProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Yük akışı sağlayıcısı', err); } }
+  return null;
+}
+// ---- d2y/sc2 ----
+// Çok kaynaklı kısa devre sonuçları (IEC 60909-0; src/net/shortcircuit.js, src/ext/sc2.js; docs/features/sc2.md)
+//   registerShortCircuitSource((ctx) => R | null)   ctx = {doc}; R = scAnalyze çıktısı {settings, modes, perMode, buses[],
+//       circuits[], sources[], issues[]} (bara / devre satırlarında Ik3max, Ik1min … ve belirleyici mod). Çıkış işlevi döndürür.
+//   getShortCircuit(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır). Boyutlandırma (2c-8) Ikmax/Ikmin'i buradan alır.
+registry.shortCircuitSources = registry.shortCircuitSources || [];
+export function registerShortCircuitSource(fn) { registry.shortCircuitSources.push(fn); return () => { const i = registry.shortCircuitSources.indexOf(fn); if (i >= 0) registry.shortCircuitSources.splice(i, 1); }; }
+export function getShortCircuit(ctx = {}) {
+  for (const fn of registry.shortCircuitSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('Kısa devre kaynağı', err); } }
+  return null;
+}
+// ---- d2y/reports ----
+// Rapor motoru (src/reports.js, src/ext/reports.js; docs/features/reports.md) için veri kaynağı kaydı:
+//   registerReportSource('terminals', {label, fields?: [{key, label}], rows: (ctx) => object[], note?})
+//       .vform şablonundaki "source" adıyla eşleşen satır üreticisi. ctx = {doc, data, project, catalog(id), revisions, now}.
+//       Aynı adla kayıt yerleşik kaynağı (devices, bom, pages, toc, panels, revisions, terminals, cables) gölgeler.
+//       Klemens planı ve kablo listesi (2c-11) bu kancayla bağlanır. Çıkış fonksiyonu döndürür.
+registry.reportSources = registry.reportSources || {};
+export function registerReportSource(key, spec) {
+  const k = String(key);
+  registry.reportSources[k] = spec;
+  return () => { if (registry.reportSources[k] === spec) delete registry.reportSources[k]; };
+}
+// ---- d2y/lightviz ----
+// Aydınlatma hesap sonucu yayını (görselleştirme: src/ext/lightviz.js; ayrıntı: docs/features/lightviz.md)
+//   registerLightResultHook((res) => void) → kaydı kaldıran işlev
+//       Bir aydınlık düzeyi ızgarası hesaplandığında (FOTOMETRİ "Hesapla"; ileride diğer hesap birimleri) çağrılır.
+//       res = {source, name, field (gridField + değerler; hesap çerçevesinde, çizim birimi), stats {Emin, Eavg, Emax, U0, g2},
+//              toM, wp [m], ua (UCS dönüşü, rad: çizim = rotate(ua) · hesap çerçevesi), measure, MF, ring, scene (illum.js
+//              prepareScene; metre), instances}. Hatalı kanca yok sayılır.
+//   publishLightResult(res)   hesap modülleri çağırır
+registry.lightResultHooks = registry.lightResultHooks || [];
+export function registerLightResultHook(fn) { registry.lightResultHooks.push(fn); return () => { const i = registry.lightResultHooks.indexOf(fn); if (i >= 0) registry.lightResultHooks.splice(i, 1); }; }
+export function publishLightResult(res) {
+  for (const fn of registry.lightResultHooks) { try { fn(res); } catch (err) { console.warn('Aydınlatma sonucu kancası', err); } }
+}
+// ---- d2y/ugr ----
+// UGR (src/light/glare.js, src/ext/ugr.js; docs/features/ugr.md) arka plan parıltısı kaynağı:
+//   registerUgrBackground(({scene, eye, room, rho}) => ({Eind, label?}) | null)
+//       UGRNOKTA, gözlemci gözündeki dolaylı aydınlık düzeyini [lx] önce kayıtlı kaynaklardan ister (ör. radyozite final gather);
+//       dolu yanıt yoksa kutu oda karşılıklı yansıma yaklaşımı ("yaklaşık") kullanılır. Lb = Eind / π.
+registry.ugrBackgrounds = registry.ugrBackgrounds || [];
+export function registerUgrBackground(fn) { registry.ugrBackgrounds.push(fn); return () => { const i = registry.ugrBackgrounds.indexOf(fn); if (i >= 0) registry.ugrBackgrounds.splice(i, 1); }; }
+/** İlk dolu yanıt (Eind > 0); hatalı kaynak yok sayılır */
+export function ugrBackground(ctx) {
+  for (const fn of registry.ugrBackgrounds) { try { const r = fn(ctx); if (r && r.Eind > 0) return r; } catch (err) { console.warn('UGR arka plan kaynağı', err); } }
+  return null;
+}
+// ---- d2z/room ----
+// Oda modeli (src/light/room.js, src/ext/room.js ODA; docs/features/room.md) sonraki birimlere (radyozite L9, gün ışığı,
+// UGR arka planı) açılır:
+//   registerRoomProvider((ctx) => Room[] | null)   ctx = {doc}; Room: buildRoom çıktısı (metre). Çıkış işlevi döndürür.
+//   getRooms(ctx?) → tüm sağlayıcıların odaları (hatalı sağlayıcı yok sayılır)
+registry.roomProviders = registry.roomProviders || [];
+export function registerRoomProvider(fn) { registry.roomProviders.push(fn); return () => { const i = registry.roomProviders.indexOf(fn); if (i >= 0) registry.roomProviders.splice(i, 1); }; }
+export function getRooms(ctx = {}) {
+  const out = [];
+  for (const fn of registry.roomProviders) { try { for (const r of fn({ doc: host?.doc, ...ctx }) || []) if (r) out.push(r); } catch (err) { console.warn('Oda sağlayıcısı', err); } }
+  return out;
+}
+// ---- d2z/lightreport ----
+// Aydınlatma tasarım raporu (AYDRAPOR; src/light/lightreport.js, src/ext/lightreport.js; docs/features/lightreport.md):
+//   registerLightReportPart({key, label, engine?: 'indirect', assume?: (ctx) => string[], render?: (D, ctx) => void})
+//       Rapora eklenti katkısı: engine 'indirect' → "kullanılan motor" dolaylı bileşen yaklaşımı olarak yazılır (ör. radyozite);
+//       assume → kabuller listesine satırlar; render → ayrı rapor sayfası (D: PdfDoc, ctx: {model, fmt, mark}). Çıkış fonksiyonu döndürür.
+//   registerLightEnergySource((ctx) => ({rows: [{name, area, P, LPD?, LENI?, limit?, limitLabel?, ok?}], label?, note?}) | null)
+//       Enerji sayfası kaynağı (ör. LENI birimi). İlk dolu yanıt kullanılır; yoksa rapor LPD'yi kendisi hesaplar.
+registry.lightReportParts = registry.lightReportParts || [];
+registry.lightEnergySources = registry.lightEnergySources || [];
+export function registerLightReportPart(part) {
+  if (!part || typeof part !== 'object') return () => {};
+  registry.lightReportParts.push(part);
+  return () => { const i = registry.lightReportParts.indexOf(part); if (i >= 0) registry.lightReportParts.splice(i, 1); };
+}
+export function registerLightEnergySource(fn) { registry.lightEnergySources.push(fn); return () => { const i = registry.lightEnergySources.indexOf(fn); if (i >= 0) registry.lightEnergySources.splice(i, 1); }; }
+/** İlk dolu enerji yanıtı (rows dizisi dolu); hatalı kaynak yok sayılır */
+export function lightEnergy(ctx = {}) {
+  for (const fn of registry.lightEnergySources) { try { const r = fn(ctx); if (r && Array.isArray(r.rows) && r.rows.length) return r; } catch (err) { console.warn('Aydınlatma enerji kaynağı', err); } }
+  return null;
+}
+// ---- d2z/demand ----
+// Talep katsayısı ve yük özeti (src/demand.js, src/ext/demand.js TALEP; docs/features/demand.md)
+//   registerDemandSummarySource((ctx) => özet | null)   ctx = {list?, res?}; özet = loadSummary çıktısı {panels[], building, byClass[]}
+//       (pano ve bina kurulu/talep kW, kVA, akım; profil adı ve sınıf açılımı). Sonraki birimler (hak ediş, GES bağlantısı, raporlar)
+//       bina talebini buradan alır. Çıkış işlevi döndürür.
+//   getDemandSummary(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır)
+registry.demandSummarySources = registry.demandSummarySources || [];
+export function registerDemandSummarySource(fn) { registry.demandSummarySources.push(fn); return () => { const i = registry.demandSummarySources.indexOf(fn); if (i >= 0) registry.demandSummarySources.splice(i, 1); }; }
+export function getDemandSummary(ctx = {}) {
+  for (const fn of registry.demandSummarySources) { try { const r = fn(ctx); if (r) return r; } catch (err) { console.warn('Talep özeti kaynağı', err); } }
+  return null;
+}
+// ---- d2v/harmflow ----
+// Ağ çapında harmonik yük akışı (src/net/harmflow.js, src/ext/harmflow.js HARMONIKAG; docs/features/harmflow.md)
+//   registerHarmFlowProvider((opts) => çalışma | null)   opts = {mode?, settings?}; çalışma = runHarmonicStudy çıktısı
+//       {settings, mode, buses[] (THDv, Vh %), branches[] (I1, Ih[], THDi, K, IN), caps[] (görev), pcc, emission, scan, issues}.
+//       Sonraki birimler (N kesiti, kayıplar, OG koruma, filtre boyutlandırma) dal / bara harmonik sonuçlarını buradan alır.
+//   harmFlowResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.harmFlowProviders = registry.harmFlowProviders || [];
+export function registerHarmFlowProvider(fn) { registry.harmFlowProviders.push(fn); return () => { const i = registry.harmFlowProviders.indexOf(fn); if (i >= 0) registry.harmFlowProviders.splice(i, 1); }; }
+export function harmFlowResult(opts = {}) {
+  for (const fn of registry.harmFlowProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Harmonik ağ sağlayıcısı', err); } }
+  return null;
+}
+// ---- d2v/motorstart ----
+// Statik motor kalkışı (src/net/motorstart.js, src/ext/motorstart.js MOTORKALKIS; docs/features/motorstart.md)
+//   registerMotorStartProvider((opts) => sonuç | null)
+//       Motor kalkışı etüdünü sonraki birimlere (flicker, jeneratör boyutlandırma, raporlar) açar; çıkış işlevi döndürür.
+//       opts: {mode?: işletme modu kimliği, settings?: ayar yaması}. Sonuç: runMotorStart çıktısı ({motors, cases, sequence, issues…}).
+//   motorStartResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.motorStartProviders = registry.motorStartProviders || [];
+export function registerMotorStartProvider(fn) { registry.motorStartProviders.push(fn); return () => { const i = registry.motorStartProviders.indexOf(fn); if (i >= 0) registry.motorStartProviders.splice(i, 1); }; }
+export function motorStartResult(opts = {}) {
+  for (const fn of registry.motorStartProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Motor kalkışı sağlayıcısı', err); } }
+  return null;
+}
+// ---- d2v/radiosity ----
+// Dolaylı bileşen (radyozite; src/light/radiosity.js, src/ext/radiosity.js RADYOZITE; docs/features/radiosity.md):
+//   registerIndirectSource((ctx) => ({values: Float64Array, engine?: 'radiosity', label?}) | null) → çıkış işlevi
+//       ctx = {doc, surface (CalcSurface, metre), grid (calcsurf surfaceGrid çıktısı), measure (illum.measureSpec), scene}
+//       YUZEYHESAP "dolaylı bileşen" seçiliyken her hesap yüzeyi için çağrılır; values ızgara noktası başına E_ind [lx]'tir ve
+//       doğrudan değerlere eklenir (Etoplam = Edir + Eind). Yanıt yoksa yalnız doğrudan bileşen kalır.
+//   indirectFor(ctx) → ilk dolu yanıt (values dizisi) ya da null (hatalı kaynak yok sayılır)
+registry.indirectSources = registry.indirectSources || [];
+export function registerIndirectSource(fn) { registry.indirectSources.push(fn); return () => { const i = registry.indirectSources.indexOf(fn); if (i >= 0) registry.indirectSources.splice(i, 1); }; }
+export function indirectFor(ctx = {}) {
+  for (const fn of registry.indirectSources) { try { const r = fn(ctx); if (r && r.values && r.values.length) return r; } catch (err) { console.warn('Dolaylı bileşen kaynağı', err); } }
+  return null;
+}
+// ---- d2v/gridconn ----
+// GES / BESS bağlantı ön değerlendirmesi (src/net/dergen.js, src/ext/gridconn.js GESBAGLANTI; docs/features/gridconn.md)
+//   registerGridConnSource((ctx) => A | null)   ctx = {doc, settings?: ayar yaması}; A = assessDg çıktısı {pcc, buses[], dg[],
+//       reverse, sc, protection[], export, checks[], issues[]} (gerilim yükselmesi, ters güç, evirici Ik katkısı, kural kümesi
+//       denetimleri). Sonraki birimler (TR proje dosyası, raporlar) bağlantı sonucunu buradan alır. Çıkış işlevi döndürür.
+//   gridConnResult(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır)
+registry.gridConnSources = registry.gridConnSources || [];
+export function registerGridConnSource(fn) { registry.gridConnSources.push(fn); return () => { const i = registry.gridConnSources.indexOf(fn); if (i >= 0) registry.gridConnSources.splice(i, 1); }; }
+export function gridConnResult(ctx = {}) {
+  for (const fn of registry.gridConnSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES bağlantı kaynağı', err); } }
+  return null;
+}
+// ---- d3a/bvhcommon ----
+// Ortak BVH ışın sorgu hizmeti (src/geom/bvh.js, src/geom/bvhservice.js, işçi src/geom/bvhworker.js; src/ext/bvhcommon.js;
+// docs/features/bvhcommon.md). Çakışma, FV yakın gölge, kesit / FLATSHOT, IFC kat kesiti gibi birimler aynı işçiyi paylaşır.
+//   registerBvhService(factory)  factory() → createBvhClient() benzeri istemci {build, load, raycast, closest, plane, stats,
+//       drop, keys, terminate, mode}; çıkış işlevi döndürür. src/ext/bvhcommon.js varsayılan (tek örnek) istemciyi kaydeder.
+//   bvhService() → ilk dolu yanıt ya da null (hatalı fabrika yok sayılır). Saf hesap için doğrudan src/geom/bvh.js kullanılır.
+registry.bvhServices = registry.bvhServices || [];
+export function registerBvhService(fn) { registry.bvhServices.push(fn); return () => { const i = registry.bvhServices.indexOf(fn); if (i >= 0) registry.bvhServices.splice(i, 1); }; }
+export function bvhService() {
+  for (const fn of registry.bvhServices) { try { const s = fn(); if (s) return s; } catch (err) { console.warn('BVH hizmeti', err); } }
+  return null;
+}
+// ---- d3a/kernel3d ----
+// 3B geometri sağlayıcısı (src/view3d.js collect3D içinde; docs/features/kernel3d.md). registerView3DAddon'dan farkı: o,
+// görüntüleyici sahnesine nesne ekler ve collect3D'ye girmez; bu ise collect3D'ye üçgen/kenar verir, böylece görsel stiller,
+// Z kesit düzlemi, 3B ölçüm (köşe yakalama) ve 3B dışa aktarma (export3d.js) sağlayıcı geometrisini de görür.
+//   registerView3dProvider({entity?, scene?}) → çıkış işlevi (kaydı kaldırır)
+//     entity(e, api) → true: nesne sağlayıcıca çizildi (yerleşik çizim atlanır). Model ve blok içi (INSERT) her nesne için;
+//         api = {tri(col, a, b, c), quad(col, a, b, c, d), edge(col, p, q), seg(col, p, q),
+//                triArray(col, [x,y,z ×3 …]) (toplu üçgen), m (2B afin; blok dönüşümü),
+//                zOff, col (çözülmüş renk), layer, depth, doc, colorOf, stats}  (noktalar [x, y, z] WCS)
+//     scene(api) → model gezildikten sonra bir kez: nesneye bağlı olmayan geometri (ör. tava ağı, IFC); api.m/zOff/col yok
+//   Hatalı sağlayıcı yok sayılır (uyarı yazılır).
+registry.view3dProviders = registry.view3dProviders || [];
+export function registerView3dProvider(p) {
+  const pv = typeof p === 'function' ? { scene: p } : p;
+  if (!pv || (typeof pv.entity !== 'function' && typeof pv.scene !== 'function')) throw new Error('registerView3dProvider: entity ya da scene işlevi gerekli');
+  registry.view3dProviders.push(pv);
+  return () => { const i = registry.view3dProviders.indexOf(pv); if (i >= 0) registry.view3dProviders.splice(i, 1); };
+}
+// ---- d3a/unbal1 ----
+// Dengesiz 3 faz yük akışı, aşama 1 (src/net/unbal.js, src/net/linecalc.js, src/net/unbalrun.js; src/ext/unbal.js DENGESIZAKIS;
+// docs/features/unbal1.md)
+//   registerUnbalProvider((opts) => U | null)   opts = {mode?, settings?}; U = runUnbalanced çıktısı {S: {nodes (Ua/Ub/Uc, VUF, V0/V1/V2),
+//       branches (Ia/Ib/Ic, IN), loads, source, totals}, issues, converged, mode}. Sonraki birimler (AG tasarım sihirbazı, raporlar)
+//       faz gerilimi / nötr akımı / dengesizlik sonucunu buradan alır. Çıkış işlevi döndürür.
+//   unbalResult(opts?) → ilk dolu yanıt ya da null (hatalı sağlayıcı yok sayılır)
+registry.unbalProviders = registry.unbalProviders || [];
+export function registerUnbalProvider(fn) { registry.unbalProviders.push(fn); return () => { const i = registry.unbalProviders.indexOf(fn); if (i >= 0) registry.unbalProviders.splice(i, 1); }; }
+export function unbalResult(opts = {}) {
+  for (const fn of registry.unbalProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Dengesiz akış sağlayıcısı', err); } }
+  return null;
+}
+// ---- d3a/pvweather ----
+// İklim verisi (src/pv/weather.js, decomp.js, transpose.js, horizon.js, iam.js; src/ext/pvweather.js IKLIMVERISI;
+// docs/features/pvweather.md). Verim motoru (pvyield) ve gün ışığı simülasyonu iklim serisini buradan alır:
+//   registerWeatherSource((ctx) => W | null) → çıkış işlevi. W = {weather (parseWeather çıktısı: t, ghi, dni, dhi, tAir, ws …),
+//       horizon (ufuk profili {az[], el[]} | null), site: {lat, lon, tz, elev}, id, name}. ctx = {doc, id?: kayıt kimliği}
+//   getWeather(ctx?) → ilk dolu yanıt ya da null (hatalı kaynak yok sayılır)
+registry.weatherSources = registry.weatherSources || [];
+export function registerWeatherSource(fn) { registry.weatherSources.push(fn); return () => { const i = registry.weatherSources.indexOf(fn); if (i >= 0) registry.weatherSources.splice(i, 1); }; }
+export function getWeather(ctx = {}) {
+  for (const fn of registry.weatherSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r && r.weather) return r; } catch (err) { console.warn('İklim verisi kaynağı', err); } }
+  return null;
+}
+// ---- d3a/formula ----
+// Formül motoru (src/formula/*.js, src/ext/formula.js FORMUL; docs/features/formula.md)
+//   registerFormulaFunction({en, tr?, aliases?, min?, max?, fn(args, ctx)}) → çıkış işlevi
+//       Izgara formüllerine (VERITABLO) ve FORMUL komutuna ek işlev tanımlar. Ad çakışmasını önlemek için 'VC.' ya da
+//       eklenti önekiyle adlandırın (ör. 'VC.KESIT'); yerleşik Excel adları ezilmez (ek tablo önce aranır, bu yüzden aynı
+//       ad verilirse yerleşiği gölgeler — yapmayın). args: değerlendirilmiş bağımsız değişkenler (aralıklar Arr; tek
+//       değer için ctx.scalar(v)); ctx.host = uygulama; hata için src/formula/values.js ERR.* döndürün.
+//       Bu işlevler XLSX'e formül olarak YAZILMAZ (Excel tanımaz); hücrenin değeri yazılır.
+//   formulaFunctionDefs() → kayıtlı ek işlev tanımları (kopya)
+registry.formulaFunctions = registry.formulaFunctions || [];
+registry.formulaFunctionListeners = registry.formulaFunctionListeners || [];
+export function registerFormulaFunction(def) {
+  if (!def || !def.en || typeof def.fn !== 'function') throw new Error('registerFormulaFunction: {en, fn} gerekli');
+  registry.formulaFunctions.push(def);
+  for (const fn of registry.formulaFunctionListeners) { try { fn(def, false); } catch (err) { console.warn('Formül işlevi dinleyicisi', err); } }
+  return () => {
+    const i = registry.formulaFunctions.indexOf(def);
+    if (i < 0) return;
+    registry.formulaFunctions.splice(i, 1);
+    for (const fn of registry.formulaFunctionListeners) { try { fn(def, true); } catch (err) { console.warn('Formül işlevi dinleyicisi', err); } }
+  };
+}
+export function formulaFunctionDefs() { return registry.formulaFunctions.slice(); }
+// ---- d3b/annot ----
+// İlişkisel ölçü + yerel MLEADER (src/dimassoc.js, src/mleader.js, src/ext/annot.js; docs/features/annot.md)
+//   registerNoteBuilder((ed, {tip, elbow, text, height, props}) => entity[] | null)
+//       NOT / NOTE / QLEADER aracı (editor.js): yazı alındıktan sonra varlıkları kurar (ör. yerel MLEADER). null ya da boş
+//       dizi → yerleşik polyline + ok + yazı kullanılır (eski davranış).
+//   registerMLeaderWriter((e, owner, w) => boolean)
+//       DXF 2004 yazımında MULTILEADER/MLEADER (dxf2004.js, eklenti yazıcılarından sonra, çekirdek LEADER+MTEXT patlatmasından
+//       önce): true → yazıldı (ör. VoltCAD yerel MLEADER'ı: varsayılan LEADER+MTEXT/INSERT, isteğe bağlı yerel MULTILEADER)
+registry.noteBuilder = null;
+registry.mleaderWriter = null;
+export function registerNoteBuilder(fn) { registry.noteBuilder = typeof fn === 'function' ? fn : null; }
+export function registerMLeaderWriter(fn) { registry.mleaderWriter = typeof fn === 'function' ? fn : null; }
+// ---- d3b/ifcin ----
+// IFC içe aktarma (src/ifc/*.js, src/ext/ifc.js IFCAL / IFCKAT; docs/features/ifcin.md). Belgedeki IFC referans modellerini
+// sonraki birimlere (IFC4 dışa aktarma, çakışma denetimi, federasyon) açar:
+//   registerIfcSource((ctx) => Model[] | null)   ctx = {doc}; Model = {id, name, summary (katlar, mahaller, kapı/pencere zarfları,
+//       sayımlar), place: {k, ox, oy} (çizim = IFC metre · k + öteleme), imported: [{storey, z}], mesh: {meshes, origin} | null}.
+//       Çıkış işlevi döndürür.
+//   ifcModels(ctx?) → tüm kaynakların modelleri (hatalı kaynak yok sayılır)
+registry.ifcSources = registry.ifcSources || [];
+export function registerIfcSource(fn) { registry.ifcSources.push(fn); return () => { const i = registry.ifcSources.indexOf(fn); if (i >= 0) registry.ifcSources.splice(i, 1); }; }
+export function ifcModels(ctx = {}) {
+  const out = [];
+  for (const fn of registry.ifcSources) { try { for (const m of fn({ doc: host?.doc, ...ctx }) || []) if (m) out.push(m); } catch (err) { console.warn('IFC kaynağı', err); } }
+  return out;
+}
+// ---- d3b/pvyield ----
+// GES yıllık verim motoru (src/pv/yield.js, celltemp.js, dcmodel.js, inverter.js, selfuse.js, yieldreport.js; src/ext/pvyield.js
+// GESVERIM; docs/features/pvyield.md). Ekonomi / rapor birimleri son verim sonucunu buradan alır:
+//   registerPvYieldProvider((ctx) => Y | null) → çıkış işlevi. Y = {annual: {E_grid, E_ac, E_dc, Yf, PR, H_poa …}, monthly[], waterfall[],
+//       sizes: {Pstc_W, Pac_W, nInv, dcac}, self: öz tüketim özeti | null, at: ISO zaman}. ctx = {doc, run?: true → yeniden hesapla}
+//   pvYieldResult(ctx?) → ilk dolu yanıt ya da null (hatalı sağlayıcı yok sayılır)
+registry.pvYieldProviders = registry.pvYieldProviders || [];
+export function registerPvYieldProvider(fn) { registry.pvYieldProviders.push(fn); return () => { const i = registry.pvYieldProviders.indexOf(fn); if (i >= 0) registry.pvYieldProviders.splice(i, 1); }; }
+export function pvYieldResult(ctx = {}) {
+  for (const fn of registry.pvYieldProviders) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES verim sağlayıcısı', err); } }
+  return null;
+}
+// ---- d3b/motordyn ----
+// Dinamik motor hızlanması + flicker (src/net/motordyn.js, src/net/flicker.js, src/ext/motordyn.js; docs/features/motordyn.md)
+//   registerMotorDynProvider((opts) => sonuç | null) → çıkış işlevi
+//       sonuç: {dyn: runDynamicStart çıktısı | null, flicker: runFlicker çıktısı | null}; opts: {keys?, mode?, settings?}
+//   motorDynResult(opts?) → ilk dolu sağlayıcı yanıtı ya da null (hatalı sağlayıcı yok sayılır)
+registry.motorDynProviders = registry.motorDynProviders || [];
+export function registerMotorDynProvider(fn) { registry.motorDynProviders.push(fn); return () => { const i = registry.motorDynProviders.indexOf(fn); if (i >= 0) registry.motorDynProviders.splice(i, 1); }; }
+export function motorDynResult(opts = {}) {
+  for (const fn of registry.motorDynProviders) { try { const r = fn(opts); if (r) return r; } catch (err) { console.warn('Dinamik kalkış sağlayıcısı', err); } }
+  return null;
+}
+// ---- d3d/ifcout ----
+// IFC4 dışa aktarma + IDS doğrulama (src/ifc/{collect,export,psets,ids,guid,stepwrite}.js, src/ext/ifcout.js IFCVER / IFCEXPORT /
+// IFCIDS; docs/features/ifcout.md). Başka birimler dışa aktarılan modele öğe ekleyebilir:
+//   registerIfcExportContributor((ctx) => Item[] | null)  ctx = {doc, xf: {s, ox, oy}, heights, project}; Item biçimi src/ifc/collect.js
+//       collectExport öğesidir ({key, cls, pre, name, at, rot, body, p …}); key kalıcı ve benzersiz olmalı (GlobalId ondan
+//       türetilir, ör. nesne UID'si). Çıkış işlevi döndürür.
+//   ifcExportContributions(ctx?) → tüm katkıların öğeleri (hatalı katkı yok sayılır)
+registry.ifcExportContributors = registry.ifcExportContributors || [];
+export function registerIfcExportContributor(fn) { registry.ifcExportContributors.push(fn); return () => { const i = registry.ifcExportContributors.indexOf(fn); if (i >= 0) registry.ifcExportContributors.splice(i, 1); }; }
+export function ifcExportContributions(ctx = {}) {
+  const out = [];
+  for (const fn of registry.ifcExportContributors) { try { for (const it of fn({ doc: host?.doc, ...ctx }) || []) if (it && it.key && it.cls) out.push(it); } catch (err) { console.warn('IFC dışa aktarma katkısı', err); } }
+  return out;
+}
+// ---- anno/annoscale ----
+// Ek açıklama ölçeği (src/annoscale.js, src/ext/annoscale.js CANNOSCALE / ANNOTATIVE / OBJECTSCALE; docs/features/annoscale.md)
+//   registerPropsSection((ctx) => HTMLElement | null)   Özellikler sekmesine bölüm ekler (main.js renderProps, "Genel"den sonra).
+//       ctx = {doc, ids, ents, h, refresh()} — ids boşsa seçim yok (çizim özellikleri). Hatalı bölüm yok sayılır.
+registry.propsSections = registry.propsSections || [];
+export function registerPropsSection(fn) { registry.propsSections.push(fn); return () => { const i = registry.propsSections.indexOf(fn); if (i >= 0) registry.propsSections.splice(i, 1); }; }
+/** Kayıtlı özellik bölümleri (hatalı bölüm atlanır) */
+export function propsSections(ctx) {
+  const out = [];
+  for (const fn of registry.propsSections) { try { const el = fn(ctx); if (el) out.push(el); } catch (err) { console.warn('Özellik bölümü', err); } }
+  return out;
 }

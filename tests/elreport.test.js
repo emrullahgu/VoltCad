@@ -21,7 +21,7 @@ test('elektrik hesap raporu PDF: kapak, özet, cetveller, ayrıntılar, uygunsuz
   const txt = execFileSync('pdftotext', ['-layout', file, '-']).toString();
   for (const s of ['HESAP RAPORU', 'Örnek Konut Şişli', 'Genel kabuller', 'Proje özeti', 'ADP panosu', 'TP-1 panosu', 'Devre hesap ayrıntıları', 'Uygun değil', 'Ik3 8 kA > Icn 6 kA', 'Sayfa 1 /'])
     assert.ok(txt.includes(s), `eksik: ${s}`);
-  assert.ok(/TP-1 \/ devre 2 .*In > Iz/.test(txt), 'Iz uygunsuzluğu listelenir');
+  assert.ok(/TP-1 \/ devre 2 .*In 32 A > Iz/.test(txt), 'Iz uygunsuzluğu listelenir');
 });
 
 test('rapor: IEC 60909 kısa devre bölümü ve zincirden Ik3', { skip: !hasPoppler && 'poppler yok' }, async () => {

@@ -1,0 +1,29 @@
+{
+  "format": "voltcad-demand-profile",
+  "version": 1,
+  "id": "genel-sabit",
+  "name": "Genel sabit katsayılar (IEC tarzı örnek)",
+  "status": "ornek",
+  "verify": true,
+  "source": "VoltCAD örnek değerleri (mühendislik varsayımı). IEC 60364 talep ve eşzamanlılığın belirlenmesini tasarımcıya bırakır; bu değerler hiçbir standart tablosundan alınmamıştır.",
+  "date": "2026-12-01",
+  "notes": [
+    "Her sınıfa sabit katsayı uygulanır (ks'nin sınıf bazlı karşılığı).",
+    "Değerler örnektir; proje şartnamesine ve kullanım senaryosuna göre kullanıcı tarafından doğrulanmalıdır."
+  ],
+  "useKs": false,
+  "rules": {
+    "konut": { "method": "constant", "factor": 0.6 },
+    "aydinlatma": { "method": "constant", "factor": 1 },
+    "priz": { "method": "constant", "factor": 0.5 },
+    "motor": { "method": "constant", "factor": 0.8 },
+    "isitma": { "method": "constant", "factor": 1 },
+    "hvac": { "method": "constant", "factor": 0.9 },
+    "mutfak": { "method": "constant", "factor": 0.7 },
+    "asansor": { "method": "constant", "factor": 0.8 },
+    "yedek": { "method": "constant", "factor": 0, "note": "Yedek devreler talebe katılmaz (yedek kapasite ayrıca bırakılır)" },
+    "diger": { "method": "constant", "factor": 0.8 },
+    "tali": { "method": "constant", "factor": 0.9 }
+  },
+  "default": { "method": "constant", "factor": 1 }
+}

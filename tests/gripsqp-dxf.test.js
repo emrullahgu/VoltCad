@@ -66,7 +66,7 @@ test('GROUP: DXF 2004 → ezdxf recover 0 hata / 0 düzeltme, doc.groups üyeler
 });
 
 test('GROUP: DXF 2004 → libredwg geri okuma → yükleme kancası doc.groups kurar', async () => {
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const { doc } = sampleDoc();
   const buf = Buffer.from(writeDxf2004(doc), 'latin1');
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);

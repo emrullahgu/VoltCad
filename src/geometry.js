@@ -3,6 +3,8 @@
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps } from './textltype.js';
+import { registry as EXT } from './ext-api.js';
+import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -163,7 +165,19 @@ export const CAP = 0.716;
 // Ölçüm önbelleği: aynı dize her zaman aynı genişliği verir (sabit yazı tipi); büyük çizimlerde
 // binlerce yinelenen etiket için measureText çağrısı atlanır. Sınırsız büyümesin diye dolunca boşaltılır.
 const measureCache = new Map();
+// d2/perfworker: ölçüm kaydı — geometri işçisi hangi nesnenin yazı ölçümüne bağlı olduğunu ve hangi dizelerin
+// ölçüldüğünü bilmelidir (ana iş parçacığı aynı dizeleri ölçüp sonucu doğrular; src/perfworker.js)
+let measureTally = 0, measureLog = null;
+export const textMeasureTally = () => measureTally;
+export function textMeasureLog(set) { measureLog = set || null; }
 function textWidth(str, h) {
+  // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
+  return (textMeasureRaw(str) / 100) * (h / CAP);
+}
+/** 100 px Arial ile ölçülen ham genişlik (önbellekli); textWidth bunun ölçeklenmiş halidir */
+export function textMeasureRaw(str) {
+  measureTally++;
+  if (measureLog) measureLog.add(str);
   let w = measureCache.get(str);
   if (w === undefined) {
     if (!measureCtx) {
@@ -176,8 +190,7 @@ function textWidth(str, h) {
     if (measureCache.size >= 50000) measureCache.clear();
     measureCache.set(str, w);
   }
-  // h = yazı yüksekliği (AutoCAD: büyük harf yüksekliği); Arial büyük harf ≈ 0.716 em
-  return (w / 100) * (h / CAP);
+  return w;
 }
 export { textWidth };
 
@@ -434,8 +447,10 @@ export function tess(e, ctx, out) {
         rings.push(r);
       }
       const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
-      const lines = solid ? null : (e.definitionLines || []).map((d) => ({ angle: d.angle, base: d.base, offset: d.offset }));
-      fill(rings, mo, { hatch: !solid, lines, alpha: solid ? 1 : 0.12 });
+      // desen çizgileri dünya koordinatında (kesik uzunluklarıyla), ada biçimi (DXF 75) ve gradyan: src/hatchpat.js
+      const lines = solid ? null : transformDefLines(defLinesOf(e), mo);
+      const grad = solid ? gradientSpec(e) : null;
+      fill(selectRingsByStyle(rings, e.hatchStyle), mo, { hatch: !solid, lines, alpha: solid ? 1 : 0.12, ...(grad ? { gradient: { ...grad, angle: grad.angle + Math.atan2(mo[1], mo[0]) } } : {}) });
       if (!solid) {
         // desen çizgileri ayrı ilkel olarak üretilir (sınır içine kırpılır)
         const last = out[out.length - 1];
@@ -469,6 +484,7 @@ export function tess(e, ctx, out) {
         const mm = mul(m, mul(translate(e.textAnchor.x, e.textAnchor.y), rotate(rot)));
         wrapLines(cleanMText(e.textContent), h, e.textWidth || 0).forEach((ln, i) => text(0, -h - i * h * 1.667 * (e.textLineSpacingFactor || 1), h, 0, ln, 'left', 'alphabetic', mm));
       }
+      if (e._ml?.ins?.name && ctx.blocks?.has?.(e._ml.ins.name)) tess({ ...e._ml.ins, type: 'INSERT', layer: e.layer, colorIndex: e.colorIndex ?? 256, ...(e.color != null ? { color: e.color } : {}) }, { ...ctx, m, depth: ctx.depth + 1 }, out); // d3b/annot: yerel MLEADER blok içeriği (devre balonu)
       break;
     }
     case 'WIPEOUT': case 'IMAGE': {
@@ -495,8 +511,11 @@ export function tess(e, ctx, out) {
       pl(verts.flatMap((v) => [(v.vertex || v).x, (v.vertex || v).y]), (e.flags & 2) === 2);
       break;
     }
-    default:
+    default: { // eklenti türleri (ext-api registerEntityTess, ör. yerel REGION)
+      const f = EXT.entityTess?.[e.type];
+      if (f) f(e, { pl, fill, m, ctx, out });
       break;
+    }
   }
 }
 

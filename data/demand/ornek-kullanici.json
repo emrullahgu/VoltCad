@@ -1,0 +1,23 @@
+{
+  "format": "voltcad-demand-profile",
+  "version": 1,
+  "id": "ornek-kullanici",
+  "name": "Kullanıcı kümesi şablonu (KURGUSAL örnek)",
+  "status": "kurgusal",
+  "verify": true,
+  "source": "Kurgusal örnek — yalnız dört yöntemin (sabit, adede göre, yük kademeli, en büyük motor) biçimini gösterir. Gerçek projede kullanmayın; kendi değerlerinizle kopyalayıp düzenleyin.",
+  "date": "2026-12-01",
+  "notes": [
+    "Telifli talep tabloları VoltCAD ile dağıtılmaz; kullanıcı lisanslı kopyasındaki değerleri kendi kümesine girebilir."
+  ],
+  "useKs": false,
+  "rules": {
+    "aydinlatma": { "method": "constant", "factor": 1 },
+    "priz": { "method": "byLoad", "basis": "kVA", "steps": [{ "upTo": 5, "factor": 1 }, { "upTo": null, "factor": 0.3 }], "note": "Kurgusal: ilk 5 kVA × 1, kalanı × 0,3" },
+    "motor": { "method": "largestMotor", "largest": 1.25, "factor": 1, "note": "Kurgusal: en büyük motor × 1,25, diğerleri × 1" },
+    "asansor": { "method": "byCount", "steps": [{ "upTo": 1, "factor": 1 }, { "upTo": 2, "factor": 0.9 }, { "upTo": 4, "factor": 0.8 }, { "upTo": null, "factor": 0.7 }], "note": "Kurgusal" },
+    "mutfak": { "method": "byCount", "steps": [{ "upTo": 2, "factor": 1 }, { "upTo": 5, "factor": 0.8 }, { "upTo": null, "factor": 0.65 }], "note": "Kurgusal" },
+    "tali": { "method": "byCount", "steps": [{ "upTo": 1, "factor": 1 }, { "upTo": 4, "factor": 0.8 }, { "upTo": 10, "factor": 0.6 }, { "upTo": null, "factor": 0.5 }], "note": "Kurgusal: tali pano / daire adedine göre" }
+  },
+  "default": { "method": "constant", "factor": 1 }
+}

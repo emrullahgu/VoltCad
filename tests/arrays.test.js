@@ -299,7 +299,7 @@ test('AYNALA (MIRROR) ilişkili diziyi ilişkisiz kopyalarla aynı sonuca götü
 // ---------------------------------------------------------------- DXF (ezdxf) + LibreDWG geri okuma
 let hasEzdxf = true;
 try { execFileSync('python3', ['-c', 'import ezdxf']); } catch { hasEzdxf = false; }
-const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 
 test('DXF 2004: ilişkili dizi → ezdxf 0 hata, satır/sütun/aralık/açı ve MINSERT konumları; LibreDWG ile yeniden yükleme', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
   const d = new CadDocument();

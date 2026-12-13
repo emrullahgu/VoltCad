@@ -2,6 +2,9 @@
 import { bulgePts, mul, translate, rotate, scale, I, tess } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
+import { offsetEntities } from './offset2d.js';
+import { overkillPlan } from './overkill.js';
+import { registry as EXT } from './ext-api.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -302,46 +305,9 @@ export function offsetEntity(e0, d, sx, sy) {
     return e;
   }
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
-    const P = piecesOf(e);
-    if (!P || !P.pieces.length) return null;
-    // tarafı en yakın parçaya göre belirle
-    let bi = 0, bd = Infinity, bu = 0;
-    P.pieces.forEach((pc, i) => { const r = nearestOnPiece(pc, sx, sy); if (r.d < bd) { bd = r.d; bi = i; bu = r.u; } });
-    const leftN = (pc, u) => {
-      if (pc.k === 'L') { const dx = pc.b[0] - pc.a[0], dy = pc.b[1] - pc.a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; }
-      const a = pc.a0 + pc.sw * u; const rx = Math.cos(a), ry = Math.sin(a); // radyal
-      return pc.sw >= 0 ? [-rx, -ry] : [rx, ry]; // CCW yayda sol taraf merkeze doğru
-    };
-    const p0 = pieceAt(P.pieces[bi], bu), n0 = leftN(P.pieces[bi], bu);
-    const side = (sx - p0[0]) * n0[0] + (sy - p0[1]) * n0[1] >= 0 ? 1 : -1;
-    const off = P.pieces.map((pc) => {
-      if (pc.k === 'L') { const n = leftN(pc, 0); return { k: 'L', a: [pc.a[0] + n[0] * d * side, pc.a[1] + n[1] * d * side], b: [pc.b[0] + n[0] * d * side, pc.b[1] + n[1] * d * side] }; }
-      const dr = (pc.sw >= 0 ? -1 : 1) * d * side;
-      return { k: 'A', c: pc.c, r: pc.r + dr, a0: pc.a0, sw: pc.sw };
-    });
-    if (off.some((pc) => pc.k === 'A' && pc.r <= 1e-9)) return null;
-    const n = off.length, verts = [];
-    const lineX = (p, q) => {
-      const d1x = p.b[0] - p.a[0], d1y = p.b[1] - p.a[1], d2x = q.b[0] - q.a[0], d2y = q.b[1] - q.a[1];
-      const den = d1x * d2y - d1y * d2x;
-      if (Math.abs(den) < 1e-12) return null;
-      const u = ((q.a[0] - p.a[0]) * d2y - (q.a[1] - p.a[1]) * d2x) / den;
-      return [p.a[0] + d1x * u, p.a[1] + d1y * u];
-    };
-    for (let i = 0; i < n; i++) {
-      const cur = off[i];
-      let start = pieceAt(cur, 0);
-      const prevIdx = i - 1 >= 0 ? i - 1 : P.closed ? n - 1 : -1;
-      if (prevIdx >= 0 && cur.k === 'L' && off[prevIdx].k === 'L') { const x = lineX(off[prevIdx], cur); if (x) start = x; }
-      verts.push({ x: start[0], y: start[1], bulge: cur.k === 'A' ? Math.tan(cur.sw / 4) : 0 });
-    }
-    if (!P.closed) { const l = pieceAt(off[n - 1], 1); verts.push({ x: l[0], y: l[1], bulge: 0 }); }
-    else if (off[n - 1].k === 'L' && off[0].k === 'L') { /* ilk köşe zaten kesişimle hesaplandı */ }
-    // açık polyline: köşelerdeki ardışık doğru kesişimleri sonraki parçanın başlangıcını düzeltti; önceki parçanın bitişi aynı nokta
-    e.vertices = verts;
-    e.type = 'LWPOLYLINE';
-    e.flag = P.closed ? 1 : 0;
-    return e;
+    // yayları koruyan, kendini kesmeyen öteleme (src/offset2d.js, CavalierContours yöntemi); birden çok parça
+    // çıkabilir — tümü için offsetEntities kullanılır, burada (geriye uyum) ilk parça döner
+    return offsetEntities(e0, d, sx, sy)[0] || null;
   }
   return null;
 }
@@ -416,6 +382,8 @@ export function primsToEntities(prims, base) {
 
 /** Parçala (EXPLODE) */
 export function explodeEntity(doc, e) {
+  const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)
+  if (xp) { const r = xp(doc, e); if (r) return r; }
   const props = (x) => ({ ...x });
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
     const P = piecesOf(e);
@@ -438,7 +406,11 @@ export function explodeEntity(doc, e) {
       for (const be of bents) {
         if (be.type === 'ATTDEF') continue;
         let parts;
-        if (uniform) { const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x]; }
+        if (uniform) {
+          const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
+          // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
+          if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
+        }
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); parts = primsToEntities(prims); }
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
@@ -518,41 +490,23 @@ export function joinEntities(ents, tol = 1e-6) {
 }
 
 // ---------- OVERKILL: çift ve sıfır uzunluklu nesneler ----------
-export function overkillIds(doc, ids, tol = 1e-6) {
-  const q = (v) => Math.round(v / tol);
-  const seen = new Set();
-  const del = [];
-  const sig = (e) => {
-    const P = (p) => `${q(p.x)},${q(p.y)}`;
-    switch (e.type) {
-      case 'LINE': { const a = P(e.startPoint), b = P(e.endPoint); if (a === b) return 'ZERO'; return `L|${[a, b].sort().join('|')}`; }
-      case 'CIRCLE': return `C|${P(e.center)}|${q(e.radius)}`;
-      case 'ARC': return `A|${P(e.center)}|${q(e.radius)}|${q(e.startAngle)}|${q(e.endAngle)}`;
-      case 'POINT': return `P|${P(e.position)}`;
-      case 'TEXT': return `T|${P(e.startPoint)}|${e.text}|${q(e.textHeight)}`;
-      case 'MTEXT': return `M|${P(e.insertionPoint)}|${e.text}`;
-      case 'INSERT': return `I|${e.name}|${P(e.insertionPoint)}|${q(e.rotation || 0)}|${q(e.xScale ?? 1)}|${q(e.yScale ?? 1)}`;
-      case 'LWPOLYLINE': { const v = (e.vertices || []).map((p) => `${q(p.x)},${q(p.y)},${q(p.bulge || 0)}`); if (v.length < 2 || new Set(v.map((s) => s.split(',').slice(0, 2).join())).size < 2) return 'ZERO'; return `W|${e.flag & 1}|${v.join(';')}`; }
-      default: return null;
-    }
-  };
-  for (const id of ids) {
-    const it = doc.items.get(id);
-    if (!it) continue;
-    const s = sig(it.e);
-    if (s == null) continue;
-    if (s === 'ZERO') { del.push(id); continue; }
-    const key = `${it.e.layer}|${s}`;
-    if (seen.has(key)) del.push(id); else seen.add(key);
-  }
-  return del;
+/**
+ * Silinecek nesne kimlikleri (API korunur). Ayrıntılı algoritma: src/overkill.js (toleranslı karşılaştırma, tüm türler,
+ * yönü/başlangıcı farklı polyline'lar). Varsayılan: yalnız birebir çiftler + sıfır uzunluklular, katman dışındaki
+ * özellikler yok sayılır (eski davranış). opts ile overkill.js seçenekleri verilebilir; birleştirme (mod) gerektiren
+ * sonuçlar bu işlevden dönmez — tam plan için overkillPlan + applyOverkillPlan kullanılır.
+ */
+export function overkillIds(doc, ids, tol = 1e-6, opts = {}) {
+  return overkillPlan(doc, ids, { tol, ignore: LEGACY_IGNORE, plines: false, overlap: false, endToEnd: false, contained: false, skipLocked: false, ...opts }).del;
 }
+const LEGACY_IGNORE = ['color', 'linetype', 'ltscale', 'lineweight', 'thickness', 'transparency', 'plotstyle', 'material'];
 
 // ---------- PURGE: kullanılmayan katman ve bloklar ----------
 export function purgeInfo(doc, keepLayers = []) {
   const usedLayers = new Set(['0', ...keepLayers]);
   const usedBlocks = new Set();
-  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if ((e.type === 'INSERT' || e.type === 'DIMENSION') && e.name && !usedBlocks.has(e.name)) { usedBlocks.add(e.name); visit(doc.blocks.get(e.name)?.entities || []); } } };
+  const use = (n) => { if (n && !usedBlocks.has(n)) { usedBlocks.add(n); visit(doc.blocks.get(n)?.entities || []); } };
+  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if (e.type === 'INSERT' || e.type === 'DIMENSION') use(e.name); if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) { use(e._ml.ins?.name); use(e._ml.block); } } }; // d3b/annot: yerel MLEADER içerik bloğu
   visit(doc.order.map((id) => doc.items.get(id).e));
   const layers = [...doc.layers.keys()].filter((n) => !usedLayers.has(n) && n.toUpperCase() !== 'DEFPOINTS');
   const blocks = [...doc.blocks.keys()].filter((n) => !usedBlocks.has(n) && !/^\*(model|paper)_space/i.test(n));

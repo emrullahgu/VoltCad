@@ -1,0 +1,62 @@
+// Electron ana süreç: kaydetme / son dosya okuma yalnız güvenilir yollara (sahte electron modülüyle)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Module, { createRequire } from 'node:module';
+
+test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnız güvenilir yolları okur', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-ipc-'));
+  const handlers = {};
+  const calls = { save: [] };
+  let chosen = null, opened = null;
+  const fake = {
+    app: { isPackaged: false, getPath: () => path.join(tmp, 'userData'), requestSingleInstanceLock: () => false, quit() {}, on() {}, whenReady: () => new Promise(() => {}) },
+    protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    dialog: {
+      showSaveDialog: async (_w, o) => { calls.save.push(o); return chosen ? { canceled: false, filePath: chosen } : { canceled: true }; },
+      showOpenDialog: async () => ({ canceled: false, filePaths: [opened] }),
+    },
+    BrowserWindow: function () {}, shell: {}, Menu: { setApplicationMenu() {} }, net: {},
+  };
+  const orig = Module._load;
+  Module._load = function (req, ...rest) { return req === 'electron' ? fake : orig.call(this, req, ...rest); };
+  try {
+    const require = createRequire(import.meta.url);
+    require('../electron/main.cjs');
+  } finally { Module._load = orig; }
+
+  const victim = path.join(tmp, 'baska.dxf');
+  fs.writeFileSync(victim, 'ESKI');
+  // 1) güvenilmeyen yol: pencere açılır, kullanıcı iptal eder → yazılmaz
+  chosen = null;
+  assert.equal(await handlers['save-file']({}, { path: victim, data: 'KOTU', defaultName: 'x.dxf' }), null);
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'ESKI');
+  assert.equal(calls.save.length, 1);
+  // 2) güvenilmeyen yol okunmaz
+  assert.equal(await handlers['open-path']({}, victim), null);
+  // 3) kullanıcı pencerede açtığı dosya güvenilir olur: sessiz kaydetme ve son dosyalardan okuma çalışır
+  const mine = path.join(tmp, 'proje.dxf');
+  fs.writeFileSync(mine, 'A');
+  opened = mine;
+  const r = await handlers['open-file']({}, null);
+  assert.equal(r.name, 'proje.dxf');
+  assert.equal(await handlers['save-file']({}, { path: mine, data: 'B' }), mine);
+  assert.equal(fs.readFileSync(mine, 'utf8'), 'B');
+  assert.equal(calls.save.length, 1); // pencere açılmadı
+  assert.equal((await handlers['open-path']({}, mine)).name, 'proje.dxf');
+  // 4) liste kalıcıdır
+  assert.ok(JSON.parse(fs.readFileSync(path.join(tmp, 'userData', 'trusted-paths.json'), 'utf8')).includes(path.resolve(mine)));
+  // 5) güvenilir yol olsa bile izin verilmeyen uzantıya sessiz yazma yok
+  const exe = path.join(tmp, 'a.bat');
+  chosen = null;
+  assert.equal(await handlers['save-file']({}, { path: exe, data: 'x' }), null);
+  assert.equal(fs.existsSync(exe), false);
+  // 6) pencerede seçilen yeni yol yazılır ve güvenilir olur
+  chosen = path.join(tmp, 'yeni.vcad');
+  assert.equal(await handlers['save-file']({}, { defaultName: '../../yeni.vcad', data: '{}' }), chosen);
+  assert.equal(calls.save.at(-1).defaultPath, 'yeni.vcad'); // önerilen ad dizin içermez
+  assert.equal((await handlers['open-path']({}, chosen)).name, 'yeni.vcad');
+});

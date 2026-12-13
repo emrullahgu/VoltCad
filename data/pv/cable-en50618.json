@@ -1,0 +1,40 @@
+{
+  "schema": "voltcad.pvcable/1",
+  "name": "FV DC kablosu H1Z2Z2-K (EN 50618) — gösterge akım taşıma ve direnç verisi",
+  "notice": "GÖSTERGE VERİ — DOĞRULANMALI. Akım taşıma değerleri (Iz) ve sıcaklık katsayıları üretici veri sayfalarında EN 50618 Ek A'ya atıfla yayımlanan tipik değerlerdir; kullanılmadan önce lisanslı standart metninden ya da seçilen kablonun üretici veri sayfasından doğrulanmalıdır (her satırda verified alanı). Dirençler IEC 60228 sınıf 5 kalaylı bakır iletken için 20 °C'deki en büyük DC direncidir. Kullanıcı proje bazında Iz değerlerini GESDC penceresinden geçersiz kılabilir.",
+  "license": "GPL-3.0-or-later (VoltCAD veri dosyası; standart metni çoğaltılmamıştır)",
+  "cable": "H1Z2Z2-K (EN 50618), tek damarlı, kalaylı bakır sınıf 5, çift yalıtımlı, halojensiz",
+  "ratedVoltage": { "U_DC_V": 1500, "Umax_DC_V": 1800, "verified": false, "note": "EN 50618 anma gerilimi (DC 1,5 kV; en yüksek 1,8 kV) — doğrulanmalı" },
+  "conductorTempMax_C": 90,
+  "izBasis": { "ambient_C": 60, "conductor_C": 120, "verified": false, "note": "Tablo değerleri 60 °C ortam sıcaklığı esaslıdır (doğrulanmalı)" },
+  "alpha20_perK": 0.00393,
+  "source": { "ref": "Üretici veri sayfalarında yayımlanan tipik değerler (EN 50618:2014 Ek A'ya atıfla); IEC 60228 sınıf 5 kalaylı bakır direnç değerleri", "date": "2026-12-01", "verifiedBy": null },
+  "verified": false,
+  "installs": {
+    "free": "Havada tek kablo",
+    "surface": "Yüzey üzerinde tek kablo",
+    "adjacent": "Yüzey üzerinde bitişik iki kablo (+/− yan yana)"
+  },
+  "sections": [
+    { "S": 1.5, "R20_ohm_km": 13.7, "Iz": { "free": 30, "surface": 29, "adjacent": 24 }, "verified": false },
+    { "S": 2.5, "R20_ohm_km": 8.21, "Iz": { "free": 41, "surface": 39, "adjacent": 33 }, "verified": false },
+    { "S": 4, "R20_ohm_km": 5.09, "Iz": { "free": 55, "surface": 52, "adjacent": 44 }, "verified": false },
+    { "S": 6, "R20_ohm_km": 3.39, "Iz": { "free": 70, "surface": 67, "adjacent": 57 }, "verified": false },
+    { "S": 10, "R20_ohm_km": 1.95, "Iz": { "free": 98, "surface": 93, "adjacent": 79 }, "verified": false },
+    { "S": 16, "R20_ohm_km": 1.24, "Iz": { "free": 132, "surface": 125, "adjacent": 107 }, "verified": false },
+    { "S": 25, "R20_ohm_km": 0.795, "Iz": { "free": 176, "surface": 167, "adjacent": 142 }, "verified": false },
+    { "S": 35, "R20_ohm_km": 0.565, "Iz": { "free": 218, "surface": 207, "adjacent": 176 }, "verified": false },
+    { "S": 50, "R20_ohm_km": 0.393, "Iz": { "free": 276, "surface": 262, "adjacent": 221 }, "verified": false },
+    { "S": 70, "R20_ohm_km": 0.277, "Iz": { "free": 347, "surface": 330, "adjacent": 278 }, "verified": false },
+    { "S": 95, "R20_ohm_km": 0.21, "Iz": { "free": 416, "surface": 395, "adjacent": 333 }, "verified": false },
+    { "S": 120, "R20_ohm_km": 0.164, "Iz": { "free": 488, "surface": 464, "adjacent": 390 }, "verified": false },
+    { "S": 150, "R20_ohm_km": 0.132, "Iz": { "free": 566, "surface": 538, "adjacent": 453 }, "verified": false },
+    { "S": 185, "R20_ohm_km": 0.108, "Iz": { "free": 644, "surface": 612, "adjacent": 515 }, "verified": false },
+    { "S": 240, "R20_ohm_km": 0.0817, "Iz": { "free": 775, "surface": 736, "adjacent": 620 }, "verified": false }
+  ],
+  "tempFactors": {
+    "verified": false,
+    "note": "Ortam sıcaklığı düzeltme katsayısı (tablo tabanı 60 °C). 60 °C altı için 1,00 alınır (güvenli taraf: daha düşük ortamdaki artış kullanılmaz). Aradaki değerlerde bir üst sıcaklığın katsayısı alınır.",
+    "points": [[60, 1.0], [70, 0.91], [80, 0.82], [90, 0.71], [100, 0.58], [110, 0.41]]
+  }
+}

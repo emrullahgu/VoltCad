@@ -7,12 +7,15 @@ test('pano: devre akımları ve sigorta önerisi', () => {
   const pn = newPanel();
   const r = computePanel(pn);
   const motor = r.rows.find((x) => x.phase === '3F');
-  assert.ok(Math.abs(motor.I - 5500 / (Math.sqrt(3) * 400 * 0.85)) < 1e-9);
-  assert.equal(motor.sug, 10);
+  // motor: P mil gücü, Pel = P/η (η = 0,89)
+  assert.ok(Math.abs(motor.I - 5500 / 0.89 / (Math.sqrt(3) * 400 * 0.85)) < 1e-9);
+  assert.equal(motor.sug, 13);
+  assert.ok(motor.motor.ok); // D13: 10·13 = 130 A ≥ 1,2·7·10,49 A
   const priz = r.rows[1];
   assert.ok(Math.abs(priz.I - 2000 / (230 * 0.9)) < 1e-9);
   assert.equal(priz.sug, 10);
-  assert.ok(Math.abs(r.Pk - 10.8) < 1e-9 && Math.abs(r.Pt - 10.8 * 0.7) < 1e-9);
+  const Pk = 0.8 + 2 + 2.5 + 5.5 / 0.89;
+  assert.ok(Math.abs(r.Pk - Pk) < 1e-9 && Math.abs(r.Pt - Pk * 0.7) < 1e-9);
 });
 
 test('pano: faz dengeleme', () => {

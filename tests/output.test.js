@@ -61,7 +61,7 @@ test('gerilim düşümü: klasik formül ile karşılaştırma', () => {
 
 test('PDF: pafta (layout) 1:1 ve 1:50 model penceresi', async () => {
   const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = fs.readFileSync('samples/layout_test.dxf');
   const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
   const db = normalizeLibredwg(lib.convert(ptr));

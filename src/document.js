@@ -1,11 +1,18 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
-import { registry as EXT } from './ext-api.js';
+import { registry as EXT, notifyCommit } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
 import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
+import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
+import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
+import { trimUndo } from './undomem.js';
+import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
+import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
+import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
+import { annoHidden } from './annoscale.js'; // anno/annoscale
 
 let nextId = 1;
 
@@ -135,13 +142,14 @@ export class CadDocument {
     this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
     for (const fn of EXT.loadHooks) { try { fn(db, this); } catch (err) { console.warn('Eklenti yükleme kancası hatası', err); } }
     this.reindex();
+    releasePrebuilt(); // d2/perfworker: işçi geometrisi tek kullanımlık
     this.emit('load');
   }
 
   /** Kısıtlamaları çöz: değişen nesneler için {id, before, after} listesi döner (uygulamaz) */
   solveConstraints(locked = new Set()) {
     const ids = new Set();
-    for (const c of this.constraints) { ids.add(c.a.id); if (c.b) ids.add(c.b.id); }
+    for (const c of this.constraints) { ids.add(c.a.id); if (c.b) ids.add(c.b.id); if (c.m) ids.add(c.m.id); }
     const work = new Map();
     for (const id of ids) { const it = this.items.get(id); if (it) work.set(id, structuredClone(it.e)); }
     this.lastSolveError = solveConstraints(work, this.constraints, locked);
@@ -167,6 +175,7 @@ export class CadDocument {
     const pd = new CadDocument();
     pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
     pd.textStyles = this.textStyles; pd.psltscale = this.psltscale;
+    pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
     for (const e of layout.entities) pd._insert(e);
     pd.reindex();
     layout._doc = pd;
@@ -175,6 +184,8 @@ export class CadDocument {
 
   /** VoltCAD yerel proje biçiminden yükle (.vcad) */
   loadNative(o, name) {
+    o = migrateVcad(o); // v1 → v2 …: kalıcı UID'ler (vcad-migrate.js)
+    this.uid = o.uid;
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
     this.undoStack = []; this.redoStack = []; this.dirty = false;
@@ -190,18 +201,21 @@ export class CadDocument {
     this.constraints = (o.constraints || []).map((c) => ({ ...c, a: { ...c.a, id: map.get(c.a.id) }, b: c.b ? { ...c.b, id: map.get(c.b.id) } : undefined })).filter((c) => c.a.id != null && (!c.b || c.b.id != null));
     restoreGroups(this, o.groups, map);
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
+    for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
     this.reindex();
     this.emit('load');
   }
 
   toNative(extra = {}) {
+    ensureDocUids(this);
     return {
-      format: 'voltcad', version: 1, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
+      format: 'voltcad', version: VCAD_VERSION, uid: this.uid, units: this.units, ltscale: this.ltscale, header: { INSUNITS: this.units },
       layers: [...this.layers.values()], ltypes: [...this.ltypes.entries()].map(([key, def]) => ({ key, def })), textStyles: [...this.textStyles.values()], psltscale: this.psltscale,
       blocks: [...this.blocks.values()], entities: this.order.map((id) => this.items.get(id)?.e).filter(Boolean),
       constraints: this.constraints, idMap: this.order,
       groups: serializeGroups(this),
-      layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })), ...extra,
+      layouts: (this.layouts || []).map(({ _doc, ...l }) => ({ ...l, entities: _doc ? _doc.order.map((id) => _doc.items.get(id).e) : l.entities })),
+      docExt: Object.fromEntries((EXT.nativeHooks || []).map((k) => [k.key, k.save(this)]).filter(([, v]) => v !== undefined)), ...extra,
     };
   }
 
@@ -217,6 +231,7 @@ export class CadDocument {
   _ensureLayer(name) { if (name && !this.layers.has(name)) this.addLayer(name, '#ffffff'); }
 
   _insert(e, id = nextId++, index = -1) {
+    ensureUid(e); // kalıcı kimlik (uid.js)
     this._ensureLayer(e.layer);
     const it = { id, e };
     this._build(it);
@@ -227,7 +242,7 @@ export class CadDocument {
   }
 
   reindex() {
-    const ext = this.extents(false);
+    const ext = takePrebuiltExtents(this) ?? this.extents(false); // d2/perfworker: işçide hesaplanmış (doğrulanmış) sınırlar
     const size = ext ? Math.max(ext[2] - ext[0], ext[3] - ext[1]) / 128 : 1000;
     this.grid = new SpatialGrid(size > 0 && isFinite(size) ? size : 1000);
     for (const it of this.items.values()) this.grid.add(it);
@@ -238,8 +253,11 @@ export class CadDocument {
 
   _build(it) {
     if (this.grid && it.cells) this.grid.remove(it);
+    const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
+    if (pre) { it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
+    for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
@@ -261,7 +279,8 @@ export class CadDocument {
 
   isVisible(it) {
     const L = this.layers.get(it.e.layer);
-    return !L || (!L.off && !L.frozen);
+    if (L && (L.off || L.frozen)) return false;
+    return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 
   primVisible(p) {
@@ -276,25 +295,35 @@ export class CadDocument {
   /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
   commit(label, changes, hooks = null) {
     if (!changes.length && !hooks) return;
+    for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
+    stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
+    ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)
     this._applyChanges(changes, 'after');
     // silinen nesnelerin kısıtlamaları kaldırılır; kalanlar çözülür ve düzeltmeler aynı geri al adımına eklenir
     if (this.constraints.length) {
       const removed = new Set(changes.filter((c) => c.after == null).map((c) => c.id));
       if (removed.size) {
-        const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id));
+        const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id) || removed.has(c.m?.id));
         if (gone.length) {
           this.constraints = this.constraints.filter((c) => !gone.includes(c));
-          const prev = hooks;
-          hooks = { undo: () => { prev?.undo?.(); this.constraints.push(...gone); }, redo: () => { this.constraints = this.constraints.filter((c) => !gone.includes(c)); prev?.redo?.(); } };
+          const prev = hooks; // ...prev: journal / bytes gibi üst veriler sarmalayıcıda korunur (İşlem günlüğü)
+          hooks = { ...prev, undo: () => { prev?.undo?.(); this.constraints.push(...gone); }, redo: () => { this.constraints = this.constraints.filter((c) => !gone.includes(c)); prev?.redo?.(); } };
         }
       }
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
       if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
     }
+    for (const h of EXT.txHooks || []) { // ör. ilişkili taramanın yeniden kurulması — aynı geri alma adımına eklenir
+      try { const extra = h.after?.(this, changes); if (extra?.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; } } catch (err) { console.warn('Eklenti işlem kancası', err); }
+    }
+    for (const c of changes) { // kopya kaynağı (dxfident freshIdentity → _srcUid) yalnız bu commit içindir
+      if (c?.after && '_srcUid' in c.after) { delete c.after._srcUid; const it = this.items.get(c.id); if (it?.e) delete it.e._srcUid; }
+    }
     this.undoStack.push({ label, changes, hooks });
-    if (this.undoStack.length > 200) this.undoStack.shift();
+    trimUndo(this); // adım sınırı yok: bellek bütçesi (UNDOMEM) aşılınca en eski adımlar atılır (undomem.js)
     this.redoStack = [];
     this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'commit', this.undoStack.findLast((o) => o.changes === changes) || { label, changes, hooks }); // işlem günlüğü / API onChange (ext-api.js)
     this.emit('change');
   }
 
@@ -363,6 +392,7 @@ export class CadDocument {
     op.hooks?.undo?.();
     this.redoStack.push(op);
     this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'undo', op);
     this.emit('change');
     return op.label;
   }
@@ -374,6 +404,7 @@ export class CadDocument {
     op.hooks?.redo?.();
     this.undoStack.push(op);
     this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'redo', op);
     this.emit('change');
     return op.label;
   }
@@ -405,7 +436,7 @@ export class CadDocument {
     if (copy) {
       // kopyalar zaten taze nesneler: addEntities'teki ikinci kopyalama atlanır (aynı sonuç)
       const out = [];
-      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); delete e.handle; const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
+      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); freshIdentity(this, e); const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
       this.commit(label, changes);
       return out;
     }
@@ -461,8 +492,9 @@ export function transformEntity(e, m) {
   const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5; // INSERT/TEXT/HATCH vb. (nadir)
   const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
 
-  if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY'].includes(e.type)
-    || (e.type === 'DIMENSION' && !e._native)) {
+  if (isNativeML(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
+  if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
+    || (e.type === 'DIMENSION' && !e._native) || e._pass?.raw) { // _pass.raw: ham saklanan bilinmeyen varlık (dxfpass.js)
     e._xf = mul(m, e._xf || I); // blok tabanlı geometri
     return;
   }

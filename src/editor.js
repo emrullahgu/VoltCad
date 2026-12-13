@@ -6,8 +6,10 @@ import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, cham
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
+import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
-import { polyGrips, stretchPolyGrip } from './gripedit.js';
+import { polyGrips, stretchPolyGrip, mleaderGrips, stretchGripEntity } from './gripedit.js';
+import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -36,7 +38,7 @@ export const COMMANDS = {
   EX: 'extend', EXTEND: 'extend', UZAT: 'extend',
   F: 'fillet', FILLET: 'fillet', YUVARLA: 'fillet',
   X: 'explode', EXPLODE: 'explode', PARCALA: 'explode',
-  DLI: 'dimlin', DIMLINEAR: 'dimlin', DIM: 'dimlin', OLCU: 'dimlin',
+  DLI: 'dimlin', DIMLINEAR: 'dimlin', OLCU: 'dimlin', // DIM: akıllı ölçü (src/ext/smartdim.js)
   DAL: 'dimal', DIMALIGNED: 'dimal',
   MA: 'matchprop', MATCHPROP: 'matchprop',
   AR: 'array', ARRAY: 'array', DIZI: 'array',
@@ -69,7 +71,7 @@ export const COMMANDS = {
   DRA: 'dimrad', DIMRADIUS: 'dimrad', DDI: 'dimdia', DIMDIAMETER: 'dimdia', DAN: 'dimang', DIMANGULAR: 'dimang',
   D: 'dimstyle', DIMSTYLE: 'dimstyle', OLCUSTILI: 'dimstyle',
   TB: 'table', TABLE: 'table', TABLO: 'table',
-  XA: 'xattach', XATTACH: 'xattach', XREF: 'xattach', XR: 'xattach',
+  XA: 'xattach', XATTACH: 'xattach', // XREF / XR: dış referans paleti (src/ext/xref.js)
   ALIASEDIT: 'aliasedit', PGP: 'aliasedit',
   BR: 'break', BREAK: 'break', KOPAR: 'break',
   J: 'join', JOIN: 'join', BIRLESTIR: 'join',
@@ -207,6 +209,7 @@ export class Editor {
     if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); }
     if (d.kind === 'grip') {
       if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 2) { this.updateCursor(sx, sy); this.applyGrip(d.grip, this.point()); }
+      else this.onGripClick?.(d.grip); // sürüklemeden tıklama: sıcak tutamaç / mod döngüsü (eklenti)
     }
     if (d.kind === 'select') {
       const moved = Math.hypot(sx - d.start[0], sy - d.start[1]) > 4;
@@ -263,7 +266,7 @@ export class Editor {
     this.cursorScreen = [sx, sy];
     let [x, y] = this.r.toWorld(sx, sy);
     this.snap = null;
-    if (this.osnap && (this.tool || this.drag?.kind === 'grip')) {
+    if ((this.osnap || this.snapOverride) && (this.tool || this.drag?.kind === 'grip')) { // snapOverride: tek seferlik geçersiz kılma (eklenti; F3 kapalıyken de)
       const s = this.findSnap(x, y, this.tol(10));
       if (s) { this.snap = s; x = s.x; y = s.y; }
     }
@@ -378,6 +381,7 @@ export class Editor {
   findSnap(x, y, tol) {
     let best = null, bd = tol;
     const skip = this.tool?.skipSnapIds;
+    const on = this.snapFilter; // (tür) => boolean — etkin yakalama türleri (eklenti: OSNAP ayarları / geçersiz kılma)
     const near = this.doc.query(x - tol, y - tol, x + tol, y + tol);
     const segs = [];
     for (const id of near) {
@@ -386,6 +390,7 @@ export class Editor {
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!this.doc.isVisible(it) || skip?.has(id)) continue;
       for (const s of this.snapsOf(it)) {
+        if (on && !on(s.k)) continue;
         const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
         if (d < bd) { bd = d; best = s; }
       }
@@ -411,10 +416,11 @@ export class Editor {
       if (a[4] === b[4] && (u < 1e-6 || u > 1 - 1e-6) && (v < 1e-6 || v > 1 - 1e-6)) continue; // aynı nesnenin köşesi
       const px = a[0] + d1x * u, py = a[1] + d1y * u;
       const d = Math.hypot(px - x, py - y) * 0.95;
-      if (d < bd) { bd = d; best = { x: px, y: py, k: 'int' }; }
+      if (d < bd && (!on || on('int'))) { bd = d; best = { x: px, y: py, k: 'int' }; }
     }
     // çizilmekte olan şeklin kendi noktaları
-    for (const p of this.tool?.pts || []) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = { x: p[0], y: p[1], k: 'end' }; } }
+    for (const p of this.tool?.pts || []) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd && (!on || on('end'))) { bd = d; best = { x: p[0], y: p[1], k: 'end' }; } }
+    if (this.snapExtra) best = this.snapExtra(x, y, tol, best, bd); // ek türler: PER, TAN, NEA, APP, EXT, PAR (eklenti)
     return best;
   }
 
@@ -504,6 +510,7 @@ export class Editor {
       case 'MTEXT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
       case 'INSERT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
       case 'POINT': g.push({ id, k: 'move', x: e.position.x, y: e.position.y }); break;
+      case 'MULTILEADER': case 'MLEADER': { const mg = mleaderGrips(id, e); if (mg.length) { g.push(...mg); break; } if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 }); break; } // d3b/annot: yerel MLEADER
       default: if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 });
     }
     for (const x of g) x.origin = [x.x, x.y];
@@ -532,6 +539,7 @@ export class Editor {
       else if (g.k === 'end') { e.endPoint.x = x; e.endPoint.y = y; }
       else if (g.k === 'radius') e.radius = Math.hypot(x - e.center.x * flip, y - e.center.y);
       else if (/^m\d+$/.test(g.k)) stretchPolyGrip(e, g.k, [x * flip, y]);
+      else if (/^ml[vlt]/.test(g.k)) stretchGripEntity(e, g.k, [x, y]); // d3b/annot: yerel MLEADER
       else if (g.k.startsWith('v')) { const v = e.vertices[+g.k.slice(1)]; v.x = x * flip; v.y = y; }
     });
     this.selectionChanged();
@@ -558,7 +566,8 @@ export class Editor {
     }
     this.lastCommand = name;
     switch (name) {
-      case 'undo': { const l = this.doc.undo(); app.message(l ? `Geri alındı: ${l}` : 'Geri alınacak işlem yok'); this.sel.clear(); this.selectionChanged(); return; }
+      case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
+        const l = this.doc.undo(); app.message(l ? `Geri alındı: ${l}` : 'Geri alınacak işlem yok'); this.sel.clear(); this.selectionChanged(); return; }
       case 'redo': { const l = this.doc.redo(); app.message(l ? `Yinelendi: ${l}` : 'Yinelenecek işlem yok'); return; }
       case 'zoomext': this.r.zoomExtents(); return;
       case 'erase': {
@@ -594,7 +603,7 @@ export class Editor {
           const ents = [];
           for (let i = 0; i < r.rows; i++) for (let j = 0; j < r.cols; j++) {
             if (!i && !j) continue;
-            for (const id of ids) { const e = structuredClone(this.doc.items.get(id).e); delete e.handle; transformEntity(e, translate(j * r.dx, i * r.dy)); ents.push(e); }
+            for (const id of ids) { const e = structuredClone(this.doc.items.get(id).e); freshIdentity(this.doc, e); transformEntity(e, translate(j * r.dx, i * r.dy)); ents.push(e); }
           }
           this.doc.addEntities(`Dizi ${r.rows}×${r.cols}`, ents);
           app.message(`Dizi: ${r.rows} satır × ${r.cols} sütun, ${ents.length} yeni nesne`);
@@ -645,6 +654,7 @@ export class Editor {
         return;
       }
       case 'overkill': {
+        if (EXT.actions.overkilldlg) { EXT.actions.overkilldlg(this, app); return; } // seçenekli OVERKILL (src/ext/hygiene.js)
         const ids = this.sel.size ? [...this.sel] : [...this.doc.order];
         const del = overkillIds(this.doc, ids);
         if (!del.length) { app.message('Çift veya sıfır uzunluklu nesne bulunamadı'); return; }
@@ -671,7 +681,7 @@ export class Editor {
       default: break;
     }
     if (name.startsWith('gc:')) {
-      this.tool = constraintTool(this, name.slice(3));
+      this.tool = EXT.constraintTool?.(this, name.slice(3)) || constraintTool(this, name.slice(3)); // eklenti: src/ext/constraints2.js
       this.tool.name = name;
       app.prompt(this.tool.prompt); app.onTool?.(name);
       return;
@@ -753,7 +763,7 @@ export class Editor {
 
   enter() {
     if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; this.app.prompt('Komut:'); r([...this.sel]); return; }
-    if (this.tool) { if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
+    if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand && this.sel.size) { const c = this.pendingCommand; this.pendingCommand = null; this.run(c); return; }
     if (this.lastCommand && !['undo', 'redo', 'zoomext', 'erase'].includes(this.lastCommand)) this.run(this.lastCommand);
   }
@@ -763,7 +773,8 @@ export class Editor {
     str = str.trim();
     if (!str) { this.enter(); return; }
     if (this.tool) {
-      if (this.tool.onValue?.(str)) { this.r.request(); return; }
+      if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
+      if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       const p = this.parsePoint(str);
       if (p && this.tool.onPoint) { this.tool.onPoint(p); this.r.request(); return; }
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str) && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
@@ -862,7 +873,7 @@ export class Editor {
     // son ölçüm
     if (this.measure) drawMeasure(ctx, r, this.measure);
     // yakalama işareti
-    if (this.snap && this.cursorScreen) {
+    if (this.snap && this.cursorScreen && !this.drawSnapGlyph?.(ctx, r, this.snap)) { // drawSnapGlyph: eklenti işareti (true: çizildi)
       const [x, y] = r.toScreen(this.snap.x, this.snap.y);
       ctx.strokeStyle = '#00e676'; ctx.lineWidth = 2; ctx.beginPath();
       if (this.snap.k === 'end' || this.snap.k === 'node') ctx.rect(x - 6, y - 6, 12, 12);
@@ -874,7 +885,7 @@ export class Editor {
       ctx.stroke();
     }
     // kısıtlama simgeleri
-    if ((this.app.showConstraints ?? true) && this.doc.constraints?.length) {
+    if ((this.app.showConstraints ?? true) && this.doc.constraints?.length && !EXT.constraintOverlay?.(ctx, r, this)) {
       ctx.save(); ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
       const used = new Map();
       for (const c of this.doc.constraints) {
@@ -1139,6 +1150,8 @@ const TOOLS = {
         const res = await ed.app.askText({ title: 'Revizyon notu', text: '', height: h, rotation: 0 });
         if (!res || !res.text) { ed.finishTool(); return; }
         const L = ed.markupLayer();
+        const nb = EXT.noteBuilder?.(ed, { tip, elbow, text: res.text, height: res.height, props: L }); // d3b/annot: yerel MLEADER (NOTEMLEADER)
+        if (nb?.length) { ed.doc.addEntities('Revizyon notu', nb); ed.app.textHeight = res.height; ed.finishTool('Not eklendi'); return; }
         const dir = elbow[0] >= tip[0] ? 1 : -1;
         const land = [elbow[0] + dir * res.height * 1.5, elbow[1]];
         const a = Math.atan2(elbow[1] - tip[1], elbow[0] - tip[0]);
@@ -1381,6 +1394,7 @@ const TOOLS = {
   },
 
   offset: (ed) => {
+    if (EXT.tools.offset) return EXT.tools.offset(ed); // eklenti: src/ext/offset2d.js (Through/Erase/Layer/Multiple, yaylı polyline)
     const t = {
       prompt: `ÖTELE — Mesafe <${fmt(ed.app.offsetDist || 1)}> (Enter: varsayılan)`, d: null, src: null,
       onValue(s) { const v = +s.replace(',', '.'); if (t.d == null && v > 0) { t.d = v; ed.app.offsetDist = v; ed.setPrompt(`ÖTELE (${fmt(v)}) — Ötelenecek nesneyi seçin`); return true; } return false; },
@@ -1464,11 +1478,11 @@ const TOOLS = {
   },
 
   hatch: (ed) => {
-    const ok = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE');
+    const ok = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!EXT.hatchBoundaryOk?.(it.e));
     const picked = new Set([...ed.sel].filter((id) => ok(ed.doc.items.get(id))));
     const rings = [];
     ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged();
-    const status = () => `TARAMA — ${picked.size + rings.length} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: desen seç`;
+    const status = () => `TARAMA — ${picked.size + rings.length} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: desen seç${EXT.toolOptions?.hatch?.hint?.(ed) ?? ''}`;
     const t = {
       prompt: status(),
       onPoint(p) {
@@ -1477,9 +1491,9 @@ const TOOLS = {
           if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
           ed.selectionChanged(); ed.setPrompt(status()); return;
         }
-        const ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-        if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan görünür ekranda tamamen kapalı olmalı)', true); return; }
-        rings.push(ring); ed.setPrompt(status());
+        const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'hatch') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+        if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)' : 'Kapalı sınır bulunamadı (alan görünür ekranda tamamen kapalı olmalı)', true); return; }
+        rings.push(Object.assign(ring, { seed: [p[0], p[1]] })); ed.setPrompt(status());
       },
       async finish() {
         if (!picked.size && !rings.length) { ed.finishTool(); return; }
@@ -1488,7 +1502,7 @@ const TOOLS = {
         ed.app.hatchScale = res.scale;
         const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e));
         for (const r of rings) { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); paths.push({ boundaryPathTypeFlag: 3, hasBulge: false, isClosed: true, numberOfVertices: v.length, vertices: v }); }
-        ed.doc.addEntities(`Tarama ${res.pattern}`, [makeHatch(ed, paths, res)]);
+        ed.doc.addEntities(`Tarama ${res.pattern}`, EXT.hatchBuilder?.(ed, { paths, ids: [...picked], rings, res }) || [makeHatch(ed, paths, res)]); // .PAT/gradyan/ilişkili: src/ext/hatch2.js
         ed.sel.clear(); ed.selectionChanged();
         ed.finishTool(`Tarama eklendi: ${res.pattern}`);
       },
@@ -1539,8 +1553,8 @@ const TOOLS = {
       const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1));
       let ring = null;
       if (id != null) ring = bulgePts(ed.doc.items.get(id).e.vertices, true);
-      else ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-      if (!ring) { ed.app.message('Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)', true); return; }
+      else ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'light') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+      if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı oda sınırı bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)' : 'Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)', true); return; }
       ed.finishTool();
       ed.app.lightDialog?.(ring);
     },
@@ -1577,8 +1591,8 @@ const TOOLS = {
       prompt: 'ALAN (iç nokta) — Ölçülecek alanın içine tıklayın (toplam alınır; Enter: bitir)',
       rings: [],
       onPoint(p) {
-        const ring = findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-        if (!ring) { ed.app.message('Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)', true); return; }
+        const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'area') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
+        if (!ring) { ed.app.message(EXT.ringFinder ? 'Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)' : 'Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)', true); return; }
         let A = 0, P = 0;
         for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; A += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; P += Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1]); }
         A = Math.abs(A) / 2; total += A; n++;
@@ -1606,7 +1620,7 @@ const TOOLS = {
         if (!name) { ed.finishTool(); return; }
         if (ed.doc.blocks.has(name)) { ed.app.message(`"${name}" adında blok zaten var`, true); ed.finishTool(); return; }
         const m = translate(-p[0], -p[1]);
-        const ents = ids.map((id) => { const e = structuredClone(ed.doc.items.get(id).e); delete e.handle; transformEntity(e, m); return e; });
+        const ents = ids.map((id) => { const e = structuredClone(ed.doc.items.get(id).e); freshIdentity(ed.doc, e, { uid: true }); transformEntity(e, m); return e; });
         ed.doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
         const ins = { type: 'INSERT', ...ed.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
         const insId = newId();
@@ -1839,7 +1853,7 @@ const TOOLS = {
         const ents = [];
         for (let i = 1; i < t.n; i++) {
           const m = mul(translate(t.c[0], t.c[1]), mul(rotate(step * i), translate(-t.c[0], -t.c[1])));
-          for (const id of ids) { const e = structuredClone(ed.doc.items.get(id).e); delete e.handle; transformEntity(e, m); ents.push(e); }
+          for (const id of ids) { const e = structuredClone(ed.doc.items.get(id).e); freshIdentity(ed.doc, e); transformEntity(e, m); ents.push(e); }
         }
         ed.doc.addEntities(`Dairesel dizi ${t.n}`, ents);
         ed.finishTool(`${t.n} öğeli dairesel dizi (${fmt(fillDeg, 1)}°) — ${ents.length} yeni nesne`);
@@ -2132,6 +2146,8 @@ function stretchEntity(e, [x0, y0, x1, y1], dx, dy) {
     case 'DIMENSION':
       if (e._native) { for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint']) if (inw(e[k])) mv(e[k]); return; }
       transformEntity(e, translate(dx, dy)); return;
+    case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
+    // falls through
     default: {
       const ref = e.insertionPoint || e.center || e.startPoint || e.position;
       if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));

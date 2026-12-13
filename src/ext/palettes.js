@@ -10,6 +10,8 @@ import * as P from '../palettes.js';
 
 const DND_TYPE = 'application/x-voltcad-palette';
 const CAT_NAMES = { priz: 'Prizler', anahtar: 'Anahtarlar', aydinlatma: 'Aydınlatma', pano: 'Pano / dağıtım', zayif: 'Zayıf akım', topraklama: 'Topraklama', tek_hat: 'Tek hat' };
+CAT_NAMES.sema = 'Şema (IEC 60617)'; // d2y/devices: şema sembolleri grubu
+CAT_NAMES.fv = 'FV tek hat (GES)'; // d2u/pvelec: FV tek hat sembolleri grubu
 const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, '1 Kırmızı'], [2, '2 Sarı'], [3, '3 Yeşil'], [4, '4 Camgöbeği'], [5, '5 Mavi'], [6, '6 Eflatun'], [7, '7 Beyaz/Siyah'], [8, '8 Gri'], [9, '9 Açık gri']];
 
 let state = null;          // { store, shortcuts }
@@ -719,3 +721,22 @@ registerCommand(['KISAYOL', 'KISAYOLLAR', 'CUI'], 'shortcuts');
 registerAction('shortcuts', () => shortcutDialog());
 registerMenuItem({ label: 'Araç paletleri', kbd: 'PALET', run: () => showTab() });
 registerMenuItem({ label: 'Klavye kısayolları…', kbd: 'KISAYOL', run: () => shortcutDialog() });
+
+// ---- d2x/actrec ----
+/** Dışarıdan makro öğesi ekler (ör. ACTRECORD kaydı); palet yoksa oluşturulur. Dönüş: {item, palette} ya da null */
+export function addMacroItem({ label, macro }, paletteName = 'Makrolar') {
+  const st = S();
+  const it = P.sanitizeItem({ kind: 'macro', label, macro });
+  if (!it) return null;
+  let pal = st.store.palettes.find((p) => p.name === paletteName);
+  if (!pal) {
+    if (st.store.palettes.length >= P.LIMITS.palettes) return null;
+    pal = { id: P.newId('p'), name: paletteName, items: [] };
+    st.store.palettes.push(pal);
+  }
+  if (pal.items.length >= P.LIMITS.items) return null;
+  pal.items.push(it);
+  if (storage()) persist();
+  rerender();
+  return { item: it, palette: pal };
+}

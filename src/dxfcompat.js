@@ -8,6 +8,7 @@
 import { tess, I, mul, translate, rotate } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
+import { registry as EXT } from './ext-api.js';
 
 export const APPID = 'VOLTCAD';
 /** Varlık üzerinde XDATA ile taşınan VoltCAD alanları (XDATA anahtarı = alan adı) */
@@ -109,7 +110,8 @@ export function dynamicInfo(doc, e, index = dynamicIndex(doc)) {
 const strOf = (v) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 
 /** Varlığın DXF'e yazılacak VoltCAD verisi: [[kod, değer], ...] (anahtar/değer sırayla) */
-export function entityXdataItems(doc, e, index) {
+export function entityXdataItems(doc, e, index, w = null) {
+  const inBlockDef = !!w?.inBlockDef;
   const items = [];
   const put = (k, v) => { const s = strOf(v); if (s) items.push([1000, k], [1000, s]); };
   put('_circuit', e._circuit);
@@ -117,6 +119,11 @@ export function entityXdataItems(doc, e, index) {
   put('_autoScale', e._autoScale);
   const d = e.type === 'INSERT' ? dynamicInfo(doc, e, index) : null;
   if (d) { put('block', d.block); put('_state', d.state); } else put('_state', e._state);
+  // eklenti alanları (registerXdataField, ör. kalıcı UID)
+  for (const f of EXT.xdataFields || []) {
+    if (inBlockDef && !f.inBlocks) continue;
+    try { put(f.key, f.get(e, doc, w)); } catch { /* alan yazılamadı: atlanır */ }
+  }
   return items;
 }
 
@@ -247,7 +254,7 @@ export function writeWithXdata(e, owner, w) {
   const st = stateOf(w);
   if (st.busy.has(e)) return false;
   if (!st.index) st.index = dynamicIndex(w.doc);
-  const items = e._vcx || entityXdataItems(w.doc, e, st.index);
+  const items = e._vcx || entityXdataItems(w.doc, e, st.index, w);
   if (!items.length) return false;
   const pairs = xdataPairs(items, w.enc, w.num);
   if (!pairs.length) return false;
@@ -364,6 +371,7 @@ export function restoreFromDxf(db, doc) {
     const e = ref.e;
     const d = voltcadXdata(e, true);
     if (!d) continue;
+    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); } catch { /* yok say */ } }
     for (const k of ['_circuit', '_autoScale']) if (typeof d.get(k) === 'string') { e[k] = d.get(k); rep.fields++; }
     const lbl = d.get('_circuitLabel');
     if (typeof lbl === 'string') {

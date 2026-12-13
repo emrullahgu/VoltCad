@@ -1,0 +1,41 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "kisa-tarif",
+  "name": "Kısa teknik tarif listesi (poz başına)",
+  "title": "KISA TEKNİK TARİF LİSTESİ",
+  "description": "Her keşif kalemi için tek paragraf: poz no, miktar ve katalog nitelikleri. İhale dosyasının malzeme listesi ekine uygundur. Jenerik VoltCAD şablonu.",
+  "source": "sartname",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 15], "rowH": 4.6, "fontPt": 7, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "columns": [
+    { "field": "no", "header": "Sıra", "w": 12 },
+    { "field": "poz", "header": "Poz No", "w": 24 },
+    { "field": "title", "header": "Kalem", "w": 56 },
+    { "field": "text", "header": "Kısa tarif", "w": 146 },
+    { "field": "qty", "header": "Miktar", "w": 14, "align": "right", "fmt": "num:2" },
+    { "field": "unit", "header": "Birim", "w": 10 },
+    { "field": "status", "header": "!", "w": 5, "align": "center" }
+  ],
+  "notes": ["Poz numaraları kullanıcının yüklediği birim fiyat listesinden gelir. ⚠ işaretli satırlar poz ya da katalog eksiğini gösterir."],
+  "export": ["pdf", "layout", "xlsx", "csv"],
+  "options": {
+    "textWidth": 146,
+    "spec": {
+      "schema": "voltcad.sartname/1",
+      "general": [
+        { "title": "Genel", "text": ["Aşağıdaki kalemler {PROJE} projesi elektrik tesisatı içindir. Nitelikler en az değerlerdir; eşdeğerlik belgeyle gösterilir."] }
+      ],
+      "sections": [
+        { "id": "kablo", "title": "Kablolar", "cats": ["Kablolar"], "items": { "default": "{item}[[ ({catDesc})]]. Nitelikler: {attrs|kalem adında belirtildiği gibi}." } },
+        { "id": "salt", "title": "Şalt ve koruma", "cats": ["Şalt"], "items": { "default": "{item}[[ ({catDesc})]]. Nitelikler: {attrs|kalem adında belirtildiği gibi}." } },
+        { "id": "pano", "title": "Panolar", "cats": ["Pano"], "items": { "default": "{item}[[ ({catDesc})]][[. Nitelikler: {attrs}]]. Bulunduğu yer: {panels|—}." } },
+        { "id": "sembol", "title": "Semboller / bloklar", "cats": ["Semboller / bloklar"], "items": { "default": "{item}[[ ({catDesc})]][[. Nitelikler: {attrs}]]." } },
+        { "id": "kanal", "title": "Kanal / boru", "cats": ["Kanal / boru"], "items": { "default": "{item}[[ ({catDesc})]][[. Nitelikler: {attrs}]]." } },
+        { "id": "ek", "title": "Ek kalemler", "cats": ["Ek kalemler"], "items": { "default": "{item}[[. Nitelikler: {attrs}]]." } }
+      ],
+      "attrsLimit": 6
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "_aciklama": "EN 12464-1 hesap yüzeyi kuralları için VoltCAD özet tablosu (src/light/calcsurf.js okur). Yalnız sayısal kural değerleri ve VoltCAD ekibinin kendi sözleriyle yazdığı kısa Türkçe notlar içerir; standart metni ve etkinlik tabloları aktarılmamıştır. Değerler ikincil kaynaklardan (araştırma belgesi docs/arastirma/2026-11-30-dialux-relux-entegrasyonu.md §2) alınmıştır ve KULLANICI TARAFINDAN yürürlükteki TS EN 12464-1 metniyle DOĞRULANMALIDIR. Doğrulandıktan sonra \"dogrulandi\": true yapılır. Etkinlik profilleri yalnız KURGUSAL ÖRNEKTİR; gerçek profiller kullanıcı tarafından eklenir.",
+  "surum": 1,
+  "etiket": "VoltCAD örnek kural tablosu (doğrulanmamış)",
+  "dogrulandi": false,
+  "izgara": {
+    "madde": "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4",
+    "katsayi": 0.2,
+    "taban": 5,
+    "p_ust_sinir_m": 10,
+    "en_boy_orani_ust": 2,
+    "kenar_bandi_m": 0.5,
+    "not": "p = katsayi · taban^log10(d), d: hesap alanının uzun kenarı [m]; p bir üst sınırdır. Kenar bandı duvar dibinde hesaptan çıkarılır, görev alanı bu banda giriyorsa uygulanmaz."
+  },
+  "yakin_cevre": {
+    "madde": "EN 12464-1:2021 §5.3 (görev alanı yakın çevresi) — doğrulanmalı; 2011 baskısında §4.3.2 ve Çizelge 1",
+    "bant_m": 0.5,
+    "Uo_alt": 0.4,
+    "tablo": [
+      { "gorev_Em_alt": 750, "Em": 500 },
+      { "gorev_Em_alt": 500, "Em": 300 },
+      { "gorev_Em_alt": 300, "Em": 200 },
+      { "gorev_Em_alt": 0, "Em": "gorev" }
+    ],
+    "not": "Satırlar 2011 baskısıyla uyumlu ikincil kaynaklara göredir; 2021 baskısında satır sayısı ve değerler farklı olabilir. \"gorev\": yakın çevre gereksinimi görev alanının Em gereksinimine eşittir. Ara değerde görev Em'inin aştığı en büyük alt sınırın satırı kullanılır."
+  },
+  "arka_plan": {
+    "madde": "EN 12464-1:2021 §5.3 (arka plan alanı) — doğrulanmalı; 2011 baskısında §4.3.3",
+    "bant_m": 3,
+    "Em_orani": 0.3333333333333333,
+    "Uo_alt": 0.1,
+    "not": "Arka plan Em gereksinimi = Em_orani × yakın çevrenin Em gereksinimi. Bant mahal sınırıyla kırpılır."
+  },
+  "profiller": [
+    { "ref": "ORNEK-A", "ad": "Örnek görev profili A (kurgusal, doğrulanmamış)", "Em": 500, "Uo": 0.6, "ornek": true },
+    { "ref": "ORNEK-B", "ad": "Örnek görev profili B (kurgusal, doğrulanmamış)", "Em": 300, "Uo": 0.4, "ornek": true },
+    { "ref": "ORNEK-C", "ad": "Örnek görev profili C (kurgusal, doğrulanmamış)", "Em": 150, "Uo": 0.4, "ornek": true }
+  ]
+}

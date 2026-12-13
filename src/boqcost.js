@@ -1,0 +1,389 @@
+// Canlı metraj + maliyet (keşif) — saf mantık, DOM yok.
+//   costQuantities(): METRAJ (src/boq.js) kalemlerini pano bazında dağılımıyla üretir (kablolar tip+boy, MCB, KAK, ana şalter,
+//                     pano, semboller/bloklar — src/count.js sayım modeliyle —, kanal/boru katmanlarındaki doğrusal boylar, ek kalemler)
+//   autoMatch():      kalemleri fiyat listesi pozlarıyla eşleştirme önerisi (Eşleşme sütunu ya da sözcük benzerliği)
+//   computeCost():    miktar × (1 + fire) × birim fiyat × birim çarpanı × kur; işçilik payı; kategori/pano toplamları; KDV
+// Arayüz: src/ext/boqcost.js · Fiyat listesi: src/prices.js · Belge: docs/features/boqcost.md
+//
+// Veri modeli fikri: IfcOpenShell ifc5d (LGPL-3.0-or-later) — maliyet çizelgesi (IfcCostSchedule) → maliyet kalemi (IfcCostItem)
+// → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
+import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
+import { DYNAMIC_SYMBOLS } from './symbols.js';
+import { collectInstances, blockLabel } from './count.js';
+import { normCable, parallelCount } from './boq.js';
+import { entLength } from './qprops.js';
+import { unitToMeter } from './calc.js';
+import { fold, unitFactor, unitLabel, currencyCode, toCsv, csvNum } from './prices.js';
+
+/** Kategori sırası (METRAJ ile aynı adlar) */
+export const CATS = ['Kablolar', 'Şalt', 'Pano', 'Semboller / bloklar', 'Kanal / boru', 'Ek kalemler'];
+/** Panoya bağlanamayan miktarların toplandığı sütun */
+export const UNASSIGNED = '(pano dışı)';
+/** Kanal / boru: katman adı (büyük/küçük harf ve Türkçe karakter duyarsız düzenli ifade) → kalem adı */
+export const DEFAULT_LINEAR_RULES = [
+  { pattern: '^E[-_].*(KANAL|TAVA|TRAY)', label: 'Kablo kanalı / tava' },
+  { pattern: '^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)', label: 'Boru' },
+];
+
+/** Varsayılan proje durumu (project.ext.boqcost) */
+export function defaultState() {
+  return {
+    v: 1, lists: [], map: {}, extra: [], currency: 'TRY', vatOn: true, vatPct: 20, rates: {}, catWaste: {},
+    nested: false, linear: true, linearRules: DEFAULT_LINEAR_RULES.map((r) => ({ ...r })), report: false, view: 'cat',
+  };
+}
+const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+const pctOrNull = (v) => { const x = num(v); return x == null || x < 0 || x > 100 ? null : x; };
+
+/** Eksik alanları tamamlar, türleri düzeltir (eski / elle düzenlenmiş proje verisi için); aynı nesneyi döndürür */
+export function normalizeState(st) {
+  const d = defaultState();
+  if (!st || typeof st !== 'object') return d;
+  for (const [k, v] of Object.entries(d)) {
+    const x = st[k];
+    if (Array.isArray(v)) { if (!Array.isArray(x)) st[k] = v; }
+    else if (typeof v === 'object') { if (!x || typeof x !== 'object' || Array.isArray(x)) st[k] = v; }
+    else if (typeof v === 'boolean') st[k] = x == null ? v : !!x;
+    else if (typeof v === 'number') st[k] = num(x, v);
+    else st[k] = x == null ? v : String(x);
+  }
+  st.currency = currencyCode(st.currency, 'TRY');
+  st.vatPct = Math.min(100, Math.max(0, num(st.vatPct, 20)));
+  st.lists = st.lists.filter((l) => l && typeof l === 'object' && Array.isArray(l.items));
+  for (const l of st.lists) { l.id = String(l.id || ''); l.name = String(l.name || 'Fiyat listesi'); l.currency = currencyCode(l.currency, st.currency); }
+  st.extra = st.extra.filter((x) => x && typeof x === 'object').map((x) => ({ id: String(x.id || ''), cat: String(x.cat || 'Ek kalemler'), item: String(x.item || ''), unit: String(x.unit || 'adet'), qty: num(x.qty, 0), panel: String(x.panel || '') }));
+  for (const [k, m] of Object.entries(st.map)) if (!m || typeof m !== 'object') delete st.map[k];
+  st.linearRules = st.linearRules.filter((r) => r && typeof r.pattern === 'string').map((r) => ({ pattern: r.pattern, label: String(r.label || r.pattern) }));
+  return st;
+}
+
+// ---------------------------------------------------------------- miktarlar
+
+/** Kalem anahtarı (eşleme kaydı bu anahtarla tutulur; METRAJ kalem adına bağlıdır) */
+export const rowKey = (cat, item) => `${cat}|${item}`;
+
+function compileRules(rules, issues) {
+  const out = [];
+  for (const r of rules || []) {
+    try { out.push({ re: new RegExp(fold(r.pattern), 'i'), label: r.label || r.pattern }); } catch { issues.push(`Kanal/boru kuralı geçersiz düzenli ifade: "${r.pattern}"`); }
+  }
+  return out;
+}
+
+/**
+ * Pano bazında metraj kalemleri.
+ * @param {object[]} list pano listesi
+ * @param {CadDocument|null} doc
+ * @param {object|null} src kaynak (trafo) verisi
+ * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[]}} o
+ * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[]}}
+ */
+export function costQuantities(list = [], doc = null, src = null, o = {}) {
+  const rows = new Map(), issues = [];
+  const add = (cat, item, unit, qty, panel, note) => {
+    if (!(qty > 0)) return;
+    const key = rowKey(cat, item);
+    let r = rows.get(key);
+    if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
+    r.qty += qty;
+    const p = panel || UNASSIGNED;
+    r.byPanel[p] = (r.byPanel[p] || 0) + qty;
+    if (note && !r.note) r.note = note;
+  };
+  // pano cetvelleri — METRAJ (src/boq.js projectBoq) ile aynı kalem adları ve kurallar
+  let res = new Map();
+  if (list.length) { try { res = computeProject(list, src); } catch (err) { issues.push(`Pano hesabı yapılamadı: ${err.message}`); } }
+  for (const pn of list) {
+    const r = res.get(pn.name);
+    for (const c of pn.circuits || []) {
+      add('Kablolar', normCable(c.cable), 'm', (+c.L || 0) * parallelCount(c), pn.name);
+      const row = r?.rows?.find((x) => x.no === c.no && !x.virtual);
+      const In = row?.InUsed ?? (+c.In || null);
+      const three = c.phase === '3F';
+      add('Şalt', `Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, 'adet', 1, pn.name);
+      const k = rcdOf(c);
+      if (k) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
+    }
+    if (pn.feeder?.cable) add('Kablolar', normCable(pn.feeder.cable), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, 'pano besleme hatları dahil');
+    if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
+    if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
+    add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
+  }
+  if (doc) {
+    // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
+    const names = new Set(list.map((p) => p.name));
+    const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
+    let inst = [];
+    try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false }).instances; } catch (err) { issues.push(`Blok sayımı yapılamadı: ${err.message}`); }
+    for (const x of inst) {
+      const d = dyn.get(x.name);
+      const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);
+      const pano = x.attrs?.PANO || '';
+      add('Semboller / bloklar', item, 'adet', x.w, pano, null);
+      if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issues.push(`Sembollerde PANO özniteliği "${pano}" projede tanımlı değil (ayrı sütunda gösterilir)`);
+    }
+    // kanal / boru: kural eşleşen katmanlardaki doğrusal nesnelerin boyu (model uzayı, üst düzey)
+    if (o.linear !== false) {
+      const rules = compileRules(o.linearRules || DEFAULT_LINEAR_RULES, issues);
+      const um = unitToMeter(doc.units ?? 4);
+      if (rules.length) {
+        for (const id of doc.order) {
+          const e = doc.items.get(id)?.e;
+          if (!e || (e.type !== 'LINE' && e.type !== 'ARC' && e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE')) continue;
+          const ly = fold(e.layer || '0');
+          const rule = rules.find((r) => r.re.test(ly));
+          if (!rule) continue;
+          const L = entLength(e);
+          if (L > 0) add('Kanal / boru', `${rule.label} — ${e.layer}`, 'm', L * um, '', 'çizimden (katman)');
+        }
+      }
+    }
+  }
+  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, x.unit || 'adet', +x.qty || 0, x.panel || '', 'elle eklendi');
+  const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
+  const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
+  for (const r of out) { r.qty = round(r.qty, 3); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], 3); }
+  return { rows: out, issues };
+}
+
+// ---------------------------------------------------------------- eşleştirme
+
+const STOP = new Set(['kablo', 'kablosu', 'adet', 'ile', 've', 'icin', 'orn', 'ornek', 'tip', 'tipi', 'mm', 'mm2', 'the', 'and', 'of']);
+/** Sözcük kümesi: katlanmış, "3x2.5" → "3x2,5", "30 mA" → "30ma", "A tipi" → "tip_a"; tek harfler atılır */
+export function tokens(s) {
+  const t = fold(s).replace(/[×*]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2').replace(/mm²|mm2/g, ' ')
+    .replace(/(\d+(?:,\d+)?)\s*(ma|kw|kva|w|v|mm)\b/g, '$1$2').replace(/\b([a-z]{1,2})\s+tipi?\b/g, 'tip_$1');
+  return new Set(t.split(/[^a-z0-9,_]+/).map((x) => x.replace(/^,+|,+$/g, '')).filter((x) => x.length > 1 && !STOP.has(x)));
+}
+const hasDigit = (s) => /\d/.test(s);
+const squash = (s) => fold(s).replace(/(\d)\.(\d)/g, '$1,$2').replace(/[×*]/g, 'x').replace(/\s+/g, ' ').trim();
+
+/**
+ * Eşleşme sütunu: "a+b|c" → (a VE b) VEYA c (alt dizgi, Türkçe karakter/büyük-küçük harf duyarsız); "/…/" düzenli ifade.
+ * @returns {boolean|null} null: kural yok
+ */
+export function matchRule(rule, text) {
+  const r = String(rule || '').trim();
+  if (!r) return null;
+  const t = squash(text);
+  const m = /^\/(.+)\/([a-z]*)$/i.exec(r);
+  if (m) { try { return new RegExp(fold(m[1]), 'i').test(t); } catch { return false; } }
+  return r.split('|').some((alt) => { const parts = alt.split('+').map(squash).filter(Boolean); return parts.length > 0 && parts.every((p) => hasPart(t, p)); });
+}
+const ALNUM = /[a-z0-9]/;
+/**
+ * Sözcük sınırlı alt dizgi araması: parçanın harf/rakamla biten ucu, metinde harf/rakamla sürmemeli
+ * ('NYY 5x1' ⊄ 'NYY 5x10', 'B16' ⊄ 'B160'); rakamla biten uç ondalık virgülle de sürmemeli ('3x1' ⊄ '3x1,5').
+ */
+function hasPart(t, p) {
+  const a = p[0], z = p[p.length - 1];
+  for (let i = t.indexOf(p); i >= 0; i = t.indexOf(p, i + 1)) {
+    const before = t[i - 1] || '', after = t[i + p.length] || '';
+    if (ALNUM.test(a) && (ALNUM.test(before) || (/\d/.test(a) && before === ',' && /\d/.test(t[i - 2] || '')))) continue;
+    if (ALNUM.test(z) && (ALNUM.test(after) || (/\d/.test(z) && after === ',' && /\d/.test(t[i + p.length + 1] || '')))) continue;
+    return true;
+  }
+  return false;
+}
+
+/** Kalem ↔ poz benzerliği (0–1). Eşleşme kuralı varsa yalnız o belirler; yoksa sayısal sözcükler zorunlu + Jaccard. */
+export function matchScore(row, item) {
+  // kural yalnız kalem adında aranır (kategori metni katılmaz: "Kanal / boru" kategorisi /boru/ kuralını her kanala eşlerdi)
+  const rule = matchRule(item.match, `${row.item}`);
+  if (rule != null) return rule ? 1 + Math.min(0.5, String(item.match).length / 200) : 0;
+  const a = tokens(row.item), b = tokens(`${item.desc} ${item.poz}`);
+  if (!a.size || !b.size) return 0;
+  for (const x of a) if (hasDigit(x) && !b.has(x)) return 0;
+  for (const x of b) if (x.startsWith('tip_') && !a.has(x) && [...a].some((y) => y.startsWith('tip_'))) return 0;
+  let common = 0;
+  for (const x of a) if (b.has(x)) common++;
+  if (!common) return 0;
+  const j = common / (a.size + b.size - common);
+  const uk = unitFactor(row.unit, item.unit);
+  return uk.ok ? j : j * 0.5;
+}
+
+/** Fiyat listelerinde poz başvurusunu çözer: {list?, poz} → {item, list} | null (liste belirtilmemişse ilk bulunan) */
+export function resolvePrice(lists, ref) {
+  if (!ref?.poz) return null;
+  const k = fold(ref.poz).trim();
+  const order = ref.list ? [...lists.filter((l) => l.id === ref.list), ...lists.filter((l) => l.id !== ref.list)] : lists;
+  for (const l of order) { const it = l.items.find((x) => fold(x.poz).trim() === k); if (it) return { item: it, list: l }; }
+  return null;
+}
+
+/**
+ * Eşlenmemiş kalemler için poz önerisi.
+ * @param {object[]} rows costQuantities().rows
+ * @param {object[]} lists fiyat listeleri
+ * @param {object} map mevcut eşleme {rowKey: {poz, list, waste?, auto?, skip?}}
+ * @param {{overwrite?: boolean, threshold?: number}} o overwrite: önceki otomatik eşlemeler de yeniden değerlendirilir (elle olanlar korunur)
+ * @returns {{map: object, matched: {key, poz, score}[]}}
+ */
+export function autoMatch(rows, lists, map = {}, { overwrite = false, threshold = 0.5 } = {}) {
+  const out = { ...map }, matched = [];
+  for (const r of rows) {
+    const cur = out[r.key];
+    if (cur?.skip) continue;
+    // elle eşleme (auto değil) hiçbir koşulda değiştirilmez — poz bulunamasa da ('missing' uyarısı görünür kalır)
+    if (cur?.poz && (!cur.auto || (!overwrite && resolvePrice(lists, cur)))) continue;
+    let best = null;
+    for (const l of lists) for (const it of l.items) {
+      const s = matchScore(r, it);
+      if (s >= threshold && (!best || s > best.score + 1e-9)) best = { score: s, item: it, list: l };
+    }
+    if (best) {
+      out[r.key] = { ...(cur || {}), poz: best.item.poz, list: best.list.id, auto: true };
+      matched.push({ key: r.key, poz: best.item.poz, score: best.score });
+    }
+  }
+  return { map: out, matched };
+}
+
+// ---------------------------------------------------------------- maliyet
+
+/** Kuruş yuvarlaması (yarım değerde sıfırdan uzağa; kayan nokta hatasına karşı düzeltmeli) */
+export function round(v, d = 2) {
+  const f = 10 ** d;
+  return Math.sign(v) * Math.round(Math.abs(v) * f * (1 + Number.EPSILON) + 1e-9) / f;
+}
+
+/**
+ * Tutarın paylara göre kuruş hassasiyetinde dağıtımı (en büyük kalan yöntemi; toplam korunur).
+ * @param {number} amount
+ * @param {Object<string, number>} weights
+ * @returns {Object<string, number>}
+ */
+export function allocate(amount, weights) {
+  const keys = Object.keys(weights).filter((k) => weights[k] > 0);
+  const W = keys.reduce((s, k) => s + weights[k], 0);
+  const out = {};
+  if (!keys.length || !(W > 0)) return out;
+  const cents = Math.round(amount * 100);
+  const raw = keys.map((k) => ({ k, v: (cents * weights[k]) / W }));
+  let rest = cents;
+  for (const r of raw) { r.f = Math.floor(r.v); rest -= r.f; }
+  raw.sort((a, b) => (b.v - b.f) - (a.v - a.f));
+  for (let i = 0; i < raw.length && rest > 0; i++, rest--) raw[i].f++;
+  for (const r of raw) out[r.k] = r.f / 100;
+  return out;
+}
+
+/** Kur: 1 birim `cur` kaç `base` eder (aynıysa 1; girilmemişse null) */
+export function rateOf(st, cur) {
+  if (!cur || cur === st.currency) return 1;
+  const r = num(st.rates?.[cur]);
+  return r > 0 ? r : null;
+}
+
+/**
+ * Maliyet.
+ *   q′ = q × (1 + f/100)                     (f: fire %, öncelik: eşleme > poz > kategori varsayılanı > 0)
+ *   T  = round₂(q′ × k_birim × P × kur)       (k_birim: m ↔ km ↔ 100 m çarpanı; P: poz birim fiyatı)
+ *   işçilik = round₂(T × i/100), malzeme = T − işçilik   (i: pozun işçilik payı %; birim fiyat işçilik dahil kabul edilir)
+ *   fire tutarı = T − round₂(q × k_birim × P × kur)
+ *   KDV = round₂(Σ T × KDV%/100) (seçenek), genel toplam = Σ T + KDV
+ * @param {object[]} rows costQuantities().rows
+ * @param {object} st durum (normalizeState)
+ */
+export function computeCost(rows, st) {
+  const lines = [], cats = new Map(), panels = new Map(), unconverted = {};
+  let subtotal = 0, waste = 0, labor = 0, nMapped = 0, nUnmapped = 0, nSkipped = 0, nProblem = 0;
+  for (const r of rows) {
+    const m = st.map?.[r.key] || null;
+    const L = { ...r, ref: m, status: 'unmapped', warnings: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
+    lines.push(L);
+    if (m?.skip) { L.status = 'skip'; nSkipped++; continue; }
+    const hit = resolvePrice(st.lists || [], m);
+    if (!hit) {
+      if (m?.poz) { L.status = 'missing'; L.warnings.push(`"${m.poz}" pozu yüklü fiyat listelerinde yok`); nProblem++; } else nUnmapped++;
+      continue;
+    }
+    nMapped++;
+    const it = hit.item;
+    L.item_ = it; L.listName = hit.list.name; L.poz = it.poz; L.pozDesc = it.desc; L.priceUnit = it.unit || r.unit; L.unitPrice = it.price; L.currency = it.currency || hit.list.currency;
+    L.wastePct = pctOrNull(m.waste) ?? pctOrNull(it.waste) ?? pctOrNull(st.catWaste?.[r.cat]) ?? 0;
+    L.laborPct = pctOrNull(it.labor) ?? 0;
+    L.qtyGross = r.qty * (1 + L.wastePct / 100);
+    const uf = unitFactor(r.unit, L.priceUnit);
+    L.factor = uf.factor;
+    if (!uf.ok) L.warnings.push(`Birim uyumsuz: metraj ${unitLabel(r.unit)}, poz ${unitLabel(L.priceUnit)} (1:1 alındı)`);
+    else if (uf.warn) L.warnings.push(`Birim: ${unitLabel(r.unit)} ↔ ${unitLabel(L.priceUnit)} 1:1 alındı`);
+    if (it.price == null) { L.status = 'noprice'; L.warnings.push('Pozun birim fiyatı boş'); nProblem++; continue; }
+    const rate = rateOf(st, L.currency);
+    L.rate = rate;
+    const gross = L.qtyGross * uf.factor * it.price, net = r.qty * uf.factor * it.price;
+    if (rate == null) {
+      L.status = 'norate'; L.warnings.push(`${L.currency} → ${st.currency} kuru girilmemiş (toplama katılmadı)`); nProblem++;
+      unconverted[L.currency] = round((unconverted[L.currency] || 0) + gross, 2);
+      L.amountForeign = round(gross, 2);
+      continue;
+    }
+    L.status = uf.ok ? 'ok' : 'warn';
+    L.amount = round(gross * rate, 2);
+    L.wasteAmount = round(L.amount - round(net * rate, 2), 2);
+    L.labor = round(L.amount * L.laborPct / 100, 2);
+    L.material = round(L.amount - L.labor, 2);
+    subtotal += L.amount; waste += L.wasteAmount; labor += L.labor;
+    const c = cats.get(r.cat) || { cat: r.cat, amount: 0, waste: 0, labor: 0, material: 0, n: 0 };
+    c.amount += L.amount; c.waste += L.wasteAmount; c.labor += L.labor; c.material += L.material; c.n++;
+    cats.set(r.cat, c);
+    L.byPanelAmount = allocate(L.amount, r.byPanel || { [UNASSIGNED]: r.qty });
+    for (const [p, a] of Object.entries(L.byPanelAmount)) {
+      const P = panels.get(p) || { panel: p, amount: 0, cats: {} };
+      P.amount += a; P.cats[r.cat] = (P.cats[r.cat] || 0) + a;
+      panels.set(p, P);
+    }
+  }
+  const fix = (o) => { for (const k of ['amount', 'waste', 'labor', 'material']) if (k in o) o[k] = round(o[k], 2); return o; };
+  const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
+  const byCat = [...cats.values()].map(fix).sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr'));
+  const byPanel = [...panels.values()].map((p) => { p.amount = round(p.amount, 2); for (const k of Object.keys(p.cats)) p.cats[k] = round(p.cats[k], 2); return p; })
+    .sort((a, b) => (a.panel === UNASSIGNED) - (b.panel === UNASSIGNED) || a.panel.localeCompare(b.panel, 'tr', { numeric: true }));
+  subtotal = round(subtotal, 2);
+  const vatPct = st.vatOn ? num(st.vatPct, 0) : 0;
+  const vat = round(subtotal * vatPct / 100, 2);
+  return {
+    lines, byCat, byPanel, currency: st.currency, subtotal, waste: round(waste, 2), labor: round(labor, 2), material: round(subtotal - labor, 2),
+    vatOn: !!st.vatOn, vatPct, vat, total: round(subtotal + vat, 2), unconverted,
+    counts: { rows: rows.length, mapped: nMapped, unmapped: nUnmapped, skipped: nSkipped, problems: nProblem },
+  };
+}
+
+export const STATUS_TEXT = { ok: '', warn: 'birim uyumsuz', unmapped: 'eşlenmedi', missing: 'poz bulunamadı', noprice: 'fiyat yok', norate: 'kur yok', skip: 'hariç' };
+
+/** Maliyet CSV'si (Excel; ; ayraçlı, UTF-8 BOM, ondalık virgül) */
+export function costCsv(cost, { title = 'Keşif / maliyet özeti', notes = [] } = {}) {
+  const cur = cost.currency;
+  const R = [[title], [],
+    ['Kategori', 'Kalem', 'Miktar', 'Birim', 'Poz No', 'Poz tanımı', 'Fiyat listesi', 'Fire %', 'Miktar (fire dahil)', 'Fiyat birimi', 'Birim fiyat', 'Para birimi', 'Kur', `Tutar (${cur})`, `İşçilik (${cur})`, `Malzeme (${cur})`, 'Durum']];
+  for (const L of cost.lines) {
+    R.push([L.cat, L.item, csvNum(L.qty, 3), unitLabel(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
+      L.poz ? unitLabel(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
+      L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
+      L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',
+      [STATUS_TEXT[L.status], ...L.warnings].filter(Boolean).join('; ')]);
+  }
+  R.push([], ['Kategori toplamları', '', '', '', '', '', '', '', '', '', '', '', '', `Tutar (${cur})`, `İşçilik (${cur})`, `Malzeme (${cur})`, `Fire payı (${cur})`]);
+  for (const c of cost.byCat) R.push([c.cat, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(c.amount), csvNum(c.labor), csvNum(c.material), csvNum(c.waste)]);
+  if (cost.byPanel.length) {
+    R.push([], ['Pano toplamları', '', '', '', '', '', '', '', '', '', '', '', '', `Tutar (${cur})`]);
+    for (const p of cost.byPanel) R.push([p.panel, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(p.amount)]);
+  }
+  R.push([], ['Ara toplam (fire dahil)', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.subtotal)],
+    ['  içinde fire payı', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.waste)],
+    ['  içinde işçilik', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.labor)]);
+  if (cost.vatOn) R.push([`KDV %${csvNum(cost.vatPct)}`, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
+  R.push(['Genel toplam', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.total)]);
+  for (const [c, v] of Object.entries(cost.unconverted)) R.push([`Kuru girilmeyen (${c})`, '', '', '', '', '', '', '', '', '', '', '', '', `${csvNum(v)} ${c}`]);
+  if (notes.length) { R.push([]); for (const n of notes) R.push(['Not', n]); }
+  return toCsv(R);
+}
+
+/** Rapor/arayüz için sabit notlar (kabuller) */
+export const COST_NOTES = [
+  'Miktarlar METRAJ kurallarıyla (pano cetvelleri ve çizimdeki bloklar) hesaplanmıştır; kablo boylarına pano içi bağlantı payı eklenmemiştir.',
+  'Birim fiyatlar kullanıcının yüklediği fiyat listesindendir ve işçilik dahil kabul edilir; işçilik payı yalnız dökümdür (toplama ayrıca eklenmez).',
+  'Fire, satın alınacak miktarı artırır: q′ = q·(1 + fire/100). Satır tutarları kuruşa yuvarlanıp toplanmıştır.',
+  'KDV oranı kullanıcı girdisidir (3065 sayılı KDV Kanunu md. 28: oranlar Cumhurbaşkanı kararıyla belirlenir); güncel oran proje tarihinde doğrulanmalıdır.',
+];

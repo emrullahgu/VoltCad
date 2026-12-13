@@ -1,0 +1,37 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "malzeme-listesi",
+  "name": "Malzeme listesi",
+  "title": "MALZEME LİSTESİ",
+  "description": "Çizimdeki cihazlar (katalog kimliğine göre, katalogsuzlar sembole göre) ve pano cetvelindeki katalog başvuruları; miktar ve tanımlayıcılar. Jenerik VoltCAD şablonu.",
+  "source": "bom",
+  "options": { "panels": true, "panelMerge": "max", "uncataloged": true, "maxTags": 12 },
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      { "label": "PROJE", "value": "%<PROJE>%", "w": 3 },
+      { "label": "RAPOR", "value": "%<OZEL:RAPOR>%", "w": 2.5 },
+      { "label": "HAZIRLAYAN", "value": "%<MUELLIF>%", "w": 1.8 },
+      { "label": "TARİH", "value": "%<TARIH>%", "w": 1.2 },
+      { "label": "SAYFA", "value": "%<PAFTANO>% / %<PAFTASAYISI>%", "w": 1 }
+    ]
+  },
+  "groupBy": { "field": "kindLabel", "label": "{value}", "bookmark": true },
+  "sort": ["description"],
+  "columns": [
+    { "field": "description", "header": "Açıklama", "w": 62 },
+    { "field": "maker", "header": "Üretici", "w": 22 },
+    { "field": "orderNo", "header": "Sipariş no", "w": 26 },
+    { "field": "catalogId", "header": "Katalog kimliği", "w": 34 },
+    { "field": "qty", "header": "Miktar", "w": 13, "align": "right", "fmt": "num:1" },
+    { "field": "unit", "header": "Birim", "w": 10 },
+    { "field": "tags", "header": "Tanımlayıcılar", "w": 70 },
+    { "field": "origin", "header": "Veri", "w": 18 }
+  ],
+  "notes": ["Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez."],
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

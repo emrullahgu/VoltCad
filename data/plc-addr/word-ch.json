@@ -1,0 +1,11 @@
+{
+  "id": "word-ch",
+  "name": "Sözcük-kanal adresleme (%I0.00 · %IW1)",
+  "desc": "Her sözcük 16 kanaldır: sayısal adres sözcük.kanal (00–15, iki haneli); analog kanal bir sözcük kaplar. Kartlar giriş ve çıkış alanında ayrı ayrı sözcük sınırından sıralanır. Genel şablon.",
+  "source": "VoltCAD genel şablonu — sözcük tabanlı adresleme fikri kendi ifademizle; IEC 61131-3 madde 6.5.5 söz dizimine çevrilmiştir",
+  "mode": "linear",
+  "digital": { "unitBits": 16, "format": "%{A}{U}.{B2}" },
+  "analog": { "unitBits": 16, "chBits": 16, "format": "%{A}W{U}" },
+  "start": { "DI": 0, "DO": 0, "AI": 0, "AO": 0 },
+  "dataTypes": { "digital": "BOOL", "analog": "INT" }
+}

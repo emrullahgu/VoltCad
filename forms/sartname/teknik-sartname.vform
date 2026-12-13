@@ -1,0 +1,150 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "teknik-sartname",
+  "name": "Teknik şartname (elektrik tesisatı)",
+  "title": "TEKNİK ŞARTNAME — ELEKTRİK TESİSATI",
+  "description": "Keşif kalemlerinden (MALIYET) ve katalog niteliklerinden üretilen kalem kalem teknik şartname. Jenerik VoltCAD şablonu: metinler VoltCAD'e özgüdür, idarenin genel/özel şartnamesinin yerine geçmez; proje koşullarına göre düzenlenmelidir.",
+  "source": "sartname",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 15], "rowH": 4.6, "fontPt": 7, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": { "border": true, "titleBlock": [] },
+  "columns": [
+    { "field": "no", "header": "Madde", "w": 12 },
+    { "field": "poz", "header": "Poz No", "w": 24 },
+    { "field": "title", "header": "Kalem", "w": 52 },
+    { "field": "text", "header": "Teknik tarif", "w": 150 },
+    { "field": "qty", "header": "Miktar", "w": 14, "align": "right", "fmt": "num:2" },
+    { "field": "unit", "header": "Birim", "w": 10 },
+    { "field": "status", "header": "!", "w": 5, "align": "center" }
+  ],
+  "notes": ["Poz numaraları kullanıcının yüklediği birim fiyat listesinden (MALIYET / FIYATAL) gelir; VoltCAD resmî birim fiyat ya da poz tarifi dağıtmaz. ⚠ işaretli satırlar poz ya da katalog eksiğini gösterir."],
+  "export": ["pdf", "layout", "xlsx", "csv"],
+  "options": {
+    "textWidth": 150,
+    "spec": {
+      "schema": "voltcad.sartname/1",
+      "intro": [
+        "Bu şartname {PROJE} projesinin elektrik tesisatında kullanılacak malzemelerin teknik niteliklerini ve uygulama koşullarını tanımlar. Kalemler ve miktarlar proje çizimleri ile pano cetvellerinden türetilmiştir ({TARIH})."
+      ],
+      "general": [
+        {
+          "title": "Genel hükümler",
+          "text": [
+            "Tesisat, yürürlükteki Elektrik İç Tesisleri Yönetmeliği ve TS HD 60364 (IEC 60364) serisi standartlara, ilgili ürün standartlarına ve onaylı projeye uygun olarak yapılacaktır.",
+            "Kullanılacak tüm malzemeler yeni, kullanılmamış ve CE işaretli olacak; uygunluk beyanı, tip testi raporu ve teknik föyleri montajdan önce kontrol mühendisinin onayına sunulacaktır.",
+            "Şartnamede belirtilen nitelikler en az değerlerdir. Eşdeğer ürün önerildiğinde eşdeğerlik, her nitelik için belgeyle gösterilecektir.",
+            "Poz numaraları birim fiyat listesine yapılan atıflardır. Birim fiyat tarifi ile bu şartname arasında çelişki olması hâlinde, teknik açıdan daha ağır olan koşul uygulanır."
+          ]
+        },
+        {
+          "title": "Tasarım esasları",
+          "text": [
+            "İletken kesitleri, akım taşıma kapasitesine ve gerilim düşümüne (IEC 60364-5-52, Madde 525) göre hesaplanmıştır; uygulamada kesit küçültülemez, güzergâh boyu uzarsa hesap yenilenir.",
+            "Ek koruma: genel kullanıma açık ve anma akımı 32 A ya da daha küçük prizleri besleyen devreler anma kaçak akımı en çok 30 mA olan kaçak akım koruma düzeneği ile korunur (TS HD 60364-4-41, Madde 411.3.3).",
+            "Koruma düzeneklerinin kesme kapasitesi, tesis edildikleri noktadaki beklenen en büyük kısa devre akımından küçük olamaz."
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "id": "kablo",
+          "title": "Kablolar",
+          "cats": ["Kablolar"],
+          "intro": ["Kablolar, iletkenleri IEC 60228'e uygun, anma gerilimi ve yalıtım türü aşağıda kalem kalem belirtilen tipte olacaktır."],
+          "clauses": [
+            "Kablolar bükülme yarıçapı sınırlarına uyularak, ek yapılmadan çekilecek; zorunlu eklerde aynı kesitli, yalıtımı eşdeğer ek malzemesi kullanılacaktır.",
+            "Damar renkleri: koruma iletkeni yeşil-sarı, nötr açık mavi; faz iletkenleri kahverengi, siyah ve gri (HD 308 S2 renk düzeni).",
+            "Kablo uçları pabuç ya da yüksükle sonlandırılacak, her iki uçta kalıcı kablo etiketi bulunacaktır."
+          ],
+          "items": {
+            "cable": "{item} kablo[[ — seri/tip {attr.series}]][[, {attr.cores} damarlı]][[, iletken kesiti {attr.S}]][[, {attr.mat} iletkenli]][[, {attr.insulation} yalıtımlı]][[, anma gerilimi {attr.U0U}]][[, iletken sınıfı: {attr.cls}]][[, en yüksek çalışma sıcaklığı {attr.Tmax}]]. Miktar {qty} {unit}.[[ İletken standardı: {attr.std}.]][[ Poz tarifi: {pozDesc}.]]",
+            "default": "{item}: {qty} {unit}.[[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]"
+          }
+        },
+        {
+          "id": "salt",
+          "title": "Şalt ve koruma düzenekleri",
+          "cats": ["Şalt"],
+          "intro": ["Koruma düzenekleri, montaj edilecekleri panonun bara sistemi ve ray tipine uygun, aynı üretici ailesinden seçilecektir."],
+          "clauses": [
+            "Kesici ve kaçak akım düzeneklerinin anma değerleri, pano cetvelinde ve tek hat şemasında gösterilen değerlerden farklı olamaz.",
+            "Her koruma düzeneğinin yanında beslediği devreyi gösteren kalıcı etiket bulunacaktır."
+          ],
+          "items": {
+            "mcb": "{item}: IEC 60898-1'e uygun minyatür devre kesici[[, {attr.poles}]][[, {attr.curve} açma eğrisi]][[, anma akımı {attr.In}]][[, kısa devre kesme kapasitesi en az {attr.Icn}]][[, anma çalışma gerilimi {attr.Ue}]]. Miktar {qty} {unit}.[[ Poz tarifi: {pozDesc}.]]",
+            "rcd": "{item}: IEC 61008-1'e uygun kaçak akım rölesi (RCCB)[[, {attr.poles}]][[, {attr.rcdType} tipi]][[, anma kaçak akımı {attr.IdN}]][[, anma akımı {attr.In}]]; korunan devrelerin toplam akımına uygun anma akımında seçilecektir. Miktar {qty} {unit}.[[ Poz tarifi: {pozDesc}.]]",
+            "main": "{item}: pano girişinde, IEC 60947-2'ye (kompakt şalter) ya da IEC 60898-1'e (minyatür devre kesici) uygun, yük altında açma-kapama yapabilen ana şalter[[, {attr.poles}]][[, anma akımı {attr.In}]][[, nihai kesme kapasitesi en az {attr.Icu}]][[, kısa devre kesme kapasitesi en az {attr.Icn}]]. Miktar {qty} {unit}.[[ Seçilen kayıt: {catDesc}.]][[ Poz tarifi: {pozDesc}.]]",
+            "default": "{item}: {qty} {unit}.[[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]"
+          }
+        },
+        {
+          "id": "pano",
+          "title": "Panolar",
+          "cats": ["Pano"],
+          "intro": ["Dağıtım panoları, uzman olmayan kişilerce kullanılan dağıtım panoları için IEC 61439-3'e, diğerleri IEC 61439-2'ye uygun olarak imal edilecektir."],
+          "clauses": [
+            "Pano üreticisi, IEC 61439-1 Madde 10'a göre tasarım doğrulamasını ve Madde 11'e göre rutin doğrulamayı belgeleyecektir.",
+            "Panoda en az %20 boş yedek modül yeri bırakılacak; iç bağlantı şeması ve devre listesi pano kapağının iç yüzünde bulunacaktır.",
+            "Pano gövdesi koruma iletkenine bağlanacak, kapaklar örgülü bakır şeritle gövdeye irtibatlanacaktır."
+          ],
+          "items": {
+            "panel": "{item} ({panels}): dağıtım panosu[[, {catDesc}]][[, boyutlar {attr.dims}]]. Miktar {qty} {unit}.[[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]",
+            "default": "{item}: {qty} {unit}.[[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]"
+          }
+        },
+        {
+          "id": "sembol",
+          "title": "Aydınlatma, priz ve sinyal elemanları",
+          "cats": ["Semboller / bloklar"],
+          "intro": ["Çizimde sembolle gösterilen elemanlar, aşağıdaki niteliklerde ve çizimde gösterilen adetlerde temin edilip monte edilecektir."],
+          "clauses": [
+            "Armatürler IEC 60598-1'e, prizler IEC 60884-1'e, anahtarlar IEC 60669-1'e uygun olacaktır.",
+            "Islak hacimlerde ve dış ortamda kullanılan elemanların koruma derecesi bulunduğu ortama uygun seçilecektir."
+          ],
+          "items": {
+            "luminaire": "{item}: IEC 60598-1'e uygun armatür[[, {catDesc}]][[, güç {attr.P}]]. Miktar {qty} {unit}.[[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]",
+            "socket": "{item}: IEC 60884-1'e uygun priz[[, {catDesc}]]. Miktar {qty} {unit}.[[ Poz tarifi: {pozDesc}.]]",
+            "switch": "{item}: IEC 60669-1'e uygun anahtar / buton[[, {catDesc}]]. Miktar {qty} {unit}.[[ Poz tarifi: {pozDesc}.]]",
+            "default": "{item}: {qty} {unit}.[[ {catDesc}.]][[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]"
+          }
+        },
+        {
+          "id": "kanal",
+          "title": "Kablo kanalları ve borular",
+          "cats": ["Kanal / boru"],
+          "intro": ["Kablo taşıma sistemleri, çizimde gösterilen güzergâhta ve boylarda uygulanacaktır."],
+          "clauses": [
+            "Borular IEC 61386 serisine, kablo kanalları EN 50085 serisine uygun olacaktır.",
+            "Kanal ve boru doluluk oranı, kabloların ısınmasını ve çekilmesini zorlaştırmayacak düzeyde tutulacaktır."
+          ],
+          "items": {
+            "default": "{item}: {qty} {unit}.[[ {catDesc}.]][[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]"
+          }
+        },
+        {
+          "id": "ek",
+          "title": "Ek kalemler",
+          "cats": ["Ek kalemler"],
+          "items": {
+            "default": "{item}: {qty} {unit}.[[ Nitelikler: {attrs}.]][[ Poz tarifi: {pozDesc}.]]"
+          }
+        }
+      ],
+      "closing": [
+        {
+          "title": "Muayene, deney ve kabul",
+          "text": [
+            "Tesisat devreye alınmadan önce IEC 60364-6'ya göre ilk doğrulama yapılacak: gözle muayene, koruma iletkeni sürekliliği, yalıtım direnci, otomatik kesme koşulunun doğrulanması, kaçak akım düzeneklerinin denenmesi ve faz sırası ölçümleri tutanağa bağlanacaktır.",
+            "Ölçüm tutanakları, as-built çizimler ve malzeme belgeleri kabulde idareye teslim edilecektir."
+          ]
+        }
+      ],
+      "warnings": {
+        "nopoz": "UYARI: \"{item}\" kalemi ({qty} {unit}) için birim fiyat pozu eşlenmemiş. MALIYET sekmesinden poz atayın ya da fiyat listesi yükleyin (FIYATAL).",
+        "missing": "UYARI: \"{item}\" kalemine atanan \"{poz}\" pozu yüklü fiyat listelerinde bulunamadı.",
+        "nocatalog": "UYARI: \"{item}\" kalemi için katalog kaydı yok; teknik nitelikler kalem adından okunabildiği kadarıyla yazıldı. KATALOG ile kayıt atayın."
+      }
+    }
+  }
+}

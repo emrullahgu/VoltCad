@@ -1,0 +1,36 @@
+{
+  "schema": "voltcad.vform/1",
+  "id": "cihaz-listesi",
+  "name": "Cihaz listesi (DT)",
+  "title": "CİHAZ LİSTESİ",
+  "description": "IEC 81346 tanımlayıcılı cihazlar: tam tanımlayıcı, sınıf, sayfa/ızgara adresi, katalog açıklaması. Konuma (+) göre gruplanır. Jenerik VoltCAD şablonu.",
+  "source": "devices",
+  "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
+  "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },
+  "footer": { "left": "%<DOSYA>%", "center": "", "right": "Rapor sayfası %<OZEL:RAPORSAYFA>% / %<OZEL:RAPORSAYFASAYISI>%" },
+  "frame": {
+    "border": true,
+    "titleBlockH": 13,
+    "titleBlock": [
+      { "label": "PROJE", "value": "%<PROJE>%", "w": 3 },
+      { "label": "RAPOR", "value": "%<OZEL:RAPOR>%", "w": 2.5 },
+      { "label": "HAZIRLAYAN", "value": "%<MUELLIF>%", "w": 1.8 },
+      { "label": "TARİH", "value": "%<TARIH>%", "w": 1.2 },
+      { "label": "SAYFA", "value": "%<PAFTANO>% / %<PAFTASAYISI>%", "w": 1 }
+    ]
+  },
+  "groupBy": { "field": "loc", "label": "Konum {value}", "bookmark": true },
+  "sort": "full",
+  "columns": [
+    { "field": "full", "header": "Tanımlayıcı", "w": 34 },
+    { "field": "cls", "header": "Sınıf", "w": 10 },
+    { "field": "clsName", "header": "Sınıf adı", "w": 38 },
+    { "field": "block", "header": "Sembol", "w": 28 },
+    { "field": "address", "header": "Sayfa", "w": 16, "link": "sheet" },
+    { "field": "description", "header": "Katalog açıklaması", "w": 60 },
+    { "field": "maker", "header": "Üretici", "w": 22 },
+    { "field": "orderNo", "header": "Sipariş no", "w": 26 }
+  ],
+  "totals": { "label": "Toplam cihaz", "fields": [], "count": true },
+  "export": ["pdf", "layout", "xlsx", "csv"]
+}

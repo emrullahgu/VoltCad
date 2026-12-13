@@ -41,3 +41,22 @@ export function detuned({ p, f = 50, Un = 400, Qr, Ur }) {
   const Q = Qr > 0 && Ur > 0 ? (Qr * (Un / Ur) ** 2) / (1 - pp) : null;
   return { fr, hr: fr / f, Uc, Q, ok: !(Ur > 0) || Uc <= Ur + 1e-9 };
 }
+
+// ---- Reaktif enerji oranı kontrolü ----
+// EPDK tüketici mevzuatındaki reaktif enerji sınırları: çekilen endüktif reaktif enerji / aktif enerji ve verilen kapasitif
+// reaktif enerji / aktif enerji oranları. Varsayılan sınırlar (endüktif %20, kapasitif %15) yürürlükteki yönetmelikten
+// ve dağıtım şirketinin bağlantı şartlarından doğrulanmalı; değiştirilebilir parametredir.
+export const REACTIVE_LIMITS = { ind: 20, cap: 15 };
+
+/** Hedef cos φ için ulaşılabilecek endüktif oran (%) = 100·tanφ ve bu oranı sağlayan en düşük cos φ */
+export function cosForRatio(ratioPct) { return Math.cos(Math.atan(ratioPct / 100)); }
+
+/**
+ * Ölçülen (veya hedef) enerjilerle oran kontrolü.
+ * @param {object} o {Wa: aktif kWh, Wri: endüktif kVArh, Wrc: kapasitif kVArh, ind, cap: sınırlar %}
+ */
+export function reactiveCheck({ Wa, Wri = 0, Wrc = 0, ind = REACTIVE_LIMITS.ind, cap = REACTIVE_LIMITS.cap }) {
+  if (!(+Wa > 0)) return null;
+  const ri = (100 * (+Wri || 0)) / +Wa, rc = (100 * (+Wrc || 0)) / +Wa;
+  return { ri, rc, okInd: ri <= ind + 1e-9, okCap: rc <= cap + 1e-9, ind, cap, cosMinInd: cosForRatio(ind) };
+}

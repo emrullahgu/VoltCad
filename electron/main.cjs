@@ -16,6 +16,116 @@ function fileArg(argv) {
   return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
 }
 
+// ---------- Güvenilir yollar ----------
+// Oluşturucu (renderer) süreci diske yalnız kullanıcının bir dosya penceresinde seçtiği, dosya ilişkilendirmesiyle / komut
+// satırından açtığı ya da daha önce bu yollarla açılıp kaydedilmiş yollara yazabilir ve "son dosyalar"dan okuyabilir.
+// Liste userData/trusted-paths.json içinde saklanır. Başka bir yol için kaydetme isteği gelirse sessizce yazılmaz,
+// kullanıcıya kaydetme penceresi gösterilir.
+const TRUST_MAX = 200;
+const OPEN_EXT = /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i;
+const SAVE_EXT = /\.(dxf|vcad|svg|png|pdf|csv|lsp|scr|txt|json)$/i;
+const keyOf = (p) => { const r = path.resolve(String(p)); return process.platform === 'win32' ? r.toLowerCase() : r; };
+let trusted = null;
+const trustFile = () => path.join(app.getPath('userData'), 'trusted-paths.json');
+function loadTrusted() {
+  if (trusted) return trusted;
+  trusted = new Map();
+  try { for (const p of JSON.parse(fs.readFileSync(trustFile(), 'utf8'))) if (typeof p === 'string') trusted.set(keyOf(p), p); } catch { /* ilk çalışma */ }
+  return trusted;
+}
+function trust(p) {
+  if (!p) return;
+  const t = loadTrusted(), k = keyOf(p);
+  t.delete(k); t.set(k, path.resolve(p));
+  while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
+  try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); fs.writeFileSync(trustFile(), JSON.stringify([...t.values()])); } catch { /* yok say */ }
+}
+const isTrusted = (p) => typeof p === 'string' && loadTrusted().has(keyOf(p));
+
+// ---------- Dosya kilidi (checkout) ve dış değişiklik izleme ----------
+// Kilit dosyası yalnız açık çizimin YANINA (<çizim>.vclock) ve yalnız güvenilir yollar için yazılır/silinir;
+// oluşturucu süreç kilit yolunu kendisi veremez (bkz. electron/vclock.cjs, tests/checkout-ipc.test.js).
+const vclock = require('./vclock.cjs');
+const ME = vclock.identity({
+  user: (() => { try { return require('node:os').userInfo().username; } catch { return process.env.USERNAME || process.env.USER; } })(),
+  machine: require('node:os').hostname(), pid: process.pid, session: require('node:crypto').randomUUID(), app: 'VoltCAD',
+});
+const heldLocks = new Map(); // keyOf(çizim) → çizim yolu (bu oturumun kilitleri)
+let watched = null;          // {path, known, pending, notified, timer, listener}
+let beatTimer = null, lastBeat = 0;
+const beatSeen = new Map();  // başkalarının kalp atışı gözlemi (oturum → son beat): saat farkında canlı kilit bayat sayılmasın
+const lockTarget = (p) => (vclock.isLockable(p) && isTrusted(p) ? path.resolve(p) : null);
+const lockReply = (r) => ({ status: r.status, state: r.state, reason: r.reason, own: !!r.own, again: !!r.again, error: r.error, info: r.info || null, desc: r.info ? vclock.describe(r.info) : '', tookOver: r.tookOver || null, tookOverDesc: r.tookOver ? vclock.describe(r.tookOver) : '' });
+function sendFileEvent(ev) { try { if (win && !win.isDestroyed()) win.webContents.send('file-event', ev); } catch { /* pencere kapanıyor */ } }
+function heartbeat() {
+  lastBeat = Date.now();
+  for (const [k, p] of heldLocks) {
+    const r = vclock.refresh(fs, p, ME);
+    if (r.status === 'lost') { heldLocks.delete(k); sendFileEvent({ kind: 'lock-lost', path: p, info: r.info || null, desc: r.info ? vclock.describe(r.info) : 'Kilit dosyası bozuldu veya başkası tarafından değiştirildi' }); }
+  }
+  if (!heldLocks.size && beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+}
+function startBeat() { if (!beatTimer) { beatTimer = setInterval(heartbeat, vclock.BEAT_MS); beatTimer.unref?.(); } }
+function releaseAllLocks() { for (const p of heldLocks.values()) vclock.release(fs, p, ME); heldLocks.clear(); }
+function statNow(p) { try { return vclock.statOf(fs.statSync(p)); } catch { return null; } }
+/** İzlenen dosya diskte değiştiyse (ve değişiklik 0,7 sn durulduysa) oluşturucuya bir kez haber verir */
+function checkWatched() {
+  const w = watched;
+  if (!w) return;
+  const cur = statNow(w.path);
+  if (vclock.sameStat(cur, w.known)) { w.pending = null; w.notified = undefined; return; }
+  if (w.notified !== undefined && vclock.sameStat(cur, w.notified)) return; // bu durum zaten bildirildi
+  if (!w.pending || !vclock.sameStat(cur, w.pending.stat)) { // yazma sürüyor olabilir: durulmasını bekle
+    w.pending = { stat: cur }; clearTimeout(w.timer);
+    w.timer = setTimeout(checkWatched, 700); w.timer.unref?.();
+    return;
+  }
+  w.pending = null; w.notified = cur;
+  sendFileEvent({ kind: cur ? 'changed' : 'deleted', path: w.path, stat: cur, known: w.known });
+}
+function unwatch() { if (!watched) return; clearTimeout(watched.timer); try { fs.unwatchFile(watched.path, watched.listener); } catch { /* yok */ } watched = null; }
+/** Kendi kaydımız dış değişiklik sayılmaz */
+function noteSelfWrite(p) { if (watched && keyOf(watched.path) === keyOf(p)) { clearTimeout(watched.timer); watched.known = statNow(watched.path); watched.pending = null; watched.notified = undefined; } }
+/**
+ * Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null.
+ * Dönüş {target, approved}: approved, kullanıcının "Yine de kaydet" dediği bayat kilittir. Bu yalnız bir ön denetimdir
+ * (soru sorulurken kilit tutulmaz); asıl karar yazma anında vclock.guardedWrite içinde yeniden verilir.
+ */
+async function checkoutGuard(target, filters) {
+  for (let i = 0; target && i < 5; i++) {
+    if (!vclock.isLockable(target)) return { target, approved: null };
+    const info = vclock.readLock(fs, vclock.lockPathFor(target));
+    const c = vclock.classify(info, ME, { seen: beatSeen, key: path.resolve(target) });
+    if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
+      // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
+      const r = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: ['Yine de kaydet', 'Farklı kaydet…', 'İptal'], defaultId: 1, cancelId: 2, noLink: true, title: 'Bayat dosya kilidi',
+        message: `${path.basename(target)} için eski bir kilit var.`,
+        detail: `${vclock.describe(info)}
+
+Kilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.`,
+      });
+      if (r.response === 0) return { target, approved: info };
+      if (r.response !== 1) return null;
+      const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+      if (s.canceled || !s.filePath) return null;
+      target = s.filePath;
+      continue;
+    }
+    if (c.state !== 'foreign') return { target, approved: null };
+    const r = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['Farklı kaydet…', 'İptal'], defaultId: 0, cancelId: 1, noLink: true, title: 'Dosya kilitli',
+      message: `${path.basename(target)} başka biri tarafından düzenleniyor.`,
+      detail: `${vclock.describe(info)}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).`,
+    });
+    if (r.response !== 0) return null;
+    const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+    if (s.canceled || !s.filePath) return null;
+    target = s.filePath;
+  }
+  return null;
+}
+
 function readForRenderer(p) {
   const buf = fs.readFileSync(p);
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
@@ -25,7 +135,7 @@ let rendererReady = false;
 function sendOpen(p) {
   if (!p) return;
   if (!win || !rendererReady) { pendingFile = p; return; }
-  try { win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox('Dosya açılamadı', String(e.message || e)); }
+  try { trust(p); win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox('Dosya açılamadı', String(e.message || e)); }
 }
 
 function createWindow() {
@@ -43,6 +153,7 @@ function createWindow() {
     if (/^https?:\/\//.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
     return { action: 'allow' };
   });
+  win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
     const r = dialog.showMessageBoxSync(win, {
@@ -78,29 +189,49 @@ else {
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
+  process.on('exit', releaseAllLocks);
 }
 
 // ---------- IPC ----------
 ipcMain.handle('open-file', async (_e, filters) => {
   const r = await dialog.showOpenDialog(win, { title: 'Dosya aç', properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: 'Tüm dosyalar', extensions: ['*'] }] : [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'VoltCAD projesi', extensions: ['vcad'] }, { name: 'PDF / LISP / Script / Koordinat / Resim', extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
+  trust(r.filePaths[0]);
   return readForRenderer(r.filePaths[0]);
 });
 
+// "Son dosyalar": yalnız güvenilir listedeki yollar (kullanıcının daha önce açtığı / kaydettiği dosyalar) okunur
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i.test(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
   return null;
 });
 
 ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) => {
-  let target = p;
+  let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) ? p : null;
   if (!target) {
-    const r = await dialog.showSaveDialog(win, { title: 'Kaydet', defaultPath: defaultName, filters });
+    // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
+    const safeName = typeof defaultName === 'string' ? path.basename(defaultName) : undefined;
+    const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), path.basename(p)) : safeName;
+    const r = await dialog.showSaveDialog(win, { title: 'Kaydet', defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
   }
-  fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data));
-  return target;
+  // başkasının kilitlediği dosyanın üzerine yazılmaz: önce sorulur (checkoutGuard), sonra kilit yazma anında
+  // süreçler arası dışlama içinde yeniden denetlenir; arada kilit değiştiyse yeniden sorulur
+  for (let i = 0; i < 5; i++) {
+    const g = await checkoutGuard(target, filters);
+    if (!g) return null;
+    target = g.target;
+    const r = vclock.guardedWrite(fs, target, ME, () => fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data)),
+      { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
+    if (r.status === 'error') throw new Error(`Dosya kilidi denetlenemedi (${r.error}); kaydedilmedi.`);
+    if (r.status !== 'written') continue;
+    trust(target);
+    noteSelfWrite(target);
+    return target;
+  }
+  return null;
 });
 
 ipcMain.on('set-state', (_e, s) => { state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
@@ -111,3 +242,88 @@ ipcMain.handle('print-image', async (_e, { dataUrl, title }) => {
   await pw.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   pw.webContents.print({ printBackground: true }, () => pw.close());
 });
+
+// ---------- Dosya kilidi / dış değişiklik IPC ----------
+// Hepsi yalnız güvenilir (kullanıcının açtığı/kaydettiği) DWG/DXF/VCAD yollarında çalışır; kilit yolu burada türetilir.
+ipcMain.handle('lock-acquire', async (_e, p, opts) => {
+  const t = lockTarget(p);
+  if (!t) return { status: 'unsupported' };
+  if (!fs.existsSync(t)) return { status: 'error', error: 'ENOENT' };
+  const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true), seen: beatSeen, key: t });
+  if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); }
+  return lockReply(r);
+});
+ipcMain.handle('lock-release', async (_e, p) => {
+  const t = lockTarget(p);
+  if (!t || !heldLocks.has(keyOf(t))) return false;
+  heldLocks.delete(keyOf(t));
+  return vclock.release(fs, t, ME);
+});
+function lockStatus(t) {
+  const info = vclock.readLock(fs, vclock.lockPathFor(t));
+  const c = vclock.classify(info, ME, { seen: beatSeen, key: t });
+  return { status: 'ok', path: t, state: c.state, reason: c.reason, own: !!c.own, info, desc: info ? vclock.describe(info) : '', held: heldLocks.has(keyOf(t)) };
+}
+ipcMain.handle('lock-query', async (_e, p) => { const t = lockTarget(p); return t ? lockStatus(t) : { status: 'unsupported' }; });
+// WHOHAS: kullanıcı pencerede bir çizim seçer; yalnız yanındaki kilit okunur (çizim okunmaz, güvenilir listeye girmez)
+ipcMain.handle('lock-whohas', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Kimde? — kilit durumu sorulacak çizim', properties: ['openFile'], filters: [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf', 'vcad'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const t = path.resolve(r.filePaths[0]);
+  return vclock.isLockable(t) ? lockStatus(t) : { status: 'unsupported', path: t };
+});
+// Dış değişiklik izleme: tek dosya (açık çizim). Aynı yolla yeniden çağırmak diskteki durumu "bilinen" kabul eder; null izlemeyi bırakır.
+ipcMain.handle('watch-file', async (_e, p) => {
+  if (p == null) { unwatch(); return { ok: true }; }
+  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p)) return { ok: false };
+  const t = path.resolve(p);
+  if (watched && keyOf(watched.path) === keyOf(t)) { clearTimeout(watched.timer); watched.known = statNow(t); watched.pending = null; watched.notified = undefined; return { ok: true, stat: watched.known }; }
+  unwatch();
+  const w = { path: t, known: statNow(t), pending: null, notified: undefined, timer: null };
+  w.listener = () => checkWatched();
+  try { fs.watchFile(t, { interval: 2000, persistent: false }, w.listener); } catch { /* yalnız pencere odağında denetlenir */ }
+  watched = w;
+  return { ok: true, stat: w.known };
+});
+ipcMain.handle('check-file', async () => { checkWatched(); return watched ? { path: watched.path, known: watched.known, disk: statNow(watched.path) } : null; });
+// Diskteki sürümü yeniden yükle: yalnız izlenen dosya, mevcut 'open-file' kanalıyla oluşturucuya gönderilir
+ipcMain.handle('reload-file', async (_e, p) => {
+  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p) || !watched || keyOf(watched.path) !== keyOf(p) || !fs.existsSync(p)) return false;
+  try { win.webContents.send('open-file', readForRenderer(watched.path)); return true; } catch { return false; }
+});
+
+// ---------- Eklentiler (userData/plugins) ----------
+// Oluşturucu yalnız listeleyebilir ve imza doğrulatabilir; kurulum / kaldırma ana süreçte kullanıcıya sorularak yapılır,
+// hedef klasör eklenti kimliğinden / listelenen klasör adından türetilir (bkz. electron/plugins.cjs, docs/features/pluginhost.md).
+const plugfs = require('./plugins.cjs');
+const pluginRoot = () => path.join(app.getPath('userData'), 'plugins');
+ipcMain.handle('plugins-list', async () => {
+  const root = pluginRoot();
+  try { fs.mkdirSync(root, { recursive: true }); } catch { /* yok say */ }
+  return { root, plugins: plugfs.listPlugins(fs, root) };
+});
+ipcMain.handle('plugins-install', async (_e, req) => {
+  let r;
+  try { r = plugfs.checkInstall(req); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  const root = pluginRoot();
+  const exists = fs.existsSync(path.join(root, r.id));
+  const q = await dialog.showMessageBox(win, {
+    type: 'question', buttons: [exists ? 'Güncelle' : 'Kur', 'İptal'], defaultId: 1, cancelId: 1, noLink: true, title: 'Eklenti kurulumu',
+    message: `"${r.name}" ${r.version} eklentisi ${exists ? 'güncellensin' : 'kurulsun'} mu?`,
+    detail: `Kimlik: ${r.id}\nKlasör: ${path.join(root, r.id)}\n\nEklenti çalıştırılmadan önce istediği izinler ayrıca sorulur.`,
+  });
+  if (q.response !== 0) return { ok: false, canceled: true };
+  try { return { ok: true, path: plugfs.installPlugin(fs, root, req) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('plugins-remove', async (_e, dir, label) => {
+  const root = pluginRoot();
+  if (typeof dir !== 'string' || dir !== path.basename(dir) || !fs.existsSync(path.join(root, dir))) return { ok: false, error: 'Eklenti klasörü yok' };
+  const q = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Kaldır', 'İptal'], defaultId: 1, cancelId: 1, noLink: true, title: 'Eklentiyi kaldır',
+    message: `"${String(label || dir).slice(0, 80)}" eklentisi kaldırılsın mı?`, detail: `Silinecek klasör: ${path.join(root, dir)}`,
+  });
+  if (q.response !== 0) return { ok: false, canceled: true };
+  try { return { ok: plugfs.removePlugin(fs, root, dir) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('plugins-verify', async (_e, req) => plugfs.verifyEd25519(require('node:crypto'), req));
+ipcMain.handle('plugins-reveal', async () => { const root = pluginRoot(); try { fs.mkdirSync(root, { recursive: true }); } catch { /* yok */ } return shell.openPath(root); });

@@ -1,0 +1,768 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voltcad.local/schema/catalog-record-1.schema.json",
+  "title": "VoltCAD katalog kaydı v1",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "description",
+    "source"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$"
+    },
+    "kind": {
+      "enum": [
+        "MCB",
+        "RCBO",
+        "MCCB",
+        "ACB",
+        "FUSE",
+        "RCD",
+        "SPD",
+        "CONTACTOR",
+        "TERMINAL",
+        "CABLE",
+        "BUSWAY",
+        "TRAFO",
+        "GEN",
+        "UPS",
+        "ENCLOSURE",
+        "RAIL",
+        "DUCT",
+        "PLC",
+        "LUMINAIRE",
+        "SENSOR",
+        "PV_MODULE",
+        "PV_INVERTER",
+        "BATTERY",
+        "RECTIFIER",
+        "OTHER"
+      ]
+    },
+    "manufacturer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "partNo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "series": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "classification": {
+      "type": "object",
+      "properties": {
+        "etim": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^EC[0-9]{6}$"
+        },
+        "etimVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "eclass": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "irdi": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "value": {},
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "electrical": {
+      "type": "object",
+      "properties": {
+        "In": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "poles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "Ue": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Ui": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "f": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Icn_kA": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "Icu_kA": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "Ics_kA": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "Icw_kA": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "IdN_mA": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "rcdType": {
+          "enum": [
+            "AC",
+            "A",
+            "F",
+            "B"
+          ]
+        },
+        "std": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "S_mm2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "cores": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "mat": {
+          "enum": [
+            "Cu",
+            "Al"
+          ]
+        },
+        "insulation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "U0U": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conductorClass": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "R20_ohm_km": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "X_ohm_km": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Tmax_C": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Sr_kVA": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Ur_hv_kV": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Ur_lv_V": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "uk_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Pk_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "P0_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "vector": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cooling": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "P_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Uc_V": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "UcType": {
+          "enum": [
+            "AC",
+            "DC",
+            "ACDC"
+          ]
+        },
+        "auxNO": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "auxNC": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "utilCat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "trip": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "MCB",
+            "TM",
+            "ETU",
+            "FUSE",
+            "RCD"
+          ]
+        },
+        "params": {
+          "type": "object"
+        },
+        "tol": {
+          "type": "object"
+        },
+        "curve_points": {
+          "type": "object",
+          "properties": {
+            "lo": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "hi": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "hi_InGt32": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "unit": {
+              "enum": [
+                "A",
+                "xIn"
+              ]
+            }
+          }
+        },
+        "i2t": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "ipeak": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "tccRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "losses": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "Pv_W_per_pole_at_In": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "table": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "P0_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Pk_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "P_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "basis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "mech": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "W": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "H": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "D": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight_kg": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "module": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            }
+          }
+        },
+        "mountOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "clearance": {
+          "type": "object"
+        },
+        "drillPatterns": {
+          "type": "array"
+        },
+        "terminals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "dir": {
+                "type": "string"
+              },
+              "section": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        "model3d": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "functionTemplates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fnDef"
+        ],
+        "properties": {
+          "fnDef": {
+            "type": "string"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "main": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "accessories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partNo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "qty": {
+            "type": "number"
+          },
+          "desc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "commercial": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "maker": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "orderNo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gtin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "price": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "poz_no": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "photometry": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "pv": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "dc": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "ex": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "internalArc": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "Ip_kA": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "t_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "Ue": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "criteria": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "std": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "generic",
+            "user",
+            "import"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "typical": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

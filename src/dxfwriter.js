@@ -182,6 +182,7 @@ function writeEntity(w, e, blocks) {
       return;
     }
     case 'VIEWPORT': case 'XLINE': case 'RAY': case '3DSOLID': case 'REGION': case 'BODY': case 'OLE2FRAME': case 'OLEFRAME':
+      if (e.type === 'REGION' && Array.isArray(e.loops)) return writeExploded(w, e, blocks); // yerel bölge (src/region.js): sınır çizgileri
       return;
     default:
       return writeExploded(w, e, blocks);

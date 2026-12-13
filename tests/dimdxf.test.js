@@ -47,7 +47,7 @@ print(json.dumps({"err":[x.message for x in a.errors],"dims":out,"txt":ds.dxf.di
 test('DXF ölçüleri LibreDWG ile geri okunur ve bloklarıyla çizilir', async () => {
   const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
   const { normalizeLibredwg } = await import('../src/normalize.js');
-  const lib = await LibreDwg.create(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url).pathname);
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const doc = new CadDocument();
   doc.addEntities('d', [{ type: 'DIMENSION', _native: true, layer: '0', dimensionType: 0, rotationAngle: 0, subDefinitionPoint1: { x: 0, y: 0 }, subDefinitionPoint2: { x: 3000, y: 0 }, definitionPoint: { x: 3000, y: -400 }, text: '', ...props }]);
   const buf = Buffer.from(writeDxf2004(doc));

@@ -1,0 +1,650 @@
+// Çizim ve sürüm karşılaştırma (KARŞILAŞTIR / DWGCOMPARE) — kayıtlar, renkli kaplama, "Karşılaştır" sekmesi.
+// Saf mantık: src/compare.js (eşleme, sınıflandırma, bulut, "al" işlemleri, CSV), src/comparereport.js (PDF).
+//   COMPARE, DWGCOMPARE, KARSILASTIR, KARŞILAŞTIR              karşılaştırma diyaloğu (dosya ya da adlandırılmış sürüm)
+//   -COMPARE, -KARSILASTIR, -KARŞILAŞTIR                       komut satırı: [Dosya(F)/Sürüm(V)/Sonraki(N)/Önceki(P)/Al(A)/Bulut(B)/CSV(C)/PDF/Kapat(K)]
+//   COMPARECLOSE, KARSKAPAT                                    kaplamayı kapat
+//   COMPAREREVCLOUD, KARSBULUT                                 değişiklik kümelerine revizyon bulutu (tek geri alma adımı)
+//   COMPAREEXPORT, KARSRAPOR                                   rapor (CSV / PDF)
+//   COMPAREACCEPT, KARSAL                                      seçili nesnelerin (ya da odaktaki) değişikliğini karşı çizimden al
+// Sistem değişkenleri: VCCOMPARETOL (sayısal tolerans, 0 = otomatik), VCCOMPAREDIM (1: değişmeyenler soluk).
+// .vcad: belge kapsamlı "compare" verisi (ayarlar, son karşılaştırma özeti, eklenen bulutların UID'leri).
+// DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
+import {
+  registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
+  registerCommitHook, getSysvar, setSysvar, registry, getHost,
+} from '../ext-api.js';
+import {
+  compareDocs, acceptOps, revcloudEntities, compareCsv, summaryText, describeChange, entityLabel, fmtValue, docFromNative, panelsOfNative,
+  KINDS, KIND_LABEL, KIND_COLOR, MATCH_LABEL, PROP_GROUPS, COMPARE_DEFAULTS,
+} from '../compare.js';
+import { buildComparePdf } from '../comparereport.js';
+import { CadDocument } from '../document.js';
+import { applyOps, makeVarAdapter, describe } from '../ops.js';
+import { decodeVcad, isZip } from '../vcadfile.js';
+import { idbStore, memoryStore } from '../histstore.js';
+import { listVersionsFor, loadVersion } from '../versions.js';
+import { ensureUid } from '../uid.js';
+import { restoreFromDxf, parseXdataValues, voltcadXdata } from '../dxfcompat.js';
+import { applyPassthrough, tagsToXdataValues } from '../dxfpass.js';
+import { applyDxfUids } from '../uiddxf.js';
+
+const H = () => getHost();
+const model = () => H()?.modelDoc || H()?.doc;
+const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
+const up = (s) => String(s ?? '').trim().toUpperCase().replace(/^[_.]+/, '').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+
+// ---------------- Durum ----------------
+const S = {
+  other: null,        // karşı belge (CadDocument, salt okunur)
+  otherPanels: null,  // karşı pano projesi
+  src: null,          // {kind: 'file'|'version', name, path?, id?, t?}
+  res: null,          // compareDocs sonucu
+  opts: { reverse: false, ignore: [], proximity: true, handles: true },
+  filter: new Set(KINDS),
+  focus: 0,           // odaktaki değişiklik no (it.n)
+  ghost: true,        // değişen nesnelerin karşı hâli kesikli
+  stale: false,
+  clouds: new Set(),  // bu karşılaştırmanın eklediği revizyon bulutlarının UID'leri (karşılaştırmaya girmez)
+  saved: null,        // .vcad'den okunan son karşılaştırma özeti
+};
+
+registerSysvar('VCCOMPARETOL', {
+  init: 0, type: 'real', desc: 'Karşılaştırma sayısal toleransı (çizim birimi; 0 = otomatik)',
+  normalize: (v) => { const n = Number(v); if (!(Number.isFinite(n) && n >= 0)) throw new Error('VCCOMPARETOL sıfır ya da pozitif olmalı'); return n; },
+  onChange: () => { if (S.res) schedule(0); },
+});
+registerSysvar('VCCOMPAREDIM', {
+  init: 1, type: 'int', desc: 'Karşılaştırma kaplamasında değişmeyen nesneler soluk (1) / normal (0)',
+  normalize: (v) => { const n = Number(v); if (n !== 0 && n !== 1) throw new Error('VCCOMPAREDIM 0 ya da 1 olmalı'); return n; },
+  onChange: () => H()?.renderer?.request?.(),
+});
+
+// ---------------- .vcad kalıcılığı ----------------
+registerNativeHook({
+  key: 'compare',
+  save: () => {
+    const last = S.res ? { source: S.src?.name || '', kind: S.src?.kind || '', t: Date.now(), stats: S.res.stats, summary: summaryText(S.res) } : S.saved?.last;
+    const clouds = [...S.clouds];
+    const def = !S.opts.reverse && !S.opts.ignore.length && S.opts.proximity && S.opts.handles;
+    if (!last && !clouds.length && def) return undefined;
+    return { v: 1, opts: { ...S.opts, ignore: [...S.opts.ignore] }, last: last || null, clouds };
+  },
+  load: (doc, data) => {
+    S.loadedNative = true; // 'load' olayında ayarlar sıfırlanmasın
+    if (!data || typeof data !== 'object') { S.saved = null; S.clouds = new Set(); return; }
+    S.saved = data;
+    if (data.opts && typeof data.opts === 'object') {
+      S.opts = { reverse: !!data.opts.reverse, proximity: data.opts.proximity !== false, handles: data.opts.handles !== false, ignore: Array.isArray(data.opts.ignore) ? data.opts.ignore.filter((x) => typeof x === 'string') : [] };
+    }
+    S.clouds = new Set(Array.isArray(data.clouds) ? data.clouds.filter((x) => typeof x === 'string') : []);
+  },
+});
+
+// ---------------- Karşılaştırma ----------------
+function runCompare() {
+  const m = model();
+  if (!m || !S.other) return null;
+  const clouds = S.clouds;
+  S.res = compareDocs(m, S.other, {
+    ...COMPARE_DEFAULTS, ...S.opts, tol: Number(getSysvar('VCCOMPARETOL', 0)) || 0,
+    panelsA: H()?.project?.() ?? null, panelsB: S.otherPanels,
+    filterA: clouds.size ? (e) => !clouds.has(e?.uid) : null,
+  });
+  S.stale = false;
+  if (S.focus && !S.res.items.some((it) => it.n === S.focus)) S.focus = 0;
+  H()?.renderer?.request?.();
+  refreshPalette();
+  return S.res;
+}
+let timer = 0;
+function schedule(ms = 250) {
+  clearTimeout(timer);
+  S.stale = true;
+  timer = setTimeout(() => { try { runCompare(); } catch (err) { console.warn('Karşılaştırma', err); } }, ms);
+}
+function closeCompare(silent = false) {
+  clearTimeout(timer);
+  const had = !!S.res;
+  S.other = null; S.otherPanels = null; S.res = null; S.src = null; S.focus = 0; S.stale = false;
+  H()?.renderer?.request?.();
+  refreshPalette();
+  if (had && !silent) msg('Karşılaştırma kapatıldı');
+}
+
+/** Karşı belgeyi kurar ve karşılaştırır */
+async function startWith(src, other, panels) {
+  const m = model();
+  if (!m) return;
+  S.other = other; S.otherPanels = panels; S.src = src; S.focus = 0;
+  const t0 = Date.now();
+  runCompare();
+  openPalette();
+  const r = S.res;
+  msg(`Karşılaştırma (${src.name}): ${summaryText(r)} — ${((Date.now() - t0) / 1000).toFixed(1)} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.${r.handlesUnrelated ? ' Tutamaçlar ilişkisiz: tutamaç eşlemesi kullanılmadı.' : ''}`);
+}
+
+// ---------------- Dosya / sürüm okuma ----------------
+function busy(on, text = 'Yükleniyor…') {
+  if (typeof document === 'undefined') return;
+  document.querySelector('#busy')?.classList.toggle('on', on);
+  const t = document.querySelector('#busyText'); if (t && on) t.textContent = text;
+}
+function decodeText(buffer) {
+  const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch { return new TextDecoder('windows-1254').decode(u8); }
+}
+async function pickFile() {
+  const dk = typeof window !== 'undefined' ? window.desktop : null;
+  if (dk?.openFile) { const r = await dk.openFile([{ name: 'Çizim / VoltCAD projesi', extensions: ['dwg', 'dxf', 'vcad'] }]); return r ? { name: r.name, path: r.path || null, data: r.data } : null; }
+  if (typeof document === 'undefined') return null;
+  return new Promise((res) => {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = '.dwg,.dxf,.vcad';
+    i.onchange = async () => { const f = i.files?.[0]; res(f ? { name: f.name, path: null, data: await f.arrayBuffer() } : null); };
+    i.click();
+  });
+}
+async function readPath(p) {
+  const dk = typeof window !== 'undefined' ? window.desktop : null;
+  if (!dk?.openPath) throw new Error('Dosya yolu yalnız masaüstü sürümünde okunabilir — boş bırakıp dosya seçin');
+  const r = await dk.openPath(p);
+  if (!r?.data) throw new Error('Dosya okunamadı: ' + p);
+  return { name: r.name || String(p).split(/[\\/]/).pop(), path: r.path || p, data: r.data };
+}
+/** Dosyadan karşı belge: DWG/DXF (ayrıştırıcı işçi) ya da .vcad */
+async function otherFromFile(f) {
+  const ext = (f.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  const buf = f.data instanceof ArrayBuffer ? f.data : f.data?.buffer ? f.data.buffer.slice(f.data.byteOffset, f.data.byteOffset + f.data.byteLength) : f.data;
+  if (ext === 'vcad') {
+    const u8 = new Uint8Array(buf);
+    const pack = decodeVcad(isZip(u8) ? u8 : decodeText(u8));
+    const o = pack.obj;
+    if (o?.format !== 'voltcad') throw new Error('VoltCAD proje dosyası değil');
+    return { doc: docFromNative(o, f.name), panels: panelsOfNative(o) };
+  }
+  if (ext !== 'dwg' && ext !== 'dxf') throw new Error('Yalnız .dwg, .dxf ve .vcad dosyaları karşılaştırılabilir');
+  const app = H()?.app;
+  if (!app?.parseCad) throw new Error('DWG/DXF ayrıştırıcısı hazır değil');
+  const res = await app.parseCad(f.name, buf.slice(0));
+  const d = new CadDocument();
+  loadQuiet(d, res.db, f.name, await compareLoadSteps());
+  return { doc: d, panels: null };
+}
+/**
+ * Karşı belge için yükleme adımları: yalnız içeriği geri kuran saf işlevler (gerçek açılıştaki kanca sırasıyla: dxfcompat →
+ * dxfpass → region → vcad2). Genel registerLoadHook kancaları ÇALIŞMAZ: onlar açılan çizimi "geçerli çizim" sayar (standart
+ * denetimi izleme belgesi, dış başvuru çözümü, sayım tablosu yenileme, "DXF kayıpsızlığı / uyumluluğu" iletileri, son yükleme
+ * özetleri); karşılaştırma belgesi salt okunurdur ve başka eklentilerin durumunu değiştirmemelidir.
+ */
+async function compareLoadSteps() {
+  // bölge geri kurulumu eklenti modülünde; dinamik içe aktarım (main.js'teki eklenti yükleme sırası değişmesin)
+  let restoreRegions = null;
+  try { ({ restoreRegions } = await import('./region.js')); } catch { /* bölge eklentisi yok */ }
+  const voltcad = (doc) => (e, tags) => { // ext/dxfpass.js applyVoltcad ile aynı: VOLTCAD XDATA alanları nesneye
+    const v = parseXdataValues(tagsToXdataValues(tags));
+    for (const f of registry.xdataFields || []) if (v.has(f.key)) { try { f.set(e, v.get(f.key), doc); } catch { /* yok say */ } }
+    for (const k of ['_circuit', '_circuitLabel', '_autoScale', '_state']) if (typeof v.get(k) === 'string') e[k] = v.get(k);
+  };
+  return [
+    (db, doc) => restoreFromDxf(db, doc),
+    (db, doc) => applyPassthrough(db, doc, { voltcad: voltcad(doc) }),
+    (db, doc) => restoreRegions?.(db, doc),
+    (db, doc) => applyDxfUids(db, doc, (e) => voltcadXdata(e, false)),
+  ];
+}
+/** doc.load, genel yükleme kancaları yerine verilen adımlarla (eşzamanlı; kanca listesi hemen geri konur) */
+function loadQuiet(doc, db, name, steps) {
+  const saved = registry.loadHooks;
+  registry.loadHooks = steps;
+  try { doc.load(db, name); } finally { registry.loadHooks = saved; }
+}
+async function compareFile(f) {
+  if (!f) return;
+  if (H()?.app?.inLayout) { msg('Karşılaştırma model alanında yapılır — Model sekmesine geçin', true); return; }
+  busy(true, `${f.name} karşılaştırma için okunuyor…`);
+  try {
+    const { doc, panels } = await otherFromFile(f);
+    busy(true, 'Karşılaştırılıyor…');
+    await new Promise((r) => setTimeout(r, 16));
+    await startWith({ kind: 'file', name: f.name, path: f.path || null }, doc, panels);
+  } catch (err) { console.error(err); msg('Karşılaştırılamadı: ' + err.message, true); } finally { busy(false); }
+}
+
+let storeP = null;
+function versionStore() {
+  if (storeP) return storeP;
+  storeP = (async () => {
+    if (typeof globalThis.indexedDB === 'undefined') return memoryStore();
+    const s = idbStore();
+    try { await s.keys('versions', 'm/'); return s; } catch { return memoryStore(); }
+  })();
+  return storeP;
+}
+const docKey = () => { const d = model(); return d ? ensureUid(d) : ''; };
+const docName = () => H()?.app?.fileName || model()?.name || '';
+async function listMyVersions() { return listVersionsFor(await versionStore(), docKey(), docName()); }
+async function compareVersion(meta) {
+  if (!meta) return;
+  if (H()?.app?.inLayout) { msg('Karşılaştırma model alanında yapılır — Model sekmesine geçin', true); return; }
+  busy(true, `"${meta.name}" sürümü okunuyor…`);
+  try {
+    const native = await loadVersion(await versionStore(), meta.id);
+    await startWith({ kind: 'version', name: `Sürüm: ${meta.name}`, id: meta.id, t: meta.t }, docFromNative(native, meta.name), panelsOfNative(native));
+  } catch (err) { console.error(err); msg('Sürüm karşılaştırılamadı: ' + err.message, true); } finally { busy(false); }
+}
+async function findVersion(q) {
+  const list = await listMyVersions();
+  const s = String(q ?? '').trim();
+  return list.find((m) => m.id === s) || list.find((m) => m.name === s) || list.find((m) => m.name.toLocaleLowerCase('tr') === s.toLocaleLowerCase('tr')) || null;
+}
+
+// ---------------- Diyalog ----------------
+async function compareDialog() {
+  const h0 = H();
+  if (!h0 || !model()) return;
+  if (h0.app?.inLayout) { msg('Karşılaştırma model alanında yapılır — Model sekmesine geçin', true); return; }
+  const { h } = h0;
+  const versions = await listMyVersions().catch(() => []);
+  const r = await h0.openDlg((f, resolve, close) => {
+    const srcFile = h('input', { type: 'radio', name: 'cmpsrc', value: 'file', checked: true });
+    const srcVer = h('input', { type: 'radio', name: 'cmpsrc', value: 'version', checked: false, disabled: !versions.length });
+    const sel = h('select', { disabled: !versions.length, onchange: () => { srcVer.checked = true; } },
+      ...versions.slice().reverse().map((m) => h('option', { value: m.id }, `${m.name} — ${new Date(m.t).toLocaleString('tr-TR')}${m.user ? ' · ' + m.user : ''}`)));
+    const dir = h('select', {},
+      h('option', { value: '0', selected: !S.opts.reverse }, 'Karşı çizim ESKİ (referans): yalnız geçerli çizimde olan = eklendi'),
+      h('option', { value: '1', selected: !!S.opts.reverse }, 'Karşı çizim YENİ: yalnız karşı çizimde olan = eklendi'));
+    const tol = h('input', { type: 'number', min: '0', step: 'any', value: String(getSysvar('VCCOMPARETOL', 0) || 0) });
+    const prox = h('input', { type: 'checkbox', checked: S.opts.proximity !== false });
+    const hand = h('input', { type: 'checkbox', checked: S.opts.handles !== false });
+    const ig = PROP_GROUPS.map((g) => ({ g, el: h('input', { type: 'checkbox', checked: S.opts.ignore.includes(g.key) }) }));
+    const ok = () => {
+      const o = {
+        src: srcVer.checked ? 'version' : 'file', vid: sel.value,
+        opts: { reverse: dir.value === '1', proximity: prox.checked, handles: hand.checked, ignore: ig.filter((x) => x.el.checked).map((x) => x.g.key) },
+        tol: Math.max(0, Number(tol.value) || 0),
+      };
+      resolve(o); close();
+    };
+    f.append(h('h2', {}, 'Çizim karşılaştır (DWGCOMPARE)'),
+      h('p', { class: 'muted' }, 'Geçerli çizimin model alanı başka bir DWG/DXF/.vcad dosyası ya da bu çizimin adlandırılmış bir sürümüyle karşılaştırılır. Eşleme sırası: UID → tutamaç → içerik özeti → geometri / konum. Çizim değişmez; "Al" ile tek tek ya da toplu alınır (U ile geri alınır).'),
+      h('label', { class: 'chk' }, srcFile, 'Dosya (DWG / DXF / .vcad) — tamam deyince seçilir'),
+      h('label', { class: 'chk' }, srcVer, `Adlandırılmış sürüm${versions.length ? '' : ' (bu çizimin kayıtlı sürümü yok — SURUM)'}`),
+      versions.length ? sel : null,
+      h('label', {}, 'Yön', dir),
+      h('div', { class: 'row' }, h('label', {}, 'Tolerans (0 = otomatik)', tol)),
+      h('label', { class: 'chk', title: 'Kimliği eşleşmeyen nesneleri aynı şekil (taşınmış) ya da yakın konum ile eşle' }, prox, 'Geometrik yakınlıkla eşle (taşındı / değişti)'),
+      h('label', { class: 'chk', title: 'DWG/DXF tutamaçlarıyla eşle (aynı kökten gelen dosyalar)' }, hand, 'Tutamaçla (handle) eşle'),
+      h('div', { class: 'muted' }, 'Yok sayılan özellikler:'),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, ...ig.map((x) => h('label', { class: 'chk' }, x.el, x.g.label))),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+        h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Karşılaştır')));
+  });
+  if (!r) return;
+  S.opts = r.opts;
+  try { setSysvar('VCCOMPARETOL', r.tol); } catch { /* yok say */ }
+  if (r.src === 'version') { await compareVersion(versions.find((m) => m.id === r.vid)); return; }
+  await compareFile(await pickFile());
+}
+
+// ---------------- Kaplama ----------------
+const MAX_DRAW = 20000;
+function strokePrims(ctx, r, prims) {
+  const path = new Path2D();
+  const texts = [];
+  for (const p of prims || []) {
+    const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
+    for (const g of rings) {
+      if (!g || g.length < 2) continue;
+      const [a, b] = r.toScreen(g[0], g[1]); path.moveTo(a, b);
+      for (let i = 2; i < g.length; i += 2) { const [x, y] = r.toScreen(g[i], g[i + 1]); path.lineTo(x, y); }
+      if (p.closed) path.closePath();
+    }
+    if (p.t === 'text' && p.str) texts.push(p);
+  }
+  ctx.stroke(path);
+  for (const p of texts) {
+    const [x, y] = r.toScreen(p.x, p.y);
+    const px = (p.h / 0.716) * r.view.s;
+    if (px < 2 || px > 2000) continue;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-(p.rot || 0)); ctx.font = `${px}px Arial, sans-serif`; ctx.fillText(p.str, 0, 0); ctx.restore();
+  }
+}
+function drawOverlay(ctx, r) {
+  const res = S.res;
+  const h0 = H();
+  if (!res || r.layout || h0?.app?.inLayout) return;
+  const m = model();
+  if (!m) return;
+  const [vx0, vy1] = r.toWorld(0, 0), [vx1, vy0] = r.toWorld(r.W, r.H);
+  const inView = (b) => b && b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1;
+  ctx.save();
+  if (Number(getSysvar('VCCOMPAREDIM', 1)) === 1) { ctx.fillStyle = r.darkBg ? 'rgba(18,20,24,.6)' : 'rgba(255,255,255,.65)'; ctx.fillRect(0, 0, r.W, r.H); }
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  let n = 0;
+  for (const it of res.items) {
+    if (!S.filter.has(it.kind) || !inView(it.bbox)) continue;
+    if (++n > MAX_DRAW) break;
+    const col = KIND_COLOR[it.kind];
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    if (it.b && S.other && (!it.a || S.ghost)) {
+      const ib = S.other.items.get(it.b.id);
+      if (ib) { ctx.globalAlpha = it.a ? 0.55 : 0.95; ctx.lineWidth = it.a ? 1.2 : 2; ctx.setLineDash([6, 4]); strokePrims(ctx, r, ib.prims); }
+    }
+    if (it.a) {
+      const ia = m.items.get(it.a.id);
+      if (ia) { ctx.globalAlpha = 1; ctx.lineWidth = 2.2; ctx.setLineDash([]); strokePrims(ctx, r, ia.prims); }
+    }
+    if (it.kind === 'moved' && it.a?.bbox && it.b?.bbox) {
+      const pa = r.toScreen((it.a.bbox[0] + it.a.bbox[2]) / 2, (it.a.bbox[1] + it.a.bbox[3]) / 2), pb = r.toScreen((it.b.bbox[0] + it.b.bbox[2]) / 2, (it.b.bbox[1] + it.b.bbox[3]) / 2);
+      const L = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
+      if (L > 8) {
+        ctx.globalAlpha = 0.9; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(pb[0], pb[1]); ctx.lineTo(pa[0], pa[1]); ctx.stroke();
+        const ux = (pa[0] - pb[0]) / L, uy = (pa[1] - pb[1]) / L;
+        ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pa[0] - 9 * ux + 4 * uy, pa[1] - 9 * uy - 4 * ux); ctx.lineTo(pa[0] - 9 * ux - 4 * uy, pa[1] - 9 * uy + 4 * ux); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+  const f = S.focus ? res.items.find((it) => it.n === S.focus) : null;
+  if (f?.bbox) {
+    const [a, b] = r.toScreen(f.bbox[0], f.bbox[3]), [c, d] = r.toScreen(f.bbox[2], f.bbox[1]);
+    ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = r.darkBg ? '#ffffff' : '#000000';
+    ctx.strokeRect(Math.min(a, c) - 6, Math.min(b, d) - 6, Math.abs(c - a) + 12, Math.abs(d - b) + 12);
+  }
+  // gösterge
+  ctx.globalAlpha = 0.92; ctx.setLineDash([]); ctx.font = '12px system-ui, sans-serif';
+  const s = res.stats;
+  const parts = KINDS.filter((k) => s[k]).map((k) => [k, `${KIND_LABEL[k]} ${s[k]}`]);
+  let x = 10;
+  const y = r.H - 12;
+  ctx.fillStyle = r.darkBg ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.8)';
+  const w = 24 + parts.reduce((t, [, txt]) => t + ctx.measureText(txt).width + 22, 0) + ctx.measureText('KARŞILAŞTIR').width;
+  ctx.fillRect(4, y - 14, Math.min(w, r.W - 8), 20);
+  ctx.fillStyle = r.darkBg ? '#fff' : '#000'; ctx.fillText(S.stale ? 'KARŞILAŞTIR…' : 'KARŞILAŞTIR', x, y); x += ctx.measureText('KARŞILAŞTIR').width + 14;
+  for (const [k, txt] of parts) { ctx.fillStyle = KIND_COLOR[k]; ctx.fillRect(x, y - 9, 10, 10); ctx.fillStyle = r.darkBg ? '#fff' : '#000'; ctx.fillText(txt, x + 14, y); x += ctx.measureText(txt).width + 22; }
+  ctx.restore();
+}
+
+// ---------------- Gezinme, al, bulut, rapor ----------------
+function visibleItems() { return S.res ? S.res.items.filter((it) => S.filter.has(it.kind)) : []; }
+function focusItem(it, { zoom = true } = {}) {
+  const h0 = H();
+  if (!it || !h0) return;
+  S.focus = it.n;
+  const m = model();
+  if (zoom && it.bbox && !h0.app?.inLayout) {
+    const b = it.bbox, d = Math.max(b[2] - b[0], b[3] - b[1]);
+    const pad = Math.max(d * 0.6, (S.res?.diag || 1) * 0.01, 1e-6);
+    h0.renderer.zoomBox([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], 0.05);
+  }
+  const ed = h0.editor;
+  if (ed && ed.doc === m) {
+    ed.sel.clear();
+    if (it.a?.id != null && m.items.has(it.a.id)) ed.sel.add(it.a.id);
+    ed.selectionChanged?.();
+  }
+  h0.renderer?.request?.();
+  refreshPalette();
+  msg(`${it.n}/${S.res.items.length} · ${KIND_LABEL[it.kind]} · ${entityLabel(it)} (${it.layer})${it.by ? ` · eşleme: ${MATCH_LABEL[it.by]}` : ''}${describeChange(it) ? ' — ' + describeChange(it) : ''}`);
+}
+function step(dir) {
+  const list = visibleItems();
+  if (!list.length) { msg('Gösterilecek fark yok', true); return; }
+  let i = list.findIndex((it) => it.n === S.focus);
+  i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
+  focusItem(list[i]);
+}
+/** Değişiklikleri karşı çizimden alır (tek geri alma adımı) */
+function acceptItems(items) {
+  const h0 = H(), m = model();
+  if (!S.res || !S.other || !m) { msg('Önce karşılaştırma yapın (KARSILASTIR)', true); return false; }
+  if (h0.app?.inLayout) { msg('Model sekmesine geçin', true); return false; }
+  const list = items.filter(Boolean);
+  if (!list.length) { msg('Alınacak değişiklik yok', true); return false; }
+  const ops = acceptOps(list, m, S.other);
+  const r = applyOps(m, ops, { label: `Karşılaştır: ${list.length === 1 ? 'değişikliği al' : list.length + ' değişikliği al'}`, cmd: 'COMPARE', vars: makeVarAdapter(m, registry.sysvars, setSysvar), currentLayer: h0.editor?.currentLayer });
+  if (!r.ok) { msg('Alınamadı: ' + r.errors.slice(0, 3).map((e) => e.message).join(' · '), true); return false; }
+  h0.editor?.sel?.clear?.(); h0.editor?.selectionChanged?.();
+  h0.renderLayers?.();
+  runCompare(); // değişiklik kancası da tetikler; liste hemen güncellensin
+  msg(r.noop ? 'Değişiklik zaten aynı' : `Karşı çizimden alındı (${describe(r.summary)}) — geri almak için U`);
+  return true;
+}
+function acceptSelection() {
+  const h0 = H(), ed = h0?.editor;
+  if (!S.res) { msg('Önce karşılaştırma yapın (KARSILASTIR)', true); return; }
+  const sel = new Set(ed?.doc === model() ? ed.sel : []);
+  let list = sel.size ? S.res.items.filter((it) => it.a?.id != null && sel.has(it.a.id)) : [];
+  if (!list.length && S.focus) list = S.res.items.filter((it) => it.n === S.focus);
+  if (!list.length) { msg('Seçili nesnelerde fark yok — listeden bir değişiklik seçin ya da farkı olan nesneleri seçin', true); return; }
+  acceptItems(list);
+}
+async function acceptAllVisible() {
+  const list = visibleItems();
+  if (!list.length) { msg('Alınacak değişiklik yok', true); return; }
+  const ok = await H().confirm('Tümünü al', `Süzgeçteki ${list.length} değişiklik karşı çizimdeki hâline getirilecek (eklenenler silinir, silinenler eklenir, değişenler değiştirilir). Tek geri alma adımıdır.`, 'Tümünü al');
+  if (ok) acceptItems(list);
+}
+function addClouds() {
+  const h0 = H(), m = model();
+  if (!S.res) { msg('Önce karşılaştırma yapın (KARSILASTIR)', true); return; }
+  if (h0.app?.inLayout) { msg('Model sekmesine geçin', true); return; }
+  const items = visibleItems().filter((it) => it.bbox);
+  if (!items.length) { msg('Bulut eklenecek fark yok', true); return; }
+  const layer = h0.app?.markupLayer || 'REVİZYON';
+  const ents = revcloudEntities(items, { layer });
+  const ops = [];
+  if (!m.layers.has(layer)) ops.push({ op: 'layer', name: layer, props: { color: '#ff0000' } });
+  for (const e of ents) ops.push({ op: 'add', entity: e });
+  const r = applyOps(m, ops, { label: 'Karşılaştırma revizyon bulutları', cmd: 'COMPAREREVCLOUD', vars: makeVarAdapter(m, registry.sysvars, setSysvar), currentLayer: h0.editor?.currentLayer });
+  if (!r.ok) { msg('Bulut eklenemedi: ' + r.errors.slice(0, 2).map((e) => e.message).join(' · '), true); return; }
+  for (const u of r.summary.added) S.clouds.add(u);
+  h0.renderLayers?.();
+  runCompare();
+  msg(`${ents.length} revizyon bulutu eklendi (katman: ${layer}; ${items.length} değişiklik) — geri almak için U`);
+}
+const baseName = (s) => String(s || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '').replace(/[<>\\/":;?*|=,`]/g, '_');
+async function exportCsv() {
+  if (!S.res) { msg('Önce karşılaştırma yapın (KARSILASTIR)', true); return; }
+  const text = compareCsv(S.res, { meta: { a: docName(), b: S.src?.name || '' } });
+  await H().saveBlob(`${baseName(docName())}_karsilastirma.csv`, text, 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
+}
+async function exportPdf() {
+  if (!S.res) { msg('Önce karşılaştırma yapın (KARSILASTIR)', true); return; }
+  try {
+    const bytes = await buildComparePdf(S.res, { a: docName(), b: S.src?.name || '', user: getSysvar('LOGINNAME', '') || '' });
+    await H().saveBlob(`${baseName(docName())}_karsilastirma.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+  } catch (err) { console.error(err); msg('PDF raporu oluşturulamadı: ' + err.message, true); }
+}
+
+// ---------------- Palet ("Karşılaştır" sekmesi) ----------------
+let tabEl = null, refreshTimer = 0;
+const visible = () => tabEl && tabEl.isConnected && !tabEl.classList.contains('hidden');
+function refreshPalette() {
+  if (!visible()) return;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => { if (visible()) renderPalette(tabEl); }, 60);
+}
+function openPalette() {
+  if (typeof document === 'undefined') return;
+  const b = document.querySelector('.tab[data-tab="x-compare"]');
+  if (b) b.click(); else refreshPalette();
+}
+const MAX_ROWS = 1500;
+function renderPalette(el) {
+  tabEl = el;
+  const h0 = H();
+  if (!h0) return;
+  const { h } = h0;
+  const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
+  el.replaceChildren();
+  const res = S.res;
+  if (!res) {
+    el.append(
+      h('p', { class: 'muted' }, 'Geçerli çizimi başka bir DWG/DXF/.vcad dosyası ya da adlandırılmış sürümüyle karşılaştırın. Farklar renkli kaplamayla gösterilir; her fark tek tıkla karşı çizimden alınabilir.'),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, btn('Karşılaştır…', 'KARSILASTIR / DWGCOMPARE', () => h0.editor.run('COMPARE'), 'btn small primary')),
+      S.saved?.last ? h('p', { class: 'muted' }, `Son karşılaştırma: ${S.saved.last.source || '—'} (${S.saved.last.t ? new Date(S.saved.last.t).toLocaleString('tr-TR') : ''}) — ${S.saved.last.summary || ''}`) : null);
+    return;
+  }
+  const s = res.stats;
+  el.append(
+    h('div', { class: 'muted' }, `Karşı: ${S.src?.name || '—'} · ${res.reverse ? 'karşı yeni' : 'karşı eski'} · tolerans ${fmtValue(res.tol)}${S.stale ? ' · güncelleniyor…' : ''}`),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:4px 0' },
+      ...KINDS.map((k) => h('button', {
+        class: S.filter.has(k) ? 'btn small primary' : 'btn small', type: 'button', title: `${KIND_LABEL[k]}: göster / gizle`,
+        style: `border-left:4px solid ${KIND_COLOR[k]}`,
+        onclick: () => { if (S.filter.has(k)) S.filter.delete(k); else S.filter.add(k); h0.renderer.request(); renderPalette(el); },
+      }, `${KIND_LABEL[k]} ${s[k]}`))),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
+      btn('◀', 'Önceki fark', () => step(-1)), btn('▶', 'Sonraki fark', () => step(1)),
+      btn('Yenile', 'Yeniden karşılaştır', () => runCompare()),
+      btn('Bulut', 'Görünen farkların kümelerine revizyon bulutu ekle (COMPAREREVCLOUD)', () => addClouds()),
+      btn('Tümünü al', 'Süzgeçteki tüm farkları karşı çizimden al (tek geri alma adımı)', () => acceptAllVisible()),
+      btn('CSV', 'CSV raporu', () => exportCsv()), btn('PDF', 'PDF raporu', () => exportPdf()),
+      btn('Kapat', 'Karşılaştırmayı kapat (COMPARECLOSE)', () => closeCompare())),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin:4px 0' },
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: Number(getSysvar('VCCOMPAREDIM', 1)) === 1, onchange: (e) => { setSysvar('VCCOMPAREDIM', e.target.checked ? 1 : 0); } }), 'Değişmeyenleri soluklaştır'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: S.ghost, onchange: (e) => { S.ghost = e.target.checked; h0.renderer.request(); } }), 'Değişenlerin karşı hâli (kesikli)')),
+    h('div', { class: 'muted' }, summaryText(res)));
+  const list = visibleItems();
+  const box = h('div', { style: 'overflow:auto;max-height:52vh;border-top:1px solid rgba(128,128,128,.3);margin-top:4px' });
+  for (const it of list.slice(0, MAX_ROWS)) {
+    const focused = it.n === S.focus;
+    const row = h('div', {
+      style: `display:flex;gap:6px;align-items:flex-start;padding:3px 4px;border-left:4px solid ${KIND_COLOR[it.kind]};cursor:pointer;${focused ? 'background:rgba(77,163,255,.18)' : ''}`,
+      title: 'Yakınlaştır ve seç', onclick: () => focusItem(it),
+    },
+    h('div', { style: 'flex:1;min-width:0' },
+      h('div', {}, `${it.n}. ${KIND_LABEL[it.kind]} · ${entityLabel(it)} · ${it.layer}`),
+      describeChange(it) ? h('div', { class: 'muted', style: 'font-size:11px;overflow-wrap:anywhere' }, describeChange(it)) : null),
+    h('button', { class: 'btn small', type: 'button', title: 'Bu değişikliği karşı çizimden al (U ile geri alınır)', onclick: (e) => { e.stopPropagation(); acceptItems([it]); } }, 'Al'));
+    box.append(row);
+  }
+  if (list.length > MAX_ROWS) box.append(h('div', { class: 'muted' }, `… ${list.length - MAX_ROWS} fark daha (CSV raporunda tam liste)`));
+  if (!list.length) box.append(h('div', { class: 'muted' }, res.items.length ? 'Süzgeçte gösterilecek fark yok' : 'Model alanında fark yok'));
+  el.append(box);
+  // katman / blok / pano
+  const sec = (title, rows) => { if (rows.length) el.append(h('h4', { style: 'margin:8px 0 2px' }, title), ...rows); };
+  sec(`Katman farkları (${res.layers.length})`, res.layers.slice(0, 200).map((L) => h('div', { style: `border-left:4px solid ${KIND_COLOR[L.kind]};padding-left:4px` }, `${L.name} — ${KIND_LABEL[L.kind]}${L.fields.length ? ': ' + L.fields.map((f) => `${f.label} ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(', ') : ''}`)));
+  sec(`Blok tanımı farkları (${res.blocks.length})`, res.blocks.slice(0, 200).map((b) => h('div', { style: `border-left:4px solid ${KIND_COLOR[b.kind]};padding-left:4px` }, `${b.name} — ${KIND_LABEL[b.kind]}`)));
+  sec(`Pano cetveli farkları (${res.panels.length})`, res.panels.map((p) => h('div', { style: `border-left:4px solid ${KIND_COLOR[p.kind]};padding-left:4px` },
+    h('div', {}, `${p.name} — ${KIND_LABEL[p.kind]}`),
+    ...p.rows.added.slice(0, 50).map((r) => h('div', { class: 'muted' }, `+ ${r.no} ${r.desc ?? ''}`)),
+    ...p.rows.deleted.slice(0, 50).map((r) => h('div', { class: 'muted' }, `− ${r.no} ${r.desc ?? ''}`)),
+    ...p.rows.changed.slice(0, 100).map((c) => h('div', { class: 'muted' }, `~ ${c.no} ${c.field}: ${fmtValue(c.from)} → ${fmtValue(c.to)}`)),
+    ...p.props.slice(0, 30).map((f) => h('div', { class: 'muted' }, `~ ${f.key}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`)))));
+}
+
+// ---------------- Komut satırı aracı ----------------
+const OPT = {
+  file: /^(F|FILE|DOSYA|D)$/, ver: /^(V|VERSION|SURUM|S)$/, next: /^(N|NEXT|SONRAKI|\+)$/, prev: /^(P|PREV|PREVIOUS|ONCEKI|-)$/,
+  accept: /^(A|ACCEPT|AL)$/, cloud: /^(B|BULUT|CLOUD|REVCLOUD)$/, csv: /^(C|CSV)$/, pdf: /^(PDF|R|RAPOR)$/, close: /^(K|X|KAPAT|CLOSE|EXIT)$/, list: /^(\?|L|LISTE|LIST)$/,
+};
+function compareTool(ed) {
+  const MAIN = () => `-KARSILASTIR${S.res ? ` (${S.res.items.length} fark)` : ''} — [Dosya(F)/Sürüm(V)/Sonraki(N)/Önceki(P)/Al(A)/Bulut(B)/CSV(C)/PDF/Liste(?)/Kapat(K)] <${S.res ? 'Sonraki' : 'Dosya'}>:`;
+  const t = {
+    step: 'main', prompt: MAIN(),
+    onPoint() { /* nokta beklenmiyor */ },
+    onValue(s) {
+      const v = up(s), raw = String(s ?? '').trim();
+      if (t.step === 'path') {
+        ed.finishTool();
+        (raw ? readPath(raw.replace(/^"|"$/g, '')) : pickFile()).then(compareFile).catch((err) => msg(err.message, true));
+        return true;
+      }
+      if (t.step === 'ver') {
+        ed.finishTool();
+        findVersion(raw).then((m) => { if (!m) { msg(`"${raw}" adlı sürüm yok`, true); return; } return compareVersion(m); }).catch((err) => msg(err.message, true));
+        return true;
+      }
+      if (OPT.file.test(v)) { t.step = 'path'; ed.setPrompt('Karşılaştırılacak dosyanın yolu <seç>:'); return true; }
+      if (OPT.ver.test(v)) { t.step = 'ver'; ed.setPrompt('Karşılaştırılacak sürümün adı:'); return true; }
+      if (OPT.list.test(v)) { listVersionsText(); return true; }
+      if (OPT.next.test(v)) { step(1); ed.setPrompt(MAIN()); return true; }
+      if (OPT.prev.test(v)) { step(-1); ed.setPrompt(MAIN()); return true; }
+      if (OPT.accept.test(v)) { acceptSelection(); ed.setPrompt(MAIN()); return true; }
+      if (OPT.cloud.test(v)) { ed.finishTool(); addClouds(); return true; }
+      if (OPT.csv.test(v)) { ed.finishTool(); exportCsv(); return true; }
+      if (OPT.pdf.test(v)) { ed.finishTool(); exportPdf(); return true; }
+      if (OPT.close.test(v)) { ed.finishTool(); closeCompare(); return true; }
+      return false;
+    },
+    finish() {
+      if (t.step === 'path') { ed.finishTool(); pickFile().then(compareFile).catch((err) => msg(err.message, true)); return; }
+      if (t.step === 'main' && S.res) { step(1); ed.setPrompt(MAIN()); return; }
+      ed.finishTool();
+      if (t.step === 'main') pickFile().then(compareFile).catch((err) => msg(err.message, true));
+    },
+  };
+  ed.setPrompt(MAIN());
+  return t;
+}
+async function listVersionsText() {
+  const l = await listMyVersions().catch(() => []);
+  msg(l.length ? `Sürümler (${l.length}): ${l.map((m) => `${m.name} [${new Date(m.t).toLocaleString('tr-TR')}]`).join(', ')}` : 'Bu çizimin kayıtlı sürümü yok (SURUM ile kaydedin)');
+}
+
+// ---------------- Kayıtlar ----------------
+registerTab({ key: 'compare', label: 'Karşılaştır', render: (el) => { try { renderPalette(el); } catch (err) { console.warn('Karşılaştır paleti', err); } } });
+
+registerCommand(['COMPARE', 'DWGCOMPARE', 'KARSILASTIR', 'KARŞILAŞTIR'], 'compare');
+registerAction('compare', () => { compareDialog().catch((err) => msg(err.message, true)); });
+registerCommand(['-COMPARE', '-DWGCOMPARE', '-KARSILASTIR', '-KARŞILAŞTIR'], 'comparecl');
+registerTool('comparecl', (ed) => compareTool(ed));
+registerCommand(['COMPARECLOSE', 'KARSKAPAT', 'KARŞKAPAT'], 'compareclose');
+registerAction('compareclose', () => closeCompare());
+registerCommand(['COMPAREREVCLOUD', 'KARSBULUT', 'KARŞBULUT'], 'comparecloud');
+registerAction('comparecloud', () => addClouds());
+registerCommand(['COMPAREEXPORT', 'KARSRAPOR', 'KARŞRAPOR'], 'compareexport');
+registerAction('compareexport', async () => {
+  if (!S.res) { msg('Önce karşılaştırma yapın (KARSILASTIR)', true); return; }
+  const h0 = H(), { h } = h0;
+  const r = await h0.openDlg((f, resolve, close) => {
+    f.append(h('h2', {}, 'Karşılaştırma raporu'), h('p', { class: 'muted' }, summaryText(S.res)),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve('csv'); close(); } }, 'CSV'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve('pdf'); close(); } }, 'PDF')));
+  });
+  if (r === 'csv') await exportCsv(); else if (r === 'pdf') await exportPdf();
+});
+registerCommand(['COMPAREACCEPT', 'KARSAL', 'KARŞAL'], 'compareaccept');
+registerAction('compareaccept', () => acceptSelection());
+registerMenuItem({ label: 'Çizim / sürüm karşılaştır…', kbd: 'KARSILASTIR', run: () => getHost()?.editor.run('COMPARE') });
+
+// değişiklik sonrası (al, geri al, düzenleme) karşılaştırma gecikmeli yenilenir; karşı belge aynı kalır
+registerCommitHook(({ doc }) => {
+  if (!S.res || !H() || doc !== model()) return;
+  schedule(S.res.counts.a > 50000 ? 1500 : 250);
+});
+
+registerInit((h) => {
+  if (typeof document === 'undefined') return;
+  const tryOverlay = (n = 0) => {
+    const r = h.renderer;
+    if (!r) { if (n < 400) setTimeout(() => tryOverlay(n + 1), 25); return; }
+    const prev = r.overlay;
+    // önce karşılaştırma (soluklaştırma + renkler), sonra önceki kaplamalar: imleç, tutamaç ve seçim üstte kalır
+    r.overlay = (ctx, rr) => { try { ctx.save(); drawOverlay(ctx, rr); } catch (err) { console.warn('Karşılaştırma kaplaması', err); } finally { ctx.restore(); } prev?.(ctx, rr); };
+  };
+  tryOverlay();
+  const attach = (n = 0) => {
+    const d = h.modelDoc;
+    if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
+    d.on((k) => {
+      if (k !== 'load') return;
+      if (!S.loadedNative) { S.saved = null; S.clouds = new Set(); } // DWG/DXF açıldı: önceki projenin verisi taşınmaz
+      S.loadedNative = false;
+      closeCompare(true); refreshPalette();
+    });
+  };
+  attach();
+});
+
+/** Testler / LISP köprüsü için durum (iç kullanım) */
+export const _compareState = S;
+export {
+  runCompare as _runCompare, acceptItems as _acceptItems, closeCompare as _closeCompare, startWith as _startWith, drawOverlay as _drawOverlay,
+  versionStore as _versionStore, otherFromFile as _otherFromFile, renderPalette as _renderPalette,
+};
