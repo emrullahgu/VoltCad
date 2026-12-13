@@ -1,0 +1,79 @@
+# Ek açıklama ölçeği (CANNOSCALE)
+
+AutoCAD'deki ek açıklamalı (annotative) nesneler gibi: yazı, ölçü ve çoklu kılavuzlu notun **kâğıttaki** boyutu sabit tutulur, modeldeki boyutu geçerli ek açıklama ölçeğine göre hesaplanır. Ölçek 1:100'den 1:50'ye geçince 2,5 mm'lik yazı modelde 250 mm'den 125 mm'ye iner; kâğıtta yine 2,5 mm çıkar.
+
+Ölçekler çizimin ölçek listesinden gelir ([scalelist](scalelist.md), SCALELISTEDIT). Nesneler ölçekleri **ad** olarak tutar (ör. `1:50`); ad listede yoksa `1:N` / `K:1` olarak çözülür.
+
+## Hangi nesneler
+
+| Nesne | Kâğıt boyutu olarak tutulan | Sabit kalan nokta |
+|---|---|---|
+| TEXT | yazı yüksekliği | ekleme / hizalama noktası |
+| MTEXT | yazı yüksekliği ve sütun genişliği | ekleme noktası |
+| VoltCAD ölçüsü (doğrusal, hizalı, yarıçap, çap, açı, yay boyu, koordinat) | yazı yüksekliği, ok boyu, uzatma çizgisi aralığı ve taşması (tanımlıysa) | ölçü tanım noktaları |
+| Yerel MLEADER (yazı ya da devre balonu) | yazı yüksekliği, ok boyu, kırılma (iniş) boyu, yazı boşluğu, balon yarıçapı | ok ucu ve iniş noktası; yazı / balon iniş noktasından yeniden yerleşir |
+
+Blok tabanlı (DXF'ten gelen, VoltCAD'in kendi çizmediği) ölçüler, AutoCAD MLEADER'ları, öznitelikler (ATTRIB/ATTDEF) ve tarama desen ölçeği ek açıklamalı yapılamaz.
+
+## Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `CANNOSCALE`, `EKOLCEK`, `EKÖLÇEK`, `ANNOSCALE` | Geçerli ek açıklama ölçeği. Komut satırına ad ya da oran yazılır (`1:50`, `1/20`, `2:1`); Enter ayar diyaloğunu açar. Araçlar menüsünde "Ek açıklama ölçeği". |
+| `ANNOTATIVE`, `EKACIKLAMALI`, `EKAÇIKLAMALI`, `ANNO` | Seçili uygun nesneleri ek açıklamalı yapar (`Evet`, varsayılan) ya da kaldırır (`Hayır`). Yapılırken geçerli model boyutu, geçerli ölçekteki kâğıt boyutu sayılır; kaldırılırken model boyutu korunur. |
+| `OBJECTSCALE`, `NESNEOLCEK`, `NESNEÖLÇEK` | Seçili ek açıklamalı nesnelerin ölçek listesi: işaret kutularıyla ekle / çıkar. Her nesnede en az bir ölçek kalır. |
+| `ANNOUPDATE`, `EKGUNCELLE`, `EKGÜNCELLE` | Kâğıt boyutlarını geçerli ölçekte yeniden uygular (seçim varsa seçili nesnelere, yoksa tümüne). |
+| `ANNOAUTOSCALE`, `ANNOALLVISIBLE`, `VCANNONEW` | Sistem değişkeni istemi (SETVAR ile de). |
+
+## Sistem değişkenleri
+
+| Değişken | Varsayılan | Anlamı |
+|---|---|---|
+| `CANNOSCALE` | `1:100` (listede yoksa listenin ilk ölçeği) | Model alanının geçerli ek açıklama ölçeği |
+| `ANNOAUTOSCALE` | 1 | 1: ölçek değişince yeni ölçek tüm ek açıklamalı nesnelerin listesine eklenir. 0: eklenmez. |
+| `ANNOALLVISIBLE` | 1 | 1: tüm ek açıklamalı nesneler görünür. 0: yalnız geçerli ölçeği (pafta penceresinde pencere ölçeğini) destekleyenler görünür; gizli nesneler seçilemez ve yakalanamaz. |
+| `VCANNONEW` | 0 | VoltCAD'e özgü. 1: yeni yazı / ölçü / MLEADER ek açıklamalı oluşturulur. |
+
+Dördü de çizimle (`.vcad`) saklanır. AutoCAD'de ANNOAUTOSCALE kullanıcı ayarıdır ve 1–4 / negatif değerler alır; VoltCAD'de çizim ayarıdır ve yalnız 0 / 1 alır.
+
+## Durum çubuğu ve özellikler
+
+- Durum çubuğunda **Ö.Ö.** seçicisi geçerli ölçeği gösterir; listeden seçilince ölçek değişir. "Ayarlar…" diyaloğu açar. **GÖR** düğmesi ANNOALLVISIBLE'ı, **OTO** düğmesi ANNOAUTOSCALE'ı açar / kapatır (açıkken vurgulu).
+- Özellikler sekmesinde seçim yokken "Ek açıklama ölçeği" ve "Yeni yazı/ölçü ek açıklamalı" ayarı bulunur.
+- Uygun nesne seçiliyken "Ek açıklama" bölümü: **Ek açıklamalı** (Evet / Hayır / Karışık; işaret kutusu ile değiştirilir), tek nesnede **Kâğıt yüksekliği (mm)** (değiştirilince model boyutu geçerli ölçekte güncellenir; ölçünün ok boyu gibi diğer kâğıt boyutları orantılı değişir), **Model yüksekliği**, **Ölçekler** ("Düzenle…" OBJECTSCALE'i açar) ve geçerli ölçeği desteklemeyen nesne sayısı.
+
+## Davranış
+
+**Ölçek değişimi.** CANNOSCALE değişince model alanındaki tüm ek açıklamalı nesneler yeni ölçekte, kendi sabit noktaları çevresinde yeniden boyutlanır. Bu **tek bir geri alma adımıdır** ve geri alma ölçeği de geri alır: nesne boyutu ile CANNOSCALE hiçbir zaman ayrışmaz. Ek açıklamalı nesne yoksa yalnız ayar değişir; geri alma adımı oluşmaz. AutoCAD CANNOSCALE'i geri alınamayan bir sistem değişkeni sayar, ama VoltCAD'de nesnenin geometri alanları gerçekten değiştiği için geri alma tutarlı kalsın diye adım oluşturulur.
+
+**Model boyutu esastır.** Ek açıklamalı nesnenin olağan alanları (yazı yüksekliği, ölçü boyutları…) her zaman geçerli ölçekteki model boyutundadır. Seçim, yakalama, tutamaçlar, sınırlar, ölçüm, DXF / DWG / IFC dışa aktarma bu yüzden değişmeden çalışır. Her düzenlemede kâğıt boyutu modelden yeniden türetilir: SCALE ile 2 kat büyütülen 2,5 mm'lik yazı 5 mm'lik yazı olur, özellik panelinden ya da MATCHPROP ile değişen yükseklik de kâğıt boyutuna yansır.
+
+**Başka ölçekten gelen nesne.** Nesne, geometrisinin hangi katsayıyla kurulduğunu da tutar. Başka bir çizimden (farklı CANNOSCALE ya da birim) yapıştırılan ek açıklamalı nesne kâğıt boyutunu korur ve geçerli ölçekte yeniden kurulur. Çizim birimi değiştirilirse ANNOUPDATE ile tüm nesneler yeni birime göre kurulabilir.
+
+**Pafta pencereleri.** Pafta görünümünde her pencere modeli kendi ölçeğinde çizer (1:N = görünüm yüksekliği × birim mm / pencere yüksekliği). Pencere ölçeğini destekleyen ek açıklamalı nesne o ölçekteki boyutuyla çizilir; bu yalnız bir **görüntü dönüşümüdür**, belge değişmez. Desteklemeyen nesne ANNOALLVISIBLE = 1 iken geçerli (CANNOSCALE) boyutunda görünür, 0 iken gizlenir (AutoCAD davranışı). Aynı kural pafta PDF çıktısında da uygulanır. Bir pencerede doğru boyut için nesnelere pencere ölçeğini OBJECTSCALE ile ekleyin ya da ANNOAUTOSCALE açıkken CANNOSCALE'i bir kez o ölçeğe getirin.
+
+**Model PDF çıktısı.** Model alanı çıktısı nesneleri geçerli CANNOSCALE boyutunda basar. Çıktı ölçeği (ör. 1:50) CANNOSCALE'den (ör. 1:100) farklıysa yazılar kâğıtta 2 kat büyük çıkar — AutoCAD'de de böyledir; çıktıdan önce CANNOSCALE'i çıktı ölçeğine getirin. ANNOALLVISIBLE = 0 iken gizli nesneler basılmaz.
+
+**Yeni nesneler (VCANNONEW = 1).** YAZI (T), NOT, MLEADER, DEVREBALON ve ölçü araçları (DIMLIN, DIMAL, DIMRAD, DIMDIA, DIMANG, DIMARC, DIMORD, akıllı ölçü, DIMBASELINE, DIMCONTINUE, QDIM) ek açıklamalı nesne oluşturur; ölçek listesi `[CANNOSCALE]` olur.
+- YAZI, NOT (yerel MLEADER kurarken, NOTEMLEADER = 1) ve MLEADER yazı isteminde başlık "ek açıklamalı (Yükseklik = kâğıt yüksekliği, mm)" der: girilen değer **kâğıt yüksekliğidir**, model yüksekliği = kâğıt × N / birim mm. Varsayılan değer son kullanılan kâğıt yüksekliğidir (2,5 mm).
+- Ölçüler ayardaki "yeni ölçü yazısı kâğıt yüksekliği" ile (varsayılan 2,5 mm), devre balonu "yeni yazı kâğıt yüksekliği" ile kurulur; ok boyu ve diğer boyutlar ölçü stilindeki oranlarını korur.
+- Kopyalanan / yapıştırılan nesneler yeni nesne sayılmaz. Komut dosyaları, LISP ve diğer modüllerin ürettiği yazılar ek açıklamalı yapılmaz.
+
+**Kâğıt alanı.** Pafta (kâğıt) alanındaki nesneler zaten 1:1'dir; ek açıklamalı yapılamaz, oraya kopyalanan nesnenin ek açıklama verisi silinir.
+
+## Saklama ve değiş tokuş
+
+- `.vcad`: nesnenin `_anno` alanı (`paper` kâğıt boyutları, `scales` ölçek adları, `k` geometri katsayısı) nesneyle; çizim ayarı `annoscale` belge verisi olarak saklanır. Kopyala / yapıştır, geri al / yinele ve blok düzenleme nesneyle birlikte taşır.
+- DXF / DWG yazma: nesneler geçerli model boyutunda yazılır (her CAD programında doğru görünür). Ek açıklama verisi VOLTCAD XDATA'sına `_anno` alanı olarak eklenir (gerekirse `_anno1`, `_anno2` parçaları); VoltCAD bu dosyayı açınca nesneler yine ek açıklamalıdır. DXF başlığına `$CANNOSCALE` yazılmaz (şablonda ve okuyucuda yok); açarken CANNOSCALE, nesnelerin yazıldığı ölçekten çıkarılır.
+- DXF / DWG okuma: AutoCAD'de ek açıklamalı olan nesne (`AcadAnnotative` XDATA'sı) ek açıklamalı işaretlenir: kâğıt boyutu = okunan boyut / geçerli ölçek katsayısı, ölçek listesi `[CANNOSCALE]`. AutoCAD'in nesne bağlamı sözlükleri (AcDbContextDataManager: ölçek başına ayrı konum ve boyut) okunmaz ve yazılmaz; AutoCAD'de VoltCAD'den gelen nesneler ek açıklamasız görünür.
+
+## Sınırlamalar
+
+- Ölçek başına ayrı konum yoktur (AutoCAD'de her ölçek temsili ayrı taşınabilir). Tüm ölçeklerde aynı sabit nokta kullanılır.
+- MTEXT içindeki mutlak yükseklik kodları (`\H5;`) ve sabit yükseklikli yazı stilleri ölçeklenmez; göreli kodlar (`\H2x;`) ölçeklenir.
+- Blok içindeki ek açıklamalı nesneler ölçek değişiminde yeniden boyutlanmaz; patlatılınca uyum kancası onları geçerli ölçekte kurar.
+- Öznitelikler (ATTRIB / ATTDEF) ve tarama desen ölçeği ek açıklamalı değildir.
+- ANNOALLVISIBLE her pencere için ayrı değil, çizim geneli tek değerdir.
+- Model alanında ek açıklamalı nesnenin "birden çok ölçek temsili" ayrı ayrı gösterilmez (SELECTIONANNODISPLAY yok).
+
+Saf mantık: `src/annoscale.js`. Arayüz: `src/ext/annoscale.js`. Çizim kancaları: `src/renderer.js` (drawTo / drawLayout), `src/pdf.js` (drawDoc), `src/document.js` (isVisible, paperDoc). Testler: `tests/annoscale.test.js`, `tests/annoscale-ext.test.js`.

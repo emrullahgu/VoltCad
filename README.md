@@ -187,6 +187,7 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Dengesiz 3 faz yük akışı, aşama 1 — radyal, abc | [unbal1](docs/features/unbal1.md) |
 | Dinamik motor hızlanması ve gerilim dalgalanması / flicker | [motordyn](docs/features/motordyn.md) |
 | Dış alan aydınlatması (EN 12464-2), kamaşma değerlendirmesi GR ve ışık kirliliği (CIE 150) | [outdoor](docs/features/outdoor.md) |
+| Ek açıklama ölçeği (CANNOSCALE): ek açıklamalı yazı, ölçü ve MLEADER; pafta penceresinde pencere ölçeği | [annoscale](docs/features/annoscale.md) |
 | Formül motoru (ızgara katmanı) | [formula](docs/features/formula.md) |
 | FV topraklama / eşpotansiyel bağlama + IEC 62446-1 devreye alma formları | [pvcomm](docs/features/pvcomm.md) |
 | GES yıllık verim motoru, kayıp zinciri ve öz tüketim | [pvyield](docs/features/pvyield.md) |

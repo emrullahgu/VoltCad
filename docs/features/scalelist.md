@@ -38,6 +38,6 @@ Büyütme ölçekleri (N < 1) PDF'te `2:1`, antette `2/1` olarak yazılır. Kü�
 
 ## Sınırlamalar
 
-- Ek açıklama ölçeği (CANNOSCALE) ve ek açıklamalı (annotative) yazı/ölçü nesneleri yoktur. Yazı ve ölçü boyları ölçeğe göre kendiliğinden değişmez; DIMSCALE ve yazı yüksekliği elle ayarlanır.
+- Ek açıklama ölçeği (CANNOSCALE) ve ek açıklamalı yazı/ölçü/MLEADER nesneleri ayrı bir modüldedir: [annoscale](annoscale.md). Ek açıklamalı nesnelerin ölçekleri bu listedeki ADLARLA tutulur; bir ölçeğin adı listeden silinirse ad "1:N" biçimindeyse yine çözülür, değilse o ölçek nesnede karşılıksız kalır. Ek açıklamalı olmayan yazı ve ölçülerin boyu ölçeğe göre kendiliğinden değişmez.
 
 Saf mantık: `src/scalelist.js`. Arayüz: `src/ext/scalelist.js`. Testler: `tests/scalelist.test.js`.
