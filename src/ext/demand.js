@@ -254,7 +254,7 @@ export function render(el) {
       const setD = (k, v) => { const o = d(); if (v === '' || v == null) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete pn.demand; rerender(); };
       return h('tr', { 'data-panel': r.name },
         h('td', {}, `${'· '.repeat(r.depth)}${r.name}`),
-        h('td', {}, h('select', { 'data-k': 'pprofile', style: 'max-width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', t('Proje varsayılanı')], [t('yok'), t('Yok (ks)')]]))),
+        h('td', {}, h('select', { 'data-k': 'pprofile', style: 'max-width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', t('Proje varsayılanı')], ['yok', t('Yok (ks)')]]))),
         h('td', {}, h('select', { 'data-k': 'pcls', onchange: (e) => setD('cls', e.target.value) }, ...[['', t('otomatik')], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (pn.demand?.cls ?? '') === v }, l)))),
         h('td', {}, h('input', { type: 'number', min: '1', step: '1', 'data-k': 'punits', style: 'width:52px', value: pn.demand?.units ?? '', placeholder: '1', title: t('Bu pano üst panoda kaç birim sayılır (ör. daire adedi) — "adede göre" tali kuralı için'), onchange: (e) => setD('units', +e.target.value > 0 ? Math.round(+e.target.value) : '') })),
         h('td', { style: 'text-align:right' }, f(r.installed)),

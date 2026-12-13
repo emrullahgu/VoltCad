@@ -90,6 +90,18 @@ const markDirty = (doc) => { if (doc && typeof doc === 'object') doc.dirty = tru
 // ---------------------------------------------------------------- nesne etiketi (_acil)
 
 export const TAG_KINDS = { route: t('Kaçış yolu'), antipanic: t('Anti-panik alanı'), highrisk: t('Yüksek riskli görev alanı'), emphasis: t('Vurgu noktası'), sign: t('Güvenlik işareti'), lum: t('Acil armatür') };
+/** Sonuç etiketlerine (PDF raporu, sonuç verisi) giden tür adı: arayüz dili değil, belgenin çıktı dili */
+export function tagKindOut(k) {
+  switch (k) {
+    case 'route': return tOut('Kaçış yolu');
+    case 'antipanic': return tOut('Anti-panik alanı');
+    case 'highrisk': return tOut('Yüksek riskli görev alanı');
+    case 'emphasis': return tOut('Vurgu noktası');
+    case 'sign': return tOut('Güvenlik işareti');
+    case 'lum': return tOut('Acil armatür');
+    default: return String(k ?? '');
+  }
+}
 /** Etiketi doğrular / sınırlar: {k, w?, Et?, wp?, t?, az?, h?, il?, ad?} */
 export function sanitizeTag(o) {
   if (!o || typeof o !== 'object' || !(o.k in TAG_KINDS)) return null;
@@ -235,7 +247,7 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
   const routes = [];
   for (const [id, e] of tagged) {
     const tl = sanitizeTag(e._acil);
-    const label = tl.ad || `${TAG_KINDS[tl.k]} #${id}`;
+    const label = tl.ad || `${tagKindOut(tl.k)} #${id}`;
     const uid = validUid(e.uid) ? e.uid : null;
     try {
       if (tl.k === 'route' && isLineish(e)) {
@@ -621,7 +633,7 @@ async function typeDialog(ed) {
     const defSel = h('select', { onchange: (e) => { P.defType = e.target.value; markDirty(doc); } },
       h('option', { value: '', selected: !P.defType }, t('({SAMPLE_ID} — kurgusal örnek)', { SAMPLE_ID })), ...types.filter((tl) => !tl.sample).map((tl) => h('option', { value: tl.id, selected: P.defType === tl.id }, tl.id)));
     const eqSel = h('select', { onchange: (e) => { P.equipMeasure = e.target.value; markDirty(doc); } },
-      ...[['', 'tablodan'], ['Eh', t('Eh — yatay (zemin, 2013)')], ['Ev', t('Ev — düşey (ekipman yüzü, 2024 — doğrulanmadı)')]].map(([v, tl]) => h('option', { value: v, selected: P.equipMeasure === v }, tl)));
+      ...[['', t('tablodan')], ['Eh', t('Eh — yatay (zemin, 2013)')], ['Ev', t('Ev — düşey (ekipman yüzü, 2024 — doğrulanmadı)')]].map(([v, tl]) => h('option', { value: v, selected: P.equipMeasure === v }, tl)));
     f.append(
       h('h2', {}, t('Acil armatür tipleri ve ayarlar (EN 1838)')),
       h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Kod'), t('Armatür'), t('Φ acil lm'), 'BLF', t('Süre dk'), t('İşletme'), t('Besleme')].map((tl) => h('th', {}, tl))), ...rowsEls),

@@ -129,7 +129,7 @@ function checkNodes(r) {
     out.push(line('Em', r.Em, r.UTp, `UTp (${utpTag(r)})`, r.checks.etty));
     if (r.UE != null) out.push(h('div', {}, `UE = r·IE·ZE = ${fmt(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ue ? t(' — dokunma gerilimi ayrıca kanıtlanmasa da olur (EN 50522)') : t(' — Em ≤ UTp ile kanıtlanmalı')}`));
     out.push(h('div', {}, `GPR = ${fmt(r.GPR, 0)} V ${r.checks.ettyGpr ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ettyGpr ? '' : t(' — yönetmelikteki ek önlemler / ayrıntılı dokunma gerilimi ölçümü gerekir')}`));
-  } else out.push(h('div', { style: WARN }, t('⚠ İzin verilen dokunma gerilimi (UTp) belirlenemedi: {text} — TOPRAKYONTEM ile eğri girin ya da elle UTp yazın', { text: r.utp?.text || 'girilmedi' })));
+  } else out.push(h('div', { style: WARN }, t('⚠ İzin verilen dokunma gerilimi (UTp) belirlenemedi: {text} — TOPRAKYONTEM ile eğri girin ya da elle UTp yazın', { text: r.utp?.text || t('girilmedi') })));
   out.push(h('div', {}, r.checks.gpr
     ? t('GPR = {GPR} V ≤ Edokunma,{w}: ağ dokunma gerilimini aşacak potansiyele yükselmez (ayrıntılı analiz gerekmez)', { GPR: fmt(r.GPR, 0), w })
     : t('GPR = {GPR} V > Edokunma,{w}: ağ (Em) ve adım (Es) kontrolü belirleyicidir', { GPR: fmt(r.GPR, 0), w })));
@@ -285,7 +285,7 @@ registerReportSection((D, ctx = {}) => {
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
-    D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.text || 'girilmedi' }), 8.5, { color: WARNC, gap: 0.6 });
+    D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.text || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
   for (const tl of r.warnings) D.para(tOut('Uyarı: ') + tl, 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.8, { color: '0.3 0.3 0.35' });

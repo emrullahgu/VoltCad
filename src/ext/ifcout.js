@@ -25,9 +25,12 @@ const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.ap
 const fmtN = (v, d = 0) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 const num = (s, d) => { const tl = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(tl) ? +tl : d; };
 
-/** Varsayılan ayarlar (proje kabulü) */
+/**
+ * Varsayılan ayarlar (proje kabulü). IFC'ye yazılan adlar (kat/bina/arsa) erişim anında belgenin çıktı dilinde
+ * çözülür (getter): modül yüklenirken değerlendirilseydi çıktı dili çözücüsü henüz yokken hep Türkçe kalırdı.
+ */
 export const DEFAULTS = Object.freeze({
-  storey: { name: tOut('Kat 1'), elevation: 0 }, projectName: '', buildingName: tOut('Bina'), siteName: tOut('Arsa'), align: 'units', status: 'NEW',
+  get storey() { return { name: tOut('Kat 1'), elevation: 0 }; }, projectName: '', get buildingName() { return tOut('Bina'); }, get siteName() { return tOut('Arsa'); }, align: 'units', status: 'NEW',
   cableBody: 'mesh', customPset: CUSTOM_PSET, custom: true, types: true, circuits: true, onlyVisible: true,
   include: { devices: true, breakers: true, cables: true, trays: true, spaces: true, solids: true, unplacedPanels: true },
   heights: { ...DEFAULT_HEIGHTS }, blockMap: '',
