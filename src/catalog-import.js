@@ -6,7 +6,8 @@
 // Eşleme: sütun → kayıt alanı (TARGET_FIELDS); başlıklar Türkçe/İngilizce/Almanca eş anlamlılarla kestirilir, kullanıcı değiştirir.
 // ETIM özellik kodları (EF…) → kayıt alanı eşlemesi kullanıcı verisidir (DEFAULT_FEATURE_MAP bilinçli olarak boştur:
 // ETIM modelindeki kodlar sürüme göre değişir; doğrulanmamış kod dağıtılmaz). Tüm özellikler classification.features'ta saklanır.
-import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
 import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
 
@@ -326,17 +327,24 @@ function findAll(n, name, out = []) { for (const c of n?.children || []) { if (c
 
 const colIndex = (ref) => { let n = 0; for (const ch of ref) { const c = ch.charCodeAt(0); if (c < 65 || c > 90) break; n = n * 26 + (c - 64); } return n - 1; };
 
+/** XLSX sınırları (zip bombasına karşı): girdi başına 256 MB, toplam 512 MB açılmış XML */
+export const XLSX_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 256 * 1024 * 1024, maxTotalBytes: 512 * 1024 * 1024 });
+/** XLSX arşivini sınırlı açar: yalnız XML / .rels girdileri (resim, gömülü nesne vb. açılmaz) */
+export function unzipXlsx(bytes) {
+  try { return unzipLimited(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), { what: 'XLSX', keep: (n) => /\.(xml|rels)$/i.test(n), ...XLSX_LIMITS }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error('XLSX okunamadı (zip değil ya da bozuk): ' + (err?.message || err)); }
+}
+
 /**
  * XLSX (OOXML) okuyucu: sayfa adları ve seçilen sayfanın satırları. Sayısal hücreler sayı (number) döner.
  * Biçimlendirme, formül (yalnız önbellek değeri okunur) ve tarih biçimi yorumlanmaz; percentScale: true iken yüzde
  * biçimli sayısal hücreler 100 ile çarpılır (gösterilen değer: 0,05 → 5).
  * @param {Uint8Array|ArrayBuffer} bytes
- * @param {{sheet?: number|string, percentScale?: boolean}} o
+ * @param {{sheet?: number|string, percentScale?: boolean, files?: object}} o  files: unzipXlsx() sonucu (birden çok sayfa
+ *   okunurken arşiv bir kez açılır; bytes yok sayılır)
  * @returns {{sheets: string[], sheet: string, rows: (string|number)[][]}}
  */
 export function readXlsx(bytes, o = {}) {
-  let files;
-  try { files = unzipSync(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); } catch (err) { throw new Error('XLSX okunamadı (zip değil ya da bozuk): ' + (err?.message || err)); }
+  const files = o.files || unzipXlsx(bytes);
   const get = (p) => { const k = Object.keys(files).find((x) => x.toLowerCase() === p.toLowerCase()); return k ? strFromU8(files[k]) : null; };
   const wb = get('xl/workbook.xml');
   if (!wb) throw new Error('XLSX çalışma kitabı (xl/workbook.xml) yok');

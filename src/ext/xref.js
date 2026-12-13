@@ -14,7 +14,7 @@ import {
   registerBlockWriteHook, registerPrimFilter, getHost,
 } from '../ext-api.js';
 import {
-  XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, bindXref,
+  XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
   setXrefMeta, listXrefs, listUnderlays, xrefTransaction, applySilently, rebuildRefs, candidatePaths, makeStoredPath, pathTypeOf, baseName,
   samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
   referencesOf, isBindable, xrefBlocks, isXrefBlock,
@@ -485,10 +485,9 @@ async function detachXrefs(names) {
     xrefTransaction(doc, `XREF ayır: ${names.join(', ')}`, () => {
       const changes = [];
       for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = detachXref(doc, n); changes.push(...r.changes); papers.push(...r.paperDeletes); }
-      return { changes };
-    }, { onRefresh });
+      return { changes, linked: paperDeleteChanges(papers) }; // açık paftalardaki eklemeler aynı geri al adımına bağlanır
+    }, { onRefresh, lead: h.doc || doc }); // adım etkin belgeye yazılır: paftadan Ctrl+Z de tüm ayırmayı geri alır
   } catch (err) { msg(err.message, true); return; }
-  for (const p of papers) p.pd.deleteIds('XREF ayır', p.ids);
   const ed = h.editor; for (const id of [...ed.sel]) if (!ed.doc.items.has(id)) ed.sel.delete(id); ed.selectionChanged?.();
   msg(`Ayrıldı: ${names.join(', ')}`);
 }

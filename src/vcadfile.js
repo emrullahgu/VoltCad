@@ -5,7 +5,8 @@
 //       JSON'daki data URL'ler "vcad-media:media/1.png#image/png" başvurusuyla değiştirilir; resimler ikili ve
 //       sıkıştırmasız saklanır (PNG/JPEG zaten sıkıştırılmış; base64'ün %33 şişmesi ortadan kalkar), aynı resim bir kez yazılır.
 // Zip okuma/yazma: fflate 0.8 (MIT, three/examples/jsm/libs/fflate.module.js — three.js ile gelir, ek bağımlılık yok).
-import { zipSync, unzipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { zipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { unzipLimited, ZipLimitError } from './zipsafe.js';
 
 // d3a/kernel3d: katı (VSOLID) ağları varlıkta "mesh": "vcm1:<base64(deflate)>" olarak durur (kernel3d/mesh.js). Toplam ağ
 //   verisi meshZipMin'i (varsayılan 256 KiB base64) aşarsa dosya zip olur ve her ağ "mesh/<n>.vcm" girdisinde İKİLİ
@@ -112,7 +113,7 @@ export function decodeVcad(input) {
   if (!bytes) throw new Error('Proje dosyası okunamadı');
   if (!isZip(bytes)) return { obj: parseJson(decodeUtf8(bytes)), zip: false, media: 0, warnings };
   let files;
-  try { files = unzipSync(bytes); } catch (err) { throw new Error('Proje arşivi (zip) bozuk: ' + (err?.message || err)); }
+  try { files = unzipLimited(bytes, { what: 'Proje arşivi' }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error('Proje arşivi (zip) bozuk: ' + (err?.message || err)); } // zip bombasına karşı sınırlı (zipsafe.js)
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
   if (!main) throw new Error(`Proje arşivinde ${VCAD_ZIP_JSON} yok`);
   const cache = new Map();

@@ -9,7 +9,7 @@
 // dili: src/formula/parser.js toText({xlsx: true})). Biçimler: 0 normal, 1 kalın (başlık), 2 kalın + gri dolgu (grup satırı), 3 iki ondalıklı sayı.
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { readXlsx } from './catalog-import.js';
+import { readXlsx, unzipXlsx } from './catalog-import.js';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -152,9 +152,10 @@ export function autoWidths(rows, max = 60) {
  * @returns {{sheets: {name: string, rows: (string|number)[][]}[]}}
  */
 export function readWorkbook(bytes, o = {}) {
-  const first = readXlsx(bytes, { sheet: 0, percentScale: !!o.percentScale });
+  const files = unzipXlsx(bytes); // arşiv bir kez (sınırlı) açılır, tüm sayfalarda yeniden kullanılır
+  const first = readXlsx(null, { sheet: 0, percentScale: !!o.percentScale, files });
   const out = [{ name: first.sheet, rows: first.rows }];
-  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(bytes, { sheet: i, percentScale: !!o.percentScale }); out.push({ name: s.sheet, rows: s.rows }); }
+  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(null, { sheet: i, percentScale: !!o.percentScale, files }); out.push({ name: s.sheet, rows: s.rows }); }
   return { sheets: out };
 }
 

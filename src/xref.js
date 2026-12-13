@@ -22,6 +22,7 @@
 import { ACI, rgbIntToHex } from './colors.js';
 import { lwValue } from './geometry.js';
 import { ltypeDef } from './textltype.js';
+import { commitAcross } from './multicommit.js';
 
 export const XREF_STATUS = { LOADED: 'loaded', UNLOADED: 'unloaded', NOTFOUND: 'notfound', RELOAD: 'reload', UNRESOLVED: 'unresolved' };
 export const STATUS_LABEL = {
@@ -439,9 +440,14 @@ export function rebuildRefs(doc, names) {
 }
 /**
  * Dış referans işlemini tek geri alınabilir adım olarak uygular.
- * mutate() blok/katman tablolarını değiştirir ve isteğe bağlı {changes} (varlık değişiklikleri) döndürür.
+ * mutate() blok/katman tablolarını değiştirir ve isteğe bağlı {changes} (model varlık değişiklikleri) ile
+ * {linked} (açık pafta belgesi → değişiklikler; Map ya da [belge, değişiklikler] dizisi) döndürür. Pafta değişiklikleri
+ * o belgelerin kendi commit hattından geçer ve model adımına bağlanır (commitAcross): model geri alınınca/yinelenince
+ * onlar da geri alınır/yinelenir.
+ * lead: geri al adımının (blok/katman farkı kancalarıyla) yazılacağı belge — etkin belge (pafta açıkken pafta belgesi);
+ * düzenleyicinin Ctrl+Z'si etkin belgenin yığınını kullandığından tek geri al tüm işlemi döndürür. Varsayılan: doc.
  */
-export function xrefTransaction(doc, label, mutate, { onRefresh = null } = {}) {
+export function xrefTransaction(doc, label, mutate, { onRefresh = null, lead = null } = {}) {
   const before = snapshot(doc);
   let res;
   try { res = mutate() || {}; } catch (err) { restoreSnapshot(doc, before); throw err; }
@@ -449,7 +455,11 @@ export function xrefTransaction(doc, label, mutate, { onRefresh = null } = {}) {
   const names = new Set(diff.blocks.map(([k]) => k));
   const refresh = () => { rebuildRefs(doc, names); onRefresh?.(); };
   // yalnız dokunulan bloklar/katmanlar geri yazılır (tam kopya geri yüklemesi sonraki kayıtsız blok/katman değişikliklerini silerdi)
-  doc.commit(label, res.changes || [], { undo: () => { applyDiff(doc, diff, 'before'); refresh(); }, redo: () => { applyDiff(doc, diff, 'after'); refresh(); } });
+  const per = new Map();
+  const add = (d, ch) => { if (d && ch?.length) per.set(d, [...(per.get(d) || []), ...ch]); };
+  add(doc, res.changes);
+  for (const [d, ch] of res.linked || []) add(d, ch);
+  commitAcross(lead || doc, per, label, { undo: () => { applyDiff(doc, diff, 'before'); refresh(); }, redo: () => { applyDiff(doc, diff, 'after'); refresh(); } });
   refresh();
   return res;
 }
@@ -587,6 +597,16 @@ export function detachXref(doc, name) {
   };
   rm(name);
   return { changes, paperDeletes, removed };
+}
+/** detachXref paperDeletes → xrefTransaction {linked}: açık pafta belgesi başına silme değişiklikleri */
+export function paperDeleteChanges(paperDeletes) {
+  const per = new Map();
+  for (const { pd, ids } of paperDeletes || []) {
+    const ch = per.get(pd) || [];
+    for (const id of ids) { const it = pd.items.get(id); if (it && !ch.some((c) => c.id === id)) ch.push({ id, before: structuredClone(it.e), after: null }); }
+    per.set(pd, ch);
+  }
+  return per;
 }
 
 /** Bağlanabilir mi: yüklü ya da içeriği bellekte olan (yeniden yüklenmeli / bulunamadı) referans */

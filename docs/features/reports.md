@@ -160,6 +160,10 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
 - CSV: `;` ayırıcı, ondalık virgül, UTF-8 BOM (Excel Türkçe yerel ayarı); `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
 - İçe aktarma: paylaşılan dizgiler + sayfa XML'i (`readXlsx`); biçim, birleştirilmiş hücre ve tarih biçimi yorumlanmaz,
   formüllü hücrede son hesaplanmış değer okunur. CSV'de ayırıcı ilk satırdan kestirilir (`;`, sekme, `,`).
+  CSV kodlaması: UTF-8 (BOM'lu/BOM'suz) ya da BOM'lu UTF-16; dosya geçerli UTF-8 değilse Windows-1254 (eski Türkçe Excel)
+  okunur (`prices.js` `decodeBytes`).
+  XLSX arşivi bir kez ve sınırlı açılır (yalnız XML/.rels girdileri; girdi başına 256 MB, toplam 512 MB, 20 000 girdi —
+  zip bombasına karşı, `zipsafe.js`); sınır aşılırsa açıklayıcı hata verilir.
   Revizyon içe aktarmada başlık satırı tanınırsa ("Rev", "Tarih", "Açıklama", "Hazırlayan", "Kontrol", "Onay") sütunlar
   eşlenir; yoksa bu sırayla okunur. Aynı revizyon kodu güncellenir.
 
