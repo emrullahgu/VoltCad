@@ -127,6 +127,8 @@ Tarayıcı diske erişemez.
 - Bağımlı katmanlar ve bloklar. Ana çizimde nesne taşıyan katman kalır.
 - Başka yerde kullanılmayan iç içe referanslar.
 
+Açık (düzenlenmiş) paftalardaki eklemelerin silinmesi o paftanın kendi geri al yığınına yazılır ve model adımına bağlanır (`multicommit.js` `commitAcross`): modelde geri al / yinele, referans tanımıyla birlikte pafta eklemelerini de geri getirir / yeniden siler.
+
 İç içe referans tek başına ayrılamaz; üst referans ayrılmalı ya da bağlanmalıdır (AutoCAD kuralı).
 
 ### BIND (Bağla)

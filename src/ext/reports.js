@@ -15,6 +15,7 @@ import {
 } from '../reports.js';
 import { readWorkbook, parseCsv, XLSX_MIME } from '../xlsx.js';
 import { fieldEnv } from '../fields.js';
+import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
 import { plotPages, PAPERS } from '../pdf.js';
 import { lookup as catalogLookup } from './catalog.js';
@@ -194,7 +195,7 @@ async function pickFile(accept, filters) {
 export function readTableFile(name, data) {
   const ext = String(name).split('.').pop().toLowerCase();
   if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(new Uint8Array(data));
-  const text = typeof data === 'string' ? data : new TextDecoder('utf-8').decode(new Uint8Array(data));
+  const text = typeof data === 'string' ? data : decodeBytes(new Uint8Array(data)); // UTF-8 (BOM/UTF-16) geçersizse Windows-1254
   return { sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: parseCsv(text) }] };
 }
 /** Revizyonları tablodan ekler (aynı rev. kodu güncellenir) */

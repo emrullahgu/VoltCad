@@ -72,6 +72,7 @@ Aynı nesne iki eklemede kullanılırsa ikincisi kopyalanır; böylece iki nesne
   - base64'ün %33'lük şişmesi ortadan kalkar.
 - **Açılışta biçim ilk baytlardan anlaşılır.** `PK\x03\x04` (ya da boş arşiv için `PK\x05\x06`) zip demektir; değilse dosya JSON sayılır (UTF-8 BOM atlanır). Uzantı her iki durumda da `.vcad`'dir.
 - **Eksik resim:** zip'te bulunmayan resim için uyarı verilir ve nesne resimsiz açılır. Bozuk zip ya da JSON açıklayıcı hata verir.
+- **Açma sınırları (zip bombasına karşı, `zipsafe.js`):** girdiler açılmadan merkezi dizindeki bildirilen boyutla denetlenir: girdi başına 512 MB, toplam 1 GB, en çok 20 000 girdi. Aşılırsa dosya açılmaz ve açıklayıcı hata verilir.
 - **Kütüphane:** zip okuma/yazma fflate 0.8.3 (MIT) ile yapılır. three.js ile gelen `three/examples/jsm/libs/fflate.module.js` kullanılır; yeni bağımlılık eklenmedi.
 - **Çökme kurtarma:** otomatik kayıt (IndexedDB) JSON metni olarak kalır.
 
