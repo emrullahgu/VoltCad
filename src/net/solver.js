@@ -5,7 +5,7 @@
 //   const { R, S: sum } = await S.run('lf', { net, solver: 'ybus' });
 //   S.terminate();
 // İşçi çökerse ya da kurulamazsa bekleyen istekler satır içi yedekle yeniden çalıştırılır (sonuç aynı kod).
-import { t } from '../i18n.js';
+import { t, getLang, getOutLang } from '../i18n.js';
 let inlineOps = null;
 const loadInline = () => (inlineOps ||= import('./solverops.js'));
 
@@ -64,7 +64,7 @@ export function createSolver({ worker = 'auto', WorkerImpl = null, inlineBelow =
         const p = { op, payload, resolve, reject, t: null };
         if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(t('Çözücü zaman aşımı ({timeout} ms): {op}', { timeout, op }))); }, timeout);
         pend.set(id, p);
-        try { w.postMessage({ id, op, payload }, transfer); } catch (err) { pend.delete(id); clearTimeout(p.t); runInline(op, payload).then(resolve, reject); void err; }
+        try { w.postMessage({ id, op, payload, i18n: { lang: getLang(), out: getOutLang() } }, transfer); } catch (err) { pend.delete(id); clearTimeout(p.t); runInline(op, payload).then(resolve, reject); void err; }
       });
     },
     terminate() {

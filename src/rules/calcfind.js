@@ -10,6 +10,10 @@
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
 import { t, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
+// report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
+// çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
+const I18N_UI = i18n;
+const I18N_OUT = { ...i18n, t: i18n.tOut, tn: i18n.tnOut, tc: i18n.tcOut };
 
 /** Rapor sayı biçimi (çıktı dili, en çok d ondalık) — rapor bölümleri ctx.f vermezse kullanılan biçimle aynı */
 export const fmtF = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
@@ -68,6 +72,7 @@ function mk(code, message, key, extra = {}) {
  * @param {{f?: Function, report?: boolean}} o
  */
 export function harmFindings(r, { f = fmtH, report = false } = {}) {
+  const i18n = report ? I18N_OUT : I18N_UI;
   const out = [];
   if (!r || !r.ok) {
     const errs = (r?.errors || []).filter(Boolean);
@@ -92,12 +97,13 @@ export function harmFindings(r, { f = fmtH, report = false } = {}) {
  * Sıra, rapor bölümünün sırasıdır: tüm çiftlerin uygunsuz durumları, ardından trafo kontrolleri.
  */
 export function protFindings(coord, { f = fmtF, report = false } = {}) {
+  const i18n = report ? I18N_OUT : I18N_UI;
   const out = [];
   if (!coord) return out;
   const idOf = (d) => String(d?.id ?? d?.name ?? '?');
   for (const p of coord.pairs || []) for (const c of p.cases || []) {
     if (c.status !== 'bad') continue;
-    out.push(mk('PROT.CTI', t('Koruma koordinasyonu: {name} → {name2}, {label}: t_üst − t_alt = {v1} s < CTI {v2} s', { name: p.up.name, name2: p.down.name, label: c.label, v1: f(c.dt, 3), v2: f(coord.cti, 3) }),
+    out.push(mk('PROT.CTI', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: t_üst − t_alt = {v1} s < CTI {v2} s', { name: p.up.name, name2: p.down.name, label: c.label, v1: f(c.dt, 3), v2: f(coord.cti, 3) }),
       `cti:${idOf(p.up)}>${idOf(p.down)}:${c.label}`, { data: { up: p.up.name, down: p.down.name, dt: c.dt, cti: coord.cti } }));
   }
   for (const t of coord.trafos || []) for (const c of t.checks || []) {
@@ -125,14 +131,15 @@ export const LPS_LAYERS = {
  * @param {object} st proje verisi ({last: {plan, section, mesh, down}})
  * @param {object|null} sep separationDistance() sonucu (çağıran hesaplar; yoksa ayırma mesafesi atlanır)
  */
-export function lpsFindings(st, sep = null, { f = fmtF } = {}) {
+export function lpsFindings(st, sep = null, { f = fmtF, report = false } = {}) {
+  const i18n = report ? I18N_OUT : I18N_UI;
   const out = [];
   const L = st?.last || {};
   const lay = (code) => ({ data: { layers: LPS_LAYERS[code] } });
-  if (L.plan && !L.plan.protected) out.push(mk('LPS.PLAN', t('Yıldırımdan korunma (plan): korunmayan çatı alanı {v1} m²', { v1: f(L.plan.area, 2) }), 'plan', lay('LPS.PLAN')));
-  if (L.section && !L.section.protected) out.push(mk('LPS.SECT', t('Yıldırımdan korunma (kesit): küre yapıya {nStruct} yerde değiyor', { nStruct: L.section.nStruct }), 'section', lay('LPS.SECT')));
-  if (L.mesh && !L.mesh.pass) out.push(mk('LPS.MESH', t('Yıldırımdan korunma (ağ): göz boyutu/örtü koşulu sağlanmıyor'), 'mesh', lay('LPS.MESH')));
-  if (L.down && L.down.n < L.down.nReq) out.push(mk('LPS.DOWN', t('Yıldırımdan korunma: iniş sayısı {n} < gerekli {nReq}', { n: L.down.n, nReq: L.down.nReq }), 'down', lay('LPS.DOWN')));
-  if (sep?.ok && sep.pass === false) out.push(mk('LPS.SEP', t('Yıldırımdan korunma: ayırma mesafesi d = {v1} m < s = {v2} m', { v1: f(sep.dist, 3), v2: f(sep.s, 3) }), 'sep', lay('LPS.SEP')));
+  if (L.plan && !L.plan.protected) out.push(mk('LPS.PLAN', i18n.t('Yıldırımdan korunma (plan): korunmayan çatı alanı {v1} m²', { v1: f(L.plan.area, 2) }), 'plan', lay('LPS.PLAN')));
+  if (L.section && !L.section.protected) out.push(mk('LPS.SECT', i18n.t('Yıldırımdan korunma (kesit): küre yapıya {nStruct} yerde değiyor', { nStruct: L.section.nStruct }), 'section', lay('LPS.SECT')));
+  if (L.mesh && !L.mesh.pass) out.push(mk('LPS.MESH', i18n.t('Yıldırımdan korunma (ağ): göz boyutu/örtü koşulu sağlanmıyor'), 'mesh', lay('LPS.MESH')));
+  if (L.down && L.down.n < L.down.nReq) out.push(mk('LPS.DOWN', i18n.t('Yıldırımdan korunma: iniş sayısı {n} < gerekli {nReq}', { n: L.down.n, nReq: L.down.nReq }), 'down', lay('LPS.DOWN')));
+  if (sep?.ok && sep.pass === false) out.push(mk('LPS.SEP', i18n.t('Yıldırımdan korunma: ayırma mesafesi d = {v1} m < s = {v2} m', { v1: f(sep.dist, 3), v2: f(sep.s, 3) }), 'sep', lay('LPS.SEP')));
   return out;
 }

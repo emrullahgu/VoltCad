@@ -18,7 +18,7 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, getLang } from '../i18n.js';
 
 export const PROT_VERSION = 1;
 
@@ -249,7 +249,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
       if (r || mr) { const rank = RCD_RANK[need.type]; if (maxNeed == null || rank > RCD_RANK[maxNeed.type]) maxNeed = { ...need, no: c.no }; }
       if (r) {
         if (S.sys === 'TN-C') add('PROT.TNC_RCD', 'error', t('{name}/{no}: TN-C bölümünde KAK kullanılamaz', { name: pn.name, no: c.no }), PROT_CLAUSE.tnRcd, refs, t('PEN\'i ayırın (TN-C-S) ya da KAK\'ı kaldırın'));
-        if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: LOAD_TYPES[need.loadType].toLocaleLowerCase('tr'), type2: need.type, v2: need.alt ? ` (ya da ${need.alt})` : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
+        if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: LOAD_TYPES[need.loadType].toLocaleLowerCase(getLang()), type2: need.type, v2: need.alt ? t(' (ya da {alt})', { alt: need.alt }) : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
         else if (r.type === 'AC') add('PROT.RCDAC', 'warning', t('{name}/{no}: AC tipi KAK yalnız sinüs biçimli kaçak akımı algılar; elektronik yükte A tipi önerilir', { name: pn.name, no: c.no }), PROT_CLAUSE.rcdType, refs, t('A tipi KAK seçin'));
         if (mr) {
           const sel = rcdSelectivity(mr, r);

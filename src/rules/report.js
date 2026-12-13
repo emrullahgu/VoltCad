@@ -39,7 +39,7 @@ export function rowFindings(pn, row) {
 export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
   const bad = list.filter((x) => !x.warn);
   if (!bad.length) return null;
-  const where = row.virtual ? `${String(row.no).slice(1)} beslemesi` : t('devre {no}', { no: row.no });
+  const where = row.virtual ? t('{no} beslemesi', { no: String(row.no).slice(1) }) : t('devre {no}', { no: row.no });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,
