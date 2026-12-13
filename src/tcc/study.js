@@ -9,6 +9,7 @@ import { evaluatePair, suggestSettings, studyPairs, pairText } from './coord.js'
 import { cableCheck, trafoCheck, motorCheck } from './overlays.js';
 import { checkGates, gateFor, checkConventional } from './fuse.js';
 import { overlayOf, tccChartModel } from './chart.js';
+import { t } from '../i18n.js';
 
 export const STUDY_VERSION = 1;
 export const DEFAULT_STUDY = () => ({ version: STUDY_VERSION, title: '', Un: 400, devices: [], overlays: [], Ik: { max: '', min: '', from: 'elle', panel: '' }, table: [], gates: [], extraPairs: [], dt: 0, report: false });
@@ -36,17 +37,17 @@ export function normalizeStudy(st) {
 /** Kurgusal gösterim örneği (gerçek ürün / üretici verisi DEĞİLDİR) */
 export function exampleStudy() {
   const st = DEFAULT_STUDY();
-  st.title = 'Kurgusal örnek — trafo → ana dağıtım → tali pano → devre';
-  const fuse = newTccDevice('FUSE', { In: 100, name: 'F1 gG 100 A (kurgusal eğri)', curves: {
+  st.title = t('Kurgusal örnek — trafo → ana dağıtım → tali pano → devre');
+  const fuse = newTccDevice('FUSE', { In: 100, name: t('F1 gG 100 A (kurgusal eğri)'), curves: {
     unit: 'A',
     min: [[140, 7200], [200, 300], [400, 20], [800, 1.2], [1500, 0.08], [3000, 0.006]],
     max: [[160, 7200], [230, 300], [460, 20], [920, 1.2], [1700, 0.08], [3400, 0.006]],
-  }, source: { type: 'user', ref: 'KURGUSAL ÖRNEK — gerçek sigorta eğrisi değildir', date: '', license: '' } });
+  }, source: { type: 'user', ref: t('KURGUSAL ÖRNEK — gerçek sigorta eğrisi değildir'), date: '', license: '' } });
   st.devices = [
-    newTccDevice('ETU-LSIG', { name: 'Q0 ana kesici (ETU)', In: 1000, settings: { Ir: 0.9, tr: 12, Isd: 5, tsd: 0.3, i2tS: false, Ii: null, Ig: 0.4, tg: 0.4 } }),
-    newTccDevice('TM-60947', { name: 'Q1 tali besleme (TM)', In: 250, settings: { Ir: 1, Ii: 10 } }),
+    newTccDevice('ETU-LSIG', { name: t('Q0 ana kesici (ETU)'), In: 1000, settings: { Ir: 0.9, tr: 12, Isd: 5, tsd: 0.3, i2tS: false, Ii: null, Ig: 0.4, tg: 0.4 } }),
+    newTccDevice('TM-60947', { name: t('Q1 tali besleme (TM)'), In: 250, settings: { Ir: 1, Ii: 10 } }),
     fuse,
-    newTccDevice('MCB-60898', { name: 'Q11 devre', In: 32, curve: 'C' }),
+    newTccDevice('MCB-60898', { name: t('Q11 devre'), In: 32, curve: 'C' }),
   ];
   st.devices[3].color = 3;
   st.overlays = [
@@ -55,7 +56,7 @@ export function exampleStudy() {
     newOverlay('cable', { S: 6, mat: 'Cu', ins: 'PVC', Iz: 41, dev: st.devices[3].id }),
   ];
   st.Ik = { max: 16000, min: 1800, from: 'elle', panel: '' };
-  st.table = [{ up: st.devices[0].name, down: st.devices[1].name, Is_kA: null, total: true, backup_kA: null, source: 'KURGUSAL ÖRNEK — üretici tablosu değildir', date: '' }];
+  st.table = [{ up: st.devices[0].name, down: st.devices[1].name, Is_kA: null, total: true, backup_kA: null, source: t('KURGUSAL ÖRNEK — üretici tablosu değildir'), date: '' }];
   return st;
 }
 
