@@ -4,6 +4,7 @@ import { registerTab, registerCommand, registerAction, registerMenuItem, registe
 import { COMMANDS, previewEntity, fmt } from '../editor.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS, SYMBOL_LAYERS, symbolSvg } from '../symbols.js';
 import { tess } from '../geometry.js';
+import { isMod } from '../platform.js';
 import { ACI } from '../colors.js';
 import { PAUSE } from '../lisp.js';
 import * as P from '../palettes.js';
@@ -522,10 +523,10 @@ function comboField(initial, selfIndex, onChange) {
   const msg = h('div', { class: 'pal-msg' });
   const set = (v, m = '', bad = false) => { value = v; inp.value = v; msg.textContent = m; msg.className = 'pal-msg' + (bad ? ' bad' : m ? ' ok' : ''); onChange?.(v); };
   inp.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) return; // odak geçişi
-    if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey) return; // diyaloğu kapatır
+    if (e.key === 'Tab' && !isMod(e) && !e.altKey) return; // odak geçişi
+    if (e.key === 'Escape' && !isMod(e) && !e.altKey && !e.shiftKey) return; // diyaloğu kapatır
     e.preventDefault(); e.stopPropagation();
-    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey && !e.shiftKey) { set('', 'kısayol kaldırıldı'); return; }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !isMod(e) && !e.altKey && !e.shiftKey) { set('', 'kısayol kaldırıldı'); return; }
     const c = P.comboFromEvent(e);
     if (!c) return;
     if (e.getModifierState?.('AltGraph')) { set(value, 'AltGr birleşimleri kullanılamaz', true); return; }

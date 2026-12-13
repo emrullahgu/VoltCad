@@ -182,7 +182,7 @@ export function detectDelimiter(text) {
 export function parseCsv(text, delim = null) {
   const s0 = String(text ?? '').replace(/^\ufeff/, '');
   const d = delim || detectDelimiter(s0);
-  const s = s0.replace(/^sep=.[ \t]*\r?\n/i, ''); // Excel ayraç satırı
+  const s = s0.replace(/^sep=.[ \t]*(?:\r\n?|\n)/i, ''); // Excel ayraç satırı
   const rows = [];
   let row = [], cell = '', q = false, i = 0, atStart = true;
   const pushRow = () => {

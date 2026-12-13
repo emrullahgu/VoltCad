@@ -23,6 +23,7 @@ import { ACI, rgbIntToHex } from './colors.js';
 import { lwValue } from './geometry.js';
 import { ltypeDef } from './textltype.js';
 import { commitAcross } from './multicommit.js';
+import { nfc } from './filename.js';
 
 export const XREF_STATUS = { LOADED: 'loaded', UNLOADED: 'unloaded', NOTFOUND: 'notfound', RELOAD: 'reload', UNRESOLVED: 'unresolved' };
 export const STATUS_LABEL = {
@@ -85,7 +86,7 @@ export function joinPath(dir, rel) {
   const sep = sepOf(dir);
   return normalizePath(dir.replace(/[\\/]+$/, '') + sep + String(rel).replace(/[\\/]+/g, sep));
 }
-const keyOf = (p, win) => (win ? p.toLowerCase() : p);
+const keyOf = (p, win) => { const t = nfc(p); return win ? t.toLowerCase() : t; }; // NFC: macOS iletişim kutuları NFD yol verir
 /** İki mutlak yol aynı dosyayı mı gösteriyor (Windows'ta büyük/küçük harf duyarsız) */
 export function samePath(a, b) {
   if (!a || !b) return false;

@@ -29,7 +29,7 @@ export function dirName(p) {
 /** Küçük harfli uzantı (noktasız): "Pano.DXF" → "dxf"; ".bashrc" gibi gizli adlar ve uzantısız ad → '' */
 export function extOf(name) {
   const b = baseName(name);
-  const m = /(?:^|[^.])\.([^.]+)$/.exec(b);
+  const m = /^.+\.([^.]+)$/.exec(b);
   return m ? m[1].toLowerCase() : '';
 }
 
