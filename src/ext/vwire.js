@@ -25,7 +25,7 @@ import {
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
-import { t } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 
 const KEY = 'vwire';
 let fallback = null;
@@ -99,10 +99,10 @@ function resultsFor(ctx) {
 
 // ---------------- rapor kaynağı, kural paketi, DXF alanı (DOM'suz) ----------------
 registerReportSource('wirelist', {
-  label: t('İmalat tel listesi (sanal kablolama)'),
+  get label() { return tOut('İmalat tel listesi (sanal kablolama)'); },
   fields: WIRELIST_FIELDS,
   rows: (ctx) => resultsFor(ctx).flatMap((x) => wireListRows(x.R, { panel: x.pn.name })),
-  note: t('Yönlendirilmiş tel yok: pano yerleşimi (PANOYERLESIM) ve şema bağlantıları (tel katmanları) gerekir — SANALKABLO.'),
+  get note() { return tOut('Yönlendirilmiş tel yok: pano yerleşimi (PANOYERLESIM) ve şema bağlantıları (tel katmanları) gerekir — SANALKABLO.'); },
 });
 
 try {
@@ -191,7 +191,7 @@ export async function exportWireList(kind, panel = null, H = getHost()) {
   const rep = wireListReport(reportCtx(H), panel);
   const nm = `${baseName(H)}_tel-listesi${panel ? '_' + String(panel).replace(/[^\w.-]+/g, '_') : ''}`;
   if (kind === 'xlsx') {
-    const bytes = reportsXlsx([rep], { title: t('İmalat tel listesi') });
+    const bytes = reportsXlsx([rep], { title: tOut('İmalat tel listesi') });
     await H.saveBlob(`${nm}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
   } else {
     const bytes = await reportPdf(rep);
@@ -213,7 +213,7 @@ function guard(fn, name) {
   const H = getHost();
   return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`${name}: ${err.message}`, true); });
 }
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 
 let pendingPlace = null;
@@ -243,12 +243,12 @@ async function openDialog() {
         add(t('Uç bağlantı payı (mm)'), numIn('endReserve', t('Her uçta soyma / halka / yeniden bağlama payı')));
         add(t('En büyük erişim (mm)'), numIn('maxReach', t('Uçtan kanal kenarına en büyük mesafe; aşılırsa TEL.YOL')));
         add(t('Ray kenarı köprüsü ≤ (mm)'), numIn('jumperMax', t('Aynı rayda aynı yüzdeki uçlar arası kanalsız köprü teli (0: kapalı)')));
-        add('Boy yuvarlama (mm)', numIn('roundTo', t('0: yuvarlama yok')));
-        add('Derinlik (2,5B)', sel('zMode', [['2.5d', t('Uç yüksekliği ↔ kanal ortası eklenir')], ['2d', t('Yalnız plan uzunluğu')]]));
+        add(t('Boy yuvarlama (mm)'), numIn('roundTo', t('0: yuvarlama yok')));
+        add(t('Derinlik (2,5B)'), sel('zMode', [['2.5d', t('Uç yüksekliği ↔ kanal ortası eklenir')], ['2d', t('Yalnız plan uzunluğu')]]));
         add(t('Güç kesiti (mm²)'), numIn('powerCs', t('Şemada kesit yoksa ve devre kesiti bilinmiyorsa')));
-        add('Kumanda kesiti (mm²)', numIn('controlCs'));
-        add('AC kumanda rengi', sel('controlColor', [['RD', t('Kırmızı (RD)')], ['OG', 'Turuncu (OG)'], ['BN', 'Kahverengi (BN)'], ['GY', 'Gri (GY)'], ['WH', 'Beyaz (WH)']]));
-        add(t('İletken'), sel('conductor', [['esnek', t('Esnek (sınıf 5) — yüksüklü')], [t('tek'), t('Tek telli (sınıf 1/2) — yüksüksüz')]]));
+        add(t('Kumanda kesiti (mm²)'), numIn('controlCs'));
+        add(t('AC kumanda rengi'), sel('controlColor', [['RD', t('Kırmızı (RD)')], ['OG', t('Turuncu (OG)')], ['BN', t('Kahverengi (BN)')], ['GY', t('Gri (GY)')], ['WH', t('Beyaz (WH)')]]));
+        add(t('İletken'), sel('conductor', [['esnek', t('Esnek (sınıf 5) — yüksüklü')], ['tek', t('Tek telli (sınıf 1/2) — yüksüksüz')]]));
         add(t('Pabuç kesitinden (mm²)'), numIn('lugFrom'));
         add(t('Konum süzgeci (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
         let C;
@@ -260,11 +260,11 @@ async function openDialog() {
           if (R.findings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
             for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:#c98a00' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
-            if (R.findings.length > 40) ul.append(h('li', {}, `… ${R.findings.length - 40} bulgu daha`));
+            if (R.findings.length > 40) ul.append(h('li', {}, t('… {n} bulgu daha', { n: R.findings.length - 40 })));
             res.append(ul);
           }
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-          tb.append(h('tr', {}, ...['Tel no', 'Kaynak', 'Hedef', 'Boy mm', 'Kesit', t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
+          tb.append(h('tr', {}, ...[t('Tel no'), t('Kaynak'), t('Hedef'), t('Boy mm'), t('Kesit'), t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
           for (const w of R.wires.slice(0, 300)) {
             tb.append(h('tr', {}, h('td', {}, w.no || ''), h('td', {}, w.from.ref), h('td', {}, w.to.ref), h('td', { style: 'text-align:right' }, fmt(w.length, 1)),
               h('td', {}, fmt(w.cs, 2)), h('td', { title: colorName(w.color) }, w.color), h('td', {}, `${w.from.ferrule.end} / ${w.to.ferrule.end}`),
@@ -280,8 +280,8 @@ async function openDialog() {
           h('div', { class: 'actions', style: 'justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:8px' },
             h('button', { class: 'btn small', type: 'button', title: hasFront ? t('Ön görünüş INSERT\'inin üstüne') : t('Ön görünüş yok: muhafaza sol alt köşesini gösterin'), onclick: () => finish({ kind: 'draw', pn, front: hasFront }) }, hasFront ? t('Kaplamayı çiz / yenile') : t('Kaplamayı çiz (nokta göster)')),
             h('button', { class: 'btn small', type: 'button', disabled: !nOv, onclick: () => finish({ kind: 'clear', pn }) }, t('Kaplamayı sil ({nOv})', { nOv })),
-            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('xlsx', pn.name), 'TELLISTESI') }, 'Tel listesi XLSX'),
-            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('pdf', pn.name), 'TELLISTESI') }, 'Tel listesi PDF')),
+            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('xlsx', pn.name), 'TELLISTESI') }, t('Tel listesi XLSX')),
+            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('pdf', pn.name), 'TELLISTESI') }, t('Tel listesi PDF'))),
           h('p', { class: 'note' }, t('Tel boyu = plan yolu (kanal orta çizgisi, Dijkstra) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan (mech.terminals), yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.', { pins: REFS.pins, color: REFS.color, ferrule: REFS.ferrule })));
       };
       build();
