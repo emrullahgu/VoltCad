@@ -17,12 +17,12 @@ import { fold } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
 
-import { numLocale, getOutLang } from '../i18n.js';
+import { numLocale, getOutLang, tOut, t, N_ } from '../i18n.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
 /** Kalem durumları */
-export const SPEC_STATUS = { ok: 'tam', nopoz: 'poz eşlenmedi', missing: 'poz listede yok', nocatalog: 'katalog niteliği yok' };
+export const SPEC_STATUS = { ok: N_('tam'), nopoz: N_('poz eşlenmedi'), missing: N_('poz listede yok'), nocatalog: N_('katalog niteliği yok') };
 
 const str = (v) => (v == null ? '' : String(v));
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -54,11 +54,13 @@ export function fillTemplate(tpl, vars = {}) {
 
 // ---------------------------------------------------------------- şablon (.vform + options.spec)
 
-const DEFAULT_WARN = {
-  nopoz: 'UYARI: "{item}" kalemi ({qty} {unit}) için birim fiyat pozu eşlenmemiş. MALIYET sekmesinden poz atayın ya da fiyat listesi yükleyin (FIYATAL).',
-  missing: 'UYARI: "{item}" kalemine atanan "{poz}" pozu yüklü fiyat listelerinde bulunamadı.',
-  nocatalog: 'UYARI: "{item}" kalemi için katalog kaydı bağlı değil; teknik nitelikler kalem adından okunabildiği kadarıyla yazıldı. KATALOG ile kayıt atayın.',
-};
+const DEFAULT_WARN = Object.freeze({
+  nopoz: N_('UYARI: "{item}" kalemi ({qty} {unit}) için birim fiyat pozu eşlenmemiş. MALIYET sekmesinden poz atayın ya da fiyat listesi yükleyin (FIYATAL).'),
+  missing: N_('UYARI: "{item}" kalemine atanan "{poz}" pozu yüklü fiyat listelerinde bulunamadı.'),
+  nocatalog: N_('UYARI: "{item}" kalemi için katalog kaydı bağlı değil; teknik nitelikler kalem adından okunabildiği kadarıyla yazıldı. KATALOG ile kayıt atayın.'),
+});
+/** Varsayılan uyarı şablonları çıktı dilinde ({item} vb. yer tutucular fillTemplate ile doldurulur) */
+const defaultWarn = () => Object.fromEntries(Object.entries(DEFAULT_WARN).map(([k, v]) => [k, tOut(v)]));
 
 /**
  * Şartname tanımını doğrular/tamamlar.
@@ -68,8 +70,8 @@ const DEFAULT_WARN = {
 export function normalizeSpec(o) {
   const errors = [], warnings = [];
   const s = isObj(o) ? o : {};
-  if (!isObj(o)) errors.push('options.spec (şartname tanımı) yok');
-  if (s.schema && s.schema !== SPEC_SCHEMA) warnings.push(`Bilinmeyen şartname şeması "${s.schema}" (beklenen ${SPEC_SCHEMA})`);
+  if (!isObj(o)) errors.push(t('options.spec (şartname tanımı) yok'));
+  if (s.schema && s.schema !== SPEC_SCHEMA) warnings.push(t('Bilinmeyen şartname şeması "{schema}" (beklenen {SPEC_SCHEMA})', { schema: s.schema, SPEC_SCHEMA }));
   const texts = (v) => arr(v).map(str).filter((x) => x.trim());
   const blocks = (v) => arr(v).filter(isObj).map((b) => ({ title: str(b.title), text: texts(b.text) })).filter((b) => b.title || b.text.length);
   const spec = {
@@ -77,16 +79,16 @@ export function normalizeSpec(o) {
     intro: texts(s.intro),
     general: blocks(s.general),
     sections: arr(s.sections).filter(isObj).map((x, i) => ({
-      id: str(x.id || `b${i + 1}`), title: str(x.title || x.id || `Bölüm ${i + 1}`), cats: texts(x.cats), kinds: texts(x.kinds).map((k) => k.toLowerCase()),
+      id: str(x.id || `b${i + 1}`), title: str(x.title || x.id || tOut('Bölüm {v}', { v: i + 1 })), cats: texts(x.cats), kinds: texts(x.kinds).map((k) => k.toLowerCase()),
       match: str(x.match), intro: texts(x.intro), clauses: texts(x.clauses), items: isObj(x.items) ? Object.fromEntries(Object.entries(x.items).map(([k, v]) => [k.toLowerCase(), str(v)])) : {},
     })),
     itemDefault: str(s.itemDefault || '{item}: {qty} {unit}.[[ Nitelikler: {attrs}.]]'),
     closing: blocks(s.closing),
-    warnings: { ...DEFAULT_WARN, ...(isObj(s.warnings) ? Object.fromEntries(Object.entries(s.warnings).map(([k, v]) => [k, str(v)])) : {}) },
+    warnings: { ...defaultWarn(), ...(isObj(s.warnings) ? Object.fromEntries(Object.entries(s.warnings).map(([k, v]) => [k, str(v)])) : {}) },
     attrsLimit: Number.isFinite(+s.attrsLimit) && +s.attrsLimit > 0 ? +s.attrsLimit : 8,
   };
-  for (const sec of spec.sections) if (sec.match) { try { new RegExp(sec.match, 'i'); } catch { errors.push(`Bölüm "${sec.title}": geçersiz düzenli ifade "${sec.match}"`); sec.match = ''; } }
-  if (!spec.sections.length) warnings.push('Şartnamede bölüm yok: tüm kalemler "Diğer kalemler" altında toplanır');
+  for (const sec of spec.sections) if (sec.match) { try { new RegExp(sec.match, 'i'); } catch { errors.push(t('Bölüm "{title}": geçersiz düzenli ifade "{match}"', { title: sec.title, match: sec.match })); sec.match = ''; } }
+  if (!spec.sections.length) warnings.push(t('Şartnamede bölüm yok: tüm kalemler "Diğer kalemler" altında toplanır'));
   return { spec, errors, warnings };
 }
 
@@ -207,32 +209,32 @@ export function guessCatalog(hint, records = []) {
 
 /** Nitelik tanımları: anahtar → [etiket, değer üreticisi(rec, hint)] (sıra = yazım sırası) */
 const ATTRS = [
-  ['kind', 'Tür', (r) => (r ? KINDS[r.kind] || r.kind : '')],
-  ['maker', 'Üretici', (r) => r?.manufacturer || r?.commercial?.maker || ''],
-  ['series', 'Seri / tip', (r, h) => r?.series || h.series || ''],
-  ['partNo', 'Ürün kodu', (r) => r?.partNo || ''],
-  ['orderNo', 'Sipariş no', (r) => r?.commercial?.orderNo || ''],
-  ['poles', 'Kutup sayısı', (r, h) => { const p = h.poles || r?.electrical?.poles; return p ? `${p}P` : ''; }],
-  ['curve', 'Açma eğrisi', (r, h) => h.curve || r?.trip?.params?.curve || ''],
-  ['In', 'Anma akımı', (r, h) => (h.In ? `${nf(h.In)} A` : r?.electrical?.In?.length ? rangeText(r.electrical.In) : '')],
-  ['Icn', 'Kısa devre kesme kapasitesi (Icn)', (r) => (r?.electrical?.Icn_kA != null ? `${nf(r.electrical.Icn_kA, 1)} kA` : '')],
-  ['Icu', 'Nihai kesme kapasitesi (Icu)', (r) => (r?.electrical?.Icu_kA != null ? `${nf(r.electrical.Icu_kA, 1)} kA` : '')],
-  ['Ics', 'Servis kesme kapasitesi (Ics)', (r) => (r?.electrical?.Ics_kA != null ? `${nf(r.electrical.Ics_kA, 1)} kA` : '')],
-  ['IdN', 'Anma kaçak akımı (IΔn)', (r, h) => (h.IdN ? `${nf(h.IdN)} mA` : r?.electrical?.IdN_mA?.length ? rangeText(r.electrical.IdN_mA, 'mA') : '')],
-  ['rcdType', 'Kaçak akım tipi', (r, h) => h.rcdType || r?.electrical?.rcdType || ''],
-  ['Ue', 'Anma çalışma gerilimi', (r) => (r?.electrical?.Ue ? `${nf(r.electrical.Ue, 0)} V` : '')],
-  ['cores', 'Damar sayısı', (r, h) => (h.cores ? String(h.cores) : r?.electrical?.cores?.length ? r.electrical.cores.join('/') : '')],
-  ['S', 'İletken kesiti', (r, h) => { const s = h.S ?? r?.electrical?.S_mm2; return s ? `${nf(s)} mm²` : ''; }],
-  ['mat', 'İletken malzemesi', (r) => ({ Cu: 'bakır (Cu)', Al: 'alüminyum (Al)' }[r?.electrical?.mat] || '')],
-  ['insulation', 'Yalıtım', (r) => r?.electrical?.insulation || ''],
-  ['U0U', 'Anma gerilimi (U0/U)', (r) => r?.electrical?.U0U || ''],
-  ['cls', 'İletken sınıfı', (r) => (r?.electrical?.conductorClass ? `sınıf ${r.electrical.conductorClass}` : '')],
-  ['Tmax', 'En yüksek iletken sıcaklığı', (r) => (r?.electrical?.Tmax_C ? `${nf(r.electrical.Tmax_C, 0)} °C` : '')],
-  ['Sr', 'Anma gücü', (r) => (r?.electrical?.Sr_kVA ? `${nf(r.electrical.Sr_kVA, 0)} kVA` : '')],
-  ['uk', 'Kısa devre gerilimi (uk)', (r) => (r?.electrical?.uk_pct ? `%${nf(r.electrical.uk_pct, 1)}` : '')],
-  ['P', 'Güç', (r) => (r?.electrical?.P_W ? `${nf(r.electrical.P_W, 1)} W` : '')],
-  ['dims', 'Boyutlar (G×Y×D)', (r) => { const m = r?.mech; return m && (m.W || m.H) ? `${[m.W, m.H, m.D].filter((x) => x != null).map((x) => nf(x, 0)).join(' × ')} mm` : ''; }],
-  ['std', 'Standart', (r) => r?.electrical?.std || ''],
+  ['kind', N_('Tür'), (r) => (r ? KINDS[r.kind] || r.kind : '')],
+  ['maker', N_('Üretici'), (r) => r?.manufacturer || r?.commercial?.maker || ''],
+  ['series', N_('Seri / tip'), (r, h) => r?.series || h.series || ''],
+  ['partNo', N_('Ürün kodu'), (r) => r?.partNo || ''],
+  ['orderNo', N_('Sipariş no'), (r) => r?.commercial?.orderNo || ''],
+  ['poles', N_('Kutup sayısı'), (r, h) => { const p = h.poles || r?.electrical?.poles; return p ? `${p}P` : ''; }],
+  ['curve', N_('Açma eğrisi'), (r, h) => h.curve || r?.trip?.params?.curve || ''],
+  ['In', N_('Anma akımı'), (r, h) => (h.In ? `${nf(h.In)} A` : r?.electrical?.In?.length ? rangeText(r.electrical.In) : '')],
+  ['Icn', N_('Kısa devre kesme kapasitesi (Icn)'), (r) => (r?.electrical?.Icn_kA != null ? `${nf(r.electrical.Icn_kA, 1)} kA` : '')],
+  ['Icu', N_('Nihai kesme kapasitesi (Icu)'), (r) => (r?.electrical?.Icu_kA != null ? `${nf(r.electrical.Icu_kA, 1)} kA` : '')],
+  ['Ics', N_('Servis kesme kapasitesi (Ics)'), (r) => (r?.electrical?.Ics_kA != null ? `${nf(r.electrical.Ics_kA, 1)} kA` : '')],
+  ['IdN', N_('Anma kaçak akımı (IΔn)'), (r, h) => (h.IdN ? `${nf(h.IdN)} mA` : r?.electrical?.IdN_mA?.length ? rangeText(r.electrical.IdN_mA, 'mA') : '')],
+  ['rcdType', N_('Kaçak akım tipi'), (r, h) => h.rcdType || r?.electrical?.rcdType || ''],
+  ['Ue', N_('Anma çalışma gerilimi'), (r) => (r?.electrical?.Ue ? `${nf(r.electrical.Ue, 0)} V` : '')],
+  ['cores', N_('Damar sayısı'), (r, h) => (h.cores ? String(h.cores) : r?.electrical?.cores?.length ? r.electrical.cores.join('/') : '')],
+  ['S', N_('İletken kesiti'), (r, h) => { const s = h.S ?? r?.electrical?.S_mm2; return s ? `${nf(s)} mm²` : ''; }],
+  ['mat', N_('İletken malzemesi'), (r) => ({ Cu: tOut('bakır (Cu)'), Al: tOut('alüminyum (Al)') }[r?.electrical?.mat] || '')],
+  ['insulation', N_('Yalıtım'), (r) => r?.electrical?.insulation || ''],
+  ['U0U', N_('Anma gerilimi (U0/U)'), (r) => r?.electrical?.U0U || ''],
+  ['cls', N_('İletken sınıfı'), (r) => (r?.electrical?.conductorClass ? tOut('sınıf {v}', { v: r.electrical.conductorClass }) : '')],
+  ['Tmax', N_('En yüksek iletken sıcaklığı'), (r) => (r?.electrical?.Tmax_C ? `${nf(r.electrical.Tmax_C, 0)} °C` : '')],
+  ['Sr', N_('Anma gücü'), (r) => (r?.electrical?.Sr_kVA ? `${nf(r.electrical.Sr_kVA, 0)} kVA` : '')],
+  ['uk', N_('Kısa devre gerilimi (uk)'), (r) => (r?.electrical?.uk_pct ? `%${nf(r.electrical.uk_pct, 1)}` : '')],
+  ['P', N_('Güç'), (r) => (r?.electrical?.P_W ? `${nf(r.electrical.P_W, 1)} W` : '')],
+  ['dims', N_('Boyutlar (G×Y×D)'), (r) => { const m = r?.mech; return m && (m.W || m.H) ? `${[m.W, m.H, m.D].filter((x) => x != null).map((x) => nf(x, 0)).join(' × ')} mm` : ''; }],
+  ['std', N_('Standart'), (r) => r?.electrical?.std || ''],
 ];
 
 /**
@@ -245,7 +247,7 @@ export function catalogAttributes(rec, hint = {}) {
   for (const [key, label, fn] of ATTRS) {
     let v = '';
     try { v = str(fn(rec || null, hint || {})).trim(); } catch { v = ''; }
-    if (v) out.push({ key, label, value: v, from: rec ? 'katalog' : 'kalem' });
+    if (v) out.push({ key, label: tOut(label), value: v, from: rec ? 'katalog' : 'kalem' });
   }
   return out;
 }
@@ -288,7 +290,7 @@ export function buildSpec(p = {}) {
   const mvars = { PROJE: meta.project || '—', TARIH: meta.date || '', HAZIRLAYAN: meta.author || '', BASLIK: meta.title || '', PARA: meta.currency || '' };
   const fillMeta = (t) => fillTemplate(t, mvars);
   const secMap = new Map();
-  const other = { id: 'diger', title: 'Diğer kalemler', cats: [], kinds: [], match: '', intro: [], clauses: [], items: {} };
+  const other = { id: 'diger', title: tOut('Diğer kalemler'), cats: [], kinds: [], match: '', intro: [], clauses: [], items: {} };
   // items: şartnameye giren kalem; mapped: pozu olan; complete: poz + katalog; unmapped: poz eşlenmemiş; missing: poz listede yok;
   // nocatalog: katalog kaydı yok; linked / guessed: katalog kaydı açık başvurudan / tahminden; skipped: MALIYET'te "hariç"
   const counts = { items: 0, mapped: 0, complete: 0, unmapped: 0, missing: 0, nocatalog: 0, skipped: 0, guessed: 0, linked: 0 };
@@ -365,7 +367,7 @@ export function buildSpec(p = {}) {
   const closeStart = genN + sections.length;
   const closing = spec.closing.map((b, i) => ({ no: String(closeStart + i + 1), title: fillMeta(b.title), text: b.text.map(fillMeta) }));
   const items = sections.flatMap((s) => s.items);
-  return { title: meta.title || 'TEKNİK ŞARTNAME', meta, intro: spec.intro.map(fillMeta), general, sections, closing, items, warnings, counts };
+  return { title: meta.title || tOut('TEKNİK ŞARTNAME'), meta, intro: spec.intro.map(fillMeta), general, sections, closing, items, warnings, counts };
 }
 
 // ---------------------------------------------------------------- çıktılar
@@ -384,7 +386,7 @@ export function specText(res) {
     for (const t of s.intro) out.push(t);
     s.clauses.forEach((t) => out.push(`  - ${t}`));
     for (const it of s.items) {
-      out.push(`${it.no}. ${it.poz ? `[Poz ${it.poz}] ` : '[Poz yok] '}${it.text}`);
+      out.push(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${it.text}`);
       if (it.warn) out.push(`    ${it.warn}`);
       if (it.warn2) out.push(`    ${it.warn2}`);
     }
@@ -426,7 +428,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
 
 /** XLSX/CSV tablosu: başlık + kalem başına bir satır (metin bölünmez) */
 export function specTableRows(res) {
-  const out = [['Madde', 'Poz No', 'Poz tanımı', 'Kalem', 'Miktar', 'Birim', 'Katalog kimliği', 'Katalog kaynağı', 'Teknik nitelikler', 'Şartname metni', 'Durum', 'Uyarı']];
+  const out = [[tOut('Madde'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Katalog kimliği'), tOut('Katalog kaynağı'), tOut('Teknik nitelikler'), tOut('Şartname metni'), tOut('Durum'), tOut('Uyarı')]];
   for (const it of res.items) {
     out.push([it.no, it.poz, it.pozDesc, it.item, it.qty, it.unit, it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] || it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
   }
@@ -438,10 +440,10 @@ export function specTableRows(res) {
  * @returns {Promise<Uint8Array>}
  */
 export async function specPdf(res) {
-  const D = new PdfDoc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: `VoltCAD teknik şartname${res.meta.date ? ' · ' + res.meta.date : ''}`, title: res.title });
+  const D = new PdfDoc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + res.meta.date : '' }), title: res.title });
   D.bookmark(res.title, 0);
   D.heading(res.title, 1);
-  const kv = [['Proje', res.meta.project], ['Tarih', res.meta.date], ['Hazırlayan', res.meta.author]].filter(([, v]) => v);
+  const kv = [[tOut('Proje'), res.meta.project], [tOut('Tarih'), res.meta.date], [tOut('Hazırlayan'), res.meta.author]].filter(([, v]) => v);
   if (kv.length) D.kv(kv, 9, 30);
   for (const t of res.intro) D.para(t, 9);
   const block = (b) => { D.bookmark(`${b.no}. ${b.title}`, 1); D.heading(`${b.no}. ${b.title}`, 2); b.text.forEach((t, i) => D.para(`${b.no}.${i + 1}. ${t}`, 9)); };
@@ -452,20 +454,20 @@ export async function specPdf(res) {
     for (const t of s.intro) D.para(t, 9);
     for (const t of s.clauses) D.para(`– ${t}`, 9, { indent: 3 });
     for (const it of s.items) {
-      D.para(`${it.no}. ${it.poz ? `[Poz ${it.poz}] ` : '[Poz yok] '}${it.item}`, 9, { bold: true, gap: 0.6 });
+      D.para(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${it.item}`, 9, { bold: true, gap: 0.6 });
       D.para(it.text, 9, { indent: 4, gap: it.warn ? 0.6 : 1.6 });
       for (const w of [it.warn, it.warn2].filter(Boolean)) D.para(w, 8.5, { indent: 4, color: '0.75 0.2 0.1' });
     }
   }
   res.closing.forEach(block);
   if (res.warnings.length) {
-    D.bookmark('Uyarılar', 1);
-    D.heading('Uyarılar', 2);
+    D.bookmark(tOut('Uyarılar'), 1);
+    D.heading(tOut('Uyarılar'), 2);
     for (const w of res.warnings) D.para(`${w.no}: ${w.text}`, 8.5, { color: '0.75 0.2 0.1' });
   }
   D.bookmark('Ek: poz listesi', 1);
   D.heading('Ek: poz listesi', 2);
-  D.table([{ t: 'Madde', w: 12 }, { t: 'Poz No', w: 24 }, { t: 'Kalem', w: 70 }, { t: 'Miktar', w: 16, align: 'right' }, { t: 'Birim', w: 12 }, { t: 'Durum', w: 26 }],
-    res.items.map((it) => [it.no, it.poz || '—', it.item, nf(it.qty, 3), it.unit, it.status === 'ok' ? '' : SPEC_STATUS[it.status]]), { pt: 7.5 });
+  D.table([{ t: tOut('Madde'), w: 12 }, { t: tOut('Poz No'), w: 24 }, { t: tOut('Kalem'), w: 70 }, { t: tOut('Miktar'), w: 16, align: 'right' }, { t: tOut('Birim'), w: 12 }, { t: tOut('Durum'), w: 26 }],
+    res.items.map((it) => [it.no, it.poz || '—', it.item, nf(it.qty, 3), it.unit, it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
   return D.build();
 }
