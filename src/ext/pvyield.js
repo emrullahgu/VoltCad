@@ -188,6 +188,7 @@ async function pickFile(accept, filters) {
   });
 }
 const asText = (data) => (typeof data === 'string' ? data : new TextDecoder('utf-8').decode(data instanceof ArrayBuffer ? new Uint8Array(data) : data));
+const loadP = (L) => ({ name: L.name || t('profil'), mwh: f(L.annual_kWh / 1000, 2), kw: f(L.peak_kW, 1), n: L.n });
 const safeName = (s) => String(s || 'ges').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_').slice(0, 60);
 
 // ---------------- pencere ----------------
@@ -299,7 +300,7 @@ function openDlg(focus = null) {
     // öz tüketim
     const S = s.self, load = currentLoad(s);
     parts.push(sec(t('Öz tüketim')), h('div', { class: 'muted', style: 'font-size:11px' }, t('Saatlik (ya da 15 dk) yük profili CSV: tek sütun değer, zaman + değer ya da tarih + saat + değer; 24 değer tipik gün, 288 değer aylık tipik günler. Birim başlıktan (kWh, kW, W) okunur.')),
-      h('div', { 'data-pvy': 'load' }, load ? t(load.sample ? 'Yük: {name} (KURGUSAL örnek) — {mwh} MWh/yıl, tepe {kw} kW, {n} değer' : 'Yük: {name} — {mwh} MWh/yıl, tepe {kw} kW, {n} değer', { name: load.name || t('profil'), mwh: f(load.annual_kWh / 1000, 2), kw: f(load.peak_kW, 1), n: load.n }) : t('Yük profili yok.')),
+      h('div', { 'data-pvy': 'load' }, load ? (load.sample ? t('Yük: {name} (KURGUSAL örnek) — {mwh} MWh/yıl, tepe {kw} kW, {n} değer', loadP(load)) : t('Yük: {name} — {mwh} MWh/yıl, tepe {kw} kW, {n} değer', loadP(load))) : t('Yük profili yok.')),
       grid(...num(S, 'exportLimit_kW', t('İhracat sınırı [kW] (boş: yok)')), ...sel(S, 'sampleShape', t('Örnek biçim'), Object.entries(SAMPLE_PROFILES).map(([k, v]) => [k, v.label])), ...num(S, 'sampleAnnual_kWh', t('Örnek yıllık tüketim [kWh]'))),
       h('div', { class: 'actions', style: 'justify-content:flex-start' },
         h('button', { class: 'btn small', type: 'button', 'data-act': 'loadcsv', onclick: loadCsv }, t('Yük profili CSV…')),
