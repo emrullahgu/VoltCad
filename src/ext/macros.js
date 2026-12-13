@@ -21,6 +21,8 @@ import {
 import { buildSchemNet } from '../schemnet.js';
 import { newId, linePath } from '../editor.js';
 import { apply } from '../geometry.js';
+import { t, parseNum } from '../i18n.js';
+
 
 // ---------------------------------------------------------------- kütüphane kaynakları
 
@@ -48,7 +50,7 @@ export function userMacros() {
   if (!L) return [];
   try { return normalizeStore({ lib: JSON.parse(L.getItem(USER_KEY) || '[]') }).lib; } catch { return []; }
 }
-function setUserMacros(list) { const L = ls(); if (!L) throw new Error('Kullanıcı kütüphanesi bu ortamda kullanılamıyor'); L.setItem(USER_KEY, JSON.stringify(list.map((m) => JSON.parse(serializeVmac(m))))); }
+function setUserMacros(list) { const L = ls(); if (!L) throw new Error(t('Kullanıcı kütüphanesi bu ortamda kullanılamıyor')); L.setItem(USER_KEY, JSON.stringify(list.map((m) => JSON.parse(serializeVmac(m))))); }
 /** Tüm kütüphane: [{id, source: 'generic'|'project'|'user', macro}] */
 export function library(md = modelDoc()) {
   const out = [...genericLibrary()];
@@ -56,7 +58,7 @@ export function library(md = modelDoc()) {
   userMacros().forEach((m, i) => out.push({ id: `user:${i}`, source: 'user', macro: m }));
   return out;
 }
-const SRC_LABEL = { generic: 'Jenerik örnek', project: 'Proje', user: 'Kullanıcı', file: 'Dosya' };
+const SRC_LABEL = { generic: t('Jenerik örnek'), project: t('Proje'), user: t('Kullanıcı'), file: t('Dosya') };
 
 // ---------------------------------------------------------------- kalıcılık
 
@@ -67,7 +69,7 @@ registerNativeHook({
 });
 registerLoadHook((db, doc) => { delete doc.vcVmac; });
 registerXdataField({
-  key: 'vmac', label: 'Şema makrosu örneği',
+  key: 'vmac', label: t('Şema makrosu örneği'),
   get: (e) => (typeof e?._vmac === 'string' && /^[\w-]{1,40}$/.test(e._vmac) ? e._vmac : ''),
   set: (e, v) => { if (typeof v === 'string' && /^[\w-]{1,40}$/.test(v)) e._vmac = v; },
 });
@@ -77,7 +79,7 @@ registerFileImporter(VMAC_EXT, async (name, buffer, ctx) => {
     ctx?.ensureDrawing?.();
     const m = parseVmac(new Uint8Array(buffer));
     addToProject(m);
-    H?.toast?.(`${name}: "${m.name}" proje makro kütüphanesine eklendi — yerleştirmek için MAKROYERLES`);
+    H?.toast?.(t('{file}: "{name}" proje makro kütüphanesine eklendi — yerleştirmek için MAKROYERLES', { file: name, name: m.name }));
     schedulePanel();
   } catch (err) { H?.toast?.(`${name}: ${err.message}`, true); }
 });
@@ -91,9 +93,9 @@ registerTool('vmacsave', (ed) => saveTool(ed), { needsSel: true });
 registerAction('vmacinsert', () => guard(insertDialog, 'MAKROYERLES'));
 registerAction('vmaclib', () => showPalette());
 registerTool('vmacplace', (ed) => placeTool(ed));
-registerMenuItem({ label: 'Şema makrosu kaydet (.vmac) — SEMAMAKROKAYDET', kbd: 'SEMAMAKROKAYDET', run: () => getHost().editor.run('VMACSAVE') });
-registerMenuItem({ label: 'Şema makrosu yerleştir — MAKROYERLES', kbd: 'MAKROYERLES', run: () => getHost().editor.run('VMACINSERT') });
-registerMenuItem({ label: 'Şema makro kütüphanesi — MAKROKUTUPHANE', kbd: 'MAKROKUTUPHANE', run: () => getHost().editor.run('VMACLIB') });
+registerMenuItem({ label: t('Şema makrosu kaydet (.vmac) — SEMAMAKROKAYDET'), kbd: 'SEMAMAKROKAYDET', run: () => getHost().editor.run('VMACSAVE') });
+registerMenuItem({ label: t('Şema makrosu yerleştir — MAKROYERLES'), kbd: 'MAKROYERLES', run: () => getHost().editor.run('VMACINSERT') });
+registerMenuItem({ label: t('Şema makro kütüphanesi — MAKROKUTUPHANE'), kbd: 'MAKROKUTUPHANE', run: () => getHost().editor.run('VMACLIB') });
 registerTab({ key: 'vmac', label: 'Makrolar', render: (el) => renderPalette(el) });
 
 function guard(fn, name) {
@@ -120,7 +122,7 @@ export function addToProject(macro, H = getHost()) {
   if (i >= 0) lib[i] = m; else lib.push(m);
   const after = { lib, inst: [...cur.inst] };
   setStore(md, after);
-  md.commit(`Makro kütüphanesi: ${m.name}`, [], { undo: () => { setStore(md, before ? structuredClone(before) : { lib: [], inst: [] }); schedulePanel(); }, redo: () => { setStore(md, structuredClone(after)); schedulePanel(); }, journal: { cmd: 'SEMAMAKROKAYDET' } });
+  md.commit(t('Makro kütüphanesi: {name}', { name: m.name }), [], { undo: () => { setStore(md, before ? structuredClone(before) : { lib: [], inst: [] }); schedulePanel(); }, redo: () => { setStore(md, structuredClone(after)); schedulePanel(); }, journal: { cmd: 'SEMAMAKROKAYDET' } });
   md.dirty = true;
   schedulePanel();
   return i >= 0 ? i : lib.length - 1;
@@ -154,7 +156,7 @@ export function addToUser(macro) {
  */
 export function captureSelection(opt = {}, H = getHost()) {
   const ids = opt.ids || [...H.editor.sel];
-  if (!ids.length) throw new Error('Makroya alınacak nesneleri seçin');
+  if (!ids.length) throw new Error(t('Makroya alınacak nesneleri seçin'));
   return captureMacro(H.modelDoc, H.doc, ids, opt);
 }
 
@@ -168,7 +170,7 @@ export function placeMacro(macro, opt = {}, H = getHost()) {
   const md = H.modelDoc, sd = H.doc;
   const m = normalizeMacro(macro);
   const plan = planPlacement(md, sd, m, opt);
-  if (!plan.inst.entities.length) throw new Error(`"${m.name}" makrosunda bu varyant / değerlerle yerleşecek nesne yok`);
+  if (!plan.inst.entities.length) throw new Error(t('"{name}" makrosunda bu varyant / değerlerle yerleşecek nesne yok', { name: m.name }));
   addBlocks(sd, plan.missingBlocks); // blok tanımları geri almada kalır (ensurePotBlock / sembol blokları gibi)
   const ids = plan.inst.entities.map(() => newId());
   const changes = plan.inst.entities.map((e, i) => ({ id: ids[i], before: null, after: e, keepUid: true }));
@@ -194,7 +196,7 @@ export function placeMacro(macro, opt = {}, H = getHost()) {
     if (ref?.length) check = compareSignatures(ref, instanceSignature(md, plan.inst.instance, plan.dtMap, sn), { names: false });
   } catch (err) { console.warn('Makro denetimi', err); }
   const joined = status.filter((s) => s.joined).length;
-  const text = `${m.name}: ${ids.length} nesne${dtText ? ` · ${dtText}` : ''}${status.length ? ` · ${joined}/${status.length} bağlantı noktası bağlı` : ''}${check ? (check.same ? ' · potansiyeller makroyla eş yapıda' : ' · dış bağlantılar bazı potansiyelleri birleştirdi') : ''}${plan.warnings.length ? ` · ${plan.warnings.length} uyarı` : ''}`;
+  const text = t('{name}: {n} nesne{dt}{conn}{check}{warn}', { name: m.name, n: ids.length, dt: dtText ? ` · ${dtText}` : '', conn: status.length ? t(' · {joined}/{total} bağlantı noktası bağlı', { joined, total: status.length }) : '', check: check ? (check.same ? t(' · potansiyeller makroyla eş yapıda') : t(' · dış bağlantılar bazı potansiyelleri birleştirdi')) : '', warn: plan.warnings.length ? t(' · {n} uyarı', { n: plan.warnings.length }) : '' });
   S.lastPlace = { plan, ids, status, check, text };
   schedulePanel();
   return S.lastPlace;
@@ -212,12 +214,12 @@ export function instanceIds(instance, doc = getHost()?.doc) {
 function saveTool(ed) {
   const ids = [...ed.sel];
   return {
-    prompt: `SEMAMAKROKAYDET — ${ids.length} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)`,
+    prompt: t('SEMAMAKROKAYDET — {ids} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)', { ids: ids.length }),
     onPoint(p) {
-      ed.finishTool('Taban noktası alındı');
+      ed.finishTool(t('Taban noktası alındı'));
       guard(() => saveDialog(ids, { x: p[0], y: p[1] }), 'SEMAMAKROKAYDET');
     },
-    finish() { ed.finishTool('Makro kaydı iptal edildi'); },
+    finish() { ed.finishTool(t('Makro kaydı iptal edildi')); },
   };
 }
 
@@ -226,35 +228,35 @@ async function saveDialog(ids, base) {
   const md = H.modelDoc;
   const proj = store(md).lib, user = userMacros();
   const res = await sized(H, '560px', (f, resolve, close) => {
-    const name = h('input', { value: '', placeholder: 'ör. DOL yol verme 4 kW', style: 'width:100%', autofocus: true });
-    const cat = h('input', { value: '', placeholder: 'ör. motor, priz, kumanda', style: 'width:100%' });
+    const name = h('input', { value: '', placeholder: t('ör. DOL yol verme 4 kW'), style: 'width:100%', autofocus: true });
+    const cat = h('input', { value: '', placeholder: t('ör. motor, priz, kumanda'), style: 'width:100%' });
     const desc = h('textarea', { rows: 3, style: 'width:100%' });
-    const vlabel = h('input', { value: 'Çok hatlı', style: 'width:100%' });
-    const target = h('select', {}, h('option', { value: 'project' }, 'Proje kütüphanesi (.vcad içinde)'), h('option', { value: 'user' }, 'Kullanıcı kütüphanesi (bu bilgisayar)'), h('option', { value: 'file' }, '.vmac dosyası'));
-    const into = h('select', {}, h('option', { value: '' }, '— yeni makro —'),
-      ...proj.map((m, i) => h('option', { value: `project:${i}` }, `Proje: ${m.name} (${m.variants.length} varyant)`)),
-      ...user.map((m, i) => h('option', { value: `user:${i}` }, `Kullanıcı: ${m.name} (${m.variants.length} varyant)`)));
+    const vlabel = h('input', { value: t('Çok hatlı'), style: 'width:100%' });
+    const target = h('select', {}, h('option', { value: 'project' }, t('Proje kütüphanesi (.vcad içinde)')), h('option', { value: 'user' }, t('Kullanıcı kütüphanesi (bu bilgisayar)')), h('option', { value: 'file' }, t('.vmac dosyası')));
+    const into = h('select', {}, h('option', { value: '' }, t('— yeni makro —')),
+      ...proj.map((m, i) => h('option', { value: `project:${i}` }, t('Proje: {name} ({variants} varyant)', { name: m.name, variants: m.variants.length }))),
+      ...user.map((m, i) => h('option', { value: `user:${i}` }, t('Kullanıcı: {name} ({variants} varyant)', { name: m.name, variants: m.variants.length }))));
     const ph = h('input', { type: 'checkbox', checked: true });
     const ks = h('input', { type: 'checkbox', checked: false });
     const info = h('div', { class: 'muted' });
     const upd = () => {
-      const t = into.value;
-      if (!t) { info.textContent = 'Yeni makro: tek varyant (A).'; return; }
-      const m = t.startsWith('project:') ? proj[+t.slice(8)] : user[+t.slice(5)];
-      info.textContent = `"${m.name}" makrosuna yeni varyant ${nextVariantKey(m)} olarak eklenir (aynı DT sınıfları aynı yer tutucuları paylaşır).`;
+      const tv = into.value;
+      if (!tv) { info.textContent = t('Yeni makro: tek varyant (A).'); return; }
+      const m = tv.startsWith('project:') ? proj[+tv.slice(8)] : user[+tv.slice(5)];
+      info.textContent = t('"{name}" makrosuna yeni varyant {key} olarak eklenir (aynı DT sınıfları aynı yer tutucuları paylaşır).', { name: m.name, key: nextVariantKey(m) });
       if (!name.value) name.value = m.name;
     };
     into.onchange = upd; upd();
-    f.append(h('h2', {}, `Şema makrosu kaydet — ${ids.length} nesne`),
-      h('div', { class: 'prop-grid' }, h('label', {}, 'Ad'), name, h('label', {}, 'Kategori'), cat, h('label', {}, 'Açıklama'), desc,
-        h('label', {}, 'Varyant adı'), vlabel, h('label', {}, 'Hedef'), target, h('label', {}, 'Varyant olarak ekle'), into),
+    f.append(h('h2', {}, t('Şema makrosu kaydet — {ids} nesne', { ids: ids.length })),
+      h('div', { class: 'prop-grid' }, h('label', {}, t('Ad')), name, h('label', {}, t('Kategori')), cat, h('label', {}, t('Açıklama')), desc,
+        h('label', {}, t('Varyant adı')), vlabel, h('label', {}, t('Hedef')), target, h('label', {}, t('Varyant olarak ekle')), into),
       info,
-      h('label', { class: 'row', style: 'gap:6px' }, ph, 'DT\'leri yer tutucuya çevir ({=-K?}: yerleştirmede yeniden numaralanır)'),
-      h('label', { class: 'row', style: 'gap:6px' }, ks, 'Cihazların kendi ISLEV / KONUM özniteliklerini koru (kapalıysa hedef sayfanın yapısı geçerli)'),
-      h('p', { class: 'muted' }, 'Kontak görüntüleri, çapraz başvuru metinleri ve tel numaraları makroya alınmaz; yerleştirmeden sonra CAPRAZREF / TELNUM yeniden üretir. Metinlerde {$AD} biçimindeki alanlar makro parametresi olur.'),
+      h('label', { class: 'row', style: 'gap:6px' }, ph, t('DT\'leri yer tutucuya çevir ({=-K?}: yerleştirmede yeniden numaralanır)')),
+      h('label', { class: 'row', style: 'gap:6px' }, ks, t('Cihazların kendi ISLEV / KONUM özniteliklerini koru (kapalıysa hedef sayfanın yapısı geçerli)')),
+      h('p', { class: 'muted' }, t('Kontak görüntüleri, çapraz başvuru metinleri ve tel numaraları makroya alınmaz; yerleştirmeden sonra CAPRAZREF / TELNUM yeniden üretir. Metinlerde {$AD} biçimindeki alanlar makro parametresi olur.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ name: name.value.trim(), category: cat.value.trim(), desc: desc.value, vlabel: vlabel.value.trim(), target: target.value, into: into.value, placeholders: ph.checked, keepStructure: ks.checked }); close(); } }, 'Kaydet')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ name: name.value.trim(), category: cat.value.trim(), desc: desc.value, vlabel: vlabel.value.trim(), target: target.value, into: into.value, placeholders: ph.checked, keepStructure: ks.checked }); close(); } }, t('Kaydet'))));
   });
   if (!res) return;
   const intoM = res.into ? (res.into.startsWith('project:') ? proj[+res.into.slice(8)] : user[+res.into.slice(5)]) : null;
@@ -262,9 +264,9 @@ async function saveDialog(ids, base) {
   const m = r.macro;
   if (res.target === 'project') addToProject(m, H);
   else if (res.target === 'user') addToUser(m);
-  else await H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: 'VoltCAD şema makrosu', extensions: [VMAC_EXT] }]);
+  else await H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]);
   const s = macroSummary(m);
-  H.toast(`Makro "${m.name}": ${s.entities} nesne, ${s.devices} cihaz (${s.placeholders.join(' ') || 'yer tutucu yok'}), ${s.connections} bağlantı noktası${r.warnings.length ? ` — ${r.warnings.length} uyarı: ${r.warnings.slice(0, 2).join('; ')}` : ''}`);
+  H.toast(t('Makro "{name}": {entities} nesne, {devices} cihaz ({placeholders}), {connections} bağlantı noktası{warn}', { name: m.name, entities: s.entities, devices: s.devices, placeholders: s.placeholders.join(' ') || t('yer tutucu yok'), connections: s.connections, warn: r.warnings.length ? t(' — {n} uyarı: {list}', { n: r.warnings.length, list: r.warnings.slice(0, 2).join('; ') }) : '' }));
 }
 const fileName = (s) => String(s || 'makro').replace(/[^\p{L}\p{N}_ -]+/gu, '_').trim().slice(0, 60) || 'makro';
 
@@ -272,7 +274,7 @@ const fileName = (s) => String(s || 'makro').replace(/[^\p{L}\p{N}_ -]+/gu, '_')
 
 function pickFile(accept) {
   const desk = typeof window !== 'undefined' ? window.desktop : null;
-  if (desk?.openFile) return desk.openFile([{ name: 'VoltCAD şema makrosu', extensions: [VMAC_EXT] }]).then((f) => (f ? new TextDecoder().decode(f.data) : null));
+  if (desk?.openFile) return desk.openFile([{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]).then((f) => (f ? new TextDecoder().decode(f.data) : null));
   if (typeof document === 'undefined') return Promise.resolve(null);
   return new Promise((res) => {
     const i = document.createElement('input');
@@ -287,9 +289,9 @@ async function insertDialog(preset = null) {
   const H = getHost(), { h } = H;
   let items = library();
   let cur = preset?.item || items[0] || null;
-  if (!cur) throw new Error('Kütüphanede makro yok');
+  if (!cur) throw new Error(t('Kütüphanede makro yok'));
   const res = await sized(H, 'min(860px, calc(100vw - 24px))', (f, resolve, close) => {
-    const q = h('input', { placeholder: 'Ara (ad, kategori)', value: S.q, style: 'width:100%' });
+    const q = h('input', { placeholder: t('Ara (ad, kategori)'), value: S.q, style: 'width:100%' });
     const list = h('div', { style: 'max-height:52vh;overflow:auto;border:1px solid var(--line, #444);padding:4px' });
     const detail = h('div', { style: 'flex:1;min-width:0' });
     const st = { variant: cur.macro.defaultVariant, valueSet: cur.macro.defaultValueSet, values: {}, fixed: {}, potMap: {}, rotation: 0, scale: 1 };
@@ -306,7 +308,7 @@ async function insertDialog(preset = null) {
       const m = cur.macro;
       const s = macroSummary(m);
       const vsel = h('select', { onchange: () => { st.variant = vsel.value; drawDetail(); } }, ...m.variants.map((v) => h('option', { value: v.key, selected: v.key === st.variant }, `${v.key} — ${v.label}`)));
-      const ssel = h('select', { onchange: () => { st.valueSet = ssel.value; st.values = {}; drawDetail(); } }, h('option', { value: '' }, '— varsayılanlar —'), ...m.valueSets.map((x) => h('option', { value: x.key, selected: x.key === st.valueSet }, x.label)));
+      const ssel = h('select', { onchange: () => { st.valueSet = ssel.value; st.values = {}; drawDetail(); } }, h('option', { value: '' }, t('— varsayılanlar —')), ...m.valueSets.map((x) => h('option', { value: x.key, selected: x.key === st.valueSet }, x.label)));
       const vals = resolveValues(m, st.valueSet, st.values);
       const params = m.params.map((p) => { const i = h('input', { value: String(vals[p.key] ?? ''), style: 'width:120px', oninput: () => { st.values[p.key] = i.value; } }); return [h('label', {}, `${p.label}${p.unit ? ` (${p.unit})` : ''}`), i]; }).flat();
       // DT önizlemesi (elle değiştirilebilir)
@@ -318,34 +320,35 @@ async function insertDialog(preset = null) {
       const rot = h('input', { type: 'number', value: String(st.rotation), step: '90', style: 'width:70px', oninput: () => { st.rotation = +rot.value || 0; } });
       const sc = h('input', { type: 'number', value: String(st.scale), step: '0.5', min: '0.01', style: 'width:70px', oninput: () => { st.scale = +sc.value > 0 ? +sc.value : 1; } });
       const btns = [];
-      if (cur.source !== 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { addToProject(m, H); items = library(); H.toast(`"${m.name}" proje kütüphanesine kopyalandı`); drawList(); } }, 'Projeye kopyala'));
-      if (cur.source === 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { removeFromProject(+cur.id.split(':')[1], H); items = library(); cur = items[0]; drawList(); drawDetail(); } }, 'Projeden sil'));
-      btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: 'VoltCAD şema makrosu', extensions: [VMAC_EXT] }]) }, '.vmac kaydet'));
+      if (cur.source !== 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { addToProject(m, H); items = library(); H.toast(t('"{name}" proje kütüphanesine kopyalandı', { name: m.name })); drawList(); } }, t('Projeye kopyala')));
+      if (cur.source === 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { removeFromProject(+cur.id.split(':')[1], H); items = library(); cur = items[0]; drawList(); drawDetail(); } }, t('Projeden sil')));
+      btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]) }, t('.vmac kaydet')));
       detail.replaceChildren(
         h('h3', {}, m.name), h('p', { class: 'muted' }, `${SRC_LABEL[cur.source] || ''}${m.category ? ` · ${m.category}` : ''}${m.source ? ` · ${m.source}` : ''}`),
         m.desc ? h('p', {}, m.desc) : '',
-        h('p', { class: 'muted' }, `${s.entities} nesne · ${s.devices} cihaz · ${s.connections} bağlantı noktası · ${Math.round(s.size[0])} × ${Math.round(s.size[1])} birim`),
-        h('div', { class: 'prop-grid' }, h('label', {}, 'Varyant'), vsel, h('label', {}, 'Değer seti'), ssel, ...params,
-          h('label', {}, 'Döndürme (°)'), rot, h('label', {}, 'Ölçek'), sc),
-        phs.length ? h('p', { class: 'muted', style: 'margin-top:6px' }, 'Cihaz etiketleri (boş: sıradaki boş numara)') : '',
+        h('p', { class: 'muted' }, t('{entities} nesne · {devices} cihaz · {connections} bağlantı noktası · {w} × {h} birim', { entities: s.entities, devices: s.devices, connections: s.connections, w: Math.round(s.size[0]), h: Math.round(s.size[1]) })),
+        h('div', { class: 'prop-grid' }, h('label', {}, t('Varyant')), vsel,
+ h('label', {}, t('Değer seti')), ssel, ...params,
+          h('label', {}, t('Döndürme (°)')), rot, h('label', {}, t('Ölçek')), sc),
+        phs.length ? h('p', { class: 'muted', style: 'margin-top:6px' }, t('Cihaz etiketleri (boş: sıradaki boş numara)')) : '',
         h('div', { class: 'prop-grid' }, ...dts),
-        pots.length ? h('p', { class: 'muted', style: 'margin-top:6px' }, 'Potansiyel eşleme (kesinti noktası / tanım adı; boş: aynı ad)') : '',
+        pots.length ? h('p', { class: 'muted', style: 'margin-top:6px' }, t('Potansiyel eşleme (kesinti noktası / tanım adı; boş: aynı ad)')) : '',
         h('div', { class: 'prop-grid' }, ...pots),
         h('div', { class: 'row', style: 'gap:6px;margin-top:6px' }, ...btns));
     };
     drawList(); drawDetail();
-    f.append(h('h2', {}, 'Şema makrosu yerleştir (MAKROYERLES)'),
+    f.append(h('h2', {}, t('Şema makrosu yerleştir (MAKROYERLES)')),
       h('div', { class: 'row', style: 'gap:10px;align-items:flex-start' },
         h('div', { style: 'width:260px;flex:none' }, q, list,
           h('button', { class: 'btn small', type: 'button', style: 'margin-top:4px', onclick: async () => {
-            const t = await pickFile(`.${VMAC_EXT},.json`);
-            if (!t) return;
-            try { const m = parseVmac(t); const it = { id: `file:${m.name}`, source: 'file', macro: m }; items = [it, ...items]; pickItem(it); } catch (err) { H.toast(err.message, true); }
-          } }, 'Dosyadan aç…')),
+            const txt = await pickFile(`.${VMAC_EXT},.json`);
+            if (!txt) return;
+            try { const m = parseVmac(txt); const it = { id: `file:${m.name}`, source: 'file', macro: m }; items = [it, ...items]; pickItem(it); } catch (err) { H.toast(err.message, true); }
+          } }, t('Dosyadan aç…'))),
         detail),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ macro: cur.macro, opt: { ...st, values: { ...st.values }, fixed: { ...st.fixed }, potMap: { ...st.potMap }, rotation: (st.rotation * Math.PI) / 180 } }); close(); } }, 'Yerleştir…')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ macro: cur.macro, opt: { ...st, values: { ...st.values }, fixed: { ...st.fixed }, potMap: { ...st.potMap }, rotation: (st.rotation * Math.PI) / 180 } }); close(); } }, t('Yerleştir…'))));
   });
   if (!res) return;
   S.pending = res;
@@ -356,9 +359,9 @@ function placeTool(ed) {
   const p = S.pending;
   const paths = p ? previewPaths(p.macro, p.opt.variant) : [];
   return {
-    prompt: p ? `MAKROYERLES — "${p.macro.name}": yerleştirme noktasını gösterin · açı yazın (°) · Esc: iptal` : 'MAKROYERLES — önce makro seçin',
+    prompt: p ? t('MAKROYERLES — "{name}": yerleştirme noktasını gösterin · açı yazın (°) · Esc: iptal', { name: p.macro.name }) : t('MAKROYERLES — önce makro seçin'),
     onPoint(pt) {
-      if (!S.pending) { ed.finishTool('Makro seçilmedi'); return; }
+      if (!S.pending) { ed.finishTool(t('Makro seçilmedi')); return; }
       try {
         const r = placeMacro(S.pending.macro, { ...S.pending.opt, at: { x: pt[0], y: pt[1] } });
         ed.finishTool(r.text);
@@ -368,13 +371,13 @@ function placeTool(ed) {
       S.pending = null;
     },
     onValue(s) {
-      const a = parseFloat(String(s).replace(',', '.'));
+      const a = parseNum(String(s).trim());
       if (!Number.isFinite(a) || !S.pending) return false;
       S.pending.opt.rotation = (a * Math.PI) / 180;
-      ed.app.message?.(`Döndürme ${a}°`);
+      ed.app.message?.(t('Döndürme {a}°', { a }));
       return true;
     },
-    finish() { S.pending = null; ed.finishTool('Makro yerleştirme iptal edildi'); },
+    finish() { S.pending = null; ed.finishTool(t('Makro yerleştirme iptal edildi')); },
     preview(ctx, rr, c) {
       if (!S.pending) return;
       const m = placementMatrix({ x: c[0], y: c[1] }, S.pending.opt.rotation, S.pending.opt.scale);
@@ -406,22 +409,22 @@ function renderPalette(el) {
   const inst = store().inst;
   el.replaceChildren(
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
-      btn('Yerleştir…', 'MAKROYERLES', () => H.editor.run('VMACINSERT')),
-      btn('Seçimi kaydet…', 'SEMAMAKROKAYDET', () => H.editor.run('VMACSAVE'))),
+      btn(t('Yerleştir…'), 'MAKROYERLES', () => H.editor.run('VMACINSERT')),
+      btn(t('Seçimi kaydet…'), 'SEMAMAKROKAYDET', () => H.editor.run('VMACSAVE'))),
     ...groups.flatMap(([src, list]) => [
       h('h4', { style: 'margin:8px 0 2px' }, `${SRC_LABEL[src]} (${list.length})`),
       ...list.map((it) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
         h('span', { style: 'flex:1', title: it.macro.desc || '' }, it.macro.name),
         h('span', { class: 'muted' }, `${it.macro.variants.length} varyant`),
-        btn('Yerleştir', 'Bu makroyu yerleştir', () => guard(() => insertDialog({ item: it }), 'MAKROYERLES')))),
+        btn(t('Yerleştir'), t('Bu makroyu yerleştir'), () => guard(() => insertDialog({ item: it }), 'MAKROYERLES')))),
     ]),
-    S.genericErrors.length ? h('p', { class: 'muted' }, `${S.genericErrors.length} jenerik makro okunamadı`) : '',
-    h('h4', { style: 'margin:8px 0 2px' }, `Yerleştirilmiş örnekler (${inst.length})`),
+    S.genericErrors.length ? h('p', { class: 'muted' }, t('{genericErrors} jenerik makro okunamadı', { genericErrors: S.genericErrors.length })) : '',
+    h('h4', { style: 'margin:8px 0 2px' }, t('Yerleştirilmiş örnekler ({inst})', { inst: inst.length })),
     ...inst.slice(-50).reverse().map((r) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
       h('span', { style: 'flex:1' }, `${r.name} [${r.variant}]`), h('span', { class: 'muted' }, `${Object.values(r.dts).join(' ')} · ${r.space}`),
-      btn('Seç', 'Geçerli alandaki nesneleri seç', () => {
+      btn(t('Seç'), t('Geçerli alandaki nesneleri seç'), () => {
         const ids = instanceIds(r.id);
-        if (!ids.length) { H.toast('Örneğin nesneleri bu alanda değil (ya da silinmiş)', true); return; }
+        if (!ids.length) { H.toast(t('Örneğin nesneleri bu alanda değil (ya da silinmiş)'), true); return; }
         H.editor.sel.clear(); for (const id of ids) H.editor.sel.add(id); H.editor.selectionChanged?.(); H.renderer?.request?.();
       }))));
 }
