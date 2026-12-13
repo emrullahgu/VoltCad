@@ -29,14 +29,17 @@ import { buildNetGraph, sheetEntities, panelTopology } from './netgraph.js';
 import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
+import { t, tOut, N_ } from './i18n.js';
 
 // ---------------------------------------------------------------- sabitler
 
 /** Şiddet sırası (önce en ağır); dimfail ve unchecked §4.3 genişletmesidir */
 export const SEVERITIES = ['error', 'dimfail', 'warning', 'info', 'unchecked'];
-export const SEVERITY_TR = { error: 'Hata', dimfail: 'Boyut yetersiz', warning: 'Uyarı', info: 'Bilgi', unchecked: 'Denetlenmedi' };
+const SEVERITY_SRC = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Denetlenmedi') };
+export const SEVERITY_TR = Object.fromEntries(Object.entries(SEVERITY_SRC).map(([k, v]) => [k, t(v)]));
 export const STATES = ['open', 'ignored', 'fixed'];
-export const STATE_TR = { open: 'Açık', ignored: 'Yok sayıldı', fixed: 'Düzeldi' };
+const STATE_SRC = { open: N_('Açık'), ignored: N_('Yok sayıldı'), fixed: N_('Düzeldi') };
+export const STATE_TR = Object.fromEntries(Object.entries(STATE_SRC).map(([k, v]) => [k, t(v)]));
 export const SCOPES = ['entity', 'load', 'panel', 'circuit', 'project'];
 export const CARDINALITIES = ['required', 'optional', 'prohibited'];
 export const FACET_KINDS = ['entity', 'prop', 'attr', 'layer', 'block'];
@@ -96,7 +99,7 @@ export function unsafePattern(p) {
     const c = s[i];
     if (c === '\\') {
       const n = s[i + 1];
-      if (n != null && /[1-9k]/.test(n)) return 'geri başvuru (\\1, \\k<…>) kullanılamaz';
+      if (n != null && /[1-9k]/.test(n)) return t('geri başvuru (\\1, \\k<…>) kullanılamaz');
       i++; lastGroup = null; continue;
     }
     if (c === '[') {
@@ -133,7 +136,7 @@ export function unsafePattern(p) {
     }
     if (rep == null) { lastGroup = null; continue; }
     if (s[i + 1] === '?') i++; // tembel niceleyici
-    if (rep && lastGroup && (lastGroup.unb || lastGroup.alt)) return 'yinelenen grubun içinde sınırsız niceleyici ya da seçenek (|) var (felaket geri izleme riski)';
+    if (rep && lastGroup && (lastGroup.unb || lastGroup.alt)) return t('yinelenen grubun içinde sınırsız niceleyici ya da seçenek (|) var (felaket geri izleme riski)');
     if (unb) stack[stack.length - 1].unb = true;
     lastGroup = null;
   }
@@ -194,19 +197,19 @@ export function matchRestriction(v, r) {
 }
 /** Kısıtın okunur Türkçe açıklaması (mesaj ve palet için) */
 export function describeRestriction(r) {
-  if (r === undefined) return 'herhangi bir değer';
+  if (r === undefined) return t('herhangi bir değer');
   if (!isRestrictionObj(r)) return `= ${JSON.stringify(r)}`;
   const parts = [];
-  if (Array.isArray(r.enumeration)) parts.push(`şunlardan biri: ${r.enumeration.map((x) => JSON.stringify(x)).join(', ')}`);
-  if (r.pattern != null) parts.push(`kalıp /${r.pattern}/`);
+  if (Array.isArray(r.enumeration)) parts.push(t('şunlardan biri: {values}', { values: r.enumeration.map((x) => JSON.stringify(x)).join(', ') }));
+  if (r.pattern != null) parts.push(t('kalıp /{pattern}/', { pattern: r.pattern }));
   if (r.min != null) parts.push(`≥ ${r.min}`);
   if (r.minExclusive != null) parts.push(`> ${r.minExclusive}`);
   if (r.max != null) parts.push(`≤ ${r.max}`);
   if (r.maxExclusive != null) parts.push(`< ${r.maxExclusive}`);
-  if (r.minLength != null) parts.push(`en az ${r.minLength} karakter`);
-  if (r.maxLength != null) parts.push(`en çok ${r.maxLength} karakter`);
-  if (r.not !== undefined) parts.push(`değil (${describeRestriction(r.not)})`);
-  return parts.join(' ve ') || 'herhangi bir değer';
+  if (r.minLength != null) parts.push(t('en az {n} karakter', { n: r.minLength }));
+  if (r.maxLength != null) parts.push(t('en çok {n} karakter', { n: r.maxLength }));
+  if (r.not !== undefined) parts.push(t('değil ({restriction})', { restriction: describeRestriction(r.not) }));
+  return parts.join(t(' ve ')) || t('herhangi bir değer');
 }
 
 // ---------------------------------------------------------------- facet
@@ -239,9 +242,10 @@ export function evalFacet(t, f, mode = 'requirement') {
 }
 /** Facet'in okunur Türkçe açıklaması */
 export function describeFacet(f) {
-  const what = f.facet === 'entity' ? 'tür' : f.facet === 'layer' ? 'katman' : f.facet === 'block' ? 'blok' : f.facet === 'attr' ? `${f.name} özniteliği` : `${f.name} alanı`;
-  const card = f.cardinality === 'prohibited' ? (f.value === undefined ? ' bulunmamalı' : ` ${describeRestriction(f.value)} olmamalı`) : f.cardinality === 'optional' ? ` (varsa) ${describeRestriction(f.value)}` : ` ${describeRestriction(f.value)}`;
-  return what + card;
+  const what = f.facet === 'entity' ? t('tür') : f.facet === 'layer' ? t('katman') : f.facet === 'block' ? t('blok') : f.facet === 'attr' ? t('{name} özniteliği', { name: f.name }) : t('{name} alanı', { name: f.name });
+  if (f.cardinality === 'prohibited') return f.value === undefined ? t('{what} bulunmamalı', { what }) : t('{what} {restriction} olmamalı', { what, restriction: describeRestriction(f.value) });
+  if (f.cardinality === 'optional') return t('{what} (varsa) {restriction}', { what, restriction: describeRestriction(f.value) });
+  return `${what} ${describeRestriction(f.value)}`;
 }
 
 // ---------------------------------------------------------------- paket doğrulama
@@ -255,11 +259,11 @@ function checkRestriction(r, where, errs) {
   if (!isRestrictionObj(r)) return;
   if (r.pattern != null) {
     const p = String(r.pattern);
-    if (p.length > LIMITS.pattern) errs.push(`${where}: kalıp çok uzun (en çok ${LIMITS.pattern} karakter)`);
-    else { try { anchored(p); } catch (err) { errs.push(`${where}: geçersiz kalıp /${p}/ (${err.message})`); } }
+    if (p.length > LIMITS.pattern) errs.push(t('{where}: kalıp çok uzun (en çok {n} karakter)', { where, n: LIMITS.pattern }));
+    else { try { anchored(p); } catch (err) { errs.push(t('{where}: geçersiz kalıp /{pattern}/ ({message})', { where, pattern: p, message: err.message })); } }
   }
-  for (const k of ['min', 'max', 'minExclusive', 'maxExclusive', 'minLength', 'maxLength']) if (r[k] != null && !Number.isFinite(+r[k])) errs.push(`${where}: ${k} sayı olmalı`);
-  if (r.enumeration != null && !Array.isArray(r.enumeration)) errs.push(`${where}: enumeration dizi olmalı`);
+  for (const k of ['min', 'max', 'minExclusive', 'maxExclusive', 'minLength', 'maxLength']) if (r[k] != null && !Number.isFinite(+r[k])) errs.push(t('{where}: {k} sayı olmalı', { where, k }));
+  if (r.enumeration != null && !Array.isArray(r.enumeration)) errs.push(t('{where}: enumeration dizi olmalı', { where }));
 }
 /**
  * Paketi doğrular.
@@ -269,32 +273,32 @@ function checkRestriction(r, where, errs) {
  */
 export function validatePack(pack, { allowCode = true } = {}) {
   const errs = [];
-  if (!pack || typeof pack !== 'object') return ['Paket nesne olmalı'];
-  if (!/^[A-Za-z0-9_.-]{1,40}$/.test(String(pack.id ?? ''))) errs.push('Paket kimliği (id) 1–40 karakter: harf, rakam, _ . -');
-  if (!Array.isArray(pack.rules)) { errs.push('rules dizisi yok'); return errs; }
-  if (pack.rules.length > LIMITS.rules) errs.push(`En çok ${LIMITS.rules} kural`);
+  if (!pack || typeof pack !== 'object') return [t('Paket nesne olmalı')];
+  if (!/^[A-Za-z0-9_.-]{1,40}$/.test(String(pack.id ?? ''))) errs.push(t('Paket kimliği (id) 1–40 karakter: harf, rakam, _ . -'));
+  if (!Array.isArray(pack.rules)) { errs.push(t('rules dizisi yok')); return errs; }
+  if (pack.rules.length > LIMITS.rules) errs.push(t('En çok {n} kural', { n: LIMITS.rules }));
   const seen = new Set();
   pack.rules.forEach((r, i) => {
-    const where = `Kural ${i + 1}${r?.code ? ` (${r.code})` : ''}`;
-    if (!r || typeof r !== 'object') { errs.push(`${where}: nesne olmalı`); return; }
-    if (!/^[A-Za-z0-9_.-]{1,60}$/.test(String(r.code ?? ''))) errs.push(`${where}: kod (code) 1–60 karakter: harf, rakam, _ . -`);
-    else if (seen.has(r.code)) errs.push(`${where}: kod tekrarlanıyor`);
+    const where = r?.code ? t('Kural {n} ({code})', { n: i + 1, code: r.code }) : t('Kural {n}', { n: i + 1 });
+    if (!r || typeof r !== 'object') { errs.push(t('{where}: nesne olmalı', { where })); return; }
+    if (!/^[A-Za-z0-9_.-]{1,60}$/.test(String(r.code ?? ''))) errs.push(t('{where}: kod (code) 1–60 karakter: harf, rakam, _ . -', { where }));
+    else if (seen.has(r.code)) errs.push(t('{where}: kod tekrarlanıyor', { where }));
     seen.add(r.code);
-    if (r.severity != null && !SEVERITIES.includes(r.severity) && !SEV_ALIAS[String(r.severity).toLocaleLowerCase('tr')]) errs.push(`${where}: bilinmeyen şiddet "${r.severity}"`);
-    if (!SCOPES.includes(r.scope)) errs.push(`${where}: kapsam (scope) şunlardan biri olmalı: ${SCOPES.join(', ')}`);
-    if (!allowCode && hasFn(r)) errs.push(`${where}: JSON paketinde işlev kullanılamaz`);
-    if (r.check != null && typeof r.check !== 'function') errs.push(`${where}: check işlev olmalı`);
-    if (r.message != null && typeof r.message !== 'string' && typeof r.message !== 'function') errs.push(`${where}: message dizgi olmalı`);
-    if (typeof r.message === 'string' && r.message.length > LIMITS.text) errs.push(`${where}: ileti çok uzun`);
-    if (r.check == null && !(Array.isArray(r.requirements) && r.requirements.length)) errs.push(`${where}: requirements (ya da JS paketinde check) gerekli`);
+    if (r.severity != null && !SEVERITIES.includes(r.severity) && !SEV_ALIAS[String(r.severity).toLocaleLowerCase('tr')]) errs.push(t('{where}: bilinmeyen şiddet "{severity}"', { where, severity: r.severity }));
+    if (!SCOPES.includes(r.scope)) errs.push(t('{where}: kapsam (scope) şunlardan biri olmalı: {values}', { where, values: SCOPES.join(', ') }));
+    if (!allowCode && hasFn(r)) errs.push(t('{where}: JSON paketinde işlev kullanılamaz', { where }));
+    if (r.check != null && typeof r.check !== 'function') errs.push(t('{where}: check işlev olmalı', { where }));
+    if (r.message != null && typeof r.message !== 'string' && typeof r.message !== 'function') errs.push(t('{where}: message dizgi olmalı', { where }));
+    if (typeof r.message === 'string' && r.message.length > LIMITS.text) errs.push(t('{where}: ileti çok uzun', { where }));
+    if (r.check == null && !(Array.isArray(r.requirements) && r.requirements.length)) errs.push(t('{where}: requirements (ya da JS paketinde check) gerekli', { where }));
     for (const [key, list] of [['applicability', r.applicability], ['requirements', r.requirements]]) {
       if (list == null) continue;
-      if (!Array.isArray(list)) { errs.push(`${where}: ${key} dizi olmalı`); continue; }
+      if (!Array.isArray(list)) { errs.push(t('{where}: {key} dizi olmalı', { where, key })); continue; }
       list.forEach((f, j) => {
         const fw = `${where} ${key}[${j}]`;
-        if (!f || !FACET_KINDS.includes(f.facet)) { errs.push(`${fw}: facet şunlardan biri olmalı: ${FACET_KINDS.join(', ')}`); return; }
-        if ((f.facet === 'prop' || f.facet === 'attr') && !String(f.name ?? '').trim()) errs.push(`${fw}: name gerekli`);
-        if (f.cardinality != null && !CARDINALITIES.includes(f.cardinality)) errs.push(`${fw}: kardinalite şunlardan biri olmalı: ${CARDINALITIES.join(', ')}`);
+        if (!f || !FACET_KINDS.includes(f.facet)) { errs.push(t('{where}: facet şunlardan biri olmalı: {values}', { where: fw, values: FACET_KINDS.join(', ') })); return; }
+        if ((f.facet === 'prop' || f.facet === 'attr') && !String(f.name ?? '').trim()) errs.push(t('{where}: name gerekli', { where: fw }));
+        if (f.cardinality != null && !CARDINALITIES.includes(f.cardinality)) errs.push(t('{where}: kardinalite şunlardan biri olmalı: {values}', { where: fw, values: CARDINALITIES.join(', ') }));
         checkRestriction(f.value, fw, errs);
       });
     }
@@ -304,7 +308,7 @@ export function validatePack(pack, { allowCode = true } = {}) {
 /** JSON metninden kullanıcı paketi (işlevsiz) okur → {pack, errors} */
 export function parsePackJson(text) {
   let o;
-  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { pack: null, errors: [`JSON okunamadı: ${err.message}`] }; }
+  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { pack: null, errors: [t('JSON okunamadı: {message}', { message: err.message })] }; }
   const errors = validatePack(o, { allowCode: false });
   if (errors.length) return { pack: null, errors };
   return { pack: { ...o, source: o.source || 'user', user: true }, errors: [] };
@@ -316,8 +320,8 @@ const PACKS = new Map();
 /** Paketi kaydeder (aynı kimlik varsa değiştirir); geçersizse Error */
 export function registerPack(pack, { allowCode = true } = {}) {
   const errs = validatePack(pack, { allowCode });
-  if (errs.length) throw new Error(`Kural paketi "${pack?.id ?? '?'}" geçersiz: ${errs.slice(0, 3).join('; ')}`);
-  if (!PACKS.has(pack.id) && PACKS.size >= LIMITS.packs) throw new Error(`En çok ${LIMITS.packs} kural paketi`);
+  if (errs.length) throw new Error(t('Kural paketi "{id}" geçersiz: {errors}', { id: pack?.id ?? '?', errors: errs.slice(0, 3).join('; ') }));
+  if (!PACKS.has(pack.id) && PACKS.size >= LIMITS.packs) throw new Error(t('En çok {n} kural paketi', { n: LIMITS.packs }));
   PACKS.set(pack.id, pack);
   return pack;
 }
@@ -642,10 +646,10 @@ export function filterFindings(list, flt = {}) {
 
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Bulgular → CSV (';' ayraçlı, UTF-8 BOM; Excel Türkçe yerel ayarı) */
-export function findingsCsv(list, { title = 'VoltCAD kural denetimi', date = null } = {}) {
-  const rows = [[title], ...(date ? [['Tarih', date]] : []), [],
-    ['Şiddet', 'Durum', 'Kod', 'Paket', 'İleti', 'Pano', 'Devre', 'Madde', 'Öneri', 'Nesne UID', 'Kimlik']];
-  for (const f of list) rows.push([SEVERITY_TR[f.severity] || f.severity, STATE_TR[f.state] || f.state, f.code, f.pack || '', f.message, f.refs.panel ?? '', f.refs.circuit ?? '', f.clause || '', f.fix || '', f.refs.uids.join(' '), f.id]);
+export function findingsCsv(list, { title = tOut('VoltCAD kural denetimi'), date = null } = {}) {
+  const rows = [[title], ...(date ? [[tOut('Tarih'), date]] : []), [],
+    [tOut('Şiddet'), tOut('Durum'), tOut('Kod'), tOut('Paket'), tOut('İleti'), tOut('Pano'), tOut('Devre'), tOut('Madde'), tOut('Öneri'), tOut('Nesne UID'), tOut('Kimlik')]];
+  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', f.message, f.refs.panel ?? '', f.refs.circuit ?? '', f.clause || '', f.fix || '', f.refs.uids.join(' '), f.id]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }
 
