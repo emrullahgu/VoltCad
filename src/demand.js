@@ -16,8 +16,8 @@ import { t, tOut, numLocale, getOutLang } from './i18n.js';
 
 export const PROFILE_FORMAT = 'voltcad-demand-profile';
 
-/** Yük sınıfları (anahtar → Türkçe ad) */
-export const LOAD_CLASSES = {
+/** Yük sınıfları (anahtar → ad); t parametresi çeviricidir (t: arayüz, tOut: çıktı) */
+const loadClassesIn = (t) => ({
   konut: t('Konut (daire)'),
   aydinlatma: t('Aydınlatma'),
   priz: t('Priz'),
@@ -29,17 +29,25 @@ export const LOAD_CLASSES = {
   yedek: t('Yedek'),
   diger: t('Diğer'),
   tali: t('Tali pano beslemesi'),
-};
+});
+export const LOAD_CLASSES = loadClassesIn(t);
+/** CSV/rapora yazılan yük sınıfı adları (belgenin çıktı dili) */
+export const loadClassesOut = () => loadClassesIn(tOut);
 /** Kural yöntemleri */
-export const METHODS = {
+const methodsIn = (t) => ({
   constant: t('Sabit katsayı'),
   byCount: t('Adede göre (n ≤ sınır → katsayı)'),
   byLoad: t('Yük kademeli (ilk X kW × k1, kalan × k2 …)'),
   largestMotor: t('En büyük motor (en büyük × kE + diğerleri × k)'),
-};
+});
+export const METHODS = methodsIn(t);
+/** CSV/rapora yazılan kural yöntemi adları (belgenin çıktı dili) */
+export const methodsOut = () => methodsIn(tOut);
 const isClass = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(LOAD_CLASSES, c);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+/** fmt'in çıktı dili karşılığı (CSV'ye yazılan açılım metni) */
+const fmtOut = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------- Sınıflandırma ----------------
 const RX = [
@@ -214,7 +222,7 @@ export function countFactor(steps, n) {
  * Bir kuralı bir sınıfın yük kalemlerine uygular.
  * @param {object} rule normalize kural
  * @param {{P: number, cos?: number, units?: number}[]} items P: elektriksel güç [kW] (kalem toplamı), units: adet (vars. 1)
- * @returns {{P, Q, S, n, Pd, Qd, Sd, f, text}}  f = Pd / P (etkin katsayı)
+ * @returns {{P, Q, S, n, Pd, Qd, Sd, f, text, textOut}}  f = Pd / P (etkin katsayı); textOut: çıktı dilinde açılım
  */
 export function applyRule(rule, items) {
   const its = (items || []).map((x) => {
@@ -225,16 +233,17 @@ export function applyRule(rule, items) {
   const P = its.reduce((s, x) => s + x.P, 0), S = its.reduce((s, x) => s + x.S, 0), Q = its.reduce((s, x) => s + x.Q, 0);
   const n = its.reduce((s, x) => s + x.units, 0);
   const r = rule || { method: 'constant', factor: 1 };
-  let f = 1, text = '', Pd, Qd, Sd;
+  // desc(t, fmt): açılım metni — arayüz (text) ve çıktı dili (textOut: CSV/rapor) için aynı kurgu
+  let f = 1, desc, Pd, Qd, Sd;
   if (r.method === 'byCount') {
     f = countFactor(r.steps, n);
-    text = `n = ${fmt(n, 0)} → k = ${fmt(f, 3)}`;
+    desc = (t, fmt) => `n = ${fmt(n, 0)} → k = ${fmt(f, 3)}`;
   } else if (r.method === 'byLoad') {
     const X = r.basis === 'kVA' ? S : P;
     const tt = tiered(r.steps, X);
     f = X > 0 ? tt.value / X : (r.steps?.[0]?.factor ?? 1);
     const u = r.basis === 'kVA' ? 'kVA' : 'kW';
-    text = `${tt.parts.map((p) => `${fmt(p.take, 2)} ${u} × ${fmt(p.factor, 3)}`).join(' + ') || `0 ${u}`} = ${fmt(tt.value, 3)} ${u}`;
+    desc = (t, fmt) => `${tt.parts.map((p) => `${fmt(p.take, 2)} ${u} × ${fmt(p.factor, 3)}`).join(' + ') || `0 ${u}`} = ${fmt(tt.value, 3)} ${u}`;
   } else if (r.method === 'largestMotor') {
     let best = null;
     for (const x of its) { const pu = x.P / x.units; if (!best || pu > best.P) best = { P: pu, Q: x.Q / x.units, S: x.S / x.units }; }
@@ -242,14 +251,14 @@ export function applyRule(rule, items) {
     if (best) {
       Pd = L * best.P + fo * (P - best.P); Qd = L * best.Q + fo * (Q - best.Q); Sd = L * best.S + fo * (S - best.S);
       f = P > 0 ? Pd / P : 1;
-      text = t('en büyük {big} kW × {kE} + diğerleri {rest} kW × {k} = {Pd} kW', { big: fmt(best.P, 2), kE: fmt(L, 2), rest: fmt(P - best.P, 2), k: fmt(fo, 2), Pd: fmt(Pd, 3) });
-    } else { f = 1; text = t('motor yok'); }
+      desc = (t, fmt) => t('en büyük {big} kW × {kE} + diğerleri {rest} kW × {k} = {Pd} kW', { big: fmt(best.P, 2), kE: fmt(L, 2), rest: fmt(P - best.P, 2), k: fmt(fo, 2), Pd: fmt(Pd, 3) });
+    } else { f = 1; desc = (t) => t('motor yok'); }
   } else {
     f = num(r.factor, 1);
-    text = `k = ${fmt(f, 3)}`;
+    desc = (t, fmt) => `k = ${fmt(f, 3)}`;
   }
   if (Pd == null) { Pd = f * P; Qd = f * Q; Sd = f * S; }
-  return { P, Q, S, n, Pd, Qd, Sd, f, text };
+  return { P, Q, S, n, Pd, Qd, Sd, f, text: desc(t, fmt), textOut: desc(tOut, fmtOut) };
 }
 
 // ---------------- Pano talebi ----------------
@@ -417,12 +426,13 @@ export function summaryCsv(sum) {
   rows.push([tOut('Kök panolar arası eşzamanlılık'), f(b.buildingFactor, 3)]);
   rows.push([]);
   rows.push([tOut('Sınıf'), tOut('Kurulu kW')]);
-  for (const c of sum.byClass) rows.push([c.label, f(c.installed)]);
+  const CLS = loadClassesOut(), MTH = methodsOut();
+  for (const c of sum.byClass) rows.push([CLS[c.cls] || c.label, f(c.installed)]);
   for (const p of sum.panels) {
     if (!p.classes) continue;
     rows.push([]);
     rows.push([`${p.name} — ${p.profileName}`, tOut('Sınıf'), tOut('Adet'), tOut('Kurulu kW'), tOut('Yöntem'), 'k', tOut('Talep kW'), tOut('Açılım')]);
-    for (const c of p.classes) rows.push(['', c.label, f(c.n, 0), f(c.P), METHODS[c.method] || c.method, f(c.f, 3), f(c.Pd), c.text]);
+    for (const c of p.classes) rows.push(['', CLS[c.cls] || c.label, f(c.n, 0), f(c.P), MTH[c.method] || c.method, f(c.f, 3), f(c.Pd), c.textOut ?? c.text]);
   }
   return '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }

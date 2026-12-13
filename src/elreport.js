@@ -3,7 +3,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { computeProject, rowIssues, rcdLabel, mainRcdLabel, KINDS, SUPPLY, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
-import { METHODS, MAGNETIC, GROUP_MODES, isBuried, CMIN } from './ampacity.js';
+import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
 import { levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
@@ -131,7 +131,7 @@ export async function electricalReport(list, meta = {}, src = null) {
       [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: p.feeder?.cable || '—', L: f(p.feeder?.L, 1), pct: f(r.feed.pct), cum: f(r.cumFeed) })],
       [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(p.ks)}`, pt: f(r.Pt), cos: f(r.cos, 3), it: f(r.It, 1), imax: f(r.Imax, 1), main: r.main ?? '?' })],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
-      [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: METHODS[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: GROUP_MODES[p.groupMode] || GROUP_MODES.bunch })],
+      [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
       [tOut('Ana şalter'), mainText],
       ['Ze / Ik3 / Icn', `${zeText}; Ik3 ${ikText}; Icn ${f(p.Icn, 1)} kA${icnOk}`],
     ], 8.5, 34);

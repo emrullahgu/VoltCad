@@ -25,6 +25,10 @@ export const ZONES = {
   22: { atm: 'D', req: 'Dc', cat: '3D', label: t('Bölge 22'), desc: t('Normal işletmede beklenmez; olursa kısa süreli') },
 };
 export const ZONE_KEYS = ['0', '1', '2', '20', '21', '22'];
+/** Çizime / rapora yazılan bölge adı (belgenin çıktı dili); ZONES[].label arayüz dilindedir */
+const ZONE_LABEL_OUT = { 0: () => tOut('Bölge 0'), 1: () => tOut('Bölge 1'), 2: () => tOut('Bölge 2'), 20: () => tOut('Bölge 20'), 21: () => tOut('Bölge 21'), 22: () => tOut('Bölge 22') };
+export const zoneLabelOut = (z) => ZONE_LABEL_OUT[z]?.() ?? ZONES[z]?.label ?? String(z);
+
 /** Ağırlık: aynı atmosferde küçük sayı daha ağır bölge (0 > 1 > 2; 20 > 21 > 22) */
 export const ZONE_SEVERITY = { 0: 3, 1: 2, 2: 1, 20: 3, 21: 2, 22: 1 };
 /** EPL koruma düzeyi sırası (a en yüksek) */

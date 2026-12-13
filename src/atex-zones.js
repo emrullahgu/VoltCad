@@ -13,7 +13,7 @@ import { getAttr } from './electrical.js';
 import { t, tOut, numLocale, getOutLang } from './i18n.js';
 import PATTERN_DATA from '../data/atex/patterns.json' with { type: 'json' };
 import {
-  ZONES, ZONE_KEYS, zoneKey, combineRequirement, checkEquipment, normalizeEx, parseExMarking, normalizeSubstance, sortedZones,
+  ZONES, ZONE_KEYS, zoneLabelOut, zoneKey, combineRequirement, checkEquipment, normalizeEx, parseExMarking, normalizeSubstance, sortedZones,
   requirementText, exSummary, partText,
 } from './atex.js';
 
@@ -214,7 +214,7 @@ export function zoneEntities(src, o = {}) {
       const sub = normalizeSubstance(src.substance) || {};
       const th = (+o.textH_m > 0 ? +o.textH_m : 0.15) / toM;
       const lines = [`${src.id}${src.name ? ' ' + src.name : ''}`,
-        built.map((b) => `${ZONES[b.zone].label} r=${fmtTr(b.r_m)} m${b.est && !b.est.verified ? ' ' + tOut('(tahmin, doğrulanmalı)') : ''}`).join(', '),
+        built.map((b) => `${zoneLabelOut(b.zone)} r=${fmtTr(b.r_m)} m${b.est && !b.est.verified ? ' ' + tOut('(tahmin, doğrulanmalı)') : ''}`).join(', '),
         [sub.name, sub.group, sub.ait_C != null ? `${fmtTr(sub.ait_C, 0)} °C` : sub.tclass, sub.tcl_C != null ? `TCL ${fmtTr(sub.tcl_C, 0)} °C` : null].filter(Boolean).join(' · ')].filter(Boolean);
       ents.push({ type: 'MTEXT', layer: SOURCE_LAYER, colorIndex: 256, insertionPoint: { x: a[0] + mk * 1.5, y: a[1] + mk * 1.5, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, text: lines.join('\\P'), _exz: { s: src.id, z: null, role: 't' } });
     }
@@ -358,7 +358,7 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
     const hasErr = res.issues.some((q) => q.severity === 'error');
     rows.push({
       tag: equipmentTag(e) || e.name, block: e.name || '', desc: x.rec?.description || getAttr(e, 'TANIM') || getAttr(e, 'ACIKLAMA') || '',
-      zones: [...new Set(zs.map((z) => ZONES[z.zone].label))].join(', '), zoneKeys: [...new Set(zs.map((z) => z.zone))],
+      zones: [...new Set(zs.map((z) => zoneLabelOut(z.zone)))].join(', '), zoneKeys: [...new Set(zs.map((z) => z.zone))],
       sources: [...new Set(zs.map((z) => z.sid).filter(Boolean))],
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
