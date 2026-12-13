@@ -40,7 +40,7 @@ import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
-import { applyDom, t, tn, tc, tOut, numLocale, getOutLang, parseNum } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.body);
 
 const $ = (s) => document.querySelector(s);
@@ -1923,9 +1923,10 @@ function renderFind() {
 
 
 // ---------- Semboller ve metraj ----------
-const CAT_NAMES = { priz: t('Prizler'), anahtar: t('Anahtarlar'), aydinlatma: t('Aydınlatma'), pano: t('Pano / dağıtım'), zayif: t('Zayıf akım / güvenlik'), topraklama: t('Topraklama'), tek_hat: t('Tek hat şeması') };
-CAT_NAMES.sema = t('Şema (IEC 60617)'); // d2y/devices: şema sembolleri grubu
-CAT_NAMES.fv = t('FV tek hat (GES)'); // d2u/pvelec: FV tek hat sembolleri grubu
+const CAT_NAMES = { priz: N_('Prizler'), anahtar: N_('Anahtarlar'), aydinlatma: N_('Aydınlatma'), pano: N_('Pano / dağıtım'), zayif: N_('Zayıf akım / güvenlik'), topraklama: N_('Topraklama'), tek_hat: N_('Tek hat şeması') };
+CAT_NAMES.sema = 'Şema (IEC 60617)'; // d2y/devices: şema sembolleri grubu
+CAT_NAMES.fv = 'FV tek hat (GES)'; // d2u/pvelec: FV tek hat sembolleri grubu
+N_('Şema (IEC 60617)'); N_('FV tek hat (GES)'); // i18n: CAT_NAMES Türkçe kalır (anahtar), görüntülemede t() ile çevrilir
 function renderSymbols() {
   const box = $('#tab-symbols');
   const size = h('input', { type: 'number', step: 'any', min: '0', placeholder: t('otomatik'), value: app.symbolSize ? String(app.symbolSize) : '', onchange: (e) => { app.symbolSize = +e.target.value || null; } });
@@ -1933,7 +1934,7 @@ function renderSymbols() {
   const grid = h('div', { class: 'sym-grid' });
   let cat = null;
   for (const s of SYMBOLS) {
-    if (s.cat !== cat) { cat = s.cat; grid.append(h('div', { class: 'cat-title' }, `${CAT_NAMES[cat] || cat} → ${SYMBOL_LAYERS[cat] || ''}`)); }
+    if (s.cat !== cat) { cat = s.cat; grid.append(h('div', { class: 'cat-title' }, `${CAT_NAMES[cat] ? t(CAT_NAMES[cat]) : cat} → ${SYMBOL_LAYERS[cat] || ''}`)); }
     grid.append(h('button', {
       class: 'sym-btn' + (app.activeSymbol === s.name ? ' active' : ''), 'data-name': s.name, title: `${s.label} (${s.name})`, html: symbolSvg(s, tess, 40),
       onclick: () => { app.activeSymbol = s.name; editor.run('symbol:' + s.name); canvas.focus(); },
