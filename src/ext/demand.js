@@ -15,6 +15,7 @@ import {
   LOAD_CLASSES, METHODS, BUILTIN_PROFILES, findProfile, validateProfile, makePanelDemandHook, hookOptions, loadSummary,
   transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
+import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'demand';
 export const DEFAULTS = { profile: '', useKs: false, buildingFactor: 1, reserve: 20, maxLoading: 100, n: 1, redundant: false, report: false, userProfiles: [] };
@@ -64,12 +65,12 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
  */
 export function profileWarnings(st = demandRead(), list = []) {
   const out = [];
-  for (const ip of st.invalidProfiles || []) out.push(`Kayıtlı profil "${ip.name || ip.id || '?'}" geçersiz ve hesapta KULLANILMIYOR: ${ip.errors.join('; ')} — düzeltilmiş JSON'u yeniden içe aktarın ya da silin.`);
+  for (const ip of st.invalidProfiles || []) out.push(t('Kayıtlı profil "{v}" geçersiz ve hesapta KULLANILMIYOR: {errors} — düzeltilmiş JSON\'u yeniden içe aktarın ya da silin.', { v: ip.name || ip.id || '?', errors: ip.errors.join('; ') }));
   const known = (id) => !id || id === 'yok' || !!findProfile(id, st.userProfiles);
   const missing = [];
-  if (!known(st.profile)) missing.push(`proje varsayılanı "${st.profile}"`);
+  if (!known(st.profile)) missing.push(t('proje varsayılanı "{profile}"', { profile: st.profile }));
   for (const pn of list) if (pn?.demand?.profile && !known(pn.demand.profile)) missing.push(`${pn.name}: "${pn.demand.profile}"`);
-  if (missing.length) out.push(`Seçili talep profili bulunamadı/geçersiz — ilgili panolar pano ks ile hesaplanıyor (Pt = Pk · ks): ${missing.join(', ')}`);
+  if (missing.length) out.push(t('Seçili talep profili bulunamadı/geçersiz — ilgili panolar pano ks ile hesaplanıyor (Pt = Pk · ks): {missing}', { missing: missing.join(', ') }));
   return out;
 }
 
@@ -114,14 +115,14 @@ export function sendToTransformerSelection() {
   const H = getHost();
   const { sum } = computeDemand();
   const S = sum.building.Sd;
-  if (!(S > 0)) { H?.toast?.('Bina talebi sıfır — aktarılacak yük yok', true); return null; }
+  if (!(S > 0)) { H?.toast?.(t('Bina talebi sıfır — aktarılacak yük yok'), true); return null; }
   const ls = extData('losses', {});
   ls.sel = ls.sel && typeof ls.sel === 'object' ? ls.sel : {};
   ls.sel.load = 'manual';
   ls.sel.loadKVA = +S.toFixed(1);
   ls.sel.diversity = 1;
   persist();
-  H?.toast?.(`KAYIPRAPOR trafo seçimi: yük ${ls.sel.loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı`);
+  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: ls.sel.loadKVA }));
   return ls.sel.loadKVA;
 }
 
@@ -135,12 +136,12 @@ export async function exportCsv() {
 /** Kullanıcı profili ekler/günceller (JSON metni ya da nesne). Hazır profil kimliğiyle çakışırsa "-kullanici" eklenir. */
 export function importProfile(input) {
   let raw = input;
-  if (typeof input === 'string') { try { raw = JSON.parse(input.replace(/^﻿/, '')); } catch (err) { return { ok: false, errors: [`JSON okunamadı: ${err.message}`], warnings: [] }; } }
+  if (typeof input === 'string') { try { raw = JSON.parse(input.replace(/^﻿/, '')); } catch (err) { return { ok: false, errors: [t('JSON okunamadı: {message}', { message: err.message })], warnings: [] }; } }
   const v = validateProfile(raw);
   if (!v.ok) return v;
   const st = demandState();
   const p = { ...v.profile };
-  if (BUILTIN_PROFILES.some((b) => b.id === p.id)) { p.id = `${p.id}-kullanici`; v.warnings.push(`Hazır profil kimliğiyle çakıştı — "${p.id}" olarak eklendi`); }
+  if (BUILTIN_PROFILES.some((b) => b.id === p.id)) { p.id = `${p.id}-kullanici`; v.warnings.push(t('Hazır profil kimliğiyle çakıştı — "{id}" olarak eklendi', { id: p.id })); }
   const i = st.userProfiles.findIndex((x) => x.id === p.id);
   if (i >= 0) st.userProfiles[i] = p; else st.userProfiles.push(p);
   persist();
@@ -186,11 +187,11 @@ async function pickText(accept, filters) {
 }
 export async function importProfileFlow(text = null) {
   const H = getHost();
-  const t = text ?? await pickText('.json', [{ name: 'Talep profili (JSON)', extensions: ['json'] }]);
-  if (t == null) return null;
-  const r = importProfile(t);
-  if (!r.ok) H?.toast?.(`Talep profili geçersiz: ${r.errors.join('; ')}`, true);
-  else H?.toast?.(`Talep profili eklendi: ${r.profile.name}${r.warnings.length ? ` (${r.warnings.length} uyarı: ${r.warnings.join('; ')})` : ''}`);
+  const tt = text ?? await pickText('.json', [{ name: t('Talep profili (JSON)'), extensions: ['json'] }]);
+  if (tt == null) return null;
+  const r = importProfile(tt);
+  if (!r.ok) H?.toast?.(t('Talep profili geçersiz: {errors}', { errors: r.errors.join('; ') }), true);
+  else H?.toast?.(t('Talep profili eklendi: {name}', { name: r.profile.name }) + (r.warnings.length ? t(' ({n} uyarı: {warnings})', { n: r.warnings.length, warnings: r.warnings.join('; ') }) : ''));
   if (panelEl) render(panelEl);
   return r;
 }
@@ -199,11 +200,14 @@ export async function importProfileFlow(text = null) {
 let panelEl = null;
 let viewId = null;
 const WARN = 'color:#c98a00';
-const NOTE = 'Talep gücü = Σ (sınıf kurulu gücü × sınıf kuralı); kurallar: sabit katsayı, adede göre, yük kademeli (ilk X kW/kVA × k1, kalan × k2), '
+const NOTE_SRC = N_('Talep gücü = Σ (sınıf kurulu gücü × sınıf kuralı); kurallar: sabit katsayı, adede göre, yük kademeli (ilk X kW/kVA × k1, kalan × k2), '
   + 'en büyük motor (en büyük × kE + diğerleri × k). Görünür güç panel.js kabulüyle aritmetik toplanır (S = Σ P/cosφ). Tali pano besleme satırları '
   + '"Tali pano beslemesi" sınıfıdır (alt panonun talep gücüyle; adet = alt panonun "Adet" alanı). Profil seçilmemiş panoda Pt = Pk · ks (eski davranış). '
   + 'Etkin katsayı k = Pt/Pk yük akışında (YUKAKISI) bara girişine ve kayıp raporunda pano besleme akımına uygulanır. '
-  + 'Katsayılar mühendislik varsayımıdır; nihai değerleri yetkili mühendis ve EDAŞ belirler. ' + REFS.tr + '.';
+  + 'Katsayılar mühendislik varsayımıdır; nihai değerleri yetkili mühendis ve EDAŞ belirler. ');
+/** Açıklama notu: arayüzde t, raporda tOut (REFS.tr veri modülünden gelir) */
+const noteText = (tr = t) => tr(NOTE_SRC) + REFS.tr + '.';
+const NOTE = noteText();
 
 function showTab() {
   const b = typeof document !== 'undefined' && document.querySelector?.(`.tab[data-tab="x-${KEY}"]`);
@@ -220,32 +224,32 @@ export function render(el) {
   const rerender = () => { persist(); render(el); };
   const S = () => demandState(); // yazma: ext verisini oluşturur
   const profs = allProfiles(st);
-  const profOpts = (cur, extra) => [...extra, ...profs.map((p) => [p.id, `${p.name}${p.builtin ? '' : ' [kullanıcı]'}`])].map(([v, l]) => h('option', { value: v, selected: String(cur ?? '') === String(v) }, l));
-  const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
+  const profOpts = (cur, extra) => [...extra, ...profs.map((p) => [p.id, `${p.name}${p.builtin ? '' : t(' [kullanıcı]')}`])].map(([v, l]) => h('option', { value: v, selected: String(cur ?? '') === String(v) }, l));
+  const title = (tt) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tt);
 
   const A = computeDemand({ st });
   const { sum, trafo } = A;
   // ---- ayarlar ----
   const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
-  add('Proje talep profili', h('select', { 'data-k': 'profile', onchange: (e) => { S().profile = e.target.value; rerender(); } }, ...profOpts(st.profile, [['', 'Yok — pano ks (eski davranış)']])), 'Panolarda "Proje varsayılanı" seçiliyse bu profil kullanılır');
-  add('ks ek çarpan', h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'useKs', checked: st.useKs, onchange: (e) => { S().useKs = e.target.checked; rerender(); } }), 'Profil talebini ayrıca pano ks ile çarp'), 'Kapalı (önerilen): profil etkin panoda ks yok sayılır');
-  add('Kök panolar arası eşzamanlılık', h('input', { type: 'number', step: '0.05', min: '0', max: '1', 'data-k': 'buildingFactor', value: String(st.buildingFactor), style: 'width:80px', onchange: (e) => { S().buildingFactor = +e.target.value > 0 ? +e.target.value : 1; rerender(); } }), 'Bina talebi = Σ kök pano talebi × bu katsayı (yalnız yük özeti ve trafo önerisi)');
-  add('Rapor', h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'report', checked: st.report, onchange: (e) => { S().report = e.target.checked; rerender(); } }), 'Elektrik hesap raporuna ekle'));
+  add(t('Proje talep profili'), h('select', { 'data-k': 'profile', onchange: (e) => { S().profile = e.target.value; rerender(); } }, ...profOpts(st.profile, [['', t('Yok — pano ks (eski davranış)')]])), t('Panolarda "Proje varsayılanı" seçiliyse bu profil kullanılır'));
+  add(t('ks ek çarpan'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'useKs', checked: st.useKs, onchange: (e) => { S().useKs = e.target.checked; rerender(); } }), t('Profil talebini ayrıca pano ks ile çarp')), t('Kapalı (önerilen): profil etkin panoda ks yok sayılır'));
+  add(t('Kök panolar arası eşzamanlılık'), h('input', { type: 'number', step: '0.05', min: '0', max: '1', 'data-k': 'buildingFactor', value: String(st.buildingFactor), style: 'width:80px', onchange: (e) => { S().buildingFactor = +e.target.value > 0 ? +e.target.value : 1; rerender(); } }), t('Bina talebi = Σ kök pano talebi × bu katsayı (yalnız yük özeti ve trafo önerisi)'));
+  add(t('Rapor'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'report', checked: st.report, onchange: (e) => { S().report = e.target.checked; rerender(); } }), t('Elektrik hesap raporuna ekle')));
 
-  const out = [h('h3', { style: 'margin:4px 0' }, 'Talep katsayıları ve yük özeti'), g];
+  const out = [h('h3', { style: 'margin:4px 0' }, t('Talep katsayıları ve yük özeti')), g];
   const usedVerify = sum.panels.filter((p) => p.method === 'profil' && p.verify);
-  if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, `⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": ${[...new Set(usedVerify.map((p) => p.profileName))].join(', ')} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.`));
-  if (A.error) out.push(h('div', { class: 'bad' }, `Pano hesabı yapılamadı: ${A.error}`));
+  if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, t('⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": {v} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.', { v: [...new Set(usedVerify.map((p) => p.profileName))].join(', ') })));
+  if (A.error) out.push(h('div', { class: 'bad' }, t('Pano hesabı yapılamadı: {error}', { error: A.error })));
   for (const w of profileWarnings(st, P.list || [])) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'warn' }, '⚠ ' + w));
   for (const ip of st.invalidProfiles || []) {
     out.push(h('div', { style: 'font-size:11px;margin:2px 0 6px' },
-      h('button', { class: 'btn small', type: 'button', 'data-act': 'delete-invalid', onclick: () => { deleteProfile(ip.id); render(el); } }, `Geçersiz profili sil (${ip.id || 'kimliksiz'})`)));
+      h('button', { class: 'btn small', type: 'button', 'data-act': 'delete-invalid', onclick: () => { deleteProfile(ip.id); render(el); } }, t('Geçersiz profili sil ({id})', { id: ip.id || t('kimliksiz') }))));
   }
 
   // ---- panolar ----
-  out.push(title('Panolar'));
-  if (!P.list?.length) out.push(h('p', { class: 'muted' }, 'Projede pano yok (Pano cetveli ile ekleyin).'));
+  out.push(title(t('Panolar')));
+  if (!P.list?.length) out.push(h('p', { class: 'muted' }, t('Projede pano yok (Pano cetveli ile ekleyin).')));
   else {
     const byName = new Map(P.list.map((p) => [p.name, p]));
     const tb = h('tbody', {}, ...sum.panels.map((r) => {
@@ -254,78 +258,78 @@ export function render(el) {
       const setD = (k, v) => { const o = d(); if (v === '' || v == null) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete pn.demand; rerender(); };
       return h('tr', { 'data-panel': r.name },
         h('td', {}, `${'· '.repeat(r.depth)}${r.name}`),
-        h('td', {}, h('select', { 'data-k': 'pprofile', style: 'max-width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', 'Proje varsayılanı'], ['yok', 'Yok (ks)']]))),
-        h('td', {}, h('select', { 'data-k': 'pcls', onchange: (e) => setD('cls', e.target.value) }, ...[['', 'otomatik'], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (pn.demand?.cls ?? '') === v }, l)))),
-        h('td', {}, h('input', { type: 'number', min: '1', step: '1', 'data-k': 'punits', style: 'width:52px', value: pn.demand?.units ?? '', placeholder: '1', title: 'Bu pano üst panoda kaç birim sayılır (ör. daire adedi) — "adede göre" tali kuralı için', onchange: (e) => setD('units', +e.target.value > 0 ? Math.round(+e.target.value) : '') })),
+        h('td', {}, h('select', { 'data-k': 'pprofile', style: 'max-width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', t('Proje varsayılanı')], [t('yok'), t('Yok (ks)')]]))),
+        h('td', {}, h('select', { 'data-k': 'pcls', onchange: (e) => setD('cls', e.target.value) }, ...[['', t('otomatik')], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (pn.demand?.cls ?? '') === v }, l)))),
+        h('td', {}, h('input', { type: 'number', min: '1', step: '1', 'data-k': 'punits', style: 'width:52px', value: pn.demand?.units ?? '', placeholder: '1', title: t('Bu pano üst panoda kaç birim sayılır (ör. daire adedi) — "adede göre" tali kuralı için'), onchange: (e) => setD('units', +e.target.value > 0 ? Math.round(+e.target.value) : '') })),
         h('td', { style: 'text-align:right' }, f(r.installed)),
         h('td', { style: 'text-align:right' }, f(r.Pk)),
-        h('td', { style: 'text-align:right', title: r.method === 'profil' ? r.profileName : 'pano ks' }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
+        h('td', { style: 'text-align:right', title: r.method === 'profil' ? r.profileName : t('pano ks') }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
         h('td', { style: 'text-align:right;font-weight:600' }, f(r.Pt)),
         h('td', { style: 'text-align:right' }, f(r.S)),
         h('td', { style: 'text-align:right' }, f(r.I, 1)));
     }));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px', 'data-demand': 'panels' },
-      h('thead', {}, h('tr', {}, ...['Pano', 'Profil', 'Pano sınıfı', 'Adet', 'Kurulu kW', 'Pk kW', 'k', 'Talep kW', 'kVA', 'I A'].map((t) => h('th', {}, t)))), tb)));
+      h('thead', {}, h('tr', {}, ...[t('Pano'), t('Profil'), t('Pano sınıfı'), t('Adet'), t('Kurulu kW'), 'Pk kW', 'k', t('Talep kW'), 'kVA', 'I A'].map((tt) => h('th', {}, tt)))), tb)));
   }
   // ---- bina ----
   const b = sum.building;
-  out.push(title('Bina (kök panolar)'));
+  out.push(title(t('Bina (kök panolar)')));
   out.push(h('div', { 'data-demand': 'building', style: 'font-size:12px' },
-    `Kurulu ${f(b.installed)} kW → talep ${f(b.Pd)} kW, ${f(b.Sd)} kVA, cos φ ${f(b.cos, 3)}, I = ${f(b.I, 1)} A (${f(b.U, 0)} V)${b.buildingFactor !== 1 ? `, kök panolar arası eşzamanlılık ${f(b.buildingFactor, 3)}` : ''}; genel katsayı ${f(b.k, 3)}.`));
-  if (sum.byClass.length) out.push(h('div', { style: 'font-size:11px;opacity:.85' }, 'Kurulu güç sınıflara göre: ' + sum.byClass.map((c) => `${c.label} ${f(c.installed)} kW`).join(' · ')));
+    t('Kurulu {v} kW → talep {v2} kW, {v3} kVA, cos φ {v4}, I = {v5} A ({v6} V){v7}; genel katsayı {v8}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: f(b.U, 0), v7: b.buildingFactor !== 1 ? t(', kök panolar arası eşzamanlılık {v}', { v: f(b.buildingFactor, 3) }) : '', v8: f(b.k, 3) })));
+  if (sum.byClass.length) out.push(h('div', { style: 'font-size:11px;opacity:.85' }, t('Kurulu güç sınıflara göre: ') + sum.byClass.map((c) => `${c.label} ${f(c.installed)} kW`).join(' · ')));
   const tg = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr;margin-top:6px' });
   const numS = (k, l, tip) => { tg.append(h('label', { title: tip }, l), h('input', { type: 'number', step: 'any', 'data-k': k, value: String(st[k]), style: 'width:80px', onchange: (e) => { S()[k] = +e.target.value; rerender(); } })); };
-  numS('reserve', 'Trafo yedek payı [%]', 'Sgerek = S · (1 + yedek) / βmax');
-  numS('maxLoading', 'En büyük yükleme βmax [%]');
-  numS('n', 'Trafo sayısı');
+  numS('reserve', t('Trafo yedek payı [%]'), t('Sgerek = S · (1 + yedek) / βmax'));
+  numS('maxLoading', t('En büyük yükleme βmax [%]'));
+  numS('n', t('Trafo sayısı'));
   out.push(tg);
   if (trafo?.ok) out.push(h('div', { 'data-demand': 'trafo', style: `font-size:12px;font-weight:600;${trafo.Sr ? '' : WARN}` },
-    `Trafo önerisi: Sgerek = ${f(trafo.load, 1)} kVA × (1 + ${f(trafo.reserve, 2)}) / ${f(trafo.bmax, 2)} = ${f(trafo.SperUnit * trafo.nEff, 1)} kVA → ${trafo.n > 1 ? trafo.n + ' × ' : ''}${trafo.Sr ? f(trafo.Sr, 0) + ' kVA' : 'uygun anma yok'}${trafo.beta != null ? ` (β = %${f(trafo.beta * 100, 0)})` : ''}`),
+    t('Trafo önerisi: Sgerek = {v} kVA × (1 + {v2}) / {v3} = {v4} kVA → {v5}{v6}{v7}', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: f(trafo.SperUnit * trafo.nEff, 1), v5: trafo.n > 1 ? trafo.n + ' × ' : '', v6: trafo.Sr ? f(trafo.Sr, 0) + ' kVA' : t('uygun anma yok'), v7: trafo.beta != null ? ` (β = %${f(trafo.beta * 100, 0)})` : '' })),
   ...(trafo.warnings || []).map((w) => h('div', { style: `${WARN};font-size:11px` }, w)));
   out.push(h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0' },
-    h('button', { class: 'btn small', type: 'button', 'data-act': 'sendTrafo', onclick: () => { sendToTransformerSelection(); render(el); } }, 'KAYIPRAPOR trafo seçimine aktar'),
-    h('button', { class: 'btn small', type: 'button', 'data-act': 'csv', onclick: () => exportCsv().catch((err) => H.toast(`Yük özeti CSV: ${err.message}`, true)) }, 'Yük özeti CSV')));
+    h('button', { class: 'btn small', type: 'button', 'data-act': 'sendTrafo', onclick: () => { sendToTransformerSelection(); render(el); } }, t('KAYIPRAPOR trafo seçimine aktar')),
+    h('button', { class: 'btn small', type: 'button', 'data-act': 'csv', onclick: () => exportCsv().catch((err) => H.toast(t('Yük özeti CSV: {message}', { message: err.message }), true)) }, t('Yük özeti CSV'))));
 
   // ---- sınıf açılımı + devre sınıfları ----
   const withCls = sum.panels.filter((p) => p.classes);
-  if (withCls.length) out.push(title('Sınıf açılımı (profil etkin panolar)'));
+  if (withCls.length) out.push(title(t('Sınıf açılımı (profil etkin panolar)')));
   const byName2 = new Map((P.list || []).map((p) => [p.name, p]));
   for (const p of withCls) {
     const pn = byName2.get(p.name);
     const res = A.res.get(p.name);
     const det = h('details', { 'data-demand-panel': p.name, style: 'margin:4px 0' }, h('summary', {}, `${p.name} — ${p.profileName}: ${f(p.Pk)} kW → ${f(p.Pt)} kW (k = ${f(p.k, 3)})`));
     det.append(h('table', { class: 'count-table', style: 'font-size:11px' },
-      h('thead', {}, h('tr', {}, ...['Sınıf', 'Adet', 'Kurulu kW', 'Yöntem', 'k', 'Talep kW', 'Açılım'].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ...[t('Sınıf'), t('Adet'), t('Kurulu kW'), t('Yöntem'), 'k', t('Talep kW'), t('Açılım')].map((tt) => h('th', {}, tt)))),
       h('tbody', {}, ...p.classes.map((c) => h('tr', {}, h('td', {}, c.label), h('td', { style: 'text-align:right' }, f(c.n, 0)), h('td', { style: 'text-align:right' }, f(c.P)),
         h('td', { title: c.rule?.note || '' }, `${METHODS[c.method] || c.method}${c.ruleFrom === 'varsayılan' ? ' (vars.)' : ''}`), h('td', { style: 'text-align:right' }, f(c.f, 3)), h('td', { style: 'text-align:right' }, f(c.Pd)), h('td', {}, c.text))))));
     if (pn?.circuits?.length) {
       const rowsBy = new Map((res?.rows || []).filter((x) => !x.virtual).map((x) => [x.no, x]));
-      det.append(h('div', { style: 'font-size:11px;margin-top:4px' }, 'Devre sınıfları (otomatik: açıklama ve devre türünden):'),
+      det.append(h('div', { style: 'font-size:11px;margin-top:4px' }, t('Devre sınıfları (otomatik: açıklama ve devre türünden):')),
         h('table', { class: 'count-table', style: 'font-size:11px' },
-          h('thead', {}, h('tr', {}, ...['No', 'Açıklama', 'kW', 'Sınıf', 'Adet'].map((t) => h('th', {}, t)))),
+          h('thead', {}, h('tr', {}, ...['No', t('Açıklama'), 'kW', t('Sınıf'), t('Adet')].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...pn.circuits.map((c) => {
             const auto = classify({ ...c, loadClass: undefined }, { panelClass: pn.demand?.cls });
             return h('tr', {}, h('td', {}, c.no), h('td', {}, c.desc || ''), h('td', { style: 'text-align:right' }, f(rowsBy.get(c.no)?.Pel ?? c.P)),
               h('td', {}, h('select', { 'data-k': 'ccls', onchange: (e) => { if (e.target.value) c.loadClass = e.target.value; else delete c.loadClass; rerender(); } },
-                ...[['', `otomatik (${LOAD_CLASSES[auto]})`], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (c.loadClass ?? '') === v }, l)))),
-              h('td', {}, h('input', { type: 'number', min: '1', step: '1', style: 'width:48px', placeholder: '1', value: c.units ?? '', 'data-k': 'cunits', title: 'Bu devredeki aynı yük adedi (adede göre kurallar)', onchange: (e) => { if (+e.target.value > 0) c.units = Math.round(+e.target.value); else delete c.units; rerender(); } })));
+                ...[['', t('otomatik ({v})', { v: LOAD_CLASSES[auto] })], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (c.loadClass ?? '') === v }, l)))),
+              h('td', {}, h('input', { type: 'number', min: '1', step: '1', style: 'width:48px', placeholder: '1', value: c.units ?? '', 'data-k': 'cunits', title: t('Bu devredeki aynı yük adedi (adede göre kurallar)'), onchange: (e) => { if (+e.target.value > 0) c.units = Math.round(+e.target.value); else delete c.units; rerender(); } })));
           }))));
     }
     out.push(det);
   }
 
   // ---- profiller ----
-  out.push(title('Profiller'));
+  out.push(title(t('Profiller')));
   if (!viewId || !profs.some((p) => p.id === viewId)) viewId = st.profile || profs[0]?.id;
   const vp = profs.find((p) => p.id === viewId);
   out.push(h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
     h('select', { 'data-k': 'view', onchange: (e) => { viewId = e.target.value; render(el); } }, ...profOpts(viewId, [])),
-    h('button', { class: 'btn small', type: 'button', 'data-act': 'copy', onclick: () => { const p = copyProfile(viewId); if (p) viewId = p.id; render(el); } }, 'Kopyala (düzenlemek için)'),
-    h('button', { class: 'btn small', type: 'button', 'data-act': 'import', onclick: () => { importProfileFlow().catch((err) => H.toast(err.message, true)); } }, 'JSON içe aktar…'),
-    h('button', { class: 'btn small', type: 'button', 'data-act': 'export', onclick: () => { if (vp) H.saveBlob(`${vp.id}.json`, profileJson(vp), 'application/json', [{ name: 'Talep profili (JSON)', extensions: ['json'] }]); } }, 'JSON dışa aktar'),
-    vp && !vp.builtin ? h('button', { class: 'btn small', type: 'button', 'data-act': 'delete', onclick: () => { deleteProfile(vp.id); viewId = null; render(el); } }, 'Sil') : ''));
+    h('button', { class: 'btn small', type: 'button', 'data-act': 'copy', onclick: () => { const p = copyProfile(viewId); if (p) viewId = p.id; render(el); } }, t('Kopyala (düzenlemek için)')),
+    h('button', { class: 'btn small', type: 'button', 'data-act': 'import', onclick: () => { importProfileFlow().catch((err) => H.toast(err.message, true)); } }, t('JSON içe aktar…')),
+    h('button', { class: 'btn small', type: 'button', 'data-act': 'export', onclick: () => { if (vp) H.saveBlob(`${vp.id}.json`, profileJson(vp), 'application/json', [{ name: t('Talep profili (JSON)'), extensions: ['json'] }]); } }, t('JSON dışa aktar')),
+    vp && !vp.builtin ? h('button', { class: 'btn small', type: 'button', 'data-act': 'delete', onclick: () => { deleteProfile(vp.id); viewId = null; render(el); } }, t('Sil')) : ''));
   if (vp) {
-    out.push(h('div', { style: 'font-size:11px;margin:4px 0' }, `${vp.status === 'kurgusal' ? 'KURGUSAL örnek' : vp.verify ? 'Kullanıcı doğrulamalı' : 'Doğrulandı (kullanıcı beyanı)'} · ${vp.source || 'kaynak belirtilmedi'}${vp.date ? ` · ${vp.date}` : ''}`),
+    out.push(h('div', { style: 'font-size:11px;margin:4px 0' }, `${vp.status === 'kurgusal' ? t('KURGUSAL örnek') : vp.verify ? t('Kullanıcı doğrulamalı') : t('Doğrulandı (kullanıcı beyanı)')} · ${vp.source || t('kaynak belirtilmedi')}${vp.date ? ` · ${vp.date}` : ''}`),
       ...(vp.notes || []).map((n) => h('div', { style: 'font-size:11px;opacity:.8' }, '• ' + n)));
     const editable = !vp.builtin;
     const live = editable ? demandState().userProfiles.find((x) => x.id === vp.id) : null;
@@ -338,36 +342,36 @@ export function render(el) {
       else if (r.method === 'byCount' || r.method === 'byLoad') { r.steps = Array.isArray(r.steps) && r.steps.length ? r.steps : [{ upTo: null, factor: r.factor ?? 1 }]; delete r.largest; if (r.method === 'byCount') delete r.basis; else r.basis = r.basis || 'kW'; delete r.factor; }
       else if (r.method === 'largestMotor') { r.largest = r.largest ?? 1.25; r.factor = r.factor ?? 1; delete r.steps; delete r.basis; }
       const v = validateProfile({ ...live, rules: { ...live.rules, [cls]: r } });
-      if (!v.ok) { H.toast(`Kural geçersiz, değişiklik uygulanmadı: ${v.errors.join('; ')}`, true); render(el); return; }
+      if (!v.ok) { H.toast(t('Kural geçersiz, değişiklik uygulanmadı: {errors}', { errors: v.errors.join('; ') }), true); render(el); return; }
       live.rules[cls] = r;
       rerender();
     };
     const ruleCell = (cls, r) => {
-      if (!editable) return h('td', {}, r.method === 'constant' ? `k = ${f(r.factor, 3)}` : r.method === 'largestMotor' ? `en büyük × ${f(r.largest, 2)}, diğer × ${f(r.factor, 2)}` : `${formatSteps(r.steps)}${r.basis ? ` (${r.basis})` : ''}`);
+      if (!editable) return h('td', {}, r.method === 'constant' ? `k = ${f(r.factor, 3)}` : r.method === 'largestMotor' ? t('en büyük × {v}, diğer × {v2}', { v: f(r.largest, 2), v2: f(r.factor, 2) }) : `${formatSteps(r.steps)}${r.basis ? ` (${r.basis})` : ''}`);
       if (r.method === 'constant' || r.method === 'largestMotor') {
-        return h('td', {}, r.method === 'largestMotor' ? h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.largest), title: 'En büyük motor katsayısı', onchange: (e) => setRule(cls, { largest: +e.target.value }) }) : '',
-          h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.factor), title: r.method === 'largestMotor' ? 'Diğer motorlar katsayısı' : 'Katsayı', onchange: (e) => setRule(cls, { factor: +e.target.value }) }));
+        return h('td', {}, r.method === 'largestMotor' ? h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.largest), title: t('En büyük motor katsayısı'), onchange: (e) => setRule(cls, { largest: +e.target.value }) }) : '',
+          h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.factor), title: r.method === 'largestMotor' ? t('Diğer motorlar katsayısı') : t('Katsayı'), onchange: (e) => setRule(cls, { factor: +e.target.value }) }));
       }
-      return h('td', {}, h('input', { value: formatSteps(r.steps), style: 'width:150px', title: 'sınır:katsayı; … (ör. 8:0,6; *:0,4)', onchange: (e) => { try { setRule(cls, { steps: parseSteps(e.target.value) }); } catch (err) { H.toast(err.message, true); } } }),
+      return h('td', {}, h('input', { value: formatSteps(r.steps), style: 'width:150px', title: t('sınır:katsayı; … (ör. 8:0,6; *:0,4)'), onchange: (e) => { try { setRule(cls, { steps: parseSteps(e.target.value) }); } catch (err) { H.toast(err.message, true); } } }),
         r.method === 'byLoad' ? h('select', { onchange: (e) => setRule(cls, { basis: e.target.value }) }, ...['kW', 'kVA'].map((x) => h('option', { value: x, selected: r.basis === x }, x))) : '');
     };
     out.push(h('table', { class: 'count-table', style: 'font-size:11px', 'data-demand': 'rules' },
-      h('thead', {}, h('tr', {}, ...['Sınıf', 'Yöntem', 'Değer', 'Not'].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ...[t('Sınıf'), t('Yöntem'), t('Değer'), t('Not')].map((tt) => h('th', {}, tt)))),
       h('tbody', {}, ...Object.keys(LOAD_CLASSES).map((cls) => {
         const r = vp.rules[cls] || vp.default;
-        const from = vp.rules[cls] ? '' : ' (varsayılan)';
+        const from = vp.rules[cls] ? '' : t(' (varsayılan)');
         return h('tr', {}, h('td', {}, LOAD_CLASSES[cls] + from),
           h('td', {}, editable ? h('select', { onchange: (e) => setRule(cls, { method: e.target.value }) }, ...Object.entries(METHODS).map(([k, l]) => h('option', { value: k, selected: r.method === k }, l))) : METHODS[r.method] || r.method),
           ruleCell(cls, r), h('td', {}, r.note || ''));
       }))));
     if (editable) {
       out.push(h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr;margin-top:4px' },
-        h('label', {}, 'Profil adı'), h('input', { value: live.name, onchange: (e) => { if (e.target.value.trim()) { live.name = e.target.value.trim(); rerender(); } } }),
-        h('label', {}, 'Kaynak'), h('input', { value: live.source || '', onchange: (e) => { live.source = e.target.value; rerender(); } }),
-        h('label', {}, 'Doğrulandı'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !live.verify, onchange: (e) => { live.verify = !e.target.checked; rerender(); } }), 'Değerleri birincil kaynaktan doğruladım')));
+        h('label', {}, t('Profil adı')), h('input', { value: live.name, onchange: (e) => { if (e.target.value.trim()) { live.name = e.target.value.trim(); rerender(); } } }),
+        h('label', {}, t('Kaynak')), h('input', { value: live.source || '', onchange: (e) => { live.source = e.target.value; rerender(); } }),
+        h('label', {}, t('Doğrulandı')), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !live.verify, onchange: (e) => { live.verify = !e.target.checked; rerender(); } }), t('Değerleri birincil kaynaktan doğruladım'))));
     }
   }
-  out.push(h('p', { class: 'note' }, NOTE));
+  out.push(h('p', { class: 'note' }, noteText()));
   el.replaceChildren(...out.filter(Boolean));
 }
 
@@ -376,21 +380,21 @@ export function render(el) {
 export function reportSection(D, ctx = {}) {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const A = computeDemand({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st: readView(raw) });
   const { sum, trafo } = A;
-  D.heading('Talep katsayıları ve yük özeti', 2);
-  D.table([{ t: 'Pano', w: 22 }, { t: 'Kurulu kW', w: 14, align: 'right' }, { t: 'Pk kW', w: 12, align: 'right' }, { t: 'Yöntem', w: 34 }, { t: 'k', w: 10, align: 'right' }, { t: 'Talep kW', w: 14, align: 'right' }, { t: 'kVA', w: 12, align: 'right' }, { t: 'I A', w: 12, align: 'right' }],
-    sum.panels.map((p) => [`${'· '.repeat(p.depth)}${p.name}`, f(p.installed), f(p.Pk), p.method === 'profil' ? p.profileName : 'pano ks', f(p.k, 3), f(p.Pt), f(p.S), f(p.I, 1)]), { pt: 7.4 });
+  D.heading(tOut('Talep katsayıları ve yük özeti'), 2);
+  D.table([{ t: tOut('Pano'), w: 22 }, { t: tOut('Kurulu kW'), w: 14, align: 'right' }, { t: 'Pk kW', w: 12, align: 'right' }, { t: tOut('Yöntem'), w: 34 }, { t: 'k', w: 10, align: 'right' }, { t: tOut('Talep kW'), w: 14, align: 'right' }, { t: 'kVA', w: 12, align: 'right' }, { t: 'I A', w: 12, align: 'right' }],
+    sum.panels.map((p) => [`${'· '.repeat(p.depth)}${p.name}`, f(p.installed), f(p.Pk), p.method === 'profil' ? p.profileName : tOut('pano ks'), f(p.k, 3), f(p.Pt), f(p.S), f(p.I, 1)]), { pt: 7.4 });
   for (const p of sum.panels.filter((x) => x.classes)) {
     D.para(`${p.name}: ` + p.classes.map((c) => `${c.label} ${f(c.P)} kW → ${f(c.Pd)} kW (${c.text})`).join('; ') + '.', 7.6);
   }
   const b = sum.building;
-  D.para(`Bina: kurulu ${f(b.installed)} kW, talep ${f(b.Pd)} kW / ${f(b.Sd)} kVA, cos φ ${f(b.cos, 3)}, I = ${f(b.I, 1)} A${b.buildingFactor !== 1 ? ` (kök panolar arası eşzamanlılık ${f(b.buildingFactor, 3)})` : ''}.`, 8.5, { bold: true });
-  if (trafo?.ok && trafo.Sr) D.para(`Trafo önerisi: ${f(trafo.load, 1)} kVA × (1 + ${f(trafo.reserve, 2)}) / ${f(trafo.bmax, 2)} → ${trafo.n > 1 ? trafo.n + ' × ' : ''}${f(trafo.Sr, 0)} kVA.`, 8.5);
+  D.para(tOut('Bina: kurulu {v} kW, talep {v2} kW / {v3} kVA, cos φ {v4}, I = {v5} A{v6}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: b.buildingFactor !== 1 ? tOut(' (kök panolar arası eşzamanlılık {v})', { v: f(b.buildingFactor, 3) }) : '' }), 8.5, { bold: true });
+  if (trafo?.ok && trafo.Sr) D.para(tOut('Trafo önerisi: {v} kVA × (1 + {v2}) / {v3} → {v4}{v5} kVA.', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: trafo.n > 1 ? trafo.n + ' × ' : '', v5: f(trafo.Sr, 0) }), 8.5);
   const ver = [...new Set(sum.panels.filter((p) => p.method === 'profil' && p.verify).map((p) => p.profileName))];
-  if (ver.length) { D.para(`Uyarı: ${ver.join(', ')} kullanıcı doğrulamalı profildir; katsayılar yürürlükteki mevzuat ve EDAŞ koşullarıyla doğrulanmalıdır.`, 7.8, { color: '0.55 0.4 0.05' }); ctx.issues?.push?.(`Talep profili doğrulanmalı: ${ver.join(', ')}`); }
-  D.para(NOTE, 7.2, { color: '0.3 0.3 0.35' });
+  if (ver.length) { D.para(tOut('Uyarı: {ver} kullanıcı doğrulamalı profildir; katsayılar yürürlükteki mevzuat ve EDAŞ koşullarıyla doğrulanmalıdır.', { ver: ver.join(', ') }), 7.8, { color: '0.55 0.4 0.05' }); ctx.issues?.push?.(tOut('Talep profili doğrulanmalı: {ver}', { ver: ver.join(', ') })); }
+  D.para(noteText(tOut), 7.2, { color: '0.3 0.3 0.35' });
 }
 registerReportSection(reportSection);
 
@@ -399,11 +403,11 @@ registerCommand(['TALEP', 'TALEPKATSAYISI', 'TALEPKATSAYI', 'YUKOZETI', 'YÜKÖZ
 registerCommand(['TALEPCSV', 'YUKOZETICSV', 'YÜKÖZETİCSV', 'LOADSUMMARYCSV'], 'demandcsv');
 registerCommand(['TALEPPROFIL', 'TALEPPROFİL', 'DEMANDPROFILE'], 'demandprofile');
 registerAction('demand', () => showTab());
-registerAction('demandcsv', () => { exportCsv().catch((err) => getHost()?.toast?.(`Yük özeti CSV: ${err.message}`, true)); });
+registerAction('demandcsv', () => { exportCsv().catch((err) => getHost()?.toast?.(t('Yük özeti CSV: {message}', { message: err.message }), true)); });
 registerAction('demandprofile', () => { importProfileFlow().catch((err) => getHost()?.toast?.(err.message, true)); });
-registerMenuItem({ label: 'Talep katsayıları ve yük özeti — TALEP', kbd: 'TALEP', run: () => getHost().editor.run('demand') });
-registerExportItem({ label: 'Yük özeti (CSV)…', kbd: 'TALEPCSV', run: () => getHost().editor.run('demandcsv') });
-registerTab({ key: KEY, label: 'Talep', render: (el) => { panelEl = el; try { render(el); } catch (err) { console.warn('Talep sekmesi', err); } } });
+registerMenuItem({ label: t('Talep katsayıları ve yük özeti — TALEP'), kbd: 'TALEP', run: () => getHost().editor.run('demand') });
+registerExportItem({ label: t('Yük özeti (CSV)…'), kbd: 'TALEPCSV', run: () => getHost().editor.run('demandcsv') });
+registerTab({ key: KEY, label: t('Talep'), render: (el) => { panelEl = el; try { render(el); } catch (err) { console.warn('Talep sekmesi', err); } } });
 // LISP: (vc:demand "TP-1") → talep kW · (vc:demand) → bina talebi kW
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
