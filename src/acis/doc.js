@@ -9,6 +9,7 @@ import { ACIS_TYPES, acisSourceOf, acisToken } from './decrypt.js';
 import { loadAcis } from './sat.js';
 import { tessellateModel, emptyReport, TESS_DEFAULTS } from './tess.js';
 import { polyMeshFromRaw, isPolyMeshRaw } from './polymesh.js';
+import { t, tn, tOut } from '../i18n.js';
 
 /** ACIS geometrili varlık mı (yerel VoltCAD REGION'u — loops dizisi — hariç) */
 export const isAcisEntity = (e) => !!e && ACIS_TYPES.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops));
@@ -178,12 +179,13 @@ export function acisEntities(doc) {
   const add = (e, where) => { if (!e || seen.has(e)) return; if (isAcisEntity(e) || isPolyMeshEntity(e)) { seen.add(e); out.push({ e, where }); } };
   if (!doc) return out;
   for (const id of doc.order || []) add(doc.items.get(id)?.e, 'Model');
-  for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e, `Pafta: ${L.name}`);
-  for (const [name, b] of doc.blocks || []) for (const e of b?.entities || []) add(e, `Blok: ${name}`);
+  for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e, tOut('Pafta: {name}', { name: L.name }));
+  for (const [name, b] of doc.blocks || []) for (const e of b?.entities || []) add(e, tOut('Blok: {name}', { name }));
   return out;
 }
 
-const kindsText = (o) => Object.entries(o || {}).map(([k, n]) => `${k} ×${n}`).join(', ');
+// anahtarlar tess.js'teki N_() işaretli nedenler / yüzey türleri: gösterimde çevrilir (rapor satırı tOut, özet t)
+const kindsText = (o, tr = tOut) => Object.entries(o || {}).map(([k, n]) => `${tr(k)} ×${n}`).join(', ');
 
 /**
  * Belge raporu: {rows, total}. Satır: {where, type, handle, layer, format, version, faces, drawn, unsupported,
@@ -198,8 +200,8 @@ export function scanDocAcis(doc, opts = {}) {
     if (isPolyMeshEntity(e)) {
       const pm = polyMeshOf(e);
       total.polyfaces++;
-      rows.push({ ...base, type: pm?.kind === 'mesh' ? 'POLYLINE (M×N ağ)' : 'POLYLINE (POLYFACE)', format: 'DXF', version: '', faces: pm?.faces || 0, drawn: pm ? pm.faces : 0,
-        unsupported: 0, unsupportedKinds: '', failed: pm ? 0 : 1, failedReasons: pm ? '' : 'okunamadı', approxEdges: 0, tris: pm ? pm.tri.length / 3 : 0, area: 0, status: pm ? 'çizildi' : 'okunamadı' });
+      rows.push({ ...base, type: pm?.kind === 'mesh' ? tOut('POLYLINE (M×N ağ)') : 'POLYLINE (POLYFACE)', format: 'DXF', version: '', faces: pm?.faces || 0, drawn: pm ? pm.faces : 0,
+        unsupported: 0, unsupportedKinds: '', failed: pm ? 0 : 1, failedReasons: pm ? '' : tOut('okunamadı'), approxEdges: 0, tris: pm ? pm.tri.length / 3 : 0, area: 0, status: pm ? tOut('çizildi') : tOut('okunamadı') });
       total.tris += pm ? pm.tri.length / 3 : 0;
       continue;
     }
@@ -207,8 +209,8 @@ export function scanDocAcis(doc, opts = {}) {
     const r = acisMesh(e, opts);
     if (!r) {
       total.unread++;
-      rows.push({ ...base, format: e._pass?.noData ? 'veri yok' : '—', version: '', faces: 0, drawn: 0, unsupported: 0, unsupportedKinds: '', failed: 0, failedReasons: '', approxEdges: 0, tris: 0, area: 0,
-        status: e._pass?.noData ? 'ACIS verisi yok (R2013+ DWG SAB okunamaz ya da kayıt boş)' : 'ACIS verisi bulunamadı' });
+      rows.push({ ...base, format: e._pass?.noData ? tOut('veri yok') : '—', version: '', faces: 0, drawn: 0, unsupported: 0, unsupportedKinds: '', failed: 0, failedReasons: '', approxEdges: 0, tris: 0, area: 0,
+        status: e._pass?.noData ? tOut('ACIS verisi yok (R2013+ DWG SAB okunamaz ya da kayıt boş)') : tOut('ACIS verisi bulunamadı') });
       continue;
     }
     const R = r.report;
@@ -217,18 +219,18 @@ export function scanDocAcis(doc, opts = {}) {
     for (const [k, n] of Object.entries(R.unsupportedKinds)) total.kinds[k] = (total.kinds[k] || 0) + n;
     rows.push({ ...base, format: (r.format || '').toUpperCase(), version: r.version ?? '', faces: R.faces, drawn: R.drawn, unsupported: R.unsupported, unsupportedKinds: kindsText(R.unsupportedKinds),
       failed: R.failed, failedReasons: kindsText(R.failedReasons), approxEdges: R.approxEdges, tris: R.tris, area: +R.area.toFixed(6),
-      status: r.error ? `okunamadı: ${r.error}` : R.unsupported || R.failed ? 'kısmen çizildi' : 'çizildi' });
+      status: r.error ? tOut('okunamadı: {error}', { error: r.error }) : R.unsupported || R.failed ? tOut('kısmen çizildi') : tOut('çizildi') });
   }
   return { rows, total };
 }
 
 /** Rapor özeti (tek satır, Türkçe) */
 export function summaryText(total) {
-  if (!total.entities) return 'Çizimde ACIS katısı ya da POLYFACE/ağ yok.';
-  const parts = [`${total.acis} ACIS varlığı`, `${total.polyfaces} POLYFACE/ağ`, `${total.drawn}/${total.faces} yüz çizildi`];
-  if (total.unsupported) parts.push(`${total.unsupported} desteklenmeyen yüz (${kindsText(total.kinds)})`);
-  if (total.failed) parts.push(`${total.failed} yüz üçgenlenemedi`);
-  if (total.approxEdges) parts.push(`${total.approxEdges} yaklaşık kenar`);
-  if (total.unread) parts.push(`${total.unread} varlık okunamadı`);
+  if (!total.entities) return t('Çizimde ACIS katısı ya da POLYFACE/ağ yok.');
+  const parts = [tn('{n} ACIS varlığı', total.acis), tn('{n} POLYFACE/ağ', total.polyfaces), t('{drawn}/{faces} yüz çizildi', { drawn: total.drawn, faces: total.faces })];
+  if (total.unsupported) parts.push(tn('{n} desteklenmeyen yüz ({kinds})', total.unsupported, { kinds: kindsText(total.kinds, t) }));
+  if (total.failed) parts.push(tn('{n} yüz üçgenlenemedi', total.failed));
+  if (total.approxEdges) parts.push(tn('{n} yaklaşık kenar', total.approxEdges));
+  if (total.unread) parts.push(tn('{n} varlık okunamadı', total.unread));
   return parts.join(' · ');
 }

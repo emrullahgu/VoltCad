@@ -4,6 +4,7 @@
 // Bit sırası: her baytta en anlamlı bit önce (DWG "MSB first" düzeni). Çok baytlı ham değerler küçük uçludur.
 // Kaynak: Open Design Alliance "Open Design Specification for .dwg files" v5.4.1, bölüm 2 (bit kodları) ve 2.14 (CRC).
 // Saf modül (DOM yok); tests/dwgwrite-bits.test.js.
+import { N_ } from '../i18n.js';
 
 const F64 = new Float64Array(1);
 const F64B = new Uint8Array(F64.buffer);
@@ -154,7 +155,7 @@ export class BitReader {
     let v = 0;
     for (let i = 0; i < n; i++) {
       const byte = this.buf[this.pos >>> 3];
-      if (byte === undefined) throw new RangeError('DWG bit akışı taştı');
+      if (byte === undefined) throw new RangeError(N_('DWG bit akışı taştı'));
       v = (v << 1) | ((byte >>> (7 - (this.pos & 7))) & 1);
       this.pos++;
     }

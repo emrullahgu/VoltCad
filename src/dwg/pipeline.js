@@ -5,6 +5,7 @@ import { dxfToDwgR2000 } from './r2000.js';
 import { scanDxf } from './dxfscan.js';
 import { expectedFromDxf, inventoryFromLibredwg, compareInventories } from './selfcheck.js';
 import { prepareDxfForDwg, dwgErrorNames } from './forkprep.js';
+import { N_ } from '../i18n.js';
 
 export const DWG_VERSION_LABEL = 'R2000 (AC1015)';
 /** LibreDWG hata kodlarında "kritik" eşiği (DWG_ERR_CRITICAL = 128) */
@@ -40,7 +41,7 @@ export function adaptFork(M) {
  */
 export function forkWrite(forkIn, dxfText) {
   const fork = adaptFork(forkIn);
-  if (!fork) throw new Error('Çatal WASM yazma işlevi yok');
+  if (!fork) throw new Error(N_('Çatal WASM yazma işlevi yok'));
   const inP = '/vc_in.dxf', outP = '/vc_out.dwg';
   const { text: prepared, report: prep } = prepareDxfForDwg(dxfText);
   try {
@@ -52,7 +53,7 @@ export function forkWrite(forkIn, dxfText) {
     if (rc >= DWG_ERR_CRITICAL) throw new Error(`LibreDWG yazma hatası (kod ${rc}: ${dwgErrorNames(rc).join(', ')})`);
     if (!fork.FS.analyzePath(outP, false).exists) throw new Error(`LibreDWG DWG dosyası üretmedi (kod ${rc})`);
     const bytes = fork.FS.readFile(outP);
-    if (!bytes?.length) throw new Error('LibreDWG boş DWG üretti');
+    if (!bytes?.length) throw new Error(N_('LibreDWG boş DWG üretti'));
     return { bytes, rc, prepared, prep, errors, version: fork.version || '' };
   } finally {
     for (const p of [inP, outP]) { try { if (fork.FS.analyzePath(p, false).exists) fork.FS.unlink(p); } catch { /* yok say */ } }
@@ -127,14 +128,14 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       if (backend === 'wasm') throw err;
       notes.push(`Çatal WASM yazamadı (${err.message}); yerleşik JS yazıcıya geçildi`);
     }
-  } else if (backend === 'wasm') throw new Error('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı');
+  } else if (backend === 'wasm') throw new Error(N_('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı'));
   if (!bytes) { const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
   const exp = expectedFromDxf(scan, { native });
   let check;
   const got = lib ? rereadDwg(lib, bytes, dwgType) : null;
   if (!got || got.fatal) {
     check = { ok: false, rows: [], layers: { expected: exp.layers.size, actual: 0, missing: [...exp.layers] }, blocks: { expected: exp.blocks.size, actual: 0, missing: [...exp.blocks] },
-      handles: { expected: exp.handles.size, kept: 0, missing: [], mismatched: [] }, errors: [lib ? `Yazılan DWG LibreDWG ile yeniden okunamadı${got?.error ? ` (hata kodu ${got.error})` : ''}` : 'Denetim için LibreDWG yüklenemedi'], warnings: [], fatal: true };
+      handles: { expected: exp.handles.size, kept: 0, missing: [], mismatched: [] }, errors: [lib ? `Yazılan DWG LibreDWG ile yeniden okunamadı${got?.error ? ` (hata kodu ${got.error})` : ''}` : N_('Denetim için LibreDWG yüklenemedi')], warnings: [], fatal: true };
   } else {
     check = compareInventories(exp, got, report);
     check.readError = got.error | 0;
