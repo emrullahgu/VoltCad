@@ -12,13 +12,17 @@ import { BRIDGE_TAG, otherRefs, fnTag, potKey } from './schemnet.js';
 import { getTag } from './devtag.js';
 import { functionOrder, setAttr, ATTR_PLACE, BN_TAG } from './devices.js';
 import { natural } from './refdes.js';
+import { t, tOut, N_ } from './i18n.js';
 
 export { BRIDGE_TAG };
 export const LEVEL_TAG = 'SEVIYE';
 export const KIND_TAG = 'KTUR';
 export const PLUG_TAG = 'FIS';
 export const PINCOUNT_TAG = 'PINSAYISI';
-export const TERMINAL_KINDS = { '': 'Genel', L: 'Faz', N: 'Nötr', PE: 'Koruma (PE)', FUSE: 'Sigortalı', DISC: 'Ayırmalı' };
+/** Klemens türü adları — Türkçe kaynak (çeviri kimliği); arayüz: TERMINAL_KINDS, rapor satırları: tOut */
+const TERMINAL_KINDS_SRC = { '': N_('Genel'), L: N_('Faz'), N: N_('Nötr'), PE: N_('Koruma (PE)'), FUSE: N_('Sigortalı'), DISC: N_('Ayırmalı') };
+export const TERMINAL_KINDS = Object.fromEntries(Object.entries(TERMINAL_KINDS_SRC).map(([k, v]) => [k, t(v)]));
+const outLabel = (src, k) => (src[k] ? tOut(src[k]) : '');
 const KIND_ALIAS = { SIGORTA: 'FUSE', SIGORTALI: 'FUSE', AYIRMA: 'DISC', AYIRMALI: 'DISC', F: 'FUSE', D: 'DISC' };
 
 /** Fiş cinsiyeti: 'm' (erkek), 'f' (dişi), '' (fiş değil) */
@@ -28,7 +32,8 @@ export function plugGender(s) {
   if (/^(D|DİŞİ|DISI|F|FEMALE|SOKET)$/.test(t)) return 'f';
   return 'm';
 }
-export const GENDER_TR = { m: 'Erkek', f: 'Dişi', '': '' };
+const GENDER_SRC = { m: N_('Erkek'), f: N_('Dişi'), '': '' };
+export const GENDER_TR = { m: t('Erkek'), f: t('Dişi'), '': '' };
 const levelOf = (f) => { const v = parseInt(getTag(f.e, LEVEL_TAG), 10); return Number.isFinite(v) && v >= 1 ? v : 1; };
 const kindOf = (f) => { const t = String(getTag(f.e, KIND_TAG) ?? '').trim().toLocaleUpperCase('tr'); return TERMINAL_KINDS[t] != null ? t : KIND_ALIAS[t] || (t ? 'BAD' : ''); };
 
@@ -83,7 +88,7 @@ export function terminalRows(strips) {
   for (const s of strips) {
     for (const t of s.terminals) {
       out.push({
-        strip: s.full || s.dt || '(DT yok)', dt: s.dt, plug: GENDER_TR[s.plug] || '', no: t.no, level: t.level, kind: TERMINAL_KINDS[t.kind] ?? '', kindCode: t.kind,
+        strip: s.full || s.dt || tOut('(DT yok)'), dt: s.dt, plug: outLabel(GENDER_SRC, s.plug), no: t.no, level: t.level, kind: outLabel(TERMINAL_KINDS_SRC, t.kind), kindCode: t.kind,
         bridge: t.bridge, inner: t.inner, outer: t.outer, cable: t.cable, core: t.core, potential: t.potential, page: t.page, address: t.address, sheet: t.sheet,
         uid: t.fn.uid || '',
       });
@@ -95,7 +100,7 @@ export function terminalRows(strips) {
 /** Dizi özeti: [{key, terminals, levels, bridges, plug, pinCount, numbers}] */
 export function stripSummary(strips) {
   return strips.map((s) => ({
-    key: s.key || '(DT yok)', terminals: s.terminals.length, levels: Math.max(1, ...s.terminals.map((t) => t.level)), bridges: s.bridges.size,
+    key: s.key || t('(DT yok)'), terminals: s.terminals.length, levels: Math.max(1, ...s.terminals.map((t) => t.level)), bridges: s.bridges.size,
     plug: GENDER_TR[s.plug] || '', pinCount: s.pinCount, numbers: s.terminals.map((t) => t.no || '?').join(' '),
   }));
 }
@@ -148,13 +153,13 @@ export function terminalAttrChanges(fns, patch) {
 
 // ---------------------------------------------------------------- denetim
 
-const CLAUSE = 'IEC 81346-2 (X klemens / fiş); klemens planı IEC 61082-1';
+const CLAUSE = t('IEC 81346-2 (X klemens / fiş); klemens planı IEC 61082-1');
 export const CODES = {
-  BRIDGE1: { code: 'KLM.KOPRUTEK', severity: 'info', title: 'Köprü grubunda tek klemens', fix: 'Aynı KOPRU değerini köprülenecek öteki klemense de yazın', fixCmd: 'KLEMENS' },
-  BRIDGEPOT: { code: 'KLM.KOPRUPOT', severity: 'error', title: 'Köprü farklı adlı potansiyelleri birleştiriyor', fix: 'Köprüyü kaldırın ya da potansiyel tanımlarını düzeltin', fixCmd: 'KLEMENS' },
-  PLUGPIN: { code: 'KLM.FISPIN', severity: 'warning', title: 'Fiş pin numarası pin sayısının dışında', fix: 'Pin numarasını ya da PINSAYISI özniteliğini düzeltin', fixCmd: 'KLEMENS' },
-  LEVEL: { code: 'KLM.SEVIYE', severity: 'warning', title: 'SEVIYE / KTUR özniteliği geçersiz', fix: 'SEVIYE 1, 2, 3 …; KTUR L / N / PE / SIGORTALI / AYIRMALI olmalı', fixCmd: 'KLEMENS' },
-  PEKIND: { code: 'KLM.PETUR', severity: 'warning', title: 'PE klemensi PE potansiyelinde değil (ya da tersi)', fix: 'KTUR özniteliğini ya da bağlantıyı düzeltin', fixCmd: 'KLEMENS', clause: 'IEC 60204-1 Madde 8.2 (koruma bağlantısı), IEC 60445' },
+  BRIDGE1: { code: 'KLM.KOPRUTEK', severity: 'info', title: t('Köprü grubunda tek klemens'), fix: t('Aynı KOPRU değerini köprülenecek öteki klemense de yazın'), fixCmd: 'KLEMENS' },
+  BRIDGEPOT: { code: 'KLM.KOPRUPOT', severity: 'error', title: t('Köprü farklı adlı potansiyelleri birleştiriyor'), fix: t('Köprüyü kaldırın ya da potansiyel tanımlarını düzeltin'), fixCmd: 'KLEMENS' },
+  PLUGPIN: { code: 'KLM.FISPIN', severity: 'warning', title: t('Fiş pin numarası pin sayısının dışında'), fix: t('Pin numarasını ya da PINSAYISI özniteliğini düzeltin'), fixCmd: 'KLEMENS' },
+  LEVEL: { code: 'KLM.SEVIYE', severity: 'warning', title: t('SEVIYE / KTUR özniteliği geçersiz'), fix: t('SEVIYE 1, 2, 3 …; KTUR L / N / PE / SIGORTALI / AYIRMALI olmalı'), fixCmd: 'KLEMENS' },
+  PEKIND: { code: 'KLM.PETUR', severity: 'warning', title: t('PE klemensi PE potansiyelinde değil (ya da tersi)'), fix: t('KTUR özniteliğini ya da bağlantıyı düzeltin'), fixCmd: 'KLEMENS', clause: t('IEC 60204-1 Madde 8.2 (koruma bağlantısı), IEC 60445') },
 };
 const tref = (t) => ({ sheet: t.fn.sheet, id: t.fn.id, uid: t.fn.uid || null });
 
@@ -163,34 +168,34 @@ export function terminalFindings(strips, sn = null) {
   const out = [];
   const F = (C, ts, message, key = '') => { const ents = ts.map(tref); out.push({ code: C.code, severity: C.severity, message, fix: C.fix, fixCmd: C.fixCmd || null, clause: C.clause || CLAUSE, refs: { ents, uids: ents.map((r) => r.uid).filter(Boolean) }, ...(key ? { key } : {}) }); };
   for (const s of strips) {
-    const name = s.full || s.dt || '(DT yok)';
+    const name = s.full || s.dt || t('(DT yok)');
     for (const [b, ts] of s.bridges) {
-      if (ts.length < 2) F(CODES.BRIDGE1, ts, `${name}:${ts[0].no || '?'}: "${b}" köprüsünün eşi yok`, b);
+      if (ts.length < 2) F(CODES.BRIDGE1, ts, t('{name}:{no}: "{bridge}" köprüsünün eşi yok', { name, no: ts[0].no || '?', bridge: b }), b);
       if (sn && ts.length > 1) {
         // köprüsüz potansiyel adları: her klemensin kendi sinyallerindeki tanımlar
         const names = new Set();
-        for (const t of ts) for (const p of sn.pinsOf(t.fn)) { const sg = sn.signalOf(p); for (const d of sg?.defs || []) names.add(potKey(d.name)); if (sg?.pins.some((n) => n.fn.kind === 'pe')) names.add('PE'); }
-        if (names.size > 1) F(CODES.BRIDGEPOT, ts, `${name}: "${b}" köprüsü ${[...names].join(' ↔ ')} potansiyellerini birleştiriyor`, `${b}|pot`);
+        for (const tm of ts) for (const p of sn.pinsOf(tm.fn)) { const sg = sn.signalOf(p); for (const d of sg?.defs || []) names.add(potKey(d.name)); if (sg?.pins.some((n) => n.fn.kind === 'pe')) names.add('PE'); }
+        if (names.size > 1) F(CODES.BRIDGEPOT, ts, t('{name}: "{bridge}" köprüsü {pots} potansiyellerini birleştiriyor', { name, bridge: b, pots: [...names].join(' ↔ ') }), `${b}|pot`);
       }
     }
     // aynı numara: src/crossref.js CREF.UCCAKISMA bildirir (burada yinelenmez)
-    for (const t of s.terminals) {
-      const lt = t.levelText;
-      if ((lt != null && String(lt).trim() && !(parseInt(lt, 10) >= 1 && /^\s*\d+\s*$/.test(String(lt)))) || t.badKind) F(CODES.LEVEL, [t], `${name}:${t.no || '?'}: ${t.badKind ? `KTUR "${getTag(t.fn.e, KIND_TAG)}"` : `SEVIYE "${lt}"`} geçersiz`);
-      const kd = kindOf(t.fn);
-      if (kd === 'PE' && t.potType && t.potType !== 'PE' && t.potType !== 'PEN') F(CODES.PEKIND, [t], `${name}:${t.no || '?'}: PE klemensi ${t.potential || 'adsız'} potansiyelinde`);
+    for (const tm of s.terminals) {
+      const lt = tm.levelText;
+      if ((lt != null && String(lt).trim() && !(parseInt(lt, 10) >= 1 && /^\s*\d+\s*$/.test(String(lt)))) || tm.badKind) F(CODES.LEVEL, [tm], tm.badKind ? t('{name}:{no}: KTUR "{value}" geçersiz', { name, no: tm.no || '?', value: getTag(tm.fn.e, KIND_TAG) }) : t('{name}:{no}: SEVIYE "{value}" geçersiz', { name, no: tm.no || '?', value: lt }));
+      const kd = kindOf(tm.fn);
+      if (kd === 'PE' && tm.potType && tm.potType !== 'PE' && tm.potType !== 'PEN') F(CODES.PEKIND, [tm], t('{name}:{no}: PE klemensi {pot} potansiyelinde', { name, no: tm.no || '?', pot: tm.potential || t('adsız') }));
       // tersi: PE potansiyelinde faz / nötr / sigortalı / ayırmalı klemens (PEN'de nötr klemensi kabul edilir)
-      else if ((t.potType === 'PE' && ['L', 'N', 'FUSE', 'DISC'].includes(kd)) || (t.potType === 'PEN' && ['L', 'FUSE', 'DISC'].includes(kd))) {
-        F(CODES.PEKIND, [t], `${name}:${t.no || '?'}: ${TERMINAL_KINDS[kd]} klemensi (KTUR=${getTag(t.fn.e, KIND_TAG)}) ${t.potential || 'PE'} potansiyelinde`, 'ters');
+      else if ((tm.potType === 'PE' && ['L', 'N', 'FUSE', 'DISC'].includes(kd)) || (tm.potType === 'PEN' && ['L', 'FUSE', 'DISC'].includes(kd))) {
+        F(CODES.PEKIND, [tm], t('{name}:{no}: {kind} klemensi (KTUR={value}) {pot} potansiyelinde', { name, no: tm.no || '?', kind: TERMINAL_KINDS[kd], value: getTag(tm.fn.e, KIND_TAG), pot: tm.potential || 'PE' }), 'ters');
       }
       if (s.plug && s.pinCount) {
-        const v = parseInt(t.no, 10);
-        if (!(Number.isFinite(v) && String(v) === String(t.no).trim() && v >= 1 && v <= s.pinCount)) F(CODES.PLUGPIN, [t], `${name} (fiş, ${s.pinCount} pin): "${t.no || '?'}" pini geçersiz`);
+        const v = parseInt(tm.no, 10);
+        if (!(Number.isFinite(v) && String(v) === String(tm.no).trim() && v >= 1 && v <= s.pinCount)) F(CODES.PLUGPIN, [tm], t('{name} (fiş, {count} pin): "{no}" pini geçersiz', { name, count: s.pinCount, no: tm.no || '?' }));
       }
     }
   }
   return out;
 }
 
-export const stripLabel = (s) => s.full || s.dt || '(DT yok)';
+export const stripLabel = (s) => s.full || s.dt || t('(DT yok)');
 export { fnTag };

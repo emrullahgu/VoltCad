@@ -94,7 +94,7 @@ const ERC_GENERIC = 'ERC.UYUMSUZ';
 export const ERC_CLAUSE = t('IEC 61082-1 (bağlantı gösterimi); uç tipi matrisi VoltCAD proje kabulü (src/rules/erc-matrix.json)');
 const foldUp = (s) => String(s ?? '').trim().toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
 const TYPE_ALIAS = new Map();
-for (const t of ERC_TYPES) { TYPE_ALIAS.set(t, t); for (const a of ERC_DEFAULT.types[t].aliases || []) TYPE_ALIAS.set(foldUp(a), t); }
+for (const ty of ERC_TYPES) { TYPE_ALIAS.set(ty, ty); for (const a of ERC_DEFAULT.types[ty].aliases || []) TYPE_ALIAS.set(foldUp(a), ty); }
 
 /** Uç tipi yazımı → kanonik tip ('cikis' → 'OUT'); tanınmazsa null */
 export function parsePinType(s) { const k = foldUp(s).replace(/[\s_-]+/g, ''); return TYPE_ALIAS.get(k) || TYPE_ALIAS.get(foldUp(s)) || null; }
