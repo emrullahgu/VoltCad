@@ -82,8 +82,10 @@ test('eklenti iletisi: aşırı büyük / derin argümanlar işleyiciye ulaşmad
 // ---- tools/libredwg-web-build/build.sh (gerçek emscripten derlemesi yapılmaz; sahte emcc + yerel git deposu)
 const BUILD = path.resolve('tools/libredwg-web-build/build.sh');
 const EMCC_OK = 'emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.1 (ac0578743420bcbe9a4f77d0b6599c25f8d43702)';
-const hasBash = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).status === 0;
 const fwd = (p) => p.replace(/\\/g, '/');
+// bash + git var mı ve bash depo yolunu görüyor mu? (Windows'ta PATH'te WSL'in bash.exe'si önce gelirse
+// C:/… yolları görünmez — o durumda test başarısız olmak yerine atlanır.)
+const hasBash = spawnSync('bash', ['-c', 'command -v git > /dev/null && test -f "$1"', 'bash', fwd(BUILD)], { encoding: 'utf8' }).status === 0;
 
 function buildEnv(tmp, emccLine, extra = {}) {
   const bin = path.join(tmp, 'bin');
