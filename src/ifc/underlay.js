@@ -6,6 +6,7 @@
 // fark başarısız olursa kesit olduğu gibi bırakılır ve uyarı sayılır.
 import { CATEGORIES } from './model.js';
 import { subtractAll } from '../region.js';
+import { t } from '../i18n.js';
 
 export const SPACE_LAYER = CATEGORIES.space.layer;
 /** Altlık katmanları: ad → renk (kategori tablosundan) */
@@ -53,7 +54,7 @@ export function underlayEntities(cut, { model, storey, k = 1000, ox = 0, oy = 0,
     for (const L of open) ents.push(poly(L, layer, ifc, false));
     counts[it.cat] = (counts[it.cat] || 0) + 1;
   }
-  if (failed) warnings.push(`${failed} elemanda boşluk farkı alınamadı (kesit boşluksuz bırakıldı)`);
+  if (failed) warnings.push(t('{n} elemanda boşluk farkı alınamadı (kesit boşluksuz bırakıldı)', { n: failed }));
   // mahaller
   const th = textHeight * k;
   let nSp = 0;

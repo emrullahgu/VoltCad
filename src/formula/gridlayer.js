@@ -211,7 +211,7 @@ export class FormulaLayer {
     const col = this.model.columns[c];
     if (col.calc) return isErr(f.value) ? { cls: 'fe', title: `${f.text} → ${errText(f.value, this.locale)}` } : null;
     const err = this.errors.get(key);
-    if (err) return { text: isErr(f.value) ? errText(f.value, this.locale) : `#DEĞER!`, cls: 'fx fe', title: `${f.text} → ${err}` };
+    if (err) return { text: isErr(f.value) ? errText(f.value, this.locale) : errText(ERR.VALUE, this.locale), cls: 'fx fe', title: `${f.text} → ${err}` };
     return { cls: 'fx', title: f.text };
   }
   get formulaCount() { let n = 0; for (const f of this.engine.entries()) if (!this.model.columns[f.cell.c]?.calc) n++; return n; }
