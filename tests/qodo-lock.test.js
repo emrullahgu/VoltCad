@@ -113,7 +113,9 @@ test('3: dışlama dosyası çökmüş sahipten kaldıysa (kendi saatimizle) bir
   const mutex = { waitMs: 30, staleMs: 5000, now: () => t };
   assert.equal(V.acquire(fs, dwg, ME, { mutex }).error, 'EBUSY');
   t += 6000;
-  assert.equal(V.acquire(fs, dwg, ME, { mutex }).status, 'acquired');
+  // kırıldıktan sonra yeniden "wx": Windows'ta silinen dosya yük altında kısa süre "silinmek üzere" kalıp EPERM verebilir,
+  // yavaş CI koşucusunda da 30 ms yetmeyebilir — bayatlık kararı sahte saatle verildiğinden bekleme süresi uzatılabilir
+  assert.equal(V.acquire(fs, dwg, ME, { mutex: { ...mutex, waitMs: 2000 } }).status, 'acquired');
   assert.equal(fs.existsSync(V.mutexPathFor(dwg)), false);
   assert.deepEqual(fs.readdirSync(path.dirname(dwg)).sort(), ['pano.dxf', 'pano.dxf.vclock']);
 });
