@@ -46,7 +46,7 @@ const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLoc
 
 export const HF_VERSION = 1;
 export const LAWS = { arith: t('Aritmetik (aynı faz açısı — en kötü durum)'), iec: t('IEC TR 61000-3-6 toplama yasası (α)'), phasor: t('Fazör (spektrum açılarıyla)') };
-export const SKIN = { iec60287: 'Deri etkisi IEC 60287-1-1 (ys)', sqrt: t('R·√h (yaklaşık)'), none: t('Sabit R (sönüm yok sayılır)') };
+export const SKIN = { iec60287: t('Deri etkisi IEC 60287-1-1 (ys)'), sqrt: t('R·√h (yaklaşık)'), none: t('Sabit R (sönüm yok sayılır)') };
 export const TRIPLEN = { zero: t('3k: sıfır bileşen yolu (Z0 = Zf + 3Zn, Dyn trafo)'), pos: t('3k: pozitif bileşen empedansı') };
 /** Yerleşik spektrumlar (TEORİ — gerçek spektrum üretici / ölçüm verisidir) */
 export const BUILTIN_SPECTRA = {
@@ -177,7 +177,7 @@ export function vfdSpectrum(vfd, st, name = '', id = null, issue = null, { singl
     fromRow = true;
     if (!sp || !Object.keys(sp.pct).length) {
       fromRow = false;
-      if (issue) issue('vfdSpecMissing', 'warn', t('{v1}: VFD spektrumu "{spec}" tanımlı değil — yerleşik {v2} (teori) spektrum kullanıldı', { v1: name || id, spec, v2: single ? t('tek fazlı köprü') : '6 darbeli' }), id ? [id] : []);
+      if (issue) issue('vfdSpecMissing', 'warn', t('{v1}: VFD spektrumu "{spec}" tanımlı değil — yerleşik {v2} (teori) spektrum kullanıldı', { v1: name || id, spec, v2: single ? t('tek fazlı köprü') : t('6 darbeli') }), id ? [id] : []);
       spec = defId; sp = def();
     }
   } else { spec = defId; sp = def(); }
@@ -251,7 +251,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     if (!F.ok) { issue('filterData', 'warn', `${label}: ${F.errors.join('; ')}`, [k]); return; }
     shunts.push({ id: `F:${shunts.length}:${k}`, node: k, name: label, kind: 'filter', type: F.type, conn: st.capConn, Xc: F.Xc, XL: F.XL, R: F.R, F, origin });
   };
-  st.filters.forEach((f, i) => { if (f.on) addFilter(f.bus, f, f.name || `${{ cap: t('Kondansatör'), detuned: 'Filtreli kademe', tuned: 'Filtre' }[f.type]} ${i + 1} (${f.bus})`, 'user'); });
+  st.filters.forEach((f, i) => { if (f.on) addFilter(f.bus, f, f.name || `${{ cap: t('Kondansatör'), detuned: t('Filtreli kademe'), tuned: t('Filtre') }[f.type]} ${i + 1} (${f.bus})`, 'user'); });
   if (st.useLfComp && Array.isArray(lf?.comp)) {
     for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kVAr)`, 'lf');
   }
@@ -277,7 +277,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   st.inj.forEach((j, i) => {
     if (!j.on) return;
     const k = resolveBus(M, j.bus);
-    if (!k || !T.energized.has(k)) { issue('injBus', 'warn', t('{name}: bara "{bus}" {v1} — enjeksiyon yok sayıldı', { name: j.name, bus: j.bus, v1: k ? 'enerjisiz' : t('modelde yok') }), k ? [k] : []); return; }
+    if (!k || !T.energized.has(k)) { issue('injBus', 'warn', t('{name}: bara "{bus}" {v1} — enjeksiyon yok sayıldı', { name: j.name, bus: j.bus, v1: k ? t('enerjisiz') : t('modelde yok') }), k ? [k] : []); return; }
     const U = Un.get(k) ?? 400;
     const I1 = j.I1 ?? (j.P ? (j.P * 1e3) / (SQ3 * U * j.cos) : null);
     const sp = resolveSpectrum(j.spec, st);

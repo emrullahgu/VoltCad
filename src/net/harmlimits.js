@@ -24,7 +24,7 @@ import IEEE18 from '../../data/regs/harmonic-limits/ieee18-2012-kondansator.json
 import { t } from '../i18n.js';
 
 export const LIMITS_FORMAT = 'voltcad-harmonic-limits';
-export const PROFILE_KINDS = { ieee519: 'IEEE 519 (PCC)', 'iec61000-3-6': 'IEC TR 61000-3-6 planlama', 'capacitor-duty': t('Kondansatör görev sınırları') };
+export const PROFILE_KINDS = { ieee519: 'IEEE 519 (PCC)', 'iec61000-3-6': t('IEC TR 61000-3-6 planlama'), 'capacitor-duty': t('Kondansatör görev sınırları') };
 const SQ3 = Math.sqrt(3);
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
 

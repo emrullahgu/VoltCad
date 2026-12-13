@@ -24,7 +24,7 @@ const SQ3 = Math.sqrt(3);
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 
-export const FILTER_TYPES = { cap: t('Reaktörsüz kondansatör'), detuned: 'Filtreli (detuned) kademe', tuned: t('Tek ayarlı filtre') };
+export const FILTER_TYPES = { cap: t('Reaktörsüz kondansatör'), detuned: t('Filtreli (detuned) kademe'), tuned: t('Tek ayarlı filtre') };
 /** Yaygın reaktör oranları [%] (seçenek listesi; standart değeri değildir) */
 export const DETUNED_P = [5.67, 7, 14];
 /** Tek ayarlı filtre için yaygın ayar mertebeleri (5., 7. ve 11. harmonik altına ayar) — ızgara araması varsayılanı */

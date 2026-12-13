@@ -443,7 +443,7 @@ function deviceRow(ctx, s, index, I, feed) {
   const model = ctx.modelOf(r.dev);
   const d = { ...s, index, feed, dev: r.dev, source: r.source, devNote: r.note || null, devLabel: r.dev ? deviceLabel(r.dev) : '', ok: !!model?.ok, model: model?.ok ? model : null, tmin: null, tmax: null, status: model?.ok ? '—' : t('veri yok'), trips: false, first: false };
   if (r.dev && !model?.ok) d.devNote = model?.errors?.[0] || t('açma modeli kurulamadı');
-  if (d.model && I) { d.tmin = d.model.tmin(I); d.tmax = d.model.tmax(I); d.status = fin(d.tmax) ? t('açabilir') : fin(d.tmin) ? 'belirsiz' : t('açmaz'); }
+  if (d.model && I) { d.tmin = d.model.tmin(I); d.tmax = d.model.tmax(I); d.status = fin(d.tmax) ? t('açabilir') : fin(d.tmin) ? t('belirsiz') : t('açmaz'); }
   return d;
 }
 
@@ -460,7 +460,7 @@ function timeline(out, tc) {
         continue;
       }
       const t = d.first ? d.tmax : d.tmin;
-      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status.includes('seçicilik'), text: i18n.t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : i18n.t(', seçicilik kaybı') }) });
+      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status === i18n.t('açabilir (seçicilik kaybı)'), text: i18n.t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : i18n.t(', seçicilik kaybı') }) });
       if (d.first) {
         if (fin(d.tmin) && d.tmin < d.tmax - EPS) ev.push({ t: d.tmin, kind: 'band', sw: d.id, text: i18n.t('{label} açma bandı başlıyor', { label: d.label }) });
         ev.push({ t, kind: 'trip', sw: d.id, first: true, text: i18n.t('{label} açar (en geç {v1})', { label: d.label, v1: fmtT(d.tmax) }) });
@@ -539,8 +539,8 @@ const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
   for (const c of R.cases) {
-    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : 'HAYIR'], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : 'HAYIR'], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
-    rows.push([tOut('Şalter'), 'Rol', 'Cihaz', tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', 'Durum']);
+    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : 'HAYIR'], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
+    rows.push([tOut('Şalter'), tOut('Rol'), tOut('Cihaz'), tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', tOut('Durum')]);
     for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfx(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfx(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), d.status]);
     rows.push(['Zaman (s)', 'Olay']);
     for (const e of c.timeline) rows.push([nfx(e.t, 4), e.text]);
@@ -548,22 +548,22 @@ export function faultCsv(M, R) {
     for (const nt of c.notes) rows.push(['Not', nt]);
     rows.push([]);
   }
-  if (R.findings.length) { rows.push(['BULGULAR'], ['Kod', tOut('Açıklama')]); for (const f of R.findings) rows.push([f.code, f.message]); }
+  if (R.findings.length) { rows.push([tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]); for (const f of R.findings) rows.push([f.code, f.message]); }
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }
 
 /** Tarama raporu (';' ayraçlı, UTF-8 BOM) */
 export function scanCsv(M, S) {
   const rows = [[tOut('Ağ çapında arıza / seçicilik taraması')], [tOut('İşletme modu'), S.mode?.name || ''], [tOut('Düğüm'), S.counts.nodes], [tOut('Seçici olmayan düğüm'), S.counts.nonSelective], []];
-  rows.push([tOut('Düğüm'), 'Durum', tOut('Akım (kA)'), tOut('İlk açan'), tOut('Açanlar'), 'Temizleme (s)', tOut('Seçici'), tOut('Enerjisiz devre')]);
+  rows.push([tOut('Düğüm'), tOut('Durum'), tOut('Akım (kA)'), tOut('İlk açan'), tOut('Açanlar'), tOut('Temizleme (s)'), tOut('Seçici'), tOut('Enerjisiz devre')]);
   for (const r of S.rows) for (const c of r.cases) {
     const lab = (id) => M.switches.get(id)?.label || id;
     rows.push([r.label, c.label, c.I ? nfx(c.I / 1000) : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : nfx(c.clearTime, 4), c.selective == null ? '' : c.selective ? tOut('evet') : 'HAYIR', c.deenergized.loads.length]);
   }
-  rows.push([], ['BULGULAR'], ['Kod', tOut('Açıklama')]);
+  rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }
 
 /** Ön ayar notu (belge / arayüz) */
-export const PRESET_NOTE = tOut('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (data/tcc/tolerance-presets.json — düzenlenebilir proje kabulü)', { tInstMin: P.mcb.tInstMin, tInstMax: P.mcb.tInstMax, tInstMin2: P.tm.tInstMin, tInstMax2: P.tm.tInstMax });
+export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (data/tcc/tolerance-presets.json — düzenlenebilir proje kabulü)', { tInstMin: P.mcb.tInstMin, tInstMax: P.mcb.tInstMax, tInstMin2: P.tm.tInstMin, tInstMax2: P.tm.tInstMax });
