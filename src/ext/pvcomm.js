@@ -26,6 +26,7 @@ import { EARTHING } from '../pv/dcprotect.js';
 import { registerPvCommPack, PV_COMM_PACK } from '../rules/pvcomm.js';
 import { parseVform, composeBook, bookPdf, buildReport, reportsXlsx } from '../reports.js';
 import { fieldEnv } from '../fields.js';
+import { t, tOut, tn } from '../i18n.js';
 
 export const KEY = 'pvcomm';
 let fallback = null;
@@ -143,7 +144,7 @@ function bookCtx(H, data) {
 }
 const formList = (forms) => {
   const list = forms || [...FORMS.values()];
-  if (!list.length) throw new Error('FV devreye alma şablonu yok (forms/pv/*.vform)');
+  if (!list.length) throw new Error(t('FV devreye alma şablonu yok (forms/pv/*.vform)'));
   return list;
 };
 
@@ -151,24 +152,24 @@ const formList = (forms) => {
 export async function makeCommBook(H = getHost(), { design = currentDesign(), blank = false, forms = null, data = null } = {}) {
   const list = formList(forms);
   const d = data || commData(design, { blank });
-  if (!d) throw new Error('FV dizi tasarımı yok — önce STRING');
+  if (!d) throw new Error(t('FV dizi tasarımı yok — önce STRING'));
   if (d.model?.errors?.length) throw new Error(d.model.errors.join('; '));
   const ctx = bookCtx(H, d);
   const book = composeBook(list, ctx, { sources: SOURCES });
   let base = null;
   try { base = fieldEnv.base?.() || null; } catch { base = null; }
-  const bytes = await bookPdf(book, { base, title: `FV devreye alma formları — ${design?.name || design?.id || ''}${blank ? ' (boş)' : ''}` });
+  const bytes = await bookPdf(book, { base, title: tOut('FV devreye alma formları — {v}{v2}', { v: design?.name || design?.id || '', v2: blank ? tOut(' (boş)') : '' }) });
   return { bytes, book, data: d };
 }
 /** Formların XLSX baytları (şablon başına bir sayfa) */
 export function makeCommXlsx(H = getHost(), { design = currentDesign(), blank = false, forms = null, data = null } = {}) {
   const list = formList(forms);
   const d = data || commData(design, { blank });
-  if (!d) throw new Error('FV dizi tasarımı yok — önce STRING');
+  if (!d) throw new Error(t('FV dizi tasarımı yok — önce STRING'));
   if (d.model?.errors?.length) throw new Error(d.model.errors.join('; '));
   const ctx = bookCtx(H, d);
   const reps = list.map((fm) => buildReport(fm, ctx, { sources: SOURCES }));
-  return { bytes: reportsXlsx(reps, { title: `FV devreye alma — ${design?.name || design?.id || ''}` }), reps, data: d };
+  return { bytes: reportsXlsx(reps, { title: tOut('FV devreye alma — {v}', { v: design?.name || design?.id || '' }) }), reps, data: d };
 }
 /** Şablonları rapor yöneticisine (proje şablonu) ekler → eklenen sayı */
 export function installForms() {
@@ -183,29 +184,27 @@ const safeName = (s) => String(s || 'fv').replace(/[^\wçğıöşüÇĞİÖŞÜ-
 async function savePdf(H, design, blank) {
   const { bytes } = await makeCommBook(H, { design, blank });
   await H.saveBlob(`${safeName(design.name || design.id)}_devreye_alma${blank ? '_bos' : ''}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-  H.toast?.(`FV devreye alma formları (${blank ? 'boş' : 'dolu'}) PDF oluşturuldu`);
+  H.toast?.(t('FV devreye alma formları ({v}) PDF oluşturuldu', { v: blank ? t('boş') : t('dolu') }));
 }
 async function saveXlsx(H, design, blank) {
   const { bytes } = makeCommXlsx(H, { design, blank });
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   await H.saveBlob(`${safeName(design.name || design.id)}_devreye_alma${blank ? '_bos' : ''}.xlsx`, new Blob([bytes], { type: mime }), mime, [{ name: 'Excel', extensions: ['xlsx'] }]);
-  H.toast?.(`FV devreye alma formları (${blank ? 'boş' : 'dolu'}) XLSX oluşturuldu`);
+  H.toast?.(t('FV devreye alma formları ({v}) XLSX oluşturuldu', { v: blank ? t('boş') : t('dolu') }));
 }
 
 // ---------------- görünüm ortakları ----------------
 const SEV_STYLE = { ok: 'color:#2e9d57', info: 'color:var(--muted)', unchecked: 'color:#7a6fb0', warning: 'color:#c98a00', error: 'color:#c0392b' };
 const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error: '✗' };
-const NOTE_EARTH = 'Ön tasarım denetimi: IEC 60364-4-41, IEC 60364-7-712, IEC 62548-1 ve IEC 62305-3 karar akışı yeniden türetilmiştir; '
-  + 'madde numaraları ve en küçük bağlama kesitleri lisanslı metinden doğrulanmalıdır. OG bağlantıda UTp proje topraklama yönteminden (TOPRAKYONTEM) alınır.';
-const NOTE_COMM = `Test listesi ve ölçütler kendi sözlerimizle özetlenmiştir; uygulanacak yöntem ${COMM_REF}. `
-  + 'Yalıtım direnci sınırları ve sapma toleransı proje girdisidir; dağıtılan değerler doğrulanmamış başlangıç değeridir.';
+const NOTE_EARTH = t('Ön tasarım denetimi: IEC 60364-4-41, IEC 60364-7-712, IEC 62548-1 ve IEC 62305-3 karar akışı yeniden türetilmiştir; madde numaraları ve en küçük bağlama kesitleri lisanslı metinden doğrulanmalıdır. OG bağlantıda UTp proje topraklama yönteminden (TOPRAKYONTEM) alınır.');
+const NOTE_COMM = t('Test listesi ve ölçütler kendi sözlerimizle özetlenmiştir; uygulanacak yöntem {COMM_REF}. Yalıtım direnci sınırları ve sapma toleransı proje girdisidir; dağıtılan değerler doğrulanmamış başlangıç değeridir.', { COMM_REF });
 
 function designPicker(h, d, onPick) {
   return h('select', { 'data-k': 'design', onchange: (e) => onPick(e.target.value) },
     ...pvDesigns().map((x) => h('option', { value: x.id, selected: x.id === d.id }, x.name || x.id)));
 }
-const noDesign = (h, H) => [h('div', { class: 'bad' }, 'FV dizi tasarımı yok — önce STRING komutuyla modül, evirici ve düzeni girin.'),
-  h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('STRING') }, 'STRING penceresini aç')];
+const noDesign = (h, H) => [h('div', { class: 'bad' }, t('FV dizi tasarımı yok — önce STRING komutuyla modül, evirici ve düzeni girin.')),
+  h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('STRING') }, t('STRING penceresini aç'))];
 
 // ---------------- GESTOPRAK ----------------
 function earthView() {
@@ -223,50 +222,50 @@ function earthView() {
       oninput: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; update(); } });
     const sel = (o, k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; if (rebuild) { persist(); build(); } else update(); } },
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k] ?? '') === String(v) }, l)));
-    const yn = [['no', 'yok'], ['yes', 'var']];
+    const yn = [['no', t('yok')], ['yes', t('var')]];
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-    const secT = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const secT = (tq) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tq));
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
-    secT('Tasarım');
-    add('STRING tasarımı', designPicker(h, d, (id) => { curId = id; build(); }));
-    add('Dizi topraklaması (GESDC)', h('span', {}, `${EARTHING[ec.earthing] || ec.earthing} · AC ${ec.ac.sys} · bağlantı ${ec.ac.connection} `,
+    secT(t('Tasarım'));
+    add(t('STRING tasarımı'), designPicker(h, d, (id) => { curId = id; build(); }));
+    add(t('Dizi topraklaması (GESDC)'), h('span', {}, t('{v} · AC {sys} · bağlantı {connection} ', { v: EARTHING[ec.earthing] || ec.earthing, sys: ec.ac.sys, connection: ec.ac.connection }),
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESDC') }, 'GESDC')));
-    secT('Çerçeve ve taşıyıcı yapı');
-    add('Modül koruma sınıfı', sel(c, 'moduleClass', Object.entries(MODULE_CLASSES)), 'Modül veri sayfası (IEC 61730-1 koruma sınıfı)');
-    add('Çerçeve bağlama iletkeni', sel(c, 'frameBond', yn, true));
+    secT(t('Çerçeve ve taşıyıcı yapı'));
+    add(t('Modül koruma sınıfı'), sel(c, 'moduleClass', Object.entries(MODULE_CLASSES)), t('Modül veri sayfası (IEC 61730-1 koruma sınıfı)'));
+    add(t('Çerçeve bağlama iletkeni'), sel(c, 'frameBond', yn, true));
     if (c.frameBond === 'yes') {
       add('  Malzeme', sel(c, 'bondMat', Object.entries(BOND_MIN).map(([k, v]) => [k, v.label])));
       add('  Kesit [mm²]', num(c, 'bondS', { min: '0' }));
-      add('  YKS / eşpotansiyel baraya bağlı', sel(c, 'bondLps', [['no', 'hayır'], ['yes', 'evet']]));
+      add(t('  YKS / eşpotansiyel baraya bağlı'), sel(c, 'bondLps', [['no', t('hayır')], ['yes', t('evet')]]));
     }
-    secT('Evirici, işlevsel topraklama ve KAK');
-    add('Evirici tipi', sel(c, 'inverter', Object.entries(INVERTER_TYPES), true));
+    secT(t('Evirici, işlevsel topraklama ve KAK'));
+    add(t('Evirici tipi'), sel(c, 'inverter', Object.entries(INVERTER_TYPES), true));
     if (ec.earthing === 'neg' || ec.earthing === 'pos') {
       g.append(h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: !!c.feAllowed, 'data-k': 'feAllowed', onchange: (e) => { c.feAllowed = e.target.checked; update(); } }),
-        'Üretici trafosuz eviricide kutup topraklamasına izin veriyor (beyan)'));
-      add('FE iletkeninde arıza kesme düzeni', sel(c, 'feDevice', Object.entries(FE_DEVICES)));
-    } else add('Yalıtım direnci ölçümü / toprak arızası uyarısı', sel(c, 'isoMonitor', Object.entries(TRI)));
-    if (c.inverter === 'tl') add('Kaçak akım koruması', sel(c, 'rcd', Object.entries(RCD_TYPES)));
+        t('Üretici trafosuz eviricide kutup topraklamasına izin veriyor (beyan)')));
+      add(t('FE iletkeninde arıza kesme düzeni'), sel(c, 'feDevice', Object.entries(FE_DEVICES)));
+    } else add(t('Yalıtım direnci ölçümü / toprak arızası uyarısı'), sel(c, 'isoMonitor', Object.entries(TRI)));
+    if (c.inverter === 'tl') add(t('Kaçak akım koruması'), sel(c, 'rcd', Object.entries(RCD_TYPES)));
     if (ec.ac.sys === 'TT') {
-      secT('TT sistemi');
-      add('RA [Ω]', num(c.tt, 'RA', { min: '0' }), 'Açıktaki iletken bölümlerin topraklama direnci + koruma iletkeni');
+      secT(t('TT sistemi'));
+      add('RA [Ω]', num(c.tt, 'RA', { min: '0' }), t('Açıktaki iletken bölümlerin topraklama direnci + koruma iletkeni'));
       add('IΔn [A]', num(c.tt, 'IdN', { min: '0' }));
       add('UL [V]', num(c.tt, 'UL', { min: '0' }));
     }
     if (ec.ac.connection === 'OG') {
-      secT('OG bağlantı (ortak topraklama)');
-      add('IE toprak arıza akımı [A]', num(c.mv, 'IE', { min: '0' }));
-      add('ZE topraklama empedansı [Ω]', num(c.mv, 'ZE', { min: '0' }));
-      add('r azalma katsayısı', num(c.mv, 'r', { min: '0', placeholder: '1' }));
-      add('tf arıza süresi [s]', num(c.mv, 'tf', { min: '0' }));
-      add('Hesaplanan dokunma gerilimi UT [V]', num(c.mv, 'UT', { min: '0' }), 'Ör. TOPRAKAG (IEEE 80) Em');
-      add('Elle UTp [V]', num(c.mv, 'UTp', { min: '0', placeholder: 'yöntemden' }), 'Girilirse eğriden önce gelir (TOPRAKYONTEM kuralı)');
+      secT(t('OG bağlantı (ortak topraklama)'));
+      add(t('IE toprak arıza akımı [A]'), num(c.mv, 'IE', { min: '0' }));
+      add(t('ZE topraklama empedansı [Ω]'), num(c.mv, 'ZE', { min: '0' }));
+      add(t('r azalma katsayısı'), num(c.mv, 'r', { min: '0', placeholder: '1' }));
+      add(t('tf arıza süresi [s]'), num(c.mv, 'tf', { min: '0' }));
+      add(t('Hesaplanan dokunma gerilimi UT [V]'), num(c.mv, 'UT', { min: '0' }), t('Ör. TOPRAKAG (IEEE 80) Em'));
+      add(t('Elle UTp [V]'), num(c.mv, 'UTp', { min: '0', placeholder: t('yöntemden') }), t('Girilirse eğriden önce gelir (TOPRAKYONTEM kuralı)'));
     }
     const render = () => { res.replaceChildren(...earthNodes(earthResult(d, c))); };
     wrap.replaceChildren(g, res,
       h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
-        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TOPRAKYONTEM') }, 'Topraklama yöntemi (TOPRAKYONTEM)'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESTEST') }, 'Devreye alma testleri (GESTEST)')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TOPRAKYONTEM') }, t('Topraklama yöntemi (TOPRAKYONTEM)')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESTEST') }, t('Devreye alma testleri (GESTEST)'))),
       h('p', { class: 'note' }, NOTE_EARTH));
     render();
   };
@@ -279,7 +278,7 @@ export function earthNodes(r) {
   if (!r) return [];
   if (r.error) return [h('div', { class: 'bad' }, r.error)];
   const st = earthWorst(r), out = [];
-  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' || st === 'info' ? 'Topraklama ve eşpotansiyel bağlama uygun' : 'Uygun (uyarılarla / denetlenmeyenlerle)') : 'UYGUN DEĞİL'}`));
+  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
   for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Not: ' + n));
   return out;
@@ -289,9 +288,9 @@ registerCommand(['GESTOPRAK', 'FVTOPRAK', 'PVEARTH'], 'pvearth');
 registerAction('pvearth', () => {
   const H = getHost(), { h } = H;
   return H.openDlg((fm, resolve, close) => {
-    fm.append(h('h2', {}, 'FV topraklama ve eşpotansiyel bağlama — IEC 60364-7-712 / IEC 62548-1'),
+    fm.append(h('h2', {}, t('FV topraklama ve eşpotansiyel bağlama — IEC 60364-7-712 / IEC 62548-1')),
       h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, earthView()),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 });
 
@@ -326,43 +325,43 @@ function commView() {
         if (x.id.style) x.id.style.cssText = r.status.isc === false ? RES_STYLE['uygun değil'] : '';
         if (x.res.style) x.res.style.cssText = RES_STYLE[r.result] || '';
       }
-      for (const t of model.tests || []) { const el = cells.get(`t:${t.id}`); if (el) el.replaceChildren(t.detail || ''); }
+      for (const tq of model.tests || []) { const el = cells.get(`t:${tq.id}`); if (el) el.replaceChildren(tq.detail || ''); }
     };
     const numIn = (o, k, w = '5.5em', after = refresh) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: `width:${w}`,
       onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; after(); } });
     const txtIn = (o, k, w = '10em') => h('input', { value: o[k] || '', 'data-k': k, style: `width:${w}`, onchange: (e) => { o[k] = e.target.value.trim(); persist(); } });
     const selIn = (o, k, opts) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; refresh(); } },
       ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(o[k] ?? '') === v }, l)));
-    const sec = (t) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t);
+    const sec = (tq) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, tq);
 
     // künye
     const meta = h('div', { class: 'prop-grid' });
-    meta.append(h('label', {}, 'STRING tasarımı'), designPicker(h, d, (id) => { curId = id; build(); }));
+    meta.append(h('label', {}, t('STRING tasarımı')), designPicker(h, d, (id) => { curId = id; build(); }));
     for (const [k, l] of META_FIELDS) meta.append(h('label', {}, l), txtIn(c.meta, k, '16em'));
     // ölçüm koşulu ve ölçütler
     const cond = h('div', { class: 'prop-grid' });
     const addC = (l, el, title = null) => cond.append(h('label', { title }, l), el);
-    addC('Işınım G [W/m²]', numIn(c.cond, 'G'), 'Dizi düzleminde, ölçüm anında (kalibre referans hücre / ışınım ölçer)');
-    addC('Ortam sıcaklığı [°C]', numIn(c.cond, 'Tamb'), 'Modül sıcaklığı girilmezse hücre sıcaklığı NOCT/NMOT ile hesaplanır (STRING modeli)');
-    addC('Modül (arka yüz) sıcaklığı [°C]', numIn(c.cond, 'Tmod'), 'Girilirse hücre sıcaklığı olarak kullanılır');
-    addC('İdeallik çarpanı n', numIn(c.cond, 'n'), 'Voc ışınım düzeltmesi: Nc · n · kT/q · ln(G/1000)');
-    cond.append(h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: c.cond.irr !== false, 'data-k': 'irr', onchange: (e) => { c.cond.irr = e.target.checked; refresh(); } }), 'Voc için ışınım düzeltmesi uygula (modülün seri hücre sayısı gerekir)'));
-    addC('Voc / Isc sapma toleransı [%]', numIn(c, 'tol'), '|sapma| > tolerans → FV.TEST');
-    addC('Aynı MPPT Voc farkı sınırı [%]', numIn(c, 'tolSpread'));
-    addC('Yalıtım testi sistem gerilimi', selIn(c, 'usysBasis', USYS_BASIS), 'Yalıtım tablosu satırını seçen gerilim dayanağı (proje girdisi; lisanslı metinden doğrulanmalı)');
+    addC(t('Işınım G [W/m²]'), numIn(c.cond, 'G'), t('Dizi düzleminde, ölçüm anında (kalibre referans hücre / ışınım ölçer)'));
+    addC(t('Ortam sıcaklığı [°C]'), numIn(c.cond, 'Tamb'), t('Modül sıcaklığı girilmezse hücre sıcaklığı NOCT/NMOT ile hesaplanır (STRING modeli)'));
+    addC(t('Modül (arka yüz) sıcaklığı [°C]'), numIn(c.cond, 'Tmod'), t('Girilirse hücre sıcaklığı olarak kullanılır'));
+    addC(t('İdeallik çarpanı n'), numIn(c.cond, 'n'), t('Voc ışınım düzeltmesi: Nc · n · kT/q · ln(G/1000)'));
+    cond.append(h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: c.cond.irr !== false, 'data-k': 'irr', onchange: (e) => { c.cond.irr = e.target.checked; refresh(); } }), t('Voc için ışınım düzeltmesi uygula (modülün seri hücre sayısı gerekir)')));
+    addC(t('Voc / Isc sapma toleransı [%]'), numIn(c, 'tol'), t('|sapma| > tolerans → FV.TEST'));
+    addC(t('Aynı MPPT Voc farkı sınırı [%]'), numIn(c, 'tolSpread'));
+    addC(t('Yalıtım testi sistem gerilimi'), selIn(c, 'usysBasis', USYS_BASIS), t('Yalıtım tablosu satırını seçen gerilim dayanağı (proje girdisi; lisanslı metinden doğrulanmalı)'));
     // yalıtım tablosu (proje girdisi)
     const riso = c.riso && typeof c.riso === 'object' ? c.riso : (c.riso = normalizeComm({}).riso);
     if (!Array.isArray(riso.rows)) riso.rows = normalizeComm({}).riso.rows;
     const risoTbl = h('table', { class: 'grid', 'data-pvc': 'riso', style: 'font-size:12px' },
-      h('tr', {}, h('th', {}, 'Sistem gerilimi ≤ [V]'), h('th', {}, 'Test gerilimi [V DC]'), h('th', {}, 'En küçük direnç [MΩ]')),
+      h('tr', {}, h('th', {}, t('Sistem gerilimi ≤ [V]')), h('th', {}, t('Test gerilimi [V DC]')), h('th', {}, t('En küçük direnç [MΩ]'))),
       ...riso.rows.map((row, i) => h('tr', {},
-        h('td', {}, i === riso.rows.length - 1 ? h('span', {}, 'üstü') : numIn(row, 'uMax')),
+        h('td', {}, i === riso.rows.length - 1 ? h('span', {}, t('üstü')) : numIn(row, 'uMax')),
         h('td', {}, numIn(row, 'testV')), h('td', {}, numIn(row, 'min')))));
     const risoVer = h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: riso.verified === true, 'data-k': 'risoVerified', onchange: (e) => { riso.verified = e.target.checked; refresh(); } }),
-      'Sınırları proje / lisanslı metin için doğruladım');
+      t('Sınırları proje / lisanslı metin için doğruladım'));
     // string tablosu
-    const head = ['String', 'Ns', 'Voc bekl. [V]', 'Voc ölç. [V]', 'Sapma %', 'Isc bekl. [A]', 'Isc ölç. [A]', 'Sapma %', 'Kutup', 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', 'Sonuç', 'Not'];
-    const rowsTbl = h('table', { class: 'grid', 'data-pvc': 'strings', style: 'font-size:12px' }, h('tr', {}, ...head.map((t) => h('th', {}, t))));
+    const head = ['String', 'Ns', t('Voc bekl. [V]'), t('Voc ölç. [V]'), t('Sapma %'), t('Isc bekl. [A]'), t('Isc ölç. [A]'), t('Sapma %'), t('Kutup'), 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', t('Sonuç'), t('Not')];
+    const rowsTbl = h('table', { class: 'grid', 'data-pvc': 'strings', style: 'font-size:12px' }, h('tr', {}, ...head.map((tq) => h('th', {}, tq))));
     for (const r of model.strings || []) {
       const m = (c.rows[r.id] ||= {});
       const x = { voc: h('td', { style: 'text-align:right' }, f(r.vocExp, 1)), isc: h('td', { style: 'text-align:right' }, f(r.iscExp, 2)),
@@ -372,25 +371,25 @@ function commView() {
         h('td', {}, selIn(m, 'pol', POLARITY)), h('td', {}, numIn(m, 'risoP', '4.5em')), h('td', {}, numIn(m, 'risoN', '4.5em')), h('td', {}, numIn(m, 'testV', '4.5em')), x.res, h('td', {}, txtIn(m, 'note', '8em'))));
     }
     // Kategori 1 elle işaretlenen sonuçlar
-    const testTbl = h('table', { class: 'grid', 'data-pvc': 'tests', style: 'font-size:12px' }, h('tr', {}, h('th', {}, 'No'), h('th', {}, 'Test'), h('th', {}, 'Kapsam / durum'), h('th', {}, 'Sonuç (elle)'), h('th', {}, 'Not')));
-    for (const t of model.tests || []) {
-      const it = (c.items[t.id] ||= {});
-      const det = h('td', {}, t.detail || '');
-      cells.set(`t:${t.id}`, det);
-      testTbl.append(h('tr', { title: t.criterion }, h('td', {}, t.id), h('td', {}, t.title), det, h('td', {}, selIn(it, 'result', ITEM_RESULTS)), h('td', {}, txtIn(it, 'note', '10em'))));
+    const testTbl = h('table', { class: 'grid', 'data-pvc': 'tests', style: 'font-size:12px' }, h('tr', {}, h('th', {}, 'No'), h('th', {}, 'Test'), h('th', {}, t('Kapsam / durum')), h('th', {}, t('Sonuç (elle)')), h('th', {}, t('Not'))));
+    for (const tq of model.tests || []) {
+      const it = (c.items[tq.id] ||= {});
+      const det = h('td', {}, tq.detail || '');
+      cells.set(`t:${tq.id}`, det);
+      testTbl.append(h('tr', { title: tq.criterion }, h('td', {}, tq.id), h('td', {}, tq.title), det, h('td', {}, selIn(it, 'result', ITEM_RESULTS)), h('td', {}, txtIn(it, 'note', '10em'))));
     }
     const msg = h('div', { 'data-pvc': 'msg' });
-    const act = (label, fn) => h('button', { class: 'btn small', type: 'button', onclick: () => Promise.resolve().then(fn).catch((err) => msg.replaceChildren(h('div', { class: 'bad' }, `İşlem yapılamadı: ${err.message}`))) }, label);
+    const act = (label, fn) => h('button', { class: 'btn small', type: 'button', onclick: () => Promise.resolve().then(fn).catch((err) => msg.replaceChildren(h('div', { class: 'bad' }, t('İşlem yapılamadı: {message}', { message: err.message })))) }, label);
     if (model.errors?.length) { wrap.replaceChildren(meta, ...model.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
-    wrap.replaceChildren(sec('Künye'), meta, sec('Ölçüm koşulu ve kabul ölçütleri'), cond,
-      sec('Yalıtım direnci sınırları (proje girdisi)'), risoTbl, risoVer,
-      sec(`String ölçümleri (${model.strings.length} string)`), h('div', { style: 'overflow:auto' }, rowsTbl),
-      sec('Kategori 1 test listesi'), testTbl, summary, msg,
+    wrap.replaceChildren(sec(t('Künye')), meta, sec(t('Ölçüm koşulu ve kabul ölçütleri')), cond,
+      sec(t('Yalıtım direnci sınırları (proje girdisi)')), risoTbl, risoVer,
+      sec(tn('String ölçümleri ({n} string)', model.strings.length)), h('div', { style: 'overflow:auto' }, rowsTbl),
+      sec(t('Kategori 1 test listesi')), testTbl, summary, msg,
       h('div', { class: 'row', style: 'gap:6px;margin-top:8px;flex-wrap:wrap' },
-        act('Boş form PDF', () => savePdf(H, d, true)), act('Dolu form PDF', () => savePdf(H, d, false)),
-        act('Boş form XLSX', () => saveXlsx(H, d, true)), act('Dolu form XLSX', () => saveXlsx(H, d, false)),
-        act('Şablonları RAPORLAR\'a ekle', () => { const n = installForms(); H.toast?.(`${n} FV devreye alma şablonu rapor yöneticisine eklendi`); }),
-        act('Topraklama (GESTOPRAK)', () => H.editor.run('GESTOPRAK'))),
+        act(t('Boş form PDF'), () => savePdf(H, d, true)), act(t('Dolu form PDF'), () => savePdf(H, d, false)),
+        act(t('Boş form XLSX'), () => saveXlsx(H, d, true)), act(t('Dolu form XLSX'), () => saveXlsx(H, d, false)),
+        act(t('Şablonları RAPORLAR\'a ekle'), () => { const n = installForms(); H.toast?.(tn('{n} FV devreye alma şablonu rapor yöneticisine eklendi', n)); }),
+        act(t('Topraklama (GESTOPRAK)'), () => H.editor.run('GESTOPRAK'))),
       h('p', { class: 'note' }, NOTE_COMM));
     summary.replaceChildren(...summaryNodes(model));
   };
@@ -404,7 +403,7 @@ export function summaryNodes(m) {
   const s = m.summary, out = [];
   const st = m.findings.some((x) => x.severity === 'error') ? 'error' : m.findings.length ? 'warning' : s.measured ? 'ok' : 'info';
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` },
-    `${SEV_MARK[st]} ${s.measured}/${s.strings} string ölçüldü · ${s.ok} uygun · ${s.fail} uygun değil · sistem gerilimi ${f(s.Usys, 0)} V → yalıtım testi ${f(s.iso.testV, 0)} V, en az ${f(s.iso.min, 2)} MΩ · tolerans ±%${f(s.tol)}`));
+    t('{v} {measured}/{strings} string ölçüldü · {ok} uygun · {fail} uygun değil · sistem gerilimi {Usys} V → yalıtım testi {testV} V, en az {min} MΩ · tolerans ±%{tol}', { v: SEV_MARK[st], measured: s.measured, strings: s.strings, ok: s.ok, fail: s.fail, Usys: f(s.Usys, 0), testV: f(s.iso.testV, 0), min: f(s.iso.min, 2), tol: f(s.tol) })));
   for (const x of m.findings) out.push(h('div', { style: `${SEV_STYLE[x.severity] || ''};font-size:12px`, 'data-code': x.code }, `${SEV_MARK[x.severity] || '•'} ${x.code}: ${x.message}`));
   for (const n of m.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Not: ' + n));
   return out;
@@ -414,11 +413,11 @@ registerCommand(['GESTEST', 'FVTEST', 'GESDEVREYEALMA', 'PVCOMM'], 'pvcomm');
 registerAction('pvcomm', () => {
   const H = getHost(), { h } = H;
   return H.openDlg((fm, resolve, close) => {
-    fm.append(h('h2', {}, 'FV devreye alma testleri — IEC 62446-1 Kategori 1'),
+    fm.append(h('h2', {}, t('FV devreye alma testleri — IEC 62446-1 Kategori 1')),
       h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' }, commView()),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 });
 
-registerMenuItem({ label: 'FV topraklama ve eşpotansiyel bağlama…', kbd: 'GESTOPRAK', run: () => getHost().editor.run('GESTOPRAK') });
-registerMenuItem({ label: 'FV devreye alma testleri (IEC 62446-1)…', kbd: 'GESTEST', run: () => getHost().editor.run('GESTEST') });
+registerMenuItem({ label: t('FV topraklama ve eşpotansiyel bağlama…'), kbd: 'GESTOPRAK', run: () => getHost().editor.run('GESTOPRAK') });
+registerMenuItem({ label: t('FV devreye alma testleri (IEC 62446-1)…'), kbd: 'GESTEST', run: () => getHost().editor.run('GESTEST') });
