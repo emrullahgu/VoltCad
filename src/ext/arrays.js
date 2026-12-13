@@ -7,6 +7,7 @@ import {
   rectParams, rectOffsets, createRectArray, editRectArray, isArrayInsert, arrayParamsOf, canDirectMinsert, MAX_ARRAY_ENTITIES,
   PATH_TYPES, pathModel, reversePath, pathPoint, pathArrayItems, createPathArray,
 } from '../arrays.js';
+import { t, numLocale } from '../i18n.js';
 
 const R2D = 180 / Math.PI;
 const PREVIEW_ITEMS = 400; // önizlemede çizilen en çok öğe
@@ -22,13 +23,13 @@ registerCommand(['ARRAYEDIT', 'DIZIDUZENLE'], 'arrayedit');
 registerTool('array', (ed) => {
   const go = (cmd) => { ed.run(cmd); return true; };
   return {
-    prompt: 'DİZİ — Dizi türü [D=Dikdörtgen / Y=Yol / P=Polar] <Dikdörtgen>',
+    prompt: t('DİZİ — Dizi türü [D=Dikdörtgen / Y=Yol / P=Polar] <Dikdörtgen>'),
     onValue(s) {
       const k = s.trim().toUpperCase().replace(/İ/g, 'I');
       if (['D', 'R', 'DIKDORTGEN', 'RECTANGULAR'].includes(k)) return go('ARRAYRECT');
       if (['Y', 'PA', 'YOL', 'PATH'].includes(k)) return go('ARRAYPATH');
       if (['P', 'PO', 'POLAR', 'DAIRESEL'].includes(k)) return go('ARRAYPOLAR');
-      ed.app.message('Dizi türü: D (dikdörtgen), Y (yol) ya da P (polar)', true);
+      ed.app.message(t('Dizi türü: D (dikdörtgen), Y (yol) ya da P (polar)'), true);
       return true;
     },
     finish() { ed.run('ARRAYRECT'); },
@@ -40,13 +41,13 @@ registerAction('arrayrect', (ed) => { rectDialog(ed, { ids: [...ed.sel] }); }, {
 registerAction('arrayedit', (ed) => {
   const ids = [...ed.sel].filter((id) => isArrayInsert(ed.doc.items.get(id)?.e));
   if (ids.length === 1) { rectDialog(ed, { editId: ids[0] }); return; }
-  if (ids.length > 1) ed.app.message('Birden çok dizi seçili — düzenlenecek tek diziyi seçin');
+  if (ids.length > 1) ed.app.message(t('Birden çok dizi seçili — düzenlenecek tek diziyi seçin'));
   // seçim yoksa tıklayarak seç
   ed.tool = {
-    name: 'arrayedit', prompt: 'DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT)',
+    name: 'arrayedit', prompt: t('DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT)'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isArrayInsert(it.e));
-      if (id == null) { ed.app.message('Bu noktada ilişkili dizi yok'); return; }
+      if (id == null) { ed.app.message(t('Bu noktada ilişkili dizi yok')); return; }
       ed.sel.clear(); ed.sel.add(id); ed.selectionChanged();
       rectDialog(ed, { editId: id });
     },
@@ -56,9 +57,9 @@ registerAction('arrayedit', (ed) => {
 
 registerTool('arraypath', (ed) => pathTool(ed), { needsSel: true });
 
-registerMenuItem({ label: 'Dikdörtgen dizi…', kbd: 'ARRAYRECT', run: () => getHost().editor.run('ARRAYRECT') });
-registerMenuItem({ label: 'Yol boyunca dizi', kbd: 'ARRAYPATH', run: () => getHost().editor.run('ARRAYPATH') });
-registerMenuItem({ label: 'İlişkili diziyi düzenle…', kbd: 'ARRAYEDIT', run: () => getHost().editor.run('ARRAYEDIT') });
+registerMenuItem({ label: t('Dikdörtgen dizi…'), kbd: 'ARRAYRECT', run: () => getHost().editor.run('ARRAYRECT') });
+registerMenuItem({ label: t('Yol boyunca dizi'), kbd: 'ARRAYPATH', run: () => getHost().editor.run('ARRAYPATH') });
+registerMenuItem({ label: t('İlişkili diziyi düzenle…'), kbd: 'ARRAYEDIT', run: () => getHost().editor.run('ARRAYEDIT') });
 
 // ---------------------------------------------------------------- Önizleme yardımcıları
 /** Dünya koordinatlı ilkelleri (prims) matris listesine göre çiz */
@@ -101,9 +102,9 @@ function ensureStyle(H) {
 async function rectDialog(ed, { ids = null, editId = null }) {
   const H = getHost(), app = ed.app, doc = ed.doc, h = H.h;
   const editIns = editId != null ? doc.items.get(editId)?.e : null;
-  if (editId != null && !isArrayInsert(editIns)) { app.message('Seçili nesne ilişkili dizi değil', true); return; }
+  if (editId != null && !isArrayInsert(editIns)) { app.message(t('Seçili nesne ilişkili dizi değil'), true); return; }
   const srcIds = editIns ? [editId] : ids.filter((id) => doc.items.has(id));
-  if (!srcIds.length) { app.message('Dizilecek nesne yok', true); return; }
+  if (!srcIds.length) { app.message(t('Dizilecek nesne yok'), true); return; }
 
   // varsayılanlar: son kullanılan satır/sütun/açı; aralık = seçim boyutu × 1,5 (önceki DİZİ diyaloğuyla aynı; kullanıcı değiştirir)
   // Dizi açısı etkin KKS'nin (UCS) X eksenine göre girilir/gösterilir (KKS yoksa dünya X ekseni); INSERT'e dünya açısı yazılır.
@@ -130,12 +131,12 @@ async function rectDialog(ed, { ids = null, editId = null }) {
   let cur = null; // geçerli parametreler (radyan açı) ya da null
   const prevTool = {
     name: editIns ? 'arrayedit' : 'arrayrect',
-    prompt: editIns ? 'DİZİ DÜZENLE — değerleri diyalogda girin' : 'DİKDÖRTGEN DİZİ — değerleri diyalogda girin (önizleme çizimde)',
+    prompt: editIns ? t('DİZİ DÜZENLE — değerleri diyalogda girin') : t('DİKDÖRTGEN DİZİ — değerleri diyalogda girin (önizleme çizimde)'),
     preview(ctx, r) {
       if (!cur) return;
       const offs = rectOffsets(cur);
       drawPrims(ctx, r, itemPrims, offs.slice(0, PREVIEW_ITEMS).map((o) => translate(o.d[0], o.d[1])));
-      if (offs.length > PREVIEW_ITEMS && anchor) drawLabel(ctx, r, [anchor[0] + offs[PREVIEW_ITEMS].d[0], anchor[1] + offs[PREVIEW_ITEMS].d[1]], `… önizlemede ilk ${PREVIEW_ITEMS} öğe`);
+      if (offs.length > PREVIEW_ITEMS && anchor) drawLabel(ctx, r, [anchor[0] + offs[PREVIEW_ITEMS].d[0], anchor[1] + offs[PREVIEW_ITEMS].d[1]], t('… önizlemede ilk {PREVIEW_ITEMS} öğe', { PREVIEW_ITEMS }));
     },
   };
   ed.tool = prevTool; app.prompt(prevTool.prompt); app.onTool?.(prevTool.name); ed.r.request();
@@ -161,9 +162,9 @@ async function rectDialog(ed, { ids = null, editId = null }) {
       const n = p.rows * p.cols, big = n * nSrc > MAX_ARRAY_ENTITIES;
       info.style.color = big ? '#ff6b6b' : '';
       const W = Math.abs((p.cols - 1) * p.colSpacing), Hh = Math.abs((p.rows - 1) * p.rowSpacing), u = ed.unitName();
-      info.textContent = `${big ? `Çok büyük dizi (en çok ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')} nesne). ` : ''}Toplam ${n.toLocaleString('tr-TR')} öğe (${p.rows} satır × ${p.cols} sütun); `
-        + `ekleme noktaları ızgarası ${fmt(W)} × ${fmt(Hh)} ${u}.`
-        + (editIns || assoc.checked ? ' İlişkili: tek blok eklemesi (MINSERT eşdeğeri), ARRAYEDIT ile değiştirilir; ayrı nesnelere dönüştürmek için PARÇALA (X).' : ` İlişkisiz: ${((n - 1) * nSrc).toLocaleString('tr-TR')} ayrı kopya.`)
+      info.textContent = t('{v}Toplam {v2} öğe ({rows} satır × {cols} sütun); ', { v: big ? t('Çok büyük dizi (en çok {v} nesne). ', { v: MAX_ARRAY_ENTITIES.toLocaleString(numLocale()) }) : '', v2: n.toLocaleString(numLocale()), rows: p.rows, cols: p.cols })
+        + t('ekleme noktaları ızgarası {W} × {Hh} {u}.', { W: fmt(W), Hh: fmt(Hh), u })
+        + (editIns || assoc.checked ? t(' İlişkili: tek blok eklemesi (MINSERT eşdeğeri), ARRAYEDIT ile değiştirilir; ayrı nesnelere dönüştürmek için PARÇALA (X).') : t(' İlişkisiz: {v} ayrı kopya.', { v: ((n - 1) * nSrc).toLocaleString(numLocale()) }))
         + (!editIns && assoc.checked ? assocNote(srcEnts, p, ucsA) : '');
       ed.r.request();
     };
@@ -171,21 +172,21 @@ async function rectDialog(ed, { ids = null, editId = null }) {
     const ok = () => {
       const p = read();
       if (p.error) { H.toast(p.error, true); return; }
-      if (p.rows * p.cols * nSrc > MAX_ARRAY_ENTITIES) { H.toast('Dizi çok büyük', true); return; }
+      if (p.rows * p.cols * nSrc > MAX_ARRAY_ENTITIES) { H.toast(t('Dizi çok büyük'), true); return; }
       resolve({ p, assoc: editIns ? true : assoc.checked }); close();
     };
     f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } });
     f.append(
-      h('h2', {}, editIns ? `Diziyi düzenle — ${editIns.name}` : 'Dikdörtgen dizi'),
-      h('div', { class: 'row' }, h('label', {}, 'Satır sayısı', rows), h('label', {}, 'Sütun sayısı', cols)),
-      h('div', { class: 'row' }, h('label', {}, `Satır aralığı (${ed.unitName() || 'birim'})`, rsp), h('label', {}, `Sütun aralığı (${ed.unitName() || 'birim'})`, csp)),
-      h('div', { class: 'row' }, h('label', {}, ucsA ? 'Dizi açısı (°, KKS X eksenine göre)' : 'Dizi açısı (°)', ang), h('span')),
-      ...(editIns ? [] : [h('label', { class: 'chk', title: 'Seçim VC_ARRAY_n bloğuna dönüşür; satır/sütun/aralık/açı alanlı tek INSERT eklenir' }, assoc, 'İlişkili (tek blok — sonradan ARRAYEDIT ile düzenlenebilir)')]),
-      h('p', { class: 'muted vc-arr-info' }, 'Aralık: ardışık öğelerin aynı noktaları arası mesafe (merkezden merkeze); negatif değer sola / aşağı yerleştirir. Açı satır eksenini saat yönü tersine döndürür; öğeler kendi yönünü korur.'),
+      h('h2', {}, editIns ? t('Diziyi düzenle — {name}', { name: editIns.name }) : t('Dikdörtgen dizi')),
+      h('div', { class: 'row' }, h('label', {}, t('Satır sayısı'), rows), h('label', {}, t('Sütun sayısı'), cols)),
+      h('div', { class: 'row' }, h('label', {}, t('Satır aralığı ({v})', { v: ed.unitName() || 'birim' }), rsp), h('label', {}, t('Sütun aralığı ({v})', { v: ed.unitName() || 'birim' }), csp)),
+      h('div', { class: 'row' }, h('label', {}, ucsA ? t('Dizi açısı (°, KKS X eksenine göre)') : t('Dizi açısı (°)'), ang), h('span')),
+      ...(editIns ? [] : [h('label', { class: 'chk', title: t('Seçim VC_ARRAY_n bloğuna dönüşür; satır/sütun/aralık/açı alanlı tek INSERT eklenir') }, assoc, t('İlişkili (tek blok — sonradan ARRAYEDIT ile düzenlenebilir)'))]),
+      h('p', { class: 'muted vc-arr-info' }, t('Aralık: ardışık öğelerin aynı noktaları arası mesafe (merkezden merkeze); negatif değer sola / aşağı yerleştirir. Açı satır eksenini saat yönü tersine döndürür; öğeler kendi yönünü korur.')),
       info,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', onclick: ok }, editIns ? 'Uygula' : 'Oluştur')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', onclick: ok }, editIns ? t('Uygula') : t('Oluştur'))));
     update();
   });
   dlgEl.classList.remove('vc-array-dlg');
@@ -197,15 +198,15 @@ async function rectDialog(ed, { ids = null, editId = null }) {
     const r = editRectArray(doc, editId, p, { docs });
     if (r.error) { app.message(r.error, true); return; }
     ed.selectionChanged();
-    app.message(`Dizi güncellendi: ${p.rows} × ${p.cols}${r.newBlock ? ` (yeni blok ${r.name})` : ''}`
-      + (r.renamed ? ` — "${r.renamed}" bloğunun döndürülmüş kopyası kullanılıyor; metraj/devre/fotometri bu diziyi "${r.renamed}" olarak saymaz` : ''), !!r.renamed);
+    app.message(t('Dizi güncellendi: {rows} × {cols}{v}', { rows: p.rows, cols: p.cols, v: r.newBlock ? t(' (yeni blok {name})', { name: r.name }) : '' })
+      + (r.renamed ? t(' — "{renamed}" bloğunun döndürülmüş kopyası kullanılıyor; metraj/devre/fotometri bu diziyi "{renamed}" olarak saymaz', { renamed: r.renamed }) : ''), !!r.renamed);
     return;
   }
   app._arrRect = { rows: p.rows, cols: p.cols, angle: normDeg((p.angle - ucsA) * R2D), assoc };
   const r = createRectArray(doc, srcIds, p, { assoc, newId, layer: commonOr(doc, srcIds, ed.newEntityProps().layer), colorIndex: 256 });
   if (r.error) { app.message(r.error, true); return; }
   ed.sel.clear(); if (assoc) ed.sel.add(r.insertId); ed.selectionChanged();
-  app.message(assoc ? `İlişkili dizi ${r.name}: ${p.rows} × ${p.cols} = ${p.rows * p.cols} öğe (${r.direct ? 'sembol doğrudan MINSERT oldu' : 'tek blok eklemesi'})` : `Dizi ${p.rows} × ${p.cols}: ${r.ids.length} yeni nesne`);
+  app.message(assoc ? t('İlişkili dizi {name}: {rows} × {cols} = {v} öğe ({v2})', { name: r.name, rows: p.rows, cols: p.cols, v: p.rows * p.cols, v2: r.direct ? t('sembol doğrudan MINSERT oldu') : t('tek blok eklemesi') }) : t('Dizi {rows} × {cols}: {length} yeni nesne', { rows: p.rows, cols: p.cols, length: r.ids.length }));
 }
 
 /** −180 < a ≤ 180 (derece) */
@@ -213,12 +214,12 @@ function normDeg(a) { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a;
 
 /** İlişkili dizide sembol/blok uyarısı: tek blok ve açısı eşitse doğrudan MINSERT, değilse iç içe VC_ARRAY bloğu */
 function assocNote(ents, p, ucsA) {
-  if (canDirectMinsert(ents, p)) return ` "${ents[0].name}" eklemesi doğrudan MINSERT olur (blok adı ve öznitelikler korunur; metraj/devre/fotometri her öğeyi sayar).`;
+  if (canDirectMinsert(ents, p)) return t(' "{v}" eklemesi doğrudan MINSERT olur (blok adı ve öznitelikler korunur; metraj/devre/fotometri her öğeyi sayar).', { v: ents[0].name });
   const blk = ents.filter((e) => e.type === 'INSERT');
   if (!blk.length) return '';
   const one = ents.length === 1 && blk.length === 1 ? blk[0] : null;
-  const hint = one && canDirectMinsert([one], { angle: one.rotation || 0 }) ? ` Doğrudan MINSERT için dizi açısını sembol açısına (${fmt(normDeg(((one.rotation || 0) - ucsA) * R2D))}°) eşitleyin` : ' Tek sembol seçin';
-  return ` Uyarı: seçimdeki blok/semboller VC_ARRAY bloğunun içine alınır; metraj, devre ve fotometri iç içe blokları saymaz.${hint} ya da ilişkisiz dizi kullanın.`;
+  const hint = one && canDirectMinsert([one], { angle: one.rotation || 0 }) ? t(' Doğrudan MINSERT için dizi açısını sembol açısına ({v}°) eşitleyin', { v: fmt(normDeg(((one.rotation || 0) - ucsA) * R2D)) }) : t(' Tek sembol seçin');
+  return t(' Uyarı: seçimdeki blok/semboller VC_ARRAY bloğunun içine alınır; metraj, devre ve fotometri iç içe blokları saymaz.{hint} ya da ilişkisiz dizi kullanın.', { hint });
 }
 
 // ---------------------------------------------------------------- ARRAYPATH
@@ -227,7 +228,7 @@ function pathTool(ed) {
   const st = app._arrPath || (app._arrPath = { method: 'divide', count: 5, spacing: 0, align: true });
   const src = [...ed.sel];
   const tv = {
-    prompt: 'YOL DİZİSİ — Yol eğrisini seçin (çizgi, yay, daire, polyline, spline, elips)',
+    prompt: t('YOL DİZİSİ — Yol eğrisini seçin (çizgi, yay, daire, polyline, spline, elips)'),
     state: 'path', pathId: null, P0: null, rev: false, bp: null, ref: null, tan1: null, ids: src, layout: null,
     base: () => (tv.state === 'tan2' ? tv.tan1 : null),
     path() { return tv.P0 && (tv.rev ? reversePath(tv.P0) : tv.P0); },
@@ -239,32 +240,32 @@ function pathTool(ed) {
     status() {
       const L = tv.layout;
       if (!L) return '';
-      const how = st.method === 'divide' ? `eşit böl, aralık ${fmt(L.spacing)}` : `aralık ${fmt(L.spacing)}${L.clipped ? ` (en çok ${L.fit} sığar)` : ''}`;
-      return `${L.count} öğe (${how}; yol ${fmt(L.length)}), hizalama ${st.align ? 'açık' : 'kapalı'}${tv.bp ? ', baz noktası seçili' : ''}${tv.ref != null ? ', teğet yönü seçili' : ''}${tv.rev ? ', ters yön' : ''}`;
+      const how = st.method === 'divide' ? t('eşit böl, aralık {spacing}', { spacing: fmt(L.spacing) }) : t('aralık {spacing}{v}', { spacing: fmt(L.spacing), v: L.clipped ? t(' (en çok {fit} sığar)', { fit: L.fit }) : '' });
+      return t('{count} öğe ({how}; yol {length}), hizalama {v}{v2}{v3}{v4}', { count: L.count, how, length: fmt(L.length), v: st.align ? t('açık') : t('kapalı'), v2: tv.bp ? t(', baz noktası seçili') : '', v3: tv.ref != null ? t(', teğet yönü seçili') : '', v4: tv.rev ? t(', ters yön') : '' });
     },
     opts() {
       tv.state = 'opts'; tv.compute();
-      ed.setPrompt(`YOL DİZİSİ — ${tv.status()} · Enter: oluştur [A=adet / M=aralık / E=eşit böl / H=hizala / B=baz noktası / T=teğet yönü / R=ters yön]`);
+      ed.setPrompt(t('YOL DİZİSİ — {v} · Enter: oluştur [A=adet / M=aralık / E=eşit böl / H=hizala / B=baz noktası / T=teğet yönü / R=ters yön]', { v: tv.status() }));
       ed.r.request();
     },
     onPoint(p) {
       if (tv.state === 'path') {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => PATH_TYPES.includes(it.e.type) && !src.includes(it.id));
-        if (id == null) { app.message('Yol olarak çizgi, yay, daire, polyline, spline ya da elips seçin (dizilecek nesneler yol olamaz)'); return; }
+        if (id == null) { app.message(t('Yol olarak çizgi, yay, daire, polyline, spline ya da elips seçin (dizilecek nesneler yol olamaz)')); return; }
         const P = pathModel(doc.items.get(id).e);
-        if (!P) { app.message('Bu nesne yol olarak kullanılamıyor (sıfır uzunluk)', true); return; }
+        if (!P) { app.message(t('Bu nesne yol olarak kullanılamıyor (sıfır uzunluk)'), true); return; }
         tv.pathId = id; tv.P0 = P; tv.ids = src.filter((x) => x !== id);
-        if (!tv.ids.length) { ed.finishTool('Dizilecek nesne kalmadı (yol nesnesi kaynak olamaz)'); return; }
+        if (!tv.ids.length) { ed.finishTool(t('Dizilecek nesne kalmadı (yol nesnesi kaynak olamaz)')); return; }
         // varsayılan aralık (ilk kullanım ya da önceki çizimden kalan değer bu yola sığmıyorsa): max(seçim boyutu, L/10) × 1,5
         if (!(st.spacing > 0) || st.spacing >= P.length) { const b = unionBox(doc, tv.ids) || [0, 0, 1, 1]; st.spacing = round3(Math.max(b[2] - b[0], b[3] - b[1], P.length / 10) * 1.5) || 1; }
         tv.prims = tv.ids.flatMap((x) => doc.items.get(x)?.prims || []);
         tv.opts(); return;
       }
       if (tv.state === 'base') { tv.bp = p; tv.opts(); return; }
-      if (tv.state === 'tan1') { tv.tan1 = p; tv.state = 'tan2'; ed.setPrompt('YOL DİZİSİ — Teğet yönü: 2. nokta (kaynakta yola teğet olacak doğrultu)'); return; }
+      if (tv.state === 'tan1') { tv.tan1 = p; tv.state = 'tan2'; ed.setPrompt(t('YOL DİZİSİ — Teğet yönü: 2. nokta (kaynakta yola teğet olacak doğrultu)')); return; }
       if (tv.state === 'tan2') {
         const dx = p[0] - tv.tan1[0], dy = p[1] - tv.tan1[1];
-        if (Math.hypot(dx, dy) < 1e-12) { app.message('İki nokta çakışık', true); return; }
+        if (Math.hypot(dx, dy) < 1e-12) { app.message(t('İki nokta çakışık'), true); return; }
         tv.ref = Math.atan2(dy, dx); tv.opts(); return;
       }
     },
@@ -273,23 +274,23 @@ function pathTool(ed) {
       const v = s.trim().toUpperCase().replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G');
       const setCount = (n) => {
         if (st.method === 'measure' && n === 0) { st.limit = 0; tv.opts(); return; } // aralıkla: 0 = yol boyunca sığan kadar
-        if (!(n >= 1) || !Number.isFinite(n)) { app.message('Adet en az 1 olmalı', true); return; }
+        if (!(n >= 1) || !Number.isFinite(n)) { app.message(t('Adet en az 1 olmalı'), true); return; }
         if (st.method === 'divide') st.count = Math.round(n); else st.limit = Math.round(n);
         tv.opts();
       };
-      const setSpacing = (d) => { if (!(d > 0)) { app.message('Aralık pozitif olmalı', true); return; } st.spacing = d; st.method = 'measure'; tv.opts(); };
+      const setSpacing = (d) => { if (!(d > 0)) { app.message(t('Aralık pozitif olmalı'), true); return; } st.spacing = d; st.method = 'measure'; tv.opts(); };
       if (tv.state === 'valA' || tv.state === 'valM') {
         const n = num(v); if (!Number.isFinite(n)) return false;
         (tv.state === 'valA' ? setCount : setSpacing)(n); return true;
       }
       if (tv.state !== 'opts') return false;
       let m;
-      if ((m = v.match(/^(A|ADET)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setCount(num(m[2])); else { tv.state = 'valA'; ed.setPrompt(st.method === 'divide' ? `YOL DİZİSİ — Öğe sayısı <${st.count}>` : `YOL DİZİSİ — En çok öğe sayısı (0: yol boyunca sığan kadar) <${st.limit || 0}>`); } return true; }
-      if ((m = v.match(/^(M|ARALIK|MESAFE)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setSpacing(num(m[2])); else { tv.state = 'valM'; ed.setPrompt(`YOL DİZİSİ — Öğeler arası mesafe (yol boyunca) <${fmt(st.spacing)}>`); } return true; }
+      if ((m = v.match(/^(A|ADET)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setCount(num(m[2])); else { tv.state = 'valA'; ed.setPrompt(st.method === 'divide' ? t('YOL DİZİSİ — Öğe sayısı <{count}>', { count: st.count }) : t('YOL DİZİSİ — En çok öğe sayısı (0: yol boyunca sığan kadar) <{limit}>', { limit: st.limit || 0 })); } return true; }
+      if ((m = v.match(/^(M|ARALIK|MESAFE)\s*=?\s*(-?[\d.,]+)?$/))) { if (m[2]) setSpacing(num(m[2])); else { tv.state = 'valM'; ed.setPrompt(t('YOL DİZİSİ — Öğeler arası mesafe (yol boyunca) <{spacing}>', { spacing: fmt(st.spacing) })); } return true; }
       if (/^(E|ESIT|BOL)$/.test(v)) { st.method = 'divide'; tv.opts(); return true; }
       if (/^(H|HIZALA)$/.test(v)) { st.align = !st.align; tv.opts(); return true; }
-      if (/^(B|BAZ)$/.test(v)) { tv.state = 'base'; ed.setPrompt('YOL DİZİSİ — Baz noktası (kaynak nesnelerde; yolun başlangıcına gelir) <Enter: yol başlangıcı>'); return true; }
-      if (/^(T|TEGET)$/.test(v)) { tv.state = 'tan1'; ed.setPrompt('YOL DİZİSİ — Teğet yönü: 1. nokta <Enter: ilk öğenin mevcut yönü>'); return true; }
+      if (/^(B|BAZ)$/.test(v)) { tv.state = 'base'; ed.setPrompt(t('YOL DİZİSİ — Baz noktası (kaynak nesnelerde; yolun başlangıcına gelir) <Enter: yol başlangıcı>')); return true; }
+      if (/^(T|TEGET)$/.test(v)) { tv.state = 'tan1'; ed.setPrompt(t('YOL DİZİSİ — Teğet yönü: 1. nokta <Enter: ilk öğenin mevcut yönü>')); return true; }
       if (/^(R|TERS)$/.test(v)) { tv.rev = !tv.rev; tv.opts(); return true; }
       if (/^-?[\d.,]+$/.test(v)) { const n = num(v); if (st.method === 'divide') setCount(n); else setSpacing(n); return true; }
       return false;
@@ -304,12 +305,12 @@ function pathTool(ed) {
     },
     create() {
       const L = tv.compute();
-      if (!L || !L.items.length) { app.message('Yerleşim hesaplanamadı (aralık/adet?)', true); return; }
-      if (L.count < 2) { app.message(`Yalnız 1 öğe sığıyor — adedi artırın ya da aralığı yol uzunluğundan (${fmt(L.length)}) küçük girin`, true); return; }
+      if (!L || !L.items.length) { app.message(t('Yerleşim hesaplanamadı (aralık/adet?)'), true); return; }
+      if (L.count < 2) { app.message(t('Yalnız 1 öğe sığıyor — adedi artırın ya da aralığı yol uzunluğundan ({length}) küçük girin', { length: fmt(L.length) }), true); return; }
       const r = createPathArray(doc, tv.ids, L, { newId });
       if (r.error) { app.message(r.error, true); return; }
       ed.sel.clear(); for (const id of [...tv.ids, ...r.ids]) if (doc.items.has(id)) ed.sel.add(id); ed.selectionChanged();
-      ed.finishTool(`Yol dizisi: ${L.count} öğe, aralık ${fmt(L.spacing)} — ${r.ids.length} yeni nesne${r.moved ? ' (kaynaklar ilk öğe konumuna alındı)' : ''}`);
+      ed.finishTool(t('Yol dizisi: {count} öğe, aralık {spacing} — {length} yeni nesne{v}', { count: L.count, spacing: fmt(L.spacing), length: r.ids.length, v: r.moved ? t(' (kaynaklar ilk öğe konumuna alındı)') : '' }));
     },
     preview(ctx, r, c) {
       if (tv.state === 'path') return;
@@ -327,7 +328,7 @@ function pathTool(ed) {
       for (const it of L.items.slice(0, PREVIEW_ITEMS)) { const [x, y] = r.toScreen(it.x, it.y); ctx.fillRect(x - 2, y - 2, 4, 4); }
       ctx.restore();
       const last = L.items[L.items.length - 1];
-      drawLabel(ctx, r, [last.x, last.y], `${L.count} öğe · aralık ${fmt(L.spacing)}${L.items.length > PREVIEW_ITEMS ? ` (önizleme ${PREVIEW_ITEMS})` : ''}`);
+      drawLabel(ctx, r, [last.x, last.y], t('{count} öğe · aralık {spacing}{v}', { count: L.count, spacing: fmt(L.spacing), v: L.items.length > PREVIEW_ITEMS ? t(' (önizleme {PREVIEW_ITEMS})', { PREVIEW_ITEMS }) : '' }));
     },
   };
   return tv;
