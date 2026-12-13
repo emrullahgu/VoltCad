@@ -8,13 +8,19 @@
 //        [--top=40] [--json] [--file=src/ext/foo.js  (o dosyanın dizgilerini satır numarasıyla listeler)]
 //   --root=<dizin>                              başka kök (sınama fikstürleri)
 //
-// Tanınan çağrılar (yalnız i18n.js'i içe aktaran dosyalarda): t, tn, tc, tOut, tnOut, tcOut ve HTML'de
+// Tanınan çağrılar (yalnız i18n.js'i içe aktaran dosyalarda): t, tn, tc, tOut, tnOut, tcOut, N_ (yalnız işaret) ve HTML'de
 // data-i18n / data-i18n-title / data-i18n-placeholder / data-i18n-aria-label öznitelikleri.
+//
+// Web worker denetimi: worker giriş dosyalarında (new Worker(new URL('…', import.meta.url)) hedefleri ve *.worker.js)
+// t/tn/tc/tOut… çağrısı HATADIR (--check çıkış 1): worker'da katalog yüklenmez, t() hep Türkçe döner. Worker'ın
+// içe aktardığı modüllerdeki çağrılar UYARIDIR (modül ana iş parçacığında da çalışabilir). Worker'da N_() kullanın.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const I18N_FNS = new Set(['t', 'tn', 'tc', 'tOut', 'tnOut', 'tcOut']);
+export const I18N_FNS = new Set(['t', 'tn', 'tc', 'tOut', 'tnOut', 'tcOut', 'N_']);
+/** Çeviri YAPAN çağrılar (N_ yalnız işaretler; worker'da serbest) */
+export const TRANSLATING_FNS = new Set(['t', 'tn', 'tc', 'tOut', 'tnOut', 'tcOut']);
 const CTX = '\u0004';
 const TR_CHARS = /[çğıöşüÇĞİÖŞÜ]/;
 // Türkçe harf içermeyen yaygın Türkçe sözcükler (yalnız küçük/karışık harfli metinlerde aranır)
@@ -364,6 +370,56 @@ export function scanLiterals(root) {
   return res.sort((a, b) => b.count - a.count || a.file.localeCompare(b.file));
 }
 
+// ------------------------------------------------------------------ web worker'lar
+
+const WORKER_RE = /new\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g;
+const IMPORT_RE = /(?:\bimport\s+(?:[\w$*{}\s,]+\s+from\s+)?|\bexport\s+(?:\*|\{[^}]*\})\s+from\s+|\bimport\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+
+function resolveRel(fromFile, spec) {
+  const p = path.resolve(path.dirname(fromFile), spec);
+  for (const c of [p, p + '.js', p + '.mjs', path.join(p, 'index.js')]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+  return null;
+}
+
+/**
+ * Worker'da çalışan dosyalar: Map(mutlak yol → 'entry' | 'dep'). Giriş: new Worker(new URL('…', import.meta.url))
+ * hedefleri ve *.worker.(m)js adları; 'dep': girişlerin göreli (static/dinamik) içe aktarımları, özyinelemeli.
+ */
+export function workerFiles(root, files = sourceFiles(root).js) {
+  const res = new Map();
+  const queue = [];
+  const addEntry = (f) => { if (f && res.get(f) !== 'entry') { res.set(f, 'entry'); queue.push(f); } };
+  for (const f of files) {
+    if (/\.worker\.m?js$/.test(f)) addEntry(f);
+    const src = fs.readFileSync(f, 'utf8');
+    if (!src.includes('Worker')) continue;
+    for (const m of src.matchAll(WORKER_RE)) addEntry(resolveRel(f, m[1]));
+  }
+  while (queue.length) {
+    const f = queue.shift();
+    let src; try { src = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    for (const m of src.matchAll(IMPORT_RE)) {
+      const d = resolveRel(f, m[1]);
+      if (d && /\.(m?js)$/.test(d) && !res.has(d)) { res.set(d, 'dep'); queue.push(d); }
+    }
+  }
+  return res;
+}
+
+/** Worker dosyalarındaki çeviri çağrıları: { errors:[{file,line,fn}], warnings:[…] } (errors: giriş dosyası) */
+export function checkWorkers(root) {
+  const errors = [], warnings = [];
+  for (const [f, kind] of workerFiles(root)) {
+    const r = rel(root, f);
+    if (r === 'src/i18n.js') continue;
+    for (const c of extractCalls(fs.readFileSync(f, 'utf8'))) {
+      if (!TRANSLATING_FNS.has(c.fn)) continue;
+      (kind === 'entry' ? errors : warnings).push({ file: r, line: c.line, fn: c.fn });
+    }
+  }
+  return { errors, warnings };
+}
+
 /** Fan-out grubu: dizin (src/ext, src/ui, src/acis …) — kök src/ dosyaları ve electron ayrı */
 export function groupOf(file) {
   const parts = file.split('/');
@@ -379,23 +435,27 @@ function main(argv) {
   const root = path.resolve(opt.root || '.');
   if (opt.literals) {
     let res = scanLiterals(root);
+    const wk = new Map([...workerFiles(root)].map(([f, k]) => [rel(root, f), k]));
+    const wtag = (file) => (wk.get(file) === 'entry' ? '  [worker: N_() + ana iş parçacığında t()]' : wk.get(file) === 'dep' ? '  [worker de içe aktarır]' : '');
     if (opt.file) {
       const want = String(opt.file).replace(/\\/g, '/');
       const hit = res.find((r) => r.file === want);
       if (opt.json) console.log(JSON.stringify(hit || { file: want, count: 0, items: [] }, null, 2));
-      else { console.log(`${want}: ${hit ? hit.count : 0} dizgi`); for (const it of hit?.items || []) console.log(`  ${String(it.line).padStart(5)}  ${it.attr ? `[${it.attr}] ` : ''}${it.kind === 'error' ? '[hata] ' : ''}${it.text.replace(/\n/g, '\\n')}`); }
+      else { console.log(`${want}: ${hit ? hit.count : 0} dizgi${wtag(want)}`); for (const it of hit?.items || []) console.log(`  ${String(it.line).padStart(5)}  ${it.attr ? `[${it.attr}] ` : ''}${it.kind === 'error' ? '[hata] ' : ''}${it.text.replace(/\n/g, '\\n')}`); }
       return 0;
     }
     const total = res.reduce((s, r) => s + r.count, 0);
     const groups = new Map();
     for (const r of res) { const g = groupOf(r.file); const x = groups.get(g) || { files: 0, count: 0, errors: 0 }; x.files++; x.count += r.count; x.errors += r.items.filter((it) => it.kind === 'error').length; groups.set(g, x); }
     const errTotal = [...groups.values()].reduce((s, g) => s + g.errors, 0);
-    if (opt.json) { console.log(JSON.stringify({ total, files: res.length, groups: Object.fromEntries(groups), perFile: res.map(({ file, count, items }) => ({ file, count, errors: items.filter((it) => it.kind === 'error').length })) }, null, 2)); return 0; }
+    if (opt.json) { console.log(JSON.stringify({ total, files: res.length, groups: Object.fromEntries(groups), perFile: res.map(({ file, count, items }) => ({ file, count, errors: items.filter((it) => it.kind === 'error').length, ...(wk.has(file) ? { worker: wk.get(file) } : {}) })) }, null, 2)); return 0; }
     console.log(`Sarılmamış Türkçe dizgi: ${total} (${res.length} dosya; bunların ${errTotal} tanesi new Error(…) iletisi)\n\nGruplar:                  dizgi   (hata iletisi)`);
     for (const [g, x] of [...groups].sort((a, b) => b[1].count - a[1].count)) console.log(`  ${g.padEnd(22)} ${String(x.count).padStart(6)}  (${x.errors})  ${x.files} dosya`);
     const top = Number(opt.top) || 40;
     console.log(`\nEn çok ${top} dosya:`);
-    for (const r of res.slice(0, top)) console.log(`  ${String(r.count).padStart(6)}  ${r.file}`);
+    for (const r of res.slice(0, top)) console.log(`  ${String(r.count).padStart(6)}  ${r.file}${wtag(r.file)}`);
+    const wl = res.filter((r) => wk.get(r.file) === 'entry');
+    if (wl.length) console.log(`\nWorker giriş dosyaları (t() orada Türkçe kalır; N_() ile işaretleyin, ana iş parçacığında t()):\n${wl.map((r) => `  ${String(r.count).padStart(6)}  ${r.file}`).join('\n')}`);
     return 0;
   }
   const { used, dynamic } = collectUsed(root);
@@ -419,7 +479,10 @@ function main(argv) {
       console.log(`  yazıldı: ${rel(root, p)} (${r.missing.length})`);
     }
   }
-  if (opt.check && bad) { console.error(`\n${bad} yer tutucu uyuşmazlığı`); return 1; }
+  const wchk = checkWorkers(root);
+  for (const e of wchk.errors) console.log(`  ✗ worker: ${e.file}:${e.line} ${e.fn}(…) — worker'da katalog yok, Türkçe döner; N_() + ana iş parçacığında t()`);
+  for (const w of wchk.warnings.slice(0, 20)) console.log(`  ! worker'ın içe aktardığı modül: ${w.file}:${w.line} ${w.fn}(…) — worker'dan çağrılırsa Türkçe döner`);
+  if (opt.check && (bad || wchk.errors.length)) { console.error(`\n${bad} yer tutucu uyuşmazlığı, ${wchk.errors.length} worker çağrısı`); return 1; }
   return 0;
 }
 

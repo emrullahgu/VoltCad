@@ -9,11 +9,13 @@ import {
   t, tn, tc, tOut, tnOut, tcOut, interpolate, addCatalog, registerCatalogLoader, ensureLanguage, initI18n, setLang, getLang,
   availableLanguages, detectLang, dir, isRtl, registerLanguage, setOutLang, setOutLangResolver, getOutLang, fmtNum, fmtNumOut,
   parseNum, decimalSep, numLocale, applyDom, onLangChange, pluralCategory, STORAGE_KEY, _resetI18n,
+  htmlLang, groupSep, langInfo, N_,
 } from '../src/i18n.js';
 import {
   tokenize, extractCalls, extractDataAttrs, findTurkishLiterals, findTurkishInHtml, looksTurkish, checkCatalog, placeholders,
-  collectUsed, loadCatalogs, scanLiterals, groupOf,
+  collectUsed, loadCatalogs, scanLiterals, groupOf, workerFiles, checkWorkers,
 } from '../tools/i18n-extract.mjs';
+import { preloadChunksFor } from '../tools/vite-preload-main.mjs';
 
 const EN = {
   'Dosya aç': 'Open file',
@@ -89,6 +91,7 @@ test('tOut: çıktı dili arayüz dilinden bağımsız; varsayılan tr', () => {
 });
 
 test('dil kalıcılığı (sahte localStorage), tespit ve tembel yükleme', async () => {
+  registerLanguage({ code: 'en', autoDetect: true }); // fan-out sonrası durum; varsayılan aşağıdaki testte
   let calls = 0;
   registerCatalogLoader('en', async () => { calls++; return { default: { 'Dosya aç': 'Open file' } }; });
   const st = fakeStorage();
@@ -110,7 +113,28 @@ test('dil kalıcılığı (sahte localStorage), tespit ve tembel yükleme', asyn
   assert.equal(await initI18n({ storage: null, navigatorLanguage: '' }), 'tr');
 });
 
+test('yarı çevrilmiş dil kendiliğinden seçilmez; <html lang> tr kalır', async () => {
+  // Varsayılan: en autoDetect:false — İngilizce Windows'taki Türk kullanıcı istemeden yarı çevrilmiş arayüz görmez
+  assert.equal(langInfo('en').autoDetect, false);
+  assert.equal(detectLang('en-US', ['tr', 'en']), 'tr');
+  registerCatalogLoader('en', async () => ({ default: { 'Dosya aç': 'Open file' } }));
+  const st = fakeStorage();
+  assert.equal(await initI18n({ storage: st, navigatorLanguage: 'en-US' }), 'tr');
+  // kullanıcı açıkça seçerse en kullanılır, ama sayfa dili tr kalır (Türkçe geri dönüş metni büyük harfte 'İ' korur)
+  setLang('en', { storage: st });
+  assert.equal(await initI18n({ storage: st, navigatorLanguage: 'tr' }), 'en');
+  assert.equal(htmlLang(), 'tr');
+  assert.equal(htmlLang('tr'), 'tr');
+  registerLanguage({ code: 'en', complete: true, autoDetect: true });
+  assert.equal(htmlLang(), 'en', 'fan-out bitince en tam işaretlenir');
+  assert.equal(detectLang('en-US', ['tr', 'en']), 'en');
+  _resetI18n();
+  assert.equal(langInfo('en').complete, false, '_resetI18n LANGS değişikliklerini geri alır');
+});
+
 test('detectLang / availableLanguages / dir / RTL', () => {
+  registerLanguage({ code: 'en', autoDetect: true });
+  registerLanguage({ code: 'ar', autoDetect: true });
   assert.equal(detectLang('tr-TR', ['tr', 'en']), 'tr');
   assert.equal(detectLang('TR', ['tr', 'en']), 'tr');
   assert.equal(detectLang('en-US', ['tr', 'en']), 'en');
@@ -148,14 +172,17 @@ test('fmtNum: dil bazlı ondalık ayırıcı, editor fmt ile aynı kurallar', ()
   assert.equal(decimalSep('tr'), ',');
   assert.equal(decimalSep('en'), '.');
   assert.equal(numLocale('tr'), 'tr-TR');
+  assert.equal(groupSep('tr'), '.');
+  assert.equal(groupSep('en'), ',');
   assert.equal(fmtNum(1.5, 3), '1,5');
-  assert.equal(fmtNum(1234.5678, 2), '1.234,57');
-  assert.equal(fmtNum(1234.5678, 2, { lang: 'en' }), '1,234.57');
-  assert.equal(fmtNum(1234.5, 1, { lang: 'en', group: false }), '1234.5');
+  assert.equal(fmtNum(1234.5678, 2), '1234,57', 'varsayılan gruplamasız (girdiye yazılabilir)');
+  assert.equal(fmtNum(1234.5678, 2, { lang: 'en' }), '1234.57');
+  assert.equal(fmtNum(1234.5678, 2, { group: true }), '1.234,57');
+  assert.equal(fmtNum(1234.5678, 2, { lang: 'en', group: true }), '1,234.57');
   assert.equal(fmtNum(2.5e7, 3), (2.5e7).toExponential(4));
-  // editor.js fmt ile birebir (Türkçe)
+  // editor.js fmt ile birebir (Türkçe, gruplu görüntü)
   const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
-  for (const v of [0, -0.0004, 1, 12.3456, 999999.9999, -4321.123, 5e6]) assert.equal(fmtNum(v), fmt(v));
+  for (const v of [0, -0.0004, 1, 12.3456, 999999.9999, -4321.123, 5e6]) assert.equal(fmtNum(v, 3, { group: true }), fmt(v));
   setOutLang('en');
   assert.equal(fmtNumOut(0.25, 2), '0.25');
 });
@@ -165,11 +192,40 @@ test('parseNum: iki ondalık ayırıcı, binlik uç durumları', () => {
     ['1,5', 1.5], ['1.5', 1.5], [' -2,25 ', -2.25], ['+3', 3], [',5', 0.5], ['.5', 0.5], ['10', 10], ['0', 0],
     ['1.234,5', 1234.5], ['1,234.5', 1234.5], ['1.234.567', 1234567], ['1,234,567', 1234567], ['1.234.567,89', 1234567.89],
     ['1,234,567.89', 1234567.89], ['1 234,5', 1234.5], ['1\u00a0234.5', 1234.5], ["1'234.5", 1234.5],
-    ['1,234', 1.234], ['1.234', 1.234], ['1e3', 1000], ['1,5e3', 1500], ['2.5E-2', 0.025], ['\u22125', -5], [12.5, 12.5],
+    ['1,234', 1.234], ['1.234', 1.234], ['0,125', 0.125], ['1e3', 1000], ['1,5e3', 1500], ['2.5E-2', 0.025], ['\u22125', -5], [12.5, 12.5],
   ];
   for (const [s, v] of cases) assert.equal(parseNum(s), v, JSON.stringify(s));
   for (const s of ['', '  ', 'abc', '1,2,3', '1.2.3', '1.23,4.5', '12,34.5', '1234,567.8', '1..2', '1,,2', '--1', null, undefined, '1.234,5,6', '5 m'])
     assert.ok(Number.isNaN(parseNum(s)), JSON.stringify(s));
+});
+
+test('parseNum: İngilizcede "1,234" binlik; Türkçede "1,5"/"1.5" ondalık korunur', () => {
+  const en = { lang: 'en' };
+  const cases = [['1,234', 1234], ['12,500', 12500], ['-1,234', -1234], ['999,999', 999999], ['1,234,567', 1234567], ['1,234.5', 1234.5],
+    ['1,5', 1.5], ['1,25', 1.25], ['0,125', 0.125], ['1,2345', 1.2345], ['1234,567', 1234.567], ['1.234', 1.234], ['1,234e2', 1.234e2]];
+  for (const [s, v] of cases) assert.equal(parseNum(s, en), v, 'en ' + JSON.stringify(s));
+  for (const [s, v] of [['1,234', 1.234], ['1.234', 1.234], ['1,5', 1.5], ['12,500', 12.5]]) assert.equal(parseNum(s, { lang: 'tr' }), v, 'tr ' + s);
+  // varsayılan: arayüz dili
+  addCatalog('en', { a: 'b' });
+  setLang('en', { persist: false });
+  assert.equal(parseNum('1,234'), 1234);
+  setLang('tr', { persist: false });
+  assert.equal(parseNum('1,234'), 1.234);
+});
+
+test('fmtNum → parseNum gidiş-dönüş (tr / en; gruplamasız varsayılan, en gruplu da)', () => {
+  const vals = [0, 1, -1, 0.5, 1.5, 12.345, 999, 1000, 1234, 1234.5, 12500, -4321.125, 99999.999, 123456, 999999, 0.001, -0.25];
+  for (const l of ['tr', 'en']) {
+    for (const v of vals) for (const d of [0, 2, 3]) {
+      const exp = +v.toFixed(d);
+      const s = fmtNum(v, d, { lang: l });
+      assert.equal(parseNum(s, { lang: l }) + 0, exp + 0, `${l} ${v} d=${d} "${s}"`); // +0: -0 → 0
+    }
+  }
+  for (const v of vals) assert.equal(parseNum(fmtNum(v, 3, { lang: 'en', group: true }), { lang: 'en' }), +v.toFixed(3), `en gruplu ${v}`);
+  // Bilinen sınır (belgelenmiş): tr gruplu görüntü "1.234" girdiye yazılmamalı — ondalık okunur
+  assert.equal(parseNum(fmtNum(1234, 3, { lang: 'tr', group: true }), { lang: 'tr' }), 1.234);
+  assert.equal(parseNum(fmtNum(1234.5, 3, { lang: 'tr', group: true }), { lang: 'tr' }), 1234.5, 'iki ayırıcılı gruplu tr güvenli');
 });
 
 /** Sahte DOM: querySelectorAll / getAttribute / setAttribute / textContent */
@@ -197,6 +253,9 @@ test('applyDom: data-i18n, -title, -placeholder, -aria-label; tekrar uygulanabil
   assert.equal(d.textContent, 'Blank drawing');
   assert.equal(d.getAttribute('data-i18n'), 'Boş çizim', 'kaynak saklanır');
   assert.equal(plain.textContent, 'Dokunma');
+  // yarı çevrilmiş dilde sayfa lang=tr; çevrilen yaprak öğe kendi lang'ini taşır (CSS uppercase doğru dilde)
+  assert.equal(a.getAttribute('lang'), 'en');
+  assert.equal(b.getAttribute('lang'), null, 'yalnız metni çevrilen öğe');
   // dil değişince yeniden uygulanabilir (kaynak data-i18n'de)
   setLang('tr', { persist: false });
   applyDom(root);
@@ -237,6 +296,13 @@ test('ext/language.js: komutlar, menü, .vcad kancası (tr yazılmaz), çıktı 
   for (const fn of EXT.registry.loadHooks) { try { fn({}, d2); } catch { /* başka eklentiler */ } }
   assert.equal(d2.i18nOut, undefined, 'DWG/DXF/yeni çizim yüklemesi ayarı sıfırlar');
   assert.ok(L.languageChoices().some((l) => l.code === 'tr' && l.label === 'Türkçe (Turkish)'));
+  // diyalog sonucu: çıktı dili seçimi temiz çizimi "kaydedilmemiş iş" saymaz
+  const P = (res, wasDirty, extra = {}) => L.languageChangePlan({ res, cur: 'tr', curOut: 'tr', wasDirty, ...extra });
+  assert.deepEqual(P({ ui: 'en', out: 'tr' }, false), { outChanged: false, uiChanged: true, reload: 'offer' });
+  assert.deepEqual(P({ ui: 'en', out: 'en' }, false), { outChanged: true, uiChanged: true, reload: 'saveOut' });
+  assert.deepEqual(P({ ui: 'en', out: 'en' }, true), { outChanged: true, uiChanged: true, reload: 'unsaved' });
+  assert.deepEqual(P({ ui: 'tr', out: 'en' }, false), { outChanged: true, uiChanged: false, reload: null });
+  assert.deepEqual(P({ ui: 'en', out: 'en' }, false, { hasDoc: false }), { outChanged: false, uiChanged: true, reload: 'offer' });
   assert.equal(L.docOutLang({ i18nOut: 'en' }), 'en');
 });
 
@@ -358,6 +424,51 @@ test('çıkarıcı: fikstür proje üzerinde CLI — --check yer tutucu hatasın
     const out = execFileSync(process.execPath, [tool, '--literals', '--json', `--root=${root}`], { encoding: 'utf8' });
     assert.equal(JSON.parse(out).total, 4);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('çıkarıcı: web worker — girişte t() hata (--check 1), içe aktarılan modülde uyarı, N_ serbest ve anahtar sayılır', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-i18n-w-'));
+  try {
+    const w = (f, src) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), src); };
+    w('src/main.js', "const wk = new Worker(new URL('./net/solver.worker.js', import.meta.url), { type: 'module' });\nnew Worker(new URL('./geo/bvh.js', import.meta.url));\n");
+    w('src/net/solver.worker.js', "import { t, N_ } from '../i18n.js';\nimport { calc } from './calc.js';\nthrow new Error(N_('Dosya okunamadı'));\npostMessage(t('Hesap bitti'));\n");
+    w('src/net/calc.js', "import { t } from '../i18n.js';\nexport const calc = () => t('Ortak ileti');\n");
+    w('src/geo/bvh.js', "postMessage(1);\n");
+    w('src/parser.worker.js', "import { N_ } from './i18n.js';\npostMessage({ error: N_('Bozuk dosya') });\n");
+    w('src/i18n.js', 'export const t = (s) => s;\n');
+    const wf = new Map([...workerFiles(root)].map(([f, k]) => [path.relative(root, f).split(path.sep).join('/'), k]));
+    assert.equal(wf.get('src/net/solver.worker.js'), 'entry');
+    assert.equal(wf.get('src/geo/bvh.js'), 'entry', 'new Worker(new URL(...)) hedefi');
+    assert.equal(wf.get('src/parser.worker.js'), 'entry', '*.worker.js adı');
+    assert.equal(wf.get('src/net/calc.js'), 'dep');
+    assert.equal(wf.has('src/main.js'), false);
+    const r = checkWorkers(root);
+    assert.deepEqual(r.errors.map((e) => [e.file, e.line, e.fn]), [['src/net/solver.worker.js', 4, 't']]);
+    assert.deepEqual(r.warnings.map((e) => [e.file, e.fn]), [['src/net/calc.js', 't']]);
+    const { used } = collectUsed(root);
+    assert.ok(used.has('Dosya okunamadı') && used.has('Bozuk dosya'), 'N_ anahtarları katalog için toplanır');
+    assert.deepEqual(findTurkishLiterals("import { N_ } from './i18n.js';\nconst m = N_('İşaretli ileti');\n"), [], 'N_ argümanı sarılmış sayılır');
+    const tool = fileURLToPathSafe(new URL('../tools/i18n-extract.mjs', import.meta.url));
+    let code = 0;
+    try { execFileSync(process.execPath, [tool, '--check', `--root=${root}`], { stdio: 'pipe' }); } catch (e) { code = e.status; }
+    assert.equal(code, 1, "worker girişinde t() → çıkış 1");
+    w('src/net/solver.worker.js', "import { N_ } from '../i18n.js';\nimport { calc } from './calc.js';\npostMessage(N_('Hesap bitti'));\n");
+    execFileSync(process.execPath, [tool, '--check', `--root=${root}`], { stdio: 'pipe' }); // yalnız uyarı → geçer
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  assert.equal(N_('Dosya okunamadı'), 'Dosya okunamadı');
+});
+
+test('vite-preload-main: main parçası ve statik bağımlılıkları sırayla, döngü güvenli', () => {
+  const bundle = {
+    'assets/index-a.js': { type: 'chunk', fileName: 'assets/index-a.js', facadeModuleId: '/r/src/boot.js', imports: ['assets/i18n-b.js'] },
+    'assets/main-c.js': { type: 'chunk', fileName: 'assets/main-c.js', facadeModuleId: 'C:\\r\\src\\main.js', imports: ['assets/ext-d.js', 'assets/i18n-b.js'] },
+    'assets/ext-d.js': { type: 'chunk', fileName: 'assets/ext-d.js', imports: ['assets/main-c.js'] },
+    'assets/i18n-b.js': { type: 'chunk', fileName: 'assets/i18n-b.js', imports: [] },
+    'assets/style.css': { type: 'asset', fileName: 'assets/style.css' },
+  };
+  assert.deepEqual(preloadChunksFor(bundle, 'src/main.js'), ['assets/main-c.js', 'assets/ext-d.js', 'assets/i18n-b.js']);
+  assert.deepEqual(preloadChunksFor(bundle, 'src/yok.js'), []);
+  assert.deepEqual(preloadChunksFor(undefined, 'src/main.js'), []);
 });
 
 test('depo: --check geçer (gerçek kataloglar)', () => {

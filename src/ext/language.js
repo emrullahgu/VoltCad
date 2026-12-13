@@ -32,6 +32,27 @@ registerInit((host) => {
   setOutLangResolver(() => docOutLang(host.modelDoc) || docOutLang(host.doc));
 });
 
+/**
+ * Diyalog sonucunun etkisi (saf; sınanabilir). wasDirty: diyalog AÇILMADAN önceki kirlilik — çıktı dili seçimi belgeyi
+ * kirletir ama bu, arayüz dili kararını "kullanıcının kaydedilmemiş işi var" diye yanlış yönlendirmemeli.
+ *  reload: 'offer' (yeniden yükleme önerilir) | 'unsaved' (önceden kaydedilmemiş iş var) |
+ *          'saveOut' (çizim temizdi ama yeni çıktı dili ayarı kaydedilmedi; yeniden yükleme onu kaybettirir) | null
+ */
+export function languageChangePlan({ res, cur, curOut, wasDirty, hasDoc = true }) {
+  const outChanged = !!(hasDoc && res?.out && res.out !== curOut);
+  const uiChanged = !!(res?.ui && res.ui !== cur);
+  const reload = !uiChanged ? null : wasDirty ? 'unsaved' : outChanged ? 'saveOut' : 'offer';
+  return { outChanged, uiChanged, reload };
+}
+
+/** Belgeyi kirlet ve başlık/Electron kapanış korumasını güncelle: main.js 'change' olayında updateTitle() →
+ *  document.title '•' + desktop.setState({ dirty }) çağırır (yalnız doc.dirty = true bunları tetiklemez). */
+function markDirty(doc) {
+  if (!doc) return;
+  doc.dirty = true;
+  try { doc.emit?.('change'); } catch { /* yok say */ }
+}
+
 /** Seçenekleri hazırla (saf; sınanabilir) */
 export function languageChoices() {
   return availableLanguages().map((l) => ({ ...l, label: l.english && l.english !== l.name ? `${l.name} (${l.english})` : l.name }));
@@ -69,17 +90,19 @@ export async function openLanguageDialog() {
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, t('Tamam'))));
   });
   if (!res) return;
-  if (doc && res.out && res.out !== curOut) {
+  const plan = languageChangePlan({ res, cur, curOut, wasDirty: !!doc?.dirty, hasDoc: !!doc });
+  if (plan.outChanged) {
     await ensureLanguage(res.out);
     doc.i18nOut = res.out;
-    doc.dirty = true;
+    markDirty(doc);
     H.toast(t('Çıktı dili: {lang}', { lang: langs.find((l) => l.code === res.out)?.name || res.out }));
   }
-  if (res.ui && res.ui !== cur) {
+  if (plan.uiChanged) {
     await ensureLanguage(res.ui); // onay/bildirim yeni dilde görünsün
     setLang(res.ui);
-    const dirty = !!(H.modelDoc || H.doc)?.dirty;
-    if (dirty) { H.toast(t('Dil değişikliği uygulama yeniden başlatıldığında uygulanır. Önce çiziminizi kaydedin.')); return; }
+    if (plan.reload === 'unsaved') { H.toast(t('Dil değişikliği uygulama yeniden başlatıldığında uygulanır. Önce çiziminizi kaydedin.')); return; }
+    // Çizim temizdi; kirlilik yalnız bu diyalogdaki çıktı dili seçiminden: yeniden yükleme o seçimi kaybettirirdi
+    if (plan.reload === 'saveOut') { H.toast(t('Arayüz dili yeniden başlatıldığında uygulanır. Çıktı dili ayarını korumak için önce çizimi kaydedin.')); return; }
     // önceki diyaloğun 'close' olayı (görev olarak kuyrukta) yeni diyaloğun onclose'unu tetiklemesin
     await new Promise((r) => setTimeout(r, 30));
     const yes = H.confirm ? await H.confirm(t('Dil değiştirildi'), t('Yeni dil uygulamanın yeniden yüklenmesiyle uygulanır. Şimdi yeniden yüklensin mi?'), t('Yeniden yükle')) : false;

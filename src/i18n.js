@@ -20,17 +20,25 @@ export const STORAGE_KEY = 'voltcad.lang';
 export const SOURCE_LANG = 'tr';
 const CTX = '\u0004';
 
-/** Bilinen diller (katalogu yüklenebilenler availableLanguages() ile listelenir). Yeni dil: buraya ekleyin + src/locales/<kod>/ */
+/**
+ * Bilinen diller (katalogu yüklenebilenler availableLanguages() ile listelenir). Yeni dil: buraya ekleyin + src/locales/<kod>/
+ *  autoDetect: kayıtlı tercih yokken navigator.language ile KENDİLİĞİNDEN seçilebilir mi. Çevirisi tamamlanmamış dil
+ *              false kalmalı: aksi halde İngilizce Windows'taki Türk kullanıcı istemeden yarı çevrilmiş arayüz görür.
+ *  complete:   arayüz metinlerinin (neredeyse) tamamı çevrildi mi. false iken <html lang> kaynak dilde (tr) kalır,
+ *              çünkü görünen metnin çoğu Türkçe geri dönüştür (CSS text-transform:uppercase 'i' → 'İ' için lang'e bakar).
+ *  Fan-out bitince en için ikisi de true yapılır (docs/features/i18n.md "Fan-out sonu").
+ */
 export const LANGS = [
-  { code: 'tr', name: 'Türkçe', english: 'Turkish', dir: 'ltr', numLocale: 'tr-TR', autoDetect: true },
-  { code: 'en', name: 'English', english: 'English', dir: 'ltr', numLocale: 'en-US', autoDetect: true },
-  { code: 'de', name: 'Deutsch', english: 'German', dir: 'ltr', numLocale: 'de-DE', autoDetect: true },
-  { code: 'fr', name: 'Français', english: 'French', dir: 'ltr', numLocale: 'fr-FR', autoDetect: true },
-  { code: 'ru', name: 'Русский', english: 'Russian', dir: 'ltr', numLocale: 'ru-RU', autoDetect: true },
-  { code: 'az', name: 'Azərbaycanca', english: 'Azerbaijani', dir: 'ltr', numLocale: 'az-Latn-AZ', autoDetect: true },
-  { code: 'ar', name: 'العربية', english: 'Arabic', dir: 'rtl', numLocale: 'ar-u-nu-latn', autoDetect: true },
+  { code: 'tr', name: 'Türkçe', english: 'Turkish', dir: 'ltr', numLocale: 'tr-TR', autoDetect: true, complete: true },
+  { code: 'en', name: 'English', english: 'English', dir: 'ltr', numLocale: 'en-US', autoDetect: false, complete: false },
+  { code: 'de', name: 'Deutsch', english: 'German', dir: 'ltr', numLocale: 'de-DE', autoDetect: false, complete: false },
+  { code: 'fr', name: 'Français', english: 'French', dir: 'ltr', numLocale: 'fr-FR', autoDetect: false, complete: false },
+  { code: 'ru', name: 'Русский', english: 'Russian', dir: 'ltr', numLocale: 'ru-RU', autoDetect: false, complete: false },
+  { code: 'az', name: 'Azərbaycanca', english: 'Azerbaijani', dir: 'ltr', numLocale: 'az-Latn-AZ', autoDetect: false, complete: false },
+  { code: 'ar', name: 'العربية', english: 'Arabic', dir: 'rtl', numLocale: 'ar-u-nu-latn', autoDetect: false, complete: false },
 ];
 
+const LANGS_INITIAL = LANGS.map((l) => ({ ...l }));
 let lang = SOURCE_LANG;
 let outLangResolver = null;   // () => 'tr' | 'en' | ...  (ext/language.js: etkin belgenin çıktı dili)
 let outLangFixed = null;      // setOutLang ile sabitlenen (sınama / belge yokken)
@@ -45,12 +53,12 @@ const listeners = new Set();
 export function registerLanguage(meta) {
   if (!meta?.code) return;
   const i = LANGS.findIndex((l) => l.code === meta.code);
-  const m = { dir: 'ltr', numLocale: meta.code, autoDetect: true, english: meta.name, ...meta };
+  const m = { dir: 'ltr', numLocale: meta.code, autoDetect: false, complete: false, english: meta.name, ...meta };
   if (i >= 0) LANGS[i] = { ...LANGS[i], ...meta }; else LANGS.push(m);
 }
 
 export function langInfo(code = lang) {
-  return LANGS.find((l) => l.code === code) || { code, name: code, english: code, dir: 'ltr', numLocale: code, autoDetect: false };
+  return LANGS.find((l) => l.code === code) || { code, name: code, english: code, dir: 'ltr', numLocale: code, autoDetect: false, complete: false };
 }
 
 /** Kataloğu birleştir (aynı anahtar: sonraki kazanır). Boş dizgi "çevrilmedi" sayılır. */
@@ -93,6 +101,12 @@ export function availableLanguages() {
 export function getLang() { return lang; }
 export function dir(code = lang) { return langInfo(code).dir === 'rtl' ? 'rtl' : 'ltr'; }
 export function isRtl(code = lang) { return dir(code) === 'rtl'; }
+/**
+ * <html lang> için dil: kaynak dil ya da 'complete' işaretli dil ise kendisi, değilse kaynak dil (tr). Yarı çevrilmiş
+ * arayüzde metnin çoğu Türkçe geri dönüş olduğundan sayfa tr kalır; applyDom çevrilen yaprak öğelere kendi lang'ini koyar.
+ * (dir() ayrıca uygulanır: RTL dil seçilince sayfa yönü her durumda değişir.)
+ */
+export function htmlLang(code = lang) { return code === SOURCE_LANG || langInfo(code).complete ? code : SOURCE_LANG; }
 
 function defaultStorage() { try { return globalThis.localStorage || null; } catch { return null; } }
 
@@ -100,7 +114,7 @@ export function storedLang(storage = defaultStorage()) {
   try { const v = storage?.getItem(STORAGE_KEY); return v || null; } catch { return null; }
 }
 
-/** navigator.language → dil kodu: 'tr*' → tr; varsa birebir/temel kod; yoksa en (varsa); yoksa tr */
+/** navigator.language → dil kodu: 'tr*' → tr; autoDetect'li birebir/temel kod; yoksa en (autoDetect'liyse); yoksa tr */
 export function detectLang(navLang, available = availableLanguages().map((l) => l.code)) {
   const s = String(navLang || '').toLowerCase().replace('_', '-');
   if (!s || s.startsWith('tr')) return SOURCE_LANG;
@@ -194,6 +208,12 @@ function pluralIn(code, singular, plural, n, params) {
 
 /** Arayüz metni */
 export function t(msg, params) { return translateIn(lang, msg, params); }
+/**
+ * "Burada çevirme, yalnız işaretle" (gettext N_). Web worker'lar ve ana iş parçacığında çevrilecek veri tabloları için:
+ * worker kendi i18n örneğine sahiptir, katalog orada YÜKLENMEZ, t() orada hep Türkçe döner. Worker iletisi
+ * N_('Dosya okunamadı …') ile işaretlenir (çıkarıcı anahtarı toplar), ana iş parçacığı gösterirken t(ileti) çağırır.
+ */
+export function N_(msg) { return msg; }
 /** Bağlamlı (msgctxt) arayüz metni: anahtar "bağlam\u0004metin"; çeviri yoksa metnin kendisi */
 export function tc(context, msg, params) {
   const v = lookup(lang, context + CTX + msg);
@@ -229,10 +249,12 @@ export function decimalSep(code = lang) {
 }
 
 /**
- * editor.js fmt() ile aynı kurallar (≥1e6 üstel, en çok `digits` ondalık, gruplama yerelin varsayılanı),
- * ama dil seçilebilir: fmtNum(1234.5, 3) → tr "1.234,5", en "1,234.5". fmt() bu birimde DEĞİŞTİRİLMEDİ.
+ * editor.js fmt() kuralları (≥1e6 üstel, en çok `digits` ondalık), dil seçilebilir. fmt() bu birimde DEĞİŞTİRİLMEDİ.
+ * Varsayılan GRUPLAMASIZ: fmtNum(1234.5) → tr "1234,5", en "1234.5" — parseNum ile her dilde gidiş-dönüş güvenli,
+ * düzenlenebilir alanlara bu yazılır. { group: true } yalnız GÖRÜNTÜ içindir (rapor, etiket, durum çubuğu):
+ * tr "1.234,5", en "1,234.5" (= fmt). tr'de gruplu "1.234" geri okununca 1.234 olur (bkz. parseNum) — girdiye yazmayın.
  */
-export function fmtNum(v, digits = 3, { lang: code = lang, group = true } = {}) {
+export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {}) {
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (Math.abs(n) >= 1e6) return n.toExponential(4);
@@ -241,14 +263,22 @@ export function fmtNum(v, digits = 3, { lang: code = lang, group = true } = {}) 
 /** Çıktı dilinde sayı (rapor/çizim metni) */
 export function fmtNumOut(v, digits = 3, opts = {}) { return fmtNum(v, digits, { ...opts, lang: getOutLang() }); }
 
+/** Dilin binlik ayırıcısı (tr '.', en ',') */
+export function groupSep(code = lang) {
+  try { return (1234567).toLocaleString(numLocale(code), { useGrouping: true }).replace(/\d/g, '').charAt(0) || ','; } catch { return ','; }
+}
+
 /**
  * Kullanıcı girdisinden sayı: ',' ve '.' ikisi de ondalık ayırıcı olabilir (Türk kullanıcı "1,5" yazar).
  *  - ikisi birden varsa SONUNCUSU ondalık, diğeri binlik ("1.234,5" ve "1,234.5" → 1234.5)
  *  - aynı ayırıcı birden çok kez → binlik ("1.234.567" → 1234567); gruplar 3 haneli olmalı, değilse NaN
- *  - tek ayırıcı bir kez → ondalık ("1,234" → 1.234; belirsiz durumda ondalık sayılır)
+ *  - tek ayırıcı bir kez → ondalık ("1,5" = "1.5" = 1.5; "1,234" tr'de 1.234). TEK İSTİSNA: ondalığı '.' olan dilde
+ *    (en) ',' + tam 3 hane ve 0 ile başlamayan 1–3 haneli tam kısım binliktir ("1,234" → 1234, "12,500" → 12500;
+ *    "0,125" ve "1,5" yine ondalık). tr'de "1.234" ondalık kalır: CAD kullanıcısı noktayı ondalık için de yazar.
  *  - boşluk / NBSP / ' / _ binlik olarak atılır; üstel gösterim (1.5e3) desteklenir. Geçersiz → NaN
+ *  opts.lang: kuralın dili (varsayılan arayüz dili). fmtNum(x) (gruplamasız) çıktısı her dilde birebir geri okunur.
  */
-export function parseNum(str) {
+export function parseNum(str, { lang: code = lang } = {}) {
   if (typeof str === 'number') return str;
   if (str == null) return NaN;
   let s = String(str).trim().replace(/[\s  '_]/g, '').replace(/^−/, '-');
@@ -270,6 +300,8 @@ export function parseNum(str) {
     if (count > 1) {
       if (!groupsOk(s.replace(/e[+-]?\d+$/i, ''), sep)) return NaN;
       s = s.split(sep).join('');
+    } else if (sep === ',' && decimalSep(code) === '.' && groupSep(code) === ',' && /^[+-]?[1-9]\d{0,2},\d{3}$/.test(s)) {
+      s = s.replace(',', '');
     } else s = s.replace(sep, '.');
   }
   if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN;
@@ -286,7 +318,8 @@ const DOM_SEL = '[data-i18n],[data-i18n-title],[data-i18n-placeholder],[data-i18
  * ilgili öznitelik. Yalnız YAPRAK öğelerde kullanın (textContent alt öğeleri siler). Tekrar çağrılabilir (kaynak
  * data-i18n'de saklanır). Dönüş: çevrilen öğe sayısı.
  */
-export function applyDom(root, { translate = t } = {}) {
+export function applyDom(root, { translate = t, lang: code = lang } = {}) {
+  const markLang = htmlLang(code) !== code; // yarı çevrilmiş dil: sayfa lang=tr, çevrilen öğe kendi dilini taşır
   if (!root) return 0;
   const els = [];
   if (typeof root.getAttribute === 'function' && DOM_ATTRS.concat([['data-i18n']]).some(([a]) => root.getAttribute(a) != null)) els.push(root);
@@ -296,7 +329,12 @@ export function applyDom(root, { translate = t } = {}) {
     const src = el.getAttribute('data-i18n');
     if (src != null) {
       const key = src || String(el.textContent || '').trim();
-      if (key) { if (!src && typeof el.setAttribute === 'function') el.setAttribute('data-i18n', key); el.textContent = translate(key); n++; }
+      if (key) {
+        if (!src && typeof el.setAttribute === 'function') el.setAttribute('data-i18n', key);
+        const tr = translate(key);
+        el.textContent = tr; n++;
+        if (markLang && tr !== key && typeof el.setAttribute === 'function') el.setAttribute('lang', code);
+      }
     }
     for (const [da, attr] of DOM_ATTRS) {
       const v = el.getAttribute(da);
@@ -309,5 +347,6 @@ export function applyDom(root, { translate = t } = {}) {
 /** Sınama yardımcısı: durumu sıfırla */
 export function _resetI18n() {
   lang = SOURCE_LANG; outLangResolver = null; outLangFixed = null; listeners.clear();
+  LANGS.length = 0; LANGS.push(...LANGS_INITIAL.map((l) => ({ ...l })));
   for (const o of [catalogs, loaders, loaded]) for (const k of Object.keys(o)) delete o[k];
 }

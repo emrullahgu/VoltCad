@@ -8,6 +8,7 @@
   "Yeniden yükle": "Reload",
   "Dil değişikliği uygulama yeniden başlatıldığında uygulanır.": "The language change takes effect when the application restarts.",
   "Dil değişikliği uygulama yeniden başlatıldığında uygulanır. Önce çiziminizi kaydedin.": "The language change takes effect when the application restarts. Save your drawing first.",
+  "Arayüz dili yeniden başlatıldığında uygulanır. Çıktı dili ayarını korumak için önce çizimi kaydedin.": "The interface language takes effect when the application restarts. Save the drawing first to keep the output language setting.",
 
   "Tamam": "OK",
   "İptal": "Cancel",
