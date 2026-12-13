@@ -221,7 +221,8 @@ print(json.dumps({"errors": [str(x.message) for x in a.errors], "dims": sorted(d
   assert.equal(g2.lines, 0, 'ölçü patlatılmamalı');
 });
 
-test('PDF çizim çıktısı: model (1:100) ve pafta (antet + görünüm penceresi) hatasız', { skip: !poppler && 'poppler yok' }, async () => {
+// PDF başlığı ve sayfa sayısı saf JS ile her ortamda; pdftotext ayrıştırması yalnız poppler varken.
+test('PDF çizim çıktısı: model (1:100) ve pafta (antet + görünüm penceresi) hatasız', async (t) => {
   const { doc } = kitchenSink();
   const m = await plotPdf(doc, { window: doc.extents(false), paper: 'A3', landscape: true, scaleN: null, mono: false, lineMm: 0.18, useLw: true, title: { project: 'Entegrasyon', drawing: 'Her şey' } });
   const L = doc.layouts[0];
@@ -232,8 +233,9 @@ test('PDF çizim çıktısı: model (1:100) ve pafta (antet + görünüm pencere
     assert.equal(Buffer.from(bytes.slice(0, 5)).toString('latin1'), '%PDF-');
     assert.equal(pdfPageInfo(bytes).count, 1);
     if (hasPdfinfo()) assert.match(execFileSync('pdfinfo', [f], { stdio: ['ignore', 'pipe', 'pipe'] }).toString(), /Pages:\s+1/);
-    execFileSync('pdftotext', [f, '-'], { stdio: ['ignore', 'pipe', 'pipe'] }); // ayrıştırma hatası fırlatır
+    if (poppler) execFileSync('pdftotext', [f, '-'], { stdio: ['ignore', 'pipe', 'pipe'] }); // ayrıştırma hatası fırlatır
   }
+  if (!poppler) { t.skip('poppler yok: metin denetimleri atlandı (sayfa sayısı denetlendi)'); return; }
   const txt = execFileSync('pdftotext', [path.join(tmp, 'model.pdf'), '-']).toString();
   assert.ok(txt.includes('Şalter odası'), 'stilli yazı PDF metninde');
 });
