@@ -9,13 +9,14 @@ import { transformEntity } from '../document.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
 import { GRIP_MODE_NAMES, nextGripMode, gripModeOf, gripModeMatrix, stretchGripEntity } from '../gripedit.js';
+import { t, tn } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerCommand(['OSNAP', 'OS', 'DSETTINGS', 'DS', 'SE', 'DDOSNAP', 'NESNEYAKALAMA', 'YAKALAMA'], 'osnapdlg');
 registerAction('osnapdlg', () => openSettings());
 registerCommand(['-OSNAP', '-OS', '-YAKALAMA'], 'osnapcmd');
 registerAction('osnapcmd', (ed) => osnapCmd(ed));
-registerMenuItem({ label: 'Nesne yakalama ayarları', kbd: 'OSNAP', run: () => openSettings() });
+registerMenuItem({ label: t('Nesne yakalama ayarları'), kbd: 'OSNAP', run: () => openSettings() });
 
 // ---------------- Durum ----------------
 const PREF_KEY = 'voltcad.osnap';
@@ -65,7 +66,7 @@ function init() {
   const prevCur = H.app.onCursor;
   H.app.onCursor = (c, snap) => {
     prevCur?.(c, snap);
-    if (snap && S.EXTRA_KINDS.includes(snap.k)) { const el = document.getElementById('stSnap'); if (el) el.textContent = S.SNAP_NAMES[snap.k] + (snap.deferred ? ' (ertelenmiş)' : ''); }
+    if (snap && S.EXTRA_KINDS.includes(snap.k)) { const el = document.getElementById('stSnap'); if (el) el.textContent = S.SNAP_NAMES[snap.k] + (snap.deferred ? t(' (ertelenmiş)') : ''); }
     liveDeferred(ed);
   };
   const prevTool = H.app.onTool;
@@ -89,7 +90,7 @@ function init() {
     e.preventDefault(); openSettings();
   });
   const b = document.querySelector('[data-toggle="osnap"]');
-  if (b) b.title = 'Nesne yakalama (F3) — sağ tık: yakalama türleri (OSNAP)';
+  if (b) b.title = t('Nesne yakalama (F3) — sağ tık: yakalama türleri (OSNAP)');
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
 
@@ -179,16 +180,16 @@ function liveDeferred(ed) {
 }
 
 // ---------------- Araç noktası sarmalayıcısı (geçersiz kılma, FROM, M2P, ertelenmiş) ----------------
-function hookTool(ed, t) {
-  if (!t?.onPoint || t.__osnap) return;
-  const op = t.onPoint, ob = t.base;
-  t.__osnap = true;
-  t.onPoint = function (p, e) { return onToolPoint(ed, t, op, p, e); };
-  t.base = function () { if (st.tool === t && st.chain?.type === 'from' && st.chain.stage === 1) return st.chain.base; return ob ? ob.call(t) : undefined; };
+function hookTool(ed, tt) {
+  if (!tt?.onPoint || tt.__osnap) return;
+  const op = tt.onPoint, ob = tt.base;
+  tt.__osnap = true;
+  tt.onPoint = function (p, e) { return onToolPoint(ed, tt, op, p, e); };
+  tt.base = function () { if (st.tool === tt && st.chain?.type === 'from' && st.chain.stage === 1) return st.chain.base; return ob ? ob.call(tt) : undefined; };
 }
 
-function onToolPoint(ed, t, op, p, e) {
-  if (st.tool !== t || !p) return op.call(t, p, e);
+function onToolPoint(ed, tt, op, p, e) {
+  if (st.tool !== tt || !p) return op.call(tt, p, e);
   const picked = p[0] === ed.cursor[0] && p[1] === ed.cursor[1];
   const snap = picked && ed.snap && ed.snap.x === p[0] && ed.snap.y === p[1] ? ed.snap : null;
   let newDeferred = false;
@@ -196,8 +197,8 @@ function onToolPoint(ed, t, op, p, e) {
     const ov = st.ov;
     setOv(ed, null);
     if (picked && ov !== 'none' && snap?.k !== ov) {
-      ed.app.message(`${S.SNAP_NAMES[ov]} noktası bulunamadı — geçersiz nokta`, true);
-      ed.app.prompt(st.chain ? chainPrompt(t) : t.prompt);
+      ed.app.message(t('{v} noktası bulunamadı — geçersiz nokta', { v: S.SNAP_NAMES[ov] }), true);
+      ed.app.prompt(st.chain ? chainPrompt(tt) : tt.prompt);
       return undefined;
     }
     if (snap?.deferred && !st.chain) { st.deferred = { k: snap.k, sh: snap.def, pick: [p[0], p[1]], ref: p }; newDeferred = true; }
@@ -205,10 +206,10 @@ function onToolPoint(ed, t, op, p, e) {
   if (st.chain) {
     const c = st.chain;
     if (c.type === 'from') {
-      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(t)); ed.r.request(); return undefined; }
+      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
       st.chain = null;
     } else {
-      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(t)); ed.r.request(); return undefined; }
+      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
       st.chain = null;
       const m = S.midBetween(c.p1, p);
       p = [m[0], m[1]];
@@ -220,28 +221,28 @@ function onToolPoint(ed, t, op, p, e) {
     const a = snap?.pair || S.resolveDeferred(d, p);
     d.ref[0] = a[0]; d.ref[1] = a[1];
   }
-  ed.app.prompt(t.prompt);
-  const r = op.call(t, p, e);
-  if (newDeferred && st.tool === ed.tool) ed.app.message(`Ertelenmiş ${S.SNAP_NAMES[st.deferred.k].toLowerCase()} — sonraki noktayla çözülecek`);
+  ed.app.prompt(tt.prompt);
+  const r = op.call(tt, p, e);
+  if (newDeferred && st.tool === ed.tool) ed.app.message(t('Ertelenmiş {v} — sonraki noktayla çözülecek', { v: S.SNAP_NAMES[st.deferred.k].toLowerCase() }));
   return r;
 }
 
-function chainPrompt(t) {
+function chainPrompt(tt) {
   const c = st.chain;
-  if (!c) return t.prompt;
-  if (c.type === 'from') return c.stage === 0 ? `FROM — Baz noktası (${t.prompt})` : 'FROM — <Öteleme>: @dx,dy veya @uzunluk<açı yazın ya da nokta seçin';
-  return c.stage === 0 ? `M2P — Orta noktanın ilk noktası (${t.prompt})` : 'M2P — Orta noktanın ikinci noktası';
+  if (!c) return tt.prompt;
+  if (c.type === 'from') return c.stage === 0 ? t('FROM — Baz noktası ({prompt})', { prompt: tt.prompt }) : t('FROM — <Öteleme>: @dx,dy veya @uzunluk<açı yazın ya da nokta seçin');
+  return c.stage === 0 ? t('M2P — Orta noktanın ilk noktası ({prompt})', { prompt: tt.prompt }) : t('M2P — Orta noktanın ikinci noktası');
 }
 
 function startOverride(ed, o) {
   sync(ed);
-  const t = ed.tool;
-  if (!t?.onPoint) return false;
-  hookTool(ed, t);
-  if (o.chain) { st.chain = { type: o.chain, stage: 0 }; setOv(ed, null); ed.app.prompt(chainPrompt(t)); }
+  const tt = ed.tool;
+  if (!tt?.onPoint) return false;
+  hookTool(ed, tt);
+  if (o.chain) { st.chain = { type: o.chain, stage: 0 }; setOv(ed, null); ed.app.prompt(chainPrompt(tt)); }
   else {
     setOv(ed, o.none ? 'none' : o.kind);
-    ed.app.prompt(`[${o.none ? 'NONE — yakalama yok' : `${S.SNAP_ABBR[o.kind]} — ${S.SNAP_NAMES[o.kind]}`}] ${st.chain ? chainPrompt(t) : t.prompt}`);
+    ed.app.prompt(`[${o.none ? t('NONE — yakalama yok') : `${S.SNAP_ABBR[o.kind]} — ${S.SNAP_NAMES[o.kind]}`}] ${st.chain ? chainPrompt(tt) : tt.prompt}`);
   }
   if (ed.cursorScreen) { ed.updateCursor(...ed.cursorScreen); ed.app.onCursor?.(ed.cursor, ed.snap); }
   ed.r.requestOverlay();
@@ -284,7 +285,7 @@ function drawGlyph(ctx, r, s) {
   ctx.strokeStyle = GREEN; ctx.lineWidth = 2; ctx.beginPath(); S.glyphPath(ctx, s.k, x, y, 6); ctx.stroke();
   if (s.deferred) { ctx.fillStyle = GREEN; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.fillText('…', x + 8, y - 4); }
   // ipucu (AutoCAD yakalama ipucu) — sol altta: uzunluk etiketi (sağ alt) ve DYN kutusuyla (sağ üst) çakışmaz
-  const txt = (S.SNAP_NAMES[s.k] || s.k) + (s.deferred ? ' (ertelenmiş)' : '');
+  const txt = (S.SNAP_NAMES[s.k] || s.k) + (s.deferred ? t(' (ertelenmiş)') : '');
   ctx.font = '11px system-ui, sans-serif';
   const w = ctx.measureText(txt).width + 8, tx = Math.max(2, x - w - 10);
   ctx.fillStyle = 'rgba(20,24,30,.82)'; ctx.fillRect(tx, y + 10, w, 16);
@@ -354,9 +355,9 @@ function glyphCanvas(k) {
 // ---------------- Shift+sağ tık menüsü ----------------
 const menu = { el: null };
 const MENU_ITEMS = [
-  ['from', 'Bazdan', 'FROM'], ['m2p', 'İki nokta ortası', 'M2P'], '-',
+  ['from', t('Bazdan'), 'FROM'], ['m2p', t('İki nokta ortası'), 'M2P'], '-',
   ['end'], ['mid'], ['int'], ['app'], ['ext'], '-', ['center'], ['quad'], ['tan'], '-', ['per'], ['par'], ['node'], ['ins'], ['nea'], '-',
-  ['none', 'Yok', 'NONE'], '-', ['settings', 'Nesne yakalama ayarları…', 'OSNAP'],
+  ['none', t('Yok'), 'NONE'], '-', ['settings', t('Nesne yakalama ayarları…'), 'OSNAP'],
 ];
 function showMenu(H, ev) {
   const ed = H.editor, { h } = H;
@@ -413,19 +414,19 @@ function openSettings() {
       ed.osmode = m;
       setOsnapOn(H, on.checked);
       resolve(m); close();
-      H.toast(`Nesne yakalama ${ed.osnap ? 'açık' : 'kapalı'} — OSMODE ${m}`);
+      H.toast(t('Nesne yakalama {v} — OSMODE {m}', { v: ed.osnap ? t('açık') : t('kapalı'), m }));
     };
     f.append(
-      h('h2', {}, 'Nesne yakalama (OSNAP)'),
-      h('label', { class: 'vc-osn-on' }, on, 'Nesne yakalama açık (F3)'),
+      h('h2', {}, t('Nesne yakalama (OSNAP)')),
+      h('label', { class: 'vc-osn-on' }, on, t('Nesne yakalama açık (F3)')),
       grid,
-      h('p', { class: 'muted' }, 'Tek seferlik: nokta istenirken PER, TAN, NEA, APP, EXT, PAR, END, MID, CEN, INT… ya da M2P, FROM yazın veya Shift+sağ tık menüsünü kullanın. Uzantı ve paralel için uç noktada / çizgi üzerinde kısa süre bekleyin.'),
+      h('p', { class: 'muted' }, t('Tek seferlik: nokta istenirken PER, TAN, NEA, APP, EXT, PAR, END, MID, CEN, INT… ya da M2P, FROM yazın veya Shift+sağ tık menüsünü kullanın. Uzantı ve paralel için uç noktada / çizgi üzerinde kısa süre bekleyin.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => true) }, 'Tümünü seç'),
-        h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => false) }, 'Tümünü temizle'),
-        h('button', { class: 'btn', type: 'button', onclick: () => setAll((k) => !!(S.DEFAULT_OSMODE & S.OSMODE_BITS[k])) }, 'Varsayılan'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, 'Tamam')),
+        h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => true) }, t('Tümünü seç')),
+        h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => false) }, t('Tümünü temizle')),
+        h('button', { class: 'btn', type: 'button', onclick: () => setAll((k) => !!(S.DEFAULT_OSMODE & S.OSMODE_BITS[k])) }, t('Varsayılan')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, t('Tamam'))),
     );
   });
 }
@@ -434,19 +435,19 @@ function openSettings() {
 async function osnapCmd(ed) {
   const H = getHost();
   let s;
-  try { s = await ed.ask('string', `-OSNAP — Yakalama türleri (ör. END,MID,INT,PER) veya NONE <${[...S.maskKinds(st.mask)].map((k) => S.SNAP_ABBR[k]).join(',') || 'NONE'}>`); } catch { return; }
+  try { s = await ed.ask('string', t('-OSNAP — Yakalama türleri (ör. END,MID,INT,PER) veya NONE <{v}>', { v: [...S.maskKinds(st.mask)].map((k) => S.SNAP_ABBR[k]).join(',') || 'NONE' })); } catch { return; }
   if (s == null || !String(s).trim()) return;
   const m = S.parseModeList(s);
-  if (m == null) { ed.app.message('Tanınmayan yakalama türü: ' + s, true); return; }
-  if (m === 0) { setOsnapOn(H, false); ed.app.message('Nesne yakalama kapatıldı'); return; }
+  if (m == null) { ed.app.message(t('Tanınmayan yakalama türü: {s}', { s }), true); return; }
+  if (m === 0) { setOsnapOn(H, false); ed.app.message(t('Nesne yakalama kapatıldı')); return; }
   ed.osmode = m;
   setOsnapOn(H, true);
-  ed.app.message(`Sürekli yakalama: ${[...S.maskKinds(m)].map((k) => S.SNAP_ABBR[k]).join(', ')} (OSMODE ${m})`);
+  ed.app.message(t('Sürekli yakalama: {v} (OSMODE {m})', { v: [...S.maskKinds(m)].map((k) => S.SNAP_ABBR[k]).join(', '), m }));
 }
 
 // ---------------- Tutamaç mod döngüsü ----------------
-const GRIP_ASK = { stretch: 'Esnetme noktası', move: 'Taşıma noktası', rotate: 'Dönme açısı (derece yazın veya nokta seçin)', scale: 'Ölçek çarpanı (yazın veya nokta seçin)', mirror: 'Ayna ekseninin ikinci noktası' };
-const GRIP_LABEL = { stretch: 'esnet', move: 'taşı', rotate: 'döndür', scale: 'ölçekle', mirror: 'aynala' };
+const GRIP_ASK = { stretch: t('Esnetme noktası'), move: t('Taşıma noktası'), rotate: t('Dönme açısı (derece yazın veya nokta seçin)'), scale: t('Ölçek çarpanı (yazın veya nokta seçin)'), mirror: t('Ayna ekseninin ikinci noktası') };
+const GRIP_LABEL = { stretch: t('esnet'), move: t('taşı'), rotate: t('döndür'), scale: t('ölçekle'), mirror: t('aynala') };
 
 function startGripMode(H, g) {
   const ed = H.editor, doc = ed.doc;
@@ -463,35 +464,35 @@ function startGripMode(H, g) {
     if (g.k === 'move') { transformEntity(e, [1, 0, 0, 1, q[0] - g.x, q[1] - g.y]); return e; }
     return stretchGripEntity(e, g.k, q) ? e : null;
   };
-  const upd = () => ed.setPrompt(`** ${GRIP_MODE_NAMES[gs.mode]}${gs.copy ? ' (çoklu kopya)' : ''} ** ${gs.pickBase ? 'Baz noktası' : GRIP_ASK[gs.mode]} [Baz nokta (B) / Kopya (C) / Çıkış (X)] — Boşluk/Enter: sonraki mod`);
+  const upd = () => ed.setPrompt(t('** {v}{v2} ** {v3} [Baz nokta (B) / Kopya (C) / Çıkış (X)] — Boşluk/Enter: sonraki mod', { v: GRIP_MODE_NAMES[gs.mode], v2: gs.copy ? t(' (çoklu kopya)') : '', v3: gs.pickBase ? t('Baz noktası') : GRIP_ASK[gs.mode] }));
   const exit = (msg) => { ed.finishTool(msg); ed.selectionChanged(); };
   const apply = (p, opts) => {
     if (gs.mode === 'stretch') {
       if (!p) return;
       if (gs.copy) {
         const e = stretched(p);
-        if (!e) { ed.app.message('Bu noktayla esnetilemez', true); return; }
+        if (!e) { ed.app.message(t('Bu noktayla esnetilemez'), true); return; }
         delete e.handle;
-        doc.addEntities('Tutamaç: esnet (kopya)', [e]); gs.copies++;
-        ed.app.message(`${gs.copies}. kopya oluşturuldu — Enter: bitir`); ed.r.request();
+        doc.addEntities(t('Tutamaç: esnet (kopya)'), [e]); gs.copies++;
+        ed.app.message(t('{copies}. kopya oluşturuldu — Enter: bitir', { copies: gs.copies })); ed.r.request();
         return;
       }
       ed.applyGrip(g, target(p));
-      exit('Tutamaç: esnetildi — geri almak için Ctrl+Z');
+      exit(t('Tutamaç: esnetildi — geri almak için Ctrl+Z'));
       return;
     }
     const M = gripModeMatrix(gs.mode, gs.base, p || gs.base, opts || {});
-    if (!M) { ed.app.message('Geçersiz nokta/değer (sıfır çarpan veya çakışık ayna ekseni)', true); return; }
-    const label = `Tutamaç: ${GRIP_LABEL[gs.mode]}`;
+    if (!M) { ed.app.message(t('Geçersiz nokta/değer (sıfır çarpan veya çakışık ayna ekseni)'), true); return; }
+    const label = t('Tutamaç: {v}', { v: GRIP_LABEL[gs.mode] });
     if (gs.copy) {
       doc.transformIds(`${label} (kopya)`, ids, M, true); gs.copies++;
-      ed.app.message(`${gs.copies}. kopya oluşturuldu — Enter: bitir`); ed.r.request();
+      ed.app.message(t('{copies}. kopya oluşturuldu — Enter: bitir', { copies: gs.copies })); ed.r.request();
       return;
     }
     doc.transformIds(label, ids, M, false);
-    exit(`${ids.length} nesne: ${GRIP_LABEL[gs.mode]} — geri almak için Ctrl+Z`);
+    exit(tn('{n} nesne: {v} — geri almak için Ctrl+Z', ids.length, { v: GRIP_LABEL[gs.mode] }));
   };
-  const t = {
+  const tt = {
     name: 'gripmode', prompt: '', pts: [],
     base: () => (gs.pickBase ? null : gs.base),
     get skipSnapIds() { return gs.mode === 'move' && !gs.copy ? moveSkip : null; },
@@ -503,7 +504,7 @@ function startGripMode(H, g) {
       const v = String(s).trim().toLocaleUpperCase('tr-TR');
       if (v === 'B' || v === 'BAZ' || v === 'BASE') { gs.pickBase = true; upd(); return true; }
       if (v === 'C' || v === 'K' || v === 'COPY' || v === 'KOPYA') { gs.copy = !gs.copy; upd(); return true; }
-      if (v === 'X' || v === 'EXIT' || v === 'ÇIKIŞ' || v === 'CIKIS') { exit(gs.copies ? `${gs.copies} kopya oluşturuldu` : ''); return true; }
+      if (v === 'X' || v === 'EXIT' || v === 'ÇIKIŞ' || v === 'CIKIS') { exit(gs.copies ? t('{copies} kopya oluşturuldu', { copies: gs.copies }) : ''); return true; }
       const m = gripModeOf(v);
       if (m) { gs.mode = m; upd(); return true; }
       if (!gs.pickBase && (gs.mode === 'rotate' || gs.mode === 'scale') && /^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(v)) {
@@ -515,7 +516,7 @@ function startGripMode(H, g) {
       return false;
     },
     finish() { // Boşluk / Enter / sağ tık
-      if (gs.copy && gs.copies) { exit(`${gs.copies} kopya oluşturuldu`); return; }
+      if (gs.copy && gs.copies) { exit(t('{copies} kopya oluşturuldu', { copies: gs.copies })); return; }
       gs.mode = nextGripMode(gs.mode); upd();
     },
     preview(ctx, r, c) {
@@ -538,7 +539,7 @@ function startGripMode(H, g) {
     },
   };
   ed.cancel(true);
-  ed.tool = t;
+  ed.tool = tt;
   upd();
   ed.app.onTool?.('gripmode');
   ed.r.request();
