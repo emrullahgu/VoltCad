@@ -246,7 +246,7 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const rows = rep.specs.map((s) => h('details', { open: s.status === 'fail' },
-      h('summary', {}, `${s.status === 'pass' ? '✔' : s.status === 'skip' ? '–' : '✘'} ${s.identifier ? `${s.identifier} ` : ''}${s.name} — ${s.status === 'pass' ? 'GEÇTİ' : s.status === 'skip' ? 'ATLANDI' : 'KALDI'} (${s.passed}/${s.applicable})`),
+      h('summary', {}, `${s.status === 'pass' ? '✔' : s.status === 'skip' ? '–' : '✘'} ${s.identifier ? `${s.identifier} ` : ''}${s.name} — ${s.status === 'pass' ? t('GEÇTİ') : s.status === 'skip' ? t('ATLANDI') : t('KALDI')} (${s.passed}/${s.applicable})`),
       s.note ? h('p', { class: 'muted' }, s.note) : null,
       s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, 'Ad'), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
         ...s.failures.slice(0, 100).map((x) => h('tr', {}, h('td', {}, x.type), h('td', {}, x.name), h('td', {}, x.guid), h('td', {}, x.reasons.join(' · '))))) : null));
