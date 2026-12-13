@@ -201,11 +201,11 @@ function pairsForm(st, coord, onChange) {
       const s = srcs.find((x) => x.key === pin.src);
       if (s) pin.Imax = Math.round(s.I);
       onChange(true);
-    } }, h('option', { value: 'elle', selected: !srcs.some((s) => s.key === pin.src) }, 'elle girilen'), ...srcs.map((s) => h('option', { value: s.key, selected: pin.src === s.key }, s.label)));
+    } }, h('option', { value: 'elle', selected: !srcs.some((s) => s.key === pin.src) }, t('elle girilen')), ...srcs.map((s) => h('option', { value: s.key, selected: pin.src === s.key }, s.label)));
     g.append(h('label', {}, t('Ik maks kaynağı')), srcSel,
-      h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, `Ik maks (3 faz) [A] @ ${p.down.U} kV`), I.num(pin, 'Imax', { min: '0', oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
-      h('label', {}, t('Ik min [A] ve türü')), h('div', { class: 'row' }, I.num(pin, 'Imin', { min: '0', placeholder: t('isteğe bağlı') }), I.sel(pin, 'IminType', [['2F', 'faz-faz'], ['3F', '3 faz']], false)),
-      h('label', { title: t('Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)') }, 'Ik1 faz-toprak [A]'), I.num(pin, 'Ie', { min: '0', placeholder: t('isteğe bağlı') }));
+      h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, t('Ik maks (3 faz) [A] @ {U} kV', { U: p.down.U })), I.num(pin, 'Imax', { min: '0', oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
+      h('label', {}, t('Ik min [A] ve türü')), h('div', { class: 'row' }, I.num(pin, 'Imin', { min: '0', placeholder: t('isteğe bağlı') }), I.sel(pin, 'IminType', [['2F', t('faz-faz')], ['3F', t('3 faz')]], false)),
+      h('label', { title: t('Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)') }, t('Ik1 faz-toprak [A]')), I.num(pin, 'Ie', { min: '0', placeholder: t('isteğe bağlı') }));
     wrap.append(h('div', { style: 'border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px' },
       h('div', { style: 'font-size:12px;font-weight:700' }, h('span', { 'data-pairname': p.down.id }, pairName(p)), h('span', { class: 'muted', style: 'font-weight:400', 'data-conn': p.down.id }, ` (${connText(p)})`)), g));
   }
@@ -372,7 +372,7 @@ function openEditor() {
       persist(); reload();
       H.toast(t('Örnek yüklendi — ayarlar yalnız gösterim amaçlıdır'));
     };
-    f.append(h('h2', {}, 'OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112'),
+    f.append(h('h2', {}, t('OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112')),
       holder,
       h('p', { class: 'note', style: 'max-height:9vh;overflow:auto' }, t(NOTE)),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
@@ -395,7 +395,7 @@ function openEditor() {
 
 registerCommand(['KORUMA', 'ROLEKOORD', 'RÖLEKOORD', 'MVPROT', 'RELAYCOORD'], 'mvprot');
 registerAction('mvprot', () => { openEditor(); });
-registerMenuItem({ label: 'OG/AG koruma koordinasyonu (IEC 60255-151)…', kbd: 'KORUMA', run: () => getHost().editor.run('KORUMA') });
+registerMenuItem({ label: t('OG/AG koruma koordinasyonu (IEC 60255-151)…'), kbd: 'KORUMA', run: () => getHost().editor.run('KORUMA') });
 
 // ---------------------------------------------------------------- çizime yerleştirme aracı
 registerTool('mvprotplace', (ed) => {
@@ -499,7 +499,7 @@ function renderCalc() {
     h('p', { class: 'note' }, t(NOTE)));
   return box;
 }
-registerCalc({ key: 'mvprot', label: 'OG/AG koruma koordinasyonu (IEC 60255-151)', render: renderCalc });
+registerCalc({ key: 'mvprot', label: t('OG/AG koruma koordinasyonu (IEC 60255-151)'), render: renderCalc });
 
 // ---------------------------------------------------------------- elektrik hesap raporu
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
@@ -512,7 +512,7 @@ registerReportSection((D, ctx = {}) => {
   if (!st?.report) return;
   const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const coord = coordinate(st);
-  D.heading('OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112', 2);
+  D.heading(tOut('OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112'), 2);
   D.kv([
     [tOut('Gerilim tabanı'), `${f(+st.Ubase, 3)} kV (I_taban = I · U / U_taban)`],
     ['CTI', tOut('{cti} s (proje kabulü)', { cti: f(coord.cti, 3) })],
@@ -522,12 +522,12 @@ registerReportSection((D, ctx = {}) => {
   for (const d of st.devices) {
     if (d.kind === 'relay') {
       const { stages } = relayStages(d);
-      rows.push([d.name, tOut('Röle, {U} kV{v2}', { U: f(+d.U, 3), v2: d.setMode === 'sec' ? `, AT ${d.ct.p}/${d.ct.s}` : '' }), stages.map((s) => stageText(s, f)).join('; ') || '—']);
+      rows.push([d.name, tOut('Röle, {U} kV{ct}', { U: f(+d.U, 3), ct: d.setMode === 'sec' ? `, AT ${d.ct.p}/${d.ct.s}` : '' }), stages.map((s) => stageText(s, f)).join('; ') || '—']);
     } else if (d.kind === 'trafo') {
       const c = trafoCalc(d);
-      rows.push([d.name, tOut('Trafo') + (d.conn === 'Dyn' ? ' Dyn' : ''), c ? `${f(c.Sr * 1000, 0)} kVA, ${f(c.U1, 3)}/${f(c.U2, 3)} kV, uk %${f(c.uk, 2)}; Ir1 ${f(c.Ir1, 2)} A; I = U1/(√3·(Zt+Zs)) = ${f(c.Ith1, 1)} A (${f(c.tk, 2)} s, IEC 60076-5)${c.inrush ? tOut('; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)', { k: f(c.inrush.k, 1), I: f(c.inrush.I, 1), t: f(c.inrush.t, 2) }) : ''}` : 'eksik veri']);
+      rows.push([d.name, tOut('Trafo') + (d.conn === 'Dyn' ? ' Dyn' : ''), c ? `${f(c.Sr * 1000, 0)} kVA, ${f(c.U1, 3)}/${f(c.U2, 3)} kV, uk %${f(c.uk, 2)}; Ir1 ${f(c.Ir1, 2)} A; I = U1/(√3·(Zt+Zs)) = ${f(c.Ith1, 1)} A (${f(c.tk, 2)} s, IEC 60076-5)${c.inrush ? tOut('; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)', { k: f(c.inrush.k, 1), I: f(c.inrush.I, 1), t: f(c.inrush.t, 2) }) : ''}` : tOut('eksik veri')]);
     } else if (d.kind === 'lvcb') {
-      rows.push([d.name, `AG kesici, ${f(+d.U, 3)} kV`, d.type === 'MCCB' ? `MCCB In ${f(+d.In, 0)} A, Ii ${f(+d.Ii, 0)} A (±%20, IEC 60947-2)${+d.tb > 0 ? tOut(', ani bölge açma ≤ {tb} s (üretici)', { tb: f(+d.tb, 3) }) : ''}` : tOut('MCB {curve}{In} (IEC 60898-1 standart noktaları)', { curve: d.curve, In: d.In })]);
+      rows.push([d.name, tOut('AG kesici, {U} kV', { U: f(+d.U, 3) }), d.type === 'MCCB' ? `MCCB In ${f(+d.In, 0)} A, Ii ${f(+d.Ii, 0)} A (±%20, IEC 60947-2)${+d.tb > 0 ? tOut(', ani bölge açma ≤ {tb} s (üretici)', { tb: f(+d.tb, 3) }) : ''}` : tOut('MCB {curve}{In} (IEC 60898-1 standart noktaları)', { curve: d.curve, In: d.In })]);
     } else rows.push([d.name, tOut('Nokta tablosu, {U} kV', { U: f(+d.U, 3) }), tOut('toplam açma: {v1} nokta{v2} (kullanıcı/üretici verisi)', { v1: String(d.ptsMax || '').split(/\n/).filter((x) => x.trim()).length, v2: d.ptsMin ? tOut('; en erken: {v1} nokta', { v1: String(d.ptsMin).split(/\n/).filter((x) => x.trim()).length }) : '' })]);
   }
   D.table([{ t: tOut('Cihaz'), w: 18 }, { t: tOut('Tür'), w: 20 }, { t: tOut('Ayarlar / veriler'), w: 62 }], rows, { pt: 7.2 });

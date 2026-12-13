@@ -16,7 +16,7 @@ import {
 } from '../netgraph.js';
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
-import { t, tOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, numLocale } from '../i18n.js';
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
 // çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -277,7 +277,7 @@ async function impactDialog() {
       h('table', { class: 'count-table' }, h('tbody', {},
         h('tr', {}, td(t('Açılacak şalter')), td(b ? nodeLabel(G, b) : '—')),
         h('tr', {}, td(t('Enerjisi kesilecek bağlı yük')), td(h('b', {}, kw(R.alreadyOff ? R.total.kW : A.kW)))),
-        h('tr', {}, td(t('Yük sembolü')), td(t('{n} adet', { n: R.alreadyOff ? R.total.n : A.n }))),
+        h('tr', {}, td(t('Yük sembolü')), td(tn('{n} adet', R.alreadyOff ? R.total.n : A.n))),
         h('tr', {}, td(t('Devre')), td(String((R.alreadyOff ? R.total : A).circuits.length))),
         h('tr', {}, td(t('Pano')), td((R.alreadyOff ? R.total : A).panels.join(', ') || '—')),
         h('tr', {}, td(t('Pafta')), td((R.alreadyOff ? R.total : A).sheets.join(', ') || '—')))),
@@ -332,7 +332,7 @@ async function listDialog() {
         h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Durum'), t('Bağlı yük kW'), t('Sembol'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
       h('p', { class: 'note' }, t('Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, t('Bulgular ({error} hata, {warning} uyarı)', { error: cnt.error, warning: cnt.warning })),
+        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, t('Bulgular ({errors}, {warnings})', { errors: tn('{n} hata', cnt.error), warnings: tn('{n} uyarı', cnt.warning) })),
         sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_salter_simulasyonu.csv`, impactCsv(G, { title: tOut('Şalteri aç simülasyonu — enerjisiz kalanlar'), summary: sim.deenergized, open: [...S.open] })) }, t('Simülasyon CSV')) : '',
         sim ? h('button', { class: 'btn', type: 'button', disabled: !liveIds(sim.deenergized.refs).length, onclick: () => { end(); selectRefs(sim.deenergized.refs, t('enerjisiz kalanlar')); } }, t('Enerjisizleri seç')) : '',
         S.open.size ? h('button', { class: 'btn', type: 'button', onclick: () => { S.open.clear(); refresh(); reopen(); } }, t('Tümünü kapat')) : '',
@@ -374,10 +374,10 @@ async function issuesDialog() {
             } }, off ? t('Geri al') : t('Yok say'))));
     });
     f.append(
-      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? t('{error} hata, {warning} uyarı, {info} bilgi', { error: cnt.error, warning: cnt.warning, info: cnt.info }) : t('sorun yok') })),
+      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info)].join(', ') : t('sorun yok') })),
       list.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
         : h('p', { class: 'muted' }, t('Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.')),
-      h('p', { class: 'note' }, t('Grafik: {panels} pano, {circuits} devre, {loads} yük sembolü, {nets} linye neti (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { panels: [...G.nodes.values()].filter((n) => n.kind === 'panel').length, circuits: [...G.nodes.values()].filter((n) => n.kind === 'circuit').length, loads: [...G.nodes.values()].filter((n) => n.kind === 'load').length, nets: G.nets.length, tol: nf(G.tol, 6) })),
+      h('p', { class: 'note' }, t('Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { counts: [tn('{n} pano', [...G.nodes.values()].filter((n) => n.kind === 'panel').length), tn('{n} devre', [...G.nodes.values()].filter((n) => n.kind === 'circuit').length), tn('{n} yük sembolü', [...G.nodes.values()].filter((n) => n.kind === 'load').length), tn('{n} linye neti', G.nets.length)].join(', '), tol: nf(G.tol, 6) })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter ağacı')),
         h('button', { class: 'btn', type: 'button', title: t('Tüm kural bulgularını MESAJLAR paletinde göster'), onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),

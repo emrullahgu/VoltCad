@@ -549,7 +549,10 @@
   "Açılacak şalter": "Breaker to open",
   "Enerjisi kesilecek bağlı yük": "Connected load to be de-energized",
   "Yük sembolü": "Load symbols",
-  "{n} adet": "{n} pcs",
+  "{n} adet": {
+    "one": "{n} pc",
+    "other": "{n} pcs"
+  },
   "Pafta": "Sheet",
   "Etkilenen devreler": "Affected circuits",
   "Etkilenen devre yok.": "No affected circuits.",
@@ -573,7 +576,6 @@
   "Tüm şalterler kapalı. \"Aç\" ile bir şalteri simülasyonda açın; enerjisiz kalan yükler çizimde kırmızı gösterilir.": "All breakers are closed. Use \"Open\" to open a breaker in the simulation; de-energized loads are shown red in the drawing.",
   "Bağlı yük kW": "Connected load kW",
   "Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).": "Connected load: installed power of the circuits downstream of the breaker (drawing ΣGUC, or schedule P for circuits without symbols); no diversity factor applied. De-energized: elements not reachable from the source through closed breakers (pandapower unsupplied_buses method).",
-  "Bulgular ({error} hata, {warning} uyarı)": "Findings ({error} errors, {warning} warnings)",
   "Şalteri aç simülasyonu — enerjisiz kalanlar": "Open breaker simulation — de-energized elements",
   "Simülasyon CSV": "Simulation CSV",
   "enerjisiz kalanlar": "de-energized elements",
@@ -587,10 +589,8 @@
   "kural motoru yüklenemedi": "rule engine could not be loaded",
   "Yok sayma: {message}": "Ignore: {message}",
   "Bağlantı denetimi — {summary}": "Connectivity check — {summary}",
-  "{error} hata, {warning} uyarı, {info} bilgi": "{error} errors, {warning} warnings, {info} info",
   "sorun yok": "no issues",
   "Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.": "All loads are connected to a source; no loops, driver conflicts or orphan symbols.",
-  "Grafik: {panels} pano, {circuits} devre, {loads} yük sembolü, {nets} linye neti (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre \"sürücü çakışması\"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Graph: {panels} panels, {circuits} circuits, {loads} load symbols, {nets} feeder nets (connection tolerance {tol} units). Driver priority: source > transformer > panel busbar > circuit; two different circuits on the same net are a \"driver conflict\" (KiCad CONNECTION_GRAPH method). Findings are the same as the rule engine's \"net\" pack (MESAJLAR / KURALDENETIM).",
   "Şalter ağacı": "Breaker tree",
   "Tüm kural bulgularını MESAJLAR paletinde göster": "Show all rule findings in the MESAJLAR palette",
   "İşlem günlüğü (1 açık, 0 kapalı)": "Operation journal (1 on, 0 off)",
@@ -606,9 +606,6 @@
   "\"{name}\" başka bir çizime ({fileName}) ait. Yine de bu çizime uygulansın mı? UID'ler eşleşmeyeceği için çizim büyük ölçüde değişir.": "\"{name}\" belongs to another drawing ({fileName}). Apply it to this drawing anyway? Since the UIDs will not match, the drawing will change substantially.",
   "adsız": "untitled",
   "+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}": "+{add} to add, ~{mod} to change, −{del} to delete{layers}{blocks}{vars}",
-  ", {layers} katman": ", {layers} layers",
-  ", {blocks} blok": ", {blocks} blocks",
-  ", {vars} değişken": ", {vars} variables",
   "Sürümü geri yükle": "Restore version",
   "\"{name}\" ({date}) geri yüklenecek: {sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.{note}": "\"{name}\" ({date}) will be restored: {sum}. This is applied as a change and can be undone with U / Ctrl+Z.{note}",
   " Not: {scope} geri yüklenmez.": " Note: {scope} will not be restored.",
@@ -621,7 +618,6 @@
   "Önizleme: \"{name}\" — camgöbeği: sürümdeki hâli ({changed} değişmiş, {removed} sonradan silinmiş), kırmızı çerçeve: sonradan eklenen/değişen ({added} yeni). Çizim değişmedi.": "Preview: \"{name}\" — cyan: state in the version ({changed} changed, {removed} deleted since), red frame: added/changed since ({added} new). The drawing is unchanged.",
   "Sürümler okunamadı: {message}": "Could not read versions: {message}",
   "Sürüm kaydedildi: {name} ({bytes})": "Version saved: {name} ({bytes})",
-  "{user} · {count} nesne · {layers} katman · {bytes}{enc}{other}": "{user} · {count} objects · {layers} layers · {bytes}{enc}{other}",
   "başka çizim": "other drawing",
   "Önizlemeyi kapat": "Close preview",
   "Kaplamayı kaldır": "Remove overlay",
@@ -640,7 +636,10 @@
   "Ayrıntı için tıklayın": "Click for details",
   "{time} · oturum {session}{truncated}\n{det}{more}": "{time} · session {session}{truncated}\n{det}{more}",
   " · işlem listesi kırpıldı": " · operation list truncated",
-  "\n… (+{n} işlem)": "\n… (+{n} operations)",
+  "\n… (+{n} işlem)": {
+    "one": "\n… (+{n} operation)",
+    "other": "\n… (+{n} operations)"
+  },
   "Adlandırılmış sürümler": "Named versions",
   "Tarayıcı depolaması kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "Browser storage is unavailable: versions and the journal are kept for this session only.",
   "Sürüm kaydet": "Save version",
@@ -659,15 +658,16 @@
   "Bu çizimin kalıcı günlüğünü sil": "Delete this drawing's persistent journal",
   "Günlüğü temizle": "Clear journal",
   "Bu çizimin işlem günlüğü (kalıcı kayıtlar dahil) silinsin mi? Sürümler ve geri alma geçmişi etkilenmez. Bu işlem geri alınamaz.": "Delete this drawing's operation journal (including persistent records)? Versions and undo history are not affected. This cannot be undone.",
-  "Günlük temizlendi ({n} kayıt parçası)": "Journal cleared ({n} record chunks)",
-  "{length} girdi{shown} · kullanıcı: {user}{error}": "{length} entries{shown} · user: {user}{error}",
+  "Günlük temizlendi ({n} kayıt parçası)": {
+    "one": "Log cleared ({n} record chunk)",
+    "other": "Log cleared ({n} record chunks)"
+  },
   " (son {length} gösteriliyor)": " (showing last {length})",
   " · yazma hatası: {message}": " · write error: {message}",
   "Açıklama (isteğe bağlı)": "Description (optional)",
   "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (tarayıcı/uygulama deposunda) saklanır.": "A version is a compressed snapshot of the drawing and is stored on this computer (in browser/app storage).",
   "Geçmiş": "History",
   "Adlandırılmış sürüm kaydet": "Save named version",
-  "Sürüm kaydedildi: {name} — {count} nesne, {bytes}{note}": "Version saved: {name} — {count} objects, {bytes}{note}",
   " (yalnız bu oturum)": " (this session only)",
   "Sürüm kaydedilemedi: {message}": "Could not save version: {message}",
   "Sürüm kaydet…": "Save version…",
@@ -692,12 +692,9 @@
   "{label}: değişiklik yok": "{label}: no changes",
   "\"{name}\" katman durumu yok": "No layer state \"{name}\"",
   "Katman durumu: {name}": "Layer state: {name}",
-  "{length} katman çizimde yok": "{length} layers not in the drawing",
   "geçerli katman \"{keptThawed}\" dondurulmadı": "current layer \"{keptThawed}\" was not frozen",
-  "\"{name}\" geri yüklendi — {length} katman değişti{notes}": "\"{name}\" restored — {length} layers changed{notes}",
   "Hazır durum yok: {key}": "No preset state: {key}",
   "Hazır durum: {name}": "Preset state: {name}",
-  "{name}: {length} katman değişti{note}": "{name}: {length} layers changed{note}",
   " (geçerli katman \"{keptThawed}\" dondurulmadı)": " (current layer \"{keptThawed}\" was not frozen)",
   "Katman filtresi (özellik / grup)": "Layer filter (property / group)",
   "Tüm katmanlar": "All layers",
@@ -709,7 +706,6 @@
   "Hazır elektrik durumları": "Electrical preset states",
   "Kayıtlı durumlar": "Saved states",
   "Katman durumları yöneticisi…": "Layer states manager…",
-  "Filtre: {shown}/{size} katman": "Filter: {shown}/{size} layers",
   "Bu özellik durumda kayıtlı değil": "This property is not saved in the state",
   "Durum adı": "State name",
   "\"{name}\" adında durum var — Güncelle ile üzerine yazın": "A state named \"{name}\" already exists — use Update to overwrite it",
@@ -719,11 +715,8 @@
   "Düzenle: {name}": "Edit: {name}",
   "Kaydedilecek özellikler": "Properties to save",
   "Geri yüklenecek özellikler (durum maskesi)": "Properties to restore (state mask)",
-  "{size} katmanın durumu ve geçerli katman ({currentLayer}) kaydedilir.": "The state of {size} layers and the current layer ({currentLayer}) will be saved.",
   "Yeniden adlandır: {name}": "Rename: {name}",
-  "{length} katman ({vis} görünür){current}{missing}": "{length} layers ({vis} visible){current}{missing}",
   " · geçerli: {current}": " · current: {current}",
-  " · {length} katman çizimde yok": " · {length} layers not in the drawing",
   "Katmanlar": "Layers",
   ", donuk": ", frozen",
   ", kilitli": ", locked",
@@ -735,7 +728,10 @@
   "Dışa aktarılacak durum yok": "No states to export",
   "Okunamadı: {message}": "Could not read: {message}",
   "Dosyada katman durumu bulunamadı": "No layer states found in the file",
-  "{name}: {n} katman durumu içe aktarıldı": "{name}: {n} layer states imported",
+  "{name}: {n} katman durumu içe aktarıldı": {
+    "one": "{name}: {n} layer state imported",
+    "other": "{name}: {n} layer states imported"
+  },
   "Yeni…": "New…",
   "Geçerli katman ayarlarını yeni durum olarak kaydet": "Save the current layer settings as a new state",
   "Güncelle": "Update",
@@ -765,7 +761,6 @@
   "Seçimden ekle": "Add from selection",
   "Grup filtresi: {orig}": "Group filter: {orig}",
   "Yeni grup filtresi": "New group filter",
-  "Çizimde olmayan {length} üye korunur.": "{length} members not in the drawing are kept.",
   "Ad deseni (AutoCAD joker: * ? # @ . [..] ~ ,)": "Name pattern (AutoCAD wildcards: * ? # @ . [..] ~ ,)",
   "ACI numarası ya da #onaltılı, virgülle": "ACI number or #hex, comma-separated",
   "Çizgi tipi deseni": "Linetype pattern",
@@ -1389,7 +1384,6 @@
   "Fotometrik katı {state} ({length} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir": "Photometric solid {state} ({length} luminaires, scale {size} m = Imax) — shown in the 3D view",
   "Fotometrik katı (3B) aç / kapat": "Photometric solid (3D) on / off",
   ", n−1 yedekli": ", n−1 redundant",
-  "{name} diğer yükler (ks = {v2})": "{name} other loads (ks = {v2})",
   "Kablolar": "Cables",
   "Çıkış cihazları": "Outgoing devices",
   "Kök besleme kabloları": "Main feeder cables",
@@ -1743,7 +1737,6 @@
   "{cti} s (proje kabulü)": "{cti} s (project assumption)",
   "Bağıntı": "Relation",
   "t = TMS · [k / ((I/Is)^α − 1) + c]  (IEC 60255-151 denklem 1; I > GD için denklem 2)": "t = TMS · [k / ((I/Is)^α − 1) + c]  (IEC 60255-151 equation 1; equation 2 for I > GD)",
-  "Röle, {U} kV{v2}": "Relay, {U} kV{v2}",
   "; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)": "; inrush {k}·Ir1 = {I} A, {t} s (project assumption)",
   ", ani bölge açma ≤ {tb} s (üretici)": ", instantaneous-region trip ≤ {tb} s (manufacturer)",
   "MCB {curve}{In} (IEC 60898-1 standart noktaları)": "MCB {curve}{In} (IEC 60898-1 standard points)",
@@ -1760,5 +1753,110 @@
   "Fark s": "Margin s",
   "Koordinasyon çifti için arıza akımı girilmemiş.": "No fault current entered for the coordination pairs.",
   "{name} / {name2}: CTI'yı sağlayan en küçük {stage} {param} = {value} (şu an {current})": "{name} / {name2}: minimum {stage} {param} satisfying the CTI = {value} (currently {current})",
-  "Kabuller ve sınırlamalar: {text}": "Assumptions and limitations: {text}"
+  "Kabuller ve sınırlamalar: {text}": "Assumptions and limitations: {text}",
+  "Bulgular ({errors}, {warnings})": "Findings ({errors}, {warnings})",
+  "{n} bilgi": "{n} info",
+  "{n} hata": {
+    "one": "{n} error",
+    "other": "{n} errors"
+  },
+  "{n} uyarı": {
+    "one": "{n} warning",
+    "other": "{n} warnings"
+  },
+  "Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre \"sürücü çakışması\"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Graph: {counts} (connection tolerance {tol} units). Driver priority: source > transformer > panel busbar > circuit; two different circuits on the same net are a \"driver conflict\" (KiCad CONNECTION_GRAPH method). Findings are the same as the rule engine's \"net\" pack (MESAJLAR / KURALDENETIM).",
+  "{n} pano": {
+    "one": "{n} panel",
+    "other": "{n} panels"
+  },
+  "{n} devre": {
+    "one": "{n} circuit",
+    "other": "{n} circuits"
+  },
+  "{n} yük sembolü": {
+    "one": "{n} load symbol",
+    "other": "{n} load symbols"
+  },
+  "{n} linye neti": {
+    "one": "{n} feeder net",
+    "other": "{n} feeder nets"
+  },
+  ", {n} katman": {
+    "one": ", {n} layer",
+    "other": ", {n} layers"
+  },
+  ", {n} blok": {
+    "one": ", {n} block",
+    "other": ", {n} blocks"
+  },
+  ", {n} değişken": {
+    "one": ", {n} variable",
+    "other": ", {n} variables"
+  },
+  "{user} · {objects} · {layers} · {bytes}{enc}{other}": "{user} · {objects} · {layers} · {bytes}{enc}{other}",
+  "{n} nesne": {
+    "one": "{n} object",
+    "other": "{n} objects"
+  },
+  "{n} katman": {
+    "one": "{n} layer",
+    "other": "{n} layers"
+  },
+  "{n} girdi{shown} · kullanıcı: {user}{error}": {
+    "one": "{n} entry{shown} · user: {user}{error}",
+    "other": "{n} entries{shown} · user: {user}{error}"
+  },
+  "Sürüm kaydedildi: {name} — {n} nesne, {bytes}{note}": {
+    "one": "Version saved: {name} — {n} object, {bytes}{note}",
+    "other": "Version saved: {name} — {n} objects, {bytes}{note}"
+  },
+  "{n} katman çizimde yok": {
+    "one": "{n} layer not in the drawing",
+    "other": "{n} layers not in the drawing"
+  },
+  "\"{name}\" geri yüklendi — {n} katman değişti{notes}": {
+    "one": "\"{name}\" restored — {n} layer changed{notes}",
+    "other": "\"{name}\" restored — {n} layers changed{notes}"
+  },
+  "{name}: {n} katman değişti{note}": {
+    "one": "{name}: {n} layer changed{note}",
+    "other": "{name}: {n} layers changed{note}"
+  },
+  "Filtre: {shown}/{n} katman": {
+    "one": "Filter: {shown}/{n} layer",
+    "other": "Filter: {shown}/{n} layers"
+  },
+  "{n} katmanın durumu ve geçerli katman ({currentLayer}) kaydedilir.": {
+    "one": "The state of {n} layer and the current layer ({currentLayer}) will be saved.",
+    "other": "The state of {n} layers and the current layer ({currentLayer}) will be saved."
+  },
+  "{n} katman ({vis} görünür){current}{missing}": {
+    "one": "{n} layer ({vis} visible){current}{missing}",
+    "other": "{n} layers ({vis} visible){current}{missing}"
+  },
+  " · {n} katman çizimde yok": {
+    "one": " · {n} layer not in the drawing",
+    "other": " · {n} layers not in the drawing"
+  },
+  "Çizimde olmayan {n} üye korunur.": {
+    "one": "{n} member not in the drawing is kept.",
+    "other": "{n} members not in the drawing are kept."
+  },
+  "etkin\u0004açık": "on",
+  "etkin\u0004kapalı": "off",
+  "katman\u0004açık": "on",
+  "katman\u0004kapalı": "off",
+  "{name} diğer yükler (ks = {ks})": "{name} other loads (ks = {ks})",
+  "trafo verimlilik\u0004Kademe": "Tier",
+  "elle girilen": "entered manually",
+  "Ik maks (3 faz) [A] @ {U} kV": "Ik max (3-phase) [A] @ {U} kV",
+  "faz-faz": "phase-phase",
+  "3 faz": "3-phase",
+  "Ik1 faz-toprak [A]": "Ik1 phase-earth [A]",
+  "OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112": "MV/LV protection coordination — IEC 60255-151 / IEEE C37.112",
+  "OG/AG koruma koordinasyonu (IEC 60255-151)…": "MV/LV protection coordination (IEC 60255-151)…",
+  "OG/AG koruma koordinasyonu (IEC 60255-151)": "MV/LV protection coordination (IEC 60255-151)",
+  "Röle, {U} kV{ct}": "Relay, {U} kV{ct}",
+  "eksik veri": "missing data",
+  "AG kesici, {U} kV": "LV circuit-breaker, {U} kV"
 }

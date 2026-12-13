@@ -18,7 +18,7 @@ import { idbStore, memoryStore } from '../histstore.js';
 import { formatBytes as formatBytesTr } from '../undomem.js';
 import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
 import { CadDocument } from '../document.js';
-import { t, tc, numLocale } from '../i18n.js';
+import { t, tn, tc, numLocale } from '../i18n.js';
 import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
@@ -128,7 +128,7 @@ async function restoreVersion(meta, { ask = true } = {}) {
   const native = await loadVersion(await resolveStore(), meta.id);
   const { ops, stats } = diffToOps(d, native);
   const scope = outOfScope(d, native);
-  const sum = t('+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}', { add: stats.add, mod: stats.mod, del: stats.del, layers: stats.layers ? t(', {layers} katman', { layers: stats.layers }) : '', blocks: stats.blocks ? t(', {blocks} blok', { blocks: stats.blocks }) : '', vars: stats.vars ? t(', {vars} değişken', { vars: stats.vars }) : '' });
+  const sum = t('+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}', { add: stats.add, mod: stats.mod, del: stats.del, layers: stats.layers ? tn(', {n} katman', stats.layers) : '', blocks: stats.blocks ? tn(', {n} blok', stats.blocks) : '', vars: stats.vars ? tn(', {n} değişken', stats.vars) : '' });
   if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, note: scope.length ? t(' Not: {scope} geri yüklenmez.', { scope: scope.join(', ') }) : '' }), t('Geri yükle')))) return false;
   const r = applyOps(d, ops, { label: t('Sürüme dön: {name}', { name: meta.name }), cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
   if (!r.ok) { msg(t('Geri yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).map((e) => e.message).join(' · ') }), true); return false; }
@@ -255,7 +255,7 @@ async function renderPalette(el) {
     const act = (label, title, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
     return h('div', { class: 'vc-ver' + (isPrev ? ' on' : ''), style: 'border:1px solid var(--line,#333);border-radius:6px;padding:6px 8px;margin:0 0 6px' },
       h('div', { style: 'display:flex;justify-content:space-between;gap:6px' }, h('b', {}, m.name), h('span', { class: 'muted', style: 'font-size:11px' }, fmtT(m.t))),
-      h('div', { class: 'muted', style: 'font-size:11px' }, t('{user} · {count} nesne · {layers} katman · {bytes}{enc}{other}', { user: m.user || '—', count: m.count, layers: m.layers, bytes: formatBytesTr(m.bytes), enc: m.enc === 'gzip' ? ' (gzip)' : '', other: other ? ` · ${m.fileName || t('başka çizim')}` : '' })),
+      h('div', { class: 'muted', style: 'font-size:11px' }, t('{user} · {objects} · {layers} · {bytes}{enc}{other}', { user: m.user || '—', objects: tn('{n} nesne', m.count), layers: tn('{n} katman', m.layers), bytes: formatBytesTr(m.bytes), enc: m.enc === 'gzip' ? ' (gzip)' : '', other: other ? ` · ${m.fileName || t('başka çizim')}` : '' })),
       m.desc ? h('div', { style: 'font-size:12px;margin-top:2px' }, m.desc) : null,
       h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px' },
         isPrev ? act(t('Önizlemeyi kapat'), t('Kaplamayı kaldır'), () => clearPreview(), 'btn small primary')
@@ -290,7 +290,7 @@ async function renderPalette(el) {
     if (openEntry !== e.id) return row;
     const det = JSON.stringify(e.ops.slice(0, 20), (k, v) => (typeof v === 'string' && v.length > 200 ? v.slice(0, 200) + '…' : typeof v === 'bigint' ? String(v) : v), 1);
     return h('div', {}, row, h('pre', { style: 'font-size:11px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:2px 0 6px' },
-      t('{time} · oturum {session}{truncated}\n{det}{more}', { time: fmtT(e.t), session: e.session, truncated: e.truncated ? t(' · işlem listesi kırpıldı') : '', det, more: e.ops.length > 20 ? t('\n… (+{n} işlem)', { n: e.ops.length - 20 }) : '' })));
+      t('{time} · oturum {session}{truncated}\n{det}{more}', { time: fmtT(e.t), session: e.session, truncated: e.truncated ? t(' · işlem listesi kırpıldı') : '', det, more: e.ops.length > 20 ? tn('\n… (+{n} işlem)', e.ops.length - 20) : '' })));
   });
 
   const jBtn = (label, title, fn) => h('button', { class: 'btn small', type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
@@ -314,9 +314,9 @@ async function renderPalette(el) {
       }),
       jBtn(t('Temizle'), t('Bu çizimin kalıcı günlüğünü sil'), async () => {
         if (!(await H().confirm(t('Günlüğü temizle'), t('Bu çizimin işlem günlüğü (kalıcı kayıtlar dahil) silinsin mi? Sürümler ve geri alma geçmişi etkilenmez. Bu işlem geri alınamaz.'), t('Temizle')))) return;
-        const n = await journal.clearPersisted(key); histFull = null; msg(t('Günlük temizlendi ({n} kayıt parçası)', { n })); renderPalette(el);
+        const n = await journal.clearPersisted(key); histFull = null; msg(tn('Günlük temizlendi ({n} kayıt parçası)', n)); renderPalette(el);
       })),
-    h('p', { class: 'muted', style: 'font-size:11px;margin:0 0 4px' }, t('{length} girdi{shown} · kullanıcı: {user}{error}', { length: entries.length, shown: entries.length > shown.length ? t(' (son {length} gösteriliyor)', { length: shown.length }) : '', user: journal.user, error: journal.lastError ? t(' · yazma hatası: {message}', { message: journal.lastError.message }) : '' })),
+    h('p', { class: 'muted', style: 'font-size:11px;margin:0 0 4px' }, tn('{n} girdi{shown} · kullanıcı: {user}{error}', entries.length, { shown: entries.length > shown.length ? t(' (son {length} gösteriliyor)', { length: shown.length }) : '', user: journal.user, error: journal.lastError ? t(' · yazma hatası: {message}', { message: journal.lastError.message }) : '' })),
     ...jRows,
   ].filter((x) => x != null && x !== false)); // yerel replaceChildren null değerleri "null" metni yapar
 }
@@ -349,7 +349,7 @@ registerAction('surum', async () => {
   const list = await listVersions(await resolveStore(), docKey()).catch(() => []);
   const r = await askVersionName(t('Adlandırılmış sürüm kaydet'), defaultVersionName(list));
   if (!r) return;
-  try { const m = await saveNamed(r.name, r.desc); msg(t('Sürüm kaydedildi: {name} — {count} nesne, {bytes}{note}', { name: m.name, count: m.count, bytes: formatBytesTr(m.bytes), note: volatile ? t(' (yalnız bu oturum)') : '' })); } catch (err) { msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
+  try { const m = await saveNamed(r.name, r.desc); msg(tn('Sürüm kaydedildi: {name} — {n} nesne, {bytes}{note}', m.count, { name: m.name, bytes: formatBytesTr(m.bytes), note: volatile ? t(' (yalnız bu oturum)') : '' })); } catch (err) { msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
 });
 registerCommand(['-SURUM', '-SÜRÜM', '-SNAPSHOT'], 'surumcl');
 registerTool('surumcl', (ed) => versionTool(ed));
@@ -457,7 +457,7 @@ function journalTool(ed) {
           .catch((err) => msg(err.message, true));
         return true;
       }
-      if (/^(C|CLEAR|TEMIZLE)$/.test(v)) { ed.finishTool(); journal.clearPersisted(docKey()).then((n) => { msg(t('Günlük temizlendi ({n} kayıt parçası)', { n })); refreshPalette(); }); return true; }
+      if (/^(C|CLEAR|TEMIZLE)$/.test(v)) { ed.finishTool(); journal.clearPersisted(docKey()).then((n) => { msg(tn('Günlük temizlendi ({n} kayıt parçası)', n)); refreshPalette(); }); return true; }
       return false;
     },
     finish() { ed.finishTool(tool.step === 'user' ? t('Kullanıcı: {user}', { user: journal.user }) : undefined); },
