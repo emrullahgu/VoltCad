@@ -457,7 +457,7 @@ const nf = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v)); // sonsuz kaynak: en büyük akım verilmez
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const SEV_TR = { error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: 'Denetlenemedi', info: tOut('Bilgi') };
+const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {
   const S = R.settings;
@@ -497,7 +497,7 @@ export function scCsv(M, R = scAnalyze(M)) {
     }
   }
   rows.push([], ['BULGULAR'], [tOut('Önem'), 'Kod', 'Mod', tOut('Açıklama')]);
-  for (const i of R.issues) rows.push([SEV_TR[i.severity] || i.severity, i.code, i.mode ? mn(i.mode) : '', i.text]);
+  for (const i of R.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? mn(i.mode) : '', i.text]);
   rows.push([], [tOut('Not: c, κ, μ, q, m bağıntıları IEC 60909-0:2016; trafo Z(0)/Z(1), jeneratör X(0), evirici akım sınırı ve kablo X(0) değerleri tipik / kullanıcı verisidir. Sonuçlar mühendis denetimi gerektirir.')]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }

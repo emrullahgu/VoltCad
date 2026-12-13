@@ -3,7 +3,7 @@
 import { LAWS, SKIN, TRIPLEN, HF_REFS } from './harmflow.js';
 import { FILTER_TYPES } from './filters.js';
 import { limitsCitation } from './harmlimits.js';
-import { tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 
 export const fmt = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11,13 +11,13 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 /** Kabuller (rapor ve arayüz) */
 export const HF_ASSUMPTIONS = [
-  tOut('Dengeli tek faz eşdeğeri: 1F yükler üç faza eşit dağıtılmış kabul edilir (I1 = |S|/(√3·Un)); 1F devre dalında gerçek faz akımı 3·Ieş, nötr akımı faz akımına eşit alınır.'),
-  tOut('Doğrusal olmayan yükler ideal akım kaynağıdır (spektrum gerilim bozulmasından bağımsız); yük spektrumları üretici / ölçüm verisi olmalıdır — ideal 6/12 darbeli spektrum teoridir.'),
-  tOut('Kaynak ve trafo empedansları yük akışıyla aynıdır (c = 1, K düzeltmesiz); harmonikte X·h, R sabit (seçenekle √h). Evirici kaynaklar açık devre kabul edilir.'),
-  tOut('3\'ün katı harmoniklerde (seçenek) sıfır bileşen yolu: kablo Zf + 3·Zn, Dyn trafo yalnız ZT; üçgen bağlı kondansatör / filtre bu mertebelerde yol vermez. Şebeke bağlantısında Z0 bilinmediğinden Z1 kullanılır.'),
-  tOut('Karşılıklı endüktans, kablo kapasitansı, yakınlık etkisi ve trafo mıknatıslanma doymaları ihmal edilir. Tüm dallar kararlı durumdadır.'),
-  tOut('IEEE 519 sınırları PCC\'de istatistiksel ölçüm için tanımlıdır; bu çalışma tasarım tahminidir. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır; IL yük akışından geliyorsa TDD ve % IL için PCC harmonik akımları kd = min(1, IL / I1bağlı) ile aynı yükleme temeline indirgenir.'),
-  tOut('Planlama seviyeleri ve emisyon tahsisi gösterge değerlerle yapılır; şebeke işletmecisinin verdiği değerler ve lisanslı standart metni esastır (data/regs/harmonic-limits/*.json "doğrulanmalı").'),
+  t('Dengeli tek faz eşdeğeri: 1F yükler üç faza eşit dağıtılmış kabul edilir (I1 = |S|/(√3·Un)); 1F devre dalında gerçek faz akımı 3·Ieş, nötr akımı faz akımına eşit alınır.'),
+  t('Doğrusal olmayan yükler ideal akım kaynağıdır (spektrum gerilim bozulmasından bağımsız); yük spektrumları üretici / ölçüm verisi olmalıdır — ideal 6/12 darbeli spektrum teoridir.'),
+  t('Kaynak ve trafo empedansları yük akışıyla aynıdır (c = 1, K düzeltmesiz); harmonikte X·h, R sabit (seçenekle √h). Evirici kaynaklar açık devre kabul edilir.'),
+  t('3\'ün katı harmoniklerde (seçenek) sıfır bileşen yolu: kablo Zf + 3·Zn, Dyn trafo yalnız ZT; üçgen bağlı kondansatör / filtre bu mertebelerde yol vermez. Şebeke bağlantısında Z0 bilinmediğinden Z1 kullanılır.'),
+  t('Karşılıklı endüktans, kablo kapasitansı, yakınlık etkisi ve trafo mıknatıslanma doymaları ihmal edilir. Tüm dallar kararlı durumdadır.'),
+  t('IEEE 519 sınırları PCC\'de istatistiksel ölçüm için tanımlıdır; bu çalışma tasarım tahminidir. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır; IL yük akışından geliyorsa TDD ve % IL için PCC harmonik akımları kd = min(1, IL / I1bağlı) ile aynı yükleme temeline indirgenir.'),
+  t('Planlama seviyeleri ve emisyon tahsisi gösterge değerlerle yapılır; şebeke işletmecisinin verdiği değerler ve lisanslı standart metni esastır (data/regs/harmonic-limits/*.json "doğrulanmalı").'),
 ];
 
 // ---------------------------------------------------------------- CSV
@@ -50,10 +50,10 @@ export function scanSvg(scan, { theme = 'dark', width = 640, height = 260, order
   const ser = (scan?.series || []).slice(0, 5);
   let lo = Infinity, hi = 0;
   for (const s of ser) for (const z of s.Z) if (z > 0 && Number.isFinite(z)) { lo = Math.min(lo, z); hi = Math.max(hi, z); }
-  const o = [tOut('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="Frekans taraması" font-family="Segoe UI, system-ui, sans-serif">', { width, height })];
+  const o = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(tOut('Frekans taraması'))}" font-family="Segoe UI, system-ui, sans-serif">`];
   if (T.bg !== 'none') o.push(`<rect width="${width}" height="${height}" fill="${T.bg}"/>`);
-  o.push(tOut('<text x="{l}" y="16" font-size="12" font-weight="600" fill="{text}">Sürüş noktası empedansı |Zkk(h)| [Ω] — logaritmik ölçek</text>', { l: m.l, text: T.text }));
-  if (!hs.length || !(hi > 0)) { o.push(tOut('<text x="{v1}" y="{v2}" font-size="12" text-anchor="middle" fill="{muted}">Tarama sonucu yok</text></svg>', { v1: r2(m.l + W / 2), v2: r2(m.t + Hh / 2), muted: T.muted })); return o.join(''); }
+  o.push(`<text x="${m.l}" y="16" font-size="12" font-weight="600" fill="${T.text}">${esc(tOut('Sürüş noktası empedansı |Zkk(h)| [Ω] — logaritmik ölçek'))}</text>`);
+  if (!hs.length || !(hi > 0)) { o.push(`<text x="${r2(m.l + W / 2)}" y="${r2(m.t + Hh / 2)}" font-size="12" text-anchor="middle" fill="${T.muted}">${esc(tOut('Tarama sonucu yok'))}</text></svg>`); return o.join(''); }
   const L0 = Math.floor(Math.log10(lo)), L1 = Math.max(L0 + 1, Math.ceil(Math.log10(hi)));
   const h0 = hs[0], h1 = hs[hs.length - 1];
   const X = (h) => m.l + ((h - h0) / (h1 - h0 || 1)) * W;
@@ -66,11 +66,11 @@ export function scanSvg(scan, { theme = 'dark', width = 640, height = 260, order
   for (const h of orders) {
     if (h < h0 || h > h1) continue;
     const x = r2(X(h));
-    o.push(tOut('<line x1="{x}" x2="{x}" y1="{t}" y2="{v1}" stroke="{grid}" stroke-width="1" stroke-dasharray="2 3"><title>h = {h}: akım bulunan harmonik</title></line>', { x, t: m.t, v1: m.t + Hh, grid: T.grid, h }));
+    o.push(`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t + Hh}" stroke="${T.grid}" stroke-width="1" stroke-dasharray="2 3"><title>${esc(tOut('h = {h}: akım bulunan harmonik', { h }))}</title></line>`);
   }
   const step = Math.max(1, Math.ceil((h1 - h0) / 10));
   for (let h = Math.ceil(h0); h <= h1; h += step) o.push(`<text x="${r2(X(h))}" y="${r2(m.t + Hh + 13)}" font-size="9.5" text-anchor="middle" fill="${T.muted}">${h}</text>`);
-  o.push(`<text x="${r2(m.l + W / 2)}" y="${height - 4}" font-size="10" text-anchor="middle" fill="${T.muted}">harmonik mertebesi h (f = h·${fmt(scan.f1 || 50, 0)} Hz)</text>`);
+  o.push(`<text x="${r2(m.l + W / 2)}" y="${height - 4}" font-size="10" text-anchor="middle" fill="${T.muted}">${esc(tOut('harmonik mertebesi h (f = h·{f} Hz)', { f: fmt(scan.f1 || 50, 0) }))}</text>`);
   ser.forEach((s, k) => {
     let d = '', pen = false;
     s.Z.forEach((z, i) => { if (z == null || !Number.isFinite(z)) { pen = false; return; } d += `${pen ? 'L' : 'M'}${r2(X(hs[i]))},${r2(Y(z))}`; pen = true; });
@@ -93,20 +93,20 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   D.heading(tOut('Ağ çapında harmonik yük akışı (HARMONIKAG)'), 2);
   D.kv([
     [tOut('İşletme modu'), S.mode?.name || 'normal'],
-    [tOut('Yöntem'), `${HF_REFS.method}; h = ${S.orders.length ? `${S.orders[0]}…${S.orders[S.orders.length - 1]} (${S.orders.length} mertebe)` : '—'}`],
-    ['Toplama', LAWS[st.law]],
+    [tOut('Yöntem'), `${HF_REFS.method}; h = ${S.orders.length ? `${S.orders[0]}…${S.orders[S.orders.length - 1]} ${tOut('({n} mertebe)', { n: S.orders.length })}` : '—'}`],
+    [tOut('Toplama'), LAWS[st.law]],
     [tOut('Kablo R(h)'), SKIN[st.skin]],
     [tOut('3\'ün katı harmonikler'), TRIPLEN[st.triplen]],
     [tOut('Sınır profilleri'), `${limitsCitation(S.profiles?.ieee)}; ${limitsCitation(S.profiles?.iec)}`],
   ], 8.5, 40);
   if (S.buses.length) {
-    D.table([{ t: 'Bara', w: 30 }, { t: 'Un V', w: 11, align: 'right' }, { t: 'THDv %', w: 12, align: 'right' }, { t: tOut('Sınır %'), w: 11, align: 'right' }, { t: tOut('En büyük Vh'), w: 18, align: 'right' }, { t: 'Durum', w: 18 }],
-      S.buses.slice(0, 60).map((b) => [b.name, fmt(b.Un, 0), fmt(b.THDv, 2), fmt(b.lim?.thd, 1), b.worst ? `h${b.worst.h}: %${fmt(b.worst.pct, 2)}` : '—', b.okThd === false || b.badV.length ? 'AŞIM' : b.planBad?.length || b.okPlanThd === false ? tOut('planlama aşımı') : 'uygun']), { pt: 7.5 });
+    D.table([{ t: tOut('Bara'), w: 30 }, { t: 'Un V', w: 11, align: 'right' }, { t: 'THDv %', w: 12, align: 'right' }, { t: tOut('Sınır %'), w: 11, align: 'right' }, { t: tOut('En büyük Vh'), w: 18, align: 'right' }, { t: tOut('Durum'), w: 18 }],
+      S.buses.slice(0, 60).map((b) => [b.name, fmt(b.Un, 0), fmt(b.THDv, 2), fmt(b.lim?.thd, 1), b.worst ? `h${b.worst.h}: %${fmt(b.worst.pct, 2)}` : '—', b.okThd === false || b.badV.length ? tOut('AŞIM') : b.planBad?.length || b.okPlanThd === false ? tOut('planlama aşımı') : tOut('uygun')]), { pt: 7.5 });
   }
   const br = [...S.branches].filter((b) => b.THDi != null).sort((a, b) => (b.Ihrms || 0) - (a.Ihrms || 0)).slice(0, top);
   if (br.length) {
     D.para(tOut('Harmonik akımı en büyük {length} dal (THDi, K-faktörü, nötr akımı):', { length: br.length }), 8.5);
-    D.table([{ t: 'Dal', w: 34 }, { t: 'I1 A', w: 11, align: 'right' }, { t: 'Irms A', w: 11, align: 'right' }, { t: 'THDi %', w: 11, align: 'right' }, { t: 'K', w: 9, align: 'right' }, { t: 'IN A', w: 11, align: 'right' }],
+    D.table([{ t: tOut('Dal'), w: 34 }, { t: 'I1 A', w: 11, align: 'right' }, { t: 'Irms A', w: 11, align: 'right' }, { t: 'THDi %', w: 11, align: 'right' }, { t: 'K', w: 9, align: 'right' }, { t: 'IN A', w: 11, align: 'right' }],
       br.map((b) => [b.name, fmt(b.I1, 1), fmt(b.Irms, 1), fmt(b.THDi, 1), fmt(b.K, 2), fmt(b.IN, 1)]), { pt: 7.2 });
   }
   const p = S.pcc;
@@ -114,7 +114,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
     D.kv([
       ['PCC', `${p.name} — Un ${fmt(p.Un, 0)} V, Sk ≈ ${fmt(p.Sk, 2)} MVA, Isc ≈ ${fmt(p.Isc, 0)} A`],
       ['IL', `${fmt(p.IL, 1)} A (${p.ILsrc === 'user' ? tOut('kullanıcı') : p.ILsrc === 'lf' ? tOut('yük akışı kaynak akımı') : tOut('bağlı yük temel akımı')})${p.kd != null && p.kd < 1 ? tOut('; harmonik akımları eşzamanlılıkla ×{kd} ölçeklendi', { kd: fmt(p.kd, 3) }) : ''}; Isc/IL = ${fmt(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''}`],
-      ['TDD', p.TDD == null ? '—' : `%${fmt(p.TDD, 2)}${p.cls ? tOut(' (sınır %{tdd}) — {v1}', { tdd: fmt(p.cls.tdd, 1), v1: p.tddOk ? 'uygun' : 'AŞIM' }) : ''}`],
+      ['TDD', p.TDD == null ? '—' : `%${fmt(p.TDD, 2)}${p.cls ? tOut(' (sınır %{tdd}) — {v1}', { tdd: fmt(p.cls.tdd, 1), v1: p.tddOk ? tOut('uygun') : tOut('AŞIM') }) : ''}`],
       [tOut('Bireysel akım aşımı'), p.badI.length ? p.badI.join(', ') : tOut('yok')],
     ], 8.5, 40);
   }
@@ -127,11 +127,11 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   if (e?.lv) D.para(tOut('Emisyon tahsisi yapılmadı: {v1}.', { v1: e.errors[0] }), 8);
   else if (e) {
     D.para(tOut('Emisyon tahsisi (IEC TR 61000-3-6 aşama 2, {level}{v1}, Si/St = {ratio}):', { level: e.level, v1: e.usLevel ? tOut(' / üst {usLevel}', { usLevel: e.usLevel }) : '', ratio: fmt(e.ratio, 4) }), 8.5);
-    D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: 'Durum', w: 13 }],
-      e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? 'AŞIM' : r.EU == null ? '—' : 'uygun']), { pt: 7.2 });
+    D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: tOut('Durum'), w: 13 }],
+      e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? tOut('AŞIM') : r.EU == null ? '—' : tOut('uygun')]), { pt: 7.2 });
   }
   for (const i of S.issues.filter((x) => x.severity !== 'info').slice(0, 25)) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${i.text}`, 7.8);
-  D.para(`Kabuller: ${HF_ASSUMPTIONS.join(' ')}`, 7.2, { color: '0.3 0.3 0.35' });
-  D.para(`Kaynaklar: ${Object.values(HF_REFS).join('; ')}.`, 7.2, { color: '0.3 0.3 0.35', gap: 0.4 });
+  D.para(tOut('Kabuller: {list}', { list: HF_ASSUMPTIONS.join(' ') }), 7.2, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kaynaklar: {list}.', { list: Object.values(HF_REFS).join('; ') }), 7.2, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 

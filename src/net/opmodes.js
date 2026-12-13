@@ -343,7 +343,7 @@ export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = fa
 }
 
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const SEV_TR = { error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: 'Denetlenemedi', info: tOut('Bilgi') };
+const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** İşletme modları raporu (';' ayraçlı, UTF-8 BOM) */
 export function modesCsv(M, A = analyze(M)) {
   const modes = A.modes;
@@ -366,7 +366,7 @@ export function modesCsv(M, A = analyze(M)) {
     rows.push([m.name, MODE_KINDS[m.kind] || m.kind, [...new Set(srcs)].join(', '), nf(T.kWOn, 3), nf(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? tOut('evet') : tOut('hayır'), T.islands.filter((I) => I.energized).length]);
   }
   rows.push([], ['BULGULAR'], [tOut('Önem'), 'Kod', 'Mod', tOut('Açıklama')]);
-  for (const i of A.issues) rows.push([SEV_TR[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);
+  for (const i of A.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }
 
