@@ -103,6 +103,7 @@ function parseValue(el) {
     else if (c.name === 'pattern') (v.pattern ||= []).push(val);
     else if (['minInclusive', 'maxInclusive', 'minExclusive', 'maxExclusive'].includes(c.name)) v[c.name] = +val;
     else if (['length', 'minLength', 'maxLength'].includes(c.name)) v[c.name] = parseInt(val, 10);
+    else if (c.name !== 'annotation') (v.unsupported ||= []).push(c.name); // ör. totalDigits / fractionDigits: değerlendirilemez
   }
   return v;
 }
@@ -498,8 +499,10 @@ export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
     if (sp.ifcVersion.length && !sp.ifcVersion.some((v) => v === schema || (v === 'IFC4X3_ADD2' && schema.startsWith('IFC4X3')))) {
       r.status = 'skip'; r.note = `IFC sürümü ${schema} belirtimde yok (${sp.ifcVersion.join(', ')})`; specs.push(r); continue;
     }
-    const unknown = [...sp.applicability, ...sp.requirements].filter((f) => f.kind === 'unknown');
-    if (unknown.length) r.note = `desteklenmeyen yüzey: ${unknown.map((f) => f.tag).join(', ')}`;
+    // Değerlendirilemeyen yüzey ya da kısıt maddesi varsa belirtim GEÇTİ sayılmaz (uygulanabilirlik boş kalıp yanlış
+    // "geçti" ya da yok sayılan kısıt yüzünden uymayan değer "geçerli" görünebilirdi): ATLANDI + gerekçe.
+    const unsup = unsupportedOf([...sp.applicability, ...sp.requirements]);
+    if (unsup.length) { r.status = 'skip'; r.note = `desteklenmeyen ${unsup.join(', ')} — belirtim değerlendirilemedi`; specs.push(r); continue; }
     for (const id of V.roots) {
       const o = V.obj(id);
       if (!sp.applicability.length || !sp.applicability.every((f) => evalFacet(V, f, o).ok)) continue;
@@ -510,10 +513,24 @@ export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
       if (reasons.length) { r.failed++; if (r.failures.length < maxFailures) r.failures.push(failRec(o, reasons)); } else r.passed++;
     }
     if (r.failed) r.status = 'fail';
+    if (Number.isFinite(sp.maxOccurs) && sp.maxOccurs > 0 && r.applicable > sp.maxOccurs) { r.status = 'fail'; r.note = [r.note, `en çok ${sp.maxOccurs} uygulanabilir nesne bekleniyordu, ${r.applicable} bulundu`].filter(Boolean).join('; '); }
     if (sp.minOccurs > 0 && r.applicable < sp.minOccurs) { r.status = 'fail'; r.note = [r.note, `en az ${sp.minOccurs} uygulanabilir nesne bekleniyordu, ${r.applicable} bulundu`].filter(Boolean).join('; '); }
     specs.push(r);
   }
   return { ok: specs.every((s) => s.status !== 'fail'), title: D.title, schema, specs };
+}
+/** Yüzey listesindeki desteklenmeyen yüzey / kısıt maddesi adları (partOf içindeki varlık dahil) */
+function unsupportedOf(facets) {
+  const out = [];
+  const val = (v, where) => { for (const n of v?.unsupported || []) out.push(`kısıt ${n} (${where})`); };
+  const walk = (f) => {
+    if (!f) return;
+    if (f.kind === 'unknown') { out.push(`yüzey ${f.tag}`); return; }
+    for (const [k, v] of Object.entries(f)) if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'entity') val(v, `${f.kind}.${k}`);
+    if (f.kind === 'partOf') walk(f.entity);
+  };
+  facets.forEach(walk);
+  return [...new Set(out)];
 }
 function failRec(o, reasons) {
   const a = o.attrs;

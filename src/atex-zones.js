@@ -362,6 +362,9 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
       result: !x.ex ? 'Ex verisi yok' : hasErr ? 'UYGUN DEĞİL' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'Kısmen denetlendi' : res.issues.length ? 'Uygun (uyarılı)' : 'Uygun',
+      // status: 'ok' tam denetlendi ve uygun; 'partial' madde verisi eksik (EX.MADDE) — grup / sıcaklık denetlenemedi;
+      // 'fail' uygun değil ya da Ex verisi yok. Liste toplamı "uygun değil / denetlenemedi" ok dışındakileri sayar.
+      status: !res.ok ? 'fail' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'partial' : 'ok',
       ok: res.ok, codes: codes.join(' '), issues: res.issues, checks: res.checks, reqObj: req, ex: x.ex,
       gasText: partText(x.ex?.gas), dustText: partText(x.ex?.dust, true),
       ref: { sheet, id: it.id ?? null, uid: e.uid ?? null },

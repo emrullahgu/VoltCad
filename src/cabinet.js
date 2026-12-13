@@ -747,7 +747,13 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     if (!selection.enc && accept) { const s2 = selectEnclosure(devices, encList, { ductH, ductV, settings: s, pins: cab.pins, railRec }); if (s2.enc) { s2.thermalFail = true; s2.tried = selection.tried; selection = s2; } }
     enc = selection.enc;
     if (enc) encRec = encList.find((r) => r.id === enc.id) || null;
-    if (!enc) { const big = encList.map(enclosureOf).filter(Boolean).sort((a, b) => b.W * b.H - a.W * a.H)[0]; enc = big || manualEnclosure(cab.enclosure); }
+    if (!enc) {
+      // Gösterim için en büyük aday — istenen montaj türü süzgeci korunur (dikili kayıt duvar isteğine düşmez); o türde
+      // kayıt yoksa elle ölçü istenen montaj türüyle kullanılır. PANO.YERLESIM "uygun muhafaza bulunamadı" bulgusu kalır.
+      const want = s.mount === 'wall' || s.mount === 'floor' ? s.mount : null;
+      const big = encList.map(enclosureOf).filter((e) => e && (!want || e.mount === want)).sort((a, b) => b.W * b.H - a.W * a.H)[0];
+      enc = big || manualEnclosure(want ? { ...cab.enclosure, mount: want } : cab.enclosure);
+    }
   }
   const { layout, pack } = layoutCabinet(enc, devices, { ductH, ductV, settings: s, pins: cab.pins, railRec });
   const clashes = detectClashes(layout, pack.placed);

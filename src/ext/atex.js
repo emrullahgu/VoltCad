@@ -338,10 +338,11 @@ function listDialog() {
     const build = () => {
       const a = runAudit();
       if (!a.zones.length) { body.replaceChildren(h('p', { class: 'note' }, 'Çizimde tehlikeli bölge yok (EX-BOLGE-0/1/2/20/21/22 katmanında kapalı sınır). EXBOLGE ile bölgeleri çizin.')); return; }
-      const bad = a.rows.filter((r) => !r.ok).length;
+      const bad = a.rows.filter((r) => r.status !== 'ok').length;
+      const cls = (r) => (r.status === 'ok' ? 'ok' : r.status === 'partial' ? 'warn' : 'bad');
       const head = h('tr', {}, ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('th', {}, x.label)), h('th', {}, ''));
-      const rows = a.rows.map((r) => h('tr', { 'data-ex': 'row', class: r.ok ? '' : 'bad-row', title: r.issues.map((q) => `${q.code}: ${q.message}`).join('\n') },
-        ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('td', { class: x.key === 'result' ? (r.ok ? 'ok' : 'bad') : '' }, String(r[x.key] ?? ''))),
+      const rows = a.rows.map((r) => h('tr', { 'data-ex': 'row', class: r.status === 'ok' ? '' : r.status === 'partial' ? 'warn-row' : 'bad-row', title: r.issues.map((q) => `${q.code}: ${q.message}`).join('\n') },
+        ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('td', { class: x.key === 'result' ? cls(r) : '' }, String(r[x.key] ?? ''))),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => goToRow(r) }, 'Git'))));
       body.replaceChildren(
         h('div', {}, `${a.zones.length} bölge, ${a.rows.length} ekipman; ${bad ? `${bad} uygun değil / denetlenemedi` : 'tümü uygun'}${a.zoneNotes.length ? ` — ${a.zoneNotes.length} bölgede madde verisi eksik` : ''}`),

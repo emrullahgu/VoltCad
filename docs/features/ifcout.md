@@ -281,11 +281,12 @@ IDS 1.0 belgesindeki kurallar kendi ifademizle şöyledir:
 **Değer kısıtları.**
 - `simpleValue`.
 - `xs:restriction`: enumeration, pattern (tam eşleşme), min/maxInclusive, min/maxExclusive, length, minLength, maxLength.
+- Desteklenmeyen kısıt maddesi (ör. totalDigits, fractionDigits) ya da bilinmeyen yüzey içeren belirtim değerlendirilmez: "ATLANDI" sayılır ve not alanında hangi madde / yüzey olduğu yazılır (yok sayılan madde uymayan değeri "geçti" göstermesin diye).
 - Gerçek sayılar |a − b| ≤ 10⁻⁶ · max(1, |a|, |b|) ile karşılaştırılır. Mantıksal değerler "true" / "false" ile eşleşir.
 
 **Kardinalite.**
 - Gereksinimlerde: required (varsayılan) — bulunmalı, boş olmamalı ve kısıtlara uymalı; optional — varsa kısıtlara uymalı; prohibited — (kısıtlara uyan) değer bulunmamalı.
-- Uygulanabilirlikte: minOccurs ≥ 1 ise en az bir uygulanabilir nesne olmalıdır. maxOccurs = 0 ise uygulanabilir nesne olmamalıdır.
+- Uygulanabilirlikte: minOccurs ≥ 1 ise en az bir uygulanabilir nesne olmalıdır. maxOccurs = 0 ise uygulanabilir nesne olmamalıdır. IDS 1.0 belgesi yalnız 0 / unbounded üst sınırlarını tanımlar; dosyada sonlu pozitif bir maxOccurs verilirse uygulanabilir nesne sayısı bu sınırı aşınca belirtim KALDI sayılır (sınır ve bulunan sayı notta yazılır).
 - `ifcVersion` dosyanın şemasını içermiyorsa belirtim "ATLANDI" sayılır.
 
 ### 7.2 Örnek IDS ve geliştirici doğrulaması
