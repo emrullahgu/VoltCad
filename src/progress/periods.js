@@ -19,6 +19,7 @@ import { unitToMeter } from '../calc.js';
 import { findByUid } from '../uid.js';
 import { newId, itemAmount, keepIdentity } from './contract.js';
 import { unitFactor, unitLabel } from '../prices.js';
+import { t } from '../i18n.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 
@@ -113,7 +114,7 @@ export function normalizePeriods(list) {
 export function newPeriod(periods = [], date = new Date().toISOString().slice(0, 10)) {
   const no = periods.reduce((m, p) => Math.max(m, p.no || 0), 0) + 1;
   const prev = periods.find((p) => p.no === no - 1);
-  return normalizePeriod({ id: newId('D'), no, date, start: prev?.date || '', title: `${no} No'lu hak ediş` });
+  return normalizePeriod({ id: newId('D'), no, date, start: prev?.date || '', title: t('{no} No\'lu hak ediş', { no }) });
 }
 
 /**
@@ -131,14 +132,14 @@ export function computeQuantities(contract, periods) {
   let prevDate = '';
   for (const p of periods) {
     const warnings = [];
-    if (p.date && prevDate && p.date < prevDate) warnings.push(`Dönem tarihi (${p.date}) önceki dönemden (${prevDate}) önce`);
+    if (p.date && prevDate && p.date < prevDate) warnings.push(t('Dönem tarihi ({date}) önceki dönemden ({prevDate}) önce', { date: p.date, prevDate }));
     if (p.date) prevDate = p.date;
     const S = p.locked && p.snap ? p.snap : null; // onaylı dönem: anlık görüntü
     const inc = new Map();
     if (!S) for (const L of p.lines) {
-      if (!known.has(L.itemId)) { warnings.push(`Ölçüm satırı sözleşmede olmayan kaleme bağlı${L.desc ? `: "${L.desc}"` : ''}`); continue; }
+      if (!known.has(L.itemId)) { warnings.push(t('Ölçüm satırı sözleşmede olmayan kaleme bağlı{desc}', { desc: L.desc ? `: "${L.desc}"` : '' })); continue; }
       let v = num(L.value, 0);
-      if (L.expr) { const r = evalQtyExpr(L.expr); if (r.error) { warnings.push(`İfade hatası (${L.expr}): ${r.error}`); continue; } v = r.value; }
+      if (L.expr) { const r = evalQtyExpr(L.expr); if (r.error) { warnings.push(t('İfade hatası ({expr}): {error}', { expr: L.expr, error: r.error })); continue; } v = r.value; }
       inc.set(L.itemId, (inc.get(L.itemId) || 0) + v);
     }
     const rows = new Map();
@@ -158,7 +159,7 @@ export function computeQuantities(contract, periods) {
         src = 'snap';
       } else {
         const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);
-        if (hasCum && inc.has(it.id)) warnings.push(`${it.poz || it.desc}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı`);
+        if (hasCum && inc.has(it.id)) warnings.push(t('{poz}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı', { poz: it.poz || it.desc }));
         cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), 3);
         amtCum = itemAmount(it, cum);
         src = hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry';
@@ -167,15 +168,15 @@ export function computeQuantities(contract, periods) {
       const r = { cum, prev, now, amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: it.qty > 0 ? cum / it.qty * 100 : null, src };
       rows.set(it.id, r);
       const tag = it.poz || it.desc || it.id;
-      if (now < -1e-9) warnings.push(`${tag}: bu dönem miktarı negatif (${now}) — önceki kümülatiften az ölçüldü`);
-      if (cum < -1e-9) warnings.push(`${tag}: kümülatif miktar negatif`);
-      if (it.qty > 0 && cum > it.qty * (1 + 1e-9)) warnings.push(`${tag}: sözleşme miktarı aşıldı (%${(cum / it.qty * 100).toFixed(1)}) — iş artışı onayı gerekir`);
-      else if (!(it.qty > 0) && cum > 1e-9) warnings.push(`${tag}: sözleşme miktarı 0 iken ölçüm var`);
+      if (now < -1e-9) warnings.push(t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag, now }));
+      if (cum < -1e-9) warnings.push(t('{tag}: kümülatif miktar negatif', { tag }));
+      if (it.qty > 0 && cum > it.qty * (1 + 1e-9)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: (cum / it.qty * 100).toFixed(1) }));
+      else if (!(it.qty > 0) && cum > 1e-9) warnings.push(t('{tag}: sözleşme miktarı 0 iken ölçüm var', { tag }));
       wc += amtCum; wp += amtPrev;
       last.set(it.id, cum);
       lastAmt.set(it.id, amtCum);
     }
-    if (drift) warnings.push(`${p.no} No'lu hak ediş onaylı: önceki dönem(ler) onaydan sonra değişti — onaylı değerler kullanıldı`);
+    if (drift) warnings.push(t('{no} No\'lu hak ediş onaylı: önceki dönem(ler) onaydan sonra değişti — onaylı değerler kullanıldı', { no: p.no }));
     wc = round(wc, 2); wp = round(wp, 2);
     out.push({ p, items: rows, work: { cum: wc, prev: wp, now: round(wc - wp, 2) }, warnings, frozen: !!S });
   }
