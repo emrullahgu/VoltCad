@@ -77,36 +77,45 @@ sudo apt install ./VoltCAD-Viewer-*-amd64-linux.deb
 
 ## Dosya ilişkilendirmeleri
 
-| Uzantı | Tür adı | Windows | macOS rolü | Linux MIME türü |
+| Uzantı | Tür adı (Windows ProgID / macOS) | Açıklama (Gezgin *Tür* sütunu) | macOS rolü | Linux MIME türü |
 |---|---|---|---|---|
-| `.vcad` | VoltCAD Projesi | ✔ | Editor (sahibi: *Owner*, `tr.voltcad.viewer.vcad` UTI'si dışa aktarılır) | `application/x-voltcad` (yeni tür, paketle kaydedilir) |
-| `.dwg` | AutoCAD Drawing | ✔ | Viewer | `image/vnd.dwg` |
-| `.dxf` | Drawing Exchange Format | ✔ | Editor | `image/vnd.dxf` |
-| `.lsp` | AutoLISP | ✔ | Editor (*Alternate*) | `text/x-autolisp` |
-| `.scr` | AutoCAD Script | ✔ | Editor (*Alternate*) | `text/x-autocad-script` |
+| `.vcad` | VoltCAD Projesi | VoltCAD Projesi | Editor (sahibi: *Owner*, `tr.voltcad.viewer.vcad` UTI'si dışa aktarılır) | `application/x-voltcad` (yeni tür, paketle kaydedilir) |
+| `.dwg` | AutoCAD Drawing | AutoCAD Çizimi (DWG) | Viewer | `image/vnd.dwg` (sistemdeki tür; yalnız anılır) |
+| `.dxf` | Drawing Exchange Format | DXF Çizimi | Editor | `image/vnd.dxf` (sistemdeki tür; yalnız anılır) |
+| `.lsp` | AutoLISP | AutoLISP Programı | Editor (*Alternate*) | `text/x-autolisp` |
+| `.scr` | AutoCAD Script | AutoCAD Betiği | Editor (*Alternate*) | `text/x-autocad-script` |
 
-- **Windows:** NSIS kurulumu ilişkilendirmeleri kaydeder (taşınabilir sürüm kaydetmez).
-- **macOS:** `Info.plist` içine `CFBundleDocumentTypes` yazılır; uygulama *Uygulamalar*'a taşınıp bir kez açıldığında Finder'ın *Birlikte Aç* menüsünde görünür.
-- **Linux (.deb):** `/usr/share/applications/voltcad-viewer.desktop` dosyası `MimeType=` satırını, `/usr/share/mime/packages/voltcad-viewer.xml` dosyası da yukarıdaki türlerin `shared-mime-info` tanımını içerir; kurulumda `update-mime-database` / `update-desktop-database` çalıştırılır. Masaüstü dosyası `Exec=… %F` ile yerel dosya yolu alır.
+*Tür adı* Windows'ta kayıt defterindeki ProgID'dir; değiştirilirse önceki sürümlerin ilişkilendirme kayıtları sahipsiz kalır, bu yüzden 0.8 sürümündeki adlar korunur. Gezginde görünen metin *Açıklama*'dır.
+
+- **Windows:** NSIS kurulumu ilişkilendirmeleri kaydeder (taşınabilir sürüm kaydetmez). Dosya yolu komut satırı argümanıyla gelir; uygulama açıksa tek örnek kilidi dosyayı açık pencereye iletir.
+- **macOS:** `Info.plist` içine `CFBundleDocumentTypes` yazılır; uygulama *Uygulamalar*'a taşınıp bir kez açıldığında Finder'ın *Birlikte Aç* menüsünde görünür. Finder'da çift tıklanan ya da Dock simgesine bırakılan dosya macOS'ta argümanla değil `open-file` olayıyla gelir: `electron/main.cjs` bunu dinler; uygulama henüz hazır değilken gelen dosya saklanıp pencere yüklenince açılır, uygulama açıkken gelen dosya pencereyi öne alır.
+- **Linux (.deb):** `/usr/share/applications/voltcad-viewer.desktop` dosyası `MimeType=` satırını (yukarıdaki beş tür), `/usr/share/mime/packages/voltcad-viewer.xml` dosyası da yalnız uygulamanın kendi türlerinin (`.vcad`, `.lsp`, `.scr`) `shared-mime-info` tanımını içerir; `image/vnd.dwg` / `image/vnd.dxf` sistemin kendi (yerelleştirilmiş) tanımlarıyla kalır, yalnız masaüstü dosyasında anılır (`linux.mimeTypes`). Kurulumda `update-mime-database` / `update-desktop-database` çalıştırılır. Masaüstü dosyası `Exec=… %F` ile yerel dosya yolu alır.
+- **Linux (AppImage):** `electron-builder` AppImage masaüstü girdisini `AppRun --no-sandbox %U` olarak yazar; AppImageLauncher / Gear Lever gibi araçlar dosyayı `file:///…` adresi olarak verebilir. `electron/openargs.cjs` bu adresleri `fileURLToPath` ile yerel yola çevirir.
 
 ## Bilinen platform farkları
 
 | Konu | Windows | macOS | Linux |
 |---|---|---|---|
-| Dosyayı çift tıklayarak açma | Komut satırı argümanı ile (çalışır) | Finder dosyayı `open-file` olayıyla gönderir; ana süreçte bu olay henüz işlenmiyor (aşağıya bakın) | `.deb`: argüman ile (çalışır). AppImage + AppImageLauncher: `%U` ile `file://` adresi gelebilir |
-| Uygulama menüsü | Yok (gizli) | Menü çubuğu boş; metin kutularında ⌘C / ⌘V / ⌘X / ⌘A çalışmayabilir (Electron bu kısayolları macOS'ta *Düzen* menüsü rolleriyle sağlar) | Yok (gizli) |
+| Dosyayı çift tıklayarak açma | Komut satırı argümanı | `open-file` olayı (ilk açılışta da, uygulama açıkken de) | `.deb`: yerel yol (`%F`); AppImage: `file://` adresi de olabilir (`%U`), yola çevrilir |
+| Uygulama menüsü | Yok (gizli; uygulamanın kendi şeridi var) | Asgari menü: *VoltCAD Viewer* (Hakkında, Gizle ⌘H, Çık ⌘Q), *Düzen* (Geri al, Kes/Kopyala/Yapıştır, Tümünü seç), *Pencere*. macOS'ta ⌘C/⌘V/⌘X/⌘A/⌘Z ve ⌘Q bu menü rolleriyle çalışır | Yok (gizli) |
 | Son pencere kapanınca | Uygulama kapanır | Uygulama kapanır (macOS geleneğinden farklı olarak Dock'ta kalmaz) | Uygulama kapanır |
 | Dosya yolu büyük/küçük harf | Duyarsız | Genellikle duyarsız (APFS varsayılanı) | Duyarlı |
 | Kod imzası | Yok (SmartScreen uyarısı) | Ad-hoc (Gatekeeper uyarısı) | Gerekmez |
 | Otomatik güncelleme | Yok | Yok | Yok |
 
-**Yapılacak (kaynak kodu tarafında):** macOS'ta Finder'dan çift tıklanan / Dock simgesine bırakılan dosyalar için `electron/main.cjs` içinde `app.on('open-file', …)` dinleyicisi eklenmeli (uygulama hazır değilken gelen yol saklanıp pencere açılınca gönderilmeli); Linux'ta `file://` biçimindeki argümanlar `fileURLToPath` ile yola çevrilmeli; macOS'ta `Menu.setApplicationMenu(null)` yerine yalnız *uygulama* ve *Düzen* (`role: 'editMenu'`) menülerini içeren asgari bir menü kurulmalı. Bu paketleme biriminin kapsamı dışında bırakıldı.
+Bu davranışlar `tests/platform-electron.test.js` içinde sahte Electron nesneleri ve taklit edilen `process.platform` ile sınanır; gerçek Finder / masaüstü ortamında henüz denenmemiştir (geliştirme makinesi yalnız Windows).
+
+- **Pencere simgesi:** `build/icon.png` paket içine (`app.asar`) alınır; Linux'ta pencere / görev çubuğu simgesi buradan gelir (masaüstü dosyasıyla eşleşmeyen doğrudan çalıştırılmış AppImage dahil).
 
 ## Sürekli tümleştirme (CI)
 
 `.github/workflows/ci.yml`, `main` ve `dalga-*` dallarına gönderimde ve bu dallara açılan PR'larda çalışır:
 
-1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (`ELECTRON_SKIP_BINARY_DOWNLOAD=1`), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npx vite build`. Ubuntu'da `poppler-utils`, macOS'ta `poppler` (pdfinfo) ve Windows dışında `ezdxf` kurulur; bunlar yoksa ilgili testler atlanır.
+1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (`ELECTRON_SKIP_BINARY_DOWNLOAD=1`), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npx vite build`.
+   - `pdfinfo` üç sistemde de kurulur: Ubuntu'da `poppler-utils` (apt), macOS'ta `poppler` (brew), Windows'ta koşucuda hazır bulunan MSYS2 ile `mingw-w64-x86_64-poppler` (yalnız test adımında PATH'in sonuna eklenir). `tests/output.test.js` içindeki çok sayfalı PDF testi pdfinfo'yu koşulsuz çağırır.
+   - Windows'ta `C:\tmp` oluşturulur: bazı testler `/tmp/...` yollarına yazar, bu da Windows'ta etkin sürücünün `\tmp` klasörüdür ve temiz koşucuda yoktur.
+   - `ezdxf` Windows dışında kurulur; yoksa ilgili testler atlanır.
+   - Testlerdeki `/tmp` ve `pdfinfo` bağımlılığı kaldırıldığında Windows adımı ve pdfinfo kurulumları sadeleştirilebilir.
 2. **Paketleme denetimi** — testler geçince her işletim sisteminde `electron-builder` çalıştırılır (Windows ve macOS'ta `--dir`, Linux'ta gerçek AppImage + deb) ve deb içeriğindeki `.desktop` / MIME dosyaları listelenir.
 
 Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e yayınlanır.
@@ -119,7 +128,7 @@ Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e ya
    git tag v0.9.0
    git push origin v0.9.0
    ```
-3. `.github/workflows/release.yml` (*Sürüm paketleri*) üç işi paralel çalıştırır: `windows-latest` (NSIS + taşınabilir + zip), `macos-latest` (dmg + zip, x64 ve arm64) ve `ubuntu-latest` (AppImage + deb). Her iş önce testleri çalıştırır.
+3. `.github/workflows/release.yml` (*Sürüm paketleri*) önce `ci.yml`'yi yeniden kullanılabilir iş akışı olarak çağırır (aynı test matrisi, pdfinfo / `C:\tmp` kurulumu ve paketleme denetimi; kurulum tek yerde). CI geçerse üç paket işi paralel çalışır: `windows-latest` (NSIS + taşınabilir + zip), `macos-latest` (dmg + zip, x64 ve arm64) ve `ubuntu-latest` (AppImage + deb). Paket işleri testleri yeniden çalıştırmaz.
 4. Üçü de başarılı olursa son iş tüm dosyaları indirip **tek** bir GitHub Release oluşturur ve otomatik sürüm notlarını ekler. Biri başarısız olursa yarım sürüm yayınlanmaz; hata giderilip iş yeniden çalıştırılabilir (*Re-run failed jobs*).
 5. İş akışı *Actions* sekmesinden elle de (`workflow_dispatch`) başlatılabilir; bu durumda paketler yalnızca iş akışı çıktısı (artifact) olarak yüklenir, Release oluşturulmaz.
 
