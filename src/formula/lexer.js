@@ -12,6 +12,8 @@
 //   ayırıcı     ';' her yerel ayarda; ',' yalnız 'en' yerel ayarında (tr'de ',' ondalık ayırıcıdır)
 // Yerel ayar: 'tr' (Türkçe Excel: ';' ayırıcı, ',' ondalık; '.' ondalık da kabul edilir) ya da 'en' (',' ayırıcı, '.' ondalık).
 
+import { t } from '../i18n.js';
+
 export class FormulaSyntaxError extends Error {
   constructor(message, pos = 0) { super(message); this.name = 'FormulaSyntaxError'; this.pos = pos; }
 }
@@ -99,7 +101,7 @@ export function tokenize(text, { locale = 'tr' } = {}) {
         j = k;
       }
       const v = Number(num.startsWith('.') ? '0' + num : num);
-      if (!Number.isFinite(v)) throw new FormulaSyntaxError(`Geçersiz sayı: ${s.slice(i, j)}`, i);
+      if (!Number.isFinite(v)) throw new FormulaSyntaxError(t('Geçersiz sayı: {text}', { text: s.slice(i, j) }), i);
       out.push({ type: 'num', value: v, pos: start });
       i = j;
       continue;
@@ -108,7 +110,7 @@ export function tokenize(text, { locale = 'tr' } = {}) {
     if (c === '"') {
       let j = i + 1, buf = '';
       for (;;) {
-        if (j >= n) throw new FormulaSyntaxError('Kapanmayan metin (")', i);
+        if (j >= n) throw new FormulaSyntaxError(t('Kapanmayan metin (")'), i);
         if (s[j] === '"') { if (s[j + 1] === '"') { buf += '"'; j += 2; continue; } j++; break; }
         buf += s[j++];
       }
@@ -120,21 +122,21 @@ export function tokenize(text, { locale = 'tr' } = {}) {
     if (c === "'") {
       let j = i + 1, buf = '';
       for (;;) {
-        if (j >= n) throw new FormulaSyntaxError("Kapanmayan sayfa adı (')", i);
+        if (j >= n) throw new FormulaSyntaxError(t("Kapanmayan sayfa adı (')"), i);
         if (s[j] === "'") { if (s[j + 1] === "'") { buf += "'"; j += 2; continue; } j++; break; }
         buf += s[j++];
       }
-      if (s[j] !== '!') throw new FormulaSyntaxError("Sayfa adından sonra '!' bekleniyor", j);
+      if (s[j] !== '!') throw new FormulaSyntaxError(t("Sayfa adından sonra '!' bekleniyor"), j);
       i = j + 1;
       const r = readRef(s, i, buf, start);
-      if (!r) throw new FormulaSyntaxError(`Sayfa başvurusu geçersiz: '${buf}'!`, i);
+      if (!r) throw new FormulaSyntaxError(t("Sayfa başvurusu geçersiz: '{ref}'!", { ref: buf }), i);
       out.push(r.tok); i = r.end;
       continue;
     }
     // hata değişmezi
     if (c === '#') {
       const m = ERR_RE.exec(s.slice(i));
-      if (!m) throw new FormulaSyntaxError(`Tanınmayan hata değeri: ${s.slice(i, i + 8)}`, i);
+      if (!m) throw new FormulaSyntaxError(t('Tanınmayan hata değeri: {text}', { text: s.slice(i, i + 8) }), i);
       out.push({ type: 'err', value: errorCode(m[0]), pos: start });
       i += m[0].length;
       continue;
@@ -143,9 +145,9 @@ export function tokenize(text, { locale = 'tr' } = {}) {
     if (c === '[') {
       let j = i + 1, depth = 1;
       for (; j < n; j++) { if (s[j] === '[') depth++; else if (s[j] === ']' && --depth === 0) break; }
-      if (j >= n) throw new FormulaSyntaxError("Kapanmayan özellik başvurusu ('[')", i);
+      if (j >= n) throw new FormulaSyntaxError(t("Kapanmayan özellik başvurusu ('[')"), i);
       const path = s.slice(i + 1, j).trim();
-      if (!path) throw new FormulaSyntaxError('Boş özellik başvurusu []', i);
+      if (!path) throw new FormulaSyntaxError(t('Boş özellik başvurusu []'), i);
       out.push({ type: 'prop', value: path, pos: start });
       i = j + 1;
       continue;
@@ -171,7 +173,7 @@ export function tokenize(text, { locale = 'tr' } = {}) {
       const name = s.slice(i, j);
       if (s[j] === '!') {
         const r = readRef(s, j + 1, name, start);
-        if (!r) throw new FormulaSyntaxError(`Sayfa başvurusu geçersiz: ${name}!`, j);
+        if (!r) throw new FormulaSyntaxError(t('Sayfa başvurusu geçersiz: {ref}!', { ref: name }), j);
         out.push(r.tok); i = r.end;
         continue;
       }
@@ -192,9 +194,9 @@ export function tokenize(text, { locale = 'tr' } = {}) {
     if (c === '(') { out.push({ type: 'lp', pos: start }); i++; continue; }
     if (c === ')') { out.push({ type: 'rp', pos: start }); i++; continue; }
     if (c === ';' || (!tr && c === ',')) { out.push({ type: 'sep', pos: start }); i++; continue; }
-    if (c === ',' && tr) throw new FormulaSyntaxError("Türkçe yazımda bağımsız değişken ayırıcı ';' olmalı (',' ondalık ayırıcıdır)", i);
-    if (c === '{') throw new FormulaSyntaxError('Dizi sabitleri ({…}) desteklenmez', i);
-    throw new FormulaSyntaxError(`Beklenmeyen karakter: ${c}`, i);
+    if (c === ',' && tr) throw new FormulaSyntaxError(t("Türkçe yazımda bağımsız değişken ayırıcı ';' olmalı (',' ondalık ayırıcıdır)"), i);
+    if (c === '{') throw new FormulaSyntaxError(t('Dizi sabitleri ({…}) desteklenmez'), i);
+    throw new FormulaSyntaxError(t('Beklenmeyen karakter: {ch}', { ch: c }), i);
   }
   out.push({ type: 'eof', pos: n });
   return out;
