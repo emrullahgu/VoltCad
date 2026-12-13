@@ -36,7 +36,7 @@ import { POT_BLOCK } from './schemnet.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
 import { builtinMacros, BUS, BUS_NAMES } from './schemgen-macros.js';
-import { t, tOut } from './i18n.js';
+import { t, tn, tOut } from './i18n.js';
 
 export const SG_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
@@ -622,7 +622,7 @@ export function applyGeneration(md, plan, opt = {}) {
   };
   let lead = opt.lead && opt.lead !== md && !plan.removed.some((p) => p.L._doc === opt.lead) ? opt.lead : md;
   if (lead !== md && !md.layouts.some((L) => L._doc === lead)) lead = md;
-  const label = opt.label || t('SEMAURET: {n} sayfa', { n: plan.pages.length });
+  const label = opt.label || tn('SEMAURET: {n} sayfa', plan.pages.length);
   const { linked } = commitAcross(lead, perExisting, label, { undo: () => restore(before), redo: () => restore(after), journal: { cmd: 'SEMAURET' } });
   md.dirty = true;
   try { opt.onChange?.(); } catch (err) { console.warn('SEMAURET', err); }

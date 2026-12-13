@@ -6,7 +6,7 @@
 // yaklaşık olarak hesaplanır (estimateBytes). Kestirim adım nesnesinde önbelleğe alınır (simge özelliği; JSON'a
 // girmez). Toplam bütçeyi aşınca EN ESKİ adımlar atılır; en yeni adım her zaman tutulur (tek başına bütçeden büyük
 // olsa bile). Geri alma / yinele anlamı değişmez: adımlar aynı nesnelerdir, yalnız sayılarına sınır kalkar.
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 export const MB = 1024 * 1024;
 export const UNDOMEM_DEFAULT_MB = 256;
@@ -382,7 +382,7 @@ export async function runUndoTokens(doc, next, docs = [doc]) {
     case 'begin': undoBegin(doc); return t('Geri alma grubu başladı');
     case 'end': { const op = undoEnd(doc); return op ? t('Geri alma grubu kapandı: {label}', { label: op.label }) : t('Geri alma grubu kapandı'); }
     case 'mark': undoMark(doc); return t('İşaret konuldu');
-    case 'back': { const r = undoBack(doc); return (r.mark ? t('{n} adım geri alındı (işarete kadar)', { n: r.count }) : t('{n} adım geri alındı (işaret yok: tümü)', { n: r.count })); }
+    case 'back': { const r = undoBack(doc); return (r.mark ? tn('{n} adım geri alındı (işarete kadar)', r.count) : tn('{n} adım geri alındı (işaret yok: tümü)', r.count)); }
     case 'auto': { const v = parseOnOff(await next()); if (v != null) undoSettings.auto = v; return (undoSettings.auto ? t('UNDO Auto açık (her komut zaten tek geri alma adımıdır)') : t('UNDO Auto kapalı (her komut zaten tek geri alma adımıdır)')); }
     case 'control': {
       const t2 = await next();

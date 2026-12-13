@@ -18,7 +18,7 @@ import {
   revisionRowEntity, revisionHeaderEntity, titleBlocksOf, bindRevAttr, REV_ROW_TAGS, revCustomName, REV_CURRENT_PROP, TB_H, REV_ROW_H,
   REV_ROW_BLOCK, REV_HEAD_BLOCK,
 } from './titleblock.js';
-import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 
 export const REV_LAYER = 'REVİZYON';
 export const REV_LAYER_COLOR = '#ff0000';
@@ -76,7 +76,7 @@ export function changeRows(res, { max = MAX_CHANGE_ROWS } = {}) {
   for (const B of res.blocks || []) out.push({ n: ++n, kind: B.kind, kindLabel: KIND_LABEL[B.kind] || B.kind, object: tOut('Blok {name}', { name: B.name }), layer: '', xy: '', detail: tOut('nesne sayısı {before} → {after}', { before: B.countB ?? '—', after: B.countA ?? '—' }), group: 'block' });
   for (const P of res.panels || []) {
     const r = P.rows || { added: [], deleted: [], changed: [] };
-    const parts = [r.added.length && tOut('{n} devre eklendi', { n: r.added.length }), r.deleted.length && tOut('{n} devre silindi', { n: r.deleted.length }), r.changed.length && tOut('{n} alan değişti', { n: r.changed.length }), P.props?.length && tOut('{n} pano özelliği', { n: P.props.length })].filter(Boolean);
+    const parts = [r.added.length && tnOut('{n} devre eklendi', r.added.length), r.deleted.length && tnOut('{n} devre silindi', r.deleted.length), r.changed.length && tnOut('{n} alan değişti', r.changed.length), P.props?.length && tnOut('{n} pano özelliği', P.props.length)].filter(Boolean);
     out.push({ n: ++n, kind: P.kind, kindLabel: KIND_LABEL[P.kind] || P.kind, object: tOut('Pano {name}', { name: P.name }), layer: '', xy: '', detail: parts.join(', '), group: 'panel' });
   }
   return max > 0 ? out.slice(0, max) : out;
@@ -331,7 +331,7 @@ export async function buildRevisionPdf(r, meta = {}) {
     D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Değişiklik'), w: 18 }, { t: tOut('Nesne'), w: 28 }, { t: tOut('Katman'), w: 22 }, { t: tOut('Konum (X; Y)'), w: 26 }, { t: tOut('Ayrıntı'), w: 71 }],
       r.changes.slice(0, max).map((c) => ({ cells: [String(c.n), c.kindLabel || KIND_LABEL[c.kind] || c.kind, c.object, c.layer, c.xy, c.detail || '—'], colors: [null, RGB[c.kind] || null] })), { pt: 7.5 });
     const more = Math.max(0, r.changes.length - max) + (r.truncated || 0);
-    if (more) D.para(tOut('… {more} değişiklik daha listelenmedi.', { more }), 8);
+    if (more) D.para(tnOut('… {n} değişiklik daha listelenmedi.', more), 8);
   } else D.para(tOut('Değişiklik yok (ya da taban sürüm seçilmedi).'), 9);
   const hist = (meta.history || []).filter(isObj);
   if (hist.length) {

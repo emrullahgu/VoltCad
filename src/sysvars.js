@@ -15,7 +15,7 @@
 // Olaylar (on): {type: 'change', name, old, value, source} — yalnız değer gerçekten değişince; {type: 'define', name}.
 // Değişiklik olayları uygulamada işlem günlüğüne (journal) yazılır (src/ext/actrec.js).
 import { DOC_VARS, wcmatch } from './ops.js';
-import { t, tn } from './i18n.js';
+import { t, tn, numLocale } from './i18n.js';
 
 export const SYSVAR_SCOPES = ['session', 'drawing', 'registry'];
 export const SYSVAR_TYPES = ['int', 'real', 'string', 'point'];
@@ -65,7 +65,7 @@ export function normalizeTyped(e, v) {
 /** Kullanıcıya gösterilecek değer metni (Türkçe ondalık virgül) */
 export function formatSysvar(e, v = e?.value) {
   if (v == null) return '';
-  const n = (x) => (+(+x).toFixed(6)).toLocaleString('tr-TR', { maximumFractionDigits: 6, useGrouping: false });
+  const n = (x) => (+(+x).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
   if (Array.isArray(v)) return v.map(n).join('; ');
   if (e?.type === 'string' || typeof v === 'string') return `"${v}"`;
   if (typeof v === 'number' || typeof v === 'bigint') return n(Number(v));

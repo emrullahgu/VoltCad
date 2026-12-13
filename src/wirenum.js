@@ -13,7 +13,7 @@
 import { wireMid, wireEnds, locAddress, potKey } from './schemnet.js';
 import { natural } from './refdes.js';
 import { symbolSize } from './devices.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 export const WNO_LAYER = 'VC-TELNO';
 export const SCHEMES = {
@@ -246,6 +246,6 @@ export function wireFindings(sn) {
     const nos = new Set(s.wires.map((w) => String(w.data?.no ?? '').trim()).filter(Boolean));
     if (nos.size > 1) F(CODES.MIXED, s.wires, t('Sinyal {signal}: telleri {list} numaralarını taşıyor', { signal: s.name || s.key, list: [...nos].join(', ') }), [...nos].sort().join('|'));
   }
-  if (numbered && missing.length) F(CODES.MISSING, missing.slice(0, 200), t('{n} tel numarasız ({numbered} tel numaralı)', { n: missing.length, numbered }));
+  if (numbered && missing.length) F(CODES.MISSING, missing.slice(0, 200), tn('{n} tel numarasız ({numbered} tel numaralı)', missing.length, { numbered }));
   return out;
 }

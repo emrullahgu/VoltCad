@@ -6,20 +6,20 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
-import { t, tn } from './i18n.js';
+import { t, tn, N_ } from './i18n.js';
 
 /** Şablon sütunları (sıra = başlıksız dosyada konumsal okuma sırası) */
 export const COLUMNS = [
-  { key: 'poz', head: 'Poz No', alias: ['pozno', 'poz', 'poznumarasi', 'pozsirano', 'kod', 'code', 'itemcode', 'malzemekodu', 'stokkodu', 'id'] },
-  { key: 'desc', head: 'Tanım', alias: ['tanim', 'tanimi', 'aciklama', 'description', 'desc', 'kalem', 'malzeme', 'malzemeadi', 'isinadi', 'isintanimi', 'adi', 'ad', 'name'] },
-  { key: 'unit', head: 'Birim', alias: ['birim', 'unit', 'olcubirimi', 'uom'] },
-  { key: 'price', head: 'Birim Fiyat', alias: ['birimfiyat', 'birimfiyati', 'fiyat', 'fiyati', 'price', 'unitprice', 'bf', 'rate'] },
-  { key: 'currency', head: 'Para Birimi', alias: ['parabirimi', 'doviz', 'dovizcinsi', 'currency', 'pb', 'cur'] },
-  { key: 'waste', head: 'Fire %', alias: ['fire', 'firepayi', 'fireorani', 'waste', 'wastepct', 'wastage'] },
-  { key: 'labor', head: 'İşçilik %', alias: ['iscilik', 'iscilikpayi', 'iscilikorani', 'labor', 'labour', 'laborshare', 'labourshare'] },
-  { key: 'cat', head: 'Kategori', alias: ['kategori', 'grup', 'category', 'group', 'sinif'] },
-  { key: 'match', head: 'Eşleşme', alias: ['eslesme', 'eslestirme', 'match', 'anahtar', 'keywords'] },
-  { key: 'note', head: 'Not', alias: ['not', 'notlar', 'note', 'notes', 'kaynak', 'source'] },
+  { key: 'poz', head: N_('Poz No'), alias: ['pozno', 'poz', 'poznumarasi', 'pozsirano', 'kod', 'code', 'itemcode', 'malzemekodu', 'stokkodu', 'id'] },
+  { key: 'desc', head: N_('Tanım'), alias: ['tanim', 'tanimi', 'aciklama', 'description', 'desc', 'kalem', 'malzeme', 'malzemeadi', 'isinadi', 'isintanimi', 'adi', 'ad', 'name'] },
+  { key: 'unit', head: N_('Birim'), alias: ['birim', 'unit', 'olcubirimi', 'uom'] },
+  { key: 'price', head: N_('Birim Fiyat'), alias: ['birimfiyat', 'birimfiyati', 'fiyat', 'fiyati', 'price', 'unitprice', 'bf', 'rate'] },
+  { key: 'currency', head: N_('Para Birimi'), alias: ['parabirimi', 'doviz', 'dovizcinsi', 'currency', 'pb', 'cur'] },
+  { key: 'waste', head: N_('Fire %'), alias: ['fire', 'firepayi', 'fireorani', 'waste', 'wastepct', 'wastage'] },
+  { key: 'labor', head: N_('İşçilik %'), alias: ['iscilik', 'iscilikpayi', 'iscilikorani', 'labor', 'labour', 'laborshare', 'labourshare'] },
+  { key: 'cat', head: N_('Kategori'), alias: ['kategori', 'grup', 'category', 'group', 'sinif'] },
+  { key: 'match', head: N_('Eşleşme'), alias: ['eslesme', 'eslestirme', 'match', 'anahtar', 'keywords'] },
+  { key: 'note', head: N_('Not'), alias: ['not', 'notlar', 'note', 'notes', 'kaynak', 'source'] },
 ];
 
 const FOLD = { ı: 'i', İ: 'i', ş: 's', Ş: 's', ğ: 'g', Ğ: 'g', ü: 'u', Ü: 'u', ö: 'o', Ö: 'o', ç: 'c', Ç: 'c', â: 'a', î: 'i', û: 'u' };

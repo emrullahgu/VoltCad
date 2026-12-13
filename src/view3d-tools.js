@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { VISUAL_STYLES, pickVertex, measure3 } from './model3d.js';
 import { planeFrom3Points, planeFromView, planeFromFace, flipPlane, zPlane, keepsPoint, planeRange } from './section3d.js'; // d3b/section3d
-import { t } from './i18n.js';
+import { t, numLocale } from './i18n.js';
 
 // d3b/section3d: kesit düzlemi türleri (KESITDUZLEM ile aynı)
 export const SECTION_MODES = { z: t('Z (yatay)'), p3: t('3 nokta'), view: t('Görünüşe dik'), face: t('Yüzeye'), plane: t('Özel düzlem') };
 
 const UNIT = { 0: '', 1: t('inç'), 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm' };
-const f = (v, d = 2) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
+const f = (v, d = 2) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const SNAP_PX = 12;
 
 export function attachViewerTools(v) {
