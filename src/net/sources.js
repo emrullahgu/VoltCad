@@ -62,13 +62,9 @@ export const peiLoading = ({ P0, Pk, Pc0 = 0 }) => optimalLoading({ P0: num(P0, 
 export const SAMPLE_TIER_CSV = [
   'Sr_kVA;P0max_W;Pkmax_W;PEImin_pct;Kademe',
   t('# KURGUSAL ÖRNEK — gerçek sınır değerleri değildir; kendi kademe tablonuzu (EN 50708-2-1 / 548/2014 Ek I) girin'),
-  t('100;200;1600;;ÖRNEK-A'),
-  t('250;400;3000;;ÖRNEK-A'),
-  t('400;550;4300;;ÖRNEK-A'),
-  t('630;750;6000;;ÖRNEK-A'),
-  t('1000;1000;9000;;ÖRNEK-A'),
-  t('1600;1450;13500;;ÖRNEK-A'),
-  t('2500;2100;20000;;ÖRNEK-A'),
+  // veri satırları çevrilmez (parseTierCsv girdisi); yalnız kademe adı çevrilebilir
+  ...[[100, 200, 1600], [250, 400, 3000], [400, 550, 4300], [630, 750, 6000], [1000, 1000, 9000], [1600, 1450, 13500], [2500, 2100, 20000]]
+    .map(([sr, p0, pk]) => `${sr};${p0};${pk};;${t('ÖRNEK-A')}`),
 ].join('\n');
 
 /** Kademe CSV'si: ';' / ',' / sekme ayraçlı; '#' ile başlayan satır açıklama; ondalık virgül kabul. */

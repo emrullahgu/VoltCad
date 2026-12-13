@@ -783,7 +783,7 @@ export function dimensionPack(get = null) {
             if (c.status !== 'bad') continue;
             const sev = SEV[k];
             out.push({
-              code: `DIM.${k.toUpperCase()}`, severity: sev, message: `${r.pano}/${r.no}${r.desc ? ' ' + r.desc : ''}: ${CRITERIA[k]} ${t('yetersiz')} — ${c.lines.filter((l, i) => c.hot?.includes(i) || /[<>]|yok|açmıyor|denetlen/.test(l)).slice(0, 2).join('; ') || c.lines[0] || ''}`,
+              code: `DIM.${k.toUpperCase()}`, severity: sev, message: `${r.pano}/${r.no}${r.desc ? ' ' + r.desc : ''}: ${CRITERIA[k]} ${i18n.t('yetersiz')} — ${c.lines.filter((l, i) => c.hot?.includes(i) || /[<>]|yok|açmıyor|denetlen/.test(l)).slice(0, 2).join('; ') || c.lines[0] || ''}`,
               clause: k === 'c1' ? DIM_CLAUSE.overload : k === 'c2' ? DIM_CLAUSE.thermal : k === 'c3' ? DIM_CLAUSE.disc : DIM_CLAUSE.vd,
               fix: i18n.t('BOYUTLANDIR komutuyla kesiti / koruma cihazını yeniden seçin'), fixCmd: 'BOYUTLANDIR',
               refs: { uids: [], panel: r.virtual ? r.pano : r.pano, circuit: r.no, ents: [] }, key: k,

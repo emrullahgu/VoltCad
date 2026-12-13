@@ -200,7 +200,7 @@ export function sourceModel(src, { Uop = 100, tap = 0 } = {}) {
       Z = C(RT, Math.sqrt(Math.max(0, ZT * ZT - RT * RT)));
       note = t('trafo {Sr} kVA, uk %{uk}', { Sr: nf(Sr, 0), uk: nf(uk) });
     } else issues.push(t('Trafo Sr / uk eksik: trafo empedansı yok sayıldı'));
-    if (kind === 'mvtrafo') { Z = X.add(Z, gridZ(U, pos(p.SkQmax) ?? pos(p.SkQmin), p.RX)); note += pos(p.SkQmax) || pos(p.SkQmin) ? t(' + OG şebeke') : ''; }
+    if (kind === 'mvtrafo') { Z = X.add(Z, gridZ(U, pos(p.SkQmax) ?? pos(p.SkQmin), p.RX)); if (pos(p.SkQmax) || pos(p.SkQmin)) note = t('{note} + OG şebeke', { note }); }
     return { E: (U / SQ3) * (Uop / 100) * (1 + (num(tap, 0) / 100)), Z, U, note: note || t('trafo'), issues };
   }
   // jeneratör / KGK / FV / depolama: gerilim ayarlı kaynak (AVR / evirici uç gerilimini tutar) — uçlarda ideal
@@ -644,7 +644,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   for (const c of st.comp) {
     if (!c.on) continue;
     const k = resolveBus(M, c.bus);
-    if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? 'bu modda enerjisiz' : t('modelde yok') }), ids: k ? [k] : [], source: 'net' }); continue; }
+    if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? t('bu modda enerjisiz') : t('modelde yok') }), ids: k ? [k] : [], source: 'net' }); continue; }
     const inc = busIncoming(base.R, base.S, k);
     const P = Math.max(0, inc?.P || 0), Q1 = inc?.Q || 0;
     const S1 = Math.hypot(P, Q1), cos1 = S1 > 0 ? P / S1 : 1;
