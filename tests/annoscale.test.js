@@ -247,3 +247,13 @@ test('XDATA gidiş-dönüş ve DXF yüklemesinde ölçek çıkarımı / AcadAnno
   const P2 = d2.items.get(ids[1]).e;
   near(P2._anno.paper.h, 6); assert.deepEqual(P2._anno.scales, ['1:50']);
 });
+
+test('ölçek adı çözümü listeye göre: liste değişince önbellek yenilenir', () => {
+  const doc = new CadDocument();
+  assert.equal(nOfName(doc, 'DETAY'), NaN);
+  doc._scaleList = [{ name: 'DETAY', paper: 1, drawing: 5 }];
+  assert.equal(nOfName(doc, 'DETAY'), 5);
+  doc._scaleList = [{ name: 'DETAY', paper: 1, drawing: 10 }];
+  assert.equal(nOfName(doc, 'DETAY'), 10);
+  assert.equal(nOfName(doc, '1:75'), 75, 'listede olmayan oran ayrıştırılır');
+});

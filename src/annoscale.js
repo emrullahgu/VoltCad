@@ -124,9 +124,19 @@ export function sanitizeCfg(o, doc = null) {
 }
 
 /** Ölçek adının 1:N değeri (önce çizimin listesinde ad, sonra "1:N" ayrıştırma); çözülemezse NaN */
+const nCache = new WeakMap(); // doc → {list: doc._scaleList başvurusu, map: Map(ad → N)} — çizimde nesne başına çağrılır
 export function nOfName(doc, name) {
-  const r = resolveScale(scaleListOf(doc), name);
-  return r ? scaleN(r) : NaN;
+  const key = String(name ?? '');
+  let c = doc && typeof doc === 'object' ? nCache.get(doc) : null;
+  if (c && c.list !== doc._scaleList) c = null;
+  if (c?.map.has(key)) return c.map.get(key);
+  const r = resolveScale(scaleListOf(doc), key);
+  const n = r ? scaleN(r) : NaN;
+  if (doc && typeof doc === 'object') {
+    if (!c) { c = { list: doc._scaleList, map: new Map() }; nCache.set(doc, c); }
+    if (c.map.size < 500) c.map.set(key, n);
+  }
+  return n;
 }
 /** Geçerli ek açıklama ölçeğinin N değeri (çözülemezse 1) */
 export function curN(doc) { const n = nOfName(doc, cfgOf(doc).cur); return okN(n) ? n : 1; }
