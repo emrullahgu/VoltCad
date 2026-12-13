@@ -61,6 +61,21 @@ export function hasTool(cmd, args = ['--version'], { okStatus = null } = {}) {
   return ok;
 }
 
+/**
+ * CI'da bir aracın yokluğu testleri sessizce atlatmasın diye: VC_REQUIRE_TOOLS (virgülle ayrılmış,
+ * ör. `ezdxf,poppler,python`) içinde adı geçen araç bulunamazsa algılayıcı fırlatır; test dosyası
+ * (ya da test) "atlandı" yerine başarısız olur. Adlar: python, ezdxf, poppler, soffice, bash, git.
+ * `found` doğruluk değeriyse aynen döner.
+ */
+export function requireTool(name, found, env = process.env) {
+  if (found) return found;
+  const req = String(env.VC_REQUIRE_TOOLS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (req.includes(name) || req.includes('all')) {
+    throw new Error(`${name} gerekli (VC_REQUIRE_TOOLS=${env.VC_REQUIRE_TOOLS}) ama bulunamadı; CI kurulumunu denetleyin`);
+  }
+  return found;
+}
+
 // Python: Windows'ta çoğunlukla `python`/`py`, Unix'te `python3`. WindowsApps altındaki
 // Microsoft Store kısayolu `python3` çalışır görünür ama 9009 ile çıkar — çıkış kodu denetlenir.
 // Python çocuk süreçlerinin UTF-8 yazması için (Windows'ta cp1252 yerine).
@@ -76,9 +91,9 @@ export function pythonWith(...mods) {
   return null;
 }
 /** Çıplak Python (yalnız standart kitaplık); yoksa null. Tembel + önbellekli. */
-export const python = () => pythonWith();
+export const python = () => requireTool('python', pythonWith());
 /** ezdxf kurulu Python komutu (DXF denetimleri için); yoksa null. */
-export const ezdxfPython = () => pythonWith('ezdxf');
+export const ezdxfPython = () => requireTool('ezdxf', pythonWith('ezdxf'));
 
 /**
  * poppler-utils aracı (pdftotext / pdfinfo / pdftoppm) var mı? Aynı adlı xpdf araçları
@@ -96,12 +111,12 @@ export function hasPoppler(tool = 'pdftotext') {
   cache.set(key, ok);
   return ok;
 }
-export const hasPdftotext = () => hasPoppler('pdftotext');
-export const hasPdfinfo = () => hasPoppler('pdfinfo');
+export const hasPdftotext = () => requireTool('poppler', hasPoppler('pdftotext'));
+export const hasPdfinfo = () => requireTool('poppler', hasPoppler('pdfinfo'));
 
 /** bash (Windows'ta Git Bash) ve git. */
-export const hasBash = () => hasTool('bash', ['-c', 'exit 0']);
-export const hasGit = () => hasTool('git', ['--version']);
+export const hasBash = () => requireTool('bash', hasTool('bash', ['-c', 'exit 0']));
+export const hasGit = () => requireTool('git', hasTool('git', ['--version']));
 
 /** LibreOffice soffice: önce SOFFICE ortam değişkeni, sonra bilinen konumlar, sonra PATH. */
 export function findSoffice() {
@@ -111,7 +126,7 @@ export function findSoffice() {
     '/Applications/LibreOffice.app/Contents/MacOS/soffice'].find((p) => p && fs.existsSync(p));
   if (known) return known;
   for (const c of ['soffice', 'libreoffice']) if (hasTool(c, ['--version'])) return c;
-  return null;
+  return requireTool('soffice', null);
 }
 
 // ---------------------------------------------------------------- sembolik bağ

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pdfPageInfo, budget, TIME_FACTOR, bestOf, tmpDir, tmpFile, hasTool, hasPoppler, lf, SYMLINK_DENIED } from './_env.js';
+import { pdfPageInfo, budget, TIME_FACTOR, bestOf, tmpDir, tmpFile, hasTool, hasPoppler, lf, SYMLINK_DENIED, requireTool } from './_env.js';
 
 // En küçük geçerli yapıda iki sayfalı PDF: sayfa 2 MediaBox'ı üst /Pages'ten devralır.
 const PDF = `%PDF-1.4
@@ -67,4 +67,12 @@ test('_env araç algılama: olmayan komut false (ENOENT fırlatmaz), node true; 
   assert.equal(hasTool(process.execPath, ['-e', 'process.exit(99)'], { okStatus: [0, 99] }), true);
   assert.equal(lf('a\r\nb\rc\n'), 'a\nb\nc\n');
   assert.ok(SYMLINK_DENIED.has('EPERM'));
+});
+
+test('_env requireTool: VC_REQUIRE_TOOLS içindeki araç yoksa fırlatır, yoksa değeri aynen döndürür', () => {
+  assert.equal(requireTool('ezdxf', null, {}), null, 'liste boş: atla (null)');
+  assert.equal(requireTool('ezdxf', false, { VC_REQUIRE_TOOLS: 'poppler' }), false, 'başka araç istenmiş');
+  assert.equal(requireTool('ezdxf', 'python3', { VC_REQUIRE_TOOLS: 'ezdxf' }), 'python3', 'bulunduysa aynen');
+  assert.throws(() => requireTool('ezdxf', null, { VC_REQUIRE_TOOLS: 'poppler, EZDXF' }), /ezdxf gerekli/);
+  assert.throws(() => requireTool('soffice', null, { VC_REQUIRE_TOOLS: 'all' }), /soffice gerekli/);
 });
