@@ -39,7 +39,7 @@ import { formatN } from './scalelist.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
-import { applyDom } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.body);
 
 const $ = (s) => document.querySelector(s);
@@ -419,7 +419,7 @@ const pending = new Map();
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(ev.data.error)); } };
+  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(t(ev.data.error, ev.data.params))); } }; // worker iletisi N_ ile işaretli: burada çevrilir
   worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || 'Ayrıştırıcı hatası')); pending.clear(); worker = null; };
   return worker;
 }

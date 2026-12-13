@@ -43,8 +43,9 @@ export function show(x, princ = false) {
   if (typeof x === 'string') return princ ? x : '"' + x.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '"';
   if (Array.isArray(x)) return '(' + x.map((v) => show(v, princ)).join(' ') + ')';
   if (x instanceof Cons) return '(' + show(x.car, princ) + ' . ' + show(x.cdr, princ) + ')';
-  if (x instanceof Ename) return t('<Nesne adı: {id}>', { id: x.id.toString(16) });
-  if (x instanceof PickSet) return t('<Seçim kümesi: {n}>', { n: x.ids.length });
+  // LISP değeri (VL-PRINC-TO-STRING, PRINC/PRIN1 dosyaya): arayüz diline bağlı olmamalı — sabit biçim, çevrilmez
+  if (x instanceof Ename) return `<Nesne adı: ${x.id.toString(16)}>`;
+  if (x instanceof PickSet) return `<Seçim kümesi: ${x.ids.length}>`;
   if (x instanceof Closure) return `#<USUBR @${x.name || 'lambda'}>`;
   if (typeof x === 'function') return `#<SUBR @${x.lname || 'yerleşik'}>`;
   if (x instanceof LFile) return `#<file "${x.name}">`;

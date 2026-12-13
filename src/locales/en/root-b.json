@@ -374,8 +374,6 @@
   "hatalı bağımsız değişken tipi: liste bekleniyordu: {x}": "bad argument type: listp: {x}",
   "hatalı bağımsız değişken tipi: dize bekleniyordu: {x}": "bad argument type: stringp: {x}",
   "hatalı nokta: {x}": "bad point: {x}",
-  "<Nesne adı: {id}>": "<Entity name: {id}>",
-  "<Seçim kümesi: {n}>": "<Selection set: {n}>",
   "ifade eksik: kapanmamış parantez": "malformed expression: unclosed parenthesis",
   "hatalı liste: \")\" eksik": "malformed list: missing \")\"",
   "hatalı noktalı çift": "malformed dotted pair",
@@ -1097,5 +1095,9 @@
   "PLC İSTASYONU {name}": "PLC STATION {name}",
   "Adres şablonu: {name}": "Address template: {name}",
   " · uzak G/Ç → {name}": " · remote I/O → {name}",
-  "Raf {n}": "Rack {n}"
+  "Raf {n}": "Rack {n}",
+  "{name}: {field} > 0 girilmeli": "{name}: {field} > 0 must be entered",
+  "Bara gerilimi Un > 0 [V] girilmeli": "Busbar voltage Un > 0 [V] must be entered",
+  "Klima": "Air conditioner",
+  "Motor / pompa": "Motor / pump"
 }
