@@ -5,7 +5,7 @@
 // listede olmayan bir "1:N" ya da "K:1" yazılabilir; "Listeye ekle" ile kalıcı hâle gelir.
 import { registerCommand, registerAction, registerMenuItem, registerNativeHook, getHost } from '../ext-api.js';
 import { scaleListOf, sanitizeList, isCustomList, parseScale, defaultName, scaleN, formatN, fmtNum, DEFAULT_SCALES } from '../scalelist.js';
-import { t } from '../i18n.js';
+import { t, parseNum } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -46,7 +46,7 @@ export function scaleListDialog(H = getHost()) {
     const drawIn = h('input', { placeholder: t('ör. 75'), style: 'width:80px' });
     const msg = h('p', { class: 'muted' });
     const readForm = () => {
-      const paper = +String(paperIn.value).trim().replace(',', '.'), drawing = +String(drawIn.value).trim().replace(',', '.');
+      const paper = parseNum(paperIn.value), drawing = parseNum(drawIn.value);
       if (!(paper > 0 && drawing > 0 && Number.isFinite(paper) && Number.isFinite(drawing) && paper < 1e9 && drawing < 1e9)) return null;
       return { paper, drawing, name: nameIn.value.trim().slice(0, 64) || defaultName({ paper, drawing }) };
     };
@@ -92,7 +92,7 @@ export function scaleListDialog(H = getHost()) {
         h('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:130px' },
           b(t('Sil'), del), b(t('Yukarı'), () => move(-1)), b(t('Aşağı'), () => move(1)), b(t('Varsayılanlara dön'), reset))),
       info,
-      h('div', { class: 'row', style: 'align-items:end;gap:6px;flex-wrap:wrap' }, h('label', {}, 'Ad', nameIn), h('label', {}, t('Kâğıt birimi'), paperIn),
+      h('div', { class: 'row', style: 'align-items:end;gap:6px;flex-wrap:wrap' }, h('label', {}, t('Ad'), nameIn), h('label', {}, t('Kâğıt birimi'), paperIn),
         h('span', { style: 'padding-bottom:8px' }, '='), h('label', {}, t('Çizim birimi'), drawIn), b(t('Ekle'), add), b(t('Güncelle'), update)),
       msg,
       h('div', { class: 'actions' }, b(t('İptal'), () => { resolve(null); close(); }, 'btn'), b(t('Tamam'), ok, 'btn primary')));

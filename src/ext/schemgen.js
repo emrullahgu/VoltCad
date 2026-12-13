@@ -17,7 +17,7 @@ import { builtinMacros } from '../schemgen-macros.js';
 import { crossrefFindings } from '../crossref.js';
 import { library as vmacLibrary } from './macros.js';
 import { newId } from '../editor.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 /** Oturum durumu (testler de okur) */
 export const S = { last: null };
@@ -149,7 +149,7 @@ async function dialog() {
       return h('label', { class: 'row', style: 'gap:4px' }, cb, p.name);
     }));
     const curRules = () => {
-      try { const r = normalizeRules(JSON.parse(rulesTa.value)); ruleErr.textContent = r.length ? `${r.length} kural` : t('Kural yok — varsayılanlar kullanılır'); return r.length ? r : DEFAULT_RULES; }
+      try { const r = normalizeRules(JSON.parse(rulesTa.value)); ruleErr.textContent = r.length ? tn('{n} kural', '{n} kural', r.length) : t('Kural yok — varsayılanlar kullanılır'); return r.length ? r : DEFAULT_RULES; }
       catch (err) { ruleErr.textContent = t('Kural tablosu okunamadı: {message} — varsayılanlar kullanılır', { message: err.message }); return DEFAULT_RULES; }
     };
     let library = [];
@@ -159,7 +159,7 @@ async function dialog() {
       const circuits = circuitsFromPanels(panels, { only: [...chosen], overrides });
       const rows = previewRows(circuits, rules, library, builtinMacros());
       table.replaceChildren(h('table', { class: 'tbl', style: 'font-size:11px;border-collapse:collapse;width:100%' },
-        h('tr', {}, ...[t('Devre'), t('Açıklama'), t('Yük'), 'P (kW)', 'Yol verme (elle)', t('Sürücü'), 'Kural', 'Makro', t('Sütun')].map((tt) => h('th', { style: 'text-align:left' }, tt))),
+        h('tr', {}, ...[t('Devre'), t('Açıklama'), t('Yük'), 'P (kW)', t('Yol verme (elle)'), t('Sürücü'), t('Kural'), t('Makro'), t('Sütun')].map((tt) => h('th', { style: 'text-align:left' }, tt))),
         ...rows.map((r) => {
           const ov = overrides[r.key] || {};
           const sel = h('select', { onchange: () => { const o = { ...(overrides[r.key] || {}) }; if (sel.value) o.start = sel.value; else delete o.start; setOv(r.key, o); draw(); } },
@@ -172,14 +172,14 @@ async function dialog() {
       const scan = scanGenerated(md, st);
       const total = rows.reduce((s, r) => s + (r.span || 0), 0);
       pagesInfo.textContent = t('{n} devre · ≈ {v} sayfa (8 sütun)', { n: rows.filter((r) => r.macro).length, v: Math.max(1, Math.ceil(total / 8)) })
-        + (scan.length ? t(' · mevcut SEMAURET sayfaları: {v}', { v: scan.map((p) => `${p.L.name}${p.locked ? (p.reason === 'kilit' ? ' (kilitli)' : t(' (elle değişmiş → korunur)')) : ''}`).join(', ') }) : '');
+        + (scan.length ? t(' · mevcut SEMAURET sayfaları: {v}', { v: scan.map((p) => `${p.L.name}${p.locked ? (p.reason === 'kilit' ? t(' (kilitli)') : t(' (elle değişmiş → korunur)')) : ''}`).join(', ') }) : '');
     };
     const setOv = (k, o) => { if (Object.keys(o).length) overrides[k] = o; else delete overrides[k]; };
     rulesTa.oninput = () => { rulesText = rulesTa.value; draw(); };
     draw();
     f.append(h('h2', {}, t('SEMAURET — devre listesinden şema sayfaları')),
       h('p', { class: 'muted' }, t('Pano projesindeki devreler kural tablosuyla makroya (DOL, yıldız / üçgen, frekans dönüştürücü, besleme) eşlenir, A3 sayfalara sütun sütun yerleştirilir; sayfa geçişlerinde eşli kesinti noktaları çizilir ve çapraz referans yenilenir. Tümü tek geri alma adımıdır. Elle değiştirilen ya da kilitlenen (SEMAKILIT) sayfalar yeniden üretimde korunur.')),
-      h('div', { class: 'prop-grid' }, h('label', {}, 'Panolar'), panelBox,
+      h('div', { class: 'prop-grid' }, h('label', {}, t('Panolar')), panelBox,
         h('label', {}, t('Pafta adı öneki')), prefix, h('label', {}, t('İlk sayfa no')), startPage, h('label', {}, t('Sayfa açıklaması')), desc, h('label', {}, t('İşlev yapısı (=)')), fn),
       h('label', { class: 'row', style: 'gap:6px' }, byPanel, t('Her pano yeni sayfadan başlasın (ayrı bara zinciri)')),
       h('label', { class: 'row', style: 'gap:6px' }, feeders, t('Motor dışı devreleri besleme makrosuyla üret')),

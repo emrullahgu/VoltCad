@@ -11,7 +11,7 @@ import { analyze } from '../net/opmodes.js';
 import { scAnalyze, scCsv, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
-import { t } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'sc2';
 registerNativeHook({
@@ -79,14 +79,14 @@ async function exportCsv() {
   const H = getHost();
   const { M, R } = computeSc();
   if (!R.buses.length) { H.toast(t('Pano projesinde pano yok — önce pano cetveli oluşturun'), true); return; }
-  await H.saveBlob(t('{H}_kisa_devre.csv', { H: fileBase(H) }), scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  await H.saveBlob(`${fileBase(H)}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 // ---------------- biçimleme ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const kAi = (inf, v, d = 2) => (inf && v == null ? '∞' : kA(v, d)); // sonsuz kaynaklı modda en büyük akım verilmez
-const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: ['Denetlenemedi', '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
+const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: [t('Denetlenemedi'), '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
 
 // ---------------- sekme ----------------
 let panelEl = null, timer = 0;
@@ -112,9 +112,9 @@ function renderTab(el) {
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
   const rows = R.buses.map((b) => h('tr', {},
     h('td', {}, b.name),
-    h('td', { style: 'text-align:right', title: b.Ik3maxMode ? `belirleyici mod: ${mn(b.Ik3maxMode)}` : '' }, kAi(b.infinite, b.Ik3max)),
+    h('td', { style: 'text-align:right', title: b.Ik3maxMode ? t('belirleyici mod: {mode}', { mode: mn(b.Ik3maxMode) }) : '' }, kAi(b.infinite, b.Ik3max)),
     h('td', { style: 'text-align:right' }, kAi(b.infinite, b.ipmax)),
-    h('td', { style: 'text-align:right', title: b.Ik1minMode ? `belirleyici mod: ${mn(b.Ik1minMode)}` : (b.atMin?.ik1Reason || '') }, kA(b.Ik1min, 3)),
+    h('td', { style: 'text-align:right', title: b.Ik1minMode ? t('belirleyici mod: {mode}', { mode: mn(b.Ik1minMode) }) : (b.atMin?.ik1Reason || '') }, kA(b.Ik1min, 3)),
     h('td', { style: 'text-align:right' }, kA(b.Ik3min))));
   el.replaceChildren(
     h('div', { class: 'section-title' }, t('Kısa devre — IEC 60909-0')),
@@ -122,9 +122,9 @@ function renderTab(el) {
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:0 0 6px' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => guard(() => scDialog('buses')) }, t('Ayrıntı / ayarlar…')),
       h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportCsv()) }, 'CSV'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => renderTab(el) }, 'Yenile')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => renderTab(el) }, t('Yenile'))),
     R.buses.length
-      ? h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Bara'), h('th', {}, 'I"k3 max'), h('th', {}, 'ip'), h('th', {}, 'I"k1 min'), h('th', {}, 'I"k3 min'))), h('tbody', {}, ...rows))
+      ? h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Bara')), h('th', {}, 'I"k3 max'), h('th', {}, 'ip'), h('th', {}, 'I"k1 min'), h('th', {}, 'I"k3 min'))), h('tbody', {}, ...rows))
       : h('p', { class: 'muted' }, t('Pano projesi boş. Pano cetveli ve ağ modeli (AGMODELI) girildiğinde sonuçlar burada görünür.')),
     ...R.issues.filter((i) => i.severity === 'error' || i.severity === 'warn').slice(0, 8).map((i) => h('p', { style: `font-size:11px;color:${SEV[i.severity][1]};margin:2px 0` }, i.text)));
 }
@@ -161,10 +161,10 @@ export async function scDialog(view = 'buses') {
         h('h2', {}, t('Kısa devre hesabı — IEC 60909-0:2016')),
         h('p', { class: 'muted', style: 'font-size:12px' }, t('{n} bara, {n2} devre, {n3} kaynak, {n4} işletme modu ({v}) · {error} hata, {warn} uyarı{v1}', { n: R.buses.length, n2: R.circuits.length, n3: R.sources.length, n4: R.modes.length, v: R.modes.map((m) => m.name).join(', '), error: R.counts.error, warn: R.counts.warn, v1: dirty ? t(' · kaydedilmemiş ayar değişikliği var') : '' })),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px;flex-wrap:wrap' },
-          tabBtn('buses', 'Baralar (zarf)'), tabBtn('circuits', 'Devreler'), tabBtn('modes', t('Mod bazında')), tabBtn('settings', t('Ayarlar ve kaynaklar')), tabBtn('issues', `Bulgular (${R.issues.length})`)),
+          tabBtn('buses', t('Baralar (zarf)')), tabBtn('circuits', t('Devreler')), tabBtn('modes', t('Mod bazında')), tabBtn('settings', t('Ayarlar ve kaynaklar')), tabBtn('issues', t('Bulgular ({n})', { n: R.issues.length }))),
         view === 'buses' ? busesView(R, mn) : view === 'circuits' ? circuitsView(R, mn) : view === 'modes' ? modesView(M, R) : view === 'settings' ? settingsView(R) : issuesView(R, mn),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(t('{H}_kisa_devre.csv', { H: fileBase(H) }), scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
+          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
           h('button', { class: 'btn', type: 'button', title: t('Ağ modeli: kaynaklar, kuplajlar, işletme modları'), onclick: () => { end(); getHost().editor.run('netopmodes'); } }, t('İşletme modları…')),
           h('span', { style: 'flex:1' }),
           h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? t('Vazgeç') : t('Kapat')),
@@ -182,7 +182,7 @@ export async function scDialog(view = 'buses') {
       });
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th('Bara'), th('Sistem'), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th('Belirleyici mod (max / min)'))),
+          h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th(t('Belirleyici mod (max / min)')))),
           h('tbody', {}, ...rows))),
         h('p', { class: 'note' }, t('Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım ∞); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X\'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).', { thetaE: nf(draft.thetaE, 0), method: draft.method, ip: SC_CLAUSE.ip, Tk: nf(draft.Tk, 2), ith: SC_CLAUSE.ith })));
     }
@@ -212,7 +212,7 @@ export async function scDialog(view = 'buses') {
       return h('div', {},
         h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' }, 'Mod: ', sel(modeSel, R.modes.map((m) => [m.id, m.name]), (v) => { modeSel = v; render(); })),
         h('div', { style: 'max-height:52vh;overflow:auto' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th('Bara'), th('I"k3 max'), th('ip'), th('κ'), th('I"k1 max'), th('I"k3 min'), th('I"k1 min'), th('Z1 mΩ (max)'), th(t('Kaynak katkıları kA')))),
+          h('thead', {}, h('tr', {}, th(t('Bara')), th('I"k3 max'), th('ip'), th('κ'), th('I"k1 max'), th('I"k3 min'), th('I"k1 min'), th('Z1 mΩ (max)'), th(t('Kaynak katkıları kA')))),
           h('tbody', {}, ...rows))),
         h('p', { class: 'note' }, t('Kaynak katkıları Z-bus transfer empedanslarından (Ij = Zki·I"k / Zkaynak); evirici katkısı akım sınırıyla. Modda enerjisiz baralar listelenmez.')));
     }
@@ -241,14 +241,14 @@ export async function scDialog(view = 'buses') {
           field(t('Darbe akımı yöntemi'), sel(D.method, [['C', t('C — eşdeğer frekans (fc)')], ['B', 'B — 1,15·κ']], set('method')), t('yalnız gözlü / çok kaynaklı adalarda; tek beslemeli radyal ağda R/X doğrudan')),
           field('Tk (s)', numIn(D.Tk, set('Tk')), t('ısıl eşdeğer akım Ith süresi')),
           field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((tt) => [tt, nf(tt, 2)]), (v) => set('tmin')(+v)), t('kesme akımı Ib için en kısa gecikme (μ, q)')),
-          field('Frekans (Hz)', sel(D.f, [[50, '50'], [60, '60']], (v) => set('f')(+v))),
-          field(t('Motor katkısı'), sel(D.motors, [['auto', t('otomatik (ΣIrM > %1·I"k)')], ['on', 'her zaman'], ['off', t('hiç')]], set('motors')), `${SC_CLAUSE.motor}; RM/XM = 0,42 (AG motor grubu)`),
+          field(t('Frekans (Hz)'), sel(D.f, [[50, '50'], [60, '60']], (v) => set('f')(+v))),
+          field(t('Motor katkısı'), sel(D.motors, [['auto', t('otomatik (ΣIrM > %1·I"k)')], ['on', t('her zaman')], ['off', t('hiç')]], set('motors')), t('{clause}; RM/XM = 0,42 (AG motor grubu)', { clause: SC_CLAUSE.motor })),
           field(t('Evirici katkısı (en büyük)'), h('input', { type: 'checkbox', checked: D.conv, onchange: (e) => set('conv')(e.target.checked) }), t('KGK / FV / depolama: akım sınırı (ürün verisi)')),
           field(t('Kablo X(0)/X(1)'), numIn(D.x0ratio, set('x0ratio')), t('dönüş PE / PEN iletkeninden; 4 → (2Z1+Z0)/3 = R + R_PE + j2X')),
           field(t('Elektrik raporuna ekle'), h('input', { type: 'checkbox', checked: D.report, onchange: (e) => set('report')(e.target.checked) }), t('elektrik hesap raporu "Ek hesaplar" bölümü')))),
         h('div', { class: 'section-title' }, t('Kaynak başına kısa devre verileri')),
         h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th('Kaynak'), th(t('Tür')), th('Sistem'), th(t('Bağlantı grubu')), th('Z0/Z1'), th('x(0) %'), th(t('Ik1 sınırı ×Ir')), th(t('Eşdeğer (en büyük)')))),
+          h('thead', {}, h('tr', {}, th(t('Kaynak')), th(t('Tür')), th(t('Sistem')), th(t('Bağlantı grubu')), th('Z0/Z1'), th('x(0) %'), th(t('Ik1 sınırı ×Ir')), th(t('Eşdeğer (en büyük)')))),
           h('tbody', {}, ...srcRows)),
         h('p', { class: 'note' }, t('Sr, uk, Pk, S"kQ max/min, x"d, cos φ, Ik sınırı ağ modelinde (AGMODELI) girilir. Z0/Z1, x(0) ve bağlantı grubu oranları TİPİK değerlerdir (standart değeri değil) — üretici verisi girilmelidir. Boş bırakılan alan varsayılanı kullanır.')),
         h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((x) => { Object.assign(x, SC_DEFAULTS); x.sources = {}; }) }, t('Varsayılanlara dön'))));
@@ -274,16 +274,16 @@ registerReportSection((D, ctx = {}) => {
   if (!S.report || !H?.project) return;
   const { R } = computeSc(S);
   if (!R.buses.length) return;
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v / 1000).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v / 1000).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
-  D.heading(t('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)'), 2);
+  D.heading(tOut('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)'), 2);
   D.kv([
-    [t('Yöntem'), t('Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)')],
-    [t('Gerilim katsayısı'), `cmax ${S.tol === 6 ? '1,05' : '1,10'} / cmin 0,95 (${SC_CLAUSE.c})`],
-    [t('İletken sıcaklığı'), t('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: S.thetaE })],
-    [t('İşletme modları'), R.modes.map((m) => m.name).join(', ')],
+    [tOut('Yöntem'), tOut('Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)')],
+    [tOut('Gerilim katsayısı'), `cmax ${S.tol === 6 ? '1,05' : '1,10'} / cmin 0,95 (${SC_CLAUSE.c})`],
+    [tOut('İletken sıcaklığı'), tOut('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: S.thetaE })],
+    [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')],
   ], 8.5, 34);
-  D.table([{ t: 'Bara', w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: 'Belirleyici mod', w: 31 }],
+  D.table([{ t: tOut('Bara'), w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: tOut('Belirleyici mod'), w: 31 }],
     R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, b.infinite && b.Ik3max == null ? '∞' : f(b.Ik3max), b.infinite && b.ipmax == null ? '∞' : f(b.ipmax), f(b.Ik1max), f(b.Ik3min), f(b.Ik1min, 3), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
-  for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(t('Kısa devre: {text}', { text: i.text }));
+  for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(tOut('Kısa devre: {text}', { text: i.text }));
 });
