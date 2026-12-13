@@ -25,7 +25,7 @@ import {
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
-import { t, tOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, numLocale } from '../i18n.js';
 
 const KEY = 'vwire';
 let fallback = null;
@@ -260,7 +260,7 @@ async function openDialog() {
           if (R.findings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
             for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:#c98a00' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
-            if (R.findings.length > 40) ul.append(h('li', {}, t('… {n} bulgu daha', { n: R.findings.length - 40 })));
+            if (R.findings.length > 40) ul.append(h('li', {}, tn('… {n} bulgu daha', R.findings.length - 40)));
             res.append(ul);
           }
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
@@ -291,7 +291,7 @@ async function openDialog() {
   } finally { dlg?.classList.remove('wide'); }
   if (!action) return;
   const md = modelDoc();
-  if (action.kind === 'clear') { const n = clearOverlay(md, action.pn); getHost().renderLayers?.(); H.toast(t('{n} kaplama çizgisi silindi', { n })); return; }
+  if (action.kind === 'clear') { const n = clearOverlay(md, action.pn); getHost().renderLayers?.(); H.toast(tn('{n} kaplama çizgisi silindi', n)); return; }
   if (action.kind === 'draw') {
     if (H.app?.inLayout) { H.app.message?.(t('Sanal tel kaplaması paftada çizilemez — Model sekmesine geçin'), true); return; }
     if (!drawingOpen()) { H.toast(t('Önce bir çizim açın ya da "Boş çizim" oluşturun'), true); return; }

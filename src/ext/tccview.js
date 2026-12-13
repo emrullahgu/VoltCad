@@ -16,7 +16,7 @@ import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainDevice } from '../panel.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
 
 const KEY = 'tcc';
 const W = 760, HH = 520;
@@ -42,6 +42,10 @@ const OKS = 'color:#1a7f37', BADS = 'color:var(--danger,#cf222e)', WARNS = 'colo
 const STATUS = { ok: [N_('UYGUN'), OKS], bad: [N_('UYGUN DEĞİL'), BADS], unchecked: [N_('DOĞRULANMALI'), WARNS] };
 const statusOut = (s) => (STATUS[s] ? tOut(STATUS[s][0]) : '');
 const LEVEL_STYLE = { tam: OKS, kısmi: WARNS, yok: BADS, bilinmiyor: 'opacity:.7' };
+/** Seçicilik düzeyi veri anahtarı (tam / kısmi / kısmi? / yok / bilinmiyor) → görüntü metni; anahtarın kendisi çevrilmez */
+const LEVEL_LABEL = { tam: N_('tam'), kısmi: N_('kısmi'), 'kısmi?': N_('kısmi?'), yok: N_('yok'), bilinmiyor: N_('bilinmiyor') };
+const levelText = (l) => (LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l ?? '');
+const levelTextOut = (l) => (LEVEL_LABEL[l] ? tOut(LEVEL_LABEL[l]) : l ?? '');
 
 // arayüzde t(NOTE), PDF / raporda tOut(NOTE)
 export const NOTE = N_('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır (data/tcc/tolerance-presets.json). Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, kapı değerleri kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
@@ -121,7 +125,7 @@ function deviceCard(st, d, i, onChange) {
 function pointsEditor(d, onChange) {
   const H = getHost(), { h } = H;
   const fmtPts = (p) => p.map(([I, tt]) => `${I}; ${tt}`).join('\n');
-  const parse = (s) => { const r = parsePointText(s); if (r.errors.length) H.toast(t('{n} satır atlandı — {v}', { n: r.errors.length, v: r.errors[0] }), true); return r.pts; };
+  const parse = (s) => { const r = parsePointText(s); if (r.errors.length) H.toast(tn('{n} satır atlandı — {v}', r.errors.length, { v: r.errors[0] }), true); return r.pts; };
   const ta = (k, ph) => h('textarea', { rows: 3, placeholder: ph, disabled: d.locked, style: 'width:100%;font-family:monospace;font-size:11px', onchange: (e) => { d.curves[k] = parse(e.target.value); onChange(true); } }, fmtPts(d.curves[k]));
   const imp = async () => {
     const f = await readText();
@@ -133,7 +137,7 @@ function pointsEditor(d, onChange) {
     if (r.max.length) d.curves.max = r.max;
     d.curves.unit = r.unit;
     d.source = { ...d.source, type: 'digitised', ref: f.name, date: new Date().toISOString().slice(0, 10) };
-    H.toast(t('{n} nokta içe aktarıldı (sayısallaştırılmış){v}', { n: r.min.length + r.max.length, v: r.errors.length ? t(' — {n} satır atlandı', { n: r.errors.length }) : '' }));
+    H.toast(tn('{n} nokta içe aktarıldı (sayısallaştırılmış){v}', r.min.length + r.max.length, { v: r.errors.length ? tn(' — {n} satır atlandı', r.errors.length) : '' }));
     onChange(true);
   };
   const I = inputs(onChange);
@@ -225,7 +229,7 @@ function panelPicker(st, onChange) {
     const pn = list.find((p) => p.name === pSel.value);
     if (!pn || !res?.main) { H.toast(t('Ana şalter akımı hesaplanamadı'), true); return; }
     const d = tccFromLegacy(mainDevice(pn, res.main));
-    d.name = t('{name} ana şalter', { name: pn.name });
+    d.name = tOut('{name} ana şalter', { name: pn.name });
     st.devices.push(d); onChange(true);
   };
   const takeRow = () => {
@@ -249,10 +253,10 @@ function resultsView(st, R, onChange) {
   if (R.pairs.length) {
     const rows = R.pairs.map((p) => h('tr', { 'data-pair': `${p.up.id}>${p.down.id}` },
       h('td', { style: 'white-space:normal;font-weight:600' }, `${p.up.name} → ${p.down.name}${p.auto ? '' : t(' (seçilmiş)')}`),
-      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, p.res.level.toUpperCase())),
+      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toUpperCase())),
       h('td', { class: 'n' }, fA(p.res.Is)),
       h('td', { style: 'white-space:normal;font-size:11.5px' }, p.text, ...[...p.res.notes, ...p.res.warnings].map((n) => h('div', { class: 'muted', style: 'font-size:10.5px' }, n)),
-        p.res.ground ? h('div', { style: 'font-size:10.5px' }, `G: ${p.res.ground.level}${p.res.ground.Is ? `, Is ${fA(p.res.ground.Is)}` : ''}`) : null),
+        p.res.ground ? h('div', { style: 'font-size:10.5px' }, `G: ${levelText(p.res.ground.level)}${p.res.ground.Is ? `, Is ${fA(p.res.ground.Is)}` : ''}`) : null),
       h('td', {}, p.auto ? '' : small('✕', () => { st.extraPairs = st.extraPairs.filter((x) => !(x.up === p.up.id && x.down === p.down.id)); onChange(true); }))));
     out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Seçicilik (Ik maks {Ikmax}, Ik min {Ikmin})', { Ikmax: fA(R.Ikmax), Ikmin: fA(R.Ikmin) })),
       h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table tcc-pairs' }, h('thead', {}, h('tr', {}, ...[t('Çift (üst → alt)'), t('Düzey'), 'Is', t('Açıklama'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))));
@@ -350,7 +354,7 @@ function editorView(st) {
       try {
         const r = fromOpenJson(JSON.parse(f.text));
         st.devices.push(...r.devices);
-        H.toast(t('{n} cihaz içe aktarıldı{v}', { n: r.devices.length, v: r.errors.length ? t(' — {n} uyarı: {v}', { n: r.errors.length, v: r.errors[0] }) : '' }), !!r.errors.length);
+        H.toast(tn('{n} cihaz içe aktarıldı{v}', r.devices.length, { v: r.errors.length ? tn(' — {n} uyarı: {v}', r.errors.length, { v: r.errors[0] }) : '' }), !!r.errors.length);
         onChange(true);
       } catch (err) { H.toast(t('JSON okunamadı: {msg}', { msg: err.message }), true); }
     };
@@ -360,7 +364,7 @@ function editorView(st) {
       const r = parseSelectivityTable(f.text, { source: f.name, date: new Date().toISOString().slice(0, 10) });
       if (!r.rows.length) { H.toast(r.errors[0] || t('Tablo okunamadı'), true); return; }
       st.table = mergeTable(st.table, r.rows);
-      H.toast(t('{n} seçicilik satırı içe aktarıldı ({v} biçimi){v1}', { n: r.rows.length, v: r.format === 'matrix' ? t('matris') : t('satır'), v1: r.errors.length ? t(' — {n} satır atlandı', { n: r.errors.length }) : '' }));
+      H.toast(tn('{n} seçicilik satırı içe aktarıldı ({v} biçimi){v1}', r.rows.length, { v: r.format === 'matrix' ? t('matris') : t('satır'), v1: r.errors.length ? tn(' — {n} satır atlandı', r.errors.length) : '' }));
       onChange(true);
     };
     const impGates = async () => {
@@ -368,7 +372,7 @@ function editorView(st) {
       if (!f) return;
       const r = parseGateCsv(f.text);
       if (!r.rows.length) { H.toast(r.errors[0] || t('Kapı tablosu okunamadı'), true); return; }
-      st.gates = r.rows; H.toast(t('{n} kapı satırı içe aktarıldı', { n: r.rows.length })); onChange(true);
+      st.gates = r.rows; H.toast(tn('{n} kapı satırı içe aktarıldı', r.rows.length)); onChange(true);
     };
     left.replaceChildren(g,
       h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Pano projesinden')), panelPicker(st, onChange),
@@ -381,12 +385,12 @@ function editorView(st) {
       h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' },
         small(t('+ Kablo'), () => { st.overlays.push(newOverlay('cable')); onChange(true); }), small(t('+ Trafo'), () => { st.overlays.push(newOverlay('trafo')); onChange(true); }), small('+ Motor', () => { st.overlays.push(newOverlay('motor')); onChange(true); })),
       h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Tablolar (kullanıcı verisi)')),
-      h('div', { style: 'font-size:11.5px' }, t('Seçicilik / kaskad tablosu: {n} satır', { n: st.table.length })),
+      h('div', { style: 'font-size:11.5px' }, tn('Seçicilik / kaskad tablosu: {n} satır', st.table.length)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:3px' },
         small(t('CSV içe aktar…'), impTable, { title: t('up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih — ya da matris (satır: alt, sütun: üst; T = tam)') }),
         small(t('CSV dışa aktar'), () => H.saveBlob('secicilik-tablosu.csv', selectivityCsv(st.table), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]), { disabled: !st.table.length }),
         small(t('Temizle'), () => { st.table = []; onChange(true); }, { disabled: !st.table.length })),
-      h('div', { style: 'font-size:11.5px;margin-top:4px' }, t('Sigorta kapı tablosu (IEC 60269-2\'den ekipçe sayısallaştırılan): {n} satır', { n: st.gates.length })),
+      h('div', { style: 'font-size:11.5px;margin-top:4px' }, tn('Sigorta kapı tablosu (IEC 60269-2\'den ekipçe sayısallaştırılan): {n} satır', st.gates.length)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:3px' },
         small(t('CSV içe aktar…'), impGates, { title: 'In;Imin10;Imax5;Imin01;Imax01 (A)' }), small(t('Temizle'), () => { st.gates = []; onChange(true); }, { disabled: !st.gates.length })));
     refreshRight();
@@ -401,7 +405,7 @@ function editorView(st) {
 function pairTable(R) {
   return {
     cols: [{ t: tOut('Çift (üst → alt)'), w: 30 }, { t: tOut('Düzey'), w: 9 }, { t: 'Is', w: 9, align: 'right' }, { t: tOut('Açıklama'), w: 52 }],
-    rows: R.pairs.map((p) => [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is, true), p.text]),
+    rows: R.pairs.map((p) => [`${p.up.name} → ${p.down.name}`, levelTextOut(p.res.level), fA(p.res.Is, true), p.text]),
   };
 }
 export function exportSvg(st = tccState()) {
@@ -488,7 +492,7 @@ registerTool('tccplace', (ed) => {
       if (!doc.layers.has('E-TCC')) doc.addLayer('E-TCC', '#ffffff');
       doc.addEntities(t('Zaman–akım grafiği (TCC)'), ents);
       H.renderLayers?.();
-      ed.finishTool(t('Zaman–akım grafiği E-TCC katmanına yerleştirildi ({n} nesne)', { n: ents.length }));
+      ed.finishTool(tn('Zaman–akım grafiği E-TCC katmanına yerleştirildi ({n} nesne)', ents.length));
     },
     finish() { ed.finishTool(t('İptal edildi')); },
     preview(ctx, r, c) { const [Wd, Hd] = tt.size(); linePath(ctx, r, [c, [c[0] + Wd, c[1]], [c[0] + Wd, c[1] + Hd], [c[0], c[1] + Hd], c]); },
@@ -536,7 +540,7 @@ registerReportSection((D, ctx = {}) => {
   drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 100 });
   if (R.pairs.length) {
     D.table([{ t: tOut('Çift (üst → alt)'), w: 28 }, { t: tOut('Düzey'), w: 10 }, { t: 'Is', w: 10, align: 'right' }, { t: tOut('Açıklama'), w: 52 }],
-      R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is, true), p.text], colors: [null, p.res.level === 'tam' ? OKC : p.res.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
+      R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, levelTextOut(p.res.level), fA(p.res.Is, true), p.text], colors: [null, p.res.level === 'tam' ? OKC : p.res.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
     for (const p of R.pairs) if (p.res.level === 'yok') ctx.issues?.push(tOut('Seçicilik: {name} → {name2} seçici değil', { name: p.up.name, name2: p.down.name }));
   }
   for (const c of R.checks) for (const it of c.items) {

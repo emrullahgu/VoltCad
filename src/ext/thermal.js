@@ -161,7 +161,7 @@ function lossTable(a, st, update) {
       cell(r.kind === 'device' ? `${fmt(r.Ib, 1)}/${fmt(r.In, 0)}` : fmt(r.Ib, 1), 'text-align:right'),
       h('td', { style: 'text-align:right' }, h('b', {}, fmt(r.P, 1))), h('td', {}, pm));
   });
-  const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { st.custom.push({ name: t('Ek cihaz (kontaktör, güç kaynağı…)'), W: 5, qty: 1 }); update(); } }, t('+ Ek kayıp satırı'));
+  const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { st.custom.push({ name: tOut('Ek cihaz (kontaktör, güç kaynağı…)'), W: 5, qty: 1 }); update(); } }, t('+ Ek kayıp satırı'));
   const L = a.losses;
   return [
     h('div', { style: 'margin-top:10px;font-weight:700' }, t('Kayıp güç tablosu')),

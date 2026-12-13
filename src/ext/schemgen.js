@@ -93,12 +93,12 @@ export function runGenerate(opt = {}, H = getHost()) {
   let findings = [];
   try { findings = crossrefFindings(md).filter((f) => f.severity !== 'info'); } catch (err) { console.warn('SEMAURET denetim', err); }
   const text = t('SEMAURET: {n} sayfa ({n2} devre)', { n: res.pages.length, n2: res.pages.reduce((s, p) => s + p.circuits.length, 0) })
-    + `${lockedKept.length ? t(' · {n} kilitli sayfa korundu ({lockedKept})', { n: lockedKept.length, lockedKept: lockedKept.join(', ') }) : ''}`
-    + `${scopeKept.length ? t(' · seçilmeyen panoların {n} sayfasına dokunulmadı', { n: scopeKept.length }) : ''}`
-    + `${res.removed.length ? t(' · {n} sayfa yenilendi', { n: res.removed.length }) : ''}`
-    + `${plan.skipped.length ? t(' · {n} devre atlandı', { n: plan.skipped.length }) : ''}`
-    + `${findings.length ? t(' · {n} çapraz referans bulgusu (CAPRAZREF)', { n: findings.length }) : t(' · çapraz referans temiz')}`
-    + `${plan.warnings.length ? t(' · {n} uyarı', { n: plan.warnings.length }) : ''}`;
+    + `${lockedKept.length ? tn(' · {n} kilitli sayfa korundu ({lockedKept})', lockedKept.length, { lockedKept: lockedKept.join(', ') }) : ''}`
+    + `${scopeKept.length ? tn(' · seçilmeyen panoların {n} sayfasına dokunulmadı', scopeKept.length) : ''}`
+    + `${res.removed.length ? tn(' · {n} sayfa yenilendi', res.removed.length) : ''}`
+    + `${plan.skipped.length ? tn(' · {n} devre atlandı', plan.skipped.length) : ''}`
+    + `${findings.length ? tn(' · {n} çapraz referans bulgusu (CAPRAZREF)', findings.length) : t(' · çapraz referans temiz')}`
+    + `${plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : ''}`;
   S.last = { ...res, plan, findings, text };
   return S.last;
 }

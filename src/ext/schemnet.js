@@ -283,7 +283,7 @@ export function setWireProps(patch, H = getHost()) {
     per.get(w.doc).push({ id: w.id, before, after });
   }
   if (!per.size) return 0;
-  commitAcross(H.doc, per, t('TELOZELLIK: {n} tel', { n: ws.length }), { journal: { cmd: 'TELOZELLIK' } });
+  commitAcross(H.doc, per, tn('TELOZELLIK: {n} tel', ws.length), { journal: { cmd: 'TELOZELLIK' } });
   done(H);
   return ws.length;
 }
@@ -382,12 +382,12 @@ async function termDialog() {
     const plan = planTerminalNumbers(strips[res.strip], { start: res.start, mode: res.mode });
     if (!plan.length) { H.toast(t('KLEMENS: değişiklik yok')); return; }
     commitAcross(H.doc, pinChanges(plan), t('KLEMENS: {strip} numaralama', { strip: strips[res.strip].key || t('dizi') }), { journal: { cmd: 'KLEMENS' } });
-    done(H); H.toast(t('KLEMENS: {n} klemens numaralandı', { n: plan.length }));
+    done(H); H.toast(tn('KLEMENS: {n} klemens numaralandı', plan.length));
   } else if (res.act === 'attr') {
     const per = terminalAttrChanges(selFns, res.patch);
     if (!per.size) { H.toast(t('KLEMENS: değişiklik yok')); return; }
-    commitAcross(H.doc, per, t('KLEMENS: {n} klemens', { n: selFns.length }), { journal: { cmd: 'KLEMENS' } });
-    done(H); H.toast(t('KLEMENS: {n} klemens güncellendi', { n: selFns.length }));
+    commitAcross(H.doc, per, tn('KLEMENS: {n} klemens', selFns.length), { journal: { cmd: 'KLEMENS' } });
+    done(H); H.toast(tn('KLEMENS: {n} klemens güncellendi', selFns.length));
   }
 }
 
@@ -421,7 +421,7 @@ async function cableDialog() {
     upd();
     f.append(h('h2', {}, t('Kablolar (KABLO)')),
       h('div', { style: 'max-height:30vh;overflow:auto' }, rows.length ? table : h('p', { class: 'muted' }, t('Kablo tanımı yok.'))),
-      h('h3', {}, t('Seçili teller → kablo ({n} tel)', { n: ws.length })),
+      h('h3', {}, tn('Seçili teller → kablo ({n} tel)', ws.length)),
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap' }, t('Kablo'), target, 'DT', dt, t('Tip'), type, t('Katalog'), part, t('Uzunluk'), len,
         t('Damarlar'), cores, h('label', { class: 'row', style: 'gap:4px' }, shield, t('ekranlı'))),
       preview,
@@ -499,7 +499,7 @@ async function wirePropDialog() {
   const res = await sized(H, '420px', (f, resolve, close) => {
     const color = h('select', {}, h('option', { value: '-' }, t('(dokunma)')), h('option', { value: '' }, t('(sil)')), ...Object.entries(COLORS).map(([k, v]) => h('option', { value: k }, `${k} — ${v}`)));
     const cs = h('input', { placeholder: t('mm² (boş: dokunma, 0: sil)'), style: 'width:160px' });
-    f.append(h('h2', {}, t('Tel özellikleri — {n} tel', { n: ws.length })),
+    f.append(h('h2', {}, tn('Tel özellikleri — {n} tel', ws.length)),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Renk')), color, h('label', {}, t('Kesit')), cs),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -507,7 +507,7 @@ async function wirePropDialog() {
   });
   if (!res) return;
   const n = setWireProps(res);
-  H.toast(n ? t('TELOZELLIK: {n} tel', { n }) : t('TELOZELLIK: değişiklik yok'));
+  H.toast(n ? tn('TELOZELLIK: {n} tel', n) : t('TELOZELLIK: değişiklik yok'));
 }
 
 // testler için

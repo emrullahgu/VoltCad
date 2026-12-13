@@ -24,16 +24,17 @@ import { lwValue } from './geometry.js';
 import { ltypeDef } from './textltype.js';
 import { commitAcross } from './multicommit.js';
 import { nfc } from './filename.js';
+import { N_ } from './i18n.js';
 
 export const XREF_STATUS = { LOADED: 'loaded', UNLOADED: 'unloaded', NOTFOUND: 'notfound', RELOAD: 'reload', UNRESOLVED: 'unresolved' };
 export const STATUS_LABEL = {
-  loaded: 'Yüklü', unloaded: 'Yüklenmedi (boşaltıldı)', notfound: 'Bulunamadı', reload: 'Yeniden yüklenmeli', unresolved: 'Çözülmedi',
+  loaded: N_('Yüklü'), unloaded: N_('Yüklenmedi (boşaltıldı)'), notfound: N_('Bulunamadı'), reload: N_('Yeniden yüklenmeli'), unresolved: N_('Çözülmedi'),
 };
 export const CONFLICT = { KEEP: 'keep', XREF_PREFIX: 'xref_prefix', NUM_PREFIX: 'num_prefix' };
 export const CONFLICT_LABEL = {
-  keep: 'Mevcut olanı koru (KEEP)', xref_prefix: 'Her zaman AD$0$ öneki (XREF_PREFIX)', num_prefix: 'Çakışmada $0$ öneki (NUM_PREFIX)',
+  keep: N_('Mevcut olanı koru (KEEP)'), xref_prefix: N_('Her zaman AD$0$ öneki (XREF_PREFIX)'), num_prefix: N_('Çakışmada $0$ öneki (NUM_PREFIX)'),
 };
-export const PATH_LABEL = { full: 'Tam yol', relative: 'Göreli yol', none: 'Yol yok' };
+export const PATH_LABEL = { full: N_('Tam yol'), relative: N_('Göreli yol'), none: N_('Yol yok') };
 
 // ---------------------------------------------------------------- yollar
 
@@ -246,7 +247,7 @@ export function listUnderlays(doc) {
     g.ids.push(id);
     if (e.isVisible === false) g.hidden++;
   }
-  return [...m.values()].map((g) => ({ ...g, count: g.ids.length, status: g.hidden === g.ids.length ? 'unloaded' : 'loaded', statusLabel: g.hidden === g.ids.length ? 'Gizli (boşaltıldı)' : g.hidden ? `Kısmen gizli (${g.hidden})` : 'Gömülü' }));
+  return [...m.values()].map((g) => ({ ...g, count: g.ids.length, status: g.hidden === g.ids.length ? 'unloaded' : 'loaded', statusLabel: g.hidden === g.ids.length ? N_('Gizli (boşaltıldı)') : g.hidden ? N_('Kısmen gizli ({n})') : N_('Gömülü'), statusParams: { n: g.hidden } }));
 }
 
 // ---------------------------------------------------------------- içerik kurma

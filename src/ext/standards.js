@@ -7,7 +7,7 @@ import {
   parseStandard, serializeStandard, mergeStandards, builtinStandard, standardFromDb, standardFromDoc, checkStandards, fixProblems, commitFix,
   problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getLang } from '../i18n.js';
 
 const KEY = 'standards';
 const store = () => {
@@ -113,7 +113,7 @@ function scheduleLive(doc, opened) {
       const r = checkStandards(doc, std, { ignored: ignoredSet(doc) });
       const open = r.problems.filter((p) => !p.ignored);
       if (opened || !live.known) {
-        if (opened && open.length) msg(t('Standart denetimi: {n} sorun ({name}) — ayrıntı: CHECKSTANDARDS', { n: open.length, name: std.name }));
+        if (opened && open.length) msg(tn('Standart denetimi: {n} sorun ({name}) — ayrıntı: CHECKSTANDARDS', open.length, { name: std.name }));
       } else {
         const nv = newViolations(live.known, r);
         if (nv.length) getHost()?.toast?.(t('Standart ihlali: {text}{more} — CHECKSTANDARDS', { text: nv[0].text, more: nv.length > 1 ? ` (+${nv.length - 1})` : '' }), true);
@@ -144,7 +144,7 @@ function applyFix(std, items) {
   if (!plan.fixed.length) { msg(plan.skipped.length ? t('Düzeltilemedi: {v}', { v: plan.skipped[0].reason }) : t('Düzeltilecek sorun yok'), true); return plan; }
   commitFix(md, plan, { onRestore: () => setTimeout(() => afterFix(null), 0) });
   afterFix(plan);
-  msg(t('{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)', { n: plan.fixed.length, v: plan.skipped.length ? t(', {n} atlandı', { n: plan.skipped.length }) : '' }));
+  msg(tn('{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)', plan.fixed.length, { v: plan.skipped.length ? t(', {n} atlandı', { n: plan.skipped.length }) : '' }));
   return plan;
 }
 const stamp = () => new Date().toISOString().slice(0, 10);
@@ -191,7 +191,7 @@ async function checkDialog() {
           if (H.editor.doc !== md) { msg(t('Seçim için Model sekmesine geçin'), true); return; }
           H.editor.sel.clear(); for (const id of ids) H.editor.sel.add(id);
           H.editor.selectionChanged?.(); H.renderer?.request?.();
-          msg(t('{n} nesne seçildi ({v} {v1})', { n: ids.length, v: KIND_LABEL[p.kind], v1: p.kind === 'dimension' ? '' : p.name }));
+          msg(tn('{n} nesne seçildi ({v} {v1})', ids.length, { v: KIND_LABEL[p.kind], v1: p.kind === 'dimension' ? '' : p.name }));
           done();
         }, 'btn small', { title: t('Bu sorunu taşıyan model nesnelerini seç') });
         return h('tr', { style: p.ignored ? 'opacity:.55' : '' },
@@ -232,7 +232,7 @@ registerAction('standards', () => standardsDialog());
 registerMenuItem({ label: t('CAD standartları — dosya bağla, ayarlar (STANDARDS)'), kbd: 'STA', run: () => standardsDialog() });
 
 function counts(std) {
-  return [t('{n} katman', { n: std.layers.length }), t('{n} çizgi tipi', { n: std.linetypes.length }), t('{n} yazı stili', { n: std.textStyles.length }), t('{n} ölçü stili', { n: std.dimStyles.length }), std.layerMap.length ? t('{n} çeviri kuralı', { n: std.layerMap.length }) : ''].filter(Boolean).join(', ');
+  return [tn('{n} katman', std.layers.length), tn('{n} çizgi tipi', std.linetypes.length), tn('{n} yazı stili', std.textStyles.length), tn('{n} ölçü stili', std.dimStyles.length), std.layerMap.length ? tn('{n} çeviri kuralı', std.layerMap.length) : ''].filter(Boolean).join(', ');
 }
 async function standardsDialog() {
   const H = getHost(), { h } = H, md = H.modelDoc;
@@ -247,7 +247,7 @@ async function standardsDialog() {
         const move = (d) => { const j = i + d; if (j < 0 || j >= s.files.length) return; [s.files[i], s.files[j]] = [s.files[j], s.files[i]]; save(); render(); };
         return h('tr', {},
           h('td', {}, h('input', { type: 'checkbox', checked: x.enabled !== false, title: t('Denetimde kullan'), onchange: (e) => { x.enabled = e.target.checked; save(); render(); } })),
-          h('td', {}, h('b', {}, x.name), h('div', { class: 'muted' }, `${(x.source || '').toLocaleUpperCase('tr-TR')} · ${info}`)),
+          h('td', {}, h('b', {}, x.name), h('div', { class: 'muted' }, `${(x.source === 'çizim' ? t('çizim') : (x.source || '')).toLocaleUpperCase(getLang())} · ${info}`)),
           h('td', { style: 'white-space:nowrap' }, btn(h, '↑', () => move(-1), 'btn small', { title: t('Öncelik: yukarı') }), ' ', btn(h, '↓', () => move(1), 'btn small', { title: t('Öncelik: aşağı') }), ' ',
             btn(h, t('Dışa aktar'), () => exportStd(stdOf(x), x.name)), ' ',
             btn(h, t('Kaldır'), () => { s.files.splice(i, 1); save(); render(); })));
@@ -269,7 +269,7 @@ async function standardsDialog() {
           }, 'btn'),
           btn(h, t('Bu çizimden standart oluştur'), () => {
             const std = standardFromDoc(md, t('{md} standardı', { md: baseName(md) }));
-            attach({ name: `${baseName(md)}.${FILE_EXT}`, source: t('çizim'), std }); render();
+            attach({ name: `${baseName(md)}.${FILE_EXT}`, source: 'çizim', std }); render();
             msg(t('Çizimden standart oluşturuldu — {std}. "Dışa aktar" ile .{FILE_EXT} olarak kaydedin.', { std: counts(std), FILE_EXT }));
           }, 'btn'),
           btn(h, t('Yerleşik standardı dışa aktar'), () => exportStd(builtinStandard(), 'voltcad-elektrik'), 'btn'),

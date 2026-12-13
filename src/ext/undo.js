@@ -8,7 +8,7 @@ import {
   parseUndoOption, parseControlOption, parseOnOff, undoBegin, undoEnd, undoMark, undoBack, undoNumber, hasMark, setUndoControl,
   isGroupOpen, undoCtl,
 } from '../undomem.js';
-import { t, decimalSep } from '../i18n.js';
+import { t, tn, decimalSep } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('undoopts', (ed) => ed.run('undoprompt')); // editor.js kancası: yazılan UNDO
@@ -53,7 +53,7 @@ export function undoTool(ed) {
   };
   const doNumber = (n) => {
     const l = undoNumber(ed.doc, n);
-    done(l.length ? t('Geri alındı{v}: {l}', { v: l.length > 1 ? t(' ({n} adım)', { n: l.length }) : '', l: shortList(l) }) : t('Geri alınacak işlem yok'));
+    done(l.length ? t('Geri alındı{v}: {l}', { v: l.length > 1 ? tn(' ({n} adım)', l.length) : '', l: shortList(l) }) : t('Geri alınacak işlem yok'));
   };
   const doBack = () => {
     const r = undoBack(ed.doc);

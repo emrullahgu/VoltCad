@@ -21,7 +21,7 @@ import { flattenLoop, sanitizeSurfDef } from '../light/calcsurf.js';
 import { findBoundary } from '../boundary.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
-import { t, tOut, N_, numLocale, parseNum, getOutLang, decimalSep } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep } from '../i18n.js';
 
 const LAYER = 'E-AYD-ODA';
 const SURF_LAYER = 'E-AYD-HESAP';
@@ -255,10 +255,10 @@ registerAction('room', async (ed, app) => {
   const rooms = items.filter(([, e]) => isRoom(e));
   if (rooms.length) {
     const multi = rooms.length > 1;
-    const p = await roomDialog({ title: t('Oda — {n} oda düzenle', { n: rooms.length }), def: multi ? {} : { ...rooms[0][1]._room }, multi });
+    const p = await roomDialog({ title: tn('Oda — {n} oda düzenle', rooms.length), def: multi ? {} : { ...rooms[0][1]._room }, multi });
     if (!p) return;
     doc.modifyIds(t('Oda ({n})', { n: rooms.length }), rooms.map(([id]) => id), (e) => { const nd = patch(e._room, p, sanitizeRoomDef); if (nd) e._room = nd; });
-    app.message(t('{n} oda güncellendi', { n: rooms.length }));
+    app.message(tn('{n} oda güncellendi', rooms.length));
     refreshViews();
     return;
   }
@@ -272,7 +272,7 @@ registerAction('room', async (ed, app) => {
     getHost().renderLayers?.();
     const R = collectRooms(doc, toMeter(), { only: new Set(ids) });
     const w = R.flatMap((r) => r.warnings);
-    app.message(t('{n} oda {LAYER} katmanına eklendi{v}{v1}', { n: ids.length, LAYER, v: R[0]?.room ? ` — ${describeRoom(R[0].room)}` : '', v1: w.length ? ` · ⚠ ${w[0]}` : '' }), !!w.length);
+    app.message(tn('{n} oda {LAYER} katmanına eklendi{v}{v1}', ids.length, { LAYER, v: R[0]?.room ? ` — ${describeRoom(R[0].room)}` : '', v1: w.length ? ` · ⚠ ${w[0]}` : '' }), !!w.length);
     refreshViews();
   };
   if (closed.length) { await create(closed.map(([, e]) => vertsOf(e))); return; }
@@ -323,14 +323,14 @@ registerAction('roomopening', async (ed, app) => {
     const multi = cands.length > 1;
     const first = cands[0][1];
     const guess = first._roomop || (first.type === 'INSERT' ? { k: classifyOpeningBlock(first.name, blockPatterns()) === 'door' ? 'd' : 'w' } : { k: 'w' });
-    const p = await formDialog({ title: t('Açıklık — {n} nesne', { n: cands.length }), fields: OP_FIELDS, def: multi ? {} : { ...guess }, multi, note: opNote() });
+    const p = await formDialog({ title: tn('Açıklık — {n} nesne', cands.length), fields: OP_FIELDS, def: multi ? {} : { ...guess }, multi, note: opNote() });
     if (!p) return;
     doc.modifyIds(t('Oda açıklığı ({n})', { n: cands.length }), cands.map(([id]) => id), (e) => { const nd = patch(e._roomop || { k: 'w' }, p, sanitizeOpeningDef); if (nd) e._roomop = nd; });
     // bağlanamayan (oda duvarına tolerans içinde olmayan ya da atlanan) açıklıkları bildir
     const attached = new Set();
     for (const r of collectRooms(doc, toMeter())) for (const o of r.room?.openings || []) if (o.src != null) attached.add(o.src);
     const lost = cands.filter(([id, e]) => !attached.has(doc.items.get(id)?.e?.uid ?? e.uid ?? id)).length;
-    app.message(lost ? t('{n} açıklık tanımlandı — ⚠ {lost} tanesi hiçbir oda duvarına bağlanmadı (tolerans {v} m; oda paletindeki uyarılara bakın)', { n: cands.length, lost, v: store().params.tol }) : t('{n} açıklık tanımlandı', { n: cands.length }), !!lost);
+    app.message(lost ? tn('{n} açıklık tanımlandı — ⚠ {lost} tanesi hiçbir oda duvarına bağlanmadı (tolerans {v} m; oda paletindeki uyarılara bakın)', cands.length, { lost, v: store().params.tol }) : tn('{n} açıklık tanımlandı', cands.length), !!lost);
     refreshViews();
     return;
   }
@@ -360,11 +360,11 @@ registerAction('roomobstacle', async (ed, app) => {
   const cands = selItems(ed).filter(([, e]) => !e._room && !e._calcsurf && !e._roomop && (e.type === 'INSERT' || isClosedPoly(e)));
   if (!cands.length) { app.message(t('Engel için kapalı polyline (mobilya / kolon izi) ya da blok seçin, sonra ODAENGEL'), true); return; }
   const multi = cands.length > 1;
-  const p = await formDialog({ title: t('Engel — {n} nesne', { n: cands.length }), fields: OB_FIELDS, def: multi ? {} : { ...(cands[0][1]._roomob || { h: 0.75 }) }, multi,
+  const p = await formDialog({ title: tn('Engel — {n} nesne', cands.length), fields: OB_FIELDS, def: multi ? {} : { ...(cands[0][1]._roomob || { h: 0.75 }) }, multi,
     note: t('Engel, döşemeden alt kottan yükseklik kadar yükseltilmiş prizmadır (blokta izi: dönüşe hizalı sınır dikdörtgeni). Radyozite yamalarına, 3B görünüme, çalışma düzlemi deliklerine ve doğrudan bileşen gölgelemesine girer.') });
   if (!p) return;
   doc.modifyIds(t('Oda engeli ({n})', { n: cands.length }), cands.map(([id]) => id), (e) => { const nd = patch(e._roomob || { h: 0.75 }, p, sanitizeObstacleDef); if (nd) e._roomob = nd; });
-  app.message(t('{n} engel tanımlandı', { n: cands.length }));
+  app.message(tn('{n} engel tanımlandı', cands.length));
   refreshViews();
 });
 registerMenuItem({ label: t('Oda engeli (mobilya, kolon: yükseltilmiş iz)…'), kbd: 'ODAENGEL', run: () => getHost().editor.run('roomobstacle') });
@@ -401,7 +401,7 @@ registerAction('roomsurf', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const R = targetRooms(ed).filter((r) => r.room);
   if (!R.length) { app.message(t('Çizimde oda yok — önce ODA ile oda tanımlayın'), true); return; }
-  const p = await formDialog({ title: t('Oda hesap yüzeyleri ({n} oda)', { n: R.length }), fields: [
+  const p = await formDialog({ title: tn('Oda hesap yüzeyleri ({n} oda)', R.length), fields: [
     { k: 'wp', label: t('Çalışma düzlemi'), opts: { 1: t('evet (rol: mahal, kenar bandı)'), 0: t('hayır') } },
     { k: 'c', label: t('Tavan (aşağı bakan)'), opts: { 1: t('evet'), 0: t('hayır') } },
     { k: 'w', label: t('Duvarlar (içe bakan, duvar başına)'), opts: { 1: t('evet'), 0: t('hayır') } },
@@ -413,7 +413,7 @@ registerAction('roomsurf', async (ed, app) => {
   ensureLayer(ed.doc, SURF_LAYER, '#ffaa00');
   ed.doc.addEntities(t('Oda hesap yüzeyleri ({n})', { n: R.length }), ents);
   getHost().renderLayers?.();
-  app.message(t('{n} hesap yüzeyi {SURF_LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın', { n: ents.length, SURF_LAYER }));
+  app.message(tn('{n} hesap yüzeyi {SURF_LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın', ents.length, { SURF_LAYER }));
 });
 registerMenuItem({ label: t('Oda hesap yüzeyleri (çalışma düzlemi, duvar, tavan)…'), kbd: 'ODAYUZEY', run: () => getHost().editor.run('roomsurf') });
 

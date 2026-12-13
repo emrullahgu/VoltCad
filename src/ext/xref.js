@@ -22,7 +22,7 @@ import {
 import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix, CLIP_MAX_CHUNKS, clipFitsXdata } from '../xclip.js';
 import { tess, primsBBox, I, apply } from '../geometry.js';
 import { newId } from '../editor.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 
 const INSUNITS_NAME = { 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
 const S = { panelEl: null, cache: new Map(), pendingAttach: null, sel: null, checking: false };
@@ -157,8 +157,8 @@ function scheduleResolve(doc, { check = false } = {}) {
       const nf = listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || x.status === XREF_STATUS.UNRESOLVED);
       const rl = listXrefs(doc).filter((x) => x.status === XREF_STATUS.RELOAD);
       if (r.loaded) { msg(t('Dış referans: {loaded} dosya yüklendi', { loaded: r.loaded })); if (!check && !h.app?.inLayout) h.renderer?.zoomExtents?.(); } // açılıştaki "tümünü göster" içeriksiz yapılmıştı
-      if (nf.length) msg(t('{n} dış referans bulunamadı ({v}) — XREF paletinden dosyayı seçin{v1}', { n: nf.length, v: nf.map((x) => x.name).join(', '), v1: desk() ? '' : t(' (web sürümü diske erişemez)') }), true);
-      if (rl.length) msg(t('{n} dış referans diskte değişmiş — yeniden yükleyin ({v})', { n: rl.length, v: rl.map((x) => x.name).join(', ') }), true);
+      if (nf.length) msg(tn('{n} dış referans bulunamadı ({v}) — XREF paletinden dosyayı seçin{v1}', nf.length, { v: nf.map((x) => x.name).join(', '), v1: desk() ? '' : t(' (web sürümü diske erişemez)') }), true);
+      if (rl.length) msg(tn('{n} dış referans diskte değişmiş — yeniden yükleyin ({v})', rl.length, { v: rl.map((x) => x.name).join(', ') }), true);
     } catch (err) { console.warn('XREF çözümleme', err); }
     renderPanel();
     h.renderLayers?.();
@@ -351,7 +351,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
       }, { onRefresh });
     } catch (err) { msg(t('Dış referans eklenemedi: {message}', { message: err.message }), true); return false; }
     const miss = prep?.missing || [];
-    msg((opts.overlay ? t('"{name}" bindirme dış referans olarak eklendi{v1}', { name: opts.name, v1: miss.length ? t(' — {n} iç içe referans yüklenemedi ({v})', { n: miss.length, v: miss.map((m) => `${m.name}: ${m.reason}`).join('; ') }) : '' }) : t('"{name}" ekli dış referans olarak eklendi{v1}', { name: opts.name, v1: miss.length ? t(' — {n} iç içe referans yüklenemedi ({v})', { n: miss.length, v: miss.map((m) => `${m.name}: ${m.reason}`).join('; ') }) : '' })), miss.length > 0);
+    msg((opts.overlay ? t('"{name}" bindirme dış referans olarak eklendi{v1}', { name: opts.name, v1: miss.length ? tn(' — {n} iç içe referans yüklenemedi ({v})', miss.length, { v: miss.map((m) => `${m.name}: ${m.reason}`).join('; ') }) : '' }) : t('"{name}" ekli dış referans olarak eklendi{v1}', { name: opts.name, v1: miss.length ? tn(' — {n} iç içe referans yüklenemedi ({v})', miss.length, { v: miss.map((m) => `${m.name}: ${m.reason}`).join('; ') }) : '' })), miss.length > 0);
     return true;
   };
   if (!opts.onScreen) { commit([opts.x, opts.y]); return; }
@@ -558,7 +558,7 @@ function selectRefs(name) {
   let bb = null;
   for (const id of refs.model) { const b = doc.items.get(id)?.bbox; if (b) bb = bb ? [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])] : [...b]; }
   if (bb) h.renderer?.zoomBox?.(bb, 0.08);
-  msg(t('{n} ekleme seçildi{v}', { n: refs.model.length, v: refs.blocks.size ? t(' (+{size} blok içinde)', { size: refs.blocks.size }) : '' }));
+  msg(tn('{n} ekleme seçildi{v}', refs.model.length, { v: refs.blocks.size ? t(' (+{size} blok içinde)', { size: refs.blocks.size }) : '' }));
 }
 
 // altlıklar (resim / taranmış PDF)
@@ -607,7 +607,7 @@ function renderPalette(el) {
   for (const u of unders) {
     const key = 'img:' + u.ids[0];
     table.append(E('tr', { style: `cursor:pointer;${S.sel === key ? 'background:var(--sel, rgba(0,200,255,.12))' : ''}`, onclick: () => { S.sel = key; renderPalette(el); } },
-      E('td', {}, `🖼 ${u.name}`), E('td', { style: `color:${u.status === 'unloaded' ? 'var(--muted)' : ''}` }, t(u.statusLabel)), E('td', {}, u.type), E('td', { class: 'n' }, String(u.count))));
+      E('td', {}, `🖼 ${u.name}`), E('td', { style: `color:${u.status === 'unloaded' ? 'var(--muted)' : ''}` }, t(u.statusLabel, u.statusParams)), E('td', {}, u.type === 'PDF' ? 'PDF' : t('Resim')), E('td', { class: 'n' }, String(u.count))));
   }
   const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, table];
   if (!rows.length && !unders.length) parts.push(E('p', { class: 'muted' }, t('Çizimde dış referans ya da altlık yok. "DWG/DXF ekle…" (XATTACH) ile bağlayın.')));
@@ -639,7 +639,7 @@ function renderPalette(el) {
   } else if (u) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
-    add(t('Ad'), u.name); add(t('Tür'), u.type === 'PDF' ? t('Taranmış PDF (resim)') : t('Resim')); add(t('Durum'), t(u.statusLabel));
+    add(t('Ad'), u.name); add(t('Tür'), u.type === 'PDF' ? t('Taranmış PDF (resim)') : t('Resim')); add(t('Durum'), t(u.statusLabel, u.statusParams));
     add(t('Piksel'), `${u.w} × ${u.h}`); add(t('Boyut'), fmtSize(u.size)); add(t('Saklama'), t('Çizime gömülü (.vcad); DXF\'e yazılmaz'));
     const acts = E('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:6px' },
       btn(t('Göster'), t('Yeniden yükle (görünür yap)'), () => underlayVisible(u.ids, true)),
@@ -762,7 +762,7 @@ registerTool('xclip', (ed) => {
         if (!a) { a = p; ed.setPrompt(t('XCLIP — Karşı köşe:')); return; }
         finishClip(rectPts(a, p)); return;
       }
-      if (stage === 'new' && mode === 'poly') { poly.push(p); ed.setPrompt(t('XCLIP — Sonraki nokta ({n} nokta; Enter: bitir, U: geri):', { n: poly.length })); return; }
+      if (stage === 'new' && mode === 'poly') { poly.push(p); ed.setPrompt(tn('XCLIP — Sonraki nokta ({n} nokta; Enter: bitir, U: geri):', poly.length)); return; }
       if (stage === 'new' && mode === 'sel') {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type !== 'INSERT' && !!closedRing(it));
         const ring = id != null && closedRing(doc.items.get(id));
@@ -794,7 +794,7 @@ registerTool('xclip', (ed) => {
         if (k === 'I' || k === 'INVERT' || k === 'TERS') { invert = !invert; ed.app.message(invert ? t('Ters mod: sınırın içindeki nesneler gizlenir') : t('Normal mod: sınırın dışındakiler gizlenir')); ed.setPrompt(NEWP()); return true; }
         return false;
       }
-      if (stage === 'new' && mode === 'poly' && (k === 'U' || k === 'GERI' || k === 'GERİ')) { poly.pop(); ed.setPrompt(t('XCLIP — Sonraki nokta ({n} nokta):', { n: poly.length })); return true; }
+      if (stage === 'new' && mode === 'poly' && (k === 'U' || k === 'GERI' || k === 'GERİ')) { poly.pop(); ed.setPrompt(tn('XCLIP — Sonraki nokta ({n} nokta):', poly.length)); return true; }
       return false;
     },
     finish() {
@@ -832,7 +832,7 @@ registerTool('xclip', (ed) => {
     doc.commit('XCLIP', cs);
     const big = changes.some(([, c]) => !clipFitsXdata(c));
     const cp = { n, v1: err ? t(' ({n} atlandı: {message})', { n: ids.length - n, message: err.message }) : '', v2: big ? t(' — UYARI: sınır çok köşeli, DXF\'e VoltCAD XDATA\'sı olarak sığmaz (yalnız AutoCAD SPATIAL_FILTER yazılır; .vcad korunur)') : '' };
-    ed.finishTool(invert ? t('{n} eklemeye ters kırpma sınırı uygulandı{v1}{v2}', cp) : t('{n} eklemeye kırpma sınırı uygulandı{v1}{v2}', cp));
+    ed.finishTool(invert ? tn('{n} eklemeye ters kırpma sınırı uygulandı{v1}{v2}', n, cp) : tn('{n} eklemeye kırpma sınırı uygulandı{v1}{v2}', n, cp));
   }
   function genPolyline() {
     const ents = [];
@@ -845,7 +845,7 @@ registerTool('xclip', (ed) => {
     }
     if (!ents.length) { ed.finishTool(t('Kırpma sınırı yok')); return; }
     doc.addEntities(t('XCLIP sınır polyline'), ents);
-    ed.finishTool(t('{n} sınır polyline\'ı üretildi', { n: ents.length }));
+    ed.finishTool(tn('{n} sınır polyline\'ı üretildi', ents.length));
   }
   return tt;
 });

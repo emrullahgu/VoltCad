@@ -17,7 +17,7 @@ import { runUnbalanced } from '../net/unbalrun.js';
 import { normalizeUbSettings, unbalCsv, UB_DEFAULTS, UB_RULES, UB_REFS, XF_CONNS } from '../net/unbal.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'unbal';
 let fallback = null;
@@ -305,7 +305,7 @@ export function ubReport(D, U, M) {
   D.kv([
     [tOut('İşletme modu'), U.mode?.name || tOut('normal')],
     [tOut('Yöntem'), tOut('İleri-geri süpürme, abc faz koordinatları; hat: kablo R/X ya da Carson + Kron')],
-    [tOut('Yakınsama'), S.converged ? tOut('{n} iterasyon', { n: S.iterations }) : tOut('YAKINSAMADI')],
+    [tOut('Yakınsama'), S.converged ? tnOut('{n} iterasyon', S.iterations) : tOut('YAKINSAMADI')],
     [tOut('Eşikler'), tOut('VUF ≤ %{vuf}, faz gerilimi %{min}–%{max}', { vuf: f(U.settings.vufMax, 1), min: f(U.settings.Umin, 0), max: f(U.settings.Umax, 0) })],
     [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kVAr; kaynak P {Psrc} kW; kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) })],
   ], 8.5, 40);

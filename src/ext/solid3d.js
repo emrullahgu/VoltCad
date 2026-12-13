@@ -21,7 +21,7 @@ import {
   extrudeSolid, revolveSolid, booleanSolids, sharedKernel,
 } from '../kernel3d/api.js';
 import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshVolume, triCount } from '../kernel3d/mesh.js';
-import { t, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const TAU = Math.PI * 2;
@@ -271,7 +271,7 @@ export function restoreSolids(db, doc) {
 registerLoadHook((db, doc) => {
   const n = restoreSolids(db, doc);
   const H = getHost();
-  if (n && H?.app?.message) setTimeout(() => H.app.message(t('DXF: {n} katı (VSOLID) geri kuruldu', { n })), 0);
+  if (n && H?.app?.message) setTimeout(() => H.app.message(tn('DXF: {n} katı (VSOLID) geri kuruldu', n)), 0);
 });
 
 // ---------------------------------------------------------------- belge işlemleri (geri alınabilir, tek adım)
@@ -306,7 +306,7 @@ export async function extrudeCommand(doc, ids, h, { delobj = getSysvar('DELOBJ',
   }
   doc.commit(`KATIEXTRUDE ${+h}`, changes);
   const vol = made.reduce((s, x) => s + x.r.volume, 0);
-  return { ok: true, ids: out, msg: t('KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}', { n: made.length, vol: f3(vol, 6), v: errs.length ? t(' — {n} profil atlandı ({v})', { n: errs.length, v: [...new Set(errs)].join('; ') }) : '', v1: made.map((x) => closedNote(x.r)).find(Boolean) || '' }) };
+  return { ok: true, ids: out, msg: t('KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}', { n: made.length, vol: f3(vol, 6), v: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '', v1: made.map((x) => closedNote(x.r)).find(Boolean) || '' }) };
 }
 
 /**
@@ -336,7 +336,7 @@ export async function revolveCommand(doc, ids, p0, p1, angleDeg = 360, { delobj 
   }
   doc.commit(`DONDUR3B ${+angleDeg}°`, changes);
   const holes = made.reduce((s, x) => s + (x.r.holesIgnored || 0), 0);
-  return { ok: true, ids: out, msg: t('DONDUR3B: {n} katı, toplam hacim {v}{v1}{v2}', { n: made.length, v: f3(made.reduce((s, x) => s + x.r.volume, 0), 6), v1: holes ? t(' — {holes} delik/ek halka yok sayıldı', { holes }) : '', v2: errs.length ? t(' — {n} profil atlandı ({v})', { n: errs.length, v: [...new Set(errs)].join('; ') }) : '' }) };
+  return { ok: true, ids: out, msg: t('DONDUR3B: {n} katı, toplam hacim {v}{v1}{v2}', { n: made.length, v: f3(made.reduce((s, x) => s + x.r.volume, 0), 6), v1: holes ? t(' — {holes} delik/ek halka yok sayıldı', { holes }) : '', v2: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '' }) };
 }
 
 const OP_TR = { union: t('BİRLEŞİM'), subtract: t('ÇIKAR'), intersect: t('KESİŞİM') };
@@ -430,7 +430,7 @@ registerTool('solidExtrude', (ed) => {
     return { prompt: 'KATIEXTRUDE' };
   }
   let p0 = null, busy = false;
-  const text = t('KATIEXTRUDE ({n} profil{v}) — Yükseklik yazın ya da iki nokta gösterin', { n: ids.length, v: skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '' });
+  const text = tn('KATIEXTRUDE ({n} profil{v}) — Yükseklik yazın ya da iki nokta gösterin', ids.length, { v: skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '' });
   const tq = {
     prompt: text,
     base: () => p0,
@@ -469,7 +469,7 @@ registerTool('solidRevolve', (ed) => {
   }
   const o = { p0: null, p1: null, busy: false };
   const tq = {
-    prompt: t('DONDUR3B ({n} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]', { n: ids.length }),
+    prompt: tn('DONDUR3B ({n} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]', ids.length),
     base: () => (o.p1 ? null : o.p0),
     onValue(s) {
       if (o.busy) return false;

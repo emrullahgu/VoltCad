@@ -36,36 +36,63 @@
   "Yansıtma ρ": "Reflectance ρ",
   "ör. Dolap": "e.g. Cabinet",
   "Bu komut paftada kullanılamaz — Model sekmesine geçin": "This command cannot be used in a layout — switch to the Model tab",
-  "Oda — {n} oda düzenle": "Room — edit {n} rooms",
+  "Oda — {n} oda düzenle": {
+    "one": "Room — edit {n} room",
+    "other": "Room — edit {n} rooms"
+  },
   "Oda ({n})": "Room ({n})",
-  "{n} oda güncellendi": "{n} rooms updated",
+  "{n} oda güncellendi": {
+    "one": "{n} room updated",
+    "other": "{n} rooms updated"
+  },
   "Oda{v}": "Room{v}",
-  "{n} oda {LAYER} katmanına eklendi{v}{v1}": "{n} rooms added to layer {LAYER}{v}{v1}",
+  "{n} oda {LAYER} katmanına eklendi{v}{v1}": {
+    "one": "{n} room added to layer {LAYER}{v}{v1}",
+    "other": "{n} rooms added to layer {LAYER}{v}{v1}"
+  },
   "Oda modeli (sınır, yükseklik, ρ, açıklık, engel)…": "Room model (boundary, height, ρ, openings, obstacles)…",
   "{title} — odanın içine tıklayın (sınır bulunur; açıklık varsa HPGAPTOL) ya da kapalı polyline'a tıklayın (Enter: iptal)": "{title} — click inside the room (the boundary is detected; use HPGAPTOL if there are gaps) or click a closed polyline (Enter: cancel)",
   "Açıklığın duvar üstündeki ikinci ucu": "Second end of the opening on the wall",
   "Uçlar çakışık — farklı nokta seçin": "The ends coincide — pick a different point",
   "Kapalı oda sınırı bulunamadı (duvarlarda açıklık varsa HPGAPTOL ile boşluk toleransı verin ya da kapalı polyline çizin)": "No closed room boundary found (if the walls have gaps, set a gap tolerance with HPGAPTOL or draw a closed polyline)",
   "İptal edildi": "Cancelled",
-  "Açıklık — {n} nesne": "Opening — {n} objects",
+  "Açıklık — {n} nesne": {
+    "one": "Opening — {n} object",
+    "other": "Opening — {n} objects"
+  },
   "Oda açıklığı ({n})": "Room opening ({n})",
-  "{n} açıklık tanımlandı — ⚠ {lost} tanesi hiçbir oda duvarına bağlanmadı (tolerans {v} m; oda paletindeki uyarılara bakın)": "{n} openings defined — ⚠ {lost} not attached to any room wall (tolerance {v} m; see the warnings in the Room palette)",
-  "{n} açıklık tanımlandı": "{n} openings defined",
+  "{n} açıklık tanımlandı — ⚠ {lost} tanesi hiçbir oda duvarına bağlanmadı (tolerans {v} m; oda paletindeki uyarılara bakın)": {
+    "one": "{n} opening defined — ⚠ {lost} not attached to any room wall (tolerance {v} m; see the warnings in the Room palette)",
+    "other": "{n} openings defined — ⚠ {lost} not attached to any room wall (tolerance {v} m; see the warnings in the Room palette)"
+  },
+  "{n} açıklık tanımlandı": {
+    "one": "{n} opening defined",
+    "other": "{n} openings defined"
+  },
   "Açıklık (duvar üstünde iki nokta)": "Opening (two points on the wall)",
   "Açıklık eklendi": "Opening added",
   "Açıklık eklendi — ⚠ hiçbir oda duvarına bağlanmadı (tolerans {v} m)": "Opening added — ⚠ not attached to any room wall (tolerance {v} m)",
   "Oda açıklığı (pencere / kapı / boşluk)…": "Room opening (window / door / void)…",
   "Engel için kapalı polyline (mobilya / kolon izi) ya da blok seçin, sonra ODAENGEL": "Select a closed polyline (furniture / column footprint) or a block for the obstacle, then run ODAENGEL",
-  "Engel — {n} nesne": "Obstacle — {n} objects",
+  "Engel — {n} nesne": {
+    "one": "Obstacle — {n} object",
+    "other": "Obstacle — {n} objects"
+  },
   "Engel, döşemeden alt kottan yükseklik kadar yükseltilmiş prizmadır (blokta izi: dönüşe hizalı sınır dikdörtgeni). Radyozite yamalarına, 3B görünüme, çalışma düzlemi deliklerine ve doğrudan bileşen gölgelemesine girer.": "An obstacle is a prism extruded from its bottom level above the floor by its height (for a block, the footprint is the rotation-aligned bounding rectangle). It is included in radiosity patches, the 3D view, working-plane holes and direct-component shadowing.",
   "Oda engeli ({n})": "Room obstacle ({n})",
-  "{n} engel tanımlandı": "{n} obstacles defined",
+  "{n} engel tanımlandı": {
+    "one": "{n} obstacle defined",
+    "other": "{n} obstacles defined"
+  },
   "Oda engeli (mobilya, kolon: yükseltilmiş iz)…": "Room obstacle (furniture, column: extruded footprint)…",
   "{nm} çalışma düzlemi": "{nm} working plane",
   "{nm} tavan": "{nm} ceiling",
   "{nm} duvar {no}": "{nm} wall {no}",
   "Çizimde oda yok — önce ODA ile oda tanımlayın": "No rooms in the drawing — define a room with ODA first",
-  "Oda hesap yüzeyleri ({n} oda)": "Room calculation surfaces ({n} rooms)",
+  "Oda hesap yüzeyleri ({n} oda)": {
+    "one": "Room calculation surfaces ({n} room)",
+    "other": "Room calculation surfaces ({n} rooms)"
+  },
   "Çalışma düzlemi": "Working plane",
   "evet (rol: mahal, kenar bandı)": "yes (role: task area, border zone)",
   "Tavan (aşağı bakan)": "Ceiling (facing down)",
@@ -74,7 +101,10 @@
   "Yüzeyler E-AYD-HESAP katmanına hesap yüzeyi (HESAPYUZEY biçimi) olarak eklenir ve YUZEYHESAP ile hesaplanır. Çizim nesnesi yüzeylerinde açıklık / engel delikleri yoktur (radyozite ve API yüzeylerinde vardır).": "The surfaces are added to layer E-AYD-HESAP as calculation surfaces (HESAPYUZEY format) and are calculated with YUZEYHESAP. Drawing-object surfaces have no opening / obstacle holes (radiosity and API surfaces do).",
   "Eklenecek yüzey yok": "No surfaces to add",
   "Oda hesap yüzeyleri ({n})": "Room calculation surfaces ({n})",
-  "{n} hesap yüzeyi {SURF_LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın": "{n} calculation surfaces added to layer {SURF_LAYER} — calculate with YUZEYHESAP",
+  "{n} hesap yüzeyi {SURF_LAYER} katmanına eklendi — YUZEYHESAP ile hesaplayın": {
+    "one": "{n} calculation surface added to layer {SURF_LAYER} — calculate with YUZEYHESAP",
+    "other": "{n} calculation surfaces added to layer {SURF_LAYER} — calculate with YUZEYHESAP"
+  },
   "Oda hesap yüzeyleri (çalışma düzlemi, duvar, tavan)…": "Room calculation surfaces (working plane, walls, ceiling)…",
   "ρ̄ duvar": "ρ̄ wall",
   "Φ lamba lm": "Φ lamp lm",
@@ -110,10 +140,16 @@
   "RULELIVE 0 ya da 1 olmalı": "RULELIVE must be 0 or 1",
   "Kural denetimi: {summary}": "Rule check: {summary}",
   " · {ignored} yok sayıldı": " · {ignored} ignored",
-  " · {n} kural çalışmadı": " · {n} rules did not run",
+  " · {n} kural çalışmadı": {
+    "one": " · {n} rule did not run",
+    "other": " · {n} rules did not run"
+  },
   "Canlı kural denetimi AÇIK (RULELIVE = 1)": "Live rule checking ON (RULELIVE = 1)",
   "Canlı kural denetimi KAPALI (RULELIVE = 0) — KURALDENETIM ile çalıştırın": "Live rule checking OFF (RULELIVE = 0) — run it with KURALDENETIM",
-  "{n} yok sayma kaldırıldı": "{n} ignores removed",
+  "{n} yok sayma kaldırıldı": {
+    "one": "{n} ignore removed",
+    "other": "{n} ignores removed"
+  },
   "Yok sayılan bulgu yok": "No ignored findings",
   "Kural denetimi — KURALDENETIM": "Rule check — KURALDENETIM",
   "Mesajlar paleti — MESAJLAR": "Messages palette — MESAJLAR",
@@ -122,7 +158,10 @@
   "VoltCAD kural denetimi — {name}": "VoltCAD rule check — {name}",
   "Kural paketi çok büyük (en çok 2 MB)": "Rule pack too large (max. 2 MB)",
   "Kural paketi yüklenemedi: {v}": "Rule pack could not be loaded: {v}",
-  "\"{name}\" paketi yüklendi ({n} kural)": "Pack \"{name}\" loaded ({n} rules)",
+  "\"{name}\" paketi yüklendi ({n} kural)": {
+    "one": "Pack \"{name}\" loaded ({n} rule)",
+    "other": "Pack \"{name}\" loaded ({n} rules)"
+  },
   "kullanıcı": "user",
   "yerleşik": "built-in",
   "{n} kural": {
@@ -232,7 +271,10 @@
   "\"{name}\" adlı ölçek zaten var — değiştirmek için Güncelle'yi kullanın.": "A scale named \"{name}\" already exists — use Update to change it.",
   "\"{name}\" adlı başka bir ölçek var.": "Another scale named \"{name}\" exists.",
   "Listede en az bir ölçek kalmalı.": "At least one scale must remain in the list.",
-  "Ölçek listesi kaydedildi ({n} ölçek)": "Scale list saved ({n} scales)",
+  "Ölçek listesi kaydedildi ({n} ölçek)": {
+    "one": "Scale list saved ({n} scale)",
+    "other": "Scale list saved ({n} scales)"
+  },
   "Ölçek listesi (SCALELISTEDIT)": "Scale list (SCALELISTEDIT)",
   "Bu çizimin ölçekleri. Ölçekli PDF / yazdırma ve pafta penceresi ölçeği (VPSCALE) diyaloglarında listelenir; .vcad ile kaydedilir.": "Scales of this drawing. They are listed in the scaled PDF / plot and viewport scale (VPSCALE) dialogs and saved with the .vcad.",
   "Yukarı": "Up",
@@ -294,10 +336,16 @@
   "Kısa adres": "Short address",
   "Cihaz sayısı": "Gear count",
   "Kontrol grubu ({n})": "Control group ({n})",
-  "{n} armatürün kontrol grubu / DALI değeri {v}": "Control group / DALI value of {n} luminaires {v}",
+  "{n} armatürün kontrol grubu / DALI değeri {v}": {
+    "one": "Control group / DALI value of {n} luminaire {v}",
+    "other": "Control group / DALI value of {n} luminaires {v}"
+  },
   "kaldırıldı": "removed",
   "güncellendi": "updated",
-  "Kontrol grubu ve DALI — {n} armatür": "Control group and DALI — {n} luminaires",
+  "Kontrol grubu ve DALI — {n} armatür": {
+    "one": "Control group and DALI — {n} luminaire",
+    "other": "Control group and DALI — {n} luminaires"
+  },
   "Grup adı boşsa armatürün grubu elektrik devresidir (PANO / DEVRE). Değerler dizi / blok eklemesine verilirse içindeki tüm armatürlere uygulanır (kısa adres yalnız tek armatürde anlamlıdır). Geri alınabilir; .vcad ve DXF (VOLTCAD XDATA) ile saklanır. Grup değişince ilgili sahne çalışmaları bayatlar.": "If the group name is empty, the luminaire's group is its electrical circuit (PANEL / CIRCUIT). Values given to an array / block insert apply to all luminaires inside it (a short address is only meaningful for a single luminaire). Undoable; stored in .vcad and DXF (VOLTCAD XDATA). When a group changes, the related scene studies become outdated.",
   "Sonuç yok — önce hesaplayın": "No result — calculate first",
   "{name} — sahne \"{name2}\" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}": "{name} — scene \"{name2}\" ({measure}, direct component only): Emin {Emin} lx, Eavg {Eavg} lx, Emax {Emax} lx, U0 {v}",
@@ -305,7 +353,10 @@
   "Işık sahnesi: {name} / {name2}": "Lighting scene: {name} / {name2}",
   "Sahneler ⚠{n}": "Scenes ⚠{n}",
   "Sahneler": "Scenes",
-  "{n} sahne çalışmasının sonucu bayat — SAHNEHESAP": "Results of {n} scene studies are outdated — SAHNEHESAP",
+  "{n} sahne çalışmasının sonucu bayat — SAHNEHESAP": {
+    "one": "Results of {n} scene study are outdated — SAHNEHESAP",
+    "other": "Results of {n} scene studies are outdated — SAHNEHESAP"
+  },
   "Işık sahneleri ve kontrol grupları": "Lighting scenes and control groups",
   " [hesaplanmadı]": " [not calculated]",
   " [BAYAT]": " [OUTDATED]",
@@ -313,13 +364,22 @@
   "{n} çalışma{v}. Yeni çalışma: armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın.": "{n} studies{v}. New study: select the luminaires (and the closed polyline defining the area) and type SAHNE.",
   " · {n} bayat": " · {n} outdated",
   "Seçimden yeni çalışma": "New study from selection",
-  "{n} çalışma yeniden hesaplandı{v}": "{n} studies recalculated{v}",
-  ", {n} hata: {v}": ", {n} errors: {v}",
+  "{n} çalışma yeniden hesaplandı{v}": {
+    "one": "{n} study recalculated{v}",
+    "other": "{n} studies recalculated{v}"
+  },
+  ", {n} hata: {v}": {
+    "one": ", {n} error: {v}",
+    "other": ", {n} errors: {v}"
+  },
   "Bayatları yeniden hesapla ({nStale})": "Recalculate outdated ({nStale})",
   "{name} — {n} armatür, {n2} grup, {n3} sahne": "{name} — {n} luminaires, {n2} groups, {n3} scenes",
   "Henüz sahne çalışması yok.": "No scene studies yet.",
   "Sonuç yok — “Yeniden hesapla”ya basın": "No result — press “Recalculate”",
-  "Sahne \"{name}\" · {v} · {n} nokta": "Scene \"{name}\" · {v} · {n} points",
+  "Sahne \"{name}\" · {v} · {n} nokta": {
+    "one": "Scene \"{name}\" · {v} · {n} point",
+    "other": "Scene \"{name}\" · {v} · {n} points"
+  },
   "   Eort = ": "   Eavg = ",
   "⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir": "⚠ OUTDATED: {stale} — the values shown belong to the previous drawing",
   "Sahne {n}": "Scene {n}",
@@ -340,7 +400,10 @@
   "Grup yok — çalışmayı hesaplayın.": "No groups — calculate the study.",
   "\"{name}\" yeniden hesaplandı": "\"{name}\" recalculated",
   "Yeniden hesapla": "Recalculate",
-  "{n} nesne {LAYER} katmanına yazıldı": "{n} objects written to layer {LAYER}",
+  "{n} nesne {LAYER} katmanına yazıldı": {
+    "one": "{n} object written to layer {LAYER}",
+    "other": "{n} objects written to layer {LAYER}"
+  },
   "Çizime yaz": "Write to drawing",
   " eş aydınlık eğrileri ": " isolux contours ",
   "Çalışmayı sil": "Delete study",
@@ -372,13 +435,31 @@
   "Şema sayfasını kilitle / aç — SEMAKILIT": "Lock / unlock schematic page — SEMAKILIT",
   "Üretilecek devre yok (pano projesinde devre tanımlayın — PANO)": "No circuits to generate (define circuits in the panel project — PANO)",
   "SEMAURET: {n} sayfa ({n2} devre)": "SEMAURET: {n} pages ({n2} circuits)",
-  " · {n} kilitli sayfa korundu ({lockedKept})": " · {n} locked pages kept ({lockedKept})",
-  " · seçilmeyen panoların {n} sayfasına dokunulmadı": " · {n} pages of unselected panels left untouched",
-  " · {n} sayfa yenilendi": " · {n} pages regenerated",
-  " · {n} devre atlandı": " · {n} circuits skipped",
-  " · {n} çapraz referans bulgusu (CAPRAZREF)": " · {n} cross-reference findings (CAPRAZREF)",
+  " · {n} kilitli sayfa korundu ({lockedKept})": {
+    "one": " · {n} locked page kept ({lockedKept})",
+    "other": " · {n} locked pages kept ({lockedKept})"
+  },
+  " · seçilmeyen panoların {n} sayfasına dokunulmadı": {
+    "one": " · {n} page of unselected panels left untouched",
+    "other": " · {n} pages of unselected panels left untouched"
+  },
+  " · {n} sayfa yenilendi": {
+    "one": " · {n} page regenerated",
+    "other": " · {n} pages regenerated"
+  },
+  " · {n} devre atlandı": {
+    "one": " · {n} circuit skipped",
+    "other": " · {n} circuits skipped"
+  },
+  " · {n} çapraz referans bulgusu (CAPRAZREF)": {
+    "one": " · {n} cross-reference finding (CAPRAZREF)",
+    "other": " · {n} cross-reference findings (CAPRAZREF)"
+  },
   " · çapraz referans temiz": " · cross-references clean",
-  " · {n} uyarı": " · {n} warnings",
+  " · {n} uyarı": {
+    "one": " · {n} warning",
+    "other": " · {n} warnings"
+  },
   "Bir SEMAURET paftasına geçin (pafta sekmesi)": "Switch to a SEMAURET layout (layout tab)",
   "\"{name}\" SEMAURET ile üretilmiş bir sayfa değil": "\"{name}\" is not a page generated by SEMAURET",
   "kilitlendi — yeniden üretimde korunur": "locked — kept on regeneration",
@@ -454,7 +535,10 @@
   "KABLO: atamayı kaldır": "KABLO: remove assignment",
   "Yeniden numaralanacak telleri seçin": "Select the wires to renumber",
   "Tel seçin": "Select wires",
-  "TELOZELLIK: {n} tel": "TELOZELLIK: {n} wires",
+  "TELOZELLIK: {n} tel": {
+    "one": "TELOZELLIK: {n} wire",
+    "other": "TELOZELLIK: {n} wires"
+  },
   "otomatik": "automatic",
   "(addan)": "(from name)",
   "Sinyal": "Signal",
@@ -505,9 +589,18 @@
   "KLEMENS: değişiklik yok": "KLEMENS: no change",
   "KLEMENS: {strip} numaralama": "KLEMENS: numbering {strip}",
   "dizi": "strip",
-  "KLEMENS: {n} klemens numaralandı": "KLEMENS: {n} terminals numbered",
-  "KLEMENS: {n} klemens": "KLEMENS: {n} terminals",
-  "KLEMENS: {n} klemens güncellendi": "KLEMENS: {n} terminals updated",
+  "KLEMENS: {n} klemens numaralandı": {
+    "one": "KLEMENS: {n} terminal numbered",
+    "other": "KLEMENS: {n} terminals numbered"
+  },
+  "KLEMENS: {n} klemens": {
+    "one": "KLEMENS: {n} terminal",
+    "other": "KLEMENS: {n} terminals"
+  },
+  "KLEMENS: {n} klemens güncellendi": {
+    "one": "KLEMENS: {n} terminal updated",
+    "other": "KLEMENS: {n} terminals updated"
+  },
   "Uzunluk": "Length",
   "Yeni kablo": "New cable",
   "katalog kimliği": "catalogue ID",
@@ -517,7 +610,10 @@
   "(belirlenemedi)": "(could not be determined)",
   "Kablolar (KABLO)": "Cables (KABLO)",
   "Kablo tanımı yok.": "No cable definitions.",
-  "Seçili teller → kablo ({n} tel)": "Selected wires → cable ({n} wires)",
+  "Seçili teller → kablo ({n} tel)": {
+    "one": "Selected wires → cable ({n} wire)",
+    "other": "Selected wires → cable ({n} wires)"
+  },
   "Damarlar": "Cores",
   "ekranlı": "screened",
   "Damarlar her sinyale bir damar olarak otomatik atanır: PE → yeşil-sarı, N → mavi, L1/L2/L3 → sıradaki faz damarları, ötekiler → sıradaki boş damar.": "Cores are assigned automatically, one core per signal: PE → green-yellow, N → blue, L1/L2/L3 → next phase cores, others → next free core.",
@@ -547,7 +643,10 @@
   "TELOZELLIK: tel seçin": "TELOZELLIK: select wires",
   "(sil)": "(delete)",
   "mm² (boş: dokunma, 0: sil)": "mm² (empty: keep, 0: delete)",
-  "Tel özellikleri — {n} tel": "Wire properties — {n} wires",
+  "Tel özellikleri — {n} tel": {
+    "one": "Wire properties — {n} wire",
+    "other": "Wire properties — {n} wires"
+  },
   "Kesit": "Cross-section",
   "TELOZELLIK: değişiklik yok": "TELOZELLIK: no change",
   "FLATSHOT: gizli kenarlar VC-GIZLI katmanına yazılsın mı (0/1)": "FLATSHOT: write hidden edges to layer VC-GIZLI (0/1)",
@@ -668,9 +767,15 @@
   "Referans noktası: {v}, {v1}": "Datum point: {v}, {v1}",
   "QDIM: seçimde daire/yay yok": "QDIM: no circles/arcs in the selection",
   "QDIM: ölçülecek en az iki farklı nokta gerekli": "QDIM: at least two different points are required",
-  "QDIM: {n} ölçü ({v})": "QDIM: {n} dimensions ({v})",
+  "QDIM: {n} ölçü ({v})": {
+    "one": "QDIM: {n} dimension ({v})",
+    "other": "QDIM: {n} dimensions ({v})"
+  },
   "QDIM — Yeni referans noktası (taban ve koordinat ölçüleri için)": "QDIM — New datum point (for baseline and ordinate dimensions)",
-  "{v}: {n} ölçü": "{v}: {n} dimensions",
+  "{v}: {n} ölçü": {
+    "one": "{v}: {n} dimension",
+    "other": "{v}: {n} dimensions"
+  },
   "DIMDLI — Taban çizgisi aralığı <{v}> (0: otomatik, 1,5 × yazı yüksekliği)": "DIMDLI — Baseline spacing <{v}> (0: automatic, 1.5 × text height)",
   "otomatik = {auto}": "automatic = {auto}",
   "DIMDLI otomatik (şu an {auto})": "DIMDLI automatic (currently {auto})",
@@ -684,14 +789,20 @@
   "Katı parçası (VSOLID)": "Solid part (VSOLID)",
   "Katı geçmişi: işlem": "Solid history: operation",
   "Katı geçmişi: işlenenler (UID)": "Solid history: operands (UID)",
-  "DXF: {n} katı (VSOLID) geri kuruldu": "DXF: {n} solids (VSOLID) rebuilt",
+  "DXF: {n} katı (VSOLID) geri kuruldu": {
+    "one": "DXF: {n} solid (VSOLID) rebuilt",
+    "other": "DXF: {n} solids (VSOLID) rebuilt"
+  },
   " — Uyarı: sonuç su geçirmez değil ({boundary} açık / {nonManifold} manifold olmayan kenar)": " — Warning: the result is not watertight ({boundary} open / {nonManifold} non-manifold edges)",
   "KATIEXTRUDE: yükseklik sıfır olamaz": "KATIEXTRUDE: the height cannot be zero",
   "KATIEXTRUDE: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi": "KATIEXTRUDE: no closed polyline, circle, ellipse or region (REGION) selected",
   "KATIEXTRUDE: işlem sırasında çizim değişti — yeniden deneyin": "KATIEXTRUDE: the drawing changed during the operation — try again",
   "KATIEXTRUDE: katı oluşturulamadı ({v})": "KATIEXTRUDE: the solid could not be created ({v})",
   "KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}": "KATIEXTRUDE: {n} solids, total volume {vol}{v}{v1}",
-  " — {n} profil atlandı ({v})": " — {n} profiles skipped ({v})",
+  " — {n} profil atlandı ({v})": {
+    "one": " — {n} profile skipped ({v})",
+    "other": " — {n} profiles skipped ({v})"
+  },
   "DONDUR3B: açı sıfır olamaz": "DONDUR3B: the angle cannot be zero",
   "DONDUR3B: eksenin iki noktası aynı": "DONDUR3B: the two axis points are the same",
   "DONDUR3B: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi": "DONDUR3B: no closed polyline, circle, ellipse or region (REGION) selected",
@@ -722,11 +833,17 @@
   "3B katı: Birleşim (UNION)": "3D solid: Union (UNION)",
   "3B katı: Fark (SUBTRACT)": "3D solid: Subtract (SUBTRACT)",
   "3B katı: Kesişim (INTERSECT)": "3D solid: Intersect (INTERSECT)",
-  "KATIEXTRUDE ({n} profil{v}) — Yükseklik yazın ya da iki nokta gösterin": "KATIEXTRUDE ({n} profiles{v}) — Enter the height or pick two points",
+  "KATIEXTRUDE ({n} profil{v}) — Yükseklik yazın ya da iki nokta gösterin": {
+    "one": "KATIEXTRUDE ({n} profile{v}) — Enter the height or pick two points",
+    "other": "KATIEXTRUDE ({n} profiles{v}) — Enter the height or pick two points"
+  },
   ", {skipped} uygun olmayan atlandı": ", {skipped} unsuitable skipped",
   "KATIEXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe; aşağıdaki nokta: negatif)": "KATIEXTRUDE — Second point (height = distance between the two points; point below: negative)",
   "KATIEXTRUDE — hesaplanıyor…": "KATIEXTRUDE — calculating…",
-  "DONDUR3B ({n} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]": "DONDUR3B ({n} profiles) — Axis start point [X / Y: world axis]",
+  "DONDUR3B ({n} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]": {
+    "one": "DONDUR3B ({n} profile) — Axis start point [X / Y: world axis]",
+    "other": "DONDUR3B ({n} profiles) — Axis start point [X / Y: world axis]"
+  },
   "DONDUR3B — Eksen bitiş noktası": "DONDUR3B — Axis end point",
   "DONDUR3B: eksenin iki noktası aynı olamaz": "DONDUR3B: the two axis points cannot be the same",
   "DONDUR3B — Dönme açısı (derece, sağ el kuralı) <360>": "DONDUR3B — Angle of revolution (degrees, right-hand rule) <360>",
@@ -740,11 +857,17 @@
   "Kütle özellikleri (katı)": "Mass properties (solid)",
   "CAD standardı (.vcstd, .dws, .dwg, .dxf)": "CAD standard (.vcstd, .dws, .dwg, .dxf)",
   "Desteklenmeyen dosya: {name}": "Unsupported file: {name}",
-  "Standart denetimi: {n} sorun ({name}) — ayrıntı: CHECKSTANDARDS": "Standards check: {n} issues ({name}) — details: CHECKSTANDARDS",
+  "Standart denetimi: {n} sorun ({name}) — ayrıntı: CHECKSTANDARDS": {
+    "one": "Standards check: {n} issue ({name}) — details: CHECKSTANDARDS",
+    "other": "Standards check: {n} issues ({name}) — details: CHECKSTANDARDS"
+  },
   "Standart ihlali: {text}{more} — CHECKSTANDARDS": "Standards violation: {text}{more} — CHECKSTANDARDS",
   "Düzeltilemedi: {v}": "Could not be fixed: {v}",
   "Düzeltilecek sorun yok": "No issues to fix",
-  "{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)": "{n} issues fixed{v} (undo with Ctrl+Z)",
+  "{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)": {
+    "one": "{n} issue fixed{v} (undo with Ctrl+Z)",
+    "other": "{n} issues fixed{v} (undo with Ctrl+Z)"
+  },
   ", {n} atlandı": ", {n} skipped",
   "Standartları denetle (CHECKSTANDARDS)": "Check standards (CHECKSTANDARDS)",
   "Bağlı standart yok — STANDARDS ile standart dosyası ekleyin veya yerleşik standardı açın": "No standard attached — add a standards file with STANDARDS or enable the built-in standard",
@@ -758,7 +881,10 @@
   "Önce \"Değiştir\" sütunundan standart bir hedef seçin": "First select a standard target in the \"Replace with\" column",
   "Yok say": "Ignore",
   "Seçim için Model sekmesine geçin": "Switch to the Model tab to select",
-  "{n} nesne seçildi ({v} {v1})": "{n} objects selected ({v} {v1})",
+  "{n} nesne seçildi ({v} {v1})": {
+    "one": "{n} object selected ({v} {v1})",
+    "other": "{n} objects selected ({v} {v1})"
+  },
   "Bu sorunu taşıyan model nesnelerini seç": "Select the model objects carrying this issue",
   "{count} ölçü": "{count} dimensions",
   "Standart dışı ad": "Non-standard name",
@@ -781,11 +907,26 @@
   "Standart ayarları…": "Standards settings…",
   "Önerilenlerin tümünü düzelt ({n})": "Fix all suggested ({n})",
   "CAD standartları — dosya bağla, ayarlar (STANDARDS)": "CAD standards — attach files, settings (STANDARDS)",
-  "{n} katman": "{n} layers",
-  "{n} çizgi tipi": "{n} linetypes",
-  "{n} yazı stili": "{n} text styles",
-  "{n} ölçü stili": "{n} dimension styles",
-  "{n} çeviri kuralı": "{n} translation rules",
+  "{n} katman": {
+    "one": "{n} layer",
+    "other": "{n} layers"
+  },
+  "{n} çizgi tipi": {
+    "one": "{n} linetype",
+    "other": "{n} linetypes"
+  },
+  "{n} yazı stili": {
+    "one": "{n} text style",
+    "other": "{n} text styles"
+  },
+  "{n} ölçü stili": {
+    "one": "{n} dimension style",
+    "other": "{n} dimension styles"
+  },
+  "{n} çeviri kuralı": {
+    "one": "{n} translation rule",
+    "other": "{n} translation rules"
+  },
   "VoltCAD standardı": "VoltCAD standard",
   "okunamadı: {msg}": "could not be read: {msg}",
   "Denetimde kullan": "Use in check",
@@ -834,7 +975,10 @@
   "SUPUR — Süpürülecek kapalı profilleri seçin (polyline, daire, elips, bölge), Enter": "SUPUR — Select the closed profiles to sweep (polyline, circle, ellipse, region), Enter",
   "SUPUR iptal edildi": "SUPUR cancelled",
   "SUPUR: kapalı profil seçilmedi": "SUPUR: no closed profile selected",
-  "SUPUR ({n} profil) — Süpürme yolunu seçin (çizgi, polyline, 3B polyline, yay, daire, spline), Enter": "SUPUR ({n} profiles) — Select the sweep path (line, polyline, 3D polyline, arc, circle, spline), Enter",
+  "SUPUR ({n} profil) — Süpürme yolunu seçin (çizgi, polyline, 3B polyline, yay, daire, spline), Enter": {
+    "one": "SUPUR ({n} profile) — Select the sweep path (line, polyline, 3D polyline, arc, circle, spline), Enter",
+    "other": "SUPUR ({n} profiles) — Select the sweep path (line, polyline, 3D polyline, arc, circle, spline), Enter"
+  },
   "SUPUR: yol seçilmedi": "SUPUR: no path selected",
   "Ağırlık merkezi yolda": "Centroid on the path",
   "Alt orta nokta yolda (tava, kanal)": "Bottom midpoint on the path (tray, trunking)",
@@ -851,11 +995,17 @@
   "TAVATANIM: çizgi, polyline, 3B polyline ya da yay seçilmedi": "TAVATANIM: no line, polyline, 3D polyline or arc selected",
   "TAVATANIM kaldır": "TAVATANIM remove",
   "TAVATANIM: {n} parça {w}×{h} mm {v}": "TAVATANIM: {n} segments {w}×{h} mm {v}",
-  "TAVATANIM: {n} parçadan tava etiketi kaldırıldı": "TAVATANIM: tray tag removed from {n} segments",
+  "TAVATANIM: {n} parçadan tava etiketi kaldırıldı": {
+    "one": "TAVATANIM: tray tag removed from {n} segment",
+    "other": "TAVATANIM: tray tag removed from {n} segments"
+  },
   "TAVATANIM — Tava ekseni olacak çizgi / polyline / 3B polyline / yayları seçin, Enter": "TAVATANIM — Select the lines / polylines / 3D polylines / arcs to become the tray axis, Enter",
   "TAVATANIM: uygun nesne seçilmedi": "TAVATANIM: no suitable objects selected",
   "proje sınırı": "project limit",
-  "TAVATANIM — {n} parça": "TAVATANIM — {n} segments",
+  "TAVATANIM — {n} parça": {
+    "one": "TAVATANIM — {n} segment",
+    "other": "TAVATANIM — {n} segments"
+  },
   "Genişlik w (mm, iç)": "Width w (mm, internal)",
   "Yükseklik h (mm, faydalı)": "Height h (mm, usable)",
   "Boş: proje sınırı (TAVADOLULUK)": "Empty: project limit (TAVADOLULUK)",
@@ -867,9 +1017,18 @@
   "Etiketi kaldır": "Remove tag",
   "TAVA3B: proje yok": "TAVA3B: no project",
   "TAVA3B: cetvel boyları zaten güncel": "TAVA3B: schedule lengths are already up to date",
-  "TAVA3B: {n} kablo boyu": "TAVA3B: {n} cable lengths",
-  "TAVA3B: {n} kablo boyu cetvele yazıldı (gerilim düşümü bu boylarla hesaplanır)": "TAVA3B: {n} cable lengths written to the schedule (voltage drop is calculated with these lengths)",
-  "TAVA3B: {n} güzergâh çizildi": "TAVA3B: {n} routes drawn",
+  "TAVA3B: {n} kablo boyu": {
+    "one": "TAVA3B: {n} cable length",
+    "other": "TAVA3B: {n} cable lengths"
+  },
+  "TAVA3B: {n} kablo boyu cetvele yazıldı (gerilim düşümü bu boylarla hesaplanır)": {
+    "one": "TAVA3B: {n} cable length written to the schedule (voltage drop is calculated with these lengths)",
+    "other": "TAVA3B: {n} cable lengths written to the schedule (voltage drop is calculated with these lengths)"
+  },
+  "TAVA3B: {n} güzergâh çizildi": {
+    "one": "TAVA3B: {n} route drawn",
+    "other": "TAVA3B: {n} routes drawn"
+  },
   "|Δz| + yatay": "|Δz| + horizontal",
   "3B doğrusal": "3D linear",
   "{failed} yük bağlanamadı": "{failed} loads could not be connected",
@@ -896,7 +1055,10 @@
   "Tavada (m)": "In tray (m)",
   "Boy = iniş + tava güzergâhı (Dijkstra) + iniş; devrede en uzak yüke kadar (yük sonda toplu kabulü). L = boy × (1 + rezerv) + ek boy; pano \"güzergâh payı / düşey pay\" bu boya eklenmez. Çap boşsa tahmin edilir (TAVA.CAP).": "Length = drop + tray route (Dijkstra) + drop; up to the farthest load of the circuit (load lumped at the end assumption). L = length × (1 + reserve) + extra length; the panel \"route allowance / vertical allowance\" is not added to this length. If the diameter is empty it is estimated (TAVA.CAP).",
   "Devrelere yaz ({n})": "Write to circuits ({n})",
-  "TAVA3B: {n} güzergâh VC-KABLO3B katmanına çizildi": "TAVA3B: {n} routes drawn on layer VC-KABLO3B",
+  "TAVA3B: {n} güzergâh VC-KABLO3B katmanına çizildi": {
+    "one": "TAVA3B: {n} route drawn on layer VC-KABLO3B",
+    "other": "TAVA3B: {n} routes drawn on layer VC-KABLO3B"
+  },
   "Güzergâhları çiz": "Draw routes",
   "Doluluk…": "Fill…",
   "TAVADOLULUK — kablo tavası doluluğu": "TAVADOLULUK — cable tray fill",
@@ -939,9 +1101,18 @@
   "gG (tam aralık)": "gG (full range)",
   "aM (yalnız kısa devre)": "aM (short-circuit only)",
   "Temel: {basis}": "Basis: {basis}",
-  "{n} satır atlandı — {v}": "{n} rows skipped — {v}",
-  "{n} nokta içe aktarıldı (sayısallaştırılmış){v}": "{n} points imported (digitised){v}",
-  " — {n} satır atlandı": " — {n} rows skipped",
+  "{n} satır atlandı — {v}": {
+    "one": "{n} row skipped — {v}",
+    "other": "{n} rows skipped — {v}"
+  },
+  "{n} nokta içe aktarıldı (sayısallaştırılmış){v}": {
+    "one": "{n} point imported (digitised){v}",
+    "other": "{n} points imported (digitised){v}"
+  },
+  " — {n} satır atlandı": {
+    "one": " — {n} row skipped",
+    "other": " — {n} rows skipped"
+  },
   "Nokta tablosu (her satır: akım; süre)": "Point table (each row: current; time)",
   "CSV içe aktar…": "Import CSV…",
   "I;t satırları ya da egri;I;t (egri: min/max). WebPlotDigitizer CSV desteklenir.": "I;t rows or curve;I;t (curve: min/max). WebPlotDigitizer CSV is supported.",
@@ -1005,15 +1176,27 @@
   "Ik min [kA]": "Ik min [kA]",
   "Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)": "Additional time margin between curves (the bands already include the tolerances)",
   "Ek pay Δt [s]": "Extra margin Δt [s]",
-  "{n} cihaz içe aktarıldı{v}": "{n} devices imported{v}",
-  " — {n} uyarı: {v}": " — {n} warnings: {v}",
+  "{n} cihaz içe aktarıldı{v}": {
+    "one": "{n} device imported{v}",
+    "other": "{n} devices imported{v}"
+  },
+  " — {n} uyarı: {v}": {
+    "one": " — {n} warning: {v}",
+    "other": " — {n} warnings: {v}"
+  },
   "JSON okunamadı: {msg}": "JSON could not be read: {msg}",
   "Tablo okunamadı": "Table could not be read",
-  "{n} seçicilik satırı içe aktarıldı ({v} biçimi){v1}": "{n} selectivity rows imported ({v} format){v1}",
+  "{n} seçicilik satırı içe aktarıldı ({v} biçimi){v1}": {
+    "one": "{n} selectivity row imported ({v} format){v1}",
+    "other": "{n} selectivity rows imported ({v} format){v1}"
+  },
   "matris": "matrix",
   "satır": "row",
   "Kapı tablosu okunamadı": "Gate table could not be read",
-  "{n} kapı satırı içe aktarıldı": "{n} gate rows imported",
+  "{n} kapı satırı içe aktarıldı": {
+    "one": "{n} gate row imported",
+    "other": "{n} gate rows imported"
+  },
   "Pano projesinden": "From the panel project",
   "Cihazlar (kaynaktan yüke sıralı)": "Devices (ordered from source to load)",
   "+ Kompakt TM": "+ Moulded-case TM",
@@ -1025,11 +1208,17 @@
   "+ Kablo": "+ Cable",
   "+ Trafo": "+ Transformer",
   "Tablolar (kullanıcı verisi)": "Tables (user data)",
-  "Seçicilik / kaskad tablosu: {n} satır": "Selectivity / cascading table: {n} rows",
+  "Seçicilik / kaskad tablosu: {n} satır": {
+    "one": "Selectivity / cascading table: {n} row",
+    "other": "Selectivity / cascading table: {n} rows"
+  },
   "up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih — ya da matris (satır: alt, sütun: üst; T = tam)": "up_id;down_id;Is_kA;Icu_backup_kA;source;date — or a matrix (row: downstream, column: upstream; T = total)",
   "CSV dışa aktar": "Export CSV",
   "Temizle": "Clear",
-  "Sigorta kapı tablosu (IEC 60269-2'den ekipçe sayısallaştırılan): {n} satır": "Fuse gate table (digitised by the team from IEC 60269-2): {n} rows",
+  "Sigorta kapı tablosu (IEC 60269-2'den ekipçe sayısallaştırılan): {n} satır": {
+    "one": "Fuse gate table (digitised by the team from IEC 60269-2): {n} row",
+    "other": "Fuse gate table (digitised by the team from IEC 60269-2): {n} rows"
+  },
   "Zaman–akım (TCC) çalışması": "Time–current (TCC) study",
   "PDF oluşturulamadı: {msg}": "PDF could not be created: {msg}",
   "Grafik model alanına yerleştirilir — Model sekmesine geçin": "The chart is placed in model space — switch to the Model tab",
@@ -1047,7 +1236,10 @@
   "Zaman–akım eğrileri ve seçicilik (TCC)…": "Time–current curves and selectivity (TCC)…",
   "TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)": "TCC — Pick the lower-left corner of the time–current chart (width {v}; type a number for a new width)",
   "Zaman–akım grafiği (TCC)": "Time–current chart (TCC)",
-  "Zaman–akım grafiği E-TCC katmanına yerleştirildi ({n} nesne)": "Time–current chart placed on layer E-TCC ({n} objects)",
+  "Zaman–akım grafiği E-TCC katmanına yerleştirildi ({n} nesne)": {
+    "one": "Time–current chart placed on layer E-TCC ({n} object)",
+    "other": "Time–current chart placed on layer E-TCC ({n} objects)"
+  },
   "{n} cihaz, {overlays} kaplama, Ik maks {Ikmax}, Ik min {Ikmin}": "{n} devices, {overlays} overlays, Ik max {Ikmax}, Ik min {Ikmin}",
   "Çalışma yok — TCC penceresinde cihaz ekleyin.": "No study — add devices in the TCC window.",
   "Düzenle (TCC)…": "Edit (TCC)…",
@@ -1343,7 +1535,10 @@
   "{NAME} — Pencerenin karşı köşesi (sağdan sola: kesişen pencere)": "{NAME} — Opposite corner of the window (right to left: crossing window)",
   "{NAME} — Kesici kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)": "{NAME} — Select cutting edges: click or window in an empty area ({size} selected) · Shift+click: remove · G=undo · Enter: finish (all if nothing selected)",
   "{NAME} — Sınır kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)": "{NAME} — Select boundary edges: click or window in an empty area ({size} selected) · Shift+click: remove · G=undo · Enter: finish (all if nothing selected)",
-  "{NAME} — Çit: sonraki nokta ({n} nokta) · G=son noktayı geri al · Enter: {v}": "{NAME} — Fence: next point ({n} points) · G=undo last point · Enter: {v}",
+  "{NAME} — Çit: sonraki nokta ({n} nokta) · G=son noktayı geri al · Enter: {v}": {
+    "one": "{NAME} — Fence: next point ({n} point) · G=undo last point · Enter: {v}",
+    "other": "{NAME} — Fence: next point ({n} points) · G=undo last point · Enter: {v}"
+  },
   "kırp": "trim",
   "uzat": "extend",
   "{NAME} — Çit: ilk nokta": "{NAME} — Fence: first point",
@@ -1355,7 +1550,10 @@
   "Kırpılacak parçaya tıklayın, Shift+tık: uzat": "Click the part to trim, Shift+click: extend",
   "Uzatılacak uca yakın tıklayın, Shift+tık: kırp": "Click near the end to extend, Shift+click: trim",
   "{NAME} {st} — {what} · K=Kenarlar Ç=Çit E=Kenar modu G=Geri al": "{NAME} {st} — {what} · K=Edges Ç=Fence E=Edge mode G=Undo",
-  "{n} nesne eklendi": "{n} objects added",
+  "{n} nesne eklendi": {
+    "one": "{n} object added",
+    "other": "{n} objects added"
+  },
   "Geri alınacak işlem yok": "Nothing to undo",
   "Geri alınamadı: çizimde başka bir değişiklik yapılmış": "Could not undo: another change was made in the drawing",
   "Geri alındı: {l}": "Undone: {l}",
@@ -1369,17 +1567,26 @@
   "Çit için en az iki nokta gerekli": "At least two points are required for a fence",
   "Çit hiçbir nesneyi kırpmadı": "The fence did not trim any object",
   "Çit ile kırp": "Fence trim",
-  "Çit: {n} nesne kırpıldı": "Fence: {n} objects trimmed",
+  "Çit: {n} nesne kırpıldı": {
+    "one": "Fence: {n} object trimmed",
+    "other": "Fence: {n} objects trimmed"
+  },
   "Çit hiçbir nesneyi uzatmadı": "The fence did not extend any object",
   "Çit ile uzat": "Fence extend",
-  "Çit: {n} nesne uzatıldı": "Fence: {n} objects extended",
+  "Çit: {n} nesne uzatıldı": {
+    "one": "Fence: {n} object extended",
+    "other": "Fence: {n} objects extended"
+  },
   "Önceden seçili {n} nesne kesici kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)": "{n} pre-selected objects used as cutting edges (K: change, K + Enter: all objects)",
   "Önceden seçili {n} nesne sınır kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)": "{n} pre-selected objects used as boundary edges (K: change, K + Enter: all objects)",
   "UGR = 8·log10[(0,25/Lb)·Σ L²·ω/p²] (CIE 117). L = I/A_p (gözlemci yönünde izdüşüm ışık yayan alan), ω = A_p/r², p: Guth konum indeksi (Luckiesh–Guth verisine uydurulmuş kapalı biçimli bağıntı). Görüş çizgisi yataydır; göz düzleminin altındaki ve arkadaki armatürler ile H/R > 1,9 ya da T/R > 3 olanlar alınmaz. Lb = E_ind/π: radyozite yokken oda, seçilen sınırın çevreleyen dikdörtgeni (yoksa armatürlerin çevresi) kabul edilip doğrudan akı paylaşımı ve üç yüzeyli karşılıklı yansıma ile duvarlardaki dolaylı aydınlık düzeyinden bulunur (\"yaklaşık\"). Engel ve gölge yoktur. UGR yeni durum değeriyle (MF = 1) verilir. Bakış açısı dünya +X ekseninden saat yönü tersine ölçülür.": "UGR = 8·log10[(0.25/Lb)·Σ L²·ω/p²] (CIE 117). L = I/A_p (projected luminous area in the direction of the observer), ω = A_p/r², p: Guth position index (closed-form relation fitted to the Luckiesh–Guth data). The line of sight is horizontal; luminaires below the eye plane, behind the observer, or with H/R > 1.9 or T/R > 3 are excluded. Lb = E_ind/π: without radiosity, the room is assumed to be the bounding rectangle of the selected boundary (otherwise the luminaires' extent), and Lb is derived from the indirect illuminance on the walls using direct flux distribution and three-surface inter-reflection (\"approximate\"). There are no obstacles or shadows. UGR is given for the new condition (MF = 1). The viewing angle is measured counter-clockwise from the world +X axis.",
   "Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak odayı veren kapalı polyline ile) seçip UGRNOKTA yazın": "No luminaires in the selection — select the lighting symbols/blocks (optionally with the closed polyline defining the room) and type UGRNOKTA",
   "UGRNOKTA — Gözlemci noktası seçin (birden çok olabilir; Enter: bitir)": "UGRNOKTA — Pick observer points (several allowed; Enter: finish)",
   "Önce armatürleri seçip UGRNOKTA komutunu çalıştırın": "Select the luminaires and run the UGRNOKTA command first",
-  "UGRNOKTA — {n} gözlemci noktası; sonraki nokta (Enter: hesap)": "UGRNOKTA — {n} observer points; next point (Enter: calculate)",
+  "UGRNOKTA — {n} gözlemci noktası; sonraki nokta (Enter: hesap)": {
+    "one": "UGRNOKTA — {n} observer point; next point (Enter: calculate)",
+    "other": "UGRNOKTA — {n} observer points; next point (Enter: calculate)"
+  },
   "UGRNOKTA iptal edildi": "UGRNOKTA cancelled",
   "UGR noktası — gözlemci kamaşma değeri (CIE 117)…": "UGR point — observer glare rating (CIE 117)…",
   "Önce FOTOMETRİ diyaloğunda en az bir armatür tipi (.ldt / .ies) yükleyin": "Load at least one luminaire type (.ldt / .ies) in the FOTOMETRİ dialog first",
@@ -1417,7 +1624,10 @@
   "Lb kaynağı": "Lb source",
   "Yönlere göre": "By direction",
   "UGR noktası: {name}": "UGR point: {name}",
-  "UGR: en büyük {v} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi": "UGR: maximum {v} — {n} objects written to layer {LAYER}; result saved to the report",
+  "UGR: en büyük {v} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi": {
+    "one": "UGR: maximum {v} — {n} object written to layer {LAYER}; result saved to the report",
+    "other": "UGR: maximum {v} — {n} objects written to layer {LAYER}; result saved to the report"
+  },
   "UGR noktası — rahatsız edici kamaşma (CIE 117)": "UGR point — discomfort glare (CIE 117)",
   "Çizime yaz ve rapora kaydet": "Write to drawing and save to report",
   "UGR tablosu (CIE 190) ve armatür parıltı tablosu…": "UGR table (CIE 190) and luminaire luminance table…",
@@ -1522,7 +1732,10 @@
   "Dengesiz 3 faz yük akışı (abc) — faz gerilimleri, nötr akımı, gerilim dengesizliği": "Unbalanced three-phase load flow (abc) — phase voltages, neutral current, voltage unbalance",
   "İleri-geri süpürme, abc faz koordinatları; hat: kablo R/X ya da Carson + Kron": "Forward-backward sweep, abc phase coordinates; line: cable R/X or Carson + Kron",
   "Yakınsama": "Convergence",
-  "{n} iterasyon": "{n} iterations",
+  "{n} iterasyon": {
+    "one": "{n} iteration",
+    "other": "{n} iterations"
+  },
   "YAKINSAMADI": "DID NOT CONVERGE",
   "Eşikler": "Thresholds",
   "VUF ≤ %{vuf}, faz gerilimi %{min}–%{max}": "VUF ≤ {vuf} %, phase voltage {min} %–{max} %",
@@ -1537,7 +1750,10 @@
   " · bütçe nedeniyle atılan: {evicted}": " · discarded due to budget: {evicted}",
   " · GRUP AÇIK": " · GROUP OPEN",
   "Geri alındı{v}: {l}": "Undone{v}: {l}",
-  " ({n} adım)": " ({n} steps)",
+  " ({n} adım)": {
+    "one": " ({n} step)",
+    "other": " ({n} steps)"
+  },
   "İşarete kadar geri alındı ({count} adım){v}": "Undone back to mark ({count} steps){v}",
   " — işaret yoktu, tümü geri alındı": " — there was no mark, everything was undone",
   "İşarete ulaşıldı (geri alınacak adım yok)": "Mark reached (no steps to undo)",
@@ -1692,7 +1908,10 @@
   "boş: tüm şema": "empty: whole schematic",
   "Hesap yapılamadı: {message}": "Calculation failed: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "No terminal → terminal connections found in the schematic (wire layers: POTANSIYEL → settings).",
-  "… {n} bulgu daha": "… {n} more findings",
+  "… {n} bulgu daha": {
+    "one": "… {n} more finding",
+    "other": "… {n} more findings"
+  },
   "Boy mm": "Length mm",
   "Uç (K / H)": "End (S / T)",
   "Güzergâh": "Route",
@@ -1707,7 +1926,10 @@
   "Tel listesi PDF": "Wire list PDF",
   "Tel boyu = plan yolu (kanal orta çizgisi, Dijkstra) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan (mech.terminals), yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.": "Wire length = plan path (duct centre line, Dijkstra) + depth leg + allowances (entry/exit, bend, duct transition, termination). Terminal position from the catalogue terminal table (mech.terminals), otherwise from the {pins} rule. Colour: {color}. Ferrule: {ferrule} (typical). The allowances are project assumptions; verify with sample wires before manufacturing.",
   "Sanal kablolama — pano tel güzergâhı ve tel boyları": "Virtual wiring — panel wire routing and wire lengths",
-  "{n} kaplama çizgisi silindi": "{n} overlay lines deleted",
+  "{n} kaplama çizgisi silindi": {
+    "one": "{n} overlay line deleted",
+    "other": "{n} overlay lines deleted"
+  },
   "Sanal tel kaplaması paftada çizilemez — Model sekmesine geçin": "The virtual wire overlay cannot be drawn in a layout — switch to the Model tab",
   "Sanal tel kaplaması: {added} tel ({removed} eski çizgi kaldırıldı)": "Virtual wire overlay: {added} wires ({removed} old lines removed)",
   "SANALKABLO — Ön görünüşün (muhafaza sol alt köşesi) çizimdeki noktasını gösterin (Esc: iptal)": "SANALKABLO — Indicate the point of the front view (lower-left corner of the enclosure) in the drawing (Esc: cancel)",
@@ -1728,9 +1950,15 @@
   "XCLIP sınırı": "XCLIP boundary",
   "Dış referans durumu": "External reference status",
   "Dış referans: {loaded} dosya yüklendi": "External reference: {loaded} files loaded",
-  "{n} dış referans bulunamadı ({v}) — XREF paletinden dosyayı seçin{v1}": "{n} external references not found ({v}) — select the file in the XREF palette{v1}",
+  "{n} dış referans bulunamadı ({v}) — XREF paletinden dosyayı seçin{v1}": {
+    "one": "{n} external reference not found ({v}) — select the file in the XREF palette{v1}",
+    "other": "{n} external references not found ({v}) — select the file in the XREF palette{v1}"
+  },
   " (web sürümü diske erişemez)": " (the web version cannot access the disk)",
-  "{n} dış referans diskte değişmiş — yeniden yükleyin ({v})": "{n} external references changed on disk — reload them ({v})",
+  "{n} dış referans diskte değişmiş — yeniden yükleyin ({v})": {
+    "one": "{n} external reference changed on disk — reload it ({v})",
+    "other": "{n} external references changed on disk — reload them ({v})"
+  },
   "DWG/DXF ayrıştırıcısı hazır değil": "DWG/DXF parser not ready",
   "iç içe derinlik sınırı (8)": "nesting depth limit (8)",
   "döngüsel başvuru": "circular reference",
@@ -1745,7 +1973,10 @@
   "Dış referans hazırlanamadı: {message}": "External reference could not be prepared: {message}",
   "Dış referans eklenemedi: {message}": "External reference could not be attached: {message}",
   "\"{name}\" bindirme dış referans olarak eklendi{v1}": "\"{name}\" attached as an overlay external reference{v1}",
-  " — {n} iç içe referans yüklenemedi ({v})": " — {n} nested references could not be loaded ({v})",
+  " — {n} iç içe referans yüklenemedi ({v})": {
+    "one": " — {n} nested reference could not be loaded ({v})",
+    "other": " — {n} nested references could not be loaded ({v})"
+  },
   "\"{name}\" ekli dış referans olarak eklendi{v1}": "\"{name}\" attached as an attachment external reference{v1}",
   "XATTACH — \"{name}\" ekleme noktasını belirtin (X,Y yazabilirsiniz):": "XATTACH — Specify the insertion point of \"{name}\" (you can type X,Y):",
   "XATTACH iptal edildi": "XATTACH cancelled",
@@ -1800,7 +2031,10 @@
   "Gözat…": "Browse…",
   "XREF yolu: {name}": "XREF path: {name}",
   "Eklemeler Model sekmesinde seçilir": "Inserts are selected in the Model tab",
-  "{n} ekleme seçildi{v}": "{n} inserts selected{v}",
+  "{n} ekleme seçildi{v}": {
+    "one": "{n} insert selected{v}",
+    "other": "{n} inserts selected{v}"
+  },
   " (+{size} blok içinde)": " (+{size} inside blocks)",
   "Altlık yeniden yükle": "Reload underlay",
   "Altlık boşalt": "Unload underlay",
@@ -1876,7 +2110,10 @@
   "XCLIP — Kırpılacak blok / dış referans eklemesine tıklayın (birden çok seçim için önce seçip XCLIP yazın):": "XCLIP — Click the block / external reference insert to clip (for multiple, select first and then type XCLIP):",
   "Blok eklemesi bulunamadı": "No block insert found",
   "XCLIP — Karşı köşe:": "XCLIP — Opposite corner:",
-  "XCLIP — Sonraki nokta ({n} nokta; Enter: bitir, U: geri):": "XCLIP — Next point ({n} points; Enter: finish, U: undo):",
+  "XCLIP — Sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
+    "one": "XCLIP — Next point ({n} point; Enter: finish, U: undo):",
+    "other": "XCLIP — Next point ({n} points; Enter: finish, U: undo):"
+  },
   "Kapalı polyline / daire bulunamadı": "No closed polyline / circle found",
   "XCLIP açık": "XCLIP on",
   "Kırpma açık": "Clipping on",
@@ -1892,16 +2129,28 @@
   "XCLIP — Kapalı polyline / daireyi seçin:": "XCLIP — Select a closed polyline / circle:",
   "Ters mod: sınırın içindeki nesneler gizlenir": "Inverted mode: objects inside the boundary are hidden",
   "Normal mod: sınırın dışındakiler gizlenir": "Normal mode: objects outside the boundary are hidden",
-  "XCLIP — Sonraki nokta ({n} nokta):": "XCLIP — Next point ({n} points):",
+  "XCLIP — Sonraki nokta ({n} nokta):": {
+    "one": "XCLIP — Next point ({n} point):",
+    "other": "XCLIP — Next point ({n} points):"
+  },
   "Çokgen sınır en az 3 nokta ister": "A polygonal boundary requires at least 3 points",
   "XCLIP — Eski sınır silinsin mi? [Evet(E)/Hayır(H)] <Evet>:": "XCLIP — Delete the old boundary? [Evet(E)/Hayır(H)] <Evet>:",
   "Kırpma sınırı uygulanamadı": "Clipping boundary could not be applied",
   " ({n} atlandı: {message})": " ({n} skipped: {message})",
   " — UYARI: sınır çok köşeli, DXF'e VoltCAD XDATA'sı olarak sığmaz (yalnız AutoCAD SPATIAL_FILTER yazılır; .vcad korunur)": " — WARNING: the boundary has too many vertices and does not fit into VoltCAD XDATA in DXF (only the AutoCAD SPATIAL_FILTER is written; the .vcad keeps it)",
-  "{n} eklemeye ters kırpma sınırı uygulandı{v1}{v2}": "Inverted clipping boundary applied to {n} inserts{v1}{v2}",
-  "{n} eklemeye kırpma sınırı uygulandı{v1}{v2}": "Clipping boundary applied to {n} inserts{v1}{v2}",
+  "{n} eklemeye ters kırpma sınırı uygulandı{v1}{v2}": {
+    "one": "Inverted clipping boundary applied to {n} insert{v1}{v2}",
+    "other": "Inverted clipping boundary applied to {n} inserts{v1}{v2}"
+  },
+  "{n} eklemeye kırpma sınırı uygulandı{v1}{v2}": {
+    "one": "Clipping boundary applied to {n} insert{v1}{v2}",
+    "other": "Clipping boundary applied to {n} inserts{v1}{v2}"
+  },
   "XCLIP sınır polyline": "XCLIP boundary polyline",
-  "{n} sınır polyline'ı üretildi": "{n} boundary polylines generated",
+  "{n} sınır polyline'ı üretildi": {
+    "one": "{n} boundary polyline generated",
+    "other": "{n} boundary polylines generated"
+  },
   "Yüklü": "Loaded",
   "Yüklenmedi (boşaltıldı)": "Not loaded (unloaded)",
   "Bulunamadı": "Not found",
@@ -1914,5 +2163,32 @@
   "Çakışmada $0$ öneki (NUM_PREFIX)": "$0$ prefix on conflict (NUM_PREFIX)",
   "Tam yol": "Full path",
   "Göreli yol": "Relative path",
-  "Yol yok": "No path"
+  "Yol yok": "No path",
+  "Kısmen gizli ({n})": "Partially hidden ({n})",
+  "tam": "full",
+  "kısmi": "partial",
+  "kısmi?": "partial?",
+  "bilinmiyor": "unknown",
+  "Boyut yetersiz": "Size insufficient",
+  "Denetlenmedi": "Not checked",
+  "{n} hata": {
+    "one": "{n} error",
+    "other": "{n} errors"
+  },
+  "{n} boyut yetersiz": {
+    "one": "{n} size insufficient",
+    "other": "{n} size insufficient"
+  },
+  "{n} uyarı": {
+    "one": "{n} warning",
+    "other": "{n} warnings"
+  },
+  "{n} bilgi": {
+    "one": "{n} info",
+    "other": "{n} info"
+  },
+  "{n} denetlenmedi": {
+    "one": "{n} not checked",
+    "other": "{n} not checked"
+  }
 }

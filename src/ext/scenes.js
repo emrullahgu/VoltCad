@@ -26,7 +26,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
-import { t, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -149,7 +149,7 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
   for (const k of Object.keys(PARAM_DEFAULTS)) if (pp[k] !== undefined && pp[k] !== '') P[k] = pp[k];
   const sel = new Set(tops.map((tt) => tt.uid));
   const study = {
-    id: shortId('st'), name: String(name || '').trim() || t('Çalışma {n}', { n: st.studies.length + 1 }), ring: ring.slice(), params: P,
+    id: shortId('st'), name: String(name || '').trim() || tOut('Çalışma {n}', { n: st.studies.length + 1 }), ring: ring.slice(), params: P,
     toM: (H?.unitMm?.() || 1) / 1000,
     lums: tops.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length })),
     excluded: insideUids(doc, ring).filter((u) => !sel.has(u)),
@@ -462,11 +462,11 @@ function groupDialog(ed, ids) {
           const s = sanitizeLgrp(o);
           if (s) e._lgrp = s; else delete e._lgrp;
         });
-        ed.app.message(t('{n} armatürün kontrol grubu / DALI değeri {v}', { n: ids.length, v: clear.checked ? t('kaldırıldı') : t('güncellendi') }));
+        ed.app.message(tn('{n} armatürün kontrol grubu / DALI değeri {v}', ids.length, { v: clear.checked ? t('kaldırıldı') : t('güncellendi') }));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
-    f.append(h('h2', {}, t('Kontrol grubu ve DALI — {n} armatür', { n: ids.length })), grid,
+    f.append(h('h2', {}, tn('Kontrol grubu ve DALI — {n} armatür', ids.length)), grid,
       h('p', { class: 'note' }, t('Grup adı boşsa armatürün grubu elektrik devresidir (PANO / DEVRE). Değerler dizi / blok eklemesine verilirse içindeki tüm armatürlere uygulanır (kısa adres yalnız tek armatürde anlamlıdır). Geri alınabilir; .vcad ve DXF (VOLTCAD XDATA) ile saklanır. Grup değişince ilgili sahne çalışmaları bayatlar.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -517,7 +517,7 @@ function updateBadge() {
   if (!b) return;
   const n = staleCount();
   b.textContent = n ? t('Sahneler ⚠{n}', { n }) : t('Sahneler');
-  b.title = n ? t('{n} sahne çalışmasının sonucu bayat — SAHNEHESAP', { n }) : t('Işık sahneleri ve kontrol grupları');
+  b.title = n ? tn('{n} sahne çalışmasının sonucu bayat — SAHNEHESAP', n) : t('Işık sahneleri ve kontrol grupları');
 }
 registerTab({ key: TAB, label: t('Sahneler'), render: (el) => { try { ui.el = el; recheckAll(mdoc()); renderTab(el); } catch (err) { console.warn('Sahneler sekmesi', err); } } });
 
@@ -546,7 +546,7 @@ export function renderTab(el) {
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('lscene') }, t('Seçimden yeni çalışma')),
       h('button', { class: `btn small${nStale ? ' primary' : ''}`, type: 'button', disabled: !nStale, onclick: () => {
         const r = recalcStale(doc);
-        H.toast(t('{n} çalışma yeniden hesaplandı{v}', { n: r.ok.length, v: r.failed.length ? t(', {n} hata: {v}', { n: r.failed.length, v: r.failed[0].error }) : '' }), r.failed.length > 0);
+        H.toast(tn('{n} çalışma yeniden hesaplandı{v}', r.ok.length, { v: r.failed.length ? tn(', {n} hata: {v}', r.failed.length, { v: r.failed[0].error }) : '' }), r.failed.length > 0);
         rerender();
       } }, t('Bayatları yeniden hesapla ({nStale})', { nStale }))));
   const list = h('div', {}, ...st.studies.map((s) => h('div', { class: 'row' },
@@ -566,7 +566,7 @@ function studyPanel(H, doc, st, study, rerender) {
     if (!r) { out.replaceChildren(h('div', { class: 'bad' }, study.issues?.[0] || t('Sonuç yok — “Yeniden hesapla”ya basın'))); return; }
     const s = r.stats;
     out.replaceChildren(
-      h('div', {}, t('Sahne "{name}" · {v} · {n} nokta', { name: scene.name, v: MEASURE_LABELS[study.params?.measure] || study.params?.measure || 'Eh', n: s.n })),
+      h('div', {}, tn('Sahne "{name}" · {v} · {n} nokta', s.n, { name: scene.name, v: MEASURE_LABELS[study.params?.measure] || study.params?.measure || 'Eh' })),
       h('div', {}, 'Emin = ', h('b', {}, `${fmt(s.Emin, 1)} lx`), t('   Eort = '), h('b', {}, `${fmt(s.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(s.Emax, 1)} lx`)),
       h('div', {}, 'U0 = ', h('b', {}, fmt(s.U0, 3)), '   g2 = ', h('b', {}, fmt(s.g2, 3))),
       study.stale?.stale ? h('div', { class: 'bad' }, t('⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir', { stale: staleText(study.stale) })) : null,
@@ -576,15 +576,15 @@ function studyPanel(H, doc, st, study, rerender) {
   const chips = h('div', { class: 'row', style: 'flex-wrap:wrap' },
     ...study.scenes.map((s) => h('button', { class: `btn small${s === scene ? ' primary' : ''}`, type: 'button', onclick: () => { study.activeScene = s.id; rerender(); } }, s.name)),
     h('button', { class: 'btn small', type: 'button', disabled: study.scenes.length >= LIMITS.scenes, onclick: () => {
-      const s = newScene(t('Sahne {n}', { n: study.scenes.length + 1 }), 1, { ...(scene?.levels || {}) });
+      const s = newScene(tOut('Sahne {n}', { n: study.scenes.length + 1 }), 1, { ...(scene?.levels || {}) });
       s.def = scene ? clampLevel(scene.def) : 1;
       study.scenes.push(s); study.activeScene = s.id; rerender();
     } }, t('+ Sahne')),
     h('button', { class: 'btn small', type: 'button', disabled: study.scenes.length <= 1, onclick: () => {
       study.scenes = study.scenes.filter((s) => s !== scene); study.activeScene = study.scenes[0]?.id || null; rerender();
     } }, t('Sahneyi sil')));
-  const nameIn = h('input', { value: scene?.name || '', oninput: (e) => { if (scene) { scene.name = String(e.target.value).slice(0, LIMITS.name) || t('Sahne'); touchDoc(doc); } }, onchange: () => rerender() });
-  const studyName = h('input', { value: study.name, oninput: (e) => { study.name = String(e.target.value).slice(0, LIMITS.name) || t('Çalışma'); touchDoc(doc); }, onchange: () => rerender() });
+  const nameIn = h('input', { value: scene?.name || '', oninput: (e) => { if (scene) { scene.name = String(e.target.value).slice(0, LIMITS.name) || tOut('Sahne'); touchDoc(doc); } }, onchange: () => rerender() });
+  const studyName = h('input', { value: study.name, oninput: (e) => { study.name = String(e.target.value).slice(0, LIMITS.name) || tOut('Çalışma'); touchDoc(doc); }, onchange: () => rerender() });
   // grup tablosu
   const rows = study.groups.map((g) => {
     const k = scene ? levelOf(scene, g.id) : 1;
@@ -628,7 +628,7 @@ function studyPanel(H, doc, st, study, rerender) {
         rerender();
       } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => {
-        try { const n = writeScene(doc, study, scene, { contours: !!contours.checked }); H.toast(t('{n} nesne {LAYER} katmanına yazıldı', { n, LAYER })); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
+        try { const n = writeScene(doc, study, scene, { contours: !!contours.checked }); H.toast(tn('{n} nesne {LAYER} katmanına yazıldı', n, { LAYER })); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
       } }, t('Çizime yaz')), h('label', {}, t(' eş aydınlık eğrileri ')), contours,
       h('button', { class: 'btn small', type: 'button', onclick: () => {
         st.studies = st.studies.filter((s) => s !== study); st.active = st.studies[0]?.id || null; rerender();
@@ -673,7 +673,7 @@ function daliPanel(H, doc, st, rerender) {
       h('button', { class: 'btn small', type: 'button', disabled: D.lines.length >= LIMITS.lines, onclick: () => {
         let n = D.lines.length + 1;
         while (D.lines.some((x) => x.id.toUpperCase() === `D${n}`)) n++;
-        D.lines.push(normalizeLine({ id: `D${n}`, name: t('DALI hattı {n}', { n }), psuMA: 250, lenM: 0, mm2: 1.5 }, D.lines.length)); rerender();
+        D.lines.push(normalizeLine({ id: `D${n}`, name: tOut('DALI hattı {n}', { n }), psuMA: 250, lenM: 0, mm2: 1.5 }, D.lines.length)); rerender();
       } }, t('+ DALI hattı')),
       h('label', {}, t(' Akım rezervi % ')),
       h('input', { type: 'number', min: '0', max: '90', style: 'width:50px', value: String(D.reservePct), onchange: (e) => { D.reservePct = Math.max(0, Math.min(90, +e.target.value || 0)); rerender(); } }),

@@ -14,11 +14,11 @@ import {
 import {
   evaluate, createContext, listPacks, getPack, registerPack, unregisterPack, parsePackJson, validatePack, findingsCsv, countFindings,
   newIgnoreStore, ignoreFinding, unignoreFinding, parseIgnoreStore, mergeIgnoreStores, ignoredCount, addIgnoreKeys, resolveRefs,
-  sortFindings, SEVERITY_TR,
+  sortFindings,
 } from '../rules.js';
 import { validUid } from '../uid.js';
 import { dxfUidOptions } from '../uiddxf.js';
-import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const DEBOUNCE_MS = 600;
 
@@ -239,9 +239,14 @@ export function runCheck({ quiet = false } = {}) {
 /** Bulgunun çizim başvuruları (pano/devre bulgularında bağlantı grafiğinden tembel) */
 export function findingEnts(f) { return resolveRefs(f, R.ctx); }
 
+/** SEVERITY_TR (src/rules.js) değerlerinin işaretli kopyası: arayüzde t() ile gösterilir */
+const SEV_LABEL = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Denetlenmedi') };
+const SEV_COUNT = { error: N_('{n} hata'), dimfail: N_('{n} boyut yetersiz'), warning: N_('{n} uyarı'), info: N_('{n} bilgi'), unchecked: N_('{n} denetlenmedi') };
+const sevLabel = (k) => (SEV_LABEL[k] ? t(SEV_LABEL[k]) : k || '');
+
 export function summaryText(c = R.counts) {
   const parts = [];
-  for (const k of ['error', 'dimfail', 'warning', 'info', 'unchecked']) if (c[k]) parts.push(`${c[k]} ${SEVERITY_TR[k].toLocaleLowerCase('tr')}`);
+  for (const k of ['error', 'dimfail', 'warning', 'info', 'unchecked']) if (c[k]) parts.push(tn(SEV_COUNT[k], c[k]));
   return parts.length ? parts.join(', ') : t('açık bulgu yok');
 }
 
@@ -305,7 +310,7 @@ registerCommand(['YOKSAYSIFIRLA', 'RULEIGNORERESET'], 'ruleignorereset');
 registerAction('rulecheck', (ed) => {
   const r = runCheck();
   showMessages();
-  ed?.app?.message?.(t('Kural denetimi: {summary}', { summary: summaryText(r.counts) }) + (r.counts.ignored ? t(' · {ignored} yok sayıldı', { ignored: r.counts.ignored }) : '') + (r.errors.length ? t(' · {n} kural çalışmadı', { n: r.errors.length }) : ''), (r.counts.error || 0) > 0);
+  ed?.app?.message?.(t('Kural denetimi: {summary}', { summary: summaryText(r.counts) }) + (r.counts.ignored ? t(' · {ignored} yok sayıldı', { ignored: r.counts.ignored }) : '') + (r.errors.length ? tn(' · {n} kural çalışmadı', r.errors.length) : ''), (r.counts.error || 0) > 0);
 });
 registerAction('messages', () => { if (!R.everRun) runCheck(); showMessages(); });
 registerAction('ruleslive', (ed) => {
@@ -320,7 +325,7 @@ registerAction('ruleload', () => guard(loadPackDialog));
 registerAction('rulepacks', () => guard(packsDialog));
 registerAction('ruleignorereset', (ed) => {
   const n = clearIgnores();
-  ed?.app?.message?.(n ? t('{n} yok sayma kaldırıldı', { n }) : t('Yok sayılan bulgu yok'));
+  ed?.app?.message?.(n ? tn('{n} yok sayma kaldırıldı', n) : t('Yok sayılan bulgu yok'));
 });
 registerMenuItem({ label: t('Kural denetimi — KURALDENETIM'), kbd: 'KURALDENETIM', run: () => getHost().editor.run('rulecheck') });
 registerMenuItem({ label: t('Mesajlar paleti — MESAJLAR'), run: () => getHost().editor.run('messages') });
@@ -361,7 +366,7 @@ export async function loadPackDialog(file = null) {
   if (String(f.text).length > 2_000_000) { H.toast(t('Kural paketi çok büyük (en çok 2 MB)'), true); return null; }
   const r = addUserPack(f.text);
   if (!r.ok) { H.toast(t('Kural paketi yüklenemedi: {v}', { v: r.errors.slice(0, 3).join('; ') }), true); return r; }
-  H.toast(t('"{name}" paketi yüklendi ({n} kural)', { name: r.pack.name || r.pack.id, n: r.pack.rules.length }));
+  H.toast(tn('"{name}" paketi yüklendi ({n} kural)', r.pack.rules.length, { name: r.pack.name || r.pack.id }));
   if (R.everRun) runCheck();
   return r;
 }
@@ -386,7 +391,7 @@ async function packsDialog() {
         const rows = p.rules.map((r) => h('tr', {},
           h('td', { style: 'width:1%' }, h('input', { type: 'checkbox', disabled: !on, checked: !st.disabledRules.has(r.code) && r.enabled !== false, onchange: (e) => setRuleEnabled(r.code, e.target.checked, doc) })),
           h('td', { style: 'white-space:nowrap' }, r.code),
-          h('td', {}, SEVERITY_TR[r.severity] || r.severity || ''),
+          h('td', {}, sevLabel(r.severity)),
           h('td', { style: 'white-space:normal' }, r.title || r.fix || ''),
           h('td', { class: 'muted', style: 'white-space:normal' }, r.clause || '')));
         body.append(head, p.desc ? h('div', { class: 'muted' }, p.desc) : '', h('table', { class: 'count-table' }, h('tbody', {}, ...rows)));

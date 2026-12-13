@@ -10,7 +10,7 @@
 import { registerTool } from '../ext-api.js';
 import { linePath, newId } from '../editor.js';
 import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from '../trimmodes.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 /** Kenar modu oturum boyunca TRIM ve EXTEND için ortaktır (AutoCAD EDGEMODE sistem değişkeni gibi) */
 export const trimSettings = { edgeExtend: false };
@@ -109,7 +109,7 @@ export function trimExtendTool(ed, kind) {
           ? t('{NAME} — Kesici kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)', { NAME, size: tt.picked.size })
           : t('{NAME} — Sınır kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)', { NAME, size: tt.picked.size });
     }
-    if (tt.phase === 'fence') return tt.pts.length ? t('{NAME} — Çit: sonraki nokta ({n} nokta) · G=son noktayı geri al · Enter: {v}', { NAME, n: tt.pts.length, v: isTrim ? t('kırp') : t('uzat') }) : t('{NAME} — Çit: ilk nokta', { NAME });
+    if (tt.phase === 'fence') return tt.pts.length ? tn('{NAME} — Çit: sonraki nokta ({n} nokta) · G=son noktayı geri al · Enter: {v}', tt.pts.length, { NAME, v: isTrim ? t('kırp') : t('uzat') }) : t('{NAME} — Çit: ilk nokta', { NAME });
     // durum başta (istem çubuğu dar ekranda sondan kısalır), seçenekler AutoCAD harfleriyle sonda
     const st = `[${isTrim ? t('kenar') : t('sınır')}: ${tt.edges ? t('{size} seçili', { size: tt.edges.size }) : t('tümü')} | E: ${trimSettings.edgeExtend ? t('uzat') : t('uzatma yok')}]`;
     const what = isTrim ? t('Kırpılacak parçaya tıklayın, Shift+tık: uzat') : t('Uzatılacak uca yakın tıklayın, Shift+tık: kırp');
@@ -131,7 +131,7 @@ export function trimExtendTool(ed, kind) {
       const ids = ed.boxSelect(box, p[0] < a[0]).filter((id) => !tt.picked.has(id));
       ids.forEach((id) => tt.picked.add(id));
       if (ids.length) tt.batches.push(ids);
-      msg(t('{n} nesne eklendi', { n: ids.length }));
+      msg(tn('{n} nesne eklendi', ids.length));
     } else {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
       if (id == null) tt.win = p;
@@ -199,12 +199,12 @@ export function trimExtendTool(ed, kind) {
         replaced.push([r.id, add.map((a) => a.id)]);
       }
       commit(t('Çit ile kırp'), changes, replaced);
-      msg(t('Çit: {n} nesne kırpıldı', { n: res.length }));
+      msg(tn('Çit: {n} nesne kırpıldı', res.length));
     } else {
       const res = fenceExtend(doc, tt.pts, { edgeIds: tt.edges, extendEdges: trimSettings.edgeExtend });
       if (!res.length) { msg(t('Çit hiçbir nesneyi uzatmadı')); return; }
       commit(t('Çit ile uzat'), res.map((r) => ({ id: r.id, before: clone(doc.items.get(r.id).e), after: r.after })));
-      msg(t('Çit: {n} nesne uzatıldı', { n: res.length }));
+      msg(tn('Çit: {n} nesne uzatıldı', res.length));
     }
   }
 

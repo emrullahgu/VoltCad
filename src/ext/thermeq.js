@@ -28,7 +28,7 @@ export const SAMPLE_CABLES = SAMPLES.cables;
 function newStudy(i = 1) {
   const s = SAMPLE_CABLES.find((c) => c.id === 'ornek-12-20-cu-240') || SAMPLE_CABLES[0];
   const { id, name, ...cable } = s;
-  return { id: `og${Date.now().toString(36)}${i}`, name: t('OG kablo {i}', { i }), sample: id, cable: clone(cable), inst: { ...DEFAULT_INSTALL }, Iload: '', nm: { LF: 1, delta: 0.0018 } };
+  return { id: `og${Date.now().toString(36)}${i}`, name: tOut('OG kablo {i}', { i }), sample: id, cable: clone(cable), inst: { ...DEFAULT_INSTALL }, Iload: '', nm: { LF: 1, delta: 0.0018 } };
 }
 function defaultTx() {
   return { enabled: false, useSource: true, Sr: '', peakKVA: '', input: { profile: SAMPLE_PROFILE.slice(), ambient: 20, params: { cooling: 'ONAN', R: '', dThetaOr: 60, dThetaHr: '', H: 1.1, gr: 20 }, paper: 'normal', trafoClass: 'dist', loading: 'normal', Dt: 1 } };

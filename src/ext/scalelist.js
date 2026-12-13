@@ -5,7 +5,7 @@
 // listede olmayan bir "1:N" ya da "K:1" yazılabilir; "Listeye ekle" ile kalıcı hâle gelir.
 import { registerCommand, registerAction, registerMenuItem, registerNativeHook, getHost } from '../ext-api.js';
 import { scaleListOf, sanitizeList, isCustomList, parseScale, defaultName, scaleN, formatN, fmtNum, DEFAULT_SCALES } from '../scalelist.js';
-import { t, parseNum } from '../i18n.js';
+import { t, tn, parseNum } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -82,7 +82,7 @@ export function scaleListDialog(H = getHost()) {
       const l = sanitizeList(list);
       if (isCustomList(l)) doc._scaleList = l; else delete doc._scaleList;
       doc.dirty = true;
-      say(t('Ölçek listesi kaydedildi ({n} ölçek)', { n: l.length }));
+      say(tn('Ölçek listesi kaydedildi ({n} ölçek)', l.length));
       resolve(true); close();
     };
     const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);

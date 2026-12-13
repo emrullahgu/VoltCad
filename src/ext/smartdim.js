@@ -12,7 +12,7 @@ import {
   analyzePick, pickLabel, lineDimMode, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim,
   ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
 } from '../smartdim.js';
-import { t, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 /** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (ç → C, ı/i → I …) */
@@ -436,7 +436,7 @@ export function qdimTool(ed) {
       }
       ed.doc.addEntities(`QDIM (${QNAMES[tt.mode]})`, out);
       ed.sel.clear(); ed.selectionChanged();
-      ed.finishTool(t('QDIM: {n} ölçü ({v})', { n: out.length, v: QNAMES[tt.mode].toLocaleLowerCase(numLocale()) }));
+      ed.finishTool(tn('QDIM: {n} ölçü ({v})', out.length, { v: QNAMES[tt.mode].toLocaleLowerCase(numLocale()) }));
     },
     onValue(s) {
       const v = up(s);
@@ -451,7 +451,7 @@ export function qdimTool(ed) {
       if (tt.st === 'datum') return;
       const out = tt.build(c);
       for (const e of out.slice(0, 300)) prev(ctx, r, ed, e);
-      drawLabel(ctx, r, c, t('{v}: {n} ölçü', { v: QNAMES[tt.mode], n: out.length }));
+      drawLabel(ctx, r, c, tn('{v}: {n} ölçü', out.length, { v: QNAMES[tt.mode] }));
     },
   };
   tt.prompt = prompt();

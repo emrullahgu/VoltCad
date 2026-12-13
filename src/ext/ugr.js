@@ -13,7 +13,7 @@ import { symbolInfo } from '../electrical.js';
 import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'ugr';
@@ -88,7 +88,7 @@ registerTool('ugrpoint_pick', (ed) => {
     onPoint(p) {
       if (!pending) { ed.finishTool(t('Önce armatürleri seçip UGRNOKTA komutunu çalıştırın')); return; }
       pending.eyes.push([p[0], p[1]]);
-      ed.setPrompt(t('UGRNOKTA — {n} gözlemci noktası; sonraki nokta (Enter: hesap)', { n: pending.eyes.length }));
+      ed.setPrompt(tn('UGRNOKTA — {n} gözlemci noktası; sonraki nokta (Enter: hesap)', pending.eyes.length));
     },
     finish() {
       if (!pending?.eyes?.length) { ed.finishTool(t('UGRNOKTA iptal edildi')); return; }
@@ -226,7 +226,7 @@ function openPointDialog() {
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();
-      H.toast(t('UGR: en büyük {v} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { v: fmtUgr(Math.max(...last.eyes.map((E) => E.max.UGR))), n: ents.length, LAYER }));
+      H.toast(tn('UGR: en büyük {v} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', ents.length, { v: fmtUgr(Math.max(...last.eyes.map((E) => E.max.UGR))), LAYER }));
       pending = null;
       resolve(run); close();
     };
