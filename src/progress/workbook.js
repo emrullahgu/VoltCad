@@ -236,7 +236,7 @@ export function progressSheets(st, res, o = {}) {
       const priced = x.price != null;
       rows.push([x.cat, x.item, x.poz, unitLabel(x.unit), qty(x.qOld), qty(x.qNew), F(`${A1(r, 5)}-${A1(r, 4)}`, x.dQty, ST.qty), x.qOld > 0 ? F(`${A1(r, 6)}/${A1(r, 4)}`, x.dQty / x.qOld, ST.pct) : '',
         priced ? { v: x.price, s: ST.idx } : '', priced ? F(`ROUND(${A1(r, 4)}*${A1(r, 8)},2)`, x.aOld) : '', priced ? F(`ROUND(${A1(r, 5)}*${A1(r, 8)},2)`, x.aNew) : '',
-        priced ? F(`${A1(r, 10)}-${A1(r, 9)}`, x.dAmt) : '', DIFF_STATUS[x.status]]);
+        priced ? F(`${A1(r, 10)}-${A1(r, 9)}`, x.dAmt) : '', tOut(DIFF_STATUS[x.status])]);
     }
     const last = rows.length - 1, rt = rows.length;
     const S = (c, v) => (D.rows.length ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : money(0));
