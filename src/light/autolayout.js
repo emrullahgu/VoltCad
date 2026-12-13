@@ -238,7 +238,7 @@ export function autoLayout(room, o = {}) {
 export function layoutSummary(r, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', ',')) {
   if (!r) return '';
   const v = r.verify;
-  return t(t('{n} armatür ({nx}×{ny}, aralık {sx}×{sy} m, SHR {shr} ≤ {shrMax}) · UF {UF} · Em {Em} lx (hedef {E}) {EmOk} · U0 {U0} (≥ {U0min}) {U0Ok}'), {
+  return t('{n} armatür ({nx}×{ny}, aralık {sx}×{sy} m, SHR {shr} ≤ {shrMax}) · UF {UF} · Em {Em} lx (hedef {E}) {EmOk} · U0 {U0} (≥ {U0min}) {U0Ok}', {
     n: r.n, nx: r.nx, ny: r.ny, sx: fmt(r.sx), sy: fmt(r.sy), shr: fmt(r.shr), shrMax: fmt(r.shrMax), UF: fmt(r.UF, 3),
     Em: fmt(v.Em, 0), E: fmt(r.E, 0), EmOk: v.Em >= r.E - 1e-9 ? '✓' : '✗', U0: fmt(v.U0), U0min: fmt(r.U0min), U0Ok: v.U0 >= r.U0min - 1e-9 ? '✓' : '✗',
   });
