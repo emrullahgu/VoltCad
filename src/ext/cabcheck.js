@@ -14,6 +14,7 @@ import { routeDuctFill, REFS, CHECK_DEFAULTS } from '../cabinet/checks.js';
 import { cabcheckRulePack } from '../rules/cabinet.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { computeFor } from './vwire.js';
+import { t } from '../i18n.js';
 
 let curName = null;
 const panelList = () => getHost()?.project?.()?.list || [];
@@ -55,7 +56,7 @@ try {
 // ---------------- komut ----------------
 registerCommand(['CABINETCHECK', 'PANODENETIM', 'PANODENETİM', 'PDENETIM'], 'cabcheck');
 registerAction('cabcheck', () => guard(openDialog, 'PANODENETIM'));
-registerMenuItem({ label: 'Pano denetimi (2,5B çakışma, kanal doluluğu, cihaz ısıl) — PANODENETIM', kbd: 'PANODENETIM', run: () => getHost().editor.run('cabcheck') });
+registerMenuItem({ label: t('Pano denetimi (2,5B çakışma, kanal doluluğu, cihaz ısıl) — PANODENETIM'), kbd: 'PANODENETIM', run: () => getHost().editor.run('cabcheck') });
 
 function guard(fn, name) {
   const H = getHost();
@@ -74,7 +75,7 @@ const ST_STYLE = { over: 'color:#c0392b', warn: 'color:#c98a00', info: 'color:#c
 
 async function openDialog() {
   const H = getHost(), { h } = H;
-  if (!panelList().length) { H.toast('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun', true); return; }
+  if (!panelList().length) { H.toast(t('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun'), true); return; }
   const dlg = globalThis.document?.getElementById?.('dlg');
   dlg?.classList.add('wide');
   try {
@@ -89,28 +90,28 @@ async function openDialog() {
         const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
         const numIn = (o, k, def, title = null, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? String(def ?? '') : String(o[k]), 'data-k': k, title, ...a,
           onchange: (e) => { o[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
-        add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
-        add('Plaka ofseti [mm]', numIn(s, 'plateOffset', 20, 'Muhafaza arka iç yüzü → montaj plakası yüzeyi', { min: '0' }));
-        add('Kapı boşluğu [mm]', numIn(s, 'doorGap', 25, 'Cihaz önü ↔ kapı iç yüzü en küçük boşluk (cihazın ön montaj açıklığı büyükse o alınır)', { min: '0' }));
-        add('Kapı cihazı boşluğu [mm]', numIn(s, 'doorDevGap', CHECK_DEFAULTS.doorDevGap, 'Kapı cihazının arkası ↔ plaka cihazının önü', { min: '0' }));
-        add('Kanal doluluk sınırı', numIn(s, 'fillMax', 0.5, `${REFS.fill}`, { min: '0', max: '1', step: '0.05' }));
+        add(t('Pano'), h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
+        add(t('Plaka ofseti [mm]'), numIn(s, 'plateOffset', 20, t('Muhafaza arka iç yüzü → montaj plakası yüzeyi'), { min: '0' }));
+        add(t('Kapı boşluğu [mm]'), numIn(s, 'doorGap', 25, t('Cihaz önü ↔ kapı iç yüzü en küçük boşluk (cihazın ön montaj açıklığı büyükse o alınır)'), { min: '0' }));
+        add(t('Kapı cihazı boşluğu [mm]'), numIn(s, 'doorDevGap', CHECK_DEFAULTS.doorDevGap, t('Kapı cihazının arkası ↔ plaka cihazının önü'), { min: '0' }));
+        add(t('Kanal doluluk sınırı'), numIn(s, 'fillMax', 0.5, `${REFS.fill}`, { min: '0', max: '1', step: '0.05' }));
         // kapı cihazları
         const door = cab.door;
         const dt = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-        dt.append(h('tr', {}, ...['DT', 'Ad', 'x [mm]', 'y [mm]', 'G', 'Y', 'D (içeri)', ''].map((tv) => h('th', {}, tv))));
+        dt.append(h('tr', {}, ...['DT', t('Ad'), 'x [mm]', 'y [mm]', 'G', 'Y', t('D (içeri)'), ''].map((tv) => h('th', {}, tv))));
         const cell = (o, k, type = 'number', w = 56) => h('td', {}, h('input', { type, step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: (e) => { o[k] = type === 'number' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value.trim(); upd(); } }));
         door.forEach((x, i) => dt.append(h('tr', {}, cell(x, 'tag', 'text', 50), cell(x, 'name', 'text', 110), cell(x, 'x'), cell(x, 'y'), cell(x, 'W', 'number', 44), cell(x, 'H', 'number', 44), cell(x, 'D', 'number', 44),
-          h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Sil', onclick: () => { door.splice(i, 1); upd(); } }, '×')))));
-        const addDoor = h('button', { class: 'btn small', type: 'button', onclick: () => { door.push({ tag: `-P${door.length + 1}`, name: 'Ölçü aleti', x: 50, y: 50, W: 72, H: 72, D: 60 }); upd(); } }, 'Kapı cihazı ekle');
+          h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Sil'), onclick: () => { door.splice(i, 1); upd(); } }, '×')))));
+        const addDoor = h('button', { class: 'btn small', type: 'button', onclick: () => { door.push({ tag: `-P${door.length + 1}`, name: t('Ölçü aleti'), x: 50, y: 50, W: 72, H: 72, D: 60 }); upd(); } }, t('Kapı cihazı ekle'));
         // hesap
         const res = h('div', { class: 'result' });
         let A = null;
-        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, `Yerleşim hesaplanamadı: ${err.message}`)); }
+        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Yerleşim hesaplanamadı: {message}', { message: err.message }))); }
         if (A) {
-          res.append(h('div', { style: 'font-weight:700;margin-top:6px' }, `Muhafaza ${fmt(A.enc.W, 0)} × ${fmt(A.enc.H, 0)} × ${fmt(A.enc.D, 0)} mm — kapı iç yüzü plakadan ${fmt(A.model25.zDoor, 1)} mm`));
+          res.append(h('div', { style: 'font-weight:700;margin-top:6px' }, t('Muhafaza {W} × {H} × {D} mm — kapı iç yüzü plakadan {zDoor} mm', { W: fmt(A.enc.W, 0), H: fmt(A.enc.H, 0), D: fmt(A.enc.D, 0), zDoor: fmt(A.model25.zDoor, 1) })));
           // 2,5B çakışma
           const cl = A.clashes25;
-          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `2,5B çakışma: ${cl.length ? cl.length + ' bulgu' : 'yok'}`));
+          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('2,5B çakışma: {v}', { v: cl.length ? t('{n} bulgu', { n: cl.length }) : t('yok') })));
           if (cl.length) {
             const ul = h('ul', { style: 'margin:4px 0;padding-left:18px;font-size:12px' });
             for (const c of cl.slice(0, 60)) ul.append(h('li', { style: c.code === 'PANO.CAKISMA' ? SEV_STYLE.error : SEV_STYLE.warning }, `${c.code}: ${c.msg}`));
@@ -119,16 +120,16 @@ async function openDialog() {
           // kanal doluluğu: tahmin (yerleşim kabulü) + tel güzergâhı
           const est = new Map(ductFill2d(A.layout, A.pack.placed, { fillWarn: num(s.fillWarn, 0.4), fillMax: num(s.fillMax, 0.5), wireOd: s.wireOd }).map((d) => [d.id, d]));
           const RF = routeFillFor(pn);
-          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `Kanal doluluğu (sınır %${fmt(num(s.fillMax, 0.5) * 100, 0)} — doğrulanmalı)`));
-          if (!RF.wires) res.append(h('p', { class: 'note' }, 'Tel güzergâhı yok — yalnız yerleşim tahmini gösteriliyor. Gerçek doluluk için şema bağlantılarını SANALKABLO ile yönlendirin.'));
+          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Kanal doluluğu (sınır %{v} — doğrulanmalı)', { v: fmt(num(s.fillMax, 0.5) * 100, 0) })));
+          if (!RF.wires) res.append(h('p', { class: 'note' }, t('Tel güzergâhı yok — yalnız yerleşim tahmini gösteriliyor. Gerçek doluluk için şema bağlantılarını SANALKABLO ile yönlendirin.')));
           const ft = h('table', { class: 'tbl', style: 'font-size:11px' });
-          ft.append(h('tr', {}, ...['Kanal', 'Tahmin %', 'Güzergâh %', 'Tel (en dolu kesit)', 'Konum mm', 'Durum'].map((tv) => h('th', {}, tv))));
+          ft.append(h('tr', {}, ...[t('Kanal'), t('Tahmin %'), t('Güzergâh %'), t('Tel (en dolu kesit)'), t('Konum mm'), t('Durum')].map((tv) => h('th', {}, tv))));
           const rows = RF.rows.length ? RF.rows : [...est.values()].map((d) => ({ id: d.id, fill: null, n: null, at: null, status: 'unchecked' }));
           for (const d of rows) {
             const e = est.get(d.id);
             ft.append(h('tr', {}, h('td', {}, d.id), h('td', { style: 'text-align:right' }, e ? fmt(e.fill * 100, 0) : '—'), h('td', { style: 'text-align:right' }, d.fill == null ? '—' : fmt(d.fill * 100, 1)),
               h('td', { style: 'text-align:right' }, d.n == null ? '—' : String(d.n)), h('td', { style: 'text-align:right' }, fmt(d.at, 0)),
-              h('td', { style: ST_STYLE[d.status] || '' }, { over: 'sınır aşıldı', info: 'yüksek', ok: 'uygun', unchecked: '—' }[d.status] || d.status)));
+              h('td', { style: ST_STYLE[d.status] || '' }, { over: t('sınır aşıldı'), info: t('yüksek'), ok: t('uygun'), unchecked: '—' }[d.status] || d.status)));
           }
           res.append(ft);
           // ısıl: katalog Pv ve cihaz yükseklikleri
@@ -136,27 +137,27 @@ async function openDialog() {
           if (T?.ok) {
             const cat = T.losses?.rows?.filter((r) => /^katalog/.test(r.PpoleSrc || r.src || '')) || [];
             const sumCat = cat.reduce((a, r) => a + (r.P || 0), 0);
-            res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, `Isıl (IEC TR 60890): P = ${fmt(T.r.P, 1)} W (katalogdan ${cat.length} satır, ${fmt(sumCat, 1)} W) · Ta = ${fmt(T.r.Ta, 1)} °C · sınır ${fmt(T.r.Tlim, 1)} °C`));
+            res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Isıl (IEC TR 60890): P = {P} W (katalogdan {catCount} satır, {sumCat} W) · Ta = {Ta} °C · sınır {Tlim} °C', { P: fmt(T.r.P, 1), catCount: cat.length, sumCat: fmt(sumCat, 1), Ta: fmt(T.r.Ta, 1), Tlim: fmt(T.r.Tlim, 1) })));
             const tt = h('table', { class: 'tbl', style: 'font-size:11px' });
-            tt.append(h('tr', {}, ...['Cihaz', 'Üst kenar mm', 'z/H', 'Δt K', 'T °C', ''].map((tv) => h('th', {}, tv))));
+            tt.append(h('tr', {}, ...[t('Cihaz'), t('Üst kenar mm'), 'z/H', 'Δt K', 'T °C', ''].map((tv) => h('th', {}, tv))));
             const devs = [...(T.devices || [])].sort((a, b) => b.T - a.T).slice(0, 40);
             for (const d of devs) tt.append(h('tr', {}, h('td', {}, d.tag || d.key), h('td', { style: 'text-align:right' }, fmt(d.zTop, 0)), h('td', { style: 'text-align:right' }, fmt(d.z, 2)),
-              h('td', { style: 'text-align:right' }, fmt(d.dt, 1)), h('td', { style: 'text-align:right' }, fmt(d.T, 1)), h('td', { style: d.ok === false ? SEV_STYLE.error : '' }, d.ok === false ? 'sınır aşıldı' : 'uygun')));
+              h('td', { style: 'text-align:right' }, fmt(d.dt, 1)), h('td', { style: 'text-align:right' }, fmt(d.T, 1)), h('td', { style: d.ok === false ? SEV_STYLE.error : '' }, d.ok === false ? t('sınır aşıldı') : t('uygun'))));
             res.append(tt);
             if (A.heat) {
               const ht = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:4px' });
-              ht.append(h('tr', {}, ...['Sıra', 'Tür', 'Σ P W', 'Alan dm²', 'W/dm²'].map((tv) => h('th', {}, tv))));
+              ht.append(h('tr', {}, ...[t('Sıra'), t('Tür'), 'Σ P W', t('Alan dm²'), 'W/dm²'].map((tv) => h('th', {}, tv))));
               for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? 'plaka' : r.role === 'X' ? 'klemens' : 'ray'), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
-              res.append(h('div', { style: 'margin-top:6px' }, `Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp ${fmt(A.heat.unassigned, 1)} W)`), ht);
+              res.append(h('div', { style: 'margin-top:6px' }, t('Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp {unassigned} W)', { unassigned: fmt(A.heat.unassigned, 1) })), ht);
             }
-          } else if (T) res.append(h('p', { class: 'note' }, 'Isıl hesap yapılamadı: ' + (T.errors || []).join('; ')));
+          } else if (T) res.append(h('p', { class: 'note' }, t('Isıl hesap yapılamadı: {errors}', { errors: (T.errors || []).join('; ') })));
         }
-        body.replaceChildren(g, h('div', { style: 'font-weight:700;margin-top:8px' }, 'Kapı cihazları (muhafaza ön görünüş koordinatı: sol alt köşe 0,0)'), dt, addDoor, res,
-          h('p', { class: 'note' }, `${REFS.clash}. ${REFS.fill}. ${REFS.thermal}. ${REFS.pv}. Menteşe tarafı kapı açılma süpürmesi ve kablo demeti eğilme yarıçapı denetlenmez.`));
+        body.replaceChildren(g, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Kapı cihazları (muhafaza ön görünüş koordinatı: sol alt köşe 0,0)')), dt, addDoor, res,
+          h('p', { class: 'note' }, t('{clash}. {fill}. {thermal}. {pv}. Menteşe tarafı kapı açılma süpürmesi ve kablo demeti eğilme yarıçapı denetlenmez.', { clash: REFS.clash, fill: REFS.fill, thermal: REFS.thermal, pv: REFS.pv })));
       };
       build();
-      f.append(h('h2', {}, 'Pano denetimi — 2,5B çakışma, kanal doluluğu, cihaz ısıl'), body,
-        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      f.append(h('h2', {}, t('Pano denetimi — 2,5B çakışma, kanal doluluğu, cihaz ısıl')), body,
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
     });
   } finally { dlg?.classList.remove('wide'); }
 }
