@@ -13,6 +13,7 @@ import { pvStore } from './pvstrings.js';
 import { analyzePvElec, normalizeElec, elecWorst, lpsFromProject, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
+import { t as tUi, tOut as tOutDoc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
 import { buildPvSld, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
 import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST } from '../pv/trreport.js';
@@ -105,7 +106,7 @@ function view() {
 
     secT('Tasarım');
     add('STRING tasarımı', h('select', { 'data-k': 'design', onchange: (e) => { curId = e.target.value; build(); } }, ...ds.map((x) => h('option', { value: x.id, selected: x.id === d.id }, x.name || x.id))));
-    add('Dizi topraklaması', sel(c, 'earthing', Object.entries(EARTHING)));
+    add('Dizi topraklaması', sel(c, 'earthing', Object.entries(EARTHING).map(([k, l]) => [k, tUi(l)])));
     secT('String kablosu (H1Z2Z2-K)');
     add('Uzunluk (tek yön) [m]', num(c.string, 'L', { min: '0' }), 'En uzun string için modülden birleştirici kutuya / eviriciye');
     add('Kesit', sel(c.string, 'S', sOpts));
@@ -303,7 +304,7 @@ export function reportSection(D, ctx = {}) {
     D.heading(`FV DC kablo ve koruma — ${d.name || d.id}`, 2);
     if (r.errors?.length) { D.para('Hesap yapılamadı: ' + r.errors.join('; '), 9, { color: BAD }); ctx.issues?.push(`FV DC (${d.name || d.id}): girdiler eksik`); continue; }
     D.kv([
-      ['Dizi', `${EARTHING[r.cfg.earthing]}; ${r.totals.nInv} evirici; ${f(r.totals.Pdc_W / 1000)} kWp`],
+      ['Dizi', `${EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing])}; ${r.totals.nInv} evirici; ${f(r.totals.Pdc_W / 1000)} kWp`],
       ['DC kablo kaybı', `${f(r.totals.loss_W, 0)} W (%${f(r.totals.loss_pct)})`],
       ['AC çıkışı', `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU %${f(r.ac.vd)}`],
     ], 8.5, 34);

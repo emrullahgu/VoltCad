@@ -192,7 +192,7 @@ export function progressSheets(st, res, o = {}) {
         const r = rows.length, t = tpl.get(d.id);
         const overridden = I.frozen || t?.kind === 'manual' || p.ded?.[d.id] != null;
         const Dc = overridden ? money(d.now) : F(`ROUND(${A1(baseRow[t?.base || 'work'], 3)}*${A1(r, 4)}/100,2)`, d.now);
-        row(`  ${d.label}`, F(`${A1(r, 2)}+${A1(r, 3)}`, d.cum), money(d.prev), Dc, overridden ? ['', I.frozen ? tOut('onaylı') : t?.kind === 'manual' ? tOut('elle') : tOut('elle (dönem)')] : [{ v: t?.rate ?? 0, s: ST.qty }, DED_BASES[t?.base] || '']);
+        row(`  ${d.label}`, F(`${A1(r, 2)}+${A1(r, 3)}`, d.cum), money(d.prev), Dc, overridden ? ['', I.frozen ? tOut('onaylı') : t?.kind === 'manual' ? tOut('elle') : tOut('elle (dönem)')] : [{ v: t?.rate ?? 0, s: ST.qty }, DED_BASES[t?.base] ? tOut(DED_BASES[t.base]) : '']);
       }
       const d1 = rows.length - 1;
       const rD = rows.length;

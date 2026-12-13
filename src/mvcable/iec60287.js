@@ -28,13 +28,15 @@
 // Kapsam / sınırlar: tek damarlı kablolar (üçgen, düz) ve tek tek ekranlı üç damarlı kablolar (SL tipi yaklaşımı); zırh kaybı λ2
 // kullanıcı girdisidir (manyetik olmayan zırh/zırhsız: 0); beton kanal bloğu, toprak kuruması (iki bölge modeli), çok devreli
 // gruplar ve kısmi transpozisyon kapsam dışıdır. Örnek kablo yapıları (data/mvcable) KURGUSALDIR.
-import { t, numLocale } from '../i18n.js';
+import { t, N_, numLocale } from '../i18n.js';
 
+// REFS / FORMATIONS / INSTALLS / BONDINGS / AIR etiketleri / T4 yöntemi: N_ işaretli kaynak metin —
+// arayüzde t(), rapora (PDF) yazarken tOut() ile çevrilir.
 export const REFS = {
-  rating: t('IEC 60287-1-1:2006+A1:2014 §1.4 (sürekli akım), §2.1 (R_ac), §2.2 (Wd), §2.3 (λ1), §2.4 (λ2)'),
+  rating: N_('IEC 60287-1-1:2006+A1:2014 §1.4 (sürekli akım), §2.1 (R_ac), §2.2 (Wd), §2.3 (λ1), §2.4 (λ2)'),
   thermal: 'IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)',
   nm: 'J. H. Neher, M. H. McGrath, "The calculation of the temperature rise and load capability of cable systems", AIEE Trans. PAS-76, 1957',
-  lv: t('IEC 60364-5-52 tabloları 0,6/1 kV kablolar içindir; OG kablolarda IEC 60287 hesabı (ya da üretici/IEC 60502-2 verisi) gerekir'),
+  lv: N_('IEC 60364-5-52 tabloları 0,6/1 kV kablolar içindir; OG kablolarda IEC 60287 hesabı (ya da üretici/IEC 60502-2 verisi) gerekir'),
 };
 
 const MU = 1e-7; // μ0/4π
@@ -76,14 +78,20 @@ export const DUCTS = {
 };
 /** Havada kablo ısı yayınım sabitleri Z, E, g (60287-2-1 Tablo 2; duvardan ≥ 0,5·De uzak, yatay) */
 export const AIR = {
-  single: { label: t('Tek kablo'), Z: 0.21, E: 3.94, g: 0.60 },
-  two: { label: t('İki kablo bitişik (yatay)'), Z: 0.29, E: 2.35, g: 0.50 },
-  trefoil: { label: t('Üç kablo üçgen (trefoil)'), Z: 0.96, E: 1.25, g: 0.20 },
-  flat: { label: t('Üç kablo düz bitişik (yatay)'), Z: 0.62, E: 1.95, g: 0.25 },
+  single: { label: N_('Tek kablo'), Z: 0.21, E: 3.94, g: 0.60 },
+  two: { label: N_('İki kablo bitişik (yatay)'), Z: 0.29, E: 2.35, g: 0.50 },
+  trefoil: { label: N_('Üç kablo üçgen (trefoil)'), Z: 0.96, E: 1.25, g: 0.20 },
+  flat: { label: N_('Üç kablo düz bitişik (yatay)'), Z: 0.62, E: 1.95, g: 0.25 },
 };
-export const FORMATIONS = { trefoil: t('Üçgen (trefoil)'), flat: t('Düz (yan yana)'), single: t('Tek kablo (üç damarlı)') };
-export const INSTALLS = { ground: t('Doğrudan toprağa gömülü'), duct: t('Toprakta boru içinde (her kablo ayrı boruda)'), air: t('Havada (serbest, duvardan uzak)') };
-export const BONDINGS = { both: t('İki uçtan topraklı (dolaşan akım)'), single: t('Tek noktadan / çapraz bağlı (dolaşan akım yok)') };
+export const FORMATIONS = { trefoil: N_('Üçgen (trefoil)'), flat: N_('Düz (yan yana)'), single: N_('Tek kablo (üç damarlı)') };
+export const INSTALLS = { ground: N_('Doğrudan toprağa gömülü'), duct: N_('Toprakta boru içinde (her kablo ayrı boruda)'), air: N_('Havada (serbest, duvardan uzak)') };
+export const BONDINGS = { both: N_('İki uçtan topraklı (dolaşan akım)'), single: N_('Tek noktadan / çapraz bağlı (dolaşan akım yok)') };
+
+/** rateCable sonucunun T4 yöntem metni; tr = t (arayüz) ya da tOut (rapor) */
+export function t4MethodText(r, tr = t) {
+  if (!r?.T4method) return '';
+  return tr(r.T4method, r.install === 'air' ? { label: r.T4parts?.label ? tr(r.T4parts.label) : undefined } : undefined);
+}
 
 // ---------------------------------------------------------------- iletken direnci, deri ve yakınlık etkisi
 /** R′ [Ω/m] θ'da; R20 verilmişse (Ω/km, IEC 60228 en büyük değer) onu, yoksa ρ20/S kullanır */
@@ -205,9 +213,9 @@ export function mutualF(pos3, p) {
  */
 export function t4Ground({ rho, L, De, s = De, formation = 'trefoil' }) {
   const touching = !(s > De * 1.001);
-  if (formation === 'single') { const u = 2 * L / De; return { T4: rho / (2 * PI) * acoshU(u), method: t('tek kablo'), u }; }
-  if (touching && formation === 'trefoil') { const u = 2 * L / De; return { T4: 1.5 / PI * rho * (Math.log(2 * u) - 0.630), method: t('üçgen bitişik'), u }; }
-  if (touching && formation === 'flat') { const u = 2 * L / De; return { T4: rho * (0.475 * Math.log(2 * u) - 0.346), method: t('düz bitişik (orta kablo)'), u }; }
+  if (formation === 'single') { const u = 2 * L / De; return { T4: rho / (2 * PI) * acoshU(u), method: N_('tek kablo'), u }; }
+  if (touching && formation === 'trefoil') { const u = 2 * L / De; return { T4: 1.5 / PI * rho * (Math.log(2 * u) - 0.630), method: N_('üçgen bitişik'), u }; }
+  if (touching && formation === 'flat') { const u = 2 * L / De; return { T4: rho * (0.475 * Math.log(2 * u) - 0.346), method: N_('düz bitişik (orta kablo)'), u }; }
   // aralıklı: Kennelly, en sıcak kablo
   const P = cablePositions(formation, L, s);
   let best = null;
@@ -216,7 +224,7 @@ export function t4Ground({ rho, L, De, s = De, formation = 'trefoil' }) {
     const T = rho / (2 * PI) * Math.log((u + Math.sqrt(u * u - 1)) * mutualF(P, p));
     if (!best || T > best.T4) best = { T4: T, u, hottest: p };
   });
-  return { ...best, method: t('aralıklı (Kennelly)') };
+  return { ...best, method: N_('aralıklı (Kennelly)') };
 }
 
 /**
@@ -409,7 +417,7 @@ export function rateCable(cable, inst = {}) {
     Rdc, R, ys: sp.ys, yp: sp.yp, xs: sp.xs, xp: sp.xp, C: dl.C, WdCalc: dl.Wd, Wd, wdIncluded: wdMode, Wc,
     Ws: Wc * l1, Wa: Wc * lambda2, Wtot: n * (Wc * (1 + l1 + lambda2) + Wd),
     lambda1: l1, lambda1p: sl.l1p, lambda1pp: sl.l1pp, lambda1Cases: sl.cases, X: sl.X, Rs: RsAt(thetaS), lambda2,
-    T1, T2, T3, T4, T4parts, T4method: T4meta?.method || (install === 'air' ? t('havada: {label}', { label: T4parts?.label }) : ''), u: T4meta?.u ?? null,
+    T1, T2, T3, T4, T4parts, T4method: T4meta?.method || (install === 'air' ? N_('havada: {label}') : ''), u: T4meta?.u ?? null,
     thetaS, thetaE: theta0 + (n * (Wc * (1 + l1 + lambda2) + Wd) + (sun ? sigma * De * Hsun : 0)) * T4,
     geom: g, spacing: sMm, duct: Dx, iterations: iter + 1, sun, refs: REFS,
   };

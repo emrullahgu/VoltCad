@@ -217,7 +217,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     for (const w of utp.warnings || []) if (!/TOPRAK\.VERI/.test(w)) notes.push(w);
   }
 
-  notes.push(t('Dizi topraklaması: {EARTHING} (GESDC)', { EARTHING: EARTHING[e.earthing] }));
+  notes.push(t('Dizi topraklaması: {EARTHING} (GESDC)', { EARTHING: EARTHING[e.earthing] && t(EARTHING[e.earthing]) }));
   if (vocMax) notes.push(t('Dizi en yüksek DC gerilimi Voc,maks = {vocMax} V (bağlama ve FE iletkeni yalıtımı bu gerilime göre seçilir)', { vocMax: f(vocMax) }));
   const fails = checks.filter((k) => k.ok === false && k.severity === 'error');
   return { ok: !fails.length, checks, notes, sit, bond: { ...bond, provided: bonded, toLps: c.bondLps === 'yes' }, utp, ev, cfg: c, elec: e, vocMax };

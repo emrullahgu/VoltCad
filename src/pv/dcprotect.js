@@ -15,7 +15,7 @@
 //                          (IEC 60947-3 Ek D — doğrulanmalı); evirici girişinde ayırma (IEC 60364-7-712 712.536.2 — doğrulanmalı)
 import { reverseCurrent, GPV_RATINGS } from './strings.js';
 
-import { t } from '../i18n.js';
+import { t, N_ } from '../i18n.js';
 export const PROT_REFS = {
   ocpr: t('IEC 62548-1:2023 string aşırı akım koruması ölçütü; IEC 60364-7-712:2017 712.433 (madde no. ve 1,35 çarpanı doğrulanmalı)'),
   fuse: t('IEC 62548-1:2023 string koruma cihazı anma aralığı (1,5 / 2,4 çarpanları ikincil kaynaklara göre — doğrulanmalı); IEC 60269-6 gPV sigortalar'),
@@ -28,7 +28,8 @@ export const PROT_REFS = {
 export const FUSE_FACTORS = Object.freeze({ lo: 1.5, hi: 2.4, verified: false });
 /** Alt dizi / dizi koruma cihazı anma değerleri [A] (gPV sigorta ya da DC devre kesici; bilgi amaçlı) */
 export const DC_RATINGS = [...GPV_RATINGS, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250];
-export const EARTHING = { floating: t('Topraklanmamış (yüzen) dizi'), neg: t('Eksi kutup işlevsel topraklı'), pos: t('Artı kutup işlevsel topraklı') };
+/** Dizi topraklama türleri — N_ işaretli kaynak metin: arayüzde t(), belgede tOut() ile çevrilir */
+export const EARTHING = { floating: N_('Topraklanmamış (yüzen) dizi'), neg: N_('Eksi kutup işlevsel topraklı'), pos: N_('Artı kutup işlevsel topraklı') };
 
 const EPS = 1e-9;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };

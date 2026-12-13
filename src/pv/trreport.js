@@ -65,7 +65,7 @@ export function trReportModel(input = {}) {
     [tOut('DC kurulu güç'), tOut('{v} kWp ({modules} modül, {strings} string)', { v: f(T.Pdc_W / 1000, 2), modules: T.modules, strings: T.strings })],
     [tOut('AC kurulu güç'), tOut('{v} kWe ({nInv} evirici)', { v: f(T.Pac_W / 1000, 2), nInv: d.config.nInv })],
     [tOut('DC/AC oranı'), f(T.ratio, 2)],
-    [tOut('Dizi topraklaması'), EARTHING[c.earthing]],
+    [tOut('Dizi topraklaması'), EARTHING[c.earthing] && tOut(EARTHING[c.earthing])],
     [tOut('Saha sıcaklıkları'), tOut('en düşük {Tmin} °C, en yüksek ortam {TambMax} °C (hücre {Tmin2} … {Tmax} °C, {basis})', { Tmin: f(d.site.Tmin, 1), TambMax: f(d.site.TambMax, 1), Tmin2: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis })],
   ]));
   sec('modul', tOut('2. FV modül bilgileri'), table([{ t: tOut('Özellik'), w: 50 }, { t: tOut('Değer'), w: 50 }], [

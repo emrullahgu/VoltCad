@@ -22,11 +22,12 @@
 // endeks değişse de o dönemin satırları değişmez ve sonraki dönemin "Önceki" sütunları onaylı kümülatiften başlar.
 import { round } from '../boqcost.js';
 import { newId } from './contract.js';
-import { t } from '../i18n.js';
+import { t, N_ } from '../i18n.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
-export const DED_BASES = { work: t('Yapılan iş (A)'), total: t('Toplam (A + F)'), vat: 'KDV', gross: 'Tahakkuk (KDV dahil)' };
-export const DED_KINDS = { pct: 'Oran (%)', manual: t('Dönemde elle tutar') };
+// Kesinti tabanı / türü etiketleri: N_ işaretli kaynak metin — arayüzde t(), XLSX/PDF çıktısında tOut() ile çevrilir
+export const DED_BASES = { work: N_('Yapılan iş (A)'), total: N_('Toplam (A + F)'), vat: N_('KDV'), gross: N_('Tahakkuk (KDV dahil)') };
+export const DED_KINDS = { pct: N_('Oran (%)'), manual: N_('Dönemde elle tutar') };
 
 /** Boş şablon (hiçbir oran yok) */
 export function emptyTemplate() {

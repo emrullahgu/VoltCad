@@ -1431,5 +1431,9 @@
   "Şartname metni": "Specification text",
   "Uyarı": "Warning",
   "VoltCAD teknik şartname{v}": "VoltCAD technical specification{v}",
-  "Hazırlayan": "Prepared by"
+  "Hazırlayan": "Prepared by",
+  "KDV": "VAT",
+  "Oran (%)": "Rate (%)",
+  "Eski tutar": "Old amount",
+  "Fark": "Difference"
 }

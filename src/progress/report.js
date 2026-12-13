@@ -60,7 +60,7 @@ export function writeDiffSection(D, diff, cur, lv = 2) {
   const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [r.item, r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabel(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
   if (!rows.length) { D.para(tOut('Miktar farkı yok.'), 9); return; }
   D.table([{ t: tOut('Kalem'), w: 40 }, { t: tOut('Poz'), w: 12 }, { t: tOut('Eski'), w: 11, align: 'right' }, { t: tOut('Yeni'), w: 11, align: 'right' }, { t: tOut('Δ miktar'), w: 15, align: 'right' }, { t: tOut('Δ tutar ({cur})', { cur }), w: 15, align: 'right' }, { t: tOut('Durum'), w: 10 }], rows, { pt: 7 });
-  D.kv([['Eski tutar', `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], ['Fark', `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : tOut(' (keşif artışı %{pct})', { pct: d.totals.pct.toFixed(2) })}`],
+  D.kv([[tOut('Eski tutar'), `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], [tOut('Fark'), `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : tOut(' (keşif artışı %{pct})', { pct: d.totals.pct.toFixed(2) })}`],
     ...(d.counts.unpriced ? [[tOut('Fiyatsız kalem'), tOut('{unpriced} (tutara katılmadı)', { unpriced: d.counts.unpriced })]] : [])], 8.5, 40);
 }
 

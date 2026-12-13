@@ -17,6 +17,7 @@ import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCs
 import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity } from '../progress/contract.js';
 import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
 import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
+import { t as tUi } from '../i18n.js';
 import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePrices, diffTableRows, DIFF_STATUS } from '../progress/revdiff.js';
 import { progressXlsx } from '../progress/workbook.js';
 import { buildProgressPdf, writeProgressSection } from '../progress/report.js';
@@ -435,9 +436,9 @@ function render(el) {
       btn('Sil', '', () => setT(() => { T.esc.terms.splice(i, 1); }), 'btn small danger')));
     const deds = T.deductions.map((d, i) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap' },
       h('input', { value: d.label, style: 'flex:1;min-width:120px', onchange: (e) => setT(() => { d.label = e.target.value; }) }),
-      h('select', { onchange: (e) => setT(() => { d.kind = e.target.value; }) }, ...Object.entries(DED_KINDS).map(([k, l]) => h('option', { value: k, selected: d.kind === k }, l))),
+      h('select', { onchange: (e) => setT(() => { d.kind = e.target.value; }) }, ...Object.entries(DED_KINDS).map(([k, l]) => h('option', { value: k, selected: d.kind === k }, tUi(l)))),
       d.kind === 'pct' ? numIn(d.rate, (v) => setT(() => { d.rate = v; }), { w: 60, title: 'Oran %' }) : null,
-      d.kind === 'pct' ? h('select', { onchange: (e) => setT(() => { d.base = e.target.value; }) }, ...Object.entries(DED_BASES).map(([k, l]) => h('option', { value: k, selected: d.base === k }, l))) : null,
+      d.kind === 'pct' ? h('select', { onchange: (e) => setT(() => { d.base = e.target.value; }) }, ...Object.entries(DED_BASES).map(([k, l]) => h('option', { value: k, selected: d.base === k }, tUi(l)))) : null,
       btn('Sil', '', () => setT(() => { T.deductions.splice(i, 1); }), 'btn small danger')));
     return h('div', {},
       h('p', { class: 'note' }, 'Kesinti oranları, KDV ve fiyat farkı katsayıları sizin girdinizdir. VoltCAD yasal oran dağıtmaz; değerleri sözleşmenizden ve güncel mevzuattan doğrulayın.'),
