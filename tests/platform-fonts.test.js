@@ -108,3 +108,17 @@ test('kaynak: uygulama kısayolları "e.ctrlKey || e.metaKey" yerine isMod / isM
   }
   assert.deepEqual(bad, []);
 });
+
+test('withFallbacks: CSS anahtar sözcüğü adlı aileler (initial, default…) tırnaklı kalır; genel aileler tırnaksız', () => {
+  for (const kw of ['Initial', 'inherit', 'unset', 'revert', 'Default', 'revert-layer']) {
+    const out = withFallbacks(`"${kw}", Arial`);
+    assert.ok(out.startsWith(`'${kw}', 'Arial'`), out);
+  }
+  const d = withFallbacks(fontFor('default.ttf').family);
+  assert.ok(/^'default'/i.test(d), d);
+  // her aile ya tırnaklı ya da bilinen genel aile (ctx.font sözdizimi)
+  for (const f of withFallbacks('"Segoe UI", system-ui, Arial, Sans-Serif').split(', ')) {
+    assert.ok(/^'[^'"]+'$/.test(f) || ['system-ui', '-apple-system', 'sans-serif'].includes(f), f);
+  }
+  assert.ok(withFallbacks('Arial, Sans-Serif').endsWith(', sans-serif'));
+});

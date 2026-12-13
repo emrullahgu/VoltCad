@@ -37,7 +37,9 @@ const GENERIC_TAIL = {
 const GENERICS = new Set(['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-monospace', '-apple-system']);
 const famMemo = new Map();
 const unq = (f) => f.trim().replace(/^['"]|['"]$/g, '');
-const q = (f) => (GENERICS.has(f) || /^[A-Za-z][\w-]*$/.test(f) ? f : `'${f.replace(/'/g, '')}'`);
+// Genel aileler dışında her ad tırnaklanır: tırnaksız 'initial', 'inherit', 'unset', 'revert', 'default' gibi CSS
+// anahtar sözcükleri ctx.font dizesini geçersiz kılar (tuval atamayı sessizce yok sayar).
+const q = (f) => (GENERICS.has(f.toLowerCase()) ? f.toLowerCase() : `'${f.replace(/['"\\]/g, '')}'`);
 
 /**
  * Belgedeki yazı tipi yığınını (ör. stil: 'Arial, "Segoe UI", sans-serif') tuvalde kullanılmak üzere macOS/Linux
@@ -50,7 +52,8 @@ export function withFallbacks(stack) {
   if (out) return out;
   const fams = key.split(',').map(unq).filter(Boolean);
   if (!fams.length) fams.push('sans-serif');
-  let generic = GENERICS.has(fams.at(-1)) && fams.at(-1) !== 'system-ui' && fams.at(-1) !== '-apple-system' && fams.at(-1) !== 'ui-monospace' ? fams.pop() : null;
+  const last = fams.at(-1).toLowerCase();
+  let generic = GENERICS.has(last) && last !== 'system-ui' && last !== '-apple-system' && last !== 'ui-monospace' ? (fams.pop(), last) : null;
   const list = [], seen = new Set();
   const add = (f) => { const k = f.toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(f); } };
   for (const f of fams) { add(f); for (const e of FAMILY_EQUIV[f.toLowerCase()] || []) add(e); }

@@ -6,7 +6,8 @@
 //    yerlerde); ancak macOS'ta Ctrl+tık sağ tıktır (contextmenu) — Ctrl+tık seçim mantığını tetiklememelidir.
 //  • Etiketler: "Ctrl+Shift+S" macOS'ta "⇧⌘S" olarak gösterilir (Apple sırası: ⌃ ⌥ ⇧ ⌘).
 //  • Fare tekerleği: macOS izleme yüzeyi kıstırma hareketini ctrlKey=true + küçük deltaY (deltaMode 0) olarak yollar;
-//    iki parmak kaydırma deltaX/deltaY piksel olarak gelir. classifyWheel bunları yakınlaştır / kaydır olarak ayırır.
+//    iki parmak kaydırma deltaX/deltaY piksel olarak gelir. classifyWheel kıstırmayı yakınlaştırmaya, yatay bileşenli
+//    iki parmak hareketini kaydırmaya çevirir; fare tekerleği her platformda eskisi gibi yakınlaştırır.
 
 let override = null;
 
@@ -141,18 +142,23 @@ export function wheelPixels(e, pageH = 800) {
 
 /**
  * Tekerlek olayını sınıflandırır → { kind: 'zoom', f } | { kind: 'pan', dx, dy }
- *  • Ctrl + küçük piksel deltası (deltaMode 0, |dy| < 50): izleme yüzeyi kıstırması (macOS; Windows hassas dokunmatik
- *    yüzey de aynı biçimde yollar) → daha güçlü katsayıyla yakınlaştırma; böylece kıstırma ağır kalmaz.
- *  • macOS'ta Ctrl'siz, deltaMode 0 ve yatay bileşeni olan ya da izleme yüzeyi imzası taşıyan olay → iki parmak kaydırma
- *    → görünümü kaydır (macOS CAD alışkanlığı: iki parmak kaydırır, kıstırma yakınlaştırır). Oturum (prev) sürerken
- *    aynı tür korunur ki tek bir hareket yakınlaştırma ile kaydırma arasında gidip gelmesin.
- *  • Diğer her şey (fare tekerleği; Windows/Linux varsayılanı): eski davranış — imleç çevresinde yakınlaştırma.
+ *  • Kıstırma (izleme yüzeyi; tarayıcı ctrlKey=true + küçük piksel deltası yollar) → daha güçlü katsayıyla yakınlaştırma.
+ *    Yalnız kıstırmayı fareden ayırabildiğimiz yerde uygulanır:
+ *      – macOS: Ctrl + deltaMode 0 + |dy| < 50 (macOS'ta Ctrl+tekerlek pratikte kıstırmadır).
+ *      – Windows: ayrıca |dy| < 10 ve kesirli olmalı. Windows'ta fare çentiği 100/3 px'in katıdır ("1 satır" ayarında
+ *        33,33 px) ve bu eşiğin altına düşmez; hassas dokunmatik yüzey kıstırması küçük kesirli değerler yollar.
+ *      – Linux/diğer: yüksek çözünürlüklü tekerlekler (libinput hi-res, Logitech MX) küçük kesirli değerler yollar ve
+ *        kıstırmadan ayırt edilemez → eski katsayı (Ctrl+tekerlek eskisi gibi).
+ *  • macOS'ta Ctrl'siz, deltaMode 0 ve yatay bileşeni olan olay → iki parmak kaydırma → görünümü kaydır. Oturum (prev)
+ *    sürerken aynı tür korunur ki tek bir hareket yakınlaştırma ile kaydırma arasında gidip gelmesin.
+ *  • Diğer her şey (fare tekerleği; yalnız dikey iki parmak kaydırma; Windows/Linux varsayılanı): eski davranış —
+ *    imleç çevresinde yakınlaştırma.
  * prev: { kind, t } önceki sınıflandırma; now: ms.
  */
-export function classifyWheel(e, { mac = isMac(), prev = null, now = 0 } = {}) {
+export function classifyWheel(e, { mac = isMac(), win = !mac && isWindows(), prev = null, now = 0 } = {}) {
   const { dx, dy } = wheelPixels(e);
   const pixel = (e.deltaMode | 0) === 0;
-  if (e.ctrlKey && pixel && Math.abs(dy) < 50) return { kind: 'zoom', f: Math.exp(-dy * 0.01), pinch: true };
+  if (e.ctrlKey && pixel && looksLikePinch(dy, { mac, win })) return { kind: 'zoom', f: Math.exp(-dy * 0.01), pinch: true };
   if (mac && !e.ctrlKey && pixel) {
     const recent = prev && now - prev.t < 180;
     if (recent && prev.kind === 'pan') return { kind: 'pan', dx: -dx, dy: -dy };
@@ -161,16 +167,22 @@ export function classifyWheel(e, { mac = isMac(), prev = null, now = 0 } = {}) {
   return { kind: 'zoom', f: Math.exp(-dy * 0.0015) };
 }
 
+/** Ctrl + piksel kipi tekerlek olayının dy'si kıstırma gibi mi (platforma göre; bkz. classifyWheel) */
+export function looksLikePinch(dy, { mac = isMac(), win = !mac && isWindows() } = {}) {
+  const a = Math.abs(dy);
+  if (mac) return a < 50;
+  if (win) return a < 10 && !Number.isInteger(dy);
+  return false;
+}
+
 /**
- * İzleme yüzeyi tahmini (tarayıcılar kaynağı bildirmez): yatay bileşen, kesirli delta ya da Chromium/WebKit'te
- * wheelDeltaY === -3 × deltaY imzası (fare tekerleğinde wheelDeltaY 120'nin katıdır).
+ * İzleme yüzeyi tahmini (tarayıcılar kaynağı bildirmez): yalnız yatay bileşen (deltaX ≠ 0) kanıt sayılır.
+ * Kesirli deltaY ya da Chromium'un wheelDeltaY === -3 × deltaY ilişkisi kanıt DEĞİLDİR: macOS Chromium'da hassas olmayan
+ * (fare) tekerlek olayı deltaY = çentik × 40, wheelDeltaY = çentik × 120 taşır ve macOS tekerleği hızlandırdığı için
+ * çentik kesirlidir (ör. 0,1000061 çentik → deltaY 4,0002, wheelDeltaY −12,0007). Bunları kaydırma saymak sıradan
+ * farenin yakınlaştırmasını bozardı. Yalnız dikey iki parmak kaydırma bu yüzden eski davranışla yakınlaştırır.
  */
 export function looksLikeTrackpad(e) {
   if ((e.deltaMode | 0) !== 0) return false;
-  const dx = Number(e.deltaX) || 0, dy = Number(e.deltaY) || 0;
-  if (dx !== 0) return true;
-  if (!Number.isInteger(dy)) return true;
-  const w = e.wheelDeltaY;
-  if (typeof w === 'number' && w !== 0) return w === -3 * dy && Math.abs(w) % 120 !== 0;
-  return false;
+  return (Number(e.deltaX) || 0) !== 0;
 }
