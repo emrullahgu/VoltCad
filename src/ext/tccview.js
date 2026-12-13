@@ -16,7 +16,7 @@ import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainDevice } from '../panel.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t } from '../i18n.js';
+import { t, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
 
 const KEY = 'tcc';
 const W = 760, HH = 520;
@@ -33,19 +33,18 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 const isDark = () => globalThis.document?.documentElement?.dataset?.theme !== 'light';
 const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'tcc';
 const fv = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : String(+(+v).toFixed(d)));
-const fA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${String(+(I / 1000).toFixed(2)).replace('.', ',')} kA` : `${Math.round(I)} A`);
+// out: çıktı (PDF / rapor) dilinde biçimle
+const fA = (I, out = false) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${fmtNum(I / 1000, 2, out ? { lang: getOutLang() } : {})} kA` : `${Math.round(I)} A`);
 const pickFile = (accept) => new Promise((res) => { const i = getHost().h('input', { type: 'file', accept }); i.onchange = () => res(i.files[0] || null); i.click(); });
 async function readText(accept = '.csv,.txt,.tsv') { const f = await pickFile(accept); return f ? { name: f.name, text: await f.text() } : null; }
 const OKS = 'color:#1a7f37', BADS = 'color:var(--danger,#cf222e)', WARNS = 'color:#c98a00';
-const STATUS = { ok: ['UYGUN', OKS], bad: [t('UYGUN DEĞİL'), BADS], unchecked: ['DOĞRULANMALI', WARNS] };
+// durum etiketleri: arayüzde t(), PDF / raporda tOut() ile gösterilir
+const STATUS = { ok: [N_('UYGUN'), OKS], bad: [N_('UYGUN DEĞİL'), BADS], unchecked: [N_('DOĞRULANMALI'), WARNS] };
+const statusOut = (s) => (STATUS[s] ? tOut(STATUS[s][0]) : '');
 const LEVEL_STYLE = { tam: OKS, kısmi: WARNS, yok: BADS, bilinmiyor: 'opacity:.7' };
 
-export const NOTE = t('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. ')
-  + t('MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ')
-  + t('ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır (data/tcc/tolerance-presets.json). ')
-  + t('Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, kapı değerleri kullanıcı tablosuyla denetlenir. ')
-  + t('Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. ')
-  + t('80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
+// arayüzde t(NOTE), PDF / raporda tOut(NOTE)
+export const NOTE = N_('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır (data/tcc/tolerance-presets.json). Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, kapı değerleri kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
 
 // ---------------------------------------------------------------- küçük form yardımcıları
 function inputs(onChange) {
@@ -99,9 +98,9 @@ function deviceCard(st, d, i, onChange) {
     small('✕', del, { title: t('Sil'), style: 'flex:0 0 auto' }));
   const g = grid();
   const m = d.parametric.model, dis = d.locked;
-  g.append(h('label', {}, 'Model'), h('span', { class: 'muted', style: 'font-size:11.5px' }, MODELS[m].label + (d.device.catalogId ? ` · katalog: ${d.device.catalogId}` : '')));
+  g.append(h('label', {}, t('Model')), h('span', { class: 'muted', style: 'font-size:11.5px' }, MODELS[m].label + (d.device.catalogId ? t(' · katalog: {id}', { id: d.device.catalogId }) : '')));
   g.append(h('label', {}, 'In [A]'), I.num(d.device, 'In', { min: '0', disabled: dis }));
-  if (m === 'MCB-60898') g.append(h('label', {}, t('Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', 'K (tipik 8…14)'], ['Z', 'Z (tipik 2…3)']], { disabled: dis }));
+  if (m === 'MCB-60898') g.append(h('label', {}, t('Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14)')], ['Z', t('Z (tipik 2…3)')]], { disabled: dis }));
   if (m === 'TM-60947') { g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'Ii', onChange)); }
   if (m === 'ETU-LSIG') {
     g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'tr', onChange), ...settingRow(d, 'Isd', onChange, { offable: true }), ...settingRow(d, 'tsd', onChange));
@@ -113,7 +112,7 @@ function deviceCard(st, d, i, onChange) {
   const body = h('div', {}, g);
   if (m === 'FUSE' || m === 'POINTS' || d.curves.min.length || d.curves.max.length) body.append(pointsEditor(d, onChange));
   const M = tripModel(d);
-  const msgs = [...M.errors.map((e) => [e, BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [`Temel: ${M.basis}`, 'opacity:.75']];
+  const msgs = [...M.errors.map((e) => [e, BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [t('Temel: {basis}', { basis: M.basis }), 'opacity:.75']];
   body.append(h('div', { style: 'font-size:11px;margin-top:3px;line-height:1.45' }, ...msgs.map(([tt, s]) => h('div', { style: s }, tt))));
   return h('div', { class: 'tcc-dev', 'data-dev': d.id, style: `border:1px solid var(--border,#d0d7de);border-left:4px solid ${c.hex};border-radius:6px;padding:6px;margin-top:6px` }, head, body);
 }
@@ -146,7 +145,7 @@ function pointsEditor(d, onChange) {
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en erken / erime öncesi (min)')), ta('min', t('boş: en geç eğriden türetilir'))),
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en geç / toplam kesme (max)')), ta('max', t('ör. 160; 7200')))),
-    h('div', { class: 'muted', style: 'font-size:10.5px' }, `Kaynak: ${d.source.type}${d.source.ref ? ' — ' + d.source.ref : ''}${d.source.date ? ', ' + d.source.date : ''}`));
+    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + d.source.ref : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
 }
 
 // ---------------------------------------------------------------- kaplama kartı
@@ -157,21 +156,21 @@ function overlayCard(st, o, onChange) {
   const devOpts = [['', o.type === 'trafo' ? t('(en üst cihaz)') : t('(en alt cihaz)')], ...st.devices.map((d) => [d.id, d.name])];
   g.append(h('label', {}, t('Kontrol edilen cihaz')), I.sel(o, 'dev', devOpts));
   if (o.type === 'cable') {
-    g.append(h('label', {}, 'Kesit S [mm²]'), I.num(o, 'S', { min: '0' }), h('label', {}, t('Paralel iletken')), I.num(o, 'n', { min: '1', step: '1' }),
+    g.append(h('label', {}, t('Kesit S [mm²]')), I.num(o, 'S', { min: '0' }), h('label', {}, t('Paralel iletken')), I.num(o, 'n', { min: '1', step: '1' }),
       h('label', {}, t('İletken')), I.sel(o, 'mat', [['Cu', t('Bakır')], ['Al', t('Alüminyum')]]),
       h('label', { title: t('IEC 60364-4-43 Tablo 43A') }, t('Yalıtım (k)')), I.sel(o, 'ins', INS_KEYS.map((k) => [k, `${K_TABLE[k].label} — k ${o.mat === 'Al' ? K_TABLE[k].Al ?? '—' : K_TABLE[k].Cu}`])),
       h('label', { title: t('Aşırı yük kontrolü: I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)') }, t('Iz [A] (isteğe bağlı)')), I.num(o, 'Iz', { min: '0' }));
   } else if (o.type === 'trafo') {
-    g.append(h('label', {}, 'Sr [kVA]'), I.num(o, 'Sr', { min: '0' }), h('label', {}, 'AG gerilimi U [V]'), I.num(o, 'U', { min: '0' }), h('label', {}, 'uk [%]'), I.num(o, 'uk', { min: '0' }),
+    g.append(h('label', {}, 'Sr [kVA]'), I.num(o, 'Sr', { min: '0' }), h('label', {}, t('AG gerilimi U [V]')), I.num(o, 'U', { min: '0' }), h('label', {}, 'uk [%]'), I.num(o, 'uk', { min: '0' }),
       h('label', { title: t('Boş: sonsuz şebeke') }, 'S"kQ [MVA]'), I.num(o, 'SkQ', { min: '0' }),
       h('label', {}, t('Ani akım k·Ir (kabul)')), I.num(o, 'inrushK', { min: '0' }), h('label', {}, t('Ani akım süresi [s]')), I.num(o, 'inrushT', { min: '0' }),
       h('label', { title: t('IEC 60076-5 4.1.3: aksi belirtilmedikçe 2 s') }, t('Dayanım süresi [s]')), I.num(o, 'tk', { min: '0' }));
   } else {
     g.append(h('label', { title: t('Boşsa P, U, cos φ, η ile hesaplanır') }, 'In [A]'), I.num(o, 'In', { min: '0' }), h('label', {}, 'P [kW]'), I.num(o, 'P', { min: '0' }),
       h('label', {}, 'Ist/In'), I.num(o, 'kst', { min: '0' }), h('label', {}, t('Yol alma süresi [s]')), I.num(o, 'tst', { min: '0' }),
-      h('label', {}, 'Tepe/Ist (kabul)'), I.num(o, 'peakK', { min: '0' }), h('label', {}, t('Tepe süresi [s]')), I.num(o, 'tPeak', { min: '0' }));
+      h('label', {}, t('Tepe/Ist (kabul)')), I.num(o, 'peakK', { min: '0' }), h('label', {}, t('Tepe süresi [s]')), I.num(o, 'tPeak', { min: '0' }));
   }
-  const title = { cable: t('Kablo hasar eğrisi'), trafo: t('Trafo (ani akım / dayanım)'), motor: 'Motor yol alma' }[o.type];
+  const title = { cable: t('Kablo hasar eğrisi'), trafo: t('Trafo (ani akım / dayanım)'), motor: t('Motor yol alma') }[o.type];
   return h('div', { class: 'tcc-ov', style: 'border:1px dashed var(--border,#d0d7de);border-radius:6px;padding:6px;margin-top:6px' },
     h('div', { class: 'row', style: 'gap:4px;align-items:center' },
       h('label', { class: 'chk', style: 'margin:0;flex:1' }, h('input', { type: 'checkbox', checked: o.on !== false, onchange: (e) => { o.on = e.target.checked; onChange(true); } }), h('b', { style: 'font-size:12px' }, title)),
@@ -219,7 +218,7 @@ function panelPicker(st, onChange) {
   const takeIk = () => {
     const ik = ikFromPanelResult(res);
     if (!ik.Ikmax && !ik.Ikmin) { H.toast(t('Panoda kısa devre sonucu yok (Ik3 / kaynak zinciri / Ze girilmemiş)'), true); return; }
-    st.Ik = { max: ik.Ikmax ? Math.round(ik.Ikmax) : '', min: ik.Ikmin ? Math.round(ik.Ikmin) : '', from: t('pano'), panel: pSel.value };
+    st.Ik = { max: ik.Ikmax ? Math.round(ik.Ikmax) : '', min: ik.Ikmin ? Math.round(ik.Ikmin) : '', from: 'pano', panel: pSel.value };
     onChange(true);
   };
   const takeMain = () => {
@@ -237,12 +236,12 @@ function panelPicker(st, onChange) {
     st.devices.push(d); onChange(true);
   };
   return h('div', { style: 'margin-top:4px' },
-    h('div', { class: 'row', style: 'gap:4px' }, pSel, small('Ik al', takeIk, { style: 'flex:0 0 auto', title: 'Ik maks = I"k3 (IEC 60909 zinciri ya da elle), Ik min = I"k1min (faz-PE)' }), small(t('Ana şalteri ekle'), takeMain, { style: 'flex:0 0 auto' })),
+    h('div', { class: 'row', style: 'gap:4px' }, pSel, small(t('Ik al'), takeIk, { style: 'flex:0 0 auto', title: t('Ik maks = I"k3 (IEC 60909 zinciri ya da elle), Ik min = I"k1min (faz-PE)') }), small(t('Ana şalteri ekle'), takeMain, { style: 'flex:0 0 auto' })),
     h('div', { class: 'row', style: 'gap:4px;margin-top:3px' }, rSel, small(t('Devreyi ekle'), takeRow, { style: 'flex:0 0 auto' })));
 }
 
 // ---------------------------------------------------------------- sonuçlar
-function badge(status) { const [tt, s] = STATUS[status] || STATUS.unchecked; return getHost().h('b', { style: s }, tt); }
+function badge(status) { const [tt, s] = STATUS[status] || STATUS.unchecked; return getHost().h('b', { style: s }, t(tt)); }
 
 function resultsView(st, R, onChange) {
   const H = getHost(), { h } = H;
@@ -261,7 +260,7 @@ function resultsView(st, R, onChange) {
     for (const p of R.pairs) for (const it of p.sugg) {
       const dev = st.devices.find((d) => d.id === it.dev);
       sug.push(h('div', { class: 'row', style: 'font-size:11.5px;gap:6px;margin-top:3px;align-items:center' }, h('span', { style: 'flex:1' }, it.text),
-        small('Uygula', () => { if (applySuggestion(dev, it)) onChange(true); }, { style: 'flex:0 0 auto', disabled: !dev || dev.locked, 'data-apply': it.dev })));
+        small(t('Uygula'), () => { if (applySuggestion(dev, it)) onChange(true); }, { style: 'flex:0 0 auto', disabled: !dev || dev.locked, 'data-apply': it.dev })));
     }
     if (sug.length) out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Ayar önerileri (kilitsiz cihazlar; adım listeleri)')), ...sug);
   } else out.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('Seçicilik için en az iki cihaz ekleyin (liste kaynaktan yüke sıralıdır).')));
@@ -340,7 +339,7 @@ function editorView(st) {
     const ik = st.Ik;
     const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', onchange: (e) => { ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; ik.from = 'elle'; onChange(true); } });
     g.append(h('label', {}, t('Başlık')), I.txt(st, 'title', { placeholder: t('grafik başlığı') }),
-      h('label', {}, 'Gerilim Un [V]'), I.num(st, 'Un', { min: '0' }),
+      h('label', {}, t('Gerilim Un [V]')), I.num(st, 'Un', { min: '0' }),
       h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, 'Ik maks [kA]'), ikIn('max'),
       h('label', { title: t('En küçük arıza akımı (I"k1min, faz-PE)') }, 'Ik min [kA]'), ikIn('min'),
       h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, 'Ek pay Δt [s]'), I.num(st, 'dt', { min: '0', step: '0.01' }));
@@ -353,7 +352,7 @@ function editorView(st) {
         st.devices.push(...r.devices);
         H.toast(t('{n} cihaz içe aktarıldı{v}', { n: r.devices.length, v: r.errors.length ? t(' — {n} uyarı: {v}', { n: r.errors.length, v: r.errors[0] }) : '' }), !!r.errors.length);
         onChange(true);
-      } catch (err) { H.toast(t('JSON okunamadı: ') + err.message, true); }
+      } catch (err) { H.toast(t('JSON okunamadı: {msg}', { msg: err.message }), true); }
     };
     const impTable = async () => {
       const f = await readText();
@@ -361,7 +360,7 @@ function editorView(st) {
       const r = parseSelectivityTable(f.text, { source: f.name, date: new Date().toISOString().slice(0, 10) });
       if (!r.rows.length) { H.toast(r.errors[0] || t('Tablo okunamadı'), true); return; }
       st.table = mergeTable(st.table, r.rows);
-      H.toast(t('{n} seçicilik satırı içe aktarıldı ({v} biçimi){v1}', { n: r.rows.length, v: r.format === 'matrix' ? 'matris' : t('satır'), v1: r.errors.length ? t(' — {n} satır atlandı', { n: r.errors.length }) : '' }));
+      H.toast(t('{n} seçicilik satırı içe aktarıldı ({v} biçimi){v1}', { n: r.rows.length, v: r.format === 'matrix' ? t('matris') : t('satır'), v1: r.errors.length ? t(' — {n} satır atlandı', { n: r.errors.length }) : '' }));
       onChange(true);
     };
     const impGates = async () => {
@@ -375,21 +374,21 @@ function editorView(st) {
       h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Pano projesinden')), panelPicker(st, onChange),
       h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Cihazlar (kaynaktan yüke sıralı)')),
       ...st.devices.map((d, i) => deviceCard(st, d, i, onChange)),
-      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, add('MCB-60898', '+ MCB'), add('TM-60947', '+ Kompakt TM'), add('ETU-LSIG', '+ ETU (LSIG)'), add('FUSE', t('+ Sigorta')), add('POINTS', t('+ Nokta tablosu')), small(t('JSON içe aktar…'), impJson, { title: t('Açık eğri biçimi voltcad.tcc/1 (tek nesne ya da dizi)') })),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, add('MCB-60898', '+ MCB'), add('TM-60947', t('+ Kompakt TM')), add('ETU-LSIG', '+ ETU (LSIG)'), add('FUSE', t('+ Sigorta')), add('POINTS', t('+ Nokta tablosu')), small(t('JSON içe aktar…'), impJson, { title: t('Açık eğri biçimi voltcad.tcc/1 (tek nesne ya da dizi)') })),
       catalogPicker(st, onChange),
-      h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, 'Kaplamalar'),
+      h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Kaplamalar')),
       ...st.overlays.map((o) => overlayCard(st, o, onChange)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' },
-        small(t('+ Kablo'), () => { st.overlays.push(newOverlay('cable')); onChange(true); }), small('+ Trafo', () => { st.overlays.push(newOverlay('trafo')); onChange(true); }), small('+ Motor', () => { st.overlays.push(newOverlay('motor')); onChange(true); })),
+        small(t('+ Kablo'), () => { st.overlays.push(newOverlay('cable')); onChange(true); }), small(t('+ Trafo'), () => { st.overlays.push(newOverlay('trafo')); onChange(true); }), small('+ Motor', () => { st.overlays.push(newOverlay('motor')); onChange(true); })),
       h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Tablolar (kullanıcı verisi)')),
       h('div', { style: 'font-size:11.5px' }, t('Seçicilik / kaskad tablosu: {n} satır', { n: st.table.length })),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:3px' },
         small(t('CSV içe aktar…'), impTable, { title: t('up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih — ya da matris (satır: alt, sütun: üst; T = tam)') }),
         small(t('CSV dışa aktar'), () => H.saveBlob('secicilik-tablosu.csv', selectivityCsv(st.table), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]), { disabled: !st.table.length }),
-        small('Temizle', () => { st.table = []; onChange(true); }, { disabled: !st.table.length })),
+        small(t('Temizle'), () => { st.table = []; onChange(true); }, { disabled: !st.table.length })),
       h('div', { style: 'font-size:11.5px;margin-top:4px' }, t('Sigorta kapı tablosu (IEC 60269-2\'den ekipçe sayısallaştırılan): {n} satır', { n: st.gates.length })),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:3px' },
-        small(t('CSV içe aktar…'), impGates, { title: 'In;Imin10;Imax5;Imin01;Imax01 (A)' }), small('Temizle', () => { st.gates = []; onChange(true); }, { disabled: !st.gates.length })));
+        small(t('CSV içe aktar…'), impGates, { title: 'In;Imin10;Imax5;Imin01;Imax01 (A)' }), small(t('Temizle'), () => { st.gates = []; onChange(true); }, { disabled: !st.gates.length })));
     refreshRight();
   };
   build();
@@ -401,8 +400,8 @@ function editorView(st) {
 // ---------------------------------------------------------------- dışa aktarma
 function pairTable(R) {
   return {
-    cols: [{ t: t('Çift (üst → alt)'), w: 30 }, { t: t('Düzey'), w: 9 }, { t: 'Is', w: 9, align: 'right' }, { t: t('Açıklama'), w: 52 }],
-    rows: R.pairs.map((p) => [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is), p.text]),
+    cols: [{ t: tOut('Çift (üst → alt)'), w: 30 }, { t: tOut('Düzey'), w: 9 }, { t: 'Is', w: 9, align: 'right' }, { t: tOut('Açıklama'), w: 52 }],
+    rows: R.pairs.map((p) => [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is, true), p.text]),
   };
 }
 export function exportSvg(st = tccState()) {
@@ -413,10 +412,10 @@ export async function exportPdf(st = tccState()) {
   const H = getHost();
   try {
     const R = runStudy(st, { suggest: false });
-    const notes = [...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${STATUS[it.status]?.[0] || ''} — ${it.text}`)), 'Kabuller: ' + NOTE];
-    const bytes = await tccPdf(R.chart, { title: st.title || t('Zaman–akım (TCC) çalışması'), table: pairTable(R), notes });
+    const notes = [...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: tOut(NOTE) })];
+    const bytes = await tccPdf(R.chart, { title: st.title || tOut('Zaman–akım (TCC) çalışması'), table: pairTable(R), notes });
     return H.saveBlob(`TCC_${clean(st.title)}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-  } catch (err) { H.toast(t('PDF oluşturulamadı: ') + err.message, true); return null; }
+  } catch (err) { H.toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
 }
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 function startPlace() {
@@ -448,12 +447,12 @@ function openWindow() {
     const rep = h('input', { type: 'checkbox', checked: !!st.report, 'data-k': 'report', onchange: (e) => { st.report = e.target.checked; persist(); } });
     f.append(h('h2', {}, t('Zaman–akım eğrileri (TCC) ve seçicilik')),
       holder,
-      h('p', { class: 'note', style: 'max-height:8vh;overflow:auto' }, NOTE),
+      h('p', { class: 'note', style: 'max-height:8vh;overflow:auto' }, t(NOTE)),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', 'data-act': 'example', onclick: ex }, t('Kurgusal örnek')),
         h('button', { class: 'btn', type: 'button', 'data-act': 'svg', onclick: () => exportSvg(st) }, t('SVG kaydet')),
         h('button', { class: 'btn', type: 'button', 'data-act': 'pdf', onclick: () => exportPdf(st) }, t('PDF kaydet')),
-        h('button', { class: 'btn', type: 'button', 'data-act': 'json', onclick: () => H.saveBlob(`TCC_${clean(st.title)}.tcc.json`, JSON.stringify(st.devices.map(toOpenJson), null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, 'Cihazlar JSON'),
+        h('button', { class: 'btn', type: 'button', 'data-act': 'json', onclick: () => H.saveBlob(`TCC_${clean(st.title)}.tcc.json`, JSON.stringify(st.devices.map(toOpenJson), null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, t('Cihazlar JSON')),
         h('button', { class: 'btn', type: 'button', 'data-act': 'place', onclick: () => { persist(); resolve('place'); close(); } }, t('Çizime yerleştir')),
         h('label', { class: 'chk', style: 'margin:0 8px' }, rep, t('Elektrik hesap raporuna ekle')),
         h('span', { style: 'flex:1' }),
@@ -479,8 +478,8 @@ registerTool('tccplace', (ed) => {
   const tt = {
     W: ed.tol(520),
     size() { return [tt.W, tt.W * 2 / 3]; },
-    setP() { ed.setPrompt(t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: String(+tt.W.toFixed(2)).replace('.', ',') })); },
-    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
+    setP() { ed.setPrompt(t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: fmtNum(tt.W, 2) })); },
+    onValue(s) { const v = parseNum(s); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
     onPoint(p) {
       const R = runStudy(tccState(), { suggest: false });
       const [Wd, Hd] = tt.size();
@@ -494,7 +493,7 @@ registerTool('tccplace', (ed) => {
     finish() { ed.finishTool(t('İptal edildi')); },
     preview(ctx, r, c) { const [Wd, Hd] = tt.size(); linePath(ctx, r, [c, [c[0] + Wd, c[1]], [c[0] + Wd, c[1] + Hd], [c[0], c[1] + Hd], c]); },
   };
-  tt.prompt = t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: String(+tt.W.toFixed(2)).replace('.', ',') });
+  tt.prompt = t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: fmtNum(tt.W, 2) });
   return tt;
 });
 
@@ -511,7 +510,7 @@ function renderCalc() {
     svgBox.innerHTML = tccChartSvg(R.chart, { w: W, h: HH, dark: isDark() });
     const el = svgBox.firstElementChild;
     if (el) { el.removeAttribute('height'); el.setAttribute('width', '100%'); el.style.height = 'auto'; }
-    body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, `${st.devices.length} cihaz, ${st.overlays.length} kaplama, Ik maks ${fA(R.Ikmax)}, Ik min ${fA(R.Ikmin)}`), svgBox,
+    body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{n} cihaz, {overlays} kaplama, Ik maks {Ikmax}, Ik min {Ikmin}', { n: st.devices.length, overlays: st.overlays.length, Ikmax: fA(R.Ikmax), Ikmin: fA(R.Ikmin) })), svgBox,
       ...R.pairs.map((p) => h('div', { style: 'font-size:12px' }, h('b', { style: LEVEL_STYLE[p.res.level] }, `${p.up.name} → ${p.down.name}: `), p.text)));
   } else body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('Çalışma yok — TCC penceresinde cihaz ekleyin.')));
   box.append(h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
@@ -519,7 +518,7 @@ function renderCalc() {
     h('button', { class: 'btn small', type: 'button', onclick: () => exportSvg(st), disabled: !st.devices.length }, 'SVG'),
     h('button', { class: 'btn small', type: 'button', onclick: () => exportPdf(st), disabled: !st.devices.length }, 'PDF'),
     h('button', { class: 'btn small', type: 'button', onclick: startPlace, disabled: !st.devices.length }, t('Çizime yerleştir'))),
-  h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle')), ...body, h('p', { class: 'note' }, NOTE));
+  h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle')), ...body, h('p', { class: 'note' }, t(NOTE)));
   return box;
 }
 registerCalc({ key: 'tcc', label: t('Zaman–akım eğrileri ve seçicilik (TCC)'), render: renderCalc });
@@ -531,20 +530,20 @@ registerReportSection((D, ctx = {}) => {
   if (!raw?.report || !raw.devices?.length) return;
   const st = normalizeStudy(JSON.parse(JSON.stringify(raw)));
   const R = runStudy(st, { suggest: false });
-  D.heading(t('Zaman–akım eğrileri ve seçicilik (TCC)'), 2);
-  D.kv([['Ik maks / Ik min', `${fA(R.Ikmax)} / ${fA(R.Ikmin)}${st.Ik.from === 'pano' ? t(' (pano {panel})', { panel: st.Ik.panel }) : ''}`], [t('Ölçüt'), t('t_en geç(alt) + Δt < t_en erken(üst); < 80 ms çakışmada üretici tablosu esas')]], 8.5, 34);
-  D.table([{ t: 'Cihaz', w: 26 }, { t: t('Model / ayarlar'), w: 50 }, { t: t('Veri kaynağı'), w: 24 }], st.devices.map((d) => [d.name + (d.locked ? ' (kilitli)' : ''), deviceLabel(d), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
-  drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, '(kilitli)') })) }, { h: 100 });
+  D.heading(tOut('Zaman–akım eğrileri ve seçicilik (TCC)'), 2);
+  D.kv([[tOut('Ik maks / Ik min'), `${fA(R.Ikmax, true)} / ${fA(R.Ikmin, true)}${st.Ik.from === 'pano' ? tOut(' (pano {panel})', { panel: st.Ik.panel }) : ''}`], [tOut('Ölçüt'), tOut('t_en geç(alt) + Δt < t_en erken(üst); < 80 ms çakışmada üretici tablosu esas')]], 8.5, 34);
+  D.table([{ t: tOut('Cihaz'), w: 26 }, { t: tOut('Model / ayarlar'), w: 50 }, { t: tOut('Veri kaynağı'), w: 24 }], st.devices.map((d) => [d.name + (d.locked ? tOut(' (kilitli)') : ''), deviceLabel(d), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
+  drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 100 });
   if (R.pairs.length) {
-    D.table([{ t: t('Çift (üst → alt)'), w: 28 }, { t: t('Düzey'), w: 10 }, { t: 'Is', w: 10, align: 'right' }, { t: t('Açıklama'), w: 52 }],
-      R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is), p.text], colors: [null, p.res.level === 'tam' ? OKC : p.res.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
-    for (const p of R.pairs) if (p.res.level === 'yok') ctx.issues?.push(t('Seçicilik: {name} → {name2} seçici değil', { name: p.up.name, name2: p.down.name }));
+    D.table([{ t: tOut('Çift (üst → alt)'), w: 28 }, { t: tOut('Düzey'), w: 10 }, { t: 'Is', w: 10, align: 'right' }, { t: tOut('Açıklama'), w: 52 }],
+      R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is, true), p.text], colors: [null, p.res.level === 'tam' ? OKC : p.res.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
+    for (const p of R.pairs) if (p.res.level === 'yok') ctx.issues?.push(tOut('Seçicilik: {name} → {name2} seçici değil', { name: p.up.name, name2: p.down.name }));
   }
   for (const c of R.checks) for (const it of c.items) {
-    D.para(`${c.name}: ${STATUS[it.status]?.[0] || ''} — ${it.text}`, 8, { color: it.status === 'ok' ? OKC : it.status === 'bad' ? BADC : WARNC, gap: 0.4 });
+    D.para(`${c.name}: ${statusOut(it.status)} — ${it.text}`, 8, { color: it.status === 'ok' ? OKC : it.status === 'bad' ? BADC : WARNC, gap: 0.4 });
     if (it.status === 'bad') ctx.issues?.push(`TCC: ${c.name} — ${it.text}`);
   }
-  D.para(t('Kabuller ve sınırlamalar: ') + NOTE, 7.6, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: tOut(NOTE) }), 7.6, { color: '0.3 0.3 0.35' });
 });
 
 export { openWindow, renderCalc };
