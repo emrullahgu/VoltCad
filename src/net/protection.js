@@ -18,12 +18,13 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
+import { t } from '../i18n.js';
 
 export const PROT_VERSION = 1;
 
 /** Kaynak maddeleri (yalnız numara / kısa ad) */
 export const PROT_CLAUSE = {
-  table411: 'IEC 60364-4-41 Tablo 41.1',
+  table411: t('IEC 60364-4-41 Tablo 41.1'),
   distTN: 'IEC 60364-4-41 411.3.2.3',
   distTT: 'IEC 60364-4-41 411.3.2.4',
   finalScope: 'IEC 60364-4-41 411.3.2.2 (AMD1:2017)',
@@ -34,14 +35,14 @@ export const PROT_CLAUSE = {
   itImd: 'IEC 60364-4-41 411.6.3.1',
   itSecond: 'IEC 60364-4-41 411.6.4',
   pen: 'IEC 60364-5-54 543.4.1',
-  rcdType: 'IEC 60364-5-53 531.3.3 (doğrulanmalı)',
-  rcdSel: 'IEC 60364-5-53 KAK seçiciliği; S tipi IEC 61008-1 / 61009-1 (doğrulanmalı)',
+  rcdType: t('IEC 60364-5-53 531.3.3 (doğrulanmalı)'),
+  rcdSel: t('IEC 60364-5-53 KAK seçiciliği; S tipi IEC 61008-1 / 61009-1 (doğrulanmalı)'),
   ev: 'IEC 60364-7-722 722.531.3.101; IEC 62955 (RDC-DD)',
-  pv: 'IEC 60364-7-712 (evirici beyanı; doğrulanmalı)',
-  spd: 'IEC 60364-5-53 534.4 (doğrulanmalı)',
-  spdLead: 'IEC 60364-5-53 534.4.8 (doğrulanmalı)',
-  spdNeed: 'IEC 60364-4-44 443.4 (doğrulanmalı)',
-  uw: 'IEC 60364-4-44 Tablo 443.2',
+  pv: t('IEC 60364-7-712 (evirici beyanı; doğrulanmalı)'),
+  spd: t('IEC 60364-5-53 534.4 (doğrulanmalı)'),
+  spdLead: t('IEC 60364-5-53 534.4.8 (doğrulanmalı)'),
+  spdNeed: t('IEC 60364-4-44 443.4 (doğrulanmalı)'),
+  uw: t('IEC 60364-4-44 Tablo 443.2'),
 };
 
 // ---------------------------------------------------------------- Tablo 41.1
@@ -80,9 +81,9 @@ export function isFinalCircuit(row, In, { finalLimit = '2017', kind = null } = {
 export function disconnectTime(sys, U0, { final = true, itSeparate = false } = {}) {
   const col = timeColumn(sys, { itSeparate });
   const u = +U0 > 0 ? +U0 : 230;
-  if (!final) return { t: DISTRIBUTION_TIMES[col], col, final: false, clause: col === 'TT' ? PROT_CLAUSE.distTT : PROT_CLAUSE.distTN, text: `dağıtım devresi ya da sınır üstü son devre ${col}: ${DISTRIBUTION_TIMES[col]} s` };
+  if (!final) return { t: DISTRIBUTION_TIMES[col], col, final: false, clause: col === 'TT' ? PROT_CLAUSE.distTT : PROT_CLAUSE.distTN, text: t('dağıtım devresi ya da sınır üstü son devre {col}: {v1} s', { col, v1: DISTRIBUTION_TIMES[col] }) };
   const row = DISCONNECT_TIMES.find((r) => u <= r.maxU0 + 1e-9) || DISCONNECT_TIMES[DISCONNECT_TIMES.length - 1];
-  return { t: row[col], col, final: true, clause: PROT_CLAUSE.table411, text: `son devre ${col}, U0 = ${u} V: ${String(row[col]).replace('.', ',')} s` };
+  return { t: row[col], col, final: true, clause: PROT_CLAUSE.table411, text: t('son devre {col}, U0 = {u} V: {v1} s', { col, u, v1: String(row[col]).replace('.', ',') }) };
 }
 
 // ---------------------------------------------------------------- sistem tipi
@@ -107,9 +108,9 @@ export function earthingResolver(project, net = null) {
     if (memo.has(name)) return memo.get(name);
     const pn = byName.get(name);
     let r;
-    if (normSys(pn?.sys)) r = { sys: normSys(pn.sys), assumed: false, from: 'pano' };
-    else if (busSys.has(name)) r = { sys: busSys.get(name), assumed: false, from: 'ağ (bara)' };
-    else if (pn?.parent && byName.has(pn.parent) && pn.parent !== name && depth < 50) { const u = of(pn.parent, depth + 1); r = { ...u, from: u.from === 'kabul' ? 'kabul' : `üst pano (${u.from})` }; }
+    if (normSys(pn?.sys)) r = { sys: normSys(pn.sys), assumed: false, from: t('pano') };
+    else if (busSys.has(name)) r = { sys: busSys.get(name), assumed: false, from: t('ağ (bara)') };
+    else if (pn?.parent && byName.has(pn.parent) && pn.parent !== name && depth < 50) { const u = of(pn.parent, depth + 1); r = { ...u, from: u.from === 'kabul' ? 'kabul' : t('üst pano ({from})', { from: u.from }) }; }
     else if (top) r = { sys: top, assumed: false, from: 'kaynak' };
     else r = { sys: 'TN-S', assumed: true, from: 'kabul' };
     memo.set(name, r);
@@ -121,8 +122,8 @@ export function earthingResolver(project, net = null) {
 // ---------------------------------------------------------------- KAK tipi
 export const RCD_RANK = { AC: 0, A: 1, F: 2, B: 3 };
 export const LOAD_TYPES = {
-  general: 'Genel (rezistif / motor)', electronic: 'Elektronik (LED sürücü, BT, ev aletleri)', vfd: 'Frekans çevirici (VFD)',
-  ev: 'Elektrikli araç şarjı', pv: 'FV evirici', ups: 'KGK / evirici çıkışı',
+  general: 'Genel (rezistif / motor)', electronic: t('Elektronik (LED sürücü, BT, ev aletleri)'), vfd: t('Frekans çevirici (VFD)'),
+  ev: t('Elektrikli araç şarjı'), pv: 'FV evirici', ups: t('KGK / evirici çıkışı'),
 };
 /** Yük türü: row.loadType (açık) > açıklamadan kestirim > devre türü */
 export function loadTypeOf(row) {
@@ -148,12 +149,12 @@ export function requiredRcdType(row) {
   const lt = loadTypeOf(row);
   const three = row?.phase === '3F';
   if (lt === 'vfd') return three
-    ? { type: 'B', alt: null, why: '3 fazlı frekans çevirici düzgün DC kaçak akımı üretebilir', clause: PROT_CLAUSE.rcdType, loadType: lt }
-    : { type: 'F', alt: null, why: 'tek fazlı frekans çevirici karma frekanslı kaçak akım üretir', clause: PROT_CLAUSE.rcdType, loadType: lt };
-  if (lt === 'ev') return { type: 'B', alt: 'A + 6 mA DC algılama (RDC-DD)', why: 'elektrikli araç şarj noktası DC kaçak akımı üretebilir', clause: PROT_CLAUSE.ev, loadType: lt };
-  if (lt === 'pv') return { type: 'B', alt: 'A (evirici DC kaçak üretmediğini beyan ediyorsa)', why: 'galvanik ayrımsız FV evirici DC kaçak akımı üretebilir', clause: PROT_CLAUSE.pv, loadType: lt };
-  if (lt === 'ups') return { type: 'A', alt: null, why: 'evirici çıkışı (üretici beyanına bakın)', clause: PROT_CLAUSE.rcdType, loadType: lt };
-  return { type: 'A', alt: null, why: lt === 'electronic' ? 'elektronik sürücülü yük darbeli DC kaçak akımı üretebilir' : 'AC tipi yalnız sinüs biçimli kaçak akımı algılar', clause: PROT_CLAUSE.rcdType, loadType: lt };
+    ? { type: 'B', alt: null, why: t('3 fazlı frekans çevirici düzgün DC kaçak akımı üretebilir'), clause: PROT_CLAUSE.rcdType, loadType: lt }
+    : { type: 'F', alt: null, why: t('tek fazlı frekans çevirici karma frekanslı kaçak akım üretir'), clause: PROT_CLAUSE.rcdType, loadType: lt };
+  if (lt === 'ev') return { type: 'B', alt: t('A + 6 mA DC algılama (RDC-DD)'), why: t('elektrikli araç şarj noktası DC kaçak akımı üretebilir'), clause: PROT_CLAUSE.ev, loadType: lt };
+  if (lt === 'pv') return { type: 'B', alt: t('A (evirici DC kaçak üretmediğini beyan ediyorsa)'), why: t('galvanik ayrımsız FV evirici DC kaçak akımı üretebilir'), clause: PROT_CLAUSE.pv, loadType: lt };
+  if (lt === 'ups') return { type: 'A', alt: null, why: t('evirici çıkışı (üretici beyanına bakın)'), clause: PROT_CLAUSE.rcdType, loadType: lt };
+  return { type: 'A', alt: null, why: lt === 'electronic' ? t('elektronik sürücülü yük darbeli DC kaçak akımı üretebilir') : t('AC tipi yalnız sinüs biçimli kaçak akımı algılar'), clause: PROT_CLAUSE.rcdType, loadType: lt };
 }
 const rcdTypeOf = (t) => (t in RCD_RANK ? t : 'A');
 
@@ -163,7 +164,7 @@ export function rcdSelectivity(up, down) {
   const ratio = up.IdN / down.IdN;
   const sOk = !!up.S;
   const rOk = ratio >= 3 - 1e-9;
-  return { ok: sOk && rOk, sOk, rOk, ratio, text: `üst ${up.IdN} mA${up.S ? ' S' : ''} / alt ${down.IdN} mA: ${sOk ? 'S tipi' : 'S tipi değil'}, oran ${(+ratio.toFixed(2)).toLocaleString('tr-TR')} ${rOk ? '≥' : '<'} 3` };
+  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: sOk ? 'S tipi' : 'S tipi değil', v3: (+ratio.toFixed(2)).toLocaleString('tr-TR'), v4: rOk ? '≥' : '<' }) };
 }
 
 // ---------------------------------------------------------------- SPD
@@ -216,26 +217,26 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     const pr = par ? mainRcd(par) : null;
     if (mr && pr) {
       const sel = rcdSelectivity(pr, mr);
-      if (!sel.ok) add('PROT.RCDSEL', 'warning', `${pn.name}: ana KAK ${mr.IdN} mA ile üst pano ${par.name} ana KAK'ı arasında seçicilik yok — ${sel.text}`, PROT_CLAUSE.rcdSel, { panel: pn.name }, 'Üst KAK\'ı S tipi (gecikmeli) seçin ve IΔn oranını en az 3 yapın', 'main');
+      if (!sel.ok) add('PROT.RCDSEL', 'warning', t('{name}: ana KAK {IdN} mA ile üst pano {name2} ana KAK\'ı arasında seçicilik yok — {text}', { name: pn.name, IdN: mr.IdN, name2: par.name, text: sel.text }), PROT_CLAUSE.rcdSel, { panel: pn.name }, t('Üst KAK\'ı S tipi (gecikmeli) seçin ve IΔn oranını en az 3 yapın'), 'main');
     }
     // TN-C
-    if (S.sys === 'TN-C' && mr) add('PROT.TNC_RCD', 'error', `${pn.name}: TN-C bölümünde KAK kullanılamaz (PEN iletkeni ayrılmadan) — ana KAK ${mr.IdN} mA`, PROT_CLAUSE.tnRcd, { panel: pn.name }, 'KAK\'tan önce PEN\'i N ve PE olarak ayırın (TN-C-S)', 'main');
+    if (S.sys === 'TN-C' && mr) add('PROT.TNC_RCD', 'error', t('{name}: TN-C bölümünde KAK kullanılamaz (PEN iletkeni ayrılmadan) — ana KAK {IdN} mA', { name: pn.name, IdN: mr.IdN }), PROT_CLAUSE.tnRcd, { panel: pn.name }, t('KAK\'tan önce PEN\'i N ve PE olarak ayırın (TN-C-S)'), 'main');
     // IT: yalıtım izleme
-    if (S.sys === 'IT' && isRoot && !pn.imd) add('PROT.IT_IMD', 'error', `${pn.name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil`, PROT_CLAUSE.itImd, { panel: pn.name }, 'Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin');
+    if (S.sys === 'IT' && isRoot && !pn.imd) add('PROT.IT_IMD', 'error', t('{name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil', { name: pn.name }), PROT_CLAUSE.itImd, { panel: pn.name }, t('Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin'));
     // SPD
     const spd = spdOf(pn);
     if (isRoot) {
-      if (!spd && st.spdRequired) add('PROT.SPD_MISSING', 'warning', `${pn.name}: kaynak girişinde aşırı gerilim koruma cihazı (SPD) tanımlı değil${st.lps ? ' — yapıda yıldırımlık var (Tip 1 gerekir)' : ''}`, PROT_CLAUSE.spdNeed, { panel: pn.name }, 'Pano SPD alanlarını doldurun');
-      if (spd && st.lps && spd.type !== '1' && spd.type !== '1+2') add('PROT.SPD_TYPE', 'error', `${pn.name}: yapıda yıldırımlık (LPS) var; kaynak girişinde Tip 1 (ya da 1+2) SPD gerekir — tanımlı Tip ${spd.type}`, PROT_CLAUSE.spd, { panel: pn.name }, 'Tip 1 ya da Tip 1+2 SPD seçin');
+      if (!spd && st.spdRequired) add('PROT.SPD_MISSING', 'warning', t('{name}: kaynak girişinde aşırı gerilim koruma cihazı (SPD) tanımlı değil{v1}', { name: pn.name, v1: st.lps ? ' — yapıda yıldırımlık var (Tip 1 gerekir)' : '' }), PROT_CLAUSE.spdNeed, { panel: pn.name }, t('Pano SPD alanlarını doldurun'));
+      if (spd && st.lps && spd.type !== '1' && spd.type !== '1+2') add('PROT.SPD_TYPE', 'error', t('{name}: yapıda yıldırımlık (LPS) var; kaynak girişinde Tip 1 (ya da 1+2) SPD gerekir — tanımlı Tip {type}', { name: pn.name, type: spd.type }), PROT_CLAUSE.spd, { panel: pn.name }, t('Tip 1 ya da Tip 1+2 SPD seçin'));
     }
     if (spd) {
       const Uw = spd.Uw ?? UW_KV[st.uwCat];
       const eff = spdUpEff(spd);
-      if (eff == null) add('PROT.SPD_UP', 'unchecked', `${pn.name}: SPD koruma seviyesi Up girilmemiş — Up + bağlantı düşümü ≤ Uw denetlenemedi`, PROT_CLAUSE.spd, { panel: pn.name });
-      else if (eff > Uw + 1e-9) add('PROT.SPD_UP', 'error', `${pn.name}: SPD etkin koruma seviyesi Up + ΔU = ${nf(spd.Up)} + ${nf(spd.lead > 0 ? spd.lead * SPD_LEAD_KV_PER_M : 0)} = ${nf(eff)} kV > Uw = ${nf(Uw)} kV`, PROT_CLAUSE.spd, { panel: pn.name }, 'Daha düşük Up\'li SPD seçin, bağlantı iletkenlerini kısaltın ya da cihaz yakınına Tip 3 ekleyin');
-      if (spd.lead != null && spd.lead > SPD_LEAD_MAX + 1e-9) add('PROT.SPD_LEAD', 'warning', `${pn.name}: SPD bağlantı iletkenleri toplam boyu ${nf(spd.lead)} m > ${nf(SPD_LEAD_MAX)} m`, PROT_CLAUSE.spdLead, { panel: pn.name }, 'Bağlantıyı kısaltın ya da V (kelvin) bağlantı yapın');
+      if (eff == null) add('PROT.SPD_UP', 'unchecked', t('{name}: SPD koruma seviyesi Up girilmemiş — Up + bağlantı düşümü ≤ Uw denetlenemedi', { name: pn.name }), PROT_CLAUSE.spd, { panel: pn.name });
+      else if (eff > Uw + 1e-9) add('PROT.SPD_UP', 'error', `${pn.name}: SPD etkin koruma seviyesi Up + ΔU = ${nf(spd.Up)} + ${nf(spd.lead > 0 ? spd.lead * SPD_LEAD_KV_PER_M : 0)} = ${nf(eff)} kV > Uw = ${nf(Uw)} kV`, PROT_CLAUSE.spd, { panel: pn.name }, t('Daha düşük Up\'li SPD seçin, bağlantı iletkenlerini kısaltın ya da cihaz yakınına Tip 3 ekleyin'));
+      if (spd.lead != null && spd.lead > SPD_LEAD_MAX + 1e-9) add('PROT.SPD_LEAD', 'warning', t('{name}: SPD bağlantı iletkenleri toplam boyu {lead} m > {SPD_LEAD_MAX} m', { name: pn.name, lead: nf(spd.lead), SPD_LEAD_MAX: nf(SPD_LEAD_MAX) }), PROT_CLAUSE.spdLead, { panel: pn.name }, t('Bağlantıyı kısaltın ya da V (kelvin) bağlantı yapın'));
       const UcMin = S.sys === 'IT' ? Math.sqrt(3) * U0 : 1.1 * U0;
-      if (spd.Uc != null && spd.Uc < UcMin - 1e-9) add('PROT.SPD_UC', 'error', `${pn.name}: SPD sürekli çalışma gerilimi Uc = ${nf(spd.Uc, 0)} V < ${S.sys === 'IT' ? '√3·U0' : '1,1·U0'} = ${nf(UcMin, 0)} V (${S.sys})`, PROT_CLAUSE.spd, { panel: pn.name }, 'Uc değeri sisteme uygun SPD seçin');
+      if (spd.Uc != null && spd.Uc < UcMin - 1e-9) add('PROT.SPD_UC', 'error', t('{name}: SPD sürekli çalışma gerilimi Uc = {Uc} V < {v1} = {UcMin} V ({sys})', { name: pn.name, Uc: nf(spd.Uc, 0), v1: S.sys === 'IT' ? '√3·U0' : '1,1·U0', UcMin: nf(UcMin, 0), sys: S.sys }), PROT_CLAUSE.spd, { panel: pn.name }, t('Uc değeri sisteme uygun SPD seçin'));
     }
     // devreler
     const rows = Array.isArray(pn.circuits) ? pn.circuits : [];
@@ -247,29 +248,29 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
       const need = requiredRcdType(c);
       if (r || mr) { const rank = RCD_RANK[need.type]; if (maxNeed == null || rank > RCD_RANK[maxNeed.type]) maxNeed = { ...need, no: c.no }; }
       if (r) {
-        if (S.sys === 'TN-C') add('PROT.TNC_RCD', 'error', `${pn.name}/${c.no}: TN-C bölümünde KAK kullanılamaz`, PROT_CLAUSE.tnRcd, refs, 'PEN\'i ayırın (TN-C-S) ya da KAK\'ı kaldırın');
-        if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', `${pn.name}/${c.no}: KAK tipi ${r.type} yetersiz — ${LOAD_TYPES[need.loadType].toLocaleLowerCase('tr')} için en az ${need.type}${need.alt ? ` (ya da ${need.alt})` : ''}: ${need.why}`, need.clause, refs, `KAK tipini ${need.type} yapın`);
-        else if (r.type === 'AC') add('PROT.RCDAC', 'warning', `${pn.name}/${c.no}: AC tipi KAK yalnız sinüs biçimli kaçak akımı algılar; elektronik yükte A tipi önerilir`, PROT_CLAUSE.rcdType, refs, 'A tipi KAK seçin');
+        if (S.sys === 'TN-C') add('PROT.TNC_RCD', 'error', t('{name}/{no}: TN-C bölümünde KAK kullanılamaz', { name: pn.name, no: c.no }), PROT_CLAUSE.tnRcd, refs, t('PEN\'i ayırın (TN-C-S) ya da KAK\'ı kaldırın'));
+        if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: LOAD_TYPES[need.loadType].toLocaleLowerCase('tr'), type2: need.type, v2: need.alt ? ` (ya da ${need.alt})` : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
+        else if (r.type === 'AC') add('PROT.RCDAC', 'warning', t('{name}/{no}: AC tipi KAK yalnız sinüs biçimli kaçak akımı algılar; elektronik yükte A tipi önerilir', { name: pn.name, no: c.no }), PROT_CLAUSE.rcdType, refs, t('A tipi KAK seçin'));
         if (mr) {
           const sel = rcdSelectivity(mr, r);
-          if (!sel.ok) add('PROT.RCDSEL', 'warning', `${pn.name}/${c.no}: ana KAK ile devre KAK'ı arasında seçicilik yok — ${sel.text}`, PROT_CLAUSE.rcdSel, refs, 'Ana KAK\'ı S tipi seçin ve IΔn oranını en az 3 yapın');
+          if (!sel.ok) add('PROT.RCDSEL', 'warning', t('{name}/{no}: ana KAK ile devre KAK\'ı arasında seçicilik yok — {text}', { name: pn.name, no: c.no, text: sel.text }), PROT_CLAUSE.rcdSel, refs, t('Ana KAK\'ı S tipi seçin ve IΔn oranını en az 3 yapın'));
         }
         if (S.sys === 'TT') {
           const Ra = +pn.Ra > 0 ? +pn.Ra : null;
-          if (Ra == null) add('PROT.TT_RA', 'unchecked', `${pn.name}/${c.no}: TT — topraklayıcı direnci RA girilmemiş, RA·IΔn ≤ 50 V denetlenemedi`, PROT_CLAUSE.ttRcd, refs, 'Pano alanına RA (Ω) girin');
-          else if (Ra * r.IdN / 1000 > 50 + 1e-9) add('PROT.TT_RA', 'error', `${pn.name}/${c.no}: TT — RA·IΔn = ${nf(Ra)} Ω × ${nf(r.IdN / 1000, 3)} A = ${nf(Ra * r.IdN / 1000, 1)} V > 50 V`, PROT_CLAUSE.ttRcd, refs, 'RA\'yı düşürün ya da daha küçük IΔn seçin');
+          if (Ra == null) add('PROT.TT_RA', 'unchecked', t('{name}/{no}: TT — topraklayıcı direnci RA girilmemiş, RA·IΔn ≤ 50 V denetlenemedi', { name: pn.name, no: c.no }), PROT_CLAUSE.ttRcd, refs, t('Pano alanına RA (Ω) girin'));
+          else if (Ra * r.IdN / 1000 > 50 + 1e-9) add('PROT.TT_RA', 'error', `${pn.name}/${c.no}: TT — RA·IΔn = ${nf(Ra)} Ω × ${nf(r.IdN / 1000, 3)} A = ${nf(Ra * r.IdN / 1000, 1)} V > 50 V`, PROT_CLAUSE.ttRcd, refs, t('RA\'yı düşürün ya da daha küçük IΔn seçin'));
         }
       } else if (S.sys === 'TT' && !mr) {
-        add('PROT.TT_NORCD', 'warning', `${pn.name}/${c.no}: TT sistemde KAK yok — aşırı akım cihazıyla kesme ancak Zs·Ia ≤ U0 sağlanırsa geçerlidir (genellikle sağlanmaz)`, PROT_CLAUSE.ttOcpd, refs, 'Devreye ya da panoya KAK ekleyin');
+        add('PROT.TT_NORCD', 'warning', t('{name}/{no}: TT sistemde KAK yok — aşırı akım cihazıyla kesme ancak Zs·Ia ≤ U0 sağlanırsa geçerlidir (genellikle sağlanmaz)', { name: pn.name, no: c.no }), PROT_CLAUSE.ttOcpd, refs, 'Devreye ya da panoya KAK ekleyin');
       }
       if (S.sys === 'TN-C') {
         const Smin = (c.mat || 'Cu') === 'Al' ? 16 : 10;
-        if (+c.S > 0 && +c.S < Smin - 1e-9) add('PROT.TNC_PEN', 'error', `${pn.name}/${c.no}: TN-C bölümünde PEN iletkeni ${c.mat || 'Cu'} ≥ ${Smin} mm² olmalı — kesit ${nf(c.S)} mm²`, PROT_CLAUSE.pen, refs, 'Devreyi TN-S (ayrı N ve PE) yapın ya da kesiti büyütün');
+        if (+c.S > 0 && +c.S < Smin - 1e-9) add('PROT.TNC_PEN', 'error', t('{name}/{no}: TN-C bölümünde PEN iletkeni {v1} ≥ {Smin} mm² olmalı — kesit {S} mm²', { name: pn.name, no: c.no, v1: c.mat || 'Cu', Smin, S: nf(c.S) }), PROT_CLAUSE.pen, refs, t('Devreyi TN-S (ayrı N ve PE) yapın ya da kesiti büyütün'));
       }
     }
     // ana KAK tipi ↔ alt devrelerin gerektirdiği tip
     if (mr && maxNeed && RCD_RANK[mr.type] < RCD_RANK[maxNeed.type] && RCD_RANK[maxNeed.type] >= RCD_RANK.F) {
-      add('PROT.RCDUPTYPE', 'error', `${pn.name}: ana KAK tipi ${mr.type}, alt devre ${maxNeed.no} ${maxNeed.type} tipi gerektiriyor — DC kaçak akımı üst KAK'ı körleştirebilir`, PROT_CLAUSE.rcdType, { panel: pn.name }, `Ana KAK tipini en az ${maxNeed.type} yapın ya da o devreyi ana KAK'ın önünden besleyin`, 'main');
+      add('PROT.RCDUPTYPE', 'error', t('{name}: ana KAK tipi {type}, alt devre {no} {type2} tipi gerektiriyor — DC kaçak akımı üst KAK\'ı körleştirebilir', { name: pn.name, type: mr.type, no: maxNeed.no, type2: maxNeed.type }), PROT_CLAUSE.rcdType, { panel: pn.name }, t('Ana KAK tipini en az {type} yapın ya da o devreyi ana KAK\'ın önünden besleyin', { type: maxNeed.type }), 'main');
     }
   }
   return out;
@@ -279,10 +280,10 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
 export function protectionPack(get = null) {
   return {
     id: 'protection', name: 'Koruma (KAK, SPD, sistem tipi)', version: '1', source: 'protection',
-    desc: 'KAK tipi ve seçiciliği, TN-C / TT / IT koşulları, SPD tipi, Up ≤ Uw, bağlantı ≤ 0,5 m (IEC 60364-4-41, 5-53, 5-54)',
+    desc: t('KAK tipi ve seçiciliği, TN-C / TT / IT koşulları, SPD tipi, Up ≤ Uw, bağlantı ≤ 0,5 m (IEC 60364-4-41, 5-53, 5-54)'),
     rules: [{
       code: 'PROT', scope: 'project', severity: 'warning', clause: 'IEC 60364-4-41 / 5-53 / 5-54',
-      title: 'Koruma kuralları (KAK, SPD, sistem tipi)',
+      title: t('Koruma kuralları (KAK, SPD, sistem tipi)'),
       codes: ['PROT.RCDTYPE', 'PROT.RCDAC', 'PROT.RCDSEL', 'PROT.RCDUPTYPE', 'PROT.TNC_RCD', 'PROT.TNC_PEN', 'PROT.TT_RA', 'PROT.TT_NORCD', 'PROT.IT_IMD', 'PROT.SPD_MISSING', 'PROT.SPD_TYPE', 'PROT.SPD_UP', 'PROT.SPD_LEAD', 'PROT.SPD_UC'],
       check: (t, ctx) => {
         const g = typeof get === 'function' ? (get(ctx) || {}) : {};

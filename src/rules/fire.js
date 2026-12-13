@@ -19,28 +19,29 @@ import { findingId, registerPack, getPack } from '../rules.js';
 import { voltageDrop, K } from '../calc.js';
 import { ALPHA20 } from '../losses.js';
 import { dropSegment } from '../net/busway.js';
+import { t } from '../i18n.js';
 
 export const FIRE_KEY = 'fire';
 
 export const FIRE_CODES = {
-  'YANGIN.KABLO': { severity: 'error', title: 'Güvenlik servisi devresinde yangına dayanıklı kablo / bara sınıfı yok', clause: 'IEC 60364-5-56:2018 md. 560.8 (güvenlik servisi devreleri yangında çalışmayı sürdürmeli); proje kuralı (ext.fire)', fix: 'Devre satırında yangın dayanım sınıfını girin (ör. PH90, E30) ya da yangına dayanıklı kablo / bara kanalı seçin' },
-  'YANGIN.SINIF': { severity: 'error', title: 'Yangın dayanım süresi proje kuralının altında', clause: 'Proje kuralı (ext.fire; yürürlükteki yangın yönetmeliği maddesi kullanıcıca girilir)', fix: 'Daha uzun dayanım süreli kablo / sistem seçin (YANGINKURAL penceresindeki gereksinime bakın)' },
-  'YANGIN.SISTEM': { severity: 'warning', title: 'Proje sistem (E) fonksiyon dayanımı istiyor, yalnız kablo sınıfı var', clause: 'DIN 4102-12 (sistem fonksiyon dayanımı E30/E60/E90); proje kuralı', fix: 'Kablo taşıyıcı sistemiyle birlikte sınanmış E sınıfı sistem seçin ya da kuralı güncelleyin' },
-  'YANGIN.DU': { severity: 'warning', title: 'Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor', clause: 'SIMARIS/EPLAN araştırması §5.3 S13 yaklaşımı; sınır proje kuralı (ext.fire.duMax)', fix: 'Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın' },
+  'YANGIN.KABLO': { severity: 'error', title: t('Güvenlik servisi devresinde yangına dayanıklı kablo / bara sınıfı yok'), clause: t('IEC 60364-5-56:2018 md. 560.8 (güvenlik servisi devreleri yangında çalışmayı sürdürmeli); proje kuralı (ext.fire)'), fix: t('Devre satırında yangın dayanım sınıfını girin (ör. PH90, E30) ya da yangına dayanıklı kablo / bara kanalı seçin') },
+  'YANGIN.SINIF': { severity: 'error', title: t('Yangın dayanım süresi proje kuralının altında'), clause: t('Proje kuralı (ext.fire; yürürlükteki yangın yönetmeliği maddesi kullanıcıca girilir)'), fix: t('Daha uzun dayanım süreli kablo / sistem seçin (YANGINKURAL penceresindeki gereksinime bakın)') },
+  'YANGIN.SISTEM': { severity: 'warning', title: t('Proje sistem (E) fonksiyon dayanımı istiyor, yalnız kablo sınıfı var'), clause: t('DIN 4102-12 (sistem fonksiyon dayanımı E30/E60/E90); proje kuralı'), fix: t('Kablo taşıyıcı sistemiyle birlikte sınanmış E sınıfı sistem seçin ya da kuralı güncelleyin') },
+  'YANGIN.DU': { severity: 'warning', title: t('Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor'), clause: t('SIMARIS/EPLAN araştırması §5.3 S13 yaklaşımı; sınır proje kuralı (ext.fire.duMax)'), fix: t('Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın') },
 };
 
 /** Güvenlik servisi kategorileri ve açıklamada aranan anahtar kelimeler (Türkçe karakterler katlanmış) */
 export const SAFETY_CATS = {
-  'acil-aydinlatma': { label: 'Acil / güvenlik aydınlatması', kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'exit', 'yonlendirme ayd', 'emergency light'] },
-  'yangin-pompasi': { label: 'Yangın pompası / sprinkler', kw: ['yangin pomp', 'sprink', 'jokey', 'fire pump'] },
-  'duman-kontrol': { label: 'Duman tahliye / basınçlandırma', kw: ['duman', 'basinclandirma', 'smoke'] },
-  'yangin-alarm': { label: 'Yangın algılama / alarm', kw: ['yangin alarm', 'yangin ihbar', 'yangin algil', 'fire alarm'] },
-  'itfaiye-asansoru': { label: 'İtfaiye / acil durum asansörü', kw: ['itfaiye asans', 'acil durum asans', 'acil asans', 'firefighter'] },
-  diger: { label: 'Diğer güvenlik servisi', kw: [] },
+  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'exit', 'yonlendirme ayd', 'emergency light'] },
+  'yangin-pompasi': { label: t('Yangın pompası / sprinkler'), kw: ['yangin pomp', 'sprink', 'jokey', 'fire pump'] },
+  'duman-kontrol': { label: t('Duman tahliye / basınçlandırma'), kw: ['duman', 'basinclandirma', 'smoke'] },
+  'yangin-alarm': { label: t('Yangın algılama / alarm'), kw: ['yangin alarm', 'yangin ihbar', 'yangin algil', 'fire alarm'] },
+  'itfaiye-asansoru': { label: t('İtfaiye / acil durum asansörü'), kw: ['itfaiye asans', 'acil durum asans', 'acil asans', 'firefighter'] },
+  diger: { label: t('Diğer güvenlik servisi'), kw: [] },
 };
 export const SAFETY_IDS = Object.keys(SAFETY_CATS);
 /** Açıkça güvenlik servisi değil (anahtar kelime eşleşse bile denetlenmez) */
-export const SAFETY_NONE = ['yok', 'none', '-'];
+export const SAFETY_NONE = [t('yok'), 'none', '-'];
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+String(v).replace(',', '.')) ? d : +String(v).replace(',', '.'));
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
@@ -115,9 +116,9 @@ export function safetyCategory(obj, rule = defaultFireRule(), text = null) {
 
 /** Satırın iletim ortamı ve sınıf metni: bara kanalı varsa onun sınıfı, yoksa kablo `fireClass` / `fe.class` */
 export function mediaClass(row) {
-  if (row?.busway && typeof row.busway === 'object') return { media: 'busway', text: String(row.busway.fireClass ?? row.fireClass ?? '').trim(), name: row.busway.name || row.busway.type || 'bara kanalı' };
+  if (row?.busway && typeof row.busway === 'object') return { media: 'busway', text: String(row.busway.fireClass ?? row.fireClass ?? '').trim(), name: row.busway.name || row.busway.type || t('bara kanalı') };
   const fe = row?.fe && typeof row.fe === 'object' ? row.fe : null;
-  return { media: 'cable', text: String(row?.fireClass ?? fe?.class ?? '').trim(), name: row?.cable || 'kablo' };
+  return { media: 'cable', text: String(row?.fireClass ?? fe?.class ?? '').trim(), name: row?.cable || t('kablo') };
 }
 
 // ---------------------------------------------------------------- yangın bölgesi gerilim düşümü (S13)
@@ -163,20 +164,20 @@ export function checkRow(row, rule, info = {}) {
   const req = rule.cats[cat.id] || { required: true };
   if (req.required === false) return [];
   const out = [];
-  const catLabel = SAFETY_CATS[cat.id].label + (cat.auto ? ', açıklamadan algılandı' : '');
+  const catLabel = SAFETY_CATS[cat.id].label + (cat.auto ? t(', açıklamadan algılandı') : '');
   const mc = mediaClass(row);
   const fc = parseFireClass(mc.text);
-  const what = mc.media === 'busway' ? `bara kanalı (${mc.name})` : `kablo${mc.name && mc.name !== 'kablo' ? ` (${mc.name})` : ''}`;
+  const what = mc.media === 'busway' ? t('bara kanalı ({name})', { name: mc.name }) : t('kablo{v1}', { v1: mc.name && mc.name !== 'kablo' ? ` (${mc.name})` : '' });
   const data = { category: cat.id, auto: cat.auto, media: mc.media, fireClass: mc.text || null };
   if (!fc.recognized) {
     out.push({ code: 'YANGIN.KABLO', key: `${info.key || ''}|kablo`, data,
-      message: `${info.label}: ${catLabel} — ${what} için yangın dayanım sınıfı ${mc.text ? `"${mc.text}" tanınmadı` : 'tanımlı değil'}` });
+      message: t('{label}: {catLabel} — {what} için yangın dayanım sınıfı {v1}', { label: info.label, catLabel, what, v1: mc.text ? `"${mc.text}" tanınmadı` : 'tanımlı değil' }) });
     return out;
   }
   const best = req.system ? fc.systemMin : Math.max(fc.cableMin ?? -1, fc.systemMin ?? -1);
   if (req.system && fc.systemMin == null) {
     out.push({ code: 'YANGIN.SISTEM', key: `${info.key || ''}|sistem`, data,
-      message: `${info.label}: ${catLabel} — proje sistem (E) fonksiyon dayanımı istiyor, ${what} sınıfı "${mc.text}" yalnız kablo sınıfı` });
+      message: t('{label}: {catLabel} — proje sistem (E) fonksiyon dayanımı istiyor, {what} sınıfı "{text}" yalnız kablo sınıfı', { label: info.label, catLabel, what, text: mc.text }) });
   }
   if (req.minMinutes && best != null && best >= 0 && best < req.minMinutes) {
     out.push({ code: 'YANGIN.SINIF', key: `${info.key || ''}|sinif`, data: { ...data, minutes: best, required: req.minMinutes },
@@ -186,7 +187,7 @@ export function checkRow(row, rule, info = {}) {
     const z = fireZoneDrop({ row, I: info.I, U: info.U, cos: info.cos, phase: info.phase, x: info.x, thetaFire: row.fe.thetaFire ?? rule.thetaFire });
     if (z && z.pct > rule.duMax + 1e-9) {
       out.push({ code: 'YANGIN.DU', key: `${info.key || ''}|du`, data: { ...data, pct: z.pct, pctNormal: z.pctNormal },
-        message: `${info.label}: yangın bölgesinde (Lf = ${fmt(z.Lfire, 1)} m, θ = ${fmt(z.thetaFire, 0)} °C) ΔU = %${fmt(z.pct, 2)} > %${fmt(rule.duMax, 1)} (normal %${fmt(z.pctNormal, 2)})` });
+        message: t('{label}: yangın bölgesinde (Lf = {Lfire} m, θ = {thetaFire} °C) ΔU = %{pct} > %{duMax} (normal %{pctNormal})', { label: info.label, Lfire: fmt(z.Lfire, 1), thetaFire: fmt(z.thetaFire, 0), pct: fmt(z.pct, 2), duMax: fmt(rule.duMax, 1), pctNormal: fmt(z.pctNormal, 2) }) });
     }
   }
   return out;
@@ -234,8 +235,8 @@ function ctxFindings(ctx) {
 }
 
 export const FIRE_PACK = {
-  id: 'fire', name: 'Yangın dayanımı (güvenlik servisi devreleri)', version: '1', source: 'fire',
-  desc: 'YANGIN.KABLO (sınıfsız kablo / bara), YANGIN.SINIF (süre < proje kuralı), YANGIN.SISTEM (E sınıfı istenip yok), YANGIN.DU (yangın bölgesinde ΔU)',
+  id: 'fire', name: t('Yangın dayanımı (güvenlik servisi devreleri)'), version: '1', source: 'fire',
+  desc: t('YANGIN.KABLO (sınıfsız kablo / bara), YANGIN.SINIF (süre < proje kuralı), YANGIN.SISTEM (E sınıfı istenip yok), YANGIN.DU (yangın bölgesinde ΔU)'),
   rules: Object.entries(FIRE_CODES).map(([code, x]) => ({
     code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, title: x.title, fixCmd: 'YANGINKURAL',
     check: (t, ctx) => ctxFindings(ctx).filter((f) => f.code === code),

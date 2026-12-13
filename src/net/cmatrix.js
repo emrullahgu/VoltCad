@@ -4,6 +4,7 @@
 //
 // Gösterim: karmaşık sayı {re, im} düz nesnesidir (değişmez kabul edilir; işlevler yeni nesne döndürür).
 // Matris: satır dizilerinden oluşan dizi (M[i][j] karmaşık). Boyutlar küçüktür (göz sayısı); yoğun Gauss eleme yeterlidir.
+import { t } from '../i18n.js';
 
 /** Karmaşık sayı */
 export const C = (re = 0, im = 0) => ({ re: +re || 0, im: +im || 0 });
@@ -89,7 +90,7 @@ export function solve(X, b, eps = 1e-14) {
   for (let c = 0; c < n; c++) {
     let p = c, best = abs(M[c][c]);
     for (let r = c + 1; r < n; r++) { const v = abs(M[r][c]); if (v > best) { best = v; p = r; } }
-    if (!(best > tol)) throw new Error('Tekil karmaşık matris');
+    if (!(best > tol)) throw new Error(t('Tekil karmaşık matris'));
     if (p !== c) { [M[p], M[c]] = [M[c], M[p]]; [B[p], B[c]] = [B[c], B[p]]; }
     const piv = M[c][c];
     for (let r = c + 1; r < n; r++) {

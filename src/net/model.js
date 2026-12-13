@@ -26,10 +26,11 @@ import { normConn, normPhases, XF_CONNS } from './unbal.js';
 import { normBuswayRef } from './busway.js'; // d3b/busbar
 
 export const NET_VERSION = 1;
+import { t } from '../i18n.js';
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
 export const EARTHING = ['TN-S', 'TN-C', 'TN-C-S', 'TT', 'IT'];
 export const SOURCE_KINDS = {
-  grid: 'Şebeke (AG bağlantısı)', mvtrafo: 'OG şebeke + trafo', trafo: 'Trafo (OG sonsuz)', gen: 'Jeneratör', ups: 'KGK (UPS)', pv: 'FV evirici', storage: 'Depolama (evirici)',
+  grid: t('Şebeke (AG bağlantısı)'), mvtrafo: t('OG şebeke + trafo'), trafo: 'Trafo (OG sonsuz)', gen: t('Jeneratör'), ups: 'KGK (UPS)', pv: 'FV evirici', storage: 'Depolama (evirici)',
 };
 /** Kaynak türü → varsayılan rol: normal (asıl besleme) | backup (yedek / acil) */
 export const SOURCE_ROLE = { grid: 'normal', mvtrafo: 'normal', trafo: 'normal', gen: 'backup', ups: 'backup', pv: 'normal', storage: 'backup' };
@@ -50,7 +51,7 @@ export const SOURCE_DEFAULTS = {
 /** Parametre etiketleri (arayüz ve rapor) */
 export const PARAM_LABELS = {
   Un: 'Un (V)', Ur: 'Ur (V)', SkQmax: 'S"kQ max (MVA)', SkQmin: 'S"kQ min (MVA)', RX: 'RQ/XQ', Sr: 'Sr (kVA)', uk: 'uk (%)', Pk: 'Pk (kW)', P0: 'P0 (kW)',
-  xd2: 'x"d (%)', cosr: 'cos φr', RGX: 'RGf/X"d', Ilimit: 'Ik sınırı (×Ir)',
+  xd2: 'x"d (%)', cosr: 'cos φr', RGX: 'RGf/X"d', Ilimit: t('Ik sınırı (×Ir)'),
 };
 
 const COLL = new Intl.Collator('tr', { numeric: true });
@@ -69,7 +70,7 @@ export function emptyNet() {
 /** Faz bağlantıları: 3 faz, faz-nötr (a, b, c), faz-faz (ab, bc, ca) */
 export const PHASE_CONNS = ['abc', 'a', 'b', 'c', 'ab', 'bc', 'ca'];
 /** Hat tanımı türleri: cable = mevcut kablo R/X (diag), seq = R1/X1/R0/X0, geometry = havai hat Carson, cn = eş merkezli nötrlü kablo, matrix = faz matrisi */
-export const LINE_TYPES = { cable: 'Kablo R/X (pano verisi)', seq: 'Simetrili bileşen (R1, X1, R0, X0)', geometry: 'Havai hat geometrisi (Carson + Kron)', cn: 'Eş merkezli nötrlü kablo (Carson + Kron)', matrix: 'Faz empedans matrisi' };
+export const LINE_TYPES = { cable: t('Kablo R/X (pano verisi)'), seq: t('Simetrili bileşen (R1, X1, R0, X0)'), geometry: t('Havai hat geometrisi (Carson + Kron)'), cn: t('Eş merkezli nötrlü kablo (Carson + Kron)'), matrix: 'Faz empedans matrisi' };
 const plain = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : null);
 /** Hat tanımı normalleştirme (bilinmeyen alanlar atılır; sayılar sayı; geometri / matris düz kopya) */
 export function normLineSpec(raw) {
@@ -218,14 +219,14 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   // yalnız kayıtta boş kalan alanları tamamlar (ör. kaynak sonradan bir kök panonun M:<pano> şalterini devraldığında
   // "Pano şalterleri" tablosunda kalmış eski ayar, kaynak satırındaki seçimi gölgelemesin).
   const addSwitch = (id, branch, role, label, rec = null) => {
-    if (M.switches.has(id)) { issue('duplicateSwitch', 'error', `${id} şalteri iki dalda kullanılmış (${M.switches.get(id).branch}, ${branch}) — ikincisi yok sayıldı`, [id]); return null; }
+    if (M.switches.has(id)) { issue('duplicateSwitch', 'error', t('{id} şalteri iki dalda kullanılmış ({v1}, {branch}) — ikincisi yok sayıldı', { id, v1: M.switches.get(id).branch, branch }), [id]); return null; }
     const o = N.switches[id] || {};
     const r = rec || {}, rp = normPoles(r.poles);
     const sw = rec
       ? { id, branch, role, label, poles: rp ?? o.poles ?? null, normal: r.normal ?? o.normal ?? 'closed', locked: !!r.locked || !!o.locked }
       : { id, branch, role, label, poles: o.poles ?? null, normal: o.normal ?? 'closed', locked: !!o.locked };
     if (rec && N.switches[id] && ((o.poles && rp && o.poles !== rp) || (o.normal && r.normal && o.normal !== r.normal))) {
-      issue('switchShadowed', 'info', `Kayıtlı şalter ayarı "${id}" geçersiz: ${label} kendi kaydındaki kutup / normal durum kullanılıyor`, [id]);
+      issue('switchShadowed', 'info', t('Kayıtlı şalter ayarı "{id}" geçersiz: {label} kendi kaydındaki kutup / normal durum kullanılıyor', { id, label }), [id]);
     }
     M.switches.set(id, sw);
     return id;
@@ -246,7 +247,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     ? { ...SOURCE_DEFAULTS.mvtrafo, SkQmax: num(ps.SkQ), Sr: num(ps.Sr), uk: num(ps.uk), Pk: num(ps.Pk), Ur: num(ps.Ur) ?? 400 }
     : { ...SOURCE_DEFAULTS.grid, SkQmax: num(ps.SkQ), Un: num(ps.Ur) ?? 400 };
   const dsrc = addNode({
-    id: hasTr ? TR : SRC, kind: 'source', srcKind: dkind, name: hasTr ? (num(ps.Sr) ? `Trafo ${num(ps.Sr)} kVA` : 'Trafo') : 'Şebeke', project: true,
+    id: hasTr ? TR : SRC, kind: 'source', srcKind: dkind, name: hasTr ? (num(ps.Sr) ? `Trafo ${num(ps.Sr)} kVA` : 'Trafo') : t('Şebeke'), project: true,
     role: 'normal', earthing: N.grid.earthing || N.system || 'TN-S', earthingAssumed: !N.grid.earthing && !N.system, nEarth: N.grid.nEarth,
     params: { ...dparams, ...N.grid.params },
   });
@@ -283,7 +284,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   const claimed = new Map(); // P:<kök> → ana şalterini devralan ek kaynak
   for (const s of N.sources) {
     const bus = resolveBus(M, s.bus);
-    if (!bus) { issue('unknownBus', 'error', `${s.name} kaynağının barası "${s.bus || '—'}" modelde yok — kaynak bağlanmadı`, [`SRC:${s.id}`]); continue; }
+    if (!bus) { issue('unknownBus', 'error', t('{name} kaynağının barası "{v1}" modelde yok — kaynak bağlanmadı', { name: s.name, v1: s.bus || '—' }), [`SRC:${s.id}`]); continue; }
     const pn = M.nodes.get(bus).panel && T.byName.get(M.nodes.get(bus).panel);
     if (pn && rootBuses.has(bus) && !claimed.has(bus)) {
       const explicit = s.sw.id === `M:${pn.name}`;
@@ -293,19 +294,19 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const useMain = claimed.get(bus) === s;
     const swId = s.sw.id || (useMain ? `M:${pn.name}` : `Q:${s.id}`);
     addBranch({ id: `I:${s.id}`, kind: 'incomer', a: `SRC:${s.id}`, b: bus, dir: 'a2b', source: `SRC:${s.id}` },
-      [addSwitch(swId, `I:${s.id}`, 'incomer', `${s.name} giriş şalteri${useMain ? ` (${pn.name} ana şalteri)` : ''}`, s.sw)]);
+      [addSwitch(swId, `I:${s.id}`, 'incomer', t('{name} giriş şalteri{v1}', { name: s.name, v1: useMain ? ` (${pn.name} ana şalteri)` : '' }), s.sw)]);
   }
   for (const pn of T.roots) {
     if (T.byName.get(pn.name) !== pn || pn.parent) continue; // üst panosu projede olmayan: enerjisiz (netgraph ile aynı)
     const bus = `P:${pn.name}`;
     if (!M.nodes.has(bus) || claimed.has(bus)) continue;
     const id = `I:${dsrc.id}/${pn.name}`;
-    addBranch({ id, kind: 'incomer', a: dsrc.id, b: bus, dir: 'a2b', source: dsrc.id }, [addSwitch(`M:${pn.name}`, id, 'incomer', `${pn.name} ana şalteri (${dsrc.name} girişi)`)]);
+    addBranch({ id, kind: 'incomer', a: dsrc.id, b: bus, dir: 'a2b', source: dsrc.id }, [addSwitch(`M:${pn.name}`, id, 'incomer', t('{name} ana şalteri ({name2} girişi)', { name: pn.name, name2: dsrc.name }))]);
     withBusway(M.branches.get(id), pn.feeder); // d3b/busbar: kök pano beslemesi bara kanalı (trafo → ADP)
   }
-  if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', `${dsrc.name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş (sw.id)`, [dsrc.id]);
-  for (const p of T.missingParent) if (T.byName.get(p.name) === p) issue('missingParent', 'warn', `${p.name} panosunun üst panosu "${p.parent}" projede yok — ağ modelinde beslenmiyor`, [`P:${p.name}`]);
-  for (const c of T.cycles) issue('loop', 'error', `Pano besleme döngüsü: ${[...c, c[0]].join(' → ')}`, c.map((n) => `P:${n}`));
+  if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', t('{name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş (sw.id)', { name: dsrc.name }), [dsrc.id]);
+  for (const p of T.missingParent) if (T.byName.get(p.name) === p) issue('missingParent', 'warn', t('{name} panosunun üst panosu "{parent}" projede yok — ağ modelinde beslenmiyor', { name: p.name, parent: p.parent }), [`P:${p.name}`]);
+  for (const c of T.cycles) issue('loop', 'error', t('Pano besleme döngüsü: {v1}', { v1: [...c, c[0]].join(' → ') }), c.map((n) => `P:${n}`));
 
   // tali pano beslemeleri: üst panodaki besleme şalteri + kablo + tali pano ana şalteri
   for (const pn of T.byName.values()) {
@@ -314,22 +315,22 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const id = `B:${par.name}/→${pn.name}`;
     const f = pn.feeder || {};
     addBranch({ id, kind: 'feeder', a: `P:${par.name}`, b: `P:${pn.name}`, dir: 'a2b', cable: { cable: f.cable || '', L: num(f.L), S: num(f.S), Spe: num(f.Spe), mat: f.mat || 'Cu', n: num(f.n) || 1 } },
-      [addSwitch(id, id, 'feeder', `${par.name} → ${pn.name} besleme şalteri`), addSwitch(`M:${pn.name}`, id, 'main', `${pn.name} ana şalteri`)]);
+      [addSwitch(id, id, 'feeder', t('{name} → {name2} besleme şalteri', { name: par.name, name2: pn.name })), addSwitch(`M:${pn.name}`, id, 'main', t('{name} ana şalteri', { name: pn.name }))]);
     withBusway(M.branches.get(id), f); // d3b/busbar: bara kanalı beslemesi
   }
   // döngüdeki panoların ana şalterleri de listelensin (kaynaksız)
   for (const n of T.inCycle) if (!M.switches.has(`M:${n}`) && M.nodes.has(`P:${n}`)) {
     const par = T.byName.get(n).parent;
     const id = `B:${par}/→${n}`;
-    if (M.nodes.has(`P:${par}`)) addBranch({ id, kind: 'feeder', a: `P:${par}`, b: `P:${n}`, dir: 'a2b', cable: {} }, [addSwitch(id, id, 'feeder', `${par} → ${n} besleme şalteri`), addSwitch(`M:${n}`, id, 'main', `${n} ana şalteri`)]);
+    if (M.nodes.has(`P:${par}`)) addBranch({ id, kind: 'feeder', a: `P:${par}`, b: `P:${n}`, dir: 'a2b', cable: {} }, [addSwitch(id, id, 'feeder', t('{par} → {n} besleme şalteri', { par, n })), addSwitch(`M:${n}`, id, 'main', t('{n} ana şalteri', { n }))]);
   }
 
   // kuplajlar
   for (const c of N.couplings) {
     const a = resolveBus(M, c.a), b = resolveBus(M, c.b);
-    if (!a || !b) { issue('unknownBus', 'error', `${c.name} kuplajının barası modelde yok (${!a ? c.a || '—' : c.b || '—'}) — kuplaj yok sayıldı`, [`K:${c.id}`]); continue; }
-    if (a === b) { issue('couplingSelf', 'error', `${c.name} kuplajının iki ucu aynı bara (${M.nodes.get(a).name})`, [`K:${c.id}`]); continue; }
-    addBranch({ id: `K:${c.id}`, kind: 'coupling', a, b, dir: c.dir, name: c.name }, [addSwitch(`Q:${c.id}`, `K:${c.id}`, 'coupling', `${c.name} kuplaj şalteri (${M.nodes.get(a).name} ↔ ${M.nodes.get(b).name})`, c)]);
+    if (!a || !b) { issue('unknownBus', 'error', t('{name} kuplajının barası modelde yok ({v1}) — kuplaj yok sayıldı', { name: c.name, v1: !a ? c.a || '—' : c.b || '—' }), [`K:${c.id}`]); continue; }
+    if (a === b) { issue('couplingSelf', 'error', t('{name} kuplajının iki ucu aynı bara ({v1})', { name: c.name, v1: M.nodes.get(a).name }), [`K:${c.id}`]); continue; }
+    addBranch({ id: `K:${c.id}`, kind: 'coupling', a, b, dir: c.dir, name: c.name }, [addSwitch(`Q:${c.id}`, `K:${c.id}`, 'coupling', t('{name} kuplaj şalteri ({v1} ↔ {v2})', { name: c.name, v1: M.nodes.get(a).name, v2: M.nodes.get(b).name }), c)]);
   }
 
   // devreler (yükler): netgraph devre düğümleri, bağlı güç = çizim ΣGUC ya da cetvel P
@@ -340,16 +341,16 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const vfd = vfdOfRow(r); // d3c/vfdload
     addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow,
       conn: lc?.conn || connOfPhase(r.phase) || null, wiring: lc?.wiring || null, connSet: !!lc?.conn, loadClass: vfd ? 'vfd' : '', vfd });
-    if (!vfd && r.loadType === 'vfd' && !r.virtual) issue('vfdStartConflict', 'info', `${n.ck}: koruma yük türü "frekans çevirici" ama kalkış yöntemi ${r.start} — sürücülü (VFD) yük sayılmadı (kalkış yöntemini VFD yapın ya da yük türünü değiştirin)`, [n.key]);
+    if (!vfd && r.loadType === 'vfd' && !r.virtual) issue('vfdStartConflict', 'info', t('{ck}: koruma yük türü "frekans çevirici" ama kalkış yöntemi {start} — sürücülü (VFD) yük sayılmadı (kalkış yöntemini VFD yapın ya da yük türünü değiştirin)', { ck: n.ck, start: r.start }), [n.key]);
     const id = `B:${n.ck}`;
-    addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), Spe: num(r.Spe), mat: r.mat || 'Cu', n: num(r.n) || 1 } }, [addSwitch(id, id, 'circuit', `${n.ck} devre şalteri`)]);
+    addBranch({ id, kind: 'circuit', a: `P:${n.pano}`, b: n.key, dir: 'a2b', cable: { cable: r.cable || '', L: num(r.L), S: num(r.S), Spe: num(r.Spe), mat: r.mat || 'Cu', n: num(r.n) || 1 } }, [addSwitch(id, id, 'circuit', t('{ck} devre şalteri', { ck: n.ck }))]);
     withBusway(M.branches.get(id), r); // d3b/busbar: bara kanalı devresi
   }
 
-  for (const [k, spec] of Object.entries(N.lines)) { const b = M.branches.get(k); if (b) { b.line = spec; if (spec.phases) b.phases = spec.phases; } else issue('staleLine', 'info', `Kayıtlı hat tanımı "${k}" artık modelde yok`, [k]); }
-  for (const k of Object.keys(N.loadConn)) if (M.nodes.get(k)?.kind !== 'load') issue('staleLoadConn', 'info', `Kayıtlı yük bağlantısı "${k}" artık modelde yok`, [k]);
-  for (const k of Object.keys(N.switches)) if (!M.switches.has(k)) issue('staleSwitch', 'info', `Kayıtlı şalter ayarı "${k}" artık modelde yok (pano / devre silinmiş ya da adı değişmiş)`, [k]);
-  if (N.cep.bus && !resolveBus(M, N.cep.bus)) issue('unknownBus', 'error', `Merkezi topraklama noktası (CEP) barası "${N.cep.bus}" modelde yok`, []);
+  for (const [k, spec] of Object.entries(N.lines)) { const b = M.branches.get(k); if (b) { b.line = spec; if (spec.phases) b.phases = spec.phases; } else issue('staleLine', 'info', t('Kayıtlı hat tanımı "{k}" artık modelde yok', { k }), [k]); }
+  for (const k of Object.keys(N.loadConn)) if (M.nodes.get(k)?.kind !== 'load') issue('staleLoadConn', 'info', t('Kayıtlı yük bağlantısı "{k}" artık modelde yok', { k }), [k]);
+  for (const k of Object.keys(N.switches)) if (!M.switches.has(k)) issue('staleSwitch', 'info', t('Kayıtlı şalter ayarı "{k}" artık modelde yok (pano / devre silinmiş ya da adı değişmiş)', { k }), [k]);
+  if (N.cep.bus && !resolveBus(M, N.cep.bus)) issue('unknownBus', 'error', t('Merkezi topraklama noktası (CEP) barası "{bus}" modelde yok', { bus: N.cep.bus }), []);
   return M;
 }
 
@@ -401,12 +402,12 @@ export function sourceEquivalent(src, { c = 1.1, Un = null } = {}) {
     const X = Z / Math.sqrt(1 + rx * rx);
     return { R: rx * X, X };
   };
-  if (kind === 'grid') { const z = gridZ(p.SkQmax); return { ...z, Ir: null, Ilim: null, c, note: +p.SkQmax > 0 ? 'şebeke S"kQ max' : 'S"kQ yok: sonsuz şebeke' }; }
+  if (kind === 'grid') { const z = gridZ(p.SkQmax); return { ...z, Ir: null, Ilim: null, c, note: +p.SkQmax > 0 ? t('şebeke S"kQ max') : t('S"kQ yok: sonsuz şebeke') }; }
   if (kind === 'mvtrafo' || kind === 'trafo') {
     const T = transformerZ({ Sr: p.Sr, uk: p.uk, Pk: p.Pk, Ur: U, cmax: c });
     if (!T) return null;
     const q = kind === 'mvtrafo' ? gridZ(p.SkQmax) : { R: 0, X: 0 };
-    return { R: q.R + T.R, X: q.X + T.X, Ir: T.Ir, Ilim: null, c, KT: T.KT, note: kind === 'mvtrafo' ? 'OG şebeke + trafo (KT düzeltmeli)' : 'trafo (OG sonsuz, KT düzeltmeli)' };
+    return { R: q.R + T.R, X: q.X + T.X, Ir: T.Ir, Ilim: null, c, KT: T.KT, note: kind === 'mvtrafo' ? t('OG şebeke + trafo (KT düzeltmeli)') : t('trafo (OG sonsuz, KT düzeltmeli)') };
   }
   if (kind === 'gen') {
     if (!(+p.Sr > 0) || !(+p.xd2 > 0)) return null;
@@ -415,10 +416,10 @@ export function sourceEquivalent(src, { c = 1.1, Un = null } = {}) {
     const RG = (+p.RGX >= 0 ? +p.RGX : 0.15) * Xd;
     const cos = +p.cosr > 0 && +p.cosr <= 1 ? +p.cosr : 0.8;
     const KG = ((Un ?? UrG) / UrG) * c / (1 + xd * Math.sqrt(1 - cos * cos));
-    return { R: KG * RG, X: KG * Xd, Ir, Ilim: null, c, KG, note: 'jeneratör alt geçici (KG düzeltmeli)' };
+    return { R: KG * RG, X: KG * Xd, Ir, Ilim: null, c, KG, note: t('jeneratör alt geçici (KG düzeltmeli)') };
   }
   if (Ir == null) return null;
-  return { R: null, X: null, Ir, Ilim: (+p.Ilimit > 0 ? +p.Ilimit : 1.5) * Ir, c, note: 'evirici: akım sınırlı (ürün varsayılanı)' };
+  return { R: null, X: null, Ir, Ilim: (+p.Ilimit > 0 ? +p.Ilimit : 1.5) * Ir, c, note: t('evirici: akım sınırlı (ürün varsayılanı)') };
 }
 
 /** Model özeti (arayüz / rapor) */
@@ -433,7 +434,7 @@ export function modelSummary(M) {
 
 // ---- d3b/busbar: bara kanalı dal tipi ----
 /** Dal ortamı türleri: kablo (varsayılan, `type` alanı yok) ve bara kanalı (src/net/busway.js) */
-export const BRANCH_TYPES = { cable: 'Kablo', busway: 'Bara kanalı' };
+export const BRANCH_TYPES = { cable: t('Kablo'), busway: t('Bara kanalı') };
 /** Dalın ortamı ('cable' | 'busway') */
 export const branchType = (b) => (b?.type === 'busway' && b.busway ? 'busway' : 'cable');
 /** Satırın (pano beslemesi / devre) `busway` alanı geçerliyse dala bara kanalı verisini ekler; değilse dal değişmez (kablo). */
@@ -456,7 +457,7 @@ function withBusway(b, row) {
 // Satır alanları: pfIn = sürücü giriş (şebeke tarafı) güç katsayısı (yoksa VFD_DEFAULTS.pfIn), vfdSpec = harmonik spektrum
 //   anahtarı ('6p', '12p', kullanıcı spektrumu kimliği ya da 'none'; yoksa VFD_DEFAULTS.spec).
 /** Yük sınıfları (pano devre türünden — aydinlatma / motor / priz / diger — bağımsız ek sınıf) */
-export const LOAD_CLASSES = { vfd: 'Frekans çevirici (VFD) beslemeli yük' };
+export const LOAD_CLASSES = { vfd: t('Frekans çevirici (VFD) beslemeli yük') };
 /** Başlangıç değerleri (ÜRÜN KABULÜDÜR, standart değeri değildir): diyot doğrultuculu 6 darbeli sürücü, giriş cos φ ≈ 0,95 */
 export const VFD_DEFAULTS = Object.freeze({ pfIn: 0.95, spec: '6p' });
 /** Pano satırından VFD yük tanımı; VFD değilse null */

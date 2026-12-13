@@ -7,13 +7,14 @@
 import { vfdOfRow, VFD_DEFAULTS } from './model.js';
 import { loadTypeOf } from './protection.js';
 import { kindOf } from '../panel.js';
+import { t, tOut } from '../i18n.js';
 
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /** VFD atamasının kaynağı (okunur) */
-export const VFD_FROM = { start: 'Kalkış yöntemi VFD', loadType: 'Koruma yük türü: frekans çevirici' };
+export const VFD_FROM = { start: t('Kalkış yöntemi VFD'), loadType: t('Koruma yük türü: frekans çevirici') };
 
 /**
  * Pano listesinden VFD satırları: VFD yükleri + motor devreleri + açıklaması sürücüyü andıran devreler.
@@ -101,11 +102,11 @@ export function vfdSummary(rows = []) {
 
 /** CSV (Excel, ; ayraç, BOM) */
 export function vfdCsv(rows = []) {
-  const out = [['Devre', 'Açıklama', 'P kW', 'Faz', 'VFD', 'Kaynak', 'Giriş cos φ', 'Spektrum', 'Not']];
+  const out = [[tOut('Devre'), tOut('Açıklama'), 'P kW', 'Faz', 'VFD', 'Kaynak', tOut('Giriş cos φ'), 'Spektrum', 'Not']];
   for (const r of rows) {
     const v = r.vfd;
-    out.push([r.key, r.desc, nf(r.P, 2), r.phase, v ? 'evet' : 'hayır', v ? VFD_FROM[v.from] : '', v ? `${nf(v.pfIn, 3)}${v.pfInSet ? '' : ' (varsayılan)'}` : '',
-      v ? `${v.spec}${v.specSet ? '' : ' (varsayılan, teori)'}` : '', r.conflict ? 'yük türü VFD ama kalkış yöntemi farklı' : r.suggested ? 'açıklamaya göre VFD olabilir (öneri)' : '']);
+    out.push([r.key, r.desc, nf(r.P, 2), r.phase, v ? tOut('evet') : tOut('hayır'), v ? VFD_FROM[v.from] : '', v ? `${nf(v.pfIn, 3)}${v.pfInSet ? '' : tOut(' (varsayılan)')}` : '',
+      v ? `${v.spec}${v.specSet ? '' : tOut(' (varsayılan, teori)')}` : '', r.conflict ? tOut('yük türü VFD ama kalkış yöntemi farklı') : r.suggested ? tOut('açıklamaya göre VFD olabilir (öneri)') : '']);
   }
   return '﻿' + out.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }

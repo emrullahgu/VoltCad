@@ -8,20 +8,21 @@
 //     bulgularına eklenir; "cabinet" paketindeki mevcut kurallarla raporlanır (kod yinelenmez).
 //   - PANO.ISI.CIHAZ → analyzeCabinet bulgusu ("cabinet" paketine FINDING_CODES üzerinden girer).
 //   - PANO.KANAL.TEL → şema bağlantılarının sanal kablolamasını (vwire) gerektirdiği için proje kapsamlı "cabcheck" paketinde.
+import { t } from '../i18n.js';
 
 export const CABCHECK_PACK_ID = 'cabcheck';
 
 /** Bulgu kodları (yalnız bu birimin yeni kodları) */
 export const CABCHECK_CODES = {
   'PANO.KANAL.TEL': {
-    severity: 'warning', title: 'Kablo kanalı doluluğu (tel güzergâhından) proje sınırını aşıyor',
-    clause: 'Kanal doluluğu = Σ π·d²/4 ÷ A_iç, en dolu kesit (sanal kablolama güzergâhı). Sınır proje girdisidir — yaygın uygulama %40–50, DOĞRULANMALI',
-    fix: 'Daha büyük kanal seçin, telleri başka kanala dağıtın ya da sınırı (doğrulanmış değerle) güncelleyin', fixCmd: 'PANODENETIM',
+    severity: 'warning', title: t('Kablo kanalı doluluğu (tel güzergâhından) proje sınırını aşıyor'),
+    clause: t('Kanal doluluğu = Σ π·d²/4 ÷ A_iç, en dolu kesit (sanal kablolama güzergâhı). Sınır proje girdisidir — yaygın uygulama %40–50, DOĞRULANMALI'),
+    fix: t('Daha büyük kanal seçin, telleri başka kanala dağıtın ya da sınırı (doğrulanmış değerle) güncelleyin'), fixCmd: 'PANODENETIM',
   },
   'PANO.ISI.CIHAZ': {
-    severity: 'warning', title: 'Cihazın bulunduğu yükseklikteki pano içi hava sıcaklığı sınırı aşıyor',
-    clause: 'IEC TR 60890:2014 Δt(h) profili (IEC 61439-1:2011 md. 10.10.4.2 / 10.10.4.3); cihaz çevre sıcaklığı sınırı üreticiden',
-    fix: 'Isı üreten cihazları aşağı alın, havalandırma / soğutma ekleyin ya da daha büyük muhafaza seçin (PANOISI)', fixCmd: 'PANODENETIM',
+    severity: 'warning', title: t('Cihazın bulunduğu yükseklikteki pano içi hava sıcaklığı sınırı aşıyor'),
+    clause: t('IEC TR 60890:2014 Δt(h) profili (IEC 61439-1:2011 md. 10.10.4.2 / 10.10.4.3); cihaz çevre sıcaklığı sınırı üreticiden'),
+    fix: t('Isı üreten cihazları aşağı alın, havalandırma / soğutma ekleyin ya da daha büyük muhafaza seçin (PANOISI)'), fixCmd: 'PANODENETIM',
   },
 };
 
@@ -38,7 +39,7 @@ export function routeFillFindings(panel, rows) {
     if (d.status !== 'over') continue;
     out.push({
       code: 'PANO.KANAL.TEL', severity: CABCHECK_CODES['PANO.KANAL.TEL'].severity, key: `${panel}|${d.id}`,
-      message: `${panel}: kanal ${d.id} (${d.orient === 'v' ? 'dikey' : 'yatay'}) doluluğu %${fmt(d.fill * 100, 1)} > sınır %${fmt(d.limit * 100, 1)} (doğrulanmalı) — en dolu kesitte ${d.n} tel${d.at != null ? `, ${fmt(d.at, 0)} mm` : ''}`,
+      message: t('{panel}: kanal {id} ({v1}) doluluğu %{v2} > sınır %{v3} (doğrulanmalı) — en dolu kesitte {n} tel{v4}', { panel, id: d.id, v1: d.orient === 'v' ? 'dikey' : 'yatay', v2: fmt(d.fill * 100, 1), v3: fmt(d.limit * 100, 1), n: d.n, v4: d.at != null ? `, ${fmt(d.at, 0)} mm` : '' }),
       data: { duct: d.id, fill: d.fill, limit: d.limit, n: d.n, at: d.at },
     });
   }
@@ -59,8 +60,8 @@ export function cabcheckRulePack(getResults) {
   };
   const C = CABCHECK_CODES['PANO.KANAL.TEL'];
   return {
-    id: CABCHECK_PACK_ID, name: 'Pano denetimi (tel güzergâhı kanal doluluğu)', version: '1', source: 'cabinet',
-    desc: 'Sanal kablolama güzergâhından kanal doluluğu (PANO.KANAL.TEL); 2,5B çakışma ve cihaz ısıl denetimi "cabinet" paketinde',
+    id: CABCHECK_PACK_ID, name: t('Pano denetimi (tel güzergâhı kanal doluluğu)'), version: '1', source: 'cabinet',
+    desc: t('Sanal kablolama güzergâhından kanal doluluğu (PANO.KANAL.TEL); 2,5B çakışma ve cihaz ısıl denetimi "cabinet" paketinde'),
     rules: [{
       code: 'PANO.KANAL.TEL', scope: 'project', severity: C.severity, title: C.title, clause: C.clause, fix: C.fix, fixCmd: C.fixCmd,
       check: (t, ctx) => {

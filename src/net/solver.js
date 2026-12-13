@@ -5,6 +5,7 @@
 //   const { R, S: sum } = await S.run('lf', { net, solver: 'ybus' });
 //   S.terminate();
 // İşçi çökerse ya da kurulamazsa bekleyen istekler satır içi yedekle yeniden çalıştırılır (sonuç aynı kod).
+import { t } from '../i18n.js';
 let inlineOps = null;
 const loadInline = () => (inlineOps ||= import('./solverops.js'));
 
@@ -48,7 +49,7 @@ export function createSolver({ worker = 'auto', WorkerImpl = null, inlineBelow =
       if (!p) return;
       pend.delete(id); clearTimeout(p.t);
       if (ok) p.resolve(result);
-      else { const err = new Error(error?.message || 'Çözücü hatası'); err.name = error?.name || 'Error'; p.reject(err); }
+      else { const err = new Error(error?.message || t('Çözücü hatası')); err.name = error?.name || 'Error'; p.reject(err); }
     };
     w.onerror = (e) => { try { e?.preventDefault?.(); } catch { /* yok say */ } try { w?.terminate?.(); } catch { /* yok say */ } fallbackAll(); };
   }
@@ -56,12 +57,12 @@ export function createSolver({ worker = 'auto', WorkerImpl = null, inlineBelow =
     get mode() { return w ? 'worker' : 'inline'; },
     get pending() { return pend.size; },
     run(op, payload = {}, { transfer = [] } = {}) {
-      if (dead) return Promise.reject(new Error('Çözücü kapatıldı'));
+      if (dead) return Promise.reject(new Error(t('Çözücü kapatıldı')));
       if (!w || (inlineBelow && inlineBelow(op, payload))) return runInline(op, payload);
       return new Promise((resolve, reject) => {
         const id = ++seq;
         const p = { op, payload, resolve, reject, t: null };
-        if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(`Çözücü zaman aşımı (${timeout} ms): ${op}`)); }, timeout);
+        if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(t('Çözücü zaman aşımı ({timeout} ms): {op}', { timeout, op }))); }, timeout);
         pend.set(id, p);
         try { w.postMessage({ id, op, payload }, transfer); } catch (err) { pend.delete(id); clearTimeout(p.t); runInline(op, payload).then(resolve, reject); void err; }
       });
@@ -70,7 +71,7 @@ export function createSolver({ worker = 'auto', WorkerImpl = null, inlineBelow =
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const p of pend.values()) { clearTimeout(p.t); p.reject(new Error('Çözücü kapatıldı')); }
+      for (const p of pend.values()) { clearTimeout(p.t); p.reject(new Error(t('Çözücü kapatıldı'))); }
       pend.clear();
     },
   };

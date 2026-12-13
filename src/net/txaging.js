@@ -16,34 +16,35 @@
 //   Isıl sabitler Tablo 5'ten (soğutma türüne göre önerilen değerler); trafoya özgü değerler girilebilir.
 //   Sınırlar Tablo 4 (normal çevrimsel / uzun süreli acil / kısa süreli acil yükleme).
 // Kayıp oranı R = Pk/P0 kayıp verisinden (src/net/sources.js transformerLossRatio) alınır.
+import { t, tOut } from '../i18n.js';
 
 export const REFS = {
-  model: 'IEC 60076-7:2005 §8.2.3 ve Ek C (fark denklemleri); 2018 baskısı Ek F',
-  ageing: 'IEC 60076-7:2005 §6.2 denklem (2) ve (3), §6.3 (ömür kaybı)',
-  consts: 'IEC 60076-7:2005 Tablo 5 (önerilen ısıl karakteristikler)',
-  limits: 'IEC 60076-7:2005 Tablo 4 (yük ve sıcaklık sınırları)',
+  model: t('IEC 60076-7:2005 §8.2.3 ve Ek C (fark denklemleri); 2018 baskısı Ek F'),
+  ageing: t('IEC 60076-7:2005 §6.2 denklem (2) ve (3), §6.3 (ömür kaybı)'),
+  consts: t('IEC 60076-7:2005 Tablo 5 (önerilen ısıl karakteristikler)'),
+  limits: t('IEC 60076-7:2005 Tablo 4 (yük ve sıcaklık sınırları)'),
 };
 
 /** Tablo 5 — önerilen ısıl karakteristikler (x, y, k11, k21, k22, τo [min], τw [min]) */
 export const COOLING = {
-  DIST: { label: 'Dağıtım trafosu (ONAN)', x: 0.8, y: 1.6, k11: 1.0, k21: 1.0, k22: 2.0, tauO: 180, tauW: 4 },
-  ONAN_R: { label: 'ONAN — kısıtlı yağ akışı', x: 0.8, y: 1.3, k11: 0.5, k21: 3.0, k22: 2.0, tauO: 210, tauW: 10 },
+  DIST: { label: t('Dağıtım trafosu (ONAN)'), x: 0.8, y: 1.6, k11: 1.0, k21: 1.0, k22: 2.0, tauO: 180, tauW: 4 },
+  ONAN_R: { label: t('ONAN — kısıtlı yağ akışı'), x: 0.8, y: 1.3, k11: 0.5, k21: 3.0, k22: 2.0, tauO: 210, tauW: 10 },
   ONAN: { label: 'ONAN', x: 0.8, y: 1.3, k11: 0.5, k21: 2.0, k22: 2.0, tauO: 210, tauW: 10 },
-  ONAF_R: { label: 'ONAF — kısıtlı yağ akışı', x: 0.8, y: 1.3, k11: 0.5, k21: 3.0, k22: 2.0, tauO: 150, tauW: 7 },
+  ONAF_R: { label: t('ONAF — kısıtlı yağ akışı'), x: 0.8, y: 1.3, k11: 0.5, k21: 3.0, k22: 2.0, tauO: 150, tauW: 7 },
   ONAF: { label: 'ONAF', x: 0.8, y: 1.3, k11: 0.5, k21: 2.0, k22: 2.0, tauO: 150, tauW: 7 },
-  OF_R: { label: 'OF — kısıtlı yağ akışı', x: 1.0, y: 1.3, k11: 1.0, k21: 1.45, k22: 1.0, tauO: 90, tauW: 7 },
+  OF_R: { label: t('OF — kısıtlı yağ akışı'), x: 1.0, y: 1.3, k11: 1.0, k21: 1.45, k22: 1.0, tauO: 90, tauW: 7 },
   OF: { label: 'OF', x: 1.0, y: 1.3, k11: 1.0, k21: 1.3, k22: 1.0, tauO: 90, tauW: 7 },
   OD: { label: 'OD', x: 1.0, y: 2.0, k11: 1.0, k21: 1.0, k22: 1.0, tauO: 90, tauW: 7 },
 };
 
 /** Tablo 4 — sınırlar: akım [p.u.], sıcak nokta [°C], üst yağ [°C]; null → standartta sınır yok (bkz. §7.2.1) */
 export const LIMITS = {
-  dist: { label: 'Dağıtım trafosu', normal: { K: 1.5, h: 120, o: 105 }, longEmerg: { K: 1.8, h: 140, o: 115 }, shortEmerg: { K: 2.0, h: null, o: null } },
-  medium: { label: 'Orta güç trafosu', normal: { K: 1.5, h: 120, o: 105 }, longEmerg: { K: 1.5, h: 140, o: 115 }, shortEmerg: { K: 1.8, h: 160, o: 115 } },
-  large: { label: 'Büyük güç trafosu', normal: { K: 1.3, h: 120, o: 105 }, longEmerg: { K: 1.3, h: 140, o: 115 }, shortEmerg: { K: 1.5, h: 160, o: 115 } },
+  dist: { label: t('Dağıtım trafosu'), normal: { K: 1.5, h: 120, o: 105 }, longEmerg: { K: 1.8, h: 140, o: 115 }, shortEmerg: { K: 2.0, h: null, o: null } },
+  medium: { label: t('Orta güç trafosu'), normal: { K: 1.5, h: 120, o: 105 }, longEmerg: { K: 1.5, h: 140, o: 115 }, shortEmerg: { K: 1.8, h: 160, o: 115 } },
+  large: { label: t('Büyük güç trafosu'), normal: { K: 1.3, h: 120, o: 105 }, longEmerg: { K: 1.3, h: 140, o: 115 }, shortEmerg: { K: 1.5, h: 160, o: 115 } },
 };
-export const LOADING_TYPES = { normal: 'Normal çevrimsel yükleme', longEmerg: 'Uzun süreli acil yükleme', shortEmerg: 'Kısa süreli acil yükleme' };
-export const PAPERS = { normal: 'Isıl iyileştirilmemiş kâğıt (98 °C, 6 K kuralı)', upgraded: 'Isıl iyileştirilmiş kâğıt (110 °C, üstel)' };
+export const LOADING_TYPES = { normal: t('Normal çevrimsel yükleme'), longEmerg: t('Uzun süreli acil yükleme'), shortEmerg: t('Kısa süreli acil yükleme') };
+export const PAPERS = { normal: t('Isıl iyileştirilmemiş kâğıt (98 °C, 6 K kuralı)'), upgraded: t('Isıl iyileştirilmiş kâğıt (110 °C, üstel)') };
 /** Gaz kabarcığı oluşum riski eşiği (§7.3.1) [°C] */
 export const BUBBLE_TEMP = 140;
 
@@ -81,10 +82,10 @@ export function normalizeParams(p = {}) {
     R: num(p.R) > 0 ? +p.R : NaN, dThetaOr: num(p.dThetaOr) > 0 ? +p.dThetaOr : NaN, dThetaHr,
   };
   const errors = [];
-  if (!(out.R > 0)) errors.push('Kayıp oranı R = Pk/P0 girilmeli (ya da trafonun P0, Pk değerleri)');
-  if (!(out.dThetaOr > 0)) errors.push('Anma yükünde üst yağ sıcaklık artışı Δθor (K) girilmeli');
-  if (!(out.dThetaHr > 0)) errors.push('Sıcak nokta–üst yağ gradyanı Δθhr (K) ya da H ve gr girilmeli');
-  if (!(out.k21 >= 1)) errors.push('k21 ≥ 1 olmalı');
+  if (!(out.R > 0)) errors.push(t('Kayıp oranı R = Pk/P0 girilmeli (ya da trafonun P0, Pk değerleri)'));
+  if (!(out.dThetaOr > 0)) errors.push(t('Anma yükünde üst yağ sıcaklık artışı Δθor (K) girilmeli'));
+  if (!(out.dThetaHr > 0)) errors.push(t('Sıcak nokta–üst yağ gradyanı Δθhr (K) ya da H ve gr girilmeli'));
+  if (!(out.k21 >= 1)) errors.push(t('k21 ≥ 1 olmalı'));
   out.errors = errors;
   return out;
 }
@@ -122,7 +123,7 @@ export function simulateSeries(series, params, opts = {}) {
   if (p.errors.length) return { ok: false, errors: p.errors, rows: [] };
   const Dt = num(opts.Dt, 1) > 0 ? +opts.Dt : 1;
   const paper = opts.paper === 'upgraded' ? 'upgraded' : 'normal';
-  if (!Array.isArray(series) || !series.length) return { ok: false, errors: ['Yük dizisi boş'], rows: [] };
+  if (!Array.isArray(series) || !series.length) return { ok: false, errors: [t('Yük dizisi boş')], rows: [] };
   const s0 = series[0];
   const ss = steadyState(num(s0.K, 0), num(s0.thetaA, 20), p);
   const st = opts.init ? { ...opts.init } : { thetaO: ss.thetaO, h1: ss.h1, h2: ss.h2 };
@@ -142,7 +143,7 @@ export function simulateSeries(series, params, opts = {}) {
     push(i, K, ta);
   }
   const warns = [];
-  if (Dt > p.tauW / 2 + 1e-9) warns.push(`Zaman adımı Dt = ${Dt} min, τw/2 = ${p.tauW / 2} min'den büyük — doğruluk düşer (IEC 60076-7 Ek C)`);
+  if (Dt > p.tauW / 2 + 1e-9) warns.push(t('Zaman adımı Dt = {Dt} min, τw/2 = {v1} min\'den büyük — doğruluk düşer (IEC 60076-7 Ek C)', { Dt, v1: p.tauW / 2 }));
   return { ok: true, errors: [], warnings: warns, rows, L, Dt, paper, params: p, state: st };
 }
 
@@ -156,9 +157,9 @@ export function simulateCycle(input = {}) {
   const p = normalizeParams(input.params || {});
   if (p.errors.length) return { ok: false, errors: p.errors, warnings: [] };
   const prof = (Array.isArray(input.profile) ? input.profile : []).map((v) => Math.max(0, num(v, 0)));
-  if (prof.length !== 24) return { ok: false, errors: ['Yük profili 24 saatlik değer içermeli'], warnings: [] };
+  if (prof.length !== 24) return { ok: false, errors: [t('Yük profili 24 saatlik değer içermeli')], warnings: [] };
   const amb = Array.isArray(input.ambient) ? input.ambient.map((v) => num(v, 20)) : Array(24).fill(num(input.ambient, 20));
-  if (amb.length !== 24) return { ok: false, errors: ['Ortam sıcaklığı 24 değer ya da tek değer olmalı'], warnings: [] };
+  if (amb.length !== 24) return { ok: false, errors: [t('Ortam sıcaklığı 24 değer ya da tek değer olmalı')], warnings: [] };
   const Dt = Math.min(num(input.Dt, 1) > 0 ? num(input.Dt, 1) : 1, p.tauW / 2);
   const nDay = Math.round(1440 / Dt);
   const series = [];
@@ -188,14 +189,14 @@ export function simulateCycle(input = {}) {
   const lim = LIMITS[cls][lt];
   const Kmax = Math.max(...prof);
   const checks = [
-    { key: 'K', label: 'Yük akımı (p.u.)', value: Kmax, limit: lim.K, ok: lim.K == null ? null : Kmax <= lim.K + 1e-9 },
-    { key: 'h', label: 'Sıcak nokta (°C)', value: maxH.thetaH, limit: lim.h, ok: lim.h == null ? null : maxH.thetaH <= lim.h + 1e-9 },
-    { key: 'o', label: 'Üst yağ (°C)', value: maxO.thetaO, limit: lim.o, ok: lim.o == null ? null : maxO.thetaO <= lim.o + 1e-9 },
+    { key: 'K', label: t('Yük akımı (p.u.)'), value: Kmax, limit: lim.K, ok: lim.K == null ? null : Kmax <= lim.K + 1e-9 },
+    { key: 'h', label: t('Sıcak nokta (°C)'), value: maxH.thetaH, limit: lim.h, ok: lim.h == null ? null : maxH.thetaH <= lim.h + 1e-9 },
+    { key: 'o', label: t('Üst yağ (°C)'), value: maxO.thetaO, limit: lim.o, ok: lim.o == null ? null : maxO.thetaO <= lim.o + 1e-9 },
   ];
   const warnings = [...(res.warnings || [])];
-  if (!conv) warnings.push(`Çevrim ${maxDays} günde periyodik kalıcı duruma ulaşmadı — son günün değerleri gösteriliyor`);
-  if (maxH.thetaH > BUBBLE_TEMP) warnings.push(`Sıcak nokta ${trf(maxH.thetaH, 1)} °C > ${BUBBLE_TEMP} °C: gaz kabarcığı oluşumu riski (IEC 60076-7 §7)`);
-  if (Vavg > 1 + 1e-9) warnings.push(`Ortalama göreli yaşlanma V = ${trf(Vavg, 2)} > 1: günlük ömür tüketimi anma değerinin üstünde`);
+  if (!conv) warnings.push(t('Çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı — son günün değerleri gösteriliyor', { maxDays }));
+  if (maxH.thetaH > BUBBLE_TEMP) warnings.push(t('Sıcak nokta {v1} °C > {BUBBLE_TEMP} °C: gaz kabarcığı oluşumu riski (IEC 60076-7 §7)', { v1: trf(maxH.thetaH, 1), BUBBLE_TEMP }));
+  if (Vavg > 1 + 1e-9) warnings.push(t('Ortalama göreli yaşlanma V = {v1} > 1: günlük ömür tüketimi anma değerinin üstünde', { v1: trf(Vavg, 2) }));
   // saatlik özet
   const hourly = [];
   for (let h = 0; h < 24; h++) {
@@ -248,13 +249,13 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   for (let v = y0; v <= y1; v += 10) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
   for (let hh = 0; hh <= 24; hh += 3) parts.push(`<text x="${X(hh * 60).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="${fg}">${String(hh).padStart(2, '0')}</text>`);
   for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', ',')}</text>`);
-  if (lim) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(lim).toFixed(1)}" y2="${Y(lim).toFixed(1)}" stroke="#c33" stroke-dasharray="5 3"/><text x="${L + 4}" y="${(Y(lim) - 3).toFixed(1)}" fill="#c33">θh sınırı ${lim} °C</text>`);
+  if (lim) parts.push(tOut('<line x1="{L}" x2="{v1}" y1="{v2}" y2="{v2}" stroke="#c33" stroke-dasharray="5 3"/><text x="{v3}" y="{v4}" fill="#c33">θh sınırı {lim} °C</text>', { L, v1: L + W, v2: Y(lim).toFixed(1), v3: L + 4, v4: (Y(lim) - 3).toFixed(1), lim }));
   parts.push(`<path d="${path((r) => r.K, YK)}" fill="none" stroke="#7a5" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaA)}" fill="none" stroke="#888" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaO)}" fill="none" stroke="#36c" stroke-width="1.5"/>`);
   parts.push(`<path d="${path((r) => r.thetaH)}" fill="none" stroke="#d62" stroke-width="1.8"/>`);
   parts.push(`<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="none" stroke="${fg}"/>`);
-  parts.push(`<text x="${L + W - 4}" y="${T + 12}" text-anchor="end" fill="${fg}"><tspan fill="#d62">θh</tspan>  <tspan fill="#36c">θo</tspan>  <tspan fill="#888">θa</tspan> (°C, sol)  <tspan fill="#7a5">K (p.u., sağ)</tspan></text>`);
+  parts.push(tOut('<text x="{v1}" y="{v2}" text-anchor="end" fill="{fg}"><tspan fill="#d62">θh</tspan>  <tspan fill="#36c">θo</tspan>  <tspan fill="#888">θa</tspan> (°C, sol)  <tspan fill="#7a5">K (p.u., sağ)</tspan></text>', { v1: L + W - 4, v2: T + 12, fg }));
   parts.push(`<text x="${L + W / 2}" y="${h - 1}" text-anchor="middle" fill="${fg}">saat</text></svg>`);
   return parts.join('');
 }
@@ -263,8 +264,8 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
 export function agingCsv(res) {
   if (!res?.ok) return '';
   const f = (v, d = 2) => (v == null || !isFinite(v) ? '' : (+v).toFixed(d).replace('.', ','));
-  const lines = ['Saat;K (p.u.);θa (°C);θo (°C);θh en yüksek (°C);V ortalama'];
+  const lines = [tOut('Saat;K (p.u.);θa (°C);θo (°C);θh en yüksek (°C);V ortalama')];
   for (const r of res.hourly) lines.push([`${String(r.h).padStart(2, '0')}:00`, f(r.K, 3), f(r.thetaA, 1), f(r.thetaO, 1), f(r.thetaH, 1), f(r.V, 4)].join(';'));
-  lines.push(`Günlük ömür kaybı (h);${f(res.Lh, 3)}`);
+  lines.push(tOut('Günlük ömür kaybı (h);{v1}', { v1: f(res.Lh, 3) }));
   return lines.join('\r\n');
 }

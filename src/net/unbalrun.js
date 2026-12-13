@@ -4,6 +4,7 @@
 import { topology } from './opmodes.js';
 import { buildLfNetwork, normalizeLfSettings, pickMode, solveLoadFlow, summarize, runLoadFlow } from './loadflow.js';
 import { solveUnbalanced, summarizeUnbal, fromLfNetwork, normalizeUbSettings, ubFindings } from './unbal.js';
+import { t } from '../i18n.js';
 
 /**
  * YUKAKISI kompanzasyon kayıtları (lfSettings.comp) mevcut yük akışındaki gibi sabit empedanslı 3F kondansatör yükü olarak
@@ -36,7 +37,7 @@ export function runUnbalanced({ M, mode = null, settings = {}, lfSettings = {}, 
   const conv = fromLfNetwork(B.net, { lines, conns, phases, f: st.f });
   issues.push(...conv.issues);
   if (!conv.net.source) {
-    issues.push({ code: 'noSource', severity: 'error', text: 'Enerjili kaynak yok — dengesiz akış yapılamadı', ids: [], source: 'unbal' });
+    issues.push({ code: 'noSource', severity: 'error', text: t('Enerjili kaynak yok — dengesiz akış yapılamadı'), ids: [], source: 'unbal' });
     return { settings: st, mode: md, T, net: conv.net, R: null, S: null, issues, findings: issues.filter((i) => i.severity !== 'info') };
   }
   const R = solveUnbalanced(conv.net, { maxIt: st.maxIt, tol: st.tol, diversity: lst.diversity });

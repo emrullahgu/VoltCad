@@ -19,6 +19,7 @@
 //     Planlama seviyeleri (gösterge): OG Pst 0,9 / Plt 0,7; YG-ÇYG Pst 0,8 / Plt 0,6. Aşama 2 emisyon payı:
 //     G = (L_OG^α − T^α·L_YG^α)^(1/α),  E_i = G·(S_i / S_t)^(1/α)  (T: YG → OG aktarım katsayısı).
 //   Gerilim değişimi yaklaşık: d ≈ (R·ΔP + X·ΔQ)/U² (doğrusal; motor kalkışı için src/net/motorstart.js approxDipZ).
+import { t, tOut } from '../i18n.js';
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
@@ -30,12 +31,12 @@ export const D_TMAX = 3.3; // % — Tmax için d(t) eşiği
 export const FLK_LIMITS = Object.freeze({ pst: 1.0, plt: 0.65, dc: 3.3, dmax: 4.0, tmax: 0.5 });
 /** IEC TR 61000-3-7 gösterge planlama seviyeleri */
 export const PLAN_LEVELS = Object.freeze({ MV: Object.freeze({ pst: 0.9, plt: 0.7 }), HV: Object.freeze({ pst: 0.8, plt: 0.6 }) });
-export const ALPHAS = Object.freeze({ 1: 'α = 1 (kesin eşzamanlı)', 2: 'α = 2 (eşzamanlı rastgele)', 3: 'α = 3 (genel — eşzamanlılık düşük)', 4: 'α = 4 (kesin eşzamansız)' });
+export const ALPHAS = Object.freeze({ 1: t('α = 1 (kesin eşzamanlı)'), 2: t('α = 2 (eşzamanlı rastgele)'), 3: t('α = 3 (genel — eşzamanlılık düşük)'), 4: t('α = 4 (kesin eşzamansız)') });
 export const REFS = {
-  m33: 'IEC 61000-3-3 (≤ 16 A: gerilim değişimi, dalgalanma ve flicker sınırları; analitik yöntem tf = 2,3·(F·dmax)^3,2)',
-  m311: 'IEC 61000-3-11 (≤ 75 A koşullu bağlantı)',
-  m37: 'IEC TR 61000-3-7 (OG/YG dalgalı yükler: toplama yasası, planlama seviyeleri, emisyon payı)',
-  m415: 'IEC 61000-4-15 (flickermetre — Pst/Plt tanımı)',
+  m33: t('IEC 61000-3-3 (≤ 16 A: gerilim değişimi, dalgalanma ve flicker sınırları; analitik yöntem tf = 2,3·(F·dmax)^3,2)'),
+  m311: t('IEC 61000-3-11 (≤ 75 A koşullu bağlantı)'),
+  m37: t('IEC TR 61000-3-7 (OG/YG dalgalı yükler: toplama yasası, planlama seviyeleri, emisyon payı)'),
+  m415: t('IEC 61000-4-15 (flickermetre — Pst/Plt tanımı)'),
 };
 
 /** Tek değişimin flicker etki süresi tf [s] — d [% Un], F şekil faktörü */
@@ -198,8 +199,8 @@ export function runFlicker({ rows = [], settings = {} } = {}) {
     const lp = st.plan.level === 'MV' ? emissionAllocation({ Lmv: lv.pst, Lhv: PLAN_LEVELS.HV.pst, T: st.plan.T, alpha: st.alpha, Si: st.plan.Si, St: st.plan.St }) : { G: lv.pst, E: pos(st.plan.Si) && pos(st.plan.St) ? lv.pst * Math.pow(Math.min(1, st.plan.Si / st.plan.St), 1 / st.alpha) : null };
     const ll = st.plan.level === 'MV' ? emissionAllocation({ Lmv: lv.plt, Lhv: PLAN_LEVELS.HV.plt, T: st.plan.T, alpha: st.alpha, Si: st.plan.Si, St: st.plan.St }) : { G: lv.plt, E: pos(st.plan.Si) && pos(st.plan.St) ? lv.plt * Math.pow(Math.min(1, st.plan.Si / st.plan.St), 1 / st.alpha) : null };
     plan = { level: st.plan.level, Lpst: lv.pst, Lplt: lv.plt, Gpst: lp.G, Gplt: ll.G, Epst: lp.E, Eplt: ll.E, okPst: lp.E == null || total.pst <= lp.E + 1e-12, okPlt: ll.E == null || total.plt <= ll.E + 1e-12 };
-    if (!plan.okPst) issue('flkPlanPst', 'warn', `Toplam Pst ${nf(total.pst, 3)} > emisyon payı E_Pst ${nf(lp.E, 3)} (IEC TR 61000-3-7, ${st.plan.level})`);
-    if (!plan.okPlt) issue('flkPlanPlt', 'warn', `Toplam Plt ${nf(total.plt, 3)} > emisyon payı E_Plt ${nf(ll.E, 3)} (IEC TR 61000-3-7, ${st.plan.level})`);
+    if (!plan.okPst) issue('flkPlanPst', 'warn', t('Toplam Pst {pst} > emisyon payı E_Pst {E} (IEC TR 61000-3-7, {level})', { pst: nf(total.pst, 3), E: nf(lp.E, 3), level: st.plan.level }));
+    if (!plan.okPlt) issue('flkPlanPlt', 'warn', t('Toplam Plt {plt} > emisyon payı E_Plt {E} (IEC TR 61000-3-7, {level})', { plt: nf(total.plt, 3), E: nf(ll.E, 3), level: st.plan.level }));
   }
   for (const r of out) {
     const k = { key: r.key ?? r.name, ids: r.ids || [] };
@@ -207,10 +208,10 @@ export function runFlicker({ rows = [], settings = {} } = {}) {
     if (!r.chk.plt) issue('flkPlt', 'warn', `${r.name}: Plt = ${nf(r.plt, 3)} > ${nf(L.plt, 2)}`, k);
     if (!r.chk.dmax) issue('flkDmax', 'warn', `${r.name}: dmax = %${nf(r.d, 2)} > %${nf(L.dmax, 1)}`, k);
     if (!r.chk.dc) issue('flkDc', 'warn', `${r.name}: dc = %${nf(r.dc, 2)} > %${nf(L.dc, 1)}`, k);
-    if (!r.chk.tmax) issue('flkTmax', 'warn', `${r.name}: d(t) > %${nf(D_TMAX, 1)} süresi ${nf(r.tmax * 1000, 0)} ms > ${nf(L.tmax * 1000, 0)} ms`, k);
+    if (!r.chk.tmax) issue('flkTmax', 'warn', t('{name}: d(t) > %{D_TMAX} süresi {v1} ms > {v2} ms', { name: r.name, D_TMAX: nf(D_TMAX, 1), v1: nf(r.tmax * 1000, 0), v2: nf(L.tmax * 1000, 0) }), k);
   }
-  if (out.length > 1 && !tchk.pst) issue('flkTotalPst', 'warn', `Toplam Pst (α = ${st.alpha}) = ${nf(total.pst, 3)} > ${nf(L.pst, 2)}`);
-  if (out.length > 1 && !tchk.plt) issue('flkTotalPlt', 'warn', `Toplam Plt (α = ${st.alpha}) = ${nf(total.plt, 3)} > ${nf(L.plt, 2)}`);
+  if (out.length > 1 && !tchk.pst) issue('flkTotalPst', 'warn', t('Toplam Pst (α = {alpha}) = {pst} > {pst2}', { alpha: st.alpha, pst: nf(total.pst, 3), pst2: nf(L.pst, 2) }));
+  if (out.length > 1 && !tchk.plt) issue('flkTotalPlt', 'warn', t('Toplam Plt (α = {alpha}) = {plt} > {plt2}', { alpha: st.alpha, plt: nf(total.plt, 3), plt2: nf(L.plt, 2) }));
   return { settings: st, rows: out, total, tchk, plan, ok: out.every((r) => r.ok) && tchk.pst && tchk.plt && (!plan || (plan.okPst && plan.okPlt)), issues };
 }
 
@@ -219,10 +220,10 @@ const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(
 /** Flicker sonucu CSV */
 export function flickerCsv(R) {
   const L = R.settings.limits;
-  const rows = [['VoltCAD flicker (analitik yöntem)', `Tp = ${R.settings.Tp} s`, `α = ${R.settings.alpha}`, `sınırlar: Pst ≤ ${L.pst}, Plt ≤ ${L.plt}, dmax ≤ ${L.dmax} %, dc ≤ ${L.dc} %, Tmax ≤ ${L.tmax} s`], []];
-  rows.push(['Kaynak', 'Köken', 'd %', 'F', 'Saatte', 'tf s', 'Pst', 'Pst en kötü 10 dk', 'Plt', 'dc %', 'Tmax s', 'İzin verilen d %', 'Durum']);
-  for (const r of R.rows) rows.push([r.name, r.origin || 'el ile', fx(r.d, 3), fx(r.F, 2), fx(r.perHour, 2), fx(r.tf, 2), fx(r.pst, 4), fx(r.pstWorst, 4), fx(r.plt, 4), fx(r.dc, 3), fx(r.tmax, 3), fx(r.dLim, 3), r.ok ? 'uygun' : 'aşıldı']);
-  rows.push(['Toplam', `α = ${R.settings.alpha}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);
+  const rows = [[tOut('VoltCAD flicker (analitik yöntem)'), `Tp = ${R.settings.Tp} s`, `α = ${R.settings.alpha}`, tOut('sınırlar: Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ {dmax} %, dc ≤ {dc} %, Tmax ≤ {tmax} s', { pst: L.pst, plt: L.plt, dmax: L.dmax, dc: L.dc, tmax: L.tmax })], []];
+  rows.push(['Kaynak', tOut('Köken'), 'd %', 'F', 'Saatte', 'tf s', 'Pst', tOut('Pst en kötü 10 dk'), 'Plt', 'dc %', 'Tmax s', tOut('İzin verilen d %'), 'Durum']);
+  for (const r of R.rows) rows.push([r.name, r.origin || tOut('el ile'), fx(r.d, 3), fx(r.F, 2), fx(r.perHour, 2), fx(r.tf, 2), fx(r.pst, 4), fx(r.pstWorst, 4), fx(r.plt, 4), fx(r.dc, 3), fx(r.tmax, 3), fx(r.dLim, 3), r.ok ? 'uygun' : tOut('aşıldı')]);
+  rows.push([tOut('Toplam'), `α = ${R.settings.alpha}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);
   rows.push([]);
   for (const i of R.issues) rows.push(['Bulgu', i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
