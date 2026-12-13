@@ -28,6 +28,7 @@ import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { DYNAMIC_SYMBOLS } from '../symbols.js';
 import { validUid } from '../uid.js';
+import { t, tOut } from '../i18n.js';
 
 export const LAYER = 'E-ACIL-HESAP';
 const SAMPLE_ID = 'ACIL-ORNEK';
@@ -88,7 +89,7 @@ const markDirty = (doc) => { if (doc && typeof doc === 'object') doc.dirty = tru
 
 // ---------------------------------------------------------------- nesne etiketi (_acil)
 
-export const TAG_KINDS = { route: 'Kaçış yolu', antipanic: 'Anti-panik alanı', highrisk: 'Yüksek riskli görev alanı', emphasis: 'Vurgu noktası', sign: 'Güvenlik işareti', lum: 'Acil armatür' };
+export const TAG_KINDS = { route: t('Kaçış yolu'), antipanic: t('Anti-panik alanı'), highrisk: t('Yüksek riskli görev alanı'), emphasis: t('Vurgu noktası'), sign: t('Güvenlik işareti'), lum: t('Acil armatür') };
 /** Etiketi doğrular / sınırlar: {k, w?, Et?, wp?, t?, az?, h?, il?, ad?} */
 export function sanitizeTag(o) {
   if (!o || typeof o !== 'object' || !(o.k in TAG_KINDS)) return null;
@@ -104,9 +105,9 @@ export function sanitizeTag(o) {
   return r;
 }
 registerXdataField({
-  key: '_acil', label: 'Acil aydınlatma etiketi (EN 1838)',
-  get: (e) => { const t = sanitizeTag(e?._acil); return t ? JSON.stringify(t) : undefined; },
-  set: (e, v) => { try { const t = sanitizeTag(JSON.parse(v)); if (t) e._acil = t; } catch { /* yok say */ } },
+  key: '_acil', label: t('Acil aydınlatma etiketi (EN 1838)'),
+  get: (e) => { const tl = sanitizeTag(e?._acil); return tl ? JSON.stringify(tl) : undefined; },
+  set: (e, v) => { try { const tl = sanitizeTag(JSON.parse(v)); if (tl) e._acil = tl; } catch { /* yok say */ } },
 });
 
 const isPoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
@@ -126,21 +127,21 @@ const scaleFlat = (a, k) => a.map((v) => v * k);
  * Komutlar bunları işaretleyici değişiklikleriyle TEK commit'te uygular (tek geri alma adımı).
  */
 export function tagChanges(doc, ids, tag) {
-  const t = tag ? sanitizeTag(tag) : null;
-  if (tag && !t) throw new Error('Geçersiz etiket');
+  const tl = tag ? sanitizeTag(tag) : null;
+  if (tag && !tl) throw new Error(t('Geçersiz etiket'));
   const changes = [], tags = new Map();
   for (const id of ids) {
     const e = doc.items.get(id)?.e;
     if (!e || tags.has(id)) continue;
     const before = structuredClone(e), after = structuredClone(e);
-    if (t) after._acil = { ...t }; else delete after._acil;
+    if (tl) after._acil = { ...tl }; else delete after._acil;
     changes.push({ id, before, after });
-    tags.set(id, t ? { ...t } : null);
+    tags.set(id, tl ? { ...tl } : null);
   }
   return { changes, tags };
 }
 /** Seçili nesnelere etiket yazar (tek geri alma adımı) → etiketlenen sayı */
-export function tagEntities(doc, ids, tag, label = 'Acil aydınlatma etiketi') {
+export function tagEntities(doc, ids, tag, label = t('Acil aydınlatma etiketi')) {
   const { changes } = tagChanges(doc, ids, tag);
   if (!changes.length) return 0;
   doc.commit(`${label} (${changes.length})`, changes);
@@ -178,8 +179,8 @@ const modelEnts = (doc) => (doc?.order || []).map((id) => [id, doc.items.get(id)
 /** Model nesneleri; tags (Map id → etiket | null) verilirse o nesnelerin _acil alanı henüz uygulanmamış etiketle görünür */
 const entsWith = (doc, tags = null) => (tags?.size ? modelEnts(doc).map(([id, e]) => {
   if (!tags.has(id)) return [id, e];
-  const t = tags.get(id), v = { ...e };
-  if (t) v._acil = t; else delete v._acil;
+  const tl = tags.get(id), v = { ...e };
+  if (tl) v._acil = tl; else delete v._acil;
   return [id, v];
 }) : modelEnts(doc));
 
@@ -188,7 +189,7 @@ export function libraryTypes(doc = modelDoc()) {
   const s = docState(doc);
   let base = [], errors = [];
   try { const ph = extData('photometry', {}); if (ph?.types?.length) ({ types: base, errors } = typesFromLibrary(ph)); } catch (err) { errors = [err.message]; }
-  const all = [...base.filter((t) => t.id !== SAMPLE_ID), sampleEmergencyType(s.params.sampleFlux, SAMPLE_ID)];
+  const all = [...base.filter((tl) => tl.id !== SAMPLE_ID), sampleEmergencyType(s.params.sampleFlux, SAMPLE_ID)];
   return { types: emergencyTypes(all, s.recs), errors, real: base.length };
 }
 
@@ -221,7 +222,7 @@ export const faceDir = (e) => (e?.rotation || 0) - Math.PI / 2;
  * @returns {{results, findings, instances, issues, types, rules, at}}
  */
 export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = null } = {}) {
-  if (!doc?.items) throw new Error('Çizim yok');
+  if (!doc?.items) throw new Error(t('Çizim yok'));
   const st = docState(doc), P = st.params, rules = activeRules(doc);
   const toM = toMOf(H);
   const ents = entsWith(doc, tags);
@@ -233,18 +234,18 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
   const tagged = ents.filter(([, e]) => sanitizeTag(e._acil));
   const routes = [];
   for (const [id, e] of tagged) {
-    const t = sanitizeTag(e._acil);
-    const label = t.ad || `${TAG_KINDS[t.k]} #${id}`;
+    const tl = sanitizeTag(e._acil);
+    const label = tl.ad || `${TAG_KINDS[tl.k]} #${id}`;
     const uid = validUid(e.uid) ? e.uid : null;
     try {
-      if (t.k === 'route' && isLineish(e)) {
+      if (tl.k === 'route' && isLineish(e)) {
         const pts = toPts(scaleFlat(entityPts(e, isClosedPoly(e)), toM));
-        routes.push({ pts, label, uid, w: t.w });
-        if (want('route')) results.push({ ...evalRoute(scene, { pts, width: t.w, label }, { step: +P.step || 0.5, rules }), uid, id });
-      } else if (t.k === 'antipanic' && isClosedPoly(e) && want('antipanic')) {
+        routes.push({ pts, label, uid, w: tl.w });
+        if (want('route')) results.push({ ...evalRoute(scene, { pts, width: tl.w, label }, { step: +P.step || 0.5, rules }), uid, id });
+      } else if (tl.k === 'antipanic' && isClosedPoly(e) && want('antipanic')) {
         results.push({ ...antiPanic(scene, { ring: scaleFlat(entityPts(e, true), toM), label }, { spacing: P.spacing, rules }), uid, id });
-      } else if (t.k === 'highrisk' && isClosedPoly(e) && want('highrisk')) {
-        results.push({ ...highRisk(scene, { ring: scaleFlat(entityPts(e, true), toM), Etask: t.Et, wp: t.wp ?? +P.wp, label }, { spacing: P.spacing, rules }), uid, id });
+      } else if (tl.k === 'highrisk' && isClosedPoly(e) && want('highrisk')) {
+        results.push({ ...highRisk(scene, { ring: scaleFlat(entityPts(e, true), toM), Etask: tl.Et, wp: tl.wp ?? +P.wp, label }, { spacing: P.spacing, rules }), uid, id });
       }
     } catch (err) { issues.push(`${label}: ${err.message}`); }
   }
@@ -252,9 +253,9 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
   if (want('emphasis')) {
     const pts = [];
     for (const [id, e] of tagged) {
-      const t = sanitizeTag(e._acil);
-      if (t.k !== 'emphasis' || !e.insertionPoint) continue;
-      pts.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, kind: t.t, az: t.az ?? (faceDir(e) * 180) / Math.PI, label: t.ad || `${EMPHASIS_KINDS[t.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
+      const tl = sanitizeTag(e._acil);
+      if (tl.k !== 'emphasis' || !e.insertionPoint) continue;
+      pts.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, kind: tl.t, az: tl.az ?? (faceDir(e) * 180) / Math.PI, label: tl.ad || `${EMPHASIS_KINDS[tl.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
     }
     if (pts.length) results.push(...emphasisCheck(scene, pts, { rules, measure: P.equipMeasure || null }));
   }
@@ -296,15 +297,15 @@ function signsOf(ents, P, toM) {
   const out = [];
   for (const [, e] of ents) {
     if (e.type !== 'INSERT' || !e.insertionPoint) continue;
-    const t = sanitizeTag(e._acil);
-    if (t ? t.k !== 'sign' : !SIGN_RE.test(effName(e) || '')) continue;
+    const tl = sanitizeTag(e._acil);
+    if (tl ? tl.k !== 'sign' : !SIGN_RE.test(effName(e) || '')) continue;
     const ah = +String(attr(e, ['ISARET_H', 'İŞARET_H', 'SIGN_H']) ?? '').replace(',', '.');
     const ai = String(attr(e, ['ISARET_AYD', 'SIGN_ILLUM']) ?? '').toLowerCase();
-    const h = t?.h || (ah > 0 ? ah : +P.signH);
-    const il = t?.il || (ai.startsWith('d') || ai.startsWith('e') ? 'dis' : ai.startsWith('i') ? 'ic' : P.signIllum);
+    const h = tl?.h || (ah > 0 ? ah : +P.signH);
+    const il = tl?.il || (ai.startsWith('d') || ai.startsWith('e') ? 'dis' : ai.startsWith('i') ? 'ic' : P.signIllum);
     // işaret yüzü: blok yerel −Y yönüne (dönüş 0'da planda aşağı) bakar — vurgu noktasıyla aynı kabul (faceDir)
     const dir = faceDir(e);
-    out.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, dir: t?.az != null ? (t.az * Math.PI) / 180 : dir, h, illum: il, uid: validUid(e.uid) ? e.uid : null });
+    out.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, dir: tl?.az != null ? (tl.az * Math.PI) / 180 : dir, h, illum: il, uid: validUid(e.uid) ? e.uid : null });
   }
   return out;
 }
@@ -337,22 +338,22 @@ function resultsFor(ctx) {
   ctxCache.set(ctx, r);
   return r;
 }
-const byPrefix = (pre) => (t, ctx) => {
+const byPrefix = (pre) => (tl, ctx) => {
   const r = resultsFor(ctx);
   if (r?.error && pre === 'EM.KACIS') throw r.error;
   return r ? r.findings.filter((f) => f.code.startsWith(pre)) : null;
 };
 export const PACK = {
-  id: 'en1838', name: 'EN 1838 acil aydınlatma', version: '1', source: 'en1838',
-  desc: 'Etiketli kaçış yolları, anti-panik ve yüksek riskli alanlar, vurgu noktaları, işaretler ve acil armatürler (ACILDENETIM). Yalnız doğrudan bileşen.',
+  id: 'en1838', name: t('EN 1838 acil aydınlatma'), version: '1', source: 'en1838',
+  desc: t('Etiketli kaçış yolları, anti-panik ve yüksek riskli alanlar, vurgu noktaları, işaretler ve acil armatürler (ACILDENETIM). Yalnız doğrudan bileşen.'),
   rules: [
-    { code: 'EM.KACIS', scope: 'project', severity: 'error', title: 'Kaçış yolu aydınlık düzeyi / düzgünlük', clause: 'EN 1838 4.2', fixCmd: 'KACISYOLU', check: byPrefix('EM.KACIS') },
-    { code: 'EM.ANTIPANIK', scope: 'project', severity: 'error', title: 'Anti-panik alanı aydınlık düzeyi / düzgünlük', clause: 'EN 1838 4.3', fixCmd: 'ANTIPANIK', check: byPrefix('EM.ANTIPANIK') },
-    { code: 'EM.YR', scope: 'project', severity: 'error', title: 'Yüksek riskli görev alanı', clause: 'EN 1838 4.4', fixCmd: 'YUKSEKRISK', check: byPrefix('EM.YR') },
-    { code: 'EM.VURGU', scope: 'project', severity: 'warning', title: 'Vurgu noktası (armatür uzaklığı, ekipman aydınlık düzeyi)', clause: 'EN 1838 4.1', fixCmd: 'VURGUNOKTA', check: byPrefix('EM.VURGU') },
-    { code: 'EM.ISARET', scope: 'project', severity: 'warning', title: 'Güvenlik işareti görüş mesafesi / kapsam', clause: 'EN 1838 5', fixCmd: 'ISARETKONTROL', check: byPrefix('EM.ISARET') },
-    { code: 'EM.KAMASMA', scope: 'project', severity: 'warning', title: 'Acil armatür kamaşma sınırı', clause: 'EN 1838 4.2 / 4.3', check: byPrefix('EM.KAMASMA') },
-    { code: 'EM.ARMATUR', scope: 'project', severity: 'warning', title: 'Acil armatür verisi (süre, Ra, acil akı)', clause: 'EN 1838 4.1', fixCmd: 'ACILTIP', check: (t, ctx) => { const r = resultsFor(ctx); return r ? r.findings.filter((f) => /^EM\.(SURE|RA|AKI|ORNEK)/.test(f.code)) : null; } },
+    { code: 'EM.KACIS', scope: 'project', severity: 'error', title: t('Kaçış yolu aydınlık düzeyi / düzgünlük'), clause: 'EN 1838 4.2', fixCmd: 'KACISYOLU', check: byPrefix('EM.KACIS') },
+    { code: 'EM.ANTIPANIK', scope: 'project', severity: 'error', title: t('Anti-panik alanı aydınlık düzeyi / düzgünlük'), clause: 'EN 1838 4.3', fixCmd: 'ANTIPANIK', check: byPrefix('EM.ANTIPANIK') },
+    { code: 'EM.YR', scope: 'project', severity: 'error', title: t('Yüksek riskli görev alanı'), clause: 'EN 1838 4.4', fixCmd: 'YUKSEKRISK', check: byPrefix('EM.YR') },
+    { code: 'EM.VURGU', scope: 'project', severity: 'warning', title: t('Vurgu noktası (armatür uzaklığı, ekipman aydınlık düzeyi)'), clause: 'EN 1838 4.1', fixCmd: 'VURGUNOKTA', check: byPrefix('EM.VURGU') },
+    { code: 'EM.ISARET', scope: 'project', severity: 'warning', title: t('Güvenlik işareti görüş mesafesi / kapsam'), clause: 'EN 1838 5', fixCmd: 'ISARETKONTROL', check: byPrefix('EM.ISARET') },
+    { code: 'EM.KAMASMA', scope: 'project', severity: 'warning', title: t('Acil armatür kamaşma sınırı'), clause: 'EN 1838 4.2 / 4.3', check: byPrefix('EM.KAMASMA') },
+    { code: 'EM.ARMATUR', scope: 'project', severity: 'warning', title: t('Acil armatür verisi (süre, Ra, acil akı)'), clause: 'EN 1838 4.1', fixCmd: 'ACILTIP', check: (tl, ctx) => { const r = resultsFor(ctx); return r ? r.findings.filter((f) => /^EM\.(SURE|RA|AKI|ORNEK)/.test(f.code)) : null; } },
   ],
 };
 if (!getPack(PACK.id)) registerPack(PACK);
@@ -367,7 +368,7 @@ function refreshRules() {
 /** İşaretleyici sahiplik bayrağı: yeniden çalıştırmada yalnız bu bayrağı taşıyanlar silinir (kullanıcının katmana çizdikleri korunur) */
 export const MARKER_FLAG = '_acilIsaret';
 registerXdataField({
-  key: MARKER_FLAG, label: 'Acil denetim işaretleyicisi (EN 1838)',
+  key: MARKER_FLAG, label: t('Acil denetim işaretleyicisi (EN 1838)'),
   get: (e) => (e?.[MARKER_FLAG] ? '1' : undefined),
   set: (e, v) => { if (String(v) === '1') e[MARKER_FLAG] = 1; },
 });
@@ -428,11 +429,11 @@ export function runAndReport(ed, only = null, { markers = null, tag = null } = {
       changes.push(...mc);
     } catch (err) { console.warn('Acil işaretleyiciler', err); }
   }
-  if (changes.length) doc.commit(tag?.changes?.length ? `${tag.label} (${tag.changes.length})` : 'Acil denetim işaretleri', changes);
+  if (changes.length) doc.commit(tag?.changes?.length ? `${tag.label} (${tag.changes.length})` : t('Acil denetim işaretleri'), changes);
   const nErr = res.findings.filter((f) => f.severity === 'error').length;
   const nWarn = res.findings.filter((f) => f.severity === 'warning').length;
   const lines = res.results.map(summaryLine).filter(Boolean);
-  say(ed, `EN 1838: ${res.nLum} acil armatür · ${lines.length} alan/yol · ${nErr} hata, ${nWarn} uyarı${res.issues.length ? ` · ${res.issues.length} not` : ''}${lines.length ? ' — ' + lines.slice(0, 2).join(' | ') : ''}`, nErr > 0);
+  say(ed, t('EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}', { nLum: res.nLum, n: lines.length, nErr, nWarn, v: res.issues.length ? t(' · {n} not', { n: res.issues.length }) : '', v2: lines.length ? ' — ' + lines.slice(0, 2).join(' | ') : '' }), nErr > 0);
   refreshRules();
   return res;
 }
@@ -440,22 +441,22 @@ export function runAndReport(ed, only = null, { markers = null, tag = null } = {
 /** Komut çekirdekleri (diyalogsuz; testler ve LISP için) */
 export function cmdRoute(ed, ids, { width, name = '' } = {}) {
   const w = +String(width).replace(',', '.');
-  if (!(w > 0 && w <= 100)) throw new Error('Kaçış yolu genişliği 0 < w ≤ 100 m olmalı');
-  const tag = { ...tagChanges(ed.doc, ids, { k: 'route', w, ad: name }), label: 'Kaçış yolu' };
+  if (!(w > 0 && w <= 100)) throw new Error(t('Kaçış yolu genişliği 0 < w ≤ 100 m olmalı'));
+  const tag = { ...tagChanges(ed.doc, ids, { k: 'route', w, ad: name }), label: t('Kaçış yolu') };
   docState(ed.doc).params.width = w;
   return { n: tag.changes.length, res: runAndReport(ed, ['route', 'lum', 'signs'], { tag }) };
 }
 export function cmdArea(ed, ids, kind, { Etask, wp, name = '' } = {}) {
   const tag = kind === 'highrisk' ? { k: 'highrisk', Et: +String(Etask).replace(',', '.'), wp: +String(wp ?? '').replace(',', '.'), ad: name } : { k: 'antipanic', ad: name };
-  if (kind === 'highrisk' && !(tag.Et > 0)) throw new Error('E_görev > 0 lx olmalı');
+  if (kind === 'highrisk' && !(tag.Et > 0)) throw new Error(t('E_görev > 0 lx olmalı'));
   if (kind === 'highrisk' && !(tag.wp >= 0)) delete tag.wp;
   const tc = { ...tagChanges(ed.doc, ids, tag), label: TAG_KINDS[kind] };
   if (kind === 'highrisk') { docState(ed.doc).params.Etask = tag.Et; if (tag.wp != null) docState(ed.doc).params.wp = tag.wp; }
   return { n: tc.changes.length, res: runAndReport(ed, [kind, 'lum'], { tag: tc }) };
 }
 export function cmdEmphasis(ed, ids, { kind, az = '' } = {}) {
-  if (!(kind in EMPHASIS_KINDS)) throw new Error('Bilinmeyen vurgu noktası türü');
-  const tag = { ...tagChanges(ed.doc, ids, { k: 'emphasis', t: kind, az }), label: 'Vurgu noktası' };
+  if (!(kind in EMPHASIS_KINDS)) throw new Error(t('Bilinmeyen vurgu noktası türü'));
+  const tag = { ...tagChanges(ed.doc, ids, { k: 'emphasis', t: kind, az }), label: t('Vurgu noktası') };
   return { n: tag.changes.length, res: runAndReport(ed, ['emphasis'], { tag }) };
 }
 export function cmdSigns(ed, ids, { h, illum } = {}) {
@@ -463,8 +464,8 @@ export function cmdSigns(ed, ids, { h, illum } = {}) {
   let tag = null;
   if (ids.length) {
     const hh = +String(h ?? P.signH).replace(',', '.');
-    if (!(hh > 0 && hh <= 10)) throw new Error('İşaret yüksekliği 0 < h ≤ 10 m olmalı');
-    tag = { ...tagChanges(ed.doc, ids, { k: 'sign', h: hh, il: illum === 'dis' ? 'dis' : 'ic' }), label: 'Güvenlik işareti' };
+    if (!(hh > 0 && hh <= 10)) throw new Error(t('İşaret yüksekliği 0 < h ≤ 10 m olmalı'));
+    tag = { ...tagChanges(ed.doc, ids, { k: 'sign', h: hh, il: illum === 'dis' ? 'dis' : 'ic' }), label: t('Güvenlik işareti') };
     P.signH = hh; P.signIllum = illum === 'dis' ? 'dis' : 'ic';
   }
   return runAndReport(ed, ['signs', 'emphasis'], { tag });
@@ -478,7 +479,7 @@ function formDialog(title, fields, note = '') {
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 280px 1fr' });
     for (const fd of fields) {
       const el = fd.type === 'select'
-        ? h('select', {}, ...fd.options.map(([v, t]) => h('option', { value: v, selected: String(fd.value) === String(v) }, t)))
+        ? h('select', {}, ...fd.options.map(([v, tl]) => h('option', { value: v, selected: String(fd.value) === String(v) }, tl)))
         : h('input', { type: 'text', value: fd.value ?? '', placeholder: fd.placeholder || '' });
       inputs[fd.key] = el;
       g.append(h('label', {}, fd.label), el);
@@ -486,57 +487,57 @@ function formDialog(title, fields, note = '') {
     const ok = () => { const o = {}; for (const [k, el] of Object.entries(inputs)) o[k] = el.value; resolve(o); close(); };
     f.append(h('h2', {}, title), g, note ? h('p', { class: 'note' }, note) : '',
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, 'Tamam')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, t('Tamam'))));
   });
 }
 function guard(ed, fn) {
   return Promise.resolve().then(fn).catch((err) => { console.error(err); say(ed, `EN 1838: ${err.message}`, true); });
 }
-const NOTE = `${DISCLAIMER} Sınırlar src/rules/en1838.json (EN 1838:2013 değerleri; 2024 farkları doğrulanmalı) — ACILKURAL ile kendi tablonuzu yükleyin.`;
+const NOTE = t('{DISCLAIMER} Sınırlar src/rules/en1838.json (EN 1838:2013 değerleri; 2024 farkları doğrulanmalı) — ACILKURAL ile kendi tablonuzu yükleyin.', { DISCLAIMER });
 
 registerCommand(['KACISYOLU', 'KAÇIŞYOLU', 'ESCAPEROUTE', 'EMROUTE'], 'em_route');
 registerAction('em_route', (ed) => guard(ed, async () => {
   const ids = selIds(ed, isLineish);
-  if (!ids.length) { say(ed, 'KACISYOLU: kaçış yolunun merkez hattını (polyline / çizgi) seçin', true); return; }
+  if (!ids.length) { say(ed, t('KACISYOLU: kaçış yolunun merkez hattını (polyline / çizgi) seçin'), true); return; }
   const P = docState(ed.doc).params;
-  const v = await formDialog('Kaçış yolu (EN 1838 4.2)', [
-    { key: 'width', label: 'Yol genişliği w [m] (> 2 m: şeritlere bölünür)', value: P.width },
-    { key: 'name', label: 'Ad (isteğe bağlı)', value: '' },
-  ], `Merkez hattında Emin ≥ ${activeRules(ed.doc).kacis_yolu.merkez_min_lx} lx, orta bantta ≥ ${activeRules(ed.doc).kacis_yolu.bant_min_lx} lx, Emax/Emin ≤ ${activeRules(ed.doc).kacis_yolu.oran_max}. ${NOTE}`);
+  const v = await formDialog(t('Kaçış yolu (EN 1838 4.2)'), [
+    { key: 'width', label: t('Yol genişliği w [m] (> 2 m: şeritlere bölünür)'), value: P.width },
+    { key: 'name', label: t('Ad (isteğe bağlı)'), value: '' },
+  ], t('Merkez hattında Emin ≥ {v} lx, orta bantta ≥ {v2} lx, Emax/Emin ≤ {v3}. {NOTE}', { v: activeRules(ed.doc).kacis_yolu.merkez_min_lx, v2: activeRules(ed.doc).kacis_yolu.bant_min_lx, v3: activeRules(ed.doc).kacis_yolu.oran_max, NOTE }));
   if (v) cmdRoute(ed, ids, v);
 }), { needsSel: true });
 
 registerCommand(['ANTIPANIK', 'ANTİPANİK', 'ANTIPANIC', 'OPENAREA'], 'em_antipanic');
 registerAction('em_antipanic', (ed) => guard(ed, async () => {
   const ids = selIds(ed, isClosedPoly);
-  if (!ids.length) { say(ed, 'ANTIPANIK: alanı veren kapalı polyline seçin', true); return; }
-  const v = await formDialog('Anti-panik (açık) alan (EN 1838 4.3)', [{ key: 'name', label: 'Ad (isteğe bağlı)', value: '' }],
-    `0,5 m kenar bandı dışında zeminde Emin ≥ ${activeRules(ed.doc).antipanik.min_lx} lx, Emax/Emin ≤ ${activeRules(ed.doc).antipanik.oran_max}. Izgara EN 12464-1'den ödünç alınır (EN 1838 ızgara tanımlamaz). ${NOTE}`);
+  if (!ids.length) { say(ed, t('ANTIPANIK: alanı veren kapalı polyline seçin'), true); return; }
+  const v = await formDialog(t('Anti-panik (açık) alan (EN 1838 4.3)'), [{ key: 'name', label: t('Ad (isteğe bağlı)'), value: '' }],
+    t('0,5 m kenar bandı dışında zeminde Emin ≥ {v} lx, Emax/Emin ≤ {v2}. Izgara EN 12464-1\'den ödünç alınır (EN 1838 ızgara tanımlamaz). {NOTE}', { v: activeRules(ed.doc).antipanik.min_lx, v2: activeRules(ed.doc).antipanik.oran_max, NOTE }));
   if (v) cmdArea(ed, ids, 'antipanic', v);
 }), { needsSel: true });
 
 registerCommand(['YUKSEKRISK', 'YÜKSEKRİSK', 'HIGHRISK'], 'em_highrisk');
 registerAction('em_highrisk', (ed) => guard(ed, async () => {
   const ids = selIds(ed, isClosedPoly);
-  if (!ids.length) { say(ed, 'YUKSEKRISK: görev alanını veren kapalı polyline seçin', true); return; }
+  if (!ids.length) { say(ed, t('YUKSEKRISK: görev alanını veren kapalı polyline seçin'), true); return; }
   const P = docState(ed.doc).params, R = activeRules(ed.doc).yuksek_risk;
-  const v = await formDialog('Yüksek riskli görev alanı (EN 1838 4.4)', [
-    { key: 'Etask', label: 'Görevin gerekli bakımlı aydınlık düzeyi E_görev [lx]', value: P.Etask },
-    { key: 'wp', label: 'Görev düzlemi yüksekliği [m]', value: P.wp },
-    { key: 'name', label: 'Ad (isteğe bağlı)', value: '' },
-  ], `Gerekli: max(${R.oran_gorev * 100} % · E_görev; ${R.min_lx} lx), ${R.uo_tanim === 'ort' ? 'U0 = Emin/Ē' : 'Emin/Emax'} ≥ ${R.uo_min} (tanım doğrulanmadı), tepki ${R.tepki_s} s. ${NOTE}`);
+  const v = await formDialog(t('Yüksek riskli görev alanı (EN 1838 4.4)'), [
+    { key: 'Etask', label: t('Görevin gerekli bakımlı aydınlık düzeyi E_görev [lx]'), value: P.Etask },
+    { key: 'wp', label: t('Görev düzlemi yüksekliği [m]'), value: P.wp },
+    { key: 'name', label: t('Ad (isteğe bağlı)'), value: '' },
+  ], t('Gerekli: max({oran_gorev} % · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('U0 = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
   if (v) cmdArea(ed, ids, 'highrisk', v);
 }), { needsSel: true });
 
 registerCommand(['VURGUNOKTA', 'VURGUNOKTASI', 'EMPOINT'], 'em_point');
 registerAction('em_point', (ed) => guard(ed, async () => {
   const ids = selIds(ed, (e) => e?.type === 'INSERT');
-  if (!ids.length) { say(ed, 'VURGUNOKTA: noktayı gösteren blokları (yangın dolabı, alarm butonu, çıkış …) seçin', true); return; }
-  const v = await formDialog('Vurgu noktası (EN 1838 4.1)', [
-    { key: 'kind', label: 'Tür', value: 'yangin', type: 'select', options: Object.entries(EMPHASIS_KINDS) },
-    { key: 'az', label: 'Ekipman yüzünün baktığı yön [°] (boş: ekleme dönüşü − 90°, işaretlerle aynı)', value: '' },
-  ], `Noktaya ≤ ${activeRules(ed.doc).vurgu.mesafe_max_m} m yatay uzaklıkta acil armatür; ekipman noktasında ≥ ${activeRules(ed.doc).vurgu.ekipman_min_lx} lx. ${NOTE}`);
+  if (!ids.length) { say(ed, t('VURGUNOKTA: noktayı gösteren blokları (yangın dolabı, alarm butonu, çıkış …) seçin'), true); return; }
+  const v = await formDialog(t('Vurgu noktası (EN 1838 4.1)'), [
+    { key: 'kind', label: t('Tür'), value: 'yangin', type: 'select', options: Object.entries(EMPHASIS_KINDS) },
+    { key: 'az', label: t('Ekipman yüzünün baktığı yön [°] (boş: ekleme dönüşü − 90°, işaretlerle aynı)'), value: '' },
+  ], t('Noktaya ≤ {v} m yatay uzaklıkta acil armatür; ekipman noktasında ≥ {v2} lx. {NOTE}', { v: activeRules(ed.doc).vurgu.mesafe_max_m, v2: activeRules(ed.doc).vurgu.ekipman_min_lx, NOTE }));
   if (v) cmdEmphasis(ed, ids, v);
 }));
 
@@ -545,14 +546,14 @@ registerAction('em_signs', (ed) => guard(ed, async () => {
   const ids = selIds(ed, (e) => e?.type === 'INSERT');
   const P = docState(ed.doc).params, S = activeRules(ed.doc).isaret;
   if (!ids.length) { cmdSigns(ed, []); return; }
-  const v = await formDialog('Güvenlik işaretleri (EN 1838 5)', [
-    { key: 'h', label: 'İşaret (piktogram) yüksekliği h [m]', value: P.signH },
-    { key: 'illum', label: 'Aydınlatma', value: P.signIllum, type: 'select', options: [['ic', `İçten aydınlatmalı (Z = ${S.z_ic})`], ['dis', `Dıştan aydınlatmalı (Z = ${S.z_dis})`]] },
-  ], `Görüş mesafesi d = Z · h; seçili bloklar işaret olarak etiketlenir ve her kaçış yolu merkez hattının işaretlerce görülüp görülmediği denetlenir (duvar katmanları: ${P.wallLayers}). ${NOTE}`);
+  const v = await formDialog(t('Güvenlik işaretleri (EN 1838 5)'), [
+    { key: 'h', label: t('İşaret (piktogram) yüksekliği h [m]'), value: P.signH },
+    { key: 'illum', label: t('Aydınlatma'), value: P.signIllum, type: 'select', options: [['ic', t('İçten aydınlatmalı (Z = {z_ic})', { z_ic: S.z_ic })], ['dis', t('Dıştan aydınlatmalı (Z = {z_dis})', { z_dis: S.z_dis })]] },
+  ], t('Görüş mesafesi d = Z · h; seçili bloklar işaret olarak etiketlenir ve her kaçış yolu merkez hattının işaretlerce görülüp görülmediği denetlenir (duvar katmanları: {wallLayers}). {NOTE}', { wallLayers: P.wallLayers, NOTE }));
   if (v) {
     cmdSigns(ed, ids, v);
     const d = signDistance(+String(v.h).replace(',', '.'), v.illum, activeRules(ed.doc));
-    say(ed, `İşaret görüş mesafesi d = ${fmtTr(d, 1)} m (${ids.length} işaret)`);
+    say(ed, t('İşaret görüş mesafesi d = {d} m ({n} işaret)', { d: fmtTr(d, 1), n: ids.length }));
   }
 }));
 
@@ -562,9 +563,9 @@ registerAction('em_check', (ed) => guard(ed, () => { const res = runAndReport(ed
 registerCommand(['ACILETIKETSIL', 'ACİLETİKETSİL', 'EMUNTAG'], 'em_untag');
 registerAction('em_untag', (ed) => {
   const ids = selIds(ed, (e) => e?._acil);
-  if (!ids.length) { say(ed, 'Seçimde acil etiketi olan nesne yok', true); return; }
-  tagEntities(ed.doc, ids, null, 'Acil etiketi kaldırıldı');
-  say(ed, `${ids.length} nesnenin acil etiketi kaldırıldı`);
+  if (!ids.length) { say(ed, t('Seçimde acil etiketi olan nesne yok'), true); return; }
+  tagEntities(ed.doc, ids, null, t('Acil etiketi kaldırıldı'));
+  say(ed, t('{n} nesnenin acil etiketi kaldırıldı', { n: ids.length }));
 }, { needsSel: true });
 
 registerCommand(['ACILTIP', 'ACİLTİP', 'EMTYPE'], 'em_type');
@@ -572,9 +573,9 @@ registerAction('em_type', (ed) => guard(ed, () => typeDialog(ed)));
 registerCommand(['ACILKURAL', 'ACİLKURAL', 'EMRULES'], 'em_rules');
 registerAction('em_rules', (ed) => guard(ed, () => rulesDialog(ed)));
 
-registerMenuItem({ label: 'Acil aydınlatma — kaçış yolu (EN 1838) — KACISYOLU', kbd: 'KACISYOLU', run: () => getHost().editor.run('em_route') });
-registerMenuItem({ label: 'Acil aydınlatma — denetim (EN 1838) — ACILDENETIM', kbd: 'ACILDENETIM', run: () => getHost().editor.run('em_check') });
-registerMenuItem({ label: 'Acil armatür tipleri (Φ acil, BLF, süre) — ACILTIP', kbd: 'ACILTIP', run: () => getHost().editor.run('em_type') });
+registerMenuItem({ label: t('Acil aydınlatma — kaçış yolu (EN 1838) — KACISYOLU'), kbd: 'KACISYOLU', run: () => getHost().editor.run('em_route') });
+registerMenuItem({ label: t('Acil aydınlatma — denetim (EN 1838) — ACILDENETIM'), kbd: 'ACILDENETIM', run: () => getHost().editor.run('em_check') });
+registerMenuItem({ label: t('Acil armatür tipleri (Φ acil, BLF, süre) — ACILTIP'), kbd: 'ACILTIP', run: () => getHost().editor.run('em_type') });
 
 // ---------------------------------------------------------------- diyaloglar
 
@@ -584,14 +585,14 @@ function resultDialog(res) {
   const glare = res.results.filter((r) => r.kind === 'glare');
   return H.openDlg((f, resolve, close) => {
     f.append(
-      h('h2', {}, 'EN 1838 acil aydınlatma denetimi'),
-      h('div', {}, `${res.nLum} acil armatür; ${res.findings.length} bulgu (MESAJLAR paletinde de listelenir).`),
-      ...rows.map((t) => h('div', { class: t.includes('✗') ? 'bad' : '' }, t)),
-      ...glare.map((g) => h('div', { class: g.ok ? '' : 'bad' }, `Kamaşma: tip ${g.typeId}, h ${fmtTr(g.h)} m, Imax(${res.rules.kamasma.gamma_min}–${res.rules.kamasma.gamma_max}°) ${fmtTr(g.Imax, 0)} / ${fmtTr(g.limit, 0)} cd ${g.ok ? '✓' : '✗'}`)),
+      h('h2', {}, t('EN 1838 acil aydınlatma denetimi')),
+      h('div', {}, t('{nLum} acil armatür; {n} bulgu (MESAJLAR paletinde de listelenir).', { nLum: res.nLum, n: res.findings.length })),
+      ...rows.map((tl) => h('div', { class: tl.includes('✗') ? 'bad' : '' }, tl)),
+      ...glare.map((g) => h('div', { class: g.ok ? '' : 'bad' }, t('Kamaşma: tip {typeId}, h {h} m, Imax({gamma_min}–{gamma_max}°) {Imax} / {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), gamma_min: res.rules.kamasma.gamma_min, gamma_max: res.rules.kamasma.gamma_max, Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: g.ok ? '✓' : '✗' }))),
       ...res.findings.filter((x) => x.severity !== 'error' && !/^EM\.(KACIS|ANTIPANIK|YR)/.test(x.code)).slice(0, 30).map((x) => h('div', { class: 'muted' }, `• ${x.message}`)),
-      ...res.issues.slice(0, 20).map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-      h('p', { class: 'note' }, `Kabuller: ${DISCLAIMER} MF ${fmtTr(docState(modelDoc(H)).params.MF)}; Φ_acil = Φ_anma · BLF ya da üreticinin acil akısı. Sınır tablosu: ${res.rules.surum}.`),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, 'Kapat')));
+      ...res.issues.slice(0, 20).map((tl) => h('div', { class: 'muted' }, `⚠ ${tl}`)),
+      h('p', { class: 'note' }, t('Kabuller: {DISCLAIMER} MF {v}; Φ_acil = Φ_anma · BLF ya da üreticinin acil akısı. Sınır tablosu: {surum}.', { DISCLAIMER, v: fmtTr(docState(modelDoc(H)).params.MF), surum: res.rules.surum })),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }
 
@@ -610,7 +611,7 @@ async function typeDialog(ed) {
         st.recs[T.id] = normEmergency(cur); markDirty(doc);
       } });
       const sel = (k, opts) => h('select', { onchange: (e) => { st.recs[T.id] = normEmergency({ ...(st.recs[T.id] || {}), [k]: e.target.value }); markDirty(doc); } },
-        ...Object.entries(opts).map(([v, t]) => h('option', { value: v, selected: (rec[k] || (k === 'mode' ? 'non-maintained' : 'self')) === v }, t)));
+        ...Object.entries(opts).map(([v, tl]) => h('option', { value: v, selected: (rec[k] || (k === 'mode' ? 'non-maintained' : 'self')) === v }, tl)));
       return h('tr', {},
         h('td', {}, T.id), h('td', {}, T.sample ? SAMPLE_LABEL : (T.ph?.info?.lumName || T.file || '')),
         h('td', {}, inp('emFlux', T.sample ? String(P.sampleFlux) : 'lm')), h('td', {}, inp('blf', '0…1')), h('td', {}, inp('durationMin', '60')),
@@ -618,19 +619,19 @@ async function typeDialog(ed) {
     });
     const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : +v; Object.assign(P, cleanParams(P)); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
     const defSel = h('select', { onchange: (e) => { P.defType = e.target.value; markDirty(doc); } },
-      h('option', { value: '', selected: !P.defType }, `(${SAMPLE_ID} — kurgusal örnek)`), ...types.filter((t) => !t.sample).map((t) => h('option', { value: t.id, selected: P.defType === t.id }, t.id)));
+      h('option', { value: '', selected: !P.defType }, t('({SAMPLE_ID} — kurgusal örnek)', { SAMPLE_ID })), ...types.filter((tl) => !tl.sample).map((tl) => h('option', { value: tl.id, selected: P.defType === tl.id }, tl.id)));
     const eqSel = h('select', { onchange: (e) => { P.equipMeasure = e.target.value; markDirty(doc); } },
-      ...[['', 'tablodan'], ['Eh', 'Eh — yatay (zemin, 2013)'], ['Ev', 'Ev — düşey (ekipman yüzü, 2024 — doğrulanmadı)']].map(([v, t]) => h('option', { value: v, selected: P.equipMeasure === v }, t)));
+      ...[['', 'tablodan'], ['Eh', t('Eh — yatay (zemin, 2013)')], ['Ev', t('Ev — düşey (ekipman yüzü, 2024 — doğrulanmadı)')]].map(([v, tl]) => h('option', { value: v, selected: P.equipMeasure === v }, tl)));
     f.append(
-      h('h2', {}, 'Acil armatür tipleri ve ayarlar (EN 1838)'),
-      h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...['Kod', 'Armatür', 'Φ acil lm', 'BLF', 'Süre dk', 'İşletme', 'Besleme'].map((t) => h('th', {}, t))), ...rowsEls),
-      h('div', { class: 'muted' }, 'Tipler FOTOMETRI komutundaki fotometri kütüphanesinden gelir. Φ acil (üreticinin acil akısı) verilirse BLF yerine kullanılır; ikisi de boşsa anma akısının tamamı kullanılır ve bulgu üretilir.'),
-      h('div', { class: 'row' }, h('label', {}, 'Tipi çözülemeyen acil armatür '), defSel),
-      num('MF', 'Bakım faktörü MF'), num('Hm', 'Varsayılan montaj yüksekliği [m]'), num('step', 'Kaçış yolu örnek aralığı [m]'), num('spacing', "Alan ızgarası [m] ('auto': EN 12464-1'den)"),
-      num('sampleFlux', 'Örnek tip acil akısı [lm]'), num('requiredMin', 'Gerekli süre [dk]'),
-      h('div', { class: 'row' }, h('label', {}, 'Ekipman noktası ölçüsü '), eqSel),
+      h('h2', {}, t('Acil armatür tipleri ve ayarlar (EN 1838)')),
+      h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Kod'), t('Armatür'), t('Φ acil lm'), 'BLF', t('Süre dk'), t('İşletme'), t('Besleme')].map((tl) => h('th', {}, tl))), ...rowsEls),
+      h('div', { class: 'muted' }, t('Tipler FOTOMETRI komutundaki fotometri kütüphanesinden gelir. Φ acil (üreticinin acil akısı) verilirse BLF yerine kullanılır; ikisi de boşsa anma akısının tamamı kullanılır ve bulgu üretilir.')),
+      h('div', { class: 'row' }, h('label', {}, t('Tipi çözülemeyen acil armatür ')), defSel),
+      num('MF', t('Bakım faktörü MF')), num('Hm', t('Varsayılan montaj yüksekliği [m]')), num('step', t('Kaçış yolu örnek aralığı [m]')), num('spacing', t("Alan ızgarası [m] ('auto': EN 12464-1'den)")),
+      num('sampleFlux', t('Örnek tip acil akısı [lm]')), num('requiredMin', t('Gerekli süre [dk]')),
+      h('div', { class: 'row' }, h('label', {}, t('Ekipman noktası ölçüsü ')), eqSel),
       h('p', { class: 'note' }, `MF: ${DEFAULT_RULES.genel.bakim_faktoru.not}`),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); refreshRules(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); refreshRules(); } }, t('Kapat'))));
   });
 }
 
@@ -639,24 +640,24 @@ async function rulesDialog(ed) {
   const doc = ed?.doc || modelDoc(H);
   const st = docState(doc);
   return H.openDlg((f, resolve, close) => {
-    const status = h('div', {}, st.rules ? 'Kullanıcı tablosu etkin (varsayılanın üzerine birleştirildi).' : `Varsayılan tablo: ${DEFAULT_RULES.surum}.`);
+    const status = h('div', {}, st.rules ? t('Kullanıcı tablosu etkin (varsayılanın üzerine birleştirildi).') : t('Varsayılan tablo: {surum}.', { surum: DEFAULT_RULES.surum }));
     const load = () => {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
       i.onchange = async () => {
         const file = i.files?.[0]; if (!file) return;
         const r = setUserRules(doc, await file.text());
-        status.textContent = r.ok ? 'Kullanıcı tablosu yüklendi.' : `Yüklenemedi: ${r.errors.slice(0, 3).join('; ')}`;
+        status.textContent = r.ok ? t('Kullanıcı tablosu yüklendi.') : t('Yüklenemedi: {v}', { v: r.errors.slice(0, 3).join('; ') });
       };
       i.click();
     };
-    f.append(h('h2', {}, 'EN 1838 sınır tablosu'), status,
-      h('p', { class: 'note' }, 'Gömülü değerler doğrulanmamıştır (kullanici_dogruladi: false). Lisanslı TS EN 1838 nüshanızla doğrulayıp değiştirdiğiniz tabloyu yükleyin; tablo .vcad dosyasında saklanır.'),
+    f.append(h('h2', {}, t('EN 1838 sınır tablosu')), status,
+      h('p', { class: 'note' }, t('Gömülü değerler doğrulanmamıştır (kullanici_dogruladi: false). Lisanslı TS EN 1838 nüshanızla doğrulayıp değiştirdiğiniz tabloyu yükleyin; tablo .vcad dosyasında saklanır.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: load }, 'JSON yükle…'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { st.rules = null; markDirty(doc); status.textContent = 'Varsayılan tabloya dönüldü.'; } }, 'Varsayılana dön'),
-        h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('en1838.json', JSON.stringify(activeRules(doc), null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, 'İndir'),
+        h('button', { class: 'btn', type: 'button', onclick: load }, t('JSON yükle…')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { st.rules = null; markDirty(doc); status.textContent = t('Varsayılan tabloya dönüldü.'); } }, t('Varsayılana dön')),
+        h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('en1838.json', JSON.stringify(activeRules(doc), null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, t('İndir')),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); refreshRules(); } }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); refreshRules(); } }, t('Kapat'))));
   });
 }
 /** Kullanıcı sınır tablosu (JSON metni) → {ok, errors} */
@@ -673,9 +674,9 @@ export function setUserRules(doc, text) {
 registerReportSection((D) => {
   const last = docState(modelDoc()).last;
   if (!last?.results?.length) return;
-  D.heading('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)', 2);
-  D.para('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ' + last.rules.surum + '.', 9);
-  for (const r of last.results) { const t = summaryLine(r); if (t) D.para(t, 8.5); }
-  for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(`Kamaşma: tip ${g.typeId}, h ${fmtTr(g.h)} m — Imax ${fmtTr(g.Imax, 0)} cd / sınır ${fmtTr(g.limit, 0)} cd ${g.ok ? '✓' : '✗'}`, 8.5);
-  D.para('Not: ' + DISCLAIMER, 8.5, { color: '0.3 0.3 0.35' });
+  D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
+  D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + last.rules.surum + '.', 9);
+  for (const r of last.results) { const tl = summaryLine(r); if (tl) D.para(tl, 8.5); }
+  for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: g.ok ? '✓' : '✗' }), 8.5);
+  D.para(tOut('Not: ') + DISCLAIMER, 8.5, { color: '0.3 0.3 0.35' });
 });
