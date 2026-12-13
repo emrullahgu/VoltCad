@@ -16,7 +16,7 @@ import {
 } from '../fields.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.fields';
 /** Kullanıcı ayarları: display (FIELDDISPLAY), mask (FIELDEVAL), syntax (yeni kodların sözdizimi) */
@@ -209,7 +209,7 @@ registerAction('updatefield', (ed) => {
   if (changes.length) doc.commit(t('Alanları güncelle'), changes);
   if (!sel.length) runUpdate('manual'); // diğer alanlar (model / paftalar)
   ed.r.request();
-  msg(n ? t('{n} alan güncellendi{v}{v2}', { n, v: changes.length ? t(' ({n} nesnede değer değişti)', { n: changes.length }) : '', v2: bad ? t(' — {bad} alan değerlendirilemedi ({BAD})', { bad, BAD }) : '' }) : t('Güncellenecek alan yok'), !n);
+  msg(n ? tn('{n} alan güncellendi{v}{v2}', n, { v: changes.length ? tn(' ({n} nesnede değer değişti)', changes.length) : '', v2: bad ? tn(' — {bad} alan değerlendirilemedi ({BAD})', bad, { bad, BAD }) : '' }) : t('Güncellenecek alan yok'), !n);
 });
 
 registerCommand(['FIELDTOTEXT', 'ALANIMETNECEVIR', 'ALANKALDIR'], 'fieldtotext');
@@ -219,7 +219,7 @@ registerAction('fieldtotext', (ed) => {
   if (!ids.length) { msg(t('Seçimde alan yok'), true); return; }
   let n = 0;
   doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; n++; } });
-  msg(t('{n} alan düz metne çevrildi', { n }));
+  msg(tn('{n} alan düz metne çevrildi', n));
 }, { needsSel: true });
 
 // ------------------------------------------------------------------ FIELDDISPLAY / FIELDEVAL / REGEN
@@ -260,7 +260,7 @@ registerAction('regen', (ed) => {
   for (const d of docs) for (const it of d.items.values()) d._build(it);
   const rep = runUpdate('regen');
   ed.r.request();
-  msg(t('Çizim yeniden oluşturuldu{v}', { v: rep?.fields ? t(' — {fields} alan{v}', { fields: rep.fields, v: (fieldPrefs.mask & EVAL_BITS.regen) ? '' : t(' (FIELDEVAL: yeniden oluşturmada güncelleme kapalı)') }) : '' }));
+  msg(t('Çizim yeniden oluşturuldu{v}', { v: rep?.fields ? tn(' — {fields} alan{v}', rep.fields, { fields: rep.fields, v: (fieldPrefs.mask & EVAL_BITS.regen) ? '' : t(' (FIELDEVAL: yeniden oluşturmada güncelleme kapalı)') }) : '' }));
 });
 
 // ------------------------------------------------------------------ DWGPROPS: proje bilgileri + özel özellikler
@@ -285,7 +285,7 @@ function propsDialog() {
       H.saveProject?.();
       resolve(true); close();
       const rep = runUpdate('manual');
-      msg(t('Çizim özellikleri kaydedildi{v}', { v: rep?.changed ? t(' — {changed} alan güncellendi', { changed: rep.changed }) : '' }));
+      msg(t('Çizim özellikleri kaydedildi{v}', { v: rep?.changed ? tn(' — {changed} alan güncellendi', rep.changed, { changed: rep.changed }) : '' }));
     };
     f.append(h('h2', {}, t('Çizim özellikleri (DWGPROPS)')),
       h('div', { class: 'section-title' }, t('Proje bilgileri (antet ve hesap raporu ile ortak)')), ...metaIn.map((x) => x[2]),

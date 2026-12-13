@@ -13,7 +13,7 @@ import { gapTolOption, gapTolEnter } from './gaptol.js';
 import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 /** Sayı biçimi (tr-TR, üstel gösterim yok): 23.497.345,175 */
@@ -108,7 +108,7 @@ export function boundaryTool(ed) {
   const tool = {
     prompt: '',
     refresh() {
-      tool.prompt = t('SINIR (BO) [ada algılama: {v}] — İç noktaya tıklayın ({n} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı ({v2}) · Enter: oluştur', { v: geomSettings.islands ? t('AÇIK') : t('KAPALI'), n: picks.length, v2: fmt(getSysvar('HPGAPTOL', 0), 6) });
+      tool.prompt = tn('SINIR (BO) [ada algılama: {v}] — İç noktaya tıklayın ({n} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı ({v2}) · Enter: oluştur', picks.length, { v: geomSettings.islands ? t('AÇIK') : t('KAPALI'), v2: fmt(getSysvar('HPGAPTOL', 0), 6) });
       ed.setPrompt(tool.prompt);
     },
     onPoint(p) {
@@ -117,7 +117,7 @@ export function boundaryTool(ed) {
       if (!reg) { msg(ed, t('Kapalı sınır bulunamadı (bölge kapalı olmalı{v})', { v: getSysvar('HPGAPTOL', 0) > 0 ? t(' veya açıklıklar HPGAPTOL = {v} değerinden küçük olmalı', { v: fmt(getSysvar('HPGAPTOL', 0), 6) }) : t('; açıklıklar için T ile boşluk toleransı verin') }), true); return; }
       if (picks.some((q) => sameRing(q.region.outer, reg.outer))) { msg(ed, t('Bu bölge zaten seçildi')); return; }
       picks.push({ p, region: reg });
-      msg(ed, t('Bölge {n}: net alan {value}{v}{v2}{v3}', { n: picks.length, value: areaText(ed, regionPolylines(reg, { arcs: geomSettings.arcs }).area), v: reg.islands.length ? t(' ({n} ada düşüldü)', { n: reg.islands.length }) : '', v2: reg.bridges?.length ? t(' — {n} boşluk köprülendi', { n: reg.bridges.length }) : '', v3: reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : '' }));
+      msg(ed, t('Bölge {n}: net alan {value}{v}{v2}{v3}', { n: picks.length, value: areaText(ed, regionPolylines(reg, { arcs: geomSettings.arcs }).area), v: reg.islands.length ? tn(' ({n} ada düşüldü)', reg.islands.length) : '', v2: reg.bridges?.length ? tn(' — {n} boşluk köprülendi', reg.bridges.length) : '', v3: reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : '' }));
       tool.refresh();
     },
     onValue(s) {
@@ -151,8 +151,8 @@ export function boundaryTool(ed) {
         }
         net += pl.area;
       }
-      ed.doc.addEntities(t('Sınır (BOUNDARY) — {n} polyline', { n: ents.length }), ents);
-      ed.finishTool(t('BOUNDARY: {v} sınır{v2} polyline oluşturuldu — net alan {value}', { v: ents.length - nIsl, v2: nIsl ? t(' + {n} ada', { n: nIsl }) : '', value: areaText(ed, net) }));
+      ed.doc.addEntities(tn('Sınır (BOUNDARY) — {n} polyline', ents.length), ents);
+      ed.finishTool(tn('BOUNDARY: {v} sınır{v2} polyline oluşturuldu — net alan {value}', ents.length - nIsl, { v: ents.length - nIsl, v2: nIsl ? tn(' + {n} ada', nIsl) : '', value: areaText(ed, net) }));
     },
     preview(ctx, r) {
       ctx.save();
@@ -233,7 +233,7 @@ export function wipeoutTool(ed) {
       const changes = [{ id: newId(), before: null, after: w }];
       if (eraseId != null) changes.push({ id: eraseId, before: clone(ed.doc.items.get(eraseId).e), after: null });
       ed.doc.commit('Wipeout', changes);
-      ed.finishTool(t('Wipeout oluşturuldu ({n} köşe{v}) — altında kalan nesneler çizim sırasına göre örtülür', { n: points.length, v: eraseId != null ? t(', polyline silindi') : '' }));
+      ed.finishTool(tn('Wipeout oluşturuldu ({n} köşe{v}) — altında kalan nesneler çizim sırasına göre örtülür', points.length, { v: eraseId != null ? t(', polyline silindi') : '' }));
       return true;
     },
     onPoint(p) {
@@ -255,7 +255,7 @@ export function wipeoutTool(ed) {
         if (/^(A|AC|ACIK|ON)$/.test(v) || /^(K|KAPA|KAPALI|OFF)$/.test(v)) {
           const on = /^(A|AC|ACIK|ON)$/.test(v);
           const n = setWipeoutFrames(ed.doc, on);
-          ed.finishTool(t('Wipeout çerçeveleri {v}{v2}', { v: on ? t('AÇIK') : t('KAPALI'), v2: n ? t(' — {n} maske güncellendi', { n }) : '' }));
+          ed.finishTool(t('Wipeout çerçeveleri {v}{v2}', { v: on ? t('AÇIK') : t('KAPALI'), v2: n ? tn(' — {n} maske güncellendi', n) : '' }));
           return true;
         }
         return false;
@@ -336,7 +336,7 @@ export function measureGeomTool(ed) {
       if (tool.pts.length < 2) { tool.refresh(); return; }
       if (tool.multi) {
         const L = pathLength(tool.pts), di = distanceInfo(tool.pts[tool.pts.length - 2], p, ucsRot(ed));
-        tool.show([t('Toplam uzunluk: {value} ({v} parça)', { value: lenText(ed, L), v: tool.pts.length - 1 }), t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: fmt(di.angle, 2) })], { pts: [...tool.pts], at: p });
+        tool.show([tn('Toplam uzunluk: {value} ({v} parça)', tool.pts.length - 1, { value: lenText(ed, L), v: tool.pts.length - 1 }), t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: fmt(di.angle, 2) })], { pts: [...tool.pts], at: p });
         tool.refresh(); return;
       }
       const a = tool.pts[0], di = distanceInfo(a, p, ucsRot(ed));
@@ -405,7 +405,7 @@ export function measureGeomTool(ed) {
       if (tool.areaMode) {
         total.add(A, P, tool.areaMode, label);
         tool.areaRings.push({ ring, sign: tool.areaMode });
-        lines.push(t('{v} → Toplam alan: {value} ({n} ölçüm)', { v: tool.areaMode > 0 ? t('Eklendi') : t('Çıkarıldı'), value: areaText(ed, total.total), n: total.items.length }));
+        lines.push(tn('{v} → Toplam alan: {value} ({n} ölçüm)', total.items.length, { v: tool.areaMode > 0 ? t('Eklendi') : t('Çıkarıldı'), value: areaText(ed, total.total) }));
       } else tool.areaRings = [{ ring, sign: 0 }];
       const pts = ptsOf(ring);
       tool.show(lines, { pts, closed: true, at: centroid(pts) });
@@ -413,7 +413,7 @@ export function measureGeomTool(ed) {
     areaPolygon() {
       if (tool.pts.length < 3) { msg(ed, t('Alan için en az 3 köşe gerekli'), true); return; }
       const g = polygonInfo(tool.pts);
-      tool.areaResult(g.area, g.perimeter, t('Çokgen ({n} köşe)', { n: tool.pts.length }), tool.pts.flat());
+      tool.areaResult(g.area, g.perimeter, tn('Çokgen ({n} köşe)', tool.pts.length), tool.pts.flat());
       tool.pts = []; tool.phase = 'start'; tool.refresh();
     },
     areaObject(p) {
@@ -466,7 +466,7 @@ export function measureGeomTool(ed) {
         if (tool.mode === 'area' && tool.areaMode && tool.phase !== 'start') { tool.phase = 'start'; tool.refresh(); return; }
         if (tool.mode === 'area' && tool.areaMode) { // ekle/çıkar modundan çık; toplam korunur
           tool.areaMode = 0; tool.phase = 'start';
-          msg(ed, t('Toplam alan: {value} ({n} ölçüm)', { value: areaText(ed, total.total), n: total.items.length })); tool.refresh(); return;
+          msg(ed, tn('Toplam alan: {value} ({n} ölçüm)', total.items.length, { value: areaText(ed, total.total) })); tool.refresh(); return;
         }
       }
       ed.finishTool(tool.last ? tool.last.join('  |  ') : '');
@@ -563,7 +563,7 @@ export function matchPropTool(ed) {
       if (!changes.length) { msg(ed, t('Değişen özellik yok (ayarları A ile kontrol edin)')); return 0; }
       ed.doc.commit(t('Özellik eşle ({n})', { n: changes.length }), changes);
       tool.applied += changes.length;
-      msg(ed, t('{n} nesneye uygulandı: {v}', { n: changes.length, v: MATCH_PROPS.filter((p) => used.has(p.key)).map((p) => p.short).join(', ') }));
+      msg(ed, tn('{n} nesneye uygulandı: {v}', changes.length, { v: MATCH_PROPS.filter((p) => used.has(p.key)).map((p) => p.short).join(', ') }));
       return changes.length;
     },
     onPoint(p) {
@@ -587,7 +587,7 @@ export function matchPropTool(ed) {
     },
     finish() {
       if (tool.win) { tool.win = null; tool.refresh(); return; }
-      ed.finishTool(tool.applied ? t('Özellik eşle: {applied} nesne güncellendi', { applied: tool.applied }) : '');
+      ed.finishTool(tool.applied ? tn('Özellik eşle: {applied} nesne güncellendi', tool.applied, { applied: tool.applied }) : '');
     },
     preview(ctx, r, c) {
       const srcIt = tool.src && ed.doc.items.get(tool.srcId);

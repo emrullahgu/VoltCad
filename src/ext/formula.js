@@ -13,7 +13,7 @@ import { evaluateFormula } from '../formula/deps.js';
 import { FormulaSyntaxError, foldName } from '../formula/lexer.js';
 import { isErr, ERR, errText, numToText } from '../formula/values.js';
 import { getParamValue } from '../params.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 /** Ek (Excel dışı) işlev tablosu: ızgara katmanına ve FORMUL komutuna verilir */
 export const VC_FUNCTIONS = new Map();
@@ -135,7 +135,7 @@ export function openFormulaDialog(H = getHost()) {
       h('h2', {}, t('Formül hesaplayıcı')),
       h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, t('Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;"a";"b")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.')),
       input, out,
-      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, search, h('span', { class: 'muted', style: 'font-size:12px' }, t('{n} işlev', { n: functionCatalog().length }))),
+      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, search, h('span', { class: 'muted', style: 'font-size:12px' }, tn('{n} işlev', functionCatalog().length))),
       list,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { const r = calc(); if (r.ok) { try { navigator.clipboard?.writeText(r.text); H.toast?.(t('Sonuç panoya kopyalandı')); } catch { /* pano yok */ } } } }, t('Sonucu kopyala')),

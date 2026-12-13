@@ -10,7 +10,7 @@ import { registerCommand, registerTool, registerSysvar, getSysvar, setSysvar, re
 import { normalizeGapTol, parseGapTolOption, pickRegion, HPGAPTOL_MAX } from '../gaptol.js';
 import { sym, LispError } from '../lisp.js';
 import { sysvarListText, isPattern } from '../sysvars.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.hpgaptol';
 const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
@@ -156,6 +156,6 @@ registerRingFinder((ed, p, kind) => {
   const reg = pickRegion(ed.doc, p[0], p[1], view, { gapTol: tol, mode: 'ring' });
   if (!reg || reg.tooMany) return null;
   const n = reg.bridges?.length || 0;
-  if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? t('Tarama sınırı bulundu') : t('Sınır bulundu')}${n ? t(' — {n} boşluk köprülendi (HPGAPTOL = {tol})', { n, tol: fmtNum(tol) }) : ''}${reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : ''}`);
+  if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? t('Tarama sınırı bulundu') : t('Sınır bulundu')}${n ? tn(' — {n} boşluk köprülendi (HPGAPTOL = {tol})', n, { tol: fmtNum(tol) }) : ''}${reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : ''}`);
   return reg.outer;
 });

@@ -8,7 +8,7 @@ import { qpModel } from '../qprops.js';
 import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPicks, nextGroupName, liveIds, groupDxfObserver, groupDxfFinalizer, applyLoadedGroups } from '../groups.js';
 import { ACI } from '../colors.js';
 import { isMod } from '../platform.js';
-import { t, parseNum } from '../i18n.js';
+import { t, tn, parseNum } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 // DXF 2004: gözlemci diğer eklenti yazıcılarından ÖNCE çalışmalı (her zaman false döner, yalnız konum kaydeder)
@@ -413,7 +413,7 @@ function groupCmd(ed, app) {
       try { const g = createGroup(doc, { name: name.value, desc: desc.value, unnamed: unnamed.checked, selectable: selectable.checked, ids }); resolve(g); close(); } catch (x) { err.textContent = x.message; }
     });
     f.append(h('h2', {}, t('Grup oluştur (GROUP)')),
-      h('p', { class: 'muted' }, t('{n} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004\'te (ACAD_GROUP) saklanır.', { n: ids.length })),
+      h('p', { class: 'muted' }, tn('{n} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004\'te (ACAD_GROUP) saklanır.', ids.length)),
       h('label', {}, t('Grup adı'), name), h('label', {}, t('Açıklama'), desc),
       h('label', { class: 'chk' }, unnamed, t('Adsız grup (*A1, *A2…)')),
       h('label', { class: 'chk' }, selectable, t('Seçilebilir — üyeye tıklayınca tüm grup seçilir')),
@@ -421,7 +421,7 @@ function groupCmd(ed, app) {
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'submit' }, t('Oluştur'))));
   }).then((g) => {
     if (!g) return;
-    app.message(t('"{name}" grubu oluşturuldu — {n} nesne{v}', { name: g.name, n: g.ids.length, v: state.pick ? '' : t(' (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)') }));
+    app.message(tn('"{name}" grubu oluşturuldu — {n} nesne{v}', g.ids.length, { name: g.name, v: state.pick ? '' : t(' (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)') }));
     qpRefresh(true);
   });
 }
@@ -432,7 +432,7 @@ function ungroupCmd(ed, app) {
   if (!groupsOf(doc).size) { app.message(t('Çizimde grup yok'), true); return; }
   if (ed.sel.size) {
     const n = ungroupIds(doc, [...ed.sel]);
-    if (n) app.message(t('{n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)', { n }));
+    if (n) app.message(tn('{n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)', n));
     else app.message(t('Seçili nesneler bir gruba ait değil'), true);
     qpRefresh(true);
     return;
@@ -459,7 +459,7 @@ function groupManager(ed) {
             h('button', { class: 'btn small', type: 'button', title: t('Grubun üyelerini seç'), onclick: () => {
               ed.sel.clear();
               for (const id of liveIds(doc, g)) { const it = doc.items.get(id); if (doc.isVisible(it) && !doc.isLocked(it)) ed.sel.add(id); }
-              ed.selectionChanged(); resolve(null); close(); app.message(t('"{name}": {size} nesne seçildi', { name: g.name, size: ed.sel.size }));
+              ed.selectionChanged(); resolve(null); close(); app.message(tn('"{name}": {size} nesne seçildi', ed.sel.size, { name: g.name, size: ed.sel.size }));
             } }, t('Seç')),
             h('button', { class: 'btn small danger', type: 'button', title: t('Grubu çöz (nesneler silinmez)'), onclick: () => { removeGroups(doc, [g.name], t('Grubu çöz: {name}', { name: g.name })); render(); } }, t('Çöz'))));
       }

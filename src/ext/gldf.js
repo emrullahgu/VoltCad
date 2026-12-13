@@ -15,7 +15,7 @@ import { resolveInstances, prepareInstance } from '../light/illum.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 const KEY = 'gldf';
 /** Projede saklanan geometri verisinin toplam sınırı (karakter; .vcad ve tarayıcı yerel deposu birlikte düşünülür) */
@@ -305,13 +305,13 @@ export function variantDialog(M, sourceName) {
       const res = importVariants(M, ids, { sourceName, useRatedFlux: rated.checked, withGeometry: geom.checked });
       for (const e of res.errors) H.toast(e, true);
       if (res.added.length) {
-        H.app?.message?.(t('GLDF: {n} armatür tipi eklendi ({v}){v2}', { n: res.added.length, v: res.added.map((a) => `${a.id} = ${a.name}`).join(', '), v2: res.warnings.length ? t(' — {n} uyarı', { n: res.warnings.length }) : '' }));
+        H.app?.message?.(tn('GLDF: {n} armatür tipi eklendi ({v}){v2}', res.added.length, { v: res.added.map((a) => `${a.id} = ${a.name}`).join(', '), v2: res.warnings.length ? tn(' — {n} uyarı', res.warnings.length) : '' }));
         refresh3d();
       }
       resolve(res); close();
     };
     f.append(h('h2', {}, t('GLDF içe aktar — {v}', { v: M.product.name || sourceName })),
-      h('p', { class: 'muted' }, t('{manufacturer} · biçim {formatVersion} · {n} varyant', { manufacturer: M.header.manufacturer || '—', formatVersion: M.header.formatVersion || '?', n: M.variants.length })),
+      h('p', { class: 'muted' }, tn('{manufacturer} · biçim {formatVersion} · {n} varyant', M.variants.length, { manufacturer: M.header.manufacturer || '—', formatVersion: M.header.formatVersion || '?' })),
       h('div', { class: 'row' }, all), list,
       h('label', {}, rated, t(' Φ olarak GLDF anma ışık akısını kullan (boş: fotometri dosyasındaki değer)')),
       h('br'), h('label', {}, geom, t(' L3D geometrisini projeye ekle (3B görünüm)')),
@@ -331,7 +331,7 @@ export async function importBytes(name, data) {
   if (!isZip(u8)) throw new Error(t('{name}: GLDF kabı değil (ZIP imzası yok)', { name }));
   const M = readGldf(u8);
   if (!M.variants.length) throw new Error(t('{name}: ürün varyantı yok', { name }));
-  H.app?.message?.(t('GLDF: {v} — {n} varyant okundu', { v: M.product.name || name, n: M.variants.length }));
+  H.app?.message?.(tn('GLDF: {v} — {n} varyant okundu', M.variants.length, { v: M.product.name || name }));
   return variantDialog(M, name);
 }
 
@@ -348,7 +348,7 @@ function l3dAttachDialog(name, u8) {
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           try {
             const g = attachL3d(sel.value, u8, name);
-            H.app?.message?.(t('L3D: {name} → tip {value}{v}', { name, value: sel.value, v: g.warnings.length ? t(' ({n} uyarı: {v})', { n: g.warnings.length, v: g.warnings[0] }) : '' }));
+            H.app?.message?.(t('L3D: {name} → tip {value}{v}', { name, value: sel.value, v: g.warnings.length ? tn(' ({n} uyarı: {v})', g.warnings.length, { v: g.warnings[0] }) : '' }));
             refresh3d();
             resolve(g); close();
           } catch (err) { H.toast(err.message, true); }
@@ -366,7 +366,7 @@ function infoDialog() {
     const show = h('input', { type: 'checkbox', checked: !!G.show3d, onchange: (e) => { G.show3d = e.target.checked; save(); refresh3d(); } });
     box.replaceChildren(
       h('label', {}, show, t(' 3B görünümde armatür geometrisini göster')),
-      h('div', { class: 'muted' }, t('Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)', { n: Object.keys(G.geoms).length, v: fmtN(geoChars(G) / 1000), MAX_GEO_CHARS: MAX_GEO_CHARS / 1000 })),
+      h('div', { class: 'muted' }, tn('Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)', Object.keys(G.geoms).length, { v: fmtN(geoChars(G) / 1000), MAX_GEO_CHARS: MAX_GEO_CHARS / 1000 })),
       list.length ? null : h('div', { class: 'muted' }, t('GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.')),
       ...list.map((tl) => {
         const g = tl.gldf, d = g.driver, em = g.emergency;
@@ -377,7 +377,7 @@ function infoDialog() {
           em ? h('div', {}, t('Acil durum: {behaviour}{v}{v2}{v3}{v4}', { behaviour: em.behaviour || '—', v: em.blf != null ? ` · BLF ${fmtN(em.blf, 2)}` : '', v2: em.emFlux != null ? t(' · acil akı {emFlux} lm', { emFlux: fmtN(em.emFlux) }) : '', v3: em.durations?.length ? ` · ${em.durations.map((x) => t('{hours} sa → {flux} lm', { hours: x.hours, flux: fmtN(x.flux) })).join(', ')}` : '', v4: em.dedicatedType?.length ? ` · ${em.dedicatedType.join(', ')}` : '' })) : null,
           g.sensors?.length ? h('div', {}, t('Sensör: {v}', { v: g.sensors.map((s) => `${s.name}${s.detectorTypes?.length ? ` (${s.detectorTypes.join(', ')})` : ''}${s.detectionMethods?.length ? ` [${s.detectionMethods.join(', ')}]` : ''}`).join('; ') })) : null,
           g.usefulLife?.length ? h('div', {}, t('Ömür: {usefulLife}', { usefulLife: g.usefulLife.join(', ') })) : null,
-          g.geometry ? h('div', {}, t('Geometri: {v}', { v: g.geometry.kind === 'model' ? `${g.geometry.fileName || 'L3D'}${g.geometry.hash && G.geoms[g.geometry.hash] ? t(' · {triCount} üçgen{v}{v2}', { triCount: fmtN(G.geoms[g.geometry.hash].triCount), v: G.geoms[g.geometry.hash].simplified ? t(' (yalnız sınır kutusu saklandı)') : '', v2: G.geoms[g.geometry.hash].emissiveSimplified ? t(' (ışık yayan yüzeyler kutu olarak saklandı)') : '' }) : t(' (projede yok)')}` : t('basit (GLDF)') }),
+          g.geometry ? h('div', {}, t('Geometri: {v}', { v: g.geometry.kind === 'model' ? `${g.geometry.fileName || 'L3D'}${g.geometry.hash && G.geoms[g.geometry.hash] ? tn(' · {triCount} üçgen{v}{v2}', G.geoms[g.geometry.hash].triCount, { triCount: fmtN(G.geoms[g.geometry.hash].triCount), v: G.geoms[g.geometry.hash].simplified ? t(' (yalnız sınır kutusu saklandı)') : '', v2: G.geoms[g.geometry.hash].emissiveSimplified ? t(' (ışık yayan yüzeyler kutu olarak saklandı)') : '' }) : t(' (projede yok)')}` : t('basit (GLDF)') }),
             g.geometry.hash ? h('button', { class: 'btn small', type: 'button', style: 'margin-left:8px', onclick: () => { delete g.geometry.hash; if (!g.geometry.simple) g.geometry = null; pruneGeoms(); save(); render(); refresh3d(); } }, t('Geometriyi sil')) : null) : null,
           g.emitters?.length > 1 ? h('div', { class: 'muted' }, t('Işık yayanlar: {v}', { v: g.emitters.map((e) => `${e.id}${e.externalName ? `/${e.externalName}` : ''} (${e.kind}${e.emergencyBehaviour && e.emergencyBehaviour !== 'None' ? `, ${e.emergencyBehaviour}` : ''})`).join(', ') })) : null);
       }));
@@ -387,7 +387,7 @@ function infoDialog() {
     f.append(h('h2', {}, t('GLDF / L3D armatür verisi')), box,
       h('p', { class: 'note' }, t('Tipler FOTOMETRİ diyaloğundaki armatür tipi tablosunda da görünür (kod, Φ, Hm, ışık yayan alan orada düzenlenir). Tip silinirse kullanılmayan geometri bir sonraki içe aktarmada temizlenir.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { const n = pruneGeoms(); pruneFiles(S); save(); H.toast(t('{n} kullanılmayan geometri silindi', { n })); render(); } }, t('Kullanılmayanları temizle')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { const n = pruneGeoms(); pruneFiles(S); save(); H.toast(tn('{n} kullanılmayan geometri silindi', n)); render(); } }, t('Kullanılmayanları temizle')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }

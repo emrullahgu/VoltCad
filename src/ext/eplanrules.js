@@ -42,7 +42,7 @@ import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { S as CAT, loadGeneric, applyToProject, syncProjectLayer } from './catalog.js';
 import { updateFieldsNow } from './fields.js';
-import { t, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, numLocale, getOutLang } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -159,7 +159,7 @@ export async function devSelectText(txt) {
   const req = parseRequirementText(txt);
   const r = selectFor(req, { limit: 10 });
   if (!r.results.length) msg(t('Uygun kayıt yok ({req}){v}', { req: requirementText(req), v: r.rejected.length ? t(' — en sık eleyen: {rejected}', { rejected: failStats(r.rejected).slice(0, 3).map((x) => x.key).join(', ') }) : '' }), true);
-  else msg(t('{req} → {n} uygun kayıt: {v}', { req: requirementText(req), n: r.results.length, v: r.results.map((x, i) => `${i + 1}) ${resultText(x)}`).join(' · ') }));
+  else msg(tn('{req} → {n} uygun kayıt: {v}', r.results.length, { req: requirementText(req), v: r.results.map((x, i) => `${i + 1}) ${resultText(x)}`).join(' · ') }));
   return r;
 }
 registerTool('eplanDevSelectCl', (ed) => ({
@@ -226,12 +226,12 @@ async function devSelectDialog() {
         h('td', { style: 'text-align:right' }, x.Icap != null ? `${x.Icap} kA` : '—'),
         h('td', { class: 'muted', style: 'white-space:normal' }, [recordSummary(x.rec), ...(x.reasons || [])].filter(Boolean).join(' · ')),
         h('td', { style: 'white-space:nowrap' },
-          btn(t('Ata'), st.target ? t('{label} ana işlevine ata', { label: st.target.label }) : t('Seçili sembollere ata'), () => { try { const n = assignToTarget(x.rec, st.target, h0.editor); msg(t('{id} atandı ({n} sembol)', { id: x.rec.id, n })); } catch (err) { msg(err.message, true); } }),
-          st.circuit && canApplyToCircuit(x.rec) ? btn(t('Devreye'), t('{label} devresine uygula', { label: st.circuit.label }), () => { try { const ch = applyToProject(x.rec.id, { type: 'circuit', panel: st.circuit.panel, index: st.circuit.index, part: 'device' }); msg(t('{label}: {n} alan güncellendi{v}', { label: st.circuit.label, n: ch.length, v: ch.warnings?.length ? ' — ' + ch.warnings.map((w) => w.msg).join('; ') : '' })); } catch (err) { msg(err.message, true); } }) : null)));
+          btn(t('Ata'), st.target ? t('{label} ana işlevine ata', { label: st.target.label }) : t('Seçili sembollere ata'), () => { try { const n = assignToTarget(x.rec, st.target, h0.editor); msg(tn('{id} atandı ({n} sembol)', n, { id: x.rec.id })); } catch (err) { msg(err.message, true); } }),
+          st.circuit && canApplyToCircuit(x.rec) ? btn(t('Devreye'), t('{label} devresine uygula', { label: st.circuit.label }), () => { try { const ch = applyToProject(x.rec.id, { type: 'circuit', panel: st.circuit.panel, index: st.circuit.index, part: 'device' }); msg(tn('{label}: {n} alan güncellendi{v}', ch.length, { label: st.circuit.label, v: ch.warnings?.length ? ' — ' + ch.warnings.map((w) => w.msg).join('; ') : '' })); } catch (err) { msg(err.message, true); } }) : null)));
       const fs = failStats(r.rejected);
       const rejRows = st.showRejected ? r.rejected.map((x) => h('tr', { class: 'muted' }, h('td', {}, '✕'), h('td', {}, x.rec.description), h('td', {}, KINDS[x.rec.kind] || x.rec.kind), h('td', { colspan: 4, style: 'white-space:normal' }, x.fails.map((c) => c.text).join(' · ')))) : [];
       out.replaceChildren(
-        h('p', {}, h('b', {}, t('{n} uygun kayıt', { n: r.results.length })), ` — ${requirementText(st.req)}${r.rejected.length ? t(' · elenen {n}{v}', { n: r.rejected.length, v: fs.length ? t(' (en sık: {v})', { v: fs.slice(0, 3).map((x) => `${x.key} ${x.n}`).join(', ') }) : '' }) : ''}`),
+        h('p', {}, h('b', {}, tn('{n} uygun kayıt', r.results.length)), ` — ${requirementText(st.req)}${r.rejected.length ? t(' · elenen {n}{v}', { n: r.rejected.length, v: fs.length ? t(' (en sık: {v})', { v: fs.slice(0, 3).map((x) => `${x.key} ${x.n}`).join(', ') }) : '' }) : ''}`),
         h('table', { class: 'grid' }, h('tr', {}, ...['#', t('Kayıt'), t('Tür'), 'In', t('Kesme'), t('Özet / sıralama nedeni'), ''].map((tl) => h('th', {}, tl))), ...rows, ...rejRows));
     }
     f.append(
@@ -515,7 +515,7 @@ async function revisionDialog() {
         const native = await loadVersion(store, m.id);
         const res = compareForRevision(md, docFromNative(native, m.name), { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
         const rows = makeRevision({ rev: revIn.value || '0', res }).changes;
-        prev.replaceChildren(h('p', {}, h('b', {}, t('{n} değişiklik', { n: rows.length })), ` — ${res.stats ? Object.entries(res.stats).filter(([k, v]) => v && ['added', 'deleted', 'modified', 'moved', 'props'].includes(k)).map(([k, v]) => `${k} ${v}`).join(', ') : ''}`),
+        prev.replaceChildren(h('p', {}, h('b', {}, tn('{n} değişiklik', rows.length)), ` — ${res.stats ? Object.entries(res.stats).filter(([k, v]) => v && ['added', 'deleted', 'modified', 'moved', 'props'].includes(k)).map(([k, v]) => `${k} ${v}`).join(', ') : ''}`),
           h('table', { class: 'grid' }, h('tr', {}, ...[t('No'), t('Değişiklik'), t('Nesne'), t('Katman'), t('Ayrıntı')].map((tl) => h('th', {}, tl))),
             ...rows.slice(0, 60).map((c) => h('tr', {}, h('td', {}, String(c.n)), h('td', {}, c.kindLabel), h('td', {}, c.object), h('td', {}, c.layer), h('td', { style: 'white-space:normal' }, c.detail)))));
       } catch (err) { prev.replaceChildren(h('p', {}, t('Karşılaştırılamadı: {message}', { message: err.message }))); }
@@ -565,7 +565,7 @@ async function revReportDialog() {
   if (!list.length) { msg(t('Tamamlanmış revizyon yok (REVIZYON)'), true); return; }
   const { h } = h0;
   const r = await h0.openDlg((f, resolve, close) => {
-    const sel = h('select', {}, ...list.slice().reverse().map((x) => h('option', { value: x.id }, t('Rev {rev} — {date} — {v} ({n} değişiklik)', { rev: x.rev, date: x.date, v: x.desc || '', n: x.changes.length }))));
+    const sel = h('select', {}, ...list.slice().reverse().map((x) => h('option', { value: x.id }, tn('Rev {rev} — {date} — {v} ({n} değişiklik)', x.changes.length, { rev: x.rev, date: x.date, v: x.desc || '' }))));
     f.append(h('h2', {}, t('Revizyon raporu (REVRAPOR)')), h('label', {}, t('Revizyon'), sel),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(list.find((x) => x.id === sel.value)); close(); } }, t('PDF kaydet'))));

@@ -47,7 +47,7 @@ async function runExport(format, o) {
     else if (!saved) return null; // ilk (ana) dosya iptal edildi
   }
   const s = r.stats;
-  const msg = t('3DEXPORT {label}: {tris} üçgen{segs}, {layers} katman, {colors} renk', { label: F.label, tris: fmtN(s.tris), segs: s.segs ? t(', {segs} çizgi', { segs: fmtN(s.segs) }) : '', layers: s.layers, colors: s.colors })
+  const msg = t('3DEXPORT {label}: {tris} üçgen{segs}, {layers} katman, {colors} renk', { label: F.label, tris: fmtN(s.tris), segs: s.segs ? tn(', {segs} çizgi', s.segs, { segs: fmtN(s.segs) }) : '', layers: s.layers, colors: s.colors })
     + (sel ? tn(' (seçim: {n} nesne)', sel.length) : '')
     + (o.origin === 'center' ? t('; birim {unit}, orijin model merkezi', { unit: s.unit }) : t('; birim {unit}', { unit: s.unit }))
     + (r.warnings.length ? ' — ' + r.warnings.join('; ') : '');

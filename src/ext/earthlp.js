@@ -16,7 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -141,7 +141,7 @@ function methodDialog() {
         o.noktalar = points;
         o.kullanici_dogruladi = false; // noktalar değişince doğrulama yenilenmeli
         persist();
-        msg.textContent = errors.length ? errors.join(' · ') : t('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', { n: points.length });
+        msg.textContent = errors.length ? errors.join(' · ') : tn('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', points.length);
         build();
       };
       const reset = () => { const x = earthState(); if (x?.profiles?.[id]) { delete x.profiles[id]; persist(); } build(); };

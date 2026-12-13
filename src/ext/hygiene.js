@@ -5,7 +5,7 @@ import { registerCommand, registerAction, registerTool, registerMenuItem, getHos
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
-import { t, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('overkilldlg', (ed) => overkillDialog(ed)); // editor.js kancası
@@ -54,8 +54,8 @@ function runOverkill(ed, o, scope) {
   const counts = Object.fromEntries(Object.entries(S.fixes).filter(([k]) => k.startsWith('ok_')).map(([k, v]) => [k.slice(3), v]));
   const n = commitHygiene(doc, res, { label: t('Overkill ({v})', { v: ids ? t('seçim') : t('tüm çizim') }), onRestore: restoreHook(ed, doc) });
   ed.sel.clear(); afterCommit(ed, doc);
-  const lk = res.report.locked ? t(' · kilitli katmanda {locked} nesne atlandı', { locked: res.report.locked }) : '';
-  const bl = S.fixes.blockOverkill ? t(' · blok tanımlarında {blockOverkill} değişiklik', { blockOverkill: S.fixes.blockOverkill }) : '';
+  const lk = res.report.locked ? tn(' · kilitli katmanda {locked} nesne atlandı', res.report.locked, { locked: res.report.locked }) : '';
+  const bl = S.fixes.blockOverkill ? tn(' · blok tanımlarında {blockOverkill} değişiklik', S.fixes.blockOverkill, { blockOverkill: S.fixes.blockOverkill }) : '';
   if (!n) msg(t('OVERKILL: yinelenen / örtüşen nesne bulunamadı ({v}){lk}', { v: ids ? t('seçimde') : t('tüm çizimde'), lk }));
   else msg(t('OVERKILL ({v}): {counts}{bl}{lk} — Ctrl+Z ile geri alınır', { v: ids ? t('seçim') : t('tüm çizim'), counts: overkillSummary(counts), bl, lk }));
 }
@@ -73,7 +73,7 @@ async function overkillDialog(ed) {
     const go = () => { const tl = parseNum(String(tol.value)); if (!(tl >= 0)) { msg(t('Geçersiz tolerans'), true); return; } o.tol = tl; resolve(true); close(); };
     f.append(
       h('h2', {}, t('Yinelenen nesneleri sil (OVERKILL)')),
-      h('p', { class: 'muted' }, ids ? t('{n} seçili nesne üzerinde çalışır.', { n: ids.length }) : t('Seçim yok: etkin çizimdeki tüm nesneler (kilitli katmanlar hariç) taranır.')),
+      h('p', { class: 'muted' }, ids ? tn('{n} seçili nesne üzerinde çalışır.', ids.length) : t('Seçim yok: etkin çizimdeki tüm nesneler (kilitli katmanlar hariç) taranır.')),
       h('label', {}, t('Tolerans (çizim birimi)'), tol),
       h('fieldset', { style: 'border:1px solid var(--line,#444);padding:6px 10px;margin:8px 0' }, h('legend', {}, t('Yok sayılacak özellikler')), h('div', { style: 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px' }, ...ign)),
       box('plines', t('Polyline içindeki parçaları iyileştir'), t('Sıfır boylu parçalar, eş doğrultulu / aynı daireli ardışık parçalar birleşir; polyline parçasıyla çakışan LINE/ARC silinir')),
@@ -103,7 +103,7 @@ export function overkillTool(ed) {
     prompt: '',
     refresh() {
       const sub = {
-        select: t('-OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: {v}):', { v: scope ? t('{n} nesne', { n: fmtN(scope.length) }) : t('seçim yoksa tüm çizim') }),
+        select: t('-OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: {v}):', { v: scope ? tn('{n} nesne', scope.length, { n: fmtN(scope.length) }) : t('seçim yoksa tüm çizim') }),
         main: t('-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B)] <Bitti>: (tol {tol}{v})', { tol: o.tol, v: o.ignore.length ? t(', yok say: {list}', { list: o.ignore.join(',') }) : '' }),
         ignore: t('Yok sayılacak özellikler [Hiçbiri(N)/Tümü(A)/Renk(C)/kAtman(LA)/çizgi tipi(L)/LTS/LW/kalınlık(T)/saydamlık(TR)/çizim stili(PL)/malzeme(M)] (virgülle; * tümü, - hiçbiri) <{v}>:', { v: o.ignore.join(',') || t('hiçbiri') }),
         assoc: t('İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de ilişkisel dizi yok; seçenek etkisiz)'),
@@ -123,7 +123,7 @@ export function overkillTool(ed) {
       if (mode === 'select') {
         const w = parseSelectWord(s);
         if (w === 'end') return back();
-        if (w === 'all') { scope = null; app.message(t('Tümü: {size} nesne bulundu', { size: fmtN(doc.items.size) })); tool.refresh(); return true; }
+        if (w === 'all') { scope = null; app.message(tn('Tümü: {size} nesne bulundu', doc.items.size, { size: fmtN(doc.items.size) })); tool.refresh(); return true; }
         if (w === 'previous') { scope = scopeIds(ed, doc); tool.refresh(); return true; }
         if (w === 'last') { const id = doc.order[doc.order.length - 1]; if (id != null) scope = [...new Set([...(scope || []), id])]; tool.refresh(); return true; }
         // seçim sözcüğü değil ama geçerli bir seçenekse: seçimi bitir, seçeneği işle (etkileşimli kullanım kolaylığı)
@@ -204,10 +204,10 @@ async function hygieneDialog(ed) {
         const ctx = hygieneCtx(ed, doc, o);
         const r = commitHygiene(doc, res, { ...ctx, label: 'Proje hijyeni', onRestore: restoreHook(ed, doc) });
         afterCommit(ed, doc);
-        msg(r ? t('Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', { report: reportTotal(res.report) }) : t('Proje hijyeni: değişiklik yok'));
+        msg(r ? tn('Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', reportTotal(res.report), { report: reportTotal(res.report) }) : t('Proje hijyeni: değişiklik yok'));
         done();
       };
-      const unitTxt = t('{gapTolMm} mm = {v} çizim birimi', { gapTolMm: o.gapTolMm, v: +mmToUnits(o.gapTolMm, doc.units).toPrecision(6) });
+      const unitTxt = tn('{gapTolMm} mm = {v} çizim birimi', +mmToUnits(o.gapTolMm, doc.units).toPrecision(6), { gapTolMm: o.gapTolMm, v: +mmToUnits(o.gapTolMm, doc.units).toPrecision(6) });
       function render() {
         const rows = res ? reportRows(res.report) : [];
         const table = res ? (rows.length
@@ -219,7 +219,7 @@ async function hygieneDialog(ed) {
         const ok = o.overkillOpts;
         f.replaceChildren(
           h('h2', {}, 'Proje hijyeni (HIJYEN / CLEANUP)'),
-          h('p', { class: 'muted' }, t('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', { name: doc.name, size: fmtN(doc.items.size) })),
+          h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: doc.name, size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
               h('b', {}, STEPS[0].label), box(o, 'audit', t('Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),

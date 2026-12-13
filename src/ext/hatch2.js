@@ -23,7 +23,7 @@ import {
 } from '../hatchassoc.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
-import { t, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
@@ -420,7 +420,7 @@ async function loadPatFile({ inch } = {}) {
   if (!file) return null;
   if (inch === undefined) inch = await H.confirm?.(t('Desen birimi'), t('{name}: desen uzunlukları inç ise (acad.pat türü) 25,4 ile çarpılarak mm\'ye çevrilsin mi? (mm desenler için Vazgeç)', { name: file.name }), t('İnç → mm'));
   const r = addPatText(file.text, inch ? 25.4 : 1);
-  if (r.added.length) H.toast?.(t('{n} desen yüklendi: {v}{v2}{v3}', { n: r.added.length, v: r.added.slice(0, 8).join(', '), v2: r.added.length > 8 ? '…' : '', v3: r.errors.length ? t(' — {n} satır atlandı', { n: r.errors.length }) : '' }));
+  if (r.added.length) H.toast?.(tn('{n} desen yüklendi: {v}{v2}{v3}', r.added.length, { v: r.added.slice(0, 8).join(', '), v2: r.added.length > 8 ? '…' : '', v3: r.errors.length ? tn(' — {n} satır atlandı', r.errors.length) : '' }));
   else H.toast?.(t('Desen yüklenemedi{v}', { v: r.errors.length ? ': ' + r.errors[0].msg : '' }), true);
   return r;
 }
@@ -477,7 +477,7 @@ export async function hatchEdit(ed, ids) {
   doc.commit(t('Tarama düzenle{v}', { v: S.separate ? t(' (ayrı)') : '' }), changes);
   remember(S);
   ed.sel.clear(); ed.selectionChanged();
-  msg(t('{n} tarama düzenlendi{v}{v2}{v3}', { n: its.length, v: sepN ? t(' — {sepN} tarama ayrı taramalara bölündü', { sepN }) : '', v2: reN ? t(' — {reN} tarama yeniden ilişkilendirildi', { reN }) : '', v3: reFail ? t(' — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)', { reFail }) : '' }));
+  msg(tn('{n} tarama düzenlendi{v}{v2}{v3}', its.length, { v: sepN ? tn(' — {sepN} tarama ayrı taramalara bölündü', sepN, { sepN }) : '', v2: reN ? tn(' — {reN} tarama yeniden ilişkilendirildi', reN, { reN }) : '', v3: reFail ? tn(' — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)', reFail, { reFail }) : '' }));
 }
 
 // ---------------- yol boyunca tarama ----------------
@@ -531,7 +531,7 @@ registerTool('hatchpath', (ed) => {
       ed.app.message(t('Yol boyunca tarama eklendi ({width} genişlik){v}', { width: fmtNum(pathState.width), v: e._hassoc ? t(' — yola ilişkili') : '' }));
       tool.refresh();
     },
-    finish() { ed.finishTool(tool.made ? t('{made} şerit tarama eklendi', { made: tool.made }) : undefined); },
+    finish() { ed.finishTool(tool.made ? tn('{made} şerit tarama eklendi', tool.made, { made: tool.made }) : undefined); },
   };
   tool.refresh();
   return tool;
@@ -556,7 +556,7 @@ registerTxHook({
   before: (doc, changes) => assocBeforeCommit(doc, changes),
   after: (doc, changes) => assocAfterCommit(doc, changes, {
     find: (d, x, y, o) => findRegionAt(d, x, y, o),
-    onLost: (n, reasons) => msg(t('{n} taramanın ilişkisi kaldırıldı ({v})', { n, v: [...new Set(reasons)].join(', ') })),
+    onLost: (n, reasons) => msg(tn('{n} taramanın ilişkisi kaldırıldı ({v})', n, { v: [...new Set(reasons)].join(', ') })),
   }),
 });
 

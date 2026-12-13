@@ -15,7 +15,7 @@ import {
   LOAD_CLASSES, METHODS, BUILTIN_PROFILES, findProfile, validateProfile, makePanelDemandHook, hookOptions, loadSummary,
   transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'demand';
 export const DEFAULTS = { profile: '', useKs: false, buildingFactor: 1, reserve: 20, maxLoading: 100, n: 1, redundant: false, report: false, userProfiles: [] };
@@ -191,7 +191,7 @@ export async function importProfileFlow(text = null) {
   if (tt == null) return null;
   const r = importProfile(tt);
   if (!r.ok) H?.toast?.(t('Talep profili geçersiz: {errors}', { errors: r.errors.join('; ') }), true);
-  else H?.toast?.(t('Talep profili eklendi: {name}', { name: r.profile.name }) + (r.warnings.length ? t(' ({n} uyarı: {warnings})', { n: r.warnings.length, warnings: r.warnings.join('; ') }) : ''));
+  else H?.toast?.(t('Talep profili eklendi: {name}', { name: r.profile.name }) + (r.warnings.length ? tn(' ({n} uyarı: {warnings})', r.warnings.length, { warnings: r.warnings.join('; ') }) : ''));
   if (panelEl) render(panelEl);
   return r;
 }

@@ -20,7 +20,7 @@ import {
 import { registerFaultPack } from '../rules/faultsim.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -209,7 +209,7 @@ export function animate(c, { step = 900 } = {}) {
   const opened = [];
   let i = 0;
   const tick = () => {
-    if (i >= ev.length) { FS.anim = 0; H.app?.message?.(t('Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)', { v: c.selective ? t('seçici') : t('SEÇİCİ DEĞİL'), n: c.deenergized.loads.length, kW: nf(c.deenergized.kW, 3) })); return; }
+    if (i >= ev.length) { FS.anim = 0; H.app?.message?.(tn('Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)', c.deenergized.loads.length, { v: c.selective ? t('seçici') : t('SEÇİCİ DEĞİL'), kW: nf(c.deenergized.kW, 3) })); return; }
     const e = ev[i++];
     if (e.kind === 'trip' && e.sw) { opened.push(e.sw); guard(() => showOverlay([...opened])); }
     H.app?.message?.(`t = ${fmtT(e.t)}: ${e.text}`);
@@ -295,7 +295,7 @@ async function simDialog() {
     const modes = modesOf(C.M);
     const summary = !c ? t('Durum yok.') : !c.I ? t('Akım yok: {reason}', { reason: c.reason || '—' }) : !c.first ? t('{I} — hiçbir koruma kesin açmıyor', { I: fmtA(c.I) }) :
       c.cleared === false ? t('{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, feeds: c.feeds }) :
-      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : t('SEÇİCİ DEĞİL — {n} cihaz açabilir', { n: c.trips.length }) });
+      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : tn('SEÇİCİ DEĞİL — {n} cihaz açabilir', c.trips.length) });
     f.append(
       h('h2', {}, t('Arıza simülasyonu — {label}', { label: R.label })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:6px;justify-content:flex-start' },
@@ -310,7 +310,7 @@ async function simDialog() {
         h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Cihaz (TCC modeli)'), t('Cihaz kaynağı'), 'tmin', 'tmax', t('Durum')].map((x) => h('th', {}, x)))), h('tbody', {}, ...devRows))),
       h('div', { class: 'section-title' }, t('Zaman çizelgesi')),
       tl.length ? h('div', { style: 'max-height:22vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...tl))) : h('p', { class: 'muted' }, '—'),
-      h('div', { class: 'section-title' }, t('Enerjisiz kalanlar ({n} devre, {kW} kW)', { n: offs.length, kW: nf(c?.deenergized?.kW, 3) })),
+      h('div', { class: 'section-title' }, tn('Enerjisiz kalanlar ({n} devre, {kW} kW)', offs.length, { kW: nf(c?.deenergized?.kW, 3) })),
       h('p', { style: 'font-size:12px' }, offs.join(', ') || '—'),
       c?.selectiveLoss?.loads?.length ? h('p', { style: 'font-size:12px;color:var(--danger)' }, t('Seçicilik kaybının ek etkisi: {v} ({kW} kW)', { v: c.selectiveLoss.loads.map((k) => netLabel(C.M, k)).join(', '), kW: nf(c.selectiveLoss.kW, 3) })) : '',
       ...(c?.notes || []).map((n) => h('p', { class: 'note' }, n)),

@@ -18,7 +18,7 @@ import { findWebIfc } from '../ifc/webifc.js';
 import { CUSTOM_PSET, IFC_CLASSES } from '../ifc/psets.js';
 import { computeProject } from '../panel.js';
 import { _internal as IFCIN } from './ifc.js';
-import { t, tOut } from '../i18n.js';
+import { t, tn, tOut } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -139,7 +139,7 @@ function summaryText(built, chk) {
   const by = Object.entries(built.expected).map(([tl, n]) => `${tl.replace(/^IFC/, 'Ifc')} ${n}`).join(', ');
   const parts = [t('IFC4: {n} ürün ({by}), {n2} devre', { n: built.res.products.length, by: by || '—', n2: built.model.circuits.length })];
   if (chk) {
-    parts.push(chk.verify.ok ? t('yeniden açma: sayımlar eşit, {guidCount} GlobalId tekil', { guidCount: chk.verify.guidCount }) : t('yeniden açma UYUMSUZ ({n} tür, {n2} çift GUID, {danglingRefs} kopuk başvuru)', { n: chk.verify.mismatches.length, n2: chk.verify.dupGuids.length, danglingRefs: chk.verify.danglingRefs }));
+    parts.push(chk.verify.ok ? tn('yeniden açma: sayımlar eşit, {guidCount} GlobalId tekil', chk.verify.guidCount, { guidCount: chk.verify.guidCount }) : t('yeniden açma UYUMSUZ ({n} tür, {n2} çift GUID, {danglingRefs} kopuk başvuru)', { n: chk.verify.mismatches.length, n2: chk.verify.dupGuids.length, danglingRefs: chk.verify.danglingRefs }));
     if (chk.loader?.error) parts.push(t('ifcin yükleyici hatası: {error}', { error: chk.loader.error }));
     else if (chk.loader) parts.push(t('ifcin: {elements}/{expectedElements} eleman, {spaces}/{expectedSpaces} mahal', { elements: chk.loader.elements, expectedElements: chk.loader.expectedElements, spaces: chk.loader.spaces, expectedSpaces: chk.loader.expectedSpaces }));
     if (chk.webifc?.counts) parts.push(chk.webifc.ok ? t('web-ifc sayımları eşit') : t('web-ifc farkı: {mismatches}', { mismatches: chk.webifc.mismatches.join(', ') }));
@@ -280,7 +280,7 @@ export async function runIds({ H = getHost(), idsText = null, idsName = '', ifcT
     if (!src) {
       const { h } = H;
       src = await H.openDlg((f, resolve, close) => {
-        f.append(h('h2', {}, `IDS: ${ids.title || idsName}`), h('p', { class: 'muted' }, t('{n} belirtim. Hangi IFC doğrulansın?', { n: ids.specs.length })),
+        f.append(h('h2', {}, `IDS: ${ids.title || idsName}`), h('p', { class: 'muted' }, tn('{n} belirtim. Hangi IFC doğrulansın?', ids.specs.length)),
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
             h('button', { class: 'btn', type: 'button', onclick: () => { resolve('file'); close(); } }, t('IFC dosyası seç…')),

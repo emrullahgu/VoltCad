@@ -7,7 +7,7 @@ import {
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 const KEY = 'harmonics';
 let fallback = null;
@@ -78,7 +78,7 @@ function formView(st, { onChange, labelW = '45%' }) {
         const res = parseSpectrumCsv(text);
         for (const L of res.loads) loads.push({ name: L.name, n: 1, mode: 'I', I1: L.I1, P: '', cos: 1, spec: 'table', pct: L.pct });
         const noI1 = res.loads.filter((L) => !L.I1).length;
-        getHost().toast(t('{name}: {n} yük spektrumu içe aktarıldı{v}{v2}', { name, n: res.loads.length, v: noI1 ? t(' — {noI1} yük için I1 girin', { noI1 }) : '', v2: res.warnings.length ? t(' ({n} uyarı: {v})', { n: res.warnings.length, v: res.warnings[0] }) : '' }), !!noI1 || !!res.warnings.length);
+        getHost().toast(t('{name}: {n} yük spektrumu içe aktarıldı{v}{v2}', { name, n: res.loads.length, v: noI1 ? tn(' — {noI1} yük için I1 girin', noI1, { noI1 }) : '', v2: res.warnings.length ? tn(' ({n} uyarı: {v})', res.warnings.length, { v: res.warnings[0] }) : '' }), !!noI1 || !!res.warnings.length);
         build(); onChange();
       } catch (err) { getHost().toast(t('{name}: {msg}', { name, msg: err.message }), true); }
     };
@@ -131,7 +131,7 @@ function formView(st, { onChange, labelW = '45%' }) {
       const g = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:3px;margin-top:4px' });
       const cnt = () => Object.keys(L.pct || {}).length;
       const summ = h('summary', { style: 'cursor:pointer;font-size:12px;margin-top:4px' });
-      const setSumm = () => { summ.textContent = t('Spektrum tablosu Ih/I1 [%] (h = 2…{H_MAX}) — {v} değer', { H_MAX, v: cnt() }); };
+      const setSumm = () => { summ.textContent = tn('Spektrum tablosu Ih/I1 [%] (h = 2…{H_MAX}) — {v} değer', cnt(), { H_MAX, v: cnt() }); };
       for (let hh = 2; hh <= H_MAX; hh++) {
         const v = L.pct?.[hh];
         g.append(h('label', { style: 'display:flex;align-items:center;gap:2px;font-size:11px' }, h('span', { style: `width:16px;text-align:right;${hh % 2 ? '' : 'color:var(--muted)'}` }, String(hh)),
@@ -332,7 +332,7 @@ registerTool('harmonicsplace', (ed) => {
       const st = hmState(); st.report = true; persist();
       H.renderLayers?.();
       panelRefresh?.();
-      ed.finishTool(t('Harmonik analizi {LAYER} katmanına yerleştirildi ({n} nesne) — sonuç rapora eklenecek', { LAYER, n: ents.length }));
+      ed.finishTool(tn('Harmonik analizi {LAYER} katmanına yerleştirildi ({n} nesne) — sonuç rapora eklenecek', ents.length, { LAYER }));
     },
     finish() { ed.finishTool(t('Harmonik yerleştirme iptal edildi')); },
     preview(ctx, rr, c) {

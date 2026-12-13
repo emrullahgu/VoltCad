@@ -43,7 +43,7 @@ registerLoadHook((db, doc) => {
   if (H?.app?.message && (r.raw || r.xdict || r.xdata)) {
     const parts = [r.xdata && tn('{n} nesnede başka uygulama XDATA\'sı ({apps})', r.xdata, { apps: r.apps.slice(0, 4).join(', ') + (r.apps.length > 4 ? '…' : '') }),
       r.xdict && tn('{n} uzantı sözlüğü', r.xdict), r.raw && tn('{n} ham varlık ({types})', r.raw, { types: Object.entries(r.types).map(([tl, n]) => `${tl}×${n}`).join(', ') })].filter(Boolean);
-    setTimeout(() => H.app.message(t('DXF kayıpsızlığı — korunacak: {parts}{v}', { parts: parts.join('; '), v: r.noData ? t(' · {noData} varlığın verisi okunamadı (yazılmaz)', { noData: r.noData }) : '' })), 0);
+    setTimeout(() => H.app.message(t('DXF kayıpsızlığı — korunacak: {parts}{v}', { parts: parts.join('; '), v: r.noData ? tn(' · {noData} varlığın verisi okunamadı (yazılmaz)', r.noData, { noData: r.noData }) : '' })), 0);
   }
 });
 // .vcad yüklemesi: tutamaç tohumu yeniden hesaplanır (veri .vcad'de nesnenin _pass alanında zaten saklı)
@@ -85,7 +85,7 @@ function showPass(ed) {
       Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : null,
       w ? h('p', { class: 'muted' }, t('Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan', { entities: w.entities, raw: w.raw, wrapped: w.wrapped, xdata: w.xdata, xdict: w.xdict, objects: w.objects, skipped: w.skipped })
         + (w.handles ? t(' · tutamaç: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : null,
-      lastLoad ? h('p', { class: 'muted' }, t('Yükleme ({name}): {created} ham varlık eklendi{v}', { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : null,
+      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : null,
       ids.length ? h('div', { style: 'overflow:auto;max-height:40vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Nesne'), t('Tutamaç (5)'), 'UID', t('İçerik özeti'), t('Geçiş verisi')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...sel)))
         : h('p', { class: 'muted' }, t('Nesne seçilmedi — seçili nesnelerin tutamaç / UID / içerik özeti burada listelenir.')),

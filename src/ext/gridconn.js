@@ -23,7 +23,7 @@ import {
 } from '../net/dergen.js';
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'gridconn';
 let fallback = null;
@@ -198,7 +198,7 @@ async function loadRegsFlow() {
   const text = await pickJson();
   if (text == null) return;
   const { set, errors } = loadRegsText(text);
-  H.toast(t('Kural kümesi yüklendi: {name} ({n} denetim){v}', { name: set.name, n: set.checks.length, v: errors.length ? t(' — {n} satır atlandı', { n: errors.length }) : '' }));
+  H.toast(tn('Kural kümesi yüklendi: {name} ({n} denetim){v}', set.checks.length, { name: set.name, v: errors.length ? tn(' — {n} satır atlandı', errors.length) : '' }));
   showTab();
 }
 

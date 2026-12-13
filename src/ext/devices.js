@@ -27,7 +27,7 @@ import {
 import { getTag, DT_TAG, productLevels } from '../devtag.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 // ---------------------------------------------------------------- kalıcılık ve kurallar (DOM'suz)
 
@@ -182,7 +182,7 @@ export function runUpdate(o = {}) {
   H.renderer?.request?.();
   schedulePanel();
   const text = nPins || nRef
-    ? t('Çapraz referans: {attrs} başvuru metni, {images} kontak görüntüsü{v}{v2}', { attrs: stats.attrs, images: stats.images, v: stats.removed ? t(', {removed} eski görüntü nesnesi silindi', { removed: stats.removed }) : '', v2: nPins ? t(', {nPins} uç adı', { nPins }) : '' })
+    ? t('Çapraz referans: {attrs} başvuru metni, {images} kontak görüntüsü{v}{v2}', { attrs: stats.attrs, images: stats.images, v: stats.removed ? tn(', {removed} eski görüntü nesnesi silindi', stats.removed, { removed: stats.removed }) : '', v2: nPins ? tn(', {nPins} uç adı', nPins, { nPins }) : '' })
     : t('Çapraz referans güncel');
   return { nPins, nRef, stats, text };
 }
@@ -316,10 +316,10 @@ async function assignDialog() {
     const info = h('div', { class: 'muted' });
     const upd = () => {
       const tl = resolveTarget(inp.value, m);
-      info.textContent = tl.error || (tl.dev ? t('{full}: {v} — {n} kontak{v2}', { full: tl.dev.full, v: FN_KINDS[tl.dev.main?.kind]?.label || t('ana işlevsiz cihaz'), n: tl.dev.contacts.length, v2: tl.dev.capText ? t(' (kapasite {capText})', { capText: tl.dev.capText }) : '' }) : t('Yeni DT {dt}: sayfanın yapısı kullanılır', { dt: tl.dt }));
+      info.textContent = tl.error || (tl.dev ? tn('{full}: {v} — {n} kontak{v2}', tl.dev.contacts.length, { full: tl.dev.full, v: FN_KINDS[tl.dev.main?.kind]?.label || t('ana işlevsiz cihaz'), v2: tl.dev.capText ? t(' (kapasite {capText})', { capText: tl.dev.capText }) : '' }) : t('Yeni DT {dt}: sayfanın yapısı kullanılır', { dt: tl.dt }));
     };
     inp.oninput = upd; upd();
-    f.append(h('h2', {}, t('KONTAKATA — {n} işlev', { n: sel.length })),
+    f.append(h('h2', {}, tn('KONTAKATA — {n} işlev', sel.length)),
       h('p', { class: 'muted' }, sel.map((x) => `${FN_KINDS[x.kind].short}${x.dt ? ' ' + x.dt : ''}`).join(', ')),
       h('div', { class: 'row', style: 'gap:8px;align-items:center' }, t('Cihaz'), inp, dl), info,
       h('label', { class: 'row', style: 'gap:6px' }, pins, t('Eksik uç adlarını cihazdaki sıradaki numarayla ata')),
@@ -330,7 +330,7 @@ async function assignDialog() {
   if (!res) return;
   const per = assignFunctions(sel, res.t, m, { pins: res.pins });
   if (!per.size) { H.toast(t('KONTAKATA: değişiklik yok')); return; }
-  commitAcross(H.doc, per, t('KONTAKATA: {n} işlev → {v}', { n: sel.length, v: res.t.dev?.full || res.t.dt }), { journal: { cmd: 'KONTAKATA' } });
+  commitAcross(H.doc, per, tn('KONTAKATA: {n} işlev → {v}', sel.length, { v: res.t.dev?.full || res.t.dt }), { journal: { cmd: 'KONTAKATA' } });
   modelDoc().dirty = true;
   H.renderer.request?.();
   schedulePanel();
@@ -388,7 +388,7 @@ async function pinDialog() {
   if (!res) return;
   const plan = planPinNumbers(model().devices, { mode: res.mode });
   if (!plan.length) { H.toast(t('UCNUM: değişiklik yok')); return; }
-  commitAcross(H.doc, pinChanges(plan), t('UCNUM: {n} işlev', { n: plan.length }), { journal: { cmd: 'UCNUM' } });
+  commitAcross(H.doc, pinChanges(plan), tn('UCNUM: {n} işlev', plan.length), { journal: { cmd: 'UCNUM' } });
   modelDoc().dirty = true;
   H.renderer.request?.();
   schedulePanel();
@@ -435,7 +435,7 @@ function renderPalette(el) {
       const cc = contactCounts(d);
       const capTxt = d.capacity ? ` · ${CONTACT_ORDER.filter((k) => d.capacity[k] || cc[k]).map((k) => `${FN_KINDS[k].short} ${cc[k]}/${d.capacity[k]}`).join(' ')}` : '';
       const head = h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' }, h('b', {}, d.full),
-        h('span', { class: 'muted' }, t('{v} · {n} işlev{capTxt}', { v: d.main ? FN_KINDS[d.main.kind].label : t('ana işlev yok'), n: d.functions.length, capTxt })),
+        h('span', { class: 'muted' }, tn('{v} · {n} işlev{capTxt}', d.functions.length, { v: d.main ? FN_KINDS[d.main.kind].label : t('ana işlev yok'), capTxt })),
         capacityExcess(d).length ? h('span', { style: 'color:var(--err, #d33)' }, t('kapasite aşıldı')) : null,
         !d.main && d.contacts.length ? h('span', { style: 'color:var(--err, #d33)' }, t('bobin yok')) : null);
       items.push(head, ...[...d.functions].sort(functionOrder).map((f) => row(f, d.main)));
@@ -448,7 +448,7 @@ function renderPalette(el) {
     const ig = [...groups].filter(([k]) => !tl || k.toLocaleLowerCase('tr').includes(tl));
     if (ig.length || unnamed.length) {
       items.push(h('h3', {}, t('Kesinti noktaları ({n})', { n: m.interrupts.length })));
-      for (const [k, l] of ig) items.push(h('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, h('b', {}, k), h('span', { class: 'muted' }, t('{n} nokta{v}', { n: l.length, v: l.length < 2 ? t(' — eşi yok') : '' }))), ...l.map((f) => row(f, null)));
+      for (const [k, l] of ig) items.push(h('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, h('b', {}, k), h('span', { class: 'muted' }, tn('{n} nokta{v}', l.length, { v: l.length < 2 ? t(' — eşi yok') : '' }))), ...l.map((f) => row(f, null)));
       if (unnamed.length) items.push(h('div', { class: 'muted' }, t('Adsız: {n}', { n: unnamed.length })), ...unnamed.map((f) => row(f, null)));
     }
     if (!items.length) items.push(h('p', { class: 'muted' }, m.fns.length ? t('Eşleşen kayıt yok') : t('Çizimde işlev sembolü yok. Semboller sekmesinin "sema" grubundan bobin, kontak, buton … yerleştirin; DT ile aynı cihaza bağlayın (KONTAKATA).')));
@@ -457,7 +457,7 @@ function renderPalette(el) {
   draw();
   el.replaceChildren(
     h('div', { class: 'section-title' }, t('Cihazlar ve işlevler')),
-    h('p', { class: 'muted' }, t('{n} cihaz · {n2} işlev · otomatik güncelleme {v}{v2}', { n: m.devices.length, n2: m.fns.length, v: st.auto ? t('açık') : t('kapalı'), v2: nStale ? t(' · {nStale} değişiklik bekliyor', { nStale }) : t(' · güncel') })),
+    h('p', { class: 'muted' }, t('{n} cihaz · {n2} işlev · otomatik güncelleme {v}{v2}', { n: m.devices.length, n2: m.fns.length, v: st.auto ? t('açık') : t('kapalı'), v2: nStale ? tn(' · {nStale} değişiklik bekliyor', nStale, { nStale }) : t(' · güncel') })),
     h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap' },
       btn(t('Güncelle'), t('Tüm projede çapraz başvuruları güncelle (CAPRAZGUNCELLE)'), () => { const r = runUpdate({ label: t('CAPRAZREF: güncelle') }); H.toast(r.text); renderPalette(el); }),
       btn(t('Ayarlar…'), t('CAPRAZREF diyaloğu'), () => H.editor.run('crefDialog')),

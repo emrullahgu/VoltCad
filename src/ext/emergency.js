@@ -28,7 +28,7 @@ import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { DYNAMIC_SYMBOLS } from '../symbols.js';
 import { validUid } from '../uid.js';
-import { t, tOut } from '../i18n.js';
+import { t, tn, tOut } from '../i18n.js';
 
 export const LAYER = 'E-ACIL-HESAP';
 const SAMPLE_ID = 'ACIL-ORNEK';
@@ -445,7 +445,7 @@ export function runAndReport(ed, only = null, { markers = null, tag = null } = {
   const nErr = res.findings.filter((f) => f.severity === 'error').length;
   const nWarn = res.findings.filter((f) => f.severity === 'warning').length;
   const lines = res.results.map(summaryLine).filter(Boolean);
-  say(ed, t('EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}', { nLum: res.nLum, n: lines.length, nErr, nWarn, v: res.issues.length ? t(' · {n} not', { n: res.issues.length }) : '', v2: lines.length ? ' — ' + lines.slice(0, 2).join(' | ') : '' }), nErr > 0);
+  say(ed, t('EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}', { nLum: res.nLum, n: lines.length, nErr, nWarn, v: res.issues.length ? tn(' · {n} not', res.issues.length) : '', v2: lines.length ? ' — ' + lines.slice(0, 2).join(' | ') : '' }), nErr > 0);
   refreshRules();
   return res;
 }
@@ -565,7 +565,7 @@ registerAction('em_signs', (ed) => guard(ed, async () => {
   if (v) {
     cmdSigns(ed, ids, v);
     const d = signDistance(+String(v.h).replace(',', '.'), v.illum, activeRules(ed.doc));
-    say(ed, t('İşaret görüş mesafesi d = {d} m ({n} işaret)', { d: fmtTr(d, 1), n: ids.length }));
+    say(ed, tn('İşaret görüş mesafesi d = {d} m ({n} işaret)', ids.length, { d: fmtTr(d, 1) }));
   }
 }));
 
@@ -577,7 +577,7 @@ registerAction('em_untag', (ed) => {
   const ids = selIds(ed, (e) => e?._acil);
   if (!ids.length) { say(ed, t('Seçimde acil etiketi olan nesne yok'), true); return; }
   tagEntities(ed.doc, ids, null, t('Acil etiketi kaldırıldı'));
-  say(ed, t('{n} nesnenin acil etiketi kaldırıldı', { n: ids.length }));
+  say(ed, tn('{n} nesnenin acil etiketi kaldırıldı', ids.length));
 }, { needsSel: true });
 
 registerCommand(['ACILTIP', 'ACİLTİP', 'EMTYPE'], 'em_type');

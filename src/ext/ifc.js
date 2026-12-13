@@ -20,7 +20,7 @@ import { CATEGORIES } from '../ifc/model.js';
 import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } from '../ifc/underlay.js';
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 export const LAYER_3D = 'IFC-3B';
 const CUT_CATS_DEFAULT = Object.entries(CATEGORIES).filter(([, c]) => c.cut).map(([k]) => k);
@@ -235,7 +235,7 @@ function summaryLines(m) {
     t('{v} örnek · {v2} eleman ({cats}) · {v3} mahal · {v4} üçgen · motor: {v5}', { v: fmtN(c.entities), v2: fmtN(c.elements), cats: cats || '—', v3: fmtN(c.spaces), v4: fmtN(c.triangles), v5: m.engine === 'web-ifc' ? 'web-ifc' : t('yerleşik') }),
     un ? t('Desteklenmeyen geometri (atlandı): {un}', { un }) : '',
     ap ? t('Yaklaşık geometri: {ap}', { ap }) : '',
-    c.noGeom ? t('{v} elemanın gövde geometrisi yok', { v: fmtN(c.noGeom) }) : '',
+    c.noGeom ? tn('{v} elemanın gövde geometrisi yok', c.noGeom, { v: fmtN(c.noGeom) }) : '',
   ].filter(Boolean);
 }
 
@@ -265,7 +265,7 @@ export function storeyDialog(m, H = getHost()) {
       h('label', { class: 'chk' }, labels, t('Mahal adı ve alanı yazılsın (IFC-MAHAL)')),
       h('label', { class: 'chk' }, rooms, t('Mahaller oda modeli olarak verilsin (RADYOZITE, ARMOTO … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)')),
       h('label', { class: 'chk' }, show3d, t('3B görünümde referans model gösterilsin (IFC-3B katmanı)')),
-      h('p', { class: 'note' }, t('Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = {v} çizim birimi.', { v: fmtN(k0, 3) })),
+      h('p', { class: 'note' }, tn('Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = {v} çizim birimi.', k0, { v: fmtN(k0, 3) })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
@@ -285,7 +285,7 @@ export async function applyStoreyChoice(m, r, H = getHost()) {
   const res = await cutStorey(m, { storey: r.storey, z, cats: r.cats, labels: r.labels, onlyStorey: r.onlyStorey, H });
   const parts = Object.entries(res.counts).map(([k2, n]) => `${CATEGORIES[k2]?.label || k2} ${n}`).join(', ');
   const nRooms = m.rooms ? ifcRooms(docOf(H)).filter((x) => x.model === m.id && x.storey === r.storey && x.room).length : 0;
-  say(t('IFC kat kesiti ({name}, z = {v} m): {ents} nesne — {v2}{v3}{v4}{v5}', { name: res.storey.name, v: fmtTr(res.z, 2), ents: res.ents, v2: parts || t('kesişen eleman yok'), v3: m.rooms ? t(' · {nRooms} oda', { nRooms }) : '', v4: res.open ? t(' · {open} açık kesit (açık ağ)', { open: res.open }) : '', v5: res.warnings.length ? ' · ' + res.warnings.join('; ') : '' }));
+  say(tn('IFC kat kesiti ({name}, z = {v} m): {ents} nesne — {v2}{v3}{v4}{v5}', res.ents, { name: res.storey.name, v: fmtTr(res.z, 2), ents: res.ents, v2: parts || t('kesişen eleman yok'), v3: m.rooms ? tn(' · {nRooms} oda', nRooms, { nRooms }) : '', v4: res.open ? tn(' · {open} açık kesit (açık ağ)', res.open, { open: res.open }) : '', v5: res.warnings.length ? ' · ' + res.warnings.join('; ') : '' }));
   return res;
 }
 
@@ -309,7 +309,7 @@ function pickModel(H, title) {
   if (S.models.length === 1) return Promise.resolve(S.models[0]);
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
-    const sel = h('select', {}, ...S.models.map((m, i) => h('option', { value: m.id, selected: i === 0 }, t('{name} ({schema}, {n} kat)', { name: m.name, schema: m.summary.schema, n: m.summary.storeys.length }))));
+    const sel = h('select', {}, ...S.models.map((m, i) => h('option', { value: m.id, selected: i === 0 }, tn('{name} ({schema}, {n} kat)', m.summary.storeys.length, { name: m.name, schema: m.summary.schema }))));
     f.append(h('h2', {}, title), h('label', {}, 'Model', sel), h('div', { class: 'actions' },
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(S.models.find((m) => m.id === sel.value) || null); close(); } }, t('Seç'))));
@@ -340,7 +340,7 @@ function managerDialog(H = getHost()) {
           h('div', { class: 'actions' },
             h('button', { class: 'btn small', type: 'button', disabled: !live, onclick: async () => { close(); resolve(null); try { await applyStoreyChoice(m, await storeyDialog(m, H), H); } catch (err) { say(err.message, true); } } }, t('Kat kesiti…')),
             h('button', { class: 'btn small', type: 'button', onclick: async () => { close(); resolve(null); await relink(m, H); } }, t('Dosyayı yeniden bağla…')),
-            h('button', { class: 'btn small', type: 'button', onclick: () => { const n = removeModel(m, { H }); say(t('IFC modeli kaldırıldı ({n} altlık nesnesi silindi)', { n })); H.saveProject?.(); render(); } }, t('Kaldır'))));
+            h('button', { class: 'btn small', type: 'button', onclick: () => { const n = removeModel(m, { H }); say(tn('IFC modeli kaldırıldı ({n} altlık nesnesi silindi)', n)); H.saveProject?.(); render(); } }, t('Kaldır'))));
       }));
     };
     render();
@@ -379,7 +379,7 @@ registerAction('ifcRemove', async () => {
   const m = await pickModel(H, t('IFC modelini kaldır'));
   if (!m) return;
   const n = removeModel(m, { H });
-  say(t('IFC modeli kaldırıldı: {name} ({n} altlık nesnesi silindi)', { name: m.name, n }));
+  say(tn('IFC modeli kaldırıldı: {name} ({n} altlık nesnesi silindi)', n, { name: m.name }));
 });
 registerAction('ifcSample', async () => {
   try { await importBytes('ornek-ofis.ifc', new TextEncoder().encode(sampleIfc().text)); } catch (err) { say(t('IFC örneği yüklenemedi: {message}', { message: err.message }), true); }

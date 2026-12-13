@@ -26,7 +26,7 @@ import { computeProject, KINDS } from '../panel.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
-import { t, tOut } from '../i18n.js';
+import { t, tn, tOut } from '../i18n.js';
 
 const KEY = 'harmflow';
 /** İşçi yoksa satır içi yedek için 'harm', 'harmscan', 'harmfilter' işlemlerini kaydeder (tembel; çözücü parçasıyla yüklenir) */
@@ -209,7 +209,7 @@ export function render(el) {
     try {
       const p = parseSpectrumCsv(await file.text());
       for (const L of p.loads) { let id = L.name.replace(/[^\w.-]+/g, '_').slice(0, 30) || 'spk'; while (st.spectra.some((s) => s.id === id) || BUILTIN_SPECTRA[id]) id += '_'; st.spectra.push({ id, name: L.name, pct: L.pct, ang: {} }); }
-      H.toast(t('{n} spektrum eklendi{v}', { n: p.loads.length, v: p.warnings.length ? t(' ({n} uyarı)', { n: p.warnings.length }) : '' }));
+      H.toast(t('{n} spektrum eklendi{v}', { n: p.loads.length, v: p.warnings.length ? tn(' ({n} uyarı)', p.warnings.length) : '' }));
       rerender();
     } catch (e) { H.toast(t('Spektrum CSV: {message}', { message: e.message }), true); }
     csvInput.value = '';
@@ -262,7 +262,7 @@ export function render(el) {
     title(t('Harmonik kaynakları — yük türüne göre spektrum')), tbl([t('Tür'), t('Spektrum')], kindRows),
     h('div', { class: 'row', style: 'gap:6px;margin:4px 0' }, csvInput, btn(t('Spektrum CSV içe aktar…'), () => csvInput.click())),
     userRows.length ? tbl([t('Kullanıcı spektrumu'), t('Ih/I1 % (ilk 8)'), ''], userRows) : null,
-    loads.length ? h('details', {}, h('summary', {}, t('Devre bazında atama ({n} yük{loads})', { n: loads.length, loads: Object.keys(st.loads).length ? t(', {n} özel', { n: Object.keys(st.loads).length }) : '' })), tbl([t('Devre'), t('Tür'), t('Spektrum')], loadRows)) : null,
+    loads.length ? h('details', {}, h('summary', {}, tn('Devre bazında atama ({n} yük{loads})', loads.length, { loads: Object.keys(st.loads).length ? t(', {n} özel', { n: Object.keys(st.loads).length }) : '' })), tbl([t('Devre'), t('Tür'), t('Spektrum')], loadRows)) : null,
     title(t('Bara enjeksiyonları')),
     injRows.length ? tbl(['', t('Bara'), t('Ad'), 'I1 A', 'P kW', t('Spektrum'), ''], injRows) : h('div', { class: 'muted' }, t('Tanımlı enjeksiyon yok.')),
     h('div', { class: 'row' }, btn(t('+ Enjeksiyon'), () => { st.inj.push({ bus: busOpts[0]?.[0] || '', name: t('Enjeksiyon {n}', { n: st.inj.length + 1 }), I1: 100, spec: '6p', on: true }); rerender(); })),
@@ -290,7 +290,7 @@ export function render(el) {
 
 function resultNodes(S, { h, f, tbl, td, title }) {
   const out = [];
-  out.push(title(t('Sonuç — {v} · {n} mertebe', { v: S.mode?.name || t('normal'), n: S.orders.length })));
+  out.push(title(tn('Sonuç — {v} · {n} mertebe', S.orders.length, { v: S.mode?.name || t('normal') })));
   for (const i of S.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
   out.push(title(t('Baralar — THDv ve bireysel gerilim harmonikleri')));
   out.push(tbl([t('Bara'), 'Un V', 'THDv %', t('Sınır %'), t('En büyük Vh'), t('Planlama'), ''], S.buses.map((b) => {
@@ -352,8 +352,8 @@ async function runFilterSearch(el, busName) {
     await ensureOps();
     const res = await sharedSolver().run('harmfilter', { hnet: r.S.hnet, node, hnList: TUNED_HN, Qlist, type: 'tuned', base: { q: 40 } });
     const b = res.best;
-    lastSearch = b ? t('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)', { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2), n: res.rows.length })
-      : t('Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)', { busName, n: res.rows.length });
+    lastSearch = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
+      : tn('Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)', res.rows.length, { busName });
     render(el);
   } catch (e) { H.toast(t('Filtre araması: {message}', { message: e.message }), true); }
 }

@@ -9,7 +9,10 @@
   "Talep profili (JSON)": "Demand profile (JSON)",
   "Talep profili geçersiz: {errors}": "Invalid demand profile: {errors}",
   "Talep profili eklendi: {name}": "Demand profile added: {name}",
-  " ({n} uyarı: {warnings})": " ({n} warnings: {warnings})",
+  " ({n} uyarı: {warnings})": {
+    "one": " ({n} warning: {warnings})",
+    "other": " ({n} warnings: {warnings})"
+  },
   "Talep gücü = Σ (sınıf kurulu gücü × sınıf kuralı); kurallar: sabit katsayı, adede göre, yük kademeli (ilk X kW/kVA × k1, kalan × k2), en büyük motor (en büyük × kE + diğerleri × k). Görünür güç panel.js kabulüyle aritmetik toplanır (S = Σ P/cosφ). Tali pano besleme satırları \"Tali pano beslemesi\" sınıfıdır (alt panonun talep gücüyle; adet = alt panonun \"Adet\" alanı). Profil seçilmemiş panoda Pt = Pk · ks (eski davranış). Etkin katsayı k = Pt/Pk yük akışında (YUKAKISI) bara girişine ve kayıp raporunda pano besleme akımına uygulanır. Katsayılar mühendislik varsayımıdır; nihai değerleri yetkili mühendis ve EDAŞ belirler. ": "Demand power = Σ (installed power of class × class rule); rules: constant factor, by count, load-stepped (first X kW/kVA × k1, remainder × k2), largest motor (largest × kE + others × k). Apparent power is summed arithmetically as assumed in panel.js (S = Σ P/cosφ). Sub-panel feeder rows belong to the \"Sub-panel feeder\" class (with the demand power of the sub-panel; count = the \"Qty\" field of the sub-panel). On a panel without a profile Pd = Pi · ks (legacy behaviour). The effective factor k = Pd/Pi is applied to the busbar input in the load flow (YUKAKISI) and to the panel feeder current in the loss report. The factors are engineering assumptions; the final values are determined by the responsible engineer and the DSO. ",
   " [kullanıcı]": " [user]",
   "Proje talep profili": "Project demand profile",
@@ -101,9 +104,15 @@
   "Cihazlar ve işlevleri — CIHAZLAR": "Devices and their functions — CIHAZLAR",
   "Cihazlar": "Devices",
   "{label}: uç adları": "{label}: connection point names",
-  "Çapraz referans: {attrs} başvuru metni, {images} kontak görüntüsü{v}{v2}": "Cross-reference: {attrs} reference texts, {images} contact images{v}{v2}",
-  ", {removed} eski görüntü nesnesi silindi": ", {removed} old image objects deleted",
-  ", {nPins} uç adı": ", {nPins} connection point names",
+  "Çapraz referans: {attrs} başvuru metni, {images} kontak görüntüsü{v}{v2}": "Cross-reference: reference texts: {attrs}, contact images: {images}{v}{v2}",
+  ", {removed} eski görüntü nesnesi silindi": {
+    "one": ", {removed} old image object deleted",
+    "other": ", {removed} old image objects deleted"
+  },
+  ", {nPins} uç adı": {
+    "one": ", {nPins} connection point name",
+    "other": ", {nPins} connection point names"
+  },
   "Çapraz referans güncel": "Cross-references are up to date",
   "(aynı desen)": "(same pattern)",
   "Zincir (her nokta bir sonrakini gösterir)": "Chain (each point refers to the next)",
@@ -112,7 +121,7 @@
   "(sayfasız)": "(no sheet)",
   "Desen: {S} sayfa no, {C} sütun, {R} satır harfi, {Y} sayfa yapısı": "Pattern: {S} sheet no., {C} column, {R} row letter, {Y} sheet structure",
   "Çapraz referans (CAPRAZREF)": "Cross-reference (CAPRAZREF)",
-  "{nFn} işlev · {nDev} cihaz ({nCoil} bobinli) · {n} kesinti noktası · {n2} bağlanmamış işlev": "{nFn} functions · {nDev} devices ({nCoil} with coil) · {n} interruption points · {n2} unassigned functions",
+  "{nFn} işlev · {nDev} cihaz ({nCoil} bobinli) · {n} kesinti noktası · {n2} bağlanmamış işlev": "Functions: {nFn} · devices: {nDev} (with coil: {nCoil}) · interruption points: {n} · unassigned functions: {n2}",
   "Açık bulgular: {v}": "Open findings: {v}",
   "hata": "errors",
   "uyarı": "warnings",
@@ -135,16 +144,25 @@
   "Eşler — {v}": "Counterparts — {v}",
   "Git": "Go",
   "KONTAKATA: kontak / klemens / buton sembolü seçin": "KONTAKATA: select a contact / terminal / push-button symbol",
-  "{full}: {v} — {n} kontak{v2}": "{full}: {v} — {n} contacts{v2}",
+  "{full}: {v} — {n} kontak{v2}": {
+    "one": "{full}: {v} — {n} contact{v2}",
+    "other": "{full}: {v} — {n} contacts{v2}"
+  },
   "ana işlevsiz cihaz": "device without main function",
   " (kapasite {capText})": " (capacity {capText})",
   "Yeni DT {dt}: sayfanın yapısı kullanılır": "New DT {dt}: the sheet structure is used",
-  "KONTAKATA — {n} işlev": "KONTAKATA — {n} functions",
+  "KONTAKATA — {n} işlev": {
+    "one": "KONTAKATA — {n} function",
+    "other": "KONTAKATA — {n} functions"
+  },
   "Cihaz": "Device",
   "Eksik uç adlarını cihazdaki sıradaki numarayla ata": "Assign missing connection point names with the next number on the device",
   "Bağla": "Assign",
   "KONTAKATA: değişiklik yok": "KONTAKATA: no changes",
-  "KONTAKATA: {n} işlev → {v}": "KONTAKATA: {n} functions → {v}",
+  "KONTAKATA: {n} işlev → {v}": {
+    "one": "KONTAKATA: {n} function → {v}",
+    "other": "KONTAKATA: {n} functions → {v}"
+  },
   "Cihaz (DT) yazın": "Enter device (DT)",
   "\"{s}\" geçerli bir cihaz etiketi değil (ör. -K1)": "\"{s}\" is not a valid device tag (e.g. -K1)",
   "{dt} birden çok yapıda var ({v}) — tam tanımı yazın": "{dt} exists in more than one structure ({v}) — enter the full designation",
@@ -153,26 +171,38 @@
   "Yardımcı kontaklar: sıra no + işlev hanesi (açan 1-2, kapayan 3-4, değişken 1-2-4); ana kontaklar kutup sırası (1-2, 3-4, 5-6); bobin A1-A2; klemens dizide sıradaki numara.": "Auxiliary contacts: sequence no. + function digit (NC 1-2, NO 3-4, changeover 1-2-4); main contacts in pole order (1-2, 3-4, 5-6); coil A1-A2; terminals the next number in the strip.",
   "Tümünü yeniden numarala (dolu adlar dahil)": "Renumber all (including existing names)",
   "UCNUM: değişiklik yok": "UCNUM: no changes",
-  "UCNUM: {n} işlev": "UCNUM: {n} functions",
+  "UCNUM: {n} işlev": {
+    "one": "UCNUM: {n} function",
+    "other": "UCNUM: {n} functions"
+  },
   "Cihazlar okunamadı: {message}": "Could not read devices: {message}",
   "Ara (DT, tür, adres)": "Search (DT, type, address)",
   "Bu işleve git": "Go to this function",
-  "{v} · {n} işlev{capTxt}": "{v} · {n} functions{capTxt}",
+  "{v} · {n} işlev{capTxt}": {
+    "one": "{v} · {n} function{capTxt}",
+    "other": "{v} · {n} functions{capTxt}"
+  },
   "ana işlev yok": "no main function",
   "kapasite aşıldı": "capacity exceeded",
   "bobin yok": "no coil",
   "Bağlanmamış işlevler ({n})": "Unassigned functions ({n})",
   "Kesinti noktaları ({n})": "Interruption points ({n})",
-  "{n} nokta{v}": "{n} points{v}",
+  "{n} nokta{v}": {
+    "one": "{n} point{v}",
+    "other": "{n} points{v}"
+  },
   " — eşi yok": " — no counterpart",
   "Adsız: {n}": "Unnamed: {n}",
   "Eşleşen kayıt yok": "No matching entries",
   "Çizimde işlev sembolü yok. Semboller sekmesinin \"sema\" grubundan bobin, kontak, buton … yerleştirin; DT ile aynı cihaza bağlayın (KONTAKATA).": "The drawing has no function symbols. Insert coils, contacts, push-buttons … from the \"sema\" group of the Symbols tab and assign them to the same device by DT (KONTAKATA).",
   "Cihazlar ve işlevler": "Devices and functions",
-  "{n} cihaz · {n2} işlev · otomatik güncelleme {v}{v2}": "{n} devices · {n2} functions · automatic update {v}{v2}",
+  "{n} cihaz · {n2} işlev · otomatik güncelleme {v}{v2}": "Devices: {n} · functions: {n2} · automatic update {v}{v2}",
   "açık": "on",
   "kapalı": "off",
-  " · {nStale} değişiklik bekliyor": " · {nStale} changes pending",
+  " · {nStale} değişiklik bekliyor": {
+    "one": " · {nStale} change pending",
+    "other": " · {nStale} changes pending"
+  },
   " · güncel": " · up to date",
   "Güncelle": "Update",
   "Tüm projede çapraz başvuruları güncelle (CAPRAZGUNCELLE)": "Update cross-references in the whole project (CAPRAZGUNCELLE)",
@@ -365,7 +395,10 @@
     "other": "{n} raw entities ({types})"
   },
   "DXF kayıpsızlığı — korunacak: {parts}{v}": "DXF fidelity — to be preserved: {parts}{v}",
-  " · {noData} varlığın verisi okunamadı (yazılmaz)": " · data of {noData} entities could not be read (not written)",
+  " · {noData} varlığın verisi okunamadı (yazılmaz)": {
+    "one": " · data of {noData} entity could not be read (not written)",
+    "other": " · data of {noData} entities could not be read (not written)"
+  },
   "uzantı sözlüğü ({n} nesne)": {
     "one": "extension dictionary ({n} object)",
     "other": "extension dictionary ({n} objects)"
@@ -385,9 +418,12 @@
   "Verisi okunamayan ham varlık (yazılmaz)": "Raw entities with unreadable data (not written)",
   "Yüklemeden sonra değişen nesne": "Objects changed since loading",
   "Uygulamalar (APPID): ": "Applications (APPID): ",
-  "Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan": "Last DXF 2004 save: {entities} objects, {raw} raw, {wrapped} carried as blocks, {xdata} XDATA, {xdict} dictionaries ({objects} objects), {skipped} skipped",
+  "Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan": "Last DXF 2004 save: objects: {entities}, raw: {raw}, carried as blocks: {wrapped}, XDATA: {xdata}, dictionaries: {xdict} (objects: {objects}), skipped: {skipped}",
   " · tutamaç: {kept} korundu, {fresh} yeni": " · handles: {kept} kept, {fresh} new",
-  "Yükleme ({name}): {created} ham varlık eklendi{v}": "Load ({name}): {created} raw entities added{v}",
+  "Yükleme ({name}): {created} ham varlık eklendi{v}": {
+    "one": "Load ({name}): {created} raw entity added{v}",
+    "other": "Load ({name}): {created} raw entities added{v}"
+  },
   ", {sat} DWG 3DSOLID SAT okundu": ", {sat} DWG 3DSOLID SAT read",
   "Tutamaç (5)": "Handle (5)",
   "İçerik özeti": "Content hash",
@@ -459,7 +495,7 @@
   "Girilirse profil eğrisi yerine bu değer kullanılır (eski projelerle uyumlu). Boşsa seçilen profilin UTp(tf) eğrisinden log-log enterpolasyonla okunur (tf boşsa ts).": "If entered, this value is used instead of the profile curve (compatible with older projects). If empty, it is read from the UTp(tf) curve of the selected profile by log-log interpolation (ts if tf is empty).",
   "Elektrik hesap raporuna ekle (3A. Ek hesaplar)": "Add to the electrical calculation report (3A. Additional calculations)",
   "   [Denk. {eq}]": "   [Eq. {eq}]",
-  "{nX} + {nY} iletken (Dx {Dx} m, Dy {Dy} m), LC = {LC} m, {nR} çubuk × {Lr} m": "{nX} + {nY} conductors (Dx {Dx} m, Dy {Dy} m), LC = {LC} m, {nR} rods × {Lr} m",
+  "{nX} + {nY} iletken (Dx {Dx} m, Dy {Dy} m), LC = {LC} m, {nR} çubuk × {Lr} m": "Conductors: {nX} + {nY} (Dx {Dx} m, Dy {Dy} m), LC = {LC} m, rods: {nR} × {Lr} m",
   "Kontrol ({w} kg ölçütü)": "Check ({w} kg criterion)",
   "UYGUN": "PASS",
   "UYGUN DEĞİL": "FAIL",
@@ -488,8 +524,8 @@
   "Geçersiz dikdörtgen (sıfır boyut)": "Invalid rectangle (zero size)",
   "Topraklama ağı (IEEE 80)…": "Earthing grid (IEEE 80)…",
   "birimsiz (mm kabul)": "unitless (mm assumed)",
-  "Topraklama ağı: {lines} iletken, {rods} çubuk": "Earthing grid: {lines} conductors, {rods} rods",
-  "Topraklama ağı çizildi: {lines} iletken, {rods} çubuk — Em {Em} V {v} {Etouch} V, Es {Es} V {v2} {Estep} V": "Earthing grid drawn: {lines} conductors, {rods} rods — Em {Em} V {v} {Etouch} V, Es {Es} V {v2} {Estep} V",
+  "Topraklama ağı: {lines} iletken, {rods} çubuk": "Earthing grid: conductors: {lines}, rods: {rods}",
+  "Topraklama ağı çizildi: {lines} iletken, {rods} çubuk — Em {Em} V {v} {Etouch} V, Es {Es} V {v2} {Estep} V": "Earthing grid drawn: conductors: {lines}, rods: {rods} — Em {Em} V {v} {Etouch} V, Es {Es} V {v2} {Estep} V",
   "Topraklama ağı yerleştir (IEEE Std 80-2013)": "Place earthing grid (IEEE Std 80-2013)",
   "Seçilen dikdörtgen: {Lx} × {Ly} m (çizim birimi: {unit}). İletkenler ve çubuklar {LAYER} katmanına, sonuç notu {NOTE_LAYER} katmanına çizilir.": "Selected rectangle: {Lx} × {Ly} m (drawing unit: {unit}). Conductors and rods are drawn on layer {LAYER}, the result note on layer {NOTE_LAYER}.",
   "Ayrıntılı bağıntılar ve ara değerler: Hesap sekmesi → \"IEEE 80 topraklama ağı\". ": "Detailed relations and intermediate values: Calculation tab → \"IEEE 80 earthing grid\". ",
@@ -502,7 +538,7 @@
   "Yüzey tabakası": "Surface layer",
   "yok (Cs = 1)": "none (Cs = 1)",
   "Ağ": "Grid",
-  "{v} × {v2} m, {nX} + {nY} iletken (Dx = {v3} m, Dy = {v4} m), h = {v5} m, d = {v6} mm": "{v} × {v2} m, {nX} + {nY} conductors (Dx = {v3} m, Dy = {v4} m), h = {v5} m, d = {v6} mm",
+  "{v} × {v2} m, {nX} + {nY} iletken (Dx = {v3} m, Dy = {v4} m), h = {v5} m, d = {v6} mm": "{v} × {v2} m, conductors: {nX} + {nY} (Dx = {v3} m, Dy = {v4} m), h = {v5} m, d = {v6} mm",
   "Çubuklar": "Rods",
   "{nR} adet × {v} m, {v2}": "{nR} × {v} m, {v2}",
   "köşeler ve çevre boyunca": "at the corners and along the perimeter",
@@ -529,7 +565,10 @@
   "Yöntem seçilmedi: TOPRAKAG / Hesap sekmesinde girilen UTp kullanılır; eğri okunmaz (eski davranış). Eğri için yöntem seçin (önerilen: {v}).": "No method selected: the UTp entered in TOPRAKAG / the Calculation tab is used; no curve is read (legacy behaviour). Select a method to use a curve (recommended: {v}).",
   "tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)": "tf [s]  UTp [V] — one point per line (e.g. 0.5 220)",
   "* eğri dışında: uç değerde sabit": "* outside the curve: held at the end value",
-  "{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı": "{n} points saved; verification flag cleared",
+  "{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı": {
+    "one": "{n} point saved; verification flag cleared",
+    "other": "{n} points saved; verification flag cleared"
+  },
   "Sürüm": "Version",
   "Kaynak madde / şekil": "Source clause / figure",
   "Doğrulayan": "Verified by",
@@ -655,8 +694,11 @@
   "Acil armatür verisi (süre, Ra, acil akı)": "Emergency luminaire data (duration, Ra, emergency flux)",
   "Acil denetim işaretleyicisi (EN 1838)": "Emergency check marker (EN 1838)",
   "Acil denetim işaretleri": "Emergency check markers",
-  "EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}": "EN 1838: {nLum} emergency luminaires · {n} areas/routes · {nErr} errors, {nWarn} warnings{v}{v2}",
-  " · {n} not": " · {n} notes",
+  "EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}": "EN 1838: emergency luminaires: {nLum} · areas/routes: {n} · errors: {nErr}, warnings: {nWarn}{v}{v2}",
+  " · {n} not": {
+    "one": " · {n} note",
+    "other": " · {n} notes"
+  },
   "Kaçış yolu genişliği 0 < w ≤ 100 m olmalı": "Escape route width must be 0 < w ≤ 100 m",
   "E_görev > 0 lx olmalı": "E_task must be > 0 lx",
   "Bilinmeyen vurgu noktası türü": "Unknown point of emphasis type",
@@ -686,15 +728,21 @@
   "İçten aydınlatmalı (Z = {z_ic})": "Internally illuminated (Z = {z_ic})",
   "Dıştan aydınlatmalı (Z = {z_dis})": "Externally illuminated (Z = {z_dis})",
   "Görüş mesafesi d = Z · h; seçili bloklar işaret olarak etiketlenir ve her kaçış yolu merkez hattının işaretlerce görülüp görülmediği denetlenir (duvar katmanları: {wallLayers}). {NOTE}": "Viewing distance d = Z · h; the selected blocks are tagged as signs and each escape route centre line is checked for visibility of the signs (wall layers: {wallLayers}). {NOTE}",
-  "İşaret görüş mesafesi d = {d} m ({n} işaret)": "Sign viewing distance d = {d} m ({n} signs)",
+  "İşaret görüş mesafesi d = {d} m ({n} işaret)": {
+    "one": "Sign viewing distance d = {d} m ({n} sign)",
+    "other": "Sign viewing distance d = {d} m ({n} signs)"
+  },
   "Seçimde acil etiketi olan nesne yok": "No objects with an emergency tag in the selection",
   "Acil etiketi kaldırıldı": "Emergency tag removed",
-  "{n} nesnenin acil etiketi kaldırıldı": "Emergency tag removed from {n} objects",
+  "{n} nesnenin acil etiketi kaldırıldı": {
+    "one": "Emergency tag removed from {n} object",
+    "other": "Emergency tag removed from {n} objects"
+  },
   "Acil aydınlatma — kaçış yolu (EN 1838) — KACISYOLU": "Emergency lighting — escape route (EN 1838) — KACISYOLU",
   "Acil aydınlatma — denetim (EN 1838) — ACILDENETIM": "Emergency lighting — check (EN 1838) — ACILDENETIM",
   "Acil armatür tipleri (Φ acil, BLF, süre) — ACILTIP": "Emergency luminaire types (Φ emergency, BLF, duration) — ACILTIP",
   "EN 1838 acil aydınlatma denetimi": "EN 1838 emergency lighting check",
-  "{nLum} acil armatür; {n} bulgu (MESAJLAR paletinde de listelenir).": "{nLum} emergency luminaires; {n} findings (also listed in the MESAJLAR palette).",
+  "{nLum} acil armatür; {n} bulgu (MESAJLAR paletinde de listelenir).": "Emergency luminaires: {nLum}; findings: {n} (also listed in the MESAJLAR palette).",
   "Kamaşma: tip {typeId}, h {h} m, Imax({gamma_min}–{gamma_max}°) {Imax} / {limit} cd {v}": "Glare: type {typeId}, h {h} m, Imax({gamma_min}–{gamma_max}°) {Imax} / {limit} cd {v}",
   "Kabuller: {DISCLAIMER} MF {v}; Φ_acil = Φ_anma · BLF ya da üreticinin acil akısı. Sınır tablosu: {surum}.": "Assumptions: {DISCLAIMER} MF {v}; Φ_em = Φ_rated · BLF or the manufacturer's emergency flux. Limit table: {surum}.",
   "({SAMPLE_ID} — kurgusal örnek)": "({SAMPLE_ID} — fictitious example)",
@@ -742,7 +790,10 @@
   "Atanacak sembol yok (şema işlevi ya da blok seçin)": "No symbol to assign (select a schematic function or block)",
   "Uygun kayıt yok ({req}){v}": "No suitable entry ({req}){v}",
   " — en sık eleyen: {rejected}": " — most frequent rejection: {rejected}",
-  "{req} → {n} uygun kayıt: {v}": "{req} → {n} suitable entries: {v}",
+  "{req} → {n} uygun kayıt: {v}": {
+    "one": "{req} → {n} suitable entry: {v}",
+    "other": "{req} → {n} suitable entries: {v}"
+  },
   "-CIHAZSEC gereksinim (ör. \"3p 16a 6ka c\", \"kontaktör 3p ib=20 24vdc 1no 1nc\"):": "-CIHAZSEC requirement (e.g. \"3p 16a 6ka c\", \"contactor 3p ib=20 24vdc 1no 1nc\"):",
   "(tüm türler)": "(all types)",
   "Pano devresinden gereksinim al (faz → kutup, In, eğri)": "Take the requirement from a panel circuit (phases → poles, In, curve)",
@@ -750,11 +801,20 @@
   "Ata": "Assign",
   "{label} ana işlevine ata": "Assign to the main function of {label}",
   "Seçili sembollere ata": "Assign to the selected symbols",
-  "{id} atandı ({n} sembol)": "{id} assigned ({n} symbols)",
+  "{id} atandı ({n} sembol)": {
+    "one": "{id} assigned ({n} symbol)",
+    "other": "{id} assigned ({n} symbols)"
+  },
   "Devreye": "To circuit",
   "{label} devresine uygula": "Apply to circuit {label}",
-  "{label}: {n} alan güncellendi{v}": "{label}: {n} fields updated{v}",
-  "{n} uygun kayıt": "{n} suitable entries",
+  "{label}: {n} alan güncellendi{v}": {
+    "one": "{label}: {n} field updated{v}",
+    "other": "{label}: {n} fields updated{v}"
+  },
+  "{n} uygun kayıt": {
+    "one": "{n} suitable entry",
+    "other": "{n} suitable entries"
+  },
   " · elenen {n}{v}": " · rejected {n}{v}",
   " (en sık: {v})": " (most frequent: {v})",
   "Kayıt": "Entry",
@@ -779,7 +839,7 @@
   "varsayılan": "default",
   "ERC blok uç tipi: {block}": "ERC block pin type: {block}",
   "ERC matrisi: varsayılan": "ERC matrix: default",
-  "{error} hata, {warning} uyarı, {info} bilgi{v}": "{error} errors, {warning} warnings, {info} info{v}",
+  "{error} hata, {warning} uyarı, {info} bilgi{v}": "Errors: {error}, warnings: {warning}, info: {info}{v}",
   ", {n} denetlenmedi": ", {n} not checked",
   "Şema bağlantıları: ": "Schematic connections: ",
   "MESAJLAR — şema bağlantıları": "MESAJLAR — schematic connections",
@@ -810,7 +870,10 @@
   "Revizyon açıklaması (antet satırına yazılır)": "Revision description (written to the title block row)",
   "Taban sürüm seçilmedi: değişiklik listesi ve bulut olmaz, yalnız antet satırı eklenir.": "No base version selected: there is no change list or cloud, only a title block row is added.",
   "Karşılaştırılıyor…": "Comparing…",
-  "{n} değişiklik": "{n} changes",
+  "{n} değişiklik": {
+    "one": "{n} change",
+    "other": "{n} changes"
+  },
   "No": "No.",
   "Değişiklik": "Change",
   "Ayrıntı": "Detail",
@@ -830,18 +893,24 @@
   "Antet satırı eklenecek paftalar:": "Sheets to receive a title block row:",
   "Antetli pafta yok (ANTET ile ekleyin): revizyon satırı eklenmez.": "No sheet with a title block (add one with ANTET): no revision row is added.",
   "Revizyonu tamamla": "Complete revision",
-  "Revizyon {rev} tamamlandı: {n} değişiklik, {clouds} bulut, {n2} antet satırı{v} — geri almak için U": "Revision {rev} completed: {n} changes, {clouds} clouds, {n2} title block rows{v} — U to undo",
+  "Revizyon {rev} tamamlandı: {n} değişiklik, {clouds} bulut, {n2} antet satırı{v} — geri almak için U": "Revision {rev} completed: changes: {n}, clouds: {clouds}, title block rows: {n2}{v} — U to undo",
   " (antetsiz: {v})": " (without title block: {v})",
   "Sürüm kaydedilemedi: {message}": "Could not save the version: {message}",
   "PDF oluşturulamadı: {message}": "Could not create the PDF: {message}",
   "Tamamlanmış revizyon yok (REVIZYON)": "No completed revisions (REVIZYON)",
-  "Rev {rev} — {date} — {v} ({n} değişiklik)": "Rev {rev} — {date} — {v} ({n} changes)",
+  "Rev {rev} — {date} — {v} ({n} değişiklik)": {
+    "one": "Rev {rev} — {date} — {v} ({n} change)",
+    "other": "Rev {rev} — {date} — {v} ({n} changes)"
+  },
   "Revizyon raporu (REVRAPOR)": "Revision report (REVRAPOR)",
   "Revizyon": "Revision",
   "PDF kaydet": "Save PDF",
   "MTL malzeme": "MTL material",
-  "3DEXPORT {label}: {tris} üçgen{segs}, {layers} katman, {colors} renk": "3DEXPORT {label}: {tris} triangles{segs}, {layers} layers, {colors} colours",
-  ", {segs} çizgi": ", {segs} lines",
+  "3DEXPORT {label}: {tris} üçgen{segs}, {layers} katman, {colors} renk": "3DEXPORT {label}: triangles: {tris}{segs}, layers: {layers}, colours: {colors}",
+  ", {segs} çizgi": {
+    "one": ", {segs} line",
+    "other": ", {segs} lines"
+  },
   " (seçim: {n} nesne)": {
     "one": " (selection: {n} object)",
     "other": " (selection: {n} objects)"
@@ -885,7 +954,10 @@
   "seçici": "selective",
   "SEÇİCİ DEĞİL": "NOT SELECTIVE",
   "Canlandırılacak olay yok (arıza akımı ya da açan cihaz yok)": "No events to animate (no fault current or no tripping device)",
-  "Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)": "Animation finished — {v}; {n} circuits de-energised ({kW} kW)",
+  "Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)": {
+    "one": "Animation finished — {v}; {n} circuit de-energised ({kW} kW)",
+    "other": "Animation finished — {v}; {n} circuits de-energised ({kW} kW)"
+  },
   "ARIZASIM — Arıza noktası: pano, devre ya da yük sembolü seçin veya ad yazın (TP-1, TP-1/3) [Tara(T)/Kapat(K)]:": "ARIZASIM — Fault location: select a panel, circuit or load symbol or type a name (TP-1, TP-1/3) [SCAN/CLEAR]:",
   "Arıza noktası bulunamadı — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın": "Fault location not found — click a panel / load symbol, a circuit route or its label",
   "\"{s}\" bulunamadı — pano adı (TP-1) ya da devre (TP-1/3) yazın": "\"{s}\" not found — type a panel name (TP-1) or circuit (TP-1/3)",
@@ -898,8 +970,11 @@
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — first to trip: {v}; FAULT NOT CLEARED (no tripping protection on supply path {feeds})",
   "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — first to trip: {v}, cleared at the latest by {v2}; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "SELECTIVE (only the nearest protective device trips)",
-  "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "selectivity UNCERTAIN — {feeds} supply paths, {n} devices trip",
-  "SEÇİCİ DEĞİL — {n} cihaz açabilir": "NOT SELECTIVE — {n} devices may trip",
+  "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "selectivity UNCERTAIN — supply paths: {feeds}, devices tripping: {n}",
+  "SEÇİCİ DEĞİL — {n} cihaz açabilir": {
+    "one": "NOT SELECTIVE — {n} device may trip",
+    "other": "NOT SELECTIVE — {n} devices may trip"
+  },
   "Arıza simülasyonu — {label}": "Fault simulation — {label}",
   "İşletme modu ": "Operating mode ",
   "Seçicilik zaman payı (alt cihazın en geç süresi + Δt < üst cihazın en erken süresi)": "Selectivity time margin (latest time of the downstream device + Δt < earliest time of the upstream device)",
@@ -910,7 +985,10 @@
   "Cihaz (TCC modeli)": "Device (TCC model)",
   "Cihaz kaynağı": "Device source",
   "Zaman çizelgesi": "Timeline",
-  "Enerjisiz kalanlar ({n} devre, {kW} kW)": "De-energised ({n} circuits, {kW} kW)",
+  "Enerjisiz kalanlar ({n} devre, {kW} kW)": {
+    "one": "De-energised ({n} circuit, {kW} kW)",
+    "other": "De-energised ({n} circuits, {kW} kW)"
+  },
   "Seçicilik kaybının ek etkisi: {v} ({kW} kW)": "Additional impact of the loss of selectivity: {v} ({kW} kW)",
   "Arıza akımı: IEC 60909-0 (KISADEVRE ayarları, \"{name}\" modu); açma süreleri TCC modelleri ({PRESET_NOTE}). Radyal kabul: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Enerjisiz kalanlar ETKI ile aynı yöntemle bulunur ve çizimde kırmızı kesikli gösterilir; çizim değişmez.": "Fault current: IEC 60909-0 (KISADEVRE settings, \"{name}\" mode); operating times from TCC models ({PRESET_NOTE}). Radial assumption: the full fault current flows through every device on the path. De-energised parts are found with the same method as ETKI and shown dashed red in the drawing; the drawing is not changed.",
   "Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir": "Play the events in order: trips are added to the overlay in the drawing",
@@ -923,7 +1001,7 @@
   "Bu noktada simülasyonu aç": "Open the simulation at this point",
   "{v} — temizlenmiyor": "{v} — not cleared",
   "açan yok": "none trips",
-  "Arıza / seçicilik taraması — {nodes} düğüm, {nonSelective} seçici değil": "Fault / selectivity scan — {nodes} nodes, {nonSelective} not selective",
+  "Arıza / seçicilik taraması — {nodes} düğüm, {nonSelective} seçici değil": "Fault / selectivity scan — nodes: {nodes}, not selective: {nonSelective}",
   "\"{name}\" modu; durumlar: {v}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.": "\"{name}\" mode; cases: {v}. Additional de-energised: number of circuits that would remain energised if only the nearest protective device tripped.",
   "Arıza noktası": "Fault location",
   "Akım": "Current",
@@ -935,12 +1013,24 @@
   "Mesajlar": "Messages",
   "Seçimde alan yok": "No fields in the selection",
   "Alanları güncelle": "Update fields",
-  "{n} alan güncellendi{v}{v2}": "{n} fields updated{v}{v2}",
-  " ({n} nesnede değer değişti)": " (value changed on {n} objects)",
-  " — {bad} alan değerlendirilemedi ({BAD})": " — {bad} fields could not be evaluated ({BAD})",
+  "{n} alan güncellendi{v}{v2}": {
+    "one": "{n} field updated{v}{v2}",
+    "other": "{n} fields updated{v}{v2}"
+  },
+  " ({n} nesnede değer değişti)": {
+    "one": " (value changed on {n} object)",
+    "other": " (value changed on {n} objects)"
+  },
+  " — {bad} alan değerlendirilemedi ({BAD})": {
+    "one": " — {bad} field could not be evaluated ({BAD})",
+    "other": " — {bad} fields could not be evaluated ({BAD})"
+  },
   "Güncellenecek alan yok": "No fields to update",
   "Alanı metne çevir": "Convert field to text",
-  "{n} alan düz metne çevrildi": "{n} fields converted to plain text",
+  "{n} alan düz metne çevrildi": {
+    "one": "{n} field converted to plain text",
+    "other": "{n} fields converted to plain text"
+  },
   "FIELDDISPLAY = {display} — alanların gri arka planı {v} (çıktıya basılmaz)": "FIELDDISPLAY = {display} — grey field background {v} (not plotted)",
   "Açılışta": "On open",
   "DXF kaydında": "On DXF save",
@@ -953,7 +1043,10 @@
   "Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)": "Generate new field codes in AutoCAD syntax (\\AcVar …)",
   "Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.": "Save date and plot date fields are refreshed only on their own events. For disabled events a field keeps its last value; UPDATEFIELD always updates.",
   "Çizim yeniden oluşturuldu{v}": "Drawing regenerated{v}",
-  " — {fields} alan{v}": " — {fields} fields{v}",
+  " — {fields} alan{v}": {
+    "one": " — {fields} field{v}",
+    "other": " — {fields} fields{v}"
+  },
   " (FIELDEVAL: yeniden oluşturmada güncelleme kapalı)": " (FIELDEVAL: update on regeneration is off)",
   "Proje adı (PROJE)": "Project name (PROJE)",
   "Yer / ada-parsel (YER)": "Location / block-parcel (YER)",
@@ -962,7 +1055,10 @@
   "Proje tarihi (PROJETARIHI)": "Project date (PROJETARIHI)",
   "Ad": "Name",
   "Çizim özellikleri kaydedildi{v}": "Drawing properties saved{v}",
-  " — {changed} alan güncellendi": " — {changed} fields updated",
+  " — {changed} alan güncellendi": {
+    "one": " — {changed} field updated",
+    "other": " — {changed} fields updated"
+  },
   "Çizim özellikleri (DWGPROPS)": "Drawing properties (DWGPROPS)",
   "Proje bilgileri (antet ve hesap raporu ile ortak)": "Project information (shared with the title block and calculation report)",
   "Özel özellikler — %<OZEL:Ad>% ya da %<\\AcVar CustomDP.Ad>%": "Custom properties — %<OZEL:Ad>% or %<\\AcVar CustomDP.Ad>%",
@@ -1038,7 +1134,10 @@
   "Formüle ekle": "Insert into formula",
   "Formül hesaplayıcı": "Formula calculator",
   "Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;\"a\";\"b\")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "Turkish notation: decimal separator comma, argument separator semicolon (=EĞER(3>2;\"a\";\"b\")). Function names may be written in Turkish or English (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). The same language is used for cell and calculated column formulas in the VERITABLO grid.",
-  "{n} işlev": "{n} functions",
+  "{n} işlev": {
+    "one": "{n} function",
+    "other": "{n} functions"
+  },
   "Sonuç panoya kopyalandı": "Result copied to the clipboard",
   "Sonucu kopyala": "Copy result",
   "Formül hesaplayıcı ve işlev listesi — FORMUL": "Formula calculator and function list — FORMUL",
@@ -1055,13 +1154,19 @@
   "Boşluk toleransı (HPGAPTOL) girin <{v}>:": "Enter gap tolerance (HPGAPTOL) <{v}>:",
   "Tarama sınırı bulundu": "Hatch boundary found",
   "Sınır bulundu": "Boundary found",
-  " — {n} boşluk köprülendi (HPGAPTOL = {tol})": " — {n} gaps bridged (HPGAPTOL = {tol})",
+  " — {n} boşluk köprülendi (HPGAPTOL = {tol})": {
+    "one": " — {n} gap bridged (HPGAPTOL = {tol})",
+    "other": " — {n} gaps bridged (HPGAPTOL = {tol})"
+  },
   " — bölge ekran dışına taşıyor, tüm sınır kullanıldı": " — the region extends beyond the screen, the full boundary was used",
   "Sınır oluştur — iç noktadan polyline (BOUNDARY)": "Create boundary — polyline from an internal point (BOUNDARY)",
   "Maske / Wipeout": "Mask / Wipeout",
   "Geometri ölç — mesafe, yarıçap, açı, alan (MEASUREGEOM)": "Measure geometry — distance, radius, angle, area (MEASUREGEOM)",
   "Özellik eşle ayarları…": "Match properties settings…",
-  "SINIR (BO) [ada algılama: {v}] — İç noktaya tıklayın ({n} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı ({v2}) · Enter: oluştur": "BOUNDARY (BO) [island detection: {v}] — Click an internal point ({n} regions) · I=Island detection U=Undo T=Gap tolerance ({v2}) · Enter: create",
+  "SINIR (BO) [ada algılama: {v}] — İç noktaya tıklayın ({n} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı ({v2}) · Enter: oluştur": {
+    "one": "BOUNDARY (BO) [island detection: {v}] — Click an internal point ({n} region) · I=Island detection U=Undo T=Gap tolerance ({v2}) · Enter: create",
+    "other": "BOUNDARY (BO) [island detection: {v}] — Click an internal point ({n} regions) · I=Island detection U=Undo T=Gap tolerance ({v2}) · Enter: create"
+  },
   "AÇIK": "ON",
   "KAPALI": "OFF",
   "Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin": "Too many objects on screen — zoom in to the region and try again",
@@ -1070,15 +1175,30 @@
   "; açıklıklar için T ile boşluk toleransı verin": "; for gaps, set a gap tolerance with T",
   "Bu bölge zaten seçildi": "This region has already been selected",
   "Bölge {n}: net alan {value}{v}{v2}{v3}": "Region {n}: net area {value}{v}{v2}{v3}",
-  " ({n} ada düşüldü)": " ({n} islands subtracted)",
-  " — {n} boşluk köprülendi": " — {n} gaps bridged",
+  " ({n} ada düşüldü)": {
+    "one": " ({n} island subtracted)",
+    "other": " ({n} islands subtracted)"
+  },
+  " — {n} boşluk köprülendi": {
+    "one": " — {n} gap bridged",
+    "other": " — {n} gaps bridged"
+  },
   "Ada algılama {v}": "Island detection {v}",
   "AÇIK — iç kapalı halkalar ayrı sınır olur": "ON — inner closed loops become separate boundaries",
   "KAPALI — yalnız dış sınır": "OFF — outer boundary only",
   "Geri alınacak seçim yok": "No pick to undo",
-  "Sınır (BOUNDARY) — {n} polyline": "Boundary (BOUNDARY) — {n} polylines",
-  "BOUNDARY: {v} sınır{v2} polyline oluşturuldu — net alan {value}": "BOUNDARY: {v} boundary{v2} polylines created — net area {value}",
-  " + {n} ada": " + {n} islands",
+  "Sınır (BOUNDARY) — {n} polyline": {
+    "one": "Boundary (BOUNDARY) — {n} polyline",
+    "other": "Boundary (BOUNDARY) — {n} polylines"
+  },
+  "BOUNDARY: {v} sınır{v2} polyline oluşturuldu — net alan {value}": {
+    "one": "BOUNDARY: {v} boundary polyline{v2} created — net area {value}",
+    "other": "BOUNDARY: {v} boundary polylines{v2} created — net area {value}"
+  },
+  " + {n} ada": {
+    "one": " + {n} island",
+    "other": " + {n} islands"
+  },
   "Wipeout çerçeveleri {v}": "Wipeout frames {v}",
   "WIPEOUT — Sonraki nokta ({n}) · G=Geri al · Enter: oluştur": "WIPEOUT — Next point ({n}) · U=Undo · Enter: create",
   "WIPEOUT — İlk nokta veya [P=Polyline Ç=Çerçeveler] <Polyline: Enter>": "WIPEOUT — First point or [P=Polyline F=Frames] <Polyline: Enter>",
@@ -1086,11 +1206,17 @@
   "WIPEOUT — Polyline silinsin mi? [E=Evet H=Hayır] <Hayır>": "WIPEOUT — Erase polyline? [Y=Yes N=No] <No>",
   "WIPEOUT çerçeveleri [A=Açık K=Kapalı] <{doc}>": "WIPEOUT frames [ON/OFF] <{doc}>",
   "Maske için alanı sıfırdan büyük en az 3 farklı nokta gerekir": "A mask requires at least 3 distinct points enclosing an area greater than zero",
-  "Wipeout oluşturuldu ({n} köşe{v}) — altında kalan nesneler çizim sırasına göre örtülür": "Wipeout created ({n} vertices{v}) — objects beneath it are masked according to draw order",
+  "Wipeout oluşturuldu ({n} köşe{v}) — altında kalan nesneler çizim sırasına göre örtülür": {
+    "one": "Wipeout created ({n} vertex{v}) — objects beneath it are masked according to draw order",
+    "other": "Wipeout created ({n} vertices{v}) — objects beneath it are masked according to draw order"
+  },
   ", polyline silindi": ", polyline erased",
   "Kapalı polyline (LWPOLYLINE) seçin": "Select a closed polyline (LWPOLYLINE)",
   "Wipeout çerçeveleri {v}{v2}": "Wipeout frames {v}{v2}",
-  " — {n} maske güncellendi": " — {n} masks updated",
+  " — {n} maske güncellendi": {
+    "one": " — {n} mask updated",
+    "other": " — {n} masks updated"
+  },
   "En az 3 nokta gerekli": "At least 3 points required",
   "M=Mesafe Y=Yarıçap A=Açı L=Alan X=Çık": "D=Distance R=Radius A=Angle AR=Area X=Exit",
   "ÖLÇ (MEA) Mesafe — Birinci nokta [{MEA_OPTS}]": "MEASURE (MEA) Distance — First point [{MEA_OPTS}]",
@@ -1109,7 +1235,10 @@
   "ÖLÇ Alan{v} — Sonraki köşe ({n}) · G=Geri al · Enter: hesapla{tot}": "MEASURE Area{v} — Next corner ({n}) · U=Undo · Enter: calculate{tot}",
   "ÖLÇ Alan{v} — Nesne seçin (daire, polyline, elips, tarama…){tot}": "MEASURE Area{v} — Select an object (circle, polyline, ellipse, hatch…){tot}",
   "ÖLÇ (MEA) Alan{v} — İlk köşe [N=Nesne E=Ekle Ç=Çıkar{v2}] <Nesne: Enter>{tot}": "MEASURE (MEA) Area{v} — First corner [O=Object ADD=Add S=Subtract{v2}] <Object: Enter>{tot}",
-  "Toplam uzunluk: {value} ({v} parça)": "Total length: {value} ({v} segments)",
+  "Toplam uzunluk: {value} ({v} parça)": {
+    "one": "Total length: {value} ({v} segment)",
+    "other": "Total length: {value} ({v} segments)"
+  },
   "Son parça: {value}  ∠{angle}°": "Last segment: {value}  ∠{angle}°",
   "Mesafe: {value}": "Distance: {value}",
   "XY düzlemindeki açı{ucs}: {angle}°": "Angle in XY plane{ucs}: {angle}°",
@@ -1131,18 +1260,27 @@
   "Alan: {value}": "Area: {value}",
   "Çevre: {value}": "Perimeter: {value}",
   "Uzunluk (kiriş hariç): {value}": "Length (excluding chord): {value}",
-  "{v} → Toplam alan: {value} ({n} ölçüm)": "{v} → Total area: {value} ({n} measurements)",
+  "{v} → Toplam alan: {value} ({n} ölçüm)": {
+    "one": "{v} → Total area: {value} ({n} measurement)",
+    "other": "{v} → Total area: {value} ({n} measurements)"
+  },
   "Eklendi": "Added",
   "Çıkarıldı": "Subtracted",
   "Alan için en az 3 köşe gerekli": "At least 3 corners are required for an area",
-  "Çokgen ({n} köşe)": "Polygon ({n} corners)",
+  "Çokgen ({n} köşe)": {
+    "one": "Polygon ({n} corner)",
+    "other": "Polygon ({n} corners)"
+  },
   "Alanı hesaplanabilen nesne seçin (daire, polyline, elips, yay, spline, tarama){v}": "Select an object whose area can be calculated (circle, polyline, ellipse, arc, spline, hatch){v}",
   " — {type} alan taşımaz": " — {type} has no area",
   " (çizim çokgeninden, yaklaşık)": " (from the display polygon, approximate)",
   "Ekle modu — toplam {value}": "Add mode — total {value}",
   "Çıkar modu — toplam {value}": "Subtract mode — total {value}",
   "Son ölçüm geri alındı — toplam {value}": "Last measurement undone — total {value}",
-  "Toplam alan: {value} ({n} ölçüm)": "Total area: {value} ({n} measurements)",
+  "Toplam alan: {value} ({n} ölçüm)": {
+    "one": "Total area: {value} ({n} measurement)",
+    "other": "Total area: {value} ({n} measurements)"
+  },
   "Toplam: {value}": "Total: {value}",
   "Özellik eşle — ayarlar": "Match properties — settings",
   "Kaynak nesneden hedef nesnelere aktarılacak özellikler. Yazı, ölçü, tarama ve kalınlık yalnız kaynak ve hedef aynı türden (veya bu özelliği taşıyabilen türden) olduğunda uygulanır.": "Properties to be transferred from the source object to the destination objects. Text, dimension, hatch and thickness are applied only when source and destination are of the same type (or of a type that can carry this property).",
@@ -1153,9 +1291,15 @@
   "Kaynak: {type} ({layer}) — etkin ayarlar: {st}": "Source: {type} ({layer}) — active settings: {st}",
   "Değişen özellik yok (ayarları A ile kontrol edin)": "No properties changed (check the settings with S)",
   "Özellik eşle ({n})": "Match properties ({n})",
-  "{n} nesneye uygulandı: {v}": "Applied to {n} objects: {v}",
+  "{n} nesneye uygulandı: {v}": {
+    "one": "Applied to {n} object: {v}",
+    "other": "Applied to {n} objects: {v}"
+  },
   "Etkin ayarlar: {st}": "Active settings: {st}",
-  "Özellik eşle: {applied} nesne güncellendi": "Match properties: {applied} objects updated",
+  "Özellik eşle: {applied} nesne güncellendi": {
+    "one": "Match properties: {applied} object updated",
+    "other": "Match properties: {applied} objects updated"
+  },
   "Projedeki armatür geometrisi sınırı aşılıyor ({total} kB > {MAX_GEO_CHARS} kB) — kullanılmayan geometrileri silin": "The luminaire geometry limit of the project is exceeded ({total} kB > {MAX_GEO_CHARS} kB) — delete unused geometries",
   "{tag}: fotometri dosyası yok — eklenmedi": "{tag}: no photometry file — not added",
   "{tag}: geometri eklenmedi — {message}": "{tag}: geometry not added — {message}",
@@ -1169,25 +1313,43 @@
   " · bekleme {standbyPower} W": " · standby {standbyPower} W",
   "Tümünü seç": "Select all",
   "Varyant seçilmedi": "No variant selected",
-  "GLDF: {n} armatür tipi eklendi ({v}){v2}": "GLDF: {n} luminaire types added ({v}){v2}",
-  " — {n} uyarı": " — {n} warnings",
+  "GLDF: {n} armatür tipi eklendi ({v}){v2}": {
+    "one": "GLDF: {n} luminaire type added ({v}){v2}",
+    "other": "GLDF: {n} luminaire types added ({v}){v2}"
+  },
+  " — {n} uyarı": {
+    "one": " — {n} warning",
+    "other": " — {n} warnings"
+  },
   "GLDF içe aktar — {v}": "GLDF import — {v}",
-  "{manufacturer} · biçim {formatVersion} · {n} varyant": "{manufacturer} · format {formatVersion} · {n} variants",
+  "{manufacturer} · biçim {formatVersion} · {n} varyant": {
+    "one": "{manufacturer} · format {formatVersion} · {n} variant",
+    "other": "{manufacturer} · format {formatVersion} · {n} variants"
+  },
   " Φ olarak GLDF anma ışık akısını kullan (boş: fotometri dosyasındaki değer)": " Use the GLDF rated luminous flux as Φ (empty: value from the photometry file)",
   " L3D geometrisini projeye ekle (3B görünüm)": " Add the L3D geometry to the project (3D view)",
   "Her varyant FOTOMETRİ armatür tipi kitaplığına ayrı tip olarak eklenir. Üretici verisi kullanım koşullarına tabidir; VoltCAD yalnız projenize gömer.": "Each variant is added as a separate type to the FOTOMETRİ luminaire type library. Manufacturer data is subject to its terms of use; VoltCAD only embeds it in your project.",
   "Tip olarak ekle": "Add as type",
   "{name}: GLDF kabı değil (ZIP imzası yok)": "{name}: not a GLDF container (no ZIP signature)",
   "{name}: ürün varyantı yok": "{name}: no product variants",
-  "GLDF: {v} — {n} varyant okundu": "GLDF: {v} — {n} variants read",
+  "GLDF: {v} — {n} varyant okundu": {
+    "one": "GLDF: {v} — {n} variant read",
+    "other": "GLDF: {v} — {n} variants read"
+  },
   "Önce bir armatür tipi ekleyin (FOTOMETRİ ya da GLDFIMPORT); L3D geometrisi bir tipe bağlanır": "Add a luminaire type first (FOTOMETRİ or GLDFIMPORT); the L3D geometry is linked to a type",
   "L3D geometrisi — {name}": "L3D geometry — {name}",
   "Armatür tipi ": "Luminaire type ",
   "Geometri armatürün montaj noktasına (L3D başlangıç noktası) yerleşir; ışık yayan yüzeyler 3B görünümde parlak gösterilir. Işık yayan alan boyutu tipte boşsa L3D'den alınır.": "The geometry is placed at the mounting point of the luminaire (L3D origin); light-emitting surfaces are shown bright in the 3D view. If the luminous area size is empty in the type, it is taken from the L3D.",
   "L3D: {name} → tip {value}{v}": "L3D: {name} → type {value}{v}",
-  " ({n} uyarı: {v})": " ({n} warnings: {v})",
+  " ({n} uyarı: {v})": {
+    "one": " ({n} warning: {v})",
+    "other": " ({n} warnings: {v})"
+  },
   " 3B görünümde armatür geometrisini göster": " Show luminaire geometry in the 3D view",
-  "Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)": "{n} geometries in the project, {v} kB (limit {MAX_GEO_CHARS} kB)",
+  "Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)": {
+    "one": "{n} geometry in the project, {v} kB (limit {MAX_GEO_CHARS} kB)",
+    "other": "{n} geometries in the project, {v} kB (limit {MAX_GEO_CHARS} kB)"
+  },
   "GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.": "No luminaire types from GLDF / L3D — add them with GLDFIMPORT.",
   " · sınıf {safetyClass}": " · class {safetyClass}",
   " · cos φ {powerFactor}": " · cos φ {powerFactor}",
@@ -1199,7 +1361,10 @@
   "{hours} sa → {flux} lm": "{hours} h → {flux} lm",
   "Ömür: {usefulLife}": "Useful life: {usefulLife}",
   "Geometri: {v}": "Geometry: {v}",
-  " · {triCount} üçgen{v}{v2}": " · {triCount} triangles{v}{v2}",
+  " · {triCount} üçgen{v}{v2}": {
+    "one": " · {triCount} triangle{v}{v2}",
+    "other": " · {triCount} triangles{v}{v2}"
+  },
   " (yalnız sınır kutusu saklandı)": " (only the bounding box was stored)",
   " (ışık yayan yüzeyler kutu olarak saklandı)": " (light-emitting surfaces stored as boxes)",
   " (projede yok)": " (not in the project)",
@@ -1208,7 +1373,10 @@
   "Işık yayanlar: {v}": "Light-emitting surfaces: {v}",
   "GLDF / L3D armatür verisi": "GLDF / L3D luminaire data",
   "Tipler FOTOMETRİ diyaloğundaki armatür tipi tablosunda da görünür (kod, Φ, Hm, ışık yayan alan orada düzenlenir). Tip silinirse kullanılmayan geometri bir sonraki içe aktarmada temizlenir.": "The types also appear in the luminaire type table of the FOTOMETRİ dialog (code, Φ, Hm and luminous area are edited there). If a type is deleted, the unused geometry is cleaned up on the next import.",
-  "{n} kullanılmayan geometri silindi": "{n} unused geometries deleted",
+  "{n} kullanılmayan geometri silindi": {
+    "one": "{n} unused geometry deleted",
+    "other": "{n} unused geometries deleted"
+  },
   "GLDF armatür verisi / L3D geometri": "GLDF luminaire data / L3D geometry",
   "L3D armatür geometrisi": "L3D luminaire geometry",
   "Armatür verisi içe aktar — GLDF (varyant, acil, sensör, L3D)…": "Import luminaire data — GLDF (variant, emergency, sensor, L3D)…",
@@ -1224,8 +1392,14 @@
   "GES bağlantısı": "PV connection",
   "GES bağlantı değerlendirmesi yapılamadı": "PV connection assessment failed",
   "Kural kümesi (JSON)": "Rule set (JSON)",
-  "Kural kümesi yüklendi: {name} ({n} denetim){v}": "Rule set loaded: {name} ({n} checks){v}",
-  " — {n} satır atlandı": " — {n} lines skipped",
+  "Kural kümesi yüklendi: {name} ({n} denetim){v}": {
+    "one": "Rule set loaded: {name} ({n} check){v}",
+    "other": "Rule set loaded: {name} ({n} checks){v}"
+  },
+  " — {n} satır atlandı": {
+    "one": " — {n} line skipped",
+    "other": " — {n} lines skipped"
+  },
   "Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi \"en yüksek üretim + en düşük yük\" ile \"üretim yok + en düşük yük\" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S\"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler data/regs/tr-lisanssiz.json kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.": "Connection opinion pre-assessment: inverters take part in the per-phase load flow as constant power injections (YUKAKISI settings: θ, R20, coincidence). The voltage rise is the difference between the \"maximum generation + minimum load\" and \"no generation + minimum load\" cases; for an MV connection point the approximation ΔU ≈ (R·P + X·Q)/U² is used with S\"kQ min. The inverter short-circuit contribution is assumed current-limited (k·Ir, manufacturer data) and calculated with the KISADEVRE settings. The thresholds are in the data/regs/tr-lisanssiz.json set and must all be verified by the user; the result is not an official application form or a DSO connection opinion.",
   "Temel işletme modu": "Base operating mode",
   "Yük akışı ayarı / etkin mod": "Load flow setting / active mode",
@@ -1243,6 +1417,7 @@
   "Bağlantı anlaşmasındaki şebekeye verilebilecek en büyük güç": "Maximum power that may be exported to the grid under the connection agreement",
   "FV": "PV",
   "girilmedi": "not entered",
+  "tablodan": "from table",
   "kullanıcı tanımlı": "user-defined",
   "md. {madde}": "art. {madde}",
   "Yeniden hesapla": "Recalculate",
@@ -1366,21 +1541,33 @@
   "Gruplanacak nesne seçin": "Select objects to group",
   "ör. Pano A linye 3 armatürleri": "e.g. Panel A circuit 3 luminaires",
   "Grup oluştur (GROUP)": "Create group (GROUP)",
-  "{n} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004'te (ACAD_GROUP) saklanır.": "{n} objects will be put into a named group. The group is stored with the document (.vcad) and in DXF 2004 (ACAD_GROUP).",
+  "{n} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004'te (ACAD_GROUP) saklanır.": {
+    "one": "{n} object will be put into a named group. The group is stored with the document (.vcad) and in DXF 2004 (ACAD_GROUP).",
+    "other": "{n} objects will be put into a named group. The group is stored with the document (.vcad) and in DXF 2004 (ACAD_GROUP)."
+  },
   "Grup adı": "Group name",
   "Adsız grup (*A1, *A2…)": "Unnamed group (*A1, *A2…)",
   "Seçilebilir — üyeye tıklayınca tüm grup seçilir": "Selectable — clicking a member selects the whole group",
-  "\"{name}\" grubu oluşturuldu — {n} nesne{v}": "Group \"{name}\" created — {n} objects{v}",
+  "\"{name}\" grubu oluşturuldu — {n} nesne{v}": {
+    "one": "Group \"{name}\" created — {n} object{v}",
+    "other": "Group \"{name}\" created — {n} objects{v}"
+  },
   " (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)": " (group selection is off: PICKSTYLE / Ctrl+Shift+A)",
   "Çizimde grup yok": "The drawing has no groups",
-  "{n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)": "{n} groups dissolved — the objects stay in place (Ctrl+Z: undo)",
+  "{n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)": {
+    "one": "{n} group dissolved — the objects stay in place (Ctrl+Z: undo)",
+    "other": "{n} groups dissolved — the objects stay in place (Ctrl+Z: undo)"
+  },
   "Seçili nesneler bir gruba ait değil": "The selected objects do not belong to a group",
   "Üye": "Members",
   "Seçilebilir": "Selectable",
   "Çizimde grup yok. Nesneleri seçip GROUP komutunu çalıştırın.": "The drawing has no groups. Select objects and run the GROUP command.",
   "Yeniden adlandırmak için değiştirip Enter": "Edit and press Enter to rename",
   "Grubun üyelerini seç": "Select the group members",
-  "\"{name}\": {size} nesne seçildi": "\"{name}\": {size} objects selected",
+  "\"{name}\": {size} nesne seçildi": {
+    "one": "\"{name}\": {size} object selected",
+    "other": "\"{name}\": {size} objects selected"
+  },
   "Grubu çöz (nesneler silinmez)": "Ungroup (objects are not deleted)",
   "Grubu çöz: {name}": "Ungroup: {name}",
   "Çöz": "Ungroup",
@@ -1423,7 +1610,10 @@
   "  YUKAKISI kademeleri p [%]": "  YUKAKISI steps p [%]",
   "0: reaktörsüz": "0: without reactor",
   "{n} spektrum eklendi{v}": "{n} spectra added{v}",
-  " ({n} uyarı)": " ({n} warnings)",
+  " ({n} uyarı)": {
+    "one": " ({n} warning)",
+    "other": " ({n} warnings)"
+  },
   "Spektrum CSV: {message}": "Spectrum CSV: {message}",
   "(türden)": "(from type)",
   "HARMONIK profili (C: anahtarı)": "HARMONIK profile (C: key)",
@@ -1445,7 +1635,10 @@
   "Spektrum CSV içe aktar…": "Import spectrum CSV…",
   "Kullanıcı spektrumu": "User spectrum",
   "Ih/I1 % (ilk 8)": "Ih/I1 % (first 8)",
-  "Devre bazında atama ({n} yük{loads})": "Assignment per circuit ({n} loads{loads})",
+  "Devre bazında atama ({n} yük{loads})": {
+    "one": "Assignment per circuit ({n} load{loads})",
+    "other": "Assignment per circuit ({n} loads{loads})"
+  },
   ", {n} özel": ", {n} custom",
   "Bara enjeksiyonları": "Busbar injections",
   "Tanımlı enjeksiyon yok.": "No injections defined.",
@@ -1460,7 +1653,10 @@
   "Emisyon tahsisi": "Emission allocation",
   "Paralel rezonans bulunmadı.": "No parallel resonance found.",
   "Kabuller": "Assumptions",
-  "Sonuç — {v} · {n} mertebe": "Result — {v} · {n} orders",
+  "Sonuç — {v} · {n} mertebe": {
+    "one": "Result — {v} · {n} order",
+    "other": "Result — {v} · {n} orders"
+  },
   "Baralar — THDv ve bireysel gerilim harmonikleri": "Busbars — THDv and individual voltage harmonics",
   "Sınır %": "Limit %",
   "En büyük Vh": "Largest Vh",
@@ -1484,8 +1680,14 @@
   " / üst {usLevel}": " / upstream {usLevel}",
   "Frekans taraması: {message}": "Frequency scan: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "The filter search requires a busbar and a harmonic source",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (duty limits OK; {n} candidates)",
-  "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": "Filter search ({busName}): no candidate meets the duty limits ({n} candidates)",
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (duty limits OK; {n} candidate)",
+    "other": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (duty limits OK; {n} candidates)"
+  },
+  "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
+    "one": "Filter search ({busName}): no candidate meets the duty limits ({n} candidate)",
+    "other": "Filter search ({busName}): no candidate meets the duty limits ({n} candidates)"
+  },
   "Filtre araması: {message}": "Filter search: {message}",
   "Hesap kararlı durum tahminidir; IEEE 519 sınırları PCC'de ölçümle (istatistiksel) değerlendirilir. Varsayılan değerler (400 V, 1000 kVA / %6 trafo, ideal 6 darbeli 500 A yük) yalnız örnek girdidir — proje verinizi girin. İdeal konvertör spektrumu teoridir; gerçek spektrum üretici verisi veya ölçümle girilmelidir (tablo / CSV). IL, R/X, PEC-R, PLL-R kullanıcı girdisidir.": "The calculation is a steady-state estimate; IEEE 519 limits are assessed by (statistical) measurement at the PCC. The default values (400 V, 1000 kVA / 6 % transformer, ideal 6-pulse 500 A load) are sample inputs only — enter your project data. The ideal converter spectrum is theoretical; the real spectrum must be entered from manufacturer data or measurement (table / CSV). IL, R/X, PEC-R, PLL-R are user inputs.",
   "Bara gerilimi Un [V]": "Busbar voltage Un [V]",
@@ -1523,7 +1725,10 @@
   "Toplam (bara)": "Total (busbar)",
   "Yük {v}": "Load {v}",
   "{name}: {n} yük spektrumu içe aktarıldı{v}{v2}": "{name}: {n} load spectra imported{v}{v2}",
-  " — {noI1} yük için I1 girin": " — enter I1 for {noI1} loads",
+  " — {noI1} yük için I1 girin": {
+    "one": " — enter I1 for {noI1} load",
+    "other": " — enter I1 for {noI1} loads"
+  },
   "{name}: {msg}": "{name}: {msg}",
   "İlk sütun h, sonraki her sütun bir yükün Ih/I1 % değerleri; isteğe bağlı başlık satırı (yük adları) ve \"I1\" satırı (A)": "First column h, each further column the Ih/I1 % values of one load; optional header row (load names) and \"I1\" row (A)",
   "Spektrum CSV": "Spectrum CSV",
@@ -1541,7 +1746,10 @@
   "İdeal teori (h = k·p ± 1, Ih/I1 = 1/h) — gerçek spektrum üretici verisidir.": "Ideal theory (h = k·p ± 1, Ih/I1 = 1/h) — the real spectrum is manufacturer data.",
   "İdeal spektrumu düzenlenebilir tabloya kopyalar": "Copies the ideal spectrum into an editable table",
   "Tabloya kopyala ve düzenle": "Copy to table and edit",
-  "Spektrum tablosu Ih/I1 [%] (h = 2…{H_MAX}) — {v} değer": "Spectrum table Ih/I1 [%] (h = 2…{H_MAX}) — {v} values",
+  "Spektrum tablosu Ih/I1 [%] (h = 2…{H_MAX}) — {v} değer": {
+    "one": "Spectrum table Ih/I1 [%] (h = 2…{H_MAX}) — {v} value",
+    "other": "Spectrum table Ih/I1 [%] (h = 2…{H_MAX}) — {v} values"
+  },
   " (kabul)": " (assumed)",
   "Bireysel akım: ": "Individual current: ",
   "{v}. harmonik sınırı aşıyor": "harmonic(s) {v} exceed the limit",
@@ -1571,7 +1779,10 @@
   "Kabuller ve sınırlamalar": "Assumptions and limitations",
   "HARMONİK — Sonuç tablosu ve grafiklerin sol üst köşesini gösterin (Esc: iptal)": "HARMONIK — Specify the upper-left corner of the result table and charts (Esc: cancel)",
   "Harmonik analizi: THDi %{THDi}, THDv %{THDv}": "Harmonic analysis: THDi {THDi} %, THDv {THDv} %",
-  "Harmonik analizi {LAYER} katmanına yerleştirildi ({n} nesne) — sonuç rapora eklenecek": "Harmonic analysis placed on layer {LAYER} ({n} objects) — the result will be added to the report",
+  "Harmonik analizi {LAYER} katmanına yerleştirildi ({n} nesne) — sonuç rapora eklenecek": {
+    "one": "Harmonic analysis placed on layer {LAYER} ({n} object) — the result will be added to the report",
+    "other": "Harmonic analysis placed on layer {LAYER} ({n} objects) — the result will be added to the report"
+  },
   "Harmonik yerleştirme iptal edildi": "Harmonic placement cancelled",
   "Sıfırdan büyük bir sayı girin": "Enter a number greater than zero",
   "Sayı girin": "Enter a number",
@@ -1641,7 +1852,10 @@
   "Desen birimi": "Pattern unit",
   "{name}: desen uzunlukları inç ise (acad.pat türü) 25,4 ile çarpılarak mm'ye çevrilsin mi? (mm desenler için Vazgeç)": "{name}: if the pattern lengths are in inches (acad.pat kind), convert them to mm by multiplying by 25.4? (Cancel for mm patterns)",
   "İnç → mm": "Inch → mm",
-  "{n} desen yüklendi: {v}{v2}{v3}": "{n} patterns loaded: {v}{v2}{v3}",
+  "{n} desen yüklendi: {v}{v2}{v3}": {
+    "one": "{n} pattern loaded: {v}{v2}{v3}",
+    "other": "{n} patterns loaded: {v}{v2}{v3}"
+  },
   "Desen yüklenemedi{v}": "Could not load the pattern{v}",
   "TARAMA DÜZENLE": "HATCH EDIT",
   "TARAMA DÜZENLE — Tarama nesnesini seçin": "HATCH EDIT — Select the hatch object",
@@ -1649,10 +1863,22 @@
   "Taramayı düzenle{v}": "Edit hatch{v}",
   "Tarama düzenle{v}": "Edit hatch{v}",
   " (ayrı)": " (separate)",
-  "{n} tarama düzenlendi{v}{v2}{v3}": "{n} hatches edited{v}{v2}{v3}",
-  " — {sepN} tarama ayrı taramalara bölündü": " — {sepN} hatches split into separate hatches",
-  " — {reN} tarama yeniden ilişkilendirildi": " — {reN} hatches re-associated",
-  " — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)": " — boundary objects of {reFail} hatches not found (left non-associative)",
+  "{n} tarama düzenlendi{v}{v2}{v3}": {
+    "one": "{n} hatch edited{v}{v2}{v3}",
+    "other": "{n} hatches edited{v}{v2}{v3}"
+  },
+  " — {sepN} tarama ayrı taramalara bölündü": {
+    "one": " — {sepN} hatch split into separate hatches",
+    "other": " — {sepN} hatches split into separate hatches"
+  },
+  " — {reN} tarama yeniden ilişkilendirildi": {
+    "one": " — {reN} hatch re-associated",
+    "other": " — {reN} hatches re-associated"
+  },
+  " — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)": {
+    "one": " — boundary objects of {reFail} hatch not found (left non-associative)",
+    "other": " — boundary objects of {reFail} hatches not found (left non-associative)"
+  },
   "Orta": "Centre",
   "Sol": "Left",
   "Sağ": "Right",
@@ -1666,12 +1892,18 @@
   "Yol boyunca tarama": "Hatch along path",
   "Yol boyunca tarama eklendi ({width} genişlik){v}": "Hatch along path added ({width} wide){v}",
   " — yola ilişkili": " — associated with the path",
-  "{made} şerit tarama eklendi": "{made} strip hatches added",
+  "{made} şerit tarama eklendi": {
+    "one": "{made} strip hatch added",
+    "other": "{made} strip hatches added"
+  },
   "Tarama deseni": "Hatch pattern",
   "Tarama / gradyan…": "Hatch / gradient…",
   "Taramayı düzenle": "Edit hatch",
   ".PAT desen yükle…": "Load .PAT pattern…",
-  "{n} taramanın ilişkisi kaldırıldı ({v})": "Association removed from {n} hatches ({v})",
+  "{n} taramanın ilişkisi kaldırıldı ({v})": {
+    "one": "Association removed from {n} hatch ({v})",
+    "other": "Association removed from {n} hatches ({v})"
+  },
   "İlişkili tarama": "Associative hatch",
   "Tarama orijini": "Hatch origin",
   "Gradyan dolgu": "Gradient fill",
@@ -1685,14 +1917,23 @@
   "Overkill ({v})": "Overkill ({v})",
   "seçim": "selection",
   "tüm çizim": "whole drawing",
-  " · kilitli katmanda {locked} nesne atlandı": " · {locked} objects on locked layers skipped",
-  " · blok tanımlarında {blockOverkill} değişiklik": " · {blockOverkill} changes in block definitions",
+  " · kilitli katmanda {locked} nesne atlandı": {
+    "one": " · {locked} object on locked layers skipped",
+    "other": " · {locked} objects on locked layers skipped"
+  },
+  " · blok tanımlarında {blockOverkill} değişiklik": {
+    "one": " · {blockOverkill} change in block definitions",
+    "other": " · {blockOverkill} changes in block definitions"
+  },
   "OVERKILL: yinelenen / örtüşen nesne bulunamadı ({v}){lk}": "OVERKILL: no duplicate / overlapping objects found ({v}){lk}",
   "seçimde": "in selection",
   "tüm çizimde": "in whole drawing",
   "OVERKILL ({v}): {counts}{bl}{lk} — Ctrl+Z ile geri alınır": "OVERKILL ({v}): {counts}{bl}{lk} — undo with Ctrl+Z",
   "Geçersiz tolerans": "Invalid tolerance",
-  "{n} seçili nesne üzerinde çalışır.": "Works on {n} selected objects.",
+  "{n} seçili nesne üzerinde çalışır.": {
+    "one": "Works on {n} selected object.",
+    "other": "Works on {n} selected objects."
+  },
   "Seçim yok: etkin çizimdeki tüm nesneler (kilitli katmanlar hariç) taranır.": "No selection: all objects in the active drawing (excluding locked layers) are scanned.",
   "Tolerans (çizim birimi)": "Tolerance (drawing units)",
   "Yok sayılacak özellikler": "Properties to ignore",
@@ -1705,7 +1946,10 @@
   "Blok tanımlarının içini de temizle (blokları değiştirir)": "Also clean inside block definitions (modifies blocks)",
   "Varsayılan kapalı: blok tanımlarına dokunulmaz": "Off by default: block definitions are not touched",
   "-OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: {v}):": "-OVERKILL — Select objects [ALL/Previous(P)/Last(L)] (Enter: {v}):",
-  "{n} nesne": "{n} objects",
+  "{n} nesne": {
+    "one": "{n} object",
+    "other": "{n} objects"
+  },
   "seçim yoksa tüm çizim": "whole drawing if no selection",
   "-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B)] <Bitti>: (tol {tol}{v})": "-OVERKILL — Option [Done(D)/Ignore(I)/tOlerance(O)/Plines(P)/parTial overlap(T)/End to end(E)/Associativity(A)/Blocks(B)] <Done>: (tol {tol}{v})",
   ", yok say: {list}": ", ignore: {list}",
@@ -1718,7 +1962,10 @@
   "Kısmen örtüşen nesneleri birleştir [Evet(E)/Hayır(H)] <{overlap}>:": "Combine partially overlapping objects [Yes(Y)/No(N)] <{overlap}>:",
   "Uç uca nesneleri birleştir [Evet(E)/Hayır(H)] <{endToEnd}>:": "Combine objects aligned end to end [Yes(Y)/No(N)] <{endToEnd}>:",
   "Blok tanımlarının içini de temizle [Evet(E)/Hayır(H)] <{blocks}>:": "Also clean inside block definitions [Yes(Y)/No(N)] <{blocks}>:",
-  "Tümü: {size} nesne bulundu": "All: {size} objects found",
+  "Tümü: {size} nesne bulundu": {
+    "one": "All: {size} object found",
+    "other": "All: {size} objects found"
+  },
   "Geçersiz seçim — ALL, P, L ya da Enter": "Invalid selection — ALL, P, L or Enter",
   "Geçersiz seçenek": "Invalid option",
   "Bilinmeyen özellik adı": "Unknown property name",
@@ -1729,15 +1976,24 @@
   "Proje hijyeni: temizlenecek bir şey bulunamadı": "Project hygiene: nothing to clean up",
   "HIJYEN model alanında çalışır — Model sekmesine geçin": "HIJYEN works in model space — switch to the Model tab",
   "Önizleme hatası: {msg}": "Preview error: {msg}",
-  "Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)": "Project hygiene applied: {report} fixes — undone in a single step (U / Ctrl+Z)",
+  "Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)": {
+    "one": "Project hygiene applied: {report} fix — undone in a single step (U / Ctrl+Z)",
+    "other": "Project hygiene applied: {report} fixes — undone in a single step (U / Ctrl+Z)"
+  },
   "Proje hijyeni: değişiklik yok": "Project hygiene: no changes",
-  "{gapTolMm} mm = {v} çizim birimi": "{gapTolMm} mm = {v} drawing units",
+  "{gapTolMm} mm = {v} çizim birimi": {
+    "one": "{gapTolMm} mm = {v} drawing unit",
+    "other": "{gapTolMm} mm = {v} drawing units"
+  },
   "Adım": "Step",
   "Düzeltme": "Fix",
   "Sayı": "Count",
   "Temizlenecek bir şey bulunamadı ✓": "Nothing to clean up ✓",
   "Ne yapılacağını görmek için \"Önizle\"ye basın (çizim değişmez).": "Press \"Preview\" to see what will be done (the drawing does not change).",
-  "Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.": "Drawing: {name} · {size} objects. All steps form a single undo step; preview first.",
+  "Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.": {
+    "one": "Drawing: {name} · {size} object. All steps form a single undo step; preview first.",
+    "other": "Drawing: {name} · {size} objects. All steps form a single undo step; preview first."
+  },
   "Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)": "Repair invalid values (NaN coordinates, scale, height, colour, layer, undefined block)",
   "Boş bloklara yapılan eklemeleri sil": "Delete insertions of empty blocks",
   "Sıfır uzunluklu / bozuk geometriyi sil": "Delete zero-length / corrupt geometry",
@@ -1778,13 +2034,16 @@
   "IFC modeli": "IFC model",
   "(adsız proje)": "(unnamed project)",
   "uzunluk birimi {unit}": "length unit {unit}",
-  "{v} örnek · {v2} eleman ({cats}) · {v3} mahal · {v4} üçgen · motor: {v5}": "{v} instances · {v2} elements ({cats}) · {v3} spaces · {v4} triangles · engine: {v5}",
+  "{v} örnek · {v2} eleman ({cats}) · {v3} mahal · {v4} üçgen · motor: {v5}": "Instances: {v} · elements: {v2} ({cats}) · spaces: {v3} · triangles: {v4} · engine: {v5}",
   "yerleşik": "built-in",
   "Desteklenmeyen geometri (atlandı): {un}": "Unsupported geometry (skipped): {un}",
   "Yaklaşık geometri: {ap}": "Approximate geometry: {ap}",
-  "{v} elemanın gövde geometrisi yok": "{v} elements have no body geometry",
+  "{v} elemanın gövde geometrisi yok": {
+    "one": "{v} element has no body geometry",
+    "other": "{v} elements have no body geometry"
+  },
   "IFC modelinde kat (IfcBuildingStorey) yok": "The IFC model has no storeys (IfcBuildingStorey)",
-  "{name} — kot {elev} m · {nElements} eleman · {nSpaces} mahal": "{name} — elevation {elev} m · {nElements} elements · {nSpaces} spaces",
+  "{name} — kot {elev} m · {nElements} eleman · {nSpaces} mahal": "{name} — elevation {elev} m · elements: {nElements} · spaces: {nSpaces}",
   " · kesit var": " · has section",
   "IFC koordinatlarını koru": "Keep IFC coordinates",
   "Model sınır kutusunun köşesini orijine taşı": "Move the corner of the model bounding box to the origin",
@@ -1796,16 +2055,31 @@
   "Mahal adı ve alanı yazılsın (IFC-MAHAL)": "Write space name and area (IFC-MAHAL)",
   "Mahaller oda modeli olarak verilsin (RADYOZITE, ARMOTO … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)": "Provide spaces as the room model (seen by RADYOZITE, ARMOTO …; ODAUF / ODAYUZEY if the drawing has no rooms)",
   "3B görünümde referans model gösterilsin (IFC-3B katmanı)": "Show the reference model in the 3D view (IFC-3B layer)",
-  "Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = {v} çizim birimi.": "The underlay is written to locked IFC-* layers; if the same storey is sectioned again it replaces the old one. Scale: 1 m = {v} drawing units.",
+  "Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = {v} çizim birimi.": {
+    "one": "The underlay is written to locked IFC-* layers; if the same storey is sectioned again it replaces the old one. Scale: 1 m = {v} drawing unit.",
+    "other": "The underlay is written to locked IFC-* layers; if the same storey is sectioned again it replaces the old one. Scale: 1 m = {v} drawing units."
+  },
   "Kesiti çiz": "Draw section",
-  "IFC kat kesiti ({name}, z = {v} m): {ents} nesne — {v2}{v3}{v4}{v5}": "IFC storey section ({name}, z = {v} m): {ents} objects — {v2}{v3}{v4}{v5}",
+  "IFC kat kesiti ({name}, z = {v} m): {ents} nesne — {v2}{v3}{v4}{v5}": {
+    "one": "IFC storey section ({name}, z = {v} m): {ents} object — {v2}{v3}{v4}{v5}",
+    "other": "IFC storey section ({name}, z = {v} m): {ents} objects — {v2}{v3}{v4}{v5}"
+  },
   "kesişen eleman yok": "no intersecting elements",
-  " · {nRooms} oda": " · {nRooms} rooms",
-  " · {open} açık kesit (açık ağ)": " · {open} open sections (open mesh)",
+  " · {nRooms} oda": {
+    "one": " · {nRooms} room",
+    "other": " · {nRooms} rooms"
+  },
+  " · {open} açık kesit (açık ağ)": {
+    "one": " · {open} open section (open mesh)",
+    "other": " · {open} open sections (open mesh)"
+  },
   "{name} yükleniyor (işçide)…": "Loading {name} (in worker)…",
-  "IFC yüklendi: {name} — {schema}, {n} kat, {elements} eleman, {spaces} mahal ({v} sn)": "IFC loaded: {name} — {schema}, {n} storeys, {elements} elements, {spaces} spaces ({v} s)",
+  "IFC yüklendi: {name} — {schema}, {n} kat, {elements} eleman, {spaces} mahal ({v} sn)": "IFC loaded: {name} — {schema}, storeys: {n}, elements: {elements}, spaces: {spaces} ({v} s)",
   "Belgede IFC modeli yok — önce IFCAL": "The document has no IFC model — run IFCAL first",
-  "{name} ({schema}, {n} kat)": "{name} ({schema}, {n} storeys)",
+  "{name} ({schema}, {n} kat)": {
+    "one": "{name} ({schema}, {n} storey)",
+    "other": "{name} ({schema}, {n} storeys)"
+  },
   "Belgede IFC modeli yok — IFCAL ile içe aktarın": "The document has no IFC model — import one with IFCAL",
   " — 3B ağ bellekte yok (IFCYENILE)": " — 3D mesh not in memory (IFCYENILE)",
   "Kesiti alınan katlar: {imp}": "Sectioned storeys: {imp}",
@@ -1818,7 +2092,10 @@
   "Fark": "Difference",
   "Kat kesiti…": "Storey section…",
   "Dosyayı yeniden bağla…": "Relink file…",
-  "IFC modeli kaldırıldı ({n} altlık nesnesi silindi)": "IFC model removed ({n} underlay objects deleted)",
+  "IFC modeli kaldırıldı ({n} altlık nesnesi silindi)": {
+    "one": "IFC model removed ({n} underlay object deleted)",
+    "other": "IFC model removed ({n} underlay objects deleted)"
+  },
   "Kaldır": "Remove",
   "IFC modelleri": "IFC models",
   "IFC salt okunur altlıktır: kat kesiti kilitli IFC-* katmanlarına yazılır, 3B model seçilemez. .vcad dosyasına model özeti (katlar, mahaller) kaydedilir; 3B ağ kaydedilmez, açılışta dosya yeniden bağlanabilir.": "IFC is a read-only underlay: the storey section is written to locked IFC-* layers and the 3D model cannot be selected. A model summary (storeys, spaces) is saved in the .vcad file; the 3D mesh is not saved, and the file can be relinked on opening.",
@@ -1827,7 +2104,10 @@
   "IFC kat kesiti": "IFC storey section",
   "IFC dosyasını yeniden bağla": "Relink IFC file",
   "IFC modelini kaldır": "Remove IFC model",
-  "IFC modeli kaldırıldı: {name} ({n} altlık nesnesi silindi)": "IFC model removed: {name} ({n} underlay objects deleted)",
+  "IFC modeli kaldırıldı: {name} ({n} altlık nesnesi silindi)": {
+    "one": "IFC model removed: {name} ({n} underlay object deleted)",
+    "other": "IFC model removed: {name} ({n} underlay objects deleted)"
+  },
   "IFC örneği yüklenemedi: {message}": "Could not load the IFC sample: {message}",
   "IFC içe aktar — mimari altlık, kat kesiti, mahaller (IFCAL)…": "IFC import — architectural underlay, storey section, spaces (IFCAL)…",
   "IFC kat kesiti — başka kat (IFCKAT)…": "IFC storey section — another storey (IFCKAT)…",
@@ -1837,11 +2117,14 @@
   "Arsa": "Site",
   "Açık çizim yok": "No open drawing",
   "IFC katkısı atlandı: \"{key}\" anahtarı zaten kullanılıyor": "IFC contribution skipped: key \"{key}\" is already in use",
-  "IFC4: {n} ürün ({by}), {n2} devre": "IFC4: {n} products ({by}), {n2} circuits",
-  "yeniden açma: sayımlar eşit, {guidCount} GlobalId tekil": "reopen: counts match, {guidCount} GlobalIds unique",
-  "yeniden açma UYUMSUZ ({n} tür, {n2} çift GUID, {danglingRefs} kopuk başvuru)": "reopen MISMATCH ({n} types, {n2} duplicate GUIDs, {danglingRefs} dangling references)",
+  "IFC4: {n} ürün ({by}), {n2} devre": "IFC4: products: {n} ({by}), circuits: {n2}",
+  "yeniden açma: sayımlar eşit, {guidCount} GlobalId tekil": {
+    "one": "reopen: counts match, {guidCount} GlobalId unique",
+    "other": "reopen: counts match, {guidCount} GlobalIds unique"
+  },
+  "yeniden açma UYUMSUZ ({n} tür, {n2} çift GUID, {danglingRefs} kopuk başvuru)": "reopen MISMATCH (types: {n}, duplicate GUIDs: {n2}, dangling references: {danglingRefs})",
   "ifcin yükleyici hatası: {error}": "ifcin loader error: {error}",
-  "ifcin: {elements}/{expectedElements} eleman, {spaces}/{expectedSpaces} mahal": "ifcin: {elements}/{expectedElements} elements, {spaces}/{expectedSpaces} spaces",
+  "ifcin: {elements}/{expectedElements} eleman, {spaces}/{expectedSpaces} mahal": "ifcin: elements: {elements}/{expectedElements}, spaces: {spaces}/{expectedSpaces}",
   "web-ifc sayımları eşit": "web-ifc counts match",
   "web-ifc farkı: {mismatches}": "web-ifc difference: {mismatches}",
   "Çizim birimleri (çizim orijini = IFC orijini)": "Drawing units (drawing origin = IFC origin)",
@@ -1900,11 +2183,14 @@
   "CSV olarak kaydet": "Save as CSV",
   "IDS (bilgi teslim belirtimi)": "IDS (Information Delivery Specification)",
   "IDS okunamadı: {message}": "Could not read IDS: {message}",
-  "{n} belirtim. Hangi IFC doğrulansın?": "{n} specifications. Which IFC should be validated?",
+  "{n} belirtim. Hangi IFC doğrulansın?": {
+    "one": "{n} specification. Which IFC should be validated?",
+    "other": "{n} specifications. Which IFC should be validated?"
+  },
   "IFC dosyası seç…": "Select IFC file…",
   "Bu çizimin IFC4 çıktısı": "IFC4 output of this drawing",
   "IDS doğrulaması yapılamadı: {message}": "IDS validation failed: {message}",
-  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı ({ifcName})": "IDS {v}: {v2} — {nP} specifications passed, {nF} failed ({ifcName})",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı ({ifcName})": "IDS {v}: {v2} — specifications passed: {nP}, failed: {nF} ({ifcName})",
   "IFC dışa aktarılamadı: {message}": "IFC export failed: {message}",
   "IDS doğrulaması: {message}": "IDS validation: {message}",
   "IFC4 — elektrik nesneleri + mahaller (IFCVER)…": "IFC4 — electrical objects + spaces (IFCVER)…",
