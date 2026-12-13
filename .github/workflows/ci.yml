@@ -3,12 +3,14 @@ name: CI (Windows, macOS, Linux)
 # main ve dalga-* dallarına her gönderimde ve bu dallara açılan PR'larda
 # testler + web derlemesi üç işletim sisteminde çalışır; ardından electron-builder
 # yapılandırmasının her platformda paketlenebildiği (--dir) denetlenir.
+# release.yml bu iş akışını (workflow_call) sürüm paketlerinden önce çağırır: test kurulumu tek yerde.
 on:
   push:
     branches: [main, "dalga-*"]
   pull_request:
     branches: [main, "dalga-*"]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -37,8 +39,9 @@ jobs:
           node-version: 22
           cache: npm
 
-      # İsteğe bağlı araçlar: bulunmadıklarında ilgili testler atlanır.
       # pdfinfo (poppler) PDF sayfa sayısı denetimleri, ezdxf DXF gidiş-dönüş denetimleri içindir.
+      # ezdxf yoksa ilgili testler atlanır; pdfinfo'yu ise tests/output.test.js koşulsuz çağırır, bu yüzden
+      # üç işletim sisteminde de kurulur (testlerdeki pdfinfo / /tmp bağımlılığı kalkınca bu adımlar sadeleşebilir).
       - name: PDF araçları (Ubuntu)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
@@ -48,6 +51,16 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      # Windows koşucusunda MSYS2 hazır kurulu gelir (C:\msys64); pdfinfo oradan kurulur ve yalnız test adımında
+      # PATH'in SONUNA eklenir (başka araçları gölgelemesin). Testler '/tmp/...' yollarına yazar: Windows'ta bu,
+      # etkin sürücüdeki \tmp klasörüdür (C:\tmp) ve temiz koşucuda yoktur, bu yüzden oluşturulur.
+      - name: PDF araçları ve /tmp (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-poppler
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path C:\tmp | Out-Null
       - uses: actions/setup-python@v5
         if: runner.os != 'Windows'
         with:
@@ -57,7 +70,12 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check ezdxf
 
       - run: npm ci
-      - run: npm test
+      - name: npm test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then export PATH="$PATH:/c/msys64/mingw64/bin"; fi
+          pdfinfo -v 2>&1 | head -n 1 || true
+          npm test
       - run: npx vite build
 
   pack:

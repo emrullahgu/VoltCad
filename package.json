@@ -43,13 +43,14 @@
       "dist/**/*",
       "electron/**/*",
       "package.json",
+      "build/icon.png",
       "!node_modules/**/*"
     ],
     "fileAssociations": [
       {
         "ext": "vcad",
         "name": "VoltCAD Projesi",
-        "description": "VoltCAD project",
+        "description": "VoltCAD Projesi",
         "role": "Editor",
         "rank": "Owner",
         "mimeType": "application/x-voltcad"
@@ -57,23 +58,21 @@
       {
         "ext": "dwg",
         "name": "AutoCAD Drawing",
-        "description": "AutoCAD drawing (DWG)",
+        "description": "AutoCAD Çizimi (DWG)",
         "role": "Viewer",
-        "rank": "Default",
-        "mimeType": "image/vnd.dwg"
+        "rank": "Default"
       },
       {
         "ext": "dxf",
         "name": "Drawing Exchange Format",
-        "description": "Drawing Exchange Format (DXF)",
+        "description": "DXF Çizimi",
         "role": "Editor",
-        "rank": "Default",
-        "mimeType": "image/vnd.dxf"
+        "rank": "Default"
       },
       {
         "ext": "lsp",
         "name": "AutoLISP",
-        "description": "AutoLISP program",
+        "description": "AutoLISP Programı",
         "role": "Editor",
         "rank": "Alternate",
         "mimeType": "text/x-autolisp"
@@ -81,7 +80,7 @@
       {
         "ext": "scr",
         "name": "AutoCAD Script",
-        "description": "AutoCAD script",
+        "description": "AutoCAD Betiği",
         "role": "Editor",
         "rank": "Alternate",
         "mimeType": "text/x-autocad-script"
@@ -190,6 +189,10 @@
       ],
       "icon": "build/icon.png",
       "category": "Graphics;Engineering",
+      "mimeTypes": [
+        "image/vnd.dwg",
+        "image/vnd.dxf"
+      ],
       "executableName": "voltcad-viewer",
       "maintainer": "VoltCAD <noreply@voltcad.invalid>",
       "vendor": "VoltCAD",

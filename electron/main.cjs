@@ -1,8 +1,9 @@
-// VoltCAD Viewer — Windows masaüstü kabuğu (Electron)
+// VoltCAD Viewer — masaüstü kabuğu (Electron; Windows, macOS, Linux)
 const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { pathToFileURL } = require('node:url');
+const { pathToFileURL, fileURLToPath } = require('node:url');
+const openargs = require('./openargs.cjs');
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
@@ -12,8 +13,18 @@ let pendingFile = null;
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
+const argOpts = () => ({ exists: (p) => fs.existsSync(p), toPath: (u) => fileURLToPath(u) });
 function fileArg(argv) {
-  return argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i.test(a) && fs.existsSync(a)) || null;
+  return openargs.fileFromArgv(argv, { skip: app.isPackaged ? 1 : 2, ...argOpts() });
+}
+
+/**
+ * macOS'ta menü çubuğu tamamen kaldırılırsa (null) Electron ⌘C/⌘V/⌘X/⌘A/⌘Z ve ⌘Q/⌘H kısayollarını da kaybeder:
+ * bunlar macOS'ta menü rolleriyle sağlanır. Bu yüzden orada asgari bir menü (uygulama, Düzen, Pencere) kurulur;
+ * Windows ve Linux'ta menü gizli kalır (uygulamanın kendi şeridi var).
+ */
+function appMenuTemplate(platform) {
+  return platform === 'darwin' ? [{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }] : null;
 }
 
 // ---------- Güvenilir yollar ----------
@@ -171,6 +182,15 @@ else {
     if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
     sendOpen(fileArg(argv));
   });
+  // macOS: Finder'da çift tıklanan / Dock simgesine bırakılan dosya argv ile değil bu olayla gelir — uygulama henüz hazır
+  // değilken de (ilk açılış) gelebilir; o durumda saklanır ve pencere yüklenince gönderilir (sendOpen).
+  app.on('open-file', (e, p) => {
+    e.preventDefault();
+    const f = openargs.openablePath(p, argOpts());
+    if (!f) return;
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+    sendOpen(f);
+  });
 
   app.whenReady().then(() => {
     protocol.handle('app', (req) => {
@@ -184,8 +204,9 @@ else {
         return res;
       });
     });
-    Menu.setApplicationMenu(null);
-    pendingFile = fileArg(process.argv);
+    const tpl = appMenuTemplate(process.platform);
+    Menu.setApplicationMenu(tpl ? Menu.buildFromTemplate(tpl) : null);
+    pendingFile = pendingFile || fileArg(process.argv); // macOS'ta 'open-file' hazır olmadan önce gelmiş olabilir
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());

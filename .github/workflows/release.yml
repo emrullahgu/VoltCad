@@ -16,8 +16,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Testler (Windows, macOS arm64 + x64, Ubuntu) ve paketleme denetimi: ci.yml'nin aynısı. pdfinfo, ezdxf ve
+  # Windows'taki C:\tmp kurulumu orada tek yerde tutulur; paket işleri yalnız bu iş geçerse başlar.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Paket (${{ matrix.name }})
+    needs: ci
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -53,9 +60,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-        env:
-          VC_TEST_TIME_FACTOR: "4"
       - run: npm run build
       - name: ${{ matrix.name }} paketlerini derle
         run: npx electron-builder ${{ matrix.args }} --publish never
