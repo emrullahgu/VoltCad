@@ -223,7 +223,7 @@ export function wipeoutTool(ed) {
         pts: tool.pts.length ? t('WIPEOUT — Sonraki nokta ({n}) · G=Geri al · Enter: oluştur', { n: tool.pts.length }) : t('WIPEOUT — İlk nokta veya [P=Polyline Ç=Çerçeveler] <Polyline: Enter>'),
         pline: t('WIPEOUT — Kapalı polyline seçin'),
         erase: t('WIPEOUT — Polyline silinsin mi? [E=Evet H=Hayır] <Hayır>'),
-        frames: t('WIPEOUT çerçeveleri [A=Açık K=Kapalı] <{doc}>', { doc: frameDefault(ed.doc) ? t('Açık') : t('Kapalı') }),
+        frames: t('WIPEOUT çerçeveleri [A=Açık K=Kapalı] <{doc}>', { doc: frameDefault(ed.doc) ? t('AÇIK') : t('KAPALI') }),
       };
       tool.prompt = P[tool.phase]; ed.setPrompt(tool.prompt);
     },

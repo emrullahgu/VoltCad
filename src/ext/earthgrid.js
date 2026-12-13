@@ -147,11 +147,7 @@ const utpTag = (r, out = false) => {
   const curve = r.utp.method === 'tr' ? (out ? tOut('TR yönetmelik eğrisi') : t('TR yönetmelik eğrisi')) : (out ? tOut('EN 50522 eğrisi') : t('EN 50522 eğrisi'));
   return curve + (r.utp.unverified ? (out ? tOut(', doğrulanmadı') : t(', doğrulanmadı')) : '');
 };
-const NOTE_SRC = N_('IEEE Std 80-2013 basitleştirilmiş denklemleri: homojen toprak, eşit aralıklı dikdörtgen ağ. Denklem numarası yalnız kesin bilinen bağıntılarda verilmiştir (27, 29, 30, 32, 33, 52); '
-  + 'diğerleri numarasız yazılmıştır, standart metniyle karşılaştırın. ρ yerinde ölçümle belirlenmeli; çok katmanlı toprak, düzensiz ağ veya geçerlilik sınırları dışındaki durumlarda bilgisayar destekli analiz gerekir. '
-  + 'ρs, hs, Sf, Df ve vücut ağırlığı (50/70 kg) proje kabulüdür; varsayılan değerler yalnız örnektir. İletken kesiti (ısıl dayanım) ve aktarılan potansiyeller bu hesapta yoktur. '
-  + 'Türkiye\'deki projelerde izin verilen dokunma gerilimi için "Elektrik Tesislerinde Topraklamalar Yönetmeliği" (arıza süresine bağlı UTp eğrisi) esas alınır; IEEE 80 sınırları karşılaştırma amaçlıdır. '
-  + 'UTp yönetmelikten okunup girildiğinde Em ve GPR bu değerle ayrıca karşılaştırılır; girilmemişse yönetmelik kontrolü yapılmamıştır.');
+const NOTE_SRC = N_('IEEE Std 80-2013 basitleştirilmiş denklemleri: homojen toprak, eşit aralıklı dikdörtgen ağ. Denklem numarası yalnız kesin bilinen bağıntılarda verilmiştir (27, 29, 30, 32, 33, 52); diğerleri numarasız yazılmıştır, standart metniyle karşılaştırın. ρ yerinde ölçümle belirlenmeli; çok katmanlı toprak, düzensiz ağ veya geçerlilik sınırları dışındaki durumlarda bilgisayar destekli analiz gerekir. ρs, hs, Sf, Df ve vücut ağırlığı (50/70 kg) proje kabulüdür; varsayılan değerler yalnız örnektir. İletken kesiti (ısıl dayanım) ve aktarılan potansiyeller bu hesapta yoktur. Türkiye\'deki projelerde izin verilen dokunma gerilimi için "Elektrik Tesislerinde Topraklamalar Yönetmeliği" (arıza süresine bağlı UTp eğrisi) esas alınır; IEEE 80 sınırları karşılaştırma amaçlıdır. UTp yönetmelikten okunup girildiğinde Em ve GPR bu değerle ayrıca karşılaştırılır; girilmemişse yönetmelik kontrolü yapılmamıştır.');
 const NOTE = t(NOTE_SRC);
 
 // ---------------- Hesap sekmesi ----------------

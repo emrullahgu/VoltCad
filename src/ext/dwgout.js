@@ -8,10 +8,7 @@ import { checkText } from '../dwg/selfcheck.js';
 import { t } from '../i18n.js';
 
 const KEY = 'dwgout';
-const DWG_NOTICE_BODY = t('DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; '
-  + 'gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve '
-  + 'VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. '
-  + 'AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004\'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.');
+const DWG_NOTICE_BODY = t('DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004\'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.');
 export const DWG_NOTICE = t('DENEYSEL: {text}', { text: DWG_NOTICE_BODY });
 
 registerSysvar('DWGYAZICI', {
