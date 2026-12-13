@@ -120,11 +120,15 @@ export class Editor {
   // ---------------- Olaylar ----------------
   bind() {
     const c = this.canvas;
+    let lastWheel = null; // izleme yüzeyi hareketi sürerken yakınlaştır/kaydır türü korunur (src/platform.js classifyWheel)
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       const rect = c.getBoundingClientRect();
-      const f = Math.exp(-(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY) * 0.0015);
-      this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, f);
+      const now = performance.now();
+      const w = classifyWheel(e, { prev: lastWheel, now });
+      lastWheel = { kind: w.kind, t: now };
+      if (w.kind === 'pan') this.r.panBy(w.dx, w.dy); // macOS iki parmak kaydırma
+      else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, w.f); // tekerlek / kıstırma (Ctrl+tekerlek)
     }, { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => this.onDown(e));
@@ -153,7 +157,7 @@ export class Editor {
       e.preventDefault();
       return;
     }
-    if (e.button === 2) { this.enter(); return; }
+    if (isSecondaryClick(e)) { this.enter(); return; } // sağ tık = Enter (macOS: Ctrl+tık da sağ tıktır)
     if (e.button !== 0) return;
     this.updateCursor(sx, sy);
     if (this.tool) {

@@ -70,7 +70,7 @@ export function normalizeState(raw) {
  * ondalık virgül desteklenir ("1,5;620"). Ayırıcı çevresindeki boşluklar boş sütun üretmez.
  */
 export function parseDischargeTable(text) {
-  return String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  return String(text || '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean)
     .map((l) => l.split(/\s*[;\t]\s*|\s*,\s+|\s+/).filter((x) => x !== '').map((x) => +x.replace(',', '.')))
     .filter((r) => r.length >= 2 && r[0] > 0 && r[1] > 0).map((r) => [r[0], r[1]]);
 }

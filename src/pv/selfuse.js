@@ -52,7 +52,7 @@ const TIME_HINT = /(time|zaman|tarih|date|saat|hour|timestamp)/i;
  */
 export function parseLoadCsv(text, opts = {}) {
   const warnings = [];
-  const raw = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  const raw = String(text || '').replace(/^﻿/, '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (!raw.length) throw new Error('Yük profili dosyası boş');
   const sep = detectSep(raw);
   const rows = raw.map((l) => (sep ? l.split(sep) : [l]).map((c) => c.trim().replace(/^"|"$/g, '')));

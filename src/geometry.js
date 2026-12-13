@@ -3,6 +3,7 @@
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps, DEFAULT_FONT } from './textltype.js';
+import { withFallbacks } from './fontstack.js';
 import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
 
@@ -183,7 +184,7 @@ export function textMeasureRaw(str) {
     if (!measureCtx) {
       try {
         measureCtx = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas')).getContext('2d');
-        measureCtx.font = '100px ' + DEFAULT_FONT; // Arial; Linux'ta metrik eşi Liberation Sans (src/fontstack.js)
+        measureCtx.font = '100px ' + withFallbacks(DEFAULT_FONT); // Arial; Linux'ta metrik eşi Liberation Sans (src/fontstack.js)
       } catch { measureCtx = { measureText: (t) => ({ width: t.length * 60 }) }; }
     }
     w = measureCtx.measureText(str).width;

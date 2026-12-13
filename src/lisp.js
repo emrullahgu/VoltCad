@@ -12,7 +12,7 @@ export class PickSet { constructor(ids) { this.ids = [...ids]; } }
 export class LispError extends Error {}
 class Closure { constructor(name, params, locals, body, env) { Object.assign(this, { name, params, locals, body, env }); } }
 class Exit extends Error {}
-export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.lines = mode === 'r' ? text.split(/\r?\n/) : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } }
+export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.lines = mode === 'r' ? text.split(/\r\n|\r|\n/) : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } }
 
 const T = sym('T'), QUOTE = sym('QUOTE'), PAUSE = '\\';
 const isNum = (x) => typeof x === 'bigint' || typeof x === 'number';
@@ -53,7 +53,7 @@ export function show(x, princ = false) {
 // ---------------- Okuyucu ----------------
 export function read(src) {
   const toks = [];
-  const re = /\s*(?:(;\|[\s\S]*?\|;)|(;[^\n]*)|("(?:\\.|[^"\\])*")|([()'])|([^\s()';"]+))/y;
+  const re = /\s*(?:(;\|[\s\S]*?\|;)|(;[^\r\n]*)|("(?:\\.|[^"\\])*")|([()'])|([^\s()';"]+))/y;
   let m; re.lastIndex = 0;
   while (re.lastIndex < src.length && (m = re.exec(src))) {
     if (m[1] || m[2]) continue;

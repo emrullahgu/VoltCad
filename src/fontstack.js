@@ -13,19 +13,51 @@ export const UI_FONT = "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont
 /** Eş aralıklı arayüz metni (komut satırı, durum çubuğu, kod) */
 export const MONO_FONT = "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono', 'Courier New', monospace";
 
-/** CAD yazısı (SHX yaklaşımı ve arial.ttf): Arial ve metrik eşleri önce */
+/** CAD yazısı için hazır yığın (stil bilgisi olmayan yerler: önizleme, karşılaştırma, SVG simgeleri); Arial ve metrik eşleri önce */
 export const CAD_SANS = "Arial, 'Liberation Sans', Arimo, Helvetica, 'Helvetica Neue', 'Segoe UI', 'Noto Sans', 'DejaVu Sans', sans-serif";
-export const CAD_SERIF = "'Times New Roman', Times, 'Liberation Serif', Tinos, 'Noto Serif', 'DejaVu Serif', serif";
-export const CAD_MONO = "'Courier New', Courier, 'Liberation Mono', Cousine, 'Nimbus Mono PS', 'DejaVu Sans Mono', monospace";
-export const CAD_SCRIPT = "'Segoe Script', 'Brush Script MT', 'Apple Chancery', 'URW Chancery L', cursive";
-export const CAD_NARROW = "'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', " + CAD_SANS;
 
-/** Tuval yazı tipi dizesi: canvasFont(12) → "12px <arayüz yığını>"; canvasFont(11, 'bold') */
-export function canvasFont(px, weight = '', family = UI_FONT) {
-  return `${weight ? weight + ' ' : ''}${px}px ${family}`;
-}
+// Bilinen aileye özgü (çoğu metrik uyumlu) eşler: Linux'ta Microsoft yazı tipleri genellikle yoktur
+const FAMILY_EQUIV = {
+  arial: ['Liberation Sans', 'Arimo', 'Helvetica'],
+  'arial narrow': ['Liberation Sans Narrow', 'Nimbus Sans Narrow'],
+  'times new roman': ['Liberation Serif', 'Tinos', 'Times'],
+  'courier new': ['Liberation Mono', 'Cousine', 'Courier'],
+  calibri: ['Carlito'], cambria: ['Caladea'],
+  consolas: ['Menlo', 'Cascadia Mono', 'DejaVu Sans Mono'],
+  'segoe ui': ['system-ui', '-apple-system', 'Helvetica Neue'],
+  tahoma: ['DejaVu Sans'], verdana: ['DejaVu Sans'],
+};
+// Genel aileden önce eklenecek son yedekler (Türkçe glif kapsamlı)
+const GENERIC_TAIL = {
+  'sans-serif': ['Helvetica Neue', 'Noto Sans', 'DejaVu Sans'],
+  serif: ['Noto Serif', 'DejaVu Serif'],
+  monospace: ['Menlo', 'DejaVu Sans Mono', 'Noto Sans Mono'],
+  cursive: ['Apple Chancery', 'URW Chancery L'],
+};
+const GENERICS = new Set(['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-monospace', '-apple-system']);
+const famMemo = new Map();
+const unq = (f) => f.trim().replace(/^['"]|['"]$/g, '');
+const q = (f) => (GENERICS.has(f) || /^[A-Za-z][\w-]*$/.test(f) ? f : `'${f.replace(/'/g, '')}'`);
 
-/** Yığının ilk ailesi (tırnaksız) — kullanıcıya gösterim için */
-export function firstFamily(stack) {
-  return String(stack || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+/**
+ * Belgedeki yazı tipi yığınını (ör. stil: 'Arial, "Segoe UI", sans-serif') tuvalde kullanılmak üzere macOS/Linux
+ * yedekleriyle genişletir: her ailenin metrik eşi ardından, genel aileden önce son yedekler. Sıra ve ilk aile korunur
+ * (Windows'ta görünüm değişmez); yinelenenler atılır. Önbellekli.
+ */
+export function withFallbacks(stack) {
+  const key = String(stack || '');
+  let out = famMemo.get(key);
+  if (out) return out;
+  const fams = key.split(',').map(unq).filter(Boolean);
+  if (!fams.length) fams.push('sans-serif');
+  let generic = GENERICS.has(fams.at(-1)) && fams.at(-1) !== 'system-ui' && fams.at(-1) !== '-apple-system' && fams.at(-1) !== 'ui-monospace' ? fams.pop() : null;
+  const list = [], seen = new Set();
+  const add = (f) => { const k = f.toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(f); } };
+  for (const f of fams) { add(f); for (const e of FAMILY_EQUIV[f.toLowerCase()] || []) add(e); }
+  if (!generic) generic = 'sans-serif';
+  for (const f of GENERIC_TAIL[generic] || []) add(f);
+  add(generic);
+  out = list.map(q).join(', ');
+  if (famMemo.size < 256) famMemo.set(key, out);
+  return out;
 }

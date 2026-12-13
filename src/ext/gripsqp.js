@@ -7,6 +7,7 @@ import { isEditablePoly, isArcSeg, insertVertex, removeVertex, segmentToArc, seg
 import { qpModel } from '../qprops.js';
 import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPicks, nextGroupName, liveIds, groupDxfObserver, groupDxfFinalizer, applyLoadedGroups } from '../groups.js';
 import { ACI } from '../colors.js';
+import { isMod } from '../platform.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 // DXF 2004: gözlemci diğer eklenti yazıcılarından ÖNCE çalışmalı (her zaman false döner, yalnız konum kaydeder)
@@ -81,7 +82,7 @@ function init() {
   }
   // Ctrl+Shift+A: grup seçimi (main.js'deki Ctrl+A "tümünü seç"ten önce yakalanır)
   window.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'a') return;
+    if (!isMod(e) || !e.shiftKey || e.key.toLowerCase() !== 'a') return;
     if (document.getElementById('dlg')?.open) return;
     const a = document.activeElement;
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable) && !(a.id === 'cmdInput' && !a.value)) return;

@@ -7,6 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost } from '../e
 import { previewEntity, previewPrims, linePath, drawLabel } from '../editor.js';
 import { transformEntity } from '../document.js';
 import * as S from '../snaps.js';
+import { isSnapMenuClick } from '../platform.js';
 import { GRIP_MODE_NAMES, nextGripMode, gripModeOf, gripModeMatrix, stretchGripEntity } from '../gripedit.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
@@ -75,7 +76,7 @@ function init() {
   // Shift/Ctrl + sağ tık: yakalama menüsü (editor.js sağ tık = Enter'dan önce yakalanır)
   const wrap = document.getElementById('canvasWrap');
   wrap.addEventListener('pointerdown', (e) => {
-    if (e.button !== 2 || !(e.shiftKey || e.ctrlKey) || e.target !== ed.canvas) return;
+    if (!isSnapMenuClick(e) || e.target !== ed.canvas) return; // macOS: Shift+sağ tık / Shift+Ctrl+tık
     if (!ed.tool?.onPoint) return;
     e.preventDefault(); e.stopPropagation();
     showMenu(H, e);

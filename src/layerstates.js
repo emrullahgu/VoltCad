@@ -460,7 +460,7 @@ export function exportLas(states) {
 
 /** .las metnini durumlara çevirir (bilinmeyen kodlar ve LAYERSTATEPROPERTIES gibi ek bölümler atlanır) */
 export function parseLas(text) {
-  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/);
+  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
   const pairs = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const c = parseInt(lines[i].trim(), 10);

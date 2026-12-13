@@ -26,7 +26,7 @@ export function isHandleCode(c) {
 
 /** ASCII DXF metni → [[kod, değer], ...] (CRLF / LF) */
 export function parseDxfPairs(text) {
-  const lines = String(text).split(/\r?\n/);
+  const lines = String(text).split(/\r\n|\r|\n/);
   const out = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const c = parseInt(lines[i].trim(), 10);

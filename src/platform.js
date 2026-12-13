@@ -71,6 +71,15 @@ export function isSecondaryClick(e, mac = isMac()) {
 }
 
 /**
+ * Yakalama (OSNAP) menüsü tıklaması: Shift + sağ tık ya da Ctrl + sağ tık (AutoCAD). macOS'ta Ctrl + sol tık zaten sağ tık
+ * olduğundan Ctrl'yi değiştirici saymaz (düz sağ tık = Enter); orada Shift + sağ tık / Shift + Ctrl + tık kullanılır.
+ */
+export function isSnapMenuClick(e, mac = isMac()) {
+  if (!isSecondaryClick(e, mac)) return false;
+  return !!(e.shiftKey || (e.ctrlKey && e.button === 2));
+}
+
+/**
  * Yinele kısayolu mu? Ctrl+Y (her yerde), Ctrl+Shift+Z (her yerde; macOS'ta ⌘⇧Z standarttır), macOS'ta ⌘Y.
  * Geri al: Ctrl/⌘+Z (Shift'siz).
  */

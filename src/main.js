@@ -36,6 +36,9 @@ import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled
 import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
+import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
+import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
+import { installShortcutLabels } from './ui/shortcut-labels.js';
 
 const $ = (s) => document.querySelector(s);
 const desktop = window.desktop || null; // Electron köprüsü (preload)
@@ -195,6 +198,8 @@ function menu(btn, items) {
   return wrap;
 }
 document.addEventListener('click', () => document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open')));
+// macOS: Ctrl+tık sağ tıktır (contextmenu olayı gelir) — ayrıca birincil tık olarak işlenip düğme/seçim eylemi tetiklemesin
+if (isMac()) window.addEventListener('click', (e) => { if (isMacCtrlClick(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 const btnOpen = setLbl(tbtn('open', 'Aç', 'Dosya aç (Ctrl+O)', () => openDialog()), 'Aç');
 const btnSave = setLbl(tbtn('save', 'Kaydet', 'DXF olarak kaydet (Ctrl+S)', () => saveDxf(false)), 'Kaydet');
@@ -372,14 +377,14 @@ const typing = () => { const a = document.activeElement; return a && (a.tagName 
 let spaceUsedForPan = false;
 window.addEventListener('keydown', (e) => {
   if ($('#dlg').open) return;
-  const ctrl = e.ctrlKey || e.metaKey;
+  const ctrl = isMod(e); // Windows/Linux: Ctrl, macOS: ⌘ (Ctrl da)
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
-  if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); editor.run(e.shiftKey ? 'redo' : 'U'); return; }
-  if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); editor.run('redo'); return; }
+  const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
+  if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }
   if (e.key === 'Escape') { editor.cancel(); return; }
@@ -462,11 +467,12 @@ async function openFile(file) { await openAny(file.name, await file.arrayBuffer(
 
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
 async function openAny(name, buffer, path = null) {
-  const ext = (name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
+  const ext = extOf(name); // büyük/küçük harf duyarsız (.DXF = .dxf)
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
   if (ext === 'vcad') return openVcad(name, buffer, path);
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
-  const text = () => decodeText(buffer);
+  const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
   if (ext === 'lsp') return loadLispFile(name, text(), true);
   if (ext === 'dcl') { lispHost.vfs.set(name, text()); lispHost.onVfsChange(); toast(`${name} diyalog dosyası LISP sanal klasörüne eklendi`); return; }
   if (ext === 'scr') return runScript(name, text());
@@ -512,7 +518,7 @@ async function importCoords(name, text) {
     const swap = h('input', { type: 'checkbox' }), lbl = h('input', { type: 'checkbox', checked: true });
     const hh = h('input', { type: 'number', step: 'any', value: String(app.textHeight || 1) });
     const ly = h('input', { value: 'NOKTALAR' });
-    const preview = h('pre', { class: 'result', style: 'max-height:140px;overflow:auto' }, text.split(/\r?\n/).slice(0, 8).join('\n'));
+    const preview = h('pre', { class: 'result', style: 'max-height:140px;overflow:auto' }, text.split(/\r\n|\r|\n/).slice(0, 8).join('\n'));
     f.append(h('h2', {}, 'Koordinat içe aktar — ' + name), preview,
       h('label', { class: 'chk' }, swap, 'İlk sütun Y (sağa), ikinci X (yukarı) — jeodezik sıra'), h('label', { class: 'chk' }, lbl, 'Nokta no / açıklama yaz'),
       h('div', { class: 'row' }, h('label', {}, 'Yazı yüksekliği', hh), h('label', {}, 'Katman', ly)),
@@ -571,14 +577,14 @@ desktop?.onOpenFile?.((f) => openAny(f.name, f.data, f.path));
 function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf)$/i, ''); }
 function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
-  const a = h('a', { href: URL.createObjectURL(blob), download: name });
+  const a = h('a', { href: URL.createObjectURL(blob), download: safeFileName(name) }); // her işletim sisteminde geçerli ad
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: name, data: bytes, filters });
+    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters });
     if (p) toast('Kaydedildi: ' + p);
     return p;
   }
@@ -685,7 +691,7 @@ function askText({ title, text, height, rotation }) {
     const hi = h('input', { type: 'number', step: 'any', min: '0', value: String(height) });
     const ro = h('input', { type: 'number', step: 'any', value: String(rotation || 0) });
     const ok = () => { resolve({ text: ta.value.replace(/\s+$/, ''), height: +hi.value || height, rotation: +ro.value || 0 }); close(); };
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } });
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, title), ta,
       h('div', { class: 'row' }, h('label', {}, 'Yükseklik', hi), h('label', {}, 'Açı (°)', ro)),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tamam')));
@@ -757,8 +763,8 @@ async function openVcad(name, buffer, path = null) {
 // ---------- Resim / taranmış PDF altlık ----------
 async function imageDialog() {
   const accept = '.png,.jpg,.jpeg,.webp,.bmp,.gif,.pdf';
-  if (desktop) { const f = await desktop.openFile([{ name: 'Resim / PDF', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'pdf'] }]); if (f) await attachImage(f.name, f.data, f.name.split('.').pop().toLowerCase()); return; }
-  const f = await pickFile(accept); if (f) await attachImage(f.name, await f.arrayBuffer(), f.name.split('.').pop().toLowerCase());
+  if (desktop) { const f = await desktop.openFile([{ name: 'Resim / PDF', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'pdf'] }]); if (f) await attachImage(nfc(f.name), f.data, extOf(f.name).toLowerCase()); return; }
+  const f = await pickFile(accept); if (f) await attachImage(nfc(f.name), await f.arrayBuffer(), extOf(f.name));
 }
 async function attachImage(name, buffer, ext) {
   ensureDrawing();
@@ -962,7 +968,7 @@ app.tableDialog = () => openDlg((f, resolve, close) => {
   const cw = h('input', { type: 'number', step: 'any', value: String(+((app.textHeight || th) * 12).toPrecision(3)) });
   const data = h('textarea', { rows: 6, placeholder: 'Excel\'den kopyalayıp yapıştırın (sekme veya ; ile ayrılmış). Boş bırakılırsa satır × sütun boş tablo.' });
   const go = () => {
-    const txt = data.value.replace(/\r/g, '').trim();
+    const txt = data.value.replace(/\r\n?/g, '\n').trim(); // Excel (macOS) panosu tek \r kullanabilir
     let grid = txt ? txt.split('\n').map((l) => l.split(/\t|;/)) : Array.from({ length: Math.max(1, +rows.value) }, () => Array(Math.max(1, +cols.value)).fill(''));
     const nc = Math.max(...grid.map((r) => r.length));
     grid = grid.map((r) => [...r, ...Array(nc - r.length).fill('')]);
@@ -1046,7 +1052,7 @@ app.aliasDialog = () => openDlg((f, resolve, close) => {
   ta.value = Object.entries(app.aliases).map(([a, c]) => `${a},*${c}`).join('\n') || '; Örnek:\n; CC,*COPY\n; KK,*TRIM\n; SY,*BLOKSAY';
   const ok = () => {
     const map = {};
-    for (const line of ta.value.split(/\r?\n/)) { const m = line.trim().match(/^([^;,\s]+)\s*,\s*\*?\s*([^\s;]+)/); if (m) map[m[1].toUpperCase()] = m[2].toUpperCase(); }
+    for (const line of ta.value.split(/\r\n|\r|\n/)) { const m = line.trim().match(/^([^;,\s]+)\s*,\s*\*?\s*([^\s;]+)/); if (m) map[m[1].toUpperCase()] = m[2].toUpperCase(); }
     app.aliases = map;
     try { localStorage.setItem('voltcad.aliases', JSON.stringify(map)); } catch { /* yok say */ }
     toast(`${Object.keys(map).length} takma ad kaydedildi`);
@@ -2075,11 +2081,11 @@ const lispHost = {
   onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
   pickFile: async (accept) => {
     let f;
-    if (desktop) { const r = await desktop.openFile(accept ? [{ name: accept, extensions: [accept.replace('.', '')] }] : undefined); if (!r) return null; f = { name: r.name, text: decodeText(r.data) }; }
-    else { const x = await pickFile(accept || ''); if (!x) return null; f = { name: x.name, text: decodeText(await x.arrayBuffer()) }; }
+    if (desktop) { const r = await desktop.openFile(accept ? [{ name: accept, extensions: [accept.replace('.', '')] }] : undefined); if (!r) return null; f = { name: nfc(r.name), text: decodeText(r.data) }; }
+    else { const x = await pickFile(accept || ''); if (!x) return null; f = { name: nfc(x.name), text: decodeText(await x.arrayBuffer()) }; }
     lispHost.vfs.set(f.name, f.text); lispHost.onVfsChange(); return f.name;
   },
-  loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => x.name.toLowerCase() === name.toLowerCase() || x.name.toLowerCase() === (name + '.lsp').toLowerCase()); return f?.code ?? null; },
+  loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
 };
 const lisp = new Lisp(lispHost);
 const cmdEngine = new CommandEngine({ doc, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection,
@@ -2117,10 +2123,10 @@ for (const fn of EXT.lispInstallers) { try { fn(lisp, lispHost); } catch (err) {
 // ---------- DCL diyalogları ----------
 installDcl(lisp, {
   dclSource: async (n) => {
-    const low = n.toLowerCase();
-    for (const [k, v] of lispHost.vfs) if (k.toLowerCase() === low) return v;
+    const low = nameKey(n); // NFC + küçük harf (macOS NFD adları)
+    for (const [k, v] of lispHost.vfs) if (nameKey(k) === low) return v;
     const lib = await getLispLib();
-    return lib.find((f) => f.name.toLowerCase() === low)?.code ?? null;
+    return lib.find((f) => nameKey(f.name) === low)?.code ?? null;
   },
   showDialog: (tree, c, run) => new Promise((resolve) => {
     const dlg = $('#dlg');
@@ -2256,7 +2262,7 @@ async function renderLisp() {
     try { const r = await lisp.evalString(src); if (r !== '') lispPrint('\n' + lispShow(r)); } catch (err) { lispPrint(err.lispCancel ? '\n*İptal*' : '\n; hata: ' + err.message); }
     renderLisp();
   };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); run(); } });
   const out = h('pre', { id: 'lispOut', class: 'result', style: 'max-height:220px;overflow:auto;white-space:pre-wrap;margin:6px 0' }, lispLog.join(''));
   const libList = h('div', {}, ...(lib.length ? lib.map((f, i) => h('div', { class: 'layer', style: 'grid-template-columns:22px 1fr auto auto' },
     h('input', { type: 'checkbox', checked: f.autoload, title: 'Açılışta otomatik yükle', onchange: async (e) => { lib[i].autoload = e.target.checked; await setLispLib(lib); } }),
@@ -2312,6 +2318,8 @@ renderLayers(); renderProps(); renderFind(); updateStatus(); renderRecent();
 app.prompt('Komut:');
 if (!qFile) setTimeout(checkRecovery, 600);
 autoloadLisp();
+// macOS: "Ctrl+S" gibi kısayol etiketleri "⌘S" olarak gösterilir (eklentilerin sonradan eklediği öğeler dahil; diğer platformlarda no-op)
+setTimeout(() => installShortcutLabels(document.body), 0);
 // WASM'ı arka planda önceden yükle (ilk dosya açılışını hızlandırır)
 setTimeout(() => { try { getWorker().postMessage({ id: 0 }); } catch { /* yok say */ } }, 1500);
 window.voltcad = { app, doc, renderer, editor, openBuffer };

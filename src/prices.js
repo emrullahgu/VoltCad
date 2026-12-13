@@ -159,9 +159,9 @@ export function decodeBytes(u8) {
 
 /** Ayraç kestirimi: ilk anlamlı satırlarda tırnak dışı ; \t , sayısı (Excel "sep=;" satırı önceliklidir) */
 export function detectDelimiter(text) {
-  const m = /^\ufeff?sep=(.)\s*$/im.exec(text.split(/\r?\n/, 1)[0] || '');
+  const m = /^\ufeff?sep=(.)\s*$/im.exec(text.split(/\r\n|\r|\n/, 1)[0] || '');
   if (m) return m[1];
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 20);
+  const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 20);
   let best = ';', bestScore = -1;
   for (const d of [';', '\t', ',', '|']) {
     const counts = lines.map((l) => { let n = 0, q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === d && !q) n++; } return n; });
@@ -200,7 +200,7 @@ export function parseCsv(text, delim = null) {
     }
     if (ch === '"' && !cell.trim()) { q = true; cell = ''; i++; continue; }
     if (ch === d) { row.push(cell); cell = ''; atStart = false; i++; continue; }
-    if (ch === '\r') { i++; continue; }
+    if (ch === '\r') { if (s[i + 1] === '\n') i++; pushRow(); i++; continue; } // \r\n ya da tek \r (eski Mac)
     if (ch === '\n') { pushRow(); i++; continue; }
     cell += ch; i++;
   }

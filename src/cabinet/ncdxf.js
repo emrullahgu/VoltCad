@@ -314,7 +314,7 @@ export function writeNcDxf(model, { labels = model?.settings?.labels !== false, 
 
 /** Basit DXF okuyucu (test / doğrulama): ENTITIES bölümündeki CIRCLE ve POLYLINE (köşeleriyle), TABLES'taki katman adları */
 export function scanNcDxf(text) {
-  const L = String(text).split(/\r?\n/);
+  const L = String(text).split(/\r\n|\r|\n/);
   const circles = [], polys = [], layers = [];
   let sec = null, cur = null, expectName = false;
   const end = () => {

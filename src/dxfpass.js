@@ -289,7 +289,7 @@ export function acisDecrypt(s) {
 
 /** SAT metni → AcDbModelerGeometry gövdesi (yazdırılamayan karakter varsa null) */
 export function satBody(type, sat) {
-  const lines = String(sat ?? '').split(/\r?\n/);
+  const lines = String(sat ?? '').split(/\r\n|\r|\n/);
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.length) return null;
   const body = [[0, type], [100, 'AcDbEntity'], [100, 'AcDbModelerGeometry'], [70, '1']];

@@ -130,7 +130,7 @@ export async function importPdf(data, o = {}, lib = null) {
 /** CSV / TXT koordinat içe aktarma: "No;X;Y[;Z][;Açıklama]" veya "X,Y" — ayraç otomatik */
 export function importPoints(text, { swapXY = false, labels = true, h = 1, layer = 'NOKTALAR' } = {}) {
   const ents = [];
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
   let n = 0;
   for (const ln of lines) {
     // ayraç: ; veya sekme > boşluk > virgül (ondalık virgül ; / sekme / boşluk ayraçlarında desteklenir)
