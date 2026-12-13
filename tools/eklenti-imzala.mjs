@@ -29,15 +29,52 @@ export function signManifest(manifest, code, privatePem) {
 
 const nodeVerify = async (m, s, k) => crypto.verify(null, Buffer.from(m), crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(k).toString('base64url') }, format: 'jwk' }), Buffer.from(s));
 
-function readPackage(p) {
+/** Klasör paketindeki bir dosya: yalnız klasörün içinde, sembolik bağ / bağlantı olmayan düz dosya kabul edilir */
+function regularFileIn(dir, name, what) {
+  const fp = path.join(dir, name);
+  const rel = path.relative(dir, fp);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`${what} paket klasörünün dışında: ${name}`);
+  const st = fs.lstatSync(fp);
+  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`${what} düz dosya değil (sembolik bağ izlenmez): ${name}`);
+  return fp;
+}
+
+/** Paket okuma. Klasörde manifest ÖNCE doğrulanır, kod ancak sonra ve yalnız düz dosyadan okunur. */
+export function readPackage(p) {
   if (fs.statSync(p).isDirectory()) {
-    const manifest = JSON.parse(fs.readFileSync(path.join(p, 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const manifest = JSON.parse(fs.readFileSync(regularFileIn(p, 'manifest.json', 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const v = validateManifest({ ...manifest, signature: undefined });
+    if (!v.ok) throw new Error('Manifest geçersiz:\n' + v.errors.join('\n'));
     const sp = path.join(p, 'signature.json');
-    if (manifest.signature == null && fs.existsSync(sp)) manifest.signature = JSON.parse(fs.readFileSync(sp, 'utf8').replace(/^\uFEFF/, ''));
-    return { kind: 'dir', manifest, code: fs.readFileSync(path.join(p, manifest.main || 'main.js'), 'utf8') };
+    if (manifest.signature == null && fs.existsSync(sp)) manifest.signature = JSON.parse(fs.readFileSync(regularFileIn(p, 'signature.json', 'signature.json'), 'utf8').replace(/^\uFEFF/, ''));
+    return { kind: 'dir', manifest, code: fs.readFileSync(regularFileIn(p, v.manifest?.main || manifest.main || 'main.js', 'Kod dosyası'), 'utf8') };
   }
   const r = parsePluginPackage(path.basename(p), fs.readFileSync(p));
   return { kind: r.format, ...r };
+}
+
+/** signature.json'u bağ izlemeden yazar: pakette özel (wx) geçici dosya + rename (hedefteki bağın kendisi değişir, gösterdiği dosya değil) */
+function writeSignatureFile(dir, text) {
+  const dest = path.join(dir, 'signature.json');
+  let st = null;
+  try { st = fs.lstatSync(dest); } catch { /* henüz yok */ }
+  if (st && st.isDirectory()) throw new Error('signature.json bir klasör');
+  const tmp = path.join(dir, `.signature.json.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  fs.writeFileSync(tmp, text, { flag: 'wx' });
+  try { fs.renameSync(tmp, dest); } catch (err) { try { fs.unlinkSync(tmp); } catch { /* yok */ } throw err; }
+}
+
+/** Paketi imzalar (klasör: signature.json, .js: başlıktaki manifest). Dönüş: signature nesnesi */
+export function signPackage(p, privatePem) {
+  const pkg = readPackage(p);
+  const v = validateManifest({ ...pkg.manifest, signature: undefined });
+  if (!v.ok) throw new Error('Manifest geçersiz:\n' + v.errors.join('\n'));
+  if (pkg.kind !== 'dir' && pkg.kind !== 'js') throw new Error('Zip paketini açıp klasörü imzalayın, sonra yeniden sıkıştırın');
+  const m = { ...pkg.manifest }; delete m.signature;
+  const sig = signManifest(m, pkg.code, privatePem);
+  if (pkg.kind === 'dir') writeSignatureFile(p, JSON.stringify(sig, null, 2) + '\n');
+  else fs.writeFileSync(p, buildJsPackage({ ...m, signature: sig }, pkg.code));
+  return sig;
 }
 
 async function cli(argv) {
@@ -49,19 +86,14 @@ async function cli(argv) {
     return 0;
   }
   if (cmd === 'imzala' && a && b) {
-    const pkg = readPackage(a);
-    const v = validateManifest({ ...pkg.manifest, signature: undefined });
-    if (!v.ok) { console.error('Manifest geçersiz:\n' + v.errors.join('\n')); return 1; }
-    const m = { ...pkg.manifest }; delete m.signature;
-    const sig = signManifest(m, pkg.code, fs.readFileSync(b, 'utf8'));
-    if (pkg.kind === 'dir') fs.writeFileSync(path.join(a, 'signature.json'), JSON.stringify(sig, null, 2) + '\n');
-    else if (pkg.kind === 'js') fs.writeFileSync(a, buildJsPackage({ ...m, signature: sig }, pkg.code));
-    else { console.error('Zip paketini açıp klasörü imzalayın, sonra yeniden sıkıştırın'); return 1; }
+    let sig;
+    try { sig = signPackage(a, fs.readFileSync(b, 'utf8')); } catch (err) { console.error(err.message); return 1; }
     console.log(`İmzalandı — parmak izi ${keyFingerprint(sig.publicKey)}`);
     return 0;
   }
   if (cmd === 'dogrula' && a) {
-    const pkg = readPackage(a);
+    let pkg;
+    try { pkg = readPackage(a); } catch (err) { console.error(err.message); return 1; }
     const r = await checkSignature(pkg.manifest, pkg.code, [], [nodeVerify]);
     console.log(`${r.status}${r.fingerprint ? ' · ' + r.fingerprint : ''}${r.error ? ' · ' + r.error : ''}`);
     return r.status === 'valid-untrusted' ? 0 : 1;

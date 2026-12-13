@@ -97,6 +97,10 @@ Tüm iletiler düz JSON nesnesidir ve `vc: 1` taşır (`src/plugin-host.js` → 
 * uygulama → eklenti: `{t:'result', id, ok, value | error:{code, message}}` · `{t:'event', event:'change'|'command'|'ui', data}`
 * Hata kodları: `EPERM` (izin yok / bildirilmemiş komut), `ENOSYS` (bilinmeyen yöntem), `EINVAL` (hatalı ileti / argüman),
   `EBUSY` (hız sınırı), `EFAIL` (işlem hatası).
+* Gelen çağrı argümanları işleyiciye ulaşmadan boyut ve derinlikle sınırlanır (`inboundOverBudget`): yaklaşık 8 MB
+  (`files.save` için 48 MB — 32 MB dosyanın base64 hâli) ve en çok 32 iç içe düzey; aşan çağrı `EINVAL` alır. Worker'dan
+  gelen iletinin tarayıcıdaki yapısal kopyası (structured clone) bu denetimden önce yapılır; o maliyet ancak "Durdur" ile
+  Worker sonlandırılarak kesilir.
 * Yanıtlar JSON gidiş-dönüşüyle düz veriye çevrilir: uygulama nesnelerine başvuru sızmaz. `change` olayı yalnız
   `read-drawing` izinli ve `onChange` ile abone olmuş eklentiye gider.
 
@@ -174,6 +178,10 @@ node tools/eklenti-imzala.mjs anahtar yayinci          # yayinci.key.pem (gizli)
 node tools/eklenti-imzala.mjs imzala <klasör|.js> yayinci.key.pem
 node tools/eklenti-imzala.mjs dogrula <klasör|.js>
 ```
+
+Klasör paketinde araç önce manifesti doğrular, kodu ancak sonra okur; `manifest.json`, kod dosyası ve `signature.json`
+klasörün içinde, sembolik bağ olmayan düz dosya olmalıdır. `signature.json` pakette özel olarak oluşturulan geçici dosyaya
+yazılıp yeniden adlandırılır; böylece yerinde bir bağ (sembolik / sabit) varsa gösterdiği dosya ezilmez.
 
 ## Otomatik yüklenen LISP için güven
 
