@@ -454,8 +454,8 @@ export function rmfFrames(pts, { closed = false, up = [0, 0, 1] } = {}) {
     if (a >= 0 && b >= 0) {
       const bv = v3add(d[a], d[b]);
       if (v3len(bv) < 1e-9) throw new Error(t('Yol {i}. noktada geri dönüyor (180° köşe)', { i: i + 1 }));
-      const t = v3unit(bv), ch = v3dot(d[a], t); // cos(θ/2)
-      T.push(t); miter.push({ turn: 2 * Math.acos(Math.max(-1, Math.min(1, ch))), f: 1 / ch });
+      const tv = v3unit(bv), ch = v3dot(d[a], tv); // cos(θ/2)
+      T.push(tv); miter.push({ turn: 2 * Math.acos(Math.max(-1, Math.min(1, ch))), f: 1 / ch });
     } else { T.push(d[a >= 0 ? a : b]); miter.push({ turn: 0, f: 1 }); }
   }
   const s = [0];
