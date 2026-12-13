@@ -18,7 +18,7 @@
 //            (EN 50522 6.2 tasarım akışı; ek önlemler (M) ve 2·UTp / 4·UTp basamakları bu modülde DEĞERLENDİRİLMEZ)
 import EN50522 from '../../data/regs/earthing/en50522.json' with { type: 'json' };
 import TR_ETTY from '../../data/regs/earthing/tr-topraklama.json' with { type: 'json' };
-import { t } from '../i18n.js';
+import { fmtNum, numLocale, t } from '../i18n.js';
 
 export const PROFILE_FORMAT = 'voltcad-earthing-utp';
 export const PROFILE_IDS = ['en50522', 'tr'];
@@ -209,7 +209,7 @@ export function parsePoints(text) {
   return { points: out, errors };
 }
 /** [[tf, UTp]] → metin (tr-TR ondalık virgül) */
-export const formatPoints = (pts) => (pts || []).map(([t, u]) => `${fmt(t, 4)} ${fmt(u, 2)}`).join('\n');
+export const formatPoints = (pts) => (pts || []).map(([tf, u]) => `${fmtNum(+tf, 4)} ${fmtNum(+u, 2)}`).join('\n');
 
 /** TOPRAK.VERI ham bulgusu (doğrulanmamış / tanımsız eğri) ya da null */
 export function verifyFinding(utp, where = 'Topraklama') {
@@ -225,4 +225,4 @@ export function verifyFinding(utp, where = 'Topraklama') {
   return null;
 }
 
-function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }); }
+function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }); }

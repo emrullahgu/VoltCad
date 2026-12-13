@@ -15,7 +15,7 @@
 //    Madde numaraları kullanıcının lisanslı IEC 62386-101 / -102 nüshasıyla doğrulanmalıdır.
 import { illuminanceAt, measureSpec } from './illum.js';
 import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { t } from '../i18n.js';
+import { numLocale, t } from '../i18n.js';
 
 // ------------------------------------------------------------------ sabitler
 
@@ -483,7 +483,7 @@ export function daliSummary(lines, members) {
   return { rows, unassigned, unknown };
 }
 
-const f1 = (v, d = 1) => (Number.isFinite(v) ? (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }) : '∞');
+const f1 = (v, d = 1) => (Number.isFinite(v) ? (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }) : '∞');
 const uidsOf = (list) => [...new Set(list.map((m) => m.uid).filter(Boolean))].slice(0, 500);
 
 /**

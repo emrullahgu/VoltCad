@@ -18,7 +18,7 @@ import DEFAULTS_JSON from '../rules/en15193-defaults.json' with { type: 'json' }
 import LPD_JSON from '../rules/lpd-limits.json' with { type: 'json' };
 import { fcLinear } from './maintenance.js';
 import { levelOf } from './scenes.js';
-import { t } from '../i18n.js';
+import { numLocale, t } from '../i18n.js';
 
 export const DEFAULTS = DEFAULTS_JSON;
 export const LPD_LIMITS = LPD_JSON;
@@ -35,7 +35,7 @@ const D2 = Math.SQRT2;
 const finite = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const clampName = (s, d = '') => String(s ?? d).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, LIMITS.name) || d;
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
-const nf = (v, d = 2) => (Number.isFinite(+v) ? (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }) : '—');
+const nf = (v, d = 2) => (Number.isFinite(+v) ? (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }) : '—');
 export { nf as fmtTr };
 
 function deepMerge(a, b) {

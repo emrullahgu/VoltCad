@@ -45,7 +45,7 @@ export function sampleGeneralType(flux = 4000, id = 'GENEL-ORNEK', { P = 36, emi
   const g = Array.from({ length: 181 }, (_, i) => i);
   const v = g.map((x) => (x < 90 ? (F / Math.PI) * Math.cos(x * D2R) : 0));
   const ph = { format: 'ÖRNEK', sym: 'rot', planes: [{ a: 0, v }], pa: [0], gAngles: g, absolute: true, Imax: F / Math.PI, info: { lumName: SAMPLE_LABEL, sets: [{ flux: F, watt: P }] }, warnings: [], tilt: null };
-  return { id, name: `${SAMPLE_LABEL} (${Math.round(F)} lm, Lambert)`, file: '(örnek)', ph, fluxScale: 1, lampSet: 0, sample: true, emitL, emitW, P, _fluxDist: F };
+  return { id, name: `${SAMPLE_LABEL} (${Math.round(F)} lm, Lambert)`, file: t('(örnek)'), ph, fluxScale: 1, lampSet: 0, sample: true, emitL, emitW, P, _fluxDist: F };
 }
 
 /** Sınır kutusu [x0, y0, x1, y1] (düz dizi halka) */

@@ -158,7 +158,7 @@ export function sampleEmergencyType(emFlux = 200, id = 'ACIL-ORNEK') {
   const g = Array.from({ length: 181 }, (_, i) => i);
   const v = g.map((x) => (x < 90 ? (F / Math.PI) * Math.cos(x * D2R) : 0));
   const ph = { format: 'ÖRNEK', sym: 'rot', planes: [{ a: 0, v }], pa: [0], gAngles: g, absolute: true, Imax: F / Math.PI, info: { lumName: SAMPLE_LABEL, sets: [] }, warnings: [], tilt: null };
-  return { id, name: `${SAMPLE_LABEL} (${Math.round(F)} lm, Lambert)`, file: '(örnek)', ph, fluxScale: 1, lampSet: 0, sample: true, _fluxDist: F, emergency: { emFlux: F, durationMin: 60 } };
+  return { id, name: `${SAMPLE_LABEL} (${Math.round(F)} lm, Lambert)`, file: t('(örnek)'), ph, fluxScale: 1, lampSet: 0, sample: true, _fluxDist: F, emergency: { emFlux: F, durationMin: 60 } };
 }
 
 // ------------------------------------------------------------------ geometri yardımcıları
