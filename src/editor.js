@@ -16,7 +16,7 @@ import * as i18n from './i18n.js';
 import { t, tn, tOut, numLocale, parseNum } from './i18n.js';
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
-const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
 
 export const COMMANDS = {
@@ -1311,7 +1311,7 @@ const TOOLS = {
         t.pts.push(p);
         if (t.pts.length === 1) ed.setPrompt(i18n.t('YAY — İkinci nokta (yay üzerinde)'));
         else if (t.pts.length === 2) ed.setPrompt(i18n.t('YAY — Bitiş noktası'));
-        else { const a = t.make(...t.pts); if (a) ed.doc.addEntities('Yay', [a]); ed.finishTool(a ? `Yay: R=${fmt(a.radius)}` : i18n.t('Noktalar doğrusal, yay çizilemez')); }
+        else { const a = t.make(...t.pts); if (a) ed.doc.addEntities('Yay', [a]); ed.finishTool(a ? i18n.t('Yay: R={r}', { r: fmt(a.radius) }) : i18n.t('Noktalar doğrusal, yay çizilemez')); }
       },
       preview(ctx, r, c) {
         if (t.pts.length === 1) linePath(ctx, r, [t.pts[0], c]);
