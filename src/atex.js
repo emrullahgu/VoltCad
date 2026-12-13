@@ -11,17 +11,18 @@
 //   ortam sıcaklığı        IEC 60079-0 (işaretsiz Ta aralığı −20 °C … +40 °C)
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
+import { t, tOut, N_, numLocale } from './i18n.js';
 
 // ---------------------------------------------------------------- sabitler
 
 /** Bölgeler: atm 'G' gaz/buhar/sis, 'D' yanıcı toz; req: en az gerekli EPL */
 export const ZONES = {
-  0: { atm: 'G', req: 'Ga', cat: '1G', label: 'Bölge 0', desc: 'Patlayıcı gaz atmosferi sürekli / uzun süreli / sık' },
-  1: { atm: 'G', req: 'Gb', cat: '2G', label: 'Bölge 1', desc: 'Normal işletmede ara sıra' },
-  2: { atm: 'G', req: 'Gc', cat: '3G', label: 'Bölge 2', desc: 'Normal işletmede beklenmez; olursa kısa süreli' },
-  20: { atm: 'D', req: 'Da', cat: '1D', label: 'Bölge 20', desc: 'Yanıcı toz bulutu sürekli / uzun süreli / sık' },
-  21: { atm: 'D', req: 'Db', cat: '2D', label: 'Bölge 21', desc: 'Normal işletmede ara sıra' },
-  22: { atm: 'D', req: 'Dc', cat: '3D', label: 'Bölge 22', desc: 'Normal işletmede beklenmez; olursa kısa süreli' },
+  0: { atm: 'G', req: 'Ga', cat: '1G', label: t('Bölge 0'), desc: t('Patlayıcı gaz atmosferi sürekli / uzun süreli / sık') },
+  1: { atm: 'G', req: 'Gb', cat: '2G', label: t('Bölge 1'), desc: t('Normal işletmede ara sıra') },
+  2: { atm: 'G', req: 'Gc', cat: '3G', label: t('Bölge 2'), desc: t('Normal işletmede beklenmez; olursa kısa süreli') },
+  20: { atm: 'D', req: 'Da', cat: '1D', label: t('Bölge 20'), desc: t('Yanıcı toz bulutu sürekli / uzun süreli / sık') },
+  21: { atm: 'D', req: 'Db', cat: '2D', label: t('Bölge 21'), desc: t('Normal işletmede ara sıra') },
+  22: { atm: 'D', req: 'Dc', cat: '3D', label: t('Bölge 22'), desc: t('Normal işletmede beklenmez; olursa kısa süreli') },
 };
 export const ZONE_KEYS = ['0', '1', '2', '20', '21', '22'];
 /** Ağırlık: aynı atmosferde küçük sayı daha ağır bölge (0 > 1 > 2; 20 > 21 > 22) */
@@ -39,40 +40,40 @@ export const DUST_GROUPS = ['IIIA', 'IIIB', 'IIIC'];
 /** Ekipman grubu değerleri (II: alt bölümsüz; IIB+H2: IIB + hidrojen) */
 export const EQUIP_GROUPS = ['I', 'II', 'IIA', 'IIB', 'IIB+H2', 'IIC', 'IIIA', 'IIIB', 'IIIC'];
 export const GROUP_LABEL = {
-  IIA: 'IIA (ör. propan tipi)', IIB: 'IIB (ör. etilen tipi)', IIC: 'IIC (hidrojen / asetilen tipi)',
-  IIIA: 'IIIA yanıcı uçuşan lif', IIIB: 'IIIB iletken olmayan toz', IIIC: 'IIIC iletken toz',
+  IIA: t('IIA (ör. propan tipi)'), IIB: t('IIB (ör. etilen tipi)'), IIC: 'IIC (hidrojen / asetilen tipi)',
+  IIIA: t('IIIA yanıcı uçuşan lif'), IIIB: 'IIIB iletken olmayan toz', IIIC: 'IIIC iletken toz',
 };
 /** Salım derecesi (IEC 60079-10-1 terimleri) */
-export const GRADES = { continuous: 'Sürekli', primary: 'Birincil', secondary: 'İkincil' };
+export const GRADES = { continuous: t('Sürekli'), primary: 'Birincil', secondary: t('İkincil') };
 /** İşaretsiz ekipmanın ortam sıcaklığı aralığı [°C] (IEC 60079-0) */
 export const DEFAULT_TA = [-20, 40];
 /** Koruma tipi kısaltmaları → açıklama ve (EPL işareti olmayan eski işaretlerde) çıkarılan EPL */
 export const PROTECTION = {
-  da: ['Alev geçirmez muhafaza (da)', 'Ga'], db: ['Alev geçirmez muhafaza (db)', 'Gb'], dc: ['Alev geçirmez muhafaza (dc)', 'Gc'], d: ['Alev geçirmez muhafaza (d)', 'Gb'],
-  eb: ['Artırılmış emniyet (eb)', 'Gb'], ec: ['Artırılmış emniyet (ec)', 'Gc'], e: ['Artırılmış emniyet (e)', 'Gb'],
-  ia: ['Kendinden güvenli (ia)', 'Ga'], ib: ['Kendinden güvenli (ib)', 'Gb'], ic: ['Kendinden güvenli (ic)', 'Gc'],
-  ma: ['Kapsülleme (ma)', 'Ga'], mb: ['Kapsülleme (mb)', 'Gb'], mc: ['Kapsülleme (mc)', 'Gc'], m: ['Kapsülleme (m)', 'Gb'],
-  pxb: ['Basınçlı muhafaza (pxb)', 'Gb'], pyb: ['Basınçlı muhafaza (pyb)', 'Gb'], pzc: ['Basınçlı muhafaza (pzc)', 'Gc'], p: ['Basınçlı muhafaza (p)', 'Gb'],
-  pb: ['Basınçlı muhafaza – toz (pb)', 'Db'], pc: ['Basınçlı muhafaza – toz (pc)', 'Dc'],
-  q: ['Toz dolgu (q)', 'Gb'], ob: ['Sıvı daldırma (ob)', 'Gb'], oc: ['Sıvı daldırma (oc)', 'Gc'], o: ['Sıvı daldırma (o)', 'Gb'],
-  ta: ['Muhafaza ile toz koruması (ta)', 'Da'], tb: ['Muhafaza ile toz koruması (tb)', 'Db'], tc: ['Muhafaza ile toz koruması (tc)', 'Dc'], tD: ['Muhafaza ile toz koruması (tD)', 'Db'],
-  nA: ['Kıvılcımsız (nA)', 'Gc'], nC: ['Kıvılcımlı, korumalı (nC)', 'Gc'], nR: ['Solunum kısıtlı (nR)', 'Gc'], nL: ['Enerji sınırlı (nL)', 'Gc'], n: ['n tipi', 'Gc'],
-  'op is': ['Optik ışıma (op is)', null], 'op pr': ['Optik ışıma (op pr)', null], 'op sh': ['Optik ışıma (op sh)', null],
-  h: ['Elektrik dışı ekipman (h)', null],
-  sa: ['Özel koruma (sa)', 'Ga'], sb: ['Özel koruma (sb)', 'Gb'], sc: ['Özel koruma (sc)', 'Gc'], s: ['Özel koruma (s)', 'Gb'],
+  da: [t('Alev geçirmez muhafaza (da)'), 'Ga'], db: [t('Alev geçirmez muhafaza (db)'), 'Gb'], dc: [t('Alev geçirmez muhafaza (dc)'), 'Gc'], d: [t('Alev geçirmez muhafaza (d)'), 'Gb'],
+  eb: [t('Artırılmış emniyet (eb)'), 'Gb'], ec: [t('Artırılmış emniyet (ec)'), 'Gc'], e: [t('Artırılmış emniyet (e)'), 'Gb'],
+  ia: [t('Kendinden güvenli (ia)'), 'Ga'], ib: [t('Kendinden güvenli (ib)'), 'Gb'], ic: [t('Kendinden güvenli (ic)'), 'Gc'],
+  ma: [t('Kapsülleme (ma)'), 'Ga'], mb: [t('Kapsülleme (mb)'), 'Gb'], mc: [t('Kapsülleme (mc)'), 'Gc'], m: [t('Kapsülleme (m)'), 'Gb'],
+  pxb: [t('Basınçlı muhafaza (pxb)'), 'Gb'], pyb: [t('Basınçlı muhafaza (pyb)'), 'Gb'], pzc: [t('Basınçlı muhafaza (pzc)'), 'Gc'], p: [t('Basınçlı muhafaza (p)'), 'Gb'],
+  pb: [t('Basınçlı muhafaza – toz (pb)'), 'Db'], pc: [t('Basınçlı muhafaza – toz (pc)'), 'Dc'],
+  q: ['Toz dolgu (q)', 'Gb'], ob: [t('Sıvı daldırma (ob)'), 'Gb'], oc: [t('Sıvı daldırma (oc)'), 'Gc'], o: [t('Sıvı daldırma (o)'), 'Gb'],
+  ta: [t('Muhafaza ile toz koruması (ta)'), 'Da'], tb: [t('Muhafaza ile toz koruması (tb)'), 'Db'], tc: [t('Muhafaza ile toz koruması (tc)'), 'Dc'], tD: [t('Muhafaza ile toz koruması (tD)'), 'Db'],
+  nA: [t('Kıvılcımsız (nA)'), 'Gc'], nC: [t('Kıvılcımlı, korumalı (nC)'), 'Gc'], nR: [t('Solunum kısıtlı (nR)'), 'Gc'], nL: [t('Enerji sınırlı (nL)'), 'Gc'], n: ['n tipi', 'Gc'],
+  'op is': [t('Optik ışıma (op is)'), null], 'op pr': [t('Optik ışıma (op pr)'), null], 'op sh': [t('Optik ışıma (op sh)'), null],
+  h: [t('Elektrik dışı ekipman (h)'), null],
+  sa: [t('Özel koruma (sa)'), 'Ga'], sb: [t('Özel koruma (sb)'), 'Gb'], sc: [t('Özel koruma (sc)'), 'Gc'], s: [t('Özel koruma (s)'), 'Gb'],
 };
 /** Toz için koruma tiplerinin EPL karşılığı (ia/ib/ic, ma/mb/mc toz bölümünde D olur) */
 const DUST_PROT_EPL = { ia: 'Da', ib: 'Db', ic: 'Dc', ma: 'Da', mb: 'Db', mc: 'Dc', ta: 'Da', tb: 'Db', tc: 'Dc', tD: 'Db', pb: 'Db', pc: 'Dc' };
 
 // Bulgu kodları (src/rules/atex.js aynı kodları kullanır)
 export const CLAUSES = {
-  'EX.EPL': 'IEC 60079-14:2013 Md. 5.3–5.4 (bölge → EPL); 1999/92/AT Ek II-B (bölge → kategori)',
-  'EX.GRUP': 'IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri)',
-  'EX.TSINIF': 'IEC 60079-14:2013 Md. 5.6 (gaz: Tmax < tutuşma sıcaklığı, Tmax ≤ gaz T sınıfı sınırı; toz: Tmax ≤ ⅔·TCL, Tmax ≤ T5mm − 75 K)',
-  'EX.TA': 'IEC 60079-0 (Ta işaretsizse −20 °C … +40 °C)',
-  'EX.VERI': 'IEC 60079-14:2013 Md. 4 (belgeler) — ekipman Ex işareti / sertifikası',
-  'EX.MADDE': 'IEC 60079-10-1 / -10-2 (madde özellikleri: grup, tutuşma sıcaklığı) — proje girdisi',
-  'EX.TAHMIN': 'IEC 60079-10-1 (yayılım mesafesi proje girdisidir; VoltCAD tahmini doğrulanmalı)',
+  'EX.EPL': t('IEC 60079-14:2013 Md. 5.3–5.4 (bölge → EPL); 1999/92/AT Ek II-B (bölge → kategori)'),
+  'EX.GRUP': t('IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri)'),
+  'EX.TSINIF': t('IEC 60079-14:2013 Md. 5.6 (gaz: Tmax < tutuşma sıcaklığı, Tmax ≤ gaz T sınıfı sınırı; toz: Tmax ≤ ⅔·TCL, Tmax ≤ T5mm − 75 K)'),
+  'EX.TA': t('IEC 60079-0 (Ta işaretsizse −20 °C … +40 °C)'),
+  'EX.VERI': t('IEC 60079-14:2013 Md. 4 (belgeler) — ekipman Ex işareti / sertifikası'),
+  'EX.MADDE': t('IEC 60079-10-1 / -10-2 (madde özellikleri: grup, tutuşma sıcaklığı) — proje girdisi'),
+  'EX.TAHMIN': t('IEC 60079-10-1 (yayılım mesafesi proje girdisidir; VoltCAD tahmini doğrulanmalı)'),
 };
 
 // ---------------------------------------------------------------- yardımcılar
@@ -84,7 +85,7 @@ const num = (v) => {
   const m = /^\s*([-+−]?\d+(?:[.,]\d+)?)/.exec(String(v));
   return m ? +m[1].replace(',', '.').replace('−', '-') : null;
 };
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 export const zoneKey = (z) => { const k = String(z ?? '').trim().replace(/^(bölge|bolge|zone|z)\s*/i, ''); return ZONE_KEYS.includes(k) ? k : null; };
 export const isGasZone = (z) => ZONES[zoneKey(z)]?.atm === 'G';
 export const isDustZone = (z) => ZONES[zoneKey(z)]?.atm === 'D';
@@ -160,36 +161,36 @@ export function parseExMarking(text) {
   // ayrık yazılmış en yüksek yüzey sıcaklığı: "T 135 °C", "T135 °C" → "T135°C"
   s = s.replace(/\bT\s*(\d{2,3})\s*°?\s*C\b/g, 'T$1°C');
   const segs = s.split(/\bEx\b/).slice(1).map((x) => x.replace(/^[\s,;/]+|[\s,;/]+$/g, ''));
-  if (!segs.length && !out.category.gas && !out.category.dust) { out.errors.push('Ex işareti bulunamadı ("Ex …" ya da "II 2G …" bekleniyor)'); return out; }
+  if (!segs.length && !out.category.gas && !out.category.dust) { out.errors.push(t('Ex işareti bulunamadı ("Ex …" ya da "II 2G …" bekleniyor)')); return out; }
   for (const seg of segs) {
     const part = { epl: null, group: null, tclass: null, tmax_C: null, protection: [], eplFrom: null };
     const toks = seg.replace(/[,;/()]/g, ' ').replace(/\bop\s+(is|pr|sh)\b/gi, 'op_$1').split(/\s+/).filter(Boolean);
     let inBr = false;
     for (const t0 of toks) {
-      const t = t0.replace(/°/g, '');
+      const tk = t0.replace(/°/g, '');
       let m;
-      if (t === '__ILISKILI__') { part.associated = true; continue; }
+      if (tk === '__ILISKILI__') { part.associated = true; continue; }
       // saha cihazındaki ilişkili devre parantezi "[ia Ga]": cihazın EPL / koruma tipi değildir → yok sayılır
       if (t0.startsWith('[') || inBr) { inBr = !t0.endsWith(']'); continue; }
-      if ((m = /^(I|II|IIA|IIB|IIC|IIIA|IIIB|IIIC)(\+H2)?$/i.exec(t))) { part.group = normGroup(m[1] + (m[2] || '')) || part.group; continue; }
-      if ((m = /^T([1-6])$/i.exec(t))) { part.tclass = `T${m[1]}`; continue; }
-      if ((m = /^T(\d{2,3})C?$/i.exec(t))) { part.tmax_C = +m[1]; continue; }
-      if ((m = /^T\d{2,3}C?$/i.exec(t))) continue;
+      if ((m = /^(I|II|IIA|IIB|IIC|IIIA|IIIB|IIIC)(\+H2)?$/i.exec(tk))) { part.group = normGroup(m[1] + (m[2] || '')) || part.group; continue; }
+      if ((m = /^T([1-6])$/i.exec(tk))) { part.tclass = `T${m[1]}`; continue; }
+      if ((m = /^T(\d{2,3})C?$/i.exec(tk))) { part.tmax_C = +m[1]; continue; }
+      if ((m = /^T\d{2,3}C?$/i.exec(tk))) continue;
       // EPL büyük harfle başlar (Gb, Db); koruma tipi küçük harftir (db, eb) — "db" ile "Db" ayrımı bu yüzden harf duyarlı
-      if (/^[GDM][abc]$/.test(t)) { part.epl = t; part.eplFrom = 'işaret'; continue; }
-      if ((m = /^op_(is|pr|sh)$/i.exec(t))) { part.protection.push(`op ${m[1].toLowerCase()}`); continue; }
-      const p = t.replace(/^\[|\]$/g, '');
+      if (/^[GDM][abc]$/.test(tk)) { part.epl = tk; part.eplFrom = 'işaret'; continue; }
+      if ((m = /^op_(is|pr|sh)$/i.exec(tk))) { part.protection.push(`op ${m[1].toLowerCase()}`); continue; }
+      const p = tk.replace(/^\[|\]$/g, '');
       if (PROTECTION[p]) { part.protection.push(p); continue; }
       // eski birleşik yazım: "de" = d + e, "dem" = d + e + m
       if (/^[demopq]{2,4}$/.test(p) && [...p].every((ch) => PROTECTION[ch])) { part.protection.push(...p); continue; }
-      if (normEpl(t)) { part.epl = normEpl(t); part.eplFrom = 'işaret'; continue; }
+      if (normEpl(tk)) { part.epl = normEpl(tk); part.eplFrom = 'işaret'; continue; }
       if (PROTECTION[p.toLowerCase()]) { part.protection.push(p.toLowerCase()); continue; }
-      if (/^\d+$/.test(t) || /^CE$/i.test(t) || /^X$|^U$/i.test(t)) continue;
-      out.warnings.push(`tanınmayan belirteç: ${t0}`);
+      if (/^\d+$/.test(tk) || /^CE$/i.test(tk) || /^X$|^U$/i.test(tk)) continue;
+      out.warnings.push(t('tanınmayan belirteç: {tok}', { tok: t0 }));
     }
     const dust = (part.group && part.group.startsWith('III')) || (part.epl && part.epl[0] === 'D') || (!part.group && !part.epl && part.protection.some((x) => /^t/.test(x)));
     const key = dust ? 'dust' : 'gas';
-    if (out[key]) { out.warnings.push(`ikinci ${dust ? 'toz' : 'gaz'} bölümü yok sayıldı: Ex ${seg}`); continue; }
+    if (out[key]) { out.warnings.push((dust ? t('ikinci toz bölümü yok sayıldı: Ex {seg}', { seg }) : t('ikinci gaz bölümü yok sayıldı: Ex {seg}', { seg }))); continue; }
     out[key] = part;
   }
   // kategoriden yalnız işaret (Ex bölümü yok ya da EPL yok)
@@ -203,14 +204,14 @@ export function parseExMarking(text) {
       const inferred = part.protection.map((p) => (key === 'dust' ? DUST_PROT_EPL[p] : PROTECTION[p]?.[1])).filter((x) => x && x[0] === (key === 'dust' ? 'D' : 'G'));
       if (inferred.length) { part.epl = inferred.sort((a, b) => EPL_RANK[a] - EPL_RANK[b])[0]; part.eplFrom = 'koruma tipi'; }
     }
-    if (part.epl && part.epl[0] !== (key === 'dust' ? 'D' : 'G') && part.epl[0] !== 'M') out.warnings.push(`${key === 'dust' ? 'toz' : 'gaz'} bölümünde ${part.epl} EPL'si uyumsuz`);
-    if (!part.epl) out.warnings.push(`${key === 'dust' ? 'toz' : 'gaz'} bölümünde EPL / kategori yok`);
-    if (part.associated) out.warnings.push(`ilişkili cihaz ([Ex …]) — ${key === 'dust' ? 'toz' : 'gaz'} bölümü tehlikeli bölge dışına kurulmalı (IEC 60079-14 Md. 16)`);
-    if (key === 'gas' && !part.tclass && part.tmax_C == null && !part.associated) out.warnings.push('gaz bölümünde sıcaklık sınıfı yok');
-    if (key === 'dust' && part.tmax_C == null && !part.tclass && !part.associated) out.warnings.push('toz bölümünde en yüksek yüzey sıcaklığı (T…°C) yok');
-    if (!part.group) out.warnings.push(`${key === 'dust' ? 'toz' : 'gaz'} bölümünde grup yok`);
+    if (part.epl && part.epl[0] !== (key === 'dust' ? 'D' : 'G') && part.epl[0] !== 'M') out.warnings.push((key === 'dust' ? t("toz bölümünde {epl} EPL'si uyumsuz", { epl: part.epl }) : t("gaz bölümünde {epl} EPL'si uyumsuz", { epl: part.epl })));
+    if (!part.epl) out.warnings.push((key === 'dust' ? t('toz bölümünde EPL / kategori yok') : t('gaz bölümünde EPL / kategori yok')));
+    if (part.associated) out.warnings.push((key === 'dust' ? t('ilişkili cihaz ([Ex …]) — toz bölümü tehlikeli bölge dışına kurulmalı (IEC 60079-14 Md. 16)') : t('ilişkili cihaz ([Ex …]) — gaz bölümü tehlikeli bölge dışına kurulmalı (IEC 60079-14 Md. 16)')));
+    if (key === 'gas' && !part.tclass && part.tmax_C == null && !part.associated) out.warnings.push(t('gaz bölümünde sıcaklık sınıfı yok'));
+    if (key === 'dust' && part.tmax_C == null && !part.tclass && !part.associated) out.warnings.push(t('toz bölümünde en yüksek yüzey sıcaklığı (T…°C) yok'));
+    if (!part.group) out.warnings.push((key === 'dust' ? t('toz bölümünde grup yok') : t('gaz bölümünde grup yok')));
   }
-  if (!out.gas && !out.dust) out.errors.push('Ex işaretinde gaz ya da toz bölümü çözümlenemedi');
+  if (!out.gas && !out.dust) out.errors.push(t('Ex işaretinde gaz ya da toz bölümü çözümlenemedi'));
   return out;
 }
 
@@ -300,23 +301,23 @@ export function checkEx(rec, validateSchema = null) {
   const errors = [], warnings = [];
   const ex = rec?.ex;
   if (ex == null) return { errors, warnings };
-  if (typeof ex !== 'object' || Array.isArray(ex)) { errors.push({ path: '/ex', msg: 'nesne olmalı' }); return { errors, warnings }; }
+  if (typeof ex !== 'object' || Array.isArray(ex)) { errors.push({ path: '/ex', msg: t('nesne olmalı') }); return { errors, warnings }; }
   if (validateSchema) errors.push(...validateSchema(ex, EX_SCHEMA, '/ex'));
-  if (!ex.gas && !ex.dust) errors.push({ path: '/ex', msg: 'gaz ya da toz bölümü (EPL, grup, sıcaklık) gerekli' });
+  if (!ex.gas && !ex.dust) errors.push({ path: '/ex', msg: t('gaz ya da toz bölümü (EPL, grup, sıcaklık) gerekli') });
   for (const k of ['gas', 'dust']) {
     const p = ex[k];
     if (!p) continue;
     const dust = k === 'dust';
     if (!p.epl) errors.push({ path: `/ex/${k}/epl`, msg: 'EPL gerekli (Ga/Gb/Gc ya da Da/Db/Dc)' });
-    else if (p.epl[0] !== (dust ? 'D' : 'G')) errors.push({ path: `/ex/${k}/epl`, msg: `${dust ? 'toz' : 'gaz'} bölümünde ${p.epl} olamaz` });
+    else if (p.epl[0] !== (dust ? 'D' : 'G')) errors.push({ path: `/ex/${k}/epl`, msg: (dust ? t('toz bölümünde {epl} olamaz', { epl: p.epl }) : t('gaz bölümünde {epl} olamaz', { epl: p.epl })) });
     if (!p.group) errors.push({ path: `/ex/${k}/group`, msg: 'grup gerekli' });
-    else if (dust !== p.group.startsWith('III')) errors.push({ path: `/ex/${k}/group`, msg: `${dust ? 'toz' : 'gaz'} bölümünde ${p.group} grubu olamaz` });
-    if (partTmax(p) == null) (dust ? errors : warnings).push({ path: `/ex/${k}/${dust ? 'tmax_C' : 'tclass'}`, msg: dust ? 'en yüksek yüzey sıcaklığı (T…°C) gerekli' : 'sıcaklık sınıfı yok' });
-    if (p.tmax_C != null && !(p.tmax_C > 0 && p.tmax_C < 1000)) errors.push({ path: `/ex/${k}/tmax_C`, msg: 'yüzey sıcaklığı 0…1000 °C aralığında olmalı' });
-    if (p.eplFrom && p.eplFrom !== 'işaret') warnings.push({ path: `/ex/${k}/epl`, msg: `EPL ${p.eplFrom} üzerinden çıkarıldı — sertifikadan doğrulayın` });
+    else if (dust !== p.group.startsWith('III')) errors.push({ path: `/ex/${k}/group`, msg: (dust ? t('toz bölümünde {group} grubu olamaz', { group: p.group }) : t('gaz bölümünde {group} grubu olamaz', { group: p.group })) });
+    if (partTmax(p) == null) (dust ? errors : warnings).push({ path: `/ex/${k}/${dust ? 'tmax_C' : 'tclass'}`, msg: dust ? t('en yüksek yüzey sıcaklığı (T…°C) gerekli') : t('sıcaklık sınıfı yok') });
+    if (p.tmax_C != null && !(p.tmax_C > 0 && p.tmax_C < 1000)) errors.push({ path: `/ex/${k}/tmax_C`, msg: t('yüzey sıcaklığı 0…1000 °C aralığında olmalı') });
+    if (p.eplFrom && p.eplFrom !== 'işaret') warnings.push({ path: `/ex/${k}/epl`, msg: t('EPL {from} üzerinden çıkarıldı — sertifikadan doğrulayın', { from: p.eplFrom }) });
   }
-  if (ex.ta && ex.ta[0] >= ex.ta[1]) errors.push({ path: '/ex/ta', msg: 'Ta alt sınırı üst sınırdan küçük olmalı' });
-  if (!ex.cert) warnings.push({ path: '/ex/cert', msg: 'sertifika numarası (ATEX / IECEx) yok' });
+  if (ex.ta && ex.ta[0] >= ex.ta[1]) errors.push({ path: '/ex/ta', msg: t('Ta alt sınırı üst sınırdan küçük olmalı') });
+  if (!ex.cert) warnings.push({ path: '/ex/cert', msg: t('sertifika numarası (ATEX / IECEx) yok') });
   return { errors, warnings };
 }
 
@@ -363,21 +364,21 @@ export function combineRequirement(zones) {
     if (ZONE_SEVERITY[k] > ZONE_SEVERITY[r.zone]) { r.zone = k; r.req = Z.req; }
     if (key === 'gas') {
       const g = GAS_GROUPS.includes(sub.group) ? sub.group : null;
-      if (!g) r.missing.add('grup');
+      if (!g) r.missing.add(N_('grup'));
       else if (!r.group || gasRank(g) > gasRank(r.group)) r.group = g;
       // IIB+H2 yalnız gerekli IIC'nin TÜM kaynağı hidrojense yeter (ör. hidrojen + asetilen → IIC ekipman gerekir)
       if (g === 'IIC') { r._iic = (r._iic || 0) + 1; if (isHydrogen(sub)) r._h2 = (r._h2 || 0) + 1; }
       if (sub.ait_C != null) r.ait_C = r.ait_C == null ? sub.ait_C : Math.min(r.ait_C, sub.ait_C);
       else if (sub.tclass) { const t = T_CLASSES[sub.tclass]; r.tclassLimit = r.tclassLimit == null ? t : Math.min(r.tclassLimit, t); }
-      else r.missing.add('tutuşma sıcaklığı');
+      else r.missing.add(N_('tutuşma sıcaklığı'));
     } else {
       const g = DUST_GROUPS.includes(sub.group) ? sub.group : null;
-      if (!g) r.missing.add('grup');
+      if (!g) r.missing.add(N_('grup'));
       else if (!r.group || dustRank(g) > dustRank(r.group)) r.group = g;
       if (sub.tcl_C != null) r.tcl_C = r.tcl_C == null ? sub.tcl_C : Math.min(r.tcl_C, sub.tcl_C);
       if (sub.t5_C != null) r.t5_C = r.t5_C == null ? sub.t5_C : Math.min(r.t5_C, sub.t5_C);
       if (sub.layer_mm != null) r.layer_mm = Math.max(r.layer_mm || 0, sub.layer_mm);
-      if (sub.tcl_C == null && sub.t5_C == null) r.missing.add('tutuşma sıcaklığı (bulut / tabaka)');
+      if (sub.tcl_C == null && sub.t5_C == null) r.missing.add(N_('tutuşma sıcaklığı (bulut / tabaka)'));
     }
   }
   if (res.gas) { res.gas.h2 = !!res.gas._iic && res.gas._h2 === res.gas._iic; delete res.gas._iic; delete res.gas._h2; }
@@ -440,7 +441,7 @@ export function checkEquipment(ex, req, o = {}) {
   if (!req?.gas && !req?.dust) return { ok: true, issues, checks };
   if (!ex || (!ex.gas && !ex.dust)) {
     const z = [req.gas?.zone, req.dust?.zone].filter((x) => x != null).map((k) => ZONES[k].label).join(' + ');
-    issues.push(issue('EX.VERI', 'warning', `${z} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi`));
+    issues.push(issue('EX.VERI', 'warning', t('{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi', { zone: z })));
     return { ok: false, issues, checks };
   }
   for (const key of ['gas', 'dust']) {
@@ -452,20 +453,20 @@ export function checkEquipment(ex, req, o = {}) {
     const zl = ZONES[r.zone].label;
     const c = checks[key] = { zone: r.zone, req: r.req, epl: p?.epl || null, eplOk: false, groupOk: null, tempOk: null, limit: null, tmax: null };
     if (!p || !p.epl) {
-      push(issue('EX.EPL', 'error', `${zl} (${dust ? 'toz' : 'gaz'}) için ${r.req} gerekli; ekipmanda ${dust ? 'toz (D)' : 'gaz (G)'} EPL'si yok${ex[dust ? 'gas' : 'dust']?.epl ? ` (yalnız ${ex[dust ? 'gas' : 'dust'].epl})` : ''}`, { data: { zone: r.zone, req: r.req, epl: null } }));
+      push(issue('EX.EPL', 'error', (dust ? t("{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok", { zone: zl, req: r.req }) : t("{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok", { zone: zl, req: r.req })) + (ex[dust ? 'gas' : 'dust']?.epl ? ' ' + t('(yalnız {epl})', { epl: ex[dust ? 'gas' : 'dust'].epl }) : ''), { data: { zone: r.zone, req: r.req, epl: null } }));
       continue;
     }
     if (p.associated) {
-      push(issue('EX.EPL', 'error', `${zl}: ilişkili cihaz ([${partText({ ...p, associated: false, group: null })}]) tehlikeli bölge içine kurulamaz — bölge dışına alın ya da uygun saha korumalı muhafazaya koyun`, { data: { zone: r.zone, req: r.req, epl: p.epl, associated: true } }));
+      push(issue('EX.EPL', 'error', t('{zone}: ilişkili cihaz ([{part}]) tehlikeli bölge içine kurulamaz — bölge dışına alın ya da uygun saha korumalı muhafazaya koyun', { zone: zl, part: partText({ ...p, associated: false, group: null }) }), { data: { zone: r.zone, req: r.req, epl: p.epl, associated: true } }));
       continue;
     }
     c.eplOk = p.epl[0] === r.req[0] && EPL_RANK[p.epl] >= EPL_RANK[r.req];
-    if (!c.eplOk) push(issue('EX.EPL', 'error', `${zl}: gerekli EPL ${r.req} (kategori ${ZONES[r.zone].cat}), ekipman ${p.epl}${p.eplFrom && p.eplFrom !== 'işaret' ? ` (${p.eplFrom} üzerinden)` : ''}`, { data: { zone: r.zone, req: r.req, epl: p.epl } }));
+    if (!c.eplOk) push(issue('EX.EPL', 'error', t('{zone}: gerekli EPL {req} (kategori {cat}), ekipman {epl}', { zone: zl, req: r.req, cat: ZONES[r.zone].cat, epl: p.epl }) + (p.eplFrom && p.eplFrom !== 'işaret' ? ' ' + t('({from} üzerinden)', { from: p.eplFrom }) : ''), { data: { zone: r.zone, req: r.req, epl: p.epl } }));
     // grup
     if (r.group) {
       c.groupOk = dust ? dustGroupOk(p.group, r.group) : gasGroupOk(p.group, r.group, r.h2, p.protection);
-      const sub = !dust && p.group === 'II' && needsSubgroup(p.protection) ? ' (d / i korumada alt grup IIA / IIB / IIC zorunlu; işaret geçersiz)' : '';
-      if (!c.groupOk) push(issue('EX.GRUP', 'error', `${zl}: madde grubu ${r.group}${r.h2 ? ' (hidrojen)' : ''}, ekipman grubu ${p.group || 'yok'}${sub} — ${dust ? 'IIIC ⊇ IIIB ⊇ IIIA' : 'IIC ⊇ IIB ⊇ IIA'}`, { data: { need: r.group, equip: p.group || null } }));
+      const sub = !dust && p.group === 'II' && needsSubgroup(p.protection) ? ' ' + t('(d / i korumada alt grup IIA / IIB / IIC zorunlu; işaret geçersiz)') : '';
+      if (!c.groupOk) push(issue('EX.GRUP', 'error', t('{zone}: madde grubu {group}{h2}, ekipman grubu {equip}{sub} — {order}', { zone: zl, group: r.group, h2: r.h2 ? ' ' + t('(hidrojen)') : '', equip: p.group || t('yok'), sub, order: dust ? 'IIIC ⊇ IIIB ⊇ IIIA' : 'IIC ⊇ IIB ⊇ IIA' }), { data: { need: r.group, equip: p.group || null } }));
     }
     // sıcaklık
     const tmax = partTmax(p);
@@ -474,28 +475,28 @@ export function checkEquipment(ex, req, o = {}) {
       const lim = gasTempLimit(r);
       c.limit = lim;
       if (lim != null) {
-        if (tmax == null) { c.tempOk = false; push(issue('EX.TSINIF', 'error', `${zl}: ekipmanın sıcaklık sınıfı yok; izin verilen en yüksek yüzey sıcaklığı ${fmt(lim, 0)} °C`, { data: { limit: lim, tmax: null } })); }
+        if (tmax == null) { c.tempOk = false; push(issue('EX.TSINIF', 'error', t('{zone}: ekipmanın sıcaklık sınıfı yok; izin verilen en yüksek yüzey sıcaklığı {lim} °C', { zone: zl, lim: fmt(lim, 0) }), { data: { limit: lim, tmax: null } })); }
         else {
           // tutuşma sıcaklığına karşı kesin küçük (T4 → AIT > 135 °C; sınırda eşitlik uygun sayılmaz — ihtiyatlı okuma);
           // gazın kendi T sınıfı sınırına karşı ≤ (T4 gaz → T4 ekipman uygun)
           const aitOk = r.ait_C == null || tmax < r.ait_C, tcOk = r.tclassLimit == null || tmax <= r.tclassLimit;
           c.tempOk = aitOk && tcOk;
-          if (!c.tempOk) push(issue('EX.TSINIF', 'error', `${zl}: ekipman ${p.tclass ? p.tclass + ' → ' : ''}Tmax ${fmt(tmax, 0)} °C ${!aitOk ? `${tmax === r.ait_C ? '=' : '>'} tutuşma sıcaklığı ${fmt(r.ait_C, 0)} °C (Tmax < AIT olmalı)` : `> gaz sıcaklık sınıfı sınırı ${fmt(r.tclassLimit, 0)} °C`}`, { data: { limit: lim, tmax } }));
+          if (!c.tempOk) push(issue('EX.TSINIF', 'error', t('{zone}: ekipman {tc}Tmax {tmax} °C {cmp}', { zone: zl, tc: p.tclass ? p.tclass + ' → ' : '', tmax: fmt(tmax, 0), cmp: !aitOk ? t('{op} tutuşma sıcaklığı {ait} °C (Tmax < AIT olmalı)', { op: tmax === r.ait_C ? '=' : '>', ait: fmt(r.ait_C, 0) }) : t('> gaz sıcaklık sınıfı sınırı {lim} °C', { lim: fmt(r.tclassLimit, 0) }) }), { data: { limit: lim, tmax } }));
         }
       }
     } else {
       const d = dustTempLimit(r);
       c.limit = d.limit;
       if (d.limit != null) {
-        if (tmax == null) { c.tempOk = false; push(issue('EX.TSINIF', 'error', `${zl}: ekipmanın en yüksek yüzey sıcaklığı yok; izin verilen ${fmt(d.limit, 0)} °C (${d.parts.map((x) => x.text).join('; ')})`, { data: { limit: d.limit, tmax: null } })); }
+        if (tmax == null) { c.tempOk = false; push(issue('EX.TSINIF', 'error', t('{zone}: ekipmanın en yüksek yüzey sıcaklığı yok; izin verilen {lim} °C ({parts})', { zone: zl, lim: fmt(d.limit, 0), parts: d.parts.map((x) => x.text).join('; ') }), { data: { limit: d.limit, tmax: null } })); }
         else {
           c.tempOk = tmax <= d.limit;
-          if (!c.tempOk) push(issue('EX.TSINIF', 'error', `${zl}: Tmax ${fmt(tmax, 0)} °C > izin verilen ${fmt(d.limit, 0)} °C (${d.parts.map((x) => x.text).join('; ')})`, { data: { limit: d.limit, tmax } }));
+          if (!c.tempOk) push(issue('EX.TSINIF', 'error', t('{zone}: Tmax {tmax} °C > izin verilen {lim} °C ({parts})', { zone: zl, tmax: fmt(tmax, 0), lim: fmt(d.limit, 0), parts: d.parts.map((x) => x.text).join('; ') }), { data: { limit: d.limit, tmax } }));
         }
       }
-      if (d.tooThick) push(issue('EX.TSINIF', 'warning', `${zl}: toz tabakası ${fmt(r.layer_mm, 0)} mm > 5 mm — ⅔·TCL / T5mm − 75 K kuralı yetmez; yüzey sıcaklığı sınırı laboratuvar verisiyle belirlenmeli`, { key: 'thick' }));
+      if (d.tooThick) push(issue('EX.TSINIF', 'warning', t('{zone}: toz tabakası {mm} mm > 5 mm — ⅔·TCL / T5mm − 75 K kuralı yetmez; yüzey sıcaklığı sınırı laboratuvar verisiyle belirlenmeli', { zone: zl, mm: fmt(r.layer_mm, 0) }), { key: 'thick' }));
     }
-    if (r.missing?.length) push(issue('EX.MADDE', 'unchecked', `${zl}: madde verisi eksik (${r.missing.join(', ')}) — ${r.missing.includes('grup') ? 'grup ' : ''}${r.missing.some((m) => /sıcaklı/.test(m)) ? 'sıcaklık ' : ''}denetimi yapılamadı`, { key: `madde-${key}` }));
+    if (r.missing?.length) push(issue('EX.MADDE', 'unchecked', t('{zone}: madde verisi eksik ({list}) — {what}denetimi yapılamadı', { zone: zl, list: r.missing.map((m) => t(m)).join(', '), what: (r.missing.includes('grup') ? t('grup') + ' ' : '') + (r.missing.some((m) => /sıcaklı/.test(m)) ? t('sıcaklık') + ' ' : '') }), { key: `madde-${key}` }));
   }
   // ortam sıcaklığı
   const amb = o.ambient;
@@ -503,7 +504,7 @@ export function checkEquipment(ex, req, o = {}) {
     const ta = Array.isArray(ex.ta) ? ex.ta : DEFAULT_TA;
     const lo = num(amb.min), hi = num(amb.max);
     if ((lo != null && lo < ta[0]) || (hi != null && hi > ta[1])) {
-      issues.push(issue('EX.TA', 'warning', `Proje ortam sıcaklığı ${fmt(lo, 0)} … ${fmt(hi, 0)} °C, ekipman Ta ${fmt(ta[0], 0)} … ${fmt(ta[1], 0)} °C${Array.isArray(ex.ta) ? '' : ' (işaretsiz: varsayılan)'}`));
+      issues.push(issue('EX.TA', 'warning', t('Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C', { lo: fmt(lo, 0), hi: fmt(hi, 0), ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }) + (Array.isArray(ex.ta) ? '' : ' ' + t('(işaretsiz: varsayılan)'))));
     }
   }
   const ok = !issues.some((x) => x.severity === 'error' || x.code === 'EX.VERI');
@@ -519,7 +520,7 @@ export function checkEquipment(ex, req, o = {}) {
 export function suggestZone(grade, atm = 'G') {
   const g = { continuous: 0, primary: 1, secondary: 2 }[grade];
   if (g == null) return null;
-  return { zone: String(atm === 'D' ? 20 + g : g), dogrulanmali: true, note: 'Salım derecesi → bölge eşlemesi yalnız başlangıç önerisidir (orta seyrelme / iyi kullanılabilirlik varsayımı); havalandırma değerlendirmesiyle doğrulanmalı.' };
+  return { zone: String(atm === 'D' ? 20 + g : g), dogrulanmali: true, note: t('Salım derecesi → bölge eşlemesi yalnız başlangıç önerisidir (orta seyrelme / iyi kullanılabilirlik varsayımı); havalandırma değerlendirmesiyle doğrulanmalı.') };
 }
 
 /**
@@ -536,13 +537,13 @@ export function estimateJetExtent(i = {}) {
   const errors = [];
   const d = num(i.d_mm), p = num(i.p_barg), lfl = num(i.lfl_pct);
   const rd = num(i.rd) ?? 1, k = num(i.k) ?? 0.5, C0 = num(i.C0) ?? 1, gamma = num(i.gamma) ?? 1.4, K = num(i.K) ?? 5.4, pa = num(i.pa_bar) ?? 1.01325;
-  if (!(d > 0)) errors.push('delik çapı d [mm] > 0 olmalı');
-  if (!(p > 0)) errors.push('işletme basıncı [bar(g)] > 0 olmalı');
-  if (!(lfl > 0 && lfl < 100)) errors.push('LFL [% hacim] 0…100 aralığında olmalı');
-  if (!(rd > 0)) errors.push('bağıl yoğunluk > 0 olmalı');
-  if (!(k > 0 && k <= 1)) errors.push('güvenlik çarpanı k 0…1 aralığında olmalı');
-  if (!(C0 > 0 && C0 <= 1)) errors.push('kaynaktaki hacim oranı C0 0…1 aralığında olmalı');
-  if (!(gamma > 1)) errors.push('γ > 1 olmalı');
+  if (!(d > 0)) errors.push(t('delik çapı d [mm] > 0 olmalı'));
+  if (!(p > 0)) errors.push(t('işletme basıncı [bar(g)] > 0 olmalı'));
+  if (!(lfl > 0 && lfl < 100)) errors.push(t('LFL [% hacim] 0…100 aralığında olmalı'));
+  if (!(rd > 0)) errors.push(t('bağıl yoğunluk > 0 olmalı'));
+  if (!(k > 0 && k <= 1)) errors.push(t('güvenlik çarpanı k 0…1 aralığında olmalı'));
+  if (!(C0 > 0 && C0 <= 1)) errors.push(t('kaynaktaki hacim oranı C0 0…1 aralığında olmalı'));
+  if (!(gamma > 1)) errors.push(t('γ > 1 olmalı'));
   if (errors.length) return { ok: false, errors, dogrulanmali: true };
   const pAbs = p + pa, ratio = pAbs / pa;
   const crit = ((gamma + 1) / 2) ** (gamma / (gamma - 1));
@@ -551,23 +552,23 @@ export function estimateJetExtent(i = {}) {
   const x_m = (K * (dEff / 1000) * Math.sqrt(rd) * C0) / (k * (lfl / 100));
   const r_m = Math.ceil(x_m * 10 - 1e-9) / 10;
   const warnings = [];
-  if (!choked) warnings.push('Kısılmamış (düşük basınçlı) salım: jet momentumu zayıf olabilir; serbest jet varsayımı iyimser kalabilir.');
-  if (rd > 1.2) warnings.push('Havadan ağır gaz: yere çöküp yayılma (ağır gaz dispersiyonu) bu tahminde yoktur.');
-  if (x_m < 0.1) warnings.push('Çok kısa mesafe: uygulamada bölge için alt sınır (ör. en az birkaç desimetre) proje kararıdır.');
+  if (!choked) warnings.push(t('Kısılmamış (düşük basınçlı) salım: jet momentumu zayıf olabilir; serbest jet varsayımı iyimser kalabilir.'));
+  if (rd > 1.2) warnings.push(t('Havadan ağır gaz: yere çöküp yayılma (ağır gaz dispersiyonu) bu tahminde yoktur.'));
+  if (x_m < 0.1) warnings.push(t('Çok kısa mesafe: uygulamada bölge için alt sınır (ör. en az birkaç desimetre) proje kararıdır.'));
   return {
     ok: true, dogrulanmali: true, x_m, r_m, d_eff_mm: dEff, choked, ratio, crit,
-    method: 'Basitleştirilmiş serbest jet seyrelme tahmini (Chen–Rodi eksen derişimi, sözde kaynak) — doğrulanmalı',
+    method: t('Basitleştirilmiş serbest jet seyrelme tahmini (Chen–Rodi eksen derişimi, sözde kaynak) — doğrulanmalı'),
     inputs: { d_mm: d, p_barg: p, lfl_pct: lfl, rd, k, C0, gamma, K, pa_bar: pa },
     warnings,
-    assumptions: ['Engelsiz, yüksek hızlı yuvarlak gaz jeti', 'Havalandırma / seyrelme derecesi ve kullanılabilirliği dikkate alınmadı',
-      'Sıvı salımı, havuz buharlaşması, iki fazlı akış dışında', 'Sonuç IEC 60079-10-1 değerlendirmesinin yerini tutmaz'],
+    assumptions: [t('Engelsiz, yüksek hızlı yuvarlak gaz jeti'), t('Havalandırma / seyrelme derecesi ve kullanılabilirliği dikkate alınmadı'),
+      t('Sıvı salımı, havuz buharlaşması, iki fazlı akış dışında'), t('Sonuç IEC 60079-10-1 değerlendirmesinin yerini tutmaz')],
   };
 }
 
 // ---------------------------------------------------------------- proje durumu
 
 export const EXT_KEY = 'atex';
-export const SOURCE_KINDS = { point: 'Nokta kaynak', line: 'Çizgi (boru hattı / flanş dizisi)', area: 'Alan (tank / çukur / oda)' };
+export const SOURCE_KINDS = { point: t('Nokta kaynak'), line: t('Çizgi (boru hattı / flanş dizisi)'), area: t('Alan (tank / çukur / oda)') };
 
 /** Yeni salım kaynağı */
 export function newSource(o = {}) {
@@ -632,24 +633,24 @@ export function sourceWarnings(src) {
   const zs = sortedZones(src);
   for (const atm of ['G', 'D']) {
     const list = zs.filter((z) => ZONES[z.zone].atm === atm);
-    for (let i = 1; i < list.length; i++) if (list[i].r_m < list[i - 1].r_m) w.push(`${ZONES[list[i].zone].label} yayılımı (${fmt(list[i].r_m, 2)} m) ${ZONES[list[i - 1].zone].label} yayılımından (${fmt(list[i - 1].r_m, 2)} m) küçük — dış bölge iç bölgeyi kapsamalı`);
+    for (let i = 1; i < list.length; i++) if (list[i].r_m < list[i - 1].r_m) w.push(t('{z1} yayılımı ({r1} m) {z0} yayılımından ({r0} m) küçük — dış bölge iç bölgeyi kapsamalı', { z1: ZONES[list[i].zone].label, r1: fmt(list[i].r_m, 2), z0: ZONES[list[i - 1].zone].label, r0: fmt(list[i - 1].r_m, 2) }));
     const seen = new Set();
-    for (const z of list) { if (seen.has(z.zone)) w.push(`${ZONES[z.zone].label} iki kez tanımlı`); seen.add(z.zone); }
+    for (const z of list) { if (seen.has(z.zone)) w.push(t('{zone} iki kez tanımlı', { zone: ZONES[z.zone].label })); seen.add(z.zone); }
   }
   const sub = src?.substance || {};
-  if (zs.some((z) => ZONES[z.zone].atm === 'G') && !GAS_GROUPS.includes(sub.group)) w.push('Gaz bölgesi için madde grubu (IIA/IIB/IIC) girilmemiş');
-  if (zs.some((z) => ZONES[z.zone].atm === 'D') && !DUST_GROUPS.includes(sub.group)) w.push('Toz bölgesi için madde grubu (IIIA/IIIB/IIIC) girilmemiş');
-  if (zs.some((z) => ZONES[z.zone].atm === 'G') && zs.some((z) => ZONES[z.zone].atm === 'D')) w.push('Aynı kaynakta gaz ve toz bölgesi: hibrit karışım — madde verisi her biri için ayrı kaynakla girilmeli');
-  if (src?.kind === 'point' && zs.some((z) => !(z.r_m > 0))) w.push('Nokta kaynakta yayılım mesafesi 0 olamaz');
+  if (zs.some((z) => ZONES[z.zone].atm === 'G') && !GAS_GROUPS.includes(sub.group)) w.push(t('Gaz bölgesi için madde grubu (IIA/IIB/IIC) girilmemiş'));
+  if (zs.some((z) => ZONES[z.zone].atm === 'D') && !DUST_GROUPS.includes(sub.group)) w.push(t('Toz bölgesi için madde grubu (IIIA/IIIB/IIIC) girilmemiş'));
+  if (zs.some((z) => ZONES[z.zone].atm === 'G') && zs.some((z) => ZONES[z.zone].atm === 'D')) w.push(t('Aynı kaynakta gaz ve toz bölgesi: hibrit karışım — madde verisi her biri için ayrı kaynakla girilmeli'));
+  if (src?.kind === 'point' && zs.some((z) => !(z.r_m > 0))) w.push(t('Nokta kaynakta yayılım mesafesi 0 olamaz'));
   return w;
 }
 
 // ---------------------------------------------------------------- Ex ekipman listesi
 
 export const LIST_FIELDS = [
-  { key: 'tag', label: 'Etiket' }, { key: 'block', label: 'Blok' }, { key: 'desc', label: 'Tanım' }, { key: 'zones', label: 'Bölge' },
-  { key: 'req', label: 'Gerekli' }, { key: 'marking', label: 'Ex işareti' }, { key: 'cert', label: 'Sertifika' }, { key: 'source', label: 'Ex verisi' },
-  { key: 'result', label: 'Sonuç' }, { key: 'codes', label: 'Bulgular' },
+  { key: 'tag', get label() { return tOut('Etiket'); } }, { key: 'block', get label() { return tOut('Blok'); } }, { key: 'desc', get label() { return tOut('Tanım'); } }, { key: 'zones', get label() { return tOut('Bölge'); } },
+  { key: 'req', get label() { return tOut('Gerekli'); } }, { key: 'marking', get label() { return tOut('Ex işareti'); } }, { key: 'cert', get label() { return tOut('Sertifika'); } }, { key: 'source', get label() { return tOut('Ex verisi'); } },
+  { key: 'result', get label() { return tOut('Sonuç'); } }, { key: 'codes', get label() { return tOut('Bulgular'); } },
 ];
 
 /** Satırın "gerekli" metni: "Bölge 1 · Gb · IIB · ≤ 280 °C" */
