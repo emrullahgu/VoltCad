@@ -16,6 +16,7 @@ import {
 } from '../fields.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
+import { t } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.fields';
 /** Kullanıcı ayarları: display (FIELDDISPLAY), mask (FIELDEVAL), syntax (yeni kodların sözdizimi) */
@@ -193,7 +194,7 @@ registerAction('updatefield', (ed) => {
   const doc = ed.doc;
   const sel = [...ed.sel].filter((id) => doc.items.has(id));
   const ids = sel.length ? sel.filter((id) => hasFields(doc.items.get(id).e) || holdersOf(doc.items.get(id).e).some(({ h }) => isFieldTemplate(holderText(h)))) : [...doc.items.keys()];
-  if (sel.length && !ids.length) { msg('Seçimde alan yok', true); return; }
+  if (sel.length && !ids.length) { msg(t('Seçimde alan yok'), true); return; }
   const ctx = currentContext(doc, 'manual');
   const changes = [];
   let n = 0, bad = 0;
@@ -205,20 +206,20 @@ registerAction('updatefield', (ed) => {
     for (const { h, mtext } of holdersOf(after)) { const st = syncHolder(h, ctx, { mtext, evaluate: true }); if (st !== 'none' && st !== 'dropped') { n++; if (String(h._fldv).includes(BAD)) bad++; } }
     if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id, before, after });
   }
-  if (changes.length) doc.commit('Alanları güncelle', changes);
+  if (changes.length) doc.commit(t('Alanları güncelle'), changes);
   if (!sel.length) runUpdate('manual'); // diğer alanlar (model / paftalar)
   ed.r.request();
-  msg(n ? `${n} alan güncellendi${changes.length ? ` (${changes.length} nesnede değer değişti)` : ''}${bad ? ` — ${bad} alan değerlendirilemedi (${BAD})` : ''}` : 'Güncellenecek alan yok', !n);
+  msg(n ? t('{n} alan güncellendi{v}{v2}', { n, v: changes.length ? t(' ({n} nesnede değer değişti)', { n: changes.length }) : '', v2: bad ? t(' — {bad} alan değerlendirilemedi ({BAD})', { bad, BAD }) : '' }) : t('Güncellenecek alan yok'), !n);
 });
 
 registerCommand(['FIELDTOTEXT', 'ALANIMETNECEVIR', 'ALANKALDIR'], 'fieldtotext');
 registerAction('fieldtotext', (ed) => {
   const doc = ed.doc;
   const ids = [...ed.sel].filter((id) => doc.items.has(id) && hasFields(doc.items.get(id).e));
-  if (!ids.length) { msg('Seçimde alan yok', true); return; }
+  if (!ids.length) { msg(t('Seçimde alan yok'), true); return; }
   let n = 0;
-  doc.modifyIds('Alanı metne çevir', ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; n++; } });
-  msg(`${n} alan düz metne çevrildi`);
+  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; n++; } });
+  msg(t('{n} alan düz metne çevrildi', { n }));
 }, { needsSel: true });
 
 // ------------------------------------------------------------------ FIELDDISPLAY / FIELDEVAL / REGEN
@@ -226,10 +227,10 @@ registerCommand(['FIELDDISPLAY', 'ALANGOSTER'], 'fielddisplay');
 registerAction('fielddisplay', (ed) => {
   fieldPrefs.display = fieldPrefs.display ? 0 : 1; savePrefs();
   ed.r.request();
-  msg(`FIELDDISPLAY = ${fieldPrefs.display} — alanların gri arka planı ${fieldPrefs.display ? 'açık' : 'kapalı'} (çıktıya basılmaz)`);
+  msg(t('FIELDDISPLAY = {display} — alanların gri arka planı {v} (çıktıya basılmaz)', { display: fieldPrefs.display, v: fieldPrefs.display ? t('açık') : t('kapalı') }));
 });
 
-const EVAL_LABEL = [['open', 'Açılışta'], ['save', 'DXF kaydında'], ['plot', 'Çizdirmede (PDF / PUBLISH)'], ['regen', 'Yeniden oluşturmada (her değişiklik, REGEN)']];
+const EVAL_LABEL = [['open', t('Açılışta')], ['save', t('DXF kaydında')], ['plot', t('Çizdirmede (PDF / PUBLISH)')], ['regen', t('Yeniden oluşturmada (her değişiklik, REGEN)')]];
 function fieldSettings() {
   const H = getHost(), { h } = H;
   H.openDlg((f, resolve, close) => {
@@ -240,12 +241,12 @@ function fieldSettings() {
     const upd = () => { let m = fieldPrefs.mask & EVAL_BITS.etransmit; for (const [k, c] of boxes) if (c.checked) m |= EVAL_BITS[k]; val.textContent = `FIELDEVAL = ${m}`; return m; };
     boxes.forEach(([, c]) => c.addEventListener('change', upd));
     const ok = () => { fieldPrefs.mask = upd(); fieldEnv.mask = fieldPrefs.mask; fieldPrefs.display = disp.checked ? 1 : 0; fieldPrefs.syntax = acad.checked ? 'acad' : 'vc'; savePrefs(); H.renderer.request(); resolve(true); close(); };
-    f.append(h('h2', {}, 'Alan ayarları (FIELDEVAL / FIELDDISPLAY)'),
-      h('div', { class: 'section-title' }, 'Alanlar otomatik güncellensin'), ...boxes.map((b) => b[2]), val,
-      h('div', { class: 'section-title' }, 'Görünüm'), h('label', { class: 'chk' }, disp, 'Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)'),
-      h('label', { class: 'chk' }, acad, 'Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)'),
-      h('p', { class: 'muted' }, 'Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tamam')));
+    f.append(h('h2', {}, t('Alan ayarları (FIELDEVAL / FIELDDISPLAY)')),
+      h('div', { class: 'section-title' }, t('Alanlar otomatik güncellensin')), ...boxes.map((b) => b[2]), val,
+      h('div', { class: 'section-title' }, t('Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
+      h('label', { class: 'chk' }, acad, t('Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)')),
+      h('p', { class: 'muted' }, t('Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
     upd();
   });
 }
@@ -259,11 +260,11 @@ registerAction('regen', (ed) => {
   for (const d of docs) for (const it of d.items.values()) d._build(it);
   const rep = runUpdate('regen');
   ed.r.request();
-  msg(`Çizim yeniden oluşturuldu${rep?.fields ? ` — ${rep.fields} alan${(fieldPrefs.mask & EVAL_BITS.regen) ? '' : ' (FIELDEVAL: yeniden oluşturmada güncelleme kapalı)'}` : ''}`);
+  msg(t('Çizim yeniden oluşturuldu{v}', { v: rep?.fields ? t(' — {fields} alan{v}', { fields: rep.fields, v: (fieldPrefs.mask & EVAL_BITS.regen) ? '' : t(' (FIELDEVAL: yeniden oluşturmada güncelleme kapalı)') }) : '' }));
 });
 
 // ------------------------------------------------------------------ DWGPROPS: proje bilgileri + özel özellikler
-const META = [['project', 'Proje adı (PROJE)'], ['location', 'Yer / ada-parsel (YER)'], ['owner', 'Yapı sahibi (YAPISAHIBI)'], ['author', 'Müellif / hazırlayan (MUELLIF)'], ['date', 'Proje tarihi (PROJETARIHI)']];
+const META = [['project', t('Proje adı (PROJE)')], ['location', t('Yer / ada-parsel (YER)')], ['owner', t('Yapı sahibi (YAPISAHIBI)')], ['author', t('Müellif / hazırlayan (MUELLIF)')], ['date', t('Proje tarihi (PROJETARIHI)')]];
 function propsDialog() {
   const H = getHost(), { h } = H;
   const meta = metaOf();
@@ -273,9 +274,9 @@ function propsDialog() {
     const metaIn = META.map(([k, label]) => { const i = h('input', { value: meta[k] || '' }); return [k, i, h('label', {}, label, i)]; });
     const list = h('div', {});
     const draw = () => list.replaceChildren(...rows.map((r, i) => h('div', { class: 'row' },
-      h('input', { value: r.k, placeholder: 'Ad', oninput: (e) => { r.k = e.target.value; } }),
-      h('input', { value: r.v, placeholder: 'Değer', oninput: (e) => { r.v = e.target.value; } }),
-      h('button', { class: 'btn small', type: 'button', title: 'Sil', onclick: () => { rows.splice(i, 1); draw(); } }, '✕'))));
+      h('input', { value: r.k, placeholder: t('Ad'), oninput: (e) => { r.k = e.target.value; } }),
+      h('input', { value: r.v, placeholder: t('Değer'), oninput: (e) => { r.v = e.target.value; } }),
+      h('button', { class: 'btn small', type: 'button', title: t('Sil'), onclick: () => { rows.splice(i, 1); draw(); } }, '✕'))));
     draw();
     const ok = () => {
       for (const [k, i] of metaIn) meta[k] = i.value;
@@ -284,14 +285,14 @@ function propsDialog() {
       H.saveProject?.();
       resolve(true); close();
       const rep = runUpdate('manual');
-      msg(`Çizim özellikleri kaydedildi${rep?.changed ? ` — ${rep.changed} alan güncellendi` : ''}`);
+      msg(t('Çizim özellikleri kaydedildi{v}', { v: rep?.changed ? t(' — {changed} alan güncellendi', { changed: rep.changed }) : '' }));
     };
-    f.append(h('h2', {}, 'Çizim özellikleri (DWGPROPS)'),
-      h('div', { class: 'section-title' }, 'Proje bilgileri (antet ve hesap raporu ile ortak)'), ...metaIn.map((x) => x[2]),
-      h('div', { class: 'section-title' }, 'Özel özellikler — %<OZEL:Ad>% ya da %<\\AcVar CustomDP.Ad>%'), list,
-      h('button', { class: 'btn small', type: 'button', onclick: () => { rows.push({ k: '', v: '' }); draw(); } }, '+ Özellik ekle'),
-      h('p', { class: 'muted' }, 'Bu bilgiler proje verisinde (.vcad ve tarayıcı) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Kaydet')));
+    f.append(h('h2', {}, t('Çizim özellikleri (DWGPROPS)')),
+      h('div', { class: 'section-title' }, t('Proje bilgileri (antet ve hesap raporu ile ortak)')), ...metaIn.map((x) => x[2]),
+      h('div', { class: 'section-title' }, t('Özel özellikler — %<OZEL:Ad>% ya da %<\\AcVar CustomDP.Ad>%')), list,
+      h('button', { class: 'btn small', type: 'button', onclick: () => { rows.push({ k: '', v: '' }); draw(); } }, t('+ Özellik ekle')),
+      h('p', { class: 'muted' }, t('Bu bilgiler proje verisinde (.vcad ve tarayıcı) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
   });
 }
 registerCommand(['DWGPROPS', 'CIZIMOZELLIKLERI', 'OZELOZELLIK'], 'dwgprops');
@@ -345,7 +346,7 @@ function fieldDialog(ed) {
     const done = (v) => { resolve(v); close(); };
     const cats = [...new Set(FIELD_CATALOG.map((c) => c.cat))];
     const entryOf = () => FIELD_CATALOG.find((c) => c.key === ui.key) || FIELD_CATALOG[0];
-    const catSel = h('select', {}, h('option', { value: '' }, 'Tümü'), ...cats.map((c) => h('option', { value: c, selected: c === entryOf().cat }, c)));
+    const catSel = h('select', {}, h('option', { value: '' }, t('Tümü')), ...cats.map((c) => h('option', { value: c, selected: c === entryOf().cat }, c)));
     const list = h('select', { size: 9, style: 'width:250px' });
     const fillList = () => {
       list.replaceChildren(...FIELD_CATALOG.filter((c) => !catSel.value || c.cat === catSel.value).map((c) => h('option', { value: c.key, selected: c.key === ui.key }, c.label)));
@@ -353,7 +354,7 @@ function fieldDialog(ed) {
     };
     const fmtBox = h('div', {});
     const acad = h('input', { type: 'checkbox', checked: fieldPrefs.syntax === 'acad' });
-    const acadLbl = h('label', { class: 'chk' }, acad, 'AutoCAD sözdizimi (\\AcVar …)');
+    const acadLbl = h('label', { class: 'chk' }, acad, t('AutoCAD sözdizimi (\\AcVar …)'));
     const code = h('input', { style: 'font-family:var(--font-mono);width:100%', spellcheck: false });
     const preview = h('div', { style: 'padding:6px 8px;border:1px solid var(--line,#444);border-radius:4px;min-height:1.4em;white-space:pre-wrap' });
     const tplArea = h('textarea', { rows: 3, spellcheck: false, style: 'font-family:var(--font-mono);width:100%' });
@@ -368,44 +369,44 @@ function fieldDialog(ed) {
       const c = codeFor(entry, acad.checked && hasAcadForm(entry.canon) ? 'acad' : 'vc');
       code.value = c;
       const r = evaluateTemplate(c, ctx, { mtext: false });
-      preview.textContent = r.text === '' ? '(boş)' : r.text;
-      preview.title = r.text === BAD ? 'Değerlendirilemedi: nesne bulunamadı ya da özellik bu nesnede yok' : '';
-      tplPrev.textContent = tgt.kind === 'new' ? '' : `Sonuç: ${evalShow(tplArea.value)}`;
+      preview.textContent = r.text === '' ? t('(boş)') : r.text;
+      preview.title = r.text === BAD ? t('Değerlendirilemedi: nesne bulunamadı ya da özellik bu nesnede yok') : '';
+      tplPrev.textContent = tgt.kind === 'new' ? '' : t('Sonuç: {value}', { value: evalShow(tplArea.value) });
     };
     const tplPrev = h('div', { class: 'muted', style: 'white-space:pre-wrap' });
     const sel = (opts, cur, on) => h('select', { onchange: (e) => { on(e.target.value); refresh(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l)));
-    const caseSel = () => h('label', {}, 'Harf', sel(CASE_FORMATS, ui.tcase, (v) => { ui.tcase = v; }));
+    const caseSel = () => h('label', {}, t('Harf'), sel(CASE_FORMATS, ui.tcase, (v) => { ui.tcase = v; }));
     const numberOpts = (withUnit) => {
       const area = OBJECT_PROPS[ui.prop]?.num === 'area';
-      const units = withUnit ? (area ? [['', 'Çizim birimi²'], ['mm2', 'mm²'], ['cm2', 'cm²'], ['m2', 'm²'], ['ha', 'ha']] : [['', 'Çizim birimi'], ['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['km', 'km']]) : null;
+      const units = withUnit ? (area ? [['', t('Çizim birimi²')], ['mm2', 'mm²'], ['cm2', 'cm²'], ['m2', 'm²'], ['ha', 'ha']] : [['', t('Çizim birimi')], ['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['km', 'km']]) : null;
       if (units && !units.some(([v]) => v === ui.unit)) ui.unit = '';
       return h('div', { class: 'row' },
-        units ? h('label', {}, 'Birim', sel(units, ui.unit, (v) => { ui.unit = v; })) : null,
-        h('label', {}, 'Ondalık', sel([0, 1, 2, 3, 4, 6].map((n) => [n, String(n)]), ui.prec, (v) => { ui.prec = +v; })),
-        h('label', {}, 'Ayırıcı', sel([[',', 'Virgül (12,5)'], ['.', 'Nokta (12.5)']], ui.dsep, (v) => { ui.dsep = v; })),
-        units ? h('label', { class: 'chk', style: 'margin-top:18px' }, h('input', { type: 'checkbox', checked: ui.label, onchange: (e) => { ui.label = e.target.checked; refresh(); } }), 'Birim adını yaz') : null);
+        units ? h('label', {}, t('Birim'), sel(units, ui.unit, (v) => { ui.unit = v; })) : null,
+        h('label', {}, t('Ondalık'), sel([0, 1, 2, 3, 4, 6].map((n) => [n, String(n)]), ui.prec, (v) => { ui.prec = +v; })),
+        h('label', {}, t('Ayırıcı'), sel([[',', t('Virgül (12,5)')], ['.', t('Nokta (12.5)')]], ui.dsep, (v) => { ui.dsep = v; })),
+        units ? h('label', { class: 'chk', style: 'margin-top:18px' }, h('input', { type: 'checkbox', checked: ui.label, onchange: (e) => { ui.label = e.target.checked; refresh(); } }), t('Birim adını yaz')) : null);
     };
     const buildFmt = () => {
       const entry = entryOf(), kind = fieldKind(entry.canon);
       const parts = [];
       if (kind === 'date') {
         const custom = h('input', { value: ui.date, oninput: (e) => { ui.date = e.target.value; refresh(); } });
-        parts.push(h('div', { class: 'row' }, h('label', {}, 'Biçim', sel(DATE_FORMATS.map((d) => [d, d]).concat(DATE_FORMATS.includes(ui.date) ? [] : [[ui.date, ui.date]]), ui.date, (v) => { ui.date = v; custom.value = v; })), h('label', { title: 'd dd ddd dddd · M MM MMM MMMM · yy yyyy · H HH h hh · m mm · s ss · tt · "metin"' }, 'Özel biçim', custom)));
-      } else if (kind === 'file') parts.push(h('div', { class: 'row' }, h('label', {}, 'Gösterim', sel(FILE_FORMATS, ui.file, (v) => { ui.file = v; })), caseSel()));
-      else if (kind === 'int') parts.push(h('label', {}, 'Basamak', sel([['', '1, 2, 3…'], ['00', '01, 02…'], ['000', '001, 002…']], ui.pad, (v) => { ui.pad = v; })));
+        parts.push(h('div', { class: 'row' }, h('label', {}, t('Biçim'), sel(DATE_FORMATS.map((d) => [d, d]).concat(DATE_FORMATS.includes(ui.date) ? [] : [[ui.date, ui.date]]), ui.date, (v) => { ui.date = v; custom.value = v; })), h('label', { title: t('d dd ddd dddd · M MM MMM MMMM · yy yyyy · H HH h hh · m mm · s ss · tt · "metin"') }, t('Özel biçim'), custom)));
+      } else if (kind === 'file') parts.push(h('div', { class: 'row' }, h('label', {}, t('Gösterim'), sel(FILE_FORMATS, ui.file, (v) => { ui.file = v; })), caseSel()));
+      else if (kind === 'int') parts.push(h('label', {}, t('Basamak'), sel([['', '1, 2, 3…'], ['00', '01, 02…'], ['000', '001, 002…']], ui.pad, (v) => { ui.pad = v; })));
       else if (kind === 'scale') {
         const custom = h('input', { value: ui.scale, oninput: (e) => { ui.scale = e.target.value; refresh(); } });
-        parts.push(h('div', { class: 'row' }, h('label', {}, 'Biçim', sel([['1/N', '1/50'], ['1:N', '1:50'], ['M 1/N', 'M 1/50']], ui.scale, (v) => { ui.scale = v; custom.value = v; })), h('label', {}, 'Özel (N = ölçek sayısı)', custom)));
-        parts.push(h('p', { class: 'muted' }, 'Alanın bulunduğu paftanın görünüm pencerelerinden; model alanında boştur.'));
+        parts.push(h('div', { class: 'row' }, h('label', {}, t('Biçim'), sel([['1/N', '1/50'], ['1:N', '1:50'], ['M 1/N', 'M 1/50']], ui.scale, (v) => { ui.scale = v; custom.value = v; })), h('label', {}, t('Özel (N = ölçek sayısı)'), custom)));
+        parts.push(h('p', { class: 'muted' }, t('Alanın bulunduğu paftanın görünüm pencerelerinden; model alanında boştur.')));
       } else if (kind === 'custom') {
         const names = Object.keys(customProps());
         if (!ui.custom && names.length) ui.custom = names[0];
         const inp = h('input', { value: ui.custom, list: 'vc-field-custom', oninput: (e) => { ui.custom = e.target.value; refresh(); } });
-        parts.push(h('div', { class: 'row' }, h('label', {}, 'Özellik adı', inp, h('datalist', { id: 'vc-field-custom' }, ...names.map((n) => h('option', { value: n })))), caseSel()),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { done(null); setTimeout(propsDialog, 0); } }, 'Özel özellikleri düzenle (DWGPROPS)…'));
+        parts.push(h('div', { class: 'row' }, h('label', {}, t('Özellik adı'), inp, h('datalist', { id: 'vc-field-custom' }, ...names.map((n) => h('option', { value: n })))), caseSel()),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { done(null); setTimeout(propsDialog, 0); } }, t('Özel özellikleri düzenle (DWGPROPS)…')));
       } else if (kind === 'expr') {
-        const ex = h('input', { value: ui.expr, placeholder: 'örn. %<NESNE:F1.ALAN>% / 1000000 * 2', style: 'font-family:var(--font-mono)', oninput: (e) => { ui.expr = e.target.value; refresh(); } });
-        parts.push(h('label', {}, 'İfade (+ − * / ^ ( ), sqrt, round, min, max; iç içe alanlar sayısal değerleriyle)', ex), numberOpts(false));
+        const ex = h('input', { value: ui.expr, placeholder: t('örn. %<NESNE:F1.ALAN>% / 1000000 * 2'), style: 'font-family:var(--font-mono)', oninput: (e) => { ui.expr = e.target.value; refresh(); } });
+        parts.push(h('label', {}, t('İfade (+ − * / ^ ( ), sqrt, round, min, max; iç içe alanlar sayısal değerleriyle)'), ex), numberOpts(false));
       } else if (kind === 'object') {
         const res = ui.objId ? fieldResolver(H.modelDoc)(ui.objId) : null;
         const props = res ? propsForEntity(res.e) : [];
@@ -413,10 +414,10 @@ function fieldDialog(ed) {
         const attrTags = res?.e?.type === 'INSERT' ? (res.e.attribs || []).map((a) => a.tag) : [];
         if (ui.prop === 'ATTRIBUTE' && !attrTags.includes(ui.tag)) ui.tag = attrTags[0] || '';
         parts.push(h('div', { class: 'row' },
-          h('div', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ui.template = tplArea.value; done(null); setTimeout(() => ed.run('fieldpick'), 0); } }, 'Nesne seç…'),
-            h('div', { class: 'muted' }, res ? `${res.e.type}${res.e.name && res.e.type === 'INSERT' ? ` (${res.e.name})` : ''} — kimlik ${ui.objId}${res.sp?.layout ? `, pafta ${res.sp.layout.name}` : ''}` : ui.objId ? `Nesne bulunamadı (${ui.objId})` : 'Henüz nesne seçilmedi')),
-          props.length ? h('label', {}, 'Özellik', sel(props.map((p) => [p, OBJECT_PROPS[p].label]), ui.prop, (v) => { ui.prop = v; buildFmt(); })) : null,
-          ui.prop === 'ATTRIBUTE' && attrTags.length ? h('label', {}, 'Etiket', sel(attrTags.map((t) => [t, t]), ui.tag, (v) => { ui.tag = v; })) : null));
+          h('div', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ui.template = tplArea.value; done(null); setTimeout(() => ed.run('fieldpick'), 0); } }, t('Nesne seç…')),
+            h('div', { class: 'muted' }, res ? `${res.e.type}${res.e.name && res.e.type === 'INSERT' ? ` (${res.e.name})` : ''} — ${t('kimlik {objId}{v}', { objId: ui.objId, v: res.sp?.layout ? t(', pafta {name}', { name: res.sp.layout.name }) : '' })}` : ui.objId ? t('Nesne bulunamadı ({objId})', { objId: ui.objId }) : t('Henüz nesne seçilmedi'))),
+          props.length ? h('label', {}, t('Özellik'), sel(props.map((p) => [p, OBJECT_PROPS[p].label]), ui.prop, (v) => { ui.prop = v; buildFmt(); })) : null,
+          ui.prop === 'ATTRIBUTE' && attrTags.length ? h('label', {}, t('Etiket'), sel(attrTags.map((tl) => [tl, tl]), ui.tag, (v) => { ui.tag = v; })) : null));
         if (OBJECT_PROPS[ui.prop]?.num) parts.push(numberOpts(OBJECT_PROPS[ui.prop].num !== 'angle')); else parts.push(caseSel());
       } else parts.push(caseSel());
       fmtBox.replaceChildren(...parts);
@@ -433,12 +434,12 @@ function fieldDialog(ed) {
       ui.template = tplArea.value; tplArea.focus(); tplArea.selectionStart = tplArea.selectionEnd = s + code.value.length;
       refresh();
     };
-    const copy = () => { try { navigator.clipboard?.writeText(code.value); msg('Alan kodu panoya kopyalandı — bir yazıya ya da özniteliğe yapıştırabilirsiniz'); } catch { /* yok say */ } };
+    const copy = () => { try { navigator.clipboard?.writeText(code.value); msg(t('Alan kodu panoya kopyalandı — bir yazıya ya da özniteliğe yapıştırabilirsiniz')); } catch { /* yok say */ } };
     const reset = () => { ui.template = null; ui.targetId = null; ui.targetDoc = null; };
     const apply = () => {
       const s = tgt.kind === 'new' ? code.value : tplArea.value;
       if (tgt.kind === 'new') {
-        if (!isFieldTemplate(s)) { msg('Alan kodu geçersiz', true); return; }
+        if (!isFieldTemplate(s)) { msg(t('Alan kodu geçersiz'), true); return; }
         ui.pending = { template: s, height: +height.value || ed.defaultTextHeight() };
         reset(); done(true);
         setTimeout(() => ed.run('fieldplace'), 0);
@@ -446,27 +447,27 @@ function fieldDialog(ed) {
       }
       const c = currentContext(ed.doc, 'create');
       let ok = true;
-      ed.doc.modifyIds(tgt.kind === 'text' ? 'Alan' : `Alan (${ui.tagSel})`, [tgt.id], (e) => { const hh = holderOfTarget(e); if (hh) ok = applyTemplate(hh, s, c, { mtext }); });
+      ed.doc.modifyIds(tgt.kind === 'text' ? t('Alan') : t('Alan ({tagSel})', { tagSel: ui.tagSel }), [tgt.id], (e) => { const hh = holderOfTarget(e); if (hh) ok = applyTemplate(hh, s, c, { mtext }); });
       reset(); done(true);
-      msg(ok ? 'Alan uygulandı' : 'Şablonda alan yok — düz metin olarak kaydedildi');
+      msg(ok ? t('Alan uygulandı') : t('Şablonda alan yok — düz metin olarak kaydedildi'));
     };
 
     let tagRow = null;
     if (tgt.kind === 'attr') {
-      tagRow = h('label', {}, 'Öznitelik', sel(tgt.e.attribs.filter((a) => a.type === 'ATTRIB').map((a) => [a.tag, `${a.tag}${typeof a._fld === 'string' ? ' (alan)' : ''}`]), ui.tagSel, (v) => { ui.tagSel = v; ui.template = tplOf(); tplArea.value = ui.template; }));
+      tagRow = h('label', {}, t('Öznitelik'), sel(tgt.e.attribs.filter((a) => a.type === 'ATTRIB').map((a) => [a.tag, `${a.tag}${typeof a._fld === 'string' ? t(' (alan)') : ''}`]), ui.tagSel, (v) => { ui.tagSel = v; ui.template = tplOf(); tplArea.value = ui.template; }));
     }
     const targetBox = tgt.kind === 'new'
-      ? h('div', {}, h('div', { class: 'row' }, h('label', {}, 'Yazı yüksekliği', height)), h('p', { class: 'muted' }, 'Ekle: alan yeni bir yazı olarak tıklanan noktaya yerleştirilir. Var olan yazıya alan eklemek için önce yazıyı (ya da antet bloğunu) seçin.'))
-      : h('div', {}, h('div', { class: 'section-title' }, tgt.kind === 'text' ? `Seçili ${tgt.e.type === 'MTEXT' ? 'çok satırlı yazı' : 'yazı'} — şablon` : `Seçili blok (${tgt.e.name}) — öznitelik şablonu`), tagRow, tplArea,
-        h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: insertCode }, 'Alan kodunu imlece ekle'), h('button', { class: 'btn small', type: 'button', onclick: () => { tplArea.value = code.value; ui.template = tplArea.value; refresh(); } }, 'Şablonu bu alanla değiştir')), tplPrev);
+      ? h('div', {}, h('div', { class: 'row' }, h('label', {}, t('Yazı yüksekliği'), height)), h('p', { class: 'muted' }, t('Ekle: alan yeni bir yazı olarak tıklanan noktaya yerleştirilir. Var olan yazıya alan eklemek için önce yazıyı (ya da antet bloğunu) seçin.')))
+      : h('div', {}, h('div', { class: 'section-title' }, tgt.kind === 'text' ? t('Seçili {v} — şablon', { v: tgt.e.type === 'MTEXT' ? t('çok satırlı yazı') : t('yazı') }) : t('Seçili blok ({name}) — öznitelik şablonu', { name: tgt.e.name })), tagRow, tplArea,
+        h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: insertCode }, t('Alan kodunu imlece ekle')), h('button', { class: 'btn small', type: 'button', onclick: () => { tplArea.value = code.value; ui.template = tplArea.value; refresh(); } }, t('Şablonu bu alanla değiştir'))), tplPrev);
 
-    f.append(h('h2', {}, 'Alan (FIELD)'),
-      h('div', { class: 'row', style: 'align-items:flex-start;flex-wrap:wrap' }, h('div', { style: 'flex:0 0 250px' }, h('label', {}, 'Kategori', catSel), list), h('div', { style: 'flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:8px' }, fmtBox, acadLbl, h('label', {}, 'Alan kodu', code), h('label', {}, 'Önizleme', preview))),
+    f.append(h('h2', {}, t('Alan (FIELD)')),
+      h('div', { class: 'row', style: 'align-items:flex-start;flex-wrap:wrap' }, h('div', { style: 'flex:0 0 250px' }, h('label', {}, t('Kategori'), catSel), list), h('div', { style: 'flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:8px' }, fmtBox, acadLbl, h('label', {}, t('Alan kodu'), code), h('label', {}, t('Önizleme'), preview))),
       targetBox,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: copy }, 'Kodu kopyala'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { reset(); done(null); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', onclick: apply }, tgt.kind === 'new' ? 'Ekle…' : 'Uygula')));
+        h('button', { class: 'btn', type: 'button', onclick: copy }, t('Kodu kopyala')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { reset(); done(null); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', onclick: apply }, tgt.kind === 'new' ? t('Ekle…') : t('Uygula'))));
     fillList(); buildFmt();
   }).then((v) => { if (dlg) dlg.style.width = ''; return v; });
 }
@@ -479,19 +480,19 @@ function targetFromId(doc, id) {
 
 registerCommand(['FIELD', 'ALANEKLE', 'ALANDUZENLE'], 'field'); // ALAN çekirdekte AREA
 registerAction('field', (ed) => { ui.template = null; ui.targetId = null; ui.targetDoc = null; fieldDialog(ed); });
-registerMenuItem({ label: 'Alan ekle / düzenle — tarih, pafta, ölçek, proje, nesne (FIELD)', kbd: 'FIELD', run: () => getHost().editor.run('field') });
-registerMenuItem({ label: 'Alanları güncelle (UPDATEFIELD)', kbd: 'UPDATEFIELD', run: () => getHost().editor.run('updatefield') });
-registerMenuItem({ label: 'Çizim özellikleri — proje bilgileri, özel özellikler (DWGPROPS)', kbd: 'DWGPROPS', run: () => propsDialog() });
-registerMenuItem({ label: 'Alan ayarları (FIELDEVAL / FIELDDISPLAY)', kbd: 'FIELDEVAL', run: () => fieldSettings() });
+registerMenuItem({ label: t('Alan ekle / düzenle — tarih, pafta, ölçek, proje, nesne (FIELD)'), kbd: 'FIELD', run: () => getHost().editor.run('field') });
+registerMenuItem({ label: t('Alanları güncelle (UPDATEFIELD)'), kbd: 'UPDATEFIELD', run: () => getHost().editor.run('updatefield') });
+registerMenuItem({ label: t('Çizim özellikleri — proje bilgileri, özel özellikler (DWGPROPS)'), kbd: 'DWGPROPS', run: () => propsDialog() });
+registerMenuItem({ label: t('Alan ayarları (FIELDEVAL / FIELDDISPLAY)'), kbd: 'FIELDEVAL', run: () => fieldSettings() });
 
 // nesne seçimi (nesne özelliği alanı): seçilen nesneye kalıcı kimlik verilir, iletişim kutusu yeniden açılır
 registerTool('fieldpick', (ed) => ({
-  prompt: 'ALAN — özelliği alınacak nesneyi seçin (Esc: geri dön):',
+  prompt: t('ALAN — özelliği alınacak nesneyi seçin (Esc: geri dön):'),
   onPoint(p) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8));
-    if (id == null) { msg('Nesne bulunamadı', true); return; }
+    if (id == null) { msg(t('Nesne bulunamadı'), true); return; }
     const e = ed.doc.items.get(id)?.e;
-    if (!propsForEntity(e).length) { msg('Bu nesnenin alan özelliği yok', true); return; }
+    if (!propsForEntity(e).length) { msg(t('Bu nesnenin alan özelliği yok'), true); return; }
     ui.objId = ensureFid(ed.doc, id); ui.objType = e.type; ui.key = 'NESNE';
     ed.finishTool();
     setTimeout(() => fieldDialog(ed), 0);
@@ -508,8 +509,8 @@ registerTool('fieldplace', (ed) => {
     return e;
   };
   return {
-    prompt: 'ALAN — yazının konumunu seçin:',
-    onPoint(p) { ed.doc.addEntities('Alan', [make(p)]); ui.pending = null; ed.finishTool('Alan eklendi'); },
+    prompt: t('ALAN — yazının konumunu seçin:'),
+    onPoint(p) { ed.doc.addEntities(t('Alan'), [make(p)]); ui.pending = null; ed.finishTool(t('Alan eklendi')); },
     preview(ctx, r, c) { try { previewEntity(ctx, r, ed, make(c)); } catch { /* yok say */ } },
   };
 });
