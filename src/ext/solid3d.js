@@ -21,14 +21,14 @@ import {
   extrudeSolid, revolveSolid, booleanSolids, sharedKernel,
 } from '../kernel3d/api.js';
 import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshVolume, triCount } from '../kernel3d/mesh.js';
-import { t } from '../i18n.js';
+import { t, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const TAU = Math.PI * 2;
 if (!TYPE_TR.VSOLID) TYPE_TR.VSOLID = t('Katı (VSOLID)');
 export const VSOLID_XKEY = '_vsolid';
-const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
-const num = (s) => { const tq = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tq) ? +tq : null; };
+const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
+const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 
 // ---------------------------------------------------------------- sistem değişkenleri
 if (!registry.sysvars?.DELOBJ) {
@@ -43,7 +43,7 @@ registerSysvar('VCSOLIDSEG', {
 });
 registerSysvar('VCSOLIDKERNEL', {
   init: 'auto', type: 'string', desc: t('Katı boolean çekirdeği: auto (Manifold varsa o, yoksa js) | manifold | js'),
-  normalize: (v) => { const s = String(v).trim().toLowerCase(); if (!['auto', 'manifold', 'js'].includes(s)) throw new Error('VCSOLIDKERNEL: auto, manifold ya da js'); return s; },
+  normalize: (v) => { const s = String(v).trim().toLowerCase(); if (!['auto', 'manifold', 'js'].includes(s)) throw new Error(t('VCSOLIDKERNEL: auto, manifold ya da js')); return s; },
 });
 const seg = () => getSysvar('VCSOLIDSEG', 64);
 const engine = () => getSysvar('VCSOLIDKERNEL', 'auto');
@@ -339,7 +339,7 @@ export async function revolveCommand(doc, ids, p0, p1, angleDeg = 360, { delobj 
   return { ok: true, ids: out, msg: t('DONDUR3B: {n} katı, toplam hacim {v}{v1}{v2}', { n: made.length, v: f3(made.reduce((s, x) => s + x.r.volume, 0), 6), v1: holes ? t(' — {holes} delik/ek halka yok sayıldı', { holes }) : '', v2: errs.length ? t(' — {n} profil atlandı ({v})', { n: errs.length, v: [...new Set(errs)].join('; ') }) : '' }) };
 }
 
-const OP_TR = { union: 'BİRLEŞİM', subtract: 'ÇIKAR', intersect: 'KESİŞİM' };
+const OP_TR = { union: t('BİRLEŞİM'), subtract: t('ÇIKAR'), intersect: t('KESİŞİM') };
 /**
  * Katı boolean'ı. union / intersect: ids'deki tüm katılar; subtract: ids (çıkarılacağı katılar; birden çoksa önce
  * birleştirilir) − subIds. İşlenenler silinir, sonuç ilk işlenenin katman/renginde tek katıdır.
@@ -386,7 +386,7 @@ export function solidMassProps(doc, ids) {
     parts.push(t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '', volume: f3(i.volume, 6), area: f3(i.area, 6) })
       + t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) })
       + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: i.centroid.map((v) => f3(v, 4)).join('; ') })
-      + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : 'HAYIR' }));
+      + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') }));
   }
   if (S.length > 1) parts.unshift(t('Toplam ({n} katı; örtüşen hacim iki kez sayılır)\nHacim: {V}', { n: S.length, V: f3(V, 6) }));
   return parts.join('\n\n');
@@ -487,7 +487,7 @@ registerTool('solidRevolve', (ed) => {
       }
     },
     askAngle() { ed.setPrompt(t('DONDUR3B — Dönme açısı (derece, sağ el kuralı) <360>')); },
-    finish() { if (o.p1 && !o.busy) tq.run(360); else if (!o.busy) ed.finishTool('DONDUR3B iptal edildi'); },
+    finish() { if (o.p1 && !o.busy) tq.run(360); else if (!o.busy) ed.finishTool(t('DONDUR3B iptal edildi')); },
     run(deg) {
       o.busy = true; ed.setPrompt(t('DONDUR3B — hesaplanıyor…'));
       revolveCommand(doc, ids, o.p0, o.p1, deg).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('DONDUR3B: ' + (err?.message || err), true); });
