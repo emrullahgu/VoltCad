@@ -21,6 +21,7 @@ import { extraRadiation, dayOfYearUtc, erbs, closure } from './decomp.js';
 import { beamVisible, skyViewFactor } from './horizon.js';
 import { iamFunction, iamDiffuseIntegrated, iamMartinRuizDiffuse } from './iam.js';
 
+import { t } from '../i18n.js';
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const cosd = (x) => Math.cos(x * D2R), sind = (x) => Math.sin(x * D2R);
 
@@ -101,7 +102,7 @@ export function perezBin(eps) {
 export function perez(tilt, surfAz, dhi, dni, dniExtra, zenith, azimuth, airmass, opts = {}) {
   const { returnComponents = false, coeffs = 'allsitescomposite1990', beamVisible: vis = true, perezNightIsotropic = true } = opts;
   const C = typeof coeffs === 'string' ? PEREZ_COEFFS[coeffs] : coeffs;
-  if (!C) throw new Error(`Bilinmeyen Perez katsayı kümesi: ${coeffs}`);
+  if (!C) throw new Error(t('Bilinmeyen Perez katsayı kümesi: {coeffs}', { coeffs }));
   const pack = (sky, iso, circ, hor) => (returnComponents ? { sky_diffuse: sky, isotropic: iso, circumsolar: circ, horizon: hor } : sky);
   if (!Number.isFinite(dhi) || !Number.isFinite(dni)) return pack(NaN, NaN, NaN, NaN);
   if (!Number.isFinite(airmass)) {
@@ -199,7 +200,7 @@ export function makeIam(model, params = {}, tilt = 0) {
  */
 export function solarPositions(w, opts = {}) {
   const { lat, lon } = w.meta || {};
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('İklim verisinde enlem/boylam yok');
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error(t('İklim verisinde enlem/boylam yok'));
   const n = w.n, zenith = new Float64Array(n), azimuth = new Float64Array(n), elevation = new Float64Array(n), zenithTrue = new Float64Array(n);
   const press = w.pressure;
   for (let i = 0; i < n; i++) {
@@ -226,7 +227,7 @@ export function completeComponents(w, sun = null, { decomposition = 'erbs', forc
     const z = sp.zenith[i];
     const hasG = Number.isFinite(ghi[i]), hasB = Number.isFinite(dni[i]), hasD = Number.isFinite(dhi[i]);
     if (hasG && (force || (!hasB && !hasD))) {
-      if (decomposition !== 'erbs') throw new Error(`Bilinmeyen ayrıştırma modeli: ${decomposition}`);
+      if (decomposition !== 'erbs') throw new Error(t('Bilinmeyen ayrıştırma modeli: {decomposition}', { decomposition }));
       const r = erbs(ghi[i], sp.zenithTrue ? sp.zenithTrue[i] : z, extraRadiation(dayOfYearUtc(w.t[i])));
       dni[i] = r.dni; dhi[i] = r.dhi; filled.dni++; filled.dhi++;
     } else if (!(hasG && hasB && hasD)) {
@@ -251,7 +252,7 @@ export function completeComponents(w, sun = null, { decomposition = 'erbs', forc
  */
 export function poaSeries(w, o) {
   const tilt = +o.tilt, surfAz = +o.surfAz;
-  if (!Number.isFinite(tilt) || !Number.isFinite(surfAz)) throw new Error('Eğim ve yüzey azimutu gerekli');
+  if (!Number.isFinite(tilt) || !Number.isFinite(surfAz)) throw new Error(t('Eğim ve yüzey azimutu gerekli'));
   const sun = o.sun || solarPositions(w);
   const wc = completeComponents(w, sun, { decomposition: o.decomposition || 'erbs' });
   const n = w.n, model = o.model || 'perez';

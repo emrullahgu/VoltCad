@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // FV string ataması, string kablo güzergâh tahmini ve metraj (Dalga 2e-8): saf, DOM'suz. Belge: docs/features/pvlayout.md
 // Girdi: src/pv/layout.js layoutArray() sonucu (modüller yerel u/v ile, m) ve string düzeni (src/pv/strings.js tasarımından
 // ya da elle: Ns, MPPT başına string, MPPT sayısı, evirici sayısı).
@@ -16,7 +17,7 @@
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
 export const PATTERNS = ['serpentine', 'leapfrog', 'row'];
-export const PATTERN_LABEL = { serpentine: 'Yılan (şeritte gidiş-dönüş)', leapfrog: 'Atlamalı (1-3-5 … 6-4-2)', row: 'Doğrusal (şerit boyunca)' };
+export const PATTERN_LABEL = { serpentine: t('Yılan (şeritte gidiş-dönüş)'), leapfrog: t('Atlamalı (1-3-5 … 6-4-2)'), row: t('Doğrusal (şerit boyunca)') };
 
 export const CABLING_DEFAULTS = Object.freeze({
   pattern: 'serpentine', leadReach: 2.4, riser: 1.0, slack: 0.05, connectorsPerCable: 2,
@@ -99,9 +100,9 @@ const manhattan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
 export function assignStrings(layout, plan, opts = {}) {
   const o = { ...CABLING_DEFAULTS, ...opts };
   const errors = [], notes = [];
-  if (!layout?.ok) return { ok: false, errors: ['Geçerli yerleşim yok'], notes, strings: [], unassigned: [], totals: null, byInverter: [] };
+  if (!layout?.ok) return { ok: false, errors: [t('Geçerli yerleşim yok')], notes, strings: [], unassigned: [], totals: null, byInverter: [] };
   const S = stringSlots(plan);
-  if (!S.nStrings) return { ok: false, errors: ['String düzeni boş (Ns ≥ 1 ve MPPT başına en az bir string gerekir)'], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
+  if (!S.nStrings) return { ok: false, errors: [t('String düzeni boş (Ns ≥ 1 ve MPPT başına en az bir string gerekir)')], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
   const pattern = PATTERNS.includes(o.pattern) ? o.pattern : 'serpentine';
   const order = moduleOrder(layout, pattern);
   // hedef noktalar (yerel)
@@ -112,7 +113,7 @@ export function assignStrings(layout, plan, opts = {}) {
   if (!targets.length) {
     const n = layout.modules.length || 1;
     targets = [{ u: layout.modules.reduce((s, m) => s + m.u, 0) / n, v: layout.modules.reduce((s, m) => s + m.v, 0) / n }];
-    notes.push('Evirici / toplama noktası verilmedi: yerleşimin ağırlık merkezi alındı');
+    notes.push(t('Evirici / toplama noktası verilmedi: yerleşimin ağırlık merkezi alındı'));
   }
   const tgt = (inv) => targets[Math.min(inv, targets.length - 1)];
   const reach = Math.max(0, fin(o.leadReach) ?? 0), riser = Math.max(0, fin(o.riser) ?? 0), k = 1 + Math.max(0, fin(o.slack) ?? 0);
@@ -138,9 +139,9 @@ export function assignStrings(layout, plan, opts = {}) {
   }
   const assigned = new Set(strings.flatMap((s) => s.modules));
   const unassigned = layout.modules.filter((m) => !assigned.has(m.id)).map((m) => m.id);
-  if (strings.length < S.nStrings) notes.push(`Yerleşimde ${layout.modules.length} modül var; düzen ${S.slots.reduce((s, x) => s + x.ns, 0)} modül istiyor — ${S.nStrings - strings.length} string kurulamadı`);
-  if (unassigned.length) notes.push(`${unassigned.length} modül hiçbir stringe atanmadı (eksik string). Ns / string sayısını ya da yerleşimi uyarlayın`);
-  if (pattern === 'leapfrog' && strings.some((s) => s.nJumpers)) notes.push('Atlamalı düzende bazı ardışık modüller arası modül kablosu erişimini aşıyor: ek köprü kablosu sayıldı');
+  if (strings.length < S.nStrings) notes.push(t('Yerleşimde {length} modül var; düzen {v} modül istiyor — {v2} string kurulamadı', { length: layout.modules.length, v: S.slots.reduce((s, x) => s + x.ns, 0), v2: S.nStrings - strings.length }));
+  if (unassigned.length) notes.push(t('{length} modül hiçbir stringe atanmadı (eksik string). Ns / string sayısını ya da yerleşimi uyarlayın', { length: unassigned.length }));
+  if (pattern === 'leapfrog' && strings.some((s) => s.nJumpers)) notes.push(t('Atlamalı düzende bazı ardışık modüller arası modül kablosu erişimini aşıyor: ek köprü kablosu sayıldı'));
   const byInverter = [];
   for (const s of strings) {
     const b = (byInverter[s.inv] ||= { inv: s.inv, strings: 0, modules: 0, plus: 0, minus: 0, jumper: 0, connectors: 0 });

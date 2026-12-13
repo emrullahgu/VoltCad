@@ -141,10 +141,10 @@ export function measurementCellTemp(mod = {}, cond = {}, opts = {}) {
   if (Tmod != null) return { T: Tmod, basis: 'ölçülen modül sıcaklığı' };
   const Tamb = numv(cond.Tamb);
   if (Tamb == null) return { T: 25, basis: 'STC (ölçüm sıcaklığı girilmedi)' };
-  const t = cellTemps(mod, { TambMax: Tamb, G, TcellMin: -100 }, opts);
-  if (t.basis === 'NOCT' || t.basis === 'NMOT') return { T: t.Tmax, basis: `ortam + ${t.basis}`, notes: [] };
+  const ct = cellTemps(mod, { TambMax: Tamb, G, TcellMin: -100 }, opts);
+  if (ct.basis === 'NOCT' || ct.basis === 'NMOT') return { T: ct.Tmax, basis: `ortam + ${ct.basis}`, notes: [] };
   // NOCT/NMOT yok: STRING'in tasarım kabulü (ortam + ΔT, en kötü durum) ölçüm anının ışınımıyla ölçeklenir
-  const dT = numv(opts.dTcellDefault) ?? (t.Tmax - Tamb);
+  const dT = numv(opts.dTcellDefault) ?? (ct.Tmax - Tamb);
   return {
     T: Tamb + dT * G / 1000, basis: `ortam + ${f(dT)} K · G/1000`,
     notes: [`NOCT/NMOT yok: hücre sıcaklığı ortam + ${f(dT)} K · G/1000 W/m² kabul edildi (yaklaşık) — modül sıcaklığını ölçüp girin`],
@@ -179,9 +179,9 @@ export function expectedString(mod = {}, ns = 1, cond = {}, opts = {}) {
 
 /** Sistem gerilimine göre yalıtım sınırı: {testV, min, uMax}. strict satır: U < uMax (ör. "< 120 V"); diğerleri U ≤ uMax */
 export function isoLimit(riso, Usys) {
-  const t = normalizeRiso(riso);
+  const rt = normalizeRiso(riso);
   const U = numv(Usys) ?? 0;
-  return t.rows.find((r) => r.uMax == null || (r.strict ? U < r.uMax - EPS : U <= r.uMax + EPS)) || t.rows[t.rows.length - 1];
+  return rt.rows.find((r) => r.uMax == null || (r.strict ? U < r.uMax - EPS : U <= r.uMax + EPS)) || rt.rows[rt.rows.length - 1];
 }
 
 /** Yalıtım testi sistem gerilimi: basis 'max' | 'stc125' | 'tmin' (ns: seri modül, vocStc / vocTmin: modül değerleri) */
@@ -264,24 +264,24 @@ export function commissioningModel(o = {}) {
   }
   // Kategori 1 test durumları
   const anyBox = o.elec?.totals?.boxes > 0 || (o.elec?.groups || []).some((g) => g.combinerUsed);
-  const tests = CAT1_TESTS.map((t) => {
-    const man = comm.items[t.id] || {};
+  const tests = CAT1_TESTS.map((tst) => {
+    const man = comm.items[tst.id] || {};
     let applicable = true, auto = null, detail = '';
-    if (t.kind === 'box') { applicable = o.elec ? anyBox : true; if (!applicable) detail = 'Birleştirici kutu yok'; }
-    if (t.kind === 'earth' && o.earth) {
+    if (tst.kind === 'box') { applicable = o.elec ? anyBox : true; if (!applicable) detail = 'Birleştirici kutu yok'; }
+    if (tst.kind === 'earth' && o.earth) {
       const b = o.earth.bond || {};
       applicable = !!(b.provided || b.required);
       detail = b.provided ? `Bağlama iletkeni var${b.toLps ? ' (YKS bağlantılı)' : ''}` : b.required ? 'Bağlama gerekli ancak tasarımda yok (GESTOPRAK)' : 'Sınıf II modül, bağlama yok — uygulanmaz';
     }
-    if (t.kind === 'strings') {
-      const k = t.field;
+    if (tst.kind === 'strings') {
+      const k = tst.field;
       const done = strings.filter((r) => r.status[k] != null);
       const bad = done.filter((r) => r.status[k] === false);
       detail = `${done.length} / ${strings.length} string${bad.length ? `, ${bad.length} uygun değil` : ''}`;
       auto = !done.length ? '' : bad.length ? 'fail' : done.length === strings.length ? 'ok' : 'partial';
     }
     const result = man.result || (applicable ? (auto === 'partial' ? '' : auto ?? '') : 'na');
-    return { ...t, applicable, auto, detail, result, resultLabel: auto === 'partial' && !man.result ? 'eksik' : ITEM_RESULTS[result] ?? '—', note: man.note || '', clause: COMM_REF };
+    return { ...tst, applicable, auto, detail, result, resultLabel: auto === 'partial' && !man.result ? 'eksik' : ITEM_RESULTS[result] ?? '—', note: man.note || '', clause: COMM_REF };
   });
   const measured = strings.filter((r) => r.measured).length;
   const summary = {

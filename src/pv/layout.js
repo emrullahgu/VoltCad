@@ -9,6 +9,7 @@
 // Pay, kare (Chebyshev) komşulukla uygulanır: gerçek (Öklid) uzaklık her zaman ≥ pay — köşelerde güvenli yanda kalır.
 import { shadingPitch, tableDims, gcr as gcrOf, limitAngle } from './rowshade.js';
 
+import { t } from '../i18n.js';
 const D2R = Math.PI / 180;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const EPS = 1e-9;
@@ -132,7 +133,7 @@ export function rowPitch(prm, T) {
   if (inplane) {
     const g = Math.max(0, fin(prm.rowGap) ?? 0);
     const pitch = (T.depth + g) * cb;
-    notes.push('Çatı düzleminde montaj: sıra adımı = (masa derinliği + sıra arası boşluk)·cos(çatı eğimi); sıradan sıraya gölge yok');
+    notes.push(t('Çatı düzleminde montaj: sıra adımı = (masa derinliği + sıra arası boşluk)·cos(çatı eğimi); sıradan sıraya gölge yok'));
     return { pitch, mode: 'inplane', gcr: gcrOf(T.depth, T.depth + g), limitAngle: 0, notes, errors, footDepth, tilt };
   }
   const aisle = Math.max(0, fin(prm.minAisle) ?? 0);
@@ -144,13 +145,13 @@ export function rowPitch(prm, T) {
     if (!shade.ok) errors.push(...shade.errors); else { pitch = shade.pitch; notes.push(...shade.notes); }
   } else if (mode === 'gcr') {
     const g = fin(prm.gcr);
-    if (!(g > 0 && g <= 1)) errors.push('GCR 0…1 aralığında olmalı'); else pitch = T.depth / g;
+    if (!(g > 0 && g <= 1)) errors.push(t('GCR 0…1 aralığında olmalı')); else pitch = T.depth / g;
   } else {
     const p = fin(prm.pitch);
-    if (!(p > 0)) errors.push('Sıra adımı > 0 olmalı'); else pitch = p;
+    if (!(p > 0)) errors.push(t('Sıra adımı > 0 olmalı')); else pitch = p;
   }
   if (pitch != null && pitch < minPitch - 1e-9) {
-    notes.push(`Sıra adımı ${pitch.toFixed(2)} m, masa izdüşümü + en dar geçiş (${minPitch.toFixed(2)} m) altında — ${minPitch.toFixed(2)} m alındı`);
+    notes.push(t('Sıra adımı {pitch} m, masa izdüşümü + en dar geçiş ({minPitch} m) altında — {minPitch} m alındı', { pitch: pitch.toFixed(2), minPitch: minPitch.toFixed(2) }));
     pitch = minPitch;
   }
   return { pitch, mode, gcr: pitch ? gcrOf(T.depth, pitch) : null, limitAngle: pitch ? limitAngle(T.depth, tilt, pitch) : null, shade, notes, errors, footDepth, tilt };
@@ -166,14 +167,14 @@ export function layoutArray(prm0 = {}) {
   const prm = { ...LAYOUT_DEFAULTS, ...prm0 };
   const errors = [], notes = [];
   const boundary = cleanRing(prm.boundary);
-  if (boundary.length < 3) errors.push('Yerleşim sınırı en az 3 köşeli kapalı bir çokgen olmalı');
+  if (boundary.length < 3) errors.push(t('Yerleşim sınırı en az 3 köşeli kapalı bir çokgen olmalı'));
   const mod = prm.module || {};
-  if (!(+mod.length > 0 && +mod.width > 0)) errors.push('Modül boyutları (uzun ve kısa kenar, m) gerekli');
+  if (!(+mod.length > 0 && +mod.width > 0)) errors.push(t('Modül boyutları (uzun ve kısa kenar, m) gerekli'));
   if (errors.length) return { ok: false, errors, notes, tables: [], modules: [], rows: [], totals: null };
   const T = tableDims({ length: +mod.length, width: +mod.width }, prm.orient, prm.nCols, prm.nRows, Math.max(0, +prm.gapX || 0), Math.max(0, +prm.gapY || 0));
   const P = rowPitch(prm, T);
   notes.push(...P.notes);
-  if (P.errors.length || !(P.pitch > 0)) return { ok: false, errors: P.errors.length ? P.errors : ['Sıra adımı belirlenemedi'], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
+  if (P.errors.length || !(P.pitch > 0)) return { ok: false, errors: P.errors.length ? P.errors : [t('Sıra adımı belirlenemedi')], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
   const F = arrayFrame(fin(prm.azimuth) ?? 180, fin(prm.northDeg) ?? 90);
   const setback = Math.max(0, fin(prm.setback) ?? 0), clr = Math.max(0, fin(prm.clearance) ?? 0);
   const loc = (r) => r.map(F.toLocal);
@@ -273,7 +274,7 @@ export function layoutArray(prm0 = {}) {
   const Pmax = fin(mod.Pmax_W);
   const sizes = new Map();
   for (const t of tables) { const k = `${t.cols}×${t.lanes}`; sizes.set(k, (sizes.get(k) || 0) + 1); }
-  if (!nMod) notes.push('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün');
+  if (!nMod) notes.push(t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün'));
   return {
     ok: true, errors, notes,
     frame: { thetaU: F.thetaU, face: F.face, azimuth: fin(prm.azimuth) ?? 180, northDeg: fin(prm.northDeg) ?? 90 },

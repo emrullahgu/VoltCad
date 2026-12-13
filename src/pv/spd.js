@@ -15,12 +15,13 @@
 import { separationDistance, lpsClass } from '../lightning.js';
 import { spdOf, spdUpEff, UW_KV, SPD_LEAD_MAX, SPD_LEAD_KV_PER_M, PROT_CLAUSE } from '../net/protection.js';
 
+import { t } from '../i18n.js';
 export const SPD_REFS = {
-  dc: 'IEC 61643-32:2017 FV kurulumlarında SPD seçimi ve uygulaması; IEC 61643-31 (Ucpv, Iscpv) — madde no. doğrulanmalı',
-  type: 'IEC 61643-32 ve IEC 62305-3/-4: dış YKS var ve ayırma mesafesi sağlanmıyorsa Tip 1, aksi halde Tip 2 (doğrulanmalı)',
-  up: 'IEC 61643-32 — Up ≤ 0,8·Uw (≈ %20 pay; doğrulanmalı); bağlantı iletkeni düşümü IEC 60364-5-53 534.4 (doğrulanmalı)',
-  near: 'IEC 61643-32 / IEC 60364-7-712 712.534 — korunan donanıma uzaklık > 10 m ise ek SPD (doğrulanmalı)',
-  sep: 'IEC 62305-3:2010 6.3 ayırma mesafesi s = ki·(kc/km)·l (src/lightning.js)',
+  dc: t('IEC 61643-32:2017 FV kurulumlarında SPD seçimi ve uygulaması; IEC 61643-31 (Ucpv, Iscpv) — madde no. doğrulanmalı'),
+  type: t('IEC 61643-32 ve IEC 62305-3/-4: dış YKS var ve ayırma mesafesi sağlanmıyorsa Tip 1, aksi halde Tip 2 (doğrulanmalı)'),
+  up: t('IEC 61643-32 — Up ≤ 0,8·Uw (≈ %20 pay; doğrulanmalı); bağlantı iletkeni düşümü IEC 60364-5-53 534.4 (doğrulanmalı)'),
+  near: t('IEC 61643-32 / IEC 60364-7-712 712.534 — korunan donanıma uzaklık > 10 m ise ek SPD (doğrulanmalı)'),
+  sep: t('IEC 62305-3:2010 6.3 ayırma mesafesi s = ki·(kc/km)·l (src/lightning.js)'),
   ac: PROT_CLAUSE.spd,
   acNeed: PROT_CLAUSE.spdNeed,
   lead: PROT_CLAUSE.spdLead,
@@ -48,9 +49,9 @@ export function lpsSituation(o = {}) {
   const risk = o.risk && typeof o.risk === 'object' ? o.risk : null;
   const fromRisk = lps == null && risk?.required === true;
   if (fromRisk) lps = true;
-  const rs = fromRisk ? ` — YKS IEC 62305-2 risk analizinden (sınıf ${risk.cls || '—'})` : '';
+  const rs = fromRisk ? t(' — YKS IEC 62305-2 risk analizinden (sınıf {cls})', { cls: risk.cls || '—' }) : '';
   const manual = tri(o.sepKept);
-  if (lps !== true) return { lps, sepOk: null, s: null, dist: null, source: lps === false ? 'YKS yok' : 'YKS durumu bilinmiyor' };
+  if (lps !== true) return { lps, sepOk: null, s: null, dist: null, source: lps === false ? t('YKS yok') : t('YKS durumu bilinmiyor') };
   if (manual != null) return { lps, sepOk: manual, s: null, dist: null, source: 'elle' + rs, cls: risk?.cls ?? null };
   const sp = o.sep ? { ...o.sep } : (risk?.cls ? { cls: risk.cls } : null);
   if (sp && !lpsClass(sp.cls) && lpsClass(risk?.cls)) sp.cls = risk.cls;
@@ -58,15 +59,15 @@ export function lpsSituation(o = {}) {
     const r = separationDistance({ cls: sp.cls, kc: sp.kc, km: sp.km, l: sp.l, dist: sp.dist });
     if (r.ok) return { lps, sepOk: r.pass, s: r.s, dist: r.dist, source: 'IEC 62305-3 6.3 (YILDIRIM verisi)' + rs, cls: sp.cls };
   }
-  return { lps, sepOk: null, s: null, dist: null, source: 'ayırma mesafesi bilinmiyor' + rs, cls: sp?.cls ?? risk?.cls ?? null };
+  return { lps, sepOk: null, s: null, dist: null, source: t('ayırma mesafesi bilinmiyor{rs}', { rs }), cls: sp?.cls ?? risk?.cls ?? null };
 }
 
 /** Gerekli DC SPD tipi: {type: '1'|'2', reason} */
 export function requiredDcSpdType(sit = {}) {
-  if (sit.lps === true && sit.sepOk === true) return { type: '2', reason: 'YKS var; ayırma mesafesi sağlanıyor (dizi YKS ile doğrudan bağlı değil)' };
-  if (sit.lps === true && sit.sepOk === false) return { type: '1', reason: 'YKS var; ayırma mesafesi sağlanmıyor (kısmi yıldırım akımı FV devrelerine girer)' };
-  if (sit.lps === true) return { type: '1', reason: 'YKS var; ayırma mesafesi bilinmiyor — güvenli tarafta Tip 1' };
-  if (sit.lps === false) return { type: '2', reason: 'Dış YKS yok' };
+  if (sit.lps === true && sit.sepOk === true) return { type: '2', reason: t('YKS var; ayırma mesafesi sağlanıyor (dizi YKS ile doğrudan bağlı değil)') };
+  if (sit.lps === true && sit.sepOk === false) return { type: '1', reason: t('YKS var; ayırma mesafesi sağlanmıyor (kısmi yıldırım akımı FV devrelerine girer)') };
+  if (sit.lps === true) return { type: '1', reason: t('YKS var; ayırma mesafesi bilinmiyor — güvenli tarafta Tip 1') };
+  if (sit.lps === false) return { type: '2', reason: t('Dış YKS yok') };
   return { type: '2', reason: 'YKS durumu bilinmiyor — Tip 2 kabul edildi (YKS varsa denetleyin)' };
 }
 

@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Güneş konumu (Dalga 2e-8): saf, DOM'suz. src/light/sky.js (2d) henüz yok; araştırma belgesi §4.2/1 gereği
 // güneş konumu kısmı bu birimde öne çekildi. sky.js geldiğinde aynı imzalar oradan yeniden dışa aktarılabilir.
 // Belge: docs/features/pvlayout.md
@@ -31,16 +32,16 @@ export function julianDayFromParts(year, month, day, hour = 0, minute = 0, secon
 export const julianDayFromMs = (ms) => ms / 86400000 + 2440587.5;
 
 /** Zaman girdisi → Julian günü (UT) */
-export function toJulianDay(t) {
-  if (t instanceof Date) return julianDayFromMs(t.getTime());
-  if (typeof t === 'number') return julianDayFromMs(t);
-  if (t && typeof t === 'object' && Number.isFinite(t.jd)) return +t.jd;
-  if (t && typeof t === 'object') {
-    const { year, month = 1, day = 1, hour = 0, minute = 0, second = 0, tz = 0 } = t;
-    if (!Number.isFinite(+year)) throw new Error('Yıl eksik');
+export function toJulianDay(tm) {
+  if (tm instanceof Date) return julianDayFromMs(tm.getTime());
+  if (typeof tm === 'number') return julianDayFromMs(tm);
+  if (tm && typeof tm === 'object' && Number.isFinite(tm.jd)) return +tm.jd;
+  if (tm && typeof tm === 'object') {
+    const { year, month = 1, day = 1, hour = 0, minute = 0, second = 0, tz = 0 } = tm;
+    if (!Number.isFinite(+year)) throw new Error(t('Yıl eksik'));
     return julianDayFromParts(+year, +month, +day, +hour - +tz, +minute, +second);
   }
-  throw new Error('Geçersiz zaman girdisi');
+  throw new Error(t('Geçersiz zaman girdisi'));
 }
 
 /** Gök koordinatları (Meeus böl. 25, düşük doğruluk) — derece */

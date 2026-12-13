@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // GES iklim zinciri — geliş açısı değiştiricisi (IAM) (Dalga 3, pvweather). Saf, DOM'suz.
 // Belge: docs/features/pvweather.md
 //
@@ -25,7 +26,7 @@ export function iamAshrae(aoi, b = 0.05) {
 /** Martin-Ruiz IAM (direkt). a_r: açısal kayıp katsayısı, 0,16 tipik */
 export function iamMartinRuiz(aoi, a_r = 0.16) {
   if (!Number.isFinite(aoi)) return NaN;
-  if (!(a_r > 0)) throw new Error('Martin-Ruiz a_r > 0 olmalı');
+  if (!(a_r > 0)) throw new Error(t('Martin-Ruiz a_r > 0 olmalı'));
   if (Math.abs(aoi) >= 90) return 0;
   return (1 - Math.exp(-Math.cos(aoi * D2R) / a_r)) / (1 - Math.exp(-1 / a_r));
 }
