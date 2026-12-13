@@ -23,9 +23,10 @@ import {
 } from '../hatchassoc.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
+import { t, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString('tr-TR', { maximumFractionDigits: 6 });
+const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
 
 // ================================================================ kullanıcı desen kütüphanesi
@@ -53,34 +54,34 @@ const PREF_KEY = 'voltcad.hatch2';
 let prefs = {};
 try { prefs = JSON.parse(globalThis.localStorage?.getItem(PREF_KEY) || '{}') || {}; } catch { prefs = {}; }
 const persist = (k) => (v) => { prefs[k] = v; try { globalThis.localStorage?.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* yok say */ } };
-const realPos = (v) => { const x = +String(v).replace(',', '.'); if (!(x > 0) || !Number.isFinite(x)) throw new Error('Sıfırdan büyük bir sayı girin'); return x; };
-const real = (v) => { const x = +String(v).replace(',', '.'); if (!Number.isFinite(x)) throw new Error('Sayı girin'); return x; };
-const intIn = (lo, hi) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!Number.isFinite(x) || x < lo || x > hi) throw new Error(`${lo}–${hi} arası tam sayı girin`); return x; };
+const realPos = (v) => { const x = parseNum(String(v)); if (!(x > 0) || !Number.isFinite(x)) throw new Error(t('Sıfırdan büyük bir sayı girin')); return x; };
+const real = (v) => { const x = parseNum(String(v)); if (!Number.isFinite(x)) throw new Error(t('Sayı girin')); return x; };
+const intIn = (lo, hi) => (v) => { const x = Math.round(parseNum(String(v))); if (!Number.isFinite(x) || x < lo || x > hi) throw new Error(t('{lo}–{hi} arası tam sayı girin', { lo, hi })); return x; };
 /** AutoCAD renk metni "RGB 000,128,255" ↔ '#0080ff' */
 export function parseRgbText(v) {
   const s = String(v ?? '').trim();
   if (/^#?[0-9a-f]{6}$/i.test(s)) return '#' + s.replace('#', '').toLowerCase();
   const m = /^(?:RGB\s*[: ]?\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/i.exec(s);
   if (m && [m[1], m[2], m[3]].every((x) => +x <= 255)) return rgbArrToHex([+m[1], +m[2], +m[3]]);
-  throw new Error('Renk "RGB 000,128,255" ya da #0080ff biçiminde olmalı');
+  throw new Error(t('Renk "RGB 000,128,255" ya da #0080ff biçiminde olmalı'));
 }
 export const rgbText = (hex) => 'RGB ' + hexToRgbArr(hex).map((x) => String(x).padStart(3, '0')).join(',');
 const SV = [
-  ['HPNAME', 'string', 'ANSI31', 'Varsayılan tarama deseni (ad; SOLID, _USER)', (v) => { const k = String(v).trim().toUpperCase(); if (!k || (k !== '_USER' && !lookup(k))) throw new Error(`Desen bulunamadı: ${v}`); return k; }],
-  ['HPSCALE', 'real', 1, 'Tarama deseni ölçeği', realPos],
-  ['HPANG', 'real', 0, 'Tarama deseni açısı (derece)', real],
-  ['HPASSOC', 'int', 1, 'İlişkili tarama (1) / ilişkisiz (0)', intIn(0, 1)],
-  ['HPDOUBLE', 'int', 0, 'Kullanıcı tanımlı desende çift tarama (1)', intIn(0, 1)],
-  ['HPSPACE', 'real', 1, 'Kullanıcı tanımlı desen çizgi aralığı', realPos],
-  ['HPISLANDDETECTION', 'int', 1, 'Ada algılama: 0 Normal, 1 Dış, 2 Yok say', intIn(0, 2)],
-  ['HPSEPARATE', 'int', 0, 'Birden çok sınırda ayrı taramalar (1)', intIn(0, 1)],
-  ['GFNAME', 'int', 1, 'Gradyan: 1 Doğrusal … 9 Ters eğri', intIn(1, 9)],
-  ['GFANG', 'real', 0, 'Gradyan açısı (derece)', real],
-  ['GFSHIFT', 'int', 0, 'Gradyan kayması: 0 ortalanmış, 1 kaydırılmış', intIn(0, 1)],
-  ['GFCLRSTATE', 'int', 0, 'Gradyan: 0 iki renk, 1 tek renk', intIn(0, 1)],
-  ['GFCLR1', 'string', 'RGB 047,111,191', 'Gradyan 1. renk', (v) => rgbText(parseRgbText(v))],
-  ['GFCLR2', 'string', 'RGB 255,255,255', 'Gradyan 2. renk', (v) => rgbText(parseRgbText(v))],
-  ['GFCLRLUM', 'real', 1, 'Tek renkli gradyan tonu: 0 koyu (siyah) … 1 açık (beyaz)', (v) => { const x = real(v); if (x < 0 || x > 1) throw new Error('0–1 arası değer girin'); return x; }],
+  ['HPNAME', 'string', 'ANSI31', t('Varsayılan tarama deseni (ad; SOLID, _USER)'), (v) => { const k = String(v).trim().toUpperCase(); if (!k || (k !== '_USER' && !lookup(k))) throw new Error(t('Desen bulunamadı: {v}', { v })); return k; }],
+  ['HPSCALE', 'real', 1, t('Tarama deseni ölçeği'), realPos],
+  ['HPANG', 'real', 0, t('Tarama deseni açısı (derece)'), real],
+  ['HPASSOC', 'int', 1, t('İlişkili tarama (1) / ilişkisiz (0)'), intIn(0, 1)],
+  ['HPDOUBLE', 'int', 0, t('Kullanıcı tanımlı desende çift tarama (1)'), intIn(0, 1)],
+  ['HPSPACE', 'real', 1, t('Kullanıcı tanımlı desen çizgi aralığı'), realPos],
+  ['HPISLANDDETECTION', 'int', 1, t('Ada algılama: 0 Normal, 1 Dış, 2 Yok say'), intIn(0, 2)],
+  ['HPSEPARATE', 'int', 0, t('Birden çok sınırda ayrı taramalar (1)'), intIn(0, 1)],
+  ['GFNAME', 'int', 1, t('Gradyan: 1 Doğrusal … 9 Ters eğri'), intIn(1, 9)],
+  ['GFANG', 'real', 0, t('Gradyan açısı (derece)'), real],
+  ['GFSHIFT', 'int', 0, t('Gradyan kayması: 0 ortalanmış, 1 kaydırılmış'), intIn(0, 1)],
+  ['GFCLRSTATE', 'int', 0, t('Gradyan: 0 iki renk, 1 tek renk'), intIn(0, 1)],
+  ['GFCLR1', 'string', 'RGB 047,111,191', t('Gradyan 1. renk'), (v) => rgbText(parseRgbText(v))],
+  ['GFCLR2', 'string', 'RGB 255,255,255', t('Gradyan 2. renk'), (v) => rgbText(parseRgbText(v))],
+  ['GFCLRLUM', 'real', 1, t('Tek renkli gradyan tonu: 0 koyu (siyah) … 1 açık (beyaz)'), (v) => { const x = real(v); if (x < 0 || x > 1) throw new Error(t('0–1 arası değer girin')); return x; }],
 ];
 for (const [name, type, init, desc, normalize] of SV) {
   let v0 = init;
@@ -284,7 +285,7 @@ function drawPatternPreview(cv, S) {
     const gp = gradientPaint(ring, { ...g, angle: -g.angle });
     if (!gp) return;
     const cg = gp.type === 'linear' ? ctx.createLinearGradient(gp.x0, gp.y0, gp.x1, gp.y1) : ctx.createRadialGradient(gp.cx, gp.cy, 0, gp.cx, gp.cy, gp.r);
-    for (const [t, c] of gp.stops) cg.addColorStop(Math.min(1, Math.max(0, t)), rgbArrToHex(c));
+    for (const [tl, c] of gp.stops) cg.addColorStop(Math.min(1, Math.max(0, tl)), rgbArrToHex(c));
     ctx.fillStyle = cg; ctx.fillRect(0, 0, W, H);
     return;
   }
@@ -300,9 +301,9 @@ function drawPatternPreview(cv, S) {
 
 // ================================================================ iletişim kutusu
 const DRAWN = '__DRAWING__'; // desen listesinde "çizimdeki tanım" seçeneği
-const KIND_LABELS = { pattern: 'Desen (öntanımlı / .PAT)', user: 'Kullanıcı tanımlı (aralık)', solid: 'Dolu (SOLID)', gradient: 'Gradyan' };
-const ORIGIN_LABELS = { current: 'Geçerli orijin (0,0)', bl: 'Sınır sol alt', br: 'Sınır sağ alt', tl: 'Sınır sol üst', tr: 'Sınır sağ üst', c: 'Sınır merkezi', xy: 'Belirtilen nokta (X, Y)' };
-const STYLE_LABELS = ['Normal (çift-tek: adalar boş)', 'Dış (yalnız en dış alan)', 'Yok say (adalar taranır)'];
+const KIND_LABELS = { pattern: t('Desen (öntanımlı / .PAT)'), user: t('Kullanıcı tanımlı (aralık)'), solid: t('Dolu (SOLID)'), gradient: t('Gradyan') };
+const ORIGIN_LABELS = { current: t('Geçerli orijin (0,0)'), bl: t('Sınır sol alt'), br: t('Sınır sağ alt'), tl: t('Sınır sol üst'), tr: t('Sınır sağ üst'), c: t('Sınır merkezi'), xy: t('Belirtilen nokta (X, Y)') };
+const STYLE_LABELS = [t('Normal (çift-tek: adalar boş)'), t('Dış (yalnız en dış alan)'), t('Yok say (adalar taranır)')];
 
 /**
  * Tarama iletişim kutusu (HATCH, GRADIENT, HATCHEDIT ortak).
@@ -324,24 +325,24 @@ export function hatchDialog(init, o = {}) {
     const patOpts = () => {
       const groups = [];
       const mk = (name, label) => h('option', { value: name, selected: !S.unknown && name === S.patternName }, label);
-      groups.push(h('optgroup', { label: 'Yerleşik (VoltCAD)' }, ...[...BUILTIN_PATTERNS.values()].filter((p) => p.name !== 'SOLID').map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
-      if (userPatterns.size) groups.push(h('optgroup', { label: 'Yüklenen (.PAT)' }, ...[...userPatterns.values()].map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
-      if (S.unknown) groups.unshift(h('optgroup', { label: 'Çizimden' }, h('option', { value: DRAWN, selected: S.patternName === S.unknown.name }, `${S.unknown.name} (çizimdeki tanım)`)));
+      groups.push(h('optgroup', { label: t('Yerleşik (VoltCAD)') }, ...[...BUILTIN_PATTERNS.values()].filter((p) => p.name !== 'SOLID').map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
+      if (userPatterns.size) groups.push(h('optgroup', { label: t('Yüklenen (.PAT)') }, ...[...userPatterns.values()].map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
+      if (S.unknown) groups.unshift(h('optgroup', { label: t('Çizimden') }, h('option', { value: DRAWN, selected: S.patternName === S.unknown.name }, t('{name} (çizimdeki tanım)', { name: S.unknown.name }))));
       return groups;
     };
     const pat = h('select', {}, ...patOpts());
     const scale = num(S.kind === 'user' ? S.scale ?? S.spacing : S.scale, { min: '0' });
     const angle = num(S.angle || 0);
     const dbl = h('input', { type: 'checkbox', checked: !!S.double, style: 'width:auto' });
-    const scaleLbl = h('span', {}, 'Ölçek');
+    const scaleLbl = h('span', {}, t('Ölçek'));
     const inchChk = h('input', { type: 'checkbox', style: 'width:auto' });
     const loadBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => {
       const r = await loadPatFile({ inch: inchChk.checked }); // iletişim kutusu açıkken ikinci diyalog açılmaz (tek #dlg)
       if (r?.added?.length) { S.patternName = r.added[0]; pat.replaceChildren(...patOpts()); pat.value = r.added[0]; upd(); }
-    } }, '.PAT yükle…');
-    const addLibBtn = S.unknown ? h('button', { class: 'btn small', type: 'button', title: 'Çizimdeki deseni kullanıcı kütüphanesine ekler', onclick: () => {
-      userPatterns.set(S.unknown.name, S.unknown); saveLib(); H.toast?.(`${S.unknown.name} kütüphaneye eklendi`); addLibBtn.disabled = true;
-    } }, 'Kütüphaneye ekle') : null;
+    } }, t('.PAT yükle…'));
+    const addLibBtn = S.unknown ? h('button', { class: 'btn small', type: 'button', title: t('Çizimdeki deseni kullanıcı kütüphanesine ekler'), onclick: () => {
+      userPatterns.set(S.unknown.name, S.unknown); saveLib(); H.toast?.(t('{name} kütüphaneye eklendi', { name: S.unknown.name })); addLibBtn.disabled = true;
+    } }, t('Kütüphaneye ekle')) : null;
     // gradyan
     const G = S.gradient;
     const gname = sel(GRADIENT_LABELS, G.name);
@@ -358,15 +359,15 @@ export function hatchDialog(init, o = {}) {
     const assoc = h('input', { type: 'checkbox', checked: !!S.assoc, style: 'width:auto' });
     const sep = h('input', { type: 'checkbox', checked: !!S.separate, style: 'width:auto' });
     const cv = h('canvas', { width: 180, height: 110, style: 'border:1px solid #888;border-radius:4px;display:block' });
-    const secPat = h('div', {}, h('div', { class: 'row' }, h('label', {}, 'Desen', pat), h('div', { style: 'display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap' }, loadBtn, h('label', { class: 'chk', title: 'acad.pat türü inç desen: uzunluklar 25,4 ile çarpılır' }, inchChk, ' İnç → mm'), addLibBtn)));
-    const secUser = h('label', { class: 'chk' }, dbl, ' Çift (90° ikinci aile)');
-    const secPU = h('div', {}, h('div', { class: 'row' }, h('label', {}, scaleLbl, scale), h('label', {}, 'Açı (°)', angle)));
+    const secPat = h('div', {}, h('div', { class: 'row' }, h('label', {}, t('Desen'), pat), h('div', { style: 'display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap' }, loadBtn, h('label', { class: 'chk', title: t('acad.pat türü inç desen: uzunluklar 25,4 ile çarpılır') }, inchChk, t(' İnç → mm')), addLibBtn)));
+    const secUser = h('label', { class: 'chk' }, dbl, t(' Çift (90° ikinci aile)'));
+    const secPU = h('div', {}, h('div', { class: 'row' }, h('label', {}, scaleLbl, scale), h('label', {}, t('Açı (°)'), angle)));
     const secGrad = h('div', {},
-      h('div', { class: 'row' }, h('label', {}, 'Gradyan', gname), h('label', {}, 'Açı (°)', gang)),
-      h('div', { class: 'row' }, h('label', {}, '1. renk', c1), h('label', {}, '2. renk', c2), h('label', { class: 'chk' }, one, ' Tek renk')),
-      h('div', { class: 'row' }, h('label', {}, 'Ton (tek renk: koyu ↔ açık)', tint), h('label', { class: 'chk' }, cent, ' Ortalanmış')));
-    const xyRow = h('div', { class: 'row' }, h('label', {}, 'Orijin X', ox), h('label', {}, 'Orijin Y', oy));
-    const secOrigin = h('div', {}, h('label', {}, 'Desen orijini', om), xyRow);
+      h('div', { class: 'row' }, h('label', {}, t('Gradyan'), gname), h('label', {}, t('Açı (°)'), gang)),
+      h('div', { class: 'row' }, h('label', {}, t('1. renk'), c1), h('label', {}, t('2. renk'), c2), h('label', { class: 'chk' }, one, t(' Tek renk'))),
+      h('div', { class: 'row' }, h('label', {}, t('Ton (tek renk: koyu ↔ açık)'), tint), h('label', { class: 'chk' }, cent, t(' Ortalanmış'))));
+    const xyRow = h('div', { class: 'row' }, h('label', {}, t('Orijin X'), ox), h('label', {}, t('Orijin Y'), oy));
+    const secOrigin = h('div', {}, h('label', {}, t('Desen orijini'), om), xyRow);
     const read = () => {
       S.kind = kind.value;
       if (pat.value === DRAWN && S.unknown) { S.patternName = S.unknown.name; S.patternObj = S.unknown; } else { S.patternName = pat.value; S.patternObj = null; }
@@ -384,7 +385,7 @@ export function hatchDialog(init, o = {}) {
       secGrad.style.display = k === 'gradient' ? '' : 'none';
       secOrigin.style.display = k === 'pattern' || k === 'user' ? '' : 'none';
       xyRow.style.display = om.value === 'xy' ? '' : 'none';
-      scaleLbl.textContent = k === 'user' ? 'Çizgi aralığı' : 'Ölçek';
+      scaleLbl.textContent = k === 'user' ? t('Çizgi aralığı') : t('Ölçek');
       c2.disabled = one.checked; tint.disabled = !one.checked;
       if (one.checked) c2.value = rgbArrToHex(tintColor(hexToRgbArr(c1.value), +tint.value));
       try { drawPatternPreview(cv, S); } catch { /* önizleme yok */ }
@@ -392,18 +393,18 @@ export function hatchDialog(init, o = {}) {
     for (const el of [kind, pat, scale, angle, dbl, gname, c1, c2, one, tint, gang, cent, om, ox, oy, style, assoc, sep]) { el.addEventListener('input', upd); el.addEventListener('change', upd); }
     const ok = () => {
       read();
-      if (S.kind === 'pattern' && !S.patternObj && !lookup(S.patternName)) { H.toast?.('Desen bulunamadı', true); return; }
+      if (S.kind === 'pattern' && !S.patternObj && !lookup(S.patternName)) { H.toast?.(t('Desen bulunamadı'), true); return; }
       const out = { ...S, pattern: S.kind === 'gradient' ? S.gradient.name : S.kind === 'solid' ? 'SOLID' : S.kind === 'user' ? '_USER' : S.patternName };
       resolve(out); close();
     };
-    f.append(h('h2', {}, o.title || 'Tarama ve gradyan'),
+    f.append(h('h2', {}, o.title || t('Tarama ve gradyan')),
       h('div', { style: 'display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap' },
-        h('div', { style: 'flex:1;min-width:260px' }, h('label', {}, 'Tür', kind), secPat, secPU, secUser, secGrad, secOrigin,
-          h('label', {}, 'Ada algılama', style),
-          h('div', { class: 'row' }, h('label', { class: 'chk', title: 'Sınır nesnesi değişince tarama güncellenir' }, assoc, ' İlişkili'),
-            h('label', { class: 'chk', title: o.edit ? 'Her dış sınır (adalarıyla) ayrı tarama olur' : 'Seçilen her sınır ayrı tarama olur' }, sep, ' Ayrı taramalar'))),
-        h('div', {}, cv, h('p', { class: 'muted', style: 'max-width:180px;font-size:11px' }, 'Önizleme ölçek 1, mm. DXF 2004 kaydında HATCH (desen çizgileri, gradyan 450–470) olarak yazılır.'))),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, o.ok || 'Tamam')));
+        h('div', { style: 'flex:1;min-width:260px' }, h('label', {}, t('Tür'), kind), secPat, secPU, secUser, secGrad, secOrigin,
+          h('label', {}, t('Ada algılama'), style),
+          h('div', { class: 'row' }, h('label', { class: 'chk', title: t('Sınır nesnesi değişince tarama güncellenir') }, assoc, t(' İlişkili')),
+            h('label', { class: 'chk', title: o.edit ? t('Her dış sınır (adalarıyla) ayrı tarama olur') : t('Seçilen her sınır ayrı tarama olur') }, sep, t(' Ayrı taramalar')))),
+        h('div', {}, cv, h('p', { class: 'muted', style: 'max-width:180px;font-size:11px' }, t('Önizleme ölçek 1, mm. DXF 2004 kaydında HATCH (desen çizgileri, gradyan 450–470) olarak yazılır.')))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, o.ok || t('Tamam'))));
     upd();
   });
 }
@@ -417,10 +418,10 @@ async function loadPatFile({ inch } = {}) {
     i.click();
   });
   if (!file) return null;
-  if (inch === undefined) inch = await H.confirm?.('Desen birimi', `${file.name}: desen uzunlukları inç ise (acad.pat türü) 25,4 ile çarpılarak mm'ye çevrilsin mi? (mm desenler için Vazgeç)`, 'İnç → mm');
+  if (inch === undefined) inch = await H.confirm?.(t('Desen birimi'), t('{name}: desen uzunlukları inç ise (acad.pat türü) 25,4 ile çarpılarak mm\'ye çevrilsin mi? (mm desenler için Vazgeç)', { name: file.name }), t('İnç → mm'));
   const r = addPatText(file.text, inch ? 25.4 : 1);
-  if (r.added.length) H.toast?.(`${r.added.length} desen yüklendi: ${r.added.slice(0, 8).join(', ')}${r.added.length > 8 ? '…' : ''}${r.errors.length ? ` — ${r.errors.length} satır atlandı` : ''}`);
-  else H.toast?.(`Desen yüklenemedi${r.errors.length ? ': ' + r.errors[0].msg : ''}`, true);
+  if (r.added.length) H.toast?.(t('{n} desen yüklendi: {v}{v2}{v3}', { n: r.added.length, v: r.added.slice(0, 8).join(', '), v2: r.added.length > 8 ? '…' : '', v3: r.errors.length ? t(' — {n} satır atlandı', { n: r.errors.length }) : '' }));
+  else H.toast?.(t('Desen yüklenemedi{v}', { v: r.errors.length ? ': ' + r.errors[0].msg : '' }), true);
   return r;
 }
 
@@ -435,12 +436,12 @@ registerAction('gradient', (ed) => { nextKind = 'gradient'; ed.run('HATCH'); });
 registerCommand(['HATCHEDIT', 'HE', 'TARADUZENLE', 'TARADÜZENLE'], 'hatchedit');
 registerTool('hatchedit', (ed) => {
   const pre = [...ed.sel].filter((id) => ed.doc.items.get(id)?.e?.type === 'HATCH');
-  if (pre.length) { queueMicrotask(() => hatchEdit(ed, pre)); return { prompt: 'TARAMA DÜZENLE', finish() { ed.finishTool(); } }; }
+  if (pre.length) { queueMicrotask(() => hatchEdit(ed, pre)); return { prompt: t('TARAMA DÜZENLE'), finish() { ed.finishTool(); } }; }
   return {
-    prompt: 'TARAMA DÜZENLE — Tarama nesnesini seçin',
+    prompt: t('TARAMA DÜZENLE — Tarama nesnesini seçin'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type === 'HATCH');
-      if (id == null) { ed.app.message('Tarama bulunamadı', true); return; }
+      if (id == null) { ed.app.message(t('Tarama bulunamadı'), true); return; }
       ed.finishTool();
       hatchEdit(ed, [id]);
     },
@@ -456,7 +457,7 @@ export async function hatchEdit(ed, ids) {
   ed.sel.clear(); for (const it of its) ed.sel.add(it.id); ed.selectionChanged();
   const cur = hatchSettingsOf(its[0].e, [userPatterns]);
   const init = { ...cur, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: cur.origin || { x: 0, y: 0 }, separate: false };
-  const S = await hatchDialog(init, { title: `Taramayı düzenle${its.length > 1 ? ` (${its.length})` : ''}`, ok: 'Uygula', edit: true });
+  const S = await hatchDialog(init, { title: t('Taramayı düzenle{v}', { v: its.length > 1 ? ` (${its.length})` : '' }), ok: t('Uygula'), edit: true });
   if (!S) return;
   const changes = [];
   let sepN = 0, reN = 0, reFail = 0;
@@ -473,67 +474,67 @@ export async function hatchEdit(ed, ids) {
       sepN++;
     } else changes.push({ id: it.id, before: clone(it.e), after });
   }
-  doc.commit(`Tarama düzenle${S.separate ? ' (ayrı)' : ''}`, changes);
+  doc.commit(t('Tarama düzenle{v}', { v: S.separate ? t(' (ayrı)') : '' }), changes);
   remember(S);
   ed.sel.clear(); ed.selectionChanged();
-  msg(`${its.length} tarama düzenlendi${sepN ? ` — ${sepN} tarama ayrı taramalara bölündü` : ''}${reN ? ` — ${reN} tarama yeniden ilişkilendirildi` : ''}${reFail ? ` — ${reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)` : ''}`);
+  msg(t('{n} tarama düzenlendi{v}{v2}{v3}', { n: its.length, v: sepN ? t(' — {sepN} tarama ayrı taramalara bölündü', { sepN }) : '', v2: reN ? t(' — {reN} tarama yeniden ilişkilendirildi', { reN }) : '', v3: reFail ? t(' — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)', { reFail }) : '' }));
 }
 
 // ---------------- yol boyunca tarama ----------------
 registerCommand(['HATCHPATH', 'TARAYOL', 'YOLTARA', 'YOLBOYUNCATARA'], 'hatchpath');
 const PATH_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
 const pathState = { width: null, just: 'C' };
-const JUST_LABEL = { C: 'Orta', L: 'Sol', R: 'Sağ' };
+const JUST_LABEL = { C: t('Orta'), L: t('Sol'), R: t('Sağ') };
 registerTool('hatchpath', (ed) => {
   if (!(pathState.width > 0)) pathState.width = +((40 / (ed.r?.view?.s || 1))).toPrecision(2) || 1;
-  const t = {
+  const tool = {
     phase: 'pick', made: 0,
     prompt: '',
     refresh() {
-      t.prompt = t.phase === 'width' ? `Şerit genişliği <${fmtNum(pathState.width)}>:`
-        : `YOL BOYUNCA TARAMA (genişlik ${fmtNum(pathState.width)}, hizalama ${JUST_LABEL[pathState.just]}) — Yol nesnesini seçin <Bitir> · G/W=Genişlik H/J=Hizalama (O/C, S/L, SA/R)`;
-      ed.setPrompt(t.prompt);
+      tool.prompt = tool.phase === 'width' ? t('Şerit genişliği <{width}>:', { width: fmtNum(pathState.width) })
+        : t('YOL BOYUNCA TARAMA (genişlik {width}, hizalama {v}) — Yol nesnesini seçin <Bitir> · G/W=Genişlik H/J=Hizalama (O/C, S/L, SA/R)', { width: fmtNum(pathState.width), v: JUST_LABEL[pathState.just] });
+      ed.setPrompt(tool.prompt);
     },
     onValue(s) {
       const v = s.trim().toUpperCase();
-      if (t.phase === 'width') {
-        const x = +v.replace(',', '.');
-        if (!(x > 0)) { ed.app.message('Sıfırdan büyük genişlik girin', true); return true; }
-        pathState.width = x; t.phase = 'pick'; t.refresh(); return true;
+      if (tool.phase === 'width') {
+        const x = parseNum(v);
+        if (!(x > 0)) { ed.app.message(t('Sıfırdan büyük genişlik girin'), true); return true; }
+        pathState.width = x; tool.phase = 'pick'; tool.refresh(); return true;
       }
-      if (v === 'G' || v === 'W') { t.phase = 'width'; t.refresh(); return true; }
+      if (v === 'G' || v === 'W') { tool.phase = 'width'; tool.refresh(); return true; }
       const wm = /^[GW]\s*([\d.,]+)$/.exec(v);
-      if (wm) { const x = +wm[1].replace(',', '.'); if (x > 0) { pathState.width = x; t.refresh(); return true; } }
-      if (v === 'H' || v === 'J') { pathState.just = pathState.just === 'C' ? 'L' : pathState.just === 'L' ? 'R' : 'C'; t.refresh(); return true; }
+      if (wm) { const x = parseNum(wm[1]); if (x > 0) { pathState.width = x; tool.refresh(); return true; } }
+      if (v === 'H' || v === 'J') { pathState.just = pathState.just === 'C' ? 'L' : pathState.just === 'L' ? 'R' : 'C'; tool.refresh(); return true; }
       const jm = { O: 'C', C: 'C', ORTA: 'C', S: 'L', L: 'L', SOL: 'L', SA: 'R', R: 'R', SAG: 'R', 'SAĞ': 'R' }[v];
-      if (jm) { pathState.just = jm; t.refresh(); return true; }
+      if (jm) { pathState.just = jm; tool.refresh(); return true; }
       return false;
     },
     async onPoint(p) {
-      if (t.phase !== 'pick' || t.busy) return;
+      if (tool.phase !== 'pick' || tool.busy) return;
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => PATH_TYPES.includes(it?.e?.type));
-      if (id == null) { ed.app.message('Yol nesnesi bulunamadı (çizgi, yay, polyline, daire, elips, spline)', true); return; }
+      if (id == null) { ed.app.message(t('Yol nesnesi bulunamadı (çizgi, yay, polyline, daire, elips, spline)'), true); return; }
       const src = ed.doc.items.get(id).e;
       const paths = stripPaths(src, pathState.width, pathState.just);
-      if (!paths?.length) { ed.app.message('Bu yol için şerit kurulamadı', true); return; }
-      t.busy = true;
+      if (!paths?.length) { ed.app.message(t('Bu yol için şerit kurulamadı'), true); return; }
+      tool.busy = true;
       let S;
-      try { S = t.settings || await hatchDialog({ ...defaults(), separate: false }, { title: 'Yol boyunca tarama — desen', ok: 'Tara' }); } finally { t.busy = false; }
-      if (!S) { t.refresh(); return; }
-      t.settings = S; // aynı komutta sonraki yollar aynı ayarlarla
+      try { S = tool.settings || await hatchDialog({ ...defaults(), separate: false }, { title: t('Yol boyunca tarama — desen'), ok: t('Tara') }); } finally { tool.busy = false; }
+      if (!S) { tool.refresh(); return; }
+      tool.settings = S; // aynı komutta sonraki yollar aynı ayarlarla
       const e = { ...ed.newEntityProps(), ...fieldsFor(S, paths) };
       if (S.assoc && src.uid) e._hassoc = { v: 1, p: src.uid, w: pathState.width, j: pathState.just };
       else e.associativity = 0;
-      ed.doc.addEntities('Yol boyunca tarama', [e]);
+      ed.doc.addEntities(t('Yol boyunca tarama'), [e]);
       remember(S);
-      t.made++;
-      ed.app.message(`Yol boyunca tarama eklendi (${fmtNum(pathState.width)} genişlik)${e._hassoc ? ' — yola ilişkili' : ''}`);
-      t.refresh();
+      tool.made++;
+      ed.app.message(t('Yol boyunca tarama eklendi ({width} genişlik){v}', { width: fmtNum(pathState.width), v: e._hassoc ? t(' — yola ilişkili') : '' }));
+      tool.refresh();
     },
-    finish() { ed.finishTool(t.made ? `${t.made} şerit tarama eklendi` : undefined); },
+    finish() { ed.finishTool(tool.made ? t('{made} şerit tarama eklendi', { made: tool.made }) : undefined); },
   };
-  t.refresh();
-  return t;
+  tool.refresh();
+  return tool;
 });
 
 // ---------------- .PAT kütüphanesi ----------------
@@ -543,26 +544,26 @@ registerCommand(['PATSAVE', 'DESENKAYDET'], 'patsave');
 registerAction('patsave', async () => {
   const H = getHost();
   const list = userPatterns.size ? [...userPatterns.values()] : [...BUILTIN_PATTERNS.values()];
-  await H.saveBlob(userPatterns.size ? 'voltcad-kullanici.pat' : 'voltcad.pat', formatPat(list), 'text/plain', [{ name: 'Tarama deseni', extensions: ['pat'] }]);
+  await H.saveBlob(userPatterns.size ? 'voltcad-kullanici.pat' : 'voltcad.pat', formatPat(list), 'text/plain', [{ name: t('Tarama deseni'), extensions: ['pat'] }]);
 });
-registerMenuItem({ label: 'Tarama / gradyan…', kbd: 'HATCH', run: () => getHost().editor.run('HATCH') });
-registerMenuItem({ label: 'Taramayı düzenle', kbd: 'HATCHEDIT', run: () => getHost().editor.run('HATCHEDIT') });
-registerMenuItem({ label: 'Yol boyunca tarama', kbd: 'HATCHPATH', run: () => getHost().editor.run('HATCHPATH') });
-registerMenuItem({ label: '.PAT desen yükle…', kbd: 'PATLOAD', run: () => loadPatFile() });
+registerMenuItem({ label: t('Tarama / gradyan…'), kbd: 'HATCH', run: () => getHost().editor.run('HATCH') });
+registerMenuItem({ label: t('Taramayı düzenle'), kbd: 'HATCHEDIT', run: () => getHost().editor.run('HATCHEDIT') });
+registerMenuItem({ label: t('Yol boyunca tarama'), kbd: 'HATCHPATH', run: () => getHost().editor.run('HATCHPATH') });
+registerMenuItem({ label: t('.PAT desen yükle…'), kbd: 'PATLOAD', run: () => loadPatFile() });
 
 // ================================================================ ilişkili tarama kancaları
 registerTxHook({
   before: (doc, changes) => assocBeforeCommit(doc, changes),
   after: (doc, changes) => assocAfterCommit(doc, changes, {
     find: (d, x, y, o) => findRegionAt(d, x, y, o),
-    onLost: (n, reasons) => msg(`${n} taramanın ilişkisi kaldırıldı (${[...new Set(reasons)].join(', ')})`),
+    onLost: (n, reasons) => msg(t('{n} taramanın ilişkisi kaldırıldı ({v})', { n, v: [...new Set(reasons)].join(', ') })),
   }),
 });
 
 // DXF 2004: ilişki kaydı ve desen orijini VOLTCAD XDATA'sında (AutoCAD için tarama ilişkisizdir: DXF 71 = 0)
-ASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: 'İlişkili tarama', get: (e) => assocXdataPart(e, k), set: (e, v) => assocXdataSet(e, k, v) }));
+ASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('İlişkili tarama'), get: (e) => assocXdataPart(e, k), set: (e, v) => assocXdataSet(e, k, v) }));
 registerXdataField({
-  key: '_hatchOpt', label: 'Tarama orijini',
+  key: '_hatchOpt', label: t('Tarama orijini'),
   get: (e) => (e?.type === 'HATCH' && (e._hatchOrigin || e.patternDouble) ? JSON.stringify({ ...(e._hatchOrigin ? { o: [e._hatchOrigin.x, e._hatchOrigin.y] } : {}), ...(e.patternDouble ? { d: 1 } : {}) }) : undefined),
   set: (e, v) => { try { const o = JSON.parse(v); if (Array.isArray(o.o) && o.o.every(Number.isFinite)) e._hatchOrigin = { x: o.o[0], y: o.o[1] }; if (o.d) e.patternDouble = true; } catch { /* yok say */ } },
 });
@@ -576,7 +577,7 @@ registerInit((H) => {
     const d = defaults();
     if (!(prefs.HPSCALE > 0) && scale > 0) d.scale = scale; // ilk kullanımda görünüme göre önerilen ölçek
     if (nextKind) { d.kind = nextKind; nextKind = null; }
-    return hatchDialog(d, { title: d.kind === 'gradient' ? 'Gradyan dolgu' : 'Tarama ve gradyan', ok: 'Tara' });
+    return hatchDialog(d, { title: d.kind === 'gradient' ? t('Gradyan dolgu') : t('Tarama ve gradyan'), ok: t('Tara') });
   };
   // çift tık: tarama → HATCHEDIT
   const prevEdit = app.editEntity;
@@ -587,13 +588,13 @@ registerInit((H) => {
   };
   // HATCH istem seçenekleri: AS (ilişkili), AD (ada algılama); diğerleri (T boşluk toleransı) önceki işleyiciye
   const prev = registry.toolOptions?.hatch;
-  const hint = (ed, tool) => ` · AS=İlişkili (${getSysvar('HPASSOC', 1) ? 'Evet' : 'Hayır'}) AD=Ada (${['Normal', 'Dış', 'Yok say'][getSysvar('HPISLANDDETECTION', 1)]})${prev?.hint?.(ed, tool) ?? ''}`;
+  const hint = (ed, tool) => t(' · AS=İlişkili ({assoc}) AD=Ada ({island}){more}', { assoc: getSysvar('HPASSOC', 1) ? t('Evet') : t('Hayır'), island: [t('Normal'), t('Dış'), t('Yok say')][getSysvar('HPISLANDDETECTION', 1)], more: prev?.hint?.(ed, tool) ?? '' });
   registry.toolOptions.hatch = {
     hint,
     onValue: (ed, s, tool) => {
       const v = String(s).trim().toUpperCase();
-      if (v === 'AS') { setSysvar('HPASSOC', getSysvar('HPASSOC', 1) ? 0 : 1); ed.app.message(`İlişkili tarama: ${getSysvar('HPASSOC') ? 'Evet' : 'Hayır'}`); repaint(ed, tool, prev); return true; }
-      if (v === 'AD') { setSysvar('HPISLANDDETECTION', (getSysvar('HPISLANDDETECTION', 1) + 1) % 3); ed.app.message(`Ada algılama: ${STYLE_LABELS[getSysvar('HPISLANDDETECTION')]}`); repaint(ed, tool, prev); return true; }
+      if (v === 'AS') { setSysvar('HPASSOC', getSysvar('HPASSOC', 1) ? 0 : 1); ed.app.message(t('İlişkili tarama: {v}', { v: getSysvar('HPASSOC') ? t('Evet') : t('Hayır') })); repaint(ed, tool, prev); return true; }
+      if (v === 'AD') { setSysvar('HPISLANDDETECTION', (getSysvar('HPISLANDDETECTION', 1) + 1) % 3); ed.app.message(t('Ada algılama: {v}', { v: STYLE_LABELS[getSysvar('HPISLANDDETECTION')] })); repaint(ed, tool, prev); return true; }
       return !!prev?.onValue?.(ed, s, tool);
     },
     onEnter: (ed, tool) => !!prev?.onEnter?.(ed, tool),
