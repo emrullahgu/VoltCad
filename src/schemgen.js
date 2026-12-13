@@ -36,6 +36,7 @@ import { POT_BLOCK } from './schemnet.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
 import { builtinMacros, BUS, BUS_NAMES } from './schemgen-macros.js';
+import { t, tOut } from './i18n.js';
 
 export const SG_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
@@ -46,9 +47,9 @@ export const PAGE = Object.freeze({
 export const ANTET_LAYER = 'VC-SEMA-ANTET';
 export const WIRE_LAYER = 'E-KUMANDA';
 /** Yol verme türleri */
-export const STARTS = Object.freeze({ dol: 'Doğrudan (DOL)', yd: 'Yıldız / üçgen', vfd: 'Frekans dönüştürücü', feeder: 'Besleme / genel', skip: 'Üretme' });
+export const STARTS = Object.freeze({ dol: t('Doğrudan (DOL)'), yd: t('Yıldız / üçgen'), vfd: t('Frekans dönüştürücü'), feeder: t('Besleme / genel'), skip: t('Üretme') });
 /** Yük türleri (pano projesi devre türleri + motor alt türleri) */
-export const LOADS = Object.freeze({ motor: 'Motor', pompa: 'Pompa', fan: 'Fan', aydinlatma: 'Aydınlatma', priz: 'Priz', diger: 'Diğer güç / ısıtma', besleme: 'Besleme (tali pano)' });
+export const LOADS = Object.freeze({ motor: t('Motor'), pompa: t('Pompa'), fan: t('Fan'), aydinlatma: t('Aydınlatma'), priz: t('Priz'), diger: t('Diğer güç / ısıtma'), besleme: t('Besleme (tali pano)') });
 const MOTOR_LOADS = ['motor', 'pompa', 'fan'];
 
 /**
@@ -59,11 +60,11 @@ const MOTOR_LOADS = ['motor', 'pompa', 'fan'];
  *   when: {load?: [tür…], pMin?: kW (hariç: P > pMin), pMax?: kW (dahil: P ≤ pMax), vfd?: boolean}
  */
 export const DEFAULT_RULES = Object.freeze([
-  { id: 'surucu', label: 'Sürücü istenen motor', when: { load: MOTOR_LOADS, vfd: true }, start: 'vfd' },
-  { id: 'dol', label: 'Küçük motor (≤ 4 kW)', when: { load: MOTOR_LOADS, pMax: 4 }, start: 'dol' },
-  { id: 'yd', label: 'Orta motor (4–45 kW)', when: { load: MOTOR_LOADS, pMin: 4, pMax: 45 }, start: 'yd' },
-  { id: 'buyuk', label: 'Büyük motor (> 45 kW)', when: { load: MOTOR_LOADS, pMin: 45 }, start: 'vfd' },
-  { id: 'genel', label: 'Öteki devreler', when: {}, start: 'feeder' },
+  { id: 'surucu', label: t('Sürücü istenen motor'), when: { load: MOTOR_LOADS, vfd: true }, start: 'vfd' },
+  { id: 'dol', label: t('Küçük motor (≤ 4 kW)'), when: { load: MOTOR_LOADS, pMax: 4 }, start: 'dol' },
+  { id: 'yd', label: t('Orta motor (4–45 kW)'), when: { load: MOTOR_LOADS, pMin: 4, pMax: 45 }, start: 'yd' },
+  { id: 'buyuk', label: t('Büyük motor (> 45 kW)'), when: { load: MOTOR_LOADS, pMin: 45 }, start: 'vfd' },
+  { id: 'genel', label: t('Öteki devreler'), when: {}, start: 'feeder' },
 ]);
 
 const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
@@ -78,7 +79,7 @@ const localNewId = () => ++_nid;
 
 /** Ayarlar: {prefix, startPage, byPanel, feeders, desc, fn, loc, rules, overrides?: {devre: {start?, vfd?, macro?}}} */
 export function normalizeSettings(o = {}) {
-  const s = { prefix: 'SEMA-', startPage: 1, byPanel: true, feeders: true, desc: 'Güç ve kumanda devreleri', fn: '', loc: '', rules: null };
+  const s = { prefix: 'SEMA-', startPage: 1, byPanel: true, feeders: true, desc: tOut('Güç ve kumanda devreleri'), fn: '', loc: '', rules: null };
   if (!o || typeof o !== 'object') return s;
   if (typeof o.prefix === 'string') s.prefix = o.prefix.replace(/[<>/\\":;?*|=`]/g, '').slice(0, 20);
   if (Number.isFinite(+o.startPage) && +o.startPage >= 1) s.startPage = Math.min(9999, Math.floor(+o.startPage));
@@ -199,7 +200,7 @@ export function matchRule(c, rules = DEFAULT_RULES) {
  * @returns {{start, macro, rule, source: 'library'|'builtin', warning?}|null}
  */
 export function resolveMacro(c, rules = DEFAULT_RULES, library = [], builtins = builtinMacros()) {
-  const rule = c.start || c.macro ? { id: 'elle', label: 'Elle seçim', start: c.start, macro: c.macro } : matchRule(c, rules);
+  const rule = c.start || c.macro ? { id: 'elle', label: t('Elle seçim'), start: c.start, macro: c.macro } : matchRule(c, rules);
   if (!rule) return null;
   const start = rule.start || '';
   if (start === 'skip') return { start, macro: null, rule, source: '' };
@@ -207,8 +208,8 @@ export function resolveMacro(c, rules = DEFAULT_RULES, library = [], builtins = 
     const want = lc(rule.macro);
     const m = (library || []).find((x) => lc(x?.name) === want) || Object.values(builtins).find((x) => lc(x.name) === want);
     if (m) return { start: start || m.sg?.start || '', macro: m, rule, source: (library || []).includes(m) ? 'library' : 'builtin' };
-    if (!builtins[start]) return { start, macro: null, rule, source: '', warning: `"${rule.macro}" makrosu kütüphanede yok` };
-    return { start, macro: builtins[start], rule, source: 'builtin', warning: `"${rule.macro}" makrosu kütüphanede yok — yerleşik makro kullanıldı` };
+    if (!builtins[start]) return { start, macro: null, rule, source: '', warning: t('"{macro}" makrosu kütüphanede yok', { macro: rule.macro }) };
+    return { start, macro: builtins[start], rule, source: 'builtin', warning: t('"{macro}" makrosu kütüphanede yok — yerleşik makro kullanıldı', { macro: rule.macro }) };
   }
   return builtins[start] ? { start, macro: builtins[start], rule, source: 'builtin' } : null;
 }
@@ -358,10 +359,10 @@ export function pageFurniture(o) {
   out.push({ type: 'LINE', layer: ANTET_LAYER, colorIndex: 256, startPoint: { x: 300, y: ty0, z: 0 }, endPoint: { x: 300, y: ty1, z: 0 } });
   out.push({ type: 'LINE', layer: ANTET_LAYER, colorIndex: 256, startPoint: { x: 370, y: ty0, z: 0 }, endPoint: { x: 370, y: ty1, z: 0 } });
   out.push(T(tx0 + 4, 24, o.desc || '', 3.5));
-  out.push(T(tx0 + 4, 15, o.group ? `Pano: ${o.group}` : '', 2.5));
+  out.push(T(tx0 + 4, 15, o.group ? tOut('Pano: {group}', { group: o.group }) : '', 2.5));
   out.push(T(304, 24, 'SEMAURET — VoltCAD', 2.5));
-  out.push(T(304, 15, 'Otomatik üretildi; elle değiştirilen sayfa kilitlenir', 1.8));
-  out.push(T(374, 24, 'Sayfa', 2.5));
+  out.push(T(304, 15, tOut('Otomatik üretildi; elle değiştirilen sayfa kilitlenir'), 1.8));
+  out.push(T(374, 24, tOut('Sayfa'), 2.5));
   out.push(T(374, 14, String(o.pageNo ?? ''), 6));
   const [xl, xr] = busEnds();
   const S = PAGE.symbol;
@@ -432,7 +433,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     const c = normalizeCircuit(raw);
     if (!c) continue;
     const n = (seen.get(c.key) || 0) + 1; seen.set(c.key, n);
-    if (n > 1) { warnings.push(`Devre anahtarı "${c.key}" yinelendi — "${c.key}#${n}" olarak üretildi`); c.key = `${c.key}#${n}`; }
+    if (n > 1) { warnings.push(t('Devre anahtarı "{key}" yinelendi — "{key}#{n}" olarak üretildi', { key: c.key, n })); c.key = `${c.key}#${n}`; }
     circuits.push(c);
   }
   // mevcut sayfalar
@@ -451,7 +452,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     if (inScope) { removed.push(p); continue; }
     kept.push({ ...p, reason: 'kapsam' });
     for (const k of inK) scopeKeys.add(k);
-    if (inK.length) warnings.push(`${p.L.name}: seçilmeyen panoların devreleriyle ortak sayfa korundu — ${inK.join(', ')} yeniden üretilmedi (bütün panoları seçin)`);
+    if (inK.length) warnings.push(t('{name}: seçilmeyen panoların devreleriyle ortak sayfa korundu — {keys} yeniden üretilmedi (bütün panoları seçin)', { name: p.L.name, keys: inK.join(', ') }));
   }
   const lockedKeys = new Set(kept.flatMap((p) => p.circuits));
   const prev = new Map();
@@ -459,15 +460,15 @@ export function planGeneration(md, input = {}, opt = {}) {
   // makro seçimi
   const items = [], skipped = [];
   for (const c of circuits) {
-    if (lockedKeys.has(c.key)) { skipped.push({ c, reason: scopeKeys.has(c.key) ? 'kapsam dışı sayfada' : 'kilitli sayfada' }); continue; }
+    if (lockedKeys.has(c.key)) { skipped.push({ c, reason: scopeKeys.has(c.key) ? t('kapsam dışı sayfada') : t('kilitli sayfada') }); continue; }
     const r = resolveMacro(c, rules, library, builtins);
-    if (!r) { skipped.push({ c, reason: 'uyan kural yok' }); continue; }
+    if (!r) { skipped.push({ c, reason: t('uyan kural yok') }); continue; }
     if (r.warning) warnings.push(`${c.key}: ${r.warning}`);
-    if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? 'üretme seçildi' : 'makro yok' }); continue; }
-    if (r.start === 'feeder' && !settings.feeders && !c.start && !c.macro) { skipped.push({ c, reason: 'besleme devreleri kapalı' }); continue; }
+    if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? t('üretme seçildi') : t('makro yok') }); continue; }
+    if (r.start === 'feeder' && !settings.feeders && !c.start && !c.macro) { skipped.push({ c, reason: t('besleme devreleri kapalı') }); continue; }
     const sp = macroSpan(r.macro);
-    if (sp.span > PAGE.cols) warnings.push(`${c.key}: "${r.macro.name}" ${sp.span} sütun — sayfaya sığmıyor (tüm sayfa)`);
-    if (PAGE.busY - sp.height < PAGE.rect[1] + PAGE.band) warnings.push(`${c.key}: "${r.macro.name}" sayfa yüksekliğini aşıyor`);
+    if (sp.span > PAGE.cols) warnings.push(t('{key}: "{name}" {span} sütun — sayfaya sığmıyor (tüm sayfa)', { key: c.key, name: r.macro.name, span: sp.span }));
+    if (PAGE.busY - sp.height < PAGE.rect[1] + PAGE.band) warnings.push(t('{key}: "{name}" sayfa yüksekliğini aşıyor', { key: c.key, name: r.macro.name }));
     items.push({ c, ...r, ...sp, group: settings.byPanel ? c.panel : '' });
   }
   const pages = fillPages(items);
@@ -526,7 +527,7 @@ export function planGeneration(md, input = {}, opt = {}) {
         for (const e of inst.entities) { e._sg = marker; pd._insert(e); }
         // bara kapsamı: baraya inen bağlantı noktaları bara uçları içinde mi
         const [xl, xr] = busEnds();
-        for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(`${it.c.key}: bağlantı noktası bara dışında (x=${fmtNum(c.x)})`);
+        for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(t('{key}: bağlantı noktası bara dışında (x={x})', { key: it.c.key, x: fmtNum(c.x) }));
         p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, instance, col: it.col, span: it.span });
       }
       pd.reindex?.();
@@ -621,7 +622,7 @@ export function applyGeneration(md, plan, opt = {}) {
   };
   let lead = opt.lead && opt.lead !== md && !plan.removed.some((p) => p.L._doc === opt.lead) ? opt.lead : md;
   if (lead !== md && !md.layouts.some((L) => L._doc === lead)) lead = md;
-  const label = opt.label || `SEMAURET: ${plan.pages.length} sayfa`;
+  const label = opt.label || t('SEMAURET: {n} sayfa', { n: plan.pages.length });
   const { linked } = commitAcross(lead, perExisting, label, { undo: () => restore(before), redo: () => restore(after), journal: { cmd: 'SEMAURET' } });
   md.dirty = true;
   try { opt.onChange?.(); } catch (err) { console.warn('SEMAURET', err); }
@@ -664,7 +665,7 @@ export function setPageLock(md, L, locked, opt = {}) {
   const st1 = clone(st);
   md.vcSchemgen = st;
   const set = (s) => { if (s) md.vcSchemgen = clone(s); else delete md.vcSchemgen; try { opt.onChange?.(); } catch { /* yok */ } };
-  pd.commit(locked ? `SEMAKILIT: ${L.name} kilitlendi` : `SEMAKILIT: ${L.name} kilidi açıldı`, changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'SEMAKILIT' } });
+  pd.commit(locked ? t('SEMAKILIT: {name} kilitlendi', { name: L.name }) : t('SEMAKILIT: {name} kilidi açıldı', { name: L.name }), changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'SEMAKILIT' } });
   md.dirty = true;
   return true;
 }
@@ -698,7 +699,7 @@ export function previewRows(circuits, rules = DEFAULT_RULES, library = [], built
     if (!c) return null;
     const r = resolveMacro(c, rules, library, builtins);
     const sp = r?.macro ? macroSpan(r.macro) : null;
-    return { key: c.key, name: c.name, load: c.load, pKw: c.pKw, start: r?.start || '', macro: r?.macro?.name || '', rule: r?.rule?.label || r?.rule?.id || '', span: sp?.span || 0, warning: r?.warning || (r ? '' : 'uyan kural yok') };
+    return { key: c.key, name: c.name, load: c.load, pKw: c.pKw, start: r?.start || '', macro: r?.macro?.name || '', rule: r?.rule?.label || r?.rule?.id || '', span: sp?.span || 0, warning: r?.warning || (r ? '' : t('uyan kural yok')) };
   }).filter(Boolean);
 }
 

@@ -7,13 +7,14 @@
 import { polyLength, polyArea, isClosed } from './gripedit.js';
 import { cleanMText, mul, rotate, translate, scale } from './geometry.js';
 import { transformEntity } from './document.js';
+import { t, tn } from './i18n.js';
 
 const R2D = 180 / Math.PI;
 const TAU = Math.PI * 2;
 
 export const TYPE_TR = {
-  LINE: 'Çizgi', ARC: 'Yay', CIRCLE: 'Daire', LWPOLYLINE: 'Polyline', POLYLINE2D: 'Polyline', POLYLINE3D: '3B polyline',
-  TEXT: 'Yazı', MTEXT: 'Çok satırlı yazı', INSERT: 'Blok', HATCH: 'Tarama', DIMENSION: 'Ölçü', ELLIPSE: 'Elips', SPLINE: 'Spline', POINT: 'Nokta',
+  LINE: t('Çizgi'), ARC: t('Yay'), CIRCLE: t('Daire'), LWPOLYLINE: t('Polyline'), POLYLINE2D: t('Polyline'), POLYLINE3D: t('3B polyline'),
+  TEXT: t('Yazı'), MTEXT: t('Çok satırlı yazı'), INSERT: t('Blok'), HATCH: t('Tarama'), DIMENSION: t('Ölçü'), ELLIPSE: t('Elips'), SPLINE: t('Spline'), POINT: t('Nokta'),
 };
 
 const POLY = new Set(['LWPOLYLINE', 'POLYLINE2D']);
@@ -95,62 +96,62 @@ export function qpModel(ents) {
   for (const e of ents) types[e.type] = (types[e.type] || 0) + 1;
   const T = Object.keys(types);
   const one = T.length === 1 ? T[0] : null;
-  const title = ents.length === 1 ? `${TYPE_TR[one] || one}` : one ? `${ents.length} × ${TYPE_TR[one] || one}` : `${ents.length} nesne (${T.map((t) => `${types[t]} ${TYPE_TR[t] || t}`).join(', ')})`;
+  const title = ents.length === 1 ? `${TYPE_TR[one] || one}` : one ? `${ents.length} × ${TYPE_TR[one] || one}` : tn('{n} nesne ({types})', ents.length, { types: T.map((ty) => `${types[ty]} ${TYPE_TR[ty] || ty}`).join(', ') });
   const F = [];
-  F.push({ key: 'layer', label: 'Katman', kind: 'layer', value: same(ents, (e) => e.layer || '0'), set: (e, v) => { e.layer = v; } });
-  F.push({ key: 'color', label: 'Renk', kind: 'color', value: same(ents, (e) => (e.colorIndex >= 0 && e.colorIndex <= 256 ? e.colorIndex : 256)),
+  F.push({ key: 'layer', label: t('Katman'), kind: 'layer', value: same(ents, (e) => e.layer || '0'), set: (e, v) => { e.layer = v; } });
+  F.push({ key: 'color', label: t('Renk'), kind: 'color', value: same(ents, (e) => (e.colorIndex >= 0 && e.colorIndex <= 256 ? e.colorIndex : 256)),
     set: (e, v) => { e.colorIndex = v; delete e.color; }, valid: (v) => Number.isInteger(v) && v >= 0 && v <= 256 });
   const multi = ents.length > 1;
   switch (one) {
     case 'LINE':
-      F.push({ key: 'len', label: 'Uzunluk', kind: 'num', unit: 'L', value: same(ents, lineLen), set: setLineLength, valid: pos });
-      F.push({ key: 'ang', label: 'Açı', kind: 'num', unit: 'deg', value: same(ents, lineAng), set: setLineAngle, valid: fin });
-      if (multi) F.push({ key: 'tlen', label: 'Toplam uzunluk', kind: 'ro', unit: 'L', value: sum(ents, lineLen) });
+      F.push({ key: 'len', label: t('Uzunluk'), kind: 'num', unit: 'L', value: same(ents, lineLen), set: setLineLength, valid: pos });
+      F.push({ key: 'ang', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, lineAng), set: setLineAngle, valid: fin });
+      if (multi) F.push({ key: 'tlen', label: t('Toplam uzunluk'), kind: 'ro', unit: 'L', value: sum(ents, lineLen) });
       break;
     case 'ARC':
-      F.push({ key: 'r', label: 'Yarıçap', kind: 'num', unit: 'L', value: same(ents, (e) => e.radius), set: (e, v) => { e.radius = v; }, valid: pos });
-      F.push({ key: 'alen', label: multi ? 'Toplam yay boyu' : 'Yay boyu', kind: 'ro', unit: 'L', value: sum(ents, entLength) });
-      if (!multi) F.push({ key: 'sweep', label: 'Kapsam açısı', kind: 'ro', unit: 'deg', value: arcSweep(ents[0]) * R2D });
+      F.push({ key: 'r', label: t('Yarıçap'), kind: 'num', unit: 'L', value: same(ents, (e) => e.radius), set: (e, v) => { e.radius = v; }, valid: pos });
+      F.push({ key: 'alen', label: multi ? t('Toplam yay boyu') : t('Yay boyu'), kind: 'ro', unit: 'L', value: sum(ents, entLength) });
+      if (!multi) F.push({ key: 'sweep', label: t('Kapsam açısı'), kind: 'ro', unit: 'deg', value: arcSweep(ents[0]) * R2D });
       break;
     case 'CIRCLE':
-      F.push({ key: 'r', label: 'Yarıçap', kind: 'num', unit: 'L', value: same(ents, (e) => e.radius), set: (e, v) => { e.radius = v; }, valid: pos });
-      F.push({ key: 'd', label: 'Çap', kind: 'num', unit: 'L', value: same(ents, (e) => 2 * e.radius), set: (e, v) => { e.radius = v / 2; }, valid: pos });
-      F.push({ key: 'c', label: 'Çevre', kind: 'num', unit: 'L', value: same(ents, (e) => TAU * e.radius), set: (e, v) => { e.radius = v / TAU; }, valid: pos });
-      F.push({ key: 'a', label: 'Alan', kind: 'num', unit: 'A', value: same(ents, (e) => Math.PI * e.radius ** 2), set: (e, v) => { e.radius = Math.sqrt(v / Math.PI); }, valid: pos });
-      if (multi) F.push({ key: 'ta', label: 'Toplam alan', kind: 'ro', unit: 'A', value: sum(ents, entArea) });
+      F.push({ key: 'r', label: t('Yarıçap'), kind: 'num', unit: 'L', value: same(ents, (e) => e.radius), set: (e, v) => { e.radius = v; }, valid: pos });
+      F.push({ key: 'd', label: t('Çap'), kind: 'num', unit: 'L', value: same(ents, (e) => 2 * e.radius), set: (e, v) => { e.radius = v / 2; }, valid: pos });
+      F.push({ key: 'c', label: t('Çevre'), kind: 'num', unit: 'L', value: same(ents, (e) => TAU * e.radius), set: (e, v) => { e.radius = v / TAU; }, valid: pos });
+      F.push({ key: 'a', label: t('Alan'), kind: 'num', unit: 'A', value: same(ents, (e) => Math.PI * e.radius ** 2), set: (e, v) => { e.radius = Math.sqrt(v / Math.PI); }, valid: pos });
+      if (multi) F.push({ key: 'ta', label: t('Toplam alan'), kind: 'ro', unit: 'A', value: sum(ents, entArea) });
       break;
     case 'LWPOLYLINE': case 'POLYLINE2D': {
-      F.push({ key: 'plen', label: multi ? 'Toplam uzunluk' : 'Uzunluk', kind: 'ro', unit: 'L', value: sum(ents, entLength) });
+      F.push({ key: 'plen', label: multi ? t('Toplam uzunluk') : t('Uzunluk'), kind: 'ro', unit: 'L', value: sum(ents, entLength) });
       const closedAll = ents.every(isClosed);
-      if (closedAll) F.push({ key: 'parea', label: multi ? 'Toplam alan' : 'Alan', kind: 'ro', unit: 'A', value: sum(ents, entArea) });
-      F.push({ key: 'closed', label: 'Kapalı', kind: 'bool', value: same(ents, isClosed), set: (e, v) => { e.flag = v ? (e.flag | 1) : (e.flag & ~1); } });
-      if (one === 'LWPOLYLINE') F.push({ key: 'w', label: 'Genişlik', kind: 'num', unit: 'L', value: same(ents, (e) => e.constantWidth || 0), set: (e, v) => { e.constantWidth = v; }, valid: (v) => fin(v) && v >= 0 });
-      if (!multi) F.push({ key: 'nv', label: 'Köşe sayısı', kind: 'ro', value: drawnPoly(ents[0]).vertices.length });
+      if (closedAll) F.push({ key: 'parea', label: multi ? t('Toplam alan') : t('Alan'), kind: 'ro', unit: 'A', value: sum(ents, entArea) });
+      F.push({ key: 'closed', label: t('Kapalı'), kind: 'bool', value: same(ents, isClosed), set: (e, v) => { e.flag = v ? (e.flag | 1) : (e.flag & ~1); } });
+      if (one === 'LWPOLYLINE') F.push({ key: 'w', label: t('Genişlik'), kind: 'num', unit: 'L', value: same(ents, (e) => e.constantWidth || 0), set: (e, v) => { e.constantWidth = v; }, valid: (v) => fin(v) && v >= 0 });
+      if (!multi) F.push({ key: 'nv', label: t('Köşe sayısı'), kind: 'ro', value: drawnPoly(ents[0]).vertices.length });
       break;
     }
     case 'TEXT':
-      F.push({ key: 'text', label: 'Metin', kind: 'text', value: same(ents, (e) => e.text ?? ''), set: (e, v) => { e.text = v; } });
-      F.push({ key: 'h', label: 'Yükseklik', kind: 'num', unit: 'L', value: same(ents, (e) => e.textHeight), set: (e, v) => { e.textHeight = v; }, valid: pos });
-      F.push({ key: 'rot', label: 'Açı', kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
+      F.push({ key: 'text', label: t('Metin'), kind: 'text', value: same(ents, (e) => e.text ?? ''), set: (e, v) => { e.text = v; } });
+      F.push({ key: 'h', label: t('Yükseklik'), kind: 'num', unit: 'L', value: same(ents, (e) => e.textHeight), set: (e, v) => { e.textHeight = v; }, valid: pos });
+      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
       break;
     case 'MTEXT': {
       const plain = ents.every((e) => mtextPlain(e.text));
-      if (plain) F.push({ key: 'text', label: 'Metin', kind: 'mtext', value: same(ents, (e) => String(e.text ?? '').replace(/\\P/g, '\n')), set: (e, v) => { e.text = String(v).replace(/\r?\n/g, '\\P'); } });
-      else if (!multi) F.push({ key: 'text', label: 'Metin', kind: 'ro', value: cleanMText(ents[0].text) });
-      F.push({ key: 'h', label: 'Yükseklik', kind: 'num', unit: 'L', value: same(ents, (e) => e.textHeight), set: (e, v) => { e.textHeight = v; }, valid: pos });
+      if (plain) F.push({ key: 'text', label: t('Metin'), kind: 'mtext', value: same(ents, (e) => String(e.text ?? '').replace(/\\P/g, '\n')), set: (e, v) => { e.text = String(v).replace(/\r?\n/g, '\\P'); } });
+      else if (!multi) F.push({ key: 'text', label: t('Metin'), kind: 'ro', value: cleanMText(ents[0].text) });
+      F.push({ key: 'h', label: t('Yükseklik'), kind: 'num', unit: 'L', value: same(ents, (e) => e.textHeight), set: (e, v) => { e.textHeight = v; }, valid: pos });
       break;
     }
     case 'INSERT':
-      F.push({ key: 'name', label: 'Blok', kind: 'ro', value: same(ents, (e) => e.name) });
-      F.push({ key: 'rot', label: 'Açı', kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
-      F.push({ key: 'sc', label: 'Ölçek', kind: 'num', value: same(ents, (e) => { const x = Math.abs(e.xScale ?? 1), y = Math.abs(e.yScale ?? 1); return Math.abs(x - y) < 1e-12 * Math.max(1, x) ? x : NaN; }), set: setInsertScale, valid: pos });
+      F.push({ key: 'name', label: t('Blok'), kind: 'ro', value: same(ents, (e) => e.name) });
+      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
+      F.push({ key: 'sc', label: t('Ölçek'), kind: 'num', value: same(ents, (e) => { const x = Math.abs(e.xScale ?? 1), y = Math.abs(e.yScale ?? 1); return Math.abs(x - y) < 1e-12 * Math.max(1, x) ? x : NaN; }), set: setInsertScale, valid: pos });
       break;
     default: {
       // karma seçim: kablo/hat metrajı için doğrusal nesnelerin toplam boyu
       const lin = ents.filter((e) => entLength(e) != null);
-      if (lin.length) F.push({ key: 'tlen', label: `Toplam uzunluk (${lin.length})`, kind: 'ro', unit: 'L', value: sum(lin, entLength) });
+      if (lin.length) F.push({ key: 'tlen', label: t('Toplam uzunluk ({n})', { n: lin.length }), kind: 'ro', unit: 'L', value: sum(lin, entLength) });
       const ar = ents.filter((e) => entArea(e) != null);
-      if (ar.length) F.push({ key: 'ta', label: `Toplam alan (${ar.length})`, kind: 'ro', unit: 'A', value: sum(ar, entArea) });
+      if (ar.length) F.push({ key: 'ta', label: t('Toplam alan ({n})', { n: ar.length }), kind: 'ro', unit: 'A', value: sum(ar, entArea) });
     }
   }
   for (const f of F) if (typeof f.value === 'number' && !Number.isFinite(f.value)) f.value = undefined;

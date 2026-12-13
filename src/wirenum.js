@@ -221,7 +221,7 @@ export const CODES = {
   MISSING: { code: 'TEL.NOYOK', severity: 'info', title: t('Numarasız teller (numaralama kullanılan projede)'), fix: t('TELNUM ile eksik numaraları atayın (mevcutları koru)'), fixCmd: 'TELNUM' },
   MIXED: { code: 'TEL.SINYALNO', severity: 'warning', title: t('Bir sinyalin tellerinde farklı numaralar'), fix: t('TELNUM ile yeniden numaralayın'), fixCmd: 'TELNUM' },
 };
-const CLAUSE = 'IEC 62491 (kablo ve iletken etiketleme); IEC 61082-1';
+const CLAUSE = t('IEC 62491 (kablo ve iletken etiketleme); IEC 61082-1');
 const wref = (w) => ({ sheet: w.sheet, id: w.id, uid: w.uid || null });
 
 /** Tel numarası bulguları (ham) */

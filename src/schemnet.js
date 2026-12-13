@@ -24,6 +24,7 @@ import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref
 import { getTag } from './devtag.js';
 import { sheetMeta, layoutRect, gridRect, gridCell, pageOfModelPoint, cellAddress, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
 import { natural } from './refdes.js';
+import { t } from './i18n.js';
 
 export const POT_TAG = 'POT';
 export const POTTYPE_TAG = 'POTTUR';
@@ -33,7 +34,7 @@ export const POT_LAYER = 'E-KUMANDA';
 
 /** Potansiyel türleri (IEC 60445 iletken tanıtımı ile uyumlu sınıflama; ad proje kabulüdür) */
 export const POT_TYPES = {
-  L: 'Faz (L1, L2, L3)', N: 'Nötr (N)', PE: 'Koruma iletkeni (PE)', PEN: 'PEN', DCP: 'DC + (L+, 24V)', DCM: 'DC − (L−, 0V, M)', SIG: 'Sinyal / genel',
+  L: t('Faz (L1, L2, L3)'), N: t('Nötr (N)'), PE: t('Koruma iletkeni (PE)'), PEN: 'PEN', DCP: 'DC + (L+, 24V)', DCM: 'DC − (L−, 0V, M)', SIG: t('Sinyal / genel'),
 };
 export const POT_TYPE_KEYS = Object.keys(POT_TYPES);
 
@@ -41,8 +42,8 @@ export const POT_TYPE_KEYS = Object.keys(POT_TYPES);
  * İletken renk kodları (IEC 60757 kısaltmaları) ve Türkçe adları. normColor Türkçe / İngilizce yazımları koda çevirir.
  */
 export const COLORS = {
-  BK: 'siyah', BN: 'kahverengi', RD: 'kırmızı', OG: 'turuncu', YE: 'sarı', GN: 'yeşil', BU: 'mavi', VT: 'mor', GY: 'gri',
-  WH: 'beyaz', PK: 'pembe', GD: 'altın', TQ: 'turkuaz', SR: 'gümüş', GNYE: 'yeşil-sarı',
+  BK: t('siyah'), BN: t('kahverengi'), RD: t('kırmızı'), OG: t('turuncu'), YE: t('sarı'), GN: t('yeşil'), BU: t('mavi'), VT: t('mor'), GY: t('gri'),
+  WH: t('beyaz'), PK: t('pembe'), GD: t('altın'), TQ: t('turkuaz'), SR: t('gümüş'), GNYE: t('yeşil-sarı'),
 };
 const COLOR_ALIAS = {
   SIYAH: 'BK', BLACK: 'BK', KAHVE: 'BN', KAHVERENGI: 'BN', BROWN: 'BN', KIRMIZI: 'RD', RED: 'RD', TURUNCU: 'OG', ORANGE: 'OG',
@@ -466,17 +467,17 @@ export function wireEnds(sn, w) {
 
 // ---------------------------------------------------------------- denetim
 
-export const CLAUSE = 'IEC 61082-1 (bağlantı gösterimi), IEC 81346-1; renkler IEC 60445 Madde 6.2 ve IEC 60204-1 Madde 13.2';
+export const CLAUSE = t('IEC 61082-1 (bağlantı gösterimi), IEC 81346-1; renkler IEC 60445 Madde 6.2 ve IEC 60204-1 Madde 13.2');
 export const CODES = {
-  OPENPIN: { code: 'SCHEM.ACIKUC', severity: 'warning', title: 'İşlev ucu hiçbir yere bağlı değil', fix: 'Uca bir tel çizin (tel katmanında, ucu sembol ucuna değecek biçimde) ya da sembolü kaldırın' },
-  OPENEND: { code: 'SCHEM.TELUCU', severity: 'warning', title: 'Tel ucu boşta (sembol ucuna, başka tele ya da tanım noktasına değmiyor)', fix: 'Tel ucunu bir sembol ucuna / tel köşesine taşıyın; kesişen teller bağlantı sayılmaz' },
-  SHORT: { code: 'SCHEM.KISADEVRE', severity: 'error', title: 'Farklı potansiyeller birbirine bağlı (kısa devre)', fix: 'Bağlantıyı, köprüyü ya da potansiyel tanımını düzeltin', fixCmd: 'POTANSIYEL' },
-  BYPASS: { code: 'SCHEM.KOPRULU', severity: 'warning', title: 'Potansiyel aktarmayan cihazın uçları aynı tele bağlı (bobin / lamba kısa devre)', fix: 'Telleri ayırın' },
-  SHORTED: { code: 'SCHEM.KONTAKKOPRU', severity: 'warning', title: 'Kontak / buton / klemens uçları aynı tele bağlı (cihaz köprülenmiş; tel bölünmemiş)', fix: 'Teli cihazın iki ucu arasında bölün (BREAK / KOPAR) ya da sembolü telden ayırın' },
-  PECOLOR: { code: 'SCHEM.PERENK', severity: 'error', title: 'Yeşil-sarı renk kuralı: PE yalnız yeşil-sarı, yeşil-sarı yalnız PE', fix: 'Tel rengini ya da potansiyeli düzeltin (TELOZELLIK)', fixCmd: 'TELOZELLIK', clause: 'IEC 60445 Madde 6.2 (koruma iletkeni yeşil-sarı); IEC 60204-1 Madde 13.2.2' },
-  NCOLOR: { code: 'SCHEM.NRENK', severity: 'warning', title: 'Nötr iletkeni mavi değil', fix: 'N potansiyelindeki telin rengini mavi (BU) yapın', fixCmd: 'TELOZELLIK', clause: 'IEC 60445 Madde 6.2 (nötr mavi); IEC 60204-1 Madde 13.2.3' },
-  SAMENAME: { code: 'SCHEM.AYNIAD', severity: 'info', title: 'Aynı adlı potansiyel birbirine bağlı olmayan parçalarda', fix: 'Parçaları kesinti noktasıyla birleştirin ya da adları ayırın' },
-  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: 'İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)', fix: 'VoltCAD şema sembolü kullanın (Semboller → sema)' },
+  OPENPIN: { code: 'SCHEM.ACIKUC', severity: 'warning', title: t('İşlev ucu hiçbir yere bağlı değil'), fix: t('Uca bir tel çizin (tel katmanında, ucu sembol ucuna değecek biçimde) ya da sembolü kaldırın') },
+  OPENEND: { code: 'SCHEM.TELUCU', severity: 'warning', title: t('Tel ucu boşta (sembol ucuna, başka tele ya da tanım noktasına değmiyor)'), fix: t('Tel ucunu bir sembol ucuna / tel köşesine taşıyın; kesişen teller bağlantı sayılmaz') },
+  SHORT: { code: 'SCHEM.KISADEVRE', severity: 'error', title: t('Farklı potansiyeller birbirine bağlı (kısa devre)'), fix: t('Bağlantıyı, köprüyü ya da potansiyel tanımını düzeltin'), fixCmd: 'POTANSIYEL' },
+  BYPASS: { code: 'SCHEM.KOPRULU', severity: 'warning', title: t('Potansiyel aktarmayan cihazın uçları aynı tele bağlı (bobin / lamba kısa devre)'), fix: t('Telleri ayırın') },
+  SHORTED: { code: 'SCHEM.KONTAKKOPRU', severity: 'warning', title: t('Kontak / buton / klemens uçları aynı tele bağlı (cihaz köprülenmiş; tel bölünmemiş)'), fix: t('Teli cihazın iki ucu arasında bölün (BREAK / KOPAR) ya da sembolü telden ayırın') },
+  PECOLOR: { code: 'SCHEM.PERENK', severity: 'error', title: t('Yeşil-sarı renk kuralı: PE yalnız yeşil-sarı, yeşil-sarı yalnız PE'), fix: t('Tel rengini ya da potansiyeli düzeltin (TELOZELLIK)'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (koruma iletkeni yeşil-sarı); IEC 60204-1 Madde 13.2.2') },
+  NCOLOR: { code: 'SCHEM.NRENK', severity: 'warning', title: t('Nötr iletkeni mavi değil'), fix: t('N potansiyelindeki telin rengini mavi (BU) yapın'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (nötr mavi); IEC 60204-1 Madde 13.2.3') },
+  SAMENAME: { code: 'SCHEM.AYNIAD', severity: 'info', title: t('Aynı adlı potansiyel birbirine bağlı olmayan parçalarda'), fix: t('Parçaları kesinti noktasıyla birleştirin ya da adları ayırın') },
+  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → sema)') },
 };
 const ref = (fnOrNode) => {
   if (fnOrNode?.t === 'pin') return { sheet: fnOrNode.fn.sheet, id: fnOrNode.fn.id, uid: fnOrNode.fn.uid || null };
@@ -496,21 +497,21 @@ export function netFindings(sn) {
     const s = sn.signalOf(n);
     if (s.wires.length || s.pins.length > 1 || s.defs.length || n.onWire) continue;
     const sev = n.fn.def.terminal || n.fn.kind === 'co' ? 'info' : CODES.OPENPIN.severity;
-    out.push({ code: CODES.OPENPIN.code, severity: sev, message: `${n.ref} (${where(sn, n.fn, n.fn.sheet) || n.fn.sheet}): uç bağlı değil`, fix: CODES.OPENPIN.fix, clause: CLAUSE, refs: findingRefs([n]), key: `${n.i}` });
+    out.push({ code: CODES.OPENPIN.code, severity: sev, message: t('{ref} ({where}): uç bağlı değil', { ref: n.ref, where: where(sn, n.fn, n.fn.sheet) || n.fn.sheet }), fix: CODES.OPENPIN.fix, clause: CLAUSE, refs: findingRefs([n]), key: `${n.i}` });
   }
   // boşta tel uçları
   for (const w of sn.wires) {
     w.endHit.forEach((hit, side) => {
       if (hit) return;
       const p = side ? w.pts[w.pts.length - 1] : w.pts[0];
-      F(CODES.OPENEND, [w], `Tel ${w.data?.no ? `${w.data.no} ` : ''}(${where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet)}): ${side ? 'son' : 'baş'} ucu boşta`, `${side}`);
+      F(CODES.OPENEND, [w], (side ? t('Tel {no}({where}): son ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) }) : t('Tel {no}({where}): baş ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) })), `${side}`);
     });
   }
   // kısa devre
   for (const p of sn.potentials) {
     if (!p.conflict) continue;
     const srcs = p.strong.map((x) => x.src);
-    F(CODES.SHORT, srcs, `Potansiyeller birbirine bağlı: ${p.conflict.join(' ↔ ')} (${srcs.map((x) => `${x.t === 'def' ? 'tanım' : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ')})`, p.conflict.map(potKey).sort().join('|'));
+    F(CODES.SHORT, srcs, t('Potansiyeller birbirine bağlı: {pots} ({sources})', { pots: p.conflict.join(' ↔ '), sources: srcs.map((x) => `${x.t === 'def' ? t('tanım') : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ') }), p.conflict.map(potKey).sort().join('|'));
   }
   // cihaz uçları aynı sinyalde: potansiyel aktarmayan (bobin / lamba kısa devre) ya da aktaran (kontak / klemens köprülenmiş;
   // ör. bölünmemiş telin üzerine bırakılan kontak — iki taraf tek sinyal olur ve aynı tel numarasını alır)
@@ -521,7 +522,7 @@ export function netFindings(sn) {
     const seen = new Map();
     for (const n of list) {
       const s = sn.signalOf(n);
-      if (seen.has(s)) F(C, [n], `${f.def.terminal ? pinRefText(f, '') : fnTag(f)} (${where(sn, f, f.sheet)}): ${seen.get(s).name} ve ${n.name} uçları aynı tele bağlı`, `${seen.get(s).i}-${n.i}`);
+      if (seen.has(s)) F(C, [n], t('{ref} ({where}): {a} ve {b} uçları aynı tele bağlı', { ref: f.def.terminal ? pinRefText(f, '') : fnTag(f), where: where(sn, f, f.sheet), a: seen.get(s).name, b: n.name }), `${seen.get(s).i}-${n.i}`);
       else seen.set(s, n);
     }
   }
@@ -529,11 +530,11 @@ export function netFindings(sn) {
   for (const w of sn.wires) {
     const c = normColor(w.data?.color);
     if (!c) continue;
-    const t = w.potential?.type || '';
-    const pn = w.potential?.name || '(adsız)';
-    if (t === 'PE' && c !== 'GNYE') F(CODES.PECOLOR, [w], `Tel ${w.data?.no || ''} (${where(sn, w.loc, w.sheet)}): PE potansiyelinde renk ${c} — yeşil-sarı olmalı`, 'pe');
-    else if (c === 'GNYE' && t !== 'PE' && t !== 'PEN') F(CODES.PECOLOR, [w], `Tel ${w.data?.no || ''} (${where(sn, w.loc, w.sheet)}): yeşil-sarı tel ${pn} potansiyelinde${t ? '' : ' (potansiyel PE olarak tanımlı değil)'}`, 'gnye');
-    else if (t === 'N' && c !== 'BU') F(CODES.NCOLOR, [w], `Tel ${w.data?.no || ''} (${where(sn, w.loc, w.sheet)}): N potansiyelinde renk ${c} — mavi önerilir`);
+    const ty = w.potential?.type || '';
+    const pn = w.potential?.name || t('(adsız)');
+    if (ty === 'PE' && c !== 'GNYE') F(CODES.PECOLOR, [w], t('Tel {no} ({where}): PE potansiyelinde renk {color} — yeşil-sarı olmalı', { no: w.data?.no || '', where: where(sn, w.loc, w.sheet), color: c }), 'pe');
+    else if (c === 'GNYE' && ty !== 'PE' && ty !== 'PEN') F(CODES.PECOLOR, [w], (ty ? t('Tel {no} ({where}): yeşil-sarı tel {pot} potansiyelinde', { no: w.data?.no || '', where: where(sn, w.loc, w.sheet), pot: pn }) : t('Tel {no} ({where}): yeşil-sarı tel {pot} potansiyelinde (potansiyel PE olarak tanımlı değil)', { no: w.data?.no || '', where: where(sn, w.loc, w.sheet), pot: pn })), 'gnye');
+    else if (ty === 'N' && c !== 'BU') F(CODES.NCOLOR, [w], t('Tel {no} ({where}): N potansiyelinde renk {color} — mavi önerilir', { no: w.data?.no || '', where: where(sn, w.loc, w.sheet), color: c }));
   }
   // aynı adlı, bağlı olmayan potansiyeller (PE / PEN hariç: her PE sembolü ayrı tanımdır)
   const byName = new Map();
@@ -543,8 +544,8 @@ export function netFindings(sn) {
     if (!byName.has(k)) byName.set(k, []);
     byName.get(k).push(p);
   }
-  for (const [k, list] of byName) if (list.length > 1) F(CODES.SAMENAME, list.flatMap((p) => p.defs), `"${list[0].name}" potansiyeli ${list.length} ayrı parçada (birbirine bağlı değil)`, k);
-  for (const f of sn.noGeom) F(CODES.NOGEOM, [{ t: 'pin', fn: f }], `${fnTag(f)} ${f.block} (${f.sheet}): uç geometrisi yok`);
+  for (const [k, list] of byName) if (list.length > 1) F(CODES.SAMENAME, list.flatMap((p) => p.defs), t('"{name}" potansiyeli {n} ayrı parçada (birbirine bağlı değil)', { name: list[0].name, n: list.length }), k);
+  for (const f of sn.noGeom) F(CODES.NOGEOM, [{ t: 'pin', fn: f }], t('{tag} {block} ({sheet}): uç geometrisi yok', { tag: fnTag(f), block: f.block, sheet: f.sheet }));
   return out;
 }
 
