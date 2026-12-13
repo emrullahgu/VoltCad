@@ -11,6 +11,7 @@
 //   açısal zincir: merkez c, ok yayı yarıçapı R; taban modunda Rₖ = R₀ + k·DIMDLI, yön (CCW/CW) taban ölçüsünden alınır
 // Kaynak notu: ölçü noktası kabulleri DXF başvurusu (Autodesk, DIMENSION grup kodları 10/13/14/15/50) ve
 // ezdxf `render/dim_linear.py` (MIT) belgelendirmesindeki tanımlarla aynıdır; kod alınmamıştır, burada yazılmıştır.
+import { t } from './i18n.js';
 
 export const TAU = Math.PI * 2;
 /** AutoCAD varsayılanı: DIMDLI 3,75 / DIMTXT 2,5 = 1,5 */
@@ -233,7 +234,7 @@ export function analyzePick(e, p, segPoly = null) {
 
 /** Akıllı DIM'in önizleme etiketi */
 export function pickLabel(pk) {
-  return pk?.kind === 'line' ? 'Doğrusal / hizalı ölçü' : pk?.kind === 'circle' ? 'Çap ölçüsü (R: yarıçap)' : pk?.kind === 'arc' ? 'Yarıçap ölçüsü (D: çap, L: yay boyu, A: açı)' : '';
+  return pk?.kind === 'line' ? t('Doğrusal / hizalı ölçü') : pk?.kind === 'circle' ? t('Çap ölçüsü (R: yarıçap)') : pk?.kind === 'arc' ? t('Yarıçap ölçüsü (D: çap, L: yay boyu, A: açı)') : '';
 }
 
 // ---------------------------------------------------------------------------------------------

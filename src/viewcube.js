@@ -5,6 +5,7 @@
 // (view3d.js 'iso'). Yöntem three.js examples/jsm/helpers/ViewHelper.js (MIT) fikrinden esinlenmiştir; kod
 // bağımsız yazılmıştır: ViewHelper Y-yukarı varsayar ve kuaterniyon slerp'i kullanır, burada OrbitControls ile
 // uyumlu olması için (kamera "up" = +Z, yuvarlanma yok) azimut/yükseklik uzayında ara değerleme yapılır.
+import { t, tc } from './i18n.js';
 
 /** Kutup (tam üst/alt) görünümlerinde küçük Y sapması: OrbitControls azimutu kaybetmez, kuzey yukarıda kalır
  *  (view3d.js 'top' yönü [0, −0.0001, 1] ile aynı). */
@@ -34,12 +35,12 @@ const clean = (x) => (Math.abs(x) < 1e-12 ? 0 : x); // −0 ve kayan nokta kır�
  * "yukarı" yönüne göre dik okunur (ÜST: kuzey yukarıda; ALT: önden aşağı devrilmiş, −Y yukarıda).
  */
 export const FACES = [
-  { key: 'top', label: 'ÜST', n: [0, 0, 1], r: [1, 0, 0], d: [0, -1, 0] },
-  { key: 'bottom', label: 'ALT', n: [0, 0, -1], r: [1, 0, 0], d: [0, 1, 0] },
-  { key: 'front', label: 'ÖN', n: [0, -1, 0], r: [1, 0, 0], d: [0, 0, -1] },
-  { key: 'back', label: 'ARKA', n: [0, 1, 0], r: [-1, 0, 0], d: [0, 0, -1] },
-  { key: 'right', label: 'SAĞ', n: [1, 0, 0], r: [0, 1, 0], d: [0, 0, -1] },
-  { key: 'left', label: 'SOL', n: [-1, 0, 0], r: [0, -1, 0], d: [0, 0, -1] },
+  { key: 'top', label: t('ÜST'), n: [0, 0, 1], r: [1, 0, 0], d: [0, -1, 0] },
+  { key: 'bottom', label: t('ALT'), n: [0, 0, -1], r: [1, 0, 0], d: [0, 1, 0] },
+  { key: 'front', label: t('ÖN'), n: [0, -1, 0], r: [1, 0, 0], d: [0, 0, -1] },
+  { key: 'back', label: t('ARKA'), n: [0, 1, 0], r: [-1, 0, 0], d: [0, 0, -1] },
+  { key: 'right', label: t('SAĞ'), n: [1, 0, 0], r: [0, 1, 0], d: [0, 0, -1] },
+  { key: 'left', label: t('SOL'), n: [-1, 0, 0], r: [0, -1, 0], d: [0, 0, -1] },
 ];
 
 /** Hedef anahtarı: işaret üçlüsü "sx,sy,sz" (−1/0/1). Yüz: 1, kenar: 2, köşe: 3 sıfırdan farklı bileşen. */
@@ -58,15 +59,18 @@ export function targetInfo(keyOrS) {
   const s = Array.isArray(keyOrS) ? parseKey(targetKey(keyOrS)) : parseKey(keyOrS);
   const [x, y, z] = s;
   const parts = [];
-  if (z) parts.push(z > 0 ? 'ÜST' : 'ALT');
-  if (y) parts.push(y < 0 ? 'ÖN' : 'ARKA');
-  if (x) parts.push(x > 0 ? 'SAĞ' : 'SOL');
+  if (z) parts.push(z > 0 ? t('ÜST') : t('ALT'));
+  if (y) parts.push(y < 0 ? t('ÖN') : t('ARKA'));
+  if (x) parts.push(x > 0 ? t('SAĞ') : t('SOL'));
   const n = parts.length;
   const kind = n === 1 ? 'face' : n === 2 ? 'edge' : 'corner';
   const label = parts.join('-');
-  let title = `${label} ${kind === 'face' ? 'görünüm' : kind === 'edge' ? 'kenar' : 'köşe'}`;
+  let title = kind === 'face' ? t('{label} görünüm', { label }) : kind === 'edge' ? t('{label} kenar', { label }) : t('{label} köşe', { label });
   // köşeler: AutoCAD izometrik adları (GB = Güneybatı ...); alt köşeler alttan izometrik
-  if (kind === 'corner') title += ` — ${y < 0 ? 'G' : 'K'}${x < 0 ? 'B' : 'D'} ${z > 0 ? 'izometrik' : 'alttan izometrik'}`;
+  if (kind === 'corner') {
+    const dir = (y < 0 ? tc('pusula', 'G') : tc('pusula', 'K')) + (x < 0 ? tc('pusula', 'B') : tc('pusula', 'D'));
+    title += ' — ' + (z > 0 ? t('{dir} izometrik', { dir }) : t('{dir} alttan izometrik', { dir }));
+  }
   return { key: targetKey(s), s, kind, label, title };
 }
 
@@ -142,10 +146,10 @@ export function dragOrbit(dir, dx, dy, k = 0.012) {
 
 /** Pusula harfi: o yönden bakış (K: +Y, D: +X, G: −Y, B: −X); mevcut yükseklik açısı korunur */
 export const COMPASS = [
-  { letter: 'K', title: 'Kuzey', az: Math.PI / 2, p: [0, 1] },
-  { letter: 'D', title: 'Doğu', az: 0, p: [1, 0] },
-  { letter: 'G', title: 'Güney', az: -Math.PI / 2, p: [0, -1] },
-  { letter: 'B', title: 'Batı', az: Math.PI, p: [-1, 0] },
+  { letter: tc('pusula', 'K'), title: t('Kuzey'), az: Math.PI / 2, p: [0, 1] },
+  { letter: tc('pusula', 'D'), title: t('Doğu'), az: 0, p: [1, 0] },
+  { letter: tc('pusula', 'G'), title: t('Güney'), az: -Math.PI / 2, p: [0, -1] },
+  { letter: tc('pusula', 'B'), title: t('Batı'), az: Math.PI, p: [-1, 0] },
 ];
 export function compassDir(az, curDir) {
   const { el } = orbitAngles(curDir);
