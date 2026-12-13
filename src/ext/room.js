@@ -21,7 +21,7 @@ import { flattenLoop, sanitizeSurfDef } from '../light/calcsurf.js';
 import { findBoundary } from '../boundary.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
-import { t, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, parseNum, getOutLang, decimalSep } from '../i18n.js';
 
 const LAYER = 'E-AYD-ODA';
 const SURF_LAYER = 'E-AYD-HESAP';
@@ -208,7 +208,7 @@ const ROOM_FIELDS = [
 ];
 async function roomDialog({ title, def = {}, multi = false }) {
   const d = { ...def, wr: wrText(def.wr), ao: def.ao === 0 ? '0' : multi ? def.ao : '1' };
-  for (const k of ['H', 'wp', 'zf', 'su', 'rc', 'rw', 'rf', 'mf']) if (d[k] != null) d[k] = String(d[k]).replace('.', ',');
+  for (const k of ['H', 'wp', 'zf', 'su', 'rc', 'rw', 'rf', 'mf']) if (d[k] != null) d[k] = String(d[k]).replace('.', decimalSep());
   const o = await formDialog({ title, fields: ROOM_FIELDS, def: d, multi, note: t('Oda sınırı E-AYD-ODA katmanında kapalı polyline olarak tutulur (TAŞI / KOPYALA / geri al ile birlikte gider). Duvar numarası sınırın çizim (köşe) sırasıdır: 1. köşe → 2. köşe = 1. duvar (numaralar Oda paletinde listelenir). Boş alanlar varsayılanı kullanır: H {H} m, çalışma düzlemi {wp} m, ρ {ceil}/{wall}/{floor} (proje kabulü).', { H: ROOM_DEFAULTS.H, wp: ROOM_DEFAULTS.wp, ceil: DEFAULT_RHO.ceil, wall: DEFAULT_RHO.wall, floor: DEFAULT_RHO.floor }) });
   if (!o) return null;
   if (o.wr != null) { try { o.wr = parseWallRho(o.wr); } catch (err) { getHost().toast(err.message, true); return null; } if (!Object.keys(o.wr).length) o.wr = null; }

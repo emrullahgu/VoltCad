@@ -4,7 +4,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
 const KEY = 'thermal';
@@ -263,7 +263,7 @@ export function reportSection(D, ctx = {}) {
       [tOut('Gövde'), `${f(st.W, 0)} × ${f(st.H, 0)} × ${f(st.D, 0)} mm (G × Y × D); ${ARRANGEMENTS[st.arrangement]?.label || ''}${st.topCovered ? tOut(', üst yüzey kapalı') : ''}`],
       [tOut('Havalandırma'), r.vent ? tOut('giriş {inlet} cm², çıkış {outlet} cm²', { inlet: f(r.inlet, 0), outlet: f(r.outlet, 0) }) : tOut('yok')],
       [tOut('Yatay bölme'), String(r.parts)],
-      [tOut('Ortam / sınır'), tOut('Ta = {Ta} °C; cihaz çevre sıcaklığı sınırı {Tlim} °C (kontrol seviyesi {v}h)', { Ta: f(r.Ta, 1), Tlim: f(r.Tlim, 1), v: r.level.replace('.', ',') })],
+      [tOut('Ortam / sınır'), tOut('Ta = {Ta} °C; cihaz çevre sıcaklığı sınırı {Tlim} °C (kontrol seviyesi {v}h)', { Ta: f(r.Ta, 1), Tlim: f(r.Tlim, 1), v: r.level.replace('.', decimalSep(getOutLang())) })],
     ], 8.5, 40);
     if (a.usePanel) {
       const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleSrc === 'elle' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? tOut('dahil değil') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);

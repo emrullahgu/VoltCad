@@ -17,7 +17,7 @@ import { builtinMacros } from '../schemgen-macros.js';
 import { crossrefFindings } from '../crossref.js';
 import { library as vmacLibrary } from './macros.js';
 import { newId } from '../editor.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, decimalSep } from '../i18n.js';
 
 /** Oturum durumu (testler de okur) */
 export const S = { last: null };
@@ -166,7 +166,7 @@ async function dialog() {
             h('option', { value: '' }, t('Otomatik (kural)')), ...Object.entries(STARTS).map(([k, l]) => h('option', { value: k, selected: ov.start === k }, l)));
           const c = circuits.find((x) => x.key === r.key);
           const vfd = h('input', { type: 'checkbox', checked: !!c?.vfd, onchange: () => { const o = { ...(overrides[r.key] || {}) }; o.vfd = vfd.checked; setOv(r.key, o); draw(); } });
-          return h('tr', {}, h('td', {}, r.key), h('td', {}, r.name), h('td', {}, LOADS[r.load] || r.load), h('td', {}, r.pKw == null ? '' : String(r.pKw).replace('.', ',')),
+          return h('tr', {}, h('td', {}, r.key), h('td', {}, r.name), h('td', {}, LOADS[r.load] || r.load), h('td', {}, r.pKw == null ? '' : String(r.pKw).replace('.', decimalSep())),
             h('td', {}, sel), h('td', {}, vfd), h('td', {}, r.rule), h('td', { title: r.warning || '' }, r.macro || h('span', { class: 'muted' }, r.warning || '—')), h('td', {}, r.span ? String(r.span) : ''));
         })));
       const scan = scanGenerated(md, st);
