@@ -576,7 +576,7 @@ export class Editor {
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
         const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
-      case 'redo': { const l = this.doc.redo(); app.message(l ? `Yinelendi: ${l}` : t('Yinelenecek işlem yok')); return; }
+      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek işlem yok')); return; }
       case 'zoomext': this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];
@@ -1892,7 +1892,7 @@ const TOOLS = {
 
   lengthen: (ed) => {
     const st = ed.app.lengthen || (ed.app.lengthen = { mode: 'DE', v: 0 });
-    const label = () => ({ DE: `fark ${fmt(st.v)}`, P: `%${fmt(st.v)}`, T: i18n.t('toplam {v}', { v: fmt(st.v) }) }[st.mode]);
+    const label = () => ({ DE: i18n.t('fark {v}', { v: fmt(st.v) }), P: `%${fmt(st.v)}`, T: i18n.t('toplam {v}', { v: fmt(st.v) }) }[st.mode]);
     const t = {
       prompt: i18n.t('UZUNLUK DEĞİŞTİR ({mode}) — Nesnenin değişecek ucuna tıklayın [DE<±fark> / P<yüzde> / T<toplam>]', { mode: label() }),
       onValue(s) {
@@ -2211,7 +2211,7 @@ function constraintTool(ed, type) {
 }
 
 function radDimTool(ed, kind) {
-  const nm = kind === 'rad' ? 'YARIÇAP' : 'ÇAP';
+  const nm = kind === 'rad' ? i18n.t('YARIÇAP') : i18n.t('ÇAP');
   const t = {
     prompt: i18n.t('{nm} ÖLÇÜSÜ — Daire veya yay seçin', { nm }), src: null,
     make(p) {
@@ -2395,7 +2395,7 @@ function previewEntity(ctx, r, ed, e) {
 
 function transformTool(ed, copy) {
   const ids = [...ed.sel];
-  const name = copy ? 'KOPYALA' : 'TAŞI';
+  const name = copy ? i18n.t('KOPYALA') : i18n.t('TAŞI');
   const t = {
     prompt: i18n.t('{name} — Baz noktası', { name }), pts: [], skipSnapIds: copy ? null : new Set(ids),
     base: () => t.pts[0],
