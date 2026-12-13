@@ -131,7 +131,7 @@ function report(title, errors, warnings, bad) {
 
 function loadExample() {
   const st = costState();
-  const l = addList(EXAMPLE_CSV, t('KURGUSAL ÖRNEK (gerçek fiyat değil)'), t('VoltCAD örnek'));
+  const l = addList(EXAMPLE_CSV, tOut('KURGUSAL ÖRNEK (gerçek fiyat değil)'), tOut('VoltCAD örnek'));
   if (l && (st.rates.XTS === '' || st.rates.XTS == null)) { st.rates.XTS = 1; persist(); refresh(); }
 }
 
@@ -183,7 +183,7 @@ function render(el) {
     cost.vatOn ? h('div', {}, t('KDV %{vatPct}: {vat}', { vatPct: qtyF(cost.vatPct), vat: money(cost.vat, cur) })) : h('div', { class: 'muted' }, t('KDV hariç')),
     h('div', {}, t('Genel toplam: '), h('b', { class: 'ok' }, money(cost.total, cur))),
     ...Object.entries(cost.unconverted).map(([k, v]) => h('div', { class: 'bad' }, t('Kuru girilmeyen: {v} (toplama katılmadı)', { v: money(v, k) }))),
-    h('div', { class: 'muted', style: 'margin-top:4px' }, t('{rows} kalem: {mapped} eşlendi, {unmapped} eşlenmedi{v}{v2}', { rows: c.rows, mapped: c.mapped, unmapped: c.unmapped, v: c.problems ? `, ${c.problems} sorunlu` : '', v2: c.skipped ? t(', {skipped} hariç', { skipped: c.skipped }) : '' })));
+    h('div', { class: 'muted', style: 'margin-top:4px' }, t('{rows} kalem: {mapped} eşlendi, {unmapped} eşlenmedi{v}{v2}', { rows: c.rows, mapped: c.mapped, unmapped: c.unmapped, v: c.problems ? t(', {problems} sorunlu', { problems: c.problems }) : '', v2: c.skipped ? t(', {skipped} hariç', { skipped: c.skipped }) : '' })));
 
   const tools = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:6px 0' },
     btn(t('Fiyat listesi yükle…'), t('CSV fiyat listesi (PRICELIST / FIYATLISTESI)'), () => loadListFile(), 'btn small primary'),
@@ -305,7 +305,7 @@ function render(el) {
       st.linearRules.map((r) => `${r.pattern} => ${r.label}`).join('\n'))));
 
   // ek kalemler
-  const xin = { cat: h('input', { placeholder: t('kategori'), value: 'Ek kalemler', style: 'width:100%' }), item: h('input', { placeholder: t('kalem (ör. Topraklama işçiliği)'), style: 'width:100%' }), unit: h('input', { placeholder: 'birim', value: t('adet'), style: 'width:70px' }), qty: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'miktar', style: 'width:80px' }), panel: h('input', { placeholder: t('pano (isteğe bağlı)'), style: 'width:100%' }) };
+  const xin = { cat: h('input', { placeholder: t('kategori'), value: 'Ek kalemler', style: 'width:100%' }), item: h('input', { placeholder: t('kalem (ör. Topraklama işçiliği)'), style: 'width:100%' }), unit: h('input', { placeholder: 'birim', value: 'adet', style: 'width:70px' }), qty: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'miktar', style: 'width:80px' }), panel: h('input', { placeholder: t('pano (isteğe bağlı)'), style: 'width:100%' }) };
   const extra = h('details', {},
     h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Ek kalemler ({length})', { length: st.extra.length })),
     ...st.extra.map((x) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:3px' },

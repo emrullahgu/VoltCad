@@ -14,7 +14,7 @@ import { routeDuctFill, REFS, CHECK_DEFAULTS } from '../cabinet/checks.js';
 import { cabcheckRulePack } from '../rules/cabinet.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { computeFor } from './vwire.js';
-import { t } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 
 let curName = null;
 const panelList = () => getHost()?.project?.()?.list || [];
@@ -102,7 +102,7 @@ async function openDialog() {
         const cell = (o, k, type = 'number', w = 56) => h('td', {}, h('input', { type, step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: (e) => { o[k] = type === 'number' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value.trim(); upd(); } }));
         door.forEach((x, i) => dt.append(h('tr', {}, cell(x, 'tag', 'text', 50), cell(x, 'name', 'text', 110), cell(x, 'x'), cell(x, 'y'), cell(x, 'W', 'number', 44), cell(x, 'H', 'number', 44), cell(x, 'D', 'number', 44),
           h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Sil'), onclick: () => { door.splice(i, 1); upd(); } }, '×')))));
-        const addDoor = h('button', { class: 'btn small', type: 'button', onclick: () => { door.push({ tag: `-P${door.length + 1}`, name: t('Ölçü aleti'), x: 50, y: 50, W: 72, H: 72, D: 60 }); upd(); } }, t('Kapı cihazı ekle'));
+        const addDoor = h('button', { class: 'btn small', type: 'button', onclick: () => { door.push({ tag: `-P${door.length + 1}`, name: tOut('Ölçü aleti'), x: 50, y: 50, W: 72, H: 72, D: 60 }); upd(); } }, t('Kapı cihazı ekle'));
         // hesap
         const res = h('div', { class: 'result' });
         let A = null;

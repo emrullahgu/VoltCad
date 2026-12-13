@@ -206,7 +206,7 @@ function editorView(st, ctx) {
   const cards = buses.length ? buses.map((b) => busCard(st, b, R, ctx)) : [h('p', { class: 'muted' }, t('Bara yok. Pano projesi / ağ modeli (AGMODELI) ve kısa devre (KISADEVRE) gerekir; ya da aşağıdan elle bara ekleyin.'))];
   const addManual = h('button', { class: 'btn small', type: 'button', onclick: () => {
     let i = 1; while (st.buses[`M:${i}`]) i++;
-    st.buses[`M:${i}`] = normalizeBusCfg({ name: t('Elle bara {i}', { i }), Un_V: 400, Ibf_kA: 25 }, 400);
+    st.buses[`M:${i}`] = normalizeBusCfg({ name: tOut('Elle bara {i}', { i }), Un_V: 400, Ibf_kA: 25 }, 400);
     persist(); ctx.refresh(true);
   } }, t('Elle bara ekle'));
   const issues = R.issues.slice(0, 40).map((i) => h('p', { style: `font-size:11px;margin:2px 0;${SEV_STYLE[i.severity] || ''}` }, `${i.code}: ${i.text}`));
