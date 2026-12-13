@@ -14,6 +14,7 @@ import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, DISCLAIMER } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
 import { docState as emState, analyze as emAnalyze } from './emergency.js';
+import { t, tOut } from '../i18n.js';
 
 const KEY = 'lightreport';
 const OPT_DEFAULTS = { typePages: true, roomPages: true, images: true, emergency: true, energy: true, palette: 'viridis', elreport: true };
@@ -77,9 +78,9 @@ function emergencyData(doc) {
   if (!last?.results) return null;
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.unchecked ? null : !!r.ok }); }
-  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || 'Vurgu noktası'}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: !!r.ok });
-  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: `Güvenlik işareti kapsamı ${r.label || ''}: ${r.covered}/${r.total} yol noktası görüş mesafesinde`, ok: !!r.ok });
-  for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: `Tip ${r.typeId}: anma süresi ${r.value ?? '—'} dk (gerekli ≥ ${r.required} dk)`, ok: r.missing ? null : !!r.ok });
+  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: !!r.ok });
+  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tOut('Güvenlik işareti kapsamı {label}: {covered}/{total} yol noktası görüş mesafesinde', { label: r.label || '', covered: r.covered, total: r.total }), ok: !!r.ok });
+  for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   return { ...last, lines, disclaimer: DISCLAIMER };
 }
 /** Bakım faktörü son açılımı (BAKIMFAKTORU; rapora alınması kapalıysa yok) */
@@ -134,13 +135,13 @@ registerAction('lightreport', (ed, app) => {
     const meta = { name: baseName(H), date: new Date().toISOString().slice(0, 10), ...S.meta };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 170px 1fr' });
     const field = (k, label, ph = '') => g.append(h('label', {}, label), h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { S.meta[k] = e.target.value; } }));
-    field('name', 'Proje'); field('location', 'Yer'); field('owner', 'Yapı sahibi / işveren'); field('author', 'Hazırlayan'); field('date', 'Tarih'); field('ref', 'Rapor no');
-    g.append(h('label', {}, 'Not (kapak)'), h('textarea', { rows: 2, style: 'width:100%', oninput: (e) => { S.meta.note = e.target.value; } }, S.meta.note || ''));
+    field('name', t('Proje')); field('location', t('Yer')); field('owner', t('Yapı sahibi / işveren')); field('author', t('Hazırlayan')); field('date', t('Tarih')); field('ref', t('Rapor no'));
+    g.append(h('label', {}, t('Not (kapak)')), h('textarea', { rows: 2, style: 'width:100%', oninput: (e) => { S.meta.note = e.target.value; } }, S.meta.note || ''));
     const O = S.options;
     const opt = (k, label) => h('label', { style: 'margin-right:10px' }, h('input', { type: 'checkbox', checked: !!O[k], onchange: (e) => { O[k] = e.target.checked; refresh(); } }), ' ' + label);
-    const pal = h('select', { onchange: (e) => { O.palette = e.target.value; } }, ...Object.entries(PALETTE_LABELS).map(([k, t]) => h('option', { value: k, selected: O.palette === k }, t)));
-    const opts = h('div', {}, opt('typePages', 'Armatür veri sayfaları'), opt('roomPages', 'Mahal sayfaları'), opt('images', 'Sahte renk görüntüsü'), opt('emergency', 'Acil aydınlatma'),
-      opt('energy', 'Enerji'), opt('elreport', 'Elektrik raporuna özet'), h('span', {}, ' Palet '), pal);
+    const pal = h('select', { onchange: (e) => { O.palette = e.target.value; } }, ...Object.entries(PALETTE_LABELS).map(([k, lbl]) => h('option', { value: k, selected: O.palette === k }, lbl)));
+    const opts = h('div', {}, opt('typePages', t('Armatür veri sayfaları')), opt('roomPages', t('Mahal sayfaları')), opt('images', t('Sahte renk görüntüsü')), opt('emergency', t('Acil aydınlatma')),
+      opt('energy', t('Enerji')), opt('elreport', t('Elektrik raporuna özet')), h('span', {}, ' ' + t('Palet') + ' '), pal);
     const roomsBox = h('div', {});
     const msg = h('div', { class: 'result' });
     let M = null;
@@ -154,19 +155,19 @@ registerAction('lightreport', (ed, app) => {
         const R = M.rooms.find((x) => x.name === name);
         const c = (own(S.rooms, name) && S.rooms[name]) || {};
         const sel = h('select', { onchange: (e) => { const cc = cfgOf(name); if (e.target.value) cc.profile = e.target.value; else delete cc.profile; prune(name); refresh(); } },
-          h('option', { value: '', selected: !c.profile }, R?.req?.profile && !c.profile ? `(yüzeyden: ${R.req.profile})` : '(yok)'),
-          ...profiles.map((p) => h('option', { value: p.ref, selected: c.profile === p.ref }, `${p.ref}${p.sample ? ' (örnek)' : ''}`)));
+          h('option', { value: '', selected: !c.profile }, R?.req?.profile && !c.profile ? t('(yüzeyden: {profile})', { profile: R.req.profile }) : t('(yok)')),
+          ...profiles.map((p) => h('option', { value: p.ref, selected: c.profile === p.ref }, `${p.ref}${p.sample ? t(' (örnek)') : ''}`)));
         return h('tr', {},
           h('td', {}, name), h('td', {}, R?.src || '—'), h('td', {}, R ? fmt(R.stats?.Em, 0) : '—'), h('td', {}, sel),
           h('td', {}, num(name, 'Em')), h('td', {}, num(name, 'Uo', 46)), h('td', {}, num(name, 'UGRL', 46)), h('td', {}, num(name, 'Ra', 46)),
           h('td', {}, h('input', { type: 'checkbox', checked: !!c.skip, onchange: (e) => { const cc = cfgOf(name); if (e.target.checked) cc.skip = true; else delete cc.skip; prune(name); refresh(); } })),
           h('td', { class: R?.ok === false ? 'bad' : '' }, R ? mark(R.ok) : '—'));
       });
-      roomsBox.replaceChildren(h('h3', {}, 'Mahaller ve gereksinimler'),
-        rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...['Mahal', 'Kaynak', 'Em lx', 'Profil', 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', 'Alma', ''].map((t) => h('th', {}, t))), ...rows)
-          : h('div', { class: 'muted' }, 'Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.'),
-        h('div', { class: 'muted' }, 'Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.'));
-      msg.replaceChildren(h('div', {}, `${M.types.length} armatür tipi · ${M.rooms.length} mahal · ${M.rooms.filter((R) => R.ok === true).length} ✓ / ${M.rooms.filter((R) => R.ok === false).length} ✗${M.emergency ? ' · acil denetimi var' : ''} · motor: ${M.engineLabel}`),
+      roomsBox.replaceChildren(h('h3', {}, t('Mahaller ve gereksinimler')),
+        rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
+          : h('div', { class: 'muted' }, t('Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.')),
+        h('div', { class: 'muted' }, t('Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.')));
+      msg.replaceChildren(h('div', {}, t('{types} armatür tipi · {rooms} mahal · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: M.types.length, rooms: M.rooms.length, ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => R.ok === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
         ...M.warnings.slice(0, 5).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
     }
     const make = async () => {
@@ -174,18 +175,18 @@ registerAction('lightreport', (ed, app) => {
       try {
         const { bytes } = await makeReport(H);
         await H.saveBlob(`${baseName(H)}_aydinlatma_raporu.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-        H.toast?.('Aydınlatma raporu oluşturuldu');
-      } catch (err) { console.error(err); msg.replaceChildren(h('div', { class: 'bad' }, `Rapor oluşturulamadı: ${err.message}`)); }
+        H.toast?.(t('Aydınlatma raporu oluşturuldu'));
+      } catch (err) { console.error(err); msg.replaceChildren(h('div', { class: 'bad' }, t('Rapor oluşturulamadı: {message}', { message: err.message }))); }
     };
-    f.append(h('h2', {}, 'Aydınlatma tasarım raporu (AYDRAPOR)'), g, opts, roomsBox, msg,
+    f.append(h('h2', {}, t('Aydınlatma tasarım raporu (AYDRAPOR)')), g, opts, roomsBox, msg,
       h('p', { class: 'note' }, RESPONSIBILITY),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn primary', type: 'button', onclick: make }, 'PDF oluştur')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn primary', type: 'button', onclick: make }, t('PDF oluştur'))));
     refresh();
   });
 });
-registerMenuItem({ label: 'Aydınlatma tasarım raporu (PDF, uygunluk ✓/✗)…', kbd: 'AYDRAPOR', run: () => getHost().editor.run('lightreport') });
+registerMenuItem({ label: t('Aydınlatma tasarım raporu (PDF, uygunluk ✓/✗)…'), kbd: 'AYDRAPOR', run: () => getHost().editor.run('lightreport') });
 
 // ---------------------------------------------------------------- elektrik raporu ve rapor motoru
 
@@ -197,15 +198,15 @@ registerReportSection((D, ctx = {}) => {
 });
 
 registerReportSource('aydinlatma_uygunluk', {
-  label: 'Aydınlatma uygunluk tablosu (AYDRAPOR)',
-  fields: [['room', 'Mahal'], ['source', 'Kaynak'], ['area', 'Alan m²'], ['Em', 'Em lx'], ['Emin', 'Emin lx'], ['Uo', 'Uo'], ['g2', 'g2'], ['UGR', 'UGR'], ['Ra', 'Ra'], ['LPD', 'LPD W/m²'],
-    ['profile', 'Profil'], ['EmCheck', 'Em denetimi'], ['UoCheck', 'Uo denetimi'], ['UGRCheck', 'UGR denetimi'], ['RaCheck', 'Ra denetimi'], ['result', 'Sonuç'], ['resultText', 'Sonuç (metin)']].map(([key, label]) => ({ key, label })),
+  label: t('Aydınlatma uygunluk tablosu (AYDRAPOR)'),
+  fields: [['room', t('Mahal')], ['source', t('Kaynak')], ['area', t('Alan m²')], ['Em', 'Em lx'], ['Emin', 'Emin lx'], ['Uo', 'Uo'], ['g2', 'g2'], ['UGR', 'UGR'], ['Ra', 'Ra'], ['LPD', 'LPD W/m²'],
+    ['profile', t('Profil')], ['EmCheck', t('Em denetimi')], ['UoCheck', t('Uo denetimi')], ['UGRCheck', t('UGR denetimi')], ['RaCheck', t('Ra denetimi')], ['result', t('Sonuç')], ['resultText', t('Sonuç (metin)')]].map(([key, label]) => ({ key, label })),
   rows: () => complianceRows(currentModel()),
 });
 registerReportSource('armatur_tipleri', {
-  label: 'Armatür tipleri (fotometri)',
-  fields: [['id', 'Kod'], ['name', 'Armatür'], ['file', 'Dosya'], ['count', 'Adet'], ['lampFlux', 'Φ lamba lm'], ['lumFlux', 'Φ armatür lm'], ['watt', 'P W'], ['efficacy', 'η lm/W'], ['cct', 'CCT'], ['ra', 'Ra']].map(([key, label]) => ({ key, label })),
-  rows: () => currentModel().types.map(({ _T, warnings, ...t }) => t),
+  label: t('Armatür tipleri (fotometri)'),
+  fields: [['id', t('Kod')], ['name', t('Armatür')], ['file', t('Dosya')], ['count', t('Adet')], ['lampFlux', t('Φ lamba lm')], ['lumFlux', t('Φ armatür lm')], ['watt', 'P W'], ['efficacy', 'η lm/W'], ['cct', 'CCT'], ['ra', 'Ra']].map(([key, label]) => ({ key, label })),
+  rows: () => currentModel().types.map(({ _T, warnings, ...rest }) => rest),
 });
 
 // test / iç kullanım
