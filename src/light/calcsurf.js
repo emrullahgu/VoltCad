@@ -30,7 +30,9 @@ import { illuminanceAt, measureSpec } from './illum.js';
 import { combineLoops, normalizeLoops, unionAll, loopArea, OPS } from '../region.js';
 import { offsetPline } from '../offset2d.js';
 import RULES_JSON from '../rules/en12464-1.json' with { type: 'json' };
-import { t } from '../i18n.js';
+import { N_, t } from '../i18n.js';
+/** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
+const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 
 const D2R = Math.PI / 180;
 
@@ -394,7 +396,7 @@ export function surfaceGrid(s, o = {}) {
   const maxNodes = o.maxNodes || 40000;
   const pts = [];
   for (let refine = 0; refine < 4; refine++) {
-    if (nu * nv > maxNodes) throw new Error(t('Izgara çok sık: {nu}×{nv} nokta (en çok {maxNodes}); aralığı büyütün', { nu, nv, maxNodes }));
+    if (nu * nv > maxNodes) throw tErr(N_('Izgara çok sık: {nu}×{nv} nokta (en çok {maxNodes}); aralığı büyütün'), { nu, nv, maxNodes });
     const su = Lu / nu, sv = Lv / nv;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const u = bu + su * (i + 0.5), v = bv + sv * (j + 0.5);

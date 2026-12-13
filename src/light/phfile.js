@@ -8,9 +8,10 @@ import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
 import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+/** what: alan adı ya da onu üreten işlev (etiket yalnız hata durumunda kurulur — sıcak döngülerde t() çağrılmaz) */
 const num = (s, what) => {
   const v = parseFloat(String(s ?? '').trim().replace(',', '.'));
-  if (!Number.isFinite(v)) throw new Error(t('{what} okunamadı ("{value}")', { what, value: String(s ?? '').trim().slice(0, 30) }));
+  if (!Number.isFinite(v)) throw new Error(t('{what} okunamadı ("{value}")', { what: typeof what === 'function' ? what() : what, value: String(s ?? '').trim().slice(0, 30) }));
   return v;
 };
 
@@ -38,8 +39,8 @@ export function parseTiltBlock(tok, p = 0) {
   if (!(geometry >= 1 && geometry <= 3)) throw new Error(t('TILT: lamba-armatür geometrisi 1, 2 ya da 3 olmalı (dosyada {geometry})', { geometry }));
   if (!(n >= 1) || p + 2 * n > tok.length) throw new Error(t('TILT: {n} açı/çarpan çifti okunamadı', { n }));
   const angles = [], mult = [];
-  for (let k = 0; k < n; k++) angles.push(num(tok[p++], t('TILT açısı')));
-  for (let k = 0; k < n; k++) mult.push(num(tok[p++], t('TILT çarpanı')));
+  for (let k = 0; k < n; k++) angles.push(num(tok[p++], () => t('TILT açısı')));
+  for (let k = 0; k < n; k++) mult.push(num(tok[p++], () => t('TILT çarpanı')));
   for (let k = 1; k < n; k++) if (!(angles[k] > angles[k - 1])) throw new Error(t('TILT açıları artan sırada değil'));
   if (mult.some((m) => !(m >= 0))) throw new Error(t('TILT çarpanları negatif olamaz'));
   return { tilt: { geometry, angles, mult }, next: p };
@@ -130,7 +131,8 @@ function typeBToC(head, tok, name) {
     if (key === 'MORE' && last) kw[last] += ' ' + m[2]; else { kw[key] = kw[key] ? `${kw[key]} ${m[2]}` : m[2]; last = key; }
   }
   let p = 0;
-  const nx = (what) => num(tok[p++], t('IES {what}', { what }));
+  // what: dizgi ya da işlev; IES etiketi yalnız hata durumunda kurulur
+  const nx = (what) => num(tok[p++], () => t('IES {what}', { what: typeof what === 'function' ? what() : what }));
   const nLamps = nx(t('lamba adedi')), lmPerLamp = nx(t('lamba akısı')), mult = nx(t('çarpan'));
   const nV = Math.round(nx(t('düşey açı sayısı'))), nH = Math.round(nx(t('yatay açı sayısı')));
   p++; // fotometri tipi (2)
@@ -141,14 +143,15 @@ function typeBToC(head, tok, name) {
   const BLPF = year < 2002 ? second : 1;
   if (!(nV >= 2) || !(nH >= 1)) throw new Error(t('IES: geçersiz açı sayısı (düşey {nV}, yatay {nH})', { nV, nH }));
   if (tok.length < p + nV + nH + nV * nH) throw new Error(t('IES: sayısal veri eksik'));
-  const v = []; for (let k = 0; k < nV; k++) v.push(nx(t('düşey açı')));
-  const h = []; for (let k = 0; k < nH; k++) h.push(nx(t('yatay açı')));
+  const lblV = () => t('düşey açı'), lblH = () => t('yatay açı');
+  const v = []; for (let k = 0; k < nV; k++) v.push(nx(lblV));
+  const h = []; for (let k = 0; k < nH; k++) h.push(nx(lblH));
   for (let k = 1; k < nV; k++) if (!(v[k] > v[k - 1])) throw new Error(t('IES düşey açılar artan sırada değil'));
   for (let k = 1; k < nH; k++) if (!(h[k] > h[k - 1])) throw new Error(t('IES yatay açılar artan sırada değil'));
   if (h[0] < -90 - 1e-9 || h[nH - 1] > 90 + 1e-9 || v[0] < -90 - 1e-9 || v[nV - 1] > 90 + 1e-9) throw new Error(t('IES tip B: açılar −90…90° aralığında olmalı (yatay {h0}…{h1}, düşey {v0}…{v1})', { h0: h[0], h1: h[nH - 1], v0: v[0], v1: v[nV - 1] }));
   const f = mult * (BF > 0 ? BF : 1) * (BLPF > 0 ? BLPF : 1);
   const cd = [];
-  const lblI = t('ışık şiddeti');
+  const lblI = () => t('ışık şiddeti');
   for (let a = 0; a < nH; a++) { const row = []; for (let k = 0; k < nV; k++) row.push(nx(lblI) * f); cd.push(row); }
   if (tok.length > p) warnings.push(t('Dosya sonunda {n} fazla değer yok sayıldı', { n: tok.length - p }));
   const symH = h[0] >= -1e-9, symV = v[0] >= -1e-9;

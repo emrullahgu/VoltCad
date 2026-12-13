@@ -32,7 +32,7 @@ export function ggConventional(In) {
   else if (I <= 160) row = GG_CONVENTIONAL[3];
   else if (I <= 400) row = GG_CONVENTIONAL[4];
   else row = GG_CONVENTIONAL[5];
-  return { Inf: row.Inf, If: row.If, t: row.t, InfA: row.Inf * I, IfA: row.If * I, ref: t('IEC 60269-1 Tablo 2') };
+  return { Inf: row.Inf, If: row.If, t: row.t, InfA: row.Inf * I, IfA: row.If * I, ref: 'IEC 60269-1 Tablo 2' }; // standart atfı: çevrilmez
 }
 
 const toA = (pts, scale) => (Array.isArray(pts) ? pts.filter((p) => Array.isArray(p) && p.length >= 2).map(([I, t]) => [+I * scale, +t]) : []);

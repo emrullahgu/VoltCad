@@ -33,7 +33,7 @@
 // Standart metni ve çizelgeleri kopyalanmamıştır; bağıntılar ilk ilkelerden yeniden türetilmiştir (docs/features/ugr.md).
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
-import { decimalSep, t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
@@ -471,13 +471,14 @@ export function ugrTableValue(tab, room, reflIdx = 0, view = 'cross', { correcte
   return corrected ? v + tab.correction : v;
 }
 
-const csvNum = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : (v === -Infinity ? '<10' : ''));
+/** CSV sayısı: belgenin çıktı dilinin ondalık ayırıcısıyla (başlıklarla aynı dil) */
+const csvNum = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', decimalSep(getOutLang())) : (v === -Infinity ? '<10' : ''));
 /** Tabloyu CSV'ye (';' ayraç, ondalık virgül — Excel TR) çevirir */
 export function ugrTableCsv(tab, { title = '', corrected = false } = {}) {
   const add = corrected ? tab.correction : 0;
   const rows = [];
   if (title) rows.push(title);
-  rows.push(tOut('UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = {v}H; {v2})', { v: String(tab.S).replace('.', ','), v2: corrected ? tOut('Φ = {actual} lm için düzeltilmiş', { actual: Math.round(tab.actual) }) : tOut('{norm} lm\'ye normalize', { norm: tab.norm }) }));
+  rows.push(tOut('UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = {v}H; {v2})', { v: String(tab.S).replace('.', decimalSep(getOutLang())), v2: corrected ? tOut('Φ = {actual} lm için düzeltilmiş', { actual: Math.round(tab.actual) }) : tOut('{norm} lm\'ye normalize', { norm: tab.norm }) }));
   rows.push([tOut('ρ tavan'), ...tab.refl.map((r) => csvNum(r[0], 2)), ...tab.refl.map((r) => csvNum(r[0], 2))].join(';'));
   rows.push([tOut('ρ duvar'), ...tab.refl.map((r) => csvNum(r[1], 2)), ...tab.refl.map((r) => csvNum(r[1], 2))].join(';'));
   rows.push([tOut('ρ zemin'), ...tab.refl.map((r) => csvNum(r[2], 2)), ...tab.refl.map((r) => csvNum(r[2], 2))].join(';'));

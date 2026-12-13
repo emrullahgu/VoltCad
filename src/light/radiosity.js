@@ -1181,7 +1181,8 @@ export function createWorkerHandler(post) {
       });
       post({ id, type: 'done', result }, transferables(result));
     } catch (err) {
-      post({ id, type: 'error', error: { name: err?.name || 'Error', message: String(err?.message || err) } });
+      // msgId + params: parametreli iletiler ana iş parçacığında t(msgId, params) ile çevrilir (işçide katalog yok)
+      post({ id, type: 'error', error: { name: err?.name || 'Error', message: String(err?.message || err), msgId: typeof err?.msgId === 'string' ? err.msgId : undefined, params: err?.params && typeof err.params === 'object' ? { ...err.params } : undefined } });
     } finally { cancelled.delete(id); }
   };
 }
@@ -1219,7 +1220,7 @@ export function createRadiositySolver({ worker = 'auto', WorkerImpl = null } = {
       if (m.type === 'progress') { try { job.onProgress?.(m); } catch { /* yok say */ } return; }
       jobs.delete(m.id);
       if (m.type === 'done') job.resolve(m.result);
-      else { const err = new Error(m.error?.message ? t(m.error.message) : t('Radyozite hatası')); err.name = m.error?.name || 'Error'; job.reject(err); }
+      else { const err = new Error(m.error?.msgId ? t(m.error.msgId, m.error.params) : m.error?.message ? t(m.error.message) : t('Radyozite hatası')); err.name = m.error?.name || 'Error'; job.reject(err); }
     };
     w.onerror = (e) => {
       try { e?.preventDefault?.(); } catch { /* yok say */ }

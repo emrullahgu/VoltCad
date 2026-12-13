@@ -145,12 +145,15 @@ export function legendBands(S, n = 48) {
   return out;
 }
 
-/** Lejant/etiket sayı biçimi: ≥ 100 tam sayı, ≥ 10 bir ondalık atılır, küçüklerde 2 anlamlı basamak; ondalık ayırıcı virgül */
-export function fmtVal(v) {
+/**
+ * Lejant/etiket sayı biçimi: ≥ 100 tam sayı, ≥ 10 bir ondalık atılır, küçüklerde 2 anlamlı basamak.
+ * Ondalık ayırıcı: varsayılan belgenin çıktı dili (lejant, izolüks etiketi, rapor); arayüz metni için { ui: true }.
+ */
+export function fmtVal(v, { ui = false } = {}) {
   if (!Number.isFinite(v)) return '—';
   const a = Math.abs(v);
   const s = a >= 9.95 ? String(Math.round(v)) : a >= 0.995 ? v.toFixed(1) : a === 0 ? '0' : v.toPrecision(2);
-  return s.replace('.', decimalSep(getOutLang()));
+  return s.replace('.', ui ? decimalSep() : decimalSep(getOutLang()));
 }
 
 // ------------------------------------------------------------------ 2B: SOLID hücreleri + lejant

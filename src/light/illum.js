@@ -1,4 +1,6 @@
-import { t } from '../i18n.js';
+import { N_, t } from '../i18n.js';
+/** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
+const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 // 3B armatür çekirdeği (doğrudan bileşen): armatür başına tam 3B konum ve duruş (x, y, z, C0 dönüşü, eğim, yanal eğim),
 // çoklu armatür tipi, I(C, γ) çift doğrusal enterpolasyon (simetri açılımıyla), herhangi bir yüzey normalinde
 // aydınlık düzeyi ve EN 12464-1 / EN 13201 ölçü türleri: Eh, Ev (herhangi yön), Ez (silindirik), Esz (yarı silindirik),
@@ -196,7 +198,7 @@ export function localAngles(prep, vx, vy, vz) {
  * @param {LuminaireInstance} inst @param {LuminaireType} type @param {{MF?:number}} [o]
  */
 export function prepareInstance(inst, type, { MF = 1 } = {}) {
-  if (!type?.ph) throw new Error(t('Armatür tipi{v} için fotometri yok', { v: inst?.typeId ? ` "${inst.typeId}"` : '' }));
+  if (!type?.ph) throw tErr(N_('Armatür tipi{v} için fotometri yok'), { v: inst?.typeId ? ` "${inst.typeId}"` : '' });
   const rotZ = (inst.rotZ || 0) + (type.c0 || 0) * D2R * (inst.s < 0 ? -1 : 1);
   // aynalı eklemede çerçeve Rz·S (S = diag(1, −1, 1)); S·Rx(roll) = Rx(−roll)·S olduğundan yanal eğim işaret değiştirir
   const R = poseMatrix(rotZ, inst.tilt || 0, (inst.s < 0 ? -1 : 1) * (inst.roll || 0));
@@ -236,7 +238,7 @@ export function measureSpec(kind = 'Eh', o = {}) {
       const half = Number.isFinite(+o.half) && +o.half > 0 ? Math.min(180, +o.half) : 90;
       return { kind: 'eye', n, cosHalf: Math.cos(half * D2R), label: t('E_göz') };
     }
-    default: throw new Error(t('Bilinmeyen ölçü türü: {kind}', { kind }));
+    default: throw tErr(N_('Bilinmeyen ölçü türü: {kind}'), { kind });
   }
 }
 function unit(v) {

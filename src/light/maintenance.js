@@ -125,7 +125,7 @@ export function validateTables(tb) {
   if (!tb || typeof tb !== 'object') return { ok: false, errors: [t('Tablo nesnesi bekleniyor')], warnings };
   if (tb.schema && tb.schema !== TABLE_SCHEMA) warnings.push(t('Şema "{schema}" (beklenen {expected})', { schema: tb.schema, expected: TABLE_SCHEMA }));
   if (!tb.verified) warnings.push(t('Tablolar doğrulanmamış ({label}): değerler proje öncesi yürürlükteki yayın ve üretici verisiyle kontrol edilmelidir', { label: tb.label || SAMPLE_LABEL }));
-  if (tb.environments != null && (typeof tb.environments !== 'object' || Array.isArray(tb.environments) || !Object.keys(tb.environments).length)) errors.push(t('environments: {key: {label}} nesnesi olmalı'));
+  if (tb.environments != null && (typeof tb.environments !== 'object' || Array.isArray(tb.environments) || !Object.keys(tb.environments).length)) errors.push(t('environments: {anahtar: {label}} nesnesi olmalı'));
   const envs = envKeysOf(tb);
   // Her kategori / dağılım her ortamı kapsamalı; aksi hâlde diyalogda seçilebilen bir birleşim hesapta hata verir
   const cover = (what, values) => {
@@ -184,9 +184,9 @@ function lampErrors(lp) {
   const e = [];
   if (!lp || typeof lp !== 'object') return [t('lamba nesnesi bekleniyor')];
   if (lp.type === 'led') {
-    if (!Array.isArray(lp.lx) || !lp.lx.length) e.push(t('lx: en az bir (x, y, h) noktası olmalı (ör. L80B50 50000 h → x:80, y:50, h:50000)'));
+    if (!Array.isArray(lp.lx) || !lp.lx.length) e.push(t('lx: en az bir {x, y, h} noktası olmalı (ör. L80B50 50000 h → {x:80, y:50, h:50000})'));
     else for (const p of lp.lx) if (!(isNum(p?.x) && p.x > 0 && p.x <= 100 && isNum(p?.h) && p.h > 0 && (p.y == null || (isNum(p.y) && p.y > 0 && p.y < 100)))) e.push(t('lx noktası geçersiz: {point}', { point: JSON.stringify(p) }));
-    if (lp.cz != null && !(isNum(lp.cz.z) && lp.cz.z >= 0 && lp.cz.z < 100 && isNum(lp.cz.h) && lp.cz.h > 0)) e.push(t('cz: (z: arıza yüzdesi, h: saat) olmalı'));
+    if (lp.cz != null && !(isNum(lp.cz.z) && lp.cz.z >= 0 && lp.cz.z < 100 && isNum(lp.cz.h) && lp.cz.h > 0)) e.push(t('cz: {z: arıza yüzdesi, h: saat} olmalı'));
   } else if (lp.type === 'table') {
     for (const k of ['llmf', 'lsf']) {
       const a = lp[k];

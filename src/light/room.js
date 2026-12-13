@@ -30,7 +30,9 @@ import { horizontalSurface, surfaceFromLoops3D, DEFAULT_RULES } from './calcsurf
 import { interreflect, fluxBins, fluxSplit } from './glare.js';
 import { lampSets } from './illum.js';
 import { lumenCalc } from '../lighting.js';
-import { decimalSep, t } from '../i18n.js';
+import { decimalSep, N_, t } from '../i18n.js';
+/** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
+const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 
 const EPS = 1e-9;
 
@@ -549,7 +551,7 @@ export function toPatches(room, maxSize = 0.5, { maxPatches = 200000 } = {}) {
   if (!(maxSize > 0) || !Number.isFinite(maxSize)) throw new Error(t('Yama boyutu > 0 olmalı'));
   const A = Math.abs(signedArea(room.ring)), P = perimeter(room.ring);
   const est = (A * 2) / (maxSize * maxSize) + (P * room.H) / (maxSize * maxSize);
-  if (est > maxPatches) throw new Error(t('Çok fazla yama (~{n}; en çok {max}) — yama boyutunu büyütün', { n: Math.round(est), max: maxPatches }));
+  if (est > maxPatches) throw tErr(N_('Çok fazla yama (~{n}; en çok {max}) — yama boyutunu büyütün'), { n: Math.round(est), max: maxPatches });
   const out = [];
   const zF = room.zF, zC = room.zF + room.H;
   const onFloor = room.obstacles.filter((b) => b.z0 <= 1e-6).map((b) => b.ring);
