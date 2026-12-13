@@ -25,7 +25,7 @@ import { collectFunctions } from './devices.js';
 import { newUid, validUid } from './uid.js';
 import { natural } from './refdes.js';
 import { toCsv } from './xlsx.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, numLocale } from './i18n.js';
 
 export const PLC_VERSION = 1;
 export const LIMITS = { stations: 64, cards: 2000, points: 20000, channels: 256, text: 200, templates: 20 };
@@ -800,7 +800,7 @@ export function plcFindings(m, o = {}) {
       for (const [kind, k] of Object.entries(cap[s.uid] || {})) {
         if (!k.total) continue;
         const ratio = ((k.total - k.used) / k.total) * 100;
-        if (ratio + 1e-9 < goal) F(CODES.SPARE, `${s.name} ${kind}: yedek ${(Math.round(ratio * 10) / 10).toLocaleString('tr-TR')} % (${k.total - k.used}/${k.total}) < hedef ${goal} %`, `${s.uid}|${kind}`, { data: { ratio, goal } });
+        if (ratio + 1e-9 < goal) F(CODES.SPARE, t('{name} {kind}: yedek {ratio} % ({free}/{total}) < hedef {goal} %', { name: s.name, kind, ratio: (Math.round(ratio * 10) / 10).toLocaleString(numLocale()), free: k.total - k.used, total: k.total, goal }), `${s.uid}|${kind}`, { data: { ratio, goal } });
       }
     }
   }
