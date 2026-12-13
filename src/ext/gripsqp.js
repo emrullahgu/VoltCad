@@ -8,6 +8,7 @@ import { qpModel } from '../qprops.js';
 import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPicks, nextGroupName, liveIds, groupDxfObserver, groupDxfFinalizer, applyLoadedGroups } from '../groups.js';
 import { ACI } from '../colors.js';
 import { isMod } from '../platform.js';
+import { t, parseNum } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 // DXF 2004: gözlemci diğer eklenti yazıcılarından ÖNCE çalışmalı (her zaman false döner, yalnız konum kaydeder)
@@ -26,11 +27,11 @@ registerAction('pickstyle', () => togglePick());
 registerCommand(['QPROPS', 'QP', 'QUICKPROPERTIES', 'QPMODE', 'HIZLIOZ'], 'qprops');
 registerAction('qprops', () => toggleQp());
 
-registerMenuItem({ label: 'Grup oluştur', kbd: 'GROUP', run: () => getHost()?.editor.run('group') });
-registerMenuItem({ label: 'Grubu çöz', kbd: 'UNGROUP', run: () => getHost()?.editor.run('ungroup') });
-registerMenuItem({ label: 'Grup yöneticisi', kbd: 'GRUPLAR', run: () => getHost()?.editor.run('groupmgr') });
-registerMenuItem({ label: 'Grup seçimi aç/kapa', kbd: 'Ctrl+Shift+A', run: () => togglePick() });
-registerMenuItem({ label: 'Hızlı özellikler aç/kapa', kbd: 'QPROPS', run: () => toggleQp() });
+registerMenuItem({ label: t('Grup oluştur'), kbd: 'GROUP', run: () => getHost()?.editor.run('group') });
+registerMenuItem({ label: t('Grubu çöz'), kbd: 'UNGROUP', run: () => getHost()?.editor.run('ungroup') });
+registerMenuItem({ label: t('Grup yöneticisi'), kbd: 'GRUPLAR', run: () => getHost()?.editor.run('groupmgr') });
+registerMenuItem({ label: t('Grup seçimi aç/kapa'), kbd: 'Ctrl+Shift+A', run: () => togglePick() });
+registerMenuItem({ label: t('Hızlı özellikler aç/kapa'), kbd: 'QPROPS', run: () => toggleQp() });
 
 // ---------------- Durum / tercihler ----------------
 const PREF_KEY = 'voltcad.gripsqp';
@@ -45,13 +46,13 @@ function syncToggles() {
 }
 function togglePick(v = !state.pick) {
   state.pick = v; savePrefs(); syncToggles();
-  getHost()?.toast(`Grup seçimi ${v ? 'açık' : 'kapalı'} (PICKSTYLE=${v ? 1 : 0})`);
+  getHost()?.toast(t('Grup seçimi {v} (PICKSTYLE={v2})', { v: v ? t('açık') : t('kapalı'), v2: v ? 1 : 0 }));
 }
 function toggleQp(v = !state.qp) {
   state.qp = v; savePrefs(); syncToggles();
   qp.closedFor = null; qp.moved = false;
   qpRefresh(true);
-  getHost()?.toast(`Hızlı özellikler ${v ? 'açık' : 'kapalı'} (QPROPS)`);
+  getHost()?.toast(t('Hızlı özellikler {v} (QPROPS)', { v: v ? t('açık') : t('kapalı') }));
 }
 
 // ---------------- Başlatma (tarayıcıda, host hazır olunca) ----------------
@@ -75,8 +76,8 @@ function init() {
       if (last) last.after(b); else grp.append(b);
       return b;
     };
-    toggleBtns.pick = mk('pick', 'GRUP', 'Grup seçimi — üyeye tıklayınca tüm grup seçilir (PICKSTYLE, Ctrl+Shift+A)', () => togglePick());
-    toggleBtns.qp = mk('qp', 'H.ÖZ', 'Hızlı özellikler paneli (QPROPS)', () => toggleQp());
+    toggleBtns.pick = mk('pick', t('GRUP'), t('Grup seçimi — üyeye tıklayınca tüm grup seçilir (PICKSTYLE, Ctrl+Shift+A)'), () => togglePick());
+    toggleBtns.qp = mk('qp', t('H.ÖZ'), t('Hızlı özellikler paneli (QPROPS)'), () => toggleQp());
     toggleBtns.qp.after(toggleBtns.pick); // sıra: H.ÖZ, GRUP
     syncToggles();
   }
@@ -154,16 +155,16 @@ function menuItems(H, g) {
   if (!m || !isEditablePoly(e)) return null;
   const i = +m[2];
   if (m[1] === 'v') {
-    return { title: `Köşe ${i + 1}`, items: [
-      { label: 'Esnet', run: () => gripTool(H, g, 'stretch', i) },
-      { label: 'Köşe ekle', run: () => gripTool(H, g, 'addv', i) },
-      { label: 'Köşe sil', disabled: e.vertices.length <= 2, title: e.vertices.length <= 2 ? 'Polyline en az 2 köşeli olmalı' : '', run: () => gripNow(H, g, 'remv', i) },
+    return { title: t('Köşe {n}', { n: i + 1 }), items: [
+      { label: t('Esnet'), run: () => gripTool(H, g, 'stretch', i) },
+      { label: t('Köşe ekle'), run: () => gripTool(H, g, 'addv', i) },
+      { label: t('Köşe sil'), disabled: e.vertices.length <= 2, title: e.vertices.length <= 2 ? t('Polyline en az 2 köşeli olmalı') : '', run: () => gripNow(H, g, 'remv', i) },
     ] };
   }
-  return { title: `Parça ${i + 1}${isArcSeg(e, i) ? ' (yay)' : ''}`, items: [
-    { label: 'Esnet', run: () => gripTool(H, g, 'stretchm', i) },
-    { label: 'Köşe ekle', run: () => gripTool(H, g, 'addm', i) },
-    isArcSeg(e, i) ? { label: 'Doğruya dönüştür', run: () => gripNow(H, g, 'toline', i) } : { label: 'Yaya dönüştür', run: () => gripTool(H, g, 'toarc', i) },
+  return { title: t('Parça {n}{arc}', { n: i + 1, arc: isArcSeg(e, i) ? t(' (yay)') : '' }), items: [
+    { label: t('Esnet'), run: () => gripTool(H, g, 'stretchm', i) },
+    { label: t('Köşe ekle'), run: () => gripTool(H, g, 'addm', i) },
+    isArcSeg(e, i) ? { label: t('Doğruya dönüştür'), run: () => gripNow(H, g, 'toline', i) } : { label: t('Yaya dönüştür'), run: () => gripTool(H, g, 'toarc', i) },
   ] };
 }
 
@@ -187,11 +188,11 @@ function showMenu(H, g, sx, sy) {
 }
 
 const OPS = {
-  stretch: { label: 'Köşe esnet', prompt: 'Köşenin yeni konumunu belirtin', fn: (e, i, p) => stretchVertex(e, i, p) },
-  stretchm: { label: 'Parça esnet', prompt: 'Parçanın yeni konumunu belirtin (yay parçada: yayın geçeceği nokta)', fn: (e, i, p) => stretchSegment(e, i, p) },
-  addv: { label: 'Köşe ekle', prompt: 'Yeni köşenin konumunu belirtin', fn: (e, i, p) => insertVertex(e, i, p) >= 0 },
-  addm: { label: 'Köşe ekle', prompt: 'Yeni köşenin konumunu belirtin', fn: (e, i, p) => insertVertex(e, i, p) >= 0 },
-  toarc: { label: 'Yaya dönüştür', prompt: 'Yayın geçeceği noktayı belirtin', fn: (e, i, p) => segmentToArc(e, i, p) },
+  stretch: { label: t('Köşe esnet'), prompt: t('Köşenin yeni konumunu belirtin'), fn: (e, i, p) => stretchVertex(e, i, p) },
+  stretchm: { label: t('Parça esnet'), prompt: t('Parçanın yeni konumunu belirtin (yay parçada: yayın geçeceği nokta)'), fn: (e, i, p) => stretchSegment(e, i, p) },
+  addv: { label: t('Köşe ekle'), prompt: t('Yeni köşenin konumunu belirtin'), fn: (e, i, p) => insertVertex(e, i, p) >= 0 },
+  addm: { label: t('Köşe ekle'), prompt: t('Yeni köşenin konumunu belirtin'), fn: (e, i, p) => insertVertex(e, i, p) >= 0 },
+  toarc: { label: t('Yaya dönüştür'), prompt: t('Yayın geçeceği noktayı belirtin'), fn: (e, i, p) => segmentToArc(e, i, p) },
 };
 
 /** Nokta isteyen tutamaç işlemi: geçici araç (önizlemeli, OSNAP/ORTHO/POLAR ve koordinat girişi çalışır) */
@@ -209,9 +210,9 @@ function gripTool(H, g, op, i) {
     onPoint: (p) => {
       const e = build(p);
       const cur = doc.items.get(id);
-      if (!e || !cur) { ed.app.message('Bu noktayla işlem yapılamaz (çakışık veya doğrusal nokta)', true); return; }
-      doc.commit(`Tutamaç: ${O.label}`, [{ id, before: structuredClone(cur.e), after: e }]);
-      ed.finishTool(`${O.label} tamamlandı — geri almak için Ctrl+Z`);
+      if (!e || !cur) { ed.app.message(t('Bu noktayla işlem yapılamaz (çakışık veya doğrusal nokta)'), true); return; }
+      doc.commit(t('Tutamaç: {label}', { label: O.label }), [{ id, before: structuredClone(cur.e), after: e }]);
+      ed.finishTool(t('{label} tamamlandı — geri almak için Ctrl+Z', { label: O.label }));
       ed.selectionChanged();
     },
     preview: (ctx, r, c) => { const e = build(c); if (e) previewEntity(ctx, r, ed, e); },
@@ -227,19 +228,19 @@ function gripNow(H, g, op, i) {
   if (!it) return;
   const e = structuredClone(it.e);
   const ok = op === 'remv' ? removeVertex(e, i) : segmentToLine(e, i);
-  if (!ok) { ed.app.message(op === 'remv' ? 'Köşe silinemez: polyline en az 2 köşeli kalmalı' : 'Parça dönüştürülemedi', true); return; }
-  const label = op === 'remv' ? 'Köşe sil' : 'Doğruya dönüştür';
-  doc.commit(`Tutamaç: ${label}`, [{ id: g.id, before: structuredClone(it.e), after: e }]);
+  if (!ok) { ed.app.message(op === 'remv' ? t('Köşe silinemez: polyline en az 2 köşeli kalmalı') : t('Parça dönüştürülemedi'), true); return; }
+  const label = op === 'remv' ? t('Köşe sil') : t('Doğruya dönüştür');
+  doc.commit(t('Tutamaç: {label}', { label }), [{ id: g.id, before: structuredClone(it.e), after: e }]);
   ed.selectionChanged();
-  ed.app.message(`${label} tamamlandı — geri almak için Ctrl+Z`);
+  ed.app.message(t('{label} tamamlandı — geri almak için Ctrl+Z', { label }));
 }
 
 // ---------------- Hızlı Özellikler paneli ----------------
 const qp = { el: null, key: '', closedFor: null, raf: 0, last: null, moved: false, placedFor: null };
-const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, '1 Kırmızı'], [2, '2 Sarı'], [3, '3 Yeşil'], [4, '4 Camgöbeği'], [5, '5 Mavi'], [6, '6 Eflatun'], [7, '7 Beyaz/Siyah'], [8, '8 Gri'], [9, '9 Açık gri']];
+const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, t('1 Kırmızı')], [2, t('2 Sarı')], [3, t('3 Yeşil')], [4, t('4 Camgöbeği')], [5, t('5 Mavi')], [6, t('6 Eflatun')], [7, t('7 Beyaz/Siyah')], [8, t('8 Gri')], [9, t('9 Açık gri')]];
 
 function qpInit(H) {
-  qp.el = H.h('div', { class: 'vc-qp hidden', role: 'dialog', 'aria-label': 'Hızlı özellikler' });
+  qp.el = H.h('div', { class: 'vc-qp hidden', role: 'dialog', 'aria-label': t('Hızlı özellikler') });
   H.$('#canvasWrap').append(qp.el);
   qp.el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.activeElement?.blur?.(); H.editor.canvas.focus(); }
@@ -327,9 +328,9 @@ function labelTxt(H, f) {
 function qpRender(H, ids, model) {
   const { h } = H, ed = H.editor, doc = ed.doc;
   const apply = (f, v) => {
-    if (f.valid && !f.valid(v)) { H.toast(`Geçersiz değer: ${f.label}`, true); qpRefresh(true); return; }
+    if (f.valid && !f.valid(v)) { H.toast(t('Geçersiz değer: {label}', { label: f.label }), true); qpRefresh(true); return; }
     const sel = ids.filter((id) => doc.items.has(id));
-    doc.modifyIds(`Hızlı özellik: ${f.label}`, sel, (e) => f.set(e, v));
+    doc.modifyIds(t('Hızlı özellik: {label}', { label: f.label }), sel, (e) => f.set(e, v));
     qpRefresh(true);
   };
   const ctl = (f) => {
@@ -338,7 +339,7 @@ function qpRender(H, ids, model) {
     switch (f.kind) {
       case 'layer': {
         const s = h('select', { ...common, onchange: (e) => e.target.value && apply(f, e.target.value) });
-        if (vary) s.append(h('option', { value: '', selected: true }, '*Farklı*'));
+        if (vary) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
         for (const n of [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))) s.append(h('option', { value: n, selected: n === f.value }, n));
         return s;
       }
@@ -346,27 +347,27 @@ function qpRender(H, ids, model) {
         const opts = [...COLOR_OPTS];
         if (!vary && !opts.some(([v]) => v === f.value)) opts.push([f.value, `ACI ${f.value}`]);
         const s = h('select', { ...common, onchange: (e) => e.target.value !== '' && apply(f, +e.target.value) });
-        if (vary) s.append(h('option', { value: '', selected: true }, '*Farklı*'));
+        if (vary) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
         for (const [v, l] of opts) s.append(h('option', { value: String(v), selected: v === f.value }, l));
         s.style.borderLeft = `6px solid ${f.value >= 1 && f.value <= 255 ? ACI[f.value] : 'transparent'}`;
         return s;
       }
-      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? '*Farklı*' : null,
-        onchange: (e) => { const t = String(e.target.value).trim().replace(',', '.'); if (t !== '') apply(f, +t); } });
-      case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? '*Farklı*' : null, onchange: (e) => apply(f, e.target.value) });
-      case 'mtext': { const t = h('textarea', { ...common, rows: 2, placeholder: vary ? '*Farklı*' : null, onchange: (e) => apply(f, e.target.value) }); t.value = vary ? '' : f.value; return t; }
+      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*Farklı*') : null,
+        onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseNum(tl)); } });
+      case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*Farklı*') : null, onchange: (e) => apply(f, e.target.value) });
+      case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*Farklı*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }
       case 'bool': { const c = h('input', { ...common, type: 'checkbox', checked: f.value === true, onchange: (e) => apply(f, e.target.checked) }); c.indeterminate = vary; return c; }
-      default: return h('div', { class: 'ro', 'data-key': f.key }, vary ? '*Farklı*' : unitTxt(H, f, f.value));
+      default: return h('div', { class: 'ro', 'data-key': f.key }, vary ? t('*Farklı*') : unitTxt(H, f, f.value));
     }
   };
   const grid = h('div', { class: 'vc-qp-grid' });
   for (const f of model.fields) grid.append(h('label', { title: f.label }, labelTxt(H, f)), ctl(f));
   const idSet = new Set(ids);
   const groups = state.pick ? [...groupsOf(doc).values()].filter((g) => g.selectable && g.ids.some((id) => idSet.has(id))) : [];
-  if (groups.length) grid.append(h('label', {}, 'Grup'), h('div', { class: 'ro' }, groups.map((g) => g.name).join(', ')));
-  const head = h('div', { class: 'vc-qp-head', title: 'Sürükleyerek taşıyın' },
+  if (groups.length) grid.append(h('label', {}, t('Grup')), h('div', { class: 'ro' }, groups.map((g) => g.name).join(', ')));
+  const head = h('div', { class: 'vc-qp-head', title: t('Sürükleyerek taşıyın') },
     h('span', { class: 'vc-qp-title', title: model.title }, model.title),
-    h('button', { type: 'button', class: 'vc-qp-x', title: 'Bu seçim için kapat (QPROPS: tümden kapat)', 'aria-label': 'Kapat', onclick: () => { qp.closedFor = qp.key; qpHide(); H.editor.canvas.focus(); } }, '×'));
+    h('button', { type: 'button', class: 'vc-qp-x', title: t('Bu seçim için kapat (QPROPS: tümden kapat)'), 'aria-label': t('Kapat'), onclick: () => { qp.closedFor = qp.key; qpHide(); H.editor.canvas.focus(); } }, '×'));
   dragBy(head, H);
   qp.el.replaceChildren(head, grid);
 }
@@ -391,7 +392,7 @@ function dragBy(head, H) {
 // ---------------- GROUP / UNGROUP / grup yöneticisi ----------------
 function modelOnly(ed, app) {
   const H = getHost();
-  if (ed.doc !== H.modelDoc) { app.message('Gruplar yalnız model alanında kullanılır — Model sekmesine geçin', true); return false; }
+  if (ed.doc !== H.modelDoc) { app.message(t('Gruplar yalnız model alanında kullanılır — Model sekmesine geçin'), true); return false; }
   return true;
 }
 
@@ -399,11 +400,11 @@ function groupCmd(ed, app) {
   const H = getHost();
   if (!modelOnly(ed, app)) return;
   const doc = ed.doc, ids = [...ed.sel].filter((id) => doc.items.has(id));
-  if (!ids.length) { app.message('Gruplanacak nesne seçin', true); return; }
+  if (!ids.length) { app.message(t('Gruplanacak nesne seçin'), true); return; }
   const { h } = H;
   H.openDlg((f, resolve, close) => {
     const name = h('input', { type: 'text', value: nextGroupName(doc), maxlength: '255', autofocus: true });
-    const desc = h('input', { type: 'text', value: '', placeholder: 'ör. Pano A linye 3 armatürleri' });
+    const desc = h('input', { type: 'text', value: '', placeholder: t('ör. Pano A linye 3 armatürleri') });
     const unnamed = h('input', { type: 'checkbox', style: 'width:auto', onchange: () => { name.disabled = unnamed.checked; } });
     const selectable = h('input', { type: 'checkbox', style: 'width:auto', checked: true });
     const err = h('p', { style: 'color:var(--danger);min-height:1.2em;margin:4px 0' });
@@ -411,16 +412,16 @@ function groupCmd(ed, app) {
       ev.preventDefault();
       try { const g = createGroup(doc, { name: name.value, desc: desc.value, unnamed: unnamed.checked, selectable: selectable.checked, ids }); resolve(g); close(); } catch (x) { err.textContent = x.message; }
     });
-    f.append(h('h2', {}, 'Grup oluştur (GROUP)'),
-      h('p', { class: 'muted' }, `${ids.length} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004'te (ACAD_GROUP) saklanır.`),
-      h('label', {}, 'Grup adı', name), h('label', {}, 'Açıklama', desc),
-      h('label', { class: 'chk' }, unnamed, 'Adsız grup (*A1, *A2…)'),
-      h('label', { class: 'chk' }, selectable, 'Seçilebilir — üyeye tıklayınca tüm grup seçilir'),
+    f.append(h('h2', {}, t('Grup oluştur (GROUP)')),
+      h('p', { class: 'muted' }, t('{n} nesne adlandırılmış gruba alınacak. Grup belgeyle (.vcad) ve DXF 2004\'te (ACAD_GROUP) saklanır.', { n: ids.length })),
+      h('label', {}, t('Grup adı'), name), h('label', {}, t('Açıklama'), desc),
+      h('label', { class: 'chk' }, unnamed, t('Adsız grup (*A1, *A2…)')),
+      h('label', { class: 'chk' }, selectable, t('Seçilebilir — üyeye tıklayınca tüm grup seçilir')),
       err,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'submit' }, 'Oluştur')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'submit' }, t('Oluştur'))));
   }).then((g) => {
     if (!g) return;
-    app.message(`"${g.name}" grubu oluşturuldu — ${g.ids.length} nesne${state.pick ? '' : ' (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)'}`);
+    app.message(t('"{name}" grubu oluşturuldu — {n} nesne{v}', { name: g.name, n: g.ids.length, v: state.pick ? '' : t(' (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)') }));
     qpRefresh(true);
   });
 }
@@ -428,11 +429,11 @@ function groupCmd(ed, app) {
 function ungroupCmd(ed, app) {
   if (!modelOnly(ed, app)) return;
   const doc = ed.doc;
-  if (!groupsOf(doc).size) { app.message('Çizimde grup yok', true); return; }
+  if (!groupsOf(doc).size) { app.message(t('Çizimde grup yok'), true); return; }
   if (ed.sel.size) {
     const n = ungroupIds(doc, [...ed.sel]);
-    if (n) app.message(`${n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)`);
-    else app.message('Seçili nesneler bir gruba ait değil', true);
+    if (n) app.message(t('{n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)', { n }));
+    else app.message(t('Seçili nesneler bir gruba ait değil'), true);
     qpRefresh(true);
     return;
   }
@@ -447,27 +448,27 @@ function groupManager(ed) {
     const list = h('div', { class: 'vc-grp-list' });
     const render = () => {
       const G = [...groupsOf(doc).values()];
-      list.replaceChildren(h('div', { class: 'hd' }, 'Ad'), h('div', { class: 'hd opt' }, 'Açıklama'), h('div', { class: 'hd' }, 'Üye'), h('div', { class: 'hd opt' }, 'Seçilebilir'), h('div', { class: 'hd' }, ''));
-      if (!G.length) { list.append(h('div', { class: 'muted', style: 'grid-column:1/-1' }, 'Çizimde grup yok. Nesneleri seçip GROUP komutunu çalıştırın.')); return; }
+      list.replaceChildren(h('div', { class: 'hd' }, t('Ad')), h('div', { class: 'hd opt' }, t('Açıklama')), h('div', { class: 'hd' }, t('Üye')), h('div', { class: 'hd opt' }, t('Seçilebilir')), h('div', { class: 'hd' }, ''));
+      if (!G.length) { list.append(h('div', { class: 'muted', style: 'grid-column:1/-1' }, t('Çizimde grup yok. Nesneleri seçip GROUP komutunu çalıştırın.'))); return; }
       for (const g of G) {
-        const nm = h('input', { type: 'text', value: g.name, title: 'Yeniden adlandırmak için değiştirip Enter', onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } },
+        const nm = h('input', { type: 'text', value: g.name, title: t('Yeniden adlandırmak için değiştirip Enter'), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } },
           onchange: (e) => { try { renameGroup(doc, g.name, e.target.value); } catch (x) { H.toast(x.message, true); } render(); } });
-        const sel = h('input', { type: 'checkbox', checked: g.selectable, title: 'Seçilebilir', onchange: (e) => { setGroupSelectable(doc, g.name, e.target.checked); render(); } });
+        const sel = h('input', { type: 'checkbox', checked: g.selectable, title: t('Seçilebilir'), onchange: (e) => { setGroupSelectable(doc, g.name, e.target.checked); render(); } });
         list.append(nm, h('div', { class: 'opt muted', title: g.desc }, g.desc || '—'), h('div', {}, String(liveIds(doc, g).length)), h('div', { class: 'opt' }, sel),
           h('div', { class: 'row' },
-            h('button', { class: 'btn small', type: 'button', title: 'Grubun üyelerini seç', onclick: () => {
+            h('button', { class: 'btn small', type: 'button', title: t('Grubun üyelerini seç'), onclick: () => {
               ed.sel.clear();
               for (const id of liveIds(doc, g)) { const it = doc.items.get(id); if (doc.isVisible(it) && !doc.isLocked(it)) ed.sel.add(id); }
-              ed.selectionChanged(); resolve(null); close(); app.message(`"${g.name}": ${ed.sel.size} nesne seçildi`);
-            } }, 'Seç'),
-            h('button', { class: 'btn small danger', type: 'button', title: 'Grubu çöz (nesneler silinmez)', onclick: () => { removeGroups(doc, [g.name], `Grubu çöz: ${g.name}`); render(); } }, 'Çöz')));
+              ed.selectionChanged(); resolve(null); close(); app.message(t('"{name}": {size} nesne seçildi', { name: g.name, size: ed.sel.size }));
+            } }, t('Seç')),
+            h('button', { class: 'btn small danger', type: 'button', title: t('Grubu çöz (nesneler silinmez)'), onclick: () => { removeGroups(doc, [g.name], t('Grubu çöz: {name}', { name: g.name })); render(); } }, t('Çöz'))));
       }
     };
     render();
     f.addEventListener('submit', (ev) => ev.preventDefault());
-    f.append(h('h2', {}, 'Gruplar'),
-      h('p', { class: 'muted' }, `Grup seçimi (PICKSTYLE) ${state.pick ? 'açık' : 'kapalı'} — Ctrl+Shift+A ile değiştirilir. Çöz ve yeniden adlandırma Ctrl+Z ile geri alınabilir.`),
+    f.append(h('h2', {}, t('Gruplar')),
+      h('p', { class: 'muted' }, t('Grup seçimi (PICKSTYLE) {v} — Ctrl+Shift+A ile değiştirilir. Çöz ve yeniden adlandırma Ctrl+Z ile geri alınabilir.', { v: state.pick ? t('açık') : t('kapalı') })),
       list,
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   }).then(() => { qpRefresh(true); ed.canvas.focus(); });
 }
