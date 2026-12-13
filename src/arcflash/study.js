@@ -12,9 +12,10 @@ import { arcFlash, suggestTypical, typicalFor, OPEN_AIR, calToJ, levelOf, bounda
 import { dguvAssess, dcDoan, defaultDguvSettings } from './dguv.js';
 import { tripModel } from '../tcc/devices.js';
 import { deviceTime } from '../mvprot.js';
+import { t, tOut } from '../i18n.js';
 
 export const STATE_VERSION = 1;
-export const PROT_SOURCES = { manual: 'Elle süre', tcc: 'TCC cihazı (en geç açma eğrisi)', mvprot: 'OG koruma rölesi / sigortası' };
+export const PROT_SOURCES = { manual: t('Elle süre'), tcc: t('TCC cihazı (en geç açma eğrisi)'), mvprot: t('OG koruma rölesi / sigortası') };
 export const DEFAULT_SETTINGS = () => ({
   capT: false, capT_s: 2, thresholdCal: 40, report: false, dguv: false, dguvSettings: null,
   engineer: '', company: '', useMin: true, labelLang: 'trEn', labelW: 148, labelH: 105,
@@ -73,29 +74,29 @@ export function applyTypical(cfg, key) {
 export function protectionTime(cfg, I_A, { tcc = [], mv = [], Un_V = null } = {}) {
   const p = cfg?.prot || {};
   if (p.src === 'manual') {
-    const t = num(p.t_s);
-    return t > 0 ? { t_s: t, source: 'elle', note: 'Kullanıcı girdisi' } : null;
+    const tm = num(p.t_s);
+    return tm > 0 ? { t_s: tm, source: 'elle', note: t('Kullanıcı girdisi') } : null;
   }
   if (p.src === 'tcc') {
     const d = tcc.find((x) => x.id === p.id);
-    if (!d) return { t_s: null, source: 'TCC', note: 'TCC cihazı bulunamadı' };
+    if (!d) return { t_s: null, source: 'TCC', note: t('TCC cihazı bulunamadı') };
     const ratio = num(p.ratio, 1) || 1;
     const m = tripModel(d);
-    if (!m.ok) return { t_s: null, source: `TCC: ${d.name}`, note: m.errors[0] || 'model hatası' };
-    const t = m.tmax(I_A * ratio);
-    if (!fin(t)) return { t_s: null, source: `TCC: ${d.name}`, note: `${Math.round(I_A * ratio)} A'de açma yok (eğri dışında)`, noTrip: true };
+    if (!m.ok) return { t_s: null, source: `TCC: ${d.name}`, note: m.errors[0] || t('model hatası') };
+    const tm = m.tmax(I_A * ratio);
+    if (!fin(tm)) return { t_s: null, source: `TCC: ${d.name}`, note: t('{I_A} A\'de açma yok (eğri dışında)', { I_A: Math.round(I_A * ratio) }), noTrip: true };
     const tOpen = num(p.tOpen_s, 0);
-    return { t_s: t + tOpen, source: `TCC: ${d.name}`, note: `tmax(${Math.round(I_A * ratio)} A) = ${t.toFixed(3)} s${tOpen ? ` + ${tOpen} s` : ''}` };
+    return { t_s: tm + tOpen, source: `TCC: ${d.name}`, note: `tmax(${Math.round(I_A * ratio)} A) = ${tm.toFixed(3)} s${tOpen ? ` + ${tOpen} s` : ''}` };
   }
   if (p.src === 'mvprot') {
     const d = mv.find((x) => x.id === p.id);
-    if (!d) return { t_s: null, source: 'OG koruma', note: 'OG koruma cihazı bulunamadı' };
+    if (!d) return { t_s: null, source: 'OG koruma', note: t('OG koruma cihazı bulunamadı') };
     let ratio = num(p.ratio);
     if (!(ratio > 0)) ratio = Un_V && num(d.U) > 0 ? Un_V / (num(d.U) * 1000) : 1;
     const r = deviceTime(d, I_A * ratio, 0, 'down');
-    if (!fin(r?.t)) return { t_s: null, source: `OG: ${d.name}`, note: r?.reason || 'açma yok', noTrip: true };
+    if (!fin(r?.t)) return { t_s: null, source: `OG: ${d.name}`, note: r?.reason || t('açma yok'), noTrip: true };
     const tOpen = num(p.tOpen_s, 0);
-    const note = `${r.stage || ''} t(${Math.round(I_A * ratio)} A) = ${r.t.toFixed(3)} s${d.kind === 'relay' ? (tOpen ? ` + kesici ${tOpen} s` : ' (kesici açma süresi girilmedi!)') : ''}`;
+    const note = `${r.stage || ''} t(${Math.round(I_A * ratio)} A) = ${r.t.toFixed(3)} s${d.kind === 'relay' ? (tOpen ? t(' + kesici {tOpen} s', { tOpen }) : t(' (kesici açma süresi girilmedi!)')) : ''}`;
     return { t_s: r.t + (d.kind === 'relay' ? tOpen : 0), source: `OG: ${d.name}`, note, noBreaker: d.kind === 'relay' && !tOpen };
   }
   return null;
@@ -157,19 +158,19 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
     if (cfg.dc?.on) {
       const r = dcDoan({ Vsys_V: num(cfg.dc.V), Ibf_kA: num(cfg.dc.Ibf_kA), T_s: num(cfg.dc.T_s), D_mm: num(cfg.D), box: !!cfg.dc.box, boxFactor: num(cfg.dc.boxFactor, 3) });
       ent.dc = r;
-      if (!r.ok) issue('ARC.DC', 'warning', `${bus.name}: DC ark hesabı yapılamadı — ${r.errors.join('; ')}`, bus);
-      else if (r.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', `${bus.name}: DC olay enerjisi ${r.E_cal.toFixed(1)} cal/cm² > kullanıcı eşiği ${S.thresholdCal} cal/cm² (yaygın uygulama — standart hükmü değildir)`, bus, { E_cal: r.E_cal });
+      if (!r.ok) issue('ARC.DC', 'warning', t('{name}: DC ark hesabı yapılamadı — {errors}', { name: bus.name, errors: r.errors.join('; ') }), bus);
+      else if (r.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', t('{name}: DC olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama — standart hükmü değildir)', { name: bus.name, E_cal: r.E_cal.toFixed(1), thresholdCal: S.thresholdCal }), bus, { E_cal: r.E_cal });
       continue;
     }
     const cases = ibfCases(bus, cfg, sc, { useMin: S.useMin !== false });
-    if (!cases.length) { issue('ARC.NOSC', 'info', `${bus.name}: kısa devre sonucu yok (KISADEVRE) ve elle Ibf girilmedi — hesaplanmadı`, bus); continue; }
+    if (!cases.length) { issue('ARC.NOSC', 'info', t('{name}: kısa devre sonucu yok (KISADEVRE) ve elle Ibf girilmedi — hesaplanmadı', { name: bus.name }), bus); continue; }
     for (const c of cases) {
       if (c.Ibf_kA == null) {
         // sonsuz kaynak: bara enerjili ama Ibf belirsiz → en kötü durum bilinemez (etiket / LISP değeri engellenir).
         // Ik3 = 0 (bu modda bara beslenmiyor) belirsizlik değildir, atlanır.
         if (c.infinite) {
           ent.unresolved.push({ modeId: c.modeId, modeName: c.modeName, kase: c.kase, reason: 'infinite' });
-          issue('ARC.INF', 'warning', `${bus.name} (${c.modeName}, ${c.kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin); en kötü durum belirlenemez, etiket üretilmez`, bus);
+          issue('ARC.INF', 'warning', t('{name} ({modeName}, {kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin); en kötü durum belirlenemez, etiket üretilmez', { name: bus.name, modeName: c.modeName, kase: c.kase }), bus);
         }
         continue;
       }
@@ -188,25 +189,25 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
       };
       rows.push(row); ent.rows.push(row);
       if (!res.ok) { issue('ARC.NOTIME', 'warning', `${bus.name} (${c.modeName}, ${c.kase}): ${res.errors.join('; ')}`, bus); continue; }
-      if (!res.inRange) issue('ARC.RANGE', 'warning', `${bus.name}: IEEE 1584-2018 model aralığı dışında — etiket üretilmez (${res.warnings.join('; ')})`, bus);
+      if (!res.inRange) issue('ARC.RANGE', 'warning', t('{name}: IEEE 1584-2018 model aralığı dışında — etiket üretilmez ({warnings})', { name: bus.name, warnings: res.warnings.join('; ') }), bus);
       for (const s of [res.full, res.reduced]) {
-        if (s.noTrip && s.capped) issue('ARC.NOTRIP', 'warning', `${bus.name} (${c.modeName}, ${c.kase}, ${s.which === 'full' ? 'tam' : 'azaltılmış'} Iarc ${s.Iarc.toFixed(3)} kA): koruma bu ark akımında açmıyor — kullanıcı seçimiyle ${S.capT_s} s süre sınırı uygulandı (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)`, bus, { which: s.which, Iarc_kA: s.Iarc });
+        if (s.noTrip && s.capped) issue('ARC.NOTRIP', 'warning', t('{name} ({modeName}, {kase}, {v} Iarc {Iarc} kA): koruma bu ark akımında açmıyor — kullanıcı seçimiyle {capT_s} s süre sınırı uygulandı (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)', { name: bus.name, modeName: c.modeName, kase: c.kase, v: s.which === 'full' ? t('tam') : t('azaltılmış'), Iarc: s.Iarc.toFixed(3), capT_s: S.capT_s }), bus, { which: s.which, Iarc_kA: s.Iarc });
         const traw = s.T_raw_ms ?? s.T_ms;
-        if (fin(traw) && traw > 2000) issue('ARC.T2S', 'warning', `${bus.name} (${c.modeName}, ${c.kase}, ${s.which === 'full' ? 'tam' : 'azaltılmış'} Iarc): ark süresi ${(traw / 1000).toFixed(2)} s > 2 s${s.capped ? ` — kullanıcı seçimiyle ${S.capT_s} s'de kesildi (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)` : ' — 2 s sınırı kullanıcı seçeneğidir (IEEE 1584 Ek B mühendislik kararı)'}`, bus, { T_ms: traw, capped: s.capped });
+        if (fin(traw) && traw > 2000) issue('ARC.T2S', 'warning', t('{name} ({modeName}, {kase}, {v} Iarc): ark süresi {traw} s > 2 s{v2}', { name: bus.name, modeName: c.modeName, kase: c.kase, v: s.which === 'full' ? t('tam') : t('azaltılmış'), traw: (traw / 1000).toFixed(2), v2: s.capped ? t(' — kullanıcı seçimiyle {capT_s} s\'de kesildi (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)', { capT_s: S.capT_s }) : t(' — 2 s sınırı kullanıcı seçeneğidir (IEEE 1584 Ek B mühendislik kararı)') }), bus, { T_ms: traw, capped: s.capped });
       }
     }
     const ok = ent.rows.filter((r) => r.res.ok);
     ent.worst = ok.length ? ok.reduce((a, b) => (b.E_J > a.E_J ? b : a)) : null;
     const wr = ent.worst;
     if (wr) {
-      if (wr.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', `${bus.name}: olay enerjisi ${wr.E_cal.toFixed(1)} cal/cm² > kullanıcı eşiği ${S.thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)`, bus, { E_cal: wr.E_cal });
+      if (wr.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', t('{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)', { name: bus.name, E_cal: wr.E_cal.toFixed(1), thresholdCal: S.thresholdCal }), bus, { E_cal: wr.E_cal });
       ent.thresholdBoundary_mm = boundaryForThreshold(wr.res, calToJ(S.thresholdCal));
-      if (cfg.config !== 'VCB') issue('ARC.COEF', 'info', `${bus.name}: ${cfg.config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın`, bus);
+      if (cfg.config !== 'VCB') issue('ARC.COEF', 'info', t('{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın', { name: bus.name, config: cfg.config }), bus);
       if (S.dguv && levelOf(wr.Un_V / 1000) === 'lv') {
         const maxRow = ent.rows.filter((r) => r.res.ok && r.kase !== 'min').reduce((a, b) => (!a || b.Ibf_kA > a.Ibf_kA ? b : a), null) || wr;
         const tk = num(cfg.dguv?.tk_s) ?? (maxRow.res.full?.T_ms ?? maxRow.T_ms) / 1000;
         ent.dguv = dguvAssess({ Un_V: maxRow.Un_V, Ik3_kA: maxRow.Ibf_kA, tk_s: tk, a_mm: num(cfg.D), RX: maxRow.RX, kP: num(cfg.dguv?.kP), kT: num(cfg.dguv?.kT), box: !OPEN_AIR.has(cfg.config), settings: S.dguvSettings || defaultDguvSettings() });
-        if (ent.dguv.ok && !ent.dguv.pick) issue('ARC.DGUV', 'warning', `${bus.name}: DGUV-I 203-077 — beklenen ark enerjisi ${ent.dguv.W_LB_kJ.toFixed(0)} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil`, bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
+        if (ent.dguv.ok && !ent.dguv.pick) issue('ARC.DGUV', 'warning', t('{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil', { name: bus.name, W_LB_kJ: ent.dguv.W_LB_kJ.toFixed(0) }), bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
       }
     }
     // IEC TR 61641 iç ark beyanı (AG pano; ürün beyanı denetimi, hesap değildir)
@@ -234,26 +235,30 @@ export function iacCheck(ent, cfg, lookup = () => null) {
   }
   if (!ent.rows.length) return { decl, findings };
   if (!decl) {
-    findings.push({ code: 'ARC.IAC.NODATA', severity: 'info', text: 'IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)' });
+    findings.push({ code: 'ARC.IAC.NODATA', severity: 'info', text: t('IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)') });
     return { decl, findings };
   }
   const IkMax = Math.max(...ent.rows.filter((r) => fin(r.Ibf_kA)).map((r) => r.Ibf_kA));
-  if (fin(IkMax) && IkMax > decl.Ip_kA) findings.push({ code: 'ARC.IAC.IP', severity: 'error', text: `IEC TR 61641: Ik3max ${IkMax.toFixed(2)} kA > beyan edilen iç ark test akımı Ip ${decl.Ip_kA} kA (${decl.from})`, data: { IkMax, Ip: decl.Ip_kA } });
+  if (fin(IkMax) && IkMax > decl.Ip_kA) findings.push({ code: 'ARC.IAC.IP', severity: 'error', text: t('IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})', { IkMax: IkMax.toFixed(2), Ip_kA: decl.Ip_kA, from: decl.from }), data: { IkMax, Ip: decl.Ip_kA } });
   const tMax = Math.max(...ent.rows.filter((r) => r.res.ok).flatMap((r) => [r.res.full?.T_raw_ms ?? r.res.full?.T_ms, r.res.reduced?.T_raw_ms ?? r.res.reduced?.T_ms]).filter(fin));
-  if (decl.t_s > 0 && fin(tMax) && tMax / 1000 > decl.t_s) findings.push({ code: 'ARC.IAC.T', severity: 'warning', text: `IEC TR 61641: açma süresi ${(tMax / 1000).toFixed(3)} s > beyan edilen ark süresi ${decl.t_s} s (${decl.from})`, data: { t: tMax / 1000, tDecl: decl.t_s } });
+  if (decl.t_s > 0 && fin(tMax) && tMax / 1000 > decl.t_s) findings.push({ code: 'ARC.IAC.T', severity: 'warning', text: t('IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})', { tMax: (tMax / 1000).toFixed(3), t_s: decl.t_s, from: decl.from }), data: { t: tMax / 1000, tDecl: decl.t_s } });
   return { decl, findings };
 }
 
 /** Sonuç tablosu (CSV / rapor) satırları */
-export const RESULT_COLS = ['Bara', 'Mod', 'Durum', 'Un [V]', 'Ibf [kA]', 'Iarc [kA]', 'Senaryo', 'T [ms]', 'Süre kaynağı', 'E [J/cm²]', 'E [cal/cm²]', 'AFB [mm]', 'Aralıkta'];
-export function resultRows(R) {
+export const RESULT_COLS = [t('Bara'), t('Mod'), t('Durum'), 'Un [V]', 'Ibf [kA]', 'Iarc [kA]', t('Senaryo'), 'T [ms]', t('Süre kaynağı'), 'E [J/cm²]', 'E [cal/cm²]', 'AFB [mm]', t('Aralıkta')];
+/** CSV başlığı: belgenin çıktı dilinde (arayüz tablosu RESULT_COLS'u kullanır) */
+const resultColsOut = () => [tOut('Bara'), tOut('Mod'), tOut('Durum'), 'Un [V]', 'Ibf [kA]', 'Iarc [kA]', tOut('Senaryo'), 'T [ms]', tOut('Süre kaynağı'), 'E [J/cm²]', 'E [cal/cm²]', 'AFB [mm]', tOut('Aralıkta')];
+/** @param {{out?: boolean}} o out: dosyaya yazılacak (çıktı dili) — varsayılan arayüz dili */
+export function resultRows(R, { out = false } = {}) {
   const f = (v, d = 2) => (v == null || !fin(v) ? '' : (+v).toFixed(d).replace('.', ','));
-  return R.rows.map((r) => [r.bus, r.modeName, r.kase, f(r.Un_V, 0), f(r.Ibf_kA, 3), f(r.Iarc_kA, 3), r.which === 'reduced' ? 'azaltılmış' : r.which === 'full' ? 'tam' : '', f(r.T_ms, 1), r.Tsource, f(r.E_J, 2), f(r.E_cal, 2), f(r.AFB_mm, 0), r.inRange ? 'evet' : 'hayır']);
+  return R.rows.map((r) => [r.bus, r.modeName, r.kase, f(r.Un_V, 0), f(r.Ibf_kA, 3), f(r.Iarc_kA, 3), r.which === 'reduced' ? (out ? tOut('azaltılmış') : t('azaltılmış')) : r.which === 'full' ? (out ? tOut('tam') : t('tam')) : '', f(r.T_ms, 1), r.Tsource, f(r.E_J, 2), f(r.E_cal, 2), f(r.AFB_mm, 0), r.inRange ? (out ? tOut('evet') : t('evet')) : (out ? tOut('hayır') : t('hayır'))]);
 }
 /** CSV (; ayraçlı, UTF-8 BOM) */
-export function arcCsv(R, { title = 'VoltCAD ark parlaması çalışması (IEEE 1584-2018)' } = {}) {
+export function arcCsv(R, { title = null } = {}) {
+  title = title ?? tOut('VoltCAD ark parlaması çalışması (IEEE 1584-2018)');
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [cell(title), RESULT_COLS.map(cell).join(';'), ...resultRows(R).map((r) => r.map(cell).join(';'))];
-  if (R.issues.length) { lines.push(''); lines.push(cell('Bulgular')); for (const i of R.issues) lines.push([i.severity, i.code, i.text].map(cell).join(';')); }
+  const lines = [cell(title), resultColsOut().map(cell).join(';'), ...resultRows(R, { out: true }).map((r) => r.map(cell).join(';'))];
+  if (R.issues.length) { lines.push(''); lines.push(cell(tOut('Bulgular'))); for (const i of R.issues) lines.push([i.severity, i.code, i.text].map(cell).join(';')); }
   return '﻿' + lines.join('\r\n');
 }

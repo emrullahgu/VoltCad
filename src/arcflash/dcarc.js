@@ -23,10 +23,11 @@
 // Ark parlaması sınırı (AFB): E = 5,0 J/cm² (1,2 cal/cm²) uzaklığı.
 import { dcDoan } from './dguv.js';
 import { J_PER_CAL } from './ieee1584.js';
+import { t, tOut } from '../i18n.js';
 
 export const AFB_J = 5.0;
 export const DC_ARC_METHODS = {
-  doan: 'Doan (en büyük güç) — muhafazakâr yaklaşım',
+  doan: t('Doan (en büyük güç) — muhafazakâr yaklaşım'),
   stokes: 'Stokes–Oppenlander (yinelemeli ark gerilimi)',
 };
 /** Muhafaza katsayıları: DOĞRULANACAK VARSAYILAN (kaynak yayında baskıya göre değişebilir) */
@@ -44,7 +45,7 @@ export function doanArc(p = {}) {
   return {
     ...r, method: 'doan', methodText: r.method, label: DC_ARC_METHODS.doan, conservative: true, warnings: [],
     Varc_V: +p.Vsys_V / 2, Parc_kW: (+p.Vsys_V / 2) * r.Iarc_kA, Rsys_ohm: +p.Vsys_V / (+p.Ibf_kA * 1000),
-    labelText: `Yöntem: Doan (muhafazakâr yaklaşım, Iarc = 0,5·Ibf)${r.factor !== 1 ? `, muhafaza çarpanı ×${r.factor}` : ''}`,
+    labelText: tOut('Yöntem: Doan (muhafazakâr yaklaşım, Iarc = 0,5·Ibf){v}', { v: r.factor !== 1 ? tOut(', muhafaza çarpanı ×{factor}', { factor: r.factor }) : '' }),
   };
 }
 
@@ -58,11 +59,11 @@ export const stokesVarc = (I_A, z_mm) => (20 + 0.534 * z_mm) * Math.pow(Math.max
 export function stokesArc(p = {}) {
   const errors = [], warnings = [];
   const V = numOr(p.Vsys_V), Ibf = numOr(p.Ibf_kA), z = numOr(p.gap_mm), T = numOr(p.T_s), D = numOr(p.D_mm);
-  if (!(V > 0)) errors.push('Vsys pozitif olmalı');
-  if (!(Ibf > 0)) errors.push('Ibf pozitif olmalı');
-  if (!(z > 0)) errors.push('Elektrot aralığı pozitif olmalı');
-  if (!(T > 0)) errors.push('Ark süresi pozitif olmalı');
-  if (!(D > 0)) errors.push('Çalışma mesafesi pozitif olmalı');
+  if (!(V > 0)) errors.push(t('Vsys pozitif olmalı'));
+  if (!(Ibf > 0)) errors.push(t('Ibf pozitif olmalı'));
+  if (!(z > 0)) errors.push(t('Elektrot aralığı pozitif olmalı'));
+  if (!(T > 0)) errors.push(t('Ark süresi pozitif olmalı'));
+  if (!(D > 0)) errors.push(t('Çalışma mesafesi pozitif olmalı'));
   if (errors.length) return { ok: false, errors, method: 'stokes', label: DC_ARC_METHODS.stokes };
   const Ibf_A = Ibf * 1000, R = V / Ibf_A;
   // g(I) = V − R·I − Varc(I) azalan; kök (0, Ibf) aralığında ikiye bölme
@@ -76,8 +77,8 @@ export function stokesArc(p = {}) {
     I = (lo + hi) / 2;
   }
   if (!sustained || !(I > 0)) {
-    return { ok: true, method: 'stokes', label: DC_ARC_METHODS.stokes, sustained: false, errors, warnings: ['Ark sürmez: sistem gerilimi ark gerilimini karşılamıyor (Varc ≥ Vsys)'],
-      Iarc_kA: 0, Varc_V: null, Parc_kW: 0, E_J: 0, E_cal: 0, AFB_mm: 0, labelText: 'Yöntem: Stokes–Oppenlander — ark sürmez' };
+    return { ok: true, method: 'stokes', label: DC_ARC_METHODS.stokes, sustained: false, errors, warnings: [t('Ark sürmez: sistem gerilimi ark gerilimini karşılamıyor (Varc ≥ Vsys)')],
+      Iarc_kA: 0, Varc_V: null, Parc_kW: 0, E_J: 0, E_cal: 0, AFB_mm: 0, labelText: tOut('Yöntem: Stokes–Oppenlander — ark sürmez') };
   }
   const Varc = stokesVarc(I, z), P = Varc * I; // W
   const Dcm = D / 10;
@@ -88,18 +89,18 @@ export function stokesArc(p = {}) {
     E_J = (kb * P * T) / (a_cm * a_cm + Dcm * Dcm);
     const d2 = (kb * P * T) / AFB_J - a_cm * a_cm;
     AFB_mm = d2 > 0 ? Math.sqrt(d2) * 10 : 0;
-    if (p.a_mm == null && p.k == null) warnings.push('Muhafaza katsayıları (a = 10 cm, k = 0,127) doğrulanacak varsayılandır');
+    if (p.a_mm == null && p.k == null) warnings.push(t('Muhafaza katsayıları (a = 10 cm, k = 0,127) doğrulanacak varsayılandır'));
   } else {
     E_J = (P * T) / (4 * Math.PI * Dcm * Dcm);
     AFB_mm = Math.sqrt((P * T) / (4 * Math.PI * AFB_J)) * 10;
   }
-  if (z < 5 || z > 500) warnings.push(`Elektrot aralığı ${z} mm, modelin ölçüm aralığı dışında olabilir`);
-  if (I < 100 || I > 100e3) warnings.push('Ark akımı modelin ölçüm aralığı dışında olabilir');
+  if (z < 5 || z > 500) warnings.push(t('Elektrot aralığı {z} mm, modelin ölçüm aralığı dışında olabilir', { z }));
+  if (I < 100 || I > 100e3) warnings.push(t('Ark akımı modelin ölçüm aralığı dışında olabilir'));
   return {
     ok: true, method: 'stokes', label: DC_ARC_METHODS.stokes, sustained: true, errors, warnings, box,
     Iarc_kA: I / 1000, Varc_V: Varc, Rarc_ohm: Varc / I, Rsys_ohm: R, Parc_kW: P / 1000,
     E_J, E_cal: E_J / J_PER_CAL, AFB_mm,
-    labelText: `Yöntem: Stokes–Oppenlander (z = ${z} mm${box ? ', muhafaza' : ', açık hava'})`,
+    labelText: tOut('Yöntem: Stokes–Oppenlander (z = {z} mm{v})', { z, v: box ? tOut(', muhafaza') : tOut(', açık hava') }),
   };
 }
 
