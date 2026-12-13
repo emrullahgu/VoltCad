@@ -72,7 +72,9 @@ export function trimExtendTool(ed, kind) {
         tt.edges = tt.picked.size ? tt.picked : null;
         tt.picked = null; tt.win = null; tt.phase = 'main';
         showSel(tt.edges);
-        msg(tt.edges ? t('{size} nesne {v} kenarı olarak seçildi', { size: tt.edges.size, v: isTrim ? 'kesici' : t('sınır') }) : t('Kenar seçilmedi — tüm nesneler {v} kenarıdır', { v: isTrim ? 'kesici' : t('sınır') }));
+        msg(tt.edges
+          ? (isTrim ? t('{size} nesne kesici kenarı olarak seçildi', { size: tt.edges.size }) : t('{size} nesne sınır kenarı olarak seçildi', { size: tt.edges.size }))
+          : (isTrim ? t('Kenar seçilmedi — tüm nesneler kesici kenarıdır') : t('Kenar seçilmedi — tüm nesneler sınır kenarıdır')));
         refresh(); return;
       }
       if (tt.phase === 'fence') { applyFence(); tt.phase = 'main'; tt.pts = []; refresh(); return; }
@@ -103,7 +105,9 @@ export function trimExtendTool(ed, kind) {
     if (tt.phase === 'edges') {
       return tt.win
         ? t('{NAME} — Pencerenin karşı köşesi (sağdan sola: kesişen pencere)', { NAME })
-        : t('{NAME} — {v} kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)', { NAME, v: isTrim ? 'Kesici' : t('Sınır'), size: tt.picked.size });
+        : isTrim
+          ? t('{NAME} — Kesici kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)', { NAME, size: tt.picked.size })
+          : t('{NAME} — Sınır kenarlarını seçin: tıklayın ya da boş alanda pencere ({size} seçili) · Shift+tık: çıkar · G=geri al · Enter: bitir (seçim yoksa tümü)', { NAME, size: tt.picked.size });
     }
     if (tt.phase === 'fence') return tt.pts.length ? t('{NAME} — Çit: sonraki nokta ({n} nokta) · G=son noktayı geri al · Enter: {v}', { NAME, n: tt.pts.length, v: isTrim ? t('kırp') : t('uzat') }) : t('{NAME} — Çit: ilk nokta', { NAME });
     // durum başta (istem çubuğu dar ekranda sondan kısalır), seçenekler AutoCAD harfleriyle sonda
@@ -208,7 +212,9 @@ export function trimExtendTool(ed, kind) {
   const pre = [...(ed.sel || [])].filter((id) => ed.doc.items.has(id));
   if (pre.length) {
     tt.edges = new Set(pre);
-    msg(t('Önceden seçili {n} nesne {v} kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)', { n: pre.length, v: isTrim ? 'kesici' : t('sınır') }));
+    msg(isTrim
+      ? t('Önceden seçili {n} nesne kesici kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)', { n: pre.length })
+      : t('Önceden seçili {n} nesne sınır kenarı olarak kullanılıyor (K: değiştir, K + Enter: tüm nesneler)', { n: pre.length }));
   }
 
   tt.prompt = promptText(); // editor.run araç atandıktan sonra tool.prompt'u gösterir
