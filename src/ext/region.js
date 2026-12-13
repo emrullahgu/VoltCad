@@ -22,22 +22,23 @@ import {
   isNativeRegion, regionLoops, regionToPolylines, makeRegion, buildRegions, normalizeLoops, unionAll, intersectAll, subtractAll,
   massProps, massPropsReport,
 } from '../region.js';
+import { t, tn, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
-if (!TYPE_TR.REGION) TYPE_TR.REGION = 'Bölge'; // Hızlı Özellikler başlığı
+if (!TYPE_TR.REGION) TYPE_TR.REGION = t('Bölge'); // Hızlı Özellikler başlığı
 /** XDATA anahtarı (DXF'te bölge halkası işareti) */
 export const REGION_XKEY = '_region';
 
 // ---------------------------------------------------------------- sistem değişkenleri
 if (!registry.sysvars?.DELOBJ) {
   registerSysvar('DELOBJ', {
-    init: 3, type: 'int', desc: 'REGION: kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)',
-    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error('DELOBJ −3…3 arası tamsayı olmalı'); return n; },
+    init: 3, type: 'int', desc: t('REGION: kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)'),
+    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tamsayı olmalı')); return n; },
   });
 }
 registerSysvar('VCREGIONTOL', {
-  init: 0, type: 'real', desc: 'REGION: elips/spline sınırlarının kiriş yaklaşım toleransı (çizim birimi; 0 = otomatik)',
-  normalize: (v) => { const n = +v; if (!Number.isFinite(n) || n < 0) throw new Error('VCREGIONTOL ≥ 0 olmalı'); return n; },
+  init: 0, type: 'real', desc: t('REGION: elips/spline sınırlarının kiriş yaklaşım toleransı (çizim birimi; 0 = otomatik)'),
+  normalize: (v) => { const n = +v; if (!Number.isFinite(n) || n < 0) throw new Error(t('VCREGIONTOL ≥ 0 olmalı')); return n; },
 });
 
 // ---------------------------------------------------------------- çizim ve parçalama
@@ -77,7 +78,7 @@ export function regionDxfWriter(e, owner, w) {
   if (ix >= 0) W.splice(ix, 0, regionDxfWriter);
   else { const g = W.findIndex((f) => f.name === 'groupDxfObserver'); W.splice(g + 1, 0, regionDxfWriter); }
 }
-registerXdataField({ key: REGION_XKEY, label: 'Bölge halkası (REGION)', get: () => undefined, set: (e, v) => { if (typeof v === 'string') e[REGION_XKEY] = v; } });
+registerXdataField({ key: REGION_XKEY, label: t('Bölge halkası (REGION)'), get: () => undefined, set: (e, v) => { if (typeof v === 'string') e[REGION_XKEY] = v; } });
 
 /** LWPOLYLINE'ın bölge işareti: {key, i, n, uid} ya da null */
 function regionTag(e) {
@@ -167,7 +168,7 @@ export function restoreRegions(db, doc) {
 registerLoadHook((db, doc) => {
   const n = restoreRegions(db, doc);
   const H = getHost();
-  if (n && H?.app?.message) setTimeout(() => H.app.message(`DXF: ${n} bölge (REGION) geri kuruldu`), 0);
+  if (n && H?.app?.message) setTimeout(() => H.app.message(tn('DXF: {n} bölge (REGION) geri kuruldu', n)), 0);
 });
 
 // ---------------------------------------------------------------- belge işlemleri (geri alınabilir, tek adım)
@@ -182,8 +183,8 @@ const replaced = (e, loops) => { const { _xf, loops: _l, ...rest } = e; return {
 export function regionCommand(doc, ids, { delobj = getSysvar('DELOBJ', 3), tol = getSysvar('VCREGIONTOL', 0) } = {}) {
   const items = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((x) => x.e);
   const r = buildRegions(items, { tol });
-  const rej = r.rejected.length ? ` ${new Set(r.rejected.map((x) => x.id)).size} nesne reddedildi (${[...new Set(r.rejected.map((x) => x.why))].join(', ')}).` : '';
-  if (!r.regions.length) return { ok: false, msg: `0 döngü çıkarıldı. 0 bölge oluşturuldu.${rej} Kapalı polyline, daire, elips, kapalı spline ya da uç uca bağlı çizgi/yay seçin.`, ids: [] };
+  const rej = r.rejected.length ? ' ' + tn('{n} nesne reddedildi ({why}).', new Set(r.rejected.map((x) => x.id)).size, { why: [...new Set(r.rejected.map((x) => x.why))].join(', ') }) : '';
+  if (!r.regions.length) return { ok: false, msg: t('0 döngü çıkarıldı. 0 bölge oluşturuldu.') + rej + ' ' + t('Kapalı polyline, daire, elips, kapalı spline ya da uç uca bağlı çizgi/yay seçin.'), ids: [] };
   const changes = [], out = [];
   for (const g of r.regions) {
     const src = doc.items.get(g.ids[0]).e;
@@ -195,9 +196,9 @@ export function regionCommand(doc, ids, { delobj = getSysvar('DELOBJ', 3), tol =
     const used = new Set(r.regions.flatMap((g) => g.ids));
     for (const id of used) changes.push({ id, before: clone(doc.items.get(id).e), after: null });
   }
-  doc.commit('Bölge (REGION)', changes);
-  const approx = r.regions.some((g) => g.approx) ? ' Elips/spline sınırları kiriş yaklaşımıyla (VCREGIONTOL) alındı.' : '';
-  return { ok: true, msg: `${r.regions.length} döngü çıkarıldı. ${r.regions.length} bölge oluşturuldu.${rej}${approx}`, ids: out };
+  doc.commit(t('Bölge (REGION)'), changes);
+  const approx = r.regions.some((g) => g.approx) ? ' ' + t('Elips/spline sınırları kiriş yaklaşımıyla (VCREGIONTOL) alındı.') : '';
+  return { ok: true, msg: tn('{n} döngü çıkarıldı. {n} bölge oluşturuldu.', r.regions.length) + rej + approx, ids: out };
 }
 
 /** Sonucu ilk bölgeye yazar, diğerlerini siler (ilk bölgenin kimliği/UID'si korunur); boş sonuçta hepsi silinir */
@@ -211,38 +212,38 @@ function applyResult(doc, label, keepId, dropIds, loops) {
 }
 
 /** Çizim toleransı altında kalan (kesişen ya da sınıra çok yakın) küçük halkalar için uyarı eki */
-const tinyWarn = (info) => (info.tiny ? ` Uyarı: ${info.tiny} halka çizim boyutunun ~10⁻⁶'sından küçük ve öteki bölgenin sınırına çok yakın; sonuçta kaybolmuş ya da bozulmuş olabilir.` : '');
+const tinyWarn = (info) => (info.tiny ? ' ' + tn('Uyarı: {n} halka çizim boyutunun ~10⁻⁶\'sından küçük ve öteki bölgenin sınırına çok yakın; sonuçta kaybolmuş ya da bozulmuş olabilir.', info.tiny) : '');
 
 /** UNION */
 export function unionCommand(doc, ids) {
   const rs = regionIds(doc, ids);
-  if (rs.length < 2) return { ok: false, msg: 'En az 2 bölge seçilmeli (REGION ile oluşturun)' };
+  if (rs.length < 2) return { ok: false, msg: t('En az 2 bölge seçilmeli (REGION ile oluşturun)') };
   const info = {};
   const loops = unionAll(rs.map((id) => loopsOf(doc, id)), info);
-  applyResult(doc, 'Bölge birleşimi (UNION)', rs[0], rs, loops);
-  return { ok: true, msg: `${rs.length} bölge birleştirildi → ${loops.length} halka${tinyWarn(info)}`, id: loops.length ? rs[0] : null };
+  applyResult(doc, t('Bölge birleşimi (UNION)'), rs[0], rs, loops);
+  return { ok: true, msg: tn('{n} bölge birleştirildi → {loops} halka', rs.length, { loops: loops.length }) + tinyWarn(info), id: loops.length ? rs[0] : null };
 }
 
 /** INTERSECT */
 export function intersectCommand(doc, ids) {
   const rs = regionIds(doc, ids);
-  if (rs.length < 2) return { ok: false, msg: 'En az 2 bölge seçilmeli (REGION ile oluşturun)' };
+  if (rs.length < 2) return { ok: false, msg: t('En az 2 bölge seçilmeli (REGION ile oluşturun)') };
   const info = {};
   const loops = intersectAll(rs.map((id) => loopsOf(doc, id)), info);
-  applyResult(doc, 'Bölge kesişimi (INTERSECT)', rs[0], rs, loops);
-  return loops.length ? { ok: true, msg: `${rs.length} bölgenin kesişimi → ${loops.length} halka${tinyWarn(info)}`, id: rs[0] } : { ok: true, msg: `Ortak alan yok: boş bölge oluştu — silindi${tinyWarn(info)}`, id: null };
+  applyResult(doc, t('Bölge kesişimi (INTERSECT)'), rs[0], rs, loops);
+  return loops.length ? { ok: true, msg: tn('{n} bölgenin kesişimi → {loops} halka', rs.length, { loops: loops.length }) + tinyWarn(info), id: rs[0] } : { ok: true, msg: t('Ortak alan yok: boş bölge oluştu — silindi') + tinyWarn(info), id: null };
 }
 
 /** SUBTRACT: fromIds − subIds */
 export function subtractCommand(doc, fromIds, subIds) {
   const A = regionIds(doc, fromIds), from = new Set(A);
   const B = regionIds(doc, subIds).filter((id) => !from.has(id));
-  if (!A.length) return { ok: false, msg: 'Çıkarılacağı bölge seçilmedi' };
-  if (!B.length) return { ok: false, msg: 'Çıkarılacak bölge seçilmedi' };
+  if (!A.length) return { ok: false, msg: t('Çıkarılacağı bölge seçilmedi') };
+  if (!B.length) return { ok: false, msg: t('Çıkarılacak bölge seçilmedi') };
   const info = {};
   const loops = subtractAll(A.map((id) => loopsOf(doc, id)), B.map((id) => loopsOf(doc, id)), info);
-  applyResult(doc, 'Bölge farkı (SUBTRACT)', A[0], [...A, ...B], loops);
-  return loops.length ? { ok: true, msg: `${A.length} bölgeden ${B.length} bölge çıkarıldı → ${loops.length} halka${tinyWarn(info)}`, id: A[0] } : { ok: true, msg: `Sonuç boş bölge — silindi${tinyWarn(info)}`, id: null };
+  applyResult(doc, t('Bölge farkı (SUBTRACT)'), A[0], [...A, ...B], loops);
+  return loops.length ? { ok: true, msg: t('{a} bölgeden {b} bölge çıkarıldı → {loops} halka', { a: A.length, b: B.length, loops: loops.length }) + tinyWarn(info), id: A[0] } : { ok: true, msg: t('Sonuç boş bölge — silindi') + tinyWarn(info), id: null };
 }
 
 /** MASSPROP: [{id, mp}] + toplam (birden çok bölgede integraller toplanır) */
@@ -280,10 +281,10 @@ registerAction('regintersect', (ed) => { const r = intersectCommand(ed.doc, [...
 
 registerAction('regsubtract', async (ed) => {
   const from = regionIds(ed.doc, [...ed.sel]);
-  if (!from.length) { done(ed, { ok: false, msg: 'FARK: önce çıkarılacağı bölgeleri seçin (seçimde bölge yok)' }); return; }
+  if (!from.length) { done(ed, { ok: false, msg: t('FARK: önce çıkarılacağı bölgeleri seçin (seçimde bölge yok)') }); return; }
   ed.sel.clear(); ed.selectionChanged();
-  const sub = ed.askSelection ? await ed.askSelection(`FARK — ${from.length} bölgeden çıkarılacak bölgeleri seçin, ardından Enter (Esc: iptal)`) : null;
-  if (!sub) { ed.app.message('FARK iptal edildi'); return; }
+  const sub = ed.askSelection ? await ed.askSelection(tn('FARK — {n} bölgeden çıkarılacak bölgeleri seçin, ardından Enter (Esc: iptal)', from.length)) : null;
+  if (!sub) { ed.app.message(t('FARK iptal edildi')); return; }
   const r = subtractCommand(ed.doc, from, sub);
   done(ed, r, r.id);
 }, { needsSel: true });
@@ -291,25 +292,26 @@ registerAction('regsubtract', async (ed) => {
 registerAction('massprop', (ed) => {
   const H = getHost(), { h } = H;
   const res = massPropsOf(ed.doc, [...ed.sel]);
-  if (!res.total) { ed.app.message('MASSPROP: seçimde bölge yok (REGION ile oluşturun)', true); return; }
-  const fmt = (v) => (+(+v).toPrecision(10)).toLocaleString('tr-TR', { maximumFractionDigits: 4 });
+  if (!res.total) { ed.app.message(t('MASSPROP: seçimde bölge yok (REGION ile oluşturun)'), true); return; }
+  // rapor .mpr dosyasına da yazılır: çıktı dilinin sayı biçimi
+  const fmt = (v) => (+(+v).toPrecision(10)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 4 });
   const parts = [];
-  if (res.each.length > 1) parts.push(`Toplam (${res.each.length} bölge; integraller toplanır — örtüşen bölgeler iki kez sayılır)\n${massPropsReport(res.total, fmt)}`);
-  res.each.forEach((x, i) => parts.push(`${res.each.length > 1 ? `Bölge ${i + 1}\n` : ''}${massPropsReport(x.mp, fmt)}`));
+  if (res.each.length > 1) parts.push(tnOut('Toplam ({n} bölge; integraller toplanır — örtüşen bölgeler iki kez sayılır)', res.each.length) + '\n' + massPropsReport(res.total, fmt));
+  res.each.forEach((x, i) => parts.push((res.each.length > 1 ? tOut('Bölge {n}', { n: i + 1 }) + '\n' : '') + massPropsReport(x.mp, fmt)));
   const text = parts.join('\n\n');
   H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, `Kütle özellikleri (MASSPROP) — ${res.each.length} bölge`),
+    f.append(h('h2', {}, tn('Kütle özellikleri (MASSPROP) — {n} bölge', res.each.length)),
       h('pre', { style: 'max-height:55vh;overflow:auto;user-select:text;font-size:12px' }, text),
-      h('p', { class: 'muted' }, `Değerler çizim biriminde (alan: birim², moment: birim⁴), WCS'ye göre. Yaylar tam formülle hesaplanır; elips/spline'dan oluşturulan bölgelerde sınır kiriş yaklaşımıdır.${res.skipped ? ` ${res.skipped} bölge olmayan nesne atlandı.` : ''}`),
+      h('p', { class: 'muted' }, t('Değerler çizim biriminde (alan: birim², moment: birim⁴), WCS\'ye göre. Yaylar tam formülle hesaplanır; elips/spline\'dan oluşturulan bölgelerde sınır kiriş yaklaşımıdır.') + (res.skipped ? ' ' + tn('{n} bölge olmayan nesne atlandı.', res.skipped) : '')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(text); ed.app.message('Panoya kopyalandı'); } catch { /* yok say */ } } }, 'Kopyala'),
-        h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('massprop.mpr', text.replace(/\n/g, '\r\n'), 'text/plain', [{ name: 'MASSPROP raporu', extensions: ['mpr', 'txt'] }]) }, 'Dosyaya yaz (.mpr)'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(text); ed.app.message(t('Panoya kopyalandı')); } catch { /* yok say */ } } }, t('Kopyala')),
+        h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('massprop.mpr', text.replace(/\n/g, '\r\n'), 'text/plain', [{ name: t('MASSPROP raporu'), extensions: ['mpr', 'txt'] }]) }, t('Dosyaya yaz (.mpr)')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }, { needsSel: true });
 
-registerMenuItem({ label: 'Bölge oluştur (REGION)', kbd: 'REG', run: () => getHost().editor.run('REGION') });
-registerMenuItem({ label: 'Bölge birleşim (UNION)', kbd: 'UNI', run: () => getHost().editor.run('UNION') });
-registerMenuItem({ label: 'Bölge fark (SUBTRACT)', kbd: 'SU', run: () => getHost().editor.run('SUBTRACT') });
-registerMenuItem({ label: 'Bölge kesişim (INTERSECT)', kbd: 'IN', run: () => getHost().editor.run('INTERSECT') });
-registerMenuItem({ label: 'Kütle özellikleri (MASSPROP)', run: () => getHost().editor.run('MASSPROP') });
+registerMenuItem({ label: t('Bölge oluştur (REGION)'), kbd: 'REG', run: () => getHost().editor.run('REGION') });
+registerMenuItem({ label: t('Bölge birleşim (UNION)'), kbd: 'UNI', run: () => getHost().editor.run('UNION') });
+registerMenuItem({ label: t('Bölge fark (SUBTRACT)'), kbd: 'SU', run: () => getHost().editor.run('SUBTRACT') });
+registerMenuItem({ label: t('Bölge kesişim (INTERSECT)'), kbd: 'IN', run: () => getHost().editor.run('INTERSECT') });
+registerMenuItem({ label: t('Kütle özellikleri (MASSPROP)'), run: () => getHost().editor.run('MASSPROP') });
