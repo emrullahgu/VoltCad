@@ -13,6 +13,7 @@
 // (eski davranış). Bölge ekranda tam görünmüyorsa arama dikdörtgeni bulunan sınırı (ve toleransı) kapsayana dek büyütülür.
 import { collectSegments, regionFromSegments, ringArea } from './boundtools.js';
 import { findBoundary } from './boundary.js';
+import { t } from './i18n.js';
 
 /** Bir serbest ucun bağlanacağı en çok serbest uç sayısı (yoğun uç kümelerinde köprü patlamasını önler) */
 const MAX_PAIRS = 6;
@@ -23,8 +24,8 @@ export const HPGAPTOL_MAX = 5000;
 /** HPGAPTOL değerini doğrular: sayı/dize (virgül ondalık kabul) → 0…5000; geçersizse Error */
 export function normalizeGapTol(v) {
   const n = typeof v === 'bigint' ? Number(v) : typeof v === 'string' ? Number(v.trim().replace(',', '.')) : Number(v);
-  if (!Number.isFinite(n) || (typeof v === 'string' && !v.trim())) throw new Error('HPGAPTOL bir sayı olmalı');
-  if (n < 0 || n > HPGAPTOL_MAX) throw new Error(`HPGAPTOL 0 ile ${HPGAPTOL_MAX} arasında olmalı`);
+  if (!Number.isFinite(n) || (typeof v === 'string' && !v.trim())) throw new Error(t('HPGAPTOL bir sayı olmalı'));
+  if (n < 0 || n > HPGAPTOL_MAX) throw new Error(t('HPGAPTOL 0 ile {max} arasında olmalı', { max: HPGAPTOL_MAX }));
   return n;
 }
 

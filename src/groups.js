@@ -4,6 +4,8 @@
 // DXF 2004: OBJECTS bölümündeki ACAD_GROUP sözlüğüne GROUP nesneleri (AcDbGroup: 300 açıklama, 70 adsız, 71 seçilebilir,
 // 340 üye tutamaçları) ve üyelere {ACAD_REACTORS} kalıcı reaktörü yazılır.
 
+import { t, tn } from './i18n.js';
+
 export const gkey = (name) => String(name ?? '').trim().toUpperCase();
 
 /** Belgenin grup tablosu (yoksa oluşturur) */
@@ -17,10 +19,10 @@ const BAD_CHARS = /[<>/\\":;?*|,=`]/;
 /** Ad denetimi: hata metni ya da null */
 export function groupNameError(name) {
   const n = String(name ?? '').trim();
-  if (!n) return 'Grup adı boş olamaz';
-  if (n.length > 255) return 'Grup adı en çok 255 karakter olabilir';
-  if (n.startsWith('*')) return '"*" ile başlayan adlar adsız gruplara ayrılmıştır';
-  if (BAD_CHARS.test(n)) return 'Grup adında < > / \\ " : ; ? * | , = ` karakterleri kullanılamaz';
+  if (!n) return t('Grup adı boş olamaz');
+  if (n.length > 255) return t('Grup adı en çok 255 karakter olabilir');
+  if (n.startsWith('*')) return t('"*" ile başlayan adlar adsız gruplara ayrılmıştır');
+  if (BAD_CHARS.test(n)) return t('Grup adında < > / \\ " : ; ? * | , = ` karakterleri kullanılamaz');
   return null;
 }
 
@@ -57,22 +59,22 @@ function commitGroups(doc, label, apply, revert) {
  */
 export function createGroup(doc, { name = '', desc = '', selectable = true, unnamed = false, ids = [] } = {}) {
   const members = [...new Set(ids)].filter((id) => doc.items.has(id));
-  if (!members.length) throw new Error('Gruba eklenecek nesne yok');
+  if (!members.length) throw new Error(t('Gruba eklenecek nesne yok'));
   const G = groupsOf(doc);
   const nm = unnamed ? nextUnnamedName(doc) : String(name).trim();
   if (!unnamed) {
     const err = groupNameError(nm);
     if (err) throw new Error(err);
-    if (G.has(gkey(nm))) throw new Error(`"${nm}" adlı grup zaten var`);
+    if (G.has(gkey(nm))) throw new Error(t('"{name}" adlı grup zaten var', { name: nm }));
   }
   const g = { name: nm, desc: String(desc || ''), selectable: selectable !== false, unnamed: !!unnamed, ids: members };
   const k = gkey(nm);
-  commitGroups(doc, `Grup: ${nm}`, () => { G.set(k, g); }, () => { G.delete(k); });
+  commitGroups(doc, t('Grup: {name}', { name: nm }), () => { G.set(k, g); }, () => { G.delete(k); });
   return g;
 }
 
 /** Grupları çözer (UNGROUP, geri alınabilir). Çözülen grup sayısını döner. */
-export function removeGroups(doc, names, label = 'Grubu çöz') {
+export function removeGroups(doc, names, label = t('Grubu çöz')) {
   const G = groupsOf(doc);
   const gone = [...new Set(names.map(gkey))].filter((k) => G.has(k)).map((k) => [k, G.get(k)]);
   if (!gone.length) return 0;
@@ -84,21 +86,21 @@ export function removeGroups(doc, names, label = 'Grubu çöz') {
 export function ungroupIds(doc, ids) {
   const set = new Set(ids);
   const names = [...groupsOf(doc).values()].filter((g) => g.ids.some((id) => set.has(id))).map((g) => g.name);
-  return removeGroups(doc, names, names.length === 1 ? `Grubu çöz: ${names[0]}` : `${names.length} grup çözüldü`);
+  return removeGroups(doc, names, names.length === 1 ? t('Grubu çöz: {name}', { name: names[0] }) : tn('{n} grup çözüldü', '{n} grup çözüldü', names.length));
 }
 
 /** Grubu yeniden adlandırır (geri alınabilir) */
 export function renameGroup(doc, oldName, newName) {
   const G = groupsOf(doc), ko = gkey(oldName), g = G.get(ko);
-  if (!g) throw new Error(`"${oldName}" adlı grup yok`);
+  if (!g) throw new Error(t('"{name}" adlı grup yok', { name: oldName }));
   const nm = String(newName).trim();
   const err = groupNameError(nm);
   if (err) throw new Error(err);
   const kn = gkey(nm);
-  if (kn !== ko && G.has(kn)) throw new Error(`"${nm}" adlı grup zaten var`);
+  if (kn !== ko && G.has(kn)) throw new Error(t('"{name}" adlı grup zaten var', { name: nm }));
   const before = { name: g.name, unnamed: g.unnamed };
   const ord0 = [...G.entries()]; // sıra korunur
-  commitGroups(doc, `Grup adı: ${nm}`,
+  commitGroups(doc, t('Grup adı: {name}', { name: nm }),
     () => { G.clear(); for (const [k, x] of ord0) { if (k === ko) { x.name = nm; x.unnamed = false; G.set(kn, x); } else G.set(k, x); } },
     () => { G.clear(); for (const [k, x] of ord0) { if (k === ko) { x.name = before.name; x.unnamed = before.unnamed; } G.set(k, x); } });
   return g;
@@ -109,7 +111,7 @@ export function setGroupSelectable(doc, name, on) {
   const g = groupsOf(doc).get(gkey(name));
   if (!g || g.selectable === !!on) return false;
   const prev = g.selectable;
-  commitGroups(doc, `Grup seçilebilir: ${g.name} ${on ? 'açık' : 'kapalı'}`, () => { g.selectable = !!on; }, () => { g.selectable = prev; });
+  commitGroups(doc, on ? t('Grup seçilebilir: {name} açık', { name: g.name }) : t('Grup seçilebilir: {name} kapalı', { name: g.name }), () => { g.selectable = !!on; }, () => { g.selectable = prev; });
   return true;
 }
 
