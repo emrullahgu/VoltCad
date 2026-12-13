@@ -10,6 +10,7 @@
 //        sabit akım yükleri sabit güç kabul edilir (not). Tek fazlı yükler dengeli eşdeğere toplanır: nötr ve
 //        dengesizlik etkisi MATPOWER'da yoktur — sonuç dengesiz VoltCAD çözümüyle yalnız dengeli ağda örtüşür.
 import { fnum, oneLine } from './core.js';
+import { tOut } from '../../i18n.js'; // betik yorumları / notlar: çıktı dili
 
 const SQ3 = Math.sqrt(3);
 
@@ -36,8 +37,8 @@ export function toMatpower(V, { baseMVA = 1 } = {}) {
       r.Gs += (d.P / 1e3) * k; r.Bs -= (d.Q / 1e3) * k;
     } else { r.Pd += d.P / 1e3; r.Qd += d.Q / 1e3; if (d.model === 'I') iUsed = true; }
   }
-  if (iUsed) notes.push('Sabit akım yükleri MATPOWER\'da sabit güç olarak yazıldı.');
-  if (V.loads.some((d) => d.conn !== '3F')) notes.push('Tek fazlı yükler bara başına dengeli eşdeğere toplandı (MATPOWER pozitif bileşen modelidir).');
+  if (iUsed) notes.push(tOut('Sabit akım yükleri MATPOWER\'da sabit güç olarak yazıldı.'));
+  if (V.loads.some((d) => d.conn !== '3F')) notes.push(tOut('Tek fazlı yükler bara başına dengeli eşdeğere toplandı (MATPOWER pozitif bileşen modelidir).'));
   let ref = false;
   let n = rows.length;
   for (const s of V.sources) {
@@ -48,17 +49,17 @@ export function toMatpower(V, { baseMVA = 1 } = {}) {
     if (!s.ideal) {
       gb = ++n;
       extra.push({ i: gb, type: 1, Pd: 0, Qd: 0, Gs: 0, Bs: 0, kV: s.kV, name: `${s.key}_E` });
-      branches.push({ f: gb, t: b.i, r: s.R / zb(s.kV), x: s.X / zb(s.kV), name: `${s.key} iç empedans` });
+      branches.push({ f: gb, t: b.i, r: s.R / zb(s.kV), x: s.X / zb(s.kV), name: tOut('{key} iç empedans', { key: s.key }) });
     }
     const row = gb > rows.length ? extra[extra.length - 1] : b;
     row.type = ref ? 2 : 3;
     const res = V.results?.sources?.[s.key];
     const Pg = res ? res.Pemf / 1e3 : 0, Qg = res ? res.Qemf / 1e3 : 0;
-    if (ref && !res) notes.push(`${s.key}: VoltCAD sonucu yok — PV üreteç Pg = 0 yazıldı.`);
+    if (ref && !res) notes.push(tOut('{key}: VoltCAD sonucu yok — PV üreteç Pg = 0 yazıldı.', { key: s.key }));
     gens.push({ bus: gb, Pg, Qg, Vg: s.Epu, Va: s.angle, ref: !ref, name: s.key });
     ref = true;
   }
-  if (!ref) notes.push('Enerjili kaynak yok — salınım barası tanımlanamadı.');
+  if (!ref) notes.push(tOut('Enerjili kaynak yok — salınım barası tanımlanamadı.'));
   for (const l of V.lines) {
     const f = idx.get(l.from), t = idx.get(l.to);
     if (!f || !t) continue;
@@ -72,33 +73,33 @@ export function toMatpower(V, { baseMVA = 1 } = {}) {
   const fn = V.name || 'voltcad';
   const L = [];
   L.push(`function mpc = ${fn}`);
-  L.push(`%${fn.toUpperCase()}  VoltCAD ağ dışa aktarımı (vcnet sürüm ${V.version}) — MATPOWER case biçimi 2`);
-  L.push(`%   Ad: ${oneLine(V.title || V.name)}${V.mode ? ` · İşletme modu: ${oneLine(V.mode)}` : ''}`);
-  L.push('%   Pozitif bileşen (dengeli) eşdeğeri; birim değer, baseMVA aşağıda. Veriler proje kullanıcısınındır.');
-  for (const t of notes) L.push(`%   Not: ${oneLine(t)}`);
+  L.push(`%${fn.toUpperCase()}  ` + tOut('VoltCAD ağ dışa aktarımı (vcnet sürüm {v}) — MATPOWER case biçimi 2', { v: V.version }));
+  L.push('%   ' + tOut('Ad: {name}{mode}', { name: oneLine(V.title || V.name), mode: V.mode ? tOut(' · İşletme modu: {mode}', { mode: oneLine(V.mode) }) : '' }));
+  L.push('%   ' + tOut('Pozitif bileşen (dengeli) eşdeğeri; birim değer, baseMVA aşağıda. Veriler proje kullanıcısınındır.'));
+  for (const n of notes) L.push('%   ' + tOut('Not: {text}', { text: oneLine(n) }));
   L.push('');
   L.push("mpc.version = '2';");
   L.push(`mpc.baseMVA = ${fnum(baseMVA)};`);
   L.push('');
-  L.push('%% bara verisi');
+  L.push('%% ' + tOut('bara verisi'));
   L.push('%\tbus_i\ttype\tPd\tQd\tGs\tBs\tarea\tVm\tVa\tbaseKV\tzone\tVmax\tVmin');
   L.push('mpc.bus = [');
   for (const r of all) L.push(`\t${r.i}\t${r.type}\t${fnum(r.Pd)}\t${fnum(r.Qd)}\t${fnum(r.Gs)}\t${fnum(r.Bs)}\t1\t${fnum(vm.get(r.i) ?? 1)}\t${fnum(va.get(r.i) ?? 0)}\t${fnum(r.kV)}\t1\t1.1\t0.9;`);
   L.push('];');
   L.push('');
-  L.push('%% üreteç verisi');
+  L.push('%% ' + tOut('üreteç verisi'));
   L.push('%\tbus\tPg\tQg\tQmax\tQmin\tVg\tmBase\tstatus\tPmax\tPmin');
   L.push('mpc.gen = [');
   for (const g of gens) L.push(`\t${g.bus}\t${fnum(g.Pg)}\t${fnum(g.Qg)}\t9999\t-9999\t${fnum(g.Vg)}\t${fnum(baseMVA)}\t1\t9999\t-9999;`);
   L.push('];');
   L.push('');
-  L.push('%% dal verisi');
+  L.push('%% ' + tOut('dal verisi'));
   L.push('%\tfbus\ttbus\tr\tx\tb\trateA\trateB\trateC\tratio\tangle\tstatus\tangmin\tangmax');
   L.push('mpc.branch = [');
   for (const b of branches) L.push(`\t${b.f}\t${b.t}\t${fnum(b.r)}\t${fnum(b.x)}\t0\t0\t0\t0\t0\t0\t1\t-360\t360;`);
   L.push('];');
   L.push('');
-  L.push('%% bara adları (vcnet anahtarları)');
+  L.push('%% ' + tOut('bara adları (vcnet anahtarları)'));
   L.push('mpc.bus_name = {');
   for (const r of all) L.push(`\t'${r.name}';`);
   L.push('};');
