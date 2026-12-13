@@ -4,6 +4,7 @@
 //   STLOUT                            AutoCAD STLOUT: "İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>"
 // Saf dönüştürme kodu: src/export3d.js (three.js ile birlikte ilk kullanımda yüklenir).
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerExportItem, getHost } from '../ext-api.js';
+import { t, tn } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.export3d';
 const DEF = { format: 'glb', unit: 'mm', origin: 'wcs', lines: true, yUp: true, mtl: true, selOnly: true };
@@ -46,8 +47,9 @@ async function runExport(format, o) {
     else if (!saved) return null; // ilk (ana) dosya iptal edildi
   }
   const s = r.stats;
-  const msg = `3DEXPORT ${F.label}: ${fmtN(s.tris)} üçgen${s.segs ? `, ${fmtN(s.segs)} çizgi` : ''}, ${s.layers} katman, ${s.colors} renk`
-    + `${sel ? ` (seçim: ${sel.length} nesne)` : ''}; birim ${s.unit}${o.origin === 'center' ? ', orijin model merkezi' : ''}`
+  const msg = t('3DEXPORT {label}: {tris} üçgen{segs}, {layers} katman, {colors} renk', { label: F.label, tris: fmtN(s.tris), segs: s.segs ? t(', {segs} çizgi', { segs: fmtN(s.segs) }) : '', layers: s.layers, colors: s.colors })
+    + (sel ? tn(' (seçim: {n} nesne)', sel.length) : '')
+    + (o.origin === 'center' ? t('; birim {unit}, orijin model merkezi', { unit: s.unit }) : t('; birim {unit}', { unit: s.unit }))
     + (r.warnings.length ? ' — ' + r.warnings.join('; ') : '');
   H.toast(msg, r.warnings.length > 0);
   return msg;
@@ -65,16 +67,16 @@ async function exportDialog(preset = null) {
     const fmtSel = h('select', { autofocus: true }, ...Object.entries(M.FORMATS).map(([k, F]) => h('option', { value: k, selected: k === o.format }, F.label)));
     const unitSel = h('select', {}, ...Object.entries(M.OUT_UNITS).map(([k, U]) => h('option', { value: k, selected: k === o.unit }, U.label)));
     const orgSel = h('select', {},
-      h('option', { value: 'wcs', selected: o.origin !== 'center' }, 'Çizim orijini (WCS 0,0,0)'),
-      h('option', { value: 'center', selected: o.origin === 'center' }, 'Model merkezi — XY ortası, taban Z = 0'));
+      h('option', { value: 'wcs', selected: o.origin !== 'center' }, t('Çizim orijini (WCS 0,0,0)')),
+      h('option', { value: 'center', selected: o.origin === 'center' }, t('Model merkezi — XY ortası, taban Z = 0')));
     const selChk = h('input', { type: 'checkbox', checked: !!(sel && o.selOnly), disabled: !sel });
     const lineChk = h('input', { type: 'checkbox', checked: o.lines });
     const yChk = h('input', { type: 'checkbox', checked: o.yUp });
     const mtlChk = h('input', { type: 'checkbox', checked: o.mtl });
     const info = h('p', { class: 'muted' });
-    const lineLbl = h('label', { class: 'chk', title: 'Kalınlıksız çizgi, yay, polyline, yazı vb. tel geometri (glTF: LINES, OBJ: "l")' }, lineChk, 'Serbest çizgileri (tel geometri) dahil et');
-    const yLbl = h('label', { class: 'chk', title: 'Blender, three.js, Unity vb. Y ekseni yukarı kabul eder; CAD/Rhino için kapatın (Z yukarı)' }, yChk, 'OBJ: Y ekseni yukarı');
-    const mtlLbl = h('label', { class: 'chk' }, mtlChk, 'OBJ: renkler için .mtl dosyasını da kaydet');
+    const lineLbl = h('label', { class: 'chk', title: t('Kalınlıksız çizgi, yay, polyline, yazı vb. tel geometri (glTF: LINES, OBJ: "l")') }, lineChk, t('Serbest çizgileri (tel geometri) dahil et'));
+    const yLbl = h('label', { class: 'chk', title: t('Blender, three.js, Unity vb. Y ekseni yukarı kabul eder; CAD/Rhino için kapatın (Z yukarı)') }, yChk, t('OBJ: Y ekseni yukarı'));
+    const mtlLbl = h('label', { class: 'chk' }, mtlChk, t('OBJ: renkler için .mtl dosyasını da kaydet'));
     const update = () => {
       const F = M.FORMATS[fmtSel.value];
       unitSel.disabled = !!F.fixedUnit;
@@ -82,14 +84,14 @@ async function exportDialog(preset = null) {
       lineLbl.style.display = F.lines ? '' : 'none';
       yLbl.style.display = mtlLbl.style.display = fmtSel.value === 'obj' ? '' : 'none';
       const notes = {
-        glb: 'glTF 2.0 ikili: harici/bulut render, web görüntüleyiciler, BIM paylaşımı. Birim metre, Y yukarı; katman → düğüm, renk → malzeme.',
-        gltf: 'glTF 2.0 JSON (tampon dosyaya gömülü, tek dosya). Birim metre, Y yukarı; katman → düğüm, renk → malzeme.',
-        stl: '3B baskı / dilimleyici. Yalnız yüzler; renk ve katman taşınmaz. Z yukarı.',
-        stla: 'Metin STL (büyük dosya); bazı eski programlar için. Yalnız yüzler. Z yukarı.',
-        obj: 'Wavefront OBJ: katman → nesne (o), renk → malzeme (usemtl, .mtl).',
-        '3mf': '3MF: 3B baskı (PrusaSlicer, Cura, Bambu Studio). Katman → nesne, renk → temel malzeme. Z yukarı.',
+        glb: t('glTF 2.0 ikili: harici/bulut render, web görüntüleyiciler, BIM paylaşımı. Birim metre, Y yukarı; katman → düğüm, renk → malzeme.'),
+        gltf: t('glTF 2.0 JSON (tampon dosyaya gömülü, tek dosya). Birim metre, Y yukarı; katman → düğüm, renk → malzeme.'),
+        stl: t('3B baskı / dilimleyici. Yalnız yüzler; renk ve katman taşınmaz. Z yukarı.'),
+        stla: t('Metin STL (büyük dosya); bazı eski programlar için. Yalnız yüzler. Z yukarı.'),
+        obj: t('Wavefront OBJ: katman → nesne (o), renk → malzeme (usemtl, .mtl).'),
+        '3mf': t('3MF: 3B baskı (PrusaSlicer, Cura, Bambu Studio). Katman → nesne, renk → temel malzeme. Z yukarı.'),
       };
-      info.textContent = notes[fmtSel.value] + (sel ? '' : ' Seçim yok: tüm Model (kapalı/donuk katmanlar hariç) aktarılır.');
+      info.textContent = notes[fmtSel.value] + (sel ? '' : t(' Seçim yok: tüm Model (kapalı/donuk katmanlar hariç) aktarılır.'));
     };
     let lastUnit = o.unit;
     unitSel.addEventListener('change', () => { if (!unitSel.disabled) lastUnit = unitSel.value; });
@@ -99,20 +101,20 @@ async function exportDialog(preset = null) {
       close();
     };
     f.append(
-      h('h2', {}, '3B dışa aktar (3DEXPORT)'),
-      h('div', { class: 'row' }, h('label', {}, 'Biçim', fmtSel), h('label', {}, 'Çıktı birimi', unitSel)),
+      h('h2', {}, t('3B dışa aktar (3DEXPORT)')),
+      h('div', { class: 'row' }, h('label', {}, t('Biçim'), fmtSel), h('label', {}, t('Çıktı birimi'), unitSel)),
       h('div', { class: 'row' }, h('label', {}, 'Orijin', orgSel), h('span')),
-      h('label', { class: 'chk' }, selChk, sel ? `Yalnız seçili nesneler (${sel.length})` : 'Yalnız seçili nesneler (seçim yok)'),
+      h('label', { class: 'chk' }, selChk, sel ? t('Yalnız seçili nesneler ({n})', { n: sel.length }) : t('Yalnız seçili nesneler (seçim yok)')),
       lineLbl, yLbl, mtlLbl,
       info,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Dışa aktar')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Dışa aktar'))));
     update();
   });
   if (!res) return;
   savePrefs(res);
-  try { await runExport(res.format, res); } catch (err) { console.error(err); H.toast('3DEXPORT başarısız: ' + err.message, true); }
+  try { await runExport(res.format, res); } catch (err) { console.error(err); H.toast(t('3DEXPORT başarısız: ') + err.message, true); }
 }
 
 // ---------------------------------------------------------------- komutlar
@@ -125,43 +127,43 @@ const FMT_KEYS = { GLB: 'glb', GLTF: 'gltf', STL: 'stl', STLA: 'stla', ASCII: 's
 // -3DEXPORT: tek istem (betik/LISP için); diğer ayarlar diyalogda son kullanılanlar
 registerTool('export3dcmd', (ed) => {
   const o = loadPrefs();
-  const t = {
-    prompt: `-3DEXPORT — Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <${o.format.toUpperCase()}>`,
+  const tl = {
+    prompt: t('-3DEXPORT — Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>', { format: o.format.toUpperCase() }),
     onValue(s) {
       const k = FMT_KEYS[up(s)];
-      if (!k) { ed.app.message('Geçersiz biçim: ' + s, true); return true; }
-      t.go(k); return true;
+      if (!k) { ed.app.message(t('Geçersiz biçim: ') + s, true); return true; }
+      tl.go(k); return true;
     },
-    finish() { t.go(o.format); },
+    finish() { tl.go(o.format); },
     go(k) {
       ed.finishTool();
-      runExport(k, { ...o, format: k }).catch((err) => { console.error(err); getHost().toast('3DEXPORT başarısız: ' + err.message, true); });
+      runExport(k, { ...o, format: k }).catch((err) => { console.error(err); getHost().toast(t('3DEXPORT başarısız: ') + err.message, true); });
     },
   };
-  return t;
+  return tl;
 });
 
 // STLOUT (AutoCAD): seçim varsa yalnız seçim, yoksa tüm Model
 registerTool('stlout', (ed) => {
   const o = loadPrefs();
-  const t = {
-    prompt: 'STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>',
+  const tl = {
+    prompt: t('STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>'),
     onValue(s) {
       const u = up(s);
-      if (/^(E|EVET|Y|YES)$/.test(u)) { t.go('stl'); return true; }
-      if (/^(H|HAYIR|N|NO)$/.test(u)) { t.go('stla'); return true; }
+      if (/^(E|EVET|Y|YES)$/.test(u)) { tl.go('stl'); return true; }
+      if (/^(H|HAYIR|N|NO)$/.test(u)) { tl.go('stla'); return true; }
       return false;
     },
-    finish() { t.go('stl'); },
+    finish() { tl.go('stl'); },
     go(k) {
       ed.finishTool();
-      runExport(k, { ...o, selOnly: true }).catch((err) => { console.error(err); getHost().toast('STLOUT başarısız: ' + err.message, true); });
+      runExport(k, { ...o, selOnly: true }).catch((err) => { console.error(err); getHost().toast(t('STLOUT başarısız: ') + err.message, true); });
     },
   };
-  return t;
+  return tl;
 });
 
-registerMenuItem({ label: '3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…', kbd: '3DEXPORT', run: () => exportDialog() });
+registerMenuItem({ label: t('3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…'), kbd: '3DEXPORT', run: () => exportDialog() });
 registerExportItem({ label: '3B model — glTF / GLB…', kbd: '3DEXPORT', run: () => exportDialog('glb') });
-registerExportItem({ label: '3B baskı — STL / 3MF…', kbd: 'STLOUT', run: () => exportDialog('3mf') });
+registerExportItem({ label: t('3B baskı — STL / 3MF…'), kbd: 'STLOUT', run: () => exportDialog('3mf') });
 registerExportItem({ label: '3B model — OBJ + MTL…', run: () => exportDialog('obj') });

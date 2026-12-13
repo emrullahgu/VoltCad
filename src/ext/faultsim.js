@@ -20,6 +20,7 @@ import {
 import { registerFaultPack } from '../rules/faultsim.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
+import { t } from '../i18n.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -45,14 +46,14 @@ registerAction('faultsim', (ed) => {
 });
 registerTool('faultsimpick', (ed) => pickTool(ed));
 registerAction('faultscan', () => guard(scanDialog));
-registerAction('faultclear', (ed) => { stopAnim(); guard(async () => { await clearOverlay(); ed?.app?.message?.('Arıza kaplaması kaldırıldı'); }); });
-registerMenuItem({ label: 'Arıza simülasyonu / seçicilik canlandırması — ARIZASIM', kbd: 'ARIZASIM', run: () => getHost().editor.run('faultsim') });
-registerMenuItem({ label: 'Ağ çapında arıza / seçicilik taraması — ARIZATARA', kbd: 'ARIZATARA', run: () => getHost().editor.run('faultscan') });
-registerExportItem({ label: 'Arıza / seçicilik taraması (CSV)…', kbd: 'ARIZATARA', run: () => guard(() => exportScan()) });
+registerAction('faultclear', (ed) => { stopAnim(); guard(async () => { await clearOverlay(); ed?.app?.message?.(t('Arıza kaplaması kaldırıldı')); }); });
+registerMenuItem({ label: t('Arıza simülasyonu / seçicilik canlandırması — ARIZASIM'), kbd: 'ARIZASIM', run: () => getHost().editor.run('faultsim') });
+registerMenuItem({ label: t('Ağ çapında arıza / seçicilik taraması — ARIZATARA'), kbd: 'ARIZATARA', run: () => getHost().editor.run('faultscan') });
+registerExportItem({ label: t('Arıza / seçicilik taraması (CSV)…'), kbd: 'ARIZATARA', run: () => guard(() => exportScan()) });
 
 function guard(fn) {
   const H = getHost();
-  return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`Arıza simülasyonu: ${err.message}`, true); });
+  return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(t('Arıza simülasyonu: {message}', { message: err.message }), true); });
 }
 
 // ---------------- ayarlar ----------------
@@ -155,7 +156,7 @@ function runAt(node, { caseIdx = null } = {}) {
   if (caseIdx != null) FS.caseIdx = caseIdx;
   const { R } = compute(node);
   const c = R.cases[FS.caseIdx]?.first ? R.cases[FS.caseIdx] : R.cases.find((x) => x.first) || R.cases[0];
-  H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${x.selective ? 'seçici' : 'SEÇİCİ DEĞİL'}` : ''}`).join(' · ')}`);
+  H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${x.selective ? t('seçici') : t('SEÇİCİ DEĞİL')}` : ''}`).join(' · ')}`);
   if (c?.first) guard(() => showOverlay(c.trips));
   return guard(() => simDialog());
 }
@@ -203,12 +204,12 @@ function stopAnim() { clearTimeout(FS.anim); FS.anim = 0; }
 export function animate(c, { step = 900 } = {}) {
   stopAnim();
   const H = getHost();
-  if (!c?.timeline?.length) { H.app?.message?.('Canlandırılacak olay yok (arıza akımı ya da açan cihaz yok)', true); return; }
+  if (!c?.timeline?.length) { H.app?.message?.(t('Canlandırılacak olay yok (arıza akımı ya da açan cihaz yok)'), true); return; }
   const ev = c.timeline;
   const opened = [];
   let i = 0;
   const tick = () => {
-    if (i >= ev.length) { FS.anim = 0; H.app?.message?.(`Canlandırma bitti — ${c.selective ? 'seçici' : 'SEÇİCİ DEĞİL'}; enerjisiz ${c.deenergized.loads.length} devre (${nf(c.deenergized.kW, 3)} kW)`); return; }
+    if (i >= ev.length) { FS.anim = 0; H.app?.message?.(t('Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)', { v: c.selective ? t('seçici') : t('SEÇİCİ DEĞİL'), n: c.deenergized.loads.length, kW: nf(c.deenergized.kW, 3) })); return; }
     const e = ev[i++];
     if (e.kind === 'trip' && e.sw) { opened.push(e.sw); guard(() => showOverlay([...opened])); }
     H.app?.message?.(`t = ${fmtT(e.t)}: ${e.text}`);
@@ -220,13 +221,13 @@ export function animate(c, { step = 900 } = {}) {
 
 // ---------------- komut satırı aracı ----------------
 function pickTool(ed) {
-  const t = {
-    prompt: 'ARIZASIM — Arıza noktası: pano, devre ya da yük sembolü seçin veya ad yazın (TP-1, TP-1/3) [Tara(T)/Kapat(K)]:',
+  const tt = {
+    prompt: t('ARIZASIM — Arıza noktası: pano, devre ya da yük sembolü seçin veya ad yazın (TP-1, TP-1/3) [Tara(T)/Kapat(K)]:'),
     onPoint(p) {
       const C = context();
       let node = null;
       for (const c of ed.hitCandidates(p[0], p[1], ed.tol(8))) { node = nodeOfId(C, c.id); if (node) break; }
-      if (!node) { ed.app?.message?.('Arıza noktası bulunamadı — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın', true); return; }
+      if (!node) { ed.app?.message?.(t('Arıza noktası bulunamadı — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın'), true); return; }
       ed.finishTool();
       runAt(node);
     },
@@ -239,8 +240,8 @@ function pickTool(ed) {
       if (!node) {
         if (ed.inputHook?.(s)) return true;
         const p = ed.parsePoint?.(s);
-        if (p) { t.onPoint(p); return true; }
-        ed.app?.message?.(`"${s}" bulunamadı — pano adı (TP-1) ya da devre (TP-1/3) yazın`, true);
+        if (p) { tt.onPoint(p); return true; }
+        ed.app?.message?.(t('"{s}" bulunamadı — pano adı (TP-1) ya da devre (TP-1/3) yazın', { s }), true);
         return true;
       }
       ed.finishTool();
@@ -249,7 +250,7 @@ function pickTool(ed) {
     },
     finish() { ed.finishTool(); },
   };
-  return t;
+  return tt;
 }
 
 // ---------------- pencereler ----------------
@@ -277,14 +278,14 @@ async function simDialog() {
     const assign = (d) => {
       if (!tccDevs.length) return d.source;
       const cur = st.devices[d.id]?.tccId || '';
-      return h('select', { title: 'TCC çalışmasındaki bir cihazı bu şaltere ata (otomatik: pano verisinden)', onchange: (e) => {
+      return h('select', { title: t('TCC çalışmasındaki bir cihazı bu şaltere ata (otomatik: pano verisinden)'), onchange: (e) => {
         const next = settings();
         if (e.target.value) next.devices[d.id] = { tccId: e.target.value }; else delete next.devices[d.id];
         saveSettings(next); rerun();
-      } }, h('option', { value: '' }, `otomatik (${d.source})`), ...tccDevs.map((x) => h('option', { value: x.id, selected: x.id === cur }, x.name || x.id)));
+      } }, h('option', { value: '' }, t('otomatik ({source})', { source: d.source })), ...tccDevs.map((x) => h('option', { value: x.id, selected: x.id === cur }, x.name || x.id)));
     };
     const devRows = (c?.devices || []).map((d) => h('tr', {},
-      td(d.label), td(d.devLabel || h('span', { class: 'muted' }, d.devNote || 'cihaz yok')), td(assign(d)),
+      td(d.label), td(d.devLabel || h('span', { class: 'muted' }, d.devNote || t('cihaz yok'))), td(assign(d)),
       td(d.tmin == null ? '—' : fmtT(d.tmin), { class: 'n' }), td(d.tmax == null ? '—' : fmtT(d.tmax), { class: 'n' }),
       td(h('span', { style: `color:${STATUS_COLOR(d)};font-weight:${d.trips ? 700 : 400}` }, d.status))));
     const tl = (c?.timeline || []).map((e) => h('tr', {}, td(fmtT(e.t), { class: 'n', style: 'white-space:nowrap' }), td(h('span', { style: e.nonSelective ? 'color:var(--danger)' : e.first ? 'color:var(--ok)' : '' }, e.text))));
@@ -292,38 +293,38 @@ async function simDialog() {
     const caseTabs = R.cases.map((x, i) => h('button', { class: 'btn small' + (i === FS.caseIdx ? ' primary' : ''), type: 'button', onclick: () => { FS.caseIdx = i; end(); if (x.first) guard(() => showOverlay(x.trips)); setTimeout(() => guard(simDialog), 0); } },
       `${x.label}${x.I ? ` ${fmtA(x.I)}` : ''}${x.selective === false ? ' ✗' : x.selective ? ' ✓' : ''}`));
     const modes = modesOf(C.M);
-    const summary = !c ? 'Durum yok.' : !c.I ? `Akım yok: ${c.reason || '—'}` : !c.first ? `${fmtA(c.I)} — hiçbir koruma kesin açmıyor` :
-      c.cleared === false ? `${fmtA(c.I)} — ilk açan: ${C.M.switches.get(c.first)?.label || c.first}; ARIZA TEMİZLENMİYOR (${c.feeds}. besleme yolunda açan koruma yok)` :
-      `${fmtA(c.I)} — ilk açan: ${C.M.switches.get(c.first)?.label || c.first}, temizleme en geç ${fmtT(c.clearTime)}; ${c.selective ? 'SEÇİCİ (yalnız en yakın koruma açıyor)' : c.selective == null ? `seçicilik BELİRSİZ — ${c.feeds} besleme yolu, ${c.trips.length} cihaz açar` : `SEÇİCİ DEĞİL — ${c.trips.length} cihaz açabilir`}`;
+    const summary = !c ? t('Durum yok.') : !c.I ? t('Akım yok: {reason}', { reason: c.reason || '—' }) : !c.first ? t('{I} — hiçbir koruma kesin açmıyor', { I: fmtA(c.I) }) :
+      c.cleared === false ? t('{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, feeds: c.feeds }) :
+      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : t('SEÇİCİ DEĞİL — {n} cihaz açabilir', { n: c.trips.length }) });
     f.append(
-      h('h2', {}, `Arıza simülasyonu — ${R.label}`),
+      h('h2', {}, t('Arıza simülasyonu — {label}', { label: R.label })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:6px;justify-content:flex-start' },
-        h('label', {}, 'İşletme modu ', h('select', { onchange: (e) => { FS.modeId = e.target.value; rerun(); } }, ...modes.map((m) => h('option', { value: m.id, selected: m.id === mode.id }, m.name)))),
-        h('label', { title: 'Seçicilik zaman payı (alt cihazın en geç süresi + Δt < üst cihazın en erken süresi)' }, ' Δt [s] ', h('input', { type: 'number', min: 0, max: 2, step: 0.01, value: String(st.dt), style: 'width:70px', onchange: (e) => { saveSettings({ ...settings(), dt: +e.target.value || 0 }); rerun(); } })),
-        h('label', { title: 'Boş bırakılırsa kısa devre hesabı kullanılır' }, ' Elle akım [A] ', h('input', { type: 'number', min: 0, step: 1, value: FS.I ? String(FS.I) : '', style: 'width:90px', onchange: (e) => { FS.I = +e.target.value > 0 ? +e.target.value : null; rerun(); } })),
+        h('label', {}, t('İşletme modu '), h('select', { onchange: (e) => { FS.modeId = e.target.value; rerun(); } }, ...modes.map((m) => h('option', { value: m.id, selected: m.id === mode.id }, m.name)))),
+        h('label', { title: t('Seçicilik zaman payı (alt cihazın en geç süresi + Δt < üst cihazın en erken süresi)') }, ' Δt [s] ', h('input', { type: 'number', min: 0, max: 2, step: 0.01, value: String(st.dt), style: 'width:70px', onchange: (e) => { saveSettings({ ...settings(), dt: +e.target.value || 0 }); rerun(); } })),
+        h('label', { title: t('Boş bırakılırsa kısa devre hesabı kullanılır') }, t(' Elle akım [A] '), h('input', { type: 'number', min: 0, step: 1, value: FS.I ? String(FS.I) : '', style: 'width:90px', onchange: (e) => { FS.I = +e.target.value > 0 ? +e.target.value : null; rerun(); } })),
         ...FAULT_CASE_KEYS.map((k) => h('label', { title: FAULT_CASES[k].label }, ' ', h('input', { type: 'checkbox', checked: st.cases.includes(k), onchange: (e) => { const s2 = settings(); const set = new Set(s2.cases); if (e.target.checked) set.add(k); else set.delete(k); s2.cases = FAULT_CASE_KEYS.filter((x) => set.has(x)); if (!s2.cases.length) s2.cases = [k]; saveSettings(s2); rerun(); } }), ` ${k}`))),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:4px;justify-content:flex-start' }, ...caseTabs),
       h('p', { style: `font-size:13px;color:${c?.selective === false || c?.cleared === false || (c?.I && !c?.first) ? 'var(--danger)' : 'inherit'}` }, summary),
-      h('div', { class: 'section-title' }, 'Besleme yolundaki koruma cihazları (kaynaktan arızaya)'),
+      h('div', { class: 'section-title' }, t('Besleme yolundaki koruma cihazları (kaynaktan arızaya)')),
       h('div', { style: 'max-height:28vh;overflow:auto' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Şalter', 'Cihaz (TCC modeli)', 'Cihaz kaynağı', 'tmin', 'tmax', 'Durum'].map((x) => h('th', {}, x)))), h('tbody', {}, ...devRows))),
-      h('div', { class: 'section-title' }, 'Zaman çizelgesi'),
+        h('thead', {}, h('tr', {}, ...[t('Şalter'), 'Cihaz (TCC modeli)', t('Cihaz kaynağı'), 'tmin', 'tmax', 'Durum'].map((x) => h('th', {}, x)))), h('tbody', {}, ...devRows))),
+      h('div', { class: 'section-title' }, t('Zaman çizelgesi')),
       tl.length ? h('div', { style: 'max-height:22vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...tl))) : h('p', { class: 'muted' }, '—'),
-      h('div', { class: 'section-title' }, `Enerjisiz kalanlar (${offs.length} devre, ${nf(c?.deenergized?.kW, 3)} kW)`),
+      h('div', { class: 'section-title' }, t('Enerjisiz kalanlar ({n} devre, {kW} kW)', { n: offs.length, kW: nf(c?.deenergized?.kW, 3) })),
       h('p', { style: 'font-size:12px' }, offs.join(', ') || '—'),
-      c?.selectiveLoss?.loads?.length ? h('p', { style: 'font-size:12px;color:var(--danger)' }, `Seçicilik kaybının ek etkisi: ${c.selectiveLoss.loads.map((k) => netLabel(C.M, k)).join(', ')} (${nf(c.selectiveLoss.kW, 3)} kW)`) : '',
+      c?.selectiveLoss?.loads?.length ? h('p', { style: 'font-size:12px;color:var(--danger)' }, t('Seçicilik kaybının ek etkisi: {v} ({kW} kW)', { v: c.selectiveLoss.loads.map((k) => netLabel(C.M, k)).join(', '), kW: nf(c.selectiveLoss.kW, 3) })) : '',
       ...(c?.notes || []).map((n) => h('p', { class: 'note' }, n)),
       R.findings.length ? h('div', {}, h('div', { class: 'section-title' }, 'Bulgular'), ...R.findings.map((x) => h('p', { style: 'font-size:12px' }, h('b', {}, `${SEVERITY_TR[x.severity] || x.severity} ${x.code}: `), x.message))) : '',
-      h('p', { class: 'note' }, `Arıza akımı: IEC 60909-0 (KISADEVRE ayarları, "${mode.name}" modu); açma süreleri TCC modelleri (${PRESET_NOTE}). Radyal kabul: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Enerjisiz kalanlar ETKI ile aynı yöntemle bulunur ve çizimde kırmızı kesikli gösterilir; çizim değişmez.`),
+      h('p', { class: 'note' }, t('Arıza akımı: IEC 60909-0 (KISADEVRE ayarları, "{name}" modu); açma süreleri TCC modelleri ({PRESET_NOTE}). Radyal kabul: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Enerjisiz kalanlar ETKI ile aynı yöntemle bulunur ve çizimde kırmızı kesikli gösterilir; çizim değişmez.', { name: mode.name, PRESET_NOTE })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        h('button', { class: 'btn', type: 'button', disabled: !c?.timeline?.length, title: 'Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir', onclick: () => { end(); animate(c); } }, 'Canlandır'),
-        h('button', { class: 'btn', type: 'button', disabled: !c?.first, onclick: () => { guard(() => showOverlay(c.trips)); end(); } }, 'Çizimde göster'),
+        h('button', { class: 'btn', type: 'button', disabled: !c?.timeline?.length, title: t('Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir'), onclick: () => { end(); animate(c); } }, t('Canlandır')),
+        h('button', { class: 'btn', type: 'button', disabled: !c?.first, onclick: () => { guard(() => showOverlay(c.trips)); end(); } }, t('Çizimde göster')),
         h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza.csv`, faultCsv(C.M, R)) }, 'CSV'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(scanDialog); } }, 'Ağı tara'),
-        h('label', { title: 'Ağ taraması bulgularını kural denetimine (MESAJLAR) kat' }, h('input', { type: 'checkbox', checked: st.rule, onchange: (e) => saveSettings({ ...settings(), rule: e.target.checked }) }), ' Kural denetimine kat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(scanDialog); } }, t('Ağı tara')),
+        h('label', { title: t('Ağ taraması bulgularını kural denetimine (MESAJLAR) kat') }, h('input', { type: 'checkbox', checked: st.rule, onchange: (e) => saveSettings({ ...settings(), rule: e.target.checked }) }), t(' Kural denetimine kat')),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn', type: 'button', onclick: () => { stopAnim(); guard(clearOverlay); end(); } }, 'Kaplamayı kaldır'),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { stopAnim(); guard(clearOverlay); end(); } }, t('Kaplamayı kaldır')),
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });
 }
 
@@ -353,23 +354,23 @@ async function scanDialog() {
   const bad = S.rows.flatMap((r) => r.cases.filter((c) => c.selective === false || c.cleared === false || (c.I && !c.first)).map((c) => ({ r, c })));
   return sized(H, 'min(980px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
-    const rows = bad.map(({ r, c }) => h('tr', { title: 'Bu noktada simülasyonu aç', onclick: () => { end(); runAt(r.node, { caseIdx: Math.max(0, settings().cases.indexOf(c.kase)) }); } },
+    const rows = bad.map(({ r, c }) => h('tr', { title: t('Bu noktada simülasyonu aç'), onclick: () => { end(); runAt(r.node, { caseIdx: Math.max(0, settings().cases.indexOf(c.kase)) }); } },
       h('td', {}, r.label), h('td', {}, c.label), h('td', { class: 'n' }, fmtA(c.I)),
-      h('td', {}, c.first ? (c.cleared === false ? h('span', { style: 'color:var(--danger)' }, `${lab(c.first)} — temizlenmiyor`) : lab(c.first)) : h('span', { style: 'color:var(--danger)' }, 'açan yok')),
+      h('td', {}, c.first ? (c.cleared === false ? h('span', { style: 'color:var(--danger)' }, `${lab(c.first)} — temizlenmiyor`) : lab(c.first)) : h('span', { style: 'color:var(--danger)' }, t('açan yok'))),
       h('td', {}, c.trips.filter((x) => x !== c.first).map(lab).join(', ') || '—'),
       h('td', { class: 'n' }, String(c.selectiveLoss?.loads?.length ?? 0))));
     f.append(
-      h('h2', {}, `Arıza / seçicilik taraması — ${S.counts.nodes} düğüm, ${S.counts.nonSelective} seçici değil`),
-      h('p', { class: 'muted', style: 'font-size:12px' }, `"${S.mode.name}" modu; durumlar: ${settings().cases.join(', ')}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.`),
+      h('h2', {}, t('Arıza / seçicilik taraması — {nodes} düğüm, {nonSelective} seçici değil', { nodes: S.counts.nodes, nonSelective: S.counts.nonSelective })),
+      h('p', { class: 'muted', style: 'font-size:12px' }, t('"{name}" modu; durumlar: {v}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.', { name: S.mode.name, v: settings().cases.join(', ') })),
       bad.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Arıza noktası', 'Durum', 'Akım', 'İlk açan', 'Ayrıca açabilen', 'Ek enerjisiz'].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
-        : h('p', {}, 'Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).'),
-      h('p', { class: 'note' }, `Bulgular: ${S.findings.length} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.`),
+        h('thead', {}, h('tr', {}, ...[t('Arıza noktası'), 'Durum', t('Akım'), t('İlk açan'), t('Ayrıca açabilen'), 'Ek enerjisiz'].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
+        : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
+      h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, S)) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); H.editor?.run?.('messages'); } }, 'Mesajlar'),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });
 }
 
