@@ -807,7 +807,7 @@ export function createGrid(host, model, opt = {}) {
   const focus = () => { try { kb.focus({ preventScroll: true }); } catch { kb.focus(); } };
   const reportBatch = (r, what) => {
     if (r.errors?.length) setStatus(t('{what}: {applied} hücre; {invalid} geçersiz — {error}', { what, applied: r.applied, invalid: r.errors.length, error: r.errors[0].error }), true);
-    else setStatus(t('{what}: {applied} hücre', { what, applied: r.applied }) + (r.skipped ? t(', {skipped} salt okunur atlandı', { skipped: r.skipped }) : '') + (r.clipped ? ' ' + t('(tablo kenarında kırpıldı)') : ''));
+    else setStatus((r.skipped ? t('{what}: {applied} hücre, {skipped} salt okunur atlandı', { what, applied: r.applied, skipped: r.skipped }) : t('{what}: {applied} hücre', { what, applied: r.applied })) + (r.clipped ? ' ' + t('(tablo kenarında kırpıldı)') : ''));
   };
 
   // ---------------- satır içi düzenleyici

@@ -786,7 +786,7 @@ export class Editor {
       const p = this.parsePoint(str);
       if (p && this.tool.onPoint) { this.tool.onPoint(p); this.r.request(); return; }
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str) && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
-      this.app.message(t('Geçersiz giriş: ') + str);
+      this.app.message(t('Geçersiz giriş: {input}', { input: str }));
       return;
     }
     this.run(str);
@@ -1127,7 +1127,7 @@ const TOOLS = {
         const a = t.pts[0];
         const arc = Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])) / 8;
         ed.doc.addEntities(i18n.t('Revizyon bulutu'), [{ type: 'LWPOLYLINE', ...ed.markupLayer(), flag: 1, constantWidth: 0, vertices: cloudVerts(a[0], a[1], p[0], p[1], arc) }]);
-        ed.finishTool(i18n.t('Revizyon bulutu eklendi (katman: ') + ed.markupLayer().layer + ')');
+        ed.finishTool(i18n.t('Revizyon bulutu eklendi (katman: {layer})', { layer: ed.markupLayer().layer }));
       },
       preview(ctx, r, c) {
         if (!t.pts.length) return;
