@@ -307,15 +307,15 @@ registerReportSection((D, ctx = {}) => {
     ['Ark süresi', `Üst koruma cihazının en geç açma eğrisi${st.settings.capT ? `; ${st.settings.capT_s} s sınırı (Ek B mühendislik kararı, kullanıcı seçimi)` : ''}`],
     ['Kullanıcı eşiği', `${st.settings.thresholdCal} cal/cm² (yaygın uygulama — standart hükmü değildir)`],
     ['Sorumlu', st.settings.engineer || '—']], 8.5, 34);
-  const rows = resultRows(R);
+  const rows = resultRows(R, { out: true });
   if (rows.length) D.table([{ t: 'Bara', w: 18 }, { t: 'Mod', w: 14 }, { t: 'Durum', w: 8 }, { t: 'Un V', w: 8 }, { t: 'Ibf kA', w: 9 }, { t: 'Iarc kA', w: 9 }, { t: 'Sen.', w: 9 }, { t: 'T ms', w: 8 }, { t: 'E cal/cm²', w: 9 }, { t: 'AFB mm', w: 8 }],
     rows.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[10], r[11]]), { pt: 6.8 });
-  for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2)} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0)} mm — ${b.dc.method}. ${b.dc.note}`, 7.6);
+  for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2)} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0)} mm — ${b.dc.method}. ${b.dc.noteOut ?? b.dc.note}`, 7.6);
   for (const b of R.buses) if (b.dguv?.ok) D.para(`${b.name} DGUV-I 203-077: W_LB ${fmt(b.dguv.W_LB_kJ, 0)} kJ; ${b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? 'yeterli' : 'yetersiz'}`).join(', ')} (doğrulanacak varsayılan).`, 7.6);
   for (const i of R.issues) {
     if (i.severity === 'info') continue;
-    D.para(`${i.code}: ${i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });
-    if (i.severity === 'error') ctx.issues?.push(`Ark parlaması: ${i.text}`);
+    D.para(`${i.code}: ${i.textOut ?? i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });
+    if (i.severity === 'error') ctx.issues?.push(`Ark parlaması: ${i.textOut ?? i.text}`);
   }
   D.para('Kabuller ve sınırlamalar: ' + NOTE, 7.4, { color: '0.3 0.3 0.35' });
 });

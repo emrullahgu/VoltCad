@@ -25,16 +25,17 @@ import {
   DEFAULT_RULES, evalRoute, antiPanic, emphasisCheck, toFindings, toPts, polylineLength, segDist, ringEdgeDist, autoSpacing,
 } from './emergency.js';
 import { insideRing } from '../photometry.js';
-import { decimalSep, t } from '../i18n.js';
+import { decimalSep, N_, t, tOut } from '../i18n.js';
 
 export const AUTO_EM_DEFAULTS = Object.freeze({
   h: 2.8, MF: 0.8, step: 0.5, turnDeg: 30, maxIter: 80, sMin: 0.5, sMax: 60, ends: false, maxLum: 2000,
 });
-/** Zorunlu nokta türlerinin etiketi (emergency.js EMPHASIS_KINDS ile aynı anahtarlar) + yerleşim gerekçeleri */
+/** Zorunlu nokta türlerinin etiketi (emergency.js EMPHASIS_KINDS ile aynı anahtarlar) + yerleşim gerekçeleri.
+ *  Türkçe ileti kimlikleri (N_): çizime yazılan etikette tOut(), arayüzde t() ile çevrilir. */
 export const REASONS = {
-  cikis: t('Çıkış kapısı'), merdiven: t('Merdiven'), kot: t('Kot farkı'), yon: t('Yön değişimi'), kesisim: t('Koridor kesişimi'), son_cikis: t('Son çıkış'),
-  yangin: t('Yangın söndürme ekipmanı'), ilkyardim: t('İlk yardım noktası'), alarm: t('Yangın alarm butonu'), isaret: t('Güvenlik işareti'),
-  aralik: t('Aralık (S)'), uc: t('Yol ucu (Se)'), alan: t('Anti-panik ızgarası'), duzeltme: t('Doğrulama düzeltmesi'),
+  cikis: N_('Çıkış kapısı'), merdiven: N_('Merdiven'), kot: N_('Kot farkı'), yon: N_('Yön değişimi'), kesisim: N_('Koridor kesişimi'), son_cikis: N_('Son çıkış'),
+  yangin: N_('Yangın söndürme ekipmanı'), ilkyardim: N_('İlk yardım noktası'), alarm: N_('Yangın alarm butonu'), isaret: N_('Güvenlik işareti'),
+  aralik: N_('Aralık (S)'), uc: N_('Yol ucu (Se)'), alan: N_('Anti-panik ızgarası'), duzeltme: N_('Doğrulama düzeltmesi'),
 };
 /** Doğrulama düzeltmesinde nokta doluysa denenecek ofset yarıçapları [m] */
 const OFFSET_RADII = [0.5, 1];
@@ -172,7 +173,7 @@ export function placeEmergency(o = {}) {
   const near = (x, y, d) => allXY().some(([a, b]) => Math.hypot(a - x, b - y) <= d + 1e-9);
   const add = (x, y, z0, reason, label = '') => {
     if (placed.length + existing.length >= maxLum) throw new Error(t('Acil armatür sayısı sınırı ({maxLum}) aşıldı', { maxLum }));
-    placed.push({ x, y, z: zOf(z0), reason, label: label || REASONS[reason] || reason });
+    placed.push({ x, y, z: zOf(z0), reason, label: label || (REASONS[reason] ? tOut(REASONS[reason]) : reason) });
   };
   const nearestRoute = (x, y) => {
     let best = null;
@@ -184,8 +185,8 @@ export function placeEmergency(o = {}) {
   const mand = [];
   for (const p of o.points || []) if (p && Number.isFinite(p.x) && Number.isFinite(p.y) && kinds.has(p.kind)) mand.push({ ...p, auto: false });
   for (const r of routes) {
-    for (const c of directionChanges(r.pts, turnDeg)) mand.push({ x: c.x, y: c.y, z: r.z0, kind: 'yon', label: r.label ? t('{label}: yön değişimi {angle}°', { label: r.label, angle: Math.round(c.angle) }) : t('yön değişimi {angle}°', { angle: Math.round(c.angle) }), auto: true });
-    if (o.ends) for (const s of [0, r.F.L]) { const [x, y] = pointAt(r.F, s); mand.push({ x, y, z: r.z0, kind: 'cikis', label: r.label ? t('{label}: yol ucu', { label: r.label }) : t('yol ucu'), auto: true }); }
+    for (const c of directionChanges(r.pts, turnDeg)) mand.push({ x: c.x, y: c.y, z: r.z0, kind: 'yon', label: r.label ? tOut('{label}: yön değişimi {angle}°', { label: r.label, angle: Math.round(c.angle) }) : tOut('yön değişimi {angle}°', { angle: Math.round(c.angle) }), auto: true });
+    if (o.ends) for (const s of [0, r.F.L]) { const [x, y] = pointAt(r.F, s); mand.push({ x, y, z: r.z0, kind: 'cikis', label: r.label ? tOut('{label}: yol ucu', { label: r.label }) : tOut('yol ucu'), auto: true }); }
   }
   const autoPoints = mand.filter((m) => m.auto).map(({ auto, ...p }) => p);
   for (const m of mand) {
@@ -246,7 +247,7 @@ export function placeEmergency(o = {}) {
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const x = x0 + sx * (i + 0.5), y = y0 + sy * (j + 0.5);
         if (!insideRing(x, y, a.ring) || near(x, y, Math.min(sx, sy) * 0.45)) continue;
-        add(x, y, a.z0, 'alan', a.label ? t('{label}: ızgara', { label: a.label }) : '');
+        add(x, y, a.z0, 'alan', a.label ? tOut('{label}: ızgara', { label: a.label }) : '');
       }
     }
   }
@@ -311,7 +312,7 @@ export function placeEmergency(o = {}) {
         const key = `${cx.toFixed(2)},${cy.toFixed(2)}`;
         if (tried.has(key) || near(cx, cy, 0.05)) { tried.add(key); continue; }
         tried.add(key);
-        add(cx, cy, z0, why, `${REASONS.duzeltme}: ${f.code}`);
+        add(cx, cy, z0, why, tOut('Doğrulama düzeltmesi: {code}', { code: f.code }));
         fixed = true;
         break;
       }
@@ -332,7 +333,7 @@ export function placementSummary(res, routes = [], fmt = (v, d = 1) => (+v).toFi
   const L = routes.reduce((s, r) => s + polylineLength(toPts(r.pts)), 0);
   const by = {};
   for (const p of res.placed) by[p.reason] = (by[p.reason] || 0) + 1;
-  const parts = Object.entries(by).map(([k, n]) => `${REASONS[k] || k} ${n}`);
+  const parts = Object.entries(by).map(([k, n]) => `${REASONS[k] ? t(REASONS[k]) : k} ${n}`);
   return t('{n} acil armatür eklendi ({parts}); mevcut {existing}; yol {L} m; {status}', {
     n: res.placed.length, parts: parts.join(', ') || '—', existing: res.nExisting, L: fmt(L),
     status: res.ok ? t('EN 1838 bulgusu yok ✓') : t('{n} bulgu kaldı ✗', { n: res.findings.length }),

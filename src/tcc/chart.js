@@ -2,7 +2,7 @@
 // Eksen eşlemesi, PDF çizimi ve CAD nesneleri src/mvprot.js ile ortaktır (aynı görünüm).
 import { chartAxes, chartEntities, drawChartPdf, PALETTE, tickA, tickT } from '../mvprot.js';
 import { PdfDoc } from '../pdfdoc.js';
-import { tripModel, deviceBand } from './devices.js';
+import { tripModel, deviceBand, deviceLabel } from './devices.js';
 import { cableOverlay, trafoOverlay, motorOverlay, ikLines } from './overlays.js';
 import { tOut } from '../i18n.js';
 
@@ -52,7 +52,7 @@ export function tccChartModel(state, models = null, axes = null) {
       if (b.ground.hi.length) curves.push({ pts: b.ground.hi, color: c.hex, aci: c.aci, width: 1.3, dash: '8 3 2 3', id: d.id, ground: true });
       if (b.ground.lo.length) curves.push({ pts: b.ground.lo, color: c.hex, aci: c.aci, width: 0.9, dash: '2 3', id: d.id, ground: true });
     }
-    legend.push({ label: `${d.name}${d.locked ? ' 🔒' : ''} — ${m.label}${b.ground ? tOut(' (kesik-noktalı: G)') : ''}`, color: c.hex, aci: c.aci });
+    legend.push({ label: `${d.name}${d.locked ? ' 🔒' : ''} — ${deviceLabel(m.dev || d, { out: true })}${b.ground ? tOut(' (kesik-noktalı: G)') : ''}`, color: c.hex, aci: c.aci });
     if (!d.locked) {
       for (const hd of m.handles || []) handles.push({ ...hd, devId: d.id, color: c.hex });
       if (m.ground?.handle) handles.push({ ...m.ground.handle, devId: d.id, color: c.hex });

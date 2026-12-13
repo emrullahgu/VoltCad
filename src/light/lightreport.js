@@ -221,7 +221,7 @@ export function assembleModel(I = {}) {
     const r = typesFromLibrary(I.photometry || {});
     types = r.types.slice(0, LIMITS.types).map(typeRecord);
     for (const e of r.errors) warnings.push(e);
-  } catch (err) { warnings.push(t('Armatür tipleri okunamadı: {message}', { message: err.message })); }
+  } catch (err) { warnings.push(tOut('Armatür tipleri okunamadı: {message}', { message: err.message })); }
   const typeById = new Map(types.map((t) => [t.id, t]));
   const lums = (I.lums || []).filter((L) => fin(L?.x) && fin(L?.y)).map((L) => ({ x: +L.x, y: +L.y, z: fin(L.z) ? +L.z : null, typeId: String(L.typeId ?? ''), rotZ: +L.rotZ || 0 }));
   // adetler: çizimdeki armatürlerden (yoksa FOTOMETRİ koşularından)
@@ -250,7 +250,7 @@ export function assembleModel(I = {}) {
   // kullanılır: ad (boş ad → "Alan", FOTOMETRİ kayıt adı), kaynak, Em / Emin / Emax ve MF eşleşmeli. Ölçek: saklanan viz.toM.
   const planFromViz = (name, src, st = null, MF = null) => {
     if (!viz || vizUsed.v || up(viz.name || (src === 'FOTOMETRI' ? 'Alan' : '')) !== up(name) || (src && viz.source && viz.source !== src)) return null;
-    if (!sameCalc(viz, st, MF)) { warnings.push(t('{name}: son ızgara sonucu kayıtlı sonuçla eşleşmiyor (yeniden hesaplanmış, kaydedilmemiş) — plan görüntüsü konmadı', { name: str(name, 80) })); return null; }
+    if (!sameCalc(viz, st, MF)) { warnings.push(tOut('{name}: son ızgara sonucu kayıtlı sonuçla eşleşmiyor (yeniden hesaplanmış, kaydedilmemiş) — plan görüntüsü konmadı', { name: str(name, 80) })); return null; }
     vizUsed.v = true;
     const vk = +viz.toM > 0 ? +viz.toM : toM;
     return {
@@ -262,7 +262,7 @@ export function assembleModel(I = {}) {
     const cfg = cfgFor(R.name);
     if (cfg.skip) return;
     const req = requirementOf({ profile: cfg.profile || R.profile || '', Em: cfg.Em ?? R.reqEm, Uo: cfg.Uo ?? R.reqUo, UGRL: cfg.UGRL, Ra: cfg.Ra, Ez: cfg.Ez }, profiles);
-    if (req.missingProfile) warnings.push(t('{name}: profil "{profile}" kural tablosunda yok', { name: R.name, profile: req.profile }));
+    if (req.missingProfile) warnings.push(tOut('{name}: profil "{profile}" kural tablosunda yok', { name: R.name, profile: req.profile }));
     const u = ugrFor(R.name);
     R.ugr = u;
     const counts = R.plan?.lums?.length ? countIn(R.plan.lums, R.plan.ring?.length ? R.plan.ring : null) : R.counts || new Map();

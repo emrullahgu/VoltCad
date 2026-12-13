@@ -9,7 +9,7 @@ import {
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
 import { parseSelectivityTable, mergeTable, selectivityCsv, parseCurveCsv, parseGateCsv, parsePointText } from '../tcc/tables.js';
-import { applySuggestion } from '../tcc/coord.js';
+import { applySuggestion, pairText } from '../tcc/coord.js';
 import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } from '../tcc/chart.js';
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } from '../tcc/study.js';
 import { drawChartPdf, PALETTE } from '../mvprot.js';
@@ -532,11 +532,11 @@ registerReportSection((D, ctx = {}) => {
   const R = runStudy(st, { suggest: false });
   D.heading('Zaman–akım eğrileri ve seçicilik (TCC)', 2);
   D.kv([['Ik maks / Ik min', `${fA(R.Ikmax)} / ${fA(R.Ikmin)}${st.Ik.from === 'pano' ? ` (pano ${st.Ik.panel})` : ''}`], ['Ölçüt', 't_en geç(alt) + Δt < t_en erken(üst); < 80 ms çakışmada üretici tablosu esas']], 8.5, 34);
-  D.table([{ t: 'Cihaz', w: 26 }, { t: 'Model / ayarlar', w: 50 }, { t: 'Veri kaynağı', w: 24 }], st.devices.map((d) => [d.name + (d.locked ? ' (kilitli)' : ''), deviceLabel(d), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
+  D.table([{ t: 'Cihaz', w: 26 }, { t: 'Model / ayarlar', w: 50 }, { t: 'Veri kaynağı', w: 24 }], st.devices.map((d) => [d.name + (d.locked ? ' (kilitli)' : ''), deviceLabel(d, { out: true }), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
   drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, '(kilitli)') })) }, { h: 100 });
   if (R.pairs.length) {
     D.table([{ t: 'Çift (üst → alt)', w: 28 }, { t: 'Düzey', w: 10 }, { t: 'Is', w: 10, align: 'right' }, { t: 'Açıklama', w: 52 }],
-      R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is), p.text], colors: [null, p.res.level === 'tam' ? OKC : p.res.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
+      R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, p.res.level, fA(p.res.Is), pairText(p.res, { out: true })], colors: [null, p.res.level === 'tam' ? OKC : p.res.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
     for (const p of R.pairs) if (p.res.level === 'yok') ctx.issues?.push(`Seçicilik: ${p.up.name} → ${p.down.name} seçici değil`);
   }
   for (const c of R.checks) for (const it of c.items) {

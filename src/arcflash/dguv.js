@@ -16,7 +16,7 @@
 //   Muhafaza içi ark ("arc-in-a-box") için Ek D yaklaşık 3 kat çarpan önerir (isteğe bağlı, açıkça etiketlenir).
 import G from '../../data/arcflash/dguv-203-077.json' with { type: 'json' };
 import { J_PER_CAL } from './ieee1584.js';
-import { t } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 
 export const DGUV = G;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -74,7 +74,7 @@ export function dguvAssess(p) {
 /**
  * DC ark — Doan yöntemi.
  * @param {{Vsys_V, Ibf_kA, T_s, D_mm, box?: boolean, boxFactor?: number}} p
- * @returns {{ok, errors, Iarc_kA, E_cal, E_J, AFB_mm, factor, method, note}}
+ * @returns {{ok, errors, Iarc_kA, E_cal, E_J, AFB_mm, factor, method, note, noteOut}}  note: arayüz dili, noteOut: çıktı dili (rapor)
  */
 export function dcDoan(p) {
   const errors = [];
@@ -94,5 +94,6 @@ export function dcDoan(p) {
     ok: true, errors, Iarc_kA: Iarc, E_cal, E_J: E_cal * J_PER_CAL, AFB_mm, factor,
     method: 'Doan (NFPA 70E Ek D.5.1), Iarc = 0,5·Ibf',
     note: t('IEEE 1584\'te DC yöntemi yoktur. Doan yöntemi açık hava içindir{v}.', { v: factor !== 1 ? t('; muhafaza içi ark için ×{factor} çarpanı uygulandı (Ek D önerisi)', { factor }) : '' }),
+    noteOut: tOut('IEEE 1584\'te DC yöntemi yoktur. Doan yöntemi açık hava içindir{v}.', { v: factor !== 1 ? tOut('; muhafaza içi ark için ×{factor} çarpanı uygulandı (Ek D önerisi)', { factor }) : '' }),
   };
 }

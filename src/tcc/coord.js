@@ -11,7 +11,7 @@ import { tripModel, normalizeTccDevice, applySetting, stepsOf, SETTING_KEYS } fr
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
-import { fmtNum, t } from '../i18n.js';
+import { fmtNum, t, tOut } from '../i18n.js';
 
 export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
 const RANK = { tam: 3, kısmi: 2, yok: 1, bilinmiyor: 0 };
@@ -83,13 +83,14 @@ export function evaluatePair(up, down, o = {}) {
   return res;
 }
 
-/** Sonucun Türkçe özeti */
-export function pairText(r) {
-  const b = r.basis === 'tablo' ? t(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : t(' (eğri)');
-  if (r.level === 'tam') return t('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? t(' — Ik maks {I}', { I: fmtA(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${fmtA(r.Is)}` : '', basis: b });
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? t('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: fmtA(r.IsCurve), fast: fmtA(r.fastI), basis: b }) : t('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: fmtA(r.Is), ik: r.Ikmax ? t(' (Ik maks {I})', { I: fmtA(r.Ikmax) }) : '', basis: b });
-  if (r.level === 'yok') return t('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: fmtA(r.Is), basis: b });
-  return r.notes.length ? t('değerlendirilemedi: {note}', { note: r.notes[0] }) : t('değerlendirilemedi');
+/** Sonucun özeti. out: rapora yazılır (belgenin çıktı dili) — varsayılan arayüz dili */
+export function pairText(r, { out = false } = {}) {
+  const T = out ? tOut : t;
+  const b = r.basis === 'tablo' ? T(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : T(' (eğri)');
+  if (r.level === 'tam') return T('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? T(' — Ik maks {I}', { I: fmtA(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${fmtA(r.Is)}` : '', basis: b });
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: fmtA(r.IsCurve), fast: fmtA(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: fmtA(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: fmtA(r.Ikmax) }) : '', basis: b });
+  if (r.level === 'yok') return T('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: fmtA(r.Is), basis: b });
+  return r.notes.length ? T('değerlendirilemedi: {note}', { note: r.notes[0] }) : T('değerlendirilemedi');
 }
 
 /** Çalışmadaki ardışık çiftler (cihaz listesi kaynaktan yüke sıralı) ve özel çiftler */
