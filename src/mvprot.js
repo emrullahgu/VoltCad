@@ -18,27 +18,40 @@
 //   · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — türetme: simetrili bileşenler, üçgen sargıda sıfır bileşen dolaşır; S&C Data Bulletin 240-110 Tablo III,
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { band } from './selectivity.js';
-import { t, tOut } from './i18n.js';
+import { t, tOut, N_ } from './i18n.js';
+
+// Hesap iletileri (hata, uyarı, kademe adı, değerlendirilemedi nedeni, trafo kontrol etiketi) hem diyalogda hem PDF
+// raporunda gösterilir: N_ ile işaretlenir, L() o anki dilde çevirir — varsayılan arayüz dili (t); rapor
+// inOutLang(() => coordinate(st)) ile belge çıktı dilinde (tOut) üretir. Tablolar (CURVES etiketi/kaynağı,
+// FAULT_LABEL) Türkçe kaynak tutar; kullanıldığı yerde t() (diyalog) ya da tOut() (rapor) ile çevrilir.
+let T = t;
+const L = (msg, params) => T(msg, params);
+/** fn'i çıktı dilinde (tOut) çalıştır: içinde üretilen hesap iletileri belgeye yazılacak dilde olur */
+export function inOutLang(fn) {
+  const prev = T;
+  T = tOut;
+  try { return fn(); } finally { T = prev; }
+}
 
 export const SQ3 = Math.sqrt(3);
 
 /** Eğri sabitleri. rlo/rhi: eğrinin etkin (tanımlı) G/GS aralığı */
 export const CURVES = {
-  'IEC-SI': { label: t('IEC normal ters (SI)'), k: 0.14, a: 0.02, c: 0, fam: 'IEC', src: 'IEC 60255-151 Ek A' },
-  'IEC-VI': { label: t('IEC çok ters (VI)'), k: 13.5, a: 1, c: 0, fam: 'IEC', src: 'IEC 60255-151 Ek A' },
-  'IEC-EI': { label: t('IEC aşırı ters (EI)'), k: 80, a: 2, c: 0, fam: 'IEC', src: 'IEC 60255-151 Ek A' },
-  'IEC-LTI': { label: t('Uzun süreli ters (LTI)'), k: 120, a: 1, c: 0, fam: 'IEC', src: t('IEC 60255-3 / BS 142 (60255-151 Ek A dışında)'), rhi: 7 },
-  'IEEE-MI': { label: t('IEEE orta ters (MI)'), k: 0.0515, a: 0.02, c: 0.114, fam: 'IEEE', src: 'IEEE C37.112-1996 Tablo 1 = IEC 60255-151 Ek A' },
-  'IEEE-VI': { label: t('IEEE çok ters (VI)'), k: 19.61, a: 2, c: 0.491, fam: 'IEEE', src: 'IEEE C37.112-1996 Tablo 1 = IEC 60255-151 Ek A' },
-  'IEEE-EI': { label: t('IEEE aşırı ters (EI)'), k: 28.2, a: 2, c: 0.1217, fam: 'IEEE', src: 'IEEE C37.112-1996 Tablo 1 = IEC 60255-151 Ek A' },
-  USER: { label: t('Üretici sabitleri (k, α, c girdisi)'), user: true, fam: 'USER', src: t('kullanıcı / üretici kılavuzu') },
+  'IEC-SI': { label: N_('IEC normal ters (SI)'), k: 0.14, a: 0.02, c: 0, fam: 'IEC', src: 'IEC 60255-151 Ek A' },
+  'IEC-VI': { label: N_('IEC çok ters (VI)'), k: 13.5, a: 1, c: 0, fam: 'IEC', src: 'IEC 60255-151 Ek A' },
+  'IEC-EI': { label: N_('IEC aşırı ters (EI)'), k: 80, a: 2, c: 0, fam: 'IEC', src: 'IEC 60255-151 Ek A' },
+  'IEC-LTI': { label: N_('Uzun süreli ters (LTI)'), k: 120, a: 1, c: 0, fam: 'IEC', src: N_('IEC 60255-3 / BS 142 (60255-151 Ek A dışında)'), rhi: 7 },
+  'IEEE-MI': { label: N_('IEEE orta ters (MI)'), k: 0.0515, a: 0.02, c: 0.114, fam: 'IEEE', src: 'IEEE C37.112-1996 Tablo 1 = IEC 60255-151 Ek A' },
+  'IEEE-VI': { label: N_('IEEE çok ters (VI)'), k: 19.61, a: 2, c: 0.491, fam: 'IEEE', src: 'IEEE C37.112-1996 Tablo 1 = IEC 60255-151 Ek A' },
+  'IEEE-EI': { label: N_('IEEE aşırı ters (EI)'), k: 28.2, a: 2, c: 0.1217, fam: 'IEEE', src: 'IEEE C37.112-1996 Tablo 1 = IEC 60255-151 Ek A' },
+  USER: { label: N_('Üretici sabitleri (k, α, c girdisi)'), user: true, fam: 'USER', src: N_('kullanıcı / üretici kılavuzu') },
 };
 export const CURVE_KEYS = Object.keys(CURVES);
 /** IEC 60255-151 etkin aralığın alt sınırı (2·GS) ve en küçük GD (20·GS) */
 export const RANGE_LO = 2, GD_MIN = 20;
 /** Dyn trafo: AG arıza türüne göre OG hat akımı çarpanı (en büyük faz) */
 export const DYN_FACTOR = { '3F': 1, '2F': 2 / SQ3, '1F': 1 / SQ3 };
-export const FAULT_LABEL = { '3F': t('3 faz'), '2F': t('faz-faz'), '1F': t('faz-toprak') };
+export const FAULT_LABEL = { '3F': N_('3 faz'), '2F': N_('faz-faz'), '1F': N_('faz-toprak') };
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
 const pos = (v) => num(v) > 0;
@@ -90,22 +103,22 @@ export function relayStages(dev) {
       const s = dev[g]?.[key];
       if (!s?.on) continue;
       const Ip = primaryA(dev, s.Is, g);
-      if (!(Ip > 0)) { errors.push(dev.setMode === 'sec' ? t('{dev}: {stage} akım ayarı veya AT oranı geçersiz', { dev: dev.name, stage: name }) : t('{dev}: {stage} akım ayarı geçersiz', { dev: dev.name, stage: name })); continue; }
+      if (!(Ip > 0)) { errors.push(dev.setMode === 'sec' ? L(N_('{dev}: {stage} akım ayarı veya AT oranı geçersiz'), { dev: dev.name, stage: name }) : L(N_('{dev}: {stage} akım ayarı geçersiz'), { dev: dev.name, stage: name })); continue; }
       const idmt = key === 'I1' && s.mode === 'idmt';
       const st = { group: g, key, name, Ip, idmt };
       if (idmt) {
         const cv = curveOf(s);
-        if (!(cv.k > 0) || !(cv.a > 0) || !(cv.c >= 0)) { errors.push(t('{dev}: {stage} eğri sabitleri geçersiz', { dev: dev.name, stage: name })); continue; }
+        if (!(cv.k > 0) || !(cv.a > 0) || !(cv.c >= 0)) { errors.push(L(N_('{dev}: {stage} eğri sabitleri geçersiz'), { dev: dev.name, stage: name })); continue; }
         const mult = effMult(s);
-        if (!(mult > 0)) { errors.push(t('{dev}: {stage} {mul} > 0 olmalı', { dev: dev.name, stage: name, mul: s.mul === 'TD' ? 'TD' : 'TMS' })); continue; }
+        if (!(mult > 0)) { errors.push(L(N_('{dev}: {stage} {mul} > 0 olmalı'), { dev: dev.name, stage: name, mul: s.mul === 'TD' ? 'TD' : 'TMS' })); continue; }
         const gt = pos(s.gt) ? num(s.gt) : 1;
         const gd = pos(s.gd) ? num(s.gd) : GD_MIN;
         if (gt < 1 || gt > 1.3) warns.push(`${dev.name}: ${name} GT/GS = ${gt} — IEC 60255-151: GS ≤ GT ≤ 1,3·GS`);
-        if (gd < GD_MIN) warns.push(t('{dev}: {stage} GD/GS = {gd} < 20 — IEC 60255-151\'e göre GD en az 20·GS', { dev: dev.name, stage: name, gd }));
+        if (gd < GD_MIN) warns.push(L(N_('{dev}: {stage} GD/GS = {gd} < 20 — IEC 60255-151\'e göre GD en az 20·GS'), { dev: dev.name, stage: name, gd }));
         Object.assign(st, { cv, curve: s.curve, mult, tms: num(s.tms), mul: s.mul === 'TD' ? 'TD' : 'TMS', gt, gd, rlo: RANGE_LO, rhi: Math.min(cv.rhi || Infinity, gd) });
       } else {
         const tv = num(s.t);
-        if (!(tv >= 0)) { errors.push(t('{dev}: {stage} süre ayarı geçersiz', { dev: dev.name, stage: name })); continue; }
+        if (!(tv >= 0)) { errors.push(L(N_('{dev}: {stage} süre ayarı geçersiz'), { dev: dev.name, stage: name })); continue; }
         st.t = tv;
       }
       out.push(st);
@@ -142,12 +155,12 @@ export function parsePoints(text) {
     let tok = /[;\t ]/.test(s) ? s.split(/[;\t ]+/).filter(Boolean).map((x) => x.replace(',', '.')) : s.split(',');
     tok = tok.map((x) => x.trim());
     const I = +tok[0], tt = +tok[1];
-    if (tok.length < 2 || !(I > 0) || !(tt > 0)) { errors.push(t('satır {n}: "{s}" okunamadı (I [A]; t [s])', { n: i + 1, s })); return; }
+    if (tok.length < 2 || !(I > 0) || !(tt > 0)) { errors.push(L(N_('satır {n}: "{s}" okunamadı (I [A]; t [s])'), { n: i + 1, s })); return; }
     pts.push([I, tt]);
   });
   pts.sort((a, b) => a[0] - b[0]);
-  for (let i = 1; i < pts.length; i++) if (pts[i][0] === pts[i - 1][0]) errors.push(t('aynı akım iki kez: {i} A', { i: pts[i][0] }));
-  for (let i = 1; i < pts.length; i++) if (pts[i][1] > pts[i - 1][1] + 1e-12) { errors.push(t('akım arttıkça süre azalmalı (ters zamanlı eğri)')); break; }
+  for (let i = 1; i < pts.length; i++) if (pts[i][0] === pts[i - 1][0]) errors.push(L(N_('aynı akım iki kez: {i} A'), { i: pts[i][0] }));
+  for (let i = 1; i < pts.length; i++) if (pts[i][1] > pts[i - 1][1] + 1e-12) { errors.push(L(N_('akım arttıkça süre azalmalı (ters zamanlı eğri)'))); break; }
   return { pts, errors };
 }
 export const pointsText = (pts) => (pts || []).map(([I, t]) => `${I}; ${t}`).join('\n');
@@ -175,8 +188,8 @@ export function interpLogLog(pts, I) {
 export function pointsCurves(dev) {
   const a = parsePoints(dev.ptsMax), b = parsePoints(dev.ptsMin);
   const max = a.pts.length >= 2 ? a.pts : null, min = b.pts.length >= 2 ? b.pts : null;
-  const errors = [...a.errors.map((e) => t('{dev} (toplam açma): {msg}', { dev: dev.name, msg: e })), ...b.errors.map((e) => t('{dev} (en erken): {msg}', { dev: dev.name, msg: e }))];
-  if (!max && !min) errors.push(t('{dev}: en az 2 noktalı eğri girin', { dev: dev.name }));
+  const errors = [...a.errors.map((e) => L(N_('{dev} (toplam açma): {msg}'), { dev: dev.name, msg: e })), ...b.errors.map((e) => L(N_('{dev} (en erken): {msg}'), { dev: dev.name, msg: e }))];
+  if (!max && !min) errors.push(L(N_('{dev}: en az 2 noktalı eğri girin'), { dev: dev.name }));
   return { max: max || min, min: min || max, errors };
 }
 
@@ -196,34 +209,34 @@ export function deviceTime(dev, Iph, Ie, role) {
   if (dev.kind === 'fuse') {
     const c = pointsCurves(dev);
     const pts = role === 'up' ? c.min : c.max;
-    if (!pts) return { t: null, reason: c.errors[0] || t('eğri yok') };
+    if (!pts) return { t: null, reason: c.errors[0] || L(N_('eğri yok')) };
     const tt = interpLogLog(pts, Iph);
-    if (tt == null) return { t: null, reason: t('akım ({i} A) eğri aralığı dışında (son nokta {last} A)', { i: Math.round(Iph), last: hi(pts) }) };
-    return { t: tt, stage: role === 'up' ? (dev.ptsMin ? t('en erken') : t('eğri')) : t('toplam açma') };
+    if (tt == null) return { t: null, reason: L(N_('akım ({i} A) eğri aralığı dışında (son nokta {last} A)'), { i: Math.round(Iph), last: hi(pts) }) };
+    return { t: tt, stage: role === 'up' ? (dev.ptsMin ? L(N_('en erken')) : L(N_('eğri'))) : L(N_('toplam açma')) };
   }
   if (dev.kind === 'lvcb') return lvcbTime(dev, Iph, role);
-  return { t: null, reason: t('koruma cihazı değil') };
+  return { t: null, reason: L(N_('koruma cihazı değil')) };
 }
 
 /** AG kesici (selectivity.js IEC 60898-1 / 60947-2 standart noktaları) */
 export function lvcbTime(dev, I, role) {
   const d = dev.type === 'MCCB' ? { kind: 'MCCB', In: num(dev.In), Ii: num(dev.Ii) } : { kind: 'MCB', curve: dev.curve || 'C', In: num(dev.In) };
-  if (!(d.In > 0)) return { t: null, reason: t('{dev}: In geçersiz', { dev: dev.name }) };
-  if (d.kind === 'MCCB' && !(d.Ii > 0)) return { t: null, reason: t('{dev}: Ii geçersiz', { dev: dev.name }) };
+  if (!(d.In > 0)) return { t: null, reason: L(N_('{dev}: In geçersiz'), { dev: dev.name }) };
+  if (d.kind === 'MCCB' && !(d.Ii > 0)) return { t: null, reason: L(N_('{dev}: Ii geçersiz'), { dev: dev.name }) };
   const b = band(d);
   if (b.mccb) {
-    if (role === 'up') return I >= b.magLo ? { t: 0, stage: t('ani (≥ 0,8·Ii)') } : { t: null, reason: t('MCCB ısıl bölgesi üreticiye özgü — üretici eğrisini "nokta tablosu" cihazıyla girin') };
-    if (I >= b.magHi) return pos(dev.tb) ? { t: num(dev.tb), stage: t('ani (≥ 1,2·Ii)') } : { t: null, reason: t('MCCB ani bölge en büyük açma süresi (üretici verisi) girilmedi') };
-    return { t: null, reason: t('MCCB ısıl bölgesi üreticiye özgü — üretici eğrisini "nokta tablosu" cihazıyla girin') };
+    if (role === 'up') return I >= b.magLo ? { t: 0, stage: L(N_('ani (≥ 0,8·Ii)')) } : { t: null, reason: L(N_('MCCB ısıl bölgesi üreticiye özgü — üretici eğrisini "nokta tablosu" cihazıyla girin')) };
+    if (I >= b.magHi) return pos(dev.tb) ? { t: num(dev.tb), stage: L(N_('ani (≥ 1,2·Ii)')) } : { t: null, reason: L(N_('MCCB ani bölge en büyük açma süresi (üretici verisi) girilmedi')) };
+    return { t: null, reason: L(N_('MCCB ısıl bölgesi üreticiye özgü — üretici eğrisini "nokta tablosu" cihazıyla girin')) };
   }
   if (role === 'up') {
     if (I < b.thLo) return { t: Infinity };
-    if (I >= b.magLo) return { t: 0, stage: t('ani (alt sınır)') };
-    return { t: interpLogLog(b.lo.slice(0, 3), I), stage: t('ısıl (en erken)') };
+    if (I >= b.magLo) return { t: 0, stage: L(N_('ani (alt sınır)')) };
+    return { t: interpLogLog(b.lo.slice(0, 3), I), stage: L(N_('ısıl (en erken)')) };
   }
   if (I < b.thHi) return { t: Infinity };
-  if (I >= b.magHi) return { t: 0.1, stage: t('ani (t < 0,1 s)') };
-  return { t: interpLogLog(b.hi.slice(0, 3), I), stage: t('ısıl (en geç)') };
+  if (I >= b.magHi) return { t: 0.1, stage: L(N_('ani (t < 0,1 s)')) };
+  return { t: interpLogLog(b.hi.slice(0, 3), I), stage: L(N_('ısıl (en geç)')) };
 }
 
 // ---------------------------------------------------------------- trafo
@@ -297,19 +310,19 @@ export function coordinatePair(pair, pin, cti) {
     const dIe = c.F === '1F' ? c.I : 0;
     const td = deviceTime(pair.down, c.I, dIe, 'down');
     r.tdown = td.t; r.downStage = td.stage;
-    if (td.out) r.warn.push(t('alt cihaz {stage}: I/Is = {m} etkin aralık dışında', { stage: td.stage, m: fmtN(td.M, 2) }));
+    if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtN(td.M, 2) }));
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
-    if (!seen) { r.reason = t('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)', { fault: FAULT_LABEL[c.F], u1: pair.up.U, u2: pair.down.U }); continue; }
+    if (!seen) { r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
-    if (td.t == null) { r.reason = t('alt cihaz: {reason}', { reason: td.reason }); continue; }
-    if (td.t === Infinity) { r.reason = t('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)'); continue; }
+    if (td.t == null) { r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason }); continue; }
+    if (td.t === Infinity) { r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
-    if (tu.out) r.warn.push(t('üst cihaz {stage}: I/Is = {m} etkin aralık dışında', { stage: tu.stage, m: fmtN(tu.M, 2) }));
-    if (tu.t == null) { r.reason = t('üst cihaz: {reason}', { reason: tu.reason }); continue; }
+    if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtN(tu.M, 2) }));
+    if (tu.t == null) { r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
     r.dt = tu.t - td.t;
     r.status = tu.t === Infinity || r.dt >= cti - 1e-9 ? 'ok' : 'bad';
-    if (tu.t === Infinity) r.reason = t('üst cihaz bu akımda açmıyor');
+    if (tu.t === Infinity) r.reason = L(N_('üst cihaz bu akımda açmıyor'));
   }
   const ev = cases.filter((c) => c.status !== 'na');
   return { cases, ok: ev.length ? ev.every((c) => c.status === 'ok') : null };
@@ -353,7 +366,7 @@ export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = Na
     if (!q.cases.length) continue;
     let v = roundUp(q.need, s.idmt ? step : tStep);
     let note = '';
-    if (s.idmt && v < num(min)) { v = num(min); note = t('röle en küçük değeri'); }
+    if (s.idmt && v < num(min)) { v = num(min); note = L(N_('röle en küçük değeri')); }
     const over = s.idmt && num(max) > 0 && v > num(max);
     out.push({ stage: s.name, group: s.group, key: s.key, idmt: s.idmt, param: s.idmt ? s.mul : 't', current: s.idmt ? s.tms : s.t, raw: q.need, value: v, cases: q.cases, over, note });
   }
@@ -367,8 +380,8 @@ export function coordinate(state) {
   const errors = [], warns = [];
   for (const d of devices) {
     if (d.kind === 'trafo') continue;
-    if (!(num(d.U) > 0)) errors.push(t('{dev}: gerilim (kV) girilmedi', { dev: d.name }));
-    if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(t('{dev}: etkin kademe yok', { dev: d.name })); }
+    if (!(num(d.U) > 0)) errors.push(L(N_('{dev}: gerilim (kV) girilmedi'), { dev: d.name }));
+    if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(L(N_('{dev}: etkin kademe yok'), { dev: d.name })); }
     if (d.kind === 'fuse') errors.push(...pointsCurves(d).errors);
   }
   const pairs = devicePairs(devices).map((p) => {
@@ -385,7 +398,7 @@ export function coordinate(state) {
 export function trafoChecks(tr, devices) {
   const calc = trafoCalc(tr);
   const out = { tr, calc, checks: [], prot: null };
-  if (!calc) { out.error = t('{dev}: Sr, U1, U2, uk girilmeli', { dev: tr.name }); return out; }
+  if (!calc) { out.error = L(N_('{dev}: Sr, U1, U2, uk girilmeli'), { dev: tr.name }); return out; }
   const i = devices.indexOf(tr);
   const prot = devices.slice(0, i).reverse().find((d) => isProt(d) && sameU(d.U, calc.U1)) || null;
   out.prot = prot;
@@ -397,9 +410,9 @@ export function trafoChecks(tr, devices) {
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
     out.checks.push(c);
   };
-  if (calc.inrush) chk('inrush', t('Mıknatıslanma ani akımı (açmamalı)'), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);
-  chk('th3', t('Isıl dayanım — 3 faz / faz-faz ({tk} s içinde açmalı)', { tk: fmtN(calc.tk, 2) }), calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
-  if (calc.dyn) chk('th1', t('Isıl dayanım — AG faz-toprak, Dyn ×1/√3 ({tk} s içinde açmalı)', { tk: fmtN(calc.tk, 2) }), calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
+  if (calc.inrush) chk('inrush', L(N_('Mıknatıslanma ani akımı (açmamalı)')), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);
+  chk('th3', L(N_('Isıl dayanım — 3 faz / faz-faz ({tk} s içinde açmalı)'), { tk: fmtN(calc.tk, 2) }), calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
+  if (calc.dyn) chk('th1', L(N_('Isıl dayanım — AG faz-toprak, Dyn ×1/√3 ({tk} s içinde açmalı)'), { tk: fmtN(calc.tk, 2) }), calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
   return out;
 }
 
@@ -417,7 +430,7 @@ function logspace(a, b, n) { const la = Math.log10(a), lb = Math.log10(b); retur
 export function chartModel(state, coord = coordinate(state)) {
   const Ub = num(state.Ubase);
   const curves = [], bands = [], marks = [], vlines = [], legend = [];
-  if (!(Ub > 0)) return { error: t('Gerilim tabanı (kV) girilmedi'), curves, bands, marks, vlines, legend };
+  if (!(Ub > 0)) return { error: L(N_('Gerilim tabanı (kV) girilmedi')), curves, bands, marks, vlines, legend };
   const toB = (I, U) => (I * num(U)) / Ub;
   const devs = (state.devices || []).filter((d) => num(d.U) > 0 || d.kind === 'trafo');
   let ci = 0;

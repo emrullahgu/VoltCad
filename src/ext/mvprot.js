@@ -3,8 +3,9 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   CURVES, CURVE_KEYS, RANGE_LO, GD_MIN, FAULT_LABEL, DEFAULT_STATE, newDevice, exampleState, coordinate, chartModel, chartSvg, chartEntities,
-  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN, isProt, LAYER,
+  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN, isProt, LAYER, inOutLang,
 } from '../mvprot.js';
+import { t, tOut } from '../i18n.js';
 import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
@@ -69,7 +70,7 @@ function stageI1(g, s, unit, I, title) {
   add('Karakteristik', I.sel(s, 'mode', [['idmt', 'Ters zamanlı (IDMT)'], ['dt', 'Sabit zaman (DT)']]));
   add(`Ayar Is [${unit}]`, I.num(s, 'Is', { min: '0' }));
   if (s.mode !== 'idmt') { add('Süre t [s]', I.num(s, 't', { min: '0' })); return; }
-  add('Eğri', I.sel(s, 'curve', CURVE_KEYS.map((k) => [k, CURVES[k].label])), CURVES[s.curve]?.src);
+  add('Eğri', I.sel(s, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])), CURVES[s.curve] ? t(CURVES[s.curve].src) : undefined);
   const cv = CURVES[s.curve] || CURVES['IEC-SI'];
   if (cv.user) {
     add('k [s]', I.num(s, 'k'), 'Üretici kılavuzundaki sabit (A)');
@@ -236,7 +237,7 @@ function resultsView(st, coord, onApply) {
       if (!p.cases.length) { rows.push(h('tr', {}, h('td', { style: 'white-space:normal;color:inherit;font-family:inherit;font-weight:600' }, `${p.up.name} → ${p.down.name}`), h('td', { colspan: 7, class: 'muted' }, 'Arıza akımı girilmedi'))); continue; }
       p.cases.forEach((c, j) => rows.push(h('tr', { 'data-pair': p.down.id },
         h('td', { style: 'white-space:normal;color:inherit;font-family:inherit;font-weight:600' }, j ? '' : `${p.up.name} → ${p.down.name}`),
-        h('td', {}, `${c.label} (${FAULT_LABEL[c.F]})`),
+        h('td', {}, `${c.label} (${t(FAULT_LABEL[c.F])})`),
         h('td', { class: 'n' }, fmt(c.I, 0)),
         h('td', { class: 'n' }, c.Iup == null ? '—' : fmt(c.Iup, 1) + (c.IupE ? ` / 3I0 ${fmt(c.IupE, 1)}` : '')),
         h('td', { class: 'n', title: c.upStage || '' }, `${tS(c.tup)}${c.upStage ? ` (${c.upStage})` : ''}`),
@@ -451,14 +452,14 @@ function curveCalc(st) {
       if (M < gt || M <= 1) { res.replaceChildren(h('div', {}, `I/Is = ${fmt(M, 3)} < GT/Is = ${fmt(gt, 2)}: röle çalışmaz (t = ∞)`)); return; }
       const Mc = M > gd ? gd : M;
       const base = baseTime(cv, Mc);
-      const t = idmtTime(cv, M, mult, { gt, gd });
+      const tt = idmtTime(cv, M, mult, { gt, gd });
       const lines = [
-        h('div', {}, `${cv.label}: k = ${fmtN(cv.k, 4)} s, α = ${fmtN(cv.a, 4)}, c = ${fmtN(cv.c, 4)} s`),
-        h('div', { class: 'muted', style: 'font-size:11px' }, `Kaynak: ${cv.src}`),
+        h('div', {}, `${t(cv.label)}: k = ${fmtN(cv.k, 4)} s, α = ${fmtN(cv.a, 4)}, c = ${fmtN(cv.c, 4)} s`),
+        h('div', { class: 'muted', style: 'font-size:11px' }, `Kaynak: ${t(cv.src)}`),
         c.mul === 'TD' ? h('div', {}, `TMS = TD / 5 = ${fmt(tmsIn, 3)} / 5 = ${fmtN(mult, 4)}`) : null,
         M > gd ? h('div', {}, `I/Is = ${fmt(M, 3)} > GD/Is = ${fmt(gd, 2)} → denklem (2): G = GD alınır`) : null,
         h('div', {}, `t = TMS · [k / ((I/Is)^α − 1) + c] = ${fmtN(mult, 4)} · [${fmtN(cv.k, 4)} / (${fmtN(Mc, 4)}^${fmtN(cv.a, 4)} − 1) + ${fmtN(cv.c, 4)}]`),
-        h('div', {}, `= ${fmtN(mult, 4)} · ${fmtN(base, 5)} = `, h('b', {}, `${fmtN(t, 4)} s`)),
+        h('div', {}, `= ${fmtN(mult, 4)} · ${fmtN(base, 5)} = `, h('b', {}, `${fmtN(tt, 4)} s`)),
       ];
       const lo = RANGE_LO, hi = Math.min(cv.rhi || Infinity, gd);
       if (M < lo || M > hi) lines.push(h('div', { style: 'color:#c98a00' }, `⚠ I/Is = ${fmt(M, 3)} etkin aralığın (${lo} … ${fmtN(hi, 2)}) dışında — eğri doğruluğu bu bölgede garanti edilmez`));
@@ -469,7 +470,7 @@ function curveCalc(st) {
     const I = inputs(upd);
     const g = h('div', { class: 'prop-grid' });
     const add = (l, el, tip) => g.append(h('label', { title: tip || null }, l), el);
-    add('Eğri', I.sel(c, 'curve', CURVE_KEYS.map((k) => [k, CURVES[k].label])));
+    add('Eğri', I.sel(c, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])));
     if (CURVES[c.curve]?.user) { add('k [s]', I.num(c, 'k')); add('α', I.num(c, 'a')); add('c [s]', I.num(c, 'c')); }
     if (CURVES[c.curve]?.fam === 'IEEE') add('Çarpan', I.sel(c, 'mul', [['TMS', 'TMS'], ['TD', 'TD (C37.112)']]));
     add(c.mul === 'TD' && CURVES[c.curve]?.fam === 'IEEE' ? 'TD' : 'TMS', I.num(c, 'tms', { min: '0' }));
@@ -510,13 +511,14 @@ registerCalc({ key: 'mvprot', label: 'OG/AG koruma koordinasyonu (IEC 60255-151)
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 function stageText(s, f) {
   if (!s.idmt) return `${s.name}: ${f(s.Ip, 1)} A, t = ${f(s.t, 3)} s`;
-  return `${s.name}: ${f(s.Ip, 1)} A, ${s.cv.label} (k ${f(s.cv.k, 4)}, α ${f(s.cv.a, 4)}, c ${f(s.cv.c, 4)}), ${s.mul} ${f(s.tms, 3)}${s.mul === 'TD' ? ` (TMS ${f(s.mult, 4)})` : ''}, GT ${f(s.gt, 2)}·Is, GD ${f(s.gd, 1)}·Is`;
+  return `${s.name}: ${f(s.Ip, 1)} A, ${tOut(s.cv.label)} (k ${f(s.cv.k, 4)}, α ${f(s.cv.a, 4)}, c ${f(s.cv.c, 4)}), ${s.mul} ${f(s.tms, 3)}${s.mul === 'TD' ? ` (TMS ${f(s.mult, 4)})` : ''}, GT ${f(s.gt, 2)}·Is, GD ${f(s.gd, 1)}·Is`;
 }
 registerReportSection((D, ctx = {}) => {
   const st = getHost()?.project?.()?.ext?.[KEY];
   if (!st?.report) return;
   const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
-  const coord = coordinate(st);
+  // hesap iletileri (hata/uyarı, kademe, neden, trafo kontrol etiketi) belge çıktı dilinde
+  const coord = inOutLang(() => coordinate(st));
   D.heading('OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112', 2);
   D.kv([
     ['Gerilim tabanı', `${f(+st.Ubase, 3)} kV (I_taban = I · U / U_taban)`],
@@ -538,11 +540,11 @@ registerReportSection((D, ctx = {}) => {
   D.table([{ t: 'Cihaz', w: 18 }, { t: 'Tür', w: 20 }, { t: 'Ayarlar / veriler', w: 62 }], rows, { pt: 7.2 });
   for (const e of coord.errors) D.para('Hata: ' + e, 8, { color: BAD, gap: 0.4 });
   for (const w of coord.warns) D.para('Uyarı: ' + w, 8, { color: WARNC, gap: 0.4 });
-  drawChartPdf(D, chartModel(st, coord), { h: 100 });
+  drawChartPdf(D, inOutLang(() => chartModel(st, coord)), { h: 100 });
   const crow = [];
   for (const p of coord.pairs) for (const c of p.cases) {
     const res = c.status === 'ok' ? 'UYGUN' : c.status === 'bad' ? 'UYGUN DEĞİL' : 'değerlendirilemedi';
-    crow.push({ cells: [`${p.up.name} → ${p.down.name}`, `${c.label} (${FAULT_LABEL[c.F]})`, f(c.I, 0), c.Iup == null ? '—' : f(c.Iup, 1), `${tS(c.tup)}${c.upStage ? ` (${c.upStage})` : ''}`, `${tS(c.tdown)}${c.downStage ? ` (${c.downStage})` : ''}`, c.dt == null ? '—' : isFinite(c.dt) ? f(c.dt, 3) : '∞', res + (c.reason ? ` — ${c.reason}` : '')],
+    crow.push({ cells: [`${p.up.name} → ${p.down.name}`, `${c.label} (${tOut(FAULT_LABEL[c.F])})`, f(c.I, 0), c.Iup == null ? '—' : f(c.Iup, 1), `${tS(c.tup)}${c.upStage ? ` (${c.upStage})` : ''}`, `${tS(c.tdown)}${c.downStage ? ` (${c.downStage})` : ''}`, c.dt == null ? '—' : isFinite(c.dt) ? f(c.dt, 3) : '∞', res + (c.reason ? ` — ${c.reason}` : '')],
       colors: [null, null, null, null, null, null, null, c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC] });
   }
   if (crow.length) D.table([{ t: 'Çift (üst → alt)', w: 20 }, { t: 'Arıza', w: 13 }, { t: 'I alt A', w: 9, align: 'right' }, { t: 'I üst A', w: 9, align: 'right' }, { t: 't üst s', w: 12, align: 'right' }, { t: 't alt s', w: 12, align: 'right' }, { t: 'Fark s', w: 7, align: 'right' }, { t: 'Sonuç', w: 18 }], crow, { pt: 7 });
