@@ -14,6 +14,7 @@
 //   {k:'pause'}               kullanıcı girdisi (oynatmada kullanıcı girer — betikte "\")
 //   {k:'cmt', s}              yorum (ZOOM / PAN / görünüm komutları: oynatmada atlanır)
 //   {k:'msg', s}              kullanıcı iletisi (ACTUSERMESSAGE → (alert …))
+import { t } from './i18n.js';
 
 export const ACTREC_FORMAT = 'voltcad-actrec';
 export const ACTREC_VERSION = 1;
@@ -105,12 +106,12 @@ export function critTokens(crit) {
 }
 /** Ölçütün kısa açıklaması (yorum satırı / yönetici) */
 export function critText(crit) {
-  if (!crit) return 'seçim yok';
-  if (crit.mode === 'all') return 'tüm nesneler';
-  if (crit.mode === 'pause') return 'oynatmada kullanıcı seçer';
-  if (crit.mode === 'last') return crit.n === 1 ? 'son nesne' : `son ${crit.n} nesne`;
-  if (crit.mode === 'filter') return [crit.types?.length ? `tür ${crit.types.join(',')}` : '', crit.layers?.length ? `katman ${crit.layers.join(',')}` : ''].filter(Boolean).join(' ve ');
-  if (crit.mode === 'uids') return `${crit.uids.length} nesne (UID — yalnız bu çizimde)`;
+  if (!crit) return t('seçim yok');
+  if (crit.mode === 'all') return t('tüm nesneler');
+  if (crit.mode === 'pause') return t('oynatmada kullanıcı seçer');
+  if (crit.mode === 'last') return crit.n === 1 ? t('son nesne') : t('son {n} nesne', { n: crit.n });
+  if (crit.mode === 'filter') return [crit.types?.length ? t('tür {list}', { list: crit.types.join(',') }) : '', crit.layers?.length ? t('katman {list}', { list: crit.layers.join(',') }) : ''].filter(Boolean).join(` ${t('ve')} `);
+  if (crit.mode === 'uids') return t('{n} nesne (UID — yalnız bu çizimde)', { n: crit.uids.length });
   return '?';
 }
 
@@ -313,7 +314,7 @@ export function summarize(events) {
   const c = { cmd: 0, pt: 0, val: 0, sel: 0 };
   for (const e of events || []) if (e.k in c) c[e.k]++;
   const cmds = (events || []).filter((e) => e.k === 'cmd').map((e) => String(e.raw).toUpperCase());
-  return { ...c, text: `${c.cmd} komut, ${c.pt} nokta, ${c.val} değer, ${c.sel} seçim`, commands: [...new Set(cmds)].slice(0, 12) };
+  return { ...c, text: t('{cmd} komut, {pt} nokta, {val} değer, {sel} seçim', c), commands: [...new Set(cmds)].slice(0, 12) };
 }
 
 // ---------------------------------------------------------------- makro deposu
@@ -387,7 +388,7 @@ export function loadMacros(storage) {
   } catch { return []; }
 }
 export function saveMacros(storage, list) {
-  try { storage.setItem(STORAGE_KEY, JSON.stringify(exportMacros(list))); return { ok: true }; } catch (err) { return { ok: false, error: /quota/i.test(String(err?.name) + String(err?.message)) ? 'tarayıcı depolama alanı doldu' : String(err?.message || err) }; }
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(exportMacros(list))); return { ok: true }; } catch (err) { return { ok: false, error: /quota/i.test(String(err?.name) + String(err?.message)) ? t('tarayıcı depolama alanı doldu') : String(err?.message || err) }; }
 }
 export const exportMacros = (list) => ({ format: ACTREC_FORMAT, version: ACTREC_VERSION, macros: (list || []).slice(0, LIMITS.macros) });
 function dedupe(list) {

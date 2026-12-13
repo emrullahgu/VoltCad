@@ -10,6 +10,7 @@ import { unionAll, regionWinding, loopArea } from './region.js';
 import { parsePat, hatchFields } from './hatchpat.js';
 import { bulgePts } from './geometry.js';
 import { getAttr } from './electrical.js';
+import { t, tOut, numLocale, getOutLang } from './i18n.js';
 import PATTERN_DATA from '../data/atex/patterns.json' with { type: 'json' };
 import {
   ZONES, ZONE_KEYS, zoneKey, combineRequirement, checkEquipment, normalizeEx, parseExMarking, normalizeSubstance, sortedZones,
@@ -72,25 +73,25 @@ export function sourceLoops(src, r) {
   const warnings = [];
   const pts = Array.isArray(src?.pts) ? src.pts.filter((p) => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1])) : [];
   r = +r;
-  if (!Number.isFinite(r) || r < 0) return { loops: [], warnings: ['yayılım mesafesi geçersiz'] };
+  if (!Number.isFinite(r) || r < 0) return { loops: [], warnings: [t('yayılım mesafesi geçersiz')] };
   const kind = src?.kind || 'point';
   if (kind === 'point') {
-    if (!pts.length) return { loops: [], warnings: ['kaynak noktası yok'] };
-    if (!(r > 0)) return { loops: [], warnings: ['nokta kaynakta yayılım mesafesi 0'] };
+    if (!pts.length) return { loops: [], warnings: [t('kaynak noktası yok')] };
+    if (!(r > 0)) return { loops: [], warnings: [t('nokta kaynakta yayılım mesafesi 0')] };
     return { loops: [circleLoop(+pts[0][0], +pts[0][1], r)], warnings };
   }
   if (kind === 'line') {
-    if (pts.length < 2) return { loops: [], warnings: ['çizgi kaynakta en az iki nokta gerekli'] };
-    if (!(r > 0)) return { loops: [], warnings: ['çizgi kaynakta yayılım mesafesi 0'] };
+    if (pts.length < 2) return { loops: [], warnings: [t('çizgi kaynakta en az iki nokta gerekli')] };
+    if (!(r > 0)) return { loops: [], warnings: [t('çizgi kaynakta yayılım mesafesi 0')] };
     const f = flatten(pts, false);
     const caps = [];
     for (let i = 0; i + 1 < f.length; i++) caps.push([capsuleLoop(f[i], f[i + 1], r)]);
     let loops = [];
-    try { loops = caps.length === 1 ? [ccw(caps[0][0])] : unionAll(caps); } catch (err) { warnings.push(`birleşim hatası: ${err.message}`); loops = caps.map((c) => c[0]); }
+    try { loops = caps.length === 1 ? [ccw(caps[0][0])] : unionAll(caps); } catch (err) { warnings.push(t('birleşim hatası: {msg}', { msg: err.message })); loops = caps.map((c) => c[0]); }
     return { loops, warnings };
   }
   // alan
-  if (pts.length < 3) return { loops: [], warnings: ['alan kaynakta en az üç köşe gerekli'] };
+  if (pts.length < 3) return { loops: [], warnings: [t('alan kaynakta en az üç köşe gerekli')] };
   const ring = ccw(ptsToVerts(pts));
   if (!(r > 0)) return { loops: [ring], warnings };
   let loops = [];
@@ -101,12 +102,12 @@ export function sourceLoops(src, r) {
       const best = res.map((x) => ccw(x.v.map((p) => ({ x: p.x, y: p.y, b: p.b || 0 })))).sort((a, b) => Math.abs(loopArea(b)) - Math.abs(loopArea(a)))[0];
       if (Math.abs(loopArea(best)) >= Math.abs(loopArea(ring))) loops = [best];
     }
-  } catch (err) { warnings.push(`öteleme hatası: ${err.message}`); }
+  } catch (err) { warnings.push(t('öteleme hatası: {msg}', { msg: err.message })); }
   if (!loops.length) {
     // yedek: alan ∪ kenar kapsülleri (Minkowski toplamı ile aynı bölge)
     const f = flatten(pts, true);
     const caps = f.map((p, i) => [capsuleLoop(p, f[(i + 1) % f.length], r)]);
-    try { loops = unionAll([[ring], ...caps]); } catch (err) { warnings.push(`birleşim hatası: ${err.message}`); loops = [ring]; }
+    try { loops = unionAll([[ring], ...caps]); } catch (err) { warnings.push(t('birleşim hatası: {msg}', { msg: err.message })); loops = [ring]; }
   }
   return { loops, warnings };
 }
@@ -171,7 +172,7 @@ export function sourceAnchor(src) {
   return [pts.reduce((a, p) => a + +p[0], 0) / n, pts.reduce((a, p) => a + +p[1], 0) / n];
 }
 
-const fmtTr = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtTr = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 /**
  * Kaynağın çizim nesneleri: her bölge için EX-BOLGE-n katmanında kapalı sınır (LWPOLYLINE) + tarama (HATCH, kendi deseni,
@@ -213,7 +214,7 @@ export function zoneEntities(src, o = {}) {
       const sub = normalizeSubstance(src.substance) || {};
       const th = (+o.textH_m > 0 ? +o.textH_m : 0.15) / toM;
       const lines = [`${src.id}${src.name ? ' ' + src.name : ''}`,
-        built.map((b) => `${ZONES[b.zone].label} r=${fmtTr(b.r_m)} m${b.est && !b.est.verified ? ' (tahmin, doğrulanmalı)' : ''}`).join(', '),
+        built.map((b) => `${ZONES[b.zone].label} r=${fmtTr(b.r_m)} m${b.est && !b.est.verified ? ' ' + tOut('(tahmin, doğrulanmalı)') : ''}`).join(', '),
         [sub.name, sub.group, sub.ait_C != null ? `${fmtTr(sub.ait_C, 0)} °C` : sub.tclass, sub.tcl_C != null ? `TCL ${fmtTr(sub.tcl_C, 0)} °C` : null].filter(Boolean).join(' · ')].filter(Boolean);
       ents.push({ type: 'MTEXT', layer: SOURCE_LAYER, colorIndex: 256, insertionPoint: { x: a[0] + mk * 1.5, y: a[1] + mk * 1.5, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, text: lines.join('\\P'), _exz: { s: src.id, z: null, role: 't' } });
     }
@@ -361,7 +362,7 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
       sources: [...new Set(zs.map((z) => z.sid).filter(Boolean))],
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
-      result: !x.ex ? 'Ex verisi yok' : hasErr ? 'UYGUN DEĞİL' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'Kısmen denetlendi' : res.issues.length ? 'Uygun (uyarılı)' : 'Uygun',
+      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kısmen denetlendi') : res.issues.length ? tOut('Uygun (uyarılı)') : tOut('Uygun'),
       // status: 'ok' tam denetlendi ve uygun; 'partial' madde verisi eksik (EX.MADDE) — grup / sıcaklık denetlenemedi;
       // 'fail' uygun değil ya da Ex verisi yok. Liste toplamı "uygun değil / denetlenemedi" ok dışındakileri sayar.
       status: !res.ok ? 'fail' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'partial' : 'ok',
