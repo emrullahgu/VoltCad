@@ -161,6 +161,31 @@ export function makeAnnoFromPaper(doc, e, paper, { k = curK(doc), scales = [cfgO
   writeSizes(e, scaleSizes(paper, k), blocks);
   return true;
 }
+/** Boyut nesneleri eşit mi (göreli 1e-9; kayan nokta gürültüsü kâğıt boyutunu değiştirmesin) */
+export function sameSizes(a, b) {
+  if (!a || !b) return a === b;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Number.isFinite(+a[k]) && Number.isFinite(+b[k]) && Math.abs(a[k] - b[k]) <= 1e-9 * Math.max(1, Math.abs(a[k]), Math.abs(b[k])));
+}
+/**
+ * Yeni nesneyi ek açıklamalı yapar (yeni nesneler ek açıklamalı ayarı açıkken oluşturma araçlarından).
+ *   paperGiven: nesnenin boyutları kullanıcının girdiği KÂĞIT boyutlarıdır (YAZI / MLEADER yazı isteminde "kâğıt yüksekliği")
+ *   aksi hâlde boyutlar orantılı ölçeklenir: kâğıt yazı yüksekliği = ayardaki textH (ölçüde dimTxt).
+ */
+export function annotateNew(doc, e, { paperGiven = false } = {}) {
+  const kind = annoKind(e);
+  if (!kind) return false;
+  const s = readSizes(e);
+  let paper = s;
+  if (!paperGiven) {
+    const c = cfgOf(doc);
+    const target = kind === 'dim' ? c.dimTxt : c.textH;
+    const cur = kind === 'dim' ? s.txt : s.h;
+    paper = scaleSizes(s, okN(cur) && okN(target) ? target / cur : 1);
+  }
+  return makeAnnoFromPaper(doc, e, paper);
+}
 /** Ek açıklamayı kaldırır (model boyutu korunur) */
 export function clearAnno(e) { if (e && '_anno' in e) { delete e._anno; return true; } return false; }
 /** Kâğıt boyutlarını k katsayısıyla model boyutuna uygular */
@@ -257,7 +282,7 @@ export function reconcileChanges(doc, changes) {
     if (!a.paper || typeof a.paper !== 'object') { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; n++; continue; }
     if (!(a.k > 0) || !near(a.k, k)) { applyK(e, k, doc.blocks); n++; continue; }
     const want = scaleSizes(readSizes(e), 1 / k);
-    if (JSON.stringify(want) !== JSON.stringify(a.paper)) { a.paper = want; n++; }
+    if (!sameSizes(want, a.paper)) { a.paper = want; n++; }
   }
   return n;
 }

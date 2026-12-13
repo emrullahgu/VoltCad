@@ -1,0 +1,387 @@
+// Ek açıklama ölçeği (AutoCAD CANNOSCALE / ANNOTATIVE / OBJECTSCALE benzeri) — arayüz ve komutlar.
+// Saf mantık: src/annoscale.js · belge: docs/features/annoscale.md · testler: tests/annoscale*.test.js
+//   CANNOSCALE / EKOLCEK / EKÖLÇEK          geçerli ek açıklama ölçeği (komut satırında ad ya da oran; Enter: diyalog)
+//   ANNOTATIVE / EKACIKLAMALI / EKAÇIKLAMALI seçili yazı / ölçü / MLEADER'ı ek açıklamalı yap ya da kaldır
+//   OBJECTSCALE / NESNEOLCEK / NESNEÖLÇEK    seçili ek açıklamalı nesnelerin ölçek listesi (ekle / çıkar)
+//   ANNOUPDATE / EKGUNCELLE                   kâğıt boyutlarını geçerli ölçekte yeniden uygula (seçim yoksa tümü)
+//   ANNOAUTOSCALE, ANNOALLVISIBLE, VCANNONEW  sistem değişkenleri (SETVAR ile de)
+// Durum çubuğu: geçerli ölçek seçicisi, GÖR (ANNOALLVISIBLE) ve OTO (ANNOAUTOSCALE) düğmeleri.
+import {
+  registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerTxHook, registerXdataField, registerInit,
+  registerLoadHook, registerSysvar, registerPropsSection, getHost, getSysvar,
+} from '../ext-api.js';
+import {
+  cfgOf, cfgRef, sanitizeCfg, setCannoscale, reconcileChanges, annotateNew, annoKind, isAnno, makeAnno, clearAnno, curK, curN, nOfName,
+  addScaleTo, removeScaleFrom, planAnnoUpdate, paperHeight, setPaperHeight, annoXdataPart, annoXdataSet, ANNO_XKEYS, finishDxfLoad,
+  markImportedAnnotative, supportsN, DEFAULT_CFG,
+} from '../annoscale.js';
+import { scaleListOf, resolveScale, fmtNum } from '../scalelist.js';
+import { foreignAppNames } from '../dxfcompat.js';
+import { scalePicker } from './scalelist.js';
+import { sysvarTool } from './gaptol.js';
+
+const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
+const md = () => getHost()?.modelDoc || null;
+const refresh = () => { const H = getHost(); H?.renderer?.request?.(); updateStatus(); };
+const clone = (o) => (o == null ? o : structuredClone(o));
+
+// ================================================================ .vcad ve DXF
+registerNativeHook({
+  key: 'annoscale',
+  save: (doc) => (doc?.annoscale ? sanitizeCfg(doc.annoscale, doc) : undefined),
+  load: (doc, data) => { if (!doc) return; if (data && typeof data === 'object') doc.annoscale = sanitizeCfg(data, doc); else delete doc.annoscale; },
+});
+ANNO_XKEYS.forEach((key, k) => registerXdataField({
+  key, label: 'Ek açıklama ölçeği',
+  get: (e, doc) => (doc?.isPaper ? undefined : annoXdataPart(e, k, doc)),
+  set: (e, v) => { annoXdataSet(e, v, k); },
+}));
+
+/** DXF/DWG yüklemesi sonrası (dxfcompat XDATA geri yüklemesinden sonra): ayar sıfırlanır, ölçek çıkarılır, AcadAnnotative işaretlenir */
+export function afterDxfLoad(doc) {
+  if (!doc?.items) return { count: 0, marked: 0 };
+  delete doc.annoscale;
+  const r = finishDxfLoad(doc);
+  const marked = markImportedAnnotative(doc, foreignAppNames);
+  if (r.count || marked) {
+    cfgRef(doc); // ek açıklamalı nesne var: ayar çizime yazılsın
+    for (const it of doc.items.values()) if (it.e._anno || it.__annoRebuild) { delete it.__annoRebuild; doc._build(it); }
+  }
+  return { count: r.count, marked };
+}
+
+// ================================================================ geri alma adımı kancası
+// Yeni nesne oluşturma araçları (VCANNONEW = 1 iken bunların ürettiği yazı / ölçü / MLEADER ek açıklamalı olur)
+export const CREATE_TOOLS = new Set(['text', 'note', 'mleader', 'devrebalon', 'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord',
+  'smartdim', 'dimbaseline', 'dimcontinue', 'qdim']);
+const ASK_PAPER_TOOLS = new Set(['text', 'note', 'mleader']); // yazı isteminde girilen yükseklik kâğıt yüksekliğidir
+const pending = { paper: false, tool: null, restoreH: undefined };
+
+/** Commit öncesi: kâğıt alanında _anno kaldırılır; yeni nesneler (VCANNONEW) ek açıklamalı yapılır; boyutlar uzlaştırılır */
+export function annoBeforeCommit(doc, changes, { tool = null } = {}) {
+  if (doc?.isPaper) { for (const c of changes) if (c?.after?._anno) delete c.after._anno; return 0; }
+  let made = 0;
+  if (cfgOf(doc).newAnno && tool && CREATE_TOOLS.has(tool)) {
+    const paperGiven = pending.paper && pending.tool === tool;
+    for (const c of changes) {
+      const e = c?.after;
+      if (c.before || !e || e._anno || '_srcUid' in e || !annoKind(e)) continue;
+      if (annotateNew(doc, e, { paperGiven })) made++;
+    }
+  }
+  if (pending.paper && pending.tool === tool) {
+    const app = getHost()?.app;
+    if (app && pending.restoreH !== undefined) app.textHeight = pending.restoreH; // araç model yazı yüksekliğine kâğıt değerini yazmasın
+    pending.paper = false; pending.tool = null; pending.restoreH = undefined;
+  }
+  return made + reconcileChanges(doc, changes);
+}
+registerTxHook({ before: (doc, changes) => { annoBeforeCommit(doc, changes, { tool: getHost()?.editor?.tool?.name || null }); } });
+
+// ================================================================ sistem değişkenleri
+const bool01 = (name) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (x !== 0 && x !== 1) throw new Error(`${name}: 0 ya da 1 girin`); return x; };
+registerSysvar('CANNOSCALE', {
+  type: 'string', scope: 'drawing', transient: true, init: '1:100', desc: 'Geçerli ek açıklama ölçeği (model alanı; ölçek listesindeki ad ya da 1:N)',
+  normalize: (v) => { const d = md(); const r = resolveScale(scaleListOf(d), v); if (!r) throw new Error('CANNOSCALE: geçerli bir ölçek girin (ör. 1:50)'); return String(v).trim(); },
+  get: () => { const d = md(); return d ? cfgOf(d).cur : undefined; },
+  set: (v) => { const d = md(); if (d && !setCannoscale(d, v)) throw new Error('CANNOSCALE: ölçek çözülemedi'); refresh(); },
+});
+registerSysvar('ANNOAUTOSCALE', {
+  type: 'int', scope: 'drawing', transient: true, init: 1, desc: 'Ek açıklama ölçeği değişince yeni ölçek ek açıklamalı nesnelere eklenir (1) / eklenmez (0)', normalize: bool01('ANNOAUTOSCALE'),
+  get: () => { const d = md(); return d ? cfgOf(d).auto : undefined; },
+  set: (v) => { const d = md(); if (d) { cfgRef(d).auto = v; d.dirty = true; } refresh(); },
+});
+registerSysvar('ANNOALLVISIBLE', {
+  type: 'int', scope: 'drawing', transient: true, init: 1, desc: 'Ek açıklamalı nesneler: 1 hepsi görünür, 0 yalnız geçerli (pencerede pencere) ölçeğini destekleyenler', normalize: bool01('ANNOALLVISIBLE'),
+  get: () => { const d = md(); return d ? cfgOf(d).allVis : undefined; },
+  set: (v) => { const d = md(); if (d) { cfgRef(d).allVis = v; d.dirty = true; d.emit?.('change'); } refresh(); },
+});
+registerSysvar('VCANNONEW', {
+  type: 'int', scope: 'drawing', transient: true, init: 0, desc: 'Yeni yazı / ölçü / MLEADER ek açıklamalı (1) — yazı yüksekliği kâğıt mm olarak sorulur', normalize: bool01('VCANNONEW'),
+  get: () => { const d = md(); return d ? cfgOf(d).newAnno : undefined; },
+  set: (v) => { const d = md(); if (d) { cfgRef(d).newAnno = v; d.dirty = true; } refresh(); },
+});
+for (const name of ['ANNOAUTOSCALE', 'ANNOALLVISIBLE', 'VCANNONEW']) {
+  registerTool('sv_' + name.toLowerCase(), (ed) => sysvarTool(ed, name));
+  registerCommand([name], 'sv_' + name.toLowerCase());
+}
+
+// ================================================================ CANNOSCALE komutu
+/** Ölçeği ayarlar ve bildirir */
+export function applyCannoscale(name, doc = md()) {
+  if (!doc) { say('Açık çizim yok', true); return null; }
+  const r = setCannoscale(doc, name);
+  if (!r) { say(`Geçersiz ölçek: ${name}`, true); return null; }
+  say(`Ek açıklama ölçeği: ${r.name}${r.count ? ` — ${r.count} ek açıklamalı nesne yeniden boyutlandı` : ''}`);
+  refresh();
+  return r;
+}
+
+/** Ayar diyaloğu: geçerli ölçek + ANNOAUTOSCALE / ANNOALLVISIBLE / yeni nesneler ek açıklamalı + kâğıt yükseklikleri */
+export function annoScaleDialog(H = getHost()) {
+  const doc = md();
+  if (!doc || !H?.openDlg) { say('Açık çizim yok', true); return null; }
+  const { h } = H;
+  const c = cfgOf(doc);
+  return H.openDlg((f, resolve, close) => {
+    const pk = scalePicker(H, { N: curN(doc) });
+    const cb = (v) => h('input', { type: 'checkbox', checked: !!v, style: 'width:auto' });
+    const auto = cb(c.auto), vis = cb(c.allVis), nw = cb(c.newAnno);
+    const th = h('input', { type: 'number', step: 'any', min: '0', value: String(c.textH), style: 'width:80px' });
+    const dt = h('input', { type: 'number', step: 'any', min: '0', value: String(c.dimTxt), style: 'width:80px' });
+    const n = [...doc.items.values()].filter((it) => isAnno(it.e)).length;
+    const ok = () => {
+      const r = pk.read();
+      if (!r || !(r.N > 0)) { say('Geçerli bir ölçek seçin', true); return; }
+      const R = cfgRef(doc);
+      R.auto = auto.checked ? 1 : 0; R.allVis = vis.checked ? 1 : 0; R.newAnno = nw.checked ? 1 : 0;
+      if (+th.value > 0) R.textH = +th.value;
+      if (+dt.value > 0) R.dimTxt = +dt.value;
+      doc.dirty = true;
+      applyCannoscale(r.label);
+      resolve(true); close();
+    };
+    f.append(h('h2', {}, 'Ek açıklama ölçeği (CANNOSCALE)'),
+      h('p', { class: 'muted' }, `Ek açıklamalı yazı, ölçü ve MLEADER'lar kâğıt boyutunu korur; model boyutu = kâğıt boyutu × ölçek. Bu çizimde ${n} ek açıklamalı nesne var.`),
+      h('div', { class: 'row', style: 'align-items:center;gap:8px' }, h('span', {}, 'Geçerli ölçek'), pk.el),
+      h('label', { style: 'display:flex;gap:6px;align-items:center' }, auto, 'Ölçek değişince nesnelere ekle (ANNOAUTOSCALE)'),
+      h('label', { style: 'display:flex;gap:6px;align-items:center' }, vis, 'Tüm ek açıklamalı nesneleri göster (ANNOALLVISIBLE)'),
+      h('label', { style: 'display:flex;gap:6px;align-items:center' }, nw, 'Yeni yazı / ölçü / MLEADER ek açıklamalı (VCANNONEW)'),
+      h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, h('label', {}, 'Yeni yazı kâğıt yüksekliği (mm)', th), h('label', {}, 'Yeni ölçü yazısı kâğıt yüksekliği (mm)', dt)),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tamam')));
+  });
+}
+
+registerTool('cannoscale', (ed) => {
+  const t = {
+    prompt: '',
+    ask() { t.prompt = `CANNOSCALE — yeni ek açıklama ölçeği (ad ya da oran, ör. 1:50) <${cfgOf(md() || {}).cur}> [Enter: diyalog]:`; ed.setPrompt(t.prompt); },
+    onValue(s) {
+      const v = s.trim();
+      if (!v) return false;
+      ed.finishTool();
+      applyCannoscale(v);
+      return true;
+    },
+    finish() { ed.finishTool(); annoScaleDialog(); },
+  };
+  t.ask();
+  return t;
+});
+registerCommand(['CANNOSCALE', 'EKOLCEK', 'EKÖLÇEK', 'ANNOSCALE', 'EKACIKLAMAOLCEGI'], 'cannoscale');
+registerMenuItem({ label: 'Ek açıklama ölçeği (CANNOSCALE)', run: () => annoScaleDialog() });
+
+// ================================================================ ANNOTATIVE
+/** Seçili uygun nesneleri ek açıklamalı yap (on) / kaldır (off). Değişen sayı. */
+export function setAnnotative(doc, ids, on) {
+  const k = curK(doc), cur = cfgOf(doc).cur;
+  const target = ids.filter((id) => { const e = doc.items.get(id)?.e; return e && annoKind(e) && (on ? !isAnno(e) : !!e._anno); });
+  if (!target.length) return 0;
+  doc.modifyIds(on ? 'Ek açıklamalı yap' : 'Ek açıklamayı kaldır', target, (e) => { if (on) makeAnno(doc, e, { k, scales: [cur] }); else clearAnno(e); });
+  if (on && !doc.annoscale) cfgRef(doc);
+  return target.length;
+}
+registerTool('annotative', (ed) => {
+  const ids = [...ed.sel];
+  const doc = ed.doc;
+  const t = {
+    prompt: '',
+    ask() { t.prompt = 'EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:'; ed.setPrompt(t.prompt); },
+    run(on) {
+      ed.finishTool();
+      if (doc.isPaper) { say('Pafta (kâğıt) alanında ek açıklama ölçeği kullanılmaz — model sekmesine geçin', true); return; }
+      const cap = ids.filter((id) => annoKind(doc.items.get(id)?.e)).length;
+      const n = setAnnotative(doc, ids, on);
+      say(n ? `${n} nesne ${on ? `ek açıklamalı yapıldı (ölçek ${cfgOf(doc).cur}, geçerli boyut kâğıt boyutu sayıldı)` : 'ek açıklamasız yapıldı (model boyutu korundu)'}`
+        : cap ? 'Değişecek nesne yok' : 'Seçimde yazı, MTEXT, VoltCAD ölçüsü ya da yerel MLEADER yok', !n && !cap);
+      refresh();
+    },
+    onValue(s) {
+      const v = s.trim().toLocaleUpperCase('tr');
+      if (/^(E|EVET|Y|YES|1)$/.test(v)) { t.run(true); return true; }
+      if (/^(H|HAYIR|N|NO|0)$/.test(v)) { t.run(false); return true; }
+      return false;
+    },
+    finish() { t.run(true); },
+  };
+  t.ask();
+  return t;
+}, { needsSel: true });
+registerCommand(['ANNOTATIVE', 'EKACIKLAMALI', 'EKAÇIKLAMALI', 'ANNO'], 'annotative');
+
+// ================================================================ OBJECTSCALE
+/** Seçimin ölçek listesini değiştirir: add/remove ad listeleri. Değişen nesne sayısı (her nesnede en az bir ölçek kalır). */
+export function editObjectScales(doc, ids, { add = [], remove = [] } = {}) {
+  const target = ids.filter((id) => isAnno(doc.items.get(id)?.e));
+  if (!target.length) return 0;
+  let changed = 0;
+  const probe = target.filter((id) => {
+    const e = clone(doc.items.get(id).e);
+    let ch = false;
+    for (const nm of add) ch = addScaleTo(e, nm) || ch;
+    for (const nm of remove) ch = removeScaleFrom(e, nm) || ch;
+    return ch;
+  });
+  if (!probe.length) return 0;
+  doc.modifyIds('Nesne ölçekleri', probe, (e) => { for (const nm of add) addScaleTo(e, nm); for (const nm of remove) removeScaleFrom(e, nm); changed++; });
+  return probe.length;
+}
+export function objectScaleDialog(H = getHost(), ids = [...(H?.editor?.sel || [])]) {
+  const doc = H?.editor?.doc;
+  if (!doc || !H?.openDlg) return null;
+  const ents = ids.map((id) => doc.items.get(id)?.e).filter((e) => isAnno(e));
+  if (!ents.length) { say('Seçimde ek açıklamalı nesne yok (ANNOTATIVE ile yapın)', true); return null; }
+  const { h } = H;
+  const names = scaleListOf(doc).map((s) => s.name);
+  for (const e of ents) for (const nm of e._anno.scales || []) if (!names.some((x) => x.toLocaleUpperCase('tr') === nm.toLocaleUpperCase('tr'))) names.push(nm);
+  const has = (e, nm) => (e._anno.scales || []).some((x) => x.toLocaleUpperCase('tr') === nm.toLocaleUpperCase('tr'));
+  return H.openDlg((f, resolve, close) => {
+    const rows = names.map((nm) => {
+      const n = ents.filter((e) => has(e, nm)).length;
+      const box = h('input', { type: 'checkbox', checked: n === ents.length, style: 'width:auto' });
+      box.indeterminate = n > 0 && n < ents.length;
+      return { nm, box, n };
+    });
+    const ok = () => {
+      const add = rows.filter((r) => r.box.checked && !r.box.indeterminate && r.n < ents.length).map((r) => r.nm);
+      const remove = rows.filter((r) => !r.box.checked && !r.box.indeterminate && r.n > 0).map((r) => r.nm);
+      const c = editObjectScales(doc, ids, { add, remove });
+      say(c ? `${c} nesnenin ölçek listesi güncellendi` : 'Değişiklik yok');
+      refresh(); resolve(true); close();
+    };
+    f.append(h('h2', {}, 'Nesne ölçekleri (OBJECTSCALE)'),
+      h('p', { class: 'muted' }, `${ents.length} ek açıklamalı nesne. İşaretli ölçeklerde görünür (ANNOALLVISIBLE = 0 iken) ve pafta pencerelerinde o ölçekte çizilir. Her nesnede en az bir ölçek kalır.`),
+      h('div', { style: 'max-height:320px;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:4px 12px' },
+        ...rows.map((r) => h('label', { style: 'display:flex;gap:6px;align-items:center' }, r.box, r.nm))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Tamam')));
+  });
+}
+registerAction('objectscale', (ed) => objectScaleDialog(getHost(), [...ed.sel]), { needsSel: true });
+registerCommand(['OBJECTSCALE', 'NESNEOLCEK', 'NESNEÖLÇEK', 'AIOBJECTSCALEADD'], 'objectscale');
+
+// ================================================================ ANNOUPDATE
+registerAction('annoupdate', (ed) => {
+  const doc = ed.doc;
+  const ids = ed.sel?.size ? [...ed.sel] : null;
+  const ch = planAnnoUpdate(doc, ids);
+  if (ch.length) doc.commit('Ek açıklama güncelle', ch);
+  say(ch.length ? `${ch.length} ek açıklamalı nesne geçerli ölçeğe (${cfgOf(doc).cur}) göre güncellendi` : 'Güncellenecek ek açıklamalı nesne yok');
+  refresh();
+});
+registerCommand(['ANNOUPDATE', 'EKGUNCELLE', 'EKGÜNCELLE'], 'annoupdate');
+
+// ================================================================ yazı istemi: kâğıt yüksekliği
+function wrapAskText(H) {
+  const app = H.app;
+  if (!app || typeof app.askText !== 'function' || app.askText.__anno) return;
+  const orig = app.askText;
+  const wrapped = async (o = {}) => {
+    const ed = H.editor, doc = md();
+    const tool = ed?.tool?.name;
+    const noteOk = tool !== 'note' || !!getSysvar('NOTEMLEADER', 1); // NOT aracı yalnız yerel MLEADER kurarken (eski polyline notu model boyutlu)
+    if (!doc || !cfgOf(doc).newAnno || !ASK_PAPER_TOOLS.has(tool) || !noteOk || ed?.doc?.isPaper) return orig(o);
+    const c = cfgOf(doc);
+    const prevH = app.textHeight;
+    const res = await orig({ ...o, title: `${o.title || 'Yazı'} — ek açıklamalı (Yükseklik = kâğıt yüksekliği, mm · ölçek ${c.cur})`, height: c.textH });
+    if (res && res.text) {
+      cfgRef(doc).textH = res.height > 0 ? res.height : c.textH;
+      pending.paper = true; pending.tool = tool; pending.restoreH = prevH;
+    }
+    return res;
+  };
+  wrapped.__anno = true;
+  app.askText = wrapped;
+}
+
+// ================================================================ durum çubuğu
+let stEls = null;
+function updateStatus() {
+  if (!stEls) return;
+  const doc = md();
+  if (!doc) return;
+  const c = cfgOf(doc);
+  const list = scaleListOf(doc).map((s) => s.name);
+  if (!list.includes(c.cur)) list.push(c.cur);
+  const { h } = getHost();
+  stEls.sel.replaceChildren(...list.map((nm) => h('option', { value: nm, selected: nm === c.cur }, nm)), h('option', { value: '__dlg' }, 'Ayarlar…'));
+  stEls.sel.value = c.cur;
+  stEls.sel.title = `Ek açıklama ölçeği (CANNOSCALE): ${c.cur}`;
+  stEls.vis.classList.toggle('on', !!c.allVis);
+  stEls.auto.classList.toggle('on', !!c.auto);
+}
+function initStatus(H) {
+  if (typeof document === 'undefined') return;
+  let tries = 0;
+  const go = () => {
+    const anchor = document.getElementById('stSel');
+    if (!anchor || !H.modelDoc) { if (++tries < 400) setTimeout(go, 25); return; }
+    if (document.getElementById('stAnno')) return;
+    if (!document.getElementById('annoscale-style')) {
+      const st = document.createElement('style');
+      st.id = 'annoscale-style';
+      st.textContent = `.status .st-anno { display: inline-flex; gap: 4px; align-items: center; }
+.status .st-anno select { font: inherit; background: transparent; color: var(--fg); border: 1px solid var(--line, #3a4352); border-radius: 3px; padding: 0 2px; max-width: 110px; }
+.status .st-anno button { font: inherit; font-size: 11px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 3px; }
+.status .st-anno button.on { color: var(--accent); font-weight: 600; }`;
+      document.head.append(st);
+    }
+    const { h } = H;
+    const sel = h('select', { onchange: () => { const v = sel.value; if (v === '__dlg') { updateStatus(); annoScaleDialog(H); return; } applyCannoscale(v); } });
+    const vis = h('button', { type: 'button', title: 'ANNOALLVISIBLE: açık → tüm ek açıklamalı nesneler görünür; kapalı → yalnız geçerli ölçeği destekleyenler', onclick: () => { const d = md(); if (!d) return; cfgRef(d).allVis = cfgOf(d).allVis ? 0 : 1; d.dirty = true; d.emit('change'); say(`ANNOALLVISIBLE = ${cfgOf(d).allVis}`); refresh(); } }, 'GÖR');
+    const auto = h('button', { type: 'button', title: 'ANNOAUTOSCALE: açık → ölçek değişince yeni ölçek ek açıklamalı nesnelere eklenir', onclick: () => { const d = md(); if (!d) return; cfgRef(d).auto = cfgOf(d).auto ? 0 : 1; d.dirty = true; say(`ANNOAUTOSCALE = ${cfgOf(d).auto}`); refresh(); } }, 'OTO');
+    const wrap = h('span', { id: 'stAnno', class: 'st-anno', title: 'Ek açıklama ölçeği' }, h('span', {}, 'Ö.Ö.'), sel, vis, auto);
+    anchor.after(wrap);
+    stEls = { sel, vis, auto };
+    H.modelDoc.on((k) => { if (k === 'load' || k === 'change') updateStatus(); });
+    updateStatus();
+  };
+  setTimeout(go, 0);
+}
+
+// ================================================================ özellikler paneli
+registerPropsSection(({ doc, ids, ents, h, refresh: re }) => {
+  if (doc?.isPaper) return null;
+  const sec = (rows) => { const g = h('div', { class: 'prop-grid' }); for (const [l, el] of rows) g.append(h('label', {}, l), el); return h('div', {}, h('div', { class: 'section-title' }, 'Ek açıklama'), g); };
+  const ro = (t) => h('div', { class: 'ro' }, t);
+  if (!ids.length) {
+    const c = cfgOf(doc);
+    const list = scaleListOf(doc).map((s) => s.name);
+    if (!list.includes(c.cur)) list.push(c.cur);
+    const sel = h('select', { onchange: () => { applyCannoscale(sel.value); re(); } }, ...list.map((nm) => h('option', { value: nm, selected: nm === c.cur }, nm)));
+    const nw = h('input', { type: 'checkbox', checked: !!c.newAnno, style: 'width:auto', onchange: (ev) => { cfgRef(doc).newAnno = ev.target.checked ? 1 : 0; doc.dirty = true; } });
+    return sec([['Ek açıklama ölçeği', sel], ['Yeni yazı/ölçü ek açıklamalı', nw]]);
+  }
+  const cap = ents.filter((e) => annoKind(e));
+  if (!cap.length) return null;
+  const an = cap.filter((e) => isAnno(e));
+  const rows = [];
+  const toggle = h('input', { type: 'checkbox', checked: an.length === cap.length, style: 'width:auto', onchange: (ev) => { setAnnotative(doc, ids, ev.target.checked); re(); refresh(); } });
+  toggle.indeterminate = an.length > 0 && an.length < cap.length;
+  rows.push(['Ek açıklamalı', h('div', { class: 'row', style: 'align-items:center;gap:6px' }, toggle, h('span', {}, an.length === cap.length ? 'Evet' : an.length ? 'Karışık' : 'Hayır'))]);
+  if (an.length) {
+    const c = cfgOf(doc);
+    const cur = curN(doc);
+    if (an.length === 1) {
+      const e = an[0];
+      const ph = paperHeight(e);
+      rows.push(['Kâğıt yüksekliği (mm)', h('input', { type: 'number', step: 'any', min: '0', value: String(+ph.toFixed(6)), onchange: (ev) => { const v = +ev.target.value; if (v > 0) { const id = ids.find((i) => doc.items.get(i)?.e === e) ?? ids[0]; doc.modifyIds('Kâğıt yüksekliği', [id], (x) => setPaperHeight(x, v, curK(doc), doc.blocks)); re(); } } })]);
+      rows.push(['Model yüksekliği', ro(fmtNum(+(e.textHeight ?? e._dimTxt ?? 0)))]);
+    }
+    const all = [...new Set(an.flatMap((e) => e._anno.scales || []))];
+    rows.push(['Ölçekler', h('div', { class: 'row', style: 'align-items:center;gap:6px;flex-wrap:wrap' }, ro(all.join(', ') || '—'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => objectScaleDialog(getHost(), ids) }, 'Düzenle…'))]);
+    const unsup = an.filter((e) => !supportsN(doc, e, cur)).length;
+    if (unsup) rows.push(['Uyarı', ro(`${unsup} nesne geçerli ölçeği (${c.cur}) desteklemiyor`)]);
+  }
+  return sec(rows);
+});
+
+// ================================================================ kurulum
+registerInit((H) => {
+  // XDATA geri yüklemesinden (dxfcompat) sonra çalışsın diye burada kaydedilir
+  registerLoadHook((db, doc) => { afterDxfLoad(doc); });
+  wrapAskText(H);
+  initStatus(H);
+});
+
+export { DEFAULT_CFG, nOfName };
