@@ -17,13 +17,14 @@
 import EN1838 from '../rules/en1838.json' with { type: 'json' };
 import { prepareInstance, illuminanceAt, measureSpec, localAngles, intensityC, lampSetScale } from './illum.js';
 import { luminousFlux, insideRing, ringArea } from '../photometry.js';
+import { t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 export const DEFAULT_RULES = EN1838;
-export const SAMPLE_LABEL = 'Kurgusal örnek — gerçek ürün verisi değildir';
+export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
 /** Bulgu ve rapor dipnotu (can güvenliği) */
-export const DISCLAIMER = 'Tasarım yardımıdır; Binaların Yangından Korunması Hakkında Yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır. '
-  + 'Yalnız doğrudan bileşen hesaplanır (yansıma 0): sonuç gerçek değerin altında kalır.';
+export const DISCLAIMER = t('Tasarım yardımıdır; Binaların Yangından Korunması Hakkında Yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır. ')
+  + t('Yalnız doğrudan bileşen hesaplanır (yansıma 0): sonuç gerçek değerin altında kalır.');
 export const LIMITS = Object.freeze({ samples: 20000, gridNodes: 40000, points: 5000, signs: 2000 });
 
 // ------------------------------------------------------------------ kural tablosu
@@ -43,46 +44,46 @@ export function rulesTable(user = null) { return user ? deepMerge(DEFAULT_RULES,
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
 /** Tabloyu doğrular → hata iletileri (boş: geçerli) */
-export function validateRules(t) {
+export function validateRules(tbl) {
   const errs = [];
-  if (!isObj(t)) return ['Tablo nesne olmalı'];
+  if (!isObj(tbl)) return [t('Tablo nesne olmalı')];
   const pos = (path, v, { allowZero = false, max = Infinity } = {}) => {
     const n = num(v);
-    if (!(Number.isFinite(n) && (allowZero ? n >= 0 : n > 0) && n <= max)) errs.push(`${path} ${allowZero ? '≥ 0' : '> 0'} sayı olmalı`);
+    if (!(Number.isFinite(n) && (allowZero ? n >= 0 : n > 0) && n <= max)) errs.push(allowZero ? t('{path} ≥ 0 sayı olmalı', { path }) : t('{path} > 0 sayı olmalı', { path }));
   };
-  const k = t.kacis_yolu || {}, a = t.antipanik || {}, r = t.yuksek_risk || {}, v = t.vurgu || {}, g = t.kamasma || {}, s = t.isaret || {};
+  const k = tbl.kacis_yolu || {}, a = tbl.antipanik || {}, r = tbl.yuksek_risk || {}, v = tbl.vurgu || {}, g = tbl.kamasma || {}, s = tbl.isaret || {};
   pos('kacis_yolu.genislik_max_m', k.genislik_max_m); pos('kacis_yolu.merkez_min_lx', k.merkez_min_lx);
   pos('kacis_yolu.bant_orani', k.bant_orani, { max: 1 }); pos('kacis_yolu.bant_min_lx', k.bant_min_lx); pos('kacis_yolu.oran_max', k.oran_max);
   pos('antipanik.min_lx', a.min_lx); pos('antipanik.kenar_bandi_m', a.kenar_bandi_m, { allowZero: true }); pos('antipanik.oran_max', a.oran_max);
   pos('yuksek_risk.oran_gorev', r.oran_gorev, { max: 1 }); pos('yuksek_risk.min_lx', r.min_lx); pos('yuksek_risk.uo_min', r.uo_min, { max: 1 });
-  if (r.olcut != null && !['min', 'ort'].includes(r.olcut)) errs.push("yuksek_risk.olcut 'min' ya da 'ort' olmalı");
-  if (r.uo_tanim != null && !['max', 'ort'].includes(r.uo_tanim)) errs.push("yuksek_risk.uo_tanim 'max' ya da 'ort' olmalı");
+  if (r.olcut != null && !['min', 'ort'].includes(r.olcut)) errs.push(t("yuksek_risk.olcut 'min' ya da 'ort' olmalı"));
+  if (r.uo_tanim != null && !['max', 'ort'].includes(r.uo_tanim)) errs.push(t("yuksek_risk.uo_tanim 'max' ya da 'ort' olmalı"));
   pos('vurgu.mesafe_max_m', v.mesafe_max_m); pos('vurgu.ekipman_min_lx', v.ekipman_min_lx);
-  if (v.ekipman_olcu != null && !['Eh', 'Ev'].includes(v.ekipman_olcu)) errs.push("vurgu.ekipman_olcu 'Eh' ya da 'Ev' olmalı");
+  if (v.ekipman_olcu != null && !['Eh', 'Ev'].includes(v.ekipman_olcu)) errs.push(t("vurgu.ekipman_olcu 'Eh' ya da 'Ev' olmalı"));
   pos('isaret.z_dis', s.z_dis); pos('isaret.z_ic', s.z_ic);
   pos('kamasma.gamma_min', g.gamma_min, { allowZero: true, max: 180 }); pos('kamasma.gamma_max', g.gamma_max, { max: 180 });
-  if (!(num(g.gamma_min) < num(g.gamma_max))) errs.push('kamasma.gamma_min < gamma_max olmalı');
-  if (!Array.isArray(g.kademeler) || !g.kademeler.length) errs.push('kamasma.kademeler boş olmayan dizi olmalı');
+  if (!(num(g.gamma_min) < num(g.gamma_max))) errs.push(t('kamasma.gamma_min < gamma_max olmalı'));
+  if (!Array.isArray(g.kademeler) || !g.kademeler.length) errs.push(t('kamasma.kademeler boş olmayan dizi olmalı'));
   else {
     let prev = -Infinity;
     g.kademeler.forEach((x, i) => {
-      if (!isObj(x)) { errs.push(`kamasma.kademeler[${i}] nesne olmalı`); return; }
+      if (!isObj(x)) { errs.push(t('kamasma.kademeler[{i}] nesne olmalı', { i })); return; }
       const last = i === g.kademeler.length - 1;
       if (!(last && x.h_max == null)) {
-        if (!(num(x.h_max) > prev)) errs.push(`kamasma.kademeler[${i}].h_max artan sayı olmalı (son kademe null olabilir)`);
+        if (!(num(x.h_max) > prev)) errs.push(t('kamasma.kademeler[{i}].h_max artan sayı olmalı (son kademe null olabilir)', { i }));
         prev = num(x.h_max);
       }
       pos(`kamasma.kademeler[${i}].kacis_cd`, x.kacis_cd); pos(`kamasma.kademeler[${i}].yuksek_risk_cd`, x.yuksek_risk_cd);
     });
   }
-  pos('genel.sure_min_dk', t.genel?.sure_min_dk);
+  pos('genel.sure_min_dk', tbl.genel?.sure_min_dk);
   return errs;
 }
 /** JSON metninden kullanıcı tablosu → {table, errors} (eksik alanlar varsayılandan) */
 export function parseRulesJson(text) {
   let o;
-  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { table: null, errors: [`JSON okunamadı: ${err.message}`] }; }
-  if (!isObj(o)) return { table: null, errors: ['Tablo nesne olmalı'] };
+  try { o = JSON.parse(String(text ?? '')); } catch (err) { return { table: null, errors: [t('JSON okunamadı: {message}', { message: err.message })] }; }
+  if (!isObj(o)) return { table: null, errors: [t('Tablo nesne olmalı')] };
   const merged = rulesTable(o);
   const errors = validateRules(merged);
   return errors.length ? { table: null, errors } : { table: o, errors: [] };
@@ -90,8 +91,8 @@ export function parseRulesJson(text) {
 
 // ------------------------------------------------------------------ acil armatür veri modeli
 
-export const MODES = { maintained: 'Sürekli (normalde de yanar)', 'non-maintained': 'Sürekli olmayan (yalnız acilde)' };
-export const SUPPLIES = { self: 'Kendinden akülü', central: 'Merkezi akü' };
+export const MODES = { maintained: t('Sürekli (normalde de yanar)'), 'non-maintained': t('Sürekli olmayan (yalnız acilde)') };
+export const SUPPLIES = { self: t('Kendinden akülü'), central: t('Merkezi akü') };
 /**
  * Acil armatür kaydı (tip başına): {emFlux, blf, durationMin, mode, supply, responseS?}
  *   emFlux: acil durumda armatür akısı [lm] (verilirse BLF'nin önüne geçer), blf: acil akı faktörü (0 < BLF ≤ 1),
@@ -222,10 +223,10 @@ export { fmt as fmtTr };
  */
 export function routeSamples(pts, width, { step = 0.5, bandPts = 5, rules = DEFAULT_RULES } = {}) {
   const P = toPts(pts);
-  if (P.length < 2) throw new Error('Kaçış yolu en az iki noktalı merkez hattı olmalı');
-  if (!(width > 0)) throw new Error('Kaçış yolu genişliği > 0 olmalı');
+  if (P.length < 2) throw new Error(t('Kaçış yolu en az iki noktalı merkez hattı olmalı'));
+  if (!(width > 0)) throw new Error(t('Kaçış yolu genişliği > 0 olmalı'));
   const L = polylineLength(P);
-  if (!(L > 0)) throw new Error('Kaçış yolu uzunluğu sıfır');
+  if (!(L > 0)) throw new Error(t('Kaçış yolu uzunluğu sıfır'));
   const K = rules.kacis_yolu;
   const wMax = +K.genislik_max_m || 2;
   const n = Math.max(1, Math.ceil(width / wMax - 1e-9));
@@ -292,9 +293,9 @@ export function evalRoute(scene, route, { step = 0.5, rules = DEFAULT_RULES, vis
   const rMax = strips.reduce((a, s) => (s.centre.ratio > a.centre.ratio ? s : a), strips[0]);
   const clause = `EN 1838 ${K.madde}`;
   const checks = [
-    { key: 'merkez', label: 'Merkez hattında Emin', value: cMin.centre.Emin, limit: +K.merkez_min_lx, op: '≥', ok: cMin.centre.Emin >= +K.merkez_min_lx - 1e-9, at: cMin.centre.minAt, clause },
-    { key: 'bant', label: `Orta bantta (genişliğin %${Math.round((+K.bant_orani || 0.5) * 100)}'i) Emin`, value: bMin.band.Emin, limit: +K.bant_min_lx, op: '≥', ok: bMin.band.Emin >= +K.bant_min_lx - 1e-9, at: bMin.band.minAt, clause },
-    { key: 'oran', label: 'Merkez hattında Emax/Emin', value: rMax.centre.ratio, limit: +K.oran_max, op: '≤', ok: rMax.centre.ratio <= +K.oran_max + 1e-9, at: rMax.centre.minAt, clause },
+    { key: 'merkez', label: t('Merkez hattında Emin'), value: cMin.centre.Emin, limit: +K.merkez_min_lx, op: '≥', ok: cMin.centre.Emin >= +K.merkez_min_lx - 1e-9, at: cMin.centre.minAt, clause },
+    { key: 'bant', label: t('Orta bantta (genişliğin %{v}\'i) Emin', { v: Math.round((+K.bant_orani || 0.5) * 100) }), value: bMin.band.Emin, limit: +K.bant_min_lx, op: '≥', ok: bMin.band.Emin >= +K.bant_min_lx - 1e-9, at: bMin.band.minAt, clause },
+    { key: 'oran', label: t('Merkez hattında Emax/Emin'), value: rMax.centre.ratio, limit: +K.oran_max, op: '≤', ok: rMax.centre.ratio <= +K.oran_max + 1e-9, at: rMax.centre.minAt, clause },
   ];
   return {
     kind: 'route', label: route.label || '', width: +route.width, length: S.length, step: S.step, nStrips: S.n, strips,
@@ -311,11 +312,11 @@ export function evalRoute(scene, route, { step = 0.5, rules = DEFAULT_RULES, vis
  * @param {number[]} ring düz dizi [m]
  */
 export function areaGrid(ring, { spacing = 'auto', border = 0 } = {}) {
-  if (!Array.isArray(ring) || ring.length < 6) throw new Error('Alan en az üç köşeli kapalı çokgen olmalı');
+  if (!Array.isArray(ring) || ring.length < 6) throw new Error(t('Alan en az üç köşeli kapalı çokgen olmalı'));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); x1 = Math.max(x1, ring[i]); y0 = Math.min(y0, ring[i + 1]); y1 = Math.max(y1, ring[i + 1]); }
   const W = x1 - x0, H = y1 - y0;
-  if (!(W > 0 && H > 0)) throw new Error('Alan geçersiz (sıfır alan)');
+  if (!(W > 0 && H > 0)) throw new Error(t('Alan geçersiz (sıfır alan)'));
   let p = spacing === 'auto' || !(+spacing > 0) ? autoSpacing(Math.max(W, H)) : +spacing;
   let nx = Math.max(1, Math.ceil(W / p - 1e-9)), ny = Math.max(1, Math.ceil(H / p - 1e-9));
   while (nx * ny > LIMITS.gridNodes) { p *= 1.25; nx = Math.max(1, Math.ceil(W / p - 1e-9)); ny = Math.max(1, Math.ceil(H / p - 1e-9)); }
@@ -342,18 +343,18 @@ export function antiPanic(scene, area, { spacing = 'auto', rules = DEFAULT_RULES
   const base = { kind: 'antipanic', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts };
   if (!G.pts.length) {
     return { ...base, Emin: NaN, Emax: NaN, Eavg: NaN, ratio: NaN, ok: false, unchecked: true,
-      checks: [{ key: 'cekirdek', label: 'Kenar bandı dışında hesap noktası', value: 0, limit: 1, op: '≥', ok: false, unchecked: true, clause }] };
+      checks: [{ key: 'cekirdek', label: t('Kenar bandı dışında hesap noktası'), value: 0, limit: 1, op: '≥', ok: false, unchecked: true, clause }] };
   }
   const m = measureSpec('Eh');
   const vals = G.pts.map((p) => illuminanceAt(scene, [p.x, p.y, z], m, { visible }));
   const s = statsOf(vals);
   const checks = [
-    { key: 'min', label: 'Çekirdek alanda Emin', value: s.Emin, limit: +A.min_lx, op: '≥', ok: s.Emin >= +A.min_lx - 1e-9, at: G.pts[s.iMin], clause },
+    { key: 'min', label: t('Çekirdek alanda Emin'), value: s.Emin, limit: +A.min_lx, op: '≥', ok: s.Emin >= +A.min_lx - 1e-9, at: G.pts[s.iMin], clause },
     { key: 'oran', label: 'Emax/Emin', value: s.ratio, limit: +A.oran_max, op: '≤', ok: s.ratio <= +A.oran_max + 1e-9, at: G.pts[s.iMin], clause },
   ];
   const small = G.area <= +A.alan_esigi_m2;
   return { ...base, ...s, values: vals, checks, ok: checks.every((c) => c.ok), small,
-    note: small ? `Alan ${fmt(G.area, 1)} m² ≤ ${A.alan_esigi_m2} m²: anti-panik aydınlatması yalnız risk değerlendirmesi gerektiriyorsa zorunludur` : '' };
+    note: small ? t('Alan {area} m² ≤ {alan_esigi_m2} m²: anti-panik aydınlatması yalnız risk değerlendirmesi gerektiriyorsa zorunludur', { area: fmt(G.area, 1), alan_esigi_m2: A.alan_esigi_m2 }) : '' };
 }
 
 /**
@@ -365,11 +366,11 @@ export function antiPanic(scene, area, { spacing = 'auto', rules = DEFAULT_RULES
 export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES, visible = null } = {}) {
   const R = rules.yuksek_risk;
   const Et = +area.Etask;
-  if (!(Et > 0)) throw new Error('Görevin gerekli bakımlı aydınlık düzeyi (E_görev) > 0 olmalı');
+  if (!(Et > 0)) throw new Error(t('Görevin gerekli bakımlı aydınlık düzeyi (E_görev) > 0 olmalı'));
   const Ereq = Math.max((+R.oran_gorev || 0.1) * Et, +R.min_lx || 15);
   const z = (+area.z || 0) + (+area.wp || 0);
   const G = areaGrid(area.ring, { spacing, border: 0 });
-  if (!G.pts.length) throw new Error('Alan içinde hesap noktası yok');
+  if (!G.pts.length) throw new Error(t('Alan içinde hesap noktası yok'));
   const m = measureSpec('Eh');
   const vals = G.pts.map((p) => illuminanceAt(scene, [p.x, p.y, z], m, { visible }));
   const s = statsOf(vals);
@@ -380,7 +381,7 @@ export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES,
   const Umax = s.Emax > 0 ? s.Emin / s.Emax : 0;
   const Uval = uoDef === 'ort' ? s.U0 : Umax;
   const checks = [
-    { key: 'e', label: `${crit === 'ort' ? 'Ē' : 'Emin'} (gerekli max(${fmt(+R.oran_gorev * 100, 0)}%·${fmt(Et, 0)}; ${fmt(+R.min_lx, 0)}) lx)`, value: Ev, limit: Ereq, op: '≥', ok: Ev >= Ereq - 1e-9, at: G.pts[s.iMin], clause },
+    { key: 'e', label: t('{v} (gerekli max({oran_gorev}%·{Et}; {v2}) lx)', { v: crit === 'ort' ? 'Ē' : 'Emin', oran_gorev: fmt(+R.oran_gorev * 100, 0), Et: fmt(Et, 0), v2: fmt(+R.min_lx, 0) }), value: Ev, limit: Ereq, op: '≥', ok: Ev >= Ereq - 1e-9, at: G.pts[s.iMin], clause },
     { key: 'uo', label: uoDef === 'ort' ? 'U0 = Emin/Ē' : 'Emin/Emax', value: Uval, limit: +R.uo_min, op: '≥', ok: Uval >= +R.uo_min - 1e-9, at: G.pts[s.iMin], clause },
   ];
   return { kind: 'highrisk', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts, values: vals, ...s, Umax, uoDef, Ereq, Etask: Et, crit, checks, ok: checks.every((c) => c.ok) };
@@ -389,8 +390,8 @@ export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES,
 // ------------------------------------------------------------------ 4.1 vurgu noktaları
 
 export const EMPHASIS_KINDS = {
-  cikis: 'Çıkış kapısı', merdiven: 'Merdiven', kot: 'Kot farkı', yon: 'Yön değişimi', kesisim: 'Koridor kesişimi', son_cikis: 'Son çıkış (dışarıda)',
-  yangin: 'Yangın söndürme ekipmanı', ilkyardim: 'İlk yardım noktası', alarm: 'Yangın alarm butonu', isaret: 'Güvenlik işareti',
+  cikis: t('Çıkış kapısı'), merdiven: t('Merdiven'), kot: t('Kot farkı'), yon: t('Yön değişimi'), kesisim: t('Koridor kesişimi'), son_cikis: t('Son çıkış (dışarıda)'),
+  yangin: t('Yangın söndürme ekipmanı'), ilkyardim: t('İlk yardım noktası'), alarm: t('Yangın alarm butonu'), isaret: t('Güvenlik işareti'),
 };
 /**
  * Vurgu noktaları: her noktaya yatayda ≤ mesafe_max_m uzaklıkta en az bir acil armatür; ekipman noktalarında E ≥ ekipman_min_lx
@@ -406,14 +407,14 @@ export function emphasisCheck(scene, points, { rules = DEFAULT_RULES, visible = 
   return (points || []).slice(0, LIMITS.points).map((p) => {
     let dmin = Infinity, near = null;
     for (const L of scene) { const d = Math.hypot(L.x - p.x, L.y - p.y); if (d < dmin) { dmin = d; near = L; } }
-    const checks = [{ key: 'mesafe', label: 'En yakın acil armatüre yatay uzaklık', value: dmin, limit: dMax, op: '≤', ok: dmin <= dMax + 1e-9, at: p, clause }];
+    const checks = [{ key: 'mesafe', label: t('En yakın acil armatüre yatay uzaklık'), value: dmin, limit: dMax, op: '≤', ok: dmin <= dMax + 1e-9, at: p, clause }];
     let E = null;
     if (equip.has(p.kind)) {
       const z0 = +p.z || 0;
       E = meas === 'Eh'
         ? illuminanceAt(scene, [p.x, p.y, z0], measureSpec('Eh'), { visible })
         : illuminanceAt(scene, [p.x, p.y, z0 + (+V.ekipman_yukseklik_m || 1.2)], measureSpec('Ev', { az: +p.az || 0 }), { visible });
-      checks.push({ key: 'e', label: `Ekipman noktasında ${meas === 'Eh' ? 'Eh (zemin)' : 'Ev (düşey)'}`, value: E, limit: +V.ekipman_min_lx, op: '≥', ok: E >= +V.ekipman_min_lx - 1e-9, at: p, clause });
+      checks.push({ key: 'e', label: t('Ekipman noktasında {v}', { v: meas === 'Eh' ? t('Eh (zemin)') : t('Ev (düşey)') }), value: E, limit: +V.ekipman_min_lx, op: '≥', ok: E >= +V.ekipman_min_lx - 1e-9, at: p, clause });
     }
     return { kind: 'emphasis', point: p, dist: dmin, nearest: near ? { x: near.x, y: near.y } : null, E, measure: meas, checks, ok: checks.every((c) => c.ok) };
   });
@@ -552,7 +553,7 @@ export function typeRa(type) {
 
 // ------------------------------------------------------------------ bulgular (kural motoru şeması: src/rules.js makeFinding)
 
-const chkText = (c) => `${c.label} ${fmt(c.value, c.key === 'oran' ? 1 : 2)} (sınır ${c.op} ${fmt(c.limit, c.key === 'uo' ? 2 : c.key === 'oran' ? 0 : 1)})`;
+const chkText = (c) => t('{label} {value} (sınır {op} {limit})', { label: c.label, value: fmt(c.value, c.key === 'oran' ? 1 : 2), op: c.op, limit: fmt(c.limit, c.key === 'uo' ? 2 : c.key === 'oran' ? 0 : 1) });
 /**
  * Denetim sonuçlarını ham bulgulara çevirir: {code, severity, message, clause, refs: {uids}, key, data}
  * @param {object[]} results evalRoute / antiPanic / highRisk / emphasisCheck / glareCheck / signs / durations sonuçları
@@ -568,28 +569,28 @@ export function toFindings(results) {
     if (!r) continue;
     const name = r.label ? `"${r.label}"` : '';
     if (r.kind === 'route') {
-      for (const c of r.checks) if (!c.ok) push(`EM.KACIS.${c.key.toUpperCase()}`, 'error', `Kaçış yolu ${name}: ${chkText(c)}${r.wide ? ` — ${r.nStrips} şeride bölündü` : ''}`, r, c);
+      for (const c of r.checks) if (!c.ok) push(`EM.KACIS.${c.key.toUpperCase()}`, 'error', t('Kaçış yolu {name}: {c}{v}', { name, c: chkText(c), v: r.wide ? t(' — {nStrips} şeride bölündü', { nStrips: r.nStrips }) : '' }), r, c);
     } else if (r.kind === 'antipanic') {
-      if (r.unchecked) push('EM.ANTIPANIK.CEKIRDEK', 'unchecked', `Anti-panik alanı ${name}: kenar bandı dışında hesap noktası kalmadı (alan çok küçük)`, r, r.checks[0]);
-      else for (const c of r.checks) if (!c.ok) push(`EM.ANTIPANIK.${c.key.toUpperCase()}`, 'error', `Anti-panik alanı ${name}: ${chkText(c)}`, r, c);
-      if (r.small && !r.unchecked) push('EM.ANTIPANIK.ALAN', 'info', `Anti-panik alanı ${name}: ${r.note}`, r, null, 'alan');
+      if (r.unchecked) push('EM.ANTIPANIK.CEKIRDEK', 'unchecked', t('Anti-panik alanı {name}: kenar bandı dışında hesap noktası kalmadı (alan çok küçük)', { name }), r, r.checks[0]);
+      else for (const c of r.checks) if (!c.ok) push(`EM.ANTIPANIK.${c.key.toUpperCase()}`, 'error', t('Anti-panik alanı {name}: {c}', { name, c: chkText(c) }), r, c);
+      if (r.small && !r.unchecked) push('EM.ANTIPANIK.ALAN', 'info', t('Anti-panik alanı {name}: {note}', { name, note: r.note }), r, null, 'alan');
     } else if (r.kind === 'highrisk') {
-      for (const c of r.checks) if (!c.ok) push(`EM.YR.${c.key.toUpperCase()}`, 'error', `Yüksek riskli görev alanı ${name}: ${chkText(c)}`, r, c);
+      for (const c of r.checks) if (!c.ok) push(`EM.YR.${c.key.toUpperCase()}`, 'error', t('Yüksek riskli görev alanı {name}: {c}', { name, c: chkText(c) }), r, c);
     } else if (r.kind === 'emphasis') {
-      const lbl = r.point?.label || EMPHASIS_KINDS[r.point?.kind] || 'Vurgu noktası';
+      const lbl = r.point?.label || EMPHASIS_KINDS[r.point?.kind] || t('Vurgu noktası');
       for (const c of r.checks) if (!c.ok) push(c.key === 'mesafe' ? 'EM.VURGU.MESAFE' : 'EM.VURGU.E', c.key === 'mesafe' ? 'warning' : 'error', `${lbl}: ${chkText(c)}`, { ...r, uid: r.point?.uid }, c);
     } else if (r.kind === 'glare') {
-      if (!r.ok) push('EM.KAMASMA', 'warning', `Acil armatür tipi ${r.typeId} (h = ${fmt(r.h, 2)} m): ${+r.gamma.toFixed(0)}° / azimut ${r.az}° yönünde I = ${fmt(r.Imax, 0)} cd > ${fmt(r.limit, 0)} cd (kamaşma sınırı)`, r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
+      if (!r.ok) push('EM.KAMASMA', 'warning', t('Acil armatür tipi {typeId} (h = {h} m): {v}° / azimut {az}° yönünde I = {Imax} cd > {limit} cd (kamaşma sınırı)', { typeId: r.typeId, h: fmt(r.h, 2), v: +r.gamma.toFixed(0), az: r.az, Imax: fmt(r.Imax, 0), limit: fmt(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
     } else if (r.kind === 'signs') {
-      if (!r.ok) push('EM.ISARET.KAPSAM', 'warning', `Güvenlik işareti kapsamı ${name}: ${r.total - r.covered}/${r.total} yol noktası hiçbir işaretin görüş mesafesinde değil (d = Z·h)`, r, { key: 'kapsam', clause: r.clause || 'EN 1838 5', value: r.covered, limit: r.total, at: r.firstGap });
+      if (!r.ok) push('EM.ISARET.KAPSAM', 'warning', t('Güvenlik işareti kapsamı {name}: {total}/{total2} yol noktası hiçbir işaretin görüş mesafesinde değil (d = Z·h)', { name, total: r.total - r.covered, total2: r.total }), r, { key: 'kapsam', clause: r.clause || 'EN 1838 5', value: r.covered, limit: r.total, at: r.firstGap });
     } else if (r.kind === 'duration') {
-      if (r.missing) push('EM.SURE', 'unchecked', `Acil armatür tipi ${r.typeId}: anma süresi girilmemiş (gerekli ≥ ${r.required} dk)`, r, { key: r.typeId, clause: r.clause });
-      else if (!r.ok) push('EM.SURE', 'error', `Acil armatür tipi ${r.typeId}: anma süresi ${r.value} dk < ${r.required} dk`, r, { key: r.typeId, clause: r.clause, value: r.value, limit: r.required });
+      if (r.missing) push('EM.SURE', 'unchecked', t('Acil armatür tipi {typeId}: anma süresi girilmemiş (gerekli ≥ {required} dk)', { typeId: r.typeId, required: r.required }), r, { key: r.typeId, clause: r.clause });
+      else if (!r.ok) push('EM.SURE', 'error', t('Acil armatür tipi {typeId}: anma süresi {value} dk < {required} dk', { typeId: r.typeId, value: r.value, required: r.required }), r, { key: r.typeId, clause: r.clause, value: r.value, limit: r.required });
     } else if (r.kind === 'ra') {
-      if (r.value != null && r.value < r.limit) push('EM.RA', 'warning', `Acil armatür tipi ${r.typeId}: Ra ${r.value} < ${r.limit}`, r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', value: r.value, limit: r.limit });
+      if (r.value != null && r.value < r.limit) push('EM.RA', 'warning', t('Acil armatür tipi {typeId}: Ra {value} < {limit}', { typeId: r.typeId, value: r.value, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', value: r.value, limit: r.limit });
     } else if (r.kind === 'flux') {
-      if (r.src === 'yok') push('EM.AKI', 'unchecked', `Acil armatür tipi ${r.typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı`, r, { key: r.typeId, clause: 'EN 1838 4.1' });
-      if (r.sample) push('EM.ORNEK', 'info', `Acil armatür tipi ${r.typeId}: ${SAMPLE_LABEL} — gerçek fotometri yükleyin`, r, { key: r.typeId, clause: '' });
+      if (r.src === 'yok') push('EM.AKI', 'unchecked', t('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
+      if (r.sample) push('EM.ORNEK', 'info', t('Acil armatür tipi {typeId}: {SAMPLE_LABEL} — gerçek fotometri yükleyin', { typeId: r.typeId, SAMPLE_LABEL }), r, { key: r.typeId, clause: '' });
     }
   }
   return out;
@@ -599,9 +600,9 @@ export function toFindings(results) {
 export function summaryLine(r) {
   const ok = (b) => (b ? '✓' : '✗');
   switch (r?.kind) {
-    case 'route': return `Kaçış yolu ${r.label || ''} (w ${fmt(r.width, 2)} m, L ${fmt(r.length, 1)} m${r.wide ? `, ${r.nStrips} şerit` : ''}): merkez Emin ${fmt(r.Emin)} lx ${ok(r.checks[0].ok)} · bant Emin ${fmt(r.bandMin)} lx ${ok(r.checks[1].ok)} · Emax/Emin ${fmt(r.ratio, 1)} ${ok(r.checks[2].ok)}`;
-    case 'antipanic': return r.unchecked ? `Anti-panik ${r.label || ''}: çekirdek alan yok` : `Anti-panik ${r.label || ''} (${fmt(r.area, 1)} m²): Emin ${fmt(r.Emin)} lx ${ok(r.checks[0].ok)} · Emax/Emin ${fmt(r.ratio, 1)} ${ok(r.checks[1].ok)}`;
-    case 'highrisk': return `Yüksek risk ${r.label || ''} (${fmt(r.area, 1)} m²): ${r.crit === 'ort' ? 'Ē' : 'Emin'} ${fmt(r.crit === 'ort' ? r.Eavg : r.Emin)} / ${fmt(r.Ereq, 1)} lx ${ok(r.checks[0].ok)} · ${r.checks[1].label} ${fmt(r.checks[1].value)} ${ok(r.checks[1].ok)}`;
+    case 'route': return tOut('Kaçış yolu {label} (w {width} m, L {length} m{v}): merkez Emin {Emin} lx {v2} · bant Emin {bandMin} lx {v3} · Emax/Emin {ratio} {v4}', { label: r.label || '', width: fmt(r.width, 2), length: fmt(r.length, 1), v: r.wide ? tOut(', {nStrips} şerit', { nStrips: r.nStrips }) : '', Emin: fmt(r.Emin), v2: ok(r.checks[0].ok), bandMin: fmt(r.bandMin), v3: ok(r.checks[1].ok), ratio: fmt(r.ratio, 1), v4: ok(r.checks[2].ok) });
+    case 'antipanic': return r.unchecked ? tOut('Anti-panik {label}: çekirdek alan yok', { label: r.label || '' }) : tOut('Anti-panik {label} ({area} m²): Emin {Emin} lx {v} · Emax/Emin {ratio} {v2}', { label: r.label || '', area: fmt(r.area, 1), Emin: fmt(r.Emin), v: ok(r.checks[0].ok), ratio: fmt(r.ratio, 1), v2: ok(r.checks[1].ok) });
+    case 'highrisk': return tOut('Yüksek risk {label} ({area} m²): {v} {v2} / {Ereq} lx {v3} · {v4} {v5} {v6}', { label: r.label || '', area: fmt(r.area, 1), v: r.crit === 'ort' ? 'Ē' : 'Emin', v2: fmt(r.crit === 'ort' ? r.Eavg : r.Emin), Ereq: fmt(r.Ereq, 1), v3: ok(r.checks[0].ok), v4: r.checks[1].label, v5: fmt(r.checks[1].value), v6: ok(r.checks[1].ok) });
     default: return '';
   }
 }
