@@ -42,7 +42,7 @@ export const Q_MODES = { cap: t('Kapasitif (Q verir — gerilimi yükseltir)'), 
 export const CONNS = { '3F': t('3 faz'), L1: t('L1 (tek faz)'), L2: t('L2 (tek faz)'), L3: t('L3 (tek faz)') };
 export const PCC_LEVELS = { auto: t('Otomatik (kaynak türünden)'), AG: 'AG', OG: t('OG (trafo OG tarafı, yaklaşık)') };
 export const CASES = {
-  ref: 'Üretim yok, en düşük yük',
+  ref: t('Üretim yok, en düşük yük'),
   maxgen: t('En yüksek üretim, en düşük yük'),
   normal: t('Üretim yok, en yüksek yük'),
   charge: t('Depolama şarjda, FV yok, en yüksek yük'),

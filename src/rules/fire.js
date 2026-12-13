@@ -118,7 +118,7 @@ export function safetyCategory(obj, rule = defaultFireRule(), text = null) {
 export function mediaClass(row) {
   if (row?.busway && typeof row.busway === 'object') return { media: 'busway', text: String(row.busway.fireClass ?? row.fireClass ?? '').trim(), name: row.busway.name || row.busway.type || t('bara kanalı') };
   const fe = row?.fe && typeof row.fe === 'object' ? row.fe : null;
-  return { media: 'cable', text: String(row?.fireClass ?? fe?.class ?? '').trim(), name: row?.cable || 'kablo' };
+  return { media: 'cable', text: String(row?.fireClass ?? fe?.class ?? '').trim(), name: row?.cable || t('kablo') };
 }
 
 // ---------------------------------------------------------------- yangın bölgesi gerilim düşümü (S13)

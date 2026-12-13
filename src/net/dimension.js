@@ -46,7 +46,7 @@ import * as i18n from '../i18n.js';
 
 export const DIM_VERSION = 1;
 export const DIM_CLAUSE = {
-  overload: 'IEC 60364-4-43 433.1', thermal: 'IEC 60364-4-43 434.5.2', k: 'IEC 60364-4-43 Tablo 43A',
+  overload: 'IEC 60364-4-43 433.1', thermal: 'IEC 60364-4-43 434.5.2', k: t('IEC 60364-4-43 Tablo 43A'),
   disc: t('IEC 60364-4-41 411 / Tablo 41.1'), vd: 'IEC 60364-5-52 525 / Ek G', vdTR: t('Elektrik İç Tesisleri Yönetmeliği (proje sınırları)'),
   pe: t('IEC 60364-5-54 Tablo 54.2 / 543.1.2'), peK: t('IEC 60364-5-54 Tablo A.54.1 / A.54.3'), n: 'IEC 60364-5-52 524.2', annexE: 'IEC 60364-5-52 Ek E',
   iz: 'IEC 60364-5-52 B.52.2–B.52.17', parallel: t('IEC 60364-5-52 523.7 (eşit paylaşım)'), i2: t('IEC 60898-1 8.6.1 / IEC 60947-2 Tablo 6 / IEC 60269-1 Tablo 2'),
@@ -369,7 +369,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     else {
       const okP = lt.i2t <= kS2 * (1 + 1e-9), okE = lt.i2t <= kpe2 * (1 + 1e-9);
       s = okP && okE ? 'ok' : 'bad';
-      const how = lt.basis === 'süre' ? `Ik²·t = ${nf(Ik, 0)}² × ${nf(lt.t, 3)}` : lt.basis === 'veri' ? t('cihaz verisi (letThrough)') : lt.basis === 'elle' ? t('elle girilen I²t') : `kabul Ik²·${nf(Math.max(lt.t, 0.01), 3)}`;
+      const how = lt.basis === 'süre' ? `Ik²·t = ${nf(Ik, 0)}² × ${nf(lt.t, 3)}` : lt.basis === 'veri' ? t('cihaz verisi (letThrough)') : lt.basis === 'elle' ? t('elle girilen I²t') : t('kabul Ik²·{t}', { t: nf(Math.max(lt.t, 0.01), 3) });
       c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} k²·(n·S)² = ${X.k}² × ${n > 1 ? `(${n}×${sec(S)})` : sec(S)}² = ${nf(kS2, 0)} A²s; Smin = √(I²t)/k = ${nf(Math.sqrt(lt.i2t) / X.k / n, 2)} mm²`);
       if (pe !== S || X.kpe !== X.k) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
     }

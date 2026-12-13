@@ -117,20 +117,20 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
     if (ov) {
       if (ov.tccId) {
         const d = (Array.isArray(tcc) ? tcc : []).find((x) => x?.id === ov.tccId);
-        if (d) return { dev: normalizeTccDevice(JSON.parse(JSON.stringify(d))), source: 'TCC çalışması' };
-        return { dev: null, source: 'yok', note: t('Atanan TCC cihazı ({tccId}) çalışmada yok', { tccId: ov.tccId }) };
+        if (d) return { dev: normalizeTccDevice(JSON.parse(JSON.stringify(d))), source: t('TCC çalışması') };
+        return { dev: null, source: t('yok'), note: t('Atanan TCC cihazı ({tccId}) çalışmada yok', { tccId: ov.tccId }) };
       }
-      return { dev: normalizeTccDevice(JSON.parse(JSON.stringify(ov))), source: 'kullanıcı ataması' };
+      return { dev: normalizeTccDevice(JSON.parse(JSON.stringify(ov))), source: t('kullanıcı ataması') };
     }
     let m = /^M:(.+)$/.exec(id);
     if (m) {
       const pn = byName.get(m[1]);
       const In = pos(res?.get(m[1])?.main) ?? pos(pn?.mainIn);
-      if (!pn || !In) return { dev: null, source: 'yok', note: t('ana şalter anma akımı yok') };
+      if (!pn || !In) return { dev: null, source: t('yok'), note: t('ana şalter anma akımı yok') };
       const rec = cat(pn.mainCatalogId);
       const d = rec ? tccFromCatalog(rec, In) : null;
-      if (d) return { dev: d, source: 'katalog' };
-      return { dev: tccFromLegacy(mainDevice(pn, In)), source: 'standart model' };
+      if (d) return { dev: d, source: t('katalog') };
+      return { dev: tccFromLegacy(mainDevice(pn, In)), source: t('standart model') };
     }
     m = /^B:(.+?)\/→(.+)$/.exec(id);
     if (m) {
@@ -139,22 +139,22 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const f = child?.feeder || {};
       const row = v ? { ...v, devKind: f.devKind, Ii: f.Ii, catalogId: f.catalogId, tcc: f.tcc } : null;
       const In = pos(row?.InUsed) ?? pos(row?.In);
-      if (!row || !In) return { dev: null, source: 'yok', note: t('besleme şalteri anma akımı yok') };
+      if (!row || !In) return { dev: null, source: t('yok'), note: t('besleme şalteri anma akımı yok') };
       const d = deviceOf(row, { catalog, In });
-      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? 'katalog' : 'standart model' } : { dev: null, source: 'yok' };
+      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
     }
     m = /^B:(.+)\/([^/]+)$/.exec(id);
     if (m && byName.has(m[1])) {
       const row = res?.get(m[1])?.rows?.find((r) => !r.virtual && String(r.no) === m[2]);
       const In = pos(row?.InUsed) ?? pos(row?.In);
-      if (!row || !In) return { dev: null, source: 'yok', note: t('devre şalteri anma akımı yok') };
+      if (!row || !In) return { dev: null, source: t('yok'), note: t('devre şalteri anma akımı yok') };
       const d = deviceOf(row, { catalog, In });
-      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? 'katalog' : 'standart model' } : { dev: null, source: 'yok' };
+      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
     }
-    return { dev: null, source: 'yok', note: t('cihaz atanmamış (kaynak giriş / kuplaj şalteri)') };
+    return { dev: null, source: t('yok'), note: t('cihaz atanmamış (kaynak giriş / kuplaj şalteri)') };
   };
   return (id) => {
-    if (!cache.has(id)) { let r; try { r = resolve(id); } catch (err) { r = { dev: null, source: 'yok', note: String(err?.message || err) }; } cache.set(id, r); }
+    if (!cache.has(id)) { let r; try { r = resolve(id); } catch (err) { r = { dev: null, source: t('yok'), note: String(err?.message || err) }; } cache.set(id, r); }
     return cache.get(id);
   };
 }
