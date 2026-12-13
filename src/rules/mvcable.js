@@ -6,6 +6,7 @@
 import { mvTableGuard, rateCable } from '../mvcable/iec60287.js';
 import { simulateCycle } from '../net/txaging.js';
 import { t, numLocale } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const CLAUSE_LV = t('IEC 60364-5-52 Ek B tabloları (0,6/1 kV); OG kablo: IEC 60287-1-1 / -2-1 ya da IEC 60502-2 / üretici verisi');
@@ -67,7 +68,7 @@ export const PACK = {
       // paket içinde kod tekil olmalı: kural kodu ayrı, bulgu kodu yine OG.AMPASITE
       code: 'OG.AMPASITE.BESLEME', scope: 'panel', severity: 'warning', title: t('OG besleme kablosunda IEC 60364 akım tablosu'), clause: CLAUSE_LV,
       fix: t('Besleme kablosu Iz değerini IEC 60287 hesabıyla (OGKABLO) elle girin'), fixCmd: 'OGKABLO',
-      check: (t) => { const g = feederGuard(t.pn, t.res); return g ? { code: 'OG.AMPASITE', message: `Besleme: ${g.message}`, key: 'besleme', data: { reason: g.reason } } : null; },
+      check: (t) => { const g = feederGuard(t.pn, t.res); return g ? { code: 'OG.AMPASITE', message: i18n.t('Besleme: {message}', { message: g.message }), key: 'besleme', data: { reason: g.reason } } : null; },
     },
     {
       code: 'OG.KABLO', scope: 'project', severity: 'error', title: t('OG kablo yük akımı IEC 60287 kapasitesini aşıyor'), clause: 'IEC 60287-1-1 §1.4',

@@ -47,7 +47,7 @@ export const MS_VERSION = 1;
 export const MS_METHODS = {
   DOL: { label: t('Doğrudan (DOL)'), model: 'Z' },
   YD: { label: t('Yıldız-üçgen (1/3)'), model: 'Z' },
-  AT: { label: 'Oto-trafo (a²)', model: 'Z' },
+  AT: { label: t('Oto-trafo (a²)'), model: 'Z' },
   SS: { label: t('Yumuşak yol verici (akım sınırı)'), model: 'I' },
   VFD: { label: t('Frekans çevirici (≈ anma akımı)'), model: 'I' },
 };
@@ -147,7 +147,7 @@ export function motorData(row = {}, { Unom = 400, conn = '3F' } = {}, st = norma
   let kst = null, SLR = null, kstSrc = '';
   if (pos(row.kst)) { kst = +row.kst; SLR = kst * Sin; kstSrc = 'I_LR/In'; }
   else if (pos(row.slr)) { SLR = +row.slr * Pn; kst = Sin > 0 ? SLR / Sin : null; kstSrc = 'sLR kVA/kW'; }
-  else if (codeLetterSlr(row.kstCode) != null) { SLR = codeLetterSlr(row.kstCode) * Pn; kst = Sin > 0 ? SLR / Sin : null; kstSrc = `kod harfi ${String(row.kstCode).trim().toUpperCase()}`; }
+  else if (codeLetterSlr(row.kstCode) != null) { SLR = codeLetterSlr(row.kstCode) * Pn; kst = Sin > 0 ? SLR / Sin : null; kstSrc = t('kod harfi {code}', { code: String(row.kstCode).trim().toUpperCase() }); }
   else { kst = KST_DEFAULT; SLR = kst * Sin; kstSrc = t('varsayılan'); assumed.push(`kst = ${KST_DEFAULT}`); }
   let cosst = num(row.cosst);
   if (cosst == null || !(cosst >= 0 && cosst <= 1)) { cosst = st.cosst; assumed.push(`cos φst = ${nf(cosst, 2)}`); }
@@ -352,7 +352,7 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
   const motors = motorsOf(M, B.net, st);
   const byKey = new Map(motors.map((m) => [m.key, m]));
   for (const m of motors) {
-    if (m.md.assumed.length) issue('msAssumed', 'info', `${m.name}: kabul edilen veri — ${m.md.assumed.join(', ')}`, [m.id], { key: m.key });
+    if (m.md.assumed.length) issue('msAssumed', 'info', t('{name}: kabul edilen veri — {list}', { name: m.name, list: m.md.assumed.join(', ') }), [m.id], { key: m.key });
     if (!(m.md.Pn > 0)) issue('msNoPower', 'info', t('{name}: motor gücü yok — etüt dışı', { name: m.name }), [m.id], { key: m.key });
   }
   const live = motors.filter((m) => m.md.Pn > 0 && T.energized.has(m.node));
@@ -452,12 +452,12 @@ const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(
 export function motorStartCsv(R) {
   const st = R.settings;
   const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
-  rows.push([tOut('Motorlar'), tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', 'Kabuller']);
+  rows.push([tOut('Motorlar'), tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), m.md.kstSrc, fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), m.md.methodLabel, fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
     rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
-    rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', 'Moment ×Tn', tOut('Durum')]);
+    rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', tOut('Moment ×Tn'), tOut('Durum')]);
     for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : tOut('aşıldı')]);
     rows.push([tOut('Bara'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', tOut('Durum')]);
     for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : tOut('aşıldı')]);
@@ -465,7 +465,7 @@ export function motorStartCsv(R) {
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);
   rows.push([]);
-  for (const i of R.issues) rows.push(['Bulgu', i.severity, i.text]);
+  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 

@@ -122,8 +122,8 @@ export function earthingResolver(project, net = null) {
 // ---------------------------------------------------------------- KAK tipi
 export const RCD_RANK = { AC: 0, A: 1, F: 2, B: 3 };
 export const LOAD_TYPES = {
-  general: 'Genel (rezistif / motor)', electronic: t('Elektronik (LED sürücü, BT, ev aletleri)'), vfd: t('Frekans çevirici (VFD)'),
-  ev: t('Elektrikli araç şarjı'), pv: 'FV evirici', ups: t('KGK / evirici çıkışı'),
+  general: t('Genel (rezistif / motor)'), electronic: t('Elektronik (LED sürücü, BT, ev aletleri)'), vfd: t('Frekans çevirici (VFD)'),
+  ev: t('Elektrikli araç şarjı'), pv: t('FV evirici'), ups: t('KGK / evirici çıkışı'),
 };
 /** Yük türü: row.loadType (açık) > açıklamadan kestirim > devre türü */
 export function loadTypeOf(row) {
@@ -279,7 +279,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
 /** Kural paketi (src/rules.js registerPack). get(): {project?, net?, settings?} — verilmezse kural bağlamı kullanılır */
 export function protectionPack(get = null) {
   return {
-    id: 'protection', name: 'Koruma (KAK, SPD, sistem tipi)', version: '1', source: 'protection',
+    id: 'protection', name: t('Koruma (KAK, SPD, sistem tipi)'), version: '1', source: 'protection',
     desc: t('KAK tipi ve seçiciliği, TN-C / TT / IT koşulları, SPD tipi, Up ≤ Uw, bağlantı ≤ 0,5 m (IEC 60364-4-41, 5-53, 5-54)'),
     rules: [{
       code: 'PROT', scope: 'project', severity: 'warning', clause: 'IEC 60364-4-41 / 5-53 / 5-54',

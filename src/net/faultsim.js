@@ -43,10 +43,10 @@ export const FAULTSIM_VERSION = 1;
 export const FAULTSIM_KEY = 'faultsim';
 /** Arıza durumları: tür ve kısa devre çözümündeki karşılığı */
 export const FAULT_CASES = {
-  Ik3max: { label: 'Ik3 maks (3 faz, cmax)', q: 'Ik3', kase: 'max' },
-  Ik3min: { label: 'Ik3 min (3 faz, cmin)', q: 'Ik3', kase: 'min' },
-  Ik1max: { label: 'Ik1 maks (faz-toprak, cmax)', q: 'Ik1', kase: 'max' },
-  Ik1min: { label: 'Ik1 min (faz-toprak, cmin)', q: 'Ik1', kase: 'min' },
+  Ik3max: { label: t('Ik3 maks (3 faz, cmax)'), q: 'Ik3', kase: 'max' },
+  Ik3min: { label: t('Ik3 min (3 faz, cmin)'), q: 'Ik3', kase: 'min' },
+  Ik1max: { label: t('Ik1 maks (faz-toprak, cmax)'), q: 'Ik1', kase: 'max' },
+  Ik1min: { label: t('Ik1 min (faz-toprak, cmin)'), q: 'Ik1', kase: 'min' },
 };
 export const FAULT_CASE_KEYS = Object.keys(FAULT_CASES);
 export const DEFAULT_CASES = ['Ik3max', 'Ik1min'];
@@ -54,7 +54,7 @@ export const DEFAULT_CASES = ['Ik3max', 'Ik1min'];
 export const FAULT_CODES = {
   'ARIZA.SECICILIK': { severity: 'warning', title: t('Arızada üst kademe koruma da açıyor (seçicilik kaybı)'), clause: t('IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı); ölçüt: src/tcc/coord.js'), fix: t('Üst cihazın gecikme / ani açma ayarını yükseltin ya da alt cihazı küçültün (TCC penceresi ayar önerileri); üretici seçicilik tablosunu girin') },
   'ARIZA.ACMAYOK': { severity: 'error', title: t('Arızayı hiçbir koruma cihazı açmıyor'), clause: 'IEC 60364-4-41 411.3.2 / IEC 60364-4-43 434', fix: t('Koruma cihazının anma / ayar değerini düşürün ya da kablo kesitini büyütün (Ik min); BOYUTLANDIR ile denetleyin') },
-  'ARIZA.VERI': { severity: 'unchecked', title: t('Arıza simülasyonu yapılamadı (eksik veri)'), clause: 'IEC 60909-0:2016; TCC cihaz verisi', fix: t('Kaynak / kablo verisini (KISADEVRE) ve cihaz anma değerlerini tamamlayın ya da ARIZASIM penceresinde cihaz atayın') },
+  'ARIZA.VERI': { severity: 'unchecked', title: t('Arıza simülasyonu yapılamadı (eksik veri)'), clause: t('IEC 60909-0:2016; TCC cihaz verisi'), fix: t('Kaynak / kablo verisini (KISADEVRE) ve cihaz anma değerlerini tamamlayın ya da ARIZASIM penceresinde cihaz atayın') },
 };
 export const FAULT_CLAUSE = {
   sc: 'IEC 60909-0:2016 (7.2 Ik3, 7.5 Ik1)', sel: t('IEC 60364-5-53:2019 536.4 (eski baskıda 535.1)'), mcb: 'IEC 60898-1 8.6.1', tm: t('IEC 60947-2 7.2.1.2 / Tablo 6'),
@@ -542,7 +542,7 @@ export function faultCsv(M, R) {
     rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
     rows.push([tOut('Şalter'), tOut('Rol'), tOut('Cihaz'), tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', tOut('Durum')]);
     for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfx(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfx(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), d.status]);
-    rows.push(['Zaman (s)', 'Olay']);
+    rows.push([tOut('Zaman (s)'), tOut('Olay')]);
     for (const e of c.timeline) rows.push([nfx(e.t, 4), e.text]);
     rows.push([tOut('Enerjisiz kalan devreler'), c.deenergized.loads.map((k) => netLabel(M, k)).join('; ')], [tOut('Enerjisiz bağlı güç (kW)'), nfx(c.deenergized.kW)]);
     for (const nt of c.notes) rows.push([tOut('Not'), nt]);

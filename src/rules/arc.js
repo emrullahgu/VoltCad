@@ -13,7 +13,7 @@ export const ARC_RULES = {
   'ARC.T2S': { title: t('Ark süresi 2 s üzerinde'), clause: t('IEEE 1584-2018 Ek B (mühendislik kararı)'), fix: t('Korumayı hızlandırın; 2 s sınırını yalnız mühendislik kararıyla uygulayın'), fixCmd: 'ARKPARLAMA' },
   'ARC.THRESH': { title: t('Olay enerjisi kullanıcı eşiğini aşıyor (yaygın uygulama — standart hükmü değildir)'), clause: '', fix: t('Enerjili çalışmayı önleyin ya da enerjiyi düşürün (bakım anahtarı, ark algılama, hızlı koruma)') },
   'ARC.NOSC': { title: t('Kısa devre sonucu yok'), clause: '', fix: t('KISADEVRE ile hesaplayın ya da baraya elle Ibf girin'), fixCmd: 'KISADEVRE' },
-  'ARC.INF': { title: 'Sonsuz kaynak: Ibf belirsiz', clause: '', fix: t('Kaynağın S"kQ değerini girin (AGMODELI / KISADEVRE)'), fixCmd: 'KISADEVRE' },
+  'ARC.INF': { title: t('Sonsuz kaynak: Ibf belirsiz'), clause: '', fix: t('Kaynağın S"kQ değerini girin (AGMODELI / KISADEVRE)'), fixCmd: 'KISADEVRE' },
   'ARC.COEF': { title: t('Elektrot düzeni katsayıları örnekle sınanmadı'), clause: t('IEEE 1584-2018 Tablo 1–5'), fix: t('data/arcflash/ieee1584-2018.json satırlarını standart nüshanızla karşılaştırın') },
   'ARC.DC': { title: t('DC ark hesabı yapılamadı'), clause: 'NFPA 70E Ek D', fix: t('DC gerilimi, Ibf ve ark süresini girin') },
   'ARC.DGUV': { title: t('DGUV-I 203-077: kutu testi sınıfı yetersiz'), clause: 'DGUV-I 203-077', fix: t('Teknik / örgütsel önlem; sınıf değerlerini doğrulayın') },

@@ -49,7 +49,7 @@ export function atexFindings({ entities = [], project = null, lookup = lookupFn 
     for (const z of s.zones) if (z.est && !z.est.verified) {
       out.push({ code: 'EX.TAHMIN', severity: 'warning', key: `${s.id}|${z.zone}`, message: t('Kaynak {id}{v1}: {v2} yayılımı {v3} m basitleştirilmiş tahminden ({v4}) — doğrulanmadı', { id: s.id, v1: s.name ? ` ${s.name}` : '', v2: ZONES[z.zone].label, v3: String(+(+z.r_m).toFixed(2)).replace('.', ','), v4: z.est.method || 'serbest jet' }) });
     }
-    for (const w of sourceWarnings(s)) out.push({ code: 'EX.KAYNAK', severity: 'warning', key: `${s.id}|${w.slice(0, 40)}`, message: `Kaynak ${s.id}${s.name ? ` ${s.name}` : ''}: ${w}` });
+    for (const w of sourceWarnings(s)) out.push({ code: 'EX.KAYNAK', severity: 'warning', key: `${s.id}|${w.slice(0, 40)}`, message: t('Kaynak {id}{v1}: {w}', { id: s.id, v1: s.name ? ` ${s.name}` : '', w }) });
   }
   return out;
 }

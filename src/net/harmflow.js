@@ -136,7 +136,7 @@ export function normalizeHfSettings(raw) {
 /** Spektrum çözümleme: yerleşik / kullanıcı / dış kaynak (getHarmonics profili) → {pct, ang, name} | null */
 export function resolveSpectrum(id, st, ext = null) {
   if (!id || id === 'none') return null;
-  if (id === 'ext') return ext?.spectrum ? { name: ext.label || 'HARMONIK profili', ...normSpec({ pct: ext.spectrum }, st.hmax) } : null;
+  if (id === 'ext') return ext?.spectrum ? { name: ext.label || t('HARMONIK profili'), ...normSpec({ pct: ext.spectrum }, st.hmax) } : null;
   const b = BUILTIN_SPECTRA[id];
   if (b) return { name: b.name, pct: Object.fromEntries(Object.entries(b.pct).filter(([h]) => +h <= st.hmax)), ang: {} };
   const u = (st.spectra || []).find((s) => s.id === id);
@@ -675,7 +675,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     }
     emission = em;
     if (em.lv) issue('emisLv', 'warn', t('Emisyon tahsisi yapılmadı: {v1} (OG şebeke / trafo OG barasını PCC olarak modelleyin ya da AG için işletmeci sınırlarını kullanın)', { v1: em.errors[0] }), [pcc.node]);
-    else for (const e of em.errors) issue('emisInput', 'warn', `Emisyon tahsisi: ${e}`);
+    else for (const e of em.errors) issue('emisInput', 'warn', i18n.t('Emisyon tahsisi: {e}', { e }));
     const badV = em.rows.filter((r) => r.okV === false).map((r) => r.h), badI = em.rows.filter((r) => r.okI === false).map((r) => r.h);
     if (badV.length || badI.length) issue('emission', 'error', t('PCC emisyonu IEC TR 61000-3-6 aşama 2 tahsisini aşıyor{v1}{v2}', { v1: badV.length ? ` — gerilim h = ${badV.join(', ')}` : '', v2: badI.length ? t(' — akım h = {badI}', { badI: badI.join(', ') }) : '' }), [pcc.node], { badV, badI });
     const ex = em.rows.filter((r) => r.exhausted).map((r) => r.h);

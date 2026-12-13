@@ -181,7 +181,7 @@ export function checkRow(row, rule, info = {}) {
   }
   if (req.minMinutes && best != null && best >= 0 && best < req.minMinutes) {
     out.push({ code: 'YANGIN.SINIF', key: `${info.key || ''}|sinif`, data: { ...data, minutes: best, required: req.minMinutes },
-      message: `${info.label}: ${catLabel} — ${what} "${mc.text}" ${best} dk < proje gereksinimi ${req.minMinutes} dk${req.system ? ' (E)' : ''}` });
+      message: t('{label}: {catLabel} — {what} "{text}" {best} dk < proje gereksinimi {min} dk{v1}', { label: info.label, catLabel, what, text: mc.text, best, min: req.minMinutes, v1: req.system ? ' (E)' : '' }) });
   }
   if (rule.duMax && row?.fe?.Lfire) {
     const z = fireZoneDrop({ row, I: info.I, U: info.U, cos: info.cos, phase: info.phase, x: info.x, thetaFire: row.fe.thetaFire ?? rule.thetaFire });
@@ -214,7 +214,7 @@ export function fireFindings(project, panels = null) {
 export function panelFindings(pn, res, rule) {
   const f = pn?.feeder || {};
   const row = { ...f, safety: pn.safety, desc: pn.desc };
-  return checkRow(row, rule, { label: `${pn.name} besleme`, text: `${pn.name} ${pn.desc ?? ''}`, I: res?.It, U: pn.U, cos: res?.cos, phase: 3, x: pn.x, key: `P:${pn.name}` })
+  return checkRow(row, rule, { label: t('{name} besleme', { name: pn.name }), text: `${pn.name} ${pn.desc ?? ''}`, I: res?.It, U: pn.U, cos: res?.cos, phase: 3, x: pn.x, key: `P:${pn.name}` })
     .map((x) => ({ ...x, refs: { uids: [], panel: pn.name, circuit: null, ents: [] } }));
 }
 

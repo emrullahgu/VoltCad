@@ -26,7 +26,7 @@ export const ROW_RULES = [
     kind: 'IzEl', code: 'PNL.IZEL', severity: 'error', clause: 'IEC 60364-5-52 523',
     fix: t('Kablonun akım taşıma kapasitesini (Iz′) cetvelde elle girin'),
     when: (x) => !!x.row.needIz,
-    text: (x) => `Iz′ elle girilmeli${x.row.needIzWhy ? ` (${x.row.needIzWhy})` : ''}`,
+    text: (x) => t('Iz′ elle girilmeli{v1}', { v1: x.row.needIzWhy ? ` (${x.row.needIzWhy})` : '' }),
   },
   {
     kind: 'e', code: 'PNL.VD', severity: 'error', clause: t('IEC 60364-5-52 525; İç Tesisler Yönetmeliği gerilim düşümü sınırları'),
@@ -72,9 +72,9 @@ export const ROW_RULES = [
   },
   {
     kind: 'eta', code: 'PNL.ETA', severity: 'warning', warn: true, clause: '',
-    fix: 'Motor verimini (η) cetvele girin',
+    fix: t('Motor verimini (η) cetvele girin'),
     when: (x) => !!(x.row.motor && x.row.etaAssumed),
-    text: (x) => `Motor verimi girilmedi: η = ${x.nf(x.row.eta, 2)} kabul edildi (Pel = P/η)`,
+    text: (x) => t('Motor verimi girilmedi: η = {eta} kabul edildi (Pel = P/η)', { eta: x.nf(x.row.eta, 2) }),
   },
   {
     kind: 'kg', code: 'PNL.KG', severity: 'warning', warn: true, clause: t('IEC 60364-5-52 Tablo B.52.18 / B.52.19'),

@@ -151,7 +151,7 @@ export function compareAlternatives(alts, p = {}) {
   const Sload = pos(p.Sload);
   const rows = (alts || []).map((a, idx) => {
     const Sr = pos(a.Sr), P0 = Math.max(0, num(a.P0, 0)), Pk = Math.max(0, num(a.Pk, 0)), price = Math.max(0, num(a.price, 0));
-    if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: 'Sr girilmeli' };
+    if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };
     const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
     const cap = capitalization({ ...p, beta });
     const T = toc({ price, P0, Pk }, cap);

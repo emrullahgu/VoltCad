@@ -119,7 +119,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
     ], 8.5, 40);
   }
   if (S.caps.length) {
-    D.table([{ t: tOut('Kondansatör / filtre'), w: 34 }, { t: tOut('Tür'), w: 16 }, { t: 'Qeff / Qc / Qr kVAr', w: 22, align: 'right' }, { t: 'Ur V', w: 9, align: 'right' }, { t: 'Vrms/Vtepe/Irms/kvar %', w: 26, align: 'right' }],
+    D.table([{ t: tOut('Kondansatör / filtre'), w: 34 }, { t: tOut('Tür'), w: 16 }, { t: 'Qeff / Qc / Qr kVAr', w: 22, align: 'right' }, { t: 'Ur V', w: 9, align: 'right' }, { t: tOut('Vrms/Vtepe/Irms/kvar %'), w: 26, align: 'right' }],
       S.caps.map((c) => [c.name, FILTER_TYPES[c.F.type], `${fmt(c.F.Qeff, 1)} / ${fmt(c.F.Qc, 1)} / ${fmt(c.F.Qr, 1)}`, fmt(c.F.Ur, 0), ['Vrms', 'Vpeak', 'Irms', 'Q'].map((k) => fmt(c.duty.pct[k], 0)).join(' / ') + (c.duty.ok ? '' : tOut(' AŞIM'))]), { pt: 7.2 });
   }
   for (const r of (S.risks || []).filter((x) => x.near.length)) D.para(tOut('Rezonans: {name} h ≈ {h} ({f} Hz) — {near}. harmoniğe yakın.', { name: r.name, h: fmt(r.h, 2), f: fmt(r.f, 0), near: r.near.join(', ') }), 8);

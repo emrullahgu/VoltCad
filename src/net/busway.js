@@ -275,7 +275,7 @@ export function projectBusways(project, panels = null) {
     const bwF = normBuswayRef(f.busway, f.L);
     if (bwF) {
       const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U || 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
-      out.push({ where: 'feeder', panel: pn.name, circuit: null, label: `${pn.name} besleme`, bw: bwF, L: bwF.L, check });
+      out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];
     for (const r of rows) {

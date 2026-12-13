@@ -30,7 +30,7 @@ import { t } from '../i18n.js';
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
 export const EARTHING = ['TN-S', 'TN-C', 'TN-C-S', 'TT', 'IT'];
 export const SOURCE_KINDS = {
-  grid: t('Şebeke (AG bağlantısı)'), mvtrafo: t('OG şebeke + trafo'), trafo: 'Trafo (OG sonsuz)', gen: t('Jeneratör'), ups: 'KGK (UPS)', pv: 'FV evirici', storage: 'Depolama (evirici)',
+  grid: t('Şebeke (AG bağlantısı)'), mvtrafo: t('OG şebeke + trafo'), trafo: t('Trafo (OG sonsuz)'), gen: t('Jeneratör'), ups: t('KGK (UPS)'), pv: t('FV evirici'), storage: t('Depolama (evirici)'),
 };
 /** Kaynak türü → varsayılan rol: normal (asıl besleme) | backup (yedek / acil) */
 export const SOURCE_ROLE = { grid: 'normal', mvtrafo: 'normal', trafo: 'normal', gen: 'backup', ups: 'backup', pv: 'normal', storage: 'backup' };
@@ -70,7 +70,7 @@ export function emptyNet() {
 /** Faz bağlantıları: 3 faz, faz-nötr (a, b, c), faz-faz (ab, bc, ca) */
 export const PHASE_CONNS = ['abc', 'a', 'b', 'c', 'ab', 'bc', 'ca'];
 /** Hat tanımı türleri: cable = mevcut kablo R/X (diag), seq = R1/X1/R0/X0, geometry = havai hat Carson, cn = eş merkezli nötrlü kablo, matrix = faz matrisi */
-export const LINE_TYPES = { cable: t('Kablo R/X (pano verisi)'), seq: t('Simetrili bileşen (R1, X1, R0, X0)'), geometry: t('Havai hat geometrisi (Carson + Kron)'), cn: t('Eş merkezli nötrlü kablo (Carson + Kron)'), matrix: 'Faz empedans matrisi' };
+export const LINE_TYPES = { cable: t('Kablo R/X (pano verisi)'), seq: t('Simetrili bileşen (R1, X1, R0, X0)'), geometry: t('Havai hat geometrisi (Carson + Kron)'), cn: t('Eş merkezli nötrlü kablo (Carson + Kron)'), matrix: t('Faz empedans matrisi') };
 const plain = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : null);
 /** Hat tanımı normalleştirme (bilinmeyen alanlar atılır; sayılar sayı; geometri / matris düz kopya) */
 export function normLineSpec(raw) {
@@ -247,7 +247,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     ? { ...SOURCE_DEFAULTS.mvtrafo, SkQmax: num(ps.SkQ), Sr: num(ps.Sr), uk: num(ps.uk), Pk: num(ps.Pk), Ur: num(ps.Ur) ?? 400 }
     : { ...SOURCE_DEFAULTS.grid, SkQmax: num(ps.SkQ), Un: num(ps.Ur) ?? 400 };
   const dsrc = addNode({
-    id: hasTr ? TR : SRC, kind: 'source', srcKind: dkind, name: hasTr ? (num(ps.Sr) ? `Trafo ${num(ps.Sr)} kVA` : 'Trafo') : t('Şebeke'), project: true,
+    id: hasTr ? TR : SRC, kind: 'source', srcKind: dkind, name: hasTr ? (num(ps.Sr) ? t('Trafo {Sr} kVA', { Sr: num(ps.Sr) }) : t('Trafo')) : t('Şebeke'), project: true,
     role: 'normal', earthing: N.grid.earthing || N.system || 'TN-S', earthingAssumed: !N.grid.earthing && !N.system, nEarth: N.grid.nEarth,
     params: { ...dparams, ...N.grid.params },
   });

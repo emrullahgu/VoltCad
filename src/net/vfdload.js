@@ -102,7 +102,7 @@ export function vfdSummary(rows = []) {
 
 /** CSV (Excel, ; ayraç, BOM) */
 export function vfdCsv(rows = []) {
-  const out = [[tOut('Devre'), tOut('Açıklama'), 'P kW', 'Faz', 'VFD', 'Kaynak', tOut('Giriş cos φ'), 'Spektrum', 'Not']];
+  const out = [[tOut('Devre'), tOut('Açıklama'), 'P kW', tOut('Faz'), 'VFD', tOut('Kaynak'), tOut('Giriş cos φ'), tOut('Spektrum'), tOut('Not')]];
   for (const r of rows) {
     const v = r.vfd;
     out.push([r.key, r.desc, nf(r.P, 2), r.phase, v ? tOut('evet') : tOut('hayır'), v ? VFD_FROM[v.from] : '', v ? `${nf(v.pfIn, 3)}${v.pfInSet ? '' : tOut(' (varsayılan)')}` : '',

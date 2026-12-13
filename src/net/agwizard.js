@@ -31,9 +31,9 @@ export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
 /** Sihirbaz adımları */
 export const WIZ_STEPS = Object.freeze([
-  { key: 'source', label: 'Kaynak' },
+  { key: 'source', label: t('Kaynak') },
   { key: 'main', label: t('Ana pano') },
-  { key: 'feeders', label: 'Beslemeler' },
+  { key: 'feeders', label: t('Beslemeler') },
   { key: 'dimension', label: 'BOYUTLANDIR' },
   { key: 'report', label: t('Rapor') },
 ]);
@@ -365,7 +365,7 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
   const T = target && typeof target === 'object' ? target : { list: [] };
   if (mode === 'append') {
     const have = new Set((T.list || []).map((p) => p.name));
-    for (const p of src.list) if (have.has(p.name)) errors.push(`"${p.name}" panosu projede zaten var`);
+    for (const p of src.list) if (have.has(p.name)) errors.push(t('"{name}" panosu projede zaten var', { name: p.name }));
     if (errors.length) return { ok: false, errors, project: T, net: targetNet, added: [] };
     const N = normalizeNet(targetNet);
     const ids = new Set([...N.sources.map((s) => s.id), ...N.couplings.map((c) => c.id)]);

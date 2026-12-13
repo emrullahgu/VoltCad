@@ -19,7 +19,7 @@
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, SOURCE_KINDS } from './model.js';
 import { t, tOut, numLocale } from '../i18n.js';
 
-export const MODE_KINDS = { normal: 'Normal', emergency: t('Acil / jeneratör'), coupling: 'Kuplaj', parallel: t('Paralel'), other: t('Diğer') };
+export const MODE_KINDS = { normal: t('Normal'), emergency: t('Acil / jeneratör'), coupling: t('Kuplaj'), parallel: t('Paralel'), other: t('Diğer') };
 export const CLAUSE = {
   multiSource: 'IEC 60364-4-44 444.4.6 (Ed.3.0: 444.4.7)',
   transfer: 'IEC 60364-4-44 444.4.7 (Ed.3.0: 444.4.8)',
@@ -348,18 +348,18 @@ const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), wa
 export function modesCsv(M, A = analyze(M)) {
   const modes = A.modes;
   const rows = [[tOut('İşletme modları ve ağ modeli')], []];
-  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Rol'), 'Sistem tipi', tOut('Yıldız noktası'), tOut('Giriş şalteri'), 'Kutup']);
+  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Rol'), tOut('Sistem tipi'), tOut('Yıldız noktası'), tOut('Giriş şalteri'), tOut('Kutup')]);
   for (const s of M.sources) {
     const n = M.nodes.get(s);
     for (const sw of incomerSwitches(M, s).length ? incomerSwitches(M, s) : ['']) {
       const W = M.switches.get(sw);
-      rows.push([s, n.name, SOURCE_KINDS[n.srcKind] || n.srcKind, n.role === 'backup' ? 'yedek' : tOut('asıl'), n.earthing + (n.earthingAssumed ? tOut(' (varsayıldı)') : ''), n.nEarth === 'cep' ? 'CEP' : n.nEarth === 'local' ? 'kaynakta' : '—', W?.label || '', W?.poles ?? '—']);
+      rows.push([s, n.name, SOURCE_KINDS[n.srcKind] || n.srcKind, n.role === 'backup' ? tOut('yedek') : tOut('asıl'), n.earthing + (n.earthingAssumed ? tOut(' (varsayıldı)') : ''), n.nEarth === 'cep' ? 'CEP' : n.nEarth === 'local' ? tOut('kaynakta') : '—', W?.label || '', W?.poles ?? '—']);
     }
   }
   rows.push([], [tOut('CEP (merkezi topraklama noktası)'), A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
-  rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), tOut('Rol'), 'Kutup', ...modes.map((m) => m.name)]);
-  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? 'AÇIK' : tOut('kapalı')) + (c.explicit ? '' : ' (normal)'))]);
-  rows.push([], [tOut('MOD ÖZETİ')], [tOut('Mod'), tOut('Tür'), 'Devredeki kaynaklar', 'Enerjili kW', 'Enerjisiz kW', tOut('Enerjisiz devre'), tOut('Paralel'), 'Ada']);
+  rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), tOut('Rol'), tOut('Kutup'), ...modes.map((m) => m.name)]);
+  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? tOut('AÇIK') : tOut('kapalı')) + (c.explicit ? '' : tOut(' (normal)')))]);
+  rows.push([], [tOut('MOD ÖZETİ')], [tOut('Mod'), tOut('Tür'), tOut('Devredeki kaynaklar'), tOut('Enerjili kW'), tOut('Enerjisiz kW'), tOut('Enerjisiz devre'), tOut('Paralel'), tOut('Ada')]);
   for (const m of modes) {
     const T = A.topo.get(m.id);
     const srcs = T.islands.filter((I) => I.energized && I.loads.length + I.buses.length).flatMap((I) => I.sources).map((s) => M.nodes.get(s).name);

@@ -379,7 +379,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   // ---- ölçüt 3
   const c3 = { key: 'c3', lines: [], status: 'unchecked', Ik1: end?.Ik ?? null, Zs: end?.Zs ?? null, t: null };
   const sys = X.sys.sys;
-  c3.lines.push(`Sistem ${sys}${X.sys.assumed ? ' (kabul)' : ''}; ${X.tA.text} (${X.tA.clause})`);
+  c3.lines.push(i18n.t('Sistem {sys}{v1}; {text} ({clause})', { sys, v1: X.sys.assumed ? i18n.t(' (kabul)') : '', text: X.tA.text, clause: X.tA.clause }));
   if (sys === 'IT') {
     const Ze = pos(X.pn.Ze);
     if (Ze == null) c3.lines.push(t('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — denetlenemedi'));
@@ -423,7 +423,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ib, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`);
   const okL = X.lim == null || vd.pct <= X.lim + 1e-9, okT = X.limT == null || c4.cum <= X.limT + 1e-9;
   if (X.lim != null) c4.lines.push(t('Devre: %{pct} {v1} %{lim}', { pct: nf(vd.pct, 2), v1: okL ? '≤' : '>', lim: nf(X.lim, 2) }));
-  if (X.limT != null) c4.lines.push(`Kaynaktan Σ%e = ${nf(X.cumBase, 2)} + ${nf(vd.pct, 2)} = %${nf(c4.cum, 2)} ${okT ? '≤' : '>'} %${nf(X.limT, 2)} (${X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR})`);
+  if (X.limT != null) c4.lines.push(i18n.t('Kaynaktan Σ%e = {base} + {pct} = %{cum} {op} %{limT} ({clause})', { base: nf(X.cumBase, 2), pct: nf(vd.pct, 2), cum: nf(c4.cum, 2), op: okT ? '≤' : '>', limT: nf(X.limT, 2), clause: X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR }));
   if (X.lim == null && X.limT == null) c4.status = 'na';
   else c4.status = okL && okT ? 'ok' : 'bad';
   out.c1 = c1; out.c2 = c2; out.c3 = c3; out.c4 = c4;
@@ -720,7 +720,7 @@ export function sizePanelCircuits(pn, onlyIncrease = true, { project = null, set
 }
 
 // ---------------------------------------------------------------- çıktı
-const ST_TR = { ok: 'UYGUN', bad: 'YETERSİZ', unchecked: 'DENETLENEMEDİ', na: '—' };
+const ST_TR = { ok: t('UYGUN'), bad: t('YETERSİZ'), unchecked: t('DENETLENEMEDİ'), na: '—' };
 export const statusText = (s) => ST_TR[s] || s;
 export const governingText = (g) => (g === 'min' ? t('en küçük kesit') : CRITERIA[g] || '—');
 
@@ -732,7 +732,7 @@ export function dimensionCsv(R) {
   const lines = R.rows.map((r) => {
     const c = r.criteria;
     const lt = c.c2.checks?.find((x) => x.where === 'start')?.lt;
-    return [r.pano, r.no, r.desc, `${r.sys.sys}${r.sys.assumed ? ' (kabul)' : ''}`, f(r.Ib, 1), r.ibFrom, r.In ?? '', r.device, cfg(r.from), cfg(r.to), f(r.to.Spe, 1), f(r.to.SN, 1), r.cable,
+    return [r.pano, r.no, r.desc, `${r.sys.sys}${r.sys.assumed ? tOut(' (kabul)') : ''}`, f(r.Ib, 1), r.ibFrom, r.In ?? '', r.device, cfg(r.from), cfg(r.to), f(r.to.Spe, 1), f(r.to.SN, 1), r.cable,
       f(c.c1.Iz, 1), f(c.c1.iz?.kt, 2), f(c.c1.iz?.kg, 2), f(c.c4.pct, 2), f(c.c4.cum, 2), f(r.IkmaxStart != null ? r.IkmaxStart / 1000 : null, 3), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3),
       f(lt?.i2t, 0), f((r.k * r.to.S * r.to.n) ** 2, 0), c.c3.t == null ? '' : isFinite(c.c3.t) ? f(c.c3.t, 3) : '∞', f(r.tA?.t, 2),
       statusText(c.c1.status), statusText(c.c2.status), statusText(c.c3.status), statusText(c.c4.status), governingText(r.governing), r.notes.join(' · ')];

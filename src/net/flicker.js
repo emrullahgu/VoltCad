@@ -204,7 +204,7 @@ export function runFlicker({ rows = [], settings = {} } = {}) {
   }
   for (const r of out) {
     const k = { key: r.key ?? r.name, ids: r.ids || [] };
-    if (!r.chk.pst) issue('flkPst', 'warn', `${r.name}: Pst = ${nf(r.pst, 3)} > ${nf(L.pst, 2)} (d = %${nf(r.d, 2)}, F = ${nf(r.F, 2)}, saatte ${nf(r.perHour, 1)}; izin verilen d ≈ %${nf(r.dLim, 2)})`, k);
+    if (!r.chk.pst) issue('flkPst', 'warn', t('{name}: Pst = {pst} > {lim} (d = %{d}, F = {F}, saatte {perHour}; izin verilen d ≈ %{dLim})', { name: r.name, pst: nf(r.pst, 3), lim: nf(L.pst, 2), d: nf(r.d, 2), F: nf(r.F, 2), perHour: nf(r.perHour, 1), dLim: nf(r.dLim, 2) }), k);
     if (!r.chk.plt) issue('flkPlt', 'warn', `${r.name}: Plt = ${nf(r.plt, 3)} > ${nf(L.plt, 2)}`, k);
     if (!r.chk.dmax) issue('flkDmax', 'warn', `${r.name}: dmax = %${nf(r.d, 2)} > %${nf(L.dmax, 1)}`, k);
     if (!r.chk.dc) issue('flkDc', 'warn', `${r.name}: dc = %${nf(r.dc, 2)} > %${nf(L.dc, 1)}`, k);
@@ -225,7 +225,7 @@ export function flickerCsv(R) {
   for (const r of R.rows) rows.push([r.name, r.origin || tOut('el ile'), fx(r.d, 3), fx(r.F, 2), fx(r.perHour, 2), fx(r.tf, 2), fx(r.pst, 4), fx(r.pstWorst, 4), fx(r.plt, 4), fx(r.dc, 3), fx(r.tmax, 3), fx(r.dLim, 3), r.ok ? tOut('uygun') : tOut('aşıldı')]);
   rows.push([tOut('Toplam'), `α = ${R.settings.alpha}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);
   rows.push([]);
-  for (const i of R.issues) rows.push(['Bulgu', i.severity, i.text]);
+  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 export const FLK_RULES = { 'FLK.PST': ['flkPst', 'flkTotalPst', 'flkPlanPst'], 'FLK.PLT': ['flkPlt', 'flkTotalPlt', 'flkPlanPlt'], 'FLK.D': ['flkDmax', 'flkDc', 'flkTmax'] };

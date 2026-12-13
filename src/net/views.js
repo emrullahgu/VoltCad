@@ -25,10 +25,10 @@ import { t, tOut, numLocale } from '../i18n.js';
 export const VIEWS_VERSION = 1;
 /** Görünüm türleri → katman */
 export const VIEW_KINDS = {
-  device: { label: 'Cihaz', layer: 'E-NET-CIHAZ', color: 7 },
+  device: { label: t('Cihaz'), layer: 'E-NET-CIHAZ', color: 7 },
   load: { label: t('Yük akışı'), layer: 'E-NET-YUK', color: 5 },
   sc: { label: t('Kısa devre'), layer: 'E-NET-KD', color: 1 },
-  energy: { label: 'Enerji', layer: 'E-NET-ENR', color: 30 },
+  energy: { label: t('Enerji'), layer: 'E-NET-ENR', color: 30 },
 };
 export const VIEW_KEYS = Object.keys(VIEW_KINDS);
 export const BASE_LAYER = 'E-NET';
@@ -229,7 +229,7 @@ export function labelProviders(M, T, res = {}) {
   return {
     device: (kind, id) => {
       if (kind === 'bus') { const n = M.nodes.get(id); return [`Un ${nf(n.Un, 0)} V${T.busSys.get(id) ? ' · ' + T.busSys.get(id) : ''}`]; }
-      if (kind === 'source') { const n = M.nodes.get(id), p = n.params || {}; return [`${SOURCE_KINDS[n.srcKind] || n.srcKind}${p.Sr ? ` ${nf(p.Sr, 0)} kVA` : ''}`, `${n.earthing}${n.role === 'backup' ? ' · yedek' : ''}`]; }
+      if (kind === 'source') { const n = M.nodes.get(id), p = n.params || {}; return [`${SOURCE_KINDS[n.srcKind] || n.srcKind}${p.Sr ? ` ${nf(p.Sr, 0)} kVA` : ''}`, `${n.earthing}${n.role === 'backup' ? tOut(' · yedek') : ''}`]; }
       if (kind === 'switch') { const w = M.switches.get(id); return [`${shortSwitch(id)}${w?.poles ? ` ${w.poles}P` : ''}${w?.locked ? ' kilit' : ''}`]; }
       if (kind === 'branch') {
         const b = M.branches.get(id);
@@ -254,9 +254,9 @@ export function labelProviders(M, T, res = {}) {
       return [];
     },
     energy: (kind, id) => {
-      if (kind === 'bus') return T.energized.has(id) ? [`ΣP ${nf(down.get(id) || 0, 1)} kW`] : ['enerjisiz'];
-      if (kind === 'load') { const n = M.nodes.get(id); return T.energized.has(id) ? [`${nf(n.P, 2)} kW`] : ['enerjisiz']; }
-      if (kind === 'source') { const I = T.islands.find((x) => x.sources.includes(id)); return [I && I.sources[0] === id ? `besler ${nf(I.kW, 1)} kW` : I && I.sources.length > 1 ? tOut('paralel') : '—']; }
+      if (kind === 'bus') return T.energized.has(id) ? [`ΣP ${nf(down.get(id) || 0, 1)} kW`] : [tOut('enerjisiz')];
+      if (kind === 'load') { const n = M.nodes.get(id); return T.energized.has(id) ? [`${nf(n.P, 2)} kW`] : [tOut('enerjisiz')]; }
+      if (kind === 'source') { const I = T.islands.find((x) => x.sources.includes(id)); return [I && I.sources[0] === id ? tOut('besler {kW} kW', { kW: nf(I.kW, 1) }) : I && I.sources.length > 1 ? tOut('paralel') : '—']; }
       return [];
     },
   };
@@ -414,7 +414,7 @@ export function modePage(M, mode, o = {}) {
       switchSymbol(D, x, y, segDir, open, open ? VIEW_COLORS.open : VIEW_COLORS.closed);
       const lab = stack('switch', id);
       const tx = segDir === 'v' ? x + 2.6 : x - 3, ty = segDir === 'v' ? y + 0.6 : y + 4.5;
-      if (open) D.text('AÇIK', segDir === 'v' ? x - 2.6 : x, segDir === 'v' ? y - 0.8 : y - 4.5, 1.6, { color: VIEW_COLORS.open, ha: segDir === 'v' ? 2 : 1 });
+      if (open) D.text(tOut('AÇIK'), segDir === 'v' ? x - 2.6 : x, segDir === 'v' ? y - 0.8 : y - 4.5, 1.6, { color: VIEW_COLORS.open, ha: segDir === 'v' ? 2 : 1 });
       lab.forEach((l, i) => D.text(l.t, tx, ty - i * 2.2, 1.7, { layer: l.layer }));
       const sw = M.switches.get(id);
       swRows.push({ id, label: sw?.label || id, role: sw?.role || '', state: states[j], explicit: mode.sw?.[id] != null, branch: b.id });
@@ -509,7 +509,7 @@ export function modePage(M, mode, o = {}) {
   const lx = 14, ly = H - 16;
   paperD.text(tOut('Kapalı şalter'), lx + 8, ly, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly + 0.8, lx + 6, ly + 0.8, VIEW_COLORS.closed, ANTET_LAYER);
   paperD.text(tOut('Açık şalter'), lx + 8, ly - 3, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 2.2, lx + 6, ly - 2.2, VIEW_COLORS.open, ANTET_LAYER);
-  paperD.text('Enerjisiz', lx + 8, ly - 6, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 5.2, lx + 6, ly - 5.2, VIEW_COLORS.dead, ANTET_LAYER);
+  paperD.text(tOut('Enerjisiz'), lx + 8, ly - 6, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 5.2, lx + 6, ly - 5.2, VIEW_COLORS.dead, ANTET_LAYER);
   M.sources.forEach((sid, i) => { const y = ly - 9 - i * 3; paperD.line(lx, y + 0.8, lx + 6, y + 0.8, srcColor.get(sid), ANTET_LAYER); paperD.text(`${M.nodes.get(sid).name} beslemesi`, lx + 8, y, 1.8, { layer: ANTET_LAYER }); });
 
   for (const e of E) e._vcnet = `pg:${key}`;

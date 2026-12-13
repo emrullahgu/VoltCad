@@ -29,13 +29,13 @@ export const CALC_CODES = {
   'HARM.RES': { severity: 'warning', title: t('Paralel rezonans akım bulunan harmoniğe yakın'), clause: t('h_r = √(Xc/(X1 + XL)); ±%10 yakınlık proje kabulü'), fix: t('Reaktörlü (filtreli) kompanzasyon kullanın ya da kademe gücünü değiştirin') },
   'HARM.TRAFO': { severity: 'error', title: t('Trafo harmonik yük azaltma sınırı aşılıyor'), clause: 'IEEE C57.110 (Imax = √(PLL-R/(1 + FHL·PEC-R)))', fix: t('Daha büyük ya da K-faktörlü trafo seçin; harmonik akımlarını azaltın') },
   'HARM.INPUT': { severity: 'unchecked', title: t('Harmonik analizi yapılamadı'), clause: '', fix: t('HARMONIK diyaloğunda eksik / hatalı girdileri tamamlayın') },
-  'HARM.NOTE': { severity: 'info', title: 'Harmonik analizi notu', clause: '', fix: null },
+  'HARM.NOTE': { severity: 'info', title: t('Harmonik analizi notu'), clause: '', fix: null },
   // ---- OG/AG koruma koordinasyonu (IEC 60255-151, IEC 60076-5)
   'PROT.CTI': { severity: 'error', title: t('Koordinasyon aralığı (CTI) sağlanmıyor'), clause: t('IEC 60255-151:2009 4.4.1.3 denklem (1); Δt = t_üst − t_alt ≥ CTI (proje kabulü)'), fix: t('Üst rölenin TMS / t> değerini büyütün (KORUMA → TMS öner) ya da alt cihazı hızlandırın') },
   'PROT.INRUSH': { severity: 'error', title: t('OG koruması mıknatıslanma ani akımında açıyor'), clause: t('Mıknatıslanma ani akımı noktası (proje kabulü; üretici verisiyle değiştirin)'), fix: t('OG koruma ani/sabit zaman kademesini mıknatıslanma noktasının üstüne alın') },
   'PROT.WITHSTAND': { severity: 'error', title: t('Trafo ısıl dayanım noktası korunmuyor'), clause: 'IEC 60076-5:2006 4.1.2–4.1.3 (I = U/(√3·(Zt+Zs)), 2 s)', fix: t('OG korumasının ayarını ısıl dayanım süresinden önce açacak şekilde düşürün') },
-  'PROT.INPUT': { severity: 'unchecked', title: 'Koruma koordinasyonu girdisi eksik', clause: '', fix: t('KORUMA düzenleyicisinde eksik cihaz verilerini girin') },
-  'PROT.NOTE': { severity: 'info', title: 'Koruma koordinasyonu notu', clause: '', fix: null },
+  'PROT.INPUT': { severity: 'unchecked', title: t('Koruma koordinasyonu girdisi eksik'), clause: '', fix: t('KORUMA düzenleyicisinde eksik cihaz verilerini girin') },
+  'PROT.NOTE': { severity: 'info', title: t('Koruma koordinasyonu notu'), clause: '', fix: null },
   // ---- yıldırımdan korunma (IEC 62305-3:2010 numaralandırması)
   'LPS.PLAN': { severity: 'error', title: t('Çatıda korunmayan alan var (yuvarlanan küre)'), clause: t('IEC 62305-3:2010 5.2.2, Tablo 2, Ek A (yuvarlanan küre)'), fix: t('Yakalama çubuğu ekleyin ya da çubuk yüksekliğini artırın (YKCUBUK, YKPLAN)') },
   'LPS.SECT': { severity: 'error', title: t('Kesitte küre yapıya değiyor'), clause: t('IEC 62305-3:2010 5.2.2, Tablo 2, Ek A (yuvarlanan küre)'), fix: t('Değme noktalarına yakalama ucu ekleyin (YKUC, YKKESIT)') },
@@ -79,11 +79,11 @@ export function harmFindings(r, { f = fmtH, report = false } = {}) {
   if (rs?.near?.length) out.push(mk('HARM.RES', i18n.t('Harmonik: paralel rezonans h_r = {v1} — {near}. harmoniğe yakın', { v1: f(rs.hr, 2), near: rs.near.join(', ') }), 'res', { data: { hr: rs.hr, near: [...rs.near] } }));
   const t = r.tr || {};
   if (t.Imax != null && Number.isFinite(t.Imax) && t.ok === false) out.push(mk('HARM.TRAFO', i18n.t('Harmonik: trafo yükü Irms/IR = {v1} > Imax = {v2} pu (IEEE C57.110)', { v1: f(t.loadPu, 2), v2: f(t.Imax, 2) }), 'trafo', { data: { loadPu: t.loadPu, Imax: t.Imax } }));
-  if (ie.cls && !ie.tddOk) out.push(mk('HARM.TDD', `Harmonik: TDD = %${f(r.TDD, 2)} > %${f(ie.cls.tdd, 1)} (IEEE 519)`, 'tdd', { data: { TDD: r.TDD, lim: ie.cls.tdd } }));
+  if (ie.cls && !ie.tddOk) out.push(mk('HARM.TDD', i18n.t('Harmonik: TDD = %{v1} > %{v2} (IEEE 519)', { v1: f(r.TDD, 2), v2: f(ie.cls.tdd, 1) }), 'tdd', { data: { TDD: r.TDD, lim: ie.cls.tdd } }));
   if (ie.cls && !ie.indIok) out.push(mk('HARM.IH', i18n.t('Harmonik: {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { badI: ie.badI.join(', ') }), 'ih', { data: { h: [...ie.badI] } }));
-  if (ie.vlim && !ie.thdvOk) out.push(mk('HARM.THDV', `Harmonik: THDv = %${f(r.THDv, 2)} > %${f(ie.vlim.thd, 1)} (IEEE 519)`, 'thdv', { data: { THDv: r.THDv, lim: ie.vlim.thd } }));
+  if (ie.vlim && !ie.thdvOk) out.push(mk('HARM.THDV', i18n.t('Harmonik: THDv = %{v1} > %{v2} (IEEE 519)', { v1: f(r.THDv, 2), v2: f(ie.vlim.thd, 1) }), 'thdv', { data: { THDv: r.THDv, lim: ie.vlim.thd } }));
   if (ie.vlim && !ie.indVok) out.push(mk('HARM.VH', i18n.t('Harmonik: {badV}. gerilim harmonikleri IEEE 519 sınırını aşıyor', { badV: ie.badV.join(', ') }), 'vh', { data: { h: [...ie.badV] } }));
-  if (!report) for (const w of r.warnings || []) out.push(mk('HARM.NOTE', `Harmonik: ${w}`, `note:${w}`));
+  if (!report) for (const w of r.warnings || []) out.push(mk('HARM.NOTE', i18n.t('Harmonik: {w}', { w }), `note:${w}`));
   return out;
 }
 
@@ -108,9 +108,9 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
     out.push(mk(code, i18n.t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
   if (!report) {
-    for (const e of coord.errors || []) out.push(mk('PROT.INPUT', `Koruma koordinasyonu: ${e}`, `err:${e}`));
-    for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', `Koruma koordinasyonu: ${t.error}`, `tr:${idOf(t.tr)}:err`));
-    for (const w of coord.warns || []) out.push(mk('PROT.NOTE', `Koruma koordinasyonu: ${w}`, `warn:${w}`));
+    for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
+    for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));
+    for (const w of coord.warns || []) out.push(mk('PROT.NOTE', i18n.t('Koruma koordinasyonu: {v1}', { v1: w }), `warn:${w}`));
   }
   return out;
 }

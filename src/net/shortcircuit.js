@@ -109,7 +109,7 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
   }
   if (kind === 'mvtrafo' || kind === 'trafo') {
     const T = transformerZ({ Sr: p.Sr, uk: p.uk, Pk: p.Pk, Ur: U, cmax });
-    if (!T) return { type: null, error: 'trafo Sr / uk girilmedi' };
+    if (!T) return { type: null, error: t('trafo Sr / uk girilmedi') };
     // KT en küçük akımda uygulanmaz (mevcut sourceLoopZ kabulü). Tipik trafoda KT > 1 olduğundan bu, en küçük akımı ~%1
     // BÜYÜK verir (güvenli taraf DEĞİL, küçük sapma) — docs/features/sc2.md "En büyük / en küçük durum".
     const K = kase === 'max' ? T.KT : 1;
@@ -129,7 +129,7 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
   }
   if (CONV.has(kind)) {
     const C = converterSource({ Sr: p.Sr, Ur: U, Ilimit: p.Ilimit, Ilimit1: sc.Ilimit1 });
-    if (!C) return { type: null, error: 'evirici Sr girilmedi' };
+    if (!C) return { type: null, error: t('evirici Sr girilmedi') };
     return { type: 'i', Ilim: C.Ilim, Ilim1: C.Ilim1, U, Ir: C.Ir, note: t('akım sınırlı {v1}·Ir (ürün / kullanıcı verisi)', { v1: (C.Ilim / C.Ir).toLocaleString(numLocale(), { maximumFractionDigits: 2 }) }) };
   }
   return { type: null, error: t('bilinmeyen kaynak türü {kind}', { kind }) };
@@ -336,7 +336,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
           }
           r.Ith = hasV ? ithOf(r.Ik3, r.kappa, S.Tk, { f: S.f }) : r.Ik3;
           r.radial = radial;
-          r.method = !hasV ? 'evirici' : radial ? t('tek beslemeli') : S.method;
+          r.method = !hasV ? t('evirici') : radial ? t('tek beslemeli') : S.method;
         }
         groupRes.set(g, r);
       }
@@ -464,10 +464,10 @@ export function scCsv(M, R = scAnalyze(M)) {
   const mn = (id) => (id == null ? '' : R.modes.find((m) => m.id === id)?.name || id);
   const mohm = (z, k) => (z ? nf(z[k] * 1000, 3) : '');
   const rows = [[tOut('Kısa devre hesabı — IEC 60909-0:2016 (eşdeğer gerilim kaynağı yöntemi, Z-bus)')], []];
-  rows.push(['AYARLAR'], [tOut('Gerilim katsayısı'), `AG +%${S.tol} tolerans: cmax ${S.tol === 6 ? '1,05' : '1,10'}, cmin 0,95 (${SC_CLAUSE.c})`],
+  rows.push([tOut('AYARLAR')], [tOut('Gerilim katsayısı'), tOut('AG +%{tol} tolerans: cmax {cmax}, cmin {cmin} ({clause})', { tol: S.tol, cmax: nf(S.tol === 6 ? 1.05 : 1.1, 2), cmin: nf(0.95, 2), clause: SC_CLAUSE.c })],
     [tOut('İletken sıcaklığı'), tOut('en büyük akım 20 °C, en küçük akım {thetaE} °C (R = R20·[1 + 0,004·(θ − 20)])', { thetaE: nf(S.thetaE, 1) })],
     [tOut('Darbe akımı (gözlü / çok kaynaklı)'), tOut('yöntem {method}{v1} ({ip})', { method: S.method, v1: S.method === 'C' ? ` (fc = ${S.f === 60 ? 24 : 20} Hz)` : ' (1,15·κ)', ip: SC_CLAUSE.ip })],
-    ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], [tOut('Motor katkısı'), { auto: tOut('otomatik (ΣIrM > %1·I"k ise)'), on: 'her zaman', off: tOut('hiç') }[S.motors]],
+    ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], [tOut('Motor katkısı'), { auto: tOut('otomatik (ΣIrM > %1·I"k ise)'), on: tOut('her zaman'), off: tOut('hiç') }[S.motors]],
     [tOut('Kablo X(0)/X(1)'), nf(S.x0ratio, 2)], [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')], []);
   rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Sistem'), 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', tOut('Ik sınırı A'), tOut('Not')]);
   for (const s of R.sources) {
@@ -475,15 +475,15 @@ export function scCsv(M, R = scAnalyze(M)) {
     if (!a.type) { rows.push([s.id, s.name, SOURCE_KINDS[s.kind] || s.kind, s.earthing, '', '', '', '', '', '', '', '', '', a.error]); continue; }
     rows.push([s.id, s.name, SOURCE_KINDS[s.kind] || s.kind, s.earthing, mohm(a.Z1, 'R'), mohm(a.Z1, 'X'), mohm(a.Z0, 'R'), mohm(a.Z0, 'X'), mohm(b.Z1, 'R'), mohm(b.Z1, 'X'), nf(a.KT ?? a.KG, 4), nf(a.Ir, 1), a.type === 'i' ? nf(a.Ilim, 1) : '', a.note]);
   }
-  rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tOut('Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', 'Belirleyici mod (max)', 'Belirleyici mod (min)', tOut('Not')]);
+  rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tOut('Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', tOut('Belirleyici mod (max)'), tOut('Belirleyici mod (min)'), tOut('Not')]);
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;
     rows.push([b.name, a?.sys || '', kAi(b.infinite, b.Ik3max), kAi(b.infinite, b.ipmax), nf(a?.kappa, 3), kAi(b.infinite, b.Ibmax), kAi(b.infinite, b.Ithmax), kAi(b.infinite, b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? tOut('sonsuz şebeke ({v1}): en büyük akımlar ∞, sonuç verilmedi', { v1: mn(b.Ik3maxMode) }) : n?.ik1Reason || '']);
   }
-  rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), 'Belirleyici mod (min)']);
+  rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)')]);
   for (const c of R.circuits) {
-    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), '', '', '', '', '', '', '', 'enerjisiz']); continue; }
+    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
     rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), kAi(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kAi(c.atBreaker?.infinite, c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
   }
   rows.push([], [tOut('MOD BAZINDA BARALAR')], [tOut('Mod'), tOut('Tür'), tOut('Bara'), 'I"k3 max kA', 'ip kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k1 min kA', tOut('Kaynak katkıları (I"k3 max)')]);
@@ -492,7 +492,7 @@ export function scCsv(M, R = scAnalyze(M)) {
     for (const b of R.buses) {
       const a = r.max.buses.get(b.id), n = r.min.buses.get(b.id);
       if (!a && !n) continue;
-      const contrib = (a?.contrib || []).map((x) => `${x.id === 'motors' ? 'motorlar' : M.nodes.get(x.id)?.name || x.id}: ${kA(x.I)} kA`).join(', ');
+      const contrib = (a?.contrib || []).map((x) => `${x.id === 'motors' ? tOut('motorlar') : M.nodes.get(x.id)?.name || x.id}: ${kA(x.I)} kA`).join(', ');
       rows.push([m.name, MODE_KINDS[m.kind] || m.kind, b.name, kA(a?.Ik3), kA(a?.ip), kA(a?.Ik1), kA(n?.Ik3), kA(n?.Ik1), contrib]);
     }
   }

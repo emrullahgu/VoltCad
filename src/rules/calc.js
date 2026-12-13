@@ -101,12 +101,12 @@ const rulesOf = (prefix, compute) => Object.entries(CALC_CODES).filter(([c]) => 
 }));
 
 export const HARM_PACK = {
-  id: 'harm', name: 'Harmonik analizi', version: '1', source: 'pq',
+  id: 'harm', name: t('Harmonik analizi'), version: '1', source: 'pq',
   desc: t('HARMONIK hesabının bulguları: IEEE 519-2022 TDD / THDv / bireysel sınırlar, paralel rezonans, IEEE C57.110 trafo yükü'),
   rules: rulesOf('HARM.', harmCtxFindings),
 };
 export const PROT_PACK = {
-  id: 'prot', name: 'OG/AG koruma koordinasyonu', version: '1', source: 'tcc',
+  id: 'prot', name: t('OG/AG koruma koordinasyonu'), version: '1', source: 'tcc',
   desc: t('KORUMA çalışmasının bulguları: CTI, trafo mıknatıslanma ve ısıl dayanım noktaları (IEC 60255-151, IEC 60076-5)'),
   rules: rulesOf('PROT.', protCtxFindings),
 };

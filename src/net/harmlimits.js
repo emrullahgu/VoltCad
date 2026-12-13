@@ -39,7 +39,7 @@ export function validateLimits(p) {
   const errors = [];
   if (!p || typeof p !== 'object') return { ok: false, errors: [t('Profil nesne değil')], profile: null };
   if (p.format !== LIMITS_FORMAT) errors.push(t('format "{LIMITS_FORMAT}" olmalı', { LIMITS_FORMAT }));
-  if (!/^[\w.-]{1,60}$/.test(String(p.id ?? ''))) errors.push('id: 1–60 karakter (harf, rakam, . _ -)');
+  if (!/^[\w.-]{1,60}$/.test(String(p.id ?? ''))) errors.push(t('id: 1–60 karakter (harf, rakam, . _ -)'));
   if (!PROFILE_KINDS[p.kind]) errors.push(`kind: ${Object.keys(PROFILE_KINDS).join(' | ')}`);
   if (!String(p.source ?? '').trim()) errors.push(t('source (kaynak ve tarih) zorunlu'));
   if (p.kind === 'ieee519') {
@@ -55,7 +55,7 @@ export function validateLimits(p) {
     }
   } else if (p.kind === 'capacitor-duty') {
     const d = p.duty || {};
-    if (!['Vrms', 'Vpeak', 'Irms', 'Q'].every((k) => num(d[k]) > 0)) errors.push('duty: {Vrms, Vpeak, Irms, Q} (% anma)');
+    if (!['Vrms', 'Vpeak', 'Irms', 'Q'].every((k) => num(d[k]) > 0)) errors.push(t('duty: {Vrms, Vpeak, Irms, Q} (% anma)'));
   }
   return { ok: !errors.length, errors, profile: errors.length ? null : p };
 }

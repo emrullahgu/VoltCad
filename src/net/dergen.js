@@ -222,7 +222,7 @@ export function runCase(M, mode, kase, { st = normalizeDg({}), lf = normalizeLfS
     if (cfg.cable?.L && cfg.cable?.S) {
       const bid = (M.adj.get(n.id) || []).find((x) => M.branches.get(x)?.kind === 'incomer');
       const i = net.branches.findIndex((b) => b.id === bid);
-      if (i >= 0) { const z = cableImpedance(cfg.cable, { ...zc, x: X_DEFAULT }); if (z.ok) net.branches[i] = { ...net.branches[i], Z: z.Z, Zn: z.Zn, meta: { ...(net.branches[i].meta || {}), cable: `evirici kablosu ${nf(cfg.cable.L, 0)} m ${nf(cfg.cable.S, 1)} mm²`, L: cfg.cable.L, S: cfg.cable.S } }; }
+      if (i >= 0) { const z = cableImpedance(cfg.cable, { ...zc, x: X_DEFAULT }); if (z.ok) net.branches[i] = { ...net.branches[i], Z: z.Z, Zn: z.Zn, meta: { ...(net.branches[i].meta || {}), cable: t('evirici kablosu {L} m {S} mm²', { L: nf(cfg.cable.L, 0), S: nf(cfg.cable.S, 1) }), L: cfg.cable.L, S: cfg.cable.S } }; }
     }
     const q = injection(n, cfg, kase);
     inj.set(n.id, q);

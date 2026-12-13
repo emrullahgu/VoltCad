@@ -24,7 +24,7 @@ export function findingsFor(ctx) {
 }
 
 export const PLC_PACK = {
-  id: 'plc', name: 'PLC atama listesi', version: '1', source: 'plc',
+  id: 'plc', name: t('PLC atama listesi'), version: '1', source: 'plc',
   desc: t('PLC kanal adresleri (çift adres, aralık çakışması), veri tipi / yön uyuşmazlığı, sinyal türü, IEC 61131-3 tanımlayıcıları, yedek oranı, atanmamış kanal ve cihazlar'),
   rules: Object.values(CODES).map((C) => ({
     code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: C.clause, fix: C.fix, fixCmd: C.fixCmd || null,

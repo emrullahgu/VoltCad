@@ -21,7 +21,7 @@ export const PV_CODES = {
   'PV.REV': { severity: 'warning', title: t('String aşırı akım (ters akım) koruması gerekli'), clause: REFS.ocpr, fix: t('String sigortası (gPV) öngörün ya da paralel string sayısını azaltın (DC koruma: Dalga 2e-7)') },
   'PV.DCAC': { severity: 'warning', title: t('DC/AC oranı hedef aralık dışında'), clause: REFS.dcac, fix: t('Modül sayısını ya da evirici gücünü değiştirin') },
   'PV.PDC': { severity: 'warning', title: t('Evirici en büyük DC gücü aşıldı'), clause: REFS.mppt, fix: t('Evirici başına modül sayısını azaltın') },
-  'PV.KI': { severity: 'warning', title: t('K_I 1,25\'ten küçük girildi'), clause: REFS.iscmax, fix: 'K_I ≥ 1,25 girin' },
+  'PV.KI': { severity: 'warning', title: t('K_I 1,25\'ten küçük girildi'), clause: REFS.iscmax, fix: t('K_I ≥ 1,25 girin') },
 };
 
 const clone = (o) => { try { return structuredClone(o); } catch { return JSON.parse(JSON.stringify(o)); } };

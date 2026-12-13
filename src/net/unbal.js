@@ -543,21 +543,21 @@ const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(
 export function unbalCsv(U) {
   const S = U.S;
   const rows = [[tOut('VoltCAD dengesiz yük akışı (abc)'), U.mode?.name || '', S.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: S.iterations }) : tOut('YAKINSAMADI')], []];
-  rows.push([tOut('Düğüm'), 'Fazlar', 'Ua V', '∠a °', 'Ub V', '∠b °', 'Uc V', '∠c °', 'Ua pu', 'Ub pu', 'Uc pu', 'Uab V', 'Ubc V', 'Uca V', 'VUF %', 'V0 V', 'Vn V']);
+  rows.push([tOut('Düğüm'), tOut('Fazlar'), 'Ua V', '∠a °', 'Ub V', '∠b °', 'Uc V', '∠c °', 'Ua pu', 'Ub pu', 'Uc pu', 'Uab V', 'Ubc V', 'Uca V', 'VUF %', 'V0 V', 'Vn V']);
   for (const n of S.nodes.values()) {
-    if (!n.energized) { rows.push([n.name, 'enerjisiz']); continue; }
+    if (!n.energized) { rows.push([n.name, tOut('enerjisiz')]); continue; }
     rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
   }
   rows.push([]);
-  rows.push([tOut('Dal'), tOut('Tür'), 'Fazlar', 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
+  rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
   for (const b of S.branches.values()) rows.push([b.name, b.kind, b.phases || '', fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.Ires, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P / 1e3, 4)]);
   rows.push([]);
   rows.push([tOut('Yük'), tOut('Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
   for (const l of S.loads.values()) rows.push([l.meta?.name || l.id, `${l.conn}${l.wiring ? ' ' + l.wiring : ''}`, l.model || '', fx(l.Umin, 1), fx(l.puMin, 4), fx(l.P, 3), fx(l.Q, 3), fx(l.In, 2)]);
   rows.push([]);
   const t = S.totals;
-  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), `Pkaynak ${fx(t.Psrc, 3)} kW`]);
-  for (const i of U.issues || []) rows.push(['Bulgu', i.severity, i.text]);
+  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
+  for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 

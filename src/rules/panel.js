@@ -40,7 +40,7 @@ export default {
       code: 'PNL.ICN', scope: 'panel', severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'),
       fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın'),
       check: (t) => (t.res.Ik3 > 0 && !(+t.pn.Icn >= t.res.Ik3)
-        ? { message: `Kesme kapasitesi: Ik3 ${nf(t.res.Ik3, 2)} kA > Icn ${nf(t.pn.Icn || 0, 1)} kA${t.res.ik3Auto ? ' (Ik3 IEC 60909 zincirinden)' : ''}` } : null),
+        ? { message: i18n.t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(t.res.Ik3, 2), Icn: nf(t.pn.Icn || 0, 1), v1: t.res.ik3Auto ? i18n.t(' (Ik3 IEC 60909 zincirinden)') : '' }) } : null),
     },
     {
       code: 'PNL.MAINSEL', scope: 'panel', severity: 'info', clause: SEL_CLAUSE,
