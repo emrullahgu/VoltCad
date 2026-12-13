@@ -122,8 +122,11 @@ function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer
  */
 function writeAtomic(fsx, file, text) {
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`;
-  fsx.writeFileSync(tmp, text, { flag: 'wx' });
+  let ours = true;
   try {
+    // "wx" EEXIST dışında (ENOSPC, EIO, ağ kesintisi…) başarısız olursa dosya oluşmuş olabilir; rastgele adlı geçici dosya
+    // yalnız EEXIST'te başkasınındır — o durumda silinmez, diğer her hatada aşağıda silinir
+    try { fsx.writeFileSync(tmp, text, { flag: 'wx' }); } catch (e) { if (e && e.code === 'EEXIST') ours = false; throw e; }
     for (let i = 0; ; i++) {
       try { fsx.renameSync(tmp, file); return; } catch (e) {
         if (i >= 3 || !e || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
@@ -131,7 +134,7 @@ function writeAtomic(fsx, file, text) {
       }
     }
   } catch (e) {
-    try { fsx.unlinkSync(tmp); } catch { /* yok */ }
+    if (ours) { try { fsx.unlinkSync(tmp); } catch { /* yok */ } }
     throw e;
   }
 }
@@ -139,19 +142,31 @@ function writeAtomic(fsx, file, text) {
 // ---------- Kilit üzerinde süreçler arası kısa karşılıklı dışlama ----------
 // Kilit dosyasını okuyup sonra ayrı bir işlemle değiştiren/silen her şey (devralma, yeniden alma, kalp atışı, bırakma,
 // korumalı kaydetme) aynı çizimin "<çizim>.vclock.lck" dosyasını "wx" ile (atomik "yoksa oluştur") alarak sıraya girer;
-// böylece okuma ile değişiklik arasına başka bir VoltCAD süreci giremez (Windows/macOS/Linux'ta aynı). Dosya yalnız
-// milisaniyeler boyunca tutulur; kullanıcıya soru sorulurken TUTULMAZ.
+// böylece okuma ile değişiklik arasına başka bir VoltCAD süreci giremez (Windows/macOS/Linux'ta aynı). Kilit işlemlerinde
+// dosya milisaniyeler, korumalı kaydetmede çizim yazılırken (büyük dosya / ağ sürücüsünde saniyeler) tutulur; kullanıcıya
+// soru sorulurken TUTULMAZ. Çökmüş sahipten kalan dışlama dosyası kırılır: aynı makinede sahibi süreç kapalıysa hemen;
+// değişiklik tarihi MUTEX_MTIME_STALE_MS'den eskiyse ilk görüşte; aynı belirteç MUTEX_STALE_MS boyunca (kendi saatimizle,
+// çağrılar arasında da) değişmeden görüldüyse.
 const MUTEX_EXT = '.lck';
 const MUTEX_WAIT_MS = 2000;   // meşgulse en çok bu kadar beklenir, sonra 'EBUSY'
-const MUTEX_STALE_MS = 10000; // aynı belirteçle bu kadar süre (KENDİ saatimizle) değişmeden görülen kilit çökmüş sahibindir
+const MUTEX_STALE_MS = 60000; // aynı belirteçle bu kadar süre (KENDİ saatimizle) değişmeden görülen dışlama çökmüş sahibindir
+const MUTEX_MTIME_STALE_MS = 5 * 60 * 1000; // değişiklik tarihi bundan eskiyse bayat (makineler arası saat farkı payıyla)
+const MUTEX_DENIED_MS = 250;  // "wx" EPERM/EACCES/EBUSY (Windows: silinmek üzere olan dosya) bu kadar yeniden denenir
 const mutexPathFor = (p) => lockPathFor(p) + MUTEX_EXT;
 const mutexSeen = new Map();  // mutex yolu → {token, since}: saat farkından etkilenmeyen bayatlık gözlemi
+const HOST = (() => { try { return require('node:os').hostname(); } catch { return ''; } })();
+
+/** Belirteç bu makinedeki, artık çalışmayan bir sürecin mi ("pid.rastgele.zaman@makine") */
+function mutexOwnerDead(token, alive) {
+  const m = /^(\d+)\.[0-9a-z]+\.\d+@(.+)$/.exec(String(token || ''));
+  return !!m && !!HOST && sameText(m[2], HOST) && !alive(Number(m[1]));
+}
 
 function tryBreakMutex(fsx, mp, token) {
   const aside = `${mp}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.old`;
   try { fsx.renameSync(mp, aside); } catch { return; } // başkası kırdı ya da sahibi bıraktı
   let got = null;
-  try { got = fsx.readFileSync(aside, 'utf8'); } catch { /* yok */ }
+  try { got = fsx.readFileSync(aside, 'utf8'); } catch { /* yok (ör. hedefi olmayan bağlantı) */ }
   // arada sahibi bırakıp başkası yenisini aldıysa onunkini geri koy ("yoksa oluştur" anlamında: link var olanı ezmez)
   if (got !== token) { try { fsx.linkSync(aside, mp); } catch { /* yok */ } }
   try { fsx.unlinkSync(aside); } catch { /* yok */ }
@@ -159,26 +174,42 @@ function tryBreakMutex(fsx, mp, token) {
 
 /**
  * fn'i çizimin karşılıklı dışlama dosyası tutulurken çalıştırır. Dönüş {ok:true, value} | {ok:false, error}.
- * fn istisna fırlatırsa dışlama bırakılır ve istisna yukarı iletilir.
+ * fn istisna fırlatırsa dışlama bırakılır ve istisna yukarı iletilir. Hiçbir yol beklemesiz dönmez: en çok waitMs sonra
+ * 'EBUSY' (ör. okunamayan ya da hedefi olmayan bağlantı olan .lck sonsuz döngüye sokmaz).
  */
-function withMutex(fsx, filePath, fn, { waitMs = MUTEX_WAIT_MS, staleMs = MUTEX_STALE_MS, now = () => Date.now() } = {}) {
+function withMutex(fsx, filePath, fn, { waitMs = MUTEX_WAIT_MS, staleMs = MUTEX_STALE_MS, mtimeStaleMs = MUTEX_MTIME_STALE_MS, now = () => Date.now(), alive = pidAlive } = {}) {
   const mp = mutexPathFor(filePath);
-  const mine = `${process.pid}.${Math.random().toString(36).slice(2)}.${Date.now()}`;
+  const mine = `${process.pid}.${Math.random().toString(36).slice(2)}.${Date.now()}@${HOST}`;
   const deadline = Date.now() + waitMs;
+  let deniedSince = 0;
   for (;;) {
-    try { fsx.writeFileSync(mp, mine, { flag: 'wx' }); break; } catch (e) {
-      if (!e || e.code !== 'EEXIST') return { ok: false, error: errCode(e) };
-    }
-    let token = null;
-    try { token = fsx.readFileSync(mp, 'utf8'); } catch (e) { if (e && e.code === 'ENOENT') continue; }
-    if (token != null) {
-      const t = now(), prev = mutexSeen.get(mp);
-      if (!prev || prev.token !== token) mutexSeen.set(mp, { token, since: t });
-      else if (t - prev.since >= staleMs) { mutexSeen.delete(mp); tryBreakMutex(fsx, mp, token); continue; }
-      while (mutexSeen.size > 256) mutexSeen.delete(mutexSeen.keys().next().value);
-    }
-    if (Date.now() >= deadline) return { ok: false, error: 'EBUSY' };
-    sleepSync(10);
+    let code;
+    try { fsx.writeFileSync(mp, mine, { flag: 'wx' }); break; } catch (e) { code = e && e.code; }
+    if (code === 'EEXIST') {
+      deniedSince = 0;
+      let token = null, stale = false;
+      try { token = fsx.readFileSync(mp, 'utf8'); } catch { /* arada bırakıldı, okunamıyor ya da bağlantı: aşağıda beklenir */ }
+      let mtime = NaN;
+      try { mtime = fsx.lstatSync(mp).mtimeMs; } catch { /* yok */ }
+      if (Number.isFinite(mtime) && Date.now() - mtime >= mtimeStaleMs) stale = true;
+      else if (token != null) {
+        if (mutexOwnerDead(token, alive)) stale = true;
+        else {
+          const t = now(), prev = mutexSeen.get(mp);
+          if (!prev || prev.token !== token) mutexSeen.set(mp, { token, since: t });
+          else if (t - prev.since >= staleMs) stale = true;
+          while (mutexSeen.size > 256) mutexSeen.delete(mutexSeen.keys().next().value);
+        }
+      }
+      if (stale) { mutexSeen.delete(mp); tryBreakMutex(fsx, mp, token); } // kırılamadıysa da beklenir (boş dönmez)
+    } else if (code === 'EPERM' || code === 'EACCES' || code === 'EBUSY') {
+      // Windows'ta sahibi sildiği an başka biri dosyayı okuyorsa dosya "silinmek üzere" kalır ve "wx" EPERM verir: kısa
+      // süre yeniden denenir. Kalıcı erişim hatası (salt okunur klasör) uzun bekletmeden bildirilir.
+      if (!deniedSince) deniedSince = Date.now();
+      else if (Date.now() - deniedSince >= MUTEX_DENIED_MS) return { ok: false, error: code };
+    } else return { ok: false, error: code || 'hata' };
+    if (Date.now() >= deadline) return { ok: false, error: code === 'EEXIST' ? 'EBUSY' : code };
+    sleepSync(code === 'EEXIST' ? 10 : 5);
   }
   mutexSeen.delete(mp);
   try { return { ok: true, value: fn() }; } finally {

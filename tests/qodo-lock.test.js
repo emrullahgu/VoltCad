@@ -203,3 +203,64 @@ test('6: geçici dosya yalnız yoksa oluşturulur ("wx")', () => {
   assert.equal(flags.length, 1); assert.match(flags[0][0], /\.tmp$/); assert.equal(flags[0][1], 'wx');
   assert.equal(fs.readFileSync(lp, 'utf8'), 'x');
 });
+
+// ---------- İnceleme düzeltmeleri: dışlama hiçbir durumda sonsuz dönmez, Windows EPERM yarışı, geçici dosya artığı ----------
+const err = (code) => Object.assign(new Error(code), { code });
+
+test('3: .lck "wx" ile EEXIST verip okunurken ENOENT veriyorsa (hedefi olmayan bağlantı) dışlama sonsuza dek dönmez', () => {
+  const dwg = path.join(tmpDir(), 'pano.dxf');
+  const mp = V.mutexPathFor(dwg);
+  let reads = 0;
+  const F = {
+    ...fs,
+    writeFileSync: (p, d, o) => { if (String(p) === mp) throw err('EEXIST'); return fs.writeFileSync(p, d, o); },
+    readFileSync: (p, ...r) => { if (String(p) === mp) { reads++; throw err('ENOENT'); } return fs.readFileSync(p, ...r); },
+  };
+  const t0 = Date.now();
+  assert.deepEqual(V.withMutex(F, dwg, () => 1, { waitMs: 80 }), { ok: false, error: 'EBUSY' });
+  assert.ok(Date.now() - t0 < 2000);
+  assert.ok(reads < 100, `boş dönmemeli (okuma sayısı ${reads})`);
+});
+
+test('3: "wx" kısa süreli EPERM verirse (Windows: silinmek üzere olan .lck) yeniden denenir; kalıcıysa kısa sürede hata', () => {
+  const dwg = path.join(tmpDir(), 'pano.dxf'); fs.writeFileSync(dwg, 'X');
+  const mp = V.mutexPathFor(dwg);
+  let n = 0;
+  const flaky = { ...fs, writeFileSync: (p, d, o) => { if (String(p) === mp && n++ < 3) throw err('EPERM'); return fs.writeFileSync(p, d, o); } };
+  assert.deepEqual(V.withMutex(flaky, dwg, () => 'tamam'), { ok: true, value: 'tamam' });
+  assert.equal(fs.existsSync(mp), false);
+  const denied = { ...fs, writeFileSync: (p, d, o) => { if (String(p) === mp) throw err('EACCES'); return fs.writeFileSync(p, d, o); } };
+  const t0 = Date.now();
+  assert.deepEqual(V.withMutex(denied, dwg, () => 1), { ok: false, error: 'EACCES' }); // salt okunur klasör: 2 sn bekletmez
+  assert.ok(Date.now() - t0 < 1500);
+});
+
+test('3: çökmüş sahipten kalan .lck aynı çağrıda kırılır (aynı makinede süreç kapalı ya da değişiklik tarihi eski)', () => {
+  const dwg = path.join(tmpDir(), 'pano.dxf'); fs.writeFileSync(dwg, 'X');
+  const mp = V.mutexPathFor(dwg);
+  // bu makinede çalışmayan süreç
+  fs.writeFileSync(mp, `999999.abc123.${Date.now()}@${os.hostname()}`);
+  assert.equal(V.acquire(fs, dwg, ME, { mutex: { alive: () => false } }).status, 'acquired');
+  assert.equal(fs.existsSync(mp), false);
+  // başka makinenin taze dışlaması: kırılmaz (sahibi yazıyor olabilir)
+  fs.writeFileSync(mp, `999999.abc123.${Date.now()}@BASKA-MAKINE`);
+  assert.equal(V.release(fs, dwg, ME, { mutex: { waitMs: 40, alive: () => false } }), false);
+  assert.ok(fs.existsSync(mp));
+  // değişiklik tarihi eski: ilk görüşte kırılır
+  const old = new Date(Date.now() - 10 * 60 * 1000);
+  fs.utimesSync(mp, old, old);
+  assert.equal(V.release(fs, dwg, ME, { mutex: { waitMs: 40 } }), true);
+  assert.deepEqual(fs.readdirSync(path.dirname(dwg)).sort(), ['pano.dxf']);
+});
+
+test('6: geçici dosya yazımı yarıda kalırsa (ENOSPC) geçici dosya silinir; EEXIST ise başkasınındır, dokunulmaz', () => {
+  const dir = tmpDir();
+  const lp = path.join(dir, 'a.dxf.vclock');
+  const half = { ...fs, writeFileSync: (p, d, o) => { if (String(p).endsWith('.tmp')) { fs.writeFileSync(p, 'yar', o); throw err('ENOSPC'); } return fs.writeFileSync(p, d, o); } };
+  assert.throws(() => V.writeAtomic(half, lp, 'x'), /ENOSPC/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  const taken = { ...fs, writeFileSync: (p, d, o) => { if (String(p).endsWith('.tmp')) { fs.writeFileSync(p, 'baskasi'); throw err('EEXIST'); } return fs.writeFileSync(p, d, o); } };
+  assert.throws(() => V.writeAtomic(taken, lp, 'x'), /EEXIST/);
+  const left = fs.readdirSync(dir);
+  assert.equal(left.length, 1); assert.equal(fs.readFileSync(path.join(dir, left[0]), 'utf8'), 'baskasi');
+});
