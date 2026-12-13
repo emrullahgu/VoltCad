@@ -4,6 +4,7 @@
 import { lwValue } from './geometry.js';
 import { isLinux } from './platform.js';
 import { nfc, baseName as fileBaseName } from './filename.js';
+import { t, numLocale } from './i18n.js';
 
 /** Kilitlenen / izlenen çizim türleri */
 export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
@@ -51,17 +52,17 @@ export function fmtBytes(n) {
   if (!Number.isFinite(n) || n < 0) return '?';
   if (n < 1024) return `${n} B`;
   const [v, u] = n < 1048576 ? [n / 1024, 'KB'] : [n / 1048576, 'MB'];
-  return `${v.toFixed(v < 10 ? 2 : 1).replace('.', ',')} ${u}`;
+  return `${v.toLocaleString(numLocale(), { minimumFractionDigits: v < 10 ? 2 : 1, maximumFractionDigits: v < 10 ? 2 : 1 })} ${u}`;
 }
-const statText = (s) => (s ? `${fmtTime(s.mtimeMs)}, ${fmtBytes(s.size)}` : 'yok');
+const statText = (s) => (s ? `${fmtTime(s.mtimeMs)}, ${fmtBytes(s.size)}` : t('yok'));
 
 /** Durum çubuğu rozeti: {text, cls, title} ya da null (gösterme) */
 export function badgeModel(S) {
   if (!S || !S.path) return null;
   const name = baseName(S.path);
-  if (S.mode === 'held') return { text: 'KİLİT', cls: 'held', title: `${name} sizin adınıza kilitli (başkaları salt okunur açar). Ayrıntı: DOSYAKILIDI` };
-  if (S.mode === 'readonly') return { text: 'SALT OKUNUR', cls: 'ro', title: `${name} başka biri tarafından düzenleniyor: ${S.desc || 'bilinmiyor'}. Kaydederken farklı bir ad istenir. Ayrıntı: DOSYAKILIDI` };
-  if (S.mode === 'error') return { text: 'KİLİTSİZ', cls: 'off', title: `${name} için kilit dosyası yazılamadı (${S.error || 'hata'}); klasör yazmaya kapalı olabilir. Başkaları dosyanın açık olduğunu göremez.` };
+  if (S.mode === 'held') return { text: t('KİLİT'), cls: 'held', title: t('{name} sizin adınıza kilitli (başkaları salt okunur açar). Ayrıntı: DOSYAKILIDI', { name }) };
+  if (S.mode === 'readonly') return { text: t('SALT OKUNUR'), cls: 'ro', title: t('{name} başka biri tarafından düzenleniyor: {desc}. Kaydederken farklı bir ad istenir. Ayrıntı: DOSYAKILIDI', { name, desc: S.desc || t('bilinmiyor') }) };
+  if (S.mode === 'error') return { text: t('KİLİTSİZ'), cls: 'off', title: t('{name} için kilit dosyası yazılamadı ({err}); klasör yazmaya kapalı olabilir. Başkaları dosyanın açık olduğunu göremez.', { name, err: S.error || t('hata') }) };
   return null;
 }
 
@@ -71,20 +72,20 @@ export function badgeModel(S) {
  */
 export function lockPrompt(res, name) {
   if (res.state === 'stale') {
-    const why = { 'zaman aşımı': 'kilit sahibinin programı uzun süredir yanıt vermiyor (ağ kopmuş ya da bilgisayar kapanmış olabilir; bilgisayarların saatleri farklıysa hâlâ çalışıyor da olabilir)', 'süreç kapalı': 'kilidi tutan program bu bilgisayarda artık çalışmıyor', bozuk: 'kilit dosyası okunamıyor' }[res.reason] || 'kilit geçersiz görünüyor';
+    const why = { 'zaman aşımı': t('kilit sahibinin programı uzun süredir yanıt vermiyor (ağ kopmuş ya da bilgisayar kapanmış olabilir; bilgisayarların saatleri farklıysa hâlâ çalışıyor da olabilir)'), 'süreç kapalı': t('kilidi tutan program bu bilgisayarda artık çalışmıyor'), bozuk: t('kilit dosyası okunamıyor') }[res.reason] || t('kilit geçersiz görünüyor');
     return {
-      title: 'Bayat dosya kilidi',
-      text: [`${name} için eski bir kilit bulundu: ${res.desc || 'bilinmiyor'}.`, `Kilit bayat görünüyor: ${why}.`, 'Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.'],
+      title: t('Bayat dosya kilidi'),
+      text: [t('{name} için eski bir kilit bulundu: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Kilit bayat görünüyor: {why}.', { why }), t('Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.')],
       // zaman aşımı kesin değildir (saat farkı): varsayılan güvenli seçenek; süreç kapalı / bozuk kilitte devral
       choices: res.reason === 'zaman aşımı' && !res.own
-        ? [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: 'Salt okunur aç', primary: true }]
-        : [{ key: 'readonly', label: 'Salt okunur aç' }, { key: 'takeover', label: 'Kilidi devral', primary: true }],
+        ? [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }]
+        : [{ key: 'readonly', label: t('Salt okunur aç') }, { key: 'takeover', label: 'Kilidi devral', primary: true }],
     };
   }
   return {
-    title: 'Dosya kullanımda',
-    text: [`${name} şu anda düzenleniyor: ${res.desc || 'bilinmiyor'}.`, 'Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.', 'Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.'],
-    choices: [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: 'Salt okunur aç', primary: true }],
+    title: t('Dosya kullanımda'),
+    text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.'), t('Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.')],
+    choices: [{ key: 'takeover', label: 'Kilidi devral' }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }],
   };
 }
 
@@ -92,19 +93,19 @@ export function lockPrompt(res, name) {
 export function changePrompt(ev, { name, dirty = false, readonly = false, desc = '' } = {}) {
   if (ev.kind === 'deleted') {
     return {
-      title: 'Dosya diskte bulunamıyor',
-      text: [`${name} silinmiş, taşınmış ya da yeniden adlandırılmış (bulut eşitlemesi sürüyor da olabilir).`, 'Çizim bellekte duruyor; kaybetmemek için Kaydet ile yeniden kaydedin. Dosya geri gelirse yeniden haber verilir.'],
-      choices: [{ key: 'keep', label: 'Tamam', primary: true }],
+      title: t('Dosya diskte bulunamıyor'),
+      text: [t('{name} silinmiş, taşınmış ya da yeniden adlandırılmış (bulut eşitlemesi sürüyor da olabilir).', { name }), t('Çizim bellekte duruyor; kaybetmemek için Kaydet ile yeniden kaydedin. Dosya geri gelirse yeniden haber verilir.')],
+      choices: [{ key: 'keep', label: t('Tamam'), primary: true }],
     };
   }
-  const text = [`${name} siz açtıktan sonra başka bir program, kullanıcı ya da bulut eşitlemesi (OneDrive, Dropbox…) tarafından değiştirildi.`,
-    `Diskte: ${statText(ev.stat)} — sizin bildiğiniz: ${statText(ev.known)}.`];
-  if (readonly && desc) text.push(`Dosya şu anda ${desc} tarafından düzenleniyor.`);
-  text.push(dirty ? 'Sizde kaydedilmemiş değişiklikler var: yeniden yüklerseniz kaybolur (ayrıca onay istenir). "Benimkini koru" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.'
-    : '"Yeniden yükle" diskteki son sürümü açar. "Benimkini koru" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.');
+  const text = [t('{name} siz açtıktan sonra başka bir program, kullanıcı ya da bulut eşitlemesi (OneDrive, Dropbox…) tarafından değiştirildi.', { name }),
+    t('Diskte: {disk} — sizin bildiğiniz: {known}.', { disk: statText(ev.stat), known: statText(ev.known) })];
+  if (readonly && desc) text.push(t('Dosya şu anda {desc} tarafından düzenleniyor.', { desc }));
+  text.push(dirty ? t('Sizde kaydedilmemiş değişiklikler var: yeniden yüklerseniz kaybolur (ayrıca onay istenir). "Benimkini koru" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.')
+    : t('"Yeniden yükle" diskteki son sürümü açar. "Benimkini koru" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.'));
   return {
-    title: 'Dosya dışarıda değiştirildi', text,
-    choices: [{ key: 'keep', label: 'Benimkini koru' }, { key: 'compare', label: 'Karşılaştır…' }, { key: 'reload', label: 'Yeniden yükle', primary: true }],
+    title: t('Dosya dışarıda değiştirildi'), text,
+    choices: [{ key: 'keep', label: 'Benimkini koru' }, { key: 'compare', label: t('Karşılaştır…') }, { key: 'reload', label: t('Yeniden yükle'), primary: true }],
   };
 }
 
@@ -206,8 +207,8 @@ export function diffEntities(mine, disk) {
 
 /** Karşılaştırma özeti (metin satırları) */
 export function diffSummary(d, { mineCount, diskCount } = {}) {
-  const lines = [`Bellekte ${mineCount ?? '?'} nesne, diskte ${diskCount ?? '?'} nesne; ${d.same} nesne aynı.`];
-  if (!d.onlyMine.length && !d.onlyDisk.length && !d.changed.length) { lines.push('Model alanında fark bulunmadı (değişiklik yalnız pafta, katman/blok tanımı ya da dosya biçiminde olabilir).'); return lines; }
-  lines.push(`Yalnız sizde: ${d.onlyMine.length} · Yalnız diskte: ${d.onlyDisk.length} · Değişmiş (aynı tutamaç): ${d.changed.length}`);
+  const lines = [t('Bellekte {mine} nesne, diskte {disk} nesne; {same} nesne aynı.', { mine: mineCount ?? '?', disk: diskCount ?? '?', same: d.same })];
+  if (!d.onlyMine.length && !d.onlyDisk.length && !d.changed.length) { lines.push(t('Model alanında fark bulunmadı (değişiklik yalnız pafta, katman/blok tanımı ya da dosya biçiminde olabilir).')); return lines; }
+  lines.push(t('Yalnız sizde: {mine} · Yalnız diskte: {disk} · Değişmiş (aynı tutamaç): {changed}', { mine: d.onlyMine.length, disk: d.onlyDisk.length, changed: d.changed.length }));
   return lines;
 }
