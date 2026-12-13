@@ -1638,5 +1638,6 @@
   "AC SPD Uc yetersiz": "AC SPD Uc inadequate",
   "K_I ≥ 1,25 girin": "Enter K_I ≥ 1.25",
   "TT sistemi: RA · IΔn > UL": "TT system: RA · IΔn > UL",
-  "FV stringinde ters kutup": "Reversed polarity in PV string"
+  "FV stringinde ters kutup": "Reversed polarity in PV string",
+  "UL 1561 K-faktörü / IEEE C57.110-2018 FHL": "UL 1561 K-factor / IEEE C57.110-2018 FHL"
 }

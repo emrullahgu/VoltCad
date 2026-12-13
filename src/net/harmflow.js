@@ -60,7 +60,7 @@ export const HF_REFS = {
   ieee519: t('IEEE 519-2022 5.1 Tablo 1 (gerilim), 5.2 Tablo 2 (akım, TDD)'),
   iec: t('IEC TR 61000-3-6:2008 (planlama seviyeleri, toplama yasası, aşama 2 emisyon tahsisi)'),
   ieee18: t('IEEE 18-2012 (kondansatör sürekli sınırları), IEEE 1531-2020 (filtre uygulama kılavuzu)'),
-  k: 'UL 1561 K-faktörü / IEEE C57.110-2018 FHL',
+  k: t('UL 1561 K-faktörü / IEEE C57.110-2018 FHL'),
 };
 
 /** Varsayılan ayarlar (değiştirilebilir; standart değeri değildir) */
