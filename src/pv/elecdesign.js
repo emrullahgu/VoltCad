@@ -132,6 +132,12 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   const add = (code, ok, severity, message, clause, g = null, extra = {}) => checks.push({ code, ok, severity: ok === true ? 'ok' : ok === null ? 'unchecked' : severity, message, clause, mppt: g?.mppt ?? null, ...extra });
   const stopt = { install: c.string.install, Tamb: c.string.Tamb, group: c.string.group, groupMode: c.string.groupMode, izOverride: c.izOverride, Tcond: c.string.Tcond };
   const mnopt = { install: c.main.install, Tamb: c.main.Tamb, group: c.main.group, groupMode: c.main.groupMode, izOverride: c.izOverride, Tcond: c.main.Tcond };
+  // STRING boyutlandırma hataları (Voc,maks, ISC, giriş sayısı, MPPT sayısı …) elektrik kararına taşınır; kablo / koruma
+  // hesapları yine yapılır. Ayrı kod (PVE.STRING): "pv" kural paketinde STRING paketiyle çift bulgu üretmez.
+  // PV.INPUTS hariç: giriş sayısı aşımını GESDC birleştirici kutu ile çözer (gerekirse PVE.BOX.NEED aşağıda).
+  for (const k of r.checks || []) {
+    if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS') add('PVE.STRING', false, 'error', `STRING denetimi (${k.code}): ${k.message}`, k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
+  }
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
     const g = { mppt: m.mppt, ns: m.ns, np: m.np };
