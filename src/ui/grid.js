@@ -17,7 +17,6 @@
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
 import { isMod, isModClick } from '../platform.js';
-import * as i18n from '../i18n.js';
 import { t, numLocale } from '../i18n.js';
 
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
@@ -78,35 +77,35 @@ export function numText(v, decimalComma = false, digits = null) {
  * @returns {{ok: true, value} | {ok: false, error: string}}
  */
 export function parseCell(col, input, row = null) {
-  const t = col?.type || 'text';
+  const ty = col?.type || 'text';
   let value;
-  if (t === 'num' || t === 'int') {
+  if (ty === 'num' || ty === 'int') {
     const n = typeof input === 'number' ? input : input == null ? null : parseNumber(input);
     if (n == null) {
-      if (!col.nullable) return { ok: false, error: i18n.t('{label}: sayı gerekli', { label: col.label || col.key }) };
+      if (!col.nullable) return { ok: false, error: t('{label}: sayı gerekli', { label: col.label || col.key }) };
       value = null;
     } else {
-      if (!Number.isFinite(n)) return { ok: false, error: i18n.t('{label}: geçersiz sayı "{input}"', { label: col.label || col.key, input }) };
-      if (t === 'int' && !Number.isInteger(n)) return { ok: false, error: i18n.t('{label}: tam sayı gerekli', { label: col.label || col.key }) };
-      if (col.min != null && n < col.min) return { ok: false, error: i18n.t('{label}: en az {min}', { label: col.label || col.key, min: col.min }) };
-      if (col.max != null && n > col.max) return { ok: false, error: i18n.t('{label}: en çok {max}', { label: col.label || col.key, max: col.max }) };
+      if (!Number.isFinite(n)) return { ok: false, error: t('{label}: geçersiz sayı "{input}"', { label: col.label || col.key, input }) };
+      if (ty === 'int' && !Number.isInteger(n)) return { ok: false, error: t('{label}: tam sayı gerekli', { label: col.label || col.key }) };
+      if (col.min != null && n < col.min) return { ok: false, error: t('{label}: en az {min}', { label: col.label || col.key, min: col.min }) };
+      if (col.max != null && n > col.max) return { ok: false, error: t('{label}: en çok {max}', { label: col.label || col.key, max: col.max }) };
       value = n;
     }
-  } else if (t === 'bool') {
+  } else if (ty === 'bool') {
     const b = parseBool(input);
-    if (b == null) return { ok: false, error: i18n.t('{label}: evet/hayır bekleniyor ("{input}")', { label: col.label || col.key, input }) };
+    if (b == null) return { ok: false, error: t('{label}: evet/hayır bekleniyor ("{input}")', { label: col.label || col.key, input }) };
     value = b;
-  } else if (t === 'enum') {
+  } else if (ty === 'enum') {
     const opts = optionsOf(col);
     const s = String(input ?? '').trim();
     const hit = opts.find((o) => String(o.value) === s) || opts.find((o) => lower(o.value) === lower(s) || lower(o.label) === lower(s));
     if (!hit) {
       if (s === '' && col.nullable) value = null;
-      else return { ok: false, error: i18n.t('{label}: "{value}" geçerli değil ({options}{more})', { label: col.label || col.key, value: s, options: opts.slice(0, 8).map((o) => o.label).join(', '), more: opts.length > 8 ? '…' : '' }) };
+      else return { ok: false, error: t('{label}: "{value}" geçerli değil ({options}{more})', { label: col.label || col.key, value: s, options: opts.slice(0, 8).map((o) => o.label).join(', '), more: opts.length > 8 ? '…' : '' }) };
     } else value = hit.value;
   } else {
     value = input == null ? '' : String(input);
-    if (col.maxLength && value.length > col.maxLength) return { ok: false, error: i18n.t('{label}: en çok {maxLength} karakter', { label: col.label || col.key, maxLength: col.maxLength }) };
+    if (col.maxLength && value.length > col.maxLength) return { ok: false, error: t('{label}: en çok {maxLength} karakter', { label: col.label || col.key, maxLength: col.maxLength }) };
   }
   if (typeof col.validate === 'function') {
     let msg = null;
@@ -120,10 +119,10 @@ export function parseCell(col, input, row = null) {
 export function formatCell(col, v, { decimalComma = true, copy = false } = {}) {
   if (v == null) return '';
   if (typeof col?.format === 'function' && !copy) { try { return String(col.format(v) ?? ''); } catch { /* düz biçime düş */ } }
-  const t = col?.type || 'text';
+  const ty = col?.type || 'text';
   if (typeof v === 'number') return numText(v, decimalComma, copy ? null : col?.digits ?? null);
-  if (typeof v === 'boolean') return v ? i18n.t('evet') : i18n.t('hayır');
-  if (t === 'enum') { const o = optionsOf(col).find((x) => x.value === v); return o ? (copy ? String(o.value) : o.label) : String(v); }
+  if (typeof v === 'boolean') return v ? t('evet') : t('hayır');
+  if (ty === 'enum') { const o = optionsOf(col).find((x) => x.value === v); return o ? (copy ? String(o.value) : o.label) : String(v); }
   if (typeof v === 'object') { try { return JSON.stringify(v); } catch { return String(v); } }
   return String(v);
 }
