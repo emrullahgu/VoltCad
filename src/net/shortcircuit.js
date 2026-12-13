@@ -25,8 +25,8 @@ import {
 } from '../sc60909.js';
 import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
-import { topology, modesOf, envelope, MODE_KINDS } from './opmodes.js';
-import { natural, SOURCE_KINDS } from './model.js';
+import { topology, modesOf, envelope, modeKindOut } from './opmodes.js';
+import { natural, sourceKindOut } from './model.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 export const SC_VERSION = 1;
@@ -472,8 +472,8 @@ export function scCsv(M, R = scAnalyze(M)) {
   rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Sistem'), 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', tOut('Ik sınırı A'), tOut('Not')]);
   for (const s of R.sources) {
     const a = s.max, b = s.min;
-    if (!a.type) { rows.push([s.id, s.name, SOURCE_KINDS[s.kind] || s.kind, s.earthing, '', '', '', '', '', '', '', '', '', a.error]); continue; }
-    rows.push([s.id, s.name, SOURCE_KINDS[s.kind] || s.kind, s.earthing, mohm(a.Z1, 'R'), mohm(a.Z1, 'X'), mohm(a.Z0, 'R'), mohm(a.Z0, 'X'), mohm(b.Z1, 'R'), mohm(b.Z1, 'X'), nf(a.KT ?? a.KG, 4), nf(a.Ir, 1), a.type === 'i' ? nf(a.Ilim, 1) : '', a.note]);
+    if (!a.type) { rows.push([s.id, s.name, sourceKindOut(s.kind), s.earthing, '', '', '', '', '', '', '', '', '', a.error]); continue; }
+    rows.push([s.id, s.name, sourceKindOut(s.kind), s.earthing, mohm(a.Z1, 'R'), mohm(a.Z1, 'X'), mohm(a.Z0, 'R'), mohm(a.Z0, 'X'), mohm(b.Z1, 'R'), mohm(b.Z1, 'X'), nf(a.KT ?? a.KG, 4), nf(a.Ir, 1), a.type === 'i' ? nf(a.Ilim, 1) : '', a.note]);
   }
   rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tOut('Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', tOut('Belirleyici mod (max)'), tOut('Belirleyici mod (min)'), tOut('Not')]);
   for (const b of R.buses) {
@@ -493,7 +493,7 @@ export function scCsv(M, R = scAnalyze(M)) {
       const a = r.max.buses.get(b.id), n = r.min.buses.get(b.id);
       if (!a && !n) continue;
       const contrib = (a?.contrib || []).map((x) => `${x.id === 'motors' ? tOut('motorlar') : M.nodes.get(x.id)?.name || x.id}: ${kA(x.I)} kA`).join(', ');
-      rows.push([m.name, MODE_KINDS[m.kind] || m.kind, b.name, kA(a?.Ik3), kA(a?.ip), kA(a?.Ik1), kA(n?.Ik3), kA(n?.Ik1), contrib]);
+      rows.push([m.name, modeKindOut(m.kind), b.name, kA(a?.Ik3), kA(a?.ip), kA(a?.Ik1), kA(n?.Ik3), kA(n?.Ik1), contrib]);
     }
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);

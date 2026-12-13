@@ -36,7 +36,7 @@ import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLab
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { deviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { t, tOut, numLocale } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 export const FAULTSIM_VERSION = 1;
@@ -67,6 +67,30 @@ const pos = (v) => (num(v) > 0 ? +v : null);
 const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
 const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+/** CSV'ye yazılan sayı: çıktı dili */
+const nfxOut = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+// Çevirmen seçimi: aşağıdaki işlevler `const i18n = out ? I18N_OUT : I18N_UI` ile yerel `i18n` tanımlar; çıkarıcı `i18n.t('…')`
+// çağrılarını anahtar olarak toplar, çalışma anında arayüz (t) ya da çıktı dili (tOut) seçilir.
+const I18N_UI = i18n;
+const I18N_OUT = { ...i18n, t: i18n.tOut, tn: i18n.tnOut, tc: i18n.tcOut };
+/** Cihaz durumu metni (kod → metin). out: CSV/rapor (çıktı dili) */
+export function devStatusText(code, p = {}, out = false) {
+  const i18n = out ? I18N_OUT : I18N_UI;
+  switch (code) {
+    case 'first': return i18n.t('açar (ilk)');
+    case 'noTripReturn': return i18n.t('açmaz (geri döner)');
+    case 'noTrip': return i18n.t('açmaz');
+    case 'tableSel': return i18n.t('açmaz (üretici tablosu: seçici)');
+    case 'mayLoss': return i18n.t('açabilir (seçicilik kaybı)');
+    case 'may': return i18n.t('açabilir');
+    case 'feed': return i18n.t('açar ({feeds}. besleme yolu)', { feeds: p.feeds });
+    case 'mayUncertain': return i18n.t('açabilir (belirsiz)');
+    case 'uncertain': return i18n.t('belirsiz');
+    case 'noData': return i18n.t('veri yok');
+    default: return '—';
+  }
+}
+const setSt = (d, code, p) => { d.st = code; d.stP = p; d.status = devStatusText(code, p); };
 export const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString(numLocale())} kA` : `${Math.round(I).toLocaleString(numLocale())} A`);
 export const fmtT = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('açmaz') : t < 1 ? `${Math.round(t * 1000).toLocaleString(numLocale())} ms` : `${(+t.toPrecision(3)).toLocaleString(numLocale())} s`);
 
@@ -357,7 +381,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
     out.timeline = timeline(out, null);
     return out;
   }
-  first.first = true; first.trips = true; first.status = t('açar (ilk)');
+  first.first = true; first.trips = true; setSt(first, 'first');
   out.first = first.id;
   const tc = first.tmax;
   out.clearTime = tc;
@@ -365,15 +389,15 @@ export function simulateCase(ctx, node, kase, o = {}) {
   // eşzamanlı açabilenler: tmin < tc + Δt (bant örtüşmesi); tablo seçiciyse açmaz
   for (const d of modeled) {
     if (d === first) continue;
-    if (!(fin(d.tmin) && d.tmin < tc + dt - EPS)) { d.status = fin(d.tmin) ? t('açmaz (geri döner)') : t('açmaz'); continue; }
+    if (!(fin(d.tmin) && d.tmin < tc + dt - EPS)) { setSt(d, fin(d.tmin) ? 'noTripReturn' : 'noTrip'); continue; }
     // üst / alt çift: üretici seçicilik tablosu ve 80 ms notu (coord.js)
     const up = d.index < first.index ? d : first, dn = d.index < first.index ? first : d;
     let pair = null;
     try { pair = evaluatePair(up.model, dn.model, { Ikmax: I, dt, table: ctx.table, n: 200 }); } catch { pair = null; }
     d.pair = pair ? { level: pair.level, Is: pair.Is, basis: pair.basis, text: pairText(pair), below80: pair.below80 } : null;
-    if (pair?.basis === 'tablo' && pair.table && (pair.table.total || (fin(pair.Is) && pair.Is >= I))) { d.status = t('açmaz (üretici tablosu: seçici)'); continue; }
+    if (pair?.basis === 'tablo' && pair.table && (pair.table.total || (fin(pair.Is) && pair.Is >= I))) { setSt(d, 'tableSel'); continue; }
     d.trips = true;
-    d.status = d.index < nearest.index ? t('açabilir (seçicilik kaybı)') : t('açabilir');
+    setSt(d, d.index < nearest.index ? 'mayLoss' : 'may');
     if (pair?.below80) out.notes.push(t('{label}: çakışma 80 ms altında — eğri karşılaştırması geçerli değil, üretici seçicilik tablosu gerekir', { label: d.label }));
   }
   const trips = out.devices.filter((d) => d.trips);
@@ -402,8 +426,8 @@ export function simulateCase(ctx, node, kase, o = {}) {
     let f2 = null;
     for (const d of cand) if (d.model && fin(d.tmax) && (!f2 || d.tmax < f2.tmax - EPS || (Math.abs(d.tmax - f2.tmax) <= EPS && d.index > f2.index))) f2 = d;
     if (!f2) { unclearedOn = cand; break; }
-    f2.trips = true; f2.feedTrip = true; f2.status = t('açar ({feeds}. besleme yolu)', { feeds: out.feeds });
-    for (const d of cand) if (d !== f2 && d.model) d.status = fin(d.tmin) && d.tmin < f2.tmax + dt - EPS ? t('açabilir (belirsiz)') : t('açmaz');
+    f2.trips = true; f2.feedTrip = true; setSt(f2, 'feed', { feeds: out.feeds });
+    for (const d of cand) if (d !== f2 && d.model) setSt(d, fin(d.tmin) && d.tmin < f2.tmax + dt - EPS ? 'mayUncertain' : 'noTrip');
     out.trips.push(f2.id);
     if (f2.tmax > out.clearTime) out.clearTime = f2.tmax;
     E = energize(M, ctx.mode, out.trips, T, { cache: ec });
@@ -441,9 +465,9 @@ export function simulateCase(ctx, node, kase, o = {}) {
 function deviceRow(ctx, s, index, I, feed) {
   const r = ctx.resolver(s.id);
   const model = ctx.modelOf(r.dev);
-  const d = { ...s, index, feed, dev: r.dev, source: r.source, devNote: r.note || null, devLabel: r.dev ? deviceLabel(r.dev) : '', ok: !!model?.ok, model: model?.ok ? model : null, tmin: null, tmax: null, status: model?.ok ? '—' : t('veri yok'), trips: false, first: false };
+  const d = { ...s, index, feed, dev: r.dev, source: r.source, devNote: r.note || null, devLabel: r.dev ? deviceLabel(r.dev) : '', ok: !!model?.ok, model: model?.ok ? model : null, tmin: null, tmax: null, st: model?.ok ? null : 'noData', stP: undefined, status: model?.ok ? '—' : devStatusText('noData'), trips: false, first: false };
   if (r.dev && !model?.ok) d.devNote = model?.errors?.[0] || t('açma modeli kurulamadı');
-  if (d.model && I) { d.tmin = d.model.tmin(I); d.tmax = d.model.tmax(I); d.status = fin(d.tmax) ? t('açabilir') : fin(d.tmin) ? t('belirsiz') : t('açmaz'); }
+  if (d.model && I) { d.tmin = d.model.tmin(I); d.tmax = d.model.tmax(I); setSt(d, fin(d.tmax) ? 'may' : fin(d.tmin) ? 'uncertain' : 'noTrip'); }
   return d;
 }
 
@@ -460,7 +484,7 @@ function timeline(out, tc) {
         continue;
       }
       const t = d.first ? d.tmax : d.tmin;
-      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.status === i18n.t('açabilir (seçicilik kaybı)'), text: i18n.t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : i18n.t(', seçicilik kaybı') }) });
+      if (!d.first && fin(d.tmin)) ev.push({ t: d.tmin, kind: 'trip', sw: d.id, nonSelective: d.st === 'mayLoss', text: i18n.t('{label} açabilir (bant başı {v1}{v2})', { label: d.label, v1: fmtT(d.tmin), v2: d.first ? '' : i18n.t(', seçicilik kaybı') }) });
       if (d.first) {
         if (fin(d.tmin) && d.tmin < d.tmax - EPS) ev.push({ t: d.tmin, kind: 'band', sw: d.id, text: i18n.t('{label} açma bandı başlıyor', { label: d.label }) });
         ev.push({ t, kind: 'trip', sw: d.id, first: true, text: i18n.t('{label} açar (en geç {v1})', { label: d.label, v1: fmtT(d.tmax) }) });
@@ -539,12 +563,12 @@ const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
   for (const c of R.cases) {
-    rows.push([c.label, c.I ? `${nfx(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfx(c.clearTime, 4)]);
+    rows.push([c.label, c.I ? `${nfxOut(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfxOut(c.clearTime, 4)]);
     rows.push([tOut('Şalter'), tOut('Rol'), tOut('Cihaz'), tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', tOut('Durum')]);
-    for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfx(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfx(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), d.status]);
+    for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfxOut(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfxOut(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), devStatusText(d.st, d.stP, true)]);
     rows.push([tOut('Zaman (s)'), tOut('Olay')]);
-    for (const e of c.timeline) rows.push([nfx(e.t, 4), e.text]);
-    rows.push([tOut('Enerjisiz kalan devreler'), c.deenergized.loads.map((k) => netLabel(M, k)).join('; ')], [tOut('Enerjisiz bağlı güç (kW)'), nfx(c.deenergized.kW)]);
+    for (const e of c.timeline) rows.push([nfxOut(e.t, 4), e.text]);
+    rows.push([tOut('Enerjisiz kalan devreler'), c.deenergized.loads.map((k) => netLabel(M, k)).join('; ')], [tOut('Enerjisiz bağlı güç (kW)'), nfxOut(c.deenergized.kW)]);
     for (const nt of c.notes) rows.push([tOut('Not'), nt]);
     rows.push([]);
   }
@@ -558,7 +582,7 @@ export function scanCsv(M, S) {
   rows.push([tOut('Düğüm'), tOut('Durum'), tOut('Akım (kA)'), tOut('İlk açan'), tOut('Açanlar'), tOut('Temizleme (s)'), tOut('Seçici'), tOut('Enerjisiz devre')]);
   for (const r of S.rows) for (const c of r.cases) {
     const lab = (id) => M.switches.get(id)?.label || id;
-    rows.push([r.label, c.label, c.I ? nfx(c.I / 1000) : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : nfx(c.clearTime, 4), c.selective == null ? '' : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
+    rows.push([r.label, c.label, c.I ? nfxOut(c.I / 1000) : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : nfxOut(c.clearTime, 4), c.selective == null ? '' : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);

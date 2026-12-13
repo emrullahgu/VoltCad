@@ -16,10 +16,21 @@
 //     nötr yolundan ve PE üzerinden dolaşır (kaçak nötr akımı, EMU ve G koruması hatalı açması).
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
-import { natural, resolveBus, switchList, incomerSwitches, netLabel, SOURCE_KINDS } from './model.js';
-import { t, tOut, numLocale } from '../i18n.js';
+import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 export const MODE_KINDS = { normal: t('Normal'), emergency: t('Acil / jeneratör'), coupling: t('Kuplaj'), parallel: t('Paralel'), other: t('Diğer') };
+/** İşletme modu türü adı — çizime / CSV'ye yazılan biçim (çıktı dili). Bilinmeyen tür olduğu gibi döner. */
+export function modeKindOut(k) {
+  switch (k) {
+    case 'normal': return tOut('Normal');
+    case 'emergency': return tOut('Acil / jeneratör');
+    case 'coupling': return tOut('Kuplaj');
+    case 'parallel': return tOut('Paralel');
+    case 'other': return tOut('Diğer');
+    default: return k;
+  }
+}
 export const CLAUSE = {
   multiSource: 'IEC 60364-4-44 444.4.6 (Ed.3.0: 444.4.7)',
   transfer: 'IEC 60364-4-44 444.4.7 (Ed.3.0: 444.4.8)',
@@ -29,6 +40,8 @@ export const CLAUSE = {
 const TN_RANK = { 'TN-C': 0, 'TN-C-S': 1, 'TN-S': 2 };
 const isTN = (s) => s in TN_RANK;
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+/** CSV'ye yazılan sayı: çıktı dili (sayı biçimi başlıklarla aynı dilde) */
+const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /** Kayıtlı modu yoksa örtük normal mod */
 export const NORMAL_MODE = Object.freeze({ id: '_normal', name: t('Normal (şalterlerin normal durumu)'), kind: 'normal', sw: Object.freeze({}), allowParallel: false, active: true, implicit: true });
@@ -353,7 +366,7 @@ export function modesCsv(M, A = analyze(M)) {
     const n = M.nodes.get(s);
     for (const sw of incomerSwitches(M, s).length ? incomerSwitches(M, s) : ['']) {
       const W = M.switches.get(sw);
-      rows.push([s, n.name, SOURCE_KINDS[n.srcKind] || n.srcKind, n.role === 'backup' ? tOut('yedek') : tOut('asıl'), n.earthing + (n.earthingAssumed ? tOut(' (varsayıldı)') : ''), n.nEarth === 'cep' ? 'CEP' : n.nEarth === 'local' ? tOut('kaynakta') : '—', W?.label || '', W?.poles ?? '—']);
+      rows.push([s, n.name, sourceKindOut(n.srcKind), n.role === 'backup' ? tOut('yedek') : tOut('asıl'), n.earthing + (n.earthingAssumed ? tOut(' (varsayıldı)') : ''), n.nEarth === 'cep' ? 'CEP' : n.nEarth === 'local' ? tOut('kaynakta') : '—', W?.label || '', W?.poles ?? '—']);
     }
   }
   rows.push([], [tOut('CEP (merkezi topraklama noktası)'), A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
@@ -363,7 +376,7 @@ export function modesCsv(M, A = analyze(M)) {
   for (const m of modes) {
     const T = A.topo.get(m.id);
     const srcs = T.islands.filter((I) => I.energized && I.loads.length + I.buses.length).flatMap((I) => I.sources).map((s) => M.nodes.get(s).name);
-    rows.push([m.name, MODE_KINDS[m.kind] || m.kind, [...new Set(srcs)].join(', '), nf(T.kWOn, 3), nf(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? tOut('evet') : tOut('hayır'), T.islands.filter((I) => I.energized).length]);
+    rows.push([m.name, modeKindOut(m.kind), [...new Set(srcs)].join(', '), nfOut(T.kWOn, 3), nfOut(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? tOut('evet') : tOut('hayır'), T.islands.filter((I) => I.energized).length]);
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);
   for (const i of A.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);

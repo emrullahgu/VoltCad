@@ -26,12 +26,25 @@ import { normConn, normPhases, XF_CONNS } from './unbal.js';
 import { normBuswayRef } from './busway.js'; // d3b/busbar
 
 export const NET_VERSION = 1;
-import { t } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
 export const EARTHING = ['TN-S', 'TN-C', 'TN-C-S', 'TT', 'IT'];
 export const SOURCE_KINDS = {
   grid: t('Şebeke (AG bağlantısı)'), mvtrafo: t('OG şebeke + trafo'), trafo: t('Trafo (OG sonsuz)'), gen: t('Jeneratör'), ups: t('KGK (UPS)'), pv: t('FV evirici'), storage: t('Depolama (evirici)'),
 };
+/** Kaynak türü adı — çizime / rapora / CSV'ye yazılan biçim (çıktı dili). Bilinmeyen tür olduğu gibi döner. */
+export function sourceKindOut(k) {
+  switch (k) {
+    case 'grid': return tOut('Şebeke (AG bağlantısı)');
+    case 'mvtrafo': return tOut('OG şebeke + trafo');
+    case 'trafo': return tOut('Trafo (OG sonsuz)');
+    case 'gen': return tOut('Jeneratör');
+    case 'ups': return tOut('KGK (UPS)');
+    case 'pv': return tOut('FV evirici');
+    case 'storage': return tOut('Depolama (evirici)');
+    default: return k;
+  }
+}
 /** Kaynak türü → varsayılan rol: normal (asıl besleme) | backup (yedek / acil) */
 export const SOURCE_ROLE = { grid: 'normal', mvtrafo: 'normal', trafo: 'normal', gen: 'backup', ups: 'backup', pv: 'normal', storage: 'backup' };
 /**

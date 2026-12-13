@@ -25,7 +25,7 @@ import { projectBusways } from './busway.js';
 import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
-import { t, tOut, numLocale } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
@@ -66,7 +66,7 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {
@@ -280,7 +280,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
     const ik1 = sc.circuits.filter((c) => c.Ik1min != null).sort((a, b) => a.Ik1min - b.Ik1min)[0] || null;
     return { maxIk3: ik3 ? { bus: ik3.name, kA: ik3.Ik3max / 1000, ip: ik3.ipmax != null ? ik3.ipmax / 1000 : null } : null, minIk1: ik1 ? { node: ik1.name, kA: ik1.Ik1min / 1000 } : null, issues: sc.counts };
   });
-  out.dimension = dim ? { text: dimSummaryText(dim), counts: dim.counts, changes: dim.changes.length, converged: dim.converged, selectivity: summarizeSel(dim.selectivity) } : null;
+  out.dimension = dim ? { text: dimSummaryText(dim), counts: dim.counts, iterations: dim.iterations, changes: dim.changes.length, converged: dim.converged, selectivity: summarizeSel(dim.selectivity) } : null;
   out.faultsim = safe(() => {
     const ctx = prepareFaultSim(M, { mode: A.modes[0] || NORMAL_MODE, project: B.project, catalog, solution: sc?.perMode?.get((A.modes[0] || NORMAL_MODE).id) || undefined });
     const S = scanFaults(M, { ctx });
@@ -316,7 +316,7 @@ export function reportLines(rep) {
   for (const md of rep.modes || []) L.push(tOut('Mod "{name}": enerjili {kWOn} kW, enerjisiz {off} devre{v1}', { name: md.name, kWOn: nf(md.kWOn, 1), off: md.off, v1: md.parallel ? tOut(', paralel çalışma') : '' }));
   if (rep.sc?.error) L.push(tOut('Kısa devre: hesaplanamadı ({error})', { error: rep.sc.error }));
   else if (rep.sc) L.push(tOut('Kısa devre (IEC 60909-0): en büyük I"k3 {v1} · en küçük I"k1 {v2}', { v1: rep.sc.maxIk3 ? `${nf(rep.sc.maxIk3.kA, 2)} kA (${rep.sc.maxIk3.bus})` : '—', v2: rep.sc.minIk1 ? `${nf(rep.sc.minIk1.kA, 3)} kA (${rep.sc.minIk1.node})` : '—' }));
-  if (rep.dimension) L.push(tOut('BOYUTLANDIR: {text} · seçicilik: {tam} tam, {v1} kısmi, {yok} yok', { text: rep.dimension.text, tam: rep.dimension.selectivity.tam, v1: rep.dimension.selectivity['kısmi'], yok: rep.dimension.selectivity.yok }));
+  if (rep.dimension) L.push(tOut('BOYUTLANDIR: {text} · seçicilik: {tam} tam, {v1} kısmi, {yok} yok', { text: rep.dimension.counts ? dimSummaryText(rep.dimension, true) : rep.dimension.text, tam: rep.dimension.selectivity.tam, v1: rep.dimension.selectivity['kısmi'], yok: rep.dimension.selectivity.yok }));
   if (rep.faultsim?.error) L.push(tOut('Arıza simülasyonu: {error}', { error: rep.faultsim.error }));
   else if (rep.faultsim) L.push(tOut('Arıza simülasyonu ({mode}): {nodes} düğüm, {nonSelective} seçici olmayan, {noTrip} açmayan, {noData} veri eksik', { mode: rep.faultsim.mode, nodes: rep.faultsim.nodes, nonSelective: rep.faultsim.nonSelective, noTrip: rep.faultsim.noTrip, noData: rep.faultsim.noData }));
   if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));

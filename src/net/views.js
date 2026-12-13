@@ -18,9 +18,9 @@
 //   4. Semboller VoltCAD'in kendi basit çizimleridir, IEC 60617 gösterim geleneğini izler (iki daireli trafo, daire içinde
 //      G jeneratör, kare + köşegen evirici / KGK, çarpılı kontak kesici); sembol kütüphanesi verisi kopyalanmadı.
 //   Kâğıt: A3 → A2 → A1 → A0 (yatay) içinde ölçek 1'de sığan en küçüğü; A0'a sığmazsa küçültülür (ölçek < 1).
-import { natural, SOURCE_KINDS, branchType } from './model.js';
-import { topology, switchState, modesOf, MODE_KINDS } from './opmodes.js';
-import { t, tOut, numLocale } from '../i18n.js';
+import { natural, sourceKindOut, branchType } from './model.js';
+import { topology, switchState, modesOf, modeKindOut } from './opmodes.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 export const VIEWS_VERSION = 1;
 /** Görünüm türleri → katman */
@@ -30,6 +30,16 @@ export const VIEW_KINDS = {
   sc: { label: t('Kısa devre'), layer: 'E-NET-KD', color: 1 },
   energy: { label: t('Enerji'), layer: 'E-NET-ENR', color: 30 },
 };
+/** Görünüm adı — çizime (antet) yazılan biçim: çıktı dili */
+export function viewLabelOut(v) {
+  switch (v) {
+    case 'device': return tOut('Cihaz');
+    case 'load': return tOut('Yük akışı');
+    case 'sc': return tOut('Kısa devre');
+    case 'energy': return tOut('Enerji');
+    default: return v;
+  }
+}
 export const VIEW_KEYS = Object.keys(VIEW_KINDS);
 export const BASE_LAYER = 'E-NET';
 export const ANTET_LAYER = 'E-NET-ANTET';
@@ -46,7 +56,7 @@ export const PAPERS = Object.freeze([['A3', 420, 297], ['A2', 594, 420], ['A1', 
 export const GRID = Object.freeze({ col: 22, src: 0, lane: -32, bus: -48, row: 62, loadLen: 34, text: 2.5, margin: 15, title: 22 });
 
 const str = (v) => (v == null ? '' : String(v));
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Eski (v1) pafta anahtarı: ASCII dışı karakterler '_' — farklı kimlikler çakışabilir; yalnız eski paftaları bulmak için */
 export const pageKeyLegacy = (modeId) => str(modeId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'mod';
 /** FNV-1a 32 bit (onaltılık, 8 hane) */
@@ -229,7 +239,7 @@ export function labelProviders(M, T, res = {}) {
   return {
     device: (kind, id) => {
       if (kind === 'bus') { const n = M.nodes.get(id); return [`Un ${nf(n.Un, 0)} V${T.busSys.get(id) ? ' · ' + T.busSys.get(id) : ''}`]; }
-      if (kind === 'source') { const n = M.nodes.get(id), p = n.params || {}; return [`${SOURCE_KINDS[n.srcKind] || n.srcKind}${p.Sr ? ` ${nf(p.Sr, 0)} kVA` : ''}`, `${n.earthing}${n.role === 'backup' ? tOut(' · yedek') : ''}`]; }
+      if (kind === 'source') { const n = M.nodes.get(id), p = n.params || {}; return [`${sourceKindOut(n.srcKind)}${p.Sr ? ` ${nf(p.Sr, 0)} kVA` : ''}`, `${n.earthing}${n.role === 'backup' ? tOut(' · yedek') : ''}`]; }
       if (kind === 'switch') { const w = M.switches.get(id); return [`${shortSwitch(id)}${w?.poles ? ` ${w.poles}P` : ''}${w?.locked ? ' kilit' : ''}`]; }
       if (kind === 'branch') {
         const b = M.branches.get(id);
@@ -493,13 +503,13 @@ export function modePage(M, mode, o = {}) {
   }
 
   // antet
-  const mk = MODE_KINDS[mode.kind] || mode.kind || '';
+  const mk = modeKindOut(mode.kind) || '';
   paperD.poly([[10, 10], [W - 10, 10], [W - 10, H - 10], [10, H - 10]], { closed: true, layer: ANTET_LAYER });
   paperD.poly([[10, 10], [W - 10, 10], [W - 10, 10 + G.title - 4], [10, 10 + G.title - 4]], { closed: true, layer: ANTET_LAYER });
   paperD.line(W - 130, 10, W - 130, 28, 256, ANTET_LAYER); paperD.line(W - 45, 10, W - 45, 28, 256, ANTET_LAYER);
   const title = o.title || tOut('TEK HAT ŞEMASI — {name}', { name: mode.name });
   paperD.text(title, 14, 21, 4, { layer: ANTET_LAYER });
-  paperD.text(tOut('{v1}İşletme modu: {name}{v2} · Görünüm: {v3}', { v1: o.project ? o.project + ' · ' : '', name: mode.name, v2: mk ? ` (${mk})` : '', v3: views.map((v) => VIEW_KINDS[v].label).join(', ') || '—' }), 14, 14, 2.2, { layer: ANTET_LAYER });
+  paperD.text(tOut('{v1}İşletme modu: {name}{v2} · Görünüm: {v3}', { v1: o.project ? o.project + ' · ' : '', name: mode.name, v2: mk ? ` (${mk})` : '', v3: views.map((v) => viewLabelOut(v)).join(', ') || '—' }), 14, 14, 2.2, { layer: ANTET_LAYER });
   const offN = swRows.filter((r) => r.state === 'open').length;
   paperD.text(`AGGORUNUM — VoltCAD · ${pname}${s < 1 ? tOut(' · ölçek {s}', { s: nf(s, 2) }) : ''}`, W - 126, 21, 2.2, { layer: ANTET_LAYER });
   paperD.text(tOut('Şalter: {v1} kapalı, {offN} açık · enerjisiz devre: {length}', { v1: swRows.length - offN, offN, length: T.loadsOff.length }), W - 126, 14, 1.8, { layer: ANTET_LAYER });
