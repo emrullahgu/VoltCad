@@ -175,7 +175,8 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
   ile yapılır (`node tools/libredwg-web-build/verify.mjs` çatal, `--js` yerleşik yazıcıyla bir `.dwg` üretir); CI'da yoktur.
 - Çatal WASM'ı yeniden derlemek Emscripten gerektirir (`tools/libredwg-web-build/build.sh`, emsdk 7.0.1); betik
   depodaki derlemenin LibreDWG commit'ini (`d9468ae948b8…`, `LIBREDWG_COMMIT`) ve emcc 7.0.1 emscripten commit'ini
-  (`ac0578743420…`, `EMSCRIPTEN_COMMIT`) doğrular, yama uygulanamazsa ya da SHA-256 özeti üretilemezse durur; yarım
+  (`ac0578743420…`, `EMSCRIPTEN_COMMIT`) doğrular; emcc PATH'te yoksa emsdk 7.0.1 etiketinden klonlanır ve commit'i
+  (`a7c808831a66…`, `EMSDK_COMMIT`) doğrulanmadan emsdk betiği çalıştırılmaz; yama uygulanamazsa ya da SHA-256 özeti üretilemezse durur; yarım
   hazırlanmış kaynak ağacı yeniden kullanılmaz. GPL-3 kaynak
   yayımlama yükümlülükleri `tools/libredwg-web-build/README.md` içinde anlatılır.
 

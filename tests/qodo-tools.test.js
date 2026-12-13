@@ -132,6 +132,49 @@ test('build.sh: LibreDWG commit\'i ve emcc sürümü sabit; uyuşmazsa durur', {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
+// emcc PATH'te yokken: emsdk sürüm etiketinden klonlanır ve commit'i doğrulanmadan emsdk betiği çalıştırılmaz
+const hasEmcc = spawnSync('bash', ['-c', 'command -v emcc'], { encoding: 'utf8' }).status === 0;
+function fakeEmsdk(tmp) {
+  const repo = path.join(tmp, 'emsdk-up');
+  fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  g('init', '-q');
+  // sahte emsdk: install/activate işaret dosyası yazar; emsdk_env.sh sahte emcc'yi PATH'e ekler
+  fs.writeFileSync(path.join(repo, 'emsdk'), `#!/bin/sh\necho "$1 $2" >> "$(dirname "$0")/.calls"\n`);
+  fs.mkdirSync(path.join(repo, 'bin'));
+  fs.writeFileSync(path.join(repo, 'bin', 'emcc'), `#!/bin/sh\necho '${EMCC_OK}'\n`);
+  fs.writeFileSync(path.join(repo, 'emsdk_env.sh'), 'export PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin:$PATH"\n');
+  g('add', '.'); g('update-index', '--chmod=+x', 'emsdk', 'bin/emcc'); g('commit', '-q', '-m', 'ilk'); g('tag', '7.0.1');
+  return { url: 'file://' + fwd(repo).replace(/^([A-Za-z]):/, '/$1:'), sha: g('rev-parse', 'HEAD') };
+}
+
+test('build.sh: emsdk commit\'i sabit; uyuşmazsa emsdk betiği çalıştırılmadan durur', { skip: (!hasBash && 'bash yok') || (hasEmcc && 'emcc PATH\'te (emsdk yolu çalışmaz)') }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-qodo-e-'));
+  try {
+    const up = fakeRepo(tmp);
+    const em = fakeEmsdk(tmp);
+    const work = path.join(tmp, 'work');
+    const run = (extra) => spawnSync('bash', [fwd(BUILD), fwd(work)], { encoding: 'utf8', env: { ...process.env, LIBREDWG_REPO: up.url, EMSDK_REPO: em.url, ...extra } });
+    // varsayılan beklenen emsdk commit'i (a7c80883…) sahte depoyla uyuşmaz -> install/activate yok
+    let r = run({});
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /emsdk 7\.0\.1 commit'i a7c808831a666cc903fedb906c171a718cd97341 bekleniyordu/);
+    assert.equal(fs.existsSync(path.join(work, 'emsdk', '.calls')), false, 'doğrulanmamış emsdk betiği çalıştırıldı');
+    // doğru commit: emsdk kurulur, emcc doğrulanır, ardından LibreDWG commit denetimine geçilir
+    r = run({ EMSDK_COMMIT: em.sha });
+    assert.notEqual(r.status, 0);
+    assert.equal(fs.readFileSync(path.join(work, 'emsdk', '.calls'), 'utf8'), 'install 7.0.1\nactivate 7.0.1\n');
+    assert.match(r.stderr, /LibreDWG 0\.14 commit'i d9468ae948b8f07a08efa756c19f8916052358c0 bekleniyordu/);
+    // var olan emsdk dizini başka commit'e geçmişse yeniden kullanılmaz
+    execFileSync('git', ['-C', path.join(work, 'emsdk'), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'oynanmış']);
+    fs.rmSync(path.join(work, 'emsdk', '.calls'));
+    r = run({ EMSDK_COMMIT: em.sha });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, new RegExp(`emsdk 7\\.0\\.1 commit'i ${em.sha} bekleniyordu`));
+    assert.equal(fs.existsSync(path.join(work, 'emsdk', '.calls')), false);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
 test('build.sh: SHA-256 özeti üretilemezse SOURCE.txt sessizce özetsiz yazılmaz', () => {
   const src = fs.readFileSync(BUILD, 'utf8');
   assert.doesNotMatch(src, /sha256sum[^\n]*\|\|\s*true/);

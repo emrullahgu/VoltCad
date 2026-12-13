@@ -8,9 +8,10 @@
 #
 # Kullanım:  bash tools/libredwg-web-build/build.sh [çalışma_dizini]
 #   Ortam: LIBREDWG_REPO (upstream), LIBREDWG_TAG (0.14), LIBREDWG_COMMIT (etiketin beklenen tam commit'i),
-#          EMSDK_VERSION (7.0.1), EMSCRIPTEN_COMMIT (emcc --version'da beklenen commit), JOBS (2)
+#          EMSDK_REPO (upstream), EMSDK_VERSION (7.0.1), EMSDK_COMMIT (emsdk etiketinin beklenen tam commit'i),
+#          EMSCRIPTEN_COMMIT (emcc --version'da beklenen commit), JOBS (2)
 #   Sabitlenen değerler public/wasm/libredwg-write.SOURCE.txt'teki depodaki derlemeyle aynıdır; uyuşmazsa betik durur.
-#   Etiket / sürüm değiştirilirse LIBREDWG_COMMIT ve EMSCRIPTEN_COMMIT de birlikte verilmelidir.
+#   Etiket / sürüm değiştirilirse LIBREDWG_COMMIT, EMSDK_COMMIT ve EMSCRIPTEN_COMMIT de birlikte verilmelidir.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +20,9 @@ WORK="${1:-$HERE/.work}"
 LIBREDWG_REPO="${LIBREDWG_REPO:-https://github.com/LibreDWG/libredwg.git}"
 LIBREDWG_TAG="${LIBREDWG_TAG:-0.14}"
 LIBREDWG_COMMIT="${LIBREDWG_COMMIT:-d9468ae948b8f07a08efa756c19f8916052358c0}"
+EMSDK_REPO="${EMSDK_REPO:-https://github.com/emscripten-core/emsdk.git}"
 EMSDK_VERSION="${EMSDK_VERSION:-7.0.1}"
+EMSDK_COMMIT="${EMSDK_COMMIT:-a7c808831a666cc903fedb906c171a718cd97341}"
 EMSCRIPTEN_COMMIT="${EMSCRIPTEN_COMMIT:-ac0578743420bcbe9a4f77d0b6599c25f8d43702}"
 JOBS="${JOBS:-2}"
 OUT="$ROOT/public/wasm"
@@ -28,7 +31,13 @@ WORK="$(cd "$WORK" && pwd)"
 
 # 1) Emscripten
 if ! command -v emcc > /dev/null 2>&1; then
-  if [ ! -d "$WORK/emsdk" ]; then git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$WORK/emsdk"; fi
+  # emsdk betiği (ve kurduğu LLVM/binaryen) sürüm etiketinden alınır; commit doğrulanmadan çalıştırılmaz
+  if [ ! -d "$WORK/emsdk" ]; then git clone --depth 1 --branch "$EMSDK_VERSION" "$EMSDK_REPO" "$WORK/emsdk"; fi
+  EMSDK_GOT="$(git -C "$WORK/emsdk" rev-parse HEAD 2>/dev/null || echo yok)"
+  if [ "$EMSDK_GOT" != "$EMSDK_COMMIT" ]; then
+    echo "HATA: emsdk $EMSDK_VERSION commit'i $EMSDK_COMMIT bekleniyordu, bulunan: $EMSDK_GOT ($WORK/emsdk) — dizini silip yeniden çalıştırın" >&2
+    exit 1
+  fi
   "$WORK/emsdk/emsdk" install "$EMSDK_VERSION"
   "$WORK/emsdk/emsdk" activate "$EMSDK_VERSION"
   # shellcheck disable=SC1091
