@@ -15,6 +15,7 @@ import { linePath } from '../editor.js';
 import {
   makePlane, zPlane, flipPlane, planeFromLine2D, planeFrom3Points, sanitizeState, SECTION_LAYER,
 } from '../section3d.js';
+import { t } from '../i18n.js';
 
 const num = (s) => { const tt = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tt) ? +tt : null; };
 const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
@@ -22,12 +23,12 @@ const up = (s) => String(s || '').trim().toLocaleUpperCase('tr-TR').replace(/İ/
 
 // ---------------------------------------------------------------- sistem değişkenleri
 const bool01 = (name) => (v) => { const n = Math.round(+v); if (n !== 0 && n !== 1) throw new Error(`${name}: 0 ya da 1`); return n; };
-registerSysvar('VCFLATHIDDEN', { init: 1, type: 'int', desc: 'FLATSHOT: gizli kenarlar VC-GIZLI katmanına yazılsın mı (0/1)', normalize: bool01('VCFLATHIDDEN') });
+registerSysvar('VCFLATHIDDEN', { init: 1, type: 'int', desc: t('FLATSHOT: gizli kenarlar VC-GIZLI katmanına yazılsın mı (0/1)'), normalize: bool01('VCFLATHIDDEN') });
 registerSysvar('VCHLRANGLE', {
-  init: 30, type: 'real', desc: 'FLATSHOT: özellik kenarı eşiği (derece; komşu yüzler arası açı bundan büyükse kenar çizilir)',
-  normalize: (v) => { const n = +v; if (!(n > 0 && n < 180)) throw new Error('VCHLRANGLE 0…180 arası olmalı'); return n; },
+  init: 30, type: 'real', desc: t('FLATSHOT: özellik kenarı eşiği (derece; komşu yüzler arası açı bundan büyükse kenar çizilir)'),
+  normalize: (v) => { const n = +v; if (!(n > 0 && n < 180)) throw new Error(t('VCHLRANGLE 0…180 arası olmalı')); return n; },
 });
-registerSysvar('VCSECTIONHATCH', { init: 1, type: 'int', desc: 'KESIT2B: dolu kesit bölgeleri ANSI31 ile taransın mı (0/1)', normalize: bool01('VCSECTIONHATCH') });
+registerSysvar('VCSECTIONHATCH', { init: 1, type: 'int', desc: t('KESIT2B: dolu kesit bölgeleri ANSI31 ile taransın mı (0/1)'), normalize: bool01('VCSECTIONHATCH') });
 
 // ---------------------------------------------------------------- durum (.vcad) ve 3B görüntüleyici bağı
 let viewer = null; // etkin Viewer3D (registerView3DAddon)
@@ -106,20 +107,20 @@ function defaultInsert(doc) {
  */
 export async function section2dCommand(doc, plane, { insert = null, hatch = getSysvar('VCSECTIONHATCH', 1) === 1, manifold = undefined } = {}) {
   const pl = makePlane(plane);
-  if (!pl) return { ok: false, msg: 'KESIT2B: geçersiz kesit düzlemi', ids: [] };
+  if (!pl) return { ok: false, msg: t('KESIT2B: geçersiz kesit düzlemi'), ids: [] };
   const [S, V, K] = await Promise.all([import('../section3d.js'), import('../view3d.js'), import('../kernel3d/api.js')]);
   let W = manifold;
   if (W === undefined) { try { W = await (await import('../kernel3d/manifold-backend.js')).loadManifold(); } catch { W = null; } }
   const res = S.computeSection(doc, pl, { collect3D: V.collect3D, solidWorldMesh: K.solidWorldMesh, isSolid: K.isSolid, manifold: W });
-  if (!res.loops.length) return { ok: false, msg: 'KESIT2B: düzlem hiçbir 3B yüzü kesmiyor (3DFACE, kalınlıklı nesne ya da katı yok mu?)', ids: [], res };
+  if (!res.loops.length) return { ok: false, msg: t('KESIT2B: düzlem hiçbir 3B yüzü kesmiyor (3DFACE, kalınlıklı nesne ya da katı yok mu?)'), ids: [], res };
   const ents = S.sectionEntities(res, { insert: insert || defaultInsert(doc), hatch });
   ensureLayer(doc, SECTION_LAYER, '#ff5050');
   const ids = doc.addEntities('KESIT2B', ents);
   const nFill = res.regions.length, nOpen = res.loops.filter((L) => !L.closed).length;
   return {
     ok: true, ids, res,
-    msg: `KESIT2B: ${res.loops.length} kesit çizgisi, ${nFill} dolu bölge, alan ${f3(res.area, 4)}${nOpen ? `, ${nOpen} açık çizgi (kapalı olmayan yüzey)` : ''}`
-      + `${res.stats.manifold ? ` — ${res.stats.manifold} katı Manifold ile` : ''} → ${SECTION_LAYER}`,
+    msg: t('KESIT2B: {n} kesit çizgisi, {nFill} dolu bölge, alan {area}{v}', { n: res.loops.length, nFill, area: f3(res.area, 4), v: nOpen ? t(', {nOpen} açık çizgi (kapalı olmayan yüzey)', { nOpen }) : '' })
+      + `${res.stats.manifold ? t(' — {manifold} katı Manifold ile', { manifold: res.stats.manifold }) : ''} → ${SECTION_LAYER}`,
   };
 }
 
@@ -139,17 +140,17 @@ export async function flatshotInput(doc) {
 export async function flatshotCommand(doc, view, { insert = null, hidden = getSysvar('VCFLATHIDDEN', 1) === 1, featureAngle = getSysvar('VCHLRANGLE', 30), client = null } = {}) {
   const H = await import('../hlr.js');
   const input = await flatshotInput(doc);
-  if (input.tris.length < 9 && input.lines.length < 6) return { ok: false, msg: 'FLATSHOT: 3B geometri yok', ids: [] };
+  if (input.tris.length < 9 && input.lines.length < 6) return { ok: false, msg: t('FLATSHOT: 3B geometri yok'), ids: [] };
   const cl = client || (hlrClient ||= H.createHlrClient());
   const res = await cl.run({ tris: input.tris, lines: input.lines, dir: view.dir, up: view.up || [0, 0, 1], featureAngle, hidden });
   const ents = H.flatshotEntities(res, { insert: insert || defaultInsert(doc) });
-  if (!ents.length) return { ok: false, msg: 'FLATSHOT: görünüşte kenar yok', ids: [], res };
+  if (!ents.length) return { ok: false, msg: t('FLATSHOT: görünüşte kenar yok'), ids: [], res };
   ensureLayer(doc, H.FLAT_LAYER, '#ffffff');
   if (hidden) ensureLayer(doc, H.HIDDEN_LAYER, '#a0a0a0', { lt: 'HIDDEN' });
   const ids = doc.addEntities('FLATSHOT', ents);
   return {
     ok: true, ids, res,
-    msg: `FLATSHOT: ${res.visible.length} görünür${hidden ? `, ${res.hidden.length} gizli` : ''} kenar parçası (${res.stats.triangles} üçgen) → ${H.FLAT_LAYER}${hidden ? ` / ${H.HIDDEN_LAYER}` : ''}`,
+    msg: t('FLATSHOT: {n} görünür{v} kenar parçası ({triangles} üçgen) → {FLAT_LAYER}{v1}', { n: res.visible.length, v: hidden ? `, ${res.hidden.length} gizli` : '', triangles: res.stats.triangles, FLAT_LAYER: H.FLAT_LAYER, v1: hidden ? ` / ${H.HIDDEN_LAYER}` : '' }),
   };
 }
 
@@ -172,58 +173,58 @@ const report = (ed, r) => {
 };
 
 // ---------------------------------------------------------------- KESITDUZLEM
-const SP_PROMPT = 'KESITDUZLEM — Kesit çizgisinin ilk noktası (düşey düzlem) [Z / 3Nokta / Gorunum / Yuzey / Ters / Kapat]';
+const SP_PROMPT = t('KESITDUZLEM — Kesit çizgisinin ilk noktası (düşey düzlem) [Z / 3Nokta / Gorunum / Yuzey / Ters / Kapat]');
 registerTool('sectionPlane', (ed) => {
   const doc = ed.doc;
   const o = { mode: 'line', pts: [] };
   const apply = (pl, label) => {
-    if (!pl) { ed.app.message('KESITDUZLEM: düzlem tanımlanamadı (noktalar çakışık / doğrusal)', true); return; }
+    if (!pl) { ed.app.message(t('KESITDUZLEM: düzlem tanımlanamadı (noktalar çakışık / doğrusal)'), true); return; }
     setSectionState(doc, pl.n[0] === 0 && pl.n[1] === 0 && pl.n[2] === 1 ? { on: true, plane: null, z: pl.c } : { on: true, plane: pl, z: sectionState(doc)?.z ?? 0 });
     ed.finishTool();
-    ed.app.message(`KESITDUZLEM: ${label} — n = (${pl.n.map((x) => f3(x, 4)).join('; ')}), n·x ≤ ${f3(pl.c, 4)} korunur${viewer ? '' : ' (3B görünümde uygulanır)'}`);
+    ed.app.message(`KESITDUZLEM: ${label} — n = (${pl.n.map((x) => f3(x, 4)).join('; ')}), n·x ≤ ${f3(pl.c, 4)} korunur${viewer ? '' : t(' (3B görünümde uygulanır)')}`);
   };
   const via3D = async (mode) => {
     ed.finishTool();
     if (!ed.app.in3D) await ed.app.toggle3D?.(true);
-    if (!viewer?.tools?.setSectionMode) { ed.app.message('KESITDUZLEM: 3B görünüm açılamadı', true); return; }
+    if (!viewer?.tools?.setSectionMode) { ed.app.message(t('KESITDUZLEM: 3B görünüm açılamadı'), true); return; }
     viewer.tools.setSectionMode(mode);
-    ed.app.message(mode === 'face' ? 'KESITDUZLEM: 3B görünümde bir yüze tıklayın' : 'KESITDUZLEM: düzlem görünüşe dik kuruldu');
+    ed.app.message(mode === 'face' ? t('KESITDUZLEM: 3B görünümde bir yüze tıklayın') : t('KESITDUZLEM: düzlem görünüşe dik kuruldu'));
   };
   const tt = {
     prompt: SP_PROMPT,
     base: () => (o.mode === 'line' || o.mode === 'p3' ? o.pts[o.pts.length - 1] || null : null),
     onValue(s) {
       const u = up(s);
-      if (o.mode === 'z') { const v = num(s); if (v == null) return false; apply(zPlane(v), `Z = ${f3(v)} yatay kesit`); return true; }
+      if (o.mode === 'z') { const v = num(s); if (v == null) return false; apply(zPlane(v), t('Z = {v} yatay kesit', { v: f3(v) })); return true; }
       if (o.pts.length) return false;
-      if (u === 'Z') { o.mode = 'z'; ed.setPrompt(`KESITDUZLEM — Kesit yüksekliği (Z) <${f3(sectionState(doc)?.z ?? 0)}>`); return true; }
-      if (u === '3' || u === '3N' || u === '3NOKTA') { o.mode = 'p3'; ed.setPrompt('KESITDUZLEM — 1. nokta (3B koordinat: x,y,z)'); return true; }
+      if (u === 'Z') { o.mode = 'z'; ed.setPrompt(t('KESITDUZLEM — Kesit yüksekliği (Z) <{v}>', { v: f3(sectionState(doc)?.z ?? 0) })); return true; }
+      if (u === '3' || u === '3N' || u === '3NOKTA') { o.mode = 'p3'; ed.setPrompt(t('KESITDUZLEM — 1. nokta (3B koordinat: x,y,z)')); return true; }
       if (u === 'G' || u === 'GORUNUM') { via3D('view'); return true; }
       if (u === 'Y' || u === 'YUZEY') { via3D('face'); return true; }
       if (u === 'T' || u === 'TERS') {
         const pl = activeSectionPlane(doc) || (sectionState(doc)?.plane ?? null);
-        if (!pl) { ed.app.message('KESITDUZLEM: ters çevrilecek kesit düzlemi yok', true); return true; }
+        if (!pl) { ed.app.message(t('KESITDUZLEM: ters çevrilecek kesit düzlemi yok'), true); return true; }
         setSectionState(doc, { on: true, plane: flipPlane(pl), z: sectionState(doc)?.z ?? 0 });
-        ed.finishTool('KESITDUZLEM: kesit yönü ters çevrildi');
+        ed.finishTool(t('KESITDUZLEM: kesit yönü ters çevrildi'));
         return true;
       }
-      if (u === 'K' || u === 'KAPAT') { const S = sectionState(doc); setSectionState(doc, S ? { ...S, on: false } : null); ed.finishTool('KESITDUZLEM: kesit kapatıldı'); return true; }
+      if (u === 'K' || u === 'KAPAT') { const S = sectionState(doc); setSectionState(doc, S ? { ...S, on: false } : null); ed.finishTool(t('KESITDUZLEM: kesit kapatıldı')); return true; }
       return false;
     },
     onPoint(p) {
       const P = [p[0], p[1], p[2] || 0];
-      if (o.mode === 'z') { apply(zPlane(P[2]), `Z = ${f3(P[2])} yatay kesit`); return; }
+      if (o.mode === 'z') { apply(zPlane(P[2]), t('Z = {v} yatay kesit', { v: f3(P[2]) })); return; }
       o.pts.push(P);
       if (o.mode === 'line') {
-        if (o.pts.length === 1) { ed.setPrompt('KESITDUZLEM — Kesit çizgisinin ikinci noktası (sağ taraf gizlenir)'); return; }
-        apply(planeFromLine2D(o.pts[0], o.pts[1]), 'düşey kesit (çizgi)');
+        if (o.pts.length === 1) { ed.setPrompt(t('KESITDUZLEM — Kesit çizgisinin ikinci noktası (sağ taraf gizlenir)')); return; }
+        apply(planeFromLine2D(o.pts[0], o.pts[1]), t('düşey kesit (çizgi)'));
         return;
       }
-      if (o.pts.length < 3) { ed.setPrompt(`KESITDUZLEM — ${o.pts.length + 1}. nokta (3B koordinat: x,y,z)`); return; }
-      apply(planeFrom3Points(o.pts[0], o.pts[1], o.pts[2], [o.pts[0][0], o.pts[0][1], o.pts[0][2] + 1e9]), '3 noktalı düzlem');
+      if (o.pts.length < 3) { ed.setPrompt(t('KESITDUZLEM — {n}. nokta (3B koordinat: x,y,z)', { n: o.pts.length + 1 })); return; }
+      apply(planeFrom3Points(o.pts[0], o.pts[1], o.pts[2], [o.pts[0][0], o.pts[0][1], o.pts[0][2] + 1e9]), t('3 noktalı düzlem'));
     },
     finish() {
-      if (o.mode === 'z') { const z = sectionState(doc)?.z ?? 0; apply(zPlane(z), `Z = ${f3(z)} yatay kesit`); return; }
+      if (o.mode === 'z') { const z = sectionState(doc)?.z ?? 0; apply(zPlane(z), t('Z = {z} yatay kesit', { z: f3(z) })); return; }
       ed.finishTool('KESITDUZLEM iptal edildi');
     },
     preview(ctx, r, c) { if (o.mode === 'line' && o.pts.length === 1) linePath(ctx, r, [o.pts[0], c]); },
@@ -235,16 +236,16 @@ registerTool('sectionPlane', (ed) => {
 registerTool('section2d', (ed) => {
   const doc = ed.doc;
   const o = { plane: activeSectionPlane(doc), pts: [], busy: false, z: false };
-  const askInsert = () => ed.setPrompt('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)');
+  const askInsert = () => ed.setPrompt(t('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)'));
   const tt = {
-    prompt: o.plane ? 'KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına) [Duzlem: yeni düzlem]' : 'KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]',
+    prompt: o.plane ? t('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına) [Duzlem: yeni düzlem]') : t('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]'),
     base: () => (!o.plane && o.pts.length ? o.pts[0] : null),
     onValue(s) {
       if (o.busy) return false;
       const u = up(s);
       if (o.z) { const v = num(s); if (v == null) return false; o.z = false; o.plane = zPlane(v); askInsert(); return true; }
-      if (!o.plane && !o.pts.length && u === 'Z') { o.z = true; ed.setPrompt('KESIT2B — Kesit yüksekliği (Z)'); return true; }
-      if (o.plane && (u === 'D' || u === 'DUZLEM')) { o.plane = null; o.pts = []; ed.setPrompt('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]'); return true; }
+      if (!o.plane && !o.pts.length && u === 'Z') { o.z = true; ed.setPrompt(t('KESIT2B — Kesit yüksekliği (Z)')); return true; }
+      if (o.plane && (u === 'D' || u === 'DUZLEM')) { o.plane = null; o.pts = []; ed.setPrompt(t('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]')); return true; }
       return false;
     },
     onPoint(p) {
@@ -252,16 +253,16 @@ registerTool('section2d', (ed) => {
       if (o.z) { o.z = false; o.plane = zPlane(p[2] || 0); askInsert(); return; }
       if (!o.plane) {
         o.pts.push([p[0], p[1]]);
-        if (o.pts.length === 1) { ed.setPrompt('KESIT2B — Kesit çizgisinin ikinci noktası'); return; }
+        if (o.pts.length === 1) { ed.setPrompt(t('KESIT2B — Kesit çizgisinin ikinci noktası')); return; }
         o.plane = planeFromLine2D(o.pts[0], o.pts[1]);
-        if (!o.plane) { o.pts = []; ed.app.message('KESIT2B: iki nokta aynı olamaz', true); return; }
+        if (!o.plane) { o.pts = []; ed.app.message(t('KESIT2B: iki nokta aynı olamaz'), true); return; }
         askInsert(); return;
       }
       tt.run([p[0], p[1]]);
     },
     finish() { if (o.plane && !o.busy) tt.run(null); else if (!o.busy) ed.finishTool('KESIT2B iptal edildi'); },
     run(ins) {
-      o.busy = true; ed.setPrompt('KESIT2B — hesaplanıyor…');
+      o.busy = true; ed.setPrompt(t('KESIT2B — hesaplanıyor…'));
       section2dCommand(doc, o.plane, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('KESIT2B: ' + (err?.message || err), true); });
     },
     preview(ctx, r, c) { if (!o.plane && o.pts.length === 1) linePath(ctx, r, [o.pts[0], c]); },
@@ -275,9 +276,9 @@ registerTool('flatshot', (ed) => {
   const doc = ed.doc;
   const o = { view: null, busy: false };
   const cur = viewer && ed.app.in3D ? currentView() : null;
-  const askInsert = () => ed.setPrompt('FLATSHOT — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)');
+  const askInsert = () => ed.setPrompt(t('FLATSHOT — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)'));
   const tt = {
-    prompt: `FLATSHOT — Görünüş [${cur ? 'Gecerli / ' : ''}On / Arka / Sol / Sag / Ust / Alt / Izo] <${cur ? 'Gecerli' : 'On'}>`,
+    prompt: t('FLATSHOT — Görünüş [{v}On / Arka / Sol / Sag / Ust / Alt / Izo] <{v1}>', { v: cur ? 'Gecerli / ' : '', v1: cur ? 'Gecerli' : 'On' }),
     onValue(s) {
       if (o.busy) return false;
       const u = up(s);
@@ -299,7 +300,7 @@ registerTool('flatshot', (ed) => {
       tt.run(null);
     },
     run(ins) {
-      o.busy = true; ed.setPrompt('FLATSHOT — gizli çizgiler hesaplanıyor…');
+      o.busy = true; ed.setPrompt(t('FLATSHOT — gizli çizgiler hesaplanıyor…'));
       flatshotCommand(doc, o.view, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('FLATSHOT: ' + (err?.message || err), true); });
     },
   };
@@ -310,6 +311,6 @@ registerTool('flatshot', (ed) => {
 registerCommand(['KESITDUZLEM', 'KESİTDÜZLEM', 'SECTIONPLANE', 'KDUZLEM'], 'sectionPlane');
 registerCommand(['KESIT2B', 'KESİT2B', 'SECTIONPLANETOBLOCK', 'SECTION2D'], 'section2d');
 registerCommand(['FLATSHOT', 'DUZGORUNUS', 'DÜZGÖRÜNÜŞ', 'FSHOT'], 'flatshot');
-registerMenuItem({ label: '3B: Kesit düzlemi (KESITDUZLEM)', kbd: 'KESITDUZLEM', run: () => getHost().editor.run('KESITDUZLEM') });
-registerMenuItem({ label: '3B: 2B kesit çıkar — VC-KESIT (KESIT2B)', kbd: 'KESIT2B', run: () => getHost().editor.run('KESIT2B') });
-registerMenuItem({ label: '3B: Düz görünüş / gizli çizgi (FLATSHOT)', kbd: 'FLATSHOT', run: () => getHost().editor.run('FLATSHOT') });
+registerMenuItem({ label: t('3B: Kesit düzlemi (KESITDUZLEM)'), kbd: 'KESITDUZLEM', run: () => getHost().editor.run('KESITDUZLEM') });
+registerMenuItem({ label: t('3B: 2B kesit çıkar — VC-KESIT (KESIT2B)'), kbd: 'KESIT2B', run: () => getHost().editor.run('KESIT2B') });
+registerMenuItem({ label: t('3B: Düz görünüş / gizli çizgi (FLATSHOT)'), kbd: 'FLATSHOT', run: () => getHost().editor.run('FLATSHOT') });

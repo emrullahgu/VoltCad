@@ -11,6 +11,7 @@ import { analyze } from '../net/opmodes.js';
 import { scAnalyze, scCsv, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
+import { t } from '../i18n.js';
 
 const KEY = 'sc2';
 registerNativeHook({
@@ -23,13 +24,13 @@ registerCommand(['KISADEVRE', 'KISADEVREHESABI', 'KD60909', 'SHORTCIRCUIT', 'SCC
 registerCommand(['KISADEVRECSV', 'SCCSV', 'SCLIST'], 'sc2csv');
 registerAction('sc2dialog', () => guard(() => scDialog('buses')));
 registerAction('sc2csv', () => guard(() => exportCsv()));
-registerMenuItem({ label: 'Kısa devre: Ik3 / Ik2 / Ik1 max-min, işletme modları — KISADEVRE', kbd: 'KISADEVRE', run: () => getHost().editor.run('sc2dialog') });
-registerExportItem({ label: 'Kısa devre listesi (CSV)…', kbd: 'KISADEVRECSV', run: () => guard(() => exportCsv()) });
-registerTab({ key: KEY, label: 'Kısa devre', render: (el) => renderTab(el) });
+registerMenuItem({ label: t('Kısa devre: Ik3 / Ik2 / Ik1 max-min, işletme modları — KISADEVRE'), kbd: 'KISADEVRE', run: () => getHost().editor.run('sc2dialog') });
+registerExportItem({ label: t('Kısa devre listesi (CSV)…'), kbd: 'KISADEVRECSV', run: () => guard(() => exportCsv()) });
+registerTab({ key: KEY, label: t('Kısa devre'), render: (el) => renderTab(el) });
 
 function guard(fn) {
   const H = getHost();
-  Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`Kısa devre: ${err.message}`, true); });
+  Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(t('Kısa devre: {message}', { message: err.message }), true); });
 }
 
 // ---------------- ayarlar ve hesap ----------------
@@ -37,7 +38,7 @@ const mdoc = () => getHost()?.modelDoc || getHost()?.doc;
 /** Belgenin kısa devre ayarları (normalize edilmiş kopya) */
 export function scSettings(doc = mdoc()) { return normalizeSc(doc?.sc2); }
 /** Ayarları tek geri alma adımıyla yazar (commitNet ile aynı düzen: veri model belgesinde, adım etkin belgede) */
-export function commitSc(next, label = 'Kısa devre ayarları') {
+export function commitSc(next, label = t('Kısa devre ayarları')) {
   const d = mdoc();
   const active = getHost().doc || d;
   const clone = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
@@ -77,15 +78,15 @@ const fileBase = (H) => String(H.modelDoc?.name || H.app?.fileName || 'cizim').r
 async function exportCsv() {
   const H = getHost();
   const { M, R } = computeSc();
-  if (!R.buses.length) { H.toast('Pano projesinde pano yok — önce pano cetveli oluşturun', true); return; }
-  await H.saveBlob(`${fileBase(H)}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  if (!R.buses.length) { H.toast(t('Pano projesinde pano yok — önce pano cetveli oluşturun'), true); return; }
+  await H.saveBlob(t('{H}_kisa_devre.csv', { H: fileBase(H) }), scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 // ---------------- biçimleme ----------------
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const kAi = (inf, v, d = 2) => (inf && v == null ? '∞' : kA(v, d)); // sonsuz kaynaklı modda en büyük akım verilmez
-const SEV = { error: ['Hata', 'var(--danger)'], warn: ['Uyarı', '#e0a030'], unchecked: ['Denetlenemedi', '#a080e0'], info: ['Bilgi', 'var(--muted)'] };
+const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: ['Denetlenemedi', '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
 
 // ---------------- sekme ----------------
 let panelEl = null, timer = 0;
@@ -106,7 +107,7 @@ function renderTab(el) {
   if (!H) return;
   const { h } = H;
   let res;
-  try { res = computeSc(); } catch (err) { el.replaceChildren(h('p', { class: 'bad' }, `Kısa devre hesaplanamadı: ${err.message}`)); return; }
+  try { res = computeSc(); } catch (err) { el.replaceChildren(h('p', { class: 'bad' }, t('Kısa devre hesaplanamadı: {message}', { message: err.message }))); return; }
   const { R } = res;
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
   const rows = R.buses.map((b) => h('tr', {},
@@ -116,15 +117,15 @@ function renderTab(el) {
     h('td', { style: 'text-align:right', title: b.Ik1minMode ? `belirleyici mod: ${mn(b.Ik1minMode)}` : (b.atMin?.ik1Reason || '') }, kA(b.Ik1min, 3)),
     h('td', { style: 'text-align:right' }, kA(b.Ik3min))));
   el.replaceChildren(
-    h('div', { class: 'section-title' }, 'Kısa devre — IEC 60909-0'),
-    h('p', { class: 'muted', style: 'font-size:11px;margin:2px 0 6px' }, `${R.modes.length} işletme modu (zarf) · ${R.counts.error} hata, ${R.counts.warn} uyarı · akımlar kA`),
+    h('div', { class: 'section-title' }, t('Kısa devre — IEC 60909-0')),
+    h('p', { class: 'muted', style: 'font-size:11px;margin:2px 0 6px' }, t('{n} işletme modu (zarf) · {error} hata, {warn} uyarı · akımlar kA', { n: R.modes.length, error: R.counts.error, warn: R.counts.warn })),
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:0 0 6px' },
-      h('button', { class: 'btn small primary', type: 'button', onclick: () => guard(() => scDialog('buses')) }, 'Ayrıntı / ayarlar…'),
+      h('button', { class: 'btn small primary', type: 'button', onclick: () => guard(() => scDialog('buses')) }, t('Ayrıntı / ayarlar…')),
       h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportCsv()) }, 'CSV'),
       h('button', { class: 'btn small', type: 'button', onclick: () => renderTab(el) }, 'Yenile')),
     R.buses.length
       ? h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Bara'), h('th', {}, 'I"k3 max'), h('th', {}, 'ip'), h('th', {}, 'I"k1 min'), h('th', {}, 'I"k3 min'))), h('tbody', {}, ...rows))
-      : h('p', { class: 'muted' }, 'Pano projesi boş. Pano cetveli ve ağ modeli (AGMODELI) girildiğinde sonuçlar burada görünür.'),
+      : h('p', { class: 'muted' }, t('Pano projesi boş. Pano cetveli ve ağ modeli (AGMODELI) girildiğinde sonuçlar burada görünür.')),
     ...R.issues.filter((i) => i.severity === 'error' || i.severity === 'warn').slice(0, 8).map((i) => h('p', { style: `font-size:11px;color:${SEV[i.severity][1]};margin:2px 0` }, i.text)));
 }
 
@@ -157,22 +158,22 @@ export async function scDialog(view = 'buses') {
       const { M, R } = computeSc(draft);
       const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
       body.replaceChildren(
-        h('h2', {}, 'Kısa devre hesabı — IEC 60909-0:2016'),
-        h('p', { class: 'muted', style: 'font-size:12px' }, `${R.buses.length} bara, ${R.circuits.length} devre, ${R.sources.length} kaynak, ${R.modes.length} işletme modu (${R.modes.map((m) => m.name).join(', ')}) · ${R.counts.error} hata, ${R.counts.warn} uyarı${dirty ? ' · kaydedilmemiş ayar değişikliği var' : ''}`),
+        h('h2', {}, t('Kısa devre hesabı — IEC 60909-0:2016')),
+        h('p', { class: 'muted', style: 'font-size:12px' }, t('{n} bara, {n2} devre, {n3} kaynak, {n4} işletme modu ({v}) · {error} hata, {warn} uyarı{v1}', { n: R.buses.length, n2: R.circuits.length, n3: R.sources.length, n4: R.modes.length, v: R.modes.map((m) => m.name).join(', '), error: R.counts.error, warn: R.counts.warn, v1: dirty ? t(' · kaydedilmemiş ayar değişikliği var') : '' })),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px;flex-wrap:wrap' },
-          tabBtn('buses', 'Baralar (zarf)'), tabBtn('circuits', 'Devreler'), tabBtn('modes', 'Mod bazında'), tabBtn('settings', 'Ayarlar ve kaynaklar'), tabBtn('issues', `Bulgular (${R.issues.length})`)),
+          tabBtn('buses', 'Baralar (zarf)'), tabBtn('circuits', 'Devreler'), tabBtn('modes', t('Mod bazında')), tabBtn('settings', t('Ayarlar ve kaynaklar')), tabBtn('issues', `Bulgular (${R.issues.length})`)),
         view === 'buses' ? busesView(R, mn) : view === 'circuits' ? circuitsView(R, mn) : view === 'modes' ? modesView(M, R) : view === 'settings' ? settingsView(R) : issuesView(R, mn),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
-          h('button', { class: 'btn', type: 'button', title: 'Ağ modeli: kaynaklar, kuplajlar, işletme modları', onclick: () => { end(); getHost().editor.run('netopmodes'); } }, 'İşletme modları…'),
+          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(t('{H}_kisa_devre.csv', { H: fileBase(H) }), scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
+          h('button', { class: 'btn', type: 'button', title: t('Ağ modeli: kaynaklar, kuplajlar, işletme modları'), onclick: () => { end(); getHost().editor.run('netopmodes'); } }, t('İşletme modları…')),
           h('span', { style: 'flex:1' }),
-          h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? 'Vazgeç' : 'Kapat'),
-          h('button', { class: 'btn primary', type: 'button', disabled: !dirty, onclick: () => { commitSc(draft); dirty = false; H.toast('Kısa devre ayarları kaydedildi (.vcad ile saklanır)'); render(); } }, 'Kaydet')));
+          h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? t('Vazgeç') : t('Kapat')),
+          h('button', { class: 'btn primary', type: 'button', disabled: !dirty, onclick: () => { commitSc(draft); dirty = false; H.toast(t('Kısa devre ayarları kaydedildi (.vcad ile saklanır)')); render(); } }, t('Kaydet'))));
     }
 
     function busesView(R, mn) {
       const rows = R.buses.map((b) => {
-        if (!b.energizedIn.length) return h('tr', {}, td(b.name), h('td', { colspan: 12, class: 'muted' }, 'hiçbir modda enerjili değil'));
+        if (!b.energizedIn.length) return h('tr', {}, td(b.name), h('td', { colspan: 12, class: 'muted' }, t('hiçbir modda enerjili değil')));
         const a = b.atMax;
         return h('tr', {}, td(b.name), td(a?.sys || '—'),
           tdr(kAi(b.infinite, b.Ik3max), mn(b.Ik3maxMode)), tdr(kAi(b.infinite, b.ipmax)), tdr(nf(a?.kappa, 3), a?.method || ''), tdr(kAi(b.infinite, b.Ibmax)), tdr(kAi(b.infinite, b.Ithmax)),
@@ -183,7 +184,7 @@ export async function scDialog(view = 'buses') {
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, th('Bara'), th('Sistem'), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th('Belirleyici mod (max / min)'))),
           h('tbody', {}, ...rows))),
-        h('p', { class: 'note' }, `Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, ${nf(draft.thetaE, 0)} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım ∞); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem ${draft.method} (${SC_CLAUSE.ip}). Ith: Tk = ${nf(draft.Tk, 2)} s, n = 1 (${SC_CLAUSE.ith}).`));
+        h('p', { class: 'note' }, t('Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım ∞); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X\'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).', { thetaE: nf(draft.thetaE, 0), method: draft.method, ip: SC_CLAUSE.ip, Tk: nf(draft.Tk, 2), ith: SC_CLAUSE.ith })));
     }
 
     function circuitsView(R, mn) {
@@ -193,9 +194,9 @@ export async function scDialog(view = 'buses') {
         tdr(c.atMin?.Zloop == null ? '—' : nf(c.atMin.Zloop * 1000, 1))));
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th('Devre'), th('Açıklama'), th('Faz'), th('Kablo'), th('L m'), th('S mm²'), th('Şalterde I"k3 max'), th('Şalterde ip'), th('Şalterde I"k1 max'), th('Uçta I"k3 min'), th('Uçta I"k2 min'), th('Uçta I"k1 min'), th('Zloop mΩ'))),
+          h('thead', {}, h('tr', {}, th(t('Devre')), th(t('Açıklama')), th('Faz'), th(t('Kablo')), th('L m'), th('S mm²'), th(t('Şalterde I"k3 max')), th(t('Şalterde ip')), th(t('Şalterde I"k1 max')), th(t('Uçta I"k3 min')), th(t('Uçta I"k2 min')), th(t('Uçta I"k1 min')), th('Zloop mΩ'))),
           h('tbody', {}, ...rows))),
-        h('p', { class: 'note' }, 'Cihaz yeri: şalter (devre başı) = bara değeri — kesme kapasitesi (Icn / Icu) için en büyük; kablo sonu — otomatik kesme ve kablo koruması için en küçük. Tek fazlı devrelerde uçta yalnız faz-toprak akımı verilir.'));
+        h('p', { class: 'note' }, t('Cihaz yeri: şalter (devre başı) = bara değeri — kesme kapasitesi (Icn / Icu) için en büyük; kablo sonu — otomatik kesme ve kablo koruması için en küçük. Tek fazlı devrelerde uçta yalnız faz-toprak akımı verilir.')));
     }
 
     function modesView(M, R) {
@@ -211,9 +212,9 @@ export async function scDialog(view = 'buses') {
       return h('div', {},
         h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' }, 'Mod: ', sel(modeSel, R.modes.map((m) => [m.id, m.name]), (v) => { modeSel = v; render(); })),
         h('div', { style: 'max-height:52vh;overflow:auto' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th('Bara'), th('I"k3 max'), th('ip'), th('κ'), th('I"k1 max'), th('I"k3 min'), th('I"k1 min'), th('Z1 mΩ (max)'), th('Kaynak katkıları kA'))),
+          h('thead', {}, h('tr', {}, th('Bara'), th('I"k3 max'), th('ip'), th('κ'), th('I"k1 max'), th('I"k3 min'), th('I"k1 min'), th('Z1 mΩ (max)'), th(t('Kaynak katkıları kA')))),
           h('tbody', {}, ...rows))),
-        h('p', { class: 'note' }, 'Kaynak katkıları Z-bus transfer empedanslarından (Ij = Zki·I"k / Zkaynak); evirici katkısı akım sınırıyla. Modda enerjisiz baralar listelenmez.'));
+        h('p', { class: 'note' }, t('Kaynak katkıları Z-bus transfer empedanslarından (Ij = Zki·I"k / Zkaynak); evirici katkısı akım sınırıyla. Modda enerjisiz baralar listelenmez.')));
     }
 
     function settingsView(R) {
@@ -226,31 +227,31 @@ export async function scDialog(view = 'buses') {
         const isT = s.kind === 'mvtrafo' || s.kind === 'trafo', isG = s.kind === 'gen', isC = ['ups', 'pv', 'storage'].includes(s.kind);
         const mx = s.max;
         return h('tr', {}, td(s.name), td(SOURCE_KINDS[s.kind] || s.kind), td(s.earthing || '—'),
-          td(isT ? sel(o.vg || 'Dyn', VECTOR_GROUPS.map((v) => [v, `${v}${VG_Z0[v] == null ? ' (nötrsüz)' : ` (Z0/Z1 ≈ ${nf(VG_Z0[v], 2)})`}`]), (v) => setS('vg', v)) : '—'),
+          td(isT ? sel(o.vg || 'Dyn', VECTOR_GROUPS.map((v) => [v, `${v}${VG_Z0[v] == null ? t(' (nötrsüz)') : ` (Z0/Z1 ≈ ${nf(VG_Z0[v], 2)})`}`]), (v) => setS('vg', v)) : '—'),
           td(isT || s.kind === 'grid' ? numIn(o.z0 ?? null, (v) => setS('z0', v), '60px') : '—'),
           td(isG ? numIn(o.x0 ?? null, (v) => setS('x0', v), '60px') : '—'),
           td(isC ? numIn(o.Ilimit1 ?? null, (v) => setS('Ilimit1', v), '60px') : '—'),
-          td(h('span', { style: 'font-size:11px' }, mx?.type === 'v' ? `Z1 = ${nf(mx.Z1.R * 1000, 3)} + j${nf(mx.Z1.X * 1000, 3)} mΩ${mx.Z0 ? `, Z0 = ${nf(mx.Z0.R * 1000, 3)} + j${nf(mx.Z0.X * 1000, 3)} mΩ` : ', Z0 yok'}; ${mx.note}` : mx?.type === 'i' ? `Ilim = ${nf(mx.Ilim, 1)} A; ${mx.note}` : (mx?.error || ''))));
+          td(h('span', { style: 'font-size:11px' }, mx?.type === 'v' ? `Z1 = ${nf(mx.Z1.R * 1000, 3)} + j${nf(mx.Z1.X * 1000, 3)} mΩ${mx.Z0 ? `, Z0 = ${nf(mx.Z0.R * 1000, 3)} + j${nf(mx.Z0.X * 1000, 3)} mΩ` : t(', Z0 yok')}; ${mx.note}` : mx?.type === 'i' ? `Ilim = ${nf(mx.Ilim, 1)} A; ${mx.note}` : (mx?.error || ''))));
       });
       return h('div', { style: 'max-height:60vh;overflow:auto' },
-        h('div', { class: 'section-title' }, 'Hesap ayarları'),
+        h('div', { class: 'section-title' }, t('Hesap ayarları')),
         h('table', { class: 'count-table' }, h('tbody', {},
-          field('Gerilim toleransı (AG)', sel(D.tol, [[10, '+%10 → cmax 1,10'], [6, '+%6 → cmax 1,05']], (v) => set('tol')(+v)), `${SC_CLAUSE.c}; cmin 0,95 (1 kV üstü 1,10 / 1,00)`),
-          field('İletken son sıcaklığı θe (°C)', numIn(D.thetaE, set('thetaE')), 'en küçük akımda R = R20·[1 + 0,004·(θe − 20)]; varsayılan 80 °C'),
-          field('Darbe akımı yöntemi', sel(D.method, [['C', 'C — eşdeğer frekans (fc)'], ['B', 'B — 1,15·κ']], set('method')), 'yalnız gözlü / çok kaynaklı adalarda; tek beslemeli radyal ağda R/X doğrudan'),
-          field('Tk (s)', numIn(D.Tk, set('Tk')), 'ısıl eşdeğer akım Ith süresi'),
-          field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((tt) => [tt, nf(tt, 2)]), (v) => set('tmin')(+v)), 'kesme akımı Ib için en kısa gecikme (μ, q)'),
+          field(t('Gerilim toleransı (AG)'), sel(D.tol, [[10, '+%10 → cmax 1,10'], [6, '+%6 → cmax 1,05']], (v) => set('tol')(+v)), t('{c}; cmin 0,95 (1 kV üstü 1,10 / 1,00)', { c: SC_CLAUSE.c })),
+          field(t('İletken son sıcaklığı θe (°C)'), numIn(D.thetaE, set('thetaE')), t('en küçük akımda R = R20·[1 + 0,004·(θe − 20)]; varsayılan 80 °C')),
+          field(t('Darbe akımı yöntemi'), sel(D.method, [['C', t('C — eşdeğer frekans (fc)')], ['B', 'B — 1,15·κ']], set('method')), t('yalnız gözlü / çok kaynaklı adalarda; tek beslemeli radyal ağda R/X doğrudan')),
+          field('Tk (s)', numIn(D.Tk, set('Tk')), t('ısıl eşdeğer akım Ith süresi')),
+          field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((tt) => [tt, nf(tt, 2)]), (v) => set('tmin')(+v)), t('kesme akımı Ib için en kısa gecikme (μ, q)')),
           field('Frekans (Hz)', sel(D.f, [[50, '50'], [60, '60']], (v) => set('f')(+v))),
-          field('Motor katkısı', sel(D.motors, [['auto', 'otomatik (ΣIrM > %1·I"k)'], ['on', 'her zaman'], ['off', 'hiç']], set('motors')), `${SC_CLAUSE.motor}; RM/XM = 0,42 (AG motor grubu)`),
-          field('Evirici katkısı (en büyük)', h('input', { type: 'checkbox', checked: D.conv, onchange: (e) => set('conv')(e.target.checked) }), 'KGK / FV / depolama: akım sınırı (ürün verisi)'),
-          field('Kablo X(0)/X(1)', numIn(D.x0ratio, set('x0ratio')), 'dönüş PE / PEN iletkeninden; 4 → (2Z1+Z0)/3 = R + R_PE + j2X'),
-          field('Elektrik raporuna ekle', h('input', { type: 'checkbox', checked: D.report, onchange: (e) => set('report')(e.target.checked) }), 'elektrik hesap raporu "Ek hesaplar" bölümü'))),
-        h('div', { class: 'section-title' }, 'Kaynak başına kısa devre verileri'),
+          field(t('Motor katkısı'), sel(D.motors, [['auto', t('otomatik (ΣIrM > %1·I"k)')], ['on', 'her zaman'], ['off', t('hiç')]], set('motors')), `${SC_CLAUSE.motor}; RM/XM = 0,42 (AG motor grubu)`),
+          field(t('Evirici katkısı (en büyük)'), h('input', { type: 'checkbox', checked: D.conv, onchange: (e) => set('conv')(e.target.checked) }), t('KGK / FV / depolama: akım sınırı (ürün verisi)')),
+          field(t('Kablo X(0)/X(1)'), numIn(D.x0ratio, set('x0ratio')), t('dönüş PE / PEN iletkeninden; 4 → (2Z1+Z0)/3 = R + R_PE + j2X')),
+          field(t('Elektrik raporuna ekle'), h('input', { type: 'checkbox', checked: D.report, onchange: (e) => set('report')(e.target.checked) }), t('elektrik hesap raporu "Ek hesaplar" bölümü')))),
+        h('div', { class: 'section-title' }, t('Kaynak başına kısa devre verileri')),
         h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th('Kaynak'), th('Tür'), th('Sistem'), th('Bağlantı grubu'), th('Z0/Z1'), th('x(0) %'), th('Ik1 sınırı ×Ir'), th('Eşdeğer (en büyük)'))),
+          h('thead', {}, h('tr', {}, th('Kaynak'), th(t('Tür')), th('Sistem'), th(t('Bağlantı grubu')), th('Z0/Z1'), th('x(0) %'), th(t('Ik1 sınırı ×Ir')), th(t('Eşdeğer (en büyük)')))),
           h('tbody', {}, ...srcRows)),
-        h('p', { class: 'note' }, 'Sr, uk, Pk, S"kQ max/min, x"d, cos φ, Ik sınırı ağ modelinde (AGMODELI) girilir. Z0/Z1, x(0) ve bağlantı grubu oranları TİPİK değerlerdir (standart değeri değil) — üretici verisi girilmelidir. Boş bırakılan alan varsayılanı kullanır.'),
-        h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((x) => { Object.assign(x, SC_DEFAULTS); x.sources = {}; }) }, 'Varsayılanlara dön')));
+        h('p', { class: 'note' }, t('Sr, uk, Pk, S"kQ max/min, x"d, cos φ, Ik sınırı ağ modelinde (AGMODELI) girilir. Z0/Z1, x(0) ve bağlantı grubu oranları TİPİK değerlerdir (standart değeri değil) — üretici verisi girilmelidir. Boş bırakılan alan varsayılanı kullanır.')),
+        h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((x) => { Object.assign(x, SC_DEFAULTS); x.sources = {}; }) }, t('Varsayılanlara dön'))));
     }
 
     function issuesView(R, mn) {
@@ -258,7 +259,7 @@ export async function scDialog(view = 'buses') {
         h('td', { style: `color:${SEV[i.severity]?.[1]};white-space:nowrap;width:1%` }, SEV[i.severity]?.[0] || i.severity),
         h('td', { style: 'white-space:nowrap;width:1%' }, i.mode ? mn(i.mode) : '—'),
         h('td', { style: 'white-space:normal' }, i.text)));
-      return h('div', { style: 'max-height:60vh;overflow:auto' }, R.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, 'Bulgu yok.'));
+      return h('div', { style: 'max-height:60vh;overflow:auto' }, R.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, t('Bulgu yok.')));
     }
 
     f.append(body);
@@ -275,14 +276,14 @@ registerReportSection((D, ctx = {}) => {
   if (!R.buses.length) return;
   const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v / 1000).toLocaleString('tr-TR', { maximumFractionDigits: d }));
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
-  D.heading('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)', 2);
+  D.heading(t('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)'), 2);
   D.kv([
-    ['Yöntem', 'Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)'],
-    ['Gerilim katsayısı', `cmax ${S.tol === 6 ? '1,05' : '1,10'} / cmin 0,95 (${SC_CLAUSE.c})`],
-    ['İletken sıcaklığı', `20 °C (en büyük) / ${S.thetaE} °C (en küçük)`],
-    ['İşletme modları', R.modes.map((m) => m.name).join(', ')],
+    [t('Yöntem'), t('Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)')],
+    [t('Gerilim katsayısı'), `cmax ${S.tol === 6 ? '1,05' : '1,10'} / cmin 0,95 (${SC_CLAUSE.c})`],
+    [t('İletken sıcaklığı'), t('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: S.thetaE })],
+    [t('İşletme modları'), R.modes.map((m) => m.name).join(', ')],
   ], 8.5, 34);
   D.table([{ t: 'Bara', w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: 'Belirleyici mod', w: 31 }],
     R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, b.infinite && b.Ik3max == null ? '∞' : f(b.Ik3max), b.infinite && b.ipmax == null ? '∞' : f(b.ipmax), f(b.Ik1max), f(b.Ik3min), f(b.Ik1min, 3), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
-  for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(`Kısa devre: ${i.text}`);
+  for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(t('Kısa devre: {text}', { text: i.text }));
 });

@@ -4,6 +4,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
+import { t } from '../i18n.js';
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
 const KEY = 'thermal';
@@ -41,7 +42,7 @@ let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 const WARN = 'color:#c98a00';
-const LEVELS = [['1.0', '1,0h — üst (en sıcak, güvenli taraf)'], ['0.75', '0,75h'], ['0.5', '0,5h — yarı yükseklik']];
+const LEVELS = [['1.0', t('1,0h — üst (en sıcak, güvenli taraf)')], ['0.75', '0,75h'], ['0.5', t('0,5h — yarı yükseklik')]];
 
 // ---------------- Görünüm ----------------
 function view() {
@@ -62,63 +63,63 @@ function view() {
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
 
-    sec('Pano ve kayıp kaynağı');
+    sec(t('Pano ve kayıp kaynağı'));
     const list = panelList();
     if (list.length) {
-      add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...list.map((p) => h('option', { value: p.name, selected: pn && p.name === pn.name }, p.name))));
-      add('Kayıp kaynağı', sel(st, 'src', [['panel', 'Pano cihazlarından (tablo)'], ['manual', 'Toplam P elle']], true));
+      add(t('Pano'), h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...list.map((p) => h('option', { value: p.name, selected: pn && p.name === pn.name }, p.name))));
+      add(t('Kayıp kaynağı'), sel(st, 'src', [['panel', t('Pano cihazlarından (tablo)')], ['manual', t('Toplam P elle')]], true));
     }
-    if (st.src === 'manual' || !pn) add('Toplam güç kaybı P [W]', num(st, 'Pmanual', { min: '0' }), 'Pano içindeki tüm cihaz, iletken ve baraların toplam etkin güç kaybı');
+    if (st.src === 'manual' || !pn) add(t('Toplam güç kaybı P [W]'), num(st, 'Pmanual', { min: '0' }), t('Pano içindeki tüm cihaz, iletken ve baraların toplam etkin güç kaybı'));
 
-    sec('Pano gövdesi');
-    add('Genişlik G [mm]', num(st, 'W', { min: '1' }));
-    add('Yükseklik Y [mm]', num(st, 'H', { min: '1' }));
+    sec(t('Pano gövdesi'));
+    add(t('Genişlik G [mm]'), num(st, 'W', { min: '1' }));
+    add(t('Yükseklik Y [mm]'), num(st, 'H', { min: '1' }));
     add('Derinlik D [mm]', num(st, 'D', { min: '1' }));
-    add('Kurulum düzeni', sel(st, 'arrangement', Object.entries(ARRANGEMENTS).map(([k, a]) => [k, a.label])));
-    full(chk(st, 'topCovered', 'Üst yüzey kapalı / örtülü (b = 0,7)', false, 'Ör. tavan altına ya da niş içine yerleştirilmiş pano'));
-    add('Kurulum türü (c eğrisi)', sel(st, 'type', [['', 'Düzenden otomatik'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]), 'Havalandırmasız, Ae > 1,25 m² panolarda c katsayısı eğrisi');
-    add('Yatay bölme sayısı', num(st, 'partitions', { step: '1', min: '0', max: '3' }), 'Pano/hücre içindeki yatay ayırıcı sayısı (en çok 3)');
-    full(chk(st, 'vent', 'Havalandırma açıklıkları var (doğal hava akışı)', true));
+    add(t('Kurulum düzeni'), sel(st, 'arrangement', Object.entries(ARRANGEMENTS).map(([k, a]) => [k, a.label])));
+    full(chk(st, 'topCovered', t('Üst yüzey kapalı / örtülü (b = 0,7)'), false, t('Ör. tavan altına ya da niş içine yerleştirilmiş pano')));
+    add(t('Kurulum türü (c eğrisi)'), sel(st, 'type', [['', t('Düzenden otomatik')], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]), t('Havalandırmasız, Ae > 1,25 m² panolarda c katsayısı eğrisi'));
+    add(t('Yatay bölme sayısı'), num(st, 'partitions', { step: '1', min: '0', max: '3' }), t('Pano/hücre içindeki yatay ayırıcı sayısı (en çok 3)'));
+    full(chk(st, 'vent', t('Havalandırma açıklıkları var (doğal hava akışı)'), true));
     if (st.vent) {
-      add('Giriş açıklığı [cm²]', num(st, 'inlet', { min: '0' }), 'Alt hava giriş açıklıklarının net kesiti (50…700 cm² eğri aralığı)');
-      add('Çıkış açıklığı [cm²]', num(st, 'outlet', { min: '0' }), 'Üst çıkış açıklıkları; girişin en az 1,1 katı olmalı');
+      add(t('Giriş açıklığı [cm²]'), num(st, 'inlet', { min: '0' }), t('Alt hava giriş açıklıklarının net kesiti (50…700 cm² eğri aralığı)'));
+      add(t('Çıkış açıklığı [cm²]'), num(st, 'outlet', { min: '0' }), t('Üst çıkış açıklıkları; girişin en az 1,1 katı olmalı'));
     }
 
-    sec('Sıcaklıklar');
-    add('Ortam sıcaklığı Ta [°C]', num(st, 'Ta'), REFS.ambient + ': 24 saatlik ortalama ≤ 35 °C');
-    add('Cihaz çevre sıcaklığı sınırı [°C]', num(st, 'Tlim'), 'Pano içindeki cihazların izin verilen en yüksek çevre (hava) sıcaklığı — üretici verisi (varsayılan 55 °C kabul)');
-    add('Kontrol seviyesi', sel(st, 'level', LEVELS), 'Cihazların bulunduğu en yüksek seviye');
+    sec(t('Sıcaklıklar'));
+    add(t('Ortam sıcaklığı Ta [°C]'), num(st, 'Ta'), REFS.ambient + ': 24 saatlik ortalama ≤ 35 °C');
+    add(t('Cihaz çevre sıcaklığı sınırı [°C]'), num(st, 'Tlim'), t('Pano içindeki cihazların izin verilen en yüksek çevre (hava) sıcaklığı — üretici verisi (varsayılan 55 °C kabul)'));
+    add(t('Kontrol seviyesi'), sel(st, 'level', LEVELS), t('Cihazların bulunduğu en yüksek seviye'));
 
-    sec('Eğri katsayıları (isteğe bağlı elle)');
-    add('k elle', num(st, 'kManual', { placeholder: 'eğriden', min: '0' }), 'Standarttaki eğriden okunan pano sabiti (boş: yaklaşık sayısallaştırılmış eğri)');
-    add('c elle', num(st, 'cManual', { placeholder: 'eğriden', min: '0' }), 'Sıcaklık dağılım katsayısı (boş: eğriden)');
-    add('Ae elle [m²]', num(st, 'AeManual', { placeholder: 'boyutlardan', min: '0' }), 'Etkin soğutma yüzeyi (boş: Σ A0·b)');
+    sec(t('Eğri katsayıları (isteğe bağlı elle)'));
+    add('k elle', num(st, 'kManual', { placeholder: t('eğriden'), min: '0' }), t('Standarttaki eğriden okunan pano sabiti (boş: yaklaşık sayısallaştırılmış eğri)'));
+    add('c elle', num(st, 'cManual', { placeholder: t('eğriden'), min: '0' }), t('Sıcaklık dağılım katsayısı (boş: eğriden)'));
+    add('Ae elle [m²]', num(st, 'AeManual', { placeholder: 'boyutlardan', min: '0' }), t('Etkin soğutma yüzeyi (boş: Σ A0·b)'));
 
     if (pn && st.src !== 'manual') {
-      sec('Kayıp hesabı parametreleri');
-      add('Devre yükleme katsayısı (RDF)', num(st, 'rdf', { min: '0', max: '1', step: '0.05' }), 'Çıkış devrelerinin eşzamanlı sürekli yüklenme oranı: I = RDF·Ib (1: tüm devreler Ib ile — güvenli taraf)');
-      full(chk(st, 'useKs', `Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = ${fmt(+pn.ks || 1, 2)} uygula`));
-      add('Ana şalter kutup sayısı', sel(st, 'mainPoles', [[3, '3 kutup'], [4, '4 kutup (nötr kutbu akım taşır)']]));
-      add('Pano içi iletken boyu / devre [m]', num(st, 'Lw', { min: '0' }), 'Her devrenin pano içindeki iletken uzunluğu (0: dahil etme)');
-      add('Besleme iletkeni pano içi boyu [m]', num(st, 'LwFeed', { min: '0' }));
-      add('İletken sıcaklığı θ [°C]', num(st, 'thetaCable'), 'Pano içi iletken direnci bu sıcaklıkta alınır (PVC için 70 °C — güvenli taraf)');
-      sec('Ana bara (DIN 43671)');
+      sec(t('Kayıp hesabı parametreleri'));
+      add(t('Devre yükleme katsayısı (RDF)'), num(st, 'rdf', { min: '0', max: '1', step: '0.05' }), t('Çıkış devrelerinin eşzamanlı sürekli yüklenme oranı: I = RDF·Ib (1: tüm devreler Ib ile — güvenli taraf)'));
+      full(chk(st, 'useKs', t('Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = {v} uygula', { v: fmt(+pn.ks || 1, 2) })));
+      add(t('Ana şalter kutup sayısı'), sel(st, 'mainPoles', [[3, '3 kutup'], [4, t('4 kutup (nötr kutbu akım taşır)')]]));
+      add(t('Pano içi iletken boyu / devre [m]'), num(st, 'Lw', { min: '0' }), t('Her devrenin pano içindeki iletken uzunluğu (0: dahil etme)'));
+      add(t('Besleme iletkeni pano içi boyu [m]'), num(st, 'LwFeed', { min: '0' }));
+      add(t('İletken sıcaklığı θ [°C]'), num(st, 'thetaCable'), t('Pano içi iletken direnci bu sıcaklıkta alınır (PVC için 70 °C — güvenli taraf)'));
+      sec(t('Ana bara (DIN 43671)'));
       const b = st.bus;
-      full(chk(b, 'on', 'Ana bara var (kayıplara ekle ve sıcaklık artışını kontrol et)', true));
+      full(chk(b, 'on', t('Ana bara var (kayıplara ekle ve sıcaklık artışını kontrol et)'), true));
       if (b.on) {
         add('Bara boyutu [mm]', sel(b, 'size', BAR_SIZES.map((s) => [s, s.replace('x', ' × ')])));
-        add('Faz başına bara sayısı', sel(b, 'n', [[1, '1'], [2, '2'], [3, '3'], [4, '4']]));
-        full(chk(b, 'painted', 'Boyalı bara (çıplak değil)'));
-        full(chk(b, 'flat', 'Yatık (düz) yerleşim — dik değil'));
-        add('Bara boyu [m]', num(b, 'L', { placeholder: 'pano genişliği', min: '0' }));
-        add('AC direnç katsayısı kac', num(b, 'kac', { min: '1', step: '0.01' }), 'Deri / yakınlık etkisi (RAC/RDC); geniş baralarda > 1');
-        add('İzin verilen bara sıcaklığı [°C]', num(b, 'thetaMax'), 'Mesnet/terminal malzemesine göre proje kabulü (' + REFS.limits + ')');
+        add(t('Faz başına bara sayısı'), sel(b, 'n', [[1, '1'], [2, '2'], [3, '3'], [4, '4']]));
+        full(chk(b, 'painted', t('Boyalı bara (çıplak değil)')));
+        full(chk(b, 'flat', t('Yatık (düz) yerleşim — dik değil')));
+        add('Bara boyu [m]', num(b, 'L', { placeholder: t('pano genişliği'), min: '0' }));
+        add(t('AC direnç katsayısı kac'), num(b, 'kac', { min: '1', step: '0.01' }), t('Deri / yakınlık etkisi (RAC/RDC); geniş baralarda > 1'));
+        add(t('İzin verilen bara sıcaklığı [°C]'), num(b, 'thetaMax'), t('Mesnet/terminal malzemesine göre proje kabulü (') + REFS.limits + ')');
         add('Bara konumu', sel(b, 'pos', LEVELS));
-        add('Kontrol akımı', sel(b, 'check', [['In', 'Ana şalter anma akımı (güvenli taraf)'], ['load', 'Hesaplanan yük akımı']]));
-        add('Tablo akımı elle [A]', num(b, 'Itab', { placeholder: 'DIN 43671', min: '0' }), 'Üretici/standart tablo değeri (35 °C ortam, 65 °C bara); girilirse paralel bara katsayısı uygulanmaz');
+        add(t('Kontrol akımı'), sel(b, 'check', [['In', t('Ana şalter anma akımı (güvenli taraf)')], ['load', t('Hesaplanan yük akımı')]]));
+        add(t('Tablo akımı elle [A]'), num(b, 'Itab', { placeholder: 'DIN 43671', min: '0' }), t('Üretici/standart tablo değeri (35 °C ortam, 65 °C bara); girilirse paralel bara katsayısı uygulanmaz'));
       }
     }
-    full(chk(st, 'report', 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'));
+    full(chk(st, 'report', t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
 
     const render = () => {
       const { pn: p2, st: s2 } = thermalState(curName);
@@ -144,32 +145,32 @@ function lossTable(a, st, update) {
       const c = st.custom[r.idx];
       return h('tr', {},
         h('td', { colspan: '2' }, h('input', { value: c.name || '', style: 'width:100%', onchange: (e) => { c.name = e.target.value; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.W ?? 0), style: 'width:60px', title: 'Birim kayıp [W]', onchange: (e) => { c.W = +e.target.value || 0; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.qty ?? 1), style: 'width:46px', title: 'Adet', onchange: (e) => { c.qty = +e.target.value || 0; update(); } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.W ?? 0), style: 'width:60px', title: t('Birim kayıp [W]'), onchange: (e) => { c.W = +e.target.value || 0; update(); } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.qty ?? 1), style: 'width:46px', title: t('Adet'), onchange: (e) => { c.qty = +e.target.value || 0; update(); } })),
         cell(fmt(r.P, 1), 'text-align:right'),
-        h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Satırı sil', onclick: () => { st.custom.splice(r.idx, 1); update(); } }, '×')));
+        h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Satırı sil'), onclick: () => { st.custom.splice(r.idx, 1); update(); } }, '×')));
     }
     const o = ov[r.key] || {};
     const inc = h('input', { type: 'checkbox', checked: !r.off, title: 'Hesaba dahil', onchange: (e) => setOv(r.key, 'off', !e.target.checked) });
     const pp = r.kind === 'device'
-      ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleCat ?? r.PpoleAuto, 1), style: 'width:60px', title: `Kutup başına anma kaybı In'de [W] (boş: ${r.PpoleSrc})`, onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
+      ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleCat ?? r.PpoleAuto, 1), style: 'width:60px', title: t('Kutup başına anma kaybı In\'de [W] (boş: {PpoleSrc})', { PpoleSrc: r.PpoleSrc }), onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
       : h('span', { class: 'muted' }, '—');
-    const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: 'Toplam kayıp elle [W] (boş: hesaplanan)', onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
+    const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: t('Toplam kayıp elle [W] (boş: hesaplanan)'), onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
     return h('tr', { style: r.off ? 'opacity:.5' : '' },
       h('td', {}, inc), cell(r.label), h('td', {}, pp),
       cell(r.kind === 'device' ? `${fmt(r.Ib, 1)}/${fmt(r.In, 0)}` : fmt(r.Ib, 1), 'text-align:right'),
       h('td', { style: 'text-align:right' }, h('b', {}, fmt(r.P, 1))), h('td', {}, pm));
   });
-  const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { st.custom.push({ name: 'Ek cihaz (kontaktör, güç kaynağı…)', W: 5, qty: 1 }); update(); } }, '+ Ek kayıp satırı');
+  const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { st.custom.push({ name: t('Ek cihaz (kontaktör, güç kaynağı…)'), W: 5, qty: 1 }); update(); } }, t('+ Ek kayıp satırı'));
   const L = a.losses;
   return [
-    h('div', { style: 'margin-top:10px;font-weight:700' }, 'Kayıp güç tablosu'),
+    h('div', { style: 'margin-top:10px;font-weight:700' }, t('Kayıp güç tablosu')),
     h('div', { style: 'overflow:auto;max-height:40vh' }, h('table', { class: 'count-table', 'data-th': 'loss-table', style: 'font-size:11px' },
-      h('thead', {}, h('tr', {}, h('th', {}, '✓'), h('th', {}, 'Kalem'), h('th', {}, 'Ppol W'), h('th', {}, 'I/In A'), h('th', {}, 'P W'), h('th', {}, 'Elle W'))),
+      h('thead', {}, h('tr', {}, h('th', {}, '✓'), h('th', {}, t('Kalem')), h('th', {}, 'Ppol W'), h('th', {}, 'I/In A'), h('th', {}, 'P W'), h('th', {}, 'Elle W'))),
       h('tbody', {}, ...rows))),
     h('div', { class: 'row', style: 'margin-top:4px;gap:8px;align-items:center' }, addBtn,
-      h('span', {}, `Toplam P = `, h('b', {}, `${fmt(L.total, 1)} W`), `  ·  IL1/IL2/IL3 = ${L.IL.map((v) => fmt(v, 1)).join(' / ')} A, IN = ${fmt(L.IN, 1)} A`)),
-    h('div', { class: 'muted', style: 'font-size:11px' }, 'Cihaz: P = n·Ppol·(I/In)²; iletken/bara: P = Σ I²·ρθ·L/S. Ek kayıp satırları akımdan bağımsız (sabit) kabul edilir.'),
+      h('span', {}, t('Toplam P = '), h('b', {}, `${fmt(L.total, 1)} W`), `  ·  IL1/IL2/IL3 = ${L.IL.map((v) => fmt(v, 1)).join(' / ')} A, IN = ${fmt(L.IN, 1)} A`)),
+    h('div', { class: 'muted', style: 'font-size:11px' }, t('Cihaz: P = n·Ppol·(I/In)²; iletken/bara: P = Σ I²·ρθ·L/S. Ek kayıp satırları akımdan bağımsız (sabit) kabul edilir.')),
   ];
 }
 
@@ -181,11 +182,11 @@ function profileSvg(r) {
   const lim = r.Tlim, col = (T) => (T <= lim + 1e-9 ? '#2e9d57' : '#c0392b');
   const lab = (f, T, name) => `<line x1="${x0}" x2="${x0 + bw}" y1="${yAt(f)}" y2="${yAt(f)}" stroke="${col(T)}" stroke-width="2"/>`
     + `<text x="${x0 + bw + 6}" y="${yAt(f) + 4}" font-size="10" fill="currentColor">${name}: ${t1(T)} °C</text>`;
-  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Pano içi sıcaklık profili">`
+  return t('<svg viewBox="0 0 {W} {Hh}" width="{W}" height="{Hh}" role="img" aria-label="Pano içi sıcaklık profili">', { W, Hh })
     + `<rect x="${x0}" y="${y0}" width="${bw}" height="${bh}" fill="none" stroke="currentColor" stroke-width="1"/>`
     + `<text x="2" y="${yAt(0) + 4}" font-size="9" fill="currentColor">0</text><text x="2" y="${yAt(1) + 4}" font-size="9" fill="currentColor">h</text>`
     + lab(0.5, r.T05, '0,5h') + lab(0.75, r.T075, '0,75h') + lab(1, r.T10, '1,0h')
-    + `<text x="${x0}" y="${Hh - 2}" font-size="9" fill="currentColor">Ta = ${t1(r.Ta)} °C, sınır ${t1(lim)} °C</text></svg>`;
+    + t('<text x="{x0}" y="{Hh}" font-size="9" fill="currentColor">Ta = {Ta} °C, sınır {lim} °C</text></svg>', { x0, Hh: Hh - 2, Ta: t1(r.Ta), lim: t1(lim) });
 }
 
 function resultNodes(a) {
@@ -198,7 +199,7 @@ function resultNodes(a) {
     if (s.group) { out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, s.group)); continue; }
     out.push(h('div', {}, `${s.sym} = `, h('b', {}, `${fmt(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`), h('span', { style: 'color:var(--muted);font-size:11px' }, `   ${s.formula}`)));
   }
-  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, 'Kontrol ve öneriler'));
+  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('Kontrol ve öneriler')));
   advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
   if (a.bus) out.push(...busNodes(a.bus));
   for (const tt of a.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
@@ -207,36 +208,36 @@ function resultNodes(a) {
 function busNodes(b) {
   const { h, fmt } = getHost();
   if (!b.ok) return b.errors.map((e) => h('div', { class: 'bad' }, e));
-  const out = [h('div', { style: 'margin-top:8px;font-weight:700' }, `Ana bara — ${b.n > 1 ? b.n + ' × ' : ''}${b.size.replace('x', ' × ')} mm Cu ${b.painted ? 'boyalı' : 'çıplak'}${b.flat ? ', yatık' : ''}`)];
+  const out = [h('div', { style: 'margin-top:8px;font-weight:700' }, t('Ana bara — {v}{v1} mm Cu {v2}{v3}', { v: b.n > 1 ? b.n + ' × ' : '', v1: b.size.replace('x', ' × '), v2: b.painted ? t('boyalı') : t('çıplak'), v3: b.flat ? t(', yatık') : '' }))];
   out.push(h('div', {}, `Itab = ${fmt(b.Itab, 0)} A${b.ItabManual ? ' (elle)' : ' (DIN 43671, 35/65 °C)'} · kn = ${fmt(b.kn, 2)} · kd = ${fmt(b.kd, 2)} → I0 = ${fmt(b.Ibase, 0)} A`));
   out.push(h('div', {}, `k2 = ((θmax − θa)/30)^(1/1,7) = ((${fmt(b.thetaMax, 0)} − ${fmt(b.Ta, 1)})/30)^0,588 = ${fmt(b.k2, 3)} → Iizin = ${fmt(b.Iallow, 0)} A`));
-  out.push(h('div', {}, `${b.checkMode === 'load' ? 'Yük akımı' : 'Ana şalter In'} = ${fmt(b.I, 1)} A: Δθ ≈ 30·(I/I0)^1,7 = ${fmt(b.dTheta, 1)} K → θbara ≈ ${fmt(b.theta, 1)} °C  `,
-    h('span', { class: b.pass ? 'ok' : 'bad' }, b.pass ? `UYGUN (%${fmt(b.util * 100, 0)})` : 'UYGUN DEĞİL — bara kesitini büyütün / paralel bara ekleyin')));
-  if (b.checkMode !== 'load' && b.Iload != null) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `Hesaplanan yük akımında (${fmt(b.Iload, 1)} A) bara ≈ ${fmt(b.thetaLoad, 1)} °C (kayıp hesabında kullanılan)`));
+  out.push(h('div', {}, `${b.checkMode === 'load' ? t('Yük akımı') : t('Ana şalter In')} = ${fmt(b.I, 1)} A: Δθ ≈ 30·(I/I0)^1,7 = ${fmt(b.dTheta, 1)} K → θbara ≈ ${fmt(b.theta, 1)} °C  `,
+    h('span', { class: b.pass ? 'ok' : 'bad' }, b.pass ? `UYGUN (%${fmt(b.util * 100, 0)})` : t('UYGUN DEĞİL — bara kesitini büyütün / paralel bara ekleyin'))));
+  if (b.checkMode !== 'load' && b.Iload != null) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Hesaplanan yük akımında ({Iload} A) bara ≈ {thetaLoad} °C (kayıp hesabında kullanılan)', { Iload: fmt(b.Iload, 1), thetaLoad: fmt(b.thetaLoad, 1) })));
   for (const tt of b.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
 }
 
-const NOTE = 'Analitik yöntem (FEA/CFD değildir): ' + REFS.method + ' hesap yöntemi; ' + REFS.verify + ' hesapla doğrulamanın dayanağıdır. '
-  + 'k ve c katsayıları standarttaki eğrilerin yaklaşık sayısallaştırmasıdır — doğrulanmış hesapta eğriden okunan değeri elle girin. '
-  + 'Kabuller: kayıplar pano içinde düzgün dağılmış; hava akışı cihazlarca az engelleniyor; AC ≤ 60 Hz; ≤ 3150 A; girdap akımı kayıpları ihmal; en çok 3 yatay bölme; çok hücreli panoda her hücre ayrı hesaplanır. '
-  + 'Cihaz kayıpları: ≤ 125 A ' + REFS.mcbLoss + ' üst sınırları, üstünde tipik değerler (kabul) — üretici verisini girin. '
-  + 'Bara: ' + REFS.busbar + ' tablo akımları; ortam düzeltmesi Δθ ∝ I^1,7 yaklaşıklığıdır, kapalı panoda bara çevresindeki hava sıcaklığı esas alınır.';
+const NOTE = t('Analitik yöntem (FEA/CFD değildir): ') + REFS.method + t(' hesap yöntemi; ') + REFS.verify + t(' hesapla doğrulamanın dayanağıdır. ')
+  + t('k ve c katsayıları standarttaki eğrilerin yaklaşık sayısallaştırmasıdır — doğrulanmış hesapta eğriden okunan değeri elle girin. ')
+  + t('Kabuller: kayıplar pano içinde düzgün dağılmış; hava akışı cihazlarca az engelleniyor; AC ≤ 60 Hz; ≤ 3150 A; girdap akımı kayıpları ihmal; en çok 3 yatay bölme; çok hücreli panoda her hücre ayrı hesaplanır. ')
+  + t('Cihaz kayıpları: ≤ 125 A ') + REFS.mcbLoss + t(' üst sınırları, üstünde tipik değerler (kabul) — üretici verisini girin. ')
+  + 'Bara: ' + REFS.busbar + t(' tablo akımları; ortam düzeltmesi Δθ ∝ I^1,7 yaklaşıklığıdır, kapalı panoda bara çevresindeki hava sıcaklığı esas alınır.');
 
 // ---------------- Hesap sekmesi ----------------
-registerCalc({ key: 'thermal', label: 'Pano ısıl hesabı (IEC TR 60890) + bara', render: () => view() });
+registerCalc({ key: 'thermal', label: t('Pano ısıl hesabı (IEC TR 60890) + bara'), render: () => view() });
 
 // ---------------- PANOISI komutu ----------------
 registerCommand(['PANOISI', 'PANOISIL', 'ISILHESAP', 'PANELHEAT'], 'panelheat');
 registerAction('panelheat', () => {
   const H = getHost(), { h } = H;
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'Pano ısıl hesabı — IEC TR 60890 / DIN 43671'),
+    f.append(h('h2', {}, t('Pano ısıl hesabı — IEC TR 60890 / DIN 43671')),
       h('div', { style: 'max-height:66vh;overflow:auto;padding-right:6px' }, view()),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 });
-registerMenuItem({ label: 'Pano ısıl hesabı (IEC TR 60890)…', kbd: 'PANOISI', run: () => getHost().editor.run('PANOISI') });
+registerMenuItem({ label: t('Pano ısıl hesabı (IEC TR 60890)…'), kbd: 'PANOISI', run: () => getHost().editor.run('PANOISI') });
 
 // ---------------- Elektrik hesap raporu ----------------
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
@@ -253,36 +254,36 @@ export function reportSection(D, ctx = {}) {
     if (!pn && name !== MANUAL) continue;
     const res = pn ? (ctx.res?.get?.(pn.name) || panelResult(pn)) : null;
     const a = thermalAnalysis(pn, res, st, thOpts);
-    D.heading(`Pano ısıl hesabı — ${pn ? pn.name : 'elle girilen kayıp'} (IEC TR 60890)`, 2);
-    if (!a.ok) { D.para('Hesap yapılamadı: ' + a.errors.join('; '), 9, { color: BAD }); ctx.issues?.push(`Pano ısıl hesabı (${name}): girdiler eksik/hatalı`); continue; }
+    D.heading(t('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : t('elle girilen kayıp') }), 2);
+    if (!a.ok) { D.para(t('Hesap yapılamadı: ') + a.errors.join('; '), 9, { color: BAD }); ctx.issues?.push(t('Pano ısıl hesabı ({name}): girdiler eksik/hatalı', { name })); continue; }
     const r = a.r;
     D.kv([
-      ['Gövde', `${f(st.W, 0)} × ${f(st.H, 0)} × ${f(st.D, 0)} mm (G × Y × D); ${ARRANGEMENTS[st.arrangement]?.label || ''}${st.topCovered ? ', üst yüzey kapalı' : ''}`],
-      ['Havalandırma', r.vent ? `giriş ${f(r.inlet, 0)} cm², çıkış ${f(r.outlet, 0)} cm²` : 'yok'],
-      ['Yatay bölme', String(r.parts)],
-      ['Ortam / sınır', `Ta = ${f(r.Ta, 1)} °C; cihaz çevre sıcaklığı sınırı ${f(r.Tlim, 1)} °C (kontrol seviyesi ${r.level.replace('.', ',')}h)`],
+      [t('Gövde'), `${f(st.W, 0)} × ${f(st.H, 0)} × ${f(st.D, 0)} mm (G × Y × D); ${ARRANGEMENTS[st.arrangement]?.label || ''}${st.topCovered ? t(', üst yüzey kapalı') : ''}`],
+      [t('Havalandırma'), r.vent ? t('giriş {inlet} cm², çıkış {outlet} cm²', { inlet: f(r.inlet, 0), outlet: f(r.outlet, 0) }) : t('yok')],
+      [t('Yatay bölme'), String(r.parts)],
+      [t('Ortam / sınır'), t('Ta = {Ta} °C; cihaz çevre sıcaklığı sınırı {Tlim} °C (kontrol seviyesi {v}h)', { Ta: f(r.Ta, 1), Tlim: f(r.Tlim, 1), v: r.level.replace('.', ',') })],
     ], 8.5, 40);
     if (a.usePanel) {
-      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleSrc === 'elle' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? 'dahil değil' : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
-      rows.push({ cells: ['Toplam', '', '', '', f(a.losses.total, 1)], bold: true });
-      D.table([{ t: 'Kalem', w: 52 }, { t: 'Ppol W', w: 11, align: 'right' }, { t: 'I A', w: 11, align: 'right' }, { t: 'In A', w: 10, align: 'right' }, { t: 'P W', w: 16, align: 'right' }], rows, { pt: 7.2 });
-      D.para(`Cihaz kaybı P = n·Ppol·(I/In)², I = RDF·Ib (RDF = ${f(a.losses.rdf, 2)}); ana şalter/bara/besleme akımları ks = ${f(a.losses.ks, 2)} ile. İletken/bara P = Σ I²·ρ20·(1 + α(θ − 20))·L/S. * elle girilmiş değer.`, 7.6, { color: '0.3 0.3 0.35' });
-    } else D.para(`Toplam güç kaybı P = ${f(r.P, 1)} W (elle girildi).`, 8.5);
+      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleSrc === 'elle' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? t('dahil değil') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
+      rows.push({ cells: [t('Toplam'), '', '', '', f(a.losses.total, 1)], bold: true });
+      D.table([{ t: t('Kalem'), w: 52 }, { t: 'Ppol W', w: 11, align: 'right' }, { t: 'I A', w: 11, align: 'right' }, { t: 'In A', w: 10, align: 'right' }, { t: 'P W', w: 16, align: 'right' }], rows, { pt: 7.2 });
+      D.para(t('Cihaz kaybı P = n·Ppol·(I/In)², I = RDF·Ib (RDF = {rdf}); ana şalter/bara/besleme akımları ks = {ks} ile. İletken/bara P = Σ I²·ρ20·(1 + α(θ − 20))·L/S. * elle girilmiş değer.', { rdf: f(a.losses.rdf, 2), ks: f(a.losses.ks, 2) }), 7.6, { color: '0.3 0.3 0.35' });
+    } else D.para(t('Toplam güç kaybı P = {P} W (elle girildi).', { P: f(r.P, 1) }), 8.5);
     const rows = [];
     for (const x of calcSteps(r)) {
       if (x.group) { rows.push({ cells: ['', x.group, ''], bold: true, fill: '0.93 0.95 0.98' }); continue; }
       rows.push([x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]);
     }
-    D.table([{ t: 'Büyüklük', w: 18 }, { t: 'Bağıntı / kaynak', w: 62 }, { t: 'Değer', w: 20, align: 'right' }], rows, { pt: 7.2, zebra: false });
+    D.table([{ t: t('Büyüklük'), w: 18 }, { t: t('Bağıntı / kaynak'), w: 62 }, { t: t('Değer'), w: 20, align: 'right' }], rows, { pt: 7.2, zebra: false });
     advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev ? OK : BAD) : null, gap: 0.5 }));
-    if (!r.okDev) ctx.issues?.push(`Pano ısıl hesabı (${pn ? pn.name : 'elle'}): iç hava ${f(r.Tdev, 1)} °C > ${f(r.Tlim, 1)} °C`);
+    if (!r.okDev) ctx.issues?.push(t('Pano ısıl hesabı ({v}): iç hava {Tdev} °C > {Tlim} °C', { v: pn ? pn.name : 'elle', Tdev: f(r.Tdev, 1), Tlim: f(r.Tlim, 1) }));
     const b = a.bus;
     if (b?.ok) {
-      D.para(`Ana bara ${b.n > 1 ? b.n + ' × ' : ''}${b.size} mm Cu ${b.painted ? 'boyalı' : 'çıplak'}: Itab = ${f(b.Itab, 0)} A, kn = ${f(b.kn, 2)}, kd = ${f(b.kd, 2)}, k2 = ${f(b.k2, 3)} (θa = ${f(b.Ta, 1)} °C, θmax = ${f(b.thetaMax, 0)} °C) → Iizin = ${f(b.Iallow, 0)} A; I = ${f(b.I, 1)} A → θbara ≈ ${f(b.theta, 1)} °C — ${b.pass ? 'UYGUN' : 'UYGUN DEĞİL'}`, 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
-      if (!b.pass) ctx.issues?.push(`Ana bara (${pn ? pn.name : ''}): I = ${f(b.I, 1)} A > Iizin = ${f(b.Iallow, 0)} A${b.Iallow > 0 ? '' : ' (θa ≥ θmax)'}`);
-      for (const tt of b.warnings) D.para('Uyarı: ' + tt, 7.8, { color: WARNC, gap: 0.3 });
-    } else if (b && !b.ok) D.para('Bara kontrolü yapılamadı: ' + b.errors.join('; '), 8.5, { color: BAD });
-    for (const tt of a.warnings) D.para('Uyarı: ' + tt, 7.8, { color: WARNC, gap: 0.3 });
+      D.para(t('Ana bara {v}{size} mm Cu {v1}: Itab = {Itab} A, kn = {kn}, kd = {kd}, k2 = {k2} (θa = {Ta} °C, θmax = {thetaMax} °C) → Iizin = {Iallow} A; I = {I} A → θbara ≈ {theta} °C — {v2}', { v: b.n > 1 ? b.n + ' × ' : '', size: b.size, v1: b.painted ? t('boyalı') : t('çıplak'), Itab: f(b.Itab, 0), kn: f(b.kn, 2), kd: f(b.kd, 2), k2: f(b.k2, 3), Ta: f(b.Ta, 1), thetaMax: f(b.thetaMax, 0), Iallow: f(b.Iallow, 0), I: f(b.I, 1), theta: f(b.theta, 1), v2: b.pass ? 'UYGUN' : t('UYGUN DEĞİL') }), 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
+      if (!b.pass) ctx.issues?.push(t('Ana bara ({v}): I = {I} A > Iizin = {Iallow} A{v1}', { v: pn ? pn.name : '', I: f(b.I, 1), Iallow: f(b.Iallow, 0), v1: b.Iallow > 0 ? '' : ' (θa ≥ θmax)' }));
+      for (const tt of b.warnings) D.para(t('Uyarı: ') + tt, 7.8, { color: WARNC, gap: 0.3 });
+    } else if (b && !b.ok) D.para(t('Bara kontrolü yapılamadı: ') + b.errors.join('; '), 8.5, { color: BAD });
+    for (const tt of a.warnings) D.para(t('Uyarı: ') + tt, 7.8, { color: WARNC, gap: 0.3 });
     D.para(NOTE, 7.4, { color: '0.3 0.3 0.35' });
   }
 }

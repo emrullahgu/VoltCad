@@ -17,6 +17,7 @@ import { runUnbalanced } from '../net/unbalrun.js';
 import { normalizeUbSettings, unbalCsv, UB_DEFAULTS, UB_RULES, UB_REFS, XF_CONNS } from '../net/unbal.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
+import { t } from '../i18n.js';
 
 const KEY = 'unbal';
 let fallback = null;
@@ -77,21 +78,21 @@ export function setLoadConn(id, patch) {
     const cur = { ...(N.loadConn[id] || {}), ...patch };
     for (const k of Object.keys(cur)) if (cur[k] == null || cur[k] === '') delete cur[k];
     if (Object.keys(cur).length) N.loadConn[id] = cur; else delete N.loadConn[id];
-  }, 'Yük faz bağlantısı');
+  }, t('Yük faz bağlantısı'));
 }
 /** Hat tanımı (null: sil) */
 export function setLineSpec(id, spec) {
-  return commit((N) => { if (spec && Object.keys(spec).length) N.lines[id] = spec; else delete N.lines[id]; }, 'Hat tanımı');
+  return commit((N) => { if (spec && Object.keys(spec).length) N.lines[id] = spec; else delete N.lines[id]; }, t('Hat tanımı'));
 }
 
 // ---------------- kayıtlar ----------------
 registerCommand(['DENGESIZAKIS', 'DENGESİZAKIŞ', 'DENGESIZAKIŞ', 'DENGESIZAKIM', 'DENGESİZAKIM', 'UNBALFLOW', 'UNBALANCEDFLOW'], 'unbalflow');
 registerCommand(['DENGESIZAKISCSV', 'DENGESİZAKIŞCSV', 'UNBALFLOWCSV'], 'unbalflowcsv');
 registerAction('unbalflow', () => { ubState(); showTab(); });
-registerAction('unbalflowcsv', () => { exportCsv().catch((err) => getHost()?.toast?.(`Dengesiz akış CSV: ${err.message}`, true)); });
-registerMenuItem({ label: 'Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı, VUF) — DENGESIZAKIS', kbd: 'DENGESIZAKIS', run: () => getHost().editor.run('unbalflow') });
-registerExportItem({ label: 'Dengesiz akış sonuçları (CSV)…', kbd: 'DENGESIZAKISCSV', run: () => getHost().editor.run('unbalflowcsv') });
-registerTab({ key: KEY, label: 'Dengesiz akış', render: (el) => { panelEl = el; try { render(el); } catch (err) { console.warn('Dengesiz akış sekmesi', err); } } });
+registerAction('unbalflowcsv', () => { exportCsv().catch((err) => getHost()?.toast?.(t('Dengesiz akış CSV: {message}', { message: err.message }), true)); });
+registerMenuItem({ label: t('Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı, VUF) — DENGESIZAKIS'), kbd: 'DENGESIZAKIS', run: () => getHost().editor.run('unbalflow') });
+registerExportItem({ label: t('Dengesiz akış sonuçları (CSV)…'), kbd: 'DENGESIZAKISCSV', run: () => getHost().editor.run('unbalflowcsv') });
+registerTab({ key: KEY, label: t('Dengesiz akış'), render: (el) => { panelEl = el; try { render(el); } catch (err) { console.warn('Dengesiz akış sekmesi', err); } } });
 registerUnbalProvider((opts = {}) => {
   if (!getHost()?.project?.()) return null;
   return computeUnbal({ mode: opts.mode, settings: opts.settings })?.U || null;
@@ -113,7 +114,7 @@ function showTab() {
 export async function exportCsv() {
   const H = getHost();
   const r = computeUnbal();
-  if (!r?.U?.S) { H.toast('Dengesiz akış hesaplanamadı', true); return; }
+  if (!r?.U?.S) { H.toast(t('Dengesiz akış hesaplanamadı'), true); return; }
   const name = String(H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
   await H.saveBlob(`${name}_dengesizakis.csv`, unbalCsv(r.U), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
@@ -145,15 +146,15 @@ const byCodes = (codes) => (tt, ctx) => {
   return r ? r.issues.filter((i) => codes.includes(i.code)).map(issueToFinding) : null;
 };
 export const PACK = {
-  id: 'unbal', name: 'Dengesiz 3 faz yük akışı', version: '1', source: 'unbal',
-  desc: 'Faz gerilimleri, gerilim dengesizliği (VUF = |V2|/|V1|), nötr akımı, topoloji ve veri kabulleri (DENGESIZAKIS). Eşikler kullanıcı parametresidir.',
+  id: 'unbal', name: t('Dengesiz 3 faz yük akışı'), version: '1', source: 'unbal',
+  desc: t('Faz gerilimleri, gerilim dengesizliği (VUF = |V2|/|V1|), nötr akımı, topoloji ve veri kabulleri (DENGESIZAKIS). Eşikler kullanıcı parametresidir.'),
   rules: [
-    { code: 'UB.VUF', scope: 'project', severity: 'warning', title: 'Gerilim dengesizliği sınırı aşıldı', clause: 'IEC 61000-4-30 (tanım); EN 50160:2010 §4.2.5 (AG, bilgi amaçlı %2)', fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VUF']) },
-    { code: 'UB.GERILIM', scope: 'project', severity: 'warning', title: 'Faz gerilimi bant dışında (dengesiz yük / nötr kayması)', clause: 'eşik: kullanıcı', fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.GERILIM']) },
-    { code: 'UB.NOTR', scope: 'project', severity: 'info', title: 'Yüksek nötr akımı', clause: 'eşik: kullanıcı; nötr kesiti IEC 60364-5-52 524', fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.NOTR']) },
-    { code: 'UB.YAKINSAMA', scope: 'project', severity: 'error', title: 'Dengesiz yük akışı yakınsamadı', fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.YAKINSAMA']) },
-    { code: 'UB.TOPOLOJI', scope: 'project', severity: 'error', title: 'Radyal olmayan ağ / çok kaynak / ters trafo (aşama 1 kapsamı dışı)', fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.TOPOLOJI']) },
-    { code: 'UB.VERI', scope: 'project', severity: 'info', title: 'Faz bağlantısı / hat tanımı veri sorunları', fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VERI']) },
+    { code: 'UB.VUF', scope: 'project', severity: 'warning', title: t('Gerilim dengesizliği sınırı aşıldı'), clause: t('IEC 61000-4-30 (tanım); EN 50160:2010 §4.2.5 (AG, bilgi amaçlı %2)'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VUF']) },
+    { code: 'UB.GERILIM', scope: 'project', severity: 'warning', title: t('Faz gerilimi bant dışında (dengesiz yük / nötr kayması)'), clause: t('eşik: kullanıcı'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.GERILIM']) },
+    { code: 'UB.NOTR', scope: 'project', severity: 'info', title: t('Yüksek nötr akımı'), clause: t('eşik: kullanıcı; nötr kesiti IEC 60364-5-52 524'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.NOTR']) },
+    { code: 'UB.YAKINSAMA', scope: 'project', severity: 'error', title: t('Dengesiz yük akışı yakınsamadı'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.YAKINSAMA']) },
+    { code: 'UB.TOPOLOJI', scope: 'project', severity: 'error', title: t('Radyal olmayan ağ / çok kaynak / ters trafo (aşama 1 kapsamı dışı)'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.TOPOLOJI']) },
+    { code: 'UB.VERI', scope: 'project', severity: 'info', title: t('Faz bağlantısı / hat tanımı veri sorunları'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VERI']) },
   ],
 };
 if (!getPack(PACK.id)) registerPack(PACK);
@@ -161,12 +162,12 @@ function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: 
 
 // ---------------- sekme ----------------
 const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
-const NOTE = 'Radyal ağ abc faz koordinatlarında ileri-geri süpürmeyle çözülür. Hat tanımı verilmeyen dallar mevcut yük akışıyla aynı '
-  + 'modeldedir (faz ve nötr kablo R/X, açık nötr, karşılıklı endüktans yok) — dengeli yükte iki hesap aynı sonucu verir. Havai hat '
-  + 'geometrisi ve eş merkezli nötrlü kablo değiştirilmiş Carson denklemleri + Kron indirgemesiyle (nötr her iki uçta topraklı), '
-  + 'simetrili bileşen verisi tam çaprazlanmış hat kabulüyle faz matrisine çevrilir. VUF = |V2|/|V1| faz-faz gerilimlerinden '
-  + 'hesaplanır. Gözlü ağ, birden fazla paralel kaynak ve otomatik kademe ayarı aşama 2 (Dalga 4) kapsamındadır. Sonuçlar tasarım '
-  + 'kontrolüdür; ölçüm ve şebeke işletmecisi verisi esastır.';
+const NOTE = t('Radyal ağ abc faz koordinatlarında ileri-geri süpürmeyle çözülür. Hat tanımı verilmeyen dallar mevcut yük akışıyla aynı ')
+  + t('modeldedir (faz ve nötr kablo R/X, açık nötr, karşılıklı endüktans yok) — dengeli yükte iki hesap aynı sonucu verir. Havai hat ')
+  + t('geometrisi ve eş merkezli nötrlü kablo değiştirilmiş Carson denklemleri + Kron indirgemesiyle (nötr her iki uçta topraklı), ')
+  + t('simetrili bileşen verisi tam çaprazlanmış hat kabulüyle faz matrisine çevrilir. VUF = |V2|/|V1| faz-faz gerilimlerinden ')
+  + t('hesaplanır. Gözlü ağ, birden fazla paralel kaynak ve otomatik kademe ayarı aşama 2 (Dalga 4) kapsamındadır. Sonuçlar tasarım ')
+  + t('kontrolüdür; ölçüm ve şebeke işletmecisi verisi esastır.');
 
 export function render(el) {
   const H = getHost();
@@ -184,20 +185,20 @@ export function render(el) {
   const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   const modes = M ? modesOf(M, { all: true }) : [];
-  add('İşletme modu', selIn(st, 'mode', [[null, 'Yük akışının modu'], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]));
-  add('VUF sınırı [%]', numIn(st, 'vufMax'), 'Başlangıç %2: EN 50160 AG bilgi değeri; kullanıcı değiştirebilir');
-  add('Faz gerilim bandı [%]', h('span', {}, numIn(st, 'Umin', { style: 'width:55px' }), ' … ', numIn(st, 'Umax', { style: 'width:55px' })));
-  add('Nötr akımı uyarısı [% Imax]', numIn(st, 'inRatio'));
-  add('Frekans [Hz]', numIn(st, 'f'), 'Carson denklemleri için');
-  g.append(h('div', { style: 'grid-column:1/-1' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: st.report !== false, onchange: (e) => { st.report = e.target.checked; rerender(); } }), 'Elektrik hesap raporuna ekle')));
+  add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Yük akışının modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]));
+  add(t('VUF sınırı [%]'), numIn(st, 'vufMax'), t('Başlangıç %2: EN 50160 AG bilgi değeri; kullanıcı değiştirebilir'));
+  add(t('Faz gerilim bandı [%]'), h('span', {}, numIn(st, 'Umin', { style: 'width:55px' }), ' … ', numIn(st, 'Umax', { style: 'width:55px' })));
+  add(t('Nötr akımı uyarısı [% Imax]'), numIn(st, 'inRatio'));
+  add('Frekans [Hz]', numIn(st, 'f'), t('Carson denklemleri için'));
+  g.append(h('div', { style: 'grid-column:1/-1' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: st.report !== false, onchange: (e) => { st.report = e.target.checked; rerender(); } }), t('Elektrik hesap raporuna ekle'))));
   const kids = [
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { memo = { lf: null, key: null, val: null }; render(el); } }, 'Yeniden hesapla'),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, 'CSV'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeUbSettings({ ...UB_DEFAULTS })); rerender(); } }, 'Varsayılanlar')),
-    title('Ayarlar'), g,
+      h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeUbSettings({ ...UB_DEFAULTS })); rerender(); } }, t('Varsayılanlar'))),
+    title(t('Ayarlar')), g,
   ];
-  if (err) kids.push(h('div', { class: 'bad' }, `Hesap hatası: ${err.message}`));
+  if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (U?.S) kids.push(...resultNodes(U, M, { h, f }));
   else if (U) for (const i of U.issues) kids.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'}` }, i.text));
   if (M) kids.push(...editNodes(M, { h, rerender: () => render(el) }));
@@ -212,25 +213,25 @@ function resultNodes(U, M, { h, f }) {
   const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
     h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true) => h('td', { style: right ? 'text-align:right' : '' }, v);
-  out.push(title(`Sonuç — ${U.mode?.name || 'normal'}`));
-  out.push(h('div', {}, S.converged ? `Yakınsadı: ${S.iterations} iterasyon` : h('span', { class: 'bad' }, 'Yakınsamadı'),
-    `  ·  Pyük = ${f(tt.Pload, 2)} kW, Qyük = ${f(tt.Qload, 2)} kVAr  ·  kaynak P = ${f(tt.Psrc, 2)} kW  ·  kayıp ${f(tt.Ploss, 3)} kW`,
-    U.compare ? `  ·  mevcut yük akışıyla en büyük fark ${f(U.compare.maxDiffPu * 100, 4)} %` : ''));
+  out.push(title(t('Sonuç — {name}', { name: U.mode?.name || 'normal' })));
+  out.push(h('div', {}, S.converged ? t('Yakınsadı: {iterations} iterasyon', { iterations: S.iterations }) : h('span', { class: 'bad' }, t('Yakınsamadı')),
+    t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW  ·  kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) }),
+    U.compare ? t('  ·  mevcut yük akışıyla en büyük fark {maxDiffPu} %', { maxDiffPu: f(U.compare.maxDiffPu * 100, 4) }) : ''));
   for (const i of U.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind !== 'load');
-  out.push(title('Düğüm gerilimleri (faz-nötr)'));
-  out.push(tbl(['Düğüm', 'Ua V ∠°', 'Ub V ∠°', 'Uc V ∠°', 'pu (a / b / c)', 'VUF %', 'V0 V', 'Vn V'], buses.map((n) => (n.energized
+  out.push(title(t('Düğüm gerilimleri (faz-nötr)')));
+  out.push(tbl([t('Düğüm'), 'Ua V ∠°', 'Ub V ∠°', 'Uc V ∠°', 'pu (a / b / c)', 'VUF %', 'V0 V', 'Vn V'], buses.map((n) => (n.energized
     ? h('tr', { 'data-node': n.id }, td(n.name, false), ...[0, 1, 2].map((i) => td(n.mag[i] == null ? '—' : `${f(n.mag[i], 1)} ∠${f(n.ang[i], 1)}`)), td(n.pu.map((x) => f(x, 3)).join(' / ')), td(f(n.vuf, 2)), td(f(n.seq?.V0, 1)), td(f(n.VnMag, 2)))
     : h('tr', {}, td(n.name, false), h('td', { colspan: 7, class: 'muted' }, 'enerjisiz'))))));
   const brs = [...S.branches.values()].filter((b) => !b.deenergized);
-  out.push(title('Dallar — faz ve nötr akımları'));
-  out.push(tbl(['Dal', 'Tür', 'Ia / Ib / Ic A', 'IN A', '|ΣI| A', 'P kW', 'Kayıp W'], brs.map((b) => h('tr', { 'data-branch': b.id },
+  out.push(title(t('Dallar — faz ve nötr akımları')));
+  out.push(tbl(['Dal', t('Tür'), 'Ia / Ib / Ic A', 'IN A', '|ΣI| A', 'P kW', t('Kayıp W')], brs.map((b) => h('tr', { 'data-branch': b.id },
     td(b.name, false), td(b.kind === 'xf' ? `trafo ${b.meta?.conn || ''}` : b.meta?.lineType || b.kind, false), td(b.mag.map((x) => f(x, 1)).join(' / ')), td(f(b.In, 1)), td(f(b.Ires, 1)), td(f(b.P, 2)), td(f(b.loss.P, 0))))));
   const loads = [...S.loads.values()].filter((l) => !l.fixed);
-  out.push(title('Yükler'));
-  out.push(tbl(['Yük', 'Bağlantı', 'U en düşük V', 'pu', 'P kW', 'IN A'], loads.map((l) => (l.energized
+  out.push(title(t('Yükler')));
+  out.push(tbl([t('Yük'), t('Bağlantı'), t('U en düşük V'), 'pu', 'P kW', 'IN A'], loads.map((l) => (l.energized
     ? h('tr', { 'data-load': l.id }, td(`${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, false), td(`${l.conn} ${l.wiring}`, false), td(f(l.Umin, 1)), td(f(l.puMin, 3)), td(f(l.P, 2)), td(f(l.In, 1)))
-    : h('tr', {}, td(l.meta?.name || l.id, false), h('td', { colspan: 5, class: 'muted' }, l.skipped ? 'faz yok — çözüme katılmadı' : 'enerjisiz'))))));
+    : h('tr', {}, td(l.meta?.name || l.id, false), h('td', { colspan: 5, class: 'muted' }, l.skipped ? t('faz yok — çözüme katılmadı') : 'enerjisiz'))))));
   return out;
 }
 
@@ -242,37 +243,37 @@ function editNodes(M, { h, rerender }) {
   // yük faz bağlantıları
   const loads = [...M.nodes.values()].filter((n) => n.kind === 'load');
   if (loads.length) {
-    out.push(title('Yük faz bağlantısı (boş: pano cetvelindeki faz)'));
+    out.push(title(t('Yük faz bağlantısı (boş: pano cetvelindeki faz)')));
     out.push(h('div', { style: 'overflow:auto;max-height:24vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Devre'), h('th', {}, 'Cetvel'), h('th', {}, 'Bağlantı'), h('th', {}, '3F sargı'))),
+      h('thead', {}, h('tr', {}, h('th', {}, t('Devre')), h('th', {}, 'Cetvel'), h('th', {}, t('Bağlantı')), h('th', {}, t('3F sargı')))),
       h('tbody', {}, ...loads.map((n) => {
         const ov = N.loadConn[n.id] || {};
         const sel = (k, opts) => h('select', { onchange: (e) => { setLoadConn(n.id, { [k]: e.target.value || null }).then(rerender); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(ov[k] ?? '') === v }, l)));
         return h('tr', {}, h('td', {}, `${n.name}${n.desc ? ' ' + n.desc : ''}`), h('td', {}, n.phase || '—'),
           h('td', {}, sel('conn', [['', '(cetvel)'], ...PHASE_CONNS.map((c) => [c, CONN_LABEL[c]])])),
-          h('td', {}, sel('wiring', [['', '(üçgen eşdeğeri)'], ['D', 'Üçgen (D)'], ['Y', 'Yıldız (Y, nötr akımı)']])));
+          h('td', {}, sel('wiring', [['', t('(üçgen eşdeğeri)')], ['D', t('Üçgen (D)')], ['Y', t('Yıldız (Y, nötr akımı)')]])));
       })))));
   }
   // hat tanımları
   const brs = [...M.branches.values()].filter((b) => b.kind !== 'coupling');
-  out.push(title('Hat tanımı (boş: kablo R/X)'));
+  out.push(title(t('Hat tanımı (boş: kablo R/X)')));
   out.push(h('div', { style: 'overflow:auto;max-height:28vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
-    h('thead', {}, h('tr', {}, ...['Dal', 'Fazlar', 'Model', 'L m', 'R1', 'X1', 'R0', 'X0 Ω/km', 'Nötr', ''].map((x) => h('th', {}, x)))),
+    h('thead', {}, h('tr', {}, ...['Dal', 'Fazlar', 'Model', 'L m', 'R1', 'X1', 'R0', 'X0 Ω/km', t('Nötr'), ''].map((x) => h('th', {}, x)))),
     h('tbody', {}, ...brs.flatMap((b) => {
       const sp = JSON.parse(JSON.stringify(N.lines[b.id] || {}));
       const save = () => setLineSpec(b.id, sp).then(rerender);
       const nIn = (o, k, w = 52) => h('input', { type: 'number', step: 'any', style: `width:${w}px`, value: o[k] == null ? '' : String(o[k]), onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; save(); } });
       const sIn = (o, k, opts) => h('select', { onchange: (e) => { if (e.target.value) o[k] = e.target.value; else delete o[k]; save(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(o[k] ?? '') === v }, l)));
-      const xfChk = h('label', { class: 'chk', title: 'Dalı transformatör olarak modelle (YG ucu: üst bara)' }, h('input', { type: 'checkbox', checked: !!sp.xf, onchange: (e) => { if (e.target.checked) sp.xf = { conn: 'Dyn11', Sn: 630, uk: 6 }; else delete sp.xf; save(); } }), 'trafo');
+      const xfChk = h('label', { class: 'chk', title: t('Dalı transformatör olarak modelle (YG ucu: üst bara)') }, h('input', { type: 'checkbox', checked: !!sp.xf, onchange: (e) => { if (e.target.checked) sp.xf = { conn: 'Dyn11', Sn: 630, uk: 6 }; else delete sp.xf; save(); } }), 'trafo');
       const rows = [h('tr', { 'data-line': b.id }, h('td', {}, b.id),
         h('td', {}, sIn(sp, 'phases', [['', 'abc'], ['ab', 'ab'], ['bc', 'bc'], ['ac', 'ac'], ['a', 'a'], ['b', 'b'], ['c', 'c']])),
         h('td', {}, sIn(sp, 'type', [['', LINE_TYPES.cable], ...Object.entries(LINE_TYPES).filter(([k]) => k !== 'cable')])),
         h('td', {}, nIn(sp, 'L')), h('td', {}, nIn(sp, 'R1')), h('td', {}, nIn(sp, 'X1')), h('td', {}, nIn(sp, 'R0')), h('td', {}, nIn(sp, 'X0')),
-        h('td', { title: 'Açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulur' }, sIn(sp, 'neutral', [['', 'topraklı (Kron)'], ...(sp.type === 'geometry' ? [['open', 'açık nötr (4×4)']] : [])])), h('td', {}, xfChk))];
+        h('td', { title: t('Açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulur') }, sIn(sp, 'neutral', [['', t('topraklı (Kron)')], ...(sp.type === 'geometry' ? [['open', t('açık nötr (4×4)')]] : [])])), h('td', {}, xfChk))];
       if (sp.type === 'geometry' || sp.type === 'cn' || sp.type === 'matrix') {
         const field = sp.type === 'geometry' ? 'geom' : sp.type === 'cn' ? 'cn' : 'Z';
         const ta = h('textarea', { rows: 3, style: 'width:100%;font:11px monospace', placeholder: JSON_HINT[sp.type] }, sp[field] == null ? '' : JSON.stringify(sp[field]));
-        const apply = h('button', { class: 'btn small', type: 'button', onclick: () => { try { sp[field] = JSON.parse(ta.value); save(); } catch (e) { getHost()?.toast?.(`Geçersiz JSON: ${e.message}`, true); } } }, 'Uygula');
+        const apply = h('button', { class: 'btn small', type: 'button', onclick: () => { try { sp[field] = JSON.parse(ta.value); save(); } catch (e) { getHost()?.toast?.(t('Geçersiz JSON: {message}', { message: e.message }), true); } } }, 'Uygula');
         rows.push(h('tr', {}, h('td', { colspan: 9 }, ta), h('td', {}, apply)));
       }
       if (sp.xf) {
@@ -287,9 +288,9 @@ function editNodes(M, { h, rerender }) {
 
 /** JSON biçim ipuçları (KURGUSAL örnek değerler; metre, Ω/km) */
 const JSON_HINT = {
-  geometry: '{"phases":[{"ph":"a","x":0,"y":9,"gmr":0.0065,"r":0.306,"d":0.018},…],"neutrals":[{"x":0.4,"y":8,"gmr":0.0035,"r":0.6,"d":0.014}],"rho":100}  (kurgusal örnek)',
-  cn: '{"cables":[{"ph":"a","x":0,"y":1},…],"phase":{"gmr":0.0052,"r":0.125,"d":0.0144},"strand":{"gmr":0.0006,"r":9.2,"d":0.0016,"k":13},"dod":0.033}  (kurgusal örnek)',
-  matrix: '[[{"re":0.3,"im":0.6},{"re":0.1,"im":0.3},{"re":0.1,"im":0.25}],[…],[…]]  Ω/km (kurgusal örnek)',
+  geometry: t('{"phases":[{"ph":"a","x":0,"y":9,"gmr":0.0065,"r":0.306,"d":0.018},…],"neutrals":[{"x":0.4,"y":8,"gmr":0.0035,"r":0.6,"d":0.014}],"rho":100}  (kurgusal örnek)'),
+  cn: t('{"cables":[{"ph":"a","x":0,"y":1},…],"phase":{"gmr":0.0052,"r":0.125,"d":0.0144},"strand":{"gmr":0.0006,"r":9.2,"d":0.0016,"k":13},"dod":0.033}  (kurgusal örnek)'),
+  matrix: t('[[{"re":0.3,"im":0.6},{"re":0.1,"im":0.3},{"re":0.1,"im":0.25}],[…],[…]]  Ω/km (kurgusal örnek)'),
 };
 
 // ---------------- elektrik hesap raporu ----------------
@@ -297,7 +298,7 @@ registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(`Dengesiz akış hesaplanamadı: ${err.message}`, 9); return; }
+  try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(t('Dengesiz akış hesaplanamadı: {message}', { message: err.message }), 9); return; }
   if (r?.U?.S) ubReport(D, r.U, r.M);
 });
 
@@ -305,13 +306,13 @@ registerReportSection((D, ctx = {}) => {
 export function ubReport(D, U, M) {
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const S = U.S, tt = S.totals;
-  D.heading('Dengesiz 3 faz yük akışı (abc) — faz gerilimleri, nötr akımı, gerilim dengesizliği', 2);
+  D.heading(t('Dengesiz 3 faz yük akışı (abc) — faz gerilimleri, nötr akımı, gerilim dengesizliği'), 2);
   D.kv([
-    ['İşletme modu', U.mode?.name || 'normal'],
-    ['Yöntem', 'İleri-geri süpürme, abc faz koordinatları; hat: kablo R/X ya da Carson + Kron'],
-    ['Yakınsama', S.converged ? `${S.iterations} iterasyon` : 'YAKINSAMADI'],
-    ['Eşikler', `VUF ≤ %${f(U.settings.vufMax, 1)}, faz gerilimi %${f(U.settings.Umin, 0)}–%${f(U.settings.Umax, 0)}`],
-    ['Toplamlar', `Pyük ${f(tt.Pload, 2)} kW, Qyük ${f(tt.Qload, 2)} kVAr; kaynak P ${f(tt.Psrc, 2)} kW; kayıp ${f(tt.Ploss, 3)} kW`],
+    [t('İşletme modu'), U.mode?.name || 'normal'],
+    [t('Yöntem'), t('İleri-geri süpürme, abc faz koordinatları; hat: kablo R/X ya da Carson + Kron')],
+    [t('Yakınsama'), S.converged ? `${S.iterations} iterasyon` : 'YAKINSAMADI'],
+    [t('Eşikler'), `VUF ≤ %${f(U.settings.vufMax, 1)}, faz gerilimi %${f(U.settings.Umin, 0)}–%${f(U.settings.Umax, 0)}`],
+    ['Toplamlar', t('Pyük {Pload} kW, Qyük {Qload} kVAr; kaynak P {Psrc} kW; kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) })],
   ], 8.5, 40);
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
   D.table([{ t: 'Bara', w: 26 }, { t: 'Ua V', w: 12, align: 'right' }, { t: 'Ub V', w: 12, align: 'right' }, { t: 'Uc V', w: 12, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }, { t: 'Vn V', w: 12, align: 'right' }],
@@ -319,6 +320,6 @@ export function ubReport(D, U, M) {
   const brs = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'switch').sort((a, b) => (b.In ?? 0) - (a.In ?? 0)).slice(0, 30);
   if (brs.length) D.table([{ t: 'Dal', w: 34 }, { t: 'Ia/Ib/Ic A', w: 26, align: 'right' }, { t: 'IN A', w: 12, align: 'right' }, { t: 'P kW', w: 12, align: 'right' }],
     brs.map((b) => [b.name, b.mag.map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2)]), { pt: 7.2 });
-  for (const i of U.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(`${i.severity === 'error' ? 'Hata' : 'Uyarı'}: ${i.text}`, 7.8);
+  for (const i of U.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(`${i.severity === 'error' ? t('Hata') : t('Uyarı')}: ${i.text}`, 7.8);
   D.para(`Kaynaklar: ${UB_REFS.method}; ${UB_REFS.carson}; ${UB_REFS.vuf}.`, 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

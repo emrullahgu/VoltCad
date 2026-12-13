@@ -2,6 +2,7 @@
 // Hesap/ayrıştırma src/textltype.js içinde; burada yalnız kayıt ve diyaloglar.
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { fontFor, DEFAULT_FONT } from '../textltype.js';
+import { t } from '../i18n.js';
 
 const R2D = 180 / Math.PI;
 
@@ -15,9 +16,9 @@ function rebuild(md, full) {
 function fontLabel(file) {
   const f = fontFor(file);
   const fam = f.family === DEFAULT_FONT ? 'Arial' : f.family.split(',')[0].replace(/['"]/g, '').trim();
-  const kind = { shx: 'SHX yaklaşımı', 'shx?': 'bilinmeyen SHX', ttf: 'TrueType', none: 'varsayılan' }[f.kind];
+  const kind = { shx: t('SHX yaklaşımı'), 'shx?': 'bilinmeyen SHX', ttf: 'TrueType', none: t('varsayılan') }[f.kind];
   // bilinmeyen TrueType: dosya adı aile adı olarak denenir; sistemde yoksa tarayıcı Arial'a düşer
-  const guess = f.kind === 'ttf' && f.family.startsWith(`"${f.base}"`) ? ' (yüklü değilse Arial)' : '';
+  const guess = f.kind === 'ttf' && f.family.startsWith(`"${f.base}"`) ? t(' (yüklü değilse Arial)') : '';
   return `${fam}${f.italic ? ' italik' : ''} · ${kind}${guess}`;
 }
 /** Geniş diyalog (tablo); kapanınca normal genişliğe döner */
@@ -39,7 +40,7 @@ registerAction('textstyle', async () => {
   const addRow = (st, isNew = false) => {
     const name = isNew ? h('input', { value: st.name, style: 'width:110px' }) : null;
     const font = h('input', { value: st.font || '', style: 'width:110px', disabled: st.shape });
-    const fam = h('span', { class: 'muted' }, st.shape ? 'şekil dosyası (çizilmez)' : fontLabel(st.font));
+    const fam = h('span', { class: 'muted' }, st.shape ? t('şekil dosyası (çizilmez)') : fontLabel(st.font));
     font.addEventListener('input', () => { fam.textContent = fontLabel(font.value); });
     const fh = num(st.fixedHeight || 0), wf = num(st.widthFactor || 1), ob = num((st.obliqueAngle || 0) * R2D);
     rows.push({ st, name, font, fh, wf, ob });
@@ -47,14 +48,14 @@ registerAction('textstyle', async () => {
   };
   const res = await wideDlg(H, (f, resolve, close) => {
     const body = h('tbody', {}, ...[...before.values()].map((s) => addRow(s)));
-    f.append(h('h2', {}, 'Yazı stilleri (STYLE)'),
+    f.append(h('h2', {}, t('Yazı stilleri (STYLE)')),
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
-        h('thead', {}, h('tr', {}, ...['Stil', 'Yazı tipi dosyası', 'Ekranda kullanılan', 'Sabit yük.', 'Genişlik', 'Eğiklik °'].map((tt) => h('th', {}, tt)))), body)),
-      h('p', { class: 'muted' }, 'SHX dosyaları programda yoktur: txt/simplex/romans/isocp… sans-serif, romanc/complex serif, monotxt eş aralıklı, scripts el yazısı ailesiyle YAKLAŞIK gösterilir (karakter genişlikleri farklı olabilir). ',
-        'Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.'),
+        h('thead', {}, h('tr', {}, ...['Stil', t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °')].map((tt) => h('th', {}, tt)))), body)),
+      h('p', { class: 'muted' }, t('SHX dosyaları programda yoktur: txt/simplex/romans/isocp… sans-serif, romanc/complex serif, monotxt eş aralıklı, scripts el yazısı ailesiyle YAKLAŞIK gösterilir (karakter genişlikleri farklı olabilir). '),
+        t('Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => body.append(addRow({ name: `Stil${rows.length + 1}`, font: 'romans.shx', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 }, true)) }, 'Yeni stil'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => body.append(addRow({ name: `Stil${rows.length + 1}`, font: 'romans.shx', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 }, true)) }, t('Yeni stil')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Uygula')));
   });
   if (!res) return;
@@ -71,14 +72,14 @@ registerAction('textstyle', async () => {
   if (JSON.stringify([...old]) === JSON.stringify([...after])) return;
   set(after);
   // geri al adımı etkin belgeye (paftadayken pafta belgesi) yazılır: U/REDO bulunulan sekmede çalışır; işlemler model belgesine uygulanır
-  H.doc.commit('Yazı stilleri', [], { undo: () => set(old), redo: () => set(after) });
-  H.toast(`${after.size} yazı stili uygulandı`);
+  H.doc.commit(t('Yazı stilleri'), [], { undo: () => set(old), redo: () => set(after) });
+  H.toast(t('{size} yazı stili uygulandı', { size: after.size }));
 });
 
 // ---------------- Çizgi tipleri: liste, LTSCALE, PSLTSCALE ----------------
 function elemText(e) {
-  if (e.flag & 2) return `yazı "${e.text}" (${e.style || 'Standard'}, S=${e.s || 1}, ${e.flag & 1 ? 'A' : 'R'}=${+((e.r || 0) * R2D).toFixed(2)}°, X=${e.x}, Y=${e.y})`;
-  if (e.flag & 4) return `şekil #${e.shape} (${e.style || '?'}) — SHX yok, boşluk olarak`;
+  if (e.flag & 2) return t('yazı "{text}" ({style}, S={s}, {v}={v1}°, X={x}, Y={y})', { text: e.text, style: e.style || 'Standard', s: e.s || 1, v: e.flag & 1 ? 'A' : 'R', v1: +((e.r || 0) * R2D).toFixed(2), x: e.x, y: e.y });
+  if (e.flag & 4) return t('şekil #{shape} ({style}) — SHX yok, boşluk olarak', { shape: e.shape, style: e.style || '?' });
   return '';
 }
 function setLtScales(md, lts, ps, active = md) {
@@ -86,7 +87,7 @@ function setLtScales(md, lts, ps, active = md) {
   const apply = (v) => { md.ltscale = v.lts; md.psltscale = v.ps; md.dirty = true; rebuild(md, false); };
   if (old.lts === lts && old.ps === ps) return false;
   apply({ lts, ps });
-  active.commit('Çizgi tipi ölçeği', [], { undo: () => apply(old), redo: () => apply({ lts, ps }) });
+  active.commit(t('Çizgi tipi ölçeği'), [], { undo: () => apply(old), redo: () => apply({ lts, ps }) });
   return true;
 }
 
@@ -103,14 +104,14 @@ registerAction('ltypeinfo', async () => {
     const rows = [...md.ltypes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, d]) => h('tr', {},
       h('td', {}, k), h('td', {}, d.desc || ''), h('td', { class: 'n', style: 'white-space:nowrap' }, d.pattern.map((v) => +v.toFixed(4)).join('; ')),
       h('td', {}, (d.elems || []).map(elemText).filter(Boolean).join('; ') || '—'), h('td', { class: 'n' }, String(used.get(k) || 0))));
-    f.append(h('h2', {}, 'Çizgi tipleri'),
+    f.append(h('h2', {}, t('Çizgi tipleri')),
       h('div', { style: 'overflow:auto;max-height:45vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...['Ad', 'Açıklama', 'Desen (birim)', 'Gömülü öğe', 'Kullanım'].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))),
-      h('div', { class: 'row' }, h('label', {}, 'Genel ölçek LTSCALE', lts), h('label', { class: 'chk' }, ps, 'PSLTSCALE: paftada desen kâğıt birimiyle')),
-      h('p', { class: 'muted' }, 'Desen uzunluğu = tanım × LTSCALE × nesne çizgi tipi ölçeği (48). PSLTSCALE açıkken pafta pencerelerinde desen pencere ölçeğine bölünür; kâğıtta her pencerede aynı boyda görünür. ',
-        'Gömülü yazılar, taşıyan öğenin sonundan X/Y kaydırmasıyla, yükseklik S × ölçek olarak çizilir. Şekil (SHX) öğeleri çizilmez.'),
+        h('thead', {}, h('tr', {}, ...['Ad', t('Açıklama'), 'Desen (birim)', t('Gömülü öğe'), t('Kullanım')].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))),
+      h('div', { class: 'row' }, h('label', {}, t('Genel ölçek LTSCALE'), lts), h('label', { class: 'chk' }, ps, t('PSLTSCALE: paftada desen kâğıt birimiyle'))),
+      h('p', { class: 'muted' }, t('Desen uzunluğu = tanım × LTSCALE × nesne çizgi tipi ölçeği (48). PSLTSCALE açıkken pafta pencerelerinde desen pencere ölçeğine bölünür; kâğıtta her pencerede aynı boyda görünür. '),
+        t('Gömülü yazılar, taşıyan öğenin sonundan X/Y kaydırmasıyla, yükseklik S × ölçek olarak çizilir. Şekil (SHX) öğeleri çizilmez.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Uygula')));
   });
   if (!res) return;
@@ -122,13 +123,13 @@ registerCommand(['PSLTSCALE'], 'psltscale');
 registerAction('psltscale', async (ed) => {
   const H = getHost(), md = H.modelDoc;
   let s;
-  try { s = await ed.ask('string', `PSLTSCALE — 1: pafta pencerelerinde çizgi tipi kâğıt birimiyle, 0: model birimiyle <${md.psltscale}>:`); } catch { return; }
+  try { s = await ed.ask('string', t('PSLTSCALE — 1: pafta pencerelerinde çizgi tipi kâğıt birimiyle, 0: model birimiyle <{psltscale}>:', { psltscale: md.psltscale })); } catch { return; }
   s = String(s ?? '').trim();
   if (!s) return;
-  if (s !== '0' && s !== '1') { H.toast('PSLTSCALE 0 veya 1 olmalı', true); return; }
+  if (s !== '0' && s !== '1') { H.toast(t('PSLTSCALE 0 veya 1 olmalı'), true); return; }
   setLtScales(md, md.ltscale || 1, +s, H.doc);
   H.toast(`PSLTSCALE = ${md.psltscale}`);
 });
 
-registerMenuItem({ label: 'Yazı stilleri (STYLE)…', run: () => getHost().editor.run('STYLE') });
-registerMenuItem({ label: 'Çizgi tipleri / PSLTSCALE…', run: () => getHost().editor.run('LINETYPE') });
+registerMenuItem({ label: t('Yazı stilleri (STYLE)…'), run: () => getHost().editor.run('STYLE') });
+registerMenuItem({ label: t('Çizgi tipleri / PSLTSCALE…'), run: () => getHost().editor.run('LINETYPE') });

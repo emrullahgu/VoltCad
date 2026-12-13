@@ -12,6 +12,7 @@ import {
   analyzePick, pickLabel, lineDimMode, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim,
   ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
 } from '../smartdim.js';
+import { t } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 /** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (ç → C, ı/i → I …) */
@@ -33,10 +34,10 @@ registerTool('dimbaseline', (ed) => chainTool(ed, 'baseline'));
 registerTool('dimcontinue', (ed) => chainTool(ed, 'continue'));
 registerTool('qdim', (ed) => qdimTool(ed), { needsSel: true });
 registerTool('dimdli', (ed) => dimDliTool(ed));
-registerMenuItem({ label: 'Akıllı ölçü — nesneye göre tür (DIM)', kbd: 'DIM', run: () => getHost().editor.run('smartdim') });
-registerMenuItem({ label: 'Taban çizgili ölçü (DIMBASELINE)', kbd: 'DBA', run: () => getHost().editor.run('dimbaseline') });
-registerMenuItem({ label: 'Sürekli / zincir ölçü (DIMCONTINUE)', kbd: 'DCO', run: () => getHost().editor.run('dimcontinue') });
-registerMenuItem({ label: 'Hızlı ölçü — aks / armatür zinciri (QDIM)', kbd: 'QDIM', run: () => getHost().editor.run('qdim') });
+registerMenuItem({ label: t('Akıllı ölçü — nesneye göre tür (DIM)'), kbd: 'DIM', run: () => getHost().editor.run('smartdim') });
+registerMenuItem({ label: t('Taban çizgili ölçü (DIMBASELINE)'), kbd: 'DBA', run: () => getHost().editor.run('dimbaseline') });
+registerMenuItem({ label: t('Sürekli / zincir ölçü (DIMCONTINUE)'), kbd: 'DCO', run: () => getHost().editor.run('dimcontinue') });
+registerMenuItem({ label: t('Hızlı ölçü — aks / armatür zinciri (QDIM)'), kbd: 'QDIM', run: () => getHost().editor.run('qdim') });
 
 // ---------------- ortak yardımcılar ----------------
 
@@ -84,7 +85,7 @@ function undoDims(ed, ids) {
   if (!ids?.length) return false;
   const top = ed.doc.undoStack?.at(-1);
   if (top && top.changes?.length >= ids.length && ids.every((id, i) => top.changes[i]?.id === id && top.changes[i].before == null)) ed.doc.undo();
-  else ed.doc.deleteIds('Ölçü geri al', ids.filter((id) => ed.doc.items.has(id)));
+  else ed.doc.deleteIds(t('Ölçü geri al'), ids.filter((id) => ed.doc.items.has(id)));
   return true;
 }
 
@@ -127,21 +128,21 @@ const valText = (e) => { const v = dimValue(e); if (v == null) return ''; return
 /** Yazı geçersiz kılma isteği (T): '<>' ölçü değeri; boş Enter: otomatik */
 function askText(ed, tt, backPrompt) {
   tt.askText = true;
-  ed.setPrompt('Ölçü yazısı (<> = ölçülen değer, Enter: otomatik)');
+  ed.setPrompt(t('Ölçü yazısı (<> = ölçülen değer, Enter: otomatik)'));
   tt.textBack = backPrompt;
 }
 function textValue(ed, tt, s) {
   tt.askText = false; tt.text = s === '' ? '' : s;
   ed.setPrompt(tt.textBack);
-  if (tt.text) msg(ed, `Ölçü yazısı: ${tt.text}`);
+  if (tt.text) msg(ed, t('Ölçü yazısı: {text}', { text: tt.text }));
 }
 
 // ---------------- DIM ----------------
 
-const DIM_MAIN = 'DIM — Nesne seçin veya 1. uzatma çizgisi başlangıcı [Açısal(A)/Taban(B)/Sürekli(C)/Koordinat(O)/Katman(L)/Geri al(U)] (Enter: bitir)';
-const P_LINE = 'DIM — Ölçü çizgisi konumu veya açı için 2. çizgi [Yatay(H)/Düşey(V)/Döndür(R)/Hizalı(A)/Yazı(T)/Geri(U)]';
-const P_PTS = 'DIM — Ölçü çizgisi konumu [Yatay(H)/Düşey(V)/Döndür(R)/Hizalı(A)/Yazı(T)/Geri(U)]';
-const P_CIRC = (m, arc) => `DIM ${{ dia: 'ÇAP', rad: 'YARIÇAP', arclen: 'YAY BOYU', ang: 'AÇI' }[m]} — Ölçü konumu [Yarıçap(R)/Çap(D)${arc ? '/Yay boyu(L)/Açı(A)' : ''}/Yazı(T)/Geri(U)]`;
+const DIM_MAIN = t('DIM — Nesne seçin veya 1. uzatma çizgisi başlangıcı [Açısal(A)/Taban(B)/Sürekli(C)/Koordinat(O)/Katman(L)/Geri al(U)] (Enter: bitir)');
+const P_LINE = t('DIM — Ölçü çizgisi konumu veya açı için 2. çizgi [Yatay(H)/Düşey(V)/Döndür(R)/Hizalı(A)/Yazı(T)/Geri(U)]');
+const P_PTS = t('DIM — Ölçü çizgisi konumu [Yatay(H)/Düşey(V)/Döndür(R)/Hizalı(A)/Yazı(T)/Geri(U)]');
+const P_CIRC = (m, arc) => t('DIM {v} — Ölçü konumu [Yarıçap(R)/Çap(D){v1}/Yazı(T)/Geri(U)]', { v: { dia: 'ÇAP', rad: 'YARIÇAP', arclen: 'YAY BOYU', ang: 'AÇI' }[m], v1: arc ? '/Yay boyu(L)/Açı(A)' : '' });
 
 export function smartDimTool(ed) {
   const tt = {
@@ -172,11 +173,11 @@ export function smartDimTool(ed) {
     },
     place(c) {
       const e = tt.make(c);
-      if (!e) { msg(ed, 'Ölçü oluşturulamadı (sıfır değer veya paralel çizgiler)', true); return false; }
-      addDims(ed, 'Akıllı ölçü', [e], tt.made);
+      if (!e) { msg(ed, t('Ölçü oluşturulamadı (sıfır değer veya paralel çizgiler)'), true); return false; }
+      addDims(ed, t('Akıllı ölçü'), [e], tt.made);
       tt.count++;
       tt.props = null;
-      tt.reset(`Ölçü: ${valText(e)}`);
+      tt.reset(t('Ölçü: {e}', { e: valText(e) }));
       return true;
     },
     startChain(mode) {
@@ -185,7 +186,7 @@ export function smartDimTool(ed) {
       sub.name = tt.name;
       ed.tool = sub;
       ed.setPrompt(sub.prompt);
-      if (!L) msg(ed, 'Son ölçü yok — taban ölçüsünü seçin');
+      if (!L) msg(ed, t('Son ölçü yok — taban ölçüsünü seçin'));
     },
     onPoint(p) {
       if (tt.askText) return;
@@ -198,10 +199,10 @@ export function smartDimTool(ed) {
             else { tt.kind = 'round'; tt.rmode = o.pk.kind === 'circle' ? 'dia' : 'rad'; tt.st = 'place'; ed.setPrompt(P_CIRC(tt.rmode, o.pk.kind === 'arc')); }
             return;
           }
-          tt.pts = [p]; tt.st = 'p2'; ed.setPrompt('DIM — 2. uzatma çizgisi başlangıcı'); return;
+          tt.pts = [p]; tt.st = 'p2'; ed.setPrompt(t('DIM — 2. uzatma çizgisi başlangıcı')); return;
         }
         case 'p2':
-          if (Math.hypot(p[0] - tt.pts[0][0], p[1] - tt.pts[0][1]) < 1e-12) { msg(ed, 'İkinci nokta birinciyle aynı', true); return; }
+          if (Math.hypot(p[0] - tt.pts[0][0], p[1] - tt.pts[0][1]) < 1e-12) { msg(ed, t('İkinci nokta birinciyle aynı'), true); return; }
           tt.pts.push(p); tt.kind = 'pts'; tt.st = 'place'; ed.setPrompt(P_PTS); return;
         case 'place': {
           if (tt.kind === 'line') {
@@ -210,7 +211,7 @@ export function smartDimTool(ed) {
             // paralel 2. çizgi (duvarın öbür yüzü, kablo kanalı kenarı, aks): açı yok → tıklama ölçü çizgisi konumudur
             if (l2 && !(o.id === tt.src.id && o.pk.seg === tt.src.pk.seg) && angularLinesDim(l1, l2, p)) {
               tt.kind = 'ang'; tt.mk = (c, opt) => angularLinesDim(l1, l2, c, opt); tt.lock = null;
-              ed.setPrompt('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]');
+              ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]'));
               return;
             }
           }
@@ -218,41 +219,41 @@ export function smartDimTool(ed) {
         }
         case 'angSel': {
           const o = pickObject(ed, p);
-          if (!o) { tt.pts = [p]; tt.st = 'angV1'; ed.setPrompt('DIM AÇI — 1. kol noktası'); return; } // boş alana tıklama: köşe
-          if (o.pk.kind === 'line') { tt.l1 = { a: o.pk.a, b: o.pk.b, pick: o.w, id: o.id, seg: o.pk.seg }; tt.st = 'angL2'; ed.setPrompt('DIM AÇI — 2. çizgiyi seçin'); return; }
+          if (!o) { tt.pts = [p]; tt.st = 'angV1'; ed.setPrompt(t('DIM AÇI — 1. kol noktası')); return; } // boş alana tıklama: köşe
+          if (o.pk.kind === 'line') { tt.l1 = { a: o.pk.a, b: o.pk.b, pick: o.w, id: o.id, seg: o.pk.seg }; tt.st = 'angL2'; ed.setPrompt(t('DIM AÇI — 2. çizgiyi seçin')); return; }
           if (o.pk.kind === 'arc') { tt.src = o; tt.kind = 'round'; tt.rmode = 'ang'; tt.st = 'place'; ed.setPrompt(P_CIRC('ang', true)); return; }
           const pk = o.pk, a = Math.atan2(o.w[1] - pk.center[1], o.w[0] - pk.center[0]);
           tt.pts = [pk.center, [pk.center[0] + pk.radius * Math.cos(a), pk.center[1] + pk.radius * Math.sin(a)]];
-          tt.st = 'angC2'; ed.setPrompt('DIM AÇI — Açının 2. uç noktası'); return;
+          tt.st = 'angC2'; ed.setPrompt(t('DIM AÇI — Açının 2. uç noktası')); return;
         }
         case 'angL2': {
           // yalnız nesne beklenir: köşedeki uç/orta/kesişim yakalaması seçimi engellemesin
           const o = pickObject(ed, p, { force: !isPointer(ed, p), anySnap: true, types: new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D']) });
-          if (!o || o.pk.kind !== 'line' || (o.id === tt.l1.id && o.pk.seg === tt.l1.seg)) { msg(ed, 'İkinci bir çizgi seçin'); return; }
+          if (!o || o.pk.kind !== 'line' || (o.id === tt.l1.id && o.pk.seg === tt.l1.seg)) { msg(ed, t('İkinci bir çizgi seçin')); return; }
           const l1 = tt.l1, l2 = { a: o.pk.a, b: o.pk.b, pick: o.w };
-          if (!angularLinesDim(l1, l2, p)) { msg(ed, 'Çizgiler paralel — açı ölçülemez', true); return; }
+          if (!angularLinesDim(l1, l2, p)) { msg(ed, t('Çizgiler paralel — açı ölçülemez'), true); return; }
           tt.kind = 'ang'; tt.mk = (c, opt) => angularLinesDim(l1, l2, c, opt); tt.st = 'place';
-          ed.setPrompt('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]'); return;
+          ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]')); return;
         }
         case 'angC2': {
           const [c0, p1] = tt.pts;
           if (Math.hypot(p[0] - c0[0], p[1] - c0[1]) < 1e-12) return;
           tt.kind = 'ang'; tt.mk = (c, opt) => angular3Dim(c0, p1, p, c, opt); tt.st = 'place'; tt.pts = [c0, p1, p];
-          ed.setPrompt('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]'); return;
+          ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]')); return;
         }
-        case 'angV': tt.pts = [p]; tt.st = 'angV1'; ed.setPrompt('DIM AÇI — 1. kol noktası'); return;
-        case 'angV1': tt.pts.push(p); tt.st = 'angV2'; ed.setPrompt('DIM AÇI — 2. kol noktası'); return;
+        case 'angV': tt.pts = [p]; tt.st = 'angV1'; ed.setPrompt(t('DIM AÇI — 1. kol noktası')); return;
+        case 'angV1': tt.pts.push(p); tt.st = 'angV2'; ed.setPrompt(t('DIM AÇI — 2. kol noktası')); return;
         case 'angV2': {
           const [v, p1] = tt.pts;
           tt.pts.push(p);
           tt.kind = 'ang'; tt.mk = (c, opt) => angular3Dim(v, p1, p, c, opt); tt.st = 'place';
-          ed.setPrompt('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]'); return;
+          ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]')); return;
         }
         case 'ordF': {
           const f = p, og = ed.app.ordOrigin || [0, 0];
           tt.pts = [f]; tt.kind = 'ord'; tt.st = 'place';
           tt.mk = (c, opt) => ordinateDim(f, c, og, ordinateAxis(f, c), opt);
-          ed.setPrompt('DIM KOORDİNAT — Kılavuz ucu (yatay → Y, düşey → X değeri) [Yazı(T)/Geri(U)]'); return;
+          ed.setPrompt(t('DIM KOORDİNAT — Kılavuz ucu (yatay → Y, düşey → X değeri) [Yazı(T)/Geri(U)]')); return;
         }
         default: break;
       }
@@ -261,34 +262,34 @@ export function smartDimTool(ed) {
       if (tt.askText) { textValue(ed, tt, s); return true; }
       if (tt.st === 'layer') {
         const v = s.trim();
-        if (v === '.' || v === '') { smartDimSettings.layer = null; msg(ed, 'Ölçüler geçerli katmana çizilecek'); }
-        else { smartDimSettings.layer = v; if (!ed.doc.layers.has(v)) { ed.doc.addLayer(v); ed.app?.onLayers?.(); } msg(ed, `Ölçü katmanı: ${v}`); }
+        if (v === '.' || v === '') { smartDimSettings.layer = null; msg(ed, t('Ölçüler geçerli katmana çizilecek')); }
+        else { smartDimSettings.layer = v; if (!ed.doc.layers.has(v)) { ed.doc.addLayer(v); ed.app?.onLayers?.(); } msg(ed, t('Ölçü katmanı: {v}', { v })); }
         tt.props = null; tt.reset(); return true;
       }
       const v = up(s);
       // tanınmayan tek harf: komut değiştirmek yerine uyarı (AutoCAD "geçersiz seçenek")
-      const bad = () => { if (/^[A-Z]$/.test(v)) { msg(ed, `Geçersiz seçenek: ${s.trim()}`); return true; } return false; };
+      const bad = () => { if (/^[A-Z]$/.test(v)) { msg(ed, t('Geçersiz seçenek: {s}', { s: s.trim() })); return true; } return false; };
       if (tt.st === 'main') {
-        if (v === 'A') { tt.st = 'angSel'; ed.setPrompt('DIM AÇI — Yay, daire veya çizgi seçin ya da köşe noktası (Enter: köşe belirt)'); return true; }
+        if (v === 'A') { tt.st = 'angSel'; ed.setPrompt(t('DIM AÇI — Yay, daire veya çizgi seçin ya da köşe noktası (Enter: köşe belirt)')); return true; }
         if (v === 'B') { tt.startChain('baseline'); return true; }
         if (v === 'C') { tt.startChain('continue'); return true; }
-        if (v === 'O') { tt.st = 'ordF'; ed.setPrompt('DIM KOORDİNAT — Özellik noktası'); return true; }
-        if (v === 'L') { tt.st = 'layer'; ed.setPrompt(`DIM KATMAN — Ölçü katmanı adı (. = geçerli katman) <${smartDimSettings.layer || 'geçerli'}>`); return true; }
+        if (v === 'O') { tt.st = 'ordF'; ed.setPrompt(t('DIM KOORDİNAT — Özellik noktası')); return true; }
+        if (v === 'L') { tt.st = 'layer'; ed.setPrompt(t('DIM KATMAN — Ölçü katmanı adı (. = geçerli katman) <{layer}>', { layer: smartDimSettings.layer || t('geçerli') })); return true; }
         if (v === 'U') {
           const ids = tt.made.pop();
-          if (!ids) { msg(ed, 'Geri alınacak ölçü yok'); return true; }
-          undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1); msg(ed, 'Son ölçü geri alındı'); return true;
+          if (!ids) { msg(ed, t('Geri alınacak ölçü yok')); return true; }
+          undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1); msg(ed, t('Son ölçü geri alındı')); return true;
         }
         return bad();
       }
-      if (v === 'U') { tt.reset('Seçim geri alındı'); return true; }
+      if (v === 'U') { tt.reset(t('Seçim geri alındı')); return true; }
       if (tt.st !== 'place') return bad();
       if (v === 'T') { askText(ed, tt, tt.prompt); return true; }
       if (tt.kind === 'line' || tt.kind === 'pts') {
-        if (v === 'H' || v === 'Y') { tt.lock = 'H'; msg(ed, 'Yatay ölçü'); return true; }
-        if (v === 'V' || v === 'D') { tt.lock = 'V'; msg(ed, 'Düşey ölçü'); return true; }
-        if (v === 'A') { tt.lock = 'A'; msg(ed, 'Hizalı ölçü'); return true; }
-        if (v === 'R') { tt.askRot = true; ed.setPrompt('DIM — Ölçü çizgisi açısı (°)'); return true; }
+        if (v === 'H' || v === 'Y') { tt.lock = 'H'; msg(ed, t('Yatay ölçü')); return true; }
+        if (v === 'V' || v === 'D') { tt.lock = 'V'; msg(ed, t('Düşey ölçü')); return true; }
+        if (v === 'A') { tt.lock = 'A'; msg(ed, t('Hizalı ölçü')); return true; }
+        if (v === 'R') { tt.askRot = true; ed.setPrompt(t('DIM — Ölçü çizgisi açısı (°)')); return true; }
         if (tt.askRot) {
           const a = +s.replace(',', '.');
           if (!Number.isFinite(a)) return false;
@@ -300,7 +301,7 @@ export function smartDimTool(ed) {
       if (tt.kind === 'round') {
         const m = v === 'R' || v === 'Y' ? 'rad' : v === 'D' || v === 'C' ? 'dia' : v === 'L' ? 'arclen' : v === 'A' ? 'ang' : null;
         if (!m) return bad();
-        if ((m === 'arclen' || m === 'ang') && tt.src.pk.kind !== 'arc') { msg(ed, 'Yay boyu ve açı yalnız yayda', true); return true; }
+        if ((m === 'arclen' || m === 'ang') && tt.src.pk.kind !== 'arc') { msg(ed, t('Yay boyu ve açı yalnız yayda'), true); return true; }
         tt.rmode = m; ed.setPrompt(P_CIRC(m, tt.src.pk.kind === 'arc')); return true;
       }
       return bad();
@@ -308,8 +309,8 @@ export function smartDimTool(ed) {
     finish() {
       if (tt.askText) { textValue(ed, tt, ''); return; }
       if (tt.askRot) { tt.askRot = false; ed.setPrompt(tt.kind === 'line' ? P_LINE : P_PTS); return; }
-      if (tt.st === 'main') { ed.finishTool(tt.count ? `DIM: ${tt.count} ölçü` : ''); return; }
-      if (tt.st === 'angSel') { tt.st = 'angV'; ed.setPrompt('DIM AÇI — Açı köşesi'); return; }
+      if (tt.st === 'main') { ed.finishTool(tt.count ? t('DIM: {count} ölçü', { count: tt.count }) : ''); return; }
+      if (tt.st === 'angSel') { tt.st = 'angV'; ed.setPrompt(t('DIM AÇI — Açı köşesi')); return; }
       if (tt.st === 'layer') { tt.reset(); return; }
       tt.reset();
     },
@@ -317,7 +318,7 @@ export function smartDimTool(ed) {
       if (tt.askText) return;
       if (tt.st === 'main' || tt.st === 'angSel') {
         const o = pickObject(ed, c);
-        if (o) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, tt.st === 'main' ? pickLabel(o.pk) : 'Açısal ölçü'); }
+        if (o) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, tt.st === 'main' ? pickLabel(o.pk) : t('Açısal ölçü')); }
         return;
       }
       if (tt.st === 'p2' || tt.st === 'angV1' || tt.st === 'angV2') { linePath(ctx, r, [tt.pts.at(-1), c]); if (tt.st === 'angV2') linePath(ctx, r, [tt.pts[0], c]); return; }
@@ -328,7 +329,7 @@ export function smartDimTool(ed) {
         if (tt.kind === 'line') {
           const o = pickObject(ed, c, { types: new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D']) });
           if (o && o.pk.kind === 'line' && !(o.id === tt.src.id && o.pk.seg === tt.src.pk.seg)
-            && angularLinesDim({ a: tt.src.pk.a, b: tt.src.pk.b, pick: tt.src.w }, { a: o.pk.a, b: o.pk.b, pick: o.w }, c)) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, 'Açısal ölçü (2. çizgi)'); return; }
+            && angularLinesDim({ a: tt.src.pk.a, b: tt.src.pk.b, pick: tt.src.w }, { a: o.pk.a, b: o.pk.b, pick: o.w }, c)) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, t('Açısal ölçü (2. çizgi)')); return; }
         }
         const e = tt.make(c);
         prev(ctx, r, ed, e);
@@ -345,11 +346,11 @@ export function smartDimTool(ed) {
  * Taban çizgili / sürekli ölçü aracı. opts.back: DIM içinden çağrıldığında dönüş; opts.onMade(ids): oluşturulan ölçüler.
  */
 export function chainTool(ed, mode, opts = {}) {
-  const NAME = mode === 'baseline' ? 'TABAN ÖLÇÜ (DIMBASELINE)' : 'SÜREKLİ ÖLÇÜ (DIMCONTINUE)';
+  const NAME = mode === 'baseline' ? t('TABAN ÖLÇÜ (DIMBASELINE)') : t('SÜREKLİ ÖLÇÜ (DIMCONTINUE)');
   const pPick = (ch) => (ch?.kind === 'ord'
-    ? `${NAME} — Özellik noktası [Seç(S)/Geri al(U)] <Seç>`
-    : `${NAME} — 2. uzatma çizgisi başlangıcı [Seç(S)/Geri al(U)] <Seç>`);
-  const pSel = `${NAME} — Taban ölçüsünü seçin (doğrusal, hizalı, açısal, koordinat) (Enter: bitir)`;
+    ? t('{NAME} — Özellik noktası [Seç(S)/Geri al(U)] <Seç>', { NAME })
+    : t('{NAME} — 2. uzatma çizgisi başlangıcı [Seç(S)/Geri al(U)] <Seç>', { NAME }));
+  const pSel = t('{NAME} — Taban ölçüsünü seçin (doğrusal, hizalı, açısal, koordinat) (Enter: bitir)', { NAME });
   const tt = {
     st: 'sel', chain: null, hist: [], made: [], count: 0, pts: [],
     base: () => (tt.chain?.kind === 'linear' ? tt.chain.from : tt.chain?.kind === 'ang' ? tt.chain.c : null),
@@ -363,42 +364,42 @@ export function chainTool(ed, mode, opts = {}) {
       return true;
     },
     end() {
-      if (opts.back) { opts.back(); if (tt.count) msg(ed, `${tt.count} ölçü eklendi`); return; }
-      ed.finishTool(tt.count ? `${NAME}: ${tt.count} ölçü` : '');
+      if (opts.back) { opts.back(); if (tt.count) msg(ed, t('{count} ölçü eklendi', { count: tt.count })); return; }
+      ed.finishTool(tt.count ? t('{NAME}: {count} ölçü', { NAME, count: tt.count }) : '');
     },
     onPoint(p) {
       if (tt.st === 'sel') {
         const w = isPointer(ed, p) ? rawWorld(ed, p) : p;
         const id = ed.hitTest(w[0], w[1], ed.tol(8), (it) => it.e.type === 'DIMENSION');
-        if (id == null) { msg(ed, 'Ölçü seçin'); return; }
+        if (id == null) { msg(ed, t('Ölçü seçin')); return; }
         const e = ed.doc.items.get(id).e;
-        if (!isChainable(e) || !tt.begin(e, w)) { msg(ed, 'Bu ölçü türü zincirlenemez (doğrusal, hizalı, açısal veya koordinat ölçü seçin)', true); return; }
+        if (!isChainable(e) || !tt.begin(e, w)) { msg(ed, t('Bu ölçü türü zincirlenemez (doğrusal, hizalı, açısal veya koordinat ölçü seçin)'), true); return; }
         return;
       }
       const r = chainNext(tt.chain, p, { dli: tt.dli });
-      if (!r) { msg(ed, 'Bu noktayla ölçü oluşmaz (sıfır değer)', true); return; }
-      const ids = addDims(ed, mode === 'baseline' ? 'Taban ölçü' : 'Sürekli ölçü', [r.ent], tt.made);
+      if (!r) { msg(ed, t('Bu noktayla ölçü oluşmaz (sıfır değer)'), true); return; }
+      const ids = addDims(ed, mode === 'baseline' ? t('Taban ölçü') : t('Sürekli ölçü'), [r.ent], tt.made);
       opts.onMade?.(ids);
       tt.hist.push(tt.chain); tt.chain = r.chain; tt.count++;
-      msg(ed, `Ölçü: ${valText(r.ent)}`);
+      msg(ed, t('Ölçü: {ent}', { ent: valText(r.ent) }));
     },
     onValue(s) {
       const v = up(s);
       if (v === 'S' && tt.st === 'pick') { tt.st = 'sel'; ed.setPrompt(pSel); return true; }
       if (v === 'U') {
         const ids = tt.made.pop();
-        if (!ids) { msg(ed, 'Geri alınacak ölçü yok'); return true; }
+        if (!ids) { msg(ed, t('Geri alınacak ölçü yok')); return true; }
         undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1);
         if (tt.hist.length) tt.chain = tt.hist.pop();
-        msg(ed, 'Son ölçü geri alındı');
+        msg(ed, t('Son ölçü geri alındı'));
         return true;
       }
-      if (/^[A-Z]$/.test(v)) { msg(ed, `Geçersiz seçenek: ${s.trim()}`); return true; }
+      if (/^[A-Z]$/.test(v)) { msg(ed, t('Geçersiz seçenek: {s}', { s: s.trim() })); return true; }
       return false;
     },
     finish() { if (tt.st === 'pick') { tt.st = 'sel'; ed.setPrompt(pSel); return; } tt.end(); },
     preview(ctx, r, c) {
-      if (tt.st === 'sel') { const id = !ed.snap ? ed.hitTest(c[0], c[1], ed.tol(8), (it) => it.e.type === 'DIMENSION') : null; if (id != null) drawLabel(ctx, r, c, isChainable(ed.doc.items.get(id).e) ? 'Taban ölçüsü' : 'Desteklenmeyen ölçü'); return; }
+      if (tt.st === 'sel') { const id = !ed.snap ? ed.hitTest(c[0], c[1], ed.tol(8), (it) => it.e.type === 'DIMENSION') : null; if (id != null) drawLabel(ctx, r, c, isChainable(ed.doc.items.get(id).e) ? t('Taban ölçüsü') : t('Desteklenmeyen ölçü')); return; }
       const res = chainNext(tt.chain, c, { dli: tt.dli });
       if (res) { prev(ctx, r, ed, res.ent); drawLabel(ctx, r, c, valText(res.ent)); }
     },
@@ -410,16 +411,16 @@ export function chainTool(ed, mode, opts = {}) {
 
 // ---------------- QDIM ----------------
 
-const QNAMES = { continuous: 'Sürekli', staggered: 'Kademeli', baseline: 'Taban', ordinate: 'Koordinat', radius: 'Yarıçap', diameter: 'Çap' };
+const QNAMES = { continuous: t('Sürekli'), staggered: 'Kademeli', baseline: 'Taban', ordinate: 'Koordinat', radius: t('Yarıçap'), diameter: t('Çap') };
 
 export function qdimTool(ed) {
   const ents = [...ed.sel].map((id) => ed.doc.items.get(id)?.e).filter(Boolean);
   const sel = qdimCollect(ents);
   if (!sel.points.length && !sel.circles.length) {
-    msg(ed, 'QDIM: seçimde ölçülecek geometri yok (çizgi, polyline, daire, yay, blok, nokta)', true);
-    return { prompt: 'QDIM — Ölçülecek geometri yok (Enter / Esc)', onPoint() { ed.finishTool(); } };
+    msg(ed, t('QDIM: seçimde ölçülecek geometri yok (çizgi, polyline, daire, yay, blok, nokta)'), true);
+    return { prompt: t('QDIM — Ölçülecek geometri yok (Enter / Esc)'), onPoint() { ed.finishTool(); } };
   }
-  const prompt = () => `QDIM (${QNAMES[tt.mode]}) — Ölçü çizgisi konumu [Sürekli(C)/Kademeli(S)/Taban(B)/Koordinat(O)/Yarıçap(R)/Çap(D)/Referans noktası(P)]`;
+  const prompt = () => t('QDIM ({v}) — Ölçü çizgisi konumu [Sürekli(C)/Kademeli(S)/Taban(B)/Koordinat(O)/Yarıçap(R)/Çap(D)/Referans noktası(P)]', { v: QNAMES[tt.mode] });
   const tt = {
     mode: smartDimSettings.qdimMode in QNAMES ? smartDimSettings.qdimMode : 'continuous', datum: null, st: 'loc', pts: [],
     skipSnapIds: new Set(ed.sel),
@@ -427,21 +428,21 @@ export function qdimTool(ed) {
       return qdimBuild(sel, c, { mode: tt.mode, ua: ed.ucs?.a || 0, dli: dliFor(ed, tt.props || (tt.props = curProps(ed))), datum: tt.datum, origin: ed.app.ordOrigin || [0, 0], props: tt.props });
     },
     onPoint(p) {
-      if (tt.st === 'datum') { tt.datum = p; tt.st = 'loc'; ed.setPrompt(prompt()); msg(ed, `Referans noktası: ${fmt(p[0])}, ${fmt(p[1])}`); return; }
+      if (tt.st === 'datum') { tt.datum = p; tt.st = 'loc'; ed.setPrompt(prompt()); msg(ed, t('Referans noktası: {v}, {v1}', { v: fmt(p[0]), v1: fmt(p[1]) })); return; }
       const out = tt.build(p);
       if (!out.length) {
-        msg(ed, tt.mode === 'radius' || tt.mode === 'diameter' ? 'QDIM: seçimde daire/yay yok' : 'QDIM: ölçülecek en az iki farklı nokta gerekli', true);
+        msg(ed, tt.mode === 'radius' || tt.mode === 'diameter' ? t('QDIM: seçimde daire/yay yok') : t('QDIM: ölçülecek en az iki farklı nokta gerekli'), true);
         return;
       }
       ed.doc.addEntities(`QDIM (${QNAMES[tt.mode]})`, out);
       ed.sel.clear(); ed.selectionChanged();
-      ed.finishTool(`QDIM: ${out.length} ölçü (${QNAMES[tt.mode].toLocaleLowerCase('tr-TR')})`);
+      ed.finishTool(t('QDIM: {n} ölçü ({v})', { n: out.length, v: QNAMES[tt.mode].toLocaleLowerCase('tr-TR') }));
     },
     onValue(s) {
       const v = up(s);
-      if (v === 'P') { tt.st = 'datum'; ed.setPrompt('QDIM — Yeni referans noktası (taban ve koordinat ölçüleri için)'); return true; }
+      if (v === 'P') { tt.st = 'datum'; ed.setPrompt(t('QDIM — Yeni referans noktası (taban ve koordinat ölçüleri için)')); return true; }
       const m = QDIM_MODES[v];
-      if (!m) { if (/^[A-Z]$/.test(v)) { msg(ed, `Geçersiz seçenek: ${s.trim()}`); return true; } return false; }
+      if (!m) { if (/^[A-Z]$/.test(v)) { msg(ed, t('Geçersiz seçenek: {s}', { s: s.trim() })); return true; } return false; }
       tt.mode = m; smartDimSettings.qdimMode = m; ed.setPrompt(prompt());
       return true;
     },
@@ -450,7 +451,7 @@ export function qdimTool(ed) {
       if (tt.st === 'datum') return;
       const out = tt.build(c);
       for (const e of out.slice(0, 300)) prev(ctx, r, ed, e);
-      drawLabel(ctx, r, c, `${QNAMES[tt.mode]}: ${out.length} ölçü`);
+      drawLabel(ctx, r, c, t('{v}: {n} ölçü', { v: QNAMES[tt.mode], n: out.length }));
     },
   };
   tt.prompt = prompt();
@@ -463,12 +464,12 @@ export function dimDliTool(ed) {
   const cur = getDli(ed);
   const auto = dliOf(0, ed.dimProps?.()._dimTxt);
   return {
-    prompt: `DIMDLI — Taban çizgisi aralığı <${cur > 0 ? fmt(cur) : `otomatik = ${fmt(auto)}`}> (0: otomatik, 1,5 × yazı yüksekliği)`,
+    prompt: t('DIMDLI — Taban çizgisi aralığı <{v}> (0: otomatik, 1,5 × yazı yüksekliği)', { v: cur > 0 ? fmt(cur) : t('otomatik = {auto}', { auto: fmt(auto) }) }),
     onValue(s) {
       const v = +String(s).replace(',', '.');
       if (!(v >= 0) || !Number.isFinite(v)) return false;
       setDli(ed, v);
-      ed.finishTool(v > 0 ? `DIMDLI = ${fmt(v)}` : `DIMDLI otomatik (şu an ${fmt(auto)})`);
+      ed.finishTool(v > 0 ? `DIMDLI = ${fmt(v)}` : t('DIMDLI otomatik (şu an {auto})', { auto: fmt(auto) }));
       return true;
     },
     finish() { ed.finishTool(); },
