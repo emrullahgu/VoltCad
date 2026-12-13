@@ -7,6 +7,7 @@ import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
 import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 import { formatN } from './scalelist.js';
+import { tOut } from './i18n.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
@@ -204,7 +205,7 @@ async function pageContent(doc, o) {
   if (o.title) {
     const t = o.title;
     ops.push(`${n(0.35 * PT)} w ${n(margin * PT)} ${n((margin + titleH) * PT)} m ${n((PW - margin) * PT)} ${n((margin + titleH) * PT)} l S`);
-    const cols = [[margin, 'PROJE', t.project || ''], [margin + (PW - 2 * margin) * 0.38, 'PAFTA / ÇİZİM', t.drawing || ''], [margin + (PW - 2 * margin) * 0.66, 'ÖLÇEK', scaleText], [margin + (PW - 2 * margin) * 0.76, 'TARİH', t.date || ''], [margin + (PW - 2 * margin) * 0.88, 'ÇİZEN', t.author || '']];
+    const cols = [[margin, tOut('PROJE'), t.project || ''], [margin + (PW - 2 * margin) * 0.38, tOut('PAFTA / ÇİZİM'), t.drawing || ''], [margin + (PW - 2 * margin) * 0.66, tOut('ÖLÇEK'), scaleText], [margin + (PW - 2 * margin) * 0.76, tOut('TARİH'), t.date || ''], [margin + (PW - 2 * margin) * 0.88, tOut('ÇİZEN'), t.author || '']];
     cols.forEach(([x, lab, val], i) => {
       if (i) ops.push(`${n(x * PT)} ${n(margin * PT)} m ${n(x * PT)} ${n((margin + titleH) * PT)} l S`);
       ops.push(`BT /F1 ${n(2.2 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((margin + titleH - 5) * PT)} Td (${encText(lab)}) Tj ET`);

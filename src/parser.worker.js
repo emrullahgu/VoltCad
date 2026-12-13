@@ -12,6 +12,7 @@ import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dxfUserInts } from './sysvars.js'; // d2x/actrec
 import { streamGeometry, stopGeometry, stopAllGeometry } from './perfworker.js';
+import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js'; // d2/perfworker: işçide tesselasyon + kutu + sınırlar
 
 let libPromise = null;
@@ -34,7 +35,7 @@ self.onmessage = async (ev) => {
     const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
     const pass = isDxf ? dxfPassFromBuffer(buffer) : null; // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
     const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
-    if (ptr == null) throw new Error('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).');
+    if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
     let version = '';
     try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
     const db = lib.convert(ptr);

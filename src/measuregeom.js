@@ -8,6 +8,7 @@
 // AutoCAD AREA/MEASUREGEOM kabulü: açık nesne, uçları birleştiren kirişle kapalıymış gibi alanlanır; kiriş uzunluğu çevreye katılmaz.
 import { tess, I } from './geometry.js';
 import { regionAreaInfo } from './region.js';
+import { t } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const toDeg = (r) => (r * 180) / Math.PI;
@@ -187,26 +188,26 @@ export function lineSegmentAt(e, p) {
 export function entityAreaInfo(e, blocks = new Map()) {
   if (!e) return null;
   switch (e.type) {
-    case 'CIRCLE': return { area: Math.PI * e.radius ** 2, perimeter: TAU * e.radius, kind: 'Daire', exact: true, closed: true };
+    case 'CIRCLE': return { area: Math.PI * e.radius ** 2, perimeter: TAU * e.radius, kind: t('Daire'), exact: true, closed: true };
     case 'ARC': {
       const sw = (arcAngle(e) * Math.PI) / 180, r = e.radius;
       // yay + kiriş: daire kesmesi alanı ½r²(θ − sin θ)
-      return { area: 0.5 * r * r * (sw - Math.sin(sw)), perimeter: r * sw, kind: 'Yay (kirişle kapalı)', exact: true, closed: false };
+      return { area: 0.5 * r * r * (sw - Math.sin(sw)), perimeter: r * sw, kind: t('Yay (kirişle kapalı)'), exact: true, closed: false };
     }
     case 'ELLIPSE': {
       const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y), b = a * e.axisRatio;
       let t0 = e.startAngle || 0, t1 = e.endAngle ?? TAU;
       let sw = (t1 - t0) % TAU; if (sw <= 1e-12) sw += TAU;
       const full = Math.abs(sw - TAU) < 1e-9;
-      if (full) return { area: Math.PI * a * b, perimeter: ellipseArcLength(a, b, 0, TAU), kind: 'Elips', exact: true, closed: true };
+      if (full) return { area: Math.PI * a * b, perimeter: ellipseArcLength(a, b, 0, TAU), kind: t('Elips'), exact: true, closed: true };
       // yerel (eksen hizalı) koordinatta kiriş katkısı
       const x0 = a * Math.cos(t0), y0 = b * Math.sin(t0), x1 = a * Math.cos(t0 + sw), y1 = b * Math.sin(t0 + sw);
-      return { area: Math.abs(0.5 * a * b * sw + 0.5 * (x1 * y0 - x0 * y1)), perimeter: ellipseArcLength(a, b, t0, t0 + sw), kind: 'Elips yayı (kirişle kapalı)', exact: true, closed: false };
+      return { area: Math.abs(0.5 * a * b * sw + 0.5 * (x1 * y0 - x0 * y1)), perimeter: ellipseArcLength(a, b, t0, t0 + sw), kind: t('Elips yayı (kirişle kapalı)'), exact: true, closed: false };
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {
       const closed = (e.flag & 1) === 1;
       const r = bulgePolyInfo(e.vertices, closed);
-      return { area: r.area, perimeter: r.perimeter, kind: closed ? 'Kapalı polyline' : 'Açık polyline (kirişle kapalı)', exact: true, closed };
+      return { area: r.area, perimeter: r.perimeter, kind: closed ? t('Kapalı polyline') : t('Açık polyline (kirişle kapalı)'), exact: true, closed };
     }
     case 'HATCH': return hatchArea(e, blocks);
     case 'REGION': return regionAreaInfo(e); // yerel bölge (src/region.js): yaylar tam, delikler düşülmüş; ACIS bölgesi → null
@@ -220,7 +221,7 @@ export function entityAreaInfo(e, blocks = new Map()) {
       const n = pts.length, ends = n > 2 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) <= 1e-9 * (pathLength(pts) || 1);
       const closed = !!(pl.closed || (e.flag & 1) || ends);
       if (ends) pts.pop(); // tekrarlanan kapanış noktası
-      return { area: polygonInfo(pts).area, perimeter: pathLength(pts, closed), kind: closed ? 'Kapalı spline' : 'Açık spline (kirişle kapalı)', exact: false, closed };
+      return { area: polygonInfo(pts).area, perimeter: pathLength(pts, closed), kind: closed ? t('Kapalı spline') : t('Açık spline (kirişle kapalı)'), exact: false, closed };
     }
     default: return null;
   }
@@ -244,7 +245,7 @@ function hatchArea(e, blocks) {
     else { const pts = []; for (let i = 0; i < r.length; i += 2) pts.push([r[i], r[i + 1]]); const g = polygonInfo(pts); A = g.area; Pm = g.perimeter; }
     area += depth % 2 ? -A : A; per += Pm;
   });
-  return { area: Math.abs(area), perimeter: per, kind: 'Tarama', exact, closed: true };
+  return { area: Math.abs(area), perimeter: per, kind: t('Tarama'), exact, closed: true };
 }
 
 function inRing(x, y, r) {
