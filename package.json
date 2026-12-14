@@ -30,6 +30,7 @@
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.1",
+    "occt-wasm": "5.27.0",
     "vite": "^8.4.0"
   },
   "build": {
@@ -48,6 +49,9 @@
       "package.json",
       "build/icon.png",
       "!node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "dist/wasm/occt/**"
     ],
     "fileAssociations": [
       {
