@@ -37,6 +37,8 @@ export const CSP_CONNECT = Object.freeze([
   'https://api.anthropic.com', 'https://api.openai.com', 'https://*.openai.azure.com',
   // eklenti mağazası kataloğu (K-S1 kararı bekleniyor: GitHub Pages / ham depo içeriği)
   'https://*.github.io', 'https://raw.githubusercontent.com',
+  // OCCT WASM (B-rep) ilk kullanımda onayla indirme kaynakları (src/brep/manifest.js)
+  'https://registry.npmjs.org', 'https://cdn.jsdelivr.net', 'https://unpkg.com',
 ]);
 /** Tam CSP ilkesi (index.html <meta> içeriği ve Electron app:// başlığı) */
 export const CSP_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src " + CSP_CONNECT.join(' ') + "; object-src 'none'; base-uri 'self'";

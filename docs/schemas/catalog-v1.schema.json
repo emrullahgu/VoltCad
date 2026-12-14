@@ -59,7 +59,7 @@
       "pattern": "^(?=(?:0|[1-9]\\d{0,5})\\.(?:0|[1-9]\\d{0,5})\\.(?:0|[1-9]\\d{0,5})(?:-[0-9A-Za-z.-]{1,32})?$)(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$"
     },
     "text64": { "type": "string", "minLength": 1, "maxLength": 64 },
-    "permission": { "enum": ["read-drawing", "modify-drawing", "network", "files", "ui-panels", "commands"] },
+    "permission": { "enum": ["read-drawing", "modify-drawing", "network", "files", "ui-panels", "commands", "agent-tools"] },
     "publisher": {
       "type": "object",
       "required": ["id", "name", "prefixes", "keys"],
@@ -112,7 +112,7 @@
         "size": { "type": "integer", "minimum": 1, "maximum": 8388608 },
         "sha256": { "$ref": "#/$defs/hex64", "description": "İndirilen paket dosyasının SHA-256 özeti." },
         "packageHash": { "$ref": "#/$defs/hex64", "description": "plugin-host packageHash(manifest, kod)." },
-        "permissions": { "type": "array", "maxItems": 6, "uniqueItems": true, "items": { "$ref": "#/$defs/permission" } },
+        "permissions": { "type": "array", "maxItems": 7, "uniqueItems": true, "items": { "$ref": "#/$defs/permission" } },
         "network": { "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^https://[^\\s/@*]+$" } },
         "yanked": { "type": "object", "properties": { "reason": { "type": "string", "minLength": 1, "maxLength": 500 } } },
         "changelog": { "type": "string", "minLength": 1, "maxLength": 2000 }

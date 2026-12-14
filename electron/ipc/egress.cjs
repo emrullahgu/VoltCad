@@ -18,6 +18,8 @@ const CSP_CONNECT = Object.freeze([
   'ws:',
   'https://api.anthropic.com', 'https://api.openai.com', 'https://*.openai.azure.com',
   'https://*.github.io', 'https://raw.githubusercontent.com',
+  // OCCT WASM (B-rep) ilk kullanımda onayla indirme kaynakları (src/brep/manifest.js)
+  'https://registry.npmjs.org', 'https://cdn.jsdelivr.net', 'https://unpkg.com',
 ]);
 const CSP_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src " + CSP_CONNECT.join(' ') + "; object-src 'none'; base-uri 'self'";
 
