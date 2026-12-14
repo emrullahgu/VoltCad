@@ -11,6 +11,7 @@
 //      (blok geometrisinin INSERT olmadan, benzerlik dönüşümüyle çizimde bulunması), tanımsız blok başvuruları.
 import { I, mul, translate, rotate, scale, apply, FLIP_OCS, textWidth } from './geometry.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { tOut, numLocale, getOutLang } from './i18n.js';
 
 const TAU = Math.PI * 2;
 /** MINSERT hücreleri bu sayıdan fazlaysa tek tek açılmaz (ekleme noktasında ağırlıklı tek örnek) */
@@ -473,7 +474,7 @@ export function findExploded(doc, names, o) {
 
 /** Tablo sütunları (seçeneklere göre) */
 export function tableColumns(o) {
-  return ['No', 'Blok / sembol', ...o.attrs, ...(o.byLayer ? ['Katman'] : []), 'Adet'];
+  return [tOut('No'), tOut('Blok / sembol'), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet')];
 }
 
 /** Tablo verisi (başlık hariç satırlar) */
@@ -481,14 +482,14 @@ export function tableData(res) {
   const o = res.options;
   return res.rows.map((r, i) => [String(i + 1), r.label, ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
 }
-export const fmtCount = (n) => Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 0 });
+export const fmtCount = (n) => Number(n).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 0 });
 
 /** Kapsam açıklaması */
 export function scopeText(o) {
-  if (o.scope === 'window') return 'pencere';
-  if (o.scope === 'polygon') return 'kapalı sınır';
-  if (o.scope === 'ids') return 'seçim';
-  return 'tüm çizim';
+  if (o.scope === 'window') return tOut('pencere');
+  if (o.scope === 'polygon') return tOut('kapalı sınır');
+  if (o.scope === 'ids') return tOut('seçim');
+  return tOut('tüm çizim');
 }
 
 
@@ -496,7 +497,7 @@ export function scopeText(o) {
  * Sayım tablosunun blok içi nesneleri (sol üst köşe 0,0; aşağı doğru). Katman 0, renk ByBlock: INSERT'in katman/rengini alır.
  * @returns {{entities: object[], width: number, height: number}}
  */
-export function countTableEntities(res, { h = 2.5, title = 'BLOK SAYIM TABLOSU' } = {}) {
+export function countTableEntities(res, { h = 2.5, title = tOut('BLOK SAYIM TABLOSU') } = {}) {
   const o = res.options;
   const E = [];
   const P = { layer: '0', colorIndex: 0 };
@@ -512,7 +513,7 @@ export function countTableEntities(res, { h = 2.5, title = 'BLOK SAYIM TABLOSU' 
   // başlık
   text(title, 0, h * 0.9, h * 1.3, 0);
   E[E.length - 1].valign = 0;
-  const sub = `Kapsam: ${scopeText(o)}${o.nested ? ' · iç içe bloklar dahil' : ''}${o.states ? '' : ' · dinamik durumlar birleşik'}`;
+  const sub = tOut('Kapsam: {scope}', { scope: scopeText(o) }) + (o.nested ? ' · ' + tOut('iç içe bloklar dahil') : '') + (o.states ? '' : ' · ' + tOut('dinamik durumlar birleşik'));
   // tablo
   const rowsN = grid.length;
   for (let i = 0; i <= rowsN; i++) line(0, -i * rh, W, -i * rh);
@@ -546,11 +547,11 @@ const CHUNK = 240;
 const num = (v) => String(+(+v).toPrecision(12));
 
 /** Tablo ayarları → saklanacak sade nesne (yalnız kalıcı tutulabilen kapsamlar: tüm çizim / pencere / sınır) */
-export function tableOptions(o, { h = 2.5, title = 'BLOK SAYIM TABLOSU' } = {}) {
+export function tableOptions(o, { h = 2.5, title = tOut('BLOK SAYIM TABLOSU') } = {}) {
   const n = normalizeOptions(o);
   const scope = n.scope === 'ids' ? 'all' : n.scope;
   return { v: 1, scope, window: scope === 'window' ? n.window : null, polygon: scope === 'polygon' ? n.polygon.map((p) => [+p[0], +p[1]]) : null,
-    nested: n.nested, states: n.states, byLayer: n.byLayer, attrs: n.attrs, h: +h > 0 ? +h : 2.5, title: String(title || 'BLOK SAYIM TABLOSU') };
+    nested: n.nested, states: n.states, byLayer: n.byLayer, attrs: n.attrs, h: +h > 0 ? +h : 2.5, title: String(title || tOut('BLOK SAYIM TABLOSU')) };
 }
 
 /** Ayarlar → ASCII dizgi parçaları (her biri ≤ 240 karakter; DXF XDATA 1000 sınırı 255 bayt) */
@@ -581,7 +582,7 @@ export function decodeTableOptions(chunks) {
   if (!['all', 'window', 'polygon'].includes(scope)) scope = 'all';
   const h = +kv.get('h');
   return { v: 1, scope, window, polygon, nested: kv.get('n') !== '0', states: kv.get('s') !== '0', byLayer: kv.get('l') === '1',
-    attrs: kv.get('a') ? kv.get('a').split(',').map(dec).filter(Boolean) : [], h: h > 0 ? h : 2.5, title: kv.has('t') ? dec(kv.get('t')) : 'BLOK SAYIM TABLOSU' };
+    attrs: kv.get('a') ? kv.get('a').split(',').map(dec).filter(Boolean) : [], h: h > 0 ? h : 2.5, title: kv.has('t') ? dec(kv.get('t')) : tOut('BLOK SAYIM TABLOSU') };
 }
 
 /** XDATA öğeleri (dxfcompat.js writeWithXdata _vcx biçimi): [[1000, anahtar], [1000, değer], ...] */
@@ -691,8 +692,8 @@ export function restoreCountTables(doc, readXdata) {
 /** Sayım sonucunu CSV (Excel, ; ayraçlı, UTF-8 BOM) olarak verir */
 export function countCsv(res) {
   const o = res.options;
-  const head = ['Blok', 'Açıklama', ...(o.states ? ['Durum'] : []), ...o.attrs, ...(o.byLayer ? ['Katman'] : []), 'Adet', 'Üst düzey', 'İç içe', 'Olası kopya', 'Patlatılmış?'];
+  const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
   const lines = [head, ...res.rows.map((r) => [r.name, blockLabel(r.name), ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
-    ['TOPLAM', '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
+    [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
   return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }

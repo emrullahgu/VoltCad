@@ -12,6 +12,7 @@
 // nesneye bağlı ölçüler yeniden hesaplanır; değişiklikler AYNI geri alma adımına eklenir (tek geri al).
 import { validUid } from './uid.js';
 import { entityShapes, extIntersections } from './snaps.js';
+import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const TAU = Math.PI * 2;
@@ -24,7 +25,7 @@ const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 export const ASSOC_TARGETS = new Set(['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'INSERT', 'ELLIPSE']);
 /** Yakalama türü önceliği (aynı uzaklıkta önce gelen seçilir) */
 export const SNAP_ORDER = ['end', 'mid', 'cen', 'qua', 'nod', 'ins', 'int', 'nea'];
-export const SNAP_TR = { end: 'uç', mid: 'orta', cen: 'merkez', qua: 'çeyrek', nod: 'nokta', ins: 'ekleme', int: 'kesişim', nea: 'yakın' };
+export const SNAP_TR = { end: t('uç'), mid: t('orta'), cen: t('merkez'), qua: t('çeyrek'), nod: tc('yakalama', 'nokta'), ins: t('ekleme'), int: t('kesişim'), nea: t('yakın') };
 
 // ============================================================ ölçü yuvaları
 /** Ölçünün tür anahtarı: 'lin' (doğrusal/hizalı), 'rad', 'dia', 'ang', 'ord' ya da null (desteklenmez) */
@@ -40,10 +41,10 @@ export function dimKind(e) {
  */
 export function dimSlots(e) {
   switch (dimKind(e)) {
-    case 'lin': return [{ key: 'subDefinitionPoint1', label: '1. uzatma çizgisi başlangıcı' }, { key: 'subDefinitionPoint2', label: '2. uzatma çizgisi başlangıcı' }];
-    case 'rad': case 'dia': return [{ key: 'centerPoint', obj: true, label: 'daire / yay' }];
-    case 'ang': return [{ key: 'centerPoint', label: 'açı köşesi' }, { key: 'firstPoint', label: '1. kol noktası' }, { key: 'arcPoint', label: '2. kol noktası' }];
-    case 'ord': return [{ key: 'firstPoint', label: 'nokta' }];
+    case 'lin': return [{ key: 'subDefinitionPoint1', label: t('1. uzatma çizgisi başlangıcı') }, { key: 'subDefinitionPoint2', label: t('2. uzatma çizgisi başlangıcı') }];
+    case 'rad': case 'dia': return [{ key: 'centerPoint', obj: true, label: t('daire / yay') }];
+    case 'ang': return [{ key: 'centerPoint', label: t('açı köşesi') }, { key: 'firstPoint', label: t('1. kol noktası') }, { key: 'arcPoint', label: t('2. kol noktası') }];
+    case 'ord': return [{ key: 'firstPoint', label: tc('ölçü', 'nokta') }];
     default: return [];
   }
 }
@@ -534,9 +535,9 @@ export function brokenMarks(doc) {
 /** İlişki özeti (LIST / Özellikler için) */
 export function assocSummary(e) {
   const a = e?._dassoc;
-  if (!a?.r?.length) return 'ilişkisiz';
+  if (!a?.r?.length) return t('ilişkisiz');
   const slots = dimSlots(e);
-  return a.r.map((r, i) => `${slots[i]?.label || i + 1}: ${!r ? '—' : r.k ? 'KOPUK' : SNAP_TR[r.s] || r.s}`).join(' · ');
+  return a.r.map((r, i) => `${slots[i]?.label || i + 1}: ${!r ? '—' : r.k ? t('KOPUK') : SNAP_TR[r.s] || r.s}`).join(' · ');
 }
 
 // ============================================================ XDATA (DXF) saklama
@@ -595,20 +596,20 @@ export function restoreNative(e, n) {
 // ============================================================ kural paketi (MESAJLAR / bulgular)
 /** OLCU.KOPUK: ilişkisel ölçünün bir ya da daha çok tanım noktası çözülemiyor (nesne silindi / değişti) */
 export const ANNOT_PACK = {
-  id: 'annot', name: 'Ölçü ve notlar', version: '1', source: 'annot',
-  desc: 'İlişkisel ölçü denetimi (DIMASSOC): bağlı olduğu nesnesi silinen ya da çözülemeyen ölçüler',
+  id: 'annot', name: t('Ölçü ve notlar'), version: '1', source: 'annot',
+  desc: t('İlişkisel ölçü denetimi (DIMASSOC): bağlı olduğu nesnesi silinen ya da çözülemeyen ölçüler'),
   rules: [{
-    code: 'OLCU.KOPUK', scope: 'entity', severity: 'warning', title: 'İlişkisel ölçü kopuk',
+    code: 'OLCU.KOPUK', scope: 'entity', severity: 'warning', title: t('İlişkisel ölçü kopuk'),
     applicability: [{ facet: 'entity', value: 'DIMENSION' }],
-    fix: 'Ölçüyü seçip DIMREASSOCIATE (ÖLÇÜBAĞLA) ile yeniden bağlayın ya da DIMDISASSOCIATE ile ilişkisini kaldırın',
+    fix: t('Ölçüyü seçip DIMREASSOCIATE (ÖLÇÜBAĞLA) ile yeniden bağlayın ya da DIMDISASSOCIATE ile ilişkisini kaldırın'),
     fixCmd: 'DIMREASSOCIATE',
-    check: (t) => {
-      const a = t.get('_dassoc');
+    check: (tg) => {
+      const a = tg.get('_dassoc');
       const n = brokenCount(a);
       if (!n) return null;
-      const e = { type: 'DIMENSION', _native: true, _kind: t.get('_kind'), dimensionType: t.get('dimensionType'), subDefinitionPoint1: t.get('subDefinitionPoint1'), subDefinitionPoint2: t.get('subDefinitionPoint2') };
+      const e = { type: 'DIMENSION', _native: true, _kind: tg.get('_kind'), dimensionType: tg.get('dimensionType'), subDefinitionPoint1: tg.get('subDefinitionPoint1'), subDefinitionPoint2: tg.get('subDefinitionPoint2') };
       const total = Math.max(assocRefs(a).length, 1);
-      return { message: `Ölçü (${t.get('layer') || '0'}) ilişkisi kopuk: ${n}/${total} tanım noktası çözülemiyor — değeri artık güncellenmez`, data: { broken: n, total, kind: dimKind(e) } };
+      return { message: t('Ölçü ({layer}) ilişkisi kopuk: {n}/{total} tanım noktası çözülemiyor — değeri artık güncellenmez', { layer: tg.get('layer') || '0', n, total }), data: { broken: n, total, kind: dimKind(e) } };
     },
   }],
 };

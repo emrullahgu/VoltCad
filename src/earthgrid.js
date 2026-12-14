@@ -17,6 +17,7 @@
 //   IG = Df·Ig, Ig = Sf·If (If = 3I0),  Df = √(1 + Ta/tf·(1 − e^(−2tf/Ta))), Ta = (X/R)/(2πf),  GPR = IG·Rg
 
 import { resolveUTp, earthPotentialRise } from './earthing/method.js';
+import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
 
 export const K50 = 0.116; // √s·A — 50 kg vücut ağırlığı için IB = 0,116/√ts
 export const K70 = 0.157; // √s·A — 70 kg
@@ -30,7 +31,9 @@ export const EQ = { Cs: '27', step50: '29', step70: '30', touch50: '32', touch70
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
 /** Türkçe sayı biçimi (virgül) */
-export const fmtN = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+export const fmtN = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+/** Çizime yazılan sayılar: belgenin çıktı dili */
+const fmtNOut = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 /** Yüzey tabakası düzeltme katsayısı (Denk. 27). hs ≤ 0: yüzey tabakası yok → 1 */
 export function surfaceCs(rho, rhoS, hs) {
@@ -74,18 +77,18 @@ export function ksFactor(D, h, n) {
  */
 export function gridLayout(o) {
   const Lx = num(o.Lx), Ly = num(o.Ly);
-  if (!(Lx > 0) || !(Ly > 0)) return { error: 'Ağ boyutları Lx, Ly > 0 olmalı' };
+  if (!(Lx > 0) || !(Ly > 0)) return { error: t('Ağ boyutları Lx, Ly > 0 olmalı') };
   let nX, nY;
   if (o.mode === 'N') {
     nX = Math.round(num(o.nX)); nY = Math.round(num(o.nY));
-    if (!(nX >= 2) || !(nY >= 2)) return { error: 'Her yönde en az 2 iletken olmalı' };
+    if (!(nX >= 2) || !(nY >= 2)) return { error: t('Her yönde en az 2 iletken olmalı') };
   } else {
     const D = num(o.D);
-    if (!(D > 0)) return { error: 'İletken aralığı D > 0 olmalı' };
+    if (!(D > 0)) return { error: t('İletken aralığı D > 0 olmalı') };
     nX = Math.ceil(Ly / D - 1e-9) + 1;
     nY = Math.ceil(Lx / D - 1e-9) + 1;
   }
-  if (nX * nY > 250000) return { error: 'Ağ çok sık (düğüm sayısı > 250 000)' };
+  if (nX * nY > 250000) return { error: t('Ağ çok sık (düğüm sayısı > 250 000)') };
   const Dx = Lx / (nY - 1), Dy = Ly / (nX - 1);
   return { Lx, Ly, nX, nY, Dx, Dy, LC: nX * Lx + nY * Ly, Lp: 2 * (Lx + Ly), A: Lx * Ly, diag: Math.hypot(Lx, Ly) };
 }
@@ -156,35 +159,35 @@ export function ieee80(o) {
   const surface = hs > 0;
   const rhoS = surface ? num(o.rhoS) : rho;
   const weight = +o.weight === 70 ? 70 : 50;
-  if (!(rho > 0)) errors.push('Toprak özdirenci ρ > 0 olmalı');
-  if (surface && !(rhoS > 0)) errors.push('Yüzey tabakası özdirenci ρs > 0 olmalı');
-  if (!(h > 0)) errors.push('Gömülme derinliği h > 0 olmalı');
-  if (!(d > 0)) errors.push('İletken çapı d > 0 olmalı');
-  if (!(ts > 0)) errors.push('Şok süresi ts > 0 olmalı');
+  if (!(rho > 0)) errors.push(t('Toprak özdirenci ρ > 0 olmalı'));
+  if (surface && !(rhoS > 0)) errors.push(t('Yüzey tabakası özdirenci ρs > 0 olmalı'));
+  if (!(h > 0)) errors.push(t('Gömülme derinliği h > 0 olmalı'));
+  if (!(d > 0)) errors.push(t('İletken çapı d > 0 olmalı'));
+  if (!(ts > 0)) errors.push(t('Şok süresi ts > 0 olmalı'));
   const g = gridLayout(o);
   if (g.error) errors.push(g.error);
   const nR = Math.max(0, Math.round(num(o.nR) || 0));
   const Lr = nR ? num(o.Lr) : 0;
-  if (nR && !(Lr > 0)) errors.push('Çubuk boyu Lr > 0 olmalı');
+  if (nR && !(Lr > 0)) errors.push(t('Çubuk boyu Lr > 0 olmalı'));
   const rodsPerimeter = nR > 0 && o.rodPlace !== 'interior';
 
   let IG = NaN, Ig = null, If = null, Sf = null, Df = null, Ta = null, dfSrc = null;
   if (o.igMode === 'fault') {
     If = num(o.If); Sf = num(o.Sf);
-    if (!(If > 0)) errors.push('Toprak arıza akımı If = 3I0 > 0 olmalı');
-    if (!(Sf > 0 && Sf <= 1)) errors.push('Akım bölme katsayısı 0 < Sf ≤ 1 olmalı');
+    if (!(If > 0)) errors.push(t('Toprak arıza akımı If = 3I0 > 0 olmalı'));
+    if (!(Sf > 0 && Sf <= 1)) errors.push(t('Akım bölme katsayısı 0 < Sf ≤ 1 olmalı'));
     const DfIn = num(o.Df), XR = num(o.XR), f = num(o.f) > 0 ? num(o.f) : 50;
     if (DfIn > 0) {
       Df = DfIn; dfSrc = 'input';
-      if (Df < 1) errors.push('Azalma katsayısı Df ≥ 1 olmalı');
+      if (Df < 1) errors.push(t('Azalma katsayısı Df ≥ 1 olmalı'));
     } else if (XR > 0) {
-      if (!(tf > 0)) errors.push('Df hesabı için arıza süresi tf > 0 olmalı');
+      if (!(tf > 0)) errors.push(t('Df hesabı için arıza süresi tf > 0 olmalı'));
       else { Ta = XR / (2 * Math.PI * f); Df = decrementFactor(XR, tf, f); dfSrc = 'XR'; }
-    } else { Df = 1; dfSrc = 'none'; warnings.push('Df = 1 alındı (Df veya X/R girilmedi): asimetrik (DC) bileşen ihmal edildi'); }
+    } else { Df = 1; dfSrc = 'none'; warnings.push(t('Df = 1 alındı (Df veya X/R girilmedi): asimetrik (DC) bileşen ihmal edildi')); }
     if (!errors.length) { Ig = Sf * If; IG = Df * Ig; }
   } else {
     IG = num(o.IG);
-    if (!(IG > 0)) errors.push('En büyük ağ akımı IG > 0 olmalı');
+    if (!(IG > 0)) errors.push(t('En büyük ağ akımı IG > 0 olmalı'));
   }
   if (errors.length) return { ok: false, errors, warnings };
 
@@ -219,16 +222,16 @@ export function ieee80(o) {
 
   // geçerlilik sınırları (IEEE 80 basitleştirilmiş denklemleri) ve uyarılar
   const Dmin = Math.min(g.Dx, g.Dy);
-  if (ts < 0.03 || ts > 3) warnings.push(`ts = ${fmtN(ts)} s: IB = k/√ts bağıntısı 0,03 s ≤ ts ≤ 3 s aralığı için geçerlidir`);
-  if (n > 25) warnings.push(`n = ${fmtN(n, 2)} > 25: Em/Es basitleştirilmiş denklemlerinin geçerlilik aralığı dışında`);
-  if (h < 0.25 || h > 2.5) warnings.push(`h = ${fmtN(h)} m: Em/Es ve Sverak denklemleri 0,25 m ≤ h ≤ 2,5 m için geçerlidir`);
-  if (!(d < 0.25 * h)) warnings.push('d ≥ 0,25·h: Em/Es basitleştirilmiş denklemleri d < 0,25·h için geçerlidir');
-  if (!(Dmin > 2.5)) warnings.push(`D = ${fmtN(Dmin)} m ≤ 2,5 m: Em/Es basitleştirilmiş denklemleri D > 2,5 m için geçerlidir`);
-  if (Ds.length > 1) warnings.push(`Aralıklar farklı (Dx = ${fmtN(g.Dx)} m, Dy = ${fmtN(g.Dy)} m): denklemler eşit aralık varsayar; Em ve Es her iki aralıkla hesaplanıp büyük olan alındı (proje kabulü)`);
-  if (surface && rhoS < rho) warnings.push('ρs < ρ: yüzey tabakası toprak özdirencinden düşük, Cs > 1 çıkar ve izin verilen gerilimler yüzey tabakasız duruma göre düşer');
-  if (rodsPerimeter && nR < 4) warnings.push('Kii = 1 ve çubuklu LM bağıntısı çubukların köşelerde/çevre boyunca bulunduğu ağlar içindir; az sayıda çubukta "iç bölge" seçeneği daha temkinlidir');
+  if (ts < 0.03 || ts > 3) warnings.push(t('ts = {ts} s: IB = k/√ts bağıntısı 0,03 s ≤ ts ≤ 3 s aralığı için geçerlidir', { ts: fmtN(ts) }));
+  if (n > 25) warnings.push(t('n = {n} > 25: Em/Es basitleştirilmiş denklemlerinin geçerlilik aralığı dışında', { n: fmtN(n, 2) }));
+  if (h < 0.25 || h > 2.5) warnings.push(t('h = {h} m: Em/Es ve Sverak denklemleri 0,25 m ≤ h ≤ 2,5 m için geçerlidir', { h: fmtN(h) }));
+  if (!(d < 0.25 * h)) warnings.push(t('d ≥ 0,25·h: Em/Es basitleştirilmiş denklemleri d < 0,25·h için geçerlidir'));
+  if (!(Dmin > 2.5)) warnings.push(t('D = {D} m ≤ 2,5 m: Em/Es basitleştirilmiş denklemleri D > 2,5 m için geçerlidir', { D: fmtN(Dmin) }));
+  if (Ds.length > 1) warnings.push(t('Aralıklar farklı (Dx = {dx} m, Dy = {dy} m): denklemler eşit aralık varsayar; Em ve Es her iki aralıkla hesaplanıp büyük olan alındı (proje kabulü)', { dx: fmtN(g.Dx), dy: fmtN(g.Dy) }));
+  if (surface && rhoS < rho) warnings.push(t('ρs < ρ: yüzey tabakası toprak özdirencinden düşük, Cs > 1 çıkar ve izin verilen gerilimler yüzey tabakasız duruma göre düşer'));
+  if (rodsPerimeter && nR < 4) warnings.push(t('Kii = 1 ve çubuklu LM bağıntısı çubukların köşelerde/çevre boyunca bulunduğu ağlar içindir; az sayıda çubukta "iç bölge" seçeneği daha temkinlidir'));
   const rodFit = rodPositions(g, nR, rodsPerimeter ? 'perimeter' : 'interior');
-  if (rodFit.placed < nR) warnings.push(`${nR} çubuğun yalnız ${rodFit.placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)`);
+  if (rodFit.placed < nR) warnings.push(tn('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', nR, { placed: rodFit.placed }));
 
   const checks = { touch: cm.Em <= Etouch, step: cs.Es <= Estep, gpr: GPR <= Etouch };
   // İzin verilen dokunma gerilimi UTp: yöntem profili (src/earthing/method.js — EN 50522 ya da TR Topraklamalar Yönetmeliği eğrisi,
@@ -243,7 +246,7 @@ export function ieee80(o) {
   const rFactor = rIn > 0 ? rIn : (Ig != null ? Sf : 1);
   const IE = Ig != null ? If : IG;
   const UE = earthPotentialRise({ r: rFactor, IE, ZE: Rg });
-  if (rIn > 1) warnings.push(`Azalma katsayısı r = ${fmtN(rIn)} > 1: r toprağa akan payı gösterir, 0 < r ≤ 1 olmalı`);
+  if (rIn > 1) warnings.push(t('Azalma katsayısı r = {r} > 1: r toprağa akan payı gösterir, 0 < r ≤ 1 olmalı', { r: fmtN(rIn) }));
   if (UTp != null && UE != null) checks.ue = UE <= UTp;
   for (const w of utp.warnings) warnings.push(w);
   return {
@@ -259,24 +262,27 @@ export function ieee80(o) {
   };
 }
 
+const tUi = t, fmtNUi = fmtN;
 /**
  * Hesap adımları (arayüz ve rapor ortak): [{group}] | [{sym, formula, v, unit, dg, eq}]
  * v: sayı (biçimlendirme çağıranda), eq: kesin bilinen IEEE 80-2013 denklem numarası ya da ''.
+ * out: true → PDF raporu için belgenin çıktı dili (tOut, çıktı sayı biçimi); varsayılan arayüz dili.
  */
-export function calcSteps(r) {
+export function calcSteps(r, { out = false } = {}) {
   if (!r?.ok) return [];
+  const t = out ? tOut : tUi, fmtN = out ? fmtNOut : fmtNUi; // aşağıdaki t() / fmtN() çağrıları bu seçime uyar
   const S = [];
-  const G = (t) => S.push({ group: t });
+  const G = (g) => S.push({ group: g });
   const R = (sym, formula, v, unit = '', dg = 3, eq = '') => S.push({ sym, formula, v, unit, dg, eq });
-  G('Yüzey tabakası ve izin verilen gerilimler');
+  G(t('Yüzey tabakası ve izin verilen gerilimler'));
   if (r.surface) R('Cs', '1 − 0,09·(1 − ρ/ρs)/(2·hs + 0,09)', r.Cs, '', 4, EQ.Cs);
-  else R('Cs', '1 (yüzey tabakası yok, ρs = ρ)', r.Cs, '', 4, '');
-  R('Edokunma,50', '(1000 + 1,5·Cs·ρs)·0,116/√ts', r.tol.touch50, 'V', 1, EQ.touch50);
-  R('Edokunma,70', '(1000 + 1,5·Cs·ρs)·0,157/√ts', r.tol.touch70, 'V', 1, EQ.touch70);
-  R('Eadım,50', '(1000 + 6·Cs·ρs)·0,116/√ts', r.tol.step50, 'V', 1, EQ.step50);
-  R('Eadım,70', '(1000 + 6·Cs·ρs)·0,157/√ts', r.tol.step70, 'V', 1, EQ.step70);
-  G('Ağ geometrisi');
-  R('nX, nY', `x'e paralel ${r.g.nX} × Lx, y'ye paralel ${r.g.nY} × Ly`, null);
+  else R('Cs', t('1 (yüzey tabakası yok, ρs = ρ)'), r.Cs, '', 4, '');
+  R(t('Edokunma,50'), '(1000 + 1,5·Cs·ρs)·0,116/√ts', r.tol.touch50, 'V', 1, EQ.touch50);
+  R(t('Edokunma,70'), '(1000 + 1,5·Cs·ρs)·0,157/√ts', r.tol.touch70, 'V', 1, EQ.touch70);
+  R(t('Eadım,50'), '(1000 + 6·Cs·ρs)·0,116/√ts', r.tol.step50, 'V', 1, EQ.step50);
+  R(t('Eadım,70'), '(1000 + 6·Cs·ρs)·0,157/√ts', r.tol.step70, 'V', 1, EQ.step70);
+  G(t('Ağ geometrisi'));
+  R('nX, nY', t('x\'e paralel {nX} × Lx, y\'ye paralel {nY} × Ly', { nX: r.g.nX, nY: r.g.nY }), null);
   R('Dx', 'Lx/(nY − 1)', r.g.Dx, 'm', 3);
   R('Dy', 'Ly/(nX − 1)', r.g.Dy, 'm', 3);
   R('LC', 'nX·Lx + nY·Ly', r.g.LC, 'm', 2);
@@ -284,33 +290,33 @@ export function calcSteps(r) {
   R('LT', 'LC + LR', r.LT, 'm', 2);
   R('Lp', '2·(Lx + Ly)', r.g.Lp, 'm', 2);
   R('A', 'Lx·Ly', r.g.A, 'm²', 2);
-  G('Ağ direnci ve toprak potansiyel yükselmesi');
+  G(t('Ağ direnci ve toprak potansiyel yükselmesi'));
   R('Rg', 'ρ·[1/LT + 1/√(20·A)·(1 + 1/(1 + h·√(20/A)))]  (Sverak)', r.Rg, 'Ω', 4, EQ.Rg);
   if (r.Ig != null) {
     if (r.dfSrc === 'XR') {
       R('Ta', '(X/R)/(2π·f)', r.Ta, 's', 5);
       R('Df', '√(1 + (Ta/tf)·(1 − e^(−2·tf/Ta)))', r.Df, '', 4);
-    } else R('Df', r.dfSrc === 'input' ? 'girdi' : 'kabul: 1 (DC bileşeni ihmal)', r.Df, '', 4);
+    } else R('Df', r.dfSrc === 'input' ? t('girdi') : t('kabul: 1 (DC bileşeni ihmal)'), r.Df, '', 4);
     R('Ig', 'Sf·If', r.Ig, 'A', 1);
     R('IG', 'Df·Ig', r.IG, 'A', 1);
-  } else R('IG', 'girdi', r.IG, 'A', 1);
+  } else R('IG', t('girdi'), r.IG, 'A', 1);
   R('GPR', 'IG·Rg', r.GPR, 'V', 1);
   if (r.UE != null && r.utp?.source !== 'none' && r.utp) R('UE', `r·IE·ZE (EN 50522; r = ${fmtN(r.rFactor, 3)}, IE = ${r.Ig != null ? '3I0 = If' : 'IG'}, ZE ≈ Rg)`, r.UE, 'V', 1);
-  if (r.UTp != null) R('UTp', r.utp?.source === 'curve' ? `eğri(tf = ${fmtN(r.tUTp, 3)} s), log-log — ${r.utp.profile?.ad || ''}` : 'elle girildi', r.UTp, 'V', 1);
-  G('Geometrik katsayılar');
+  if (r.UTp != null) R('UTp', r.utp?.source === 'curve' ? t('eğri(tf = {tf} s), log-log — {profile}', { tf: fmtN(r.tUTp, 3), profile: r.utp.profile?.ad || '' }) : t('elle girildi'), r.UTp, 'V', 1);
+  G(t('Geometrik katsayılar'));
   R('na', '2·LC/Lp', r.na, '', 4);
   R('nb', '√(Lp/(4·√A))', r.nb, '', 4);
-  R('nc', '[Lx·Ly/A]^(0,7·A/(Lx·Ly)) = 1 (dikdörtgen)', r.nc, '', 4);
-  R('nd', '1 (kare / dikdörtgen / L biçimli)', r.nd, '', 4);
+  R('nc', t('[Lx·Ly/A]^(0,7·A/(Lx·Ly)) = 1 (dikdörtgen)'), r.nc, '', 4);
+  R('nd', t('1 (kare / dikdörtgen / L biçimli)'), r.nd, '', 4);
   R('n', 'na·nb·nc·nd', r.n, '', 4);
-  R('Kii', r.rodsPerimeter ? '1 (çubuklar köşelerde / çevre boyunca)' : '1/(2·n)^(2/n)', r.Kii, '', 4);
+  R('Kii', r.rodsPerimeter ? t('1 (çubuklar köşelerde / çevre boyunca)') : '1/(2·n)^(2/n)', r.Kii, '', 4);
   R('Kh', '√(1 + h/h0), h0 = 1 m', r.Kh, '', 4);
   R('Ki', '0,644 + 0,148·n', r.Ki, '', 4);
-  G('Ağ (dokunma) gerilimi');
+  G(t('Ağ (dokunma) gerilimi'));
   R('Km', `1/(2π)·[ln(D²/(16·h·d) + (D + 2h)²/(8·D·d) − h/(4·d)) + Kii/Kh·ln(8/(π·(2n − 1)))], D = ${fmtN(r.DEm)} m`, r.Km, '', 4);
   R('LM', r.rodsPerimeter ? 'LC + [1,55 + 1,22·Lr/√(Lx² + Ly²)]·LR' : 'LC + LR', r.LM, 'm', 2);
   R('Em', 'ρ·Km·Ki·IG/LM', r.Em, 'V', 1);
-  G('Adım gerilimi');
+  G(t('Adım gerilimi'));
   R('Ks', `1/π·[1/(2h) + 1/(D + h) + (1 − 0,5^(n − 2))/D], D = ${fmtN(r.DEs)} m`, r.Ks, '', 4);
   R('LS', '0,75·LC + 0,85·LR', r.LS, 'm', 2);
   R('Es', 'ρ·Ks·Ki·IG/LS', r.Es, 'V', 1);
@@ -366,7 +372,7 @@ export function entityRectFrame(e, ref) {
  * frame: rectFrame (çizim birimi); r: ieee80 sonucu (m); toM: çizim birimi → m.
  * @returns {{ents: object[], lines: number, rods: number}}
  */
-export function gridEntities(frame, r, { toM = 1, layer = LAYER, noteLayer = NOTE_LAYER, note = true, fmt = (v) => fmtN(v, 2) } = {}) {
+export function gridEntities(frame, r, { toM = 1, layer = LAYER, noteLayer = NOTE_LAYER, note = true, fmt = (v) => fmtNOut(v, 2) } = {}) {
   const { o, ux, uy } = frame, g = r.g;
   const W = ([x, y]) => ({ x: o[0] + (ux[0] * x + uy[0] * y) / toM, y: o[1] + (ux[1] * x + uy[1] * y) / toM, z: 0 });
   const ents = [];
@@ -380,8 +386,8 @@ export function gridEntities(frame, r, { toM = 1, layer = LAYER, noteLayer = NOT
   if (note) {
     const th = Math.min(1.5, Math.max(0.2, Math.min(g.Dx, g.Dy) / 10)); // m
     const lines2 = [
-      `TOPRAKLAMA AĞI ${fmt(g.Lx)} × ${fmt(g.Ly)} m — ${g.nX}+${g.nY} iletken (Dx ${fmt(g.Dx)} m, Dy ${fmt(g.Dy)} m), LC = ${fmt(g.LC)} m, h = ${fmt(r.h)} m`,
-      r.nR ? `${r.nR} çubuk × ${fmt(r.Lr)} m (${r.rodsPerimeter ? 'köşe/çevre' : 'iç bölge'})` : 'Çubuk yok',
+      tOut('TOPRAKLAMA AĞI {lx} × {ly} m — {nx}+{ny} iletken (Dx {dx} m, Dy {dy} m), LC = {lc} m, h = {h} m', { lx: fmt(g.Lx), ly: fmt(g.Ly), nx: g.nX, ny: g.nY, dx: fmt(g.Dx), dy: fmt(g.Dy), lc: fmt(g.LC), h: fmt(r.h) }),
+      r.nR ? tnOut('{n} çubuk × {lr} m ({place})', r.nR, { lr: fmt(r.Lr), place: r.rodsPerimeter ? tOut('köşe/çevre') : tOut('iç bölge') }) : tOut('Çubuk yok'),
       `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`,
     ];
     ents.push({ type: 'MTEXT', layer: noteLayer, colorIndex: 256, insertionPoint: W([0, -th * 2]), textHeight: th / toM, rectWidth: 0, attachmentPoint: 1, rotation: frame.angle, lineSpacing: 1, text: lines2.join('\\P') });

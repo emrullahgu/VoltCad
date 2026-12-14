@@ -30,18 +30,19 @@
 import { RHO20, ALPHA20 } from './losses.js';
 import { barGeometry } from './thermal.js';
 import { ratingCheck } from './cabinet.js';
+import { t, numLocale } from './i18n.js';
 
 export const MU0 = 4e-7 * Math.PI;
 export const SQ3 = Math.sqrt(3);
 
 /** Standart başvuruları (metin değil, yalnız madde numarası ve kısa Türkçe açıklama) */
 export const REFS = {
-  force: 'IEC 60865-1:2011 madde 5.2 (paralel iletkenler arası kuvvet; eş. 1–4)',
-  stress: 'IEC 60865-1:2011 madde 5.4.3 (iletken eğilme gerilmesi; eş. 6–10)',
-  support: 'IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)',
-  freq: 'IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)',
-  thermal: 'IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)',
-  example: 'IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)',
+  force: t('IEC 60865-1:2011 madde 5.2 (paralel iletkenler arası kuvvet; eş. 1–4)'),
+  stress: t('IEC 60865-1:2011 madde 5.4.3 (iletken eğilme gerilmesi; eş. 6–10)'),
+  support: t('IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)'),
+  freq: t('IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)'),
+  thermal: t('IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)'),
+  example: t('IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)'),
   cabinet: 'IEC 61439-1:2011 md. 5.3.3 / 5.3.4 (Ipk / Icw) — src/cabinet.js ratingCheck (salt okuma)',
 };
 
@@ -51,8 +52,8 @@ export const REFS = {
  *   E [Pa], dens [kg/m³], c [J/(kg·K)], kappa20 [MS/m] = 1/ρ20, alpha20 [1/K], Rp02 / Rp02max [N/mm²] (alt / üst akma sınırı)
  */
 export const MATERIALS = {
-  Cu: { label: 'Bakır (yarı sert, tipik)', E: 1.1e11, dens: 8900, c: 385, kappa20: 1 / RHO20.Cu, alpha20: ALPHA20.Cu, Rp02: 200, Rp02max: 290, typical: true },
-  Al: { label: 'Alüminyum (tipik)', E: 7.0e10, dens: 2700, c: 900, kappa20: 1 / RHO20.Al, alpha20: ALPHA20.Al, Rp02: 80, Rp02max: 120, typical: true },
+  Cu: { label: t('Bakır (yarı sert, tipik)'), E: 1.1e11, dens: 8900, c: 385, kappa20: 1 / RHO20.Cu, alpha20: ALPHA20.Cu, Rp02: 200, Rp02max: 290, typical: true },
+  Al: { label: t('Alüminyum (tipik)'), E: 7.0e10, dens: 2700, c: 900, kappa20: 1 / RHO20.Al, alpha20: ALPHA20.Al, Rp02: 80, Rp02max: 120, typical: true },
 };
 
 // Kiriş öz değerleri λ1 (birinci mod; Euler–Bernoulli): basit–basit π, ankastre–basit 3,92660, ankastre–ankastre 4,73004
@@ -71,11 +72,11 @@ const gammaOf = (lam) => (lam * lam) / (2 * Math.PI);
  */
 const BETA_PL_FS = 0.73;
 export const SUPPORTS = {
-  ss: { label: 'Tek açıklık, iki ucu basit mesnetli', alphaA: 0.5, alphaB: 0.5, betaEl: 1, betaPl: 1, gamma: gammaOf(LAMBDA.ss) },
-  fs: { label: 'Tek açıklık, A ankastre – B basit', alphaA: 0.625, alphaB: 0.375, betaEl: 1, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.fs) },
-  ff: { label: 'Tek açıklık, iki ucu ankastre', alphaA: 0.5, alphaB: 0.5, betaEl: 8 / 12, betaPl: 0.5, gamma: gammaOf(LAMBDA.ff) },
-  c2: { label: 'Sürekli kiriş, 2 eşit açıklık', alphaA: 0.375, alphaB: 1.25, betaEl: 1, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.fs) },
-  c3: { label: 'Sürekli kiriş, ≥ 3 eşit açıklık', alphaA: 0.4, alphaB: 1.1, betaEl: 0.8, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.ff) },
+  ss: { label: t('Tek açıklık, iki ucu basit mesnetli'), alphaA: 0.5, alphaB: 0.5, betaEl: 1, betaPl: 1, gamma: gammaOf(LAMBDA.ss) },
+  fs: { label: t('Tek açıklık, A ankastre – B basit'), alphaA: 0.625, alphaB: 0.375, betaEl: 1, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.fs) },
+  ff: { label: t('Tek açıklık, iki ucu ankastre'), alphaA: 0.5, alphaB: 0.5, betaEl: 8 / 12, betaPl: 0.5, gamma: gammaOf(LAMBDA.ff) },
+  c2: { label: t('Sürekli kiriş, 2 eşit açıklık'), alphaA: 0.375, alphaB: 1.25, betaEl: 1, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.fs) },
+  c3: { label: t('Sürekli kiriş, ≥ 3 eşit açıklık'), alphaA: 0.4, alphaB: 1.1, betaEl: 0.8, betaPl: BETA_PL_FS, gamma: gammaOf(LAMBDA.ff) },
 };
 /** Alt iletken (aralayıcılar arası, iki ucu ankastre kabulü) γ */
 export const GAMMA_SUB = gammaOf(LAMBDA.ff);
@@ -85,7 +86,7 @@ export const VMAX = { sigma: 1, rClose: 1.8, F: 2.7 };
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- etkin aralık (dikdörtgen kesit)
 
@@ -149,10 +150,10 @@ export function layout(g) {
 export function effectiveDistances(g, N = 400) {
   const L = layout(g);
   const a = num(g.a, 0);
-  if (!(L.b > 0) || !(L.d > 0)) return { ok: false, error: 'bara boyutları (b, d) girilmedi' };
-  if (!(a > 0)) return { ok: false, error: 'faz aralığı a girilmedi' };
-  if (a <= L.width + 1e-9) return { ok: false, error: `faz aralığı a = ${fmt(a * 1000, 0)} mm ana iletken genişliğinden (${fmt(L.width * 1000, 0)} mm) büyük olmalı` };
-  if (L.n > 1 && !(L.gap > 0)) return { ok: false, error: 'alt iletken açıklığı > 0 olmalı' };
+  if (!(L.b > 0) || !(L.d > 0)) return { ok: false, error: t('bara boyutları (b, d) girilmedi') };
+  if (!(a > 0)) return { ok: false, error: t('faz aralığı a girilmedi') };
+  if (a <= L.width + 1e-9) return { ok: false, error: t('faz aralığı a = {a} mm ana iletken genişliğinden ({w} mm) büyük olmalı', { a: fmt(a * 1000, 0), w: fmt(L.width * 1000, 0) }) };
+  if (L.n > 1 && !(L.gap > 0)) return { ok: false, error: t('alt iletken açıklığı > 0 olmalı') };
   let F = 0;
   for (const [xi, yi] of L.pos) for (const [xj, yj] of L.pos) F += rectForceX(a + xj - xi, yj - yi, L.b, L.d, N);
   F /= L.n * L.n;
@@ -352,7 +353,7 @@ export function ipFromCabinet(pn, res, { basis = 'auto' } = {}) {
   try { R = ratingCheck(pn, res, rating); } catch { R = null; }
   if (!R) return { ip: null, src: null, IkA: null, Icw: null, tcw: null, Ipk: null, kappa: null };
   const fault = R.ip ? { ip: R.ip, src: `hesaplanan ip = n·Ik3 (n = ${fmt(R.n, 2)})` } : null;
-  const rated = R.Ipk ? { ip: R.Ipk, src: `pano anma Ipk (${R.IpkSrc || 'elle'})` } : null;
+  const rated = R.Ipk ? { ip: R.Ipk, src: t('pano anma Ipk ({src})', { src: R.IpkSrc || t('elle') }) } : null;
   const pick = basis === 'rated' ? rated || null : basis === 'fault' ? fault || null : fault || rated;
   const kappa = R.ip && R.IkA ? R.ip / (Math.SQRT2 * R.IkA) : R.Ipk && R.Icw ? R.Ipk / (Math.SQRT2 * R.Icw) : null;
   return { ip: pick?.ip ?? null, src: pick?.src ?? null, IkA: R.IkA, Icw: R.Icw, tcw: R.tcw, Ipk: R.Ipk, kappa };
@@ -391,13 +392,13 @@ export function busbarForces(p0 = {}) {
   const errors = [], warnings = [];
   const phases = +p.phases === 2 ? 2 : 3;
   const ipkA = phases === 2 ? pos(p.ip2) ?? pos(p.ip) : pos(p.ip);
-  if (!ipkA) errors.push('Darbe kısa devre akımı ip girilmedi (pano Ipk/Icw alanından ya da elle)');
+  if (!ipkA) errors.push(t('Darbe kısa devre akımı ip girilmedi (pano Ipk/Icw alanından ya da elle)'));
   const l = pos(p.l), a = pos(p.a);
-  if (!l) errors.push('Mesnet aralığı l girilmedi');
+  if (!l) errors.push(t('Mesnet aralığı l girilmedi'));
   const sup = SUPPORTS[p.support] || SUPPORTS.ss;
   const M0 = MATERIALS[p.mat] || MATERIALS.Cu;
   const M = { ...M0, E: pos(p.E, M0.E), dens: pos(p.dens, M0.dens), Rp02: pos(p.Rp02, M0.Rp02), Rp02max: pos(p.Rp02max, M0.Rp02max) };
-  if (M.Rp02max < M.Rp02) warnings.push('Üst akma sınırı R′p0,2 alt değerden küçük girildi — alt değer kullanıldı'), (M.Rp02max = M.Rp02);
+  if (M.Rp02max < M.Rp02) warnings.push(t('Üst akma sınırı R′p0,2 alt değerden küçük girildi — alt değer kullanıldı')), (M.Rp02max = M.Rp02);
   const D = effectiveDistances({ a, b: p.b, d: p.d, n: p.n, gap: p.gap, subAxis: p.subAxis });
   if (!D.ok) errors.push(D.error);
   if (errors.length) return { ok: false, errors, warnings };
@@ -407,7 +408,7 @@ export function busbarForces(p0 = {}) {
   const kF = MU0 / (2 * Math.PI);
   const Fm = phases === 3 ? kF * (SQ3 / 2) * ip * ip * l / D.am : kF * ip * ip * l / D.am;
   const ls = L.n > 1 ? pos(p.ls, l) : null;
-  if (L.n > 1 && ls > l + 1e-9) warnings.push('Alt iletken bağlantı aralığı ls mesnet aralığından büyük — ls = l alındı');
+  if (L.n > 1 && ls > l + 1e-9) warnings.push(t('Alt iletken bağlantı aralığı ls mesnet aralığından büyük — ls = l alındı'));
   const lsU = ls != null ? Math.min(ls, l) : null;
   const Fs = L.n > 1 ? kF * (ip / L.n) ** 2 * lsU / D.as : 0;
   // doğal frekans
@@ -417,7 +418,7 @@ export function busbarForces(p0 = {}) {
   const fcs = L.n > 1 ? (GAMMA_SUB / (lsU * lsU)) * Math.sqrt((M.E * S.Js) / (M.dens * S.As)) : null;
   const f = pos(p.f, 50);
   const kappa = num(p.kappa, null) > 1 ? +p.kappa : 1.8;
-  if (!(num(p.kappa, null) > 1) && p.method === 'dynamic') warnings.push('κ girilmedi — dinamik yanıt için κ = 1,8 alındı');
+  if (!(num(p.kappa, null) > 1) && p.method === 'dynamic') warnings.push(t('κ girilmedi — dinamik yanıt için κ = 1,8 alındı'));
   // çarpanlar
   const Vr = pos(p.Vr, p.reclose ? VMAX.rClose : 1);
   let Vsigma, Vsigmas, VFdyn = null, dyn = null, dyns = null;
@@ -450,33 +451,33 @@ export function busbarForces(p0 = {}) {
   let th = null;
   if (p.thermal?.on) {
     th = thermalWithstand({ S: S.A * 1e6, Ith: p.thermal.Ith, Ik: p.thermal.Ik, kappa, Tk: p.thermal.Tk, f, mat: p.mat, thetaB: num(p.thermal.thetaB, 65), thetaE: num(p.thermal.thetaE, 200) });
-    if (th.ok == null) warnings.push('Isıl kontrol: Ith (ya da Ik / Icw) girilmedi');
+    if (th.ok == null) warnings.push(t('Isıl kontrol: Ith (ya da Ik / Icw) girilmedi'));
   }
   // uyarılar
-  if (M0.typical && !pos(p.Rp02)) warnings.push(`Rp0,2 = ${fmt(M.Rp02, 0)} N/mm² tipik değerdir — bara malzeme sertifikasındaki değeri girin`);
-  if (p.method === 'dynamic' && dyn && !dyn.quasiStatic && dyn.ratio > 0.5 && dyn.ratio < 3) warnings.push(`fc/f = ${fmt(dyn.ratio, 2)}: rezonans bölgesine yakın (f ve 2f) — mesnet aralığını değiştirmeyi düşünün`);
-  if (p.method === 'dynamic') warnings.push('Vσ ve VF tek serbestlik dereceli modelin sayısal çözümüdür (program hesabı); lisanslı standarttaki eğri değerleri elle girilebilir');
-  if (!pos(p.beta) && !pos(p.gamma)) warnings.push(`β ve γ kiriş teorisinden (${p.basis === 'plastic' ? 'plastik göçme' : 'elastik, güvenli taraf'}) alındı; standart Tablo 3 değerleri elle girilebilir`);
-  if (L.n > 1 && p.stiff === 'full') warnings.push('Tam bileşik kesit (rijit bağlantı) seçildi — Z yalnız gerçekten rijit bağlantı parçalarıyla geçerlidir');
+  if (M0.typical && !pos(p.Rp02)) warnings.push(t('Rp0,2 = {v} N/mm² tipik değerdir — bara malzeme sertifikasındaki değeri girin', { v: fmt(M.Rp02, 0) }));
+  if (p.method === 'dynamic' && dyn && !dyn.quasiStatic && dyn.ratio > 0.5 && dyn.ratio < 3) warnings.push(t('fc/f = {r}: rezonans bölgesine yakın (f ve 2f) — mesnet aralığını değiştirmeyi düşünün', { r: fmt(dyn.ratio, 2) }));
+  if (p.method === 'dynamic') warnings.push(t('Vσ ve VF tek serbestlik dereceli modelin sayısal çözümüdür (program hesabı); lisanslı standarttaki eğri değerleri elle girilebilir'));
+  if (!pos(p.beta) && !pos(p.gamma)) warnings.push(t('β ve γ kiriş teorisinden ({basis}) alındı; standart Tablo 3 değerleri elle girilebilir', { basis: p.basis === 'plastic' ? t('plastik göçme') : t('elastik, güvenli taraf') }));
+  if (L.n > 1 && p.stiff === 'full') warnings.push(t('Tam bileşik kesit (rijit bağlantı) seçildi — Z yalnız gerçekten rijit bağlantı parçalarıyla geçerlidir'));
   const steps = [
-    { sym: 'am', formula: `etkin aralık (dikdörtgen kesit tam integral), a = ${fmt(a * 1000, 0)} mm, k12 = a/am`, v: D.am * 1000, unit: 'mm', dg: 1 },
+    { sym: 'am', formula: t('etkin aralık (dikdörtgen kesit tam integral), a = {a} mm, k12 = a/am', { a: fmt(a * 1000, 0) }), v: D.am * 1000, unit: 'mm', dg: 1 },
     { sym: 'k12', formula: 'a / am', v: D.k12, unit: '', dg: 4 },
     { sym: phases === 3 ? 'Fm3' : 'Fm2', formula: phases === 3 ? '(μ0/2π)·(√3/2)·ip3²·l/am' : '(μ0/2π)·ip2²·l/am', v: Fm, unit: 'N', dg: 0 },
   ];
-  if (L.n > 1) steps.push({ sym: 'as', formula: '1/as = Σ k1i/a1i (dış alt iletken)', v: D.as * 1000, unit: 'mm', dg: 1 }, { sym: 'Fs', formula: '(μ0/2π)·(ip/n)²·ls/as', v: Fs, unit: 'N', dg: 0 });
+  if (L.n > 1) steps.push({ sym: 'as', formula: t('1/as = Σ k1i/a1i (dış alt iletken)'), v: D.as * 1000, unit: 'mm', dg: 1 }, { sym: 'Fs', formula: '(μ0/2π)·(ip/n)²·ls/as', v: Fs, unit: 'N', dg: 0 });
   steps.push(
-    { sym: 'J', formula: p.stiff === 'full' && L.n > 1 ? 'Σ(b·d³/12 + b·d·x²) (bileşik)' : 'n·b·d³/12', v: S.J * 1e8, unit: 'cm⁴', dg: 3 },
-    { sym: 'Z', formula: p.stiff === 'full' && L.n > 1 ? 'J / (genişlik/2)' : 'n·b·d²/6', v: S.Z * 1e6, unit: 'cm³', dg: 3 },
+    { sym: 'J', formula: p.stiff === 'full' && L.n > 1 ? t('Σ(b·d³/12 + b·d·x²) (bileşik)') : 'n·b·d³/12', v: S.J * 1e8, unit: 'cm⁴', dg: 3 },
+    { sym: 'Z', formula: p.stiff === 'full' && L.n > 1 ? t('J / (genişlik/2)') : 'n·b·d²/6', v: S.Z * 1e6, unit: 'cm³', dg: 3 },
     { sym: 'fc', formula: `(γ/l²)·√(E·J/m′), γ = ${fmt(gamma, 3)}, m′ = ${fmt(mLine, 2)} kg/m`, v: fc, unit: 'Hz', dg: 1 },
-    { sym: 'Vσ·Vr', formula: p.method === 'dynamic' ? `SDOF yanıtı (fc/f = ${fmt(fc / f, 2)}), Vσ ≤ 1${p.reclose ? ', Vr = 1,8 (tekrar kapama)' : ''}` : `en büyük değer${p.reclose ? ' (tekrar kapamalı)' : ''}`, v: Vsigma * Vr, unit: '', dg: 3 },
-    { sym: 'β', formula: pos(p.beta) ? 'elle' : `${sup.label} (${p.basis === 'plastic' ? 'plastik' : 'elastik'})`, v: beta, unit: '', dg: 3 },
+    { sym: 'Vσ·Vr', formula: p.method === 'dynamic' ? t('SDOF yanıtı (fc/f = {r}), Vσ ≤ 1', { r: fmt(fc / f, 2) }) + (p.reclose ? ', ' + t('Vr = 1,8 (tekrar kapama)') : '') : t('en büyük değer') + (p.reclose ? ' ' + t('(tekrar kapamalı)') : ''), v: Vsigma * Vr, unit: '', dg: 3 },
+    { sym: 'β', formula: pos(p.beta) ? t('elle') : `${sup.label} (${p.basis === 'plastic' ? t('plastik') : t('elastik')})`, v: beta, unit: '', dg: 3 },
     { sym: 'σm', formula: 'Vσ·Vr·β·Fm·l/(8·Z)', v: sigmaM, unit: 'N/mm²', dg: 1 },
   );
   if (L.n > 1) steps.push({ sym: 'σs', formula: `Vσs·Vrs·Fs·ls/(${subDiv}·Zs)`, v: sigmaS, unit: 'N/mm²', dg: 1 });
   steps.push(
     { sym: 'σtot', formula: 'σm + σs', v: sigmaTot, unit: 'N/mm²', dg: 1 },
     { sym: 'q·Rp0,2', formula: `q = ${fmt(q, 3)}, Rp0,2 = ${fmt(M.Rp02, 0)} N/mm²`, v: limMain, unit: 'N/mm²', dg: 1 },
-    { sym: 'VF·Vr', formula: pos(p.VF) ? 'elle' : p.method === 'dynamic' ? 'min(SDOF·Vr, plastik sınır)' : 'plastik sınır (σtot, R′p0,2)', v: VFVr, unit: '', dg: 3 },
+    { sym: 'VF·Vr', formula: pos(p.VF) ? t('elle') : p.method === 'dynamic' ? t('min(SDOF·Vr, plastik sınır)') : t('plastik sınır (σtot, R′p0,2)'), v: VFVr, unit: '', dg: 3 },
     { sym: 'Fd,A / Fd,B', formula: `VF·Vr·α·Fm (αA = ${fmt(alphaA, 3)}, αB = ${fmt(alphaB, 3)})`, v: Math.max(FdA, FdB), unit: 'N', dg: 0 },
   );
   return {
@@ -489,7 +490,7 @@ export function busbarForces(p0 = {}) {
 
 /** Kısa sonuç metni (rapor / bulgu) */
 export function summaryText(r) {
-  if (!r?.ok) return `Hesap yapılamadı: ${(r?.errors || []).join('; ')}`;
+  if (!r?.ok) return t('Hesap yapılamadı: {err}', { err: (r?.errors || []).join('; ') });
   const parts = [`Fm = ${fmt(r.Fm, 0)} N`, `σtot = ${fmt(r.sigmaTot, 1)} N/mm² ${r.okMain ? '≤' : '>'} q·Rp0,2 = ${fmt(r.limMain, 1)} N/mm²`];
   if (r.okSub != null) parts.push(`σs = ${fmt(r.sigmaS, 1)} N/mm² ${r.okSub ? '≤' : '>'} Rp0,2`);
   parts.push(`Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N${r.okSupport == null ? '' : r.okSupport ? ' (mesnet uygun)' : ` > ${fmt(r.Fsupport, 0)} N (mesnet yetersiz)`}`);
@@ -513,13 +514,13 @@ export function panelBusbarInput(pn, res, st = {}, thermalSt = null) {
     if (cab.ip) {
       p.ip = cab.ip; p.ip2 = '';
       notes.push(`ip = ${fmt(cab.ip, 2)} kA — ${cab.src}`);
-      if (+p.phases === 2) { p.ip2 = (SQ3 / 2) * cab.ip; notes.push(`İki fazlı: ip2 = (√3/2)·ip3 = ${fmt(p.ip2, 2)} kA (Z(2) = Z(1) kabulü)`); }
+      if (+p.phases === 2) { p.ip2 = (SQ3 / 2) * cab.ip; notes.push(t('İki fazlı: ip2 = (√3/2)·ip3 = {ip2} kA (Z(2) = Z(1) kabulü)', { ip2: fmt(p.ip2, 2) })); }
     }
-    else notes.push('Pano anma alanlarında Ik3 / Ipk / Icw yok — ip elle girilmeli');
+    else notes.push(t('Pano anma alanlarında Ik3 / Ipk / Icw yok — ip elle girilmeli'));
     if (!(num(s.kappa, null) > 1) && cab.kappa > 1) p.kappa = Math.min(2, cab.kappa);
     if (p.thermal.on && !pos(s.thermal?.Ith) && !pos(s.thermal?.Ik)) {
-      if (cab.IkA) { p.thermal.Ik = cab.IkA; notes.push(`Isıl kontrol: Ik3 = ${fmt(cab.IkA, 2)} kA, Tk = ${fmt(p.thermal.Tk, 2)} s`); }
-      else if (cab.Icw) { p.thermal.Ith = cab.Icw; p.thermal.Tk = cab.tcw || 1; notes.push(`Isıl kontrol: Icw = ${fmt(cab.Icw, 1)} kA, tcw = ${fmt(cab.tcw || 1, 2)} s`); }
+      if (cab.IkA) { p.thermal.Ik = cab.IkA; notes.push(t('Isıl kontrol: Ik3 = {ik} kA, Tk = {tk} s', { ik: fmt(cab.IkA, 2), tk: fmt(p.thermal.Tk, 2) })); }
+      else if (cab.Icw) { p.thermal.Ith = cab.Icw; p.thermal.Tk = cab.tcw || 1; notes.push(t('Isıl kontrol: Icw = {icw} kA, tcw = {tcw} s', { icw: fmt(cab.Icw, 1), tcw: fmt(cab.tcw || 1, 2) })); }
     }
   }
   if ((s.barFrom ?? 'thermal') === 'thermal' && thermalSt?.bus) {
@@ -527,7 +528,7 @@ export function panelBusbarInput(pn, res, st = {}, thermalSt = null) {
     if (bar) {
       p.b = bar.b; p.d = bar.d; p.n = bar.n; p.subAxis = bar.subAxis; p.mat = bar.mat;
       if (!pos(s.gap)) p.gap = bar.gap;
-      notes.push(`Bara: ısıl hesap kaydı ${bar.n > 1 ? bar.n + ' × ' : ''}${bar.size} mm ${bar.subAxis === 'y' ? '(yatık)' : '(dik, yüz yüze)'}`);
+      notes.push(t('Bara: ısıl hesap kaydı {n}{size} mm {axis}', { n: bar.n > 1 ? bar.n + ' × ' : '', size: bar.size, axis: bar.subAxis === 'y' ? t('(yatık)') : t('(dik, yüz yüze)') }));
     }
   }
   return { input: p, notes, cabinet: cab, bar };

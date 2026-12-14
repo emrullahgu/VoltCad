@@ -9,6 +9,7 @@ import { tess, I, mul, translate, rotate } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { registry as EXT } from './ext-api.js';
+import { t } from './i18n.js';
 
 export const APPID = 'VOLTCAD';
 /** Varlık üzerinde XDATA ile taşınan VoltCAD alanları (XDATA anahtarı = alan adı) */
@@ -472,8 +473,8 @@ export function buildVisibilityBlock(doc, name, stateMap) {
 
 /** Nesnenin DXF 2004'te bu modülce nasıl yazılacağı (yalnız değiştirdiği türler; diğerleri null) */
 export function dxfFormOf(doc, e) {
-  if (e.type === 'DIMENSION' && e._kind === 'arclen' && e._native && !e._xf) return arcLenGeom(e) ? 'ARC_DIMENSION (yerel ölçü nesnesi)' : 'patlatılmış geometri (geçersiz yay tanımı)';
-  if (e.type === 'ACAD_TABLE') return tableBlockOf(doc, e) ? 'INSERT + anonim blok (*U)' : 'yazılamıyor (tablo bloğu çözülemedi)';
+  if (e.type === 'DIMENSION' && e._kind === 'arclen' && e._native && !e._xf) return arcLenGeom(e) ? t('ARC_DIMENSION (yerel ölçü nesnesi)') : t('patlatılmış geometri (geçersiz yay tanımı)');
+  if (e.type === 'ACAD_TABLE') return tableBlockOf(doc, e) ? t('INSERT + anonim blok (*U)') : t('yazılamıyor (tablo bloğu çözülemedi)');
   return null;
 }
 

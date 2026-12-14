@@ -1,9 +1,10 @@
 // DCL (Dialog Control Language) alt kümesi: ayrıştırıcı ve AutoLISP diyalog fonksiyonları
 import { LispError, sym } from './lisp.js';
+import { t } from './i18n.js';
 
 const PREDEF = {
-  ok_cancel: () => ({ type: 'row', attrs: { alignment: 'right' }, children: [btn('accept', 'Tamam', true), btn('cancel', 'İptal')] }),
-  ok_only: () => ({ type: 'row', attrs: { alignment: 'right' }, children: [btn('accept', 'Tamam', true)] }),
+  ok_cancel: () => ({ type: 'row', attrs: { alignment: 'right' }, children: [btn('accept', t('Tamam'), true), btn('cancel', t('İptal'))] }),
+  ok_only: () => ({ type: 'row', attrs: { alignment: 'right' }, children: [btn('accept', t('Tamam'), true)] }),
   ok_cancel_help: () => PREDEF.ok_cancel(),
   ok_cancel_help_info: () => PREDEF.ok_cancel(),
   ok_cancel_help_errtile: () => PREDEF.ok_cancel(),

@@ -15,10 +15,11 @@
 //   boyutsal: LEN (DCLINEAR/DCALIGNED; çizgi ya da iki nokta), RAD, DIA, ANG (DCANGULAR, derece), DX (DCHORIZONTAL), DY (DCVERTICAL)
 // Boyutsal kısıtta isteğe bağlı c.name (d1, rad1, dia1, ang1 …) ve c.expr (formül, src/params.js) bulunur.
 import { gcsReady, solveSketch } from './gcs-adapter.js';
+import { t } from './i18n.js';
 
 export const CONSTRAINT_LABEL = {
-  HOR: 'Yatay', VER: 'Düşey', PAR: 'Paralel', PERP: 'Dik', EQ: 'Eşit', COIN: 'Çakışık', FIX: 'Sabit', CONC: 'Eşmerkezli', LEN: 'Uzunluk', RAD: 'Yarıçap',
-  TAN: 'Teğet', SYM: 'Simetrik', COL: 'Eşdoğrusal', MID: 'Orta nokta', PON: 'Nesne üzerinde nokta', ANG: 'Açı', DX: 'Yatay uzaklık', DY: 'Düşey uzaklık', DIA: 'Çap',
+  HOR: t('Yatay'), VER: t('Düşey'), PAR: t('Paralel'), PERP: t('Dik'), EQ: t('Eşit'), COIN: t('Çakışık'), FIX: t('Sabit'), CONC: t('Eşmerkezli'), LEN: t('Uzunluk'), RAD: t('Yarıçap'),
+  TAN: t('Teğet'), SYM: t('Simetrik'), COL: t('Eşdoğrusal'), MID: t('Orta nokta'), PON: t('Nesne üzerinde nokta'), ANG: t('Açı'), DX: t('Yatay uzaklık'), DY: t('Düşey uzaklık'), DIA: t('Çap'),
 };
 export const CONSTRAINT_GLYPH = {
   HOR: 'H', VER: 'V', PAR: '∥', PERP: '⊥', EQ: '=', COIN: '•', FIX: '⚓', CONC: '◎', LEN: 'L', RAD: 'R',
@@ -1123,11 +1124,11 @@ export function addConstraintRef(doc, c) {
   c.id = (doc._cid = (doc._cid || 0) + 1);
   doc.constraints.push(c);
   const extra = doc.solveConstraints(new Set(referenceIds(c)));
-  doc.commit(`Kısıtlama: ${c.type}`, extra, { undo: () => { doc.constraints = doc.constraints.filter((x) => x !== c); }, redo: () => { doc.constraints.push(c); } });
+  doc.commit(t('Kısıtlama: {type}', { type: c.type }), extra, { undo: () => { doc.constraints = doc.constraints.filter((x) => x !== c); }, redo: () => { doc.constraints.push(c); } });
   return c;
 }
 
-export function addConstraintsToDoc(doc, list, label = 'Kısıtlamalar') {
+export function addConstraintsToDoc(doc, list, label = t('Kısıtlamalar')) {
   if (!list.length) return [];
   syncConstraintIds(doc);
   for (const c of list) c.id = (doc._cid = (doc._cid || 0) + 1);

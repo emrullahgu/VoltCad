@@ -13,6 +13,7 @@ import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from 
 import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
+import { t, tOut } from './i18n.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
 export const CABLE_LAYER = 'E-KUMANDA';
@@ -23,7 +24,10 @@ export const FROM_TAG = 'KAYNAK';
 export const TO_TAG = 'HEDEF';
 export const SHIELD_TAG = 'EKRAN';
 export const CORES_TAG = 'DAMARLAR';
-export const ROLES = { L: 'Faz', N: 'Nötr', PE: 'Koruma (PE)', SH: 'Ekran', '': 'Sinyal / kumanda' };
+/** Damar rolü adları; t parametresi çeviricidir (ROLES: arayüz, rolesOut: damar planı raporu — belgenin çıktı dili) */
+const rolesIn = (t) => ({ L: t('Faz'), N: t('Nötr'), PE: t('Koruma (PE)'), SH: t('Ekran'), '': t('Sinyal / kumanda') });
+export const ROLES = rolesIn(t);
+export const rolesOut = () => rolesIn(tOut);
 
 /** HD 308 S2 renk dizileri (damar sayısı → renkler) */
 export const SEQ_PE = { 1: ['GNYE'], 3: ['GNYE', 'BU', 'BN'], 4: ['GNYE', 'BN', 'BK', 'GY'], 5: ['GNYE', 'BU', 'BN', 'BK', 'GY'] };
@@ -257,25 +261,26 @@ export function cableRows(sn, cables, usage = cableUsage(sn, cables), pattern = 
     const n = c.cores.filter((x) => x.role !== 'SH').length;
     const used = u.cores.size;
     return {
-      dt: c.full || c.dt || '(DT yok)', type: c.type, from: c.from || ends.from, to: c.to || ends.to, length: c.length,
+      dt: c.full || c.dt || tOut('(DT yok)'), type: c.type, from: c.from || ends.from, to: c.to || ends.to, length: c.length,
       cores: `${c.spec ? coresText(c.spec) : n ? `${n} damar` : '?'}${n ? ` (${used}/${n})` : ''}`, coreCount: n, used, free: Math.max(0, n - used),
-      shield: c.shield ? 'Evet' : '', partId: c.partId, page: c.page?.no ?? '', sheet: c.sheet, address: locAddress(c.loc, pattern), uid: c.uid || '',
+      shield: c.shield ? tOut('Evet') : '', partId: c.partId, page: c.page?.no ?? '', sheet: c.sheet, address: locAddress(c.loc, pattern), uid: c.uid || '',
     };
   });
 }
 /** Kablo damar planı satırları (rapor kaynağı "cablecores") */
 export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
   const out = [];
+  const RL = rolesOut();
   for (const c of cables) {
     const u = usage.get(c);
     for (const co of c.cores) {
       const ws = u.cores.get(co.id) || [];
       const w = ws[0];
       out.push({
-        cable: c.full || c.dt || '(DT yok)', type: c.type, core: co.id, no: co.no, color: co.color, colorName: COLORS[co.color] || '', role: co.role,
-        roleLabel: ROLES[co.role] ?? '', potential: w?.potential?.name || w?.signal?.name || '', wire: [...new Set(ws.map((x) => x.data?.no).filter(Boolean))].join(', '),
+        cable: c.full || c.dt || tOut('(DT yok)'), type: c.type, core: co.id, no: co.no, color: co.color, colorName: COLORS[co.color] || '', role: co.role,
+        roleLabel: RL[co.role] ?? '', potential: w?.potential?.name || w?.signal?.name || '', wire: [...new Set(ws.map((x) => x.data?.no).filter(Boolean))].join(', '),
         from: w ? [...new Set(ws.flatMap((x) => x.ends[0].map((n) => n.ref)))].join(', ') : '', to: w ? [...new Set(ws.flatMap((x) => x.ends[1].map((n) => n.ref)))].join(', ') : '',
-        used: ws.length ? 'Evet' : '',
+        used: ws.length ? tOut('Evet') : '',
       });
     }
   }
@@ -284,16 +289,16 @@ export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
 
 // ---------------------------------------------------------------- denetim
 
-const CLAUSE = 'IEC 81346-2 (W kablo); damar renkleri HD 308 S2, IEC 60445 Madde 6.2, IEC 60204-1 Madde 13.2.2';
+const CLAUSE = t('IEC 81346-2 (W kablo); damar renkleri HD 308 S2, IEC 60445 Madde 6.2, IEC 60204-1 Madde 13.2.2');
 export const CODES = {
-  NOTYPE: { code: 'KBL.TIPYOK', severity: 'warning', title: 'Kablonun damarları belirlenemedi (tip / katalog yok)', fix: 'KABLOTIP özniteliğine "5G1,5" gibi tip yazın ya da DAMARLAR listesini girin', fixCmd: 'KABLO' },
-  NOCABLE: { code: 'KBL.KABLOYOK', severity: 'error', title: 'Tel, tanımı olmayan bir kabloya atanmış', fix: 'Kablo tanımını geri getirin ya da atamayı kaldırın', fixCmd: 'KABLO' },
-  NOCORE: { code: 'KBL.DAMARYOK', severity: 'error', title: 'Tel, kabloda olmayan bir damara atanmış', fix: 'KABLO ile damarı yeniden atayın', fixCmd: 'KABLO' },
-  DOUBLE: { code: 'KBL.DAMARCIFT', severity: 'error', title: 'Bir damar birden çok bağlantıda (farklı sinyaller)', fix: 'Damarları yeniden atayın (otomatik atama)', fixCmd: 'KABLO' },
-  PECORE: { code: 'KBL.PERENK', severity: 'error', title: 'Yeşil-sarı damar kuralı: PE yalnız yeşil-sarı damarda, yeşil-sarı damar yalnız PE', fix: 'Damar atamasını düzeltin', fixCmd: 'KABLO' },
-  FULL: { code: 'KBL.DAMARYETMEZ', severity: 'error', title: 'Kablodaki damar sayısı bağlantılara yetmiyor', fix: 'Daha çok damarlı kablo seçin ya da bağlantıları bölün', fixCmd: 'KABLO' },
-  EMPTY: { code: 'KBL.BOS', severity: 'info', title: 'Kabloya hiç bağlantı atanmamış', fix: 'KABLO ile telleri seçip kabloya atayın', fixCmd: 'KABLO' },
-  DUP: { code: 'KBL.DTCIFT', severity: 'error', title: 'Aynı kablo tanımı (DT) birden çok kez', fix: 'Kablolardan birinin DT\'sini değiştirin' },
+  NOTYPE: { code: 'KBL.TIPYOK', severity: 'warning', title: t('Kablonun damarları belirlenemedi (tip / katalog yok)'), fix: t('KABLOTIP özniteliğine "5G1,5" gibi tip yazın ya da DAMARLAR listesini girin'), fixCmd: 'KABLO' },
+  NOCABLE: { code: 'KBL.KABLOYOK', severity: 'error', title: t('Tel, tanımı olmayan bir kabloya atanmış'), fix: t('Kablo tanımını geri getirin ya da atamayı kaldırın'), fixCmd: 'KABLO' },
+  NOCORE: { code: 'KBL.DAMARYOK', severity: 'error', title: t('Tel, kabloda olmayan bir damara atanmış'), fix: t('KABLO ile damarı yeniden atayın'), fixCmd: 'KABLO' },
+  DOUBLE: { code: 'KBL.DAMARCIFT', severity: 'error', title: t('Bir damar birden çok bağlantıda (farklı sinyaller)'), fix: t('Damarları yeniden atayın (otomatik atama)'), fixCmd: 'KABLO' },
+  PECORE: { code: 'KBL.PERENK', severity: 'error', title: t('Yeşil-sarı damar kuralı: PE yalnız yeşil-sarı damarda, yeşil-sarı damar yalnız PE'), fix: t('Damar atamasını düzeltin'), fixCmd: 'KABLO' },
+  FULL: { code: 'KBL.DAMARYETMEZ', severity: 'error', title: t('Kablodaki damar sayısı bağlantılara yetmiyor'), fix: t('Daha çok damarlı kablo seçin ya da bağlantıları bölün'), fixCmd: 'KABLO' },
+  EMPTY: { code: 'KBL.BOS', severity: 'info', title: t('Kabloya hiç bağlantı atanmamış'), fix: t('KABLO ile telleri seçip kabloya atayın'), fixCmd: 'KABLO' },
+  DUP: { code: 'KBL.DTCIFT', severity: 'error', title: t('Aynı kablo tanımı (DT) birden çok kez'), fix: t('Kablolardan birinin DT\'sini değiştirin') },
 };
 const cref = (c) => ({ sheet: c.sheet, id: c.id, uid: c.uid || null });
 const wref = (w) => ({ sheet: w.sheet, id: w.id, uid: w.uid || null });
@@ -305,27 +310,27 @@ export function cableFindings(sn, cables, usage = cableUsage(sn, cables)) {
   const seen = new Map();
   for (const c of cables) {
     const k = potKey(c.full || c.dt);
-    if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], `${c.full || c.dt}: iki kablo tanımı`, k); else seen.set(k, c); }
+    if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], t('{cable}: iki kablo tanımı', { cable: c.full || c.dt }), k); else seen.set(k, c); }
     const u = usage.get(c);
     if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], `${c.key}: damarlar belirlenemedi (tip "${c.type || ''}")`);
-    if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], `${c.key}: atanmış bağlantı yok`); continue; }
-    for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], `${c.key}: "${w.data.core ?? ''}" damarı yok (tel ${w.data.no || ''})`, w.key);
+    if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], t('{cable}: atanmış bağlantı yok', { cable: c.key })); continue; }
+    for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], t('{cable}: "{core}" damarı yok (tel {wire})', { cable: c.key, core: w.data.core ?? '', wire: w.data.no || '' }), w.key);
     for (const [id, ws] of u.cores) {
       const sigs = new Set(ws.map((w) => w.signal));
-      if (sigs.size > 1) F(CODES.DOUBLE, ws.map(wref), `${c.key}: ${id} damarı ${sigs.size} ayrı bağlantıda`, id);
+      if (sigs.size > 1) F(CODES.DOUBLE, ws.map(wref), t('{cable}: {core} damarı {n} ayrı bağlantıda', { cable: c.key, core: id, n: sigs.size }), id);
       const co = c.cores.find((x) => x.id === id);
       for (const s of sigs) {
-        const t = s.potential?.type || '';
-        const name = s.name || s.potential?.name || '(adsız)';
-        if ((co.color === 'GNYE' || co.role === 'PE') && t !== 'PE' && t !== 'PEN') F(CODES.PECORE, ws.filter((w) => w.signal === s).map(wref), `${c.key}: yeşil-sarı ${id} damarı ${name} potansiyelinde`, `${id}|g`);
-        else if (t === 'PE' && co.color !== 'GNYE') F(CODES.PECORE, ws.filter((w) => w.signal === s).map(wref), `${c.key}: PE, ${id} (${co.color || 'renksiz'}) damarında — yeşil-sarı olmalı`, `${id}|p`);
+        const pt = s.potential?.type || '';
+        const name = s.name || s.potential?.name || t('(adsız)');
+        if ((co.color === 'GNYE' || co.role === 'PE') && pt !== 'PE' && pt !== 'PEN') F(CODES.PECORE, ws.filter((w) => w.signal === s).map(wref), t('{cable}: yeşil-sarı {core} damarı {name} potansiyelinde', { cable: c.key, core: id, name }), `${id}|g`);
+        else if (pt === 'PE' && co.color !== 'GNYE') F(CODES.PECORE, ws.filter((w) => w.signal === s).map(wref), t('{cable}: PE, {core} ({color}) damarında — yeşil-sarı olmalı', { cable: c.key, core: id, color: co.color || t('renksiz') }), `${id}|p`);
       }
     }
     const nSig = new Set(u.wires.map((w) => w.signal)).size;
     const nCore = c.cores.filter((x) => x.role !== 'SH').length;
-    if (nCore && nSig > nCore) F(CODES.FULL, [cref(c)], `${c.key}: ${nSig} bağlantı, ${nCore} damar`);
+    if (nCore && nSig > nCore) F(CODES.FULL, [cref(c)], t('{cable}: {nSig} bağlantı, {nCore} damar', { cable: c.key, nSig, nCore }));
   }
-  for (const w of usage.orphans) F(CODES.NOCABLE, [wref(w)], `Tel ${w.data?.no || ''} (${w.sheet}): "${w.data.cable}" kablosu bulunamadı`, w.key);
+  for (const w of usage.orphans) F(CODES.NOCABLE, [wref(w)], t('Tel {wire} ({sheet}): "{cable}" kablosu bulunamadı', { wire: w.data?.no || '', sheet: w.sheet, cable: w.data.cable }), w.key);
   return out;
 }
 

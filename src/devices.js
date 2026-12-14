@@ -13,6 +13,7 @@
 // yardımcı kontaklarda ilk hane sıra no, ikinci hane işlev (açan 1-2, kapayan 3-4, değişken 1-2-4). Madde/ek no baskıya
 // göre doğrulanmalıdır; numaralar proje kabulüdür ve BN özniteliğiyle elle değiştirilebilir.
 import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS } from './symbols.js';
+import { t, tOut } from './i18n.js';
 import { getTag, productLevels, ownStructure, effectiveBlockName, DT_TAG, FN_TAG, LOC_TAG } from './devtag.js';
 import { inherit, formatRefdes, natural, upCode } from './refdes.js';
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
@@ -28,23 +29,42 @@ export const STAR_TAG = 'YILDIZ';
  * pins: varsayılan uç adları · needsMain: ana işlev (bobin / buton) olmadan anlamsız (çapraz başvuru gerekir).
  */
 export const FN_KINDS = {
-  coil: { label: 'Bobin', short: 'Bobin', main: true, pins: ['A1', 'A2'] },
-  power: { label: 'Ana (güç) kontağı', short: 'Ana', contact: 'power', pins: ['1', '2'], needsMain: true },
-  no: { label: 'Kapayan kontak (NO)', short: 'NO', contact: 'no', pins: ['3', '4'], needsMain: true },
-  nc: { label: 'Açan kontak (NC)', short: 'NC', contact: 'nc', pins: ['1', '2'], needsMain: true },
-  co: { label: 'Değişken kontak', short: 'CO', contact: 'co', pins: ['1', '2', '4'], needsMain: true },
-  pbno: { label: 'Buton (kapayan)', short: 'Buton NO', main: true, contact: 'no', pins: ['3', '4'] },
-  pbnc: { label: 'Buton (açan)', short: 'Buton NC', main: true, contact: 'nc', pins: ['1', '2'] },
-  lamp: { label: 'Sinyal lambası', short: 'Lamba', main: true, pins: ['X1', 'X2'] },
-  motor: { label: 'Motor', short: 'Motor', main: true, pins: ['U1', 'V1', 'W1'] },
-  terminal: { label: 'Klemens', short: 'Klemens', terminal: true, pins: [] },
-  interrupt: { label: 'Kesinti noktası', short: 'Kesinti', nodevice: true, pins: ['1'] },
-  pe: { label: 'Koruma iletkeni (PE)', short: 'PE', nodevice: true, pins: ['PE'] },
+  coil: { label: t('Bobin'), short: t('Bobin'), main: true, pins: ['A1', 'A2'] },
+  power: { label: t('Ana (güç) kontağı'), short: t('Ana'), contact: 'power', pins: ['1', '2'], needsMain: true },
+  no: { label: t('Kapayan kontak (NO)'), short: 'NO', contact: 'no', pins: ['3', '4'], needsMain: true },
+  nc: { label: t('Açan kontak (NC)'), short: 'NC', contact: 'nc', pins: ['1', '2'], needsMain: true },
+  co: { label: t('Değişken kontak'), short: 'CO', contact: 'co', pins: ['1', '2', '4'], needsMain: true },
+  pbno: { label: t('Buton (kapayan)'), short: t('Buton NO'), main: true, contact: 'no', pins: ['3', '4'] },
+  pbnc: { label: t('Buton (açan)'), short: t('Buton NC'), main: true, contact: 'nc', pins: ['1', '2'] },
+  lamp: { label: t('Sinyal lambası'), short: t('Lamba'), main: true, pins: ['X1', 'X2'] },
+  motor: { label: t('Motor'), short: t('Motor'), main: true, pins: ['U1', 'V1', 'W1'] },
+  terminal: { label: t('Klemens'), short: t('Klemens'), terminal: true, pins: [] },
+  interrupt: { label: t('Kesinti noktası'), short: t('Kesinti'), nodevice: true, pins: ['1'] },
+  pe: { label: t('Koruma iletkeni (PE)'), short: 'PE', nodevice: true, pins: ['PE'] },
   // d3b/schemgen: kesici / motor koruma şalterinin açtırma elemanı (kutupları power kontağıdır) ve frekans dönüştürücü (yük: aktarmaz)
-  trip: { label: 'Koruma açtırma elemanı', short: 'Açtırıcı', main: true, pins: [] },
-  drive: { label: 'Frekans dönüştürücü', short: 'Sürücü', main: true, pins: ['L1', 'L2', 'L3', 'U', 'V', 'W'] },
+  trip: { label: t('Koruma açtırma elemanı'), short: t('Açtırıcı'), main: true, pins: [] },
+  drive: { label: t('Frekans dönüştürücü'), short: t('Sürücü'), main: true, pins: ['L1', 'L2', 'L3', 'U', 'V', 'W'] },
 };
 export const KIND_KEYS = Object.keys(FN_KINDS);
+/** Çizime yazılan kısa tür adı (kontak görüntüsü TEXT'i): belgenin çıktı dili — FN_KINDS[].short arayüz dilindedir */
+const SHORT_OUT = {
+  coil: () => tOut('Bobin'),
+  power: () => tOut('Ana'),
+  no: () => 'NO',
+  nc: () => 'NC',
+  co: () => 'CO',
+  pbno: () => tOut('Buton NO'),
+  pbnc: () => tOut('Buton NC'),
+  lamp: () => tOut('Lamba'),
+  motor: () => tOut('Motor'),
+  terminal: () => tOut('Klemens'),
+  interrupt: () => tOut('Kesinti'),
+  pe: () => 'PE',
+  trip: () => tOut('Açtırıcı'),
+  drive: () => tOut('Sürücü'),
+};
+export function fnShortOut(kind) { return SHORT_OUT[kind]?.() ?? FN_KINDS[kind]?.short ?? String(kind ?? ''); }
+
 /** Kontak görüntüsü sırası */
 export const CONTACT_ORDER = ['power', 'no', 'nc', 'co'];
 /** Yardımcı kontak sıra noları paylaşılan kontak türleri (ana kontaklar kutup sırasıyla ayrı numaralanır) */
@@ -358,7 +378,7 @@ export const ATTR_PLACE = {
 export function assignChanges(fns, target, opt = {}) {
   const per = new Map();
   const lv = productLevels(target.dt);
-  if (!lv) throw new Error(`DT "${target.dt}" geçersiz (ör. -K1)`);
+  if (!lv) throw new Error(t('DT "{dt}" geçersiz (ör. -K1)', { dt: target.dt }));
   const dtText = '-' + lv.join('.');
   const fnPart = formatRefdes({ aspects: pick(target.struct?.aspects, ['==', '=']) });
   const locPart = formatRefdes({ aspects: pick(target.struct?.aspects, ['++', '+']) });

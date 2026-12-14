@@ -15,10 +15,11 @@
 import { cellAddress } from './projstruct.js';
 import {
   projectModel, functionOrder, insertMatrix, applyM, pinWorld, symbolSize, setAttr, contactCounts, capacityExcess, pinClashes,
-  FN_KINDS, CONTACT_ORDER, CREF_TAG, STAR_TAG, ATTR_PLACE, pinsText,
+  FN_KINDS, fnShortOut, CONTACT_ORDER, CREF_TAG, STAR_TAG, ATTR_PLACE, pinsText,
 } from './devices.js';
 import { getTag } from './devtag.js';
 import { natural } from './refdes.js';
+import { t } from './i18n.js';
 
 export const CREF_LAYER = 'VC-CAPRAZREF';
 export const IMG_PREFIX = 'img:';
@@ -135,7 +136,7 @@ export function imageEntities(dev, rows, opt = {}) {
     const y = y0 - (i + 0.5) * rh;
     out.push(...glyph(r.kind, bx - 0.2 * s, y, rh, P));
     const T = (x, str, ha) => ({ type: 'TEXT', ...P, text: str, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: ha, valign: 2 });
-    out.push(T(bx - 0.02 * s, r.pins || (r.used ? '?' : FN_KINDS[r.kind].short), 0));
+    out.push(T(bx - 0.02 * s, r.pins || (r.used ? '?' : fnShortOut(r.kind)), 0));
     if (r.addr) out.push(T(bx - 0.35 * s + w, r.addr, 2));
   });
   return out;
@@ -236,23 +237,23 @@ export const changeCount = (per) => [...per.values()].reduce((s, ch) => s + ch.l
 
 const ref = (f) => ({ sheet: f.sheet, id: f.id, uid: f.uid || null });
 const where = (f) => `${f.sheet}${f.page ? ` s.${f.page.no}${f.cell ? ` ${f.cell.col}${f.cell.rowLabel}` : ''}` : ''}`;
-const fnLabel = (f) => `${f.dt || '(DT yok)'} ${FN_KINDS[f.kind]?.short || f.kind}${f.bn ? ' ' + f.bn : ''}`;
+const fnLabel = (f) => `${f.dt || t('(DT yok)')} ${FN_KINDS[f.kind]?.short || f.kind}${f.bn ? ' ' + f.bn : ''}`;
 
 /** Kural kodları (src/rules.js bulgu şeması; paket CROSSREF_PACK) */
 export const CODES = {
-  NOMAIN: { code: 'CREF.BOBINYOK', severity: 'error', title: 'Kontağın ana işlevi (bobin / buton) yok', fix: 'Aynı DT\'li bir bobin yerleştirin ya da kontağı KONTAKATA ile doğru cihaza bağlayın', fixCmd: 'KONTAKATA' },
-  MULTIMAIN: { code: 'CREF.COKBOBIN', severity: 'error', title: 'Cihazda birden çok ana işlev (bobin)', fix: 'Fazla bobinin DT\'sini değiştirin (DTATA) ya da silin', fixCmd: 'DTATA' },
-  NODT: { code: 'CREF.DTYOK', severity: 'warning', title: 'Yan işlev bir cihaza bağlı değil (DT yok)', fix: 'KONTAKATA ile cihaza bağlayın', fixCmd: 'KONTAKATA' },
-  PINCLASH: { code: 'CREF.UCCAKISMA', severity: 'error', title: 'Cihaz içinde aynı uç adı birden çok işlevde', fix: 'BN özniteliğini düzeltin ya da UCNUM ile yeniden numaralayın', fixCmd: 'UCNUM' },
-  NOPINS: { code: 'CREF.UCYOK', severity: 'info', title: 'Uç adları (BN) boş', fix: 'UCNUM ile eksik uç adlarını atayın', fixCmd: 'UCNUM' },
-  CAPACITY: { code: 'CREF.KAPASITE', severity: 'error', title: 'Kontak sayısı cihaz kapasitesini aşıyor', fix: 'KONTAKLAR özniteliğini (ör. 3P+2NO+2NC) ya da kontakları düzeltin', clause: 'KONTAKLAR özniteliği' },
-  CAPBAD: { code: 'CREF.KAPASITEMETNI', severity: 'warning', title: 'KONTAKLAR özniteliği anlaşılamadı', fix: 'Biçim: 3P+2NO+1NC (P/G ana, NO/NA kapayan, NC/NK açan, CO/DK değişken)' },
-  INTSINGLE: { code: 'CREF.KESINTITEK', severity: 'warning', title: 'Kesinti noktasının eşi yok', fix: 'Aynı adlı ikinci kesinti noktasını yerleştirin ya da adı düzeltin' },
-  INTNONAME: { code: 'CREF.KESINTIADSIZ', severity: 'warning', title: 'Kesinti noktasının adı (KESINTI) boş', fix: 'KESINTI özniteliğine potansiyel adını yazın (ör. 24V+, L1)' },
-  NOPAGE: { code: 'CREF.SAYFADISI', severity: 'unchecked', title: 'İşlev hiçbir sayfa ızgarasında değil (adres hesaplanamaz)', fix: 'Sembolü bir paftaya / görünüm penceresine taşıyın ya da SAYFA ile ızgara tanımlayın', fixCmd: 'SAYFA' },
-  STALE: { code: 'CREF.ESKI', severity: 'info', title: 'Çapraz başvuru metni / kontak görüntüsü güncel değil', fix: 'CAPRAZREF ile güncelleyin', fixCmd: 'CAPRAZREF' },
+  NOMAIN: { code: 'CREF.BOBINYOK', severity: 'error', title: t('Kontağın ana işlevi (bobin / buton) yok'), fix: t('Aynı DT\'li bir bobin yerleştirin ya da kontağı KONTAKATA ile doğru cihaza bağlayın'), fixCmd: 'KONTAKATA' },
+  MULTIMAIN: { code: 'CREF.COKBOBIN', severity: 'error', title: t('Cihazda birden çok ana işlev (bobin)'), fix: t('Fazla bobinin DT\'sini değiştirin (DTATA) ya da silin'), fixCmd: 'DTATA' },
+  NODT: { code: 'CREF.DTYOK', severity: 'warning', title: t('Yan işlev bir cihaza bağlı değil (DT yok)'), fix: t('KONTAKATA ile cihaza bağlayın'), fixCmd: 'KONTAKATA' },
+  PINCLASH: { code: 'CREF.UCCAKISMA', severity: 'error', title: t('Cihaz içinde aynı uç adı birden çok işlevde'), fix: t('BN özniteliğini düzeltin ya da UCNUM ile yeniden numaralayın'), fixCmd: 'UCNUM' },
+  NOPINS: { code: 'CREF.UCYOK', severity: 'info', title: t('Uç adları (BN) boş'), fix: t('UCNUM ile eksik uç adlarını atayın'), fixCmd: 'UCNUM' },
+  CAPACITY: { code: 'CREF.KAPASITE', severity: 'error', title: t('Kontak sayısı cihaz kapasitesini aşıyor'), fix: t('KONTAKLAR özniteliğini (ör. 3P+2NO+2NC) ya da kontakları düzeltin'), clause: t('KONTAKLAR özniteliği') },
+  CAPBAD: { code: 'CREF.KAPASITEMETNI', severity: 'warning', title: t('KONTAKLAR özniteliği anlaşılamadı'), fix: t('Biçim: 3P+2NO+1NC (P/G ana, NO/NA kapayan, NC/NK açan, CO/DK değişken)') },
+  INTSINGLE: { code: 'CREF.KESINTITEK', severity: 'warning', title: t('Kesinti noktasının eşi yok'), fix: t('Aynı adlı ikinci kesinti noktasını yerleştirin ya da adı düzeltin') },
+  INTNONAME: { code: 'CREF.KESINTIADSIZ', severity: 'warning', title: t('Kesinti noktasının adı (KESINTI) boş'), fix: t('KESINTI özniteliğine potansiyel adını yazın (ör. 24V+, L1)') },
+  NOPAGE: { code: 'CREF.SAYFADISI', severity: 'unchecked', title: t('İşlev hiçbir sayfa ızgarasında değil (adres hesaplanamaz)'), fix: t('Sembolü bir paftaya / görünüm penceresine taşıyın ya da SAYFA ile ızgara tanımlayın'), fixCmd: 'SAYFA' },
+  STALE: { code: 'CREF.ESKI', severity: 'info', title: t('Çapraz başvuru metni / kontak görüntüsü güncel değil'), fix: t('CAPRAZREF ile güncelleyin'), fixCmd: 'CAPRAZREF' },
 };
-const CLAUSE = 'IEC 81346-1 (cihaz / işlev), IEC 61082-1 (çapraz başvuru); uç adları IEC 60947-1 Ek L alışkanlığı';
+const CLAUSE = t('IEC 81346-1 (cihaz / işlev), IEC 61082-1 (çapraz başvuru); uç adları IEC 60947-1 Ek L alışkanlığı');
 
 /**
  * Çapraz referans ve cihaz işlevi denetimi → ham bulgular (src/rules.js makeFinding biçimine uygun).
@@ -268,31 +269,31 @@ export function crossrefFindings(doc, o = {}) {
   });
   for (const dev of model.devices) {
     const needs = dev.functions.filter((f) => f.def.needsMain);
-    if (needs.length && !dev.main) for (const f of needs) F(CODES.NOMAIN, [f], `${fnLabel(f)} (${where(f)}): ${dev.full} cihazının bobini / ana işlevi yok`);
+    if (needs.length && !dev.main) for (const f of needs) F(CODES.NOMAIN, [f], t('{fn} ({where}): {dev} cihazının bobini / ana işlevi yok', { fn: fnLabel(f), where: where(f), dev: dev.full }));
     // bir cihazda tek bobin / lamba / motor; buton öğeleri (açan + kapayan) birden çok olabilir; aileler karışmamalı
     const fam = (f) => (f.kind === 'pbno' || f.kind === 'pbnc' ? 'pb' : f.kind);
     const fams = new Set(dev.mains.map(fam));
     if (fams.size > 1 || dev.mains.filter((f) => fam(f) !== 'pb').length > 1) {
-      F(CODES.MULTIMAIN, dev.mains, `${dev.full}: ${dev.mains.length} ana işlev (${dev.mains.map((f) => `${FN_KINDS[f.kind].short} ${where(f)}`).join('; ')})`);
+      F(CODES.MULTIMAIN, dev.mains, t('{dev}: {n} ana işlev ({list})', { dev: dev.full, n: dev.mains.length, list: dev.mains.map((f) => `${FN_KINDS[f.kind].short} ${where(f)}`).join('; ') }));
     }
-    for (const c of pinClashes(dev)) F(CODES.PINCLASH, c.fns, `${dev.full}: "${c.pin}" ucu ${c.fns.length} işlevde (${c.fns.map(where).join('; ')})`, c.pin);
+    for (const c of pinClashes(dev)) F(CODES.PINCLASH, c.fns, t('{dev}: "{pin}" ucu {n} işlevde ({list})', { dev: dev.full, pin: c.pin, n: c.fns.length, list: c.fns.map(where).join('; ') }), c.pin);
     const noPins = dev.functions.filter((f) => !f.pins.length && (f.def.contact || f.def.terminal));
-    if (noPins.length) F(CODES.NOPINS, noPins, `${dev.full}: ${noPins.length} işlevin uç adı (BN) boş`);
-    if (dev.capText && !dev.capacity) F(CODES.CAPBAD, [dev.main || dev.functions[0]], `${dev.full}: KONTAKLAR "${dev.capText}" anlaşılamadı`);
+    if (noPins.length) F(CODES.NOPINS, noPins, t('{dev}: {n} işlevin uç adı (BN) boş', { dev: dev.full, n: noPins.length }));
+    if (dev.capText && !dev.capacity) F(CODES.CAPBAD, [dev.main || dev.functions[0]], t('{dev}: KONTAKLAR "{text}" anlaşılamadı', { dev: dev.full, text: dev.capText }));
     const ex = capacityExcess(dev);
-    if (ex.length) F(CODES.CAPACITY, [dev.main, ...dev.contacts.filter((f) => ex.some((x) => x.kind === f.def.contact))].filter(Boolean), `${dev.full}: ${ex.map((x) => `${FN_KINDS[x.kind].short} ${x.used}/${x.cap}`).join(', ')} (kapasite ${dev.capText})`);
+    if (ex.length) F(CODES.CAPACITY, [dev.main, ...dev.contacts.filter((f) => ex.some((x) => x.kind === f.def.contact))].filter(Boolean), t('{dev}: {list} (kapasite {cap})', { dev: dev.full, list: ex.map((x) => `${FN_KINDS[x.kind].short} ${x.used}/${x.cap}`).join(', '), cap: dev.capText }));
   }
-  for (const f of model.unassigned) if (f.def.needsMain || f.def.terminal) F(CODES.NODT, [f], `${FN_KINDS[f.kind].label} (${where(f)}): DT yok — hiçbir cihaza bağlı değil`);
+  for (const f of model.unassigned) if (f.def.needsMain || f.def.terminal) F(CODES.NODT, [f], t('{fn} ({where}): DT yok — hiçbir cihaza bağlı değil', { fn: FN_KINDS[f.kind].label, where: where(f) }));
   const { groups, unnamed } = interruptGroups(model.interrupts);
-  for (const f of unnamed) F(CODES.INTNONAME, [f], `Kesinti noktası (${where(f)}): KESINTI adı boş`);
-  for (const [name, list] of groups) if (list.length < 2) F(CODES.INTSINGLE, list, `Kesinti noktası "${name}" (${where(list[0])}): eşi yok`);
+  for (const f of unnamed) F(CODES.INTNONAME, [f], t('Kesinti noktası ({where}): KESINTI adı boş', { where: where(f) }));
+  for (const [name, list] of groups) if (list.length < 2) F(CODES.INTSINGLE, list, t('Kesinti noktası "{name}" ({where}): eşi yok', { name, where: where(list[0]) }));
   // adres hesaplanamayan işlevler (yalnız çapraz başvurusu olanlar)
   const refd = new Set();
   for (const dev of model.devices) if (dev.main && dev.contacts.length) { refd.add(dev.main); for (const f of dev.contacts) refd.add(f); }
   for (const list of groups.values()) if (list.length > 1) for (const f of list) refd.add(f);
-  for (const f of refd) if (!f.page || !f.cell) F(CODES.NOPAGE, [f], `${fnLabel(f)} (${f.sheet}): sayfa ızgarasında değil — adresi "?"`);
+  for (const f of refd) if (!f.page || !f.cell) F(CODES.NOPAGE, [f], t('{fn} ({sheet}): sayfa ızgarasında değil — adresi "?"', { fn: fnLabel(f), sheet: f.sheet }));
   // güncel olmayan başvuru metinleri / görüntüler
-  for (const s of plan.stale) F(CODES.STALE, [s.fn], s.want === 'image' ? `${s.fn.dt || ''} kontak görüntüsü güncel değil (${where(s.fn)})` : `${fnLabel(s.fn)} (${where(s.fn)}): başvuru "${s.fn.cref || ''}" → "${s.want}"`);
+  for (const s of plan.stale) F(CODES.STALE, [s.fn], s.want === 'image' ? t('{dt} kontak görüntüsü güncel değil ({where})', { dt: s.fn.dt || '', where: where(s.fn) }) : t('{fn} ({where}): başvuru "{from}" → "{to}"', { fn: fnLabel(s.fn), where: where(s.fn), from: s.fn.cref || '', to: s.want }));
   return out;
 }
 
@@ -307,8 +308,8 @@ const findingsFor = (ctx) => {
   return cache.get(ctx);
 };
 export const CROSSREF_PACK = {
-  id: 'crossref', name: 'Cihaz işlevleri ve çapraz referans', version: '1', source: 'schem',
-  desc: 'Bobin ↔ kontak, kontak kapasitesi, uç adları, kesinti noktaları ve güncel olmayan çapraz başvurular (CAPRAZREF)',
+  id: 'crossref', name: t('Cihaz işlevleri ve çapraz referans'), version: '1', source: 'schem',
+  desc: t('Bobin ↔ kontak, kontak kapasitesi, uç adları, kesinti noktaları ve güncel olmayan çapraz başvurular (CAPRAZREF)'),
   rules: Object.values(CODES).map((C) => ({
     code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: C.clause || CLAUSE, fix: C.fix, fixCmd: C.fixCmd || null,
     check: (t, ctx) => findingsFor(ctx).filter((f) => f.code === C.code),

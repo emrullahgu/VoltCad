@@ -20,11 +20,12 @@ import { mul, translate, rotate, scale, apply } from './geometry.js';
 import { entityFeatures, blockLabel } from './count.js';
 import { transformEntity } from './document.js';
 import { SYMBOLS } from './symbols.js';
+import { t, tn } from './i18n.js';
 
 const TAU = Math.PI * 2;
 /** Desteklenen nesne türleri → eşleştirme sınıfı (aynı sınıftan nesneler birbirine eşlenir) */
 export const CLASS_OF = { LINE: 'L', LWPOLYLINE: 'P', POLYLINE2D: 'P', CIRCLE: 'C', ARC: 'A', SOLID: 'S', TRACE: 'S', TEXT: 'T', MTEXT: 'M' };
-const CLASS_LABEL = { L: 'çizgi', P: 'çoklu çizgi', C: 'daire', A: 'yay', S: 'dolu alan', T: 'yazı', M: 'çok satırlı yazı' };
+const CLASS_LABEL = { L: t('çizgi'), P: t('çoklu çizgi'), C: t('daire'), A: 'yay', S: t('dolu alan'), T: t('yazı'), M: t('çok satırlı yazı') };
 /** Varsayılan ayarlar */
 export const DEFAULTS = Object.freeze({
   tol: 0.002, // göreli tolerans (şablon RMS yarıçapı × ölçek)
@@ -253,9 +254,9 @@ export function buildTemplate(ents, o = {}) {
   }
   const T = { name: o.name || '', label: o.label || o.name || '', base, items, n: items.length, geomN, skipped, attrs, sig, c: sig.c, size: sig.R, rmax: rmax || sig.R, bbox: bb, counts: sig.counts };
   T.anchors = pickAnchors(T);
-  T.error = !items.length ? 'Örnekte eşleştirilebilir nesne yok (çizgi, çoklu çizgi, daire, yay, dolu alan, yazı)'
-    : !geomN ? 'Örnekte geometri yok (yalnız yazı)'
-      : !T.anchors.length ? 'Örnekten dönüşüm kurulamıyor' : null;
+  T.error = !items.length ? t('Örnekte eşleştirilebilir nesne yok (çizgi, çoklu çizgi, daire, yay, dolu alan, yazı)')
+    : !geomN ? t('Örnekte geometri yok (yalnız yazı)')
+      : !T.anchors.length ? t('Örnekten dönüşüm kurulamıyor') : null;
   return T;
 }
 
@@ -895,7 +896,7 @@ export function blockify(doc, opts = {}) {
     const ids = m.ids.filter((x) => x != null);
     const nClaimed = ids.filter((id) => claimed.has(id)).length;
     if (nClaimed === ids.length) continue; // daha büyük bir eşleşmenin alt kümesi
-    if (nClaimed) { suspicious.push({ ...fin(m), reason: 'cakisma', detail: 'başka bir eşleşmeyle ortak nesne', convertible: false }); continue; }
+    if (nClaimed) { suspicious.push({ ...fin(m), reason: 'cakisma', detail: t('başka bir eşleşmeyle ortak nesne'), convertible: false }); continue; }
     for (const id of ids) claimed.add(id);
     matches.push(fin(m));
   }
@@ -918,7 +919,7 @@ export function blockify(doc, opts = {}) {
           if (host) break;
         }
         if (host) {
-          suspicious.push({ ...m, reason: 'buyuk', detail: `daha büyük "${host.label}" sembolünün parçası`, convertible: true, of: host.name });
+          suspicious.push({ ...m, reason: 'buyuk', detail: t('daha büyük "{label}" sembolünün parçası', { label: host.label }), convertible: true, of: host.name });
           matches.splice(i, 1);
         }
       }
@@ -930,7 +931,7 @@ export function blockify(doc, opts = {}) {
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
       if (m.T.n > 1) continue;
-      suspicious.push({ ...m, reason: 'tek', detail: 'tek nesneli sembol: aynı türdeki her nesneyle eşleşir — doğrulayın', convertible: true });
+      suspicious.push({ ...m, reason: 'tek', detail: t('tek nesneli sembol: aynı türdeki her nesneyle eşleşir — doğrulayın'), convertible: true });
       matches.splice(i, 1);
     }
   }
@@ -941,7 +942,7 @@ export function blockify(doc, opts = {}) {
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
       const extra = footprintExtras(m.T, X, m, others, o.attrs);
-      if (extra.length) { suspicious.push({ ...m, reason: 'ic', detail: `içinde ${extra.length} fazla nesne`, extra, convertible: true }); matches.splice(i, 1); }
+      if (extra.length) { suspicious.push({ ...m, reason: 'ic', detail: t('içinde {n} fazla nesne', { n: extra.length }), extra, convertible: true }); matches.splice(i, 1); }
     }
   }
   // kısmi eşleşmeler: tam eşleşmeyle ortak nesnesi olmayanlar; aynı nesnelerde en çok tutan şablon
@@ -952,7 +953,7 @@ export function blockify(doc, opts = {}) {
     const ids = p.ids.filter((x) => x != null);
     if (ids.some((id) => taken.has(id) || pc.has(id))) continue;
     for (const id of ids) pc.add(id);
-    suspicious.push({ ...fin(p), reason: 'parca', detail: `kısmi: ${p.matched}/${p.n} nesne`, matched: p.matched, missing: p.missing, convertible: false });
+    suspicious.push({ ...fin(p), reason: 'parca', detail: t('kısmi: {matched}/{n} nesne', { matched: p.matched, n: p.n }), matched: p.matched, missing: p.missing, convertible: false });
   }
   matches.sort((a, b) => a.label.localeCompare(b.label, 'tr') || a.pt[0] - b.pt[0] || a.pt[1] - b.pt[1]);
   return { matches, suspicious, templates, hypotheses: hyps, truncated, index: X };
@@ -1116,10 +1117,10 @@ export function withAttdefs(block, defs) {
 }
 
 /** Kullanıcıya şüphe nedeni */
-export const REASON_LABEL = { tek: 'Tek nesneli sembol', parca: 'Kısmi eşleşme', buyuk: 'Daha büyük sembolün parçası', ic: 'İçinde fazla nesne', cakisma: 'Çakışma' };
+export const REASON_LABEL = { tek: t('Tek nesneli sembol'), parca: t('Kısmi eşleşme'), buyuk: t('Daha büyük sembolün parçası'), ic: t('İçinde fazla nesne'), cakisma: t('Çakışma') };
 /** Şablon özeti (arayüz) */
 export function templateSummary(T) {
   if (!T) return '';
   const parts = Object.entries(T.counts).map(([k, v]) => `${v} ${CLASS_LABEL[k] || k}`);
-  return `${T.n} nesne (${parts.join(', ')})${T.attrs.length ? ` + ${T.attrs.length} öznitelik` : ''}`;
+  return tn('{n} nesne ({parts})', T.n, { parts: parts.join(', ') }) + (T.attrs.length ? ' + ' + tn('{n} öznitelik', T.attrs.length) : '');
 }

@@ -270,7 +270,7 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Kontrol ölçütü'), tOut('{weight} kg vücut ağırlığı (proje kabulü)', { weight: r.weight })],
   ], 8.5, 40);
   const rows = [];
-  for (const s of calcSteps(r)) {
+  for (const s of calcSteps(r, { out: true })) {
     if (s.group) { rows.push({ cells: ['', s.group, '', ''], bold: true, fill: '0.93 0.95 0.98' }); continue; }
     rows.push([s.sym, s.formula, s.v == null ? '' : `${f(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`, s.eq ? `(${s.eq})` : '']);
   }
