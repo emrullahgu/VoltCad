@@ -17,14 +17,15 @@
 import CABLE_JSON from '../../data/pv/cable-en50618.json' with { type: 'json' };
 import { groupFactor, GROUP_MODES } from '../ampacity.js';
 
+import { t, numLocale } from '../i18n.js';
 export const CABLE_DATA = CABLE_JSON;
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır) */
 export const CABLE_REFS = {
-  iz: 'IEC 62548-1:2023 kablo akım değerleri (madde no. doğrulanmalı); IEC 60364-7-712:2017 712.523 (doğrulanmalı)',
-  table: 'EN 50618 Ek A — H1Z2Z2-K akım taşıma (gösterge veri, doğrulanmalı: data/pv/cable-en50618.json)',
-  group: 'IEC 60364-5-52 Tablo B.52.17 (gruplama katsayısı)',
-  vd: 'Tasarım ölçütü (kullanıcı sınırı; standart sınırı değildir). Proje yönetmeliği / işveren şartnamesi ayrıca denetlenir',
-  r: 'IEC 60228 sınıf 5 kalaylı bakır, 20 °C en büyük DC direnci',
+  iz: t('IEC 62548-1:2023 kablo akım değerleri (madde no. doğrulanmalı); IEC 60364-7-712:2017 712.523 (doğrulanmalı)'),
+  table: t('EN 50618 Ek A — H1Z2Z2-K akım taşıma (gösterge veri, doğrulanmalı: data/pv/cable-en50618.json)'),
+  group: t('IEC 60364-5-52 Tablo B.52.17 (gruplama katsayısı)'),
+  vd: t('Tasarım ölçütü (kullanıcı sınırı; standart sınırı değildir). Proje yönetmeliği / işveren şartnamesi ayrıca denetlenir'),
+  r: t('IEC 60228 sınıf 5 kalaylı bakır, 20 °C en büyük DC direnci'),
 };
 export const INSTALLS = Object.keys(CABLE_JSON.installs);
 export const INSTALL_LABEL = CABLE_JSON.installs;
@@ -101,8 +102,8 @@ export function dcDrop({ L, I, S, theta = 20, U } = {}) {
  */
 export function stringCableCurrent({ iscMax = 0, np = 1, protectedIn = null } = {}) {
   const Irev = Math.max(0, (Math.round(np) || 1) - 1) * iscMax;
-  if (protectedIn > 0) return { Ireq: Math.max(iscMax, protectedIn), basis: protectedIn >= iscMax ? 'In (string koruması)' : 'ISC MAX', Irev };
-  if (Irev > iscMax) return { Ireq: Irev, basis: '(Np − 1)·ISC MAX (korumasız ters akım)', Irev };
+  if (protectedIn > 0) return { Ireq: Math.max(iscMax, protectedIn), basis: protectedIn >= iscMax ? t('In (string koruması)') : 'ISC MAX', Irev };
+  if (Irev > iscMax) return { Ireq: Irev, basis: t('(Np − 1)·ISC MAX (korumasız ters akım)'), Irev };
   return { Ireq: iscMax, basis: 'ISC MAX', Irev };
 }
 
@@ -138,18 +139,18 @@ export function sizeCable(o = {}) {
   if (auto) {
     S = sIz == null || sVd == null ? null : Math.max(sIz, sVd);
     if (S == null) {
-      notes.push(sIz == null ? `Tablodaki en büyük kesit gerekli akımı (${fmt(Ireq)} A) taşımıyor` : `Tablodaki en büyük kesitle gerilim düşümü sınırı (%${fmt(vdLimit)}) sağlanamıyor`);
+      notes.push(sIz == null ? t('Tablodaki en büyük kesit gerekli akımı ({Ireq} A) taşımıyor', { Ireq: fmt(Ireq) }) : t('Tablodaki en büyük kesitle gerilim düşümü sınırı (%{vdLimit}) sağlanamıyor', { vdLimit: fmt(vdLimit) }));
       S = SECTIONS[SECTIONS.length - 1];
     }
   }
   const r = evalS(S);
-  if (!r) return { ok: false, S, auto, iz: null, theta: null, drop: null, okIz: false, okVd: false, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes: [...notes, `Kesit ${fmt(S)} mm² veri tablosunda yok`] };
-  if (!r.iz.verified) notes.push('Iz gösterge veriden (doğrulanmamış) alındı');
+  if (!r) return { ok: false, S, auto, iz: null, theta: null, drop: null, okIz: false, okVd: false, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes: [...notes, t('Kesit {S} mm² veri tablosunda yok', { S: fmt(S) })] };
+  if (!r.iz.verified) notes.push(t('Iz gösterge veriden (doğrulanmamış) alındı'));
   return { ok: r.okIz && r.okVd, S, auto, iz: r.iz, theta: r.theta, drop: r.drop, okIz: r.okIz, okVd: r.okVd, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes };
 }
 
 /** Kablo gösterimi: "H1Z2Z2-K 1×6 mm²" */
 export const cableLabel = (S, n = 1) => `H1Z2Z2-K ${n > 1 ? n + '×' : ''}1×${fmt(S)} mm²`;
 
-function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }); }
+function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }); }
 export { fmt as fmtTR };

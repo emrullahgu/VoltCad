@@ -8,12 +8,15 @@ import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { lossState } from './losses.js';
 import { computeProject } from '../panel.js';
 import {
-  rateCable, neherMcGrath, conductorTemperature, INSULATIONS, JACKETS, DUCTS, AIR, FORMATIONS, INSTALLS, BONDINGS, REFS as CREFS, DEFAULT_INSTALL,
+  rateCable, neherMcGrath, conductorTemperature, INSULATIONS, JACKETS, DUCTS, AIR, FORMATIONS, INSTALLS, BONDINGS, REFS as CREFS, DEFAULT_INSTALL, t4MethodText,
 } from '../mvcable/iec60287.js';
 import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, REFS as TREFS, refTemp } from '../net/txaging.js';
 import { transformerLossRatio } from '../net/sources.js';
 import { PACK, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
+// t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
+import { t as tUi, tOut as tOutDoc } from '../i18n.js';
+const tLabels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tUi(v)]));
 
 const KEY = 'thermeq';
 let fallback = null;
@@ -114,7 +117,7 @@ function cableResultView(h, s) {
     tr(`R′ (d.a., ${r.thetaMax} °C)`, `${fmt(r.Rdc * 1e6, 2)} µΩ/m`), tr('ys / yp', `${fmt(r.ys, 4)} / ${fmt(r.yp, 4)}`), tr('R (a.a.)', `${fmt(r.R * 1e6, 2)} µΩ/m`),
     tr('Wd (dielektrik)', `${fmt(r.WdCalc, 3)} W/m${r.wdIncluded ? '' : ' (ihmal — U0 eşiği altında)'}`),
     tr('Wc (iletken)', `${fmt(r.Wc, 2)} W/m`), tr('λ1 = λ1′ + λ1″', `${fmt(r.lambda1, 4)} (${fmt(r.lambda1p, 4)} + ${fmt(r.lambda1pp, 4)})`), tr('λ2 (zırh)', fmt(r.lambda2, 4)),
-    tr('T1 / T2 / T3', `${fmt(r.T1, 3)} / ${fmt(r.T2, 3)} / ${fmt(r.T3, 3)} K·m/W`), tr(`T4 (${r.T4method})`, `${fmt(r.T4, 3)} K·m/W${r.T4parts?.T4a != null ? ` = ${fmt(r.T4parts.T4a, 3)} + ${fmt(r.T4parts.T4b, 3)} + ${fmt(r.T4parts.T4c, 3)}` : ''}`),
+    tr('T1 / T2 / T3', `${fmt(r.T1, 3)} / ${fmt(r.T2, 3)} / ${fmt(r.T3, 3)} K·m/W`), tr(`T4 (${t4MethodText(r, tUi)})`, `${fmt(r.T4, 3)} K·m/W${r.T4parts?.T4a != null ? ` = ${fmt(r.T4parts.T4a, 3)} + ${fmt(r.T4parts.T4b, 3)} + ${fmt(r.T4parts.T4c, 3)}` : ''}`),
     tr('Ekran sıcaklığı θs', `${fmt(r.thetaS, 1)} °C`), tr('Dış yüzey θe', `${fmt(r.thetaE, 1)} °C`),
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
     IL ? tr(`Yük ${fmt(IL, 0)} A'de iletken sıcaklığı`, h('span', { class: IL > r.I ? 'bad' : 'ok' }, thL == null ? '> 400 °C' : `${fmt(thL, 1)} °C (%${fmt(IL / r.I * 100, 0)} yük)`)) : null));
@@ -149,9 +152,9 @@ function cableEditor(h, st, rebuild) {
   c.armour ||= { t: '', lambda2: '' };
   g1.append(...row2(h, 'Zırh t / λ2 (elle)', h('span', {}, numField(h, c.armour, 't', { onChange: upd, w: 55 }), ' mm ', numField(h, c.armour, 'lambda2', { onChange: upd, w: 55 }))));
   const g2 = h('div', { class: 'prop-grid' });
-  g2.append(...row2(h, 'Kurulum', selField(h, I, 'install', INSTALLS, upd)));
-  g2.append(...row2(h, 'Diziliş', selField(h, I, 'formation', { trefoil: FORMATIONS.trefoil, flat: FORMATIONS.flat }, upd)));
-  g2.append(...row2(h, 'Ekran bağlantısı', selField(h, I, 'bonding', BONDINGS, upd)));
+  g2.append(...row2(h, 'Kurulum', selField(h, I, 'install', tLabels(INSTALLS), upd)));
+  g2.append(...row2(h, 'Diziliş', selField(h, I, 'formation', tLabels({ trefoil: FORMATIONS.trefoil, flat: FORMATIONS.flat }), upd)));
+  g2.append(...row2(h, 'Ekran bağlantısı', selField(h, I, 'bonding', tLabels(BONDINGS), upd)));
   g2.append(...row2(h, 'Eksenler arası s (boş: bitişik)', numField(h, I, 's', { onChange: upd }), 'mm'));
   g2.append(...row2(h, 'Derinlik L (grup ekseni)', numField(h, I, 'L', { onChange: upd, step: '0.05' }), 'm'));
   g2.append(...row2(h, 'Toprak ısıl direnci ρ', numField(h, I, 'rhoSoil', { onChange: upd, step: '0.1' }), 'K·m/W'));
@@ -159,7 +162,7 @@ function cableEditor(h, st, rebuild) {
   g2.append(...row2(h, 'İletken θmax (boş: yalıtım)', numField(h, I, 'thetaMax', { onChange: upd }), '°C'));
   g2.append(...row2(h, 'Boru tipi', selField(h, I, 'duct', DUCTS, upd)));
   g2.append(...row2(h, 'Boru iç / dış çap', h('span', {}, numField(h, I, 'ductDi', { onChange: upd, w: 55 }), ' / ', numField(h, I, 'ductDo', { onChange: upd, w: 55 }), ' mm')));
-  g2.append(...row2(h, 'Havada yerleşim (Z, E, g)', selField(h, I, 'air', { '': 'dizilişten', ...Object.fromEntries(Object.entries(AIR).map(([k, v]) => [k, v.label])) }, upd)));
+  g2.append(...row2(h, 'Havada yerleşim (Z, E, g)', selField(h, I, 'air', { '': 'dizilişten', ...Object.fromEntries(Object.entries(AIR).map(([k, v]) => [k, tUi(v.label)])) }, upd)));
   g2.append(...row2(h, 'Güneş ışınımı (havada)', h('input', { type: 'checkbox', checked: !!I.sun, onchange: (e) => { I.sun = e.target.checked; upd(); } })));
   g2.append(...row2(h, 'Dielektrik kayıp', selField(h, I, 'wd', { auto: 'U0 eşiğine göre', on: 'her zaman', off: 'ihmal' }, upd)));
   g2.append(...row2(h, 'Frekans', numField(h, I, 'f', { onChange: upd, w: 55 }), 'Hz'));
@@ -296,7 +299,7 @@ function calcView() {
   const H = getHost(), { h } = H;
   const st = thermState();
   const box = h('div', { 'data-thermeq': 'calc' });
-  const rows = st.studies.map((s) => { const r = rateCable(s.cable, s.inst); return h('div', {}, `${s.name}: `, r.ok ? h('b', {}, `${fmt(r.I, 0)} A`) : h('span', { class: 'bad' }, r.errors[0]), r.ok ? ` — ${INSTALLS[r.install]}, ${r.T4method}` : ''); });
+  const rows = st.studies.map((s) => { const r = rateCable(s.cable, s.inst); return h('div', {}, `${s.name}: `, r.ok ? h('b', {}, `${fmt(r.I, 0)} A`) : h('span', { class: 'bad' }, r.errors[0]), r.ok ? ` — ${tUi(INSTALLS[r.install])}, ${t4MethodText(r, tUi)}` : ''); });
   let tx = null;
   try { const r = simulateCycle(txInput(st.tx)); tx = r.ok ? `Trafo: θh max ${fmt(r.maxThetaH, 1)} °C, V ort. ${fmt(r.Vavg, 3)}, ömür kaybı ${fmt(r.Lh, 2)} h/gün` : `Trafo: ${r.errors[0]}`; } catch { tx = null; }
   box.append(
@@ -315,13 +318,13 @@ registerReportSection((D, ctx = {}) => {
   const st = thermState();
   const f = ctx.f || fmt;
   D.heading('OG kablo akım taşıma kapasitesi — IEC 60287', 2);
-  D.kv([['Bağıntı', 'I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]}'], ['Kaynak', `${CREFS.rating}; ${CREFS.thermal}`]], 8.5, 34);
+  D.kv([['Bağıntı', 'I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]}'], ['Kaynak', `${tOutDoc(CREFS.rating)}; ${CREFS.thermal}`]], 8.5, 34);
   const rows = [];
   for (const s of st.studies) {
     const r = rateCable(s.cable, s.inst);
     if (!r.ok) { rows.push([s.name, '—', r.errors.join('; '), '', '', '']); continue; }
     const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: s.inst.rhoSoil, L: s.inst.L });
-    rows.push([s.name, `${s.cable.cores}×${s.cable.S} mm² ${s.cable.mat}, ${s.cable.U0}/${s.cable.U} kV`, `${INSTALLS[r.install]}, ${r.T4method}, θ0 ${f(r.theta0, 0)} °C`,
+    rows.push([s.name, `${s.cable.cores}×${s.cable.S} mm² ${s.cable.mat}, ${s.cable.U0}/${s.cable.U} kV`, `${tOutDoc(INSTALLS[r.install])}, ${t4MethodText(r, tOutDoc)}, θ0 ${f(r.theta0, 0)} °C`,
       `R ${f(r.R * 1e6, 2)} µΩ/m; λ1 ${f(r.lambda1, 4)}; T1 ${f(r.T1, 3)} T3 ${f(r.T3, 3)} T4 ${f(r.T4, 3)}`, `${f(r.I, 0)} A`, nm ? `${f(nm.I, 0)} A` : '—']);
   }
   D.table([{ t: 'Etüt', w: 14 }, { t: 'Kablo', w: 18 }, { t: 'Kurulum', w: 22 }, { t: 'Ara değerler', w: 26 }, { t: 'I (IEC)', w: 10, align: 'right' }, { t: 'I (N-M)', w: 10, align: 'right' }], rows, { pt: 7 });

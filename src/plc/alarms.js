@@ -13,43 +13,45 @@
 // 0–10 V kanalda canlı sıfır olmadığından tel kopukluğu bu yolla ayırt edilemez. Standart metni kopyalanmamıştır.
 import { assignmentRows, allocate, sanitizeIdent, usedRow, stationByUid } from '../plc.js';
 import { writeXlsx, toCsv } from '../xlsx.js';
+import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
+// Kural / tür / öncelik tabloları Türkçe veri olarak kalır (N_ ile işaretli); alarm listesine (CSV/XLSX çıktısı) yazılırken tOut ile çevrilir
 
-export const PRIORITIES = Object.freeze({ 1: 'Acil', 2: 'Yüksek', 3: 'Orta', 4: 'Düşük' });
+export const PRIORITIES = Object.freeze({ 1: N_('Acil'), 2: N_('Yüksek'), 3: N_('Orta'), 4: N_('Düşük') });
 export const TYPES = Object.freeze({
-  HH: 'Çok yüksek', H: 'Yüksek', L: 'Düşük', LL: 'Çok düşük', FAULT: 'Sinyal / sensör hatası', STATE: 'Durum alarmı', DISCREPANCY: 'Komut / geri bildirim uyuşmazlığı',
+  HH: N_('Çok yüksek'), H: N_('Yüksek'), L: N_('Düşük'), LL: N_('Çok düşük'), FAULT: N_('Sinyal / sensör hatası'), STATE: N_('Durum alarmı'), DISCREPANCY: N_('Komut / geri bildirim uyuşmazlığı'),
 });
 /** NAMUR NE 43 önerisi: 4–20 mA ölçüm sinyalinde hata bölgesi sınırları [mA] */
 export const NE43 = Object.freeze({ low: 3.6, high: 21 });
 
 /** Varsayılan kural tablosu (örnek / genel; projeye göre değiştirin) */
 export const DEFAULT_RULES = Object.freeze([
-  { id: 'ariza', label: 'Arıza / termik / acil durdurma girişi', when: { kind: ['DI'], match: '(ARIZA|HATA|TERMIK|FAULT|TRIP|ACIL|ESTOP|KACAK|ALARM)' },
-    alarms: [{ suffix: 'AL', type: 'STATE', text: 'Arıza', priority: 2, active: 0, delay: 0 }] },
-  { id: 'seviye', label: 'Seviye / basınç / akış anahtarı', when: { kind: ['DI'], match: '(SEVIYE|LEVEL|LSH|LSL|BASINC|PRESS|AKIS|FLOW)' },
-    alarms: [{ suffix: 'AL', type: 'STATE', text: 'Sınır anahtarı devrede', priority: 3, active: 1, delay: 2 }] },
-  { id: 'komut', label: 'Çalıştırma komutu (geri bildirim denetimi)', when: { kind: ['DO'], match: '(KOMUT|CMD|CALISTIR|START|RUN_?C|SUR)' },
-    alarms: [{ suffix: 'UYM', type: 'DISCREPANCY', text: 'Çalıştırma komutu var, geri bildirim yok', priority: 2, delay: 5, pair: '(CALIS|RUN|GERI|FB|ONAY)' }] },
-  { id: 'ai420', label: 'Analog giriş 4–20 mA', when: { kind: ['AI'], sigType: ['4-20mA'] },
+  { id: 'ariza', label: N_('Arıza / termik / acil durdurma girişi'), when: { kind: ['DI'], match: '(ARIZA|HATA|TERMIK|FAULT|TRIP|ACIL|ESTOP|KACAK|ALARM)' },
+    alarms: [{ suffix: 'AL', type: 'STATE', text: N_('Arıza'), priority: 2, active: 0, delay: 0 }] },
+  { id: 'seviye', label: N_('Seviye / basınç / akış anahtarı'), when: { kind: ['DI'], match: '(SEVIYE|LEVEL|LSH|LSL|BASINC|PRESS|AKIS|FLOW)' },
+    alarms: [{ suffix: 'AL', type: 'STATE', text: N_('Sınır anahtarı devrede'), priority: 3, active: 1, delay: 2 }] },
+  { id: 'komut', label: N_('Çalıştırma komutu (geri bildirim denetimi)'), when: { kind: ['DO'], match: '(KOMUT|CMD|CALISTIR|START|RUN_?C|SUR)' },
+    alarms: [{ suffix: 'UYM', type: 'DISCREPANCY', text: N_('Çalıştırma komutu var, geri bildirim yok'), priority: 2, delay: 5, pair: '(CALIS|RUN|GERI|FB|ONAY)' }] },
+  { id: 'ai420', label: N_('Analog giriş 4–20 mA'), when: { kind: ['AI'], sigType: ['4-20mA'] },
     alarms: [
-      { suffix: 'HH', type: 'HH', text: 'Çok yüksek', priority: 1, setpoint: 95, deadband: 1, delay: 2 },
-      { suffix: 'H', type: 'H', text: 'Yüksek', priority: 3, setpoint: 85, deadband: 1, delay: 5 },
-      { suffix: 'L', type: 'L', text: 'Düşük', priority: 3, setpoint: 15, deadband: 1, delay: 5 },
-      { suffix: 'LL', type: 'LL', text: 'Çok düşük', priority: 1, setpoint: 5, deadband: 1, delay: 2 },
-      { suffix: 'F', type: 'FAULT', text: 'Sinyal hatası (tel kopuk / verici arızası)', priority: 2, delay: 1 },
+      { suffix: 'HH', type: 'HH', text: N_('Çok yüksek'), priority: 1, setpoint: 95, deadband: 1, delay: 2 },
+      { suffix: 'H', type: 'H', text: N_('Yüksek'), priority: 3, setpoint: 85, deadband: 1, delay: 5 },
+      { suffix: 'L', type: 'L', text: N_('Düşük'), priority: 3, setpoint: 15, deadband: 1, delay: 5 },
+      { suffix: 'LL', type: 'LL', text: N_('Çok düşük'), priority: 1, setpoint: 5, deadband: 1, delay: 2 },
+      { suffix: 'F', type: 'FAULT', text: N_('Sinyal hatası (tel kopuk / verici arızası)'), priority: 2, delay: 1 },
     ] },
-  { id: 'ai010', label: 'Analog giriş 0–10 V', when: { kind: ['AI'], sigType: ['0-10V'] },
+  { id: 'ai010', label: N_('Analog giriş 0–10 V'), when: { kind: ['AI'], sigType: ['0-10V'] },
     alarms: [
-      { suffix: 'H', type: 'H', text: 'Yüksek', priority: 3, setpoint: 90, deadband: 1, delay: 5 },
-      { suffix: 'L', type: 'L', text: 'Düşük', priority: 3, setpoint: 10, deadband: 1, delay: 5 },
+      { suffix: 'H', type: 'H', text: N_('Yüksek'), priority: 3, setpoint: 90, deadband: 1, delay: 5 },
+      { suffix: 'L', type: 'L', text: N_('Düşük'), priority: 3, setpoint: 10, deadband: 1, delay: 5 },
     ] },
-  { id: 'pt100', label: 'Sıcaklık (PT100)', when: { kind: ['AI'], sigType: ['PT100'] },
+  { id: 'pt100', label: N_('Sıcaklık (PT100)'), when: { kind: ['AI'], sigType: ['PT100'] },
     alarms: [
-      { suffix: 'H', type: 'H', text: 'Sıcaklık yüksek', priority: 2, setpoint: 85, deadband: 1, delay: 10 },
-      { suffix: 'L', type: 'L', text: 'Sıcaklık düşük', priority: 4, setpoint: 10, deadband: 1, delay: 10 },
-      { suffix: 'F', type: 'FAULT', text: 'Sensör kopuk / kısa devre (ölçüm aralığı dışı)', priority: 2, delay: 1 },
+      { suffix: 'H', type: 'H', text: N_('Sıcaklık yüksek'), priority: 2, setpoint: 85, deadband: 1, delay: 10 },
+      { suffix: 'L', type: 'L', text: N_('Sıcaklık düşük'), priority: 4, setpoint: 10, deadband: 1, delay: 10 },
+      { suffix: 'F', type: 'FAULT', text: N_('Sensör kopuk / kısa devre (ölçüm aralığı dışı)'), priority: 2, delay: 1 },
     ] },
-  { id: 'aigenel', label: 'Öteki analog girişler', when: { kind: ['AI'] },
-    alarms: [{ suffix: 'H', type: 'H', text: 'Yüksek', priority: 3, setpoint: 90, deadband: 1, delay: 5 }, { suffix: 'L', type: 'L', text: 'Düşük', priority: 3, setpoint: 10, deadband: 1, delay: 5 }] },
+  { id: 'aigenel', label: N_('Öteki analog girişler'), when: { kind: ['AI'] },
+    alarms: [{ suffix: 'H', type: 'H', text: N_('Yüksek'), priority: 3, setpoint: 90, deadband: 1, delay: 5 }, { suffix: 'L', type: 'L', text: N_('Düşük'), priority: 3, setpoint: 10, deadband: 1, delay: 5 }] },
 ]);
 
 const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
@@ -109,18 +111,18 @@ let DEF = null;
 /** Varsayılan kurallar (doğrulanmış kopya; bir kez) */
 export const defaultRules = () => (DEF ||= normalizeRules(DEFAULT_RULES));
 
-const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('tr-TR', { maximumFractionDigits: d });
+const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d });
 /** Koşul metni ve ayar değeri */
 export function condition(a, row) {
-  if (a.type === 'STATE') return { cond: `Giriş = ${a.active}${a.active === 0 ? ' (kopuk tel güvenli: açan kontak)' : ''}`, sp: String(a.active) };
-  if (a.type === 'DISCREPANCY') return { cond: `Komut = 1 iken ${a.pairSymbol || '(geri bildirim)'} = 0`, sp: '' };
+  if (a.type === 'STATE') return { cond: a.active === 0 ? tOut('Giriş = {active} (kopuk tel güvenli: açan kontak)', { active: a.active }) : tOut('Giriş = {active}', { active: a.active }), sp: String(a.active) };
+  if (a.type === 'DISCREPANCY') return { cond: tOut('Komut = 1 iken {fb} = 0', { fb: a.pairSymbol || tOut('(geri bildirim)') }), sp: '' };
   if (a.type === 'FAULT') {
-    if (row.sigType === '4-20mA') return { cond: `Sinyal < ${fmt(NE43.low, 1)} mA ya da > ${fmt(NE43.high, 1)} mA (NAMUR NE 43)`, sp: `${fmt(NE43.low, 1)} / ${fmt(NE43.high, 1)} mA` };
-    return { cond: 'Ölçüm aralığı dışında (kart tanı biti)', sp: '' };
+    if (row.sigType === '4-20mA') return { cond: tOut('Sinyal < {low} mA ya da > {high} mA (NAMUR NE 43)', { low: fmt(NE43.low, 1), high: fmt(NE43.high, 1) }), sp: `${fmt(NE43.low, 1)} / ${fmt(NE43.high, 1)} mA` };
+    return { cond: tOut('Ölçüm aralığı dışında (kart tanı biti)'), sp: '' };
   }
   const op = a.type.startsWith('H') ? '≥' : '≤';
   const ma = row.sigType === '4-20mA' ? ` (${fmt(4 + 16 * a.setpoint / 100, 2)} mA)` : row.sigType === '0-10V' ? ` (${fmt(a.setpoint / 10, 2)} V)` : '';
-  return { cond: `Değer ${op} %${fmt(a.setpoint, 1)} ölçüm aralığı${ma}`, sp: `%${fmt(a.setpoint, 1)}${ma}` };
+  return { cond: tOut('Değer {op} %{setpoint} ölçüm aralığı{ma}', { op, setpoint: fmt(a.setpoint, 1), ma }), sp: `%${fmt(a.setpoint, 1)}${ma}` };
 }
 
 /**
@@ -145,21 +147,21 @@ export function buildAlarms(m, o = {}) {
       if (a.type === 'DISCREPANCY') {
         const re = safeRe(a.pair);
         const fb = r.device ? rows.find((x) => x !== r && x.device === r.device && x.kind === 'DI' && re?.test(fold(`${x.symbol} ${x.comment}`))) : null;
-        if (!fb) { warnings.push(`${r.symbol}: geri bildirim girişi bulunamadı (aynı cihazda ${a.pair} desenli DI) — uyuşmazlık alarmı üretilmedi`); continue; }
+        if (!fb) { warnings.push(t('{symbol}: geri bildirim girişi bulunamadı (aynı cihazda {pair} desenli DI) — uyuşmazlık alarmı üretilmedi', { symbol: r.symbol, pair: a.pair })); continue; }
         a.pairSymbol = fb.symbol;
       }
       let tag = sanitizeIdent(`${r.symbol}_${a.suffix}`);
       if (used.has(tag.toUpperCase()) || tags.has(tag.toUpperCase())) {
         let i = 2; while (used.has(`${tag}_${i}`.toUpperCase()) || tags.has(`${tag}_${i}`.toUpperCase())) i++;
-        warnings.push(`${tag}: etiket çakışması — ${tag}_${i} kullanıldı`);
+        warnings.push(t('{tag}: etiket çakışması — {tag2}_{i} kullanıldı', { tag, tag2: tag, i }));
         tag = `${tag}_${i}`;
       }
       used.add(tag.toUpperCase());
       const { cond, sp } = condition(a, r);
       alarms.push({
         id: `${r.point?.uid || r.key}:${a.suffix}`, tag, source: r.symbol, address: r.address, station: r.station?.name || stationByUid(m, r.card.station)?.name || '',
-        device: r.device, kind: r.kind, sigType: r.sigType, type: a.type, typeLabel: TYPES[a.type], cond, sp, delay: a.delay ?? 0, deadband: a.deadband ?? null,
-        priority: a.priority, priorityLabel: PRIORITIES[a.priority], message: `${r.comment || r.symbol}: ${a.text}`, rule: rule.id, pointUid: r.point?.uid || '',
+        device: r.device, kind: r.kind, sigType: r.sigType, type: a.type, typeLabel: tOut(TYPES[a.type]), cond, sp, delay: a.delay ?? 0, deadband: a.deadband ?? null,
+        priority: a.priority, priorityLabel: tOut(PRIORITIES[a.priority]), message: `${r.comment || r.symbol}: ${tOut(a.text)}`, rule: rule.id, pointUid: r.point?.uid || '',
       });
     }
   }
@@ -168,21 +170,21 @@ export function buildAlarms(m, o = {}) {
 
 /** Alarm listesi sütunları */
 export const ALARM_COLUMNS = [
-  ['n', 'No'], ['tag', 'Alarm etiketi'], ['source', 'Kaynak sembol'], ['address', 'Adres'], ['typeLabel', 'Tür'], ['cond', 'Koşul'], ['sp', 'Ayar değeri'],
-  ['delay', 'Gecikme (s)'], ['deadband', 'Ölü bant (%)'], ['priorityLabel', 'Öncelik'], ['message', 'Mesaj'], ['device', 'Cihaz (DT)'], ['station', 'İstasyon'], ['rule', 'Kural'],
+  ['n', N_('No')], ['tag', N_('Alarm etiketi')], ['source', N_('Kaynak sembol')], ['address', N_('Adres')], ['typeLabel', N_('Tür')], ['cond', N_('Koşul')], ['sp', N_('Ayar değeri')],
+  ['delay', N_('Gecikme (s)')], ['deadband', N_('Ölü bant (%)')], ['priorityLabel', N_('Öncelik')], ['message', N_('Mesaj')], ['device', N_('Cihaz (DT)')], ['station', N_('İstasyon')], ['rule', N_('Kural')],
 ];
-export const alarmTable = (alarms) => [ALARM_COLUMNS.map(([, l]) => l), ...alarms.map((a, i) => ALARM_COLUMNS.map(([k]) => (k === 'n' ? i + 1 : k === 'deadband' ? (a.deadband ?? '') : a[k] ?? '')))];
+export const alarmTable = (alarms) => [ALARM_COLUMNS.map(([, l]) => tOut(l)), ...alarms.map((a, i) => ALARM_COLUMNS.map(([k]) => (k === 'n' ? i + 1 : k === 'deadband' ? (a.deadband ?? '') : a[k] ?? '')))];
 /** Alarm listesi CSV (; ayraçlı, UTF-8 BOM) */
 export const alarmCsv = (alarms) => toCsv(alarmTable(alarms));
 /** Alarm listesi XLSX: "Alarm listesi" + "Kurallar" sayfaları */
 export function alarmXlsx(alarms, rules = defaultRules()) {
-  const rr = [['Kural', 'Açıklama', 'G/Ç', 'Sinyal', 'Desen', 'Alarmlar']];
-  for (const r of rules) rr.push([r.id, r.label, (r.when.kind || []).join(', '), (r.when.sigType || []).join(', '), r.when.match || '', r.alarms.map((a) => `${a.suffix} ${TYPES[a.type]} (${PRIORITIES[a.priority]})`).join('; ')]);
-  return writeXlsx([{ name: 'Alarm listesi', rows: alarmTable(alarms), autoFilter: true, freeze: true }, { name: 'Kurallar', rows: rr }], { title: 'PLC alarm listesi' });
+  const rr = [[tOut('Kural'), tOut('Açıklama'), tOut('G/Ç'), tOut('Sinyal'), tOut('Desen'), tOut('Alarmlar')]];
+  for (const r of rules) rr.push([r.id, tOut(r.label), (r.when.kind || []).join(', '), (r.when.sigType || []).join(', '), r.when.match || '', r.alarms.map((a) => `${a.suffix} ${tOut(TYPES[a.type])} (${tOut(PRIORITIES[a.priority])})`).join('; ')]);
+  return writeXlsx([{ name: tOut('Alarm listesi'), rows: alarmTable(alarms), autoFilter: true, freeze: true }, { name: tOut('Kurallar'), rows: rr }], { title: tOut('PLC alarm listesi') });
 }
 /** Öncelik dağılımı (rasyonalizasyon için özet): {Acil: n, …} */
 export function prioritySummary(alarms) {
-  const out = Object.fromEntries(Object.values(PRIORITIES).map((p) => [p, 0]));
+  const out = Object.fromEntries(Object.values(PRIORITIES).map((p) => [tOut(p), 0]));
   for (const a of alarms) out[a.priorityLabel] = (out[a.priorityLabel] || 0) + 1;
   return out;
 }

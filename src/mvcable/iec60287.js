@@ -28,12 +28,15 @@
 // Kapsam / sınırlar: tek damarlı kablolar (üçgen, düz) ve tek tek ekranlı üç damarlı kablolar (SL tipi yaklaşımı); zırh kaybı λ2
 // kullanıcı girdisidir (manyetik olmayan zırh/zırhsız: 0); beton kanal bloğu, toprak kuruması (iki bölge modeli), çok devreli
 // gruplar ve kısmi transpozisyon kapsam dışıdır. Örnek kablo yapıları (data/mvcable) KURGUSALDIR.
+import { t, N_, numLocale } from '../i18n.js';
 
+// REFS / FORMATIONS / INSTALLS / BONDINGS / AIR etiketleri / T4 yöntemi: N_ işaretli kaynak metin —
+// arayüzde t(), rapora (PDF) yazarken tOut() ile çevrilir.
 export const REFS = {
-  rating: 'IEC 60287-1-1:2006+A1:2014 §1.4 (sürekli akım), §2.1 (R_ac), §2.2 (Wd), §2.3 (λ1), §2.4 (λ2)',
+  rating: N_('IEC 60287-1-1:2006+A1:2014 §1.4 (sürekli akım), §2.1 (R_ac), §2.2 (Wd), §2.3 (λ1), §2.4 (λ2)'),
   thermal: 'IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)',
   nm: 'J. H. Neher, M. H. McGrath, "The calculation of the temperature rise and load capability of cable systems", AIEE Trans. PAS-76, 1957',
-  lv: 'IEC 60364-5-52 tabloları 0,6/1 kV kablolar içindir; OG kablolarda IEC 60287 hesabı (ya da üretici/IEC 60502-2 verisi) gerekir',
+  lv: N_('IEC 60364-5-52 tabloları 0,6/1 kV kablolar içindir; OG kablolarda IEC 60287 hesabı (ya da üretici/IEC 60502-2 verisi) gerekir'),
 };
 
 const MU = 1e-7; // μ0/4π
@@ -44,15 +47,15 @@ const pos = (v, d = null) => { const x = num(v); return x > 0 ? x : d; };
 // ---------------------------------------------------------------- malzeme verileri
 /** İletken / metal ekran malzemeleri: ρ20 [Ω·m], α20 [1/K] (IEC 60287-1-1 Tablo 1) */
 export const METALS = {
-  Cu: { label: 'Bakır', rho: 1.7241e-8, alpha: 3.93e-3 },
-  Al: { label: 'Alüminyum', rho: 2.8264e-8, alpha: 4.03e-3 },
-  Pb: { label: 'Kurşun', rho: 21.4e-8, alpha: 4.0e-3 },
-  St: { label: 'Çelik', rho: 13.8e-8, alpha: 4.5e-3 },
+  Cu: { label: t('Bakır'), rho: 1.7241e-8, alpha: 3.93e-3 },
+  Al: { label: t('Alüminyum'), rho: 2.8264e-8, alpha: 4.03e-3 },
+  Pb: { label: t('Kurşun'), rho: 21.4e-8, alpha: 4.0e-3 },
+  St: { label: t('Çelik'), rho: 13.8e-8, alpha: 4.5e-3 },
 };
 /** Yalıtım: θmax [°C], ε, tanδ (60287-1-1 Tablo 3), ρT [K·m/W] (60287-2-1 Tablo 1), Wd'nin dikkate alındığı en düşük U0 [kV] */
 export const INSULATIONS = {
-  XLPE: { label: 'XLPE (dolgusuz)', theta: 90, eps: 2.5, tand: 0.004, rhoT: 3.5, u0Wd: 127 },
-  XLPEF: { label: 'XLPE (dolgulu)', theta: 90, eps: 3.0, tand: 0.008, rhoT: 3.5, u0Wd: 63.5 },
+  XLPE: { label: t('XLPE (dolgusuz)'), theta: 90, eps: 2.5, tand: 0.004, rhoT: 3.5, u0Wd: 127 },
+  XLPEF: { label: t('XLPE (dolgulu)'), theta: 90, eps: 3.0, tand: 0.008, rhoT: 3.5, u0Wd: 63.5 },
   EPR: { label: 'EPR', theta: 90, eps: 3.0, tand: 0.02, rhoT: 3.5, u0Wd: 63.5 },
   HEPR: { label: 'HEPR (105 °C)', theta: 105, eps: 3.0, tand: 0.02, rhoT: 3.5, u0Wd: 63.5 },
   PE: { label: 'PE (HD/LD)', theta: 70, eps: 2.3, tand: 0.001, rhoT: 3.5, u0Wd: 127 },
@@ -61,28 +64,34 @@ export const INSULATIONS = {
 export const JACKETS = {
   PE: { label: 'PE', rhoT: 3.5, sigma: 0.4 },
   PVC: { label: 'PVC (> 3 kV)', rhoT: 6.0, sigma: 0.6 },
-  PCP: { label: 'Polikloropren', rhoT: 5.5, sigma: 0.8 },
-  LSOH: { label: 'Halojensiz (LSOH) — PVC değeri kabulü', rhoT: 6.0, sigma: 0.6 },
+  PCP: { label: t('Polikloropren'), rhoT: 5.5, sigma: 0.8 },
+  LSOH: { label: t('Halojensiz (LSOH) — PVC değeri kabulü'), rhoT: 6.0, sigma: 0.6 },
 };
 /** Boru (kanal) sabitleri U, V, Y (60287-2-1 Tablo 4) ve boru cidarı ısıl direnci ρd [K·m/W] */
 export const DUCTS = {
-  PE: { label: 'PE / PVC plastik boru', U: 1.87, V: 0.312, Y: 0.0037, rho: 3.5 },
-  PVC: { label: 'PVC boru (ρd = 6,0)', U: 1.87, V: 0.312, Y: 0.0037, rho: 6.0 },
-  EARTH: { label: 'Toprak (pişmiş kil) boru', U: 1.87, V: 0.28, Y: 0.0036, rho: 1.2 },
-  METAL: { label: 'Metal boru', U: 5.2, V: 1.4, Y: 0.011, rho: 0 },
-  FIBRE: { label: 'Lif boru (toprakta)', U: 5.2, V: 0.91, Y: 0.010, rho: 4.8 },
-  CEMENT: { label: 'Çimento esaslı boru (toprakta)', U: 5.2, V: 1.1, Y: 0.011, rho: 2.0 },
+  PE: { label: t('PE / PVC plastik boru'), U: 1.87, V: 0.312, Y: 0.0037, rho: 3.5 },
+  PVC: { label: t('PVC boru (ρd = 6,0)'), U: 1.87, V: 0.312, Y: 0.0037, rho: 6.0 },
+  EARTH: { label: t('Toprak (pişmiş kil) boru'), U: 1.87, V: 0.28, Y: 0.0036, rho: 1.2 },
+  METAL: { label: t('Metal boru'), U: 5.2, V: 1.4, Y: 0.011, rho: 0 },
+  FIBRE: { label: t('Lif boru (toprakta)'), U: 5.2, V: 0.91, Y: 0.010, rho: 4.8 },
+  CEMENT: { label: t('Çimento esaslı boru (toprakta)'), U: 5.2, V: 1.1, Y: 0.011, rho: 2.0 },
 };
 /** Havada kablo ısı yayınım sabitleri Z, E, g (60287-2-1 Tablo 2; duvardan ≥ 0,5·De uzak, yatay) */
 export const AIR = {
-  single: { label: 'Tek kablo', Z: 0.21, E: 3.94, g: 0.60 },
-  two: { label: 'İki kablo bitişik (yatay)', Z: 0.29, E: 2.35, g: 0.50 },
-  trefoil: { label: 'Üç kablo üçgen (trefoil)', Z: 0.96, E: 1.25, g: 0.20 },
-  flat: { label: 'Üç kablo düz bitişik (yatay)', Z: 0.62, E: 1.95, g: 0.25 },
+  single: { label: N_('Tek kablo'), Z: 0.21, E: 3.94, g: 0.60 },
+  two: { label: N_('İki kablo bitişik (yatay)'), Z: 0.29, E: 2.35, g: 0.50 },
+  trefoil: { label: N_('Üç kablo üçgen (trefoil)'), Z: 0.96, E: 1.25, g: 0.20 },
+  flat: { label: N_('Üç kablo düz bitişik (yatay)'), Z: 0.62, E: 1.95, g: 0.25 },
 };
-export const FORMATIONS = { trefoil: 'Üçgen (trefoil)', flat: 'Düz (yan yana)', single: 'Tek kablo (üç damarlı)' };
-export const INSTALLS = { ground: 'Doğrudan toprağa gömülü', duct: 'Toprakta boru içinde (her kablo ayrı boruda)', air: 'Havada (serbest, duvardan uzak)' };
-export const BONDINGS = { both: 'İki uçtan topraklı (dolaşan akım)', single: 'Tek noktadan / çapraz bağlı (dolaşan akım yok)' };
+export const FORMATIONS = { trefoil: N_('Üçgen (trefoil)'), flat: N_('Düz (yan yana)'), single: N_('Tek kablo (üç damarlı)') };
+export const INSTALLS = { ground: N_('Doğrudan toprağa gömülü'), duct: N_('Toprakta boru içinde (her kablo ayrı boruda)'), air: N_('Havada (serbest, duvardan uzak)') };
+export const BONDINGS = { both: N_('İki uçtan topraklı (dolaşan akım)'), single: N_('Tek noktadan / çapraz bağlı (dolaşan akım yok)') };
+
+/** rateCable sonucunun T4 yöntem metni; tr = t (arayüz) ya da tOut (rapor) */
+export function t4MethodText(r, tr = t) {
+  if (!r?.T4method) return '';
+  return tr(r.T4method, r.install === 'air' ? { label: r.T4parts?.label ? tr(r.T4parts.label) : undefined } : undefined);
+}
 
 // ---------------------------------------------------------------- iletken direnci, deri ve yakınlık etkisi
 /** R′ [Ω/m] θ'da; R20 verilmişse (Ω/km, IEC 60228 en büyük değer) onu, yoksa ρ20/S kullanır */
@@ -204,9 +213,9 @@ export function mutualF(pos3, p) {
  */
 export function t4Ground({ rho, L, De, s = De, formation = 'trefoil' }) {
   const touching = !(s > De * 1.001);
-  if (formation === 'single') { const u = 2 * L / De; return { T4: rho / (2 * PI) * acoshU(u), method: 'tek kablo', u }; }
-  if (touching && formation === 'trefoil') { const u = 2 * L / De; return { T4: 1.5 / PI * rho * (Math.log(2 * u) - 0.630), method: 'üçgen bitişik', u }; }
-  if (touching && formation === 'flat') { const u = 2 * L / De; return { T4: rho * (0.475 * Math.log(2 * u) - 0.346), method: 'düz bitişik (orta kablo)', u }; }
+  if (formation === 'single') { const u = 2 * L / De; return { T4: rho / (2 * PI) * acoshU(u), method: N_('tek kablo'), u }; }
+  if (touching && formation === 'trefoil') { const u = 2 * L / De; return { T4: 1.5 / PI * rho * (Math.log(2 * u) - 0.630), method: N_('üçgen bitişik'), u }; }
+  if (touching && formation === 'flat') { const u = 2 * L / De; return { T4: rho * (0.475 * Math.log(2 * u) - 0.346), method: N_('düz bitişik (orta kablo)'), u }; }
   // aralıklı: Kennelly, en sıcak kablo
   const P = cablePositions(formation, L, s);
   let best = null;
@@ -215,7 +224,7 @@ export function t4Ground({ rho, L, De, s = De, formation = 'trefoil' }) {
     const T = rho / (2 * PI) * Math.log((u + Math.sqrt(u * u - 1)) * mutualF(P, p));
     if (!best || T > best.T4) best = { T4: T, u, hottest: p };
   });
-  return { ...best, method: 'aralıklı (Kennelly)' };
+  return { ...best, method: N_('aralıklı (Kennelly)') };
 }
 
 /**
@@ -264,13 +273,13 @@ export function geometry(c) {
 /** Yapı doğrulaması: hata listesi */
 export function validateCable(c) {
   const e = [];
-  if (!(num(c?.S) > 0)) e.push('İletken kesiti (S) girilmeli');
-  if (!(num(c?.dc) > 0)) e.push('İletken çapı (dc) girilmeli');
-  if (!(num(c?.ti) > 0)) e.push('Yalıtım kalınlığı (ti) girilmeli');
+  if (!(num(c?.S) > 0)) e.push(t('İletken kesiti (S) girilmeli'));
+  if (!(num(c?.dc) > 0)) e.push(t('İletken çapı (dc) girilmeli'));
+  if (!(num(c?.ti) > 0)) e.push(t('Yalıtım kalınlığı (ti) girilmeli'));
   if (!(num(c?.U0) > 0)) e.push('U0 (kV) girilmeli');
   const g = c && num(c.dc) > 0 && num(c.ti) > 0 ? geometry(c) : null;
-  if (g && num(c.De) > 0 && num(c.De) < g.Da - 1e-6) e.push(`Dış çap De (${c.De} mm) iç katmanların toplamından (${g.Da.toFixed(1)} mm) küçük`);
-  if (g && !(g.Rs20 > 0)) e.push('Metal ekran direnci ya da kesiti girilmeli (Rs20 veya A)');
+  if (g && num(c.De) > 0 && num(c.De) < g.Da - 1e-6) e.push(t('Dış çap De ({De} mm) iç katmanların toplamından ({Da} mm) küçük', { De: c.De, Da: g.Da.toFixed(1) }));
+  if (g && !(g.Rs20 > 0)) e.push(t('Metal ekran direnci ya da kesiti girilmeli (Rs20 veya A)'));
   return e;
 }
 
@@ -291,15 +300,15 @@ function buildCtx(cable, inst0) {
   const formation = three ? 'single' : (FORMATIONS[inst.formation] && inst.formation !== 'single' ? inst.formation : 'trefoil');
   const thetaMax = pos(inst.thetaMax, ins.theta);
   const theta0 = num(inst.theta0, 20);
-  if (!(thetaMax > theta0)) errors.push('İletken en yüksek sıcaklığı ortam sıcaklığından büyük olmalı');
+  if (!(thetaMax > theta0)) errors.push(t('İletken en yüksek sıcaklığı ortam sıcaklığından büyük olmalı'));
   const install = INSTALLS[inst.install] ? inst.install : 'ground';
-  if (install !== 'air' && !(num(inst.L) > 0)) errors.push('Gömme derinliği L (m) girilmeli');
-  if (install !== 'air' && !(num(inst.rhoSoil) > 0)) errors.push('Toprak ısıl direnci ρ (K·m/W) girilmeli');
+  if (install !== 'air' && !(num(inst.L) > 0)) errors.push(t('Gömme derinliği L (m) girilmeli'));
+  if (install !== 'air' && !(num(inst.rhoSoil) > 0)) errors.push(t('Toprak ısıl direnci ρ (K·m/W) girilmeli'));
   if (g && install !== 'air' && num(inst.L) > 0) {
     // u = 2L/De > 1 olmalı (T4 ifadeleri, 60287-2-1 §4.2); boruda boru dış yarıçapı esas (ductDims kabulü)
     const Dod = install === 'duct' ? ductDims({ g, inst }).Do : g.De;
     const rMm = Math.max(g.De, Dod) / 2;
-    if (!(num(inst.L) * 1000 > rMm)) errors.push(`Gömme derinliği L (${inst.L} m) kablo/boru yarıçapından (${rMm.toFixed(1)} mm) büyük olmalı — birim (m) denetlenmeli`);
+    if (!(num(inst.L) * 1000 > rMm)) errors.push(t('Gömme derinliği L ({L} m) kablo/boru yarıçapından ({rMm} mm) büyük olmalı — birim (m) denetlenmeli', { L: inst.L, rMm: rMm.toFixed(1) }));
   }
   return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors };
 }
@@ -353,7 +362,7 @@ export function rateCable(cable, inst = {}) {
   }
   const T3 = pos(ov.T3) ?? layerT(jk.rhoT, g.t3, g.Da);
   const lambda2 = Math.max(0, num(cable.armour?.lambda2, 0));
-  if (three && !(pos(ov.T2) > 0)) warnings.push('Üç damarlı kabloda dolgu/yatak ısıl direnci (T2) silindirik kabuk yaklaşımıyla hesaplandı (IEC 60287-2-1 geometrik çarpanı yerine) — üretici değeri varsa T2 alanına girin');
+  if (three && !(pos(ov.T2) > 0)) warnings.push(t('Üç damarlı kabloda dolgu/yatak ısıl direnci (T2) silindirik kabuk yaklaşımıyla hesaplandı (IEC 60287-2-1 geometrik çarpanı yerine) — üretici değeri varsa T2 alanına girin'));
   // ekran direnci
   const RsAt = (th) => g.Rs20 * (1 + g.alphaS * (th - 20));
   const De = g.De / 1000; // m
@@ -396,19 +405,19 @@ export function rateCable(cable, inst = {}) {
     thetaS = thS2; dTs = Math.max(dTs2, 1e-3); thetaM = thM2;
     if (dlt < 1e-4 && iter > 1) { conv = true; break; }
   }
-  if (!conv) warnings.push('Yineleme tam yakınsamadı — sonuçları denetleyin');
-  if (!(I > 0)) warnings.push('Kayıp terimleri izin verilen sıcaklık artışını aşıyor: akım taşıma kapasitesi sıfır');
+  if (!conv) warnings.push(t('Yineleme tam yakınsamadı — sonuçları denetleyin'));
+  if (!(I > 0)) warnings.push(t('Kayıp terimleri izin verilen sıcaklık artışını aşıyor: akım taşıma kapasitesi sıfır'));
   const Wc = I * I * R;
   const l1 = sl.l1;
-  if (install === 'duct' && Dx.assumed) warnings.push(`Boru çapı girilmedi: Di = ${Dx.Di} mm, Do = ${Dx.Do} mm kabul edildi`);
-  if (!three && formation === 'flat' && ctx.inst.bonding === 'both') warnings.push('Düz dizilişte iki uçtan topraklı ekran: λ1 en kayıplı kablonun (dış, geride kalan faz) değeri alındı, T4 orta kablonun (güvenli yan)');
-  if (sp.xs > 2.8) warnings.push(`xs = ${sp.xs.toFixed(2)} > 2,8: büyük kesit — bölümlü (Milliken) iletken için ks/kp değerlerini üreticiden alın`);
+  if (install === 'duct' && Dx.assumed) warnings.push(t('Boru çapı girilmedi: Di = {Di} mm, Do = {Do} mm kabul edildi', { Di: Dx.Di, Do: Dx.Do }));
+  if (!three && formation === 'flat' && ctx.inst.bonding === 'both') warnings.push(t('Düz dizilişte iki uçtan topraklı ekran: λ1 en kayıplı kablonun (dış, geride kalan faz) değeri alındı, T4 orta kablonun (güvenli yan)'));
+  if (sp.xs > 2.8) warnings.push(t('xs = {xs} > 2,8: büyük kesit — bölümlü (Milliken) iletken için ks/kp değerlerini üreticiden alın', { xs: sp.xs.toFixed(2) }));
   const out = {
     ok: true, errors: [], warnings, I, n, f, thetaMax, theta0, install, formation, bonding: three ? 'both' : ctx.inst.bonding,
     Rdc, R, ys: sp.ys, yp: sp.yp, xs: sp.xs, xp: sp.xp, C: dl.C, WdCalc: dl.Wd, Wd, wdIncluded: wdMode, Wc,
     Ws: Wc * l1, Wa: Wc * lambda2, Wtot: n * (Wc * (1 + l1 + lambda2) + Wd),
     lambda1: l1, lambda1p: sl.l1p, lambda1pp: sl.l1pp, lambda1Cases: sl.cases, X: sl.X, Rs: RsAt(thetaS), lambda2,
-    T1, T2, T3, T4, T4parts, T4method: T4meta?.method || (install === 'air' ? `havada: ${T4parts?.label}` : ''), u: T4meta?.u ?? null,
+    T1, T2, T3, T4, T4parts, T4method: T4meta?.method || (install === 'air' ? N_('havada: {label}') : ''), u: T4meta?.u ?? null,
     thetaS, thetaE: theta0 + (n * (Wc * (1 + l1 + lambda2) + Wd) + (sun ? sigma * De * Hsun : 0)) * T4,
     geom: g, spacing: sMm, duct: Dx, iterations: iter + 1, sun, refs: REFS,
   };
@@ -496,9 +505,9 @@ export function mvTableGuard({ U, cable, usesTable = true }) {
   const Uv = num(U, NaN);
   const cv = cableVoltage(cable);
   let reason = null;
-  if (Uv > 1000) reason = `hat gerilimi ${Uv.toLocaleString('tr-TR')} V > 1 kV`;
-  else if (cv && cv.U > 1) reason = `kablo anma gerilimi ${String(cv.U0).replace('.', ',')}/${String(cv.U).replace('.', ',')} kV`;
-  else if (MV_TYPE_RE.test(String(cable || ''))) reason = `${String(cable).split(/\s+/)[0]} OG kablo tipi`;
+  if (Uv > 1000) reason = t('hat gerilimi {Uv} V > 1 kV', { Uv: Uv.toLocaleString(numLocale()) });
+  else if (cv && cv.U > 1) reason = t('kablo anma gerilimi {U0}/{U} kV', { U0: (+cv.U0).toLocaleString(numLocale()), U: (+cv.U).toLocaleString(numLocale()) });
+  else if (MV_TYPE_RE.test(String(cable || ''))) reason = t('{cable} OG kablo tipi', { cable: String(cable).split(/\s+/)[0] });
   if (!reason) return null;
-  return { code: 'OG.AMPASITE', reason, message: `OG kablosu (${reason}) için IEC 60364-5-52 akım tablosu kullanılmış — geçersiz; IEC 60287 hesabı yapın (OGKABLO)` };
+  return { code: 'OG.AMPASITE', reason, message: t('OG kablosu ({reason}) için IEC 60364-5-52 akım tablosu kullanılmış — geçersiz; IEC 60287 hesabı yapın (OGKABLO)', { reason }) };
 }

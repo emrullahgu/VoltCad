@@ -11,6 +11,7 @@
 // Ortak çıktı (iklim nesnesi):
 //   {source, meta:{name, lat, lon, elev, tz, attribution, …}, n, stepMin, stamp, t: Float64Array (UTC ms; güneş konumunun
 //    hesaplanacağı an), ghi, dni, dhi, tAir, ws, rh, pressure [hPa], albedo: Float64Array (eksik = NaN), warnings: string[]}
+import { t } from '../i18n.js';
 
 const HOUR = 3600000, MIN = 60000;
 
@@ -33,16 +34,16 @@ function finish(w) {
     const a = w[k]; if (!a) continue;
     for (let i = 0; i < a.length; i++) { if (a[i] < 0) { a[i] = 0; neg++; } else if (a[i] > 1500) big++; }
   }
-  if (neg) w.warnings.push(`${neg} negatif ışınım değeri 0 yapıldı`);
-  if (big) w.warnings.push(`${big} ışınım değeri 1500 W/m² üzerinde — birim (W/m²) denetlenmeli`);
+  if (neg) w.warnings.push(t('{neg} negatif ışınım değeri 0 yapıldı', { neg }));
+  if (big) w.warnings.push(t('{big} ışınım değeri 1500 W/m² üzerinde — birim (W/m²) denetlenmeli', { big }));
   const perYear = Math.round((365 * 24 * 60) / (w.stepMin || 60));
   if (w.n && Math.abs(w.n - perYear) > (24 * 60) / (w.stepMin || 60) && Math.abs(w.n - perYear - (24 * 60) / (w.stepMin || 60)) > 0.5) {
-    w.warnings.push(`Kayıt sayısı ${w.n}; tam yıl için ${perYear} beklenir — yıllık toplamlar kısmi olur`);
+    w.warnings.push(t('Kayıt sayısı {n}; tam yıl için {perYear} beklenir — yıllık toplamlar kısmi olur', { n: w.n, perYear }));
   }
   const miss = {};
   for (const k of ['ghi', 'dni', 'dhi']) { const a = w[k]; let m = 0; if (a) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) m++; miss[k] = a ? m : w.n; }
   w.missing = miss;
-  if (miss.ghi === w.n && (miss.dni === w.n || miss.dhi === w.n)) throw new Error('Işınım sütunu bulunamadı (GHI ya da DNI+DHI gerekli)');
+  if (miss.ghi === w.n && (miss.dni === w.n || miss.dhi === w.n)) throw new Error(t('Işınım sütunu bulunamadı (GHI ya da DNI+DHI gerekli)'));
   return w;
 }
 
@@ -59,14 +60,14 @@ const EPW_MISSING = { 6: 99.9, 8: 999, 9: 999999, 13: 9999, 14: 9999, 15: 9999, 
 export function parseEpw(text, opts = {}) {
   const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
   const loc = lines.find((l) => /^LOCATION\s*,/i.test(l));
-  if (!loc) throw new Error('EPW: LOCATION satırı yok');
+  if (!loc) throw new Error(t('EPW: LOCATION satırı yok'));
   const L = loc.split(',');
   const meta = {
     name: [L[1], L[2], L[3]].map((s) => (s || '').trim()).filter((s) => s && s !== '-').join(', '),
     city: (L[1] || '').trim(), country: (L[3] || '').trim(), dataSource: (L[4] || '').trim(), wmo: (L[5] || '').trim(),
     lat: fnum(L[6]), lon: fnum(L[7]), tz: fnum(L[8]), elev: fnum(L[9]), format: 'EPW',
   };
-  if (!Number.isFinite(meta.lat) || !Number.isFinite(meta.lon)) throw new Error('EPW: enlem/boylam okunamadı');
+  if (!Number.isFinite(meta.lat) || !Number.isFinite(meta.lon)) throw new Error(t('EPW: enlem/boylam okunamadı'));
   if (!Number.isFinite(meta.tz)) meta.tz = 0;
   let start = lines.findIndex((l) => /^DATA PERIODS/i.test(l));
   start = start >= 0 ? start + 1 : 8;
@@ -77,7 +78,7 @@ export function parseEpw(text, opts = {}) {
     if (c.length < 22 || !/^\s*\d{4}\s*$/.test(c[0])) continue;
     rows.push(c);
   }
-  if (!rows.length) throw new Error('EPW: veri satırı yok');
+  if (!rows.length) throw new Error(t('EPW: veri satırı yok'));
   const hasFeb29 = rows.some((c) => +c[1] === 2 && +c[2] === 29);
   const cy = opts.coerceYear === false ? null : (Number.isFinite(+opts.coerceYear) && opts.coerceYear ? +opts.coerceYear : (hasFeb29 ? 2024 : 2023));
   // adım: ilk iki satırın bitiş zamanı farkı
@@ -104,13 +105,13 @@ export function parseEpw(text, opts = {}) {
     w.ghi[i] = val(c, 13); w.dni[i] = val(c, 14); w.dhi[i] = val(c, 15); w.ws[i] = val(c, 21);
     w.albedo[i] = c.length > 32 ? val(c, 32) : NaN;
   }
-  if (cy && hasFeb29 && !isLeap(cy)) w.warnings.push('Şubat 29 satırları artık olmayan yıla taşındı (1 Mart ile çakışır)');
+  if (cy && hasFeb29 && !isLeap(cy)) w.warnings.push(t('Şubat 29 satırları artık olmayan yıla taşındı (1 Mart ile çakışır)'));
   return finish(w);
 }
 
 // ------------------------------------------------------------------ PVGIS TMY
 const PVGIS_MAP = { 'G(h)': 'ghi', 'Gb(n)': 'dni', 'Gd(h)': 'dhi', T2m: 'tAir', WS10m: 'ws', RH: 'rh', SP: 'pressure' };
-const PVGIS_ATTR = 'PVGIS © European Union (JRC); veri kullanıcı tarafından indirildi';
+const PVGIS_ATTR = t('PVGIS © European Union (JRC); veri kullanıcı tarafından indirildi');
 
 function pvgisTime(s, cy) {
   const m = /^(\d{4})(\d{2})(\d{2}):(\d{2})(\d{2})$/.exec(String(s).trim());
@@ -120,7 +121,7 @@ function pvgisTime(s, cy) {
 
 function pvgisRecords(records, meta, opts) {
   const n = records.length;
-  if (!n) throw new Error('PVGIS: saatlik kayıt yok');
+  if (!n) throw new Error(t('PVGIS: saatlik kayıt yok'));
   const yrs = [...new Set(records.map((r) => +String(r['time(UTC)']).slice(0, 4)))].sort();
   const cy = opts.coerceYear === false ? null : (Number.isFinite(+opts.coerceYear) && opts.coerceYear ? +opts.coerceYear : 2023);
   const w = { source: 'pvgis-tmy', meta: { ...meta, tz: Number.isFinite(opts.tz) ? opts.tz : 0, coercedYear: cy, years: yrs, attribution: PVGIS_ATTR, format: 'PVGIS TMY' }, n, stepMin: 60, stamp: 'instant', t: new Float64Array(n), warnings: [] };
@@ -128,7 +129,7 @@ function pvgisRecords(records, meta, opts) {
   for (let i = 0; i < n; i++) {
     const r = records[i];
     w.t[i] = pvgisTime(r['time(UTC)'], cy);
-    if (!Number.isFinite(w.t[i])) throw new Error(`PVGIS: zaman okunamadı: ${r['time(UTC)']}`);
+    if (!Number.isFinite(w.t[i])) throw new Error(t('PVGIS: zaman okunamadı: {v}', { v: r['time(UTC)'] }));
     for (const [src, k] of Object.entries(PVGIS_MAP)) { const v = fnum(r[src]); w[k][i] = k === 'pressure' && Number.isFinite(v) ? v / 100 : v; }
   }
   return finish(w);
@@ -143,8 +144,8 @@ export function parsePvgisTmyCsv(text, opts = {}) {
   const off = mval(/^Irradiance Time Offset/i); if (Number.isFinite(off)) meta.irradianceTimeOffsetH = off;
   const hi = lines.findIndex((l) => /^time\(UTC\)\s*,/i.test(l.trim()));
   if (hi < 0) {
-    if (lines.some((l) => /\bG\(i\)|\bGb\(i\)/.test(l))) throw new Error('Bu PVGIS saatlik seri dosyası eğik düzlem (G(i)) ışınımı içeriyor; yatay düzlem TMY (G(h), Gb(n), Gd(h)) gerekli');
-    throw new Error('PVGIS TMY: "time(UTC)" başlığı yok');
+    if (lines.some((l) => /\bG\(i\)|\bGb\(i\)/.test(l))) throw new Error(t('Bu PVGIS saatlik seri dosyası eğik düzlem (G(i)) ışınımı içeriyor; yatay düzlem TMY (G(h), Gb(n), Gd(h)) gerekli'));
+    throw new Error(t('PVGIS TMY: "time(UTC)" başlığı yok'));
   }
   const head = lines[hi].split(',').map((s) => s.trim());
   const recs = [];
@@ -164,7 +165,7 @@ export function parsePvgisTmyCsv(text, opts = {}) {
 export function parsePvgisTmyJson(textOrObj, opts = {}) {
   const j = typeof textOrObj === 'string' ? JSON.parse(textOrObj) : textOrObj;
   const recs = j?.outputs?.tmy_hourly;
-  if (!Array.isArray(recs)) throw new Error('PVGIS JSON: outputs.tmy_hourly yok');
+  if (!Array.isArray(recs)) throw new Error(t('PVGIS JSON: outputs.tmy_hourly yok'));
   const loc = j?.inputs?.location || {};
   const meta = { lat: +loc.latitude, lon: +loc.longitude, elev: +loc.elevation };
   if (Array.isArray(j?.outputs?.months_selected)) meta.monthYears = j.outputs.months_selected.map((m) => [+m.month, +m.year]);
@@ -252,7 +253,7 @@ export function parseClock(x) {
  */
 export function parseWeatherCsv(text, opts = {}) {
   const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
-  if (!lines.length) throw new Error('CSV boş');
+  if (!lines.length) throw new Error(t('CSV boş'));
   const sep = detectSep(lines);
   const dc = sep === ';' || sep === '\t' ? lines.slice(1, 30).some((l) => /\d,\d/.test(l)) : false;
   const split = (l) => l.split(sep).map((s) => s.trim().replace(/^"(.*)"$/, '$1'));
@@ -263,9 +264,9 @@ export function parseWeatherCsv(text, opts = {}) {
     const isHead = c.length >= 1 && c.some((v) => /[a-zçğıöşü]/i.test(v)) && !c.slice(1).some((v) => Number.isFinite(fnum(v, dc)) && v !== '');
     if (isHead) { hi = i; break; }
   }
-  if (hi < 0) throw new Error('CSV başlık satırı bulunamadı (sütun adları gerekli: ör. time, ghi, dni, dhi, temp_air)');
+  if (hi < 0) throw new Error(t('CSV başlık satırı bulunamadı (sütun adları gerekli: ör. time, ghi, dni, dhi, temp_air)'));
   const head = split(lines[hi]);
-  if (head.some((h) => /^G\(i\)$|^Gb\(i\)$/.test(h))) throw new Error('Dosya eğik düzlem (G(i)) ışınımı içeriyor; yatay düzlem GHI (ve varsa DNI/DHI) gerekli');
+  if (head.some((h) => /^G\(i\)$|^Gb\(i\)$/.test(h))) throw new Error(t('Dosya eğik düzlem (G(i)) ışınımı içeriyor; yatay düzlem GHI (ve varsa DNI/DHI) gerekli'));
   const keys = head.map(keyOf);
   const col = {};
   for (const [k, al] of Object.entries(CSV_ALIASES)) {
@@ -278,8 +279,8 @@ export function parseWeatherCsv(text, opts = {}) {
   const rows = [];
   for (let i = hi + 1; i < lines.length; i++) { const c = split(lines[i]); if (c.length >= 1 && c.some((v) => v !== '')) rows.push(c); }
   const n = rows.length;
-  if (!n) throw new Error('CSV veri satırı yok');
-  const w = { source: 'csv', meta: { name: opts.name || 'Kullanıcı CSV iklim verisi', lat: +opts.lat, lon: +opts.lon, elev: Number.isFinite(+opts.elev) ? +opts.elev : null, tz, format: 'CSV', columns: Object.fromEntries(Object.entries(col).map(([k, j]) => [k, head[j]])) }, n, stepMin: 60, stamp, t: new Float64Array(n), warnings: [] };
+  if (!n) throw new Error(t('CSV veri satırı yok'));
+  const w = { source: 'csv', meta: { name: opts.name || t('Kullanıcı CSV iklim verisi'), lat: +opts.lat, lon: +opts.lon, elev: Number.isFinite(+opts.elev) ? +opts.elev : null, tz, format: 'CSV', columns: Object.fromEntries(Object.entries(col).map(([k, j]) => [k, head[j]])) }, n, stepMin: 60, stamp, t: new Float64Array(n), warnings: [] };
   for (const k of COLS) w[k] = blank(n);
   // zaman
   if (col.time != null || col.date != null) {
@@ -299,18 +300,18 @@ export function parseWeatherCsv(text, opts = {}) {
         if (col.hour != null) {
           const raw = c[col.hour], h = parseClock(raw);
           if (Number.isFinite(h)) ms += h * HOUR;
-          else if (String(raw ?? '').trim() !== '') throw new Error(`CSV satır ${hi + 2 + i}: saat okunamadı: "${raw}" (sayı ya da SS:DD bekleniyor)`);
+          else if (String(raw ?? '').trim() !== '') throw new Error(t('CSV satır {v}: saat okunamadı: "{raw}" (sayı ya da SS:DD bekleniyor)', { v: hi + 2 + i, raw }));
         }
       }
-      if (!Number.isFinite(ms)) throw new Error(`CSV satır ${hi + 2 + i}: zaman okunamadı: "${what}"`);
+      if (!Number.isFinite(ms)) throw new Error(t('CSV satır {v}: zaman okunamadı: "{what}"', { v: hi + 2 + i, what }));
       w.t[i] = ms;
     }
     // zaman damgaları kesin artan olmalı: yinelenen / geri giden damga sessizce yanlış güneş konumu üretir
     let bad = 0, first = -1;
     for (let i = 1; i < n; i++) if (!(w.t[i] > w.t[i - 1])) { bad++; if (first < 0) first = i; }
     if (bad) {
-      const msg = `CSV satır ${hi + 2 + first}: zaman damgası öncekinden büyük değil (${bad} satırda yinelenen ya da geri giden zaman)`;
-      if (bad * 2 >= n - 1) throw new Error(`${msg} — tarih/saat sütunları doğru okunamıyor`);
+      const msg = t('CSV satır {v}: zaman damgası öncekinden büyük değil ({bad} satırda yinelenen ya da geri giden zaman)', { v: hi + 2 + first, bad });
+      if (bad * 2 >= n - 1) throw new Error(t('{msg} — tarih/saat sütunları doğru okunamıyor', { msg }));
       w.warnings.push(msg);
     }
     if (n > 1) {
@@ -326,7 +327,7 @@ export function parseWeatherCsv(text, opts = {}) {
     w.stepMin = Number.isFinite(+opts.stepMin) && +opts.stepMin > 0 ? +opts.stepMin : 60;
     const t0 = Date.UTC(year, 0, 1) - tz * HOUR;
     for (let i = 0; i < n; i++) w.t[i] = t0 + i * w.stepMin * MIN;
-    w.warnings.push(`Zaman sütunu yok: ${year} yılı 1 Ocak 00:00'dan (UTC${tz >= 0 ? '+' : ''}${tz}) ${w.stepMin} dk adımla ardışık kabul edildi`);
+    w.warnings.push(t('Zaman sütunu yok: {year} yılı 1 Ocak 00:00\'dan (UTC{v}{tz}) {stepMin} dk adımla ardışık kabul edildi', { year, v: tz >= 0 ? '+' : '', tz, stepMin: w.stepMin }));
   }
   const shift = stamp === 'start' ? w.stepMin / 2 : stamp === 'end' ? -w.stepMin / 2 : 0;
   if (shift) for (let i = 0; i < n; i++) w.t[i] += shift * MIN;
@@ -341,7 +342,7 @@ export function parseWeatherCsv(text, opts = {}) {
   if (col.pressure != null) { const p = w.pressure; let s = 0, c = 0; for (let i = 0; i < n; i++) if (Number.isFinite(p[i])) { s += p[i]; c++; } if (c && s / c > 20000) for (let i = 0; i < n; i++) p[i] /= 100; }
   // albedo yüzde verilmişse
   if (col.albedo != null) { const a = w.albedo; let mx = 0; for (let i = 0; i < n; i++) if (a[i] > mx) mx = a[i]; if (mx > 1.5) for (let i = 0; i < n; i++) a[i] /= 100; }
-  if (!Number.isFinite(w.meta.lat) || !Number.isFinite(w.meta.lon)) w.warnings.push('Enlem/boylam verilmedi — transpozisyondan önce girilmeli');
+  if (!Number.isFinite(w.meta.lat) || !Number.isFinite(w.meta.lon)) w.warnings.push(t('Enlem/boylam verilmedi — transpozisyondan önce girilmeli'));
   if (col.time == null && col.date == null) w.meta.year = Number.isFinite(+opts.year) ? +opts.year : 2023;
   return finish(w);
 }
@@ -421,10 +422,10 @@ export function packWeather(w) {
 
 /** packWeather tersi */
 export function unpackWeather(o) {
-  if (!o || o.v !== 1 || !Number.isFinite(o.n)) throw new Error('Saklanan iklim verisi okunamadı');
-  const n = o.n, t = new Float64Array(n), step = (o.stepMin || 60) * MIN;
-  for (let i = 0; i < n; i++) t[i] = o.t ? o.t0 + o.t[i] * MIN : o.t0 + i * step;
-  const w = { source: o.source, meta: { ...(o.meta || {}) }, n, stepMin: o.stepMin || 60, stamp: o.stamp, t, warnings: [...(o.warnings || [])] };
+  if (!o || o.v !== 1 || !Number.isFinite(o.n)) throw new Error(t('Saklanan iklim verisi okunamadı'));
+  const n = o.n, ts = new Float64Array(n), step = (o.stepMin || 60) * MIN;
+  for (let i = 0; i < n; i++) ts[i] = o.t ? o.t0 + o.t[i] * MIN : o.t0 + i * step;
+  const w = { source: o.source, meta: { ...(o.meta || {}) }, n, stepMin: o.stepMin || 60, stamp: o.stamp, t: ts, warnings: [...(o.warnings || [])] };
   for (const k of COLS) {
     const a = o.cols?.[k], sc = k === 'albedo' ? 1000 : 10;
     const f = blank(n);

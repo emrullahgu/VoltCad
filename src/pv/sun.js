@@ -15,6 +15,7 @@
 // Kurallar: enlem kuzey +, boylam DOĞU + (derece). Azimut kuzeyden saat yönünde (K = 0°, D = 90°, G = 180°, B = 270°).
 // Zaman: UTC milisaniye (Date ya da sayı) ya da {year, month, day, hour, minute, second, tz} (tz = UTC'ye göre saat farkı,
 // İstanbul +3). ΔT (TT − UT ≈ 69 s) ihmal edilir: güneş boylamında < 0,001° etki.
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const mod = (x, m) => ((x % m) + m) % m;
@@ -31,16 +32,16 @@ export function julianDayFromParts(year, month, day, hour = 0, minute = 0, secon
 export const julianDayFromMs = (ms) => ms / 86400000 + 2440587.5;
 
 /** Zaman girdisi → Julian günü (UT) */
-export function toJulianDay(t) {
-  if (t instanceof Date) return julianDayFromMs(t.getTime());
-  if (typeof t === 'number') return julianDayFromMs(t);
-  if (t && typeof t === 'object' && Number.isFinite(t.jd)) return +t.jd;
-  if (t && typeof t === 'object') {
-    const { year, month = 1, day = 1, hour = 0, minute = 0, second = 0, tz = 0 } = t;
-    if (!Number.isFinite(+year)) throw new Error('Yıl eksik');
+export function toJulianDay(tm) {
+  if (tm instanceof Date) return julianDayFromMs(tm.getTime());
+  if (typeof tm === 'number') return julianDayFromMs(tm);
+  if (tm && typeof tm === 'object' && Number.isFinite(tm.jd)) return +tm.jd;
+  if (tm && typeof tm === 'object') {
+    const { year, month = 1, day = 1, hour = 0, minute = 0, second = 0, tz = 0 } = tm;
+    if (!Number.isFinite(+year)) throw new Error(t('Yıl eksik'));
     return julianDayFromParts(+year, +month, +day, +hour - +tz, +minute, +second);
   }
-  throw new Error('Geçersiz zaman girdisi');
+  throw new Error(t('Geçersiz zaman girdisi'));
 }
 
 /** Gök koordinatları (Meeus böl. 25, düşük doğruluk) — derece */

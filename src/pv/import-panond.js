@@ -6,6 +6,7 @@
 // dosyaları okunmaz (açık hata). Dosyadaki veri kullanıcının kendi verisidir; VoltCAD bu dosyalardan veritabanı dağıtmaz.
 // Çıktı: src/catalog.js kayıt biçimi (kind PV_MODULE / PV_INVERTER, pv alanı: src/pv/schema.js).
 // Belge: docs/features/pvstrings.md
+import { t } from '../i18n.js';
 
 /** Dosya içeriği → metin (UTF-8; geçersizse Windows-1252) */
 export function decodePvText(data) {
@@ -55,22 +56,22 @@ export function parsePvObjects(text) {
       let i = stack.length;
       while (i > 1 && ind[i - 1].body != null && ind[i - 1].body > ind[i - 1].open && indent <= ind[i - 1].open) i--;
       if (i < stack.length) {
-        warnings.push(`satır ${ln + 1}: kapanmamış alt nesne ("End of PVObject" satırı eksik) — girintiye göre kapatıldı`);
+        warnings.push(t('satır {v}: kapanmamış alt nesne ("End of PVObject" satırı eksik) — girintiye göre kapatıldı', { v: ln + 1 }));
         closeTo(i);
       }
     }
     if (end) {
       if (stack.length > 1 && end[1] && endMatches(root, end[1])) {
-        warnings.push('kapanmamış alt nesne(ler): "End of PVObject" satırı eksik');
+        warnings.push(t('kapanmamış alt nesne(ler): "End of PVObject" satırı eksik'));
         closeTo(1);
       } else if (stack.length > 1) {
         // eşleşen nesneyi yığında ara (eksik "End of" satırlarını tolere et)
         let i = stack.length - 1;
         if (end[1]) while (i > 1 && !endMatches(stack[i], end[1])) i--;
         if (end[1] && !endMatches(stack[i], end[1])) {
-          warnings.push(`satır ${ln + 1}: eşleşmeyen "End of PVObject ${end[1]}"`);
+          warnings.push(t('satır {v}: eşleşmeyen "End of PVObject {v2}"', { v: ln + 1, v2: end[1] }));
           i = stack.length - 1; // eşleşme yok: yalnız en içteki nesne kapanır
-        } else if (i < stack.length - 1) warnings.push(`satır ${ln + 1}: kapanmamış alt nesne ("End of PVObject" satırı eksik)`);
+        } else if (i < stack.length - 1) warnings.push(t('satır {v}: kapanmamış alt nesne ("End of PVObject" satırı eksik)', { v: ln + 1 }));
         closeTo(Math.max(1, i));
       }
       continue;
@@ -93,9 +94,9 @@ export function parsePvObjects(text) {
     const cur = stack[stack.length - 1];
     const lk = key.toLowerCase();
     if (!(lk in cur.props)) { cur.props[lk] = val; cur.keys[lk] = key; }
-    if (++n > 200000) { warnings.push('çok uzun dosya: ilk 200000 satır okundu'); break; }
+    if (++n > 200000) { warnings.push(t('çok uzun dosya: ilk 200000 satır okundu')); break; }
   }
-  if (stack.length > 1) warnings.push('kapanmamış nesne(ler): "End of PVObject" satırı eksik');
+  if (stack.length > 1) warnings.push(t('kapanmamış nesne(ler): "End of PVObject" satırı eksik'));
   return { root, warnings };
 }
 
@@ -138,7 +139,7 @@ const TECH = { mtsimono: 'mono-Si', mtsipoly: 'poli-Si', mtsimc: 'poli-Si', mtcd
 function header(text, kind) {
   const errors = [];
   if (looksBinary(text)) {
-    errors.push(`${kind} dosyası ikili (eski sürüm) biçimde görünüyor — yalnız metin "anahtar=değer" biçimi okunur; dosyayı yazılımın yeni sürümünde metin olarak dışa aktarın`);
+    errors.push(t('{kind} dosyası ikili (eski sürüm) biçimde görünüyor — yalnız metin "anahtar=değer" biçimi okunur; dosyayı yazılımın yeni sürümünde metin olarak dışa aktarın', { kind }));
     return { errors };
   }
   const { root, warnings } = parsePvObjects(text);
@@ -155,7 +156,7 @@ function commercial(root) {
   };
 }
 function baseRecord(kind, com, fileName, prefix) {
-  const desc = [com.manufacturer, com.model].filter(Boolean).join(' ') || (kind === 'PV_MODULE' ? 'FV modülü' : 'FV eviricisi');
+  const desc = [com.manufacturer, com.model].filter(Boolean).join(' ') || (kind === 'PV_MODULE' ? t('FV modülü') : t('FV eviricisi'));
   const id = ['user', prefix, slugPart(com.manufacturer), slugPart(com.model) || slugPart(fileName) || 'kayit'].filter(Boolean).join('-').replace(/-{2,}/g, '-').slice(0, 120);
   const mech = {};
   // boyutlar dosyada metre; katalogda mm
@@ -184,14 +185,14 @@ export function readPan(data, { fileName = '' } = {}) {
   if (hd.errors.length) return { record: null, errors: hd.errors, warnings: [], raw: null };
   const { root } = hd;
   const warnings = [...hd.warnings], errors = [];
-  if (root.type && !/module/i.test(root.type)) warnings.push(`kök nesne "${root.type}" (pvModule bekleniyordu)`);
+  if (root.type && !/module/i.test(root.type)) warnings.push(t('kök nesne "{type}" (pvModule bekleniyordu)', { type: root.type }));
   const N = [root];
   const pv = {
     Pmax_W: pickNum(N, ['PNom', 'Pmax', 'PNomSTC']),
     Voc_V: pickNum(N, ['Voc']), Isc_A: pickNum(N, ['Isc']), Vmp_V: pickNum(N, ['Vmp', 'Vmpp']), Imp_A: pickNum(N, ['Imp', 'Impp']),
   };
-  if (!(pv.Pmax_W > 0) && pv.Vmp_V > 0 && pv.Imp_A > 0) { pv.Pmax_W = r4(pv.Vmp_V * pv.Imp_A); warnings.push('PNom yok: Pmax = Vmp·Imp alındı'); }
-  for (const [k, l] of [['Pmax_W', 'PNom'], ['Voc_V', 'Voc'], ['Isc_A', 'Isc'], ['Vmp_V', 'Vmp'], ['Imp_A', 'Imp']]) if (!(pv[k] > 0)) errors.push(`zorunlu STC değeri eksik ya da geçersiz: ${l}`);
+  if (!(pv.Pmax_W > 0) && pv.Vmp_V > 0 && pv.Imp_A > 0) { pv.Pmax_W = r4(pv.Vmp_V * pv.Imp_A); warnings.push(t('PNom yok: Pmax = Vmp·Imp alındı')); }
+  for (const [k, l] of [['Pmax_W', 'PNom'], ['Voc_V', 'Voc'], ['Isc_A', 'Isc'], ['Vmp_V', 'Vmp'], ['Imp_A', 'Imp']]) if (!(pv[k] > 0)) errors.push(t('zorunlu STC değeri eksik ya da geçersiz: {l}', { l }));
   const tolUp = pickNum(N, ['PNomTolUp', 'PNomTolPlus']), tolLow = pickNum(N, ['PNomTolLow', 'PNomTolMinus']);
   if (tolUp != null) pv.tolPlus_pct = Math.abs(tolUp);
   if (tolLow != null) pv.tolMinus_pct = Math.abs(tolLow);
@@ -199,7 +200,7 @@ export function readPan(data, { fileName = '' } = {}) {
   if (muIsc != null && pv.Isc_A > 0) pv.alphaIsc_pct = r4(muIsc / (10 * pv.Isc_A));
   const muVoc = pickNum(N, ['muVocSpec', 'muVoc']);
   if (muVoc != null && pv.Voc_V > 0) pv.betaVoc_pct = r4(muVoc / (10 * pv.Voc_V));
-  else warnings.push('muVocSpec (Voc sıcaklık katsayısı) yok — kayıtta elle girin');
+  else warnings.push(t('muVocSpec (Voc sıcaklık katsayısı) yok — kayıtta elle girin'));
   const muP = pickNum(N, ['muPmpReq', 'muPmp', 'muPmpp']);
   if (muP != null) pv.gammaPmp_pct = muP;
   const noct = pickNum(N, ['NOCT', 'TNOCT', 'TempNOCT']);
@@ -213,12 +214,12 @@ export function readPan(data, { fileName = '' } = {}) {
   if (ncp > 0) pv.cellsParallel = Math.round(ncp);
   if (nd != null && nd >= 0) pv.bypassDiodes = Math.round(nd);
   const viec = pickNum(N, ['VMaxIEC', 'VMax']), vul = pickNum(N, ['VMaxUL']);
-  if (viec > 0) pv.VsysMax_V = viec; else if (vul > 0) { pv.VsysMax_V = vul; warnings.push('VMaxIEC yok: en yüksek sistem gerilimi VMaxUL alındı'); }
+  if (viec > 0) pv.VsysMax_V = viec; else if (vul > 0) { pv.VsysMax_V = vul; warnings.push(t('VMaxIEC yok: en yüksek sistem gerilimi VMaxUL alındı')); }
   if (vul > 0) pv.VsysMaxUL_V = vul;
-  if (!(pv.VsysMax_V > 0)) warnings.push('en yüksek sistem gerilimi (VMaxIEC) yok — kayıtta elle girin');
+  if (!(pv.VsysMax_V > 0)) warnings.push(t('en yüksek sistem gerilimi (VMaxIEC) yok — kayıtta elle girin'));
   const fuse = pickNum(N, ['IMaxFuse', 'MaxSeriesFuse', 'IFuseMax', 'FuseRating', 'ISeriesFuse', 'IMaxOCPR']);
   if (fuse > 0) pv.ImaxOCPR_A = fuse;
-  else warnings.push('en büyük seri sigorta değeri (I_MOD_MAX_OCPR) dosyada yok — modül veri sayfasından elle girin');
+  else warnings.push(t('en büyük seri sigorta değeri (I_MOD_MAX_OCPR) dosyada yok — modül veri sayfasından elle girin'));
   const bif = pickNum(N, ['BifacialityFactor', 'Bifaciality']);
   if (bif != null && bif > 0 && bif <= 1) pv.bifaciality = bif;
   const com = commercial(root);
@@ -251,7 +252,7 @@ export function readOnd(data, { fileName = '' } = {}) {
   if (hd.errors.length) return { record: null, errors: hd.errors, warnings: [], raw: null };
   const { root } = hd;
   const warnings = [...hd.warnings], errors = [];
-  if (root.type && !/inverter/i.test(root.type)) warnings.push(`kök nesne "${root.type}" (pvGInverter bekleniyordu)`);
+  if (root.type && !/inverter/i.test(root.type)) warnings.push(t('kök nesne "{type}" (pvGInverter bekleniyordu)', { type: root.type }));
   const conv = childOf(root, 'Converter') || childOf(root, 'pvConverter');
   const N = [conv, root];
   const kw = (aliases) => { const v = pickNum(N, aliases); return v == null ? null : r4(v * 1000); };
@@ -268,21 +269,21 @@ export function readOnd(data, { fileName = '' } = {}) {
   if (vnomdc > 0) pv.Vdc_nom_V = vnomdc;
   const nmppt = pickNum(N, ['NbMPPT', 'NMPPT', 'NbMppt']);
   pv.nMppt = nmppt >= 1 ? Math.round(nmppt) : 1;
-  if (!(nmppt >= 1)) warnings.push('NbMPPT yok: 1 MPPT kabul edildi');
+  if (!(nmppt >= 1)) warnings.push(t('NbMPPT yok: 1 MPPT kabul edildi'));
   const nin = pickNum(N, ['NbInputs', 'NInputs']);
   if (nin >= 1) pv.inputsPerMppt = Math.max(1, Math.floor(nin / pv.nMppt));
   const imMppt = pickNum(N, ['IMaxMPPT', 'IMaxDCMPPT', 'IMaxPerMPPT', 'IMaxInput']);
   const imTot = pickNum(N, ['IMaxDC']);
   if (imMppt > 0) pv.Imax_mppt_A = imMppt;
-  else if (imTot > 0) { pv.Imax_mppt_A = r4(imTot / pv.nMppt); if (pv.nMppt > 1) warnings.push(`MPPT başına akım yok: IMaxDC ${imTot} A / ${pv.nMppt} MPPT = ${pv.Imax_mppt_A} A eşit dağılım kabul edildi`); }
-  else warnings.push('en büyük DC giriş akımı (IMaxDC) yok — kayıtta elle girin');
+  else if (imTot > 0) { pv.Imax_mppt_A = r4(imTot / pv.nMppt); if (pv.nMppt > 1) warnings.push(t('MPPT başına akım yok: IMaxDC {imTot} A / {nMppt} MPPT = {Imax_mppt_A} A eşit dağılım kabul edildi', { imTot, nMppt: pv.nMppt, Imax_mppt_A: pv.Imax_mppt_A })); }
+  else warnings.push(t('en büyük DC giriş akımı (IMaxDC) yok — kayıtta elle girin'));
   const iscMppt = pickNum(N, ['IscMaxMPPT', 'ISCMaxMPPT', 'IscMaxPerMPPT', 'IscMaxInput']);
   const iscTot = pickNum(N, ['IscMaxDC', 'ISCMaxDC', 'IMaxSC']);
   if (iscMppt > 0) pv.Isc_max_mppt_A = iscMppt;
-  else if (iscTot > 0) { pv.Isc_max_mppt_A = r4(iscTot / pv.nMppt); if (pv.nMppt > 1) warnings.push('MPPT başına kısa devre akımı yok: toplam değer eşit dağıtıldı'); }
+  else if (iscTot > 0) { pv.Isc_max_mppt_A = r4(iscTot / pv.nMppt); if (pv.nMppt > 1) warnings.push(t('MPPT başına kısa devre akımı yok: toplam değer eşit dağıtıldı')); }
   const pdcMax = kw(['PMaxDC']), pdcNom = kw(['PNomDC']);
   if (pdcMax > 0) pv.Pdc_max_W = pdcMax;
-  else if (pdcNom > 0) { pv.Pdc_max_W = pdcNom; warnings.push('PMaxDC yok: en büyük DC güç PNomDC alındı'); }
+  else if (pdcNom > 0) { pv.Pdc_max_W = pdcNom; warnings.push(t('PMaxDC yok: en büyük DC güç PNomDC alındı')); }
   const pmax = kw(['PMaxOUT', 'PMaxAC']);
   if (pmax > 0) pv.Pac_max_W = pmax;
   const vac = pickNum(N, ['VOutConv', 'VNomAC']);
@@ -312,8 +313,8 @@ export function readOnd(data, { fileName = '' } = {}) {
     const withV = curves.filter((c) => c.V > 0);
     if (withV.length > 1) pv.effCurves = withV;
   } else if (single.length) pv.effCurve = single;
-  for (const [k, l] of [['Vdc_max_V', 'VAbsMax'], ['Vmppt_min_V', 'VMppMin'], ['Vmppt_max_V', 'VMPPMax'], ['Pac_nom_W', 'PNomConv']]) if (!(pv[k] > 0)) errors.push(`zorunlu evirici değeri eksik ya da geçersiz: ${l}`);
-  if (!pv.Isc_max_mppt_A) warnings.push('MPPT başına en büyük kısa devre akımı dosyada yok — veri sayfasından elle girin (yoksa Isc denetimi giriş akımıyla yapılır)');
+  for (const [k, l] of [['Vdc_max_V', 'VAbsMax'], ['Vmppt_min_V', 'VMppMin'], ['Vmppt_max_V', 'VMPPMax'], ['Pac_nom_W', 'PNomConv']]) if (!(pv[k] > 0)) errors.push(t('zorunlu evirici değeri eksik ya da geçersiz: {l}', { l }));
+  if (!pv.Isc_max_mppt_A) warnings.push(t('MPPT başına en büyük kısa devre akımı dosyada yok — veri sayfasından elle girin (yoksa Isc denetimi giriş akımıyla yapılır)'));
   for (const k of Object.keys(pv)) if (pv[k] == null) delete pv[k];
   const com = commercial(root);
   const rec = baseRecord('PV_INVERTER', com, fileName, 'inv');
@@ -329,5 +330,5 @@ export function readPanOnd(data, { fileName = '' } = {}) {
   const text = decodePvText(data);
   if (/PVObject_\s*=\s*pv\w*Inverter/i.test(text)) return { type: 'inverter', ...readOnd(text, { fileName }) };
   if (/PVObject_\s*=\s*pvModule/i.test(text)) return { type: 'module', ...readPan(text, { fileName }) };
-  return { type: null, record: null, errors: ['PAN / OND dosyası tanınmadı (PVObject_=pvModule ya da pvGInverter bekleniyordu)'], warnings: [], raw: null };
+  return { type: null, record: null, errors: [t('PAN / OND dosyası tanınmadı (PVObject_=pvModule ya da pvGInverter bekleniyordu)')], warnings: [], raw: null };
 }

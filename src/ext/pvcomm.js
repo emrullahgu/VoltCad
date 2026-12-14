@@ -23,6 +23,7 @@ import {
 } from '../pv/commissioning.js';
 import { analyzePvElec, normalizeElec } from '../pv/elecdesign.js';
 import { EARTHING } from '../pv/dcprotect.js';
+import { t as tUi } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { registerPvCommPack, PV_COMM_PACK } from '../rules/pvcomm.js';
 import { parseVform, composeBook, bookPdf, buildReport, reportsXlsx } from '../reports.js';
 import { fieldEnv } from '../fields.js';
@@ -229,7 +230,7 @@ function earthView() {
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     secT('Tasarım');
     add('STRING tasarımı', designPicker(h, d, (id) => { curId = id; build(); }));
-    add('Dizi topraklaması (GESDC)', h('span', {}, `${EARTHING[ec.earthing] || ec.earthing} · AC ${ec.ac.sys} · bağlantı ${ec.ac.connection} `,
+    add('Dizi topraklaması (GESDC)', h('span', {}, `${EARTHING[ec.earthing] ? tUi(EARTHING[ec.earthing]) : ec.earthing} · AC ${ec.ac.sys} · bağlantı ${ec.ac.connection} `,
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESDC') }, 'GESDC')));
     secT('Çerçeve ve taşıyıcı yapı');
     add('Modül koruma sınıfı', sel(c, 'moduleClass', Object.entries(MODULE_CLASSES)), 'Modül veri sayfası (IEC 61730-1 koruma sınıfı)');

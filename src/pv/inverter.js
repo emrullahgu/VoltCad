@@ -12,10 +12,11 @@
 // "kırpma"), MPPT gerilim penceresi (Vmppt_min … Vmppt_max) ve gece tüketimi. Bu modül hiçbir üreticinin verisini içermez.
 import { decodePvText, parsePvObjects, childOf, pvNum } from './import-panond.js';
 
+import { t } from '../i18n.js';
 export const ETA_REF_PVWATTS = 0.9637;
 /** Başlama eşiği akıl sınırı (Pac_nom oranı) */
 export const PTH_MAX_FRAC = 0.1;
-export const INV_MODELS = Object.freeze({ curve: 'Verim eğrisi (OND / katalog)', pvwatts: 'PVWatts (Dobos 2014)', flat: 'Sabit verim (Avrupa)' });
+export const INV_MODELS = Object.freeze({ curve: t('Verim eğrisi (OND / katalog)'), pvwatts: 'PVWatts (Dobos 2014)', flat: t('Sabit verim (Avrupa)') });
 
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const clampPts = (pts) => (Array.isArray(pts) ? pts.map((p) => [numv(p?.[0]), numv(p?.[1])]).filter((p) => p[0] > 0 && p[1] > 0 && p[1] <= 100).sort((a, b) => a[0] - b[0]) : []);
@@ -82,14 +83,14 @@ export function ondExtras(data) {
 export function makeInverterModel(inv = {}, o = {}) {
   const notes = [];
   const Pac_nom = numv(inv.Pac_nom_W);
-  if (!(Pac_nom > 0)) throw new Error('Evirici AC anma gücü (Pac_nom) yok');
+  if (!(Pac_nom > 0)) throw new Error(t('Evirici AC anma gücü (Pac_nom) yok'));
   const Pac_max = numv(o.Pac_max_W) ?? numv(inv.Pac_max_W) ?? Pac_nom;
   const Pdc_max = numv(o.Pdc_max_W) ?? numv(inv.Pdc_max_W) ?? null;
   let Pth = Math.max(0, numv(o.Pthresh_W) ?? numv(inv.Pthresh_W) ?? 0);
   // akıl denetimi: başlama eşiği olağan olarak Pac_nom'un %1'inden küçüktür; %10'u aşan değer büyük olasılıkla birim
   // hatasıdır (kW ↔ W) ve eviriciyi hiç çalıştırmaz — yok sayılır, not düşülür
   if (Pth > PTH_MAX_FRAC * Pac_nom) {
-    notes.push(`Başlama eşiği ${Pth} W, AC anma gücünün %${(100 * PTH_MAX_FRAC).toFixed(0)}'unu aşıyor (birim hatası?) — eşik yok sayıldı`);
+    notes.push(t('Başlama eşiği {Pth} W, AC anma gücünün %{v}\'unu aşıyor (birim hatası?) — eşik yok sayıldı', { Pth, v: (100 * PTH_MAX_FRAC).toFixed(0) }));
     Pth = 0;
   }
   const night = Math.max(0, numv(o.nightLoss_W) ?? numv(inv.nightLoss_W) ?? 0);
@@ -100,12 +101,12 @@ export function makeInverterModel(inv = {}, o = {}) {
   let multi = Array.isArray(inv.effCurves) ? inv.effCurves.map((c) => ({ V: numv(c?.V), pts: clampPts(c?.points) })).filter((c) => c.V > 0 && c.pts.length >= 2).sort((a, b) => a.V - b.V) : [];
   if (type === 'curve' && single.length < 2 && !multi.length) {
     type = etaEuro || etaMax ? 'flat' : 'pvwatts';
-    notes.push(`Evirici verim eğrisi yok — ${type === 'flat' ? `sabit verim %${etaEuro ?? etaMax}` : 'PVWatts modeli (η_nom 0,96)'} kullanıldı`);
+    notes.push(t('Evirici verim eğrisi yok — {v} kullanıldı', { v: type === 'flat' ? t('sabit verim %{etaEuro}', { etaEuro: etaEuro ?? etaMax }) : t('PVWatts modeli (η_nom 0,96)') }));
   }
   let acOf;
   if (type === 'curve') {
     if (multi.length > 1) {
-      notes.push(`Verim eğrisi gerilime göre (${multi.map((c) => `${c.V} V`).join(', ')})`);
+      notes.push(t('Verim eğrisi gerilime göre ({v})', { v: multi.map((c) => `${c.V} V`).join(', ') }));
       acOf = (p, v) => {
         if (!(v > 0) || v <= multi[0].V) return curveAc(multi[0].pts, p);
         const last = multi[multi.length - 1];

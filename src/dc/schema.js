@@ -8,9 +8,10 @@
 // Vend_V / Vfloat_V HÜCRE başına. discharge: [[t_dk, I_A]] — Vend_V'ye kadar sabit akım (birim başına);
 // power: [[t_dk, W]] — Vend_V'ye kadar sabit güç, HÜCRE başına (KGK özerkliği).
 import { CHEM_KEYS } from './battery.js';
+import { t, numLocale } from '../i18n.js';
 
 export const DC_KINDS = ['BATTERY', 'RECTIFIER'];
-export const DC_KIND_LABEL = { BATTERY: 'Akü (hücre / blok)', RECTIFIER: 'Doğrultucu / akü şarj cihazı' };
+export const DC_KIND_LABEL = { BATTERY: t('Akü (hücre / blok)'), RECTIFIER: t('Doğrultucu / akü şarj cihazı') };
 
 const pos = { type: 'number', exclusiveMinimum: 0 };
 const nn0 = { type: 'number', minimum: 0 };
@@ -95,40 +96,40 @@ export function checkDc(rec, validateSchema) {
   const w = (p, msg) => warnings.push({ path: `/dc${p}`, msg });
   const dc = rec?.dc;
   if (!DC_KINDS.includes(rec?.kind)) {
-    if (dc != null && typeof dc === 'object') w('', 'DC verisi yalnız BATTERY / RECTIFIER türünde kullanılır (korunur)');
+    if (dc != null && typeof dc === 'object') w('', t('DC verisi yalnız BATTERY / RECTIFIER türünde kullanılır (korunur)'));
     return { errors, warnings };
   }
-  if (!dc || typeof dc !== 'object' || Array.isArray(dc)) { e('', `${DC_KIND_LABEL[rec.kind]} için DC verisi (dc) gerekli`); return { errors, warnings }; }
+  if (!dc || typeof dc !== 'object' || Array.isArray(dc)) { e('', t('{DC_KIND_LABEL} için DC verisi (dc) gerekli', { DC_KIND_LABEL: DC_KIND_LABEL[rec.kind] })); return { errors, warnings }; }
   const def = rec.kind === 'BATTERY' ? DC_SCHEMA.$defs.battery : DC_SCHEMA.$defs.rectifier;
   for (const x of validateSchema(dc, def, '/dc')) errors.push(x);
   if (rec.kind === 'BATTERY') {
-    if (dc.Ri_mOhm == null && dc.Isc_A == null) w('/Ri_mOhm', 'iç direnç (Ri) ya da kısa devre akımı (Isc) yok: DC kısa devre hesabı yapılamaz');
+    if (dc.Ri_mOhm == null && dc.Isc_A == null) w('/Ri_mOhm', t('iç direnç (Ri) ya da kısa devre akımı (Isc) yok: DC kısa devre hesabı yapılamaz'));
     if (dc.Ri_mOhm > 0 && dc.Isc_A > 0 && dc.Vnom_V > 0) {
       const ri = (dc.Vnom_V / dc.Isc_A) * 1000;
-      if (Math.abs(ri - dc.Ri_mOhm) > 0.25 * Math.max(ri, dc.Ri_mOhm)) w('/Isc_A', `Ri (${dc.Ri_mOhm} mΩ) ile Unom/Isc (${ri.toFixed(2)} mΩ) uyumsuz`);
+      if (Math.abs(ri - dc.Ri_mOhm) > 0.25 * Math.max(ri, dc.Ri_mOhm)) w('/Isc_A', t('Ri ({Ri_mOhm} mΩ) ile Unom/Isc ({ri} mΩ) uyumsuz', { Ri_mOhm: dc.Ri_mOhm, ri: ri.toFixed(2) }));
     }
-    if (dc.Crt_h == null) w('/Crt_h', 'anma boşalma süresi (C10 / C5 gibi) yok');
-    if (dc.discharge?.length && dc.discharge.length < 2) w('/discharge', 'boşalma tablosu en az iki nokta içermeli');
-    for (const k of ['discharge', 'power']) for (const [i, p] of (dc[k] || []).entries()) if (!(p[0] > 0) || !(p[1] > 0)) { e(`/${k}/${i}`, 'nokta [süre dk > 0, değer > 0] olmalı'); break; }
-    if (dc.Vend_V != null && dc.Vnom_V != null && dc.cells > 0 && dc.Vend_V * dc.cells > dc.Vnom_V) w('/Vend_V', 'Vend hücre başınadır; blok anma geriliminden büyük görünüyor');
+    if (dc.Crt_h == null) w('/Crt_h', t('anma boşalma süresi (C10 / C5 gibi) yok'));
+    if (dc.discharge?.length && dc.discharge.length < 2) w('/discharge', t('boşalma tablosu en az iki nokta içermeli'));
+    for (const k of ['discharge', 'power']) for (const [i, p] of (dc[k] || []).entries()) if (!(p[0] > 0) || !(p[1] > 0)) { e(`/${k}/${i}`, t('nokta [süre dk > 0, değer > 0] olmalı')); break; }
+    if (dc.Vend_V != null && dc.Vnom_V != null && dc.cells > 0 && dc.Vend_V * dc.cells > dc.Vnom_V) w('/Vend_V', t('Vend hücre başınadır; blok anma geriliminden büyük görünüyor'));
   } else {
-    if (dc.Ilim_A != null && dc.Idc_A != null && dc.Ilim_A < dc.Idc_A) w('/Ilim_A', 'akım sınırı anma akımından küçük');
-    if (dc.Uac_V == null) w('/Uac_V', 'AC giriş gerilimi yok: kısa devre katkısı için gerekli');
+    if (dc.Ilim_A != null && dc.Idc_A != null && dc.Ilim_A < dc.Idc_A) w('/Ilim_A', t('akım sınırı anma akımından küçük'));
+    if (dc.Uac_V == null) w('/Uac_V', t('AC giriş gerilimi yok: kısa devre katkısı için gerekli'));
   }
   return { errors, warnings };
 }
 
-const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Katalog listesi / önizleme için kısa özet */
 export function dcSummary(rec) {
   const d = rec?.dc || {};
   if (rec?.kind === 'BATTERY') {
     return [d.chem || '', d.Vnom_V ? `${nf(d.Vnom_V, 1)} V` : '', d.C_Ah ? `${nf(d.C_Ah, 0)} Ah${d.Crt_h ? ` (C${nf(d.Crt_h, 0)})` : ''}` : '',
-      d.Ri_mOhm ? `Ri ${nf(d.Ri_mOhm, 2)} mΩ` : '', d.Isc_A ? `Isc ${nf(d.Isc_A, 0)} A` : '', d.discharge?.length ? 'boşalma tablosu' : ''].filter(Boolean).join(', ');
+      d.Ri_mOhm ? `Ri ${nf(d.Ri_mOhm, 2)} mΩ` : '', d.Isc_A ? `Isc ${nf(d.Isc_A, 0)} A` : '', d.discharge?.length ? t('boşalma tablosu') : ''].filter(Boolean).join(', ');
   }
   if (rec?.kind === 'RECTIFIER') {
-    return [d.Udc_V ? `${nf(d.Udc_V, 0)} V DC` : '', d.Idc_A ? `${nf(d.Idc_A, 0)} A` : '', d.Ilim_A ? `sınır ${nf(d.Ilim_A, 0)} A` : '',
+    return [d.Udc_V ? `${nf(d.Udc_V, 0)} V DC` : '', d.Idc_A ? `${nf(d.Idc_A, 0)} A` : '', d.Ilim_A ? t('sınır {Ilim_A} A', { Ilim_A: nf(d.Ilim_A, 0) }) : '',
       d.Uac_V ? `${nf(d.Uac_V, 0)} V AC${d.phases ? ` ${d.phases}f` : ''}` : '', d.pulses ? `${d.pulses} darbeli` : ''].filter(Boolean).join(', ');
   }
   return '';

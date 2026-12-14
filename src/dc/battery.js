@@ -19,19 +19,20 @@
 //
 //   Hücre sayısı: n = ⌊Umax / Ucell,max⌋ (şarj/eşitleme gerilimi sistemin üst sınırını aşmamalı);
 //   bitiş gerilimi Uend = Umin / n (hücre başına; kimyaya göre alt sınırla karşılaştırılır).
+import { t } from '../i18n.js';
 
 /** Kimya profilleri — TİPİK değerler (üretici verisi değildir; proje/üretici verisiyle değiştirilmelidir) */
 export const CHEMS = {
-  'PbA-V': { label: 'Kurşun-asit, açık tip (vented)', std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.23, Vmax: 2.33, VendMin: 1.75, Vend: 1.81, peukert: 1.25, Href: 8, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 5, IgasBoost: 20 },
-  'PbA-VRLA': { label: 'Kurşun-asit, valf ayarlı (VRLA)', std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.27, Vmax: 2.35, VendMin: 1.75, Vend: 1.80, peukert: 1.2, Href: 10, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 1, IgasBoost: 8 },
+  'PbA-V': { label: t('Kurşun-asit, açık tip (vented)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.23, Vmax: 2.33, VendMin: 1.75, Vend: 1.81, peukert: 1.25, Href: 8, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 5, IgasBoost: 20 },
+  'PbA-VRLA': { label: t('Kurşun-asit, valf ayarlı (VRLA)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.27, Vmax: 2.35, VendMin: 1.75, Vend: 1.80, peukert: 1.2, Href: 10, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 1, IgasBoost: 8 },
   NiCd: { label: 'Nikel-kadmiyum (Ni-Cd)', std: 'IEEE Std 1115', Vnom: 1.2, Vfloat: 1.42, Vmax: 1.55, VendMin: 1.0, Vend: 1.10, peukert: 1.08, Href: 5, AF: 1.25, DM: 1.10, kT: 0.006, IgasFloat: 5, IgasBoost: 50 },
 };
 export const CHEM_KEYS = Object.keys(CHEMS);
 export const BATTERY_REF = {
-  'PbA-V': 'IEEE Std 485 (kurşun-asit) görev çevrimi yöntemi',
-  'PbA-VRLA': 'IEEE Std 485 (kurşun-asit) görev çevrimi yöntemi',
-  NiCd: 'IEEE Std 1115 (Ni-Cd) görev çevrimi yöntemi',
-  note: 'Kt tablosu, sıcaklık çarpanı, tasarım payı ve yaşlanma çarpanı üretici verisi / proje kabulüdür.',
+  'PbA-V': t('IEEE Std 485 (kurşun-asit) görev çevrimi yöntemi'),
+  'PbA-VRLA': t('IEEE Std 485 (kurşun-asit) görev çevrimi yöntemi'),
+  NiCd: t('IEEE Std 1115 (Ni-Cd) görev çevrimi yöntemi'),
+  note: t('Kt tablosu, sıcaklık çarpanı, tasarım payı ve yaşlanma çarpanı üretici verisi / proje kabulüdür.'),
 };
 
 const numOr = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -54,14 +55,14 @@ export function peukertTable(chem = 'PbA-VRLA', C = 100, H = null) {
 export function ktFunction(table, C) {
   const rows = (table || []).map(([t, I]) => [numOr(t), numOr(I)]).filter(([t, I]) => t > 0 && I > 0).sort((a, b) => a[0] - b[0]);
   const warn = new Set();
-  if (rows.length < 2 || !(C > 0)) throw new Error('Kt için en az iki noktalı boşalma tablosu ve anma kapasitesi gerekli');
-  for (let j = 1; j < rows.length; j++) if (rows[j][1] > rows[j - 1][1] + 1e-12) warn.add('Boşalma tablosunda akım süreyle artıyor (tablo denetlenmeli)');
+  if (rows.length < 2 || !(C > 0)) throw new Error(t('Kt için en az iki noktalı boşalma tablosu ve anma kapasitesi gerekli'));
+  for (let j = 1; j < rows.length; j++) if (rows[j][1] > rows[j - 1][1] + 1e-12) warn.add(t('Boşalma tablosunda akım süreyle artıyor (tablo denetlenmeli)'));
   const lt = rows.map((r) => Math.log(r[0])), li = rows.map((r) => Math.log(r[1]));
-  const I = (t) => {
-    const x = Math.log(t);
+  const I = (tm) => {
+    const x = Math.log(tm);
     let j = 0;
-    if (x <= lt[0]) { j = 0; if (x < lt[0] - 1e-12) warn.add(`${t} dk tablonun en kısa süresinden (${rows[0][0]} dk) küçük: uzatıldı`); }
-    else if (x >= lt[lt.length - 1]) { j = lt.length - 2; if (x > lt[lt.length - 1] + 1e-12) warn.add(`${t} dk tablonun en uzun süresinden (${rows[rows.length - 1][0]} dk) büyük: uzatıldı`); }
+    if (x <= lt[0]) { j = 0; if (x < lt[0] - 1e-12) warn.add(t('{t} dk tablonun en kısa süresinden ({rows} dk) küçük: uzatıldı', { t: tm, rows: rows[0][0] })); }
+    else if (x >= lt[lt.length - 1]) { j = lt.length - 2; if (x > lt[lt.length - 1] + 1e-12) warn.add(t('{t} dk tablonun en uzun süresinden ({rows} dk) büyük: uzatıldı', { t: tm, rows: rows[rows.length - 1][0] })); }
     else while (j < lt.length - 2 && x > lt[j + 1]) j++;
     const s = (li[j + 1] - li[j]) / (lt[j + 1] - lt[j]);
     return Math.exp(li[j] + s * (x - lt[j]));
@@ -77,14 +78,14 @@ export function cellCount(p = {}) {
   const ch = CHEMS[p.chem] || CHEMS['PbA-VRLA'];
   const Umax = numOr(p.Umax_V), Umin = numOr(p.Umin_V), Vmax = numOr(p.Vcell_max, ch.Vmax);
   const errors = [], warnings = [];
-  if (!(Umax > 0) || !(Umin > 0) || Umin >= Umax) { errors.push('Sistem gerilim aralığı (Umin < Umax) girilmeli'); return { ok: false, errors, warnings }; }
+  if (!(Umax > 0) || !(Umin > 0) || Umin >= Umax) { errors.push(t('Sistem gerilim aralığı (Umin < Umax) girilmeli')); return { ok: false, errors, warnings }; }
   let n = Math.round(numOr(p.n, 0));
   const auto = !(n > 0);
   if (auto) n = Math.floor(Umax / Vmax + 1e-9);
-  if (!(n > 0)) { errors.push('Hücre sayısı sıfır çıktı'); return { ok: false, errors, warnings }; }
+  if (!(n > 0)) { errors.push(t('Hücre sayısı sıfır çıktı')); return { ok: false, errors, warnings }; }
   const Vend = Umin / n;
-  if (Vend < ch.VendMin - 1e-9) warnings.push(`Hücre başına bitiş gerilimi ${Vend.toFixed(3)} V < ${ch.VendMin} V (${ch.label} tipik alt sınırı): hücre sayısını artırın ya da Umin'i yükseltin`);
-  if (n * Vmax > Umax + 1e-9) warnings.push(`Şarj/eşitleme gerilimi n·Ucell,max = ${(n * Vmax).toFixed(1)} V > Umax = ${Umax} V`);
+  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını artırın ya da Umin\'i yükseltin', { Vend: Vend.toFixed(3), VendMin: ch.VendMin, label: ch.label }));
+  if (n * Vmax > Umax + 1e-9) warnings.push(t('Şarj/eşitleme gerilimi n·Ucell,max = {n} V > Umax = {Umax} V', { n: (n * Vmax).toFixed(1), Umax }));
   return { ok: true, n, Vend, Vfloat_sys: n * ch.Vfloat, Vmax_sys: n * Vmax, Vnom_sys: n * ch.Vnom, auto, errors, warnings };
 }
 
@@ -97,9 +98,9 @@ export function tempFactor({ chem = 'PbA-VRLA', T_C = 25, Tt = null, kT = null }
   if (user > 0) return { Tt: user, src: 'girdi' };
   const ch = CHEMS[chem] || CHEMS['PbA-VRLA'];
   const T = numOr(T_C, 25), k = numOr(kT, ch.kT);
-  if (T >= 25) return { Tt: 1, src: 'T ≥ 25 °C (kazanç alınmaz)' };
+  if (T >= 25) return { Tt: 1, src: t('T ≥ 25 °C (kazanç alınmaz)') };
   const d = 1 - k * (25 - T);
-  return { Tt: d > 0.2 ? 1 / d : 5, src: `tipik katsayı ${(k * 100).toFixed(1)} %/K (kabul)` };
+  return { Tt: d > 0.2 ? 1 / d : 5, src: t('tipik katsayı {k} %/K (kabul)', { k: (k * 100).toFixed(1) }) };
 }
 
 /**
@@ -147,24 +148,24 @@ export function sizeBattery(p = {}) {
   const chem = CHEMS[p.chem] ? p.chem : 'PbA-VRLA';
   const ch = CHEMS[chem];
   const periods = (p.periods || []).filter((x) => x && numOr(x.M) > 0 && numOr(x.A) != null);
-  if (!periods.length) errors.push('Görev çevriminde en az bir periyot (akım, süre > 0) olmalı');
-  if (periods.some((x) => +x.A < 0)) errors.push('Periyot akımları negatif olamaz');
+  if (!periods.length) errors.push(t('Görev çevriminde en az bir periyot (akım, süre > 0) olmalı'));
+  if (periods.some((x) => +x.A < 0)) errors.push(t('Periyot akımları negatif olamaz'));
   let K;
   const userTable = Array.isArray(p.table) && p.table.length >= 2;
   const Cref = numOr(p.Cref_Ah, 100);
   try { K = ktFunction(userTable ? p.table : peukertTable(chem, Cref, p.Href_h), Cref); } catch (e) { errors.push(e.message); }
   if (errors.length) return { ok: false, errors, warnings, chem };
-  if (!userTable) warnings.push('Boşalma tablosu girilmedi: kurgusal tipik Peukert eğrisi kullanıldı (ön boyutlandırma; üretici tablosunu girin)');
+  if (!userTable) warnings.push(t('Boşalma tablosu girilmedi: kurgusal tipik Peukert eğrisi kullanıldı (ön boyutlandırma; üretici tablosunu girin)'));
   const dc = dutyCycleSections(periods, K.kt, p.random || null);
   const T = tempFactor({ chem, T_C: p.T_C, Tt: p.Tt });
   const DM = numOr(p.DM, ch.DM), AF = numOr(p.AF, ch.AF);
-  if (DM < 1) warnings.push('Tasarım payı 1\'den küçük');
-  if (AF < 1) warnings.push('Yaşlanma çarpanı 1\'den küçük');
+  if (DM < 1) warnings.push(t('Tasarım payı 1\'den küçük'));
+  if (AF < 1) warnings.push(t('Yaşlanma çarpanı 1\'den küçük'));
   const C = dc.F * T.Tt * DM * AF;
   for (const w of K.warn) warnings.push(w);
   const sizes = (p.sizes || []).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
   const pick = sizes.find((x) => x >= C - 1e-9) ?? null;
-  if (sizes.length && pick == null) warnings.push(`Listede ${C.toFixed(0)} Ah karşılayan boyut yok: paralel dizi gerekir`);
+  if (sizes.length && pick == null) warnings.push(t('Listede {C} Ah karşılayan boyut yok: paralel dizi gerekir', { C: C.toFixed(0) }));
   const cells = p.Umax_V != null && p.Umin_V != null ? cellCount({ chem, Umax_V: p.Umax_V, Umin_V: p.Umin_V, n: p.n, Vcell_max: p.Vcell_max }) : null;
   if (cells?.warnings) warnings.push(...cells.warnings);
   const totalAh = periods.reduce((s, x) => s + (+x.A * +x.M) / 60, 0) + (p.random ? (+p.random.A || 0) * (+p.random.M || 0) / 60 : 0);

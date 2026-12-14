@@ -28,6 +28,7 @@
 //     anma ölçüleri; tolerans üretici verisidir)
 //   - diğer: (G − cutShrink) × (Y − cutShrink) — kabul, NC.VARSAYIM uyarısı
 // M5 vida için kılavuz matkabı Ø4,2 = d − P (5 − 0,8; ISO 2306 kılavuz matkabı çapları yaklaşımı) — varsayılan tespit deliği.
+import { t, tOut } from '../i18n.js';
 
 export const NC_LAYERS = { cut: 'NC-KESIM', part: 'NC-PARCA', info: 'NC-BILGI', drillPrefix: 'NC-DELIK-' };
 export const NC_COLORS = { cut: 1, part: 8, info: 3, drill: 5 }; // ACI renkleri (DXF 62)
@@ -43,17 +44,17 @@ export const NC_DEFAULTS = Object.freeze({
 
 /** Bulgu kodları (yalnız bilgi; kural paketi değildir) */
 export const NC_CODES = {
-  'NC.SABLON': 'Plakaya vidalanan cihazın katalog delik şablonu (mech.drillPatterns) yok — delik üretilmedi',
-  'NC.VARSAYIM': 'Kapı kesimi katalogdan değil kuraldan türetildi — üretici montaj talimatıyla doğrulayın',
-  'NC.DISARI': 'Delik / kesim parça konturunun dışına taşıyor',
-  'NC.CAKISMA': 'Delikler / kesimler arasında et kalınlığı en küçük değerin altında',
+  'NC.SABLON': t('Plakaya vidalanan cihazın katalog delik şablonu (mech.drillPatterns) yok — delik üretilmedi'),
+  'NC.VARSAYIM': t('Kapı kesimi katalogdan değil kuraldan türetildi — üretici montaj talimatıyla doğrulayın'),
+  'NC.DISARI': t('Delik / kesim parça konturunun dışına taşıyor'),
+  'NC.CAKISMA': t('Delikler / kesimler arasında et kalınlığı en küçük değerin altında'),
 };
 export const NC_REFS = {
-  safety: 'G-code üretilmez (Dalga 3 güvenlik kararı; CAM Dalga 4). DXF imalattan önce denetlenmelidir.',
-  iec61554: 'IEC 61554 (pano tipi ölçü aletleri: ön çerçeve ve pano kesiti anma ölçüleri)',
-  push: 'IEC 60947-5-1 (kumanda devresi cihazları; 22 mm seri montaj deliği yaygın 22,3 mm — üretici verisiyle doğrulanmalı)',
-  tap: 'ISO 2306 (kılavuz matkabı çapları): M5 × 0,8 → Ø4,2 mm',
-  layer: 'Katman adı işlem türünü taşır (NC-KESIM, NC-DELIK-Ø) — SIMARIS/EPLAN araştırması §5.3 P8',
+  safety: t('G-code üretilmez (Dalga 3 güvenlik kararı; CAM Dalga 4). DXF imalattan önce denetlenmelidir.'),
+  iec61554: t('IEC 61554 (pano tipi ölçü aletleri: ön çerçeve ve pano kesiti anma ölçüleri)'),
+  push: t('IEC 60947-5-1 (kumanda devresi cihazları; 22 mm seri montaj deliği yaygın 22,3 mm — üretici verisiyle doğrulanmalı)'),
+  tap: t('ISO 2306 (kılavuz matkabı çapları): M5 × 0,8 → Ø4,2 mm'),
+  layer: t('Katman adı işlem türünü taşır (NC-KESIM, NC-DELIK-Ø) — SIMARIS/EPLAN araştırması §5.3 P8'),
 };
 
 /** IEC 61554 ön çerçeve anma ölçüsü → pano kesiti anma ölçüsü (mm) */
@@ -126,8 +127,8 @@ export function ncModel(VM, { settings = {}, lookup = null, extra = null } = {})
   const warnings = [];
   const warn = (code, message, ref = null) => warnings.push({ code, message, ...(ref ? { ref } : {}) });
   const px = VM.plate.x, py = VM.plate.y;
-  const plate = { face: 'plate', name: 'Montaj plakası', W: VM.plate.W, H: VM.plate.H, holes: [], cuts: [] };
-  const door = { face: 'door', name: 'Kapı', W: VM.enc.W, H: VM.enc.H, holes: [], cuts: [] };
+  const plate = { face: 'plate', name: tOut('Montaj plakası'), W: VM.plate.W, H: VM.plate.H, holes: [], cuts: [] };
+  const door = { face: 'door', name: tOut('Kapı'), W: VM.enc.W, H: VM.enc.H, holes: [], cuts: [] };
   const P = { plate, door };
   const hole = (part, x, y, d, src, ref) => { if (pos(d)) part.holes.push({ x: r3(x), y: r3(y), d: +d, src, ref }); };
   // ray tespit delikleri (ray ekseni)
@@ -161,7 +162,7 @@ export function ncModel(VM, { settings = {}, lookup = null, extra = null } = {})
     if (s.plateDevDefault) {
       const i = Math.min(s.plateDevInset, dv.w / 2, dv.h / 2);
       for (const [x, y] of [[i, i], [dv.w - i, i], [dv.w - i, dv.h - i], [i, dv.h - i]]) hole(plate, dv.x - px + x, dv.y - py + y, s.plateDevHoleD, 'varsayılan', dv.tag);
-      warn('NC.VARSAYIM', `${dv.tag}: katalog delik şablonu yok — köşelerde ${s.plateDevInset} mm içeride 4 × Ø${s.plateDevHoleD} varsayıldı`, dv.tag);
+      warn('NC.VARSAYIM', t('{tag}: katalog delik şablonu yok — köşelerde {plateDevInset} mm içeride 4 × Ø{plateDevHoleD} varsayıldı', { tag: dv.tag, plateDevInset: s.plateDevInset, plateDevHoleD: s.plateDevHoleD }), dv.tag);
     } else warn('NC.SABLON', `${dv.tag}: ${NC_CODES['NC.SABLON']}`, dv.tag);
   }
   // kapı cihazları: kesim + katalog delikleri
@@ -174,7 +175,7 @@ export function ncModel(VM, { settings = {}, lookup = null, extra = null } = {})
     const cx = k.x + k.w / 2, cy = k.y + k.h / 2;
     if (c.shape === 'circle') hole(door, cx, cy, c.d, c.src === 'katalog' ? 'katalog' : 'kesim', k.tag);
     else door.cuts.push({ x: r3(cx), y: r3(cy), w: c.w, h: c.h, r: Math.min(c.r, c.w / 2, c.h / 2), src: c.src, ref: k.tag });
-    if (c.src === 'varsayım') warn('NC.VARSAYIM', `${k.tag}: kapı kesimi ${c.w} × ${c.h} mm (ön yüz − ${s.cutShrink} mm) varsayıldı`, k.tag);
+    if (c.src === 'varsayım') warn('NC.VARSAYIM', t('{tag}: kapı kesimi {w} × {h} mm (ön yüz − {cutShrink} mm) varsayıldı', { tag: k.tag, w: c.w, h: c.h, cutShrink: s.cutShrink }), k.tag);
   }
   // elle eklenenler
   for (const h of extra?.holes || []) { const part = P[h?.face === 'door' || h?.face === 'kapi' || h?.face === 'kapı' ? 'door' : 'plate']; if (isFinite(+h.x) && isFinite(+h.y)) hole(part, +h.x, +h.y, +h.d, 'elle', h.ref || 'elle'); }
@@ -189,9 +190,9 @@ export function ncModel(VM, { settings = {}, lookup = null, extra = null } = {})
   }
   // denetim: kontur dışı, et kalınlığı
   for (const part of [plate, door]) {
-    const nm = part.face === 'plate' ? 'plaka' : 'kapı';
-    for (const h of part.holes) if (h.x - h.d / 2 < -1e-6 || h.y - h.d / 2 < -1e-6 || h.x + h.d / 2 > part.W + 1e-6 || h.y + h.d / 2 > part.H + 1e-6) warn('NC.DISARI', `${nm}: Ø${h.d} delik (${h.ref}) ${r3(h.x)}, ${r3(h.y)} parça dışına taşıyor`, h.ref);
-    for (const c of part.cuts) if (c.x - c.w / 2 < -1e-6 || c.y - c.h / 2 < -1e-6 || c.x + c.w / 2 > part.W + 1e-6 || c.y + c.h / 2 > part.H + 1e-6) warn('NC.DISARI', `${nm}: ${c.w} × ${c.h} kesim (${c.ref}) parça dışına taşıyor`, c.ref);
+    const nm = part.face === 'plate' ? t('plaka') : t('kapı');
+    for (const h of part.holes) if (h.x - h.d / 2 < -1e-6 || h.y - h.d / 2 < -1e-6 || h.x + h.d / 2 > part.W + 1e-6 || h.y + h.d / 2 > part.H + 1e-6) warn('NC.DISARI', t('{nm}: Ø{d} delik ({ref}) {x}, {y} parça dışına taşıyor', { nm, d: h.d, ref: h.ref, x: r3(h.x), y: r3(h.y) }), h.ref);
+    for (const c of part.cuts) if (c.x - c.w / 2 < -1e-6 || c.y - c.h / 2 < -1e-6 || c.x + c.w / 2 > part.W + 1e-6 || c.y + c.h / 2 > part.H + 1e-6) warn('NC.DISARI', t('{nm}: {w} × {h} kesim ({ref}) parça dışına taşıyor', { nm, w: c.w, h: c.h, ref: c.ref }), c.ref);
     const hs = [...part.holes].sort((a, b) => a.x - b.x);
     const maxD = hs.reduce((m, h) => Math.max(m, h.d), 0);
     let nClash = 0;
@@ -201,16 +202,16 @@ export function ncModel(VM, { settings = {}, lookup = null, extra = null } = {})
         const lim = (a.d + b.d) / 2 + s.minWeb;
         if (b.x - a.x >= (a.d + maxD) / 2 + s.minWeb) break; // sonraki daha büyük Ø delikler de taransın
         if (Math.abs(b.x - a.x) >= lim) continue;
-        if (Math.hypot(b.x - a.x, b.y - a.y) < lim - 1e-6) { warn('NC.CAKISMA', `${nm}: Ø${a.d} (${a.ref}) ile Ø${b.d} (${b.ref}) arası et < ${s.minWeb} mm`, a.ref); nClash++; }
+        if (Math.hypot(b.x - a.x, b.y - a.y) < lim - 1e-6) { warn('NC.CAKISMA', t('{nm}: Ø{d} ({ref}) ile Ø{d2} ({ref2}) arası et < {minWeb} mm', { nm, d: a.d, ref: a.ref, d2: b.d, ref2: b.ref, minWeb: s.minWeb }), a.ref); nClash++; }
       }
     }
     for (const c of part.cuts) for (const h of part.holes) {
       const dx = Math.max(Math.abs(h.x - c.x) - c.w / 2, 0), dy = Math.max(Math.abs(h.y - c.y) - c.h / 2, 0);
-      if (Math.hypot(dx, dy) < h.d / 2 + s.minWeb - 1e-6) warn('NC.CAKISMA', `${nm}: Ø${h.d} (${h.ref}) ${c.w} × ${c.h} kesime (${c.ref}) çok yakın`, h.ref);
+      if (Math.hypot(dx, dy) < h.d / 2 + s.minWeb - 1e-6) warn('NC.CAKISMA', t('{nm}: Ø{d} ({ref}) {w} × {h} kesime ({ref2}) çok yakın', { nm, d: h.d, ref: h.ref, w: c.w, h: c.h, ref2: c.ref }), h.ref);
     }
     for (let i = 0; i < part.cuts.length; i++) for (let j = i + 1; j < part.cuts.length; j++) {
       const a = part.cuts[i], b = part.cuts[j];
-      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + s.minWeb - 1e-6 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + s.minWeb - 1e-6) warn('NC.CAKISMA', `${nm}: ${a.ref} ve ${b.ref} kesimleri çakışıyor`, a.ref);
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + s.minWeb - 1e-6 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + s.minWeb - 1e-6) warn('NC.CAKISMA', t('{nm}: {ref} ve {ref2} kesimleri çakışıyor', { nm, ref: a.ref, ref2: b.ref }), a.ref);
     }
   }
   const parts = [];
@@ -249,7 +250,7 @@ export function ncEntities(model, { k = 1, at = [0, 0], labels = model?.settings
     for (const h of p.holes) E.push({ type: 'CIRCLE', layer: drillLayer(h.d), colorIndex: 256, center: { x: X(p, h.x), y: Y(p, h.y), z: 0 }, radius: (h.d / 2) * k });
     if (labels) {
       const th = Math.max(5, Math.min(20, p.W / 40));
-      E.push({ type: 'TEXT', layer: NC_LAYERS.info, colorIndex: 256, text: `${p.name} ${r3(p.W)} x ${r3(p.H)} mm — ${p.holes.length} delik, ${p.cuts.length} kesim`, startPoint: { x: X(p, 0), y: Y(p, p.H + th * 0.8), z: 0 }, endPoint: { x: X(p, 0), y: Y(p, p.H + th * 0.8), z: 0 }, textHeight: th * k, rotation: 0, xScale: 1, halign: 0, valign: 0 });
+      E.push({ type: 'TEXT', layer: NC_LAYERS.info, colorIndex: 256, text: tOut('{name} {W} x {H} mm — {holes} delik, {cuts} kesim', { name: p.name, W: r3(p.W), H: r3(p.H), holes: p.holes.length, cuts: p.cuts.length }), startPoint: { x: X(p, 0), y: Y(p, p.H + th * 0.8), z: 0 }, endPoint: { x: X(p, 0), y: Y(p, p.H + th * 0.8), z: 0 }, textHeight: th * k, rotation: 0, xScale: 1, halign: 0, valign: 0 });
     }
   }
   return E;
@@ -268,14 +269,14 @@ export function ncLayers(model) {
  * NC modelinden bağımsız R12 (AC1009) ASCII DXF metni (mm; CIRCLE + kapalı POLYLINE/VERTEX + TEXT). CRLF satır sonu.
  * R12, CAM / lazer / zımba yazılımlarının en geniş okuduğu sürümdür. Yazılar ASCII'ye indirgenir.
  */
-export function writeNcDxf(model, { labels = model?.settings?.labels !== false, title = 'VoltCAD pano NC verisi' } = {}) {
+export function writeNcDxf(model, { labels = model?.settings?.labels !== false, title = tOut('VoltCAD pano NC verisi') } = {}) {
   const out = [];
   const g = (c, v) => { out.push(String(c).padStart(3, ' '), String(v)); };
   const ents = ncEntities(model, { labels });
   let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   for (const p of model.parts) { x1 = Math.max(x1, p.origin[0] + p.W); y1 = Math.max(y1, p.origin[1] + p.H); }
   const layers = ncLayers(model);
-  g(999, asc(`${title} - G-code DEGILDIR; imalattan once denetleyin`));
+  g(999, asc(tOut('{title} - G-code DEGILDIR; imalattan once denetleyin', { title })));
   g(0, 'SECTION'); g(2, 'HEADER');
   g(9, '$ACADVER'); g(1, 'AC1009');
   g(9, '$INSBASE'); g(10, '0.0'); g(20, '0.0'); g(30, '0.0');

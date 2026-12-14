@@ -6,6 +6,7 @@
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
 import { parseTimeStamp } from './weather.js';
 
+import { t } from '../i18n.js';
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).trim().replace(/\s/g, '').replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const DAY_MS = 86400000, H_MS = 3600000;
 
@@ -53,12 +54,12 @@ const TIME_HINT = /(time|zaman|tarih|date|saat|hour|timestamp)/i;
 export function parseLoadCsv(text, opts = {}) {
   const warnings = [];
   const raw = String(text || '').replace(/^﻿/, '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  if (!raw.length) throw new Error('Yük profili dosyası boş');
+  if (!raw.length) throw new Error(t('Yük profili dosyası boş'));
   const sep = detectSep(raw);
   const rows = raw.map((l) => (sep ? l.split(sep) : [l]).map((c) => c.trim().replace(/^"|"$/g, '')));
   let header = null;
   if (rows[0].some((c) => c && numv(c) == null && !/^\d{1,4}[-./]\d/.test(c))) header = rows.shift();
-  if (!rows.length) throw new Error('Yük profilinde veri satırı yok');
+  if (!rows.length) throw new Error(t('Yük profilinde veri satırı yok'));
   const ncol = Math.max(...rows.map((r) => r.length));
   // sütun rolleri
   let vCol = null, tCol = null, hCol = null;
@@ -75,59 +76,59 @@ export function parseLoadCsv(text, opts = {}) {
   if (vCol == null) {
     for (let c = ncol - 1; c >= 0; c--) if (c !== tCol && c !== hCol && isNumCol(c)) { vCol = c; break; }
   }
-  if (vCol == null) throw new Error('Yük profilinde sayısal değer sütunu bulunamadı');
+  if (vCol == null) throw new Error(t('Yük profilinde sayısal değer sütunu bulunamadı'));
   if (tCol == null && ncol > 1) {
     for (let c = 0; c < ncol; c++) if (c !== vCol && c !== hCol && rows.slice(0, 5).every((r) => r[c] && !isNaN(parseTimeStamp(r[c], 0)))) { tCol = c; break; }
   }
   // birim
   const hText = header && vCol != null ? header[vCol] : '';
   let unit = opts.unit || (/kwh/i.test(hText) ? 'kWh' : /\bwh\b/i.test(hText) ? 'Wh' : /\bkw\b|\(kw\)|\[kw\]/i.test(hText) ? 'kW' : /\bw\b|\(w\)|\[w\]|watt/i.test(hText) ? 'W' : 'kWh');
-  if (!opts.unit && !/kwh|wh|kw|\bw\b|watt/i.test(hText)) warnings.push('Birim belirtilmemiş: değerler adım başına kWh kabul edildi');
+  if (!opts.unit && !/kwh|wh|kw|\bw\b|watt/i.test(hText)) warnings.push(t('Birim belirtilmemiş: değerler adım başına kWh kabul edildi'));
   const vals = [];
   for (const r of rows) {
     const v = numv(r[vCol]);
     vals.push(v == null ? NaN : v);
   }
   const bad = vals.filter((v) => !Number.isFinite(v)).length;
-  if (bad) warnings.push(`${bad} satırda değer okunamadı (0 alındı)`);
+  if (bad) warnings.push(t('{bad} satırda değer okunamadı (0 alındı)', { bad }));
   const neg = vals.filter((v) => v < 0).length;
-  if (neg) warnings.push(`${neg} negatif değer 0 yapıldı`);
+  if (neg) warnings.push(t('{neg} negatif değer 0 yapıldı', { neg }));
   const tz = numv(opts.tz) ?? 3;
   // zaman
-  let t = null;
+  let ts = null;
   if (tCol != null) {
-    t = new Float64Array(rows.length);
+    ts = new Float64Array(rows.length);
     for (let i = 0; i < rows.length; i++) {
       let s = rows[i][tCol];
       if (hCol != null) { const hh = numv(String(rows[i][hCol]).split(':')[0]); s = `${s} ${String(Math.floor(hh ?? 0)).padStart(2, '0')}:00`; }
-      t[i] = parseTimeStamp(s, tz);
-      if (!Number.isFinite(t[i])) throw new Error(`Zaman okunamadı (satır ${i + 1}): ${s}`);
+      ts[i] = parseTimeStamp(s, tz);
+      if (!Number.isFinite(ts[i])) throw new Error(t('Zaman okunamadı (satır {v}): {s}', { v: i + 1, s }));
     }
   }
   let kind = 'series';
   let stepMin = numv(opts.stepMin) ?? 60;
-  if (!t && vals.length === 24) kind = 'day24';
-  else if (!t && vals.length === 288) kind = 'month288';
-  else if (t && t.length > 1) {
+  if (!ts && vals.length === 24) kind = 'day24';
+  else if (!ts && vals.length === 288) kind = 'month288';
+  else if (ts && ts.length > 1) {
     const d = [];
-    for (let i = 1; i < Math.min(t.length, 50); i++) d.push(t[i] - t[i - 1]);
+    for (let i = 1; i < Math.min(ts.length, 50); i++) d.push(ts[i] - ts[i - 1]);
     d.sort((a, b) => a - b);
     stepMin = Math.round(d[Math.floor(d.length / 2)] / 60000);
-    if (!(stepMin > 0)) throw new Error('Zaman damgaları artan değil');
-  } else if (!t) {
+    if (!(stepMin > 0)) throw new Error(t('Zaman damgaları artan değil'));
+  } else if (!ts) {
     if (vals.length === 35040 || vals.length === 35136) stepMin = 15;
     else if (vals.length === 17520 || vals.length === 17568) stepMin = 30;
   }
   const stepH = stepMin / 60;
   const conv = unit === 'kW' ? stepH : unit === 'W' ? stepH / 1000 : unit === 'Wh' ? 1 / 1000 : 1;
   const values = Float64Array.from(vals, (v) => (Number.isFinite(v) && v > 0 ? v * conv : 0));
-  if (!t && kind === 'series') {
+  if (!ts && kind === 'series') {
     const year = numv(opts.year) ?? 2023;
     const t0 = Date.UTC(year, 0, 1) - tz * H_MS;
-    t = Float64Array.from(values, (_, i) => t0 + i * stepMin * 60000);
+    ts = Float64Array.from(values, (_, i) => t0 + i * stepMin * 60000);
   }
   // saat altı → saatlik
-  let out = { n: values.length, stepMin, kind, values, t, unit, warnings };
+  let out = { n: values.length, stepMin, kind, values, t: ts, unit, warnings };
   if (kind === 'series' && stepMin < 60 && 60 % stepMin === 0) out = toHourly(out);
   let ann = 0, pk = 0;
   for (const v of out.values) { ann += v; if (v / (out.stepMin / 60) > pk) pk = v / (out.stepMin / 60); }
@@ -137,7 +138,7 @@ export function parseLoadCsv(text, opts = {}) {
     const nYears = span / (365 * DAY_MS);
     if (nYears > 1.01) {
       ann /= nYears;
-      warnings.push(`Yük profili ${nYears.toFixed(2)} yıl kapsıyor — yıllık tüketim yıllık ortalamadır; hizalamada aynı takvim saatinin yılları ortalanır`);
+      warnings.push(t('Yük profili {nYears} yıl kapsıyor — yıllık tüketim yıllık ortalamadır; hizalamada aynı takvim saatinin yılları ortalanır', { nYears: nYears.toFixed(2) }));
     }
   }
   if (kind === 'month288') { ann = 0; const dm = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; for (let m = 0; m < 12; m++) for (let h = 0; h < 24; h++) ann += out.values[m * 24 + h] * dm[m]; }
@@ -248,10 +249,10 @@ export function selfConsumption(prod, load, o = {}) {
  * (ortalaması 1), hafta sonu çarpanı ve aylık çarpanlar.
  */
 export const SAMPLE_PROFILES = Object.freeze({
-  konut: Object.freeze({ label: 'Konut (örnek, kurgusal)', day: [0.55, 0.5, 0.48, 0.47, 0.48, 0.55, 0.8, 1.05, 0.95, 0.85, 0.8, 0.82, 0.88, 0.85, 0.82, 0.88, 1.0, 1.3, 1.65, 1.8, 1.7, 1.45, 1.1, 0.75], weekend: 1.1, months: [1.2, 1.12, 1.02, 0.92, 0.88, 0.95, 1.08, 1.1, 0.92, 0.9, 1.0, 1.18] }),
-  ticari: Object.freeze({ label: 'Ticari / ofis (örnek, kurgusal)', day: [0.35, 0.33, 0.32, 0.32, 0.33, 0.4, 0.7, 1.2, 1.6, 1.75, 1.8, 1.8, 1.7, 1.78, 1.8, 1.75, 1.6, 1.3, 0.9, 0.65, 0.5, 0.45, 0.4, 0.37], weekend: 0.45, months: [1.05, 1.0, 0.95, 0.9, 0.95, 1.08, 1.18, 1.18, 1.02, 0.92, 0.9, 1.0] }),
-  sanayi: Object.freeze({ label: 'Sanayi, iki vardiya (örnek, kurgusal)', day: [0.45, 0.42, 0.42, 0.42, 0.45, 0.6, 1.1, 1.35, 1.4, 1.4, 1.42, 1.38, 1.25, 1.38, 1.4, 1.4, 1.38, 1.3, 1.2, 1.1, 1.0, 0.8, 0.55, 0.45], weekend: 0.6, months: [1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 1.05] }),
-  duz: Object.freeze({ label: 'Sabit yük', day: new Array(24).fill(1), weekend: 1, months: new Array(12).fill(1) }),
+  konut: Object.freeze({ label: t('Konut (örnek, kurgusal)'), day: [0.55, 0.5, 0.48, 0.47, 0.48, 0.55, 0.8, 1.05, 0.95, 0.85, 0.8, 0.82, 0.88, 0.85, 0.82, 0.88, 1.0, 1.3, 1.65, 1.8, 1.7, 1.45, 1.1, 0.75], weekend: 1.1, months: [1.2, 1.12, 1.02, 0.92, 0.88, 0.95, 1.08, 1.1, 0.92, 0.9, 1.0, 1.18] }),
+  ticari: Object.freeze({ label: t('Ticari / ofis (örnek, kurgusal)'), day: [0.35, 0.33, 0.32, 0.32, 0.33, 0.4, 0.7, 1.2, 1.6, 1.75, 1.8, 1.8, 1.7, 1.78, 1.8, 1.75, 1.6, 1.3, 0.9, 0.65, 0.5, 0.45, 0.4, 0.37], weekend: 0.45, months: [1.05, 1.0, 0.95, 0.9, 0.95, 1.08, 1.18, 1.18, 1.02, 0.92, 0.9, 1.0] }),
+  sanayi: Object.freeze({ label: t('Sanayi, iki vardiya (örnek, kurgusal)'), day: [0.45, 0.42, 0.42, 0.42, 0.45, 0.6, 1.1, 1.35, 1.4, 1.4, 1.42, 1.38, 1.25, 1.38, 1.4, 1.4, 1.38, 1.3, 1.2, 1.1, 1.0, 0.8, 0.55, 0.45], weekend: 0.6, months: [1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 1.05] }),
+  duz: Object.freeze({ label: t('Sabit yük'), day: new Array(24).fill(1), weekend: 1, months: new Array(12).fill(1) }),
 });
 
 /**
@@ -260,23 +261,23 @@ export const SAMPLE_PROFILES = Object.freeze({
  */
 export function profileFromShape({ annual_kWh, shape = 'konut', year = 2023, tz = 3 } = {}) {
   const S = typeof shape === 'string' ? SAMPLE_PROFILES[shape] : shape;
-  if (!S || !Array.isArray(S.day) || S.day.length !== 24) throw new Error(`Bilinmeyen yük biçimi: ${shape}`);
+  if (!S || !Array.isArray(S.day) || S.day.length !== 24) throw new Error(t('Bilinmeyen yük biçimi: {shape}', { shape }));
   const t0 = Date.UTC(year, 0, 1) - tz * H_MS;
   const nd = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY_MS;
   const n = nd * 24;
-  const raw = new Float64Array(n), t = new Float64Array(n);
+  const raw = new Float64Array(n), ts = new Float64Array(n);
   let sum = 0;
   for (let i = 0; i < n; i++) {
     const loc = new Date(Date.UTC(year, 0, 1) + i * H_MS);
     const wd = loc.getUTCDay(), we = wd === 0 || wd === 6;
     const v = S.day[loc.getUTCHours()] * (we ? S.weekend ?? 1 : 1) * (S.months ? S.months[loc.getUTCMonth()] : 1);
-    raw[i] = v; sum += v; t[i] = t0 + i * H_MS;
+    raw[i] = v; sum += v; ts[i] = t0 + i * H_MS;
   }
   const k = (+annual_kWh || 0) / (sum || 1);
   for (let i = 0; i < n; i++) raw[i] *= k;
   let pk = 0;
   for (const v of raw) if (v > pk) pk = v;
-  return { n, stepMin: 60, kind: 'series', values: raw, t, unit: 'kWh', annual_kWh: +annual_kWh || 0, peak_kW: pk, warnings: [], sample: true, name: S.label || 'Biçim' };
+  return { n, stepMin: 60, kind: 'series', values: raw, t: ts, unit: 'kWh', annual_kWh: +annual_kWh || 0, peak_kW: pk, warnings: [], sample: true, name: S.label || t('Biçim') };
 }
 
 /** Saklama: Wh tamsayıları + zaman düzenliyse t0/adım */

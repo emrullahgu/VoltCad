@@ -11,6 +11,7 @@
 //    Açık sehpa cam/cam a = −3,47, b = −0,0594, ΔT = 3; cam/polimer a = −3,56, b = −0,075, ΔT = 3 (PVWatts referans zinciri).
 // E: eğik düzlem ışınımı [W/m²] (IAM/kirlenme öncesi, gölge sonrası toplam), Ta: hava sıcaklığı [°C], ws: rüzgâr hızı [m/s].
 // Rüzgâr hızı iklim dosyasında genellikle 10 m yüksekliğindedir; katsayılar bu kabulle seçilmelidir (belgeye bakın).
+import { t } from '../i18n.js';
 
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
@@ -18,16 +19,16 @@ export const FAIMAN_DEFAULTS = Object.freeze({ u0: 25.0, u1: 6.84 });
 export const PVSYST_DEFAULTS = Object.freeze({ uc: 29.0, uv: 0.0, etaM: 0.1, alpha: 0.9 });
 /** PVsyst Uc/Uv hazır değerleri (montaj türüne göre; genel kabul) */
 export const PVSYST_PRESETS = Object.freeze({
-  serbest: Object.freeze({ uc: 29, uv: 0, label: 'Serbest sehpa (arkası açık)' }),
-  yari: Object.freeze({ uc: 20, uv: 0, label: 'Yarı tümleşik (arkası kısmen kapalı)' }),
-  tumlesik: Object.freeze({ uc: 15, uv: 0, label: 'Çatıya tümleşik (arkası yalıtımlı)' }),
+  serbest: Object.freeze({ uc: 29, uv: 0, label: t('Serbest sehpa (arkası açık)') }),
+  yari: Object.freeze({ uc: 20, uv: 0, label: t('Yarı tümleşik (arkası kısmen kapalı)') }),
+  tumlesik: Object.freeze({ uc: 15, uv: 0, label: t('Çatıya tümleşik (arkası yalıtımlı)') }),
 });
 /** SAPM katsayıları (King ve ark. 2004, tablo 1; pvlib TEMPERATURE_MODEL_PARAMETERS ile aynı) */
 export const SAPM_PRESETS = Object.freeze({
-  open_rack_glass_glass: Object.freeze({ a: -3.47, b: -0.0594, deltaT: 3, label: 'Açık sehpa, cam/cam' }),
-  close_mount_glass_glass: Object.freeze({ a: -2.98, b: -0.0471, deltaT: 1, label: 'Yakın montaj, cam/cam' }),
-  open_rack_glass_polymer: Object.freeze({ a: -3.56, b: -0.075, deltaT: 3, label: 'Açık sehpa, cam/polimer' }),
-  insulated_back_glass_polymer: Object.freeze({ a: -2.81, b: -0.0455, deltaT: 0, label: 'Arkası yalıtımlı, cam/polimer' }),
+  open_rack_glass_glass: Object.freeze({ a: -3.47, b: -0.0594, deltaT: 3, label: t('Açık sehpa, cam/cam') }),
+  close_mount_glass_glass: Object.freeze({ a: -2.98, b: -0.0471, deltaT: 1, label: t('Yakın montaj, cam/cam') }),
+  open_rack_glass_polymer: Object.freeze({ a: -3.56, b: -0.075, deltaT: 3, label: t('Açık sehpa, cam/polimer') }),
+  insulated_back_glass_polymer: Object.freeze({ a: -2.81, b: -0.0455, deltaT: 0, label: t('Arkası yalıtımlı, cam/polimer') }),
 });
 export const TEMP_MODELS = Object.freeze({ faiman: 'Faiman (IEC 61853-2)', pvsyst: 'PVsyst Uc/Uv', sapm: 'SAPM (Sandia)', noct: 'NOCT basit' });
 
@@ -77,7 +78,7 @@ export function cellTempFn(p = {}) {
     const a = fin(+p.a, pre.a), b = fin(+p.b, pre.b), dT = fin(+p.deltaT, pre.deltaT);
     return (E, Ta, ws) => sapmCell(E, Ta, ws, a, b, dT);
   }
-  throw new Error(`Bilinmeyen hücre sıcaklığı modeli: ${p.model}`);
+  throw new Error(t('Bilinmeyen hücre sıcaklığı modeli: {model}', { model: p.model }));
 }
 
 /**

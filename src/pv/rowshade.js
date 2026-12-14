@@ -15,6 +15,7 @@
 // Bu yaklaşım yaygın mühendislik pratiğidir; bir standart maddesine dayanmaz (bağlayıcı bir eşik yoktur — proje kararı).
 import { sunFromSolarTime, sunPosition, declinationOn, winterSolstice } from './sun.js';
 
+import { t } from '../i18n.js';
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const angDiff = (a, b) => (((a - b) % 360) + 540) % 360 - 180;
@@ -77,13 +78,13 @@ export const pitchFromGcr = (L, g) => (g > 0 ? L / g : null);
 export function shadingPitch(p = {}) {
   const errors = [], notes = [];
   const L = fin(p.L), tilt = fin(p.tilt) ?? 0, lat = fin(p.lat), az = fin(p.azimuth) ?? (lat < 0 ? 0 : 180);
-  if (!(L > 0)) errors.push('Masa derinliği L > 0 olmalı');
-  if (!(tilt >= 0 && tilt < 90)) errors.push('Eğim 0…90° aralığında olmalı');
-  if (lat == null || Math.abs(lat) > 90) errors.push('Enlem −90…90° aralığında olmalı');
+  if (!(L > 0)) errors.push(t('Masa derinliği L > 0 olmalı'));
+  if (!(tilt >= 0 && tilt < 90)) errors.push(t('Eğim 0…90° aralığında olmalı'));
+  if (lat == null || Math.abs(lat) > 90) errors.push(t('Enlem −90…90° aralığında olmalı'));
   const from = fin(p.from) ?? 10, to = fin(p.to) ?? 14;
-  if (!(to >= from)) errors.push('Bitiş saati başlangıçtan önce olamaz');
+  if (!(to >= from)) errors.push(t('Bitiş saati başlangıçtan önce olamaz'));
   const time = p.time === 'clock' ? 'clock' : 'solar';
-  if (time === 'clock' && (fin(p.lon) == null || fin(p.tz) == null)) errors.push('Yerel saat ölçütü için boylam ve saat dilimi gerekir');
+  if (time === 'clock' && (fin(p.lon) == null || fin(p.tz) == null)) errors.push(t('Yerel saat ölçütü için boylam ve saat dilimi gerekir'));
   if (errors.length) return { ok: false, errors, notes, pitch: null, gcr: null, limitAngle: null, samples: [], worst: null };
   const date = p.date || winterSolstice(lat, p.year || 2026);
   const decl = declinationOn(date);
@@ -105,12 +106,12 @@ export function shadingPitch(p = {}) {
     if (!worst || d > worst.pitch) worst = { hour: h, elevation: s.elevation, azimuth: s.azimuth, profile: profileAngle(s.elevation, s.azimuth, az), pitch: d };
     if (h >= to) break;
   }
-  if (!worst) return { ok: false, errors: ['Seçilen saatlerde güneş ufkun altında — saat aralığını daraltın'], notes, pitch: null, gcr: null, limitAngle: null, samples, worst: null, declination: decl, date };
-  if (below) notes.push(`${below} örnekte güneş ufkun altında (bu anlar ölçüt dışında bırakıldı)`);
+  if (!worst) return { ok: false, errors: [t('Seçilen saatlerde güneş ufkun altında — saat aralığını daraltın')], notes, pitch: null, gcr: null, limitAngle: null, samples, worst: null, declination: decl, date };
+  if (below) notes.push(t('{below} örnekte güneş ufkun altında (bu anlar ölçüt dışında bırakıldı)', { below }));
   const above = samples.length - below;
   const sunBehind = above > 0 && behind === above;
-  if (sunBehind) notes.push(`Ölçüt saatlerinin tümünde güneş dizinin arkasında (dizi azimutu ${az.toFixed(0)}°, enlem ${lat.toFixed(1)}°) — gölge ölçütü yalnız masa izdüşümünü verir; dizi ekvatora bakmıyor olabilir (${lat < 0 ? 'güney yarıkürede kuzeye, azimut 0°' : 'kuzey yarıkürede güneye, azimut 180°'}), azimutu denetleyin`);
-  if (worst.elevation < 5) notes.push(`En kötü anda güneş yükseltisi ${worst.elevation.toFixed(1)}° — çok düşük yükseltide ölçüt sıra adımını aşırı büyütür`);
+  if (sunBehind) notes.push(t('Ölçüt saatlerinin tümünde güneş dizinin arkasında (dizi azimutu {az}°, enlem {lat}°) — gölge ölçütü yalnız masa izdüşümünü verir; dizi ekvatora bakmıyor olabilir ({v}), azimutu denetleyin', { az: az.toFixed(0), lat: lat.toFixed(1), v: lat < 0 ? t('güney yarıkürede kuzeye, azimut 0°') : t('kuzey yarıkürede güneye, azimut 180°') }));
+  if (worst.elevation < 5) notes.push(t('En kötü anda güneş yükseltisi {elevation}° — çok düşük yükseltide ölçüt sıra adımını aşırı büyütür', { elevation: worst.elevation.toFixed(1) }));
   const pitch = worst.pitch;
   return { ok: true, errors, notes, pitch, gcr: gcr(L, pitch), limitAngle: limitAngle(L, tilt, pitch), worst, samples, declination: decl, date, time, sunBehind };
 }
