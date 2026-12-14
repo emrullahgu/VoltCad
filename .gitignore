@@ -4,3 +4,5 @@ dist-electron/
 release/
 *.log
 .claude/worktrees/
+# OCCT WASM (Dalga 4 K-B2): ilk kullanımda indirilir, depoya ve kuruluma girmez
+public/wasm/occt/**/*.wasm

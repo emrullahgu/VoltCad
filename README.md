@@ -233,6 +233,9 @@ Aşağıdaki modüller Dalga 4'te eklendi. "Doğrulanmalı" işaretli değerler 
 | Modül | Belge |
 |---|---|
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
+| Modül | Belge |
+|---|---|
+| B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
 
 ## Kurulum
 
@@ -317,7 +320,7 @@ electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ili�
 
 ## Lisans
 
-GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir.
+GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)).
 
 ## AutoCAD ile kapsam karşılaştırması
 
