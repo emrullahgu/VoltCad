@@ -13,7 +13,7 @@
 // Ayarlar çizime (.vcad / DXF) YAZILMAZ: bir çizim güvenlik düzeyini düşüremesin diye bu cihazda (localStorage) tutulur.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerSysvar, registerInit,
-  registerLispAutoloadGuard, getApi, getHost, registry,
+  registerLispAutoloadGuard, getApi, getHost, registry, egressSend,
 } from '../ext-api.js';
 import { COMMANDS } from '../editor.js';
 import * as P from '../plugin-host.js';
@@ -282,7 +282,8 @@ function handlersFor(e) {
     'storage.keys': async () => Object.keys((await DB.getData(m.id)) || {}),
     'net.fetch': async ([req]) => {
       logLine(e, t('Ağ: {method} {url}', { method: req.init.method, url: req.url }));
-      const res = await fetch(req.url, req.init);
+      // çıkış kapısı (src/privacy/egress.js): rıza + her istekte önizleme + denetim kaydı; masaüstünde ana süreçten gider
+      const res = await egressSend({ target: { id: `plugin:${m.id}`, label: t('Eklenti: {name}', { name: m.name }), origins: m.network, kind: 'plugin', purpose: t('Eklentinin manifestte bildirdiği adreslere ağ isteği') }, url: req.url, method: req.init.method, headers: req.init.headers, body: req.init.body ?? null, redirect: 'error' });
       const buf = new Uint8Array(await res.arrayBuffer());
       if (buf.length > P.LIMITS.fetchResponseBytes) throw new Error(t('Yanıt çok büyük'));
       return { ok: res.ok, status: res.status, contentType: res.headers.get('content-type') || '', text: P.decodeUtf8(buf) };

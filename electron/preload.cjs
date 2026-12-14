@@ -28,6 +28,22 @@ contextBridge.exposeInMainWorld('desktop', {
   },
   // arayüz dili: ana süreç diyalog / menü metinlerini bu dilde gösterir (electron/i18n.cjs)
   setLang: (code) => ipcRenderer.send('i18n:set', String(code || '')),
+  // ad alanlı köprü (Dalga 4): electron/ipc/<ns>.cjs modüllerine tek kanal. Ana süreç yalnız kayıtlı ad alanını,
+  // yöntemi ve şemaya uyan yükü kabul eder (electron/ipc/_hub.cjs). Hata → {name:'IpcError', code, message} ile ret
+  // (contextBridge Error nesnesinin ek alanlarını taşımaz; düz nesne code alanıyla eksiksiz geçer).
+  call: async (ns, method, payload) => {
+    const r = await ipcRenderer.invoke('vc:call', String(ns), String(method), payload === undefined ? null : payload);
+    if (r && r.ok) return r.value;
+    throw { name: 'IpcError', code: String((r && r.code) || 'ERROR'), message: String((r && r.error) || 'IPC') };
+  },
+  // ana süreç olayı (ns + olay adı); dönen işlev aboneliği bırakır
+  on: (ns, event, cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const n = String(ns), ev = String(event);
+    const fn = (_e, m) => { if (m && m.ns === n && m.event === ev) { try { cb(m.data); } catch { /* dinleyici hatası */ } } };
+    ipcRenderer.on('vc:event', fn);
+    return () => ipcRenderer.removeListener('vc:event', fn);
+  },
 });
 
 // Arayüz dilini ana sürece kendiliğinden bildir: kayıtlı tercih (src/i18n.js STORAGE_KEY) açılışta, DIL komutuyla
