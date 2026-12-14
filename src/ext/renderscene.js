@@ -24,8 +24,25 @@ export function sceneOf(doc) {
   if (!s) { s = { scene: emptyScene(unitFromInsunits(doc.units)), fresh: false, issues: [] }; states.set(doc, s); }
   return s.scene;
 }
-/** Sahnede kaydedilecek içerik var mı (boş sahne .vcad'e yazılmaz) */
-const hasContent = (S) => !!(S && (S.cameras.length || S.lights.length || S.lightScene || Object.keys(S.materials || {}).length || Object.keys(S.extras || {}).length));
+/** Anahtar sırasından bağımsız derin eşitlik (düz JSON verisi) */
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]));
+}
+/**
+ * Sahnede kaydedilecek içerik var mı (boş sahne .vcad'e yazılmaz). Ortam ya da çıktı ayarları varsayılandan farklıysa
+ * kamera / ışık olmasa da sahne kaydedilir.
+ */
+export function hasContent(S) {
+  if (!S) return false;
+  if (S.cameras?.length || S.lights?.length || S.lightScene || Object.keys(S.materials || {}).length || Object.keys(S.extras || {}).length) return true;
+  const E = emptyScene();
+  return !same(S.environment, E.environment) || !same(S.output, E.output);
+}
+/** Sayı alanını okur; boş ya da sayı olmayan değerde öncekini korur */
+const numIn = (i, d) => (i.value !== '' && Number.isFinite(+i.value) ? +i.value : d);
 /** Yükleme sırasında bulunan şema sorunları */
 export const loadIssues = (doc) => states.get(doc)?.issues || [];
 
@@ -55,7 +72,7 @@ const H_ = () => getHost();
 const mdoc = (H = H_()) => H?.modelDoc || H?.doc || null;
 const touch = (doc) => { if (doc) doc.dirty = true; };
 
-/** Çizim birimi sahneninkinden farklıysa sahneyi uyarlar (kameralar metre olduğundan yerinde kalır) */
+/** Çizim birimi sahneninkinden farklıysa sahneyi uyarlar (metre uzunlukları ölçeklenir; kameralar geometriye göre yerinde kalır) */
 export function syncUnit(doc) {
   const S = sceneOf(doc);
   const u = unitFromInsunits(doc?.units);
@@ -177,8 +194,7 @@ export async function sceneDialog() {
       const c = cur();
       if (!c) return;
       c.name = String(nameIn.value || '').slice(0, LIMITS.name);
-      const num = (i, d) => (Number.isFinite(+i.value) && i.value !== '' ? +i.value : d);
-      c.exposure = { mode: expSel.value, ev100: num(evIn, c.exposure.ev100), aperture: num(apIn, c.exposure.aperture), shutter: num(shIn, c.exposure.shutter), iso: num(isoIn, c.exposure.iso), compensation: num(compIn, 0) };
+      c.exposure = { mode: expSel.value, ev100: numIn(evIn, c.exposure.ev100), aperture: numIn(apIn, c.exposure.aperture), shutter: numIn(shIn, c.exposure.shutter), iso: numIn(isoIn, c.exposure.iso), compensation: numIn(compIn, 0) };
       touch(doc);
       showEv();
     };
@@ -212,7 +228,18 @@ export async function sceneDialog() {
     const ok = () => {
       readCam();
       S.environment.kind = envSel.value;
-      S.output.width = +wIn.value; S.output.height = +hIn.value; S.output.samples = +spIn.value; S.output.format = ofSel.value;
+      // Boş / geçersiz alan önceki değeri korur; aralık dışı değer reddedilir (sessizce 1'e kırpılmaz)
+      const outIn = (i, d, max, label) => {
+        const v = numIn(i, d);
+        if (!(Number.isInteger(v) && v >= 1 && v <= max)) { bad.push(t('{field}: 1–{max} arası tamsayı olmalı', { field: label, max })); return d; }
+        return v;
+      };
+      const bad = [];
+      const w = outIn(wIn, S.output.width, LIMITS.size, t('Genişlik (piksel)'));
+      const hh = outIn(hIn, S.output.height, LIMITS.size, t('Yükseklik (piksel)'));
+      const sp = outIn(spIn, S.output.samples, LIMITS.samples, t('Örnek sayısı'));
+      if (bad.length) { H.toast?.(bad.join(' '), true); wIn.value = String(w); hIn.value = String(hh); spIn.value = String(sp); return; }
+      S.output.width = w; S.output.height = hh; S.output.samples = sp; S.output.format = ofSel.value;
       const n = normalizeScene(S);
       Object.assign(S, n);
       touch(doc);

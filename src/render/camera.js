@@ -17,6 +17,8 @@
 //   pozlama çarpanı = 1 / L_max                               (motor girdisi: cd/m² × çarpan → [0, 1] görüntü değeri)
 // Not: bu çarpan yalnız görselleştirme içindir; fotometrik hesap değildir (src/photometry.js, src/light/*).
 
+import { t } from '../i18n.js';
+
 const EPS = 1e-12;
 
 // ------------------------------------------------------------------ vektör yardımcıları
@@ -87,7 +89,7 @@ export function basisFromQuat(q) {
  */
 export function lookRotation(forward, up = [0, 1, 0]) {
   const f = norm(forward);
-  if (!f) throw new Error('lookRotation: forward = 0');
+  if (!f) throw new Error(t('Kamera konumu ile hedefi aynı'));
   const Z = mul(f, -1);
   let X = norm(cross(up, Z));
   if (!X) X = norm(cross([0, 0, -1], Z)) || norm(cross([1, 0, 0], Z));
@@ -107,12 +109,12 @@ export const VIEW3D_FOV_DEG = 45;
  */
 export function cameraFromView(s, { unitM = 0.001, origin = [0, 0, 0], id = 'cam1', name = '' } = {}) {
   const pos = vec3(s?.position), tgt = vec3(s?.target);
-  if (!pos || !tgt) throw new Error('cameraFromView: position/target');
-  if (!(unitM > 0)) throw new Error('cameraFromView: unitM');
+  if (!pos || !tgt) throw new Error(t('3B görünümün kamera konumu ya da hedefi okunamadı'));
+  if (!(unitM > 0)) throw new Error(t('Çizim birimi geçersiz'));
   const P = toScenePoint(pos, { unitM, origin }), T = toScenePoint(tgt, { unitM, origin });
   const dir = sub(T, P);
   const dist = len(dir);
-  if (!(dist > EPS)) throw new Error('cameraFromView: target = position');
+  if (!(dist > EPS)) throw new Error(t('Kamera konumu ile hedefi aynı'));
   const upZ = vec3(s.up, [0, 0, 1]);
   const rotation = lookRotation(dir, zUpToYUp(upZ));
   const aspect = s.aspect > 0 ? +s.aspect : 1;
@@ -138,7 +140,7 @@ export function cameraFromView(s, { unitM = 0.001, origin = [0, 0, 0], id = 'cam
  * Yukarı yön: kameranın sağ ekseni yataysa (yuvarlanma yok) dünya Z'si; değilse kameranın kendi yukarı ekseni.
  */
 export function viewFromCamera(cam, { unitM = 0.001, origin = [0, 0, 0] } = {}) {
-  if (!cam || !(unitM > 0)) throw new Error('viewFromCamera');
+  if (!cam || !(unitM > 0)) throw new Error(t('Render kamerası okunamadı'));
   const { X, Y, Z } = basisFromQuat(cam.rotation || [0, 0, 0, 1]);
   const fwd = mul(Z, -1);
   const dist = cam.targetDistance > 0 ? +cam.targetDistance : 1;

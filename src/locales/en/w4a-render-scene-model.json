@@ -82,5 +82,10 @@
   "Çıktı biçimi png ya da exr olmalı": "Output format must be png or exr",
   "Malzeme alanı bir nesne olmalı": "Materials field must be an object",
   "Ek alanı bir nesne olmalı": "Extras field must be an object",
-  "Tanınmayan render sahnesi biçimi": "Unrecognized render scene format"
+  "Tanınmayan render sahnesi biçimi": "Unrecognized render scene format",
+  "3B görünümün kamera konumu ya da hedefi okunamadı": "Could not read the 3D view's camera position or target",
+  "Çizim birimi geçersiz": "Invalid drawing unit",
+  "Kamera konumu ile hedefi aynı": "Camera position and target are the same",
+  "Render kamerası okunamadı": "Could not read the render camera",
+  "{field}: 1–{max} arası tamsayı olmalı": "{field}: must be an integer from 1 to {max}"
 }

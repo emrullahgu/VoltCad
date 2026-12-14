@@ -395,13 +395,30 @@ export function removeCamera(S, camId) {
 }
 
 /**
- * Sahne birimini değiştirir (ör. çizimin INSUNITS'i değişti). Sahne koordinatları metre olduğundan kameralar ve ışıklar
- * değişmez; yalnız orijin (çizim birimi) yeni birime ölçeklenir.
+ * Sahne birimini değiştirir (ör. çizimin INSUNITS'i değişti). VoltCAD'de birim değişikliği yalnız etikettir: nesne
+ * koordinatları aynı sayılarla kalır. Bu yüzden orijin (çizim birimi) olduğu gibi korunur; metre cinsinden bütün
+ * uzunluklar k = u_yeni.m / u_eski.m ile ölçeklenir (kamera/ışık konumu, hedef uzaklığı, kırpma düzlemleri, dik
+ * izdüşüm yarı boyutları, ışık erimi). Böylece kameralar ve ışıklar geometriye göre aynı yerde kalır.
+ * Dönüşler, açılar, ışık şiddeti (cd / lx) ve pozlama birimsizdir; değişmez.
  */
 export function setSceneUnit(S, unitName) {
   const u = unitSpec(unitName);
-  const k = S.unit.m / u.m;
-  S.origin = S.origin.map((v) => v * k);
+  const k = u.m / S.unit.m;
   S.unit = u;
+  if (!(k > 0) || k === 1) return S;
+  const sc = (v) => (Number.isFinite(v) ? v * k : v);
+  const scV = (a) => (Array.isArray(a) ? a.map(sc) : a);
+  for (const c of S.cameras || []) {
+    c.translation = scV(c.translation);
+    c.targetDistance = sc(c.targetDistance);
+    const P = c.perspective;
+    if (P) { P.znear = sc(P.znear); if (P.zfar != null) P.zfar = sc(P.zfar); }
+    const O = c.orthographic;
+    if (O) { O.xmag = sc(O.xmag); O.ymag = sc(O.ymag); O.znear = sc(O.znear); O.zfar = sc(O.zfar); }
+  }
+  for (const L of S.lights || []) {
+    L.translation = scV(L.translation);
+    if (L.range != null) L.range = sc(L.range);
+  }
   return S;
 }

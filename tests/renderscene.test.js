@@ -13,7 +13,7 @@ import {
 } from '../src/render/camera.js';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { sceneOf, addCameraFromState, cameraViewState, sceneLights, loadIssues } from '../src/ext/renderscene.js';
+import { sceneOf, addCameraFromState, cameraViewState, sceneLights, loadIssues, hasContent } from '../src/ext/renderscene.js';
 import { stateOf as lightScenesOf } from '../src/ext/scenes.js';
 import { newScene } from '../src/light/scenes.js';
 
@@ -111,17 +111,34 @@ test('birim ölçekleri: mm, m ve inç aynı fiziksel kamerayı verir', () => {
   assert.equal(unitFromInsunits(1), 'in'); assert.equal(unitFromInsunits(4), 'mm'); assert.equal(unitFromInsunits(6), 'm'); assert.equal(unitFromInsunits(0), 'mm');
 });
 
-test('setSceneUnit: kameralar yerinde kalır, orijin yeni birime ölçeklenir', () => {
+test('setSceneUnit: birim yalnız etikettir; kameralar ve ışıklar geometriye göre yerinde kalır', () => {
+  // mm çizimde (5000, 0, 1500)'den (0, 0, 1500)'e bakan kamera; INSUNITS m olunca sayılar aynı kalır, geometri x=5000'de
   const S = emptyScene('mm');
   S.origin = [1000, 2000, 0];
-  const c = addCameraFromView(S, VIEWS[0]);
-  const before = JSON.stringify(c);
+  const views = [{ ortho: false, position: [5000, 0, 1500], target: [0, 0, 1500], up: [0, 0, 1], fovDeg: 45, aspect: 1.5, near: 10, far: 1e6 }, ...VIEWS];
+  for (const v of views) addCameraFromView(S, v);
+  S.lights.push({ id: 'l1', name: 'A1', type: 'point', color: [1, 1, 1], intensity: 900, dim: 1, translation: [1, 2.8, -3], direction: [0, -1, 0], range: 4, group: null, ref: null });
+  const before = S.cameras.map((c) => viewFromCamera(c, { unitM: S.unit.m, origin: S.origin }));
   setSceneUnit(S, 'm');
   assert.deepEqual(S.unit, { name: 'm', m: 1 });
-  closeV(S.origin, [1, 2, 0], 1e-12);
-  assert.equal(JSON.stringify(S.cameras[0]), before);
-  const vm = viewFromCamera(S.cameras[0], { unitM: 1, origin: S.origin });
-  closeV(vm.position, VIEWS[0].position.map((x) => x / 1000), TOL);
+  assert.deepEqual(S.origin, [1000, 2000, 0]);
+  S.cameras.forEach((c, i) => sameView(viewFromCamera(c, { unitM: S.unit.m, origin: S.origin }), before[i], `m kamera ${i}`));
+  closeV(viewFromCamera(S.cameras[0], { unitM: 1, origin: S.origin }).position, [5000, 0, 1500], TOL);
+  closeV(S.lights[0].translation, [1000, 2800, -3000], TOL);
+  close(S.lights[0].range, 4000, TOL);
+  // inç'e ve geri mm'ye: aynı çizim birimi görünümü
+  setSceneUnit(S, 'in');
+  setSceneUnit(S, 'mm');
+  S.cameras.forEach((c, i) => sameView(viewFromCamera(c, { unitM: S.unit.m, origin: S.origin }), before[i], `mm kamera ${i}`));
+  closeV(S.lights[0].translation, [1, 2.8, -3], TOL);
+  // şema hâlâ geçerli
+  assert.equal(validateScene(S).ok, true);
+});
+
+test('kamera hataları çevrilebilir iletiyle atılır (iç kod değil)', () => {
+  assert.throws(() => cameraFromView({ position: [1, 2, 3], target: [1, 2, 3] }), { message: 'Kamera konumu ile hedefi aynı' });
+  assert.throws(() => cameraFromView({ position: [1, 2, 3], target: [0, 0, 0] }, { unitM: 0 }), { message: 'Çizim birimi geçersiz' });
+  assert.throws(() => cameraFromView({ position: null, target: [0, 0, 0] }), { message: '3B görünümün kamera konumu ya da hedefi okunamadı' });
 });
 
 test('captureViewState / applyViewState sahte görüntüleyiciyle gidiş-dönüş', () => {
@@ -300,6 +317,24 @@ test('eklenti: komutlar kayıtlı, .vcad kaydet / aç sonrası JSON eşit, ış�
   const d3 = new CadDocument();
   d3.loadNative({ ...nat, docExt: { renderscene: { version: 0, units: 'mm', camera: { eye: [0, -10, 0], target: [0, 0, 0] } } } }, 'eski.vcad');
   assert.equal(sceneOf(d3).cameras.length, 1);
+  // yalnız ortam / çıktı ayarı değişmiş sahne de kaydedilir ve yeniden açılınca korunur
+  const d4 = new CadDocument();
+  d4.units = 4;
+  assert.equal(hasContent(sceneOf(d4)), false);
+  assert.equal(d4.toNative().docExt.renderscene, undefined);
+  Object.assign(sceneOf(d4).output, { width: 3840, height: 2160, format: 'exr' });
+  sceneOf(d4).environment.kind = 'sky';
+  assert.equal(hasContent(sceneOf(d4)), true);
+  const nat4 = JSON.parse(JSON.stringify(d4.toNative()));
+  const d5 = new CadDocument();
+  d5.loadNative(nat4, 'cikti.vcad');
+  assert.deepEqual({ w: sceneOf(d5).output.width, h: sceneOf(d5).output.height, f: sceneOf(d5).output.format, e: sceneOf(d5).environment.kind }, { w: 3840, h: 2160, f: 'exr', e: 'sky' });
+  // yalnız çıktı boyutu
+  const d6 = new CadDocument();
+  sceneOf(d6).output.width = 1280;
+  const d7 = new CadDocument();
+  d7.loadNative(JSON.parse(JSON.stringify(d6.toNative())), 'boyut.vcad');
+  assert.equal(sceneOf(d7).output.width, 1280);
   // kamera silme
   assert.equal(removeCamera(S, S.activeCamera), true);
   assert.equal(S.activeCamera, S.cameras[0].id);

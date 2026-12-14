@@ -152,7 +152,7 @@ v0 koordinatları çizim birimi ve Z yukarıdır. Karartma yüzde (0–100) olar
 
 ## Birim
 
-Sahne birimi çizimin `$INSUNITS` değerinden alınır: 1 → in, 2 → ft, 4 → mm, 5 → cm, 6 → m. Tanımsız ya da desteklenmeyen birimde, uygulamanın geri kalanı gibi mm kabul edilir. Çizim birimi değişirse kameralar ve ışıklar metre olduğu için yerinde kalır, yalnız `origin` yeni birime ölçeklenir.
+Sahne birimi çizimin `$INSUNITS` değerinden alınır: 1 → in, 2 → ft, 4 → mm, 5 → cm, 6 → m. Tanımsız ya da desteklenmeyen birimde, uygulamanın geri kalanı gibi mm kabul edilir. VoltCAD'de birim değişikliği yalnız etikettir: nesne koordinatları aynı sayılarla kalır. Bu yüzden çizim birimi değişince `origin` olduğu gibi korunur. Metre cinsinden bütün uzunluklar k = yeni birim (m) / eski birim (m) ile ölçeklenir: kamera ve ışık konumu (`translation`), `targetDistance`, `znear` / `zfar`, dik izdüşümde `xmag` / `ymag` ve ışık erimi (`range`). Böylece kameralar ve ışıklar geometriye göre aynı yerde kalır. Dönüşler, açılar, ışık şiddeti ve pozlama değişmez.
 
 ## Gizlilik
 
