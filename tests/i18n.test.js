@@ -114,22 +114,42 @@ test('dil kalıcılığı (sahte localStorage), tespit ve tembel yükleme', asyn
 });
 
 test('yarı çevrilmiş dil kendiliğinden seçilmez; <html lang> tr kalır', async () => {
-  // Varsayılan: en autoDetect:false — İngilizce Windows'taki Türk kullanıcı istemeden yarı çevrilmiş arayüz görmez
-  assert.equal(langInfo('en').autoDetect, false);
-  assert.equal(detectLang('en-US', ['tr', 'en']), 'tr');
-  registerCatalogLoader('en', async () => ({ default: { 'Dosya aç': 'Open file' } }));
+  // Çevirisi tamamlanmamış dil (az: autoDetect:false, complete:false) — sistem dili o olan kullanıcı istemeden
+  // yarı çevrilmiş arayüz görmez
+  assert.equal(langInfo('az').autoDetect, false);
+  assert.equal(langInfo('az').complete, false);
+  assert.equal(detectLang('az-Latn-AZ', ['tr', 'az']), 'tr');
+  registerCatalogLoader('az', async () => ({ default: { 'Dosya aç': 'Faylı aç' } }));
   const st = fakeStorage();
-  assert.equal(await initI18n({ storage: st, navigatorLanguage: 'en-US' }), 'tr');
-  // kullanıcı açıkça seçerse en kullanılır, ama sayfa dili tr kalır (Türkçe geri dönüş metni büyük harfte 'İ' korur)
-  setLang('en', { storage: st });
-  assert.equal(await initI18n({ storage: st, navigatorLanguage: 'tr' }), 'en');
+  assert.equal(await initI18n({ storage: st, navigatorLanguage: 'az-AZ' }), 'tr');
+  // kullanıcı açıkça seçerse az kullanılır, ama sayfa dili tr kalır (Türkçe geri dönüş metni büyük harfte 'İ' korur)
+  setLang('az', { storage: st });
+  assert.equal(await initI18n({ storage: st, navigatorLanguage: 'tr' }), 'az');
   assert.equal(htmlLang(), 'tr');
   assert.equal(htmlLang('tr'), 'tr');
-  registerLanguage({ code: 'en', complete: true, autoDetect: true });
-  assert.equal(htmlLang(), 'en', 'fan-out bitince en tam işaretlenir');
-  assert.equal(detectLang('en-US', ['tr', 'en']), 'en');
+  registerLanguage({ code: 'az', complete: true, autoDetect: true });
+  assert.equal(htmlLang(), 'az', 'çevirisi bitince dil tam işaretlenir');
+  assert.equal(detectLang('az-AZ', ['tr', 'az']), 'az');
   _resetI18n();
-  assert.equal(langInfo('en').complete, false, '_resetI18n LANGS değişikliklerini geri alır');
+  assert.equal(langInfo('az').complete, false, '_resetI18n LANGS değişikliklerini geri alır');
+});
+
+test('tamamlanan diller kendiliğinden seçilir; bölge kodu büyük/küçük harf duyarsız eşlenir', () => {
+  for (const c of ['en', 'de', 'fr', 'es', 'it', 'pt-BR', 'pl', 'ru', 'ar', 'zh-CN', 'ja', 'ko']) {
+    assert.equal(langInfo(c).complete, true, c);
+    assert.equal(langInfo(c).autoDetect, true, c);
+  }
+  const av = ['tr', 'en', 'de', 'pt-BR', 'zh-CN', 'ja'];
+  assert.equal(detectLang('en-US', av), 'en');
+  assert.equal(detectLang('de-AT', av), 'de');
+  assert.equal(detectLang('pt-BR', av), 'pt-BR');
+  assert.equal(detectLang('pt_br', av), 'pt-BR');
+  assert.equal(detectLang('pt', av), 'pt-BR', 'yalnız temel kod → aynı tabanlı dil');
+  assert.equal(detectLang('zh-CN', av), 'zh-CN');
+  assert.equal(detectLang('zh', av), 'zh-CN');
+  assert.equal(detectLang('ja-JP', av), 'ja');
+  assert.equal(detectLang('ko-KR', av), 'en', 'katalogu olmayan dil → en');
+  assert.equal(detectLang('tr-TR', av), 'tr');
 });
 
 test('detectLang / availableLanguages / dir / RTL', () => {
@@ -235,6 +255,8 @@ function fakeEl(attrs = {}, text = '') {
 }
 
 test('applyDom: data-i18n, -title, -placeholder, -aria-label; tekrar uygulanabilir', () => {
+  // yarı çevrilmiş dil davranışı sınanır (en tamamlandı; burada geçici olarak tamamlanmamış işaretlenir)
+  registerLanguage({ code: 'en', complete: false, autoDetect: false });
   addCatalog('en', { 'Dosya aç': 'Open file', 'Kısayollar ve yardım': 'Shortcuts and help', 'Komut': 'Command', Araçlar: 'Tools', 'Boş çizim': 'Blank drawing' });
   setLang('en', { persist: false });
   const a = fakeEl({ 'data-i18n': 'Dosya aç' }, 'Dosya aç');

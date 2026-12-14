@@ -26,16 +26,23 @@ const CTX = '\u0004';
  *              false kalmalı: aksi halde İngilizce Windows'taki Türk kullanıcı istemeden yarı çevrilmiş arayüz görür.
  *  complete:   arayüz metinlerinin (neredeyse) tamamı çevrildi mi. false iken <html lang> kaynak dilde (tr) kalır,
  *              çünkü görünen metnin çoğu Türkçe geri dönüştür (CSS text-transform:uppercase 'i' → 'İ' için lang'e bakar).
- *  Fan-out bitince en için ikisi de true yapılır (docs/features/i18n.md "Fan-out sonu").
+ *  Çevirisi tamamlanan diller (2026-12) ikisi de true. Çeviriler yapay zekâ ile yapıldı; anadili konuşan gözden geçirmeli.
  */
 export const LANGS = [
   { code: 'tr', name: 'Türkçe', english: 'Turkish', dir: 'ltr', numLocale: 'tr-TR', autoDetect: true, complete: true },
-  { code: 'en', name: 'English', english: 'English', dir: 'ltr', numLocale: 'en-US', autoDetect: false, complete: false },
-  { code: 'de', name: 'Deutsch', english: 'German', dir: 'ltr', numLocale: 'de-DE', autoDetect: false, complete: false },
-  { code: 'fr', name: 'Français', english: 'French', dir: 'ltr', numLocale: 'fr-FR', autoDetect: false, complete: false },
-  { code: 'ru', name: 'Русский', english: 'Russian', dir: 'ltr', numLocale: 'ru-RU', autoDetect: false, complete: false },
+  { code: 'en', name: 'English', english: 'English', dir: 'ltr', numLocale: 'en-US', autoDetect: true, complete: true },
+  { code: 'de', name: 'Deutsch', english: 'German', dir: 'ltr', numLocale: 'de-DE', autoDetect: true, complete: true },
+  { code: 'fr', name: 'Français', english: 'French', dir: 'ltr', numLocale: 'fr-FR', autoDetect: true, complete: true },
+  { code: 'es', name: 'Español', english: 'Spanish', dir: 'ltr', numLocale: 'es-ES', autoDetect: true, complete: true },
+  { code: 'it', name: 'Italiano', english: 'Italian', dir: 'ltr', numLocale: 'it-IT', autoDetect: true, complete: true },
+  { code: 'pt-BR', name: 'Português (Brasil)', english: 'Portuguese (Brazil)', dir: 'ltr', numLocale: 'pt-BR', autoDetect: true, complete: true },
+  { code: 'pl', name: 'Polski', english: 'Polish', dir: 'ltr', numLocale: 'pl-PL', autoDetect: true, complete: true },
+  { code: 'ru', name: 'Русский', english: 'Russian', dir: 'ltr', numLocale: 'ru-RU', autoDetect: true, complete: true },
+  { code: 'ar', name: 'العربية', english: 'Arabic', dir: 'rtl', numLocale: 'ar-u-nu-latn', autoDetect: true, complete: true },
+  { code: 'zh-CN', name: '简体中文', english: 'Chinese (Simplified)', dir: 'ltr', numLocale: 'zh-CN', autoDetect: true, complete: true },
+  { code: 'ja', name: '日本語', english: 'Japanese', dir: 'ltr', numLocale: 'ja-JP', autoDetect: true, complete: true },
+  { code: 'ko', name: '한국어', english: 'Korean', dir: 'ltr', numLocale: 'ko-KR', autoDetect: true, complete: true },
   { code: 'az', name: 'Azərbaycanca', english: 'Azerbaijani', dir: 'ltr', numLocale: 'az-Latn-AZ', autoDetect: false, complete: false },
-  { code: 'ar', name: 'العربية', english: 'Arabic', dir: 'rtl', numLocale: 'ar-u-nu-latn', autoDetect: false, complete: false },
 ];
 
 const LANGS_INITIAL = LANGS.map((l) => ({ ...l }));
@@ -119,9 +126,12 @@ export function detectLang(navLang, available = availableLanguages().map((l) => 
   const s = String(navLang || '').toLowerCase().replace('_', '-');
   if (!s || s.startsWith('tr')) return SOURCE_LANG;
   const base = s.split('-')[0];
+  // kodlar büyük/küçük harf duyarsız eşlenir (pt-br → pt-BR); yalnız temel kod verilirse aynı tabanlı ilk dil (pt → pt-BR, zh → zh-CN)
   const auto = (c) => available.includes(c) && langInfo(c).autoDetect !== false;
-  if (auto(s)) return s;
-  if (auto(base)) return base;
+  const exact = available.find((c) => c.toLowerCase() === s && auto(c));
+  if (exact) return exact;
+  const byBase = available.find((c) => c.toLowerCase() === base && auto(c)) || available.find((c) => c.toLowerCase().split('-')[0] === base && auto(c));
+  if (byBase) return byBase;
   if (auto('en')) return 'en';
   return SOURCE_LANG;
 }
