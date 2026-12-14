@@ -136,4 +136,26 @@ function closePrompt(platform = process.platform) {
 /** Son pencere kapanınca uygulama kapansın mı: macOS'ta hayır (Dock'ta kalır, 'activate' ile yeni pencere açılır). */
 const quitOnAllClosed = (platform = process.platform) => platform !== 'darwin';
 
-module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed };
+/**
+ * Dosya penceresinin başlangıç klasörü. Electron 43'ten beri defaultPath verilmeyen aç / kaydet pencereleri İndirilenler'de
+ * açılır ve işletim sistemi son klasörü artık hatırlamaz; bu yüzden klasörü kendimiz seçeriz:
+ * bu oturumda en son kullanılan klasör → güvenilir listedeki en yeni dosyanın klasörü (kalıcı) → Belgeler.
+ * Var olmayan (silinmiş / bağlantısı kopmuş) klasör atlanır.
+ */
+function dialogDir({ recent = null, trustedLast = null, fallback = null, exists = () => true, platform = process.platform } = {}) {
+  const P = pathFor(platform);
+  for (const d of [recent, trustedLast ? P.dirname(trustedLast) : null]) {
+    if (typeof d === 'string' && d && exists(d)) return d;
+  }
+  return typeof fallback === 'string' && fallback ? fallback : undefined;
+}
+
+/** Kaydetme penceresi için önerilen yol: yalnız dosya adı (dizin parçaları atılır) başlangıç klasörüne eklenir. */
+function dialogDefaultPath(dir, name, platform = process.platform) {
+  const P = pathFor(platform);
+  const base = typeof name === 'string' && name ? P.basename(name.replace(/\\/g, '/')) : '';
+  if (!dir) return base || undefined;
+  return base ? P.join(dir, base) : dir;
+}
+
+module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dialogDefaultPath };

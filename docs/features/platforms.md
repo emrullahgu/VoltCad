@@ -7,12 +7,12 @@ VoltCAD Viewer tek bir kod tabanından hem web uygulaması (GitHub Pages, PWA) h
 | Platform | Mimari | Paketler | Durum |
 |---|---|---|---|
 | Windows 10 / 11 | x64 | NSIS kurulum (`.exe`), taşınabilir (`.exe`), `.zip` | Yerelde ve CI'da derlenip denenir |
-| macOS 12 Monterey ve üzeri | Apple Silicon (arm64) | `.dmg`, `.zip` | CI'da derlenir, imzasız (ad-hoc) |
-| macOS 12 Monterey ve üzeri | Intel (x64) | `.dmg`, `.zip` | CI'da derlenir, imzasız (ad-hoc) |
+| macOS 13 Ventura ve üzeri | Apple Silicon (arm64) | `.dmg`, `.zip` | CI'da derlenir, imzasız (ad-hoc) |
+| macOS 13 Ventura ve üzeri | Intel (x64) | `.dmg`, `.zip` | CI'da derlenir, imzasız (ad-hoc) |
 | Linux (Ubuntu 22.04+, Debian 12+, Fedora vb.) | x64 | `.AppImage` (her dağıtım), `.deb` (Debian/Ubuntu) | CI'da derlenir |
 | Web (Chrome, Edge, Firefox, Safari) | — | Kurulum yok / PWA | GitHub Pages |
 
-macOS için alt sürüm sınırı Electron 39'un gereksinimidir (macOS 12+). Linux'ta arm64 paketleri şu an üretilmez; `electron-builder` x64 bir makineden `--linux --arm64` ile arm64 AppImage/deb üretebilir, ancak bu denenmemiştir.
+Masaüstü kabuğu **Electron 45** (Chromium 156, Node 24) üzerindedir. macOS için alt sürüm sınırı Electron 44+'ün gereksinimidir (macOS 13+); `build.mac.minimumSystemVersion: "13.0"` paketin `Info.plist`'ine `LSMinimumSystemVersion` olarak yazılır, böylece macOS 12'de uygulama çökmek yerine "daha yeni macOS gerekir" uyarısı verir. Electron 44 Windows 32 bit (ia32) ve Linux 32 bit ARM (armv7l) ikililerini de kaldırdı; bütün hedefler zaten x64 (macOS'ta ayrıca arm64), `--ia32` / `armv7l` eklenmemelidir. Linux'ta arm64 paketleri şu an üretilmez; `electron-builder` x64 bir makineden `--linux --arm64` ile arm64 AppImage/deb üretebilir, ancak bu denenmemiştir.
 
 ### Dosya adları
 
@@ -107,11 +107,22 @@ Bu davranışlar `tests/platform-electron.test.js` içinde sahte Electron nesnel
 
 - **Pencere simgesi:** `build/icon.png` paket içine (`app.asar`) alınır; Linux'ta pencere / görev çubuğu simgesi buradan gelir (masaüstü dosyasıyla eşleşmeyen doğrudan çalıştırılmış AppImage dahil).
 
+### Electron 45 notları
+
+Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan davranışlar:
+
+- **Dosya penceresinin başlangıç klasörü (Electron 43+).** `defaultPath` verilmeyen aç / kaydet pencereleri artık İndirilenler'de açılıyor ve işletim sistemi son klasörü hatırlamıyor. Ana süreç bu yüzden klasörü kendisi verir: bu oturumda en son açılan / kaydedilen dosyanın klasörü → güvenilir yollar listesindeki (`userData/trusted-paths.json`) en yeni dosyanın klasörü → *Belgeler*. Yalnız ad önerilen kaydetmelerde (`Dışa aktar` vb.) ad bu klasöre eklenir. Kural `electron/platform.cjs` → `dialogDir` / `dialogDefaultPath` içindedir.
+- **Korumalı preload (Electron 45).** Sandbox'lı preload'da `Buffer`, `setImmediate`, `clearImmediate` ve `events` / `timers` / `url` taklitleri yok; `require` yalnız `electron` modülünü yükler, `ipcRenderer` yerel EventEmitter'dır (`events.once(ipcRenderer, …)` çalışmaz). `electron/preload.cjs` bunların hiçbirini kullanmaz; değiştirirken de kullanılmamalıdır (`Uint8Array` / `TextEncoder` tercih edin).
+- **`window.open` (Electron 45).** Açanla aynı sandbox durumunda olmayan çocuk pencere ayrı süreçte açılır ve `window.open` `null` döner. Ana pencere `sandbox: true` olduğu ve `setWindowOpenHandler` `overrideBrowserWindowOptions` vermediği için yazdırma yedeği (`printCanvas`) etkilenmez; ana pencerede `sandbox: false` yapılmamalıdır.
+- **İkili indirme (Electron 42+).** `electron` paketi ikilisini artık `postinstall`'da değil, `electron` ilk çalıştırıldığında indirir (`npm run electron`'un ilk çalışması ≈ 100 MB indirir). `ELECTRON_SKIP_BINARY_DOWNLOAD` desteklenmiyor ve iş akışlarından kaldırıldı. `electron-builder` kendi Electron zip'ini indirdiği için `dist:*` betikleri etkilenmez; araç zinciri Node ≥ 22.12 ister (`package.json` → `engines`).
+- **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCAD Viewer_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
+- **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir.
+
 ## Sürekli tümleştirme (CI)
 
 `.github/workflows/ci.yml`, `main` ve `dalga-*` dallarına gönderimde ve bu dallara açılan PR'larda çalışır:
 
-1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (`ELECTRON_SKIP_BINARY_DOWNLOAD=1`), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npx vite build`.
+1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (Electron 42+ ikilisini kurulumda indirmez), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npx vite build`.
    - `pdfinfo` üç sistemde de kurulur: Ubuntu'da `poppler-utils` (apt), macOS'ta `poppler` (brew), Windows'ta koşucuda hazır bulunan MSYS2 ile `mingw-w64-x86_64-poppler` (yalnız test adımında PATH'in sonuna eklenir). `tests/output.test.js` içindeki çok sayfalı PDF testi pdfinfo'yu koşulsuz çağırır.
    - Windows'ta `C:\tmp` oluşturulur: bazı testler `/tmp/...` yollarına yazar, bu da Windows'ta etkin sürücünün `\tmp` klasörüdür ve temiz koşucuda yoktur.
    - `ezdxf` Windows dışında kurulur; yoksa ilgili testler atlanır.
