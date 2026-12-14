@@ -7,7 +7,8 @@
 // vcad → snapshot → CRDT → snapshot → vcad gidiş-dönüşü CadDocument'ı aynı bırakır (UID, katman, blok, kısıt, grup, sıra).
 //
 // Kimlik: her kayıt kalıcı bir anahtarla tutulur. Nesne, katman, blok → UID (src/uid.js); pafta → ad; yazı stili → büyük
-// harfli ad; çizgi tipi → anahtar; grup → büyük harfli ad; kısıt → kendi UID'si ya da içerik özeti. Oturum kimlikleri
+// harfli ad; çizgi tipi → anahtar; grup → büyük harfli ad; kısıt → kendi UID'si ya da YAPISININ özeti (tür + başvurular;
+// değer/ifade/ad gibi değişebilen alanlar özete girmez, ayrı 'v' alanında son yazan kazanır). Oturum kimlikleri
 // (idMap, kısıt/grup başvuruları) modele girmez: başvurular UID'ye çevrilir, geri dönüşte yeniden numaralanır.
 //
 // Sıra: sıralı her koleksiyonda kayıt 'k' alanında kesirli anahtar taşır (src/collab/fracindex.js); sıra (k, anahtar).
@@ -22,47 +23,25 @@
 //
 // Eklenti verisi: docExt[anahtar] ve proje düzeyi alanlar (panels …) yalnız registerCollabField ile katılırsa senkronize
 // edilir; katılmayanlar yerelde kalır ve unsyncedKeys() ile listelenir (arayüz bunu gösterir).
+// Eşlerin eklenti kümesi farklı olabilir (plan §6 K-C7): bir eş KENDİ kaydetmediği alanın senkronize verisini asla silmez
+// (ext 'doc:'/'prj:' kaydı ve nesnenin 'f:' alanı korunur; CRDT'de 'f:' olarak duran alan geometriye karışmaz).
 import { validUid } from '../uid.js';
 import { VCAD_FORMAT, VCAD_VERSION } from '../vcad-migrate.js';
 import { gkey } from '../groups.js';
 import { sha256Hex, canonicalJson } from '../plugin-host.js';
 import { stableOrderKeys, compareOrder, validOrderKey } from './fracindex.js';
-import { blobify, unblobify, blobRefsOf, BLOB_MIN } from './blobs.js';
+import { blobify, unblobify, blobRefsOf, isBlobRef, BLOB_REF, BLOB_MIN } from './blobs.js';
+import { STYLE_KEYS, TEXT_KEYS, VCAD_KEYS, LOCAL_KEYS, normalizeCollabField, fieldSets, validEntityFieldKey } from './fields.js';
 import { t } from '../i18n.js';
+
+export { STYLE_KEYS, TEXT_KEYS, VCAD_KEYS, LOCAL_KEYS, normalizeCollabField };
 
 export const MODEL_SCHEMA = 1;
 export const COLLECTIONS = Object.freeze(['layers', 'ltypes', 'styles', 'blocks', 'layouts', 'entities', 'constraints', 'groups', 'ext']);
 export const ROOTS = Object.freeze(['meta', ...COLLECTIONS, 'blobs']);
 export const MODEL_SPACE = '';
 
-/** Görünüm (s) grubundaki nesne alanları */
-export const STYLE_KEYS = Object.freeze(['layer', 'colorIndex', 'color', 'trueColor', 'colorName', 'lineType', 'lineTypeScale', 'lineweight', 'transparency', 'isVisible']);
-/** Metin (x) grubundaki nesne alanları */
-export const TEXT_KEYS = Object.freeze(['text', 'styleName']);
 const STYLE = new Set(STYLE_KEYS), TEXT = new Set(TEXT_KEYS);
-const RESERVED_ENTITY = new Set(['uid', 'type', ...STYLE_KEYS, ...TEXT_KEYS]);
-/** vcad'in kendi üst düzey alanları (eklenti 'project' alanı bunları kullanamaz) */
-export const VCAD_KEYS = Object.freeze(['format', 'version', 'uid', 'units', 'ltscale', 'header', 'layers', 'ltypes', 'textStyles', 'psltscale',
-  'blocks', 'entities', 'constraints', 'idMap', 'groups', 'layouts', 'docExt']);
-/** Kullanıcıya/oturuma özgü üst düzey alanlar: hiçbir zaman senkronize edilmez (görünüm, UCS, kayıt zamanı) */
-export const LOCAL_KEYS = Object.freeze(['view', 'ucs', 'saved', 'app']);
-const SCOPES = new Set(['doc', 'project', 'entity']);
-
-/** Ortak çalışma alanı tanımını doğrular (ext-api registerCollabField de aynı kuralları uygular) */
-export function normalizeCollabField(f) {
-  if (!f || typeof f.key !== 'string' || !/^[A-Za-z_$][\w$.-]{0,63}$/.test(f.key)) throw new Error(t('Ortak çalışma alanı: geçersiz anahtar'));
-  const scope = f.scope ?? 'doc';
-  if (!SCOPES.has(scope)) throw new Error(t('Ortak çalışma alanı: geçersiz kapsam {scope}', { scope: String(scope) }));
-  if (scope === 'entity' && RESERVED_ENTITY.has(f.key)) throw new Error(t('Ortak çalışma alanı: {key} yerleşik bir alandır', { key: f.key }));
-  if (scope === 'project' && (VCAD_KEYS.includes(f.key) || LOCAL_KEYS.includes(f.key))) throw new Error(t('Ortak çalışma alanı: {key} yerleşik bir alandır', { key: f.key }));
-  return { key: f.key, scope, label: f.label };
-}
-
-const fieldSets = (fields = []) => {
-  const doc = new Set(), project = new Set(), entity = new Set();
-  for (const f of fields) { const n = normalizeCollabField(f); ({ doc, project, entity })[n.scope].add(n.key); }
-  return { doc, project, entity };
-};
 
 /** JSON normalleştirme (RFC 8259): undefined/işlev düşer, NaN/Infinity → null, -0 → 0, tipli dizi → düz nesne */
 export const jsonClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -71,14 +50,15 @@ export const jsonClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.s
 
 /**
  * Nesneyi alan gruplarına ayırır. e: JSON-normal nesne (değiştirilmez). @returns kayıt alanları {t, g, s?, x?, 'f:…'?}
- * (k ve sp çağıran tarafından eklenir)
+ * (k ve sp çağıran tarafından eklenir). entityFields: yerelde kayıtlı nesne alanları; foreign: CRDT'de bu nesnede zaten
+ * 'f:' olarak duran (başka eşin kaydettiği) alanlar — onlar da 'f:'ye yazılır, 'g'ye karışmaz.
  */
-export function entityGroups(e, entityFields = new Set()) {
+export function entityGroups(e, entityFields = new Set(), foreign = null) {
   const g = {}, s = {}, x = {}, rec = { t: e.type };
   let hs = false, hx = false;
   for (const [key, v] of Object.entries(e)) {
     if (key === 'uid' || key === 'type' || v === undefined) continue;
-    if (STYLE.has(key)) { s[key] = v; hs = true; } else if (TEXT.has(key)) { x[key] = v; hx = true; } else if (entityFields.has(key)) rec['f:' + key] = v;
+    if (STYLE.has(key)) { s[key] = v; hs = true; } else if (TEXT.has(key)) { x[key] = v; hx = true; } else if (entityFields.has(key) || foreign?.has(key)) rec['f:' + key] = v;
     else g[key] = v;
   }
   rec.g = g;
@@ -93,7 +73,7 @@ export function entityFromGroups(uid, rec) {
   if (rec.g) Object.assign(e, rec.g);
   if (rec.s) Object.assign(e, rec.s);
   if (rec.x) Object.assign(e, rec.x);
-  for (const [f, v] of Object.entries(rec)) if (f.startsWith('f:') && v !== undefined) e[f.slice(2)] = v;
+  for (const [f, v] of Object.entries(rec)) if (f.startsWith('f:') && v !== undefined && validEntityFieldKey(f.slice(2))) e[f.slice(2)] = v;
   return e;
 }
 
@@ -105,12 +85,18 @@ const withKeys = (list, keyOf, prev) => {
   return list.map((v, i) => [keys[i], ks[i], v]);
 };
 
+// Kısıtın kimliği (yapısı): tür + başvurular (+ varsa kendi UID'si). Değer, ifade, ad, kilit … 'v' alanındadır: eşzamanlı
+// değer düzenlemesi aynı kaydın 'v' alanında son yazan kazanır (iki çelişkili kısıt oluşmaz).
+const CONSTRAINT_IDENT = ['type', 'uid', 'a', 'b', 'm'];
+const constraintIdentity = (c) => { const o = {}; for (const f of CONSTRAINT_IDENT) if (c[f] !== undefined) o[f] = c[f]; return o; };
+
 // ------------------------------------------------------------------ vcad → anlık görüntü
 
 /**
  * vcad → anlık görüntü. opts.fields: registerCollabField tanımları; opts.blobMin: blob eşiği (bayt);
  * opts.prev: önceki sıra anahtarları {koleksiyon: Map(anahtar → k)} (orderKeysOf) — verilirse sırası değişmeyen kayıtlar
- * anahtarını korur (fark yazımında yalnız gerçekten taşınan kayıt yazılır).
+ * anahtarını korur (fark yazımında yalnız gerçekten taşınan kayıt yazılır); prev.entityFields: Map(uid → Set) CRDT'de
+ * nesnede 'f:' olarak duran alanlar (başka eşin eklenti alanı yerelde kayıtlı olmasa da 'f:' grubunda kalır).
  * @returns {{schema, meta, layers, ltypes, styles, blocks, layouts, entities, constraints, groups, ext, blobs}}
  *   (koleksiyonlar düz nesne: anahtar → kayıt; blobs: anahtar → Uint8Array)
  */
@@ -155,7 +141,7 @@ export function vcadToSnapshot(vcad, { fields = [], blobMin = BLOB_MIN, prev = n
       if (!e || typeof e !== 'object') return;
       if (!validUid(e.uid) || seen.has(e.uid)) throw new Error(t('Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})', { uid: String(e.uid) }));
       seen.add(e.uid);
-      const rec = entityGroups(e, F.entity);
+      const rec = entityGroups(e, F.entity, prev?.entityFields?.get(e.uid));
       rec.g = bl(rec.g);
       if (rec.x) rec.x = bl(rec.x);
       snap.entities[e.uid] = { k: ks[i], sp, ...rec };
@@ -179,7 +165,10 @@ export function vcadToSnapshot(vcad, { fields = [], blobMin = BLOB_MIN, prev = n
     const body = { ...omit(c, 'a', 'b', 'm'), a, ...(b ? { b } : {}), ...(m ? { m } : {}) };
     cons.push(body);
   }
-  for (const [key, k, c] of withKeys(cons, (c) => uniqueKey(validUid(c.uid) ? c.uid : 'h' + sha256Hex(canonicalJson(omit(c, 'id'))).slice(0, 32)), prev?.constraints)) snap.constraints[key] = { k, c };
+  for (const [key, k, c] of withKeys(cons, (c) => uniqueKey(validUid(c.uid) ? c.uid : 'h' + sha256Hex(canonicalJson(constraintIdentity(c))).slice(0, 32)), prev?.constraints)) {
+    const ident = constraintIdentity(c), rest = omit(c, ...CONSTRAINT_IDENT);
+    snap.constraints[key] = { k, c: ident, ...(Object.keys(rest).length ? { v: rest } : {}) };
+  }
 
   taken.clear();
   for (const [key, k, g] of withKeys((v.groups || []).filter((g) => g?.name), (g) => uniqueKey(gkey(g.name)), prev?.groups)) {
@@ -207,10 +196,12 @@ const sorted = (coll) => Object.entries(coll || {}).filter(([, r]) => r && typeo
 
 /**
  * Anlık görüntü → vcad. opts.local: senkronize edilmeyen yerel veri (ör. önceki vcad'in docExt'i ve proje alanları; aynen
- * korunur, senkronize alan varsa onun değeri yazılır).
+ * korunur, senkronize alan varsa onun değeri yazılır). opts.fields: yerelde kayıtlı alanlar — bunların yerel kopyası
+ * ALINMAZ (değeri yalnız CRDT'den gelir; başka eşin sildiği senkronize alan yerel kopyadan geri dirilmez).
  * @returns {{vcad, report: {duplicateLayers, duplicateBlocks, orphanEntities, droppedConstraints, droppedMembers, missingBlobs}}}
  */
-export function snapshotToVcad(snap, { local = null } = {}) {
+export function snapshotToVcad(snap, { local = null, fields = [] } = {}) {
+  const F = fieldSets(fields);
   const report = { duplicateLayers: [], duplicateBlocks: [], orphanEntities: [], droppedConstraints: [], droppedMembers: 0, missingBlobs: [] };
   const missing = new Set();
   const get = (k) => snap.blobs?.[k];
@@ -260,7 +251,7 @@ export function snapshotToVcad(snap, { local = null } = {}) {
   const back = (r) => (r && uidToId.has(r.uid) ? { ...omit(r, 'uid'), id: uidToId.get(r.uid) } : null);
   const constraints = [];
   for (const [key, r] of sorted(snap.constraints)) {
-    const c = r.c || {};
+    const c = { ...(r.v && typeof r.v === 'object' ? r.v : {}), ...(r.c || {}) };
     const a = back(c.a), b = c.b ? back(c.b) : undefined, mm = c.m ? back(c.m) : undefined;
     if (!a || b === null || mm === null) { report.droppedConstraints.push(key); continue; }
     constraints.push({ ...omit(c, 'a', 'b', 'm'), a, ...(b ? { b } : {}), ...(mm ? { m: mm } : {}) });
@@ -272,9 +263,10 @@ export function snapshotToVcad(snap, { local = null } = {}) {
     groups.push({ ...(r.d || {}), ids });
   }
 
-  const docExt = { ...(local?.docExt || {}) };
+  const docExt = {};
+  for (const [k, val] of Object.entries(local?.docExt || {})) if (!F.doc.has(k)) docExt[k] = val;
   const project = {};
-  if (local) for (const [k, val] of Object.entries(local)) if (!VCAD_KEYS.includes(k) && val !== undefined) project[k] = val;
+  if (local) for (const [k, val] of Object.entries(local)) if (!VCAD_KEYS.includes(k) && !F.project.has(k) && val !== undefined) project[k] = val;
   for (const [key, r] of Object.entries(snap.ext || {})) {
     const d = ub(r?.v)?.d;
     if (d === undefined) continue;
@@ -295,27 +287,67 @@ export function snapshotToVcad(snap, { local = null } = {}) {
 
 // ------------------------------------------------------------------ anlık görüntü ↔ CRDT
 
+// Bu süreçte doğrulanmış blob baytları (Yjs aynı Uint8Array nesnesini döndürür: her yazımda yeniden özet hesaplanmaz)
+const verifiedBlobs = new WeakSet();
+const sameBytes = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+
+// Eski alan değerindeki OKUNAMAYAN (eksik/bozuk) blob başvurusu yeni değerde yoksa korunur: blobu okuyamayan eş o özelliği
+// hiç görmemiştir, geri yazması veriyi herkes için silmemeli. Yeni değer özelliği açıkça verirse o kazanır.
+function keepUnreadable(oldV, newV, ok) {
+  if (oldV == null || typeof oldV !== 'object' || Array.isArray(oldV) || oldV instanceof Uint8Array) return newV;
+  const obj = newV != null && typeof newV === 'object' && !Array.isArray(newV);
+  let out = null;
+  for (const [p, ref] of Object.entries(oldV)) {
+    if (!isBlobRef(ref) || (obj && Object.hasOwn(newV, p)) || ok(ref[BLOB_REF])) continue;
+    (out ||= obj ? { ...newV } : {})[p] = ref;
+  }
+  return out || newV;
+}
+
 /**
  * Anlık görüntüyü CRDT belgesine yazar (fark yazımı: yalnız değişen alanlar; görüntüde olmayan kayıtlar silinir).
- * Tek işlem → tek güncelleme. Bloblar yalnız eklenir (çöp toplama yok, bkz. blobs.js). owned: snap yeni üretilmiş ve
- * çağırana artık ait değil (vcadToSnapshot çıktısı): değerler kopyalanmadan CRDT'ye konur.
- * @returns {{put: number, patched: number, removed: number}}
+ * Tek işlem → tek güncelleme. Bloblar yalnız eklenir (çöp toplama yok, bkz. blobs.js); anahtarı tutmayan (kurcalanmış)
+ * blob doğru baytlarla yeniden yazılır. owned: snap yeni üretilmiş ve çağırana artık ait değil (vcadToSnapshot çıktısı):
+ * değerler kopyalanmadan CRDT'ye konur. fields: yerelde kayıtlı eklenti alanları — kaydı olmayan alanın verisine
+ * dokunulmaz (ext 'doc:'/'prj:' kaydı silinmez, nesnenin 'f:' alanı düşürülmez; plan §6 K-C7 farklı eklenti kümeleri).
+ * @returns {{put: number, patched: number, removed: number, repairedBlobs: number}}
  */
-export function writeSnapshot(A, doc, snap, { origin = 'local', owned = false } = {}) {
-  const st = { put: 0, patched: 0, removed: 0 };
+export function writeSnapshot(A, doc, snap, { origin = 'local', owned = false, fields = [] } = {}) {
+  const st = { put: 0, patched: 0, removed: 0, repairedBlobs: 0 };
+  const F = fieldSets(fields);
+  const extOwned = (key) => (key.startsWith('doc:') ? F.doc.has(key.slice(4)) : key.startsWith('prj:') ? F.project.has(key.slice(4)) : false);
+  // 'f:' alanı yerelde kayıtlı değilse (başka eşin eklentisi) korunur; geçersiz ad (ör. 'f:vertices') korunmaz
+  const keepEntityField = (f) => f.startsWith('f:') && !F.entity.has(f.slice(2)) && validEntityFieldKey(f.slice(2));
   A.transact(doc, () => {
     const meta = A.root(doc, 'meta');
     A.setField(meta, 'schema', MODEL_SCHEMA);
     for (const [f, v] of Object.entries(snap.meta || {})) if (v !== undefined) A.setField(meta, f, v);
+    // bloblar önce: onarılan blob aşağıda okunabilir sayılır
+    const bc = A.root(doc, 'blobs');
+    for (const [key, bytes] of Object.entries(snap.blobs || {})) {
+      const cur = A.getBinary(bc, key);
+      if (cur && (verifiedBlobs.has(cur) || sameBytes(cur, bytes))) { verifiedBlobs.add(cur); continue; }
+      if (cur || A.has(bc, key)) st.repairedBlobs++;
+      A.putBinary(bc, key, bytes);
+    }
+    const blobOk = (key) => {
+      const b = A.getBinary(bc, key);
+      if (!b) return false;
+      if (verifiedBlobs.has(b)) return true;
+      const ok = 'sha256-' + sha256Hex(b) === key;
+      if (ok) verifiedBlobs.add(b);
+      return ok;
+    };
+    const resolve = (f, oldV, newV) => keepUnreadable(oldV, newV, blobOk);
     for (const c of COLLECTIONS) {
       const coll = A.root(doc, c), want = snap[c] || {};
-      for (const key of A.keys(coll)) if (!Object.hasOwn(want, key)) { A.remove(coll, key); st.removed++; }
+      for (const key of A.keys(coll)) if (!Object.hasOwn(want, key) && (c !== 'ext' || extOwned(key))) { A.remove(coll, key); st.removed++; }
+      const keep = c === 'entities' ? keepEntityField : undefined;
       for (const [key, rec] of Object.entries(want)) {
-        if (!A.record(coll, key)) { A.putRecord(coll, key, rec, { owned }); st.put++; } else if (A.patchRecord(coll, key, rec, { owned })) st.patched++;
+        if (!A.record(coll, key)) { A.putRecord(coll, key, rec, { owned }); st.put++; continue; }
+        if (A.patchRecord(coll, key, rec, { owned, keep, resolve })) st.patched++;
       }
     }
-    const bc = A.root(doc, 'blobs');
-    for (const [key, bytes] of Object.entries(snap.blobs || {})) if (!A.has(bc, key)) A.putBinary(bc, key, bytes);
   }, origin);
   return st;
 }
@@ -335,12 +367,25 @@ export function readSnapshot(A, doc) {
   return snap;
 }
 
-/** CRDT'deki sıra anahtarları: {koleksiyon: Map(anahtar → k)} (vcadToSnapshot opts.prev için) */
+/**
+ * CRDT'deki sıra anahtarları: {koleksiyon: Map(anahtar → k)} ve entityFields: Map(uid → Set(alan)) — nesnede 'f:' olarak
+ * duran geçerli eklenti alanları (vcadToSnapshot opts.prev için)
+ */
 export function orderKeysOf(A, doc) {
-  const out = {};
+  const out = { entityFields: new Map() };
   for (const c of COLLECTIONS) {
     const coll = A.root(doc, c), m = new Map();
-    for (const key of A.keys(coll)) { const r = A.record(coll, key); const k = r && A.getField(r, 'k'); if (k != null) m.set(key, k); }
+    for (const key of A.keys(coll)) {
+      const r = A.record(coll, key);
+      if (!r) continue;
+      const k = A.getField(r, 'k');
+      if (k != null) m.set(key, k);
+      if (c === 'entities') {
+        let fs = null;
+        for (const f of A.fieldNames(r)) if (f.startsWith('f:') && validEntityFieldKey(f.slice(2))) (fs ||= new Set()).add(f.slice(2));
+        if (fs) out.entityFields.set(key, fs);
+      }
+    }
     out[c] = m;
   }
   return out;

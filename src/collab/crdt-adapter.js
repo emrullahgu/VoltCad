@@ -57,22 +57,37 @@ export const crdt = Object.freeze({
     coll.set(key, m);
     return m;
   },
-  /** Mevcut kaydı alan alan günceller: yalnız değişen alanlar yazılır, verilmeyenler silinir (drop = true ise) */
-  patchRecord(coll, key, fields, { drop = true, owned = false } = {}) {
+  /**
+   * Mevcut kaydı alan alan günceller: yalnız değişen alanlar yazılır, verilmeyenler silinir (drop = true ise; keep(alan)
+   * true dönen alan verilmese de korunur — ör. bu eşin bilmediği eklenti alanı). resolve(alan, eski, yeni) → yazılacak
+   * değer: yalnız DEĞİŞEN (ya da silinecek) alan için çağrılır; undefined dönerse alan silinir.
+   */
+  patchRecord(coll, key, fields, { drop = true, owned = false, keep = null, resolve = null } = {}) {
     const m = coll.get(key);
     if (!isRecord(m)) { crdt.putRecord(coll, key, fields, { owned }); return Object.keys(fields).length; }
     let n = 0;
-    for (const [f, v] of Object.entries(fields)) {
-      if (v === undefined) continue;
-      if (!same(m.get(f), v)) { m.set(f, owned ? v : plain(v)); n++; }
+    for (const [f, v0] of Object.entries(fields)) {
+      if (v0 === undefined) continue;
+      const old = m.get(f);
+      if (same(old, v0)) continue;
+      const v = resolve ? resolve(f, old, v0) : v0;
+      if (v === undefined) { if (m.has(f)) { m.delete(f); n++; } } else if (!same(old, v)) { m.set(f, owned && v === v0 ? v : plain(v)); n++; }
     }
-    if (drop) for (const f of [...m.keys()]) if (fields[f] === undefined) { m.delete(f); n++; }
+    if (drop) {
+      for (const f of [...m.keys()]) {
+        if (fields[f] !== undefined || (keep && keep(f))) continue;
+        const v = resolve ? resolve(f, m.get(f), undefined) : undefined;
+        if (v === undefined) { m.delete(f); n++; } else if (!same(m.get(f), v)) { m.set(f, plain(v)); n++; }
+      }
+    }
     return n;
   },
   remove(coll, key) { coll.delete(key); },
   /** Kaydın alanları düz nesne olarak (değerler paylaşımlıdır: çağıran DEĞİŞTİRMEZ, gerekirse kopyalar) */
   fields(rec) { const o = {}; for (const [f, v] of rec.entries()) o[f] = v; return o; },
   getField: (rec, f) => rec.get(f),
+  /** Kaydın alan adları */
+  fieldNames: (rec) => [...rec.keys()],
   setField(rec, f, v) { if (!same(rec.get(f), v)) rec.set(f, plain(v)); },
   /** Koleksiyona doğrudan ikili değer (blob) */
   getBinary(coll, key) { const v = coll.get(key); return v instanceof Uint8Array ? v : undefined; },

@@ -5,6 +5,7 @@
   "Kesirli indeks: üst sınır aşıldı": "Fractional index: upper bound exceeded",
   "Ortak çalışma alanı: geçersiz anahtar": "Collaboration field: invalid key",
   "Ortak çalışma alanı: geçersiz kapsam {scope}": "Collaboration field: invalid scope {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "Collaboration field: object field {key} must be in a plugin namespace (start with an underscore or use the plugin.field form)",
   "Ortak çalışma alanı: {key} yerleşik bir alandır": "Collaboration field: {key} is a built-in field",
   "Ortak çalışma alanı: {key} zaten kayıtlı": "Collaboration field: {key} is already registered",
   "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "Collaboration: the drawing has no persistent ID (UID)",

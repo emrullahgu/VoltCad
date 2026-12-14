@@ -10,6 +10,7 @@ Bu birim gerçek zamanlı ortak çalışmanın **veri katmanıdır**. Arayüz, a
 | `src/collab/crdt-adapter.js` | CRDT kütüphanesine (Yjs 13) dokunan tek dosya. Motor değişirse yalnız bu dosya değişir. |
 | `src/collab/fracindex.js` | Kesirli sıra anahtarı (kendi kodumuz) |
 | `src/collab/blobs.js` | İçerik adresli blob deposu (SHA-256, FIPS 180-4) |
+| `src/collab/fields.js` | Eklenti alanı kuralları (`normalizeCollabField`). `model.js` ve `ext-api.js` aynı kuralı buradan alır. |
 | `src/ext-api.js` | `registerCollabField`, `collabFields` (dosya sonunda "Dalga 4: collab-model" bloğu) |
 | `tests/collab-model.test.js` | Kabul testleri |
 
@@ -32,7 +33,7 @@ CRDT belgesinin kökleri:
 | `blocks` | blok UID'si | `k`, `h` başlık (ad, taban noktası …), `b` blok içeriği (tek değer) |
 | `layouts` | pafta adı | `k`, `h` başlık, `v` görüntü pencereleri |
 | `entities` | nesne UID'si | `k` sıra, `sp` alan (`''` model, aksi pafta adı), `t` tür, `g`, `s`, `x`, `f:<anahtar>` |
-| `constraints` | kısıt UID'si ya da içerik özeti | `k`, `c` (başvurular UID ile) |
+| `constraints` | kısıt UID'si ya da yapı özeti (tür + başvurular) | `k`, `c` yapı (tür, başvurular UID ile), `v` değişebilen alanlar (değer, ifade, ad …) |
 | `groups` | grup adı (büyük harf) | `k`, `d` (ad, açıklama, seçilebilir), `m` üye UID'leri |
 | `ext` | `doc:<anahtar>` / `prj:<anahtar>` | `v` eklenti verisi |
 | `blobs` | `sha256-<hex>` | ikili (UTF-8 kanonik JSON) |
@@ -54,6 +55,7 @@ Sonuçlar:
 - Bir eş rengi, öbürü konumu değiştirirse ikisi de korunur.
 - Eşzamanlı silme düzenlemeyi yener. Ezilen değişikliğin günlüğe ve çatışma listesine yazılması collab-binding'in işidir.
 - Blok içeriği (`b`) tek değerdir. Aynı bloğu aynı anda düzenleyen iki kişiden birinin değişikliği ezilir.
+- Kısıtın anahtarı değerini içermez. İki eş aynı kısıtın değerini aynı anda değiştirirse `v` alanında biri kazanır. Tek kısıt kalır, çelişkili ikinci kısıt oluşmaz.
 
 ### Sıra (kesirli indeks)
 
@@ -68,6 +70,11 @@ Sıralı her koleksiyonda kayıt, `k` alanında kesirli bir anahtar taşır. Sı
 - Aynı içerik bir kez taşınır.
 - Blob değişmezdir, bu yüzden eşzamanlı yazma çakışması olmaz.
 - Okurken özet yeniden hesaplanır. Tutmayan blob reddedilir ve `report.missingBlobs` içinde raporlanır.
+
+Blob deposu bir CRDT haritasıdır. Bozuk ya da kötü niyetli bir eş var olan anahtarın üstüne başka bayt yazabilir. Model buna iki yolla karşı koyar:
+
+- **Onarım**: `writeSnapshot` her blobun saklanan baytlarını kendi baytlarıyla karşılaştırır. Tutmuyorsa doğru baytı yeniden yazar (`stats.repairedBlobs`). Doğru içeriği tutan dürüst bir eşin sonraki yazımı blobu herkes için onarır.
+- **Koruma**: Blobu okuyamayan eş o özelliği hiç görmez. Geri yazarken özellik yeni değerde yoksa ve eski başvurunun blobu okunamıyorsa başvuru korunur. Böylece geri yazım veriyi herkes için silmez.
 
 Başvurusu kalmamış blobları silmek yalnız tek kullanıcılı sıkıştırmada güvenlidir. Bu yüzden model blobları kendiliğinden silmez, `unreferencedBlobs()` yalnız listeler.
 
@@ -85,6 +92,15 @@ registerCollabField({ key: '_circuit', scope: 'entity' });   // nesne özelliği
 - Kayıtsız `docExt` anahtarları ve proje alanları yerelde kalır. `unsyncedKeys(vcad, fields)` bunları listeler ve oturum arayüzü (4D) bu listeyi gösterir.
 - `view`, `ucs`, `saved` ve `app` kullanıcıya özgüdür ve hiçbir zaman senkronize edilmez.
 - Yerleşik alanlar kaydedilemez: `uid`, `type`, görünüm ve metin alanları ve vcad'in üst düzey alanları.
+- `entity` kapsamındaki anahtar eklenti ad alanında olmalıdır: `_` ile başlar (`_circuit`) ya da `eklenti.alan` biçimindedir. `vertices`, `start`, `points` gibi geometri anahtarları ve çekirdeğin geometriye bağlı `_` alanları (`_xf`, `_ml`, `_native` …) reddedilir. Böylece bir polyline'ın geometrisi iki gruba bölünmez. CRDT'den gelen geçersiz adlı `f:` alanı (ör. `f:vertices`) okumada yok sayılır, yazımda düşürülür.
+
+#### Farklı eklenti kümeleri (plan §6 K-C7)
+
+Eşlerin eklenti kümesi farklı olabilir. Bir eklenti yükleme sırasında geç de kaydolabilir. Model şu kuralları uygular:
+
+- Bir eş, **kendi kaydetmediği** alanın senkronize verisini silmez. `ext` içindeki `doc:`/`prj:` kaydını yalnız o alanı kaydetmiş eş siler. Nesnenin bilinmeyen `f:` alanı yazımda korunur.
+- CRDT'de nesnede `f:<anahtar>` olarak duran alan, yerelde kayıtlı olmasa da yazımda `f:` grubuna gider ve `g`'ye karışmaz (`orderKeysOf().entityFields`).
+- `crdtToVcad(…, { local, fields })`: kayıtlı alanların yerel kopyası alınmaz, değer yalnız CRDT'den gelir. Başka eşin sildiği senkronize alan yerel kopyadan geri dirilmez. Kayıtsız yerel veri aynen korunur.
 
 ## API özeti
 
@@ -96,7 +112,7 @@ const y = createCrdtDoc();
 vcadToCrdt(crdt, y, doc.toNative(), { fields: collabFields() });  // fark yazımı, tek güncelleme
 const update = crdt.encodeState(y);                               // ikili güncelleme (aktarım birimi taşır)
 crdt.applyUpdate(y2, update);                                     // bozuk veri: Error, belge değişmez
-const { vcad, report } = crdtToVcad(crdt, y2, { local: doc.toNative() });
+const { vcad, report } = crdtToVcad(crdt, y2, { local: doc.toNative(), fields: collabFields() });
 ```
 
 `report` şu alanları içerir:
@@ -143,6 +159,8 @@ Bu birim ağ erişimi yapmaz, dosya yazmaz ve kalıcı depolama kullanmaz. CRDT 
 - Katman, blok ve pafta adı değişikliği:
   - Katman ve blok UID ile tutulur. Ad değişikliği tek bir alan yazımıdır.
   - Pafta ad ile tutulur. Pafta adını değiştirmek silme + ekleme olur.
-- Kısıtlar içerik özetiyle anahtarlanır. Değeri değişen kısıt eski kaydın silinmesi ve yeni kaydın eklenmesidir. İki kişi aynı kısıtın değerini aynı anda değiştirirse iki kısıt oluşabilir. Bunu collab-invariants (4C) yakalar.
+- UID'si olmayan kısıtlar yapı özetiyle (tür + başvurular) anahtarlanır. Aynı belgede yapısı aynı iki kısıt sırayla `#2` son ekini alır. İki eşin aynı anda eklediği yapısı aynı kısıt tek kayıtta birleşir.
+- Bir eklenti alanının verisini yalnız o alanı kaydetmiş eş silebilir. Eklentisi olmayan eş bu veriyi koruyarak taşır.
+- Blobu okunamayan bir özelliği silmek, blob onarılana kadar etkisizdir (başvuru korunur).
 - Kısıt çözücü (planegcs) eşler arasında bit düzeyinde belirlenimci değildir. Model çözümü değil sonucu taşır. Onarım kiracısı collab-invariants'tadır.
 - `ltypes` ve `styles` tek değerli kayıtlardır. Aynı çizgi tipini aynı anda değiştirenlerden biri kazanır.

@@ -453,14 +453,14 @@ test('fark yazımı: değişmeyen nesneler yeniden yazılmaz, silinenler silinir
   const y = createCrdtDoc({ clientId: 8 });
   const first = vcadToCrdt(A, y, doc.toNative());
   const records = ['layers', 'ltypes', 'styles', 'blocks', 'layouts', 'entities', 'constraints', 'groups', 'ext'].reduce((s, c) => s + Object.keys(first.snap[c]).length, 0);
-  assert.deepEqual(first.stats, { put: records, patched: 0, removed: 0 });
+  assert.deepEqual(first.stats, { put: records, patched: 0, removed: 0, repairedBlobs: 0 });
   doc.transformIds('taşı', [ids[3]], [1, 0, 0, 1, 5, 5]);
   doc.deleteIds('sil', [ids[7]]);
   const updates = [];
   const off = A.onUpdate(y, (u) => updates.push(u));
   const second = vcadToCrdt(A, y, doc.toNative());
   off();
-  assert.deepEqual(second.stats, { put: 0, patched: 1, removed: 1 });
+  assert.deepEqual(second.stats, { put: 0, patched: 1, removed: 1, repairedBlobs: 0 });
   assert.equal(updates.length, 1, 'tek işlem → tek güncelleme');
   assert.ok(updates[0].length < 300, 'yalnız değişen alan gönderilir: ' + updates[0].length + ' bayt');
 });
@@ -506,3 +506,220 @@ test('ölçüm: 100 000 nesne — kodlama süresi ve bayt bütçesi', () => {
   assert.ok(total <= budget(15000), 'kodlama süresi bütçesi: ' + total.toFixed(0));
   assert.ok(tApply + tRead <= budget(15000), 'çözme süresi bütçesi');
 });
+
+// ------------------------------------------------------------------ inceleme düzeltmeleri: farklı eklenti kümeleri,
+// kısıt kimliği, yerel birleşim, nesne alanı ad alanı, blob onarımı, gerçek yazım yolu üzerinden yakınsama
+
+const lineDoc = (n = 2) => {
+  const doc = new CadDocument();
+  doc.addEntities('e', Array.from({ length: n }, (_, i) => ({ type: 'LINE', layer: '0', startPoint: { x: i, y: 0 }, endPoint: { x: i, y: 10 } })));
+  return doc;
+};
+const sync = (...ys) => { const us = ys.map((y) => A.encodeState(y)); for (const y of ys) for (const u of us) A.applyUpdate(y, u); };
+const peerOf = (y0, clientId) => { const y = createCrdtDoc({ clientId }); A.applyUpdate(y, A.encodeState(y0)); return y; };
+
+test('farklı eklenti kümeleri: alanı kaydetmeyen eş başkasının eklenti verisini silmez, geometriye karıştırmaz', () => {
+  const FA = [{ key: 'boq' }, { key: '_circuit', scope: 'entity' }];
+  const vA = lineDoc().toNative();
+  vA.docExt = { boq: { x: 1 } };
+  vA.entities[0]._circuit = 'S1';
+  const uid = vA.entities[0].uid;
+  const ya = createCrdtDoc({ clientId: 1 });
+  vcadToCrdt(A, ya, vA, { fields: FA });
+  const yb = peerOf(ya, 2);
+  // B'de eklenti yok: CadDocument.toNative kayıtsız docExt'i yazmaz, nesne özelliği (_circuit) ise nesnede kalır
+  const vb = crdtToVcad(A, yb).vcad;
+  delete vb.docExt.boq;
+  assert.equal(vb.entities[0]._circuit, 'S1');
+  vb.entities[0].endPoint = { x: 9, y: 9 };
+  vcadToCrdt(A, yb, vb);
+  // B'nin _circuit'i hiç taşımayan bir nesnesi de 'f:' alanını düşürmemeli
+  const vb2 = crdtToVcad(A, yb).vcad;
+  delete vb2.entities[0]._circuit;
+  vcadToCrdt(A, yb, vb2);
+  sync(ya, yb);
+  for (const y of [ya, yb]) {
+    assert.deepEqual(A.keys(A.root(y, 'ext')), ['doc:boq'], 'BOQ verisi herkeste kalır');
+    const rec = A.fields(A.record(A.root(y, 'entities'), uid));
+    assert.equal(rec['f:_circuit'], 'S1', "eklenti alanı 'f:' grubunda kalır");
+    assert.equal(rec.g._circuit, undefined, 'geometri grubuna karışmaz');
+    assert.deepEqual(rec.g.endPoint, { x: 9, y: 9 }, 'B\'nin geometri düzenlemesi geçer');
+    const v = crdtToVcad(A, y, { fields: FA }).vcad;
+    assert.deepEqual(v.docExt.boq, { x: 1 });
+    assert.equal(v.entities[0]._circuit, 'S1');
+  }
+  // alanı KAYDEDEN eş silebilir
+  const vA2 = crdtToVcad(A, ya, { fields: FA }).vcad;
+  delete vA2.docExt.boq; delete vA2.entities[0]._circuit;
+  vcadToCrdt(A, ya, vA2, { fields: FA });
+  sync(ya, yb);
+  for (const y of [ya, yb]) {
+    assert.deepEqual(A.keys(A.root(y, 'ext')), []);
+    assert.equal(A.fields(A.record(A.root(y, 'entities'), uid))['f:_circuit'], undefined);
+  }
+});
+
+test('kısıt kimliği: iki eş aynı kısıtın değerini aynı anda değiştirir → tek kısıt, değer bir eşinki', () => {
+  for (const [ca, cb] of [[1, 2], [2, 1]]) {
+    const doc = lineDoc();
+    const v = doc.toNative();
+    v.constraints = [{ id: 1, type: 'distance', a: { id: v.idMap[0], k: 'p0' }, b: { id: v.idMap[0], k: 'p1' }, value: 10, expr: 'L' }];
+    const y0 = createCrdtDoc({ clientId: 9 });
+    vcadToCrdt(A, y0, v);
+    const ya = peerOf(y0, ca), yb = peerOf(y0, cb);
+    const edit = (y, value) => {
+      const w = crdtToVcad(A, y).vcad;
+      w.constraints[0].value = value; delete w.constraints[0].expr;
+      return vcadToCrdt(A, y, w).stats;
+    };
+    assert.deepEqual(edit(ya, 20), { put: 0, patched: 1, removed: 0, repairedBlobs: 0 }, 'değer düzenlemesi aynı kaydın alanıdır');
+    edit(yb, 30);
+    sync(ya, yb);
+    const ra = crdtToVcad(A, ya).vcad.constraints, rb = crdtToVcad(A, yb).vcad.constraints;
+    assert.equal(ra.length, 1, 'iki çelişkili kısıt oluşmaz');
+    assert.deepEqual(ra, rb);
+    assert.ok([20, 30].includes(ra[0].value));
+    assert.equal(ra[0].expr, undefined);
+  }
+  // eski biçimli kayıt (tüm gövde 'c' içinde) okunmaya devam eder
+  const y = createCrdtDoc({ clientId: 3 });
+  const v = lineDoc().toNative();
+  vcadToCrdt(A, y, v);
+  A.transact(y, () => A.putRecord(A.root(y, 'constraints'), 'heski', { k: 'a0', c: { id: 7, type: 'horizontal', a: { uid: v.entities[0].uid, k: 'p0' }, b: { uid: v.entities[0].uid, k: 'p1' }, value: 0 } }));
+  const back = crdtToVcad(A, y).vcad.constraints;
+  assert.deepEqual(back, [{ id: 7, type: 'horizontal', a: { k: 'p0', id: 0 }, b: { k: 'p1', id: 0 }, value: 0 }]);
+});
+
+test('yerel birleşim: başka eşin sildiği senkronize alan yerel kopyadan geri dirilmez', () => {
+  const F = [{ key: 'boq' }, { key: 'panels', scope: 'project' }];
+  const vc = lineDoc().toNative({ panels: [1] });
+  vc.docExt = { boq: { x: 1 } };
+  const yc = createCrdtDoc({ clientId: 1 });
+  vcadToCrdt(A, yc, vc, { fields: F });
+  const yd = peerOf(yc, 2);
+  const dLocal = crdtToVcad(A, yd, { fields: F }).vcad;
+  dLocal.docExt.lighting = { lux: 300 }; // kayıtsız yerel veri
+  assert.deepEqual(dLocal.docExt.boq, { x: 1 });
+  const vc2 = crdtToVcad(A, yc, { fields: F }).vcad;
+  delete vc2.docExt.boq; delete vc2.panels;
+  vcadToCrdt(A, yc, vc2, { fields: F });
+  sync(yc, yd);
+  const merged = crdtToVcad(A, yd, { local: dLocal, fields: F }).vcad;
+  assert.deepEqual(merged.docExt, { lighting: { lux: 300 } }, 'boq silinmiş kalır, kayıtsız yerel veri korunur');
+  assert.equal(merged.panels, undefined);
+  // D bunu geri yazınca silme kalıcıdır
+  vcadToCrdt(A, yd, merged, { fields: F });
+  sync(yc, yd);
+  assert.deepEqual(A.keys(A.root(yc, 'ext')), []);
+});
+
+test('nesne alanı yalnız eklenti ad alanında; geometri anahtarı kaydedilemez, CRDT\'den gelen sahte f: alanı yok sayılır', () => {
+  for (const key of ['vertices', 'start', 'points', 'startPoint', 'radius', 'closed', '_xf', '_ml', '_native'])
+    assert.throws(() => registerCollabField({ key, scope: 'entity' }), /yerleşik|ad alanında/, key);
+  for (const key of ['_circuit', 'boq.cost']) { const off = registerCollabField({ key, scope: 'entity' }); off(); }
+  assert.throws(() => normalizeCollabField({ key: 'vertices', scope: 'entity' }), /ad alanında/);
+  // kötü niyetli/bozuk eş geometriyi 'f:vertices' ile bölmeye çalışır
+  const v = { ...lineDoc(1).toNative() };
+  v.entities = [{ uid: 'pl0000000000000000000001', type: 'LWPOLYLINE', layer: '0', flag: 0, vertices: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }];
+  v.idMap = [0];
+  const y = createCrdtDoc({ clientId: 5 });
+  vcadToCrdt(A, y, v);
+  A.transact(y, () => A.setField(A.record(A.root(y, 'entities'), 'pl0000000000000000000001'), 'f:vertices', [{ x: 99, y: 99 }]));
+  const back = crdtToVcad(A, y).vcad;
+  assert.deepEqual(back.entities[0].vertices, v.entities[0].vertices, 'geometri g grubundan gelir');
+  vcadToCrdt(A, y, back);
+  assert.equal(A.fields(A.record(A.root(y, 'entities'), 'pl0000000000000000000001'))['f:vertices'], undefined, 'geçersiz f: alanı korunmaz');
+});
+
+test('blob onarımı: kurcalanmış blobu dürüst eş onarır; blobu okuyamayan eşin geri yazımı veriyi silmez', () => {
+  const doc = new CadDocument();
+  const img = 'data:image/png;base64,' + 'QUJD'.repeat(30000);
+  doc.addEntities('e', [{ type: 'IMAGE', layer: '0', insertionPoint: { x: 0, y: 0 }, dataUrl: img, width: 10, height: 10 }]);
+  const v = doc.toNative();
+  const yh = createCrdtDoc({ clientId: 1 });
+  const { snap } = vcadToCrdt(A, yh, v);
+  const key = Object.keys(snap.blobs)[0];
+  const ym = peerOf(yh, 2), yc = peerOf(yh, 3);
+  // kötü niyetli eş aynı anahtara başka bayt yazar (Y.Map son yazan kazanır)
+  A.transact(ym, () => A.putBinary(A.root(ym, 'blobs'), key, new Uint8Array([1, 2, 3])));
+  A.applyUpdate(yc, A.encodeState(ym));
+  const read = crdtToVcad(A, yc);
+  assert.deepEqual(read.report.missingBlobs, [key]);
+  assert.equal(read.vcad.entities[0].dataUrl, undefined);
+  // C resmi taşır ve geri yazar: okuyamadığı dataUrl başvurusu korunmalı
+  read.vcad.entities[0].insertionPoint = { x: 5, y: 5 };
+  vcadToCrdt(A, yc, read.vcad);
+  assert.ok(isBlobRef(A.fields(A.record(A.root(yc, 'entities'), v.entities[0].uid)).g.dataUrl), 'başvuru korunur');
+  sync(yh, ym, yc);
+  // dürüst eş (bellekteki nesne dataUrl'yi taşır; C'nin taşıması uygulanmış) bir sonraki yazımında blobu onarır
+  const vh = JSON.parse(JSON.stringify(v));
+  vh.entities[0].insertionPoint = { x: 5, y: 5 };
+  assert.equal(vcadToCrdt(A, yh, vh).stats.repairedBlobs, 1);
+  assert.equal(vcadToCrdt(A, yh, vh).stats.repairedBlobs, 0, 'onarılmış blob yeniden yazılmaz');
+  sync(yh, ym, yc);
+  for (const y of [yh, ym, yc]) {
+    const { vcad, report } = crdtToVcad(A, y);
+    assert.deepEqual(report.missingBlobs, []);
+    assert.equal(vcad.entities[0].dataUrl, img);
+    assert.deepEqual(vcad.entities[0].insertionPoint, { x: 5, y: 5 });
+  }
+});
+
+for (const n of [2, 3]) {
+  test(`yakınsama (gerçek yazım yolu): ${n} eş, her biri kendi vcad'i ve eklenti kümesiyle vcadToCrdt yazar`, () => {
+    const FIELDS = [[{ key: 'boq' }, { key: '_circuit', scope: 'entity' }], [], [{ key: '_circuit', scope: 'entity' }]];
+    for (const seed of [1, 2, 3, 4]) {
+      const r = rng(seed * 101 + n);
+      const doc = lineDoc(8);
+      const v0 = doc.toNative();
+      v0.docExt = { boq: { rev: 0 } };
+      v0.entities.forEach((e, i) => { if (i % 2 === 0) e._circuit = 'S' + i; });
+      const circuitUids = v0.entities.filter((e) => e._circuit).map((e) => e.uid);
+      v0.constraints = v0.entities.slice(0, 6).map((e, i) => ({ id: i + 1, type: 'distance', a: { id: v0.idMap[i], k: 'p0' }, b: { id: v0.idMap[i], k: 'p1' }, value: 10 }));
+      const origin = createCrdtDoc({ clientId: 99 });
+      vcadToCrdt(A, origin, v0, { fields: FIELDS[0] });
+      const peers = makePeers(n, A.encodeState(origin)).map((p, i) => ({ ...p, fields: FIELDS[i] }));
+      const regDoc = (p, k) => p.fields.some((f) => (f.scope ?? 'doc') === 'doc' && f.key === k);
+      const regEnt = (p) => p.fields.some((f) => f.scope === 'entity');
+      for (let step = 0; step < 120; step++) {
+        const p = peers[Math.floor(r() * n)];
+        const v = crdtToVcad(A, p.y, { fields: p.fields }).vcad;
+        for (const k of Object.keys(v.docExt)) if (!regDoc(p, k)) delete v.docExt[k]; // CadDocument.toNative kayıtsızı yazmaz
+        const E = v.entities, op = r();
+        const at = () => Math.floor(r() * E.length);
+        if (op < 0.2 && E.length) { const e = E[at()]; e.startPoint = { x: r() * 100, y: r() * 100 }; } // taşı
+        else if (op < 0.35 && E.length > 1) { // sırayı değiştir (idMap nesneyle birlikte)
+          const i = at(), j = at();
+          const [e] = E.splice(i, 1), [id] = v.idMap.splice(i, 1);
+          E.splice(j, 0, e); v.idMap.splice(j, 0, id);
+        } else if (op < 0.45 && E.length > 3) { const i = at(); E.splice(i, 1); v.idMap.splice(i, 1); } // sil
+        else if (op < 0.55) { E.push({ uid: 'n' + seed + 'x' + step + 'p' + A.clientId(p.y), type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: r(), y: 1 } }); v.idMap.push(1000 + step); }
+        else if (op < 0.75 && v.constraints.length) v.constraints[Math.floor(r() * v.constraints.length)].value = Math.round(r() * 1000); // kısıt değeri
+        else if (op < 0.88 && regDoc(p, 'boq')) v.docExt.boq = { rev: step };
+        else if (regEnt(p) && E.length) { const e = E.find((x) => x._circuit) || E[0]; e._circuit = 'S' + step; }
+        vcadToCrdt(A, p.y, v, { fields: p.fields });
+        if (r() < 0.4) deliver(peers, r);
+      }
+      deliver(peers, r, true);
+      const snaps = peers.map((p) => canonicalJson(readSnapshot(A, p.y)));
+      for (let i = 1; i < n; i++) assert.equal(snaps[i], snaps[0], `seed ${seed}: eş ${i} yakınsamadı`);
+      const y = peers[0].y;
+      assert.ok(A.has(A.root(y, 'ext'), 'doc:boq'), `seed ${seed}: eklenti verisi (boq) korunur`);
+      const ents = A.root(y, 'entities');
+      for (const u of circuitUids) {
+        const rec = A.record(ents, u);
+        if (!rec) continue; // silinmiş
+        const f = A.fields(rec);
+        assert.equal(typeof f['f:_circuit'], 'string', `seed ${seed}: ${u} _circuit 'f:' grubunda kalır`);
+        assert.equal(f.g._circuit, undefined, `seed ${seed}: _circuit geometriye karışmaz`);
+      }
+      const { vcad } = crdtToVcad(A, y, { fields: FIELDS[0] });
+      const ident = vcad.constraints.map((c) => canonicalJson({ type: c.type, a: c.a, b: c.b }));
+      assert.equal(new Set(ident).size, ident.length, `seed ${seed}: kimlik başına tek kısıt`);
+      const alive = new Set(vcad.entities.map((e) => e.uid));
+      assert.equal(vcad.constraints.length, v0.entities.slice(0, 6).filter((e) => alive.has(e.uid)).length, `seed ${seed}: yaşayan her nesnenin tek kısıtı`);
+      const d = new CadDocument(); d.loadNative(JSON.parse(JSON.stringify(vcad)), 'x');
+      assert.equal(d.items.size, A.size(ents));
+    }
+  });
+}
