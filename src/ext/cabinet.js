@@ -19,6 +19,7 @@ import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
+import { t, N_, tOut } from '../i18n.js';
 
 const KEY = 'cabinet';
 let fallback = null;
@@ -87,14 +88,20 @@ try {
 
 // ---------------- görünüm ----------------
 const SEV_STYLE = { error: 'color:#c0392b', dimfail: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
-const SEV_TR = { error: 'Hata', dimfail: 'Boyut', warning: 'Uyarı', info: 'Bilgi', unchecked: 'Denetlenmedi' };
+// out: true → belgenin çıktı dili (rapor), false → arayüz dili
+const sevText = (sev, out = false) => {
+  const m = out
+    ? { error: tOut('Hata'), dimfail: tOut('Boyut'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Denetlenmedi') }
+    : { error: t('Hata'), dimfail: t('Boyut'), warning: t('Uyarı'), info: t('Bilgi'), unchecked: t('Denetlenmedi') };
+  return m[sev] || sev;
+};
 
 function view({ onPlace = null } = {}) {
   const H = getHost(), { h } = H;
   const wrap = h('div', { 'data-cab': 'root' });
   const build = () => {
     const pn = curPanel();
-    if (!pn) { wrap.replaceChildren(h('p', { class: 'note' }, 'Önce bir pano oluşturun (Pano sekmesi) — yerleşim pano cetvelindeki devrelerden kurulur.')); return; }
+    if (!pn) { wrap.replaceChildren(h('p', { class: 'note' }, t('Önce bir pano oluşturun (Pano sekmesi) — yerleşim pano cetvelindeki devrelerden kurulur.'))); return; }
     const cab = cabinetOf(pn), s = cab.settings, rt = panelRating(pn);
     const res = h('div', { class: 'result', 'data-cab': 'result' });
     const update = () => { persist(); render(); };
@@ -105,64 +112,64 @@ function view({ onPlace = null } = {}) {
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k]) === String(v) }, l)));
     const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { o[k] = e.target.checked; update(); } }), label);
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const sec = (tv) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tv));
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
 
-    sec('Pano');
-    add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
-    sec('Muhafaza');
-    add('Seçim', sel(cab, 'mode', [['auto', 'En küçük uygun muhafaza (otomatik)'], ['catalog', 'Katalogdan'], ['manual', 'Elle ölçü']], true));
-    if (cab.mode === 'auto') add('Montaj türü', sel(s, 'mount', [['any', 'Duvar ya da dikili'], ['wall', 'Yalnız duvar tipi'], ['floor', 'Yalnız dikili']]));
+    sec(t('Pano'));
+    add(t('Pano'), h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
+    sec(t('Muhafaza'));
+    add(t('Seçim'), sel(cab, 'mode', [['auto', t('En küçük uygun muhafaza (otomatik)')], ['catalog', t('Katalogdan')], ['manual', t('Elle ölçü')]], true));
+    if (cab.mode === 'auto') add(t('Montaj türü'), sel(s, 'mount', [['any', t('Duvar ya da dikili')], ['wall', t('Yalnız duvar tipi')], ['floor', t('Yalnız dikili')]]));
     if (cab.mode === 'catalog') {
       const encs = recordsOf('ENCLOSURE').map((r) => [r, enclosureOf(r)]).filter(([, e]) => e).sort((a, b) => a[1].W * a[1].H - b[1].W * b[1].H);
       if (!cab.enclosureId && encs.length) cab.enclosureId = encs[0][0].id;
-      add('Muhafaza', sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? 'dikili' : 'duvar'} — ${r.description}`])));
+      add(t('Muhafaza'), sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? t('dikili') : t('duvar')} — ${r.description}`])));
     }
     if (cab.mode === 'manual') {
       const e = cab.enclosure;
-      add('Genişlik G [mm]', num(e, 'W', { min: '100' })); add('Yükseklik Y [mm]', num(e, 'H', { min: '100' })); add('Derinlik D [mm]', num(e, 'D', { min: '50' }));
-      add('Montaj', sel(e, 'mount', [['wall', 'Duvar tipi'], ['floor', 'Dikili']]));
+      add(t('Genişlik G [mm]'), num(e, 'W', { min: '100' })); add(t('Yükseklik Y [mm]'), num(e, 'H', { min: '100' })); add(t('Derinlik D [mm]'), num(e, 'D', { min: '50' }));
+      add(t('Montaj'), sel(e, 'mount', [['wall', t('Duvar tipi')], ['floor', t('Dikili')]]));
     }
-    sec('Ray ve kanal');
-    add('Modül adımı', sel(s, 'moduleW', [[17.5, '17,5 mm (DIN 43880)'], [18, '18 mm']]), REFS.module);
-    add('Ray yedek payı', num(s, 'reserve', { min: '0', max: '0.9', step: '0.05' }), 'Otomatik dizmede her rayın boş bırakılan oranı (0,2 = %20)');
-    add('Gruplar arası boşluk [mm]', num(s, 'groupGap', { min: '0' }), 'Farklı devre grupları arasında bırakılan boşluk');
-    add('Yatay kanal', sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, r.description])));
-    add('Dikey kanal', sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, r.description])));
+    sec(t('Ray ve kanal'));
+    add(t('Modül adımı'), sel(s, 'moduleW', [[17.5, '17,5 mm (DIN 43880)'], [18, '18 mm']]), REFS.module);
+    add(t('Ray yedek payı'), num(s, 'reserve', { min: '0', max: '0.9', step: '0.05' }), t('Otomatik dizmede her rayın boş bırakılan oranı (0,2 = %20)'));
+    add(t('Gruplar arası boşluk [mm]'), num(s, 'groupGap', { min: '0' }), t('Farklı devre grupları arasında bırakılan boşluk'));
+    add(t('Yatay kanal'), sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, r.description])));
+    add(t('Dikey kanal'), sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, r.description])));
     add('Ray', sel(s, 'rail', recordsOf('RAIL').map((r) => [r.id, r.description])));
-    add('En çok ray sayısı', num(s, 'rows', { min: '0', step: '1', placeholder: 'otomatik' }), '0: plakaya sığdığı kadar');
-    add('Kanal doluluk uyarı / sınır', h('span', {}, num(s, 'fillWarn', { min: '0', max: '1', step: '0.05', style: 'width:60px' }), ' / ', num(s, 'fillMax', { min: '0', max: '1', step: '0.05', style: 'width:60px' })), REFS.fill);
-    full(chk(s, 'terminals', 'Çıkış klemenslerini ekle (en alt ray klemens rayı)'));
-    full(chk(s, 'thermal', 'Isıl kontrol (IEC TR 60890 — PANOISI ayarları kullanılır)'));
-    sec('IEC 61439 anma değerleri');
-    add('InA [A]', num(rt, 'InA', { min: '0', placeholder: 'ana şalter In' }), REFS.InA);
-    add('Ana bara anma akımı [A]', num(rt, 'busIn', { min: '0' }), 'InA girilmezse bara ile ana şalterin küçüğü alınır');
-    add('RDF tablosu', sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
-    add('RDF elle', num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: 'tablodan' }), REFS.rdfDef);
+    add(t('En çok ray sayısı'), num(s, 'rows', { min: '0', step: '1', placeholder: t('otomatik') }), t('0: plakaya sığdığı kadar'));
+    add(t('Kanal doluluk uyarı / sınır'), h('span', {}, num(s, 'fillWarn', { min: '0', max: '1', step: '0.05', style: 'width:60px' }), ' / ', num(s, 'fillMax', { min: '0', max: '1', step: '0.05', style: 'width:60px' })), REFS.fill);
+    full(chk(s, 'terminals', t('Çıkış klemenslerini ekle (en alt ray klemens rayı)')));
+    full(chk(s, 'thermal', t('Isıl kontrol (IEC TR 60890 — PANOISI ayarları kullanılır)')));
+    sec(t('IEC 61439 anma değerleri'));
+    add('InA [A]', num(rt, 'InA', { min: '0', placeholder: t('ana şalter In') }), REFS.InA);
+    add(t('Ana bara anma akımı [A]'), num(rt, 'busIn', { min: '0' }), t('InA girilmezse bara ile ana şalterin küçüğü alınır'));
+    add(t('RDF tablosu'), sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
+    add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: 'tablodan' }), REFS.rdfDef);
     add('Icw [kA]', num(rt, 'Icw', { min: '0' }), REFS.Icw);
     add('tcw [s]', num(rt, 'tcw', { min: '0', step: '0.1' }));
     add('Ipk [kA]', num(rt, 'Ipk', { min: '0', placeholder: 'n·Icw' }), REFS.Ipk);
     add('Icc [kA]', num(rt, 'Icc', { min: '0' }), REFS.Icc);
-    add('İç ayırma biçimi', sel(rt, 'form', [['', '—'], ...FORM_KEYS.map((k) => [k, FORMS[k]])]), REFS.form);
-    add('IP kodu', txt(rt, 'IP', { placeholder: 'IP54' }), REFS.ip);
-    add('IK kodu', txt(rt, 'IK', { placeholder: 'IK08' }), REFS.ik);
-    add('Kurulum yeri', sel(rt, 'location', [['ic', 'İç ortam'], ['dis', 'Dış ortam']]));
-    sec('Ek cihazlar (güç kaynağı, kontaktör, ölçü…)');
+    add(t('İç ayırma biçimi'), sel(rt, 'form', [['', '—'], ...FORM_KEYS.map((k) => [k, FORMS[k]])]), REFS.form);
+    add(t('IP kodu'), txt(rt, 'IP', { placeholder: 'IP54' }), REFS.ip);
+    add(t('IK kodu'), txt(rt, 'IK', { placeholder: 'IK08' }), REFS.ik);
+    add(t('Kurulum yeri'), sel(rt, 'location', [['ic', t('İç ortam')], ['dis', t('Dış ortam')]]));
+    sec(t('Ek cihazlar (güç kaynağı, kontaktör, ölçü…)'));
     cab.extra.forEach((x, i) => full(h('div', { class: 'row', style: 'gap:4px' },
       h('input', { value: x.name || '', placeholder: 'Ad', style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
-      h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: 'modül', title: 'Modül sayısı (DIN 43880)', style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
-      h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: 'Adet', style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
+      h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: t('modül'), title: t('Modül sayısı (DIN 43880)'), style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
+      h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: t('Adet'), style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.splice(i, 1); persist(); build(); } }, '×'))));
-    full(h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.push({ name: 'Ek cihaz', modules: 2, qty: 1 }); persist(); build(); } }, '+ Ek cihaz'));
-    full(chk(cab, 'report', 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'));
+    full(h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.push({ name: tOut('Ek cihaz'), modules: 2, qty: 1 }); persist(); build(); } }, t('+ Ek cihaz')));
+    full(chk(cab, 'report', t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
 
     const render = () => {
       const p2 = curPanel();
       const A = analyzeFor(p2);
       res.replaceChildren(...resultNodes(A, { cab: cabinetOf(p2), rebuild: build, onPlace }));
     };
-    wrap.replaceChildren(g, res, h('p', { class: 'note' }, NOTE));
+    wrap.replaceChildren(g, res, h('p', { class: 'note' }, NOTE()));
     render();
   };
   build();
@@ -173,31 +180,31 @@ function resultNodes(A, { cab, rebuild, onPlace }) {
   const H = getHost(), { h } = H;
   const out = [];
   const e = A.enc;
-  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, `Muhafaza ${e.W}×${e.H}×${e.D} mm (${e.mount === 'floor' ? 'dikili' : 'duvar'})${A.selection ? ' — otomatik seçim' : ''}`));
+  out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('Muhafaza {W}×{H}×{D} mm ({v}){v2}', { W: e.W, H: e.H, D: e.D, v: e.mount === 'floor' ? t('dikili') : t('duvar'), v2: A.selection ? t(' — otomatik seçim') : '' })));
   out.push(h('div', { html: frontViewSvg(A, { width: 340 }), style: 'margin:4px 0', 'data-cab': 'svg' }));
-  for (const t of summaryLines(A)) out.push(h('div', {}, t));
+  for (const tv of summaryLines(A)) out.push(h('div', {}, tv));
   const R = A.rating;
   if (R.form) out.push(h('div', {}, R.formText));
-  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? `Denetim (${A.findings.length})` : 'Denetim: sorun bulunmadı'));
-  for (const f of A.findings) out.push(h('div', { style: SEV_STYLE[f.severity] || '', title: f.clause, 'data-code': f.code }, `${SEV_TR[f.severity] || f.severity} · ${f.code}: ${f.message}`));
+  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? t('Denetim ({length})', { length: A.findings.length }) : t('Denetim: sorun bulunmadı')));
+  for (const f of A.findings) out.push(h('div', { style: SEV_STYLE[f.severity] || '', title: f.clause, 'data-code': f.code }, `${sevText(f.severity)} · ${f.code}: ${f.message}`));
   if (A.selection) {
     const tr = A.selection.tried.slice(-8);
-    out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, `Muhafaza seçimi (${A.selection.tried.length} aday)`),
-      ...tr.map((t) => h('div', { style: 'font-size:11px' + (t.ok ? ';font-weight:700' : '') }, `${t.W}×${t.H}×${t.D}: ${t.ok ? 'UYGUN' : t.reason}`))));
+    out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, t('Muhafaza seçimi ({length} aday)', { length: A.selection.tried.length })),
+      ...tr.map((tv) => h('div', { style: 'font-size:11px' + (tv.ok ? ';font-weight:700' : '') }, `${tv.W}×${tv.H}×${tv.D}: ${tv.ok ? 'UYGUN' : tv.reason}`))));
   }
   const leg = legendRows(A);
-  out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, `Lejant (${leg.length} satır)`),
-    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['Poz', 'DT', 'Açıklama', 'Modül', 'Adet'].map((t) => h('th', {}, t)))),
+  out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, t('Lejant ({legCount} satır)', { legCount: leg.length })),
+    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...[t('Poz'), 'DT', t('Açıklama'), t('Modül'), t('Adet')].map((tv) => h('th', {}, tv)))),
       h('tbody', {}, ...leg.map((r) => h('tr', {}, h('td', {}, String(r.pos)), h('td', {}, r.tag), h('td', {}, r.label), h('td', {}, String(r.modules ?? '')), h('td', {}, String(r.qty))))))));
-  out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, 'Malzeme listesi'),
+  out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, t('Malzeme listesi')),
     h('table', { class: 'count-table', style: 'font-size:11px' }, h('tbody', {}, ...bomRows(A).map((r) => h('tr', {}, h('td', {}, r.item), h('td', { style: 'text-align:right' }, fmtN(r.qty, 2)), h('td', {}, r.unit)))))));
   const pinned = Object.keys(cab.pins || {}).length;
   out.push(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:8px' },
-    h('button', { class: 'btn small primary', type: 'button', 'data-cab': 'place', onclick: () => (onPlace ? onPlace() : startPlace()) }, 'Ön görünüşü çizime yerleştir'),
-    A.selection?.enc ? h('button', { class: 'btn small', type: 'button', 'data-cab': 'fix', title: 'Otomatik seçilen muhafazayı kalıcı yap', onclick: () => { cab.mode = 'catalog'; cab.enclosureId = A.enc.id; persist(); rebuild(); } }, 'Bu muhafazayı sabitle') : '',
-    h('button', { class: 'btn small', type: 'button', 'data-cab': 'pin', title: 'Şimdiki ray konumlarını sabitle (yeni cihazlar sona eklenir)', onclick: () => { cab.pins = pinsOf(A); persist(); rebuild(); } }, 'Yerleşimi kilitle'),
-    pinned ? h('button', { class: 'btn small', type: 'button', onclick: () => { cab.pins = {}; persist(); rebuild(); } }, `Kilidi kaldır (${pinned})`) : '',
-    h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${A.pn?.name || 'pano'}-malzeme.csv`, '﻿' + bomCsv(A), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'Malzeme CSV')));
+    h('button', { class: 'btn small primary', type: 'button', 'data-cab': 'place', onclick: () => (onPlace ? onPlace() : startPlace()) }, t('Ön görünüşü çizime yerleştir')),
+    A.selection?.enc ? h('button', { class: 'btn small', type: 'button', 'data-cab': 'fix', title: t('Otomatik seçilen muhafazayı kalıcı yap'), onclick: () => { cab.mode = 'catalog'; cab.enclosureId = A.enc.id; persist(); rebuild(); } }, t('Bu muhafazayı sabitle')) : '',
+    h('button', { class: 'btn small', type: 'button', 'data-cab': 'pin', title: t('Şimdiki ray konumlarını sabitle (yeni cihazlar sona eklenir)'), onclick: () => { cab.pins = pinsOf(A); persist(); rebuild(); } }, t('Yerleşimi kilitle')),
+    pinned ? h('button', { class: 'btn small', type: 'button', onclick: () => { cab.pins = {}; persist(); rebuild(); } }, t('Kilidi kaldır ({pinned})', { pinned })) : '',
+    h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${A.pn?.name || 'pano'}-malzeme.csv`, '﻿' + bomCsv(A), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, t('Malzeme CSV'))));
   return out;
 }
 /** Şimdiki yerleşimden sabitleme tablosu {anahtar: {rail, x}} */
@@ -208,19 +215,18 @@ export function pinsOf(A) {
   return out;
 }
 
-const NOTE = 'Pano yerleşimi v1: TH35 raylarına first-fit dizme (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. '
-  + 'Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. '
-  + 'RDF: ' + REFS.rdf2 + '; Ipk: ' + REFS.Ipk + '; ısıl: ' + REFS.temp + '. '
-  + 'Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.';
+const NOTE_MSG = N_('Pano yerleşimi v1: TH35 raylarına first-fit dizme (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. RDF: {rdf}; Ipk: {ipk}; ısıl: {temp}. Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.');
+/** tr: t (arayüz) ya da tOut (rapor) */
+const NOTE = (tr = t) => tr(NOTE_MSG, { rdf: REFS.rdf2, ipk: REFS.Ipk, temp: REFS.temp });
 
 // ---------------- Hesap sekmesi ve PANOYERLESIM ----------------
-registerCalc({ key: 'cabinet', label: 'Pano yerleşimi ve IEC 61439 kontrolleri', render: () => view() });
+registerCalc({ key: 'cabinet', label: t('Pano yerleşimi ve IEC 61439 kontrolleri'), render: () => view() });
 
 registerCommand(['PANOYERLESIM', 'PANOYERLEŞİM', 'CABINETLAYOUT', 'PYER'], 'cabinet');
 registerAction('cabinet', () => openDialog());
 registerCommand(['PANOGORUNUS', 'PANOGÖRÜNÜŞ', 'CABINETVIEW'], 'cabinetview');
 registerAction('cabinetview', () => { startPlace(); });
-registerMenuItem({ label: 'Pano yerleşimi (ray, kanal, IEC 61439)…', kbd: 'PANOYERLESIM', run: () => getHost().editor.run('PANOYERLESIM') });
+registerMenuItem({ label: t('Pano yerleşimi (ray, kanal, IEC 61439)…'), kbd: 'PANOYERLESIM', run: () => getHost().editor.run('PANOYERLESIM') });
 
 async function openDialog() {
   const H = getHost(), { h } = H;
@@ -229,9 +235,9 @@ async function openDialog() {
   let place = false;
   try {
     await H.openDlg((f, resolve, close) => {
-      f.append(h('h2', {}, 'Pano yerleşimi — muhafaza, montaj plakası, DIN ray, kablo kanalı, IEC 61439'),
+      f.append(h('h2', {}, t('Pano yerleşimi — muhafaza, montaj plakası, DIN ray, kablo kanalı, IEC 61439')),
         h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' }, view({ onPlace: () => { place = true; resolve(true); close(); } })),
-        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
     });
   } finally { dlg?.classList.remove('wide'); }
   if (place) startPlace();
@@ -241,9 +247,9 @@ async function openDialog() {
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 function startPlace() {
   const H = getHost();
-  if (H.app?.inLayout) { H.app.message?.('Pano ön görünüşü paftada yerleştirilemez — Model sekmesine geçin', true); return false; }
-  if (!drawingOpen()) { H.toast?.('Önce bir çizim açın ya da "Boş çizim" oluşturun', true); return false; }
-  if (!curPanel()) { H.toast?.('Önce bir pano oluşturun', true); return false; }
+  if (H.app?.inLayout) { H.app.message?.(t('Pano ön görünüşü paftada yerleştirilemez — Model sekmesine geçin'), true); return false; }
+  if (!drawingOpen()) { H.toast?.(t('Önce bir çizim açın ya da "Boş çizim" oluşturun'), true); return false; }
+  if (!curPanel()) { H.toast?.(t('Önce bir pano oluşturun'), true); return false; }
   H.editor.run('cabinetplace');
   return true;
 }
@@ -277,14 +283,14 @@ export function placeFrontView(doc, pn, at = [0, 0], { insert = true } = {}) {
   const ids = [];
   if (insert) {
     const e = { type: 'INSERT', layer: LAYERS.frame, colorIndex: 256, name, insertionPoint: { x: at[0], y: at[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, cabinetPanel: pn.name };
-    ids.push(...doc.addEntities(`Pano ön görünüşü: ${pn.name}`, [e]));
+    ids.push(...doc.addEntities(t('Pano ön görünüşü: {name}', { name: pn.name }), [e]));
     // blok tanımı aynı geri alma adımına bağlanır (addEntities kanca almaz: son adıma eklenir)
     const op = doc.undoStack?.[doc.undoStack.length - 1];
     if (op && op.changes?.some((c) => ids.includes(c.id))) {
       const prev = op.hooks;
       op.hooks = { ...prev, undo: () => { prev?.undo?.(); hooks.undo(); }, redo: () => { hooks.redo(); prev?.redo?.(); } };
     }
-  } else doc.commit(`Pano ön görünüşü güncellendi: ${pn.name}`, [], hooks);
+  } else doc.commit(t('Pano ön görünüşü güncellendi: {name}', { name: pn.name }), [], hooks);
   return { name, ids, updated: !!old, A };
 }
 registerTool('cabinetplace', (ed) => {
@@ -293,14 +299,14 @@ registerTool('cabinetplace', (ed) => {
   const k = kOf();
   const box = A ? frontViewEntities(A, { k }).bbox : null;
   return {
-    prompt: 'PANOGÖRÜNÜŞ — Ön görünüşün (muhafaza sol alt köşesi) yerleşeceği noktayı gösterin (Esc: iptal)',
+    prompt: t('PANOGÖRÜNÜŞ — Ön görünüşün (muhafaza sol alt köşesi) yerleşeceği noktayı gösterin (Esc: iptal)'),
     onPoint(p) {
-      if (!pn) { ed.finishTool('Pano yok'); return; }
+      if (!pn) { ed.finishTool(t('Pano yok')); return; }
       const r = placeFrontView(ed.doc, pn, [p[0], p[1]]);
       getHost()?.renderLayers?.();
-      ed.finishTool(`${pn.name} ön görünüşü ${r.name} bloğu olarak yerleştirildi${r.updated ? ' (blok tanımı güncellendi — diğer görünüşler de yenilendi)' : ''}; ${r.A.findings.filter((f) => f.severity === 'error').length} hata`);
+      ed.finishTool(t('{name} ön görünüşü {name2} bloğu olarak yerleştirildi{v}; {v2} hata', { name: pn.name, name2: r.name, v: r.updated ? t(' (blok tanımı güncellendi — diğer görünüşler de yenilendi)') : '', v2: r.A.findings.filter((f) => f.severity === 'error').length }));
     },
-    finish() { ed.finishTool('Pano görünüşü yerleştirme iptal edildi'); },
+    finish() { ed.finishTool(t('Pano görünüşü yerleştirme iptal edildi')); },
     preview(ctx, rr, c) {
       if (!box) return;
       const q = [[c[0] + box[0], c[1] + box[1]], [c[0] + box[2], c[1] + box[1]], [c[0] + box[2], c[1] + box[3]], [c[0] + box[0], c[1] + box[3]]];
@@ -311,7 +317,7 @@ registerTool('cabinetplace', (ed) => {
 
 // ön görünüş INSERT'inin panosu DXF'te (VOLTCAD XDATA)
 registerXdataField({
-  key: XKEY, label: 'Pano yerleşimi',
+  key: XKEY, label: t('Pano yerleşimi'),
   get: (e) => (e?.type === 'INSERT' && typeof e.cabinetPanel === 'string' ? e.cabinetPanel : ''),
   set: (e, v) => { if (typeof v === 'string' && v.trim()) e.cabinetPanel = v.trim(); },
 });
@@ -330,28 +336,28 @@ export function reportSection(D, ctx = {}) {
     const res = ctx.res?.get?.(pn.name) || panelResult(pn);
     const A = analyzeFor(pn, res, normalizeCabinet(cab));
     const R = A.rating, e = A.enc;
-    D.heading(`Pano yerleşimi ve IEC 61439 kontrolleri — ${pn.name}`, 2);
+    D.heading(tOut('Pano yerleşimi ve IEC 61439 kontrolleri — {name}', { name: pn.name }), 2);
     D.kv([
-      ['Muhafaza', `${e.W} × ${e.H} × ${e.D} mm (${e.mount === 'floor' ? 'dikili' : 'duvar tipi'})${e.id ? `, ${e.id}` : ''}${A.selection ? ' — en küçük uygun muhafaza' : ''}`],
-      ['Montaj plakası', `${fmtN(e.plate.W, 0)} × ${fmtN(e.plate.H, 0)} mm; ${A.layout.rails.filter((r) => r.kind === 'rail').length} TH35 ray`],
-      ['İç ayırma biçimi', R.formText || 'kaydedilmemiş'],
-      ['IP / IK', `${R.IP?.ok ? R.IP.code : '—'} / ${R.IK?.ok ? R.IK.code : '—'} (${R.location === 'dis' ? 'dış ortam' : 'iç ortam'})`],
+      [tOut('Muhafaza'), `${e.W} × ${e.H} × ${e.D} mm (${e.mount === 'floor' ? tOut('dikili') : tOut('duvar tipi')})${e.id ? `, ${e.id}` : ''}${A.selection ? tOut(' — en küçük uygun muhafaza') : ''}`],
+      [tOut('Montaj plakası'), `${fmtN(e.plate.W, 0)} × ${fmtN(e.plate.H, 0)} mm; ${tOut('{n} TH35 ray', { n: A.layout.rails.filter((r) => r.kind === 'rail').length })}`],
+      [tOut('İç ayırma biçimi'), R.formText || tOut('kaydedilmemiş')],
+      ['IP / IK', `${R.IP?.ok ? R.IP.code : '—'} / ${R.IK?.ok ? R.IK.code : '—'} (${R.location === 'dis' ? tOut('dış ortam') : tOut('iç ortam')})`],
       ['InA', R.InA ? `${fmtN(R.InA, 0)} A (${R.InAsrc})` : '—'],
-      ['RDF', `${fmtN(R.rdfDist, 2)} — ${R.rdfManual ? 'elle' : `${R.tableLabel}, ${R.nDist} dağıtım devresi`}`],
-      ['Kısa devre', R.IkA ? `Ik3 = ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : 'Ik3 bilinmiyor'],
+      ['RDF', `${fmtN(R.rdfDist, 2)} — ${R.rdfManual ? tOut('elle') : tOut('{tableLabel}, {nDist} dağıtım devresi', { tableLabel: R.tableLabel, nDist: R.nDist })}`],
+      [tOut('Kısa devre'), R.IkA ? `Ik3 = ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : tOut('Ik3 bilinmiyor')],
     ], 8.5, 40);
-    for (const t of summaryLines(A)) D.para(t, 8.5, { gap: 0.3 });
+    for (const tv of summaryLines(A)) D.para(tv, 8.5, { gap: 0.3 });
     const rows = R.items.map((x) => [String(x.no), x.phase, fmtN(x.Inc, 0), fmtN(x.rdf, 2), fmtN(x.load, 1), fmtN(x.Ib, 1)]);
-    if (rows.length) D.table([{ t: 'Devre', w: 16 }, { t: 'Faz', w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
-    D.para(`Σ Inc·RDF (en yüklü faz) = ${fmtN(R.sumMax, 1)} A ${R.okInA === false ? '>' : '≤'} InA = ${fmtN(R.InA, 0)} A — ${R.okInA === false ? 'UYGUN DEĞİL' : R.okInA ? 'UYGUN' : 'denetlenemedi'}`, 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
+    if (rows.length) D.table([{ t: tOut('Devre'), w: 16 }, { t: tOut('Faz'), w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
+    D.para(tOut('Σ Inc·RDF (en yüklü faz) = {sumMax} A {v} InA = {InA} A — {v2}', { sumMax: fmtN(R.sumMax, 1), v: R.okInA === false ? '>' : '≤', InA: fmtN(R.InA, 0), v2: R.okInA === false ? tOut('UYGUN DEĞİL') : R.okInA ? tOut('UYGUN') : tOut('denetlenemedi') }), 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
     const leg = legendRows(A).map((r) => [String(r.pos), r.tag, r.label, String(r.modules ?? ''), String(r.qty)]);
-    if (leg.length) D.table([{ t: 'Poz', w: 8 }, { t: 'DT', w: 16 }, { t: 'Açıklama', w: 58 }, { t: 'Modül', w: 9, align: 'right' }, { t: 'Adet', w: 9, align: 'right' }], leg, { pt: 7 });
+    if (leg.length) D.table([{ t: tOut('Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tOut('Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {
       const bad = f.severity === 'error' || f.severity === 'dimfail';
-      D.para(`${SEV_TR[f.severity] || f.severity} · ${f.code}: ${f.message} [${f.clause}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
-      if (bad) ctx.issues?.push(`Pano yerleşimi (${pn.name}): ${f.message}`);
+      D.para(`${sevText(f.severity, true)} · ${f.code}: ${f.message} [${f.clause}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
+      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: f.message }));
     }
-    D.para(NOTE, 7.4, { color: '0.3 0.3 0.35' });
+    D.para(NOTE(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }
 }
 registerReportSection(reportSection);

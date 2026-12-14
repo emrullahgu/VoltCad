@@ -6,10 +6,11 @@
 import { registerCommand, registerAction, registerSysvar, registerBvhService, getHost } from '../ext-api.js';
 import { createBvhClient } from '../geom/bvhservice.js';
 import { raycastBrute } from '../geom/bvh.js';
+import { t } from '../i18n.js';
 
 registerSysvar('RADBVH', {
   type: 'int', init: 0, values: [0, 1], scope: 'registry',
-  desc: 'Radyozite görünürlük BVH\'si: 0 yerleşik, 1 ortak BVH (src/geom/bvh.js; aynı sonuç, büyük sahnede hızlı)',
+  desc: t('Radyozite görünürlük BVH\'si: 0 yerleşik, 1 ortak BVH (src/geom/bvh.js; aynı sonuç, büyük sahnede hızlı)'),
 });
 
 let client = null;
@@ -18,7 +19,7 @@ registerBvhService(() => client || (client = createBvhClient()));
 /** Tohumlu kurgusal sahne: rastgele üçgen bulutu (sınama içindir, gerçek veri değildir) */
 function sampleScene(m, seed = 7) {
   let s = seed >>> 0;
-  const R = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const R = () => { s = (s + 0x6d2b79f5) >>> 0; let tv = s; tv = Math.imul(tv ^ (tv >>> 15), tv | 1); tv ^= tv + Math.imul(tv ^ (tv >>> 7), tv | 61); return ((tv ^ (tv >>> 14)) >>> 0) / 4294967296; };
   const tris = new Float64Array(9 * m);
   for (let i = 0; i < m; i++) {
     const c = [R() * 50, R() * 50, R() * 50];
@@ -47,8 +48,8 @@ registerAction('bvhtest', async () => {
       if ((h ? h.tri : -1) !== r.tri[i]) bad++;
     }
     await C.drop('__bvhtest');
-    H.toast(`BVH (${C.mode === 'worker' ? 'işçi' : 'satır içi'}): ${b.stats.triangles} üçgen, ${b.stats.nodes} düğüm, kurulum ${(t1 - t0).toFixed(0)} ms; 2000 ışın ${(t2 - t1).toFixed(0)} ms; kaba kuvvet farkı ${bad}/200`);
+    H.toast(t('BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200', { v: C.mode === 'worker' ? t('işçi') : t('satır içi'), triangles: b.stats.triangles, nodes: b.stats.nodes, v2: (t1 - t0).toFixed(0), v3: (t2 - t1).toFixed(0), bad }));
   } catch (err) {
-    H.toast(`BVH sınaması başarısız: ${err?.message || err}`);
+    H.toast(t('BVH sınaması başarısız: {message}', { message: err?.message || err }));
   }
 });

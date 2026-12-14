@@ -29,6 +29,7 @@ import { sysvarTool } from './gaptol.js';
 import { journal } from './journal.js';
 import { addMacroItem } from './palettes.js';
 import { ensureUid } from '../uid.js';
+import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- durum
 export const state = {
@@ -54,9 +55,9 @@ const dialogOpen = () => { try { return !!globalThis.document?.getElementById('d
 SYSVARS.attachStorage(storage());
 
 // ---------------------------------------------------------------- sistem değişkenleri (bu birim)
-registerSysvar('ACTRECORDERSTATE', { type: 'int', readOnly: true, desc: 'Eylem kaydedici durumu (0 boşta, 1 kayıt, 2 oynatma)', get: () => (state.rec ? 1 : state.playing ? 2 : 0) });
-registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: 'ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan taban noktasına göre' });
-registerSysvar('VCSYSMON', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: 'SYSVARMONITOR: izlenen değişken izlenen değerden farklılaşınca bildir (1 açık)' });
+registerSysvar('ACTRECORDERSTATE', { type: 'int', readOnly: true, desc: t('Eylem kaydedici durumu (0 boşta, 1 kayıt, 2 oynatma)'), get: () => (state.rec ? 1 : state.playing ? 2 : 0) });
+registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: t('ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan taban noktasına göre') });
+registerSysvar('VCSYSMON', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('SYSVARMONITOR: izlenen değişken izlenen değerden farklılaşınca bildir (1 açık)') });
 
 // ---------------------------------------------------------------- makro deposu
 export function macros() { if (!state.macros) state.macros = loadMacros(storage()); return state.macros; }
@@ -65,7 +66,7 @@ function persistMacros() {
   const st = storage();
   if (!st) return false;
   const r = saveMacros(st, state.macros || []);
-  if (!r.ok) msg('Makrolar kaydedilemedi: ' + r.error, true);
+  if (!r.ok) msg(t('Makrolar kaydedilemedi: {error}', { error: r.error }), true);
   return r.ok;
 }
 
@@ -116,12 +117,12 @@ export function instrument(ed) {
   const rec = () => (state.rec && !state.feeding ? state.rec : null);
   const userEvent = () => { if (state.awaitUser && !state.feeding) { const w = state.awaitUser; state.awaitUser = null; setTimeout(w.resolve, 0); } };
 
-  const wrapTool = (t) => {
-    if (!t || typeof t !== 'object' || t.__actrec) return;
-    try { Object.defineProperty(t, '__actrec', { value: true }); } catch { return; }
-    if (typeof t.onPoint !== 'function') return;
-    const f = t.onPoint;
-    t.onPoint = function (p, e) {
+  const wrapTool = (tv) => {
+    if (!tv || typeof tv !== 'object' || tv.__actrec) return;
+    try { Object.defineProperty(tv, '__actrec', { value: true }); } catch { return; }
+    if (typeof tv.onPoint !== 'function') return;
+    const f = tv.onPoint;
+    tv.onPoint = function (p, e) {
       if (inInput == null) { rec()?.point(p); userEvent(); }
       else if (ddPend && ddPend.s === inInput && samePt(p, ddPend.p)) { ddPend = null; rec()?.valueToPoint(inInput, p); }
       return f.call(this, p, e);
@@ -132,7 +133,7 @@ export function instrument(ed) {
   Object.defineProperty(ed, 'tool', {
     configurable: true, enumerable: true,
     get: () => cur,
-    set: (t) => { if (t && t !== cur) wrapTool(t); const prev = cur; cur = t; if (prev && !t) state.rec?.toolEnded(); },
+    set: (tv) => { if (tv && tv !== cur) wrapTool(tv); const prev = cur; cur = tv; if (prev && !tv) state.rec?.toolEnded(); },
   });
 
   ed.run = function (cmdRaw) {
@@ -155,7 +156,7 @@ export function instrument(ed) {
     const r = rec();
     if (!r || !s || !ed.tool) return orig.input.call(this, str);
     if (/^(ACTSTOP|MAKRODURDUR)$/i.test(s)) { stopRecording(ed).catch((err) => msg(err.message, true)); return undefined; }
-    if (/^(ACTUSERINPUT|KULLANICIGIRDISI)$/i.test(s)) { r.requestInput(); msg('Makro: sıradaki girdi oynatmada kullanıcıdan istenecek'); return undefined; }
+    if (/^(ACTUSERINPUT|KULLANICIGIRDISI)$/i.test(s)) { r.requestInput(); msg(t('Makro: sıradaki girdi oynatmada kullanıcıdan istenecek')); return undefined; }
     r.value(s);
     const dd = directDistance(ed, s);
     ddPend = dd ? { s, p: dd } : null;
@@ -195,8 +196,8 @@ function showBadge(on) {
     if (!on) { badge?.remove(); badge = null; return; }
     if (badge) return;
     badge = doc.createElement('div');
-    badge.textContent = '● Makro kaydı — ACTSTOP ile bitirin';
-    badge.title = 'Eylem kaydedici kayıtta (ACTSTOP: bitir, ACTUSERINPUT: sıradaki girdiyi kullanıcıya bırak)';
+    badge.textContent = t('● Makro kaydı — ACTSTOP ile bitirin');
+    badge.title = t('Eylem kaydedici kayıtta (ACTSTOP: bitir, ACTUSERINPUT: sıradaki girdiyi kullanıcıya bırak)');
     badge.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:50;background:#b3261e;color:#fff;padding:3px 10px;border-radius:12px;font-size:12px;cursor:pointer;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     badge.onclick = () => H()?.editor?.run('ACTSTOP');
     doc.body.append(badge);
@@ -205,13 +206,13 @@ function showBadge(on) {
 
 /** Kayda başlar. opts: {relative (varsayılan VCACTPOINT), base (göreli kipte taban noktası; verilmezse sorulur)} */
 export async function startRecording(ed, opts = {}) {
-  if (state.rec) { msg('Kayıt zaten sürüyor — ACTSTOP ile bitirin', true); return false; }
-  if (state.playing) { msg('Makro oynatılırken kayıt başlatılamaz', true); return false; }
+  if (state.rec) { msg(t('Kayıt zaten sürüyor — ACTSTOP ile bitirin'), true); return false; }
+  if (state.playing) { msg(t('Makro oynatılırken kayıt başlatılamaz'), true); return false; }
   instrument(ed);
   const relative = opts.relative ?? !!getSysvar('VCACTPOINT', 0);
   let base = opts.base || null;
   if (relative && !base) {
-    try { base = await ed.ask('point', 'ACTRECORD — Taban noktasını belirtin (noktalar buna göre kaydedilir):'); } catch { msg('Kayıt başlatılmadı'); return false; }
+    try { base = await ed.ask('point', t('ACTRECORD — Taban noktasını belirtin (noktalar buna göre kaydedilir):')); } catch { msg(t('Kayıt başlatılmadı')); return false; }
     if (!base) return false;
   }
   ed.cancel?.(true);
@@ -226,34 +227,34 @@ export async function startRecording(ed, opts = {}) {
     walk(op);
   });
   showBadge(true);
-  msg(`Eylem kaydı başladı${base ? ' (göreli noktalar)' : ''} — komutları kullanın; bitirmek için ACTSTOP`);
+  msg(t('Eylem kaydı başladı{v} — komutları kullanın; bitirmek için ACTSTOP', { v: base ? t(' (göreli noktalar)') : '' }));
   return true;
 }
 
 /** Kaydı bitirir; opts: {name, desc, palette, inDrawing, ask (ad diyaloğu)}. Dönüş: makro ya da null */
 export async function stopRecording(ed, opts = {}) {
   const r = state.rec;
-  if (!r) { msg('Kayıt yok — ACTRECORD ile başlatın', true); return null; }
+  if (!r) { msg(t('Kayıt yok — ACTRECORD ile başlatın'), true); return null; }
   state.rec = null; state.recDoc = null;
   unhookCreated?.(); unhookCreated = null;
   showBadge(false);
   if (ed?.tool) ed.cancel?.(true);
   const events = r.finish();
-  if (!events) { msg('Kayıt boş — makro oluşturulmadı'); return null; }
+  if (!events) { msg(t('Kayıt boş — makro oluşturulmadı')); return null; }
   const list = macros();
-  let o = { name: opts.name || uniqueMacroName(`Makro ${list.length + 1}`, list), desc: opts.desc || '', palette: !!opts.palette, inDrawing: !!opts.inDrawing };
+  let o = { name: opts.name || uniqueMacroName(t('Makro {v}', { v: list.length + 1 }), list), desc: opts.desc || '', palette: !!opts.palette, inDrawing: !!opts.inDrawing };
   if (opts.ask !== false && H()?.openDlg && !opts.name) {
     const res = await askMacroInfo(o, events);
-    if (!res) { msg('Kayıt atıldı'); return null; }
+    if (!res) { msg(t('Kayıt atıldı')); return null; }
     o = res;
   }
   const m = macroFromEvents(events, { name: o.name, desc: o.desc, list });
-  if (!m) { msg('Makro oluşturulamadı', true); return null; }
+  if (!m) { msg(t('Makro oluşturulamadı'), true); return null; }
   m.inDrawing = !!o.inDrawing;
   list.push(m);
   persistMacros();
   if (o.palette) addToPalette(m);
-  msg(`Makro kaydedildi: ${m.name} (${summarize(events).text})${r.truncated ? ' — olay sınırı aşıldı, kayıt kırpıldı' : ''}`);
+  msg(t('Makro kaydedildi: {name} ({events}){v}', { name: m.name, events: summarize(events).text, v: r.truncated ? t(' — olay sınırı aşıldı, kayıt kırpıldı') : '' }));
   return m;
 }
 
@@ -261,47 +262,47 @@ function askMacroInfo(o, events) {
   const host = H(), h = host.h;
   return host.openDlg((f, resolve, close) => {
     const n = h('input', { autofocus: true, value: o.name, maxlength: 60 });
-    const d = h('textarea', { rows: 2, placeholder: 'Açıklama (isteğe bağlı)' });
+    const d = h('textarea', { rows: 2, placeholder: t('Açıklama (isteğe bağlı)') });
     const pal = h('input', { type: 'checkbox', checked: o.palette });
     const ind = h('input', { type: 'checkbox', checked: o.inDrawing });
-    const ok = () => { const name = n.value.trim(); if (!name) { host.toast('Ad gerekli', true); return; } resolve({ name, desc: d.value.trim(), palette: pal.checked, inDrawing: ind.checked }); close(); };
+    const ok = () => { const name = n.value.trim(); if (!name) { host.toast(t('Ad gerekli'), true); return; } resolve({ name, desc: d.value.trim(), palette: pal.checked, inDrawing: ind.checked }); close(); };
     n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
-    f.append(h('h2', {}, 'Eylem makrosunu kaydet (ACTSTOP)'),
+    f.append(h('h2', {}, t('Eylem makrosunu kaydet (ACTSTOP)')),
       h('p', { class: 'muted' }, summarize(events).text),
-      h('label', {}, 'Ad', n), h('label', {}, 'Açıklama', d),
-      h('label', { class: 'chk' }, pal, 'Araç paletine ekle ("Makrolar" paleti)'),
-      h('label', { class: 'chk' }, ind, 'Çizimle birlikte sakla (.vcad)'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: () => { resolve(null); close(); } }, 'At'), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Kaydet')));
+      h('label', {}, t('Ad'), n), h('label', {}, t('Açıklama'), d),
+      h('label', { class: 'chk' }, pal, t('Araç paletine ekle ("Makrolar" paleti)')),
+      h('label', { class: 'chk' }, ind, t('Çizimle birlikte sakla (.vcad)')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: () => { resolve(null); close(); } }, t('At')), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
   });
 }
 
 function addToPalette(m) {
   try {
     const r = addMacroItem({ label: m.name, macro: toPaletteMacro(m) });
-    if (r) msg(`"${m.name}" araç paletine eklendi (${r.palette.name})`); else msg('Palete eklenemedi (sınır dolu)', true);
+    if (r) msg(t('"{name}" araç paletine eklendi ({name2})', { name: m.name, name2: r.palette.name })); else msg(t('Palete eklenemedi (sınır dolu)'), true);
     return !!r;
-  } catch (err) { msg('Palete eklenemedi: ' + err.message, true); return false; }
+  } catch (err) { msg(t('Palete eklenemedi: {message}', { message: err.message }), true); return false; }
 }
 
 // ---------------------------------------------------------------- oynatma (komut motoru + düzenleyici sürücüsü)
 function waitUser() {
-  msg('Makro: kullanıcı girdisi bekleniyor (Esc: makroyu iptal et)');
+  msg(t('Makro: kullanıcı girdisi bekleniyor (Esc: makroyu iptal et)'));
   return new Promise((resolve, reject) => { state.awaitUser = { resolve, reject }; });
 }
 
 /** Belirteci düzenleyiciye verir */
-function feed(ed, t) {
-  if (t === '' || t == null) { ed.enter(); return; }
-  if (t === CANCEL_TOKEN) { ed.cancel(); return; }
-  if (Array.isArray(t)) {
-    const p = [Number(t[0]), Number(t[1]), Number(t[2] ?? 0)];
+function feed(ed, tv) {
+  if (tv === '' || tv == null) { ed.enter(); return; }
+  if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
+  if (Array.isArray(tv)) {
+    const p = [Number(tv[0]), Number(tv[1]), Number(tv[2] ?? 0)];
     if (ed.tool?.onPoint) ed.tool.onPoint(p);
     else if (ed.lispSelect || ed.pendingCommand) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
-  if (t instanceof PickSet) { addSel(ed, t.ids); return; }
-  if (t instanceof Ename) { addSel(ed, [t.id]); return; }
-  const s = String(t);
+  if (tv instanceof PickSet) { addSel(ed, tv.ids); return; }
+  if (tv instanceof Ename) { addSel(ed, [tv.id]); return; }
+  const s = String(tv);
   if (!ed.tool && (ed.lispSelect || ed.pendingCommand)) {
     const u = s.toUpperCase();
     if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
@@ -340,7 +341,7 @@ export async function driveCommand(raw, eng) {
         state.feeding = false;
         const ids = await eng.selection();
         state.feeding = true;
-        if (!ids.length) { ed.cancel(true); msg(`${up}: seçim boş — komut atlandı`, true); return true; }
+        if (!ids.length) { ed.cancel(true); msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; }
         addSel(ed, ids);
         const c = ed.pendingCommand; ed.pendingCommand = null;
         ed.run(c);
@@ -360,10 +361,10 @@ export async function driveCommand(raw, eng) {
       if (!eng.q.length) break; // betik bitti: komut kullanıcıya bırakılır (AutoCAD gibi)
       if (eng.peek() === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
       state.feeding = false;
-      const t = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
+      const tv = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
       state.feeding = true;
-      if (t === PAUSE) { state.feeding = false; await waitUser(); state.feeding = true; continue; }
-      feed(ed, t);
+      if (tv === PAUSE) { state.feeding = false; await waitUser(); state.feeding = true; continue; }
+      feed(ed, tv);
       ed.r?.request?.();
     }
   } finally { state.feeding = false; }
@@ -374,7 +375,7 @@ const isPlayWord = (raw) => /^[_.]?(ACTPLAY|MAKROOYNAT)$/i.test(String(raw ?? ''
 async function scriptActPlay(eng) {
   const n = await eng.next();
   const m = findMacro(macros(), n);
-  if (!m) throw new LispError(`makro bulunamadı: ${n}`);
+  if (!m) throw new LispError(t('makro bulunamadı: {n}', { n }));
   await playMacro(m);
   return true;
 }
@@ -382,7 +383,7 @@ registerScriptHook({
   // ACTPLAY sırasında: en üst düzey makro belirteçleri düzenleyiciyle sürülür (kayıt nasıl yapıldıysa öyle)
   pre: async (raw, eng) => {
     if (!state.playing || state.depth !== 0) return false;
-    if (isPlayWord(raw)) throw new LispError('makro içinde başka makro oynatılamaz');
+    if (isPlayWord(raw)) throw new LispError(t('makro içinde başka makro oynatılamaz'));
     return driveCommand(raw, eng);
   },
   // her betikte: motorun tanımadığı düzenleyici komutları (OFFSET, TRIM …), "^C" ve ACTPLAY <ad>
@@ -396,10 +397,10 @@ registerScriptHook({
 
 /** Makroyu oynatır (komut motoru: .scr belirteçleri). Hata: Error (LispError) */
 export async function playMacro(m, { ed = H()?.editor } = {}) {
-  if (state.rec) throw new Error('Kayıt sürerken makro oynatılamaz (önce ACTSTOP)');
-  if (state.playing) throw new Error('Başka bir makro oynatılıyor');
+  if (state.rec) throw new Error(t('Kayıt sürerken makro oynatılamaz (önce ACTSTOP)'));
+  if (state.playing) throw new Error(t('Başka bir makro oynatılıyor'));
   const run = L.command0 || L.host?.command;
-  if (!run) throw new Error('Komut motoru hazır değil');
+  if (!run) throw new Error(t('Komut motoru hazır değil'));
   const toks = parseScript(m.script || '');
   if (ed) { instrument(ed); ed.cancel?.(true); ed.sel?.clear?.(); ed.selectionChanged?.(); }
   const d0 = state.depth;
@@ -413,8 +414,8 @@ export async function playMacro(m, { ed = H()?.editor } = {}) {
   return true;
 }
 async function playSafe(m) {
-  try { await playMacro(m); msg(`Makro oynatıldı: ${m.name}`); return true; }
-  catch (err) { if (err?.lispCancel || /\*İptal\*/.test(err?.message)) msg(`${m.name}: iptal edildi`); else msg(`${m.name}: ${err.message}`, true); return false; }
+  try { await playMacro(m); msg(t('Makro oynatıldı: {name}', { name: m.name })); return true; }
+  catch (err) { if (err?.lispCancel || /\*İptal\*/.test(err?.message)) msg(t('{name}: iptal edildi', { name: m.name })); else msg(`${m.name}: ${err.message}`, true); return false; }
 }
 
 // ---------------------------------------------------------------- LISP yardımcıları
@@ -438,8 +439,8 @@ registerLispInstaller((lisp, host) => {
     for (const id of d.order) { const u = d.items.get(id)?.e?.uid; if (u && want.has(u)) ids.push(id); }
     return ids.length ? new PickSet(ids) : null;
   });
-  lisp.def('VC-ACTPLAY', async ([n]) => { const m = findMacro(macros(), n); if (!m) throw new LispError(`makro bulunamadı: ${n}`); await playMacro(m); return LISP_T; });
-  lisp.def('VC-ACTPLAY-SCRIPT', async ([s]) => { if (typeof s !== 'string') throw new LispError('vc-actplay-script: dize bekleniyordu'); await playMacro({ name: '(palet makrosu)', script: s }); return LISP_T; });
+  lisp.def('VC-ACTPLAY', async ([n]) => { const m = findMacro(macros(), n); if (!m) throw new LispError(t('makro bulunamadı: {n}', { n })); await playMacro(m); return LISP_T; });
+  lisp.def('VC-ACTPLAY-SCRIPT', async ([s]) => { if (typeof s !== 'string') throw new LispError(t('vc-actplay-script: dize bekleniyordu')); await playMacro({ name: t('(palet makrosu)'), script: s }); return LISP_T; });
 });
 
 // ---------------------------------------------------------------- komutlar
@@ -449,23 +450,23 @@ registerCommand(['ACTSTOP', 'MAKRODURDUR'], 'actstop');
 registerAction('actstop', (ed) => { stopRecording(ed).catch((err) => msg(err.message, true)); });
 registerCommand(['ACTBASEPOINT', 'MAKROTABAN'], 'actbasepoint');
 registerAction('actbasepoint', async (ed) => {
-  if (!state.rec) { msg('ACTBASEPOINT yalnız kayıt sırasında kullanılır', true); return; }
+  if (!state.rec) { msg(t('ACTBASEPOINT yalnız kayıt sırasında kullanılır'), true); return; }
   const r = state.rec;
   state.rec = null; // taban noktası tıklaması kaydedilmez
-  try { const p = await ed.ask('point', 'ACTBASEPOINT — Taban noktasını belirtin:'); if (p) { r.setBase(p); msg('Taban noktası kaydedildi: sonraki noktalar ona göre göreli'); } }
+  try { const p = await ed.ask('point', t('ACTBASEPOINT — Taban noktasını belirtin:')); if (p) { r.setBase(p); msg(t('Taban noktası kaydedildi: sonraki noktalar ona göre göreli')); } }
   catch { /* iptal */ } finally { state.rec = r; }
 });
 registerCommand(['ACTUSERINPUT', 'KULLANICIGIRDISI'], 'actuserinput');
 registerAction('actuserinput', () => {
-  if (!state.rec) { msg('ACTUSERINPUT yalnız kayıt sırasında kullanılır', true); return; }
-  state.rec.requestInput(); msg('Sıradaki nokta / değer oynatmada kullanıcıdan istenecek');
+  if (!state.rec) { msg(t('ACTUSERINPUT yalnız kayıt sırasında kullanılır'), true); return; }
+  state.rec.requestInput(); msg(t('Sıradaki nokta / değer oynatmada kullanıcıdan istenecek'));
 });
 registerCommand(['ACTUSERMESSAGE', 'MAKROILETI'], 'actusermessage');
 registerAction('actusermessage', async (ed) => {
-  if (!state.rec) { msg('ACTUSERMESSAGE yalnız kayıt sırasında kullanılır', true); return; }
+  if (!state.rec) { msg(t('ACTUSERMESSAGE yalnız kayıt sırasında kullanılır'), true); return; }
   const r = state.rec;
   state.rec = null;
-  try { const s = await ed.ask('string', 'ACTUSERMESSAGE — Oynatmada gösterilecek ileti:', null, { spaces: true }); if (s) r.message(s); }
+  try { const s = await ed.ask('string', t('ACTUSERMESSAGE — Oynatmada gösterilecek ileti:'), null, { spaces: true }); if (s) r.message(s); }
   catch { /* iptal */ } finally { state.rec = r; }
 });
 registerCommand(['ACTPLAY', 'MAKROOYNAT'], 'actplay');
@@ -474,29 +475,29 @@ registerCommand(['ACTMANAGER', 'MAKROLAR', 'MAKROYONETICI'], 'actmanager');
 registerAction('actmanager', () => managerDialog());
 registerCommand(['SYSVARMONITOR', 'SISDEGIZLE'], 'sysvarmonitor');
 registerAction('sysvarmonitor', () => monitorDialog());
-registerMenuItem({ label: 'Eylem kaydet (makro)', kbd: 'ACTRECORD', run: () => H()?.editor.run('ACTRECORD') });
-registerMenuItem({ label: 'Eylem kaydını durdur', kbd: 'ACTSTOP', run: () => H()?.editor.run('ACTSTOP') });
-registerMenuItem({ label: 'Makro oynat…', kbd: 'ACTPLAY', run: () => H()?.editor.run('ACTPLAY') });
-registerMenuItem({ label: 'Makro yöneticisi…', kbd: 'ACTMANAGER', run: () => managerDialog() });
-registerMenuItem({ label: 'Sistem değişkeni izleyicisi…', kbd: 'SYSVARMONITOR', run: () => monitorDialog() });
+registerMenuItem({ label: t('Eylem kaydet (makro)'), kbd: 'ACTRECORD', run: () => H()?.editor.run('ACTRECORD') });
+registerMenuItem({ label: t('Eylem kaydını durdur'), kbd: 'ACTSTOP', run: () => H()?.editor.run('ACTSTOP') });
+registerMenuItem({ label: t('Makro oynat…'), kbd: 'ACTPLAY', run: () => H()?.editor.run('ACTPLAY') });
+registerMenuItem({ label: t('Makro yöneticisi…'), kbd: 'ACTMANAGER', run: () => managerDialog() });
+registerMenuItem({ label: t('Sistem değişkeni izleyicisi…'), kbd: 'SYSVARMONITOR', run: () => monitorDialog() });
 
 /** ACTPLAY istemi: ad / "?" (yönetici) / Enter (son oynatılan ya da tek makro) */
 export function actPlayTool(ed) {
   const list = macros();
   const def = (state.lastPlayed && findMacro(list, state.lastPlayed)) || list.at(-1) || null;
   const go = (m) => { ed.finishTool(); playSafe(m); };
-  const t = {
-    prompt: list.length ? `ACTPLAY — Makro adını girin [?=liste]${def ? ` <${def.name}>` : ''}:` : 'ACTPLAY — kayıtlı makro yok (ACTRECORD ile kaydedin; Enter: çık)',
+  const tv = {
+    prompt: list.length ? t('ACTPLAY — Makro adını girin [?=liste]{v}:', { v: def ? ` <${def.name}>` : '' }) : t('ACTPLAY — kayıtlı makro yok (ACTRECORD ile kaydedin; Enter: çık)'),
     onValue(s) {
       const v = s.trim();
       if (v === '?') { ed.finishTool(); managerDialog(); return true; }
       const m = findMacro(list, v);
-      if (!m) { msg(`Makro bulunamadı: ${v}`, true); return true; }
+      if (!m) { msg(t('Makro bulunamadı: {v}', { v }), true); return true; }
       go(m); return true;
     },
     finish() { if (def) go(def); else ed.finishTool(); },
   };
-  return t;
+  return tv;
 }
 
 // ---------------------------------------------------------------- değişken adları komut olarak (SETVAR istemi)
@@ -506,7 +507,7 @@ function registerSysvarCommand(k) {
   if (!e) return;
   const tool = 'sv_' + k.toLowerCase();
   registerCommand([k], tool);
-  if (e.readOnly) { if (!registry.actions[tool]) registerAction(tool, () => msg(`${k} = ${formatSysvar(e, SYSVARS.get(k))} (salt okunur)`)); }
+  if (e.readOnly) { if (!registry.actions[tool]) registerAction(tool, () => msg(t('{k} = {e} (salt okunur)', { k, e: formatSysvar(e, SYSVARS.get(k)) }))); }
   else if (!registry.tools[tool]) registerTool(tool, (ed) => sysvarTool(ed, k));
 }
 
@@ -520,7 +521,7 @@ function journalNote(ev) {
   const h = H(), d = h?.modelDoc || h?.doc;
   const e = SYSVARS.entry(ev.name);
   journal.add({
-    kind: 'setvar', label: `${ev.name} = ${formatSysvar(e, ev.value)} (önceki ${formatSysvar(e, ev.old)})`, cmd: 'SETVAR',
+    kind: 'setvar', label: t('{name} = {e} (önceki {e2})', { name: ev.name, e: formatSysvar(e, ev.value), e2: formatSysvar(e, ev.old) }), cmd: 'SETVAR',
     docKey: d ? ensureUid(d) : '', docName: h?.app?.fileName || d?.name || '', space: 'model',
     counts: { add: 0, mod: 0, del: 0, other: 1 }, ops: [{ op: 'setvar', name: ev.name, value: ev.value }],
   });
@@ -552,9 +553,9 @@ function monitorNotify(ev) {
   const w = monitorState().list.find((x) => x.name === ev.name);
   if (!w || w.value == null) return;
   const e = SYSVARS.entry(ev.name);
-  if (JSON.stringify(w.value) === JSON.stringify(ev.value)) { msg(`SYSVARMONITOR: ${ev.name} izlenen değerine döndü (${formatSysvar(e, ev.value)})`); return; }
+  if (JSON.stringify(w.value) === JSON.stringify(ev.value)) { msg(t('SYSVARMONITOR: {name} izlenen değerine döndü ({e})', { name: ev.name, e: formatSysvar(e, ev.value) })); return; }
   const h = H();
-  const text = `SYSVARMONITOR: ${ev.name} değişti ${formatSysvar(e, ev.old)} → ${formatSysvar(e, ev.value)} (izlenen değer ${formatSysvar(e, w.value)}) — SYSVARMONITOR ile sıfırlayın`;
+  const text = t('SYSVARMONITOR: {name} değişti {e} → {e2} (izlenen değer {e3}) — SYSVARMONITOR ile sıfırlayın', { name: ev.name, e: formatSysvar(e, ev.old), e2: formatSysvar(e, ev.value), e3: formatSysvar(e, w.value) });
   if (h?.toast) h.toast(text); else msg(text);
 }
 let pollTimer = null;
@@ -594,48 +595,48 @@ function monitorDialog() {
     const body = h('div', { style: 'max-height:50vh;overflow:auto;min-width:0' });
     const notify = h('input', { type: 'checkbox', checked: !!getSysvar('VCSYSMON', 1), onchange: (e) => { try { SYSVARS.set('VCSYSMON', e.target.checked ? 1 : 0, { source: 'monitor' }); } catch { /* yok say */ } } });
     const names = h('datalist', { id: 'vc-sysmon-names' }, ...SYSVARS.list('*').map((e) => h('option', { value: e.name })));
-    const inp = h('input', { list: 'vc-sysmon-names', placeholder: 'Değişken adı (ör. OSMODE)', style: 'flex:1;min-width:0' });
+    const inp = h('input', { list: 'vc-sysmon-names', placeholder: t('Değişken adı (ör. OSMODE)'), style: 'flex:1;min-width:0' });
     const render = () => {
       const st = monitorStatus(mon.list, SYSVARS);
       body.replaceChildren(h('table', { class: 'vc-sysmon', style: 'width:100%;border-collapse:collapse;font-size:12px' },
-        h('thead', {}, h('tr', {}, ...['Değişken', 'İzlenen', 'Güncel', ''].map((x) => h('th', { style: 'text-align:left;padding:3px 4px' }, x)))),
+        h('thead', {}, h('tr', {}, ...[t('Değişken'), t('İzlenen'), t('Güncel'), ''].map((x) => h('th', { style: 'text-align:left;padding:3px 4px' }, x)))),
         h('tbody', {}, ...st.map((s) => {
           const e = SYSVARS.entry(s.name);
-          return h('tr', { style: s.changed ? 'background:rgba(255,170,0,.15)' : '', title: e?.desc || (s.known ? '' : 'Tanımsız (eklentisi yüklenmemiş)') },
+          return h('tr', { style: s.changed ? 'background:rgba(255,170,0,.15)' : '', title: e?.desc || (s.known ? '' : t('Tanımsız (eklentisi yüklenmemiş)')) },
             h('td', { style: 'padding:3px 4px' }, (s.changed ? '⚠ ' : '') + s.name),
             h('td', { style: 'padding:3px 4px' }, s.monitored == null ? '—' : formatSysvar(e, s.monitored)),
             h('td', { style: 'padding:3px 4px' }, s.known ? formatSysvar(e, s.current) : '?'),
             h('td', { style: 'padding:3px 4px;white-space:nowrap' },
-              h('button', { class: 'btn small', type: 'button', title: 'Güncel değeri izlenen değer yap', onclick: () => { const w = mon.list.find((x) => x.name === s.name); if (w && s.known) { w.value = s.current ?? null; saveMonitor(); render(); } } }, '⇐'),
-              h('button', { class: 'btn small danger', type: 'button', title: 'Listeden çıkar', onclick: () => { mon.list = mon.list.filter((x) => x.name !== s.name); saveMonitor(); render(); } }, '×')));
+              h('button', { class: 'btn small', type: 'button', title: t('Güncel değeri izlenen değer yap'), onclick: () => { const w = mon.list.find((x) => x.name === s.name); if (w && s.known) { w.value = s.current ?? null; saveMonitor(); render(); } } }, '⇐'),
+              h('button', { class: 'btn small danger', type: 'button', title: t('Listeden çıkar'), onclick: () => { mon.list = mon.list.filter((x) => x.name !== s.name); saveMonitor(); render(); } }, '×')));
         })))),
-      st.length ? null : body.append(h('p', { class: 'muted' }, 'İzleme listesi boş.'));
+      st.length ? null : body.append(h('p', { class: 'muted' }, t('İzleme listesi boş.')));
     };
     const add = () => {
       const k = inp.value.trim().toUpperCase();
       if (!k) return;
-      if (!SYSVARS.has(k)) { host.toast(`Bilinmeyen sistem değişkeni: ${k}`, true); return; }
+      if (!SYSVARS.has(k)) { host.toast(t('Bilinmeyen sistem değişkeni: {k}', { k }), true); return; }
       if (!mon.list.some((x) => x.name === k)) mon.list.push({ name: k, value: SYSVARS.get(k) ?? null });
       inp.value = ''; saveMonitor(); render();
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
     render();
-    f.append(h('h2', {}, 'Sistem değişkeni izleyicisi (SYSVARMONITOR)'),
-      h('p', { class: 'muted' }, 'İzlenen değişkenler izlenen değerden farklılaşınca bildirim verilir. "Tümünü sıfırla" değişenleri izlenen değerlerine döndürür (her değişiklik işlem günlüğüne yazılır).'),
-      h('label', { class: 'chk' }, notify, 'Değişince bildir (VCSYSMON)'),
+    f.append(h('h2', {}, t('Sistem değişkeni izleyicisi (SYSVARMONITOR)')),
+      h('p', { class: 'muted' }, t('İzlenen değişkenler izlenen değerden farklılaşınca bildirim verilir. "Tümünü sıfırla" değişenleri izlenen değerlerine döndürür (her değişiklik işlem günlüğüne yazılır).')),
+      h('label', { class: 'chk' }, notify, t('Değişince bildir (VCSYSMON)')),
       body, names,
-      h('div', { class: 'row', style: 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap' }, inp, h('button', { class: 'btn small', type: 'button', onclick: add }, 'Ekle')),
+      h('div', { class: 'row', style: 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap' }, inp, h('button', { class: 'btn small', type: 'button', onclick: add }, t('Ekle'))),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { mon.list = defaultMonitor(SYSVARS); saveMonitor(); render(); } }, 'Varsayılan liste'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { for (const w of mon.list) if (SYSVARS.has(w.name)) w.value = SYSVARS.get(w.name) ?? null; saveMonitor(); render(); } }, 'Güncelleri izle'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { mon.list = defaultMonitor(SYSVARS); saveMonitor(); render(); } }, t('Varsayılan liste')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { for (const w of mon.list) if (SYSVARS.has(w.name)) w.value = SYSVARS.get(w.name) ?? null; saveMonitor(); render(); } }, t('Güncelleri izle')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           const r = resetMonitored(mon.list, SYSVARS);
           render();
-          host.toast(r.reset.length ? `Sıfırlandı: ${r.reset.join(', ')}${r.failed.length ? ` — sıfırlanamadı: ${r.failed.map((x) => `${x.name} (${x.error})`).join(', ')}` : ''}` : r.failed.length ? `Sıfırlanamadı: ${r.failed.map((x) => x.name).join(', ')}` : 'Tüm değişkenler izlenen değerlerinde', !!r.failed.length);
+          host.toast(r.reset.length ? t('Sıfırlandı: {v}{v2}', { v: r.reset.join(', '), v2: r.failed.length ? t(' — sıfırlanamadı: {v}', { v: r.failed.map((x) => `${x.name} (${x.error})`).join(', ') }) : '' }) : r.failed.length ? t('Sıfırlanamadı: {v}', { v: r.failed.map((x) => x.name).join(', ') }) : t('Tüm değişkenler izlenen değerlerinde'), !!r.failed.length);
           host.renderer?.request?.();
-        } }, 'Tümünü sıfırla'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+        } }, t('Tümünü sıfırla')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }
 
@@ -673,43 +674,43 @@ function managerDialog() {
       const list = macros();
       if (!list.some((m) => m.id === sel)) sel = list[0]?.id || null;
       left.replaceChildren(
-        h('div', { class: 'muted', style: 'font-size:11px;margin-bottom:4px' }, `${list.length} makro (bu cihazda)`),
+        h('div', { class: 'muted', style: 'font-size:11px;margin-bottom:4px' }, t('{listCount} makro (bu cihazda)', { listCount: list.length })),
         ...(list.length ? list.map((m) => h('div', { class: 'layer' + (m.id === sel ? ' sel' : ''), style: 'cursor:pointer;grid-template-columns:1fr auto;' + (m.id === sel ? 'outline:1px solid var(--accent, #4a9eff)' : ''), onclick: () => { sel = m.id; render(); } },
           h('span', { class: 'name', title: m.desc || m.name }, (m.inDrawing ? '▣ ' : '') + m.name),
-          h('button', { class: 'btn small', type: 'button', title: 'Oynat', onclick: (e) => { e.stopPropagation(); resolve(null); close(); playSafe(m); } }, '▶'))) : [h('p', { class: 'muted' }, 'Kayıtlı makro yok. ACTRECORD ile kayda başlayın, ACTSTOP ile bitirin.')]));
+          h('button', { class: 'btn small', type: 'button', title: t('Oynat'), onclick: (e) => { e.stopPropagation(); resolve(null); close(); playSafe(m); } }, '▶'))) : [h('p', { class: 'muted' }, t('Kayıtlı makro yok. ACTRECORD ile kayda başlayın, ACTSTOP ile bitirin.'))]));
       const m = list.find((x) => x.id === sel);
       if (!m) { right.replaceChildren(); return; }
       const name = h('input', { value: m.name, maxlength: 60 });
-      const desc = h('input', { value: m.desc || '', placeholder: 'Açıklama' });
+      const desc = h('input', { value: m.desc || '', placeholder: t('Açıklama') });
       const ta = h('textarea', { rows: 14, spellcheck: false, style: 'width:100%;font-family:var(--font-mono);font-size:12px' });
       ta.value = m.script;
       const inD = h('input', { type: 'checkbox', checked: m.inDrawing, onchange: (e) => { m.inDrawing = e.target.checked; persistMacros(); render(); } });
       const sum = m.events ? summarize(m.events) : null;
       const save = () => {
         const nm = name.value.trim();
-        if (!nm) { host.toast('Ad gerekli', true); return; }
+        if (!nm) { host.toast(t('Ad gerekli'), true); return; }
         if (nm !== m.name) m.name = uniqueMacroName(nm, list.filter((x) => x !== m));
         m.desc = desc.value.trim();
         if (ta.value !== m.script) { m.script = ta.value.replace(/\r\n?/g, '\n'); m.edited = true; m.events = null; }
         m.updated = Date.now();
-        persistMacros(); render(); host.toast('Makro kaydedildi');
+        persistMacros(); render(); host.toast(t('Makro kaydedildi'));
       };
       right.replaceChildren(
-        h('label', {}, 'Ad', name), h('label', {}, 'Açıklama', desc),
-        h('p', { class: 'muted', style: 'font-size:11px' }, sum ? `${sum.text} — ${sum.commands.join(', ')}` : 'Betik elle düzenlendi (olay kaydı yok).'),
-        h('label', {}, 'Betik (.scr sözdizimi: her satır bir giriş, boş satır Enter, "\\" kullanıcı girdisi, ";" yorum)', ta),
-        h('label', { class: 'chk' }, inD, 'Çizimle birlikte sakla (.vcad)'),
+        h('label', {}, t('Ad'), name), h('label', {}, t('Açıklama'), desc),
+        h('p', { class: 'muted', style: 'font-size:11px' }, sum ? `${sum.text} — ${sum.commands.join(', ')}` : t('Betik elle düzenlendi (olay kaydı yok).')),
+        h('label', {}, t('Betik (.scr sözdizimi: her satır bir giriş, boş satır Enter, "\\" kullanıcı girdisi, ";" yorum)'), ta),
+        h('label', { class: 'chk' }, inD, t('Çizimle birlikte sakla (.vcad)')),
         h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px' },
-          h('button', { class: 'btn small primary', type: 'button', onclick: () => { resolve(null); close(); playSafe(m); } }, 'Oynat'),
-          h('button', { class: 'btn small', type: 'button', onclick: save }, 'Kaydet'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', 'AutoCAD script') }, '.scr indir'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.lsp', exportLsp(m), 'lsp', 'AutoLISP') }, '.lsp indir'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => addToPalette(m) }, 'Palete ekle'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { const c = sanitizeMacro({ ...m, id: undefined, name: uniqueMacroName(m.name, list) }); if (c) { list.push(c); sel = c.id; persistMacros(); render(); } } }, 'Çoğalt'),
-          h('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (await host.confirm('Makroyu sil', `"${m.name}" silinecek. Bu işlem geri alınamaz.`, 'Sil')) { setMacros(list.filter((x) => x !== m)); render(); } } }, 'Sil')));
+          h('button', { class: 'btn small primary', type: 'button', onclick: () => { resolve(null); close(); playSafe(m); } }, t('Oynat')),
+          h('button', { class: 'btn small', type: 'button', onclick: save }, t('Kaydet')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', 'AutoCAD script') }, t('.scr indir')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.lsp', exportLsp(m), 'lsp', 'AutoLISP') }, t('.lsp indir')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => addToPalette(m) }, t('Palete ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const c = sanitizeMacro({ ...m, id: undefined, name: uniqueMacroName(m.name, list) }); if (c) { list.push(c); sel = c.id; persistMacros(); render(); } } }, t('Çoğalt')),
+          h('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (await host.confirm(t('Makroyu sil'), t('"{name}" silinecek. Bu işlem geri alınamaz.', { name: m.name }), t('Sil'))) { setMacros(list.filter((x) => x !== m)); render(); } } }, t('Sil'))));
     };
     render();
-    f.append(h('h2', {}, 'Makro yöneticisi (ACTMANAGER)'), grid,
+    f.append(h('h2', {}, t('Makro yöneticisi (ACTMANAGER)')), grid,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: async () => {
           const file = await pickTextFile('.json,.scr');
@@ -719,12 +720,12 @@ function managerDialog() {
             if (/\.scr$/i.test(file.name)) incoming = [{ name: file.name.replace(/\.scr$/i, ''), script: file.text, edited: true }];
             else { const o = JSON.parse(file.text); incoming = Array.isArray(o?.macros) ? o.macros : []; }
             const r = mergeMacros(macros(), incoming);
-            setMacros(r.list); render(); host.toast(`${r.added} makro içe aktarıldı`);
-          } catch (err) { host.toast('İçe aktarılamadı: ' + err.message, true); }
-        } }, 'İçe aktar…'),
-        h('button', { class: 'btn', type: 'button', onclick: () => H().saveBlob('voltcad-makrolar.json', JSON.stringify(exportMacros(macros()), null, 1), 'application/json', [{ name: 'VoltCAD makroları', extensions: ['json'] }]) }, 'Tümünü dışa aktar'),
+            setMacros(r.list); render(); host.toast(t('{added} makro içe aktarıldı', { added: r.added }));
+          } catch (err) { host.toast(t('İçe aktarılamadı: {message}', { message: err.message }), true); }
+        } }, t('İçe aktar…')),
+        h('button', { class: 'btn', type: 'button', onclick: () => H().saveBlob('voltcad-makrolar.json', JSON.stringify(exportMacros(macros()), null, 1), 'application/json', [{ name: t('VoltCAD makroları'), extensions: ['json'] }]) }, t('Tümünü dışa aktar')),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   }).finally(() => { if (dlg) dlg.style.width = prevW; });
 }
 
@@ -747,7 +748,7 @@ registerNativeHook({
     if (Array.isArray(data.macros) && data.macros.length) {
       const list = macros();
       const fresh = data.macros.filter((m) => m && !list.some((x) => x.id === m.id));
-      if (fresh.length) { const r = mergeMacros(list, fresh.map((m) => ({ ...m, inDrawing: true }))); state.macros = r.list; persistMacros(); if (r.added) setTimeout(() => msg(`Çizimden ${r.added} makro yüklendi (ACTMANAGER)`), 0); }
+      if (fresh.length) { const r = mergeMacros(list, fresh.map((m) => ({ ...m, inDrawing: true }))); state.macros = r.list; persistMacros(); if (r.added) setTimeout(() => msg(t('Çizimden {added} makro yüklendi (ACTMANAGER)', { added: r.added })), 0); }
     }
   },
 });
