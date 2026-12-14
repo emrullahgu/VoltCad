@@ -213,6 +213,14 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
+## Dalga 4 modülleri
+
+Aşağıdaki modüller Dalga 4'te eklendi. "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir.
+
+| Modül | Belge |
+|---|---|
+| Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
+
 ## Kurulum
 
 | Platform | Dosya | Not |
