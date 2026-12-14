@@ -20,6 +20,9 @@ export const OCCT_WASM = Object.freeze({
   file: 'occt-wasm.wasm',
   size: 21517804,
   sha256: 'b57f8cb0e6c4ff33d69f589c6cae048eeba6283d3107490a4fa759ca185dfc1f',
+  // Gerektirdiği WASM istisna önermesi: 'legacy' (try/catch/delegate, Emscripten -fwasm-exceptions). Doğrulandı (Node 24):
+  // --no-experimental-wasm-legacy-eh ile ikili doğrulanmaz, --no-experimental-wasm-exnref ile doğrulanır. caps.js buna bakar.
+  eh: 'legacy',
 });
 
 /**
@@ -84,9 +87,12 @@ export const OCCT_SIGNATURE = null;
 /** Onay diyaloğunda gösterilecek özet */
 export function downloadSummary(sources = OCCT_SOURCES) {
   const first = sources[0];
+  const sizes = sources.map((s) => Number(s.size) || 0);
   return {
     version: OCCT_VERSION,
     downloadBytes: first ? first.size : OCCT_WASM.size,
+    // en kötü durum: ilk kaynak erişilemezse yedek kaynaklar ham (sıkıştırılmamış) WASM indirir
+    maxDownloadBytes: sizes.length ? Math.max(...sizes) : OCCT_WASM.size,
     installedBytes: OCCT_WASM.size,
     hosts: [...new Set(sources.map((s) => new URL(s.url).host))],
     license: OCCT_LICENSE,

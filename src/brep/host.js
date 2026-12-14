@@ -57,19 +57,40 @@ export async function initKernel({ glueBase, wasm, importer = null, log = null }
  * Çekirdek üzerinde istek dağıtıcı.
  *  op 'call'         {method, args}        → kernel[method](...args)   (BLOCKED_METHODS hariç)
  *  op 'info'         {}                    → {shapeCount, version}
+ *  op 'call'         {method, args, scope} → scope verilmişse bu çağrının ürettiği tutamaçlar o kapsama yazılır
+ *  op 'scopeOpen'    {scope?}              → kapsam kimliği (number; istemci verirse o — çekirdekler arası tekil)
+ *  op 'scopeClose'   {scope}               → YALNIZ bu kapsamın ürettiği tutamaçları bırak (eşzamanlı kapsamlar güvenli)
  *  op 'checkpoint'   {}                    → işaret (number)
- *  op 'releaseSince' {mark}                → bu işaretten sonra üretilen bütün tutamaçları bırak
+ *  op 'releaseSince' {mark}                → bu işaretten sonra üretilen BÜTÜN tutamaçları bırak (başka çağıranlarınki
+ *                                            dahil — eşzamanlı kullanımda GÜVENSİZ; withScope bunu kullanmaz)
  *  op 'dispose'      {}                    → çekirdeği kapat
+ * Sahiplik: çekirdek tutamaçları artan sayılardır ve her çekirdek çağrısı eşzamanlı (atomik) çalışır; çağrıdan önceki ve
+ * sonraki checkpoint() arasındaki kimlikler o çağrının ürettikleridir (ara şekiller dahil; zaten bırakılmışsa yok sayılır).
  * Sonraki birimler (kernel3d-occt-backend, step-io …) bileşik işlemleri buraya `ops` tablosuna ekler (işçide çalışır).
  */
 export function createDispatcher(kernel, { version = null } = {}) {
+  const scopes = new Map(); // kapsam kimliği → bu kapsamdaki çağrıların ürettiği tutamaçlar
+  let scopeSeq = 0;
   const ops = {
-    call({ method, args = [] }) {
+    call({ method, args = [], scope = null }) {
       if (typeof method !== 'string' || BLOCKED_METHODS.has(method) || method.startsWith('_') || typeof kernel[method] !== 'function') {
         const e = new Error(method); e.name = 'BrepRuntimeError'; e.code = 'BAD_METHOD'; e.params = { method: String(method) };
         throw e;
       }
-      return kernel[method](...args);
+      const owned = scope != null ? scopes.get(scope) : null;
+      if (!owned) return kernel[method](...args);
+      const before = kernel.checkpoint();
+      try { return kernel[method](...args); } finally {
+        const after = kernel.checkpoint();
+        for (let id = before; id < after; id++) owned.add(id);
+      }
+    },
+    scopeOpen({ scope = null } = {}) { const id = scope ?? ++scopeSeq; scopes.set(id, new Set()); return id; },
+    scopeClose({ scope }) {
+      const owned = scopes.get(scope);
+      scopes.delete(scope);
+      if (owned) for (const id of owned) { try { kernel.release(id); } catch { /* ara şekil zaten bırakılmış */ } }
+      return kernel.shapeCount;
     },
     info() { return { shapeCount: kernel.shapeCount, version }; },
     checkpoint() { return kernel.checkpoint(); },

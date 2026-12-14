@@ -20,7 +20,7 @@ import { memoryStore, cacheStore, pruneStore, pickStore } from '../src/brep/stor
 import { createDispatcher, transferablesOf, toWire, BLOCKED_METHODS } from '../src/brep/host.js';
 import { BrepRuntimeError, BREP_ERR, describeError, fromWire, messageKey } from '../src/brep/errors.js';
 import { createBrepRuntime } from '../src/brep/runtime.js';
-import { createLocalGate, connectEgressGate, OCCT_EGRESS_TARGET } from '../src/brep/egress-link.js';
+import { createLocalGate, connectEgressGate, mapGateError, OCCT_EGRESS_TARGET } from '../src/brep/egress-link.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -153,7 +153,9 @@ test('manifest: sabit sürüm, https kaynaklar, köken listesi, onay özeti', ()
   assert.deepEqual(OCCT_ORIGINS, ['https://registry.npmjs.org', 'https://cdn.jsdelivr.net', 'https://unpkg.com']);
   const sum = downloadSummary();
   assert.equal(sum.downloadBytes, 7075214);
+  assert.equal(sum.maxDownloadBytes, OCCT_WASM.size, 'onay diyaloğu yedek kaynakların en kötü durum boyutunu da gösterir');
   assert.equal(sum.installedBytes, OCCT_WASM.size);
+  assert.equal(OCCT_WASM.eh, 'legacy');
   assert.deepEqual(sum.hosts, ['registry.npmjs.org', 'cdn.jsdelivr.net', 'unpkg.com']);
   assert.equal(glueBaseFor('app://-/index.html'), `app://-/wasm/occt/${OCCT_VERSION}/`);
   assert.equal(glueBaseFor('https://x.github.io/VoltCad/'), `https://x.github.io/VoltCad/wasm/occt/${OCCT_VERSION}/`);
@@ -212,6 +214,20 @@ test('caps: Node ≥ 22 SIMD + kuyruk çağrısı + istisnaları destekler; eksi
   const noTail = detectWasmFeatures({ validate: (b) => b.length !== FEATURE_PROBES.tailCall.length || b[b.length - 3] !== 18 });
   assert.deepEqual(noTail.missing, ['tail-call']);
   assert.equal(validateBinary(new Uint8Array([1, 2, 3])), false);
+});
+
+test('caps: sabit ikili ESKİ (legacy) WASM istisnaları ister; yalnız exnref destekleyen motor onaydan önce elenir', () => {
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const onlyExnref = { validate: (b) => !same([...b], FEATURE_PROBES.ehLegacy) };
+  const c = detectWasmFeatures(onlyExnref);
+  assert.equal(c.ehLegacy, false);
+  assert.equal(c.ehExnref, true);
+  assert.equal(c.ok, false);
+  assert.deepEqual(c.missing, ['exceptions']);
+  const onlyLegacy = detectWasmFeatures({ validate: (b) => !same([...b], FEATURE_PROBES.ehExnref) });
+  assert.equal(onlyLegacy.ok, true, 'exnref yalnız bilgi');
+  assert.equal(detectWasmFeatures(onlyExnref, { eh: 'exnref' }).ok, true);
+  assert.equal(detectWasmFeatures(onlyExnref, { eh: 'any' }).ok, true);
 });
 
 // ------------------------------------------------------------------ indirme ve bütünlük
@@ -281,7 +297,56 @@ test('fetchPinnedWasm: npm tarball (sha512 + SHA-256), bozuk kaynakta sıradakin
 
 // ------------------------------------------------------------------ çıkış kapısı
 
-test('çıkış kapısı: varsayılan kapalı, yalnız onay penceresinde ve yalnız hedef kökenlerine açık; egress-gate kancası sorulur', async () => {
+/**
+ * src/ext-api.js "Dalga 4: egress-gate" sözleşmesinin birebir kopyası (registerEgressTarget → kaydı silen İŞLEV,
+ * egressSend, setEgressGate/getEgressGate). gate: createEgressGate benzeri {register, send}.
+ */
+function fakeExtApi(gate = null) {
+  const targets = new Map();
+  let g = gate;
+  return {
+    targets,
+    registerEgressTarget(spec) {
+      const id = String(spec?.id ?? '');
+      const off = g ? g.register(spec) : null;
+      targets.set(id, spec);
+      return () => { if (targets.get(id) === spec) targets.delete(id); try { off ? off() : g?.unregister?.(id); } catch { /* yok say */ } };
+    },
+    setEgressGate(x) { g = x || null; if (g) for (const sp of targets.values()) g.register(sp); },
+    getEgressGate() { return g; },
+    egressSend(req) {
+      if (!g) return Promise.reject(Object.assign(new Error('egress-gate: no gate'), { code: 'NO_GATE' }));
+      return g.send(req);
+    },
+  };
+}
+/** En küçük kapı: rıza / önizleme kararları ve aktarım enjekte edilir; her gönderim denetim kaydına düşer */
+function fakeGate({ consent = true, preview = true, transport, blockOrigins = [] } = {}) {
+  const reg = new Map();
+  const audit = [];
+  let granted = false;
+  return {
+    reg, audit,
+    register(spec) { reg.set(spec.id, spec); return () => reg.delete(spec.id); },
+    unregister(id) { reg.delete(id); },
+    async send(req) {
+      const tg = reg.get(req.target);
+      const origin = new URL(req.url).origin;
+      const err = (code) => Object.assign(new Error(code), { code });
+      if (!tg) throw err('NO_TARGET');
+      if (!tg.origins.includes(origin)) { audit.push({ origin, result: 'blocked', reason: 'origin' }); throw err('ORIGIN'); }
+      if (blockOrigins.includes(origin)) { audit.push({ origin, result: 'blocked', reason: 'csp' }); throw err('CSP'); }
+      if (!granted) { if (!(typeof consent === 'function' ? await consent() : consent)) { audit.push({ origin, result: 'denied' }); throw err('NO_CONSENT'); } granted = true; }
+      if (!(typeof preview === 'function' ? await preview(req) : preview)) { audit.push({ origin, result: 'cancelled' }); throw err('CANCELLED'); }
+      audit.push({ origin, method: req.method, result: 'sent' });
+      return transport(req);
+    },
+  };
+}
+/** egress-gate transport yanıtı (src/ext/privacy.js wrapResponse ile aynı biçim: gövde akışı yok, arrayBuffer var) */
+const gateResponse = (bytes, status = 200) => ({ ok: status >= 200 && status < 300, status, url: '', headers: { get: () => null }, arrayBuffer: async () => bytes.slice().buffer });
+
+test('çıkış kapısı: yerel kapı varsayılan kapalı; egress-gate yoksa doğrudan fetch, varsa YALNIZ egressSend', async () => {
   const g = createLocalGate();
   assert.equal(g.allow('https://registry.npmjs.org'), false);
   g.grant();
@@ -291,19 +356,116 @@ test('çıkış kapısı: varsayılan kapalı, yalnız onay penceresinde ve yaln
   assert.equal(g.allow('https://registry.npmjs.org'), false);
   assert.equal(OCCT_EGRESS_TARGET.defaultEnabled, false);
   assert.equal(OCCT_EGRESS_TARGET.carriesDrawingData, false);
-  // egress-gate API'si yok → yerel
-  assert.equal(connectEgressGate({}).kind, 'local');
-  // egress-gate varsa: kayıt + her köken için ayrıca sorulur
-  const reg = [];
-  const api = { registerEgressTarget: (tg) => { reg.push(tg); return { allow: (o) => o === 'https://unpkg.com' }; } };
-  const c = connectEgressGate(api);
+  assert.equal(OCCT_EGRESS_TARGET.consent, 'required');
+
+  // egress-gate API'si yok → yerel + verilen doğrudan fetch
+  const direct = async () => 'direct';
+  const loc = connectEgressGate({});
+  assert.equal(loc.kind, 'local');
+  assert.equal(loc.wrapFetch(direct), direct);
+
+  // egress-gate API'si var, kapı kurulmamış → kapalı başarısız (doğrudan fetch YOK)
+  const apiNoGate = fakeExtApi(null);
+  const closed = connectEgressGate(apiNoGate);
+  assert.equal(closed.kind, 'closed');
+  closed.grant();
+  assert.equal(await closed.allow('https://registry.npmjs.org'), false);
+  assert.notEqual(closed.wrapFetch(direct), direct);
+  await assert.rejects(() => closed.wrapFetch(direct)('https://registry.npmjs.org/x'), (e) => e.code === BREP_ERR.EGRESS_BLOCKED);
+  closed.revoke();
+  // kayıt egress-gate'in kabul ettiği biçimde; dönüş değeri kaydı silen işlev
+  const spec = apiNoGate.targets.get('occt-runtime');
+  assert.deepEqual(Object.keys(spec).sort(), ['consent', 'id', 'kind', 'label', 'origins', 'purpose', 'scope']);
+  assert.equal(spec.consent, 'required');
+  assert.deepEqual(spec.origins, [...OCCT_ORIGINS]);
+  closed.unregister();
+  assert.equal(apiNoGate.targets.has('occt-runtime'), false);
+
+  // kapı sonradan kurulur (setEgressGate) → kayıt kapıya taşınır, indirme egressSend ile
+  const api = fakeExtApi(null);
+  const c = connectEgressGate(api, { tr: (k) => 'EN:' + k, summary: () => 'occt' });
+  const sent = [];
+  const gate = fakeGate({ transport: async (req) => { sent.push(req); return gateResponse(new Uint8Array([1, 2, 3])); } });
+  api.setEgressGate(gate);
   assert.equal(c.kind, 'gate');
-  assert.equal(reg[0].id, 'occt-runtime');
-  assert.equal(await c.allow('https://unpkg.com'), false, 'yerel onay penceresi kapalıyken kapalı');
-  c.grant();
-  assert.equal(await c.allow('https://unpkg.com'), true);
-  assert.equal(await c.allow('https://registry.npmjs.org'), false, 'kapı reddetti');
-  c.revoke();
+  assert.equal(gate.reg.get('occt-runtime').label, 'EN:' + OCCT_EGRESS_TARGET.label);
+  const f = c.wrapFetch(async () => { throw new Error('doğrudan fetch kullanılmamalı'); });
+  const res = await f('https://unpkg.com/occt-wasm@5.27.0/dist/occt-wasm.wasm');
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), new Uint8Array([1, 2, 3]));
+  assert.deepEqual(sent.map((r) => [r.target, r.method, r.summary]), [['occt-runtime', 'GET', 'occt']]);
+  assert.equal(sent[0].body, undefined, 'gövde yok');
+  assert.deepEqual(gate.audit.map((a) => a.result), ['sent'], 'denetim kaydı');
+});
+
+test('çıkış kapısı + indirme: rıza/önizleme reddi başka kaynağı denemez; CSP engeli EGRESS_BLOCKED; kapının hatası eşlenir', async () => {
+  const { bytes, wasm } = fakeWasm('g');
+  const sources = [
+    { id: 'npm', kind: 'raw', url: 'https://registry.npmjs.org/w.wasm', size: bytes.length },
+    { id: 'jsdelivr', kind: 'raw', url: 'https://cdn.jsdelivr.net/w.wasm', size: bytes.length },
+  ];
+  const mk = (gopts) => {
+    const api = fakeExtApi(null);
+    const gate = fakeGate({ transport: async () => gateResponse(bytes), ...gopts });
+    api.setEgressGate(gate);
+    const egress = connectEgressGate(api);
+    const direct = fakeFetch({});
+    const rt = createBrepRuntime({ store: memoryStore(), sources, fetchImpl: direct, wasm, caps: okCaps, validate: () => true, worker: false, kernelFactory: fakeKernelFactory(), egress, consent: async () => true });
+    return { rt, gate, direct, egress };
+  };
+  // başarılı: egressSend ile indirildi, doğrudan fetch hiç çağrılmadı, kapı yeniden kapandı
+  let m = mk({});
+  assert.equal((await m.rt.ensure({ interactive: true })).state, 'ready');
+  assert.equal(m.direct.calls.length, 0, 'kapıyı atlayan fetch yok');
+  assert.deepEqual(m.gate.audit.map((a) => [a.origin, a.result]), [['https://registry.npmjs.org', 'sent']]);
+  assert.equal(m.egress.isOpen(), false);
+  // kapının rıza diyaloğunda "İzin verme" → NO_CONSENT, ikinci kaynak denenmez, durum idle
+  m = mk({ consent: false });
+  await assert.rejects(() => m.rt.ensure({ interactive: true }), (e) => e.code === BREP_ERR.NO_CONSENT);
+  assert.deepEqual(m.gate.audit.map((a) => a.result), ['denied']);
+  assert.equal(m.rt.status().state, 'idle');
+  // önizlemede "Vazgeç" → aynı
+  m = mk({ preview: false });
+  await assert.rejects(() => m.rt.ensure({ interactive: true }), (e) => e.code === BREP_ERR.NO_CONSENT);
+  assert.equal(m.gate.audit.length, 1);
+  // web CSP'si ilk kökeni engelliyor → sıradaki kaynak
+  m = mk({ blockOrigins: ['https://registry.npmjs.org'] });
+  assert.equal((await m.rt.ensure({ interactive: true })).source, 'jsdelivr');
+  // bütün kökenler CSP dışında → EGRESS_BLOCKED (ağ isteği yok)
+  m = mk({ blockOrigins: sources.map((x) => new URL(x.url).origin) });
+  await assert.rejects(() => m.rt.ensure({ interactive: true }), (e) => e.code === BREP_ERR.EGRESS_BLOCKED && e.params.host === 'registry.npmjs.org');
+  assert.ok(m.gate.audit.every((a) => a.result === 'blocked'));
+  // ağ hatası → OFFLINE
+  m = mk({ transport: async () => { throw Object.assign(new Error('NET'), { code: 'NET' }); } });
+  await assert.rejects(() => m.rt.ensure({ interactive: true }), (e) => e.code === BREP_ERR.OFFLINE);
+  assert.equal(mapGateError({ code: 'NET' }, 'https://x.test/a').code, BREP_ERR.OFFLINE);
+  assert.equal(mapGateError({ code: 'CANCELLED' }, 'https://x.test/a').code, BREP_ERR.NO_CONSENT);
+  assert.equal(mapGateError({ code: 'CSP' }, 'https://x.test/a').params.host, 'x.test');
+  assert.equal(mapGateError({ code: 'NO_GATE' }, 'https://x.test/a').code, BREP_ERR.EGRESS_BLOCKED);
+});
+
+// egress-gate birleştiyse (src/privacy/egress.js) gerçek kapıyla sözleşme sınaması; değilse atlanır
+const PRIVACY_EGRESS = path.join(ROOT, 'src', 'privacy', 'egress.js');
+test('egress-gate (birleşik): gerçek createEgressGate ile indirme; OCCT kökenleri CSP connect-src listesinde', { skip: fs.existsSync(PRIVACY_EGRESS) ? false : 'egress-gate birleşmedi (src/privacy/egress.js yok)' }, async () => {
+  const eg = await import(pathToFileURL(PRIVACY_EGRESS).href);
+  for (const o of OCCT_ORIGINS) {
+    assert.ok(eg.cspAllows(o + '/x'), `CSP_CONNECT ${o} içermeli (src/privacy/egress.js, electron/ipc/egress.cjs ve index.html) — yoksa web'de indirme engellenir`);
+  }
+  const { bytes } = fakeWasm('real-gate');
+  const audit = [];
+  const gate = eg.createEgressGate({
+    audit: { append: (e) => audit.push(e) },
+    transport: async () => gateResponse(bytes),
+    ui: { askConsent: async () => true, preview: async () => true },
+    env: 'desktop',
+  });
+  const api = fakeExtApi(null);
+  const c = connectEgressGate(api);
+  api.setEgressGate(gate);
+  assert.equal(c.kind, 'gate');
+  const res = await c.wrapFetch(null)(OCCT_SOURCES[1].url);
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), bytes);
+  assert.equal(audit.at(-1).result, 'sent');
+  assert.equal(audit.at(-1).target, 'occt-runtime');
 });
 
 // ------------------------------------------------------------------ çalışma zamanı (sahte çekirdek / işçi)
@@ -332,7 +494,7 @@ test('runtime: onayla indir → doğrula → önbelleğe yaz → hazır; ikinci 
   const f = fakeFetch({ [sources[0].url]: bytes });
   const summaries = [];
   const events = [];
-  const egress = connectEgressGate(null, { ...OCCT_EGRESS_TARGET, origins: ['https://cdn.test'] });
+  const egress = connectEgressGate(null, { target: { ...OCCT_EGRESS_TARGET, origins: ['https://cdn.test'] } });
   const kf = fakeKernelFactory();
   const rt = createBrepRuntime({ store, sources, fetchImpl: f, wasm, caps: okCaps, validate: () => true, worker: false, kernelFactory: kf, glueBase: 'file:///glue/', egress, consent: async (s) => { summaries.push(s); return true; }, onEvent: (t, d) => events.push([t, d]) });
   const st = await rt.ensure({ interactive: true });
@@ -402,12 +564,15 @@ test('runtime: işçi kipinde çalışır; işçi çökerse bekleyen istek satı
   assert.equal(kf.count, 0);
   const g0 = rt.generation;
   assert.equal((await rt.info()).shapeCount, 0);
-  const box = await rt.call('makeBox', 2, 3, 4); // işçi çöker → satır içi
-  assert.equal(typeof box, 'number');
+  // işçi çöker: bekleyen 'call' yeni çekirdekte YENİDEN ÇALIŞTIRILMAZ (eski tutamaçlar başka şekli gösterebilir)
+  await assert.rejects(() => rt.call('makeBox', 2, 3, 4), (e) => e.code === BREP_ERR.STALE_HANDLE && e.params.from === g0);
   assert.equal(rt.mode, 'inline');
   assert.equal(kf.count, 1);
   assert.ok(rt.generation > g0, 'tutamaç kuşağı değişti');
+  const box = await rt.call('makeBox', 2, 3, 4); // sonraki istekler satır içi yedekte
   assert.equal(await rt.call('getVolume', box), 24);
+  await assert.rejects(() => rt.callIn(g0, 'getVolume', box), (e) => e.code === BREP_ERR.STALE_HANDLE, 'eski kuşak tutamacı reddedilir');
+  assert.equal(await rt.callIn(rt.generation, 'getVolume', box), 24);
   assert.ok(Impl.made[0].terminated);
   assert.ok(ev.some(([t, d]) => t === 'fallback' && d.reason === BREP_ERR.WORKER_CRASH));
 });
@@ -434,6 +599,92 @@ test('runtime: işçi başlatılamazsa satır içi; terminate sonrası yeni iste
   await rtT.ensure();
   await assert.rejects(rtT.info(), (e) => e.code === BREP_ERR.TIMEOUT);
   assert.equal(await rtT.call('getVolume', await rtT.call('makeBox', 1, 2, 3)), 6, 'zaman aşımından sonra satır içi sürer');
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('runtime: eşzamanlı withScope kapsamları birbirinin tutamaçlarını bırakmaz (satır içi ve işçi)', async () => {
+  const { bytes, wasm } = fakeWasm('sc');
+  for (const mode of ['inline', 'worker']) {
+    const store = await seededStore(bytes, wasm);
+    const rt = createBrepRuntime({ store, wasm, caps: okCaps, validate: () => true, glueBase: 'file:///g/', kernelFactory: fakeKernelFactory(), ...(mode === 'worker' ? { WorkerImpl: fakeWorkerImpl() } : { worker: false }) });
+    await rt.ensure();
+    assert.equal(rt.mode, mode);
+    const keep = await rt.call('makeBox', 1, 1, 1); // kapsam dışı (kalıcı) şekil
+    const A = rt.withScope(async (s) => { await s.call('makeBox', 1, 1, 1); await sleep(20); return 'A'; });
+    const B = rt.withScope(async (s) => {
+      const y = await s.call('makeBox', 3, 3, 3);
+      await sleep(40); // A bu arada kapanır
+      const inner = await rt.withScope(async (s2) => s2.call('getVolume', await s2.call('makeBox', 2, 2, 2))); // iç içe
+      return [await s.call('getVolume', y), inner];
+    });
+    const other = rt.call('makeBox', 5, 5, 5); // başka çağıranın kapsam dışı şekli (A kapanırken canlı kalmalı)
+    assert.equal(await A, 'A');
+    assert.deepEqual(await B, [27, 8], mode + ': A kapanınca B\'nin şekli yaşıyor');
+    const o = await other;
+    assert.equal(await rt.call('getVolume', o), 125);
+    assert.equal(await rt.call('getVolume', keep), 1);
+    assert.equal(await rt.shapeCount(), 2, 'yalnız kapsam dışı iki şekil kaldı');
+    rt.terminate();
+  }
+});
+
+test('runtime: terminate() süren yüklemeyi durdurur — satır içine düşmez, geri düşme iletisi yok, durum idle', async () => {
+  const { bytes, wasm } = fakeWasm('tm');
+  // işçi init'i asılı: terminate → ensure TERMINATED, satır içi çekirdek KURULMAZ
+  let store = await seededStore(bytes, wasm);
+  let ev = [];
+  let kf = fakeKernelFactory();
+  const rt = createBrepRuntime({ store, wasm, caps: okCaps, validate: () => true, WorkerImpl: fakeWorkerImpl({ hangOn: 'init' }), glueBase: 'file:///g/', kernelFactory: kf, onEvent: (t, d) => ev.push([t, d]) });
+  const p = rt.ensure();
+  await sleep(5);
+  rt.terminate();
+  await assert.rejects(p, (e) => e.code === BREP_ERR.TERMINATED);
+  assert.equal(kf.count, 0, 'satır içi yedek başlatılmadı');
+  assert.equal(rt.status().state, 'idle');
+  assert.equal(rt.mode, null);
+  assert.ok(!ev.some(([t]) => t === 'fallback'), 'yanıltıcı "başlatılamadı" iletisi yok');
+  // satır içi yükleme sürerken terminate: çekirdek atılır, 'ready' olmaz
+  store = await seededStore(bytes, wasm);
+  ev = [];
+  let release;
+  const gateP = new Promise((r) => { release = r; });
+  let disposed = 0;
+  kf = async () => { await gateP; const k = fakeKernel(); k[Symbol.dispose] = () => { disposed++; }; return k; };
+  const rt2 = createBrepRuntime({ store, wasm, caps: okCaps, validate: () => true, worker: false, kernelFactory: kf, onEvent: (t, d) => ev.push([t, d]) });
+  const p2 = rt2.ensure();
+  await sleep(5);
+  rt2.terminate();
+  release();
+  await assert.rejects(p2, (e) => e.code === BREP_ERR.TERMINATED);
+  assert.equal(disposed, 1);
+  assert.equal(rt2.status().state, 'idle');
+  assert.ok(!ev.some(([t]) => t === 'fallback'));
+  // sonraki istek yeniden yükler
+  rt2.configure({ kernelFactory: fakeKernelFactory() });
+  assert.equal(await rt2.call('getVolume', await rt2.call('makeBox', 1, 2, 2)), 4);
+});
+
+test('runtime: çekirdek değişince kapsam ve eski tutamaçlar STALE_HANDLE verir; eski kapsam yeni çekirdekte bırakma yapmaz', async () => {
+  const { bytes, wasm } = fakeWasm('gen');
+  const store = await seededStore(bytes, wasm);
+  const rt = createBrepRuntime({ store, wasm, caps: okCaps, validate: () => true, worker: false, kernelFactory: fakeKernelFactory() });
+  await rt.ensure();
+  const g = rt.generation;
+  const a = await rt.call('makeBox', 10, 10, 10);
+  let scopeErr = null;
+  await rt.withScope(async (s) => {
+    assert.equal(s.generation, g);
+    await s.call('makeBox', 1, 1, 1);
+    rt.terminate(); // ör. kullanıcı modülü kaldırdı / yeniden kurdu
+    try { await s.call('makeBox', 1, 1, 1); } catch (e) { scopeErr = e; }
+  });
+  assert.equal(scopeErr?.code, BREP_ERR.STALE_HANDLE);
+  const b = await rt.call('makeBox', 2, 2, 2); // yeni çekirdek, tutamaçlar yine 1'den
+  assert.equal(b, a, 'aynı sayı başka şekli gösteriyor');
+  await assert.rejects(() => rt.callIn(g, 'getVolume', a), (e) => e.code === BREP_ERR.STALE_HANDLE);
+  assert.equal(await rt.callIn(rt.generation, 'getVolume', b), 8);
+  assert.equal(await rt.shapeCount(), 1, 'eski kapsamın kapanışı yeni çekirdekte şekil silmedi');
 });
 
 test('runtime: dosyadan kurma — sabit özet doğrulanır; değiştirilmiş modül yalnız açık izinle (LGPL §6)', async () => {
@@ -494,9 +745,22 @@ test('store: bellek ve Cache Storage arka uçları, eski sürüm budama, seçim 
   assert.ok(caches.stores.has(OCCT_CACHE_NAME));
   await c.remove(OCCT_CACHE_KEY);
   assert.equal(await c.get(OCCT_CACHE_KEY), null);
-  assert.equal(pickStore({ desktop: { call: async () => null } }).kind, 'desktop');
-  assert.equal(pickStore({ desktop: null, storage: null, caches }).kind, 'cache');
-  assert.equal(pickStore({ desktop: null, storage: null, caches: null }).kind, 'memory');
+  assert.equal((await pickStore({ desktop: { call: async () => [] } })).kind, 'desktop');
+  assert.equal((await pickStore({ desktop: null, storage: null, caches })).kind, 'cache');
+  assert.equal((await pickStore({ desktop: null, storage: null, caches: null })).kind, 'memory');
+  // API var ama çalışmıyor (Firefox gizli pencere: getDirectory reddeder; masaüstünde 'occt' ad alanı yok) → sıradaki
+  const deniedOpfs = { getDirectory: async () => { throw new DOMException('Security error', 'SecurityError'); } };
+  assert.equal((await pickStore({ desktop: null, storage: deniedOpfs, caches })).kind, 'cache');
+  assert.equal((await pickStore({ desktop: { call: async () => { throw new Error('no handler for occt:keys'); } }, storage: deniedOpfs, caches: null })).kind, 'memory');
+  const brokenCaches = { open: async () => { throw new DOMException('denied', 'SecurityError'); } };
+  assert.equal((await pickStore({ desktop: null, storage: deniedOpfs, caches: brokenCaches })).kind, 'memory');
+  // çalışma zamanı: onay diyaloğuna gerçekten kullanılan depo bildirilir
+  const rtS = createBrepRuntime({ store: null, wasm: fakeWasm('s').wasm, caps: okCaps, validate: () => true, worker: false });
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    Object.defineProperty(globalThis, 'navigator', { value: { storage: deniedOpfs }, configurable: true });
+    assert.equal((await rtS.cacheInfo()).storeKind, globalThis.caches ? 'cache' : 'memory');
+  } finally { if (prev) Object.defineProperty(globalThis, 'navigator', prev); else delete globalThis.navigator; }
 });
 
 test('electron/ipc/occt.cjs: userData deposu — atomik yazım, SHA-256 denetimi, anahtar doğrulama', () => {
@@ -561,12 +825,12 @@ test('gerçek WASM: sabit özetle doğrulanır, indirme hattı (sahte ağ) + sat
   assert.ok(Math.abs(v2 - v) / v <= 1e-9, `STEP gidiş-dönüş ${v2}`);
   const before = await rt.shapeCount();
   for (let i = 0; i < 10; i++) {
-    await rt.withScope(async () => {
+    await rt.withScope(async (s) => {
       for (let j = 0; j < 100; j++) {
-        const a = await rt.call('makeBox', 1 + j, 2, 3);
-        const b = await rt.call('makeCylinder', 0.5, 4);
-        const u = await rt.call('fuse', a, b);
-        await rt.call('getVolume', u);
+        const a = await s.call('makeBox', 1 + j, 2, 3);
+        const b = await s.call('makeCylinder', 0.5, 4);
+        const u = await s.call('fuse', a, b);
+        await s.call('getVolume', u);
       }
     });
   }
@@ -579,5 +843,22 @@ test('gerçek WASM: sabit özetle doğrulanır, indirme hattı (sahte ağ) + sat
   assert.equal((await rt2.ensure()).state, 'ready');
   const v3 = await rt2.call('getVolume', await rt2.call('makeBox', 1, 2, 3));
   assert.ok(Math.abs(v3 - 6) < 1e-9, `hacim ${v3}`);
+  // eşzamanlı kapsamlar (gerçek çekirdek): A kapanırken B'nin şekli yaşar
+  const A = rt.withScope(async (s) => { await s.call('makeBox', 1, 1, 1); await new Promise((r) => setTimeout(r, 30)); });
+  const B = rt.withScope(async (s) => { const y = await s.call('makeBox', 3, 3, 3); await new Promise((r) => setTimeout(r, 60)); return s.call('getVolume', y); });
+  await A;
+  assert.ok(Math.abs((await B) - 27) < 1e-9, 'B kapsamının şekli A kapanınca silinmedi');
+  assert.equal(await rt.shapeCount(), before);
+  // tutamaçlar bırakıldıktan sonra yeniden kullanılmaz (sahiplik izleme checkpoint aralığına dayanır)
+  const r1 = await rt.call('makeBox', 1, 1, 1);
+  await rt.call('release', r1);
+  const r2 = await rt.call('makeBox', 1, 1, 1);
+  assert.ok(r2 > r1, `kimlik artan: ${r1} → ${r2}`);
+  await rt.call('release', r2);
+  // kuşak: terminate sonrası yeni çekirdek tutamaçları yine 1'den sayar; eski kuşak tutamacı reddedilir
+  const g = rt.generation;
+  rt.terminate();
+  await rt.ensure();
+  await assert.rejects(() => rt.callIn(g, 'getVolume', box), (e) => e.code === BREP_ERR.STALE_HANDLE);
   rt.terminate(); rt2.terminate();
 });

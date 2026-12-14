@@ -13,6 +13,7 @@ export const BREP_ERR = Object.freeze({
   LOAD_FAILED: 'LOAD_FAILED', // yapıştırıcı ya da örnekleme başarısız
   WORKER_CRASH: 'WORKER_CRASH',
   TERMINATED: 'TERMINATED',
+  STALE_HANDLE: 'STALE_HANDLE', // çekirdek değişti (işçi çöktü / terminate / yeniden yükleme): eski tutamaçlar geçersiz
   TIMEOUT: 'TIMEOUT',
   BAD_METHOD: 'BAD_METHOD',
   BAD_FILE: 'BAD_FILE',
@@ -30,6 +31,7 @@ const MESSAGES = {
   LOAD_FAILED: N_('B-rep modülü başlatılamadı ({detail}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.'),
   WORKER_CRASH: N_('B-rep işçisi durdu; işlemler ana iş parçacığında sürüyor.'),
   TERMINATED: N_('B-rep işlemi durduruldu.'),
+  STALE_HANDLE: N_('B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.'),
   TIMEOUT: N_('B-rep işlemi zaman aşımına uğradı ({ms} ms).'),
   BAD_METHOD: N_('Bilinmeyen B-rep işlemi: {method}'),
   BAD_FILE: N_('Dosyada B-rep modülü (occt-wasm.wasm) bulunamadı.'),

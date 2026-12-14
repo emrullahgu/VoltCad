@@ -11,11 +11,12 @@ birimlerde bu çalışma zamanını kullanır.
 
 - Komut: `OCCT` (diğer adlar: `BREPMODUL`, `OCCTKUR`, `OCCTINSTALL`, `BREPRUNTIME`). Menü: "B-rep modülü (OCCT): indir, durum, lisanslar…".
 - Modül kuruluma ve web paketine **dahil değildir**. İlk kez gerektiğinde bir onay diyaloğu açılır. Diyalogda şunlar gösterilir:
-  - indirme boyutu (≈ 7,1 MB; açılınca 21,5 MB),
+  - indirme boyutu (≈ 7,1 MB; npm erişilemezse yedek kaynaklarda en çok 21,5 MB; açılınca 21,5 MB),
   - kaynak adresleri,
   - ne gönderildiği: yalnız standart indirme isteği; çizim/proje verisi, çerez ve sayfa adresi gönderilmez,
-  - nerede saklanacağı,
-  - lisans.
+  - nerede saklanacağı (gerçekten çalışan depo; ör. Firefox gizli pencerede OPFS reddederse "yalnız bu oturum"),
+  - lisans,
+  - egress-gate kuruluysa: indirmenin gizlilik kapısından geçtiği (kapı ayrıca izin ve önizleme sorar).
 - "İndir" denince dosya indirilir, SHA-256 özetiyle doğrulanır ve bu bilgisayarda saklanır. Sonraki açılışlarda ağ gerekmez (çevrimdışı çalışır).
 - Onay verilmezse hiçbir ağ isteği yapılmaz; katı işlemleri bugünkü ağ (mesh) çekirdeğiyle sürer.
 - Bir `.vcad` açılırken ya da arka planda **kendiliğinden indirme yapılmaz**. İndirme yalnız `OCCT` diyaloğundan ya da bir
@@ -29,7 +30,10 @@ birimlerde bu çalışma zamanını kullanır.
 - **Kaldır**: indirilen modülü siler. Yeniden gerektiğinde yeniden onay istenir.
 - **Lisanslar ve kaynak**: LGPL-2.1 metnini, OCCT istisnasını, MIT/Apache metinlerini ve kaynak/yeniden derleme bilgisini gösterir.
 
-Ortam gerekli WebAssembly özelliklerini (SIMD, kuyruk çağrısı, WASM istisnaları) desteklemiyorsa modül yüklenmez. Bu
+Ortam gerekli WebAssembly özelliklerini (SIMD, kuyruk çağrısı, **eski (legacy) önermeli** WASM istisnaları) desteklemiyorsa
+modül yüklenmez; bu denetim onay ve indirmeden **önce** yapılır. Sabit derleme `try`/`delegate` (legacy EH) kullanır: Node 24'te
+`--no-experimental-wasm-legacy-eh` ile ikili doğrulanmaz, `--no-experimental-wasm-exnref` ile doğrulanır. Yalnız exnref
+destekleyen motor bu yüzden "eksik: WASM istisnaları" alır (`OCCT_WASM.eh = 'legacy'`, `detectWasmFeatures(WA, {eh})`). Bu
 durumda Türkçe bir ileti gösterilir ve katı işlemleri ağ çekirdeğiyle sürer. İşçi (Web Worker) çökerse işlemler ana iş
 parçacığında devam eder ve bir kez bilgi iletisi çıkar.
 
@@ -79,17 +83,30 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
 ## Gizlilik (KVKK) ve çıkış kapısı
 
 - İndirme bir ağ çıkışıdır ve **varsayılan kapalıdır**. İki anahtar birlikte gerekir:
-  - kullanıcının o indirme için verdiği açık onay,
-  - çıkış kapısının ilgili kökene izni.
-- Yerel kapı (`src/brep/egress-link.js`) yalnız onaylanan indirme süresince ve yalnız `OCCT_ORIGINS` kökenlerine açılır,
-  indirme bitince kapanır.
-- İstek `credentials: 'omit'` ve `referrerPolicy: 'no-referrer'` ile gider. Çerez ve sayfa adresi gönderilmez; gövde yoktur (GET).
-- **egress-gate entegrasyon noktası:** egress-gate (paralel 4A birimi) `src/ext-api.js`'e `registerEgressTarget`
-  ekleyince, `src/ext/brepruntime.js` açılışta `OCCT_EGRESS_TARGET`'ı kaydeder:
-  - Kayıt bilgileri: `id: 'occt-runtime'`, kökenler, yalnız `GET`, `carriesDrawingData: false`, `defaultEnabled: false`.
-  - Kaydın döndürdüğü tutamaçta `allow(origin)` ya da `check({origin, target})` varsa, her kaynak için ayrıca sorulur.
-  - Bu birim `ext-api.js`'e dokunmaz.
-  - Electron'da egress-gate'in `session.webRequest` izin listesi bu üç kökeni içermelidir. Birleştirmede **doğrulanmalı**: kancanın adı ve dönüş biçimi.
+  - kullanıcının o indirme için `OCCT` diyaloğunda verdiği açık onay (yerel kapı yalnız bu indirme süresince ve yalnız
+    `OCCT_ORIGINS` kökenlerine açılır, bitince kapanır),
+  - çıkış kapısının (egress-gate) izni.
+- İstek yalnız `GET`'tir; gövde yoktur. Çerez ve sayfa adresi gönderilmez.
+- **egress-gate sözleşmesi** (`src/ext-api.js` "Dalga 4: egress-gate"), `src/brep/egress-link.js`:
+  - Açılışta `registerEgressTarget({id: 'occt-runtime', label, purpose, origins, kind: 'download', scope: 'global',
+    consent: 'required'})` çağrılır. Dönüş değeri kaydı silen **işlevdir** (`egress.unregister()`).
+  - Kapı kuruluysa (`getEgressGate()`), indirme **yalnız** `egressSend({target: 'occt-runtime', url, method: 'GET', summary})`
+    ile yapılır. Böylece kapının rıza kaydı, gönderim önizlemesi ve denetim kaydı uygulanır. Masaüstünde istek ana süreçten
+    (`electron/ipc/egress.cjs`, `net.request`, 32 MB sınırı: 21,5 MB'a yeter) gider. Yanıt akışsızdır; ilerleme çubuğu
+    indirme bitince dolar.
+  - egress-gate API'si var ama kapı kurulmamışsa indirme **reddedilir** (`EGRESS_BLOCKED`; kapıyı atlayan doğrudan fetch yok).
+  - egress-gate API'si hiç yoksa (birleşmeden önceki `main`) yerel kapı + doğrudan `fetch` (`credentials: 'omit'`,
+    `referrerPolicy: 'no-referrer'`).
+  - Kapı hataları: `NO_CONSENT` / `CANCELLED` → `NO_CONSENT` (kullanıcı vazgeçti; sıradaki kaynak **denenmez**, yeniden
+    sorulmaz); `NET` → `OFFLINE`; `CSP` / `ORIGIN` / diğerleri → `EGRESS_BLOCKED` (sıradaki kaynak denenir).
+  - Kapı her gönderimde önizleme gösterir: bir kaynak başarısız olup sıradakine geçilirse önizleme yeniden sorulur.
+- **Birleştirmede yapılmalı (egress-gate ile koordinasyon):** egress-gate web CSP'sini (`src/privacy/egress.js` `CSP_CONNECT`,
+  `electron/ipc/egress.cjs` `CSP_CONNECT`, `index.html`) sabit bir listeye daraltır. O listeye üç OCCT kökeni eklenmelidir:
+  `https://registry.npmjs.org`, `https://cdn.jsdelivr.net`, `https://unpkg.com`. Eklenmezse web sürümünde kapı her kaynağı
+  `CSP` ile reddeder ve kullanıcı yalnız "Dosyadan yükle…" ile kurabilir (masaüstünde istek ana süreçten gittiği için CSP
+  engellemez; ana süreç izin listesi rızadan sonra bu kökenleri içerir). `tests/brep-runtime.test.js` içindeki
+  "egress-gate (birleşik)" testi `src/privacy/egress.js` varsa bunu denetler ve eksikse başarısız olur. Bu birim §2.0
+  gereği o dosyalara dokunmaz.
 
 ## Önbellek
 
@@ -100,6 +117,10 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
 | OPFS yoksa | `cache` | Cache Storage `voltcad-occt-runtime`; yapay anahtar `https://voltcad.invalid/occt/…` |
 | Depolama kapalı | `memory` | yalnız oturum |
 
+- Depo ilk kullanımda **denenerek** seçilir (`pickStore()` zaman uyumsuzdur, her adayda `keys()` çağrılır). API'nin var olması
+  yetmez: Firefox gizli pencerede `navigator.storage.getDirectory` reddeder, masaüstünde `occt` IPC ad alanı kayıtlı
+  olmayabilir. Çalışmayan arka uç atlanır (`desktop` → `opfs` → `cache` → `memory`). Onay diyaloğu ve `cacheInfo()`
+  gerçekten kullanılan depoyu gösterir.
 - Her yüklemede önbellekteki ikilinin SHA-256'sı yeniden denetlenir. Bozuk ya da kurcalanmış kayıt silinir; kullanıcı yeniden onay verirse yeniden indirilir.
 - Sürüm yükseltmesinden sonra eski sürüm kayıtları budanır.
 - `electron/ipc/occt.cjs` `{ns: 'occt', methods, register(ipcMain, ctx)}` biçimindedir (§2.0 madde 4):
@@ -116,10 +137,10 @@ const rt = getBrepRuntime();
 // Otomatik yol (dosya açma vb.): ASLA indirme sormaz. Önbellekte yoksa {ok:false} → ağ (mesh) yoluna düş, uyarı yok.
 const r = await rt.tryEnsure();
 if (r.ok) {
-  const vol = await rt.withScope(async () => {
-    const box = await rt.call('makeBox', 20, 20, 20);   // OcctKernel yöntemleri (occt-wasm API'si)
-    return rt.call('getVolume', box);                   // 8000
-  });                                                    // withScope: ara tutamaçlar sonunda bırakılır
+  const vol = await rt.withScope(async (s) => {
+    const box = await s.call('makeBox', 20, 20, 20);    // OcctKernel yöntemleri (occt-wasm API'si)
+    return s.call('getVolume', box);                    // 8000
+  });                                                    // withScope: s.call ile üretilen tutamaçlar sonunda bırakılır
 }
 
 // Kullanıcı eylemi (B-rep komutu): gerekirse onay diyaloğu → indir → doğrula → yükle
@@ -130,10 +151,24 @@ await rt.ensure({ interactive: true });
   - Yasak yöntemler: `getRawModule`, `getRawKernel`, `releaseAll`, XCAF belge nesneleri. XCAF nesneleri iletiyle taşınamaz;
     step-io bunlar için `src/brep/host.js` `ops` tablosuna bileşik işlem ekler.
   - Ağ sonuçlarındaki tipli diziler (`tessellate`) kopyasız aktarılır.
-- `withScope(fn)`: `checkpoint`/`releaseSince` ile kapsam. 1000 işlem sonunda tutamaç sayısı sabit kalır (test).
-- `generation`: tutamaçlar çekirdek örneğine özeldir. İşçi çöktüğünde, `terminate()` ya da yeniden yüklemede artar; eski
-  tutamaçlar geçersiz olur. Kalıcı veri BRep/STEP metni olarak saklanmalıdır (brep-solid-model).
-- `terminate()`: bekleyen istekleri `TERMINATED` ile reddeder. Sonraki istek modülü önbellekten, onaysız yeniden yükler.
+- `withScope(fn)`: `fn(s)` çağrılır; **`s.call`** ile üretilen tutamaçlar kapsam bitince bırakılır. 1000 işlem sonunda
+  tutamaç sayısı sabit kalır (test).
+  - **Eşzamanlılık kuralı:** her kapsam yalnız kendi `s.call` çağrılarının ürettiği tutamaçları bırakır. `host.js` her
+    çağrıdan önce ve sonra `checkpoint()` alır; çekirdek tek iş parçacıklıdır ve tutamaç kimlikleri artandır (bırakılan
+    kimlik yeniden kullanılmaz; gerçek WASM ile sınandı). Bu yüzden üst üste binen kapsamlar (ör. arka plan tessellate +
+    kullanıcı komutu) ve kapsam dışı `rt.call` çağrıları birbirinin şekillerini silmez.
+  - Kapsam içinde `rt.call` ile üretilen tutamaç kapsama **ait değildir** ve bırakılmaz. İç içe kapsam için `rt.withScope`.
+  - `releaseSince(mark)` işlemi hâlâ vardır ama işaretten sonraki **bütün** tutamaçları bırakır; eşzamanlı kullanımda güvensizdir.
+- `generation` ve tutamaçlar: tutamaçlar çekirdek örneğine özeldir. İşçi çöktüğünde, `terminate()` ya da yeniden yüklemede
+  `generation` artar. Yeni çekirdek tutamaçları yine 1'den sayar; eski bir sayı **başka bir şekli** gösterebilir. Bu yüzden:
+  - işçi çöktüğünde işçide bekleyen `call`, `scopeOpen`, `scopeClose`, `releaseSince` istekleri yeniden çalıştırılmaz,
+    `STALE_HANDLE` ile reddedilir. Yalnız `info` ve `checkpoint` satır içi yedekte yeniden çalışır. Sonraki istekler satır
+    içi yedekte sürer.
+  - `callIn(gen, method, ...args)` ve `s.call` kuşağa bağlıdır: kuşak değiştiyse `STALE_HANDLE`. Kuşaklar arası tutamaç
+    tutan çağıran (`rt.generation`'ı tutamaçla birlikte saklayıp) bunları kullanmalıdır. Düz `call` kuşak denetlemez.
+  - Kalıcı veri BRep/STEP metni olarak saklanır ve `STALE_HANDLE` gelince oradan yeniden kurulur (brep-solid-model).
+- `terminate()`: bekleyen istekleri `TERMINATED` ile reddeder. Süren bir `ensure()` da durur: satır içine düşmez, geri düşme
+  iletisi çıkmaz, durum `idle` kalır. Sonraki istek modülü önbellekten, onaysız yeniden yükler.
 - `status()`: `{state, mode: 'worker'|'inline', loadMs, generation, source, modified}`.
 - `cacheInfo()`, `installFromFile(bytes, name, {allowModified})`, `remove()`.
 - `on(fn)` olayları:
@@ -191,6 +226,14 @@ await rt.ensure({ interactive: true });
   - boyut sınırı,
   - çerez/adres gönderilmemesi.
 - **Onay yokken ve onay reddedilince hiç `fetch` çağrılmaması** (KVKK).
+- Çıkış kapısı: egress-gate `src/ext-api.js` sözleşmesinin birebir kopyasıyla (kaydı silen işlev, `egressSend`,
+  `getEgressGate`); kapı kuruluyken doğrudan `fetch` hiç çağrılmaz; kapı API'si var ama kapı yoksa kapalı başarısız; rıza /
+  önizleme reddinde ikinci kaynak denenmez; CSP engelinde sıradaki kaynak; denetim kaydı. egress-gate birleşmişse
+  (`src/privacy/egress.js` varsa) gerçek `createEgressGate` ile indirme ve CSP'de OCCT kökenleri.
+- Yalnız exnref destekleyen motorun onaydan önce elenmesi (legacy EH).
+- Eşzamanlı kapsamlar (satır içi ve işçi; iç içe; kapsam dışı çağrı), kuşak değişiminde `STALE_HANDLE`,
+  yükleme sırasında `terminate()`.
+- Depo seçiminde çalışmayan arka ucun atlanması.
 - Onayla indirme, önbellek ve ikinci açılışta ağsız yükleme; bozuk önbellek.
 - İşçi kipi:
   - çökmede satır içi yedek,
@@ -203,6 +246,8 @@ await rt.ensure({ interactive: true });
   - kutu hacmi 8000,
   - STEP gidiş-dönüşünde hacim 1e-9 göreli içinde,
   - 1000 işlemde tutamaç sayısı sabit,
+  - eşzamanlı iki kapsam (A kapanınca B'nin şekli yaşar), bırakılan kimliğin yeniden kullanılmadığı,
+    `terminate` sonrası eski kuşak tutamacının `STALE_HANDLE` aldığı,
   - yükleme süresi `t.diagnostic` ile raporlanır (Windows x64, Node 24: ≈ 140 ms).
 
 ## Doğrulanmamış
@@ -219,6 +264,9 @@ await rt.ensure({ interactive: true });
   - yeniden açılışta onaysız ve ağsız yükleme.
 - Bu ortamda service worker kaydı yapılamadı. SW'nin `wasm/occt/` önbelleği yalnız birim testiyle sınandı.
 - Safari/iOS'ta WASM istisnaları ve kuyruk çağrısı desteği.
-- egress-gate kancasının adı ve dönüş biçimi.
+- egress-gate ile birleşik çalışma: sözleşme `w4a/egress-gate` dalındaki `src/ext-api.js`'ten alındı ve testte birebir
+  kopyalandı; birleşik dalda uygulama içinde (gerçek rıza/önizleme diyalogları, Electron `net.request`, izin listesi
+  eşitlemesi) denenmedi. Web CSP listesine OCCT kökenlerinin eklenmesi birleştirmede yapılmalı (yukarıda).
+- egress-gate ana süreç zaman aşımı 120 sn: yavaş bağlantıda 21,5 MB'lık yedek kaynak bu sürede inmeyebilir.
 - `electron/ipc` yükleyicisinin `register(ipcMain, ctx)` sözleşmesi.
 - Paketlenmiş uygulamada `app://` şemasının `app.asar.unpacked` altındaki yapıştırıcıyı sunması.

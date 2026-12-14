@@ -39,11 +39,14 @@ async function askConsent(summary) {
       h('h2', {}, t('B-rep modülünü indir')),
       h('p', {}, t('Kesin katı modelleme (B-rep), STEP ve kesin görünüşler için açık kaynak OCCT geometri çekirdeği (occt-wasm {version}) bir kez indirilecek.', { version: summary.version })),
       h('ul', { class: 'muted' },
-        h('li', {}, t('İndirme boyutu: {size} MB (açılınca {installed} MB)', { size: mb(summary.downloadBytes), installed: mb(summary.installedBytes) })),
+        h('li', {}, summary.maxDownloadBytes > summary.downloadBytes
+          ? t('İndirme boyutu: {size} MB (yedek kaynaklarda en çok {max} MB; açılınca {installed} MB)', { size: mb(summary.downloadBytes), max: mb(summary.maxDownloadBytes), installed: mb(summary.installedBytes) })
+          : t('İndirme boyutu: {size} MB (açılınca {installed} MB)', { size: mb(summary.downloadBytes), installed: mb(summary.installedBytes) })),
         h('li', {}, t('Kaynak: {hosts} (sırayla denenir)', { hosts: summary.hosts.join(', ') })),
         h('li', {}, t('Gönderilen: yalnız standart indirme isteği (IP adresiniz ve tarayıcı kimliği). Çizim ve proje verisi, çerez ve sayfa adresi gönderilmez.')),
         h('li', {}, t('Dosya SHA-256 özetiyle doğrulanır ve bu bilgisayarda saklanır: {store}. Sonra çevrimdışı çalışır.', { store: storeName(info.storeKind) })),
-        h('li', {}, t('Lisans: {license}. Bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır.', { license: summary.license }))),
+        h('li', {}, t('Lisans: {license}. Bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır.', { license: summary.license })),
+        egress?.kind === 'gate' ? h('li', {}, t('İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.')) : null),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, 'data-act': 'occt-download', onclick: () => { resolve(true); close(); } }, t('İndir'))));
@@ -81,7 +84,9 @@ function onRuntimeEvent(type, d) {
 }
 
 registerInit(() => {
-  egress = connectEgressGate(extApi); // egress-gate birleşince registerEgressTarget ile kapıya kaydolur; yoksa yerel tek seferlik kapı
+  // egress-gate kuruluysa hedef kaydedilir ve indirme egressSend ile yapılır (rıza, önizleme, denetim kaydı; masaüstünde ana
+  // süreç). egress-gate API'si yoksa yerel tek seferlik kapı + doğrudan fetch. Ayrıntı: src/brep/egress-link.js
+  egress = connectEgressGate(extApi, { tr: (s) => t(s), summary: () => t('OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)') });
   const rt = getBrepRuntime();
   rt.configure({ consent: askConsent, egress });
   rt.on(onRuntimeEvent);
@@ -106,7 +111,7 @@ async function openDialog() {
     const rows = [
       [t('Sürüm'), `occt-wasm ${OCCT_VERSION}`],
       [t('Durum'), info.cached ? (info.meta?.modified ? t('kurulu (değiştirilmiş modül, sabit özetle doğrulanmadı)') : t('kurulu, doğrulandı')) : t('kurulu değil')],
-      [t('Boyut'), info.cached ? t('{size} MB', { size: mb(info.bytes) }) : t('indirme {size} MB (açılınca {installed} MB)', { size: mb(sum.downloadBytes), installed: mb(sum.installedBytes) })],
+      [t('Boyut'), info.cached ? t('{size} MB', { size: mb(info.bytes) }) : t('indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)', { size: mb(sum.downloadBytes), max: mb(sum.maxDownloadBytes), installed: mb(sum.installedBytes) })],
       [t('Saklama yeri'), storeName(info.storeKind)],
       [t('Ortam desteği'), caps.ok ? t('uygun (SIMD, kuyruk çağrısı, WASM istisnaları)') : t('eksik: {missing}', { missing: caps.missing.map(missingName).join(', ') })],
       [t('Çekirdek'), st.state === 'ready' ? t('yüklü ({mode}, {ms} ms)', { mode: st.mode === 'worker' ? t('işçi') : t('ana iş parçacığı'), ms: st.loadMs }) : t('yüklü değil')],
@@ -142,7 +147,7 @@ async function openDialog() {
   async function test() {
     try {
       const st = await rt.ensure({ interactive: false });
-      const vol = await rt.withScope(async () => rt.call('getVolume', await rt.call('makeBox', 20, 20, 20)));
+      const vol = await rt.withScope(async (s) => s.call('getVolume', await s.call('makeBox', 20, 20, 20)));
       out.style.display = '';
       out.textContent = t('Hazır: {mode}, yükleme {ms} ms. Deneme kutusu 20×20×20 hacmi: {v}', { mode: st.mode === 'worker' ? t('işçi') : t('ana iş parçacığı'), ms: st.loadMs, v: Math.round(vol * 1e6) / 1e6 });
     } catch (err) { H().toast(errText(err), true); }

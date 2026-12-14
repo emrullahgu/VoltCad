@@ -111,7 +111,7 @@ export async function downloadBytes(url, { fetchImpl = globalThis.fetch, onProgr
     // credentials: 'omit' + referrerPolicy: 'no-referrer' → çerez ve sayfa adresi gönderilmez; yalnız standart HTTP isteği
     res = await fetchImpl(url, { method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'follow', signal });
   } catch (err) {
-    if (err?.name === 'AbortError') throw err;
+    if (err?.name === 'AbortError' || err instanceof BrepRuntimeError) throw err; // çıkış kapısı hatası olduğu gibi
     throw new BrepRuntimeError(BREP_ERR.OFFLINE, {}, { cause: err });
   }
   if (!res || !res.ok) throw new BrepRuntimeError(BREP_ERR.DOWNLOAD_FAILED, { detail: `HTTP ${res ? res.status : '?'}` });
@@ -185,6 +185,10 @@ export async function fetchPinnedWasm({ sources = OCCT_SOURCES, fetchImpl = glob
       return { bytes, source: src.id };
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
+      // kullanıcı çıkış kapısının rıza / önizleme diyaloğunda vazgeçti: başka kaynak denenmez (yeniden sorulmaz)
+      if (err instanceof BrepRuntimeError && err.code === BREP_ERR.NO_CONSENT) throw err;
+      // kapı bu kökene izin vermedi (ör. web CSP): sıradaki kaynak denenir
+      if (err instanceof BrepRuntimeError && err.code === BREP_ERR.EGRESS_BLOCKED) { blocked = blocked || err.params?.host || new URL(src.url).host; continue; }
       lastErr = err;
     }
   }

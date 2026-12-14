@@ -1,6 +1,7 @@
 // OCCT WASM yetenek denetimi: derleme WASM SIMD (-msimd128), kuyruk çağrısı (tail-call) ve WASM istisnaları ister
 // (occt-wasm README "Browser targets"). Saf; WebAssembly.validate ile küçük deneme modülleri doğrulanır, hiçbir şey çalıştırılmaz.
 // Belge: docs/features/brep-runtime.md
+import { OCCT_WASM } from './manifest.js';
 
 // Deneme modülleri (wasm-feature-detect ile aynı en küçük örnekler, Apache-2.0 kaynaktan bağımsız yeniden yazıldı)
 // SIMD: (func (result v128) i32.const 0 i8x16.splat i8x16.popcnt)
@@ -20,21 +21,26 @@ function ok(WA, bytes) {
 
 /**
  * @param {typeof WebAssembly} [WA]
- * @returns {{ok: boolean, wasm: boolean, simd: boolean, tailCall: boolean, exceptions: boolean, missing: string[]}}
- *   missing: 'webassembly' | 'simd' | 'tail-call' | 'exceptions'
+ * @param {{eh?: 'legacy'|'exnref'|'any'}} [o] ikilinin gerektirdiği istisna önermesi (varsayılan OCCT_WASM.eh = 'legacy').
+ *   Sabit occt-wasm derlemesi ESKİ (legacy) istisnaları kullanır: yalnız exnref destekleyen motor bu ikiliyi derleyemez,
+ *   bu yüzden kullanıcıdan onay ve indirme istenmeden önce burada elenir.
+ * @returns {{ok: boolean, wasm: boolean, simd: boolean, tailCall: boolean, exceptions: boolean, ehLegacy: boolean,
+ *            ehExnref: boolean, missing: string[]}}  missing: 'webassembly' | 'simd' | 'tail-call' | 'exceptions'
  */
-export function detectWasmFeatures(WA = globalThis.WebAssembly) {
+export function detectWasmFeatures(WA = globalThis.WebAssembly, { eh = OCCT_WASM.eh || 'legacy' } = {}) {
   if (!WA || typeof WA.validate !== 'function') {
-    return { ok: false, wasm: false, simd: false, tailCall: false, exceptions: false, missing: ['webassembly'] };
+    return { ok: false, wasm: false, simd: false, tailCall: false, exceptions: false, ehLegacy: false, ehExnref: false, missing: ['webassembly'] };
   }
   const simd = ok(WA, SIMD);
   const tailCall = ok(WA, TAIL_CALL);
-  const exceptions = ok(WA, EH_LEGACY) || ok(WA, EH_EXNREF);
+  const ehLegacy = ok(WA, EH_LEGACY);
+  const ehExnref = ok(WA, EH_EXNREF);
+  const exceptions = eh === 'exnref' ? ehExnref : eh === 'any' ? ehLegacy || ehExnref : ehLegacy;
   const missing = [];
   if (!simd) missing.push('simd');
   if (!tailCall) missing.push('tail-call');
   if (!exceptions) missing.push('exceptions');
-  return { ok: missing.length === 0, wasm: true, simd, tailCall, exceptions, missing };
+  return { ok: missing.length === 0, wasm: true, simd, tailCall, exceptions, ehLegacy, ehExnref, missing };
 }
 
 /** İkilinin bu motorda derlenebilirliği (indirme/önbellekten sonra, örnekleme yapmadan kesin denetim) */

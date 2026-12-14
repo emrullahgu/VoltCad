@@ -119,12 +119,25 @@ export function desktopStore(desktop = globalThis.window?.desktop) {
   };
 }
 
-/** Ortama göre en iyi depo */
-export function pickStore(env = {}) {
-  return desktopStore(env.desktop ?? globalThis.window?.desktop)
-    || opfsStore(env.storage ?? globalThis.navigator?.storage)
-    || cacheStore(env.caches ?? globalThis.caches)
-    || memoryStore();
+/**
+ * Ortama göre en iyi ÇALIŞAN depo. Her aday bir kez denenir (keys()): API'nin varlığı yetmez — ör. Firefox gizli
+ * pencerede navigator.storage.getDirectory vardır ama reddeder; masaüstü köprüsünde 'occt' ad alanı kayıtlı olmayabilir.
+ * Başarısız olan atlanır (desktop → opfs → cache → memory). Seçilen deponun `kind`'ı onay diyaloğunda gösterilir.
+ * @returns {Promise<object>}
+ */
+export async function pickStore(env = {}) {
+  const cands = [
+    () => desktopStore(env.desktop ?? globalThis.window?.desktop),
+    () => opfsStore(env.storage ?? globalThis.navigator?.storage),
+    () => cacheStore(env.caches ?? globalThis.caches),
+  ];
+  for (const make of cands) {
+    let st = null;
+    try { st = make(); } catch { st = null; }
+    if (!st) continue;
+    try { await st.keys(); return st; } catch { /* bu arka uç bu ortamda çalışmıyor: sıradaki */ }
+  }
+  return memoryStore();
 }
 
 /** keep dışındaki eski sürüm kayıtlarını sil (sürüm yükseltmesinden sonra yer açar) */
