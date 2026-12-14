@@ -118,16 +118,30 @@ Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan da
 - **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCAD Viewer_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
 - **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir.
 
+### Ana süreç paketi (`dist-electron/`)
+
+`package.json` → `build.files` `"!node_modules/**/*"` ile `node_modules`'ü pakete koymaz; ana süreç bir npm paketi require etseydi paketlenmiş uygulama açılışta çökerdi. Bu yüzden (karar K-X2) `electron/main.cjs` ve `electron/preload.cjs` derlemede `tools/build-electron.mjs` ile **tek dosyaya** paketlenir:
+
+- Çıktı `dist-electron/main.cjs` + `dist-electron/preload.cjs` (git'e girmez). `package.json` → `main` bunu gösterir; `build.files` `electron/**` yerine `dist-electron/**`'ı paketler.
+- Vite'ın SSR derlemesi (Rolldown) kullanılır, ek bağımlılık yoktur. Yerel modüller (`./platform.cjs` …) ve `node_modules` bağımlılıkları (ileride `ws`, `bonjour-service`) içeri alınır; yalnız `electron` ve Node yerleşik modülleri dışarıda kalır. Betik, çıktıda başka bir `require` kalırsa derlemeyi durdurur.
+- Her giriş ayrı derlenir: sandbox'lı preload bir parça (chunk) dosyasını yükleyemez, bu yüzden preload da kendi başına tek dosyadır.
+- `dist-electron/` `electron/` ile aynı derinliktedir; kaynaktaki `__dirname` tabanlı yollar (`../dist`, `../dist/locales`, `preload.cjs`) değişmeden çalışır.
+- Kaynak gerçeği `electron/*.cjs`'tir; testler (`tests/electron-*.test.js`) kaynakları doğrudan yükler. `npm run build` = `vite build` + `node tools/build-electron.mjs`; `npm run electron` ve bütün `dist:*` betikleri bunu çağırır. Yalnız ana süreci yeniden paketlemek için `npm run build:electron`.
+- `npm run verify:release`, `release/` altındaki her `app.asar`'da `dist-electron/main.cjs`, `preload.cjs`, `dist/index.html` bulunduğunu, `electron/` kaynaklarının ve `node_modules`'ün bulunmadığını denetler (CI paketleme işi ve sürüm paketleri bunu koşar).
+
+### macOS yerel ağ izni
+
+macOS 15+ yerel ağa (LAN) bağlanan uygulamadan bir kez izin ister. İzin penceresindeki açıklama `build.mac.extendInfo.NSLocalNetworkUsageDescription` ile `Info.plist`'e yazılır (Türkçe + İngilizce tek metin). Bugün VoltCAD yerel ağı kullanmaz; metin Dalga 4'teki LAN ortak çalışma (collab-lan-host) içindir ve o özellik varsayılan kapalıdır: izin penceresi yalnız kullanıcı bir oturum başlattığında çıkar. Bonjour hizmet adı (`NSBonjourServices`) o birim eklendiğinde yazılacaktır.
+
 ## Sürekli tümleştirme (CI)
 
 `.github/workflows/ci.yml`, `main` ve `dalga-*` dallarına gönderimde ve bu dallara açılan PR'larda çalışır:
 
-1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (Electron 42+ ikilisini kurulumda indirmez), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npx vite build`.
-   - `pdfinfo` üç sistemde de kurulur: Ubuntu'da `poppler-utils` (apt), macOS'ta `poppler` (brew), Windows'ta koşucuda hazır bulunan MSYS2 ile `mingw-w64-x86_64-poppler` (yalnız test adımında PATH'in sonuna eklenir). `tests/output.test.js` içindeki çok sayfalı PDF testi pdfinfo'yu koşulsuz çağırır.
-   - Windows'ta `C:\tmp` oluşturulur: bazı testler `/tmp/...` yollarına yazar, bu da Windows'ta etkin sürücünün `\tmp` klasörüdür ve temiz koşucuda yoktur.
+1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (Electron 42+ ikilisini kurulumda indirmez), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npm run build` (web + ana süreç paketi).
+   - poppler (`pdfinfo`, `pdftotext`) üç sistemde de kurulur: Ubuntu'da `poppler-utils` (apt), macOS'ta `poppler` (brew), Windows'ta koşucuda hazır bulunan MSYS2 ile `mingw-w64-x86_64-poppler` (yalnız test adımında PATH'in sonuna eklenir). Araç yoksa ilgili denetimler atlanır, saf JS sayfa denetimi (`pdfPageInfo`) yine koşar; CI'da kurulması bağımsız okuyucu denetimlerinin de çalışması içindir.
+   - Testler sabit `/tmp` / `C:\tmp` kullanmaz (`os.tmpdir()` + `mkdtemp`); Windows'ta `C:\tmp` oluşturma adımı kaldırıldı. `tests/tests-portable.test.js` her sistemde sabit geçici yol ve korumasız poppler çağrısı arar.
    - `ezdxf` Windows dışında kurulur; yoksa ilgili testler atlanır.
-   - Testlerdeki `/tmp` ve `pdfinfo` bağımlılığı kaldırıldığında Windows adımı ve pdfinfo kurulumları sadeleştirilebilir.
-2. **Paketleme denetimi** — testler geçince her işletim sisteminde `electron-builder` çalıştırılır (Windows ve macOS'ta `--dir`, Linux'ta gerçek AppImage + deb) ve deb içeriğindeki `.desktop` / MIME dosyaları listelenir.
+2. **Paketleme denetimi** — testler geçince her işletim sisteminde `electron-builder` çalıştırılır (Windows ve macOS'ta `--dir`, Linux'ta gerçek AppImage + deb), `npm run verify:release` `app.asar` içeriğini denetler ve deb içeriğindeki `.desktop` / MIME dosyaları listelenir.
 
 Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e yayınlanır.
 
@@ -139,7 +153,7 @@ Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e ya
    git tag v0.9.0
    git push origin v0.9.0
    ```
-3. `.github/workflows/release.yml` (*Sürüm paketleri*) önce `ci.yml`'yi yeniden kullanılabilir iş akışı olarak çağırır (aynı test matrisi, pdfinfo / `C:\tmp` kurulumu ve paketleme denetimi; kurulum tek yerde). CI geçerse üç paket işi paralel çalışır: `windows-latest` (NSIS + taşınabilir + zip), `macos-latest` (dmg + zip, x64 ve arm64) ve `ubuntu-latest` (AppImage + deb). Paket işleri testleri yeniden çalıştırmaz.
+3. `.github/workflows/release.yml` (*Sürüm paketleri*) önce `ci.yml`'yi yeniden kullanılabilir iş akışı olarak çağırır (aynı test matrisi, poppler / ezdxf kurulumu ve paketleme denetimi; kurulum tek yerde). CI geçerse üç paket işi paralel çalışır: `windows-latest` (NSIS + taşınabilir + zip), `macos-latest` (dmg + zip, x64 ve arm64) ve `ubuntu-latest` (AppImage + deb). Paket işleri testleri yeniden çalıştırmaz; paketten sonra `npm run verify:release` koşar.
 4. Üçü de başarılı olursa son iş tüm dosyaları indirip **tek** bir GitHub Release oluşturur ve otomatik sürüm notlarını ekler. Biri başarısız olursa yarım sürüm yayınlanmaz; hata giderilip iş yeniden çalıştırılabilir (*Re-run failed jobs*).
 5. İş akışı *Actions* sekmesinden elle de (`workflow_dispatch`) başlatılabilir; bu durumda paketler yalnızca iş akışı çıktısı (artifact) olarak yüklenir, Release oluşturulmaz.
 
