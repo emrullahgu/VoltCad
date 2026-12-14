@@ -4,7 +4,7 @@
   "version": "0.8.1",
   "description": "DWG/DXF görüntüleyici ve revizyon editörü (web + Windows)",
   "type": "module",
-  "main": "electron/main.cjs",
+  "main": "dist-electron/main.cjs",
   "license": "GPL-3.0-or-later",
   "author": "VoltCAD",
   "engines": {
@@ -12,14 +12,17 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node tools/build-electron.mjs",
+    "build:web": "vite build",
+    "build:electron": "node tools/build-electron.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "electron": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
-    "dist:all": "npm run build && electron-builder --win --mac --linux --publish never"
+    "dist:all": "npm run build && electron-builder --win --mac --linux --publish never",
+    "verify:release": "node tools/build-electron.mjs --verify-release release"
   },
   "dependencies": {
     "@mlightcad/libredwg-web": "0.9.4",
@@ -44,7 +47,7 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*",
+      "dist-electron/**/*",
       "package.json",
       "build/icon.png",
       "!node_modules/**/*"
@@ -153,6 +156,7 @@
       "artifactName": "VoltCAD-Viewer-${version}-${arch}-mac.${ext}",
       "extendInfo": {
         "NSHumanReadableCopyright": "GPL-3.0-or-later",
+        "NSLocalNetworkUsageDescription": "VoltCAD, yalnızca siz ortak çalışma oturumu açtığınızda yerel ağdaki çalışma arkadaşlarınızı bulmak ve çizimi paylaşmak için yerel ağı kullanır. / VoltCAD uses the local network only when you start a collaboration session, to find colleagues on your LAN and share the drawing.",
         "UTExportedTypeDeclarations": [
           {
             "UTTypeIdentifier": "tr.voltcad.viewer.vcad",
