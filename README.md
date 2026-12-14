@@ -213,6 +213,12 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
+## Dalga 4 modülleri
+
+| Modül | Belge |
+|---|---|
+| Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
+
 ## Kurulum
 
 | Platform | Dosya | Not |
