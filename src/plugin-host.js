@@ -32,6 +32,7 @@ export const PERMISSIONS = Object.freeze({
   files: { label: t('Dosyalar'), desc: t('Sizin seçtiğiniz dosyayı okur / kaydeder (her seferinde sorulur) ve kendi küçük depolama alanını kullanır.'), risk: 'orta' },
   'ui-panels': { label: t('Panel'), desc: t('"Eklentiler" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.'), risk: 'düşük' },
   commands: { label: t('Komut ekleme'), desc: t('Manifestte bildirdiği komut adlarını komut satırına ekler.'), risk: 'düşük' },
+  'agent-tools': { label: t('Ajan araçları'), desc: t('Yapay zekâ ajanına okuma ya da öneri aracı ekler; araçlar çizimi doğrudan değiştiremez, öneriler yalnız sizin onayınızla uygulanır.'), risk: 'yüksek' },
 });
 export const PERMISSION_NAMES = Object.freeze(Object.keys(PERMISSIONS));
 
