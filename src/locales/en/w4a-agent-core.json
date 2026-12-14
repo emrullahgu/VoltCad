@@ -82,5 +82,8 @@
   "Ajan turu iptal edildi": "Agent turn cancelled",
   "Bu turda çok fazla araç çağrısı (en çok {n}); bu çağrı yürütülmedi": "Too many tool calls in this turn (at most {n}); this call was not run",
   "Ajan araçları": "Agent tools",
-  "Yapay zekâ ajanına okuma ya da öneri aracı ekler; araçlar çizimi doğrudan değiştiremez, öneriler yalnız sizin onayınızla uygulanır.": "Adds read or proposal tools to the AI agent; the tools cannot change the drawing directly, and proposals are applied only with your approval."
+  "Yapay zekâ ajanına okuma ya da öneri aracı ekler; araçlar çizimi doğrudan değiştiremez, öneriler yalnız sizin onayınızla uygulanır.": "Adds read or proposal tools to the AI agent; the tools cannot change the drawing directly, and proposals are applied only with your approval.",
+  "Araç belgeyi doğrudan değiştirmeye çalıştı; değişiklik geri alınamadı. Değişiklikler yalnız öneri olarak sunulabilir.": "The tool tried to change the drawing directly; the change could not be reverted. Changes can only be offered as proposals.",
+  "(Kullanıcı metin girmedi)": "(The user entered no text)",
+  "\"{permission}\" izni henüz kullanıma açılmadı (ayrılmış ad)": "The \"{permission}\" permission is not available yet (reserved name)"
 }

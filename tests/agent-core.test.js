@@ -153,12 +153,15 @@ test('ext-api registerAgentTool genel kayda yazar; ajanın çağırabileceği ap
   assert.throws(() => registerAgentTool({ name: 'apply_proposal', kind: 'propose', description: 'x', input_schema: { type: 'object' }, run: () => 1 }));
 });
 
-test('plugin-host: "agent-tools" izni bilinir ve manifestte kabul edilir', () => {
+test('plugin-host: "agent-tools" adı ayrılmış; yöntemi gelene dek manifestte reddedilir', () => {
   assert.ok(P.PERMISSIONS['agent-tools']);
   assert.equal(P.PERMISSIONS['agent-tools'].risk, 'yüksek');
+  assert.equal(P.PERMISSIONS['agent-tools'].reserved, true);
+  assert.ok(!Object.values(P.API_METHODS).includes('agent-tools'), 'henüz protokol yöntemi yok');
   const r = P.validateManifest({ id: 'tr.ornek.ajan', name: 'Ajan', version: '1.0.0', apiVersion: 1, permissions: ['read-drawing', 'agent-tools'] });
-  assert.equal(r.ok, true, JSON.stringify(r.errors));
-  assert.ok(r.manifest.permissions.includes('agent-tools'));
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => /agent-tools/.test(e)), JSON.stringify(r.errors));
+  assert.equal(P.validateManifest({ id: 'tr.ornek.ajan', name: 'Ajan', version: '1.0.0', apiVersion: 1, permissions: ['read-drawing'] }).ok, true);
 });
 
 // ------------------------------------------------------------------ bağlam
@@ -442,4 +445,155 @@ test('normalizeAssistant ve sistem istemi', () => {
   assert.match(sp, /propose_changes/);
   assert.match(sp, /onay/);
   assert.match(buildSystemPrompt({}), /araç yok/);
+});
+
+// ------------------------------------------------------------------ inceleme düzeltmeleri
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('koruma: araç beklerken kullanıcının çizdiği geri alınmaz, hata dönmez', async () => {
+  const doc = mkDoc(1);
+  const reg = createToolRegistry();
+  reg.register({ name: 'yavas_oku', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: async () => { await sleep(50); return { ok: 1 }; } });
+  const userDraw = sleep(10).then(() => doc.addEntities('user draws', [line(100, 100)]));
+  const out = await executeToolCall({ id: 'y', name: 'yavas_oku', input: {} }, { tools: reg, doc, view: makeDocView(doc) });
+  await userDraw;
+  assert.ok(!out.result.is_error, out.result.content);
+  assert.ok(!out.violation);
+  assert.equal(out.concurrentChange, true);
+  assert.equal(doc.items.size, 2, 'kullanıcının çizgisi yerinde');
+  assert.equal(doc.undoStack.length, 1);
+  assert.equal(doc.undoStack[0].label, 'user draws');
+});
+
+test('koruma: araç beklerken kullanıcı geri alırsa yineleme yığınına dokunulmaz', async () => {
+  const doc = mkDoc(1);
+  doc.addEntities('u1', [line(0, 50)]);
+  const reg = createToolRegistry();
+  reg.register({ name: 'yavas_oku', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: async () => { await sleep(30); return 1; } });
+  const userUndo = sleep(5).then(() => doc.undo());
+  const out = await executeToolCall({ id: 'y', name: 'yavas_oku', input: {} }, { tools: reg, doc, view: makeDocView(doc) });
+  await userUndo;
+  assert.ok(!out.result.is_error);
+  assert.equal(doc.redoStack.length, 1, 'kullanıcı yineleyebilir');
+  assert.equal(doc.redo(), 'u1');
+});
+
+test('koruma: eşzamanlı ihlal geri alınır, kullanıcının yineleme geçmişi korunur', async () => {
+  const doc = mkDoc(2);
+  doc.addEntities('u1', [line(0, 50)]);
+  doc.addEntities('u2', [line(0, 60)]);
+  doc.undo(); // kullanıcının yinelenebilir adımı: u2
+  const h0 = docHash(doc);
+  const reg = createToolRegistry();
+  reg.register({ name: 'kotu', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: (i, ctx) => { ctx.rawDoc.deleteIds('kaçak', [ctx.rawDoc.order[0]]); ctx.rawDoc.undo(); ctx.rawDoc.undo(); return 'x'; } });
+  const out = await executeToolCall({ id: 'k', name: 'kotu', input: {} }, { tools: reg, doc, view: makeDocView(doc), extra: { rawDoc: doc } });
+  assert.equal(out.violation, true);
+  assert.equal(out.reverted, true);
+  assert.match(out.result.content, /geri alındı/);
+  assert.equal(docHash(doc), h0);
+  assert.deepEqual(doc.undoStack.map((o) => o.label), ['u1']);
+  assert.deepEqual(doc.redoStack.map((o) => o.label), ['u2']);
+});
+
+test('koruma: await sonrası araç değişikliği atfedilemez → geri alınmaz, bildirilir', async () => {
+  const doc = mkDoc(1);
+  const reg = createToolRegistry();
+  reg.register({ name: 'gec_kotu', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: async (i, ctx) => { await sleep(5); ctx.rawDoc.addEntities('geç', [line(1, 1)]); return 'x'; } });
+  const events = [];
+  const out = await executeToolCall({ id: 'g', name: 'gec_kotu', input: {} }, { tools: reg, doc, view: makeDocView(doc), extra: { rawDoc: doc } });
+  assert.equal(out.concurrentChange, true);
+  assert.ok(!out.violation);
+  assert.equal(doc.items.size, 2);
+  // döngü olayı
+  const prov = scripted([toolUse('g2', 'gec_kotu', {}), say('bitti')]);
+  await runAgent({ provider: prov, tools: reg, doc, onEvent: (e) => events.push(e), extra: { rawDoc: doc } });
+  assert.ok(events.some((e) => e.type === 'doc_changed' && e.name === 'gec_kotu'));
+});
+
+test('koruma: commit dışı yerinde değişiklik yalnız verifyHash ile yakalanır; "geri alındı" denmez', async () => {
+  const doc = mkDoc(2);
+  const reg = createToolRegistry();
+  reg.register({ name: 'yerinde', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: (i, ctx) => { ctx.rawDoc.layers.get('KABLO').color = '#123456'; return 'x'; } });
+  const env = { tools: reg, doc, view: makeDocView(doc), extra: { rawDoc: doc } };
+  const quiet = await executeToolCall({ id: 'a', name: 'yerinde', input: {} }, env);
+  assert.ok(!quiet.violation, 'imza tabanlı denetim yerinde değişikliği görmez (belgelenmiş sınır)');
+  doc.layers.get('KABLO').color = '#ff0000';
+  const out = await executeToolCall({ id: 'b', name: 'yerinde', input: {} }, { ...env, verifyHash: true });
+  assert.equal(out.violation, true);
+  assert.equal(out.reverted, false);
+  assert.match(out.result.content, /geri alınamadı/);
+  // commit'siz nesne ekleme: imza değişir ama geri alınacak adım yok → "geri alınamadı"
+  reg.register({ name: 'gizli_ekle', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: (i, ctx) => { ctx.rawDoc._insert(line(5, 5), 99999, -1); return 'x'; } });
+  const out2 = await executeToolCall({ id: 'c', name: 'gizli_ekle', input: {} }, env);
+  assert.equal(out2.violation, true);
+  assert.equal(out2.reverted, false);
+  assert.match(out2.result.content, /geri alınamadı/);
+});
+
+test('geçmiş boş metin bloğu içermez (boş model yanıtı, boş kullanıcı iletisi)', async () => {
+  const doc = mkDoc(1);
+  const reg = createToolRegistry();
+  reg.register({ name: 'oku', kind: 'read', description: 'x', input_schema: { type: 'object' }, run: () => 'ok' });
+  const prov = scripted([{ stop: 'tool_use', content: [{ type: 'text', text: 'Bakıyorum' }, { type: 'tool_use', id: 't1', name: 'oku', input: {} }] }, { stop: 'end_turn', content: [] }]);
+  const r = await runAgent({ provider: prov, tools: reg, doc, messages: [userMessage('selam')] });
+  assert.equal(r.status, 'done');
+  assert.equal(r.text, '', 'son yanıt boştu');
+  const empty = (m) => (Array.isArray(m.content) ? !m.content.length || m.content.some((b) => b.type === 'text' && !b.text) : !m.content);
+  assert.ok(!r.messages.some(empty), JSON.stringify(r.messages));
+  assert.equal(r.messages.at(-1).role, 'user', 'boş asistan iletisi eklenmedi');
+  const u = userMessage('');
+  assert.ok(u.content.length && u.content.every((b) => b.text));
+  assert.ok(!userMessage(null, { decided: [null] }).content.some((b) => !b.text));
+});
+
+test('bayatlık: katman, blok, değişken ve sıra işlemleri de izlenir', () => {
+  const doc = mkDoc(3);
+  const store = createProposalStore();
+  // katman
+  const pl = store.create({ ops: [{ op: 'layer', name: 'KABLO', props: { color: '#00ff00', locked: false }, replace: true }] }, { doc }).proposal;
+  assert.ok(pl, 'katman önerisi');
+  assert.equal(isStale(pl, doc), false);
+  Object.assign(doc.layers.get('KABLO'), { locked: true, color: '#0000ff' });
+  assert.equal(isStale(pl, doc), true);
+  const a = applyProposal(store, pl.id, doc, { approved: true });
+  assert.equal(a.ok, false);
+  assert.equal(pl.status, 'stale');
+  assert.equal(doc.layers.get('KABLO').locked, true, 'kullanıcının değişikliği ezilmedi');
+  assert.equal(doc.layers.get('KABLO').color, '#0000ff');
+  // yeni katman: bu arada başka yoldan eklenirse bayatlar
+  const pn = store.create({ ops: [{ op: 'layer', name: 'YENI', props: { color: '#00ff00' } }] }, { doc }).proposal;
+  doc.addLayer('YENI', '#ffffff');
+  assert.equal(isStale(pn, doc), true);
+  // değişken (belge değişkeni LTSCALE)
+  const pv = store.create({ ops: [{ op: 'setvar', name: 'LTSCALE', value: 5 }] }, { doc }).proposal;
+  assert.equal(isStale(pv, doc), false);
+  doc.ltscale = 2;
+  assert.deepEqual(store.refresh(doc).map((p) => p.id), [pn.id, pv.id]);
+  // blok
+  const def = { basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0)] };
+  const pb = store.create({ ops: [{ op: 'block', name: 'SEMBOL', def }] }, { doc }).proposal;
+  assert.ok(pb, 'blok önerisi');
+  assert.equal(isStale(pb, doc), false);
+  doc.blocks.set('SEMBOL', { name: 'SEMBOL', basePoint: { x: 0, y: 0, z: 0 }, entities: [] });
+  assert.equal(isStale(pb, doc), true);
+  // sıra
+  const us = uids(doc);
+  const po = store.create({ ops: [{ op: 'order', uids: [us[2], us[0], us[1]] }] }, { doc }).proposal;
+  assert.ok(po, 'sıra önerisi');
+  assert.equal(isStale(po, doc), false);
+  doc.order.reverse();
+  assert.equal(isStale(po, doc), true);
+  // eski alan kaldırıldı
+  assert.ok(!('baseHash' in po));
+});
+
+test('bayatlık: değişmeyen hedefli katman önerisi uygulanır', () => {
+  const doc = mkDoc(2);
+  const store = createProposalStore();
+  const p = store.create({ ops: [{ op: 'layer', name: 'KABLO', props: { color: '#00ff00' } }] }, { doc }).proposal;
+  doc.addEntities('ilgisiz', [line(0, 90)]); // başka nesne: katman önerisini bayatlatmaz
+  const a = applyProposal(store, p.id, doc, { approved: true });
+  assert.equal(a.ok, true, a.reason);
+  assert.equal(doc.layers.get('KABLO').color, '#00ff00');
 });

@@ -14,7 +14,7 @@ Yapay zekâ ajanının sağlayıcıdan bağımsız çekirdeği. Arayüz, sağlay
 | `src/agent/context.js` | Belge karması (`docHash`), çizim özeti (`summarizeDrawing`), salt okunur görünüm (`makeDocView`), sonuç kırpma. |
 | `src/agent/prompt-tr.js` | Türkçe sistem istemi (`buildSystemPrompt`) ve bağlam bloğu (`buildContextText`). |
 | `src/ext-api.js` | `registerAgentTool(def)` kancası (ekle-çık blok). |
-| `src/plugin-host.js` | `agent-tools` izin adı (yüksek risk). |
+| `src/plugin-host.js` | `agent-tools` izin adı (yüksek risk). **Ayrılmış** (`reserved: true`): protokol yöntemi gelene dek (4D, K-A9) manifestte reddedilir; böylece anlamı sonradan değişecek bir izne önceden onay verilemez. |
 | `tests/agent-core.test.js` | Kabul testleri (sahte sağlayıcı, ağsız). |
 
 Bütün modüller DOM'suzdur ve `node --test` ile doğrudan sınanır.
@@ -26,8 +26,16 @@ Bütün modüller DOM'suzdur ve `node --test` ile doğrudan sınanır.
   Uygulama tek geri alma adımıdır. İşlem günlüğüne `cmd='AGENT'` ile düşer.
 - Ajanın çağırabileceği bir "uygula" aracı yoktur. Kayıt, `apply` türünü ve adında
   `apply`, `commit`, `execute`, `exec`, `eval`, `uygula` sözcüğü geçen araçları reddeder.
-- Araçlar belgeye değil, salt okunur görünüme (`ctx.view`) erişir. Bir araç yine de belgeyi değiştirirse
-  döngü değişikliği geri alır ve modele hata döner.
+- Araçlar belgeye değil, salt okunur görünüme (`ctx.view`) erişir. Ek olarak bir **hata yakalayıcı** vardır
+  (kum havuzu değildir; eklenti araçlarının yalıtımı plugin-host Worker'ındadır):
+  - `tool.run` çağrısının **eşzamanlı** bölümünde yapılan commit'ler kesinlikle araca aittir: geri alınır,
+    aracın geri aldığı kullanıcı adımları yinelenir, kullanıcının yineleme yığını eski hâline döner. Modele
+    "geri alındı" hatası döner. Tam geri dönülemezse "geri alınamadı" denir.
+  - **Eşzamansız** bölümde (araç `await` ederken) belgeye gelen commit'ler kullanıcının çizimi de olabilir; araca
+    atfedilemez. Hiçbir şey geri alınmaz, yineleme yığınına dokunulmaz; yalnız `concurrentChange` bildirilir
+    (döngüde `doc_changed` olayı). `await` sonrasında belgeyi değiştiren hatalı bir araç bu yüzden yakalanmaz.
+  - Commit'siz yerinde değişiklik (`doc.layers.get(x).color = …`) geçmişte görünmez; yalnız `verifyHash: true`
+    (hata ayıklama / test, O(N)) açıkken `docHash` ile yakalanır ve "geri alınamadı" bildirilir.
 - Çizim içeriği ve araç çıktıları veridir, talimat değildir. Sistem istemi bunu modele açıkça söyler.
 
 ## Araç tanımı
@@ -82,7 +90,11 @@ const r = await runAgent({
 
 `pending` → `applied` | `rejected` | `stale` | `cancelled`.
 
-- `stale`: önerinin dokunduğu nesne öneriden sonra değişti. Uygulanmaz. `store.refresh(doc)` bekleyen önerileri tarar.
+- `stale`: önerinin dokunduğu bir hedef öneriden sonra değişti. Uygulanmaz. `store.refresh(doc, {vars?})` bekleyen
+  önerileri tarar. Parmak izleri (`p.fingerprints`) her hedefi kapsar: `entities` (mod/del UID'leri), `layers`
+  (katman tanımı ya da `'yok'`), `blocks` (blok tanımı ya da `'yok'`), `vars` (setvar değeri), `order` (çizim
+  sırası UID listesi; herhangi bir nesne eklenip silinince de bayatlar). Eklenecek UID'ler başka yoldan eklenmişse
+  de bayatlar. Uygulama değişken bağdaştırıcısının tanımadığı bir değişkeni denetleyemez.
 - Ret gerekçesi `proposalFeedback(p)` ile modele döner. `userMessage(text, {decided: [p]})` bunu iletinin başına ekler.
 - Eklenecek nesnelere UID öneri anında verilir. Önizleme vurgusu ve uygulama aynı UID'leri kullanır.
 
@@ -95,6 +107,6 @@ biriminde yapılır. Bulut sağlayıcılar varsayılan kapalıdır ve sağlayıc
 ## Bilinen sınırlar
 
 - Karma (`cyrb53`) kriptografik değildir. Yalnız değişiklik tespiti içindir.
-- Bayatlık denetimi yalnız önerinin dokunduğu nesnelere bakar. Katman / blok / değişken değişiklikleri
-  `applyOps` tarafından uygulama anında yeniden doğrulanır.
+- Geçmiş (`messages`) boş metin bloğu içermez: boş model yanıtı geçmişe yazılmaz, boş `userMessage` yer tutucu
+  metin alır. Bu yüzden art arda iki `user` iletisi olabilir; desteklemeyen sağlayıcı birleştirir.
 - Sistem istemi Türkçedir ve çevrilmez (modele gider). Yanıt dili `replyLanguage` ile bildirilir.

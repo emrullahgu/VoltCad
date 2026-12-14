@@ -11,6 +11,9 @@
 //   stop: 'end_turn' | 'tool_use' | 'max_tokens' | 'refusal' | 'stop_sequence' | 'pause_turn'
 //   Akış olayları (metin parçası vb.) onEvent ile iletilebilir: {type:'text_delta', text}.
 //   Hata: Error fırlatır (err.code: 'auth' | 'rate_limit' | 'network' | … sağlayıcı birimince eşlenir).
+//   Geçmiş güvencesi: messages hiçbir zaman boş metin bloğu ({type:'text', text:''}) ya da boş content içermez
+//   (Anthropic boş metin bloğunu 400 ile reddeder). Art arda iki 'user' iletisi olabilir (boş model yanıtı geçmişe
+//   yazılmaz); bunu desteklemeyen sağlayıcı birleştirir.
 //
 // Döngü: model → araç çağrıları (sırayla) → tool_result → model … ; şu durumlarda biter:
 //   'done' (araç çağrısı yok), 'max_turns' (tur sınırı), 'cancelled' (signal), 'refusal', 'max_tokens',
@@ -18,7 +21,7 @@
 // Geçersiz JSON / şema dışı girdi / bilinmeyen araç / araç hatası modele is_error:true olarak döner; döngü sürer.
 // 'propose' araçlarının çıktısı öneri deposuna (proposals.js) düşer; belge değişmez. Uygulama aracı yoktur.
 import { validate, formatErrors, parseToolInput } from './schema.js';
-import { makeDocView, limitResult } from './context.js';
+import { makeDocView, limitResult, docHash } from './context.js';
 import { proposalFeedback } from './proposals.js';
 import { t } from '../i18n.js';
 
@@ -60,14 +63,37 @@ export function normalizeAssistant(content) {
   return out;
 }
 
-/** Belge koruması: araç çağrısından önce/sonra karşılaştırılan ucuz imza */
-const docSig = (doc) => (doc ? `${doc.undoStack?.length ?? 0}/${doc.redoStack?.length ?? 0}/${doc.items?.size ?? 0}` : '');
+// ---- Belge koruması (hata yakalayıcı; kum havuzu DEĞİLDİR — eklenti araçlarının yalıtımı plugin-host Worker'ındadır)
+// Araçlara belge verilmez (ctx.view salt okunurdur). Yine de bir araç belgeyi commit ile değiştirirse:
+//  * EŞZAMANLI bölüm (tool.run çağrısı ilk söz dönene dek): bu aralıkta kullanıcı / başka kod çalışamaz, değişiklik
+//    kesinlikle araca aittir → araç adımları geri alınır, aracın geri aldığı kullanıcı adımları yinelenir, yineleme yığını
+//    eski hâline döner. Tam geri dönülemezse (ör. UNDOMEM ile eski adımlar atıldıysa) "geri alınamadı" bildirilir.
+//  * EŞZAMANSIZ bölüm (await sırasında): bu aralıktaki commit'ler (kullanıcının çizimi dâhil) araca atfedilemez →
+//    hiçbir şey geri alınmaz, yineleme yığınına dokunulmaz; yalnız {concurrentChange:true} bildirilir.
+//  * commit dışı yerinde değişiklik (doc.layers.get(x).color = …) geçmiş imzasından görünmez; env.verifyHash (hata
+//    ayıklama / test) açıksa docHash karşılaştırmasıyla yakalanır ve geri alınamadığı bildirilir.
+const histSnap = (doc) => ({ undo: doc.undoStack.slice(), redo: doc.redoStack.slice(), size: doc.items?.size ?? 0 });
+const sameStack = (a, b) => a.length === b.length && a[a.length - 1] === b[b.length - 1] && a[0] === b[0];
+const histSame = (doc, s) => sameStack(doc.undoStack, s.undo) && sameStack(doc.redoStack, s.redo) && (doc.items?.size ?? 0) === s.size;
+
+/** Eşzamanlı bölümde araca ait geçmiş değişikliğini geri çevirir. Dönüş: {n: geri alınan adım, clean: tam geri döndü mü} */
+function revertSync(doc, s) {
+  const known = new Set(s.undo);
+  let n = 0;
+  while (doc.undoStack.length && !known.has(doc.undoStack[doc.undoStack.length - 1])) { if (doc.undo() == null) break; n++; }
+  // araç kullanıcı adımlarını geri aldıysa (doc.undo) yinele
+  while (doc.undoStack.length < s.undo.length && doc.redoStack.length && doc.redoStack[doc.redoStack.length - 1] === s.undo[doc.undoStack.length]) { if (doc.redo() == null) break; n++; }
+  doc.redoStack = s.redo.slice(); // araç commit'i yineleme yığınını boşaltmıştı; kullanıcının yineleme geçmişi geri gelir
+  return { n, clean: histSame(doc, s) };
+}
 
 /**
  * Tek araç çağrısını yürütür (MCP köprüsü de bunu kullanır).
  * call: {id, name, input (nesne ya da dizgi), raw?}
- * env: {tools (registry), proposals (store), doc, view, signal, turn, allowed?: Set<ad>, vars?, currentLayer?, extra? (araçlara ek bağlam)}
- * Dönüş: {result: tool_result bloğu, proposal?: öneri, error?: dizgi}
+ * env: {tools (registry), proposals (store), doc, view, signal, turn, allowed?: Set<ad>, vars?, currentLayer?, extra? (araçlara ek bağlam),
+ *       verifyHash? (hata ayıklama: commit dışı yerinde değişikliği docHash ile de denetle; O(N))}
+ * Dönüş: {result: tool_result bloğu, proposal?: öneri, error?: dizgi, violation?: true, reverted?: bool,
+ *         concurrentChange?: true (araç beklerken belge değişti; araca atfedilemez, geri alınmadı)}
  */
 export async function executeToolCall(call, env) {
   const res = (content, isError = false, extra = {}) => {
@@ -93,41 +119,65 @@ export async function executeToolCall(call, env) {
     view: env.view, signal: env.signal, turn: env.turn ?? 0, tool: tool.name, kind: tool.kind,
     ...(isObj(env.extra) ? env.extra : {}),
   });
-  const sig0 = docSig(env.doc);
-  let out, err = null;
-  try { out = await guard(tool.run(structuredClone(input), ctx), { timeoutMs: tool.timeoutMs, signal: env.signal }); }
-  catch (e) { err = e; }
-  // koruma: hiçbir araç belgeyi doğrudan değiştiremez (değişiklik yalnız onaylı öneriyle)
-  if (env.doc && docSig(env.doc) !== sig0) {
-    const base = Number(sig0.split('/')[0]);
-    let n = 0;
-    while (env.doc.undoStack.length > base && env.doc.undo() != null) n++;
-    if (n && Array.isArray(env.doc.redoStack)) env.doc.redoStack.splice(-n, n); // geri alınan izinsiz adımlar yinelenemesin
-    return res(t('Araç belgeyi doğrudan değiştirmeye çalıştı; değişiklik geri alındı. Değişiklikler yalnız öneri olarak sunulabilir.'), true, { violation: true });
+  const doc = env.doc && Array.isArray(env.doc.undoStack) && Array.isArray(env.doc.redoStack) ? env.doc : null;
+  const verify = !!(doc && env.verifyHash);
+  const h0 = verify ? docHash(doc) : null;
+  const s0 = doc ? histSnap(doc) : null;
+  let out, err = null, pending = null;
+  // eşzamanlı bölüm: yalnız araç kodu çalışır
+  try { pending = tool.run(structuredClone(input), ctx); } catch (e) { err = e; }
+  if (doc) {
+    const changed = !histSame(doc, s0);
+    const r = changed ? revertSync(doc, s0) : { n: 0, clean: true };
+    const inPlace = verify && r.clean && docHash(doc) !== h0;
+    if (changed || inPlace) {
+      Promise.resolve(pending).catch(() => {}); // sonuç kullanılmaz; yakalanmamış ret uyarısı olmasın
+      const reverted = changed && r.n > 0 && r.clean && !inPlace;
+      return res(reverted
+        ? t('Araç belgeyi doğrudan değiştirmeye çalıştı; değişiklik geri alındı. Değişiklikler yalnız öneri olarak sunulabilir.')
+        : t('Araç belgeyi doğrudan değiştirmeye çalıştı; değişiklik geri alınamadı. Değişiklikler yalnız öneri olarak sunulabilir.'),
+      true, { violation: true, reverted });
+    }
   }
+  // eşzamansız bölüm: bu aralıkta kullanıcı da çizebilir → değişiklikler araca atfedilemez, geri alınmaz
+  const s1 = doc ? histSnap(doc) : null;
+  const h1 = verify ? docHash(doc) : null;
+  if (!err) {
+    try { out = await guard(pending, { timeoutMs: tool.timeoutMs, signal: env.signal }); }
+    catch (e) { err = e; }
+  }
+  let concurrent = false;
+  if (doc) {
+    if (!histSame(doc, s1)) concurrent = true;
+    else if (verify && docHash(doc) !== h1) {
+      // geçmişe girmeyen yerinde değişiklik (yalnız hata ayıklama denetimi): geri alınamaz
+      return res(t('Araç belgeyi doğrudan değiştirmeye çalıştı; değişiklik geri alınamadı. Değişiklikler yalnız öneri olarak sunulabilir.'), true, { violation: true, reverted: false });
+    }
+  }
+  const more = concurrent ? { concurrentChange: true } : {};
   if (err) {
     if (err.name === 'AbortError' || err.code === 'cancelled') throw err;
-    return res(t('Araç hatası: {msg}', { msg: err.message || String(err) }), true);
+    return res(t('Araç hatası: {msg}', { msg: err.message || String(err) }), true, more);
   }
   if (tool.kind === 'propose') {
-    if (!env.proposals) return res(t('Öneri deposu yok'), true);
+    if (!env.proposals) return res(t('Öneri deposu yok'), true, more);
     const r = env.proposals.create(out, { doc: env.doc, tool: tool.name, toolUseId: call.id, turn: env.turn, vars: env.vars, currentLayer: env.currentLayer });
     if (!r.ok) {
       const msg = r.errors.map((e) => (e.index >= 0 ? `#${e.index} (${e.op}): ${e.message}` : e.message)).join('\n');
-      return res(t('Öneri geçersiz:\n{errors}', { errors: msg }), true);
+      return res(t('Öneri geçersiz:\n{errors}', { errors: msg }), true, more);
     }
     const p = r.proposal;
     const body = { proposal_id: p.id, status: 'pending_user_approval', label: p.label, summary: p.text, added: p.highlight.added.length, modified: p.highlight.modified.length, deleted: p.highlight.deleted.length };
-    return res(limitResult(body, tool.maxResultBytes).text, false, { proposal: p });
+    return res(limitResult(body, tool.maxResultBytes).text, false, { proposal: p, ...more });
   }
-  return res(limitResult(out, tool.maxResultBytes).text);
+  return res(limitResult(out, tool.maxResultBytes).text, false, more);
 }
 
 /**
  * Ajan döngüsü.
  * opts: {provider, tools (registry), proposals (store), doc, messages (geçmiş; kopyalanır), system, maxTurns, maxToolCallsPerTurn,
  *        maxTokens, signal, onEvent, budget: {maxTokens} (girdi + çıktı toplamı), toolFilter: {kinds?, names?},
- *        view? (makeDocView), vars?, currentLayer?, extra? (araç bağlamı)}
+ *        view? (makeDocView), vars?, currentLayer?, extra? (araç bağlamı), verifyHash? (executeToolCall'a bakın)}
  * Dönüş: {status, messages, turns, usage: {input_tokens, output_tokens}, proposals: [id], text (son yanıt metni), error?}
  * Geçmiş her durumda geçerli kalır: her tool_use bloğunun bir tool_result karşılığı vardır (iptalde yarım tur atılır).
  */
@@ -183,9 +233,9 @@ export async function runAgent(opts) {
       return finish(stop);
     }
     const calls = content.filter((b) => b.type === 'tool_use');
-    if (!content.length) content.push({ type: 'text', text: '' });
-    messages.push({ role: 'assistant', content });
     emit({ type: 'assistant', turn: turns, content, stop });
+    if (!content.length) return finish('done', { text: '' }); // boş yanıt geçmişe yazılmaz (boş metin bloğu API'de geçersiz)
+    messages.push({ role: 'assistant', content });
     if (!calls.length) return finish('done');
 
     const results = [];
@@ -203,11 +253,13 @@ export async function runAgent(opts) {
       emit({ type: 'tool_start', turn: turns, id: c.id, name: c.name, input: c.input });
       let r;
       try {
-        r = await executeToolCall(c, { tools, proposals, doc, view, signal, turn: turns, allowed, vars: opts.vars, currentLayer: opts.currentLayer, extra: opts.extra });
+        r = await executeToolCall(c, { tools, proposals, doc, view, signal, turn: turns, allowed, vars: opts.vars, currentLayer: opts.currentLayer, extra: opts.extra, verifyHash: opts.verifyHash });
       } catch (err) {
         if (aborted(signal) || err?.name === 'AbortError' || err?.code === 'cancelled') return cancelTurn(turnProposals, mark);
         r = { result: { type: 'tool_result', tool_use_id: c.id, content: t('Araç hatası: {msg}', { msg: err?.message || String(err) }), is_error: true } };
       }
+      if (r.concurrentChange) emit({ type: 'doc_changed', turn: turns, id: c.id, name: c.name });
+      if (r.violation) emit({ type: 'violation', turn: turns, id: c.id, name: c.name, reverted: !!r.reverted });
       if (r.proposal) { turnProposals.push(r.proposal); created.push(r.proposal); emit({ type: 'proposal', turn: turns, proposal: r.proposal }); }
       results.push(r.result);
       emit({ type: 'tool_result', turn: turns, id: c.id, name: c.name, is_error: !!r.result.is_error, content: r.result.content });
@@ -227,5 +279,6 @@ export function userMessage(text, { decided = [], context = '' } = {}) {
   const fb = decided.map(proposalFeedback).filter(Boolean);
   if (fb.length) parts.push({ type: 'text', text: fb.join('\n') });
   if (text) parts.push({ type: 'text', text: String(text) });
-  return { role: 'user', content: parts.length ? parts : [{ type: 'text', text: '' }] };
+  // boş metin bloğu geçmişe girmez (sağlayıcı sözleşmesi)
+  return { role: 'user', content: parts.length ? parts : [{ type: 'text', text: t('(Kullanıcı metin girmedi)') }] };
 }

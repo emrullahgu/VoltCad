@@ -2,16 +2,20 @@
 //
 // 'propose' türündeki ajan araçları belgeyi değiştirmez; İşlem API v1 (src/ops.js) işlem listesi döndürür.
 // Çekirdek listeyi dryRun ile doğrular ve burada bir ÖNERİ kaydı açar. Öneri:
-//   {id, status, label, rationale, ops, summary, text, highlight:{added, modified, deleted}, fingerprints, baseHash,
+//   {id, status, label, rationale, ops, summary, text, highlight:{added, modified, deleted}, fingerprints,
 //    tool, toolUseId, turn, createdAt, decidedAt?, reason?, applied?: {label, undoDepth}}
 // Durumlar: 'pending' (kullanıcı kararı bekliyor) → 'applied' | 'rejected' | 'stale' (belge değişti) | 'cancelled'.
+// Bayatlık parmak izleri (fingerprints) önerinin dokunduğu HER hedefi kapsar:
+//   entities {uid: karma} (mod / del), layers {ad: karma | 'yok'} (layer), blocks {ad: karma | 'yok'} (block),
+//   vars {AD: JSON değer} (setvar), order: çizim sırası (UID listesi) karması | null (order; herhangi bir nesne
+//   eklenip silinince de bayatlar — sıra önizlemesi tüm listeye göre hesaplanır), eklenecek UID'ler (highlight.added).
 //
 // Uygulama YALNIZ applyProposal() ile ve yalnız kullanıcı onayıyla (arayüz) yapılır; modelin çağırabileceği bir
 // uygulama aracı yoktur. Uygulama tek geri alma adımıdır (applyOps → document.commit) ve işlem günlüğüne
 // cmd='AGENT' ile düşer.
-import { applyOps, describe, entityByUid } from '../ops.js';
+import { applyOps, describe, entityByUid, makeVarAdapter } from '../ops.js';
 import { newUid } from '../uid.js';
-import { entityHash, docHash } from './context.js';
+import { entityHash, hashString } from './context.js';
 import { t } from '../i18n.js';
 
 export const PROPOSAL_STATUSES = Object.freeze(['pending', 'applied', 'rejected', 'stale', 'cancelled']);
@@ -21,11 +25,24 @@ const MAX_OPS = 20000;
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
 
-/** İşlemlerin dokunduğu var olan nesnelerin UID'leri (mod / del) */
-function touchedUids(ops) {
-  const s = new Set();
-  for (const o of ops) if (o && (o.op === 'mod' || o.op === 'del') && typeof o.uid === 'string') s.add(o.uid);
-  return [...s];
+const varKey = (n) => String(n ?? '').toUpperCase();
+const varFp = (vars, k) => { try { return JSON.stringify(vars.get(k) ?? null); } catch { return String(vars.get(k)); } };
+const orderFp = (doc) => { const u = []; for (const id of doc.order) u.push(doc.items.get(id)?.e?.uid ?? `#${id}`); return hashString(u.join(',')); };
+
+/** Önerinin dokunduğu tüm hedeflerin parmak izleri (bkz. dosya başı) */
+export function fingerprintOps(doc, ops, vars = null) {
+  const fp = { entities: {}, layers: {}, blocks: {}, vars: {}, order: null };
+  const va = vars || makeVarAdapter(doc);
+  for (const o of ops) {
+    if (!isObj(o)) continue;
+    if ((o.op === 'mod' || o.op === 'del') && typeof o.uid === 'string') fp.entities[o.uid] ??= entityHash(entityByUid(doc, o.uid));
+    else if (o.op === 'layer' && typeof o.name === 'string') fp.layers[o.name] ??= entityHash(doc.layers?.get(o.name));
+    else if (o.op === 'block' && typeof o.name === 'string') fp.blocks[o.name] ??= entityHash(doc.blocks?.get(o.name));
+    else if (o.op === 'setvar' && typeof o.name === 'string') { const k = varKey(o.name); if (va.has(k)) fp.vars[k] ??= varFp(va, k); }
+    else if (o.op === 'order' && fp.order == null) fp.order = orderFp(doc);
+  }
+  for (const k of Object.keys(fp)) if (fp[k] && typeof fp[k] === 'object') Object.freeze(fp[k]);
+  return Object.freeze(fp);
 }
 
 /**
@@ -36,6 +53,7 @@ export function createProposalStore(opts = {}) {
   const now = opts.now || (() => Date.now());
   const items = new Map();
   const listeners = new Set();
+  const varsOf = new WeakMap(); // öneri → oluşturulduğu değişken bağdaştırıcısı (bayatlık denetimi için)
   let seq = 0;
   const emit = (p, kind) => { for (const fn of listeners) { try { fn(p, kind); } catch (err) { console.warn('Öneri dinleyicisi', err); } } };
   const prune = () => {
@@ -60,18 +78,18 @@ export function createProposalStore(opts = {}) {
       const r = applyOps(doc, ops, { dryRun: true, vars: meta.vars, currentLayer: meta.currentLayer });
       if (!r.ok) return { ok: false, errors: r.errors };
       if (r.noop) return { ok: false, errors: [{ index: -1, op: null, message: t('Öneri belgede hiçbir şeyi değiştirmiyor') }] };
-      const fingerprints = {};
-      for (const uid of touchedUids(ops)) fingerprints[uid] = entityHash(entityByUid(doc, uid));
+      const fingerprints = fingerprintOps(doc, ops, meta.vars);
       const label = typeof input.label === 'string' && input.label.trim() ? input.label.trim().slice(0, 120) : t('Ajan önerisi');
       const p = {
         id: `p${++seq}`, status: 'pending', label,
         rationale: typeof input.rationale === 'string' ? input.rationale.slice(0, 2000) : '',
         ops: deepFreeze(ops), summary: deepFreeze(structuredClone(r.summary)), text: describe(r.summary),
         highlight: deepFreeze({ added: r.summary.added.slice(), modified: r.summary.modified.slice(), deleted: r.summary.deleted.slice() }),
-        fingerprints: Object.freeze(fingerprints), baseHash: docHash(doc),
+        fingerprints,
         tool: meta.tool || null, toolUseId: meta.toolUseId || null, turn: meta.turn ?? null, createdAt: now(),
       };
       items.set(p.id, p);
+      if (meta.vars) varsOf.set(p, meta.vars);
       prune();
       emit(p, 'create');
       return { ok: true, proposal: p };
@@ -96,23 +114,33 @@ export function createProposalStore(opts = {}) {
       return p;
     },
     cancelAll(filter = () => true, reason = '') { let n = 0; for (const p of store.pending()) if (filter(p) && store.cancel(p.id, reason)) n++; return n; },
-    /** Belge değişikliğinden sonra: dokunduğu nesneler değişen bekleyen öneriler 'stale' olur. Dönüş: bayatlayan öneriler */
-    refresh(doc) {
+    /** Belge değişikliğinden sonra: dokunduğu hedefler değişen bekleyen öneriler 'stale' olur. opts: {vars?}. Dönüş: bayatlayanlar */
+    refresh(doc, opts = {}) {
       const out = [];
-      for (const p of store.pending()) if (isStale(p, doc)) { p.status = 'stale'; p.decidedAt = now(); out.push(p); emit(p, 'stale'); }
+      for (const p of store.pending()) if (isStale(p, doc, { vars: opts.vars || varsOf.get(p) })) { p.status = 'stale'; p.decidedAt = now(); out.push(p); emit(p, 'stale'); }
       return out;
     },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     _mark(p, kind) { emit(p, kind); },
+    _vars: (p) => varsOf.get(p) || null,
     clear() { items.clear(); },
     get size() { return items.size; },
   };
   return store;
 }
 
-/** Önerinin dokunduğu nesnelerden biri öneriden sonra değişti / silindi mi? */
-export function isStale(p, doc) {
-  for (const [uid, h] of Object.entries(p.fingerprints || {})) if (entityHash(entityByUid(doc, uid)) !== h) return true;
+/** Önerinin dokunduğu hedeflerden biri (nesne, katman, blok, değişken, sıra) öneriden sonra değişti mi? opts: {vars?} */
+export function isStale(p, doc, opts = {}) {
+  const fp = p.fingerprints || {};
+  for (const [uid, h] of Object.entries(fp.entities || {})) if (entityHash(entityByUid(doc, uid)) !== h) return true;
+  for (const [name, h] of Object.entries(fp.layers || {})) if (entityHash(doc.layers?.get(name)) !== h) return true;
+  for (const [name, h] of Object.entries(fp.blocks || {})) if (entityHash(doc.blocks?.get(name)) !== h) return true;
+  const vk = Object.keys(fp.vars || {});
+  if (vk.length) {
+    const va = opts.vars || makeVarAdapter(doc);
+    for (const k of vk) if (va.has(k) && varFp(va, k) !== fp.vars[k]) return true; // bağdaştırıcının bilmediği değişken denetlenemez
+  }
+  if (fp.order != null && orderFp(doc) !== fp.order) return true;
   // eklenecek UID'ler bu arada başka yoldan eklenmiş olmamalı
   for (const uid of p.highlight?.added || []) if (entityByUid(doc, uid)) return true;
   return false;
@@ -129,7 +157,7 @@ export function applyProposal(store, id, doc, opts = {}) {
   if (opts.approved !== true) return { ok: false, reason: t('Öneri yalnız kullanıcı onayıyla uygulanır') };
   if (p.status !== 'pending') return { ok: false, reason: t('Öneri artık beklemede değil ({status})', { status: p.status }) };
   if (!doc) return { ok: false, reason: t('Açık belge yok') };
-  if (isStale(p, doc)) {
+  if (isStale(p, doc, { vars: opts.vars || store._vars?.(p) })) {
     p.status = 'stale'; p.decidedAt = Date.now(); store._mark(p, 'stale');
     return { ok: false, reason: t('Çizim öneriden sonra değişti; öneri yeniden istenmeli') };
   }
