@@ -18,15 +18,19 @@ import { findWebIfc } from '../ifc/webifc.js';
 import { CUSTOM_PSET, IFC_CLASSES } from '../ifc/psets.js';
 import { computeProject } from '../panel.js';
 import { _internal as IFCIN } from './ifc.js';
+import { t, tn, tOut } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
 const fmtN = (v, d = 0) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
-const num = (s, d) => { const t = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? +t : d; };
+const num = (s, d) => { const tl = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(tl) ? +tl : d; };
 
-/** Varsayılan ayarlar (proje kabulü) */
+/**
+ * Varsayılan ayarlar (proje kabulü). IFC'ye yazılan adlar (kat/bina/arsa) erişim anında belgenin çıktı dilinde
+ * çözülür (getter): modül yüklenirken değerlendirilseydi çıktı dili çözücüsü henüz yokken hep Türkçe kalırdı.
+ */
 export const DEFAULTS = Object.freeze({
-  storey: { name: 'Kat 1', elevation: 0 }, projectName: '', buildingName: 'Bina', siteName: 'Arsa', align: 'units', status: 'NEW',
+  get storey() { return { name: tOut('Kat 1'), elevation: 0 }; }, projectName: '', get buildingName() { return tOut('Bina'); }, get siteName() { return tOut('Arsa'); }, align: 'units', status: 'NEW',
   cableBody: 'mesh', customPset: CUSTOM_PSET, custom: true, types: true, circuits: true, onlyVisible: true,
   include: { devices: true, breakers: true, cables: true, trays: true, spaces: true, solids: true, unplacedPanels: true },
   heights: { ...DEFAULT_HEIGHTS }, blockMap: '',
@@ -44,7 +48,7 @@ export function ifcoutSettings(doc) {
 }
 function sanitize(s) {
   const o = ifcoutSettings({ _ifcout: s });
-  o.storey.name = String(o.storey.name || 'Kat 1').slice(0, 64);
+  o.storey.name = String(o.storey.name || tOut('Kat 1')).slice(0, 64);
   o.storey.elevation = num(o.storey.elevation, 0);
   for (const k of Object.keys(o.heights)) o.heights[k] = Math.max(-50, Math.min(200, num(o.heights[k], DEFAULT_HEIGHTS[k] ?? 1)));
   if (!['mesh', 'swept', 'none'].includes(o.cableBody)) o.cableBody = 'mesh';
@@ -70,7 +74,7 @@ const alignModel = (S) => (S.align && S.align !== 'units' ? ifcModels({ doc: doc
  */
 export function buildIfc({ H = getHost(), settings = null, time = undefined } = {}) {
   const doc = docOf(H);
-  if (!doc) throw new Error('Açık çizim yok');
+  if (!doc) throw new Error(t('Açık çizim yok'));
   const S = sanitize(settings || ifcoutSettings(doc));
   const am = alignModel(S);
   const xf = makeXf({ unitMm: +H?.unitMm?.() || 1, place: am?.place || null });
@@ -81,7 +85,7 @@ export function buildIfc({ H = getHost(), settings = null, time = undefined } = 
   });
   const taken = new Set(model.items.map((i) => i.key));
   for (const it of ifcExportContributions({ doc, xf, heights: S.heights, project })) {
-    if (taken.has(it.key)) { warnings.push(`IFC katkısı atlandı: "${it.key}" anahtarı zaten kullanılıyor`); continue; }
+    if (taken.has(it.key)) { warnings.push(t('IFC katkısı atlandı: "{key}" anahtarı zaten kullanılıyor', { key: it.key })); continue; }
     taken.add(it.key);
     model.items.push(it);
   }
@@ -123,7 +127,7 @@ export async function reopenCheck(text, built, { client = null, webIfc = findWeb
     if (mod) {
       const types = Object.keys(built.expected);
       const cnt = await webIfcCounts(new TextEncoder().encode(text), mod, types);
-      const mism = types.filter((t) => t in cnt && cnt[t] !== built.expected[t]);
+      const mism = types.filter((tl) => tl in cnt && cnt[tl] !== built.expected[tl]);
       out.webifc = { counts: cnt, mismatches: mism, ok: !mism.length };
       if (mism.length) out.ok = false;
     }
@@ -132,13 +136,13 @@ export async function reopenCheck(text, built, { client = null, webIfc = findWeb
 }
 
 function summaryText(built, chk) {
-  const by = Object.entries(built.expected).map(([t, n]) => `${t.replace(/^IFC/, 'Ifc')} ${n}`).join(', ');
-  const parts = [`IFC4: ${built.res.products.length} ürün (${by || '—'}), ${built.model.circuits.length} devre`];
+  const by = Object.entries(built.expected).map(([tl, n]) => `${tl.replace(/^IFC/, 'Ifc')} ${n}`).join(', ');
+  const parts = [t('IFC4: {n} ürün ({by}), {n2} devre', { n: built.res.products.length, by: by || '—', n2: built.model.circuits.length })];
   if (chk) {
-    parts.push(chk.verify.ok ? `yeniden açma: sayımlar eşit, ${chk.verify.guidCount} GlobalId tekil` : `yeniden açma UYUMSUZ (${chk.verify.mismatches.length} tür, ${chk.verify.dupGuids.length} çift GUID, ${chk.verify.danglingRefs} kopuk başvuru)`);
-    if (chk.loader?.error) parts.push(`ifcin yükleyici hatası: ${chk.loader.error}`);
-    else if (chk.loader) parts.push(`ifcin: ${chk.loader.elements}/${chk.loader.expectedElements} eleman, ${chk.loader.spaces}/${chk.loader.expectedSpaces} mahal`);
-    if (chk.webifc?.counts) parts.push(chk.webifc.ok ? 'web-ifc sayımları eşit' : `web-ifc farkı: ${chk.webifc.mismatches.join(', ')}`);
+    parts.push(chk.verify.ok ? tn('yeniden açma: sayımlar eşit, {guidCount} GlobalId tekil', chk.verify.guidCount, { guidCount: chk.verify.guidCount }) : t('yeniden açma UYUMSUZ ({n} tür, {n2} çift GUID, {danglingRefs} kopuk başvuru)', { n: chk.verify.mismatches.length, n2: chk.verify.dupGuids.length, danglingRefs: chk.verify.danglingRefs }));
+    if (chk.loader?.error) parts.push(t('ifcin yükleyici hatası: {error}', { error: chk.loader.error }));
+    else if (chk.loader) parts.push(t('ifcin: {elements}/{expectedElements} eleman, {spaces}/{expectedSpaces} mahal', { elements: chk.loader.elements, expectedElements: chk.loader.expectedElements, spaces: chk.loader.spaces, expectedSpaces: chk.loader.expectedSpaces }));
+    if (chk.webifc?.counts) parts.push(chk.webifc.ok ? t('web-ifc sayımları eşit') : t('web-ifc farkı: {mismatches}', { mismatches: chk.webifc.mismatches.join(', ') }));
   }
   return parts.join(' · ');
 }
@@ -153,38 +157,38 @@ export function exportDialog(H = getHost()) {
     const inp = (v, attrs = {}) => h('input', { value: v ?? '', ...attrs });
     const nameIn = inp(S.storey.name), elevIn = inp(String(S.storey.elevation), { type: 'number', step: '0.01' });
     const projIn = inp(S.projectName, { placeholder: baseName(H) }), bldIn = inp(S.buildingName), siteIn = inp(S.siteName);
-    const align = h('select', {}, h('option', { value: 'units', selected: S.align === 'units' }, 'Çizim birimleri (çizim orijini = IFC orijini)'),
-      ...models.map((m) => h('option', { value: m.id, selected: S.align === m.id }, `İçe aktarılan IFC modeline hizala: ${m.name}`)));
-    const stSel = h('select', {}, ...(models.flatMap((m) => (m.summary?.storeys || []).map((st) => h('option', { value: `${m.id}|${st.gid}`, selected: S.alignStorey === st.gid }, `${m.name} — ${st.name} (kot ${fmtN(st.elevation, 2)} m)`)))));
+    const align = h('select', {}, h('option', { value: 'units', selected: S.align === 'units' }, t('Çizim birimleri (çizim orijini = IFC orijini)')),
+      ...models.map((m) => h('option', { value: m.id, selected: S.align === m.id }, t('İçe aktarılan IFC modeline hizala: {name}', { name: m.name }))));
+    const stSel = h('select', {}, ...(models.flatMap((m) => (m.summary?.storeys || []).map((st) => h('option', { value: `${m.id}|${st.gid}`, selected: S.alignStorey === st.gid }, t('{model} — {storey} (kot {elev} m)', { model: m.name, storey: st.name, elev: fmtN(st.elevation, 2) }))))));
     const chk = (on, label) => { const cb = h('input', { type: 'checkbox', checked: on !== false }); return { cb, el: h('label', { class: 'chk' }, cb, label) }; };
     const inc = {
-      devices: chk(S.include.devices, 'Semboller (armatür, priz, anahtar, pano, sayaç, buat, dedektör)'), breakers: chk(S.include.breakers, 'Pano cetvelinden koruma cihazları'),
-      cables: chk(S.include.cables, 'Linye güzergâhları → kablo'), trays: chk(S.include.trays, 'Tavalar'), spaces: chk(S.include.spaces, 'Odalar → IfcSpace'),
-      solids: chk(S.include.solids, 'VSOLID katıları'), unplacedPanels: chk(S.include.unplacedPanels, 'Planda sembolü olmayan panolar (gövdesiz)'),
+      devices: chk(S.include.devices, t('Semboller (armatür, priz, anahtar, pano, sayaç, buat, dedektör)')), breakers: chk(S.include.breakers, t('Pano cetvelinden koruma cihazları')),
+      cables: chk(S.include.cables, t('Linye güzergâhları → kablo')), trays: chk(S.include.trays, t('Tavalar')), spaces: chk(S.include.spaces, t('Odalar → IfcSpace')),
+      solids: chk(S.include.solids, t('VSOLID katıları')), unplacedPanels: chk(S.include.unplacedPanels, t('Planda sembolü olmayan panolar (gövdesiz)')),
     };
     const hIn = Object.fromEntries(Object.keys(DEFAULT_HEIGHTS).map((k) => [k, inp(String(S.heights[k]), { type: 'number', step: '0.05', style: 'width:70px' })]));
-    const H_LABEL = { light: 'Armatür', outlet: 'Priz', switch: 'Anahtar', board: 'Pano (orta)', cable: 'Kablo', tray: 'Tava', sensor: 'Dedektör', meter: 'Sayaç', junction: 'Buat', camera: 'Kamera', other: 'Diğer' };
-    const status = h('select', {}, ...['NEW', 'EXISTING', 'TEMPORARY', 'DEMOLISH'].map((v) => h('option', { value: v, selected: S.status === v }, { NEW: 'Yeni', EXISTING: 'Mevcut', TEMPORARY: 'Geçici', DEMOLISH: 'Sökülecek' }[v])));
-    const cableBody = h('select', {}, h('option', { value: 'mesh', selected: S.cableBody === 'mesh' }, 'Üçgen ağ (sekizgen boru)'), h('option', { value: 'swept', selected: S.cableBody === 'swept' }, 'IfcSweptDiskSolid'), h('option', { value: 'none', selected: S.cableBody === 'none' }, 'Yalnız eksen'));
-    const custom = chk(S.custom, 'VoltCAD özellik kümesi (devre, DT, katalog, UID)');
+    const H_LABEL = { light: t('Armatür'), outlet: t('Priz'), switch: t('Anahtar'), board: t('Pano (orta)'), cable: t('Kablo'), tray: t('Tava'), sensor: t('Dedektör'), meter: t('Sayaç'), junction: t('Buat'), camera: t('Kamera'), other: t('Diğer') };
+    const status = h('select', {}, ...['NEW', 'EXISTING', 'TEMPORARY', 'DEMOLISH'].map((v) => h('option', { value: v, selected: S.status === v }, { NEW: t('Yeni'), EXISTING: t('Mevcut'), TEMPORARY: t('Geçici'), DEMOLISH: t('Sökülecek') }[v])));
+    const cableBody = h('select', {}, h('option', { value: 'mesh', selected: S.cableBody === 'mesh' }, t('Üçgen ağ (sekizgen boru)')), h('option', { value: 'swept', selected: S.cableBody === 'swept' }, 'IfcSweptDiskSolid'), h('option', { value: 'none', selected: S.cableBody === 'none' }, t('Yalnız eksen')));
+    const custom = chk(S.custom, t('VoltCAD özellik kümesi (devre, DT, katalog, UID)'));
     const psetIn = inp(S.customPset, { style: 'width:160px' });
-    const types = chk(S.types, 'Tip nesneleri (IfcXxxType)'), circuits = chk(S.circuits, 'Devreler (IfcDistributionCircuit)'), vis = chk(S.onlyVisible, 'Kapalı / dondurulmuş katmanları atla');
+    const types = chk(S.types, t('Tip nesneleri (IfcXxxType)')), circuits = chk(S.circuits, t('Devreler (IfcDistributionCircuit)')), vis = chk(S.onlyVisible, t('Kapalı / dondurulmuş katmanları atla'));
     const bmap = h('textarea', { rows: 4, style: 'width:100%', placeholder: 'BLOK_ADI = IfcLightFixture\nPRIZ_USB = IfcOutlet:POWEROUTLET' }, S.blockMap || '');
     bmap.value = S.blockMap || '';
-    f.append(h('h2', {}, 'IFC4 dışa aktarma (elektrik nesneleri + mahaller)'),
-      h('div', { class: 'row' }, h('label', {}, 'Kat adı', nameIn), h('label', {}, 'Kat kotu (m)', elevIn)),
-      h('div', { class: 'row' }, h('label', {}, 'Proje', projIn), h('label', {}, 'Bina', bldIn), h('label', {}, 'Arsa', siteIn)),
-      h('label', {}, 'Koordinat', align), models.length ? h('label', {}, 'Hizalanan kat (içe aktarılan modelden ad ve kot)', stSel) : null,
+    f.append(h('h2', {}, t('IFC4 dışa aktarma (elektrik nesneleri + mahaller)')),
+      h('div', { class: 'row' }, h('label', {}, t('Kat adı'), nameIn), h('label', {}, t('Kat kotu (m)'), elevIn)),
+      h('div', { class: 'row' }, h('label', {}, t('Proje'), projIn), h('label', {}, t('Bina'), bldIn), h('label', {}, t('Arsa'), siteIn)),
+      h('label', {}, t('Koordinat'), align), models.length ? h('label', {}, t('Hizalanan kat (içe aktarılan modelden ad ve kot)'), stSel) : null,
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...Object.values(inc).map((x) => x.el)),
-      h('p', { class: 'muted' }, 'Montaj yükseklikleri (m, kat döşemesinden; nesnede yükselti / ARMATURTIPI kotu varsa o kullanılır; odadaki armatür varsayılan olarak tavana asılır):'),
+      h('p', { class: 'muted' }, t('Montaj yükseklikleri (m, kat döşemesinden; nesnede yükselti / ARMATURTIPI kotu varsa o kullanılır; odadaki armatür varsayılan olarak tavana asılır):')),
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...Object.entries(hIn).map(([k, el]) => h('label', {}, H_LABEL[k] || k, el))),
-      h('div', { class: 'row' }, h('label', {}, 'Durum (Pset_*.Status)', status), h('label', {}, 'Kablo gövdesi', cableBody)),
-      h('div', { class: 'row', style: 'flex-wrap:wrap' }, custom.el, h('label', {}, 'Küme adı', psetIn), types.el, circuits.el, vis.el),
-      h('details', {}, h('summary', {}, 'Blok eşlemesi (VoltCAD dışı bloklar)'), bmap,
-        h('p', { class: 'note' }, `Sınıflar: ${Object.keys(IFC_CLASSES).join(', ')}. İsteğe bağlı tür: "Sınıf:TÜR" (ör. IfcOutlet:DATAOUTLET).`)),
-      h('p', { class: 'note' }, 'GlobalId nesne UID\'sinden türetilir: aynı çizim her dışa aktarmada aynı GUID\'leri verir. Gövdeler yer tutucu kutulardır (ürün geometrisi değildir). Tek hat şeması sembolleri yazılmaz; koruma cihazları pano cetvelinden gelir.'),
+      h('div', { class: 'row' }, h('label', {}, t('Durum (Pset_*.Status)'), status), h('label', {}, t('Kablo gövdesi'), cableBody)),
+      h('div', { class: 'row', style: 'flex-wrap:wrap' }, custom.el, h('label', {}, t('Küme adı'), psetIn), types.el, circuits.el, vis.el),
+      h('details', {}, h('summary', {}, t('Blok eşlemesi (VoltCAD dışı bloklar)')), bmap,
+        h('p', { class: 'note' }, t('Sınıflar: {v}. İsteğe bağlı tür: "Sınıf:TÜR" (ör. IfcOutlet:DATAOUTLET).', { v: Object.keys(IFC_CLASSES).join(', ') }))),
+      h('p', { class: 'note' }, t('GlobalId nesne UID\'sinden türetilir: aynı çizim her dışa aktarmada aynı GUID\'leri verir. Gövdeler yer tutucu kutulardır (ürün geometrisi değildir). Tek hat şeması sembolleri yazılmaz; koruma cihazları pano cetvelinden gelir.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           const [, stGid] = String(stSel.value || '').split('|');
           resolve({
@@ -193,7 +197,7 @@ export function exportDialog(H = getHost()) {
             status: status.value, cableBody: cableBody.value, custom: !!custom.cb.checked, customPset: psetIn.value, types: !!types.cb.checked, circuits: !!circuits.cb.checked, onlyVisible: !!vis.cb.checked, blockMap: bmap.value,
           });
           close();
-        } }, 'Dışa aktar')));
+        } }, t('Dışa aktar'))));
   });
 }
 
@@ -214,14 +218,14 @@ async function saveText(H, name, text, mime, label, ext) {
 /** IFCVER akışı: diyalog → dışa aktarma → kaydet → yeniden açma denetimi */
 export async function runExport({ H = getHost(), ask = true } = {}) {
   const doc = docOf(H);
-  if (!doc) { say('Açık çizim yok', true); return null; }
+  if (!doc) { say(t('Açık çizim yok'), true); return null; }
   if (ask) { const r = await exportDialog(H); if (!r) return null; storeSettings(doc, r); }
   const built = buildIfc({ H });
-  if (!built.res.products.length) { say('Dışa aktarılacak elektrik nesnesi / mahal bulunamadı', true); return built; }
-  const p = await saveText(H, `${baseName(H)}.ifc`, built.text, 'application/x-step', 'IFC4 modeli', 'ifc');
+  if (!built.res.products.length) { say(t('Dışa aktarılacak elektrik nesnesi / mahal bulunamadı'), true); return built; }
+  const p = await saveText(H, `${baseName(H)}.ifc`, built.text, 'application/x-step', t('IFC4 modeli'), 'ifc');
   const chk = await reopenCheck(built.text, built);
   built.check = chk;
-  say(`${summaryText(built, chk)}${p ? ` · kaydedildi: ${typeof p === 'string' ? p : `${baseName(H)}.ifc`}` : ''}${built.res.warnings.length ? ` · ${built.res.warnings.slice(0, 3).join('; ')}` : ''}`, !chk.ok);
+  say(`${summaryText(built, chk)}${p ? t(' · kaydedildi: {path}', { path: typeof p === 'string' ? p : `${baseName(H)}.ifc` }) : ''}${built.res.warnings.length ? ` · ${built.res.warnings.slice(0, 3).join('; ')}` : ''}`, !chk.ok);
   return built;
 }
 
@@ -245,17 +249,17 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const rows = rep.specs.map((s) => h('details', { open: s.status === 'fail' },
-      h('summary', {}, `${s.status === 'pass' ? '✔' : s.status === 'skip' ? '–' : '✘'} ${s.identifier ? `${s.identifier} ` : ''}${s.name} — ${s.status === 'pass' ? 'GEÇTİ' : s.status === 'skip' ? 'ATLANDI' : 'KALDI'} (${s.passed}/${s.applicable})`),
+      h('summary', {}, `${s.status === 'pass' ? '✔' : s.status === 'skip' ? '–' : '✘'} ${s.identifier ? `${s.identifier} ` : ''}${s.name} — ${s.status === 'pass' ? t('GEÇTİ') : s.status === 'skip' ? t('ATLANDI') : t('KALDI')} (${s.passed}/${s.applicable})`),
       s.note ? h('p', { class: 'muted' }, s.note) : null,
-      s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, 'Sınıf'), h('th', {}, 'Ad'), h('th', {}, 'GlobalId'), h('th', {}, 'Neden')),
+      s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, 'Ad'), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
         ...s.failures.slice(0, 100).map((x) => h('tr', {}, h('td', {}, x.type), h('td', {}, x.name), h('td', {}, x.guid), h('td', {}, x.reasons.join(' · '))))) : null));
-    f.append(h('h2', {}, `IDS doğrulama — ${rep.ok ? 'GEÇTİ' : 'KALDI'}`),
-      h('p', { class: 'muted' }, `${rep.title || idsName} · ${ifcName} (${rep.schema}) · ${rep.specs.filter((s) => s.status === 'pass').length} geçti, ${rep.specs.filter((s) => s.status === 'fail').length} kaldı, ${rep.specs.filter((s) => s.status === 'skip').length} atlandı`),
+    f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: rep.ok ? t('GEÇTİ') : t('KALDI') })),
+      h('p', { class: 'muted' }, t('{v} · {ifcName} ({schema}) · {n} geçti, {n2} kaldı, {n3} atlandı', { v: rep.title || idsName, ifcName, schema: rep.schema, n: rep.specs.filter((s) => s.status === 'pass').length, n2: rep.specs.filter((s) => s.status === 'fail').length, n3: rep.specs.filter((s) => s.status === 'skip').length })),
       h('div', { style: 'max-height:460px;overflow:auto' }, ...rows),
-      h('p', { class: 'note' }, 'Yerleşik doğrulayıcı IDS 1.0 yüzeylerinin alt kümesidir; resmî denetim için IfcOpenShell ifctester kullanın (tools/validate/ids/).'),
+      h('p', { class: 'note' }, t('Yerleşik doğrulayıcı IDS 1.0 yüzeylerinin alt kümesidir; resmî denetim için IfcOpenShell ifctester kullanın (tools/validate/ids/).')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { saveText(H, `${String(ifcName || 'ids').replace(/\.[^.]+$/, '')}_ids.csv`, '﻿' + idsReportCsv(rep), 'text/csv', 'CSV', 'csv'); } }, 'CSV olarak kaydet'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { saveText(H, `${String(ifcName || 'ids').replace(/\.[^.]+$/, '')}_ids.csv`, '﻿' + idsReportCsv(rep), 'text/csv', 'CSV', 'csv'); } }, t('CSV olarak kaydet')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }
 
@@ -265,35 +269,35 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
  */
 export async function runIds({ H = getHost(), idsText = null, idsName = '', ifcText = null, ifcName = '', source = null, dialog = true } = {}) {
   if (idsText == null) {
-    const f = await pickTextFile(['ids', 'xml'], 'IDS (bilgi teslim belirtimi)');
+    const f = await pickTextFile(['ids', 'xml'], t('IDS (bilgi teslim belirtimi)'));
     if (!f) return null;
     idsText = f.text; idsName = f.name;
   }
   let ids;
-  try { ids = parseIds(idsText); } catch (err) { say(`IDS okunamadı: ${err.message}`, true); return null; }
+  try { ids = parseIds(idsText); } catch (err) { say(t('IDS okunamadı: {message}', { message: err.message }), true); return null; }
   if (ifcText == null) {
     let src = source;
     if (!src) {
       const { h } = H;
       src = await H.openDlg((f, resolve, close) => {
-        f.append(h('h2', {}, `IDS: ${ids.title || idsName}`), h('p', { class: 'muted' }, `${ids.specs.length} belirtim. Hangi IFC doğrulansın?`),
+        f.append(h('h2', {}, `IDS: ${ids.title || idsName}`), h('p', { class: 'muted' }, tn('{n} belirtim. Hangi IFC doğrulansın?', ids.specs.length)),
           h('div', { class: 'actions' },
-            h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-            h('button', { class: 'btn', type: 'button', onclick: () => { resolve('file'); close(); } }, 'IFC dosyası seç…'),
-            h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve('drawing'); close(); } }, 'Bu çizimin IFC4 çıktısı')));
+            h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+            h('button', { class: 'btn', type: 'button', onclick: () => { resolve('file'); close(); } }, t('IFC dosyası seç…')),
+            h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve('drawing'); close(); } }, t('Bu çizimin IFC4 çıktısı'))));
       });
       if (!src) return null;
     }
     if (src === 'drawing') { const b = buildIfc({ H }); ifcText = b.text; ifcName = `${baseName(H)}.ifc`; } else {
-      const f = await pickTextFile(['ifc'], 'IFC modeli');
+      const f = await pickTextFile(['ifc'], t('IFC modeli'));
       if (!f) return null;
       ifcText = f.text; ifcName = f.name;
     }
   }
   let rep;
-  try { rep = validateIds(ids, ifcText); } catch (err) { say(`IDS doğrulaması yapılamadı: ${err.message}`, true); return null; }
+  try { rep = validateIds(ids, ifcText); } catch (err) { say(t('IDS doğrulaması yapılamadı: {message}', { message: err.message }), true); return null; }
   const nP = rep.specs.filter((s) => s.status === 'pass').length, nF = rep.specs.filter((s) => s.status === 'fail').length;
-  say(`IDS ${rep.ok ? 'GEÇTİ' : 'KALDI'}: ${ids.title || idsName} — ${nP} belirtim geçti, ${nF} kaldı (${ifcName})`, !rep.ok);
+  say(t('IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı ({ifcName})', { v: rep.ok ? t('GEÇTİ') : t('KALDI'), v2: ids.title || idsName, nP, nF, ifcName }), !rep.ok);
   if (dialog) idsReportDialog(rep, H, { idsName, ifcName });
   return rep;
 }
@@ -302,10 +306,10 @@ export async function runIds({ H = getHost(), idsText = null, idsName = '', ifcT
 
 registerCommand(['IFCVER', 'IFCEXPORT', 'IFCDISAKTAR', 'IFCDIŞAKTAR'], 'ifcExport');
 registerCommand(['IFCIDS', 'IDSDENETLE', 'IDSCHECK'], 'ifcIds');
-registerAction('ifcExport', async () => { try { await runExport(); } catch (err) { say(`IFC dışa aktarılamadı: ${err.message}`, true); } });
-registerAction('ifcIds', async () => { try { await runIds(); } catch (err) { say(`IDS doğrulaması: ${err.message}`, true); } });
-registerExportItem({ label: 'IFC4 — elektrik nesneleri + mahaller (IFCVER)…', kbd: 'IFCVER', run: () => getHost().editor.run('IFCVER') });
-registerMenuItem({ label: 'IFC4 dışa aktar — elektrik nesneleri, mahaller (IFCVER)…', kbd: 'IFCVER', run: () => getHost().editor.run('IFCVER') });
-registerMenuItem({ label: 'IDS ile IFC doğrula (IFCIDS)…', kbd: 'IFCIDS', run: () => getHost().editor.run('IFCIDS') });
+registerAction('ifcExport', async () => { try { await runExport(); } catch (err) { say(t('IFC dışa aktarılamadı: {message}', { message: err.message }), true); } });
+registerAction('ifcIds', async () => { try { await runIds(); } catch (err) { say(t('IDS doğrulaması: {message}', { message: err.message }), true); } });
+registerExportItem({ label: t('IFC4 — elektrik nesneleri + mahaller (IFCVER)…'), kbd: 'IFCVER', run: () => getHost().editor.run('IFCVER') });
+registerMenuItem({ label: t('IFC4 dışa aktar — elektrik nesneleri, mahaller (IFCVER)…'), kbd: 'IFCVER', run: () => getHost().editor.run('IFCVER') });
+registerMenuItem({ label: t('IDS ile IFC doğrula (IFCIDS)…'), kbd: 'IFCIDS', run: () => getHost().editor.run('IFCIDS') });
 
 export const _internal = { sanitize, PRODUCT_CLASSES };

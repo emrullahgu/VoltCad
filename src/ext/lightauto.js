@@ -275,7 +275,7 @@ export function emergencyInputs(doc, P = docState(doc).params, toM = toMOf()) {
   for (const [id, e] of modelEnts(doc)) {
     const t = EMX.sanitizeTag(e._acil);
     if (!t) continue;
-    const label = t.ad || `${EMX.TAG_KINDS[t.k]} #${id}`;
+    const label = t.ad || `${EMX.tagKindOut(t.k)} #${id}`;
     const uid = validUid(e.uid) ? e.uid : null;
     if (t.k === 'route' && isLineish(e)) routes.push({ pts: toPairs(EMX.entityPts(e, isClosedPoly(e)), toM), width: t.w, label, uid });
     else if (t.k === 'antipanic' && isClosedPoly(e)) areas.push({ ring: EMX.entityPts(e, true).map((v) => v * toM), label, uid });

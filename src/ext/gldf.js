@@ -15,6 +15,7 @@ import { resolveInstances, prepareInstance } from '../light/illum.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
+import { t, tn } from '../i18n.js';
 
 const KEY = 'gldf';
 /** Projede saklanan geometri verisinin toplam sınırı (karakter; .vcad ve tarayıcı yerel deposu birlikte düşünülür) */
@@ -34,14 +35,14 @@ function geoStore() {
 }
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 function nextTypeId(s) {
-  const used = new Set(s.types.map((t) => String(t.id).toUpperCase()));
+  const used = new Set(s.types.map((tl) => String(tl.id).toUpperCase()));
   for (let n = 0; n < 1000; n++) { const id = n < 26 ? String.fromCharCode(65 + n) : `T${n - 25}`; if (!used.has(id)) return id; }
   return `T${Date.now()}`;
 }
 const geoChars = (g) => Object.values(g.geoms).reduce((s, r) => s + packedChars(r), 0);
 /** Hiçbir tipin kullanmadığı geometrileri siler */
 export function pruneGeoms() {
-  const g = geoStore(), used = new Set(phStore().types.map((t) => t.gldf?.geometry?.hash).filter(Boolean));
+  const g = geoStore(), used = new Set(phStore().types.map((tl) => tl.gldf?.geometry?.hash).filter(Boolean));
   let n = 0;
   for (const h of Object.keys(g.geoms)) if (!used.has(h)) { delete g.geoms[h]; n++; }
   return n;
@@ -55,7 +56,7 @@ export function storeL3d(bytes, name = '') {
   const hash = 'g' + hashText(JSON.stringify(r.rec)).slice(2);
   if (!g.geoms[hash]) {
     const total = geoChars(g) + packedChars(r.rec);
-    if (total > MAX_GEO_CHARS) throw new Error(`Projedeki armatür geometrisi sınırı aşılıyor (${Math.round(total / 1000)} kB > ${MAX_GEO_CHARS / 1000} kB) — kullanılmayan geometrileri silin`);
+    if (total > MAX_GEO_CHARS) throw new Error(t('Projedeki armatür geometrisi sınırı aşılıyor ({total} kB > {MAX_GEO_CHARS} kB) — kullanılmayan geometrileri silin', { total: Math.round(total / 1000), MAX_GEO_CHARS: MAX_GEO_CHARS / 1000 }));
     g.geoms[hash] = { ...r.rec, name: String(name || '') };
   }
   return { hash, emit: r.emit, warnings: r.warnings };
@@ -75,7 +76,7 @@ export function importVariants(M, ids, { sourceName = '', useRatedFlux = false, 
     let r;
     try { r = resolveVariant(M, vid); } catch (err) { errors.push(err.message); continue; }
     const tag = `${r.name} (${vid})`;
-    if (!r.photometry?.text) { errors.push(`${tag}: fotometri dosyası yok — eklenmedi`); continue; }
+    if (!r.photometry?.text) { errors.push(t('{tag}: fotometri dosyası yok — eklenmedi', { tag })); continue; }
     let ph;
     try { ph = parsePhotometryEx(r.photometry.text, r.photometry.name); } catch (err) { errors.push(`${tag}: ${r.photometry.name}: ${err.message}`); continue; }
     let hash;
@@ -86,7 +87,7 @@ export function importVariants(M, ids, { sourceName = '', useRatedFlux = false, 
         geo = geoCache.get(r.geometry.fileId) || storeL3d(r.geometry.bytes, r.geometry.fileName);
         geoCache.set(r.geometry.fileId, geo);
         for (const w of geo.warnings) warnings.push(`${tag}: ${w}`);
-      } catch (err) { warnings.push(`${tag}: geometri eklenmedi — ${err.message}`); }
+      } catch (err) { warnings.push(t('{tag}: geometri eklenmedi — {message}', { tag, message: err.message })); }
     }
     for (const w of r.warnings) warnings.push(`${tag}: ${w}`);
     const meta = gldfMeta(M, r, { geoHash: geo?.hash || null, sourceName });
@@ -107,8 +108,8 @@ export function importVariants(M, ids, { sourceName = '', useRatedFlux = false, 
 /** Bağımsız .l3d dosyasını tipe bağlar (önceki geometri kullanılmıyorsa silinir) */
 export function attachL3d(typeId, bytes, name = '') {
   const S = phStore();
-  const rec = S.types.find((t) => String(t.id) === String(typeId));
-  if (!rec) throw new Error(`Armatür tipi yok: ${typeId}`);
+  const rec = S.types.find((tl) => String(tl.id) === String(typeId));
+  if (!rec) throw new Error(t('Armatür tipi yok: {typeId}', { typeId }));
   const geo = storeL3d(bytes, name);
   rec.gldf = rec.gldf || { source: name, product: '', variant: '', manual: true };
   rec.gldf.geometry = { ...(rec.gldf.geometry || {}), kind: 'model', fileName: name, hash: geo.hash };
@@ -146,7 +147,7 @@ function classifyFor(doc, S) {
 export function gldfPlacements(doc, toM) {
   const S = phStore(), G = geoStore();
   if (!doc?.items || !(toM > 0)) return [];
-  const withGeo = S.types.filter((t) => (t.gldf?.geometry?.hash && G.geoms[t.gldf.geometry.hash]) || t.gldf?.geometry?.simple?.shape);
+  const withGeo = S.types.filter((tl) => (tl.gldf?.geometry?.hash && G.geoms[tl.gldf.geometry.hash]) || tl.gldf?.geometry?.simple?.shape);
   if (!withGeo.length) return [];
   const { types } = typesFromLibrary(S);
   if (!types.length) return [];
@@ -154,7 +155,7 @@ export function gldfPlacements(doc, toM) {
   for (const id of doc.order || doc.items.keys()) { const e = doc.items.get(id)?.e; if (e?.type === 'INSERT' && e.isVisible !== false) ents.push(e); }
   const lums = luminairesFromInserts(ents, +S.params?.c0 || 0, { blocks: doc.blocks, classify: classifyFor(doc, S) });
   const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: S.params?.defType, Hm: +(S.params?.Hm ?? 2.8), toM, useElev: S.params?.useElev !== false });
-  const recById = new Map(withGeo.map((t) => [String(t.id), t]));
+  const recById = new Map(withGeo.map((tl) => [String(tl.id), tl]));
   const out = [];
   for (const inst of R.instances) {
     const rec = recById.get(String(inst.typeId));
@@ -289,36 +290,36 @@ export function variantDialog(M, sourceName) {
       list.append(h('div', { class: 'result', style: 'margin:4px 0' },
         h('label', {}, cb, ' ', h('b', {}, r?.name || v.name || v.id), ` (${v.id})`),
         r ? h('div', { class: 'muted' }, variantLabel(r, fmtN) || '—') : null,
-        r?.photometry ? h('div', { class: 'muted' }, `Fotometri: ${r.photometry.name}${r.geometry?.kind === 'model' ? ` · geometri: ${r.geometry.fileName} (${r.geometry.lod || '—'})` : r.geometry?.kind === 'simple' ? ' · basit geometri' : ''}`) : null,
-        r?.emergency ? h('div', {}, `Acil: ${r.emergency.behaviour || '—'}${r.emergency.blf != null ? ` · BLF ${fmtN(r.emergency.blf, 2)}` : ''}${r.emergency.emFlux != null ? ` · ${fmtN(r.emergency.emFlux)} lm` : ''}${r.emergency.durations.length ? ` · ${r.emergency.durations.map((d) => `${d.hours} sa: ${fmtN(d.flux)} lm`).join(', ')}` : ''}`) : null,
-        r?.sensors.length ? h('div', {}, `Sensör: ${r.sensors.map((s) => `${s.name}${s.detectorTypes.length ? ` (${s.detectorTypes.join(', ')})` : ''}`).join('; ')}`) : null,
-        r?.driver ? h('div', {}, `Sürücü: ${r.driver.name || r.driver.id}${r.driver.interfaces?.length ? ` · ${r.driver.interfaces.join(', ')}` : ''}${r.driver.standbyPower != null ? ` · bekleme ${fmtN(r.driver.standbyPower, 2)} W` : ''}`) : null,
+        r?.photometry ? h('div', { class: 'muted' }, t('Fotometri: {name}', { name: r.photometry.name }) + (r.geometry?.kind === 'model' ? t(' · geometri: {fileName} ({lod})', { fileName: r.geometry.fileName, lod: r.geometry.lod || '—' }) : r.geometry?.kind === 'simple' ? t(' · basit geometri') : '')) : null,
+        r?.emergency ? h('div', {}, t('Acil: {behaviour}{v}{v2}{v3}', { behaviour: r.emergency.behaviour || '—', v: r.emergency.blf != null ? ` · BLF ${fmtN(r.emergency.blf, 2)}` : '', v2: r.emergency.emFlux != null ? ` · ${fmtN(r.emergency.emFlux)} lm` : '', v3: r.emergency.durations.length ? ` · ${r.emergency.durations.map((d) => `${d.hours} sa: ${fmtN(d.flux)} lm`).join(', ')}` : '' })) : null,
+        r?.sensors.length ? h('div', {}, t('Sensör: {v}', { v: r.sensors.map((s) => `${s.name}${s.detectorTypes.length ? ` (${s.detectorTypes.join(', ')})` : ''}`).join('; ') })) : null,
+        r?.driver ? h('div', {}, t('Sürücü: {v}{v2}{v3}', { v: r.driver.name || r.driver.id, v2: r.driver.interfaces?.length ? ` · ${r.driver.interfaces.join(', ')}` : '', v3: r.driver.standbyPower != null ? t(' · bekleme {standbyPower} W', { standbyPower: fmtN(r.driver.standbyPower, 2) }) : '' })) : null,
         ...(r?.warnings || (err ? [err] : [])).map((w) => h('div', { class: 'bad' }, '⚠ ' + w))));
     }
     const rated = h('input', { type: 'checkbox' });
     const geom = h('input', { type: 'checkbox', checked: true });
-    const all = h('button', { class: 'btn small', type: 'button', onclick: () => { for (const c of checks) if (!c.cb.disabled) c.cb.checked = true; } }, 'Tümünü seç');
+    const all = h('button', { class: 'btn small', type: 'button', onclick: () => { for (const c of checks) if (!c.cb.disabled) c.cb.checked = true; } }, t('Tümünü seç'));
     const run = () => {
       const ids = checks.filter((c) => c.cb.checked).map((c) => c.id);
-      if (!ids.length) { H.toast('Varyant seçilmedi', true); return; }
+      if (!ids.length) { H.toast(t('Varyant seçilmedi'), true); return; }
       const res = importVariants(M, ids, { sourceName, useRatedFlux: rated.checked, withGeometry: geom.checked });
       for (const e of res.errors) H.toast(e, true);
       if (res.added.length) {
-        H.app?.message?.(`GLDF: ${res.added.length} armatür tipi eklendi (${res.added.map((a) => `${a.id} = ${a.name}`).join(', ')})${res.warnings.length ? ` — ${res.warnings.length} uyarı` : ''}`);
+        H.app?.message?.(tn('GLDF: {n} armatür tipi eklendi ({v}){v2}', res.added.length, { v: res.added.map((a) => `${a.id} = ${a.name}`).join(', '), v2: res.warnings.length ? tn(' — {n} uyarı', res.warnings.length) : '' }));
         refresh3d();
       }
       resolve(res); close();
     };
-    f.append(h('h2', {}, `GLDF içe aktar — ${M.product.name || sourceName}`),
-      h('p', { class: 'muted' }, `${M.header.manufacturer || '—'} · biçim ${M.header.formatVersion || '?'} · ${M.variants.length} varyant`),
+    f.append(h('h2', {}, t('GLDF içe aktar — {v}', { v: M.product.name || sourceName })),
+      h('p', { class: 'muted' }, tn('{manufacturer} · biçim {formatVersion} · {n} varyant', M.variants.length, { manufacturer: M.header.manufacturer || '—', formatVersion: M.header.formatVersion || '?' })),
       h('div', { class: 'row' }, all), list,
-      h('label', {}, rated, ' Φ olarak GLDF anma ışık akısını kullan (boş: fotometri dosyasındaki değer)'),
-      h('br'), h('label', {}, geom, ' L3D geometrisini projeye ekle (3B görünüm)'),
-      h('p', { class: 'note' }, 'Her varyant FOTOMETRİ armatür tipi kitaplığına ayrı tip olarak eklenir. Üretici verisi kullanım koşullarına tabidir; VoltCAD yalnız projenize gömer.'),
+      h('label', {}, rated, t(' Φ olarak GLDF anma ışık akısını kullan (boş: fotometri dosyasındaki değer)')),
+      h('br'), h('label', {}, geom, t(' L3D geometrisini projeye ekle (3B görünüm)')),
+      h('p', { class: 'note' }, t('Her varyant FOTOMETRİ armatür tipi kitaplığına ayrı tip olarak eklenir. Üretici verisi kullanım koşullarına tabidir; VoltCAD yalnız projenize gömer.')),
       ...M.warnings.map((w) => h('div', { class: 'bad' }, '⚠ ' + w)),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
-        h('button', { class: 'btn primary', type: 'button', onclick: run }, 'Tip olarak ekle')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: run }, t('Tip olarak ekle'))));
   });
 }
 
@@ -327,31 +328,31 @@ export async function importBytes(name, data) {
   const H = getHost();
   const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (/\.l3d$/i.test(name)) return l3dAttachDialog(name, u8);
-  if (!isZip(u8)) throw new Error(`${name}: GLDF kabı değil (ZIP imzası yok)`);
+  if (!isZip(u8)) throw new Error(t('{name}: GLDF kabı değil (ZIP imzası yok)', { name }));
   const M = readGldf(u8);
-  if (!M.variants.length) throw new Error(`${name}: ürün varyantı yok`);
-  H.app?.message?.(`GLDF: ${M.product.name || name} — ${M.variants.length} varyant okundu`);
+  if (!M.variants.length) throw new Error(t('{name}: ürün varyantı yok', { name }));
+  H.app?.message?.(tn('GLDF: {v} — {n} varyant okundu', M.variants.length, { v: M.product.name || name }));
   return variantDialog(M, name);
 }
 
 function l3dAttachDialog(name, u8) {
   const H = getHost(), { h } = H;
   const S = phStore();
-  if (!S.types.length) { H.toast('Önce bir armatür tipi ekleyin (FOTOMETRİ ya da GLDFIMPORT); L3D geometrisi bir tipe bağlanır', true); return Promise.resolve(null); }
+  if (!S.types.length) { H.toast(t('Önce bir armatür tipi ekleyin (FOTOMETRİ ya da GLDFIMPORT); L3D geometrisi bir tipe bağlanır'), true); return Promise.resolve(null); }
   return H.openDlg((f, resolve, close) => {
-    const sel = h('select', {}, ...S.types.map((t) => h('option', { value: t.id }, `${t.id} — ${t.name || t.gldf?.variant || ''}`)));
-    f.append(h('h2', {}, `L3D geometrisi — ${name}`), h('div', { class: 'row' }, h('label', {}, 'Armatür tipi '), sel),
-      h('p', { class: 'note' }, 'Geometri armatürün montaj noktasına (L3D başlangıç noktası) yerleşir; ışık yayan yüzeyler 3B görünümde parlak gösterilir. Işık yayan alan boyutu tipte boşsa L3D\'den alınır.'),
+    const sel = h('select', {}, ...S.types.map((tl) => h('option', { value: tl.id }, `${tl.id} — ${tl.name || tl.gldf?.variant || ''}`)));
+    f.append(h('h2', {}, t('L3D geometrisi — {name}', { name })), h('div', { class: 'row' }, h('label', {}, t('Armatür tipi ')), sel),
+      h('p', { class: 'note' }, t('Geometri armatürün montaj noktasına (L3D başlangıç noktası) yerleşir; ışık yayan yüzeyler 3B görünümde parlak gösterilir. Işık yayan alan boyutu tipte boşsa L3D\'den alınır.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           try {
             const g = attachL3d(sel.value, u8, name);
-            H.app?.message?.(`L3D: ${name} → tip ${sel.value}${g.warnings.length ? ` (${g.warnings.length} uyarı: ${g.warnings[0]})` : ''}`);
+            H.app?.message?.(t('L3D: {name} → tip {value}{v}', { name, value: sel.value, v: g.warnings.length ? tn(' ({n} uyarı: {v})', g.warnings.length, { v: g.warnings[0] }) : '' }));
             refresh3d();
             resolve(g); close();
           } catch (err) { H.toast(err.message, true); }
-        } }, 'Bağla')));
+        } }, t('Bağla'))));
   });
 }
 
@@ -361,33 +362,33 @@ function infoDialog() {
   const S = phStore(), G = geoStore();
   const box = h('div', {});
   const render = () => {
-    const list = S.types.filter((t) => t.gldf);
+    const list = S.types.filter((tl) => tl.gldf);
     const show = h('input', { type: 'checkbox', checked: !!G.show3d, onchange: (e) => { G.show3d = e.target.checked; save(); refresh3d(); } });
     box.replaceChildren(
-      h('label', {}, show, ' 3B görünümde armatür geometrisini göster'),
-      h('div', { class: 'muted' }, `Projede ${Object.keys(G.geoms).length} geometri, ${fmtN(geoChars(G) / 1000)} kB (sınır ${MAX_GEO_CHARS / 1000} kB)`),
-      list.length ? null : h('div', { class: 'muted' }, 'GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.'),
-      ...list.map((t) => {
-        const g = t.gldf, d = g.driver, em = g.emergency;
+      h('label', {}, show, t(' 3B görünümde armatür geometrisini göster')),
+      h('div', { class: 'muted' }, tn('Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)', Object.keys(G.geoms).length, { v: fmtN(geoChars(G) / 1000), MAX_GEO_CHARS: MAX_GEO_CHARS / 1000 })),
+      list.length ? null : h('div', { class: 'muted' }, t('GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.')),
+      ...list.map((tl) => {
+        const g = tl.gldf, d = g.driver, em = g.emergency;
         return h('div', { class: 'result', style: 'margin:4px 0' },
-          h('div', {}, h('b', {}, `${t.id} — ${g.variant || t.name || ''}`), g.number ? ` · ${g.number}` : '', g.manufacturer ? ` · ${g.manufacturer}` : ''),
-          h('div', {}, `Φ ${fmtN(g.flux)} lm · P ${fmtN(g.power, 1)} W${g.efficacy ? ` · ${fmtN(g.efficacy, 1)} lm/W` : ''}${g.cct ? ` · ${fmtN(g.cct)} K` : ''}${g.cri ? ` · Ra ${fmtN(g.cri)}` : ''}${g.ip ? ` · ${g.ip}` : ''}${g.ik ? ` · ${g.ik}` : ''}${g.safetyClass ? ` · sınıf ${g.safetyClass}` : ''}${g.powerFactor != null ? ` · cos φ ${fmtN(g.powerFactor, 2)}` : ''}`),
-          d ? h('div', {}, `Sürücü: ${d.name || '—'} ×${d.count || 1}${d.interfaces?.length ? ` · ${d.interfaces.join(', ')}` : ''}${d.dimmable != null ? ` · ${d.dimmable ? 'karartılabilir' : 'karartılamaz'}` : ''}${d.standbyPower != null ? ` · bekleme ${fmtN(d.standbyPower, 2)} W` : ''}${d.voltage ? ` · ${d.voltage.fixed ?? `${d.voltage.min ?? '?'}–${d.voltage.max ?? '?'}`} V ${d.voltage.type || ''}` : ''}`) : null,
-          em ? h('div', {}, `Acil durum: ${em.behaviour || '—'}${em.blf != null ? ` · BLF ${fmtN(em.blf, 2)}` : ''}${em.emFlux != null ? ` · acil akı ${fmtN(em.emFlux)} lm` : ''}${em.durations?.length ? ` · ${em.durations.map((x) => `${x.hours} sa → ${fmtN(x.flux)} lm`).join(', ')}` : ''}${em.dedicatedType?.length ? ` · ${em.dedicatedType.join(', ')}` : ''}`) : null,
-          g.sensors?.length ? h('div', {}, `Sensör: ${g.sensors.map((s) => `${s.name}${s.detectorTypes?.length ? ` (${s.detectorTypes.join(', ')})` : ''}${s.detectionMethods?.length ? ` [${s.detectionMethods.join(', ')}]` : ''}`).join('; ')}`) : null,
-          g.usefulLife?.length ? h('div', {}, `Ömür: ${g.usefulLife.join(', ')}`) : null,
-          g.geometry ? h('div', {}, `Geometri: ${g.geometry.kind === 'model' ? `${g.geometry.fileName || 'L3D'}${g.geometry.hash && G.geoms[g.geometry.hash] ? ` · ${fmtN(G.geoms[g.geometry.hash].triCount)} üçgen${G.geoms[g.geometry.hash].simplified ? ' (yalnız sınır kutusu saklandı)' : ''}${G.geoms[g.geometry.hash].emissiveSimplified ? ' (ışık yayan yüzeyler kutu olarak saklandı)' : ''}` : ' (projede yok)'}` : 'basit (GLDF)'}`,
-            g.geometry.hash ? h('button', { class: 'btn small', type: 'button', style: 'margin-left:8px', onclick: () => { delete g.geometry.hash; if (!g.geometry.simple) g.geometry = null; pruneGeoms(); save(); render(); refresh3d(); } }, 'Geometriyi sil') : null) : null,
-          g.emitters?.length > 1 ? h('div', { class: 'muted' }, `Işık yayanlar: ${g.emitters.map((e) => `${e.id}${e.externalName ? `/${e.externalName}` : ''} (${e.kind}${e.emergencyBehaviour && e.emergencyBehaviour !== 'None' ? `, ${e.emergencyBehaviour}` : ''})`).join(', ')}`) : null);
+          h('div', {}, h('b', {}, `${tl.id} — ${g.variant || tl.name || ''}`), g.number ? ` · ${g.number}` : '', g.manufacturer ? ` · ${g.manufacturer}` : ''),
+          h('div', {}, `Φ ${fmtN(g.flux)} lm · P ${fmtN(g.power, 1)} W${g.efficacy ? ` · ${fmtN(g.efficacy, 1)} lm/W` : ''}${g.cct ? ` · ${fmtN(g.cct)} K` : ''}${g.cri ? ` · Ra ${fmtN(g.cri)}` : ''}${g.ip ? ` · ${g.ip}` : ''}${g.ik ? ` · ${g.ik}` : ''}${g.safetyClass ? t(' · sınıf {safetyClass}', { safetyClass: g.safetyClass }) : ''}${g.powerFactor != null ? t(' · cos φ {powerFactor}', { powerFactor: fmtN(g.powerFactor, 2) }) : ''}`),
+          d ? h('div', {}, t('Sürücü: {name} ×{count}{v}{v2}{v3}{v4}', { name: d.name || '—', count: d.count || 1, v: d.interfaces?.length ? ` · ${d.interfaces.join(', ')}` : '', v2: d.dimmable != null ? ` · ${d.dimmable ? t('karartılabilir') : t('karartılamaz')}` : '', v3: d.standbyPower != null ? t(' · bekleme {standbyPower} W', { standbyPower: fmtN(d.standbyPower, 2) }) : '', v4: d.voltage ? ` · ${d.voltage.fixed ?? `${d.voltage.min ?? '?'}–${d.voltage.max ?? '?'}`} V ${d.voltage.type || ''}` : '' })) : null,
+          em ? h('div', {}, t('Acil durum: {behaviour}{v}{v2}{v3}{v4}', { behaviour: em.behaviour || '—', v: em.blf != null ? ` · BLF ${fmtN(em.blf, 2)}` : '', v2: em.emFlux != null ? t(' · acil akı {emFlux} lm', { emFlux: fmtN(em.emFlux) }) : '', v3: em.durations?.length ? ` · ${em.durations.map((x) => t('{hours} sa → {flux} lm', { hours: x.hours, flux: fmtN(x.flux) })).join(', ')}` : '', v4: em.dedicatedType?.length ? ` · ${em.dedicatedType.join(', ')}` : '' })) : null,
+          g.sensors?.length ? h('div', {}, t('Sensör: {v}', { v: g.sensors.map((s) => `${s.name}${s.detectorTypes?.length ? ` (${s.detectorTypes.join(', ')})` : ''}${s.detectionMethods?.length ? ` [${s.detectionMethods.join(', ')}]` : ''}`).join('; ') })) : null,
+          g.usefulLife?.length ? h('div', {}, t('Ömür: {usefulLife}', { usefulLife: g.usefulLife.join(', ') })) : null,
+          g.geometry ? h('div', {}, t('Geometri: {v}', { v: g.geometry.kind === 'model' ? `${g.geometry.fileName || 'L3D'}${g.geometry.hash && G.geoms[g.geometry.hash] ? tn(' · {triCount} üçgen{v}{v2}', G.geoms[g.geometry.hash].triCount, { triCount: fmtN(G.geoms[g.geometry.hash].triCount), v: G.geoms[g.geometry.hash].simplified ? t(' (yalnız sınır kutusu saklandı)') : '', v2: G.geoms[g.geometry.hash].emissiveSimplified ? t(' (ışık yayan yüzeyler kutu olarak saklandı)') : '' }) : t(' (projede yok)')}` : t('basit (GLDF)') }),
+            g.geometry.hash ? h('button', { class: 'btn small', type: 'button', style: 'margin-left:8px', onclick: () => { delete g.geometry.hash; if (!g.geometry.simple) g.geometry = null; pruneGeoms(); save(); render(); refresh3d(); } }, t('Geometriyi sil')) : null) : null,
+          g.emitters?.length > 1 ? h('div', { class: 'muted' }, t('Işık yayanlar: {v}', { v: g.emitters.map((e) => `${e.id}${e.externalName ? `/${e.externalName}` : ''} (${e.kind}${e.emergencyBehaviour && e.emergencyBehaviour !== 'None' ? `, ${e.emergencyBehaviour}` : ''})`).join(', ') })) : null);
       }));
   };
   render();
   H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'GLDF / L3D armatür verisi'), box,
-      h('p', { class: 'note' }, 'Tipler FOTOMETRİ diyaloğundaki armatür tipi tablosunda da görünür (kod, Φ, Hm, ışık yayan alan orada düzenlenir). Tip silinirse kullanılmayan geometri bir sonraki içe aktarmada temizlenir.'),
+    f.append(h('h2', {}, t('GLDF / L3D armatür verisi')), box,
+      h('p', { class: 'note' }, t('Tipler FOTOMETRİ diyaloğundaki armatür tipi tablosunda da görünür (kod, Φ, Hm, ışık yayan alan orada düzenlenir). Tip silinirse kullanılmayan geometri bir sonraki içe aktarmada temizlenir.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { const n = pruneGeoms(); pruneFiles(S); save(); H.toast(`${n} kullanılmayan geometri silindi`); render(); } }, 'Kullanılmayanları temizle'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { const n = pruneGeoms(); pruneFiles(S); save(); H.toast(tn('{n} kullanılmayan geometri silindi', n)); render(); } }, t('Kullanılmayanları temizle')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }
 
@@ -398,14 +399,14 @@ registerCommand(['GLDFINFO', 'GLDFBILGI', 'GLDFBİLGİ'], 'gldfInfo');
 registerAction('gldfImport', async () => {
   const H = getHost();
   try {
-    const f = await pickFile(['gldf', 'l3d'], 'GLDF armatür verisi / L3D geometri');
+    const f = await pickFile(['gldf', 'l3d'], t('GLDF armatür verisi / L3D geometri'));
     if (f) await importBytes(f.name, f.data);
   } catch (err) { H.toast(err.message || String(err), true); }
 });
 registerAction('l3dAttach', async () => {
   const H = getHost();
   try {
-    const f = await pickFile(['l3d'], 'L3D armatür geometrisi');
+    const f = await pickFile(['l3d'], t('L3D armatür geometrisi'));
     if (f) await l3dAttachDialog(f.name, f.data);
   } catch (err) { H.toast(err.message || String(err), true); }
 });
@@ -414,6 +415,6 @@ registerAction('gldfInfo', () => infoDialog());
 registerFileImporter('gldf', async (name, buffer) => { try { await importBytes(name, buffer); } catch (err) { getHost().toast(err.message, true); } });
 registerFileImporter('l3d', async (name, buffer) => { try { await importBytes(name, buffer); } catch (err) { getHost().toast(err.message, true); } });
 
-registerMenuItem({ label: 'Armatür verisi içe aktar — GLDF (varyant, acil, sensör, L3D)…', kbd: 'GLDFIMPORT', run: () => getHost().editor.run('GLDFIMPORT') });
-registerMenuItem({ label: 'Armatür tipine L3D geometrisi bağla…', kbd: 'L3DEKLE', run: () => getHost().editor.run('L3DEKLE') });
-registerMenuItem({ label: 'GLDF / L3D armatür verisi (bilgi, 3B gösterim)…', kbd: 'GLDFBILGI', run: () => getHost().editor.run('GLDFBILGI') });
+registerMenuItem({ label: t('Armatür verisi içe aktar — GLDF (varyant, acil, sensör, L3D)…'), kbd: 'GLDFIMPORT', run: () => getHost().editor.run('GLDFIMPORT') });
+registerMenuItem({ label: t('Armatür tipine L3D geometrisi bağla…'), kbd: 'L3DEKLE', run: () => getHost().editor.run('L3DEKLE') });
+registerMenuItem({ label: t('GLDF / L3D armatür verisi (bilgi, 3B gösterim)…'), kbd: 'GLDFBILGI', run: () => getHost().editor.run('GLDFBILGI') });
