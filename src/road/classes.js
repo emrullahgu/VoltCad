@@ -133,6 +133,7 @@ export function validateClassRules(json) {
           if (!isObj(c) || typeof c.anahtar !== 'string' || !c.anahtar.trim()) errors.push(t('Eksik alan: {key}', { key: `${fat}.olcutler[${i}].anahtar` }));
           else keys.push(c.anahtar);
           if (isObj(c) && c.yon !== 'min' && c.yon !== 'max') errors.push(t('{key} “min” ya da “max” olmalı', { key: `${fat}.olcutler[${i}].yon` }));
+          if (isObj(c) && c.kosul != null && !(typeof c.kosul === 'string' && c.kosul.trim())) errors.push(t('{key} boş olmayan metin olmalı', { key: `${fat}.olcutler[${i}].kosul` }));
         });
         if (!isObj(fd.siniflar)) { errors.push(t('Eksik alan: {key}', { key: `${fat}.siniflar` })); continue; }
         for (const [cls, lim] of Object.entries(fd.siniflar)) {
@@ -160,6 +161,14 @@ function validateWizard(s, errors) {
     if (!FAMILIES[fam]) { errors.push(t('Geçersiz sınıf ailesi: {key}', { key: at })); continue; }
     if (!isObj(w)) { errors.push(t('Eksik alan: {key}', { key: at })); continue; }
     if (!isNum(w.taban)) errors.push(t('Eksik alan: {key}', { key: `${at}.taban` }));
+    else if (!Number.isInteger(w.taban)) errors.push(t('{key} tamsayı olmalı', { key: `${at}.taban` }));
+    const F = FAMILIES[fam];
+    let rangeOk = true;
+    for (const k of ['en_kucuk', 'en_buyuk']) {
+      if (w[k] == null) continue;
+      if (!Number.isInteger(w[k]) || w[k] < F.min || w[k] > F.max) { rangeOk = false; errors.push(t('{key} {lo}…{hi} aralığında tamsayı olmalı', { key: `${at}.${k}`, lo: F.min, hi: F.max })); }
+    }
+    if (rangeOk && w.en_kucuk != null && w.en_buyuk != null && w.en_kucuk > w.en_buyuk) errors.push(t('{a} {b} değerinden büyük olamaz', { a: `${at}.en_kucuk`, b: `${at}.en_buyuk` }));
     if (w.yuvarlama != null && !['asagi', 'yukari', 'en_yakin'].includes(w.yuvarlama)) errors.push(t('{key} “asagi”, “yukari” ya da “en_yakin” olmalı', { key: `${at}.yuvarlama` }));
     if (!Array.isArray(w.parametreler)) { errors.push(t('Eksik alan: {key}', { key: `${at}.parametreler` })); continue; }
     w.parametreler.forEach((p, i) => {
@@ -184,7 +193,7 @@ export function normalizeClassRules(json = CLASS_RULES_JSON) {
     for (const [fam, fd] of Object.entries(e.aileler)) {
       if (!FAMILIES[fam] || !isObj(fd) || !Array.isArray(fd.olcutler)) continue;
       const criteria = fd.olcutler.filter((c) => isObj(c) && typeof c.anahtar === 'string')
-        .map((c) => ({ key: c.anahtar, dir: c.yon === 'max' ? 'max' : 'min', unit: String(c.birim ?? '') }));
+        .map((c) => ({ key: c.anahtar, dir: c.yon === 'max' ? 'max' : 'min', unit: String(c.birim ?? ''), cond: typeof c.kosul === 'string' && c.kosul.trim() ? c.kosul.trim() : null }));
       const classes = {};
       for (const [cls, lim] of Object.entries(isObj(fd.siniflar) ? fd.siniflar : {})) {
         if (!parseClass(cls) || !isObj(lim)) continue;
@@ -200,8 +209,8 @@ export function normalizeClassRules(json = CLASS_RULES_JSON) {
     if (!FAMILIES[fam] || !isObj(w)) continue;
     wfam[fam] = {
       base: isNum(w.taban) ? w.taban : null,
-      min: isNum(w.en_kucuk) ? w.en_kucuk : FAMILIES[fam].min,
-      max: isNum(w.en_buyuk) ? w.en_buyuk : FAMILIES[fam].max,
+      min: Number.isInteger(w.en_kucuk) ? w.en_kucuk : FAMILIES[fam].min,
+      max: Number.isInteger(w.en_buyuk) ? w.en_buyuk : FAMILIES[fam].max,
       rounding: ['asagi', 'yukari', 'en_yakin'].includes(w.yuvarlama) ? w.yuvarlama : 'asagi',
       params: (Array.isArray(w.parametreler) ? w.parametreler : []).filter((p) => isObj(p) && typeof p.anahtar === 'string')
         .map((p) => ({
@@ -247,10 +256,13 @@ const fmt = (v) => (v == null ? DASH : fmtNum(v, 4));
  * @param {object} rules normalizeClassRules çıktısı
  * @param {string} cls 'M3', 'C2' …
  * @param {Record<string, number>} values ölçüt anahtarı → hesap değeri (ör. {L_ort: 1.1, Uo: 0.42})
+ * @param {{edition?: string, yuzTanima?: boolean, kosullar?: Record<string, boolean>}} [opts]
+ *   Koşullu ölçütler (şablonda "kosul" alanı olanlar, ör. P sınıflarında yüz tanıma için Ev_min/Esc_min) yalnız
+ *   koşul açıksa denetlenir: kosullar[kosul] === true ya da kosul 'yuz_tanima' için yuzTanima === true.
  * @returns {{cls, family, edition, rows: Array<{key,dir,unit,limit,value,ok,limitText,valueText}>, ok: boolean|null, warnings: string[]}}
  *   ok: true (hepsi sağlanıyor), false (en az biri sağlanmıyor), null (karar verilemedi: '–' sınır ya da eksik değer)
  */
-export function checkClass(rules, cls, values = {}, { edition } = {}) {
+export function checkClass(rules, cls, values = {}, { edition, yuzTanima, kosullar } = {}) {
   const warnings = [];
   const L = classLimits(rules, cls, edition);
   if (!L) {
@@ -259,13 +271,14 @@ export function checkClass(rules, cls, values = {}, { edition } = {}) {
   }
   let anyFalse = false, anyNull = false;
   const missingLimits = [];
-  const rows = L.criteria.map((c) => {
+  const condOn = (cond) => cond == null || kosullar?.[cond] === true || (cond === 'yuz_tanima' && yuzTanima === true);
+  const rows = L.criteria.filter((c) => condOn(c.cond)).map((c) => {
     const value = numOrNull(values?.[c.key]);
     let ok = null;
     if (c.limit == null) { missingLimits.push(c.key); anyNull = true; }
     else if (value == null) { anyNull = true; warnings.push(t('{cls}: {key} için hesap değeri yok', { cls: L.cls, key: c.key })); }
     else { ok = c.dir === 'max' ? value <= c.limit + 1e-12 : value >= c.limit - 1e-12; if (!ok) anyFalse = true; }
-    return { key: c.key, dir: c.dir, unit: c.unit, limit: c.limit, value, ok, limitText: fmt(c.limit), valueText: fmt(value) };
+    return { key: c.key, dir: c.dir, unit: c.unit, cond: c.cond, limit: c.limit, value, ok, limitText: fmt(c.limit), valueText: fmt(value) };
   });
   if (missingLimits.length) warnings.push(t('{cls}: sınır değeri girilmemiş ({keys}); denetim “–” gösterir', { cls: L.cls, keys: missingLimits.join(', ') }));
   appendRuleWarnings(rules, L.edition, warnings);
@@ -318,7 +331,15 @@ export function selectClass(rules, family, choices = {}) {
   const raw = w.base - vws;
   let n = w.rounding === 'yukari' ? Math.ceil(raw - 1e-9) : w.rounding === 'en_yakin' ? Math.round(raw) : Math.floor(raw + 1e-9);
   const lo = Math.max(w.min, FAMILIES[family].min), hi = Math.min(w.max, FAMILIES[family].max);
+  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo > hi) {
+    warnings.push(t('{a} {b} değerinden büyük olamaz', { a: `secim.aileler.${family}.en_kucuk`, b: `secim.aileler.${family}.en_buyuk` }));
+    return { family, cls: null, vws, raw, missing, warnings };
+  }
   if (n < lo || n > hi) { warnings.push(t('Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı', { n, lo, hi })); n = Math.min(hi, Math.max(lo, n)); }
+  if (!parseClass(family + n)) {
+    warnings.push(t('Geçersiz sınıf: {cls} ({key})', { cls: family + n, key: `secim.aileler.${family}` }));
+    return { family, cls: null, vws, raw, missing, warnings };
+  }
   return { family, cls: family + n, vws, raw, missing, warnings };
 }
 
@@ -436,7 +457,9 @@ export function junctionClass(profile, incoming = []) {
   if (!profile?.junction?.verified) warnings.push(t('Kavşak kuralı doğrulanmamış (src/rules/tedas-yol-2022.json “kavsak.dogrulandi”: false)'));
   profileWarnings(profile, warnings);
   if (best == null) return { cls: null, from: null, warnings };
-  const n = Math.max(FAMILIES.C.min, best - (profile?.junction?.step || 0));
+  const want = best - (profile?.junction?.step || 0);
+  const n = Math.max(FAMILIES.C.min, want);
+  if (n !== want) warnings.push(t('Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı', { n: want, lo: FAMILIES.C.min, hi: FAMILIES.C.max }));
   return { cls: 'C' + n, from, warnings };
 }
 

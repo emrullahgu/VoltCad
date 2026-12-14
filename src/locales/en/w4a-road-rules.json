@@ -59,5 +59,9 @@
   "kavşak girişi": "junction approach",
   "{cls} için eşdeğer C sınıfı tanımlı değil; giriş yok sayıldı": "No equivalent C class defined for {cls}; approach ignored",
   "Kavşak kuralı doğrulanmamış (src/rules/tedas-yol-2022.json “kavsak.dogrulandi”: false)": "Junction rule not verified (src/rules/tedas-yol-2022.json “kavsak.dogrulandi”: false)",
-  "Bilinmeyen seçim yöntemi: {m}": "Unknown selection method: {m}"
+  "Bilinmeyen seçim yöntemi: {m}": "Unknown selection method: {m}",
+  "{key} boş olmayan metin olmalı": "{key} must be a non-empty string",
+  "{key} tamsayı olmalı": "{key} must be an integer",
+  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} must be an integer in the range {lo}…{hi}",
+  "{a} {b} değerinden büyük olamaz": "{a} cannot be greater than {b}"
 }

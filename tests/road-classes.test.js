@@ -18,7 +18,7 @@ function filledRules() {
   const j = clone(DEFAULT_CLASS_RULES_JSON);
   j.dogrulandi = true;
   const M = j.baskilar['2015'].aileler.M.siniflar;
-  M.M3 = { L_ort: 1.0, Uo: 0.4, Ul: 0.6, TI: 15, REI: 0.3 };
+  M.M3 = { L_ort: 1.0, Uo: 0.4, Ul: 0.6, fTI: 15, REI: 0.3 };
   const C = j.baskilar['2015'].aileler.C.siniflar;
   C.C2 = { E_ort: 20, Uo: 0.4 };
   j.secim.dogrulandi = true;
@@ -61,7 +61,7 @@ test('şablon: geçerli, iki baskı, bütün sınırlar ve ağırlıklar null, d
       for (const lim of Object.values(fd.classes)) for (const v2 of Object.values(lim)) assert.equal(v2, null);
     }
   }
-  assert.ok(R.editions['2015'].families.M.criteria.some((c) => c.key === 'TI' && c.dir === 'max'));
+  assert.ok(R.editions['2015'].families.M.criteria.some((c) => c.key === 'fTI' && c.dir === 'max'));
   assert.ok(R.editions['2026'].families.M.criteria.some((c) => c.key === 'fTI' && c.dir === 'max'));
   for (const w of Object.values(R.wizard.families)) for (const p of w.params) for (const o of p.options) assert.equal(o.vw, null);
 });
@@ -70,7 +70,7 @@ test('şablon: geçerli, iki baskı, bütün sınırlar ve ağırlıklar null, d
 
 test('şema doğrulama: geçersiz sınıf reddedilir', () => {
   const j = clone(DEFAULT_CLASS_RULES_JSON);
-  j.baskilar['2015'].aileler.M.siniflar.M9 = { L_ort: null, Uo: null, Ul: null, TI: null, REI: null };
+  j.baskilar['2015'].aileler.M.siniflar.M9 = { L_ort: null, Uo: null, Ul: null, fTI: null, REI: null };
   j.baskilar['2015'].aileler.C.siniflar.M1 = { E_ort: null, Uo: null };
   const v = validateClassRules(j);
   assert.equal(v.ok, false);
@@ -123,7 +123,7 @@ test('şema doğrulama: değer türleri, yön, aile, varsayılan baskı, sihirba
 // ------------------------------------------------------------------ denetim
 
 test('null sınırda denetim “–” ve uyarı verir, sonuç belirsiz', () => {
-  const r = checkClass(DEFAULT_CLASS_RULES, 'M3', { L_ort: 1.2, Uo: 0.5, Ul: 0.7, TI: 10, REI: 0.4 });
+  const r = checkClass(DEFAULT_CLASS_RULES, 'M3', { L_ort: 1.2, Uo: 0.5, Ul: 0.7, fTI: 10, REI: 0.4 });
   assert.equal(r.ok, null);
   assert.equal(r.rows.length, 5);
   for (const row of r.rows) { assert.equal(row.limitText, DASH); assert.equal(row.ok, null); }
@@ -135,13 +135,13 @@ test('dolu sınırla denetim: min/max yönü, geçer/kalır, eksik hesap değeri
   const v = validateClassRules(filledRules());
   assert.deepEqual(v.errors, []);
   const R = v.rules;
-  const pass = checkClass(R, 'M3', { L_ort: 1.0, Uo: 0.45, Ul: 0.6, TI: 15, REI: 0.35 });
+  const pass = checkClass(R, 'M3', { L_ort: 1.0, Uo: 0.45, Ul: 0.6, fTI: 15, REI: 0.35 });
   assert.equal(pass.ok, true);
   assert.equal(pass.warnings.length, 0);
-  const failTi = checkClass(R, 'M3', { L_ort: 1.1, Uo: 0.45, Ul: 0.6, TI: 15.5, REI: 0.35 });
+  const failTi = checkClass(R, 'M3', { L_ort: 1.1, Uo: 0.45, Ul: 0.6, fTI: 15.5, REI: 0.35 });
   assert.equal(failTi.ok, false);
-  assert.equal(failTi.rows.find((x) => x.key === 'TI').ok, false);
-  const failL = checkClass(R, 'M3', { L_ort: 0.99, Uo: 0.45, Ul: 0.6, TI: 10, REI: 0.35 });
+  assert.equal(failTi.rows.find((x) => x.key === 'fTI').ok, false);
+  const failL = checkClass(R, 'M3', { L_ort: 0.99, Uo: 0.45, Ul: 0.6, fTI: 10, REI: 0.35 });
   assert.equal(failL.rows.find((x) => x.key === 'L_ort').ok, false);
   const partial = checkClass(R, 'M3', { L_ort: 1.1, Uo: 0.45 });
   assert.equal(partial.ok, null);
@@ -152,7 +152,7 @@ test('dolu sınırla denetim: min/max yönü, geçer/kalır, eksik hesap değeri
   const d = checkClass(R, 'M3', { L_ort: 1.1 }, { edition: '2026' });
   assert.equal(d.ok, null);
   assert.ok(hasWarn(d.warnings, /taslak/));
-  assert.equal(classLimits(R, 'M3').criteria.find((c) => c.key === 'TI').limit, 15);
+  assert.equal(classLimits(R, 'M3').criteria.find((c) => c.key === 'fTI').limit, 15);
   assert.equal(classLimits(R, 'M3', '1999'), null);
   const unk = checkClass(R, 'M9', {});
   assert.equal(unk.ok, null);
@@ -163,7 +163,7 @@ test('dogrulandi:false olduğunda sonuçta uyarı çıkar (dolu sınırlarla bil
   const j = filledRules();
   j.dogrulandi = false;
   const R = normalizeClassRules(j);
-  const r = checkClass(R, 'M3', { L_ort: 1.0, Uo: 0.45, Ul: 0.6, TI: 15, REI: 0.35 });
+  const r = checkClass(R, 'M3', { L_ort: 1.0, Uo: 0.45, Ul: 0.6, fTI: 15, REI: 0.35 });
   assert.equal(r.ok, true);
   assert.ok(hasWarn(r.warnings, /en13201-2\.json.*dogrulandi/));
 });
@@ -268,6 +268,13 @@ test('kavşak kuralı: M1…M5 girişleri C0…C4 sonucunu verir', () => {
   const P1 = normalizeTedasProfile(j);
   assert.equal(junctionClass(P1, ['M3']).cls, 'C1');
   assert.equal(junctionClass(P1, ['M1']).cls, 'C0');
+  assert.ok(!hasWarn(junctionClass(P1, ['M3']).warnings, /kırpıldı/));
+  // C0'ın altına inen kademe farkı sessizce kırpılmaz
+  const j2 = clone(DEFAULT_TEDAS_PROFILE_JSON);
+  j2.kavsak.kademe_farki = 2;
+  const r2 = junctionClass(normalizeTedasProfile(j2), ['M1']);
+  assert.equal(r2.cls, 'C0');
+  assert.ok(hasWarn(r2.warnings, /-2 aralık dışı; 0…5 aralığına kırpıldı/), r2.warnings.join('\n'));
 });
 
 test('kavşak kuralı: doğrulanmamış profilde uyarı, doğrulanmışta yok', () => {
@@ -326,4 +333,80 @@ test('aile aralıkları sabit tabloyla tutarlı', () => {
   assert.deepEqual(Object.keys(FAMILIES), ['M', 'C', 'P', 'HS', 'SC', 'EV']);
   assert.equal(familyClasses('P').length, 7);
   assert.equal(familyClasses('SC').length, 9);
+});
+
+// ------------------------------------------------------------------ inceleme düzeltmeleri
+
+test('M ölçütü iki baskıda da fTI: aynı değer nesnesi her iki baskıda karar verir', () => {
+  const j = filledRules();
+  j.baskilar['2026'].aileler.M.siniflar.M3 = { L_ort: 1.0, Uo: 0.4, Ul: 0.6, fTI: 15, REI: 0.3 };
+  const v = validateClassRules(j);
+  assert.deepEqual(v.errors, []);
+  const vals = { L_ort: 1.2, Uo: 0.5, Ul: 0.7, fTI: 10, REI: 0.4 };
+  for (const ed of ['2015', '2026']) {
+    const r = checkClass(v.rules, 'M3', vals, { edition: ed });
+    assert.equal(r.ok, true, ed);
+    assert.ok(!hasWarn(r.warnings, /hesap değeri yok/), ed);
+    assert.equal(checkClass(v.rules, 'M3', { ...vals, fTI: 16 }, { edition: ed }).ok, false, ed);
+  }
+  for (const e of Object.values(DEFAULT_CLASS_RULES.editions)) assert.ok(!e.families.M.criteria.some((c) => c.key === 'TI'), e.key);
+});
+
+test('sihirbaz doğrulama: en_kucuk/en_buyuk/taban tamsayı ve aralıkta olmalı', () => {
+  const bad = (mut) => { const j = filledRules(); mut(j.secim.aileler); return validateClassRules(j); };
+  let v = bad((a) => { a.M.en_kucuk = 2.5; });
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => /M\.en_kucuk/.test(e) && /1…6/.test(e)), v.errors.join('\n'));
+  v = bad((a) => { a.M.en_buyuk = 7; });
+  assert.ok(v.errors.some((e) => /M\.en_buyuk/.test(e)), v.errors.join('\n'));
+  v = bad((a) => { a.C.en_kucuk = -1; });
+  assert.ok(v.errors.some((e) => /C\.en_kucuk/.test(e) && /0…5/.test(e)), v.errors.join('\n'));
+  v = bad((a) => { a.M.en_kucuk = 5; a.M.en_buyuk = 3; });
+  assert.ok(v.errors.some((e) => /M\.en_kucuk.*M\.en_buyuk/.test(e)), v.errors.join('\n'));
+  v = bad((a) => { a.P.taban = 6.5; });
+  assert.ok(v.errors.some((e) => /P\.taban/.test(e) && /tamsayı/.test(e)), v.errors.join('\n'));
+  assert.deepEqual(validateClassRules(filledRules()).errors, []);
+});
+
+test('selectClass: doğrulanmadan gelen bozuk aralık var olmayan sınıf üretmez', () => {
+  const j = filledRules();
+  j.secim.aileler.M.en_kucuk = 2.5;
+  const R = normalizeClassRules(j); // doğrulamasız yol: tamsayı olmayan değer ailenin aralığına düşer
+  const params = wizardParams(R, 'M');
+  const all2 = Object.fromEntries(params.map((p) => [p.key, p.options[0].key]));
+  const r = selectClass(R, 'M', all2);
+  assert.ok(r.cls === null || isValidClass(r.cls), String(r.cls));
+  assert.notEqual(r.cls, 'M2.5');
+  const j2 = filledRules();
+  j2.secim.aileler.M.en_kucuk = 5;
+  j2.secim.aileler.M.en_buyuk = 3;
+  const r2 = selectClass(normalizeClassRules(j2), 'M', all2);
+  assert.equal(r2.cls, null);
+  assert.ok(hasWarn(r2.warnings, /büyük olamaz/));
+});
+
+test('P sınıfı: yüz tanıma ölçütleri (Ev_min, Esc_min) yalnız istenirse denetlenir', () => {
+  const tmpl = DEFAULT_CLASS_RULES.editions['2015'].families.P.criteria;
+  assert.deepEqual(tmpl.filter((c) => c.cond === 'yuz_tanima').map((c) => c.key), ['Ev_min', 'Esc_min']);
+  const j = filledRules();
+  for (const ed of ['2015', '2026']) j.baskilar[ed].aileler.P.siniflar.P3 = { E_ort: 7.5, E_min: 1.5, Ev_min: 2.5, Esc_min: 1.5 };
+  const v = validateClassRules(j);
+  assert.deepEqual(v.errors, []);
+  const R = v.rules;
+  const base = { E_ort: 8, E_min: 2 };
+  const plain = checkClass(R, 'P3', base);
+  assert.equal(plain.ok, true);
+  assert.equal(plain.rows.length, 2);
+  const fr = checkClass(R, 'P3', base, { yuzTanima: true });
+  assert.equal(fr.rows.length, 4);
+  assert.equal(fr.ok, null);
+  assert.ok(hasWarn(fr.warnings, /Ev_min için hesap değeri yok/));
+  assert.equal(checkClass(R, 'P3', { ...base, Ev_min: 3, Esc_min: 2 }, { yuzTanima: true }).ok, true);
+  const fail = checkClass(R, 'P3', { ...base, Ev_min: 2, Esc_min: 2 }, { kosullar: { yuz_tanima: true }, edition: '2026' });
+  assert.equal(fail.ok, false);
+  assert.equal(fail.rows.find((x) => x.key === 'Ev_min').ok, false);
+  // geçersiz koşul alanı reddedilir
+  const j2 = clone(DEFAULT_CLASS_RULES_JSON);
+  j2.baskilar['2015'].aileler.P.olcutler[2].kosul = 5;
+  assert.ok(validateClassRules(j2).errors.some((e) => /olcutler\[2\]\.kosul/.test(e)));
 });

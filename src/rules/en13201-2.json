@@ -16,16 +16,16 @@
             { "anahtar": "L_ort", "yon": "min", "birim": "cd/m²" },
             { "anahtar": "Uo", "yon": "min", "birim": "" },
             { "anahtar": "Ul", "yon": "min", "birim": "" },
-            { "anahtar": "TI", "yon": "max", "birim": "%" },
+            { "anahtar": "fTI", "yon": "max", "birim": "%" },
             { "anahtar": "REI", "yon": "min", "birim": "" }
           ],
           "siniflar": {
-            "M1": { "L_ort": null, "Uo": null, "Ul": null, "TI": null, "REI": null },
-            "M2": { "L_ort": null, "Uo": null, "Ul": null, "TI": null, "REI": null },
-            "M3": { "L_ort": null, "Uo": null, "Ul": null, "TI": null, "REI": null },
-            "M4": { "L_ort": null, "Uo": null, "Ul": null, "TI": null, "REI": null },
-            "M5": { "L_ort": null, "Uo": null, "Ul": null, "TI": null, "REI": null },
-            "M6": { "L_ort": null, "Uo": null, "Ul": null, "TI": null, "REI": null }
+            "M1": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M2": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M3": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M4": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M5": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M6": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null }
           }
         },
         "C": {
@@ -45,18 +45,21 @@
         },
         "P": {
           "ad": "Yaya ve düşük hızlı alanlar",
+          "_not": "Ev_min ve Esc_min yalnız yüz tanıma gerektiğinde (kosul: yuz_tanima) denetlenir; ölçüt adları ve ek koşul tablosu doğrulanmalı",
           "olcutler": [
             { "anahtar": "E_ort", "yon": "min", "birim": "lx" },
-            { "anahtar": "E_min", "yon": "min", "birim": "lx" }
+            { "anahtar": "E_min", "yon": "min", "birim": "lx" },
+            { "anahtar": "Ev_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" },
+            { "anahtar": "Esc_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" }
           ],
           "siniflar": {
-            "P1": { "E_ort": null, "E_min": null },
-            "P2": { "E_ort": null, "E_min": null },
-            "P3": { "E_ort": null, "E_min": null },
-            "P4": { "E_ort": null, "E_min": null },
-            "P5": { "E_ort": null, "E_min": null },
-            "P6": { "E_ort": null, "E_min": null },
-            "P7": { "E_ort": null, "E_min": null }
+            "P1": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P2": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P3": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P4": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P5": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P6": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P7": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null }
           }
         },
         "HS": {
@@ -145,18 +148,21 @@
         },
         "P": {
           "ad": "Yaya ve düşük hızlı alanlar",
+          "_not": "Ev_min ve Esc_min yalnız yüz tanıma gerektiğinde (kosul: yuz_tanima) denetlenir; ölçüt adları ve ek koşul tablosu doğrulanmalı",
           "olcutler": [
             { "anahtar": "E_ort", "yon": "min", "birim": "lx" },
-            { "anahtar": "E_min", "yon": "min", "birim": "lx" }
+            { "anahtar": "E_min", "yon": "min", "birim": "lx" },
+            { "anahtar": "Ev_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" },
+            { "anahtar": "Esc_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" }
           ],
           "siniflar": {
-            "P1": { "E_ort": null, "E_min": null },
-            "P2": { "E_ort": null, "E_min": null },
-            "P3": { "E_ort": null, "E_min": null },
-            "P4": { "E_ort": null, "E_min": null },
-            "P5": { "E_ort": null, "E_min": null },
-            "P6": { "E_ort": null, "E_min": null },
-            "P7": { "E_ort": null, "E_min": null }
+            "P1": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P2": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P3": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P4": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P5": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P6": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P7": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null }
           }
         },
         "HS": {
