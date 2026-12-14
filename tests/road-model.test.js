@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   defaultRoad, normalizeRoad, validateRoad, crossSection, stripAt, arrangementRows, layoutRoad, replicateIndices, toInstances,
   prepareRoadScene, anglesTo, aimPoint, poleGeometry, roadSummary, ROAD_SCHEMA, EDITIONS, ARRANGEMENTS, ARRANGEMENT_LABELS, DEFAULT_REPLICATE,
+  LIMITS, autoReplicate,
 } from '../src/road/model.js';
 import { illuminanceAt } from '../src/light/illum.js';
 
@@ -248,4 +249,98 @@ test('özet: S/H, sıra ve armatür sayısı', () => {
   assert.equal(s.rows, 2); assert.equal(s.perRow, 4); assert.equal(s.luminaires, 8);
   assert.deepEqual(s.carriageways, [{ width: 7, lanes: 2 }, { width: 7.5, lanes: 3 }]);
   assert.equal(arrangementRows(normalizeRoad(road({ arrangement: { type: 'staggered' } }))).length, 2);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+
+test('serbest sıra (mutlak y): sarkma bakış yönündeki taşıt yolundan ölçülür', () => {
+  const P = [{ kind: 'carriageway', width: 7, lanes: 2 }, { kind: 'median', width: 2 }, { kind: 'carriageway', width: 7, lanes: 2 }];
+  const r = road({ profile: P, arrangement: { type: 'custom', rows: [{ y: 7.5, facing: 1 }, { y: 7.5, facing: -1 }] }, geometry: { H: 10, overhang: 1, spacing: 35 } });
+  const [up, down] = arrangementRows(normalizeRoad(r));
+  near(up.overhang, -1.5, TOL, '+y: bordür y=9'); near(up.cwWidth, 7);
+  near(down.overhang, -0.5, TOL, '−y: bordür y=7'); near(down.cwWidth, 7);
+  const v = validateRoad(r);
+  assert.ok(v.ok);
+  assert.ok(!v.warnings.some((w) => w.msgId === '{row} sırasında sarkma taşıt yolu genişliğini aşıyor'), 'yanlış uyarı yok');
+  // tek taşıt yolunun dışında, ters yöne bakan sıra en yakın taşıt yoluna düşer
+  const [r3] = arrangementRows(normalizeRoad(road({ arrangement: { type: 'custom', rows: [{ y: 8, facing: 1 }] } })));
+  near(r3.overhang, 8);
+});
+
+test('refüjde çift konsol: sarkma taşıt yolu bordüründen (refüj yanında yeşil alan varken)', () => {
+  const P = [{ kind: 'carriageway', width: 7 }, { kind: 'verge', width: 1 }, { kind: 'median', width: 2 }, { kind: 'carriageway', width: 7 }];
+  const L = layoutRoad(road({ profile: P, arrangement: { type: 'median-twin' }, geometry: { overhang: 0.5 }, replicate: { count: 1 } }));
+  const [lo, hi] = L.rows;
+  near(lo.y, 7 - 0.5); near(lo.overhang, 0.5); assert.equal(lo.facing, -1);
+  near(hi.y, 10 + 0.5); near(hi.overhang, 0.5); assert.equal(hi.facing, 1);
+});
+
+test('doğrulama: üst ve alt sınırlar (güvenilmeyen .vcad girdisi)', () => {
+  const bad = (o) => validateRoad(road(o));
+  const cw = (o) => ({ profile: [{ kind: 'carriageway', width: 7, lanes: 2, ...o }] });
+  assert.ok(!bad(cw({ lanes: 1e7 })).ok, 'şerit sayısı');
+  assert.ok(!bad(cw({ lanes: LIMITS.lanes + 1 })).ok);
+  assert.ok(bad(cw({ lanes: LIMITS.lanes })).ok);
+  assert.ok(!bad(cw({ width: 1e300 })).ok, 'genişlik');
+  assert.ok(!bad(cw({ width: LIMITS.stripWidth + 1 })).ok);
+  assert.ok(!bad({ geometry: { spacing: 1e-300 } }).ok, 'S alt');
+  assert.ok(!bad({ geometry: { spacing: LIMITS.spacingMin / 2 } }).ok);
+  assert.ok(!bad({ geometry: { spacing: LIMITS.spacingMax + 1 } }).ok, 'S üst');
+  assert.ok(!bad({ geometry: { H: LIMITS.H + 1 } }).ok, 'H');
+  assert.ok(!bad({ geometry: { overhang: -(LIMITS.overhang + 1) } }).ok, 'sarkma');
+  assert.ok(!bad({ geometry: { x0: 1e300 } }).ok, 'x0');
+  assert.ok(!bad({ profile: Array.from({ length: LIMITS.strips + 1 }, () => ({ kind: 'carriageway', width: 3 })) }).ok, 'şerit adedi');
+  const rows = Array.from({ length: LIMITS.rows + 1 }, () => ({ ref: 'A', facing: 1 }));
+  assert.ok(!bad({ arrangement: { type: 'custom', rows } }).ok, 'sıra adedi');
+  assert.ok(!bad({ arrangement: { type: 'custom', rows: [{ ref: 'A', facing: 1, H: 500 }] } }).ok, 'sıra H');
+  assert.ok(!bad({ arrangement: { type: 'custom', rows: [{ ref: 'A', facing: 1, phase: 1e9 }] } }).ok, 'faz');
+  assert.ok(!bad({ typeId: { x: 1 } }).ok, 'typeId nesne');
+  assert.ok(bad({ typeId: 'T' }).ok);
+  assert.throws(() => normalizeRoad(road(cw({ lanes: 1e7 }))), (e) => e.msgId === '{n}. şeridin trafik şeridi sayısı 1–{max} arasında tam sayı olmalı');
+});
+
+test('çoğaltma: varsayılan sayılar 5H bölgesini kapsar (H = 12, S = 24)', () => {
+  const H = 12, S = 24;
+  for (const type of ['single', 'staggered']) {
+    const r = road({ arrangement: { type }, geometry: { H, spacing: S, x0: 0 } });
+    delete r.replicate;
+    const L = layoutRoad(r);
+    for (const row of L.rows) {
+      const xs = byRow(L, row.id).map((l) => l.x);
+      assert.ok(Math.min(...xs) <= 0 - 5 * H, `${type} ${row.id} önce: ${Math.min(...xs)}`);
+      assert.ok(Math.max(...xs) >= S + 5 * H, `${type} ${row.id} sonra: ${Math.max(...xs)}`);
+    }
+  }
+  assert.deepEqual(autoReplicate([{ H, phase: 0 }], S), { before: 4, after: 5 });
+  assert.deepEqual(autoReplicate([{ H, phase: 0 }, { H, phase: 0.5 }], S), { before: 4, after: 5 });
+  assert.deepEqual(autoReplicate([{ H, phase: -0.75 }], S), { before: 4, after: 6 });
+  // açık sayılar korunur; yetersizse uyarı
+  const L = layoutRoad(road({ geometry: { H, spacing: S }, replicate: { before: 3, after: 3 } }));
+  assert.equal(L.luminaires.length, 7);
+  assert.ok(L.warnings.some((w) => w.path === 'replicate'));
+  assert.ok(!layoutRoad(road({ geometry: { H, spacing: S }, replicate: { count: 2 } })).warnings.some((w) => w.path === 'replicate'));
+  // yalnız biri verilirse diğeri türetilir
+  assert.deepEqual(layoutRoad(road({ geometry: { H, spacing: S }, replicate: { before: 6 } })).replicate, { before: 6, after: 5 });
+  assert.deepEqual(defaultRoad().replicate, {});
+});
+
+test('normalleştirme: bilinmeyen anahtarlar ayıklanır; y ile sarkma birlikteyse uyarı', () => {
+  const n = normalizeRoad({
+    ...defaultRoad(), junk: 1,
+    arrangement: { type: 'custom', junk: 2, rows: [{ y: 1, facing: 1, overhang: 3, foo: 4 }] },
+    geometry: { ...defaultRoad().geometry, foo: 5 }, replicate: { before: 2, bar: 6 },
+  });
+  assert.deepEqual(Object.keys(n.arrangement).sort(), ['rows', 'type']);
+  assert.deepEqual(n.arrangement.rows[0], { y: 1, facing: 1, overhang: 3 });
+  assert.deepEqual(Object.keys(n.geometry).sort(), ['H', 'overhang', 'spacing', 'tilt', 'x0']);
+  assert.deepEqual(n.replicate, { before: 2 });
+  assert.ok(!('junk' in n));
+  assert.ok(validateRoad(n).warnings.some((w) => w.msgId === '{n}. sırada y konumu verildiği için sarkma yok sayıldı'));
+  assert.throws(() => normalizeRoad({ ...defaultRoad(), typeId: { a: 1 } }), (e) => e.msgId === 'Armatür tipi kimliği metin olmalı');
+});
+
+test('hesap alanı: taşıt yolu başına ayrı alan, zarf refüjü de içerir', () => {
+  const L = layoutRoad(road({ profile: DUAL, arrangement: { type: 'opposite' }, geometry: { spacing: 30, x0: 5 }, replicate: { count: 1 } }));
+  assert.deepEqual(L.fields, [{ x0: 5, x1: 35, y0: 2, y1: 9, index: 1 }, { x0: 5, x1: 35, y0: 11, y1: 18.5, index: 3 }]);
+  near(L.field.y0, 2); near(L.field.y1, 18.5);
 });

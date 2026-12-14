@@ -10,7 +10,9 @@ Arayüz ve komutlar bu birimde yoktur. YOLKESIT / YOLDUZEN diyalogları road-ext
 - `x`: yol boyunca. `y`: yolun enine. `z`: yukarı. Yol yüzeyi `z = 0`. Birim metredir.
 - En kesit `y = 0`'dan başlar. Şeritler art arda dizilir.
 - **A kenarı:** ilk taşıt yolunun alt (küçük `y`) bordürü. **B kenarı:** son taşıt yolunun üst bordürü.
-- Hesap alanı aynı sıradaki iki ardışık armatür arasıdır: `x0 … x0 + S`.
+- Hesap alanı aynı sıradaki iki ardışık armatür arasıdır: `x0 … x0 + S`. `layout.fields` her taşıt yolu için ayrı
+  alandır (EN 13201-3 alanı taşıt yolu başına tanımlar); hesap ızgarası bunlarla kurulur. `layout.field` yalnız
+  `kerbA … kerbB` zarfıdır ve çift taşıt yolunda refüjü de içerir.
 
 ## Model (`vcroad/1`)
 
@@ -21,7 +23,7 @@ Arayüz ve komutlar bu birimde yoktur. YOLKESIT / YOLDUZEN diyalogları road-ext
   profile: [{ kind, width, lanes? }],     // kind: carriageway | median | footway | cycleway | verge | shoulder
   arrangement: { type, side?, median?, rows? },
   geometry: { H, overhang, tilt, spacing, x0 },   // m, m, °, m, m
-  replicate: { before, after } | { count },
+  replicate: {} | { before?, after? } | { count },   // {}: geometriden (5H)
   typeId: null,
 }
 ```
@@ -42,7 +44,12 @@ Arayüz ve komutlar bu birimde yoktur. YOLKESIT / YOLDUZEN diyalogları road-ext
 | `custom` | `rows` | Serbest sıra: `{y | ref:'A'|'B', facing:±1, phase, H?, tilt?, overhang?}` |
 
 Konum: `x = x0 + (i + phase)·S`, `z = H`. A sırası `y = kerbA + overhang`. B sırası `y = kerbB − overhang`.
-Refüj sıraları refüj kenarından taşıt yolunun içine doğru `overhang` kadar uzaktadır.
+Refüj sıraları iki yandaki taşıt yolunun bordüründen yolun içine doğru `overhang` kadar uzaktadır (M− `y = lo.y1 − overhang`,
+M+ `y = hi.y0 + overhang`); refüjle taşıt yolu arasında yeşil alan ya da banket olabilir.
+
+Mutlak `y` ile verilen serbest sırada sarkma, armatürün baktığı yöndeki taşıt yolundan ölçülür: `facing = +1` için
+üst kenarı `y`'nin ötesindeki ilk taşıt yolu (bordür `y0`), `facing = −1` için alt kenarı `y`'nin berisindeki son
+taşıt yolu (bordür `y1`). O yönde taşıt yolu yoksa en yakını alınır. `y` verilen sırada `overhang` yok sayılır (uyarı).
 
 **Sarkma (overhang):** armatürün fotometrik merkezi ile en yakın taşıt yolu kenarı arasındaki yatay uzaklık.
 Yolun içine doğru pozitiftir.
@@ -51,8 +58,19 @@ Yolun içine doğru pozitiftir.
 
 - `{count: n}`: sıra başına `n` armatür, `i = 0 … n−1`.
 - `{before: b, after: a}`: `i = −b … a`. Sıra başına `a + b + 1` armatür.
-- Varsayılan `before = 3`, `after = 3`. **Doğrulanmalı:** hesaba katılacak armatür bölgesi EN 13201-3 baskısına göre
-  değişir. road-luminance birimi bu değeri baskıya göre açıkça verir.
+- Varsayılan `replicate: {}`: sayılar geometriden türetilir (`autoReplicate`). Hesap alanının her noktasından `5·H`
+  uzaklığa kadar olan armatürler sayılır (H sıraların en büyüğü):
+  `before = ⌈5H/S + maxFaz⌉ + 1`, `after = ⌈1 + 5H/S − minFaz⌉ + 1`. Örnek: H = 12, S = 24 → önce 4, sonra 5.
+- Yalnız `before` ya da `after` verilirse diğeri türetilir. `layout.replicate` kullanılan sayıları verir.
+- Açık verilen sayılar 5H bölgesini kapsamıyorsa uyarı üretilir. **Doğrulanmalı:** bölge tanımı EN 13201-3 baskısına
+  göre değişebilir; road-luminance gerekirse açıkça verir.
+
+## Girdi sınırları (`LIMITS`)
+
+`.vcad` güvenilmeyen girdidir. Şerit ≤ 50, trafik şeridi 1–20, şerit genişliği ≤ 200 m, H ≤ 100 m, |sarkma| ≤ 100 m,
+S 0,5–1000 m, serbest sıra ≤ 50, |faz| ≤ 10, |x0| ≤ 10⁶ m. `normalizeRoad` yalnız bilinen anahtarları saklar
+(`arrangement`: type, side, median, rows; `geometry`: H, overhang, tilt, spacing, x0; `replicate`: count, before, after;
+sıra: id, y, ref, facing, phase, H, overhang, tilt). `typeId` metin ya da `null` olmalıdır.
 
 ## Duruş ve C/γ dönüşümü
 

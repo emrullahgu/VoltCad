@@ -49,11 +49,31 @@ export const STRIP_LABELS = Object.freeze({
 });
 
 /**
- * Varsayılan çoğaltma: hesap alanının önünde ve arkasında sıra başına armatür sayısı.
- * DOĞRULANMALI: EN 13201-3'te hesaba katılacak armatür bölgesinin tanımı baskıya göre değişir; çağıran taraf
- * (road-luminance) gerekirse `replicate` ile açıkça verir.
+ * Geometri bilinmediğinde (yalnız replicateIndices() çağrısı) kullanılan yedek çoğaltma sayıları.
+ * Yol yerleşiminde (layoutRoad) `replicate` boşsa sayılar geometriden türetilir: hesap alanının her noktasından
+ * 5·H uzaklığa kadar olan armatürler sayılır (bkz. autoReplicate). EN 13201-3'te bölge tanımı baskıya göre değişebilir;
+ * çağıran taraf (road-luminance) gerekirse `replicate` ile açıkça verir.
  */
 export const DEFAULT_REPLICATE = Object.freeze({ before: 3, after: 3 });
+/** Hesap alanından itibaren hesaba katılan armatür bölgesi, H'nin katı olarak */
+export const REPLICATE_REACH_H = 5;
+
+/**
+ * Girdi sınırları. `.vcad` dosyası güvenilmeyen girdidir; aşırı değerler bellek tüketimini ya da bozuk yerleşimi önlemek
+ * için reddedilir.
+ */
+export const LIMITS = Object.freeze({
+  strips: 50,        // en kesitteki şerit sayısı
+  lanes: 20,         // taşıt yolu başına trafik şeridi
+  stripWidth: 200,   // m
+  H: 100,            // m
+  overhang: 100,     // |m|
+  spacingMin: 0.5,   // m
+  spacingMax: 1000,  // m
+  rows: 50,          // serbest düzende sıra sayısı
+  phase: 10,         // |S kesri|
+  x0: 1e6,           // |m|
+});
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -68,7 +88,7 @@ export function defaultRoad() {
     profile: [{ kind: 'carriageway', width: 7, lanes: 2 }],
     arrangement: { type: 'single', side: 'A' },
     geometry: { H: 10, overhang: 1, tilt: 0, spacing: 35, x0: 0 },
-    replicate: { ...DEFAULT_REPLICATE },
+    replicate: {}, // boş: sayılar geometriden türetilir (autoReplicate)
     typeId: null,
   };
 }
@@ -84,15 +104,18 @@ export function validateRoad(road) {
   if (!road || typeof road !== 'object') return { ok: false, errors: [err(N_('Yol modeli bir nesne olmalı'))], warnings };
   if (road.schema != null && road.schema !== ROAD_SCHEMA) errors.push(err(N_('Desteklenmeyen yol modeli sürümü: {v}'), { v: String(road.schema) }, 'schema'));
   if (road.edition != null && !EDITIONS.includes(road.edition)) errors.push(err(N_('Bilinmeyen standart baskısı: {v}'), { v: String(road.edition) }, 'edition'));
+  if (road.typeId != null && typeof road.typeId !== 'string') errors.push(err(N_('Armatür tipi kimliği metin olmalı'), {}, 'typeId'));
   const P = road.profile;
   if (!Array.isArray(P) || !P.length) errors.push(err(N_('En kesitte en az bir şerit olmalı'), {}, 'profile'));
+  else if (P.length > LIMITS.strips) errors.push(err(N_('En kesitte en fazla {max} şerit olabilir'), { max: LIMITS.strips }, 'profile'));
   else {
     P.forEach((s, i) => {
       const n = i + 1;
       if (!s || !STRIP_KINDS.includes(s.kind)) errors.push(err(N_('{n}. şeridin türü geçersiz: {v}'), { n, v: String(s?.kind) }, `profile.${i}.kind`));
       if (!fin(s?.width) || s.width <= 0) errors.push(err(N_('{n}. şeridin genişliği pozitif olmalı'), { n }, `profile.${i}.width`));
-      if (s?.kind === 'carriageway' && s.lanes != null && !(Number.isInteger(s.lanes) && s.lanes >= 1)) {
-        errors.push(err(N_('{n}. şeridin trafik şeridi sayısı 1 veya daha büyük tam sayı olmalı'), { n }, `profile.${i}.lanes`));
+      else if (s.width > LIMITS.stripWidth) errors.push(err(N_('{n}. şeridin genişliği en fazla {max} m olabilir'), { n, max: LIMITS.stripWidth }, `profile.${i}.width`));
+      if (s?.kind === 'carriageway' && s.lanes != null && !(Number.isInteger(s.lanes) && s.lanes >= 1 && s.lanes <= LIMITS.lanes)) {
+        errors.push(err(N_('{n}. şeridin trafik şeridi sayısı 1–{max} arasında tam sayı olmalı'), { n, max: LIMITS.lanes }, `profile.${i}.lanes`));
       }
     });
     if (!P.some((s) => s?.kind === 'carriageway')) errors.push(err(N_('En kesitte en az bir taşıt yolu olmalı'), {}, 'profile'));
@@ -105,7 +128,7 @@ export function validateRoad(road) {
     const k = A.median ?? 0;
     if (!meds.length) errors.push(err(N_('Refüj düzeni için en kesitte refüj olmalı'), {}, 'arrangement.type'));
     else if (!Number.isInteger(k) || k < 0 || k >= meds.length) errors.push(err(N_('Refüj sırası geçersiz: {v}'), { v: String(k) }, 'arrangement.median'));
-    else {
+    else if (P.length <= LIMITS.strips) {
       const m = meds[k];
       if (!hasCarriageway(P, 0, m) || !hasCarriageway(P, m + 1, P.length)) {
         errors.push(err(N_('Refüjün iki yanında taşıt yolu olmalı'), {}, 'arrangement.median'));
@@ -114,12 +137,16 @@ export function validateRoad(road) {
   }
   if (A.type === 'custom') {
     if (!Array.isArray(A.rows) || !A.rows.length) errors.push(err(N_('Serbest düzende en az bir sıra olmalı'), {}, 'arrangement.rows'));
-    else A.rows.forEach((r, i) => validateRow(r, i, errors));
+    else if (A.rows.length > LIMITS.rows) errors.push(err(N_('Serbest düzende en fazla {max} sıra olabilir'), { max: LIMITS.rows }, 'arrangement.rows'));
+    else A.rows.forEach((r, i) => validateRow(r, i, errors, warnings));
   }
   const G = road.geometry || {};
   checkGeom(G, '', errors);
   if (!fin(G.spacing) || G.spacing <= 0) errors.push(err(N_('Direk aralığı S pozitif olmalı'), {}, 'geometry.spacing'));
-  if (G.x0 != null && !fin(G.x0)) errors.push(err(N_('İlk armatür konumu sayı olmalı'), {}, 'geometry.x0'));
+  else if (G.spacing < LIMITS.spacingMin || G.spacing > LIMITS.spacingMax) {
+    errors.push(err(N_('Direk aralığı S {min}–{max} m arasında olmalı'), { min: LIMITS.spacingMin, max: LIMITS.spacingMax }, 'geometry.spacing'));
+  }
+  if (G.x0 != null && (!fin(G.x0) || Math.abs(G.x0) > LIMITS.x0)) errors.push(err(N_('İlk armatür konumu sayı olmalı'), {}, 'geometry.x0'));
   const R = road.replicate;
   if (R != null) {
     const okInt = (v) => v == null || (Number.isInteger(v) && v >= 0 && v <= 1000);
@@ -129,9 +156,18 @@ export function validateRoad(road) {
   if (!errors.length) {
     // uyarılar: armatür taşıt yolunun dışına/karşı kenarın ötesine düşüyor mu
     const cs = crossSection(P);
-    for (const row of arrangementRows(road, cs)) {
+    const rows = arrangementRows(road, cs);
+    for (const row of rows) {
       if (row.y < cs.y0 - 1e-9 || row.y > cs.y1 + 1e-9) warnings.push(err(N_('{row} sırasındaki armatür en kesitin dışında (y = {y} m)'), { row: row.id, y: +row.y.toFixed(3) }, 'geometry.overhang'));
       else if (row.overhang > row.cwWidth + 1e-9) warnings.push(err(N_('{row} sırasında sarkma taşıt yolu genişliğini aşıyor'), { row: row.id }, 'geometry.overhang'));
+    }
+    // açık verilen önce/sonra sayıları 5H bölgesini kapsıyor mu
+    if (R && !Number.isInteger(R.count) && (R.before != null || R.after != null)) {
+      const need = autoReplicate(rows, G.spacing);
+      if ((R.before != null && R.before < need.before - 1) || (R.after != null && R.after < need.after - 1)) {
+        warnings.push(err(N_('Çoğaltma, hesap alanından 5H uzaklığa kadar olan armatürleri kapsamıyor (önce {before}, sonra {after} gerekli)'),
+          { before: need.before, after: need.after }, 'replicate'));
+      }
     }
   }
   return { ok: !errors.length, errors, warnings };
@@ -139,16 +175,19 @@ export function validateRoad(road) {
 function checkGeom(G, path, errors) {
   const needH = !path || G.H != null; // satır düzeyinde H isteğe bağlıdır (yol geometrisinden alınır)
   if (needH && (!fin(G.H) || G.H <= 0)) errors.push(err(N_('Montaj yüksekliği H pozitif olmalı'), {}, path + 'geometry.H'));
+  else if (G.H != null && G.H > LIMITS.H) errors.push(err(N_('Montaj yüksekliği H en fazla {max} m olabilir'), { max: LIMITS.H }, path + 'geometry.H'));
   if (G.overhang != null && !fin(G.overhang)) errors.push(err(N_('Sarkma sayı olmalı'), {}, path + 'geometry.overhang'));
+  else if (G.overhang != null && Math.abs(G.overhang) > LIMITS.overhang) errors.push(err(N_('Sarkma en fazla ±{max} m olabilir'), { max: LIMITS.overhang }, path + 'geometry.overhang'));
   if (G.tilt != null && (!fin(G.tilt) || G.tilt < 0 || G.tilt >= 90)) errors.push(err(N_('Eğim 0° ile 90° arasında olmalı'), {}, path + 'geometry.tilt'));
 }
-function validateRow(r, i, errors) {
+function validateRow(r, i, errors, warnings) {
   const p = `arrangement.rows.${i}.`;
   if (!r || typeof r !== 'object') { errors.push(err(N_('{n}. sıra geçersiz'), { n: i + 1 }, p)); return; }
   if (r.facing !== 1 && r.facing !== -1) errors.push(err(N_('{n}. sıranın bakış yönü +1 veya −1 olmalı'), { n: i + 1 }, p + 'facing'));
   if (r.y != null && !fin(r.y)) errors.push(err(N_('{n}. sıranın y konumu sayı olmalı'), { n: i + 1 }, p + 'y'));
   if (r.y == null && r.ref !== 'A' && r.ref !== 'B') errors.push(err(N_('{n}. sırada y konumu ya da A/B kenarı verilmeli'), { n: i + 1 }, p + 'ref'));
-  if (r.phase != null && !fin(r.phase)) errors.push(err(N_('{n}. sıranın faz kayması sayı olmalı'), { n: i + 1 }, p + 'phase'));
+  if (r.phase != null && (!fin(r.phase) || Math.abs(r.phase) > LIMITS.phase)) errors.push(err(N_('{n}. sıranın faz kayması sayı olmalı'), { n: i + 1 }, p + 'phase'));
+  if (r.y != null && r.overhang != null) warnings.push(err(N_('{n}. sırada y konumu verildiği için sarkma yok sayıldı'), { n: i + 1 }, p + 'overhang'));
   const g = {};
   for (const k of ['H', 'overhang', 'tilt']) if (r[k] != null) g[k] = r[k];
   checkGeom(g, p, errors);
@@ -173,9 +212,9 @@ export function normalizeRoad(json) {
       if (typeof s?.name === 'string' && s.name) o.name = s.name;
       return o;
     }) : d.profile,
-    arrangement: { ...d.arrangement, ...(src.arrangement || {}) },
-    geometry: { ...d.geometry, ...(src.geometry || {}) },
-    replicate: src.replicate && typeof src.replicate === 'object' ? { ...src.replicate } : { ...d.replicate },
+    arrangement: pick({ ...d.arrangement, ...obj(src.arrangement) }, ARRANGEMENT_KEYS),
+    geometry: pick({ ...d.geometry, ...obj(src.geometry) }, GEOMETRY_KEYS),
+    replicate: src.replicate && typeof src.replicate === 'object' ? pick(src.replicate, REPLICATE_KEYS) : { ...d.replicate },
     typeId: src.typeId ?? null,
   };
   if (src.schema != null) road.schema = src.schema;
@@ -183,7 +222,7 @@ export function normalizeRoad(json) {
   if (A.type !== 'single') delete A.side;
   if (A.type !== 'median-twin' && A.type !== 'median-twin-opposite') delete A.median;
   if (A.type !== 'custom') delete A.rows;
-  else if (Array.isArray(A.rows)) A.rows = A.rows.map((r) => ({ ...r }));
+  else if (Array.isArray(A.rows)) A.rows = A.rows.map((r) => (r && typeof r === 'object' ? pick(r, ROW_KEYS) : r));
   for (const k of ['H', 'overhang', 'tilt', 'spacing', 'x0']) road.geometry[k] = num(road.geometry[k]);
   const v = validateRoad(road);
   if (!v.ok) {
@@ -193,6 +232,13 @@ export function normalizeRoad(json) {
   return clone(road);
 }
 const num = (v) => (typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v);
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+/** Yalnız bilinen anahtarları (undefined olmayan) bırakır; `.vcad`a yabancı veri yazılmaz */
+const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
+const ARRANGEMENT_KEYS = ['type', 'side', 'median', 'rows'];
+const GEOMETRY_KEYS = ['H', 'overhang', 'tilt', 'spacing', 'x0'];
+const REPLICATE_KEYS = ['count', 'before', 'after'];
+const ROW_KEYS = ['id', 'y', 'ref', 'facing', 'phase', 'H', 'overhang', 'tilt'];
 
 // ------------------------------------------------------------------ en kesit
 
@@ -256,11 +302,12 @@ export function arrangementRows(road, cs = crossSection(road.profile)) {
   const rowA = (g = base, phase = 0, id = 'A') => ({ id, ref: 'A', y: cs.kerbA + g.overhang, facing: 1, phase, ...g, cwWidth: cwA.width });
   const rowB = (g = base, phase = 0, id = 'B') => ({ id, ref: 'B', y: cs.kerbB - g.overhang, facing: -1, phase, ...g, cwWidth: cwB.width });
   const medianRows = () => {
+    // sarkma refüjün değil, iki yandaki taşıt yollarının bordüründen ölçülür (aradaki yeşil alan/banket de olabilir)
     const m = cs.strips[cs.medians[A.median ?? 0]];
     const lo = nearestCarriageway(cs, m.index, -1), hi = nearestCarriageway(cs, m.index, 1);
     return [
-      { id: 'M-', ref: 'median', y: m.y0 - base.overhang, facing: -1, phase: 0, ...base, cwWidth: lo.width },
-      { id: 'M+', ref: 'median', y: m.y1 + base.overhang, facing: 1, phase: 0, ...base, cwWidth: hi.width },
+      { id: 'M-', ref: 'median', y: lo.y1 - base.overhang, facing: -1, phase: 0, ...base, cwWidth: lo.width },
+      { id: 'M+', ref: 'median', y: hi.y0 + base.overhang, facing: 1, phase: 0, ...base, cwWidth: hi.width },
     ];
   };
   switch (A.type) {
@@ -273,7 +320,7 @@ export function arrangementRows(road, cs = crossSection(road.profile)) {
       const g = { H: r.H ?? base.H, tilt: r.tilt ?? base.tilt, overhang: r.overhang ?? base.overhang };
       const id = r.id != null ? String(r.id) : `R${i + 1}`;
       if (r.y != null) {
-        const cw = nearestCarriagewayAt(cs, r.y);
+        const cw = facingCarriageway(cs, r.y, r.facing);
         const kerb = r.facing > 0 ? cw.y0 : cw.y1;
         return { id, ref: 'y', y: r.y, facing: r.facing, phase: r.phase || 0, ...g, overhang: (r.y - kerb) * r.facing, cwWidth: cw.width };
       }
@@ -288,6 +335,15 @@ function nearestCarriageway(cs, i, dir) {
   for (let k = i + dir; k >= 0 && k < cs.strips.length; k += dir) if (cs.strips[k].kind === 'carriageway') return cs.strips[k];
   return null;
 }
+/**
+ * Mutlak y'deki, `facing` yönüne bakan armatürün ışıttığı taşıt yolu: +1 için üst kenarı y'nin ötesinde olan ilk taşıt
+ * yolu (bordür y0), −1 için alt kenarı y'nin berisinde olan son taşıt yolu (bordür y1). O yönde yoksa en yakını.
+ */
+function facingCarriageway(cs, y, facing) {
+  const list = cs.carriageways.map((k) => cs.strips[k]);
+  const hit = facing > 0 ? list.find((s) => s.y1 > y + 1e-12) : [...list].reverse().find((s) => s.y0 < y - 1e-12);
+  return hit || nearestCarriagewayAt(cs, y);
+}
 function nearestCarriagewayAt(cs, y) {
   let best = null, bd = Infinity;
   for (const k of cs.carriageways) {
@@ -298,7 +354,31 @@ function nearestCarriagewayAt(cs, y) {
   return best;
 }
 
-/** Sıra başına çoğaltma indeksleri: {count} → 0…count−1; aksi halde −before…after */
+/**
+ * Geometriden çoğaltma sayıları: hesap alanı (x0 … x0+S) her noktasından 5·H uzaklığa kadar olan armatürler
+ * sayılır (H sıraların en büyüğü). x = x0 + (i + faz)·S olduğundan
+ *   before = ⌈5H/S + maxFaz⌉ + 1,  after = ⌈1 + 5H/S − minFaz⌉ + 1   (+1 güvenlik payı; 0–1000 ile sınırlı).
+ * @param {{H:number, phase?:number}[]} rows  @param {number} S
+ */
+export function autoReplicate(rows, S) {
+  const H = Math.max(0, ...rows.map((r) => r.H || 0));
+  const ph = rows.map((r) => r.phase || 0);
+  const reach = (REPLICATE_REACH_H * H) / S;
+  const clamp = (v) => Math.min(1000, Math.max(0, v));
+  return {
+    before: clamp(Math.ceil(reach + Math.max(0, ...ph) - 1e-9) + 1),
+    after: clamp(Math.ceil(1 + reach - Math.min(0, ...ph) - 1e-9) + 1),
+  };
+}
+
+/** Modeldeki `replicate` ile otomatik sayıları birleştirir: verilmeyen before/after geometriden türetilir */
+export function resolveReplicate(rep, rows, S) {
+  if (rep && Number.isInteger(rep.count)) return { count: rep.count };
+  const auto = autoReplicate(rows, S);
+  return { before: rep?.before ?? auto.before, after: rep?.after ?? auto.after };
+}
+
+/** Sıra başına çoğaltma indeksleri: {count} → 0…count−1; aksi halde −before…after (eksik sayı: DEFAULT_REPLICATE) */
 export function replicateIndices(rep = DEFAULT_REPLICATE) {
   if (rep && Number.isInteger(rep.count)) return Array.from({ length: rep.count }, (_, i) => i);
   const b = rep?.before ?? DEFAULT_REPLICATE.before, a = rep?.after ?? DEFAULT_REPLICATE.after;
@@ -307,9 +387,12 @@ export function replicateIndices(rep = DEFAULT_REPLICATE) {
 
 /**
  * Armatür yerleşimi: her sıra için x = x0 + (i + phase)·S, y = sıra konumu, z = H. Duruş illum.js çerçevesinde (radyan).
- * Hesap alanı (field) aynı sıradaki iki ardışık armatür arasıdır: x0 … x0 + S (EN 13201-3 tanımı).
+ * Hesap alanı aynı sıradaki iki ardışık armatür arasıdır: x0 … x0 + S (EN 13201-3 tanımı). `fields` her taşıt yolu
+ * için ayrı alandır (hesap ızgarası bunlarla kurulur); `field` yalnız kerbA … kerbB zarfıdır ve çift taşıt yolunda
+ * refüjü de içerir.
  * @param {object} road  ham ya da normalleştirilmiş model
- * @returns {{road:object, cs:object, rows:object[], luminaires:object[], field:{x0:number, x1:number, y0:number, y1:number}, warnings:object[]}}
+ * @returns {{road:object, cs:object, rows:object[], replicate:object, luminaires:object[],
+ *   field:{x0:number, x1:number, y0:number, y1:number}, fields:{x0:number, x1:number, y0:number, y1:number, index:number}[], warnings:object[]}}
  */
 export function layoutRoad(road) {
   const r = normalizeRoad(road);
@@ -317,7 +400,8 @@ export function layoutRoad(road) {
   const cs = crossSection(r.profile);
   const rows = arrangementRows(r, cs);
   const S = r.geometry.spacing, x0 = r.geometry.x0 || 0;
-  const idx = replicateIndices(r.replicate);
+  const replicate = resolveReplicate(r.replicate, rows, S);
+  const idx = replicateIndices(replicate);
   const luminaires = [];
   for (const row of rows) {
     for (const i of idx) {
@@ -329,7 +413,8 @@ export function layoutRoad(road) {
       });
     }
   }
-  return { road: r, cs, rows, luminaires, field: { x0, x1: x0 + S, y0: cs.kerbA, y1: cs.kerbB }, warnings };
+  const fields = cs.carriageways.map((k) => ({ x0, x1: x0 + S, y0: cs.strips[k].y0, y1: cs.strips[k].y1, index: k }));
+  return { road: r, cs, rows, replicate, luminaires, field: { x0, x1: x0 + S, y0: cs.kerbA, y1: cs.kerbB }, fields, warnings };
 }
 
 /** Yerleşimi illum.js armatür örneklerine çevirir ({x,y,z,rotZ,tilt,roll,typeId}) */
@@ -379,7 +464,7 @@ export function roadSummary(road) {
     width: L.cs.width,
     carriageways: L.cs.carriageways.map((k) => ({ width: L.cs.strips[k].width, lanes: L.cs.strips[k].lanes.length })),
     H: r.geometry.H, S: r.geometry.spacing, overhang: r.geometry.overhang, tilt: r.geometry.tilt,
-    rows: L.rows.length, perRow: replicateIndices(r.replicate).length, luminaires: L.luminaires.length,
+    rows: L.rows.length, perRow: replicateIndices(L.replicate).length, luminaires: L.luminaires.length,
     SperH: r.geometry.spacing / r.geometry.H,
   };
 }
