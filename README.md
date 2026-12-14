@@ -215,29 +215,15 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 
 ## Dalga 4 modülleri
 
-Dalga 4 planı: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel veri makineden yalnız açık rızayla çıkar: rıza hedef başına verilir, varsayılanı kapalıdır, her gönderimde önizleme gösterilir ve bütün çıkışlar tek kapıdan geçer.
+Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel veri makineden yalnız açık rızayla çıkar: rıza hedef başına verilir, varsayılanı kapalıdır, her gönderimde önizleme gösterilir ve bütün çıkışlar tek kapıdan geçer. "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
 
 | Modül | Belge |
 |---|---|
 | Çizim verisi çıkış kapısı (GIZLILIK): açık rıza, gönderim önizlemesi, azaltma (katman adı / metin / yazar silme, orijine taşıma), yerel denetim kaydı, daraltılmış CSP, Electron ad alanlı IPC düzeni | [privacy](docs/features/privacy.md) |
-Aşağıdaki modüller Dalga 4'te eklendi (plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`). "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
-
-| Modül | Belge |
-|---|---|
 | Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
-Aşağıdaki modüller Dalga 4'te eklendi. "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir.
-
-| Modül | Belge |
-|---|---|
 | Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
-| Modül | Belge |
-|---|---|
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
-| Modül | Belge |
-|---|---|
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
-| Modül | Belge |
-|---|---|
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
 
 ## Kurulum
