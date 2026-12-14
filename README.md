@@ -230,6 +230,9 @@ Aşağıdaki modüller Dalga 4'te eklendi. "Doğrulanmalı" işaretli değerler 
 | Modül | Belge |
 |---|---|
 | Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
+| Modül | Belge |
+|---|---|
+| Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
 
 ## Kurulum
 
