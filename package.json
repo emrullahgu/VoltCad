@@ -25,7 +25,8 @@
     "@mlightcad/libredwg-web": "0.9.4",
     "@salusoft89/planegcs": "1.3.0",
     "pdfjs-dist": "^6.5.438",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "electron": "^45.7.0",
