@@ -213,6 +213,12 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
+## Dalga 4 modülleri
+
+| Modül | Belge |
+|---|---|
+| Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
+
 ## Kurulum
 
 | Platform | Dosya | Not |

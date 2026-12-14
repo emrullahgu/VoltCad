@@ -77,23 +77,25 @@ body.kb-open .bottom { transform: translateY(calc(-1 * var(--kb-inset, 0px))); p
 /* ≥ 44 px dokunma hedefleri (WCAG 2.2 2.5.5 / 2.5.8; Apple HIG 44 pt; Material 48 dp).
    Yalnız body.touch-ui (birincil işaretçi kaba ya da VCTOUCHUI=1). */
 body.touch-ui .toolbar { grid-template-columns: repeat(2, 44px); }
-body.touch-ui .tool { width: 44px; height: 44px; }
+body.touch-ui .tool { width: 44px; height: 44px; flex: none; }
 body.touch-ui .tbtn { min-height: 44px; min-width: 44px; justify-content: center; }
 body.touch-ui .icon-btn { width: 44px; height: 44px; }
-body.touch-ui .download-btn { min-height: 44px; }
-body.touch-ui .tab { min-height: 44px; padding-left: 10px; padding-right: 10px; }
+body.touch-ui .download-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+body.touch-ui .tab { min-height: 44px; min-width: 44px; padding-left: 10px; padding-right: 10px; }
 body.touch-ui .ltab { min-height: 44px; min-width: 44px; }
 body.touch-ui .btn { min-height: 44px; min-width: 44px; }
 body.touch-ui .link { min-height: 44px; }
 body.touch-ui .menu-list button,
 body.touch-ui .find-results button,
 body.touch-ui .ac-item { min-height: 44px; align-items: center; }
+/* alt çubuktaki eklenti düğmeleri (ör. ek açıklama ölçeği GÖR/OTO) */
+body.touch-ui .status button { min-height: 44px; min-width: 44px; }
 body.touch-ui .layer { grid-template-columns: 44px 44px 44px 1fr auto; min-height: 44px; }
 body.touch-ui .lbtn { width: 44px; height: 44px; }
 body.touch-ui .lbtn svg { width: 20px; height: 20px; }
 /* renk örneği: 24 px görünür kare, 44 px dokunma alanı (saydam kenarlık) */
 body.touch-ui .swatch { width: 44px; height: 44px; border: 10px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
-body.touch-ui input[type=text], body.touch-ui input[type=number], body.touch-ui input:not([type]), body.touch-ui select { min-height: 44px; }
+body.touch-ui input[type=text], body.touch-ui input[type=number], body.touch-ui input:not([type]), body.touch-ui select, body.touch-ui input[type=range] { min-height: 44px; }
 body.touch-ui .chk { min-height: 44px; }
 body.touch-ui .chk input { width: 22px; height: 22px; }
 body.touch-ui .sym-btn { min-height: 72px; min-width: 44px; }

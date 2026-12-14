@@ -8,7 +8,7 @@
 import { registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
 import {
-  createSheet, sheetReducer, sheetHeight, createVelocityTracker, keyboardInset, isKeyboardOpen,
+  createSheet, sheetReducer, sheetHeight, detentHeights, createVelocityTracker, keyboardInset, isKeyboardOpen,
   layoutMode, resolveTouchUi, auditTargets, sheetSpace, MIN_TARGET_PX,
 } from '../touch/sheet.js';
 
@@ -123,7 +123,9 @@ registerInit(() => {
       syncing = true;
       panel.classList.toggle('open', st.open);
       syncing = false;
-      panel.style.setProperty('--sheet-h', Math.max(0, Math.round(sheetHeight(st) || 0)) + 'px');
+      // kapalıyken son nokta yüksekliği korunur: açılış/kapanış yalnız kayma (transform) olur
+      const hh = st.open || st.drag ? sheetHeight(st) : detentHeights(st.space, st.cfg)[st.detent];
+      panel.style.setProperty('--sheet-h', Math.max(0, Math.round(hh || 0)) + 'px');
       panel.dataset.detent = st.detent;
       body.classList.toggle('sheet-dragging', !!st.drag);
       handle.setAttribute('aria-expanded', String(st.open && st.detent !== 'peek'));
