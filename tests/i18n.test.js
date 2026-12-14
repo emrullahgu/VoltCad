@@ -267,7 +267,8 @@ test('applyDom: data-i18n, -title, -placeholder, -aria-label; tekrar uygulanabil
 test('seed İngilizce katalog: geçerli JSON, yer tutucular uyumlu, dil diyaloğu dizgileri var', () => {
   const core = JSON.parse(fs.readFileSync(new URL('../src/locales/en/core.json', import.meta.url), 'utf8'));
   const keys = Object.keys(core).filter((k) => !k.startsWith('//'));
-  assert.ok(keys.length >= 150 && keys.length <= 400, `seed boyutu ${keys.length}`);
+  // core grubu fan-out ile büyür (editor/main/calc-panel/grid/panel-ui iletileri); alt sınır seed kapsamını korur
+  assert.ok(keys.length >= 150 && keys.length <= 5000, `core katalog boyutu ${keys.length}`);
   const r = checkCatalog(new Map(), core);
   assert.deepEqual(r.mismatch, []);
   assert.deepEqual(r.empty, []);
