@@ -213,6 +213,14 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
+## Dalga 4 modülleri
+
+Aşağıdaki modüller Dalga 4'te eklendi (plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`). "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
+
+| Modül | Belge |
+|---|---|
+| Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
+
 ## Kurulum
 
 | Platform | Dosya | Not |
