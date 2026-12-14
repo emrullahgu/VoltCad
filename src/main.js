@@ -41,7 +41,7 @@ import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
-applyDom(document.body);
+applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
 const desktop = window.desktop || null; // Electron köprüsü (preload)
