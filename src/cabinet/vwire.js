@@ -18,6 +18,7 @@
 //     md. 13.2.4 önerisi), yüksük (DIN 46228-1/-4; iki tel aynı uçta → ikiz yüksük), uç tipi (yüksük / çıplak / pabuç).
 // Standart metni gömülmez; yalnız madde numaraları ve kendi sözlerimizle açıklamalar. Örnek veriler jeneriktir.
 import { ductGeometry, terminalPosition, pinSide, plateOrigin } from '../cabinet.js';
+import { t, tn, tOut, N_, numLocale } from '../i18n.js';
 
 export const VWIRE_SCHEMA = 'voltcad.vwire/1';
 export const LAYER = 'E-PANO-TEL';
@@ -41,31 +42,32 @@ export const DEFAULTS = Object.freeze({
   location: '', // boş değilse yalnız bu konum (+) özelliğindeki şema işlevleri
 });
 export const REFS = {
-  color: 'IEC 60204-1:2016 md. 13.2.2 (PE yeşil-sarı), 13.2.3 (N açık mavi), 13.2.4 (önerilen renkler: güç siyah, AC kumanda kırmızı, DC kumanda mavi, dış kaynaklı kilitleme turuncu)',
-  ferrule: 'DIN 46228-1 (yalıtımsız yüksük) ve DIN 46228-4 (yalıtımlı yüksük; renk kodu)',
-  pins: 'IEC 60947-1 Ek L (uç işaretleme)',
-  route: 'Güzergâh: kanal orta çizgisi grafiğinde Dijkstra en kısa yolu (jenerik VoltCAD yöntemi)',
+  color: t('IEC 60204-1:2016 md. 13.2.2 (PE yeşil-sarı), 13.2.3 (N açık mavi), 13.2.4 (önerilen renkler: güç siyah, AC kumanda kırmızı, DC kumanda mavi, dış kaynaklı kilitleme turuncu)'),
+  ferrule: t('DIN 46228-1 (yalıtımsız yüksük) ve DIN 46228-4 (yalıtımlı yüksük; renk kodu)'),
+  pins: t('IEC 60947-1 Ek L (uç işaretleme)'),
+  route: t('Güzergâh: kanal orta çizgisi grafiğinde Dijkstra en kısa yolu (jenerik VoltCAD yöntemi)'),
 };
 /** Bulgu kodları */
 export const CODES = {
-  YOL: { code: 'TEL.YOL', severity: 'warning', title: 'Uç bir kablo kanalına ulaşamıyor ya da kanallar arasında yol yok', fix: 'Uca yakın kanal ekleyin, maxReach değerini büyütün ya da cihazı kanala yaklaştırın', fixCmd: 'SANALKABLO' },
-  UC: { code: 'TEL.UC', severity: 'warning', title: 'Bir uca ikiden çok tel bağlanıyor (ikiz yüksük en çok iki tel alır)', fix: 'Ara klemens, köprü tarağı ya da dağıtım bloğu kullanın; ya da bağlantıyı zincirleyin', fixCmd: 'SANALKABLO' },
-  YERSIZ: { code: 'TEL.YERSIZ', severity: 'info', title: 'Şema bağlantısının cihazı pano yerleşiminde yok', fix: 'Cihazı pano yerleşimine ekleyin (PANOYERLESIM → ek cihaz) ya da DT\'yi eşleyin', fixCmd: 'PANOYERLESIM' },
+  YOL: { code: 'TEL.YOL', severity: 'warning', title: t('Uç bir kablo kanalına ulaşamıyor ya da kanallar arasında yol yok'), fix: t('Uca yakın kanal ekleyin, maxReach değerini büyütün ya da cihazı kanala yaklaştırın'), fixCmd: 'SANALKABLO' },
+  UC: { code: 'TEL.UC', severity: 'warning', title: t('Bir uca ikiden çok tel bağlanıyor (ikiz yüksük en çok iki tel alır)'), fix: t('Ara klemens, köprü tarağı ya da dağıtım bloğu kullanın; ya da bağlantıyı zincirleyin'), fixCmd: 'SANALKABLO' },
+  YERSIZ: { code: 'TEL.YERSIZ', severity: 'info', title: t('Şema bağlantısının cihazı pano yerleşiminde yok'), fix: t('Cihazı pano yerleşimine ekleyin (PANOYERLESIM → ek cihaz) ya da DT\'yi eşleyin'), fixCmd: 'PANOYERLESIM' },
 };
 
 /** DIN 46228-4 yalıtımlı yüksük: kesit (mm²) → [renk (DIN renk kodu), tipik kovan boyu mm] — tipik değerler, üretici verisiyle doğrulayın */
 export const FERRULES = {
-  0.5: ['beyaz', 8], 0.75: ['gri', 8], 1: ['kırmızı', 8], 1.5: ['siyah', 8], 2.5: ['mavi', 8], 4: ['gri', 10], 6: ['sarı', 12],
-  10: ['kırmızı', 12], 16: ['mavi', 12], 25: ['sarı', 16], 35: ['kırmızı', 16], 50: ['mavi', 20],
+  0.5: [N_('beyaz'), 8], 0.75: [N_('gri'), 8], 1: [N_('kırmızı'), 8], 1.5: [N_('siyah'), 8], 2.5: [N_('mavi'), 8], 4: [N_('gri'), 10], 6: [N_('sarı'), 12],
+  10: [N_('kırmızı'), 12], 16: [N_('mavi'), 12], 25: [N_('sarı'), 16], 35: [N_('kırmızı'), 16], 50: [N_('mavi'), 20],
 };
 /** Renk kodu → ACI (kaplama çizimi; siyah koyu zeminde görünsün diye gri) */
 export const ACI = { BK: 8, BN: 34, RD: 1, OG: 30, YE: 2, GN: 3, BU: 5, VT: 6, GY: 9, WH: 7, PK: 221, TQ: 4, GNYE: 92 };
-const COLOR_TR = { BK: 'siyah', BN: 'kahverengi', RD: 'kırmızı', OG: 'turuncu', YE: 'sarı', GN: 'yeşil', BU: 'mavi', VT: 'mor', GY: 'gri', WH: 'beyaz', PK: 'pembe', TQ: 'turkuaz', GNYE: 'yeşil-sarı' };
+// Türkçe renk adları veri olarak kalır (N_ ile işaretli); gösterimde/çıktıda tOut ile çevrilir
+const COLOR_TR = { BK: N_('siyah'), BN: N_('kahverengi'), RD: N_('kırmızı'), OG: N_('turuncu'), YE: N_('sarı'), GN: N_('yeşil'), BU: N_('mavi'), VT: N_('mor'), GY: N_('gri'), WH: N_('beyaz'), PK: N_('pembe'), TQ: N_('turkuaz'), GNYE: N_('yeşil-sarı') };
 
 const EPS = 1e-6;
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const r1 = (v) => Math.round(v * 10) / 10;
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Ayarları doğrular ve tamamlar (bilinmeyen alanlar atılır) */
 export function normalizeSettings(o = {}) {
@@ -296,7 +298,7 @@ export function wireColor(potType, given = '', s = DEFAULTS) {
   if (t === 'DCP' || t === 'DCM') return { code: 'BU', src: REFS.color };
   return { code: s.controlColor || 'RD', src: REFS.color };
 }
-export const colorName = (code) => COLOR_TR[code] || String(code || '').toLowerCase();
+export const colorName = (code) => (COLOR_TR[code] ? tOut(COLOR_TR[code]) : String(code || '').toLowerCase());
 
 /**
  * Kesit: şema değeri; yoksa güç potansiyelinde — tel besleme cihazının (ana şalter, feed iletkenli) çıkış ucuyla aynı
@@ -310,11 +312,11 @@ export function wireSection(potType, given, deviceS, s = DEFAULTS, { feedS = nul
   if (power) {
     const d = num(deviceS);
     const f = num(feedS);
-    if (isFinite(f) && f > 0) return { cs: Math.max(f, isFinite(d) && d > 0 ? d : 0), src: 'besleme kesiti (dağıtım)' };
-    if (isFinite(d) && d > 0) return { cs: d, src: 'devre kesiti' };
-    return { cs: s.powerCs, src: 'varsayılan (güç)' };
+    if (isFinite(f) && f > 0) return { cs: Math.max(f, isFinite(d) && d > 0 ? d : 0), src: tOut('besleme kesiti (dağıtım)') };
+    if (isFinite(d) && d > 0) return { cs: d, src: tOut('devre kesiti') };
+    return { cs: s.powerCs, src: tOut('varsayılan (güç)') };
   }
-  return { cs: s.controlCs, src: 'varsayılan (kumanda)' };
+  return { cs: s.controlCs, src: tOut('varsayılan (kumanda)') };
 }
 
 /**
@@ -324,17 +326,17 @@ export function wireSection(potType, given, deviceS, s = DEFAULTS, { feedS = nul
 export function ferruleFor(cs, { conductor = 'esnek', lugFrom = 25, twin = false, n = null } = {}) {
   const S = num(cs, 1.5);
   const cnt = Number.isFinite(+n) && +n > 0 ? Math.floor(+n) : twin ? 2 : 1;
-  if (S >= num(lugFrom, 25) - EPS) return { end: 'pabuç', ferrule: '', strip: null, note: 'Sıkıştırmalı kablo pabucu (cıvatalı bağlantı)' };
-  if (conductor === 'tek') return { end: 'çıplak', ferrule: '', strip: S <= 2.5 ? 10 : 12, note: 'Tek telli iletken: yüksüksüz' };
+  if (S >= num(lugFrom, 25) - EPS) return { end: tOut('pabuç'), ferrule: '', strip: null, note: tOut('Sıkıştırmalı kablo pabucu (cıvatalı bağlantı)') };
+  if (conductor === 'tek') return { end: tOut('çıplak'), ferrule: '', strip: S <= 2.5 ? 10 : 12, note: tOut('Tek telli iletken: yüksüksüz') };
   if (cnt > 2) {
-    return { end: `uygun değil (${cnt} tel)`, ferrule: '', strip: null, over: true, n: cnt, note: `Bir uca ${cnt} tel: ikiz yüksük en çok iki tel alır — ara klemens / köprü / dağıtım bloğu gerekir` };
+    return { end: tOut('uygun değil ({cnt} tel)', { cnt }), ferrule: '', strip: null, over: true, n: cnt, note: tOut('Bir uca {cnt} tel: ikiz yüksük en çok iki tel alır — ara klemens / köprü / dağıtım bloğu gerekir', { cnt }) };
   }
   twin = cnt === 2;
   const keys = Object.keys(FERRULES).map(Number).sort((a, b) => a - b);
   const k = keys.find((x) => x >= S - EPS) ?? keys[keys.length - 1];
   const [col, len] = FERRULES[k];
   const sz = String(k).replace('.', ',');
-  return { end: twin ? 'ikiz yüksük' : 'yüksük', ferrule: `${twin ? '2×' : ''}${sz} mm² / ${len} mm (${col})`, strip: len + (twin ? 1 : 0), note: REFS.ferrule };
+  return { end: twin ? tOut('ikiz yüksük') : tOut('yüksük'), ferrule: `${twin ? '2×' : ''}${sz} mm² / ${len} mm (${tOut(col)})`, strip: len + (twin ? 1 : 0), note: REFS.ferrule };
 }
 
 // ---------------------------------------------------------------- pano modeli ve uç çözümleme
@@ -438,7 +440,7 @@ export function endLabel(e) {
   const ref = e?.ref || `${e?.tag ?? "?"}:${e?.pin ?? "?"}`;
   if (e?.term == null || e.term === "") return ref;
   const sd = pinSide(e.pin);
-  return sd ? `${ref} (${sd === "b" ? "alt" : "üst"})` : `${ref} (${e.pin})`;
+  return sd ? `${ref} (${sd === "b" ? tOut("alt") : tOut("üst")})` : `${ref} (${e.pin})`;
 }
 
 // ---------------------------------------------------------------- tüm bağlantıların güzergâhı
@@ -468,7 +470,7 @@ export function routeAll(M, conns, settings = {}) {
       external.push({ conn: c, missing: ref, field: !!(present?.term) });
       // klemens ucu → pano dışı cihaz: saha kablosudur (pano içi tel değil), bulgu üretilmez
       if (present?.term) continue;
-      F(CODES.YERSIZ, `${ref}: cihaz pano yerleşiminde yok — ${c.key || ref} teli yönlendirilmedi`, { key: c.key || `#${i}`, data: { conn: c.key || null, missing: ref } });
+      F(CODES.YERSIZ, t('{ref}: cihaz pano yerleşiminde yok — {key} teli yönlendirilmedi', { ref, key: c.key || ref }), { key: c.key || `#${i}`, data: { conn: c.key || null, missing: ref } });
       continue;
     }
     jobs.push({ c, a, b, i });
@@ -515,8 +517,8 @@ export function routeAll(M, conns, settings = {}) {
     const fromRef = endLabel(c.from), toRef = endLabel(c.to);
     const R = shortestRoute(G, A, B, s, { jumper });
     if (!R) {
-      const which = !A.acc.length && !B.acc.length ? `${fromRef} ve ${toRef}` : !A.acc.length ? fromRef : !B.acc.length ? toRef : null;
-      F(CODES.YOL, which ? `${which}: uç bir kablo kanalına ulaşamıyor (erişim ≤ ${fmt(s.maxReach, 0)} mm)` : `${fromRef} → ${toRef}: kanallar arasında yol yok`, { key: c.key || `#${j.i}`, data: { conn: c.key || null } });
+      const which = !A.acc.length && !B.acc.length ? t('{fromRef} ve {toRef}', { fromRef, toRef }) : !A.acc.length ? fromRef : !B.acc.length ? toRef : null;
+      F(CODES.YOL, which ? t('{which}: uç bir kablo kanalına ulaşamıyor (erişim ≤ {maxReach} mm)', { which, maxReach: fmt(s.maxReach, 0) }) : t('{fromRef} → {toRef}: kanallar arasında yol yok', { fromRef, toRef }), { key: c.key || `#${j.i}`, data: { conn: c.key || null } });
       skipped.push({ conn: c, reason: which ? 'erişim' : 'yol' });
       continue;
     }
@@ -550,7 +552,7 @@ export function routeAll(M, conns, settings = {}) {
       const pk = pinKey(r);
       if (!f.over || overPins.has(pk)) continue;
       overPins.add(pk);
-      findings.push({ code: CODES.UC.code, severity: CODES.UC.severity, message: `${ref}: uca ${f.n} tel bağlanıyor — ikiz yüksük en çok iki tel alır`, fix: CODES.UC.fix, fixCmd: CODES.UC.fixCmd, clause: REFS.ferrule, key: `uc|${pk}`, data: { pin: ref, n: f.n } });
+      findings.push({ code: CODES.UC.code, severity: CODES.UC.severity, message: t('{ref}: uca {n} tel bağlanıyor — ikiz yüksük en çok iki tel alır', { ref, n: f.n }), fix: CODES.UC.fix, fixCmd: CODES.UC.fixCmd, clause: REFS.ferrule, key: `uc|${pk}`, data: { pin: ref, n: f.n } });
     }
     wires.push({
       key: c.key || `${fromRef}→${toRef}`, no: c.no || '', derived: !!c.derived, kind: R.kind,
@@ -572,10 +574,10 @@ export function routeAll(M, conns, settings = {}) {
 // ---------------------------------------------------------------- tel listesi (rapor kaynağı "wirelist")
 
 export const WIRELIST_FIELDS = [
-  ['panel', 'Pano'], ['no', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef'], ['length', 'Boy (mm)'], ['cs', 'Kesit (mm²)'], ['color', 'Renk'],
-  ['colorName', 'Renk adı'], ['endFrom', 'Uç tipi (kaynak)'], ['ferruleFrom', 'Yüksük (kaynak)'], ['stripFrom', 'Soyma (kaynak) mm'],
-  ['endTo', 'Uç tipi (hedef)'], ['ferruleTo', 'Yüksük (hedef)'], ['stripTo', 'Soyma (hedef) mm'], ['route', 'Güzergâh'], ['potential', 'Potansiyel'],
-  ['bends', 'Kıvrım'], ['note', 'Not'],
+  ['panel', t('Pano')], ['no', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')], ['length', t('Boy (mm)')], ['cs', t('Kesit (mm²)')], ['color', t('Renk')],
+  ['colorName', t('Renk adı')], ['endFrom', t('Uç tipi (kaynak)')], ['ferruleFrom', t('Yüksük (kaynak)')], ['stripFrom', t('Soyma (kaynak) mm')],
+  ['endTo', t('Uç tipi (hedef)')], ['ferruleTo', t('Yüksük (hedef)')], ['stripTo', t('Soyma (hedef) mm')], ['route', t('Güzergâh')], ['potential', t('Potansiyel')],
+  ['bends', t('Kıvrım')], ['note', t('Not')],
 ].map(([key, label]) => ({ key, label }));
 
 /** Güzergâh sonucu → tel listesi satırları */
@@ -584,8 +586,8 @@ export function wireListRows(result, { panel = '' } = {}) {
     panel, no: w.no, from: w.from.ref, to: w.to.ref, length: w.length, cs: w.cs, color: w.color, colorName: colorName(w.color),
     endFrom: w.from.ferrule.end, ferruleFrom: w.from.ferrule.ferrule, stripFrom: w.from.ferrule.strip ?? '',
     endTo: w.to.ferrule.end, ferruleTo: w.to.ferrule.ferrule, stripTo: w.to.ferrule.strip ?? '',
-    route: w.kind === 'ray' ? 'ray kenarı' : w.ducts.join(' → '), potential: w.potential, bends: w.parts.bends,
-    note: [w.derived ? 'bağlantı sırası otomatik' : '', w.csSrc !== 'şema' ? `kesit: ${w.csSrc}` : '', w.from.src === 'kural' || w.to.src === 'kural' ? 'uç konumu kuraldan' : ''].filter(Boolean).join('; '),
+    route: w.kind === 'ray' ? tOut('ray kenarı') : w.ducts.join(' → '), potential: w.potential, bends: w.parts.bends,
+    note: [w.derived ? tOut('bağlantı sırası otomatik') : '', w.csSrc !== 'şema' ? tOut('kesit: {src}', { src: w.csSrc }) : '', w.from.src === 'kural' || w.to.src === 'kural' ? tOut('uç konumu kuraldan') : ''].filter(Boolean).join('; '),
     key: w.key,
   }));
 }
@@ -641,8 +643,8 @@ export const isOverlay = (e, panel = null) => !!(e && e._vwire && typeof e._vwir
 export function summaryText(result) {
   const S = result?.summary;
   if (!S) return [];
-  const out = [`${S.count} tel, toplam ${fmt(S.total / 1000, 2)} m${S.skipped ? `; ${S.skipped} tel yönlendirilemedi (TEL.YOL)` : ''}${S.external ? `; ${S.external} bağlantı pano dışı cihaza (TEL.YERSIZ)` : ''}`];
-  for (const g of S.bySection) out.push(`${fmt(g.cs, 2)} mm² ${colorName(g.color)}: ${g.n} tel, ${fmt(g.length / 1000, 2)} m`);
+  const out = [tn('{n} tel, toplam {total} m{skipped}{external}', S.count, { total: fmt(S.total / 1000, 2), skipped: S.skipped ? tn('; {n} tel yönlendirilemedi (TEL.YOL)', S.skipped) : '', external: S.external ? tn('; {n} bağlantı pano dışı cihaza (TEL.YERSIZ)', S.external) : '' })];
+  for (const g of S.bySection) out.push(tn('{cs} mm² {color}: {n} tel, {length} m', g.n, { cs: fmt(g.cs, 2), color: colorName(g.color), length: fmt(g.length / 1000, 2) }));
   return out;
 }
 

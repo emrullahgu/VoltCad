@@ -10,6 +10,7 @@
 // sRGB'de doğrusal enterpolasyonla elde edilir; "gri" ve "gökkuşağı" genel amaçlıdır. Gökkuşağı algısal olarak düzgün
 // değildir; renk körlüğüne duyarlı sunumda viridis / cividis önerilir.
 import { zlibSync, deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 // ------------------------------------------------------------------ paletler
 
@@ -22,7 +23,7 @@ export const PALETTES = {
   gri: ['#101010', '#f0f0f0'].map(hex3),
   gokkusagi: ['#2c00c8', '#0050ff', '#00b4ff', '#00d28c', '#64e600', '#e6e600', '#ffa000', '#ff3c00', '#d20000'].map(hex3),
 };
-export const PALETTE_LABELS = { viridis: 'Viridis (algısal düzgün)', cividis: 'Cividis (renk körlüğüne uygun)', inferno: 'Inferno', gri: 'Gri tonlama', gokkusagi: 'Gökkuşağı (klasik)' };
+export const PALETTE_LABELS = { viridis: t('Viridis (algısal düzgün)'), cividis: t('Cividis (renk körlüğüne uygun)'), inferno: 'Inferno', gri: t('Gri tonlama'), gokkusagi: t('Gökkuşağı (klasik)') };
 
 /** Palette t ∈ [0,1] → [r, g, b] (0…255 tam sayı) */
 export function colorAt(palette, t) {
@@ -62,13 +63,13 @@ export function makeScale(o = {}) {
   // Ters girilmiş sınırlar (alt ≥ üst) sessizce [min, min+1]'e daraltılmaz: alt < üst ise yer değiştirilir, eşitse
   // aralık genişletilir; her iki durumda S.note kullanıcıya gösterilecek uyarıyı taşır.
   let note = '';
-  if (max < min && (mode !== 'log' || max > 0)) { [min, max] = [max, min]; note = 'Ölçek alt sınırı üst sınırdan büyük girildi — sınırlar yer değiştirildi'; }
-  if (!(max > min)) { max = min + (mode === 'log' ? min : 1); note = note || 'Ölçek alt ve üst sınırı eşit — aralık genişletildi'; }
+  if (max < min && (mode !== 'log' || max > 0)) { [min, max] = [max, min]; note = t('Ölçek alt sınırı üst sınırdan büyük girildi — sınırlar yer değiştirildi'); }
+  if (!(max > min)) { max = min + (mode === 'log' ? min : 1); note = note || t('Ölçek alt ve üst sınırı eşit — aralık genişletildi'); }
   const levels = Array.isArray(o.levels) ? [...new Set(o.levels.map(Number).filter(Number.isFinite))].sort((a, b) => a - b) : null;
   const steps = levels?.length ? levels.length + 1 : Math.max(0, Math.round(+o.steps || 0));
   const palette = o.palette || 'viridis';
   const lmin = mode === 'log' ? Math.log(min) : 0, lspan = mode === 'log' ? Math.log(max) - lmin : 0;
-  const t = (v) => {
+  const toT = (v) => {
     if (!Number.isFinite(v)) return NaN;
     const r = mode === 'log' ? (v > 0 ? (Math.log(v) - lmin) / lspan : 0) : (v - min) / (max - min);
     return Math.min(1, Math.max(0, r));
@@ -78,17 +79,17 @@ export function makeScale(o = {}) {
     if (!Number.isFinite(v)) return -1;
     if (levels?.length) { let b = 0; while (b < levels.length && v >= levels[b]) b++; return b; }
     if (!steps) return -1;
-    return Math.min(steps - 1, Math.floor(t(v) * steps));
+    return Math.min(steps - 1, Math.floor(toT(v) * steps));
   };
   const bandT = (b) => (steps > 1 ? (b + 0.5) / steps : 0.5);
   const quant = Math.max(2, Math.round(+o.quant || 64));
   const S = {
     min, max, mode, steps, levels, palette, quant, note,
-    t, band, bandT,
+    t: toT, band, bandT,
     /** gösterilecek renk [r,g,b] */
-    color(v) { const b = band(v); return colorAt(palette, b >= 0 ? bandT(b) : t(v)); },
+    color(v) { const b = band(v); return colorAt(palette, b >= 0 ? bandT(b) : toT(v)); },
     /** 2B hücre anahtarı: kademeli gösterimde bant, süreklide quant kademesi (aynı anahtar = aynı renk) */
-    key(v) { const b = band(v); return b >= 0 ? b : Math.min(quant - 1, Math.floor(t(v) * quant)); },
+    key(v) { const b = band(v); return b >= 0 ? b : Math.min(quant - 1, Math.floor(toT(v) * quant)); },
     keyColor(k) { return colorAt(palette, steps ? bandT(k) : (k + 0.5) / quant); },
     /** t (0…1) → değer (ters eşleme) */
     value(tt) { return mode === 'log' ? Math.exp(lmin + tt * lspan) : min + tt * (max - min); },
@@ -144,12 +145,15 @@ export function legendBands(S, n = 48) {
   return out;
 }
 
-/** Lejant/etiket sayı biçimi: ≥ 100 tam sayı, ≥ 10 bir ondalık atılır, küçüklerde 2 anlamlı basamak; ondalık ayırıcı virgül */
-export function fmtVal(v) {
+/**
+ * Lejant/etiket sayı biçimi: ≥ 100 tam sayı, ≥ 10 bir ondalık atılır, küçüklerde 2 anlamlı basamak.
+ * Ondalık ayırıcı: varsayılan belgenin çıktı dili (lejant, izolüks etiketi, rapor); arayüz metni için { ui: true }.
+ */
+export function fmtVal(v, { ui = false } = {}) {
   if (!Number.isFinite(v)) return '—';
   const a = Math.abs(v);
   const s = a >= 9.95 ? String(Math.round(v)) : a >= 0.995 ? v.toFixed(1) : a === 0 ? '0' : v.toPrecision(2);
-  return s.replace('.', ',');
+  return s.replace('.', ui ? decimalSep() : decimalSep(getOutLang()));
 }
 
 // ------------------------------------------------------------------ 2B: SOLID hücreleri + lejant
@@ -317,7 +321,7 @@ export function fromBase64(s) {
  * Raster IMAGE nesnesi (altlık resim biçiminde: _src veri URL'si). Yalnız .vcad'de saklanır (DXF'e resim gömülmez).
  * Konum: alanın sol alt hücre köşesi; uPixel / vPixel piksel boyutu (çizim birimi).
  */
-export function falseColorImage(field, S, { layer = 'E-AYD-RENK', k = 4, opacity = 0.75, name = 'sahte renk' } = {}) {
+export function falseColorImage(field, S, { layer = 'E-AYD-RENK', k = 4, opacity = 0.75, name = tOut('sahte renk') } = {}) {
   const r = rasterRGBA(field, S, { k });
   const src = 'data:image/png;base64,' + toBase64(encodePng(r.w, r.h, r.data));
   const px = field.sx / r.k, py = field.sy / r.k;
@@ -423,10 +427,10 @@ export function packField(field) {
 }
 /** packField tersi */
 export function unpackField(o) {
-  if (!o || !(o.nx > 0 && o.ny > 0) || typeof o.v !== 'string') throw new Error('Saklanan hesap alanı geçersiz');
+  if (!o || !(o.nx > 0 && o.ny > 0) || typeof o.v !== 'string') throw new Error(t('Saklanan hesap alanı geçersiz'));
   const raw = inflateSync(fromBase64(o.v));
   const n = o.nx * o.ny;
-  if (raw.length !== n * 4) throw new Error('Saklanan hesap alanı boyutu tutarsız');
+  if (raw.length !== n * 4) throw new Error(t('Saklanan hesap alanı boyutu tutarsız'));
   const f32 = new Float32Array(raw.slice().buffer, 0, n); // kopya: hizalama güvencesi
   const values = new Float64Array(n), mask = new Uint8Array(n);
   for (let i = 0; i < n; i++) { values[i] = f32[i]; mask[i] = Number.isFinite(f32[i]) ? 1 : 0; }

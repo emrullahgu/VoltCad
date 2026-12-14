@@ -10,41 +10,43 @@ import { strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
 import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
+import { t } from './i18n.js';
 
 const headKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 
 /**
  * Eşlenebilir alanlar. path: kayıttaki yer; type: str | num | int | list | kind | etim | tags.
+ * head: CSV başlığı ve içe aktarma eşleme anahtarı — SABİT Türkçe (dilden bağımsız gidiş-dönüş); label: arayüz etiketi (t).
  * alias: katlanmış, yalnız harf/rakam başlık anahtarları; "anahtar*1000" biçimi değeri çarpar (ör. "pkkw*1000" → W).
  */
 export const TARGET_FIELDS = [
-  { key: 'id', head: 'Kimlik', path: 'id', type: 'str', alias: ['id', 'kimlik', 'katalogkimligi', 'catalogid', 'katalogid'] },
-  { key: 'kind', head: 'Tür', path: 'kind', type: 'kind', alias: ['tur', 'kind', 'cihazturu', 'urunturu', 'kategori', 'category', 'producttype'] },
-  { key: 'manufacturer', head: 'Üretici', path: 'manufacturer', type: 'str', alias: ['uretici', 'marka', 'manufacturer', 'manufacturername', 'brand', 'maker', 'hersteller', 'firma'] },
-  { key: 'partNo', head: 'Parça no', path: 'partNo', type: 'str', alias: ['parcano', 'urunkodu', 'partno', 'partnumber', 'articleno', 'articlenumber', 'artikelnummer', 'referans', 'model', 'tipkodu', 'malzemekodu', 'stokkodu', 'mpn', 'manufacturerproductnumber', 'manufacturerpid'] },
-  { key: 'description', head: 'Açıklama', path: 'description', type: 'str', alias: ['aciklama', 'tanim', 'urunadi', 'description', 'name', 'ad', 'adi', 'bezeichnung', 'urun', 'kisaaciklama'] },
-  { key: 'series', head: 'Seri / tip', path: 'series', type: 'str', alias: ['seri', 'series', 'kablotipi', 'cabletype', 'tipadi', 'serie'] },
-  { key: 'etim', head: 'ETIM sınıfı', path: 'classification.etim', type: 'etim', alias: ['etim', 'etimsinifi', 'etimsinif', 'etimclass', 'etimclasscode', 'etimkodu'] },
-  { key: 'etimVersion', head: 'ETIM sürümü', path: 'classification.etimVersion', type: 'str', alias: ['etimsurumu', 'etimsurum', 'etimversion', 'etimrelease'] },
+  { key: 'id', head: 'Kimlik', label: t('Kimlik'), path: 'id', type: 'str', alias: ['id', 'kimlik', 'katalogkimligi', 'catalogid', 'katalogid'] },
+  { key: 'kind', head: 'Tür', label: t('Tür'), path: 'kind', type: 'kind', alias: ['tur', 'kind', 'cihazturu', 'urunturu', 'kategori', 'category', 'producttype'] },
+  { key: 'manufacturer', head: 'Üretici', label: t('Üretici'), path: 'manufacturer', type: 'str', alias: ['uretici', 'marka', 'manufacturer', 'manufacturername', 'brand', 'maker', 'hersteller', 'firma'] },
+  { key: 'partNo', head: 'Parça no', label: t('Parça no'), path: 'partNo', type: 'str', alias: ['parcano', 'urunkodu', 'partno', 'partnumber', 'articleno', 'articlenumber', 'artikelnummer', 'referans', 'model', 'tipkodu', 'malzemekodu', 'stokkodu', 'mpn', 'manufacturerproductnumber', 'manufacturerpid'] },
+  { key: 'description', head: 'Açıklama', label: t('Açıklama'), path: 'description', type: 'str', alias: ['aciklama', 'tanim', 'urunadi', 'description', 'name', 'ad', 'adi', 'bezeichnung', 'urun', 'kisaaciklama'] },
+  { key: 'series', head: 'Seri / tip', label: t('Seri / tip'), path: 'series', type: 'str', alias: ['seri', 'series', 'kablotipi', 'cabletype', 'tipadi', 'serie'] },
+  { key: 'etim', head: 'ETIM sınıfı', label: t('ETIM sınıfı'), path: 'classification.etim', type: 'etim', alias: ['etim', 'etimsinifi', 'etimsinif', 'etimclass', 'etimclasscode', 'etimkodu'] },
+  { key: 'etimVersion', head: 'ETIM sürümü', label: t('ETIM sürümü'), path: 'classification.etimVersion', type: 'str', alias: ['etimsurumu', 'etimsurum', 'etimversion', 'etimrelease'] },
   { key: 'eclass', head: 'ECLASS', path: 'classification.eclass', type: 'str', alias: ['eclass', 'eclasskodu', 'eclasscode'] },
   { key: 'In', head: 'In [A]', path: 'electrical.In', type: 'list', alias: ['in', 'ina', 'anmaakimi', 'anmaakimia', 'ratedcurrent', 'akim', 'current', 'nennstrom'] },
-  { key: 'poles', head: 'Kutup', path: 'electrical.poles', type: 'int', alias: ['kutup', 'kutupsayisi', 'poles', 'pole', 'polzahl', 'p'] },
-  { key: 'curve', head: 'Eğri', path: 'trip.params.curve', type: 'str', alias: ['egri', 'karakteristik', 'curve', 'characteristic', 'kurve', 'acmaegrisi'] },
+  { key: 'poles', head: 'Kutup', label: t('Kutup'), path: 'electrical.poles', type: 'int', alias: ['kutup', 'kutupsayisi', 'poles', 'pole', 'polzahl', 'p'] },
+  { key: 'curve', head: 'Eğri', label: t('Eğri'), path: 'trip.params.curve', type: 'str', alias: ['egri', 'karakteristik', 'curve', 'characteristic', 'kurve', 'acmaegrisi'] },
   { key: 'Ue', head: 'Ue [V]', path: 'electrical.Ue', type: 'num', alias: ['ue', 'uev', 'gerilim', 'anmagerilimi', 'ratedvoltage', 'voltage', 'calismagerilimi'] },
   { key: 'f', head: 'f [Hz]', path: 'electrical.f', type: 'num', alias: ['f', 'fhz', 'frekans', 'frequency'] },
   { key: 'Icn_kA', head: 'Icn [kA]', path: 'electrical.Icn_kA', type: 'num', alias: ['icn', 'icnka', 'kesmekapasitesi', 'breakingcapacity', 'kesmekapasitesika'] },
   { key: 'Icu_kA', head: 'Icu [kA]', path: 'electrical.Icu_kA', type: 'num', alias: ['icu', 'icuka'] },
   { key: 'Ics_kA', head: 'Ics [kA]', path: 'electrical.Ics_kA', type: 'num', alias: ['ics', 'icska'] },
   { key: 'IdN_mA', head: 'IΔn [mA]', path: 'electrical.IdN_mA', type: 'list', alias: ['inma', 'idn', 'idnma', 'kacakakim', 'kacakakimma', 'residualcurrent', 'ratedresidualcurrent'] },
-  { key: 'rcdType', head: 'KAK tipi', path: 'electrical.rcdType', type: 'str', alias: ['kaktipi', 'rcdtipi', 'rcdtype', 'kacakakimtipi', 'residualcurrenttype'] },
-  { key: 'std', head: 'Standart', path: 'electrical.std', type: 'str', alias: ['standart', 'standard', 'norm'] },
-  { key: 'S_mm2', head: 'Kesit [mm²]', path: 'electrical.S_mm2', type: 'num', alias: ['kesit', 'kesitmm2', 'smm2', 'crosssection', 'section', 'querschnitt', 's'] },
-  { key: 'cores', head: 'Damar', path: 'electrical.cores', type: 'list', alias: ['damar', 'damarsayisi', 'cores', 'adern', 'adersayisi', 'numberofcores'] },
-  { key: 'mat', head: 'İletken', path: 'electrical.mat', type: 'str', alias: ['iletken', 'malzeme', 'iletkenmalzemesi', 'material', 'conductor', 'leiter'] },
+  { key: 'rcdType', head: 'KAK tipi', label: t('KAK tipi'), path: 'electrical.rcdType', type: 'str', alias: ['kaktipi', 'rcdtipi', 'rcdtype', 'kacakakimtipi', 'residualcurrenttype'] },
+  { key: 'std', head: 'Standart', label: t('Standart'), path: 'electrical.std', type: 'str', alias: ['standart', 'standard', 'norm'] },
+  { key: 'S_mm2', head: 'Kesit [mm²]', label: t('Kesit [mm²]'), path: 'electrical.S_mm2', type: 'num', alias: ['kesit', 'kesitmm2', 'smm2', 'crosssection', 'section', 'querschnitt', 's'] },
+  { key: 'cores', head: 'Damar', label: t('Damar'), path: 'electrical.cores', type: 'list', alias: ['damar', 'damarsayisi', 'cores', 'adern', 'adersayisi', 'numberofcores'] },
+  { key: 'mat', head: 'İletken', label: t('İletken'), path: 'electrical.mat', type: 'str', alias: ['iletken', 'malzeme', 'iletkenmalzemesi', 'material', 'conductor', 'leiter'] },
   { key: 'U0U', head: 'U0/U', path: 'electrical.U0U', type: 'str', alias: ['u0u', 'kablogerilimi', 'anmagerilimiu0u', 'ratedvoltageu0u'] },
-  { key: 'conductorClass', head: 'İletken sınıfı', path: 'electrical.conductorClass', type: 'int', alias: ['iletkensinifi', 'conductorclass', 'sinif'] },
+  { key: 'conductorClass', head: 'İletken sınıfı', label: t('İletken sınıfı'), path: 'electrical.conductorClass', type: 'int', alias: ['iletkensinifi', 'conductorclass', 'sinif'] },
   { key: 'Tmax_C', head: 'θmax [°C]', path: 'electrical.Tmax_C', type: 'num', alias: ['tmax', 'tmaxc', 'maxsicaklik', 'iletkensicakligi', 'maxconductortemperature'] },
-  { key: 'insulation', head: 'Yalıtım', path: 'electrical.insulation', type: 'str', alias: ['yalitim', 'izolasyon', 'insulation', 'isolierung'] },
+  { key: 'insulation', head: 'Yalıtım', label: t('Yalıtım'), path: 'electrical.insulation', type: 'str', alias: ['yalitim', 'izolasyon', 'insulation', 'isolierung'] },
   { key: 'R20', head: 'R20 [Ω/km]', path: 'electrical.R20_ohm_km', type: 'num', alias: ['r20', 'r20ohmkm', 'direnc', 'direncohmkm', 'resistance', 'rdc', 'dcresistance'] },
   { key: 'X', head: 'X [Ω/km]', path: 'electrical.X_ohm_km', type: 'num', alias: ['x', 'xohmkm', 'reaktans', 'reactance'] },
   { key: 'Sr_kVA', head: 'Sr [kVA]', path: 'electrical.Sr_kVA', type: 'num', alias: ['sr', 'srkva', 'sn', 'snkva', 'kva', 'anmagucu', 'anmagucukva', 'ratedpower'] },
@@ -52,26 +54,27 @@ export const TARGET_FIELDS = [
   { key: 'Pk_W', head: 'Pk [W]', path: 'electrical.Pk_W', type: 'num', alias: ['pk', 'pkw', 'yukkaybi', 'yukkaybiw', 'bakirkaybi', 'loadloss', 'pkkw*1000', 'yukkaybikw*1000'] },
   { key: 'P0_W', head: 'P0 [W]', path: 'electrical.P0_W', type: 'num', alias: ['p0', 'p0w', 'bostakaybi', 'bostakayip', 'demirkaybi', 'noloadloss', 'p0kw*1000'] },
   { key: 'P_W', head: 'P [W]', path: 'electrical.P_W', type: 'num', alias: ['pw', 'guc', 'gucw', 'elektrikselguc', 'power', 'leistung', 'guckw*1000'] },
-  { key: 'Ur_lv_V', head: 'AG gerilimi [V]', path: 'electrical.Ur_lv_V', type: 'num', alias: ['aggerilimi', 'aggerilimiv', 'sekondergerilim', 'lvvoltage', 'urag'] },
-  { key: 'Ur_hv_kV', head: 'OG gerilimi [kV]', path: 'electrical.Ur_hv_kV', type: 'num', alias: ['oggerilimi', 'oggerilimikv', 'primergerilim', 'hvvoltage', 'urog'] },
-  { key: 'cooling', head: 'Soğutma', path: 'electrical.cooling', type: 'str', alias: ['sogutma', 'cooling'] },
-  { key: 'vector', head: 'Bağlantı grubu', path: 'electrical.vector', type: 'str', alias: ['baglantigrubu', 'vectorgroup', 'vector'] },
-  { key: 'Pv', head: 'Pv [W/kutup]', path: 'losses.Pv_W_per_pole_at_In', type: 'num', alias: ['pv', 'pvw', 'pvwkutup', 'kayip', 'kayipw', 'gucKaybi', 'powerloss', 'verlustleistung'].map(headKey) },
-  { key: 'W', head: 'Genişlik [mm]', path: 'mech.W', type: 'num', alias: ['genislik', 'genislikmm', 'width', 'breite', 'w'] },
-  { key: 'H', head: 'Yükseklik [mm]', path: 'mech.H', type: 'num', alias: ['yukseklik', 'yukseklikmm', 'height', 'hohe', 'h'] },
-  { key: 'D', head: 'Derinlik [mm]', path: 'mech.D', type: 'num', alias: ['derinlik', 'derinlikmm', 'depth', 'tiefe', 'd'] },
-  { key: 'modules', head: 'Modül', path: 'mech.module.count', type: 'num', alias: ['modul', 'modulsayisi', 'modules', 'te', 'teilungseinheit'] },
-  { key: 'weight', head: 'Ağırlık [kg]', path: 'mech.weight_kg', type: 'num', alias: ['agirlik', 'agirlikkg', 'weight', 'gewicht'] },
-  { key: 'orderNo', head: 'Sipariş no', path: 'commercial.orderNo', type: 'str', alias: ['siparisno', 'sipariskodu', 'orderno', 'ordernumber', 'bestellnummer', 'supplieritemnumber', 'supplierpid'] },
+  { key: 'Ur_lv_V', head: 'AG gerilimi [V]', label: t('AG gerilimi [V]'), path: 'electrical.Ur_lv_V', type: 'num', alias: ['aggerilimi', 'aggerilimiv', 'sekondergerilim', 'lvvoltage', 'urag'] },
+  { key: 'Ur_hv_kV', head: 'OG gerilimi [kV]', label: t('OG gerilimi [kV]'), path: 'electrical.Ur_hv_kV', type: 'num', alias: ['oggerilimi', 'oggerilimikv', 'primergerilim', 'hvvoltage', 'urog'] },
+  { key: 'cooling', head: 'Soğutma', label: t('Soğutma'), path: 'electrical.cooling', type: 'str', alias: ['sogutma', 'cooling'] },
+  { key: 'vector', head: 'Bağlantı grubu', label: t('Bağlantı grubu'), path: 'electrical.vector', type: 'str', alias: ['baglantigrubu', 'vectorgroup', 'vector'] },
+  { key: 'Pv', head: 'Pv [W/kutup]', label: t('Pv [W/kutup]'), path: 'losses.Pv_W_per_pole_at_In', type: 'num', alias: ['pv', 'pvw', 'pvwkutup', 'kayip', 'kayipw', 'gucKaybi', 'powerloss', 'verlustleistung'].map(headKey) },
+  { key: 'W', head: 'Genişlik [mm]', label: t('Genişlik [mm]'), path: 'mech.W', type: 'num', alias: ['genislik', 'genislikmm', 'width', 'breite', 'w'] },
+  { key: 'H', head: 'Yükseklik [mm]', label: t('Yükseklik [mm]'), path: 'mech.H', type: 'num', alias: ['yukseklik', 'yukseklikmm', 'height', 'hohe', 'h'] },
+  { key: 'D', head: 'Derinlik [mm]', label: t('Derinlik [mm]'), path: 'mech.D', type: 'num', alias: ['derinlik', 'derinlikmm', 'depth', 'tiefe', 'd'] },
+  { key: 'modules', head: 'Modül', label: t('Modül'), path: 'mech.module.count', type: 'num', alias: ['modul', 'modulsayisi', 'modules', 'te', 'teilungseinheit'] },
+  { key: 'weight', head: 'Ağırlık [kg]', label: t('Ağırlık [kg]'), path: 'mech.weight_kg', type: 'num', alias: ['agirlik', 'agirlikkg', 'weight', 'gewicht'] },
+  { key: 'orderNo', head: 'Sipariş no', label: t('Sipariş no'), path: 'commercial.orderNo', type: 'str', alias: ['siparisno', 'sipariskodu', 'orderno', 'ordernumber', 'bestellnummer', 'supplieritemnumber', 'supplierpid'] },
   { key: 'gtin', head: 'GTIN', path: 'commercial.gtin', type: 'str', alias: ['gtin', 'ean', 'barkod', 'barcode'] },
-  { key: 'price', head: 'Fiyat', path: 'commercial.price', type: 'num', alias: ['fiyat', 'birimfiyat', 'listefiyati', 'price', 'listprice', 'netprice', 'preis'] },
-  { key: 'currency', head: 'Para birimi', path: 'commercial.currency', type: 'str', alias: ['parabirimi', 'doviz', 'currency', 'wahrung'] },
-  { key: 'poz_no', head: 'Poz no', path: 'commercial.poz_no', type: 'str', alias: ['poz', 'pozno'] },
-  { key: 'tags', head: 'Etiketler', path: 'tags', type: 'tags', alias: ['etiket', 'etiketler', 'tags', 'anahtarkelime'] },
-  { key: 'sourceRef', head: 'Kaynak', path: 'source.ref', type: 'str', alias: ['kaynak', 'dayanak', 'source', 'veri kaynagi'].map(headKey) },
-  { key: 'sourceLicense', head: 'Lisans', path: 'source.license', type: 'str', alias: ['lisans', 'license'] },
-  { key: 'sourceDate', head: 'Tarih', path: 'source.date', type: 'str', alias: ['tarih', 'date', 'veritarihi'] },
+  { key: 'price', head: 'Fiyat', label: t('Fiyat'), path: 'commercial.price', type: 'num', alias: ['fiyat', 'birimfiyat', 'listefiyati', 'price', 'listprice', 'netprice', 'preis'] },
+  { key: 'currency', head: 'Para birimi', label: t('Para birimi'), path: 'commercial.currency', type: 'str', alias: ['parabirimi', 'doviz', 'currency', 'wahrung'] },
+  { key: 'poz_no', head: 'Poz no', label: t('Poz no'), path: 'commercial.poz_no', type: 'str', alias: ['poz', 'pozno'] },
+  { key: 'tags', head: 'Etiketler', label: t('Etiketler'), path: 'tags', type: 'tags', alias: ['etiket', 'etiketler', 'tags', 'anahtarkelime'] },
+  { key: 'sourceRef', head: 'Kaynak', label: t('Kaynak'), path: 'source.ref', type: 'str', alias: ['kaynak', 'dayanak', 'source', 'veri kaynagi'].map(headKey) },
+  { key: 'sourceLicense', head: 'Lisans', label: t('Lisans'), path: 'source.license', type: 'str', alias: ['lisans', 'license'] },
+  { key: 'sourceDate', head: 'Tarih', label: t('Tarih'), path: 'source.date', type: 'str', alias: ['tarih', 'date', 'veritarihi'] },
 ];
+for (const f of TARGET_FIELDS) f.label ??= f.head;
 export const FIELD = Object.fromEntries(TARGET_FIELDS.map((f) => [f.key, f]));
 
 const ALIAS = (() => {
@@ -200,12 +203,12 @@ export function mapRows(rows, o = {}) {
       let v;
       if (f.type === 'num' || f.type === 'int') {
         v = parseNumber(raw, decs[i]);
-        if (v == null) { warnings.push({ row: rowNo, msg: `${f.head}: sayı değil ("${raw}")` }); return; }
+        if (v == null) { warnings.push({ row: rowNo, msg: t('{field}: sayı değil ("{raw}")', { field: f.label, raw }) }); return; }
         v *= m.scale || 1;
         if (f.type === 'int') v = Math.round(v);
       } else if (f.type === 'list') {
         v = typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/,/g, '/')) : toNumList(raw);
-        if (!v.length) { warnings.push({ row: rowNo, msg: `${f.head}: sayı listesi değil ("${raw}")` }); return; }
+        if (!v.length) { warnings.push({ row: rowNo, msg: t('{field}: sayı listesi değil ("{raw}")', { field: f.label, raw }) }); return; }
         if (m.scale && m.scale !== 1) v = v.map((x) => x * m.scale);
       } else if (f.type === 'tags') v = String(raw).split(/[,;]/).map((s) => s.trim()).filter(Boolean);
       else if (f.type === 'kind') {
@@ -217,7 +220,7 @@ export function mapRows(rows, o = {}) {
     // tür ve açıklamadan tamamlama
     if (!rec.kind || !KINDS[rec.kind]) {
       const g = guessKind([rec.description, rec.series].filter(Boolean).join(' '), rec.classification?.etim, o.classMap || DEFAULT_CLASS_MAP) || o.kind || null;
-      if (rec.kind && !KINDS[rec.kind]) warnings.push({ row: rowNo, msg: `bilinmeyen tür "${rec.kind}"${g ? ` → ${g}` : ''}` });
+      if (rec.kind && !KINDS[rec.kind]) warnings.push({ row: rowNo, msg: t('bilinmeyen tür "{kind}"', { kind: rec.kind }) + (g ? ` → ${g}` : '') });
       rec.kind = g || 'OTHER';
     }
     completeFromText(rec);
@@ -331,7 +334,7 @@ const colIndex = (ref) => { let n = 0; for (const ch of ref) { const c = ch.char
 export const XLSX_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 256 * 1024 * 1024, maxTotalBytes: 512 * 1024 * 1024 });
 /** XLSX arşivini sınırlı açar: yalnız XML / .rels girdileri (resim, gömülü nesne vb. açılmaz) */
 export function unzipXlsx(bytes) {
-  try { return unzipLimited(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), { what: 'XLSX', keep: (n) => /\.(xml|rels)$/i.test(n), ...XLSX_LIMITS }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error('XLSX okunamadı (zip değil ya da bozuk): ' + (err?.message || err)); }
+  try { return unzipLimited(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), { what: 'XLSX', keep: (n) => /\.(xml|rels)$/i.test(n), ...XLSX_LIMITS }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('XLSX okunamadı (zip değil ya da bozuk): {msg}', { msg: err?.message || err })); }
 }
 
 /**
@@ -347,7 +350,7 @@ export function readXlsx(bytes, o = {}) {
   const files = o.files || unzipXlsx(bytes);
   const get = (p) => { const k = Object.keys(files).find((x) => x.toLowerCase() === p.toLowerCase()); return k ? strFromU8(files[k]) : null; };
   const wb = get('xl/workbook.xml');
-  if (!wb) throw new Error('XLSX çalışma kitabı (xl/workbook.xml) yok');
+  if (!wb) throw new Error(t('XLSX çalışma kitabı (xl/workbook.xml) yok'));
   const wbx = parseXml(wb);
   const sheets = findAll(wbx, 'sheet').map((s) => ({ name: s.attrs.name || '', rid: s.attrs.id || '' }));
   const rels = new Map(findAll(parseXml(get('xl/_rels/workbook.xml.rels') || ''), 'Relationship').map((r) => [r.attrs.Id, r.attrs.Target]));
@@ -357,7 +360,7 @@ export function readXlsx(bytes, o = {}) {
   if (!target) target = `worksheets/sheet${si + 1}.xml`;
   const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`.replace(/\/\.\//g, '/');
   const sheetXml = get(path);
-  if (sheetXml == null) throw new Error(`XLSX sayfası bulunamadı: ${path}`);
+  if (sheetXml == null) throw new Error(t('XLSX sayfası bulunamadı: {path}', { path }));
   const shared = [];
   const sst = get('xl/sharedStrings.xml');
   if (sst) for (const s of kids(kid(parseXml(sst), 'sst'), 'si')) shared.push(siText(s));
@@ -512,7 +515,7 @@ export function readEtimXChange(input, o = {}) {
     const supName = pick(s, 'SupplierName', 'Name') ?? null;
     for (const p of arr(pick(s, 'Product', 'Products'))) {
       n++;
-      const where = `ürün ${n}`;
+      const where = t('ürün {n}', { n });
       const ident = pick(p, 'ProductIdentification') || p;
       const details = pick(p, 'ProductDetails') || {};
       const desc = pickLang(pick(details, 'ProductDescriptions', 'ProductDescription'), ['MinimalProductDescription', 'UniqueMainProductDescription', 'FullProductDescription', 'ProductDescription', 'Description']);
@@ -545,7 +548,7 @@ export function readEtimXChange(input, o = {}) {
       finish(raw, o, out, where);
     }
   }
-  if (!n) out.errors.push({ where: 'belge', msg: 'ETIM xChange belgesinde ürün (Supplier[].Product[]) bulunamadı' });
+  if (!n) out.errors.push({ where: 'belge', msg: t('ETIM xChange belgesinde ürün (Supplier[].Product[]) bulunamadı') });
   return done(out);
 }
 
@@ -560,7 +563,7 @@ export function readBmecat(text, o = {}) {
   const x = parseXml(typeof text === 'string' ? text.replace(/^﻿/, '') : decodeBytes(text));
   const out = newOut('bmecat');
   const root = kid(x, 'BMECAT');
-  if (!root) { out.errors.push({ where: 'belge', msg: 'BMECAT kök öğesi yok' }); return done(out); }
+  if (!root) { out.errors.push({ where: 'belge', msg: t('BMECAT kök öğesi yok') }); return done(out); }
   out.meta.version = root.attrs.version || null;
   const header = kid(root, 'HEADER');
   const supName = txt(kid(kid(header, 'SUPPLIER'), 'SUPPLIER_NAME')) || null;
@@ -603,7 +606,7 @@ export function readBmecat(text, o = {}) {
     if (!raw.classification.features.length) delete raw.classification.features;
     finish(raw, o, out, `${v12 ? 'ARTICLE' : 'PRODUCT'} ${i + 1}`);
   });
-  if (!items.length) out.errors.push({ where: 'belge', msg: 'BMEcat belgesinde PRODUCT / ARTICLE yok' });
+  if (!items.length) out.errors.push({ where: 'belge', msg: t('BMEcat belgesinde PRODUCT / ARTICLE yok') });
   return done(out);
 }
 
@@ -622,11 +625,11 @@ export function readCatalogFile(name, data, o = {}) {
   if (ext === 'xml' || (head === '<' && /<BMECAT/i.test(text.slice(0, 2000)))) return { type: 'records', ...readBmecat(text, o) };
   if (ext === 'json' || ext === 'vcat' || head === '{' || head === '[') {
     let obj;
-    try { obj = JSON.parse(text); } catch (err) { throw new Error('JSON okunamadı: ' + err.message); }
+    try { obj = JSON.parse(text); } catch (err) { throw new Error(t('JSON okunamadı: {msg}', { msg: err.message })); }
     if (isEtimXChange(obj)) return { type: 'records', ...readEtimXChange(obj, o) };
     const out = newOut('voltcad');
     out.meta = { name: obj?.name || null };
-    packageItems(obj).forEach((x, i) => finish(structuredClone(x), { ...o, idPrefix: o.idPrefix || 'user' }, out, `kayıt ${i + 1}`));
+    packageItems(obj).forEach((x, i) => finish(structuredClone(x), { ...o, idPrefix: o.idPrefix || 'user' }, out, t('kayıt {n}', { n: i + 1 })));
     for (const r of out.records) if (r.source.type === 'import') { const orig = packageItems(obj).find((x) => x?.id === r.id); if (orig?.source?.type) r.source.type = orig.source.type; }
     return { type: 'records', ...done(out) };
   }

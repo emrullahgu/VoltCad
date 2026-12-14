@@ -8,19 +8,24 @@
 // Yüklü iletken sayısı: 1F → 2, 3F → 3.
 // Alüminyum iletken ve 60 °C kauçuk yalıtımlı (H05RN-F / H07RN-F) kablolarda IEC tablosu kullanılmaz: Iz elle girilmelidir.
 // Not: D1/D2 ve F değerleri kullanıma almadan önce standardın geçerli baskısıyla bir kez karşılaştırılmalıdır.
+import { t, tOut } from './i18n.js';
 
 export const IZ_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 
-export const METHODS = {
-  A1: 'A1 — ısı yalıtımlı duvarda boru içinde',
-  B1: 'B1 — duvar üstünde boru içinde (tek damarlı)',
-  B2: 'B2 — duvar üstünde boru içinde (çok damarlı)',
-  C: 'C — duvara / deliksiz (dolu) tavaya doğrudan',
-  E: 'E — çok damarlı kablo havada: delikli tava, merdiven tava, konsol',
-  F: 'F — tek damarlı kablolar havada bitişik (delikli / merdiven tava), 25 mm² ve üstü',
-  D1: 'D1 — toprakta boru / kanal içinde (toprak 20 °C, 2,5 K·m/W)',
-  D2: 'D2 — doğrudan toprağa gömülü (toprak 20 °C, 2,5 K·m/W)',
-};
+/** Döşeme yöntemleri; t parametresi çeviricidir (t: arayüz, tOut: rapor/çıktı — methodsOut) */
+const methodsIn = (t) => ({
+  A1: t('A1 — ısı yalıtımlı duvarda boru içinde'),
+  B1: t('B1 — duvar üstünde boru içinde (tek damarlı)'),
+  B2: t('B2 — duvar üstünde boru içinde (çok damarlı)'),
+  C: t('C — duvara / deliksiz (dolu) tavaya doğrudan'),
+  E: t('E — çok damarlı kablo havada: delikli tava, merdiven tava, konsol'),
+  F: t('F — tek damarlı kablolar havada bitişik (delikli / merdiven tava), 25 mm² ve üstü'),
+  D1: t('D1 — toprakta boru / kanal içinde (toprak 20 °C, 2,5 K·m/W)'),
+  D2: t('D2 — doğrudan toprağa gömülü (toprak 20 °C, 2,5 K·m/W)'),
+});
+export const METHODS = methodsIn(t);
+/** Rapora / çizime yazılan döşeme yöntemi adları (belgenin çıktı dili) */
+export const methodsOut = () => methodsIn(tOut);
 export const isBuried = (m) => m === 'D1' || m === 'D2';
 
 const n = null;
@@ -66,12 +71,15 @@ const KG = {
   tray: { 1: 1, 2: 0.88, 3: 0.82, 4: 0.77, 5: 0.75, 6: 0.73, 7: 0.73, 8: 0.72, 9: 0.72 },
   ladder: { 1: 1, 2: 0.87, 3: 0.82, 4: 0.8, 5: 0.8, 6: 0.79, 7: 0.79, 8: 0.78, 9: 0.78 },
 };
-export const GROUP_MODES = {
-  bunch: 'Demet / boru / kapalı kanal',
-  layer: 'Duvarda / zeminde tek sıra',
-  tray: 'Delikli tavada tek sıra',
-  ladder: 'Merdiven tava / konsolda tek sıra',
-};
+const groupModesIn = (t) => ({
+  bunch: t('Demet / boru / kapalı kanal'),
+  layer: t('Duvarda / zeminde tek sıra'),
+  tray: t('Delikli tavada tek sıra'),
+  ladder: t('Merdiven tava / konsolda tek sıra'),
+});
+export const GROUP_MODES = groupModesIn(t);
+/** Rapora yazılan gruplama düzeni adları (belgenin çıktı dili) */
+export const groupModesOut = () => groupModesIn(tOut);
 
 /**
  * Kablo adından yalıtım sınıfı:

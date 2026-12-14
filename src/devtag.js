@@ -9,6 +9,7 @@
 // Tam tanımlayıcı = miras(sayfa yapısı, cihaz yapısı) + DT  → "=AYD+TP1-F3". Teklik bu tam tanımlayıcı üzerinden denetlenir.
 import { parseRefdes, formatRefdes, inherit, splitCode, natural, upCode, STRUCT_PREFIXES, letterStatus, compareRefdes } from './refdes.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
+import { t } from './i18n.js';
 import { SCHEM_SYMBOLS } from './symbols.js'; // d2y/devices
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET } from './projstruct.js';
 
@@ -43,10 +44,10 @@ const isFollower = (e) => e?.type === 'INSERT' && !e._dtClass && (e._fnKind ? FO
 
 /** Numaralama biçim hazırları ({L} sınıf, {N} sayaç, {S} sayfa no, {C} sütun, {R} satır harfi; {N:2} iki haneli) */
 export const FORMATS = {
-  counter: { tpl: '{L}{N}', label: 'Sınıf + sayaç (F1, F2 …)' },
-  pageCol: { tpl: '{S}{L}{C}', label: 'Sayfa + sınıf + sütun (3F4)' },
-  letterPageCol: { tpl: '{L}{S}{C:2}', label: 'Sınıf + sayfa + iki haneli sütun (F304)' },
-  letterPageCounter: { tpl: '{L}{S}{N:2}', label: 'Sınıf + sayfa + iki haneli sayaç (F301, F302 …)' },
+  counter: { tpl: '{L}{N}', label: t('Sınıf + sayaç (F1, F2 …)') },
+  pageCol: { tpl: '{S}{L}{C}', label: t('Sayfa + sınıf + sütun (3F4)') },
+  letterPageCol: { tpl: '{L}{S}{C:2}', label: t('Sınıf + sayfa + iki haneli sütun (F304)') },
+  letterPageCounter: { tpl: '{L}{S}{N:2}', label: t('Sınıf + sayfa + iki haneli sayaç (F301, F302 …)') },
 };
 export const DEFAULT_OPTIONS = { mode: 'new', tpl: FORMATS.counter.tpl, scope: 'structure', start: 1, step: 1, direction: 'col', fillGaps: true, codeLevel: 1, spaces: 'all' };
 
@@ -221,11 +222,11 @@ export function checkDevices(devs) {
   let ok = 0;
   for (const d of devs) {
     if (!d.dt) { missing.push(d); continue; }
-    if (!d.prod) { invalid.push({ dev: d, text: `"${d.dt}" geçerli bir ürün tanımlayıcısı değil` }); continue; }
+    if (!d.prod) { invalid.push({ dev: d, text: t('"{dt}" geçerli bir ürün tanımlayıcısı değil', { dt: d.dt }) }); continue; }
     const last = d.prod[d.prod.length - 1];
     const { letters } = splitCode(last);
     if (letters && d.letters && !letters.startsWith(d.letters) && !d.letters.startsWith(letters)) mismatch.push({ dev: d, expected: d.letters, got: letters });
-    else if (letters && letterStatus(letters[0]) === 'unused') invalid.push({ dev: d, text: `"${d.dt}": ${letters[0]} harfi kullanılmaz` });
+    else if (letters && letterStatus(letters[0]) === 'unused') invalid.push({ dev: d, text: t('"{dt}": {letter} harfi kullanılmaz', { dt: d.dt, letter: letters[0] }) });
     if (!byFull.has(d.full)) byFull.set(d.full, []);
     byFull.get(d.full).push(d);
   }
@@ -343,7 +344,7 @@ export function planNumbering(devs, opt = {}) {
       }
     }
     const prod = dt ? prodOf(dt) : null;
-    if (!prod || !productLevels('-' + prod.join('.'))) { skipped.push({ dev: d, why: dt ? `"${dt}" geçerli bir tanımlayıcı değil (şablonu denetleyin)` : 'boş numara bulunamadı' }); continue; }
+    if (!prod || !productLevels('-' + prod.join('.'))) { skipped.push({ dev: d, why: dt ? t('"{dt}" geçerli bir tanımlayıcı değil (şablonu denetleyin)', { dt }) : t('boş numara bulunamadı') }); continue; }
     taken.add(fullOf(prod));
     const text = '-' + prod.join('.');
     if (text !== d.dt) assign.push({ dev: d, old: d.dt, dt: text });
@@ -373,7 +374,7 @@ function planFollowers(devs, assign, followers, skipped, canon) {
     for (const d of cands) { const v = dist(f, d); if (v < bd) { bd = v; best = d; } }
     const dt = newDt.get(best);
     if (!dt || dt === f.dt) continue;
-    if (f.locked) { skipped.push({ dev: f, why: 'kilitli yan işlev' }); continue; }
+    if (f.locked) { skipped.push({ dev: f, why: t('kilitli yan işlev') }); continue; }
     out.push({ dev: f, old: f.dt, dt, follow: true });
   }
   return out;
@@ -407,17 +408,17 @@ export function applyDeviceTag(e, v, opt = {}) {
   const errors = [];
   if (v.dt != null && String(v.dt).trim()) {
     const lv = productLevels(v.dt);
-    if (!lv) errors.push(`DT "${v.dt}" geçersiz (ör. -F3)`);
+    if (!lv) errors.push(t('DT "{dt}" geçersiz (ör. -F3)', { dt: v.dt }));
   }
   const chk = (val, allowed, name) => {
     const s = String(val ?? '').trim();
     if (!s) return '';
     const p = parseRefdes(s);
     if (!p.ok) { errors.push(`${name}: ${p.errors.map((x) => x.text).join('; ')}`); return null; }
-    if (Object.keys(p.aspects).some((k) => !allowed.includes(k)) || p.terminal) { errors.push(`${name} yalnız ${allowed.join(' / ')} önekleri içerebilir`); return null; }
+    if (Object.keys(p.aspects).some((k) => !allowed.includes(k)) || p.terminal) { errors.push(t('{name} yalnız {prefixes} önekleri içerebilir', { name, prefixes: allowed.join(' / ') })); return null; }
     return formatRefdes(p);
   };
-  const fn = chk(v.fn, ['==', '='], 'İşlev'), loc = chk(v.loc, ['++', '+'], 'Konum');
+  const fn = chk(v.fn, ['==', '='], t('İşlev')), loc = chk(v.loc, ['++', '+'], t('Konum'));
   if (errors.length) return { ok: false, errors };
   if (v.dt !== undefined) setTag(e, DT_TAG, String(v.dt ?? '').trim() ? '-' + productLevels(v.dt).join('.') : '', opt);
   if (v.fn !== undefined) setTag(e, FN_TAG, fn, opt);

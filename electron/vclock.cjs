@@ -7,6 +7,7 @@
 // fs bağımlılık olarak verilir (testlerde gerçek geçici klasör kullanılır).
 'use strict';
 const path = require('node:path');
+const { t } = require('./i18n.cjs'); // describe()/age() metinleri (çıkarıcı işareti: from 'i18n')
 
 const LOCK_EXT = '.vclock';
 const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
@@ -331,21 +332,21 @@ function stamp(t) {
 function age(ms) {
   if (!Number.isFinite(ms) || ms < 0) return '';
   const m = Math.floor(ms / 60000);
-  if (m < 1) return '1 dk\'dan az';
-  if (m < 60) return `${m} dk`;
+  if (m < 1) return t('1 dk\'dan az');
+  if (m < 60) return t('{m} dk', { m });
   const h = Math.floor(m / 60);
-  if (h < 48) return m % 60 ? `${h} sa ${m % 60} dk` : `${h} sa`;
-  return `${Math.floor(h / 24)} gün`;
+  if (h < 48) return m % 60 ? t('{h} sa {m} dk', { h, m: m % 60 }) : t('{h} sa', { h });
+  return t('{d} gün', { d: Math.floor(h / 24) });
 }
 /** Kullanıcıya gösterilen tek satır: "emre (OFIS-PC) — 28.11.2026 14:05'ten beri, son etkinlik 3 dk önce" */
 function describe(info, now = Date.now()) {
-  if (!info) return 'Kilit yok';
-  if (info.unreadable) return `Kilit dosyası şu an okunamıyor (${info.error || 'erişim hatası'}) — dosya başkasında açık olabilir`;
-  if (info.corrupt) return 'Okunamayan (bozuk) kilit dosyası';
-  const who = `${info.user || 'bilinmeyen kullanıcı'} (${info.machine || 'bilinmeyen makine'})`;
-  const since = info.opened ? ` — ${stamp(info.opened)} tarihinden beri` : '';
+  if (!info) return t('Kilit yok');
+  if (info.unreadable) return t('Kilit dosyası şu an okunamıyor ({error}) — dosya başkasında açık olabilir', { error: info.error || t('erişim hatası') });
+  if (info.corrupt) return t('Okunamayan (bozuk) kilit dosyası');
+  const who = t('{user} ({machine})', { user: info.user || t('bilinmeyen kullanıcı'), machine: info.machine || t('bilinmeyen makine') });
+  const since = info.opened ? t(' — {time} tarihinden beri', { time: stamp(info.opened) }) : '';
   const b = Date.parse(info.beat);
-  const last = Number.isFinite(b) ? `, son etkinlik ${age(now - b)} önce` : '';
+  const last = Number.isFinite(b) ? t(', son etkinlik {age} önce', { age: age(now - b) }) : '';
   return who + since + last;
 }
 

@@ -12,6 +12,10 @@
 //   cut sonucu  storeyCut çıktısı (src/ifc/model.js)
 import { loadModelSteps, meshGroups, storeyCut } from './model.js';
 import { webIfcGeometry, findWebIfc } from './webifc.js';
+import { N_, t, interpolate } from '../i18n.js';
+
+// İşçide katalog yok: iletiler N_ ile işaretlenip Türkçe taşınır, istemci (ana iş parçacığı) gösterirken çevirir
+const trMsg = (msg, params) => t(msg, params);
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -30,7 +34,8 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
     try {
       switch (cmd) {
         case 'load': {
-          const warnings = [];
+          const warnings = [], warnMeta = [];
+          const warn = (tpl, params) => { warnings.push(params ? interpolate(tpl, params) : tpl); warnMeta.push({ msg: tpl, params }); };
           let geometry = null, engine = 'builtin';
           const data = msg.data;
           if (msg.opts?.engine === 'web-ifc') {
@@ -39,8 +44,8 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
               try {
                 geometry = await webIfcGeometry(typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data.buffer ? data.buffer : data, data.byteOffset || 0, data.byteLength), mod);
                 engine = 'web-ifc';
-              } catch (err) { warnings.push(`web-ifc geometrisi alınamadı (${err.message}); yerleşik değerlendirici kullanıldı`); }
-            } else warnings.push('web-ifc bulunamadı (paketlenmedi); yerleşik değerlendirici kullanıldı');
+              } catch (err) { warn(N_('web-ifc geometrisi alınamadı ({err}); yerleşik değerlendirici kullanıldı'), { err: err.message }); }
+            } else warn(N_('web-ifc bulunamadı (paketlenmedi); yerleşik değerlendirici kullanıldı'));
           }
           const it = loadModelSteps(data, { name: msg.name || '', geometry });
           let t0 = now(), W;
@@ -50,13 +55,13 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
             if (now() - t0 > slice) {
               post({ id, type: 'progress', p: r.value });
               await tick();
-              if (cancelled.has(id)) { cancelled.delete(id); throw Object.assign(new Error('IFC yüklemesi iptal edildi'), { name: 'AbortError' }); }
+              if (cancelled.has(id)) { cancelled.delete(id); throw Object.assign(new Error(N_('IFC yüklemesi iptal edildi')), { name: 'AbortError' }); }
               t0 = now();
             }
           }
           cache.set(String(msg.key), W);
           const meshes = meshGroups(W, { spaces: !!msg.opts?.spaces3d });
-          post({ id, type: 'done', result: { key: String(msg.key), summary: W.summary, meshes, engine, warnings } }, meshes.map((m) => m.positions.buffer));
+          post({ id, type: 'done', result: { key: String(msg.key), summary: W.summary, meshes, engine, warnings, _warnMeta: warnMeta } }, meshes.map((m) => m.positions.buffer));
           break;
         }
         case 'cut': {
@@ -101,8 +106,11 @@ export function createIfcClient({ worker = 'auto', WorkerImpl = null, slice = 16
     if (!p) return;
     if (m.type === 'progress') { try { p.onProgress?.(m.p); } catch { /* yok say */ } return; }
     pending.delete(m.id);
-    if (m.type === 'done') p.resolve(m.result);
-    else { const err = new Error(m.error?.message || 'IFC hatası'); err.name = m.error?.name || 'Error'; p.reject(err); }
+    if (m.type === 'done') {
+      const r = m.result;
+      if (r && Array.isArray(r._warnMeta)) { r.warnings = r._warnMeta.map((w) => trMsg(w.msg, w.params)); delete r._warnMeta; }
+      p.resolve(r);
+    } else { const err = new Error(trMsg(m.error?.message || N_('IFC hatası'))); err.name = m.error?.name || 'Error'; p.reject(err); }
   };
   let local = null;
   const inline = () => local || (local = createIfcHandler((msg) => settle(msg), { slice }));
@@ -114,11 +122,11 @@ export function createIfcClient({ worker = 'auto', WorkerImpl = null, slice = 16
       w = null;
       const list = [...pending.values()];
       pending.clear();
-      for (const p of list) p.reject(new Error('IFC işçisi durdu; dosya yeniden yüklenmeli'));
+      for (const p of list) p.reject(new Error(trMsg(N_('IFC işçisi durdu; dosya yeniden yüklenmeli'))));
     };
   }
   function send(msg, transfer = [], onProgress = null) {
-    if (dead) return Promise.reject(new Error('IFC istemcisi kapatıldı'));
+    if (dead) return Promise.reject(new Error(trMsg(N_('IFC istemcisi kapatıldı'))));
     const id = ++seq;
     const pr = new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject, onProgress });
@@ -145,7 +153,7 @@ export function createIfcClient({ worker = 'auto', WorkerImpl = null, slice = 16
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const p of pending.values()) p.reject(new Error('IFC istemcisi kapatıldı'));
+      for (const p of pending.values()) p.reject(new Error(trMsg(N_('IFC istemcisi kapatıldı'))));
       pending.clear();
     },
   };

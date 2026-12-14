@@ -9,6 +9,7 @@
 // Göç fonksiyonu nesneyi yerinde günceller (ya da yenisini döner); sürüm numarasını zincir kendisi yazar.
 // Zincir her açılışta eskiden yeniye adım adım çalışır: v1 → v2 → v3 …
 import { newUid, validUid, uniqueUids } from './uid.js';
+import { t } from './i18n.js';
 
 export const VCAD_FORMAT = 'voltcad';
 export const VCAD_VERSION = 2;
@@ -46,15 +47,15 @@ export const MIGRATIONS = {
  * @returns {object} güncel sürümdeki nesne (o.version === VCAD_VERSION)
  */
 export function migrateVcad(o, info = null) {
-  if (!o || typeof o !== 'object' || Array.isArray(o) || o.format !== VCAD_FORMAT) throw new Error('VoltCAD proje dosyası değil');
+  if (!o || typeof o !== 'object' || Array.isArray(o) || o.format !== VCAD_FORMAT) throw new Error(t('VoltCAD proje dosyası değil'));
   const from = vcadVersionOf(o);
-  if (!Number.isInteger(from) || from < 1) throw new Error(`Geçersiz .vcad sürümü: ${String(o.version)}`);
-  if (from > VCAD_VERSION) throw new Error(`Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v${from}); bu sürüm en çok v${VCAD_VERSION} açabilir`);
+  if (!Number.isInteger(from) || from < 1) throw new Error(t('Geçersiz .vcad sürümü: {v}', { v: String(o.version) }));
+  if (from > VCAD_VERSION) throw new Error(t('Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', { from, max: VCAD_VERSION }));
   let v = from;
   const rep = { assigned: 0, duplicates: 0 };
   while (v < VCAD_VERSION) {
     const fn = MIGRATIONS[v];
-    if (typeof fn !== 'function') throw new Error(`.vcad v${v} → v${v + 1} göçü tanımlı değil`);
+    if (typeof fn !== 'function') throw new Error(t('.vcad v{v} → v{next} göçü tanımlı değil', { v, next: v + 1 }));
     o = fn(o, rep) || o;
     v++;
     o.version = v;

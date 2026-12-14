@@ -14,6 +14,7 @@ import { parse, toText, shiftAst, walk } from './parser.js';
 import { FormulaSyntaxError, colLetters, foldName } from './lexer.js';
 import { ERR, isErr, errText, toStr } from './values.js';
 import { parseCell, sameValue } from '../ui/grid.js';
+import { t, tn } from '../i18n.js';
 
 const SAME_ROW = new Set(['DEVRE', 'SATIR', 'ROW', 'BU', 'THIS', 'NESNE', 'BLOK', 'KAYIT', 'OGE']);
 const isFormulaText = (t) => typeof t === 'string' && t.length > 1 && t[0] === '=';
@@ -26,7 +27,7 @@ const plainOut = (v) => (v == null || typeof v === 'number' || typeof v === 'str
 export function calcColumn(def, layerRef) {
   return {
     key: def.key, label: def.label || def.key, unit: def.unit || undefined, digits: def.digits ?? 4, xh: def.label || def.key,
-    type: 'num', readOnly: true, calc: true, nullable: true, width: def.width || 90, title: `Hesap sütunu: ${def.formula}`,
+    type: 'num', readOnly: true, calc: true, nullable: true, width: def.width || 90, title: t('Hesap sütunu: {formula}', { formula: def.formula }),
     get: (row) => layerRef.layer?.calcDisplay(row, def.key) ?? null,
   };
 }
@@ -210,7 +211,7 @@ export class FormulaLayer {
     const col = this.model.columns[c];
     if (col.calc) return isErr(f.value) ? { cls: 'fe', title: `${f.text} → ${errText(f.value, this.locale)}` } : null;
     const err = this.errors.get(key);
-    if (err) return { text: isErr(f.value) ? errText(f.value, this.locale) : `#DEĞER!`, cls: 'fx fe', title: `${f.text} → ${err}` };
+    if (err) return { text: isErr(f.value) ? errText(f.value, this.locale) : errText(ERR.VALUE, this.locale), cls: 'fx fe', title: `${f.text} → ${err}` };
     return { cls: 'fx', title: f.text };
   }
   get formulaCount() { let n = 0; for (const f of this.engine.entries()) if (!this.model.columns[f.cell.c]?.calc) n++; return n; }
@@ -248,7 +249,7 @@ export class FormulaLayer {
    * GridModel.applyBatch yerine: '=' ile başlayan metin formül olur; formüllü hücreye düz değer formülü kaldırır.
    * Formül metni değişiklikleri ızgara geri alma adımına kanca olarak eklenir (tek adım).
    */
-  applyBatch(items, label = 'Düzenleme') {
+  applyBatch(items, label = t('Düzenleme')) {
     const m = this.model;
     const plain = [], fch = [], errors = [];
     let skipped = 0;
@@ -263,14 +264,14 @@ export class FormulaLayer {
       const had = this.engine.text(cell);
       if (isFormulaText(typeof text === 'string' ? text.trim() : text)) {
         if (!this._canFormula(i, c)) { skipped++; continue; }
-        const t = text.trim();
+        const ftext = text.trim();
         let ast;
-        try { ast = parse(t, { locale: this.locale, functions: this.engine.functions }); } catch (err) {
+        try { ast = parse(ftext, { locale: this.locale, functions: this.engine.functions }); } catch (err) {
           if (!(err instanceof FormulaSyntaxError)) throw err;
-          errors.push({ vr: it.vr ?? m.viewIndexOfKey(m.keyOf(m.rows[i], i)), c, key: m.keyOf(m.rows[i], i), colKey: m.columns[c].key, error: `Formül: ${err.message}` });
+          errors.push({ vr: it.vr ?? m.viewIndexOfKey(m.keyOf(m.rows[i], i)), c, key: m.keyOf(m.rows[i], i), colKey: m.columns[c].key, error: t('Formül: {msg}', { msg: err.message }) });
           continue;
         }
-        if (had !== t) fch.push({ cell, i, c, before: had, after: t, ast });
+        if (had !== ftext) fch.push({ cell, i, c, before: had, after: ftext, ast });
         continue;
       }
       if (typeof text === 'string' && text.startsWith("'=")) it = { ...it, text: text.slice(1) };
@@ -338,7 +339,7 @@ export class FormulaLayer {
         }
       }
     }
-    return m.applyBatch(items, 'Aşağı doldur');
+    return m.applyBatch(items, t('Aşağı doldur'));
   }
 
   // ---------------------------------------------------------------- kalıcılık ve dışa aktarma
@@ -412,9 +413,10 @@ export class FormulaLayer {
       editText: (vr, c) => this.formulaAt(vr, c),
       statusExtra: (model) => {
         const a = model.sel.active;
-        const t = this.formulaAt(a.r, a.c);
+        const f = this.formulaAt(a.r, a.c);
         const n = this.formulaCount;
-        return `${this.a1(a.r, a.c)}${t ? `: ${t}` : ''}${n ? ` · ${n} formül` : ''}${this.engine.stats.lastCount ? ` · son hesap ${this.engine.stats.lastCount} hücre ${this.engine.stats.lastRecalc.toFixed(1)} ms` : ''}`;
+        const st = this.engine.stats;
+        return `${this.a1(a.r, a.c)}${f ? `: ${f}` : ''}${n ? ' · ' + tn('{n} formül', n) : ''}${st.lastCount ? ' · ' + t('son hesap {n} hücre {ms} ms', { n: st.lastCount, ms: st.lastRecalc.toFixed(1) }) : ''}`;
       },
     };
   }

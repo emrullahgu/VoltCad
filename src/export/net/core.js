@@ -14,6 +14,7 @@
 //    notes:   [metin]}
 //   key: hedef araçlara uygun ad ([A-Za-z0-9_], Türkçe harfler sadeleştirilir, büyük/küçük harf duyarsız benzersiz).
 import * as X from '../../net/cmatrix.js';
+import { t, tOut } from '../../i18n.js'; // notlar dosyaya (vcnet / betik yorumları) yazılır: çıktı dili
 
 export const VCNET_VERSION = 1;
 const SQ3 = Math.sqrt(3);
@@ -49,7 +50,7 @@ const r6 = (v) => (Number.isFinite(v) ? +v.toPrecision(10) : v);
  *   R: solveLoadFlow çıktısı (sonuçlar doğrulama için gömülür) · S: summarize(R) (verilmezse R'den okunur)
  */
 export function buildVcnet({ net, R = null, S = null, name = 'voltcad', f = 50, mode = null } = {}) {
-  if (!net || !Array.isArray(net.nodes)) throw new Error('vcnet: yük akışı ağı (net) gerekli');
+  if (!net || !Array.isArray(net.nodes)) throw new Error(t('vcnet: yük akışı ağı (net) gerekli'));
   const key = namer();
   const notes = [];
   const srcIds = new Set((net.sources || []).map((s) => s.id));
@@ -88,9 +89,9 @@ export function buildVcnet({ net, R = null, S = null, name = 'voltcad', f = 50, 
   });
   const wired = new Set(lines.flatMap((l) => [l.from, l.to]));
   for (const s of sources) s.connected = wired.has(s.bus);
-  if (sources.some((s) => s.ideal && s.connected)) notes.push('İç empedansı sıfır (ideal, gerilim ayarlı) kaynaklar hedef araçta çok küçük bir empedansla temsil edilir.');
-  if (sources.some((s) => !s.connected)) notes.push(`Hiçbir dala bağlı olmayan (bu işletme modunda devre dışı) kaynaklar yazılmadı: ${sources.filter((s) => !s.connected).map((s) => s.key).join(', ')}.`);
-  if (lines.some((l) => l.zero)) notes.push('Sıfır empedanslı dallar (kuplaj, kablo verisi olmayan dal) hedef araçta anahtar / çok küçük empedans olarak yazılır.');
+  if (sources.some((s) => s.ideal && s.connected)) notes.push(tOut('İç empedansı sıfır (ideal, gerilim ayarlı) kaynaklar hedef araçta çok küçük bir empedansla temsil edilir.'));
+  if (sources.some((s) => !s.connected)) notes.push(tOut('Hiçbir dala bağlı olmayan (bu işletme modunda devre dışı) kaynaklar yazılmadı: {list}.', { list: sources.filter((s) => !s.connected).map((s) => s.key).join(', ') }));
+  if (lines.some((l) => l.zero)) notes.push(tOut('Sıfır empedanslı dallar (kuplaj, kablo verisi olmayan dal) hedef araçta anahtar / çok küçük empedans olarak yazılır.'));
   const loads = (net.loads || []).filter((l) => nodeIds.has(l.node)).map((l) => {
     const conn = l.conn === '3F' ? '3F' : ['L1', 'L2', 'L3'].includes(l.conn) ? l.conn : 'L1';
     const U = +l.Unom > 0 ? +l.Unom : conn === '3F' ? (kv.get(l.node) || 0.4) * 1000 : ((kv.get(l.node) || 0.4) * 1000) / SQ3;
@@ -104,8 +105,8 @@ export function buildVcnet({ net, R = null, S = null, name = 'voltcad', f = 50, 
   // vcnetFromModel (index.js) bu durumda aynı ağı ks'siz yeniden çözüp o sonucu gömer.
   const ksNodes = net.nodes.filter((n) => Number.isFinite(+n.ks) && +n.ks > 0 && +n.ks !== 1);
   const ksApplied = !!(R && R.diversity && ksNodes.length);
-  if (ksNodes.length) notes.push(`Pano eşzamanlılık katsayıları (ks; ${ksNodes.length} bara) hedef araçta karşılığı olmadığından yazılmadı: yükler anma değerleriyle yazıldı.`);
-  if (ksApplied) notes.push("UYARI: gömülü VoltCAD sonuçları ks uygulanmış çözümdür — dış araç (ks'siz) sonuçlarıyla karşılaştırılamaz.");
+  if (ksNodes.length) notes.push(tOut('Pano eşzamanlılık katsayıları (ks; {n} bara) hedef araçta karşılığı olmadığından yazılmadı: yükler anma değerleriyle yazıldı.', { n: ksNodes.length }));
+  if (ksApplied) notes.push(tOut("UYARI: gömülü VoltCAD sonuçları ks uygulanmış çözümdür — dış araç (ks'siz) sonuçlarıyla karşılaştırılamaz."));
   const out = { format: 'vcnet', version: VCNET_VERSION, name: safeName(name, 'voltcad'), title: String(name ?? ''), f: +f || 50, mode: mode ?? null, generator: 'VoltCAD', buses, sources, lines, loads, results: null, notes };
   if (R) { out.results = vcnetResults(R, S, kOf, sources); out.results.diversity = ksApplied; }
   return out;

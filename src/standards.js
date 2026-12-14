@@ -28,11 +28,14 @@ import { LAYER_COLORS } from './palettes.js';
 import { LINYE_LAYER } from './electrical.js';
 import { LAYER as EARTH_LAYER, NOTE_LAYER } from './earthgrid.js';
 import { TB_LAYER } from './titleblock.js';
+import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
 export const KINDS = ['layer', 'linetype', 'textstyle', 'dimstyle', 'dimension'];
-export const KIND_LABEL = { layer: 'Katman', linetype: 'Çizgi tipi', textstyle: 'Yazı stili', dimstyle: 'Ölçü stili', dimension: 'VoltCAD ölçüleri' };
+const KIND_SRC = { layer: N_('Katman'), linetype: N_('Çizgi tipi'), textstyle: N_('Yazı stili'), dimstyle: N_('Ölçü stili'), dimension: N_('VoltCAD ölçüleri') };
+export const KIND_LABEL = Object.fromEntries(Object.entries(KIND_SRC).map(([k, v]) => [k, t(v)]));
+const kindOut = (k) => (KIND_SRC[k] ? tOut(KIND_SRC[k]) : k);
 const CATEGORY = { layer: 'layers', linetype: 'linetypes', textstyle: 'textStyles', dimstyle: 'dimStyles', dimension: 'dimStyles' };
 const MAP_KEY = { layer: 'layerMap', linetype: 'linetypeMap', textstyle: 'textStyleMap', dimstyle: 'dimStyleMap' };
 
@@ -46,8 +49,8 @@ export const ALWAYS = {
 
 /** Ölçü stili değişkenleri (DIMSTYLE tablo kaydı; libredwg alan adları AutoCAD sistem değişkeni adlarıyla aynı) */
 export const DIM_VARS = {
-  DIMSCALE: 'Genel ölçek', DIMTXT: 'Yazı yüksekliği', DIMASZ: 'Ok boyu', DIMEXO: 'Uzatma çizgisi kaçıklığı', DIMEXE: 'Uzatma çizgisi taşması',
-  DIMGAP: 'Yazı boşluğu', DIMDEC: 'Ondalık hane', DIMADEC: 'Açısal ondalık hane', DIMLFAC: 'Ölçek katsayısı', DIMTSZ: 'Eğik çizgi boyu',
+  DIMSCALE: t('Genel ölçek'), DIMTXT: t('Yazı yüksekliği'), DIMASZ: t('Ok boyu'), DIMEXO: t('Uzatma çizgisi kaçıklığı'), DIMEXE: t('Uzatma çizgisi taşması'),
+  DIMGAP: t('Yazı boşluğu'), DIMDEC: t('Ondalık hane'), DIMADEC: t('Açısal ondalık hane'), DIMLFAC: t('Ölçek katsayısı'), DIMTSZ: t('Eğik çizgi boyu'),
 };
 const DIM_INT = new Set(['DIMDEC', 'DIMADEC']);
 
@@ -107,14 +110,14 @@ export function parseColor(v) {
   if (v == null || v === '') return null;
   if (typeof v === 'number' || /^\d+$/.test(String(v).trim())) {
     const n = Number(v);
-    if (!Number.isInteger(n) || n < 1 || n > 255) throw new Error(`Geçersiz ACI renk numarası: ${v} (1–255 olmalı)`);
+    if (!Number.isInteger(n) || n < 1 || n > 255) throw new Error(t('Geçersiz ACI renk numarası: {v} (1–255 olmalı)', { v }));
     return { hex: ACI[n].toLowerCase(), aci: n };
   }
   if (typeof v === 'object' && [v.r, v.g, v.b].every((x) => Number.isInteger(x) && x >= 0 && x <= 255)) return { hex: '#' + [v.r, v.g, v.b].map((x) => x.toString(16).padStart(2, '0')).join('') };
   const s = String(v).trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(s)) return { hex: s };
   if (/^#[0-9a-f]{3}$/.test(s)) return { hex: '#' + [...s.slice(1)].map((c) => c + c).join('') };
-  throw new Error(`Geçersiz renk: ${JSON.stringify(v)} (ACI numarası veya #rrggbb)`);
+  throw new Error(t('Geçersiz renk: {v} (ACI numarası veya #rrggbb)', { v: JSON.stringify(v) }));
 }
 /** Hex rengin tam karşılığı olan ACI numarası (yoksa 0) — 7 beyaz/siyah: '#000000' de 7 sayılır */
 export const aciOf = (hex) => { const h = hexNorm(hex); const i = ACI.findIndex((x, k) => k > 0 && x.toLowerCase() === h); return i > 0 ? i : 0; };
@@ -127,31 +130,31 @@ export function parseLineweight(v) {
   if (v === undefined) return undefined;
   if (v === null || v === -3 || /^(default|varsay[ıi]lan|bylayer)$/i.test(String(v).trim())) return null;
   const mm = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v);
-  if (!Number.isFinite(mm) || mm < 0) throw new Error(`Geçersiz çizgi kalınlığı: ${v}`);
+  if (!Number.isFinite(mm) || mm < 0) throw new Error(t('Geçersiz çizgi kalınlığı: {v}', { v }));
   // 2,11 mm'den büyük değerler yüzde-mm (DXF 370) kabul edilir: 25 → 0,25 mm
   const hund = Math.round(mm > 2.11 ? mm : mm * 100);
-  if (!LW_TABLE.includes(hund)) throw new Error(`Standart dışı çizgi kalınlığı: ${v} (geçerli: ${LW_TABLE.map((x) => (x / 100).toFixed(2)).join(', ')} mm)`);
+  if (!LW_TABLE.includes(hund)) throw new Error(t('Standart dışı çizgi kalınlığı: {v} (geçerli: {values} mm)', { v, values: LW_TABLE.map((x) => (x / 100).toFixed(2)).join(', ') }));
   return hund;
 }
-export const lwText = (lw) => (lw == null ? 'Varsayılan' : `${(lw / 100).toFixed(2).replace('.', ',')} mm`);
+export const lwText = (lw) => (lw == null ? t('Varsayılan') : `${(lw / 100).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mm`);
 
 // ---------------------------------------------------------------- standart dosyası
 function normMap(list, what) {
   if (list == null) return [];
-  if (!Array.isArray(list)) throw new Error(`${what} bir liste olmalı`);
+  if (!Array.isArray(list)) throw new Error(t('{what} bir liste olmalı', { what }));
   return list.map((r, i) => {
-    if (!r || typeof r.from !== 'string' || typeof r.to !== 'string' || !r.from.trim() || !r.to.trim()) throw new Error(`${what}[${i}]: "from" ve "to" metin olmalı`);
+    if (!r || typeof r.from !== 'string' || typeof r.to !== 'string' || !r.from.trim() || !r.to.trim()) throw new Error(t('{what}[{i}]: "from" ve "to" metin olmalı', { what, i }));
     return { from: r.from.trim(), to: r.to.trim() };
   });
 }
 function normList(list, what, fn) {
   if (list == null) return [];
-  if (!Array.isArray(list)) throw new Error(`${what} bir liste olmalı`);
+  if (!Array.isArray(list)) throw new Error(t('{what} bir liste olmalı', { what }));
   const seen = new Set();
   return list.map((x, i) => {
-    if (!x || typeof x.name !== 'string' || !x.name.trim()) throw new Error(`${what}[${i}]: ad ("name") eksik`);
+    if (!x || typeof x.name !== 'string' || !x.name.trim()) throw new Error(t('{what}[{i}]: ad ("name") eksik', { what, i }));
     const n = x.name.trim();
-    if (seen.has(key(n))) throw new Error(`${what}: "${n}" iki kez tanımlı`);
+    if (seen.has(key(n))) throw new Error(t('{what}: "{name}" iki kez tanımlı', { what, name: n }));
     seen.add(key(n));
     try { return fn({ ...x, name: n }); } catch (err) { throw new Error(`${what} "${n}": ${err.message}`); }
   });
@@ -159,7 +162,7 @@ function normList(list, what, fn) {
 const optNum = (v, what, { min = -Infinity, max = Infinity, int = false } = {}) => {
   if (v === undefined || v === null || v === '') return undefined;
   const n = Number(v);
-  if (!Number.isFinite(n) || n < min || n > max || (int && !Number.isInteger(n))) throw new Error(`geçersiz ${what}: ${v}`);
+  if (!Number.isFinite(n) || n < min || n > max || (int && !Number.isInteger(n))) throw new Error(t('geçersiz {what}: {v}', { what, v }));
   return n;
 };
 
@@ -170,11 +173,11 @@ const optNum = (v, what, { min = -Infinity, max = Infinity, int = false } = {}) 
 export function parseStandard(input, fallbackName = 'Standart') {
   let o = input;
   if (typeof input === 'string') {
-    try { o = JSON.parse(input.replace(/^﻿/, '')); } catch (err) { throw new Error(`Standart dosyası JSON değil: ${err.message}`); }
+    try { o = JSON.parse(input.replace(/^﻿/, '')); } catch (err) { throw new Error(t('Standart dosyası JSON değil: {message}', { message: err.message })); }
   }
-  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('Standart dosyası bir JSON nesnesi olmalı');
-  if (o.format != null && o.format !== FORMAT) throw new Error(`Bilinmeyen biçim: ${o.format} (beklenen ${FORMAT})`);
-  if (o.version != null && !(Number(o.version) >= 1 && Number(o.version) < 2)) throw new Error(`Desteklenmeyen sürüm: ${o.version}`);
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error(t('Standart dosyası bir JSON nesnesi olmalı'));
+  if (o.format != null && o.format !== FORMAT) throw new Error(t('Bilinmeyen biçim: {format} (beklenen {expected})', { format: o.format, expected: FORMAT }));
+  if (o.version != null && !(Number(o.version) >= 1 && Number(o.version) < 2)) throw new Error(t('Desteklenmeyen sürüm: {version}', { version: o.version }));
   const std = {
     format: FORMAT, version: 1,
     name: String(o.name || fallbackName).slice(0, 200), description: String(o.description || '').slice(0, 2000),
@@ -184,14 +187,14 @@ export function parseStandard(input, fallbackName = 'Standart') {
       const c = parseColor(x.color); if (c) d.color = c;
       if (x.linetype != null && x.linetype !== '') d.linetype = ltNorm(x.linetype);
       const lw = parseLineweight(x.lineweight); if (lw !== undefined) d.lineweight = lw;
-      const tr = optNum(x.transparency, 'saydamlık', { min: 0, max: 90 }); if (tr !== undefined) d.transparency = tr;
+      const tr = optNum(x.transparency, t('saydamlık'), { min: 0, max: 90 }); if (tr !== undefined) d.transparency = tr;
       if (x.description) d.description = String(x.description);
       return d;
     }),
     linetypes: normList(o.linetypes, 'linetypes', (x) => {
       const d = { name: x.name };
       if (x.pattern != null) {
-        if (!Array.isArray(x.pattern) || !x.pattern.length || x.pattern.some((v) => !Number.isFinite(Number(v)))) throw new Error('desen ("pattern") sayı listesi olmalı');
+        if (!Array.isArray(x.pattern) || !x.pattern.length || x.pattern.some((v) => !Number.isFinite(Number(v)))) throw new Error(t('desen ("pattern") sayı listesi olmalı'));
         d.pattern = x.pattern.map(Number);
       }
       if (x.description) d.description = String(x.description);
@@ -201,9 +204,9 @@ export function parseStandard(input, fallbackName = 'Standart') {
       const d = { name: x.name };
       if (x.font != null) d.font = String(x.font);
       if (x.bigFont != null) d.bigFont = String(x.bigFont);
-      const wf = optNum(x.widthFactor, 'genişlik katsayısı', { min: 0.01, max: 100 }); if (wf !== undefined) d.widthFactor = wf;
-      const ob = optNum(x.obliqueAngle, 'eğiklik açısı', { min: -85, max: 85 }); if (ob !== undefined) d.obliqueAngle = ob;
-      const hh = optNum(x.height, 'sabit yükseklik', { min: 0 }); if (hh !== undefined) d.height = hh;
+      const wf = optNum(x.widthFactor, t('genişlik katsayısı'), { min: 0.01, max: 100 }); if (wf !== undefined) d.widthFactor = wf;
+      const ob = optNum(x.obliqueAngle, t('eğiklik açısı'), { min: -85, max: 85 }); if (ob !== undefined) d.obliqueAngle = ob;
+      const hh = optNum(x.height, t('sabit yükseklik'), { min: 0 }); if (hh !== undefined) d.height = hh;
       return d;
     }),
     dimStyles: normList(o.dimStyles, 'dimStyles', (x) => {
@@ -266,7 +269,7 @@ const dimRec = (src) => { const d = {}; for (const v of Object.keys(DIM_VARS)) {
  * DWG/DXF şablonundan standart (AutoCAD .dws karşılığı): parser.worker.js çıktısı (db.layers, db.ltypes, db.styles, db.dimstyles).
  * Dış referans katmanları ("|" içeren) alınmaz.
  */
-export function standardFromDb(db, name = 'Şablon') {
+export function standardFromDb(db, name = t('Şablon')) {
   const layers = [], seen = new Set();
   for (const l of db?.layers || []) {
     if (!l?.name || String(l.name).includes('|') || seen.has(key(l.name))) continue;
@@ -292,7 +295,7 @@ export function standardFromDb(db, name = 'Şablon') {
 }
 
 /** Geçerli çizimden standart oluşturur (AutoCAD'de çizimi .dws olarak kaydetmek) */
-export function standardFromDoc(doc, name = 'Çizim standardı') {
+export function standardFromDoc(doc, name = t('Çizim standardı')) {
   const lt = scanUsage(doc).linetypes;
   const layers = [...doc.layers.values()].filter((L) => !String(L.name).includes('|')).map((L) => ({
     name: L.name, color: aciOf(L.color) || hexNorm(L.color),
@@ -312,17 +315,17 @@ export const tok = (...words) => words.flatMap((w) => [w, `${w}.*`, `*.${w}`, `*
 export function builtinStandard() {
   const L = (name, color, description) => ({ name, color, linetype: 'CONTINUOUS', description });
   const cat = Object.entries(SYMBOL_LAYERS).reduce((m, [c, n]) => { (m[n] = m[n] || []).push(c); return m; }, {});
-  const desc = { priz: 'Prizler', anahtar: 'Anahtarlar', aydinlatma: 'Aydınlatma', pano: 'Panolar', zayif: 'Zayıf akım', tek_hat: 'Tek hat şeması', topraklama: 'Topraklama' };
-  const layers = Object.entries(cat).map(([n, cs]) => L(n, LAYER_COLORS[n] || '#ffffff', cs.map((c) => desc[c] || c).join(', ') + ' sembolleri'));
+  const desc = { priz: tOut('Prizler'), anahtar: tOut('Anahtarlar'), aydinlatma: tOut('Aydınlatma'), pano: tOut('Panolar'), zayif: tOut('Zayıf akım'), tek_hat: tOut('Tek hat şeması'), topraklama: tOut('Topraklama') };
+  const layers = Object.entries(cat).map(([n, cs]) => L(n, LAYER_COLORS[n] || '#ffffff', tOut('{list} sembolleri', { list: cs.map((c) => desc[c] || c).join(', ') })));
   const extra = [
-    [LINYE_LAYER, LAYER_COLORS[LINYE_LAYER] || '#ff5050', 'Linye güzergâhları'], [NOTE_LAYER, '#00ff7f', 'Hesap notları'],
-    ['E-KABLO-ETIKET', '#00ffff', 'Güzergâh / kablo etiketleri'], ['E-METRAJ', '#00ffff', 'Metraj tablosu'], ['E-CETVEL', '#00ffff', 'Pano cetveli'],
-    ['E-KOLON', '#ffbf00', 'Kolon şeması'], ['E-AYD-HESAP', '#ffaa00', 'Aydınlatma hesabı (fotometri)'], [EARTH_LAYER, '#00ff00', 'Topraklama ızgarası'],
-    [TB_LAYER, '#ffffff', 'Pafta çerçevesi / antet'], ['REVİZYON', '#ff0000', 'Revizyon işaretlemeleri'], ['ALTLIK', '#808080', 'Raster altlık'],
+    [LINYE_LAYER, LAYER_COLORS[LINYE_LAYER] || '#ff5050', tOut('Linye güzergâhları')], [NOTE_LAYER, '#00ff7f', tOut('Hesap notları')],
+    ['E-KABLO-ETIKET', '#00ffff', tOut('Güzergâh / kablo etiketleri')], ['E-METRAJ', '#00ffff', tOut('Metraj tablosu')], ['E-CETVEL', '#00ffff', tOut('Pano cetveli')],
+    ['E-KOLON', '#ffbf00', tOut('Kolon şeması')], ['E-AYD-HESAP', '#ffaa00', tOut('Aydınlatma hesabı (fotometri)')], [EARTH_LAYER, '#00ff00', tOut('Topraklama ızgarası')],
+    [TB_LAYER, '#ffffff', tOut('Pafta çerçevesi / antet')], ['REVİZYON', '#ff0000', tOut('Revizyon işaretlemeleri')], ['ALTLIK', '#808080', tOut('Raster altlık')],
   ];
   for (const [n, c, d] of extra) if (!layers.some((x) => key(x.name) === key(n))) layers.push(L(n, c, d));
   return parseStandard({
-    name: 'VoltCAD elektrik standardı', description: 'VoltCAD sembol, linye, hesap ve pafta katmanları (uygulamanın kendi katman adları ve renkleri).',
+    name: t('VoltCAD elektrik standardı'), description: tOut('VoltCAD sembol, linye, hesap ve pafta katmanları (uygulamanın kendi katman adları ve renkleri).'),
     layers,
     linetypes: [{ name: 'CONTINUOUS' }, ...Object.keys(DEFAULT_LTYPES).map((n) => ({ name: n }))],
     // Kısa / genel sözcükler yalnız ayrı sözcük olarak eşleşir (tok): BACKGROUND, EARTHWORK, SKYLIGHT, METADATA, PANORAMA eşleşmez.
@@ -428,9 +431,9 @@ export function candidatesFor(std, kind, name, prep = candidatePrep(std, kind)) 
   for (let i = 0; i < list.length; i++) { const sc = simFolded(f, folded[i], 0.5); if (sc >= 0.5) scored.push({ name: list[i].name, score: sc }); }
   scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'tr'));
   let recommended = null, reason = '';
-  if (ruleTarget) { recommended = ruleTarget.name; reason = `çeviri kuralı "${rule.from}"`; }
-  else if (rule && !ruleTarget) { recommended = rule.to; reason = `çeviri kuralı "${rule.from}" (hedef standartta tanımsız)`; }
-  else if (!system && scored[0]?.score === 1) { recommended = scored[0].name; reason = 'Türkçe harf / yazım farkı'; }
+  if (ruleTarget) { recommended = ruleTarget.name; reason = t('çeviri kuralı "{from}"', { from: rule.from }); }
+  else if (rule && !ruleTarget) { recommended = rule.to; reason = t('çeviri kuralı "{from}" (hedef standartta tanımsız)', { from: rule.from }); }
+  else if (!system && scored[0]?.score === 1) { recommended = scored[0].name; reason = t('Türkçe harf / yazım farkı'); }
   const names = new Set(recommended ? [recommended] : []);
   for (const x of scored) { if (names.size >= MAX_CANDIDATES) break; names.add(x.name); }
   for (const d of list) { if (names.size >= MAX_CANDIDATES) break; names.add(d.name); }
@@ -452,12 +455,12 @@ export function sameColor(a, b) {
 }
 function layerDiffs(L, d) {
   const out = [];
-  if (d.color && !sameColor(L.color, d.color.hex)) out.push({ ...diff('color', 'Renk', hexNorm(L.color), d.color.hex), actualText: layerColorText(L.color), expectedText: colorText(d.color) });
-  if (d.linetype && ltNorm(L.lt) !== d.linetype) out.push(diff('linetype', 'Çizgi tipi', ltNorm(L.lt), d.linetype));
-  if (d.lineweight !== undefined && (L.lw ?? null) !== d.lineweight) out.push(diff('lineweight', 'Çizgi kalınlığı', L.lw ?? null, d.lineweight, lwText));
+  if (d.color && !sameColor(L.color, d.color.hex)) out.push({ ...diff('color', t('Renk'), hexNorm(L.color), d.color.hex), actualText: layerColorText(L.color), expectedText: colorText(d.color) });
+  if (d.linetype && ltNorm(L.lt) !== d.linetype) out.push(diff('linetype', t('Çizgi tipi'), ltNorm(L.lt), d.linetype));
+  if (d.lineweight !== undefined && (L.lw ?? null) !== d.lineweight) out.push(diff('lineweight', t('Çizgi kalınlığı'), L.lw ?? null, d.lineweight, lwText));
   // Saydamlık DWG/DXF'ten okunmaz ve DXF'e yazılmaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
   // Değer yalnız Katman diyaloğu, .vcad ya da standart düzeltmesiyle atanır (o zaman sayıdır ve denetlenir).
-  if (d.transparency !== undefined && typeof L.transparency === 'number' && L.transparency !== d.transparency) out.push(diff('transparency', 'Saydamlık', L.transparency || 0, d.transparency, (v) => `%${v}`));
+  if (d.transparency !== undefined && typeof L.transparency === 'number' && L.transparency !== d.transparency) out.push(diff('transparency', t('Saydamlık'), L.transparency || 0, d.transparency, (v) => `%${v}`));
   return out;
 }
 function ltDiffs(def, d) {
@@ -467,11 +470,11 @@ function ltDiffs(def, d) {
 }
 function styleDiffs(s, d) {
   const out = [];
-  if (d.font != null && fontNorm(s.font) !== fontNorm(d.font)) out.push(diff('font', 'Yazı tipi', s.font || '', d.font));
-  if (d.bigFont != null && fontNorm(s.bigFont) !== fontNorm(d.bigFont)) out.push(diff('bigFont', 'Büyük yazı tipi', s.bigFont || '', d.bigFont));
-  if (d.widthFactor != null && !near(s.widthFactor || 1, d.widthFactor)) out.push(diff('widthFactor', 'Genişlik katsayısı', s.widthFactor || 1, d.widthFactor));
-  if (d.obliqueAngle != null && !near((s.obliqueAngle || 0) * R2D, d.obliqueAngle, 1e-4)) out.push(diff('obliqueAngle', 'Eğiklik açısı', +((s.obliqueAngle || 0) * R2D).toFixed(4), d.obliqueAngle, (v) => `${v}°`));
-  if (d.height != null && !near(s.fixedHeight || 0, d.height)) out.push(diff('height', 'Sabit yükseklik', s.fixedHeight || 0, d.height));
+  if (d.font != null && fontNorm(s.font) !== fontNorm(d.font)) out.push(diff('font', t('Yazı tipi'), s.font || '', d.font));
+  if (d.bigFont != null && fontNorm(s.bigFont) !== fontNorm(d.bigFont)) out.push(diff('bigFont', t('Büyük yazı tipi'), s.bigFont || '', d.bigFont));
+  if (d.widthFactor != null && !near(s.widthFactor || 1, d.widthFactor)) out.push(diff('widthFactor', t('Genişlik katsayısı'), s.widthFactor || 1, d.widthFactor));
+  if (d.obliqueAngle != null && !near((s.obliqueAngle || 0) * R2D, d.obliqueAngle, 1e-4)) out.push(diff('obliqueAngle', t('Eğiklik açısı'), +((s.obliqueAngle || 0) * R2D).toFixed(4), d.obliqueAngle, (v) => `${v}°`));
+  if (d.height != null && !near(s.fixedHeight || 0, d.height)) out.push(diff('height', t('Sabit yükseklik'), s.fixedHeight || 0, d.height));
   return out;
 }
 function dimTableDiffs(r, d) {
@@ -518,7 +521,7 @@ export function checkStandards(doc, std, opts = {}) {
       return;
     }
     const diffs = propsFn ? propsFn(def) : [];
-    if (diffs.length) push({ kind, code: 'props', name, count, def: def.name, wildcard: !!def.wildcard, diffs, recommended: def.wildcard ? name : def.name, reason: 'standart özellikler', candidates: [def.wildcard ? name : def.name] });
+    if (diffs.length) push({ kind, code: 'props', name, count, def: def.name, wildcard: !!def.wildcard, diffs, recommended: def.wildcard ? name : def.name, reason: t('standart özellikler'), candidates: [def.wildcard ? name : def.name] });
     else st.ok++;
   };
   if (enabled(std, 'layers')) {
@@ -566,7 +569,7 @@ export function checkStandards(doc, std, opts = {}) {
         if (!diffs.length) { stats.dimension.ok++; continue; }
         const sig = diffs.map((x) => `${x.prop}=${x.actual}`).join(';');
         const g = groups.get(sig);
-        if (g) { g.ids.push(id); g.count++; } else groups.set(sig, { kind: 'dimension', code: 'props', name: sig, count: 1, ids: [id], def: dd.name, diffs, recommended: dd.name, reason: `varsayılan ölçü stili "${dd.name}"`, candidates: [dd.name] });
+        if (g) { g.ids.push(id); g.count++; } else groups.set(sig, { kind: 'dimension', code: 'props', name: sig, count: 1, ids: [id], def: dd.name, diffs, recommended: dd.name, reason: t('varsayılan ölçü stili "{name}"', { name: dd.name }), candidates: [dd.name] });
       }
       for (const g of groups.values()) push(g);
     } else stats.dimension.ok = use.native.length;
@@ -577,9 +580,10 @@ export function checkStandards(doc, std, opts = {}) {
 /** Sorunun tek satırlık açıklaması (rapor ve liste için) */
 export function problemText(p) {
   const what = KIND_LABEL[p.kind];
-  if (p.kind === 'dimension') return `${p.count} VoltCAD ölçüsü "${p.def}" ölçü stiline uymuyor: ${p.diffs.map((d) => `${d.label} ${d.actualText} ≠ ${d.expectedText}`).join('; ')}`;
-  if (p.code === 'name') return `${what} "${p.name}" standartta yok${p.recommended ? ` — öneri: "${p.recommended}" (${p.reason})` : ''}`;
-  return `${what} "${p.name}" özellikleri standarda uymuyor${p.wildcard ? ` (joker "${p.def}")` : ''}: ${p.diffs.map((d) => `${d.label} ${d.actualText} ≠ ${d.expectedText}`).join('; ')}`;
+  const diffs = p.diffs.map((d) => `${d.label} ${d.actualText} ≠ ${d.expectedText}`).join('; ');
+  if (p.kind === 'dimension') return tn('{n} VoltCAD ölçüsü "{style}" ölçü stiline uymuyor: {diffs}', p.count, { style: p.def, diffs });
+  if (p.code === 'name') return p.recommended ? t('{what} "{name}" standartta yok — öneri: "{rec}" ({reason})', { what, name: p.name, rec: p.recommended, reason: p.reason }) : t('{what} "{name}" standartta yok', { what, name: p.name });
+  return p.wildcard ? t('{what} "{name}" özellikleri standarda uymuyor (joker "{pattern}"): {diffs}', { what, name: p.name, pattern: p.def, diffs }) : t('{what} "{name}" özellikleri standarda uymuyor: {diffs}', { what, name: p.name, diffs });
 }
 
 // ---------------------------------------------------------------- düzeltme
@@ -626,13 +630,13 @@ export function fixProblems(doc, std, items) {
   for (const it of items || []) {
     const p = it.problem;
     const target = String(it.target ?? p.recommended ?? '').trim();
-    if (!target) { skipped.push({ problem: p, reason: 'hedef seçilmedi' }); continue; }
+    if (!target) { skipped.push({ problem: p, reason: t('hedef seçilmedi') }); continue; }
     if (p.kind === 'layer') {
       const srcK = findLayerKey(W.layers, p.name);
-      if (srcK == null) { skipped.push({ problem: p, reason: 'katman artık yok' }); continue; }
+      if (srcK == null) { skipped.push({ problem: p, reason: t('katman artık yok') }); continue; }
       const def = findDef(std, 'layer', target);
       if (p.code === 'props' && key(target) === key(srcK)) { W.layers.set(srcK, layerPropsFrom(def, { ...W.layers.get(srcK) })); fixed.push(p); continue; }
-      if (ALWAYS.layer.has(key(srcK))) { skipped.push({ problem: p, reason: `"${srcK}" katmanı yeniden adlandırılamaz` }); continue; }
+      if (ALWAYS.layer.has(key(srcK))) { skipped.push({ problem: p, reason: t('"{name}" katmanı yeniden adlandırılamaz', { name: srcK }) }); continue; }
       const tgtK = findLayerKey(W.layers, target, srcK);
       if (tgtK != null) W.layers.delete(srcK); // hedef var: nesneler taşınır, kaynak katman silinir (birleştirme)
       else renameKey(W.layers, srcK, target, layerPropsFrom(def && !def.wildcard ? def : null, { ...W.layers.get(srcK), name: target }));
@@ -669,7 +673,7 @@ export function fixProblems(doc, std, items) {
       fixed.push(p);
     } else if (p.kind === 'dimension') {
       const d = findDef(std, 'dimstyle', target) || defaultDimStyle(std);
-      if (!d) { skipped.push({ problem: p, reason: 'standartta ölçü stili yok' }); continue; }
+      if (!d) { skipped.push({ problem: p, reason: t('standartta ölçü stili yok') }); continue; }
       const sc = d.DIMSCALE > 0 ? d.DIMSCALE : 1;
       const set = {};
       if (d.DIMTXT !== undefined) set._dimTxt = d.DIMTXT * sc;
@@ -684,13 +688,13 @@ export function fixProblems(doc, std, items) {
     }
   }
   // Katmanların çizgi tipleri (çizgi tipi ad düzeltmesi)
-  if (ren.linetype.size) for (const L of W.layers.values()) { const t = L.lt && ren.linetype.get(key(L.lt)); if (t) L.lt = t === 'CONTINUOUS' ? '' : key(t); }
+  if (ren.linetype.size) for (const L of W.layers.values()) { const tg = L.lt && ren.linetype.get(key(L.lt)); if (tg) L.lt = tg === 'CONTINUOUS' ? '' : key(tg); }
   // Varlık geçişi (tek tarama): katman / çizgi tipi / yazı stili / ölçü stili adları
   const remap = (e) => {
     const o = {};
     const L = ren.layer.get(key(e.layer || '0')); if (L != null) o.layer = L;
     const lt = e.lineType && ren.linetype.get(key(e.lineType)); if (lt) o.lineType = lt === 'CONTINUOUS' ? 'CONTINUOUS' : lt;
-    if (TEXTY.has(e.type)) { const t = textObj(e); const s = t.styleName && ren.textstyle.get(key(t.styleName)); if (s) o.style = s; }
+    if (TEXTY.has(e.type)) { const to = textObj(e); const s = to.styleName && ren.textstyle.get(key(to.styleName)); if (s) o.style = s; }
     if (e.type === 'DIMENSION' && !e._native && e.styleName) { const d = ren.dimstyle.get(key(e.styleName)); if (d) o.dim = d; }
     return Object.keys(o).length ? o : null;
   };
@@ -736,7 +740,7 @@ export function fixProblems(doc, std, items) {
   if (mutations.length) rebuild = true;
   const after = { layers: snap(W.layers), textStyles: snap(W.textStyles), ltypes: snap(W.ltypes), dim: snap(W.dim) };
   const n = fixed.length;
-  const label = n === 1 ? `Standart düzeltmesi: ${KIND_LABEL[fixed[0].kind]} ${fixed[0].kind === 'dimension' ? `(${fixed[0].count})` : `"${fixed[0].name}"`}` : `Standart düzeltmesi (${n} sorun)`;
+  const label = n === 1 ? t('Standart düzeltmesi: {kind} {what}', { kind: KIND_LABEL[fixed[0].kind], what: fixed[0].kind === 'dimension' ? `(${fixed[0].count})` : `"${fixed[0].name}"` }) : tn('Standart düzeltmesi ({n} sorun)', n);
   return { label, changes, tables: { before, after }, mutations, paperDocs: [...paperDocs], renames: { layer: ren.layer }, fixed, skipped, rebuild };
 }
 
@@ -784,31 +788,32 @@ export function problemIds(doc, p) {
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
 export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
-  const head = ['Tür', 'Sorun', 'Ad', 'Kullanım', 'Özellik', 'Çizimde', 'Standartta', 'Öneri', 'Durum'];
+  const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tcOut('rapor sütunu', 'Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];
   const rows = [];
   for (const p of result.problems) {
-    const base = [KIND_LABEL[p.kind], p.code === 'name' ? 'Standart dışı ad' : 'Özellik uyumsuz', p.kind === 'dimension' ? `${p.count} ölçü` : p.name, p.count];
-    const st = p.ignored ? 'Yok sayıldı' : 'Açık';
+    const base = [kindOut(p.kind), p.code === 'name' ? tOut('Standart dışı ad') : tOut('Özellik uyumsuz'), p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name, p.count];
+    const st = p.ignored ? tOut('Yok sayıldı') : tOut('Açık');
     if (!p.diffs.length) rows.push([...base, '', '', '', p.recommended || '', st]);
     for (const d of p.diffs) rows.push([...base, d.label, d.actualText, d.expectedText, p.recommended || '', st]);
   }
-  const meta = [['Çizim', drawing], ['Standart', result.standard], ['Tarih', date.toLocaleString('tr-TR')], ['Sorun', result.problems.filter((p) => !p.ignored).length], []];
-  return '﻿' + [...meta, head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  const meta = [[tOut('Çizim'), drawing], [tOut('Standart'), result.standard], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Sorun'), result.problems.filter((p) => !p.ignored).length], []];
+  return '\ufeff' + [...meta, head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Bağımsız HTML rapor (yazdırılabilir) */
 export function reportHtml(result, { drawing = '', date = new Date() } = {}) {
   const open = result.problems.filter((p) => !p.ignored), ign = result.problems.length - open.length;
-  const stat = Object.entries(result.stats).map(([k, s]) => `<tr><td>${esc(KIND_LABEL[k])}</td><td>${s.checked}</td><td>${s.ok}</td><td>${s.checked - s.ok}</td><td>${s.skipped || 0}</td></tr>`).join('');
-  const rows = result.problems.map((p) => `<tr class="${p.ignored ? 'ign' : ''}"><td>${esc(KIND_LABEL[p.kind])}</td><td>${esc(p.kind === 'dimension' ? `${p.count} ölçü` : p.name)}</td><td>${p.code === 'name' ? 'Standart dışı ad' : 'Özellik uyumsuz'}</td><td>${p.diffs.length ? p.diffs.map((d) => `${esc(d.label)}: <b>${esc(d.actualText)}</b> → ${esc(d.expectedText)}`).join('<br>') : ''}</td><td>${p.count}</td><td>${esc(p.recommended || '—')}${p.reason ? `<br><small>${esc(p.reason)}</small>` : ''}</td><td>${p.ignored ? 'Yok sayıldı' : 'Açık'}</td></tr>`).join('');
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Standart denetimi — ${esc(drawing)}</title>
+  const stat = Object.entries(result.stats).map(([k, s]) => `<tr><td>${esc(kindOut(k))}</td><td>${s.checked}</td><td>${s.ok}</td><td>${s.checked - s.ok}</td><td>${s.skipped || 0}</td></tr>`).join('');
+  const rows = result.problems.map((p) => `<tr class="${p.ignored ? 'ign' : ''}"><td>${esc(kindOut(p.kind))}</td><td>${esc(p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name)}</td><td>${p.code === 'name' ? esc(tOut('Standart dışı ad')) : esc(tOut('Özellik uyumsuz'))}</td><td>${p.diffs.length ? p.diffs.map((d) => `${esc(d.label)}: <b>${esc(d.actualText)}</b> → ${esc(d.expectedText)}`).join('<br>') : ''}</td><td>${p.count}</td><td>${esc(p.recommended || '—')}${p.reason ? `<br><small>${esc(p.reason)}</small>` : ''}</td><td>${p.ignored ? esc(tOut('Yok sayıldı')) : esc(tOut('Açık'))}</td></tr>`).join('');
+  const th = (...cols) => cols.map((c) => `<th>${esc(tOut(c))}</th>`).join('');
+  return `<!doctype html><html lang="${esc(getOutLang())}"><head><meta charset="utf-8"><title>${esc(tOut('Standart denetimi — {drawing}', { drawing }))}</title>
 <style>body{font:13px/1.45 system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#222}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f0f0f0}tr.ign{color:#888}.ok{color:#1a7f37}.bad{color:#b42318}small{color:#666}</style></head><body>
-<h1>CAD standartları denetimi (CHECKSTANDARDS)</h1>
-<p>Çizim: <b>${esc(drawing)}</b><br>Standart: <b>${esc(result.standard)}</b><br>Tarih: ${esc(date.toLocaleString('tr-TR'))}</p>
-<p class="${open.length ? 'bad' : 'ok'}"><b>${open.length ? `${open.length} sorun` : 'Standart ihlali yok'}</b>${ign ? ` · ${ign} yok sayılan` : ''}</p>
-<table><thead><tr><th>Tür</th><th>Denetlenen</th><th>Uygun</th><th>Sorunlu</th><th>Atlanan (XREF)</th></tr></thead><tbody>${stat}</tbody></table>
-${result.problems.length ? `<table><thead><tr><th>Tür</th><th>Ad</th><th>Sorun</th><th>Özellik: çizimde → standartta</th><th>Kullanım</th><th>Öneri</th><th>Durum</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
-<p><small>VoltCAD — ${esc(FORMAT)} sürüm 1</small></p></body></html>`;
+<h1>${esc(tOut('CAD standartları denetimi (CHECKSTANDARDS)'))}</h1>
+<p>${esc(tOut('Çizim:'))} <b>${esc(drawing)}</b><br>${esc(tOut('Standart:'))} <b>${esc(result.standard)}</b><br>${esc(tOut('Tarih:'))} ${esc(date.toLocaleString(numLocale(getOutLang())))}</p>
+<p class="${open.length ? 'bad' : 'ok'}"><b>${esc(open.length ? tnOut('{n} sorun', open.length) : tOut('Standart ihlali yok'))}</b>${ign ? ' · ' + esc(tnOut('{n} yok sayılan', ign)) : ''}</p>
+<table><thead><tr>${th(N_('Tür'), N_('Denetlenen'), N_('Uygun'), N_('Sorunlu'), N_('Atlanan (XREF)'))}</tr></thead><tbody>${stat}</tbody></table>
+${result.problems.length ? `<table><thead><tr>${th(N_('Tür'), N_('Ad'), N_('Sorun'), N_('Özellik: çizimde → standartta'), N_('Kullanım'), N_('Öneri'), N_('Durum'))}</tr></thead><tbody>${rows}</tbody></table>` : ''}
+<p><small>${esc(tOut('VoltCAD — {format} sürüm 1', { format: FORMAT }))}</small></p></body></html>`;
 }
 
 /** Canlı bildirim için: önceki sonuçla karşılaştırıp yeni (yok sayılmamış) sorunları döndürür */

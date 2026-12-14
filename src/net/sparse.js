@@ -17,6 +17,7 @@
 // Yöntemlerin kaynakları (yalnız yöntem; kod sıfırdan yazıldı): Gilbert & Peierls 1988 (sol-bakışlı LU), George & Liu 1981
 //   (RCM, en küçük derece), Davis 2006 "Direct Methods for Sparse Linear Systems" (erişim kümesi / DFS).
 import { CVec, toC, cdiv } from './cplx.js';
+import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- kurulum
 /** Seyrek matris kurucu: (i, j, değer) toplanır; aynı konum birikir */
@@ -24,7 +25,7 @@ export class SparseBuilder {
   constructor(n, m = n) { this.n = n; this.m = m; this.cols = Array.from({ length: m }, () => new Map()); }
   /** A[i][j] += re + j·im */
   add(i, j, re, im = 0) {
-    if (!(i >= 0 && i < this.n && j >= 0 && j < this.m)) throw new RangeError(`Seyrek matris dizini aralık dışı (${i}, ${j})`);
+    if (!(i >= 0 && i < this.n && j >= 0 && j < this.m)) throw new RangeError(t('Seyrek matris dizini aralık dışı ({i}, {j})', { i, j }));
     const c = this.cols[j], o = c.get(i);
     if (o) { o[0] += re; o[1] += im; } else c.set(i, [re, im]);
     return this;
@@ -203,7 +204,7 @@ export function ordering(A, kind = 'amd') {
 // ---------------------------------------------------------------- LU ayrıştırma
 /** Tekil matris hatası (step: pivot bulunamayan adım, col: özgün sütun) */
 export class SingularError extends Error {
-  constructor(step, col) { super(`Tekil seyrek matris (adım ${step}, sütun ${col})`); this.name = 'SingularError'; this.step = step; this.col = col; }
+  constructor(step, col) { super(t('Tekil seyrek matris (adım {step}, sütun {col})', { step, col })); this.name = 'SingularError'; this.step = step; this.col = col; }
 }
 
 /**
@@ -298,7 +299,7 @@ export function luFactor(A, { ordering: ord = 'amd', pivotTol = 0.1, eps = 1e-13
   const nnzA = A.colPtr[n];
   return {
     n, q, prow, pinv, Li, Lr, Lm, Ui, Ur, Um, Udr, Udi, pivotTol, eps, tiny,
-    stats: { n, nnzA, nnzL, nnzU, fill: nnzA ? (nnzL + nnzU + n) / nnzA : 0, ordering: ord instanceof Int32Array || Array.isArray(ord) ? 'özel' : ord },
+    stats: { n, nnzA, nnzL, nnzU, fill: nnzA ? (nnzL + nnzU + n) / nnzA : 0, ordering: ord instanceof Int32Array || Array.isArray(ord) ? t('özel') : ord },
   };
 }
 

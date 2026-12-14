@@ -33,26 +33,39 @@ import { validUid } from './uid.js';
 import { panelDiff } from './autocircuit.js';
 import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
+import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
 
 export const COMPARE_VERSION = 1;
 export const KIND = Object.freeze({ ADDED: 'added', DELETED: 'deleted', MODIFIED: 'modified', MOVED: 'moved', PROPS: 'props' });
 export const KINDS = ['added', 'deleted', 'modified', 'moved', 'props'];
-export const KIND_LABEL = { added: 'Eklendi', deleted: 'Silindi', modified: 'Değişti', moved: 'Taşındı', props: 'Özellik' };
+// Etiket tabloları: xxxIn(t) — t parametresi çeviricidir (t: arayüz; tOut: rapor / CSV — belgenin çıktı dili)
+const kindLabelsIn = (t) => ({ added: t('Eklendi'), deleted: t('Silindi'), modified: t('Değişti'), moved: t('Taşındı'), props: t('Özellik') });
+export const KIND_LABEL = kindLabelsIn(t);
+/** Rapora / CSV'ye yazılan değişiklik türü adları (çıktı dili) */
+export const kindLabelOut = () => kindLabelsIn(tOut);
 /** Kaplama renkleri (koyu ve açık arka planda okunur) */
 export const KIND_COLOR = { added: '#34c759', deleted: '#ff453a', modified: '#ffcc00', moved: '#2f9bff', props: '#d26bff' };
-export const MATCH_LABEL = { uid: 'UID', handle: 'Tutamaç', hash: 'İçerik özeti', tol: 'Toleranslı içerik', geom: 'Geometri', move: 'Taşıma', prox: 'Yakınlık' };
+const matchLabelsIn = (t) => ({ uid: 'UID', handle: t('Tutamaç'), hash: t('İçerik özeti'), tol: t('Toleranslı içerik'), geom: t('Geometri'), move: t('Taşıma'), prox: t('Yakınlık') });
+export const MATCH_LABEL = matchLabelsIn(t);
+/** Rapora / CSV'ye yazılan eşleme adımı adları (çıktı dili) */
+export const matchLabelOut = () => matchLabelsIn(tOut);
 
 /** Özellik (geometri dışı) alanları — overkill.js propKey ile aynı küme + görünürlük */
+const propLabelsIn = (t) => ({
+  layer: t('Katman'), color: t('Renk'), linetype: t('Çizgi tipi'), ltscale: t('Çizgi tipi ölçeği'), lineweight: t('Çizgi kalınlığı'),
+  transparency: t('Saydamlık'), plotstyle: t('Çizim stili'), material: t('Malzeme'), visibility: t('Görünürlük'),
+});
+const PROP_LABEL = propLabelsIn(t);
 export const PROP_GROUPS = [
-  { key: 'layer', label: 'Katman', keys: ['layer'] },
-  { key: 'color', label: 'Renk', keys: ['colorIndex', 'color', '_hex', 'colorName', 'trueColor'] },
-  { key: 'linetype', label: 'Çizgi tipi', keys: ['lineType'] },
-  { key: 'ltscale', label: 'Çizgi tipi ölçeği', keys: ['lineTypeScale'] },
-  { key: 'lineweight', label: 'Çizgi kalınlığı', keys: ['lineweight'] },
-  { key: 'transparency', label: 'Saydamlık', keys: ['transparency'] },
-  { key: 'plotstyle', label: 'Çizim stili', keys: ['plotStyleName', 'plotStyle', 'plotStyleHandle'] },
-  { key: 'material', label: 'Malzeme', keys: ['materialName', 'material', 'materialHandle'] },
-  { key: 'visibility', label: 'Görünürlük', keys: ['isVisible', 'invisible'] },
+  { key: 'layer', label: PROP_LABEL.layer, keys: ['layer'] },
+  { key: 'color', label: PROP_LABEL.color, keys: ['colorIndex', 'color', '_hex', 'colorName', 'trueColor'] },
+  { key: 'linetype', label: PROP_LABEL.linetype, keys: ['lineType'] },
+  { key: 'ltscale', label: PROP_LABEL.ltscale, keys: ['lineTypeScale'] },
+  { key: 'lineweight', label: PROP_LABEL.lineweight, keys: ['lineweight'] },
+  { key: 'transparency', label: PROP_LABEL.transparency, keys: ['transparency'] },
+  { key: 'plotstyle', label: PROP_LABEL.plotstyle, keys: ['plotStyleName', 'plotStyle', 'plotStyleHandle'] },
+  { key: 'material', label: PROP_LABEL.material, keys: ['materialName', 'material', 'materialHandle'] },
+  { key: 'visibility', label: PROP_LABEL.visibility, keys: ['isVisible', 'invisible'] },
 ];
 const PROP_KEY_GROUP = new Map(PROP_GROUPS.flatMap((g) => g.keys.map((k) => [k, g])));
 export const isPropKey = (k) => PROP_KEY_GROUP.has(k);
@@ -472,7 +485,7 @@ export function classifyPair(a, b, ctx) {
     ...propKeys.map((k) => ({ key: k, group: 'prop', label: PROP_KEY_GROUP.get(k)?.label || k, from: nb[k], to: na[k] })),
     ...geoKeys.map((k) => ({ key: k, group: 'geom', label: GEO_LABEL[k] || k, from: k === 'attribs' ? undefined : nb[k], to: k === 'attribs' ? undefined : na[k] })),
   ];
-  if (a.type !== b.type) fields.unshift({ key: 'type', group: 'geom', label: 'Nesne tipi', from: b.type, to: a.type });
+  if (a.type !== b.type) fields.unshift({ key: 'type', group: 'geom', label: t('Nesne tipi'), from: b.type, to: a.type });
   let kind, delta = null;
   if (a.type !== b.type) kind = KIND.MODIFIED;
   else if (geoKeys.length) {
@@ -500,18 +513,20 @@ export function classifyPair(a, b, ctx) {
   else kind = KIND.MODIFIED; // yalnız öznitelik değerleri
   return { kind, fields, attribs, delta };
 }
-const GEO_LABEL = {
-  type: 'Nesne tipi', startPoint: 'Başlangıç noktası', endPoint: 'Bitiş noktası', center: 'Merkez', radius: 'Yarıçap', startAngle: 'Başlangıç açısı',
-  endAngle: 'Bitiş açısı', vertices: 'Köşeler', insertionPoint: 'Yerleştirme noktası', rotation: 'Dönme', xScale: 'X ölçeği', yScale: 'Y ölçeği',
-  zScale: 'Z ölçeği', name: 'Blok', text: 'Yazı', textHeight: 'Yazı yüksekliği', attribs: 'Öznitelik konumu / biçimi', flag: 'Bayrak',
-  constantWidth: 'Sabit genişlik', majorAxisEndPoint: 'Büyük eksen', axisRatio: 'Eksen oranı', boundaryPaths: 'Sınır', patternName: 'Desen',
-  patternScale: 'Desen ölçeği', patternAngle: 'Desen açısı', styleName: 'Yazı stili', controlPoints: 'Kontrol noktaları', fitPoints: 'Uydurma noktaları',
-};
+const geoLabelsIn = (t) => ({
+  type: t('Nesne tipi'), startPoint: t('Başlangıç noktası'), endPoint: t('Bitiş noktası'), center: t('Merkez'), radius: t('Yarıçap'), startAngle: t('Başlangıç açısı'),
+  endAngle: t('Bitiş açısı'), vertices: t('Köşeler'), insertionPoint: t('Yerleştirme noktası'), rotation: t('Dönme'), xScale: t('X ölçeği'), yScale: t('Y ölçeği'),
+  zScale: t('Z ölçeği'), name: t('Blok'), text: t('Yazı'), textHeight: t('Yazı yüksekliği'), attribs: t('Öznitelik konumu / biçimi'), flag: t('Bayrak'),
+  constantWidth: t('Sabit genişlik'), majorAxisEndPoint: t('Büyük eksen'), axisRatio: t('Eksen oranı'), boundaryPaths: t('Sınır'), patternName: t('Desen'),
+  patternScale: t('Desen ölçeği'), patternAngle: t('Desen açısı'), styleName: t('Yazı stili'), controlPoints: t('Kontrol noktaları'), fitPoints: t('Uydurma noktaları'),
+});
+const GEO_LABEL = geoLabelsIn(t);
 
 // ---------------------------------------------------------------- katman / blok / pano
 
 const LAYER_FIELDS = ['color', 'off', 'frozen', 'locked', 'lt', 'lw', 'plot', 'transparency'];
-const LAYER_LABEL = { color: 'Renk', off: 'Kapalı', frozen: 'Dondurulmuş', locked: 'Kilitli', lt: 'Çizgi tipi', lw: 'Çizgi kalınlığı', plot: 'Çizdirilir', transparency: 'Saydamlık' };
+const layerLabelsIn = (t) => ({ color: t('Renk'), off: t('Kapalı'), frozen: t('Dondurulmuş'), locked: t('Kilitli'), lt: t('Çizgi tipi'), lw: t('Çizgi kalınlığı'), plot: t('Çizdirilir'), transparency: t('Saydamlık') });
+const LAYER_LABEL = layerLabelsIn(t);
 /** Katman tablosu farkı: [{name, kind, fields:[{key,label,from,to}]}] (from = B, to = A) */
 export function compareLayers(docA, docB) {
   const out = [];
@@ -661,45 +676,65 @@ export function statsOf(res) {
   return s;
 }
 
-/** Kısa özet metni */
-export function summaryText(res) {
+/** Kısa özet metni; out: true → rapor / CSV için belgenin çıktı dilinde */
+export function summaryText(res, { out = false } = {}) {
   const s = res.stats || statsOf(res);
-  const parts = KINDS.filter((k) => s[k]).map((k) => `${KIND_LABEL[k].toLocaleLowerCase('tr')} ${s[k]}`);
-  const extra = [s.attribs && `${s.attribs} öznitelik farkı`, s.layers && `${s.layers} katman`, s.blocks && `${s.blocks} blok tanımı`, s.panelRows && `${s.panelRows} pano satırı`].filter(Boolean);
-  if (!parts.length && !extra.length) return 'Fark yok — iki çizimin model alanı aynı';
+  const L = out ? kindLabelOut() : KIND_LABEL, loc = out ? numLocale(getOutLang()) : numLocale();
+  const parts = KINDS.filter((k) => s[k]).map((k) => `${L[k].toLocaleLowerCase(loc)} ${s[k]}`);
+  const extra = out
+    ? [s.attribs && tnOut('{n} öznitelik farkı', s.attribs), s.layers && tnOut('{n} katman', s.layers), s.blocks && tnOut('{n} blok tanımı', s.blocks), s.panelRows && tnOut('{n} pano satırı', s.panelRows)].filter(Boolean)
+    : [s.attribs && tn('{n} öznitelik farkı', s.attribs), s.layers && tn('{n} katman', s.layers), s.blocks && tn('{n} blok tanımı', s.blocks), s.panelRows && tn('{n} pano satırı', s.panelRows)].filter(Boolean);
+  if (!parts.length && !extra.length) return out ? tOut('Fark yok — iki çizimin model alanı aynı') : t('Fark yok — iki çizimin model alanı aynı');
   return [parts.join(', '), extra.join(', ')].filter(Boolean).join(' · ');
 }
 
 // ---------------------------------------------------------------- biçimleme
 
-const num = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(4)).toLocaleString('tr-TR', { maximumFractionDigits: 4 }));
-/** Alan değerinin kısa metni (rapor ve liste) */
-export function fmtValue(v, max = 60) {
+const numAt = (loc) => (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(4)).toLocaleString(loc, { maximumFractionDigits: 4 }));
+const num = (v) => numAt(numLocale())(v);
+/** Rapora / CSV'ye yazılan sayı (belgenin çıktı dili) */
+const numOut = (v) => numAt(numLocale(getOutLang()))(v);
+/** Alan değerinin kısa metni (liste: arayüz dili; out: true → rapor / CSV, çıktı dili) */
+export function fmtValue(v, max = 60, { out = false } = {}) {
   if (v === undefined || v === null) return '—';
-  if (typeof v === 'number') return num(v);
-  if (typeof v === 'boolean') return v ? 'evet' : 'hayır';
+  const N = out ? numOut : num;
+  if (typeof v === 'number') return N(v);
+  if (typeof v === 'boolean') return out ? (v ? tOut('evet') : tOut('hayır')) : (v ? t('evet') : t('hayır'));
   if (typeof v === 'string') return v.length > max ? v.slice(0, max - 1) + '…' : v;
-  if (finPt(v)) return `(${num(v.x)}; ${num(v.y)})`;
-  if (Array.isArray(v)) return `${v.length} öğe`;
-  if (isObj(v) && typeof v.text === 'string') return fmtValue(v.text, max);
+  if (finPt(v)) return `(${N(v.x)}; ${N(v.y)})`;
+  if (Array.isArray(v)) return out ? tnOut('{n} öğe', v.length) : tn('{n} öğe', v.length);
+  if (isObj(v) && typeof v.text === 'string') return fmtValue(v.text, max, { out });
   let s; try { s = JSON.stringify(v); } catch { s = String(v); }
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
 
-/** Değişikliğin tek satırlık açıklaması */
-export function describeChange(it) {
+/**
+ * Alan etiketi: liste arayüz dilinde f.label'ı kullanır; out: true → rapor / CSV için çıktı dilinde yeniden çözülür.
+ * layer: true → katman tablosu alanı (compareLayers).
+ */
+export function fieldLabel(f, { out = false, layer = false } = {}) {
+  if (!out) return f.label;
+  const L = layer ? layerLabelsIn(tOut) : f.group === 'prop' ? propLabelsIn(tOut) : geoLabelsIn(tOut);
+  const k = !layer && f.group === 'prop' ? PROP_KEY_GROUP.get(f.key)?.key : f.key;
+  return (k != null && L[k]) || f.label;
+}
+
+/** Değişikliğin tek satırlık açıklaması (liste: arayüz dili; out: true → rapor / CSV, çıktı dili) */
+export function describeChange(it, { out = false } = {}) {
   const parts = [];
+  const N = out ? numOut : num, o = { out };
   const moved = it.kind === KIND.MOVED;
-  if (moved && it.delta) parts.push(`Δ (${num(it.delta[0])}; ${num(it.delta[1])})`);
+  if (moved && it.delta) parts.push(`Δ (${N(it.delta[0])}; ${N(it.delta[1])})`);
   const fields = moved ? it.fields.filter((f) => f.group === 'prop') : it.fields; // taşımada konum alanları Δ ile anlatılır
   for (const f of fields.slice(0, 4)) {
-    if (f.key === 'attribs') { parts.push(f.label); continue; }
+    const label = fieldLabel(f, o);
+    if (f.key === 'attribs') { parts.push(label); continue; }
     const simple = (v) => v == null || typeof v !== 'object' || finPt(v);
-    parts.push(simple(f.from) && simple(f.to) ? `${f.label}: ${fmtValue(f.from, 24)} → ${fmtValue(f.to, 24)}` : f.label);
+    parts.push(simple(f.from) && simple(f.to) ? `${label}: ${fmtValue(f.from, 24, o)} → ${fmtValue(f.to, 24, o)}` : label);
   }
-  if (fields.length > 4) parts.push(`+${fields.length - 4} alan`);
+  if (fields.length > 4) parts.push('+' + (out ? tnOut('{n} alan', fields.length - 4) : tn('{n} alan', fields.length - 4)));
   for (const at of it.attribs.slice(0, 3)) parts.push(`${at.tag}: ${at.from ?? '—'} → ${at.to ?? '—'}`);
-  if (it.attribs.length > 3) parts.push(`+${it.attribs.length - 3} öznitelik`);
+  if (it.attribs.length > 3) parts.push('+' + (out ? tnOut('{n} öznitelik', it.attribs.length - 3) : tn('{n} öznitelik', it.attribs.length - 3)));
   return parts.join(' · ');
 }
 /** Nesnenin görünen adı: tip (+ blok adı) */
@@ -714,27 +749,29 @@ const csvCell = (v, sep) => { const s = String(v ?? ''); return s.includes(sep) 
 /** Karşılaştırma raporu CSV (Türkçe Excel: ';' ayırıcı, ondalık virgül, UTF-8 BOM) */
 export function compareCsv(res, { sep = ';', meta = {} } = {}) {
   const rows = [];
+  const KL = kindLabelOut(), ML = matchLabelOut(), O = { out: true };
+  const fv = (v) => fmtValue(v, 60, O);
   const P = (...c) => rows.push(c.map((x) => csvCell(x, sep)).join(sep));
-  const xy = (b) => (b ? [num((b[0] + b[2]) / 2), num((b[1] + b[3]) / 2)] : ['', '']);
-  P('# VoltCAD çizim karşılaştırma raporu');
-  if (meta.a) P('# Geçerli çizim (A)', meta.a);
-  if (meta.b) P('# Karşı çizim (B)', meta.b);
-  P('# Yön', res.reverse ? 'B yeni, A eski' : 'B eski, A yeni');
-  P('# Tolerans', num(res.tol));
-  P('# Özet', summaryText(res));
-  P('Bölüm', 'No', 'Değişiklik', 'Eşleme', 'Nesne', 'Katman', 'UID (A)', 'Tutamaç (A)', 'UID (B)', 'Tutamaç (B)', 'X', 'Y', 'Ayrıntı');
+  const xy = (b) => (b ? [numOut((b[0] + b[2]) / 2), numOut((b[1] + b[3]) / 2)] : ['', '']);
+  P('# ' + tOut('VoltCAD çizim karşılaştırma raporu'));
+  if (meta.a) P('# ' + tOut('Geçerli çizim (A)'), meta.a);
+  if (meta.b) P('# ' + tOut('Karşı çizim (B)'), meta.b);
+  P('# ' + tOut('Yön'), res.reverse ? tOut('B yeni, A eski') : tOut('B eski, A yeni'));
+  P('# ' + tOut('Tolerans'), numOut(res.tol));
+  P('# ' + tOut('Özet'), summaryText(res, O));
+  P(tOut('Bölüm'), tOut('No'), tOut('Değişiklik'), tOut('Eşleme'), tOut('Nesne'), tOut('Katman'), 'UID (A)', tOut('Tutamaç (A)'), 'UID (B)', tOut('Tutamaç (B)'), 'X', 'Y', tOut('Ayrıntı'));
   for (const it of res.items) {
-    P('Nesne', it.n, KIND_LABEL[it.kind], it.by ? MATCH_LABEL[it.by] : '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), describeChange(it));
+    P(tOut('Nesne'), it.n, KL[it.kind], it.by ? ML[it.by] : '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), describeChange(it, O));
   }
-  for (const it of res.items) for (const at of it.attribs) P('Öznitelik', it.n, KIND_LABEL[it.kind], '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), `${at.tag}: ${at.from ?? '—'} → ${at.to ?? '—'}`);
-  for (const L of res.layers) P('Katman', '', KIND_LABEL[L.kind], '', L.name, L.name, '', '', '', '', '', '', L.fields.map((f) => `${f.label}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(' · '));
-  for (const b of res.blocks) P('Blok tanımı', '', KIND_LABEL[b.kind], '', b.name, '', '', '', '', '', '', '', `nesne sayısı ${b.countB} → ${b.countA}`);
+  for (const it of res.items) for (const at of it.attribs) P(tOut('Öznitelik'), it.n, KL[it.kind], '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), `${at.tag}: ${at.from ?? '—'} → ${at.to ?? '—'}`);
+  for (const L of res.layers) P(tOut('Katman'), '', KL[L.kind], '', L.name, L.name, '', '', '', '', '', '', L.fields.map((f) => `${fieldLabel(f, { out: true, layer: true })}: ${fv(f.from)} → ${fv(f.to)}`).join(' · '));
+  for (const b of res.blocks) P(tOut('Blok tanımı'), '', KL[b.kind], '', b.name, '', '', '', '', '', '', '', tOut('nesne sayısı {from} → {to}', { from: b.countB, to: b.countA }));
   for (const p of res.panels) {
-    if (p.kind !== KIND.MODIFIED) P('Pano', '', KIND_LABEL[p.kind], '', p.name, '', '', '', '', '', '', '', `${(p.rows.added.length || p.rows.deleted.length)} satır`);
-    for (const f of p.props) P('Pano', '', KIND_LABEL.modified, '', p.name, '', '', '', '', '', '', '', `${f.key}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`);
-    for (const r of p.rows.added) P('Pano satırı', r.no, KIND_LABEL.added, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
-    for (const r of p.rows.deleted) P('Pano satırı', r.no, KIND_LABEL.deleted, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
-    for (const c of p.rows.changed) P('Pano satırı', c.no, KIND_LABEL.modified, '', p.name, '', '', '', '', '', '', '', `${c.field}: ${fmtValue(c.from)} → ${fmtValue(c.to)}`);
+    if (p.kind !== KIND.MODIFIED) P(tOut('Pano'), '', KL[p.kind], '', p.name, '', '', '', '', '', '', '', tnOut('{n} satır', p.rows.added.length || p.rows.deleted.length));
+    for (const f of p.props) P(tOut('Pano'), '', KL.modified, '', p.name, '', '', '', '', '', '', '', `${f.key}: ${fv(f.from)} → ${fv(f.to)}`);
+    for (const r of p.rows.added) P(tOut('Pano satırı'), r.no, KL.added, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
+    for (const r of p.rows.deleted) P(tOut('Pano satırı'), r.no, KL.deleted, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
+    for (const c of p.rows.changed) P(tOut('Pano satırı'), c.no, KL.modified, '', p.name, '', '', '', '', '', '', '', `${c.field}: ${fv(c.from)} → ${fv(c.to)}`);
   }
   return '﻿' + rows.join('\r\n') + '\r\n';
 }
@@ -936,7 +973,7 @@ export function acceptOps(items, docA, docB) {
 
 /** .vcad / sürüm anlık görüntüsünden salt okunur karşılaştırma belgesi (eklenti yükleme kancaları çalışmaz) */
 export function docFromNative(native, name = '') {
-  if (native?.format !== 'voltcad') throw new Error('VoltCAD proje / sürüm verisi değil');
+  if (native?.format !== 'voltcad') throw new Error(t('VoltCAD proje / sürüm verisi değil'));
   native = migrateVcad(native); // v1 → v2: kalıcı UID'ler
   const d = new CadDocument();
   d.name = name || native.name || '';

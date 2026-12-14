@@ -16,9 +16,21 @@
 //     nötr yolundan ve PE üzerinden dolaşır (kaçak nötr akımı, EMU ve G koruması hatalı açması).
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
-import { natural, resolveBus, switchList, incomerSwitches, netLabel, SOURCE_KINDS } from './model.js';
+import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
-export const MODE_KINDS = { normal: 'Normal', emergency: 'Acil / jeneratör', coupling: 'Kuplaj', parallel: 'Paralel', other: 'Diğer' };
+export const MODE_KINDS = { normal: t('Normal'), emergency: t('Acil / jeneratör'), coupling: t('Kuplaj'), parallel: t('Paralel'), other: t('Diğer') };
+/** İşletme modu türü adı — çizime / CSV'ye yazılan biçim (çıktı dili). Bilinmeyen tür olduğu gibi döner. */
+export function modeKindOut(k) {
+  switch (k) {
+    case 'normal': return tOut('Normal');
+    case 'emergency': return tOut('Acil / jeneratör');
+    case 'coupling': return tOut('Kuplaj');
+    case 'parallel': return tOut('Paralel');
+    case 'other': return tOut('Diğer');
+    default: return k;
+  }
+}
 export const CLAUSE = {
   multiSource: 'IEC 60364-4-44 444.4.6 (Ed.3.0: 444.4.7)',
   transfer: 'IEC 60364-4-44 444.4.7 (Ed.3.0: 444.4.8)',
@@ -27,10 +39,12 @@ export const CLAUSE = {
 };
 const TN_RANK = { 'TN-C': 0, 'TN-C-S': 1, 'TN-S': 2 };
 const isTN = (s) => s in TN_RANK;
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+/** CSV'ye yazılan sayı: çıktı dili (sayı biçimi başlıklarla aynı dilde) */
+const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /** Kayıtlı modu yoksa örtük normal mod */
-export const NORMAL_MODE = Object.freeze({ id: '_normal', name: 'Normal (şalterlerin normal durumu)', kind: 'normal', sw: Object.freeze({}), allowParallel: false, active: true, implicit: true });
+export const NORMAL_MODE = Object.freeze({ id: '_normal', name: t('Normal (şalterlerin normal durumu)'), kind: 'normal', sw: Object.freeze({}), allowParallel: false, active: true, implicit: true });
 
 /** Şalterin moddaki durumu: 'open' | 'closed' */
 export function switchState(M, mode, id) {
@@ -56,7 +70,7 @@ export function topology(M, mode = NORMAL_MODE) {
   // kilitli şalter: durumu modla değiştirilemez
   for (const [id, v] of Object.entries(mode.sw || {})) {
     const s = M.switches.get(id);
-    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? 'açık' : 'kapalı'}) ama "${mode.name}" modunda ${v === 'open' ? 'açılıyor' : 'kapatılıyor'}`, [id]);
+    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? t('açık') : t('kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
   }
   // adalar
   const islandOf = new Map(), islands = [];
@@ -109,18 +123,18 @@ export function topology(M, mode = NORMAL_MODE) {
   for (const I of islands) {
     if (I.parallel) {
       const names = I.sources.map((s) => M.nodes.get(s).name).join(', ');
-      if (mode.allowParallel) issue('parallel', 'info', `"${mode.name}": ${names} paralel çalışıyor (modda izinli)`, I.sources);
-      else issue('parallelNotAllowed', 'error', `"${mode.name}": ${names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)`, I.sources);
+      if (mode.allowParallel) issue('parallel', 'info', t('"{name}": {names} paralel çalışıyor (modda izinli)', { name: mode.name, names }), I.sources);
+      else issue('parallelNotAllowed', 'error', t('"{name}": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)', { name: mode.name, names }), I.sources);
     }
-    if (I.mesh && I.energized) issue('mesh', 'info', `"${mode.name}": ${I.buses.map((b) => M.nodes.get(b).name).join(', ')} gözlü (ring) işletiliyor — radyal olmayan ada`, I.buses);
+    if (I.mesh && I.energized) issue('mesh', 'info', t('"{name}": {v1} gözlü (ring) işletiliyor — radyal olmayan ada', { name: mode.name, v1: I.buses.map((b) => M.nodes.get(b).name).join(', ') }), I.buses);
   }
   for (const b of reversed) {
-    if (b.kind === 'coupling') issue('reverseCoupling', 'error', `"${mode.name}": yönlü kuplaj ${b.name || b.id} ters yönde besliyor (${M.nodes.get(b.b).name} → ${M.nodes.get(b.a).name})`, [b.id]);
-    else if (b.kind === 'feeder') issue('backfeed', 'warn', `"${mode.name}": ${M.nodes.get(b.a).name} panosu tali pano ${M.nodes.get(b.b).name} üzerinden geri besleniyor`, [b.id]);
+    if (b.kind === 'coupling') issue('reverseCoupling', 'error', t('"{name}": yönlü kuplaj {v1} ters yönde besliyor ({v2} → {v3})', { name: mode.name, v1: b.name || b.id, v2: M.nodes.get(b.b).name, v3: M.nodes.get(b.a).name }), [b.id]);
+    else if (b.kind === 'feeder') issue('backfeed', 'warn', t('"{name}": {v1} panosu tali pano {v2} üzerinden geri besleniyor', { name: mode.name, v1: M.nodes.get(b.a).name, v2: M.nodes.get(b.b).name }), [b.id]);
   }
   if (loadsOff.length) {
     const sev = mode.kind === 'normal' ? 'warn' : 'info';
-    issue('deenergized', sev, `"${mode.name}": ${loadsOff.length} devre enerjisiz (${nf(T.kWOff, 3)} kW bağlı güç)`, loadsOff);
+    issue('deenergized', sev, t('"{name}": {length} devre enerjisiz ({kWOff} kW bağlı güç)', { name: mode.name, length: loadsOff.length, kWOff: nf(T.kWOff, 3) }), loadsOff);
   }
   T.busSys = busSystems(M, T, issue);
   return T;
@@ -140,9 +154,9 @@ function busSystems(M, T, issue) {
     sys.set(k, v);
     if (!own || !up || own === up) continue;
     if (isTN(up) && isTN(own)) {
-      if (TN_RANK[own] < TN_RANK[up]) issue('penRecombine', 'error', `${n.name}: ${own} sistemi ${up} barasının aşağısında — N ve PE ayrıldıktan sonra PEN yeniden oluşturulamaz (${CLAUSE.pen})`, [k]);
+      if (TN_RANK[own] < TN_RANK[up]) issue('penRecombine', 'error', t('{name}: {own} sistemi {up} barasının aşağısında — N ve PE ayrıldıktan sonra PEN yeniden oluşturulamaz ({pen})', { name: n.name, own, up, pen: CLAUSE.pen }), [k]);
     } else {
-      issue('sysSeparation', 'warn', `${n.name}: ${up} → ${own} geçişi ayrı kaynak (ayırma trafosu) ya da ayrı topraklama gerektirir — modelde bu geçiş için kaynak yok`, [k]);
+      issue('sysSeparation', 'warn', t('{name}: {up} → {own} geçişi ayrı kaynak (ayırma trafosu) ya da ayrı topraklama gerektirir — modelde bu geçiş için kaynak yok', { name: n.name, up, own }), [k]);
     }
   }
   return sys;
@@ -200,7 +214,7 @@ export function earthingCheck(M) {
   }
   for (const s of M.sources) {
     const n = M.nodes.get(s);
-    if (n.earthingAssumed) issue('earthingAssumed', 'info', `${n.name}: sistem tipi girilmedi — ${n.earthing} varsayıldı (${CLAUSE.types})`, [s]);
+    if (n.earthingAssumed) issue('earthingAssumed', 'info', t('{name}: sistem tipi girilmedi — {earthing} varsayıldı ({types})', { name: n.name, earthing: n.earthing, types: CLAUSE.types }), [s]);
   }
   const cepBus = M.net.cep.bus ? resolveBus(M, M.net.cep.bus) : null;
   for (const G of groups) {
@@ -210,19 +224,19 @@ export function earthingCheck(M) {
     G.types = types;
     G.multi = G.sources.length > 1;
     if (!G.multi) continue;
-    if (types.length > 1) issue('mixedEarthing', 'error', `${names} aynı tesisi besleyebiliyor ama sistem tipleri farklı (${types.join(', ')}) — aktarmada bara sistem tipi değişir`, G.sources);
+    if (types.length > 1) issue('mixedEarthing', 'error', t('{names} aynı tesisi besleyebiliyor ama sistem tipleri farklı ({types}) — aktarmada bara sistem tipi değişir', { names, types: types.join(', ') }), G.sources);
     const tns = types.every((t) => t === 'TN-S' || t === 'TN-C-S');
     G.needsCep = tns;
-    if (types.includes('TN-C') && types.length === 1) issue('tncMulti', 'warn', `${names}: çok kaynaklı TN-C — PEN iletkeni anahtarlanamaz ve nötr akımı yapı içinde dağılır; TN-S + tek CEP önerilir (${CLAUSE.multiSource})`, G.sources);
+    if (types.includes('TN-C') && types.length === 1) issue('tncMulti', 'warn', t('{names}: çok kaynaklı TN-C — PEN iletkeni anahtarlanamaz ve nötr akımı yapı içinde dağılır; TN-S + tek CEP önerilir ({multiSource})', { names, multiSource: CLAUSE.multiSource }), G.sources);
     if (!tns) continue;
     // CEP
-    if (!cepBus) issue('cepMissing', 'error', `${names}: çok kaynaklı ${types.join('/')} sistemde tek merkezi topraklama noktası (CEP) tanımlanmamış (${CLAUSE.multiSource})`, G.sources);
-    else if (comp.get(cepBus) !== G.id) issue('cepOutside', 'error', `CEP (${M.nodes.get(cepBus).name}) ${names} grubunun dışında — her çok kaynaklı grup kendi tek CEP'ine bağlanmalı (${CLAUSE.multiSource})`, G.sources);
+    if (!cepBus) issue('cepMissing', 'error', t('{names}: çok kaynaklı {types} sistemde tek merkezi topraklama noktası (CEP) tanımlanmamış ({multiSource})', { names, types: types.join('/'), multiSource: CLAUSE.multiSource }), G.sources);
+    else if (comp.get(cepBus) !== G.id) issue('cepOutside', 'error', t('CEP ({v1}) {names} grubunun dışında — her çok kaynaklı grup kendi tek CEP\'ine bağlanmalı ({multiSource})', { v1: M.nodes.get(cepBus).name, names, multiSource: CLAUSE.multiSource }), G.sources);
     else G.cep = cepBus;
     for (const s of G.sources) {
       const n = M.nodes.get(s);
-      if (n.nEarth === 'local') issue('localStarEarth', 'error', `${n.name}: yıldız noktası kaynakta ayrıca topraklanmış (N-PE köprüsü) — çok kaynaklı sistemde N-PE bağlantısı yalnız CEP'te olur, aksi halde nötr akımı PE'ye kaçar (${CLAUSE.multiSource}; ${CLAUSE.pen})`, [s]);
-      else if (!n.nEarth) issue('nEarthUnknown', 'unchecked', `${n.name}: yıldız noktasının topraklama yeri girilmedi (CEP / kaynakta) — denetlenemedi`, [s]);
+      if (n.nEarth === 'local') issue('localStarEarth', 'error', t('{name}: yıldız noktası kaynakta ayrıca topraklanmış (N-PE köprüsü) — çok kaynaklı sistemde N-PE bağlantısı yalnız CEP\'te olur, aksi halde nötr akımı PE\'ye kaçar ({multiSource}; {pen})', { name: n.name, multiSource: CLAUSE.multiSource, pen: CLAUSE.pen }), [s]);
+      else if (!n.nEarth) issue('nEarthUnknown', 'unchecked', t('{name}: yıldız noktasının topraklama yeri girilmedi (CEP / kaynakta) — denetlenemedi', { name: n.name }), [s]);
     }
     // 4 kutup: kaynak giriş ve kuplaj şalterleri
     const need = [];
@@ -232,8 +246,8 @@ export function earthingCheck(M) {
     for (const id of need) {
       const sw = M.switches.get(id);
       if (sw.poles === 4) continue;
-      if (sw.poles === 3) issue('poles3', 'error', `${sw.label}: 3 kutuplu — çok kaynaklı ${types.join('/')} sistemde kaynak giriş ve kuplaj şalterleri nötrü de anahtarlamalı (4 kutup) (${CLAUSE.transfer}; ${CLAUSE.multiSource})`, [id]);
-      else issue('polesUnknown', 'unchecked', `${sw.label}: kutup sayısı girilmedi — çok kaynaklı ${types.join('/')} sistemde 4 kutup gerekir (${CLAUSE.transfer})`, [id]);
+      if (sw.poles === 3) issue('poles3', 'error', t('{label}: 3 kutuplu — çok kaynaklı {types} sistemde kaynak giriş ve kuplaj şalterleri nötrü de anahtarlamalı (4 kutup) ({transfer}; {multiSource})', { label: sw.label, types: types.join('/'), transfer: CLAUSE.transfer, multiSource: CLAUSE.multiSource }), [id]);
+      else issue('polesUnknown', 'unchecked', t('{label}: kutup sayısı girilmedi — çok kaynaklı {types} sistemde 4 kutup gerekir ({transfer})', { label: sw.label, types: types.join('/'), transfer: CLAUSE.transfer }), [id]);
     }
   }
   return { groups, issues, cep: cepBus };
@@ -281,7 +295,7 @@ export function analyze(M, modes = modesOf(M)) {
   if (topo.size > 1) {
     const by = new Map();
     for (const T of topo.values()) for (const [k, v] of T.busSys) { if (M.nodes.get(k)?.kind !== 'bus') continue; if (!by.has(k)) by.set(k, new Set()); by.get(k).add(v); }
-    for (const [k, set] of by) if (set.size > 1) issues.push({ code: 'sysByMode', severity: 'warn', text: `${M.nodes.get(k).name}: sistem tipi moda göre değişiyor (${[...set].join(' / ')})`, ids: [k], source: 'net' });
+    for (const [k, set] of by) if (set.size > 1) issues.push({ code: 'sysByMode', severity: 'warn', text: t('{v1}: sistem tipi moda göre değişiyor ({v2})', { v1: M.nodes.get(k).name, v2: [...set].join(' / ') }), ids: [k], source: 'net' });
   }
   const sev = { error: 0, dimfail: 1, warn: 2, unchecked: 3, info: 4 };
   issues.sort((a, b) => sev[a.severity] - sev[b.severity]);
@@ -314,7 +328,7 @@ function closeCouplings(M, mode) {
  * (asıl kaynaklar açık, yedek kapalı, kuplajlar gerektiği kadar kapalı).
  */
 export function suggestModes(M) {
-  const out = [{ id: 'NORMAL', name: 'Normal işletme', kind: 'normal', sw: {}, allowParallel: false, active: true }];
+  const out = [{ id: 'NORMAL', name: t('Normal işletme'), kind: 'normal', sw: {}, allowParallel: false, active: true }];
   const main = M.sources.filter((s) => M.nodes.get(s).role !== 'backup');
   const backup = M.sources.filter((s) => M.nodes.get(s).role === 'backup');
   const hasCoupling = [...M.branches.values()].some((b) => b.kind === 'coupling');
@@ -322,13 +336,13 @@ export function suggestModes(M) {
   for (const s of backup) for (const sw of incomerSwitches(M, s)) out[0].sw[sw] = 'open';
   if (main.length > 1 && hasCoupling) {
     for (const s of main) {
-      const m = { id: `OUT-${sid(s)}`, name: `${M.nodes.get(s).name} devre dışı (kuplaj kapalı)`, kind: 'coupling', sw: { ...out[0].sw }, allowParallel: false, active: true };
+      const m = { id: `OUT-${sid(s)}`, name: t('{v1} devre dışı (kuplaj kapalı)', { v1: M.nodes.get(s).name }), kind: 'coupling', sw: { ...out[0].sw }, allowParallel: false, active: true };
       for (const sw of incomerSwitches(M, s)) m.sw[sw] = 'open';
       out.push(closeCouplings(M, m));
     }
   }
   for (const g of backup) {
-    const m = { id: `EM-${sid(g)}`, name: `${M.nodes.get(g).name} ile acil besleme`, kind: 'emergency', sw: {}, allowParallel: false, active: true };
+    const m = { id: `EM-${sid(g)}`, name: t('{v1} ile acil besleme', { v1: M.nodes.get(g).name }), kind: 'emergency', sw: {}, allowParallel: false, active: true };
     for (const s of M.sources) for (const sw of incomerSwitches(M, s)) m.sw[sw] = s === g ? 'closed' : 'open';
     out.push(closeCouplings(M, m));
   }
@@ -342,30 +356,30 @@ export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = fa
 }
 
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const SEV_TR = { error: 'Hata', dimfail: 'Boyutlandırma', warn: 'Uyarı', unchecked: 'Denetlenemedi', info: 'Bilgi' };
+const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** İşletme modları raporu (';' ayraçlı, UTF-8 BOM) */
 export function modesCsv(M, A = analyze(M)) {
   const modes = A.modes;
-  const rows = [['İşletme modları ve ağ modeli'], []];
-  rows.push(['KAYNAKLAR'], ['Kimlik', 'Ad', 'Tür', 'Rol', 'Sistem tipi', 'Yıldız noktası', 'Giriş şalteri', 'Kutup']);
+  const rows = [[tOut('İşletme modları ve ağ modeli')], []];
+  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Rol'), tOut('Sistem tipi'), tOut('Yıldız noktası'), tOut('Giriş şalteri'), tOut('Kutup')]);
   for (const s of M.sources) {
     const n = M.nodes.get(s);
     for (const sw of incomerSwitches(M, s).length ? incomerSwitches(M, s) : ['']) {
       const W = M.switches.get(sw);
-      rows.push([s, n.name, SOURCE_KINDS[n.srcKind] || n.srcKind, n.role === 'backup' ? 'yedek' : 'asıl', n.earthing + (n.earthingAssumed ? ' (varsayıldı)' : ''), n.nEarth === 'cep' ? 'CEP' : n.nEarth === 'local' ? 'kaynakta' : '—', W?.label || '', W?.poles ?? '—']);
+      rows.push([s, n.name, sourceKindOut(n.srcKind), n.role === 'backup' ? tOut('yedek') : tOut('asıl'), n.earthing + (n.earthingAssumed ? tOut(' (varsayıldı)') : ''), n.nEarth === 'cep' ? 'CEP' : n.nEarth === 'local' ? tOut('kaynakta') : '—', W?.label || '', W?.poles ?? '—']);
     }
   }
-  rows.push([], ['CEP (merkezi topraklama noktası)', A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
-  rows.push(['ŞALTER × MOD MATRİSİ'], ['Şalter', 'Rol', 'Kutup', ...modes.map((m) => m.name)]);
-  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? 'AÇIK' : 'kapalı') + (c.explicit ? '' : ' (normal)'))]);
-  rows.push([], ['MOD ÖZETİ'], ['Mod', 'Tür', 'Devredeki kaynaklar', 'Enerjili kW', 'Enerjisiz kW', 'Enerjisiz devre', 'Paralel', 'Ada']);
+  rows.push([], [tOut('CEP (merkezi topraklama noktası)'), A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
+  rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), tOut('Rol'), tOut('Kutup'), ...modes.map((m) => m.name)]);
+  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? tOut('AÇIK') : tOut('kapalı')) + (c.explicit ? '' : tOut(' (normal)')))]);
+  rows.push([], [tOut('MOD ÖZETİ')], [tOut('Mod'), tOut('Tür'), tOut('Devredeki kaynaklar'), tOut('Enerjili kW'), tOut('Enerjisiz kW'), tOut('Enerjisiz devre'), tOut('Paralel'), tOut('Ada')]);
   for (const m of modes) {
     const T = A.topo.get(m.id);
     const srcs = T.islands.filter((I) => I.energized && I.loads.length + I.buses.length).flatMap((I) => I.sources).map((s) => M.nodes.get(s).name);
-    rows.push([m.name, MODE_KINDS[m.kind] || m.kind, [...new Set(srcs)].join(', '), nf(T.kWOn, 3), nf(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? 'evet' : 'hayır', T.islands.filter((I) => I.energized).length]);
+    rows.push([m.name, modeKindOut(m.kind), [...new Set(srcs)].join(', '), nfOut(T.kWOn, 3), nfOut(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? tOut('evet') : tOut('hayır'), T.islands.filter((I) => I.energized).length]);
   }
-  rows.push([], ['BULGULAR'], ['Önem', 'Kod', 'Mod', 'Açıklama']);
-  for (const i of A.issues) rows.push([SEV_TR[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);
+  rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);
+  for (const i of A.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 }
 

@@ -9,6 +9,7 @@
 // Kayan nokta toleransı göreli 1e-9 (ağlar işlem öncesi ortak merkeze ötelenir).
 import { ShapeUtils, Vector2 } from 'three';
 import { makeMesh, meshBBox, makeWelder, checkClosed, orientOutward, translateMesh, meshVolume, meshArea, triCount } from './mesh.js';
+import { N_ } from '../i18n.js';
 
 const COPLANAR = 0, FRONT = 1, BACK = 2, SPANNING = 3;
 
@@ -419,10 +420,10 @@ export function healMesh(m, tol) {
  * @returns {{mesh, closed: boolean, check}}
  */
 export function csgBoolean(kind, meshes, { merge = true } = {}) {
-  if (!meshes.length) throw new Error('Boolean için katı yok');
+  if (!meshes.length) throw new Error(N_('Boolean için katı yok'));
   // ortak merkeze öteleme + göreli tolerans
   const bb = meshes.map(meshBBox).filter(Boolean);
-  if (!bb.length) throw new Error('Boş katı');
+  if (!bb.length) throw new Error(N_('Boş katı'));
   const B = [Math.min(...bb.map((b) => b[0])), Math.min(...bb.map((b) => b[1])), Math.min(...bb.map((b) => b[2])), Math.max(...bb.map((b) => b[3])), Math.max(...bb.map((b) => b[4])), Math.max(...bb.map((b) => b[5]))];
   const c = [(B[0] + B[3]) / 2, (B[1] + B[4]) / 2, (B[2] + B[5]) / 2];
   const size = Math.hypot(B[3] - B[0], B[4] - B[1], B[5] - B[2]) || 1;

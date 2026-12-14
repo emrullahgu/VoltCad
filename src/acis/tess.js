@@ -15,6 +15,7 @@
 //     ikiye bölünür (eğri yüzeyler), sonra yüz normaline göre yönlenir. Gövde dönüşümü (transform) en son uygulanır.
 // Desteklenmeyen yüzeyler (spline/NURBS, meshsurf, …) çizilmez; türüne göre sayılır.
 import { Earcut } from 'three/src/extras/Earcut.js';
+import { N_ } from '../i18n.js'; // nedenler rapor anahtarıdır: gösterimde çevrilir (acis/doc.js kindsText)
 
 const TAU = Math.PI * 2;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -258,7 +259,7 @@ function densify(P, fu, fv, step) {
  */
 function curvedRegions(loops, S, s, ctx) {
   const AU = loops.filter((L) => L.ku), AV = loops.filter((L) => L.kv && !L.ku), C = loops.filter((L) => !L.ku && !L.kv);
-  if (AU.length && AV.length) return { fail: 'çift periyodik halka' };
+  if (AU.length && AV.length) return { fail: N_('çift periyodik halka') };
   if (AU.length || AV.length) {
     const swap = AV.length > 0;
     const cv = (p) => (swap ? [p[1], p[0]] : p);
@@ -269,7 +270,7 @@ function curvedRegions(loops, S, s, ctx) {
     const Cab = C.map((L) => L.P.map(cv));
     let aS = gapCenter(Cab.map((P) => { let lo = Infinity, hi = -Infinity; for (const p of P) { lo = Math.min(lo, p[0]); hi = Math.max(hi, p[0]); } return [lo, hi]; }));
     if (aS === null) aS = A[0].P[0][0];
-    for (const L of A) { L.cut = cutAround(L, aS); if (!L.cut) return { fail: 'dikiş kesilemedi' }; L.sig = L.k * sAB; L.mb = mean(L.cut, 1); }
+    for (const L of A) { L.cut = cutAround(L, aS); if (!L.cut) return { fail: N_('dikiş kesilemedi') }; L.sig = L.k * sAB; L.mb = mean(L.cut, 1); }
     let ring;
     const vline = (a, b0, b1) => [[a, b0], [a, b1]]; // dikiş / sınır çizgisi uçları (densify sıklaştırır)
     if (A.length === 2) {
@@ -283,13 +284,13 @@ function curvedRegions(loops, S, s, ctx) {
       ring = Lc.concat(Uc);
     } else if (A.length === 1) {
       const X = A[0];
-      if (bPer) return { fail: 'tek çevresel halka (periyodik)' };
+      if (bPer) return { fail: N_('tek çevresel halka (periyodik)') };
       let lim = X.sig > 0 ? bMax : bMin;
       if (!Number.isFinite(lim)) lim = X.sig > 0 ? bMin : bMax; // yön tutarsızsa sonlu sınır
-      if (!Number.isFinite(lim)) return { fail: 'sınırsız yüz' };
+      if (!Number.isFinite(lim)) return { fail: N_('sınırsız yüz') };
       const Xc = X.k > 0 ? X.cut : X.cut.slice().reverse(); // aS → aS+2π
       ring = Xc.concat(vline(aS + TAU, lim, lim).slice(0, 1), [[aS, lim]]);
-    } else return { fail: 'çok sayıda çevresel halka' };
+    } else return { fail: N_('çok sayıda çevresel halka') };
     // delikler: pencereye kaydır
     const bLo = Math.min(...ring.map((p) => p[1])), bHi = Math.max(...ring.map((p) => p[1]));
     const holes = Cab.map((P) => {
@@ -314,7 +315,7 @@ function curvedRegions(loops, S, s, ctx) {
     });
     return { ring, holes: hs };
   };
-  if (!C.length) return closed ? [domain([])] : { fail: 'sınırsız yüz' };
+  if (!C.length) return closed ? [domain([])] : { fail: N_('sınırsız yüz') };
   const sc = (P) => P.map((p) => [p[0] * S.su, p[1] * S.sv]);
   const items = C.map((L) => ({ P: L.P, a: area2(sc(L.P)) }));
   items.sort((x, y) => Math.abs(y.a) - Math.abs(x.a));
@@ -408,11 +409,11 @@ function gridTriangulate(ring, holes, S, step) {
 /** Bir yüzün üçgenleri: {status: 'ok'|'unsupported'|'failed', reason, tris: number[]} (yerel koordinatta) */
 export function tessFace(face, ctx) {
   const sd = face.surface;
-  if (!sd) return { status: 'unsupported', reason: face.surfaceName ? kindName(face.surfaceName) : 'yüzeysiz' };
+  if (!sd) return { status: 'unsupported', reason: face.surfaceName ? kindName(face.surfaceName) : N_('yüzeysiz') };
   if (!SUPPORTED_SURFACES.includes(sd.kind)) return { status: 'unsupported', reason: sd.kind === 'bad' ? kindName(sd.name) : sd.kind };
   const S = makeSurface(sd);
-  if (!S) return { status: 'failed', reason: 'yüzey dejenere' };
-  if (face.bad) return { status: 'failed', reason: 'topoloji okunamadı' };
+  if (!S) return { status: 'failed', reason: N_('yüzey dejenere') };
+  if (face.bad) return { status: 'failed', reason: N_('topoloji okunamadı') };
   const fs = face.reversed ? -1 : 1;
   const loops3 = face.loops.map((lp) => loopPoints(lp, ctx)).filter((P) => P.length >= 2);
   const tris = [];
@@ -425,7 +426,7 @@ export function tessFace(face, ctx) {
   if (S.kind === 'plane') {
     const nf = scl(S.n, fs), u0 = perp(nf, null), v0 = cross(nf, u0);
     const polys = loops3.filter((P) => P.length >= 3).map((P) => ({ P, Q: P.map((p) => [dot(p, u0), dot(p, v0)]) }));
-    if (!polys.length) return { status: 'failed', reason: 'sınırsız düzlem' };
+    if (!polys.length) return { status: 'failed', reason: N_('sınırsız düzlem') };
     polys.forEach((p) => { p.a = area2(p.Q); });
     polys.sort((x, y) => Math.abs(y.a) - Math.abs(x.a));
     // en büyük halka dış sınır; aynı yönlü ve dışında kalan halkalar ayrı dış sınır, diğerleri delik
@@ -440,7 +441,7 @@ export function tessFace(face, ctx) {
       const { idx } = earcut(g.o.Q, g.h.map((h) => h.Q), 1, 1);
       for (let i = 0; i < idx.length; i += 3) emit(pts3[idx[i]], pts3[idx[i + 1]], pts3[idx[i + 2]], nf);
     }
-    return { status: tris.length ? 'ok' : 'failed', reason: tris.length ? '' : 'üçgen yok', tris };
+    return { status: tris.length ? 'ok' : 'failed', reason: tris.length ? '' : N_('üçgen yok'), tris };
   }
   // eğri yüzey
   const pl = [];
@@ -513,7 +514,7 @@ export function tessFace(face, ctx) {
       refine(pts[i0], pts[i1], pts[i2], P3[i0], P3[i1], P3[i2], 0);
     }
   }
-  return { status: tris.length ? 'ok' : 'failed', reason: tris.length ? '' : 'üçgen yok', tris };
+  return { status: tris.length ? 'ok' : 'failed', reason: tris.length ? '' : N_('üçgen yok'), tris };
 }
 const kindName = (nm) => { const p = String(nm || '').split('-'); return p.length >= 2 ? p[p.length - 2] : String(nm || '?'); };
 

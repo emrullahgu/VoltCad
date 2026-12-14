@@ -6,6 +6,7 @@
 // yaklaşık olarak hesaplanır (estimateBytes). Kestirim adım nesnesinde önbelleğe alınır (simge özelliği; JSON'a
 // girmez). Toplam bütçeyi aşınca EN ESKİ adımlar atılır; en yeni adım her zaman tutulur (tek başına bütçeden büyük
 // olsa bile). Geri alma / yinele anlamı değişmez: adımlar aynı nesnelerdir, yalnız sayılarına sınır kalkar.
+import { t, tn } from './i18n.js';
 
 export const MB = 1024 * 1024;
 export const UNDOMEM_DEFAULT_MB = 256;
@@ -373,21 +374,21 @@ export function parseOnOff(t) {
  * Bilinmeyen seçenek hata atar (eskiden 1 adım geri alıyordu; ör. "_BE" kullanıcının son işini siliyordu).
  */
 export async function runUndoTokens(doc, next, docs = [doc]) {
-  const t = await next();
-  const o = parseUndoOption(t);
-  if (!o) throw new Error(`UNDO: geçersiz seçenek "${t}"`);
+  const tok = await next();
+  const o = parseUndoOption(tok);
+  if (!o) throw new Error(t('UNDO: geçersiz seçenek "{opt}"', { opt: tok }));
   switch (o.kind) {
-    case 'number': { const l = undoNumber(doc, o.n); return l.length ? `Geri alındı: ${l.join(', ')}` : 'Geri alınacak işlem yok'; }
-    case 'begin': undoBegin(doc); return 'Geri alma grubu başladı';
-    case 'end': { const op = undoEnd(doc); return op ? `Geri alma grubu kapandı: ${op.label}` : 'Geri alma grubu kapandı'; }
-    case 'mark': undoMark(doc); return 'İşaret konuldu';
-    case 'back': { const r = undoBack(doc); return `${r.count} adım geri alındı${r.mark ? ' (işarete kadar)' : ' (işaret yok: tümü)'}`; }
-    case 'auto': { const v = parseOnOff(await next()); if (v != null) undoSettings.auto = v; return `UNDO Auto ${undoSettings.auto ? 'açık' : 'kapalı'} (her komut zaten tek geri alma adımıdır)`; }
+    case 'number': { const l = undoNumber(doc, o.n); return l.length ? t('Geri alındı: {list}', { list: l.join(', ') }) : t('Geri alınacak işlem yok'); }
+    case 'begin': undoBegin(doc); return t('Geri alma grubu başladı');
+    case 'end': { const op = undoEnd(doc); return op ? t('Geri alma grubu kapandı: {label}', { label: op.label }) : t('Geri alma grubu kapandı'); }
+    case 'mark': undoMark(doc); return t('İşaret konuldu');
+    case 'back': { const r = undoBack(doc); return (r.mark ? tn('{n} adım geri alındı (işarete kadar)', r.count) : tn('{n} adım geri alındı (işaret yok: tümü)', r.count)); }
+    case 'auto': { const v = parseOnOff(await next()); if (v != null) undoSettings.auto = v; return (undoSettings.auto ? t('UNDO Auto açık (her komut zaten tek geri alma adımıdır)') : t('UNDO Auto kapalı (her komut zaten tek geri alma adımıdır)')); }
     case 'control': {
       const t2 = await next();
       const c = parseControlOption(t2);
-      if (!c) throw new Error(`UNDO Control: geçersiz seçenek "${t2}"`);
-      if (c === 'COMBINE' || c === 'LAYER') { await next(); return `UNDO Control ${c}: VoltCAD'de karşılığı yok (yok sayıldı)`; }
+      if (!c) throw new Error(t('UNDO Control: geçersiz seçenek "{opt}"', { opt: t2 }));
+      if (c === 'COMBINE' || c === 'LAYER') { await next(); return t('UNDO Control {opt}: VoltCAD\'de karşılığı yok (yok sayıldı)', { opt: c }); }
       setUndoControl(c, ...docs);
       return `UNDO Control ${c}`;
     }

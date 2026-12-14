@@ -16,6 +16,7 @@
 //   Muhafaza içi ark ("arc-in-a-box") için Ek D yaklaşık 3 kat çarpan önerir (isteğe bağlı, açıkça etiketlenir).
 import G from '../../data/arcflash/dguv-203-077.json' with { type: 'json' };
 import { J_PER_CAL } from './ieee1584.js';
+import { t, tOut } from '../i18n.js';
 
 export const DGUV = G;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -47,14 +48,14 @@ export function dguvAssess(p) {
   const s = { ...defaultDguvSettings(), ...(p.settings || {}) };
   const errors = [], warnings = [];
   const Un = +p.Un_V, Ik = +p.Ik3_kA, tk = +p.tk_s, a = +p.a_mm;
-  if (!(Un > 0)) errors.push('Un pozitif olmalı');
-  if (!(Ik > 0)) errors.push('I"k3 pozitif olmalı');
-  if (!(tk > 0)) errors.push('Ark süresi tk pozitif olmalı (koruma açma süresi)');
-  if (!(a > 0)) errors.push('Çalışma mesafesi a pozitif olmalı');
+  if (!(Un > 0)) errors.push(t('Un pozitif olmalı'));
+  if (!(Ik > 0)) errors.push(t('I"k3 pozitif olmalı'));
+  if (!(tk > 0)) errors.push(t('Ark süresi tk pozitif olmalı (koruma açma süresi)'));
+  if (!(a > 0)) errors.push(t('Çalışma mesafesi a pozitif olmalı'));
   let kP = fin(p.kP) && p.kP > 0 ? +p.kP : kPof(+p.RX, s);
-  if (kP == null) errors.push('kP için R/X ya da doğrudan kP girin');
+  if (kP == null) errors.push(t('kP için R/X ya da doğrudan kP girin'));
   if (errors.length) return { ok: false, errors, warnings, classes: [], pick: null, unverified: true };
-  if (Un > 1000) warnings.push('DGUV-I 203-077 kutu testi değerlendirmesi AG içindir; OG için uygun değil');
+  if (Un > 1000) warnings.push(t('DGUV-I 203-077 kutu testi değerlendirmesi AG içindir; OG için uygun değil'));
   const Sk = Math.sqrt(3) * Un * Ik * 1000; // VA
   const W_LB = (kP * Sk * tk) / 1000; // kJ
   const k = p.box === false ? s.kOpen : s.kBox;
@@ -64,24 +65,24 @@ export function dguvAssess(p) {
     return { key: c.key, label: c.label, W_LP_kJ: c.W_LP_kJ, W_LBaeq_kJ: W, pass: W_LB <= W };
   });
   const pick = classes.find((c) => c.pass)?.key ?? null;
-  if (!pick) warnings.push('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir');
+  if (!pick) warnings.push(t('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir'));
   const unverified = !s.verified || s.classes.some((c) => c.verified === false);
-  if (unverified) warnings.push('DGUV sınıf değerleri ve katsayıları "doğrulanacak varsayılan" — kullanıcı doğrulaması gerekir');
+  if (unverified) warnings.push(t('DGUV sınıf değerleri ve katsayıları "doğrulanacak varsayılan" — kullanıcı doğrulaması gerekir'));
   return { ok: true, errors, warnings, W_LB_kJ: W_LB, kP, k, kT, Sk_MVA: Sk / 1e6, classes, pick, unverified };
 }
 
 /**
  * DC ark — Doan yöntemi.
  * @param {{Vsys_V, Ibf_kA, T_s, D_mm, box?: boolean, boxFactor?: number}} p
- * @returns {{ok, errors, Iarc_kA, E_cal, E_J, AFB_mm, factor, method, note}}
+ * @returns {{ok, errors, Iarc_kA, E_cal, E_J, AFB_mm, factor, method, note, noteOut}}  note: arayüz dili, noteOut: çıktı dili (rapor)
  */
 export function dcDoan(p) {
   const errors = [];
   const V = +p.Vsys_V, Ibf = +p.Ibf_kA, T = +p.T_s, D = +p.D_mm;
-  if (!(V > 0)) errors.push('Vsys pozitif olmalı');
-  if (!(Ibf > 0)) errors.push('Ibf pozitif olmalı');
-  if (!(T > 0)) errors.push('Ark süresi pozitif olmalı');
-  if (!(D > 0)) errors.push('Çalışma mesafesi pozitif olmalı');
+  if (!(V > 0)) errors.push(t('Vsys pozitif olmalı'));
+  if (!(Ibf > 0)) errors.push(t('Ibf pozitif olmalı'));
+  if (!(T > 0)) errors.push(t('Ark süresi pozitif olmalı'));
+  if (!(D > 0)) errors.push(t('Çalışma mesafesi pozitif olmalı'));
   if (errors.length) return { ok: false, errors };
   const factor = p.box ? (fin(p.boxFactor) && p.boxFactor > 0 ? +p.boxFactor : 3) : 1;
   const Iarc = 0.5 * Ibf; // kA
@@ -92,6 +93,7 @@ export function dcDoan(p) {
   return {
     ok: true, errors, Iarc_kA: Iarc, E_cal, E_J: E_cal * J_PER_CAL, AFB_mm, factor,
     method: 'Doan (NFPA 70E Ek D.5.1), Iarc = 0,5·Ibf',
-    note: `IEEE 1584'te DC yöntemi yoktur. Doan yöntemi açık hava içindir${factor !== 1 ? `; muhafaza içi ark için ×${factor} çarpanı uygulandı (Ek D önerisi)` : ''}.`,
+    note: t('IEEE 1584\'te DC yöntemi yoktur. Doan yöntemi açık hava içindir{v}.', { v: factor !== 1 ? t('; muhafaza içi ark için ×{factor} çarpanı uygulandı (Ek D önerisi)', { factor }) : '' }),
+    noteOut: tOut('IEEE 1584\'te DC yöntemi yoktur. Doan yöntemi açık hava içindir{v}.', { v: factor !== 1 ? tOut('; muhafaza içi ark için ×{factor} çarpanı uygulandı (Ek D önerisi)', { factor }) : '' }),
   };
 }

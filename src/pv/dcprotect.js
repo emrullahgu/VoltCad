@@ -15,19 +15,21 @@
 //                          (IEC 60947-3 Ek D — doğrulanmalı); evirici girişinde ayırma (IEC 60364-7-712 712.536.2 — doğrulanmalı)
 import { reverseCurrent, GPV_RATINGS } from './strings.js';
 
+import { t, N_ } from '../i18n.js';
 export const PROT_REFS = {
-  ocpr: 'IEC 62548-1:2023 string aşırı akım koruması ölçütü; IEC 60364-7-712:2017 712.433 (madde no. ve 1,35 çarpanı doğrulanmalı)',
-  fuse: 'IEC 62548-1:2023 string koruma cihazı anma aralığı (1,5 / 2,4 çarpanları ikincil kaynaklara göre — doğrulanmalı); IEC 60269-6 gPV sigortalar',
-  poles: 'IEC 62548-1:2023 — topraklanmamış dizide iki kutupta koruma (madde no. doğrulanmalı)',
-  sub: 'IEC 62548-1:2023 alt dizi aşırı akım koruması (madde no. ve çarpanlar doğrulanmalı)',
-  sw: 'IEC 60364-7-712:2017 712.536.2 ayırma ve anahtarlama (doğrulanmalı); IEC 60947-3 DC-PV kullanım kategorisi (doğrulanmalı)',
-  box: 'IEC 61439-2 / IEC TS 61439-7 (birleştirici kutu yapımı — üretici); IEC 62548-1:2023 kutu içi koruma düzeni',
+  ocpr: t('IEC 62548-1:2023 string aşırı akım koruması ölçütü; IEC 60364-7-712:2017 712.433 (madde no. ve 1,35 çarpanı doğrulanmalı)'),
+  fuse: t('IEC 62548-1:2023 string koruma cihazı anma aralığı (1,5 / 2,4 çarpanları ikincil kaynaklara göre — doğrulanmalı); IEC 60269-6 gPV sigortalar'),
+  poles: t('IEC 62548-1:2023 — topraklanmamış dizide iki kutupta koruma (madde no. doğrulanmalı)'),
+  sub: t('IEC 62548-1:2023 alt dizi aşırı akım koruması (madde no. ve çarpanlar doğrulanmalı)'),
+  sw: t('IEC 60364-7-712:2017 712.536.2 ayırma ve anahtarlama (doğrulanmalı); IEC 60947-3 DC-PV kullanım kategorisi (doğrulanmalı)'),
+  box: t('IEC 61439-2 / IEC TS 61439-7 (birleştirici kutu yapımı — üretici); IEC 62548-1:2023 kutu içi koruma düzeni'),
 };
 /** gPV anma aralığı çarpanları — DOĞRULANMALI (lisanslı metinle karşılaştırılmadı) */
 export const FUSE_FACTORS = Object.freeze({ lo: 1.5, hi: 2.4, verified: false });
 /** Alt dizi / dizi koruma cihazı anma değerleri [A] (gPV sigorta ya da DC devre kesici; bilgi amaçlı) */
 export const DC_RATINGS = [...GPV_RATINGS, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250];
-export const EARTHING = { floating: 'Topraklanmamış (yüzen) dizi', neg: 'Eksi kutup işlevsel topraklı', pos: 'Artı kutup işlevsel topraklı' };
+/** Dizi topraklama türleri — N_ işaretli kaynak metin: arayüzde t(), belgede tOut() ile çevrilir */
+export const EARTHING = { floating: N_('Topraklanmamış (yüzen) dizi'), neg: N_('Eksi kutup işlevsel topraklı'), pos: N_('Artı kutup işlevsel topraklı') };
 
 const EPS = 1e-9;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };

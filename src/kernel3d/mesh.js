@@ -10,6 +10,7 @@
 import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
+import { N_ } from '../i18n.js';
 
 export const MESH_PREFIX = 'vcm1:';
 const TAU = Math.PI * 2;
@@ -309,19 +310,19 @@ function remember(s, m) {
 }
 /** 'vcm1:…' → ağ (önbellekli; dönen ağ değiştirilmemelidir). Bozuk veri: Error */
 export function decodeMesh(s) {
-  if (typeof s !== 'string' || !s.startsWith(MESH_PREFIX)) throw new Error('Katı ağı verisi yok ya da tanınmıyor');
+  if (typeof s !== 'string' || !s.startsWith(MESH_PREFIX)) throw new Error(N_('Katı ağı verisi yok ya da tanınmıyor'));
   const hit = cache.get(s);
   if (hit) { cache.delete(s); cache.set(s, hit); return hit; }
   let bytes;
   try { bytes = inflateSync(base64ToBytes(s.slice(MESH_PREFIX.length))); } catch (err) { throw new Error('Katı ağı verisi bozuk: ' + (err?.message || err)); }
-  if (bytes.length < 16) throw new Error('Katı ağı verisi kısa');
+  if (bytes.length < 16) throw new Error(N_('Katı ağı verisi kısa'));
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (dv.getUint32(0, true) !== MAGIC) throw new Error('Katı ağı biçimi tanınmıyor');
+  if (dv.getUint32(0, true) !== MAGIC) throw new Error(N_('Katı ağı biçimi tanınmıyor'));
   const nV = dv.getUint32(4, true), nT = dv.getUint32(8, true);
-  if (bytes.length !== 16 + nV * 24 + nT * 12) throw new Error('Katı ağı verisi eksik');
+  if (bytes.length !== 16 + nV * 24 + nT * 12) throw new Error(N_('Katı ağı verisi eksik'));
   const pos = new Float64Array(nV * 3), tri = new Uint32Array(nT * 3);
   for (let i = 0; i < nV * 3; i++) pos[i] = dv.getFloat64(16 + i * 8, true);
-  for (let i = 0; i < nT * 3; i++) { const v = dv.getUint32(16 + nV * 24 + i * 4, true); if (v >= nV) throw new Error('Katı ağında geçersiz köşe numarası'); tri[i] = v; }
+  for (let i = 0; i < nT * 3; i++) { const v = dv.getUint32(16 + nV * 24 + i * 4, true); if (v >= nV) throw new Error(N_('Katı ağında geçersiz köşe numarası')); tri[i] = v; }
   const m = { pos, tri };
   remember(s, m);
   return m;
@@ -375,11 +376,11 @@ export function cleanRing(r, tol = 1e-9) {
  * @returns ağ (su geçirmez, dışa dönük) — profil geçersizse Error
  */
 export function extrudeRings(rings, z0, h) {
-  if (!(Math.abs(h) > 0)) throw new Error('Yükseklik sıfır olamaz');
+  if (!(Math.abs(h) > 0)) throw new Error(N_('Yükseklik sıfır olamaz'));
   let scale = 1e-12;
   for (const r of rings) for (const p of r) scale = Math.max(scale, Math.abs(p[0]), Math.abs(p[1]));
   let rs = rings.map((r) => cleanRing(r, scale * 1e-12)).filter((r) => r.length >= 3 && Math.abs(ringArea(r)) > scale * scale * 1e-18);
-  if (!rs.length) throw new Error('Profil geçersiz (alan sıfır)');
+  if (!rs.length) throw new Error(N_('Profil geçersiz (alan sıfır)'));
   rs = rs.map((r, i) => ((ringArea(r) > 0) === (i === 0) ? r : r.slice().reverse())); // dış CCW, delik CW
   const za = h > 0 ? z0 : z0 + h, zb = h > 0 ? z0 + h : z0;
   const pos = [], tri = [];
@@ -391,7 +392,7 @@ export function extrudeRings(rings, z0, h) {
   const contour = rs[0].map((p) => new Vector2(p[0], p[1]));
   const holes = rs.slice(1).map((r) => r.map((p) => new Vector2(p[0], p[1])));
   const faces = ShapeUtils.triangulateShape(contour, holes);
-  if (!faces.length) throw new Error('Profil üçgenlenemedi');
+  if (!faces.length) throw new Error(N_('Profil üçgenlenemedi'));
   for (const [a, b, c] of faces) {
     // ShapeUtils üçgenleri dış halkanın yönünde (CCW) döndürür; alan işaretine göre güvenceye alınır
     const A = flatIdx(a), B = flatIdx(b), C = flatIdx(c);
@@ -417,7 +418,7 @@ function flatIdx(i) { return i; } // ShapeUtils numaraları dış halka + delikl
  */
 export function revolveRing(ring, p0, d, angle = TAU, seg = 48) {
   const dl = Math.hypot(d[0], d[1]);
-  if (!(dl > 0)) throw new Error('Dönme ekseni geçersiz');
+  if (!(dl > 0)) throw new Error(N_('Dönme ekseni geçersiz'));
   const ax = [d[0] / dl, d[1] / dl];
   const nx = [-ax[1], ax[0]]; // eksene dik (XY'de)
   angle = Math.min(TAU, Math.abs(+angle || TAU)) * (angle < 0 ? -1 : 1);
@@ -425,11 +426,11 @@ export function revolveRing(ring, p0, d, angle = TAU, seg = 48) {
   let scale = 1e-12;
   for (const p of ring) scale = Math.max(scale, Math.hypot(p[0] - p0[0], p[1] - p0[1]));
   let uv = cleanRing(ring.map((p) => [(p[0] - p0[0]) * ax[0] + (p[1] - p0[1]) * ax[1], (p[0] - p0[0]) * nx[0] + (p[1] - p0[1]) * nx[1]]), scale * 1e-12);
-  if (uv.length < 3 || Math.abs(ringArea(uv)) <= scale * scale * 1e-18) throw new Error('Profil geçersiz (alan sıfır)');
+  if (uv.length < 3 || Math.abs(ringArea(uv)) <= scale * scale * 1e-18) throw new Error(N_('Profil geçersiz (alan sıfır)'));
   const tol = scale * 1e-9;
   let rmin = Infinity, rmax = -Infinity;
   for (const p of uv) { if (p[1] < rmin) rmin = p[1]; if (p[1] > rmax) rmax = p[1]; }
-  if (rmin < -tol && rmax > tol) throw new Error('Profil dönme eksenini kesiyor (eksenin tek tarafında olmalı)');
+  if (rmin < -tol && rmax > tol) throw new Error(N_('Profil dönme eksenini kesiyor (eksenin tek tarafında olmalı)'));
   const side = rmax > tol ? 1 : -1;
   uv = uv.map((p) => [p[0], Math.abs(p[1]) <= tol ? 0 : p[1] * side]); // r ≥ 0
   if (ringArea(uv) < 0) uv.reverse(); // (u, r) düzleminde CCW

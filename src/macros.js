@@ -20,6 +20,7 @@
 //     sonrası aynı imza eş yapıda olmalıdır (testler ve VMACINSERT denetimi).
 // Tescilli makro biçimleri (.ema/.ems/.emp/.emv vb.) okunmaz ve yazılmaz; bu biçim VoltCAD'in kendi JSON tanımıdır.
 import { CadDocument, transformEntity } from './document.js';
+import { t } from './i18n.js';
 import { mul, translate, rotate, apply } from './geometry.js';
 import { SYMBOLS, ensureSymbolBlock } from './symbols.js';
 import { newUid, validUid } from './uid.js';
@@ -95,11 +96,11 @@ const OPS = new Set(['var', '==', '!=', '>', '>=', '<', '<=', 'and', 'or', '!', 
  * ondalık kabul), {"and": [...]}, {"or": [...]}, {"!": x}, {"in": [a, [liste]]}, {"if": [koşul, a, b]}. Bilinmeyen işlem → hata.
  */
 export function evalCond(c, values = {}, depth = 0) {
-  if (depth > LIMITS.depth) throw new Error('Koşul çok derin');
+  if (depth > LIMITS.depth) throw new Error(t('Koşul çok derin'));
   if (c == null || typeof c !== 'object') return c;
   if (Array.isArray(c)) return c.map((x) => evalCond(x, values, depth + 1));
   const keys = Object.keys(c);
-  if (keys.length !== 1 || !OPS.has(keys[0])) throw new Error(`Bilinmeyen koşul işlemi: ${keys.join(', ')}`);
+  if (keys.length !== 1 || !OPS.has(keys[0])) throw new Error(t('Bilinmeyen koşul işlemi: {ops}', { ops: keys.join(', ') }));
   const op = keys[0];
   const raw = c[op];
   const args = Array.isArray(raw) ? raw : [raw];
@@ -166,20 +167,20 @@ export const MIGRATIONS = {
     const keys = [...new Set(entities.flatMap((x) => x.variants || []))];
     return {
       ...o, format: VMAC_FORMAT, version: 1, items: undefined, base: { x: 0, y: 0 }, entities,
-      variants: keys.length ? keys.map((k) => ({ key: k, label: k })) : [{ key: 'A', label: 'Varsayılan' }],
+      variants: keys.length ? keys.map((k) => ({ key: k, label: k })) : [{ key: 'A', label: t('Varsayılan') }],
     };
   },
 };
 /** Eski sürümü güncel sürüme taşır (yeni nesne döner; girdi değişmez). Daha yeni sürüm → hata */
 export function migrateMacro(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Geçersiz makro (JSON nesnesi bekleniyor)');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error(t('Geçersiz makro (JSON nesnesi bekleniyor)'));
   let o = clean(input);
   let v = Number.isInteger(o.version) ? o.version : (o.format === VMAC_FORMAT ? NaN : 0);
-  if (!Number.isFinite(v) || v < 0) throw new Error('Makro sürümü okunamadı');
-  if (v > VMAC_VERSION) throw new Error(`Makro sürümü ${v}: bu VoltCAD en çok ${VMAC_VERSION} okur (programı güncelleyin)`);
+  if (!Number.isFinite(v) || v < 0) throw new Error(t('Makro sürümü okunamadı'));
+  if (v > VMAC_VERSION) throw new Error(t('Makro sürümü {v}: bu VoltCAD en çok {max} okur (programı güncelleyin)', { v, max: VMAC_VERSION }));
   while (v < VMAC_VERSION) {
     const f = MIGRATIONS[v];
-    if (!f) throw new Error(`Sürüm ${v} için göç yok`);
+    if (!f) throw new Error(t('Sürüm {v} için göç yok', { v }));
     o = f(o);
     v = o.version;
   }
@@ -212,10 +213,10 @@ const VKEY_RE = /^[A-Z0-9_]{1,8}$/;
  */
 export function normalizeMacro(input) {
   const o = migrateMacro(input);
-  if (o.format !== VMAC_FORMAT) throw new Error(`Biçim "${o.format}" değil "${VMAC_FORMAT}"`);
+  if (o.format !== VMAC_FORMAT) throw new Error(t('Biçim "{format}" değil "{expected}"', { format: o.format, expected: VMAC_FORMAT }));
   const m = {
     format: VMAC_FORMAT, version: VMAC_VERSION,
-    name: str(o.name, LIMITS.name).trim() || 'Adsız makro',
+    name: str(o.name, LIMITS.name).trim() || t('Adsız makro'),
     desc: str(o.desc, LIMITS.desc), category: str(o.category, 40).trim(), source: str(o.source, 200).trim(),
     created: str(o.created, 40), units: str(o.units, 16), base: { x: 0, y: 0 },
   };
@@ -226,7 +227,7 @@ export function normalizeMacro(input) {
     if (!VKEY_RE.test(key) || vs.some((x) => x.key === key)) continue;
     vs.push({ key, label: str(v.label, 60).trim() || key, ...(v.desc ? { desc: str(v.desc, 400) } : {}) });
   }
-  if (!vs.length) vs.push({ key: 'A', label: 'Varsayılan' });
+  if (!vs.length) vs.push({ key: 'A', label: t('Varsayılan') });
   m.variants = vs;
   m.defaultVariant = vs.some((v) => v.key === String(o.defaultVariant ?? '').toUpperCase()) ? String(o.defaultVariant).toUpperCase() : vs[0].key;
   const vkeys = new Set(vs.map((v) => v.key));
@@ -248,7 +249,7 @@ export function normalizeMacro(input) {
   m.defaultValueSet = m.valueSets.some((s) => s.key === o.defaultValueSet) ? o.defaultValueSet : (m.valueSets[0]?.key || '');
   // nesneler
   const ents = Array.isArray(o.entities) ? o.entities : [];
-  if (ents.length > LIMITS.entities) throw new Error(`Makroda çok fazla nesne (${ents.length} > ${LIMITS.entities})`);
+  if (ents.length > LIMITS.entities) throw new Error(t('Makroda çok fazla nesne ({n} > {max})', { n: ents.length, max: LIMITS.entities }));
   const refs = new Set();
   m.entities = [];
   for (const it of ents) {
@@ -268,11 +269,11 @@ export function normalizeMacro(input) {
   let nb = 0, nbe = 0;
   if (o.blocks && typeof o.blocks === 'object') {
     for (const [name, b] of Object.entries(o.blocks)) {
-      if (++nb > LIMITS.blocks) throw new Error('Makroda çok fazla blok tanımı');
+      if (++nb > LIMITS.blocks) throw new Error(t('Makroda çok fazla blok tanımı'));
       const nm = str(name, 255);
       if (!nm || BAD_KEYS.has(nm) || !b || typeof b !== 'object' || !Array.isArray(b.entities)) continue;
       nbe += b.entities.length;
-      if (nbe > LIMITS.blockEntities) throw new Error('Makro blok tanımları çok büyük');
+      if (nbe > LIMITS.blockEntities) throw new Error(t('Makro blok tanımları çok büyük'));
       const bp = b.basePoint || {};
       m.blocks[nm] = { name: nm, basePoint: { x: +bp.x || 0, y: +bp.y || 0, z: +bp.z || 0 }, entities: clean(b.entities).filter((x) => x && typeof x === 'object' && typeof x.type === 'string') };
     }
@@ -304,9 +305,9 @@ export function normalizeMacro(input) {
 /** Metin → makro (JSON + göç + doğrulama) */
 export function parseVmac(text) {
   const s = typeof text === 'string' ? text : new TextDecoder().decode(text);
-  if (s.length > LIMITS.bytes) throw new Error('Makro dosyası çok büyük');
+  if (s.length > LIMITS.bytes) throw new Error(t('Makro dosyası çok büyük'));
   let o;
-  try { o = JSON.parse(s.replace(/^﻿/, '')); } catch (err) { throw new Error(`.vmac okunamadı (JSON değil): ${err.message}`); }
+  try { o = JSON.parse(s.replace(/^﻿/, '')); } catch (err) { throw new Error(t('.vmac okunamadı (JSON değil): {msg}', { msg: err.message })); }
   return normalizeMacro(o);
 }
 /** Makro → .vmac metni (alan sırası sabit, okunabilir JSON) */
@@ -441,12 +442,12 @@ export function captureMacro(modelDoc, spaceDoc, ids, opt = {}) {
     if (e._cref || e._wno != null || e._vcReport) continue;
     picked.push({ id, e });
   }
-  if (!picked.length) throw new Error('Makroya alınacak nesne yok (kontak görüntüsü / tel numarası gibi türetilmiş nesneler alınmaz)');
+  if (!picked.length) throw new Error(t('Makroya alınacak nesne yok (kontak görüntüsü / tel numarası gibi türetilmiş nesneler alınmaz)'));
   // variant / ref
   const into = opt.into ? normalizeMacro(opt.into) : null;
   const vkey = String(opt.variant?.key || (into ? nextVariantKey(into) : 'A')).toUpperCase();
-  if (!VKEY_RE.test(vkey)) throw new Error(`Varyant anahtarı "${vkey}" geçersiz (A–Z, 0–9, en çok 8)`);
-  if (into && into.variants.some((v) => v.key === vkey)) throw new Error(`"${into.name}" makrosunda ${vkey} varyantı zaten var`);
+  if (!VKEY_RE.test(vkey)) throw new Error(t('Varyant anahtarı "{key}" geçersiz (A–Z, 0–9, en çok 8)', { key: vkey }));
+  if (into && into.variants.some((v) => v.key === vkey)) throw new Error(t('"{name}" makrosunda {key} varyantı zaten var', { name: into.name, key: vkey }));
   let next = 1;
   const usedRefs = new Set(into ? into.entities.map((x) => x.ref) : []);
   const newRef = () => { while (usedRefs.has(`r${next}`)) next++; const r = `r${next}`; usedRefs.add(r); return r; };
@@ -462,14 +463,14 @@ export function captureMacro(modelDoc, spaceDoc, ids, opt = {}) {
       if (e.type !== 'INSERT') continue;
       const dt = getTag(e, DT_TAG);
       const lv = productLevels(dt);
-      if (!lv) { if (dt && String(dt).trim() && !isPlaceholder(dt)) warnings.push(`"${dt}" geçerli DT değil — olduğu gibi saklandı`); continue; }
+      if (!lv) { if (dt && String(dt).trim() && !isPlaceholder(dt)) warnings.push(t('"{dt}" geçerli DT değil — olduğu gibi saklandı', { dt })); continue; }
       const { letters } = splitCode(lv[lv.length - 1]);
       const L = upCode(letters || '').replace(/[^A-Z]/g, '');
-      if (!L || L.length > 3) { warnings.push(`"${dt}": sınıf harfi yok — sabit DT olarak saklandı (yerleştirmede çakışabilir)`); continue; }
+      if (!L || L.length > 3) { warnings.push(t('"{dt}": sınıf harfi yok — sabit DT olarak saklandı (yerleştirmede çakışabilir)', { dt })); continue; }
       const norm = '-' + lv.join('.');
       if (!byLetters.has(L)) byLetters.set(L, new Set());
       byLetters.get(L).add(norm);
-      if (lv.length > 1) warnings.push(`"${norm}": çok düzeyli DT — yerleştirmede tek düzeyli numara alır`);
+      if (lv.length > 1) warnings.push(t('"{dt}": çok düzeyli DT — yerleştirmede tek düzeyli numara alır', { dt: norm }));
     }
     for (const [L, set] of byLetters) {
       const list = [...set].sort(natural);
@@ -516,7 +517,7 @@ export function captureMacro(modelDoc, spaceDoc, ids, opt = {}) {
   const addBlock = (name, depth = 0) => {
     if (!name || builtin.has(name) || blocks[name] || depth > 16) return;
     const b = sd.blocks?.get?.(name) || modelDoc.blocks?.get?.(name);
-    if (!b) { warnings.push(`Blok "${name}" tanımı bulunamadı`); return; }
+    if (!b) { warnings.push(t('Blok "{name}" tanımı bulunamadı', { name })); return; }
     const bb = structuredClone({ name, basePoint: b.basePoint || { x: 0, y: 0, z: 0 }, entities: b.entities || [] });
     for (const x of bb.entities) { delete x.uid; delete x.handle; delete x.ownerHandle; delete x._pass; }
     blocks[name] = bb;
@@ -533,20 +534,20 @@ export function captureMacro(modelDoc, spaceDoc, ids, opt = {}) {
     const conns = captureConnections(modelDoc, sd, idSet, refOf, base, st);
     let ci = connections.length;
     for (const c of conns) connections.push({ ...c, key: `C${++ci}`, ...(into ? { variants: [vkey] } : {}) });
-  } catch (err) { warnings.push(`Bağlantı noktaları belirlenemedi: ${err.message}`); }
+  } catch (err) { warnings.push(t('Bağlantı noktaları belirlenemedi: {msg}', { msg: err.message })); }
   for (const { e } of picked) {
     if (e.type !== 'INSERT') continue;
     const pn = String(getTag(e, POT_TAG) ?? '').trim(); if (pn) potNames.add(pn);
     const iname = String(getTag(e, INT_TAG) ?? '').trim(); if (iname && functionKind(e, fnMap) === 'interrupt') potNames.add(iname);
   }
-  const variants = into ? [...into.variants, { key: vkey, label: String(opt.variant?.label || vkey).slice(0, 60) }] : [{ key: vkey, label: String(opt.variant?.label || 'Varsayılan').slice(0, 60) }];
+  const variants = into ? [...into.variants, { key: vkey, label: String(opt.variant?.label || vkey).slice(0, 60) }] : [{ key: vkey, label: String(opt.variant?.label || t('Varsayılan')).slice(0, 60) }];
   // mevcut makroya ekleniyorsa varyant listesi olmayan eski nesneler yalnız eski varyantlara aittir
   const oldEntities = into ? into.entities.map((x) => (x.variants ? x : { ...x, variants: into.variants.map((v) => v.key) })) : [];
   const oldConns = into ? connections.map((c) => (c.variants || !into.connections.includes(c) ? c : { ...c, variants: into.variants.map((v) => v.key) })) : connections;
   const macro = normalizeMacro({
     format: VMAC_FORMAT, version: VMAC_VERSION,
-    name: opt.name ?? into?.name ?? 'Adsız makro', desc: opt.desc ?? into?.desc ?? '', category: opt.category ?? into?.category ?? '',
-    source: opt.source ?? into?.source ?? 'Kullanıcı çizimi', created: into?.created || opt.now || new Date().toISOString(), units: into?.units || unitsName(modelDoc),
+    name: opt.name ?? into?.name ?? t('Adsız makro'), desc: opt.desc ?? into?.desc ?? '', category: opt.category ?? into?.category ?? '',
+    source: opt.source ?? into?.source ?? t('Kullanıcı çizimi'), created: into?.created || opt.now || new Date().toISOString(), units: into?.units || unitsName(modelDoc),
     variants, defaultVariant: into?.defaultVariant || vkey, params, valueSets: [...(into?.valueSets || []), ...(opt.valueSets || [])],
     defaultValueSet: into?.defaultValueSet, potentials: [...potNames].sort(natural), blocks,
     entities: [...oldEntities, ...entities], connections: oldConns,
@@ -707,12 +708,12 @@ export function assignDesignations(phs, taken, opt = {}) {
     const fx = opt.fixed?.[ph];
     if (fx == null || !String(fx).trim()) continue;
     const lv = productLevels(fx);
-    if (!lv) { warnings.push(`"${fx}" geçerli DT değil — otomatik numara verildi`); continue; }
-    const t = '-' + lv.join('.');
-    if (taken.has(t)) {
-      warnings.push(Object.values(dtMap).includes(t) ? `${t} birden çok yer tutucuya elle verildi` : `${t} projede zaten var (elle verildi)`);
+    if (!lv) { warnings.push(t('"{dt}" geçerli DT değil — otomatik numara verildi', { dt: fx })); continue; }
+    const tag = '-' + lv.join('.');
+    if (taken.has(tag)) {
+      warnings.push(Object.values(dtMap).includes(tag) ? t('{dt} birden çok yer tutucuya elle verildi', { dt: tag }) : t('{dt} projede zaten var (elle verildi)', { dt: tag }));
     }
-    dtMap[ph] = t; taken.add(t); fixedDone.add(ph);
+    dtMap[ph] = tag; taken.add(tag); fixedDone.add(ph);
   }
   // 2. geçiş: kalan yer tutuculara sıradaki boş numara
   for (const ph of list) {
@@ -790,7 +791,7 @@ export function planPlacement(modelDoc, spaceDoc, m, opt = {}) {
   for (const it of m.entities) {
     if (!entityIncluded(it, variant, values) || it.e.type !== 'INSERT') continue;
     const lv = productLevels(getTag(it.e, DT_TAG));
-    if (lv && (takenMap.get(structKey) || new Set()).has('-' + lv.join('.'))) warnings.push(`Sabit DT ${'-' + lv.join('.')} projede zaten var`);
+    if (lv && (takenMap.get(structKey) || new Set()).has('-' + lv.join('.'))) warnings.push(t('Sabit DT {dt} projede zaten var', { dt: '-' + lv.join('.') }));
   }
   const inst = instantiate(m, { ...opt, variant, values: opt.values, valueSet: opt.valueSet, dtMap });
   const missingBlocks = [];
@@ -808,7 +809,7 @@ export function planPlacement(modelDoc, spaceDoc, m, opt = {}) {
     if (m.blocks?.[name]) missingBlocks.push(structuredClone(m.blocks[name]));
     else if (name === POT_BLOCK) missingBlocks.push({ builtin: POT_BLOCK });
     else if (SYMBOLS.some((s) => s.name === name)) missingBlocks.push({ builtin: name });
-    else warnings.push(`Blok "${name}" tanımı makroda yok`);
+    else warnings.push(t('Blok "{name}" tanımı makroda yok', { name }));
   }
   return { inst, dtMap, warnings, missingBlocks, structKey, variant, values };
 }

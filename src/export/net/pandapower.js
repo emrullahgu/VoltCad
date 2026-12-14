@@ -14,6 +14,9 @@
 //   Yük: dengeli: create_load (tek fazlılar 3 fazlı eşdeğer); --3ph: 1F → create_asymmetric_load (yıldız), 3F → create_load.
 //        Model Z / I → const_z / const_i yüzdesi (pandapower sürümüne göre sütun adı seçilir).
 import { oneLine } from './core.js';
+import { tOut } from '../../i18n.js'; // betik başlığı ve iletileri: çıktı dili
+
+const pyStr = (s) => JSON.stringify(String(s)); // Python dizgi değişmezi (JSON dizgisi geçerli Python dizgisidir)
 
 /** Python belge dizesi ("""…""") içine güvenli tek satır: ters eğik çizgi ve çift tırnak kaçışlanır, satır sonları boşluk olur */
 export const pyDoc = (s) => oneLine(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -25,13 +28,13 @@ export const pyDoc = (s) => oneLine(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"
 export function toPandapower(V) {
   const json = JSON.stringify(V, null, 1).replace(/'/g, '\\u0027');
   return `# -*- coding: utf-8 -*-
-"""VoltCAD ağ dışa aktarımı — pandapower betiği (vcnet sürüm ${V.version}).
+"""${pyDoc(tOut('VoltCAD ağ dışa aktarımı — pandapower betiği (vcnet sürüm {v}).', { v: V.version }))}
 
-Ad: ${pyDoc(V.title || V.name)}${V.mode ? ` · İşletme modu: ${pyDoc(V.mode)}` : ''}
-${V.buses.length} bara, ${V.lines.length} dal, ${V.loads.length} yük, ${V.sources.length} kaynak. Birimler: kV, Ω, kW, kVAr.
-Kullanım:  python -I ${V.name}.py [--3ph] [--json dosya.json]
-Gereksinim: pip install pandapower  (VoltCAD'in bağımlılığı DEĞİLDİR; pandapower BSD-3 lisanslıdır)
-Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.
+${tOut('Ad: {name}{mode}', { name: pyDoc(V.title || V.name), mode: V.mode ? tOut(' · İşletme modu: {mode}', { mode: pyDoc(V.mode) }) : '' })}
+${pyDoc(tOut('{buses} bara, {lines} dal, {loads} yük, {sources} kaynak. Birimler: kV, Ω, kW, kVAr.', { buses: V.buses.length, lines: V.lines.length, loads: V.loads.length, sources: V.sources.length }))}
+${pyDoc(tOut('Kullanım:  python -I {file}.py [--3ph] [--json dosya.json]', { file: V.name }))}
+${pyDoc(tOut('Gereksinim: pip install pandapower  (VoltCAD\'in bağımlılığı DEĞİLDİR; pandapower BSD-3 lisanslıdır)'))}
+${pyDoc(tOut('Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.'))}
 """
 import json
 import sys
@@ -72,7 +75,7 @@ def build(unbalanced=False):
             at = pp.create_bus(net, vn_kv=s["kV"], name=s["key"] + "_E")
             pp.create_line_from_parameters(
                 net, at, bus[s["bus"]], length_km=1.0, r_ohm_per_km=s["R"], x_ohm_per_km=s["X"], c_nf_per_km=0.0, max_i_ka=99.0,
-                r0_ohm_per_km=s["R"], x0_ohm_per_km=s["X"], c0_nf_per_km=0.0, name=s["key"] + " iç empedans")
+                r0_ohm_per_km=s["R"], x0_ohm_per_km=s["X"], c0_nf_per_km=0.0, name=${pyStr(tOut('{key} iç empedans'))}.replace("{key}", s["key"]))
         pp.create_ext_grid(net, at, vm_pu=s["Epu"], va_degree=s["angle"], name=s["key"],
                            s_sc_max_mva=1e6, s_sc_min_mva=1e6, rx_max=0.1, rx_min=0.1, x0x_max=1.0, r0x0_max=0.1)
     for l in V["lines"]:
@@ -118,21 +121,21 @@ def main(argv):
     try:
         import pandapower as pp
     except ImportError:
-        print("pandapower kurulu değil — pip install pandapower")
+        print(${pyStr(tOut('pandapower kurulu değil — pip install pandapower'))})
         return 0
     unbalanced = "--3ph" in argv
     net = build(unbalanced)
     if "--json" in argv:
         path = argv[argv.index("--json") + 1]
         pp.to_json(net, path)
-        print("pandapower JSON yazıldı:", path)
+        print(${pyStr(tOut('pandapower JSON yazıldı:'))}, path)
     if unbalanced:
         pp.runpp_3ph(net)
     else:
         pp.runpp(net)
     res = results(net, unbalanced)
     ref = (VCNET.get("results") or {}).get("buses") or {}
-    print("%-28s %10s %10s %10s   %s" % ("bara", "U1 (V)", "U2 (V)", "U3 (V)", "VoltCAD U1/U2/U3"))
+    print("%-28s %10s %10s %10s   %s" % (${pyStr(tOut('bara'))}, "U1 (V)", "U2 (V)", "U3 (V)", "VoltCAD U1/U2/U3"))
     for k, v in res.items():
         r = ref.get(k)
         rv = "/".join("%.2f" % x[0] for x in r["V"]) if r else "—"

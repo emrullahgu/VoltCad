@@ -21,6 +21,7 @@
 //  - Ters işlemler (inverse): uygulanınca belge önceki durumuna döner (geri al ile aynı sonuç, fakat yeni bir adım olarak).
 import { validUid, newUid } from './uid.js';
 import { safeJson } from './histstore.js';
+import { t, tn } from './i18n.js';
 
 export const OPS_VERSION = 1;
 export const OP_KINDS = ['add', 'mod', 'del', 'setvar', 'layer', 'block', 'order'];
@@ -53,18 +54,18 @@ function allocId(doc) {
 /** Belge düzeyi değişkenler (DXF başlığı: $LTSCALE, $INSUNITS, $PSLTSCALE) */
 export const DOC_VARS = {
   LTSCALE: {
-    type: 'real', desc: 'Genel çizgi tipi ölçeği', get: (d) => d.ltscale ?? 1,
-    normalize: (v) => { const n = Number(v); if (!(Number.isFinite(n) && n > 0)) throw new Error('LTSCALE sıfırdan büyük bir sayı olmalı'); return n; },
+    type: 'real', desc: t('Genel çizgi tipi ölçeği'), get: (d) => d.ltscale ?? 1,
+    normalize: (v) => { const n = Number(v); if (!(Number.isFinite(n) && n > 0)) throw new Error(t('LTSCALE sıfırdan büyük bir sayı olmalı')); return n; },
     set: (d, v) => { d.ltscale = v; },
   },
   PSLTSCALE: {
-    type: 'int', desc: 'Pafta pencerelerinde çizgi tipi ölçeği (0/1)', get: (d) => (d.psltscale === 0 ? 0 : 1),
-    normalize: (v) => { const n = Number(v); if (n !== 0 && n !== 1) throw new Error('PSLTSCALE 0 ya da 1 olmalı'); return n; },
+    type: 'int', desc: t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)'), get: (d) => (d.psltscale === 0 ? 0 : 1),
+    normalize: (v) => { const n = Number(v); if (n !== 0 && n !== 1) throw new Error(t('PSLTSCALE 0 ya da 1 olmalı')); return n; },
     set: (d, v) => { d.psltscale = v; },
   },
   INSUNITS: {
-    type: 'int', desc: 'Çizim birimi (DXF 70: 4 = mm, 6 = m …)', get: (d) => d.units ?? 4,
-    normalize: (v) => { const n = Number(v); if (!(Number.isInteger(n) && n >= 0 && n <= 24)) throw new Error('INSUNITS 0–24 arası tamsayı olmalı'); return n; },
+    type: 'int', desc: t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)'), get: (d) => d.units ?? 4,
+    normalize: (v) => { const n = Number(v); if (!(Number.isInteger(n) && n >= 0 && n <= 24)) throw new Error(t('INSUNITS 0–24 arası tamsayı olmalı')); return n; },
     set: (d, v) => { d.units = v; if (d.header) d.header.INSUNITS = v; },
   },
 };
@@ -86,8 +87,8 @@ export function makeVarAdapter(doc, sysvars = {}, setSysvar = null) {
       const k = key(n);
       if (DOC_VARS[k]) return DOC_VARS[k].normalize(v);
       const s = sysvars[k];
-      if (!s) throw new Error(`Bilinmeyen sistem değişkeni: ${n}`);
-      if (s.readOnly) throw new Error(`${k} salt okunurdur`);
+      if (!s) throw new Error(t('Bilinmeyen sistem değişkeni: {n}', { n }));
+      if (s.readOnly) throw new Error(t('{name} salt okunurdur', { name: k }));
       return s.normalize ? s.normalize(v) : v;
     },
     set: (n, v) => {
@@ -162,20 +163,20 @@ export function queryEntities(doc, filter = {}) {
 
 // ---------------------------------------------------------------- doğrulama yardımcıları
 function checkEntity(ent, layerExists = () => false) {
-  if (!isObj(ent)) throw new Error('entity bir nesne olmalı');
-  if (typeof ent.type !== 'string' || !TYPE_RE.test(ent.type)) throw new Error('entity.type geçersiz');
-  if (ent.layer != null && !layerExists(String(ent.layer)) && !layerNameOk(String(ent.layer))) throw new Error(`Geçersiz katman adı: ${ent.layer}`);
+  if (!isObj(ent)) throw new Error(t('entity bir nesne olmalı'));
+  if (typeof ent.type !== 'string' || !TYPE_RE.test(ent.type)) throw new Error(t('entity.type geçersiz'));
+  if (ent.layer != null && !layerExists(String(ent.layer)) && !layerNameOk(String(ent.layer))) throw new Error(t('Geçersiz katman adı: {layer}', { layer: ent.layer }));
   let c;
-  try { c = structuredClone(ent); } catch { throw new Error('entity kopyalanamıyor (işlev / özel nesne içeriyor)'); }
+  try { c = structuredClone(ent); } catch { throw new Error(t('entity kopyalanamıyor (işlev / özel nesne içeriyor)')); }
   if (c.layer == null || c.layer === '') c.layer = '0'; else c.layer = String(c.layer);
   return c;
 }
 function checkLayerProps(p) {
-  if (!isObj(p)) throw new Error('props bir nesne olmalı');
-  if ('name' in p) throw new Error('Katman adı props içinde değiştirilemez');
-  if (p.color != null && !(typeof p.color === 'string' && /^#[0-9a-f]{6}$/i.test(p.color))) throw new Error('color "#rrggbb" biçiminde olmalı');
-  for (const k of LAYER_BOOL) if (p[k] != null && typeof p[k] !== 'boolean') throw new Error(`${k} true/false olmalı`);
-  try { return structuredClone(p); } catch { throw new Error('props kopyalanamıyor'); }
+  if (!isObj(p)) throw new Error(t('props bir nesne olmalı'));
+  if ('name' in p) throw new Error(t('Katman adı props içinde değiştirilemez'));
+  if (p.color != null && !(typeof p.color === 'string' && /^#[0-9a-f]{6}$/i.test(p.color))) throw new Error(t('color "#rrggbb" biçiminde olmalı'));
+  for (const k of LAYER_BOOL) if (p[k] != null && typeof p[k] !== 'boolean') throw new Error(t('{k} true/false olmalı', { k }));
+  try { return structuredClone(p); } catch { throw new Error(t('props kopyalanamıyor')); }
 }
 const defaultLayer = (name) => ({ name, color: '#ffffff', off: false, frozen: false, locked: false });
 /** Blok başvurusu taşıyan nesne tipleri (çizim: geometry.js tess — INSERT / ölçüler / tablo e.name ile; temizle: modify.js purgeInfo) */
@@ -194,7 +195,7 @@ const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockNam
 export function applyOps(doc, ops, opts = {}) {
   const errors = [];
   const fail = (index, message) => { errors.push({ index, op: ops?.[index]?.op ?? null, message }); };
-  if (!Array.isArray(ops)) return { ok: false, errors: [{ index: -1, op: null, message: 'ops bir dizi olmalı' }] };
+  if (!Array.isArray(ops)) return { ok: false, errors: [{ index: -1, op: null, message: t('ops bir dizi olmalı') }] };
   const vars = opts.vars || makeVarAdapter(doc);
 
   // sanal durum
@@ -232,63 +233,63 @@ export function applyOps(doc, ops, opts = {}) {
 
   ops.forEach((o, i) => {
     try {
-      if (!isObj(o)) throw new Error('işlem bir nesne olmalı');
+      if (!isObj(o)) throw new Error(t('işlem bir nesne olmalı'));
       switch (o.op) {
         case 'add': {
           const ent = checkEntity(o.entity, hasLayer);
           let uid = o.uid ?? ent.uid;
-          if (o.uid != null && ent.uid != null && o.uid !== ent.uid) throw new Error('uid ile entity.uid farklı');
-          if (uid != null && !validUid(uid)) throw new Error(`Geçersiz UID: ${uid}`);
+          if (o.uid != null && ent.uid != null && o.uid !== ent.uid) throw new Error(t('uid ile entity.uid farklı'));
+          if (uid != null && !validUid(uid)) throw new Error(t('Geçersiz UID: {uid}', { uid }));
           if (uid == null) uid = newUid();
           const s = stateOf(uid);
-          if (s.e) throw new Error(`Bu UID'li nesne zaten var: ${uid}`);
+          if (s.e) throw new Error(t('Bu UID\'li nesne zaten var: {uid}', { uid }));
           ent.uid = uid;
           s.e = ent;
           break;
         }
         case 'mod': {
-          if (!validUid(o.uid)) throw new Error(`Geçersiz UID: ${o.uid}`);
+          if (!validUid(o.uid)) throw new Error(t('Geçersiz UID: {uid}', { uid: o.uid }));
           const s = stateOf(o.uid);
-          if (!s.e) throw new Error(`Nesne bulunamadı: ${o.uid}`);
+          if (!s.e) throw new Error(t('Nesne bulunamadı: {uid}', { uid: o.uid }));
           let next;
           if (o.entity != null) {
             next = checkEntity(o.entity, hasLayer);
-            if (next.uid != null && next.uid !== o.uid) throw new Error('UID değiştirilemez');
+            if (next.uid != null && next.uid !== o.uid) throw new Error(t('UID değiştirilemez'));
           } else if (isObj(o.patch)) {
             next = clone(s.e);
             for (const [k, v] of Object.entries(o.patch)) {
-              if (k === 'uid') { if (v !== o.uid) throw new Error('UID değiştirilemez'); continue; }
+              if (k === 'uid') { if (v !== o.uid) throw new Error(t('UID değiştirilemez')); continue; }
               if (v === null || v === undefined) delete next[k]; else next[k] = v;
             }
             next = checkEntity(next, hasLayer);
-          } else throw new Error('mod için patch ya da entity gerekli');
+          } else throw new Error(t('mod için patch ya da entity gerekli'));
           next.uid = o.uid;
           s.e = next;
           break;
         }
         case 'del': {
-          if (!validUid(o.uid)) throw new Error(`Geçersiz UID: ${o.uid}`);
+          if (!validUid(o.uid)) throw new Error(t('Geçersiz UID: {uid}', { uid: o.uid }));
           const s = stateOf(o.uid);
-          if (!s.e) throw new Error(`Nesne bulunamadı: ${o.uid}`);
+          if (!s.e) throw new Error(t('Nesne bulunamadı: {uid}', { uid: o.uid }));
           s.e = null;
           break;
         }
         case 'setvar': {
           if (typeof o.name !== 'string' || !o.name) throw new Error('name gerekli');
           const k = o.name.toUpperCase();
-          if (!vars.has(k)) throw new Error(`Bilinmeyen sistem değişkeni: ${o.name}`);
+          if (!vars.has(k)) throw new Error(t('Bilinmeyen sistem değişkeni: {name}', { name: o.name }));
           const v = vars.normalize(k, o.value);
           const cur = varset.get(k);
           if (cur) cur.value = v; else varset.set(k, { orig: vars.get(k), value: v });
           break;
         }
         case 'layer': {
-          if (!layerNameOk(o.name) && !doc.layers.has(o.name)) throw new Error(`Geçersiz katman adı: ${o.name}`);
+          if (!layerNameOk(o.name) && !doc.layers.has(o.name)) throw new Error(t('Geçersiz katman adı: {name}', { name: o.name }));
           const s = layerState(o.name);
           if (o.delete) {
-            if (o.name === '0') throw new Error('0 katmanı silinemez');
-            if (o.name === opts.currentLayer) { if (o.soft) break; throw new Error(`Geçerli katman silinemez: ${o.name}`); }
-            if (!s.cur) { if (o.soft) break; throw new Error(`Katman yok: ${o.name}`); }
+            if (o.name === '0') throw new Error(t('0 katmanı silinemez'));
+            if (o.name === opts.currentLayer) { if (o.soft) break; throw new Error(t('Geçerli katman silinemez: {name}', { name: o.name })); }
+            if (!s.cur) { if (o.soft) break; throw new Error(t('Katman yok: {name}', { name: o.name })); }
             s.cur = null; s.del = true; s.soft = !!o.soft;
             break;
           }
@@ -299,18 +300,18 @@ export function applyOps(doc, ops, opts = {}) {
           break;
         }
         case 'block': {
-          if (!blockNameOk(o.name) && !doc.blocks.has(o.name)) throw new Error(`Geçersiz blok adı: ${o.name}`);
-          if (/^\*(model|paper)_space/i.test(o.name)) throw new Error('Model/kâğıt alanı blokları değiştirilemez');
+          if (!blockNameOk(o.name) && !doc.blocks.has(o.name)) throw new Error(t('Geçersiz blok adı: {name}', { name: o.name }));
+          if (/^\*(model|paper)_space/i.test(o.name)) throw new Error(t('Model/kâğıt alanı blokları değiştirilemez'));
           const s = blockState(o.name);
           if (o.delete) {
-            if (!s.cur) { if (o.soft) break; throw new Error(`Blok yok: ${o.name}`); }
+            if (!s.cur) { if (o.soft) break; throw new Error(t('Blok yok: {name}', { name: o.name })); }
             s.cur = null; s.del = true; s.soft = !!o.soft;
             break;
           }
-          if (!isObj(o.def)) throw new Error('def (blok tanımı) gerekli');
+          if (!isObj(o.def)) throw new Error(t('def (blok tanımı) gerekli'));
           let def;
-          try { def = structuredClone(o.def); } catch { throw new Error('def kopyalanamıyor'); }
-          if (def.entities != null && !Array.isArray(def.entities)) throw new Error('def.entities bir dizi olmalı');
+          try { def = structuredClone(o.def); } catch { throw new Error(t('def kopyalanamıyor')); }
+          if (def.entities != null && !Array.isArray(def.entities)) throw new Error(t('def.entities bir dizi olmalı'));
           def.entities = def.entities || [];
           for (const e of def.entities) checkEntity(e, hasLayer);
           def.name = o.name;
@@ -319,12 +320,12 @@ export function applyOps(doc, ops, opts = {}) {
           break;
         }
         case 'order': {
-          if (!Array.isArray(o.uids)) throw new Error('uids bir dizi olmalı');
-          for (const u of o.uids) if (!validUid(u)) throw new Error(`Geçersiz UID: ${u}`);
+          if (!Array.isArray(o.uids)) throw new Error(t('uids bir dizi olmalı'));
+          for (const u of o.uids) if (!validUid(u)) throw new Error(t('Geçersiz UID: {uid}', { uid: u }));
           order = { uids: o.uids.slice(), soft: !!o.soft, index: i };
           break;
         }
-        default: throw new Error(`Bilinmeyen işlem: ${o.op}`);
+        default: throw new Error(t('Bilinmeyen işlem: {op}', { op: o.op }));
       }
     } catch (err) { fail(i, err.message || String(err)); }
   });
@@ -355,14 +356,14 @@ export function applyOps(doc, ops, opts = {}) {
     const used = finalLayerOf.has(name) || blockLayerRefs.has(name);
     if (used) {
       if (s.soft) { s.cur = s.orig ? clone(s.orig) : null; s.del = false; continue; }
-      fail(ops.findIndex((o) => o?.op === 'layer' && o.name === name && o.delete), `Katman kullanımda, silinemez: ${name}`);
+      fail(ops.findIndex((o) => o?.op === 'layer' && o.name === name && o.delete), t('Katman kullanımda, silinemez: {name}', { name }));
     }
   }
   for (const [name, s] of blocks) {
     if (!s.del) continue;
     if (finalBlockRefs.has(name)) {
       if (s.soft) { s.cur = s.orig; s.del = false; continue; }
-      fail(ops.findIndex((o) => o?.op === 'block' && o.name === name && o.delete), `Blok kullanımda, silinemez: ${name}`);
+      fail(ops.findIndex((o) => o?.op === 'block' && o.name === name && o.delete), t('Blok kullanımda, silinemez: {name}', { name }));
     }
   }
   // nesnelerin istediği ama olmayan katmanlar: aynı adımda oluşturulur (geri alınınca kalkar)
@@ -379,7 +380,7 @@ export function applyOps(doc, ops, opts = {}) {
     for (const it of doc.items.values()) { const u = it.e?.uid; if (u && !ents.has(u)) finalUids.add(u); }
     for (const [u, s] of ents) if (s.e) finalUids.add(u);
     const missing = order.uids.filter((u) => !finalUids.has(u));
-    if (missing.length && !order.soft) fail(order.index, `Sıralamada bulunmayan nesne: ${missing[0]}${missing.length > 1 ? ` (+${missing.length - 1})` : ''}`);
+    if (missing.length && !order.soft) fail(order.index, t('Sıralamada bulunmayan nesne: {uid}{more}', { uid: missing[0], more: missing.length > 1 ? ` (+${missing.length - 1})` : '' }));
     orderList = order.uids.filter((u) => finalUids.has(u));
   }
   if (errors.length) return { ok: false, errors };
@@ -450,7 +451,7 @@ export function applyOps(doc, ops, opts = {}) {
     inverse.push({ op: 'order', uids: orderOld, soft: true });
   }
   inverse.reverse();
-  const label = opts.label || 'İşlem API';
+  const label = opts.label || t('İşlem API');
   const noop = !changes.length && !varChanges.length && !layerPre.length && !layerPost.length && !blockPre.length && !blockPost.length && !orderList;
   const res = { ok: true, dryRun: !!opts.dryRun, noop, label, summary, inverse, ids };
   if (opts.dryRun || noop) return res;
@@ -502,9 +503,9 @@ export function describe(summary) {
   if (summary.added?.length) p.push(`+${summary.added.length}`);
   if (summary.modified?.length) p.push(`~${summary.modified.length}`);
   if (summary.deleted?.length) p.push(`−${summary.deleted.length}`);
-  if (summary.layers?.length) p.push(`${summary.layers.length} katman`);
-  if (summary.blocks?.length) p.push(`${summary.blocks.length} blok`);
+  if (summary.layers?.length) p.push(tn('{n} katman', '{n} katman', summary.layers.length));
+  if (summary.blocks?.length) p.push(tn('{n} blok', '{n} blok', summary.blocks.length));
   if (summary.vars?.length) p.push(summary.vars.join(', '));
-  if (summary.order) p.push('sıra');
-  return p.join(' ') || 'değişiklik yok';
+  if (summary.order) p.push(t('sıra'));
+  return p.join(' ') || t('değişiklik yok');
 }

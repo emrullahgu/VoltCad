@@ -14,11 +14,12 @@ import { normCable, parallelCount } from './boq.js';
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitLabel, currencyCode, toCsv, csvNum } from './prices.js';
+import { t, tOut, N_ } from './i18n.js';
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
-export const CATS = ['Kablolar', 'Şalt', 'Pano', 'Semboller / bloklar', 'Kanal / boru', 'Ek kalemler'];
+export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('Ek kalemler')];
 /** Panoya bağlanamayan miktarların toplandığı sütun */
-export const UNASSIGNED = '(pano dışı)';
+export const UNASSIGNED = N_('(pano dışı)');
 /** Kanal / boru: katman adı (büyük/küçük harf ve Türkçe karakter duyarsız düzenli ifade) → kalem adı */
 export const DEFAULT_LINEAR_RULES = [
   { pattern: '^E[-_].*(KANAL|TAVA|TRAY)', label: 'Kablo kanalı / tava' },
@@ -65,7 +66,7 @@ export const rowKey = (cat, item) => `${cat}|${item}`;
 function compileRules(rules, issues) {
   const out = [];
   for (const r of rules || []) {
-    try { out.push({ re: new RegExp(fold(r.pattern), 'i'), label: r.label || r.pattern }); } catch { issues.push(`Kanal/boru kuralı geçersiz düzenli ifade: "${r.pattern}"`); }
+    try { out.push({ re: new RegExp(fold(r.pattern), 'i'), label: r.label || r.pattern }); } catch { issues.push(t('Kanal/boru kuralı geçersiz düzenli ifade: "{pattern}"', { pattern: r.pattern })); }
   }
   return out;
 }
@@ -92,7 +93,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   };
   // pano cetvelleri — METRAJ (src/boq.js projectBoq) ile aynı kalem adları ve kurallar
   let res = new Map();
-  if (list.length) { try { res = computeProject(list, src); } catch (err) { issues.push(`Pano hesabı yapılamadı: ${err.message}`); } }
+  if (list.length) { try { res = computeProject(list, src); } catch (err) { issues.push(t('Pano hesabı yapılamadı: {msg}', { msg: err.message })); } }
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const c of pn.circuits || []) {
@@ -104,7 +105,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       const k = rcdOf(c);
       if (k) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
-    if (pn.feeder?.cable) add('Kablolar', normCable(pn.feeder.cable), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, 'pano besleme hatları dahil');
+    if (pn.feeder?.cable) add('Kablolar', normCable(pn.feeder.cable), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'));
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
@@ -114,13 +115,13 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false }).instances; } catch (err) { issues.push(`Blok sayımı yapılamadı: ${err.message}`); }
+    try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {
       const d = dyn.get(x.name);
       const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);
       const pano = x.attrs?.PANO || '';
       add('Semboller / bloklar', item, 'adet', x.w, pano, null);
-      if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issues.push(`Sembollerde PANO özniteliği "${pano}" projede tanımlı değil (ayrı sütunda gösterilir)`);
+      if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issues.push(t('Sembollerde PANO özniteliği "{pano}" projede tanımlı değil (ayrı sütunda gösterilir)', { pano }));
     }
     // kanal / boru: kural eşleşen katmanlardaki doğrusal nesnelerin boyu (model uzayı, üst düzey)
     if (o.linear !== false) {
@@ -134,12 +135,12 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
           const rule = rules.find((r) => r.re.test(ly));
           if (!rule) continue;
           const L = entLength(e);
-          if (L > 0) add('Kanal / boru', `${rule.label} — ${e.layer}`, 'm', L * um, '', 'çizimden (katman)');
+          if (L > 0) add('Kanal / boru', `${rule.label} — ${e.layer}`, 'm', L * um, '', t('çizimden (katman)'));
         }
       }
     }
   }
-  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, x.unit || 'adet', +x.qty || 0, x.panel || '', 'elle eklendi');
+  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, x.unit || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
   for (const r of out) { r.qty = round(r.qty, 3); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], 3); }
@@ -291,12 +292,12 @@ export function computeCost(rows, st) {
   let subtotal = 0, waste = 0, labor = 0, nMapped = 0, nUnmapped = 0, nSkipped = 0, nProblem = 0;
   for (const r of rows) {
     const m = st.map?.[r.key] || null;
-    const L = { ...r, ref: m, status: 'unmapped', warnings: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
+    const L = { ...r, ref: m, status: 'unmapped', warnings: [], warningsOut: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
     lines.push(L);
     if (m?.skip) { L.status = 'skip'; nSkipped++; continue; }
     const hit = resolvePrice(st.lists || [], m);
     if (!hit) {
-      if (m?.poz) { L.status = 'missing'; L.warnings.push(`"${m.poz}" pozu yüklü fiyat listelerinde yok`); nProblem++; } else nUnmapped++;
+      if (m?.poz) { L.status = 'missing'; L.warnings.push(t('"{poz}" pozu yüklü fiyat listelerinde yok', { poz: m.poz })); L.warningsOut.push(tOut('"{poz}" pozu yüklü fiyat listelerinde yok', { poz: m.poz })); nProblem++; } else nUnmapped++;
       continue;
     }
     nMapped++;
@@ -307,14 +308,14 @@ export function computeCost(rows, st) {
     L.qtyGross = r.qty * (1 + L.wastePct / 100);
     const uf = unitFactor(r.unit, L.priceUnit);
     L.factor = uf.factor;
-    if (!uf.ok) L.warnings.push(`Birim uyumsuz: metraj ${unitLabel(r.unit)}, poz ${unitLabel(L.priceUnit)} (1:1 alındı)`);
-    else if (uf.warn) L.warnings.push(`Birim: ${unitLabel(r.unit)} ↔ ${unitLabel(L.priceUnit)} 1:1 alındı`);
-    if (it.price == null) { L.status = 'noprice'; L.warnings.push('Pozun birim fiyatı boş'); nProblem++; continue; }
+    if (!uf.ok) { L.warnings.push(t('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); }
+    else if (uf.warn) { L.warnings.push(t('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); }
+    if (it.price == null) { L.status = 'noprice'; L.warnings.push(t('Pozun birim fiyatı boş')); L.warningsOut.push(tOut('Pozun birim fiyatı boş')); nProblem++; continue; }
     const rate = rateOf(st, L.currency);
     L.rate = rate;
     const gross = L.qtyGross * uf.factor * it.price, net = r.qty * uf.factor * it.price;
     if (rate == null) {
-      L.status = 'norate'; L.warnings.push(`${L.currency} → ${st.currency} kuru girilmemiş (toplama katılmadı)`); nProblem++;
+      L.status = 'norate'; L.warnings.push(t('{from} → {to} kuru girilmemiş (toplama katılmadı)', { from: L.currency, to: st.currency })); L.warningsOut.push(tOut('{from} → {to} kuru girilmemiş (toplama katılmadı)', { from: L.currency, to: st.currency })); nProblem++;
       unconverted[L.currency] = round((unconverted[L.currency] || 0) + gross, 2);
       L.amountForeign = round(gross, 2);
       continue;
@@ -350,40 +351,40 @@ export function computeCost(rows, st) {
   };
 }
 
-export const STATUS_TEXT = { ok: '', warn: 'birim uyumsuz', unmapped: 'eşlenmedi', missing: 'poz bulunamadı', noprice: 'fiyat yok', norate: 'kur yok', skip: 'hariç' };
+export const STATUS_TEXT = { ok: '', warn: N_('birim uyumsuz'), unmapped: N_('eşlenmedi'), missing: N_('poz bulunamadı'), noprice: N_('fiyat yok'), norate: N_('kur yok'), skip: N_('hariç') };
 
 /** Maliyet CSV'si (Excel; ; ayraçlı, UTF-8 BOM, ondalık virgül) */
-export function costCsv(cost, { title = 'Keşif / maliyet özeti', notes = [] } = {}) {
+export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes = [] } = {}) {
   const cur = cost.currency;
   const R = [[title], [],
-    ['Kategori', 'Kalem', 'Miktar', 'Birim', 'Poz No', 'Poz tanımı', 'Fiyat listesi', 'Fire %', 'Miktar (fire dahil)', 'Fiyat birimi', 'Birim fiyat', 'Para birimi', 'Kur', `Tutar (${cur})`, `İşçilik (${cur})`, `Malzeme (${cur})`, 'Durum']];
+    [tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fiyat listesi'), tOut('Fire %'), tOut('Miktar (fire dahil)'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')]];
   for (const L of cost.lines) {
-    R.push([L.cat, L.item, csvNum(L.qty, 3), unitLabel(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
+    R.push([tOut(L.cat), L.item, csvNum(L.qty, 3), unitLabel(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
       L.poz ? unitLabel(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',
-      [STATUS_TEXT[L.status], ...L.warnings].filter(Boolean).join('; ')]);
+      [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : '', ...(L.warningsOut || L.warnings)].filter(Boolean).join('; ')]);
   }
-  R.push([], ['Kategori toplamları', '', '', '', '', '', '', '', '', '', '', '', '', `Tutar (${cur})`, `İşçilik (${cur})`, `Malzeme (${cur})`, `Fire payı (${cur})`]);
-  for (const c of cost.byCat) R.push([c.cat, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(c.amount), csvNum(c.labor), csvNum(c.material), csvNum(c.waste)]);
+  R.push([], [tOut('Kategori toplamları'), '', '', '', '', '', '', '', '', '', '', '', '', tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Fire payı ({cur})', { cur })]);
+  for (const c of cost.byCat) R.push([tOut(c.cat), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(c.amount), csvNum(c.labor), csvNum(c.material), csvNum(c.waste)]);
   if (cost.byPanel.length) {
-    R.push([], ['Pano toplamları', '', '', '', '', '', '', '', '', '', '', '', '', `Tutar (${cur})`]);
-    for (const p of cost.byPanel) R.push([p.panel, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(p.amount)]);
+    R.push([], [tOut('Pano toplamları'), '', '', '', '', '', '', '', '', '', '', '', '', tOut('Tutar ({cur})', { cur })]);
+    for (const p of cost.byPanel) R.push([p.panel === UNASSIGNED ? tOut(UNASSIGNED) : p.panel, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(p.amount)]);
   }
-  R.push([], ['Ara toplam (fire dahil)', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.subtotal)],
-    ['  içinde fire payı', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.waste)],
-    ['  içinde işçilik', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.labor)]);
-  if (cost.vatOn) R.push([`KDV %${csvNum(cost.vatPct)}`, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
-  R.push(['Genel toplam', '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.total)]);
-  for (const [c, v] of Object.entries(cost.unconverted)) R.push([`Kuru girilmeyen (${c})`, '', '', '', '', '', '', '', '', '', '', '', '', `${csvNum(v)} ${c}`]);
-  if (notes.length) { R.push([]); for (const n of notes) R.push(['Not', n]); }
+  R.push([], [tOut('Ara toplam (fire dahil)'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.subtotal)],
+    ['  ' + tOut('içinde fire payı'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.waste)],
+    ['  ' + tOut('içinde işçilik'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.labor)]);
+  if (cost.vatOn) R.push([tOut('KDV %{pct}', { pct: csvNum(cost.vatPct) }), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
+  R.push([tOut('Genel toplam'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.total)]);
+  for (const [c, v] of Object.entries(cost.unconverted)) R.push([tOut('Kuru girilmeyen ({cur})', { cur: c }), '', '', '', '', '', '', '', '', '', '', '', '', `${csvNum(v)} ${c}`]);
+  if (notes.length) { R.push([]); for (const n of notes) R.push([tOut('Not'), tOut(n)]); }
   return toCsv(R);
 }
 
 /** Rapor/arayüz için sabit notlar (kabuller) */
 export const COST_NOTES = [
-  'Miktarlar METRAJ kurallarıyla (pano cetvelleri ve çizimdeki bloklar) hesaplanmıştır; kablo boylarına pano içi bağlantı payı eklenmemiştir.',
-  'Birim fiyatlar kullanıcının yüklediği fiyat listesindendir ve işçilik dahil kabul edilir; işçilik payı yalnız dökümdür (toplama ayrıca eklenmez).',
-  'Fire, satın alınacak miktarı artırır: q′ = q·(1 + fire/100). Satır tutarları kuruşa yuvarlanıp toplanmıştır.',
-  'KDV oranı kullanıcı girdisidir (3065 sayılı KDV Kanunu md. 28: oranlar Cumhurbaşkanı kararıyla belirlenir); güncel oran proje tarihinde doğrulanmalıdır.',
+  N_('Miktarlar METRAJ kurallarıyla (pano cetvelleri ve çizimdeki bloklar) hesaplanmıştır; kablo boylarına pano içi bağlantı payı eklenmemiştir.'),
+  N_('Birim fiyatlar kullanıcının yüklediği fiyat listesindendir ve işçilik dahil kabul edilir; işçilik payı yalnız dökümdür (toplama ayrıca eklenmez).'),
+  N_('Fire, satın alınacak miktarı artırır: q′ = q·(1 + fire/100). Satır tutarları kuruşa yuvarlanıp toplanmıştır.'),
+  N_('KDV oranı kullanıcı girdisidir (3065 sayılı KDV Kanunu md. 28: oranlar Cumhurbaşkanı kararıyla belirlenir); güncel oran proje tarihinde doğrulanmalıdır.'),
 ];

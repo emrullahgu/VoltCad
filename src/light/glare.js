@@ -33,6 +33,7 @@
 // Standart metni ve çizelgeleri kopyalanmamıştır; bağıntılar ilk ilkelerden yeniden türetilmiştir (docs/features/ugr.md).
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
@@ -63,10 +64,10 @@ export function guthIndex(TR, HR) {
  * Doğrulanır; geçersizse Error.
  */
 export function validatePosTable(tb) {
-  if (!tb || !Array.isArray(tb.hr) || !Array.isArray(tb.tr) || !Array.isArray(tb.p)) throw new Error('Konum indeksi çizelgesi: hr, tr ve p dizileri gerekli');
-  if (tb.hr.length < 2 || tb.tr.length < 2) throw new Error('Konum indeksi çizelgesi en az 2 × 2 olmalı');
-  for (const a of [tb.hr, tb.tr]) for (let i = 1; i < a.length; i++) if (!(a[i] > a[i - 1])) throw new Error('Konum indeksi çizelgesi: H/R ve T/R artan olmalı');
-  if (tb.p.length !== tb.hr.length || tb.p.some((r) => !Array.isArray(r) || r.length !== tb.tr.length || r.some((v) => !(v >= 1 - 1e-9)))) throw new Error('Konum indeksi çizelgesi: p boyutu hr × tr olmalı ve p ≥ 1');
+  if (!tb || !Array.isArray(tb.hr) || !Array.isArray(tb.tr) || !Array.isArray(tb.p)) throw new Error(t('Konum indeksi çizelgesi: hr, tr ve p dizileri gerekli'));
+  if (tb.hr.length < 2 || tb.tr.length < 2) throw new Error(t('Konum indeksi çizelgesi en az 2 × 2 olmalı'));
+  for (const a of [tb.hr, tb.tr]) for (let i = 1; i < a.length; i++) if (!(a[i] > a[i - 1])) throw new Error(t('Konum indeksi çizelgesi: H/R ve T/R artan olmalı'));
+  if (tb.p.length !== tb.hr.length || tb.p.some((r) => !Array.isArray(r) || r.length !== tb.tr.length || r.some((v) => !(v >= 1 - 1e-9)))) throw new Error(t('Konum indeksi çizelgesi: p boyutu hr × tr olmalı ve p ≥ 1'));
   return tb;
 }
 /** Çizelgeden çift doğrusal enterpolasyon; çizelge dışı → null */
@@ -88,14 +89,14 @@ export function positionIndex(T, H, R, { table = null } = {}) {
 
 /** UGR toplamdan; toplam ≤ 0 → −Infinity (kamaştıran kaynak yok) */
 export function ugrFromSum(sum, Lb) {
-  if (!(Lb > 0)) throw new Error('Arka plan parıltısı Lb > 0 olmalı');
+  if (!(Lb > 0)) throw new Error(t('Arka plan parıltısı Lb > 0 olmalı'));
   return sum > 0 ? 8 * Math.log10((0.25 / Lb) * sum) : -Infinity;
 }
 /** Gösterim: UGR < 10 ise "<10" (CIE 117 ölçeği 10…30), yuvarlama 0,1 */
 export function fmtUgr(u, d = 1) {
   if (!Number.isFinite(u)) return '<10';
   if (u < 10) return '<10';
-  return u.toFixed(d).replace('.', ',');
+  return u.toFixed(d).replace('.', decimalSep());
 }
 
 // ------------------------------------------------------------------ ışık yayan yüzey ve parıltı
@@ -168,7 +169,7 @@ export function luminanceOf(prep, C, gamma, geom = null) {
  * @returns {{UGR:number, sum:number, Lb:number, n:number, parts?:object[], warnings:string[]}}
  */
 export function ugrAt(scene, eye, azDeg, { Lb, fov = true, table = null, detail = false } = {}) {
-  if (!(Lb > 0)) throw new Error('Arka plan parıltısı Lb > 0 olmalı');
+  if (!(Lb > 0)) throw new Error(t('Arka plan parıltısı Lb > 0 olmalı'));
   const a = azDeg * D2R, sx = Math.cos(a), sy = Math.sin(a);
   let sum = 0, n = 0, small = 0, large = 0, noArea = 0;
   const parts = detail ? [] : null;
@@ -179,16 +180,16 @@ export function ugrAt(scene, eye, azDeg, { Lb, fov = true, table = null, detail 
     const R = vx * sx + vy * sy, T = Math.abs(-vx * sy + vy * sx), H = vz;
     let why = null;
     if (!(R > 1e-9)) why = 'arkada';
-    else if (!(H > 1e-9)) why = 'göz düzleminde/altında';
-    else if (fov && (H / R > GUTH_FOV.HR + 1e-9 || T / R > GUTH_FOV.TR + 1e-9)) why = 'görüş alanı dışında';
+    else if (!(H > 1e-9)) why = t('göz düzleminde/altında');
+    else if (fov && (H / R > GUTH_FOV.HR + 1e-9 || T / R > GUTH_FOV.TR + 1e-9)) why = t('görüş alanı dışında');
     let p = null;
-    if (!why) { p = positionIndex(T, H, R, { table }); if (!(p >= 1 - 1e-9)) why = 'konum indeksi çizelge dışında'; }
+    if (!why) { p = positionIndex(T, H, R, { table }); if (!(p >= 1 - 1e-9)) why = t('konum indeksi çizelge dışında'); }
     if (why) { if (parts) parts.push({ i, R, T, H, why }); continue; }
     // armatürden göze doğrultu
     const { C, gamma } = localAngles(P, -vx, -vy, -vz);
     const geom = P._geom || (P._geom = luminousGeometry(P.type, P));
     const A = projectedArea(geom, C, gamma);
-    if (!(A > 1e-12)) { noArea++; if (parts) parts.push({ i, R, T, H, why: 'ışık yayan alan yok' }); continue; }
+    if (!(A > 1e-12)) { noArea++; if (parts) parts.push({ i, R, T, H, why: t('ışık yayan alan yok') }); continue; }
     const I = intensityC(P.ph, C, gamma) * P.k;
     const r2 = vx * vx + vy * vy + vz * vz;
     const L = I / A, omega = A / r2;
@@ -198,9 +199,9 @@ export function ugrAt(scene, eye, azDeg, { Lb, fov = true, table = null, detail 
     if (parts) parts.push({ i, R, T, H, p, C, gamma, I, A, L, omega, term });
   }
   const warnings = [];
-  if (noArea) warnings.push(`${noArea} armatürün ışık yayan alanı bilinmiyor — hesaba katılmadı (tipte ışık yayan alan boyutlarını girin)`);
-  if (small) warnings.push(`${small} kaynağın katı açısı ω < 0,0003 sr (küçük kaynak; CIE 117 formül geçerlilik sınırı dışında)`);
-  if (large) warnings.push(`${large} kaynağın katı açısı ω > 0,1 sr (büyük kaynak; CIE 117 formül geçerlilik sınırı dışında)`);
+  if (noArea) warnings.push(t('{noArea} armatürün ışık yayan alanı bilinmiyor — hesaba katılmadı (tipte ışık yayan alan boyutlarını girin)', { noArea }));
+  if (small) warnings.push(t('{small} kaynağın katı açısı ω < 0,0003 sr (küçük kaynak; CIE 117 formül geçerlilik sınırı dışında)', { small }));
+  if (large) warnings.push(t('{large} kaynağın katı açısı ω > 0,1 sr (büyük kaynak; CIE 117 formül geçerlilik sınırı dışında)', { large }));
   const out = { UGR: ugrFromSum(sum, Lb), sum, Lb, n, warnings };
   if (parts) out.parts = parts;
   return out;
@@ -216,14 +217,14 @@ export const UGR_SWEEP_MAX = 720;
  * @returns {{rows: {az:number, UGR:number, n:number}[], max: {az:number, UGR:number}, warnings: string[]}}
  */
 export function ugrSweep(scene, eye, { from = 0, to = 360, step = 15, Lb, fov = true, table = null } = {}) {
-  if (!(step > 0)) throw new Error('Bakış açısı adımı > 0 olmalı');
-  if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error('Bakış açısı başlangıç / bitiş sayı olmalı');
+  if (!(step > 0)) throw new Error(t('Bakış açısı adımı > 0 olmalı'));
+  if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error(t('Bakış açısı başlangıç / bitiş sayı olmalı'));
   if (to <= from) to += 360;
-  if (!(to > from)) throw new Error('Bakış açısı aralığı boş');
+  if (!(to > from)) throw new Error(t('Bakış açısı aralığı boş'));
   const full = Math.abs(to - from - 360) < 1e-9;
   const span = (to - from) / step;
   const count = full ? Math.ceil(span - 1e-9) : Math.floor(span + 1e-9) + 1;
-  if (count > UGR_SWEEP_MAX) throw new Error(`Bakış taraması ${count} yön gerektiriyor (en çok ${UGR_SWEEP_MAX}) — adımı büyütün ya da aralığı daraltın`);
+  if (count > UGR_SWEEP_MAX) throw new Error(t('Bakış taraması {count} yön gerektiriyor (en çok {UGR_SWEEP_MAX}) — adımı büyütün ya da aralığı daraltın', { count, UGR_SWEEP_MAX }));
   const rows = [], warn = new Set();
   for (let k = 0; k < count; k++) {
     const az = from + k * step;
@@ -254,7 +255,7 @@ export function ffParallelRect(a, b, c) {
  * @returns {{A:number[], F:number[][]}}
  */
 export function boxFormFactors(X, Y, Hh) {
-  if (!(X > 0 && Y > 0 && Hh > 0)) throw new Error('Oda boyutları (X, Y, yükseklik) > 0 olmalı');
+  if (!(X > 0 && Y > 0 && Hh > 0)) throw new Error(t('Oda boyutları (X, Y, yükseklik) > 0 olmalı'));
   const Af = X * Y, Aw = 2 * (X + Y) * Hh;
   const Ffc = ffParallelRect(X, Y, Hh);
   const Ffw = 1 - Ffc;
@@ -270,7 +271,7 @@ function solve3(A, b) {
     let p = c;
     for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
     [M[c], M[p]] = [M[p], M[c]];
-    if (Math.abs(M[c][c]) < 1e-15) throw new Error('Karşılıklı yansıma sistemi çözülemedi');
+    if (Math.abs(M[c][c]) < 1e-15) throw new Error(t('Karşılıklı yansıma sistemi çözülemedi'));
     for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
   }
   return M.map((r, i) => r[3] / r[i]);
@@ -284,7 +285,7 @@ function solve3(A, b) {
 export function interreflect({ X, Y, Hh, rho, flux }) {
   const { A, F } = boxFormFactors(X, Y, Hh);
   const r = [rho.f, rho.w, rho.c].map((v) => {
-    if (!(v >= 0 && v < 1)) throw new Error('Yansıtma katsayıları 0 ≤ ρ < 1 olmalı');
+    if (!(v >= 0 && v < 1)) throw new Error(t('Yansıtma katsayıları 0 ≤ ρ < 1 olmalı'));
     return v;
   });
   const Edir = flux.map((f, i) => (f > 0 ? f : 0) / A[i]);
@@ -444,11 +445,11 @@ export function ugrStandardRoom(type, X, Y, view = 'cross', { S = 0.25, norm = 1
  * @returns {{rooms, refl, cross: number[][], end: number[][], flux, k, correction, warnings, S, norm}}
  */
 export function ugrTable(type, { S = 0.25, norm = 1000, fov = true, table = null } = {}) {
-  if (!type?.ph) throw new Error('Armatür tipi için fotometri yok');
+  if (!type?.ph) throw new Error(t('Armatür tipi için fotometri yok'));
   const geom = luminousGeometry(type);
-  if (!(geom.L > 0 || geom.W > 0 || geom.D > 0)) throw new Error('Işık yayan alan boyutları bilinmiyor — tipte ışık yayan alanı (C0 × C90, m) girin');
+  if (!(geom.L > 0 || geom.W > 0 || geom.D > 0)) throw new Error(t('Işık yayan alan boyutları bilinmiyor — tipte ışık yayan alanı (C0 × C90, m) girin'));
   const ref = referenceFlux(type);
-  if (!(ref.base > 0)) throw new Error('Tablo normalizasyonu için akı bulunamadı');
+  if (!(ref.base > 0)) throw new Error(t('Tablo normalizasyonu için akı bulunamadı'));
   const cross = [], end = [], warn = new Set();
   for (const [X, Y] of UGR_ROOMS) {
     const a = ugrStandardRoom(type, X, Y, 'cross', { S, norm, fov, table });
@@ -470,21 +471,22 @@ export function ugrTableValue(tab, room, reflIdx = 0, view = 'cross', { correcte
   return corrected ? v + tab.correction : v;
 }
 
-const csvNum = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : (v === -Infinity ? '<10' : ''));
+/** CSV sayısı: belgenin çıktı dilinin ondalık ayırıcısıyla (başlıklarla aynı dil) */
+const csvNum = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', decimalSep(getOutLang())) : (v === -Infinity ? '<10' : ''));
 /** Tabloyu CSV'ye (';' ayraç, ondalık virgül — Excel TR) çevirir */
 export function ugrTableCsv(tab, { title = '', corrected = false } = {}) {
   const add = corrected ? tab.correction : 0;
   const rows = [];
   if (title) rows.push(title);
-  rows.push(`UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = ${String(tab.S).replace('.', ',')}H; ${corrected ? `Φ = ${Math.round(tab.actual)} lm için düzeltilmiş` : `${tab.norm} lm'ye normalize`})`);
-  rows.push(['ρ tavan', ...tab.refl.map((r) => csvNum(r[0], 2)), ...tab.refl.map((r) => csvNum(r[0], 2))].join(';'));
-  rows.push(['ρ duvar', ...tab.refl.map((r) => csvNum(r[1], 2)), ...tab.refl.map((r) => csvNum(r[1], 2))].join(';'));
-  rows.push(['ρ zemin', ...tab.refl.map((r) => csvNum(r[2], 2)), ...tab.refl.map((r) => csvNum(r[2], 2))].join(';'));
-  rows.push(['Oda X × Y', ...tab.refl.map(() => 'enine'), ...tab.refl.map(() => 'boyuna')].join(';'));
+  rows.push(tOut('UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = {v}H; {v2})', { v: String(tab.S).replace('.', decimalSep(getOutLang())), v2: corrected ? tOut('Φ = {actual} lm için düzeltilmiş', { actual: Math.round(tab.actual) }) : tOut('{norm} lm\'ye normalize', { norm: tab.norm }) }));
+  rows.push([tOut('ρ tavan'), ...tab.refl.map((r) => csvNum(r[0], 2)), ...tab.refl.map((r) => csvNum(r[0], 2))].join(';'));
+  rows.push([tOut('ρ duvar'), ...tab.refl.map((r) => csvNum(r[1], 2)), ...tab.refl.map((r) => csvNum(r[1], 2))].join(';'));
+  rows.push([tOut('ρ zemin'), ...tab.refl.map((r) => csvNum(r[2], 2)), ...tab.refl.map((r) => csvNum(r[2], 2))].join(';'));
+  rows.push([tOut('Oda X × Y'), ...tab.refl.map(() => tOut('enine')), ...tab.refl.map(() => tOut('boyuna'))].join(';'));
   tab.rooms.forEach((r, i) => rows.push([`${r[0]}H × ${r[1]}H`, ...tab.cross[i].map((v) => csvNum(v + add)), ...tab.end[i].map((v) => csvNum(v + add))].join(';')));
-  if (!corrected && tab.norm > 0) rows.push(`Başka akı için: UGR = UGR_tablo + 8·log10(Φ/${tab.norm}); bu tip için Φ = ${Math.round(tab.actual)} lm → ${tab.correction >= 0 ? '+' : ''}${csvNum(tab.correction, 2)}`);
-  if (tab.axis) rows.push(`Armatür ekseni ${tab.axis === 'C0' ? 'C0–C180' : 'C90–C270'} (ışık yayan alanın uzun kenarı); enine: eksen görüş çizgisine dik, boyuna: eksen görüş çizgisine paralel`);
-  rows.push('Lb: kutu oda karşılıklı yansıma yaklaşımı (duvar dolaylı aydınlık düzeyi / π); VoltCAD hesabıdır, üretici veri sayfasıyla karşılaştırılmalıdır.');
+  if (!corrected && tab.norm > 0) rows.push(tOut('Başka akı için: UGR = UGR_tablo + 8·log10(Φ/{norm}); bu tip için Φ = {actual} lm → {v}{correction}', { norm: tab.norm, actual: Math.round(tab.actual), v: tab.correction >= 0 ? '+' : '', correction: csvNum(tab.correction, 2) }));
+  if (tab.axis) rows.push(tOut('Armatür ekseni {v} (ışık yayan alanın uzun kenarı); enine: eksen görüş çizgisine dik, boyuna: eksen görüş çizgisine paralel', { v: tab.axis === 'C0' ? 'C0–C180' : 'C90–C270' }));
+  rows.push(tOut('Lb: kutu oda karşılıklı yansıma yaklaşımı (duvar dolaylı aydınlık düzeyi / π); VoltCAD hesabıdır, üretici veri sayfasıyla karşılaştırılmalıdır.'));
   return '﻿' + rows.join('\r\n') + '\r\n';
 }
 
@@ -496,10 +498,10 @@ export function ugrTableCsv(tab, { title = '', corrected = false } = {}) {
  * @returns {{C:number[], gamma:number[], L:(number|null)[][], max:number, maxAt:{C,gamma}, over?:number}}
  */
 export function luminanceTable(type, { C = [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345], gamma = [45, 50, 55, 60, 65, 70, 75, 80, 85], limit = null, limitFrom = 65 } = {}) {
-  if (!type?.ph) throw new Error('Armatür tipi için fotometri yok');
+  if (!type?.ph) throw new Error(t('Armatür tipi için fotometri yok'));
   const prep = prepareInstance({ x: 0, y: 0, z: 0 }, { ...type, c0: 0 }, { MF: 1 });
   const geom = luminousGeometry(type, prep);
-  if (!(geom.L > 0 || geom.W > 0 || geom.D > 0)) throw new Error('Işık yayan alan boyutları bilinmiyor — tipte ışık yayan alanı (C0 × C90, m) girin');
+  if (!(geom.L > 0 || geom.W > 0 || geom.D > 0)) throw new Error(t('Işık yayan alan boyutları bilinmiyor — tipte ışık yayan alanı (C0 × C90, m) girin'));
   let max = 0, maxAt = null, over = 0;
   const L = gamma.map((g) => C.map((c) => {
     const v = luminanceOf(prep, c, g, geom);
@@ -516,9 +518,9 @@ export function luminanceTable(type, { C = [0, 15, 30, 45, 60, 75, 90, 105, 120,
 export function luminanceTableCsv(t, { title = '' } = {}) {
   const rows = [];
   if (title) rows.push(title);
-  rows.push('Ortalama parıltı L(C, γ) [cd/m²] = I / A_p (yeni durum)');
+  rows.push(tOut('Ortalama parıltı L(C, γ) [cd/m²] = I / A_p (yeni durum)'));
   rows.push(['γ \\ C', ...t.C.map((c) => `C${c}`)].join(';'));
   t.gamma.forEach((g, i) => rows.push([`${g}°`, ...t.L[i].map((v) => (v == null ? '' : String(Math.round(v))))].join(';')));
-  rows.push(`γ ≥ ${t.limitFrom}° en büyük: ${Math.round(t.max)} cd/m²${t.maxAt ? ` (C${t.maxAt.C}, γ ${t.maxAt.gamma}°)` : ''}${t.limit ? `; sınır ${t.limit} cd/m² → ${t.over ? `${t.over} değer aşıyor` : 'uygun'}` : ''}`);
+  rows.push(tOut('γ ≥ {limitFrom}° en büyük: {max} cd/m²{v}{v2}', { limitFrom: t.limitFrom, max: Math.round(t.max), v: t.maxAt ? ` (C${t.maxAt.C}, γ ${t.maxAt.gamma}°)` : '', v2: t.limit ? tOut('; sınır {limit} cd/m² → {v}', { limit: t.limit, v: t.over ? tOut('{over} değer aşıyor', { over: t.over }) : tOut('uygun') }) : '' }));
   return '﻿' + rows.join('\r\n') + '\r\n';
 }

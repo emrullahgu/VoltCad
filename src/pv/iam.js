@@ -12,6 +12,7 @@
 //  • Yaygın IAM integrali: Marion, B. (2017) "Numerical method for angle-of-incidence correction factors for diffuse
 //    radiation incident photovoltaic modules", Solar Energy 147:344–348.
 // Açılar derece. θ = geliş açısı (AOI); |θ| ≥ 90° → IAM = 0.
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 
@@ -25,7 +26,7 @@ export function iamAshrae(aoi, b = 0.05) {
 /** Martin-Ruiz IAM (direkt). a_r: açısal kayıp katsayısı, 0,16 tipik */
 export function iamMartinRuiz(aoi, a_r = 0.16) {
   if (!Number.isFinite(aoi)) return NaN;
-  if (!(a_r > 0)) throw new Error('Martin-Ruiz a_r > 0 olmalı');
+  if (!(a_r > 0)) throw new Error(t('Martin-Ruiz a_r > 0 olmalı'));
   if (Math.abs(aoi) >= 90) return 0;
   return (1 - Math.exp(-Math.cos(aoi * D2R) / a_r)) / (1 - Math.exp(-1 / a_r));
 }

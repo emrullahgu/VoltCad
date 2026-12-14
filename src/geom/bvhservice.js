@@ -14,6 +14,10 @@
 //   tri, id: Int32Array}; plane {segments: Float64Array(6s), polylines: [{points: Float64Array(3n), closed, ids: Int32Array}],
 //   closed, open, basis}; build {key, stats, bvh?}.
 import { buildBVH, reviveBVH, raycastBatch, closestPoint, intersectPlane, bvhStats, bvhTransferables } from './bvh.js';
+import { N_, t } from '../i18n.js';
+
+// İşçide katalog yok: iletiler N_ ile işaretlenip Türkçe taşınır, istemci (ana iş parçacığı) gösterirken çevirir
+const trMsg = (msg, params) => t(msg, params);
 
 /** İletideki tipli dizileri Float64Array'e çevirir (dizi ya da tipli dizi kabul) */
 const f64 = (a) => (a instanceof Float64Array ? a : Float64Array.from(a || []));
@@ -134,7 +138,7 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
     if (!p) return;
     pending.delete(m.id);
     if (m.type === 'done') p.resolve(m.result);
-    else { const err = new Error(m.error?.message || 'BVH hatası'); err.name = m.error?.name || 'Error'; p.reject(err); }
+    else { const err = new Error(trMsg(m.error?.message || N_('BVH hatası'))); err.name = m.error?.name || 'Error'; p.reject(err); }
   };
   let local = null;
   const inlineHandler = () => local || (local = createBvhHandler((msg) => settle(msg)));
@@ -146,11 +150,11 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
       w = null;
       const list = [...pending.values()];
       pending.clear();
-      for (const p of list) p.reject(new Error('BVH işçisi durdu; BVH yeniden kurulmalı'));
+      for (const p of list) p.reject(new Error(trMsg(N_('BVH işçisi durdu; BVH yeniden kurulmalı'))));
     };
   }
   function send(msg, transfer = []) {
-    if (dead) return Promise.reject(new Error('BVH istemcisi kapatıldı'));
+    if (dead) return Promise.reject(new Error(trMsg(N_('BVH istemcisi kapatıldı'))));
     const id = ++seq;
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
@@ -184,7 +188,7 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const p of pending.values()) p.reject(new Error('BVH istemcisi kapatıldı'));
+      for (const p of pending.values()) p.reject(new Error(trMsg(N_('BVH istemcisi kapatıldı'))));
       pending.clear();
     },
   };

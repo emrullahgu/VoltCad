@@ -13,6 +13,7 @@ import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
 import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
+import { t } from './i18n.js';
 
 let nextId = 1;
 
@@ -60,7 +61,7 @@ const clone = (o) => (o == null ? o : structuredClone(o));
 
 export class CadDocument {
   constructor() {
-    this.name = 'Yeni çizim.dxf';
+    this.name = t('Yeni çizim.dxf');
     this.layers = new Map(); // name -> {name,color,off,frozen,locked}
     this.blocks = new Map(); // name -> {name,basePoint,entities}
     this.items = new Map();  // id -> {id,e,prims,bbox}
@@ -165,7 +166,7 @@ export class CadDocument {
     c.id = (this._cid = (this._cid || 0) + 1);
     this.constraints.push(c);
     const extra = this.solveConstraints(new Set([c.a.id]));
-    this.commit(`Kısıtlama: ${c.type}`, extra, { undo: () => { this.constraints = this.constraints.filter((x) => x !== c); }, redo: () => { this.constraints.push(c); } });
+    this.commit(t('Kısıtlama: {type}', { type: c.type }), extra, { undo: () => { this.constraints = this.constraints.filter((x) => x !== c); }, redo: () => { this.constraints.push(c); } });
     return c;
   }
 

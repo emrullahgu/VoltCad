@@ -32,27 +32,28 @@ import { RHO20, ALPHA20 } from '../losses.js';
 import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 export const LF_VERSION = 1;
 export const PHASES = ['L1', 'L2', 'L3'];
-export const LOAD_MODELS = { P: 'Sabit güç (P, Q)', I: 'Sabit akım', Z: 'Sabit empedans' };
+export const LOAD_MODELS = { P: t('Sabit güç (P, Q)'), I: t('Sabit akım'), Z: t('Sabit empedans') };
 export const VD_REFS = {
-  lv: 'Kaynak AG uçları (trafo sekonderi / şebeke bağlantı noktası)',
-  mv: 'Kaynak boşta gerilimi (OG tarafına göre; trafo iç düşümü dahil)',
-  nominal: 'Anma gerilimi (Un)',
+  lv: t('Kaynak AG uçları (trafo sekonderi / şebeke bağlantı noktası)'),
+  mv: t('Kaynak boşta gerilimi (OG tarafına göre; trafo iç düşümü dahil)'),
+  nominal: t('Anma gerilimi (Un)'),
 };
 /** Standart / kaynak başvuruları (yalnız numara ve ad) */
 export const REFS = {
-  r20: 'IEC 60228:2004 Tablo 1–2 (sınıf 1/2 iletkenler, 20 °C en büyük DC direnç)',
-  alpha: 'IEC 60028 (tavlı Cu) / IEC 60889 (Al): ρ20 ve α20',
-  trafo: 'IEC 60076-1:2011 3.6 (yük kaybı) ve 3.7.1 (kısa devre empedansı)',
-  vuf: 'Gerilim dengesizliği |V2|/|V1|: IEC 61000-4-30 tanımı; EN 50160 AG sınırı (10 dk ortalama, %2) bilgi amaçlı',
+  r20: t('IEC 60228:2004 Tablo 1–2 (sınıf 1/2 iletkenler, 20 °C en büyük DC direnç)'),
+  alpha: t('IEC 60028 (tavlı Cu) / IEC 60889 (Al): ρ20 ve α20'),
+  trafo: t('IEC 60076-1:2011 3.6 (yük kaybı) ve 3.7.1 (kısa devre empedansı)'),
+  vuf: t('Gerilim dengesizliği |V2|/|V1|: IEC 61000-4-30 tanımı; EN 50160 AG sınırı (10 dk ortalama, %2) bilgi amaçlı'),
   comp: 'Qc = P·(tanφ1 − tanφ2) — src/compensation.js; rezonans h ≈ √(Sk/Qc)',
-  method: 'Geri/ileri süpürme + kırılma noktası (compensation-based) yöntemi; Shirmohammadi vd. 1988 (yöntem, kod değil)',
+  method: t('Geri/ileri süpürme + kırılma noktası (compensation-based) yöntemi; Shirmohammadi vd. 1988 (yöntem, kod değil)'),
 };
 /** IEC 60228 sınıf 1/2 iletkenler, 20 °C en büyük DC direnç [Ω/km] (Cu düz / Al). Jenerik katalogla (data/catalog/generic/kablo.json) aynı değerler. */
 export const IEC60228_R20 = {
@@ -183,7 +184,7 @@ export function sourceModel(src, { Uop = 100, tap = 0 } = {}) {
   if (kind === 'grid') {
     const U = pos(p.Un) ?? pos(p.Ur) ?? 400;
     const S = pos(p.SkQmax) ?? pos(p.SkQmin);
-    return { E: (U / SQ3) * (Uop / 100), Z: gridZ(U, S, p.RX), U, note: S ? `şebeke S"kQ = ${nf(S)} MVA` : 'S"kQ yok: ideal (sonsuz güçlü) şebeke', issues };
+    return { E: (U / SQ3) * (Uop / 100), Z: gridZ(U, S, p.RX), U, note: S ? t('şebeke S"kQ = {S} MVA', { S: nf(S) }) : t('S"kQ yok: ideal (sonsuz güçlü) şebeke'), issues };
   }
   if (kind === 'mvtrafo' || kind === 'trafo') {
     const U = pos(p.Ur) ?? 400;
@@ -194,17 +195,17 @@ export function sourceModel(src, { Uop = 100, tap = 0 } = {}) {
       const S = Sr * 1e3;
       const ZT = (uk / 100) * (U * U) / S;
       let RT = pos(p.Pk) ? (p.Pk * 1e3 * U * U) / (S * S) : 0;
-      if (!pos(p.Pk)) issues.push('Pk girilmemiş: trafo direnci RT = 0 kabul edildi (kayıp ve ΔU iyimser)');
-      if (RT > ZT) { issues.push(`Pk = ${nf(p.Pk)} kW bu Sr / uk ile tutarsız (RT > ZT) — RT = ZT alındı`); RT = ZT; }
+      if (!pos(p.Pk)) issues.push(t('Pk girilmemiş: trafo direnci RT = 0 kabul edildi (kayıp ve ΔU iyimser)'));
+      if (RT > ZT) { issues.push(t('Pk = {Pk} kW bu Sr / uk ile tutarsız (RT > ZT) — RT = ZT alındı', { Pk: nf(p.Pk) })); RT = ZT; }
       Z = C(RT, Math.sqrt(Math.max(0, ZT * ZT - RT * RT)));
-      note = `trafo ${nf(Sr, 0)} kVA, uk %${nf(uk)}`;
-    } else issues.push('Trafo Sr / uk eksik: trafo empedansı yok sayıldı');
-    if (kind === 'mvtrafo') { Z = X.add(Z, gridZ(U, pos(p.SkQmax) ?? pos(p.SkQmin), p.RX)); note += pos(p.SkQmax) || pos(p.SkQmin) ? ' + OG şebeke' : ''; }
-    return { E: (U / SQ3) * (Uop / 100) * (1 + (num(tap, 0) / 100)), Z, U, note: note || 'trafo', issues };
+      note = t('trafo {Sr} kVA, uk %{uk}', { Sr: nf(Sr, 0), uk: nf(uk) });
+    } else issues.push(t('Trafo Sr / uk eksik: trafo empedansı yok sayıldı'));
+    if (kind === 'mvtrafo') { Z = X.add(Z, gridZ(U, pos(p.SkQmax) ?? pos(p.SkQmin), p.RX)); if (pos(p.SkQmax) || pos(p.SkQmin)) note = t('{note} + OG şebeke', { note }); }
+    return { E: (U / SQ3) * (Uop / 100) * (1 + (num(tap, 0) / 100)), Z, U, note: note || t('trafo'), issues };
   }
   // jeneratör / KGK / FV / depolama: gerilim ayarlı kaynak (AVR / evirici uç gerilimini tutar) — uçlarda ideal
   const U = pos(p.Ur) ?? pos(p.Un) ?? 400;
-  return { E: (U / SQ3) * (Uop / 100), Z: C(), U, note: kind === 'gen' ? 'jeneratör: AVR uç gerilimini tutar (kararlı hal, ideal kaynak)' : 'evirici: uç gerilimi ayarlı (ideal kaynak, akım sınırı denetlenir)', issues };
+  return { E: (U / SQ3) * (Uop / 100), Z: C(), U, note: kind === 'gen' ? t('jeneratör: AVR uç gerilimini tutar (kararlı hal, ideal kaynak)') : t('evirici: uç gerilimi ayarlı (ideal kaynak, akım sınırı denetlenir)'), issues };
 }
 
 // ---------------------------------------------------------------- çekirdek çözücü (genel ağ)
@@ -315,7 +316,7 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
   let ZbpInvP = null, ZbpInvN = null;
   const issues = [];
   if (links.length) {
-    try { ZbpInvP = X.invert(zbpFor(0)); ZbpInvN = X.invert(zbpFor(3)); } catch { issues.push({ code: 'lfSingular', severity: 'error', text: 'Göz (kırılma noktası) empedans matrisi tekil — gözlü kısım çözülemedi', ids: links.map((l) => l.id) }); }
+    try { ZbpInvP = X.invert(zbpFor(0)); ZbpInvN = X.invert(zbpFor(3)); } catch { issues.push({ code: 'lfSingular', severity: 'error', text: t('Göz (kırılma noktası) empedans matrisi tekil — gözlü kısım çözülemedi'), ids: links.map((l) => l.id) }); }
   }
   // yükler
   const loadsAt = new Map();
@@ -391,7 +392,7 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
   if (it > maxIt) it = maxIt;
   // en son gerilimle yük akımları (raporlanan yük güçleri gerilimle tutarlı olsun)
   for (const [k, arr] of loadsAt) if (energized.has(k)) for (const ld of arr) Iload.set(ld.id, loadCurrents(ld, V.get(k)));
-  if (!converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: `Yük akışı ${maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi ${nf(dVmax, 4)} V) — yük çok büyük ya da empedans hatalı olabilir`, ids: [] });
+  if (!converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, dVmax: nf(dVmax, 4) }), ids: [] });
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity };
 }
 
@@ -547,11 +548,11 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     if (b.kind === 'incomer') {
       const bus = M.nodes.get(b.b);
       pn = bus?.panel ? byName.get(bus.panel) : null;
-      if (b.source === M.defaultSource && pn && !pn.parent) { cab = pn.feeder || null; x = pn.x; label = `${M.nodes.get(b.a)?.name} → ${pn.name} besleme`; }
-      else label = `${M.nodes.get(b.a)?.name} → ${bus?.name} giriş`;
+      if (b.source === M.defaultSource && pn && !pn.parent) { cab = pn.feeder || null; x = pn.x; label = t('{v1} → {name} besleme', { v1: M.nodes.get(b.a)?.name, name: pn.name }); }
+      else label = t('{v1} → {name} giriş', { v1: M.nodes.get(b.a)?.name, name: bus?.name });
     } else if (b.kind === 'feeder') {
       pn = byName.get(M.nodes.get(b.b)?.panel);
-      cab = pn?.feeder || null; x = pn?.x; label = `${M.nodes.get(b.a)?.name} → ${pn?.name} besleme`;
+      cab = pn?.feeder || null; x = pn?.x; label = t('{v1} → {name} besleme', { v1: M.nodes.get(b.a)?.name, name: pn?.name });
     } else if (b.kind === 'circuit') {
       const ld = M.nodes.get(b.b);
       pn = byName.get(ld?.pano);
@@ -562,9 +563,9 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     let z = { Z: C(), Zn: C(), ok: false };
     if (b.busway) z = buswayImpedance(b.busway, { theta: st.thetaVd, thetaCut: st.thetaCut }); // d3b/busbar: bara kanalı dalı
     else if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
-    if (cab && !z.ok && b.kind !== 'coupling') issue('noImpedance', 'info', `${label}: kablo uzunluğu / kesiti yok — dal empedansı sıfır alındı`, [bid]);
+    if (cab && !z.ok && b.kind !== 'coupling') issue('noImpedance', 'info', t('{label}: kablo uzunluğu / kesiti yok — dal empedansı sıfır alındı', { label }), [bid]);
     const three = b.kind !== 'circuit' || M.nodes.get(b.b)?.phase === '3F';
-    branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? `${b.busway.name} (bara kanalı)` : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
+    branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? t('{name} (bara kanalı)', { name: b.busway.name }) : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
   }
   // yükler
   for (const n of M.nodes.values()) {
@@ -575,7 +576,7 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     const Pel = electricalP({ ...row, P: n.P }, kind).Pel;
     const cos = Math.min(1, Math.max(0.05, num(row.cos, n.cos) ?? 0.9));
     let conn = n.phase === '3F' ? '3F' : PHASES.includes(n.phase) ? n.phase : null;
-    if (!conn) { conn = 'L1'; if (T.energized.has(n.id) && Pel > 0) issue('phaseAssumed', 'info', `${n.name}: faz atanmamış — L1 kabul edildi`, [n.id]); }
+    if (!conn) { conn = 'L1'; if (T.energized.has(n.id) && Pel > 0) issue('phaseAssumed', 'info', t('{name}: faz atanmamış — L1 kabul edildi', { name: n.name }), [n.id]); }
     const model = LOAD_MODELS[row.lfModel] ? row.lfModel : st.models[kind] || st.model;
     const UnLL = pos(M.nodes.get(`P:${n.pano}`)?.Un) ?? pos(pn?.U) ?? 400;
     const Unom = conn === '3F' ? UnLL : pos(pn?.U1) ?? UnLL / SQ3;
@@ -643,7 +644,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   for (const c of st.comp) {
     if (!c.on) continue;
     const k = resolveBus(M, c.bus);
-    if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: `Kompanzasyon barası "${c.bus}" ${k ? 'bu modda enerjisiz' : 'modelde yok'} — kompanzasyon uygulanmadı`, ids: k ? [k] : [], source: 'net' }); continue; }
+    if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? t('bu modda enerjisiz') : t('modelde yok') }), ids: k ? [k] : [], source: 'net' }); continue; }
     const inc = busIncoming(base.R, base.S, k);
     const P = Math.max(0, inc?.P || 0), Q1 = inc?.Q || 0;
     const S1 = Math.hypot(P, Q1), cos1 = S1 > 0 ? P / S1 : 1;
@@ -664,7 +665,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     const rez = Qsw > 0 && Sk ? resonance(Sk, Qsw) : null;
     comps.push({ bus: k, name: M.nodes.get(k)?.name || k, mode: c.mode, cos2: c.cos2, P, Q1, cos1, Qneed, Qsw, installed, plan, Sk, rez, Un, before: inc });
     if (Qsw > 0) extra.push({ id: `CAP:${k}`, node: k, conn: '3F', P: 0, Q: -Qsw, model: 'Z', Unom: Un, fixed: true, meta: { cap: true, name: `${M.nodes.get(k)?.name || k} kompanzasyon` } });
-    if (rez?.near?.length) issues.push({ code: 'compResonance', severity: 'warn', text: `${M.nodes.get(k)?.name}: ${nf(Qsw, 1)} kVAr ile paralel rezonans h ≈ ${nf(rez.hr, 2)} (${rez.near.join(', ')}. harmoniğe yakın; Sk ≈ ${nf(Sk, 2)} MVA) — filtreli (şoklu) kademe düşünün`, ids: [k], source: 'net' });
+    if (rez?.near?.length) issues.push({ code: 'compResonance', severity: 'warn', text: t('{v1}: {Qsw} kVAr ile paralel rezonans h ≈ {hr} ({near}. harmoniğe yakın; Sk ≈ {Sk} MVA) — filtreli (şoklu) kademe düşünün', { v1: M.nodes.get(k)?.name, Qsw: nf(Qsw, 1), hr: nf(rez.hr, 2), near: rez.near.join(', '), Sk: nf(Sk, 2) }), ids: [k], source: 'net' });
   }
   const fin = extra.length ? solve(extra) : base;
   for (const c of comps) {
@@ -680,19 +681,19 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   for (const nd of S.nodes.values()) {
     if (!nd.energized || M.nodes.get(nd.id)?.kind !== 'bus') continue;
     const lo = Math.min(...nd.Uop), hi = Math.max(...nd.Uop);
-    if (lo < st.Umin) issues.push({ code: 'underVoltage', severity: 'warn', text: `${nd.name}: bara gerilimi %${nf(lo, 1)} < %${nf(st.Umin, 0)} (anma faz-nötr gerilimine göre)`, ids: [nd.id], source: 'net' });
-    if (hi > st.Umax) issues.push({ code: 'overVoltage', severity: 'warn', text: `${nd.name}: bara gerilimi %${nf(hi, 1)} > %${nf(st.Umax, 0)}`, ids: [nd.id], source: 'net' });
+    if (lo < st.Umin) issues.push({ code: 'underVoltage', severity: 'warn', text: t('{name}: bara gerilimi %{lo} < %{Umin} (anma faz-nötr gerilimine göre)', { name: nd.name, lo: nf(lo, 1), Umin: nf(st.Umin, 0) }), ids: [nd.id], source: 'net' });
+    if (hi > st.Umax) issues.push({ code: 'overVoltage', severity: 'warn', text: t('{name}: bara gerilimi %{hi} > %{Umax}', { name: nd.name, hi: nf(hi, 1), Umax: nf(st.Umax, 0) }), ids: [nd.id], source: 'net' });
   }
   for (const l of S.loads.values()) {
     if (!l.energized || l.meta?.cap) continue;
-    if (l.meta?.limT != null && l.dU > l.meta.limT + 1e-9) issues.push({ code: 'vdLimit', severity: 'warn', text: `${l.meta.name}${l.meta.desc ? ' ' + l.meta.desc : ''}: fazörsel ΔU %${nf(l.dU, 2)} > Σ%e sınırı %${nf(l.meta.limT, 2)}`, ids: [l.id], source: 'net' });
+    if (l.meta?.limT != null && l.dU > l.meta.limT + 1e-9) issues.push({ code: 'vdLimit', severity: 'warn', text: t('{name}{v1}: fazörsel ΔU %{dU} > Σ%e sınırı %{limT}', { name: l.meta.name, v1: l.meta.desc ? ' ' + l.meta.desc : '', dU: nf(l.dU, 2), limT: nf(l.meta.limT, 2) }), ids: [l.id], source: 'net' });
   }
   for (const s of S.sources.values()) {
-    if (s.loading != null && s.loading > 100 + 1e-9) issues.push({ code: 'sourceOverload', severity: 'warn', text: `${s.name}: yüklenme %${nf(s.loading, 0)} (S = ${nf(s.kVA, 1)} kVA > Sr = ${nf(s.Sr, 0)} kVA)`, ids: [s.id], source: 'net' });
+    if (s.loading != null && s.loading > 100 + 1e-9) issues.push({ code: 'sourceOverload', severity: 'warn', text: t('{name}: yüklenme %{loading} (S = {kVA} kVA > Sr = {Sr} kVA)', { name: s.name, loading: nf(s.loading, 0), kVA: nf(s.kVA, 1), Sr: nf(s.Sr, 0) }), ids: [s.id], source: 'net' });
     const Ilim = s.meta?.Ilim;
-    if (Ilim && Math.max(...s.mag) > Ilim) issues.push({ code: 'inverterLimit', severity: 'error', text: `${s.name}: faz akımı ${nf(Math.max(...s.mag), 0)} A evirici akım sınırını (${nf(Ilim, 0)} A) aşıyor`, ids: [s.id], source: 'net' });
+    if (Ilim && Math.max(...s.mag) > Ilim) issues.push({ code: 'inverterLimit', severity: 'error', text: t('{name}: faz akımı {v1} A evirici akım sınırını ({Ilim} A) aşıyor', { name: s.name, v1: nf(Math.max(...s.mag), 0), Ilim: nf(Ilim, 0) }), ids: [s.id], source: 'net' });
   }
-  if (!S.sources.size) issues.push({ code: 'noSource', severity: 'error', text: 'Enerjili kaynak yok — yük akışı yapılamadı', ids: [], source: 'net' });
+  if (!S.sources.size) issues.push({ code: 'noSource', severity: 'error', text: t('Enerjili kaynak yok — yük akışı yapılamadı'), ids: [], source: 'net' });
   // yaklaşık karşılaştırma: dal başına aynı akım, R ve X ile yaklaşık formül; yükte yol boyunca toplam
   const approxBr = new Map();
   for (const b of S.branches.values()) {
@@ -758,7 +759,7 @@ export function lossAdapter(L, M) {
   };
   const dsrc = M?.defaultSource ? S.sources.get(M.defaultSource) : null;
   return {
-    label: `yük akışı (${L.mode?.name || 'normal'}, θ = ${nf(L.settings.thetaVd, 0)} °C, ${L.settings.diversity ? 'ks bara girişinde' : 'ks yok'})`,
+    label: t('yük akışı ({v1}, θ = {thetaVd} °C, {v2})', { v1: L.mode?.name || 'normal', thetaVd: nf(L.settings.thetaVd, 0), v2: L.settings.diversity ? t('ks bara girişinde') : t('ks yok') }),
     currentOf: (kind, pn, row) => (kind === 'feeder' ? feeder(pn) : kind === 'circuit' ? circuit(pn, row) : null),
     transformerKVA: dsrc ? dsrc.kVA : null,
   };
@@ -766,40 +767,40 @@ export function lossAdapter(L, M) {
 
 // ---------------------------------------------------------------- CSV
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function loadFlowCsv(L) {
   const S = L.S;
   const rows = [];
-  rows.push(['VoltCAD yük akışı', L.mode?.name || '', `θΔU = ${L.settings.thetaVd} °C`, `ref: ${L.settings.vdRef}`, L.converged ? `yakınsadı (${L.iterations} it.)` : 'YAKINSAMADI']);
+  rows.push([tOut('VoltCAD yük akışı'), L.mode?.name || '', `θΔU = ${L.settings.thetaVd} °C`, `ref: ${L.settings.vdRef}`, L.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: L.iterations }) : tOut('YAKINSAMADI')]);
   rows.push([]);
-  rows.push(['Baralar', 'U1 V', '∠1 °', 'U2 V', '∠2 °', 'U3 V', '∠3 °', 'Uop1 %', 'Uop2 %', 'Uop3 %', 'ΔU max %', 'Σ%e panel.js', 'VUF %']);
+  rows.push([tOut('Baralar'), 'U1 V', '∠1 °', 'U2 V', '∠2 °', 'U3 V', '∠3 °', 'Uop1 %', 'Uop2 %', 'Uop3 %', 'ΔU max %', 'Σ%e panel.js', 'VUF %']);
   for (const n of S.nodes.values()) {
-    if (!n.energized) { rows.push([n.name, 'enerjisiz']); continue; }
+    if (!n.energized) { rows.push([n.name, tOut('enerjisiz')]); continue; }
     rows.push([n.name, fx(n.mag[0], 1), fx(n.ang[0], 2), fx(n.mag[1], 1), fx(n.ang[1], 2), fx(n.mag[2], 1), fx(n.ang[2], 2), fx(n.Uop[0], 2), fx(n.Uop[1], 2), fx(n.Uop[2], 2), fx(Math.max(...n.dU), 3), fx(n.dUpanel, 3), fx(n.vuf, 3)]);
   }
   rows.push([]);
-  rows.push(['Dallar', 'I1 A', 'I2 A', 'I3 A', 'IN A', 'P kW', 'Q kVAr', 'Pkayıp W', 'ΔU fazör max %', 'ΔU yaklaşık %', 'R Ω', 'X Ω']);
+  rows.push([tOut('Dallar'), 'I1 A', 'I2 A', 'I3 A', 'IN A', 'P kW', 'Q kVAr', tOut('Pkayıp W'), tOut('ΔU fazör max %'), tOut('ΔU yaklaşık %'), 'R Ω', 'X Ω']);
   for (const b of S.branches.values()) rows.push([b.name, fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P, 1), fx(Math.max(...b.dU), 3), fx(b.dUapprox, 3), fx(b.Z?.re, 5), fx(b.Z?.im, 5)]);
   rows.push([]);
-  rows.push(['Yükler', 'Bağlantı', 'Model', 'U V (en düşük)', 'P kW', 'Q kVAr', 'cos φ', 'I max A', 'ΔU fazör %', 'ΔU yaklaşık (aynı akım) %', 'Σ%e panel.js', 'Σ%e sınırı']);
+  rows.push([tOut('Yükler'), tOut('Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kVAr', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e panel.js', tOut('Σ%e sınırı')]);
   for (const l of S.loads.values()) {
     const m = l.meta || {};
-    if (!l.energized) { rows.push([m.name || l.id, l.conn, '', 'enerjisiz']); continue; }
+    if (!l.energized) { rows.push([m.name || l.id, l.conn, '', tOut('enerjisiz')]); continue; }
     rows.push([`${m.name || l.id}${m.desc ? ' ' + m.desc : ''}`, l.conn, l.model, fx(l.Umin, 1), fx(l.P, 3), fx(l.Q, 3), fx(l.cos, 3), fx(Math.max(...l.mag), 2), fx(l.dU, 3), fx(l.dUapprox, 3), fx(l.dUpanel, 3), fx(m.limT, 2)]);
   }
   rows.push([]);
-  rows.push(['Kaynaklar', 'S kVA', 'P kW', 'Q kVAr', 'cos φ', 'I1 A', 'I2 A', 'I3 A', 'IN A', 'yüklenme %', 'iç kayıp kW']);
+  rows.push([tOut('Kaynaklar'), 'S kVA', 'P kW', 'Q kVAr', 'cos φ', 'I1 A', 'I2 A', 'I3 A', 'IN A', tOut('yüklenme %'), tOut('iç kayıp kW')]);
   for (const s of S.sources.values()) rows.push([s.name, fx(s.kVA, 2), fx(s.P, 3), fx(s.Q, 3), fx(s.cos, 3), fx(s.mag[0], 1), fx(s.mag[1], 1), fx(s.mag[2], 1), fx(s.In, 1), fx(s.loading, 1), fx(s.loss.P / 1e3, 3)]);
   if (L.comp.length) {
     rows.push([]);
-    rows.push(['Kompanzasyon', 'P kW', 'cos φ1', 'Qgerek kVAr', 'Qdevrede kVAr', 'kurulu kVAr', 'cos φ (sonra)', 'Imax önce A', 'Imax sonra A', 'Sk MVA', 'h_r']);
+    rows.push([tOut('Kompanzasyon'), 'P kW', 'cos φ1', tOut('Qgerek kVAr'), tOut('Qdevrede kVAr'), tOut('kurulu kVAr'), tOut('cos φ (sonra)'), tOut('Imax önce A'), tOut('Imax sonra A'), 'Sk MVA', 'h_r']);
     for (const c of L.comp) rows.push([c.name, fx(c.P, 2), fx(c.cos1, 3), fx(c.Qneed, 2), fx(c.Qsw, 2), fx(c.installed, 2), fx(c.cos2got, 3), fx(c.before?.I ? Math.max(...c.before.I) : null, 1), fx(c.after?.I ? Math.max(...c.after.I) : null, 1), fx(c.Sk, 2), fx(c.rez?.hr, 2)]);
   }
   rows.push([]);
   const t = L.totals;
-  rows.push(['Toplam', `Pyük ${fx(t.Pload, 3)} kW`, `Qyük ${fx(t.Qload, 3)} kVAr`, `Pkayıp (dallar) ${fx(t.Ploss, 3)} kW`, `Pkayıp (kaynak içi) ${fx(t.PlossSrc, 3)} kW`, `Pkaynak ${fx(t.Psrc, 3)} kW`]);
-  for (const i of L.issues) rows.push(['Bulgu', i.severity, i.text]);
+  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp (dallar) {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkayıp (kaynak içi) {PlossSrc} kW', { PlossSrc: fx(t.PlossSrc, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
+  for (const i of L.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 

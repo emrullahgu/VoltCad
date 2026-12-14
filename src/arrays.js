@@ -9,6 +9,7 @@
 import { mul, translate, rotate, apply, splinePts, tess, primsBBox, I } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { estimateBytes } from './undomem.js';
+import { t, fmtNum } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -26,12 +27,12 @@ export const PATH_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 
  */
 export function rectParams({ rows = 1, cols = 1, rowSpacing = 0, colSpacing = 0, angle = 0 } = {}) {
   const R = Math.round(+rows), C = Math.round(+cols);
-  if (!(R >= 1) || !(C >= 1)) return { error: 'Satır ve sütun sayısı en az 1 olmalı' };
-  if (R * C < 2) return { error: 'Dizi en az 2 öğe içermeli (satır × sütun ≥ 2)' };
+  if (!(R >= 1) || !(C >= 1)) return { error: t('Satır ve sütun sayısı en az 1 olmalı') };
+  if (R * C < 2) return { error: t('Dizi en az 2 öğe içermeli (satır × sütun ≥ 2)') };
   const rs = +rowSpacing, cs = +colSpacing, a = +angle;
-  if (!Number.isFinite(rs) || !Number.isFinite(cs) || !Number.isFinite(a)) return { error: 'Aralık ve açı sayı olmalı' };
-  if (R > 1 && rs === 0) return { error: 'Birden çok satırda satır aralığı 0 olamaz (öğeler üst üste biner)' };
-  if (C > 1 && cs === 0) return { error: 'Birden çok sütunda sütun aralığı 0 olamaz (öğeler üst üste biner)' };
+  if (!Number.isFinite(rs) || !Number.isFinite(cs) || !Number.isFinite(a)) return { error: t('Aralık ve açı sayı olmalı') };
+  if (R > 1 && rs === 0) return { error: t('Birden çok satırda satır aralığı 0 olamaz (öğeler üst üste biner)') };
+  if (C > 1 && cs === 0) return { error: t('Birden çok sütunda sütun aralığı 0 olamaz (öğeler üst üste biner)') };
   return { rows: R, cols: C, rowSpacing: rs, colSpacing: cs, angle: a };
 }
 
@@ -134,9 +135,9 @@ export function editAssocRect(ins, block, p, blockName = ins.name) {
   after.rowCount = p.rows; after.columnCount = p.cols; after.rowSpacing = p.rowSpacing; after.columnSpacing = p.colSpacing;
   const dA = normA(old - p.angle);
   if (Math.abs(dA) < 1e-9) { after.rotation = old; return { insert: after, block: null }; }
-  if (!block) return { error: `"${ins.name}" blok tanımı bulunamadı` };
+  if (!block) return { error: t('"{name}" blok tanımı bulunamadı', { name: ins.name }) };
   const xs = ins.xScale ?? 1, ys = ins.yScale ?? 1;
-  if (Math.abs(Math.abs(xs) - Math.abs(ys)) > 1e-9 * Math.max(1, Math.abs(xs))) return { error: 'Eşit olmayan X/Y ölçekli dizide açı değiştirilemez (öğe yönü korunamaz)' };
+  if (Math.abs(Math.abs(xs) - Math.abs(ys)) > 1e-9 * Math.max(1, Math.abs(xs))) return { error: t('Eşit olmayan X/Y ölçekli dizide açı değiştirilemez (öğe yönü korunamaz)') };
   const sgn = xs * ys < 0 ? -1 : 1;
   const bp = block.basePoint || { x: 0, y: 0 };
   const m = mul(translate(bp.x, bp.y), mul(rotate(sgn * dA), translate(-bp.x, -bp.y)));
@@ -340,19 +341,19 @@ const defaultId = () => 2e9 + ++_seq;
  */
 export function createRectArray(doc, ids, p, { assoc = false, base = null, layer = null, colorIndex = 256, newId = defaultId } = {}) {
   const src = ids.map((id) => doc.items.get(id)?.e).filter(Boolean);
-  if (!src.length) return { error: 'Dizilecek nesne yok' };
-  if (p.rows * p.cols * src.length > MAX_ARRAY_ENTITIES) return { error: `Çok büyük dizi: ${p.rows * p.cols} öğe × ${src.length} nesne > ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')}` };
+  if (!src.length) return { error: t('Dizilecek nesne yok') };
+  if (p.rows * p.cols * src.length > MAX_ARRAY_ENTITIES) return { error: t('Çok büyük dizi: {items} öğe × {n} nesne > {max}', { items: p.rows * p.cols, n: src.length, max: fmtNum(MAX_ARRAY_ENTITIES, 0, { group: true }) }) };
   if (assoc && canDirectMinsert(src, p)) {
     const id = ids.find((x) => doc.items.get(x)?.e === src[0]);
     const after = clone(src[0]);
     Object.assign(after, { columnCount: p.cols, rowCount: p.rows, columnSpacing: p.colSpacing, rowSpacing: p.rowSpacing });
-    doc.commit(`İlişkili dizi ${p.rows}×${p.cols} (${after.name})`, [{ id, before: clone(src[0]), after }]);
+    doc.commit(t('İlişkili dizi {rows}×{cols} ({name})', { rows: p.rows, cols: p.cols, name: after.name }), [{ id, before: clone(src[0]), after }]);
     return { ids: [id], insertId: id, name: after.name, direct: true };
   }
   if (!assoc) {
     const ents = rectArrayCopies(src, p);
     const changes = ents.map((e) => ({ id: newId(), before: null, after: e }));
-    doc.commit(`Dikdörtgen dizi ${p.rows}×${p.cols}`, changes);
+    doc.commit(t('Dikdörtgen dizi {rows}×{cols}', { rows: p.rows, cols: p.cols }), changes);
     return { ids: changes.map((c) => c.id) };
   }
   let b = base;
@@ -369,7 +370,7 @@ export function createRectArray(doc, ids, p, { assoc = false, base = null, layer
     undo: () => { doc.blocks.delete(name); },
     redo: () => { doc.blocks.set(name, block); rebuildBlockRefs(doc, [name]); },
   };
-  doc.commit(`İlişkili dizi ${p.rows}×${p.cols} (${name})`,
+  doc.commit(t('İlişkili dizi {rows}×{cols} ({name})', { rows: p.rows, cols: p.cols, name }),
     [...ids.filter((id) => doc.items.has(id)).map((id) => ({ id, before: clone(doc.items.get(id).e), after: null })), { id: insId, before: null, after: insert }], hooks);
   return { ids: [insId], insertId: insId, name };
 }
@@ -381,10 +382,10 @@ export function createRectArray(doc, ids, p, { assoc = false, base = null, layer
  */
 export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
   const it = doc.items.get(id);
-  if (!it || !isArrayInsert(it.e)) return { error: 'Seçili nesne ilişkili dizi değil' };
+  if (!it || !isArrayInsert(it.e)) return { error: t('Seçili nesne ilişkili dizi değil') };
   const ins = it.e, oldName = ins.name, oldBlock = doc.blocks.get(oldName);
   const nEnt = Math.max(1, oldBlock?.entities?.length || 1);
-  if (p.rows * p.cols * nEnt > MAX_ARRAY_ENTITIES) return { error: `Çok büyük dizi: ${p.rows * p.cols} öğe × ${nEnt} blok nesnesi > ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')}` };
+  if (p.rows * p.cols * nEnt > MAX_ARRAY_ENTITIES) return { error: t('Çok büyük dizi: {items} öğe × {n} blok nesnesi > {max}', { items: p.rows * p.cols, n: nEnt, max: fmtNum(MAX_ARRAY_ENTITIES, 0, { group: true }) }) };
   const nm = Math.abs(normA((ins.rotation || 0) - p.angle)) < 1e-9 ? oldName
     : ARRAY_BLOCK_RE.test(oldName) && !blockInUse(docs, doc.blocks, oldName, id) ? oldName : nextArrayBlockName(doc.blocks);
   const r = editAssocRect(ins, oldBlock, p, nm);
@@ -399,7 +400,7 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
     // kapanışlarda tutulan blok tanımları geri alma bellek bütçesine (UNDOMEM) sayılsın (undomem.js opBytes)
     hooks.bytes = estimateBytes(nb) + (inPlace && oldBlock ? estimateBytes(oldBlock) : 0);
   }
-  doc.commit(`Dizi düzenle ${p.rows}×${p.cols}`, [{ id, before: clone(ins), after: r.insert }], hooks);
+  doc.commit(t('Dizi düzenle {rows}×{cols}', { rows: p.rows, cols: p.cols }), [{ id, before: clone(ins), after: r.insert }], hooks);
   // renamed: VC_ARRAY olmayan blok (sembol / içe aktarılmış MINSERT) döndürülmüş VC_ARRAY kopyasıyla değişti
   return { ok: true, name: nm, newBlock: !!r.block && nm !== oldName, renamed: nm !== oldName && !ARRAY_BLOCK_RE.test(oldName) ? oldName : null };
 }
@@ -410,8 +411,8 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
  */
 export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
   const src = ids.map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  if (!src.length || !layout?.items?.length) return { error: 'Dizilecek nesne yok' };
-  if (layout.items.length * src.length > MAX_ARRAY_ENTITIES) return { error: `Çok büyük dizi: ${layout.items.length} öğe × ${src.length} nesne > ${MAX_ARRAY_ENTITIES.toLocaleString('tr-TR')}` };
+  if (!src.length || !layout?.items?.length) return { error: t('Dizilecek nesne yok') };
+  if (layout.items.length * src.length > MAX_ARRAY_ENTITIES) return { error: t('Çok büyük dizi: {items} öğe × {n} nesne > {max}', { items: layout.items.length, n: src.length, max: fmtNum(MAX_ARRAY_ENTITIES, 0, { group: true }) }) };
   const changes = [];
   const m0 = layout.items[0].m, moved = !isIdentity(m0);
   if (moved) for (const [id, e] of src) { const a = clone(e); transformEntity(a, m0); changes.push({ id, before: clone(e), after: a }); }
@@ -419,6 +420,6 @@ export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
   for (let k = 1; k < layout.items.length; k++) {
     for (const [, e] of src) { const x = clone(e); delete x.handle; transformEntity(x, layout.items[k].m); const nid = newId(); newIds.push(nid); changes.push({ id: nid, before: null, after: x }); }
   }
-  doc.commit(`Yol dizisi (${layout.items.length} öğe)`, changes);
+  doc.commit(t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
   return { ids: newIds, moved };
 }

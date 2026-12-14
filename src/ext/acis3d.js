@@ -12,11 +12,12 @@ import {
 } from '../ext-api.js';
 import { ACIS_TYPES } from '../acis/decrypt.js';
 import { view3dEntity, planTess, scanDocAcis, summaryText, isAcisEntity, isPolyMeshEntity } from '../acis/doc.js';
+import { t, tOut } from '../i18n.js';
 
 registerSysvar('ACISTESS', {
   type: 'real', init: 5, scope: 'drawing',
-  desc: 'ACIS katı yüz üçgenleme açı adımı, derece (1–30; küçük değer daha düzgün ve daha çok üçgen)',
-  normalize: (v) => { const n = Number(v); if (!(n >= 1 && n <= 30)) throw new Error('ACISTESS 1 … 30 derece olmalı'); return n; },
+  desc: t('ACIS katı yüz üçgenleme açı adımı, derece (1–30; küçük değer daha düzgün ve daha çok üçgen)'),
+  normalize: (v) => { const n = Number(v); if (!(n >= 1 && n <= 30)) throw new Error(t('ACISTESS 1 … 30 derece olmalı')); return n; },
 });
 const tessOpts = () => { const a = Number(getSysvar('ACISTESS', 5)); return { angle: a >= 1 && a <= 30 ? a : 5 }; };
 
@@ -28,14 +29,14 @@ registerView3DAddon((viewer) => ({
   onBuild() {
     const s = viewer?.stats;
     if (!s || !(s.acis || s.polyfaces)) return;
-    const msg = `3B: ${s.acis || 0} ACIS katısı, ${s.polyfaces || 0} POLYFACE/ağ çizildi${s.acisUnsupported ? ` — ${s.acisUnsupported} yüz çizilemedi (spline vb.; ayrıntı: ACISRAPOR)` : ''}`;
+    const msg = t('3B: {acis} ACIS katısı, {polyfaces} POLYFACE/ağ çizildi{v}', { acis: s.acis || 0, polyfaces: s.polyfaces || 0, v: s.acisUnsupported ? t(' — {acisUnsupported} yüz çizilemedi (spline vb.; ayrıntı: ACISRAPOR)', { acisUnsupported: s.acisUnsupported }) : '' });
     setTimeout(() => getHost()?.toast?.(msg, !!s.acisUnsupported), 2500);
   },
 }));
 
 // ---------------------------------------------------------------- plan görünüşü
-const PLAN_TYPES = [...ACIS_TYPES].filter((t) => t !== 'REGION');
-for (const t of PLAN_TYPES) registerEntityTess(t, (e, api) => { planTess(e, api); });
+const PLAN_TYPES = [...ACIS_TYPES].filter((tv) => tv !== 'REGION');
+for (const tv of PLAN_TYPES) registerEntityTess(tv, (e, api) => { planTess(e, api); });
 registerEntityTess('POLYLINE', (e, api) => { planTess(e, api); });
 /** Yerel REGION çizimini (src/ext/region.js) koruyarak ACIS REGION'larını ekler (yükleme sırasından bağımsız) */
 function wrapRegionTess() {
@@ -61,16 +62,16 @@ registerLoadHook((db, doc) => {
 
 // ---------------------------------------------------------------- rapor
 const FIELDS = [
-  { key: 'where', label: 'Yer' }, { key: 'type', label: 'Tür' }, { key: 'handle', label: 'Tutamaç' }, { key: 'layer', label: 'Katman' },
-  { key: 'format', label: 'Biçim' }, { key: 'version', label: 'ACIS sürümü' }, { key: 'faces', label: 'Yüz' }, { key: 'drawn', label: 'Çizilen' },
-  { key: 'unsupported', label: 'Desteklenmeyen' }, { key: 'unsupportedKinds', label: 'Desteklenmeyen türler' }, { key: 'failed', label: 'Üçgenlenemeyen' },
-  { key: 'approxEdges', label: 'Yaklaşık kenar' }, { key: 'tris', label: 'Üçgen' }, { key: 'area', label: 'Alan' }, { key: 'status', label: 'Durum' },
+  { key: 'where', get label() { return tOut('Yer'); } }, { key: 'type', get label() { return tOut('Tür'); } }, { key: 'handle', get label() { return tOut('Tutamaç'); } }, { key: 'layer', get label() { return tOut('Katman'); } },
+  { key: 'format', get label() { return tOut('Biçim'); } }, { key: 'version', get label() { return tOut('ACIS sürümü'); } }, { key: 'faces', get label() { return tOut('Yüz'); } }, { key: 'drawn', get label() { return tOut('Çizilen'); } },
+  { key: 'unsupported', get label() { return tOut('Desteklenmeyen'); } }, { key: 'unsupportedKinds', get label() { return tOut('Desteklenmeyen türler'); } }, { key: 'failed', get label() { return tOut('Üçgenlenemeyen'); } },
+  { key: 'approxEdges', get label() { return tOut('Yaklaşık kenar'); } }, { key: 'tris', get label() { return tOut('Üçgen'); } }, { key: 'area', get label() { return tOut('Alan'); } }, { key: 'status', get label() { return tOut('Durum'); } },
 ];
 registerReportSource('acis', {
-  label: 'ACIS katıları ve POLYFACE ağları',
+  label: t('ACIS katıları ve POLYFACE ağları'),
   fields: FIELDS,
   rows: (ctx) => scanDocAcis(ctx?.doc || getHost()?.modelDoc || getHost()?.doc, tessOpts()).rows,
-  note: 'Spline/NURBS yüzeyler çizilmez, "Desteklenmeyen" sütununda sayılır (docs/features/acis3d.md).',
+  note: t('Spline/NURBS yüzeyler çizilmez, "Desteklenmeyen" sütununda sayılır (docs/features/acis3d.md).'),
 });
 
 function showReport() {
@@ -87,14 +88,14 @@ function showReport() {
     const table = h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
       h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { style: 'text-align:left;padding:2px 5px' }, lab[c])))),
       h('tbody', {}, ...rows.map((r) => h('tr', {}, ...cols.map((c) => td(r[c], (c === 'unsupported' || c === 'failed') && r[c] > 0))))));
-    f.append(h('h2', {}, 'ACIS / POLYFACE raporu (ACISRAPOR)'),
+    f.append(h('h2', {}, t('ACIS / POLYFACE raporu (ACISRAPOR)')),
       h('p', {}, text),
-      h('p', { class: 'muted' }, `Üçgenleme açı adımı ACISTESS = ${tessOpts().angle}°. Düzlem, silindir/koni, küre ve tor yüzeyleri çizilir; spline/NURBS ve diğer yüzeyler sayılır, çizilmez. ACIS verisi değiştirilmez, DXF'e aynen yazılır.`),
-      h('div', { style: 'max-height:55vh;overflow:auto' }, rows.length ? table : h('p', { class: 'muted' }, 'Kayıt yok.')),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, 'Kapat')));
+      h('p', { class: 'muted' }, t('Üçgenleme açı adımı ACISTESS = {v}°. Düzlem, silindir/koni, küre ve tor yüzeyleri çizilir; spline/NURBS ve diğer yüzeyler sayılır, çizilmez. ACIS verisi değiştirilmez, DXF\'e aynen yazılır.', { v: tessOpts().angle })),
+      h('div', { style: 'max-height:55vh;overflow:auto' }, rows.length ? table : h('p', { class: 'muted' }, t('Kayıt yok.'))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
   return { rows, total };
 }
 registerCommand(['ACISRAPOR', 'ACISREPORT', 'ACISRAPORU'], 'acisReport');
 registerAction('acisReport', () => showReport());
-registerMenuItem({ label: 'ACIS / POLYFACE raporu', kbd: 'ACISRAPOR', run: () => showReport() });
+registerMenuItem({ label: t('ACIS / POLYFACE raporu'), kbd: 'ACISRAPOR', run: () => showReport() });

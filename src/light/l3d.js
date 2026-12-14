@@ -15,6 +15,7 @@ import { deflateSync, inflateSync, strFromU8 } from 'three/examples/jsm/libs/ffl
 import { parseXml } from '../catalog-import.js';
 import { unzipEntries, decodeBytes } from './gldf.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
+import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 const kids = (n, name) => (n?.children || []).filter((c) => c.name === name);
@@ -52,7 +53,7 @@ function parseGeometryNode(g, warnings) {
     partName: g.attrs.partName || '', pos: vec(kid(g, 'Position')), rot: vec(kid(g, 'Rotation')),
     geometryId: kid(g, 'GeometryReference')?.attrs.geometryId || null, joints: [], leos: [], surfaces: [],
   };
-  if (!node.geometryId) warnings.push(`Geometri parçası "${node.partName}": GeometryReference yok`);
+  if (!node.geometryId) warnings.push(t('Geometri parçası "{partName}": GeometryReference yok', { partName: node.partName }));
   for (const j of kids(kid(g, 'Joints'), 'Joint')) {
     const axis = (k) => { const a = kid(j, k); return a ? { min: num(txt(kid(a, 'Min')), -180), max: num(txt(kid(a, 'Max')), 180), step: num(txt(kid(a, 'Step')), 1) } : null; };
     const dr = kid(j, 'DefaultRotation');
@@ -88,7 +89,7 @@ function parseGeometryNode(g, warnings) {
 export function parseStructureXml(xml) {
   const doc = parseXml(String(xml));
   const root = doc.children.find((c) => c.name === 'Luminaire');
-  if (!root) throw new Error('L3D: structure.xml kök öğesi "Luminaire" değil');
+  if (!root) throw new Error(t('L3D: structure.xml kök öğesi "Luminaire" değil'));
   const warnings = [];
   const H = kid(root, 'Header'), fv = kid(H, 'FormatVersion');
   const header = {
@@ -98,11 +99,11 @@ export function parseStructureXml(xml) {
   const defs = new Map();
   for (const d of kids(kid(root, 'GeometryDefinitions'), 'GeometryFileDefinition')) {
     const units = String(d.attrs.units || 'm').toLowerCase();
-    if (!(units in UNIT_SCALE)) warnings.push(`Bilinmeyen birim "${d.attrs.units}" (${d.attrs.id}) — metre kabul edildi`);
+    if (!(units in UNIT_SCALE)) warnings.push(t('Bilinmeyen birim "{units}" ({id}) — metre kabul edildi', { units: d.attrs.units, id: d.attrs.id }));
     defs.set(d.attrs.id, { id: d.attrs.id, filename: d.attrs.filename || '', units, scale: UNIT_SCALE[units] ?? 1 });
   }
   const roots = kids(kid(root, 'Structure'), 'Geometry').map((g) => parseGeometryNode(g, warnings));
-  if (!roots.length) warnings.push('Structure içinde geometri yok');
+  if (!roots.length) warnings.push(t('Structure içinde geometri yok'));
   return { header, defs, roots, warnings };
 }
 
@@ -149,7 +150,7 @@ export function parseObj(text) {
     if (k === 'usemtl') { mat = sp.slice(1).join(' ') || null; continue; }
     if (k === 'mtllib') { mtllibs.push(...sp.slice(1)); continue; }
   }
-  if (bad) warnings.push(`${bad} geçersiz yüz (f) satırı atlandı`);
+  if (bad) warnings.push(t('{bad} geçersiz yüz (f) satırı atlandı', { bad }));
   return { v, faces, groups, mtllibs, warnings };
 }
 
@@ -173,7 +174,7 @@ export function parseMtl(text) {
 export function readL3d(bytes) {
   const entries = unzipEntries(bytes, 'L3D');
   const sk = [...entries.keys()].find((k) => k.toLowerCase() === 'structure.xml') || [...entries.keys()].find((k) => /(^|\/)structure\.xml$/i.test(k));
-  if (!sk) throw new Error('L3D: structure.xml bulunamadı (L3D kabı değil)');
+  if (!sk) throw new Error(t('L3D: structure.xml bulunamadı (L3D kabı değil)'));
   const structure = parseStructureXml(decodeBytes(entries.get(sk)));
   const warnings = [...structure.warnings];
   const objs = new Map(), mtl = new Map();
@@ -181,7 +182,7 @@ export function readL3d(bytes) {
   for (const d of structure.defs.values()) {
     const want = `${d.id}/${d.filename}`.toLowerCase();
     const k = keys.find((x) => x.toLowerCase() === want) || keys.find((x) => x.toLowerCase().split('/').pop() === d.filename.toLowerCase());
-    if (!k) { warnings.push(`Geometri dosyası yok: ${d.id}/${d.filename}`); continue; }
+    if (!k) { warnings.push(t('Geometri dosyası yok: {id}/{filename}', { id: d.id, filename: d.filename })); continue; }
     const o = parseObj(strFromU8(entries.get(k)));
     for (const w of o.warnings) warnings.push(`${d.filename}: ${w}`);
     objs.set(d.id, o);
@@ -226,7 +227,7 @@ export function buildMesh(l3d, { jointAngles = {} } = {}) {
   const pushTri = (arr, a, b, c) => { arr.push(...a, ...b, ...c); grow(a); grow(b); grow(c); triCount++; };
   const clampAxis = (ax, v) => (ax ? Math.min(ax.max, Math.max(ax.min, v)) : 0);
   const visit = (node, P, depth) => {
-    if (depth > 32) { warnings.push('L3D hiyerarşisi çok derin (> 32) — kesildi'); return; }
+    if (depth > 32) { warnings.push(t('L3D hiyerarşisi çok derin (> 32) — kesildi')); return; }
     const M = mat4Mul(P, localMatrix(node.pos, node.rot));
     const def = structure.defs.get(node.geometryId);
     const obj = objs.get(node.geometryId);
@@ -261,7 +262,7 @@ export function buildMesh(l3d, { jointAngles = {} } = {}) {
         for (let i = 1; i + 1 < pts.length; i++) pushTri(target, pts[0], pts[i], pts[i + 1]);
       });
       emitCount = emit.size;
-    } else if (node.geometryId) warnings.push(`Geometri "${node.geometryId}" yüklenemedi (parça "${node.partName}")`);
+    } else if (node.geometryId) warnings.push(t('Geometri "{geometryId}" yüklenemedi (parça "{partName}")', { geometryId: node.geometryId, partName: node.partName }));
     // yüzey ataması olmayan LEO'lar: şekil ışık yayan yüzey olarak
     if (!emitCount) {
       for (const L of node.leos) {
@@ -331,7 +332,7 @@ export function boxTris(mn, mx) {
 
 /** buildMesh çıktısı → düz JSON kaydı {v:1, bbox, parts:[{c, p}], e, leos, triCount, simplified} */
 export function packMesh(mesh) {
-  if (!mesh?.bbox) throw new Error('L3D: geometri boş (üçgen yok)');
+  if (!mesh?.bbox) throw new Error(t('L3D: geometri boş (üçgen yok)'));
   const { min, max } = mesh.bbox;
   const simplified = mesh.triCount > MAX_STORED_TRIS;
   const parts = simplified ? [{ color: '#c7ccd1', tris: boxTris(min, max) }] : mesh.parts;
@@ -350,7 +351,7 @@ export function packMesh(mesh) {
 }
 /** packMesh kaydı → {parts: [{color, tris: Float32Array}], emissive: Float32Array, bbox, leos} (m) */
 export function unpackMesh(rec) {
-  if (!rec || rec.v !== 1 || !rec.bbox) throw new Error('L3D kaydı geçersiz');
+  if (!rec || rec.v !== 1 || !rec.bbox) throw new Error(t('L3D kaydı geçersiz'));
   const { min, max } = rec.bbox;
   return {
     bbox: rec.bbox, leos: rec.leos || [], simplified: !!rec.simplified,
@@ -367,8 +368,8 @@ export function l3dToRecord(bytes, o = {}) {
   const mesh = buildMesh(l3d, o);
   const rec = packMesh(mesh);
   const warnings = [...mesh.warnings];
-  if (mesh.triCount > MAX_STORED_TRIS) warnings.push(`Geometri ${mesh.triCount} üçgen (> ${MAX_STORED_TRIS}) — projede yalnız sınır kutusu ve ışık yayan yüzeyler saklandı`);
-  if (rec.emissiveSimplified) warnings.push(`Işık yayan yüzeyler ${rec.emissiveTriCount} üçgen (> ${MAX_STORED_EMISSIVE_TRIS}) — projede yalnız kapsayan kutuları saklandı`);
+  if (mesh.triCount > MAX_STORED_TRIS) warnings.push(t('Geometri {triCount} üçgen (> {MAX_STORED_TRIS}) — projede yalnız sınır kutusu ve ışık yayan yüzeyler saklandı', { triCount: mesh.triCount, MAX_STORED_TRIS }));
+  if (rec.emissiveSimplified) warnings.push(t('Işık yayan yüzeyler {emissiveTriCount} üçgen (> {MAX_STORED_EMISSIVE_TRIS}) — projede yalnız kapsayan kutuları saklandı', { emissiveTriCount: rec.emissiveTriCount, MAX_STORED_EMISSIVE_TRIS }));
   return { rec, mesh, l3d, emit: emitDimsOf(mesh), warnings };
 }
 

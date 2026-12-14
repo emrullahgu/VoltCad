@@ -10,6 +10,7 @@
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx, unzipXlsx } from './catalog-import.js';
+import { tOut } from './i18n.js';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -37,7 +38,7 @@ export const cellRef = (r, c) => `${colName(c)}${r + 1}`;
 
 /** Sayfa adı: en çok 31 karakter, \ / ? * [ ] : yok, baş/son kesme işareti yok; boşsa "Sayfa" */
 export function sheetName(name, taken = new Set()) {
-  let s = String(name ?? '').replace(/[\\/?*[\]:]/g, ' ').replace(/^'+|'+$/g, '').replace(/\s+/g, ' ').trim() || 'Sayfa';
+  let s = String(name ?? '').replace(/[\\/?*[\]:]/g, ' ').replace(/^'+|'+$/g, '').replace(/\s+/g, ' ').trim() || tOut('Sayfa');
   s = s.slice(0, LIMITS.sheetName);
   let out = s, i = 2;
   const low = new Set([...taken].map((x) => x.toLowerCase()));
@@ -71,7 +72,7 @@ function cellOf(v) {
  */
 export function writeXlsx(sheets, meta = {}) {
   const list = (Array.isArray(sheets) ? sheets : [sheets]).filter(Boolean);
-  if (!list.length) list.push({ name: 'Sayfa', rows: [] });
+  if (!list.length) list.push({ name: tOut('Sayfa'), rows: [] });
   const taken = new Set();
   const names = list.map((s) => sheetName(s.name, taken));
   const sst = [], sstIndex = new Map();

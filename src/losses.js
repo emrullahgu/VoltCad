@@ -15,6 +15,8 @@
 //   Eyük   = Ptepe·LLF·T ;  E0 = P0·Tenerji           yıllık enerji kaybı [kWh]
 // LLF'nin yük profili ile doğrudan hesabı: LF = Σ(h·f)/T, LLF = Σ(h·f²)/T (f: tepe yüke oranla yük).
 
+import { t, tOut, numLocale, getOutLang } from './i18n.js';
+
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
 export const ALPHA20 = { Cu: 0.00393, Al: 0.00403 }; // 1/K
@@ -25,11 +27,11 @@ export const HOURS_YEAR = 8760;
 
 /** Standart ve madde başvuruları (metin değil, yalnız numara) */
 export const REFS = {
-  resistance: 'IEC 60028 (Cu) / IEC 60889 (Al): ρ20 ve α20; R(θ) = R20·[1 + α20(θ − 20)]',
-  insulation: 'IEC 60364-5-52:2009 Tablo 52.1 (PVC, XLPE/EPR: en yüksek iletken sıcaklığı); 60 °C kauçuk: IEC 60245 serisi / EN 50525-2-21 (Tablo 52.1 kapsamı dışında)',
-  mcbLoss: 'IEC 60898-1:2015 kutup başına en büyük güç kaybı tablosu (Tablo 15)',
-  trafo: 'IEC 60076-1:2011 md. 3.6 (boşta kayıp / yük kaybı tanımları)',
-  llf: 'Kayıp yük faktörü LLF = k·LF + (1 − k)·LF² (yaygın mühendislik yaklaşımı; k kullanıcı parametresi)',
+  resistance: t('IEC 60028 (Cu) / IEC 60889 (Al): ρ20 ve α20; R(θ) = R20·[1 + α20(θ − 20)]'),
+  insulation: t('IEC 60364-5-52:2009 Tablo 52.1 (PVC, XLPE/EPR: en yüksek iletken sıcaklığı); 60 °C kauçuk: IEC 60245 serisi / EN 50525-2-21 (Tablo 52.1 kapsamı dışında)'),
+  mcbLoss: t('IEC 60898-1:2015 kutup başına en büyük güç kaybı tablosu (Tablo 15)'),
+  trafo: t('IEC 60076-1:2011 md. 3.6 (boşta kayıp / yük kaybı tanımları)'),
+  llf: t('Kayıp yük faktörü LLF = k·LF + (1 − k)·LF² (yaygın mühendislik yaklaşımı; k kullanıcı parametresi)'),
 };
 
 // ---------------- Yardımcılar ----------------
@@ -49,7 +51,7 @@ export function poleLoss(In) {
   const r = POLE_LOSS.find(([lim]) => In <= lim + 1e-9);
   return r ? r[1] : POLE_LOSS[POLE_LOSS.length - 1][1];
 }
-export const poleLossSource = (In) => (In <= 125 ? 'IEC 60898-1 üst sınır' : 'tipik değer (kabul)');
+export const poleLossSource = (In) => (In <= 125 ? t('IEC 60898-1 üst sınır') : t('tipik değer (kabul)'));
 
 /** Anahtarlama cihazı kaybı: P = Σ Ppol·(Ik/In)² (her yüklü kutup için) */
 export function breakerLoss({ In, currents, Ppole }) {
@@ -279,11 +281,11 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       if (t.assumed) assumedTheta++;
       const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
       const no = String(row.no);
-      const label = row.virtual ? `${pn.name} → ${no.slice(1)} besleme` : `${pn.name} / ${no} ${row.desc || ''}`.trim();
+      const label = row.virtual ? tOut('{panel} → {child} besleme', { panel: pn.name, child: no.slice(1) }) : `${pn.name} / ${no} ${row.desc || ''}`.trim();
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;
       if (cab.P > 0) {
-        push({ key: key + ':k', panel: pn.name, kind: 'cable', label: `${label} — kablo ${nPar > 1 ? nPar + '×' : ''}${row.cable || ''} ${row.L} m`, I: Ib, S: +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
+        push({ key: key + ':k', panel: pn.name, kind: 'cable', label: tOut('{label} — kablo {cable} {L} m', { label, cable: `${nPar > 1 ? nPar + '×' : ''}${row.cable || ''}`, L: row.L }), I: Ib, S: +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         Pc = cab.P;
       }
       const In = +row.InUsed || 0;
@@ -317,7 +319,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       if (t.assumed) assumedTheta++;
       const cab = cableLoss({ currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar });
       if (cab.P > 0) {
-        push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: `${pn.name} besleme kablosu ${nPar > 1 ? nPar + '×' : ''}${f.cable || ''} ${f.L} m (kaynaktan)`, I: Imax, S: +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
+        push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: `${nPar > 1 ? nPar + '×' : ''}${f.cable || ''}`, L: f.L }), I: Imax, S: +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         pTot.feeder = cab.P;
       }
     }
@@ -325,19 +327,19 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     if (main > 0) {
       const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
       const P = breakerLoss({ In: main, currents: mp === 4 ? [...IL, IN] : IL });
-      push({ key: `m:${pn.name}`, panel: pn.name, kind: 'main', label: `${pn.name} ana şalter ${main} A ${mp}K`, I: Imax, In: main, poles: mp, Ppole: poleLoss(main), P });
+      push({ key: `m:${pn.name}`, panel: pn.name, kind: 'main', label: tOut('{panel} ana şalter {In} A {poles}K', { panel: pn.name, In: main, poles: mp }), I: Imax, In: main, poles: mp, Ppole: poleLoss(main), P });
       pTot.main = P;
     }
     const bus = opts.busbars?.[pn.name];
     if (bus) {
       const b = busbarLoss({ ...bus, IL, IN });
-      if (b.P > 0) { push({ key: `b:${pn.name}`, panel: pn.name, kind: 'bus', label: `${pn.name} ana bara ${bus.size || fmt(b.S, 0) + ' mm²'} ${fmt(bus.L, 2)} m`, I: Imax, S: b.S, L: +bus.L, theta: b.theta, P: b.P }); pTot.bus = b.P; }
+      if (b.P > 0) { push({ key: `b:${pn.name}`, panel: pn.name, kind: 'bus', label: tOut('{panel} ana bara {size} {L} m', { panel: pn.name, size: bus.size || fmt(b.S, 0) + ' mm²', L: fmt(bus.L, 2) }), I: Imax, S: b.S, L: +bus.L, theta: b.theta, P: b.P }); pTot.bus = b.P; }
     }
     pTot.total = pTot.cable + pTot.device + pTot.feeder + pTot.main + pTot.bus;
     pTot.pct = pTot.Pload > 0 ? (pTot.total / pTot.Pload) * 100 : null;
     panels.push(pTot);
   }
-  if (assumedTheta) warnings.push(`${assumedTheta} iletkende Iz′ bilinmediği için işletme sıcaklığı θmax alındı (güvenli taraf)`);
+  if (assumedTheta) warnings.push(t('{n} iletkende Iz′ bilinmediği için işletme sıcaklığı θmax alındı (güvenli taraf)', { n: assumedTheta }));
 
   // ---- trafo ----
   let trafo = null;
@@ -349,15 +351,15 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     const S = pos(opts.transformerKVA) ?? Sload * kT;
     const P0 = pos(st.P0) ?? pos(src.P0) ?? 0;
     const Pk = pos(src.Pk) ?? 0;
-    const t = transformerLoss({ Sr: +src.Sr, P0, Pk, S });
+    const tl = transformerLoss({ Sr: +src.Sr, P0, Pk, S });
     const Ten = pos(st.Tenergized) ?? lf.T;
-    const E0 = (t.P0 * 1000 * Ten) / 1000, Ek = energy(t.Pload * 1000);
-    trafo = { Sr: +src.Sr, P0: t.P0, Pk, S, beta: t.beta, Pload: t.Pload, P: t.P, E0, Ek, E: E0 + Ek, Ten,
-      eta: transformerEfficiency({ Sr: +src.Sr, P0: t.P0, Pk, beta: t.beta, cos: Sload > 0 ? roots.reduce((s, p) => s + (+resMap.get(p.name)?.Pt || 0), 0) / Sload : 1 }),
-      betaOpt: optimalLoading({ P0: t.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
-    if (!(P0 > 0)) warnings.push('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı');
-    if (!(Pk > 0)) warnings.push('Trafo yük kaybı Pk (kaynak tanımı) girilmedi');
-    if (t.beta > 1 + 1e-9) warnings.push(`Trafo yüklenmesi β = ${fmt(t.beta * 100, 0)} % > %100`);
+    const E0 = (tl.P0 * 1000 * Ten) / 1000, Ek = energy(tl.Pload * 1000);
+    trafo = { Sr: +src.Sr, P0: tl.P0, Pk, S, beta: tl.beta, Pload: tl.Pload, P: tl.P, E0, Ek, E: E0 + Ek, Ten,
+      eta: transformerEfficiency({ Sr: +src.Sr, P0: tl.P0, Pk, beta: tl.beta, cos: Sload > 0 ? roots.reduce((s, p) => s + (+resMap.get(p.name)?.Pt || 0), 0) / Sload : 1 }),
+      betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
+    if (!(P0 > 0)) warnings.push(t('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı'));
+    if (!(Pk > 0)) warnings.push(t('Trafo yük kaybı Pk (kaynak tanımı) girilmedi'));
+    if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = {pct} % > %100', { pct: fmtU(tl.beta * 100, 0) }));
   }
 
   const lineW = items.reduce((s, i) => s + i.P, 0);
@@ -376,16 +378,17 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   };
 }
 
-function fmt(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }); }
+function fmt(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }); }
+function fmtU(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }); }
 
 /** Kayıp listesi CSV (Excel, ';' ayraçlı, UTF-8 BOM) */
 export function lossCsv(r) {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Anahtar', 'Pano', 'Tür', 'Kalem', 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', 'P tepe (W)', 'E (kWh/yıl)', `Maliyet (${r.currency}/yıl)`];
-  const KIND = { cable: 'kablo', device: 'cihaz', feeder: 'besleme', main: 'ana şalter', bus: 'bara' };
+  const head = [tOut('Anahtar'), tOut('Pano'), tOut('Tür'), tOut('Kalem'), 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', tOut('P tepe (W)'), tOut('E (kWh/yıl)'), tOut('Maliyet ({currency}/yıl)', { currency: r.currency })];
+  const KIND = { cable: tOut('kablo'), device: tOut('cihaz'), feeder: tOut('besleme'), main: tOut('ana şalter'), bus: tOut('bara') };
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);
-  if (r.trafo) rows.push(['trafo', '', 'trafo', `Trafo ${fmt(r.trafo.Sr, 0)} kVA, β = ${fmt(r.trafo.beta * 100, 1)} %`, '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
-  rows.push([], ['', '', '', 'Toplam', '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
-  rows.push(['', '', '', `LF = ${fmt(r.lf.LF, 3)}, LLF = ${fmt(r.lf.LLF, 3)}${r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' (yük profili)'}, T = ${fmt(r.lf.T, 0)} h; akım kaynağı: ${r.currentSrc === 'loadflow' ? 'yük akışı' : 'devre Ib (panel.js)'}`]);
+  if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = {pct} %', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
+  rows.push([], ['', '', '', tOut('Toplam'), '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
+  rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib (panel.js)') })]);
   return '﻿' + [head, ...rows].map((x) => x.map(q).join(';')).join('\r\n');
 }

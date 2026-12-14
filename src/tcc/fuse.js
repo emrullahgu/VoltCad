@@ -6,6 +6,7 @@
 // kapı tablosu içe aktarılır. aM sigortalar yalnız kısa devre korumasıdır (aşırı yük bölgesi tanımsız).
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { curveFn, shiftI } from './envelope.js';
+import { decimalSep, t } from '../i18n.js';
 
 /**
  * IEC 60269-1 Tablo 2 — gG sigorta bağlantıları için geleneksel süre ve akımlar (In aralığına göre).
@@ -31,7 +32,7 @@ export function ggConventional(In) {
   else if (I <= 160) row = GG_CONVENTIONAL[3];
   else if (I <= 400) row = GG_CONVENTIONAL[4];
   else row = GG_CONVENTIONAL[5];
-  return { Inf: row.Inf, If: row.If, t: row.t, InfA: row.Inf * I, IfA: row.If * I, ref: 'IEC 60269-1 Tablo 2' };
+  return { Inf: row.Inf, If: row.If, t: row.t, InfA: row.Inf * I, IfA: row.If * I, ref: 'IEC 60269-1 Tablo 2' }; // standart atfı: çevrilmez
 }
 
 const toA = (pts, scale) => (Array.isArray(pts) ? pts.filter((p) => Array.isArray(p) && p.length >= 2).map(([I, t]) => [+I * scale, +t]) : []);
@@ -57,27 +58,27 @@ export function pointsModel(dev) {
   const isFuse = dev.parametric?.model === 'FUSE';
   const tolKey = isFuse ? 'F' : 'P';
   const tol = dev.parametric?.tol?.[tolKey] || (isFuse ? P.fuse.tol.F : P.points.tol.P);
-  const out = { errors: [], warnings: [], notes: [], basis: dev.source?.type === 'digitised' ? 'sayısallaştırılmış eğri' : 'kullanıcı / üretici eğrisi', breaks: [], handles: [] };
-  if (cv.unit === 'xIn' && !(In > 0)) out.errors.push('Eğri In katı olarak verilmiş: In gerekli');
+  const out = { errors: [], warnings: [], notes: [], basis: dev.source?.type === 'digitised' ? t('sayısallaştırılmış eğri') : t('kullanıcı / üretici eğrisi'), breaks: [], handles: [] };
+  if (cv.unit === 'xIn' && !(In > 0)) out.errors.push(t('Eğri In katı olarak verilmiş: In gerekli'));
   if (!mn.length && !mx.length) {
-    out.errors.push(isFuse ? 'Sigorta eğrisi yok: üretici ya da sayısallaştırılmış nokta tablosu girin (hazır sigorta eğrisi dağıtılmaz)' : 'Nokta tablosu boş');
+    out.errors.push(isFuse ? t('Sigorta eğrisi yok: üretici ya da sayısallaştırılmış nokta tablosu girin (hazır sigorta eğrisi dağıtılmaz)') : t('Nokta tablosu boş'));
     out.tmin = () => Infinity; out.tmax = () => Infinity;
     return out;
   }
-  if (mn.length < 2 && mx.length < 2) out.warnings.push('Eğride tek nokta var — en az 2 nokta girin (tek nokta I²t sabit uzatmayla eğri sayılır)');
-  if (cv.unit !== 'xIn' && In > 0 && Math.max(...[...mn, ...mx].map((p) => p[0])) < In) out.warnings.push(`Tüm noktalar In = ${In} A altında — birim ×In olabilir`);
-  for (const [nm, p] of [['en erken', mn], ['en geç', mx]]) if (p.length && monotoneIssues(p).length) out.warnings.push(`${nm} eğrisinde süre akımla artıyor (${monotoneIssues(p).length} nokta) — veriyi denetleyin`);
+  if (mn.length < 2 && mx.length < 2) out.warnings.push(t('Eğride tek nokta var — en az 2 nokta girin (tek nokta I²t sabit uzatmayla eğri sayılır)'));
+  if (cv.unit !== 'xIn' && In > 0 && Math.max(...[...mn, ...mx].map((p) => p[0])) < In) out.warnings.push(t('Tüm noktalar In = {In} A altında — birim ×In olabilir', { In }));
+  for (const [nm, p] of [[t('en erken'), mn], [t('en geç'), mx]]) if (p.length && monotoneIssues(p).length) out.warnings.push(t('{which} eğrisinde süre akımla artıyor ({n} nokta) — veriyi denetleyin', { which: nm, n: monotoneIssues(p).length }));
   if (mn.length && mx.length) { out.tmin = curveFn(mn, { beyond: 'i2t' }); out.tmax = curveFn(mx, { beyond: 'i2t' }); }
-  else if (mx.length) { out.tmax = curveFn(mx, { beyond: 'i2t' }); out.tmin = shiftI(out.tmax, 1 + tol[0]); out.notes.push(`en erken eğri, en geç eğrinin akımda %${Math.round(-tol[0] * 100)} kaydırılmasıyla türetildi (proje kabulü)`); }
-  else { out.tmin = curveFn(mn, { beyond: 'i2t' }); out.tmax = shiftI(out.tmin, 1 + tol[1]); out.notes.push(`en geç eğri, en erken eğrinin akımda %${Math.round(tol[1] * 100)} kaydırılmasıyla türetildi (proje kabulü)`); }
+  else if (mx.length) { out.tmax = curveFn(mx, { beyond: 'i2t' }); out.tmin = shiftI(out.tmax, 1 + tol[0]); out.notes.push(t('en erken eğri, en geç eğrinin akımda %{pct} kaydırılmasıyla türetildi (proje kabulü)', { pct: Math.round(-tol[0] * 100) })); }
+  else { out.tmin = curveFn(mn, { beyond: 'i2t' }); out.tmax = shiftI(out.tmin, 1 + tol[1]); out.notes.push(t('en geç eğri, en erken eğrinin akımda %{pct} kaydırılmasıyla türetildi (proje kabulü)', { pct: Math.round(tol[1] * 100) })); }
   const all = [...mn, ...mx].map((p) => p[0]);
   out.pickLo = Math.min(...(mn.length ? mn : mx).map((p) => p[0])) * (mn.length ? 1 : 1 + tol[0]);
   out.pickHi = Math.min(...(mx.length ? mx : mn).map((p) => p[0])) * (mx.length ? 1 : 1 + tol[1]);
   out.dataMaxI = Math.max(...all) * (mx.length ? 1 : 1 + tol[1]);
-  out.notes.push('Son veri noktasının ötesi I²t sabit kabulüyle uzatıldı');
+  out.notes.push(t('Son veri noktasının ötesi I²t sabit kabulüyle uzatıldı'));
   if (isFuse) {
     const cls = d.fuseClass || 'gG';
-    if (cls === 'aM') out.notes.push('aM sigorta: yalnız kısa devre koruması (aşırı yük bölgesi tanımsız) — kablo aşırı yük koruması ayrıca sağlanmalı');
+    if (cls === 'aM') out.notes.push(t('aM sigorta: yalnız kısa devre koruması (aşırı yük bölgesi tanımsız) — kablo aşırı yük koruması ayrıca sağlanmalı'));
     if (cls === 'gG' && In > 0) {
       const chk = checkConventional(out, In);
       for (const c of chk) if (c.status === 'bad') out.warnings.push(c.text);
@@ -92,12 +93,12 @@ export function checkConventional(model, In) {
   if (!c) return [];
   const t1 = model.tmin(c.InfA), t2 = model.tmax(c.IfA);
   return [
-    { key: 'Inf', I: c.InfA, t: c.t, status: t1 >= c.t * (1 - 1e-6) ? 'ok' : 'bad', text: `Inf = ${trN(c.Inf)}·In = ${trN(+c.InfA.toFixed(1))} A'de ${c.t / 3600} sa içinde erimemeli (${c.ref}); eğri ${fmtT(t1)}` },
-    { key: 'If', I: c.IfA, t: c.t, status: t2 <= c.t * (1 + 1e-6) ? 'ok' : 'bad', text: `If = ${trN(c.If)}·In = ${trN(+c.IfA.toFixed(1))} A'de ${c.t / 3600} sa içinde erimeli (${c.ref}); eğri ${fmtT(t2)}` },
+    { key: 'Inf', I: c.InfA, t: c.t, status: t1 >= c.t * (1 - 1e-6) ? 'ok' : 'bad', text: t('Inf = {k}·In = {I} A\'de {h} sa içinde erimemeli ({ref}); eğri {curve}', { k: trN(c.Inf), I: trN(+c.InfA.toFixed(1)), h: c.t / 3600, ref: c.ref, curve: fmtT(t1) }) },
+    { key: 'If', I: c.IfA, t: c.t, status: t2 <= c.t * (1 + 1e-6) ? 'ok' : 'bad', text: t('If = {k}·In = {I} A\'de {h} sa içinde erimeli ({ref}); eğri {curve}', { k: trN(c.If), I: trN(+c.IfA.toFixed(1)), h: c.t / 3600, ref: c.ref, curve: fmtT(t2) }) },
   ];
 }
-const fmtT = (t) => (isFinite(t) ? `${trN(+t.toPrecision(3))} s` : 'açmıyor');
-const trN = (v) => String(v).replace('.', ',');
+const fmtT = (s) => (isFinite(s) ? `${trN(+s.toPrecision(3))} s` : t('açmıyor'));
+const trN = (v) => String(v).replace('.', decimalSep());
 
 /**
  * Kapı (gate) kontrolü — kapı tablosu kullanıcı verisidir ({In, Imin10, Imax5, Imin01, Imax01} A).
@@ -106,11 +107,12 @@ const trN = (v) => String(v).replace('.', ',');
 export function checkGates(model, gate) {
   if (!gate) return [];
   const out = [];
-  const add = (key, I, t, side) => {
+  const add = (key, I, tReq, side) => {
     if (!(+I > 0)) return;
     const tv = side === 'min' ? model.tmin(+I) : model.tmax(+I);
-    const ok = side === 'min' ? tv >= t * (1 - 1e-6) : tv <= t * (1 + 1e-6);
-    out.push({ key, I: +I, t, status: ok ? 'ok' : 'bad', text: `${key}: ${trN(+I)} A'de ${side === 'min' ? 'erime öncesi süre ≥' : 'kesme süresi ≤'} ${trN(t)} s gerekli, eğri ${fmtT(tv)}` });
+    const ok = side === 'min' ? tv >= tReq * (1 - 1e-6) : tv <= tReq * (1 + 1e-6);
+    const p = { key, I: trN(+I), t: trN(tReq), curve: fmtT(tv) };
+    out.push({ key, I: +I, t: tReq, status: ok ? 'ok' : 'bad', text: side === 'min' ? t('{key}: {I} A\'de erime öncesi süre ≥ {t} s gerekli, eğri {curve}', p) : t('{key}: {I} A\'de kesme süresi ≤ {t} s gerekli, eğri {curve}', p) });
   };
   add('Imin(10 s)', gate.Imin10, 10, 'min');
   add('Imax(5 s)', gate.Imax5, 5, 'max');
@@ -143,11 +145,11 @@ export function i2tAt(pts, I) {
  */
 export function fuseFuseI2t(up, down, Ik) {
   const pre = i2tAt(up?.letThrough?.i2tPre, Ik), tot = i2tAt(down?.letThrough?.i2t, Ik);
-  if (pre != null && tot != null) return { basis: 'I²t', ok: tot < pre, pre, tot, text: `I²t: alt toplam ${Math.round(tot)} A²s ${tot < pre ? '<' : '≥'} üst erime öncesi ${Math.round(pre)} A²s` };
+  if (pre != null && tot != null) return { basis: 'I²t', ok: tot < pre, pre, tot, text: t('I²t: alt toplam {tot} A²s {op} üst erime öncesi {pre} A²s', { tot: Math.round(tot), op: tot < pre ? '<' : '≥', pre: Math.round(pre) }) };
   const a = +up?.device?.In, b = +down?.device?.In;
   if ((up?.device?.fuseClass || 'gG') === 'gG' && (down?.device?.fuseClass || 'gG') === 'gG' && a > 0 && b > 0) {
     const r = a / b, need = P.fuse.ratioGG;
-    return { basis: 'oran', ok: r >= need - 1e-9, ratio: r, text: `gG anma akımı oranı ${+(r.toFixed(2))} ${r >= need - 1e-9 ? '≥' : '<'} ${need} (yaygın kabul; üretici I²t verisiyle doğrulayın)` };
+    return { basis: 'oran', ok: r >= need - 1e-9, ratio: r, text: t('gG anma akımı oranı {ratio} {op} {need} (yaygın kabul; üretici I²t verisiyle doğrulayın)', { ratio: +(r.toFixed(2)), op: r >= need - 1e-9 ? '≥' : '<', need }) };
   }
   return null;
 }

@@ -14,6 +14,7 @@
 // durum); yansıyan ışık (UFR) ve tabela/cephe parıltısı bu birimde hesaplanmaz.
 import { intensityC, localAngles, illuminanceAt, measureSpec, contribution } from './illum.js';
 import { verticalSurface, surfaceGrid } from './calcsurf.js';
+import { t } from '../i18n.js';
 import RULES_JSON from '../rules/en12464-2.json' with { type: 'json' };
 
 const D2R = Math.PI / 180;
@@ -22,7 +23,7 @@ const numOrNull = (v) => (v !== '' && v != null && Number.isFinite(+v) ? +v : nu
 // ------------------------------------------------------------------ kurallar (çevre bölgeleri)
 
 export const ZONES = ['E0', 'E1', 'E2', 'E3', 'E4'];
-export const PERIODS = { once: 'Kısıtlama saatinden önce', sonra: 'Kısıtlama saatinden sonra' };
+export const PERIODS = { once: t('Kısıtlama saatinden önce'), sonra: t('Kısıtlama saatinden sonra') };
 const LIMIT_KEYS = ['Ev_once', 'Ev_sonra', 'I_once', 'I_sonra', 'ULR'];
 
 /** isik_kirliligi bölümünü doğrular. @returns {string[]} hatalar */
@@ -30,15 +31,15 @@ export function validateObtrusiveRules(json) {
   const errors = [];
   const ik = json?.isik_kirliligi;
   if (ik == null) return errors;
-  if (typeof ik !== 'object' || Array.isArray(ik)) return ['isik_kirliligi bir nesne olmalı'];
-  if (ik.bolgeler != null && !Array.isArray(ik.bolgeler)) return ['isik_kirliligi.bolgeler bir dizi olmalı'];
+  if (typeof ik !== 'object' || Array.isArray(ik)) return [t('isik_kirliligi bir nesne olmalı')];
+  if (ik.bolgeler != null && !Array.isArray(ik.bolgeler)) return [t('isik_kirliligi.bolgeler bir dizi olmalı')];
   (ik.bolgeler || []).forEach((z, i) => {
-    if (!z || !ZONES.includes(String(z.kod))) { errors.push(`isik_kirliligi.bolgeler[${i}].kod E0…E4 olmalı`); return; }
+    if (!z || !ZONES.includes(String(z.kod))) { errors.push(t('isik_kirliligi.bolgeler[{i}].kod E0…E4 olmalı', { i })); return; }
     for (const k of LIMIT_KEYS) {
       const v = z[k];
       if (v == null || v === '') continue;
-      if (!(Number.isFinite(+v) && +v >= 0)) errors.push(`${z.kod}.${k} ≥ 0 sayı ya da null olmalı`);
-      else if (k === 'ULR' && +v > 1) errors.push(`${z.kod}.ULR 0…1 aralığında olmalı`);
+      if (!(Number.isFinite(+v) && +v >= 0)) errors.push(t('{zone}.{key} ≥ 0 sayı ya da null olmalı', { zone: z.kod, key: k }));
+      else if (k === 'ULR' && +v > 1) errors.push(t('{zone}.ULR 0…1 aralığında olmalı', { zone: z.kod }));
     }
   });
   return errors;
@@ -66,7 +67,7 @@ export const DEFAULT_OBTRUSIVE = normalizeObtrusiveRules(RULES_JSON);
 /** Seçilen bölge ve dönemin sınırları: {Ev, I, ULR} (null: denetim yok) */
 export function zoneLimits(rules, code, period = 'once') {
   const z = rules.zones.get(code);
-  if (!z) throw new Error(`Bilinmeyen çevre bölgesi: ${code}`);
+  if (!z) throw new Error(t('Bilinmeyen çevre bölgesi: {code}', { code }));
   const p = period === 'sonra' ? 'sonra' : 'once';
   return { code, name: z.name, period: p, Ev: z.Ev[p], I: z.I[p], ULR: z.ULR };
 }
@@ -206,9 +207,9 @@ export function intensitiesToward(scene, p) {
 export function checkObtrusive(v, lim) {
   const row = (key, label, value, limit) => ({ key, label, value: Number.isFinite(value) ? value : null, limit, ok: limit == null || !Number.isFinite(value) ? null : value <= limit + 1e-9 });
   return [
-    row('Ev', 'Pencerede Ev (en büyük) [lx]', v.Ev, lim.Ev),
-    row('I', 'Kaynak şiddeti I (en büyük) [cd]', v.I, lim.I),
-    row('ULR', 'Yukarı ışık oranı ULR', v.ULR, lim.ULR),
+    row('Ev', t('Pencerede Ev (en büyük) [lx]'), v.Ev, lim.Ev),
+    row('I', t('Kaynak şiddeti I (en büyük) [cd]'), v.I, lim.I),
+    row('ULR', t('Yukarı ışık oranı ULR'), v.ULR, lim.ULR),
   ];
 }
 
@@ -218,22 +219,22 @@ export function checkObtrusive(v, lim) {
  * @param {{windows?: object[], zone: string, period?: 'once'|'sonra', rules?: object, spacing?: number, dTheta?, dPhi?}} o
  */
 export function computeObtrusive(scene, o = {}) {
-  if (!scene.length) throw new Error('Armatür yok');
+  if (!scene.length) throw new Error(t('Armatür yok'));
   const rules = o.rules || DEFAULT_OBTRUSIVE;
   const lim = zoneLimits(rules, o.zone || 'E2', o.period);
   const wins = (o.windows || []).map((w, i) => {
     const r = windowCheck(scene, w, { spacing: o.spacing });
     const own = { Ev: r.EvMax, I: r.Imax };
-    return { i, name: w.name || `Pencere ${i + 1}`, def: w, ...r, checks: checkObtrusive({ ...own, ULR: NaN }, { ...lim, ULR: null }).filter((c) => c.key !== 'ULR') };
+    return { i, name: w.name || t('Pencere {n}', { n: i + 1 }), def: w, ...r, checks: checkObtrusive({ ...own, ULR: NaN }, { ...lim, ULR: null }).filter((c) => c.key !== 'ULR') };
   });
   const ulr = installationULR(scene, { dTheta: o.dTheta, dPhi: o.dPhi });
   const Ev = wins.length ? Math.max(...wins.map((w) => w.EvMax)) : NaN;
   const I = wins.length ? Math.max(...wins.map((w) => w.Imax)) : NaN;
   const checks = checkObtrusive({ Ev, I, ULR: ulr.ULR }, lim);
   const warnings = [];
-  if (!rules.verified) warnings.push('Işık kirliliği sınır tablosu doğrulanmamış (isik_kirliligi.dogrulandi: false)');
-  if ([lim.Ev, lim.I, lim.ULR].every((x) => x == null)) warnings.push(`${lim.code} bölgesi için sınır girilmemiş — yalnız değerler raporlanır (sınırları TS EN 12464-2 / CIE 150'den girin)`);
-  if (!wins.length) warnings.push('Pencere tanımlanmadı — yalnız ULR hesaplandı');
+  if (!rules.verified) warnings.push(t('Işık kirliliği sınır tablosu doğrulanmamış (isik_kirliligi.dogrulandi: false)'));
+  if ([lim.Ev, lim.I, lim.ULR].every((x) => x == null)) warnings.push(t('{zone} bölgesi için sınır girilmemiş — yalnız değerler raporlanır (sınırları TS EN 12464-2 / CIE 150\'den girin)', { zone: lim.code }));
+  if (!wins.length) warnings.push(t('Pencere tanımlanmadı — yalnız ULR hesaplandı'));
   const lims = checks.filter((c) => c.limit != null);
   const ok = checks.some((c) => c.ok === false) ? false : lims.length && lims.every((c) => c.ok === true) ? true : null;
   return { zone: lim, windows: wins, ulr, Ev, I, checks, ok, warnings };

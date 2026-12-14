@@ -33,22 +33,23 @@ import {
   solveLoadFlow, summarize, buildLfNetwork, normalizeLfSettings, pickMode, busSk, LF_SOLVERS, PHASES,
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
 const HP_KW = 0.746; // 1 hp (mekanik) ≈ 0,7457 kW
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 export const MS_VERSION = 1;
 /** Yol verme yöntemleri (hat tarafı eşdeğeri; açıklama başlıkta) */
 export const MS_METHODS = {
-  DOL: { label: 'Doğrudan (DOL)', model: 'Z' },
-  YD: { label: 'Yıldız-üçgen (1/3)', model: 'Z' },
-  AT: { label: 'Oto-trafo (a²)', model: 'Z' },
-  SS: { label: 'Yumuşak yol verici (akım sınırı)', model: 'I' },
-  VFD: { label: 'Frekans çevirici (≈ anma akımı)', model: 'I' },
+  DOL: { label: t('Doğrudan (DOL)'), model: 'Z' },
+  YD: { label: t('Yıldız-üçgen (1/3)'), model: 'Z' },
+  AT: { label: t('Oto-trafo (a²)'), model: 'Z' },
+  SS: { label: t('Yumuşak yol verici (akım sınırı)'), model: 'I' },
+  VFD: { label: t('Frekans çevirici (≈ anma akımı)'), model: 'I' },
 };
 /** Kod harfi → kilitli rotor kVA/hp aralığı [alt, üst) (V: ≥ 22,4; üst sınır olarak 22,4 alınır) */
 export const CODE_LETTERS = {
@@ -62,10 +63,10 @@ export function codeLetterSlr(letter) {
 }
 /** Standart / kaynak başvuruları (yalnız numara ve ad) */
 export const REFS = {
-  guide: 'IEEE 3002.7-2018 (motor kalkışı etüdü önerilen uygulaması) — yöntem',
-  slr: 'IEC 60034-12 (tasarım N/H: kilitli rotor görünür gücü sLR = S_LR/Pn üst sınırı, kVA/kW)',
-  gen: 'Senkron makine geçici reaktansı x′d: IEC 60034-4-1 (tanım); sabit akı bağı kabulü',
-  lf: 'Yük akışı: src/net/loadflow.js (geri/ileri süpürme, faz bazında)',
+  guide: t('IEEE 3002.7-2018 (motor kalkışı etüdü önerilen uygulaması) — yöntem'),
+  slr: t('IEC 60034-12 (tasarım N/H: kilitli rotor görünür gücü sLR = S_LR/Pn üst sınırı, kVA/kW)'),
+  gen: t('Senkron makine geçici reaktansı x′d: IEC 60034-4-1 (tanım); sabit akı bağı kabulü'),
+  lf: t('Yük akışı: src/net/loadflow.js (geri/ileri süpürme, faz bazında)'),
 };
 /** Başlangıç değerleri — PROJE KABULÜDÜR / YAYGIN UYGULAMADIR (standart değeri değildir) */
 export const MS_DEFAULTS = Object.freeze({
@@ -146,8 +147,8 @@ export function motorData(row = {}, { Unom = 400, conn = '3F' } = {}, st = norma
   let kst = null, SLR = null, kstSrc = '';
   if (pos(row.kst)) { kst = +row.kst; SLR = kst * Sin; kstSrc = 'I_LR/In'; }
   else if (pos(row.slr)) { SLR = +row.slr * Pn; kst = Sin > 0 ? SLR / Sin : null; kstSrc = 'sLR kVA/kW'; }
-  else if (codeLetterSlr(row.kstCode) != null) { SLR = codeLetterSlr(row.kstCode) * Pn; kst = Sin > 0 ? SLR / Sin : null; kstSrc = `kod harfi ${String(row.kstCode).trim().toUpperCase()}`; }
-  else { kst = KST_DEFAULT; SLR = kst * Sin; kstSrc = 'varsayılan'; assumed.push(`kst = ${KST_DEFAULT}`); }
+  else if (codeLetterSlr(row.kstCode) != null) { SLR = codeLetterSlr(row.kstCode) * Pn; kst = Sin > 0 ? SLR / Sin : null; kstSrc = t('kod harfi {code}', { code: String(row.kstCode).trim().toUpperCase() }); }
+  else { kst = KST_DEFAULT; SLR = kst * Sin; kstSrc = t('varsayılan'); assumed.push(`kst = ${KST_DEFAULT}`); }
   let cosst = num(row.cosst);
   if (cosst == null || !(cosst >= 0 && cosst <= 1)) { cosst = st.cosst; assumed.push(`cos φst = ${nf(cosst, 2)}`); }
   const method = MS_METHODS[row.start] ? row.start : 'DOL';
@@ -162,13 +163,13 @@ export function motorData(row = {}, { Unom = 400, conn = '3F' } = {}, st = norma
   let Sline = 0, cosLine = cosst, model = 'Z', kT = null, note = '';
   if (method === 'DOL') { Sline = SLR; kT = 1; }
   else if (method === 'YD') {
-    if (three) { Sline = SLR / 3; kT = 1 / 3; note = 'yıldızda hat akımı 1/3'; } else { Sline = SLR; kT = 1; note = 'yıldız-üçgen yalnız 3F motorda — DOL gibi alındı'; }
+    if (three) { Sline = SLR / 3; kT = 1 / 3; note = t('yıldızda hat akımı 1/3'); } else { Sline = SLR; kT = 1; note = t('yıldız-üçgen yalnız 3F motorda — DOL gibi alındı'); }
   }
   else if (method === 'AT') { Sline = SLR * tap * tap; kT = tap * tap; note = `a = ${nf(tap, 2)}`; }
   else if (method === 'SS') {
     model = 'I';
     const k = ILR > 0 ? Math.min(ssLim * In, ILR) / In : ssLim;
-    Sline = k * Sin; kT = ILR > 0 ? ((k * In) / ILR) ** 2 : null; note = `akım sınırı ${nf(k, 2)}×In`;
+    Sline = k * Sin; kT = ILR > 0 ? ((k * In) / ILR) ** 2 : null; note = t('akım sınırı {k}×In', { k: nf(k, 2) });
   } else if (method === 'VFD') {
     // d3c/vfdload: satırda sürücü giriş güç katsayısı (pfIn) varsa o, yoksa etüt ayarı vfdCos
     const vc = num(row.pfIn) > 0 && +row.pfIn <= 1 ? +row.pfIn : st.vfdCos;
@@ -331,11 +332,11 @@ export function msPrepare({ M, mode = null, lfSettings = {}, settings = {}, look
       const p = n?.params || {};
       const o = st.sources[sid] || st.sources[s.id] || {};
       const xdp = o.xdp ?? pos(p.xdp) ?? st.xdp;
-      if (o.xdp == null && !pos(p.xdp)) issue('msGenXd', 'info', `${s.name}: x′d girilmemiş — %${nf(xdp, 1)} kabul edildi (üretici verisi esastır)`, [s.id]);
+      if (o.xdp == null && !pos(p.xdp)) issue('msGenXd', 'info', t('{name}: x′d girilmemiş — %{xdp} kabul edildi (üretici verisi esastır)', { name: s.name, xdp: nf(xdp, 1) }), [s.id]);
       const Z = genTransientZ({ Sr: pos(p.Sr), Ur: s.meta?.U ?? pos(p.Ur) ?? 400, xdp, rx: o.rx ?? st.genRX });
-      if (Z) gen.set(s.id, Z); else issue('msGenData', 'warn', `${s.name}: Sr yok — jeneratör ideal kaynak alındı (çökme iyimser)`, [s.id]);
+      if (Z) gen.set(s.id, Z); else issue('msGenData', 'warn', t('{name}: Sr yok — jeneratör ideal kaynak alındı (çökme iyimser)', { name: s.name }), [s.id]);
     } else if (kind === 'ups' || kind === 'pv' || kind === 'storage') {
-      issue('msInverter', 'info', `${s.name}: evirici beslemeli kalkışta akım sınırı modellenmez (ideal kaynak) — üretici kalkış verisi esastır`, [s.id]);
+      issue('msInverter', 'info', t('{name}: evirici beslemeli kalkışta akım sınırı modellenmez (ideal kaynak) — üretici kalkış verisi esastır', { name: s.name }), [s.id]);
     }
   }
   return { lst, st, md0, T, B, issues, issue, solver, so, gen };
@@ -351,11 +352,11 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
   const motors = motorsOf(M, B.net, st);
   const byKey = new Map(motors.map((m) => [m.key, m]));
   for (const m of motors) {
-    if (m.md.assumed.length) issue('msAssumed', 'info', `${m.name}: kabul edilen veri — ${m.md.assumed.join(', ')}`, [m.id], { key: m.key });
-    if (!(m.md.Pn > 0)) issue('msNoPower', 'info', `${m.name}: motor gücü yok — etüt dışı`, [m.id], { key: m.key });
+    if (m.md.assumed.length) issue('msAssumed', 'info', t('{name}: kabul edilen veri — {list}', { name: m.name, list: m.md.assumed.join(', ') }), [m.id], { key: m.key });
+    if (!(m.md.Pn > 0)) issue('msNoPower', 'info', t('{name}: motor gücü yok — etüt dışı', { name: m.name }), [m.id], { key: m.key });
   }
   const live = motors.filter((m) => m.md.Pn > 0 && T.energized.has(m.node));
-  for (const m of motors) if (m.md.Pn > 0 && !T.energized.has(m.node)) issue('msDeenergized', 'info', `${m.name}: "${md0.name}" modunda enerjisiz — etüt dışı`, [m.id], { key: m.key });
+  for (const m of motors) if (m.md.Pn > 0 && !T.energized.has(m.node)) issue('msDeenergized', 'info', t('{name}: "{name2}" modunda enerjisiz — etüt dışı', { name: m.name, name2: md0.name }), [m.id], { key: m.key });
   const unomOf = new Map(B.net.loads.map((l) => [l.id, l.Unom]));
   const busIds = [...M.nodes.values()].filter((n) => n.kind === 'bus' && T.energized.has(n.id)).map((n) => n.id);
 
@@ -407,8 +408,8 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
   if (st.sequence.on && st.sequence.steps.length) {
     const startAt = new Map(); // anahtar → t0
     for (const s of st.sequence.steps) for (const k of s.motors) {
-      if (!byKey.has(k)) { issue('msSeqUnknown', 'warn', `Sıralı kalkış: "${k}" motoru modelde yok — adımdan çıkarıldı`, [], { key: k }); continue; }
-      if (startAt.has(k)) { issue('msSeqDup', 'warn', `Sıralı kalkış: "${k}" birden çok adımda — ilk adım (t = ${nf(startAt.get(k), 1)} s) kullanıldı`, [byKey.get(k).id], { key: k }); continue; }
+      if (!byKey.has(k)) { issue('msSeqUnknown', 'warn', t('Sıralı kalkış: "{k}" motoru modelde yok — adımdan çıkarıldı', { k }), [], { key: k }); continue; }
+      if (startAt.has(k)) { issue('msSeqDup', 'warn', t('Sıralı kalkış: "{k}" birden çok adımda — ilk adım (t = {v1} s) kullanıldı', { k, v1: nf(startAt.get(k), 1) }), [byKey.get(k).id], { key: k }); continue; }
       startAt.set(k, s.t);
     }
     const listed = live.filter((m) => startAt.has(m.key));
@@ -429,42 +430,42 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
   }
   // bulgular
   for (const c of [...cases, ...(sequence?.steps || [])]) {
-    const where = c.kind === 'step' ? `Sıralı kalkış ${c.label}` : c.label;
-    if (!c.converged) { issue('msNotConverged', 'error', `${where}: yük akışı yakınsamadı — gerilim çökmesi (kalkış başarısız olabilir) ya da veri hatası`, c.motorsAt.map((m) => m.id), { key: c.key ?? `t${c.t}` }); continue; }
+    const where = c.kind === 'step' ? t('Sıralı kalkış {label}', { label: c.label }) : c.label;
+    if (!c.converged) { issue('msNotConverged', 'error', t('{where}: yük akışı yakınsamadı — gerilim çökmesi (kalkış başarısız olabilir) ya da veri hatası', { where }), c.motorsAt.map((m) => m.id), { key: c.key ?? `t${c.t}` }); continue; }
     for (const m of c.motorsAt) {
       if (m.ok) continue;
-      issue('msMotorDip', 'warn', `${where}: ${m.name} ucunda çökme %${nf(m.dip, 1)} (sınır %${nf(st.dipMotor, 0)}), U = %${nf(m.Ust, 1)} Un (alt sınır %${nf(st.uMinMotor, 0)})`, [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}` });
+      issue('msMotorDip', 'warn', t('{where}: {name} ucunda çökme %{dip} (sınır %{dipMotor}), U = %{Ust} Un (alt sınır %{uMinMotor})', { where, name: m.name, dip: nf(m.dip, 1), dipMotor: nf(st.dipMotor, 0), Ust: nf(m.Ust, 1), uMinMotor: nf(st.uMinMotor, 0) }), [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}` });
     }
-    for (const b of c.buses) if (!b.ok) issue('msBusDip', 'warn', `${where}: ${b.name} barasında çökme %${nf(b.dip, 1)} (sınır %${nf(st.dipOther, 0)}), U = %${nf(b.Ust, 1)} Un (alt sınır %${nf(st.uMinOther, 0)})`, [b.id], { key: `${c.key ?? 't' + c.t}|${b.id}` });
+    for (const b of c.buses) if (!b.ok) issue('msBusDip', 'warn', t('{where}: {name} barasında çökme %{dip} (sınır %{dipOther}), U = %{Ust} Un (alt sınır %{uMinOther})', { where, name: b.name, dip: nf(b.dip, 1), dipOther: nf(st.dipOther, 0), Ust: nf(b.Ust, 1), uMinOther: nf(st.uMinOther, 0) }), [b.id], { key: `${c.key ?? 't' + c.t}|${b.id}` });
     const badLoads = c.others.filter((x) => !x.ok);
-    if (badLoads.length) issue('msLoadDip', 'warn', `${where}: ${badLoads.length} yükte çökme sınırı aşıldı (en büyük: ${badLoads[0].name} %${nf(badLoads[0].dip, 1)})`, badLoads.slice(0, 50).map((x) => x.id), { key: `${c.key ?? 't' + c.t}|yuk` });
-    for (const m of c.motorsAt) if (m.torque != null && m.torque < 1 && m.isNew) issue('msTorque', 'warn', `${where}: ${m.name} kalkış momenti ≈ ${nf(m.torque, 2)}·Tn (< 1·Tn) — yük momentini karşılamayabilir`, [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}|T` });
+    if (badLoads.length) issue('msLoadDip', 'warn', t('{where}: {length} yükte çökme sınırı aşıldı (en büyük: {v1} %{v2})', { where, length: badLoads.length, v1: badLoads[0].name, v2: nf(badLoads[0].dip, 1) }), badLoads.slice(0, 50).map((x) => x.id), { key: `${c.key ?? 't' + c.t}|yuk` });
+    for (const m of c.motorsAt) if (m.torque != null && m.torque < 1 && m.isNew) issue('msTorque', 'warn', t('{where}: {name} kalkış momenti ≈ {torque}·Tn (< 1·Tn) — yük momentini karşılamayabilir', { where, name: m.name, torque: nf(m.torque, 2) }), [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}|T` });
   }
-  if (!B.net.sources.length) issue('msNoSource', 'error', 'Enerjili kaynak yok — motor kalkışı hesaplanamadı', []);
+  if (!B.net.sources.length) issue('msNoSource', 'error', t('Enerjili kaynak yok — motor kalkışı hesaplanamadı'), []);
   return { settings: st, lfSettings: lst, mode: md0, T, net: B.net, motors, cases, sequence, issues: [...B.issues.filter((i) => i.severity !== 'info'), ...issues], gen: [...gen.entries()].map(([id, Z]) => ({ id, Z })) };
 }
 
 // ---------------------------------------------------------------- CSV
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function motorStartCsv(R) {
   const st = R.settings;
-  const rows = [['VoltCAD motor kalkışı', R.mode?.name || '', `motor: çökme ≤ %${st.dipMotor}, U ≥ %${st.uMinMotor}`, `diğer: çökme ≤ %${st.dipOther}, U ≥ %${st.uMinOther}`], []];
-  rows.push(['Motorlar', 'Anahtar', 'Pn kW', 'η', 'cos φ', 'S giriş kVA', 'In A', 'kst', 'kst kaynağı', 'S_LR kVA', 'Z_LR Ω', 'cos φst', 'Yöntem', 'S kalkış kVA', 'I kalkış A', 'tst s', 'Kabuller']);
+  const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
+  rows.push([tOut('Motorlar'), tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), m.md.kstSrc, fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), m.md.methodLabel, fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
-    rows.push([`${c.kind === 'step' ? 'Adım' : 'Kalkış'}: ${c.label}`, c.converged ? (c.ok ? 'uygun' : 'SINIR AŞILDI') : 'YAKINSAMADI']);
-    rows.push(['Motor', 'U önce %', 'U kalkış %', 'Çökme %', 'Yaklaşık %', 'I A', 'Moment ×Tn', 'Durum']);
-    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? 'uygun' : 'aşıldı']);
-    rows.push(['Bara', 'U önce %', 'U kalkış %', 'Çökme %', 'Sk MVA', 'Durum']);
-    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? 'uygun' : 'aşıldı']);
+    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
+    rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', tOut('Moment ×Tn'), tOut('Durum')]);
+    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : tOut('aşıldı')]);
+    rows.push([tOut('Bara'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', tOut('Durum')]);
+    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : tOut('aşıldı')]);
   };
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);
   rows.push([]);
-  for (const i of R.issues) rows.push(['Bulgu', i.severity, i.text]);
+  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 

@@ -13,6 +13,7 @@
 // grup listesi JSON → gzip (CompressionStream varsa). Anahtar: "<docKey>/<zaman 15 hane>-<oturum>-<sıra 8 hane>".
 // Kalıcı günlük belge başına en çok maxChunks, tüm belgeler için en çok maxTotalChunks parça tutar (eskiler silinir).
 import { encodeText, decodeText, safeJson } from './histstore.js';
+import { t } from './i18n.js';
 
 export const JOURNAL_FORMAT = 'voltcad-oplog';
 export const JOURNAL_VERSION = 1;
@@ -64,9 +65,10 @@ export function stepToOps(op, side = 'after', opsLimit = Infinity) {
 /** Günlük girdisinin kısa metni: "LINE · Çizgi (+1 ~0 −0)" */
 export function entryText(en) {
   const c = en.counts || {};
-  const k = en.kind === 'undo' ? 'Geri al: ' : en.kind === 'redo' ? 'Yinele: ' : en.kind === 'version' ? 'Sürüm: ' : en.kind === 'load' ? 'Açıldı: ' : '';
-  const n = [c.add ? `+${c.add}` : '', c.mod ? `~${c.mod}` : '', c.del ? `−${c.del}` : '', c.other ? `${c.other} diğer` : ''].filter(Boolean).join(' ');
-  return `${k}${en.label || en.cmd || ''}${n ? ` (${n})` : ''}`;
+  const label = en.label || en.cmd || '';
+  const k = en.kind === 'undo' ? t('Geri al: {label}', { label }) : en.kind === 'redo' ? t('Yinele: {label}', { label }) : en.kind === 'version' ? t('Sürüm: {label}', { label }) : en.kind === 'load' ? t('Açıldı: {label}', { label }) : label;
+  const n = [c.add ? `+${c.add}` : '', c.mod ? `~${c.mod}` : '', c.del ? `−${c.del}` : '', c.other ? t('{n} diğer', { n: c.other }) : ''].filter(Boolean).join(' ');
+  return `${k}${n ? ` (${n})` : ''}`;
 }
 
 export class Journal {

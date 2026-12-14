@@ -15,6 +15,7 @@
 // Bu modül hiçbir üreticinin parametre kütüphanesini içermez; değerler kullanıcının katalog / PAN verisidir.
 import { parsePvObjects, decodePvText, pvNum } from './import-panond.js';
 
+import { t } from '../i18n.js';
 export const K_EV = 8.617333262e-5; // Boltzmann sabiti [eV/K]
 export const T_REF = 298.15; // 25 °C [K]
 export const EG_REF = 1.121; // eV
@@ -181,8 +182,8 @@ export function fitDesoto(mod, hints = {}) {
   const notes = [];
   if (!(Isc > 0 && Voc > 0 && Imp > 0 && Vmp > 0 && Imp < Isc && Vmp < Voc)) return { ok: false, params: null, notes: ['Isc, Voc, Imp, Vmp gerekli (Imp < Isc, Vmp < Voc)'], maxRes: Infinity };
   const aPct = numv(mod.alphaIsc_pct) ?? 0.05, bPct = numv(mod.betaVoc_pct) ?? -0.3;
-  if (numv(mod.alphaIsc_pct) == null) notes.push('αIsc yok: 0,05 %/K kabul edildi');
-  if (numv(mod.betaVoc_pct) == null) notes.push('βVoc yok: −0,30 %/K kabul edildi');
+  if (numv(mod.alphaIsc_pct) == null) notes.push(t('αIsc yok: 0,05 %/K kabul edildi'));
+  if (numv(mod.betaVoc_pct) == null) notes.push(t('βVoc yok: −0,30 %/K kabul edildi'));
   const alpha_sc = (aPct / 100) * Isc, beta_voc = (bPct / 100) * Voc;
   const Ns = Math.max(1, Math.round(numv(mod.cellsSeries) ?? numv(hints.Ns) ?? Voc / 0.68));
   const Vth = K_EV * T_REF;
@@ -210,9 +211,9 @@ export function fitDesoto(mod, hints = {}) {
   const sol = levmar(fun, [IL0, Math.log(I00), Math.log(Rs0), Math.log(Rsh0), Math.log(a0)]);
   const u = unpack(sol.x);
   const ok = sol.maxRes < 1e-6 && u.Rs < Voc / Isc && u.I0 > 0;
-  if (!ok) notes.push(`Tek diyot parametreleri yakınsamadı (en büyük artık ${sol.maxRes.toExponential(2)}) — PVWatts modeli önerilir`);
+  if (!ok) notes.push(t('Tek diyot parametreleri yakınsamadı (en büyük artık {v}) — PVWatts modeli önerilir', { v: sol.maxRes.toExponential(2) }));
   const n = u.a / (Ns * Vth);
-  if (ok && (n < 0.5 || n > 2.5)) notes.push(`Diyot idealite çarpanı n = ${n.toFixed(2)} olağan aralık dışında (hücre sayısı Ns = ${Ns} denetlenmeli)`);
+  if (ok && (n < 0.5 || n > 2.5)) notes.push(t('Diyot idealite çarpanı n = {n} olağan aralık dışında (hücre sayısı Ns = {Ns} denetlenmeli)', { n: n.toFixed(2), Ns }));
   return { ok, params: { IL_ref: u.IL, I0_ref: u.I0, Rs: u.Rs, Rsh_ref: u.Rsh, a_ref: u.a, alpha_sc, EgRef: EG_REF, dEgdT: DEGDT }, maxRes: sol.maxRes, n, Ns, notes };
 }
 
@@ -223,12 +224,12 @@ export function fitDesoto(mod, hints = {}) {
  */
 export function desotoFromDiode({ Isc, Voc, Rs, Rsh, gamma, Ns, alphaIsc_pct = 0.05 }) {
   const isc = numv(Isc), voc = numv(Voc), rs = numv(Rs) ?? 0, rsh = numv(Rsh), g = numv(gamma), ns = numv(Ns);
-  if (!(isc > 0 && voc > 0 && rsh > 0 && g > 0 && ns > 0)) return { ok: false, params: null, notes: ['PAN tek diyot verisi eksik (RShunt, Gamma, NCelS)'] };
+  if (!(isc > 0 && voc > 0 && rsh > 0 && g > 0 && ns > 0)) return { ok: false, params: null, notes: [t('PAN tek diyot verisi eksik (RShunt, Gamma, NCelS)')] };
   const a = g * ns * K_EV * T_REF;
   const I0 = (isc * (1 + rs / rsh) - voc / rsh) / (Math.exp(voc / a) - Math.exp((isc * rs) / a));
   const IL = I0 * Math.expm1(voc / a) + voc / rsh;
   const ok = I0 > 0 && IL > 0;
-  return { ok, params: { IL_ref: IL, I0_ref: I0, Rs: rs, Rsh_ref: rsh, a_ref: a, alpha_sc: ((numv(alphaIsc_pct) ?? 0.05) / 100) * isc, EgRef: EG_REF, dEgdT: DEGDT }, n: g, Ns: ns, notes: ok ? [] : ['PAN tek diyot değerleri tutarsız (I0 ≤ 0)'] };
+  return { ok, params: { IL_ref: IL, I0_ref: I0, Rs: rs, Rsh_ref: rsh, a_ref: a, alpha_sc: ((numv(alphaIsc_pct) ?? 0.05) / 100) * isc, EgRef: EG_REF, dEgdT: DEGDT }, n: g, Ns: ns, notes: ok ? [] : [t('PAN tek diyot değerleri tutarsız (I0 ≤ 0)')] };
 }
 
 /** PAN metninden tek diyot ipuçları: {Rs, Rsh, gamma, Ns, muGamma, Rsh0, RshExp} (bulunamayan null) */
@@ -249,13 +250,13 @@ export function panDiodeHints(data) {
  */
 export function makeDcModel(mod = {}, o = {}) {
   const P0 = numv(mod.Pmax_W) ?? ((numv(mod.Vmp_V) ?? 0) * (numv(mod.Imp_A) ?? 0));
-  if (!(P0 > 0)) throw new Error('Modül etiket gücü (Pmax) yok');
+  if (!(P0 > 0)) throw new Error(t('Modül etiket gücü (Pmax) yok'));
   const notes = [];
   const type = String(o.model || 'pvwatts').toLowerCase();
   if (type === 'pvwatts') {
     const g = numv(o.gamma) ?? (numv(mod.gammaPmp_pct) != null ? mod.gammaPmp_pct / 100 : null);
     const gamma = g ?? PVWATTS_GAMMA_DEFAULT;
-    if (g == null) notes.push(`Güç sıcaklık katsayısı yok: γ = ${(PVWATTS_GAMMA_DEFAULT * 100).toFixed(2)} %/K kabul edildi`);
+    if (g == null) notes.push(t('Güç sıcaklık katsayısı yok: γ = {v} %/K kabul edildi', { v: (PVWATTS_GAMMA_DEFAULT * 100).toFixed(2) }));
     const vmp0 = numv(mod.Vmp_V), bv = (numv(mod.betaVmp_pct) ?? numv(mod.betaVoc_pct) ?? -0.3) / 100;
     return {
       type, P0, kq: 1, gamma, params: { gamma }, notes,
@@ -267,16 +268,16 @@ export function makeDcModel(mod = {}, o = {}) {
   let fit = null;
   if (o.diode && numv(o.diode.Rsh) > 0 && numv(o.diode.gamma) > 0) {
     fit = desotoFromDiode({ Isc: mod.Isc_A, Voc: mod.Voc_V, Rs: o.diode.Rs, Rsh: o.diode.Rsh, gamma: o.diode.gamma, Ns: o.diode.Ns ?? mod.cellsSeries, alphaIsc_pct: mod.alphaIsc_pct });
-    if (fit.ok) notes.push('Tek diyot parametreleri PAN değerlerinden (Rs, Rsh, γ) alındı');
+    if (fit.ok) notes.push(t('Tek diyot parametreleri PAN değerlerinden (Rs, Rsh, γ) alındı'));
     else notes.push(...fit.notes);
   }
   if (!fit?.ok) fit = fitDesoto(mod, o.diode || {});
   notes.push(...(fit.notes || []));
-  if (!fit.ok) throw new Error(`Tek diyot modeli kurulamadı: ${(fit.notes || []).join('; ')}`);
+  if (!fit.ok) throw new Error(t('Tek diyot modeli kurulamadı: {notes}', { notes: (fit.notes || []).join('; ') }));
   const r = fit.params;
   const stc = singleDiode(calcparamsDesoto(1000, 25, r));
   const kq = stc.pmp > 0 ? P0 / stc.pmp : 1;
-  if (Math.abs(kq - 1) > 0.02) notes.push(`Tek diyot modelinin STC gücü ${stc.pmp.toFixed(1)} W, etiket ${P0.toFixed(1)} W — model etikete ölçeklendi (×${kq.toFixed(3)})`);
+  if (Math.abs(kq - 1) > 0.02) notes.push(t('Tek diyot modelinin STC gücü {pmp} W, etiket {P0} W — model etikete ölçeklendi (×{kq})', { pmp: stc.pmp.toFixed(1), P0: P0.toFixed(1), kq: kq.toFixed(3) }));
   return {
     type, P0, kq, params: r, n: fit.n, Ns: fit.Ns, stc, notes,
     at(S, Tc) {

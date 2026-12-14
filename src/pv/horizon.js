@@ -12,6 +12,7 @@
 //  • Genel iki sütun "azimut, yükseklik" (varsayılan kuzey = 0, saat yönünde; convention:'south' ile güney = 0)
 //  • Elle: "0:5, 90:10, 180:3, 270:8" ya da [[az, el], …] ya da sabit sayı
 // İç kural (sun.js ile aynı): azimut kuzeyden saat yönünde, 0…360.
+import { t } from '../i18n.js';
 
 const mod = (x, m) => ((x % m) + m) % m;
 
@@ -27,7 +28,7 @@ export function normalizeHorizon(pts, { source = 'manual', name = '' } = {}) {
     if (!Number.isFinite(az) || !Number.isFinite(el)) continue;
     arr.push([mod(az, 360), Math.max(-90, Math.min(90, el))]);
   }
-  if (!arr.length) throw new Error('Ufuk profili boş');
+  if (!arr.length) throw new Error(t('Ufuk profili boş'));
   arr.sort((a, b) => a[0] - b[0]);
   // aynı azimutta tekrar: en yüksek değer kalır (0 ve 360 aynı noktadır)
   const out = [];
@@ -40,7 +41,7 @@ export function normalizeHorizon(pts, { source = 'manual', name = '' } = {}) {
 }
 
 /** Her yönde aynı ufuk yüksekliği */
-export const flatHorizon = (el) => normalizeHorizon([[0, +el]], { source: 'flat', name: `Sabit ${+el}°` });
+export const flatHorizon = (el) => normalizeHorizon([[0, +el]], { source: 'flat', name: t('Sabit {el}°', { el: +el }) });
 
 /**
  * Azimuttaki ufuk yüksekliği [°] — dairesel doğrusal ara değer.
@@ -98,12 +99,12 @@ const num = (x) => { const v = +String(x).replace(',', '.'); return Number.isFin
  */
 export function parseHorizon(text, opts = {}) {
   const s = String(text ?? '').replace(/^﻿/, '').trim();
-  if (!s) throw new Error('Ufuk dosyası boş');
+  if (!s) throw new Error(t('Ufuk dosyası boş'));
   // PVGIS JSON
   if (s[0] === '{') {
-    let j; try { j = JSON.parse(s); } catch { throw new Error('Ufuk JSON okunamadı'); }
+    let j; try { j = JSON.parse(s); } catch { throw new Error(t('Ufuk JSON okunamadı')); }
     const prof = j?.outputs?.horizon_profile || j?.horizon_profile;
-    if (!Array.isArray(prof)) throw new Error('JSON içinde horizon_profile yok');
+    if (!Array.isArray(prof)) throw new Error(t('JSON içinde horizon_profile yok'));
     return normalizeHorizon(prof.map((p) => [+p.A + 180, +p.H_hor]), { source: 'pvgis', name: opts.name || 'PVGIS ufuk profili' });
   }
   const lines = s.split(/\r\n|\r|\n/);
@@ -112,7 +113,7 @@ export function parseHorizon(text, opts = {}) {
   if (hi >= 0) {
     const head = splitLine(lines[hi]);
     const ia = head.indexOf('A'), ih = head.indexOf('H_hor');
-    if (ia < 0 || ih < 0) throw new Error('PVGIS ufuk başlığında A / H_hor yok');
+    if (ia < 0 || ih < 0) throw new Error(t('PVGIS ufuk başlığında A / H_hor yok'));
     const pts = [];
     for (let k = hi + 1; k < lines.length; k++) {
       const c = splitLine(lines[k]);
@@ -131,12 +132,12 @@ export function parseHorizon(text, opts = {}) {
     if (!c.length || c.some((v) => !Number.isFinite(v))) continue; // başlık / açıklama satırı
     rows.push(c);
   }
-  if (!rows.length) throw new Error('Ufuk dosyasında sayısal veri yok');
+  if (!rows.length) throw new Error(t('Ufuk dosyasında sayısal veri yok'));
   const south = opts.convention === 'south';
   if (rows.every((r) => r.length === 1)) {
     // PVGIS kullanıcı dosyası: kuzeyden saat yönünde eşit aralık
     const n = rows.length, step = 360 / n;
-    return normalizeHorizon(rows.map((r, i) => [i * step, r[0]]), { source: 'pvgis-user', name: opts.name || 'Kullanıcı ufuk dosyası' });
+    return normalizeHorizon(rows.map((r, i) => [i * step, r[0]]), { source: 'pvgis-user', name: opts.name || t('Kullanıcı ufuk dosyası') });
   }
   return normalizeHorizon(rows.map((r) => [south ? r[0] + 180 : r[0], r[1]]), { source: 'csv', name: opts.name || 'Ufuk profili (CSV)' });
 }
@@ -150,7 +151,7 @@ export function manualHorizon(spec) {
   if (Array.isArray(spec)) return normalizeHorizon(spec);
   const pts = String(spec).split(/[;\n]|,(?=\s*-?\d+(?:[.,]\d+)?\s*[:=])/).map((p) => p.trim()).filter(Boolean).map((p) => {
     const m = /^(-?\d+(?:[.,]\d+)?)\s*[:=]\s*(-?\d+(?:[.,]\d+)?)$/.exec(p);
-    if (!m) throw new Error(`Ufuk noktası okunamadı: "${p}" (biçim: azimut:yükseklik)`);
+    if (!m) throw new Error(t('Ufuk noktası okunamadı: "{p}" (biçim: azimut:yükseklik)', { p }));
     return [num(m[1]), num(m[2])];
   });
   return normalizeHorizon(pts);

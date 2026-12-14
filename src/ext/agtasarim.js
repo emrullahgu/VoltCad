@@ -29,13 +29,14 @@ import { computeProject, KINDS } from '../panel.js';
 import { VD_REFS } from '../net/loadflow.js';
 import { describe, applyOps as opsApply } from '../ops.js';
 import * as CAT from './catalog.js';
+import { t } from '../i18n.js';
 
 const FAV_KEY = 'voltcad.agtasarim.fav';
 let fallback = null;
 
 // ---------------------------------------------------------------- kalıcılık
 registerXdataField({
-  key: 'agview', label: 'AGGORUNUM tek hat paftası işareti',
+  key: 'agview', label: t('AGGORUNUM tek hat paftası işareti'),
   get: (e) => (PAGE_MARK_RE.test(String(e?._vcnet ?? '')) ? e._vcnet : ''),
   set: (e, v) => { if (PAGE_MARK_RE.test(String(v ?? ''))) e._vcnet = v; },
 });
@@ -58,9 +59,9 @@ registerCommand(['AGBELGE', 'AĞBELGE', 'AGBELGECSV', 'AĞBELGECSV', 'NETDOCCSV'
 registerAction('agtasarim', () => guard(() => wizardDialog()));
 registerAction('aggorunum', () => guard(() => viewsDialog()));
 registerAction('agbelge', () => guard(() => docDialog()));
-registerMenuItem({ label: 'Ağ tasarım sihirbazı — AGTASARIM', kbd: 'AGTASARIM', run: () => getHost().editor.run('agtasarim') });
-registerMenuItem({ label: 'İşletme modu tek hat paftaları — AGGORUNUM', kbd: 'AGGORUNUM', run: () => getHost().editor.run('aggorunum') });
-registerExportItem({ label: 'Ağ belge listeleri (CSV / ZIP)…', kbd: 'AGBELGE', run: () => getHost().editor.run('agbelge') });
+registerMenuItem({ label: t('Ağ tasarım sihirbazı — AGTASARIM'), kbd: 'AGTASARIM', run: () => getHost().editor.run('agtasarim') });
+registerMenuItem({ label: t('İşletme modu tek hat paftaları — AGGORUNUM'), kbd: 'AGGORUNUM', run: () => getHost().editor.run('aggorunum') });
+registerExportItem({ label: t('Ağ belge listeleri (CSV / ZIP)…'), kbd: 'AGBELGE', run: () => getHost().editor.run('agbelge') });
 // LISP: (vc:netview-pages) → mevcut pafta anahtarları · (vc:netview "MOD") → üretilen nesne sayısı
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
@@ -134,7 +135,7 @@ export function generateViews(o = {}, { apply = false, M = null, doc = null } = 
   const model = M || currentNetModel();
   let modes = modesOf(model, { all: !!o.all });
   if (Array.isArray(o.modes) && o.modes.length) modes = modes.filter((m) => o.modes.includes(m.id));
-  if (!modes.length) return { ok: false, errors: [{ message: 'Seçilen işletme modu yok' }], pages: [] };
+  if (!modes.length) return { ok: false, errors: [{ message: t('Seçilen işletme modu yok') }], pages: [] };
   const ex = existingPages(d);
   const keys = new Set(modes.map((m) => pageKey(m.id)));
   // eski sürüm anahtarı (ASCII dışı → '_'): başka bir modla paylaşılmıyorsa o modun eski paftası sayılır
@@ -150,8 +151,8 @@ export function generateViews(o = {}, { apply = false, M = null, doc = null } = 
   const lf = views.includes('load') ? (id) => { try { return loadFlowResult({ mode: id }); } catch { return null; } } : null;
   const { ops, pages } = viewOps(model, { views, modes, at: o.at || freeOrigin(d, keys), unit: unitPerMm(), existing, lf, sc, hasLayer: (n) => !!d?.layers?.has?.(n), project: fileBase(H || {}) });
   let res;
-  if (apply && d === mdoc() && typeof getApi === 'function' && H?.doc === d) res = getApi().applyOps(ops, { label: `AGGORUNUM: ${pages.length} pafta`, cmd: 'AGGORUNUM' });
-  else res = applyOpsOn(d, ops, { dryRun: !apply, label: `AGGORUNUM: ${pages.length} pafta`, cmd: 'AGGORUNUM' });
+  if (apply && d === mdoc() && typeof getApi === 'function' && H?.doc === d) res = getApi().applyOps(ops, { label: t('AGGORUNUM: {pagesCount} pafta', { pagesCount: pages.length }), cmd: 'AGGORUNUM' });
+  else res = applyOpsOn(d, ops, { dryRun: !apply, label: t('AGGORUNUM: {pagesCount} pafta', { pagesCount: pages.length }), cmd: 'AGGORUNUM' });
   if (!res.ok) return { ok: false, errors: res.errors, pages };
   if (apply) { try { H?.renderLayers?.(); H?.renderer?.request?.(); } catch { /* yok say */ } }
   return { ok: true, dryRun: !apply, summary: res.summary, text: describe(res.summary), pages, added: res.summary.added.length, removed: existing.length };
@@ -176,26 +177,26 @@ async function viewsDialog() {
       try { pv = generateViews(opt, { M }); } catch (err) { pv = { ok: false, errors: [{ message: err.message }] }; }
       const ex = existingPages();
       body.replaceChildren(
-        h('h2', {}, 'İşletme modu tek hat paftaları (AGGORUNUM)'),
-        h('p', { class: 'muted', style: 'font-size:12px' }, 'Her işletme modu için aynı yerleşimde bir tek hat paftası: şalter durumları moddan (açık şalter yeşil, açık bıçak), enerjili hatlar besleyen kaynağın renginde, enerjisiz hatlar gri. Görünüm etiketleri ayrı katmanlardadır (LAYERSTATE ile seçilebilir).'),
-        h('div', { class: 'section-title' }, 'İşletme modları'),
-        h('div', {}, ...all.map((m) => h('label', { class: 'chk', style: 'display:block' }, h('input', { type: 'checkbox', checked: sel.has(m.id), onchange: (e) => { if (e.target.checked) sel.add(m.id); else sel.delete(m.id); render(); } }), ` ${m.name}${m.active === false ? ' (etkin değil)' : ''}${ex.has(pageKey(m.id)) ? ' — pafta var, yenilenir' : ''}`))),
-        h('div', { class: 'section-title' }, 'Görünümler (etiket katmanları)'),
+        h('h2', {}, t('İşletme modu tek hat paftaları (AGGORUNUM)')),
+        h('p', { class: 'muted', style: 'font-size:12px' }, t('Her işletme modu için aynı yerleşimde bir tek hat paftası: şalter durumları moddan (açık şalter yeşil, açık bıçak), enerjili hatlar besleyen kaynağın renginde, enerjisiz hatlar gri. Görünüm etiketleri ayrı katmanlardadır (LAYERSTATE ile seçilebilir).')),
+        h('div', { class: 'section-title' }, t('İşletme modları')),
+        h('div', {}, ...all.map((m) => h('label', { class: 'chk', style: 'display:block' }, h('input', { type: 'checkbox', checked: sel.has(m.id), onchange: (e) => { if (e.target.checked) sel.add(m.id); else sel.delete(m.id); render(); } }), ` ${m.name}${m.active === false ? t(' (etkin değil)') : ''}${ex.has(pageKey(m.id)) ? t(' — pafta var, yenilenir') : ''}`))),
+        h('div', { class: 'section-title' }, t('Görünümler (etiket katmanları)')),
         h('div', {}, ...VIEW_KEYS.map((k) => h('label', { class: 'chk', style: 'margin-right:12px' }, h('input', { type: 'checkbox', checked: views.has(k), onchange: (e) => { if (e.target.checked) views.add(k); else views.delete(k); render(); } }), ` ${VIEW_KINDS[k].label} (${VIEW_KINDS[k].layer})`))),
-        h('div', { class: 'section-title' }, 'Önizleme (applyOps dry-run)'),
-        pv.ok ? h('div', { style: 'font-size:12px' }, `${pv.pages.length} pafta (${pv.pages.map((p) => `${p.paper}${p.scale < 1 ? ' küçültülmüş' : ''}`).join(', ')}) · ${pv.text}${pv.removed ? ` · ${pv.removed} eski nesne silinir` : ''}`)
+        h('div', { class: 'section-title' }, t('Önizleme (applyOps dry-run)')),
+        pv.ok ? h('div', { style: 'font-size:12px' }, t('{length} pafta ({v}) · {text}{v2}', { length: pv.pages.length, v: pv.pages.map((p) => `${p.paper}${p.scale < 1 ? t(' küçültülmüş') : ''}`).join(', '), text: pv.text, v2: pv.removed ? t(' · {removed} eski nesne silinir', { removed: pv.removed }) : '' }))
           : h('div', { class: 'bad', style: 'font-size:12px' }, (pv.errors || []).map((e) => e.message).join('; ')),
-        ...(pv.ok ? pv.pages.map((p) => h('div', { class: 'muted', style: 'font-size:11px' }, `${p.name}: ${p.switches.filter((s) => s.state === 'open').map((s) => s.id).join(', ') || 'açık şalter yok'} açık · enerjisiz ${p.deenergized.length} düğüm`)) : []),
+        ...(pv.ok ? pv.pages.map((p) => h('div', { class: 'muted', style: 'font-size:11px' }, t('{name}: {v} açık · enerjisiz {length} düğüm', { name: p.name, v: p.switches.filter((s) => s.state === 'open').map((s) => s.id).join(', ') || t('açık şalter yok'), length: p.deenergized.length }))) : []),
         h('div', { class: 'actions' },
-          h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
           h('button', { class: 'btn primary', type: 'button', disabled: !pv.ok, onclick: () => {
             const r = generateViews(opt, { apply: true, M });
             if (!r.ok) { H.toast((r.errors || []).map((e) => e.message).join('; '), true); return; }
             st.views = { views: [...views], modes: [...sel], all: false }; persist();
-            H.toast(`AGGORUNUM: ${r.pages.length} pafta, ${r.added} nesne`);
+            H.toast(t('AGGORUNUM: {length} pafta, {added} nesne', { length: r.pages.length, added: r.added }));
             try { H.renderer?.zoomExtents?.(); } catch { /* yok say */ }
             resolve(r); close();
-          } }, 'Paftaları çiz')));
+          } }, t('Paftaları çiz'))));
     };
     render();
     f.append(body);
@@ -225,18 +226,18 @@ async function docDialog() {
   const save = (k) => H.saveBlob(`${base}_${k}.csv`, B[k], 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   return sized(H, 'min(640px, 96vw)', (f, resolve, close) => {
     f.append(
-      h('h2', {}, 'Ağ belge listeleri (AGBELGE)'),
-      h('p', { class: 'muted', style: 'font-size:12px' }, 'Sütunlar sabit şemadadır (docs/features/agtasarim.md "Belge CSV şeması"). İşletme modları raporu ISLETMEMODU, ayrıntılı kısa devre raporu KISADEVRE, vcnet / OpenDSS / pandapower / MATPOWER AGEXPORT komutlarındadır.'),
+      h('h2', {}, t('Ağ belge listeleri (AGBELGE)')),
+      h('p', { class: 'muted', style: 'font-size:12px' }, t('Sütunlar sabit şemadadır (docs/features/agtasarim.md "Belge CSV şeması"). İşletme modları raporu ISLETMEMODU, ayrıntılı kısa devre raporu KISADEVRE, vcnet / OpenDSS / pandapower / MATPOWER AGEXPORT komutlarındadır.')),
       h('table', { class: 'count-table' }, h('tbody', {}, ...DOC_CSV_KINDS.map((k) => h('tr', {},
-        h('td', {}, DOC_CSV_SCHEMA[k].title), h('td', { class: 'muted' }, B[k] ? `${B[k].split('\r\n').length - 1} satır` : k === 'shortcircuit' ? 'kısa devre sonucu yok (KISADEVRE)' : 'veri yok'),
+        h('td', {}, DOC_CSV_SCHEMA[k].title), h('td', { class: 'muted' }, B[k] ? t('{v} satır', { v: B[k].split('\r\n').length - 1 }) : k === 'shortcircuit' ? t('kısa devre sonucu yok (KISADEVRE)') : t('veri yok')),
         h('td', {}, h('button', { class: 'btn small', type: 'button', disabled: !B[k], onclick: () => save(k) }, 'CSV')))))),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           const files = {};
           for (const [k, v] of Object.entries(B)) files[`${k}.csv`] = strToU8(v);
           H.saveBlob(`${base}_ag_belgeleri.zip`, zipSync(files), 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
-        } }, 'Tümü (ZIP)')));
+        } }, t('Tümü (ZIP)'))));
   });
 }
 
@@ -263,11 +264,11 @@ export function applyWizard(W, { mode = 'replace', draw = true, dim = true } = {
   // proje geneli ayarlar: 'replace' yazar; 'append' mevcut panoları da etkileyeceğinden yalnız boşsa yazar (farklıysa uyarır)
   const setting = (cur, val, label) => {
     if (mode !== 'append' || cur == null || cur === '') return val;
-    if (cur !== val) warnings.push(`${label} mevcut projede "${cur}" — korunur (sihirbazda "${val}")`);
+    if (cur !== val) warnings.push(t('{label} mevcut projede "{cur}" — korunur (sihirbazda "{val}")', { label, cur, val }));
     return cur;
   };
-  ext.loadflow = { ...(ext.loadflow || {}), vdRef: setting(ext.loadflow?.vdRef, B.lf.vdRef, 'ΔU referansı') };
-  ext.dimension = { ...(ext.dimension || {}), dim: { ...(ext.dimension?.dim || {}), normProfile: setting(ext.dimension?.dim?.normProfile, B.dim.normProfile, 'Norm profili') } };
+  ext.loadflow = { ...(ext.loadflow || {}), vdRef: setting(ext.loadflow?.vdRef, B.lf.vdRef, t('ΔU referansı')) };
+  ext.dimension = { ...(ext.dimension || {}), dim: { ...(ext.dimension?.dim || {}), normProfile: setting(ext.dimension?.dim?.normProfile, B.dim.normProfile, t('Norm profili')) } };
   ext[WIZ_KEY] = { ...(ext[WIZ_KEY] || {}), wizard: normalizeWizard(W) };
   const after = { list: m.project.list, source: m.project.source, ext, net: m.net };
   const put = (s) => {
@@ -279,7 +280,7 @@ export function applyWizard(W, { mode = 'replace', draw = true, dim = true } = {
   };
   put(after);
   const active = H.doc || d;
-  active?.commit?.(`AGTASARIM: ${m.added.length} pano`, [], { undo: () => put(before), redo: () => put(after), journal: { cmd: 'AGTASARIM' } });
+  active?.commit?.(t('AGTASARIM: {length} pano', { length: m.added.length }), [], { undo: () => put(before), redo: () => put(after), journal: { cmd: 'AGTASARIM' } });
   let drawn = null;
   if (draw) drawn = generateViews({ views: B.W.settings.views, all: false }, { apply: true });
   return { added: m.added, warnings, drawn };
@@ -292,20 +293,20 @@ export function appendNotes(W) {
     const B = buildWizardProject(W);
     const cl = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
     const m = mergeBuild({ list: [], source: cl(P.source) }, cl(mdoc()?.net ?? null), B, { mode: 'append' });
-    const out = m.errors.filter((t) => !/kaynak kimliği/.test(t));
+    const out = m.errors.filter((tv) => !/kaynak kimliği/.test(tv));
     const lf = P.ext?.loadflow?.vdRef, np = P.ext?.dimension?.dim?.normProfile;
-    if (lf && lf !== B.lf.vdRef) out.push(`ΔU referansı mevcut projede "${lf}" — korunur`);
-    if (np && np !== B.dim.normProfile) out.push(`Norm profili mevcut projede "${np}" — korunur`);
+    if (lf && lf !== B.lf.vdRef) out.push(t('ΔU referansı mevcut projede "{lf}" — korunur', { lf }));
+    if (np && np !== B.dim.normProfile) out.push(t('Norm profili mevcut projede "{np}" — korunur', { np }));
     return out;
   } catch { return []; }
 }
 
 const STEP_HELP = {
-  source: 'Kaynak verileri KULLANICI verisidir: S"kQ dağıtım şirketinden, trafo Sr / uk / Pk etiketten. RQ/XQ = 0,1 ve S"kQ min boşsa en küçük akımlar S"kQ max ile hesaplanır. Sistem tipi IEC 60364-1 312.2; çok kaynaklı TN-S’de tek CEP ve 4 kutuplu giriş şalterleri (IEC 60364-4-44 444.4.6 / 444.4.7) kendiliğinden kurulur.',
-  main: 'Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (vfdload) sayılır.',
-  feeders: 'Tali panolar: üst pano (boşsa ana pano), besleme kablosu ve devreler. Kesitler BOYUTLANDIR adımında seçilir (yalnız artırma).',
-  dimension: 'BOYUTLANDIR: dört ölçüt (aşırı yük, I²t, otomatik kesme, gerilim düşümü) ve işletme modları zarfıyla kısa devre — mevcut motor (src/net/dimension.js). Sonuç sihirbaz kopyasına uygulanır; projeye "Uygula" ile yazılır.',
-  report: 'Rapor: kısa devre, BOYUTLANDIR, arıza simülasyonu (ARIZASIM), VFD yükleri (SURUCUYUK), bara kanalı (BARAKANALI) ve dengesiz akış (DENGESIZAKIS) özetleri. Uygula: proje + ağ verisi tek geri alma adımı, paftalar ayrı adım.',
+  source: t('Kaynak verileri KULLANICI verisidir: S"kQ dağıtım şirketinden, trafo Sr / uk / Pk etiketten. RQ/XQ = 0,1 ve S"kQ min boşsa en küçük akımlar S"kQ max ile hesaplanır. Sistem tipi IEC 60364-1 312.2; çok kaynaklı TN-S’de tek CEP ve 4 kutuplu giriş şalterleri (IEC 60364-4-44 444.4.6 / 444.4.7) kendiliğinden kurulur.'),
+  main: t('Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (vfdload) sayılır.'),
+  feeders: t('Tali panolar: üst pano (boşsa ana pano), besleme kablosu ve devreler. Kesitler BOYUTLANDIR adımında seçilir (yalnız artırma).'),
+  dimension: t('BOYUTLANDIR: dört ölçüt (aşırı yük, I²t, otomatik kesme, gerilim düşümü) ve işletme modları zarfıyla kısa devre — mevcut motor (src/net/dimension.js). Sonuç sihirbaz kopyasına uygulanır; projeye "Uygula" ile yazılır.'),
+  report: t('Rapor: kısa devre, BOYUTLANDIR, arıza simülasyonu (ARIZASIM), VFD yükleri (SURUCUYUK), bara kanalı (BARAKANALI) ve dengesiz akış (DENGESIZAKIS) özetleri. Uygula: proje + ağ verisi tek geri alma adımı, paftalar ayrı adım.'),
 };
 
 async function wizardDialog() {
@@ -328,18 +329,18 @@ async function wizardDialog() {
 
     const circuitsTable = (arr, onEdit) => h('div', {},
       h('table', { class: 'count-table', style: 'font-size:11px' },
-        h('thead', {}, h('tr', {}, ...['No', 'Açıklama', 'Tür', 'Faz', 'P kW', 'cos φ', 'L m', 'S mm²', 'VFD', ''].map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, ...[t('No'), t('Açıklama'), t('Tür'), t('Faz'), 'P kW', 'cos φ', 'L m', 'S mm²', 'VFD', ''].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...arr.map((c, i) => h('tr', {},
           td(txtIn(c.no, (v) => onEdit((a) => { a[i].no = v; }), '36px')),
           td(txtIn(c.desc, (v) => onEdit((a) => { a[i].desc = v; }), '150px')),
           td(sel(c.kind, Object.entries(KINDS), (v) => onEdit((a) => { a[i].kind = v; if (v === 'motor') a[i].phase = '3F'; }))),
-          td(sel(c.phase, [['auto', 'otomatik'], ['L1', 'L1'], ['L2', 'L2'], ['L3', 'L3'], ['3F', '3F']], (v) => onEdit((a) => { a[i].phase = v; }))),
+          td(sel(c.phase, [['auto', t('otomatik')], ['L1', 'L1'], ['L2', 'L2'], ['L3', 'L3'], ['3F', '3F']], (v) => onEdit((a) => { a[i].phase = v; }))),
           td(numIn(c.P, (v) => onEdit((a) => { a[i].P = v; }), '56px')),
           td(numIn(c.cos, (v) => onEdit((a) => { a[i].cos = v; }), '48px')),
           td(numIn(c.L, (v) => onEdit((a) => { a[i].L = v; }), '52px')),
           td(numIn(c.S, (v) => onEdit((a) => { a[i].S = v; }), '48px')),
-          td(h('input', { type: 'checkbox', checked: c.start === 'VFD', disabled: c.kind !== 'motor', title: 'Kalkış yöntemi VFD (sürücülü yük)', onchange: (e) => onEdit((a) => { if (e.target.checked) a[i].start = 'VFD'; else delete a[i].start; }) })),
-          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => onEdit((a) => { a.splice(i, 1); }) }, 'Sil')))))),
+          td(h('input', { type: 'checkbox', checked: c.start === 'VFD', disabled: c.kind !== 'motor', title: t('Kalkış yöntemi VFD (sürücülü yük)'), onchange: (e) => onEdit((a) => { if (e.target.checked) a[i].start = 'VFD'; else delete a[i].start; }) })),
+          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => onEdit((a) => { a.splice(i, 1); }) }, t('Sil'))))))),
       h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px' },
         ...Object.entries(KINDS).map(([k, l]) => h('button', { class: 'btn small', type: 'button', onclick: () => onEdit((a) => { a.push({ no: nextCircuitNo(a), desc: l, kind: k, phase: CIRCUIT_DEFAULTS[k].phase, P: k === 'motor' ? 5.5 : k === 'aydinlatma' ? 1 : 2, L: 25 }); }) }, `+ ${l}`))));
 
@@ -349,27 +350,27 @@ async function wizardDialog() {
         const s = W.source, b = W.backup;
         const panelNames = [W.main.name, ...W.feeders.map((x) => x.name)];
         return h('table', { class: 'count-table' }, h('tbody', {},
-          row('Kaynak türü', sel(s.kind, Object.entries(WIZ_SOURCE_KINDS), (v) => set((w) => { setSourceKind(w, v); }))),
-          s.kind !== 'trafo' ? row('S"kQ max / min (MVA) · RQ/XQ', numIn(s.SkQmax, (v) => set((w) => { w.source.SkQmax = v; })), ' ', numIn(s.SkQmin, (v) => set((w) => { w.source.SkQmin = v; }), '70px', { placeholder: 'max' }), ' ', numIn(s.RX, (v) => set((w) => { w.source.RX = v; }), '56px')) : row('OG şebekesi', h('span', { class: 'muted' }, 'sonsuz kabul (S"kQ yok)')),
-          s.kind !== 'grid' ? row('Trafo Sr (kVA) · uk (%) · Pk (kW)', numIn(s.Sr, (v) => set((w) => { w.source.Sr = v; })), ' ', numIn(s.uk, (v) => set((w) => { w.source.uk = v; }), '56px'), ' ', numIn(s.Pk, (v) => set((w) => { w.source.Pk = v; }), '56px', { placeholder: 'yok' })) : null,
-          row('AG gerilimi Ur (V)', numIn(s.Ur, (v) => set((w) => { w.source.Ur = v; }))),
-          row('Sistem tipi (IEC 60364-1 312.2)', sel(s.earthing, EARTHING.map((e) => [e, e]), (v) => set((w) => { w.source.earthing = v; }))),
-          row('ΔU referansı (YUKAKISI)', sel(W.settings.vdRef, Object.entries(VD_REFS), (v) => set((w) => { w.settings.vdRef = v; }))),
-          row('Norm profili (gerilim düşümü sınırları)', sel(W.settings.normProfile, [['TR-ETTY', 'TR — İç Tesisler Yönetmeliği (pano sınırları)'], ['IEC', 'IEC 60364-5-52 Ek G']], (v) => set((w) => { w.settings.normProfile = v; }))),
-          row('Yedek kaynak', h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: b.on, onchange: (e) => set((w) => { w.backup.on = e.target.checked; }) }), ' var'), ' ',
+          row(t('Kaynak türü'), sel(s.kind, Object.entries(WIZ_SOURCE_KINDS), (v) => set((w) => { setSourceKind(w, v); }))),
+          s.kind !== 'trafo' ? row(t('S"kQ max / min (MVA) · RQ/XQ'), numIn(s.SkQmax, (v) => set((w) => { w.source.SkQmax = v; })), ' ', numIn(s.SkQmin, (v) => set((w) => { w.source.SkQmin = v; }), '70px', { placeholder: 'max' }), ' ', numIn(s.RX, (v) => set((w) => { w.source.RX = v; }), '56px')) : row(t('OG şebekesi'), h('span', { class: 'muted' }, t('sonsuz kabul (S"kQ yok)'))),
+          s.kind !== 'grid' ? row(t('Trafo Sr (kVA) · uk (%) · Pk (kW)'), numIn(s.Sr, (v) => set((w) => { w.source.Sr = v; })), ' ', numIn(s.uk, (v) => set((w) => { w.source.uk = v; }), '56px'), ' ', numIn(s.Pk, (v) => set((w) => { w.source.Pk = v; }), '56px', { placeholder: t('yok') })) : null,
+          row(t('AG gerilimi Ur (V)'), numIn(s.Ur, (v) => set((w) => { w.source.Ur = v; }))),
+          row(t('Sistem tipi (IEC 60364-1 312.2)'), sel(s.earthing, EARTHING.map((e) => [e, e]), (v) => set((w) => { w.source.earthing = v; }))),
+          row(t('ΔU referansı (YUKAKISI)'), sel(W.settings.vdRef, Object.entries(VD_REFS), (v) => set((w) => { w.settings.vdRef = v; }))),
+          row(t('Norm profili (gerilim düşümü sınırları)'), sel(W.settings.normProfile, [['TR-ETTY', t('TR — İç Tesisler Yönetmeliği (pano sınırları)')], ['IEC', 'IEC 60364-5-52 Ek G']], (v) => set((w) => { w.settings.normProfile = v; }))),
+          row(t('Yedek kaynak'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: b.on, onchange: (e) => set((w) => { w.backup.on = e.target.checked; }) }), t(' var')), ' ',
             sel(b.kind, Object.entries(WIZ_BACKUP_KINDS), (v) => set((w) => { w.backup.kind = v; }), { disabled: !b.on }), ' ', txtIn(b.name, (v) => set((w) => { w.backup.name = v; }), '60px'),
             ' Sr ', numIn(b.Sr, (v) => set((w) => { w.backup.Sr = v; }), '60px', { disabled: !b.on }),
             b.kind === 'gen' ? h('span', {}, ' x"d % ', numIn(b.xd2, (v) => set((w) => { w.backup.xd2 = v; }), '48px', { disabled: !b.on }), ' cos φr ', numIn(b.cosr, (v) => set((w) => { w.backup.cosr = v; }), '48px', { disabled: !b.on }))
-              : h('span', {}, ' Ik sınırı ×Ir ', numIn(b.Ilimit, (v) => set((w) => { w.backup.Ilimit = v; }), '48px', { disabled: !b.on })),
-            ' bara ', sel(b.bus, [['', `(${W.main.name})`], ...panelNames.map((n) => [n, n])], (v) => set((w) => { w.backup.bus = v; }), { disabled: !b.on }))));
+              : h('span', {}, t(' Ik sınırı ×Ir '), numIn(b.Ilimit, (v) => set((w) => { w.backup.Ilimit = v; }), '48px', { disabled: !b.on })),
+            t(' bara '), sel(b.bus, [['', `(${W.main.name})`], ...panelNames.map((n) => [n, n])], (v) => set((w) => { w.backup.bus = v; }), { disabled: !b.on }))));
       },
       main: () => {
         const m = W.main;
         return h('div', {},
           h('table', { class: 'count-table' }, h('tbody', {},
-            row('Pano adı · Un (V) · ks', txtIn(m.name, (v) => set((w) => { w.main.name = v; }), '90px'), ' ', numIn(m.U, (v) => set((w) => { w.main.U = v; }), '60px'), ' ', numIn(m.ks, (v) => set((w) => { w.main.ks = v; }), '50px')),
-            row('Kaynak → ana pano hattı', txtIn(m.feeder.cable, (v) => set((w) => { w.main.feeder.cable = v; }), '140px'), ' L ', numIn(m.feeder.L, (v) => set((w) => { w.main.feeder.L = v; }), '56px'), ' m · S ', numIn(m.feeder.S, (v) => set((w) => { w.main.feeder.S = v; }), '56px'), ' mm² · n ', numIn(m.feeder.n, (v) => set((w) => { w.main.feeder.n = v; }), '40px')))),
-          h('div', { class: 'section-title' }, `${m.name} devreleri`),
+            row(t('Pano adı · Un (V) · ks'), txtIn(m.name, (v) => set((w) => { w.main.name = v; }), '90px'), ' ', numIn(m.U, (v) => set((w) => { w.main.U = v; }), '60px'), ' ', numIn(m.ks, (v) => set((w) => { w.main.ks = v; }), '50px')),
+            row(t('Kaynak → ana pano hattı'), txtIn(m.feeder.cable, (v) => set((w) => { w.main.feeder.cable = v; }), '140px'), ' L ', numIn(m.feeder.L, (v) => set((w) => { w.main.feeder.L = v; }), '56px'), ' m · S ', numIn(m.feeder.S, (v) => set((w) => { w.main.feeder.S = v; }), '56px'), ' mm² · n ', numIn(m.feeder.n, (v) => set((w) => { w.main.feeder.n = v; }), '40px')))),
+          h('div', { class: 'section-title' }, t('{name} devreleri', { name: m.name })),
           circuitsTable(m.circuits, (fn) => set((w) => { fn(w.main.circuits); })));
       },
       feeders: () => {
@@ -377,21 +378,21 @@ async function wizardDialog() {
         return h('div', {},
           ...W.feeders.map((p, i) => h('div', { style: 'border:1px solid var(--line,#444);padding:6px;margin-bottom:6px' },
             h('table', { class: 'count-table' }, h('tbody', {},
-              row('Tali pano · üst pano · ks', txtIn(p.name, (v) => set((w) => { w.feeders[i].name = v; }), '90px'), ' ← ', sel(p.parent, [['', `(${W.main.name})`], ...names.filter((n) => n !== p.name).map((n) => [n, n])], (v) => set((w) => { w.feeders[i].parent = v; })), ' ', numIn(p.ks, (v) => set((w) => { w.feeders[i].ks = v; }), '50px'),
-                ' ', h('button', { class: 'btn small danger', type: 'button', onclick: () => set((w) => { w.feeders.splice(i, 1); }) }, 'Panoyu sil')),
-              row('Besleme hattı', txtIn(p.feeder.cable, (v) => set((w) => { w.feeders[i].feeder.cable = v; }), '120px'), ' L ', numIn(p.feeder.L, (v) => set((w) => { w.feeders[i].feeder.L = v; }), '56px'), ' m · S ', numIn(p.feeder.S, (v) => set((w) => { w.feeders[i].feeder.S = v; }), '56px'), ' mm²'))),
+              row(t('Tali pano · üst pano · ks'), txtIn(p.name, (v) => set((w) => { w.feeders[i].name = v; }), '90px'), ' ← ', sel(p.parent, [['', `(${W.main.name})`], ...names.filter((n) => n !== p.name).map((n) => [n, n])], (v) => set((w) => { w.feeders[i].parent = v; })), ' ', numIn(p.ks, (v) => set((w) => { w.feeders[i].ks = v; }), '50px'),
+                ' ', h('button', { class: 'btn small danger', type: 'button', onclick: () => set((w) => { w.feeders.splice(i, 1); }) }, t('Panoyu sil'))),
+              row(t('Besleme hattı'), txtIn(p.feeder.cable, (v) => set((w) => { w.feeders[i].feeder.cable = v; }), '120px'), ' L ', numIn(p.feeder.L, (v) => set((w) => { w.feeders[i].feeder.L = v; }), '56px'), ' m · S ', numIn(p.feeder.S, (v) => set((w) => { w.feeders[i].feeder.S = v; }), '56px'), ' mm²'))),
             circuitsTable(p.circuits, (fn) => set((w) => { fn(w.feeders[i].circuits); })))),
-          h('button', { class: 'btn small', type: 'button', onclick: () => set((w) => { let k = w.feeders.length + 1; while (names.includes(`TP-${k}`)) k++; w.feeders.push({ name: `TP-${k}`, parent: '', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 30, S: 16 }, circuits: [] }); }) }, '+ Tali pano'));
+          h('button', { class: 'btn small', type: 'button', onclick: () => set((w) => { let k = w.feeders.length + 1; while (names.includes(`TP-${k}`)) k++; w.feeders.push({ name: `TP-${k}`, parent: '', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 30, S: 16 }, circuits: [] }); }) }, t('+ Tali pano')));
       },
       dimension: () => {
         if (!dimRes) { try { dimRes = wizardDimension(buildWizardProject(W), { catalog }); } catch (err) { dimRes = { error: err.message }; } }
         if (dimRes.error) return h('div', { class: 'bad' }, dimRes.error);
         const R = dimRes.R;
         return h('div', {},
-          h('p', {}, `${R.counts.rows} satır · ${R.counts.changed} değişiklik · ${R.counts.bad} yetersiz · ${R.counts.unchecked} denetlenemedi · ${R.iterations} yineleme${R.converged ? '' : ' (kararsız)'}`),
-          h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: W.settings.applyDimension, onchange: (e) => { W.settings.applyDimension = e.target.checked; report = null; render(); } }), ' Sonucu projeye uygula'),
+          h('p', {}, t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}', { rows: R.counts.rows, changed: R.counts.changed, bad: R.counts.bad, unchecked: R.counts.unchecked, iterations: R.iterations, v: R.converged ? '' : t(' (kararsız)') })),
+          h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: W.settings.applyDimension, onchange: (e) => { W.settings.applyDimension = e.target.checked; report = null; render(); } }), t(' Sonucu projeye uygula')),
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
-            h('thead', {}, h('tr', {}, ...['Pano', 'Devre', 'Ib A', 'In A', 'Kesit önce', 'Kesit sonra', 'Belirleyici', 'Durum'].map((x) => h('th', {}, x)))),
+            h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...R.rows.map((r) => h('tr', {}, td(r.pano), td(r.no), td(f2(r.Ib, 1)), td(r.In ?? '—'),
               td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'denetlenemedi' }[r.status] || r.status)))))));
       },
@@ -406,12 +407,12 @@ async function wizardDialog() {
         if (report.error) return h('div', { class: 'bad' }, report.error);
         return h('div', {},
           h('ul', { style: 'font-size:12px' }, ...reportLines(report).map((l) => h('li', {}, l))),
-          ...(mergeMode === 'append' ? appendNotes(W).map((t) => h('div', { class: 'bad', style: 'font-size:11px' }, `⚠ ${t}`)) : []),
+          ...(mergeMode === 'append' ? appendNotes(W).map((tv) => h('div', { class: 'bad', style: 'font-size:11px' }, `⚠ ${tv}`)) : []),
           h('table', { class: 'count-table' }, h('tbody', {},
-            row('Projeye yazım', sel(mergeMode, [['replace', 'Projeyi değiştir (mevcut panolar silinir)'], ['append', 'Mevcut projeye ekle']], (v) => { mergeMode = v; render(); })),
-            row('Mod paftaları', h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: draw, onchange: (e) => { draw = e.target.checked; render(); } }), ' çiz'), ' ',
+            row(t('Projeye yazım'), sel(mergeMode, [['replace', t('Projeyi değiştir (mevcut panolar silinir)')], ['append', t('Mevcut projeye ekle')]], (v) => { mergeMode = v; render(); })),
+            row(t('Mod paftaları'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: draw, onchange: (e) => { draw = e.target.checked; render(); } }), t(' çiz')), ' ',
               ...VIEW_KEYS.map((k) => h('label', { class: 'chk', style: 'margin-left:8px' }, h('input', { type: 'checkbox', checked: W.settings.views.includes(k), onchange: (e) => { const s = new Set(W.settings.views); if (e.target.checked) s.add(k); else s.delete(k); W.settings.views = [...s]; render(); } }), ` ${VIEW_KINDS[k].label}`))))),
-          h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_agtasarim_rapor.csv`, reportCsv(report), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'Rapor CSV'));
+          h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_agtasarim_rapor.csv`, reportCsv(report), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('Rapor CSV')));
       },
     };
 
@@ -423,47 +424,47 @@ async function wizardDialog() {
         const A = analyze(M);
         const nC = B.project.list.reduce((s, p) => s + p.circuits.length, 0);
         const ops = viewOps(M, { views: W.settings.views, modes: A.modes, at: { x: 0, y: 0 }, unit: unitPerMm(), hasLayer: (n) => !!H.doc?.layers?.has?.(n) });
-        const dr = applyOpsOn(H.doc, ops.ops, { dryRun: true, label: 'AGTASARIM önizleme' });
+        const dr = applyOpsOn(H.doc, ops.ops, { dryRun: true, label: t('AGTASARIM önizleme') });
         const iss = B.issues.map((i) => `${i.severity === 'error' ? '✖' : '⚠'} ${i.text}`);
         return h('div', { class: 'muted', style: 'font-size:11px;border-top:1px solid var(--line,#444);margin-top:6px;padding-top:4px' },
-          `Önizleme: ${B.project.list.length} pano, ${nC} devre, ${M.sources.length} kaynak, ${A.modes.length} işletme modu · bulgular ${A.counts.error} hata / ${A.counts.warn} uyarı · tek hat (dry-run): ${dr.ok ? `${ops.pages.length} pafta, ${describe(dr.summary)}` : (dr.errors || []).map((e) => e.message).join('; ')}`,
-          ...iss.map((t) => h('div', { class: 'bad' }, t)));
-      } catch (err) { return h('div', { class: 'bad', style: 'font-size:11px' }, `Önizleme: ${err.message}`); }
+          t('Önizleme: {length} pano, {nC} devre, {length2} kaynak, {length3} işletme modu · bulgular {error} hata / {warn} uyarı · tek hat (dry-run): {v}', { length: B.project.list.length, nC, length2: M.sources.length, length3: A.modes.length, error: A.counts.error, warn: A.counts.warn, v: dr.ok ? t('{length} pafta, {summary}', { length: ops.pages.length, summary: describe(dr.summary) }) : (dr.errors || []).map((e) => e.message).join('; ') }),
+          ...iss.map((tv) => h('div', { class: 'bad' }, tv)));
+      } catch (err) { return h('div', { class: 'bad', style: 'font-size:11px' }, t('Önizleme: {message}', { message: err.message })); }
     };
 
     const favs = () => loadFavs();
     function render() {
       const idx = WIZ_STEPS.findIndex((s) => s.key === step);
       body.replaceChildren(
-        h('h2', {}, 'Ağ tasarım sihirbazı (AGTASARIM)'),
+        h('h2', {}, t('Ağ tasarım sihirbazı (AGTASARIM)')),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 6px;flex-wrap:wrap' },
           ...WIZ_STEPS.map((s, i) => h('button', { class: 'btn small' + (s.key === step ? ' primary' : ''), type: 'button', onclick: () => { step = s.key; render(); } }, `${i + 1}. ${s.label}`)),
           h('span', { style: 'flex:1' }),
-          sel('', [['', 'Şablon…'], ['__sample', WIZ_SAMPLE.name], ...favs().map((x) => [x.name, `★ ${x.name}`])], (v) => {
+          sel('', [['', t('Şablon…')], ['__sample', WIZ_SAMPLE.name], ...favs().map((x) => [x.name, `★ ${x.name}`])], (v) => {
             if (!v) return;
             W = normalizeWizard(v === '__sample' ? WIZ_SAMPLE : favs().find((x) => x.name === v)?.data);
             dimRes = null; report = null; render();
           }),
-          h('button', { class: 'btn small', type: 'button', title: 'Geçerli girdiyi favori şablon olarak sakla (bu tarayıcıda)', onclick: async () => {
-            const name = typeof prompt === 'function' ? prompt('Favori şablon adı', W.main.name) : W.main.name;
+          h('button', { class: 'btn small', type: 'button', title: t('Geçerli girdiyi favori şablon olarak sakla (bu tarayıcıda)'), onclick: async () => {
+            const name = typeof prompt === 'function' ? prompt(t('Favori şablon adı'), W.main.name) : W.main.name;
             if (!name) return;
             saveFavs([...favs().filter((x) => x.name !== name), { name, data: W }]); render();
-          } }, '★ Kaydet')),
+          } }, t('★ Kaydet'))),
         h('p', { class: 'muted', style: 'font-size:11px;margin:0 0 6px' }, STEP_HELP[step]),
         h('div', { style: 'max-height:56vh;overflow:auto' }, views[step]()),
         preview(),
         h('div', { class: 'actions' },
-          h('button', { class: 'btn', type: 'button', onclick: () => { st.wizard = W; persist(); resolve(null); close(); } }, 'Kapat'),
-          h('button', { class: 'btn', type: 'button', disabled: idx <= 0, onclick: () => { step = WIZ_STEPS[idx - 1].key; render(); } }, '‹ Geri'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { st.wizard = W; persist(); resolve(null); close(); } }, t('Kapat')),
+          h('button', { class: 'btn', type: 'button', disabled: idx <= 0, onclick: () => { step = WIZ_STEPS[idx - 1].key; render(); } }, t('‹ Geri')),
           idx < WIZ_STEPS.length - 1
-            ? h('button', { class: 'btn primary', type: 'button', onclick: () => { step = WIZ_STEPS[idx + 1].key; render(); } }, 'İleri ›')
+            ? h('button', { class: 'btn primary', type: 'button', onclick: () => { step = WIZ_STEPS[idx + 1].key; render(); } }, t('İleri ›'))
             : h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-              const ok = await H.confirm?.('AGTASARIM', mergeMode === 'replace' ? 'Pano projesi ve ağ verisi sihirbazdakiyle DEĞİŞTİRİLECEK (geri alınabilir). Devam edilsin mi?' : 'Sihirbazdaki panolar mevcut projeye eklenecek. Devam edilsin mi?', 'Uygula') ?? true;
+              const ok = await H.confirm?.('AGTASARIM', mergeMode === 'replace' ? t('Pano projesi ve ağ verisi sihirbazdakiyle DEĞİŞTİRİLECEK (geri alınabilir). Devam edilsin mi?') : t('Sihirbazdaki panolar mevcut projeye eklenecek. Devam edilsin mi?'), 'Uygula') ?? true;
               if (!ok) return;
               try {
                 st.wizard = W;
                 const r = applyWizard(W, { mode: mergeMode, draw });
-                H.toast(`AGTASARIM: ${r.added.length} pano yazıldı${r.drawn?.ok ? `, ${r.drawn.pages.length} mod paftası` : ''}${r.warnings.length ? ` — ${r.warnings.join('; ')}` : ''}`);
+                H.toast(t('AGTASARIM: {length} pano yazıldı{v}{v2}', { length: r.added.length, v: r.drawn?.ok ? t(', {length} mod paftası', { length: r.drawn.pages.length }) : '', v2: r.warnings.length ? ` — ${r.warnings.join('; ')}` : '' }));
                 try { H.renderer?.zoomExtents?.(); } catch { /* yok say */ }
                 resolve(r); close();
               } catch (err) { H.toast(`AGTASARIM: ${err.message}`, true); }

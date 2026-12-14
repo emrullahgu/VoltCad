@@ -22,6 +22,7 @@ import { flattenBulgeLoop } from '../kernel3d/profile.js';
 import { decodeMesh, xfMesh } from '../kernel3d/mesh.js';
 import { ROOM_DEFAULTS } from '../light/room.js';
 import { IFC_CLASSES, predefinedOf } from './psets.js';
+import { t, tn, tOut, parseNum } from '../i18n.js'; // uyarılar arayüz (t); IFC'ye yazılan ad / açıklama / kaynak çıktı dili (tOut)
 
 /** Montaj yükseklikleri (m, kat döşemesinden; PROJE KABULÜ — ayarlardan değiştirilir) */
 export const DEFAULT_HEIGHTS = Object.freeze({ light: 2.8, outlet: 0.4, switch: 1.1, board: 1.5, cable: 2.9, tray: 3.0, sensor: 2.9, meter: 1.5, junction: 2.9, camera: 2.6, other: 1.0 });
@@ -81,7 +82,7 @@ export function parseBlockMap(text, warnings = []) {
     if (!s || s.startsWith('#')) return;
     const m = /^(.+?)\s*[=:]\s*(Ifc[A-Za-z]+)(?:\s*[:.]\s*([A-Z_]+))?$/i.exec(s);
     const cls = m && Object.keys(IFC_CLASSES).find((c) => c.toLowerCase() === m[2].toLowerCase());
-    if (!m || !cls) { warnings.push(`Blok eşlemesi ${i + 1}. satır anlaşılmadı: "${s}"`); return; }
+    if (!m || !cls) { warnings.push(t('Blok eşlemesi {n}. satır anlaşılmadı: "{text}"', { n: i + 1, text: s })); return; }
     out[m[1].trim().toUpperCase()] = { cls, pre: predefinedOf(cls, m[3] || 'NOTDEFINED') };
   });
   return out;
@@ -234,8 +235,8 @@ export function collectExport(doc, o = {}) {
       const z0 = anchor === 'top' ? -dz : anchor === 'center' ? -dz / 2 : 0;
       const pano = getAttr(e, 'PANO') || null, devre = getAttr(e, 'DEVRE') || null;
       const guc = getAttr(e, 'GUC');
-      const gucN = guc == null ? '' : String(guc).trim().replace(',', '.');
-      const powerW = finite(gucN) ? +gucN : null;
+      const gucN = guc == null ? NaN : parseNum(String(guc).trim(), { lang: 'tr' }); // çizim verisi: dil bağımsız okunur (1,5 = 1.5)
+      const powerW = Number.isFinite(gucN) ? gucN : null;
       const circuit = pano && devre && map.kind !== 'board' ? `${pano}/${devre}` : null;
       const dt = getTag(e, 'DT') || null;
       const label = info?.label || bn || e.name;
@@ -258,8 +259,8 @@ export function collectExport(doc, o = {}) {
           it.p.ratedVoltage = +pn.U || 400; it.p.ratedCurrent = +pn.mainIn > 0 ? +pn.mainIn : r?.main || null; it.p.poles = 3; it.p.icn = +pn.Icn || null;
           it.p.catalogId = it.p.catalogId || pn.mainCatalogId || null;
         }
-        if (pano && !boards.has(pano)) boards.set(pano, it); else if (pano) warnings.push(`"${pano}" adlı birden çok pano sembolü var — cetvel ilkine bağlandı`);
-        else warnings.push(`Pano sembolünde PANO özniteliği yok (${label}) — koruma cihazları bağlanamaz`);
+        if (pano && !boards.has(pano)) boards.set(pano, it); else if (pano) warnings.push(t('"{name}" adlı birden çok pano sembolü var — cetvel ilkine bağlandı', { name: pano }));
+        else warnings.push(t('Pano sembolünde PANO özniteliği yok ({label}) — koruma cihazları bağlanamaz', { label }));
       }
       items.push(it);
     }
@@ -281,20 +282,20 @@ export function collectExport(doc, o = {}) {
       if (!board && inc.unplacedPanels && inc.devices) {
         const r = results.get(pn.name);
         board = {
-          key: `panel:${pn.name}`, uid: null, cls: 'IfcElectricDistributionBoard', pre: pn.parent ? 'DISTRIBUTIONBOARD' : 'SWITCHBOARD', name: pn.name, desc: 'Pano (planda sembolü yok)',
-          typeKey: `IfcElectricDistributionBoard|${pn.parent ? 'DISTRIBUTIONBOARD' : 'SWITCHBOARD'}|cetvel`, typeName: 'Pano', at: [0, 0, H.board], rot: 0, body: null,
-          p: { source: 'VoltCAD pano cetveli', panel: pn.name, ratedVoltage: +pn.U || 400, ratedCurrent: +pn.mainIn > 0 ? +pn.mainIn : r?.main || null, poles: 3, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null, reference: pn.mainCatalogId || null },
+          key: `panel:${pn.name}`, uid: null, cls: 'IfcElectricDistributionBoard', pre: pn.parent ? 'DISTRIBUTIONBOARD' : 'SWITCHBOARD', name: pn.name, desc: tOut('Pano (planda sembolü yok)'),
+          typeKey: `IfcElectricDistributionBoard|${pn.parent ? 'DISTRIBUTIONBOARD' : 'SWITCHBOARD'}|cetvel`, typeName: tOut('Pano'), at: [0, 0, H.board], rot: 0, body: null,
+          p: { source: tOut('VoltCAD pano cetveli'), panel: pn.name, ratedVoltage: +pn.U || 400, ratedCurrent: +pn.mainIn > 0 ? +pn.mainIn : r?.main || null, poles: 3, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null, reference: pn.mainCatalogId || null },
         };
         board.key = uniqueKey(board.key);
         items.push(board);
         boards.set(pn.name, board);
-        warnings.push(`${pn.name}: planda pano sembolü yok — yerleşimsiz, gövdesiz pano olarak yazıldı`);
+        warnings.push(t('{name}: planda pano sembolü yok — yerleşimsiz, gövdesiz pano olarak yazıldı', { name: pn.name }));
       }
-      if (seenPanels.has(pn.name)) warnings.push(`"${pn.name}" adlı birden çok pano cetveli var — koruma cihazları aynı panoya yazıldı`);
+      if (seenPanels.has(pn.name)) warnings.push(t('"{name}" adlı birden çok pano cetveli var — koruma cihazları aynı panoya yazıldı', { name: pn.name }));
       seenPanels.add(pn.name);
       const seenNo = new Set();
       for (const c of pn.circuits || []) {
-        if (seenNo.has(String(c.no))) warnings.push(`${pn.name}: ${c.no} numaralı birden çok devre var — devre numaralarını düzeltin`);
+        if (seenNo.has(String(c.no))) warnings.push(t('{name}: {no} numaralı birden çok devre var — devre numaralarını düzeltin', { name: pn.name, no: c.no }));
         seenNo.add(String(c.no));
       }
       for (const c of pn.circuits || []) circ(pn.name, c.no, { desc: c.desc || '', kind: c.kind || '', phase: c.phase || '' });
@@ -304,8 +305,8 @@ export function collectExport(doc, o = {}) {
       const devs = [];
       const dev = (role, pre, p, name, circuitKey = null) => devs.push({ role, pre, p, name, circuitKey });
       const mainIn = +pn.mainIn > 0 ? +pn.mainIn : res?.main || null;
-      dev('main', 'CIRCUITBREAKER', { ratedCurrent: mainIn, poles: 3, ratedVoltage: +pn.U || 400, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null }, `${pn.name} ana şalter`);
-      if (+pn.mainRcd > 0) dev('mainrcd', 'RESIDUALCURRENTCIRCUITBREAKER', { sensitivity: +pn.mainRcd / 1000, poles: 4, ratedVoltage: +pn.U || 400 }, `${pn.name} ana KAK ${+pn.mainRcd} mA`);
+      dev('main', 'CIRCUITBREAKER', { ratedCurrent: mainIn, poles: 3, ratedVoltage: +pn.U || 400, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null }, tOut('{name} ana şalter', { name: pn.name }));
+      if (+pn.mainRcd > 0) dev('mainrcd', 'RESIDUALCURRENTCIRCUITBREAKER', { sensitivity: +pn.mainRcd / 1000, poles: 4, ratedVoltage: +pn.U || 400 }, tOut('{name} ana KAK {mA} mA', { name: pn.name, mA: +pn.mainRcd }));
       for (const c of pn.circuits || []) {
         const r = rowOf(c.no);
         const In = +c.In > 0 ? +c.In : r?.InUsed || null;
@@ -322,7 +323,7 @@ export function collectExport(doc, o = {}) {
       for (const child of project.list.filter((q) => q.parent === pn.name)) {
         const r = rowOf(`→${child.name}`);
         const In = +child.feeder?.In > 0 ? +child.feeder.In : r?.InUsed || null;
-        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, curve: child.feeder?.curve || 'C', panel: pn.name, circuit: `${pn.name}/→${child.name}` }, `${pn.name} → ${child.name} besleme şalteri`);
+        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, curve: child.feeder?.curve || 'C', panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
       }
       // gövde: panonun içinde DIN modülleri sırası (yer tutucu)
       const [bw] = BOX.board;
@@ -334,12 +335,12 @@ export function collectExport(doc, o = {}) {
         const ca = Math.cos(board.rot), sa = Math.sin(board.rot);
         const key = uniqueKey(`${board.key}:${d.role}`);
         items.push({
-          key, uid: null, cls: 'IfcProtectiveDevice', pre: d.pre, name: d.name, desc: d.pre === 'CIRCUITBREAKER' ? 'Devre kesici' : 'Kaçak akım koruma',
+          key, uid: null, cls: 'IfcProtectiveDevice', pre: d.pre, name: d.name, desc: d.pre === 'CIRCUITBREAKER' ? tOut('Devre kesici') : tOut('Kaçak akım koruma'),
           typeKey: `IfcProtectiveDevice|${d.pre}|${d.p.curve || ''}${d.p.ratedCurrent || ''}${d.p.sensitivity ? `|${d.p.sensitivity}` : ''}`,
-          typeName: d.pre === 'CIRCUITBREAKER' ? `Devre kesici ${d.p.curve || ''}${d.p.ratedCurrent ? ` ${d.p.ratedCurrent} A` : ''}`.trim() : `KAK ${Math.round((d.p.sensitivity || 0) * 1000)} mA`,
+          typeName: d.pre === 'CIRCUITBREAKER' ? tOut('Devre kesici {spec}', { spec: `${d.p.curve || ''}${d.p.ratedCurrent ? ` ${d.p.ratedCurrent} A` : ''}`.trim() }).trim() : tOut('KAK {mA} mA', { mA: Math.round((d.p.sensitivity || 0) * 1000) }),
           at: [board.at[0] + lx * ca, board.at[1] + lx * sa, board.at[2] + lz], rot: board.rot,
           body: board.body ? { kind: 'box', dx: mw, dy: md, dz: mh, z0: -mh / 2 } : null, parent: board.key, circuit: d.circuitKey,
-          p: { source: 'VoltCAD pano cetveli', reference: d.p.catalogId || null, ...d.p },
+          p: { source: tOut('VoltCAD pano cetveli'), reference: d.p.catalogId || null, ...d.p },
         });
       });
     }
@@ -367,10 +368,10 @@ export function collectExport(doc, o = {}) {
       const local = pts.map((q) => [q[0] - p0[0], q[1] - p0[1], q[2] - p0[2]]);
       let body = null;
       if (o.cableBody === 'swept') body = { kind: 'disk', pts: local, r };
-      else if (o.cableBody !== 'none') { try { const m = tubeMesh(local.map((q) => [q[0], q[1], q[2] - r]), r); body = { kind: 'mesh', pos: m.pos, tri: m.tri, closed: true }; } catch (err) { skipped.badGeometry++; warnings.push(`Kablo gövdesi üretilemedi (${ck || id}): ${err.message}`); } }
+      else if (o.cableBody !== 'none') { try { const m = tubeMesh(local.map((q) => [q[0], q[1], q[2] - r]), r); body = { kind: 'mesh', pos: m.pos, tri: m.tri, closed: true }; } catch (err) { skipped.badGeometry++; warnings.push(t('Kablo gövdesi üretilemedi ({id}): {msg}', { id: ck || id, msg: err.message })); } }
       items.push({
-        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcCableSegment', pre: 'CABLESEGMENT', name: ck ? `${ck} ${pc?.cable || ''}`.trim() : 'Kablo', desc: pc?.desc || 'Linye güzergâhı',
-        typeKey: `IfcCableSegment|CABLESEGMENT|${pc?.cable || ''}`, typeName: pc?.cable || 'Kablo', at: p0, rot: 0, body, axis: local, circuit: ck,
+        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcCableSegment', pre: 'CABLESEGMENT', name: ck ? `${ck} ${pc?.cable || ''}`.trim() : tOut('Kablo'), desc: pc?.desc || tOut('Linye güzergâhı'),
+        typeKey: `IfcCableSegment|CABLESEGMENT|${pc?.cable || ''}`, typeName: pc?.cable || tOut('Kablo'), at: p0, rot: 0, body, axis: local, circuit: ck,
         p: { uid: e.uid || null, source: `VoltCAD ${e.type} (${e.layer})`, layer: e.layer, panel, circuit: ck, circuitNo: no, cable: pc?.cable || null, S: cab?.S ?? (+pc?.S || null), cores: cab?.cores ?? null, od: odMm / 1000, length: L, catalogId: pc?.cableCatalogId || null, reference: pc?.cableCatalogId || pc?.cable || null },
       });
     }
@@ -381,23 +382,23 @@ export function collectExport(doc, o = {}) {
     for (const id of order) {
       const e = doc.items.get(id)?.e;
       if (!isTrayPathType(e)) continue;
-      const t = normTray(e?.[TRAY_KEY]);
-      if (!t) continue;
+      const tray = normTray(e?.[TRAY_KEY]);
+      if (!tray) continue;
       if (onlyVisible && layerHidden(e.layer)) { skipped.hidden++; continue; }
       const pa = pathOfEntity(e, { segments: 32 });
       if (!pa || pa.pts.length < 2) { skipped.badGeometry++; continue; }
       let pts = (pa.closed ? [...pa.pts, pa.pts[0]] : pa.pts).map((p) => X(xf, p));
       if (pts.every((p) => Math.abs(p[2]) < 1e-9)) pts = pts.map((p) => [p[0], p[1], H.tray]);
-      const w = t.w / 1000, h = t.h / 1000;
+      const w = tray.w / 1000, h = tray.h / 1000;
       const p0 = pts[0];
       const local = pts.map((q) => [q[0] - p0[0], q[1] - p0[1], q[2] - p0[2]]);
       let body = null;
-      try { const m = trayUMesh(local, w, h); body = { kind: 'mesh', pos: m.pos, tri: m.tri, closed: true }; } catch (err) { skipped.badGeometry++; warnings.push(`Tava gövdesi üretilemedi (${t.name || id}): ${err.message}`); }
-      const pre = TRAY_PRE[t.kind] || 'CABLETRAYSEGMENT';
+      try { const m = trayUMesh(local, w, h); body = { kind: 'mesh', pos: m.pos, tri: m.tri, closed: true }; } catch (err) { skipped.badGeometry++; warnings.push(t('Tava gövdesi üretilemedi ({id}): {msg}', { id: tray.name || id, msg: err.message })); }
+      const pre = TRAY_PRE[tray.kind] || 'CABLETRAYSEGMENT';
       items.push({
-        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcCableCarrierSegment', pre, name: t.name || `Tava ${t.w}×${t.h}`, desc: `${t.kind} ${t.w}×${t.h} mm`,
-        typeKey: `IfcCableCarrierSegment|${pre}|${t.kind}|${t.w}x${t.h}`, typeName: `${t.kind} ${t.w}×${t.h} mm`, at: p0, rot: 0, body, axis: local,
-        p: { uid: e.uid || null, source: `VoltCAD ${e.type} (_tray)`, layer: e.layer, trayW: w, trayH: h, trayKind: t.kind, length: pathLen(pts), reference: `${t.kind} ${t.w}x${t.h}`, cover: t.kind === 'kanal' ? true : null },
+        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcCableCarrierSegment', pre, name: tray.name || tOut('Tava {w}×{h}', { w: tray.w, h: tray.h }), desc: `${tray.kind} ${tray.w}×${tray.h} mm`,
+        typeKey: `IfcCableCarrierSegment|${pre}|${tray.kind}|${tray.w}x${tray.h}`, typeName: `${tray.kind} ${tray.w}×${tray.h} mm`, at: p0, rot: 0, body, axis: local,
+        p: { uid: e.uid || null, source: `VoltCAD ${e.type} (_tray)`, layer: e.layer, trayW: w, trayH: h, trayKind: tray.kind, length: pathLen(pts), reference: `${tray.kind} ${tray.w}x${tray.h}`, cover: tray.kind === 'kanal' ? true : null },
       });
     }
   }
@@ -407,9 +408,9 @@ export function collectExport(doc, o = {}) {
     for (const r of rooms) {
       const e = r.e;
       items.push({
-        key: keyOf(e, r.id), uid: e.uid || null, cls: 'IfcSpace', pre: 'INTERNAL', name: r.name || `Oda ${items.filter((x) => x.cls === 'IfcSpace').length + 1}`, desc: 'VoltCAD oda modeli',
+        key: keyOf(e, r.id), uid: e.uid || null, cls: 'IfcSpace', pre: 'INTERNAL', name: r.name || tOut('Oda {n}', { n: items.filter((x) => x.cls === 'IfcSpace').length + 1 }), desc: tOut('VoltCAD oda modeli'),
         longName: r.name || null, at: [0, 0, r.zf], rot: 0, body: { kind: 'extrude', ring: r.ring, depth: r.H },
-        p: { uid: e.uid || null, source: 'VoltCAD ODA', layer: e.layer, area: r.area, height: r.H, perimeter: ringPerim(r.ring), reference: r.name || null },
+        p: { uid: e.uid || null, source: tOut('VoltCAD ODA'), layer: e.layer, area: r.area, height: r.H, perimeter: ringPerim(r.ring), reference: r.name || null },
       });
     }
   }
@@ -421,7 +422,7 @@ export function collectExport(doc, o = {}) {
       if (e?.type !== 'VSOLID' || typeof e.mesh !== 'string') continue;
       if (onlyVisible && layerHidden(e.layer)) { skipped.hidden++; continue; }
       let m;
-      try { m = xfMesh(decodeMesh(e.mesh), e._xf || null, 0); } catch (err) { skipped.badGeometry++; warnings.push(`VSOLID çözülemedi: ${err.message}`); continue; }
+      try { m = xfMesh(decodeMesh(e.mesh), e._xf || null, 0); } catch (err) { skipped.badGeometry++; warnings.push(t('VSOLID çözülemedi: {msg}', { msg: err.message })); continue; }
       const P = m.pos;
       if (!P.length || !m.tri.length) { skipped.badGeometry++; continue; }
       let mn = [Infinity, Infinity, Infinity];
@@ -440,8 +441,8 @@ export function collectExport(doc, o = {}) {
       if (xf.s < 0) vol = -vol;
       const op = e.history?.op || 'import';
       items.push({
-        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcBuildingElementProxy', pre: 'ELEMENT', name: `VSOLID (${op})`, desc: 'VoltCAD katısı',
-        typeKey: 'IfcBuildingElementProxy|ELEMENT|VSOLID', typeName: 'VoltCAD katısı', at: mn, rot: 0, body: { kind: 'mesh', pos: W, tri: m.tri, closed: true },
+        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcBuildingElementProxy', pre: 'ELEMENT', name: `VSOLID (${op})`, desc: tOut('VoltCAD katısı'),
+        typeKey: 'IfcBuildingElementProxy|ELEMENT|VSOLID', typeName: tOut('VoltCAD katısı'), at: mn, rot: 0, body: { kind: 'mesh', pos: W, tri: m.tri, closed: true },
         p: { uid: e.uid || null, source: `VoltCAD VSOLID (${op})`, layer: e.layer || '0', volume: Math.abs(vol) || null },
       });
     }
@@ -455,8 +456,8 @@ export function collectExport(doc, o = {}) {
     c.members.push(it.key);
   }
   const circuitList = [...circuits.values()].filter((c) => c.members.length);
-  if (skipped.schematic) warnings.push(`${skipped.schematic} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)`);
-  if (skipped.unknownBlocks) warnings.push(`${skipped.unknownBlocks} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin`);
-  if (skipped.noUid) warnings.push(`${skipped.noUid} nesnede kalıcı UID yok — GlobalId nesne numarasından türetildi (kaydedip yeniden dışa aktarın)`);
+  if (skipped.schematic) warnings.push(tn('{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)', skipped.schematic));
+  if (skipped.unknownBlocks) warnings.push(tn('{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin', skipped.unknownBlocks));
+  if (skipped.noUid) warnings.push(tn('{n} nesnede kalıcı UID yok — GlobalId nesne numarasından türetildi (kaydedip yeniden dışa aktarın)', skipped.noUid));
   return { items, circuits: circuitList, warnings, skipped, xf };
 }

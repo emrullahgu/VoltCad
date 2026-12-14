@@ -26,6 +26,7 @@ import { allForms, reportContext } from './reports.js';
 import { FormulaLayer, calcColumn } from '../formula/gridlayer.js';
 import { parse } from '../formula/parser.js';
 import { VC_FUNCTIONS } from './formula.js';
+import { t, numLocale } from '../i18n.js';
 
 const KEY = 'datagrid';
 const KIND_LABEL = { ...SOURCE_KINDS, report: 'Rapor sorgusu' };
@@ -94,9 +95,9 @@ export function setCalcColumn(source, { key = null, label, formula, unit = '' },
   const st = state();
   const f = String(formula || '').trim();
   const text = f.startsWith('=') ? f : '=' + f;
-  try { parse(text, { locale: 'tr', functions: VC_FUNCTIONS }); } catch (err) { return { ok: false, error: `Formül: ${err.message}` }; }
+  try { parse(text, { locale: 'tr', functions: VC_FUNCTIONS }); } catch (err) { return { ok: false, error: t('Formül: {msg}', { msg: err.message }) }; }
   const list = Array.isArray(st.calc[source.key]) ? st.calc[source.key] : (st.calc[source.key] = []);
-  const name = String(label || '').trim() || `Hesap ${list.length + 1}`;
+  const name = String(label || '').trim() || t('Hesap {n}', { n: list.length + 1 });
   let def = key ? list.find((d) => d.key === key) : null;
   if (def) Object.assign(def, { label: name, formula: text, unit: unit || '' });
   else {
@@ -127,7 +128,7 @@ export function exportView(source, layer) {
   return { src, formula };
 }
 
-const guard = (fn, name) => Promise.resolve().then(fn).catch((err) => { console.error(err); getHost()?.toast?.(`${name}: ${err.message}`, true); return null; });
+const guard = (fn, name) => Promise.resolve().then(fn).catch((err) => { console.error(err); getHost()?.toast?.(t('{name}: {msg}', { name, msg: err.message }), true); return null; });
 const baseName = (H) => (H.app?.fileName || H.modelDoc?.name || 'proje').replace(/\.[^.]+$/, '');
 /** Editörde seçili nesnelerin UID'leri */
 function selectedUids(H) {
@@ -150,10 +151,10 @@ export function buildSource(kind, params = {}, H = getHost()) {
     case 'report': {
       const forms = allForms();
       const form = forms.get(params.form) || [...forms.values()].find((f) => f.id !== 'icindekiler');
-      if (!form) throw new Error('Rapor şablonu yok');
+      if (!form) throw new Error(t('Rapor şablonu yok'));
       return { ...reportSource(buildReport(form, reportContext(H), { sources: registry.reportSources || {} })), params: { form: form.id } };
     }
-    default: throw new Error(`Bilinmeyen kaynak: ${kind}`);
+    default: throw new Error(t('Bilinmeyen kaynak: {kind}', { kind }));
   }
 }
 
@@ -163,14 +164,14 @@ export function buildSource(kind, params = {}, H = getHost()) {
  */
 export function applyChanges(source, model, H = getHost()) {
   const changes = model.changes();
-  if (!changes.length) return { ok: true, message: 'Uygulanacak değişiklik yok', errors: [] };
+  if (!changes.length) return { ok: true, message: t('Uygulanacak değişiklik yok'), errors: [] };
   const label = `VERITABLO: ${source.label}`;
   if (source.kind === 'entities' || source.kind === 'attributes') {
     const { ops, errors } = entityOps(source, changes);
-    if (errors.length) return { ok: false, message: `${errors.length} satır uygulanamadı: ${errors[0].message}`, errors };
+    if (errors.length) return { ok: false, message: t('{n} satır uygulanamadı: {msg}', { n: errors.length, msg: errors[0].message }), errors };
     const r = getApi().applyOps(ops, { label, cmd: 'VERITABLO' });
     if (!r.ok) return { ok: false, message: r.errors.map((e) => e.message).slice(0, 3).join('; '), errors: r.errors.map((e) => ({ key: ops[e.index]?.uid, message: e.message })) };
-    return { ok: true, message: `Uygulandı (${describe(r.summary)}) — Geri Al (Ctrl+Z) tek adımda döndürür`, errors: [] };
+    return { ok: true, message: t('Uygulandı ({summary}) — Geri Al (Ctrl+Z) tek adımda döndürür', { summary: describe(r.summary) }), errors: [] };
   }
   if (source.kind === 'circuits') {
     const project = H.project?.();
@@ -180,7 +181,7 @@ export function applyChanges(source, model, H = getHost()) {
     applyCircuitPatches(project, patches, 'after');
     save();
     H.modelDoc.commit(label, [], { undo: () => { applyCircuitPatches(project, patches, 'before'); save(); }, redo: () => { applyCircuitPatches(project, patches, 'after'); save(); } });
-    return { ok: true, message: `${patches.length} devre güncellendi — Geri Al tek adımda döndürür`, errors: [] };
+    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }), errors: [] };
   }
   if (source.kind === 'catalog') {
     const { records, errors } = catalogPlan(source, changes);
@@ -188,7 +189,7 @@ export function applyChanges(source, model, H = getHost()) {
     const put = (side) => { for (const r of side === 'after' ? records : [...records].reverse()) CAT.store.put(r.layer, side === 'after' ? r.after : r.before, { normalize: false }); };
     put('after');
     H.modelDoc.commit(label, [], { undo: () => put('before'), redo: () => put('after') });
-    return { ok: true, message: `${records.length} katalog kaydı güncellendi`, errors: [] };
+    return { ok: true, message: t('{n} katalog kaydı güncellendi', { n: records.length }), errors: [] };
   }
   return { ok: false, message: 'Bu kaynak salt okunurdur', errors: [] };
 }
@@ -204,7 +205,7 @@ async function pickFile(accept, filters) {
     i.click();
   });
 }
-const TABLE_FILTERS = [{ name: 'Tablo (XLSX, sekmeli metin, CSV)', extensions: ['xlsx', 'txt', 'tsv', 'csv'] }];
+const TABLE_FILTERS = [{ name: t('Tablo (XLSX, sekmeli metin, CSV)'), extensions: ['xlsx', 'txt', 'tsv', 'csv'] }];
 /** Kaynağın profili: seçili profil kaynağa uyuyorsa o, yoksa yerleşik / anlık profil */
 function profileFor(source, profileId = null) {
   const all = allProfiles();
@@ -218,13 +219,13 @@ async function saveTable(H, source0, profile, fmt, value = null, layer = null) {
   const { src: source, formula } = exportView(source0, layer);
   if (fmt === 'xlsx') {
     const bytes = exportWorkbook(source, profile, { value, formula });
-    await H.saveBlob(`${base}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: 'Excel çalışma kitabı', extensions: ['xlsx'] }]);
+    await H.saveBlob(`${base}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
   } else if (fmt === 'csv') {
     await H.saveBlob(`${base}.csv`, exportCsv(source, profile, { value }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   } else {
-    await H.saveBlob(`${base}.txt`, '﻿' + exportTsv(source, profile, { value }), 'text/plain', [{ name: 'Sekmeli metin (ATTOUT)', extensions: ['txt'] }]);
+    await H.saveBlob(`${base}.txt`, '﻿' + exportTsv(source, profile, { value }), 'text/plain', [{ name: t('Sekmeli metin (ATTOUT)'), extensions: ['txt'] }]);
   }
-  H.toast(`${source.rows.length} satır dışa aktarıldı (${fmt.toUpperCase()}, profil: ${profile.name})`);
+  H.toast(t('{n} satır dışa aktarıldı ({fmt}, profil: {profile})', { n: source.rows.length, fmt: fmt.toUpperCase(), profile: profile.name }));
 }
 
 /**
@@ -241,10 +242,10 @@ export function importDiff(file, { kind = null, params = null, profileId = null 
   const p = { ...(profile?.params || {}), ...(meta?.params || {}), ...(params || {}) };
   if (!meta && !params) delete p.uids; // elle hazırlanmış tablo: tüm belge
   const source = buildSource(k, p, H);
-  if (!source.editable) throw new Error(`${source.label}: salt okunur kaynak içe aktarılamaz`);
+  if (!source.editable) throw new Error(t('{label}: salt okunur kaynak içe aktarılamaz', { label: source.label }));
   profile = profile || profileFor(source);
   const sheet = pickSheet(wb.sheets, profile);
-  if (!sheet) throw new Error('Tabloda veri sayfası yok');
+  if (!sheet) throw new Error(t('Tabloda veri sayfası yok'));
   return { diff: diffTable(source, sheet.rows), source, profile, meta, sheetName: sheet.name };
 }
 
@@ -273,29 +274,29 @@ export function openDataGrid(o = {}) {
   return H.openDlg((f, resolve, close) => {
     const gridHost = h('div', { style: 'margin-top:6px' });
     const info = h('div', { class: 'muted', style: 'min-height:1.2em;font-size:12px' });
-    const kindSel = h('select', { style: 'min-width:150px', title: 'Veri kaynağı' });
-    const paramSel = h('select', { style: 'min-width:150px;max-width:260px', title: 'Tür / blok / pano / şablon' });
-    const profSel = h('select', { style: 'min-width:160px;max-width:240px', title: 'XLSX/TSV profili (dışa/içe aktarma)' });
-    const quick = h('input', { type: 'search', placeholder: 'Ara (tüm sütunlar)…', style: 'width:180px' });
+    const kindSel = h('select', { style: 'min-width:150px', title: t('Veri kaynağı') });
+    const paramSel = h('select', { style: 'min-width:150px;max-width:260px', title: t('Tür / blok / pano / şablon') });
+    const profSel = h('select', { style: 'min-width:160px;max-width:240px', title: t('XLSX/TSV profili (dışa/içe aktarma)') });
+    const quick = h('input', { type: 'search', placeholder: t('Ara (tüm sütunlar)…'), style: 'width:180px' });
     const selCb = h('input', { type: 'checkbox', checked: onlySel || undefined, disabled: selUids.length ? undefined : true });
     const editedCb = h('input', { type: 'checkbox' });
-    const applyBtn = h('button', { class: 'btn primary', type: 'button' }, 'Uygula');
-    const setInfo = (t, err = false) => { info.textContent = t || ''; info.style.color = err ? '#e5484d' : ''; };
+    const applyBtn = h('button', { class: 'btn primary', type: 'button' }, t('Uygula'));
+    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? '#e5484d' : ''; };
 
     for (const [k, v] of Object.entries(KIND_LABEL)) kindSel.append(opt(h, k, v, k === kind));
     const fillParams = () => {
       paramSel.replaceChildren();
       const add = (v, l, s) => paramSel.append(opt(h, v, l, s));
-      if (kind === 'entities') { add('*', 'Tüm türler', !params.type || params.type === '*'); for (const t of entityTypes(H.doc)) add(t.type, `${t.label} (${t.count})`, params.type === t.type); }
-      else if (kind === 'attributes') { add('*', 'Tüm bloklar', !params.block || params.block === '*'); for (const b of attributeBlocks(H.doc)) add(b.name, `${b.name} (${b.count})`, params.block === b.name); }
-      else if (kind === 'circuits') { add('', 'Tüm panolar', !params.panels); for (const pn of H.project?.()?.list || []) add(pn.name, pn.name, params.panels?.[0] === pn.name); }
-      else if (kind === 'catalog') { add('', 'Tüm türler', !params.kind); for (const [k, l] of Object.entries(CAT_KINDS)) add(k, l, params.kind === k); }
+      if (kind === 'entities') { add('*', t('Tüm türler'), !params.type || params.type === '*'); for (const tv of entityTypes(H.doc)) add(tv.type, `${tv.label} (${tv.count})`, params.type === tv.type); }
+      else if (kind === 'attributes') { add('*', t('Tüm bloklar'), !params.block || params.block === '*'); for (const b of attributeBlocks(H.doc)) add(b.name, `${b.name} (${b.count})`, params.block === b.name); }
+      else if (kind === 'circuits') { add('', t('Tüm panolar'), !params.panels); for (const pn of H.project?.()?.list || []) add(pn.name, pn.name, params.panels?.[0] === pn.name); }
+      else if (kind === 'catalog') { add('', t('Tüm türler'), !params.kind); for (const [k, l] of Object.entries(CAT_KINDS)) add(k, l, params.kind === k); }
       else if (kind === 'report') { for (const fm of allForms().values()) if (fm.id !== 'icindekiler') add(fm.id, fm.name, params.form === fm.id); }
       if (selCb.parentElement) selCb.parentElement.style.display = kind === 'entities' || kind === 'attributes' ? '' : 'none';
     };
     const fillProfiles = () => {
-      profSel.replaceChildren(opt(h, '', '(otomatik profil)', !profileId));
-      for (const p of allProfiles().values()) if (p.source === kind) profSel.append(opt(h, p.id, `${p.name}${p.project ? ' (proje)' : ''}`, p.id === profileId));
+      profSel.replaceChildren(opt(h, '', t('(otomatik profil)'), !profileId));
+      for (const p of allProfiles().values()) if (p.source === kind) profSel.append(opt(h, p.id, p.project ? t('{name} (proje)', { name: p.name }) : p.name, p.id === profileId));
     };
     const readParam = () => {
       const v = paramSel.value;
@@ -308,7 +309,7 @@ export function openDataGrid(o = {}) {
     const updateApply = () => {
       const n = model?.editCount || 0;
       const fd = !!layer?.dirty;
-      applyBtn.textContent = n ? `Uygula (${n})` : fd ? 'Uygula (formüller)' : 'Uygula';
+      applyBtn.textContent = n ? t('Uygula ({n})', { n }) : fd ? t('Uygula (formüller)') : t('Uygula');
       applyBtn.disabled = !(n && source?.editable) && !fd;
     };
 
@@ -338,12 +339,12 @@ export function openDataGrid(o = {}) {
         onActivate: (row) => { if (row?.id != null) showInDrawing([row]); },
       });
       if (pending?.length) {
-        const r = model.applyBatch(pending.map((x) => ({ key: x.key, colKey: x.colKey, value: x.value })), 'İçe aktarma');
-        grid.setStatus(`İçe aktarma: ${r.applied} hücre bekleyen değişiklik olarak yüklendi${r.errors.length ? `, ${r.errors.length} hata` : ''}`, !!r.errors.length);
+        const r = model.applyBatch(pending.map((x) => ({ key: x.key, colKey: x.colKey, value: x.value })), t('İçe aktarma'));
+        grid.setStatus(t('İçe aktarma: {n} hücre bekleyen değişiklik olarak yüklendi{err}', { n: r.applied, err: r.errors.length ? t(', {n} hata', { n: r.errors.length }) : '' }), !!r.errors.length);
       }
       st.last = { kind, params: { ...params } };
       const fx = layer.formulaCount;
-      setInfo(`${source.label} · ${source.rows.length.toLocaleString('tr-TR')} satır${source.editable ? '' : ' · salt okunur'}${onlySel && p.uids ? ' · yalnız seçili nesneler' : ''}${fx ? ` · ${fx} formül${fxEd ? ` (${fxEd} hücre yeniden hesaplandı, bekleyen)` : ''}` : ''}${layer.loadErrors.length ? ` · ${layer.loadErrors.length} formül okunamadı` : ''}${source.note ? ` · ${source.note}` : ''}`);
+      setInfo(t('{label} · {n} satır', { label: source.label, n: source.rows.length.toLocaleString(numLocale()) }) + (source.editable ? '' : t(' · salt okunur')) + (onlySel && p.uids ? t(' · yalnız seçili nesneler') : '') + (fx ? (fxEd ? t(' · {fx} formül ({n} hücre yeniden hesaplandı, bekleyen)', { fx, n: fxEd }) : t(' · {fx} formül', { fx })) : '') + (layer.loadErrors.length ? t(' · {n} formül okunamadı', { n: layer.loadErrors.length }) : '') + (source.note ? ` · ${source.note}` : ''));
       updateApply(); fillProfiles(); fillCalc();
       grid.focus();
     };
@@ -351,18 +352,18 @@ export function openDataGrid(o = {}) {
     const showInDrawing = (rows) => {
       if (!(source?.kind === 'entities' || source?.kind === 'attributes')) return;
       const ids = rows.map((r) => r?.id).filter((id) => id != null && H.doc.items.has(id));
-      if (!ids.length) { setInfo('Çizimde gösterilecek nesne yok', true); return; }
+      if (!ids.length) { setInfo(t('Çizimde gösterilecek nesne yok'), true); return; }
       H.editor.sel.clear(); for (const id of ids) H.editor.sel.add(id);
       H.editor.selectionChanged?.();
       let bb = null;
       for (const id of ids) { const b = H.doc.items.get(id)?.bbox; if (!b) continue; bb = bb ? [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])] : b.slice(); }
       if (bb) { const pad = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 0.15 || 1; H.renderer?.zoomBox?.([bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad]); }
-      setInfo(`${ids.length} nesne çizimde seçildi`);
+      setInfo(t('{n} nesne çizimde seçildi', { n: ids.length }));
     };
 
     const doApply = () => {
       if (!model?.dirty) {
-        if (layer?.dirty) { persistFormulas(source, layer, H); setInfo('Formüller projeye kaydedildi'); updateApply(); }
+        if (layer?.dirty) { persistFormulas(source, layer, H); setInfo(t('Formüller projeye kaydedildi')); updateApply(); }
         return;
       }
       const r = applyChanges(source, model, H);
@@ -383,27 +384,27 @@ export function openDataGrid(o = {}) {
       }
       if (res.diff.missingMatch) { setInfo(res.diff.errors[0].message, true); return; }
       load(res.diff.edits);
-      setInfo(`${file.name} (${res.sheetName}): ${diffSummary(res.diff)}${res.diff.errors.length ? ` — ilk hata: satır ${res.diff.errors[0].row}: ${res.diff.errors[0].message}` : ''}. İnceleyip "Uygula" ile tek adımda yazın.`, !!res.diff.errors.length);
-    }, 'İçe aktarma');
-    const doExport = (fmt) => guard(() => saveTable(H, source, profileFor(source, profileId), fmt, (row, col) => model.rowValue(row, col), layer), 'Dışa aktarma');
+      setInfo(t('{file} ({sheet}): {summary}{err}. İnceleyip "Uygula" ile tek adımda yazın.', { file: file.name, sheet: res.sheetName, summary: diffSummary(res.diff), err: res.diff.errors.length ? t(' — ilk hata: satır {row}: {msg}', { row: res.diff.errors[0].row, msg: res.diff.errors[0].message }) : '' }), !!res.diff.errors.length);
+    }, t('İçe aktarma'));
+    const doExport = (fmt) => guard(() => saveTable(H, source, profileFor(source, profileId), fmt, (row, col) => model.rowValue(row, col), layer), t('Dışa aktarma'));
     const saveProfile = () => {
       const name = profName.value.trim();
-      if (!name) { setInfo('Profil adı girin', true); return; }
+      if (!name) { setInfo(t('Profil adı girin'), true); return; }
       const id = name.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'profil';
       const visible = null; // tüm sütunlar (sütun seçimi: profil dosyası / ileride)
       try {
         const p = normalizeProfile({ id, name, source: kind, params: { ...params }, columns: visible, sheet: name.slice(0, 31) });
         st.profiles[id] = p; profileId = id; H.saveProject?.(); fillProfiles();
-        setInfo(`Profil kaydedildi: ${name} (projede)`);
+        setInfo(t('Profil kaydedildi: {name} (projede)', { name }));
       } catch (err) { setInfo(err.message, true); }
     };
-    const profName = h('input', { placeholder: 'Profil adı', style: 'width:140px' });
+    const profName = h('input', { placeholder: t('Profil adı'), style: 'width:140px' });
 
     // hesap sütunları (salt okunur, satır başına aynı formül; projede kaynak anahtarıyla saklanır)
-    const calcSel = h('select', { style: 'min-width:150px;max-width:220px', title: 'Hesap sütunu' });
-    const calcName = h('input', { placeholder: 'Sütun adı', style: 'width:110px' });
-    const calcFx = h('input', { placeholder: '=[Ib]*1,25', style: 'width:260px', spellcheck: 'false', title: 'Satır formülü: [alan] aynı satır, A2 göreli (her satırda kayar), $A$2 mutlak' });
-    const calcUnit = h('input', { placeholder: 'birim', style: 'width:56px' });
+    const calcSel = h('select', { style: 'min-width:150px;max-width:220px', title: t('Hesap sütunu') });
+    const calcName = h('input', { placeholder: t('Sütun adı'), style: 'width:110px' });
+    const calcFx = h('input', { placeholder: '=[Ib]*1,25', style: 'width:260px', spellcheck: 'false', title: t('Satır formülü: [alan] aynı satır, A2 göreli (her satırda kayar), $A$2 mutlak') });
+    const calcUnit = h('input', { placeholder: t('birim'), style: 'width:56px' });
     const reloadKeep = () => {
       const fx = layer?.serialize() || null;
       const p = model?.changes().flatMap((c) => Object.entries(c.fields).filter(([colKey]) => !fx?.[c.key]?.[colKey]).map(([colKey, v]) => ({ key: c.key, colKey, value: v.to }))) || [];
@@ -413,7 +414,7 @@ export function openDataGrid(o = {}) {
     };
     const fillCalc = () => {
       const defs = source ? calcDefs(source, st) : [];
-      calcSel.replaceChildren(opt(h, '', '(yeni hesap sütunu)', true), ...defs.map((d) => opt(h, d.key, `${d.label} ${d.formula}`, false)));
+      calcSel.replaceChildren(opt(h, '', t('(yeni hesap sütunu)'), true), ...defs.map((d) => opt(h, d.key, `${d.label} ${d.formula}`, false)));
       calcName.value = ''; calcFx.value = ''; calcUnit.value = '';
     };
     calcSel.onchange = () => {
@@ -425,16 +426,16 @@ export function openDataGrid(o = {}) {
       const r = setCalcColumn(source, { key: calcSel.value || null, label: calcName.value, formula: calcFx.value, unit: calcUnit.value }, H);
       if (!r.ok) { setInfo(r.error, true); return; }
       reloadKeep();
-      setInfo(`Hesap sütunu kaydedildi: ${r.def.label} ${r.def.formula}`);
+      setInfo(t('Hesap sütunu kaydedildi: {label} {formula}', { label: r.def.label, formula: r.def.formula }));
     };
     const delCalc = () => {
       if (!source || !calcSel.value) return;
-      if (removeCalcColumn(source, calcSel.value, H)) { reloadKeep(); setInfo('Hesap sütunu silindi'); }
+      if (removeCalcColumn(source, calcSel.value, H)) { reloadKeep(); setInfo(t('Hesap sütunu silindi')); }
     };
     const calcRow = h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px' },
-      h('span', { class: 'muted', title: 'Formüllü salt okunur sütun (XLSX\'e formül olarak yazılır)' }, 'ƒx Hesap sütunu'), calcSel, calcName, calcFx, calcUnit,
-      h('button', { class: 'btn small', type: 'button', onclick: saveCalc }, 'Kaydet'),
-      h('button', { class: 'btn small', type: 'button', onclick: delCalc }, 'Sil'));
+      h('span', { class: 'muted', title: t('Formüllü salt okunur sütun (XLSX\'e formül olarak yazılır)') }, t('ƒx Hesap sütunu')), calcSel, calcName, calcFx, calcUnit,
+      h('button', { class: 'btn small', type: 'button', onclick: saveCalc }, t('Kaydet')),
+      h('button', { class: 'btn small', type: 'button', onclick: delCalc }, t('Sil')));
 
     kindSel.onchange = () => { kind = kindSel.value; params = {}; profileId = null; fillParams(); readParam(); load(); };
     paramSel.onchange = () => { readParam(); load(); };
@@ -452,7 +453,7 @@ export function openDataGrid(o = {}) {
 
     const btn = (label, title, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick: () => { fn(); if (grid) grid.request?.(); } }, label);
     const tryClose = () => {
-      if ((model?.dirty || layer?.dirty) && Date.now() - armedClose > 4000) { armedClose = Date.now(); setInfo(`${model.dirty ? `${model.editCount} bekleyen değişiklik` : 'Formül değişiklikleri'} uygulanmadı — atmak için yeniden Kapat'a basın (ya da Uygula).`, true); return; }
+      if ((model?.dirty || layer?.dirty) && Date.now() - armedClose > 4000) { armedClose = Date.now(); setInfo(model.dirty ? t('{n} bekleyen değişiklik uygulanmadı — atmak için yeniden Kapat\'a basın (ya da Uygula).', { n: model.editCount }) : t('Formül değişiklikleri uygulanmadı — atmak için yeniden Kapat\'a basın (ya da Uygula).'), true); return; }
       resolve(null); close();
     };
     const onCancel = (e) => { if ((model?.dirty || layer?.dirty) && Date.now() - armedClose > 4000) { e.preventDefault(); tryClose(); } };
@@ -460,32 +461,32 @@ export function openDataGrid(o = {}) {
     cleanup = () => { dlg?.removeEventListener('cancel', onCancel); grid?.destroy(); };
 
     f.append(
-      h('h2', { style: 'margin-bottom:4px' }, 'Veri tablosu (VERITABLO)'),
+      h('h2', { style: 'margin-bottom:4px' }, t('Veri tablosu (VERITABLO)')),
       h('div', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:wrap' },
-        h('span', { class: 'muted' }, 'Kaynak'), kindSel, paramSel,
-        h('label', { class: 'chk', title: selUids.length ? `${selUids.length} seçili nesne` : 'Çizimde seçim yok' }, selCb, 'Yalnız seçili'),
-        quick, h('label', { class: 'chk' }, editedCb, 'Yalnız değişenler'),
+        h('span', { class: 'muted' }, t('Kaynak')), kindSel, paramSel,
+        h('label', { class: 'chk', title: selUids.length ? t('{n} seçili nesne', { n: selUids.length }) : t('Çizimde seçim yok') }, selCb, t('Yalnız seçili')),
+        quick, h('label', { class: 'chk' }, editedCb, t('Yalnız değişenler')),
         h('span', { style: 'flex:1' }),
-        btn('↶', 'Geri al (Ctrl+Z) — bekleyen düzenlemeler', () => model?.undo()),
-        btn('↷', 'Yinele (Ctrl+Y)', () => model?.redo()),
-        btn('Aşağı doldur', 'Seçimin ilk satırını alttakilere kopyalar (Ctrl+D)', () => model?.fillDown()),
-        btn('Özgün değer', 'Seçili hücrelerin bekleyen değişikliğini geri çevirir', () => model?.revertSelection()),
-        btn('Çizimde göster', 'Seçili satırların nesnelerini seçer ve yakınlaştırır', () => showInDrawing(model?.selectedRows() || [])),
-        btn('Yenile', 'Veriyi belgeden yeniden okur (bekleyen değişiklikler ve formüller korunur)', () => reloadKeep())),
+        btn('↶', t('Geri al (Ctrl+Z) — bekleyen düzenlemeler'), () => model?.undo()),
+        btn('↷', t('Yinele (Ctrl+Y)'), () => model?.redo()),
+        btn(t('Aşağı doldur'), t('Seçimin ilk satırını alttakilere kopyalar (Ctrl+D)'), () => model?.fillDown()),
+        btn(t('Özgün değer'), t('Seçili hücrelerin bekleyen değişikliğini geri çevirir'), () => model?.revertSelection()),
+        btn(t('Çizimde göster'), t('Seçili satırların nesnelerini seçer ve yakınlaştırır'), () => showInDrawing(model?.selectedRows() || [])),
+        btn(t('Yenile'), t('Veriyi belgeden yeniden okur (bekleyen değişiklikler ve formüller korunur)'), () => reloadKeep())),
       gridHost, info, calcRow,
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px' },
-        h('span', { class: 'muted' }, 'Profil'), profSel,
-        btn('XLSX dışa', 'Profil sayfası + _VoltCAD üst veri sayfası', () => doExport('xlsx')),
-        btn('TXT dışa', 'Sekmeli metin (ATTOUT biçimi)', () => doExport('txt')),
-        btn('CSV dışa', 'CSV (Excel Türkçe: ; ve ondalık virgül)', () => doExport('csv')),
-        btn('İçe aktar…', 'XLSX / TXT / CSV: değişen hücreler bekleyen düzenleme olarak yüklenir', doImport),
-        profName, btn('Profil kaydet', 'Geçerli kaynak ve parametrelerle proje profili', saveProfile)),
+        h('span', { class: 'muted' }, t('Profil')), profSel,
+        btn(t('XLSX dışa'), t('Profil sayfası + _VoltCAD üst veri sayfası'), () => doExport('xlsx')),
+        btn(t('TXT dışa'), t('Sekmeli metin (ATTOUT biçimi)'), () => doExport('txt')),
+        btn(t('CSV dışa'), t('CSV (Excel Türkçe: ; ve ondalık virgül)'), () => doExport('csv')),
+        btn(t('İçe aktar…'), t('XLSX / TXT / CSV: değişen hücreler bekleyen düzenleme olarak yüklenir'), doImport),
+        profName, btn(t('Profil kaydet'), t('Geçerli kaynak ve parametrelerle proje profili'), saveProfile)),
       h('p', { class: 'muted', style: 'margin:4px 0 0;font-size:11px' },
-        'Klavye: oklar, Shift (genişlet), Ctrl (kenara), Enter/F2 düzenle, yazmaya başla, Del temizle, Ctrl+C/X/V (Excel ile), Ctrl+D aşağı doldur, Ctrl+Z/Y. Başlık: sırala (Shift: ikincil), kenar: genişlik. Süzgeç: metin, =tam, !içermez, >5, <=3, a*b, (boş). Formül: "=" ile başlayın (=[Ib]*1,25 ; =TOPLA(G2:G20) ; =EĞER([P]>3;"T";"M")); \'= düz metindir. "Uygula" tüm değişiklikleri tek geri alma adımıyla yazar.'),
+        t('Klavye: oklar, Shift (genişlet), Ctrl (kenara), Enter/F2 düzenle, yazmaya başla, Del temizle, Ctrl+C/X/V (Excel ile), Ctrl+D aşağı doldur, Ctrl+Z/Y. Başlık: sırala (Shift: ikincil), kenar: genişlik. Süzgeç: metin, =tam, !içermez, >5, <=3, a*b, (boş). Formül: "=" ile başlayın (=[Ib]*1,25 ; =TOPLA(G2:G20) ; =EĞER([P]>3;"T";"M")); \'= düz metindir. "Uygula" tüm değişiklikleri tek geri alma adımıyla yazar.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { if (model?.dirty || layer?.dirty) { model.discard(); load(); setInfo('Bekleyen değişiklikler ve kaydedilmemiş formüller atıldı'); } } }, 'Değişiklikleri at'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { if (model?.dirty || layer?.dirty) { model.discard(); load(); setInfo(t('Bekleyen değişiklikler ve kaydedilmemiş formüller atıldı')); } } }, t('Değişiklikleri at')),
         applyBtn,
-        h('button', { class: 'btn', type: 'button', onclick: tryClose }, 'Kapat')));
+        h('button', { class: 'btn', type: 'button', onclick: tryClose }, t('Kapat'))));
     fillParams();
     if (!paramSel.value && paramSel.options.length) paramSel.selectedIndex = 0;
     readParam();
@@ -498,19 +499,19 @@ export function openDataGrid(o = {}) {
 async function attOut(H = getHost()) {
   const uids = selectedUids(H);
   const source = buildSource('attributes', { block: '*', uids: uids.length ? uids : null }, H);
-  if (!source.rows.length) throw new Error('Öznitelikli blok bulunamadı');
+  if (!source.rows.length) throw new Error(t('Öznitelikli blok bulunamadı'));
   const profile = profileFor(source, 'oznitelik');
   return H.openDlg((f, resolve, close) => {
     const go = (fmt) => guard(async () => { await saveTable(H, source, profile, fmt); resolve(true); close(); }, 'ATTOUT');
-    f.append(h2(H, 'Öznitelikleri dışa aktar (ATTOUT)'),
-      H.h('p', { class: 'muted' }, `${source.rows.length} blok${uids.length ? ' (seçimden)' : ''}, ${source.tags.length} etiket: ${source.tags.slice(0, 12).join(', ')}${source.tags.length > 12 ? '…' : ''}. Eksik öznitelik "<>" yazılır. HANDLE / UID sütunlarını değiştirmeyin; ATTIN (OZNICE) ile geri alın.`),
+    f.append(h2(H, t('Öznitelikleri dışa aktar (ATTOUT)')),
+      H.h('p', { class: 'muted' }, t('{n} blok{sel}, {count} etiket: {tags}. Eksik öznitelik "<>" yazılır. HANDLE / UID sütunlarını değiştirmeyin; ATTIN (OZNICE) ile geri alın.', { n: source.rows.length, sel: uids.length ? t(' (seçimden)') : '', count: source.tags.length, tags: source.tags.slice(0, 12).join(', ') + (source.tags.length > 12 ? '…' : '') })),
       H.h('div', { class: 'actions' },
-        H.h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        H.h('button', { class: 'btn', type: 'button', onclick: () => go('txt') }, 'Sekmeli metin (.txt)'),
+        H.h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        H.h('button', { class: 'btn', type: 'button', onclick: () => go('txt') }, t('Sekmeli metin (.txt)')),
         H.h('button', { class: 'btn primary', type: 'button', onclick: () => go('xlsx') }, 'Excel (.xlsx)')));
   });
 }
-const h2 = (H, t) => H.h('h2', {}, t);
+const h2 = (H, tv) => H.h('h2', {}, tv);
 
 async function attIn(H = getHost()) {
   const file = await pickFile('.xlsx,.txt,.tsv,.csv', TABLE_FILTERS);
@@ -520,7 +521,7 @@ async function attIn(H = getHost()) {
   if (d.missingMatch) throw new Error(d.errors[0].message);
   return H.openDlg((f, resolve, close) => {
     const { h } = H;
-    const errs = d.errors.slice(0, 8).map((e) => h('li', {}, `Satır ${e.row}: ${e.message}`));
+    const errs = d.errors.slice(0, 8).map((e) => h('li', {}, t('Satır {row}: {msg}', { row: e.row, msg: e.message })));
     const apply = () => guard(() => {
       const model = new GridModel({ columns: res.source.columns, rows: res.source.rows });
       model.applyBatch(d.edits.map((x) => ({ key: x.key, colKey: x.colKey, value: x.value })));
@@ -529,14 +530,14 @@ async function attIn(H = getHost()) {
       H.toast(r.message); H.renderer?.request?.(); resolve(true); close();
     }, 'ATTIN');
     const review = () => { resolve(true); close(); setTimeout(() => openDataGrid({ kind: res.source.kind, params: { ...res.source.params, uids: undefined }, onlySel: false, pending: d.edits, note: `${file.name}: ${diffSummary(d)}` }), 0); };
-    f.append(h2(H, `Öznitelikleri içe aktar (ATTIN) — ${file.name}`),
+    f.append(h2(H, t('Öznitelikleri içe aktar (ATTIN) — {file}', { file: file.name })),
       h('p', {}, diffSummary(d)),
-      d.unknownKeys.length ? h('p', { class: 'muted' }, `Belgede bulunmayan satırlar: ${d.unknownKeys.slice(0, 6).map((x) => `${x.row} (${x.key})`).join(', ')}${d.unknownKeys.length > 6 ? '…' : ''}`) : null,
+      d.unknownKeys.length ? h('p', { class: 'muted' }, t('Belgede bulunmayan satırlar: {list}', { list: d.unknownKeys.slice(0, 6).map((x) => `${x.row} (${x.key})`).join(', ') + (d.unknownKeys.length > 6 ? '…' : '') })) : null,
       errs.length ? h('ul', { class: 'err', style: 'font-size:12px' }, ...errs) : null,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn', type: 'button', onclick: review, disabled: d.edits.length ? undefined : true }, 'Izgarada incele'),
-        h('button', { class: 'btn primary', type: 'button', onclick: apply, disabled: d.edits.length ? undefined : true }, `Uygula (${d.edits.length} hücre, tek adım)`)));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn', type: 'button', onclick: review, disabled: d.edits.length ? undefined : true }, t('Izgarada incele')),
+        h('button', { class: 'btn primary', type: 'button', onclick: apply, disabled: d.edits.length ? undefined : true }, t('Uygula ({n} hücre, tek adım)', { n: d.edits.length }))));
   });
 }
 
@@ -547,6 +548,6 @@ registerCommand(['ATTOUT', 'OZNDISA'], 'dataAttOut');
 registerAction('dataAttOut', () => guard(() => attOut(), 'ATTOUT'));
 registerCommand(['ATTIN', 'OZNICE'], 'dataAttIn');
 registerAction('dataAttIn', () => guard(() => attIn(), 'ATTIN'));
-registerMenuItem({ label: 'Veri tablosu (nesneler, öznitelikler, devreler, katalog) — VERITABLO', kbd: 'VERITABLO', run: () => getHost().editor.run('dataGrid') });
-registerMenuItem({ label: 'Öznitelikleri içe aktar (XLSX/TXT) — OZNICE', kbd: 'OZNICE', run: () => getHost().editor.run('dataAttIn') });
-registerExportItem({ label: 'Blok öznitelikleri (XLSX / TXT) — OZNDISA', kbd: 'OZNDISA', run: () => getHost().editor.run('dataAttOut') });
+registerMenuItem({ label: t('Veri tablosu (nesneler, öznitelikler, devreler, katalog) — VERITABLO'), kbd: 'VERITABLO', run: () => getHost().editor.run('dataGrid') });
+registerMenuItem({ label: t('Öznitelikleri içe aktar (XLSX/TXT) — OZNICE'), kbd: 'OZNICE', run: () => getHost().editor.run('dataAttIn') });
+registerExportItem({ label: t('Blok öznitelikleri (XLSX / TXT) — OZNDISA'), kbd: 'OZNDISA', run: () => getHost().editor.run('dataAttOut') });

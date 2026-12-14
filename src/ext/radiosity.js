@@ -24,17 +24,18 @@ import { utilisationFactor } from '../light/room.js';
 import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js';
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
+import { t, tOut, tn, tnOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'radiosity';
 const LAYER = 'E-AYD-HESAP';
 /** Başlangıç değerleri — proje kabulüdür */
 const DEFAULTS = { maxSize: 0, eps: 0.001, rays: 256, groups: true, textH: 0.12 };
 const ASSUME = [
-  'Dolaylı bileşen: Lambert yüzeyli oda modelinde (ODA) ilerlemeli iyileştirme radyozitesi (Cohen ve diğ. 1988); ateşlenmemiş akı ilk yansıyan akının ε kesrinin altına inince durulur, kalan akı ortam terimiyle dağıtılır.',
-  'Biçim çarpanları: hizalı dikdörtgen yamalarda analitik (paralel / dik dikdörtgen köşe toplamı bağıntıları), diğerlerinde nokta–çokgen kontur integrali; engel ve içbükey oda duvarı görünürlüğü ışın örneklemesiyle; satırlar kapalılık kuralına (Σ F = 1) ölçeklenir.',
-  'Hesap noktalarında dolaylı pay final gather ile (kosinüs ağırlıklı yarım küre örneklemesi, E_ind = π·ortalama L); Monte Carlo gürültüsü ışın sayısıyla azalır (256 ışında tipik ±%2).',
-  'Yüzeyler tam yayıcı (Lambert) kabul edilir; aynasal yansıma, saydam malzeme ve gün ışığı yoktur. Açıklıklardan (pencere, kapı) geçen ışık kaybolur; açıklığın kendi ρ\'su yansır.',
-  'Yama doğrudan aydınlık düzeyi yama merkezinde (armatüre yakın yamalarda 3×3 alt noktada) hesaplanır. Oda verisi (ρ, açıklık, engel) ODA tanımından gelir.',
+  N_('Dolaylı bileşen: Lambert yüzeyli oda modelinde (ODA) ilerlemeli iyileştirme radyozitesi (Cohen ve diğ. 1988); ateşlenmemiş akı ilk yansıyan akının ε kesrinin altına inince durulur, kalan akı ortam terimiyle dağıtılır.'),
+  N_('Biçim çarpanları: hizalı dikdörtgen yamalarda analitik (paralel / dik dikdörtgen köşe toplamı bağıntıları), diğerlerinde nokta–çokgen kontur integrali; engel ve içbükey oda duvarı görünürlüğü ışın örneklemesiyle; satırlar kapalılık kuralına (Σ F = 1) ölçeklenir.'),
+  N_('Hesap noktalarında dolaylı pay final gather ile (kosinüs ağırlıklı yarım küre örneklemesi, E_ind = π·ortalama L); Monte Carlo gürültüsü ışın sayısıyla azalır (256 ışında tipik ±%2).'),
+  N_('Yüzeyler tam yayıcı (Lambert) kabul edilir; aynasal yansıma, saydam malzeme ve gün ışığı yoktur. Açıklıklardan (pencere, kapı) geçen ışık kaybolur; açıklığın kendi ρ\'su yansır.'),
+  N_('Yama doğrudan aydınlık düzeyi yama merkezinde (armatüre yakın yamalarda 3×3 alt noktada) hesaplanır. Oda verisi (ρ, açıklık, engel) ODA tanımından gelir.'),
 ];
 
 // ---------------------------------------------------------------- ayarlar ve çözüm deposu
@@ -127,9 +128,9 @@ function validSolutions(doc, scene) {
 /** Çözümün bayatlık durumu (güncel belge ve armatürlere göre): '' geçerli, aksi hâlde neden */
 function staleReason(doc, sol, scene) {
   const room = roomsById(doc).get(String(sol.room.id));
-  if (!room) return 'oda silindi';
-  if (sol.roomFp !== roomFingerprint(room)) return 'oda değişti';
-  if (scene && sceneScale(sol.sig, sceneSignature(scene, room.ring)) == null) return 'armatürler değişti';
+  if (!room) return N_('oda silindi');
+  if (sol.roomFp !== roomFingerprint(room)) return N_('oda değişti');
+  if (scene && sceneScale(sol.sig, sceneSignature(scene, room.ring)) == null) return N_('armatürler değişti');
   return '';
 }
 
@@ -210,7 +211,7 @@ registerIndirectSource(({ doc, grid, measure, scene }) => {
     vals[k] = e * s.scale;
     hit++;
   });
-  return hit ? { values: vals, engine: 'radiosity', label: 'radyozite (final gather)' } : null;
+  return hit ? { values: vals, engine: 'radiosity', label: tOut('radyozite (final gather)') } : null;
 });
 
 registerUgrBackground(({ scene, eye }) => {
@@ -222,7 +223,7 @@ registerUgrBackground(({ scene, eye }) => {
   // gözdeki dolaylı aydınlık düzeyi: dört yatay bakış yönünde düşey düzlem ortalaması
   let e = 0;
   for (const az of [0, 90, 180, 270]) { const v = gatherAt(s.sol, q, measureSpec('Ev', { az }), { rays: 256 }); for (let g = 0; g < v.length; g++) e += v[g] / 4; }
-  return e > 0 ? { Eind: e * s.scale, label: 'radyozite (final gather)' } : null;
+  return e > 0 ? { Eind: e * s.scale, label: tOut('radyozite (final gather)') } : null;
 });
 
 /** Belgede geçerli (bayat olmayan) çözüm var mı */
@@ -244,53 +245,56 @@ function reportEngineState(doc = mdoc()) {
 // AYDRAPOR katkısı: motor yalnız rapordaki tüm hesap yüzeyi sonuçları dolaylı bileşen içeriyorsa 'indirect' (getter rapor modeli
 // kurulurken okunur); karışık durumda motor 'doğrudan' kalır (DIRECT_NOTE) ve dolaylı bileşenli yüzeyler kabullerde listelenir.
 registerLightReportPart({
-  key: 'radiosity', label: 'Radyozite (dolaylı bileşen)',
+  key: 'radiosity', label: t('Radyozite (dolaylı bileşen)'),
   get engine() { try { const s = reportEngineState(); return s.n > 0 && s.ind === s.n ? 'indirect' : undefined; } catch { return undefined; } },
   assume: () => {
     const d = mdoc();
     if (!d || !solMap(d).size) return [];
-    const lines = [...ASSUME];
+    const lines = ASSUME.map((a) => tOut(a));
     const es = reportEngineState(d);
-    if (!es.ind) lines.push('Rapordaki hesap yüzeyi sonuçları dolaylı bileşen içermez (YUZEYHESAP “Dolaylı bileşen” seçeneği kapalı ya da geçerli çözüm yoktu) — radyozite yalnız oda yüzeyi özetinde kullanılmıştır.');
-    else if (es.ind < es.n) lines.push(`Dolaylı bileşen ${es.ind}/${es.n} hesap yüzeyi sonucunda dahildir; yalnız doğrudan bileşenli olanlar: ${es.direct.slice(0, 20).join(', ')}${es.direct.length > 20 ? '…' : ''}.`);
+    if (!es.ind) lines.push(tOut('Rapordaki hesap yüzeyi sonuçları dolaylı bileşen içermez (YUZEYHESAP “Dolaylı bileşen” seçeneği kapalı ya da geçerli çözüm yoktu) — radyozite yalnız oda yüzeyi özetinde kullanılmıştır.'));
+    else if (es.ind < es.n) lines.push(tOut('Dolaylı bileşen {ind}/{n} hesap yüzeyi sonucunda dahildir; yalnız doğrudan bileşenli olanlar: {list}.', { ind: es.ind, n: es.n, list: es.direct.slice(0, 20).join(', ') + (es.direct.length > 20 ? '…' : '') }));
     for (const sol of solMap(d).values()) {
       const st = staleReason(d, sol, null);
       const k = kindSummary(sol);
-      lines.push(`${sol.room.name}: ${sol.N} yama (${fmtN(sol.patchSize, 2)} m), ε ${sol.opts?.eps ?? '—'}, ${sol.stats?.shots ?? '—'} atış; tavan Em ${fmt0(k.ceiling?.E)} lx, duvar Em ${fmt0(k.wall?.E)} lx, döşeme Em ${fmt0(k.floor?.E)} lx (MF ${fmtN(sol.MF, 2)}, ${sol.at || ''})${st ? ` — BAYAT: ${st}` : ''}`);
+      lines.push(tOut('{room}: {n} yama ({size} m), ε {eps}, {shots} atış; tavan Em {ec} lx, duvar Em {ew} lx, döşeme Em {ef} lx (MF {mf}, {at})', { room: sol.room.name, n: sol.N, size: fmtNO(sol.patchSize, 2), eps: sol.opts?.eps ?? '—', shots: sol.stats?.shots ?? '—', ec: fmt0O(k.ceiling?.E), ew: fmt0O(k.wall?.E), ef: fmt0O(k.floor?.E), mf: fmtNO(sol.MF, 2), at: sol.at || '' }) + (st ? tOut(' — BAYAT: {reason}', { reason: tOut(st) }) : ''));
     }
     return lines;
   },
 });
-const fmt0 = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString('tr-TR') : '—');
-const fmtN = (v, d = 2) => (Number.isFinite(+v) ? (+v).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+// arayüz: arayüz dili; *O: çıktı (rapor / çizim) dili
+const fmt0 = (v, loc = numLocale()) => (Number.isFinite(v) ? Math.round(v).toLocaleString(loc) : '—');
+const fmtN = (v, d = 2, loc = numLocale()) => (Number.isFinite(+v) ? (+v).toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+const fmt0O = (v) => fmt0(v, numLocale(getOutLang()));
+const fmtNO = (v, d = 2) => fmtN(v, d, numLocale(getOutLang()));
 
 registerReportSection((D, ctx) => {
   const doc = mdoc();
   if (!doc) return;
   const m = solMap(doc);
   if (!m.size) return;
-  const f = ctx?.f || fmtN;
-  D.heading('Radyozite (dolaylı bileşen) — oda yüzeyleri', 2);
+  const f = ctx?.f || fmtNO;
+  D.heading(tOut('Radyozite (dolaylı bileşen) — oda yüzeyleri'), 2);
   const rows = [];
   for (const sol of m.values()) {
     const st = staleReason(doc, sol, null);
     for (const s of surfaceSummary(sol)) {
       if (s.kind === 'obstacle') continue;
-      rows.push([`${sol.room.name}${st ? ' (bayat)' : ''}`, surfLabel(s.surf), f(s.area, 1), f(s.rho, 2), f(s.Edir, 0), f(s.Eind, 0), f(s.E, 0), f(s.L, 1)]);
+      rows.push([st ? tOut('{name} (bayat)', { name: sol.room.name }) : sol.room.name, surfLabel(s.surf), f(s.area, 1), f(s.rho, 2), f(s.Edir, 0), f(s.Eind, 0), f(s.E, 0), f(s.L, 1)]);
     }
   }
-  D.table([{ t: 'Oda', w: 18 }, { t: 'Yüzey', w: 18 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'ρ', w: 7, align: 'right' }, { t: 'Edir lx', w: 10, align: 'right' },
+  D.table([{ t: tOut('Oda'), w: 18 }, { t: tOut('Yüzey'), w: 18 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'ρ', w: 7, align: 'right' }, { t: 'Edir lx', w: 10, align: 'right' },
     { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows.slice(0, 400), { pt: 7.5 });
-  D.para('Kabuller: ' + ASSUME.join(' '), 8.5, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kabuller: {text}', { text: ASSUME.map((a) => tOut(a)).join(' ') }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
-/** Yüzey anahtarı → Türkçe ad */
+/** Yüzey anahtarı → ad (çıktı dilinde; rapora yazılır) */
 function surfLabel(s) {
-  if (s === 'floor') return 'Döşeme';
-  if (s === 'ceiling') return 'Tavan';
-  let m = /^wall:(\d+)$/.exec(s); if (m) return `Duvar ${+m[1] + 1}`;
-  m = /^opening:(\d+)$/.exec(s); if (m) return `Açıklık ${+m[1] + 1}`;
-  m = /^obstacle:(\d+)/.exec(s); if (m) return `Engel ${+m[1] + 1}`;
+  if (s === 'floor') return tOut('Döşeme');
+  if (s === 'ceiling') return tOut('Tavan');
+  let m = /^wall:(\d+)$/.exec(s); if (m) return tOut('Duvar {n}', { n: +m[1] + 1 });
+  m = /^opening:(\d+)$/.exec(s); if (m) return tOut('Açıklık {n}', { n: +m[1] + 1 });
+  m = /^obstacle:(\d+)/.exec(s); if (m) return tOut('Engel {n}', { n: +m[1] + 1 });
   return s;
 }
 
@@ -305,12 +309,12 @@ function topLeft(ring, toM) {
 
 registerCommand(['RADYOZITE', 'RADYOZİTE', 'RADIOSITY', 'DOLAYLI', 'DOLAYLIBILESEN'], 'radiosity');
 registerAction('radiosity', (ed, app) => {
-  if (app.inLayout) { app.message('Bu komut paftada kullanılamaz — Model sekmesine geçin', true); return; }
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const H = getHost(), { h } = H;
   const doc = ed.doc;
   let all = [];
   try { all = getRooms({ doc }); } catch (err) { app.message(err.message, true); return; }
-  if (!all.length) { app.message('Çizimde oda yok — önce ODA ile oda tanımlayın (yükseklik, ρ, açıklık, engel)', true); return; }
+  if (!all.length) { app.message(t('Çizimde oda yok — önce ODA ile oda tanımlayın (yükseklik, ρ, açıklık, engel)'), true); return; }
   const selUids = new Set([...ed.sel].map((id) => { const e = doc.items.get(id)?.e; return e ? String(e.uid ?? id) : null; }).filter(Boolean));
   const P = store().params;
   const chosen = new Set(all.filter((r) => selUids.has(String(r.id))).map((r) => String(r.id)));
@@ -320,22 +324,22 @@ registerAction('radiosity', (ed, app) => {
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 280px 1fr' });
     const add = (l, el) => g.append(h('label', {}, l), el);
     const numIn = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(P[k]), ...a, oninput: (e) => { P[k] = e.target.value === '' ? '' : +e.target.value; } });
-    add('Yama kenarı [m] (0: otomatik ≤ 0,25 m)', numIn('maxSize', { min: '0', step: '0.05' }));
-    add('Durma ölçütü ε (ateşlenmemiş akı oranı)', numIn('eps', { min: '0.000001', max: '0.1', step: '0.0005' }));
-    add('Final gather ışın sayısı (nokta başına)', numIn('rays', { min: '16', step: '16' }));
-    add('Kontrol grupları ayrı çözülsün (sahneler için)', h('input', { type: 'checkbox', checked: P.groups !== false, onchange: (e) => { P.groups = e.target.checked; } }));
+    add(t('Yama kenarı [m] (0: otomatik ≤ 0,25 m)'), numIn('maxSize', { min: '0', step: '0.05' }));
+    add(t('Durma ölçütü ε (ateşlenmemiş akı oranı)'), numIn('eps', { min: '0.000001', max: '0.1', step: '0.0005' }));
+    add(t('Final gather ışın sayısı (nokta başına)'), numIn('rays', { min: '16', step: '16' }));
+    add(t('Kontrol grupları ayrı çözülsün (sahneler için)'), h('input', { type: 'checkbox', checked: P.groups !== false, onchange: (e) => { P.groups = e.target.checked; } }));
     const roomBox = h('div', {}, ...all.map((r) => h('label', { style: 'display:block' },
       h('input', { type: 'checkbox', checked: chosen.has(String(r.id)), onchange: (e) => { if (e.target.checked) chosen.add(String(r.id)); else chosen.delete(String(r.id)); } }),
-      ` ${r.name} — ${fmtN(Math.abs(areaOf(r.ring)), 1)} m², H ${fmtN(r.H, 2)} m, ρ ${fmtN(r.rho.ceil, 2)}/${fmtN(r.rho.wall, 2)}/${fmtN(r.rho.floor, 2)}, ~${autoPatchSize(r, { maxSize: num(P.maxSize, 0) })} m yama`)));
-    add('Odalar', roomBox);
+      ' ' + t('{name} — {area} m², H {h} m, ρ {rc}/{rw}/{rf}, ~{patch} m yama', { name: r.name, area: fmtN(Math.abs(areaOf(r.ring)), 1), h: fmtN(r.H, 2), rc: fmtN(r.rho.ceil, 2), rw: fmtN(r.rho.wall, 2), rf: fmtN(r.rho.floor, 2), patch: autoPatchSize(r, { maxSize: num(P.maxSize, 0) }) }))));
+    add(t('Odalar'), roomBox);
     const bar = h('progress', { max: '1', value: '0', style: 'width:100%' });
-    const status = h('div', { class: 'muted' }, `Bakım faktörü MF ${fmtN(mfNow(), 2)} (YUZEYHESAP / FOTOMETRİ ayarı). “Hesapla”ya basın.`);
+    const status = h('div', { class: 'muted' }, t('Bakım faktörü MF {mf} (YUZEYHESAP / FOTOMETRİ ayarı). “Hesapla”ya basın.', { mf: fmtN(mfNow(), 2) }));
     const out = h('div', { class: 'result' });
     // işleyiciler aşağıda tanımlanır (kapanış: tıklama anında çözülür)
-    const btnRun = h('button', { class: 'btn primary', type: 'button', onclick: () => run() }, 'Hesapla');
-    const btnCancel = h('button', { class: 'btn', type: 'button', disabled: true, onclick: () => { job?.cancel(); } }, 'İptal');
-    const btnSurf = h('button', { class: 'btn', type: 'button', onclick: () => applySurfaces() }, 'Hesap yüzeylerine uygula (YUZEYHESAP)');
-    const btnWrite = h('button', { class: 'btn', type: 'button', onclick: () => write() }, 'Çizime yaz');
+    const btnRun = h('button', { class: 'btn primary', type: 'button', onclick: () => run() }, t('Hesapla'));
+    const btnCancel = h('button', { class: 'btn', type: 'button', disabled: true, onclick: () => { job?.cancel(); } }, t('İptal'));
+    const btnSurf = h('button', { class: 'btn', type: 'button', onclick: () => applySurfaces() }, t('Hesap yüzeylerine uygula (YUZEYHESAP)'));
+    const btnWrite = h('button', { class: 'btn', type: 'button', onclick: () => write() }, t('Çizime yaz'));
     const render = () => {
       const m = solMap(doc);
       let scene = null;
@@ -357,23 +361,23 @@ registerAction('radiosity', (ed, app) => {
               sol._uf = { rad: r.UF / mf, ap: ap.UF };
             }
           }
-          if (sol._uf) uf = `${fmtN(sol._uf.rad, 3)}${sol._uf.ap != null ? ` (yaklaşık ${fmtN(sol._uf.ap, 3)})` : ''}`;
+          if (sol._uf) uf = sol._uf.ap != null ? t('{uf} (yaklaşık {ap})', { uf: fmtN(sol._uf.rad, 3), ap: fmtN(sol._uf.ap, 3) }) : fmtN(sol._uf.rad, 3);
         } catch { uf = '—'; }
         rows.push(h('tr', {},
           h('td', {}, sol.room.name), h('td', {}, `${sol.N} / ${fmtN(sol.patchSize, 2)} m`), h('td', {}, `${sol.groups.length}`),
           h('td', {}, `${sol.stats?.shots ?? '—'}${sol.stats?.converged ? '' : ' ⚠'}`),
           ...['ceiling', 'wall', 'floor'].map((kk) => h('td', {}, k[kk] ? `${fmt0(k[kk].Edir)} + ${fmt0(k[kk].Eind)} = ${fmt0(k[kk].E)}` : '—')),
-          h('td', {}, uf), h('td', st ? { class: 'bad' } : {}, st ? `bayat: ${st}` : (sol.at || ''))));
+          h('td', {}, uf), h('td', st ? { class: 'bad' } : {}, st ? t('bayat: {reason}', { reason: t(st) }) : (sol.at || ''))));
       }
       out.replaceChildren(rows.length
         ? h('table', { class: 'tbl', style: 'font-size:12px' },
-          h('tr', {}, ...['Oda', 'Yama', 'Grup', 'Atış', 'Tavan Edir + Eind = E lx', 'Duvar E lx', 'Döşeme E lx', 'UF (MF = 1)', 'Durum'].map((t) => h('th', {}, t))), ...rows)
-        : h('div', { class: 'muted' }, 'Henüz radyozite çözümü yok.'));
+          h('tr', {}, ...[t('Oda'), t('Yama'), t('Grup'), t('Atış'), t('Tavan Edir + Eind = E lx'), t('Duvar E lx'), t('Döşeme E lx'), 'UF (MF = 1)', t('Durum')].map((x) => h('th', {}, x))), ...rows)
+        : h('div', { class: 'muted' }, t('Henüz radyozite çözümü yok.')));
     };
     const run = async () => {
       if (busy) return;
       const list = all.filter((r) => chosen.has(String(r.id)));
-      if (!list.length) { H.toast('Oda seçin', true); return; }
+      if (!list.length) { H.toast(t('Oda seçin'), true); return; }
       let scene;
       const MF = mfNow();
       try { scene = LC.buildScene(doc, MF).scene; } catch (err) { status.textContent = err.message; status.className = 'bad'; return; }
@@ -383,7 +387,7 @@ registerAction('radiosity', (ed, app) => {
       try {
         for (let i = 0; i < list.length; i++) {
           const room = list[i];
-          status.textContent = `${room.name}: hazırlanıyor (${i + 1}/${list.length})…`;
+          status.textContent = t('{name}: hazırlanıyor ({i}/{n})…', { name: room.name, i: i + 1, n: list.length });
           const sol = await solveRoomAsync(doc, room, scene, {
             params: P, MF,
             onJob: (j) => { job = j; },
@@ -392,18 +396,18 @@ registerAction('radiosity', (ed, app) => {
               const frac = p.phase === 'shoot' ? Math.log(Math.max(p.unshot, 1e-12)) / Math.log(Math.min(0.5, Math.max(+P.eps || 1e-3, 1e-9))) : 0;
               bar.value = String((i + (p.phase === 'shoot' ? 0.1 + 0.9 * clamp01(frac) : 0.1 * ((p.group ?? 0) + 1) / (p.groups || 1))) / list.length);
               status.textContent = p.phase === 'shoot'
-                ? `${room.name}: ilerlemeli çözüm — ${p.shots} atış, ateşlenmemiş akı %${fmtN(100 * p.unshot, 2)}`
-                : `${room.name}: yamalarda doğrudan bileşen (grup ${(p.group ?? 0) + 1}/${p.groups || 1})`;
+                ? t('{name}: ilerlemeli çözüm — {shots} atış, ateşlenmemiş akı %{pct}', { name: room.name, shots: p.shots, pct: fmtN(100 * p.unshot, 2) })
+                : t('{name}: yamalarda doğrudan bileşen (grup {g}/{n})', { name: room.name, g: (p.group ?? 0) + 1, n: p.groups || 1 });
             },
           });
           m.set(String(room.id), sol);
         }
         bar.value = '1';
-        status.textContent = `${list.length} oda çözüldü (${getSolver().mode === 'worker' ? 'arka plan işçisi' : 'ana iş parçacığı'}). Sonuçlar projeye (.vcad) kaydedilir; YUZEYHESAP'ta “Dolaylı bileşen” ile hesap yüzeylerine eklenir.`;
+        status.textContent = tn('{n} oda çözüldü ({mode}). Sonuçlar projeye (.vcad) kaydedilir; YUZEYHESAP\'ta “Dolaylı bileşen” ile hesap yüzeylerine eklenir.', list.length, { mode: getSolver().mode === 'worker' ? t('arka plan işçisi') : t('ana iş parçacığı') });
         doc.dirty = true;
         save();
       } catch (err) {
-        status.textContent = err.name === 'AbortError' ? 'İptal edildi' : `Hata: ${err.message}`;
+        status.textContent = err.name === 'AbortError' ? t('İptal edildi') : t('Hata: {message}', { message: err.message });
         status.className = err.name === 'AbortError' ? 'muted' : 'bad';
       } finally {
         busy = false; job = null; btnRun.disabled = false; btnCancel.disabled = true;
@@ -420,30 +424,30 @@ registerAction('radiosity', (ed, app) => {
     };
     const write = () => {
       const m = solMap(doc);
-      if (!m.size) { H.toast('Yazılacak çözüm yok', true); return; }
+      if (!m.size) { H.toast(t('Yazılacak çözüm yok'), true); return; }
       const toM = (H.unitMm?.() || 1000) / 1000;
       const th = (+P.textH > 0 ? +P.textH : 0.12) / toM;
       const ents = [];
       for (const sol of m.values()) {
         const k = kindSummary(sol);
         const tl = topLeft(sol.room.ring, toM);
-        const text = `${sol.room.name} — radyozite: tavan Em ${fmt0(k.ceiling?.E)} lx, duvar Em ${fmt0(k.wall?.E)} lx, döşeme Em ${fmt0(k.floor?.E)} lx (dolaylı ${fmt0(k.floor?.Eind)}), MF ${fmtN(sol.MF, 2)}`;
+        const text = tOut('{room} — radyozite: tavan Em {ec} lx, duvar Em {ew} lx, döşeme Em {ef} lx (dolaylı {ei}), MF {mf}', { room: sol.room.name, ec: fmt0O(k.ceiling?.E), ew: fmt0O(k.wall?.E), ef: fmt0O(k.floor?.E), ei: fmt0O(k.floor?.Eind), mf: fmtNO(sol.MF, 2) });
         ents.push({ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(`Radyozite özeti (${ents.length})`, ents);
+      doc.addEntities(t('Radyozite özeti ({n})', { n: ents.length }), ents);
       H.renderLayers?.();
-      H.toast(`${ents.length} özet ${LAYER} katmanına yazıldı`);
+      H.toast(tn('{n} özet {layer} katmanına yazıldı', ents.length, { layer: LAYER }));
     };
-    f.append(h('h2', {}, 'Radyozite — dolaylı bileşen (ilerlemeli iyileştirme)'), g, bar, status, out,
-      h('p', { class: 'note' }, ASSUME.join(' ')),
+    f.append(h('h2', {}, t('Radyozite — dolaylı bileşen (ilerlemeli iyileştirme)')), g, bar, status, out,
+      h('p', { class: 'note' }, ASSUME.map((a) => t(a)).join(' ')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { job?.cancel(); save(); resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { job?.cancel(); save(); resolve(null); close(); } }, t('Kapat')),
         btnCancel, btnWrite, btnSurf, btnRun));
     render();
   });
 });
-registerMenuItem({ label: 'Radyozite — dolaylı bileşen (oda yüzeyleri, UF, hesap yüzeyleri)…', kbd: 'RADYOZITE', run: () => getHost().editor.run('radiosity') });
+registerMenuItem({ label: t('Radyozite — dolaylı bileşen (oda yüzeyleri, UF, hesap yüzeyleri)…'), kbd: 'RADYOZITE', run: () => getHost().editor.run('radiosity') });
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 function areaOf(r) { let a = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; } return a / 2; }

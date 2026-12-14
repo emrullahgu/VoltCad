@@ -1,0 +1,15 @@
+// Giriş noktası (index.html): önce arayüz dilinin kataloğunu yükler, sonra uygulamayı (main.js) başlatır.
+// Böylece modül düzeyindeki t('…') çağrıları da doğru dilde değerlendirilir. Hata olursa Türkçe ile devam edilir.
+import { initI18n, dir, htmlLang } from './i18n.js';
+import './locales/index.js';
+
+try {
+  await initI18n();
+  const root = document.documentElement;
+  // Yarı çevrilmiş dilde sayfa lang="tr" kalır (Türkçe geri dönüş metni + text-transform:uppercase → 'İ'); bkz. htmlLang
+  root.lang = htmlLang();
+  root.dir = dir();
+} catch (err) {
+  console.warn('i18n başlatılamadı; Türkçe ile devam ediliyor', err);
+}
+await import('./main.js');

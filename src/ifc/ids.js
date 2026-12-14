@@ -21,6 +21,7 @@
 // (minOccurs ≥ 1: en az bir uygulanabilir nesne olmalı; maxOccurs = 0: uygulanabilir nesne olmamalı).
 import { parseStep, isRef, num, str, enumOf } from './step.js';
 import { unitsOf } from './model.js';
+import { t, tOut } from '../i18n.js'; // XML hataları arayüz (t); doğrulama nedenleri / notları rapora ve CSV'ye yazılır (tOut)
 
 // ---------------------------------------------------------------- küçük XML okuyucu
 
@@ -48,10 +49,10 @@ export function parseXml(xml) {
     if (s.startsWith('<!', lt)) { const e = s.indexOf('>', lt + 2); i = e < 0 ? N : e + 1; continue; }
     if (s[lt + 1] === '/') {
       const e = s.indexOf('>', lt);
-      if (e < 0) throw new Error('XML: kapanmamış bitiş etiketi');
+      if (e < 0) throw new Error(t('XML: kapanmamış bitiş etiketi'));
       const nm = local(s.slice(lt + 2, e).trim());
       const top = stack.length > 1 ? stack.pop() : null;
-      if (!top || top.name !== nm) throw new Error(`XML: beklenmeyen bitiş etiketi </${nm}>${top ? ` (<${top.name}> açık)` : ''}`);
+      if (!top || top.name !== nm) throw new Error(top ? t('XML: beklenmeyen bitiş etiketi </{tag}> (<{open}> açık)', { tag: nm, open: top.name }) : t('XML: beklenmeyen bitiş etiketi </{tag}>', { tag: nm }));
       i = e + 1;
       continue;
     }
@@ -63,7 +64,7 @@ export function parseXml(xml) {
       while (j < N && /\s/.test(s[j])) j++;
       if (s[j] === '/' && s[j + 1] === '>') { j += 2; stack[stack.length - 1].children.push(el); break; }
       if (s[j] === '>') { j++; stack[stack.length - 1].children.push(el); stack.push(el); break; }
-      if (j >= N) throw new Error('XML: kapanmamış etiket');
+      if (j >= N) throw new Error(t('XML: kapanmamış etiket'));
       let k = j;
       while (k < N && !/[\s=/>]/.test(s[k])) k++;
       const an = s.slice(j, k);
@@ -72,15 +73,15 @@ export function parseXml(xml) {
       k++;
       while (k < N && /\s/.test(s[k])) k++;
       const q = s[k];
-      if (q !== '"' && q !== "'") throw new Error(`XML: öznitelik değeri tırnaksız (${an})`);
+      if (q !== '"' && q !== "'") throw new Error(t('XML: öznitelik değeri tırnaksız ({name})', { name: an }));
       const e = s.indexOf(q, k + 1);
-      if (e < 0) throw new Error('XML: kapanmamış öznitelik değeri');
+      if (e < 0) throw new Error(t('XML: kapanmamış öznitelik değeri'));
       if (!/^xmlns(:|$)/.test(an)) el.attrs[local(an)] = unesc(s.slice(k + 1, e));
       j = e + 1;
     }
     i = j;
   }
-  if (stack.length > 1) throw new Error(`XML: kapanmamış öğe <${stack[stack.length - 1].name}>`);
+  if (stack.length > 1) throw new Error(t('XML: kapanmamış öğe <{tag}>', { tag: stack[stack.length - 1].name }));
   return root;
 }
 const kids = (el, name) => (el?.children || []).filter((c) => c.name === name);
@@ -130,7 +131,7 @@ function parseFacet(el, inReq) {
 export function parseIds(xml) {
   const root = parseXml(xml);
   const ids = kid(root, 'ids');
-  if (!ids) throw new Error('IDS dosyası değil (<ids> kök öğesi yok)');
+  if (!ids) throw new Error(t('IDS dosyası değil (<ids> kök öğesi yok)'));
   const info = kid(ids, 'info');
   const specsEl = kid(ids, 'specifications');
   const specs = [];
@@ -187,7 +188,7 @@ export function matchValue(V, v) {
   return true;
 }
 const nameMatch = (V, name) => (V ? matchValue(V, name) : true);
-const vText = (V) => (!V ? '*' : 'simple' in V ? V.simple : V.enumeration ? V.enumeration.join(' | ') : V.pattern ? `/${V.pattern.join('/')}/` : 'kısıt');
+const vText = (V) => (!V ? '*' : 'simple' in V ? V.simple : V.enumeration ? V.enumeration.join(' | ') : V.pattern ? `/${V.pattern.join('/')}/` : tOut('kısıt'));
 
 // ---------------------------------------------------------------- IFC görünümü
 
@@ -426,14 +427,16 @@ export function evalFacet(V, f, o) {
   switch (f.kind) {
     case 'entity': {
       const ok = entityOk(V, f, o);
-      return ok ? { ok } : { ok, why: `sınıf ${o.type}${f.predefinedType ? ` / tür ${predefOf(V, o) ?? '—'}` : ''} ≠ ${vText(f.name)}${f.predefinedType ? ` / ${vText(f.predefinedType)}` : ''}` };
+      return ok ? { ok } : { ok, why: f.predefinedType
+        ? tOut('sınıf {cls} / tür {pre} ≠ {want} / {wantPre}', { cls: o.type, pre: predefOf(V, o) ?? '—', want: vText(f.name), wantPre: vText(f.predefinedType) })
+        : tOut('sınıf {cls} ≠ {want}', { cls: o.type, want: vText(f.name) }) };
     }
     case 'attribute': {
       const hits = Object.entries(o.attrs).filter(([n, q]) => nameMatch(f.name, n) && nonEmpty(q));
       const good = hits.filter(([, q]) => (f.value ? !q.ref && matchValue(f.value, q.value) : true));
-      if (c === 'prohibited') return good.length ? { ok: false, why: `öznitelik ${vText(f.name)} bulunmamalı` } : { ok: true };
-      if (!hits.length) return c === 'optional' ? { ok: true } : { ok: false, why: `öznitelik ${vText(f.name)} boş / yok` };
-      return good.length === hits.length ? { ok: true } : { ok: false, why: `öznitelik ${vText(f.name)} değeri ${vText(f.value)} değil (${hits.map(([, q]) => q.ref ? 'başvuru' : String(q.value)).join(', ')})` };
+      if (c === 'prohibited') return good.length ? { ok: false, why: tOut('öznitelik {name} bulunmamalı', { name: vText(f.name) }) } : { ok: true };
+      if (!hits.length) return c === 'optional' ? { ok: true } : { ok: false, why: tOut('öznitelik {name} boş / yok', { name: vText(f.name) }) };
+      return good.length === hits.length ? { ok: true } : { ok: false, why: tOut('öznitelik {name} değeri {want} değil ({got})', { name: vText(f.name), want: vText(f.value), got: hits.map(([, q]) => q.ref ? tOut('başvuru') : String(q.value)).join(', ') }) };
     }
     case 'property': {
       const found = [];
@@ -446,38 +449,38 @@ export function evalFacet(V, f, o) {
       const label = `${vText(f.propertySet)}.${vText(f.baseName)}`;
       if (c === 'prohibited') {
         const bad = found.filter(({ pv }) => pv.values.length && typeOk(pv) && (!f.value || valOk(pv)));
-        return bad.length ? { ok: false, why: `${label} bulunmamalı` } : { ok: true };
+        return bad.length ? { ok: false, why: tOut('{name} bulunmamalı', { name: label }) } : { ok: true };
       }
-      if (!found.length) return c === 'optional' ? { ok: true } : { ok: false, why: `${label} yok` };
+      if (!found.length) return c === 'optional' ? { ok: true } : { ok: false, why: tOut('{name} yok', { name: label }) };
       for (const { psn, pn, pv } of found) {
-        if (!pv.values.length) { if (c === 'optional') continue; return { ok: false, why: `${psn}.${pn} değeri boş` }; }
-        if (!typeOk(pv)) return { ok: false, why: `${psn}.${pn} veri türü ${pv.type || '—'} ≠ ${f.dataType}` };
-        if (!valOk(pv)) return { ok: false, why: `${psn}.${pn} = ${pv.values.join(', ')} (beklenen ${vText(f.value)})` };
+        if (!pv.values.length) { if (c === 'optional') continue; return { ok: false, why: tOut('{pset}.{prop} değeri boş', { pset: psn, prop: pn }) }; }
+        if (!typeOk(pv)) return { ok: false, why: tOut('{pset}.{prop} veri türü {type} ≠ {want}', { pset: psn, prop: pn, type: pv.type || '—', want: f.dataType }) };
+        if (!valOk(pv)) return { ok: false, why: tOut('{pset}.{prop} = {values} (beklenen {want})', { pset: psn, prop: pn, values: pv.values.join(', '), want: vText(f.value) }) };
       }
       return { ok: true };
     }
     case 'classification': {
       const refs = classRefs(V, o);
       const hit = refs.filter((r) => nameMatch(f.system, r.system) && (!f.value || matchValue(f.value, r.value)));
-      if (c === 'prohibited') return hit.length ? { ok: false, why: 'sınıflandırma bulunmamalı' } : { ok: true };
+      if (c === 'prohibited') return hit.length ? { ok: false, why: tOut('sınıflandırma bulunmamalı') } : { ok: true };
       if (hit.length) return { ok: true };
-      return c === 'optional' && !refs.length ? { ok: true } : { ok: false, why: `sınıflandırma ${vText(f.system)} ${f.value ? vText(f.value) : ''} yok`.trim() };
+      return c === 'optional' && !refs.length ? { ok: true } : { ok: false, why: (f.value ? tOut('sınıflandırma {system} {value} yok', { system: vText(f.system), value: vText(f.value) }) : tOut('sınıflandırma {system} yok', { system: vText(f.system) })) };
     }
     case 'material': {
       const ms = materialNames(V, o);
       const hit = ms.filter((n) => !f.value || matchValue(f.value, n));
-      if (c === 'prohibited') return hit.length ? { ok: false, why: 'malzeme bulunmamalı' } : { ok: true };
+      if (c === 'prohibited') return hit.length ? { ok: false, why: tOut('malzeme bulunmamalı') } : { ok: true };
       if (hit.length) return { ok: true };
-      return c === 'optional' && !ms.length ? { ok: true } : { ok: false, why: `malzeme ${vText(f.value)} yok` };
+      return c === 'optional' && !ms.length ? { ok: true } : { ok: false, why: tOut('malzeme {value} yok', { value: vText(f.value) }) };
     }
     case 'partOf': {
       const ws = wholesOf(V, o.id, f.relation);
       const hit = ws.filter((w) => !f.entity || entityOk(V, f.entity, V.obj(w)));
-      if (c === 'prohibited') return hit.length ? { ok: false, why: `${vText(f.entity?.name)} parçası olmamalı` } : { ok: true };
+      if (c === 'prohibited') return hit.length ? { ok: false, why: tOut('{entity} parçası olmamalı', { entity: vText(f.entity?.name) }) } : { ok: true };
       if (hit.length) return { ok: true };
-      return c === 'optional' ? { ok: true } : { ok: false, why: `${f.relation || 'ilişki'} ile ${vText(f.entity?.name)} parçası değil` };
+      return c === 'optional' ? { ok: true } : { ok: false, why: tOut('{relation} ile {entity} parçası değil', { relation: f.relation || tOut('ilişki'), entity: vText(f.entity?.name) }) };
     }
-    default: return { ok: false, why: `desteklenmeyen yüzey: ${f.tag}` };
+    default: return { ok: false, why: tOut('desteklenmeyen yüzey: {tag}', { tag: f.tag }) };
   }
 }
 
@@ -497,24 +500,24 @@ export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
   for (const sp of D.specs) {
     const r = { name: sp.name, identifier: sp.identifier, description: sp.description, status: 'pass', applicable: 0, passed: 0, failed: 0, failures: [], note: '' };
     if (sp.ifcVersion.length && !sp.ifcVersion.some((v) => v === schema || (v === 'IFC4X3_ADD2' && schema.startsWith('IFC4X3')))) {
-      r.status = 'skip'; r.note = `IFC sürümü ${schema} belirtimde yok (${sp.ifcVersion.join(', ')})`; specs.push(r); continue;
+      r.status = 'skip'; r.note = tOut('IFC sürümü {schema} belirtimde yok ({list})', { schema, list: sp.ifcVersion.join(', ') }); specs.push(r); continue;
     }
     // Değerlendirilemeyen yüzey ya da kısıt maddesi varsa belirtim GEÇTİ sayılmaz (uygulanabilirlik boş kalıp yanlış
     // "geçti" ya da yok sayılan kısıt yüzünden uymayan değer "geçerli" görünebilirdi): ATLANDI + gerekçe.
     const unsup = unsupportedOf([...sp.applicability, ...sp.requirements]);
-    if (unsup.length) { r.status = 'skip'; r.note = `desteklenmeyen ${unsup.join(', ')} — belirtim değerlendirilemedi`; specs.push(r); continue; }
+    if (unsup.length) { r.status = 'skip'; r.note = tOut('desteklenmeyen {list} — belirtim değerlendirilemedi', { list: unsup.join(', ') }); specs.push(r); continue; }
     for (const id of V.roots) {
       const o = V.obj(id);
       if (!sp.applicability.length || !sp.applicability.every((f) => evalFacet(V, f, o).ok)) continue;
       r.applicable++;
-      if (sp.maxOccurs === 0) { r.failed++; if (r.failures.length < maxFailures) r.failures.push(failRec(o, ['belirtim bu nesneleri yasaklıyor (maxOccurs = 0)'])); continue; }
+      if (sp.maxOccurs === 0) { r.failed++; if (r.failures.length < maxFailures) r.failures.push(failRec(o, [tOut('belirtim bu nesneleri yasaklıyor (maxOccurs = 0)')])); continue; }
       const reasons = [];
       for (const f of sp.requirements) { const e = evalFacet(V, f, o); if (!e.ok) reasons.push(e.why); }
       if (reasons.length) { r.failed++; if (r.failures.length < maxFailures) r.failures.push(failRec(o, reasons)); } else r.passed++;
     }
     if (r.failed) r.status = 'fail';
-    if (Number.isFinite(sp.maxOccurs) && sp.maxOccurs > 0 && r.applicable > sp.maxOccurs) { r.status = 'fail'; r.note = [r.note, `en çok ${sp.maxOccurs} uygulanabilir nesne bekleniyordu, ${r.applicable} bulundu`].filter(Boolean).join('; '); }
-    if (sp.minOccurs > 0 && r.applicable < sp.minOccurs) { r.status = 'fail'; r.note = [r.note, `en az ${sp.minOccurs} uygulanabilir nesne bekleniyordu, ${r.applicable} bulundu`].filter(Boolean).join('; '); }
+    if (Number.isFinite(sp.maxOccurs) && sp.maxOccurs > 0 && r.applicable > sp.maxOccurs) { r.status = 'fail'; r.note = [r.note, tOut('en çok {max} uygulanabilir nesne bekleniyordu, {n} bulundu', { max: sp.maxOccurs, n: r.applicable })].filter(Boolean).join('; '); }
+    if (sp.minOccurs > 0 && r.applicable < sp.minOccurs) { r.status = 'fail'; r.note = [r.note, tOut('en az {min} uygulanabilir nesne bekleniyordu, {n} bulundu', { min: sp.minOccurs, n: r.applicable })].filter(Boolean).join('; '); }
     specs.push(r);
   }
   return { ok: specs.every((s) => s.status !== 'fail'), title: D.title, schema, specs };
@@ -522,10 +525,10 @@ export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
 /** Yüzey listesindeki desteklenmeyen yüzey / kısıt maddesi adları (partOf içindeki varlık dahil) */
 function unsupportedOf(facets) {
   const out = [];
-  const val = (v, where) => { for (const n of v?.unsupported || []) out.push(`kısıt ${n} (${where})`); };
+  const val = (v, where) => { for (const n of v?.unsupported || []) out.push(tOut('kısıt {name} ({where})', { name: n, where })); };
   const walk = (f) => {
     if (!f) return;
-    if (f.kind === 'unknown') { out.push(`yüzey ${f.tag}`); return; }
+    if (f.kind === 'unknown') { out.push(tOut('yüzey {tag}', { tag: f.tag })); return; }
     for (const [k, v] of Object.entries(f)) if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'entity') val(v, `${f.kind}.${k}`);
     if (f.kind === 'partOf') walk(f.entity);
   };
@@ -540,9 +543,9 @@ function failRec(o, reasons) {
 /** Doğrulama raporu → CSV (belirtim; durum; nesne; GlobalId; ad; neden) */
 export function idsReportCsv(rep) {
   const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Belirtim', 'Durum', 'Uygulanabilir', 'Geçen', 'Kalan', 'IFC sınıfı', 'GlobalId', 'Ad', 'Neden'].map(q).join(';')];
+  const rows = [[tOut('Belirtim'), tOut('Durum'), tOut('Uygulanabilir'), tOut('Geçen'), tOut('Kalan'), tOut('IFC sınıfı'), 'GlobalId', tOut('Ad'), tOut('Neden')].map(q).join(';')];
   for (const s of rep.specs) {
-    const st = s.status === 'pass' ? 'GEÇTİ' : s.status === 'skip' ? 'ATLANDI' : 'KALDI';
+    const st = s.status === 'pass' ? tOut('GEÇTİ') : s.status === 'skip' ? tOut('ATLANDI') : tOut('KALDI');
     if (!s.failures.length) rows.push([s.name, st, s.applicable, s.passed, s.failed, '', '', '', s.note].map(q).join(';'));
     for (const f of s.failures) rows.push([s.name, st, s.applicable, s.passed, s.failed, f.type, f.guid, f.name, f.reasons.join(' · ')].map(q).join(';'));
   }
@@ -562,7 +565,7 @@ export function idsReportCsv(rep) {
  */
 export async function webIfcCounts(bytes, mod, types) {
   const Api = mod?.IfcAPI;
-  if (typeof Api !== 'function') throw new Error('web-ifc modülü geçersiz (IfcAPI yok)');
+  if (typeof Api !== 'function') throw new Error(t('web-ifc modülü geçersiz (IfcAPI yok)'));
   const api = new Api();
   await api.Init();
   const id = api.OpenModel(bytes instanceof Uint8Array ? bytes : new TextEncoder().encode(String(bytes)));

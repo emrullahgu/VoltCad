@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite';
+import preloadMain from './tools/vite-preload-main.mjs'; // i18n/core: boot.js → main.js modulepreload
+import copyLocales from './tools/vite-locales.mjs'; // i18n/misc: Electron ana süreci için dist/locales/<dil>/*.json
 
 // Derleme sonunda tüm dosyaları önbelleğe alan service worker üretir (web sürümünün çevrimdışı çalışması için)
 function serviceWorker() {
@@ -34,5 +36,5 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
   optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
-  plugins: [serviceWorker()],
+  plugins: [serviceWorker(), preloadMain(), copyLocales()],
 });

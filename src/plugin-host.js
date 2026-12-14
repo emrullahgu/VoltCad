@@ -12,6 +12,7 @@
 //   * Açılışta otomatik yüklenen LISP dosyaları için de dosya özeti (SHA-256) başına güven sorulur.
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { API_VERSION } from './ext-api.js';
+import { t } from './i18n.js';
 
 export const PROTOCOL_VERSION = 1;
 /** Uygulamanın desteklediği eklenti API sürümleri (manifest.apiVersion bunlardan biri olmalı) */
@@ -25,12 +26,12 @@ export const LIMITS = Object.freeze({
 
 // ---------------------------------------------------------------- izinler
 export const PERMISSIONS = Object.freeze({
-  'read-drawing': { label: 'Çizimi okuma', desc: 'Nesneleri ve sistem değişkenlerini okur, çizim değişikliklerinden haberdar olur.', risk: 'orta' },
-  'modify-drawing': { label: 'Çizimi değiştirme', desc: 'Nesne ekler, değiştirir, siler ve sistem değişkeni atar (her çağrı tek geri alma adımı).', risk: 'yüksek' },
-  network: { label: 'Ağ erişimi', desc: 'Yalnız manifestte adı geçen HTTPS adreslerine, uygulama üzerinden istek gönderir.', risk: 'yüksek' },
-  files: { label: 'Dosyalar', desc: 'Sizin seçtiğiniz dosyayı okur / kaydeder (her seferinde sorulur) ve kendi küçük depolama alanını kullanır.', risk: 'orta' },
-  'ui-panels': { label: 'Panel', desc: '"Eklentiler" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.', risk: 'düşük' },
-  commands: { label: 'Komut ekleme', desc: 'Manifestte bildirdiği komut adlarını komut satırına ekler.', risk: 'düşük' },
+  'read-drawing': { label: t('Çizimi okuma'), desc: t('Nesneleri ve sistem değişkenlerini okur, çizim değişikliklerinden haberdar olur.'), risk: 'orta' },
+  'modify-drawing': { label: t('Çizimi değiştirme'), desc: t('Nesne ekler, değiştirir, siler ve sistem değişkeni atar (her çağrı tek geri alma adımı).'), risk: 'yüksek' },
+  network: { label: t('Ağ erişimi'), desc: t('Yalnız manifestte adı geçen HTTPS adreslerine, uygulama üzerinden istek gönderir.'), risk: 'yüksek' },
+  files: { label: t('Dosyalar'), desc: t('Sizin seçtiğiniz dosyayı okur / kaydeder (her seferinde sorulur) ve kendi küçük depolama alanını kullanır.'), risk: 'orta' },
+  'ui-panels': { label: t('Panel'), desc: t('"Eklentiler" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.'), risk: 'düşük' },
+  commands: { label: t('Komut ekleme'), desc: t('Manifestte bildirdiği komut adlarını komut satırına ekler.'), risk: 'düşük' },
 });
 export const PERMISSION_NAMES = Object.freeze(Object.keys(PERMISSIONS));
 
@@ -59,9 +60,9 @@ export function bytesToBase64(b) {
   return btoa(s);
 }
 export function base64ToBytes(s) {
-  const t = String(s ?? '').trim().replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(t)) throw new Error('Geçersiz base64');
-  const pad = t.length % 4 === 0 ? t : t + '='.repeat(4 - (t.length % 4));
+  const b = String(s ?? '').trim().replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b)) throw new Error(t('Geçersiz base64'));
+  const pad = b.length % 4 === 0 ? b : b + '='.repeat(4 - (b.length % 4));
   const bin = atob(pad);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -116,7 +117,7 @@ export const sha256Hex = (data) => hex(sha256(data));
 /** Anahtar sırası sabit, boşluksuz JSON (imza ve özet için) */
 export function canonicalJson(v) {
   if (v === null || typeof v !== 'object') {
-    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('Sonlu olmayan sayı');
+    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(t('Sonlu olmayan sayı'));
     return JSON.stringify(v ?? null);
   }
   if (Array.isArray(v)) return '[' + v.map((x) => canonicalJson(x === undefined ? null : x)).join(',') + ']';
@@ -149,109 +150,109 @@ export function normOrigin(s) {
  */
 export function validateManifest(m) {
   const errors = [], warnings = [];
-  if (!isObj(m)) return { ok: false, errors: ['Manifest bir JSON nesnesi olmalı'], warnings, manifest: null };
+  if (!isObj(m)) return { ok: false, errors: [t('Manifest bir JSON nesnesi olmalı')], warnings, manifest: null };
   const str = (k, max, req) => {
     const v = m[k];
-    if (v == null || v === '') { if (req) errors.push(`"${k}" zorunlu`); return undefined; }
-    if (typeof v !== 'string') { errors.push(`"${k}" metin olmalı`); return undefined; }
-    const t = v.trim();
-    if (t.length > max) { errors.push(`"${k}" en çok ${max} karakter olabilir`); return undefined; }
-    if (/[\u0000-\u001f\u007f‪-‮⁦-⁩]/.test(t)) { errors.push(`"${k}" denetim / yön karakteri içeremez`); return undefined; }
-    return t;
+    if (v == null || v === '') { if (req) errors.push(t('"{field}" zorunlu', { field: k })); return undefined; }
+    if (typeof v !== 'string') { errors.push(t('"{field}" metin olmalı', { field: k })); return undefined; }
+    const tv = v.trim();
+    if (tv.length > max) { errors.push(t('"{field}" en çok {max} karakter olabilir', { field: k, max })); return undefined; }
+    if (/[\u0000-\u001f\u007f‪-‮⁦-⁩]/.test(tv)) { errors.push(t('"{field}" denetim / yön karakteri içeremez', { field: k })); return undefined; }
+    return tv;
   };
   const out = {};
   out.id = str('id', 64, true);
-  if (out.id && !ID_RE.test(out.id)) errors.push('"id" ters alan adı biçiminde olmalı (ör. tr.ornek.sayac; küçük harf, rakam, tire)');
+  if (out.id && !ID_RE.test(out.id)) errors.push(t('"id" ters alan adı biçiminde olmalı (ör. tr.ornek.sayac; küçük harf, rakam, tire)'));
   out.name = str('name', 64, true);
   out.version = str('version', 48, true);
-  if (out.version && !SEMVER_RE.test(out.version)) errors.push('"version" anlamsal sürüm olmalı (ör. 1.2.0)');
-  if (m.apiVersion == null) errors.push('"apiVersion" zorunlu');
-  else if (!Number.isInteger(m.apiVersion)) errors.push('"apiVersion" tam sayı olmalı');
-  else if (!SUPPORTED_API_VERSIONS.includes(m.apiVersion)) errors.push(`API sürümü ${m.apiVersion} desteklenmiyor (desteklenen: ${SUPPORTED_API_VERSIONS.join(', ')})`);
+  if (out.version && !SEMVER_RE.test(out.version)) errors.push(t('"version" anlamsal sürüm olmalı (ör. 1.2.0)'));
+  if (m.apiVersion == null) errors.push(t('"{field}" zorunlu', { field: 'apiVersion' }));
+  else if (!Number.isInteger(m.apiVersion)) errors.push(t('"apiVersion" tam sayı olmalı'));
+  else if (!SUPPORTED_API_VERSIONS.includes(m.apiVersion)) errors.push(t('API sürümü {apiVersion} desteklenmiyor (desteklenen: {supported})', { apiVersion: m.apiVersion, supported: SUPPORTED_API_VERSIONS.join(', ') }));
   else out.apiVersion = m.apiVersion;
   for (const k of ['description', 'author', 'license']) { const v = str(k, k === 'description' ? 500 : 100, false); if (v) out[k] = v; }
   const hp = str('homepage', 200, false);
   if (hp) {
     let u = null;
     try { u = new URL(hp); } catch { /* geçersiz */ }
-    if (u && u.protocol === 'https:' && !u.username && !u.password) out.homepage = u.href; else warnings.push('"homepage" HTTPS adresi değil — yok sayıldı');
+    if (u && u.protocol === 'https:' && !u.username && !u.password) out.homepage = u.href; else warnings.push(t('"homepage" HTTPS adresi değil — yok sayıldı'));
   }
   const main = m.main == null ? 'main.js' : str('main', 64, false);
-  if (main && !FILE_RE.test(main)) errors.push('"main" klasörsüz bir .js dosya adı olmalı');
+  if (main && !FILE_RE.test(main)) errors.push(t('"main" klasörsüz bir .js dosya adı olmalı'));
   else if (main) out.main = main;
 
   // izinler
   let perms = [];
   if (m.permissions == null) perms = [];
-  else if (!Array.isArray(m.permissions)) errors.push('"permissions" dizi olmalı');
+  else if (!Array.isArray(m.permissions)) errors.push(t('"permissions" dizi olmalı'));
   else {
     for (const p of m.permissions) {
-      if (typeof p !== 'string' || !PERMISSIONS[p]) errors.push(`Bilinmeyen izin: ${JSON.stringify(p)}`);
+      if (typeof p !== 'string' || !PERMISSIONS[p]) errors.push(t('Bilinmeyen izin: {permission}', { permission: JSON.stringify(p) }));
       else if (!perms.includes(p)) perms.push(p);
     }
   }
   out.permissions = PERMISSION_NAMES.filter((p) => perms.includes(p)); // sabit sıra
-  if (perms.includes('modify-drawing') && !perms.includes('read-drawing')) warnings.push('"modify-drawing" var ama "read-drawing" yok: eklenti değiştirdiği nesneleri okuyamaz');
+  if (perms.includes('modify-drawing') && !perms.includes('read-drawing')) warnings.push(t('"modify-drawing" var ama "read-drawing" yok: eklenti değiştirdiği nesneleri okuyamaz'));
 
   // ağ
   const net = [];
   if (m.network != null) {
-    if (!Array.isArray(m.network)) errors.push('"network" HTTPS köken dizisi olmalı');
-    else for (const o of m.network) { const n = normOrigin(o); if (!n) errors.push(`Geçersiz ağ kökeni: ${JSON.stringify(o)} (yalnız https://alan[:port], yol ve joker olmadan)`); else if (!net.includes(n)) net.push(n); }
-    if (net.length > 16) errors.push('En çok 16 ağ kökeni bildirilebilir');
+    if (!Array.isArray(m.network)) errors.push(t('"network" HTTPS köken dizisi olmalı'));
+    else for (const o of m.network) { const n = normOrigin(o); if (!n) errors.push(t('Geçersiz ağ kökeni: {origin} (yalnız https://alan[:port], yol ve joker olmadan)', { origin: JSON.stringify(o) })); else if (!net.includes(n)) net.push(n); }
+    if (net.length > 16) errors.push(t('En çok 16 ağ kökeni bildirilebilir'));
   }
-  if (perms.includes('network') && !net.length) errors.push('"network" izni için "network" alanında en az bir HTTPS kökeni bildirilmeli');
-  if (!perms.includes('network') && net.length) errors.push('"network" kökenleri bildirilmiş ama "network" izni istenmemiş');
+  if (perms.includes('network') && !net.length) errors.push(t('"network" izni için "network" alanında en az bir HTTPS kökeni bildirilmeli'));
+  if (!perms.includes('network') && net.length) errors.push(t('"network" kökenleri bildirilmiş ama "network" izni istenmemiş'));
   out.network = net;
 
   // komutlar
   const cmds = [], seen = new Set();
   if (m.commands != null) {
-    if (!Array.isArray(m.commands)) errors.push('"commands" dizi olmalı');
+    if (!Array.isArray(m.commands)) errors.push(t('"commands" dizi olmalı'));
     else {
-      if (m.commands.length > 32) errors.push('En çok 32 komut bildirilebilir');
+      if (m.commands.length > 32) errors.push(t('En çok 32 komut bildirilebilir'));
       for (const c0 of m.commands) {
         const c = typeof c0 === 'string' ? { name: c0 } : c0;
-        if (!isObj(c) || typeof c.name !== 'string') { errors.push('Komut {name, aliases?, description?} biçiminde olmalı'); continue; }
+        if (!isObj(c) || typeof c.name !== 'string') { errors.push(t('Komut {name, aliases?, description?} biçiminde olmalı')); continue; }
         const name = c.name.trim().toUpperCase();
         const aliases = Array.isArray(c.aliases) ? c.aliases.map((a) => String(a).trim().toUpperCase()) : [];
         let bad = false;
         for (const n of [name, ...aliases]) {
-          if (!CMD_RE.test(n)) { errors.push(`Geçersiz komut adı: ${n} (harfle başlar; A–Z, 0–9, _; 2–32 karakter)`); bad = true; }
-          else if (seen.has(n)) { errors.push(`Komut adı iki kez bildirilmiş: ${n}`); bad = true; }
+          if (!CMD_RE.test(n)) { errors.push(t('Geçersiz komut adı: {name} (harfle başlar; A–Z, 0–9, _; 2–32 karakter)', { name: n })); bad = true; }
+          else if (seen.has(n)) { errors.push(t('Komut adı iki kez bildirilmiş: {name}', { name: n })); bad = true; }
           seen.add(n);
         }
-        if (aliases.length > 4) { errors.push(`${name}: en çok 4 kısa ad`); bad = true; }
+        if (aliases.length > 4) { errors.push(t('{name}: en çok 4 kısa ad', { name })); bad = true; }
         if (bad) continue;
         const desc = typeof c.description === 'string' ? c.description.trim().slice(0, 200) : '';
         cmds.push(Object.freeze({ name, aliases: Object.freeze(aliases), description: desc }));
       }
     }
   }
-  if (cmds.length && !perms.includes('commands')) errors.push('Komut bildirilmiş ama "commands" izni istenmemiş');
-  if (perms.includes('commands') && !cmds.length) warnings.push('"commands" izni var ama komut bildirilmemiş');
+  if (cmds.length && !perms.includes('commands')) errors.push(t('Komut bildirilmiş ama "commands" izni istenmemiş'));
+  if (perms.includes('commands') && !cmds.length) warnings.push(t('"commands" izni var ama komut bildirilmemiş'));
   out.commands = cmds;
 
   // paneller
   const panels = [];
   if (m.panels != null) {
-    if (!Array.isArray(m.panels)) errors.push('"panels" dizi olmalı');
+    if (!Array.isArray(m.panels)) errors.push(t('"panels" dizi olmalı'));
     else for (const p0 of m.panels.slice(0, 8)) {
       const p = typeof p0 === 'string' ? { id: p0, title: p0 } : p0;
-      if (!isObj(p) || typeof p.id !== 'string' || !PANEL_ID_RE.test(p.id)) { errors.push('Panel kimliği küçük harf / rakam / tire olmalı (en çok 32)'); continue; }
+      if (!isObj(p) || typeof p.id !== 'string' || !PANEL_ID_RE.test(p.id)) { errors.push(t('Panel kimliği küçük harf / rakam / tire olmalı (en çok 32)')); continue; }
       panels.push(Object.freeze({ id: p.id, title: typeof p.title === 'string' && p.title.trim() ? p.title.trim().slice(0, 64) : p.id }));
     }
   }
-  if (panels.length && !perms.includes('ui-panels')) errors.push('Panel bildirilmiş ama "ui-panels" izni istenmemiş');
+  if (panels.length && !perms.includes('ui-panels')) errors.push(t('Panel bildirilmiş ama "ui-panels" izni istenmemiş'));
   out.panels = panels;
 
   // imza (biçim burada; doğrulama checkSignature'da)
   if (m.signature != null) {
     const s = m.signature;
-    if (!isObj(s) || (s.alg ?? 'ed25519') !== 'ed25519' || typeof s.publicKey !== 'string' || typeof s.value !== 'string') errors.push('"signature" {alg:"ed25519", publicKey, value} (base64) biçiminde olmalı');
+    if (!isObj(s) || (s.alg ?? 'ed25519') !== 'ed25519' || typeof s.publicKey !== 'string' || typeof s.value !== 'string') errors.push(t('"signature" {alg:"ed25519", publicKey, value} (base64) biçiminde olmalı'));
     else out.signature = Object.freeze({ alg: 'ed25519', publicKey: s.publicKey.trim(), value: s.value.trim() });
   }
-  for (const k of Object.keys(m)) if (!KNOWN_KEYS.has(k)) warnings.push(`Bilinmeyen alan yok sayıldı: ${k}`);
+  for (const k of Object.keys(m)) if (!KNOWN_KEYS.has(k)) warnings.push(t('Bilinmeyen alan yok sayıldı: {field}', { field: k }));
   if (errors.length) return { ok: false, errors, warnings, manifest: null };
   out.permissions = Object.freeze(out.permissions); out.network = Object.freeze(out.network);
   out.commands = Object.freeze(out.commands); out.panels = Object.freeze(out.panels);
@@ -277,39 +278,39 @@ const HEADER_RE = /^\s*\/\*\s*voltcad-plugin\b([\s\S]*?)\*\//;
  */
 export function parsePluginPackage(name, data) {
   const bytes = data instanceof Uint8Array ? data : typeof data === 'string' ? utf8(data) : new Uint8Array(data);
-  if (bytes.length > LIMITS.packageBytes) throw new Error(`Paket çok büyük (en çok ${LIMITS.packageBytes / 1048576} MB)`);
+  if (bytes.length > LIMITS.packageBytes) throw new Error(t('Paket çok büyük (en çok {n} MB)', { n: LIMITS.packageBytes / 1048576 }));
   const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
   if (isZip) {
     let files;
     let total = 0;
     try {
-      files = unzipSync(bytes, { filter: (f) => { total += f.originalSize || 0; if (total > LIMITS.packageBytes * 2) throw new Error('Arşiv açılınca çok büyük'); return !f.name.endsWith('/'); } });
-    } catch (err) { throw new Error('Eklenti arşivi okunamadı: ' + (err?.message || err)); }
+      files = unzipSync(bytes, { filter: (f) => { total += f.originalSize || 0; if (total > LIMITS.packageBytes * 2) throw new Error(t('Arşiv açılınca çok büyük')); return !f.name.endsWith('/'); } });
+    } catch (err) { throw new Error(t('Eklenti arşivi okunamadı: {message}', { message: err?.message || err })); }
     const names = Object.keys(files);
     const mf = names.find((n) => n === 'manifest.json') || (names.filter((n) => /^[^/]+\/manifest\.json$/.test(n)).length === 1 ? names.find((n) => /^[^/]+\/manifest\.json$/.test(n)) : null);
-    if (!mf) throw new Error('Arşivde manifest.json yok');
+    if (!mf) throw new Error(t('Arşivde manifest.json yok'));
     const base = mf.slice(0, mf.length - 'manifest.json'.length);
-    if (files[mf].length > LIMITS.manifestBytes) throw new Error('manifest.json çok büyük');
+    if (files[mf].length > LIMITS.manifestBytes) throw new Error(t('manifest.json çok büyük'));
     let manifest;
-    try { manifest = JSON.parse(decodeUtf8(files[mf])); } catch (err) { throw new Error('manifest.json geçerli JSON değil: ' + err.message); }
+    try { manifest = JSON.parse(decodeUtf8(files[mf])); } catch (err) { throw new Error(t('manifest.json geçerli JSON değil: {message}', { message: err.message })); }
     const main = typeof manifest?.main === 'string' ? manifest.main : 'main.js';
-    if (!FILE_RE.test(main)) throw new Error('"main" klasörsüz bir .js dosya adı olmalı');
+    if (!FILE_RE.test(main)) throw new Error(t('"main" klasörsüz bir .js dosya adı olmalı'));
     const cf = files[base + main];
-    if (!cf) throw new Error(`Arşivde ${main} yok`);
-    if (cf.length > LIMITS.codeBytes) throw new Error('Eklenti kodu çok büyük');
+    if (!cf) throw new Error(t('Arşivde {main} yok', { main }));
+    if (cf.length > LIMITS.codeBytes) throw new Error(t('Eklenti kodu çok büyük'));
     // imza ayrı dosyada da olabilir (signature.json)
     const sf = files[base + 'signature.json'];
-    if (sf && isObj(manifest) && manifest.signature == null) { try { manifest.signature = JSON.parse(decodeUtf8(sf)); } catch { throw new Error('signature.json geçerli JSON değil'); } }
+    if (sf && isObj(manifest) && manifest.signature == null) { try { manifest.signature = JSON.parse(decodeUtf8(sf)); } catch { throw new Error(t('signature.json geçerli JSON değil')); } }
     return { manifest, code: decodeUtf8(cf), format: 'zip' };
   }
   const text = decodeUtf8(bytes);
   const m = HEADER_RE.exec(text);
-  if (!m) throw new Error(`${name || 'Dosya'}: eklenti başlığı yok — .js dosyası "/* voltcad-plugin { …manifest… } */" ile başlamalı`);
-  if (m[1].length > LIMITS.manifestBytes) throw new Error('Manifest çok büyük');
+  if (!m) throw new Error(t('{file}: eklenti başlığı yok — .js dosyası "/* voltcad-plugin { …manifest… } */" ile başlamalı', { file: name || t('Dosya') }));
+  if (m[1].length > LIMITS.manifestBytes) throw new Error(t('Manifest çok büyük'));
   let manifest;
-  try { manifest = JSON.parse(m[1].trim()); } catch (err) { throw new Error('Başlıktaki manifest geçerli JSON değil: ' + err.message); }
+  try { manifest = JSON.parse(m[1].trim()); } catch (err) { throw new Error(t('Başlıktaki manifest geçerli JSON değil: {message}', { message: err.message })); }
   const code = text.slice(m[0].length).replace(/^\r?\n/, '');
-  if (utf8(code).length > LIMITS.codeBytes) throw new Error('Eklenti kodu çok büyük');
+  if (utf8(code).length > LIMITS.codeBytes) throw new Error(t('Eklenti kodu çok büyük'));
   return { manifest, code, format: 'js' };
 }
 
@@ -342,17 +343,17 @@ export function buildJsPackage(manifest, code) { return `/* voltcad-plugin\n${JS
 /** Ham Ed25519 genel anahtarı (base64, 32 bayt) → parmak izi "ab12:cd34:…" (SHA-256'nın ilk 8 baytı) */
 export function keyFingerprint(publicKeyB64) {
   const k = base64ToBytes(publicKeyB64);
-  if (k.length !== 32) throw new Error('Ed25519 genel anahtarı 32 bayt olmalı');
+  if (k.length !== 32) throw new Error(t('Ed25519 genel anahtarı 32 bayt olmalı'));
   return hex(sha256(k).subarray(0, 8)).match(/..../g).join(':');
 }
 
 /** WebCrypto Ed25519 doğrulayıcı. Desteklenmiyorsa {unsupported:true} ile hata fırlatır. */
 export async function webcryptoVerify(message, signature, publicKey) {
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw Object.assign(new Error('WebCrypto yok'), { unsupported: true });
+  if (!subtle) throw Object.assign(new Error(t('WebCrypto yok')), { unsupported: true });
   let key;
   try { key = await subtle.importKey('raw', publicKey, { name: 'Ed25519' }, false, ['verify']); }
-  catch (err) { if (err?.name === 'NotSupportedError' || /not supported|unrecognized|algorithm/i.test(err?.message || '')) throw Object.assign(new Error('Ed25519 desteklenmiyor'), { unsupported: true }); throw err; }
+  catch (err) { if (err?.name === 'NotSupportedError' || /not supported|unrecognized|algorithm/i.test(err?.message || '')) throw Object.assign(new Error(t('Ed25519 desteklenmiyor')), { unsupported: true }); throw err; }
   return subtle.verify({ name: 'Ed25519' }, key, signature, message);
 }
 
@@ -365,8 +366,8 @@ export async function checkSignature(manifest, code, trustedKeys = [], verifiers
   const s = manifest?.signature;
   if (!s) return { status: 'none' };
   let key, sig, fp;
-  try { key = base64ToBytes(s.publicKey); sig = base64ToBytes(s.value); } catch { return { status: 'invalid', error: 'İmza / anahtar base64 değil' }; }
-  if (key.length !== 32 || sig.length !== 64) return { status: 'invalid', error: 'Ed25519 anahtarı 32, imzası 64 bayt olmalı' };
+  try { key = base64ToBytes(s.publicKey); sig = base64ToBytes(s.value); } catch { return { status: 'invalid', error: t('İmza / anahtar base64 değil') }; }
+  if (key.length !== 32 || sig.length !== 64) return { status: 'invalid', error: t('Ed25519 anahtarı 32, imzası 64 bayt olmalı') };
   try { fp = keyFingerprint(s.publicKey); } catch { return { status: 'invalid' }; }
   const msg = utf8(signingPayload(manifest, code));
   let result = null, lastErr = null;
@@ -374,16 +375,16 @@ export async function checkSignature(manifest, code, trustedKeys = [], verifiers
     if (typeof v !== 'function') continue;
     try { result = !!(await v(msg, sig, key)); break; } catch (err) { lastErr = err; }
   }
-  if (result === null) return { status: 'unverifiable', fingerprint: fp, error: lastErr?.message || 'Doğrulayıcı yok' };
-  if (!result) return { status: 'invalid', fingerprint: fp, error: 'İmza tutmuyor — paket imzadan sonra değiştirilmiş olabilir' };
+  if (result === null) return { status: 'unverifiable', fingerprint: fp, error: lastErr?.message || t('Doğrulayıcı yok') };
+  if (!result) return { status: 'invalid', fingerprint: fp, error: t('İmza tutmuyor — paket imzadan sonra değiştirilmiş olabilir') };
   const tk = (trustedKeys || []).find((k) => { try { return bytesEq(base64ToBytes(k.publicKey), key); } catch { return false; } });
   return tk ? { status: 'valid-trusted', fingerprint: fp, keyName: tk.name || '' } : { status: 'valid-untrusted', fingerprint: fp };
 }
 function bytesEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; }
 
 export const SIG_TEXT = Object.freeze({
-  none: 'İmzasız', invalid: 'İMZA GEÇERSİZ', unverifiable: 'İmza doğrulanamadı (Ed25519 desteklenmiyor)',
-  'valid-untrusted': 'İmzalı — anahtar güvenilir listede değil', 'valid-trusted': 'İmzalı — güvenilir anahtar',
+  none: t('İmzasız'), invalid: t('İMZA GEÇERSİZ'), unverifiable: t('İmza doğrulanamadı (Ed25519 desteklenmiyor)'),
+  'valid-untrusted': t('İmzalı — anahtar güvenilir listede değil'), 'valid-trusted': t('İmzalı — güvenilir anahtar'),
 });
 
 /** Güvenilir anahtar listesine ekleme (doğrulanmış kopya döner; aynı anahtar ikinci kez eklenmez) */
@@ -399,13 +400,13 @@ export function removeTrustedKey(list, fingerprint) { return (list || []).filter
 
 // ---------------------------------------------------------------- SECURELOAD / TRUSTEDPATHS
 export const SECURELOAD_TEXT = Object.freeze({
-  0: '0 — her yerden uyarısız yükle (önerilmez)',
-  1: '1 — güvenilir konumdan / güvenilir imzalıdan uyarısız; diğerlerinde uyar ve sor (varsayılan)',
-  2: '2 — yalnız güvenilir konumdan / güvenilir imzalıdan yükle',
+  0: t('0 — her yerden uyarısız yükle (önerilmez)'),
+  1: t('1 — güvenilir konumdan / güvenilir imzalıdan uyarısız; diğerlerinde uyar ve sor (varsayılan)'),
+  2: t('2 — yalnız güvenilir konumdan / güvenilir imzalıdan yükle'),
 });
 export function normSecureload(v) {
   const n = typeof v === 'bigint' ? Number(v) : Number(String(v).trim());
-  if (!Number.isInteger(n) || n < 0 || n > 2) throw new Error('SECURELOAD 0, 1 veya 2 olmalı');
+  if (!Number.isInteger(n) || n < 0 || n > 2) throw new Error(t('SECURELOAD 0, 1 veya 2 olmalı'));
   return n;
 }
 
@@ -437,13 +438,13 @@ const isAbsPath = (p) => /^[a-zA-Z]:[\\/]/.test(p) || /^[\\/]{2}[^\\/]/.test(p) 
 export function parseTrustedPaths(str, warnings = []) {
   const out = [];
   for (const raw of String(str ?? '').split(';')) {
-    let t = raw.trim().replace(/^"(.*)"$/, '$1');
-    if (!t) continue;
+    let pth = raw.trim().replace(/^"(.*)"$/, '$1');
+    if (!pth) continue;
     let recursive = false;
-    if (/[\\/]\.\.\.$/.test(t)) { recursive = true; t = t.slice(0, -4); }
-    if (!isAbsPath(t)) { warnings.push(`Göreli yol yok sayıldı: ${raw.trim()}`); continue; }
-    const n = normPath(t);
-    if (!n || n === '/' || /^[a-z]:\/?$/.test(n) && recursive) { warnings.push(`Kök klasörün tamamı güvenilir yapılamaz: ${raw.trim()}`); continue; }
+    if (/[\\/]\.\.\.$/.test(pth)) { recursive = true; pth = pth.slice(0, -4); }
+    if (!isAbsPath(pth)) { warnings.push(t('Göreli yol yok sayıldı: {path}', { path: raw.trim() })); continue; }
+    const n = normPath(pth);
+    if (!n || n === '/' || /^[a-z]:\/?$/.test(n) && recursive) { warnings.push(t('Kök klasörün tamamı güvenilir yapılamaz: {path}', { path: raw.trim() })); continue; }
     if (!out.some((x) => x.path === n && x.recursive === recursive)) out.push({ path: n, recursive });
   }
   return out;
@@ -466,15 +467,15 @@ export function isPathTrusted(p, entries) {
 export function decideLoad({ secureload = 1, inTrustedPath = false, sig = 'none', consent = null, hash = '', enabled = true } = {}) {
   const reasons = [], warnings = [];
   const trustedOrigin = !!inTrustedPath || sig === 'valid-trusted';
-  if (!enabled) return { action: 'skip', reasons: ['Devre dışı'], warnings, trustedOrigin };
-  if (sig === 'invalid') return { action: 'block', reasons: ['İmza geçersiz: paket imzalandıktan sonra değiştirilmiş ya da bozuk'], warnings, trustedOrigin };
-  if (secureload === 2 && !trustedOrigin) return { action: 'block', reasons: ['SECURELOAD=2: yalnız güvenilir konumdan (TRUSTEDPATHS) ya da güvenilir anahtarla imzalı eklentiler yüklenir'], warnings, trustedOrigin };
-  if (secureload >= 1 && !trustedOrigin) warnings.push('Eklenti güvenilir bir konumda değil ve güvenilir bir anahtarla imzalanmamış.');
-  if (sig === 'valid-untrusted') warnings.push('İmza geçerli, ancak imzalayan anahtar güvenilir anahtarlar listenizde değil.');
-  if (sig === 'unverifiable') warnings.push('Bu ortamda Ed25519 imzası doğrulanamadı; imzasız kabul edildi.');
-  if (consent && consent.hash && consent.hash === hash) return { action: 'load', reasons: ['Bu sürüm için onay verilmiş'], warnings, trustedOrigin };
-  if (consent && consent.hash && consent.hash !== hash) reasons.push('Eklenti verilen onaydan sonra değişti (güncellendi ya da düzenlendi)');
-  else reasons.push('İlk yükleme: izin onayı gerekli');
+  if (!enabled) return { action: 'skip', reasons: [t('Devre dışı')], warnings, trustedOrigin };
+  if (sig === 'invalid') return { action: 'block', reasons: [t('İmza geçersiz: paket imzalandıktan sonra değiştirilmiş ya da bozuk')], warnings, trustedOrigin };
+  if (secureload === 2 && !trustedOrigin) return { action: 'block', reasons: [t('SECURELOAD=2: yalnız güvenilir konumdan (TRUSTEDPATHS) ya da güvenilir anahtarla imzalı eklentiler yüklenir')], warnings, trustedOrigin };
+  if (secureload >= 1 && !trustedOrigin) warnings.push(t('Eklenti güvenilir bir konumda değil ve güvenilir bir anahtarla imzalanmamış.'));
+  if (sig === 'valid-untrusted') warnings.push(t('İmza geçerli, ancak imzalayan anahtar güvenilir anahtarlar listenizde değil.'));
+  if (sig === 'unverifiable') warnings.push(t('Bu ortamda Ed25519 imzası doğrulanamadı; imzasız kabul edildi.'));
+  if (consent && consent.hash && consent.hash === hash) return { action: 'load', reasons: [t('Bu sürüm için onay verilmiş')], warnings, trustedOrigin };
+  if (consent && consent.hash && consent.hash !== hash) reasons.push(t('Eklenti verilen onaydan sonra değişti (güncellendi ya da düzenlendi)'));
+  else reasons.push(t('İlk yükleme: izin onayı gerekli'));
   return { action: 'ask', reasons, warnings, trustedOrigin };
 }
 
@@ -501,21 +502,21 @@ const clip = (v, n = LIMITS.text) => String(v ?? '').slice(0, n);
  * spec: {id, title?, items: [{type, id?, label?, text?, value?, options?, columns?, rows?}]}
  */
 export function sanitizePanel(spec, manifest) {
-  if (!isObj(spec)) throw new Error('Panel tanımı nesne olmalı');
+  if (!isObj(spec)) throw new Error(t('Panel tanımı nesne olmalı'));
   const id = String(spec.id ?? '');
-  if (!PANEL_ID_RE.test(id)) throw new Error('Panel kimliği küçük harf / rakam / tire olmalı');
+  if (!PANEL_ID_RE.test(id)) throw new Error(t('Panel kimliği küçük harf / rakam / tire olmalı'));
   const decl = manifest?.panels || [];
-  if (decl.length && !decl.some((p) => p.id === id)) throw new Error(`Panel manifestte bildirilmemiş: ${id}`);
+  if (decl.length && !decl.some((p) => p.id === id)) throw new Error(t('Panel manifestte bildirilmemiş: {id}', { id }));
   const items = Array.isArray(spec.items) ? spec.items : [];
-  if (items.length > LIMITS.panelItems) throw new Error(`Panelde en çok ${LIMITS.panelItems} öğe olabilir`);
+  if (items.length > LIMITS.panelItems) throw new Error(t('Panelde en çok {n} öğe olabilir', { n: LIMITS.panelItems }));
   const ids = new Set();
   const out = [];
   for (const it of items) {
-    if (!isObj(it) || !ITEM_TYPES.has(it.type)) throw new Error(`Bilinmeyen panel öğesi: ${JSON.stringify(it?.type)}`);
+    if (!isObj(it) || !ITEM_TYPES.has(it.type)) throw new Error(t('Bilinmeyen panel öğesi: {type}', { type: JSON.stringify(it?.type) }));
     const o = { type: it.type };
     if (['button', 'input', 'number', 'checkbox', 'select'].includes(it.type)) {
-      if (typeof it.id !== 'string' || !ITEM_ID_RE.test(it.id)) throw new Error(`${it.type} öğesi için geçerli "id" gerekli`);
-      if (ids.has(it.id)) throw new Error(`Öğe kimliği yinelenmiş: ${it.id}`);
+      if (typeof it.id !== 'string' || !ITEM_ID_RE.test(it.id)) throw new Error(t('{type} öğesi için geçerli "id" gerekli', { type: it.type }));
+      if (ids.has(it.id)) throw new Error(t('Öğe kimliği yinelenmiş: {id}', { id: it.id }));
       ids.add(it.id); o.id = it.id;
     }
     if (it.label != null) o.label = clip(it.label, 200);
@@ -531,7 +532,7 @@ export function sanitizePanel(spec, manifest) {
     if (it.type === 'table') {
       const cols = Array.isArray(it.columns) ? it.columns.slice(0, LIMITS.tableCols).map((c) => clip(c, 100)) : [];
       const rows = Array.isArray(it.rows) ? it.rows : [];
-      if (rows.length > LIMITS.tableRows) throw new Error(`Tabloda en çok ${LIMITS.tableRows} satır olabilir`);
+      if (rows.length > LIMITS.tableRows) throw new Error(t('Tabloda en çok {n} satır olabilir', { n: LIMITS.tableRows }));
       o.columns = cols;
       o.rows = rows.map((r) => (Array.isArray(r) ? r : [r]).slice(0, LIMITS.tableCols).map((c) => clip(c, 500)));
     }
@@ -547,27 +548,27 @@ const FETCH_HEADERS = new Set(['accept', 'content-type', 'authorization', 'x-api
 /** Eklentinin ağ isteğini izinli kökenlere göre denetler → {url, init} (fetch'e verilecek) ya da Error */
 export function checkFetch(url, opts, allowedOrigins) {
   let u;
-  try { u = new URL(String(url)); } catch { throw new Error('Geçersiz adres'); }
-  if (u.protocol !== 'https:') throw new Error('Yalnız HTTPS adreslerine istek gönderilebilir');
-  if (u.username || u.password) throw new Error('Adreste kullanıcı bilgisi olamaz');
-  if (!(allowedOrigins || []).includes(u.origin)) throw new Error(`Bu köken manifestte izinli değil: ${u.origin}`);
+  try { u = new URL(String(url)); } catch { throw new Error(t('Geçersiz adres')); }
+  if (u.protocol !== 'https:') throw new Error(t('Yalnız HTTPS adreslerine istek gönderilebilir'));
+  if (u.username || u.password) throw new Error(t('Adreste kullanıcı bilgisi olamaz'));
+  if (!(allowedOrigins || []).includes(u.origin)) throw new Error(t('Bu köken manifestte izinli değil: {origin}', { origin: u.origin }));
   const o = isObj(opts) ? opts : {};
   const method = String(o.method || 'GET').toUpperCase();
-  if (!FETCH_METHODS.has(method)) throw new Error(`İzin verilmeyen yöntem: ${method}`);
+  if (!FETCH_METHODS.has(method)) throw new Error(t('İzin verilmeyen yöntem: {method}', { method }));
   const headers = {};
   if (o.headers != null) {
-    if (!isObj(o.headers)) throw new Error('headers nesne olmalı');
+    if (!isObj(o.headers)) throw new Error(t('headers nesne olmalı'));
     for (const [k, v] of Object.entries(o.headers)) {
       const lk = k.toLowerCase();
-      if (!FETCH_HEADERS.has(lk)) throw new Error(`İzin verilmeyen başlık: ${k}`);
+      if (!FETCH_HEADERS.has(lk)) throw new Error(t('İzin verilmeyen başlık: {header}', { header: k }));
       headers[lk] = clip(v, 4000);
     }
   }
   let body;
   if (o.body != null) {
-    if (method === 'GET' || method === 'DELETE') throw new Error(`${method} isteğinde gövde olamaz`);
-    if (typeof o.body !== 'string') throw new Error('Gövde metin olmalı (JSON.stringify kullanın)');
-    if (utf8(o.body).length > LIMITS.fetchBodyBytes) throw new Error('İstek gövdesi çok büyük');
+    if (method === 'GET' || method === 'DELETE') throw new Error(t('{method} isteğinde gövde olamaz', { method }));
+    if (typeof o.body !== 'string') throw new Error(t('Gövde metin olmalı (JSON.stringify kullanın)'));
+    if (utf8(o.body).length > LIMITS.fetchBodyBytes) throw new Error(t('İstek gövdesi çok büyük'));
     body = o.body;
   }
   // çerez / kimlik bilgisi gönderilmez; yönlendirme izlenmez (başka kökene kaçış olmasın)
@@ -578,12 +579,12 @@ export function checkFetch(url, opts, allowedOrigins) {
 const STORE_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 /** Eklentinin özel anahtar-değer deposunda yazma denetimi → yeni depo nesnesi ya da Error */
 export function storageSet(store, key, value) {
-  if (!STORE_KEY_RE.test(String(key))) throw new Error('Depo anahtarı A–Z, 0–9, _ . - (1–64) olmalı');
+  if (!STORE_KEY_RE.test(String(key))) throw new Error(t('Depo anahtarı A–Z, 0–9, _ . - (1–64) olmalı'));
   const json = JSON.stringify(value === undefined ? null : value);
   const next = { ...(store || {}), [key]: json };
-  if (Object.keys(next).length > LIMITS.storageKeys) throw new Error(`En çok ${LIMITS.storageKeys} anahtar`);
+  if (Object.keys(next).length > LIMITS.storageKeys) throw new Error(t('En çok {n} anahtar', { n: LIMITS.storageKeys }));
   const size = Object.entries(next).reduce((s, [k, v]) => s + k.length + v.length, 0);
-  if (size > LIMITS.storageBytes) throw new Error(`Eklenti deposu dolu (en çok ${LIMITS.storageBytes / 1024} KB)`);
+  if (size > LIMITS.storageBytes) throw new Error(t('Eklenti deposu dolu (en çok {n} KB)', { n: LIMITS.storageBytes / 1024 }));
   return next;
 }
 
@@ -592,14 +593,14 @@ export const ERR = Object.freeze({ EPERM: 'EPERM', ENOSYS: 'ENOSYS', EINVAL: 'EI
 
 /** Gelen (eklenti → uygulama) iletiyi doğrular; geçerliyse null, değilse hata metni */
 export function checkMessage(msg) {
-  if (!isObj(msg)) return 'İleti nesne değil';
-  if (msg.vc !== PROTOCOL_VERSION) return 'Protokol sürümü uyumsuz';
+  if (!isObj(msg)) return t('İleti nesne değil');
+  if (msg.vc !== PROTOCOL_VERSION) return t('Protokol sürümü uyumsuz');
   if (msg.t === 'ready') return null;
-  if (msg.t === 'error') return typeof msg.message === 'string' ? null : 'Hata iletisi metin içermeli';
-  if (msg.t !== 'call') return `Bilinmeyen ileti türü: ${String(msg.t).slice(0, 20)}`;
-  if (!Number.isSafeInteger(msg.id) || msg.id <= 0) return 'Geçersiz çağrı kimliği';
+  if (msg.t === 'error') return typeof msg.message === 'string' ? null : t('Hata iletisi metin içermeli');
+  if (msg.t !== 'call') return t('Bilinmeyen ileti türü: {type}', { type: String(msg.t).slice(0, 20) });
+  if (!Number.isSafeInteger(msg.id) || msg.id <= 0) return t('Geçersiz çağrı kimliği');
   if (typeof msg.method !== 'string' || !Object.prototype.hasOwnProperty.call(API_METHODS, msg.method)) return null; // ENOSYS çağrı düzeyinde yanıtlanır
-  if (msg.args != null && (!Array.isArray(msg.args) || msg.args.length > LIMITS.args)) return 'Argümanlar en çok 8 öğeli dizi olmalı';
+  if (msg.args != null && (!Array.isArray(msg.args) || msg.args.length > LIMITS.args)) return t('Argümanlar en çok 8 öğeli dizi olmalı');
   if (msg.args != null) {
     // files.save: 32 MB dosya base64 ile ~43 MB metin olur; diğer çağrılar yanıtlarla aynı 8 MB bütçede
     const budget = msg.method === 'files.save' ? LIMITS.inboundFileBytes : LIMITS.inboundBytes;
@@ -620,7 +621,7 @@ export function inboundOverBudget(value, maxBytes, maxDepth) {
   const stack = [[value, 0]];
   while (stack.length) {
     const [v, d] = stack.pop();
-    if (d > maxDepth) return `İleti çok derin (en çok ${maxDepth} düzey)`;
+    if (d > maxDepth) return t('İleti çok derin (en çok {n} düzey)', { n: maxDepth });
     if (typeof v === 'string') used += v.length + 2;
     else if (v == null || typeof v !== 'object') used += 8;
     else if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) used += v.byteLength;
@@ -634,7 +635,7 @@ export function inboundOverBudget(value, maxBytes, maxDepth) {
         stack.push([v[k], d + 1]);
       }
     }
-    if (used > maxBytes) return `İleti çok büyük (en çok ${Math.round(maxBytes / 1048576)} MB)`;
+    if (used > maxBytes) return t('İleti çok büyük (en çok {n} MB)', { n: Math.round(maxBytes / 1048576) });
   }
   return null;
 }
@@ -644,7 +645,7 @@ export function toPlain(v, maxBytes = LIMITS.messageBytes) {
   if (v === undefined) return null;
   const s = JSON.stringify(v);
   if (s === undefined) return null;
-  if (s.length > maxBytes) throw Object.assign(new Error('Yanıt çok büyük'), { code: ERR.EINVAL });
+  if (s.length > maxBytes) throw Object.assign(new Error(t('Yanıt çok büyük')), { code: ERR.EINVAL });
   return JSON.parse(s);
 }
 
@@ -674,24 +675,24 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
   const state = { ready: false, closed: false, subscribed: false, commands: new Set(), panels: new Set(), calls: 0, denied: 0 };
   const lim = { all: rateLimiter(LIMITS.callsPerWindow, LIMITS.windowMs, now), mod: rateLimiter(LIMITS.modifyPerWindow, LIMITS.windowMs, now), toast: rateLimiter(LIMITS.toastPerWindow, LIMITS.windowMs, now) };
   const ctx = Object.freeze({ pluginId: manifest?.id, manifest, grants: Object.freeze([...granted]), state });
-  const send = (m) => { if (state.closed) return; try { post({ vc: PROTOCOL_VERSION, ...m }); } catch (err) { onError?.('İleti gönderilemedi: ' + (err?.message || err)); } };
+  const send = (m) => { if (state.closed) return; try { post({ vc: PROTOCOL_VERSION, ...m }); } catch (err) { onError?.(t('İleti gönderilemedi: {message}', { message: err?.message || err })); } };
   const fail = (id, code, message) => send({ t: 'result', id, ok: false, error: { code, message: String(message).slice(0, 500) } });
 
   async function receive(msg) {
     if (state.closed) return;
     const bad = checkMessage(msg);
-    if (bad) { if (Number.isSafeInteger(msg?.id) && msg.id > 0) fail(msg.id, ERR.EINVAL, bad); else onError?.('Geçersiz ileti: ' + bad); return; }
+    if (bad) { if (Number.isSafeInteger(msg?.id) && msg.id > 0) fail(msg.id, ERR.EINVAL, bad); else onError?.(t('Geçersiz ileti: {message}', { message: bad })); return; }
     if (msg.t === 'ready') { state.ready = true; onReady?.(); return; }
     if (msg.t === 'error') { onError?.(msg.message.slice(0, 1000)); return; }
     const { id, method } = msg;
     const args = msg.args || [];
     state.calls++;
-    if (!Object.prototype.hasOwnProperty.call(API_METHODS, method)) return fail(id, ERR.ENOSYS, `Bilinmeyen yöntem: ${String(method).slice(0, 60)}`);
+    if (!Object.prototype.hasOwnProperty.call(API_METHODS, method)) return fail(id, ERR.ENOSYS, t('Bilinmeyen yöntem: {method}', { method: String(method).slice(0, 60) }));
     const need = API_METHODS[method];
-    if (need && !granted.has(need)) { state.denied++; return fail(id, ERR.EPERM, `İzin yok: ${need} (${PERMISSIONS[need].label})`); }
-    if (!lim.all()) return fail(id, ERR.EBUSY, 'Çok fazla çağrı — yavaşlayın');
-    if (MODIFY_METHODS.has(method) && !lim.mod()) return fail(id, ERR.EBUSY, 'Çok sık çizim değişikliği — en çok 30 / 10 sn');
-    if (method === 'ui.toast' && !lim.toast()) return fail(id, ERR.EBUSY, 'Çok sık bildirim');
+    if (need && !granted.has(need)) { state.denied++; return fail(id, ERR.EPERM, t('İzin yok: {permission} ({label})', { permission: need, label: PERMISSIONS[need].label })); }
+    if (!lim.all()) return fail(id, ERR.EBUSY, t('Çok fazla çağrı — yavaşlayın'));
+    if (MODIFY_METHODS.has(method) && !lim.mod()) return fail(id, ERR.EBUSY, t('Çok sık çizim değişikliği — en çok 30 / 10 sn'));
+    if (method === 'ui.toast' && !lim.toast()) return fail(id, ERR.EBUSY, t('Çok sık bildirim'));
     try {
       let value;
       switch (method) {
@@ -700,14 +701,14 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
         case 'drawing.subscribe': state.subscribed = true; value = true; break;
         case 'drawing.unsubscribe': state.subscribed = false; value = true; break;
         case 'drawing.applyOps': {
-          if (!Array.isArray(args[0])) throw Object.assign(new Error('applyOps bir işlem dizisi bekler'), { code: ERR.EINVAL });
-          if (args[0].length > LIMITS.opsPerCall) throw Object.assign(new Error(`Bir çağrıda en çok ${LIMITS.opsPerCall} işlem`), { code: ERR.EINVAL });
+          if (!Array.isArray(args[0])) throw Object.assign(new Error(t('applyOps bir işlem dizisi bekler')), { code: ERR.EINVAL });
+          if (args[0].length > LIMITS.opsPerCall) throw Object.assign(new Error(t('Bir çağrıda en çok {n} işlem', { n: LIMITS.opsPerCall })), { code: ERR.EINVAL });
           value = await call(method, args); break;
         }
         case 'commands.register': {
           const n = String(args[0] ?? '').trim().toUpperCase();
           const main = declared.get(n);
-          if (!main) throw Object.assign(new Error(`Komut manifestte bildirilmemiş: ${n}`), { code: ERR.EPERM });
+          if (!main) throw Object.assign(new Error(t('Komut manifestte bildirilmemiş: {name}', { name: n })), { code: ERR.EPERM });
           if (!state.commands.has(main)) { await call(method, [main, manifest.commands.find((c) => c.name === main)]); state.commands.add(main); }
           value = main; // eklenti işleyicisini ana adla saklar (komut olayı ana adla gelir)
           break;
@@ -733,7 +734,7 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
   }
   async function call(method, args) {
     const fn = handlers[method];
-    if (typeof fn !== 'function') throw Object.assign(new Error(`Bu ortamda desteklenmiyor: ${method}`), { code: ERR.ENOSYS });
+    if (typeof fn !== 'function') throw Object.assign(new Error(t('Bu ortamda desteklenmiyor: {method}', { method })), { code: ERR.ENOSYS });
     return fn(args, ctx);
   }
   /** Uygulama → eklenti olayı (yalnız ilgili izin / abonelik varsa iletilir). Dönüş: gönderildi mi */

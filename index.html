@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>VoltCAD Viewer — Online DWG / DXF Görüntüleyici ve Editör</title>
+  <title data-i18n="VoltCAD Viewer — Online DWG / DXF Görüntüleyici ve Editör">VoltCAD Viewer — Online DWG / DXF Görüntüleyici ve Editör</title>
   <meta name="description" content="Tarayıcıda DWG ve DXF projelerini açın, inceleyin, ölçün, revizyon bulutu ve not ekleyin, düzeltip DXF olarak kaydedin. Dosyalar bilgisayarınızdan çıkmaz." />
   <meta name="theme-color" content="#14171c" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: data: blob:; object-src 'none'; base-uri 'self'" />
@@ -11,6 +11,34 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="stylesheet" href="./src/style.css" />
+  <style id="rtl-overrides">
+    /* RTL (ör. Arapça): boot.js <html dir="rtl"> ayarlar. Izgara/flex düzeni yönü kendiliğinden aynalar;
+       burada yalnız style.css'teki fiziksel yönler (left/right, border-left, text-align:left) çevrilir.
+       Çizim tuvali, komut satırı girdisi, koordinat/durum göstergeleri ve 3B görünüm LTR kalır. */
+    [dir="rtl"] .brand { margin-right: 0; margin-left: 8px; }
+    [dir="rtl"] .tb-group { border-left: 0; border-right: 1px solid var(--line); }
+    [dir="rtl"] .menu-list { left: auto; right: 0; }
+    [dir="rtl"] .menu-list button,
+    [dir="rtl"] .find-results button,
+    [dir="rtl"] .count-table td,
+    [dir="rtl"] .count-table th { text-align: right; }
+    [dir="rtl"] .count-table td.n { text-align: left; }
+    [dir="rtl"] .find-results small { margin-left: 0; margin-right: 6px; }
+    [dir="rtl"] .toolbar { border-right: 0; border-left: 1px solid var(--line); }
+    [dir="rtl"] .panel { border-left: 0; border-right: 1px solid var(--line); }
+    [dir="rtl"] .autocomplete { left: auto; right: 80px; direction: ltr; text-align: left; }
+    [dir="rtl"] .dlg { text-align: start; }
+    /* Tuval alanı LTR: CAD koordinatları ve tuval üzerindeki araç çubukları aynalanmaz */
+    [dir="rtl"] #cad, [dir="rtl"] .view3d-wrap, [dir="rtl"] .layout-tabs, [dir="rtl"] .status, [dir="rtl"] #cmdInput { direction: ltr; }
+    [dir="rtl"] .empty-card, [dir="rtl"] .toast, [dir="rtl"] .busy, [dir="rtl"] .drop-hint { direction: rtl; }
+    @media (max-width: 900px) {
+      [dir="rtl"] .panel { right: auto; left: 0; transform: translateX(-105%); box-shadow: 10px 0 30px rgba(0,0,0,.5); }
+      [dir="rtl"] .panel.open { transform: none; }
+    }
+    @media (max-width: 560px) {
+      [dir="rtl"] .toolbar { border-left: 0; }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -21,40 +49,40 @@
     <div class="spacer"></div>
     <a class="download-btn" id="downloadBtn" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3zm0 13L10.5 19.6v-7H3zm8.4 1.2L21 21v-8.4h-9.6zm0-15.4v7.2H21V3z"/></svg>
-      <span>Windows uygulamasını indir</span>
+      <span data-i18n="Windows uygulamasını indir">Windows uygulamasını indir</span>
     </a>
-    <button class="icon-btn" id="helpBtn" title="Kısayollar ve yardım">?</button>
+    <button class="icon-btn" id="helpBtn" title="Kısayollar ve yardım" data-i18n-title="Kısayollar ve yardım" data-i18n-aria-label="Kısayollar ve yardım">?</button>
   </header>
 
   <main class="workspace">
-    <nav class="toolbar" id="toolbar" aria-label="Araçlar"></nav>
+    <nav class="toolbar" id="toolbar" aria-label="Araçlar" data-i18n-aria-label="Araçlar"></nav>
     <section class="canvas-wrap" id="canvasWrap">
-      <canvas id="cad"></canvas>
+      <canvas id="cad" dir="ltr"></canvas>
       <div class="empty" id="empty">
         <div class="empty-card">
           <svg viewBox="0 0 24 24" width="56" height="56"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M4 3h10l6 6v12H4zM14 3v6h6M8 13h8M8 17h5"/></svg>
-          <h1>DWG / DXF projenizi açın</h1>
-          <p>DWG, DXF, PDF, LSP, SCR veya CSV dosyasını buraya sürükleyin ya da <button class="link" id="emptyOpen">bilgisayardan seçin</button>.</p>
-          <p class="muted">AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; site bir kez açıldıktan sonra internetsiz de çalışır.</p>
+          <h1 data-i18n="DWG / DXF projenizi açın">DWG / DXF projenizi açın</h1>
+          <p><span data-i18n="DWG, DXF, PDF, LSP, SCR veya CSV dosyasını buraya sürükleyin ya da">DWG, DXF, PDF, LSP, SCR veya CSV dosyasını buraya sürükleyin ya da</span> <button class="link" id="emptyOpen" data-i18n="bilgisayardan seçin">bilgisayardan seçin</button>.</p>
+          <p class="muted" data-i18n="AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; site bir kez açıldıktan sonra internetsiz de çalışır.">AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; site bir kez açıldıktan sonra internetsiz de çalışır.</p>
           <div class="empty-actions">
-            <button class="btn primary" id="emptyOpen2">Dosya aç</button>
-            <button class="btn" id="emptyNew">Boş çizim</button>
+            <button class="btn primary" id="emptyOpen2" data-i18n="Dosya aç">Dosya aç</button>
+            <button class="btn" id="emptyNew" data-i18n="Boş çizim">Boş çizim</button>
           </div>
           <div id="recentList" class="recent-list"></div>
         </div>
       </div>
-      <div class="drop-hint" id="dropHint">Bırakın — dosya açılacak</div>
-      <div class="busy" id="busy"><div class="spinner"></div><span id="busyText">Yükleniyor…</span></div>
+      <div class="drop-hint" id="dropHint" data-i18n="Bırakın — dosya açılacak">Bırakın — dosya açılacak</div>
+      <div class="busy" id="busy"><div class="spinner"></div><span id="busyText" data-i18n="Yükleniyor…">Yükleniyor…</span></div>
       <div class="toast" id="toast"></div>
     </section>
     <aside class="panel" id="panel">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="layers">Katman</button>
-        <button class="tab" data-tab="props">Özellik</button>
-        <button class="tab" data-tab="symbols">Sembol</button>
-        <button class="tab" data-tab="calc">Hesap</button>
+        <button class="tab active" data-tab="layers" data-i18n="Katman">Katman</button>
+        <button class="tab" data-tab="props" data-i18n="Özellik">Özellik</button>
+        <button class="tab" data-tab="symbols" data-i18n="Sembol">Sembol</button>
+        <button class="tab" data-tab="calc" data-i18n="Hesap">Hesap</button>
         <button class="tab" data-tab="lisp">LISP</button>
-        <button class="tab" data-tab="find">Bul</button>
+        <button class="tab" data-tab="find" data-i18n="Bul">Bul</button>
       </div>
       <div class="tab-body" id="tab-layers"></div>
       <div class="tab-body hidden" id="tab-props"></div>
@@ -67,10 +95,10 @@
 
   <footer class="bottom">
     <form class="cmdline" id="cmdForm" autocomplete="off">
-      <label id="cmdPrompt" for="cmdInput">Komut:</label>
-      <input id="cmdInput" spellcheck="false" placeholder="L, PL, REC, C, T, RC, N, M, CO, RO, E, DI, AA, Z…" />
+      <label id="cmdPrompt" for="cmdInput" data-i18n="Komut:">Komut:</label>
+      <input id="cmdInput" dir="ltr" spellcheck="false" placeholder="L, PL, REC, C, T, RC, N, M, CO, RO, E, DI, AA, Z…" />
     </form>
-    <div class="status">
+    <div class="status" dir="ltr">
       <span id="stCoords">0, 0</span>
       <span id="stSnap"></span>
       <span id="stSel"></span>
@@ -82,6 +110,6 @@
 
   <dialog id="dlg" class="dlg"></dialog>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/boot.js"></script>
 </body>
 </html>

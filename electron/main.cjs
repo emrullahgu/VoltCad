@@ -5,6 +5,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const plat = require('./platform.cjs');
+// Ana süreç metinleri: src/locales/<dil>/*.json ile aynı katalog (çıkarıcı işareti: from 'i18n')
+const i18n = require('./i18n.cjs');
+const { t } = i18n;
 
 const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platformu taklit eder)
 
@@ -66,7 +69,7 @@ function heartbeat() {
   lastBeat = Date.now();
   for (const [k, p] of heldLocks) {
     const r = vclock.refresh(fs, p, ME);
-    if (r.status === 'lost') { heldLocks.delete(k); sendFileEvent({ kind: 'lock-lost', path: p, info: r.info || null, desc: r.info ? vclock.describe(r.info) : 'Kilit dosyası bozuldu veya başkası tarafından değiştirildi' }); }
+    if (r.status === 'lost') { heldLocks.delete(k); sendFileEvent({ kind: 'lock-lost', path: p, info: r.info || null, desc: r.info ? vclock.describe(r.info) : t('Kilit dosyası bozuldu veya başkası tarafından değiştirildi') }); }
   }
   if (!heldLocks.size && beatTimer) { clearInterval(beatTimer); beatTimer = null; }
 }
@@ -104,27 +107,25 @@ async function checkoutGuard(target, filters) {
     if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
       // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
       const r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: ['Yine de kaydet', 'Farklı kaydet…', 'İptal'], defaultId: 1, cancelId: 2, noLink: true, title: 'Bayat dosya kilidi',
-        message: `${path.basename(target)} için eski bir kilit var.`,
-        detail: `${vclock.describe(info)}
-
-Kilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.`,
+        type: 'warning', buttons: [t('Yine de kaydet'), t('Farklı kaydet…'), t('İptal')], defaultId: 1, cancelId: 2, noLink: true, title: t('Bayat dosya kilidi'),
+        message: t('{name} için eski bir kilit var.', { name: path.basename(target) }),
+        detail: t('{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.', { desc: vclock.describe(info) }),
       });
       if (r.response === 0) return { target, approved: info };
       if (r.response !== 1) return null;
-      const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+      const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
       if (s.canceled || !s.filePath) return null;
       target = s.filePath;
       continue;
     }
     if (c.state !== 'foreign') return { target, approved: null };
     const r = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: ['Farklı kaydet…', 'İptal'], defaultId: 0, cancelId: 1, noLink: true, title: 'Dosya kilitli',
-      message: `${path.basename(target)} başka biri tarafından düzenleniyor.`,
-      detail: `${vclock.describe(info)}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).`,
+      type: 'warning', buttons: [t('Farklı kaydet…'), t('İptal')], defaultId: 0, cancelId: 1, noLink: true, title: t('Dosya kilitli'),
+      message: t('{name} başka biri tarafından düzenleniyor.', { name: path.basename(target) }),
+      detail: t('{desc}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).', { desc: vclock.describe(info) }),
     });
     if (r.response !== 0) return null;
-    const s = await dialog.showSaveDialog(win, { title: 'Farklı kaydet', defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+    const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
     if (s.canceled || !s.filePath) return null;
     target = s.filePath;
   }
@@ -151,7 +152,7 @@ function sendOpen(p) {
     if (appReady && !hasWin()) createWindow();
     return;
   }
-  try { trust(p); win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox('Dosya açılamadı', String(e.message || e)); }
+  try { trust(p); win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox(t('Dosya açılamadı'),String(e.message || e)); }
 }
 function focusWin() {
   if (!hasWin()) return;
@@ -191,6 +192,11 @@ function createWindow() {
   });
 }
 
+function buildMenu() {
+  const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || 'VoltCAD Viewer', isPackaged: app.isPackaged });
+  Menu.setApplicationMenu(tpl && typeof Menu.buildFromTemplate === 'function' ? Menu.buildFromTemplate(tpl) : null);
+}
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else {
@@ -222,8 +228,8 @@ else {
       }, () => new Response('Not found', { status: 404 }));
     });
     // Windows / Linux: menü çubuğu yok. macOS: rol tabanlı en küçük menü (Cmd+C/V/Q için şart)
-    const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || 'VoltCAD Viewer', isPackaged: app.isPackaged });
-    Menu.setApplicationMenu(tpl && typeof Menu.buildFromTemplate === 'function' ? Menu.buildFromTemplate(tpl) : null);
+    buildMenu();
+    i18n.onLangChange(buildMenu); // dil değişince (IPC 'i18n:set') macOS menüsü yeni dilde yeniden kurulur
     appReady = true;
     if (!pendingFile) pendingFile = fileArg(process.argv, process.cwd()); // macOS 'open-file' önceden geldiyse ezilmez
     createWindow();
@@ -235,7 +241,7 @@ else {
 
 // ---------- IPC ----------
 ipcMain.handle('open-file', async (_e, filters) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Dosya aç', properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: 'Tüm dosyalar', extensions: ['*'] }] : [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf'] }, { name: 'VoltCAD projesi', extensions: ['vcad'] }, { name: 'PDF / LISP / Script / Koordinat / Resim', extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   trust(r.filePaths[0]);
   return readForRenderer(r.filePaths[0]);
@@ -253,7 +259,7 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
     // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
     const safeName = typeof defaultName === 'string' ? path.basename(defaultName) : undefined;
     const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), path.basename(p)) : safeName;
-    const r = await dialog.showSaveDialog(win, { title: 'Kaydet', defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
+    const r = await dialog.showSaveDialog(win, { title: t('Kaydet'), defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
   }
@@ -265,7 +271,7 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
     target = g.target;
     const r = vclock.guardedWrite(fs, target, ME, () => fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data)),
       { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
-    if (r.status === 'error') throw new Error(`Dosya kilidi denetlenemedi (${r.error}); kaydedilmedi.`);
+    if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
     trust(target);
     noteSelfWrite(target);
@@ -274,7 +280,10 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
   return null;
 });
 
-ipcMain.on('set-state', (_e, s) => { state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
+// arayüz dili (preload kayıtlı tercihi açılışta ve DIL ile değişince gönderir)
+ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
+
+ipcMain.on('set-state',(_e, s) => { state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
 
 ipcMain.handle('print-image', async (_e, { dataUrl, title }) => {
   const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
@@ -307,10 +316,10 @@ function lockStatus(t) {
 ipcMain.handle('lock-query', async (_e, p) => { const t = lockTarget(p); return t ? lockStatus(t) : { status: 'unsupported' }; });
 // WHOHAS: kullanıcı pencerede bir çizim seçer; yalnız yanındaki kilit okunur (çizim okunmaz, güvenilir listeye girmez)
 ipcMain.handle('lock-whohas', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Kimde? — kilit durumu sorulacak çizim', properties: ['openFile'], filters: [{ name: 'CAD çizimleri', extensions: ['dwg', 'dxf', 'vcad'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Kimde? — kilit durumu sorulacak çizim'), properties: ['openFile'], filters: [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'vcad'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
-  const t = path.resolve(r.filePaths[0]);
-  return vclock.isLockable(t) ? lockStatus(t) : { status: 'unsupported', path: t };
+  const tgt = path.resolve(r.filePaths[0]);
+  return vclock.isLockable(tgt) ? lockStatus(tgt) : { status: 'unsupported', path: tgt };
 });
 // Dış değişiklik izleme: tek dosya (açık çizim). Aynı yolla yeniden çağırmak diskteki durumu "bilinen" kabul eder; null izlemeyi bırakır.
 ipcMain.handle('watch-file', async (_e, p) => {
@@ -348,19 +357,19 @@ ipcMain.handle('plugins-install', async (_e, req) => {
   const root = pluginRoot();
   const exists = fs.existsSync(path.join(root, r.id));
   const q = await dialog.showMessageBox(win, {
-    type: 'question', buttons: [exists ? 'Güncelle' : 'Kur', 'İptal'], defaultId: 1, cancelId: 1, noLink: true, title: 'Eklenti kurulumu',
-    message: `"${r.name}" ${r.version} eklentisi ${exists ? 'güncellensin' : 'kurulsun'} mu?`,
-    detail: `Kimlik: ${r.id}\nKlasör: ${path.join(root, r.id)}\n\nEklenti çalıştırılmadan önce istediği izinler ayrıca sorulur.`,
+    type: 'question', buttons: [exists ? t('Güncelle') : t('Kur'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Eklenti kurulumu'),
+    message: exists ? t('"{name}" {version} eklentisi güncellensin mi?', { name: r.name, version: r.version }) : t('"{name}" {version} eklentisi kurulsun mu?', { name: r.name, version: r.version }),
+    detail: t('Kimlik: {id}\nKlasör: {dir}\n\nEklenti çalıştırılmadan önce istediği izinler ayrıca sorulur.', { id: r.id, dir: path.join(root, r.id) }),
   });
   if (q.response !== 0) return { ok: false, canceled: true };
   try { return { ok: true, path: plugfs.installPlugin(fs, root, req) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
 });
 ipcMain.handle('plugins-remove', async (_e, dir, label) => {
   const root = pluginRoot();
-  if (typeof dir !== 'string' || dir !== path.basename(dir) || !fs.existsSync(path.join(root, dir))) return { ok: false, error: 'Eklenti klasörü yok' };
+  if (typeof dir !== 'string' || dir !== path.basename(dir) || !fs.existsSync(path.join(root, dir))) return { ok: false, error: t('Eklenti klasörü yok') };
   const q = await dialog.showMessageBox(win, {
-    type: 'warning', buttons: ['Kaldır', 'İptal'], defaultId: 1, cancelId: 1, noLink: true, title: 'Eklentiyi kaldır',
-    message: `"${String(label || dir).slice(0, 80)}" eklentisi kaldırılsın mı?`, detail: `Silinecek klasör: ${path.join(root, dir)}`,
+    type: 'warning', buttons: [t('Kaldır'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Eklentiyi kaldır'),
+    message: t('"{name}" eklentisi kaldırılsın mı?', { name: String(label || dir).slice(0, 80) }), detail: t('Silinecek klasör: {dir}', { dir: path.join(root, dir) }),
   });
   if (q.response !== 0) return { ok: false, canceled: true };
   try { return { ok: plugfs.removePlugin(fs, root, dir) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }

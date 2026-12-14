@@ -10,6 +10,7 @@
 //   - .las (LAYERSTATE dışa/içe aktarma): LAYERSTATEDICTIONARY / LAYERSTATE etiketli metin; katman başına 8 ad, 90, 62, 92, 370, 6, 2, 440.
 // Grup kodlarının anlamı Autodesk'in yayımlanmış belgesinde yer almadığından topluluk gözlemlerine (AutoCAD 2024 çıktısı) dayanır.
 import { ACI, nearestAci, hexToRgb, rgbIntToHex } from './colors.js';
+import { t } from './i18n.js';
 
 // ---------------- Maske bitleri (AutoCAD LayerStateMasks) ----------------
 export const LS = { ON: 1, FROZEN: 2, LOCK: 4, PLOT: 8, NEWVPFREEZE: 16, COLOR: 32, LTYPE: 64, LWEIGHT: 128, PLOTSTYLE: 256, TRANSPARENCY: 1024 };
@@ -17,13 +18,13 @@ export const LS = { ON: 1, FROZEN: 2, LOCK: 4, PLOT: 8, NEWVPFREEZE: 16, COLOR: 
 const LS_ALWAYS = 512;
 /** VoltCAD'in geri yükleyebildiği özellikler (arayüz sırası). Çizdir (PLOT) bayrağı DXF/.las'ta korunur ama VoltCAD katmanlarında karşılığı olmadığından maskeye girmez. */
 export const LS_PROPS = [
-  { bit: LS.ON, key: 'off', label: 'Açık/Kapalı' },
-  { bit: LS.FROZEN, key: 'frozen', label: 'Donuk/Çözük' },
-  { bit: LS.LOCK, key: 'locked', label: 'Kilitli/Kilitsiz' },
-  { bit: LS.COLOR, key: 'color', label: 'Renk' },
-  { bit: LS.LTYPE, key: 'lt', label: 'Çizgi tipi' },
-  { bit: LS.LWEIGHT, key: 'lw', label: 'Çizgi kalınlığı' },
-  { bit: LS.TRANSPARENCY, key: 'transparency', label: 'Saydamlık' },
+  { bit: LS.ON, key: 'off', label: t('Açık/Kapalı') },
+  { bit: LS.FROZEN, key: 'frozen', label: t('Donuk/Çözük') },
+  { bit: LS.LOCK, key: 'locked', label: t('Kilitli/Kilitsiz') },
+  { bit: LS.COLOR, key: 'color', label: t('Renk') },
+  { bit: LS.LTYPE, key: 'lt', label: t('Çizgi tipi') },
+  { bit: LS.LWEIGHT, key: 'lw', label: t('Çizgi kalınlığı') },
+  { bit: LS.TRANSPARENCY, key: 'transparency', label: t('Saydamlık') },
 ];
 export const MASK_ALL = LS_PROPS.reduce((m, p) => m | p.bit, 0);
 /** Yeni durumda varsayılan maske: tüm özellikler */
@@ -46,9 +47,9 @@ export function snapLayer(L) {
 /** AutoCAD sembol adı kuralı: boş olamaz, < > / \ " : ; ? * | , = ` içeremez, 255 karakteri aşamaz. Hata metni ya da null. */
 export function validateName(name) {
   const n = String(name ?? '').trim();
-  if (!n) return 'Ad boş olamaz';
-  if (n.length > 255) return 'Ad 255 karakterden uzun olamaz';
-  if (/[<>/\\":;?*|,=`]/.test(n)) return 'Ad şu karakterleri içeremez: < > / \\ " : ; ? * | , = `';
+  if (!n) return t('Ad boş olamaz');
+  if (n.length > 255) return t('Ad 255 karakterden uzun olamaz');
+  if (/[<>/\\":;?*|,=`]/.test(n)) return t('Ad şu karakterleri içeremez: < > / \\ " : ; ? * | , = `');
   return null;
 }
 
@@ -73,7 +74,7 @@ export function saveState(doc, state, { overwrite = false } = {}) {
   const err = validateName(state?.name);
   if (err) throw new Error(err);
   const S = statesOf(doc), k = fold(state.name.trim());
-  if (S.has(k) && !overwrite) throw new Error(`"${state.name}" adında katman durumu var`);
+  if (S.has(k) && !overwrite) throw new Error(t('"{name}" adında katman durumu var', { name: state.name }));
   const st = normalizeState(state);
   S.set(k, st);
   doc.dirty = true;
@@ -90,12 +91,12 @@ export function deleteState(doc, name) {
 export function renameState(doc, oldName, newName) {
   const S = statesOf(doc), k = fold(String(oldName ?? '').trim());
   const st = S.get(k);
-  if (!st) throw new Error(`"${oldName}" katman durumu yok`);
+  if (!st) throw new Error(t('"{name}" katman durumu yok', { name: oldName }));
   const nn = String(newName ?? '').trim();
   const err = validateName(nn);
   if (err) throw new Error(err);
   const nk = fold(nn);
-  if (nk !== k && S.has(nk)) throw new Error(`"${nn}" adında katman durumu var`);
+  if (nk !== k && S.has(nk)) throw new Error(t('"{name}" adında katman durumu var', { name: nn }));
   // sırayı koru (Map'te yeniden kur)
   const entries = [...S.entries()].map(([kk, v]) => (kk === k ? [nk, { ...v, name: nn }] : [kk, v]));
   S.clear(); for (const [kk, v] of entries) S.set(kk, v);
@@ -303,11 +304,11 @@ export function numMatch(v, spec) {
 
 /** Hazır (silinemez) filtreler — AutoCAD "All Used Layers" + elektrik projeleri için */
 export const BUILTIN_FILTERS = [
-  { key: '*used', type: 'prop', name: 'Kullanılan katmanlar', rules: { used: true } },
-  { key: '*unused', type: 'prop', name: 'Kullanılmayan katmanlar', rules: { used: false } },
-  { key: '*elec', type: 'prop', name: 'Elektrik katmanları (E-*)', rules: { name: 'E-*' } },
-  { key: '*base', type: 'prop', name: 'Altlık katmanları (E-* dışı)', rules: { name: '~E-*' } },
-  { key: '*hidden', type: 'prop', name: 'Kapalı veya donuk', rules: { name: '*' }, any: [{ on: false }, { frozen: true }] },
+  { key: '*used', type: 'prop', name: t('Kullanılan katmanlar'), rules: { used: true } },
+  { key: '*unused', type: 'prop', name: t('Kullanılmayan katmanlar'), rules: { used: false } },
+  { key: '*elec', type: 'prop', name: t('Elektrik katmanları (E-*)'), rules: { name: 'E-*' } },
+  { key: '*base', type: 'prop', name: t('Altlık katmanları (E-* dışı)'), rules: { name: '~E-*' } },
+  { key: '*hidden', type: 'prop', name: t('Kapalı veya donuk'), rules: { name: '*' }, any: [{ on: false }, { frozen: true }] },
 ];
 /** Hazır filtrelerdeki "any" (VEYA) koşulunu da değerlendiren eşleme */
 export function filterMatchAny(L, f, ctx) {
@@ -337,18 +338,18 @@ export function normalizeFilter(f) {
 
 export function saveFilter(doc, f, oldName = null) {
   const n = normalizeFilter(f);
-  if (!n) throw new Error('Filtre adı boş olamaz');
+  if (!n) throw new Error(t('Filtre adı boş olamaz'));
   const err = validateName(n.name);
   if (err) throw new Error(err);
   if (n.type === 'prop') {
-    if (n.rules.name && !wcValid(n.rules.name)) throw new Error(`Geçersiz ad deseni: ${n.rules.name}`);
-    if (n.rules.lt && !wcValid(n.rules.lt)) throw new Error(`Geçersiz çizgi tipi deseni: ${n.rules.lt}`);
+    if (n.rules.name && !wcValid(n.rules.name)) throw new Error(t('Geçersiz ad deseni: {pattern}', { pattern: n.rules.name }));
+    if (n.rules.lt && !wcValid(n.rules.lt)) throw new Error(t('Geçersiz çizgi tipi deseni: {pattern}', { pattern: n.rules.lt }));
   }
   const list = filtersOf(doc);
   const oi = oldName != null ? list.findIndex((x) => fold(x.name) === fold(oldName)) : -1;
   const clash = list.findIndex((x) => fold(x.name) === fold(n.name));
-  if (clash >= 0 && clash !== oi) throw new Error(`"${n.name}" adında filtre var`);
-  if (BUILTIN_FILTERS.some((b) => fold(b.name) === fold(n.name))) throw new Error('Bu ad hazır bir filtreye ait');
+  if (clash >= 0 && clash !== oi) throw new Error(t('"{name}" adında filtre var', { name: n.name }));
+  if (BUILTIN_FILTERS.some((b) => fold(b.name) === fold(n.name))) throw new Error(t('Bu ad hazır bir filtreye ait'));
   if (oi >= 0) list[oi] = n; else list.push(n);
   doc.dirty = true;
   return n;
@@ -378,15 +379,15 @@ export function renameLayerRefs(doc, oldName, newName) {
 export const WEAK_PATTERN = 'E-ZAYIF*,E-ZA-*,E-DATA*,E-TEL*,E-TV*,E-UYDU*,E-CCTV*,E-KAMERA*,E-YANGIN*,E-ALARM*,E-GUVENLIK*,E-INTERKOM*,E-DIAFON*,E-SES*,E-ANONS*,E-BMS*,E-KARTLI*,E-NETWORK*,E-FIBER*';
 export const LIGHT_PATTERN = 'E-AYD*,E-ARMATUR*,E-ACIL*,E-LINYE*,E-PANO*,E-KABLO-ETIKET*,E-TEK-HAT*';
 export const PRESETS = [
-  { key: 'kuvvetli', name: 'Kuvvetli akım', desc: 'Zayıf akım katmanları kapanır, diğer E-* katmanları açılır; altlığa dokunulmaz',
+  { key: 'kuvvetli', name: t('Kuvvetli akım'), desc: t('Zayıf akım katmanları kapanır, diğer E-* katmanları açılır; altlığa dokunulmaz'),
     rules: [{ match: WEAK_PATTERN, set: { off: true } }, { match: 'E-*', set: { off: false, frozen: false } }] },
-  { key: 'zayif', name: 'Zayıf akım', desc: 'Yalnız zayıf akım (data, TV, CCTV, yangın, ses…) E-* katmanları açık; altlığa dokunulmaz',
+  { key: 'zayif', name: t('Zayıf akım'), desc: t('Yalnız zayıf akım (data, TV, CCTV, yangın, ses…) E-* katmanları açık; altlığa dokunulmaz'),
     rules: [{ match: WEAK_PATTERN, set: { off: false, frozen: false } }, { match: 'E-*', set: { off: true } }] },
-  { key: 'aydinlatma', name: 'Aydınlatma', desc: 'Aydınlatma, linye, pano, tek hat ve kablo etiketi açık; priz ve zayıf akım kapalı',
+  { key: 'aydinlatma', name: t('Aydınlatma'), desc: t('Aydınlatma, linye, pano, tek hat ve kablo etiketi açık; priz ve zayıf akım kapalı'),
     rules: [{ match: LIGHT_PATTERN, set: { off: false, frozen: false } }, { match: 'E-*', set: { off: true } }] },
-  { key: 'altlik', name: 'Altlık soluk', desc: 'E-* dışındaki (mimari) katmanlar %70 saydam ve kilitli; E-* katmanları opak ve kilitsiz',
+  { key: 'altlik', name: t('Altlık soluk'), desc: t('E-* dışındaki (mimari) katmanlar %70 saydam ve kilitli; E-* katmanları opak ve kilitsiz'),
     rules: [{ match: 'E-*', set: { transparency: 0, locked: false } }, { match: '*', set: { transparency: 70, locked: true } }] },
-  { key: 'normal', name: 'Altlık normal', desc: 'Tüm katmanlar açık, çözük, kilitsiz ve opak',
+  { key: 'normal', name: t('Altlık normal'), desc: t('Tüm katmanlar açık, çözük, kilitsiz ve opak'),
     rules: [{ match: '*', set: { off: false, frozen: false, locked: false, transparency: 0 } }] },
 ];
 

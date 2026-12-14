@@ -15,11 +15,12 @@ import { evaluateTemplate } from './fields.js';
 import { PdfDoc, textW } from './pdfdoc.js';
 import { PAPERS, buildPdf } from './pdf.js';
 import { collectDevices, effectiveBlockName } from './devtag.js';
-import { listPages, pageDesignation, PAGE_TYPES } from './projstruct.js';
+import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
+import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
 export const REPORT_LAYER = 'VC-RAPOR';
@@ -41,7 +42,7 @@ export const EXPORTS = ['pdf', 'layout', 'xlsx', 'csv'];
 
 const DEFAULT_PAGE = { paper: 'A4', landscape: false, margin: [10, 10, 10, 20], rowH: 6, rowsPerPage: 0, fontPt: 8, headPt: 8, titlePt: 12 };
 const DEFAULT_HEADER = { left: '%<PROJE>%', center: '', right: '%<TARIH>%' };
-const DEFAULT_FOOTER = { left: '%<DOSYA>%', center: '%<OZEL:RAPOR>%', right: 'Sayfa %<PAFTANO>% / %<PAFTASAYISI>%' };
+const DEFAULT_FOOTER = { left: '%<DOSYA>%', center: '%<OZEL:RAPOR>%', right: N_('Sayfa %<PAFTANO>% / %<PAFTASAYISI>%') };
 
 const slugId = (s) => str(s).toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 
@@ -62,19 +63,19 @@ export function normalizeSort(s) {
  */
 export function normalizeForm(o, { sources = null } = {}) {
   const errors = [], warnings = [];
-  if (!isObj(o)) return { form: null, errors: ['Şablon bir JSON nesnesi olmalı'], warnings };
-  if (o.schema && o.schema !== VFORM_SCHEMA) warnings.push(`Bilinmeyen şema "${o.schema}" (beklenen ${VFORM_SCHEMA})`);
+  if (!isObj(o)) return { form: null, errors: [t('Şablon bir JSON nesnesi olmalı')], warnings };
+  if (o.schema && o.schema !== VFORM_SCHEMA) warnings.push(t('Bilinmeyen şema "{schema}" (beklenen {expected})', { schema: o.schema, expected: VFORM_SCHEMA }));
   const name = str(o.name || o.title || o.id).trim();
   const f = {
-    schema: VFORM_SCHEMA, id: slugId(o.id || name) || 'rapor', name: name || 'Rapor', title: str(o.title || name || 'RAPOR'),
+    schema: VFORM_SCHEMA, id: slugId(o.id || name) || 'rapor', name: name || tOut('Rapor'), title: str(o.title || name || tOut('RAPOR')),
     description: str(o.description), source: str(o.source).trim(), options: isObj(o.options) ? { ...o.options } : {},
     sample: !!o.sample,
   };
-  if (!f.source) errors.push('"source" (veri kaynağı) gerekli');
-  else if (sources && !sources[f.source]) warnings.push(`Kaynak "${f.source}" bu kurulumda yok (kayıt bekleniyor) — rapor boş çıkar`);
+  if (!f.source) errors.push(t('"source" (veri kaynağı) gerekli'));
+  else if (sources && !sources[f.source]) warnings.push(t('Kaynak "{source}" bu kurulumda yok (kayıt bekleniyor) — rapor boş çıkar', { source: f.source }));
   const pg = isObj(o.page) ? o.page : {};
   const paper = String(pg.paper || DEFAULT_PAGE.paper).toUpperCase();
-  if (!PAPERS[paper]) warnings.push(`Kâğıt "${pg.paper}" tanınmadı, A4 kullanıldı`);
+  if (!PAPERS[paper]) warnings.push(t('Kâğıt "{paper}" tanınmadı, A4 kullanıldı', { paper: pg.paper }));
   const m = Array.isArray(pg.margin) && pg.margin.length === 4 && pg.margin.every((v) => Number.isFinite(+v)) ? pg.margin.map((v) => clamp(+v, 0, 60)) : DEFAULT_PAGE.margin.slice();
   f.page = {
     paper: PAPERS[paper] ? paper : 'A4', landscape: !!pg.landscape, margin: m,
@@ -89,32 +90,32 @@ export function normalizeForm(o, { sources = null } = {}) {
   };
   const hf = (x, def) => (x === null ? { left: '', center: '', right: '' } : isObj(x) ? { left: str(x.left), center: str(x.center), right: str(x.right) } : { ...def });
   f.header = hf(o.header, DEFAULT_HEADER);
-  f.footer = hf(o.footer, DEFAULT_FOOTER);
+  f.footer = hf(o.footer, { ...DEFAULT_FOOTER, right: tOut('Sayfa %<PAFTANO>% / %<PAFTASAYISI>%') });
   f.columns = (Array.isArray(o.columns) ? o.columns : []).filter((c) => isObj(c) && c.field).map((c) => ({
     field: str(c.field), header: str(c.header ?? c.field), w: Math.max(1, num(c.w, 20)), align: ALIGNS.includes(c.align) ? c.align : 'left',
     fmt: str(c.fmt), unit: str(c.unit), link: c.link === 'sheet' || c.link === 'page' ? c.link : null,
   }));
-  if (!f.columns.length) errors.push('En az bir sütun ("columns": [{field, header, w}]) gerekli');
+  if (!f.columns.length) errors.push(t('En az bir sütun ("columns": [{field, header, w}]) gerekli'));
   const g = typeof o.groupBy === 'string' ? { field: o.groupBy } : isObj(o.groupBy) ? o.groupBy : null;
   f.groupBy = g && g.field ? { field: str(g.field), label: str(g.label || '{value}'), newPage: !!g.newPage, bookmark: g.bookmark !== false, count: g.count !== false, subtotal: (Array.isArray(g.subtotal) ? g.subtotal : []).map(str) } : null;
   f.sort = normalizeSort(o.sort);
   f.filter = (Array.isArray(o.filter) ? o.filter : o.filter ? [o.filter] : []).filter((x) => isObj(x) && x.field).map((x) => {
     const op = FILTER_OPS.includes(x.op) ? x.op : 'eq';
-    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(`Süzgeç işleci "${x.op}" tanınmadı, "eq" kullanıldı`);
+    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(t('Süzgeç işleci "{op}" tanınmadı, "eq" kullanıldı', { op: x.op }));
     return { field: str(x.field), op, value: x.value };
   });
-  f.totals = isObj(o.totals) ? { label: str(o.totals.label || 'TOPLAM'), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
+  f.totals = isObj(o.totals) ? { label: str(o.totals.label || tOut('TOPLAM')), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
   f.export = (Array.isArray(o.export) ? o.export : EXPORTS).filter((x) => EXPORTS.includes(x));
   if (!f.export.length) f.export = EXPORTS.slice();
   f.notes = (Array.isArray(o.notes) ? o.notes : o.notes ? [o.notes] : []).map(str).filter(Boolean);
-  f.empty = str(o.empty || 'Kayıt yok');
+  f.empty = str(o.empty || tOut('Kayıt yok'));
   return { form: f, errors, warnings };
 }
 
 /** .vform metni → {form, errors, warnings} (JSON hatası errors'a) */
 export function parseVform(text, opt = {}) {
   let o;
-  try { o = JSON.parse(String(text ?? '').replace(/^﻿/, '')); } catch (err) { return { form: null, errors: [`JSON okunamadı: ${err.message}`], warnings: [] }; }
+  try { o = JSON.parse(String(text ?? '').replace(/^﻿/, '')); } catch (err) { return { form: null, errors: [t('JSON okunamadı: {message}', { message: err.message })], warnings: [] }; }
   return normalizeForm(o, opt);
 }
 /** Şablon → .vform metni (düzenli JSON) */
@@ -173,7 +174,7 @@ export function sortRows(rows, sort) {
   }).map((x) => x.r);
 }
 
-const nf = (v, d) => v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (v, d) => v.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d });
 /**
  * Hücre metni. fmt: '' (olduğu gibi; sayılar en çok 3 ondalık) | 'int' | 'num:N' | 'pct:N' | 'upper' | 'lower' | 'bool' |
  * 'list' (dizi → ", " ile) ; unit: boş olmayan değere eklenir.
@@ -187,9 +188,9 @@ export function formatCell(v, col = {}) {
   else if ((k === 'num' || k === 'pct') && asNum(v) != null) s = nf(asNum(v), clamp(Math.round(num(a, 2)), 0, 8)) + (k === 'pct' ? ' %' : '');
   else if (k === 'upper') s = str(v).toLocaleUpperCase('tr-TR');
   else if (k === 'lower') s = trLower(v);
-  else if (k === 'bool') s = v ? 'evet' : 'hayır';
-  else if (typeof v === 'number') s = Number.isFinite(v) ? (+v.toFixed(3)).toLocaleString('tr-TR', { maximumFractionDigits: 3 }) : '';
-  else if (typeof v === 'boolean') s = v ? 'evet' : 'hayır';
+  else if (k === 'bool') s = v ? tOut('evet') : tOut('hayır');
+  else if (typeof v === 'number') s = Number.isFinite(v) ? (+v.toFixed(3)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }) : '';
+  else if (typeof v === 'boolean') s = v ? tOut('evet') : tOut('hayır');
   else s = str(v);
   return col.unit && s ? `${s} ${col.unit}` : s;
 }
@@ -203,7 +204,7 @@ export function rawCell(v, col = {}) {
   const round = (x) => (k === 'int' ? Math.round(x) : k === 'num' || k === 'pct' ? +x.toFixed(clamp(Math.round(num(a, 2)), 0, 8)) : x);
   if (typeof v === 'number') return Number.isFinite(v) ? round(v) : '';
   if ((k === 'int' || k === 'num' || k === 'pct') && asNum(v) != null) return round(asNum(v));
-  if (typeof v === 'boolean') return v ? 'evet' : 'hayır';
+  if (typeof v === 'boolean') return v ? tOut('evet') : tOut('hayır');
   return formatCell(v, { ...col, unit: '' });
 }
 
@@ -228,7 +229,7 @@ function deviceRows(ctx) {
       structure: d.structKey, cls: d.letters, clsName: ci?.ad || '', block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
-      kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? 'Model' : d.space,
+      kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
       valid: d.valid, uid: d.e.uid || '',
     };
   });
@@ -243,19 +244,19 @@ function bomRows(ctx, form) {
     g._q[side] += qty;
     if (tag) g.tags.push(tag);
   };
-  const recBase = (rec, id, unit = 'adet') => ({
+  const recBase = (rec, id, unit = tOut('adet')) => ({
     catalogId: id, description: rec?.description || id, maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
     kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', unit: rec?.commercial?.unit || unit,
-    origin: rec ? (rec.source?.type === 'generic' ? 'jenerik' : rec.source?.type === 'import' ? 'içe aktarılmış' : 'kullanıcı') : 'katalogda yok',
+    origin: rec ? (rec.source?.type === 'generic' ? tOut('jenerik') : rec.source?.type === 'import' ? tOut('içe aktarılmış') : tOut('kullanıcı')) : tOut('katalogda yok'),
   });
   for (const d of deviceRows(ctx)) {
     if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
-    else if (form?.options?.uncataloged !== false) add('b:' + d.block, { catalogId: '', description: `${d.block} (katalog kaydı yok)`, maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: 'adet', origin: 'sembol' }, 1, d.full || d.dt);
+    else if (form?.options?.uncataloged !== false) add('b:' + d.block, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: d.block }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
   }
   if (form?.options?.panels) {
     for (const pn of ctx.project?.list || []) {
-      if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, `${pn.name} ana şalter`, 'pan');
-      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0), `${pn.name} besleme`, 'pan');
+      if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, tOut('{name} ana şalter', { name: pn.name }), 'pan');
+      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0), tOut('{name} besleme', { name: pn.name }), 'pan');
       for (const c of pn.circuits || []) {
         if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`, 'pan');
         if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`, 'pan');
@@ -277,7 +278,7 @@ function bomRows(ctx, form) {
 function pageRows(ctx, form) {
   if (!ctx.doc) return [];
   return listPages(ctx.doc, ctx.data || {}, form?.options?.by === 'structure' ? 'structure' : 'tab').map((p) => ({
-    pageNo: p.pageNo, designation: pageDesignation(p.meta), name: p.name, desc: p.meta.desc || '', type: PAGE_TYPES[p.meta.type] || '',
+    pageNo: p.pageNo, designation: pageDesignation(p.meta), name: p.name, desc: p.meta.desc || '', type: pageTypeOut(p.meta.type),
     rev: p.meta.rev || '', fn: [p.meta.fg, p.meta.fn].filter(Boolean).join(''), loc: [p.meta.site, p.meta.loc].filter(Boolean).join(''),
     sheet: p.name, index: p.index,
   }));
@@ -286,7 +287,7 @@ function pageRows(ctx, form) {
 function tocRows(ctx) {
   if (Array.isArray(ctx.book?.toc)) return ctx.book.toc.map((e, i) => ({ no: i + 1, ...e }));
   // kitap dışında: çizim sayfaları (sayfa no = pafta sayfa no)
-  return pageRows(ctx, {}).map((p, i) => ({ no: i + 1, title: p.desc || p.name, kind: 'Pafta', page: p.pageNo, designation: p.designation, rev: p.rev, sheet: p.sheet }));
+  return pageRows(ctx, {}).map((p, i) => ({ no: i + 1, title: p.desc || p.name, kind: tOut('Pafta'), page: p.pageNo, designation: p.designation, rev: p.rev, sheet: p.sheet }));
 }
 
 function panelRows(ctx) {
@@ -301,10 +302,10 @@ function panelRows(ctx) {
     for (const c of r.rows || []) {
       const rec = catOf(ctx, c.catalogId);
       out.push({
-        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? 'tali pano' : PANEL_KINDS[c.kind] || '', phase: c.phase || '',
+        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : PANEL_KINDS[c.kind] || '', phase: c.phase || '',
         P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
-        okIz: c.okIz == null ? '' : c.okIz ? 'uygun' : 'YETERSİZ', catalogId: c.catalogId || '', description: rec?.description || '',
+        okIz: c.okIz == null ? '' : c.okIz ? tOut('uygun') : tOut('YETERSİZ'), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',
       });
     }
@@ -328,52 +329,52 @@ function revisionRows(ctx) {
 export const SOURCES = {
   devices: {
     label: 'Cihaz listesi (DT)', rows: deviceRows,
-    fields: [['full', 'Tam tanımlayıcı'], ['dt', 'DT'], ['fn', 'İşlev (=)'], ['loc', 'Konum (+)'], ['cls', 'Sınıf'], ['clsName', 'Sınıf adı'], ['block', 'Sembol'], ['page', 'Sayfa'], ['address', 'Sayfa/ızgara'], ['catalogId', 'Katalog kimliği'], ['description', 'Açıklama'], ['maker', 'Üretici'], ['orderNo', 'Sipariş no'], ['kindLabel', 'Tür']],
+    fields: [['full', t('Tam tanımlayıcı')], ['dt', t('DT')], ['fn', t('İşlev (=)')], ['loc', t('Konum (+)')], ['cls', t('Sınıf')], ['clsName', t('Sınıf adı')], ['block', tc('rapor alanı', 'Sembol')], ['page', t('Sayfa')], ['address', t('Sayfa/ızgara')], ['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')]],
   },
   bom: {
     label: 'Malzeme listesi (katalog + DT)', rows: bomRows,
-    fields: [['catalogId', 'Katalog kimliği'], ['description', 'Açıklama'], ['maker', 'Üretici'], ['orderNo', 'Sipariş no'], ['kindLabel', 'Tür'], ['qty', 'Miktar'], ['unit', 'Birim'], ['tags', 'Tanımlayıcılar'], ['origin', 'Veri kaynağı']],
+    fields: [['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')], ['qty', t('Miktar')], ['unit', t('Birim')], ['tags', t('Tanımlayıcılar')], ['origin', t('Veri kaynağı')]],
   },
   pages: {
-    label: 'Sayfa listesi', rows: pageRows,
-    fields: [['pageNo', 'Sayfa no'], ['designation', 'Sayfa tanımı'], ['name', 'Pafta'], ['desc', 'Açıklama'], ['type', 'Tür'], ['rev', 'Rev.'], ['fn', 'İşlev'], ['loc', 'Konum']],
+    label: t('Sayfa listesi'), rows: pageRows,
+    fields: [['pageNo', t('Sayfa no')], ['designation', t('Sayfa tanımı')], ['name', t('Pafta')], ['desc', t('Açıklama')], ['type', t('Tür')], ['rev', t('Rev.')], ['fn', t('İşlev')], ['loc', t('Konum')]],
   },
   toc: {
-    label: 'İçindekiler', rows: tocRows,
-    fields: [['no', 'Sıra'], ['title', 'Başlık'], ['kind', 'Tür'], ['page', 'Sayfa'], ['designation', 'Sayfa tanımı'], ['rev', 'Rev.']],
+    label: t('İçindekiler'), rows: tocRows,
+    fields: [['no', t('Sıra')], ['title', t('Başlık')], ['kind', t('Tür')], ['page', t('Sayfa')], ['designation', t('Sayfa tanımı')], ['rev', t('Rev.')]],
   },
   panels: {
-    label: 'Pano cetvelleri', rows: panelRows,
-    fields: [['panel', 'Pano'], ['no', 'Devre'], ['desc', 'Açıklama'], ['kind', 'Tür'], ['phase', 'Faz'], ['P', 'P (kW)'], ['I', 'I (A)'], ['protection', 'Koruma'], ['rcd', 'KAK'], ['cable', 'Kablo'], ['L', 'L (m)'], ['pct', '%e'], ['okIz', 'Iz denetimi']],
+    label: t('Pano cetvelleri'), rows: panelRows,
+    fields: [['panel', t('Pano')], ['no', t('Devre')], ['desc', t('Açıklama')], ['kind', t('Tür')], ['phase', t('Faz')], ['P', 'P (kW)'], ['I', 'I (A)'], ['protection', t('Koruma')], ['rcd', t('KAK')], ['cable', t('Kablo')], ['L', 'L (m)'], ['pct', '%e'], ['okIz', t('Iz denetimi')]],
   },
   revisions: {
-    label: 'Revizyon listesi', rows: revisionRows,
-    fields: [['rev', 'Rev.'], ['date', 'Tarih'], ['desc', 'Açıklama'], ['by', 'Hazırlayan'], ['checked', 'Kontrol'], ['approved', 'Onay'], ['pages', 'Sayfalar']],
+    label: t('Revizyon listesi'), rows: revisionRows,
+    fields: [['rev', t('Rev.')], ['date', t('Tarih')], ['desc', t('Açıklama')], ['by', t('Hazırlayan')], ['checked', t('Kontrol')], ['approved', t('Onay')], ['pages', t('Sayfalar')]],
   },
   table: {
-    label: 'İçe aktarılan tablo (XLSX/CSV)', rows: (ctx) => (Array.isArray(ctx.table) ? ctx.table : []),
+    label: t('İçe aktarılan tablo (XLSX/CSV)'), rows: (ctx) => (Array.isArray(ctx.table) ? ctx.table : []),
     fields: [],
   },
   terminals: {
-    label: 'Klemens planı (yer tutucu)', rows: () => [], placeholder: true,
-    note: 'Klemens modeli henüz yok: klemens planı Dalga 2c-11 (klemens/kablo modeli) registerReportSource("terminals") ile bağlanınca dolar.',
-    fields: [['strip', 'Klemens dizisi'], ['no', 'Klemens'], ['inner', 'İç bağlantı'], ['outer', 'Dış bağlantı'], ['cable', 'Kablo'], ['core', 'Damar']],
+    label: t('Klemens planı (yer tutucu)'), rows: () => [], placeholder: true,
+    note: t('Klemens modeli henüz yok: klemens planı Dalga 2c-11 (klemens/kablo modeli) registerReportSource("terminals") ile bağlanınca dolar.'),
+    fields: [['strip', t('Klemens dizisi')], ['no', t('Klemens')], ['inner', t('İç bağlantı')], ['outer', t('Dış bağlantı')], ['cable', t('Kablo')], ['core', t('Damar')]],
   },
   cables: {
-    label: 'Kablo listesi (yer tutucu)', rows: () => [], placeholder: true,
-    note: 'Kablo modeli henüz yok: kablo listesi Dalga 2c-11 (klemens/kablo modeli) registerReportSource("cables") ile bağlanınca dolar.',
-    fields: [['dt', 'Kablo'], ['type', 'Tip'], ['from', 'Kaynak'], ['to', 'Hedef'], ['length', 'Uzunluk (m)'], ['cores', 'Damar']],
+    label: t('Kablo listesi (yer tutucu)'), rows: () => [], placeholder: true,
+    note: t('Kablo modeli henüz yok: kablo listesi Dalga 2c-11 (klemens/kablo modeli) registerReportSource("cables") ile bağlanınca dolar.'),
+    fields: [['dt', t('Kablo')], ['type', t('Tip')], ['from', t('Kaynak')], ['to', t('Hedef')], ['length', t('Uzunluk (m)')], ['cores', t('Damar')]],
   },
   // d2z/schemnet: tel listesi ve kablo damar planı (src/ext/schemnet.js registerReportSource ile dolar)
   wires: {
-    label: 'Tel listesi (yer tutucu)', rows: () => [], placeholder: true,
-    note: 'Tel listesi şema ağı birimi (src/ext/schemnet.js) registerReportSource("wires") ile bağlanınca dolar.',
-    fields: [['no', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef'], ['potential', 'Potansiyel'], ['color', 'Renk'], ['cs', 'Kesit'], ['cable', 'Kablo'], ['core', 'Damar'], ['page', 'Sayfa']],
+    label: t('Tel listesi (yer tutucu)'), rows: () => [], placeholder: true,
+    note: t('Tel listesi şema ağı birimi (src/ext/schemnet.js) registerReportSource("wires") ile bağlanınca dolar.'),
+    fields: [['no', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')], ['potential', t('Potansiyel')], ['color', t('Renk')], ['cs', t('Kesit')], ['cable', t('Kablo')], ['core', t('Damar')], ['page', t('Sayfa')]],
   },
   cablecores: {
-    label: 'Kablo damar planı (yer tutucu)', rows: () => [], placeholder: true,
-    note: 'Damar planı şema ağı birimi (src/ext/schemnet.js) registerReportSource("cablecores") ile bağlanınca dolar.',
-    fields: [['cable', 'Kablo'], ['core', 'Damar'], ['color', 'Renk'], ['roleLabel', 'İşlev'], ['potential', 'Potansiyel'], ['wire', 'Tel no'], ['from', 'Kaynak'], ['to', 'Hedef']],
+    label: t('Kablo damar planı (yer tutucu)'), rows: () => [], placeholder: true,
+    note: t('Damar planı şema ağı birimi (src/ext/schemnet.js) registerReportSource("cablecores") ile bağlanınca dolar.'),
+    fields: [['cable', t('Kablo')], ['core', t('Damar')], ['color', t('Renk')], ['roleLabel', t('İşlev')], ['potential', t('Potansiyel')], ['wire', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')]],
   },
 };
 for (const s of Object.values(SOURCES)) s.fields = s.fields.map(([key, label]) => ({ key, label }));
@@ -424,9 +425,9 @@ export function buildReport(form, ctx = {}, opt = {}) {
   const src = resolveSource(form.source, opt.sources);
   const notes = [...form.notes];
   let rows = [];
-  if (!src) notes.push(`Veri kaynağı "${form.source}" yok.`);
+  if (!src) notes.push(tOut('Veri kaynağı "{source}" yok.', { source: form.source }));
   else {
-    try { rows = (src.rows(ctx, form) || []).filter(isObj); } catch (err) { notes.push(`Kaynak hatası: ${err.message}`); rows = []; }
+    try { rows = (src.rows(ctx, form) || []).filter(isObj); } catch (err) { notes.push(tOut('Kaynak hatası: {message}', { message: err.message })); rows = []; }
     if (src.note && !rows.length) notes.push(src.note);
   }
   for (const c of form.filter) rows = rows.filter((r) => matchFilter(r, c));
@@ -458,7 +459,7 @@ export function buildReport(form, ctx = {}, opt = {}) {
   if (form.groupBy) {
     const g = form.groupBy;
     let cur = null, list = [];
-    const flush = () => { if (!list.length) return; pushRows(list); if (g.subtotal.length) sumItem('subtotal', 'Ara toplam', list, g.subtotal, false); list = []; };
+    const flush = () => { if (!list.length) return; pushRows(list); if (g.subtotal.length) sumItem('subtotal', tOut('Ara toplam'), list, g.subtotal, false); list = []; };
     for (const r of rows) {
       const key = str(fieldValue(r, g.field));
       if (cur === null || key !== cur) {
@@ -637,7 +638,7 @@ export function composeBook(forms, ctx = {}, opt = {}) {
   let tocRep = null, tocCount = 0;
   const parts = [];
   // önce içindekiler dışı parçaların sayfa sayıları; içindekiler satır sayısı onlardan bağımsız
-  const entries = [...reps.map((r) => ({ kind: 'Rapor', title: r.form.title, rep: r })), ...drawings.map((d) => ({ kind: 'Pafta', title: d.title || d.sheet, sheet: d.sheet, pageNo: d.pageNo }))];
+  const entries = [...reps.map((r) => ({ kind: tOut('Rapor'), title: r.form.title, rep: r })), ...drawings.map((d) => ({ kind: tOut('Pafta'), title: d.title || d.sheet, sheet: d.sheet, pageNo: d.pageNo }))];
   if (opt.tocForm) {
     const tmp = buildReport(opt.tocForm, { ...ctx, book: { toc: entries.map((e) => ({ title: e.title, kind: e.kind, page: 0 })) } }, opt);
     tocCount = tmp.pageCount;
@@ -665,7 +666,7 @@ function bookOutline(parts, drawn) {
     for (const d of drawn.get(p) || []) for (const m of d.marks) node.children.push({ title: m.title, page: d.page, y: m.y * PT });
     out.push(node);
   }
-  if (draw.length) out.push({ title: 'Paftalar', page: draw[0].page, children: draw });
+  if (draw.length) out.push({ title: tOut('Paftalar'), page: draw[0].page, children: draw });
   return out;
 }
 
@@ -673,7 +674,7 @@ function bookOutline(parts, drawn) {
  * Kitabın PDF'i. drawingPages: paftaların çizdirilmiş sayfa nesneleri (pdf.js plotPages) — parts sırasıyla.
  * @returns {Promise<Uint8Array>}
  */
-export async function bookPdf(book, { base = null, title = 'VoltCAD rapor', drawingPages = [] } = {}) {
+export async function bookPdf(book, { base = null, title = tOut('VoltCAD rapor'), drawingPages = [] } = {}) {
   const all = [];
   const drawn = new Map();
   let di = 0;
@@ -698,7 +699,7 @@ export async function reportPdf(rep, { base = null } = {}) {
 
 async function blankPage(title) {
   const D = new PdfDoc({ W: 297, H: 210, chrome: false, title });
-  D.text(20, 105, `${title} — pafta çizdirilemedi`, 12);
+  D.text(20, 105, tOut('{title} — pafta çizdirilemedi', { title }), 12);
   return (await D.render()).pages[0];
 }
 
@@ -807,7 +808,7 @@ export function reportsXlsx(reps, meta = {}) {
 export function reportCsv(rep, opt = {}) {
   const t = reportTable(rep, opt);
   const rows = t.rows.slice();
-  if (rep.notes.length) { rows.push([]); for (const n of rep.notes) rows.push(['Not', n]); }
+  if (rep.notes.length) { rows.push([]); for (const n of rep.notes) rows.push([tOut('Not'), n]); }
   return toCsv(rows, opt);
 }
 
@@ -815,12 +816,12 @@ export function reportCsv(rep, opt = {}) {
  * İçe aktarılan basit tablo (ilk satır başlık) → {form, table}: "table" kaynağıyla rapor/pafta üretmek için.
  * Sütun genişliği içerikten; sayısal sütunlar sağa yaslanır.
  */
-export function tableReport(rows, { title = 'TABLO', name = 'İçe aktarılan tablo', landscape = null } = {}) {
+export function tableReport(rows, { title = tOut('TABLO'), name = tOut('İçe aktarılan tablo'), landscape = null } = {}) {
   const list = (rows || []).filter((r) => Array.isArray(r));
-  const head = (list[0] || []).map((h, i) => str(h).trim() || `Sütun ${i + 1}`);
+  const head = (list[0] || []).map((h, i) => str(h).trim() || tOut('Sütun {n}', { n: i + 1 }));
   const body = list.slice(1);
   const n = body.reduce((m, r) => (r.length > m ? r.length : m), Math.max(head.length, 1)); // büyük tablolarda yayma (spread) argüman sınırını aşar
-  while (head.length < n) head.push(`Sütun ${head.length + 1}`);
+  while (head.length < n) head.push(tOut('Sütun {n}', { n: head.length + 1 }));
   const table = body.map((r) => Object.fromEntries(head.map((_, i) => [`c${i}`, r[i] ?? ''])));
   const numeric = head.map((_, i) => body.length > 0 && body.every((r) => r[i] === '' || r[i] == null || typeof r[i] === 'number'));
   const widths = head.map((h, i) => clamp(Math.max(str(h).length, ...body.slice(0, 200).map((r) => str(r[i]).length)) + 2, 6, 60));

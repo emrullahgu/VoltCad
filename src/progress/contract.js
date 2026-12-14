@@ -11,6 +11,7 @@
 // Tutar: T = round₂(q_poz × P)    (P: sözleşme birim fiyatı; kuruşa yuvarlanır, yarım değer sıfırdan uzağa — Excel ROUND)
 import { round, rowKey } from '../boqcost.js';
 import { unitFactor, unitLabel, currencyCode, fold } from '../prices.js';
+import { t } from '../i18n.js';
 
 export const CONTRACT_VERSION = 1;
 let seq = 0;
@@ -110,7 +111,7 @@ export function freezeContract(cost, o = {}) {
   c.name = str(o.name);
   c.includeWaste = o.includeWaste !== false;
   c.frozenAt = o.date || new Date().toISOString().slice(0, 10);
-  c.source = str(o.source, 'Keşif / maliyet (MALIYET)');
+  c.source = str(o.source, t('Keşif / maliyet (MALIYET)'));
   const skipped = [];
   let i = 0;
   for (const L of cost?.lines || []) {
@@ -153,7 +154,7 @@ export function mergeContract(oldC, newC, measured = new Set()) {
   for (const it of oldC?.items || []) {
     if (used.has(it.id)) continue;
     if (it.src === 'manual') out.items.push(normalizeItem(it));
-    else if (measured.has(it.id)) out.items.push(normalizeItem({ ...it, qty: 0, note: `${it.note ? it.note + '; ' : ''}yeni keşifte yok` }));
+    else if (measured.has(it.id)) out.items.push(normalizeItem({ ...it, qty: 0, note: t('{note}yeni keşifte yok', { note: it.note ? it.note + '; ' : '' }) }));
   }
   out.items.forEach((it, i) => { it.no = String(i + 1); });
   return out;

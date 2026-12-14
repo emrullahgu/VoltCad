@@ -7,6 +7,8 @@
 //   list(store, prefix)      → [{key, value}] (artan sırada)
 // Anahtarlar dizedir; değerler yapılandırılmış kopyalanabilir olmalıdır (IndexedDB kuralı).
 
+import { t } from './i18n.js';
+
 export const HISTORY_DB = 'voltcad-history';
 export const HISTORY_DB_VERSION = 1;
 export const STORES = ['oplog', 'versions'];
@@ -38,12 +40,12 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
       try {
-        if (!idb) throw new Error('IndexedDB kullanılamıyor');
+        if (!idb) throw new Error(t('IndexedDB kullanılamıyor'));
         const r = idb.open(name, HISTORY_DB_VERSION);
         r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
         r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };
         r.onerror = () => rej(r.error);
-        r.onblocked = () => rej(new Error('Geçmiş veritabanı başka bir sekmede kilitli'));
+        r.onblocked = () => rej(new Error(t('Geçmiş veritabanı başka bir sekmede kilitli')));
       } catch (e) { rej(e); }
     });
     dbp.catch(() => { dbp = null; });
@@ -52,13 +54,13 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
   const tx = async (s, mode, fn) => {
     const db = await open();
     return new Promise((res, rej) => {
-      const t = db.transaction(s, mode);
-      const st = t.objectStore(s);
+      const tx = db.transaction(s, mode);
+      const st = tx.objectStore(s);
       let req;
       try { req = fn(st); } catch (e) { rej(e); return; }
-      t.oncomplete = () => res(req ? req.result : undefined);
-      t.onerror = () => rej(t.error);
-      t.onabort = () => rej(t.error || new Error('İşlem iptal edildi (depolama kotası dolmuş olabilir)'));
+      tx.oncomplete = () => res(req ? req.result : undefined);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error || new Error(t('İşlem iptal edildi (depolama kotası dolmuş olabilir)')));
     });
   };
   const range = (prefix) => (prefix ? IDBKeyRange.bound(prefix, prefix + '￿') : undefined);
@@ -72,11 +74,11 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
       const db = await open();
       return new Promise((res, rej) => {
         const out = [];
-        const t = db.transaction(s, 'readonly');
-        const q = t.objectStore(s).openCursor(range(prefix));
+        const tx = db.transaction(s, 'readonly');
+        const q = tx.objectStore(s).openCursor(range(prefix));
         q.onsuccess = () => { const c = q.result; if (c) { out.push({ key: c.key, value: c.value }); c.continue(); } };
-        t.oncomplete = () => res(out);
-        t.onerror = () => rej(t.error);
+        tx.oncomplete = () => res(out);
+        tx.onerror = () => rej(tx.error);
       });
     },
   };
@@ -105,10 +107,10 @@ export async function encodeText(str, { compress = true } = {}) {
 
 /** encodeText çıktısını metne çevirir (bilinmeyen kodlamada Error) */
 export async function decodeText(rec) {
-  if (!rec) throw new Error('Boş kayıt');
+  if (!rec) throw new Error(t('Boş kayıt'));
   if (rec.enc === 'none' || rec.enc == null) return String(rec.data ?? '');
   if (rec.enc === 'gzip') {
-    if (!canGzip()) throw new Error('Bu ortamda gzip açılamıyor (DecompressionStream yok)');
+    if (!canGzip()) throw new Error(t('Bu ortamda gzip açılamıyor (DecompressionStream yok)'));
     const bytes = rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data);
     return new TextDecoder().decode(await streamBytes(bytes, globalThis.DecompressionStream));
   }

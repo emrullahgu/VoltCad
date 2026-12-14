@@ -1,3 +1,6 @@
+import { N_, t } from '../i18n.js';
+/** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
+const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 // 3B armatür çekirdeği (doğrudan bileşen): armatür başına tam 3B konum ve duruş (x, y, z, C0 dönüşü, eğim, yanal eğim),
 // çoklu armatür tipi, I(C, γ) çift doğrusal enterpolasyon (simetri açılımıyla), herhangi bir yüzey normalinde
 // aydınlık düzeyi ve EN 12464-1 / EN 13201 ölçü türleri: Eh, Ev (herhangi yön), Ez (silindirik), Esz (yarı silindirik),
@@ -195,7 +198,7 @@ export function localAngles(prep, vx, vy, vz) {
  * @param {LuminaireInstance} inst @param {LuminaireType} type @param {{MF?:number}} [o]
  */
 export function prepareInstance(inst, type, { MF = 1 } = {}) {
-  if (!type?.ph) throw new Error(`Armatür tipi${inst?.typeId ? ` "${inst.typeId}"` : ''} için fotometri yok`);
+  if (!type?.ph) throw tErr(N_('Armatür tipi{v} için fotometri yok'), { v: inst?.typeId ? ` "${inst.typeId}"` : '' });
   const rotZ = (inst.rotZ || 0) + (type.c0 || 0) * D2R * (inst.s < 0 ? -1 : 1);
   // aynalı eklemede çerçeve Rz·S (S = diag(1, −1, 1)); S·Rx(roll) = Rx(−roll)·S olduğundan yanal eğim işaret değiştirir
   const R = poseMatrix(rotZ, inst.tilt || 0, (inst.s < 0 ? -1 : 1) * (inst.roll || 0));
@@ -233,18 +236,18 @@ export function measureSpec(kind = 'Eh', o = {}) {
     case 'Eeye': {
       const n = unit(o.dir || [Math.cos(az), Math.sin(az), 0]);
       const half = Number.isFinite(+o.half) && +o.half > 0 ? Math.min(180, +o.half) : 90;
-      return { kind: 'eye', n, cosHalf: Math.cos(half * D2R), label: 'E_göz' };
+      return { kind: 'eye', n, cosHalf: Math.cos(half * D2R), label: t('E_göz') };
     }
-    default: throw new Error(`Bilinmeyen ölçü türü: ${kind}`);
+    default: throw tErr(N_('Bilinmeyen ölçü türü: {kind}'), { kind });
   }
 }
 function unit(v) {
   const l = Math.hypot(v[0] || 0, v[1] || 0, v[2] || 0);
-  if (!(l > 0)) throw new Error('Yüzey normali sıfır olamaz');
+  if (!(l > 0)) throw new Error(t('Yüzey normali sıfır olamaz'));
   return [(v[0] || 0) / l, (v[1] || 0) / l, (v[2] || 0) / l];
 }
 export const MEASURE_LABELS = {
-  Eh: 'Eh — yatay', Ev: 'Ev — düşey (yön)', Ez: 'Ez — silindirik', Esz: 'Esz — yarı silindirik (yön)', Ehs: 'Ehs — yarı küresel', Eh_down: 'Eh↓ — aşağı bakan (tavan)',
+  Eh: t('Eh — yatay'), Ev: t('Ev — düşey (yön)'), Ez: t('Ez — silindirik'), Esz: t('Esz — yarı silindirik (yön)'), Ehs: t('Ehs — yarı küresel'), Eh_down: t('Eh↓ — aşağı bakan (tavan)'),
 };
 
 /** Birim doğrultu ŵ (noktadan armatüre) ve şiddet için ölçü çarpanı (I ve 1/d² hariç) */
@@ -361,7 +364,7 @@ export function gridStats(field) {
     pts.push({ x: field.ox + field.sx * i, y: field.oy + field.sy * j, E });
     if (E < mn) mn = E; if (E > mx) mx = E; sum += E;
   }
-  if (!pts.length) throw new Error('Alan içinde ızgara noktası yok (aralığı küçültün)');
+  if (!pts.length) throw new Error(t('Alan içinde ızgara noktası yok (aralığı küçültün)'));
   const Eavg = sum / pts.length;
   return { points: pts, n: pts.length, Emin: mn, Emax: mx, Eavg, U0: Eavg > 0 ? mn / Eavg : 0, g2: mx > 0 ? mn / mx : 0 };
 }
@@ -441,9 +444,9 @@ export function resolveInstances(lums, ctx) {
     if (!type && defT) { type = defT; tSrc = 'varsayılan'; }
     // armatüre atanmış (ARMATURTIPI) ama artık tanımlı olmayan tip: yedeğe düşülse de her zaman bildirilir
     if (stale != null) {
-      issues.push(`Armatür tipi "${stale}" tanımlı değil (${L.name})${type ? ` — ${tSrc} tipi "${type.id}" ile hesaplandı` : ''}`);
+      issues.push(t('Armatür tipi "{stale}" tanımlı değil ({name}){v}', { stale, name: L.name, v: type ? t(' — {tSrc} tipi "{id}" ile hesaplandı', { tSrc, id: type.id }) : '' }));
     }
-    if (!type) { if (stale == null) issues.push(`"${L.name}" armatürünün tipi çözülemedi`); continue; }
+    if (!type) { if (stale == null) issues.push(t('"{name}" armatürünün tipi çözülemedi', { name: L.name })); continue; }
     // yükseklik
     let z = NaN, zSrc = '';
     if (Number.isFinite(ov?.z)) { z = ov.z; zSrc = 'armatür'; }
@@ -452,7 +455,7 @@ export function resolveInstances(lums, ctx) {
     if (!Number.isFinite(z) && ctx.useElev && Number.isFinite(L.z) && Math.abs(L.z) > 1e-9) { z = L.z * ctx.toM; zSrc = 'yükselti'; }
     if (!Number.isFinite(z) && Number.isFinite(numOf(type.Hm)) && type.Hm !== '') { z = numOf(type.Hm); zSrc = 'tip'; }
     if (!Number.isFinite(z)) { z = +ctx.Hm; zSrc = 'genel'; }
-    if (!Number.isFinite(z)) { issues.push(`"${L.name}" armatürünün montaj yüksekliği yok`); continue; }
+    if (!Number.isFinite(z)) { issues.push(t('"{name}" armatürünün montaj yüksekliği yok', { name: L.name })); continue; }
     const tiltDeg = Number.isFinite(ov?.tilt) ? ov.tilt : numOf(attrOf(leaf, ATTR_TAGS.tilt));
     const rollDeg = Number.isFinite(ov?.roll) ? ov.roll : numOf(attrOf(leaf, ATTR_TAGS.roll));
     const rot = Number.isFinite(ov?.rot) ? ov.rot : 0;

@@ -12,13 +12,14 @@
 
 // C katlama, I(C, γ) enterpolasyonu ve 3B nokta hesabı src/light/illum.js çekirdeğindedir; bu modül eski API'yi korur.
 import { foldC, intensityC, prepareInstance, contribution, measureSpec } from './light/illum.js';
+import { t, tc } from './i18n.js';
 export { foldC };
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 /** Simetri türleri: none (yok), rot (düşey eksene göre dönel), c0 (C0–C180 düzlemi), c90 (C90–C270 düzlemi), quad (her iki düzlem) */
 export const SYMMETRY_LABELS = {
-  none: 'Simetri yok', rot: 'Düşey eksene göre dönel simetri', c0: 'C0–C180 düzlemine göre simetri', c90: 'C90–C270 düzlemine göre simetri', quad: 'C0–C180 ve C90–C270 düzlemlerine göre simetri',
+  none: t('Simetri yok'), rot: t('Düşey eksene göre dönel simetri'), c0: t('C0–C180 düzlemine göre simetri'), c90: t('C90–C270 düzlemine göre simetri'), quad: t('C0–C180 ve C90–C270 düzlemlerine göre simetri'),
 };
 const LDT_SYM = ['none', 'rot', 'c0', 'c90', 'quad'];
 
@@ -28,7 +29,7 @@ const DOMAIN = { none: [0, 360], c0: [0, 180], quad: [0, 90], c90: [-90, 90] };
 
 function toNum(s, what) {
   const v = parseFloat(String(s).trim().replace(',', '.'));
-  if (!Number.isFinite(v)) throw new Error(`${what} okunamadı ("${String(s).trim().slice(0, 30)}")`);
+  if (!Number.isFinite(v)) throw new Error(t('{what} okunamadı ("{v}")', { what, v: String(s).trim().slice(0, 30) }));
   return v;
 }
 const toInt = (s, what) => Math.round(toNum(s, what));
@@ -47,12 +48,12 @@ function buildPlanes(sym, cAngles, cd, warnings) {
   planes.sort((p, q) => p.a - q.a);
   const dom = DOMAIN[sym];
   if (dom && sym !== 'none' && planes.length > 1 && (planes[0].a > dom[0] + 1e-6 || planes[planes.length - 1].a < dom[1] - 1e-6))
-    warnings.push(`C düzlemleri simetri bölgesini tam kapsamıyor (${planes[0].a}…${planes[planes.length - 1].a}°); kapsam dışı C açılarında en yakın düzlem kullanılır`);
+    warnings.push(t('C düzlemleri simetri bölgesini tam kapsamıyor ({a0}…{a1}°); kapsam dışı C açılarında en yakın düzlem kullanılır', { a0: planes[0].a, a1: planes[planes.length - 1].a }));
   return planes;
 }
 
 function checkAscending(arr, what) {
-  for (let i = 1; i < arr.length; i++) if (!(arr[i] > arr[i - 1])) throw new Error(`${what} artan sırada değil (${arr[i - 1]} → ${arr[i]})`);
+  for (let i = 1; i < arr.length; i++) if (!(arr[i] > arr[i - 1])) throw new Error(t('{what} artan sırada değil ({a} → {b})', { what, a: arr[i - 1], b: arr[i] }));
 }
 
 /**
@@ -66,62 +67,62 @@ function checkAscending(arr, what) {
 export function parseLdt(text, name = '') {
   const lines = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
   const L = (i) => (lines[i] ?? '').trim(); // i: 0 tabanlı
-  if (lines.length < 32) throw new Error('EULUMDAT: dosya çok kısa');
+  if (lines.length < 32) throw new Error(t('EULUMDAT: dosya çok kısa'));
   const warnings = [];
-  const Ityp = toInt(L(1), 'EULUMDAT Ityp (satır 2)');
-  const Isym = toInt(L(2), 'EULUMDAT Isym (satır 3)');
-  const Mc = toInt(L(3), 'EULUMDAT Mc (satır 4)');
-  const Dc = toNum(L(4), 'EULUMDAT Dc (satır 5)');
-  const Ng = toInt(L(5), 'EULUMDAT Ng (satır 6)');
-  const Dg = toNum(L(6), 'EULUMDAT Dg (satır 7)');
-  if (!(Isym >= 0 && Isym <= 4)) throw new Error(`EULUMDAT: simetri göstergesi Isym 0–4 olmalı (dosyada ${Isym})`);
-  if (!(Mc >= 1) || !(Ng >= 2)) throw new Error(`EULUMDAT: geçersiz düzlem/açı sayısı (Mc=${Mc}, Ng=${Ng})`);
-  const LORL = toNum(L(22), 'EULUMDAT LORL (satır 23)');
-  const DFF = toNum(L(21), 'EULUMDAT DFF (satır 22)');
-  const CFLI = toNum(L(23), 'EULUMDAT çevirme katsayısı (satır 24)');
-  const nSets = toInt(L(25), 'EULUMDAT lamba seti sayısı (satır 26)');
-  if (!(nSets >= 1)) throw new Error('EULUMDAT: lamba seti yok (satır 26 ≥ 1 olmalı)');
+  const Ityp = toInt(L(1), t('EULUMDAT Ityp (satır 2)'));
+  const Isym = toInt(L(2), t('EULUMDAT Isym (satır 3)'));
+  const Mc = toInt(L(3), t('EULUMDAT Mc (satır 4)'));
+  const Dc = toNum(L(4), t('EULUMDAT Dc (satır 5)'));
+  const Ng = toInt(L(5), t('EULUMDAT Ng (satır 6)'));
+  const Dg = toNum(L(6), t('EULUMDAT Dg (satır 7)'));
+  if (!(Isym >= 0 && Isym <= 4)) throw new Error(t('EULUMDAT: simetri göstergesi Isym 0–4 olmalı (dosyada {v})', { v: Isym }));
+  if (!(Mc >= 1) || !(Ng >= 2)) throw new Error(t('EULUMDAT: geçersiz düzlem/açı sayısı (Mc={Mc}, Ng={Ng})', { Mc, Ng }));
+  const LORL = toNum(L(22), t('EULUMDAT LORL (satır 23)'));
+  const DFF = toNum(L(21), t('EULUMDAT DFF (satır 22)'));
+  const CFLI = toNum(L(23), t('EULUMDAT çevirme katsayısı (satır 24)'));
+  const nSets = toInt(L(25), t('EULUMDAT lamba seti sayısı (satır 26)'));
+  if (!(nSets >= 1)) throw new Error(t('EULUMDAT: lamba seti yok (satır 26 ≥ 1 olmalı)'));
   const sets = [];
   for (let k = 0; k < nSets; k++) {
     const b = 26 + 6 * k;
-    sets.push({ count: toInt(L(b), `EULUMDAT ${k + 1}. set lamba adedi`), type: L(b + 1), flux: toNum(L(b + 2), `EULUMDAT ${k + 1}. set lamba akısı`), color: L(b + 3), cri: L(b + 4), watt: toNum(L(b + 5) || '0', `EULUMDAT ${k + 1}. set gücü`) });
+    sets.push({ count: toInt(L(b), t('EULUMDAT {n}. set lamba adedi', { n: k + 1 })), type: L(b + 1), flux: toNum(L(b + 2), t('EULUMDAT {n}. set lamba akısı', { n: k + 1 })), color: L(b + 3), cri: L(b + 4), watt: toNum(L(b + 5) || '0', t('EULUMDAT {n}. set gücü', { n: k + 1 })) });
   }
-  if (nSets > 1) warnings.push(`${nSets} lamba seti var; 1. set (${sets[0].flux} lm) kullanıldı — gerekirse lamba akısını elle girin`);
+  if (nSets > 1) warnings.push(t('{n} lamba seti var; 1. set ({flux} lm) kullanıldı — gerekirse lamba akısını elle girin', { n: nSets, flux: sets[0].flux }));
   const tok = lines.slice(26 + 6 * nSets).join(' ').split(/\s+/).filter(Boolean);
   let mc1, mc2;
   if (Isym === 0) [mc1, mc2] = [1, Mc];
   else if (Isym === 1) [mc1, mc2] = [1, 1];
   else if (Isym === 2) [mc1, mc2] = [1, Mc / 2 + 1];
   else if (Isym === 3) { mc1 = (3 * Mc) / 4 + 1; mc2 = mc1 + Mc / 2; } else [mc1, mc2] = [1, Mc / 4 + 1];
-  if (!Number.isInteger(mc1) || !Number.isInteger(mc2)) throw new Error(`EULUMDAT: Isym=${Isym} için Mc=${Mc} uygun değil (Mc ${Isym === 2 ? 2 : 4}'e bölünebilmeli)`);
+  if (!Number.isInteger(mc1) || !Number.isInteger(mc2)) throw new Error(t('EULUMDAT: Isym={Isym} için Mc={Mc} uygun değil (Mc {d}\'e bölünebilmeli)', { Isym, Mc, d: Isym === 2 ? 2 : 4 }));
   const nPlanes = mc2 - mc1 + 1;
   const need = 10 + Mc + Ng + nPlanes * Ng;
-  if (tok.length < need) throw new Error(`EULUMDAT: sayısal veri eksik (${need} değer gerekli, ${tok.length} bulundu)`);
+  if (tok.length < need) throw new Error(t('EULUMDAT: sayısal veri eksik ({need} değer gerekli, {n} bulundu)', { need, n: tok.length }));
   let p = 0;
-  const DR = []; for (let i = 0; i < 10; i++) DR.push(toNum(tok[p++], 'EULUMDAT doğrudan oran'));
-  const cAll = []; for (let i = 0; i < Mc; i++) cAll.push(toNum(tok[p++], 'EULUMDAT C açısı'));
-  const gAngles = []; for (let i = 0; i < Ng; i++) gAngles.push(toNum(tok[p++], 'EULUMDAT γ açısı'));
-  checkAscending(gAngles, 'EULUMDAT γ açıları');
-  if (Mc > 1) checkAscending(cAll, 'EULUMDAT C açıları');
+  const DR = []; for (let i = 0; i < 10; i++) DR.push(toNum(tok[p++], t('EULUMDAT doğrudan oran')));
+  const cAll = []; for (let i = 0; i < Mc; i++) cAll.push(toNum(tok[p++], t('EULUMDAT C açısı')));
+  const gAngles = []; for (let i = 0; i < Ng; i++) gAngles.push(toNum(tok[p++], t('EULUMDAT γ açısı')));
+  checkAscending(gAngles, t('EULUMDAT γ açıları'));
+  if (Mc > 1) checkAscending(cAll, t('EULUMDAT C açıları'));
   const Φ = sets[0].flux;
-  if (!(Φ > 0)) throw new Error('EULUMDAT: 1. set lamba akısı pozitif olmalı');
+  if (!(Φ > 0)) throw new Error(t('EULUMDAT: 1. set lamba akısı pozitif olmalı'));
   const k = (Φ / 1000) * (CFLI > 0 ? CFLI : 1);
-  if (!(CFLI > 0)) warnings.push('Çevirme katsayısı (satır 24) geçersiz; 1 alındı');
+  if (!(CFLI > 0)) warnings.push(t('Çevirme katsayısı (satır 24) geçersiz; 1 alındı'));
   const cAngles = [], cd = [], rel = [];
   for (let j = mc1; j <= mc2; j++) {
     cAngles.push(cAll[(j - 1) % Mc]);
     const row = [];
-    for (let i = 0; i < Ng; i++) row.push(toNum(tok[p++], 'EULUMDAT ışık şiddeti'));
+    for (let i = 0; i < Ng; i++) row.push(toNum(tok[p++], t('EULUMDAT ışık şiddeti')));
     rel.push(row); cd.push(row.map((v) => v * k));
   }
-  if (tok.length > need) warnings.push(`Dosya sonunda ${tok.length - need} fazla değer yok sayıldı`);
+  if (tok.length > need) warnings.push(t('Dosya sonunda {n} fazla değer yok sayıldı', { n: tok.length - need }));
   const sym = LDT_SYM[Isym];
   return finish({
     format: 'EULUMDAT', fileName: name, sym, gAngles, planes: buildPlanes(sym, cAngles, cd, warnings),
     phiLamp: Φ, absolute: false, warnings,
     info: {
       company: L(0), lumName: L(8), lumNo: L(9), date: L(11), Ityp, Isym, Mc, Dc, Ng, Dg, DFF, LORL, CFLI, sets, DR,
-      dims: { length: toNum(L(12) || '0', 'boy'), width: toNum(L(13) || '0', 'en'), height: toNum(L(14) || '0', 'yükseklik') },
+      dims: { length: toNum(L(12) || '0', tc('boyut', 'boy')), width: toNum(L(13) || '0', tc('boyut', 'en')), height: toNum(L(14) || '0', t('yükseklik')) },
       watt: sets[0].watt, cdPerKlm: rel,
     },
   });
@@ -155,36 +156,36 @@ export function parseIes(text, name = '') {
       else { kw[key] = kw[key] ? `${kw[key]} ${m[2]}` : m[2]; last = key; }
     }
   }
-  if (i >= lines.length) throw new Error('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)');
+  if (i >= lines.length) throw new Error(t('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)'));
   const tilt = lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim();
-  if (tilt.toUpperCase() !== 'NONE') throw new Error(`IES: yalnız TILT=NONE desteklenir (dosyada TILT=${tilt}); lamba eğim çarpanları uygulanamaz`);
+  if (tilt.toUpperCase() !== 'NONE') throw new Error(t('IES: yalnız TILT=NONE desteklenir (dosyada TILT={tilt}); lamba eğim çarpanları uygulanamaz', { tilt }));
   const tok = lines.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean);
-  if (tok.length < 13) throw new Error('IES: fotometrik veri satırları eksik');
+  if (tok.length < 13) throw new Error(t('IES: fotometrik veri satırları eksik'));
   let p = 0;
   const nx = (what) => toNum(tok[p++], `IES ${what}`);
-  const nLamps = nx('lamba adedi'), lmPerLamp = nx('lamba akısı'), mult = nx('çarpan');
-  const nV = Math.round(nx('düşey açı sayısı')), nH = Math.round(nx('yatay açı sayısı'));
+  const nLamps = nx(t('lamba adedi')), lmPerLamp = nx(t('lamba akısı')), mult = nx(t('çarpan'));
+  const nV = Math.round(nx(t('düşey açı sayısı'))), nH = Math.round(nx(t('yatay açı sayısı')));
   const ptype = Math.round(nx('fotometri tipi')), utype = Math.round(nx('birim tipi'));
-  const width = nx('en'), length = nx('boy'), height = nx('yükseklik');
-  const BF = nx('balast faktörü'), second = nx('balast-lamba faktörü / dosya üretim türü'), watts = nx('giriş gücü');
+  const width = nx(tc('boyut', 'en')), length = nx(tc('boyut', 'boy')), height = nx(t('yükseklik'));
+  const BF = nx(t('balast faktörü')), second = nx(t('balast-lamba faktörü / dosya üretim türü')), watts = nx(t('giriş gücü'));
   // sürüm yılı: başlıksız 1986, IESNA91 → 1991, IESNA:LM-63-1995/2002, IES:LM-63-2019
   const year = +(/LM-63-(\d{4})/i.exec(version)?.[1] || (/^IESNA\s*91/i.test(version) ? 1991 : 1986));
   const BLPF = year < 2002 ? second : 1;
-  if (year >= 2002 && year < 2019 && Math.abs(second - 1) > 1e-9) warnings.push(`LM-63-2002 "gelecek kullanım" alanı ${second} (1 olmalı); çarpan olarak uygulanmadı`);
-  if (ptype !== 1) throw new Error(`IES: yalnız tip C fotometri desteklenir (dosyada tip ${ptype === 2 ? 'B' : ptype === 3 ? 'A' : ptype})`);
-  if (!(nV >= 2) || !(nH >= 1)) throw new Error(`IES: geçersiz açı sayısı (düşey ${nV}, yatay ${nH})`);
+  if (year >= 2002 && year < 2019 && Math.abs(second - 1) > 1e-9) warnings.push(t('LM-63-2002 "gelecek kullanım" alanı {v} (1 olmalı); çarpan olarak uygulanmadı', { v: second }));
+  if (ptype !== 1) throw new Error(t('IES: yalnız tip C fotometri desteklenir (dosyada tip {type})', { type: ptype === 2 ? 'B' : ptype === 3 ? 'A' : ptype }));
+  if (!(nV >= 2) || !(nH >= 1)) throw new Error(t('IES: geçersiz açı sayısı (düşey {nV}, yatay {nH})', { nV, nH }));
   const need = p + nV + nH + nV * nH;
-  if (tok.length < need) throw new Error(`IES: sayısal veri eksik (${need - 13} değer gerekli, ${tok.length - 13} bulundu)`);
-  const gAngles = []; for (let k = 0; k < nV; k++) gAngles.push(nx('düşey açı'));
-  const hAngles = []; for (let k = 0; k < nH; k++) hAngles.push(nx('yatay açı'));
-  checkAscending(gAngles, 'IES düşey açılar');
-  if (nH > 1) checkAscending(hAngles, 'IES yatay açılar');
+  if (tok.length < need) throw new Error(t('IES: sayısal veri eksik ({need} değer gerekli, {n} bulundu)', { need: need - 13, n: tok.length - 13 }));
+  const gAngles = []; for (let k = 0; k < nV; k++) gAngles.push(nx(t('düşey açı')));
+  const hAngles = []; for (let k = 0; k < nH; k++) hAngles.push(nx(t('yatay açı')));
+  checkAscending(gAngles, t('IES düşey açılar'));
+  if (nH > 1) checkAscending(hAngles, t('IES yatay açılar'));
   const f = mult * (BF > 0 ? BF : 1) * (BLPF > 0 ? BLPF : 1);
-  if (!(BF > 0)) warnings.push('Balast faktörü geçersiz; 1 alındı');
-  if (!(BLPF > 0)) warnings.push('Balast-lamba fotometrik faktörü geçersiz; 1 alındı');
+  if (!(BF > 0)) warnings.push(t('Balast faktörü geçersiz; 1 alındı'));
+  if (!(BLPF > 0)) warnings.push(t('Balast-lamba fotometrik faktörü geçersiz; 1 alındı'));
   const cd = [];
-  for (let h = 0; h < nH; h++) { const row = []; for (let k = 0; k < nV; k++) row.push(nx('ışık şiddeti') * f); cd.push(row); }
-  if (tok.length > need) warnings.push(`Dosya sonunda ${tok.length - need} fazla değer yok sayıldı`);
+  for (let h = 0; h < nH; h++) { const row = []; for (let k = 0; k < nV; k++) row.push(nx(t('ışık şiddeti')) * f); cd.push(row); }
+  if (tok.length > need) warnings.push(t('Dosya sonunda {n} fazla değer yok sayıldı', { n: tok.length - need }));
   const h0 = hAngles[0], hL = hAngles[nH - 1];
   let sym;
   if (nH === 1) sym = 'rot';
@@ -192,8 +193,8 @@ export function parseIes(text, name = '') {
   else if (h0 === 0 && hL === 180) sym = 'c0';
   else if (h0 === 90 && hL === 270) sym = 'c90';
   else if (h0 === 0 && hL > 180 && hL <= 360) sym = 'none';
-  else throw new Error(`IES: desteklenmeyen yatay açı aralığı (${h0}…${hL}°)`);
-  if (sym === 'none' && hL < 360) warnings.push(`Yatay açılar ${hL}°'de bitiyor; ${hL}°–360° arası 0° düzlemiyle doğrusal kapatıldı`);
+  else throw new Error(t('IES: desteklenmeyen yatay açı aralığı ({h0}…{hL}°)', { h0, hL }));
+  if (sym === 'none' && hL < 360) warnings.push(t('Yatay açılar {h}°\'de bitiyor; {h}°–360° arası 0° düzlemiyle doğrusal kapatıldı', { h: hL }));
   const absolute = lmPerLamp < 0;
   return finish({
     format: 'IES', fileName: name, sym, gAngles, planes: buildPlanes(sym, hAngles, cd, warnings),
@@ -295,7 +296,7 @@ export function cAngleOf(lum, dx, dy) { return mod360(lum.s * (Math.atan2(dy, dx
  * @param {object} ph fotometri  @param {object} o {h [m], MF, fluxScale (Φ_kullanıcı/Φ_dosya), toM (çizim birimi → m), detail}
  */
 export function pointIlluminance(x, y, lums, ph, { h, MF = 1, fluxScale = 1, toM = 1, detail = false }) {
-  if (!(h > 0)) throw new Error('Armatür ile çalışma düzlemi arası yükseklik h > 0 olmalı');
+  if (!(h > 0)) throw new Error(t('Armatür ile çalışma düzlemi arası yükseklik h > 0 olmalı'));
   // 3B çekirdeğin özel durumu: armatürler z = h'de, eğimsiz; nokta z = 0'da, normal yukarı (illum.js)
   const scene = legacyScene(lums, ph, h, fluxScale, toM);
   const px = x * toM, py = y * toM;
@@ -347,10 +348,10 @@ function ringBox(r) {
 export function gridField(ring, spacing, { maxNodes = 400000 } = {}) {
   const [x0, y0, x1, y1] = ringBox(ring);
   const W = x1 - x0, H = y1 - y0;
-  if (!(W > 0 && H > 0)) throw new Error('Hesap alanı geçersiz (sıfır alan)');
-  if (!(spacing > 0)) throw new Error('Izgara aralığı > 0 olmalı');
+  if (!(W > 0 && H > 0)) throw new Error(t('Hesap alanı geçersiz (sıfır alan)'));
+  if (!(spacing > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   const nx = Math.max(1, Math.ceil(W / spacing - 1e-9)), ny = Math.max(1, Math.ceil(H / spacing - 1e-9));
-  if (nx * ny > maxNodes) throw new Error(`Izgara çok sık: ${nx}×${ny} nokta (en çok ${maxNodes}); aralığı büyütün`);
+  if (nx * ny > maxNodes) throw new Error(t('Izgara çok sık: {nx}×{ny} nokta (en çok {max}); aralığı büyütün', { nx, ny, max: maxNodes }));
   const sx = W / nx, sy = H / ny;
   const mask = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) mask[j * nx + i] = insideRing(x0 + sx * (i + 0.5), y0 + sy * (j + 0.5), ring) ? 1 : 0;
@@ -372,7 +373,7 @@ export function evalField(field, lums, ph, opts) {
  * @param {object} o {ring, lums, ph, h, MF, fluxScale, toM, spacing (çizim birimi)}
  */
 export function computeGrid(o) {
-  if (!o.lums?.length) throw new Error('Armatür yok');
+  if (!o.lums?.length) throw new Error(t('Armatür yok'));
   const field = evalField(gridField(o.ring, o.spacing, o), o.lums, o.ph, o);
   const pts = [];
   let mn = Infinity, mx = -Infinity, sum = 0;
@@ -383,7 +384,7 @@ export function computeGrid(o) {
     pts.push({ x: field.ox + field.sx * i, y: field.oy + field.sy * j, E });
     if (E < mn) mn = E; if (E > mx) mx = E; sum += E;
   }
-  if (!pts.length) throw new Error('Alan içinde ızgara noktası yok (aralığı küçültün)');
+  if (!pts.length) throw new Error(t('Alan içinde ızgara noktası yok (aralığı küçültün)'));
   const Eavg = sum / pts.length;
   return { field, points: pts, n: pts.length, Emin: mn, Emax: mx, Eavg, U0: Eavg > 0 ? mn / Eavg : 0, areaM2: ringArea(o.ring) * (o.toM || 1) ** 2 };
 }

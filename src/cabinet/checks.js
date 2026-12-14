@@ -10,13 +10,14 @@
 // Kapıya takılan cihazlar (ölçü aleti, buton, sinyal lambası…) kapı iç yüzünden içeri doğru d kadar uzanır.
 //
 // Standart metni gömülmez; yalnız bağıntılar ve madde numaraları. Sınırlar proje kabulüdür ("doğrulanmalı").
+import { t, numLocale } from '../i18n.js';
 
 const EPS = 1e-6;
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
 const r1 = (v) => Math.round(v * 10) / 10;
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Varsayılanlar (proje kabulü; arayüzden ve pano ayarlarından değiştirilir) */
 export const CHECK_DEFAULTS = Object.freeze({
@@ -29,10 +30,10 @@ export const CHECK_DEFAULTS = Object.freeze({
 });
 
 export const REFS = {
-  clash: 'Montaj açıklığı ve çakışma (2,5B AABB + derinlik): üretici montaj talimatı (cihaz ön/yan açıklığı); IEC 61439-1:2011 md. 8.5.4 (cihazların üretici talimatına uygun yerleştirilmesi; madde no. doğrulanmalı)',
-  fill: 'Kanal doluluğu = Σ π·d²/4 ÷ A_iç (tel güzergâhından; en dolu kesit). Sınır proje girdisidir — yaygın uygulama %40–50, DOĞRULANMALI (standart sınırı değildir)',
-  thermal: 'IEC TR 60890:2014 (IEC 61439-1:2011 md. 10.10.4.2 / 10.10.4.3 hesapla doğrulama): Δt(h) profili; cihaz çevre sıcaklığı = Ta + Δt(cihaz üst kenarı yüksekliği)',
-  pv: 'Cihaz kaybı P = n·Pv·(Ib/In)² (Pv: katalog kutup başına kayıp, In\'de — üretici verisi; yoksa IEC 60898-1 Tablo 15 üst sınırı)',
+  clash: t('Montaj açıklığı ve çakışma (2,5B AABB + derinlik): üretici montaj talimatı (cihaz ön/yan açıklığı); IEC 61439-1:2011 md. 8.5.4 (cihazların üretici talimatına uygun yerleştirilmesi; madde no. doğrulanmalı)'),
+  fill: t('Kanal doluluğu = Σ π·d²/4 ÷ A_iç (tel güzergâhından; en dolu kesit). Sınır proje girdisidir — yaygın uygulama %40–50, DOĞRULANMALI (standart sınırı değildir)'),
+  thermal: t('IEC TR 60890:2014 (IEC 61439-1:2011 md. 10.10.4.2 / 10.10.4.3 hesapla doğrulama): Δt(h) profili; cihaz çevre sıcaklığı = Ta + Δt(cihaz üst kenarı yüksekliği)'),
+  pv: t('Cihaz kaybı P = n·Pv·(Ib/In)² (Pv: katalog kutup başına kayıp, In\'de — üretici verisi; yoksa IEC 60898-1 Tablo 15 üst sınırı)'),
 };
 
 // ---------------------------------------------------------------- 2,5B model
@@ -57,7 +58,7 @@ export function modelFromAnalysis(A, o = {}) {
   const ducts = (A?.layout?.ducts || []).map((d) => ({ id: d.id, orient: d.orient, x: d.x, y: d.y, w: d.w, h: d.h, depth: pos(d.duct?.h) ?? 60 }));
   const doorList = o.door ?? A?.cab?.door ?? [];
   const door = (Array.isArray(doorList) ? doorList : []).map((x, i) => ({
-    key: x.key || `k:${i}`, tag: x.tag || `-P${i + 1}`, label: x.name || 'Kapı cihazı',
+    key: x.key || `k:${i}`, tag: x.tag || `-P${i + 1}`, label: x.name || t('Kapı cihazı'),
     // ön görünüş → plaka koordinatı
     x: num(x.x, 0) - num(plate.x0, 0), y: num(x.y, 0) - num(plate.y0, 0), w: pos(x.W) ?? 48, h: pos(x.H) ?? 48, d: pos(x.D) ?? 60,
     fx: num(x.x, 0), fy: num(x.y, 0),
@@ -93,14 +94,14 @@ export function collisions25d(M) {
     const [, z1] = zSpan(p, M.railH);
     const need = Math.max(num(M.doorGap, 0), num(p.clearance?.f, 0));
     if (z1 > zDoor + EPS) {
-      add('PANO.CAKISMA', 'KAPI', p.key, null, `${p.tag}: cihaz önü kapı iç yüzünü ${fmt(z1 - zDoor, 1)} mm aşıyor — kapı kapanmaz (cihaz önü ${fmt(z1, 1)} mm, kapı ${fmt(zDoor, 1)} mm, plakadan)`, { front: r1(z1), door: r1(zDoor), need: r1(need), over: r1(z1 - zDoor) });
+      add('PANO.CAKISMA', 'KAPI', p.key, null, t('{tag}: cihaz önü kapı iç yüzünü {over} mm aşıyor — kapı kapanmaz (cihaz önü {front} mm, kapı {door} mm, plakadan)', { tag: p.tag, over: fmt(z1 - zDoor, 1), front: fmt(z1, 1), door: fmt(zDoor, 1) }), { front: r1(z1), door: r1(zDoor), need: r1(need), over: r1(z1 - zDoor) });
     } else if (z1 + need > zDoor + EPS) {
-      add('PANO.CAKISMA', 'KAPI', p.key, null, `${p.tag}: kapı arkası derinliği yetersiz — cihaz önü ile kapı arası ${fmt(zDoor - z1, 1)} mm < gereken ${fmt(need, 1)} mm`, { front: r1(z1), door: r1(zDoor), need: r1(need), over: r1(z1 + need - zDoor) });
+      add('PANO.CAKISMA', 'KAPI', p.key, null, t('{tag}: kapı arkası derinliği yetersiz — cihaz önü ile kapı arası {gap} mm < gereken {need} mm', { tag: p.tag, gap: fmt(zDoor - z1, 1), need: fmt(need, 1) }), { front: r1(z1), door: r1(zDoor), need: r1(need), over: r1(z1 + need - zDoor) });
     }
   }
   // (2) kanal ↔ kapı
   for (const d of M.ducts) {
-    if (d.depth > zDoor + EPS) add('PANO.CAKISMA', 'KAPIKANAL', d.id, null, `Kanal ${d.id}: kanal yüksekliği ${fmt(d.depth, 0)} mm kapı iç yüzüne (${fmt(zDoor, 1)} mm) sığmıyor`, { depth: d.depth, door: r1(zDoor) });
+    if (d.depth > zDoor + EPS) add('PANO.CAKISMA', 'KAPIKANAL', d.id, null, t('Kanal {id}: kanal yüksekliği {depth} mm kapı iç yüzüne ({zDoor} mm) sığmıyor', { id: d.id, depth: fmt(d.depth, 0), zDoor: fmt(zDoor, 1) }), { depth: d.depth, door: r1(zDoor) });
   }
   // (3) kapı cihazları: x'e göre süpürme (kapı cihazı sayısı az; plaka nesneleri sıralı listede ikili arama yerine doğrusal tarama)
   const others = [
@@ -110,15 +111,15 @@ export function collisions25d(M) {
   for (const k of M.door) {
     const zBack = zDoor - k.d;
     if (k.fx < -0.01 || k.fy < -0.01 || k.fx + k.w > M.enc.W + 0.01 || k.fy + k.h > M.enc.H + 0.01) {
-      add('PANO.CAKISMA', 'KAPIDISI', k.key, null, `${k.tag}: kapı cihazı muhafaza ön yüzü dışına taşıyor`, { x: k.fx, y: k.fy });
+      add('PANO.CAKISMA', 'KAPIDISI', k.key, null, t('{tag}: kapı cihazı muhafaza ön yüzü dışına taşıyor', { tag: k.tag }), { x: k.fx, y: k.fy });
     }
-    if (zBack < -EPS) add('PANO.CAKISMA', 'KAPICIHAZ', k.key, null, `${k.tag}: kapı cihazı derinliği ${fmt(k.d, 0)} mm muhafaza derinliğini aşıyor`, { back: r1(zBack) });
+    if (zBack < -EPS) add('PANO.CAKISMA', 'KAPICIHAZ', k.key, null, t('{tag}: kapı cihazı derinliği {d} mm muhafaza derinliğini aşıyor', { tag: k.tag, d: fmt(k.d, 0) }), { back: r1(zBack) });
     for (const o of others) {
       if (o.r.x > k.x + k.w) break;
       if (!planOverlap(k, o.r)) continue;
       const gap = zBack - o.z1;
-      if (gap < -EPS) add('PANO.CAKISMA', 'KAPICIHAZ', k.key, o.id, `${k.tag} (kapı) ile ${o.tag} çakışıyor: derinlikte ${fmt(-gap, 1)} mm örtüşme`, { gap: r1(gap) });
-      else if (o.kind === 'cihaz' && gap < num(M.doorDevGap, 0) - EPS) add('PANO.ACIKLIK', 'KAPICIHAZ', k.key, o.id, `${k.tag} (kapı) / ${o.tag}: arada ${fmt(gap, 1)} mm < ${fmt(M.doorDevGap, 0)} mm`, { gap: r1(gap) });
+      if (gap < -EPS) add('PANO.CAKISMA', 'KAPICIHAZ', k.key, o.id, t('{tag} (kapı) ile {tag2} çakışıyor: derinlikte {gap} mm örtüşme', { tag: k.tag, tag2: o.tag, gap: fmt(-gap, 1) }), { gap: r1(gap) });
+      else if (o.kind === 'cihaz' && gap < num(M.doorDevGap, 0) - EPS) add('PANO.ACIKLIK', 'KAPICIHAZ', k.key, o.id, t('{tag} (kapı) / {tag2}: arada {gap} mm < {doorDevGap} mm', { tag: k.tag, tag2: o.tag, gap: fmt(gap, 1), doorDevGap: fmt(M.doorDevGap, 0) }), { gap: r1(gap) });
     }
   }
   return out;
@@ -219,8 +220,8 @@ export function recordFixedLoss(rec, poles = 1) {
   if (!L) return null;
   if (isFinite(+L.P_W) && L.P_W !== null && L.P_W !== '') return { P: Math.max(0, +L.P_W), basis: 'P_W' };
   const pv = Array.isArray(L.table) && L.table.length ? null : L.Pv_W_per_pole_at_In;
-  if (pv != null && isFinite(+pv)) return { P: Math.max(1, poles) * Math.max(0, +pv), basis: 'n·Pv (In\'de)' };
-  if (Array.isArray(L.table) && L.table.length) { const t = [...L.table].sort((a, b) => b[0] - a[0]); return { P: Math.max(1, poles) * Math.max(0, +t[0][1]), basis: 'n·Pv (tablo üst)' }; }
+  if (pv != null && isFinite(+pv)) return { P: Math.max(1, poles) * Math.max(0, +pv), basis: t('n·Pv (In\'de)') };
+  if (Array.isArray(L.table) && L.table.length) { const tb = [...L.table].sort((a, b) => b[0] - a[0]); return { P: Math.max(1, poles) * Math.max(0, +tb[0][1]), basis: t('n·Pv (tablo üst)') }; }
   return null;
 }
 

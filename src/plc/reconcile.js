@@ -17,19 +17,20 @@ import { readWorkbook, parseCsv } from '../xlsx.js';
 import { newUid, validUid } from '../uid.js';
 import { scanPages, parseMarker, validField, channelValues, normalizeState } from './pages.js';
 import { pageHash } from '../schemgen.js';
+import { t } from '../i18n.js';
 
 /** Karşılaştırılan alanlar: model alanı → tablo başlıkları (küçük harf, Türkçe / İngilizce) */
 export const FIELDS = {
-  symbol: { label: 'Sembol', heads: ['sembol', 'symbol', 'tag', 'name'] },
-  address: { label: 'Adres', heads: ['adres', 'address'] },
-  dataType: { label: 'Veri tipi', heads: ['veri tipi', 'datatype', 'data type', 'type', 'tip'] },
-  comment: { label: 'Açıklama', heads: ['açıklama', 'aciklama', 'comment', 'description'] },
-  commentEn: { label: 'Açıklama (EN)', heads: ['açıklama (en)', 'aciklama (en)', 'comment (en)', 'description (en)'] },
-  device: { label: 'Cihaz (DT)', heads: ['cihaz (dt)', 'cihaz', 'device', 'dt'] },
-  terminal: { label: 'Klemens', heads: ['klemens', 'terminal'] },
-  core: { label: 'Damar', heads: ['damar', 'core', 'wire'] },
-  spare: { label: 'Yedek', heads: ['yedek', 'spare', 'reserve'] },
-  sigType: { label: 'Sinyal', heads: ['sinyal', 'sinyal türü', 'sinyal turu', 'signal', 'signal type', 'sigtype'] },
+  symbol: { label: t('Sembol'), heads: ['sembol', 'symbol', 'tag', 'name'] },
+  address: { label: t('Adres'), heads: ['adres', 'address'] },
+  dataType: { label: t('Veri tipi'), heads: ['veri tipi', 'datatype', 'data type', 'type', 'tip'] },
+  comment: { label: t('Açıklama'), heads: ['açıklama', 'aciklama', 'comment', 'description'] },
+  commentEn: { label: t('Açıklama (EN)'), heads: ['açıklama (en)', 'aciklama (en)', 'comment (en)', 'description (en)'] },
+  device: { label: t('Cihaz (DT)'), heads: ['cihaz (dt)', 'cihaz', 'device', 'dt'] },
+  terminal: { label: t('Klemens'), heads: ['klemens', 'terminal'] },
+  core: { label: t('Damar'), heads: ['damar', 'core', 'wire'] },
+  spare: { label: t('Yedek'), heads: ['yedek', 'spare', 'reserve'] },
+  sigType: { label: t('Sinyal'), heads: ['sinyal', 'sinyal türü', 'sinyal turu', 'signal', 'signal type', 'sigtype'] },
 };
 export const ID_HEADS = ['kimlik', 'uid', 'id', 'kimlik (uid)'];
 /** Kimliksiz boş kanalın anahtarı */
@@ -61,13 +62,14 @@ export function readSheet(src) {
   else sheets = readWorkbook(src).sheets;
   const headOf = (s) => (s.rows[0] || []).map((h) => norm(cell(h)));
   const idx = (head, names) => head.findIndex((h) => names.includes(h));
+  // Sayfa adı tOut('Atama listesi') ile çıktı diline çevrilir; Türkçe değilse Kimlik/Adres başlığına düşülür (bkz. tests/plcpages.test.js)
   const pick = sheets.find((s) => norm(s.name) === 'atama listesi') || sheets.find((s) => { const h = headOf(s); return idx(h, ID_HEADS) >= 0 || idx(h, FIELDS.address.heads) >= 0; }) || sheets[0];
-  if (!pick) throw new Error('Tablo boş');
+  if (!pick) throw new Error(t('Tablo boş'));
   const head = headOf(pick);
   const cols = {};
   for (const [k, f] of Object.entries(FIELDS)) { const i = idx(head, f.heads); if (i >= 0) cols[k] = i; }
   const idCol = idx(head, ID_HEADS);
-  if (idCol < 0 && cols.address == null) throw new Error('Tabloda "Kimlik" ya da "Adres" sütunu yok');
+  if (idCol < 0 && cols.address == null) throw new Error(t('Tabloda "Kimlik" ya da "Adres" sütunu yok'));
   const rows = [];
   (pick.rows || []).slice(1).forEach((r, i) => { const cells = (r || []).map(cell); if (cells.some((c) => c !== '')) rows.push({ line: i + 2, cells }); });
   return { sheet: pick.name, head, cols, idCol, rows };
@@ -101,16 +103,16 @@ export function diffSheet(m, table, o = {}) {
     const id = table.idCol >= 0 ? cells[table.idCol] || '' : '';
     let r = id ? byId.get(id) : null;
     if (!r && id) {
-      if (validUid(id) || parseChannelId(id)) { unknown.push({ line, id }); warnings.push(`Satır ${line}: "${id}" kimlikli kanal modelde yok (kart silinmiş ya da başka projenin listesi)`); continue; }
+      if (validUid(id) || parseChannelId(id)) { unknown.push({ line, id }); warnings.push(t('Satır {line}: "{id}" kimlikli kanal modelde yok (kart silinmiş ya da başka projenin listesi)', { line, id })); continue; }
     }
     if (!r) {
       const a = String(get('address') ?? '').trim().toUpperCase();
       r = a ? byAddr.get(a) : null;
-      if (!r) { if (a || id) { unknown.push({ line, id: id || a }); warnings.push(`Satır ${line}: ${a ? `"${a}" adresli` : 'kimliksiz'} kanal bulunamadı`); } continue; }
+      if (!r) { if (a || id) { unknown.push({ line, id: id || a }); warnings.push(a ? t('Satır {line}: "{a}" adresli kanal bulunamadı', { line, a }) : t('Satır {line}: kimliksiz kanal bulunamadı', { line })); } continue; }
       byAddress++;
     }
     const key = r.key;
-    if (seen.has(key)) { warnings.push(`Satır ${line}: ${cardLabel(m, r.card)} kanal ${r.ch} tabloda birden çok kez geçiyor — ilk satır kullanıldı`); continue; }
+    if (seen.has(key)) { warnings.push(t('Satır {line}: {m} kanal {ch} tabloda birden çok kez geçiyor — ilk satır kullanıldı', { line, m: cardLabel(m, r.card), ch: r.ch })); continue; }
     seen.add(key);
     matched++;
     const fields = {};
@@ -125,9 +127,9 @@ export function diffSheet(m, table, o = {}) {
     if (sp !== undefined && truthy(sp) !== !!r.spare) fields.spare = [!!r.spare, truthy(sp)];
     const dt = get('dataType');
     if (dt !== undefined) {
-      const t = dt.toUpperCase();
-      if (t && t !== r.dataType) { if (DATA_TYPES[t]) fields.dataType = [r.dataTypeSet ? r.dataType : '', t]; else warnings.push(`Satır ${line}: "${dt}" bilinen bir veri tipi değil — atlandı`); }
-      else if (!t && r.dataTypeSet) fields.dataType = [r.dataType, ''];
+      const ty = dt.toUpperCase();
+      if (ty && ty !== r.dataType) { if (DATA_TYPES[ty]) fields.dataType = [r.dataTypeSet ? r.dataType : '', ty]; else warnings.push(t('Satır {line}: "{dt}" bilinen bir veri tipi değil — atlandı', { line, dt })); }
+      else if (!ty && r.dataTypeSet) fields.dataType = [r.dataType, ''];
     }
     // sinyal türü: tabloda kanalın etkin değeri (nokta, yoksa kart) yazılır; kartınkine eşitse nokta kartı izler (boş)
     const sg = get('sigType');
@@ -135,12 +137,12 @@ export function diffSheet(m, table, o = {}) {
       const raw = sg.trim();
       const cur = r.point?.sigType || '';
       if (raw && raw.toLowerCase() !== String(r.sigType || '').toLowerCase()) {
-        const t = Object.keys(SIG_TYPES).find((k) => k.toLowerCase() === raw.toLowerCase());
-        if (!t) warnings.push(`Satır ${line}: "${raw}" bilinen bir sinyal türü değil (${Object.keys(SIG_TYPES).join(', ')}) — atlandı`);
+        const st = Object.keys(SIG_TYPES).find((k) => k.toLowerCase() === raw.toLowerCase());
+        if (!st) warnings.push(t('Satır {line}: "{raw}" bilinen bir sinyal türü değil ({SIG_TYPES}) — atlandı', { line, raw, SIG_TYPES: Object.keys(SIG_TYPES).join(', ') }));
         else {
-          const want = t === r.card.sigType ? '' : t;
+          const want = st === r.card.sigType ? '' : st;
           if (want !== cur) fields.sigType = [cur, want];
-          if (r.card.sigType && SIG_TYPES[t] !== SIG_TYPES[r.card.sigType]) warnings.push(`Satır ${line}: ${t} sinyali ${r.card.sigType} kartına uymuyor (PLC denetimi uyarır)`);
+          if (r.card.sigType && SIG_TYPES[st] !== SIG_TYPES[r.card.sigType]) warnings.push(t('Satır {line}: {sig} sinyali {sigType} kartına uymuyor (PLC denetimi uyarır)', { line, sig: st, sigType: r.card.sigType }));
         }
       } else if (!raw && cur) fields.sigType = [cur, ''];
     }
@@ -151,10 +153,10 @@ export function diffSheet(m, table, o = {}) {
       if (a && a.toUpperCase() !== String(r.address || '').toUpperCase()) {
         if (a.toUpperCase() === String(r.autoAddress || '').toUpperCase()) fields.addr = [curManual, ''];
         else if (parseAddress(a)) fields.addr = [curManual, a];
-        else warnings.push(`Satır ${line}: "${a}" geçerli bir doğrudan adres değil (IEC 61131-3 6.5.5) — atlandı`);
+        else warnings.push(t('Satır {line}: "{a}" geçerli bir doğrudan adres değil (IEC 61131-3 6.5.5) — atlandı', { line, a }));
       } else if (!a && curManual) fields.addr = [curManual, ''];
     }
-    if (fields.symbol && fields.symbol[1] && identProblem(fields.symbol[1])) warnings.push(`Satır ${line}: "${fields.symbol[1]}" geçerli tanımlayıcı değil (${identProblem(fields.symbol[1])})`);
+    if (fields.symbol && fields.symbol[1] && identProblem(fields.symbol[1])) warnings.push(t('Satır {line}: "{symbol}" geçerli tanımlayıcı değil ({symbol2})', { line, symbol: fields.symbol[1], symbol2: identProblem(fields.symbol[1]) }));
     if (!Object.keys(fields).length) continue;
     // ortaya çıkacak noktanın boş olup olmadığı → işlem türü
     const base = r.point ? { ...r.point } : { symbol: '', comment: '', commentEn: '', device: '', fnUid: '', terminal: '', core: '', spare: false, addr: '', dataType: '', sigType: '', current: null, dir: null };
@@ -191,7 +193,7 @@ const blankPoint = (card, ch) => ({ uid: newUid(), card, ch, dir: null, symbol: 
  */
 export function applyPlcOps(m, ops, opts = {}) {
   const errors = [];
-  if (!Array.isArray(ops)) return { ok: false, errors: [{ index: -1, message: 'ops bir dizi olmalı' }] };
+  if (!Array.isArray(ops)) return { ok: false, errors: [{ index: -1, message: t('ops bir dizi olmalı') }] };
   const n = cloneModel(m);
   const byUid = new Map(n.points.map((p) => [p.uid, p]));
   const at = new Map(n.points.map((p) => [`${p.card}|${p.ch}`, p]));
@@ -199,17 +201,17 @@ export function applyPlcOps(m, ops, opts = {}) {
   const inverse = [];
   const count = (patch) => { for (const k of Object.keys(patch)) summary.fields[k] = (summary.fields[k] || 0) + 1; };
   const checkPatch = (patch) => {
-    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('patch bir nesne olmalı');
-    for (const k of Object.keys(patch)) if (!PATCH_KEYS.has(k)) throw new Error(`Bilinmeyen alan: ${k}`);
-    if (patch.dataType && !DATA_TYPES[String(patch.dataType).toUpperCase()]) throw new Error(`Geçersiz veri tipi: ${patch.dataType}`);
-    if (patch.addr && !parseAddress(patch.addr)) throw new Error(`Geçersiz adres: ${patch.addr}`);
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error(t('patch bir nesne olmalı'));
+    for (const k of Object.keys(patch)) if (!PATCH_KEYS.has(k)) throw new Error(t('Bilinmeyen alan: {k}', { k }));
+    if (patch.dataType && !DATA_TYPES[String(patch.dataType).toUpperCase()]) throw new Error(t('Geçersiz veri tipi: {dataType}', { dataType: patch.dataType }));
+    if (patch.addr && !parseAddress(patch.addr)) throw new Error(t('Geçersiz adres: {addr}', { addr: patch.addr }));
   };
   ops.forEach((o, i) => {
     try {
-      if (!o || typeof o !== 'object') throw new Error('işlem bir nesne olmalı');
+      if (!o || typeof o !== 'object') throw new Error(t('işlem bir nesne olmalı'));
       if (o.op === 'mod') {
         const p = byUid.get(o.uid);
-        if (!p) throw new Error(`Nokta bulunamadı: ${o.uid}`);
+        if (!p) throw new Error(t('Nokta bulunamadı: {uid}', { uid: o.uid }));
         checkPatch(o.patch);
         const back = {};
         for (const k of Object.keys(o.patch)) back[k] = p[k];
@@ -218,25 +220,25 @@ export function applyPlcOps(m, ops, opts = {}) {
         summary.modified++; count(o.patch);
       } else if (o.op === 'add') {
         const c = cardByUid(n, o.card);
-        if (!c || !CARD_KINDS[c.kind].io) throw new Error(`G/Ç kartı bulunamadı: ${o.card}`);
+        if (!c || !CARD_KINDS[c.kind].io) throw new Error(t('G/Ç kartı bulunamadı: {card}', { card: o.card }));
         const ch = o.ch;
-        if (!Number.isInteger(ch) || ch < 0 || ch >= c.channels) throw new Error(`Kanal kart dışında: ${ch}`);
+        if (!Number.isInteger(ch) || ch < 0 || ch >= c.channels) throw new Error(t('Kanal kart dışında: {ch}', { ch }));
         if (at.has(`${c.uid}|${ch}`)) throw new Error(`Kanal dolu: ${cardLabel(n, c)} k${ch}`);
         checkPatch(o.patch);
-        if (o.uid != null && (!validUid(o.uid) || byUid.has(o.uid))) throw new Error(`Geçersiz ya da kullanılan UID: ${o.uid}`);
+        if (o.uid != null && (!validUid(o.uid) || byUid.has(o.uid))) throw new Error(t('Geçersiz ya da kullanılan UID: {uid}', { uid: o.uid }));
         const p = { ...blankPoint(c.uid, ch), ...(o.uid ? { uid: o.uid } : {}), ...o.patch };
         n.points.push(p); byUid.set(p.uid, p); at.set(`${c.uid}|${ch}`, p);
         inverse.unshift({ op: 'del', uid: p.uid });
         summary.added++; count(o.patch);
       } else if (o.op === 'del') {
         const p = byUid.get(o.uid);
-        if (!p) throw new Error(`Nokta bulunamadı: ${o.uid}`);
+        if (!p) throw new Error(t('Nokta bulunamadı: {uid}', { uid: o.uid }));
         n.points = n.points.filter((x) => x !== p);
         byUid.delete(p.uid); at.delete(`${p.card}|${p.ch}`);
         const { uid, card, ch, ...rest } = p;
         inverse.unshift({ op: 'add', uid, card, ch, patch: Object.fromEntries(Object.entries(rest).filter(([k]) => PATCH_KEYS.has(k))) });
         summary.deleted++;
-      } else throw new Error(`Bilinmeyen işlem: ${o.op}`);
+      } else throw new Error(t('Bilinmeyen işlem: {op}', { op: o.op }));
     } catch (err) { errors.push({ index: i, op: o?.op ?? null, message: err.message }); }
   });
   if (errors.length) return { ok: false, dryRun: !!opts.dryRun, errors, summary, inverse: [] };
@@ -251,7 +253,7 @@ export function applyPlcOps(m, ops, opts = {}) {
 /** Özet metni: "3 değişiklik (2 sembol, 1 açıklama) · 1 yeni · 0 silinen" */
 export function describeSummary(s) {
   const f = Object.entries(s.fields || {}).map(([k, v]) => `${v} ${(FIELDS[k] || { label: k === 'addr' ? 'adres' : k }).label.toLocaleLowerCase('tr')}`).join(', ');
-  return `${s.modified} değişen${f ? ` (${f})` : ''} · ${s.added} yeni · ${s.deleted} boşaltılan kanal`;
+  return t('{modified} değişen{f} · {added} yeni · {deleted} boşaltılan kanal', { modified: s.modified, f: f ? ` (${f})` : '', added: s.added, deleted: s.deleted });
 }
 
 // ---------------------------------------------------------------- üretilmiş sayfa metinleri

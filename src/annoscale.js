@@ -19,6 +19,7 @@ import { scaleListOf, resolveScale, scaleN, findByN, sanitizeList } from './scal
 import { isNativeML, layoutMLeader } from './mleader.js';
 import { unitToMeter } from './calc.js';
 import { tess, primsBBox, I } from './geometry.js';
+import { t } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const okN = (v) => Number.isFinite(v) && v > 0;
@@ -306,7 +307,7 @@ export function setCannoscale(doc, name, { auto, label } = {}) {
   const restore = (v) => () => { const R = cfgRef(doc); R.cur = v.cur; for (const key of ['n', 'nFor']) { if (v[key] === undefined) delete R[key]; else R[key] = v[key]; } };
   setCurRaw(doc, nm, plan.N);
   const now = { cur: nm, n: plan.N, nFor: nm };
-  if (typeof doc.commit === 'function') doc.commit(label || `Ek açıklama ölçeği: ${nm}`, plan.changes, { undo: restore(old), redo: restore(now), anno: true });
+  if (typeof doc.commit === 'function') doc.commit(label || t('Ek açıklama ölçeği: {nm}', { nm }), plan.changes, { undo: restore(old), redo: restore(now), anno: true });
   else { doc.dirty = true; doc.emit?.('change'); }
   return { name: nm, N: plan.N, count: plan.changes.length };
 }

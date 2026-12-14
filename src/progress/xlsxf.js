@@ -8,6 +8,7 @@
 // SUMPRODUCT, ABS, MIN, MAX) değerlendirip önbellek değerleriyle karşılaştırır (testlerde ve dışa aktarım öncesi öz denetim).
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { xmlEscape, colName, cellRef, sheetName, LIMITS } from '../xlsx.js';
+import { t, tOut } from '../i18n.js';
 
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -67,7 +68,7 @@ const STYLES = `<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00"/
  */
 export function writeXlsxF(sheets, meta = {}) {
   const list = (Array.isArray(sheets) ? sheets : [sheets]).filter(Boolean);
-  if (!list.length) list.push({ name: 'Sayfa', rows: [] });
+  if (!list.length) list.push({ name: tOut('Sayfa'), rows: [] });
   const taken = new Set();
   const names = list.map((s) => sheetName(s.name, taken));
   const sst = [], sstIndex = new Map();
@@ -150,7 +151,7 @@ export function checkFormulas(sheets, o = {}) {
     const v = raw(sheet, r, c);
     let out;
     if (v && typeof v === 'object' && v.f) {
-      if (busy.has(k)) throw new Error(`Döngüsel başvuru: ${sheet}!${cellRef(r, c)}`);
+      if (busy.has(k)) throw new Error(t('Döngüsel başvuru: {sheet}!{r}', { sheet, r: cellRef(r, c) }));
       busy.add(k);
       try { out = evalF(String(v.f).replace(/^=/, ''), sheet); } finally { busy.delete(k); }
     } else if (v && typeof v === 'object') out = isNum(v.v) ? v.v : 0;
@@ -173,11 +174,11 @@ export function checkFormulas(sheets, o = {}) {
       const a = { sh, r: +m[2] - 1, c: colIdx(m[1]) };
       if (src[i] === ':') {
         const m2 = /^:\$?([A-Za-z]{1,3})\$?(\d+)/.exec(src.slice(i));
-        if (!m2) throw new Error('Bozuk aralık');
+        if (!m2) throw new Error(t('Bozuk aralık'));
         i += m2[0].length;
         return { range: true, sh, r1: Math.min(a.r, +m2[2] - 1), r2: Math.max(a.r, +m2[2] - 1), c1: Math.min(a.c, colIdx(m2[1])), c2: Math.max(a.c, colIdx(m2[1])) };
       }
-      if (!book.has(sh)) throw new Error(`Sayfa yok: ${sh}`);
+      if (!book.has(sh)) throw new Error(t('Sayfa yok: {sh}', { sh }));
       return a;
     };
     const vals = (x) => {
@@ -213,12 +214,12 @@ export function checkFormulas(sheets, o = {}) {
           case 'MIN': return Math.min(...flat());
           case 'MAX': return Math.max(...flat());
           case 'SUMPRODUCT': { const xs = a.map(vals); return xs[0].reduce((s, _, k) => s + xs.reduce((p, x) => p * (x[k] ?? 0), 1), 0); }
-          default: throw new Error(`Desteklenmeyen işlev: ${mf[1]}`);
+          default: throw new Error(t('Desteklenmeyen işlev: {mf}', { mf: mf[1] }));
         }
       }
       const r = ref();
-      if (!r) throw new Error(`Çözülemeyen: ${src.slice(i, i + 12)}`);
-      if (r.range) throw new Error('Aralık yalnız işlev bağımsız değişkeni olabilir');
+      if (!r) throw new Error(t('Çözülemeyen: {src}', { src: src.slice(i, i + 12) }));
+      if (r.range) throw new Error(t('Aralık yalnız işlev bağımsız değişkeni olabilir'));
       return value(r.sh, r.r, r.c);
     };
     const unary = () => { const ch = peek(); if (ch === '-') { i++; return -unary(); } if (ch === '+') { i++; return unary(); } return primary(); };

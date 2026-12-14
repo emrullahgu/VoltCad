@@ -25,16 +25,17 @@ import { projectBusways } from './busway.js';
 import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
 /** Sihirbaz adımları */
 export const WIZ_STEPS = Object.freeze([
-  { key: 'source', label: 'Kaynak' },
-  { key: 'main', label: 'Ana pano' },
-  { key: 'feeders', label: 'Beslemeler' },
+  { key: 'source', label: t('Kaynak') },
+  { key: 'main', label: t('Ana pano') },
+  { key: 'feeders', label: t('Beslemeler') },
   { key: 'dimension', label: 'BOYUTLANDIR' },
-  { key: 'report', label: 'Rapor' },
+  { key: 'report', label: t('Rapor') },
 ]);
 export const WIZ_STEP_KEYS = WIZ_STEPS.map((s) => s.key);
 /** Sihirbazda seçilebilen kaynak türleri (asıl besleme) ve yedek kaynak türleri */
@@ -65,7 +66,7 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {
@@ -166,11 +167,11 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   const dupCheck = (p) => {
     const seen = new Set(), dup = new Set();
     for (const c of p.circuits) { if (seen.has(c.no)) dup.add(c.no); seen.add(c.no); }
-    if (dup.size) issue('dupCircuit', 'error', `${p.name}: devre numarası birden çok kullanılmış (${[...dup].join(', ')}) — numaralar pano içinde benzersiz olmalı`);
+    if (dup.size) issue('dupCircuit', 'error', t('{name}: devre numarası birden çok kullanılmış ({v1}) — numaralar pano içinde benzersiz olmalı', { name: p.name, v1: [...dup].join(', ') }));
   };
   if (step >= 1) dupCheck(W.main);
   if (step >= 2) for (const f of W.feeders) dupCheck(f);
-  if (s.kind === 'grid' && s.SkQmax == null) issue('noSkQ', 'warn', 'AG bağlantı noktası: S"kQ max girilmedi — kısa devre hesabı sonsuz güçlü şebeke kabul eder (I"k üst sınır); dağıtım şirketinin bildirdiği değeri girin');
+  if (s.kind === 'grid' && s.SkQmax == null) issue('noSkQ', 'warn', t('AG bağlantı noktası: S"kQ max girilmedi — kısa devre hesabı sonsuz güçlü şebeke kabul eder (I"k üst sınır); dağıtım şirketinin bildirdiği değeri girin'));
   const list = [mkPanel(W.main, null, step >= 1)];
   const names = new Set([W.main.name]);
   if (step >= 2) {
@@ -179,11 +180,11 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
     let guard = 0;
     while (pending.length && guard++ < 1000) {
       const i = pending.findIndex((f) => !f.parent || names.has(f.parent) || !W.feeders.some((g) => g.name === f.parent));
-      if (i < 0) { for (const f of pending) issue('cycle', 'error', `${f.name}: üst pano "${f.parent}" döngüye giriyor — tali pano eklenmedi`); break; }
+      if (i < 0) { for (const f of pending) issue('cycle', 'error', t('{name}: üst pano "{parent}" döngüye giriyor — tali pano eklenmedi', { name: f.name, parent: f.parent })); break; }
       const f = pending.splice(i, 1)[0];
-      if (names.has(f.name)) { issue('dupName', 'error', `"${f.name}" adı iki kez kullanılmış — ikincisi atlandı`); continue; }
+      if (names.has(f.name)) { issue('dupName', 'error', t('"{name}" adı iki kez kullanılmış — ikincisi atlandı', { name: f.name })); continue; }
       let parent = f.parent || W.main.name;
-      if (!names.has(parent)) { issue('unknownParent', 'warn', `${f.name}: üst pano "${f.parent}" yok — ${W.main.name} panosuna bağlandı`); parent = W.main.name; }
+      if (!names.has(parent)) { issue('unknownParent', 'warn', t('{name}: üst pano "{parent}" yok — {name2} panosuna bağlandı', { name: f.name, parent: f.parent, name2: W.main.name })); parent = W.main.name; }
       names.add(f.name);
       list.push(mkPanel(f, parent, true));
     }
@@ -193,14 +194,14 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   if (W.backup.on) {
     const B = W.backup;
     const bus = B.bus && names.has(B.bus) ? B.bus : W.main.name;
-    if (B.bus && !names.has(B.bus)) issue('unknownBus', 'warn', `Yedek kaynak barası "${B.bus}" yok — ${W.main.name} barasına bağlandı`);
+    if (B.bus && !names.has(B.bus)) issue('unknownBus', 'warn', t('Yedek kaynak barası "{bus}" yok — {name} barasına bağlandı', { bus: B.bus, name: W.main.name }));
     const params = B.kind === 'gen' ? { Sr: B.Sr, xd2: B.xd2, cosr: B.cosr, Ur: s.Ur } : { Sr: B.Sr, Ilimit: B.Ilimit, Ur: s.Ur };
     const tn = s.earthing === 'TN-S' || s.earthing === 'TN-C-S';
     net.sources.push({ id: B.name, kind: B.kind, name: B.name, bus, role: 'backup', earthing: s.earthing, nEarth: tn ? 'cep' : '', params, sw: { poles: tn ? 4 : null } });
     if (tn) {
       // çok kaynaklı TN-S: tek CEP ana panoda, kaynak giriş şalterleri 4 kutup (IEC 60364-4-44 444.4.6 / 444.4.7 — opmodes.js)
       net.grid.nEarth = 'cep';
-      net.cep = { bus: W.main.name, note: 'AGTASARIM: ana pano PE barası' };
+      net.cep = { bus: W.main.name, note: t('AGTASARIM: ana pano PE barası') };
       net.switches[`M:${W.main.name}`] = { poles: 4 };
     }
   }
@@ -208,9 +209,9 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   const N = normalizeNet(net);
   if (W.backup.on) {
     // önerilen işletme modları: normal + yedek kaynakla acil besleme (opmodes.suggestModes)
-    try { N.modes = suggestModes(buildNetModel({ project, net: N })); N.activeMode = N.modes[0]?.id ?? null; } catch (err) { issue('modes', 'warn', `İşletme modları önerilemedi: ${err.message}`); }
+    try { N.modes = suggestModes(buildNetModel({ project, net: N })); N.activeMode = N.modes[0]?.id ?? null; } catch (err) { issue('modes', 'warn', t('İşletme modları önerilemedi: {message}', { message: err.message })); }
   }
-  if (step >= 1 && !W.main.circuits.length && !W.feeders.length) issue('empty', 'info', `${W.main.name}: henüz devre ya da tali pano yok`);
+  if (step >= 1 && !W.main.circuits.length && !W.feeders.length) issue('empty', 'info', t('{name}: henüz devre ya da tali pano yok', { name: W.main.name }));
   return { W, project, net: normalizeNet(N), lf: { vdRef: W.settings.vdRef }, dim: { normProfile: W.settings.normProfile }, issues };
 }
 
@@ -279,7 +280,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
     const ik1 = sc.circuits.filter((c) => c.Ik1min != null).sort((a, b) => a.Ik1min - b.Ik1min)[0] || null;
     return { maxIk3: ik3 ? { bus: ik3.name, kA: ik3.Ik3max / 1000, ip: ik3.ipmax != null ? ik3.ipmax / 1000 : null } : null, minIk1: ik1 ? { node: ik1.name, kA: ik1.Ik1min / 1000 } : null, issues: sc.counts };
   });
-  out.dimension = dim ? { text: dimSummaryText(dim), counts: dim.counts, changes: dim.changes.length, converged: dim.converged, selectivity: summarizeSel(dim.selectivity) } : null;
+  out.dimension = dim ? { text: dimSummaryText(dim), counts: dim.counts, iterations: dim.iterations, changes: dim.changes.length, converged: dim.converged, selectivity: summarizeSel(dim.selectivity) } : null;
   out.faultsim = safe(() => {
     const ctx = prepareFaultSim(M, { mode: A.modes[0] || NORMAL_MODE, project: B.project, catalog, solution: sc?.perMode?.get((A.modes[0] || NORMAL_MODE).id) || undefined });
     const S = scanFaults(M, { ctx });
@@ -310,26 +311,26 @@ function summarizeSel(pairs = []) {
 export function reportLines(rep) {
   const L = [];
   const m = rep.model || {};
-  L.push(`Ağ: ${m.sources ?? 0} kaynak, ${m.buses ?? 0} bara, ${m.loads ?? 0} devre, ${nf(m.kW, 1)} kW bağlı güç, ${m.switches ?? 0} şalter`);
-  L.push(`Bulgular: ${rep.issues?.error ?? 0} hata, ${rep.issues?.warn ?? 0} uyarı, ${rep.issues?.unchecked ?? 0} denetlenemedi`);
-  for (const md of rep.modes || []) L.push(`Mod "${md.name}": enerjili ${nf(md.kWOn, 1)} kW, enerjisiz ${md.off} devre${md.parallel ? ', paralel çalışma' : ''}`);
-  if (rep.sc?.error) L.push(`Kısa devre: hesaplanamadı (${rep.sc.error})`);
-  else if (rep.sc) L.push(`Kısa devre (IEC 60909-0): en büyük I"k3 ${rep.sc.maxIk3 ? `${nf(rep.sc.maxIk3.kA, 2)} kA (${rep.sc.maxIk3.bus})` : '—'} · en küçük I"k1 ${rep.sc.minIk1 ? `${nf(rep.sc.minIk1.kA, 3)} kA (${rep.sc.minIk1.node})` : '—'}`);
-  if (rep.dimension) L.push(`BOYUTLANDIR: ${rep.dimension.text} · seçicilik: ${rep.dimension.selectivity.tam} tam, ${rep.dimension.selectivity['kısmi']} kısmi, ${rep.dimension.selectivity.yok} yok`);
-  if (rep.faultsim?.error) L.push(`Arıza simülasyonu: ${rep.faultsim.error}`);
-  else if (rep.faultsim) L.push(`Arıza simülasyonu (${rep.faultsim.mode}): ${rep.faultsim.nodes} düğüm, ${rep.faultsim.nonSelective} seçici olmayan, ${rep.faultsim.noTrip} açmayan, ${rep.faultsim.noData} veri eksik`);
-  if (rep.vfd?.error) L.push(`VFD yükleri: ${rep.vfd.error}`);
-  else if (rep.vfd) L.push(`VFD yükleri: ${rep.vfd.count} devre, ${nf(rep.vfd.kW, 1)} kW${rep.vfd.rows?.length ? ` (${rep.vfd.rows.join(', ')})` : ''}`);
-  if (rep.busbar?.error) L.push(`Bara kanalı: ${rep.busbar.error}`);
-  else if (rep.busbar) L.push(`Bara kanalı: ${rep.busbar.count} atama${rep.busbar.failed.length ? `, uygun olmayan: ${rep.busbar.failed.join(', ')}` : rep.busbar.count ? ', tümü uygun' : ''}`);
-  if (rep.unbal?.error) L.push(`Dengesiz akış: ${rep.unbal.error}`);
-  else if (rep.unbal) L.push(`Dengesiz akış (unbal1): ${rep.unbal.converged ? 'yakınsadı' : 'YAKINSAMADI'} · en büyük VUF ${rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—'} · ${rep.unbal.findings} bulgu`);
+  L.push(tOut('Ağ: {sources} kaynak, {buses} bara, {loads} devre, {kW} kW bağlı güç, {switches} şalter', { sources: m.sources ?? 0, buses: m.buses ?? 0, loads: m.loads ?? 0, kW: nf(m.kW, 1), switches: m.switches ?? 0 }));
+  L.push(tOut('Bulgular: {error} hata, {warn} uyarı, {unchecked} denetlenemedi', { error: rep.issues?.error ?? 0, warn: rep.issues?.warn ?? 0, unchecked: rep.issues?.unchecked ?? 0 }));
+  for (const md of rep.modes || []) L.push(tOut('Mod "{name}": enerjili {kWOn} kW, enerjisiz {off} devre{v1}', { name: md.name, kWOn: nf(md.kWOn, 1), off: md.off, v1: md.parallel ? tOut(', paralel çalışma') : '' }));
+  if (rep.sc?.error) L.push(tOut('Kısa devre: hesaplanamadı ({error})', { error: rep.sc.error }));
+  else if (rep.sc) L.push(tOut('Kısa devre (IEC 60909-0): en büyük I"k3 {v1} · en küçük I"k1 {v2}', { v1: rep.sc.maxIk3 ? `${nf(rep.sc.maxIk3.kA, 2)} kA (${rep.sc.maxIk3.bus})` : '—', v2: rep.sc.minIk1 ? `${nf(rep.sc.minIk1.kA, 3)} kA (${rep.sc.minIk1.node})` : '—' }));
+  if (rep.dimension) L.push(tOut('BOYUTLANDIR: {text} · seçicilik: {tam} tam, {v1} kısmi, {yok} yok', { text: rep.dimension.counts ? dimSummaryText(rep.dimension, true) : rep.dimension.text, tam: rep.dimension.selectivity.tam, v1: rep.dimension.selectivity['kısmi'], yok: rep.dimension.selectivity.yok }));
+  if (rep.faultsim?.error) L.push(tOut('Arıza simülasyonu: {error}', { error: rep.faultsim.error }));
+  else if (rep.faultsim) L.push(tOut('Arıza simülasyonu ({mode}): {nodes} düğüm, {nonSelective} seçici olmayan, {noTrip} açmayan, {noData} veri eksik', { mode: rep.faultsim.mode, nodes: rep.faultsim.nodes, nonSelective: rep.faultsim.nonSelective, noTrip: rep.faultsim.noTrip, noData: rep.faultsim.noData }));
+  if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));
+  else if (rep.vfd) L.push(tOut('VFD yükleri: {count} devre, {kW} kW{v1}', { count: rep.vfd.count, kW: nf(rep.vfd.kW, 1), v1: rep.vfd.rows?.length ? ` (${rep.vfd.rows.join(', ')})` : '' }));
+  if (rep.busbar?.error) L.push(tOut('Bara kanalı: {error}', { error: rep.busbar.error }));
+  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
+  if (rep.unbal?.error) L.push(tOut('Dengesiz akış: {error}', { error: rep.unbal.error }));
+  else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : tOut('YAKINSAMADI'), v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
   return L;
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */
-export function reportCsv(rep, { title = 'AGTASARIM raporu' } = {}) {
+export function reportCsv(rep, { title = tOut('AGTASARIM raporu') } = {}) {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [[title], [], ['Bölüm', 'Sonuç'], ...reportLines(rep).map((l) => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; })];
+  const rows = [[title], [], [tOut('Bölüm'), tOut('Sonuç')], ...reportLines(rep).map((l) => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; })];
   return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
 }
 
@@ -364,7 +365,7 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
   const T = target && typeof target === 'object' ? target : { list: [] };
   if (mode === 'append') {
     const have = new Set((T.list || []).map((p) => p.name));
-    for (const p of src.list) if (have.has(p.name)) errors.push(`"${p.name}" panosu projede zaten var`);
+    for (const p of src.list) if (have.has(p.name)) errors.push(t('"{name}" panosu projede zaten var', { name: p.name }));
     if (errors.length) return { ok: false, errors, project: T, net: targetNet, added: [] };
     const N = normalizeNet(targetNet);
     const ids = new Set([...N.sources.map((s) => s.id), ...N.couplings.map((c) => c.id)]);
@@ -374,7 +375,7 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
         let k = 2;
         while (ids.has(`${s.id}-${k}`)) k++;
         c.id = `${s.id}-${k}`; if (c.name === s.id) c.name = c.id;
-        errors.push(`"${s.id}" kaynak kimliği ağ modelinde zaten var — "${c.id}" olarak eklendi`);
+        errors.push(t('"{id}" kaynak kimliği ağ modelinde zaten var — "{id2}" olarak eklendi', { id: s.id, id2: c.id }));
       }
       ids.add(c.id);
       N.sources.push(c);
@@ -387,7 +388,7 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
     for (const k of ['SkQmin', 'RX']) {
       if (wp[k] == null) continue;
       if (gp[k] == null) gp[k] = wp[k];
-      else if (+gp[k] !== +wp[k]) errors.push(`Şebeke ${k} mevcut projede ${gp[k]} — korunur (sihirbaz raporu ${wp[k]} ile hesaplandı)`);
+      else if (+gp[k] !== +wp[k]) errors.push(t('Şebeke {k} mevcut projede {v1} — korunur (sihirbaz raporu {v2} ile hesaplandı)', { k, v1: gp[k], v2: wp[k] }));
     }
     if (!N.grid.earthing && B.net.grid?.earthing) N.grid.earthing = B.net.grid.earthing;
     T.list = [...(T.list || []), ...clone(src.list)];
@@ -395,7 +396,7 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
     else {
       const a = T.source, b = src.source || {};
       const diff = ['Sr', 'uk', 'SkQ', 'Ur'].filter((k) => b[k] != null && a[k] != null && +a[k] !== +b[k]);
-      if (diff.length) errors.push(`Mevcut proje kaynağı korunur (${diff.map((k) => `${k} ${a[k]}`).join(', ')}); sihirbaz raporu ${diff.map((k) => `${k} ${b[k]}`).join(', ')} ile hesaplandı — sonuçlar rapordan farklı olabilir`);
+      if (diff.length) errors.push(t('Mevcut proje kaynağı korunur ({v1}); sihirbaz raporu {v2} ile hesaplandı — sonuçlar rapordan farklı olabilir', { v1: diff.map((k) => `${k} ${a[k]}`).join(', '), v2: diff.map((k) => `${k} ${b[k]}`).join(', ') }));
     }
     return { ok: true, errors, project: T, net: normalizeNet(N), added: src.list.map((p) => p.name) };
   }
@@ -411,20 +412,20 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
  * isteğe bağlı jeneratör.
  */
 export const WIZ_SAMPLE = Object.freeze({
-  name: 'Örnek bina (KURGUSAL)',
+  name: t('Örnek bina (KURGUSAL)'),
   source: { kind: 'mvtrafo', SkQmax: 500, SkQmin: 250, RX: 0.1, Sr: 630, uk: 6, Ur: 400, earthing: 'TN-S' },
   backup: { on: true, kind: 'gen', name: 'G1', Sr: 200, xd2: 12, cosr: 0.8 },
   settings: { vdRef: 'lv', normProfile: 'TR-ETTY', applyDimension: true, views: ['device', 'energy'] },
   main: {
     name: 'ADP', U: 400, ks: 0.8, feeder: { cable: 'NYY 4x(1x240)', L: 12, S: 240, mat: 'Cu', n: 1 },
     circuits: [
-      { desc: 'Hidrofor pompası (VFD)', kind: 'motor', phase: '3F', P: 7.5, L: 35, start: 'VFD' },
-      { desc: 'Asansör', kind: 'motor', phase: '3F', P: 11, L: 45 },
+      { desc: t('Hidrofor pompası (VFD)'), kind: 'motor', phase: '3F', P: 7.5, L: 35, start: 'VFD' },
+      { desc: t('Asansör'), kind: 'motor', phase: '3F', P: 11, L: 45 },
     ],
   },
   feeders: [
-    { name: 'KAT-1', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 40, S: 16 }, circuits: [{ desc: 'Aydınlatma', kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: 'Priz', kind: 'priz', P: 2.5, L: 25 }, { desc: 'Klima', kind: 'diger', P: 3, L: 20 }] },
-    { name: 'KAT-2', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 55, S: 16 }, circuits: [{ desc: 'Aydınlatma', kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: 'Priz', kind: 'priz', P: 2.5, L: 25 }] },
+    { name: 'KAT-1', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 40, S: 16 }, circuits: [{ desc: t('Aydınlatma'), kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: t('Priz'), kind: 'priz', P: 2.5, L: 25 }, { desc: t('Klima'), kind: 'diger', P: 3, L: 20 }] },
+    { name: 'KAT-2', ks: 0.7, feeder: { cable: 'NYY 5x16', L: 55, S: 16 }, circuits: [{ desc: t('Aydınlatma'), kind: 'aydinlatma', P: 1.2, L: 30 }, { desc: t('Priz'), kind: 'priz', P: 2.5, L: 25 }] },
   ],
 });
 /** Favori listesini doğrular: [{name, data}] (ad benzersiz, en çok 50) */

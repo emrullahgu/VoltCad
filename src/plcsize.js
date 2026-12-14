@@ -11,6 +11,7 @@ import TYPICALS from '../data/io-typicals.json' with { type: 'json' };
 import { collectDevices } from './devtag.js';
 import { collectFunctions } from './devices.js';
 import { IO_KINDS, capacity } from './plc.js';
+import { tOut } from './i18n.js';
 
 export const DEFAULT_TYPICALS = Object.freeze(TYPICALS);
 export const typicalList = (set = TYPICALS) => (Array.isArray(set?.typicals) ? set.typicals : []);
@@ -42,7 +43,7 @@ export function estimateIO(items, opt = {}) {
     const per = it.counts ? { DI: +it.counts.DI || 0, DO: +it.counts.DO || 0, AI: +it.counts.AI || 0, AO: +it.counts.AO || 0 } : typicalCounts(t);
     const sub = {};
     for (const k of IO_KINDS) { sub[k] = per[k] * qty; need[k] += sub[k]; }
-    rows.push({ id: it.id || '', label: it.label || t?.label || it.id || 'Özel', qty, per, sub });
+    rows.push({ id: it.id || '', label: it.label || t?.label || it.id || tOut('Özel'), qty, per, sub });
   }
   const withSpare = {}, cards = {}, installed = {}, spareReal = {};
   for (const k of IO_KINDS) {
@@ -120,13 +121,13 @@ export function compareWithModel(est, model) {
 
 /** Tahmin → tablo satırları (CSV / rapor) */
 export function estimateTable(est) {
-  const head = ['Tipik', 'Adet', 'DI', 'DO', 'AI', 'AO'];
+  const head = [tOut('Tipik'), tOut('Adet'), 'DI', 'DO', 'AI', 'AO'];
   const rows = est.rows.map((r) => [r.label, r.qty, r.sub.DI, r.sub.DO, r.sub.AI, r.sub.AO]);
-  rows.push(['İhtiyaç', '', est.need.DI, est.need.DO, est.need.AI, est.need.AO]);
-  rows.push([`Yedekli (+%${est.spare})`, '', est.withSpare.DI, est.withSpare.DO, est.withSpare.AI, est.withSpare.AO]);
-  rows.push(['Kart sayısı', '', est.cards.DI, est.cards.DO, est.cards.AI, est.cards.AO]);
-  rows.push(['Kart kanalı', '', est.cardSizes.DI, est.cardSizes.DO, est.cardSizes.AI, est.cardSizes.AO]);
-  rows.push(['Kurulu kanal', '', est.installed.DI, est.installed.DO, est.installed.AI, est.installed.AO]);
-  rows.push(['Gerçek yedek %', '', ...IO_KINDS.map((k) => Math.round(est.spareReal[k] * 10) / 10)]);
+  rows.push([tOut('İhtiyaç'), '', est.need.DI, est.need.DO, est.need.AI, est.need.AO]);
+  rows.push([tOut('Yedekli (+%{spare})', { spare: est.spare }), '', est.withSpare.DI, est.withSpare.DO, est.withSpare.AI, est.withSpare.AO]);
+  rows.push([tOut('Kart sayısı'), '', est.cards.DI, est.cards.DO, est.cards.AI, est.cards.AO]);
+  rows.push([tOut('Kart kanalı'), '', est.cardSizes.DI, est.cardSizes.DO, est.cardSizes.AI, est.cardSizes.AO]);
+  rows.push([tOut('Kurulu kanal'), '', est.installed.DI, est.installed.DO, est.installed.AI, est.installed.AO]);
+  rows.push([tOut('Gerçek yedek %'), '', ...IO_KINDS.map((k) => Math.round(est.spareReal[k] * 10) / 10)]);
   return [head, ...rows];
 }

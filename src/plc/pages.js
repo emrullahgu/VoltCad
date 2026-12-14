@@ -27,6 +27,7 @@ import { pageHash } from '../schemgen.js';
 import { commitAcross } from '../multicommit.js';
 import { natural } from '../refdes.js';
 import { newUid } from '../uid.js';
+import { t, tOut } from '../i18n.js';
 
 export const PP_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm) */
@@ -40,7 +41,7 @@ export const PAGE = Object.freeze({
 export const LAYER = 'E-PLC';
 export const ANTET_LAYER = 'VC-PLC-ANTET';
 export const PP_CATEGORY = 'PLC';
-export const PP_SOURCE = 'VoltCAD PLC kanal makrosu (kurgusal; üretici / standart grafiği ya da verisi içermez)';
+export const PP_SOURCE = t('VoltCAD PLC kanal makrosu (kurgusal; üretici / standart grafiği ya da verisi içermez)');
 const CREATED = '2026-12-12T00:00:00.000Z';
 const S = 10;
 
@@ -52,8 +53,8 @@ export const cut = (s, n) => { const t = String(s ?? ''); return t.length > n ? 
 // ---------------------------------------------------------------- yerleşik kanal makroları (.vmac)
 
 const PARAMS = [
-  ['KANAL', 'Kanal no'], ['ADRES', 'Adres'], ['SEMBOL', 'Sembol'], ['ACIKLAMA', 'Açıklama'], ['CIHAZ', 'Cihaz (DT)'], ['SAYFA', 'Sayfa/sütun'],
-  ['UC', 'Kart ucu'], ['KARTDT', 'Kart DT'], ['SINYAL', 'Sinyal'], ['YEDEK', 'Yedek (1)'],
+  ['KANAL', t('Kanal no')], ['ADRES', t('Adres')], ['SEMBOL', t('Sembol')], ['ACIKLAMA', t('Açıklama')], ['CIHAZ', t('Cihaz (DT)')], ['SAYFA', t('Sayfa/sütun')],
+  ['UC', t('Kart ucu')], ['KARTDT', t('Kart DT')], ['SINYAL', t('Sinyal')], ['YEDEK', t('Yedek (1)')],
 ].map(([key, label]) => ({ key, label, default: '' }));
 const NOT_SPARE = { '!=': [{ var: 'YEDEK' }, '1'] };
 const IS_SPARE = { '==': [{ var: 'YEDEK' }, '1'] };
@@ -84,21 +85,21 @@ function macroOf(name, desc, field, busY) {
   const ents = [...common(), ...field.map((x) => ({ ...x, when: NOT_SPARE })), { e: L(0, -35, 0, busY), when: NOT_SPARE }];
   return normalizeMacro({
     format: 'voltcad-vmac', version: 1, name, desc, category: PP_CATEGORY, source: PP_SOURCE, created: CREATED, units: 'mm',
-    variants: [{ key: 'A', label: 'Kanal (kart ucu + saha cihazı)' }], params: PARAMS,
+    variants: [{ key: 'A', label: t('Kanal (kart ucu + saha cihazı)') }], params: PARAMS,
     entities: ents.map((x, i) => ({ ref: `r${i + 1}`, e: x.e, ...(x.when ? { when: x.when } : {}) })),
   });
 }
 /** Sayısal giriş: L+ → saha kontağı → kart ucu */
-export const buildDI = () => macroOf('PLC DI kanalı', 'Sayısal giriş kanalı: kart ucu, saha kontağı (kapayan) ve L+ hattı (VoltCAD jenerik örnek).',
+export const buildDI = () => macroOf(t('PLC DI kanalı'), t('Sayısal giriş kanalı: kart ucu, saha kontağı (kapayan) ve L+ hattı (VoltCAD jenerik örnek).'),
   [{ e: INS('VC_KONTAK_NO', 0, -30, {}) }], PAGE.lp);
 /** Sayısal çıkış: kart ucu → yük (bobin) → M */
-export const buildDO = () => macroOf('PLC DO kanalı', 'Sayısal çıkış kanalı: kart ucu, yük bobini (röle / kontaktör) ve M hattı (VoltCAD jenerik örnek).',
+export const buildDO = () => macroOf(t('PLC DO kanalı'), t('Sayısal çıkış kanalı: kart ucu, yük bobini (röle / kontaktör) ve M hattı (VoltCAD jenerik örnek).'),
   [{ e: INS('VC_BOBIN', 0, -30, {}) }], PAGE.m);
 /** Analog giriş: kart ucu → verici kutusu → M */
-export const buildAI = () => macroOf('PLC AI kanalı', 'Analog giriş kanalı: kart ucu, ölçüm vericisi kutusu ve M hattı (VoltCAD jenerik örnek).',
+export const buildAI = () => macroOf(t('PLC AI kanalı'), t('Analog giriş kanalı: kart ucu, ölçüm vericisi kutusu ve M hattı (VoltCAD jenerik örnek).'),
   [{ e: R(-4, -35, 4, -25) }, { e: T('{$SINYAL}', 0, -30, 1.6) }, { e: T('AI', 6, -27, 1.6, { ha: 0 }) }], PAGE.m);
 /** Analog çıkış: kart ucu → eyleyici kutusu → M */
-export const buildAO = () => macroOf('PLC AO kanalı', 'Analog çıkış kanalı: kart ucu, eyleyici (oransal vana / sürücü referansı) kutusu ve M hattı (VoltCAD jenerik örnek).',
+export const buildAO = () => macroOf(t('PLC AO kanalı'), t('Analog çıkış kanalı: kart ucu, eyleyici (oransal vana / sürücü referansı) kutusu ve M hattı (VoltCAD jenerik örnek).'),
   [{ e: R(-4, -35, 4, -25) }, { e: L(-4, -35, 4, -25) }, { e: T('{$SINYAL}', 0, -38, 1.6) }, { e: T('AO', 6, -27, 1.6, { ha: 0 }) }], PAGE.m);
 export const BUILTIN_BUILDERS = Object.freeze({ DI: buildDI, DO: buildDO, AI: buildAI, AO: buildAO });
 let CACHE = null;
@@ -112,7 +113,7 @@ export function builtinMacros() {
 
 /** Ayarlar: {perPage (4–32), prefix, startPage, desc, macros: {DI?: ad, DO?, AI?, AO?}} */
 export function normalizeSettings(o = {}) {
-  const s = { perPage: 16, prefix: 'PLC-', startPage: 1, desc: 'PLC kart / kanal şeması', macros: {} };
+  const s = { perPage: 16, prefix: 'PLC-', startPage: 1, desc: tOut('PLC kart / kanal şeması'), macros: {} };
   if (!o || typeof o !== 'object') return s;
   if (Number.isFinite(+o.perPage)) s.perPage = Math.max(4, Math.min(32, Math.round(+o.perPage)));
   if (typeof o.prefix === 'string') s.prefix = o.prefix.replace(/[<>/\\":;?*|=`]/g, '').slice(0, 20);
@@ -173,7 +174,7 @@ export function resolveMacro(kind, settings, library = [], builtins = builtinMac
     const lc = (s) => String(s ?? '').trim().toLocaleLowerCase('tr');
     const m = (library || []).find((x) => lc(x?.name) === lc(want));
     if (m) return { macro: m, source: 'library' };
-    return { macro: builtins[kind], source: 'builtin', warning: `"${want}" makrosu kütüphanede yok — yerleşik ${kind} makrosu kullanıldı` };
+    return { macro: builtins[kind], source: 'builtin', warning: t('"{want}" makrosu kütüphanede yok — yerleşik {kind} makrosu kullanıldı', { want, kind }) };
   }
   return { macro: builtins[kind], source: 'builtin' };
 }
@@ -253,8 +254,8 @@ export function pageFurniture(o) {
   const [tx0, ty0, , ty1] = PAGE.title;
   out.push({ ...L(300, ty0, 300, ty1), layer: ANTET_LAYER }, { ...L(370, ty0, 370, ty1), layer: ANTET_LAYER });
   const A = (s, x, y, h) => T(s, x, y, h, { layer: ANTET_LAYER, ha: 0 });
-  out.push(A(o.desc || '', tx0 + 4, 24, 3.5), A(o.station ? `İstasyon: ${o.station}` : '', tx0 + 4, 15, 2.5), A('PLCSAYFA — VoltCAD', 304, 24, 2.5),
-    A('Otomatik üretildi; elle değiştirilen sayfa korunur', 304, 15, 1.8), A('Sayfa', 374, 24, 2.5), A(String(o.pageNo ?? ''), 374, 14, 6));
+  out.push(A(o.desc || '', tx0 + 4, 24, 3.5), A(o.station ? tOut('İstasyon: {station}', { station: o.station }) : '', tx0 + 4, 15, 2.5), A('PLCSAYFA — VoltCAD', 304, 24, 2.5),
+    A(tOut('Otomatik üretildi; elle değiştirilen sayfa korunur'), 304, 15, 1.8), A(tOut('Sayfa'), 374, 24, 2.5), A(String(o.pageNo ?? ''), 374, 14, 6));
   // başlık
   const xi0 = x0 + PAGE.band, xi1 = x1 - PAGE.band, cw = (xi1 - xi0) / per;
   out.push(T(o.title || '', xi0 + 2, 280, 3.5, { ha: 0 }), T(o.sub || '', xi0 + 2, 273, 2.5, { ha: 0 }));
@@ -268,7 +269,7 @@ export function pageFurniture(o) {
     const y = y0 + dy;
     out.push(L(xi0, y, xi1, y), T(name, xi0 + 1, y + 1.2, 2.2, { ha: 0, va: 0 }));
   }
-  out.push(T('Sembol · Açıklama · Cihaz (DT)', xi0 + 1, y0 - 182, 1.8, { ha: 0 }));
+  out.push(T(tOut('Sembol · Açıklama · Cihaz (DT)'), xi0 + 1, y0 - 182, 1.8, { ha: 0 }));
   return out;
 }
 
@@ -284,7 +285,7 @@ export function pageFurniture(o) {
  */
 export function planPages(md, input = {}, opt = {}) {
   const m = input.model || md.vcPlc;
-  if (!m) throw new Error('PLC modeli boş (PLCKART)');
+  if (!m) throw new Error(t('PLC modeli boş (PLCKART)'));
   const state = normalizeState(md.vcPlcPages);
   const settings = normalizeSettings({ ...state.settings, ...(input.settings || {}) });
   const library = (input.library || []).map((x) => { try { return normalizeMacro(x); } catch { return null; } }).filter(Boolean);
@@ -304,7 +305,7 @@ export function planPages(md, input = {}, opt = {}) {
     if (p.locked && !(input.force && p.reason === 'elle')) {
       kept.push(p);
       if (p.card) blocked.add(p.card);
-      warnings.push(`${p.L.name}: ${p.reason === 'kilit' ? 'kilitli' : 'elle değiştirilmiş'} sayfa korundu — kartın sayfaları yeniden üretilmedi`);
+      warnings.push(p.reason === 'kilit' ? t('{name}: kilitli sayfa korundu — kartın sayfaları yeniden üretilmedi', { name: p.L.name }) : t('{name}: elle değiştirilmiş sayfa korundu — kartın sayfaları yeniden üretilmedi', { name: p.L.name }));
       continue;
     }
     removed.push(p);
@@ -313,7 +314,7 @@ export function planPages(md, input = {}, opt = {}) {
   for (let i = removed.length - 1; i >= 0; i--) if (removed[i].card && blocked.has(removed[i].card)) kept.push(...removed.splice(i, 1).map((p) => ({ ...p, reason: 'kart' })));
   const keptCards = new Set(kept.map((p) => p.card).filter(Boolean));
   const parts = splitPages(m, { perPage: settings.perPage, alloc, rows, cards: scope ? [...scope] : null }).filter((p) => !keptCards.has(p.card.uid));
-  const skipped = [...blocked].map((uid) => ({ card: uid, reason: 'korunan sayfa' }));
+  const skipped = [...blocked].map((uid) => ({ card: uid, reason: t('korunan sayfa') }));
   // ad ve sayfa no: korunan paftalarla çakışmaz
   const removedSet = new Set(removed.map((p) => p.L));
   const data = md.vcRefdes || null;
@@ -343,7 +344,7 @@ export function planPages(md, input = {}, opt = {}) {
     const furn = pageFurniture({
       pageNo, desc: settings.desc, station: part.station?.name || '', perPage: settings.perPage, count: part.rows.length, cardDt: cardDt(m, c),
       title: `PLC KARTI ${cardLabel(m, c)}${c.dt ? `  ${c.dt}` : ''}${c.comment ? `  — ${cut(c.comment, 60)}` : ''}`,
-      sub: `Kanal ${part.from}–${part.to} · ${range}${c.sigType ? ` · ${c.sigType}` : ''}${c.partId ? ` · ${c.partId}` : ''} · sayfa ${k}/${total}`,
+      sub: tOut('Kanal {from}–{to} · {range}{sigType}{partId} · sayfa {k}/{total}', { from: part.from, to: part.to, range, sigType: c.sigType ? ` · ${c.sigType}` : '', partId: c.partId ? ` · ${c.partId}` : '', k, total }),
     });
     for (const e of furn) { e.uid = newUid(); e._plcpg = pid; if (validCardId(c.uid)) e._plccard = c.uid; pd._insert(e); }
     const xi0 = PAGE.rect[0] + PAGE.band, cw = (PAGE.rect[2] - PAGE.band - xi0) / settings.perPage;
@@ -351,7 +352,7 @@ export function planPages(md, input = {}, opt = {}) {
     part.rows.forEach((r, i) => {
       const kind = macroKind(r);
       const res = resolveMacro(kind, settings, library, builtins);
-      if (!res.macro) { warnings.push(`${cardLabel(m, c)} kanal ${r.ch}: ${kind} makrosu yok`); return; }
+      if (!res.macro) { warnings.push(t('{m} kanal {ch}: {kind} makrosu yok', { m: cardLabel(m, c), ch: r.ch, kind })); return; }
       if (res.warning && !warnings.includes(res.warning)) warnings.push(res.warning);
       const values = channelValues(m, r);
       const mac = res.macro;
@@ -426,7 +427,7 @@ export function applyPages(md, plan, opt = {}) {
   };
   let lead = opt.lead && opt.lead !== md && !plan.removed.some((p) => p.L._doc === opt.lead) ? opt.lead : md;
   if (lead !== md && !md.layouts.some((Ly) => Ly._doc === lead)) lead = md;
-  commitAcross(lead, new Map(), opt.label || `PLCSAYFA: ${plan.pages.length} sayfa`, { undo: () => restore(before), redo: () => restore(after), journal: { cmd: 'PLCSAYFA' } });
+  commitAcross(lead, new Map(), opt.label || t('PLCSAYFA: {pages} sayfa', { pages: plan.pages.length }), { undo: () => restore(before), redo: () => restore(after), journal: { cmd: 'PLCSAYFA' } });
   md.dirty = true;
   try { opt.onChange?.(); } catch (err) { console.warn('PLCSAYFA', err); }
   return { pages: plan.pages.map((p) => ({ name: p.name, pageNo: p.pageNo, card: p.card, from: p.from, to: p.to })), removed: plan.removed.map((p) => p.L.name), kept: plan.kept.map((p) => p.L.name), lead };
@@ -469,7 +470,7 @@ export function setPageLock(md, Ly, locked, opt = {}) {
   const st1 = clone(st);
   md.vcPlcPages = st;
   const set = (s) => { if (s) md.vcPlcPages = clone(s); else delete md.vcPlcPages; try { opt.onChange?.(); } catch { /* yok */ } };
-  pd.commit(locked ? `PLCSAYFA: ${Ly.name} kilitlendi` : `PLCSAYFA: ${Ly.name} kilidi açıldı`, changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'PLCSAYFAKILIT' } });
+  pd.commit(locked ? t('PLCSAYFA: {name} kilitlendi', { name: Ly.name }) : t('PLCSAYFA: {name} kilidi açıldı', { name: Ly.name }), changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'PLCSAYFAKILIT' } });
   md.dirty = true;
   return true;
 }

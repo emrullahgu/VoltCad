@@ -2,24 +2,25 @@
 // Antet: 180 mm genişlik (ISO 7200 üst sınırı), sağ alt köşede. Alanlar ATTDEF/ATTRIB: özellik panelinden düzenlenir, DWG/DXF ile taşınır.
 import { setAttr } from './electrical.js';
 import { formatN } from './scalelist.js';
+import { tOut, N_ } from './i18n.js';
 
 export const TB_NAME = 'VC_ANTET';
 export const TB_W = 180, TB_H = 56;
 export const TB_LAYER = 'PAFTA-CERCEVE';
 // [etiket, öznitelik, x0, y0, x1, y1, değer yazı yüksekliği]
 const CELLS = [
-  ['PROJE', 'PROJE', 0, 42, 180, 56, 4.5],
-  ['YER / ADA-PARSEL', 'YER', 0, 32, 120, 42, 3],
-  ['PAFTA NO', 'PAFTA_NO', 120, 32, 180, 42, 4],
-  ['PAFTA ADI', 'PAFTA_ADI', 0, 22, 120, 32, 3.2],
-  ['ÖLÇEK', 'OLCEK', 120, 22, 150, 32, 3],
-  ['REV.', 'REV', 150, 22, 180, 32, 3],
-  ['MÜELLİF (ELK. MÜH.)', 'MUELLIF', 0, 11, 90, 22, 2.8],
-  ['ÇİZEN', 'CIZEN', 90, 11, 135, 22, 2.8],
-  ['KONTROL', 'KONTROL', 135, 11, 180, 22, 2.8],
-  ['YAPI SAHİBİ', 'YAPI_SAHIBI', 0, 0, 90, 11, 2.8],
-  ['TARİH', 'TARIH', 90, 0, 135, 11, 2.8],
-  ['KÂĞIT', 'KAGIT', 135, 0, 180, 11, 2.8],
+  [N_('PROJE'), 'PROJE', 0, 42, 180, 56, 4.5],
+  [N_('YER / ADA-PARSEL'), 'YER', 0, 32, 120, 42, 3],
+  [N_('PAFTA NO'), 'PAFTA_NO', 120, 32, 180, 42, 4],
+  [N_('PAFTA ADI'), 'PAFTA_ADI', 0, 22, 120, 32, 3.2],
+  [N_('ÖLÇEK'), 'OLCEK', 120, 22, 150, 32, 3],
+  [N_('REV.'), 'REV', 150, 22, 180, 32, 3],
+  [N_('MÜELLİF (ELK. MÜH.)'), 'MUELLIF', 0, 11, 90, 22, 2.8],
+  [N_('ÇİZEN'), 'CIZEN', 90, 11, 135, 22, 2.8],
+  [N_('KONTROL'), 'KONTROL', 135, 11, 180, 22, 2.8],
+  [N_('YAPI SAHİBİ'), 'YAPI_SAHIBI', 0, 0, 90, 11, 2.8],
+  [N_('TARİH'), 'TARIH', 90, 0, 135, 11, 2.8],
+  [N_('KÂĞIT'), 'KAGIT', 135, 0, 180, 11, 2.8],
 ];
 export const TB_TAGS = CELLS.map((c) => c[1]);
 
@@ -34,9 +35,9 @@ export function ensureTitleBlock(doc) {
   for (const k of hs) { const [y, a, b] = k.split('|').map(Number); line(a, y, b, y); }
   for (const k of vs) { const [x, a, b] = k.split('|').map(Number); line(x, a, x, b); }
   for (const [label, tag, x0, y0, , y1, th] of CELLS) {
-    ents.push({ type: 'TEXT', ...P, text: label, startPoint: { x: x0 + 1.2, y: y1 - 2.6 }, endPoint: { x: 0, y: 0 }, textHeight: 1.8, rotation: 0, xScale: 1 });
+    ents.push({ type: 'TEXT', ...P, text: tOut(label), startPoint: { x: x0 + 1.2, y: y1 - 2.6 }, endPoint: { x: 0, y: 0 }, textHeight: 1.8, rotation: 0, xScale: 1 });
     const vy = y0 + Math.max(1.4, (y1 - y0 - 2.8 - th) / 2);
-    ents.push({ type: 'ATTDEF', ...P, tag, prompt: label, text: '', startPoint: { x: x0 + 1.5, y: vy }, endPoint: { x: x0 + 1.5, y: vy }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, flags: 0 });
+    ents.push({ type: 'ATTDEF', ...P, tag, prompt: tOut(label), text: '', startPoint: { x: x0 + 1.5, y: vy }, endPoint: { x: x0 + 1.5, y: vy }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, flags: 0 });
   }
   const blk = { name: TB_NAME, basePoint: { x: TB_W, y: 0, z: 0 }, entities: ents };
   doc.blocks.set(TB_NAME, blk);
@@ -107,8 +108,8 @@ export const REV_HEAD_BLOCK = 'VC_REV_BASLIK';
 export const REV_ROW_H = 6;
 // [başlık, öznitelik, x0, x1]
 const REV_COLS = [
-  ['REV.', 'REV_NO', 0, 14], ['TARİH', 'REV_TARIH', 14, 40], ['AÇIKLAMA', 'REV_ACIKLAMA', 40, 130],
-  ['HAZIRLAYAN', 'REV_HAZIRLAYAN', 130, 155], ['KONTROL', 'REV_KONTROL', 155, 180],
+  [N_('REV.'), 'REV_NO', 0, 14], [N_('TARİH'), 'REV_TARIH', 14, 40], [N_('AÇIKLAMA'), 'REV_ACIKLAMA', 40, 130],
+  [N_('HAZIRLAYAN'), 'REV_HAZIRLAYAN', 130, 155], [N_('KONTROL'), 'REV_KONTROL', 155, 180],
 ];
 export const REV_ROW_TAGS = REV_COLS.map((c) => c[1]);
 /** Satır özniteliği → özel özellik adı son eki */
@@ -130,8 +131,8 @@ export function ensureRevBlocks(doc) {
     ents.push({ type: 'LWPOLYLINE', ...P, flag: 1, constantWidth: head ? 0.35 : 0, vertices: [[0, 0], [TB_W, 0], [TB_W, REV_ROW_H], [0, REV_ROW_H]].map(([x, y]) => ({ x, y, bulge: 0 })) });
     for (const [, , x0] of REV_COLS) if (x0 > 0) line(x0, 0, x0, REV_ROW_H);
     for (const [label, tag, x0] of REV_COLS) {
-      if (head) ents.push({ type: 'TEXT', ...P, text: label, startPoint: { x: x0 + 1.2, y: 2 }, endPoint: { x: 0, y: 0 }, textHeight: 1.8, rotation: 0, xScale: 1 });
-      else ents.push({ type: 'ATTDEF', ...P, tag, prompt: label, text: '', startPoint: { x: x0 + 1.2, y: 1.8 }, endPoint: { x: x0 + 1.2, y: 1.8 }, textHeight: 2.2, rotation: 0, xScale: 1, halign: 0, valign: 0, flags: 0 });
+      if (head) ents.push({ type: 'TEXT', ...P, text: tOut(label), startPoint: { x: x0 + 1.2, y: 2 }, endPoint: { x: 0, y: 0 }, textHeight: 1.8, rotation: 0, xScale: 1 });
+      else ents.push({ type: 'ATTDEF', ...P, tag, prompt: tOut(label), text: '', startPoint: { x: x0 + 1.2, y: 1.8 }, endPoint: { x: x0 + 1.2, y: 1.8 }, textHeight: 2.2, rotation: 0, xScale: 1, halign: 0, valign: 0, flags: 0 });
     }
     doc.blocks.set(name, { name, basePoint: { x: TB_W, y: 0, z: 0 }, entities: ents });
   };

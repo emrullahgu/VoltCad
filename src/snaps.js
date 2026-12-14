@@ -15,6 +15,7 @@
 //   Uzantı (EXT)   : edinilen uç noktadan dış yöndeki ışın / yayın devamı olan çember parçası üzerine izdüşüm.
 //   Paralel (PAR)  : son noktadan edinilen doğrultuya paralel ışın üzerine izdüşüm.
 //   M2P            : (A + B) / 2.
+import { t } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-12;
@@ -29,8 +30,8 @@ export const SNAP_KINDS = Object.keys(OSMODE_BITS);
 export const EXTRA_KINDS = ['per', 'tan', 'nea', 'app', 'ext', 'par'];
 
 export const SNAP_NAMES = {
-  end: 'Uç nokta', mid: 'Orta nokta', center: 'Merkez', node: 'Düğüm', quad: 'Çeyrek', int: 'Kesişim', ins: 'Ekleme noktası',
-  per: 'Dik', tan: 'Teğet', nea: 'En yakın', app: 'Görünür kesişim', ext: 'Uzantı', par: 'Paralel',
+  end: t('Uç nokta'), mid: t('Orta nokta'), center: t('Merkez'), node: t('Düğüm'), quad: t('Çeyrek'), int: t('Kesişim'), ins: t('Ekleme noktası'),
+  per: t('Dik'), tan: t('Teğet'), nea: t('En yakın'), app: t('Görünür kesişim'), ext: t('Uzantı'), par: t('Paralel'),
 };
 export const SNAP_ABBR = { end: 'END', mid: 'MID', center: 'CEN', node: 'NOD', quad: 'QUA', int: 'INT', ins: 'INS', per: 'PER', tan: 'TAN', nea: 'NEA', app: 'APP', ext: 'EXT', par: 'PAR' };
 

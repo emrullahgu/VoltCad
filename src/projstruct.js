@@ -10,13 +10,18 @@
 //    dt: {...}}                                       // son DTNUM ayarları
 // Sayfa anahtarı pafta (layout) adıdır; model alanı için MODEL_SHEET kullanılır.
 import { parseRefdes, formatRefdes, fromFields, compareRefdes, natural, aspectLevels, STRUCT_PREFIXES, ASPECT_KEYS, upCode } from './refdes.js';
+import { t, tOut, N_ } from './i18n.js';
 
 export const DATA_VERSION = 1;
 export const MODEL_SHEET = '*MODEL';
-export const PAGE_TYPES = {
-  multi: 'Çok hatlı şema', single: 'Tek hat şeması', overview: 'Genel bakış', panel: 'Pano yerleşimi', install: 'Tesisat planı',
-  report: 'Rapor / liste', cover: 'Kapak', other: 'Diğer',
+/** Sayfa türü adları — Türkçe kaynak (çeviri kimliği). Arayüz: PAGE_TYPES (t), çıktı/rapor: pageTypeOut (tOut). */
+export const PAGE_TYPES_SRC = {
+  multi: N_('Çok hatlı şema'), single: N_('Tek hat şeması'), overview: N_('Genel bakış'), panel: N_('Pano yerleşimi'), install: N_('Tesisat planı'),
+  report: N_('Rapor / liste'), cover: N_('Kapak'), other: N_('Diğer'),
 };
+export const PAGE_TYPES = Object.fromEntries(Object.entries(PAGE_TYPES_SRC).map(([k, v]) => [k, t(v)]));
+/** Sayfa türünün çıktı dilindeki adı (rapor / dışa aktarım) */
+export const pageTypeOut = (type) => (PAGE_TYPES_SRC[type] ? tOut(PAGE_TYPES_SRC[type]) : '');
 export const DEFAULT_GRID = { cols: 8, rows: 6 };
 export const GRID_LIMITS = { cols: [1, 99], rows: [1, 24] }; // satır: tek harf (A…Z, I ve O hariç)
 export const GRID_LAYER = 'VC-SAYFA-IZGARA';
@@ -74,9 +79,9 @@ export function nodeCode(p, code) {
 
 /** Düğüm ekler / açıklamasını günceller. @returns {{ok, error?, node?}} */
 export function upsertNode(data, p, code, desc = '') {
-  if (!STRUCT_PREFIXES.includes(p)) return { ok: false, error: `Geçersiz yön: ${p}` };
+  if (!STRUCT_PREFIXES.includes(p)) return { ok: false, error: t('Geçersiz yön: {p}', { p }) };
   const c = nodeCode(p, code);
-  if (!c) return { ok: false, error: `Geçersiz kod: "${code}" (yalnız harf, rakam ve düzey ayırıcı nokta)` };
+  if (!c) return { ok: false, error: t('Geçersiz kod: "{code}" (yalnız harf, rakam ve düzey ayırıcı nokta)', { code }) };
   let n = data.nodes.find((x) => x.p === p && x.code === c);
   if (n) n.desc = str(desc) || n.desc;
   else { n = { p, code: c, desc: str(desc) }; data.nodes.push(n); }
@@ -94,7 +99,7 @@ export function removeNode(data, p, code, withChildren = true) {
  */
 export function renameNode(data, p, oldCode, newCode) {
   const nc = nodeCode(p, newCode);
-  if (!nc) return { ok: false, error: `Geçersiz kod: "${newCode}"`, sheets: [] };
+  if (!nc) return { ok: false, error: t('Geçersiz kod: "{code}"', { code: newCode }), sheets: [] };
   if (nc === oldCode) return { ok: true, sheets: [] };
   if (data.nodes.some((x) => x.p === p && x.code === nc)) return { ok: false, error: `${p}${nc} zaten var`, sheets: [] };
   const map = (c) => (c === oldCode ? nc : c.startsWith(oldCode + '.') ? nc + c.slice(oldCode.length) : c);

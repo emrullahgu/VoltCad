@@ -16,6 +16,7 @@ import { offsetPline, plineFromEntity } from './offset2d.js';
 import { interiorPoint, ringArea } from './hatchpat.js';
 import { pickRegion } from './gaptol.js';
 import { newUid, validUid } from './uid.js';
+import { t } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const TAU = Math.PI * 2;
@@ -257,15 +258,15 @@ export function regenHatch(doc, it, ctx = {}) {
     const pe = byUid.get(a.p);
     if (!pe) return lost('yol silindi');
     const paths = stripPaths(pe.e, a.w, a.j);
-    if (!paths?.length) return lost('şerit kurulamadı');
+    if (!paths?.length) return lost(t('şerit kurulamadı'));
     after.boundaryPaths = paths;
   } else {
     const paths = [];
     for (const u of a.o || []) {
       const x = byUid.get(u);
-      if (!x) return lost('sınır nesnesi silindi');
+      if (!x) return lost(t('sınır nesnesi silindi'));
       const bp = boundaryPathOf(x.e);
-      if (!bp) return lost('sınır artık kapalı değil');
+      if (!bp) return lost(t('sınır artık kapalı değil'));
       paths.push(bp);
     }
     const seeds = a.s || [];
@@ -301,7 +302,7 @@ export function regenHatch(doc, it, ctx = {}) {
           got = { reg, seed: c, on };
           break;
         }
-        if (!got) return lost('bölge bulunamadı');
+        if (!got) return lost(t('bölge bulunamadı'));
         paths.push(ringPath(got.reg.outer), ...(got.reg.islands || []).map(ringPath));
         counts.push(1 + (got.reg.islands?.length || 0));
         newSeeds.push([got.seed[0], got.seed[1]]);
@@ -474,7 +475,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     touched.set(u, { deleted: !c.after, mv });
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
-  const SEP = 'tarama sınırından ayrı düzenlendi';
+  const SEP = t('tarama sınırından ayrı düzenlendi');
   const pre = [];
   for (const c of selfMoved) {
     if (assocUids(c.after._hassoc).some((u) => touched.has(u))) continue;
@@ -494,14 +495,14 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   if (!hits.length) return early();
   const byUid = uidIndex(doc);
   const moved = new Map();
-  for (const [u, t] of touched) if (!t.deleted) moved.set(u, t.mv);
+  for (const [u, tc] of touched) if (!tc.deleted) moved.set(u, tc.mv);
   const out = [...pre], reasons = pre.map(() => SEP);
   let lostN = pre.length, regenN = 0;
   for (const it of hits) {
     const a = it.e._hassoc;
     let r;
     const del = assocUids(a).some((u) => touched.get(u)?.deleted);
-    if (del) r = { lost: true, reason: 'sınır nesnesi silindi' };
+    if (del) r = { lost: true, reason: t('sınır nesnesi silindi') };
     else {
       try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, selfChanged: selfIds.has(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
     }

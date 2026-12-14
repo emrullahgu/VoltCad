@@ -24,16 +24,18 @@ import { lwValue } from './geometry.js';
 import { ltypeDef } from './textltype.js';
 import { commitAcross } from './multicommit.js';
 import { nfc } from './filename.js';
+import { t, N_ } from './i18n.js';
 
 export const XREF_STATUS = { LOADED: 'loaded', UNLOADED: 'unloaded', NOTFOUND: 'notfound', RELOAD: 'reload', UNRESOLVED: 'unresolved' };
+// Etiket tabloları worker'ın da içe aktardığı modülde: N_ ile işaretli Türkçe kaynak, gösterimde t() ile çevrilir.
 export const STATUS_LABEL = {
-  loaded: 'Yüklü', unloaded: 'Yüklenmedi (boşaltıldı)', notfound: 'Bulunamadı', reload: 'Yeniden yüklenmeli', unresolved: 'Çözülmedi',
+  loaded: N_('Yüklü'), unloaded: N_('Yüklenmedi (boşaltıldı)'), notfound: N_('Bulunamadı'), reload: N_('Yeniden yüklenmeli'), unresolved: N_('Çözülmedi'),
 };
 export const CONFLICT = { KEEP: 'keep', XREF_PREFIX: 'xref_prefix', NUM_PREFIX: 'num_prefix' };
 export const CONFLICT_LABEL = {
-  keep: 'Mevcut olanı koru (KEEP)', xref_prefix: 'Her zaman AD$0$ öneki (XREF_PREFIX)', num_prefix: 'Çakışmada $0$ öneki (NUM_PREFIX)',
+  keep: N_('Mevcut olanı koru (KEEP)'), xref_prefix: N_('Her zaman AD$0$ öneki (XREF_PREFIX)'), num_prefix: N_('Çakışmada $0$ öneki (NUM_PREFIX)'),
 };
-export const PATH_LABEL = { full: 'Tam yol', relative: 'Göreli yol', none: 'Yol yok' };
+export const PATH_LABEL = { full: N_('Tam yol'), relative: N_('Göreli yol'), none: N_('Yol yok') };
 
 // ---------------------------------------------------------------- yollar
 
@@ -215,7 +217,7 @@ export function listXrefs(doc) {
     const x = b._xref, refs = referencesOf(doc, name);
     const parents = [...refs.blocks].filter((p) => xs.has(p) || [...xs.keys()].some((q) => isDep(p, q)));
     rows.push({
-      kind: 'xref', name, status: x.status || XREF_STATUS.UNRESOLVED, statusLabel: STATUS_LABEL[x.status] || x.status,
+      kind: 'xref', name, status: x.status || XREF_STATUS.UNRESOLVED, statusLabel: STATUS_LABEL[x.status] ? t(STATUS_LABEL[x.status]) : x.status,
       overlay: !!x.overlay, path: x.path || '', pathType: x.pathType || pathTypeOf(x.path), found: x.found || null, file: x.file || baseName(x.path),
       size: x.size || 0, loadedAt: x.loadedAt || null, units: x.units ?? null, count: refs.count, nestedIn: parents, nested: x.nested || [],
       layers: depLayers(doc, name).length, blocks: depBlocks(doc, name).length,
@@ -242,11 +244,11 @@ export function listUnderlays(doc) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'IMAGE' || !e._src) continue;
     let g = m.get(e._src);
-    if (!g) { g = { kind: 'image', name: e._name || 'Resim', type: /\.pdf$/i.test(e._name || '') ? 'PDF' : 'Resim', ids: [], hidden: 0, size: Math.round((e._src.length * 3) / 4), w: e.imageSize?.x || 0, h: e.imageSize?.y || 0 }; m.set(e._src, g); }
+    if (!g) { g = { kind: 'image', name: e._name || t('Resim'), type: /\.pdf$/i.test(e._name || '') ? 'PDF' : t('Resim'), ids: [], hidden: 0, size: Math.round((e._src.length * 3) / 4), w: e.imageSize?.x || 0, h: e.imageSize?.y || 0 }; m.set(e._src, g); }
     g.ids.push(id);
     if (e.isVisible === false) g.hidden++;
   }
-  return [...m.values()].map((g) => ({ ...g, count: g.ids.length, status: g.hidden === g.ids.length ? 'unloaded' : 'loaded', statusLabel: g.hidden === g.ids.length ? 'Gizli (boşaltıldı)' : g.hidden ? `Kısmen gizli (${g.hidden})` : 'Gömülü' }));
+  return [...m.values()].map((g) => ({ ...g, count: g.ids.length, status: g.hidden === g.ids.length ? 'unloaded' : 'loaded', statusLabel: g.hidden === g.ids.length ? N_('Gizli (boşaltıldı)') : g.hidden ? N_('Kısmen gizli ({n})') : N_('Gömülü'), statusParams: { n: g.hidden } }));
 }
 
 // ---------------------------------------------------------------- içerik kurma
@@ -488,7 +490,7 @@ function layerUsedByHost(doc, layer) {
  */
 export function loadXref(doc, name, content, meta = {}, { visretain = true } = {}) {
   const old = doc.blocks.get(name);
-  if (old && !isXrefBlock(old)) throw new Error(`"${name}" dış referans değil (sıradan blok)`);
+  if (old && !isXrefBlock(old)) throw new Error(t('"{name}" dış referans değil (sıradan blok)', { name }));
   const x0 = old?._xref || {};
   const saved = x0.saved || {};
   const prev = new Map();
@@ -522,14 +524,14 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
 
 /** Yeni dış referans bloğu (içerikle) — ad çakışırsa hata */
 export function attachXref(doc, name, content, meta = {}, opts = {}) {
-  if (doc.blocks.has(name)) throw new Error(`"${name}" adında blok zaten var`);
+  if (doc.blocks.has(name)) throw new Error(t('"{name}" adında blok zaten var', { name }));
   return loadXref(doc, name, content, meta, opts);
 }
 
 /** Durum/meta günceller (blok nesnesi yenilenir) */
 export function setXrefMeta(doc, name, patch) {
   const b = doc.blocks.get(name);
-  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(t('"{name}" dış referansı yok', { name }));
   doc.blocks.set(name, { ...b, _xref: { ...b._xref, ...patch } });
   return doc.blocks.get(name)._xref;
 }
@@ -551,7 +553,7 @@ function ownedNested(doc, name) {
 /** UNLOAD: içerik ve bağımlı semboller kaldırılır, eklemeler ve yol kalır; katman durumları saklanır */
 export function unloadXref(doc, name) {
   const b = doc.blocks.get(name);
-  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(t('"{name}" dış referansı yok', { name }));
   const kids = ownedNested(doc, name);
   const saved = { ...(b._xref.saved || {}) };
   for (const k of depLayers(doc, name)) {
@@ -570,10 +572,10 @@ export function unloadXref(doc, name) {
  */
 export function detachXref(doc, name) {
   const b = doc.blocks.get(name);
-  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
+  if (!isXrefBlock(b)) throw new Error(t('"{name}" dış referansı yok', { name }));
   const refs = referencesOf(doc, name);
   const xparents = [...refs.blocks].filter((p) => isXrefBlock(doc.blocks.get(p)) || xrefOfDependent(doc, p));
-  if (xparents.length) throw new Error(`"${name}" iç içe dış referanstır (${xparents.join(', ')} içinde) — üst referansı ayırın ya da bağlayın`);
+  if (xparents.length) throw new Error(t('"{name}" iç içe dış referanstır ({parents} içinde) — üst referansı ayırın ya da bağlayın', { name, parents: xparents.join(', ') }));
   const removed = [];
   const changes = refs.model.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null }));
   const paperDeletes = [];
@@ -642,15 +644,15 @@ export function renameRefs(e, layerMap, blockMap) {
  */
 export function bindXref(doc, name, { type = 'bind', policy = null } = {}) {
   const b = doc.blocks.get(name);
-  if (!isXrefBlock(b)) throw new Error(`"${name}" dış referansı yok`);
-  if (!isBindable(b)) throw new Error(`"${name}" yüklü değil — bağlamadan önce yeniden yükleyin`);
+  if (!isXrefBlock(b)) throw new Error(t('"{name}" dış referansı yok', { name }));
+  if (!isBindable(b)) throw new Error(t('"{name}" yüklü değil — bağlamadan önce yeniden yükleyin', { name }));
   const bound = [];
   const layerMap = new Map(), blockMap = new Map();
   // önce iç içe referanslar
   for (const n of b._xref.nested || []) {
     const c = doc.blocks.get(n);
     if (!isXrefBlock(c)) continue;
-    if (!isBindable(c)) throw new Error(`İç içe "${n}" yüklü değil — önce yükleyin ya da ayırın`);
+    if (!isBindable(c)) throw new Error(t('İç içe "{name}" yüklü değil — önce yükleyin ya da ayırın', { name: n }));
     const r = bindXref(doc, n, { type, policy });
     bound.push(...r.bound);
     r.layerMap.forEach((v, k) => layerMap.set(k, v));
@@ -661,23 +663,23 @@ export function bindXref(doc, name, { type = 'bind', policy = null } = {}) {
   const lm = new Map(), bm = new Map();
   for (const k of depLayers(doc, name)) {
     const src = k.slice(name.length + 1);
-    const t = bindTargetName(src, name, { exists: existsL, type, policy });
-    lm.set(k, t.name);
-    if (!t.reuse) doc.layers.set(t.name, { ...doc.layers.get(k), name: t.name, _xdep: undefined });
+    const tgt = bindTargetName(src, name, { exists: existsL, type, policy });
+    lm.set(k, tgt.name);
+    if (!tgt.reuse) doc.layers.set(tgt.name, { ...doc.layers.get(k), name: tgt.name, _xdep: undefined });
   }
   const depB = depBlocks(doc, name);
   for (const k of depB) {
     const src = k.slice(name.length + 1);
-    const t = bindTargetName(src, name, { exists: (n) => existsB(n) || [...bm.values()].includes(n), type, policy });
-    bm.set(k, t.name);
+    const tgt = bindTargetName(src, name, { exists: (n) => existsB(n) || [...bm.values()].includes(n), type, policy });
+    bm.set(k, tgt.name);
   }
   const reuseB = new Set([...bm.entries()].filter(([, v]) => existsB(v) && !bm.has(v)).map(([k]) => k));
   for (const k of depB) {
     const db = doc.blocks.get(k);
     doc.blocks.delete(k);
     if (reuseB.has(k)) continue; // KEEP: mevcut tanım kullanılır
-    const t = bm.get(k);
-    doc.blocks.set(t, { name: t, basePoint: db.basePoint, entities: (db.entities || []).map((e) => renameRefs(e, lm, bm)) });
+    const tgt = bm.get(k);
+    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, entities: (db.entities || []).map((e) => renameRefs(e, lm, bm)) });
   }
   const x = doc.blocks.get(name);
   doc.blocks.set(name, { name, basePoint: x.basePoint, entities: (x.entities || []).map((e) => renameRefs(e, lm, bm)) });

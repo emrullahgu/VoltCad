@@ -4,6 +4,7 @@
 'use strict';
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
+const { t } = require('./i18n.cjs'); // menü / soru metinleri (çıkarıcı işareti: from 'i18n')
 
 /** Komut satırından / dosya ilişkilendirmesinden / Finder'dan açılabilen dosyalar */
 const ARG_EXT = /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i;
@@ -89,31 +90,31 @@ function iconPath(appDir, { exists = () => true, platform = process.platform } =
 function menuTemplate(platform = process.platform, { appName = 'VoltCAD Viewer', isPackaged = true } = {}) {
   if (platform !== 'darwin') return null;
   const view = [
-    { role: 'resetZoom', label: 'Gerçek boyut' }, { role: 'zoomIn', label: 'Yakınlaştır' }, { role: 'zoomOut', label: 'Uzaklaştır' },
-    { type: 'separator' }, { role: 'togglefullscreen', label: 'Tam ekran' },
+    { role: 'resetZoom', label: t('Gerçek boyut') }, { role: 'zoomIn', label: t('Yakınlaştır') }, { role: 'zoomOut', label: t('Uzaklaştır') },
+    { type: 'separator' }, { role: 'togglefullscreen', label: t('Tam ekran') },
   ];
-  if (!isPackaged) view.unshift({ role: 'reload', label: 'Yeniden yükle' }, { role: 'toggleDevTools', label: 'Geliştirici araçları' }, { type: 'separator' });
+  if (!isPackaged) view.unshift({ role: 'reload', label: t('Yeniden yükle') }, { role: 'toggleDevTools', label: t('Geliştirici araçları') }, { type: 'separator' });
   return [
     {
       label: appName, role: 'appMenu', submenu: [
-        { role: 'about', label: `${appName} hakkında` }, { type: 'separator' },
-        { role: 'services', label: 'Hizmetler' }, { type: 'separator' },
-        { role: 'hide', label: `${appName} uygulamasını gizle` }, { role: 'hideOthers', label: 'Diğerlerini gizle' }, { role: 'unhide', label: 'Tümünü göster' },
-        { type: 'separator' }, { role: 'quit', label: `${appName} uygulamasından çık` },
+        { role: 'about', label: t('{app} hakkında', { app: appName }) }, { type: 'separator' },
+        { role: 'services', label: t('Hizmetler') }, { type: 'separator' },
+        { role: 'hide', label: t('{app} uygulamasını gizle', { app: appName }) }, { role: 'hideOthers', label: t('Diğerlerini gizle') }, { role: 'unhide', label: t('Tümünü göster') },
+        { type: 'separator' }, { role: 'quit', label: t('{app} uygulamasından çık', { app: appName }) },
       ],
     },
-    { label: 'Dosya', role: 'fileMenu', submenu: [{ role: 'close', label: 'Pencereyi kapat' }] },
+    { label: t('Dosya'), role: 'fileMenu', submenu: [{ role: 'close', label: t('Pencereyi kapat') }] },
     {
-      label: 'Düzen', role: 'editMenu', submenu: [
-        { role: 'undo', label: 'Geri al' }, { role: 'redo', label: 'Yinele' }, { type: 'separator' },
-        { role: 'cut', label: 'Kes' }, { role: 'copy', label: 'Kopyala' }, { role: 'paste', label: 'Yapıştır' },
-        { role: 'pasteAndMatchStyle', label: 'Yapıştır ve biçemi eşle' }, { role: 'delete', label: 'Sil' }, { role: 'selectAll', label: 'Tümünü seç' },
+      label: t('Düzen'), role: 'editMenu', submenu: [
+        { role: 'undo', label: t('Geri al') }, { role: 'redo', label: t('Yinele') }, { type: 'separator' },
+        { role: 'cut', label: t('Kes') }, { role: 'copy', label: t('Kopyala') }, { role: 'paste', label: t('Yapıştır') },
+        { role: 'pasteAndMatchStyle', label: t('Yapıştır ve biçemi eşle') }, { role: 'delete', label: t('Sil') }, { role: 'selectAll', label: t('Tümünü seç') },
       ],
     },
-    { label: 'Görünüm', submenu: view },
+    { label: t('Görünüm'), submenu: view },
     {
-      label: 'Pencere', role: 'windowMenu', submenu: [
-        { role: 'minimize', label: 'Küçült' }, { role: 'zoom', label: 'Yakınlaştır/Uzaklaştır' }, { type: 'separator' }, { role: 'front', label: 'Tümünü öne getir' },
+      label: t('Pencere'), role: 'windowMenu', submenu: [
+        { role: 'minimize', label: t('Küçült') }, { role: 'zoom', label: t('Yakınlaştır/Uzaklaştır') }, { type: 'separator' }, { role: 'front', label: t('Tümünü öne getir') },
       ],
     },
   ];
@@ -126,9 +127,9 @@ function menuTemplate(platform = process.platform, { appName = 'VoltCAD Viewer',
 function closePrompt(platform = process.platform) {
   const mac = platform === 'darwin';
   return {
-    type: 'warning', buttons: [mac ? 'Kaydetmeden kapat' : 'Kaydetmeden çık', 'İptal'], defaultId: 1, cancelId: 1,
-    title: 'Kaydedilmemiş değişiklikler',
-    message: `Çizimde kaydedilmemiş değişiklikler var. Yine de ${mac ? 'pencere kapatılsın' : 'çıkılsın'} mı?`,
+    type: 'warning', buttons: [mac ? t('Kaydetmeden kapat') : t('Kaydetmeden çık'), t('İptal')], defaultId: 1, cancelId: 1,
+    title: t('Kaydedilmemiş değişiklikler'),
+    message: mac ? t('Çizimde kaydedilmemiş değişiklikler var. Yine de pencere kapatılsın mı?') : t('Çizimde kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?'),
   };
 }
 

@@ -5,13 +5,14 @@ import { toDss } from './dss.js';
 import { toPandapower } from './pandapower.js';
 import { toMatpower } from './matpower.js';
 import { runLoadFlow, solveLoadFlow, summarize, LF_SOLVERS } from '../../net/loadflow.js';
+import { t, tOut } from '../../i18n.js';
 
 /** Biçimler: anahtar → {label, ext, mime, write(vcnet, opts)} */
 export const NET_FORMATS = {
-  dss: { label: 'OpenDSS betiği (.dss)', ext: 'dss', mime: 'text/plain', write: (V, o) => toDss(V, o) },
-  pandapower: { label: 'pandapower Python betiği (.py)', ext: 'py', mime: 'text/x-python', write: (V) => toPandapower(V) },
+  dss: { label: t('OpenDSS betiği (.dss)'), ext: 'dss', mime: 'text/plain', write: (V, o) => toDss(V, o) },
+  pandapower: { label: t('pandapower Python betiği (.py)'), ext: 'py', mime: 'text/x-python', write: (V) => toPandapower(V) },
   matpower: { label: 'MATPOWER case (.m)', ext: 'm', mime: 'text/plain', write: (V, o) => toMatpower(V, o) },
-  vcnet: { label: 'vcnet ara model (.json)', ext: 'json', mime: 'application/json', write: (V) => vcnetJson(V) },
+  vcnet: { label: t('vcnet ara model (.json)'), ext: 'json', mime: 'application/json', write: (V) => vcnetJson(V) },
 };
 /** Komut satırı / arayüz takma adları */
 export const FORMAT_ALIASES = { DSS: 'dss', OPENDSS: 'dss', PANDAPOWER: 'pandapower', PP: 'pandapower', PY: 'pandapower', MATPOWER: 'matpower', M: 'matpower', MPC: 'matpower', VCNET: 'vcnet', JSON: 'vcnet' };
@@ -35,7 +36,7 @@ export function vcnetFromModel({ M, mode = null, settings = {}, lookup = null, L
     S = summarize(R, { vdRef: st.vdRef, U0: (k) => u1.get(k) ?? null });
   }
   const V = buildVcnet({ net: LF.net, R, S, name, f, mode: LF.mode?.name || LF.mode?.id || null });
-  if (R && R !== LF.R) V.notes.push('Gömülü VoltCAD sonuçları bu ağın ks uygulanmadan yeniden çözümüdür; YUKAKISI (ks bara girişinde) sonuçlarından farklıdır.');
+  if (R && R !== LF.R) V.notes.push(tOut('Gömülü VoltCAD sonuçları bu ağın ks uygulanmadan yeniden çözümüdür; YUKAKISI (ks bara girişinde) sonuçlarından farklıdır.'));
   return V;
 }
 
@@ -45,7 +46,7 @@ export function vcnetFromModel({ M, mode = null, settings = {}, lookup = null, L
  */
 export function exportNet(fmt, V, opts = {}) {
   const k = formatKey(fmt);
-  if (!k) throw new Error(`Bilinmeyen ağ dışa aktarım biçimi: ${fmt}`);
+  if (!k) throw new Error(t('Bilinmeyen ağ dışa aktarım biçimi: {fmt}', { fmt }));
   const F = NET_FORMATS[k];
   return { key: k, text: F.write(V, opts), ext: F.ext, mime: F.mime, label: F.label };
 }

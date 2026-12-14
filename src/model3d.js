@@ -2,9 +2,10 @@
 // EXTRUDE profil ağı, 3DFACE, kulak kırpma (ear clipping) üçgenlemesi ve 3B ölçüm için köşe yakalama.
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
 import { bulgePts, splinePts } from './geometry.js';
+import { t } from './i18n.js';
 
 /** 3B görsel stiller (AutoCAD VSCURRENT karşılıkları) */
-export const VISUAL_STYLES = { wire: 'Tel kafes', shaded: 'Gölgeli', shadedEdges: 'Gölgeli + kenar', hidden: 'Gizli çizgi' };
+export const VISUAL_STYLES = { wire: t('Tel kafes'), shaded: t('Gölgeli'), shadedEdges: t('Gölgeli + kenar'), hidden: t('Gizli çizgi') };
 
 /** Kalınlık (DXF 39) yazılan / düzenlenen nesne türleri */
 export const THICK_TYPES = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D']);
@@ -307,15 +308,15 @@ function capFaces(pts, zb, zt, props, which = 'both') {
  * Dönüş: {modified: yeni profil nesnesi | null, faces: [3DFACE], warning?: string}
  */
 export function extrudeProfile(e, h, { mode = 'thickness', caps = false, segments = 64 } = {}) {
-  if (!Number.isFinite(h) || Math.abs(h) < 1e-12) return { modified: null, faces: [], warning: 'Yükseklik sıfır olamaz' };
-  if (!isProfile(e)) return { modified: null, faces: [], warning: 'Kapalı polyline veya daire değil' };
+  if (!Number.isFinite(h) || Math.abs(h) < 1e-12) return { modified: null, faces: [], warning: t('Yükseklik sıfır olamaz') };
+  if (!isProfile(e)) return { modified: null, faces: [], warning: t('Kapalı polyline veya daire değil') };
   const props = { layer: e.layer || '0', colorIndex: e.colorIndex ?? 256 };
   if (e.color != null && e.colorIndex > 256) props.color = e.color;
   if (e._hex) props._hex = e._hex;
   const out = { modified: null, faces: [] };
   if (mode === 'thickness') { out.modified = structuredClone(e); setThickness(out.modified, h); }
   const pr = (mode === 'mesh' || caps) ? profileOf(e, { segments }) : null;
-  if ((mode === 'mesh' || caps) && !pr) { out.warning = 'Profil geometrisi geçersiz (sıfır alan)'; return out; }
+  if ((mode === 'mesh' || caps) && !pr) { out.warning = t('Profil geometrisi geçersiz (sıfır alan)'); return out; }
   if (!pr) return out;
   let { pts, corners } = pr;
   if (signedArea(pts) < 0) { // CCW yap; köşe dizinlerini aynala
@@ -336,7 +337,7 @@ export function extrudeProfile(e, h, { mode = 'thickness', caps = false, segment
     }
   }
   if (caps) {
-    if (selfIntersects(pts)) out.warning = 'Kendini kesen profil: kapak üretilmedi';
+    if (selfIntersects(pts)) out.warning = t('Kendini kesen profil: kapak üretilmedi');
     else out.faces.push(...capFaces(pts, zb, zt, props));
   }
   return out;
@@ -441,7 +442,7 @@ export function cleanPath(pts, closed = false) {
  */
 export function rmfFrames(pts, { closed = false, up = [0, 0, 1] } = {}) {
   const n = pts.length;
-  if (n < 2) throw new Error('Yol en az iki farklı nokta içermeli');
+  if (n < 2) throw new Error(t('Yol en az iki farklı nokta içermeli'));
   const ns = closed ? n : n - 1;
   const d = [], seg = [];
   for (let i = 0; i < ns; i++) { const v = v3sub(pts[(i + 1) % n], pts[i]); seg.push(v3len(v)); d.push(v3unit(v)); }
@@ -452,9 +453,9 @@ export function rmfFrames(pts, { closed = false, up = [0, 0, 1] } = {}) {
     const a = inSeg(i), b = outSeg(i);
     if (a >= 0 && b >= 0) {
       const bv = v3add(d[a], d[b]);
-      if (v3len(bv) < 1e-9) throw new Error(`Yol ${i + 1}. noktada geri dönüyor (180° köşe)`);
-      const t = v3unit(bv), ch = v3dot(d[a], t); // cos(θ/2)
-      T.push(t); miter.push({ turn: 2 * Math.acos(Math.max(-1, Math.min(1, ch))), f: 1 / ch });
+      if (v3len(bv) < 1e-9) throw new Error(t('Yol {i}. noktada geri dönüyor (180° köşe)', { i: i + 1 }));
+      const tv = v3unit(bv), ch = v3dot(d[a], tv); // cos(θ/2)
+      T.push(tv); miter.push({ turn: 2 * Math.acos(Math.max(-1, Math.min(1, ch))), f: 1 / ch });
     } else { T.push(d[a >= 0 ? a : b]); miter.push({ turn: 0, f: 1 }); }
   }
   const s = [0];
@@ -553,20 +554,20 @@ export function sweepProfile(rings, path, o = {}) {
   const { up = [0, 0, 1], base = [0, 0], capTris = null, maxTurnDeg = 150 } = o;
   const rs = [];
   (rings || []).forEach((r, i) => { const q = normRing(r, i === 0); if (q) rs.push(q.map((p) => [p[0] - (+base[0] || 0), p[1] - (+base[1] || 0)])); else if (i === 0) rs.push(null); });
-  if (!rs.length || !rs[0]) throw new Error('Profil geçersiz (en az üç köşeli, alanı sıfırdan büyük kapalı halka)');
+  if (!rs.length || !rs[0]) throw new Error(t('Profil geçersiz (en az üç köşeli, alanı sıfırdan büyük kapalı halka)'));
   const cp = cleanPath(path, !!o.closed);
-  if (cp.pts.length < 2) throw new Error('Yol en az iki farklı nokta içermeli');
+  if (cp.pts.length < 2) throw new Error(t('Yol en az iki farklı nokta içermeli'));
   const closed = cp.closed;
   let pts = cp.pts;
   const warnings = [];
   let twist = Number.isFinite(+o.twist) ? +o.twist : 0, scale = Number.isFinite(+o.scale) && +o.scale > 0 ? +o.scale : 1;
-  if (closed && (twist || scale !== 1)) { warnings.push('Kapalı yolda burulma / ölçek uygulanmadı'); twist = 0; scale = 1; }
+  if (closed && (twist || scale !== 1)) { warnings.push(t('Kapalı yolda burulma / ölçek uygulanmadı')); twist = 0; scale = 1; }
   if (twist) pts = subdividePath(pts, 2 * Math.ceil(Math.abs(twist) / (Math.PI / 45))); // kesit başına ≤ 2° burulma, çift sayıda aralık
   const n = pts.length;
-  if (o.scale != null && !(+o.scale > 0)) warnings.push('Ölçek sıfırdan büyük olmalı: 1 alındı');
+  if (o.scale != null && !(+o.scale > 0)) warnings.push(t('Ölçek sıfırdan büyük olmalı: 1 alındı'));
   const F = rmfFrames(pts, { closed, up });
   const maxTurn = (maxTurnDeg * Math.PI) / 180;
-  F.miter.forEach((m, i) => { if (m.turn > maxTurn + 1e-12) throw new Error(`Yol ${i + 1}. noktada çok keskin dönüyor (${(m.turn * 180 / Math.PI).toFixed(1)}° > ${maxTurnDeg}°)`); });
+  F.miter.forEach((m, i) => { if (m.turn > maxTurn + 1e-12) throw new Error(t('Yol {i}. noktada çok keskin dönüyor ({deg}° > {max}°)', { i: i + 1, deg: (m.turn * 180 / Math.PI).toFixed(1), max: maxTurnDeg })); });
   const nr = rs.reduce((s, r) => s + r.length, 0);
   const pos = new Float64Array(n * nr * 3), ns = closed ? n : n - 1;
   for (let i = 0; i < n; i++) {
@@ -596,7 +597,7 @@ export function sweepProfile(rings, path, o = {}) {
       if (da <= F.seg[i] * 1e-9) { bad++; break; }
     }
   }
-  if (bad) warnings.push(`Büküm yarıçapı profile göre küçük: ${bad} parçada katı kendini kesebilir`);
+  if (bad) warnings.push(t('Büküm yarıçapı profile göre küçük: {n} parçada katı kendini kesebilir', { n: bad }));
   const tri = [];
   const ringBase = [];
   { let b = 0; for (const r of rs) { ringBase.push(b); b += r.length; } }
@@ -618,8 +619,8 @@ export function sweepProfile(rings, path, o = {}) {
     let caps;
     if (typeof capTris === 'function') caps = capTris(rs);
     else if (rs.length === 1) caps = triangulate(rs[0]);
-    else throw new Error('Delikli profil kapağı için üçgenleyici (capTris) gerekli');
-    if (!caps?.length) throw new Error('Profil kapağı üçgenlenemedi');
+    else throw new Error(t('Delikli profil kapağı için üçgenleyici (capTris) gerekli'));
+    if (!caps?.length) throw new Error(t('Profil kapağı üçgenlenemedi'));
     const flat = rs.flat();
     const last = (n - 1) * nr;
     for (const [a, b, c] of caps) {

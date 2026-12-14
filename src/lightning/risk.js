@@ -24,6 +24,7 @@
 //        tehlikeye attığı hastaneler vb. — "special" bayrağı)
 //   Kabul edilebilir risk RT(L1) = 10⁻⁵ 1/yıl (Tablo 4; proje girdisiyle değiştirilebilir). R1 ≤ RT değilse önlem seçimi (Şekil 2 akışı):
 //   LPS sınıfı IV → I sırayla denenir (PB, eşleşen PEB; "special" ise koordineli SPD PSPD de aynı LPL); ilk sağlayan sınıf önerilir.
+import { N_, getOutLang, numLocale, t, tOut } from '../i18n.js';
 
 export const RT_DEFAULT = { L1: 1e-5, L2: 1e-3, L3: 1e-4 };
 export const HOURS = 8760;
@@ -32,59 +33,59 @@ export const LL_DEFAULT = 1000; // m — hat bölüm uzunluğu bilinmiyorsa
 
 const opt = (key, label, v) => Object.freeze({ key, label, v });
 /** Tablo A.1 — konum katsayısı CD / CDJ */
-export const CD_OPTS = [opt('higher', 'Daha yüksek nesnelerle çevrili', 0.25), opt('same', 'Aynı ya da daha alçak nesnelerle çevrili', 0.5), opt('isolated', 'Yalnız (yakınında nesne yok)', 1), opt('hilltop', 'Tepe / yükselti üzerinde yalnız', 2)];
+export const CD_OPTS = [opt('higher', t('Daha yüksek nesnelerle çevrili'), 0.25), opt('same', t('Aynı ya da daha alçak nesnelerle çevrili'), 0.5), opt('isolated', t('Yalnız (yakınında nesne yok)'), 1), opt('hilltop', t('Tepe / yükselti üzerinde yalnız'), 2)];
 /** Tablo A.2 — tesis katsayısı CI */
-export const CI_OPTS = [opt('aerial', 'Havai', 1), opt('buried', 'Yeraltı', 0.5), opt('meshed', 'Tamamı gözlü topraklama içinde yeraltı', 0.01)];
+export const CI_OPTS = [opt('aerial', t('Havai'), 1), opt('buried', t('Yeraltı'), 0.5), opt('meshed', t('Tamamı gözlü topraklama içinde yeraltı'), 0.01)];
 /** Tablo A.3 — hat tipi katsayısı CT */
-export const CT_OPTS = [opt('lv', 'AG enerji, haberleşme ya da veri hattı', 1), opt('hv', 'OG/YG enerji hattı (OG/AG trafolu)', 0.2)];
+export const CT_OPTS = [opt('lv', t('AG enerji, haberleşme ya da veri hattı'), 1), opt('hv', t('OG/YG enerji hattı (OG/AG trafolu)'), 0.2)];
 /** Tablo A.4 — çevre katsayısı CE */
-export const CE_OPTS = [opt('rural', 'Kırsal', 1), opt('suburban', 'Banliyö', 0.5), opt('urban', 'Kentsel', 0.1), opt('urban_tall', 'Kentsel, yüksek yapılar (> 20 m)', 0.01)];
+export const CE_OPTS = [opt('rural', t('Kırsal'), 1), opt('suburban', t('Banliyö'), 0.5), opt('urban', t('Kentsel'), 0.1), opt('urban_tall', t('Kentsel, yüksek yapılar (> 20 m)'), 0.01)];
 /** Tablo B.1 — PTA (dokunma/adım koruma önlemi) */
-export const PTA_OPTS = [opt('none', 'Önlem yok', 1), opt('notice', 'Uyarı levhaları', 0.1), opt('insul', 'Açıktaki kısmın elektriksel yalıtımı', 0.01), opt('equip', 'Etkin zemin eş potansiyellemesi', 0.01), opt('restrict', 'Fiziksel engel / yapı iskeleti iniş iletkeni', 0)];
+export const PTA_OPTS = [opt('none', t('Önlem yok'), 1), opt('notice', t('Uyarı levhaları'), 0.1), opt('insul', t('Açıktaki kısmın elektriksel yalıtımı'), 0.01), opt('equip', t('Etkin zemin eş potansiyellemesi'), 0.01), opt('restrict', t('Fiziksel engel / yapı iskeleti iniş iletkeni'), 0)];
 /** Tablo B.2 — PB (YKS sınıfına göre fiziksel hasar olasılığı) */
-export const PB_OPTS = [opt('none', 'YKS yok', 1), opt('IV', 'YKS sınıf IV', 0.2), opt('III', 'YKS sınıf III', 0.1), opt('II', 'YKS sınıf II', 0.05), opt('I', 'YKS sınıf I', 0.02),
-  opt('I+', 'Sınıf I yakalama + sürekli metal iskelet iniş', 0.01), opt('metal', 'Metal çatı + tam metal iskelet (doğal bileşen)', 0.001)];
+export const PB_OPTS = [opt('none', t('YKS yok'), 1), opt('IV', t('YKS sınıf IV'), 0.2), opt('III', t('YKS sınıf III'), 0.1), opt('II', t('YKS sınıf II'), 0.05), opt('I', t('YKS sınıf I'), 0.02),
+  opt('I+', t('Sınıf I yakalama + sürekli metal iskelet iniş'), 0.01), opt('metal', t('Metal çatı + tam metal iskelet (doğal bileşen)'), 0.001)];
 /** Tablo B.3 / B.7 — koordineli SPD (PSPD) ve eş potansiyel bağlama SPD'si (PEB), LPL'ye göre */
-export const SPD_OPTS = [opt('none', 'SPD yok', 1), opt('III-IV', 'LPL III–IV', 0.05), opt('II', 'LPL II', 0.02), opt('I', 'LPL I', 0.01), opt('better5', 'LPL I\'den iyi (0,005)', 0.005), opt('better1', 'LPL I\'den iyi (0,001)', 0.001)];
+export const SPD_OPTS = [opt('none', t('SPD yok'), 1), opt('III-IV', 'LPL III–IV', 0.05), opt('II', 'LPL II', 0.02), opt('I', 'LPL I', 0.01), opt('better5', t('LPL I\'den iyi (0,005)'), 0.005), opt('better1', t('LPL I\'den iyi (0,001)'), 0.001)];
 /** Tablo B.5 — KS3 (iç kablolama) */
-export const KS3_OPTS = [opt('loop50', 'Ekransız, döngü önlemi yok (≈ 50 m²)', 1), opt('loop10', 'Ekransız, büyük döngüden kaçınılmış (≈ 10 m²)', 0.2), opt('loop05', 'Ekransız, döngüden kaçınılmış (≈ 0,5 m²)', 0.01), opt('shield', 'Ekranlı / metal boru içinde', 0.0001)];
+export const KS3_OPTS = [opt('loop50', t('Ekransız, döngü önlemi yok (≈ 50 m²)'), 1), opt('loop10', t('Ekransız, büyük döngüden kaçınılmış (≈ 10 m²)'), 0.2), opt('loop05', t('Ekransız, döngüden kaçınılmış (≈ 0,5 m²)'), 0.01), opt('shield', t('Ekranlı / metal boru içinde'), 0.0001)];
 /** Tablo B.6 — PTU (hat girişinde dokunma koruma önlemi) */
-export const PTU_OPTS = [opt('none', 'Önlem yok', 1), opt('notice', 'Uyarı levhaları', 0.1), opt('insul', 'Elektriksel yalıtım', 0.01), opt('restrict', 'Fiziksel engel', 0)];
+export const PTU_OPTS = [opt('none', t('Önlem yok'), 1), opt('notice', t('Uyarı levhaları'), 0.1), opt('insul', t('Elektriksel yalıtım'), 0.01), opt('restrict', t('Fiziksel engel'), 0)];
 /** Tablo B.4 — CLD / CLI (hat ekranı, topraklama, yalıtma) */
 export const CLD_OPTS = [
-  Object.freeze({ key: 'aerial_unsh', label: 'Havai, ekransız', cld: 1, cli: 1 }),
-  Object.freeze({ key: 'buried_unsh', label: 'Yeraltı, ekransız', cld: 1, cli: 1 }),
-  Object.freeze({ key: 'mgn', label: 'Çok noktadan topraklı nötrlü enerji hattı', cld: 1, cli: 0.2 }),
-  Object.freeze({ key: 'buried_sh_nb', label: 'Yeraltı ekranlı, ekran donanım barasına bağlı değil', cld: 1, cli: 0.3 }),
-  Object.freeze({ key: 'aerial_sh_nb', label: 'Havai ekranlı, ekran donanım barasına bağlı değil', cld: 1, cli: 0.1 }),
-  Object.freeze({ key: 'buried_sh_b', label: 'Yeraltı ekranlı, ekran donanımla aynı baraya bağlı', cld: 1, cli: 0 }),
-  Object.freeze({ key: 'aerial_sh_b', label: 'Havai ekranlı, ekran donanımla aynı baraya bağlı', cld: 1, cli: 0 }),
-  Object.freeze({ key: 'lpc', label: 'Yıldırım koruyucu kablo / metal kanal / metal boru', cld: 0, cli: 0 }),
-  Object.freeze({ key: 'isol', label: 'Yalıtma arabirimi (ayırıcı trafo, optik vb.)', cld: 0, cli: 0 }),
+  Object.freeze({ key: 'aerial_unsh', label: t('Havai, ekransız'), cld: 1, cli: 1 }),
+  Object.freeze({ key: 'buried_unsh', label: t('Yeraltı, ekransız'), cld: 1, cli: 1 }),
+  Object.freeze({ key: 'mgn', label: t('Çok noktadan topraklı nötrlü enerji hattı'), cld: 1, cli: 0.2 }),
+  Object.freeze({ key: 'buried_sh_nb', label: t('Yeraltı ekranlı, ekran donanım barasına bağlı değil'), cld: 1, cli: 0.3 }),
+  Object.freeze({ key: 'aerial_sh_nb', label: t('Havai ekranlı, ekran donanım barasına bağlı değil'), cld: 1, cli: 0.1 }),
+  Object.freeze({ key: 'buried_sh_b', label: t('Yeraltı ekranlı, ekran donanımla aynı baraya bağlı'), cld: 1, cli: 0 }),
+  Object.freeze({ key: 'aerial_sh_b', label: t('Havai ekranlı, ekran donanımla aynı baraya bağlı'), cld: 1, cli: 0 }),
+  Object.freeze({ key: 'lpc', label: t('Yıldırım koruyucu kablo / metal kanal / metal boru'), cld: 0, cli: 0 }),
+  Object.freeze({ key: 'isol', label: t('Yalıtma arabirimi (ayırıcı trafo, optik vb.)'), cld: 0, cli: 0 }),
 ];
 /** Tablo B.8 — PLD satırları (ekran direnci RS) ve UW sütunları [kV] */
 export const UW_COLS = [1, 1.5, 2.5, 4, 6];
 export const PLD_ROWS = [
-  Object.freeze({ key: 'unsh', label: 'Ekransız ya da ekranı donanım barasına bağlı değil', p: [1, 1, 1, 1, 1] }),
-  Object.freeze({ key: 'rs20', label: 'Ekranlı, bağlı, 5 < RS ≤ 20 Ω/km', p: [1, 1, 0.95, 0.9, 0.8] }),
-  Object.freeze({ key: 'rs5', label: 'Ekranlı, bağlı, 1 < RS ≤ 5 Ω/km', p: [0.9, 0.8, 0.6, 0.3, 0.1] }),
-  Object.freeze({ key: 'rs1', label: 'Ekranlı, bağlı, RS ≤ 1 Ω/km', p: [0.6, 0.4, 0.2, 0.04, 0.02] }),
+  Object.freeze({ key: 'unsh', label: t('Ekransız ya da ekranı donanım barasına bağlı değil'), p: [1, 1, 1, 1, 1] }),
+  Object.freeze({ key: 'rs20', label: t('Ekranlı, bağlı, 5 < RS ≤ 20 Ω/km'), p: [1, 1, 0.95, 0.9, 0.8] }),
+  Object.freeze({ key: 'rs5', label: t('Ekranlı, bağlı, 1 < RS ≤ 5 Ω/km'), p: [0.9, 0.8, 0.6, 0.3, 0.1] }),
+  Object.freeze({ key: 'rs1', label: t('Ekranlı, bağlı, RS ≤ 1 Ω/km'), p: [0.6, 0.4, 0.2, 0.04, 0.02] }),
 ];
 /** Tablo B.9 (PLI) — hat türü × UW */
 export const PLI_ROWS = { power: [1, 0.6, 0.3, 0.16, 0.1], telecom: [1, 0.5, 0.2, 0.08, 0.04] };
 /** Tablo C.3 — rt (zemin / döşeme türü) */
-export const RT_OPTS = [opt('agri', 'Toprak, beton (≤ 1 kΩ)', 1e-2), opt('marble', 'Mermer, seramik (1–10 kΩ)', 1e-3), opt('gravel', 'Çakıl, halı, moket (10–100 kΩ)', 1e-4), opt('asphalt', 'Asfalt, linolyum, ahşap (≥ 100 kΩ)', 1e-5)];
+export const RT_OPTS = [opt('agri', t('Toprak, beton (≤ 1 kΩ)'), 1e-2), opt('marble', t('Mermer, seramik (1–10 kΩ)'), 1e-3), opt('gravel', t('Çakıl, halı, moket (10–100 kΩ)'), 1e-4), opt('asphalt', t('Asfalt, linolyum, ahşap (≥ 100 kΩ)'), 1e-5)];
 /** Tablo C.4 — rp (yangın önlemleri) */
-export const RP_OPTS = [opt('none', 'Önlem yok', 1), opt('manual', 'Söndürücü, el ile söndürme, el ile alarm, hidrant, yangın bölmesi, kaçış yolu (biri)', 0.5), opt('auto', 'Otomatik söndürme ya da otomatik alarm (biri)', 0.2)];
+export const RP_OPTS = [opt('none', t('Önlem yok'), 1), opt('manual', t('Söndürücü, el ile söndürme, el ile alarm, hidrant, yangın bölmesi, kaçış yolu (biri)'), 0.5), opt('auto', t('Otomatik söndürme ya da otomatik alarm (biri)'), 0.2)];
 /** Tablo C.5 — rf (yangın / patlama riski) */
-export const RF_OPTS = [opt('ex0', 'Patlama: bölge 0, 20 ve katı patlayıcı', 1), opt('ex1', 'Patlama: bölge 1, 21', 0.1), opt('ex2', 'Patlama: bölge 2, 22', 0.001),
-  opt('high', 'Yangın riski yüksek', 0.1), opt('ord', 'Yangın riski olağan', 0.01), opt('low', 'Yangın riski düşük', 0.001), opt('nil', 'Yangın riski yok', 0)];
+export const RF_OPTS = [opt('ex0', t('Patlama: bölge 0, 20 ve katı patlayıcı'), 1), opt('ex1', t('Patlama: bölge 1, 21'), 0.1), opt('ex2', t('Patlama: bölge 2, 22'), 0.001),
+  opt('high', t('Yangın riski yüksek'), 0.1), opt('ord', t('Yangın riski olağan'), 0.01), opt('low', t('Yangın riski düşük'), 0.001), opt('nil', t('Yangın riski yok'), 0)];
 /** Tablo C.6 — hz (özel tehlike) */
-export const HZ_OPTS = [opt('none', 'Özel tehlike yok', 1), opt('lowpanic', 'Düşük panik (≤ 2 kat, ≤ 100 kişi)', 2), opt('avgpanic', 'Orta panik (100–1000 kişi)', 5), opt('evac', 'Tahliye güçlüğü (hareket edemeyen kişiler)', 5), opt('highpanic', 'Yüksek panik (> 1000 kişi)', 10)];
+export const HZ_OPTS = [opt('none', t('Özel tehlike yok'), 1), opt('lowpanic', t('Düşük panik (≤ 2 kat, ≤ 100 kişi)'), 2), opt('avgpanic', t('Orta panik (100–1000 kişi)'), 5), opt('evac', t('Tahliye güçlüğü (hareket edemeyen kişiler)'), 5), opt('highpanic', t('Yüksek panik (> 1000 kişi)'), 10)];
 /** Tablo C.2 — tipik kayıp değerleri (L1) */
 export const LT_DEFAULT = 1e-2;
-export const LF_OPTS = [opt('ex', 'Patlama riski', 0.1), opt('hosp', 'Hastane, otel, okul, kamu binası', 0.1), opt('public', 'Eğlence yeri, ibadethane, müze', 0.05), opt('ind', 'Sanayi, ticari', 0.02), opt('other', 'Diğer', 0.01)];
-export const LO_OPTS = [opt('none', 'İç sistem arızası hayatı tehlikeye atmaz', 0), opt('ex', 'Patlama riski', 0.1), opt('icu', 'Hastane yoğun bakım / ameliyathane', 0.01), opt('hosp', 'Hastanenin diğer bölümleri', 0.001)];
+export const LF_OPTS = [opt('ex', t('Patlama riski'), 0.1), opt('hosp', t('Hastane, otel, okul, kamu binası'), 0.1), opt('public', t('Eğlence yeri, ibadethane, müze'), 0.05), opt('ind', t('Sanayi, ticari'), 0.02), opt('other', t('Diğer'), 0.01)];
+export const LO_OPTS = [opt('none', t('İç sistem arızası hayatı tehlikeye atmaz'), 0), opt('ex', t('Patlama riski'), 0.1), opt('icu', t('Hastane yoğun bakım / ameliyathane'), 0.01), opt('hosp', t('Hastanenin diğer bölümleri'), 0.001)];
 
 /** Sınıf → eşleşen eş potansiyel bağlama SPD LPL'si (PEB) */
 export const PEB_FOR_CLASS = { IV: 'III-IV', III: 'III-IV', II: 'II', I: 'I' };
@@ -135,10 +136,10 @@ export function sampleInput() {
     structure: { L: 15, W: 20, H: 6, Hp: '', cd: 'isolated' },
     measures: { lps: 'none', peb: 'none' },
     nt: 4,
-    zones: [{ name: 'Z1 iç mekân', nz: 4, tz: 8760, rt: 'agri', pta: 'none', ptu: 'none', rp: 'manual', rf: 'ord', hz: 'none', LT: LT_DEFAULT, LF: 'other', LO: 'none', spd: 'none', ks3: 'loop50', UW: 2.5, wm1: '', wm2: '' }],
+    zones: [{ name: t('Z1 iç mekân'), nz: 4, tz: 8760, rt: 'agri', pta: 'none', ptu: 'none', rp: 'manual', rf: 'ord', hz: 'none', LT: LT_DEFAULT, LF: 'other', LO: 'none', spd: 'none', ks3: 'loop50', UW: 2.5, wm1: '', wm2: '' }],
     lines: [
-      { name: 'Enerji hattı (AG)', type: 'power', LL: 1000, ci: 'aerial', ce: 'rural', ct: 'lv', cld: 'aerial_unsh', shield: 'unsh', UW: 2.5, peb: '', adj: null },
-      { name: 'Haberleşme hattı', type: 'telecom', LL: 1000, ci: 'buried', ce: 'rural', ct: 'lv', cld: 'buried_unsh', shield: 'unsh', UW: 1.5, peb: '', adj: null },
+      { name: t('Enerji hattı (AG)'), type: 'power', LL: 1000, ci: 'aerial', ce: 'rural', ct: 'lv', cld: 'aerial_unsh', shield: 'unsh', UW: 2.5, peb: '', adj: null },
+      { name: t('Haberleşme hattı'), type: 'telecom', LL: 1000, ci: 'buried', ce: 'rural', ct: 'lv', cld: 'buried_unsh', shield: 'unsh', UW: 1.5, peb: '', adj: null },
     ],
   };
 }
@@ -152,18 +153,18 @@ export function riskR1(inp = {}, over = null) {
   if (!inp || typeof inp !== 'object') inp = {};
   const errors = [], warnings = [];
   const NG = numv(inp.NG);
-  if (!(NG > 0)) errors.push('Yer yıldırım yoğunluğu NG > 0 olmalı [1/km²/yıl]');
+  if (!(NG > 0)) errors.push(t('Yer yıldırım yoğunluğu NG > 0 olmalı [1/km²/yıl]'));
   const s = (inp.structure && typeof inp.structure === 'object') ? inp.structure : {};
   const L = numv(s.L), W = numv(s.W), H = numv(s.H), Hp = numv(s.Hp);
-  if (!(L > 0) || !(W > 0) || !(H > 0)) errors.push('Yapı boyutları L, W, H > 0 olmalı [m]');
+  if (!(L > 0) || !(W > 0) || !(H > 0)) errors.push(t('Yapı boyutları L, W, H > 0 olmalı [m]'));
   const CD = pick(CD_OPTS, s.cd, 'isolated');
   const isObj = (x) => x != null && typeof x === 'object'; // elle düzenlenmiş / bozuk .vcad: null öğeler atlanır
   const zones = Array.isArray(inp.zones) ? inp.zones.filter(isObj) : [];
-  if (!zones.length) errors.push('En az bir bölge (zon) tanımlanmalı');
+  if (!zones.length) errors.push(t('En az bir bölge (zon) tanımlanmalı'));
   const lines = Array.isArray(inp.lines) ? inp.lines.filter(isObj) : [];
   const nzSum = zones.reduce((a, z) => a + (numv(z.nz) || 0), 0);
   const nt = numv(inp.nt) > 0 ? numv(inp.nt) : nzSum;
-  if (!(nt > 0)) errors.push('Yapıdaki toplam kişi sayısı nt > 0 olmalı');
+  if (!(nt > 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
   const RT = numv(inp.RT) > 0 ? numv(inp.RT) : RT_DEFAULT.L1;
   if (errors.length) return { ok: false, errors, warnings };
 
@@ -180,11 +181,11 @@ export function riskR1(inp = {}, over = null) {
   // hatlar
   const L2 = lines.map((l, i) => {
     const LL = numv(l.LL) > 0 ? numv(l.LL) : LL_DEFAULT;
-    if (!(numv(l.LL) > 0)) warnings.push(`${l.name || `Hat ${i + 1}`}: hat uzunluğu girilmedi, LL = ${LL_DEFAULT} m alındı`);
+    if (!(numv(l.LL) > 0)) warnings.push(t('{line}: hat uzunluğu girilmedi, LL = {LL} m alındı', { line: l.name || t('Hat {n}', { n: i + 1 }), LL: LL_DEFAULT }));
     const CI = pick(CI_OPTS, l.ci, 'aerial'), CE = pick(CE_OPTS, l.ce, 'rural'), CT = pick(CT_OPTS, l.ct, 'lv');
     const cl = cldOf(l.cld);
     const UW = numv(l.UW) > 0 ? numv(l.UW) : 1;
-    if (!(numv(l.UW) > 0)) warnings.push(`${l.name || `Hat ${i + 1}`}: donanım dayanım gerilimi UW girilmedi, 1 kV alındı`);
+    if (!(numv(l.UW) > 0)) warnings.push(t('{line}: donanım dayanım gerilimi UW girilmedi, 1 kV alındı', { line: l.name || t('Hat {n}', { n: i + 1 }) }));
     const type = l.type === 'telecom' ? 'telecom' : 'power';
     const PLD = pldOf(l.shield, UW), PLI = pliOf(type, UW);
     const AL = collectionAreaL(LL), AI = collectionAreaI(LL);
@@ -196,7 +197,7 @@ export function riskR1(inp = {}, over = null) {
       NDJ = NG * ADJ * pick(CD_OPTS, a.cd, 'isolated') * CT * 1e-6;
     }
     const PEB = l.peb !== '' && l.peb != null ? better(pick(SPD_OPTS, l.peb, 'none'), over?.peb ? pick(SPD_OPTS, over.peb) : NaN) : PEBs;
-    return { name: l.name || `Hat ${i + 1}`, type, LL, CI, CE, CT, CLD: cl.cld, CLI: cl.cli, UW, PLD, PLI, AL, AI, NL, NI, ADJ, NDJ, PEB };
+    return { name: l.name || t('Hat {n}', { n: i + 1 }), type, LL, CI, CE, CT, CLD: cl.cld, CLI: cl.cli, UW, PLD, PLI, AL, AI, NL, NI, ADJ, NDJ, PEB };
   });
 
   const Z = zones.map((z, i) => {
@@ -228,8 +229,8 @@ export function riskR1(inp = {}, over = null) {
     return { name: z.name || `Z${i + 1}`, nz, tz, share, rt, PTA, PTU, rp, rf, hz, LT, LF, LO, PSPD, KS1, KS2, KS3, KS4, PMS, LA, LU, LB, LV, LC, PA, PB, PC, PM,
       RA, RB, RC, RM, RU, RV, RW, RZ, R1, perLine };
   });
-  if (Math.abs(nzSum - nt) > 1e-9 && numv(inp.nt) > 0) warnings.push(`Bölgelerdeki kişi toplamı (${nzSum}) nt = ${nt} ile eşit değil`);
-  if (!special && Z.some((z) => z.LO > 0)) warnings.push('LO > 0 girildi ama "patlama riski / hastane" seçilmedi: RC, RM, RW, RZ R1\'e katılmadı');
+  if (Math.abs(nzSum - nt) > 1e-9 && numv(inp.nt) > 0) warnings.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} ile eşit değil', { sum: nzSum, nt }));
+  if (!special && Z.some((z) => z.LO > 0)) warnings.push(t('LO > 0 girildi ama "patlama riski / hastane" seçilmedi: RC, RM, RW, RZ R1\'e katılmadı'));
 
   const sum = (k) => Z.reduce((a, z) => a + z[k], 0);
   const comp = { RA: sum('RA'), RB: sum('RB'), RC: sum('RC'), RM: sum('RM'), RU: sum('RU'), RV: sum('RV'), RW: sum('RW'), RZ: sum('RZ') };
@@ -248,13 +249,15 @@ export function riskR1(inp = {}, over = null) {
  */
 export function protectionSelection(inp = {}, { plain = false } = {}) {
   const E = (v) => fmtE(v, 2, plain);
+  // plain: PDF raporu (çıktı dili), değilse arayüz
+  const tx = (m, p) => (plain ? tOut(m, p) : t(m, p));
   if (!inp || typeof inp !== 'object') inp = {};
   const base = riskR1(inp);
   if (!base.ok) return { ok: false, errors: base.errors, base };
   const curCls = ['IV', 'III', 'II', 'I', 'I+', 'metal'].includes(inp.measures?.lps) ? inp.measures.lps : null;
   if (base.tolerable) {
     return { ok: true, base, required: !!curCls, cls: curCls, achieved: true, R1: base.R1, trials: [],
-      text: curCls ? `Mevcut önlemlerle R1 ≤ RT (YKS ${curCls})` : 'Mevcut önlemlerle R1 ≤ RT — YKS gerekmez (risk açısından)' };
+      text: curCls ? tx(N_('Mevcut önlemlerle R1 ≤ RT (YKS {cls})'), { cls: curCls }) : tx(N_('Mevcut önlemlerle R1 ≤ RT — YKS gerekmez (risk açısından)')) };
   }
   const trials = [];
   for (const cls of CLASS_ORDER) {
@@ -263,12 +266,14 @@ export function protectionSelection(inp = {}, { plain = false } = {}) {
     trials.push({ cls, R1: r.R1, tolerable: r.tolerable, comp: r.comp });
     if (r.tolerable) {
       return { ok: true, base, required: true, cls, achieved: true, R1: r.R1, trials,
-        text: `YKS sınıf ${cls} + LPL ${lvl} eş potansiyel bağlama SPD'si${base.special ? ' ve koordineli SPD' : ''} ile R1 = ${E(r.R1)} ≤ RT = ${E(base.RT)}` };
+        text: base.special
+          ? tx(N_('YKS sınıf {cls} + LPL {lpl} eş potansiyel bağlama SPD\'si ve koordineli SPD ile R1 = {R1} ≤ RT = {RT}'), { cls, lpl: lvl, R1: E(r.R1), RT: E(base.RT) })
+          : tx(N_('YKS sınıf {cls} + LPL {lpl} eş potansiyel bağlama SPD\'si ile R1 = {R1} ≤ RT = {RT}'), { cls, lpl: lvl, R1: E(r.R1), RT: E(base.RT) }) };
     }
   }
   const last = trials[trials.length - 1];
   return { ok: true, base, required: true, cls: 'I', achieved: false, R1: last.R1, trials,
-    text: `YKS sınıf I + LPL I SPD ile bile R1 = ${E(last.R1)} > RT — ek önlemler gerekir (PTA/PTU, yangın önlemleri rp, ekranlama KS1–KS3, hat ekranı)` };
+    text: tx(N_('YKS sınıf I + LPL I SPD ile bile R1 = {R1} > RT — ek önlemler gerekir (PTA/PTU, yangın önlemleri rp, ekranlama KS1–KS3, hat ekranı)'), { R1: E(last.R1) }) };
 }
 
 /**
@@ -290,7 +295,7 @@ export function fmtE(v, d = 2, plain = false) {
   if (v === 0) return '0';
   const e = Math.floor(Math.log10(Math.abs(v)));
   const m = v / 10 ** e;
-  if (plain) return `${(+m.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d })}·10^${e}`;
+  if (plain) return `${(+m.toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })}·10^${e}`;
   const sup = String(e).replace(/-/g, '⁻').replace(/\d/g, (c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]);
-  return `${(+m.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d })}·10${sup}`;
+  return `${(+m.toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d })}·10${sup}`;
 }

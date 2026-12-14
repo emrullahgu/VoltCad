@@ -8,9 +8,10 @@
 // (ör. 40 cal/cm² — yaygın uygulama / kullanıcı eşiği; standart hükmü değildir).
 // Zorunlu alanlar: hesap tarihi, VoltCAD sürümü, işletme modu, açma süresi kaynağı, sorumlu mühendis.
 import { PdfDoc, wrap } from '../pdfdoc.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
-const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', ',') : '—');
+const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
 /** Basit kelime kaydırma (çizim yazısı; karakter genişliği ≈ 0,6·yükseklik) */
 export function wrapChars(s, maxChars) {
   const out = [];
@@ -33,13 +34,13 @@ export const LABEL_LAYER = 'E-ARK';
  */
 export function worstCaseBlock(ent) {
   const w = ent?.worst;
-  if (!w) return 'Hesap sonucu yok (açma süresi ya da kısa devre eksik)';
+  if (!w) return t('Hesap sonucu yok (açma süresi ya da kısa devre eksik)');
   const un = (ent.unresolved || [])[0];
-  if (un) return `Kısa devre akımı belirsiz (${un.modeName}, ${un.kase}: sonsuz kaynak) — en kötü durum belirlenemedi, etiket üretilmez`;
-  if (!w.inRange || (ent.rows || []).some((r) => r.res.ok && !r.inRange)) return 'IEEE 1584-2018 model aralığı dışında — etiket üretilmez';
+  if (un) return t('Kısa devre akımı belirsiz ({modeName}, {kase}: sonsuz kaynak) — en kötü durum belirlenemedi, etiket üretilmez', { modeName: un.modeName, kase: un.kase });
+  if (!w.inRange || (ent.rows || []).some((r) => r.res.ok && !r.inRange)) return t('IEEE 1584-2018 model aralığı dışında — etiket üretilmez');
   // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz
   const bad = (ent.rows || []).find((r) => !r.res.ok);
-  if (bad) return `Açma süresi eksik (${bad.modeName}, ${bad.kase}) — en kötü durum belirlenemedi, etiket üretilmez`;
+  if (bad) return t('Açma süresi eksik ({modeName}, {kase}) — en kötü durum belirlenemedi, etiket üretilmez', { modeName: bad.modeName, kase: bad.kase });
   return null;
 }
 
@@ -64,17 +65,18 @@ export function labelData(ent, settings = {}, meta = {}) {
   const en = S.labelLang !== 'tr';
   const cfg = ent?.cfg || {};
   const missing = [];
-  if (!String(S.engineer || '').trim()) missing.push('sorumlu mühendis');
-  if (!meta.version) missing.push('VoltCAD sürümü');
+  if (!String(S.engineer || '').trim()) missing.push(t('sorumlu mühendis'));
+  if (!meta.version) missing.push(t('VoltCAD sürümü'));
   const date = meta.date || new Date().toISOString().slice(0, 10);
   const D = +cfg.D;
   let fields;
   if (ent?.dc) {
     const r = ent.dc;
-    if (!r.ok) return { ok: false, reason: 'DC ark hesabı yok', missing };
+    if (!r.ok) return { ok: false, reason: t('DC ark hesabı yok'), missing };
     fields = {
       bus: ent.name, equip: cfg.equipLabel || '', Un: `${f(+cfg.dc.V, 0)} V DC`, E_cal: r.E_cal, E_J: r.E_J, D_mm: D, AFB_mm: r.AFB_mm,
-      mode: '—', tSource: `elle (${f(+cfg.dc.T_s, 3)} s)`, method: `Doan (NFPA 70E Ek D)${r.factor !== 1 ? `, kutu ×${r.factor}` : ''} — IEEE 1584'te DC yöntemi yoktur`,
+      mode: '—', tSource: tOut('elle ({T_s} s)', { T_s: f(+cfg.dc.T_s, 3) }),
+      method: tOut('Doan (NFPA 70E Ek D){box} — IEEE 1584\'te DC yöntemi yoktur', { box: r.factor !== 1 ? tOut(', kutu ×{factor}', { factor: r.factor }) : '' }),
     };
   } else {
     const w = ent?.worst;
@@ -83,29 +85,31 @@ export function labelData(ent, settings = {}, meta = {}) {
     fields = {
       bus: ent.name, equip: cfg.equipLabel || '', Un: w.Un_V >= 1000 ? `${f(w.Un_V / 1000, 1)} kV AC` : `${f(w.Un_V, 0)} V AC`,
       E_cal: w.E_cal, E_J: w.E_J, D_mm: D, AFB_mm: w.AFB_mm, mode: `${w.modeName} / Ibf ${w.kase}`,
-      tSource: `${w.Tsource}${fin(w.T_ms) ? ` (${f(w.T_ms / 1000, 3)} s)` : ''}${w.res?.[w.which]?.capped ? ` [${w.res[w.which].noTrip ? 'açma yok; ' : ''}IEEE 1584 Ek B süre sınırı]` : ''}`, method: `IEEE 1584-2018, ${cfg.config}`,
+      tSource: `${w.Tsource}${fin(w.T_ms) ? ` (${f(w.T_ms / 1000, 3)} s)` : ''}${w.res?.[w.which]?.capped ? ` [${w.res[w.which].noTrip ? tOut('açma yok; IEEE 1584 Ek B süre sınırı') : tOut('IEEE 1584 Ek B süre sınırı')}]` : ''}`, method: `IEEE 1584-2018, ${cfg.config}`,
     };
   }
-  const signal = fields.E_cal > (+S.thresholdCal || Infinity) ? (en ? 'TEHLİKE / DANGER' : 'TEHLİKE') : (en ? 'UYARI / WARNING' : 'UYARI');
-  const t = (tr, eng) => (en ? `${tr} / ${eng}` : tr);
+  // Etiket metni belgenin çıktı dilinde (tOut); labelLang 'trEn' → çıktı dili + İngilizce (çıktı dili zaten İngilizceyse tek)
+  const bi = (s, eng) => (en && s !== eng ? `${s} / ${eng}` : s);
+  const danger = fields.E_cal > (+S.thresholdCal || Infinity);
+  const signal = danger ? bi(tOut('TEHLİKE'), 'DANGER') : bi(tOut('UYARI'), 'WARNING');
   const ap = cfg.approach || {};
   const lines = [
-    { k: t('Ark parlaması ve şok tehlikesi', 'Arc flash and shock hazard'), v: '', head: true },
-    { k: t('Ekipman', 'Equipment'), v: [fields.bus, fields.equip].filter(Boolean).join(' — ') },
-    { k: t('Nominal gerilim', 'Nominal voltage'), v: fields.Un },
-    { k: t('Olay enerjisi', 'Incident energy'), v: `${f(fields.E_cal, 1)} cal/cm² (${f(fields.E_J, 1)} J/cm²)`, big: true },
-    { k: t('Çalışma mesafesi', 'Working distance'), v: mm(fields.D_mm) },
-    { k: t('Ark parlaması sınırı', 'Arc flash boundary'), v: mm(fields.AFB_mm) },
-    { k: t('Sınırlı yaklaşma', 'Limited approach'), v: mm(ap.limited_mm) },
-    { k: t('Kısıtlı yaklaşma', 'Restricted approach'), v: mm(ap.restricted_mm) },
+    { k: bi(tOut('Ark parlaması ve şok tehlikesi'), 'Arc flash and shock hazard'), v: '', head: true },
+    { k: bi(tOut('Ekipman'), 'Equipment'), v: [fields.bus, fields.equip].filter(Boolean).join(' — ') },
+    { k: bi(tOut('Nominal gerilim'), 'Nominal voltage'), v: fields.Un },
+    { k: bi(tOut('Olay enerjisi'), 'Incident energy'), v: `${f(fields.E_cal, 1)} cal/cm² (${f(fields.E_J, 1)} J/cm²)`, big: true },
+    { k: bi(tOut('Çalışma mesafesi'), 'Working distance'), v: mm(fields.D_mm) },
+    { k: bi(tOut('Ark parlaması sınırı'), 'Arc flash boundary'), v: mm(fields.AFB_mm) },
+    { k: bi(tOut('Sınırlı yaklaşma'), 'Limited approach'), v: mm(ap.limited_mm) },
+    { k: bi(tOut('Kısıtlı yaklaşma'), 'Restricted approach'), v: mm(ap.restricted_mm) },
   ];
   const foot = [
-    `${t('Yöntem', 'Method')}: ${fields.method}`,
-    `${t('İşletme modu', 'Operating mode')}: ${fields.mode} · ${t('Açma süresi', 'Clearing time')}: ${fields.tSource}`,
-    `${t('Hesap tarihi', 'Study date')}: ${date} · VoltCAD ${meta.version || '?'} · ${t('Sorumlu', 'Engineer')}: ${S.engineer || '—'}`,
-    t('KKD seçimi olay enerjisine göre yapılır; KKD kategorisi verilmez.', 'Select PPE by incident energy; no PPE category is given.'),
+    `${bi(tOut('Yöntem'), 'Method')}: ${fields.method}`,
+    `${bi(tOut('İşletme modu'), 'Operating mode')}: ${fields.mode} · ${bi(tOut('Açma süresi'), 'Clearing time')}: ${fields.tSource}`,
+    `${bi(tOut('Hesap tarihi'), 'Study date')}: ${date} · VoltCAD ${meta.version || '?'} · ${bi(tOut('Sorumlu'), 'Engineer')}: ${S.engineer || '—'}`,
+    bi(tOut('KKD seçimi olay enerjisine göre yapılır; KKD kategorisi verilmez.'), 'Select PPE by incident energy; no PPE category is given.'),
   ];
-  return { ok: !missing.length, reason: missing.length ? `Zorunlu alan eksik: ${missing.join(', ')}` : null, missing, signal, danger: signal.startsWith('TEHLİKE'), lines, foot, fields, dc: !!ent?.dc, date };
+  return { ok: !missing.length, reason: missing.length ? t('Zorunlu alan eksik: {fields}', { fields: missing.join(', ') }) : null, missing, signal, danger, lines, foot, fields, dc: !!ent?.dc, date };
 }
 
 /**
@@ -143,12 +147,13 @@ const pdfSafe = (s) => String(s).replace(/²/g, '2').replace(/⚠\s*/g, '');
  * Toplu PDF: her etiket bir sayfa (varsayılan A6 yatay 148×105 mm). Uint8Array döner.
  * @param {object[]} labels labelData çıktıları (ok olanlar) · @param {{W, H, title}} o
  */
-export async function labelsPdf(labels, { W = 148, H = 105, title = 'Ark parlaması etiketleri' } = {}) {
+export async function labelsPdf(labels, { W = 148, H = 105, title = null } = {}) {
+  title = title ?? tOut('Ark parlaması etiketleri');
   const D = new PdfDoc({ W, H, chrome: false, margin: [0, 0, 0, 0], title });
   const k = H / 105, m = 5 * k;
   labels.forEach((L, i) => {
     if (i) D.newPage();
-    D.bookmark(L.fields?.bus || `Etiket ${i + 1}`);
+    D.bookmark(L.fields?.bus || tOut('Etiket {n}', { n: i + 1 }));
     const col = L.danger ? '0.8 0.1 0.1' : '0.95 0.55 0.05';
     D.rect(2, 2, W - 4, H - 4, '1 1 1');
     D.line(2, 2, W - 2, 2, 0.6); D.line(W - 2, 2, W - 2, H - 2, 0.6); D.line(W - 2, H - 2, 2, H - 2, 0.6); D.line(2, H - 2, 2, 2, 0.6);

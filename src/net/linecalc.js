@@ -18,6 +18,7 @@
 //   Eş merkezli nötrlü kablo şönt admitansı:  y = j·ω·2π·ε0·εr / [ln(R/RD_c) − (1/k)·ln(k·RD_s/R)]
 //   Simetrili bileşenlerden:  Z_s = (2·Z1 + Z0)/3, Z_m = (Z0 − Z1)/3 (tam çaprazlanmış hat); Z012 = A⁻¹·Z_abc·A
 import * as X from './cmatrix.js';
+import { t } from '../i18n.js';
 
 const { C } = X;
 export const FT = 0.3048; // m
@@ -28,9 +29,9 @@ const G_KM = 1e-4; // Ω/km — μ0/(4π)·1000
 const K_M = 6.49038; // ln(De)'nin metre cinsinden sabit kısmı (7,6786 − ln(1/0,3048))
 export const PHASE_IDX = { a: 0, b: 1, c: 2 };
 export const LC_REFS = {
-  carson: 'Değiştirilmiş Carson denklemleri (J. R. Carson 1926; W. H. Kersting, Distribution System Modeling and Analysis, bl. 4) — yöntem, metin kopyalanmadı',
-  kron: 'Kron indirgemesi (nötr her iki uçta topraklı, çok noktadan topraklı nötr)',
-  cap: 'Potansiyel katsayıları ve görüntü yöntemi (Kersting bl. 5)',
+  carson: t('Değiştirilmiş Carson denklemleri (J. R. Carson 1926; W. H. Kersting, Distribution System Modeling and Analysis, bl. 4) — yöntem, metin kopyalanmadı'),
+  kron: t('Kron indirgemesi (nötr her iki uçta topraklı, çok noktadan topraklı nötr)'),
+  cap: t('Potansiyel katsayıları ve görüntü yöntemi (Kersting bl. 5)'),
 };
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -57,12 +58,12 @@ export function carsonPrimitive(conds, { f = 50, rho = 100 } = {}) {
   const Z = X.zeros(n);
   for (let i = 0; i < n; i++) {
     const ci = conds[i];
-    if (!(+ci.gmr > 0)) throw new Error(`İletken ${i + 1}: GMR > 0 olmalı`);
+    if (!(+ci.gmr > 0)) throw new Error(t('İletken {v1}: GMR > 0 olmalı', { v1: i + 1 }));
     Z[i][i] = C((+ci.r || 0) + Re, Xk * (Math.log(1 / ci.gmr) + K));
     for (let j = i + 1; j < n; j++) {
       const cj = conds[j];
       const D = Math.hypot(ci.x - cj.x, ci.y - cj.y);
-      if (!(D > 0)) throw new Error(`İletken ${i + 1} ve ${j + 1} aynı konumda`);
+      if (!(D > 0)) throw new Error(t('İletken {v1} ve {v2} aynı konumda', { v1: i + 1, v2: j + 1 }));
       Z[i][j] = Z[j][i] = C(Re, Xk * (Math.log(1 / D) + K));
     }
   }
@@ -111,9 +112,9 @@ function embedTn(tn, idx) {
  */
 export function overheadLine(g = {}) {
   const ph = (g.phases || []).filter((c) => c && PHASE_IDX[String(c.ph).toLowerCase()] != null);
-  if (!ph.length) throw new Error('Hat geometrisinde faz iletkeni yok');
+  if (!ph.length) throw new Error(t('Hat geometrisinde faz iletkeni yok'));
   const seen = new Set();
-  for (const c of ph) { const k = String(c.ph).toLowerCase(); if (seen.has(k)) throw new Error(`Faz ${k} iki kez tanımlı`); seen.add(k); }
+  for (const c of ph) { const k = String(c.ph).toLowerCase(); if (seen.has(k)) throw new Error(t('Faz {k} iki kez tanımlı', { k })); seen.add(k); }
   ph.sort((a, b) => PHASE_IDX[String(a.ph).toLowerCase()] - PHASE_IDX[String(b.ph).toLowerCase()]);
   const ne = (g.neutrals || []).filter(Boolean);
   const f = num(g.f, 50), rho = num(g.rho, 100);
@@ -169,10 +170,10 @@ export function overheadLine(g = {}) {
 export function concentricCable(g = {}) {
   const cab = (g.cables || []).filter((c) => c && PHASE_IDX[String(c.ph).toLowerCase()] != null)
     .sort((a, b) => PHASE_IDX[String(a.ph).toLowerCase()] - PHASE_IDX[String(b.ph).toLowerCase()]);
-  if (!cab.length) throw new Error('Kablo konumu yok');
+  if (!cab.length) throw new Error(t('Kablo konumu yok'));
   const P = g.phase || {}, s = g.strand || {};
   const k = Math.round(num(s.k, 0));
-  if (!(k >= 1) || !(+s.gmr > 0) || !(+P.gmr > 0) || !(+g.dod > 0) || !(+s.d > 0)) throw new Error('Eş merkezli nötr verisi eksik (tel sayısı, GMR, dış çap)');
+  if (!(k >= 1) || !(+s.gmr > 0) || !(+P.gmr > 0) || !(+g.dod > 0) || !(+s.d > 0)) throw new Error(t('Eş merkezli nötr verisi eksik (tel sayısı, GMR, dış çap)'));
   const R = (g.dod - s.d) / 2; // nötr tel merkezlerinin çember yarıçapı
   const GMRcn = Math.pow(s.gmr * k * Math.pow(R, k - 1), 1 / k);
   const rcn = s.r / k;
@@ -257,26 +258,26 @@ export const scaleMat = (Z, k) => Z.map((r) => r.map((z) => X.scale(z, k)));
  */
 export function lineFromSpec(spec = {}, { f = 50 } = {}) {
   const L = num(spec.L, 0) / 1000; // km
-  if (!(L > 0)) throw new Error('Hat uzunluğu yok');
+  if (!(L > 0)) throw new Error(t('Hat uzunluğu yok'));
   const type = spec.type || 'seq';
   if (type === 'geometry') {
     const r = overheadLine({ f, ...spec.geom });
-    return { Z: scaleMat(r.Zabc, L), Y: r.Yabc ? scaleMat(r.Yabc, L) : null, tn: r.tn, Z4: r.Z4 ? scaleMat(r.Z4, L) : null, phases: r.phases, note: 'Carson + Kron (havai hat)' };
+    return { Z: scaleMat(r.Zabc, L), Y: r.Yabc ? scaleMat(r.Yabc, L) : null, tn: r.tn, Z4: r.Z4 ? scaleMat(r.Z4, L) : null, phases: r.phases, note: t('Carson + Kron (havai hat)') };
   }
   if (type === 'cn') {
     const r = concentricCable({ f, ...spec.cn });
-    return { Z: scaleMat(r.Zabc, L), Y: r.Yabc ? scaleMat(r.Yabc, L) : null, tn: r.tn, phases: r.phases, note: 'Carson + Kron (eş merkezli nötrlü kablo)' };
+    return { Z: scaleMat(r.Zabc, L), Y: r.Yabc ? scaleMat(r.Yabc, L) : null, tn: r.tn, phases: r.phases, note: t('Carson + Kron (eş merkezli nötrlü kablo)') };
   }
   if (type === 'matrix') {
     const Zm = (spec.Z || []).map((r) => r.map(toCx));
-    if (Zm.length !== 3 || Zm.some((r) => r.length !== 3)) throw new Error('Faz matrisi 3×3 olmalı');
+    if (Zm.length !== 3 || Zm.some((r) => r.length !== 3)) throw new Error(t('Faz matrisi 3×3 olmalı'));
     const Ym = spec.Y ? spec.Y.map((r) => r.map(toCx)) : null;
-    return { Z: scaleMat(Zm, L), Y: Ym ? scaleMat(Ym, L) : null, tn: null, phases: spec.phases || 'abc', note: 'kullanıcı faz matrisi' };
+    return { Z: scaleMat(Zm, L), Y: Ym ? scaleMat(Ym, L) : null, tn: null, phases: spec.phases || 'abc', note: t('kullanıcı faz matrisi') };
   }
   // seq
   const ph = spec.phases || 'abc';
   const Z = zabcFromSeq(C(num(spec.R1, 0), num(spec.X1, 0)), C(num(spec.R0, num(spec.R1, 0)), num(spec.X0, num(spec.X1, 0))), ph);
   let Y = null;
   if (num(spec.B1) > 0) { Y = X.zeros(3); for (const i of phaseIdx(ph)) Y[i][i] = C(0, spec.B1 * 1e-6); }
-  return { Z: scaleMat(Z, L), Y: Y ? scaleMat(Y, L) : null, tn: null, phases: ph, note: 'simetrili bileşen (tam çaprazlanmış)' };
+  return { Z: scaleMat(Z, L), Y: Y ? scaleMat(Y, L) : null, tn: null, phases: ph, note: t('simetrili bileşen (tam çaprazlanmış)') };
 }

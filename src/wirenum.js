@@ -13,12 +13,13 @@
 import { wireMid, wireEnds, locAddress, potKey } from './schemnet.js';
 import { natural } from './refdes.js';
 import { symbolSize } from './devices.js';
+import { t, tn } from './i18n.js';
 
 export const WNO_LAYER = 'VC-TELNO';
 export const SCHEMES = {
-  sequential: { label: 'Sıralı (1, 2, 3 …)', format: '{N}' },
-  page: { label: 'Sayfa / sütun ({S}.{C}.{N})', format: '{S}.{C}.{N}' },
-  potential: { label: 'Potansiyele göre (L1, N, 24V …)', format: '{POT}', unnamed: '{N}' },
+  sequential: { label: t('Sıralı (1, 2, 3 …)'), format: '{N}' },
+  page: { label: t('Sayfa / sütun ({S}.{C}.{N})'), format: '{S}.{C}.{N}' },
+  potential: { label: t('Potansiyele göre (L1, N, 24V …)'), format: '{POT}', unnamed: '{N}' },
 };
 export const DEFAULTS = Object.freeze({ scheme: 'sequential', format: '', unnamed: '', start: 1, keep: false, place: 'wire', height: 0, only: 'all' });
 
@@ -75,7 +76,7 @@ export function planWireNumbers(sn, opt = {}) {
     let txt = build(n);
     // sayaçsız biçim ({N} yok; ör. yazılırken "{S}.{C}."): numara sayaçla değişmez — çakışma kabul edilir, döngü yok
     if (txt === build(n + 1)) {
-      if (used.has(txt) && !warnings.length) warnings.push('Biçimde {N} sayacı yok: aynı numara birden çok sinyale verilecek');
+      if (used.has(txt) && !warnings.length) warnings.push(t('Biçimde {N} sayacı yok: aynı numara birden çok sinyale verilecek'));
       counters.set(scope, n + 1);
       used.add(txt);
       return txt;
@@ -216,11 +217,11 @@ export function wireRows(sn, o = {}) {
 // ---------------------------------------------------------------- denetim
 
 export const CODES = {
-  DUP: { code: 'TEL.NOCIFT', severity: 'warning', title: 'Aynı tel numarası farklı potansiyellerde', fix: 'TELNUM ile yeniden numaralayın', fixCmd: 'TELNUM' },
-  MISSING: { code: 'TEL.NOYOK', severity: 'info', title: 'Numarasız teller (numaralama kullanılan projede)', fix: 'TELNUM ile eksik numaraları atayın (mevcutları koru)', fixCmd: 'TELNUM' },
-  MIXED: { code: 'TEL.SINYALNO', severity: 'warning', title: 'Bir sinyalin tellerinde farklı numaralar', fix: 'TELNUM ile yeniden numaralayın', fixCmd: 'TELNUM' },
+  DUP: { code: 'TEL.NOCIFT', severity: 'warning', title: t('Aynı tel numarası farklı potansiyellerde'), fix: t('TELNUM ile yeniden numaralayın'), fixCmd: 'TELNUM' },
+  MISSING: { code: 'TEL.NOYOK', severity: 'info', title: t('Numarasız teller (numaralama kullanılan projede)'), fix: t('TELNUM ile eksik numaraları atayın (mevcutları koru)'), fixCmd: 'TELNUM' },
+  MIXED: { code: 'TEL.SINYALNO', severity: 'warning', title: t('Bir sinyalin tellerinde farklı numaralar'), fix: t('TELNUM ile yeniden numaralayın'), fixCmd: 'TELNUM' },
 };
-const CLAUSE = 'IEC 62491 (kablo ve iletken etiketleme); IEC 61082-1';
+const CLAUSE = t('IEC 62491 (kablo ve iletken etiketleme); IEC 61082-1');
 const wref = (w) => ({ sheet: w.sheet, id: w.id, uid: w.uid || null });
 
 /** Tel numarası bulguları (ham) */
@@ -239,12 +240,12 @@ export function wireFindings(sn) {
   }
   for (const [no, ws] of byNo) {
     const pots = new Set(ws.map((w) => w.potential));
-    if (pots.size > 1) F(CODES.DUP, ws, `"${no}" numarası ${pots.size} ayrı potansiyelde (${[...pots].map((p) => p?.name || 'adsız').join(', ')})`, potKey(no));
+    if (pots.size > 1) F(CODES.DUP, ws, t('"{no}" numarası {n} ayrı potansiyelde ({list})', { no, n: pots.size, list: [...pots].map((p) => p?.name || t('adsız')).join(', ') }), potKey(no));
   }
   for (const s of sn.signals) {
     const nos = new Set(s.wires.map((w) => String(w.data?.no ?? '').trim()).filter(Boolean));
-    if (nos.size > 1) F(CODES.MIXED, s.wires, `Sinyal ${s.name || s.key}: telleri ${[...nos].join(', ')} numaralarını taşıyor`, [...nos].sort().join('|'));
+    if (nos.size > 1) F(CODES.MIXED, s.wires, t('Sinyal {signal}: telleri {list} numaralarını taşıyor', { signal: s.name || s.key, list: [...nos].join(', ') }), [...nos].sort().join('|'));
   }
-  if (numbered && missing.length) F(CODES.MISSING, missing.slice(0, 200), `${missing.length} tel numarasız (${numbered} tel numaralı)`);
+  if (numbered && missing.length) F(CODES.MISSING, missing.slice(0, 200), tn('{n} tel numarasız ({numbered} tel numaralı)', missing.length, { numbered }));
   return out;
 }

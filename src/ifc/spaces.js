@@ -11,6 +11,7 @@
 //                yarısı + pay) bağlanır; denizlik / lento = eleman z aralığı − mahal tabanı
 // Ayak izindeki delikler (iç avlu, şaft) room.js modelinde yoktur; yok sayılır ve uyarı verilir.
 import { buildRoom, attachToWall, cleanRingInfo, ROOM_DEFAULTS } from '../light/room.js';
+import { t, tOut } from '../i18n.js'; // uyarılar arayüz (t); oda modeline yazılan adlar çıktı dili (tOut)
 
 export const ROOM_ID_PREFIX = 'ifc:';
 /** Oda kimliği: ifc:<model>:<GlobalId> (model verilirse; aynı dosya iki model olarak yüklenince kimlikler çakışmaz), yoksa ifc:<GlobalId> */
@@ -40,9 +41,9 @@ export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, 
   const ring = shift(sp.ring, dx, dy);
   const H = spaceHeight(sp);
   const zf = Number.isFinite(+sp.zmin) ? +sp.zmin : 0;
-  if (sp.holes?.length) warnings.push(`${sp.name || sp.gid}: ayak izindeki ${sp.holes.length} delik oda modelinde yok sayıldı`);
+  if (sp.holes?.length) warnings.push(t('{name}: ayak izindeki {n} delik oda modelinde yok sayıldı', { name: sp.name || sp.gid, n: sp.holes.length }));
   let clean;
-  try { clean = cleanRingInfo(ring).ring; } catch (err) { return { input: null, warnings: [`${sp.name || sp.gid}: ayak izi geçersiz (${err.message})`] }; }
+  try { clean = cleanRingInfo(ring).ring; } catch (err) { return { input: null, warnings: [t('{name}: ayak izi geçersiz ({err})', { name: sp.name || sp.gid, err: err.message })] }; }
   const openings = [];
   for (const a of apertures) {
     if (!a?.hull || a.hull.length < 4) continue;
@@ -54,9 +55,9 @@ export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, 
     for (let i = 0; i < h.length; i += 2) pts.push([h[i], h[i + 1]]);
     const at = attachToWall(clean, pts, { tol });
     if (!at) continue;
-    openings.push({ wall: at.wall, offset: at.offset, w: at.w, def: { k: a.cat === 'door' ? 'd' : 'w', s: +sill.toFixed(4), t: +head.toFixed(4), n: a.name || (a.cat === 'door' ? 'Kapı' : 'Pencere') }, src: a.gid });
+    openings.push({ wall: at.wall, offset: at.offset, w: at.w, def: { k: a.cat === 'door' ? 'd' : 'w', s: +sill.toFixed(4), t: +head.toFixed(4), n: a.name || (a.cat === 'door' ? tOut('Kapı') : tOut('Pencere')) }, src: a.gid });
   }
-  const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || 'Mahal';
+  const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || tOut('Mahal');
   return {
     input: { ring: clean, def: { n: nm.slice(0, 60), H: +H.toFixed(4), zf: +zf.toFixed(4), ...def }, id: roomId(sp.gid, model), name: nm, openings, tol },
     warnings,

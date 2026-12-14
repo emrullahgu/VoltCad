@@ -3,10 +3,12 @@
 //   Oda indeksi k = L·W / (hm·(L+W))    hm = tavan yüksekliği − çalışma düzlemi − sarkma
 // UF (kullanım faktörü) armatür üreticisinin UF tablosundan k ve yansıtma katsayılarına göre alınmalıdır.
 
+import { t } from './i18n.js';
+
 /** Tipik bakım edilmiş aydınlık düzeyleri (lx). Proje standardına (TS EN 12464-1) göre doğrulanmalıdır. */
 export const LUX_PRESETS = [
-  ['Ofis — yazma, okuma, bilgisayar', 500], ['Toplantı odası', 500], ['Koridor / dolaşım alanı', 100], ['Depo / ardiye', 100],
-  ['WC / lavabo', 200], ['Kapalı otopark (araç yolu)', 75], ['Endüstriyel mutfak', 500], ['Elektrik / pano odası', 200], ['Özel değer', 0],
+  [t('Ofis — yazma, okuma, bilgisayar'), 500], [t('Toplantı odası'), 500], [t('Koridor / dolaşım alanı'), 100], [t('Depo / ardiye'), 100],
+  [t('WC / lavabo'), 200], [t('Kapalı otopark (araç yolu)'), 75], [t('Endüstriyel mutfak'), 500], [t('Elektrik / pano odası'), 200], [t('Özel değer'), 0],
 ];
 
 function polyArea(ring) {

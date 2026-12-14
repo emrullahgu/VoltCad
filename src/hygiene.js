@@ -19,6 +19,7 @@ import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
+import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -47,37 +48,39 @@ export const HYGIENE_DEFAULTS = Object.freeze({
   standards: false,
 });
 
+// Adım ve düzeltme etiketleri Türkçe kaynak (N_) tutulur; kullanıldığı yerde çevrilir: diyalog t(), CSV tOut().
+// Nesne açıklamaları (desc) yalnız CSV'ye yazılır → üretilirken tOut().
 export const STEPS = [
-  { key: 'audit', label: 'Denetim (AUDIT)' },
-  { key: 'degenerate', label: 'Sıfır uzunluklu / bozuk nesneler' },
-  { key: 'overkill', label: 'Yinelenen ve örtüşen nesneler (OVERKILL)' },
-  { key: 'gaps', label: 'Küçük boşluklar ve kopuk polyline\'lar' },
-  { key: 'purge', label: 'Kullanılmayanları temizle (PURGE)' },
-  { key: 'standards', label: 'Katman standardı' },
+  { key: 'audit', label: N_('Denetim (AUDIT)') },
+  { key: 'degenerate', label: N_('Sıfır uzunluklu / bozuk nesneler') },
+  { key: 'overkill', label: N_('Yinelenen ve örtüşen nesneler (OVERKILL)') },
+  { key: 'gaps', label: N_('Küçük boşluklar ve kopuk polyline\'lar') },
+  { key: 'purge', label: N_('Kullanılmayanları temizle (PURGE)') },
+  { key: 'standards', label: N_('Katman standardı') },
 ];
 
 export const FIX_LABELS = {
-  nan: 'Geçersiz (NaN/sonsuz) koordinatlı nesne silindi',
-  nanVert: 'Polyline: geçersiz köşe kaldırıldı',
-  badValue: 'Geçersiz özellik değeri düzeltildi',
-  noLayer: 'Katmansız nesne 0 katmanına alındı',
-  missingLayer: 'Eksik katman tanımı eklendi',
-  missingBlock: 'Tanımsız bloğa başvuru silindi',
-  emptyBlockRef: 'Boş blok eklemesi silindi',
-  zero: 'Sıfır uzunluklu / bozuk nesne silindi',
-  emptyText: 'Boş yazı silindi',
+  nan: N_('Geçersiz (NaN/sonsuz) koordinatlı nesne silindi'),
+  nanVert: N_('Polyline: geçersiz köşe kaldırıldı'),
+  badValue: N_('Geçersiz özellik değeri düzeltildi'),
+  noLayer: N_('Katmansız nesne 0 katmanına alındı'),
+  missingLayer: N_('Eksik katman tanımı eklendi'),
+  missingBlock: N_('Tanımsız bloğa başvuru silindi'),
+  emptyBlockRef: N_('Boş blok eklemesi silindi'),
+  zero: N_('Sıfır uzunluklu / bozuk nesne silindi'),
+  emptyText: N_('Boş yazı silindi'),
   ...Object.fromEntries(Object.entries(OVERKILL_COUNT_LABELS).map(([k, v]) => ['ok_' + k, v])),
-  blockOverkill: 'Blok tanımı içinde temizlenen nesne',
-  snap: 'Uç nokta yapıştırıldı',
-  gap: 'Boşluk kapatıldı',
-  join: 'Kopuk polyline birleştirildi (silinen parça)',
-  closed: 'Polyline kapatıldı',
-  layer: 'Kullanılmayan katman silindi',
-  block: 'Kullanılmayan blok tanımı silindi',
-  textstyle: 'Kullanılmayan yazı stili silindi',
-  linetype: 'Kullanılmayan çizgi tipi silindi',
-  std: 'Katman standardına uyarlanacak katman',
-  locked: 'Kilitli katmanda (atlandı)',
+  blockOverkill: N_('Blok tanımı içinde temizlenen nesne'),
+  snap: N_('Uç nokta yapıştırıldı'),
+  gap: N_('Boşluk kapatıldı'),
+  join: N_('Kopuk polyline birleştirildi (silinen parça)'),
+  closed: N_('Polyline kapatıldı'),
+  layer: N_('Kullanılmayan katman silindi'),
+  block: N_('Kullanılmayan blok tanımı silindi'),
+  textstyle: N_('Kullanılmayan yazı stili silindi'),
+  linetype: N_('Kullanılmayan çizgi tipi silindi'),
+  std: N_('Katman standardına uyarlanacak katman'),
+  locked: N_('Kilitli katmanda (atlandı)'),
 };
 
 export function normalizeHygieneOptions(o = {}) {
@@ -122,27 +125,28 @@ function anyPoint(e) {
   const v = e.vertices?.find((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
   return v ? [v.x, v.y] : null;
 }
-/** Adım başına düzeltme sayaçları: [{step, label, fix, fixLabel, count}] */
-export function reportRows(R) {
+const fixLabel = (fix, tr) => (FIX_LABELS[fix] ? tr(FIX_LABELS[fix]) : fix);
+/** Adım başına düzeltme sayaçları: [{step, label, fix, fixLabel, count}]; tr: arayüz (t, varsayılan) ya da çıktı (tOut) */
+export function reportRows(R, tr = t) {
   const out = [];
-  for (const S of R.steps) for (const [fix, count] of Object.entries(S.fixes)) if (count) out.push({ step: S.key, label: S.label, fix, fixLabel: FIX_LABELS[fix] || fix, count });
+  for (const S of R.steps) for (const [fix, count] of Object.entries(S.fixes)) if (count) out.push({ step: S.key, label: tr(S.label), fix, fixLabel: fixLabel(fix, tr), count });
   return out;
 }
 export function reportTotal(R) { return reportRows(R).filter((r) => !['ok_extended', 'ok_plines', 'locked', 'snap'].includes(r.fix)).reduce((s, r) => s + r.count, 0); }
 /** Kısa özet metni */
 export function hygieneSummary(R) {
   const rows = reportRows(R).filter((r) => r.fix !== 'locked');
-  if (!rows.length) return 'Temizlenecek bir şey bulunamadı';
+  if (!rows.length) return t('Temizlenecek bir şey bulunamadı');
   return rows.map((r) => `${r.fixLabel}: ${r.count}`).join(' · ');
 }
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', ',') : '');
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç): özet sayaçlar + nesne listesi */
 export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {
-  const lines = [['Çizim', drawing], ['Tarih', date.toLocaleString('tr-TR')], ['Toplam düzeltme', reportTotal(R)], [], ['Adım', 'Düzeltme', 'Sayı']];
-  for (const r of reportRows(R)) lines.push([r.label, r.fixLabel, r.count]);
-  lines.push([], ['Adım', 'Düzeltme', 'Nesne türü', 'Katman', 'Ad', 'UID', 'X', 'Y', 'Açıklama']);
-  for (const S of R.steps) for (const it of S.items) lines.push([S.label, FIX_LABELS[it.fix] || it.fix, it.type, it.layer, it.name, it.uid, num(it.x), num(it.y), it.desc]);
+  const lines = [[tOut('Çizim'), drawing], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Toplam düzeltme'), reportTotal(R)], [], [tOut('Adım'), tOut('Düzeltme'), tOut('Sayı')]];
+  for (const r of reportRows(R, tOut)) lines.push([r.label, r.fixLabel, r.count]);
+  lines.push([], [tOut('Adım'), tOut('Düzeltme'), tOut('Nesne türü'), tOut('Katman'), tOut('Ad'), 'UID', 'X', 'Y', tOut('Açıklama')]);
+  for (const S of R.steps) for (const it of S.items) lines.push([tOut(S.label), fixLabel(it.fix, tOut), it.type, it.layer, it.name, it.uid, num(it.x), num(it.y), it.desc]);
   return '﻿' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 
@@ -173,22 +177,22 @@ const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
  */
 export function auditEntity(e0, ctx = {}) {
   const fixes = [], desc = [];
-  if (!e0 || typeof e0 !== 'object') return { e: null, fixes: ['nan'], desc: ['geçersiz nesne'] };
+  if (!e0 || typeof e0 !== 'object') return { e: null, fixes: ['nan'], desc: [tOut('geçersiz nesne')] };
   let e = e0;
   const w = () => { if (e === e0) e = clone(e0); return e; };
   if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: ['sonlu olmayan koordinat'] };
-  for (const k of SCALAR_DELETE[e0.type] || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [`geçersiz ${k}`] };
-  if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [`blok "${e0.name}" tanımlı değil`] };
+  for (const k of SCALAR_DELETE[e0.type] || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k })] };
+  if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
   // köşeler
   if (Array.isArray(e0.vertices)) {
     const badV = (v) => !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z));
     const nBad = e0.vertices.filter(badV).length;
-    if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(`${nBad} geçersiz köşe`); }
-    if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push('geçersiz bulge → 0'); }
-    if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE3D') && e.vertices.length < 2) return { e: null, fixes: ['nan'], desc: ['2\'den az geçerli köşe'] };
+    if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
+    if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz bulge → 0')); }
+    if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE3D') && e.vertices.length < 2) return { e: null, fixes: ['nan'], desc: [tOut('2\'den az geçerli köşe')] };
   }
   // katman
-  if (typeof e.layer !== 'string' || !e.layer.trim()) { w().layer = '0'; fixes.push('noLayer'); desc.push('katman → 0'); }
+  if (typeof e.layer !== 'string' || !e.layer.trim()) { w().layer = '0'; fixes.push('noLayer'); desc.push(tOut('katman → 0')); }
   // ölçek / açı / yükseklik
   const vals = [];
   const tgt = () => w();
@@ -198,17 +202,17 @@ export function auditEntity(e0, ctx = {}) {
     for (const k of ['columnCount', 'rowCount']) if (e[k] !== undefined && !(Number.isInteger(e[k]) && e[k] >= 1)) { tgt()[k] = 1; vals.push(`${k} → 1`); }
   }
   if (TEXTY.has(e.type)) {
-    const t = e.text && typeof e.text === 'object' ? 'obj' : null;
-    if (!t) {
-      if (e.textHeight !== undefined && !(Number.isFinite(e.textHeight) && e.textHeight > 0)) { tgt().textHeight = ctx.textSize || 2.5; vals.push(`yazı yüksekliği → ${ctx.textSize || 2.5}`); }
-      if (e.rotation !== undefined && !Number.isFinite(e.rotation)) { tgt().rotation = 0; vals.push('açı → 0'); }
-      if (e.xScale !== undefined && !(Number.isFinite(e.xScale) && e.xScale > 0)) { tgt().xScale = 1; vals.push('genişlik katsayısı → 1'); }
+    const objTxt = e.text && typeof e.text === 'object' ? 'obj' : null;
+    if (!objTxt) {
+      if (e.textHeight !== undefined && !(Number.isFinite(e.textHeight) && e.textHeight > 0)) { tgt().textHeight = ctx.textSize || 2.5; vals.push(tOut('yazı yüksekliği → {v}', { v: ctx.textSize || 2.5 })); }
+      if (e.rotation !== undefined && !Number.isFinite(e.rotation)) { tgt().rotation = 0; vals.push(tOut('açı → 0')); }
+      if (e.xScale !== undefined && !(Number.isFinite(e.xScale) && e.xScale > 0)) { tgt().xScale = 1; vals.push(tOut('genişlik katsayısı → 1')); }
     }
   }
-  if (e.lineTypeScale !== undefined && !(Number.isFinite(e.lineTypeScale) && e.lineTypeScale > 0)) { delete tgt().lineTypeScale; vals.push('çizgi tipi ölçeği → 1'); }
-  if (e.thickness !== undefined && !Number.isFinite(e.thickness)) { tgt().thickness = 0; vals.push('kalınlık → 0'); }
-  if (e.colorIndex !== undefined && !(Number.isInteger(e.colorIndex) && e.colorIndex >= 0 && e.colorIndex <= 257)) { const x = tgt(); x.colorIndex = 256; delete x.color; vals.push('renk → KATMANDAN'); }
-  if (e.lineweight !== undefined && !(Number.isInteger(e.lineweight) && ((e.lineweight >= 0 && e.lineweight < LW_TABLE.length) || [29, 30, 31, -1, -2, -3].includes(e.lineweight)))) { delete tgt().lineweight; vals.push('çizgi kalınlığı → KATMANDAN'); }
+  if (e.lineTypeScale !== undefined && !(Number.isFinite(e.lineTypeScale) && e.lineTypeScale > 0)) { delete tgt().lineTypeScale; vals.push(tOut('çizgi tipi ölçeği → 1')); }
+  if (e.thickness !== undefined && !Number.isFinite(e.thickness)) { tgt().thickness = 0; vals.push(tOut('kalınlık → 0')); }
+  if (e.colorIndex !== undefined && !(Number.isInteger(e.colorIndex) && e.colorIndex >= 0 && e.colorIndex <= 257)) { const x = tgt(); x.colorIndex = 256; delete x.color; vals.push(tOut('renk → KATMANDAN')); }
+  if (e.lineweight !== undefined && !(Number.isInteger(e.lineweight) && ((e.lineweight >= 0 && e.lineweight < LW_TABLE.length) || [29, 30, 31, -1, -2, -3].includes(e.lineweight)))) { delete tgt().lineweight; vals.push(tOut('çizgi kalınlığı → KATMANDAN')); }
   if (vals.length) { fixes.push('badValue'); desc.push(...vals); }
   return { e, fixes, desc };
 }
@@ -229,7 +233,7 @@ function auditStage(M, o, R) {
     const r = auditEntity(it.e, ctx);
     if (!r.e) { delE(M, id); rec(R, 'audit', r.fixes[0], { id, e: it.e, desc: r.desc.join('; ') }); continue; }
     if (o.emptyBlockRefs && r.e.type === 'INSERT' && isEmptyBlock(blocks.get(r.e.name)) && !(r.e.attribs || []).length) {
-      delE(M, id); rec(R, 'audit', 'emptyBlockRef', { id, e: it.e, name: r.e.name, desc: `blok "${r.e.name}" boş` }); continue;
+      delE(M, id); rec(R, 'audit', 'emptyBlockRef', { id, e: it.e, name: r.e.name, desc: tOut('blok "{name}" boş', { name: r.e.name }) }); continue;
     }
     if (r.e !== it.e) { setE(M, id, r.e); for (const f of new Set(r.fixes)) rec(R, 'audit', f, { id, e: it.e, desc: r.desc.join('; ') }); }
   }
@@ -242,9 +246,9 @@ function auditStage(M, o, R) {
       const r = auditEntity(e, ctx);
       if (!r.e) {
         if (b._vis) { out.push(e); continue; }
-        changed = true; rec(R, 'audit', r.fixes[0], { e, name, desc: `blok "${name}": ${r.desc.join('; ')}` }); continue;
+        changed = true; rec(R, 'audit', r.fixes[0], { e, name, desc: tOut('blok "{name}": {desc}', { name, desc: r.desc.join('; ') }) }); continue;
       }
-      if (r.e !== e) { changed = true; for (const f of new Set(r.fixes)) rec(R, 'audit', f, { e, name, desc: `blok "${name}": ${r.desc.join('; ')}` }); }
+      if (r.e !== e) { changed = true; for (const f of new Set(r.fixes)) rec(R, 'audit', f, { e, name, desc: tOut('blok "{name}": {desc}', { name, desc: r.desc.join('; ') }) }); }
       out.push(r.e);
     }
     if (changed) setBlockEnts(M, name, out);
@@ -256,7 +260,7 @@ function auditStage(M, o, R) {
   for (const b of M.blocks.values()) for (const e of b.entities || []) if (typeof e?.layer === 'string' && e.layer && !have.has(e.layer)) need.set(e.layer, (need.get(e.layer) || 0) + 1);
   for (const [n, c] of need) {
     M.layers.set(n, { name: n, color: '#ffffff', off: false, frozen: false, locked: false });
-    rec(R, 'audit', 'missingLayer', { type: 'LAYER', layer: n, name: n, desc: `${c} nesne kullanıyor` });
+    rec(R, 'audit', 'missingLayer', { type: 'LAYER', layer: n, name: n, desc: tOut('{n} nesne kullanıyor', { n: c }) });
   }
 }
 
@@ -296,7 +300,7 @@ function overkillStage(M, ids, o, R) {
       const ents = [];
       b.entities.forEach((e, i) => { if (dels.has(i)) return; ents.push(rb.mod.get(i) || e); });
       setBlockEnts(M, name, ents);
-      rec(R, 'overkill', 'blockOverkill', { type: 'BLOCK', name, n: rb.del.length + rb.mod.size, desc: `blok "${name}": ${rb.del.length} silindi, ${rb.mod.size} değişti` });
+      rec(R, 'overkill', 'blockOverkill', { type: 'BLOCK', name, n: rb.del.length + rb.mod.size, desc: tOut('blok "{name}": {del} silindi, {mod} değişti', { name, del: rb.del.length, mod: rb.mod.size }) });
     }
   }
 }
@@ -407,7 +411,7 @@ function gapStage(M, ids, o, R) {
           const id = mem[0].id, e = W(id);
           const v = e.vertices;
           v.pop(); e.flag = (e.flag || 0) | 1;
-          rec(R, 'gaps', 'closed', { id, e: getE(M, id), desc: `uç aralığı ${spread.toExponential(2)}` });
+          rec(R, 'gaps', 'closed', { id, e: getE(M, id), desc: tOut('uç aralığı {v}', { v: spread.toExponential(2) }) });
         }
         continue;
       }
@@ -422,7 +426,7 @@ function gapStage(M, ids, o, R) {
         moved++;
         rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: `${Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2)} birim` });
       }
-      if (moved && !failed) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: `${mem.length} uç` });
+      if (moved && !failed) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: tOut('{n} uç', { n: mem.length }) });
     }
   }
   for (const [id, e] of work) if (e) setE(M, id, e);
@@ -590,7 +594,7 @@ function standardsStage(M, o, R, ctx) {
   const r = checkStandards(M, std, { ignored: ctx.ignored || [] });
   for (const p of r.problems) {
     if (p.kind !== 'layer' || p.ignored || !p.recommended) continue;
-    rec(R, 'standards', 'std', { type: 'LAYER', name: p.name, layer: p.name, n: 1, desc: p.code === 'name' ? `→ ${p.recommended} (${p.count} nesne)` : p.text });
+    rec(R, 'standards', 'std', { type: 'LAYER', name: p.name, layer: p.name, n: 1, desc: p.code === 'name' ? tOut('→ {name} ({n} nesne)', { name: p.recommended, n: p.count }) : p.text });
   }
 }
 

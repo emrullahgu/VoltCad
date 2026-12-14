@@ -22,6 +22,7 @@ import { LAYERS, fmtN } from '../cabinet.js';
 import { modelFromAnalysis } from './checks.js';
 import { linearDim } from '../smartdim.js';
 import { box as meshBox } from '../kernel3d/mesh.js';
+import { t, tOut } from '../i18n.js';
 
 export const CABVIEWS_SCHEMA = 'voltcad.cabviews/1';
 /** Görünüş katmanları: cabinet.js katmanları + kapı / gizli / 3B */
@@ -144,7 +145,7 @@ const rkey = (...a) => a.map((v) => Math.round(v * 100)).join('|');
 // ---------------------------------------------------------------- görünüşler (yerel mm, ölçülü)
 
 /** Ön görünüş (kapı açık, montaj plakası): gövde, plaka, kanal, ray, cihaz; ölçüler: G, Y, plaka konumu, ray aralıkları */
-export function frontView(VM, B, { th = 5, title = 'ÖN GÖRÜNÜŞ (kapı açık)' } = {}) {
+export function frontView(VM, B, { th = 5, title = tOut('ÖN GÖRÜNÜŞ (kapı açık)') } = {}) {
   const { enc, plate } = VM;
   B.rect(0, 0, enc.W, enc.H, LAYERS.frame);
   B.rect(plate.x, plate.y, plate.W, plate.H, LAYERS.frame);
@@ -158,27 +159,27 @@ export function frontView(VM, B, { th = 5, title = 'ÖN GÖRÜNÜŞ (kapı açı
   const o1 = 8 + th * 2, o2 = 8 + th * 4.5;
   // alt: plaka konumu zinciri + toplam genişlik
   const xs = [0, plate.x, plate.x + plate.W, enc.W];
-  B.dim('front', 'plateL', 'Plaka sol payı', [xs[0], 0], [xs[1], 0], [0, -o1], 0, plate.x);
-  B.dim('front', 'plateW', 'Plaka genişliği', [xs[1], 0], [xs[2], 0], [0, -o1], 0, plate.W);
-  B.dim('front', 'plateR', 'Plaka sağ payı', [xs[2], 0], [xs[3], 0], [0, -o1], 0, enc.W - plate.x - plate.W);
-  B.dim('front', 'W', 'Muhafaza genişliği', [0, 0], [enc.W, 0], [0, -o2], 0, enc.W);
+  B.dim('front', 'plateL', t('Plaka sol payı'), [xs[0], 0], [xs[1], 0], [0, -o1], 0, plate.x);
+  B.dim('front', 'plateW', t('Plaka genişliği'), [xs[1], 0], [xs[2], 0], [0, -o1], 0, plate.W);
+  B.dim('front', 'plateR', t('Plaka sağ payı'), [xs[2], 0], [xs[3], 0], [0, -o1], 0, enc.W - plate.x - plate.W);
+  B.dim('front', 'W', t('Muhafaza genişliği'), [0, 0], [enc.W, 0], [0, -o2], 0, enc.W);
   // sol: plaka konumu zinciri + toplam yükseklik
-  B.dim('front', 'plateB', 'Plaka alt payı', [0, 0], [0, plate.y], [-o1, 0], Math.PI / 2, plate.y);
-  B.dim('front', 'plateH', 'Plaka yüksekliği', [0, plate.y], [0, plate.y + plate.H], [-o1, 0], Math.PI / 2, plate.H);
-  B.dim('front', 'plateT', 'Plaka üst payı', [0, plate.y + plate.H], [0, enc.H], [-o1, 0], Math.PI / 2, enc.H - plate.y - plate.H);
-  B.dim('front', 'H', 'Muhafaza yüksekliği', [0, 0], [0, enc.H], [-o2, 0], Math.PI / 2, enc.H);
+  B.dim('front', 'plateB', t('Plaka alt payı'), [0, 0], [0, plate.y], [-o1, 0], Math.PI / 2, plate.y);
+  B.dim('front', 'plateH', t('Plaka yüksekliği'), [0, plate.y], [0, plate.y + plate.H], [-o1, 0], Math.PI / 2, plate.H);
+  B.dim('front', 'plateT', t('Plaka üst payı'), [0, plate.y + plate.H], [0, enc.H], [-o1, 0], Math.PI / 2, enc.H - plate.y - plate.H);
+  B.dim('front', 'H', t('Muhafaza yüksekliği'), [0, 0], [0, enc.H], [-o2, 0], Math.PI / 2, enc.H);
   // sağ: ray eksenleri (plaka altından zincir)
   const ys = [plate.y, ...VM.rails.map((r) => r.yc).sort((a, b) => a - b), plate.y + plate.H];
   for (let i = 0; i < ys.length - 1; i++) {
     if (ys[i + 1] - ys[i] < 1e-6) continue;
-    B.dim('front', `rail${i}`, i === 0 ? 'Plaka altı → 1. ray ekseni' : i === ys.length - 2 ? 'Son ray ekseni → plaka üstü' : `${i}. → ${i + 1}. ray ekseni`, [enc.W, ys[i]], [enc.W, ys[i + 1]], [enc.W + o1, 0], Math.PI / 2, ys[i + 1] - ys[i]);
+    B.dim('front', `rail${i}`, i === 0 ? t('Plaka altı → 1. ray ekseni') : i === ys.length - 2 ? t('Son ray ekseni → plaka üstü') : t('{i}. → {j}. ray ekseni', { i, j: i + 1 }), [enc.W, ys[i]], [enc.W, ys[i + 1]], [enc.W + o1, 0], Math.PI / 2, ys[i + 1] - ys[i]);
   }
   B.text(title, 0, enc.H + th * 1.5, th, LAYERS.legend);
   return { bbox: [-o2 - th, -o2 - th, enc.W + o1 + th * 2, enc.H + th * 3] };
 }
 
 /** Sağdan görünüş (u yatay: kapı solda, arka duvar sağda); ölçüler: D zinciri (kapı boşluğu, en derin cihaz, plaka ofseti), Y */
-export function sideView(VM, B, { th = 5, title = 'YAN GÖRÜNÜŞ (sağdan)' } = {}) {
+export function sideView(VM, B, { th = 5, title = tOut('YAN GÖRÜNÜŞ (sağdan)') } = {}) {
   const { enc, plate } = VM;
   B.rect(0, 0, enc.D, enc.H, LAYERS.frame);
   B.rect(plate.u0, plate.y, plate.u1 - plate.u0, plate.H, LAYERS.frame);
@@ -190,18 +191,18 @@ export function sideView(VM, B, { th = 5, title = 'YAN GÖRÜNÜŞ (sağdan)' } 
   for (const k of VM.door) if (once(rkey(4, k.u1, k.y, k.h))) B.rect(0, k.y, k.u1, k.h, VIEW_LAYERS.door);
   const o1 = 8 + th * 2, o2 = 8 + th * 4.5;
   const uf = VM.uPlate - VM.maxFront;
-  if (VM.maxFront > 0 && uf > 1e-6) B.dim('side', 'doorClear', 'Kapı iç yüzü ↔ en önde cihaz/kanal', [0, 0], [uf, 0], [0, -o1], 0, VM.doorClear);
-  if (VM.maxFront > 0) B.dim('side', 'front', 'En derin cihaz önü (plakadan)', [uf, 0], [VM.uPlate, 0], [0, -o1], 0, VM.maxFront);
-  if (VM.plateOffset > 0) B.dim('side', 'plateOffset', 'Plaka ofseti (arka duvardan)', [VM.uPlate, 0], [enc.D, 0], [0, -o1], 0, VM.plateOffset);
-  B.dim('side', 'D', 'Muhafaza derinliği', [0, 0], [enc.D, 0], [0, -o2], 0, enc.D);
-  B.dim('side', 'H', 'Muhafaza yüksekliği', [enc.D, 0], [enc.D, enc.H], [enc.D + o1, 0], Math.PI / 2, enc.H);
+  if (VM.maxFront > 0 && uf > 1e-6) B.dim('side', 'doorClear', t('Kapı iç yüzü ↔ en önde cihaz/kanal'), [0, 0], [uf, 0], [0, -o1], 0, VM.doorClear);
+  if (VM.maxFront > 0) B.dim('side', 'front', t('En derin cihaz önü (plakadan)'), [uf, 0], [VM.uPlate, 0], [0, -o1], 0, VM.maxFront);
+  if (VM.plateOffset > 0) B.dim('side', 'plateOffset', t('Plaka ofseti (arka duvardan)'), [VM.uPlate, 0], [enc.D, 0], [0, -o1], 0, VM.plateOffset);
+  B.dim('side', 'D', t('Muhafaza derinliği'), [0, 0], [enc.D, 0], [0, -o2], 0, enc.D);
+  B.dim('side', 'H', t('Muhafaza yüksekliği'), [enc.D, 0], [enc.D, enc.H], [enc.D + o1, 0], Math.PI / 2, enc.H);
   B.text(title, 0, enc.H + th * 1.5, th, LAYERS.legend);
-  B.text('kapı', 0, -th * 0.2, th * 0.6, VIEW_LAYERS.door, 0, 3);
+  B.text(tOut('kapı'), 0, -th * 0.2, th * 0.6, VIEW_LAYERS.door, 0, 3);
   return { bbox: [-th, -o2 - th, enc.D + o1 + th * 2, enc.H + th * 3] };
 }
 
 /** Üstten görünüş (x yatay, u düşey: kapı altta); ölçüler: G, D */
-export function topView(VM, B, { th = 5, title = 'ÜST GÖRÜNÜŞ' } = {}) {
+export function topView(VM, B, { th = 5, title = tOut('ÜST GÖRÜNÜŞ') } = {}) {
   const { enc, plate } = VM;
   B.rect(0, 0, enc.W, enc.D, LAYERS.frame);
   B.rect(plate.x, plate.u0, plate.W, plate.u1 - plate.u0, LAYERS.frame);
@@ -212,14 +213,14 @@ export function topView(VM, B, { th = 5, title = 'ÜST GÖRÜNÜŞ' } = {}) {
   for (const p of VM.devices) if (once(rkey(3, p.x, p.w, p.u0, p.u1))) B.rect(p.x, p.u0, p.w, p.u1 - p.u0, LAYERS.device);
   for (const k of VM.door) if (once(rkey(4, k.x, k.w, k.u1))) B.rect(k.x, 0, k.w, k.u1, VIEW_LAYERS.door);
   const o1 = 8 + th * 2;
-  B.dim('top', 'W', 'Muhafaza genişliği', [0, 0], [enc.W, 0], [0, -o1], 0, enc.W);
-  B.dim('top', 'D', 'Muhafaza derinliği', [0, 0], [0, enc.D], [-o1, 0], Math.PI / 2, enc.D);
+  B.dim('top', 'W', t('Muhafaza genişliği'), [0, 0], [enc.W, 0], [0, -o1], 0, enc.W);
+  B.dim('top', 'D', t('Muhafaza derinliği'), [0, 0], [0, enc.D], [-o1, 0], Math.PI / 2, enc.D);
   B.text(title, 0, enc.D + th * 1.5, th, LAYERS.legend);
   return { bbox: [-o1 - th, -o1 - th, enc.W + th, enc.D + th * 3] };
 }
 
 /** Kapı görünüşü (dıştan): kapı konturu ve kapı cihazları; ölçüler: G, Y, cihaz konumları (sol alt köşe) */
-export function doorView(VM, B, { th = 5, title = 'KAPI GÖRÜNÜŞÜ (dıştan)', maxDims = VIEW_DEFAULTS.doorDims } = {}) {
+export function doorView(VM, B, { th = 5, title = tOut('KAPI GÖRÜNÜŞÜ (dıştan)'), maxDims = VIEW_DEFAULTS.doorDims } = {}) {
   const { enc } = VM;
   B.rect(0, 0, enc.W, enc.H, VIEW_LAYERS.door);
   const dth = Math.min(th * 0.6, 3.5);
@@ -228,12 +229,12 @@ export function doorView(VM, B, { th = 5, title = 'KAPI GÖRÜNÜŞÜ (dıştan)
     if (k.w >= dth * 1.6) B.text(k.tag, k.x + k.w / 2, k.y + k.h / 2, Math.min(dth, k.w * 0.4), VIEW_LAYERS.door, 1, 2);
   }
   const o1 = 8 + th * 2, o2 = 8 + th * 4.5;
-  B.dim('door', 'W', 'Kapı genişliği', [0, 0], [enc.W, 0], [0, -o2], 0, enc.W);
-  B.dim('door', 'H', 'Kapı yüksekliği', [enc.W, 0], [enc.W, enc.H], [enc.W + o2, 0], Math.PI / 2, enc.H);
+  B.dim('door', 'W', t('Kapı genişliği'), [0, 0], [enc.W, 0], [0, -o2], 0, enc.W);
+  B.dim('door', 'H', t('Kapı yüksekliği'), [enc.W, 0], [enc.W, enc.H], [enc.W + o2, 0], Math.PI / 2, enc.H);
   if (VM.door.length <= maxDims) {
     VM.door.forEach((k, i) => {
-      if (k.x > 1e-6) B.dim('door', `x:${k.key}`, `${k.tag} sol kenar`, [0, enc.H], [k.x, k.y + k.h], [0, enc.H + o1 + i * th * 1.2], 0, k.x);
-      if (k.y > 1e-6) B.dim('door', `y:${k.key}`, `${k.tag} alt kenar`, [enc.W, 0], [k.x + k.w, k.y], [enc.W + o1 + i * th * 1.2, 0], Math.PI / 2, k.y);
+      if (k.x > 1e-6) B.dim('door', `x:${k.key}`, t('{tag} sol kenar', { tag: k.tag }), [0, enc.H], [k.x, k.y + k.h], [0, enc.H + o1 + i * th * 1.2], 0, k.x);
+      if (k.y > 1e-6) B.dim('door', `y:${k.key}`, t('{tag} alt kenar', { tag: k.tag }), [enc.W, 0], [k.x + k.w, k.y], [enc.W + o1 + i * th * 1.2, 0], Math.PI / 2, k.y);
     });
   }
   const n = Math.min(VM.door.length, maxDims);
@@ -304,17 +305,17 @@ export function cabinet3dBoxes(VM, { k = 1, origin = [0, 0, 0], shell = VIEW_DEF
   const { W, H, D } = VM.enc;
   const t = Math.max(0.1, num(shellT, 1.5));
   if (shell) {
-    add('shell', 'arka', 'arka', 'Arka duvar', LAYERS.frame, 0, W, D, D + t, 0, H);
-    add('shell', 'sol', 'sol', 'Sol yan duvar', LAYERS.frame, -t, 0, 0, D + t, 0, H);
-    add('shell', 'sag', 'sağ', 'Sağ yan duvar', LAYERS.frame, W, W + t, 0, D + t, 0, H);
-    add('shell', 'alt', 'alt', 'Taban', LAYERS.frame, -t, W + t, 0, D + t, -t, 0);
-    add('shell', 'ust', 'üst', 'Tavan', LAYERS.frame, -t, W + t, 0, D + t, H, H + t);
+    add('shell', 'arka', 'arka', tOut('Arka duvar'), LAYERS.frame, 0, W, D, D + t, 0, H);
+    add('shell', 'sol', 'sol', tOut('Sol yan duvar'), LAYERS.frame, -t, 0, 0, D + t, 0, H);
+    add('shell', 'sag', 'sağ', tOut('Sağ yan duvar'), LAYERS.frame, W, W + t, 0, D + t, 0, H);
+    add('shell', 'alt', 'alt', tOut('Taban'), LAYERS.frame, -t, W + t, 0, D + t, -t, 0);
+    add('shell', 'ust', 'üst', tOut('Tavan'), LAYERS.frame, -t, W + t, 0, D + t, H, H + t);
   }
-  if (door3d) add('doorleaf', 'kapi', 'kapı', 'Kapı levhası', VIEW_LAYERS.door, 0, W, -t, 0, 0, H);
+  if (door3d) add('doorleaf', 'kapi', 'kapı', tOut('Kapı levhası'), VIEW_LAYERS.door, 0, W, -t, 0, 0, H);
   const P = VM.plate;
-  add('plate', 'plaka', 'plaka', 'Montaj plakası', LAYERS.frame, P.x, P.x + P.W, P.u0, Math.max(P.u1, P.u0 + 0.5), P.y, P.y + P.H);
-  for (const r of VM.rails) add('rail', `ray:${r.id}`, `ray ${r.id + 1}`, 'TH35 ray', LAYERS.rail, r.x0, r.x1, r.u0, r.u1, r.yc - r.h / 2, r.yc + r.h / 2);
-  for (const d of VM.ducts) add('duct', `kanal:${d.id}`, `kanal ${d.id}`, 'Kablo kanalı', LAYERS.duct, d.x, d.x + d.w, d.u0, d.u1, d.y, d.y + d.h);
+  add('plate', 'plaka', 'plaka', tOut('Montaj plakası'), LAYERS.frame, P.x, P.x + P.W, P.u0, Math.max(P.u1, P.u0 + 0.5), P.y, P.y + P.H);
+  for (const r of VM.rails) add('rail', `ray:${r.id}`, `ray ${r.id + 1}`, tOut('TH35 ray'), LAYERS.rail, r.x0, r.x1, r.u0, r.u1, r.yc - r.h / 2, r.yc + r.h / 2);
+  for (const d of VM.ducts) add('duct', `kanal:${d.id}`, `kanal ${d.id}`, tOut('Kablo kanalı'), LAYERS.duct, d.x, d.x + d.w, d.u0, d.u1, d.y, d.y + d.h);
   for (const p of VM.devices) add('device', p.key, p.tag, p.label, LAYERS.device, p.x, p.x + p.w, p.u0, p.u1, p.y, p.y + p.h);
   for (const p of VM.door) add('door', p.key, p.tag, p.label, LAYERS.device, p.x, p.x + p.w, p.u0, p.u1, p.y, p.y + p.h);
   return out;
@@ -343,8 +344,8 @@ export function boxSummary(list) {
 /** Görünüş özet metni (arayüz) */
 export function viewSummary(VM) {
   return [
-    `Muhafaza ${fmtN(VM.enc.W, 0)} × ${fmtN(VM.enc.H, 0)} × ${fmtN(VM.enc.D, 0)} mm; plaka ${fmtN(VM.plate.W, 0)} × ${fmtN(VM.plate.H, 0)} mm, ofset ${fmtN(VM.plateOffset, 0)} mm`,
-    `${VM.devices.length} plaka cihazı, ${VM.door.length} kapı cihazı, ${VM.rails.length} ray, ${VM.ducts.length} kanal`,
-    VM.maxFront > 0 ? `En önde: ${VM.gov} (plakadan ${fmtN(VM.maxFront, 1)} mm); kapı boşluğu ${fmtN(VM.doorClear, 1)} mm` : 'Plakada cihaz yok',
+    t('Muhafaza {W} × {H} × {D} mm; plaka {pW} × {pH} mm, ofset {offset} mm', { W: fmtN(VM.enc.W, 0), H: fmtN(VM.enc.H, 0), D: fmtN(VM.enc.D, 0), pW: fmtN(VM.plate.W, 0), pH: fmtN(VM.plate.H, 0), offset: fmtN(VM.plateOffset, 0) }),
+    t('{devices} plaka cihazı, {door} kapı cihazı, {rails} ray, {ducts} kanal', { devices: VM.devices.length, door: VM.door.length, rails: VM.rails.length, ducts: VM.ducts.length }),
+    VM.maxFront > 0 ? t('En önde: {gov} (plakadan {maxFront} mm); kapı boşluğu {doorClear} mm', { gov: VM.gov, maxFront: fmtN(VM.maxFront, 1), doorClear: fmtN(VM.doorClear, 1) }) : t('Plakada cihaz yok'),
   ];
 }

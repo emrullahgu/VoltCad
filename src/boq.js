@@ -3,6 +3,7 @@ import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
 import { registry as EXT } from './ext-api.js';
+import { tOut, numLocale, getOutLang } from './i18n.js';
 
 // paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
@@ -25,20 +26,20 @@ export function projectBoq(list, doc = null, src = null) {
       const row = r?.rows.find((x) => x.no === c.no && !x.virtual);
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      add(mcb, `Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, 1);
+      add(mcb, tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve: c.curve || 'B', In: In ?? '?', poles: three ? '3P' : '1P' }), 1);
       const k = rcdOf(c);
-      if (k) add(rcd, `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 1);
+      if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     }
     if (pn.feeder?.cable) add(cables, normCable(pn.feeder.cable), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
-    if (r?.main) add(mains, `Pano ana şalteri 3x${r.main} A`, 1);
-    if (mainRcdLabel(pn)) add(rcd, `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 1);
+    if (r?.main) add(mains, tOut('Pano ana şalteri 3x{In} A', { In: r.main }), 1);
+    if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
-  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: 'Kablolar', item: k, qty: +v.toFixed(1), unit: 'm' });
-  for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
-  for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
-  for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: 'Şalt', item: k, qty: v, unit: 'adet' });
-  if (list.length) rows.push({ grp: 'Pano', item: 'Dağıtım panosu', qty: list.length, unit: 'adet', note: list.map((p) => p.name).join(', ') });
+  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: k, qty: +v.toFixed(1), unit: 'm' });
+  for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
   const skip = new Set(), extNotes = [];
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
@@ -53,20 +54,20 @@ export function projectBoq(list, doc = null, src = null) {
       const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(e.name) || e.name;
       add(sym, name, n);
     }
-    for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: 'Semboller / bloklar', item: k, qty: v, unit: 'adet' });
+    for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
   const notes = [
-    'Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.',
-    'Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.',
+    tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
+    tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...extNotes,
   ];
   return { rows, notes };
 }
 
 export function boqCsv(b) {
-  const head = ['Grup', 'Kalem', 'Miktar', 'Birim', 'Not'];
-  const f = (v) => (typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : v);
-  const lines = [head, ...b.rows.map((r) => [r.grp, r.item, f(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => ['Not', n])];
+  const head = [tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')];
+  const f = (v) => (typeof v === 'number' ? v.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }) : v);
+  const lines = [head, ...b.rows.map((r) => [r.grp, r.item, f(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])];
   return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
 
@@ -80,13 +81,13 @@ export function boqEntities(doc, b, at, h) {
   const cols = [4, 34, 9, 6];
   const tw = cols.reduce((a, c) => a + c, 0) * h, rowH = h * 1.8;
   const [x0] = at; let y = at[1];
-  text('METRAJ / KEŞİF ÖZETİ', x0, y + h * 1.2, h * 1.4);
-  const data = [['No', 'Kalem', 'Miktar', 'Birim']];
+  text(tOut('METRAJ / KEŞİF ÖZETİ'), x0, y + h * 1.2, h * 1.4);
+  const data = [[tOut('No'), tOut('Kalem'), tOut('Miktar'), tOut('Birim')]];
   let grp = null, n = 0;
   const grpRows = [];
   for (const r of b.rows) {
     if (r.grp !== grp) { grp = r.grp; grpRows.push(data.length); data.push(['', grp.toUpperCase(), '', '']); }
-    data.push([String(++n), r.item, r.qty.toLocaleString('tr-TR', { maximumFractionDigits: 1 }), r.unit]);
+    data.push([String(++n), r.item, r.qty.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }), r.unit]);
   }
   const top = y;
   line(x0, y, x0 + tw, y);
@@ -97,7 +98,7 @@ export function boqEntities(doc, b, at, h) {
   });
   let cx = x0;
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, y); if (k < cols.length) cx += cols[k] * h; }
-  b.notes.forEach((t, i) => text(`Not ${i + 1}: ${t}`, x0, y - h * (1.6 + i * 1.4), h * 0.75));
+  b.notes.forEach((t, i) => text(tOut('Not {n}: {text}', { n: i + 1, text: t }), x0, y - h * (1.6 + i * 1.4), h * 0.75));
   return E;
 }
 

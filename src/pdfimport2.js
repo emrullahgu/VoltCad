@@ -15,6 +15,7 @@
 import { unitToMeter } from './calc.js';
 import { LW_TABLE } from './geometry.js';
 import { ACI } from './colors.js';
+import { tOut } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const PT_MM = 25.4 / 72; // 1 punto = 0,3528 mm
@@ -666,7 +667,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   const ltDefs = new Map(); // desen anahtarı → {name, pattern}
   const ltName = (pat) => {
     const key = pat.join(',');
-    if (!ltDefs.has(key)) ltDefs.set(key, { name: `PDF_KESIK${ltDefs.size + 1}`, pattern: pat, desc: 'PDF kesik çizgi deseni' });
+    if (!ltDefs.has(key)) ltDefs.set(key, { name: `PDF_KESIK${ltDefs.size + 1}`, pattern: pat, desc: tOut('PDF kesik çizgi deseni') });
     return ltDefs.get(key).name;
   };
 

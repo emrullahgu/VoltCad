@@ -11,6 +11,7 @@
 import { encodeText, decodeText, safeJson, storedBytes } from './histstore.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { validUid } from './uid.js';
+import { t } from './i18n.js';
 
 export const VERSION_FORMAT = 'voltcad-version';
 const same = (a, b) => a === b || (a != null && b != null && safeJson(a) === safeJson(b));
@@ -23,9 +24,9 @@ export function newVersionId(t = Date.now()) {
 /** Sürüm adı doğrulama (1–120 karakter, denetim karakteri yok); geçersizse Error */
 export function checkVersionName(name) {
   const s = String(name ?? '').trim();
-  if (!s) throw new Error('Sürüm adı boş olamaz');
-  if (s.length > 120) throw new Error('Sürüm adı en çok 120 karakter olabilir');
-  if (/[\u0000-\u001f]/.test(s)) throw new Error('Sürüm adında denetim karakteri olamaz');
+  if (!s) throw new Error(t('Sürüm adı boş olamaz'));
+  if (s.length > 120) throw new Error(t('Sürüm adı en çok 120 karakter olabilir'));
+  if (/[\u0000-\u001f]/.test(s)) throw new Error(t('Sürüm adında denetim karakteri olamaz'));
   return s;
 }
 
@@ -33,8 +34,8 @@ export function checkVersionName(name) {
 export function defaultVersionName(metas = []) {
   const taken = new Set(metas.map((m) => m.name));
   let n = metas.length + 1;
-  while (taken.has(`Sürüm ${n}`)) n++;
-  return `Sürüm ${n}`;
+  while (taken.has(t('Sürüm {n}', { n }))) n++;
+  return t('Sürüm {n}', { n });
 }
 
 /**
@@ -43,14 +44,14 @@ export function defaultVersionName(metas = []) {
  * Dönüş: üst veri
  */
 export async function saveVersion(store, native, meta = {}) {
-  if (!native || native.format !== 'voltcad') throw new Error('Geçersiz anlık görüntü (VoltCAD belgesi değil)');
+  if (!native || native.format !== 'voltcad') throw new Error(t('Geçersiz anlık görüntü (VoltCAD belgesi değil)'));
   const name = checkVersionName(meta.name);
-  const t = meta.now ?? Date.now();
-  const id = newVersionId(t);
+  const now = meta.now ?? Date.now();
+  const id = newVersionId(now);
   const json = safeJson(native);
   const rec = await encodeText(json, { compress: meta.compress !== false });
   const m = {
-    id, docKey: meta.docKey || native.uid || '', name, desc: String(meta.desc ?? '').slice(0, 2000), user: meta.user || '', t,
+    id, docKey: meta.docKey || native.uid || '', name, desc: String(meta.desc ?? '').slice(0, 2000), user: meta.user || '', t: now,
     fileName: meta.fileName || '', count: (native.entities || []).length, layers: (native.layers || []).length,
     blocks: (native.blocks || []).length, layouts: (native.layouts || []).length,
     enc: rec.enc, bytes: storedBytes(rec), raw: json.length, journalSeq: meta.journalSeq ?? null,
@@ -89,9 +90,9 @@ export async function getVersionMeta(store, id) { return store.get('versions', '
 /** Sürümün belgesini (göç edilmiş .vcad nesnesi) yükler */
 export async function loadVersion(store, id) {
   const rec = await store.get('versions', 'd/' + id);
-  if (!rec) throw new Error('Sürüm verisi bulunamadı (silinmiş olabilir)');
+  if (!rec) throw new Error(t('Sürüm verisi bulunamadı (silinmiş olabilir)'));
   const o = JSON.parse(await decodeText(rec));
-  if (o?.format !== 'voltcad') throw new Error('Sürüm verisi bozuk');
+  if (o?.format !== 'voltcad') throw new Error(t('Sürüm verisi bozuk'));
   return migrateVcad(o);
 }
 
@@ -102,7 +103,7 @@ export async function deleteVersion(store, id) {
 
 export async function renameVersion(store, id, name, desc) {
   const m = await getVersionMeta(store, id);
-  if (!m) throw new Error('Sürüm bulunamadı');
+  if (!m) throw new Error(t('Sürüm bulunamadı'));
   m.name = checkVersionName(name);
   if (desc != null) m.desc = String(desc).slice(0, 2000);
   await store.put('versions', 'm/' + id, m);
@@ -128,7 +129,7 @@ const vcadLayer = (L) => ({ off: false, frozen: false, locked: false, ...L });
  */
 export function diffToOps(doc, native) {
   const snap = native?.format === 'voltcad' ? native : null;
-  if (!snap) throw new Error('Geçersiz anlık görüntü');
+  if (!snap) throw new Error(t('Geçersiz anlık görüntü'));
   const ops = [];
   const stats = { add: 0, mod: 0, del: 0, layers: 0, blocks: 0, vars: 0, order: false };
   // katmanlar (önce: nesneler bu katmanlara eklenecek)
@@ -187,8 +188,8 @@ export function diffSets(doc, native) {
 export function outOfScope(doc, native) {
   const out = [];
   const nl = (native.layouts || []).length, cl = (doc.layouts || []).length;
-  if (nl || cl) out.push('paftalar');
-  if ((native.constraints || []).length || (doc.constraints || []).length) out.push('kısıtlamalar');
-  if ((native.groups || []).length || doc.groups?.size) out.push('gruplar');
+  if (nl || cl) out.push(t('paftalar'));
+  if ((native.constraints || []).length || (doc.constraints || []).length) out.push(t('kısıtlamalar'));
+  if ((native.groups || []).length || doc.groups?.size) out.push(t('gruplar'));
   return out;
 }

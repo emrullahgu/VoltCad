@@ -40,14 +40,15 @@
 //   τ2 eğrinin Ik + (ip − Ik)/e değerine indiği andan bulunur. σ burada Norton eşdeğeriyle kurulur (her kaynak UnDC
 //   gerilimli, Rp = UnDC/ip ve Rk = UnDC/Ik iç dirençli): σp = 1/(1 + Rc·Σip/UnDC), σk = 1/(1 + Rc·ΣIk/UnDC).
 //   Ortak dalın endüktansı ihmal edilir (yalnız tek kaynaklı durumda kaynağın kendi dalına yazılarak hesaba katılabilir).
+import { t } from '../i18n.js';
 
 export const SC61660_REF = {
   std: 'IEC 61660-1:1997',
-  approx: '§2.2 standart yaklaşım işlevi (Denk. 1–2)',
-  battery: '§2.5 kurşun-asit sabit akü (Şekil 12: tpB, τ1B)',
-  rectifier: '§2.4 üç fazlı köprü doğrultucu (Şekil 7–9)',
-  total: '§2.7 toplam kısa devre akımı (σ düzeltme çarpanları)',
-  verify: 'Madde ve şekil numaraları 1997 baskısına göredir; baskınızla doğrulayın.',
+  approx: t('§2.2 standart yaklaşım işlevi (Denk. 1–2)'),
+  battery: t('§2.5 kurşun-asit sabit akü (Şekil 12: tpB, τ1B)'),
+  rectifier: t('§2.4 üç fazlı köprü doğrultucu (Şekil 7–9)'),
+  total: t('§2.7 toplam kısa devre akımı (σ düzeltme çarpanları)'),
+  verify: t('Madde ve şekil numaraları 1997 baskısına göredir; baskınızla doğrulayın.'),
 };
 
 /** Varsayılan sabitler (standartta tanımlı) */
@@ -156,10 +157,10 @@ export function fitTau1(f, tp, N = 60) {
 export function batteryContribution(p = {}) {
   const errors = [], warnings = [];
   const Un = numOr(p.UnB_V), RB = numOr(p.RB_ohm), RBL = numOr(p.RBL_ohm, 0), L = numOr(p.LBBr_H, 0);
-  if (!(Un > 0)) errors.push('Akü anma gerilimi UnB pozitif olmalı');
-  if (!(RB > 0)) errors.push('Akü iç direnci RB pozitif olmalı');
-  if (!(RBL >= 0)) errors.push('Akü dalı iletken direnci RBL negatif olamaz');
-  if (!(L >= 0)) errors.push('Akü dalı endüktansı LBBr negatif olamaz');
+  if (!(Un > 0)) errors.push(t('Akü anma gerilimi UnB pozitif olmalı'));
+  if (!(RB > 0)) errors.push(t('Akü iç direnci RB pozitif olmalı'));
+  if (!(RBL >= 0)) errors.push(t('Akü dalı iletken direnci RBL negatif olamaz'));
+  if (!(L >= 0)) errors.push(t('Akü dalı endüktansı LBBr negatif olamaz'));
   if (errors.length) return { ok: false, kind: 'battery', errors, warnings };
   const C = BATTERY_CONST;
   const TB = numOr(p.TB_s, C.TB_s), tau2 = numOr(p.tau2_s, C.tau2_s);
@@ -175,13 +176,13 @@ export function batteryContribution(p = {}) {
     const m = batteryRise({ T: T || 1e-6, TB, alpha: Ik / ip });
     if (!(tp > 0)) { tp = m.tp; approx = true; }
     if (!(tau1 > 0)) { tau1 = m.tau1; approx = true; }
-    if (!(L > 0)) warnings.push('LBBr girilmedi: yükselme çok kısa kabul edildi (tp ≈ 0); akü dalı endüktansını girin');
-    if (m.monotonic) warnings.push('Akü modelinde belirgin tepe yok (L/R ≫ TB): tp ≈ 5·L/R alındı');
+    if (!(L > 0)) warnings.push(t('LBBr girilmedi: yükselme çok kısa kabul edildi (tp ≈ 0); akü dalı endüktansını girin'));
+    if (m.monotonic) warnings.push(t('Akü modelinde belirgin tepe yok (L/R ≫ TB): tp ≈ 5·L/R alındı'));
   }
-  if (approx) warnings.push('tpB ve τ1B IEC 61660-1 Şekil 12 yerine fiziksel modelden kestirildi (yaklaşık) — şekilden okunan değerleri girebilirsiniz');
-  if (invDelta > 2 * TB + 1e-12) warnings.push('1/δB, 2·TB sınırını aşıyor (giriş hatası?)');
+  if (approx) warnings.push(t('tpB ve τ1B IEC 61660-1 Şekil 12 yerine fiziksel modelden kestirildi (yaklaşık) — şekilden okunan değerleri girebilirsiniz'));
+  if (invDelta > 2 * TB + 1e-12) warnings.push(t('1/δB, 2·TB sınırını aşıyor (giriş hatası?)'));
   return {
-    ok: true, kind: 'battery', name: p.name || 'Akü', errors, warnings, approx,
+    ok: true, kind: 'battery', name: p.name || t('Akü'), errors, warnings, approx,
     EB, RBBr, Rk, ip, Ik, tp, tau1, tau2, TB, invDelta, T, kappa: null,
     steps: [
       ['EB', '1,05 · UnB', EB, 'V'],
@@ -189,9 +190,9 @@ export function batteryContribution(p = {}) {
       ['ipB', 'EB / RBBr', ip, 'A'],
       ['IkB', '0,95 · EB / (RB + RBL + 0,1·RB)', Ik, 'A'],
       ['1/δB', '2 / (RBBr/LBBr + 1/TB)', invDelta * 1000, 'ms'],
-      ['tpB', approx ? 'model (Şekil 12 yerine, yaklaşık)' : 'Şekil 12 (girdi)', tp * 1000, 'ms'],
-      ['τ1B', approx ? 'model (Şekil 12 yerine, yaklaşık)' : 'Şekil 12 (girdi)', tau1 * 1000, 'ms'],
-      ['τ2B', 'sabit', tau2 * 1000, 'ms'],
+      ['tpB', approx ? t('model (Şekil 12 yerine, yaklaşık)') : t('Şekil 12 (girdi)'), tp * 1000, 'ms'],
+      ['τ1B', approx ? t('model (Şekil 12 yerine, yaklaşık)') : t('Şekil 12 (girdi)'), tau1 * 1000, 'ms'],
+      ['τ2B', t('sabit'), tau2 * 1000, 'ms'],
     ],
   };
 }
@@ -205,7 +206,7 @@ export function batteryContribution(p = {}) {
  */
 export function acImpedance({ Ur_V, SkQ_MVA = null, RXQ = 0.1, c = 1.1, Sr_kVA = null, uk_pct = null, Pk_W = 0, Rc_ohm = 0, Xc_ohm = 0 } = {}) {
   const U = numOr(Ur_V);
-  if (!(U > 0)) return { ok: false, errors: ['AC gerilim (AG tarafı) pozitif olmalı'] };
+  if (!(U > 0)) return { ok: false, errors: [t('AC gerilim (AG tarafı) pozitif olmalı')] };
   const parts = [];
   let R = 0, X = 0;
   const Sk = numOr(SkQ_MVA);
@@ -213,7 +214,7 @@ export function acImpedance({ Ur_V, SkQ_MVA = null, RXQ = 0.1, c = 1.1, Sr_kVA =
     const Z = numOr(c, 1.1) * U * U / (Sk * 1e6);
     const rx = numOr(RXQ, 0.1);
     const XQ = Z / Math.sqrt(1 + rx * rx), RQ = rx * XQ;
-    R += RQ; X += XQ; parts.push({ name: 'Şebeke', R: RQ, X: XQ });
+    R += RQ; X += XQ; parts.push({ name: t('Şebeke'), R: RQ, X: XQ });
   }
   const Sr = numOr(Sr_kVA), uk = numOr(uk_pct);
   if (Sr > 0 && uk > 0) {
@@ -223,8 +224,8 @@ export function acImpedance({ Ur_V, SkQ_MVA = null, RXQ = 0.1, c = 1.1, Sr_kVA =
     R += RT; X += XT; parts.push({ name: 'Trafo', R: RT, X: XT });
   }
   const Rc = numOr(Rc_ohm, 0), Xc = numOr(Xc_ohm, 0);
-  if (Rc > 0 || Xc > 0) { R += Rc; X += Xc; parts.push({ name: 'Komütasyon bobini / kablo', R: Rc, X: Xc }); }
-  if (!(X > 0)) return { ok: false, errors: ['AC tarafı reaktansı sıfır: şebeke ya da trafo verisi girin'] };
+  if (Rc > 0 || Xc > 0) { R += Rc; X += Xc; parts.push({ name: t('Komütasyon bobini / kablo'), R: Rc, X: Xc }); }
+  if (!(X > 0)) return { ok: false, errors: [t('AC tarafı reaktansı sıfır: şebeke ya da trafo verisi girin')] };
   return { ok: true, RN: R, XN: X, ZN: Math.hypot(R, X), parts };
 }
 
@@ -239,11 +240,11 @@ export function rectifierContribution(p = {}) {
   const errors = [], warnings = [];
   const U = numOr(p.UnN_V), RN = numOr(p.RN_ohm, 0), XN = numOr(p.XN_ohm), RD = numOr(p.RDBr_ohm, 0), LD = numOr(p.LDBr_H, 0);
   const f = numOr(p.f_Hz, 50), c = numOr(p.c, 1.1);
-  if (!(U > 0)) errors.push('Doğrultucu AC anma gerilimi UnN pozitif olmalı');
-  if (!(XN > 0)) errors.push('AC tarafı reaktansı XN pozitif olmalı');
-  if (!(RN >= 0)) errors.push('AC tarafı direnci RN negatif olamaz');
-  if (!(RD >= 0) || !(LD >= 0)) errors.push('DC dalı direnci/endüktansı negatif olamaz');
-  if (!(f > 0)) errors.push('Frekans pozitif olmalı');
+  if (!(U > 0)) errors.push(t('Doğrultucu AC anma gerilimi UnN pozitif olmalı'));
+  if (!(XN > 0)) errors.push(t('AC tarafı reaktansı XN pozitif olmalı'));
+  if (!(RN >= 0)) errors.push(t('AC tarafı direnci RN negatif olamaz'));
+  if (!(RD >= 0) || !(LD >= 0)) errors.push(t('DC dalı direnci/endüktansı negatif olamaz'));
+  if (!(f > 0)) errors.push(t('Frekans pozitif olmalı'));
   if (errors.length) return { ok: false, kind: 'rectifier', errors, warnings };
   const ZN = Math.hypot(RN, XN);
   const LN = XN / (2 * Math.PI * f);
@@ -253,10 +254,10 @@ export function rectifierContribution(p = {}) {
   const Ik0 = lambda * (3 * Math.SQRT2 / Math.PI) * c * U / (Math.sqrt(3) * ZN);
   const phi = Math.atan(1 / Math.max(rho, 1e-12));
   const kappa0 = 1 + (2 / Math.PI) * Math.exp(-(Math.PI / 3 + phi) / Math.tan(phi)) * Math.sin(phi);
-  let kappa = numOr(p.kappa), kappaSrc = 'Şekil 8 (girdi)';
+  let kappa = numOr(p.kappa), kappaSrc = t('Şekil 8 (girdi)');
   if (!(kappa >= 1)) {
-    kappa = kappa0; kappaSrc = lr > 0 ? 'LDBr/LN = 0 eğrisi (üst sınır, muhafazakâr)' : 'Şekil 8, LDBr/LN = 0';
-    if (lr > 0.05) warnings.push(`LDBr/LN = ${lr.toFixed(2)}: κD Şekil 8'den okunmalı; LDBr = 0 eğrisi (üst sınır) kullanıldı`);
+    kappa = kappa0; kappaSrc = lr > 0 ? t('LDBr/LN = 0 eğrisi (üst sınır, muhafazakâr)') : t('Şekil 8, LDBr/LN = 0');
+    if (lr > 0.05) warnings.push(t('LDBr/LN = {lr}: κD Şekil 8\'den okunmalı; LDBr = 0 eğrisi (üst sınır) kullanıldı', { lr: lr.toFixed(2) }));
   }
   const fs = 50 / f; // süre ölçeği
   let tp = numOr(p.tp_s), tau1 = numOr(p.tau1_s), tau2 = numOr(p.tau2_s), approx = false;
@@ -266,7 +267,7 @@ export function rectifierContribution(p = {}) {
   if (!(tau1 > 0)) tau1 = tau1Calc;
   if (!(tp > 0)) {
     if (kappa >= KAPPA_LIMIT) tp = (lr <= 1 ? 3 * phi + 6 : 3 * phi + 6 + 4 * (lr - 1)) * 1e-3 * fs;
-    else { tp = 3 * tau1; approx = true; warnings.push('κD < 1,05: tpD Şekil 9 yerine ≈ 3·τ1D alındı (yaklaşık) — şekilden okunan değeri girebilirsiniz'); }
+    else { tp = 3 * tau1; approx = true; warnings.push(t('κD < 1,05: tpD Şekil 9 yerine ≈ 3·τ1D alındı (yaklaşık) — şekilden okunan değeri girebilirsiniz')); }
   }
   if (!(tau2 > 0)) tau2 = (2 / Math.max(rho, 1e-9)) * 1e-3 * fs;
   let Ik = Ik0, ip = kappa * Ik0, limited = false;
@@ -274,10 +275,10 @@ export function rectifierContribution(p = {}) {
   if (Ilim > 0 && Ilim < Ik0) {
     Ik = Ilim; limited = true;
     if (ip < Ik) ip = Ik;
-    warnings.push(`Akım sınırlaması: yarı kalıcı akım ${Ilim.toFixed(0)} A ile sınırlandı (tepe değer sınırlanmadı — elektronik sınırlama gecikmesi kabulü)`);
+    warnings.push(t('Akım sınırlaması: yarı kalıcı akım {Ilim} A ile sınırlandı (tepe değer sınırlanmadı — elektronik sınırlama gecikmesi kabulü)', { Ilim: Ilim.toFixed(0) }));
   }
   return {
-    ok: true, kind: 'rectifier', name: p.name || 'Doğrultucu', errors, warnings, approx, limited,
+    ok: true, kind: 'rectifier', name: p.name || t('Doğrultucu'), errors, warnings, approx, limited,
     ZN, LN, lr, rho, lambda, phi, kappa, kappa0, kappaSrc, Ik0, ip, Ik, tp, tau1, tau2, f, c,
     steps: [
       ['ZN', '√(RN² + XN²)', ZN * 1000, 'mΩ'],
@@ -286,10 +287,10 @@ export function rectifierContribution(p = {}) {
       ['λD', '√[(1 + (RN/XN)²) / (1 + ρ²)]', lambda, ''],
       ['IkD', 'λD · (3√2/π) · c · UnN / (√3 · ZN)', Ik0, 'A'],
       ['φD', 'arctan(1/ρ)', phi, 'rad'],
-      ['κD', kappaSrc === 'Şekil 8 (girdi)' ? 'Şekil 8 (girdi)' : '1 + (2/π)·e^(−(π/3 + φD)·cot φD)·sin φD', kappa, ''],
+      ['κD', kappaSrc === t('Şekil 8 (girdi)') ? t('Şekil 8 (girdi)') : '1 + (2/π)·e^(−(π/3 + φD)·cot φD)·sin φD', kappa, ''],
       ['ipD', 'κD · IkD', kappa * Ik0, 'A'],
       ['LDBr/LN', '', lr, ''],
-      ['tpD', kappa >= KAPPA_LIMIT ? (lr <= 1 ? '(3φD + 6) ms' : '(3φD + 6 + 4(LDBr/LN − 1)) ms') : '≈ 3·τ1D (yaklaşık)', tp * 1000, 'ms'],
+      ['tpD', kappa >= KAPPA_LIMIT ? (lr <= 1 ? '(3φD + 6) ms' : '(3φD + 6 + 4(LDBr/LN − 1)) ms') : t('≈ 3·τ1D (yaklaşık)'), tp * 1000, 'ms'],
       ['τ1D', kappa >= KAPPA_LIMIT ? '[2 + (κD − 0,9)(2,5 + 9·LDBr/LN)] ms' : '[0,7 + (7 − ρ)(0,1 + 0,2·LDBr/LN)] ms', tau1 * 1000, 'ms'],
       ['τ2D', '2/ρ ms', tau2 * 1000, 'ms'],
     ],
@@ -302,9 +303,9 @@ export function rectifierContribution(p = {}) {
 export function customContribution(p = {}) {
   const ip = numOr(p.ip_A), Ik = numOr(p.Ik_A, 0), tp = numOr(p.tp_s), tau1 = numOr(p.tau1_s), tau2 = numOr(p.tau2_s);
   const errors = [];
-  if (!(ip > 0)) errors.push('ip pozitif olmalı');
-  if (!(Ik >= 0) || Ik > ip) errors.push('Ik, 0 ile ip arasında olmalı');
-  if (!(tp > 0) || !(tau1 > 0) || !(tau2 > 0)) errors.push('tp, τ1, τ2 pozitif olmalı');
+  if (!(ip > 0)) errors.push(t('ip pozitif olmalı'));
+  if (!(Ik >= 0) || Ik > ip) errors.push(t('Ik, 0 ile ip arasında olmalı'));
+  if (!(tp > 0) || !(tau1 > 0) || !(tau2 > 0)) errors.push(t('tp, τ1, τ2 pozitif olmalı'));
   if (errors.length) return { ok: false, kind: 'custom', errors, warnings: [] };
   return { ok: true, kind: 'custom', name: p.name || 'Elle girilen kaynak', errors, warnings: [], ip, Ik, tp, tau1, tau2, approx: false, steps: [['ip', 'girdi', ip, 'A'], ['Ik', 'girdi', Ik, 'A']] };
 }
@@ -326,13 +327,13 @@ export function contribution(src = {}) {
  */
 export function combine(parts, opt = {}) {
   const ok = (parts || []).filter((x) => x?.ok);
-  if (!ok.length) return { ok: false, errors: ['Geçerli kaynak yok'] };
+  if (!ok.length) return { ok: false, errors: [t('Geçerli kaynak yok')] };
   const Un = numOr(opt.UnDC_V), Rc = numOr(opt.Rc_ohm, 0);
   const sumP = ok.reduce((s, x) => s + x.ip, 0), sumK = ok.reduce((s, x) => s + x.Ik, 0);
   let sigmaP = 1, sigmaK = 1;
   const warnings = [];
   if (Rc > 0) {
-    if (!(Un > 0)) warnings.push('Ortak dal direnci var ama DC anma gerilimi yok: σ = 1 alındı');
+    if (!(Un > 0)) warnings.push(t('Ortak dal direnci var ama DC anma gerilimi yok: σ = 1 alındı'));
     else { sigmaP = 1 / (1 + Rc * sumP / Un); sigmaK = 1 / (1 + Rc * sumK / Un); }
   }
   const cor = ok.map((x) => ({ ...x, ipCor: x.ip * sigmaP, IkCor: x.Ik * sigmaK }));

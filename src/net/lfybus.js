@@ -19,6 +19,7 @@ import * as X from './cmatrix.js';
 import { loadCurrents, LF_SOLVERS } from './loadflow.js';
 import { SparseBuilder, luFactor, luSolve, SingularError } from './sparse.js';
 import { CVec, cdiv } from './cplx.js';
+import { t } from '../i18n.js';
 
 const { C } = X;
 const ROT = [0, -120, 120];
@@ -82,7 +83,7 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
     const g = sup.get(r);
     dirN.add(g);
     if (isZero(s.Z)) {
-      if (dirP.has(g)) { const e = dirP.get(g); if (!s.Ev.every((z, c) => X.near(z, e.E[c], 1e-12))) issues.push({ code: 'lfIdealParallel', severity: 'warn', text: `${s.name || r}: sıfır empedanslı yolla paralel ideal kaynaklar farklı EMK'lı — ilk kaynağın gerilimi kullanıldı`, ids: [r, e.r] }); }
+      if (dirP.has(g)) { const e = dirP.get(g); if (!s.Ev.every((z, c) => X.near(z, e.E[c], 1e-12))) issues.push({ code: 'lfIdealParallel', severity: 'warn', text: t('{v1}: sıfır empedanslı yolla paralel ideal kaynaklar farklı EMK\'lı — ilk kaynağın gerilimi kullanıldı', { v1: s.name || r }), ids: [r, e.r] }); }
       else dirP.set(g, { r, E: s.Ev });
     }
   }
@@ -126,7 +127,7 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
     if (nN) FN = luFactor(BN.toCSC(), { ordering });
   } catch (err) {
     if (!(err instanceof SingularError)) throw err;
-    issues.push({ code: 'lfSingular', severity: 'error', text: 'Y-bus matrisi tekil — ağın bir kısmı kaynağa empedansla bağlı değil', ids: [] });
+    issues.push({ code: 'lfSingular', severity: 'error', text: t('Y-bus matrisi tekil — ağın bir kısmı kaynağa empedansla bağlı değil'), ids: [] });
   }
 
   // ---- yükler ve başlangıç
@@ -280,7 +281,7 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
     const va = V.get(L.a), vb = V.get(L.b);
     for (let c = 0; c < 4; c++) { const z = c === 3 ? L.Zn : L.Z; mMax = Math.max(mMax, X.abs(X.sub(X.sub(va[c], vb[c]), X.mul(z, J[i][c])))); }
   });
-  if (ready && !converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: `Yük akışı (Y-bus) ${maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi ${Number.isFinite(dVmax) ? dVmax.toFixed(4) : '∞'} V) — yük çok büyük ya da empedans hatalı olabilir`, ids: [] });
+  if (ready && !converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı (Y-bus) {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {v1} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, v1: Number.isFinite(dVmax) ? dVmax.toFixed(4) : '∞' }), ids: [] });
   const stats = { supernodes: ns, unknownsP: nP, unknownsN: nN, factorP: FP?.stats || null, factorN: FN?.stats || null };
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity, solver: 'ybus', stats };
 }

@@ -20,6 +20,7 @@ import { cellTempFn } from './celltemp.js';
 import { makeDcModel } from './dcmodel.js';
 import { makeInverterModel } from './inverter.js';
 
+import { t, N_ } from '../i18n.js';
 const D2R = Math.PI / 180;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -49,29 +50,29 @@ export const YIELD_DEFAULTS = Object.freeze({
 
 // Şelale aşamaları (sıra önemli): anahtar, etiket, grup
 export const STAGES = Object.freeze([
-  ['nom', 'POA ışınımı × P_STC (ufuksuz)', 'ışınım'],
-  ['horizon', 'Ufuk (uzak gölge)', 'ışınım'],
-  ['shadeIrr', 'Sıra gölgesi (ışınım)', 'ışınım'],
-  ['iam', 'Geliş açısı (IAM)', 'ışınım'],
-  ['soiling', 'Kirlenme', 'ışınım'],
-  ['irrLevel', 'Işınım düzeyi', 'FV dizisi'],
-  ['temp', 'Sıcaklık', 'FV dizisi'],
-  ['shadeEl', 'Sıra gölgesi (elektriksel)', 'FV dizisi'],
-  ['quality', 'Modül kalitesi', 'FV dizisi'],
-  ['lid', 'LID (ışıkla bozunma)', 'FV dizisi'],
-  ['degradation', 'Yaşlanma', 'FV dizisi'],
-  ['mismatch', 'Uyumsuzluk (mismatch)', 'FV dizisi'],
-  ['otherDc', 'Diğer DC kayıpları', 'FV dizisi'],
-  ['dcWiring', 'DC kablo (omik)', 'FV dizisi'],
-  ['mppt', 'MPPT gerilim penceresi', 'evirici'],
-  ['invThresh', 'Evirici başlama eşiği', 'evirici'],
-  ['invPdcMax', 'Evirici DC güç sınırı', 'evirici'],
-  ['invEff', 'Evirici verimi', 'evirici'],
-  ['invClip', 'Evirici AC sınırı (kırpma)', 'evirici'],
-  ['invNight', 'Evirici gece tüketimi', 'evirici'],
-  ['acWiring', 'AC kablo (omik)', 'AC'],
-  ['transformer', 'Trafo (boşta + yük)', 'AC'],
-  ['availability', 'Kullanılamazlık', 'AC'],
+  ['nom', N_('POA ışınımı × P_STC (ufuksuz)'), N_('ışınım')],
+  ['horizon', N_('Ufuk (uzak gölge)'), N_('ışınım')],
+  ['shadeIrr', N_('Sıra gölgesi (ışınım)'), N_('ışınım')],
+  ['iam', N_('Geliş açısı (IAM)'), N_('ışınım')],
+  ['soiling', N_('Kirlenme'), N_('ışınım')],
+  ['irrLevel', N_('Işınım düzeyi'), N_('FV dizisi')],
+  ['temp', N_('Sıcaklık'), N_('FV dizisi')],
+  ['shadeEl', N_('Sıra gölgesi (elektriksel)'), N_('FV dizisi')],
+  ['quality', N_('Modül kalitesi'), N_('FV dizisi')],
+  ['lid', N_('LID (ışıkla bozunma)'), N_('FV dizisi')],
+  ['degradation', N_('Yaşlanma'), N_('FV dizisi')],
+  ['mismatch', N_('Uyumsuzluk (mismatch)'), N_('FV dizisi')],
+  ['otherDc', N_('Diğer DC kayıpları'), N_('FV dizisi')],
+  ['dcWiring', N_('DC kablo (omik)'), N_('FV dizisi')],
+  ['mppt', N_('MPPT gerilim penceresi'), N_('evirici')],
+  ['invThresh', N_('Evirici başlama eşiği'), N_('evirici')],
+  ['invPdcMax', N_('Evirici DC güç sınırı'), N_('evirici')],
+  ['invEff', N_('Evirici verimi'), N_('evirici')],
+  ['invClip', N_('Evirici AC sınırı (kırpma)'), N_('evirici')],
+  ['invNight', N_('Evirici gece tüketimi'), N_('evirici')],
+  ['acWiring', N_('AC kablo (omik)'), 'AC'],
+  ['transformer', N_('Trafo (boşta + yük)'), 'AC'],
+  ['availability', N_('Kullanılamazlık'), 'AC'],
 ]);
 const ST_INDEX = Object.fromEntries(STAGES.map((s, i) => [s[0], i]));
 
@@ -110,8 +111,8 @@ function monthlyFrac(v, def) {
 export function normalizeSystem(sys = {}) {
   if (sys.simple) {
     const Pdc = numv(sys.simple.Pdc_W), Pac = numv(sys.simple.Pac_W);
-    if (!(Pdc > 0)) throw new Error('DC kurulu güç (Pdc) > 0 olmalı');
-    if (!(Pac > 0)) throw new Error('AC güç (Pac) > 0 olmalı');
+    if (!(Pdc > 0)) throw new Error(t('DC kurulu güç (Pdc) > 0 olmalı'));
+    if (!(Pac > 0)) throw new Error(t('AC güç (Pac) > 0 olmalı'));
     const g = numv(sys.simple.gammaPmp_pct);
     return {
       simple: true, nInv: 1, groups: [{ ns: 1, np: 1, nMod: 1 }], nMod: 1, Pstc: Pdc,
@@ -121,13 +122,13 @@ export function normalizeSystem(sys = {}) {
   }
   const mod = sys.module || {}, inv = sys.inverter || {};
   const P0 = numv(mod.Pmax_W);
-  if (!(P0 > 0)) throw new Error('Modül etiket gücü (Pmax) yok — STRING tasarımında modül seçin');
-  if (!(numv(inv.Pac_nom_W) > 0)) throw new Error('Evirici AC anma gücü yok — STRING tasarımında evirici seçin');
+  if (!(P0 > 0)) throw new Error(t('Modül etiket gücü (Pmax) yok — STRING tasarımında modül seçin'));
+  if (!(numv(inv.Pac_nom_W) > 0)) throw new Error(t('Evirici AC anma gücü yok — STRING tasarımında evirici seçin'));
   const c = sys.config || {};
   const nInv = Math.max(1, Math.round(numv(c.nInv) ?? 1));
   const groups = (Array.isArray(c.mppts) ? c.mppts : []).map((m) => ({ ns: Math.max(0, Math.round(numv(m?.ns) ?? 0)), np: Math.max(0, Math.round(numv(m?.np) ?? 0)) }))
     .filter((m) => m.ns > 0 && m.np > 0).map((m) => ({ ...m, nMod: m.ns * m.np * nInv }));
-  if (!groups.length) throw new Error('String düzeni yok (MPPT başına seri modül ve paralel string sayısı)');
+  if (!groups.length) throw new Error(t('String düzeni yok (MPPT başına seri modül ve paralel string sayısı)'));
   const nMod = groups.reduce((s, g) => s + g.nMod, 0);
   return { simple: false, nInv, groups, nMod, Pstc: nMod * P0, module: mod, inverter: inv };
 }
@@ -144,13 +145,13 @@ const monthOf = (ms, tz) => new Date(ms + (tz || 0) * 3600000).getUTCMonth();
  * @returns {{ok, notes:string[], warnings:string[], sizes, models, annual, monthly, waterfall, inverterSum, hourly?, meta}}
  */
 export function runYield(w, system, cfg = {}, opt = {}) {
-  if (!w || !(w.n > 0) || !w.t) throw new Error('İklim verisi yok — önce IKLIMVERISI ile EPW / PVGIS / CSV yükleyin');
+  if (!w || !(w.n > 0) || !w.t) throw new Error(t('İklim verisi yok — önce IKLIMVERISI ile EPW / PVGIS / CSV yükleyin'));
   const notes = [], warnings = [];
   const plane = { ...YIELD_DEFAULTS.plane, ...(cfg.plane || {}) };
   const L = { ...YIELD_DEFAULTS.losses, ...(cfg.losses || {}) };
   const S = normalizeSystem(system);
   const tilt = numv(plane.tilt), surfAz = numv(plane.surfAz);
-  if (tilt == null || surfAz == null) throw new Error('Eğim ve yüzey azimutu gerekli');
+  if (tilt == null || surfAz == null) throw new Error(t('Eğim ve yüzey azimutu gerekli'));
   const tz = numv(w.meta?.tz) ?? 0;
   const n = w.n, dt = (w.stepMin || 60) / 60; // h
   const horizon = opt.horizon || null;
@@ -159,11 +160,11 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const tempCfg = { ...YIELD_DEFAULTS.temp, ...(cfg.temp || {}) };
   const tcellOf = cellTempFn(tempCfg);
   const dcCfg = { ...YIELD_DEFAULTS.dc, ...(cfg.dc || {}) };
-  if (S.simple && dcCfg.model !== 'pvwatts') { notes.push('Basit sistem tanımında DC modeli PVWatts alındı'); dcCfg.model = 'pvwatts'; }
+  if (S.simple && dcCfg.model !== 'pvwatts') { notes.push(t('Basit sistem tanımında DC modeli PVWatts alındı')); dcCfg.model = 'pvwatts'; }
   let dc;
   try { dc = makeDcModel(S.module, { model: dcCfg.model, gamma: dcCfg.gamma, diode: system.diode || dcCfg.diode || null }); }
   catch (err) {
-    if (dcCfg.model === 'desoto') { warnings.push(`${err.message} — PVWatts DC modeline düşüldü`); dc = makeDcModel(S.module, { model: 'pvwatts', gamma: dcCfg.gamma }); }
+    if (dcCfg.model === 'desoto') { warnings.push(t('{message} — PVWatts DC modeline düşüldü', { message: err.message })); dc = makeDcModel(S.module, { model: 'pvwatts', gamma: dcCfg.gamma }); }
     else throw err;
   }
   notes.push(...dc.notes);
@@ -195,12 +196,12 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     diffuse: L.shading.diffuse !== false,
   } : null;
   const shDiff = SH && SH.diffuse ? rowDiffuseLoss(SH.L, tilt, SH.pitch) : 0;
-  if (SH) notes.push(`Sıra gölgesi: masa derinliği ${SH.L} m, adım ${SH.pitch} m (GCR ${(SH.L / SH.pitch).toFixed(2)}), gölgelenebilen sıra oranı ${(SH.frac * 100).toFixed(0)} %, gök yaygını engeli ${(shDiff * 100).toFixed(1)} %${SH.bypass ? `, baypas blokları ${SH.nb}` : ''}`);
+  if (SH) notes.push(t('Sıra gölgesi: masa derinliği {L} m, adım {pitch} m (GCR {v}), gölgelenebilen sıra oranı {v2} %, gök yaygını engeli {v3} %{v4}', { L: SH.L, pitch: SH.pitch, v: (SH.L / SH.pitch).toFixed(2), v2: (SH.frac * 100).toFixed(0), v3: (shDiff * 100).toFixed(1), v4: SH.bypass ? t(', baypas blokları {nb}', { nb: SH.nb }) : '' }));
 
   // ---- güneş ve bileşenler
   const sun = opt.sun || solarPositions(w);
   const wc = completeComponents(w, sun);
-  if (wc.filled.dni || wc.filled.dhi) notes.push(`Eksik ışınım bileşenleri tamamlandı (Erbs / kapanış): DNI ${wc.filled.dni}, DHI ${wc.filled.dhi} adım`);
+  if (wc.filled.dni || wc.filled.dhi) notes.push(t('Eksik ışınım bileşenleri tamamlandı (Erbs / kapanış): DNI {dni}, DHI {dhi} adım', { dni: wc.filled.dni, dhi: wc.filled.dhi }));
 
   // ---- birikimler
   const NST = STAGES.length;
@@ -367,13 +368,13 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       Yf: Pstc > 0 ? x.E_grid / (Pstc / 1000) : null, PR: x.H_poa > 0 ? x.E_grid / (x.H_poa * Pstc / 1000) : null,
       tAir: x.tN ? x.tSum / x.tN : null, tcMax: Number.isFinite(x.tcMax) ? x.tcMax : null,
     }));
-    if (ann.missing) warnings.push(`${ann.missing} adımda ışınım bileşeni eksik — üretim 0 alındı`);
+    if (ann.missing) warnings.push(t('{missing} adımda ışınım bileşeni eksik — üretim 0 alındı', { missing: ann.missing }));
     if (ann.mpptOut > 0) {
-      const t = `${ann.mpptOut.toFixed(0)} saat MPPT gerilim penceresi dışında`;
-      if (dc.pAtV) notes.push(`${t} — gerilim pencere sınırına çekilerek P(V) ile hesaplandı`); else warnings.push(`${t} (PVWatts modelinde gerilime bağlı kayıp hesaplanmaz — De Soto modeli önerilir)`);
+      const hrs = ann.mpptOut.toFixed(0);
+      if (dc.pAtV) notes.push(t('{hrs} saat MPPT gerilim penceresi dışında — gerilim pencere sınırına çekilerek P(V) ile hesaplandı', { hrs })); else warnings.push(t('{hrs} saat MPPT gerilim penceresi dışında (PVWatts modelinde gerilime bağlı kayıp hesaplanmaz — De Soto modeli önerilir)', { hrs }));
     }
     const nYear = (n * dt) / 8760;
-    if (Math.abs(nYear - 1) > 0.02) warnings.push(`İklim verisi ${(n * dt).toFixed(0)} saat (${nYear.toFixed(2)} yıl) — yıllık değerler bu süre içindir`);
+    if (Math.abs(nYear - 1) > 0.02) warnings.push(t('İklim verisi {v} saat ({nYear} yıl) — yıllık değerler bu süre içindir', { v: (n * dt).toFixed(0), nYear: nYear.toFixed(2) }));
     const sizes = {
       nMod: S.nMod, Pstc_W: Pstc, Pac_W: Pac_nom_tot, nInv, dcac: Pac_nom_tot > 0 ? Pstc / Pac_nom_tot : null, groups: groups.map((g) => ({ ns: g.ns, np: g.np, nMod: g.nMod })), simple: S.simple,
     };

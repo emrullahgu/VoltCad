@@ -4,6 +4,7 @@
 // Bkz. electron/main.cjs ("Eklentiler" IPC), src/plugin-host.js, docs/features/pluginhost.md
 'use strict';
 const path = require('node:path');
+const { t } = require('./i18n.cjs'); // kullanıcıya dönen hata metinleri (çıkarıcı işareti: from 'i18n')
 
 const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?){1,6}$/;
 const DIR_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
@@ -14,8 +15,8 @@ const validId = (id) => typeof id === 'string' && id.length <= 64 && ID_RE.test(
 
 function readSmall(fs, p, max) {
   const st = fs.statSync(p);
-  if (!st.isFile()) throw new Error('dosya değil');
-  if (st.size > max) throw new Error('dosya çok büyük');
+  if (!st.isFile()) throw new Error(t('dosya değil'));
+  if (st.size > max) throw new Error(t('dosya çok büyük'));
   return fs.readFileSync(p, 'utf8');
 }
 
@@ -33,11 +34,11 @@ function listPlugins(fs, root) {
     const dir = path.join(root, d.name);
     const rec = { dir: d.name, path: dir };
     try {
-      if (fs.lstatSync(dir).isSymbolicLink()) throw new Error('sembolik bağ izlenmez');
+      if (fs.lstatSync(dir).isSymbolicLink()) throw new Error(t('sembolik bağ izlenmez'));
       rec.manifest = readSmall(fs, path.join(dir, 'manifest.json'), LIM.manifest);
       let main = 'main.js';
       try { const m = JSON.parse(rec.manifest); if (typeof m.main === 'string') main = m.main; } catch { /* oluşturucu doğrular */ }
-      if (!MAIN_RE.test(main)) throw new Error('"main" geçersiz');
+      if (!MAIN_RE.test(main)) throw new Error(t('"main" geçersiz'));
       rec.code = readSmall(fs, path.join(dir, main), LIM.code);
       const sp = path.join(dir, 'signature.json');
       if (fs.existsSync(sp)) rec.signature = readSmall(fs, sp, LIM.signature);
@@ -49,16 +50,16 @@ function listPlugins(fs, root) {
 
 /** Kurulum isteğini doğrular → {id, main, manifest, code} ya da Error */
 function checkInstall(req) {
-  if (!req || typeof req !== 'object') throw new Error('Geçersiz istek');
+  if (!req || typeof req !== 'object') throw new Error(t('Geçersiz istek'));
   const { id, manifest, code } = req;
-  if (!validId(id)) throw new Error('Geçersiz eklenti kimliği');
-  if (typeof manifest !== 'string' || Buffer.byteLength(manifest) > LIM.manifest) throw new Error('Manifest eksik ya da çok büyük');
-  if (typeof code !== 'string' || Buffer.byteLength(code) > LIM.code) throw new Error('Kod eksik ya da çok büyük');
+  if (!validId(id)) throw new Error(t('Geçersiz eklenti kimliği'));
+  if (typeof manifest !== 'string' || Buffer.byteLength(manifest) > LIM.manifest) throw new Error(t('Manifest eksik ya da çok büyük'));
+  if (typeof code !== 'string' || Buffer.byteLength(code) > LIM.code) throw new Error(t('Kod eksik ya da çok büyük'));
   let m;
-  try { m = JSON.parse(manifest); } catch { throw new Error('Manifest JSON değil'); }
-  if (!m || m.id !== id) throw new Error('Manifest kimliği istekle uyuşmuyor');
+  try { m = JSON.parse(manifest); } catch { throw new Error(t('Manifest JSON değil')); }
+  if (!m || m.id !== id) throw new Error(t('Manifest kimliği istekle uyuşmuyor'));
   const main = typeof m.main === 'string' ? m.main : 'main.js';
-  if (!MAIN_RE.test(main) || main.toLowerCase() === 'manifest.json') throw new Error('"main" geçersiz');
+  if (!MAIN_RE.test(main) || main.toLowerCase() === 'manifest.json') throw new Error(t('"main" geçersiz'));
   return { id, main, manifest, code, name: typeof m.name === 'string' ? m.name.slice(0, 64) : id, version: typeof m.version === 'string' ? m.version.slice(0, 48) : '' };
 }
 
@@ -67,7 +68,7 @@ function installPlugin(fs, root, req) {
   const r = checkInstall(req);
   fs.mkdirSync(root, { recursive: true });
   const target = path.resolve(root, r.id);
-  if (path.dirname(target) !== path.resolve(root)) throw new Error('Geçersiz hedef');
+  if (path.dirname(target) !== path.resolve(root)) throw new Error(t('Geçersiz hedef'));
   const tmp = path.join(root, `.kur-${r.id}-${process.pid}-${Date.now()}`);
   fs.mkdirSync(tmp);
   try {
@@ -83,9 +84,9 @@ function installPlugin(fs, root, req) {
 
 /** Yalnız <kök>/<klasör> silinir (kimlik ya da listelenen klasör adı; ayırıcı / '..' kabul edilmez) */
 function removePlugin(fs, root, dir) {
-  if (typeof dir !== 'string' || !DIR_RE.test(dir) || dir.includes('..')) throw new Error('Geçersiz klasör adı');
+  if (typeof dir !== 'string' || !DIR_RE.test(dir) || dir.includes('..')) throw new Error(t('Geçersiz klasör adı'));
   const target = path.resolve(root, dir);
-  if (path.dirname(target) !== path.resolve(root)) throw new Error('Geçersiz hedef');
+  if (path.dirname(target) !== path.resolve(root)) throw new Error(t('Geçersiz hedef'));
   if (!fs.existsSync(target)) return false;
   if (fs.lstatSync(target).isSymbolicLink()) { fs.unlinkSync(target); return true; }
   fs.rmSync(target, { recursive: true, force: true });
