@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "Índice fracionário: limite inferior excedido",
+  "Kesirli indeks: geçersiz anahtar {k}": "Índice fracionário: chave inválida {k}",
+  "Kesirli indeks: {a} ≥ {b}": "Índice fracionário: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "Índice fracionário: limite superior excedido",
+  "Ortak çalışma alanı: geçersiz anahtar": "Campo de colaboração: chave inválida",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "Campo de colaboração: escopo inválido {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "Campo de colaboração: o campo de objeto {key} deve estar em um namespace de plug-in (começar com sublinhado ou usar a forma plugin.campo)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "Campo de colaboração: {key} é um campo interno",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "Campo de colaboração: {key} já está registrado",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "Colaboração: o desenho não tem um identificador persistente (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "Colaboração: o hash do blob não corresponde ({key})",
+  "Ortak çalışma: geçersiz blob": "Colaboração: blob inválido",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "Colaboração: atualização inválida ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "Colaboração: dados de projeto inválidos",
+  "Ortak çalışma: güncelleme ikili olmalı": "Colaboração: a atualização deve ser binária",
+  "Ortak çalışma: ikili değer bekleniyordu": "Colaboração: valor binário esperado",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "Colaboração: a versão do modelo {v} é mais recente que esta versão",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "Colaboração: UID do objeto ausente ou duplicado ({uid})"
+}

@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "واجهة اللمس: تلقائي",
+  "Dokunmatik arayüz: açık": "واجهة اللمس: مفعّلة",
+  "Dokunmatik arayüz: kapalı": "واجهة اللمس: معطّلة",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "واجهة اللمس: 0 تلقائي (إذا كان المؤشر الأساسي لمسيًا)، 1 دائمًا، 2 أبدًا",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "تدقيق أهداف اللمس: جميع الأهداف البالغ عددها {checked} ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "تدقيق أهداف اللمس: {n} من أصل {checked} هدفًا أقل من {min} px",
+  "Panel: küçük": "اللوحة: صغيرة",
+  "Panel: yarım": "اللوحة: نصف",
+  "Panel: tam": "اللوحة: كاملة",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "تغيير حجم اللوحة (انقر أو اسحب؛ المفتاحان ↑/↓)"
+}

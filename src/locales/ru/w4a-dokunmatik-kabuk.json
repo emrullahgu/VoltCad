@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "Сенсорный интерфейс: автоматически",
+  "Dokunmatik arayüz: açık": "Сенсорный интерфейс: включён",
+  "Dokunmatik arayüz: kapalı": "Сенсорный интерфейс: выключен",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "Сенсорный интерфейс: 0 — автоматически (если основное указывающее устройство сенсорное), 1 — всегда, 2 — никогда",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "Проверка сенсорных целей: все проверенные цели ({checked}) ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "Проверка сенсорных целей: {n} из {checked} целей меньше {min} px",
+  "Panel: küçük": "Панель: маленькая",
+  "Panel: yarım": "Панель: половина",
+  "Panel: tam": "Панель: полностью",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "Изменить размер панели (коснитесь или перетащите; клавиши ↑/↓)"
+}

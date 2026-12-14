@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "Indeks ułamkowy: przekroczono dolną granicę",
+  "Kesirli indeks: geçersiz anahtar {k}": "Indeks ułamkowy: nieprawidłowy klucz {k}",
+  "Kesirli indeks: {a} ≥ {b}": "Indeks ułamkowy: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "Indeks ułamkowy: przekroczono górną granicę",
+  "Ortak çalışma alanı: geçersiz anahtar": "Pole współpracy: nieprawidłowy klucz",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "Pole współpracy: nieprawidłowy zakres {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "Pole współpracy: pole obiektu {key} musi należeć do przestrzeni nazw wtyczki (zaczynać się od podkreślenia lub mieć postać wtyczka.pole)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "Pole współpracy: {key} jest polem wbudowanym",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "Pole współpracy: {key} jest już zarejestrowane",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "Współpraca: rysunek nie ma trwałego identyfikatora (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "Współpraca: skrót obiektu blob jest niezgodny ({key})",
+  "Ortak çalışma: geçersiz blob": "Współpraca: nieprawidłowy obiekt blob",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "Współpraca: nieprawidłowa aktualizacja ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "Współpraca: nieprawidłowe dane projektu",
+  "Ortak çalışma: güncelleme ikili olmalı": "Współpraca: aktualizacja musi być binarna",
+  "Ortak çalışma: ikili değer bekleniyordu": "Współpraca: oczekiwano wartości binarnej",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "Współpraca: wersja modelu {v} jest nowsza niż ta wersja programu",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "Współpraca: brak UID obiektu lub UID zduplikowany ({uid})"
+}

@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "分数インデックス: 下限を超えました",
+  "Kesirli indeks: geçersiz anahtar {k}": "分数インデックス: 無効なキー {k}",
+  "Kesirli indeks: {a} ≥ {b}": "分数インデックス: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "分数インデックス: 上限を超えました",
+  "Ortak çalışma alanı: geçersiz anahtar": "共同作業フィールド: 無効なキー",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "共同作業フィールド: 無効なスコープ {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "共同作業フィールド: オブジェクト フィールド {key} はプラグインの名前空間内にある必要があります（アンダースコアで始めるか、plugin.field 形式を使用してください）",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "共同作業フィールド: {key} は組み込みフィールドです",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "共同作業フィールド: {key} はすでに登録されています",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "共同作業: 図面に永続 ID（UID）がありません",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "共同作業: BLOB のハッシュが一致しません（{key}）",
+  "Ortak çalışma: geçersiz blob": "共同作業: 無効な BLOB",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "共同作業: 無効な更新（{msg}）",
+  "Ortak çalışma: geçersiz proje verisi": "共同作業: 無効なプロジェクト データ",
+  "Ortak çalışma: güncelleme ikili olmalı": "共同作業: 更新はバイナリである必要があります",
+  "Ortak çalışma: ikili değer bekleniyordu": "共同作業: バイナリ値が必要です",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "共同作業: モデル バージョン {v} はこのバージョンより新しいものです",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "共同作業: オブジェクト UID がないか重複しています（{uid}）"
+}

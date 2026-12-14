@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "Touch-Oberfläche: automatisch",
+  "Dokunmatik arayüz: açık": "Touch-Oberfläche: ein",
+  "Dokunmatik arayüz: kapalı": "Touch-Oberfläche: aus",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "Touch-Oberfläche: 0 automatisch (wenn das primäre Zeigegerät ein Touchscreen ist), 1 immer, 2 nie",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "Prüfung der Touch-Ziele: alle {checked} Ziele sind ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "Prüfung der Touch-Ziele: {n} von {checked} Zielen sind kleiner als {min} px",
+  "Panel: küçük": "Bereich: klein",
+  "Panel: yarım": "Bereich: halb",
+  "Panel: tam": "Bereich: voll",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "Bereichsgröße ändern (tippen oder ziehen; Tasten ↑/↓)"
+}

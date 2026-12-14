@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "Дробный индекс: выход за нижнюю границу",
+  "Kesirli indeks: geçersiz anahtar {k}": "Дробный индекс: недопустимый ключ {k}",
+  "Kesirli indeks: {a} ≥ {b}": "Дробный индекс: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "Дробный индекс: выход за верхнюю границу",
+  "Ortak çalışma alanı: geçersiz anahtar": "Поле совместной работы: недопустимый ключ",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "Поле совместной работы: недопустимая область {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "Поле совместной работы: поле объекта {key} должно находиться в пространстве имён подключаемого модуля (начинаться с подчёркивания или иметь вид plugin.field)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "Поле совместной работы: {key} является встроенным полем",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "Поле совместной работы: {key} уже зарегистрировано",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "Совместная работа: у чертежа нет постоянного идентификатора (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "Совместная работа: хеш blob не совпадает ({key})",
+  "Ortak çalışma: geçersiz blob": "Совместная работа: недопустимый blob",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "Совместная работа: недопустимое обновление ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "Совместная работа: недопустимые данные проекта",
+  "Ortak çalışma: güncelleme ikili olmalı": "Совместная работа: обновление должно быть двоичным",
+  "Ortak çalışma: ikili değer bekleniyordu": "Совместная работа: ожидалось двоичное значение",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "Совместная работа: версия модели {v} новее этой версии программы",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "Совместная работа: UID объекта отсутствует или повторяется ({uid})"
+}
