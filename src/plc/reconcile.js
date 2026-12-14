@@ -62,6 +62,7 @@ export function readSheet(src) {
   else sheets = readWorkbook(src).sheets;
   const headOf = (s) => (s.rows[0] || []).map((h) => norm(cell(h)));
   const idx = (head, names) => head.findIndex((h) => names.includes(h));
+  // Sayfa adı tOut('Atama listesi') ile çıktı diline çevrilir; Türkçe değilse Kimlik/Adres başlığına düşülür (bkz. tests/plcpages.test.js)
   const pick = sheets.find((s) => norm(s.name) === 'atama listesi') || sheets.find((s) => { const h = headOf(s); return idx(h, ID_HEADS) >= 0 || idx(h, FIELDS.address.heads) >= 0; }) || sheets[0];
   if (!pick) throw new Error(t('Tablo boş'));
   const head = headOf(pick);

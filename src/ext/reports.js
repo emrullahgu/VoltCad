@@ -19,6 +19,7 @@ import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
 import { plotPages, PAPERS } from '../pdf.js';
 import { lookup as catalogLookup } from './catalog.js';
+import { t, tn } from '../i18n.js';
 
 const KEY = 'reports';
 
@@ -122,11 +123,11 @@ export async function makeBook(H = getHost(), o = {}) {
   return { bytes, book };
 }
 export async function exportBook(H = getHost()) {
-  H.busy?.(true, 'Rapor kitabı hazırlanıyor…');
+  H.busy?.(true, t('Rapor kitabı hazırlanıyor…'));
   try {
     const { bytes, book } = await makeBook(H);
     await H.saveBlob(`${baseName(H)}_raporlar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-    H.toast(`Rapor kitabı: ${book.pageCount} sayfa, ${book.parts.length} bölüm (yer imleri ve iç bağlantılarla)`);
+    H.toast(t('Rapor kitabı: {pages} sayfa, {parts} bölüm (yer imleri ve iç bağlantılarla)', { pages: book.pageCount, parts: book.parts.length }));
   } finally { H.busy?.(false); }
 }
 export function makeXlsx(H = getHost(), forms = selectedForms()) {
@@ -136,8 +137,8 @@ export function makeXlsx(H = getHost(), forms = selectedForms()) {
 }
 export async function exportXlsx(H = getHost(), forms = selectedForms()) {
   const bytes = makeXlsx(H, forms);
-  await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: 'Excel çalışma kitabı', extensions: ['xlsx'] }]);
-  H.toast(`XLSX: ${forms.length} rapor (her biri ayrı sayfa)`);
+  await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
+  H.toast(tn('XLSX: {n} rapor (her biri ayrı sayfa)', forms.length));
 }
 export async function exportCsv(H, form) {
   const rep = buildReport(form, reportContext(H), { sources: regSources() });
@@ -210,13 +211,13 @@ export function importRevisions(rows) {
 // ---------------- arayüz ----------------
 function previewTable(H, rep, max = 60) {
   const { h } = H;
-  const t = reportTable(rep);
-  const body = t.rows.slice(1, max + 1).map((r, i) => h('tr', { style: t.styles[i + 1] ? 'font-weight:600;background:var(--bg2, #2a2f38)' : '' }, ...rep.form.columns.map((_, k) => h('td', {}, r[k] == null ? '' : String(r[k])))));
+  const tb = reportTable(rep);
+  const body = tb.rows.slice(1, max + 1).map((r, i) => h('tr', { style: tb.styles[i + 1] ? 'font-weight:600;background:var(--bg2, #2a2f38)' : '' }, ...rep.form.columns.map((_, k) => h('td', {}, r[k] == null ? '' : String(r[k])))));
   return h('div', { style: 'max-height:40vh;overflow:auto;border:1px solid var(--line, #444);margin-top:6px' },
     h('table', { class: 'tbl', style: 'font-size:11px;border-collapse:collapse;width:100%' },
-      h('thead', {}, h('tr', {}, ...t.rows[0].map((c) => h('th', { style: 'text-align:left;position:sticky;top:0;background:var(--bg, #1e2228)' }, c)))),
+      h('thead', {}, h('tr', {}, ...tb.rows[0].map((c) => h('th', { style: 'text-align:left;position:sticky;top:0;background:var(--bg, #1e2228)' }, c)))),
       h('tbody', {}, ...body)),
-    t.rows.length - 1 > max ? h('p', { class: 'muted' }, `… ${t.rows.length - 1 - max} satır daha`) : null,
+    tb.rows.length - 1 > max ? h('p', { class: 'muted' }, tn('… {n} satır daha', tb.rows.length - 1 - max)) : null,
     rep.notes.length ? h('p', { class: 'muted' }, rep.notes.join(' · ')) : null);
 }
 
@@ -227,22 +228,22 @@ function revisionEditor(H, onChange) {
   const draw = () => {
     const rows = st.revisions.map((r, i) => h('tr', {},
       ...['rev', 'date', 'desc', 'by', 'checked', 'approved'].map((k) => h('td', {}, h('input', { value: r[k] || '', style: `width:${k === 'desc' ? 220 : k === 'rev' ? 40 : 90}px`, oninput: (e) => { r[k] = e.target.value; }, onchange: () => { const n = normalizeRevision(r); if (n) st.revisions[i] = n; H.saveProject?.(); onChange?.(); } }))),
-      h('td', {}, h('button', { class: 'btn small', type: 'button', title: 'Sil', onclick: () => { st.revisions.splice(i, 1); H.saveProject?.(); draw(); onChange?.(); } }, '✕'))));
+      h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Sil'), onclick: () => { st.revisions.splice(i, 1); H.saveProject?.(); draw(); onChange?.(); } }, '✕'))));
     wrap.replaceChildren(
-      h('table', { style: 'font-size:12px' }, h('thead', {}, h('tr', {}, ...['Rev.', 'Tarih', 'Açıklama', 'Hazırlayan', 'Kontrol', 'Onay', ''].map((x) => h('th', { style: 'text-align:left' }, x)))), h('tbody', {}, ...rows)),
+      h('table', { style: 'font-size:12px' }, h('thead', {}, h('tr', {}, ...[t('Rev.'), t('Tarih'), t('Açıklama'), t('Hazırlayan'), t('Kontrol'), t('Onay'), ''].map((x) => h('th', { style: 'text-align:left' }, x)))), h('tbody', {}, ...rows)),
       h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
         h('button', { class: 'btn small', type: 'button', onclick: () => {
           const last = st.revisions[st.revisions.length - 1]?.rev || '';
           const next = /^\d+$/.test(last) ? String(+last + 1) : /^[A-Y]$/i.test(last) ? String.fromCharCode(last.toUpperCase().charCodeAt(0) + 1) : last ? `${last}.1` : '0';
           st.revisions.push({ rev: next, date: new Date().toLocaleDateString('tr-TR'), desc: '', by: '', checked: '', approved: '' });
           H.saveProject?.(); draw(); onChange?.();
-        } }, '+ Revizyon'),
+        } }, t('+ Revizyon')),
         h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => {
-          const f = await pickFile('.xlsx,.csv,.txt', [{ name: 'Tablo (XLSX, CSV)', extensions: ['xlsx', 'csv', 'txt'] }]);
+          const f = await pickFile('.xlsx,.csv,.txt', [{ name: t('Tablo (XLSX, CSV)'), extensions: ['xlsx', 'csv', 'txt'] }]);
           if (!f) return;
           const n = importRevisions(readTableFile(f.name, f.data).sheets[0]?.rows || []);
-          H.toast(`${n} revizyon kaydı alındı`); draw(); onChange?.();
-        }, 'Revizyon içe aktarma') }, 'XLSX/CSV\'den al')));
+          H.toast(tn('{n} revizyon kaydı alındı', n)); draw(); onChange?.();
+        }, t('Revizyon içe aktarma')) }, t('XLSX/CSV\'den al'))));
   };
   draw();
   return wrap;
@@ -272,12 +273,12 @@ export function openManager() {
     };
     const drawList = () => {
       listEl.replaceChildren(...[...forms.values()].filter((fm) => fm.id !== 'icindekiler').map((fm) => {
-        if (!counts.has(fm.id)) { const r = repOf(fm); counts.set(fm.id, r.error ? `hata: ${r.error}` : `${r.rows.length} kayıt, ${r.pageCount} sayfa`); }
+        if (!counts.has(fm.id)) { const r = repOf(fm); counts.set(fm.id, r.error ? t('hata: {message}', { message: r.error }) : t('{rows} kayıt, {pages} sayfa', { rows: r.rows.length, pages: r.pageCount })); }
         const src = allSources()[fm.source];
         return h('div', { class: 'row', style: `gap:8px;align-items:center;padding:2px 4px;${fm.id === focus ? 'background:var(--sel, rgba(80,140,255,.18))' : ''}` },
           h('input', { type: 'checkbox', checked: isSel(fm.id), onchange: (e) => setSel(fm.id, e.target.checked) }),
-          h('a', { href: '#', style: 'flex:1', onclick: (e) => { e.preventDefault(); focus = fm.id; drawList(); drawPreview(); } }, `${fm.name}${fm.project ? ' (proje şablonu)' : ''}`),
-          h('span', { class: 'muted', style: 'min-width:220px' }, `${src?.label || fm.source}${src?.placeholder && !regSources()[fm.source] ? ' — yer tutucu' : ''}`),
+          h('a', { href: '#', style: 'flex:1', onclick: (e) => { e.preventDefault(); focus = fm.id; drawList(); drawPreview(); } }, fm.project ? t('{name} (proje şablonu)', { name: fm.name }) : `${fm.name}`),
+          h('span', { class: 'muted', style: 'min-width:220px' }, src?.placeholder && !regSources()[fm.source] ? t('{source} — yer tutucu', { source: src?.label || fm.source }) : `${src?.label || fm.source}`),
           h('span', { class: 'muted', style: 'min-width:130px;text-align:right' }, counts.get(fm.id)));
       }));
     };
@@ -289,15 +290,15 @@ export function openManager() {
         h('h3', { style: 'margin:8px 0 2px' }, `${fm.title}`), h('p', { class: 'muted', style: 'margin:0' }, fm.description || ''),
         rep.error ? h('p', { class: 'err' }, rep.error) : previewTable(H, rep),
         h('div', { class: 'row', style: 'gap:6px;margin-top:6px;flex-wrap:wrap' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => { const b = await makeBook(H, { forms: [fm], toc: false, drawings: false }); await H.saveBlob(`${baseName(H)}_${fm.id}.pdf`, new Blob([b.bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]); }, 'PDF') }, 'Bu rapor: PDF'),
+          h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => { const b = await makeBook(H, { forms: [fm], toc: false, drawings: false }); await H.saveBlob(`${baseName(H)}_${fm.id}.pdf`, new Blob([b.bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]); }, 'PDF') }, t('Bu rapor: PDF')),
           h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportXlsx(H, [fm]), 'XLSX') }, 'XLSX'),
           h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportCsv(H, fm), 'CSV') }, 'CSV'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => { const r = makeLayouts(H, [fm]); H.toast(`Pafta: ${r.added.join(', ')}${r.removed.length ? ` (${r.removed.length} eski pafta değişti)` : ''}`); }, 'Pafta') }, 'Pafta üret'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => { await H.saveBlob(`${fm.id}.vform`, vformText(fm), 'application/json', [{ name: 'VoltCAD rapor şablonu', extensions: ['vform'] }]); }, 'Şablon') }, 'Şablonu kaydet (.vform)'),
-          fm.project ? h('button', { class: 'btn small danger', type: 'button', onclick: () => { delete st.forms[fm.id]; H.saveProject?.(); forms = allForms(); counts.delete(fm.id); focus = [...forms.keys()].find((k) => k !== 'icindekiler'); drawList(); drawPreview(); } }, 'Proje şablonunu sil') : null));
+          h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => { const r = makeLayouts(H, [fm]); H.toast(t('Pafta: {list}', { list: r.added.join(', ') }) + (r.removed.length ? tn(' ({n} eski pafta değişti)', r.removed.length) : '')); }, t('Pafta')) }, t('Pafta üret')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => { await H.saveBlob(`${fm.id}.vform`, vformText(fm), 'application/json', [{ name: t('VoltCAD rapor şablonu'), extensions: ['vform'] }]); }, t('Şablon')) }, t('Şablonu kaydet (.vform)')),
+          fm.project ? h('button', { class: 'btn small danger', type: 'button', onclick: () => { delete st.forms[fm.id]; H.saveProject?.(); forms = allForms(); counts.delete(fm.id); focus = [...forms.keys()].find((k) => k !== 'icindekiler'); drawList(); drawPreview(); } }, t('Proje şablonunu sil')) : null));
     };
     const importForm = () => guard(async () => {
-      const file = await pickFile('.vform,.json', [{ name: 'VoltCAD rapor şablonu', extensions: ['vform', 'json'] }]);
+      const file = await pickFile('.vform,.json', [{ name: t('VoltCAD rapor şablonu'), extensions: ['vform', 'json'] }]);
       if (!file) return;
       const text = typeof file.data === 'string' ? file.data : new TextDecoder('utf-8').decode(new Uint8Array(file.data));
       const r = parseVform(text, { sources: allSources() });
@@ -306,24 +307,24 @@ export function openManager() {
       H.saveProject?.();
       forms = allForms(); counts.delete(r.form.id); focus = r.form.id;
       drawList(); drawPreview();
-      H.toast(`Şablon eklendi: ${r.form.name}${r.warnings.length ? ` (uyarı: ${r.warnings.join('; ')})` : ''}`);
-    }, 'Şablon içe aktarma');
+      H.toast(t('Şablon eklendi: {name}', { name: r.form.name }) + (r.warnings.length ? t(' (uyarı: {warn})', { warn: r.warnings.join('; ') }) : ''));
+    }, t('Şablon içe aktarma'));
     const tocCb = h('input', { type: 'checkbox', checked: !!st.toc, onchange: (e) => { st.toc = e.target.checked; H.saveProject?.(); } });
     const drCb = h('input', { type: 'checkbox', checked: !!st.drawings, onchange: (e) => { st.drawings = e.target.checked; H.saveProject?.(); } });
     const title = h('input', { value: st.title || '', placeholder: baseName(H), oninput: (e) => { st.title = e.target.value; }, onchange: () => H.saveProject?.() });
-    f.append(h('h2', {}, 'Raporlar'),
-      h('p', { class: 'muted' }, 'İşaretli raporlar kitaba (PDF), XLSX\'e ve pafta üretimine girer. Şablonlar forms/*.vform (jenerik) ve projeye eklenen .vform dosyalarıdır.'),
+    f.append(h('h2', {}, t('Raporlar')),
+      h('p', { class: 'muted' }, t('İşaretli raporlar kitaba (PDF), XLSX\'e ve pafta üretimine girer. Şablonlar forms/*.vform (jenerik) ve projeye eklenen .vform dosyalarıdır.')),
       listEl, prevEl,
-      h('h3', { style: 'margin:10px 0 2px' }, 'Revizyonlar'), revisionEditor(H, () => { counts.delete('revizyon-listesi'); drawList(); if (focus === 'revizyon-listesi') drawPreview(); }),
+      h('h3', { style: 'margin:10px 0 2px' }, t('Revizyonlar')), revisionEditor(H, () => { counts.delete('revizyon-listesi'); drawList(); if (focus === 'revizyon-listesi') drawPreview(); }),
       h('div', { class: 'row', style: 'gap:12px;margin-top:10px;align-items:center;flex-wrap:wrap' },
-        h('label', { class: 'chk' }, tocCb, 'İçindekiler'), h('label', { class: 'chk' }, drCb, 'Paftaları kitaba ekle'),
-        h('label', {}, 'Kitap başlığı ', title)),
+        h('label', { class: 'chk' }, tocCb, t('İçindekiler')), h('label', { class: 'chk' }, drCb, t('Paftaları kitaba ekle')),
+        h('label', {}, t('Kitap başlığı') + ' ', title)),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: importForm }, 'Şablon ekle (.vform)'),
-        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => { const r = makeLayouts(H); H.toast(`${r.added.length} rapor paftası üretildi${r.removed.length ? `, ${r.removed.length} eski pafta değişti` : ''}`); }, 'Pafta') }, 'Paftaları üret'),
+        h('button', { class: 'btn', type: 'button', onclick: importForm }, t('Şablon ekle (.vform)')),
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => { const r = makeLayouts(H); H.toast(tn('{n} rapor paftası üretildi', r.added.length) + (r.removed.length ? tn(', {n} eski pafta değişti', r.removed.length) : '')); }, t('Pafta')) }, t('Paftaları üret')),
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => exportXlsx(H), 'XLSX') }, 'XLSX'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => guard(() => exportBook(H), 'PDF') }, 'PDF kitabı'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => guard(() => exportBook(H), 'PDF') }, t('PDF kitabı')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
     drawList(); drawPreview();
   }).finally(() => { if (dlg?.style) dlg.style.width = prevW; });
 }
@@ -331,13 +332,13 @@ export function openManager() {
 /** XLSXAL: tabloyu revizyon listesine ya da rapor paftasına aktarır */
 export async function importTableFlow(file = null) {
   const H = getHost(), { h } = H;
-  const f = file || await pickFile('.xlsx,.csv,.txt', [{ name: 'Tablo (XLSX, CSV)', extensions: ['xlsx', 'csv', 'txt'] }]);
+  const f = file || await pickFile('.xlsx,.csv,.txt', [{ name: t('Tablo (XLSX, CSV)'), extensions: ['xlsx', 'csv', 'txt'] }]);
   if (!f) return null;
   const wb = readTableFile(f.name, f.data);
-  if (!wb.sheets.length) throw new Error('Tabloda sayfa yok');
+  if (!wb.sheets.length) throw new Error(t('Tabloda sayfa yok'));
   return H.openDlg((dlg, resolve, close) => {
     let si = 0;
-    const sel = h('select', { onchange: (e) => { si = +e.target.value; draw(); } }, ...wb.sheets.map((s, i) => h('option', { value: String(i) }, `${s.name} (${s.rows.length} satır)`)));
+    const sel = h('select', { onchange: (e) => { si = +e.target.value; draw(); } }, ...wb.sheets.map((s, i) => h('option', { value: String(i) }, tn('{name} ({n} satır)', s.rows.length, { name: s.name }))));
     const prev = h('div', {});
     const draw = () => {
       const { form, table } = tableReport(wb.sheets[si].rows, { title: wb.sheets[si].name.toLocaleUpperCase('tr-TR') });
@@ -349,15 +350,15 @@ export async function importTableFlow(file = null) {
       form.id = `tablo-${s.name}`.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]+/g, '-').slice(0, 40);
       const rep = buildReport(form, { table });
       const r = makeLayouts(H, [form], { rep });
-      H.toast(`Tablo paftası: ${r.added.join(', ')}`); resolve(true); close();
-    }, 'Tablo paftası');
-    const asRev = () => { const n = importRevisions(wb.sheets[si].rows); H.toast(`${n} revizyon kaydı alındı`); resolve(true); close(); };
-    dlg.append(h('h2', {}, `Tablo içe aktar — ${f.name}`), h('label', {}, 'Sayfa ', sel), prev,
-      h('p', { class: 'muted' }, 'XLSX okuma: paylaşılan dizgiler ve sayfa XML\'i (biçim, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur). İlk satır başlık sayılır.'),
+      H.toast(t('Tablo paftası: {list}', { list: r.added.join(', ') })); resolve(true); close();
+    }, t('Tablo paftası'));
+    const asRev = () => { const n = importRevisions(wb.sheets[si].rows); H.toast(tn('{n} revizyon kaydı alındı', n)); resolve(true); close(); };
+    dlg.append(h('h2', {}, t('Tablo içe aktar — {name}', { name: f.name })), h('label', {}, t('Sayfa') + ' ', sel), prev,
+      h('p', { class: 'muted' }, t('XLSX okuma: paylaşılan dizgiler ve sayfa XML\'i (biçim, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur). İlk satır başlık sayılır.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: asRev }, 'Revizyon listesine ekle'),
-        h('button', { class: 'btn primary', type: 'button', onclick: asLayout }, 'Rapor paftası olarak ekle'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal')));
+        h('button', { class: 'btn', type: 'button', onclick: asRev }, t('Revizyon listesine ekle')),
+        h('button', { class: 'btn primary', type: 'button', onclick: asLayout }, t('Rapor paftası olarak ekle')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal'))));
     draw();
   });
 }
@@ -366,14 +367,14 @@ export async function importTableFlow(file = null) {
 registerCommand(['REPORTS', 'RAPORLAR', 'RAPORYONETICI'], 'reportsManager');
 registerAction('reportsManager', () => guard(() => openManager(), 'RAPORLAR'));
 registerCommand(['REPORTBOOK', 'RAPORKITABI', 'RAPORPDF'], 'reportsBook');
-registerAction('reportsBook', () => guard(() => exportBook(getHost()), 'Rapor kitabı'));
+registerAction('reportsBook', () => guard(() => exportBook(getHost()), t('Rapor kitabı')));
 registerCommand(['REPORTXLSX', 'RAPORXLSX'], 'reportsXlsx');
 registerAction('reportsXlsx', () => guard(() => exportXlsx(getHost()), 'XLSX'));
 registerCommand(['REPORTLAYOUT', 'RAPORPAFTA'], 'reportsLayout');
-registerAction('reportsLayout', () => guard(() => { const H = getHost(); const r = makeLayouts(H); H.toast(`${r.added.length} rapor paftası üretildi`); }, 'Rapor paftası'));
+registerAction('reportsLayout', () => guard(() => { const H = getHost(); const r = makeLayouts(H); H.toast(tn('{n} rapor paftası üretildi', r.added.length)); }, t('Rapor paftası')));
 registerCommand(['XLSXIMPORT', 'XLSXAL', 'TABLOAL'], 'reportsTableImport');
-registerAction('reportsTableImport', () => guard(() => importTableFlow(), 'Tablo içe aktarma'));
-registerMenuItem({ label: 'Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…) — RAPORLAR', kbd: 'RAPORLAR', run: () => getHost().editor.run('reportsManager') });
-registerMenuItem({ label: 'Tablo içe aktar (XLSX/CSV) — XLSXAL', kbd: 'XLSXAL', run: () => getHost().editor.run('reportsTableImport') });
-registerExportItem({ label: 'Rapor kitabı (PDF, yer imli)', kbd: 'RAPORPDF', run: () => getHost().editor.run('reportsBook') });
-registerExportItem({ label: 'Raporlar (XLSX)', kbd: 'RAPORXLSX', run: () => getHost().editor.run('reportsXlsx') });
+registerAction('reportsTableImport', () => guard(() => importTableFlow(), t('Tablo içe aktarma')));
+registerMenuItem({ label: t('Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…) — RAPORLAR'), kbd: 'RAPORLAR', run: () => getHost().editor.run('reportsManager') });
+registerMenuItem({ label: t('Tablo içe aktar (XLSX/CSV) — XLSXAL'), kbd: 'XLSXAL', run: () => getHost().editor.run('reportsTableImport') });
+registerExportItem({ label: t('Rapor kitabı (PDF, yer imli)'), kbd: 'RAPORPDF', run: () => getHost().editor.run('reportsBook') });
+registerExportItem({ label: t('Raporlar (XLSX)'), kbd: 'RAPORXLSX', run: () => getHost().editor.run('reportsXlsx') });

@@ -14,6 +14,7 @@ import { readPanOnd } from '../pv/import-panond.js';
 import { checkDesign, stringOptions, normalizeDesign, worstStatus, DEFAULTS, REFS, REV_FACTORS, KI_MIN } from '../pv/strings.js';
 import { pvSummary, PV_KIND_LABEL } from '../pv/schema.js';
 import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
+import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -48,9 +49,9 @@ export function pvRecords(kind) {
 
 /** Tasarıma katalog kaydını bağlar (veri kopyalanır, kayıt proje kataloğuna gömülür) */
 export function assignRecord(design, rec) {
-  if (!rec?.pv) throw new Error('FV kaydı değil');
+  if (!rec?.pv) throw new Error(t('FV kaydı değil'));
   const slot = rec.kind === 'PV_MODULE' ? 'module' : rec.kind === 'PV_INVERTER' ? 'inverter' : null;
-  if (!slot) throw new Error(`Desteklenmeyen tür: ${rec.kind}`);
+  if (!slot) throw new Error(t('Desteklenmeyen tür: {kind}', { kind: rec.kind }));
   design[slot] = clone(rec.pv);
   design[`${slot}Id`] = rec.id;
   design[`${slot}Label`] = rec.description;
@@ -63,7 +64,7 @@ export function newDesign(name = null) {
   const s = pvStore();
   let n = s.designs.length + 1;
   while (s.designs.some((d) => d.id === `fv-${n}`)) n++;
-  const d = { id: `fv-${n}`, name: name || `FV dizi ${n}`, site: { ...DEFAULTS.site }, opts: { ...DEFAULTS.opts }, config: { ns: 0, np: 1, mpptsUsed: null, nInv: 1 }, stringFuse: false, parallelGroup: null, report: false };
+  const d = { id: `fv-${n}`, name: name || tOut('FV dizi {no}', { no: n }), site: { ...DEFAULTS.site }, opts: { ...DEFAULTS.opts }, config: { ns: 0, np: 1, mpptsUsed: null, nInv: 1 }, stringFuse: false, parallelGroup: null, report: false };
   const m = pvRecords('PV_MODULE'), v = pvRecords('PV_INVERTER');
   if (m.length) assignRecord(d, m[m.length > 1 ? 1 : 0]);
   if (v.length) assignRecord(d, v[0]);
@@ -94,14 +95,14 @@ export function applyOption(design, opt) {
 
 /** Tasarım sonucu (hatada {ok:false, errors}) */
 export function designResult(design) {
-  if (!design?.module || !design?.inverter) return { ok: false, errors: ['Modül ve evirici seçin (katalog ya da PAN/OND içe aktarma)'], checks: [], totals: null, notes: [] };
+  if (!design?.module || !design?.inverter) return { ok: false, errors: [t('Modül ve evirici seçin (katalog ya da PAN/OND içe aktarma)')], checks: [], totals: null, notes: [] };
   try { return checkDesign(design); } catch (err) { return { ok: false, errors: [String(err?.message || err)], checks: [], totals: null, notes: [] }; }
 }
 
 // ---------------- PAN / OND içe aktarma ----------------
 async function pickFile() {
   const desk = typeof window !== 'undefined' ? window.desktop : null;
-  const filters = [{ name: 'FV modülü / evirici (PAN, OND)', extensions: ['pan', 'ond', 'PAN', 'OND'] }];
+  const filters = [{ name: t('FV modülü / evirici (PAN, OND)'), extensions: ['pan', 'ond', 'PAN', 'OND'] }];
   if (desk?.openFile) { const f = await desk.openFile(filters); return f ? { name: f.name, data: f.data } : null; }
   if (typeof document === 'undefined') return null;
   return new Promise((res) => {
@@ -122,18 +123,18 @@ export function importPanOndFile(name, data, { layer: layer0 = 'user' } = {}) {
   return H.openDlg((f, resolve, close) => {
     let layer = layer0;
     const rec = res.record;
-    const rows = rec ? Object.entries(rec.pv).map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, Array.isArray(v) ? (Array.isArray(v[0]) ? `${v.length} nokta` : v.join(' / ')) : String(v)))) : [];
-    f.append(h('h2', {}, `FV verisi içe aktar — ${name}`),
+    const rows = rec ? Object.entries(rec.pv).map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, Array.isArray(v) ? (Array.isArray(v[0]) ? tn('{n} nokta', v.length) : v.join(' / ')) : String(v)))) : [];
+    f.append(h('h2', {}, t('FV verisi içe aktar — {name}', { name })),
       rec ? h('p', {}, `${PV_KIND_LABEL[rec.kind]}: `, h('b', {}, rec.description), ` — ${pvSummary(rec)}`) : null,
       ...res.errors.map((e) => h('div', { class: 'bad' }, e)),
-      res.warnings.length ? h('details', { open: true }, h('summary', {}, `Uyarılar (${res.warnings.length})`), ...res.warnings.map((w) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + w))) : null,
-      rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, 'Alan'), h('th', {}, 'Değer'))), h('tbody', {}, ...rows))) : null,
-      rec ? h('div', { class: 'prop-grid' }, h('label', {}, 'Hedef'), h('select', { onchange: (e) => { layer = e.target.value; } },
-        h('option', { value: 'user', selected: layer0 === 'user' }, 'Kullanıcı kütüphanesi'), h('option', { value: 'project', selected: layer0 === 'project' }, 'Proje (.vcad içinde)'))) : null,
-      h('p', { class: 'muted', style: 'font-size:11px' }, 'Dosya kullanıcının kendi verisidir; değerleri veri sayfasıyla karşılaştırın. Eksik alanlar (ör. seri sigorta değeri) Katalog sekmesinde ya da JSON ile tamamlanabilir.'),
+      res.warnings.length ? h('details', { open: true }, h('summary', {}, tn('Uyarılar ({n})', res.warnings.length)), ...res.warnings.map((w) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + w))) : null,
+      rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Alan')), h('th', {}, t('Değer')))), h('tbody', {}, ...rows))) : null,
+      rec ? h('div', { class: 'prop-grid' }, h('label', {}, t('Hedef')), h('select', { onchange: (e) => { layer = e.target.value; } },
+        h('option', { value: 'user', selected: layer0 === 'user' }, t('Kullanıcı kütüphanesi')), h('option', { value: 'project', selected: layer0 === 'project' }, t('Proje (.vcad içinde)')))) : null,
+      h('p', { class: 'muted', style: 'font-size:11px' }, t('Dosya kullanıcının kendi verisidir; değerleri veri sayfasıyla karşılaştırın. Eksik alanlar (ör. seri sigorta değeri) Katalog sekmesinde ya da JSON ile tamamlanabilir.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'İptal'),
-        h('button', { class: 'btn primary', type: 'button', disabled: !rec, onclick: () => { const result = commitImport([rec], layer, 'replace'); resolve({ record: rec, layer, result }); close(); } }, 'Kataloğa ekle')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', disabled: !rec, onclick: () => { const result = commitImport([rec], layer, 'replace'); resolve({ record: rec, layer, result }); close(); } }, t('Kataloğa ekle'))));
   });
 }
 export async function importFlow() {
@@ -159,64 +160,64 @@ function view(onClose = null) {
     const num = (o, k, a = {}, title = null) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), 'data-k': k, title, ...a,
       oninput: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; update(); } });
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
-    const sec = (t) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, t));
+    const sec = (tt) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, tt));
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
     const full = (el) => g.append(h('div', { style: 'grid-column:1/-1' }, el));
 
-    sec('Tasarım');
-    add('Tasarım', h('select', { 'data-k': 'design', onchange: (e) => { curId = s.cur = e.target.value; build(); } }, ...s.designs.map((x) => h('option', { value: x.id, selected: x.id === d.id }, x.name))));
-    add('Ad', h('input', { value: d.name, 'data-k': 'name', onchange: (e) => { d.name = e.target.value || d.id; persist(); build(); } }));
+    sec(t('Tasarım'));
+    add(t('Tasarım'), h('select', { 'data-k': 'design', onchange: (e) => { curId = s.cur = e.target.value; build(); } }, ...s.designs.map((x) => h('option', { value: x.id, selected: x.id === d.id }, x.name))));
+    add(t('Ad'), h('input', { value: d.name, 'data-k': 'name', onchange: (e) => { d.name = e.target.value || d.id; persist(); build(); } }));
     full(h('div', { class: 'row', style: 'gap:6px' },
-      h('button', { class: 'btn small', type: 'button', onclick: () => { newDesign(); build(); } }, '+ Yeni tasarım'),
-      h('button', { class: 'btn small', type: 'button', disabled: s.designs.length < 2, onclick: () => { s.designs.splice(s.designs.indexOf(d), 1); curId = s.cur = s.designs[0]?.id || null; persist(); build(); } }, 'Tasarımı sil'),
-      h('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await importFlow(); if (r?.record) { assignRecord(d, CAT.store.get(r.record.id) || r.record); persist(); build(); } } }, 'PAN / OND içe aktar…')));
+      h('button', { class: 'btn small', type: 'button', onclick: () => { newDesign(); build(); } }, t('+ Yeni tasarım')),
+      h('button', { class: 'btn small', type: 'button', disabled: s.designs.length < 2, onclick: () => { s.designs.splice(s.designs.indexOf(d), 1); curId = s.cur = s.designs[0]?.id || null; persist(); build(); } }, t('Tasarımı sil')),
+      h('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await importFlow(); if (r?.record) { assignRecord(d, CAT.store.get(r.record.id) || r.record); persist(); build(); } } }, t('PAN / OND içe aktar…'))));
 
-    sec('Modül ve evirici (katalog)');
+    sec(t('Modül ve evirici (katalog)'));
     const recSel = (kind, slot) => {
       const list = pvRecords(kind);
       const cur = d[`${slot}Id`];
-      const opts = list.map((r) => h('option', { value: r.id, selected: r.id === cur }, `${r.description}${r.source?.typical ? ' · örnek' : ''}`));
-      if (cur && !list.some((r) => r.id === cur)) opts.unshift(h('option', { value: cur, selected: true }, `${d[`${slot}Label`] || cur} (tasarımdaki kopya)`));
-      if (!cur) opts.unshift(h('option', { value: '', selected: true }, '— seçin —'));
+      const opts = list.map((r) => h('option', { value: r.id, selected: r.id === cur }, `${r.description}${r.source?.typical ? t(' · örnek') : ''}`));
+      if (cur && !list.some((r) => r.id === cur)) opts.unshift(h('option', { value: cur, selected: true }, t('{v} (tasarımdaki kopya)', { v: d[`${slot}Label`] || cur })));
+      if (!cur) opts.unshift(h('option', { value: '', selected: true }, t('— seçin —')));
       return h('select', { 'data-k': slot, onchange: (e) => { const r = CAT.store.get(e.target.value); if (r) { assignRecord(d, r); persist(); build(); } } }, ...opts);
     };
-    add('FV modülü', recSel('PV_MODULE', 'module'));
+    add(t('FV modülü'), recSel('PV_MODULE', 'module'));
     if (d.module) full(h('div', { class: 'muted', style: 'font-size:11px' }, pvSummary({ kind: 'PV_MODULE', pv: d.module })));
-    add('Evirici', recSel('PV_INVERTER', 'inverter'));
+    add(t('Evirici'), recSel('PV_INVERTER', 'inverter'));
     if (d.inverter) full(h('div', { class: 'muted', style: 'font-size:11px' }, pvSummary({ kind: 'PV_INVERTER', pv: d.inverter })));
 
-    sec('Saha sıcaklıkları');
-    add('En düşük ortam sıcaklığı [°C]', num(d.site, 'Tmin'), 'Voc,maks bu sıcaklıkta (şafakta hücre ≈ ortam) hesaplanır — meteoroloji kayıtlarındaki en düşük değer');
-    add('En yüksek ortam sıcaklığı [°C]', num(d.site, 'TambMax'), 'Vmp,min için en yüksek hücre sıcaklığı = ortam + (NOCT − 20)·G/800');
-    add('Işınım G [W/m²]', num(d.site, 'G', { min: '0' }));
-    add('En yüksek hücre sıcaklığı elle [°C]', num(d.site, 'TcellMax', { placeholder: 'NOCT\'tan' }), 'Boş: NOCT/NMOT bağıntısı; çatıya bitişik montajda daha yüksek değer girin');
+    sec(t('Saha sıcaklıkları'));
+    add(t('En düşük ortam sıcaklığı [°C]'), num(d.site, 'Tmin'), t('Voc,maks bu sıcaklıkta (şafakta hücre ≈ ortam) hesaplanır — meteoroloji kayıtlarındaki en düşük değer'));
+    add(t('En yüksek ortam sıcaklığı [°C]'), num(d.site, 'TambMax'), t('Vmp,min için en yüksek hücre sıcaklığı = ortam + (NOCT − 20)·G/800'));
+    add(t('Işınım G [W/m²]'), num(d.site, 'G', { min: '0' }));
+    add(t('En yüksek hücre sıcaklığı elle [°C]'), num(d.site, 'TcellMax', { placeholder: 'NOCT\'tan' }), t('Boş: NOCT/NMOT bağıntısı; çatıya bitişik montajda daha yüksek değer girin'));
 
-    sec('Ölçütler');
-    add('K_I (ISC MAX = K_I·ISC STC)', num(d.opts, 'kI', { min: String(KI_MIN), step: '0.05', placeholder: 'boş: kayıt önerisi / 1,25' }), `${REFS.iscmax}; çift yüzlü modül ya da yansıma varsa daha büyük değer girin`);
-    add('Ters akım ölçütü', h('select', { 'data-k': 'revFactor', onchange: (e) => { d.opts.revFactor = +e.target.value; update(); } },
+    sec(t('Ölçütler'));
+    add('K_I (ISC MAX = K_I·ISC STC)', num(d.opts, 'kI', { min: String(KI_MIN), step: '0.05', placeholder: t('boş: kayıt önerisi / 1,25') }), t('{iscmax}; çift yüzlü modül ya da yansıma varsa daha büyük değer girin', { iscmax: REFS.iscmax }));
+    add(t('Ters akım ölçütü'), h('select', { 'data-k': 'revFactor', onchange: (e) => { d.opts.revFactor = +e.target.value; update(); } },
       ...REV_FACTORS.map(([v, l]) => h('option', { value: String(v), selected: +d.opts.revFactor === v }, l))), REFS.ocpr);
-    add('DC/AC oranı alt / üst', h('span', { class: 'row', style: 'gap:4px' }, num(d.opts, 'dcacMin', { step: '0.05', style: 'width:64px' }), num(d.opts, 'dcacMax', { step: '0.05', style: 'width:64px' })));
-    add('Öneri hedef DC/AC', num(d.opts, 'targetRatio', { step: '0.05' }));
+    add(t('DC/AC oranı alt / üst'), h('span', { class: 'row', style: 'gap:4px' }, num(d.opts, 'dcacMin', { step: '0.05', style: 'width:64px' }), num(d.opts, 'dcacMax', { step: '0.05', style: 'width:64px' })));
+    add(t('Öneri hedef DC/AC'), num(d.opts, 'targetRatio', { step: '0.05' }));
 
-    sec('Düzen');
+    sec(t('Düzen'));
     const nM = Math.max(1, d.inverter?.nMppt || 1);
     const perMpptMode = Array.isArray(d.config.mppts);
     full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: perMpptMode, 'data-k': 'perMppt', onchange: (e) => {
       if (e.target.checked) { const nd = normalizeDesign(d); d.config.mppts = nd.config.mppts.map((m) => ({ ...m })); while (d.config.mppts.length < nM) d.config.mppts.push({ ns: d.config.ns || 0, np: 0 }); }
       else delete d.config.mppts;
       persist(); build();
-    } }), 'MPPT başına ayrı Ns / Np'));
+    } }), t('MPPT başına ayrı Ns / Np')));
     if (perMpptMode) {
       d.config.mppts.forEach((m, i) => add(`MPPT ${i + 1}: Ns × Np`, h('span', { class: 'row', style: 'gap:4px' }, num(m, 'ns', { min: '0', step: '1', style: 'width:64px' }), num(m, 'np', { min: '0', step: '1', style: 'width:64px' }))));
     } else {
-      add('Seri modül Ns', num(d.config, 'ns', { min: '1', step: '1' }));
-      add('MPPT başına paralel string Np', num(d.config, 'np', { min: '1', step: '1' }));
-      add(`Kullanılan MPPT (en çok ${nM})`, num(d.config, 'mpptsUsed', { min: '1', max: String(nM), step: '1', placeholder: String(nM) }));
+      add(t('Seri modül Ns'), num(d.config, 'ns', { min: '1', step: '1' }));
+      add(t('MPPT başına paralel string Np'), num(d.config, 'np', { min: '1', step: '1' }));
+      add(t('Kullanılan MPPT (en çok {nM})', { nM }), num(d.config, 'mpptsUsed', { min: '1', max: String(nM), step: '1', placeholder: String(nM) }));
     }
-    add('Evirici sayısı', num(d.config, 'nInv', { min: '1', step: '1' }));
-    add('Ortak bara paralel string sayısı', num(d, 'parallelGroup', { min: '1', step: '1', placeholder: 'MPPT başına Np' }), 'Stringler bir birleştirme kutusunda ortak baraya bağlanıyorsa (ters akım hesabındaki Np)');
-    full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!d.stringFuse, 'data-k': 'stringFuse', onchange: (e) => { d.stringFuse = e.target.checked; update(); } }), 'String sigortası (gPV) öngörüldü'));
-    full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!d.report, 'data-k': 'report', onchange: (e) => { d.report = e.target.checked; persist(); } }), 'Elektrik hesap raporuna ekle (3A. Ek hesaplar)'));
+    add(t('Evirici sayısı'), num(d.config, 'nInv', { min: '1', step: '1' }));
+    add(t('Ortak bara paralel string sayısı'), num(d, 'parallelGroup', { min: '1', step: '1', placeholder: t('MPPT başına Np') }), t('Stringler bir birleştirme kutusunda ortak baraya bağlanıyorsa (ters akım hesabındaki Np)'));
+    full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!d.stringFuse, 'data-k': 'stringFuse', onchange: (e) => { d.stringFuse = e.target.checked; update(); } }), t('String sigortası (gPV) öngörüldü')));
+    full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!d.report, 'data-k': 'report', onchange: (e) => { d.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
 
     const optsBox = h('div', { 'data-pv': 'options' });
     const render = () => {
@@ -224,7 +225,7 @@ function view(onClose = null) {
       res.replaceChildren(...resultNodes(r));
       optsBox.replaceChildren(...optionNodes(d, () => build()));
     };
-    wrap.replaceChildren(g, res, optsBox, h('p', { class: 'note' }, NOTE));
+    wrap.replaceChildren(g, res, optsBox, h('p', { class: 'note' }, t(NOTE, NOTE_P)));
     render();
   };
   build();
@@ -236,13 +237,13 @@ function resultNodes(r) {
   if (r.errors?.length) return r.errors.map((e) => h('div', { class: 'bad' }, e));
   const L = r.limits, T = r.totals, out = [];
   const st = worstStatus(r);
-  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' ? 'Tasarım uygun' : 'Tasarım uygun (uyarılarla)') : 'Tasarım UYGUN DEĞİL'}`));
-  out.push(h('div', {}, `Hücre sıcaklığı ${fmt(L.T.Tmin, 1)} … ${fmt(L.T.Tmax, 1)} °C (${L.T.basis}) · Voc ${fmt(L.vocTmin, 2)} V (soğuk) · Vmp ${fmt(L.vmpTmax, 2)} … ${fmt(L.vmpTmin, 2)} V · ISC MAX = ${fmt(L.kI, 2)} × Isc = ${fmt(L.iscMax, 2)} A`));
-  out.push(h('div', {}, 'Ns aralığı: ', h('b', {}, `${L.nMin} … ${L.nMax}`), ` (gerilim sınırı ${fmt(L.vLim, 0)} V ${L.vLimBy} → N_maks = ${L.nMaxV}; MPPT penceresi ${L.nMinMppt} … ${L.nMaxMppt}${L.nMinStart > 1 ? `; başlama ≥ ${L.nMinStart}` : ''}) · MPPT başına Np ≤ ${L.npMax.map((x) => (x == null ? '?' : x)).join('/')}`));
-  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, 'Denetimler'));
+  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' ? t('Tasarım uygun') : t('Tasarım uygun (uyarılarla)')) : t('Tasarım UYGUN DEĞİL')}`));
+  out.push(h('div', {}, t('Hücre sıcaklığı {Tmin} … {Tmax} °C ({basis}) · Voc {vocTmin} V (soğuk) · Vmp {vmpTmax} … {vmpTmin} V · ISC MAX = {kI} × Isc = {iscMax} A', { Tmin: fmt(L.T.Tmin, 1), Tmax: fmt(L.T.Tmax, 1), basis: L.T.basis, vocTmin: fmt(L.vocTmin, 2), vmpTmax: fmt(L.vmpTmax, 2), vmpTmin: fmt(L.vmpTmin, 2), kI: fmt(L.kI, 2), iscMax: fmt(L.iscMax, 2) })));
+  out.push(h('div', {}, t('Ns aralığı: '), h('b', {}, `${L.nMin} … ${L.nMax}`), t(' (gerilim sınırı {vLim} V {vLimBy} → N_maks = {nMaxV}; MPPT penceresi {nMinMppt} … {nMaxMppt}{v}) · MPPT başına Np ≤ {v2}', { vLim: fmt(L.vLim, 0), vLimBy: L.vLimBy, nMaxV: L.nMaxV, nMinMppt: L.nMinMppt, nMaxMppt: L.nMaxMppt, v: L.nMinStart > 1 ? t('; başlama ≥ {nMinStart}', { nMinStart: L.nMinStart }) : '', v2: L.npMax.map((x) => (x == null ? '?' : x)).join('/') })));
+  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, t('Denetimler')));
   for (const c of r.checks) out.push(h('div', { style: `${SEV_STYLE[c.severity] || ''};font-size:12px`, 'data-code': c.code, title: c.clause }, `${SEV_MARK[c.severity] || '•'} ${c.message}`));
-  if (T) out.push(h('div', { style: 'margin-top:6px' }, `Toplam: ${T.strings} string, ${T.modules} modül, ${fmt(T.Pdc_W / 1000, 2)} kWp DC / ${fmt(T.Pac_W / 1000, 2)} kW AC`, T.eta != null ? ` · evirici verimi ≈ %${fmt(T.eta, 1)}` : ''));
-  for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Kabul: ' + n));
+  if (T) out.push(h('div', { style: 'margin-top:6px' }, t('Toplam: {strings} string, {modules} modül, {v} kWp DC / {v2} kW AC', { strings: T.strings, modules: T.modules, v: fmt(T.Pdc_W / 1000, 2), v2: fmt(T.Pac_W / 1000, 2) }), T.eta != null ? t(' · evirici verimi ≈ %{eta}', { eta: fmt(T.eta, 1) }) : ''));
+  for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Kabul: {note}', { note: n })));
   return out;
 }
 
@@ -251,40 +252,38 @@ function optionNodes(d, rebuild) {
   if (!d.module || !d.inverter) return [];
   const o = stringOptions(d.module, d.inverter, d.site, d.opts, { nInv: Math.max(1, Math.round(+d.config?.nInv || 1)), max: 12 });
   if (!o.ok) return [];
-  if (!o.options.length) return [h('div', { class: 'bad', style: 'margin-top:6px' }, `Uygun düzen yok (${o.empty || 'sınırlar'}): modül/evirici eşleşmesini değiştirin`)];
+  if (!o.options.length) return [h('div', { class: 'bad', style: 'margin-top:6px' }, t('Uygun düzen yok ({empty}): modül/evirici eşleşmesini değiştirin', { empty: o.empty || t('sınırlar') }))];
   return [
-    h('div', { style: 'margin-top:10px;font-weight:700' }, `Önerilen düzenler (${o.total} seçenekten ilk ${o.options.length}; hedef DC/AC ${fmt(+d.opts.targetRatio || DEFAULTS.opts.targetRatio, 2)})`),
+    h('div', { style: 'margin-top:10px;font-weight:700' }, t('Önerilen düzenler ({total} seçenekten ilk {n}; hedef DC/AC {v})', { total: o.total, n: o.options.length, v: fmt(+d.opts.targetRatio || DEFAULTS.opts.targetRatio, 2) })),
     h('div', { style: 'overflow:auto;max-height:30vh' }, h('table', { class: 'count-table', 'data-pv': 'options-table', style: 'font-size:11px' },
-      h('thead', {}, h('tr', {}, ...['Ns', 'Np', 'MPPT', 'Modül', 'kWp', 'DC/AC', 'Durum', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ...['Ns', 'Np', 'MPPT', t('Modül'), 'kWp', 'DC/AC', t('Durum'), ''].map((tt) => h('th', {}, tt)))),
       h('tbody', {}, ...o.options.map((x) => h('tr', {},
         h('td', {}, String(x.ns)), h('td', {}, String(x.np)), h('td', {}, String(x.mpptsUsed)), h('td', {}, String(x.modules)),
         h('td', { style: 'text-align:right' }, fmt(x.Pdc_W / 1000, 2)), h('td', { style: 'text-align:right' }, x.ratio == null ? '—' : fmt(x.ratio, 2)),
-        h('td', { style: SEV_STYLE[x.status === 'ok' ? 'ok' : 'warning'] }, x.status === 'ok' ? 'uygun' : x.warnings.join(', ')),
-        h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { applyOption(d, x); rebuild(); } }, 'Uygula'))))))),
+        h('td', { style: SEV_STYLE[x.status === 'ok' ? 'ok' : 'warning'] }, x.status === 'ok' ? t('uygun') : x.warnings.join(', ')),
+        h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { applyOption(d, x); rebuild(); } }, t('Uygula')))))))),
   ];
 }
 
-const NOTE = 'Ön tasarım denetimi: ' + REFS.std + ' ve ' + REFS.inst + ' esas alınmıştır; madde numaraları ve çarpanlar lisanslı metinden doğrulanmalıdır. '
-  + 'Voc,maks en düşük ortam sıcaklığında (hücre ≈ ortam), Vmp,min NOCT bağıntısıyla en yüksek hücre sıcaklığında hesaplanır. '
-  + 'ISC MAX = K_I·ISC STC (K_I ≥ 1,25). Ters akım ölçütünde Np paralel string sayısıdır. Gölge, uyumsuzluk, kablo gerilim düşümü ve DC koruma seçimi bu hesabın dışındadır (Dalga 2e-7 / 3). '
-  + 'Örnek (jenerik) kayıtlar kurgusaldır; gerçek ürün verisi kullanın.';
+const NOTE = N_('Ön tasarım denetimi: {std} ve {inst} esas alınmıştır; madde numaraları ve çarpanlar lisanslı metinden doğrulanmalıdır. Voc,maks en düşük ortam sıcaklığında (hücre ≈ ortam), Vmp,min NOCT bağıntısıyla en yüksek hücre sıcaklığında hesaplanır. ISC MAX = K_I·ISC STC (K_I ≥ 1,25). Ters akım ölçütünde Np paralel string sayısıdır. Gölge, uyumsuzluk, kablo gerilim düşümü ve DC koruma seçimi bu hesabın dışındadır (Dalga 2e-7 / 3). Örnek (jenerik) kayıtlar kurgusaldır; gerçek ürün verisi kullanın.');
+const NOTE_P = { std: REFS.std, inst: REFS.inst };
 
 // ---------------- Hesap sekmesi, komutlar, menü, dosya açma ----------------
-registerCalc({ key: 'pvstrings', label: 'FV string boyutlandırma (IEC 62548-1)', render: () => view() });
+registerCalc({ key: 'pvstrings', label: t('FV string boyutlandırma (IEC 62548-1)'), render: () => view() });
 
 registerCommand(['STRING', 'FVSTRING', 'DIZIBOYUT', 'GESDIZI'], 'pvstring');
 registerAction('pvstring', () => {
   const H = getHost(), { h } = H;
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'FV string boyutlandırma — IEC 62548-1:2023'),
+    f.append(h('h2', {}, t('FV string boyutlandırma — IEC 62548-1:2023')),
       h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, view()),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 });
 registerCommand(['PVIMPORT', 'PANOND', 'FVKATALOGAL'], 'pvimport');
 registerAction('pvimport', () => importFlow());
-registerMenuItem({ label: 'FV string boyutlandırma…', kbd: 'STRING', run: () => getHost().editor.run('STRING') });
-registerMenuItem({ label: 'FV modül / evirici içe aktar (PAN, OND)…', kbd: 'PVIMPORT', run: () => getHost().editor.run('PVIMPORT') });
+registerMenuItem({ label: t('FV string boyutlandırma…'), kbd: 'STRING', run: () => getHost().editor.run('STRING') });
+registerMenuItem({ label: t('FV modül / evirici içe aktar (PAN, OND)…'), kbd: 'PVIMPORT', run: () => getHost().editor.run('PVIMPORT') });
 registerFileImporter('pan', (name, buffer) => importPanOndFile(name, buffer));
 registerFileImporter('ond', (name, buffer) => importPanOndFile(name, buffer));
 
@@ -294,25 +293,25 @@ const PDF_SEV = { error: BAD, warning: WARNC, unchecked: '0.4 0.35 0.6', info: '
 /** Rapor bölümü: "rapora ekle" işaretli tasarımlar (test edilebilir: ctx.designs verilebilir) */
 export function reportSection(D, ctx = {}) {
   const designs = ctx.designs || getHost()?.project?.()?.ext?.[KEY]?.designs || [];
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   for (const d of designs) {
     if (!d?.report) continue;
     const r = designResult(d);
-    D.heading(`FV string boyutlandırma — ${d.name || d.id}`, 2);
-    if (r.errors?.length) { D.para('Hesap yapılamadı: ' + r.errors.join('; '), 9, { color: BAD }); ctx.issues?.push(`FV string (${d.name || d.id}): girdiler eksik`); continue; }
+    D.heading(tOut('FV string boyutlandırma — {name}', { name: d.name || d.id }), 2);
+    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV string ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     const L = r.limits, T = r.totals, m = d.module, v = d.inverter;
     D.kv([
-      ['Modül', `${d.moduleLabel || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
-      ['Evirici', `${d.inverterLabel || d.inverterId || '—'}: ${f(v.Pac_nom_W / 1000, 1)} kW AC, ${v.nMppt} MPPT ${f(v.Vmppt_min_V, 0)}–${f(v.Vmppt_max_V, 0)} V, en çok ${f(v.Vdc_max_V, 0)} V DC`],
-      ['Saha', `Hücre ${f(L.T.Tmin, 1)} … ${f(L.T.Tmax, 1)} °C (${L.T.basis}); K_I = ${f(L.kI, 2)}`],
-      ['Düzen', `${r.design.config.mppts.map((x, i) => `MPPT ${i + 1}: ${x.ns} × ${x.np}`).join('; ')}; ${r.design.config.nInv} evirici → ${T.modules} modül, ${f(T.Pdc_W / 1000, 2)} kWp, DC/AC ${f(T.ratio, 2)}`],
-      ['Ns aralığı', `${L.nMin} … ${L.nMax} (N_maks gerilim = ${L.nMaxV}); MPPT başına Np ≤ ${L.npMax.map((x) => (x == null ? '?' : x)).join('/')}`],
+      [tOut('Modül'), `${d.moduleLabel || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
+      [tOut('Evirici'), tOut('{inverterLabel}: {v} kW AC, {nMppt} MPPT {Vmppt_min_V}–{Vmppt_max_V} V, en çok {Vdc_max_V} V DC', { inverterLabel: d.inverterLabel || d.inverterId || '—', v: f(v.Pac_nom_W / 1000, 1), nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0), Vdc_max_V: f(v.Vdc_max_V, 0) })],
+      [tOut('Saha'), tOut('Hücre {Tmin} … {Tmax} °C ({basis}); K_I = {kI}', { Tmin: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis, kI: f(L.kI, 2) })],
+      [tOut('Düzen'), tOut('{v}; {nInv} evirici → {modules} modül, {v2} kWp, DC/AC {ratio}', { v: r.design.config.mppts.map((x, i) => `MPPT ${i + 1}: ${x.ns} × ${x.np}`).join('; '), nInv: r.design.config.nInv, modules: T.modules, v2: f(T.Pdc_W / 1000, 2), ratio: f(T.ratio, 2) })],
+      [tOut('Ns aralığı'), tOut('{nMin} … {nMax} (N_maks gerilim = {nMaxV}); MPPT başına Np ≤ {v}', { nMin: L.nMin, nMax: L.nMax, nMaxV: L.nMaxV, v: L.npMax.map((x) => (x == null ? '?' : x)).join('/') })],
     ], 8.5, 34);
-    D.table([{ t: 'Kod', w: 14 }, { t: 'Denetim', w: 72 }, { t: 'Durum', w: 14 }],
-      r.checks.map((c) => ({ cells: [c.code, c.message, c.ok === true ? 'uygun' : c.ok === null ? 'denetlenmedi' : c.severity === 'error' ? 'UYGUN DEĞİL' : c.severity === 'warning' ? 'uyarı' : 'bilgi'], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
-    for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(`FV string (${d.name || d.id}): ${c.message}`);
-    for (const n of r.notes || []) D.para('Kabul: ' + n, 7.6, { color: WARNC, gap: 0.3 });
-    D.para(NOTE, 7.4, { color: '0.3 0.3 0.35' });
+    D.table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 72 }, { t: tOut('Durum'), w: 14 }],
+      r.checks.map((c) => ({ cells: [c.code, c.message, c.ok === true ? tOut('uygun') : c.ok === null ? tOut('denetlenmedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
+    for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: c.message }));
+    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: n }), 7.6, { color: WARNC, gap: 0.3 });
+    D.para(tOut(NOTE, NOTE_P), 7.4, { color: '0.3 0.3 0.35' });
   }
 }
 registerReportSection(reportSection);

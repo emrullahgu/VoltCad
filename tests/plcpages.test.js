@@ -271,6 +271,11 @@ test('reconcile: yeni kanal, boşaltma, adres / veri tipi / yedek, adresle eşle
   // değişmeyen tablo → fark yok
   const same = readWorkbook(listXlsx(m, rows, { all: true }));
   assert.equal(diffSheet(m, readSheet(writeXlsx(same.sheets))).diffs.length, 0);
+  // sayfa adı çıktı diline çevrilmişse (ör. "Assignment list") Kimlik sütunu başlığıyla yine bulunur
+  const renamed = same.sheets.map((s, i) => (i === 0 ? { ...s, name: 'Assignment list' } : s)).reverse();
+  const rs = readSheet(writeXlsx(renamed));
+  assert.equal(rs.sheet, 'Assignment list');
+  assert.equal(diffSheet(m, rs).diffs.length, 0);
   // yedek değişimi sayfada yapısal → yeniden üretim gereken sayfa
   const md = new CadDocument(); md.vcPlc = m;
   generatePages(md, {});
