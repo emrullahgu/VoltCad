@@ -1,7 +1,7 @@
 // Dokunmatik kabuk: alt sayfa (telefon), yan çekmece örtüsü (tablet), güvenli alan, yazılım klavyesi payı,
 // ≥ 44 px dokunma hedefleri. Ayrıntı: docs/features/touch-shell.md
-// Saf mantık src/touch/sheet.js'te (tests/touch-sheet.test.js). Düzen kuralları src/touch/touch.css'te;
-// bu modül onu style.css bağlantısının hemen ardına ekler (eski basamak sırası korunur, masaüstü değişmez).
+// Saf mantık src/touch/sheet.js'te (tests/touch-sheet.test.js). Temel 900/560 px düzeni style.css'te (statik);
+// dokunmatik eklemeler src/touch/touch.css'te, bu modül onu style.css bağlantısının hemen ardına ekler.
 //
 // Komutlar: DOKUNMATIK / TOUCHUI (otomatik → açık → kapalı döngüsü), DOKUNHEDEF / TOUCHAUDIT (≥ 44 px denetimi).
 // Değişken: VCTOUCHUI (0 otomatik: birincil işaretçi kaba ise, 1 her zaman, 2 hiçbir zaman; kullanıcı tercihi).
@@ -9,7 +9,7 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, 
 import { t } from '../i18n.js';
 import {
   createSheet, sheetReducer, sheetHeight, detentHeights, createVelocityTracker, keyboardInset, isKeyboardOpen,
-  layoutMode, resolveTouchUi, auditTargets, sheetSpace, MIN_TARGET_PX,
+  layoutMode, resolveTouchUi, auditTargets, sheetSpace, revealEvent, createActivationGuard, MIN_TARGET_PX,
 } from '../touch/sheet.js';
 
 // touch.css metni (Vite: ?inline). Node testlerinde import.meta.glob yoktur → boş.
@@ -176,11 +176,19 @@ registerInit(() => {
     } else body.classList.toggle('panel-open', isOpen);
   }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
-  // Küçük durumda sekmeye dokunmak sayfayı yarıma açar.
-  panel.querySelector('.tabs')?.addEventListener('click', () => { if (mode === 'phone' && st.open && st.detent === 'peek') dispatch({ type: 'snap', detent: 'half' }); });
+  // Küçük durumda sekme gövdesi gizlidir. Sekme değişimi (showTab: sekmeye dokunma, araç çubuğu '@' düğmeleri,
+  // çift tıklamayla Özellik, Ctrl+F, APPLOAD/LISP) ya da sekme gövdesinde odak → sayfa yarıma açılır.
+  const reveal = () => { const ev = revealEvent({ mode, open: st.open, detent: st.detent }); if (ev) dispatch(ev); };
+  new MutationObserver((recs) => {
+    if (recs.some((r) => r.target.classList?.contains('tab-body') && !r.target.classList.contains('hidden'))) reveal();
+  }).observe(panel, { attributes: true, attributeFilter: ['class'], subtree: true });
+  panel.addEventListener('focusin', (e) => { if (e.target?.closest?.('.tab-body')) reveal(); });
+  // Etkin sekmeye yeniden dokunma sınıf değiştirmez (gözlemci tetiklenmez): doğrudan aç.
+  panel.querySelector('.tabs')?.addEventListener('click', reveal);
 
   // Sürükleme (Pointer Events; fare, kalem, parmak)
   const vt = createVelocityTracker(100);
+  const guard = createActivationGuard();
   let pid = null;
   handle.addEventListener('pointerdown', (e) => {
     if (mode !== 'phone' || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -201,12 +209,13 @@ registerInit(() => {
     pid = null;
     try { handle.releasePointerCapture(e.pointerId); } catch { /* yok say */ }
     if (cancel) dispatch({ type: 'dragCancel' });
-    else { vt.push(e.timeStamp, e.clientY); dispatch({ type: 'dragEnd', y: e.clientY, vy: vt.velocity() }); }
+    else { vt.push(e.timeStamp, e.clientY); guard.pointerHandled(e.timeStamp); dispatch({ type: 'dragEnd', y: e.clientY, vy: vt.velocity() }); }
   };
   handle.addEventListener('pointerup', (e) => endDrag(e, false));
   handle.addEventListener('pointercancel', (e) => endDrag(e, true));
-  // Klavye ile etkinleştirme (Enter/Boşluk → click, detail 0): döngü. İşaretçi tıklaması zaten dragEnd'de işlendi.
-  handle.addEventListener('click', (e) => { if (e.detail === 0 && mode === 'phone') dispatch({ type: 'cycle' }); });
+  // İşaretçi dokunması dragEnd'de işlendi; ardından gelen click yutulur. İşaretçi olayı olmadan gelen click
+  // (Enter/Boşluk, VoiceOver/TalkBack çift dokunma, Switch Control, sesle denetim) döngüyü çalıştırır.
+  handle.addEventListener('click', (e) => { if (guard.shouldActivate(e.timeStamp) && mode === 'phone') dispatch({ type: 'cycle' }); });
   handle.addEventListener('keydown', (e) => {
     if (mode !== 'phone') return;
     if (e.key === 'ArrowUp') { e.preventDefault(); dispatch({ type: 'step', dir: 1 }); }

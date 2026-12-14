@@ -1,10 +1,11 @@
-// Dokunmatik kabuk (dokunmatik-kabuk): alt sayfa durum makinesi, klavye payı, düzen kipi, ≥ 44 px hedefler, CSS taşıma.
+// Dokunmatik kabuk (dokunmatik-kabuk): alt sayfa durum makinesi, klavye payı, düzen kipi, ≥ 44 px hedefler, CSS kapsamı.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   DETENTS, MIN_TARGET_PX, SHEET_DEFAULTS, detentHeights, createSheet, sheetHeight, sheetReducer, snapDetent, rubberBand,
   createVelocityTracker, keyboardInset, isKeyboardOpen, layoutMode, resolveTouchUi, auditTargets, sheetSpace,
+  revealEvent, createActivationGuard,
 } from '../src/touch/sheet.js';
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -132,13 +133,14 @@ test('hız ölçer: son pencere içinden px/ms', () => {
 
 // ------------------------------------------------------------------ VisualViewport / klavye
 
-test('keyboardInset: iOS (düzen alanı küçülmez), Android (küçülür), yakınlaştırma, kaydırma', () => {
+test('keyboardInset: resizes-visual (iOS Safari, Android Chrome ≥ 108 varsayılanı), resizes-content, yakınlaştırma, kaydırma', () => {
+  // resizes-visual: yalnız görünür alan küçülür, innerHeight değişmez (iOS Safari ve Chrome ≥ 108'in Android varsayılanı).
   // iPhone 12: innerHeight 844, klavye açık görünür 507
   assert.equal(keyboardInset(844, { height: 507, offsetTop: 0, scale: 1 }), 337);
   // iOS sayfayı kaydırmışsa görünür alanın üstü kayar: pay azalır
   assert.equal(keyboardInset(844, { height: 507, offsetTop: 337, scale: 1 }), 0);
   assert.equal(keyboardInset(844, { height: 507, offsetTop: 100, scale: 1 }), 237);
-  // Android resizes-content: innerHeight zaten küçülür
+  // resizes-content (viewport meta interactive-widget=resizes-content ya da Chrome < 108): innerHeight de küçülür → pay 0
   assert.equal(keyboardInset(500, { height: 500, offsetTop: 0, scale: 1 }), 0);
   // iki parmakla yakınlaştırma: görünür alan küçük ama klavye yok
   assert.equal(keyboardInset(844, { height: 400, offsetTop: 0, scale: 2 }), 0);
@@ -216,26 +218,22 @@ const ORIGINAL_560 = `  .toolbar { position: fixed; left: 0; right: 0; bottom: 7
   .canvas-wrap { margin-bottom: 46px; }
   .brand small { display: none; }`;
 
-test('style.css: 900/560 px blokları touch.css\'e birebir taşındı', () => {
+test('style.css: 900/560 px temel blokları yerinde ve birebir (statik yüklenir); touch.css onları kopyalamaz', () => {
+  // JS gelmeden (yavaş bağlantı) ya da ana paket yüklenemezse de dar ekran düzeni style.css'ten çalışmalı.
   const style = read('src/style.css');
-  const touch = read('src/touch/touch.css');
-  assert.doesNotMatch(stripComments(style), /max-width:\s*(900|560)px/, 'style.css\'te dar ekran bloğu kalmadı');
-  assert.ok(touch.includes(`@media (max-width: 900px) {\n${ORIGINAL_900}\n}`), '900 px bloğu birebir');
-  assert.ok(touch.includes(`@media (max-width: 560px) {\n${ORIGINAL_560}\n}`), '560 px bloğu birebir');
-  assert.ok(touch.includes('@media (max-width: 560px) { .toolbar { display: flex; } .toolbar .sep { width: 1px; height: auto; } }'));
-  // taşınan bloklar, touch.css'teki eklemelerden önce gelir
-  assert.ok(touch.indexOf(ORIGINAL_900) < touch.indexOf('safe-area-inset'));
+  const touch = stripComments(read('src/touch/touch.css'));
+  assert.ok(style.includes(`/* Mobil */\n@media (max-width: 900px) {\n${ORIGINAL_900}\n}\n@media (max-width: 560px) {\n${ORIGINAL_560}\n}\n@media print`), '900/560 px blokları main ile aynı yerde');
+  assert.ok(style.includes('@media (max-width: 560px) { .toolbar { display: flex; } .toolbar .sep { width: 1px; height: auto; } }'));
+  const touchLines = new Set(touch.split('\n').map((l) => l.trim()));
+  for (const line of [...ORIGINAL_900.split('\n'), ...ORIGINAL_560.split('\n')]) assert.ok(!touchLines.has(line.trim()), `touch.css temel kuralı yinelemez: ${line.trim()}`);
+  assert.doesNotMatch(touch, /translateX\(105%\)/);
 });
 
-test('style.css\'te taşınan bloklardan sonra gelen kurallar aynı seçicilere dokunmaz (basamak sırası değişmez)', () => {
-  // touch.css style.css'in ARDINA eklenir. Eskiden bloklardan sonra gelen bir kural aynı seçiciyi ayarlıyorsa
-  // sıralama değişmiş olurdu. Taşınan seçicilerin hiçbiri style.css'te @media print'ten sonra yeniden tanımlanmaz.
-  const style = stripComments(read('src/style.css'));
-  const after = style.slice(style.indexOf('@media print'));
-  const moved = ['.workspace', '.panel', '.panel.open', '.tbtn span.lbl', '.download-btn span', '.status #stSnap', '.status .file', '.bottom', '.toolbar', '.toolbar .sep', '.canvas-wrap', '.brand small'];
-  for (const { sel } of rules(after.replace(/@media[^{]*\{/g, ''))) {
-    for (const part of sel.split(',').map((x) => x.trim())) assert.ok(!moved.includes(part), `taşınan seçici sonra yeniden tanımlanmış: ${part}`);
-  }
+test('touch.css: RTL çekmecede güvenli alan payı dış (sol) kenarda', () => {
+  const css = stripComments(read('src/touch/touch.css'));
+  // rtl-overrides çekmeceyi sola alır; sağ pay sıfırlanır, sol güvenli alan eklenir
+  assert.match(read('index.html'), /\[dir="rtl"\] \.panel \{ right: auto; left: 0;/);
+  assert.match(css, /\[dir="rtl"\] body\.lay-tablet \.panel \{ padding-right: 0; padding-left: env\(safe-area-inset-left, 0px\); \}/);
 });
 
 test('touch.css: env(safe-area-inset-*) dört kenarda uygulanır', () => {
@@ -293,4 +291,40 @@ test('touchui.js DOM olmadan (node) yüklenir ve komutları kaydeder', async () 
   assert.equal(typeof registry.actions.touchui, 'function');
   const { getSysvar } = await import('../src/ext-api.js');
   assert.equal(getSysvar('VCTOUCHUI'), 0);
+});
+
+// ------------------------------------------------------------------ sekme değişimi ve erişilebilir etkinleştirme
+
+test('revealEvent: küçük noktada sekme değişimi sayfayı yarıma açar', () => {
+  let s = run(createSheet(600), { type: 'open', detent: 'peek' });
+  assert.equal(s.detent, 'peek');
+  const ev = revealEvent({ mode: 'phone', open: s.open, detent: s.detent });
+  assert.deepEqual(ev, { type: 'snap', detent: 'half' });
+  s = sheetReducer(s, ev);
+  assert.equal(s.open, true);
+  assert.equal(s.detent, 'half', 'sekme değişiminden sonra sayfa yarımda');
+  // yarım/tam, kapalı, tablet/masaüstü: değişmez
+  assert.equal(revealEvent({ mode: 'phone', open: true, detent: 'half' }), null);
+  assert.equal(revealEvent({ mode: 'phone', open: true, detent: 'full' }), null);
+  assert.equal(revealEvent({ mode: 'phone', open: false, detent: 'peek' }), null);
+  assert.equal(revealEvent({ mode: 'tablet', open: true, detent: 'peek' }), null);
+  assert.equal(revealEvent(), null);
+});
+
+test('createActivationGuard: işaretçi dokunmasından sonraki click yutulur, işaretçisiz click (klavye, ekran okuyucu) etkinleştirir', () => {
+  const g = createActivationGuard(700);
+  // klavye / VoiceOver / TalkBack / Switch Control: pointerdown-up yok, detail ≥ 1 olabilir
+  assert.equal(g.shouldActivate(1000), true);
+  assert.equal(g.shouldActivate(1001), true);
+  // parmak dokunması: pointerup (dragEnd döngüyü çalıştırdı) → ardından gelen click yutulur, yalnız bir kez
+  g.pointerHandled(2000);
+  assert.equal(g.shouldActivate(2010), false);
+  assert.equal(g.shouldActivate(2020), true);
+  // pointerup'tan çok sonra gelen click (ör. sürükleme dışarıda bitti, click gelmedi) etkinleştirir
+  g.pointerHandled(3000);
+  assert.equal(g.shouldActivate(5000), true);
+  // zaman damgası yoksa güvenli taraf: işaretçiden sonra yut
+  g.pointerHandled(6000);
+  assert.equal(g.shouldActivate(undefined), false);
+  assert.equal(g.shouldActivate(undefined), true);
 });

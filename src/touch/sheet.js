@@ -161,6 +161,34 @@ export function sheetReducer(state, ev) {
 }
 
 /**
+ * Sekme değişince (showTab: araç çubuğu '@' düğmeleri, çift tıklamayla Özellik, Ctrl+F, APPLOAD) ya da
+ * panel içindeki bir öğe odak alınca: telefon düzeninde sayfa küçük noktadaysa sekme gövdesi gizlidir →
+ * yarıma açılır. Aksi hâlde null (durum değişmez).
+ */
+export function revealEvent({ mode, open, detent } = {}) {
+  return mode === 'phone' && open && detent === 'peek' ? { type: 'snap', detent: 'half' } : null;
+}
+
+/**
+ * Tutamak etkinleştirme bekçisi. İşaretçi dokunması pointerup'ta (dragEnd) işlenir; ardından gelen click
+ * yutulur. İşaretçi olayı olmadan gelen her click (klavye Enter/Boşluk, VoiceOver/TalkBack çift dokunma,
+ * Switch Control, sesle denetim) döngüyü çalıştırır (WCAG 2.2 2.5.7 tek işaretçi seçeneği).
+ * pointerHandled(t): pointerup işlendi. shouldActivate(t): bu click döngüyü çalıştırmalı mı?
+ */
+export function createActivationGuard(windowMs = 700) {
+  let last = -Infinity;
+  return {
+    pointerHandled(t) { last = finite(t, -Infinity); },
+    shouldActivate(t) {
+      const tt = finite(t, NaN);
+      const swallow = Number.isFinite(last) && (!Number.isFinite(tt) || (tt >= last && tt - last <= windowMs));
+      last = -Infinity; // bekçi yalnız bir click'i yutar
+      return !swallow;
+    },
+  };
+}
+
+/**
  * Hız ölçer: push(tMs, y) ile örnek ekle, velocity() px/ms döner (son windowMs içindeki ilk ve son örnek).
  */
 export function createVelocityTracker(windowMs = 100) {
