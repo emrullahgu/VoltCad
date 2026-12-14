@@ -32,7 +32,10 @@ export const PERMISSIONS = Object.freeze({
   files: { label: t('Dosyalar'), desc: t('Sizin seçtiğiniz dosyayı okur / kaydeder (her seferinde sorulur) ve kendi küçük depolama alanını kullanır.'), risk: 'orta' },
   'ui-panels': { label: t('Panel'), desc: t('"Eklentiler" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.'), risk: 'düşük' },
   commands: { label: t('Komut ekleme'), desc: t('Manifestte bildirdiği komut adlarını komut satırına ekler.'), risk: 'düşük' },
+  'agent-tools': { label: t('Ajan araçları'), desc: t('Yapay zekâ ajanına okuma ya da öneri aracı ekler; araçlar çizimi doğrudan değiştiremez, öneriler yalnız sizin onayınızla uygulanır.'), risk: 'yüksek', reserved: true },
 });
+// reserved: ad ayrıldı ama protokol yöntemi henüz yok → manifestte reddedilir (izin verilip sonradan anlam kazanmasın).
+// Yöntem eklendiğinde (Dalga 4D, K-A9) reserved kaldırılır; önceden verilmiş onay olamayacağı için yeniden onay sorunu doğmaz.
 export const PERMISSION_NAMES = Object.freeze(Object.keys(PERMISSIONS));
 
 /** Protokol yöntemi → gereken izin (null: izinsiz, ama hız sınırlı) */
@@ -188,6 +191,7 @@ export function validateManifest(m) {
   else {
     for (const p of m.permissions) {
       if (typeof p !== 'string' || !PERMISSIONS[p]) errors.push(t('Bilinmeyen izin: {permission}', { permission: JSON.stringify(p) }));
+      else if (PERMISSIONS[p].reserved) errors.push(t('"{permission}" izni henüz kullanıma açılmadı (ayrılmış ad)', { permission: p }));
       else if (!perms.includes(p)) perms.push(p);
     }
   }

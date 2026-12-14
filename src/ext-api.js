@@ -650,3 +650,14 @@ export function egressSend(req) {
   if (!egressGate) return Promise.reject(Object.assign(new Error('egress-gate: no gate'), { code: 'NO_GATE' }));
   return egressGate.send(req);
 }
+// --- Dalga 4: agent-core ---
+// Yapay zekâ ajanı araç kaydı (src/agent/{registry,loop,schema,proposals,context,prompt-tr}.js; docs/features/agent-core.md)
+//   registerAgentTool({name, description, input_schema, kind: 'read' | 'propose', run: async (input, ctx) => sonuç,
+//       title?, source?, maxResultBytes?, timeoutMs?}) → çıkış işlevi. Hatalı tanımda Error fırlatır.
+//       'read': yalnız okur. 'propose': belgeyi değiştirmez, {ops (İşlem API v1), label?, rationale?} döndürür; öneri
+//       yalnız kullanıcı onayıyla uygulanır (tek geri alma adımı, günlükte cmd='AGENT'). "apply" türü / adı yasaktır.
+//       ctx = {view (salt okunur belge görünümü: query, entity, layers, getvar, summary, dryRun), signal, turn, tool, kind, …}
+//   agentToolRegistry → uygulama geneli kayıt (list, specs, get, onChange)
+import { agentToolRegistry } from './agent/registry.js';
+export { agentToolRegistry };
+export function registerAgentTool(def) { return agentToolRegistry.register(def); }
