@@ -13,7 +13,8 @@
 // sıralanır; ilk parçanın merkezi azimut 0°'dadır. Bu sıralama Radiance genskyvec sırasıyla aynı olmayabilir
 // (karşılaştırma dl-validation'da yapılır — doğrulanmalı). Zemin parçası istenirse EN SONA eklenir.
 
-import { t } from '../i18n.js';
+import { N_ } from '../i18n.js';
+import { skyError } from './sky.js';
 
 const D2R = Math.PI / 180;
 /** Tregenza bantlarındaki parça sayıları (ufuktan yukarı) */
@@ -28,7 +29,7 @@ export function patchCount(mf = 1) {
 }
 
 function checkMf(mf) {
-  if (!Number.isInteger(mf) || mf < 1 || mf > MAX_MF) throw new Error(t('Bölütleme katsayısı (MF) 1–{max} arasında tam sayı olmalı: {mf}', { max: MAX_MF, mf: String(mf) }));
+  if (!Number.isInteger(mf) || mf < 1 || mf > MAX_MF) throw skyError('sky/mf-range', N_('Bölütleme katsayısı (MF) 1–{max} arasında tam sayı olmalı: {mf}'), { max: MAX_MF, mf: String(mf) });
 }
 
 /** MF n bant yüksekliği [°] */

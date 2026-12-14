@@ -27,7 +27,7 @@
 import CIE_SKY_JSON from '../rules/cie-sky-types.json' with { type: 'json' };
 import { perezBin, airmassRelative } from '../pv/transpose.js';
 import { extraRadiation } from '../pv/decomp.js';
-import { t } from '../i18n.js';
+import { t, N_ } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 const HALF_PI = Math.PI / 2;
@@ -37,7 +37,7 @@ export const CIE_SKY_TABLE = CIE_SKY_JSON;
 /** 15 standart gök tipi: [{tip, grup, a, b, c, d, e, sinif}] */
 export const CIE_SKY_TYPES = Object.freeze(CIE_SKY_JSON.tipler.map((r) => Object.freeze({ ...r })));
 
-/** Model adları (arayüz için; çeviri çağrı anında yapılır) */
+/** Model adları. skyModelLabel / cieSkyTypeLabel yalnız ana iş parçacığı (arayüz) içindir: worker'da t() Türkçe döner. */
 export const SKY_MODELS = Object.freeze(['uniform', 'cie-overcast', 'cie', 'cie-clear', 'perez']);
 
 export function skyModelLabel(model) {
@@ -75,8 +75,20 @@ export function cieSkyTypeLabel(n) {
 
 // ------------------------------------------------------------------ ortak yardımcılar
 
+/**
+ * Doğrulama hatası. Worker'da katalog yüklenmez ve t() Türkçe döner; bu yüzden hata, ana iş parçacığında yeniden
+ * çevrilebilmesi için kararlı bir kod (.code) ile çevrilmemiş anahtarı (.i18nKey, N_ ile işaretli) ve parametreleri
+ * (.i18nParams) taşır. Worker bunları iletir, arayüz (dl-ui) t(err.i18nKey, err.i18nParams) ile gösterir.
+ * Ana iş parçacığında .message zaten çevrilmiştir.
+ */
+export function skyError(code, key, params) {
+  const e = new Error(t(key, params));
+  e.code = code; e.i18nKey = key; e.i18nParams = params;
+  return e;
+}
+
 const num = (v, name) => {
-  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(t('Gök parametresi sayı olmalı: {name}', { name }));
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw skyError('sky/not-number', N_('Gök parametresi sayı olmalı: {name}'), { name });
   return v;
 };
 
@@ -104,7 +116,7 @@ export function angleBetween(alt1, az1, alt2, az2) {
 function sunOf(opts, required) {
   const { sunAlt, sunAz } = opts;
   if (!Number.isFinite(sunAlt) || !Number.isFinite(sunAz)) {
-    if (required) throw new Error(t('Güneş konumu gerekli (yükseklik ve azimut, derece)'));
+    if (required) throw skyError('sky/sun-required', N_('Güneş konumu gerekli (yükseklik ve azimut, derece)'));
     return { sunAlt: 90, sunAz: 0, clipped: false };
   }
   return { sunAlt: Math.min(90, Math.max(0, sunAlt)), sunAz, clipped: sunAlt < 0 };
@@ -123,12 +135,12 @@ export const cieOvercastRel = (altDeg) => (altDeg < 0 ? 0 : (1 + 2 * Math.sin(Ma
 export function cieSkyParams(type, { table } = {}) {
   if (type && typeof type === 'object') {
     const p = { a: num(type.a, 'a'), b: num(type.b, 'b'), c: num(type.c, 'c'), d: num(type.d, 'd'), e: num(type.e, 'e') };
-    if (p.b > 0) throw new Error(t('CIE dereceleme katsayısı b sıfırdan büyük olamaz: {b}', { b: p.b }));
+    if (p.b > 0) throw skyError('sky/cie-b-positive', N_('CIE dereceleme katsayısı b sıfırdan büyük olamaz: {b}'), { b: p.b });
     return p;
   }
   const rows = table?.tipler || CIE_SKY_TYPES;
   const r = Number.isInteger(type) ? rows.find((x) => x.tip === type) : null;
-  if (!r) throw new Error(t('CIE gök tipi 1–15 arasında olmalı: {type}', { type: String(type) }));
+  if (!r) throw skyError('sky/type-range', N_('CIE gök tipi 1–15 arasında olmalı: {type}'), { type: String(type) });
   return cieSkyParams({ a: r.a, b: r.b, c: r.c, d: r.d, e: r.e });
 }
 
@@ -137,6 +149,7 @@ export function cieSkyParams(type, { table } = {}) {
  * @returns {(altDeg:number, azDeg:number) => number}
  */
 export function cieGeneralSky(type, sunAlt, sunAz, opts = {}) {
+  num(sunAlt, 'sunAlt'); num(sunAz, 'sunAz');
   const { a, b, c, d, e } = cieSkyParams(type, opts);
   const sAlt = Math.min(90, Math.max(0, sunAlt));
   const Zs = (90 - sAlt) * D2R;
@@ -200,16 +213,30 @@ export function perezParams({ dhi, dni, sunAlt, doy, dniExtra, airmass } = {}) {
 }
 
 /**
+ * Perez tanım bölgesi düzeltmesi (gendaylit'in parametre denetimindeki kavramla aynı; kod kopyalanmadı — DOĞRULANMALI):
+ * düşük açıklıklı kutularda (1,065 ≤ ε < 2,8; kutular 2–5) Δ < 0,2 için a < −1 ve b ≳ 0 olur, dereceleme terimi
+ * 1 + a·exp(b/cos Z) bütün yarıkürede negatife düşer ve gök tümüyle kararır. Bu kutularda Δ en az 0,2'ye çekilir.
+ */
+export const PEREZ_DOMAIN = Object.freeze({ epsLow: 1.065, epsHigh: 2.8, deltaFloor: 0.2, deltaStep: 0.02, minLit: 0.25 });
+
+/**
  * Perez katsayıları a…e (ε, Δ, Zs).
  * @param {number} epsilon @param {number} delta @param {number} sunZenithRad
- * @param {{clamp?:boolean}} [opts] clamp (varsayılan true): ε ve Δ PEREZ_LIMITS aralığına kırpılır
+ * @param {{clamp?:boolean, domain?:boolean}} [opts] clamp (varsayılan true): ε ve Δ PEREZ_LIMITS aralığına kırpılır;
+ *   domain (varsayılan true): PEREZ_DOMAIN Δ tabanı uygulanır (uygulanırsa adjusted: true)
+ * @returns {{a:number,b:number,c:number,d:number,e:number,bin:number,epsilon:number,delta:number,deltaInput:number,adjusted:boolean}}
+ *   delta: kullanılan Δ; deltaInput: kırpmadan/düzeltmeden önceki Δ
  */
-export function perezCoefficients(epsilon, delta, sunZenithRad, { clamp = true } = {}) {
+export function perezCoefficients(epsilon, delta, sunZenithRad, { clamp = true, domain = true } = {}) {
   num(epsilon, 'epsilon'); num(delta, 'delta'); num(sunZenithRad, 'Zs');
   let eps = Math.max(epsilon, PEREZ_LIMITS.epsMin), dl = Math.max(delta, 0);
   if (clamp) {
     eps = Math.min(eps, PEREZ_LIMITS.epsMax);
     dl = Math.min(Math.max(dl, PEREZ_LIMITS.deltaMin), PEREZ_LIMITS.deltaMax);
+  }
+  let adjusted = false;
+  if (domain && eps >= PEREZ_DOMAIN.epsLow && eps < PEREZ_DOMAIN.epsHigh && dl < PEREZ_DOMAIN.deltaFloor) {
+    dl = PEREZ_DOMAIN.deltaFloor; adjusted = true;
   }
   const Z = Math.min(Math.max(sunZenithRad, 0), HALF_PI);
   const bin = perezBin(eps);
@@ -225,17 +252,11 @@ export function perezCoefficients(epsilon, delta, sunZenithRad, { clamp = true }
   } else {
     c = lin(P.c[bin]); d = lin(P.d[bin]);
   }
-  return { a, b, c, d, e, bin, epsilon: eps, delta: dl };
+  return { a, b, c, d, e, bin, epsilon: eps, delta: dl, deltaInput: delta, adjusted };
 }
 
-/**
- * Perez tüm-hava gök göreli parıltısı (ham lv, negatif değerler 0'a kırpılır).
- * @returns {(altDeg:number, azDeg:number) => number}
- */
-export function perezSky(epsilon, delta, sunAlt, sunAz, opts = {}) {
-  const sAlt = Math.min(90, Math.max(0, sunAlt));
-  const Zs = (90 - sAlt) * D2R;
-  const { a, b, c, d, e } = perezCoefficients(epsilon, delta, Zs, opts);
+/** Katsayılardan ham Perez parıltı işlevi (negatif değerler 0'a kırpılır) */
+function perezShape({ a, b, c, d, e }, sAlt, sunAz) {
   const sAs = Math.sin(sAlt * D2R), cAs = Math.cos(sAlt * D2R);
   return (altDeg, azDeg) => {
     if (altDeg < 0) return 0;
@@ -247,6 +268,55 @@ export function perezSky(epsilon, delta, sunAlt, sunAz, opts = {}) {
     const v = gradation(a, b, sa) * (1 + c * Math.exp(d * g) + e * cgc * cgc);
     return Number.isFinite(v) && v > 0 ? v : 0;
   };
+}
+
+/**
+ * Gökte yeterli ışık var mı: kaba örneklemede (eşit izdüşümlü katı açılı 24 × 48 nokta) parıltısı > 0 olan noktaların
+ * payı en az PEREZ_DOMAIN.minLit olmalı. Yalnız "tümlev > 0" yetmez: çok küçük aydınlık bir bölge kalırsa gök biçimi
+ * bozuktur ve MF1 parça toplamı sürekli tümlevden %20'den çok sapar.
+ */
+function hasLight(L) {
+  const nV = 24, nAz = 48;
+  let lit = 0;
+  for (let i = 0; i < nV; i++) {
+    const alt = Math.asin(Math.sqrt((i + 0.5) / nV)) / D2R;
+    for (let j = 0; j < nAz; j++) if (L(alt, ((j + 0.5) * 360) / nAz) > 0) lit++;
+  }
+  return lit / (nV * nAz) >= PEREZ_DOMAIN.minLit;
+}
+
+/**
+ * Perez tüm-hava gök göreli parıltısı (ham lv, negatif değerler 0'a kırpılır).
+ * Güvence (opts.guard, varsayılan true): kırpmadan sonra gök tümüyle ya da büyük ölçüde karanlık kalırsa (aydınlık
+ * pay < PEREZ_DOMAIN.minLit) Δ, PEREZ_LIMITS.deltaMax'a dek
+ * PEREZ_DOMAIN.deltaStep adımlarla artırılır; yine ışık yoksa CIE geleneksel kapalı gök biçimine düşülür. Sessizce
+ * sıfır gök dönmez: ne yapıldığı dönen işlevin .info alanında yazar
+ * ({...katsayılar, adjusted:boolean, fallback:null|'cie-overcast'}).
+ * @returns {((altDeg:number, azDeg:number) => number) & {info:object}}
+ */
+export function perezSky(epsilon, delta, sunAlt, sunAz, opts = {}) {
+  num(sunAlt, 'sunAlt'); num(sunAz, 'sunAz');
+  const sAlt = Math.min(90, Math.max(0, sunAlt));
+  const Zs = (90 - sAlt) * D2R;
+  let co = perezCoefficients(epsilon, delta, Zs, opts);
+  let L = perezShape(co, sAlt, sunAz);
+  let adjusted = co.adjusted, fallback = null;
+  if (opts.guard !== false && !hasLight(L)) {
+    let found = false;
+    for (let k = 1; ; k++) {
+      const d = co.delta + k * PEREZ_DOMAIN.deltaStep;
+      if (d > PEREZ_LIMITS.deltaMax + 1e-9) break;
+      const c2 = perezCoefficients(epsilon, d, Zs, { ...opts, clamp: true });
+      const L2 = perezShape(c2, sAlt, sunAz);
+      if (hasLight(L2)) { co = c2; L = L2; found = true; break; }
+    }
+    adjusted = true;
+    if (!found) { fallback = 'cie-overcast'; L = (alt) => cieOvercastRel(alt); }
+  }
+  const info = { ...co, deltaInput: delta, adjusted, fallback };
+  const out = (alt, az) => L(alt, az);
+  out.info = info;
+  return out;
 }
 
 // ------------------------------------------------------------------ genel üretici
@@ -261,7 +331,8 @@ export function perezSky(epsilon, delta, sunAlt, sunAz, opts = {}) {
  * @param {number} [spec.epsilon] @param {number} [spec.delta] 'perez' için; yoksa dhi/dni (+doy) ile hesaplanır
  * @param {object} [spec.table] kullanıcının CIE tablosu
  * @returns {{model:string, L:(alt:number, az:number)=>number, Lz:number, sunAlt:number|null, sunAz:number|null,
- *   params:object, dark:boolean, sunClipped:boolean}} L göreli parıltı; Lz = L(zenit)
+ *   params:object, dark:boolean, sunClipped:boolean, adjusted:boolean, fallback:null|string}} L göreli parıltı;
+ *   Lz = L(zenit). adjusted/fallback yalnız Perez'de dolabilir (bkz. perezSky): Δ düzeltildi / kapalı gök biçimine düşüldü.
  */
 export function skyModel(spec = {}) {
   const model = spec.model || 'cie-overcast';
@@ -285,19 +356,24 @@ export function skyModel(spec = {}) {
       sun = sunOf(spec, true);
       let eps = spec.epsilon, dl = spec.delta;
       if (!Number.isFinite(eps) || !Number.isFinite(dl)) {
-        if (!Number.isFinite(spec.dhi) || !Number.isFinite(spec.dni)) throw new Error(t('Perez modeli için ε ve Δ ya da DHI ve DNI gerekli'));
+        if (!Number.isFinite(spec.dhi) || !Number.isFinite(spec.dni)) throw skyError('sky/perez-input', N_('Perez modeli için ε ve Δ ya da DHI ve DNI gerekli'));
         const pp = perezParams({ ...spec, sunAlt: spec.sunAlt });
         eps = pp.epsilon; dl = pp.delta; dark = pp.dark;
       }
-      const Zs = (90 - sun.sunAlt) * D2R;
-      params = perezCoefficients(eps, dl, Zs, spec);
-      L = dark ? () => 0 : perezSky(eps, dl, sun.sunAlt, sun.sunAz, spec);
+      if (dark) {
+        params = perezCoefficients(eps, dl, (90 - sun.sunAlt) * D2R, spec);
+        L = () => 0;
+      } else {
+        L = perezSky(eps, dl, sun.sunAlt, sun.sunAz, spec);
+        params = L.info;
+      }
       break;
     }
     default:
-      throw new Error(t('Bilinmeyen gök modeli: {model}', { model: String(model) }));
+      throw skyError('sky/unknown-model', N_('Bilinmeyen gök modeli: {model}'), { model: String(model) });
   }
-  return { model, L, Lz: L(90, 0), sunAlt: sun.sunAlt, sunAz: sun.sunAz, params, dark, sunClipped: sun.clipped };
+  return { model, L, Lz: L(90, 0), sunAlt: sun.sunAlt, sunAz: sun.sunAz, params, dark, sunClipped: sun.clipped,
+    adjusted: !!params.adjusted, fallback: params.fallback || null };
 }
 
 // ------------------------------------------------------------------ tümleme ve normalizasyon
@@ -329,7 +405,8 @@ export const EH_OVER_LZ = Object.freeze({ uniform: Math.PI, 'cie-overcast': (7 *
  * Göreli modeli mutlak parıltıya ölçekler.
  * @param {{L:Function, model:string}} sky skyModel çıktısı
  * @param {{Eh?:number, Lz?:number, nV?:number, nAz?:number}} target Eh [lx] (yatay gök aydınlık düzeyi) ya da Lz [cd/m²]
- * @returns {{L:(alt:number, az:number)=>number, scale:number, Eh:number, Lz:number}}
+ * @returns {{L:(alt:number, az:number)=>number, scale:number, Eh:number, Lz:number, degenerate:boolean}}
+ *   degenerate: gök karanlık değil (dark ≠ true) ama tümlev/zenit ≤ 0, ölçek 0 — çağıran bunu hata saymalıdır
  */
 export function normalizeSky(sky, target = {}, opts = {}) {
   const rel = typeof sky === 'function' ? { L: sky, model: '' } : sky;
@@ -339,7 +416,8 @@ export function normalizeSky(sky, target = {}, opts = {}) {
   let scale;
   if (Number.isFinite(target.Lz)) scale = lz0 > 0 ? target.Lz / lz0 : 0;
   else scale = eh0 > 0 ? (Number.isFinite(target.Eh) ? target.Eh : 1) / eh0 : 0;
-  return { L: (alt, az) => scale * rel.L(alt, az), scale, Eh: scale * eh0, Lz: scale * lz0 };
+  const degenerate = !rel.dark && !(scale > 0) && !(target.Eh === 0 || target.Lz === 0);
+  return { L: (alt, az) => scale * rel.L(alt, az), scale, Eh: scale * eh0, Lz: scale * lz0, degenerate };
 }
 
 /**
@@ -349,7 +427,8 @@ export function normalizeSky(sky, target = {}, opts = {}) {
  * @param {{Eh?:number, Lz?:number, normalize?:'continuous'|'discrete', groundReflectance?:number}} [opts]
  *   normalize 'continuous' (varsayılan): sürekli modelin tümlevi Eh olacak biçimde ölçekler (parça toplamı ≈ Eh);
  *   'discrete': parça toplamı Σ L·Ω·cos tam olarak Eh olur. groundReflectance: zemin parçası varsa L = ρ·Eh/π.
- * @returns {{L:Float64Array, weights:Float64Array, Eh:number, EhPatches:number, scale:number}}
+ * @returns {{L:Float64Array, weights:Float64Array, Eh:number, EhPatches:number, scale:number, degenerate:boolean}}
+ *   degenerate: gök karanlık değil ama parça toplamı ya da tümlev ≤ 0 (sessiz sıfır yerine işaret)
  *   L [cd/m²] (hedef verilmezse Eh = 1'e göre); weights: L·Ω·cos / Σ (gök parçaları, toplam 1)
  */
 export function skyVector(sky, patches, opts = {}) {
@@ -362,12 +441,13 @@ export function skyVector(sky, patches, opts = {}) {
     raw[i] = rel.L(patches.alt[i], patches.az[i]);
     sum += raw[i] * patches.omegaCos[i];
   }
-  let scale;
+  let scale, degenerate = !rel.dark && !(sum > 0);
   if (normalize === 'discrete' && !Number.isFinite(opts.Lz)) {
     const Eh = Number.isFinite(opts.Eh) ? opts.Eh : 1;
     scale = sum > 0 ? Eh / sum : 0;
   } else {
-    scale = normalizeSky(rel, { Eh: opts.Eh, Lz: opts.Lz }, opts).scale;
+    const ns = normalizeSky(rel, { Eh: opts.Eh, Lz: opts.Lz }, opts);
+    scale = ns.scale; degenerate = degenerate || ns.degenerate;
   }
   const L = new Float64Array(n), weights = new Float64Array(n);
   for (let i = 0; i < nSky; i++) {
@@ -377,7 +457,8 @@ export function skyVector(sky, patches, opts = {}) {
   const EhPatches = sum * scale;
   const gi = patches.groundIndex ?? -1;
   if (gi >= 0 && gi < n) L[gi] = (groundReflectance * EhPatches) / Math.PI;
-  return { L, weights, Eh: Number.isFinite(opts.Eh) ? opts.Eh : EhPatches, EhPatches, scale };
+  if (opts.Eh === 0 || opts.Lz === 0) degenerate = false;
+  return { L, weights, Eh: Number.isFinite(opts.Eh) ? opts.Eh : EhPatches, EhPatches, scale, degenerate };
 }
 
 /** En parlak gök parçasının sırası (sınamalar ve görselleştirme için) */

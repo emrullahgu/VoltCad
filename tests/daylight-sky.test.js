@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import {
   CIE_SKY_TYPES, CIE_SKY_TABLE, SKY_MODELS, skyModel, skyModelLabel, cieSkyTypeLabel, cieOvercastRel, cieGeneralSky, cieSkyParams,
   perezParams, perezCoefficients, perezSky, horizontalIlluminance, normalizeSky, skyVector, brightestPatch, angleBetween, EH_OVER_LZ,
-  PEREZ_1993,
+  PEREZ_1993, PEREZ_DOMAIN, skyError,
 } from '../src/daylight/sky.js';
+import fs from 'node:fs';
 import { reinhartPatches, tregenzaPatches, patchCount, patchIndex, rowHeight, MAX_MF } from '../src/daylight/skypatches.js';
 
 const rel = (a, b, r, msg = '') => assert.ok(Math.abs(a - b) <= r * Math.max(Math.abs(b), 1e-12), `${msg} ${a} ≉ ${b} (±%${r * 100})`);
@@ -194,6 +195,51 @@ test('Kullanıcı tablosu ve özel katsayılar; geçersiz giriş açık hata ver
   assert.throws(() => skyModel({ model: 'yok' }), /Bilinmeyen/);
 });
 
+test('Alçak güneşte sürekli normalizasyon: MF1 parça toplamı %3,5, MF4 %0,3 içinde (en kötü: bulanık tipler)', () => {
+  // Ölçülen en kötü durum MF1'de ≈ %2,9 (tip 15, güneş 6°), MF4'te ≈ %0,16. Kesin eşitlik için 'discrete'.
+  const p1 = reinhartPatches(1), p4 = reinhartPatches(4);
+  for (let ty = 1; ty <= 15; ty++) {
+    for (const sa of [0, 2, 5, 6]) {
+      for (const sz of [0, 135, 200]) {
+        const m = skyModel({ model: 'cie', type: ty, sunAlt: sa, sunAz: sz });
+        rel(skyVector(m, p1).EhPatches, 1, 0.035, `tip ${ty} h=${sa} az=${sz} MF1`);
+        rel(skyVector(m, p1, { normalize: 'discrete' }).EhPatches, 1, 1e-12);
+      }
+      rel(skyVector(skyModel({ model: 'cie', type: ty, sunAlt: sa, sunAz: 180 }), p4).EhPatches, 1, 0.003, `tip ${ty} h=${sa} MF4`);
+    }
+  }
+});
+
+test('CIE / Perez doğrudan çağrıda güneş konumu denetlenir (NaN sessizce geçmez)', () => {
+  assert.throws(() => cieGeneralSky(12, NaN, 180), /sunAlt/);
+  assert.throws(() => cieGeneralSky(12, 30, undefined), /sunAz/);
+  assert.throws(() => perezSky(3, 0.2, NaN, 180), /sunAlt/);
+  assert.throws(() => perezSky(3, 0.2, 40, Infinity), /sunAz/);
+});
+
+test('Hatalar worker için kararlı kod ve çevrilmemiş anahtar taşır; anahtarlar İngilizce katalogda', () => {
+  const en = JSON.parse(fs.readFileSync(new URL('../src/locales/en/w4a-dl-sky.json', import.meta.url), 'utf8'));
+  const cases = [
+    [() => cieSkyParams(16), 'sky/type-range'],
+    [() => cieSkyParams({ a: 1, b: 0.5, c: 0, d: -1, e: 0 }), 'sky/cie-b-positive'],
+    [() => cieGeneralSky(3, NaN, 0), 'sky/not-number'],
+    [() => skyModel({ model: 'cie', type: 3 }), 'sky/sun-required'],
+    [() => skyModel({ model: 'perez', sunAlt: 30, sunAz: 0 }), 'sky/perez-input'],
+    [() => skyModel({ model: 'yok' }), 'sky/unknown-model'],
+    [() => reinhartPatches(0), 'sky/mf-range'],
+  ];
+  for (const [fn, code] of cases) {
+    let err = null;
+    try { fn(); } catch (e) { err = e; }
+    assert.ok(err, code);
+    assert.equal(err.code, code);
+    assert.equal(typeof err.i18nKey, 'string');
+    assert.ok(en[err.i18nKey], `en katalogda yok: ${err.i18nKey}`);
+    // ana iş parçacığı yeniden çevirebilir: anahtar + parametreler iletiyi verir (kaynak dil)
+    assert.equal(skyError(err.code, err.i18nKey, err.i18nParams).message, err.message);
+  }
+});
+
 test('Güneş ufuk altındaysa dağılım biçimi için 0°\'a kırpılır', () => {
   const m = skyModel({ model: 'cie', type: 12, sunAlt: -3, sunAz: 270 });
   assert.equal(m.sunAlt, 0);
@@ -271,6 +317,101 @@ test('Perez ε/Δ ışınım verisinden: kapalı → kutu 1, açık → yüksek 
   const mm = skyModel({ model: 'perez', dhi: 150, dni: 400, sunAlt: 40, sunAz: 180, doy: 100 });
   rel(normalizeSky(mm, { Eh: 18000 }).Eh, 18000, 1e-12);
   assert.throws(() => skyModel({ model: 'perez', sunAlt: 30, sunAz: 0 }), /Perez/);
+});
+
+test('Perez tanım bölgesi: 1,065 ≤ ε < 2,8 kutularında Δ tabanı 0,2 (adjusted işaretli)', () => {
+  const k = perezCoefficients(1.66, 0.053, 0.785);
+  assert.equal(k.delta, PEREZ_DOMAIN.deltaFloor);
+  assert.equal(k.adjusted, true);
+  near(k.deltaInput, 0.053, 1e-15);
+  const raw = perezCoefficients(1.66, 0.053, 0.785, { domain: false });
+  near(raw.delta, 0.053, 1e-15);
+  assert.equal(raw.adjusted, false);
+  // düzeltme yokken bu gök tümüyle karanlıktır (gözden geçirmede bulunan durum)
+  const p = reinhartPatches(1);
+  const dark = perezSky(1.66, 0.053, 45, 180, { domain: false, guard: false });
+  assert.ok(Array.from({ length: p.count }, (_, i) => dark(p.alt[i], p.az[i])).every((v) => v === 0));
+  // kutu sınırları: ε < 1,065 ve ε ≥ 2,8 tabandan etkilenmez
+  assert.equal(perezCoefficients(1.0, 0.05, 0.5).adjusted, false);
+  assert.equal(perezCoefficients(2.8, 0.05, 0.5).adjusted, false);
+  assert.equal(perezCoefficients(2.79, 0.05, 0.5).adjusted, true);
+});
+
+test('Perez: bildirilen karanlık gök durumları artık Eh verir', () => {
+  const p = reinhartPatches(1);
+  for (const [dhi, dni, sunAlt] of [[50, 50, 45], [30, 100, 25], [50, 200, 25]]) {
+    const m = skyModel({ model: 'perez', dhi, dni, sunAlt, sunAz: 180, doy: 172 });
+    assert.equal(m.dark, false);
+    assert.equal(m.adjusted, true);
+    assert.equal(m.fallback, null);
+    const v = skyVector(m, p, { Eh: 10000 });
+    assert.equal(v.degenerate, false);
+    rel(v.EhPatches, 10000, 0.01, `DHI ${dhi} DNI ${dni} h ${sunAlt}`);
+  }
+});
+
+test('Perez: 8 ε kutusunun hepsinde akla yatkın DHI/DNI ile gök hiç sıfır çıkmaz, EhPatches ≈ Eh > 0', () => {
+  const p = reinhartPatches(1);
+  const bins = new Set();
+  for (const dhi of [30, 50, 80, 110, 150]) {
+    for (const dni of [0, 25, 50, 100, 200, 400, 600, 800]) {
+      for (const sunAlt of [5, 10, 20, 35, 50, 70, 85]) {
+        const m = skyModel({ model: 'perez', dhi, dni, sunAlt, sunAz: 180, doy: 172 });
+        const tag = `DHI ${dhi} DNI ${dni} h ${sunAlt} ε ${m.params.epsilon.toFixed(2)}`;
+        bins.add(m.params.bin);
+        assert.equal(m.fallback, null, tag);
+        let s = 0;
+        for (let i = 0; i < p.count; i++) s += m.L(p.alt[i], p.az[i]) * p.omegaCos[i];
+        assert.ok(s > 0, `${tag}: bütün gök sıfır`);
+        const d = skyVector(m, p, { Eh: 10000, normalize: 'discrete' });
+        rel(d.EhPatches, 10000, 1e-12, tag);
+        const c = skyVector(m, p, { Eh: 10000 });
+        assert.equal(c.degenerate, false, tag);
+        // sürekli normalizasyonda MF1 örnekleme hatası: ölçülen en kötü ≈ %5,9 (alçak güneş, Δ = 0,6)
+        rel(c.EhPatches, 10000, 0.07, tag);
+      }
+    }
+  }
+  assert.deepEqual([...bins].sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('Perez: ε/Δ ızgarasında (ε 1…12, Δ 0,01…0,6, 8 güneş yüksekliği) tümüyle karanlık gök kalmaz', () => {
+  const p = reinhartPatches(1);
+  for (let eps = 1; eps <= 12; eps += 0.5) {
+    for (let dl = 0.01; dl <= 0.6; dl += 0.03) {
+      for (const sa of [2, 5, 10, 20, 35, 50, 70, 88]) {
+        const L = perezSky(eps, dl, sa, 180);
+        let s = 0;
+        for (let i = 0; i < p.count; i++) s += L(p.alt[i], p.az[i]) * p.omegaCos[i];
+        assert.ok(s > 0, `ε ${eps} Δ ${dl} h ${sa}`);
+        assert.equal(L.info.fallback, null);
+      }
+    }
+  }
+});
+
+test('Perez güvencesi: ışık bulunamazsa CIE kapalı gök biçimine düşülür ve işaretlenir; guard:false ham', () => {
+  const L = perezSky(1, 1.0, 10, 180, { clamp: false });
+  assert.equal(L.info.fallback, 'cie-overcast');
+  assert.equal(L.info.adjusted, true);
+  for (const [al, az] of [[5, 0], [45, 90], [90, 0]]) near(L(al, az), cieOvercastRel(al), 1e-15);
+  const m = skyModel({ model: 'perez', epsilon: 1, delta: 1.0, sunAlt: 10, sunAz: 180, clamp: false });
+  assert.equal(m.fallback, 'cie-overcast');
+  rel(skyVector(m, reinhartPatches(1), { Eh: 5000, normalize: 'discrete' }).EhPatches, 5000, 1e-12);
+  const raw = perezSky(1, 1.0, 10, 180, { clamp: false, guard: false });
+  assert.equal(raw.info.fallback, null);
+  assert.equal(raw.info.adjusted, false);
+});
+
+test('skyVector / normalizeSky: karanlık olmayan sıfır gök sessiz geçmez (degenerate)', () => {
+  const p = reinhartPatches(1);
+  const zero = { L: () => 0, model: '' };
+  assert.equal(skyVector(zero, p, { Eh: 100 }).degenerate, true);
+  assert.equal(skyVector(zero, p, { Eh: 100, normalize: 'discrete' }).degenerate, true);
+  assert.equal(normalizeSky(zero, { Eh: 100 }).degenerate, true);
+  const dark = skyModel({ model: 'perez', dhi: 0, dni: 0, sunAlt: 10, sunAz: 90 });
+  assert.equal(skyVector(dark, p, { Eh: 100 }).degenerate, false);
+  assert.equal(skyVector(skyModel({ model: 'cie-overcast' }), p, { Eh: 100 }).degenerate, false);
 });
 
 test('perezSky doğrudan kullanım ile skyModel aynı', () => {
