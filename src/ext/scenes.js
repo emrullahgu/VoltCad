@@ -26,6 +26,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
+import { t, tn, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -33,9 +34,7 @@ const LAYER = 'E-AYD-SAHNE';
 const MEASURES = ['Eh', 'Ev', 'Ez', 'Esz', 'Ehs'];
 /** Hesap değerlerinin başlangıcı FOTOMETRİ parametreleridir (proje kabulü; standart değeri değildir) */
 const PARAM_DEFAULTS = { Hm: 2.8, wp: 0.85, MF: 0.8, spacing: 0.5, c0: 0, measure: 'Eh', az: 0, useElev: true, defType: '', textH: 0.1 };
-const ASSUME = 'Grup sonuçları yalnız doğrudan bileşenle (FOTOMETRİ çekirdeği, src/light/illum.js) hesaplanır; sahne aydınlık düzeyi grup sonuçlarının '
-  + 'karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g. Karartma düzeyi ışık akısı oranıdır (sürücü verimi / renk sıcaklığı kayması yok sayılır). '
-  + 'UGR doğrusal değildir ve burada hesaplanmaz. Izgara dünya X/Y eksenlerine hizalıdır. Varsayılan kontrol grubu armatürün elektrik devresidir.';
+const ASSUME = N_('Grup sonuçları yalnız doğrudan bileşenle (FOTOMETRİ çekirdeği, src/light/illum.js) hesaplanır; sahne aydınlık düzeyi grup sonuçlarının karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g. Karartma düzeyi ışık akısı oranıdır (sürücü verimi / renk sıcaklığı kayması yok sayılır). UGR doğrusal değildir ve burada hesaplanmaz. Izgara dünya X/Y eksenlerine hizalıdır. Varsayılan kontrol grubu armatürün elektrik devresidir.');
 
 // ---------------- durum (belge kapsamlı) ----------------
 const states = new WeakMap();
@@ -121,9 +120,9 @@ function groupOfLeaf(leaf, top, circ) {
 /** Alan içinde (en az bir yaprağı) bulunan üst düzey armatürlerin UID'leri */
 function insideUids(doc, ring, tops = topLums(doc)) {
   const out = [];
-  for (const t of tops) {
-    if (!t.uid) continue;
-    if (leavesOf(t.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(t.uid);
+  for (const tt of tops) {
+    if (!tt.uid) continue;
+    if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid);
   }
   return out;
 }
@@ -140,19 +139,19 @@ function phStore() {
 export function createStudy(doc, ids, ring, { name = '' } = {}) {
   const H = H_();
   const st = stateOf(doc);
-  if (st.studies.length >= LIMITS.studies) throw new Error(`En çok ${LIMITS.studies} sahne çalışması`);
-  const tops = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((t) => t.e && lumKind(t.e, doc.blocks));
-  if (!tops.length) throw new Error('Seçimde armatür yok');
-  if (!Array.isArray(ring) || ring.length < 6) throw new Error('Hesap alanı yok');
-  for (const t of tops) t.uid = ensureUid(t.e);
+  if (st.studies.length >= LIMITS.studies) throw new Error(t('En çok {studies} sahne çalışması', { studies: LIMITS.studies }));
+  const tops = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((tt) => tt.e && lumKind(tt.e, doc.blocks));
+  if (!tops.length) throw new Error(t('Seçimde armatür yok'));
+  if (!Array.isArray(ring) || ring.length < 6) throw new Error(t('Hesap alanı yok'));
+  for (const tt of tops) tt.uid = ensureUid(tt.e);
   const P = { ...PARAM_DEFAULTS };
   const pp = phStore().params;
   for (const k of Object.keys(PARAM_DEFAULTS)) if (pp[k] !== undefined && pp[k] !== '') P[k] = pp[k];
-  const sel = new Set(tops.map((t) => t.uid));
+  const sel = new Set(tops.map((tt) => tt.uid));
   const study = {
-    id: shortId('st'), name: String(name || '').trim() || `Çalışma ${st.studies.length + 1}`, ring: ring.slice(), params: P,
+    id: shortId('st'), name: String(name || '').trim() || tOut('Çalışma {n}', { n: st.studies.length + 1 }), ring: ring.slice(), params: P,
     toM: (H?.unitMm?.() || 1) / 1000,
-    lums: tops.map((t) => ({ uid: t.uid, fp: lumFingerprint(t.e), n: leavesOf(t.e, doc.blocks).length })),
+    lums: tops.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length })),
     excluded: insideUids(doc, ring).filter((u) => !sel.has(u)),
     typesFp: null, groups: [], scenes: defaultScenes(), activeScene: null, computedAt: null, issues: [], stale: null, field: null, perGroup: null, paramsDirty: false,
   };
@@ -172,31 +171,31 @@ export function computeStudy(doc, study) {
   const H = H_();
   const S = phStore();
   const { types, errors } = typesFromLibrary(S);
-  if (!types.length) throw new Error(errors[0] || 'Armatür tipi yok — önce FOTOMETRİ ile fotometri dosyası (.ldt / .ies) yükleyin');
+  if (!types.length) throw new Error(errors[0] || t('Armatür tipi yok — önce FOTOMETRİ ile fotometri dosyası (.ldt / .ies) yükleyin'));
   const toM = (H?.unitMm?.() || study.toM * 1000 || 1) / 1000;
-  if (!(toM > 0)) throw new Error('Çizim birimi tanımsız');
+  if (!(toM > 0)) throw new Error(t('Çizim birimi tanımsız'));
   const P = { ...PARAM_DEFAULTS, ...study.params };
   const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error('Çalışma düzlemi yüksekliği geçersiz');
-  if (!(MF > 0 && MF <= 1)) throw new Error('Bakım faktörü 0 < MF ≤ 1 olmalı');
-  if (!(sp > 0)) throw new Error('Izgara aralığı > 0 olmalı');
+  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
+  if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
   const tops = topLums(doc);
-  const byUid = new Map(tops.filter((t) => t.uid).map((t) => [t.uid, t]));
+  const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt]));
   // armatür kümesi: hâlâ var olanlar + alana yeni girenler (dışarıda bırakılanlar hariç)
   const excl = new Set(study.excluded || []);
   const keep = study.lums.map((l) => byUid.get(l.uid)).filter(Boolean);
-  const have = new Set(keep.map((t) => t.uid));
+  const have = new Set(keep.map((tt) => tt.uid));
   for (const u of insideUids(doc, study.ring, tops)) if (!have.has(u) && !excl.has(u)) { keep.push(byUid.get(u)); have.add(u); }
-  if (!keep.length) throw new Error('Çalışmanın armatürleri çizimde yok');
+  if (!keep.length) throw new Error(t('Çalışmanın armatürleri çizimde yok'));
   study.excluded = (study.excluded || []).filter((u) => byUid.has(u));
   const circ = circuitResolver(doc);
   const parts = new Map(); // gid → {group, lums: []}
   const issues = [];
   const leafGroups = [];
-  for (const t of keep) {
-    for (const leaf of leavesOf(t.e, doc.blocks, +P.c0 || 0)) {
-      const { group } = groupOfLeaf(leaf, t, circ);
+  for (const tt of keep) {
+    for (const leaf of leavesOf(tt.e, doc.blocks, +P.c0 || 0)) {
+      const { group } = groupOfLeaf(leaf, tt, circ);
       const p = parts.get(group.id) || { group, lums: [] };
       p.lums.push(leaf); parts.set(group.id, p);
       leafGroups.push({ group, n: 1 });
@@ -211,7 +210,7 @@ export function computeStudy(doc, study) {
     nInst += R.instances.length;
     groupScenes.push({ id: gid, scene: R.instances.length ? prepareScene(R.instances, types, { MF }) : [] });
   }
-  if (!nInst) throw new Error(issues[0] || 'Armatür tipleri çözülemedi');
+  if (!nInst) throw new Error(issues[0] || t('Armatür tipleri çözülemedi'));
   const m = measureSpec(P.measure, { az: +P.az || 0 });
   study.perGroup = computeGroupFields(field, groupScenes, { toM, z: wp, measure: m });
   study.field = { nx: field.nx, ny: field.ny, sx: field.sx, sy: field.sy, ox: field.ox, oy: field.oy, mask: field.mask };
@@ -219,7 +218,7 @@ export function computeStudy(doc, study) {
   reconcileScenes(study.scenes, study.groups);
   if (!study.scenes.length) study.scenes = defaultScenes();
   if (!study.scenes.some((s) => s.id === study.activeScene)) study.activeScene = study.scenes[0].id;
-  study.lums = keep.map((t) => ({ uid: t.uid, fp: lumFingerprint(t.e), n: leavesOf(t.e, doc.blocks).length }));
+  study.lums = keep.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length }));
   study.params = P;
   study.toM = toM;
   study.typesFp = typesFingerprint(S);
@@ -233,7 +232,7 @@ export function computeStudy(doc, study) {
 }
 
 function staleCtx(doc, study, tops = topLums(doc)) {
-  const byUid = new Map(tops.filter((t) => t.uid).map((t) => [t.uid, t.e]));
+  const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt.e]));
   return { lookup: (u) => byUid.get(u) || null, inside: insideUids(doc, study.ring, tops), typesFp: typesFingerprint(phStore()) };
 }
 
@@ -273,7 +272,7 @@ function scheduleRecheck(doc, ms = 150) {
     recheckTimer = 0;
     try {
       const newly = recheckAll(doc);
-      if (newly.length) H_()?.app?.message?.(`Işık sahnesi sonucu bayatladı: ${newly.map((s) => `"${s.name}" (${staleText(s.stale)})`).join(', ')} — SAHNEHESAP ile yeniden hesaplayın`, true);
+      if (newly.length) H_()?.app?.message?.(t('Işık sahnesi sonucu bayatladı: {v} — SAHNEHESAP ile yeniden hesaplayın', { v: newly.map((s) => `"${s.name}" (${staleText(s.stale)})`).join(', ') }), true);
       refreshUi();
     } catch (err) { console.warn('Sahne bayatlık denetimi', err); }
   }, ms);
@@ -291,7 +290,7 @@ registerCommitHook(({ doc, kind, op }) => {
 
 // ---------------- armatür grup / DALI verisi: DXF XDATA ----------------
 registerXdataField({
-  key: '_lgrp', label: 'Kontrol grubu / DALI',
+  key: '_lgrp', label: t('Kontrol grubu / DALI'),
   get: (e) => (e?.type === 'INSERT' && sanitizeLgrp(e._lgrp) ? JSON.stringify(sanitizeLgrp(e._lgrp)) : undefined),
   set: (e, v) => { try { const o = sanitizeLgrp(JSON.parse(v)); if (o) e._lgrp = o; } catch { /* yok say */ } },
 });
@@ -302,10 +301,10 @@ export function daliMembers(doc, G = undefined) {
   const st = stateOf(doc);
   const circ = circuitResolver(doc, G);
   const out = [];
-  for (const t of topLums(doc)) {
-    for (const leaf of leavesOf(t.e, doc.blocks)) {
-      const { group, lg } = groupOfLeaf(leaf, t, circ);
-      out.push({ uid: t.uid, gid: group.id, gname: group.name, line: lg.l || st.dali.groupLine[group.id] || null, addr: lg.a ?? null, gears: lg.n ?? 1, label: leaf.name });
+  for (const tt of topLums(doc)) {
+    for (const leaf of leavesOf(tt.e, doc.blocks)) {
+      const { group, lg } = groupOfLeaf(leaf, tt, circ);
+      out.push({ uid: tt.uid, gid: group.id, gname: group.name, line: lg.l || st.dali.groupLine[group.id] || null, addr: lg.a ?? null, gears: lg.n ?? 1, label: leaf.name });
     }
   }
   return out;
@@ -319,11 +318,11 @@ export function daliCheck(doc = mdoc(), G = undefined) {
 }
 try {
   registerPack({
-    id: 'dali', name: 'DALI aydınlatma kontrolü', version: '1', source: 'dali',
-    desc: 'DALI hatlarında kısa adres (64), grup (16), sahne (16), bus akımı ve bus kablosu gerilim düşümü denetimi (SAHNE sekmesindeki hat tanımlarıyla)',
+    id: 'dali', name: t('DALI aydınlatma kontrolü'), version: '1', source: 'dali',
+    desc: t('DALI hatlarında kısa adres (64), grup (16), sahne (16), bus akımı ve bus kablosu gerilim düşümü denetimi (SAHNE sekmesindeki hat tanımlarıyla)'),
     rules: [{
-      code: 'DALI', scope: 'project', severity: 'warning', title: 'DALI hat denetimi',
-      check: (t, ctx) => (ctx?.doc ? daliCheck(ctx.doc, typeof ctx.net === 'function' ? ctx.net() : undefined) : []),
+      code: 'DALI', scope: 'project', severity: 'warning', title: t('DALI hat denetimi'),
+      check: (tt, ctx) => (ctx?.doc ? daliCheck(ctx.doc, typeof ctx.net === 'function' ? ctx.net() : undefined) : []),
     }],
   });
 } catch (err) { console.warn('DALI kural paketi', err); }
@@ -347,20 +346,20 @@ function startStudy(ids, ring) {
   try {
     const s = createStudy(doc, ids, ring);
     const msg = s.perGroup
-      ? `Sahne çalışması "${s.name}": ${s.lums.length} armatür, ${s.groups.length} kontrol grubu — Sahneler sekmesinde sahne düzeylerini ayarlayın`
-      : `Sahne çalışması "${s.name}" kuruldu ama hesaplanamadı: ${s.issues[0] || ''}`;
+      ? t('Sahne çalışması "{name}": {n} armatür, {n2} kontrol grubu — Sahneler sekmesinde sahne düzeylerini ayarlayın', { name: s.name, n: s.lums.length, n2: s.groups.length })
+      : t('Sahne çalışması "{name}" kuruldu ama hesaplanamadı: {v}', { name: s.name, v: s.issues[0] || '' });
     H.app.message(msg, !s.perGroup);
   } catch (err) { H.app.message(`SAHNE: ${err.message}`, true); }
   showTab();
 }
 registerAction('lscene', (ed, app) => {
-  if (app.inLayout) { app.message('Bu komut paftada kullanılamaz — Model sekmesine geçin', true); return; }
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const items = [...(ed.sel || [])].map((id) => [id, ed.doc.items.get(id)?.e]).filter(([, e]) => e);
   const ids = items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id);
   if (!ids.length) {
     recheckAll(mdoc());
     showTab();
-    app.message('Sahneler sekmesi — yeni çalışma için armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın');
+    app.message(t('Sahneler sekmesi — yeni çalışma için armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın'));
     return;
   }
   const ring = items.filter(([, e]) => isClosedPoly(e)).map(([, e]) => ringOf(e)).sort((a, b) => ringArea(b) - ringArea(a))[0] || null;
@@ -369,54 +368,54 @@ registerAction('lscene', (ed, app) => {
   ed.run('lscene_area');
 });
 registerTool('lscene_area', (ed) => {
-  const t = {
-    prompt: 'SAHNE — Hesap alanı: kapalı polyline’a tıklayın veya dikdörtgenin ilk köşesini seçin (Enter: iptal)',
+  const tt = {
+    prompt: t('SAHNE — Hesap alanı: kapalı polyline’a tıklayın veya dikdörtgenin ilk köşesini seçin (Enter: iptal)'),
     pts: [],
-    base: () => t.pts[0],
+    base: () => tt.pts[0],
     onPoint(p) {
-      if (!pending) { ed.finishTool('Önce armatürleri seçip SAHNE komutunu çalıştırın'); return; }
-      if (!t.pts.length) {
+      if (!pending) { ed.finishTool(t('Önce armatürleri seçip SAHNE komutunu çalıştırın')); return; }
+      if (!tt.pts.length) {
         const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => isClosedPoly(it.e));
         if (id != null) { const ids = pending.ids; pending = null; ed.finishTool(); startStudy(ids, ringOf(ed.doc.items.get(id).e)); return; }
-        t.pts.push(p); ed.setPrompt('SAHNE — Dikdörtgen alanın karşı köşesi');
+        tt.pts.push(p); ed.setPrompt(t('SAHNE — Dikdörtgen alanın karşı köşesi'));
         return;
       }
-      const [a] = t.pts;
-      if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) { ed.app.message('Alan sıfır — karşı köşeyi farklı seçin', true); return; }
+      const [a] = tt.pts;
+      if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) { ed.app.message(t('Alan sıfır — karşı köşeyi farklı seçin'), true); return; }
       const ids = pending.ids; pending = null;
       ed.finishTool();
       startStudy(ids, [a[0], a[1], p[0], a[1], p[0], p[1], a[0], p[1]]);
     },
-    finish() { pending = null; ed.finishTool('Sahne çalışması iptal edildi'); },
-    preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); } },
+    finish() { pending = null; ed.finishTool(t('Sahne çalışması iptal edildi')); },
+    preview(ctx, r, c) { if (tt.pts.length) { const a = tt.pts[0]; linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); } },
   };
-  return t;
+  return tt;
 });
 registerAction('lscenerecalc', (ed, app) => {
   const doc = mdoc();
   const r = recalcStale(doc);
-  if (!r.ok.length && !r.failed.length) app.message('Bayat sahne çalışması yok — tüm sonuçlar güncel');
-  else app.message(`Sahne çalışmaları yeniden hesaplandı: ${r.ok.length}${r.failed.length ? ` · ${r.failed.length} hesaplanamadı (${r.failed[0].study.name}: ${r.failed[0].error})` : ''}`, r.failed.length > 0);
+  if (!r.ok.length && !r.failed.length) app.message(t('Bayat sahne çalışması yok — tüm sonuçlar güncel'));
+  else app.message(t('Sahne çalışmaları yeniden hesaplandı: {n}{v}', { n: r.ok.length, v: r.failed.length ? t(' · {n} hesaplanamadı ({v}: {v1})', { n: r.failed.length, v: r.failed[0].study.name, v1: r.failed[0].error }) : '' }), r.failed.length > 0);
   refreshUi();
 });
 registerAction('dalicheck', (ed, app) => {
   const doc = mdoc();
   const st = stateOf(doc);
-  if (!st.dali.lines.length) { app.message('DALI hattı tanımlı değil — Sahneler sekmesinin DALI bölümünde hat ekleyin', true); showTab(); return; }
+  if (!st.dali.lines.length) { app.message(t('DALI hattı tanımlı değil — Sahneler sekmesinin DALI bölümünde hat ekleyin'), true); showTab(); return; }
   const list = daliCheck(doc);
   const nErr = list.filter((f) => f.severity === 'error').length;
-  app.message(list.length ? `DALI denetimi: ${list.length} bulgu (${nErr} hata) — ${list[0].message}` : 'DALI denetimi: bulgu yok', nErr > 0);
+  app.message(list.length ? t('DALI denetimi: {n} bulgu ({nErr} hata) — {v}', { n: list.length, nErr, v: list[0].message }) : t('DALI denetimi: bulgu yok'), nErr > 0);
   ui.daliOut = list;
   showTab();
 });
 registerAction('lscenegroup', (ed, app) => {
   const ids = [...(ed.sel || [])].filter((id) => lumKind(ed.doc.items.get(id)?.e, ed.doc.blocks));
-  if (!ids.length) { app.message('Seçimde armatür yok', true); return; }
+  if (!ids.length) { app.message(t('Seçimde armatür yok'), true); return; }
   groupDialog(ed, ids);
 }, { needsSel: true });
-registerMenuItem({ label: 'Işık sahneleri ve kontrol grupları — SAHNE', kbd: 'SAHNE', run: () => getHost().editor.run('lscene') });
-registerMenuItem({ label: 'Armatüre kontrol grubu / DALI hattı ata — SAHNEGRUP', kbd: 'SAHNEGRUP', run: () => getHost().editor.run('lscenegroup') });
-registerMenuItem({ label: 'DALI hat denetimi — DALIDENETIM', kbd: 'DALIDENETIM', run: () => getHost().editor.run('dalicheck') });
+registerMenuItem({ label: t('Işık sahneleri ve kontrol grupları — SAHNE'), kbd: 'SAHNE', run: () => getHost().editor.run('lscene') });
+registerMenuItem({ label: t('Armatüre kontrol grubu / DALI hattı ata — SAHNEGRUP'), kbd: 'SAHNEGRUP', run: () => getHost().editor.run('lscenegroup') });
+registerMenuItem({ label: t('DALI hat denetimi — DALIDENETIM'), kbd: 'DALIDENETIM', run: () => getHost().editor.run('dalicheck') });
 
 /** SAHNEGRUP diyaloğu: grup adı, DALI hattı, kısa adres, cihaz sayısı (tek geri alma adımı) */
 function groupDialog(ed, ids) {
@@ -425,22 +424,22 @@ function groupDialog(ed, ids) {
   const KEEP = '\u0000';
   const cur = ids.length === 1 ? sanitizeLgrp(ed.doc.items.get(ids[0]).e._lgrp) || {} : {};
   return H.openDlg((f, resolve, close) => {
-    const fld = (k, ph, a = {}) => h('input', { value: cur[k] ?? '', placeholder: ids.length > 1 ? 'değiştirme' : ph, ...a });
-    const g = fld('g', '(devre: varsayılan)');
+    const fld = (k, ph, a = {}) => h('input', { value: cur[k] ?? '', placeholder: ids.length > 1 ? t('değiştirme') : ph, ...a });
+    const g = fld('g', t('(devre: varsayılan)'));
     const lineSel = h('select', {},
-      h('option', { value: KEEP, selected: ids.length > 1 }, '— değiştirme —'),
-      h('option', { value: '', selected: ids.length === 1 && !cur.l }, '(gruba göre)'),
+      h('option', { value: KEEP, selected: ids.length > 1 }, t('— değiştirme —')),
+      h('option', { value: '', selected: ids.length === 1 && !cur.l }, t('(gruba göre)')),
       ...st.dali.lines.map((L) => h('option', { value: L.id, selected: cur.l === L.id }, `${L.id} — ${L.name}`)));
-    const a = fld('a', '(otomatik)', { type: 'text', inputmode: 'numeric' });
+    const a = fld('a', t('(otomatik)'), { type: 'text', inputmode: 'numeric' });
     const n = fld('n', '1', { type: 'text', inputmode: 'numeric' });
     const clear = h('input', { type: 'checkbox' });
     const grid = h('div', { class: 'prop-grid', style: 'grid-template-columns: 240px 1fr' });
     const add = (l, el) => grid.append(h('label', {}, l), el);
-    add('Kontrol grubu adı', g);
-    add('DALI hattı', lineSel);
-    add('DALI kısa adresi (0–63)', a);
-    add('Kontrol cihazı (sürücü) sayısı', n);
-    add('Grup / DALI değerlerini kaldır', clear);
+    add(t('Kontrol grubu adı'), g);
+    add(t('DALI hattı'), lineSel);
+    add(t('DALI kısa adresi (0–63)'), a);
+    add(t('Kontrol cihazı (sürücü) sayısı'), n);
+    add(t('Grup / DALI değerlerini kaldır'), clear);
     const apply = () => {
       try {
         const txt = (el) => String(el.value ?? '').trim();
@@ -448,30 +447,30 @@ function groupDialog(ed, ids) {
           const s = txt(el);
           if (s === '') return ids.length > 1 ? KEEP : null;
           const v = +s;
-          if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${what} ${lo}–${hi} arasında tam sayı olmalı`);
+          if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(t('{what} {lo}–{hi} arasında tam sayı olmalı', { what, lo, hi }));
           return v;
         };
         const patch = {
           g: txt(g) === '' ? (ids.length > 1 ? KEEP : null) : txt(g),
           l: lineSel.value === KEEP ? KEEP : lineSel.value || null,
-          a: int(a, 0, 63, 'Kısa adres'), n: int(n, 1, 64, 'Cihaz sayısı'),
+          a: int(a, 0, 63, t('Kısa adres')), n: int(n, 1, 64, t('Cihaz sayısı')),
         };
-        ed.doc.modifyIds(`Kontrol grubu (${ids.length})`, ids, (e) => {
+        ed.doc.modifyIds(t('Kontrol grubu ({n})', { n: ids.length }), ids, (e) => {
           if (clear.checked) { delete e._lgrp; return; }
           const o = { ...(sanitizeLgrp(e._lgrp) || {}) };
           for (const [k, v] of Object.entries(patch)) { if (v === KEEP) continue; if (v == null) delete o[k]; else o[k] = v; }
           const s = sanitizeLgrp(o);
           if (s) e._lgrp = s; else delete e._lgrp;
         });
-        ed.app.message(`${ids.length} armatürün kontrol grubu / DALI değeri ${clear.checked ? 'kaldırıldı' : 'güncellendi'}`);
+        ed.app.message(tn('{n} armatürün kontrol grubu / DALI değeri {v}', ids.length, { v: clear.checked ? t('kaldırıldı') : t('güncellendi') }));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
-    f.append(h('h2', {}, `Kontrol grubu ve DALI — ${ids.length} armatür`), grid,
-      h('p', { class: 'note' }, 'Grup adı boşsa armatürün grubu elektrik devresidir (PANO / DEVRE). Değerler dizi / blok eklemesine verilirse içindeki tüm armatürlere uygulanır (kısa adres yalnız tek armatürde anlamlıdır). Geri alınabilir; .vcad ve DXF (VOLTCAD XDATA) ile saklanır. Grup değişince ilgili sahne çalışmaları bayatlar.'),
+    f.append(h('h2', {}, tn('Kontrol grubu ve DALI — {n} armatür', ids.length)), grid,
+      h('p', { class: 'note' }, t('Grup adı boşsa armatürün grubu elektrik devresidir (PANO / DEVRE). Değerler dizi / blok eklemesine verilirse içindeki tüm armatürlere uygulanır (kısa adres yalnız tek armatürde anlamlıdır). Geri alınabilir; .vcad ve DXF (VOLTCAD XDATA) ile saklanır. Grup değişince ilgili sahne çalışmaları bayatlar.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
-        h('button', { class: 'btn primary', type: 'button', onclick: apply }, 'Uygula')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: apply }, t('Uygula'))));
   });
 }
 
@@ -479,7 +478,7 @@ function groupDialog(ed, ids) {
 /** Etkin sahnenin ızgara değerlerini (ve isteğe bağlı eş aydınlık eğrilerini) çizime yazar → eklenen nesne sayısı */
 export function writeScene(doc, study, scene, { contours = false } = {}) {
   const r = sceneResult(study, scene);
-  if (!r) throw new Error('Sonuç yok — önce hesaplayın');
+  if (!r) throw new Error(t('Sonuç yok — önce hesaplayın'));
   const toM = study.toM || 1;
   const th = (+study.params?.textH > 0 ? +study.params.textH : 0.1) / toM;
   const pts = fieldPoints(study.field, r.values);
@@ -493,12 +492,12 @@ export function writeScene(doc, study, scene, { contours = false } = {}) {
   const levels = sceneArcTable(study, scene).map((x) => `${clean(x.name)} %${Math.round(x.k * 100)}`).join(', ');
   const s = r.stats;
   const summary = [
-    `${clean(study.name)} — sahne "${clean(scene.name)}" (${study.params?.measure || 'Eh'}, yalnız doğrudan bileşen): Emin ${fmtLux(s.Emin)} lx, Eort ${fmtLux(s.Eavg)} lx, Emax ${fmtLux(s.Emax)} lx, U0 ${s.U0.toFixed(2).replace('.', ',')}`,
-    `Gruplar: ${levels}`,
+    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: s.U0.toFixed(2).replace('.', ',') }),
+    tOut('Gruplar: {levels}', { levels }),
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });
   if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffcc33');
-  doc.addEntities(`Işık sahnesi: ${clean(study.name)} / ${clean(scene.name)}`, ents);
+  doc.addEntities(t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), ents);
   return ents.length;
 }
 
@@ -517,16 +516,16 @@ function updateBadge() {
   const b = document.querySelector(`.tab[data-tab="x-${TAB}"]`);
   if (!b) return;
   const n = staleCount();
-  b.textContent = n ? `Sahneler ⚠${n}` : 'Sahneler';
-  b.title = n ? `${n} sahne çalışmasının sonucu bayat — SAHNEHESAP` : 'Işık sahneleri ve kontrol grupları';
+  b.textContent = n ? t('Sahneler ⚠{n}', { n }) : t('Sahneler');
+  b.title = n ? tn('{n} sahne çalışmasının sonucu bayat — SAHNEHESAP', n) : t('Işık sahneleri ve kontrol grupları');
 }
-registerTab({ key: TAB, label: 'Sahneler', render: (el) => { try { ui.el = el; recheckAll(mdoc()); renderTab(el); } catch (err) { console.warn('Sahneler sekmesi', err); } } });
+registerTab({ key: TAB, label: t('Sahneler'), render: (el) => { try { ui.el = el; recheckAll(mdoc()); renderTab(el); } catch (err) { console.warn('Sahneler sekmesi', err); } } });
 
 const pct = (k) => Math.round(clampLevel(k) * 100);
 function badge(h, s) {
-  if (!s.perGroup) return h('span', { class: 'bad', title: s.issues?.[0] || '' }, ' [hesaplanmadı]');
-  if (s.stale?.stale) return h('span', { class: 'bad', title: staleText(s.stale) }, ' [BAYAT]');
-  return h('span', { class: 'muted' }, ' [güncel]');
+  if (!s.perGroup) return h('span', { class: 'bad', title: s.issues?.[0] || '' }, t(' [hesaplanmadı]'));
+  if (s.stale?.stale) return h('span', { class: 'bad', title: staleText(s.stale) }, t(' [BAYAT]'));
+  return h('span', { class: 'muted' }, t(' [güncel]'));
 }
 
 /** Sekme içeriği */
@@ -541,20 +540,20 @@ export function renderTab(el) {
   if (study) st.active = study.id;
   const rerender = () => { touchDoc(doc); refreshUi(); };
   const head = h('div', {},
-    h('h3', {}, 'Işık sahneleri ve kontrol grupları'),
-    h('div', { class: 'muted' }, `${st.studies.length} çalışma${nStale ? ` · ${nStale} bayat` : ''}. Yeni çalışma: armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın.`),
+    h('h3', {}, t('Işık sahneleri ve kontrol grupları')),
+    h('div', { class: 'muted' }, t('{n} çalışma{v}. Yeni çalışma: armatürleri (ve alanı veren kapalı polyline’ı) seçip SAHNE yazın.', { n: st.studies.length, v: nStale ? t(' · {n} bayat', { n: nStale }) : '' })),
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
-      h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('lscene') }, 'Seçimden yeni çalışma'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('lscene') }, t('Seçimden yeni çalışma')),
       h('button', { class: `btn small${nStale ? ' primary' : ''}`, type: 'button', disabled: !nStale, onclick: () => {
         const r = recalcStale(doc);
-        H.toast(`${r.ok.length} çalışma yeniden hesaplandı${r.failed.length ? `, ${r.failed.length} hata: ${r.failed[0].error}` : ''}`, r.failed.length > 0);
+        H.toast(tn('{n} çalışma yeniden hesaplandı{v}', r.ok.length, { v: r.failed.length ? tn(', {n} hata: {v}', r.failed.length, { v: r.failed[0].error }) : '' }), r.failed.length > 0);
         rerender();
-      } }, `Bayatları yeniden hesapla (${nStale})`)));
+      } }, t('Bayatları yeniden hesapla ({nStale})', { nStale }))));
   const list = h('div', {}, ...st.studies.map((s) => h('div', { class: 'row' },
     h('button', { class: `btn small${s === study ? ' primary' : ''}`, type: 'button', style: 'flex:1 1 auto;text-align:left', onclick: () => { st.active = s.id; rerender(); } },
-      `${s.name} — ${s.lums.length} armatür, ${s.groups.length} grup, ${s.scenes.length} sahne`, badge(h, s)))));
-  el.replaceChildren(head, list, study ? studyPanel(H, doc, st, study, rerender) : h('div', { class: 'muted' }, 'Henüz sahne çalışması yok.'), daliPanel(H, doc, st, rerender),
-    h('p', { class: 'note' }, ASSUME));
+      t('{name} — {n} armatür, {n2} grup, {n3} sahne', { name: s.name, n: s.lums.length, n2: s.groups.length, n3: s.scenes.length }), badge(h, s)))));
+  el.replaceChildren(head, list, study ? studyPanel(H, doc, st, study, rerender) : h('div', { class: 'muted' }, t('Henüz sahne çalışması yok.')), daliPanel(H, doc, st, rerender),
+    h('p', { class: 'note' }, t(ASSUME)));
 }
 
 function studyPanel(H, doc, st, study, rerender) {
@@ -564,28 +563,28 @@ function studyPanel(H, doc, st, study, rerender) {
   const out = h('div', { class: 'result' });
   const showResult = () => {
     const r = scene ? sceneResult(study, scene) : null;
-    if (!r) { out.replaceChildren(h('div', { class: 'bad' }, study.issues?.[0] || 'Sonuç yok — “Yeniden hesapla”ya basın')); return; }
+    if (!r) { out.replaceChildren(h('div', { class: 'bad' }, study.issues?.[0] || t('Sonuç yok — “Yeniden hesapla”ya basın'))); return; }
     const s = r.stats;
     out.replaceChildren(
-      h('div', {}, `Sahne "${scene.name}" · ${MEASURE_LABELS[study.params?.measure] || study.params?.measure || 'Eh'} · ${s.n} nokta`),
-      h('div', {}, 'Emin = ', h('b', {}, `${fmt(s.Emin, 1)} lx`), '   Eort = ', h('b', {}, `${fmt(s.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(s.Emax, 1)} lx`)),
+      h('div', {}, tn('Sahne "{name}" · {v} · {n} nokta', s.n, { name: scene.name, v: MEASURE_LABELS[study.params?.measure] || study.params?.measure || 'Eh' })),
+      h('div', {}, 'Emin = ', h('b', {}, `${fmt(s.Emin, 1)} lx`), t('   Eort = '), h('b', {}, `${fmt(s.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(s.Emax, 1)} lx`)),
       h('div', {}, 'U0 = ', h('b', {}, fmt(s.U0, 3)), '   g2 = ', h('b', {}, fmt(s.g2, 3))),
-      study.stale?.stale ? h('div', { class: 'bad' }, `⚠ BAYAT: ${staleText(study.stale)} — gösterilen değerler eski çizime aittir`) : null,
+      study.stale?.stale ? h('div', { class: 'bad' }, t('⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir', { stale: staleText(study.stale) })) : null,
       study.issues?.length ? h('div', { class: 'bad' }, `⚠ ${study.issues.slice(0, 3).join('; ')}`) : null);
   };
   // sahne seçimi
   const chips = h('div', { class: 'row', style: 'flex-wrap:wrap' },
     ...study.scenes.map((s) => h('button', { class: `btn small${s === scene ? ' primary' : ''}`, type: 'button', onclick: () => { study.activeScene = s.id; rerender(); } }, s.name)),
     h('button', { class: 'btn small', type: 'button', disabled: study.scenes.length >= LIMITS.scenes, onclick: () => {
-      const s = newScene(`Sahne ${study.scenes.length + 1}`, 1, { ...(scene?.levels || {}) });
+      const s = newScene(tOut('Sahne {n}', { n: study.scenes.length + 1 }), 1, { ...(scene?.levels || {}) });
       s.def = scene ? clampLevel(scene.def) : 1;
       study.scenes.push(s); study.activeScene = s.id; rerender();
-    } }, '+ Sahne'),
+    } }, t('+ Sahne')),
     h('button', { class: 'btn small', type: 'button', disabled: study.scenes.length <= 1, onclick: () => {
       study.scenes = study.scenes.filter((s) => s !== scene); study.activeScene = study.scenes[0]?.id || null; rerender();
-    } }, 'Sahneyi sil'));
-  const nameIn = h('input', { value: scene?.name || '', oninput: (e) => { if (scene) { scene.name = String(e.target.value).slice(0, LIMITS.name) || 'Sahne'; touchDoc(doc); } }, onchange: () => rerender() });
-  const studyName = h('input', { value: study.name, oninput: (e) => { study.name = String(e.target.value).slice(0, LIMITS.name) || 'Çalışma'; touchDoc(doc); }, onchange: () => rerender() });
+    } }, t('Sahneyi sil')));
+  const nameIn = h('input', { value: scene?.name || '', oninput: (e) => { if (scene) { scene.name = String(e.target.value).slice(0, LIMITS.name) || tOut('Sahne'); touchDoc(doc); } }, onchange: () => rerender() });
+  const studyName = h('input', { value: study.name, oninput: (e) => { study.name = String(e.target.value).slice(0, LIMITS.name) || tOut('Çalışma'); touchDoc(doc); }, onchange: () => rerender() });
   // grup tablosu
   const rows = study.groups.map((g) => {
     const k = scene ? levelOf(scene, g.id) : 1;
@@ -612,35 +611,35 @@ function studyPanel(H, doc, st, study, rerender) {
   const contours = h('input', { type: 'checkbox' });
   showResult();
   return h('div', {},
-    h('h4', {}, 'Çalışma'),
+    h('h4', {}, t('Çalışma')),
     h('div', { class: 'row' }, h('label', {}, 'Ad '), studyName),
-    h('div', { class: 'muted' }, `Alan ${fmt(ringArea(study.ring) * (study.toM || 1) ** 2, 2)} m² · ${study.lums.length} armatür eklemesi · hesap ${study.computedAt ? study.computedAt.slice(0, 16).replace('T', ' ') : '—'}`),
+    h('div', { class: 'muted' }, t('Alan {v} m² · {n} armatür eklemesi · hesap {v1}', { v: fmt(ringArea(study.ring) * (study.toM || 1) ** 2, 2), n: study.lums.length, v1: study.computedAt ? study.computedAt.slice(0, 16).replace('T', ' ') : '—' })),
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
-      h('label', {}, 'Çalışma düzlemi m '), pin('wp'), h('label', {}, ' MF '), pin('MF', { min: '0', max: '1', step: '0.01' }),
-      h('label', {}, ' Izgara m '), pin('spacing', { min: '0', step: '0.05' }), h('label', {}, ' Genel Hm m '), pin('Hm'), h('label', {}, ' Ölçü '), msel),
-    h('h4', {}, 'Sahneler'), chips, h('div', { class: 'row' }, h('label', {}, 'Sahne adı '), nameIn),
+      h('label', {}, t('Çalışma düzlemi m ')), pin('wp'), h('label', {}, ' MF '), pin('MF', { min: '0', max: '1', step: '0.01' }),
+      h('label', {}, t(' Izgara m ')), pin('spacing', { min: '0', step: '0.05' }), h('label', {}, t(' Genel Hm m ')), pin('Hm'), h('label', {}, t(' Ölçü ')), msel),
+    h('h4', {}, t('Sahneler')), chips, h('div', { class: 'row' }, h('label', {}, t('Sahne adı ')), nameIn),
     study.groups.length ? h('table', { class: 'tbl', style: 'font-size:12px' },
-      h('tr', {}, ...['Kontrol grubu', 'Kaynak', 'Armatür', 'Düzey', 'DALI ark', 'DALI hattı'].map((t) => h('th', {}, t))), ...rows)
-      : h('div', { class: 'muted' }, 'Grup yok — çalışmayı hesaplayın.'),
+      h('tr', {}, ...[t('Kontrol grubu'), t('Kaynak'), t('Armatür'), t('Düzey'), t('DALI ark'), t('DALI hattı')].map((tt) => h('th', {}, tt))), ...rows)
+      : h('div', { class: 'muted' }, t('Grup yok — çalışmayı hesaplayın.')),
     out,
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('button', { class: `btn small${study.stale?.stale ? ' primary' : ''}`, type: 'button', onclick: () => {
-        try { computeStudy(doc, study); H.toast(`"${study.name}" yeniden hesaplandı`); } catch (err) { study.issues = [err.message]; H.toast(err.message, true); }
+        try { computeStudy(doc, study); H.toast(t('"{name}" yeniden hesaplandı', { name: study.name })); } catch (err) { study.issues = [err.message]; H.toast(err.message, true); }
         rerender();
-      } }, 'Yeniden hesapla'),
+      } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => {
-        try { const n = writeScene(doc, study, scene, { contours: !!contours.checked }); H.toast(`${n} nesne ${LAYER} katmanına yazıldı`); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
-      } }, 'Çizime yaz'), h('label', {}, ' eş aydınlık eğrileri '), contours,
+        try { const n = writeScene(doc, study, scene, { contours: !!contours.checked }); H.toast(tn('{n} nesne {LAYER} katmanına yazıldı', n, { LAYER })); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
+      } }, t('Çizime yaz')), h('label', {}, t(' eş aydınlık eğrileri ')), contours,
       h('button', { class: 'btn small', type: 'button', onclick: () => {
         st.studies = st.studies.filter((s) => s !== study); st.active = st.studies[0]?.id || null; rerender();
-      } }, 'Çalışmayı sil')),
-    h('div', { class: 'muted' }, 'Düzey: ışık akısı oranı. DALI ark: IEC 62386-102 logaritmik eğrisinde en yakın doğrudan ark güç düzeyi (0 kapalı, 1–254).'));
+      } }, t('Çalışmayı sil'))),
+    h('div', { class: 'muted' }, t('Düzey: ışık akısı oranı. DALI ark: IEC 62386-102 logaritmik eğrisinde en yakın doğrudan ark güç düzeyi (0 kapalı, 1–254).')));
 }
 
 function daliPanel(H, doc, st, rerender) {
   const { h, fmt } = H;
   const D = st.dali;
-  const fields = [['id', 'Kimlik', 60], ['name', 'Ad', 110], ['psuMA', 'Kaynak mA', 60], ['lenM', 'Uzunluk m', 60], ['mm2', 'Kesit mm²', 50], ['otherMA', 'Diğer mA', 50], ['gearMA', 'Cihaz mA', 50]];
+  const fields = [['id', t('Kimlik'), 60], ['name', t('Ad'), 110], ['psuMA', t('Kaynak mA'), 60], ['lenM', t('Uzunluk m'), 60], ['mm2', t('Kesit mm²'), 50], ['otherMA', t('Diğer mA'), 50], ['gearMA', t('Cihaz mA'), 50]];
   const members = (() => { try { return daliMembers(doc); } catch { return []; } })();
   const sum = daliSummary(D.lines, members);
   const rows = D.lines.map((L, i) => {
@@ -648,39 +647,39 @@ function daliPanel(H, doc, st, rerender) {
     return h('tr', {}, ...fields.map(([k, , w]) => h('td', {}, h('input', { value: String(L[k] ?? ''), style: `width:${w}px`, onchange: (e) => {
       const v = String(e.target.value).trim();
       if (k === 'id') {
-        if (!v || D.lines.some((x, j) => j !== i && x.id.toUpperCase() === v.toUpperCase())) { H.toast('Hat kimliği boş ya da kullanılıyor', true); rerender(); return; }
+        if (!v || D.lines.some((x, j) => j !== i && x.id.toUpperCase() === v.toUpperCase())) { H.toast(t('Hat kimliği boş ya da kullanılıyor'), true); rerender(); return; }
         for (const [g, l] of Object.entries(D.groupLine)) if (l === L.id) D.groupLine[g] = v;
       }
-      D.lines[i] = normalizeLine({ ...L, [k]: k === 'id' || k === 'name' ? v : v.replace(',', '.') }, i);
+      D.lines[i] = normalizeLine({ ...L, [k]: k === 'id' || k === 'name' ? v : parseNum(v) }, i);
       rerender();
     } }))),
-    h('td', {}, r ? `${r.gears} adr · ${r.groups.size} grup · ${fmt(r.loadMA, 0)} mA · ΔU ${Number.isFinite(r.drop) ? fmt(r.drop, 2) : '∞'} V` : ''),
+    h('td', {}, r ? t('{gears} adr · {groups} grup · {load} mA · ΔU {drop} V', { gears: r.gears, groups: r.groups.size, load: fmt(r.loadMA, 0), drop: Number.isFinite(r.drop) ? fmt(r.drop, 2) : '∞' }) : ''),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => {
       for (const [g, l] of Object.entries(D.groupLine)) if (l === L.id) delete D.groupLine[g];
       D.lines.splice(i, 1); rerender();
-    } }, 'Sil')));
+    } }, t('Sil'))));
   });
   const outBox = h('div', {});
   const showFindings = (list) => {
     outBox.replaceChildren(...(list.length ? list.map((f) => h('div', { class: f.severity === 'error' ? 'bad' : f.severity === 'warning' ? '' : 'muted' }, `${f.severity === 'error' ? '✗' : f.severity === 'warning' ? '⚠' : 'ℹ'} ${f.code}: ${f.message}${f.fix ? ` — ${f.fix}` : ''}`))
-      : [h('div', { class: 'muted' }, 'DALI bulgusu yok.')]));
+      : [h('div', { class: 'muted' }, t('DALI bulgusu yok.'))]));
   };
   if (ui.daliOut) showFindings(ui.daliOut);
   return h('div', {},
-    h('h4', {}, 'DALI hatları'),
-    h('div', { class: 'muted' }, `Sınırlar (IEC 62386, doğrulanmalı): hat başına ${DALI_LIMITS.addresses} kısa adres, ${DALI_LIMITS.groups} grup, ${DALI_LIMITS.scenes} sahne; bus kaynağı ≤ ${DALI_LIMITS.psuMaxMA} mA; cihaz başına ≤ ${DALI_LIMITS.gearMA} mA; bus kablosunda ΔU ≤ ${DALI_LIMITS.dropMaxV} V. Kontrol grubu → hat eşlemesi grup tablosunda; armatür başına SAHNEGRUP.`),
-    D.lines.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...fields.map(([, t]) => h('th', {}, t)), h('th', {}, 'Durum'), h('th', {}, '')), ...rows) : null,
+    h('h4', {}, t('DALI hatları')),
+    h('div', { class: 'muted' }, t('Sınırlar (IEC 62386, doğrulanmalı): hat başına {addresses} kısa adres, {groups} grup, {scenes} sahne; bus kaynağı ≤ {psuMaxMA} mA; cihaz başına ≤ {gearMA} mA; bus kablosunda ΔU ≤ {dropMaxV} V. Kontrol grubu → hat eşlemesi grup tablosunda; armatür başına SAHNEGRUP.', { addresses: DALI_LIMITS.addresses, groups: DALI_LIMITS.groups, scenes: DALI_LIMITS.scenes, psuMaxMA: DALI_LIMITS.psuMaxMA, gearMA: DALI_LIMITS.gearMA, dropMaxV: DALI_LIMITS.dropMaxV })),
+    D.lines.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...fields.map(([, tt]) => h('th', {}, tt)), h('th', {}, t('Durum')), h('th', {}, '')), ...rows) : null,
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('button', { class: 'btn small', type: 'button', disabled: D.lines.length >= LIMITS.lines, onclick: () => {
         let n = D.lines.length + 1;
         while (D.lines.some((x) => x.id.toUpperCase() === `D${n}`)) n++;
-        D.lines.push(normalizeLine({ id: `D${n}`, name: `DALI hattı ${n}`, psuMA: 250, lenM: 0, mm2: 1.5 }, D.lines.length)); rerender();
-      } }, '+ DALI hattı'),
-      h('label', {}, ' Akım rezervi % '),
+        D.lines.push(normalizeLine({ id: `D${n}`, name: tOut('DALI hattı {n}', { n }), psuMA: 250, lenM: 0, mm2: 1.5 }, D.lines.length)); rerender();
+      } }, t('+ DALI hattı')),
+      h('label', {}, t(' Akım rezervi % ')),
       h('input', { type: 'number', min: '0', max: '90', style: 'width:50px', value: String(D.reservePct), onchange: (e) => { D.reservePct = Math.max(0, Math.min(90, +e.target.value || 0)); rerender(); } }),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { ui.daliOut = daliCheck(doc); showFindings(ui.daliOut); } }, 'DALI denetle')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { ui.daliOut = daliCheck(doc); showFindings(ui.daliOut); } }, t('DALI denetle'))),
     outBox,
-    h('div', { class: 'muted' }, 'Bulgular kural motorunda da ("dali" paketi) çalışır: KURALDENETIM / MESAJLAR.'));
+    h('div', { class: 'muted' }, t('Bulgular kural motorunda da ("dali" paketi) çalışır: KURALDENETIM / MESAJLAR.')));
 }
 
 // ---------------- rapor ----------------
@@ -690,19 +689,18 @@ registerReportSection((D, ctx) => {
   const studies = (st?.studies || []).filter((s) => s.perGroup);
   if (!studies.length) return;
   try { recheckAll(doc); } catch (err) { console.warn('Sahne bayatlık denetimi', err); } // rapor güncel bayatlık durumunu yazsın
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
-  D.heading('Işık sahneleri ve kontrol grupları (doğrudan bileşen)', 2);
-  D.para('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). '
-    + 'Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.', 9);
+  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  D.heading(tOut('Işık sahneleri ve kontrol grupları (doğrudan bileşen)'), 2);
+  D.para(tOut('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.'), 9);
   const rows = [];
   for (const s of studies) {
     for (const sc of s.scenes) {
       const r = sceneResult(s, sc);
       if (!r) continue;
       const lv = sceneArcTable(s, sc).map((x) => `${x.name} %${Math.round(x.k * 100)}`).join(', ');
-      rows.push([s.name, sc.name, lv, f(r.stats.Emin, 1), f(r.stats.Eavg, 1), f(r.stats.Emax, 1), f(r.stats.U0, 2), s.stale?.stale ? 'BAYAT' : 'güncel']);
+      rows.push([s.name, sc.name, lv, f(r.stats.Emin, 1), f(r.stats.Eavg, 1), f(r.stats.Emax, 1), f(r.stats.U0, 2), s.stale?.stale ? tOut('BAYAT') : tOut('güncel')]);
     }
   }
-  D.table([{ t: 'Çalışma', w: 14 }, { t: 'Sahne', w: 12 }, { t: 'Grup düzeyleri', w: 34 }, { t: 'Emin lx', w: 8, align: 'right' }, { t: 'Eort lx', w: 8, align: 'right' }, { t: 'Emax lx', w: 8, align: 'right' }, { t: 'U0', w: 6, align: 'right' }, { t: 'Durum', w: 8 }], rows, { pt: 7.5 });
-  D.para('Kabuller: ' + ASSUME, 8.5, { color: '0.3 0.3 0.35' });
+  D.table([{ t: tOut('Çalışma'), w: 14 }, { t: tOut('Sahne'), w: 12 }, { t: tOut('Grup düzeyleri'), w: 34 }, { t: 'Emin lx', w: 8, align: 'right' }, { t: 'Eort lx', w: 8, align: 'right' }, { t: 'Emax lx', w: 8, align: 'right' }, { t: 'U0', w: 6, align: 'right' }, { t: tOut('Durum'), w: 8 }], rows, { pt: 7.5 });
+  D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

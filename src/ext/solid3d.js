@@ -21,28 +21,29 @@ import {
   extrudeSolid, revolveSolid, booleanSolids, sharedKernel,
 } from '../kernel3d/api.js';
 import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshVolume, triCount } from '../kernel3d/mesh.js';
+import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const TAU = Math.PI * 2;
-if (!TYPE_TR.VSOLID) TYPE_TR.VSOLID = 'Katı (VSOLID)';
+if (!TYPE_TR.VSOLID) TYPE_TR.VSOLID = t('Katı (VSOLID)');
 export const VSOLID_XKEY = '_vsolid';
-const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
-const num = (s) => { const t = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? +t : null; };
+const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
+const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 
 // ---------------------------------------------------------------- sistem değişkenleri
 if (!registry.sysvars?.DELOBJ) {
   registerSysvar('DELOBJ', {
-    init: 3, type: 'int', desc: 'Kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)',
-    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error('DELOBJ −3…3 arası tamsayı olmalı'); return n; },
+    init: 3, type: 'int', desc: t('Kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)'),
+    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tamsayı olmalı')); return n; },
   });
 }
 registerSysvar('VCSOLIDSEG', {
-  init: 64, type: 'int', desc: 'Katı: daire/yay/elips profillerinin ve döndürmenin tam tur bölüm sayısı (8–512)',
-  normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < 8 || n > 512) throw new Error('VCSOLIDSEG 8…512 olmalı'); return n; },
+  init: 64, type: 'int', desc: t('Katı: daire/yay/elips profillerinin ve döndürmenin tam tur bölüm sayısı (8–512)'),
+  normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < 8 || n > 512) throw new Error(t('VCSOLIDSEG 8…512 olmalı')); return n; },
 });
 registerSysvar('VCSOLIDKERNEL', {
-  init: 'auto', type: 'string', desc: 'Katı boolean çekirdeği: auto (Manifold varsa o, yoksa js) | manifold | js',
-  normalize: (v) => { const s = String(v).trim().toLowerCase(); if (!['auto', 'manifold', 'js'].includes(s)) throw new Error('VCSOLIDKERNEL: auto, manifold ya da js'); return s; },
+  init: 'auto', type: 'string', desc: t('Katı boolean çekirdeği: auto (Manifold varsa o, yoksa js) | manifold | js'),
+  normalize: (v) => { const s = String(v).trim().toLowerCase(); if (!['auto', 'manifold', 'js'].includes(s)) throw new Error(t('VCSOLIDKERNEL: auto, manifold ya da js')); return s; },
 });
 const seg = () => getSysvar('VCSOLIDSEG', 64);
 const engine = () => getSysvar('VCSOLIDKERNEL', 'auto');
@@ -151,12 +152,12 @@ export function solidDxfWriter(e, owner, w) {
   if (ix >= 0) Wr.splice(ix, 0, solidDxfWriter);
   else { const g = Wr.findIndex((fn) => fn.name === 'groupDxfObserver'); Wr.splice(g + 1, 0, solidDxfWriter); }
 }
-registerXdataField({ key: VSOLID_XKEY, label: 'Katı parçası (VSOLID)', get: () => undefined, set: (e, v) => { if (typeof v === 'string') e[VSOLID_XKEY] = v; } });
-registerXdataField({ key: '_vsop', label: 'Katı geçmişi: işlem', get: (e) => (e?.type === VSOLID && e.history?.op ? String(e.history.op) : undefined), set: (e, v) => { if (typeof v === 'string') e._vsop = v; } });
+registerXdataField({ key: VSOLID_XKEY, label: t('Katı parçası (VSOLID)'), get: () => undefined, set: (e, v) => { if (typeof v === 'string') e[VSOLID_XKEY] = v; } });
+registerXdataField({ key: '_vsop', label: t('Katı geçmişi: işlem'), get: (e) => (e?.type === VSOLID && e.history?.op ? String(e.history.op) : undefined), set: (e, v) => { if (typeof v === 'string') e._vsop = v; } });
 registerXdataField({
-  key: '_vsopr', label: 'Katı geçmişi: işlenenler (UID)',
+  key: '_vsopr', label: t('Katı geçmişi: işlenenler (UID)'),
   // XDATA dizgisi en çok 255 karakter: sığmayan işlenenler DXF'e yazılmaz (.vcad'de tam saklanır)
-  get: (e) => { if (e?.type !== VSOLID) return undefined; let s = ''; for (const u of opsOf(e)) { const t = s ? `${s},${u}` : u; if (t.length > 240) break; s = t; } return s || undefined; },
+  get: (e) => { if (e?.type !== VSOLID) return undefined; let s = ''; for (const u of opsOf(e)) { const tq = s ? `${s},${u}` : u; if (tq.length > 240) break; s = tq; } return s || undefined; },
   set: (e, v) => { if (typeof v === 'string') e._vsopr = v; },
 });
 
@@ -270,7 +271,7 @@ export function restoreSolids(db, doc) {
 registerLoadHook((db, doc) => {
   const n = restoreSolids(db, doc);
   const H = getHost();
-  if (n && H?.app?.message) setTimeout(() => H.app.message(`DXF: ${n} katı (VSOLID) geri kuruldu`), 0);
+  if (n && H?.app?.message) setTimeout(() => H.app.message(tn('DXF: {n} katı (VSOLID) geri kuruldu', n)), 0);
 });
 
 // ---------------------------------------------------------------- belge işlemleri (geri alınabilir, tek adım)
@@ -278,24 +279,24 @@ const solidIds = (doc, ids) => ids.filter((id) => isSolid(doc.items.get(id)?.e))
 /** Zaman uyumsuz işlem sırasında işlenen değişti mi (nesne nesnesi değiştiyse ya da silindiyse) */
 const snapshot = (doc, ids) => ids.map((id) => [id, doc.items.get(id)?.e]);
 const stale = (doc, snap) => snap.some(([id, e]) => doc.items.get(id)?.e !== e);
-const closedNote = (r) => (r.closed ? '' : ` — Uyarı: sonuç su geçirmez değil (${r.check?.boundary || 0} açık / ${r.check?.nonManifold || 0} manifold olmayan kenar)`);
+const closedNote = (r) => (r.closed ? '' : t(' — Uyarı: sonuç su geçirmez değil ({boundary} açık / {nonManifold} manifold olmayan kenar)', { boundary: r.check?.boundary || 0, nonManifold: r.check?.nonManifold || 0 }));
 
 /**
  * KATIEXTRUDE: profillerden ekstrüzyon katıları.
  * @returns {Promise<{ok, msg, ids}>}
  */
 export async function extrudeCommand(doc, ids, h, { delobj = getSysvar('DELOBJ', 3), segments = seg(), kernel = sharedKernel() } = {}) {
-  if (!(Math.abs(+h) > 0)) return { ok: false, msg: 'KATIEXTRUDE: yükseklik sıfır olamaz', ids: [] };
+  if (!(Math.abs(+h) > 0)) return { ok: false, msg: t('KATIEXTRUDE: yükseklik sıfır olamaz'), ids: [] };
   const prof = ids.filter((id) => isSolidProfile(doc.items.get(id)?.e));
-  if (!prof.length) return { ok: false, msg: 'KATIEXTRUDE: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi', ids: [] };
+  if (!prof.length) return { ok: false, msg: t('KATIEXTRUDE: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi'), ids: [] };
   const snap = snapshot(doc, prof);
   const made = [], errs = [];
   for (const id of prof) {
     const e = doc.items.get(id).e;
     try { made.push({ id, e, r: await extrudeSolid(e, +h, { segments, kernel }) }); } catch (err) { errs.push(String(err?.message || err)); }
   }
-  if (stale(doc, snap)) return { ok: false, msg: 'KATIEXTRUDE: işlem sırasında çizim değişti — yeniden deneyin', ids: [] };
-  if (!made.length) return { ok: false, msg: `KATIEXTRUDE: katı oluşturulamadı (${[...new Set(errs)].join('; ')})`, ids: [] };
+  if (stale(doc, snap)) return { ok: false, msg: t('KATIEXTRUDE: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
+  if (!made.length) return { ok: false, msg: t('KATIEXTRUDE: katı oluşturulamadı ({v})', { v: [...new Set(errs)].join('; ') }), ids: [] };
   const changes = [], out = [];
   for (const { id, e, r } of made) {
     const nid = newId();
@@ -305,7 +306,7 @@ export async function extrudeCommand(doc, ids, h, { delobj = getSysvar('DELOBJ',
   }
   doc.commit(`KATIEXTRUDE ${+h}`, changes);
   const vol = made.reduce((s, x) => s + x.r.volume, 0);
-  return { ok: true, ids: out, msg: `KATIEXTRUDE: ${made.length} katı, toplam hacim ${f3(vol, 6)}${errs.length ? ` — ${errs.length} profil atlandı (${[...new Set(errs)].join('; ')})` : ''}${made.map((x) => closedNote(x.r)).find(Boolean) || ''}` };
+  return { ok: true, ids: out, msg: t('KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}', { n: made.length, vol: f3(vol, 6), v: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '', v1: made.map((x) => closedNote(x.r)).find(Boolean) || '' }) };
 }
 
 /**
@@ -314,18 +315,18 @@ export async function extrudeCommand(doc, ids, h, { delobj = getSysvar('DELOBJ',
  */
 export async function revolveCommand(doc, ids, p0, p1, angleDeg = 360, { delobj = getSysvar('DELOBJ', 3), segments = seg(), kernel = sharedKernel() } = {}) {
   const ang = (+angleDeg * Math.PI) / 180;
-  if (!(Math.abs(ang) > 1e-9)) return { ok: false, msg: 'DONDUR3B: açı sıfır olamaz', ids: [] };
-  if (!(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0)) return { ok: false, msg: 'DONDUR3B: eksenin iki noktası aynı', ids: [] };
+  if (!(Math.abs(ang) > 1e-9)) return { ok: false, msg: t('DONDUR3B: açı sıfır olamaz'), ids: [] };
+  if (!(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0)) return { ok: false, msg: t('DONDUR3B: eksenin iki noktası aynı'), ids: [] };
   const prof = ids.filter((id) => isSolidProfile(doc.items.get(id)?.e));
-  if (!prof.length) return { ok: false, msg: 'DONDUR3B: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi', ids: [] };
+  if (!prof.length) return { ok: false, msg: t('DONDUR3B: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi'), ids: [] };
   const snap = snapshot(doc, prof);
   const made = [], errs = [];
   for (const id of prof) {
     const e = doc.items.get(id).e;
     try { made.push({ id, e, r: await revolveSolid(e, p0, p1, Math.max(-TAU, Math.min(TAU, ang)), { segments, kernel }) }); } catch (err) { errs.push(String(err?.message || err)); }
   }
-  if (stale(doc, snap)) return { ok: false, msg: 'DONDUR3B: işlem sırasında çizim değişti — yeniden deneyin', ids: [] };
-  if (!made.length) return { ok: false, msg: `DONDUR3B: katı oluşturulamadı (${[...new Set(errs)].join('; ')})`, ids: [] };
+  if (stale(doc, snap)) return { ok: false, msg: t('DONDUR3B: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
+  if (!made.length) return { ok: false, msg: t('DONDUR3B: katı oluşturulamadı ({v})', { v: [...new Set(errs)].join('; ') }), ids: [] };
   const changes = [], out = [];
   for (const { id, e, r } of made) {
     const nid = newId();
@@ -335,10 +336,10 @@ export async function revolveCommand(doc, ids, p0, p1, angleDeg = 360, { delobj 
   }
   doc.commit(`DONDUR3B ${+angleDeg}°`, changes);
   const holes = made.reduce((s, x) => s + (x.r.holesIgnored || 0), 0);
-  return { ok: true, ids: out, msg: `DONDUR3B: ${made.length} katı, toplam hacim ${f3(made.reduce((s, x) => s + x.r.volume, 0), 6)}${holes ? ` — ${holes} delik/ek halka yok sayıldı` : ''}${errs.length ? ` — ${errs.length} profil atlandı (${[...new Set(errs)].join('; ')})` : ''}` };
+  return { ok: true, ids: out, msg: t('DONDUR3B: {n} katı, toplam hacim {v}{v1}{v2}', { n: made.length, v: f3(made.reduce((s, x) => s + x.r.volume, 0), 6), v1: holes ? t(' — {holes} delik/ek halka yok sayıldı', { holes }) : '', v2: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '' }) };
 }
 
-const OP_TR = { union: 'BİRLEŞİM', subtract: 'ÇIKAR', intersect: 'KESİŞİM' };
+const OP_TR = { union: t('BİRLEŞİM'), subtract: t('ÇIKAR'), intersect: t('KESİŞİM') };
 /**
  * Katı boolean'ı. union / intersect: ids'deki tüm katılar; subtract: ids (çıkarılacağı katılar; birden çoksa önce
  * birleştirilir) − subIds. İşlenenler silinir, sonuç ilk işlenenin katman/renginde tek katıdır.
@@ -349,9 +350,9 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { kernel 
   const B = kind === 'subtract' ? solidIds(doc, subIds).filter((id) => !A.includes(id)) : [];
   const name = OP_TR[kind] || kind;
   if (kind === 'subtract') {
-    if (!A.length) return { ok: false, msg: `${name}: çıkarılacağı katı seçilmedi` };
-    if (!B.length) return { ok: false, msg: `${name}: çıkarılacak katı seçilmedi` };
-  } else if (A.length < 2) return { ok: false, msg: `${name}: en az iki katı (VSOLID) seçin` };
+    if (!A.length) return { ok: false, msg: t('{name}: çıkarılacağı katı seçilmedi', { name }) };
+    if (!B.length) return { ok: false, msg: t('{name}: çıkarılacak katı seçilmedi', { name }) };
+  } else if (A.length < 2) return { ok: false, msg: t('{name}: en az iki katı (VSOLID) seçin', { name }) };
   const all = [...A, ...B];
   const snap = snapshot(doc, all);
   const ents = all.map((id) => doc.items.get(id).e);
@@ -362,14 +363,14 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { kernel 
       r = await kernel.run('boolean', { kind: 'subtract', meshes: [base, ...B.map((id) => solidWorldMesh(doc.items.get(id).e))], engine: eng });
       base = null;
     } else r = await booleanSolids(kind, ents, { engine: eng, kernel });
-  } catch (err) { return { ok: false, msg: `${name}: işlem başarısız — ${err?.message || err}` }; }
-  if (stale(doc, snap)) return { ok: false, msg: `${name}: işlem sırasında çizim değişti — yeniden deneyin` };
-  if (!r?.mesh?.tri?.length) return { ok: false, msg: `${name}: sonuç boş (katılar örtüşmüyor) — çizim değiştirilmedi` };
+  } catch (err) { return { ok: false, msg: t('{name}: işlem başarısız — {message}', { name, message: err?.message || err }) }; }
+  if (stale(doc, snap)) return { ok: false, msg: t('{name}: işlem sırasında çizim değişti — yeniden deneyin', { name }) };
+  if (!r?.mesh?.tri?.length) return { ok: false, msg: t('{name}: sonuç boş (katılar örtüşmüyor) — çizim değiştirilmedi', { name }) };
   const id = newId();
   const solid = makeSolidEntity(r.mesh, styleProps(ents[0]), { op: kind, operands: ents.map((e) => e.uid) });
   const changes = [{ id, before: null, after: solid }, ...all.map((x) => ({ id: x, before: clone(doc.items.get(x).e), after: null }))];
-  doc.commit(`Katı ${name}`, changes);
-  return { ok: true, id, msg: `${name}: ${all.length} katı → 1 katı, hacim ${f3(r.volume, 6)}, ${triCount(r.mesh)} üçgen (çekirdek: ${r.backend})${closedNote(r)}` };
+  doc.commit(t('Katı {name}', { name }), changes);
+  return { ok: true, id, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: closedNote(r) }) };
 }
 
 /** MASSPROP (katı): seçimdeki VSOLID'lerin özellikleri (metin) ya da null */
@@ -382,12 +383,12 @@ export function solidMassProps(doc, ids) {
     const i = solidInfo(doc.items.get(id).e);
     V += i.volume;
     const b = i.bbox || [0, 0, 0, 0, 0, 0];
-    parts.push(`${S.length > 1 ? `Katı ${k + 1}\n` : ''}Hacim: ${f3(i.volume, 6)}\nYüzey alanı: ${f3(i.area, 6)}\n`
-      + `Sınır kutusu: X ${f3(b[0])} – ${f3(b[3])}, Y ${f3(b[1])} – ${f3(b[4])}, Z ${f3(b[2])} – ${f3(b[5])}\n`
-      + `Kütle merkezi (birim yoğunluk): ${i.centroid.map((v) => f3(v, 4)).join('; ')}\n`
-      + `Üçgen / köşe: ${i.tris} / ${i.verts} · su geçirmez: ${i.closed ? 'evet' : 'HAYIR'}`);
+    parts.push(t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '', volume: f3(i.volume, 6), area: f3(i.area, 6) })
+      + t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) })
+      + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: i.centroid.map((v) => f3(v, 4)).join('; ') })
+      + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') }));
   }
-  if (S.length > 1) parts.unshift(`Toplam (${S.length} katı; örtüşen hacim iki kez sayılır)\nHacim: ${f3(V, 6)}`);
+  if (S.length > 1) parts.unshift(t('Toplam ({n} katı; örtüşen hacim iki kez sayılır)\nHacim: {V}', { n: S.length, V: f3(V, 6) }));
   return parts.join('\n\n');
 }
 
@@ -397,11 +398,11 @@ registerCommand(['DONDUR3B', 'REVOLVE', 'REV', 'DÖNDÜR3B'], 'solidRevolve');
 registerCommand(['KATIBIRLESIM', 'SOLIDUNION', 'KATIBİRLEŞİM'], 'solidUnion');
 registerCommand(['KATICIKAR', 'SOLIDSUBTRACT', 'KATIÇIKAR'], 'solidSubtract');
 registerCommand(['KATIKESISIM', 'SOLIDINTERSECT', 'KATIKESİŞİM'], 'solidIntersect');
-registerMenuItem({ label: '3B katı: Profili ekstrüzyonla katı yap (KATIEXTRUDE)', kbd: 'KATIEXTRUDE', run: () => getHost().editor.run('KATIEXTRUDE') });
-registerMenuItem({ label: '3B katı: Profili döndür (DONDUR3B / REVOLVE)', kbd: 'REVOLVE', run: () => getHost().editor.run('REVOLVE') });
-registerMenuItem({ label: '3B katı: Birleşim (UNION)', kbd: 'UNI', run: () => getHost().editor.run('KATIBIRLESIM') });
-registerMenuItem({ label: '3B katı: Fark (SUBTRACT)', kbd: 'SU', run: () => getHost().editor.run('KATICIKAR') });
-registerMenuItem({ label: '3B katı: Kesişim (INTERSECT)', kbd: 'IN', run: () => getHost().editor.run('KATIKESISIM') });
+registerMenuItem({ label: t('3B katı: Profili ekstrüzyonla katı yap (KATIEXTRUDE)'), kbd: 'KATIEXTRUDE', run: () => getHost().editor.run('KATIEXTRUDE') });
+registerMenuItem({ label: t('3B katı: Profili döndür (DONDUR3B / REVOLVE)'), kbd: 'REVOLVE', run: () => getHost().editor.run('REVOLVE') });
+registerMenuItem({ label: t('3B katı: Birleşim (UNION)'), kbd: 'UNI', run: () => getHost().editor.run('KATIBIRLESIM') });
+registerMenuItem({ label: t('3B katı: Fark (SUBTRACT)'), kbd: 'SU', run: () => getHost().editor.run('KATICIKAR') });
+registerMenuItem({ label: t('3B katı: Kesişim (INTERSECT)'), kbd: 'IN', run: () => getHost().editor.run('KATIKESISIM') });
 
 const report = (ed, r) => {
   if (r.ok) { ed.sel.clear(); for (const id of r.ids || (r.id != null ? [r.id] : [])) ed.sel.add(id); ed.selectionChanged(); }
@@ -425,28 +426,28 @@ registerTool('solidExtrude', (ed) => {
   const ids = [...ed.sel].filter((id) => isSolidProfile(doc.items.get(id)?.e));
   const skipped = ed.sel.size - ids.length;
   if (!ids.length) {
-    queueMicrotask(() => { ed.finishTool(); ed.app.message('KATIEXTRUDE: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi', true); });
+    queueMicrotask(() => { ed.finishTool(); ed.app.message(t('KATIEXTRUDE: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi'), true); });
     return { prompt: 'KATIEXTRUDE' };
   }
   let p0 = null, busy = false;
-  const text = `KATIEXTRUDE (${ids.length} profil${skipped ? `, ${skipped} uygun olmayan atlandı` : ''}) — Yükseklik yazın ya da iki nokta gösterin`;
-  const t = {
+  const text = tn('KATIEXTRUDE ({n} profil{v}) — Yükseklik yazın ya da iki nokta gösterin', ids.length, { v: skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '' });
+  const tq = {
     prompt: text,
     base: () => p0,
     onValue(s) {
       if (busy || p0) return false;
       const v = num(s);
       if (v == null) return false;
-      t.run(v); return true;
+      tq.run(v); return true;
     },
     onPoint(p) {
       if (busy) return;
-      if (!p0) { p0 = p; ed.setPrompt('KATIEXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe; aşağıdaki nokta: negatif)'); return; }
-      t.run(extrudeHeightFromPoints(p0, p));
+      if (!p0) { p0 = p; ed.setPrompt(t('KATIEXTRUDE — İkinci nokta (yükseklik = iki nokta arası mesafe; aşağıdaki nokta: negatif)')); return; }
+      tq.run(extrudeHeightFromPoints(p0, p));
     },
     run(h) {
-      if (!(Math.abs(h) > 1e-12)) { p0 = null; ed.app.message('KATIEXTRUDE: yükseklik sıfır olamaz', true); ed.setPrompt(text); return; }
-      busy = true; ed.setPrompt('KATIEXTRUDE — hesaplanıyor…');
+      if (!(Math.abs(h) > 1e-12)) { p0 = null; ed.app.message(t('KATIEXTRUDE: yükseklik sıfır olamaz'), true); ed.setPrompt(text); return; }
+      busy = true; ed.setPrompt(t('KATIEXTRUDE — hesaplanıyor…'));
       extrudeCommand(doc, ids, h).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('KATIEXTRUDE: ' + (err?.message || err), true); });
     },
     preview(ctx, r, c) {
@@ -455,7 +456,7 @@ registerTool('solidExtrude', (ed) => {
       drawLabel(ctx, r, c, `h = ${f3(extrudeHeightFromPoints(p0, c))} ${ed.unitName()}`);
     },
   };
-  return t;
+  return tq;
 }, { needsSel: true });
 
 // DONDUR3B: seçili profiller → eksen başlangıç/bitiş noktası (X / Y: dünya ekseni) → açı (Enter: 360)
@@ -463,37 +464,37 @@ registerTool('solidRevolve', (ed) => {
   const doc = ed.doc;
   const ids = [...ed.sel].filter((id) => isSolidProfile(doc.items.get(id)?.e));
   if (!ids.length) {
-    queueMicrotask(() => { ed.finishTool(); ed.app.message('DONDUR3B: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi', true); });
+    queueMicrotask(() => { ed.finishTool(); ed.app.message(t('DONDUR3B: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi'), true); });
     return { prompt: 'DONDUR3B' };
   }
   const o = { p0: null, p1: null, busy: false };
-  const t = {
-    prompt: `DONDUR3B (${ids.length} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]`,
+  const tq = {
+    prompt: tn('DONDUR3B ({n} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]', ids.length),
     base: () => (o.p1 ? null : o.p0),
     onValue(s) {
       if (o.busy) return false;
       const u = s.trim().toLocaleUpperCase('tr-TR');
-      if (!o.p0 && (u === 'X' || u === 'Y')) { o.p0 = [0, 0]; o.p1 = u === 'X' ? [1, 0] : [0, 1]; t.askAngle(); return true; }
-      if (o.p1) { const v = num(s); if (v == null) return false; t.run(v); return true; }
+      if (!o.p0 && (u === 'X' || u === 'Y')) { o.p0 = [0, 0]; o.p1 = u === 'X' ? [1, 0] : [0, 1]; tq.askAngle(); return true; }
+      if (o.p1) { const v = num(s); if (v == null) return false; tq.run(v); return true; }
       return false;
     },
     onPoint(p) {
       if (o.busy) return;
-      if (!o.p0) { o.p0 = [p[0], p[1]]; ed.setPrompt('DONDUR3B — Eksen bitiş noktası'); return; }
+      if (!o.p0) { o.p0 = [p[0], p[1]]; ed.setPrompt(t('DONDUR3B — Eksen bitiş noktası')); return; }
       if (!o.p1) {
-        if (!(Math.hypot(p[0] - o.p0[0], p[1] - o.p0[1]) > 0)) { ed.app.message('DONDUR3B: eksenin iki noktası aynı olamaz', true); return; }
-        o.p1 = [p[0], p[1]]; t.askAngle(); return;
+        if (!(Math.hypot(p[0] - o.p0[0], p[1] - o.p0[1]) > 0)) { ed.app.message(t('DONDUR3B: eksenin iki noktası aynı olamaz'), true); return; }
+        o.p1 = [p[0], p[1]]; tq.askAngle(); return;
       }
     },
-    askAngle() { ed.setPrompt('DONDUR3B — Dönme açısı (derece, sağ el kuralı) <360>'); },
-    finish() { if (o.p1 && !o.busy) t.run(360); else if (!o.busy) ed.finishTool('DONDUR3B iptal edildi'); },
+    askAngle() { ed.setPrompt(t('DONDUR3B — Dönme açısı (derece, sağ el kuralı) <360>')); },
+    finish() { if (o.p1 && !o.busy) tq.run(360); else if (!o.busy) ed.finishTool(t('DONDUR3B iptal edildi')); },
     run(deg) {
-      o.busy = true; ed.setPrompt('DONDUR3B — hesaplanıyor…');
+      o.busy = true; ed.setPrompt(t('DONDUR3B — hesaplanıyor…'));
       revolveCommand(doc, ids, o.p0, o.p1, deg).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('DONDUR3B: ' + (err?.message || err), true); });
     },
     preview(ctx, r, c) { if (o.p0 && !o.p1) linePath(ctx, r, [o.p0, c]); },
   };
-  return t;
+  return tq;
 }, { needsSel: true });
 
 async function runBoolean(ed, kind) {
@@ -502,14 +503,14 @@ async function runBoolean(ed, kind) {
   let r;
   if (kind === 'subtract') {
     const from = solidIds(doc, sel);
-    if (!from.length) { ed.app.message('ÇIKAR: önce çıkarılacağı katıları seçin (seçimde VSOLID yok)', true); return; }
+    if (!from.length) { ed.app.message(t('ÇIKAR: önce çıkarılacağı katıları seçin (seçimde VSOLID yok)'), true); return; }
     ed.sel.clear(); ed.selectionChanged();
-    const sub = ed.askSelection ? await ed.askSelection(`ÇIKAR — ${from.length} katıdan çıkarılacak katıları seçin, ardından Enter (Esc: iptal)`) : null;
-    if (!sub) { ed.app.message('ÇIKAR iptal edildi'); return; }
-    ed.app.message('ÇIKAR — hesaplanıyor…');
+    const sub = ed.askSelection ? await ed.askSelection(t('ÇIKAR — {n} katıdan çıkarılacak katıları seçin, ardından Enter (Esc: iptal)', { n: from.length })) : null;
+    if (!sub) { ed.app.message(t('ÇIKAR iptal edildi')); return; }
+    ed.app.message(t('ÇIKAR — hesaplanıyor…'));
     r = await solidBooleanCommand(doc, 'subtract', from, [...sub]);
   } else {
-    ed.app.message(`${OP_TR[kind]} — hesaplanıyor…`);
+    ed.app.message(t('{kind} — hesaplanıyor…', { kind: OP_TR[kind] }));
     r = await solidBooleanCommand(doc, kind, sel);
   }
   report(ed, r);
@@ -540,8 +541,8 @@ export function wrapRegionActions() {
     if (H?.openDlg && H.h) {
       const { h } = H;
       H.openDlg((fEl, resolve, close) => {
-        fEl.append(h('h3', {}, 'Kütle özellikleri (katı)'), h('pre', { style: 'white-space:pre-wrap;user-select:text;max-height:60vh;overflow:auto' }, text),
-          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, 'Kapat')));
+        fEl.append(h('h3', {}, t('Kütle özellikleri (katı)')), h('pre', { style: 'white-space:pre-wrap;user-select:text;max-height:60vh;overflow:auto' }, text),
+          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
       });
     } else ed.app.message(text.split('\n').slice(0, 2).join(' · '));
   });

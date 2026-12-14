@@ -8,10 +8,11 @@ import {
   viewDir, targetInfo, basisFromMatrix, cubeLayout, hitTest, interpDir, easeInOut, animDuration, dragOrbit, compassDir,
   nearestTarget, homePose, viewCubeTheme, faceFill, isDarkRgb, COMPASS,
 } from '../viewcube.js';
+import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- tercihler (kullanıcı başına, tarayıcıda)
 const PREF_KEY = 'voltcad.viewcube';
-const SIZES = { S: { px: 96, name: 'Küçük' }, M: { px: 120, name: 'Orta' }, L: { px: 150, name: 'Büyük' } };
+const SIZES = { S: { px: 96, name: t('Küçük') }, M: { px: 120, name: t('Orta') }, L: { px: 150, name: t('Büyük') } };
 const prefs = (() => {
   const def = { on: true, compass: true, size: 'M' };
   try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (p && typeof p === 'object') return { ...def, ...p, size: SIZES[p.size] ? p.size : 'M' }; } catch { /* yok say */ }
@@ -23,8 +24,8 @@ const applyPrefs = () => { for (const i of instances) i.applyPrefs(); };
 /** Oturum boyunca çizim adına göre kullanıcı ana görünümü ("Geçerli görünümü ana görünüm yap") */
 const homes = new Map();
 
-const FROM = { K: 'Kuzeyden', D: 'Doğudan', G: 'Güneyden', B: 'Batıdan' };
-const DEFAULT_TIP = 'Görünüm küpü — yüz, kenar veya köşeye tıklayın; sürükleyerek döndürün; sağ tık: seçenekler';
+const FROM = { K: t('Kuzeyden'), D: t('Doğudan'), G: t('Güneyden'), B: t('Batıdan') };
+const DEFAULT_TIP = t('Görünüm küpü — yüz, kenar veya köşeye tıklayın; sürükleyerek döndürün; sağ tık: seçenekler');
 const ICON_HOME = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.5 8 2.5l6 5M3.8 6.3V13.5h3v-4h2.4v4h3V6.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const ICON_MENU = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -65,12 +66,12 @@ registerView3DAddon((v) => {
     for (const c of kids) if (c != null) e.append(c);
     return e;
   };
-  const canvas = el('canvas', { role: 'img', 'aria-label': 'Görünüm küpü', title: DEFAULT_TIP });
+  const canvas = el('canvas', { role: 'img', 'aria-label': t('Görünüm küpü'), title: DEFAULT_TIP });
   const ctx = canvas.getContext('2d');
   // fare tıklaması odağı almaz: sonraki Enter (AutoCAD "son komutu yinele") düğmeyi yeniden tetiklemesin
   const noFocus = (e) => e.preventDefault();
-  const homeBtn = el('button', { class: 'vc-btn vc-home', type: 'button', title: 'Ana görünüm', 'aria-label': 'Ana görünüm', html: ICON_HOME, onmousedown: noFocus, onclick: () => home() });
-  const moreBtn = el('button', { class: 'vc-btn vc-more', type: 'button', title: 'Görünüm küpü seçenekleri', 'aria-label': 'Görünüm küpü seçenekleri', html: ICON_MENU, onmousedown: noFocus, onclick: (e) => { e.stopPropagation(); toggleMenu(); } });
+  const homeBtn = el('button', { class: 'vc-btn vc-home', type: 'button', title: t('Ana görünüm'), 'aria-label': t('Ana görünüm'), html: ICON_HOME, onmousedown: noFocus, onclick: () => home() });
+  const moreBtn = el('button', { class: 'vc-btn vc-more', type: 'button', title: t('Görünüm küpü seçenekleri'), 'aria-label': t('Görünüm küpü seçenekleri'), html: ICON_MENU, onmousedown: noFocus, onclick: (e) => { e.stopPropagation(); toggleMenu(); } });
   const root = el('div', { class: 'vc-root' }, canvas, homeBtn, moreBtn);
   // küp düğmelerindeki Enter/Boşluk yalnız düğmeyi tetikler: genel klavye işleyicisine (main.js: editor.enter(),
   // boşlukla kaydırma) ulaşmaz, gizli 2B çizimde son komut yinelenmez
@@ -87,16 +88,16 @@ registerView3DAddon((v) => {
   const tgt = () => v.controls.target;
   const curDist = () => v.camera.position.distanceTo(tgt());
   const curDir = () => {
-    const p = v.camera.position, t = tgt(), d = [p.x - t.x, p.y - t.y, p.z - t.z], l = Math.hypot(...d);
+    const p = v.camera.position, tt = tgt(), d = [p.x - tt.x, p.y - tt.y, p.z - tt.z], l = Math.hypot(...d);
     return l > 0 ? d.map((c) => c / l) : [0, 0, 1];
   };
   const visH = () => (v.isOrtho ? v.orthoH / Math.max(1e-12, v.ortho.zoom) : curDist() * 2 * Math.tan((v.persp.fov * Math.PI) / 360));
   /** Kamerayı yerleştir: dir (birim), isteğe bağlı target [x,y,z], dist, zoom (yalnız dik izdüşüm) */
   function setPose({ dir, target, dist, zoom }) {
-    const t = tgt();
+    const tt = tgt();
     const d = dist ?? curDist();
-    if (target) t.set(target[0], target[1], target[2]);
-    v.camera.position.set(t.x + dir[0] * d, t.y + dir[1] * d, t.z + dir[2] * d);
+    if (target) tt.set(target[0], target[1], target[2]);
+    v.camera.position.set(tt.x + dir[0] * d, tt.y + dir[1] * d, tt.z + dir[2] * d);
     if (zoom != null && v.isOrtho) { v.ortho.zoom = zoom; v.ortho.updateProjectionMatrix(); }
     if (!v.controls.update()) v.render(); // değişiklik varsa 'change' → render
   }
@@ -147,11 +148,11 @@ registerView3DAddon((v) => {
   }
   function setHome() {
     if (!v.doc) return;
-    const t = tgt();
-    homes.set(v.doc.name, { dir: curDir(), target: [t.x, t.y, t.z], vis: visH() });
-    flash('Ana görünüm: geçerli görünüm');
+    const tt = tgt();
+    homes.set(v.doc.name, { dir: curDir(), target: [tt.x, tt.y, tt.z], vis: visH() });
+    flash(t('Ana görünüm: geçerli görünüm'));
   }
-  function resetHome() { homes.delete(v.doc?.name); flash('Ana görünüm: GB izometrik (varsayılan)'); }
+  function resetHome() { homes.delete(v.doc?.name); flash(t('Ana görünüm: GB izometrik (varsayılan)')); }
   const flash = (msg) => { try { getHost()?.toast?.(msg); } catch { /* yok say */ } };
 
   // ---- çizim
@@ -225,7 +226,7 @@ registerView3DAddon((v) => {
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const tipOf = (hit) => {
     if (!hit) return DEFAULT_TIP;
-    if (hit.type === 'compass') { const c = COMPASS.find((q) => q.letter === hit.letter); return `${FROM[c.letter]} bak (${c.letter}) — yükseklik açısı korunur`; }
+    if (hit.type === 'compass') { const c = COMPASS.find((q) => q.letter === hit.letter); return t('{v} bak ({letter}) — yükseklik açısı korunur', { v: FROM[c.letter], letter: c.letter }); }
     return targetInfo(hit.key).title;
   };
   const sameHit = (a, b) => (a?.type === b?.type && a?.key === b?.key && a?.letter === b?.letter);
@@ -289,18 +290,18 @@ registerView3DAddon((v) => {
       el('span', { class: 'vc-chk' }, checked ? '✓' : ''), label);
     const hasHome = homes.has(v.doc?.name);
     const m = el('div', { class: 'vc-menu', role: 'menu' },
-      item('Ana görünüme git', home),
-      item('Geçerli görünümü ana görünüm yap', setHome),
-      item('Ana görünümü sıfırla (GB izometrik)', resetHome, { disabled: !hasHome }),
+      item(t('Ana görünüme git'), home),
+      item(t('Geçerli görünümü ana görünüm yap'), setHome),
+      item(t('Ana görünümü sıfırla (GB izometrik)'), resetHome, { disabled: !hasHome }),
       el('hr'),
-      item('Perspektif izdüşüm', () => v.setProjection(false), { checked: !v.isOrtho }),
-      item('Dik (paralel) izdüşüm', () => v.setProjection(true), { checked: v.isOrtho }),
+      item(t('Perspektif izdüşüm'), () => v.setProjection(false), { checked: !v.isOrtho }),
+      item(t('Dik (paralel) izdüşüm'), () => v.setProjection(true), { checked: v.isOrtho }),
       el('hr'),
-      item('Pusulayı göster', () => { prefs.compass = !prefs.compass; savePrefs(); applyPrefs(); }, { checked: prefs.compass }),
-      el('div', { class: 'vc-sub' }, 'Boyut'),
+      item(t('Pusulayı göster'), () => { prefs.compass = !prefs.compass; savePrefs(); applyPrefs(); }, { checked: prefs.compass }),
+      el('div', { class: 'vc-sub' }, t('Boyut')),
       ...Object.entries(SIZES).map(([k, s]) => item(s.name, () => { prefs.size = k; savePrefs(); applyPrefs(); }, { checked: prefs.size === k })),
       el('hr'),
-      item('Görünüm küpünü gizle (NAVVCUBE ile açılır)', () => { prefs.on = false; savePrefs(); applyPrefs(); }));
+      item(t('Görünüm küpünü gizle (NAVVCUBE ile açılır)'), () => { prefs.on = false; savePrefs(); applyPrefs(); }));
     st.menuFocus = root.contains(D.activeElement) ? st.menuFocus : D.activeElement;
     root.append(m);
     st.menu = m;
@@ -338,28 +339,28 @@ const activeCube = () => [...instances].pop() || null;
 
 // ---------------------------------------------------------------- komut: NAVVCUBE
 registerCommand(['NAVVCUBE', 'VIEWCUBE', 'GORUNUMKUPU', 'GÖRÜNÜMKÜPÜ', 'GKUP'], 'navvcube');
-registerMenuItem({ label: '3B: Görünüm küpü (NAVVCUBE)', kbd: 'NAVVCUBE', run: () => getHost()?.editor.run('NAVVCUBE') });
+registerMenuItem({ label: t('3B: Görünüm küpü (NAVVCUBE)'), kbd: 'NAVVCUBE', run: () => getHost()?.editor.run('NAVVCUBE') });
 
 registerTool('navvcube', (ed) => {
-  const text = () => `NAVVCUBE — Görünüm küpü ${prefs.on ? 'AÇIK' : 'KAPALI'}:  A=Aç (ON) / K=Kapat (OFF) / P=Pusula: ${prefs.compass ? 'Açık' : 'Kapalı'}`
-    + ` / B=Boyut: ${SIZES[prefs.size].name} / H=Ana görünüm / G=Geçerli görünümü ana görünüm yap`;
+  const text = () => t('NAVVCUBE — Görünüm küpü {v}:  A=Aç (ON) / K=Kapat (OFF) / P=Pusula: {v1}', { v: prefs.on ? t('AÇIK') : t('KAPALI'), v1: prefs.compass ? t('Açık') : t('Kapalı') })
+    + t(' / B=Boyut: {v} / H=Ana görünüm / G=Geçerli görünümü ana görünüm yap', { v: SIZES[prefs.size].name });
   const set = (fn, msg) => { fn(); savePrefs(); applyPrefs(); ed.finishTool(msg()); };
   const withViewer = async (fn) => {
     ed.finishTool();
     // 3B zaten açıksa yeniden kurulmaz: toggle3D → build() kamerayı GB izometriğe sıfırlar (G geçerli görünümü kaybederdi)
     if (!ed.app.in3D) await ed.app.toggle3D?.(true);
     const c = activeCube();
-    if (c) fn(c); else ed.app.message('3B görünüm açılamadı', true);
+    if (c) fn(c); else ed.app.message(t('3B görünüm açılamadı'), true);
   };
   return {
     prompt: text(),
     onValue(s) {
       const u = s.trim().toLocaleUpperCase('tr-TR');
-      if (['A', 'AÇ', 'AC', 'ON', 'AÇIK'].includes(u)) { set(() => { prefs.on = true; }, () => 'Görünüm küpü açık (3B görünümün sağ üst köşesi)'); return true; }
-      if (['K', 'KAPAT', 'OFF', 'KAPALI'].includes(u)) { set(() => { prefs.on = false; }, () => 'Görünüm küpü kapalı — NAVVCUBE → A ile yeniden açılır'); return true; }
-      if (u === 'P' || u === 'PUSULA') { set(() => { prefs.compass = !prefs.compass; }, () => `Görünüm küpü pusulası ${prefs.compass ? 'açık' : 'kapalı'}`); return true; }
+      if (['A', 'AÇ', 'AC', 'ON', 'AÇIK'].includes(u)) { set(() => { prefs.on = true; }, () => t('Görünüm küpü açık (3B görünümün sağ üst köşesi)')); return true; }
+      if (['K', 'KAPAT', 'OFF', 'KAPALI'].includes(u)) { set(() => { prefs.on = false; }, () => t('Görünüm küpü kapalı — NAVVCUBE → A ile yeniden açılır')); return true; }
+      if (u === 'P' || u === 'PUSULA') { set(() => { prefs.compass = !prefs.compass; }, () => t('Görünüm küpü pusulası {v}', { v: prefs.compass ? t('açık') : t('kapalı') })); return true; }
       const sz = { KÜÇÜK: 'S', KUCUK: 'S', ORTA: 'M', BÜYÜK: 'L', BUYUK: 'L', B1: 'S', B2: 'M', B3: 'L' }[u.replace(/\s+/g, '')];
-      if (u === 'B' || sz) { set(() => { prefs.size = sz || { S: 'M', M: 'L', L: 'S' }[prefs.size]; }, () => `Görünüm küpü boyutu: ${SIZES[prefs.size].name} (${SIZES[prefs.size].px} px)`); return true; }
+      if (u === 'B' || sz) { set(() => { prefs.size = sz || { S: 'M', M: 'L', L: 'S' }[prefs.size]; }, () => t('Görünüm küpü boyutu: {v} ({v1} px)', { v: SIZES[prefs.size].name, v1: SIZES[prefs.size].px })); return true; }
       if (u === 'H' || u === 'HOME') { withViewer((c) => c.home()); return true; }
       if (u === 'G') { withViewer((c) => c.setHome()); return true; }
       return false;

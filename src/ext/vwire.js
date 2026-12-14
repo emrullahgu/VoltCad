@@ -25,6 +25,7 @@ import {
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
+import { t, tn, tOut, numLocale } from '../i18n.js';
 
 const KEY = 'vwire';
 let fallback = null;
@@ -98,19 +99,19 @@ function resultsFor(ctx) {
 
 // ---------------- rapor kaynağı, kural paketi, DXF alanı (DOM'suz) ----------------
 registerReportSource('wirelist', {
-  label: 'İmalat tel listesi (sanal kablolama)',
+  get label() { return tOut('İmalat tel listesi (sanal kablolama)'); },
   fields: WIRELIST_FIELDS,
   rows: (ctx) => resultsFor(ctx).flatMap((x) => wireListRows(x.R, { panel: x.pn.name })),
-  note: 'Yönlendirilmiş tel yok: pano yerleşimi (PANOYERLESIM) ve şema bağlantıları (tel katmanları) gerekir — SANALKABLO.',
+  get note() { return tOut('Yönlendirilmiş tel yok: pano yerleşimi (PANOYERLESIM) ve şema bağlantıları (tel katmanları) gerekir — SANALKABLO.'); },
 });
 
 try {
   registerPack({
-    id: 'vwire', name: 'Sanal kablolama (tel güzergâhı)', version: '1', source: 'cabinet',
-    desc: 'Kanala ulaşamayan uçlar (TEL.YOL), ikiden çok tel alan uçlar (TEL.UC) ve pano yerleşiminde olmayan şema cihazları (TEL.YERSIZ)',
+    id: 'vwire', name: t('Sanal kablolama (tel güzergâhı)'), version: '1', source: 'cabinet',
+    desc: t('Kanala ulaşamayan uçlar (TEL.YOL), ikiden çok tel alan uçlar (TEL.UC) ve pano yerleşiminde olmayan şema cihazları (TEL.YERSIZ)'),
     rules: Object.values(CODES).map((C) => ({
       code: C.code, scope: 'project', severity: C.severity, title: C.title, clause: C === CODES.UC ? REFS.ferrule : REFS.route, fix: C.fix, fixCmd: C.fixCmd,
-      check: (t, ctx) => {
+      check: (tt, ctx) => {
         const P = getHost()?.project?.();
         if (!P?.ext?.[KEY]?.panels || !Object.keys(P.ext[KEY].panels).length) return null; // SANALKABLO hiç çalıştırılmadı
         const list = resultsFor(ctx).flatMap((x) => x.R.findings.filter((f) => f.code === C.code).map((f) => ({ message: `${x.pn.name}: ${f.message}`, severity: f.severity, key: `${x.pn.name}|${f.key || ''}`, data: f.data })));
@@ -121,7 +122,7 @@ try {
 } catch (err) { console.warn('Sanal kablolama kural paketi kaydedilemedi', err); }
 
 registerXdataField({
-  key: XKEY, label: 'Sanal tel kaplaması',
+  key: XKEY, label: t('Sanal tel kaplaması'),
   get: (e) => (isOverlay(e) ? JSON.stringify({ panel: String(e._vwire.panel).slice(0, 80), key: String(e._vwire.key).slice(0, 200), no: String(e._vwire.no || '').slice(0, 40), len: +e._vwire.len || 0 }) : ''),
   set: (e, v) => {
     try {
@@ -166,12 +167,12 @@ export function drawOverlay(doc, pn, R, A, at = null) {
     ...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })),
     ...ents.map((e) => ({ id: newId(), before: null, after: e })),
   ];
-  if (changes.length) doc.commit(`Sanal tel kaplaması: ${pn.name}`, changes);
+  if (changes.length) doc.commit(t('Sanal tel kaplaması: {name}', { name: pn.name }), changes);
   return { added: ents.length, removed: old.length, origin };
 }
 export function clearOverlay(doc, pn) {
   const ids = overlayIds(doc, pn.name);
-  if (ids.length) doc.deleteIds(`Sanal tel kaplaması silindi: ${pn.name}`, ids);
+  if (ids.length) doc.deleteIds(t('Sanal tel kaplaması silindi: {name}', { name: pn.name }), ids);
   return ids.length;
 }
 
@@ -190,13 +191,13 @@ export async function exportWireList(kind, panel = null, H = getHost()) {
   const rep = wireListReport(reportCtx(H), panel);
   const nm = `${baseName(H)}_tel-listesi${panel ? '_' + String(panel).replace(/[^\w.-]+/g, '_') : ''}`;
   if (kind === 'xlsx') {
-    const bytes = reportsXlsx([rep], { title: 'İmalat tel listesi' });
-    await H.saveBlob(`${nm}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: 'Excel çalışma kitabı', extensions: ['xlsx'] }]);
+    const bytes = reportsXlsx([rep], { title: tOut('İmalat tel listesi') });
+    await H.saveBlob(`${nm}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
   } else {
     const bytes = await reportPdf(rep);
     await H.saveBlob(`${nm}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   }
-  H.toast?.(`Tel listesi (${kind.toUpperCase()}): ${rep.rows.length} tel, ${rep.pageCount} sayfa`);
+  H.toast?.(t('Tel listesi ({kind}): {n} tel, {pageCount} sayfa', { kind: kind.toUpperCase(), n: rep.rows.length, pageCount: rep.pageCount }));
   return rep;
 }
 
@@ -205,20 +206,20 @@ registerCommand(['VIRTUALWIRE', 'SANALKABLO', 'SKABLO'], 'vwire');
 registerCommand(['WIRELIST', 'TELLISTESI', 'TELLİSTESİ', 'TLISTE'], 'vwireList');
 registerAction('vwire', () => guard(openDialog, 'SANALKABLO'));
 registerAction('vwireList', () => guard(listDialog, 'TELLISTESI'));
-registerMenuItem({ label: 'Sanal kablolama (pano tel güzergâhı) — SANALKABLO', kbd: 'SANALKABLO', run: () => getHost().editor.run('vwire') });
-registerMenuItem({ label: 'İmalat tel listesi (XLSX / PDF) — TELLISTESI', kbd: 'TELLISTESI', run: () => getHost().editor.run('vwireList') });
+registerMenuItem({ label: t('Sanal kablolama (pano tel güzergâhı) — SANALKABLO'), kbd: 'SANALKABLO', run: () => getHost().editor.run('vwire') });
+registerMenuItem({ label: t('İmalat tel listesi (XLSX / PDF) — TELLISTESI'), kbd: 'TELLISTESI', run: () => getHost().editor.run('vwireList') });
 
 function guard(fn, name) {
   const H = getHost();
   return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`${name}: ${err.message}`, true); });
 }
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 
 let pendingPlace = null;
 async function openDialog() {
   const H = getHost(), { h } = H;
-  if (!panelList().length) { H.toast('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun', true); return; }
+  if (!panelList().length) { H.toast(t('Önce bir pano oluşturun (Pano sekmesi) ve PANOYERLESIM ile yerleşimi kurun'), true); return; }
   const dlg = globalThis.document?.getElementById?.('dlg');
   dlg?.classList.add('wide');
   let action = null;
@@ -235,70 +236,70 @@ async function openDialog() {
         const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
         const numIn = (k, title) => h('input', { type: 'number', step: 'any', min: '0', value: String(s[k]), 'data-k': k, title, onchange: (e) => { st.settings = normalizeSettings({ ...s, [k]: e.target.value }); persist(); build(); } });
         const sel = (k, opts) => h('select', { 'data-k': k, onchange: (e) => { st.settings = normalizeSettings({ ...s, [k]: e.target.value }); persist(); build(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(s[k]) === v }, l)));
-        add('Pano', h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
-        add('Giriş/çıkış payı (mm)', numIn('entry', 'Uçtan kanala her girişte / kanaldan çıkışta eklenen pay'));
-        add('Kıvrım payı (mm)', numIn('bend', 'Her yön değişiminde eklenen düzeltme'));
-        add('Kanal geçişi payı (mm)', numIn('transition', 'Kanaldan kanala her geçişte'));
-        add('Uç bağlantı payı (mm)', numIn('endReserve', 'Her uçta soyma / halka / yeniden bağlama payı'));
-        add('En büyük erişim (mm)', numIn('maxReach', 'Uçtan kanal kenarına en büyük mesafe; aşılırsa TEL.YOL'));
-        add('Ray kenarı köprüsü ≤ (mm)', numIn('jumperMax', 'Aynı rayda aynı yüzdeki uçlar arası kanalsız köprü teli (0: kapalı)'));
-        add('Boy yuvarlama (mm)', numIn('roundTo', '0: yuvarlama yok'));
-        add('Derinlik (2,5B)', sel('zMode', [['2.5d', 'Uç yüksekliği ↔ kanal ortası eklenir'], ['2d', 'Yalnız plan uzunluğu']]));
-        add('Güç kesiti (mm²)', numIn('powerCs', 'Şemada kesit yoksa ve devre kesiti bilinmiyorsa'));
-        add('Kumanda kesiti (mm²)', numIn('controlCs'));
-        add('AC kumanda rengi', sel('controlColor', [['RD', 'Kırmızı (RD)'], ['OG', 'Turuncu (OG)'], ['BN', 'Kahverengi (BN)'], ['GY', 'Gri (GY)'], ['WH', 'Beyaz (WH)']]));
-        add('İletken', sel('conductor', [['esnek', 'Esnek (sınıf 5) — yüksüklü'], ['tek', 'Tek telli (sınıf 1/2) — yüksüksüz']]));
-        add('Pabuç kesitinden (mm²)', numIn('lugFrom'));
-        add('Konum süzgeci (+)', h('input', { value: s.location, 'data-k': 'location', placeholder: 'boş: tüm şema', onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
+        add(t('Pano'), h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
+        add(t('Giriş/çıkış payı (mm)'), numIn('entry', t('Uçtan kanala her girişte / kanaldan çıkışta eklenen pay')));
+        add(t('Kıvrım payı (mm)'), numIn('bend', t('Her yön değişiminde eklenen düzeltme')));
+        add(t('Kanal geçişi payı (mm)'), numIn('transition', t('Kanaldan kanala her geçişte')));
+        add(t('Uç bağlantı payı (mm)'), numIn('endReserve', t('Her uçta soyma / halka / yeniden bağlama payı')));
+        add(t('En büyük erişim (mm)'), numIn('maxReach', t('Uçtan kanal kenarına en büyük mesafe; aşılırsa TEL.YOL')));
+        add(t('Ray kenarı köprüsü ≤ (mm)'), numIn('jumperMax', t('Aynı rayda aynı yüzdeki uçlar arası kanalsız köprü teli (0: kapalı)')));
+        add(t('Boy yuvarlama (mm)'), numIn('roundTo', t('0: yuvarlama yok')));
+        add(t('Derinlik (2,5B)'), sel('zMode', [['2.5d', t('Uç yüksekliği ↔ kanal ortası eklenir')], ['2d', t('Yalnız plan uzunluğu')]]));
+        add(t('Güç kesiti (mm²)'), numIn('powerCs', t('Şemada kesit yoksa ve devre kesiti bilinmiyorsa')));
+        add(t('Kumanda kesiti (mm²)'), numIn('controlCs'));
+        add(t('AC kumanda rengi'), sel('controlColor', [['RD', t('Kırmızı (RD)')], ['OG', t('Turuncu (OG)')], ['BN', t('Kahverengi (BN)')], ['GY', t('Gri (GY)')], ['WH', t('Beyaz (WH)')]]));
+        add(t('İletken'), sel('conductor', [['esnek', t('Esnek (sınıf 5) — yüksüklü')], ['tek', t('Tek telli (sınıf 1/2) — yüksüksüz')]]));
+        add(t('Pabuç kesitinden (mm²)'), numIn('lugFrom'));
+        add(t('Konum süzgeci (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
         let C;
-        try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, `Hesap yapılamadı: ${err.message}`)); C = null; }
+        try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
         if (C) {
           const { R } = C;
-          for (const t of summaryText(R)) res.append(h('div', {}, t));
-          if (!C.conns.length) res.append(h('p', { class: 'note' }, 'Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).'));
+          for (const tt of summaryText(R)) res.append(h('div', {}, tt));
+          if (!C.conns.length) res.append(h('p', { class: 'note' }, t('Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).')));
           if (R.findings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
             for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:#c98a00' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
-            if (R.findings.length > 40) ul.append(h('li', {}, `… ${R.findings.length - 40} bulgu daha`));
+            if (R.findings.length > 40) ul.append(h('li', {}, tn('… {n} bulgu daha', R.findings.length - 40)));
             res.append(ul);
           }
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-          tb.append(h('tr', {}, ...['Tel no', 'Kaynak', 'Hedef', 'Boy mm', 'Kesit', 'Renk', 'Uç (K / H)', 'Güzergâh'].map((t) => h('th', {}, t))));
+          tb.append(h('tr', {}, ...[t('Tel no'), t('Kaynak'), t('Hedef'), t('Boy mm'), t('Kesit'), t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
           for (const w of R.wires.slice(0, 300)) {
             tb.append(h('tr', {}, h('td', {}, w.no || ''), h('td', {}, w.from.ref), h('td', {}, w.to.ref), h('td', { style: 'text-align:right' }, fmt(w.length, 1)),
               h('td', {}, fmt(w.cs, 2)), h('td', { title: colorName(w.color) }, w.color), h('td', {}, `${w.from.ferrule.end} / ${w.to.ferrule.end}`),
-              h('td', {}, w.kind === 'ray' ? 'ray kenarı' : w.ducts.join('→'))));
+              h('td', {}, w.kind === 'ray' ? t('ray kenarı') : w.ducts.join('→'))));
           }
           if (R.wires.length) res.append(tb);
-          if (R.wires.length > 300) res.append(h('p', { class: 'note' }, `İlk 300 tel gösterildi (${R.wires.length}); tamamı tel listesinde.`));
+          if (R.wires.length > 300) res.append(h('p', { class: 'note' }, t('İlk 300 tel gösterildi ({n}); tamamı tel listesinde.', { n: R.wires.length })));
         }
         const md = modelDoc();
         const hasFront = !!frontInsertOf(md, pn.name);
         const nOv = overlayIds(md, pn.name).length;
         body.replaceChildren(g, res,
           h('div', { class: 'actions', style: 'justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:8px' },
-            h('button', { class: 'btn small', type: 'button', title: hasFront ? 'Ön görünüş INSERT\'inin üstüne' : 'Ön görünüş yok: muhafaza sol alt köşesini gösterin', onclick: () => finish({ kind: 'draw', pn, front: hasFront }) }, hasFront ? 'Kaplamayı çiz / yenile' : 'Kaplamayı çiz (nokta göster)'),
-            h('button', { class: 'btn small', type: 'button', disabled: !nOv, onclick: () => finish({ kind: 'clear', pn }) }, `Kaplamayı sil (${nOv})`),
-            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('xlsx', pn.name), 'TELLISTESI') }, 'Tel listesi XLSX'),
-            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('pdf', pn.name), 'TELLISTESI') }, 'Tel listesi PDF')),
-          h('p', { class: 'note' }, `Tel boyu = plan yolu (kanal orta çizgisi, Dijkstra) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan (mech.terminals), yoksa ${REFS.pins} kuralından. Renk: ${REFS.color}. Yüksük: ${REFS.ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.`));
+            h('button', { class: 'btn small', type: 'button', title: hasFront ? t('Ön görünüş INSERT\'inin üstüne') : t('Ön görünüş yok: muhafaza sol alt köşesini gösterin'), onclick: () => finish({ kind: 'draw', pn, front: hasFront }) }, hasFront ? t('Kaplamayı çiz / yenile') : t('Kaplamayı çiz (nokta göster)')),
+            h('button', { class: 'btn small', type: 'button', disabled: !nOv, onclick: () => finish({ kind: 'clear', pn }) }, t('Kaplamayı sil ({nOv})', { nOv })),
+            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('xlsx', pn.name), 'TELLISTESI') }, t('Tel listesi XLSX')),
+            h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('pdf', pn.name), 'TELLISTESI') }, t('Tel listesi PDF'))),
+          h('p', { class: 'note' }, t('Tel boyu = plan yolu (kanal orta çizgisi, Dijkstra) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan (mech.terminals), yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.', { pins: REFS.pins, color: REFS.color, ferrule: REFS.ferrule })));
       };
       build();
-      f.append(h('h2', {}, 'Sanal kablolama — pano tel güzergâhı ve tel boyları'), body,
-        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, 'Kapat')));
+      f.append(h('h2', {}, t('Sanal kablolama — pano tel güzergâhı ve tel boyları')), body,
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
     });
   } finally { dlg?.classList.remove('wide'); }
   if (!action) return;
   const md = modelDoc();
-  if (action.kind === 'clear') { const n = clearOverlay(md, action.pn); getHost().renderLayers?.(); H.toast(`${n} kaplama çizgisi silindi`); return; }
+  if (action.kind === 'clear') { const n = clearOverlay(md, action.pn); getHost().renderLayers?.(); H.toast(tn('{n} kaplama çizgisi silindi', n)); return; }
   if (action.kind === 'draw') {
-    if (H.app?.inLayout) { H.app.message?.('Sanal tel kaplaması paftada çizilemez — Model sekmesine geçin', true); return; }
-    if (!drawingOpen()) { H.toast('Önce bir çizim açın ya da "Boş çizim" oluşturun', true); return; }
+    if (H.app?.inLayout) { H.app.message?.(t('Sanal tel kaplaması paftada çizilemez — Model sekmesine geçin'), true); return; }
+    if (!drawingOpen()) { H.toast(t('Önce bir çizim açın ya da "Boş çizim" oluşturun'), true); return; }
     if (action.front) {
       const C = computeFor(action.pn, md);
       const r = drawOverlay(md, action.pn, C.R, C.A);
       getHost().renderLayers?.();
-      H.toast(`Sanal tel kaplaması: ${r?.added ?? 0} tel (${r?.removed ?? 0} eski çizgi kaldırıldı)`);
+      H.toast(t('Sanal tel kaplaması: {added} tel ({removed} eski çizgi kaldırıldı)', { added: r?.added ?? 0, removed: r?.removed ?? 0 }));
     } else { pendingPlace = action.pn; H.editor.run('vwireplace'); }
   }
 }
@@ -308,15 +309,15 @@ registerTool('vwireplace', (ed) => {
   const C = pn ? computeFor(pn, modelDoc()) : null;
   const k = kOf();
   return {
-    prompt: 'SANALKABLO — Ön görünüşün (muhafaza sol alt köşesi) çizimdeki noktasını gösterin (Esc: iptal)',
+    prompt: t('SANALKABLO — Ön görünüşün (muhafaza sol alt köşesi) çizimdeki noktasını gösterin (Esc: iptal)'),
     onPoint(p) {
       pendingPlace = null;
-      if (!pn || !C) { ed.finishTool('Pano yok'); return; }
+      if (!pn || !C) { ed.finishTool(t('Pano yok')); return; }
       const r = drawOverlay(ed.doc, pn, C.R, C.A, [p[0], p[1]]);
       getHost()?.renderLayers?.();
-      ed.finishTool(`Sanal tel kaplaması: ${r?.added ?? 0} tel çizildi (${pn.name})`);
+      ed.finishTool(t('Sanal tel kaplaması: {added} tel çizildi ({name})', { added: r?.added ?? 0, name: pn.name }));
     },
-    finish() { pendingPlace = null; ed.finishTool('Sanal tel kaplaması iptal edildi'); },
+    finish() { pendingPlace = null; ed.finishTool(t('Sanal tel kaplaması iptal edildi')); },
     preview(ctx, rr, c) {
       if (!C) return;
       const P = C.A.layout.plate;
@@ -330,15 +331,15 @@ async function listDialog() {
   const panels = activePanels();
   let choice = null;
   await H.openDlg((f, resolve, close) => {
-    const selP = h('select', { 'data-k': 'panel' }, h('option', { value: '' }, `Tüm panolar (${panels.length})`), ...panelList().map((p) => h('option', { value: p.name }, p.name)));
+    const selP = h('select', { 'data-k': 'panel' }, h('option', { value: '' }, t('Tüm panolar ({n})', { n: panels.length })), ...panelList().map((p) => h('option', { value: p.name }, p.name)));
     const go = (kind) => { choice = { kind, panel: selP.value || null }; resolve(true); close(); };
-    f.append(h('h2', {}, 'İmalat tel listesi'),
-      h('div', { class: 'prop-grid' }, h('label', {}, 'Pano'), selP),
-      h('p', { class: 'note' }, 'Tel boyu, kesit, renk, yüksük ve uç tipi sanal kablolamadan (SANALKABLO) gelir. RAPORLAR penceresinde "wirelist" kaynaklı .vform şablonlarıyla da kullanılabilir.'),
+    f.append(h('h2', {}, t('İmalat tel listesi')),
+      h('div', { class: 'prop-grid' }, h('label', {}, t('Pano')), selP),
+      h('p', { class: 'note' }, t('Tel boyu, kesit, renk, yüksük ve uç tipi sanal kablolamadan (SANALKABLO) gelir. RAPORLAR penceresinde "wirelist" kaynaklı .vform şablonlarıyla da kullanılabilir.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => go('xlsx') }, 'XLSX'),
         h('button', { class: 'btn', type: 'button', onclick: () => go('pdf') }, 'PDF'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(false); close(); } }, 'Kapat')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(false); close(); } }, t('Kapat'))));
   });
   if (choice) await exportWireList(choice.kind, choice.panel, H);
 }
