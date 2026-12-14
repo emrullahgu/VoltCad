@@ -1,0 +1,9 @@
+{
+  "schema": "voltcad.store-catalog/1",
+  "catalogVersion": 7,
+  "generatedAt": "2026-12-14T09:00:00Z",
+  "expires": "2027-01-14T09:00:00Z",
+  "publishers": [
+    {
+      "id": "tr.ornek",
+      "nam
