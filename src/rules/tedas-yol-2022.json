@@ -1,0 +1,33 @@
+{
+  "_aciklama": "TEDAŞ yol aydınlatması profili için VoltCAD ŞABLONU (src/road/classes.js okur). Kaynak: TEDAŞ Genel Müdürlüğü, aydınlatma tesisleri usul ve esasları (Ağustos 2022), md. 7–11, 15 ve Ek-1. Belge metni ve çizelgeleri AKTARILMAMIŞTIR. Dağıtım kararı açıktır (docs/arastirma/2026-12-13-dalga-4-plani.md §6 K-Y2): bu nedenle Çizelge 2 yol türü satırları boş, Ek-1 ve md. 15 sınırları null bırakılmıştır. Kullanıcı kendi nüshasından girer ya da JSON olarak içe aktarır; ardından \"dogrulandi\": true yapılır. Yalnız kavşak kuralının yapısı (gelen yolların en yüksek M sınıfının eşdeğer C sınıfı) ve M→C eşdeğerliği doğrulanmamış (dogrulandi: false) olarak gelir; madde ve çizelge numaraları doğrulanmalıdır.",
+  "sema": "voltcad-tedas-yol",
+  "surum": 1,
+  "etiket": "TEDAŞ yol aydınlatması profili 2022 (şablon, doğrulanmamış)",
+  "kaynak": "TEDAŞ Usul ve Esaslar (Ağustos 2022) md. 7–11, 15, Ek-1 — madde numaraları doğrulanmalı",
+  "dogrulandi": false,
+  "standart_baskisi": "2015",
+  "cizelge2": {
+    "kaynak_madde": "TEDAŞ 2022 Çizelge 2 (yol türü → aydınlatma sınıfı) — doğrulanmalı",
+    "satir_bicimi": { "id": "benzersiz kimlik", "ad": "yol türü adı (nüshadaki gibi)", "sinif": "M1…M6 | C0…C5 | P1…P7 | null", "not": "isteğe bağlı" },
+    "satirlar": []
+  },
+  "kavsak": {
+    "kaynak_madde": "TEDAŞ 2022 md. 7(3), Çizelge 2 (kavşak kuralı) — doğrulanmalı",
+    "dogrulandi": false,
+    "yontem": "en_yuksek_giris",
+    "kademe_farki": 0,
+    "esdeger": { "M1": "C0", "M2": "C1", "M3": "C2", "M4": "C3", "M5": "C4", "M6": "C5" },
+    "not": "Kavşak sınıfı = gelen yollardan en yüksek (numarası en küçük) M sınıfının eşdeğer C sınıfı; kademe_farki > 0 ise o kadar üst sınıf seçilir. Eşdeğerlik ve kural metinden doğrulanmalı."
+  },
+  "ek1": {
+    "kaynak_madde": "TEDAŞ 2022 Ek-1 (direk düzeni kısıtları) — doğrulanmalı",
+    "en_kucuk_aciklik_m": null,
+    "en_buyuk_aciklik_m": null,
+    "direk_yukseklikleri_m": null,
+    "en_buyuk_aciklik_yukseklik_orani": null
+  },
+  "enerji": {
+    "kaynak_madde": "TEDAŞ 2022 md. 15 (enerji göstergesi) — doğrulanmalı",
+    "w_km_ust_sinir": null
+  }
+}
