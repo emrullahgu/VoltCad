@@ -8,7 +8,6 @@
 //   XRELOAD / XYENILE, XUNLOAD / XBOSALT, XDETACH / XAYIR, XBIND / XKAT (tümünü bağla iletişim kutusu)
 //   XCLIP / XC / XKIRP                                kırpma sınırı [ON/OFF/Delete/generate Polyline/New boundary]
 // Sistem değişkenleri: VISRETAIN (0/1), XCLIPFRAME (0/1/2), XREFTYPE (0 Ekli / 1 Bindirme).
-import { t } from '../i18n.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,

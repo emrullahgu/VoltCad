@@ -21,7 +21,7 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
-import { tOut } from '../i18n.js';
+import { tOut, t, tn, decimalSep, getOutLang, parseNum } from '../i18n.js';
 import {
   DEFAULT_EN50172, DEFAULT_TR, parseProfileJson, markVerified, validateProfile, usageOptions, requiredDuration, batterySizing, testPlan,
   sanitizeRecord, reportSources, RESULTS, isoDate, parseDate,
@@ -29,7 +29,6 @@ import {
 import { parseVform, composeBook, bookPdf } from '../reports.js';
 import { fieldEnv } from '../fields.js';
 import { ensureSymbolBlock } from '../symbols.js';
-import { t, tn, tOut, decimalSep, getOutLang, parseNum } from '../i18n.js';
 import { bulgePts } from '../geometry.js';
 import { validUid } from '../uid.js';
 

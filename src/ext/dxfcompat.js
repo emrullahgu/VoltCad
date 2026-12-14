@@ -1,9 +1,8 @@
 // DXF uyumluluğu: VOLTCAD XDATA, yerel ARC_DIMENSION, tablo → anonim blok + INSERT (mantık: src/dxfcompat.js).
 // Komutlar: XDLIST / XVERI (seçili nesnelerin DXF verisi), DXFUYUM (çizim geneli özet; Araçlar menüsünde de var).
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, getHost, registry } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
-import { t, tn } from '../i18n.js';
 
 for (const fn of dxfWriters) registerDxfWriter(fn);
 registerDxfFinalizer(dxfFinalize);
