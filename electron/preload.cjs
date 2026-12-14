@@ -29,13 +29,12 @@ contextBridge.exposeInMainWorld('desktop', {
   // arayüz dili: ana süreç diyalog / menü metinlerini bu dilde gösterir (electron/i18n.cjs)
   setLang: (code) => ipcRenderer.send('i18n:set', String(code || '')),
   // ad alanlı köprü (Dalga 4): electron/ipc/<ns>.cjs modüllerine tek kanal. Ana süreç yalnız kayıtlı ad alanını,
-  // yöntemi ve şemaya uyan yükü kabul eder (electron/ipc/_hub.cjs). Hata → Error (code alanıyla).
+  // yöntemi ve şemaya uyan yükü kabul eder (electron/ipc/_hub.cjs). Hata → {name:'IpcError', code, message} ile ret
+  // (contextBridge Error nesnesinin ek alanlarını taşımaz; düz nesne code alanıyla eksiksiz geçer).
   call: async (ns, method, payload) => {
     const r = await ipcRenderer.invoke('vc:call', String(ns), String(method), payload === undefined ? null : payload);
     if (r && r.ok) return r.value;
-    const err = new Error((r && r.error) || 'IPC');
-    err.code = (r && r.code) || 'ERROR';
-    throw err;
+    throw { name: 'IpcError', code: String((r && r.code) || 'ERROR'), message: String((r && r.error) || 'IPC') };
   },
   // ana süreç olayı (ns + olay adı); dönen işlev aboneliği bırakır
   on: (ns, event, cb) => {

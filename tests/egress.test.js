@@ -396,6 +396,49 @@ test('ana süreç fetch: izin listesi dışı ve izin dışı yönlendirme redde
   eg._reset();
 });
 
+test('ana süreç net.request: her yönlendirme ayrı denetlenir, çerez yok, gövde iletilir', async () => {
+  const { EventEmitter } = await import('node:events');
+  eg._reset();
+  eg.setAllow(['https://a.com']);
+  const made = [];
+  // sahte Electron net.request: rota tablosuna göre 'redirect' / 'response' olayları
+  const routes = { 'https://a.com/r': [302, 'https://a.com/ok'], 'https://a.com/x': [307, 'https://evil.com/'], 'https://a.com/ok': [200, 'tamam'] };
+  const net = {
+    request(opts) {
+      const r = new EventEmitter();
+      const rec = { opts, headers: {}, body: [], aborted: false, url: opts.url };
+      made.push(rec);
+      r.setHeader = (k, v) => { rec.headers[k] = v; };
+      r.write = (b) => rec.body.push(Buffer.from(b));
+      r.abort = () => { rec.aborted = true; };
+      const step = () => {
+        if (rec.aborted) return;
+        const [st, v] = routes[rec.url];
+        if (st >= 300) { r.emit('redirect', st, 'GET', v, {}); return; }
+        const res = new EventEmitter();
+        res.statusCode = st; res.headers = { 'content-type': ['text/plain'] };
+        r.emit('response', res);
+        res.emit('data', Buffer.from(v)); res.emit('end');
+      };
+      r.followRedirect = () => { rec.url = routes[rec.url][1]; setImmediate(step); };
+      r.end = () => setImmediate(step);
+      return r;
+    },
+  };
+  const ok = await eg.doRequest(net, { url: 'https://a.com/r', method: 'POST', body: Buffer.from('gövde'), headers: { 'content-type': 'text/plain' } });
+  assert.equal(ok.status, 200); assert.equal(ok.url, 'https://a.com/ok'); assert.equal(Buffer.from(ok.body).toString(), 'tamam'); assert.equal(ok.headers['content-type'], 'text/plain');
+  assert.equal(made[0].opts.redirect, 'manual'); assert.equal(made[0].opts.useSessionCookies, false); assert.equal(made[0].opts.credentials, 'omit');
+  assert.equal(Buffer.concat(made[0].body).toString(), 'gövde'); assert.equal(made[0].headers['content-type'], 'text/plain');
+  await assert.rejects(eg.doRequest(net, { url: 'https://a.com/x', method: 'POST', body: Buffer.from('gizli') }), (e) => e.code === 'NOT_ALLOWED');
+  assert.equal(made[1].aborted, true, 'izin dışı yönlendirme izlenmez');
+  await assert.rejects(eg.doRequest(net, { url: 'https://a.com/r', redirect: 'error' }), (e) => e.code === 'REDIRECT');
+  const man = await eg.doRequest(net, { url: 'https://a.com/r', redirect: 'manual' });
+  assert.deepEqual([man.status, man.headers.location], [302, 'https://a.com/ok']);
+  await assert.rejects(eg.doRequest(net, { url: 'https://b.com/' }), (e) => e.code === 'NOT_ALLOWED');
+  assert.equal(made.length, 4, 'izin dışı adrese istek açılmaz');
+  eg._reset();
+});
+
 test('eklenti ağ vekili kapıdan geçer (src/ext/pluginhost.js tek çağrı)', () => {
   const src = fs.readFileSync(new URL('../src/ext/pluginhost.js', import.meta.url), 'utf8');
   assert.match(src, /'net\.fetch': async \(\[req\]\) => \{[\s\S]*?await egressSend\(\{ target: \{ id: `plugin:\$\{m\.id\}`/);

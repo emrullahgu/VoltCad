@@ -3,7 +3,7 @@
 //  - İzin listesi: oluşturucu (src/ext/privacy.js) rızası verilmiş hedeflerin köken desenlerini 'setAllow' ile bildirir.
 //  - webRequest filtresi (main.cjs kurar): http/https/ws/wss isteği izin listesinde değilse KESİLİR ve oluşturucuya
 //    'blocked' olayı gider (denetim kaydına düşer). app:, file:, data:, blob:, devtools: gibi yerel şemalar etkilenmez.
-//  - 'fetch': masaüstünde çıkış isteği oluşturucunun CSP'sine takılmadan ana süreçten (Electron net.fetch) yapılır;
+//  - 'fetch': masaüstünde çıkış isteği oluşturucunun CSP'sine takılmadan ana süreçten (Electron net.request) yapılır;
 //    yalnız izin listesindeki kökene, çerezsiz, yönlendirmeler tek tek denetlenerek. Rıza / önizleme / denetim kaydı
 //    oluşturucudaki kapıda (src/privacy/egress.js) yapılır; bu katman ikinci savunma hattıdır.
 //  - CSP: index.html <meta> ve app:// başlığı CSP_POLICY ile aynıdır (tests/egress.test.js denetler).
@@ -148,6 +148,47 @@ async function doFetch(net, req) {
   throw Object.assign(new Error(t('Çok fazla yönlendirme')), { code: 'REDIRECTS' });
 }
 
+/**
+ * Electron net.request ile istek (masaüstünde asıl yol). Electron 45'te net.fetch redirect:'manual' yönlendirmede
+ * yanıt döndürmek yerine "Redirect was cancelled" ile reddeder; bu yüzden her yönlendirme 'redirect' olayında tek tek
+ * denetlenir (followRedirect yalnız izin listesindeki hedefe). Çerez gönderilmez (useSessionCookies: false, credentials: 'omit').
+ */
+function doRequest(net, req) {
+  return new Promise((resolve, reject) => {
+    let url = req.url, hops = 0, done = false, timer = null;
+    const method = req.method || 'GET';
+    const fail = (code, msg) => { if (done) return; done = true; clearTimeout(timer); try { r.abort(); } catch { /* yok */ } reject(Object.assign(new Error(msg), { code })); };
+    const ok = (v) => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
+    if (!allowedUrl(url)) { reject(Object.assign(new Error(t('Bu adres çıkış izin listesinde değil: {origin}', { origin: (parseUrl(url) || {}).origin || String(url).slice(0, 80) })), { code: 'NOT_ALLOWED' })); return; }
+    const r = net.request({ url, method, redirect: 'manual', credentials: 'omit', useSessionCookies: false, cache: 'no-store' });
+    for (const [k, v] of Object.entries(req.headers || {})) { try { r.setHeader(k, v); } catch (err) { fail('HEADER', String(err && err.message || err)); return; } }
+    r.on('redirect', (status, _m, redirectUrl) => {
+      if (req.redirect === 'error') return fail('REDIRECT', t('Yönlendirmeye izin verilmiyor'));
+      if (req.redirect === 'manual') { ok({ ok: false, status, url, headers: { location: String(redirectUrl) }, body: new Uint8Array(0) }); try { r.abort(); } catch { /* yok */ } return; }
+      if (++hops > MAX_REDIRECTS) return fail('REDIRECTS', t('Çok fazla yönlendirme'));
+      if (!allowedUrl(redirectUrl)) return fail('NOT_ALLOWED', t('Bu adres çıkış izin listesinde değil: {origin}', { origin: (parseUrl(redirectUrl) || {}).origin || String(redirectUrl).slice(0, 80) }));
+      url = redirectUrl;
+      r.followRedirect();
+    });
+    r.on('response', (res) => {
+      const chunks = []; let n = 0;
+      res.on('data', (c) => { n += c.length; if (n > MAX_BODY) fail('TOO_BIG', t('Yanıt çok büyük')); else chunks.push(c); });
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        const headers = {};
+        for (const k of ['content-type', 'content-length', 'etag', 'last-modified', 'cache-control']) { const v = res.headers && res.headers[k]; if (v != null) headers[k] = Array.isArray(v) ? v.join(', ') : String(v); }
+        ok({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, url, headers, body: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) });
+      });
+      res.on('error', (err) => fail('NET', String(err && err.message || err)));
+    });
+    r.on('error', (err) => fail('NET', String(err && err.message || err)));
+    timer = setTimeout(() => fail('TIMEOUT', t('Ağ isteği zaman aşımına uğradı')), TIMEOUT_MS);
+    if (timer.unref) timer.unref();
+    if (req.body != null) r.write(Buffer.from(req.body instanceof ArrayBuffer ? new Uint8Array(req.body) : req.body));
+    r.end();
+  });
+}
+
 const PATTERN = { type: 'string', maxLength: 300 };
 const SCHEMAS = {
   setAllow: { type: 'object', required: ['patterns'], props: {
@@ -171,14 +212,15 @@ module.exports = {
     ipc.handle('setAllow', SCHEMAS.setAllow, async (p) => ({ patterns: setAllow(p.patterns) }));
     ipc.handle('fetch', SCHEMAS.fetch, async (p) => {
       const net = ctx && ctx.net;
-      if (!net || typeof net.fetch !== 'function') throw new Error(t('Ağ modülü yok'));
-      return doFetch(net, { ...p, body: typeof p.body === 'string' ? Buffer.from(p.body, 'utf8') : p.body });
+      if (!net || (typeof net.request !== 'function' && typeof net.fetch !== 'function')) throw new Error(t('Ağ modülü yok'));
+      const req = { ...p, body: typeof p.body === 'string' ? Buffer.from(p.body, 'utf8') : p.body };
+      return typeof net.request === 'function' ? doRequest(net, req) : doFetch(net, req);
     });
     ipc.handle('status', SCHEMAS.status, async () => ({ patterns: allow.map((p) => p.text), blocked: blockedCount }));
   },
   // ana süreç ve testler için
   CSP_CONNECT, CSP_POLICY, SCHEMAS,
   isLoopbackHost, isPrivateHost, parseUrl, normPattern, originMatches,
-  setAllow, allowRequest, allowedUrl, installFilter, doFetch,
+  setAllow, allowRequest, allowedUrl, installFilter, doFetch, doRequest,
   _reset() { allow = []; blockedCount = 0; lastBlocked.clear(); emit = () => {}; },
 };

@@ -52,6 +52,9 @@ function queuedDlg(build) {
   const run = async () => {
     const dlg = HAS_DOM ? document.getElementById('dlg') : null;
     for (let i = 0; dlg?.open && i < 2000; i++) await new Promise((r) => setTimeout(r, 150));
+    // önceki diyaloğun 'close' olayı görev kuyruğunda bekliyor olabilir: hemen açılırsa yeni diyaloğun onclose'u onu
+    // yakalar ve yeni diyalog null ile çözülür (rıza → önizleme geçişinde gönderim kendiliğinden iptal olurdu)
+    await new Promise((r) => setTimeout(r, 40));
     return H()?.openDlg ? H().openDlg(build) : null;
   };
   const p = dlgChain.then(run, run);
@@ -265,7 +268,7 @@ registerInit(() => {
     const q = new URLSearchParams(location.search).get('file');
     if (q && /^https:\/\//i.test(q) && new URL(q).origin !== location.origin) {
       audit.append({ target: 'url-file', origin: new URL(q).origin, method: 'GET', size: 0, result: 'blocked', reason: 'csp' });
-      setTimeout(() => toast(t('Başka bir siteden çizim açma (?file=) güvenlik nedeniyle kapalı: {origin}. Dosyayı indirip açın.', { origin: new URL(q).origin }), true), 1500);
+      setTimeout(() => toast(t('Başka bir siteden çizim açma (?file=) güvenlik nedeniyle kapalı: {origin}. Dosyayı indirip açın.', { origin: new URL(q).origin }), true), 3000);
     }
   } catch { /* geçersiz adres */ }
 });

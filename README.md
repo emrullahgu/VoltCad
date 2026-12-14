@@ -213,6 +213,14 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
+## Dalga 4 modülleri
+
+Dalga 4 planı: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel veri makineden yalnız açık rızayla çıkar: rıza hedef başına verilir, varsayılanı kapalıdır, her gönderimde önizleme gösterilir ve bütün çıkışlar tek kapıdan geçer.
+
+| Modül | Belge |
+|---|---|
+| Çizim verisi çıkış kapısı (GIZLILIK): açık rıza, gönderim önizlemesi, azaltma (katman adı / metin / yazar silme, orijine taşıma), yerel denetim kaydı, daraltılmış CSP, Electron ad alanlı IPC düzeni | [privacy](docs/features/privacy.md) |
+
 ## Kurulum
 
 | Platform | Dosya | Not |

@@ -62,5 +62,6 @@
   "Bu adres çıkış izin listesinde değil: {origin}": "This address is not on the egress allow list: {origin}",
   "Yönlendirmeye izin verilmiyor": "Redirects are not allowed",
   "Çok fazla yönlendirme": "Too many redirects",
-  "Ağ modülü yok": "Network module not available"
+  "Ağ modülü yok": "Network module not available",
+  "Ağ isteği zaman aşımına uğradı": "The network request timed out"
 }
