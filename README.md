@@ -220,6 +220,11 @@ Dalga 4 planı: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve k
 | Modül | Belge |
 |---|---|
 | Çizim verisi çıkış kapısı (GIZLILIK): açık rıza, gönderim önizlemesi, azaltma (katman adı / metin / yazar silme, orijine taşıma), yerel denetim kaydı, daraltılmış CSP, Electron ad alanlı IPC düzeni | [privacy](docs/features/privacy.md) |
+Aşağıdaki modüller Dalga 4'te eklendi (plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`). "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
+
+| Modül | Belge |
+|---|---|
+| Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
 
 ## Kurulum
 
