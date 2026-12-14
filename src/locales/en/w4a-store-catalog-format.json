@@ -42,10 +42,10 @@
   "Yinelenen yayımcı: {id}": "Duplicate publisher: {id}",
   "Önek en az iki bölütlü ters alan adı olmalı (ör. tr.ornek)": "A prefix must be a reverse domain name with at least two segments (e.g. com.example)",
   "Önek {prefix} başka bir yayımcının ({publisher}) önekiyle çakışıyor": "Prefix {prefix} overlaps a prefix of another publisher ({publisher})",
-  "Ed25519 genel anahtarı base64 ve 32 bayt olmalı": "The Ed25519 public key must be base64 and 32 bytes",
+  "Ed25519 genel anahtarı kanonik base64 (dolgulu) ve 32 bayt olmalı": "The Ed25519 public key must be canonical (padded) base64 and 32 bytes",
   "Anahtar kimliği genel anahtarın SHA-256 özetiyle eşleşmiyor": "Key ID does not match the SHA-256 digest of the public key",
   "Aynı anahtar birden çok kez ya da iki yayımcıda listelenmiş": "The same key is listed more than once or under two publishers",
-  "İptal kaydı \"kimlik@sürüm\" biçiminde olmalı": "A revocation entry must have the form \"id@version\"",
+  "İptal kaydı \"kimlik@sürüm\" biçiminde olmalı (yapı üst verisi \"+…\" olmadan)": "A revocation entry must have the form \"id@version\" (without \"+…\" build metadata)",
   "Anahtar kimliği 64 haneli küçük harf onaltılık olmalı": "Key ID must be 64 lowercase hexadecimal digits",
   "Yinelenen eklenti: {id}": "Duplicate plug-in: {id}",
   "Yayımcı katalogda yok ya da geçersiz: {publisher}": "Publisher is missing from the catalog or invalid: {publisher}",
@@ -62,7 +62,7 @@
   "Yinelenen izin: {permission}": "Duplicate permission: {permission}",
   "Yinelenen ağ kökeni: {origin}": "Duplicate network origin: {origin}",
   "Aynı anahtarla iki imza": "Two signatures with the same key",
-  "İmza base64 ve 64 bayt (Ed25519) olmalı": "The signature must be base64 and 64 bytes (Ed25519)",
+  "İmza kanonik base64 (dolgulu) ve 64 bayt (Ed25519) olmalı": "The signature must be canonical (padded) base64 and 64 bytes (Ed25519)",
   "Uygulama sürümü SemVer değil: {version}": "Application version is not SemVer: {version}",
   "Eklenti API sürümü {api} bu uygulamada desteklenmiyor (desteklenen: {supported})": "Plug-in API version {api} is not supported by this application (supported: {supported})",
   "En az VoltCAD {min} gerekiyor (bu sürüm {app})": "Requires VoltCAD {min} or later (this is {app})",
@@ -81,5 +81,7 @@
   "Paketi imzalayan anahtar yayımcının ({publisher}) katalogdaki anahtarlarından biri değil": "The key that signed the package is not one of the publisher's ({publisher}) keys in the catalog",
   "Mağaza paketi yayımcı anahtarıyla imzalı olmalı": "A store package must be signed with a publisher key",
   "Paket boyutu ({got}) katalogdakinden ({want}) farklı": "Package size ({got}) differs from the catalog ({want})",
-  "Paketin SHA-256 özeti katalogla eşleşmiyor": "The package's SHA-256 digest does not match the catalog"
+  "Paketin SHA-256 özeti katalogla eşleşmiyor": "The package's SHA-256 digest does not match the catalog",
+  "Eklenti sürümü manifest kuralına uymuyor (çekirdek alan en çok 6 hane, ön sürüm en çok 32 karakter, toplam en çok {max}): {version}": "The plugin version does not meet the manifest rule (at most 6 digits per core field, a pre-release of at most 32 characters, at most {max} in total): {version}",
+  "Geçersiz sürüm aralığı: {range}": "Invalid version range: {range}"
 }

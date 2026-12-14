@@ -434,3 +434,149 @@ test('JSON Şeması: alan listeleri, zorunlu alanlar, izin adları ve biçim ad�
   assert.equal(new RegExp(s.$defs.reverseDomainId.pattern).source, P.ID_RE.source);
   for (const v of ['1.2.3-rc.1', '0.0.0', '1.2.3+b']) assert.equal(new RegExp(s.$defs.semver.pattern).test(v), S.valid(v), v);
 });
+
+// ---------------------------------------------------------------- gözden geçirme düzeltmeleri: kod ↔ manifest ↔ şema tutarlılığı
+
+const manifestFix = () => { const m = JSON.parse(readFix('ornek-sayac-imzali.manifest.json').toString('utf8')); delete m.signature; return m; };
+
+test('kimlik ve sürüm: katalogda geçen her değer plugin-host validateManifest tarafından da kabul edilir', () => {
+  assert.equal(P.validateManifest(manifestFix()).ok, true);
+  const id42 = 'a'.repeat(42);
+  const ids = ['tr.ornek', 'tr.ornek.sayac', `tr.${id42}`, `tr.ornek.${'a'.repeat(55)}`, `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(12)}`,
+    `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(13)}`, `tr.ornek.${id42}.${'b'.repeat(20)}`, 'TR.ornek', 'tek'];
+  for (const id of ids) {
+    const m = manifestFix(); m.id = id;
+    assert.equal(C.validCatalogId(id), P.validateManifest(m).ok, `${id} (${id.length})`);
+  }
+  assert.equal(C.validCatalogId(`a.${'b'.repeat(42)}.${'c'.repeat(19)}`), true); // 64
+  assert.equal(C.validCatalogId(`a.${'b'.repeat(42)}.${'c'.repeat(20)}`), false); // 65
+  const versions = ['1.0.0', '999999.999999.999999', '1000000.0.0', '0.1000000.0', '1.0.0-' + 'a'.repeat(32), '1.0.0-' + 'a'.repeat(33),
+    '1.0.0-beta.1', '1.0.0-rc-1', '999999.999999.999999-' + 'a'.repeat(26), '999999.999999.999999-' + 'a'.repeat(27), '01.0.0', '1.0.0-01', '1.0.0-a..b', '1.0.0+b'];
+  for (const v of versions) {
+    const m = manifestFix(); m.version = v;
+    const sv = S.parse(v);
+    // katalog: SemVer 2.0.0 (yapısız) VE manifest kuralı; manifest kuralı tek başına "01" gibi SemVer dışı değerleri de kabul eder
+    assert.equal(C.validPluginVersion(v), !!sv && !sv.build.length && P.validateManifest(m).ok, v);
+    if (C.validPluginVersion(v)) assert.equal(P.validateManifest(m).ok, true, v);
+  }
+});
+
+test('kimlik ve sürüm: manifest kuralının dışındaki girdi katalogda reddedilir (kurulamayacak girdi onaylanmasın)', () => {
+  const cases = [
+    [(c) => { c.plugins[0].versions[3].version = '1000000.0.0'; }, 'E_SEMVER', '$.plugins[0].versions[3].version'],
+    [(c) => { c.plugins[0].versions[2].version = '1.1.0-' + 'x'.repeat(40); }, 'E_SEMVER', '$.plugins[0].versions[2].version'],
+    [(c) => { c.plugins[0].id = `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(35)}`; }, 'E_ID', '$.plugins[0].id'],
+  ];
+  for (const [mut, code, path] of cases) {
+    const c = good(); mut(c);
+    assert.deepEqual(C.validateCatalog(c).errors.map((e) => [e.code, e.path]), [[code, path]]);
+  }
+});
+
+test('RFC 3339: 0–99 yılları 1900–1999 olarak yorumlanmaz', () => {
+  const y99 = C.parseRfc3339('0099-01-01T00:00:00Z');
+  assert.equal(new Date(y99).toISOString(), '0099-01-01T00:00:00.000Z');
+  assert.ok(y99 < C.parseRfc3339('0100-01-01T00:00:00Z'));
+  assert.equal(new Date(C.parseRfc3339('0000-02-29T23:59:59.5+01:00')).toISOString(), '0000-02-29T22:59:59.500Z');
+  assert.equal(C.parseRfc3339('0001-02-29T00:00:00Z'), null);
+  const c = good();
+  c.generatedAt = '0099-01-01T00:00:00Z';
+  c.expires = '0100-01-01T00:00:00Z';
+  assert.equal(C.validateCatalog(c).ok, true, JSON.stringify(C.validateCatalog(c).errors));
+});
+
+test('katı JSON: dizgi girdisinde boyut sınırı UTF-8 bayt olarak uygulanır', () => {
+  assert.equal(C.parseCatalogJson('"語語語"', { maxBytes: 10 }).errors[0].code, 'E_SIZE'); // 11 bayt, 5 UTF-16 birimi
+  assert.equal(C.parseCatalogJson('"語語"', { maxBytes: 8 }).ok, true);
+  assert.equal(C.parseCatalogJson('"\u{1F600}\u{1F600}"', { maxBytes: 10 }).ok, true);
+  assert.equal(C.parseCatalogJson('"\u{1F600}\u{1F600}"', { maxBytes: 9 }).errors[0].code, 'E_SIZE');
+  for (const s of ['"ğüşıöç"', '"\u{1F600}x"', '"語"', '{"a":"é"}']) {
+    for (const max of [5, 8, 10, 14]) {
+      const bytes = new TextEncoder().encode(s);
+      assert.equal(C.parseCatalogJson(s, { maxBytes: max }).ok, C.parseCatalogJson(bytes, { maxBytes: max }).ok, `${s} / ${max}`);
+    }
+  }
+});
+
+test('iptal: yapı üst verili ve 64 karakteri aşan kimlikli kayıt reddedilir; dizine normalleştirilmiş anahtar girer', () => {
+  for (const bad of ['tr.ornek.sayac@1.0.0+b', `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(20)}@1.0.0`, 'tr.ornek.sayac@v1.0.0', 'tr.ornek.sayac@1.0']) {
+    const c = good(); c.revocations.versions.push(bad);
+    assert.deepEqual(C.validateCatalog(c).errors.map((e) => [e.code, e.path]), [['E_FORMAT', '$.revocations.versions[1]']], bad);
+  }
+  const c = good(); c.revocations.versions.push('tr.ornek.sayac@1.1.0-beta.1');
+  const r = C.validateCatalog(c);
+  assert.ok(r.index.revokedVersions.has(C.versionKey('tr.ornek.sayac', '1.1.0-beta.1')));
+  const sel = C.selectCompatibleVersion(c.plugins[0], { appVersion: APP, apiVersions: [1], includePrerelease: true, revoked: r.index.revokedVersions });
+  assert.equal(sel.version.version, '1.0.0');
+});
+
+test('uyumlu sürüm: geçersiz aralık "uyumlu sürüm yok" değil TypeError verir', () => {
+  const sayac = good().plugins[0];
+  for (const bad of ['>>1', '^a', '1.2.3 - ', 7]) assert.throws(() => C.selectCompatibleVersion(sayac, { appVersion: APP, range: bad }), TypeError, String(bad));
+  assert.equal(C.selectCompatibleVersion(sayac, { appVersion: APP, apiVersions: [1], range: '^1.0.0' }).version.version, '1.0.0');
+  assert.equal(C.selectCompatibleVersion(sayac, { appVersion: APP, apiVersions: [1], range: null }).version.version, '1.0.0');
+});
+
+// Şemanın kullandığı anahtar sözcüklerin küçük bir uygulaması: kodun kabul ettiği her değeri şema da kabul etmeli
+function schemaErrors(root, schema, v, path = '$', out = []) {
+  if (schema.$ref) return schemaErrors(root, schema.$ref.split('/').slice(1).reduce((o, k) => o[k], root), v, path, out);
+  if ('const' in schema && v !== schema.const) out.push(`${path}: const`);
+  if (schema.enum && !schema.enum.includes(v)) out.push(`${path}: enum`);
+  const type = { string: typeof v === 'string', integer: Number.isInteger(v), object: v != null && typeof v === 'object' && !Array.isArray(v), array: Array.isArray(v) }[schema.type];
+  if (schema.type && !type) { out.push(`${path}: type`); return out; }
+  if (typeof v === 'string') {
+    const n = [...v].length;
+    if (schema.maxLength != null && n > schema.maxLength) out.push(`${path}: maxLength`);
+    if (schema.minLength != null && n < schema.minLength) out.push(`${path}: minLength`);
+    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(v)) out.push(`${path}: pattern`);
+  }
+  if (typeof v === 'number') {
+    if (schema.minimum != null && v < schema.minimum) out.push(`${path}: minimum`);
+    if (schema.maximum != null && v > schema.maximum) out.push(`${path}: maximum`);
+  }
+  if (Array.isArray(v)) {
+    if (schema.maxItems != null && v.length > schema.maxItems) out.push(`${path}: maxItems`);
+    if (schema.minItems != null && v.length < schema.minItems) out.push(`${path}: minItems`);
+    if (schema.uniqueItems && new Set(v.map((x) => JSON.stringify(x))).size !== v.length) out.push(`${path}: uniqueItems`);
+    if (schema.items) v.forEach((x, i) => schemaErrors(root, schema.items, x, `${path}[${i}]`, out));
+  }
+  if (type && schema.type === 'object') {
+    for (const k of schema.required || []) if (v[k] === undefined) out.push(`${path}.${k}: required`);
+    for (const [k, s] of Object.entries(schema.properties || {})) if (v[k] !== undefined) schemaErrors(root, s, v[k], `${path}.${k}`, out);
+  }
+  return out;
+}
+
+test('JSON Şeması: kodun kabul ettiği her değişken şemayı da geçer (kodlama, adres, kimlik, sürüm, iptal)', () => {
+  const s = JSON.parse(fs.readFileSync(new URL('../docs/schemas/catalog-v1.schema.json', import.meta.url), 'utf8'));
+  assert.deepEqual(schemaErrors(s, s, good()), []);
+  const pk = good().publishers[0].keys[0].publicKey;
+  const sig = good().signatures[0].sig;
+  const keyFor = (c, v) => { try { c.publishers[0].keys[0].keyid = P.sha256Hex(P.base64ToBytes(v)); } catch { /* çözülemez */ } c.publishers[0].keys[0].publicKey = v; };
+  const urlSafe = (x) => x.replace(/\+/g, '-').replace(/\//g, '_');
+  // kod şemadan bilerek daha katı olduğu yerler (yalnız kod → şema yönü denetlenir): artık bitleri sıfır olmayan base64
+  assert.match(pk, /w=$/); assert.match(sig, /w==$/);
+  const stricter = [(c) => keyFor(c, pk.replace(/w=$/, 'x=')), (c) => { c.signatures[0].sig = sig.replace(/w==$/, 'x=='); }];
+  for (const mut of stricter) { const c = good(); mut(c); assert.equal(C.validateCatalog(c).ok, false); assert.deepEqual(schemaErrors(s, s, c), []); }
+  const variants = [
+    ...[pk, pk.replace(/=+$/, ''), urlSafe(pk), ` ${pk}`, pk.slice(0, 20) + '\n' + pk.slice(20)].map((v) => (c) => keyFor(c, v)),
+    ...[sig, sig.replace(/=+$/, ''), urlSafe(sig), urlSafe(sig).replace(/=+$/, '')].map((v) => (c) => { c.signatures[0].sig = v; }),
+    ...['https://kod.ornek.invalid/x', 'HTTPS://kod.ornek.invalid/x', 'Https://kod.ornek.invalid/x', 'https://@kod.ornek.invalid/x', 'https://a@kod.ornek.invalid/x',
+      'https://kod.ornek.invalid', 'https://kod.ornek.invalid?x=1', 'https://kod.ornek.invalid/a@b', 'https:kod.ornek.invalid/x', 'https:/kod.ornek.invalid/x',
+      'https://kod.ornek.invalid:8443/x', 'http://kod.ornek.invalid/x', 'https://kod.ornek.invalid/ x'].map((v) => (c) => { c.plugins[0].source = v; }),
+    ...['tr.ornek.sayac', `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(12)}`, `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(13)}`].map((v) => (c) => { c.plugins[0].id = v; }),
+    ...['2.0.0', '999999.0.0', '1000000.0.0', '2.0.0-' + 'a'.repeat(32), '2.0.0-' + 'a'.repeat(33), '2.0.0-01', '2.0.0+b'].map((v) => (c) => { c.plugins[0].versions[3].version = v; }),
+    ...['tr.ornek.sayac@1.0.0', 'tr.ornek.sayac@1.0.0-rc.1', 'tr.ornek.sayac@1.0.0+b', 'tr.ornek.sayac@01.0.0', 'TR.ornek@1.0.0', `tr.ornek.${'a'.repeat(42)}.${'b'.repeat(20)}@1.0.0`,
+      'tr.ornek.sayac@1.0.0@2'].map((v) => (c) => { c.revocations.versions = [v]; }),
+  ];
+  let accepted = 0, rejected = 0;
+  for (const mut of variants) {
+    const c = good(); mut(c);
+    const codeOk = C.validateCatalog(c).ok;
+    const schemaErr = schemaErrors(s, s, c);
+    if (codeOk) { accepted++; assert.deepEqual(schemaErr, [], `kod kabul etti, şema reddetti: ${mut}`); } else rejected++;
+    // şemada ifade edilebilen biçim farkları iki yönde de tutarlı olmalı: şema geçerse kod da geçmeli (bu değişkenlerde)
+    if (!schemaErr.length) assert.equal(codeOk, true, `şema kabul etti, kod reddetti: ${mut}`);
+  }
+  assert.ok(accepted >= 10 && rejected >= 20, `${accepted} / ${rejected}`);
+});

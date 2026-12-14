@@ -66,11 +66,16 @@ Tam örnek: `tests/fixtures/store-catalog/gecerli-katalog.json`. Kısaltılmış
 | `generatedAt`, `expires` | evet | RFC 3339 tarih-saat, saat dilimi zorunlu. `expires` > `generatedAt`. Süre denetimini store-trust yapar. |
 | `publishers` | evet | Yayımcılar (en çok 500). |
 | `plugins` | evet | Eklentiler (en çok 5000). |
-| `revocations` | hayır | `versions`: `"kimlik@sürüm"` listesi. `keys`: iptal edilen anahtar kimlikleri. Anlamını store-trust uygular. |
+| `revocations` | hayır | `versions`: `"kimlik@sürüm"` listesi (yapı üst verisi `+…` yasak; öyle bir kayıt hiçbir sürümle eşleşmez). `keys`: iptal edilen anahtar kimlikleri. Anlamını store-trust uygular. |
 | `signatures` | hayır* | `[{keyid, sig}]`. *Yayımlanan katalogda zorunludur (`requireSignatures`). Taslakta olmayabilir. Eşiği store-trust uygular. |
 
 **Yayımcı**: `id` (ters alan adı, ör. `tr.ornek`), `name` (1–64), `prefixes` (1–8 önek; en az iki bölüt),
-`keys` (1–8; `keyid` = ham 32 baytlık Ed25519 genel anahtarının SHA-256'sı, küçük harf onaltılık), `homepage` (HTTPS).
+`keys` (1–8; `publicKey` kanonik dolgulu base64 — URL-güvenli alfabe, dolgusuz ya da boşluklu yazım reddedilir;
+`keyid` = ham 32 baytlık Ed25519 genel anahtarının SHA-256'sı, küçük harf onaltılık), `homepage` (HTTPS).
+
+Kimlikler (eklenti, yayımcı, önek) en çok **64 karakterdir** — plugin-host `validateManifest` sınırı. Katalogda geçip
+manifestte reddedilecek, yani hiç kurulamayacak girdi olmasın diye. Adres alanları küçük harfle `https://` ile başlamalı
+ve yetki bölümünde `@` içermemelidir (şemadaki `httpsUrl` deseniyle aynı). İmza `sig` de kanonik dolgulu base64'tür.
 
 **Eklenti**: `id`, `publisher`, `name` (1–64), `summary` (≤ 140), `description` (≤ 2000), `license` (SPDX ifadesi),
 `source` (herkese açık kaynak deposu, HTTPS), `homepage`, `tags` (≤ 8, `[a-z0-9-]`, ≤ 24), `versions` (1–100).
@@ -79,7 +84,7 @@ Tam örnek: `tests/fixtures/store-catalog/gecerli-katalog.json`. Kısaltılmış
 
 | Alan | Zorunlu | Anlam |
 |---|---|---|
-| `version` | evet | SemVer 2.0.0. Yapı üst verisi (`+…`) kullanılmaz. Aynı eklentide öncelikçe eşit iki sürüm olamaz. |
+| `version` | evet | SemVer 2.0.0. Yapı üst verisi (`+…`) kullanılmaz. Ayrıca plugin-host manifest kuralı: çekirdek alanlar en çok 6 hane, ön sürüm en çok 32 karakter, toplam en çok 48. Aynı eklentide öncelikçe eşit iki sürüm olamaz. |
 | `apiVersion` | evet | Eklenti API sürümü (tam sayı). Uygulamanın `SUPPORTED_API_VERSIONS` listesinde olmalı. |
 | `minAppVersion` | evet | En düşük VoltCAD sürümü, **dahil**. |
 | `maxAppVersion` | hayır | Üst sınır, **hariç** (`uygulama < maxAppVersion`). |
@@ -109,7 +114,7 @@ Metin alanlarında denetim ve yön karakteri (U+202A–202E, U+2066–2069) bulu
 | Aynı nesnede yinelenen anahtar | `E_DUPKEY` |
 | Eşsiz UTF-16 vekili (`"\ud800"`) | `E_SURROGATE` |
 | 12'den derin iç içe yapı | `E_DEPTH` |
-| 4 MiB'tan büyük metin | `E_SIZE` |
+| 4 MiB'tan büyük metin (dizgi girdisinde de UTF-8 bayt olarak sayılır) | `E_SIZE` |
 | Geçersiz UTF-8, söz dizimi hatası | `E_JSON` |
 
 Bellekte kurulmuş nesneler için de aynı sayı kuralları `validateCatalog` içinde (`checkIJson`) uygulanır. `1.5`,
@@ -157,6 +162,9 @@ SemVer §11 önceliğine göre **en yüksek** uygun sürümü döndürür. Elene
 
 Uygulama sürümü de SemVer önceliğiyle karşılaştırılır. Örneğin `0.9.0-rc.1`, `minAppVersion: "0.9.0"`
 koşulunu karşılamaz.
+
+Geçersiz `appVersion` ya da geçersiz `range` (ör. `>>1`) `TypeError` fırlatır. Çağıranın hatası kullanıcıya
+"uyumlu güncelleme yok" diye görünmesin.
 
 ### Manifest ↔ katalog girdisi
 

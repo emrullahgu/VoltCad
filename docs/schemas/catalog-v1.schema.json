@@ -15,7 +15,7 @@
     "revocations": {
       "type": "object",
       "properties": {
-        "versions": { "type": "array", "maxItems": 10000, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*@[0-9]" } },
+        "versions": { "type": "array", "maxItems": 10000, "items": { "type": "string", "maxLength": 321, "pattern": "^(?=[^@]{1,64}@)[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?){1,6}@(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$", "description": "\"kimlik@sürüm\"; yapı üst verisi (+…) yok." } },
         "keys": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/hex64" } }
       }
     },
@@ -52,10 +52,11 @@
       "maxLength": 256,
       "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
     },
-    "semverNoBuild": {
+    "pluginVersion": {
       "type": "string",
-      "maxLength": 256,
-      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$"
+      "maxLength": 48,
+      "description": "SemVer 2.0.0 (yapı üst verisi yok) VE plugin-host manifest kuralı: çekirdek alan en çok 6 hane, ön sürüm en çok 32 karakter.",
+      "pattern": "^(?=(?:0|[1-9]\\d{0,5})\\.(?:0|[1-9]\\d{0,5})\\.(?:0|[1-9]\\d{0,5})(?:-[0-9A-Za-z.-]{1,32})?$)(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$"
     },
     "text64": { "type": "string", "minLength": 1, "maxLength": 64 },
     "permission": { "enum": ["read-drawing", "modify-drawing", "network", "files", "ui-panels", "commands"] },
@@ -102,7 +103,7 @@
       "type": "object",
       "required": ["version", "apiVersion", "minAppVersion", "published", "url", "size", "sha256", "permissions"],
       "properties": {
-        "version": { "$ref": "#/$defs/semverNoBuild" },
+        "version": { "$ref": "#/$defs/pluginVersion" },
         "apiVersion": { "$ref": "#/$defs/positiveInt" },
         "minAppVersion": { "$ref": "#/$defs/semver", "description": "Dahil." },
         "maxAppVersion": { "$ref": "#/$defs/semver", "description": "Hariç (appVersion < maxAppVersion)." },

@@ -11,7 +11,7 @@
 //   * indirilen paketin manifesti ile katalog girdisinin karşılaştırılması (kimlik, sürüm, izinler, ağ kökenleri, imzalayan).
 // İmza doğrulaması, eşik, süre ve geri sarma denetimi store-trust'ın (src/store/trust.js), indirme store-client'ın işidir.
 // Bu modül ağ erişimi yapmaz.
-import { canonicalJson, sha256Hex, base64ToBytes, validateManifest, packageHash, ID_RE, PERMISSIONS, PERMISSION_NAMES,
+import { canonicalJson, sha256Hex, base64ToBytes, bytesToBase64, validateManifest, packageHash, ID_RE, PERMISSIONS, PERMISSION_NAMES,
   SUPPORTED_API_VERSIONS, LIMITS as PLUGIN_LIMITS, normOrigin } from '../plugin-host.js';
 import * as semver from './semver.js';
 import { t } from '../i18n.js';
@@ -45,6 +45,44 @@ const HEX64_RE = /^[0-9a-f]{64}$/;
 const TAG_RE = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/;
 const BAD_TEXT_RE = /[\u0000-\u001f\u007f‪-‮⁦-⁩]/;
 const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+/** Kanonik (dolgulu, standart alfabeli) base64: 32 baytlık Ed25519 genel anahtarı ve 64 baytlık imza — şemadaki desenlerle aynı */
+const PUBKEY_B64_RE = /^[A-Za-z0-9+/]{43}=$/;
+const SIG_B64_RE = /^[A-Za-z0-9+/]{86}==$/;
+/** HTTPS adresinin metin biçimi (şemadaki "httpsUrl" deseniyle aynı; URL ayrıştırmasına EK olarak uygulanır) */
+const HTTPS_URL_RE = /^https:\/\/[^\s@/]+(\/\S*)?$/;
+
+/** Kimliklerin (eklenti, yayımcı, önek) en çok uzunluğu — plugin-host validateManifest "id" sınırı ve şemadaki maxLength */
+export const ID_MAX_LENGTH = 64;
+/** Ters alan adı kimliği: plugin-host ID_RE + uzunluk sınırı (katalogda geçip manifestte reddedilen kimlik olmasın) */
+export const validCatalogId = (s) => typeof s === 'string' && s.length <= ID_MAX_LENGTH && ID_RE.test(s);
+
+/** Eklenti sürümünün en çok uzunluğu — plugin-host validateManifest "version" sınırı */
+export const PLUGIN_VERSION_MAX_LENGTH = 48;
+/** plugin-host manifest sürüm deseni: çekirdek alan en çok 6 hane, ön sürüm en çok 32 karakter [0-9A-Za-z.-] */
+const MANIFEST_SEMVER_RE = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(?:-[0-9A-Za-z.-]{1,32})?$/;
+/**
+ * Katalogdaki eklenti sürümü hem SemVer 2.0.0 (yapı üst verisi olmadan) hem de plugin-host manifest kuralına uymalı;
+ * aksi hâlde girdi doğrulanır ama eşleşen manifest checkManifestAgainstEntry'de her seferinde E_MANIFEST ile reddedilirdi.
+ */
+export function validPluginVersion(v) {
+  if (typeof v !== 'string' || v.length > PLUGIN_VERSION_MAX_LENGTH || !MANIFEST_SEMVER_RE.test(v)) return false;
+  const sv = semver.parse(v);
+  return !!sv && sv.build.length === 0;
+}
+
+/** Bir JS dizgisinin UTF-8 bayt uzunluğu; limit aşılınca erken durur (limit + 1 döner) */
+function utf8Length(s, limit = Infinity) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) { n += 4; i++; }
+    else n += 3; // BMP ya da eşsiz vekil (TextEncoder U+FFFD = 3 bayt yazar)
+    if (n > limit) return limit + 1;
+  }
+  return n;
+}
 
 function issue(code, path, message) { return Object.freeze({ code, path, message }); }
 
@@ -69,7 +107,8 @@ export function parseCatalogJson(input, { maxBytes = CATALOG_LIMITS.textBytes, m
     }
   } catch { return fail(new JsonError('E_JSON', t('Katalog geçerli UTF-8 değil'), 0)); }
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  if (text.length > maxBytes) return fail(new JsonError('E_SIZE', t('Katalog çok büyük (en çok {max} bayt)', { max: maxBytes }), 0));
+  // dizgi girdisinde de sınır UTF-8 BAYT olarak uygulanır (UTF-16 birimi değil: 4 M CJK karakteri ≈ 12 MB)
+  if (typeof input === 'string' && utf8Length(text, maxBytes) > maxBytes) return fail(new JsonError('E_SIZE', t('Katalog çok büyük (en çok {max} bayt)', { max: maxBytes }), 0));
   try {
     const p = { s: text, i: 0, maxDepth };
     ws(p);
@@ -224,7 +263,11 @@ export function parseRfc3339(s) {
   }
   if (se === 60 && (((h * 60 + mi - off) % 1440) + 1440) % 1440 !== 1439) return null; // artık saniye yalnız UTC 23:59'da
   const frac = m[7] ? Math.floor(Number('0' + m[7]) * 1000) : 0;
-  return Date.UTC(Y, Mo - 1, D, h, mi, Math.min(se, 59), frac) - off * 60000;
+  // Date.UTC 0–99 yıllarını 1900–1999'a eşler; setUTCFullYear eşlemez
+  const d = new Date(0);
+  d.setUTCFullYear(Y, Mo - 1, D);
+  d.setUTCHours(h, mi, Math.min(se, 59), frac);
+  return d.getTime() - off * 60000;
 }
 
 // ---------------------------------------------------------------- SPDX lisans ifadesi
@@ -319,7 +362,7 @@ export function catalogKeyId(publicKeyB64) {
 }
 
 function httpsUrl(s) {
-  if (typeof s !== 'string' || !s || s.length > CATALOG_LIMITS.urlLength || /\s/.test(s)) return null;
+  if (typeof s !== 'string' || !s || s.length > CATALOG_LIMITS.urlLength || !HTTPS_URL_RE.test(s)) return null;
   let u;
   try { u = new URL(s); } catch { return null; }
   if (u.protocol !== 'https:' || u.username || u.password || !u.hostname) return null;
@@ -397,14 +440,14 @@ export function validateCatalog(cat, { requireSignatures = false } = {}) {
       unknown(pb, CATALOG_FIELDS.publisher, path);
       if (!required(pb, CATALOG_FIELDS.publisherRequired, path)) return;
       let good = true;
-      if (typeof pb.id !== 'string' || !ID_RE.test(pb.id)) { E('E_ID', `${path}.id`, t('Yayımcı kimliği ters alan adı biçiminde olmalı (ör. tr.ornek)')); good = false; }
+      if (!validCatalogId(pb.id)) { E('E_ID', `${path}.id`, t('Yayımcı kimliği ters alan adı biçiminde olmalı (ör. tr.ornek)')); good = false; }
       else if (publishers.has(pb.id)) { E('E_DUP', `${path}.id`, t('Yinelenen yayımcı: {id}', { id: pb.id })); good = false; }
       good = text(pb.name, `${path}.name`, 64) && good;
       if (pb.homepage !== undefined) good = url(pb.homepage, `${path}.homepage`) && good;
       if (arr(pb.prefixes, `${path}.prefixes`, CATALOG_LIMITS.prefixesPerPublisher, 1)) {
         pb.prefixes.forEach((pf, j) => {
           const pp = `${path}.prefixes[${j}]`;
-          if (typeof pf !== 'string' || !ID_RE.test(pf)) { E('E_PREFIX', pp, t('Önek en az iki bölütlü ters alan adı olmalı (ör. tr.ornek)')); good = false; return; }
+          if (!validCatalogId(pf)) { E('E_PREFIX', pp, t('Önek en az iki bölütlü ters alan adı olmalı (ör. tr.ornek)')); good = false; return; }
           const clash = prefixOwner.find((o) => idMatchesPrefix(pf, o.prefix) || idMatchesPrefix(o.prefix, pf));
           if (clash && clash.publisher !== pb.id) { E('E_PREFIX', pp, t('Önek {prefix} başka bir yayımcının ({publisher}) önekiyle çakışıyor', { prefix: pf, publisher: clash.publisher })); good = false; return; }
           prefixOwner.push({ prefix: pf, publisher: pb.id });
@@ -416,7 +459,7 @@ export function validateCatalog(cat, { requireSignatures = false } = {}) {
           if (!isObj(k)) { E('E_TYPE', kp, t('{path}: nesne olmalı', { path: kp })); good = false; return; }
           unknown(k, CATALOG_FIELDS.key, kp);
           let kid = null;
-          try { kid = catalogKeyId(k.publicKey); } catch { E('E_KEY', `${kp}.publicKey`, t('Ed25519 genel anahtarı base64 ve 32 bayt olmalı')); good = false; return; }
+          try { if (typeof k.publicKey !== 'string' || !PUBKEY_B64_RE.test(k.publicKey) || bytesToBase64(base64ToBytes(k.publicKey)) !== k.publicKey) throw 0; kid = catalogKeyId(k.publicKey); } catch { E('E_KEY', `${kp}.publicKey`, t('Ed25519 genel anahtarı kanonik base64 (dolgulu) ve 32 bayt olmalı')); good = false; return; }
           if (k.keyid !== kid) { E('E_KEY', `${kp}.keyid`, t('Anahtar kimliği genel anahtarın SHA-256 özetiyle eşleşmiyor')); good = false; return; }
           if (keyOwner.has(kid)) { E('E_KEY', kp, t('Aynı anahtar birden çok kez ya da iki yayımcıda listelenmiş')); good = false; return; }
           keyOwner.set(kid, pb.id);
@@ -436,8 +479,10 @@ export function validateCatalog(cat, { requireSignatures = false } = {}) {
       if (rv.versions !== undefined && arr(rv.versions, '$.revocations.versions', CATALOG_LIMITS.revokedVersions)) {
         rv.versions.forEach((s, j) => {
           const m = typeof s === 'string' ? /^([^@]+)@(.+)$/.exec(s) : null;
-          if (!m || !ID_RE.test(m[1]) || !semver.valid(m[2])) E('E_FORMAT', `$.revocations.versions[${j}]`, t('İptal kaydı "kimlik@sürüm" biçiminde olmalı'));
-          else revokedVersions.add(s);
+          // yapı üst verisi (+…) yasak: katalog sürümleri onu taşımaz, "x@1.0.0+b" iptali hiçbir sürümle eşleşmez, sessizce etkisiz kalırdı
+          const sv = m && validCatalogId(m[1]) ? semver.parse(m[2]) : null;
+          if (!sv || sv.build.length) E('E_FORMAT', `$.revocations.versions[${j}]`, t('İptal kaydı "kimlik@sürüm" biçiminde olmalı (yapı üst verisi "+…" olmadan)'));
+          else revokedVersions.add(versionKey(m[1], sv.version));
         });
       }
       if (rv.keys !== undefined && arr(rv.keys, '$.revocations.keys', CATALOG_LIMITS.revokedKeys)) {
@@ -455,7 +500,7 @@ export function validateCatalog(cat, { requireSignatures = false } = {}) {
       unknown(pl, CATALOG_FIELDS.plugin, path);
       if (!required(pl, CATALOG_FIELDS.pluginRequired, path)) return;
       const before = errors.length;
-      if (typeof pl.id !== 'string' || !ID_RE.test(pl.id)) E('E_ID', `${path}.id`, t('"id" ters alan adı biçiminde olmalı (ör. tr.ornek.sayac; küçük harf, rakam, tire)'));
+      if (!validCatalogId(pl.id)) E('E_ID', `${path}.id`, t('"id" ters alan adı biçiminde olmalı (ör. tr.ornek.sayac; küçük harf, rakam, tire)'));
       else if (plugins.has(pl.id)) E('E_DUP', `${path}.id`, t('Yinelenen eklenti: {id}', { id: pl.id }));
       const pub = typeof pl.publisher === 'string' ? publishers.get(pl.publisher) : undefined;
       if (!pub) E('E_PUBLISHER', `${path}.publisher`, t('Yayımcı katalogda yok ya da geçersiz: {publisher}', { publisher: JSON.stringify(pl.publisher) }));
@@ -492,6 +537,7 @@ export function validateCatalog(cat, { requireSignatures = false } = {}) {
     const sv = semver.parse(ve.version);
     if (!sv) E('E_SEMVER', `${path}.version`, t('{path}: SemVer 2.0.0 sürümü olmalı (ör. 1.2.0)', { path: `${path}.version` }));
     else if (sv.build.length) E('E_SEMVER', `${path}.version`, t('Katalog sürümlerinde yapı üst verisi (+…) kullanılmaz: {version}', { version: ve.version }));
+    else if (!validPluginVersion(ve.version)) E('E_SEMVER', `${path}.version`, t('Eklenti sürümü manifest kuralına uymuyor (çekirdek alan en çok 6 hane, ön sürüm en çok 32 karakter, toplam en çok {max}): {version}', { max: PLUGIN_VERSION_MAX_LENGTH, version: ve.version }));
     else if (seen.some((v) => semver.eq(v, sv))) E('E_DUP', `${path}.version`, t('Yinelenen sürüm: {version}', { version: ve.version }));
     else seen.push(sv);
     if (!Number.isSafeInteger(ve.apiVersion) || ve.apiVersion < 1) E('E_API', `${path}.apiVersion`, t('"apiVersion" 1 ya da daha büyük tam sayı olmalı'));
@@ -546,8 +592,8 @@ export function validateCatalog(cat, { requireSignatures = false } = {}) {
         else if (seen.has(s.keyid)) E('E_DUP', `${path}.keyid`, t('Aynı anahtarla iki imza'));
         else seen.add(s.keyid);
         let sig = null;
-        try { sig = typeof s.sig === 'string' ? base64ToBytes(s.sig) : null; } catch { sig = null; }
-        if (!sig || sig.length !== 64) E('E_FORMAT', `${path}.sig`, t('İmza base64 ve 64 bayt (Ed25519) olmalı'));
+        try { sig = typeof s.sig === 'string' && SIG_B64_RE.test(s.sig) && bytesToBase64(base64ToBytes(s.sig)) === s.sig ? base64ToBytes(s.sig) : null; } catch { sig = null; }
+        if (!sig || sig.length !== 64) E('E_FORMAT', `${path}.sig`, t('İmza kanonik base64 (dolgulu) ve 64 bayt (Ed25519) olmalı'));
       });
     }
   } else if (requireSignatures) E('E_REQUIRED', '$.signatures', t('"{field}" zorunlu', { field: 'signatures' }));
@@ -588,16 +634,22 @@ export function checkVersionCompat(ve, { appVersion, apiVersions = SUPPORTED_API
 /**
  * Bir eklentinin bu uygulamaya uyumlu EN YÜKSEK sürümü (SemVer §11 önceliğiyle).
  * Dönüş: { version: sürüm girdisi | null, rejected: [{version, reasons}] } — rejected, kullanıcıya "neden kurulamıyor" göstermek için.
- * Seçenekler checkVersionCompat ile aynı; ek olarak range (ör. "^1.2.0": yalnız bu aralıktaki güncellemeler).
+ * Seçenekler checkVersionCompat ile aynı; ek olarak range (ör. "^1.2.0": yalnız bu aralıktaki güncellemeler; geçersizse TypeError).
  */
 export function selectCompatibleVersion(plugin, opts = {}) {
   const { range = null } = opts;
+  // hatalı aralık çağıranın hatasıdır: "uyumlu güncelleme yok" gibi görünmesin (geçersiz appVersion gibi TypeError)
+  let rangeObj = null;
+  if (range != null) {
+    rangeObj = semver.parseRange(range, { includePrerelease: !!opts.includePrerelease });
+    if (!rangeObj) throw new TypeError(t('Geçersiz sürüm aralığı: {range}', { range: JSON.stringify(range) }));
+  }
   let best = null;
   const rejected = [];
   for (const ve of plugin?.versions || []) {
     if (!semver.valid(ve?.version)) continue;
     const r = checkVersionCompat(ve, { ...opts, pluginId: plugin.id, revoked: opts.revoked ?? null });
-    if (range != null && !semver.satisfies(ve.version, range, { includePrerelease: !!opts.includePrerelease })) r.reasons.push(Object.freeze({ code: 'range', message: t('İstenen aralığın ({range}) dışında', { range }) }));
+    if (rangeObj && !semver.satisfies(ve.version, rangeObj, { includePrerelease: !!opts.includePrerelease })) r.reasons.push(Object.freeze({ code: 'range', message: t('İstenen aralığın ({range}) dışında', { range }) }));
     if (r.reasons.length) { rejected.push({ version: ve.version, reasons: r.reasons }); continue; }
     if (!best || semver.gt(ve.version, best.version)) best = ve;
   }
