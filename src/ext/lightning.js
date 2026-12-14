@@ -770,7 +770,7 @@ registerReportSection((D, ctx = {}) => {
       + (r.pass != null ? `; mevcut d = ${f(r.dist, 3)} m — ${r.pass ? 'uygun' : 'UYGUN DEĞİL'}` : ''), 8.5, { gap: 1, color: r.pass === false ? BADC : null });
   }
   // uygunsuzluklar (plan, kesit, ağ, iniş, ayırma — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
-  for (const x of lpsFindings(st, r, { f })) reportFinding(ctx, x);
+  for (const x of lpsFindings(st, r, { f, report: true })) reportFinding(ctx, x);
   const b = lpsBoq(H.modelDoc || H.doc, { toM: toM(), defaultL: st.Hb });
   if (b.rows.length) D.table([{ t: 'Metraj kalemi', w: 60 }, { t: 'Miktar', w: 15, align: 'right' }, { t: 'Birim', w: 10 }, { t: 'Not', w: 15 }], b.rows.map((x) => [x.item, f(x.qty, 1), x.unit, x.note || '']), { pt: 7.5 });
   D.para('Kabuller: tüm uçlar düz çatı referans düzleminde; yükseklikler bu düzlemden. ' + LIMITS, 7.6, { color: '0.3 0.3 0.35' });

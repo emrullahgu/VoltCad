@@ -9,6 +9,7 @@ import { coordinate, LAYER as PROT_LAYER } from '../mvprot.js';
 import { separationDistance, kcSimple, KM_TABLE } from '../lightning.js';
 import { findingId, registerPack, getPack } from '../rules.js';
 import { CALC_CODES, harmFindings, protFindings, lpsFindings } from './calcfind.js';
+import { t } from '../i18n.js';
 
 /** Bir bulgunun çizimde gösterilecek en çok nesne sayısı (yer imi / yakınlaşma) */
 const MAX_ENTS = 2000;
@@ -71,7 +72,7 @@ export function protCtxFindings(ctx) {
   const st0 = projExt(ctx, 'mvprot');
   if (st0 && Array.isArray(st0.devices) && st0.devices.length) {
     let coord = null;
-    try { coord = coordinate(clone(st0)); } catch (err) { out = [{ code: 'PROT.INPUT', severity: 'unchecked', message: `Koruma koordinasyonu hesaplanamadı: ${err?.message || err}`, key: 'calc' }]; }
+    try { coord = coordinate(clone(st0)); } catch (err) { out = [{ code: 'PROT.INPUT', severity: 'unchecked', message: t('Koruma koordinasyonu hesaplanamadı: {v1}', { v1: err?.message || err }), key: 'calc' }]; }
     const ents = layerRefs(ctx, [PROT_LAYER]);
     out = (coord ? protFindings(coord) : out).map((x) => finish(x, ents));
   }
@@ -100,18 +101,18 @@ const rulesOf = (prefix, compute) => Object.entries(CALC_CODES).filter(([c]) => 
 }));
 
 export const HARM_PACK = {
-  id: 'harm', name: 'Harmonik analizi', version: '1', source: 'pq',
-  desc: 'HARMONIK hesabının bulguları: IEEE 519-2022 TDD / THDv / bireysel sınırlar, paralel rezonans, IEEE C57.110 trafo yükü',
+  id: 'harm', name: t('Harmonik analizi'), version: '1', source: 'pq',
+  desc: t('HARMONIK hesabının bulguları: IEEE 519-2022 TDD / THDv / bireysel sınırlar, paralel rezonans, IEEE C57.110 trafo yükü'),
   rules: rulesOf('HARM.', harmCtxFindings),
 };
 export const PROT_PACK = {
-  id: 'prot', name: 'OG/AG koruma koordinasyonu', version: '1', source: 'tcc',
-  desc: 'KORUMA çalışmasının bulguları: CTI, trafo mıknatıslanma ve ısıl dayanım noktaları (IEC 60255-151, IEC 60076-5)',
+  id: 'prot', name: t('OG/AG koruma koordinasyonu'), version: '1', source: 'tcc',
+  desc: t('KORUMA çalışmasının bulguları: CTI, trafo mıknatıslanma ve ısıl dayanım noktaları (IEC 60255-151, IEC 60076-5)'),
   rules: rulesOf('PROT.', protCtxFindings),
 };
 export const LPS_PACK = {
-  id: 'lps', name: 'Yıldırımdan korunma', version: '1', source: 'lps',
-  desc: 'YK analizlerinin bulguları: yuvarlanan küre (plan / kesit), ağ, iniş iletkenleri, ayırma mesafesi (IEC 62305-3)',
+  id: 'lps', name: t('Yıldırımdan korunma'), version: '1', source: 'lps',
+  desc: t('YK analizlerinin bulguları: yuvarlanan küre (plan / kesit), ağ, iniş iletkenleri, ayırma mesafesi (IEC 62305-3)'),
   rules: rulesOf('LPS.', lpsCtxFindings),
 };
 export const CALC_PACKS = [HARM_PACK, PROT_PACK, LPS_PACK];

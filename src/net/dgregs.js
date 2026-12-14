@@ -19,23 +19,24 @@
 //     scRatio         kullanıcı tanımlı oran S"k,min / ΣSr en küçük değeri [-]
 //     skShare         ΣSr / S"k,min üst sınırı [%]
 import TR_REGS from '../../data/regs/tr-lisanssiz.json' with { type: 'json' };
+import { t } from '../i18n.js';
 
 export const REG_FORMAT = 'voltcad-regs';
 export const REG_KINDS = {
-  singlePhaseMax: 'Tek faz evirici gücü',
-  lvMaxPower: 'AG bağlantı gücü (gerilim seviyesi eşiği)',
-  trafoShare: 'Trafo payı',
-  voltageRise: 'Gerilim yükselmesi',
-  busUmax: 'Bara gerilimi üst sınırı',
-  busUmin: 'Bara gerilimi alt sınırı',
-  reverseTrafo: 'Ters güçte trafo yüklenmesi',
-  exportLimit: 'İhracat (şebekeye verilen güç) sınırı',
-  scRatio: 'Bağlanabilirlik oranı (kullanıcı tanımlı)',
-  skShare: 'Kurulu güç / S"k,min payı',
+  singlePhaseMax: t('Tek faz evirici gücü'),
+  lvMaxPower: t('AG bağlantı gücü (gerilim seviyesi eşiği)'),
+  trafoShare: t('Trafo payı'),
+  voltageRise: t('Gerilim yükselmesi'),
+  busUmax: t('Bara gerilimi üst sınırı'),
+  busUmin: t('Bara gerilimi alt sınırı'),
+  reverseTrafo: t('Ters güçte trafo yüklenmesi'),
+  exportLimit: t('İhracat (şebekeye verilen güç) sınırı'),
+  scRatio: t('Bağlanabilirlik oranı (kullanıcı tanımlı)'),
+  skShare: t('Kurulu güç / S"k,min payı'),
 };
 export const REG_SEVERITIES = ['error', 'warning', 'info'];
 export const DURUM_TR = {
-  'kullanici-dogrulamali': 'kullanıcı doğrulamalı', 'muhendislik-varsayimi': 'mühendislik varsayımı', 'kullanici-tanimli': 'kullanıcı tanımlı', ornek: 'örnek', dogrulandi: 'kullanıcı doğruladı',
+  'kullanici-dogrulamali': t('kullanıcı doğrulamalı'), 'muhendislik-varsayimi': t('mühendislik varsayımı'), 'kullanici-tanimli': t('kullanıcı tanımlı'), ornek: t('örnek'), dogrulandi: t('kullanıcı doğruladı'),
 };
 const LIMIT = { checks: 100, text: 400 };
 const str = (v, n = LIMIT.text) => (v == null ? '' : String(v).trim().slice(0, n));
@@ -48,9 +49,9 @@ const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null :
 export function normalizeRegs(raw) {
   const errors = [];
   const o = raw && typeof raw === 'object' ? raw : {};
-  if (o.format && o.format !== REG_FORMAT) errors.push(`Biçim "${o.format}" tanınmadı (beklenen ${REG_FORMAT})`);
+  if (o.format && o.format !== REG_FORMAT) errors.push(t('Biçim "{format}" tanınmadı (beklenen {REG_FORMAT})', { format: o.format, REG_FORMAT }));
   const set = {
-    format: REG_FORMAT, version: 1, id: str(o.id, 60) || 'kullanici', name: str(o.name, 200) || 'Kullanıcı kural kümesi',
+    format: REG_FORMAT, version: 1, id: str(o.id, 60) || 'kullanici', name: str(o.name, 200) || t('Kullanıcı kural kümesi'),
     status: str(o.status, 60) || 'kullanici-dogrulamali', verify: o.verify !== false, date: str(o.date, 30), verifiedAt: str(o.verifiedAt, 30) || null,
     sources: [], notes: [], checks: [],
   };
@@ -58,11 +59,11 @@ export function normalizeRegs(raw) {
   for (const n of Array.isArray(o.notes) ? o.notes.slice(0, 20) : []) if (str(n)) set.notes.push(str(n));
   const seen = new Set();
   for (const c of Array.isArray(o.checks) ? o.checks : []) {
-    if (set.checks.length >= LIMIT.checks) { errors.push(`En çok ${LIMIT.checks} denetim okunur`); break; }
+    if (set.checks.length >= LIMIT.checks) { errors.push(t('En çok {checks} denetim okunur', { checks: LIMIT.checks })); break; }
     if (!c || typeof c !== 'object') continue;
     const id = str(c.id, 60);
-    if (!id || seen.has(id)) { errors.push(`Denetim kimliği boş ya da yinelenen: "${id}"`); continue; }
-    if (!REG_KINDS[c.kind]) { errors.push(`${id}: bilinmeyen denetim türü "${c.kind}"`); continue; }
+    if (!id || seen.has(id)) { errors.push(t('Denetim kimliği boş ya da yinelenen: "{id}"', { id })); continue; }
+    if (!REG_KINDS[c.kind]) { errors.push(t('{id}: bilinmeyen denetim türü "{kind}"', { id, kind: c.kind })); continue; }
     seen.add(id);
     set.checks.push({
       id, kind: c.kind, enabled: c.enabled !== false, value: numOrNull(c.value), unit: str(c.unit, 20),
@@ -78,9 +79,9 @@ export function normalizeRegs(raw) {
 /** JSON metninden kural kümesi (hata: istisna) */
 export function parseRegsJson(text) {
   let o;
-  try { o = JSON.parse(String(text ?? '')); } catch (err) { throw new Error(`JSON okunamadı: ${err.message}`); }
+  try { o = JSON.parse(String(text ?? '')); } catch (err) { throw new Error(t('JSON okunamadı: {message}', { message: err.message })); }
   const { set, errors } = normalizeRegs(o);
-  if (!set.checks.length) throw new Error(`Kural kümesinde geçerli denetim yok${errors.length ? ` (${errors.slice(0, 3).join('; ')})` : ''}`);
+  if (!set.checks.length) throw new Error(t('Kural kümesinde geçerli denetim yok{v1}', { v1: errors.length ? ` (${errors.slice(0, 3).join('; ')})` : '' }));
   return { set, errors };
 }
 

@@ -18,12 +18,13 @@
 //   Faz (yıldız eşdeğeri) büyüklükleri: Vc,h = Ic,h·Xc/h;  Vrms = √ΣVc,h²;  Vtepe = Σ Vc,h (aritmetik, en kötü açı);
 //   Irms = √ΣIc,h²;  kvar = 3·Vrms·Irms;  anma: Ur/√3, Ir = Qr/(√3·Ur), Qr.
 import { dutyLimits } from './harmlimits.js';
+import { t } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 
-export const FILTER_TYPES = { cap: 'Reaktörsüz kondansatör', detuned: 'Filtreli (detuned) kademe', tuned: 'Tek ayarlı filtre' };
+export const FILTER_TYPES = { cap: t('Reaktörsüz kondansatör'), detuned: t('Filtreli (detuned) kademe'), tuned: t('Tek ayarlı filtre') };
 /** Yaygın reaktör oranları [%] (seçenek listesi; standart değeri değildir) */
 export const DETUNED_P = [5.67, 7, 14];
 /** Tek ayarlı filtre için yaygın ayar mertebeleri (5., 7. ve 11. harmonik altına ayar) — ızgara araması varsayılanı */
@@ -67,14 +68,14 @@ export function designFilter(o = {}) {
   if (type !== 'cap') {
     if (pos(o.hn) && !(type === 'detuned' && pos(o.p))) { hn = +o.hn; p = 1 / (hn * hn); }
     else if (pos(o.p)) { p = +o.p / 100; hn = 1 / Math.sqrt(p); }
-    else errors.push(type === 'tuned' ? 'Ayar mertebesi hn > 1 girilmeli' : 'Reaktör oranı p > 0 [%] girilmeli');
-    if (hn != null && !(hn > 1)) errors.push('hn > 1 olmalı (p < %100)');
+    else errors.push(type === 'tuned' ? t('Ayar mertebesi hn > 1 girilmeli') : t('Reaktör oranı p > 0 [%] girilmeli'));
+    if (hn != null && !(hn > 1)) errors.push(t('hn > 1 olmalı (p < %100)'));
   }
   let Qc = null, Qeff = null;
   if (pos(o.Qeff)) { Qeff = +o.Qeff; Qc = Qeff * (1 - p); }
   else if (pos(o.Qc)) { Qc = +o.Qc; Qeff = Qc / (1 - p); }
-  else errors.push('Qeff (etkin güç) ya da Qc (şebeke gerilimindeki kondansatör gücü) > 0 [kVAr] girilmeli');
-  if (errors.length || !(p < 1)) return { ok: false, errors: errors.length ? errors : ['p < %100 olmalı'], type };
+  else errors.push(t('Qeff (etkin güç) ya da Qc (şebeke gerilimindeki kondansatör gücü) > 0 [kVAr] girilmeli'));
+  if (errors.length || !(p < 1)) return { ok: false, errors: errors.length ? errors : [t('p < %100 olmalı')], type };
   const Xc = (U * U) / (Qc * 1e3);
   const XL = p * Xc;
   const q = pos(o.q) ?? (type === 'tuned' ? 40 : 50);
@@ -91,7 +92,7 @@ export function designFilter(o = {}) {
     Xc, XL, R, q: hn ? q : null, L: XL / w, Cy: 1 / (w * Xc), Cd: 1 / (w * Xc) / 3, I1, Ir: (Qr * 1e3) / (SQ3 * Ur),
     QL: 3 * I1 * I1 * XL / 1e3, // reaktör reaktif gücü [kVAr] = Qeff·p/(1 − p)
   };
-  if (pos(o.Ur) && Ur < Uc1 - 1e-9) out.warnings.push(`Kondansatör anma gerilimi ${Ur} V < U/(1 − p) = ${Uc1.toFixed(1)} V — kondansatör sürekli aşırı gerilimde`);
+  if (pos(o.Ur) && Ur < Uc1 - 1e-9) out.warnings.push(t('Kondansatör anma gerilimi {Ur} V < U/(1 − p) = {Uc1} V — kondansatör sürekli aşırı gerilimde', { Ur, Uc1: Uc1.toFixed(1) }));
   return out;
 }
 

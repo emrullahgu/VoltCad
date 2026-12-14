@@ -21,9 +21,10 @@ import IEEE519 from '../../data/regs/harmonic-limits/ieee519-2022.json' with { t
 import IEC3_6 from '../../data/regs/harmonic-limits/iec61000-3-6-planlama.json' with { type: 'json' };
 import TR_TEMPLATE from '../../data/regs/harmonic-limits/tr-epdk-sablon.json' with { type: 'json' };
 import IEEE18 from '../../data/regs/harmonic-limits/ieee18-2012-kondansator.json' with { type: 'json' };
+import { t } from '../i18n.js';
 
 export const LIMITS_FORMAT = 'voltcad-harmonic-limits';
-export const PROFILE_KINDS = { ieee519: 'IEEE 519 (PCC)', 'iec61000-3-6': 'IEC TR 61000-3-6 planlama', 'capacitor-duty': 'Kondansatör görev sınırları' };
+export const PROFILE_KINDS = { ieee519: 'IEEE 519 (PCC)', 'iec61000-3-6': t('IEC TR 61000-3-6 planlama'), 'capacitor-duty': t('Kondansatör görev sınırları') };
 const SQ3 = Math.sqrt(3);
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
 
@@ -36,25 +37,25 @@ export const BUILTIN_LIMITS = [IEEE519, IEC3_6, TR_TEMPLATE, IEEE18];
  */
 export function validateLimits(p) {
   const errors = [];
-  if (!p || typeof p !== 'object') return { ok: false, errors: ['Profil nesne değil'], profile: null };
-  if (p.format !== LIMITS_FORMAT) errors.push(`format "${LIMITS_FORMAT}" olmalı`);
-  if (!/^[\w.-]{1,60}$/.test(String(p.id ?? ''))) errors.push('id: 1–60 karakter (harf, rakam, . _ -)');
+  if (!p || typeof p !== 'object') return { ok: false, errors: [t('Profil nesne değil')], profile: null };
+  if (p.format !== LIMITS_FORMAT) errors.push(t('format "{LIMITS_FORMAT}" olmalı', { LIMITS_FORMAT }));
+  if (!/^[\w.-]{1,60}$/.test(String(p.id ?? ''))) errors.push(t('id: 1–60 karakter (harf, rakam, . _ -)'));
   if (!PROFILE_KINDS[p.kind]) errors.push(`kind: ${Object.keys(PROFILE_KINDS).join(' | ')}`);
-  if (!String(p.source ?? '').trim()) errors.push('source (kaynak ve tarih) zorunlu');
+  if (!String(p.source ?? '').trim()) errors.push(t('source (kaynak ve tarih) zorunlu'));
   if (p.kind === 'ieee519') {
     if (!Array.isArray(p.voltage) || !p.voltage.every((r) => num(r?.maxV) > 0 && num(r?.ind) >= 0 && num(r?.thd) >= 0)) errors.push('voltage: [{maxV, ind, thd}]');
     const c = p.current;
-    if (!c || !Array.isArray(c.bands) || !Array.isArray(c.classes) || !c.classes.every((k) => Array.isArray(k?.lim) && k.lim.length === c.bands.length && num(k.tdd) >= 0)) errors.push('current: {bands, classes: [{lim (bant sayısı kadar), tdd}]}');
+    if (!c || !Array.isArray(c.bands) || !Array.isArray(c.classes) || !c.classes.every((k) => Array.isArray(k?.lim) && k.lim.length === c.bands.length && num(k.tdd) >= 0)) errors.push(t('current: {bands, classes: [{lim (bant sayısı kadar), tdd}]}'));
   } else if (p.kind === 'iec61000-3-6') {
     if (!p.levels || typeof p.levels !== 'object') errors.push('levels: {MV?, HV?}');
     else for (const [k, L] of Object.entries(p.levels)) {
-      if (!L || typeof L !== 'object') { errors.push(`levels.${k} nesne olmalı`); continue; }
-      if (L.values && typeof L.values !== 'object') errors.push(`levels.${k}.values nesne olmalı`);
-      if (L.rules && !Array.isArray(L.rules)) errors.push(`levels.${k}.rules dizi olmalı`);
+      if (!L || typeof L !== 'object') { errors.push(t('levels.{k} nesne olmalı', { k })); continue; }
+      if (L.values && typeof L.values !== 'object') errors.push(t('levels.{k}.values nesne olmalı', { k }));
+      if (L.rules && !Array.isArray(L.rules)) errors.push(t('levels.{k}.rules dizi olmalı', { k }));
     }
   } else if (p.kind === 'capacitor-duty') {
     const d = p.duty || {};
-    if (!['Vrms', 'Vpeak', 'Irms', 'Q'].every((k) => num(d[k]) > 0)) errors.push('duty: {Vrms, Vpeak, Irms, Q} (% anma)');
+    if (!['Vrms', 'Vpeak', 'Irms', 'Q'].every((k) => num(d[k]) > 0)) errors.push(t('duty: {Vrms, Vpeak, Irms, Q} (% anma)'));
   }
   return { ok: !errors.length, errors, profile: errors.length ? null : p };
 }
@@ -166,14 +167,14 @@ export function emissionAllocation(o = {}) {
   // AG PCC (Un ≤ 1 kV): OG/YG planlama seviyeleri ve PCC'de görülen (trafo dahil) kaynak empedansı geçerli temel değildir —
   // tahsis yapılmaz (açıkça seviye verilse de). Un bilinmiyorsa eski davranış (OG) korunur.
   if (num(o.Un) > 0 && num(o.Un) <= 1000) {
-    return { rows: [], level: null, usLevel: null, ratio: null, lv: true, errors: [`emisyon tahsisi OG/YG PCC gerektirir — PCC AG (Un = ${num(o.Un)} V); aşama 2 OG barasında, yalnız şebeke empedansıyla değerlendirilmelidir`] };
+    return { rows: [], level: null, usLevel: null, ratio: null, lv: true, errors: [t('emisyon tahsisi OG/YG PCC gerektirir — PCC AG (Un = {Un} V); aşama 2 OG barasında, yalnız şebeke empedansıyla değerlendirilmelidir', { Un: num(o.Un) })] };
   }
   const level = o.level || levelOf(profile, o.Un) || 'MV';
   const usLevel = o.usLevel === undefined ? (level === 'MV' ? 'HV' : null) : o.usLevel || null; // null: üst şebeke payı yok sayılır
   const Si = num(o.Si), St = num(o.St);
-  if (!(Si > 0)) errors.push('Si (tesisin anlaşma gücü, MVA) > 0 girilmeli');
-  if (!(St > 0)) errors.push('St (sistemin toplam besleme kapasitesi, MVA) > 0 girilmeli');
-  if (Si > 0 && St > 0 && Si > St) errors.push('Si > St: tesis gücü toplam kapasiteden büyük — St\'yi doğrulayın (oran 1 alındı)');
+  if (!(Si > 0)) errors.push(t('Si (tesisin anlaşma gücü, MVA) > 0 girilmeli'));
+  if (!(St > 0)) errors.push(t('St (sistemin toplam besleme kapasitesi, MVA) > 0 girilmeli'));
+  if (Si > 0 && St > 0 && Si > St) errors.push(t('Si > St: tesis gücü toplam kapasiteden büyük — St\'yi doğrulayın (oran 1 alındı)'));
   const rows = [];
   for (const h of o.orders || []) {
     const a = alphaOf(h, profile);
@@ -198,5 +199,5 @@ export function dutyLimits(profile = IEEE18) {
 /** Profil künyesi (rapor / arayüz): "ad — kaynak (doğrulanmalı)" */
 export function limitsCitation(p) {
   if (!p) return '—';
-  return `${p.name}${p.verify ? ' (doğrulanmalı)' : ''}`;
+  return `${p.name}${p.verify ? t(' (doğrulanmalı)') : ''}`;
 }

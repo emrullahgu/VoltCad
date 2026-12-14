@@ -5,22 +5,23 @@
 import { findingId, registerPack, getPack } from '../rules.js';
 import { busbarForces, panelBusbarInput, REFS as BREFS } from '../busbar-calc.js';
 import { projectBusways, REFS as WREFS } from '../net/busway.js';
+import { t, numLocale } from '../i18n.js';
 
 export const BUSBAR_KEY = 'busbar';
 
 export const BUSBAR_CODES = {
-  'BARA.KUVVET': { severity: 'error', title: 'Bara kısa devre eğilme gerilmesi izin verilen değeri aşıyor', clause: `${BREFS.stress} (σtot ≤ q·Rp0,2, σs ≤ Rp0,2)`, fix: 'Mesnet aralığını kısaltın, faz aralığını büyütün, daha büyük kesitli bara ya da daha yüksek Rp0,2 seçin (BARAKUVVET)' },
-  'BARA.MESNET': { severity: 'error', title: 'Bara mesnet (izolatör) kuvveti mesnet dayanımını aşıyor', clause: BREFS.support, fix: 'Daha yüksek dayanımlı mesnet seçin ya da mesnet aralığını kısaltın' },
-  'BARA.ISIL': { severity: 'error', title: 'Bara ısıl kısa devre dayanımı yetersiz (Sth > Sthr)', clause: BREFS.thermal, fix: 'Bara kesitini büyütün ya da arıza süresini kısaltın' },
-  'BARA.VERI': { severity: 'unchecked', title: 'Bara kuvvet hesabı yapılamadı (eksik girdi)', clause: BREFS.force, fix: 'BARAKUVVET penceresinde ip, mesnet aralığı ve bara ölçülerini tamamlayın' },
-  'BARA.KANAL.AKIM': { severity: 'error', title: 'Bara kanalı yük akımı azaltılmış anma akımını aşıyor', clause: `${WREFS.overload}; ${WREFS.product}`, fix: 'Daha yüksek anma akımlı bara kanalı tipi seçin (BARAKANALI)' },
-  'BARA.KANAL.ICW': { severity: 'error', title: 'Bara kanalı ısıl kısa devre dayanımı (Icw) yetersiz', clause: WREFS.icw, fix: 'Daha yüksek Icw değerli tip seçin ya da akım sınırlayıcı koruma kullanın' },
-  'BARA.KANAL.IPK': { severity: 'error', title: 'Bara kanalı dinamik dayanımı (Ipk) yetersiz', clause: WREFS.ipk, fix: 'Daha yüksek Ipk değerli tip seçin ya da akım sınırlayıcı koruma kullanın' },
-  'BARA.KANAL.DU': { severity: 'warning', title: 'Bara kanalı gerilim düşümü sınırı aşıyor', clause: WREFS.drop, fix: 'Daha düşük empedanslı tip seçin ya da besleme noktasını yükün ortasına alın' },
-  'BARA.KANAL.ORNEK': { severity: 'warning', title: 'Bara kanalında KURGUSAL örnek tip kullanılıyor', clause: 'Gerçek ürün verisi kullanıcı tarafından girilir (katalog / tip tablosu)', fix: 'BARAKANALI penceresinde gerçek tipi seçin ya da tip tablosunu içe aktarın' },
+  'BARA.KUVVET': { severity: 'error', title: t('Bara kısa devre eğilme gerilmesi izin verilen değeri aşıyor'), clause: `${BREFS.stress} (σtot ≤ q·Rp0,2, σs ≤ Rp0,2)`, fix: t('Mesnet aralığını kısaltın, faz aralığını büyütün, daha büyük kesitli bara ya da daha yüksek Rp0,2 seçin (BARAKUVVET)') },
+  'BARA.MESNET': { severity: 'error', title: t('Bara mesnet (izolatör) kuvveti mesnet dayanımını aşıyor'), clause: BREFS.support, fix: t('Daha yüksek dayanımlı mesnet seçin ya da mesnet aralığını kısaltın') },
+  'BARA.ISIL': { severity: 'error', title: t('Bara ısıl kısa devre dayanımı yetersiz (Sth > Sthr)'), clause: BREFS.thermal, fix: t('Bara kesitini büyütün ya da arıza süresini kısaltın') },
+  'BARA.VERI': { severity: 'unchecked', title: t('Bara kuvvet hesabı yapılamadı (eksik girdi)'), clause: BREFS.force, fix: t('BARAKUVVET penceresinde ip, mesnet aralığı ve bara ölçülerini tamamlayın') },
+  'BARA.KANAL.AKIM': { severity: 'error', title: t('Bara kanalı yük akımı azaltılmış anma akımını aşıyor'), clause: `${WREFS.overload}; ${WREFS.product}`, fix: t('Daha yüksek anma akımlı bara kanalı tipi seçin (BARAKANALI)') },
+  'BARA.KANAL.ICW': { severity: 'error', title: t('Bara kanalı ısıl kısa devre dayanımı (Icw) yetersiz'), clause: WREFS.icw, fix: t('Daha yüksek Icw değerli tip seçin ya da akım sınırlayıcı koruma kullanın') },
+  'BARA.KANAL.IPK': { severity: 'error', title: t('Bara kanalı dinamik dayanımı (Ipk) yetersiz'), clause: WREFS.ipk, fix: t('Daha yüksek Ipk değerli tip seçin ya da akım sınırlayıcı koruma kullanın') },
+  'BARA.KANAL.DU': { severity: 'warning', title: t('Bara kanalı gerilim düşümü sınırı aşıyor'), clause: WREFS.drop, fix: t('Daha düşük empedanslı tip seçin ya da besleme noktasını yükün ortasına alın') },
+  'BARA.KANAL.ORNEK': { severity: 'warning', title: t('Bara kanalında KURGUSAL örnek tip kullanılıyor'), clause: t('Gerçek ürün verisi kullanıcı tarafından girilir (katalog / tip tablosu)'), fix: t('BARAKANALI penceresinde gerçek tipi seçin ya da tip tablosunu içe aktarın') },
 };
 
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Ham bulgular (proje). panels: computeProject sonucu (Map) — yoksa pano sonuçsuz değerlendirilir (ip yalnız elle / Ipk). */
 export function busbarFindings(project, panels = null) {
@@ -37,11 +38,11 @@ export function busbarFindings(project, panels = null) {
       const { input } = panelBusbarInput(pn, panels?.get?.(name) || null, s, thermal[name] || null);
       let r;
       try { r = busbarForces(input); } catch (err) { r = { ok: false, errors: [String(err?.message || err)] }; }
-      if (!r.ok) { out.push({ code: 'BARA.VERI', key: `${name}|veri`, refs, message: `${name} barası: ${r.errors.join('; ')}` }); continue; }
-      if (!r.okMain) out.push({ code: 'BARA.KUVVET', key: `${name}|sigma`, refs, data: { sigmaTot: r.sigmaTot, limit: r.limMain }, message: `${name} barası: σtot = ${fmt(r.sigmaTot)} N/mm² > q·Rp0,2 = ${fmt(r.limMain)} N/mm² (ip = ${fmt(r.ip, 2)} kA, l = ${fmt(r.l, 2)} m, a = ${fmt(r.a * 1000, 0)} mm)` });
-      if (r.okSub === false) out.push({ code: 'BARA.KUVVET', key: `${name}|sub`, refs, data: { sigmaS: r.sigmaS }, message: `${name} barası: alt iletken σs = ${fmt(r.sigmaS)} N/mm² > Rp0,2 = ${fmt(r.mat.Rp02, 0)} N/mm²` });
-      if (r.okSupport === false) out.push({ code: 'BARA.MESNET', key: `${name}|mesnet`, refs, message: `${name} barası: mesnet kuvveti Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N > mesnet dayanımı ${fmt(r.Fsupport, 0)} N` });
-      if (r.thermal?.ok === false) out.push({ code: 'BARA.ISIL', key: `${name}|isil`, refs, message: `${name} barası: Sth = ${fmt(r.thermal.Sth)} A/mm² > Sthr = ${fmt(r.thermal.SthrTk)} A/mm² (Tk = ${fmt(r.thermal.Tk, 2)} s)` });
+      if (!r.ok) { out.push({ code: 'BARA.VERI', key: `${name}|veri`, refs, message: t('{name} barası: {errors}', { name, errors: r.errors.join('; ') }) }); continue; }
+      if (!r.okMain) out.push({ code: 'BARA.KUVVET', key: `${name}|sigma`, refs, data: { sigmaTot: r.sigmaTot, limit: r.limMain }, message: t('{name} barası: σtot = {sigmaTot} N/mm² > q·Rp0,2 = {limMain} N/mm² (ip = {ip} kA, l = {l} m, a = {v1} mm)', { name, sigmaTot: fmt(r.sigmaTot), limMain: fmt(r.limMain), ip: fmt(r.ip, 2), l: fmt(r.l, 2), v1: fmt(r.a * 1000, 0) }) });
+      if (r.okSub === false) out.push({ code: 'BARA.KUVVET', key: `${name}|sub`, refs, data: { sigmaS: r.sigmaS }, message: t('{name} barası: alt iletken σs = {sigmaS} N/mm² > Rp0,2 = {Rp02} N/mm²', { name, sigmaS: fmt(r.sigmaS), Rp02: fmt(r.mat.Rp02, 0) }) });
+      if (r.okSupport === false) out.push({ code: 'BARA.MESNET', key: `${name}|mesnet`, refs, message: t('{name} barası: mesnet kuvveti Fd = {v1} N > mesnet dayanımı {Fsupport} N', { name, v1: fmt(Math.max(r.FdA, r.FdB), 0), Fsupport: fmt(r.Fsupport, 0) }) });
+      if (r.thermal?.ok === false) out.push({ code: 'BARA.ISIL', key: `${name}|isil`, refs, message: t('{name} barası: Sth = {Sth} A/mm² > Sthr = {SthrTk} A/mm² (Tk = {Tk} s)', { name, Sth: fmt(r.thermal.Sth), SthrTk: fmt(r.thermal.SthrTk), Tk: fmt(r.thermal.Tk, 2) }) });
     }
   }
   let bws = [];
@@ -50,7 +51,7 @@ export function busbarFindings(project, panels = null) {
     const refs = { uids: [], panel: u.panel, circuit: u.circuit, ents: [] };
     const k = `${u.panel}|${u.circuit ?? 'F'}`;
     const c = u.check;
-    if (u.bw.sample) out.push({ code: 'BARA.KANAL.ORNEK', key: `${k}|ornek`, refs, message: `${u.label}: "${u.bw.name}" KURGUSAL örnek tiptir` });
+    if (u.bw.sample) out.push({ code: 'BARA.KANAL.ORNEK', key: `${k}|ornek`, refs, message: t('{label}: "{name}" KURGUSAL örnek tiptir', { label: u.label, name: u.bw.name }) });
     if (!c?.ok) continue;
     if (c.checks.rating === false) out.push({ code: 'BARA.KANAL.AKIM', key: `${k}|akim`, refs, message: `${u.label}: Ib = ${fmt(c.rating.Ib)} A > Iz = In·kT·kH·kM = ${fmt(c.rating.Iz)} A (${u.bw.name})` });
     if (c.checks.icw === false) out.push({ code: 'BARA.KANAL.ICW', key: `${k}|icw`, refs, message: `${u.label}: Ik = ${fmt(c.sc.IkStart, 2)} kA, tk = ${fmt(c.sc.tk, 2)} s > Icw = ${fmt(c.sc.Icw, 1)} kA (${fmt(c.sc.tcw, 2)} s)` });
@@ -69,7 +70,7 @@ function ctxFindings(ctx) {
 }
 
 export const BUSBAR_PACK = {
-  id: 'busbar', name: 'Bara kuvvetleri ve bara kanalı', version: '1', source: 'busbar',
+  id: 'busbar', name: t('Bara kuvvetleri ve bara kanalı'), version: '1', source: 'busbar',
   desc: 'BARA.KUVVET / MESNET / ISIL / VERI (IEC 60865-1), BARA.KANAL.AKIM / ICW / IPK / DU / ORNEK (IEC 61439-6)',
   rules: Object.entries(BUSBAR_CODES).map(([code, x]) => ({
     code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, title: x.title, fixCmd: code.startsWith('BARA.KANAL') ? 'BARAKANALI' : 'BARAKUVVET',

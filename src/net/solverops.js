@@ -16,6 +16,7 @@ import { solveLoadFlowY } from './lfybus.js';
 import { SparseBuilder, luFactor, luSolve, zbusView, SingularError } from './sparse.js';
 import { CVec } from './cplx.js';
 import { runBench } from './synth.js';
+import { t } from '../i18n.js';
 
 const OPS = new Map();
 /** İşlem kaydı: fn(payload) → sonuç | Promise */
@@ -25,7 +26,7 @@ export const solverOps = () => [...OPS.keys()];
 /** İşlemi çalıştırır (bilinmeyen işlem → Error) */
 export async function runOp(op, payload) {
   const fn = OPS.get(String(op));
-  if (!fn) throw new Error(`Bilinmeyen çözücü işlemi: ${op}`);
+  if (!fn) throw new Error(t('Bilinmeyen çözücü işlemi: {op}', { op }));
   return fn(payload ?? {});
 }
 

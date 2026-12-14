@@ -18,30 +18,31 @@
 import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { shortCircuit, projectShortCircuit } from '../sc60909.js';
+import { t, numLocale } from '../i18n.js';
 
 export const BUSWAY_SCHEMA = 'voltcad.busway/1';
 export const REFS = {
-  product: 'IEC 61439-6:2012 (bara kanalı sistemleri)',
+  product: t('IEC 61439-6:2012 (bara kanalı sistemleri)'),
   icw: 'IEC 61439-1:2011 md. 5.3.4 (Icw) / IEC 61439-6',
   ipk: 'IEC 61439-1:2011 md. 5.3.3 (Ipk)',
-  overload: 'IEC 60364-4-43:2008 md. 433 (aşırı yük: Ib ≤ In ≤ Iz)',
-  sc434: 'IEC 60364-4-43:2008 md. 434 (kısa devre koruması)',
-  drop: 'IEC 60364-5-52:2009 md. 525 ve Ek G (gerilim düşümü) — kabloyla aynı bağıntı',
+  overload: t('IEC 60364-4-43:2008 md. 433 (aşırı yük: Ib ≤ In ≤ Iz)'),
+  sc434: t('IEC 60364-4-43:2008 md. 434 (kısa devre koruması)'),
+  drop: t('IEC 60364-5-52:2009 md. 525 ve Ek G (gerilim düşümü) — kabloyla aynı bağıntı'),
 };
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+String(v).replace(',', '.')) ? d : +String(v).replace(',', '.'));
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
 const str = (v) => (v == null ? '' : String(v).trim());
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /**
  * KURGUSAL örnek tipler — gerçek ürün / üretici verisi DEĞİLDİR (sample: true). Yalnız arayüzü denemek içindir; proje hesabında
  * kullanılırsa bulgu üretilir (BARA.KANAL.ORNEK). Gerçek değerler katalog içe aktarma ya da tip tablosuyla girilir.
  */
 export const SAMPLE_TYPES = [
-  { id: 'ORNEK-BK-250-AL', name: 'Örnek bara kanalı 250 A Al (KURGUSAL)', mat: 'Al', In: 250, Ue: 400, R20: 0.30, X: 0.12, Rpe: 0.30, Icw: 10, tcw: 1, Ipk: 20, sample: true },
-  { id: 'ORNEK-BK-630-AL', name: 'Örnek bara kanalı 630 A Al (KURGUSAL)', mat: 'Al', In: 630, Ue: 400, R20: 0.11, X: 0.06, Rpe: 0.12, Icw: 25, tcw: 1, Ipk: 52.5, sample: true },
-  { id: 'ORNEK-BK-1600-CU', name: 'Örnek bara kanalı 1600 A Cu (KURGUSAL)', mat: 'Cu', In: 1600, Ue: 400, R20: 0.03, X: 0.02, Rpe: 0.05, Icw: 50, tcw: 1, Ipk: 105, sample: true },
+  { id: 'ORNEK-BK-250-AL', name: t('Örnek bara kanalı 250 A Al (KURGUSAL)'), mat: 'Al', In: 250, Ue: 400, R20: 0.30, X: 0.12, Rpe: 0.30, Icw: 10, tcw: 1, Ipk: 20, sample: true },
+  { id: 'ORNEK-BK-630-AL', name: t('Örnek bara kanalı 630 A Al (KURGUSAL)'), mat: 'Al', In: 630, Ue: 400, R20: 0.11, X: 0.06, Rpe: 0.12, Icw: 25, tcw: 1, Ipk: 52.5, sample: true },
+  { id: 'ORNEK-BK-1600-CU', name: t('Örnek bara kanalı 1600 A Cu (KURGUSAL)'), mat: 'Cu', In: 1600, Ue: 400, R20: 0.03, X: 0.02, Rpe: 0.05, Icw: 50, tcw: 1, Ipk: 105, sample: true },
 ];
 
 /** Tip normalleştirme (bilinmeyen alanlar atılır). Zorunlu: id, In > 0, R20 > 0. kT: [[θ °C, katsayı], …] */
@@ -132,9 +133,9 @@ export function buswaySeqZ(bw, { L = null, theta = 20 } = {}) {
 export function buswayImpedance(bw, { theta = 55, thetaCut = null, L = null } = {}) {
   const Lm = pos(L) ?? pos(bw?.L);
   const C = (re = 0, im = 0) => ({ re, im });
-  if (!bw || !Lm || !pos(bw.R20)) return { Z: C(), Zn: C(), R20: pos(bw?.R20), Xkm: num(bw?.X, 0), src: 'bara kanalı', L: Lm ?? 0, n: 1, mat: bw?.mat || '', ok: false };
+  if (!bw || !Lm || !pos(bw.R20)) return { Z: C(), Zn: C(), R20: pos(bw?.R20), Xkm: num(bw?.X, 0), src: t('bara kanalı'), L: Lm ?? 0, n: 1, mat: bw?.mat || '', ok: false };
   const z = buswayZ(bw, { L: Lm, theta });
-  const out = { Z: C(z.R, z.X), Zn: C(z.R, z.X), R20: bw.R20, Xkm: num(bw.X, 0), src: 'bara kanalı', L: Lm, n: 1, mat: bw.mat, S: null, SN: null, ok: true, busway: bw.type || bw.id || '' };
+  const out = { Z: C(z.R, z.X), Zn: C(z.R, z.X), R20: bw.R20, Xkm: num(bw.X, 0), src: t('bara kanalı'), L: Lm, n: 1, mat: bw.mat, S: null, SN: null, ok: true, busway: bw.type || bw.id || '' };
   if (thetaCut != null) out.Rcut = buswayZ(bw, { L: Lm, theta: thetaCut }).R;
   return out;
 }
@@ -171,12 +172,12 @@ export function buswayDrop({ bw, L = null, I = null, P = null, cos = 0.9, U = 40
       rest -= t.I; prev = t.pos;
     }
     const Itot = list.reduce((s, t) => s + t.I, 0);
-    return { dU, pct: (100 * dU) / U, I: Itot, k: null, segments, method: 'çıkış listesi (bölüm bölüm)' };
+    return { dU, pct: (100 * dU) / U, I: Itot, k: null, segments, method: t('çıkış listesi (bölüm bölüm)') };
   }
   const k = (dist || bw.dist) === 'uniform' ? 0.5 : 1;
   const r = dropSegment({ bw, L: Lm, I, P, cos, U, phase, theta });
   if (!r) return null;
-  return { dU: r.dU * k, pct: r.pct * k, I: r.I, k, segments: [], method: k === 0.5 ? 'eşit dağılmış yük (k = 0,5)' : 'uçta toplu yük (k = 1)', R: r.R, X: r.X };
+  return { dU: r.dU * k, pct: r.pct * k, I: r.I, k, segments: [], method: k === 0.5 ? t('eşit dağılmış yük (k = 0,5)') : t('uçta toplu yük (k = 1)'), R: r.R, X: r.X };
 }
 
 // ---------------------------------------------------------------- anma ve kısa devre
@@ -200,13 +201,13 @@ export function kTemp(bw, Ta) {
 export function buswayCheck(o = {}) {
   const errors = [], warnings = [];
   const bw = o.bw;
-  if (!bw || !pos(bw.R20) || !pos(bw.In)) return { ok: false, errors: ['Bara kanalı tipi eksik (In, R′20)'], warnings };
+  if (!bw || !pos(bw.R20) || !pos(bw.In)) return { ok: false, errors: [t('Bara kanalı tipi eksik (In, R′20)')], warnings };
   const L = pos(o.L) ?? pos(bw.L);
-  if (!L) errors.push('Bara kanalı uzunluğu girilmedi');
+  if (!L) errors.push(t('Bara kanalı uzunluğu girilmedi'));
   if (errors.length) return { ok: false, errors, warnings };
   const U = pos(o.U, 400), cos = Math.min(1, Math.max(0.05, num(o.cos, 0.9)));
   const kt = kTemp(bw, num(o.Ta, null));
-  if (kt.assumed) warnings.push('Ortam sıcaklığı katsayı tablosu (kT) tipte yok — kT = 1 alındı');
+  if (kt.assumed) warnings.push(t('Ortam sıcaklığı katsayı tablosu (kT) tipte yok — kT = 1 alındı'));
   const kH = pos(o.kH, 1), kM = pos(o.kM, 1);
   const Iz = bw.In * kt.k * kH * kM;
   const Ib = num(o.Ib, null);
@@ -228,11 +229,11 @@ export function buswayCheck(o = {}) {
   const tk = pos(o.tk, bw.tcw ?? 1);
   let okIcw = null, okIpk = null;
   if (IkStart != null && bw.Icw) okIcw = IkStart * IkStart * tk <= bw.Icw * bw.Icw * (bw.tcw ?? 1) + 1e-9;
-  else if (IkStart != null) warnings.push('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi');
+  else if (IkStart != null) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi'));
   if (ipStart != null && bw.Ipk) okIpk = ipStart <= bw.Ipk + 1e-9;
-  else if (ipStart != null) warnings.push(`Tipte Ipk yok — dinamik dayanım denetlenmedi (${REFS.sc434}: koruma cihazı akım sınırlaması ile değerlendirin)`);
-  if (bw.sample) warnings.push('KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin');
-  if (tk > (bw.tcw ?? 1) + 1e-9) warnings.push(`Arıza süresi tk = ${fmt(tk, 2)} s > tcw = ${fmt(bw.tcw ?? 1, 2)} s — I²t eşdeğeri kullanıldı`);
+  else if (ipStart != null) warnings.push(t('Tipte Ipk yok — dinamik dayanım denetlenmedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
+  if (bw.sample) warnings.push(t('KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin'));
+  if (tk > (bw.tcw ?? 1) + 1e-9) warnings.push(t('Arıza süresi tk = {tk} s > tcw = {tcw} s — I²t eşdeğeri kullanıldı', { tk: fmt(tk, 2), tcw: fmt(bw.tcw ?? 1, 2) }));
   const sc = { IkStart, ipStart, IkEnd, ipEnd, tk, Icw: bw.Icw ?? null, tcw: bw.tcw ?? null, Ipk: bw.Ipk ?? null, Z: zb };
   const checks = { rating: rating.ok, drop: okDrop, icw: okIcw, ipk: okIpk };
   return { ok: true, errors, warnings, rating, drop, sc, checks, L, pass: Object.values(checks).every((x) => x !== false) };
@@ -274,7 +275,7 @@ export function projectBusways(project, panels = null) {
     const bwF = normBuswayRef(f.busway, f.L);
     if (bwF) {
       const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U || 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
-      out.push({ where: 'feeder', panel: pn.name, circuit: null, label: `${pn.name} besleme`, bw: bwF, L: bwF.L, check });
+      out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];
     for (const r of rows) {

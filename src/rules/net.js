@@ -1,28 +1,30 @@
 // Kural paketi "net": bağlantı grafiği (src/netgraph.js, NETDENETIM) bulgularını ortak bulgu şemasına taşır — saf mantık.
 // Grafik bulgusu {kind, severity, text, keys, refs} → bulgu {code: 'NET.<KIND>', refs: {uids, panel, circuit, ents}}.
 import { splitCircuitKey } from '../netgraph.js';
+import { t } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 /** Bulgu türü → düzeltme önerisi */
 const FIX = {
-  missingParent: 'Pano düzenleyicisinde üst panoyu düzeltin ya da eksik panoyu ekleyin',
-  loop: 'Besleme döngüsünü kırın (üst pano alanları)',
-  duplicatePanel: 'Pano adlarını benzersiz yapın',
-  duplicateCircuit: 'Cetveldeki devre numaralarını benzersiz yapın',
-  driverConflict: 'Farklı devrelerin güzergâhlarını ayırın ya da sembol özniteliklerini düzeltin',
-  panelShort: 'İki pano barasını birleştiren güzergâhı ayırın',
-  panelMismatch: 'Güzergâhın başladığı pano ile devrenin panosunu eşleştirin',
-  untaggedRoute: 'Güzergâha PANO/DEVRE etiketi yazın ya da öznitelikli sembole bağlayın',
-  floatingRoute: 'Bağlantısız güzergâh parçalarını silin ya da bir devreye bağlayın',
-  orphan: 'Sembollere PANO ve DEVRE özniteliklerini yazın (DEVREATA)',
-  noCircuit: 'Sembollere DEVRE özniteliğini yazın (DEVREATA)',
-  inferred: 'Sembollere PANO / DEVRE özniteliklerini açıkça yazın',
-  missingPanel: 'Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin',
-  orphanRoute: 'Devreyi cetvele ekleyin ya da güzergâhı silin',
-  unknownPanelSymbol: 'Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin',
-  notInPanel: 'Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)',
-  panelOnly: 'Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın',
-  emptyCircuit: 'Devreyi silin ya da yük ekleyin',
-  unsupplied: 'Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın',
+  missingParent: t('Pano düzenleyicisinde üst panoyu düzeltin ya da eksik panoyu ekleyin'),
+  loop: t('Besleme döngüsünü kırın (üst pano alanları)'),
+  duplicatePanel: t('Pano adlarını benzersiz yapın'),
+  duplicateCircuit: t('Cetveldeki devre numaralarını benzersiz yapın'),
+  driverConflict: t('Farklı devrelerin güzergâhlarını ayırın ya da sembol özniteliklerini düzeltin'),
+  panelShort: t('İki pano barasını birleştiren güzergâhı ayırın'),
+  panelMismatch: t('Güzergâhın başladığı pano ile devrenin panosunu eşleştirin'),
+  untaggedRoute: t('Güzergâha PANO/DEVRE etiketi yazın ya da öznitelikli sembole bağlayın'),
+  floatingRoute: t('Bağlantısız güzergâh parçalarını silin ya da bir devreye bağlayın'),
+  orphan: t('Sembollere PANO ve DEVRE özniteliklerini yazın (DEVREATA)'),
+  noCircuit: t('Sembollere DEVRE özniteliğini yazın (DEVREATA)'),
+  inferred: t('Sembollere PANO / DEVRE özniteliklerini açıkça yazın'),
+  missingPanel: t('Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin'),
+  orphanRoute: t('Devreyi cetvele ekleyin ya da güzergâhı silin'),
+  unknownPanelSymbol: t('Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin'),
+  notInPanel: t('Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)'),
+  panelOnly: t('Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın'),
+  emptyCircuit: t('Devreyi silin ya da yük ekleyin'),
+  unsupplied: t('Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın'),
 };
 const MAX_ENTS = 5000;
 
@@ -49,15 +51,15 @@ export function netIssueToFinding(G, i) {
 }
 
 export default {
-  id: 'net', name: 'Bağlantı grafiği', version: '1', source: 'net',
-  desc: 'NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, sürücü çakışması, sahipsiz sembol, eksik pano/devre',
+  id: 'net', name: t('Bağlantı grafiği'), version: '1', source: 'net',
+  desc: t('NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, sürücü çakışması, sahipsiz sembol, eksik pano/devre'),
   rules: [{
     code: 'NET', scope: 'project', severity: 'warning', clause: '',
-    title: 'Bağlantı grafiği bulguları (sürücü / bağlantı denetimi)',
+    title: t('Bağlantı grafiği bulguları (sürücü / bağlantı denetimi)'),
     codes: Object.keys(FIX).map((k) => `NET.${k.toUpperCase()}`),
     check: (t, ctx) => {
       const G = ctx.net();
-      if (!G) return ctx.netError ? { code: 'NET.BUILD', severity: 'error', message: `Bağlantı grafiği kurulamadı: ${ctx.netError.message}` } : null;
+      if (!G) return ctx.netError ? { code: 'NET.BUILD', severity: 'error', message: i18n.t('Bağlantı grafiği kurulamadı: {message}', { message: ctx.netError.message }) } : null;
       return G.issues.map((i) => netIssueToFinding(G, i));
     },
   }],

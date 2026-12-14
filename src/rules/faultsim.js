@@ -4,6 +4,7 @@
 // üretilmez. Proje DEĞİŞMEZ. Belge: docs/features/faultsim.md
 import { findingId, registerPack, getPack } from '../rules.js';
 import { FAULT_CODES } from '../net/faultsim.js';
+import { t } from '../i18n.js';
 
 export const FAULTSIM_PACK_ID = 'faultsim';
 
@@ -22,8 +23,8 @@ function ctxFindings(ctx, get) {
  */
 export function faultRulePack(get) {
   return {
-    id: FAULTSIM_PACK_ID, name: 'Arıza simülasyonu ve seçicilik', version: '1', source: 'faultsim',
-    desc: 'ARIZA.SECICILIK (üst kademe de açıyor), ARIZA.ACMAYOK (arızayı hiçbir koruma açmıyor), ARIZA.VERI (eksik veri) — ARIZASIM ağ taraması',
+    id: FAULTSIM_PACK_ID, name: t('Arıza simülasyonu ve seçicilik'), version: '1', source: 'faultsim',
+    desc: t('ARIZA.SECICILIK (üst kademe de açıyor), ARIZA.ACMAYOK (arızayı hiçbir koruma açmıyor), ARIZA.VERI (eksik veri) — ARIZASIM ağ taraması'),
     rules: Object.entries(FAULT_CODES).map(([code, x]) => ({
       code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, title: x.title, fixCmd: 'ARIZASIM',
       check: (t, ctx) => ctxFindings(ctx, get).filter((f) => f.code === code),

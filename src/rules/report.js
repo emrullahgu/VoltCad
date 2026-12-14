@@ -6,14 +6,15 @@
 import { ROW_RULES } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { reportFinding } from './calcfind.js';
+import { t } from '../i18n.js';
 
 /** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
 const ROW_SEVERITY = { IzEl: 'unchecked' };
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
 export const PANEL_CODES = {
-  'PNL.ICN': { severity: 'error', clause: 'IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)', fix: 'Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın' },
-  'PNL.FEEDIZ': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)', fix: 'Besleme kablosu kesitini büyütün' },
+  'PNL.ICN': { severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'), fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın') },
+  'PNL.FEEDIZ': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)', fix: t('Besleme kablosu kesitini büyütün') },
 };
 
 /**
@@ -38,7 +39,7 @@ export function rowFindings(pn, row) {
 export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
   const bad = list.filter((x) => !x.warn);
   if (!bad.length) return null;
-  const where = row.virtual ? `${String(row.no).slice(1)} beslemesi` : `devre ${row.no}`;
+  const where = row.virtual ? t('{no} beslemesi', { no: String(row.no).slice(1) }) : t('devre {no}', { no: row.no });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,
@@ -64,14 +65,14 @@ export { reportFinding };
  */
 const TEXT_RULES = [
   [/^Pano ısıl hesabı .*girdiler/, 'THERM.INPUT', 'unchecked', ''],
-  [/^Pano ısıl hesabı/, 'THERM.TEMP', 'error', 'IEC TR 60890 (pano iç hava sıcaklığı ≤ izin verilen sınır)'],
-  [/^Ana bara/, 'THERM.BUS', 'error', 'DIN 43671 (bara akım taşıma kapasitesi)'],
-  [/^Topraklama ağı \(ETTY\)/, 'EARTH.ETTY', 'error', 'Elektrik Tesislerinde Topraklamalar Yönetmeliği (izin verilen dokunma gerilimi UTp)'],
+  [/^Pano ısıl hesabı/, 'THERM.TEMP', 'error', t('IEC TR 60890 (pano iç hava sıcaklığı ≤ izin verilen sınır)')],
+  [/^Ana bara/, 'THERM.BUS', 'error', t('DIN 43671 (bara akım taşıma kapasitesi)')],
+  [/^Topraklama ağı \(ETTY\)/, 'EARTH.ETTY', 'error', t('Elektrik Tesislerinde Topraklamalar Yönetmeliği (izin verilen dokunma gerilimi UTp)')],
   [/^Topraklama ağı .*girdiler/, 'EARTH.INPUT', 'unchecked', ''],
-  [/^Topraklama ağı .*Em = /, 'EARTH.TOUCH', 'error', 'IEEE 80 (ağ gerilimi Em ≤ izin verilen dokunma gerilimi)'],
-  [/^Topraklama ağı .*Es = /, 'EARTH.STEP', 'error', 'IEEE 80 (adım gerilimi Es ≤ izin verilen adım gerilimi)'],
-  [/^Trafo aşırı yüklü/, 'LOSS.OVER', 'error', 'IEC 60076-7 (trafo yükleme kılavuzu)'],
-  [/^Trafo .*kademe tablosu/, 'LOSS.TIER', 'error', 'Kullanıcı kayıp kademe tablosu'],
+  [/^Topraklama ağı .*Em = /, 'EARTH.TOUCH', 'error', t('IEEE 80 (ağ gerilimi Em ≤ izin verilen dokunma gerilimi)')],
+  [/^Topraklama ağı .*Es = /, 'EARTH.STEP', 'error', t('IEEE 80 (adım gerilimi Es ≤ izin verilen adım gerilimi)')],
+  [/^Trafo aşırı yüklü/, 'LOSS.OVER', 'error', t('IEC 60076-7 (trafo yükleme kılavuzu)')],
+  [/^Trafo .*kademe tablosu/, 'LOSS.TIER', 'error', t('Kullanıcı kayıp kademe tablosu')],
   [/^Harmonik analizi: girdiler/, 'HARM.INPUT', 'unchecked', ''],
   [/^Harmonik: paralel rezonans/, 'HARM.RES', 'warning', ''],
   [/^Harmonik/, 'HARM', 'error', 'IEEE 519-2022'],

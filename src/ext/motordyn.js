@@ -16,7 +16,7 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
+  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdStatusOut, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
@@ -398,7 +398,7 @@ export function mdReport(Dd, D, { top = 30 } = {}) {
     ['Hızlanma süresi', `${rf(st.endFrac * 100, 0)} % ns hızına ulaşma anı`],
   ], 8.5, 40);
   if (D.results.length) Dd.table([{ t: 'Motor', w: 30 }, { t: 'Yöntem', w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: 'Süre s', w: 10, align: 'right' }, { t: 'Uç çökme %', w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: 'Durum', w: 11 }],
-    D.results.slice(0, top).map((r) => [r.name, r.methodLabel, rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), MD_STATUS[r.sim.status] || r.sim.status]), { pt: 7.3 });
+    D.results.slice(0, top).map((r) => [r.name, r.methodLabel, rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdStatusOut(r.sim.status)]), { pt: 7.3 });
   for (const i of D.issues.filter((x) => x.severity !== 'info').slice(0, 20)) Dd.para(`${i.severity === 'error' ? 'Hata' : 'Uyarı'}: ${i.text}`, 7.8);
   Dd.para(`Kaynaklar: ${MD_REFS.eq}; ${MD_REFS.slr}; ${MD_REFS.guide}; ${MD_REFS.rk4}.`, 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

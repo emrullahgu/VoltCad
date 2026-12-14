@@ -17,23 +17,25 @@
 //   Gözlü ağlar ve birden fazla kaynak bu aşamada kapsam dışıdır (Dalga 4: NR + π hat + OLTC) — ağaç dışı dal bulgu olarak raporlanır.
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
+import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import * as i18n from '../i18n.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 export const UB_VERSION = 1;
 /** Faz bağlantıları (src/net/model.js PHASE_CONNS ile aynı) */
 export const CONNS = ['abc', 'a', 'b', 'c', 'ab', 'bc', 'ca'];
-export const XF_CONNS = { YNyn0: 'YNyn0 (topraklı yıldız – topraklı yıldız)', Dyn1: 'Dyn1 (AG 30° geri; ANSI)', Dyn11: 'Dyn11 (AG 30° ileri; IEC dağıtım trafosu)' };
-export const LOAD_MODELS = { PQ: 'Sabit güç', I: 'Sabit akım', Z: 'Sabit empedans' };
+export const XF_CONNS = { YNyn0: t('YNyn0 (topraklı yıldız – topraklı yıldız)'), Dyn1: t('Dyn1 (AG 30° geri; ANSI)'), Dyn11: t('Dyn11 (AG 30° ileri; IEC dağıtım trafosu)') };
+export const LOAD_MODELS = { PQ: t('Sabit güç'), I: t('Sabit akım'), Z: t('Sabit empedans') };
 export const UB_REFS = {
-  method: 'İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10) — yöntem, kod sıfırdan',
-  carson: 'Değiştirilmiş Carson denklemleri + Kron indirgemesi (Kersting bl. 4)',
-  vuf: 'Gerilim dengesizliği |V2|/|V1| (IEC 61000-4-30 tanımı); EN 50160:2010 §4.2.5 AG sınırı %2 (10 dk ortalamaların %95\'i) bilgi amaçlı',
-  ieee: 'Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları — sayısal fikstür olarak tests/unbal1-fixtures.js',
+  method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10) — yöntem, kod sıfırdan'),
+  carson: t('Değiştirilmiş Carson denklemleri + Kron indirgemesi (Kersting bl. 4)'),
+  vuf: t('Gerilim dengesizliği |V2|/|V1| (IEC 61000-4-30 tanımı); EN 50160:2010 §4.2.5 AG sınırı %2 (10 dk ortalamaların %95\'i) bilgi amaçlı'),
+  ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları — sayısal fikstür olarak tests/unbal1-fixtures.js'),
 };
 
 // ---------------------------------------------------------------- küçük yardımcılar
@@ -117,7 +119,7 @@ export function xfWindings(conn) {
 export function xfModel(t = {}) {
   const conn = XF_CONNS[t.conn] ? t.conn : 'YNyn0';
   const Sn = pos(t.Sn), Uh = pos(t.Uh), Ul = pos(t.Ul);
-  if (!Sn || !Uh || !Ul) throw new Error('Transformatör Sn / Uh / Ul eksik');
+  if (!Sn || !Uh || !Ul) throw new Error(i18n.t('Transformatör Sn / Uh / Ul eksik'));
   const Zb = (Ul * Ul) / (Sn * 1e3);
   let R = num(t.R), Xp = num(t.X);
   if (R == null || Xp == null) {
@@ -145,9 +147,9 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
   const issue = (code, severity, text, ids = []) => issues.push({ code, severity, text, ids, source: 'unbal' });
   const nodes = new Map((net.nodes || []).map((n) => [n.id, n]));
   const src = net.source || (net.sources || [])[0];
-  if (!src || !nodes.has(src.node ?? src.id)) throw new Error('Kaynak düğümü yok');
+  if (!src || !nodes.has(src.node ?? src.id)) throw new Error(t('Kaynak düğümü yok'));
   const root = src.node ?? src.id;
-  if ((net.sources || []).length > 1) issue('multiSource', 'error', `${net.sources.length} enerjili kaynak var — dengesiz akış aşama 1 tek kaynaklı radyal ağ çözer; ilk kaynak (${root}) kullanıldı`, net.sources.slice(1).map((s) => s.node ?? s.id));
+  if ((net.sources || []).length > 1) issue('multiSource', 'error', t('{length} enerjili kaynak var — dengesiz akış aşama 1 tek kaynaklı radyal ağ çözer; ilk kaynak ({root}) kullanıldı', { length: net.sources.length, root }), net.sources.slice(1).map((s) => s.node ?? s.id));
   const UrefLN = (() => {
     if (Array.isArray(src.V)) return Math.max(...src.V.map((z) => X.abs(toCx(z))));
     return pos(src.E) ?? (pos(nodes.get(root)?.Un) ?? 400) / SQ3;
@@ -158,7 +160,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
   const adj = new Map([...nodes.keys()].map((k) => [k, []]));
   const brs = new Map();
   for (const b0 of net.branches || []) {
-    if (!nodes.has(b0.from) || !nodes.has(b0.to) || b0.from === b0.to) { issue('badBranch', 'warn', `${b0.name || b0.id}: uç düğüm yok — dal yok sayıldı`, [b0.id]); continue; }
+    if (!nodes.has(b0.from) || !nodes.has(b0.to) || b0.from === b0.to) { issue('badBranch', 'warn', t('{v1}: uç düğüm yok — dal yok sayıldı', { v1: b0.name || b0.id }), [b0.id]); continue; }
     const b = { ...b0, kind: b0.kind || 'line' };
     b.idx = phaseIdx(b.phases || 'abc');
     if (b.kind === 'line') {
@@ -189,32 +191,32 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       const b = brs.get(bid);
       if (tree.has(bid)) continue;
       const o = b.from === k ? b.to : b.from;
-      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', `${b.name || b.id}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer (gözlü ağ Dalga 4); dal açık kabul edildi`, [b.id]); } continue; }
-      if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', `${b.name || b.id}: ${b.kind === 'xf' ? 'transformatör' : 'regülatör'} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi`, [b.id]); continue; }
+      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer (gözlü ağ Dalga 4); dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
+      if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? t('transformatör') : t('regülatör') }), [b.id]); continue; }
       tree.add(bid); seen.add(o); order.push(o);
       parent.set(o, { from: k, branch: bid });
       const pp = nodePh.get(k);
       let ph = b.kind === 'xf' ? [0, 1, 2] : b.idx.filter((x) => pp.includes(x));
-      if (b.kind === 'xf' && pp.length < 3) { issue('xfPhases', 'error', `${b.name || b.id}: transformatör YG tarafında üç faz yok`, [b.id]); ph = []; }
-      if (b.kind !== 'xf' && ph.length < b.idx.length) issue('phaseMissing', 'warn', `${b.name || b.id}: dalın ${b.idx.filter((x) => !pp.includes(x)).map((x) => 'abc'[x]).join(', ')} fazı üst düğümde yok`, [b.id]);
+      if (b.kind === 'xf' && pp.length < 3) { issue('xfPhases', 'error', t('{v1}: transformatör YG tarafında üç faz yok', { v1: b.name || b.id }), [b.id]); ph = []; }
+      if (b.kind !== 'xf' && ph.length < b.idx.length) issue('phaseMissing', 'warn', t('{v1}: dalın {v2} fazı üst düğümde yok', { v1: b.name || b.id, v2: b.idx.filter((x) => !pp.includes(x)).map((x) => 'abc'[x]).join(', ') }), [b.id]);
       nodePh.set(o, ph);
       grounded.set(o, b.kind === 'xf' ? true : b.kind === 'line' ? !b.wire4 : grounded.get(k));
     }
   }
   const energized = new Set(order);
-  for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', `${b.name || b.id}: göz oluşturan dal — radyal olmayan kısım yok sayıldı`, [b.id]);
+  for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', t('{v1}: göz oluşturan dal — radyal olmayan kısım yok sayıldı', { v1: b.name || b.id }), [b.id]);
   // yükler
   const loadsAt = new Map();
   const skipped = new Set(); // girdi yük nesneleri değiştirilmez (yeniden çözümde eski işaret kalmasın)
   for (const ld of net.loads || []) {
-    if (!nodes.has(ld.node)) { issue('badLoad', 'warn', `${ld.meta?.name || ld.id}: düğüm yok`, [ld.id]); continue; }
+    if (!nodes.has(ld.node)) { issue('badLoad', 'warn', t('{v1}: düğüm yok', { v1: ld.meta?.name || ld.id }), [ld.id]); continue; }
     if (!loadsAt.has(ld.node)) loadsAt.set(ld.node, []);
     loadsAt.get(ld.node).push(ld);
     if (energized.has(ld.node)) {
       const ph = nodePh.get(ld.node);
       const need = loadElements(ld, pos(nodes.get(ld.node)?.Un) ?? 400).flatMap((e) => (e.q === 3 ? [e.p] : [e.p, e.q]));
       const miss = [...new Set(need.filter((p) => !ph.includes(p)))];
-      if (miss.length) { skipped.add(ld); issue('loadPhase', 'error', `${ld.meta?.name || ld.id}: bağlı olduğu ${miss.map((x) => 'abc'[x]).join(', ')} fazı düğümde yok — yük çözüme katılmadı`, [ld.id]); }
+      if (miss.length) { skipped.add(ld); issue('loadPhase', 'error', t('{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı', { v1: ld.meta?.name || ld.id, v2: miss.map((x) => 'abc'[x]).join(', ') }), [ld.id]); }
     }
   }
   const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1);
@@ -310,7 +312,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
   }
   if (it > maxIt) it = maxIt;
   for (const [k, arr] of loadsAt) if (energized.has(k)) for (const ld of arr) if (!skipped.has(ld)) Iload.set(ld.id, loadCurrents4(ld, V.get(k), pos(nodes.get(k)?.Un) ?? 400));
-  if (!converged) issue('notConverged', 'error', `Dengesiz yük akışı ${maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi ${nf(dVmax, 4)} V) — yük çok büyük ya da empedans hatalı olabilir`);
+  if (!converged) issue('notConverged', 'error', t('Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, dVmax: nf(dVmax, 4) }));
   return { nodes, branches: brs, root, source: { ...src, Vsrc, Zs }, parent, order, energized, tree, nodePh, grounded, V, Ibr, Isrc, Iearth, Iload, loads: net.loads || [], skipped, iterations: it, converged, dVmax, issues, UrefLN };
 }
 
@@ -434,7 +436,7 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
         const xf = xfModel({ ...spec.xf, Uh: spec.xf.Uh ?? nA?.Un, Ul: spec.xf.Ul ?? nB?.Un });
         net.branches.push({ id: b.id, from: b.a, to: b.b, kind: 'xf', xf, name: b.name, meta: { ...(b.meta || {}), lineType: 'xf', conn: xf.conn } });
         continue;
-      } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: `${b.name || b.id}: transformatör tanımı kullanılamadı (${err.message}) — kablo modeli alındı`, ids: [b.id], source: 'unbal' }); }
+      } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: t('{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı', { v1: b.name || b.id, message: err.message }), ids: [b.id], source: 'unbal' }); }
     }
     if (spec && spec.type && spec.type !== 'cable') {
       try {
@@ -446,9 +448,9 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
         const r = lineFromSpec({ ...sp2, L, phases: ph }, { f });
         o.Z = r.Z; o.Y = spec.shunt === false ? null : r.Y; o.tn = r.tn;
         if (open && r.Z4) o.Z4 = r.Z4;
-        else if (open) issues.push({ code: 'lineSpec', severity: 'warn', text: `${b.name || b.id}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — ${spec.type} modelinde topraklı nötr (3×3) kullanıldı`, ids: [b.id], source: 'unbal' });
+        else if (open) issues.push({ code: 'lineSpec', severity: 'warn', text: t('{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı', { v1: b.name || b.id, type: spec.type }), ids: [b.id], source: 'unbal' });
         o.meta.lineType = spec.type; o.meta.L = L; o.meta.note = r.note;
-      } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: `${b.name || b.id}: hat tanımı kullanılamadı (${err.message}) — kablo R/X modeli alındı`, ids: [b.id], source: 'unbal' }); }
+      } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: t('{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı', { v1: b.name || b.id, message: err.message }), ids: [b.id], source: 'unbal' }); }
     }
     if (!o.Z && !o.Z4) {
       const Z4 = X.zeros(4);
@@ -519,43 +521,43 @@ export function ubFindings(S, st = normalizeUbSettings(), { isBus = null } = {})
   const add = (code, severity, text, ids) => out.push({ code, severity, text, ids, source: 'unbal' });
   for (const n of S.nodes.values()) {
     if (!n.energized || (isBus && !isBus(n.id))) continue;
-    if (n.vuf != null && n.vuf > st.vufMax + 1e-9) add('vuf', 'warn', `${n.name}: gerilim dengesizliği VUF = %${nf(n.vuf, 2)} > %${nf(st.vufMax, 1)} (|V2|/|V1|)`, [n.id]);
+    if (n.vuf != null && n.vuf > st.vufMax + 1e-9) add('vuf', 'warn', t('{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)', { name: n.name, vuf: nf(n.vuf, 2), vufMax: nf(st.vufMax, 1) }), [n.id]);
     const pu = n.pu.filter((x) => x != null);
     if (!pu.length) continue;
     const lo = Math.min(...pu) * 100, hi = Math.max(...pu) * 100;
-    if (lo < st.Umin) add('underVoltage', 'warn', `${n.name}: en düşük faz gerilimi %${nf(lo, 1)} < %${nf(st.Umin, 0)}`, [n.id]);
-    if (hi > st.Umax) add('overVoltage', 'warn', `${n.name}: en yüksek faz gerilimi %${nf(hi, 1)} > %${nf(st.Umax, 0)} (dengesiz yükte nötr kayması)`, [n.id]);
+    if (lo < st.Umin) add('underVoltage', 'warn', t('{name}: en düşük faz gerilimi %{lo} < %{Umin}', { name: n.name, lo: nf(lo, 1), Umin: nf(st.Umin, 0) }), [n.id]);
+    if (hi > st.Umax) add('overVoltage', 'warn', t('{name}: en yüksek faz gerilimi %{hi} > %{Umax} (dengesiz yükte nötr kayması)', { name: n.name, hi: nf(hi, 1), Umax: nf(st.Umax, 0) }), [n.id]);
   }
   for (const b of S.branches.values()) {
     if (b.deenergized || b.In == null || b.phases?.length !== 3) continue;
     const Im = Math.max(...b.mag);
-    if (Im > 1e-6 && b.In > (st.inRatio / 100) * Im) add('neutral', 'info', `${b.name}: nötr akımı ${nf(b.In, 1)} A = en büyük faz akımının %${nf((100 * b.In) / Im, 0)}'i (eşik %${nf(st.inRatio, 0)}) — nötr kesitini denetleyin`, [b.id]);
+    if (Im > 1e-6 && b.In > (st.inRatio / 100) * Im) add('neutral', 'info', t('{name}: nötr akımı {In} A = en büyük faz akımının %{v1}\'i (eşik %{inRatio}) — nötr kesitini denetleyin', { name: b.name, In: nf(b.In, 1), v1: nf((100 * b.In) / Im, 0), inRatio: nf(st.inRatio, 0) }), [b.id]);
   }
   return out;
 }
 
 // ---------------------------------------------------------------- CSV
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', ','));
+const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül) */
 export function unbalCsv(U) {
   const S = U.S;
-  const rows = [['VoltCAD dengesiz yük akışı (abc)', U.mode?.name || '', S.converged ? `yakınsadı (${S.iterations} it.)` : 'YAKINSAMADI'], []];
-  rows.push(['Düğüm', 'Fazlar', 'Ua V', '∠a °', 'Ub V', '∠b °', 'Uc V', '∠c °', 'Ua pu', 'Ub pu', 'Uc pu', 'Uab V', 'Ubc V', 'Uca V', 'VUF %', 'V0 V', 'Vn V']);
+  const rows = [[tOut('VoltCAD dengesiz yük akışı (abc)'), U.mode?.name || '', S.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: S.iterations }) : tOut('YAKINSAMADI')], []];
+  rows.push([tOut('Düğüm'), tOut('Fazlar'), 'Ua V', '∠a °', 'Ub V', '∠b °', 'Uc V', '∠c °', 'Ua pu', 'Ub pu', 'Uc pu', 'Uab V', 'Ubc V', 'Uca V', 'VUF %', 'V0 V', 'Vn V']);
   for (const n of S.nodes.values()) {
-    if (!n.energized) { rows.push([n.name, 'enerjisiz']); continue; }
+    if (!n.energized) { rows.push([n.name, tOut('enerjisiz')]); continue; }
     rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
   }
   rows.push([]);
-  rows.push(['Dal', 'Tür', 'Fazlar', 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', 'Kayıp kW']);
+  rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
   for (const b of S.branches.values()) rows.push([b.name, b.kind, b.phases || '', fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.Ires, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P / 1e3, 4)]);
   rows.push([]);
-  rows.push(['Yük', 'Bağlantı', 'Model', 'U en düşük V', 'U pu', 'P kW', 'Q kVAr', 'IN A']);
+  rows.push([tOut('Yük'), tOut('Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
   for (const l of S.loads.values()) rows.push([l.meta?.name || l.id, `${l.conn}${l.wiring ? ' ' + l.wiring : ''}`, l.model || '', fx(l.Umin, 1), fx(l.puMin, 4), fx(l.P, 3), fx(l.Q, 3), fx(l.In, 2)]);
   rows.push([]);
   const t = S.totals;
-  rows.push(['Toplam', `Pyük ${fx(t.Pload, 3)} kW`, `Qyük ${fx(t.Qload, 3)} kVAr`, `Pkayıp ${fx(t.Ploss, 3)} kW`, `Pkaynak ${fx(t.Psrc, 3)} kW`]);
-  for (const i of U.issues || []) rows.push(['Bulgu', i.severity, i.text]);
+  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
+  for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, i.text]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 

@@ -6,16 +6,17 @@
 import { findingId, registerPack, getPack } from '../rules.js';
 import { auditDrawing } from '../atex-zones.js';
 import { normalizeState, sourceWarnings, ZONES, CLAUSES, EXT_KEY } from '../atex.js';
+import { t } from '../i18n.js';
 
 export const ATEX_CODES = {
-  'EX.EPL': { severity: 'error', title: 'Ekipman koruma düzeyi (EPL) bölgenin gerektirdiğinden düşük', clause: CLAUSES['EX.EPL'], fix: 'Bölge 0/1/2 için en az Ga/Gb/Gc, Bölge 20/21/22 için en az Da/Db/Dc EPL\'li ekipman seçin (KATALOG / EXISARET)', fixCmd: 'EXLISTE' },
-  'EX.GRUP': { severity: 'error', title: 'Ekipman grubu ortamdaki maddenin grubuna uygun değil', clause: CLAUSES['EX.GRUP'], fix: 'Madde grubuna eşit ya da daha üst gruplu ekipman seçin (IIC ⊇ IIB ⊇ IIA; IIIC ⊇ IIIB ⊇ IIIA)', fixCmd: 'EXLISTE' },
-  'EX.TSINIF': { severity: 'error', title: 'Ekipman yüzey sıcaklığı tutuşma sıcaklığı sınırını aşıyor', clause: CLAUSES['EX.TSINIF'], fix: 'Daha düşük sıcaklık sınıflı (T4 → T5/T6) ya da daha düşük Tmax\'lı ekipman seçin', fixCmd: 'EXLISTE' },
-  'EX.VERI': { severity: 'warning', title: 'Tehlikeli bölgedeki ekipmanın Ex verisi yok', clause: CLAUSES['EX.VERI'], fix: 'Ekipmana Ex işaretli katalog kaydı atayın (KATALOGATA) ya da Ex işaretini girin (EXISARET)', fixCmd: 'EXISARET' },
-  'EX.TA': { severity: 'warning', title: 'Proje ortam sıcaklığı ekipmanın Ta aralığı dışında', clause: CLAUSES['EX.TA'], fix: 'Geniş Ta aralıklı ekipman seçin ya da proje ortam sıcaklığını (EXBOLGE) gözden geçirin', fixCmd: 'EXBOLGE' },
-  'EX.MADDE': { severity: 'unchecked', title: 'Bölgenin madde verisi (grup / tutuşma sıcaklığı) eksik', clause: CLAUSES['EX.MADDE'], fix: 'EXBOLGE: salım kaynağının madde grubunu ve tutuşma sıcaklığını girin', fixCmd: 'EXBOLGE' },
-  'EX.TAHMIN': { severity: 'warning', title: 'Bölge yayılımı basitleştirilmiş tahminden alındı ve doğrulanmadı', clause: CLAUSES['EX.TAHMIN'], fix: 'Yayılım mesafesini IEC 60079-10-1 değerlendirmesiyle doğrulayıp "doğruladım" işaretleyin (EXBOLGE)', fixCmd: 'EXBOLGE' },
-  'EX.KAYNAK': { severity: 'warning', title: 'Salım kaynağı tanımı tutarsız', clause: 'IEC 60079-10-1 (bölge sınıflandırması proje girdisi)', fix: 'EXBOLGE penceresinde kaynağın bölge yarıçaplarını ve madde verisini düzeltin', fixCmd: 'EXBOLGE' },
+  'EX.EPL': { severity: 'error', title: t('Ekipman koruma düzeyi (EPL) bölgenin gerektirdiğinden düşük'), clause: CLAUSES['EX.EPL'], fix: t('Bölge 0/1/2 için en az Ga/Gb/Gc, Bölge 20/21/22 için en az Da/Db/Dc EPL\'li ekipman seçin (KATALOG / EXISARET)'), fixCmd: 'EXLISTE' },
+  'EX.GRUP': { severity: 'error', title: t('Ekipman grubu ortamdaki maddenin grubuna uygun değil'), clause: CLAUSES['EX.GRUP'], fix: t('Madde grubuna eşit ya da daha üst gruplu ekipman seçin (IIC ⊇ IIB ⊇ IIA; IIIC ⊇ IIIB ⊇ IIIA)'), fixCmd: 'EXLISTE' },
+  'EX.TSINIF': { severity: 'error', title: t('Ekipman yüzey sıcaklığı tutuşma sıcaklığı sınırını aşıyor'), clause: CLAUSES['EX.TSINIF'], fix: t('Daha düşük sıcaklık sınıflı (T4 → T5/T6) ya da daha düşük Tmax\'lı ekipman seçin'), fixCmd: 'EXLISTE' },
+  'EX.VERI': { severity: 'warning', title: t('Tehlikeli bölgedeki ekipmanın Ex verisi yok'), clause: CLAUSES['EX.VERI'], fix: t('Ekipmana Ex işaretli katalog kaydı atayın (KATALOGATA) ya da Ex işaretini girin (EXISARET)'), fixCmd: 'EXISARET' },
+  'EX.TA': { severity: 'warning', title: t('Proje ortam sıcaklığı ekipmanın Ta aralığı dışında'), clause: CLAUSES['EX.TA'], fix: t('Geniş Ta aralıklı ekipman seçin ya da proje ortam sıcaklığını (EXBOLGE) gözden geçirin'), fixCmd: 'EXBOLGE' },
+  'EX.MADDE': { severity: 'unchecked', title: t('Bölgenin madde verisi (grup / tutuşma sıcaklığı) eksik'), clause: CLAUSES['EX.MADDE'], fix: t('EXBOLGE: salım kaynağının madde grubunu ve tutuşma sıcaklığını girin'), fixCmd: 'EXBOLGE' },
+  'EX.TAHMIN': { severity: 'warning', title: t('Bölge yayılımı basitleştirilmiş tahminden alındı ve doğrulanmadı'), clause: CLAUSES['EX.TAHMIN'], fix: t('Yayılım mesafesini IEC 60079-10-1 değerlendirmesiyle doğrulayıp "doğruladım" işaretleyin (EXBOLGE)'), fixCmd: 'EXBOLGE' },
+  'EX.KAYNAK': { severity: 'warning', title: t('Salım kaynağı tanımı tutarsız'), clause: t('IEC 60079-10-1 (bölge sınıflandırması proje girdisi)'), fix: t('EXBOLGE penceresinde kaynağın bölge yarıçaplarını ve madde verisini düzeltin'), fixCmd: 'EXBOLGE' },
 };
 
 let lookupFn = null;
@@ -42,13 +43,13 @@ export function atexFindings({ entities = [], project = null, lookup = lookupFn 
     }
   }
   for (const z of audit.zoneNotes) {
-    out.push({ code: 'EX.MADDE', severity: 'unchecked', key: `zone|${z.sid || ''}|${z.zone}`, message: `${ZONES[z.zone].label}${z.sid ? ` (kaynak ${z.sid})` : ''}: madde verisi eksik (${z.missing.join(', ')}) — bölgedeki ekipmanın grup / sıcaklık denetimi yapılamaz`, refs: { uids: z.refs.map((r) => r.uid).filter(Boolean), panel: null, circuit: null, ents: z.refs.slice(0, 20) } });
+    out.push({ code: 'EX.MADDE', severity: 'unchecked', key: `zone|${z.sid || ''}|${z.zone}`, message: t('{v1}{v2}: madde verisi eksik ({missing}) — bölgedeki ekipmanın grup / sıcaklık denetimi yapılamaz', { v1: ZONES[z.zone].label, v2: z.sid ? ` (kaynak ${z.sid})` : '', missing: z.missing.join(', ') }), refs: { uids: z.refs.map((r) => r.uid).filter(Boolean), panel: null, circuit: null, ents: z.refs.slice(0, 20) } });
   }
   for (const s of st?.sources || []) {
     for (const z of s.zones) if (z.est && !z.est.verified) {
-      out.push({ code: 'EX.TAHMIN', severity: 'warning', key: `${s.id}|${z.zone}`, message: `Kaynak ${s.id}${s.name ? ` ${s.name}` : ''}: ${ZONES[z.zone].label} yayılımı ${String(+(+z.r_m).toFixed(2)).replace('.', ',')} m basitleştirilmiş tahminden (${z.est.method || 'serbest jet'}) — doğrulanmadı` });
+      out.push({ code: 'EX.TAHMIN', severity: 'warning', key: `${s.id}|${z.zone}`, message: t('Kaynak {id}{v1}: {v2} yayılımı {v3} m basitleştirilmiş tahminden ({v4}) — doğrulanmadı', { id: s.id, v1: s.name ? ` ${s.name}` : '', v2: ZONES[z.zone].label, v3: String(+(+z.r_m).toFixed(2)).replace('.', ','), v4: z.est.method || 'serbest jet' }) });
     }
-    for (const w of sourceWarnings(s)) out.push({ code: 'EX.KAYNAK', severity: 'warning', key: `${s.id}|${w.slice(0, 40)}`, message: `Kaynak ${s.id}${s.name ? ` ${s.name}` : ''}: ${w}` });
+    for (const w of sourceWarnings(s)) out.push({ code: 'EX.KAYNAK', severity: 'warning', key: `${s.id}|${w.slice(0, 40)}`, message: t('Kaynak {id}{v1}: {w}', { id: s.id, v1: s.name ? ` ${s.name}` : '', w }) });
   }
   return out;
 }
@@ -62,8 +63,8 @@ function ctxFindings(ctx) {
 }
 
 export const ATEX_PACK = {
-  id: 'atex', name: 'Tehlikeli bölge (ATEX) ekipman uygunluğu', version: '1', source: 'atex',
-  desc: 'EX.EPL (EPL yetersiz), EX.GRUP (gaz/toz grubu), EX.TSINIF (sıcaklık sınıfı / Tmax), EX.VERI (Ex verisi yok), EX.TA (ortam sıcaklığı), EX.MADDE (madde verisi eksik), EX.TAHMIN (doğrulanmamış tahmin), EX.KAYNAK',
+  id: 'atex', name: t('Tehlikeli bölge (ATEX) ekipman uygunluğu'), version: '1', source: 'atex',
+  desc: t('EX.EPL (EPL yetersiz), EX.GRUP (gaz/toz grubu), EX.TSINIF (sıcaklık sınıfı / Tmax), EX.VERI (Ex verisi yok), EX.TA (ortam sıcaklığı), EX.MADDE (madde verisi eksik), EX.TAHMIN (doğrulanmamış tahmin), EX.KAYNAK'),
   rules: Object.entries(ATEX_CODES).map(([code, x]) => ({
     code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, fixCmd: x.fixCmd, title: x.title,
     check: (t, ctx) => ctxFindings(ctx).filter((f) => f.code === code),
