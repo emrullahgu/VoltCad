@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   FORMAT, CIE_BETA, CIE_TANG, RtableError, validateTable, parseCSV, toCSV, importTable,
-  rAt, qAt, foldBeta, luminanceTerm, q0Of, s1Of, s2Of, classifyS1, summarize, scaleToQ0, lambertTable,
+  rAt, qAt, foldBeta, layoutFromLabel, luminanceTerm, q0Of, s1Of, s2Of, classifyS1, summarize, scaleToQ0, lambertTable,
 } from '../src/road/rtable.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,45 @@ test('Lambert tablosu: r = (ρ/π)·cos³γ·10⁴ → q0 = ρ/π (%0,5), S1 = c
     near(s1Of(L), Math.pow(5, -1.5), 1e-9, 'S1');
     near(s2Of(L), 1, 0.005, 'S2');
   }
+});
+
+// Bağımsız sayısal integral (bileşik Simpson) — q0Of'un kapalı biçim formülünü kullanmaz
+const simpson = (fn, a, b, n = 20000) => {
+  const h = (b - a) / n; let s = fn(a) + fn(b);
+  for (let k = 1; k < n; k++) s += fn(a + k * h) * (k % 2 ? 4 : 2);
+  return s * h / 3;
+};
+// Verilen q(β, t) ile CIE ızgarasında tablo kur: r = q·cos³γ·10⁴
+const tableFromQ = (qFn, beta = CIE_BETA, tanGamma = CIE_TANG) => validateTable({
+  format: FORMAT, olcek: 1e-4, beta: [...beta], tanGamma: [...tanGamma],
+  r: tanGamma.map((tg) => beta.map((b) => qFn(b, tg) * Math.pow(1 + tg * tg, -1.5) * 1e4)),
+});
+
+test('q0: tanγ\'ya göre doğrusal (sabit olmayan) q için tam — eğim terimi sınanır', () => {
+  const a = 0.05, b = 0.012;
+  const tb = tableFromQ((_, tg) => a + b * tg);
+  const tmax = 12;
+  const num = simpson((x) => (a + b * x) * x * Math.pow(1 + x * x, -1.5), 0, tmax);
+  const expected = num / (1 - 1 / Math.sqrt(1 + tmax * tmax));
+  near(q0Of(tb), expected, 1e-6, 'q0 (doğrusal q)');
+  // Lambert sabitinden belirgin farklı olmalı: eğim gerçekten hesaba giriyor
+  assert.ok(Math.abs(q0Of(tb) - a) / a > 0.1);
+  // azalan eğim de (q pozitif kaldığı sürece)
+  const tb2 = tableFromQ((_, tg) => 0.2 - 0.01 * tg);
+  const num2 = simpson((x) => (0.2 - 0.01 * x) * x * Math.pow(1 + x * x, -1.5), 0, tmax);
+  near(q0Of(tb2), num2 / (1 - 1 / Math.sqrt(145)), 1e-6, 'q0 (azalan q)');
+});
+
+test('q0: β\'ya göre değişen q (β ve tanγ\'da doğrusal) — yamuk kuralı tam', () => {
+  const a = 0.04, b = 0.01, c = 0.6;
+  const tb = tableFromQ((beta, tg) => (a + b * tg) * (1 + c * beta / 180));
+  const tInt = simpson((x) => (a + b * x) * x * Math.pow(1 + x * x, -1.5), 0, 12);
+  const bInt = simpson((beta) => 1 + c * beta / 180, 0, 180) / 180; // = 1 + c/2
+  near(q0Of(tb), tInt / (1 - 1 / Math.sqrt(145)) * bInt, 1e-6, 'q0 (β-değişken)');
+  // düzgün olmayan q (t²) kaba ızgarada yaklaşık: %2 içinde
+  const tb3 = tableFromQ((_, tg) => 0.02 + 0.001 * tg * tg);
+  const num3 = simpson((x) => (0.02 + 0.001 * x * x) * x * Math.pow(1 + x * x, -1.5), 0, 12);
+  near(q0Of(tb3), num3 / (1 - 1 / Math.sqrt(145)), 0.02, 'q0 (ikinci dereceden q)');
 });
 
 test('Lambert: kaba ve standart dışı ızgarada da q0 %0,5 içinde', () => {
@@ -95,6 +134,28 @@ test('tanγ > son eksen kuralı: zero (varsayılan) / clamp / error', () => {
   assert.equal(rAt(L, 0, 12.01), 0);
 });
 
+test('qAt clamp: tablo dışında q son satırdaki değerde kalır (sınırsız büyümez)', () => {
+  const L = lambertTable(0.2);
+  const q = 0.2 / Math.PI;
+  near(qAt(L, 0, 50, { outOfRange: 'clamp' }), q, 1e-9, 'q(50) clamp');
+  near(qAt(L, 0, 12, { outOfRange: 'clamp' }), q, 1e-9);
+  assert.equal(qAt(L, 0, 50), 0, 'zero kuralında 0');
+  throwsCode(() => qAt(L, 0, 50, { outOfRange: 'error' }), 'E_RANGE');
+});
+
+test('rAt / luminanceTerm: sayı olmayan β, şiddet ve yükseklik reddedilir', () => {
+  throwsCode(() => rAt(T, NaN, 1), 'E_BETA');
+  throwsCode(() => rAt(T, undefined, 1), 'E_BETA');
+  throwsCode(() => rAt(T, Infinity, 1), 'E_BETA');
+  throwsCode(() => rAt(T, 0, NaN), 'E_TANG');
+  throwsCode(() => luminanceTerm(T, { beta: undefined, tanG: 1, intensity: 100, height: 8 }), 'E_BETA');
+  throwsCode(() => luminanceTerm(T, { beta: 0, tanG: 1, intensity: NaN, height: 8 }), 'E_INTENSITY');
+  throwsCode(() => luminanceTerm(T, { beta: 0, tanG: 1, intensity: -1, height: 8 }), 'E_INTENSITY');
+  throwsCode(() => luminanceTerm(T, { beta: 0, tanG: 1, height: 8 }), 'E_INTENSITY');
+  throwsCode(() => luminanceTerm(T, { beta: 0, tanG: 1, intensity: 1, height: Infinity }), 'E_HEIGHT');
+  assert.equal(luminanceTerm(T, { beta: 0, tanG: 0, intensity: 0, height: 8 }), 0);
+});
+
 // ------------------------------------------------------------------ CSV
 
 const csvOf = (tb, delim = ',') => toCSV(tb).replace(/,/g, delim);
@@ -123,6 +184,40 @@ test('CSV gidiş-dönüş (virgül, noktalı virgül + ondalık virgül, sekme, 
   assert.deepEqual(tr.beta, [0, 10, 180]);
   assert.deepEqual(tr.tanGamma, [0, 1, 2]);
   assert.deepEqual(tr.r, T.r);
+  assert.equal(tr.uyarilar.length, 0, 'etiketten okunan düzen uyarı vermez');
+});
+
+test('CSV düzeni başlık etiketinden okunur; sezgisel kural yalnız belirsiz etikette ve uyarıyla', () => {
+  assert.equal(layoutFromLabel('tanγ\\β'), false);
+  assert.equal(layoutFromLabel('tanG\\beta'), false);
+  assert.equal(layoutFromLabel('β\\tanγ'), true);
+  assert.equal(layoutFromLabel('Beta/TanG'), true);
+  assert.equal(layoutFromLabel('tanG'), false);
+  assert.equal(layoutFromLabel('beta'), true);
+  assert.equal(layoutFromLabel('x'), null);
+  assert.equal(layoutFromLabel(''), null);
+  // normal düzen, β sütunları ≤ 12°: etiket sayesinde devrilmez
+  const csv = 'tanG,0,5,10\n0,100,90,80\n1,50,45,40\n2,10,9,8\n3,5,4,3\n';
+  const n = parseCSV(csv);
+  assert.deepEqual(n.beta, [0, 5, 10]);
+  assert.deepEqual(n.tanGamma, [0, 1, 2, 3]);
+  assert.equal(n.uyarilar.length, 0);
+  // devrik etiket, başlık > 12 olsa da devrik okunur
+  const d = parseCSV('beta\\tanG,0,6,12,20\n0,100,50,10,1\n180,90,40,9,1\n');
+  assert.deepEqual(d.beta, [0, 180]);
+  assert.deepEqual(d.tanGamma, [0, 6, 12, 20]);
+  // belirsiz etiket: sezgisel kural + uyarı (summarize'da da görünür)
+  const h = parseCSV('x,0,5,10\n0,100,90,80\n1,50,45,40\n2,10,9,8\n');
+  assert.deepEqual(h.tanGamma, [0, 5, 10]);
+  assert.equal(h.uyarilar.length, 1);
+  assert.ok(summarize(h).uyarilar.includes(h.uyarilar[0]));
+  const h2 = parseCSV('x,0,90,180\n0,100,90,80\n1,50,45,40\n');
+  assert.deepEqual(h2.beta, [0, 90, 180]);
+  assert.equal(h2.uyarilar.length, 1);
+  // opts.transposed etiketi ezer, uyarı yok
+  const o = parseCSV(csv, { transposed: true });
+  assert.deepEqual(o.beta, [0, 1, 2, 3]);
+  assert.equal(o.uyarilar.length, 0);
 });
 
 test('bozuk CSV reddedilir: eksik satır, eksik hücre, metin hücre, negatif değer', () => {
@@ -139,6 +234,29 @@ test('bozuk CSV reddedilir: eksik satır, eksik hücre, metin hücre, negatif de
   const col = L.beta.indexOf(45) + 1;
   const dropCol = lines.map((l) => (l.startsWith('#') ? l : l.split(',').filter((_, k) => k !== col).join(','))).join('\n');
   throwsCode(() => parseCSV(dropCol), 'E_MISSING_COL');
+  const missingOfErr = (fn) => { try { fn(); } catch (e) { return e; } return null; };
+  // son satır (tanγ = 12) düşürüldü
+  const dropLast = lines.filter((l) => !l.startsWith('12,')).join('\n');
+  let e = missingOfErr(() => parseCSV(dropLast));
+  assert.equal(e?.code, 'E_MISSING_ROW');
+  assert.deepEqual(e.missing, [12]);
+  assert.match(e.message, /12/);
+  // son sütun (β = 180) düşürüldü
+  const colEnd = L.beta.indexOf(180) + 1;
+  const dropColEnd = lines.map((l) => (l.startsWith('#') ? l : l.split(',').filter((_, k) => k !== colEnd).join(','))).join('\n');
+  e = missingOfErr(() => parseCSV(dropColEnd));
+  assert.equal(e?.code, 'E_MISSING_COL');
+  assert.deepEqual(e.missing, [180]);
+  // üç iç satır (1.5, 2.5, 3.5) düşürüldü
+  const drop3 = lines.filter((l) => !/^(1\.5|2\.5|3\.5),/.test(l)).join('\n');
+  e = missingOfErr(() => parseCSV(drop3));
+  assert.equal(e?.code, 'E_MISSING_ROW');
+  assert.deepEqual(e.missing, [1.5, 2.5, 3.5]);
+  // kesilmiş tablo (tanγ ≤ 6) da reddedilir; bilerek kesilmişse allowSubsetAxes ile kabul
+  const cut = lines.filter((l) => { const m = /^([\d.]+),/.exec(l); return !m || Number(m[1]) <= 6; }).join('\n');
+  throwsCode(() => parseCSV(cut), 'E_MISSING_ROW');
+  assert.equal(parseCSV(cut, { allowSubsetAxes: true }).tanGamma.at(-1), 6);
+  throwsCode(() => importTable(JSON.stringify({ ...L, tanGamma: L.tanGamma.slice(0, -1), r: L.r.slice(0, -1) })), 'E_MISSING_ROW');
   // eksik hücre
   const shortRow = lines.map((l, k) => (k === hdrIdx + 3 ? l.split(',').slice(0, -2).join(',') : l)).join('\n');
   throwsCode(() => parseCSV(shortRow), 'E_ROW_LEN');

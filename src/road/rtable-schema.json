@@ -40,6 +40,10 @@
       "type": "boolean", "default": false,
       "description": "Kullanıcı değerleri kendi nüshasıyla doğruladı mı. İçe aktarmada her zaman false."
     },
-    "not": { "type": "string" }
+    "not": { "type": "string" },
+    "uyarilar": {
+      "type": "array", "items": { "type": "string" }, "default": [],
+      "description": "İçe aktarma uyarıları (ör. CSV düzeni etiketten anlaşılamadı). İçe aktarma anındaki arayüz dilinde saklanır; summarize() uyarılarına eklenir."
+    }
   }
 }

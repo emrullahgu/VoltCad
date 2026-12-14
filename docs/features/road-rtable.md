@@ -34,12 +34,15 @@ CIE / EN 13201-3 ızgarası (yalnız eksen tanımı):
 
 Başka ızgaralar da kabul edilir. Özet bu durumda "Eksenler standart ızgaradan farklı" uyarısı verir.
 
+**Eksik satır/sütun kuralı:** Eksen standart eksenin *kesin alt kümesiyse* ve standart eksenin en az yarısı kadar değer içeriyorsa tablo bozuk sayılır (`E_MISSING_ROW` / `E_MISSING_COL`). Bu kural iç satırların düşmesini, son satırın (tanγ = 12) ve son sütunun (β = 180) düşmesini de yakalar. Hata iletisi eksik değerleri, uç değerler dahil, listeler (`RtableError.missing`). Daha seyrek, kendi ızgarası olan tablolar (ör. tanγ = 0, 1, 3, 6, 12) kabul edilir. Bilerek kesilmiş bir tablo `allowSubsetAxes: true` seçeneğiyle içe aktarılabilir. Bu denetim içe aktarma kapısıdır: `summarize`, `toCSV` ve `scaleToQ0` modele girmiş tabloyu yeniden denetlemez.
+
 ## Enterpolasyon
 
 - r(β, tanγ) β ve tanγ eksenlerinde **ikili doğrusal** hesaplanır. Düğümlerde değer birebir aynıdır, iki düğüm arasında doğrusaldır.
+- β ve tanγ sonlu sayı olmalıdır (`E_BETA`, `E_TANG`). `luminanceTerm` ayrıca ışık şiddetini (sonlu, ≥ 0; `E_INTENSITY`) ve montaj yüksekliğini (sonlu, > 0; `E_HEIGHT`) denetler. Böylece NaN sessizce toplamlara karışmaz.
 - **tanγ > son eksen değeri** (ör. 12) için seçenek `outOfRange` vardır:
   - `'zero'` (varsayılan): r = 0, katkı yok;
-  - `'clamp'`: son satır kullanılır;
+  - `'clamp'`: son satır kullanılır. `qAt` bu durumda cos⁻³γ çarpanını da son eksen değerinde alır, q sınırsız büyümez;
   - `'error'`: hata verilir.
 
   prEN 13201-3:2026 §5.3.2'deki kesin kural **doğrulanmalı**.
@@ -50,6 +53,10 @@ Başka ızgaralar da kabul edilir. Özet bu durumda "Eksenler standart ızgarada
 dω = sinγ dγ dβ ve q = r/cos³γ olduğundan her β sütununda q, tanγ'ya göre düğümler arasında doğrusal alınır. Ardından ∫ q·t·(1+t²)^(−3/2) dt kapalı biçimde hesaplanır. β boyunca yamuk kuralı uygulanır. Ω0 = Δβ·(1 − 1/√(1 + tmax²)). Bu yöntem Lambert yüzeyi için tamdır (q0 = ρ/π, S2 = 1).
 
 Not: r'yi doğrusal alıp integrallemek kaba tanγ ızgarasında Lambert için yaklaşık %1 fazla verir. Bu yüzden q'da doğrusal alınır. CIE'nin ağırlık katsayılı sayısal yöntemiyle farkı kullanıcı tablosuyla **doğrulanmalı**.
+
+**İki ara değer farkı:** `rAt` / `qAt` r'yi doğrusal enterpole eder, `q0Of` ise q'yu (= r/cos³γ) doğrusal alır. Aynı tablo için bunlar iki farklı ara değerdir. Düğümlerde aynıdırlar, düğümler arasında kaba tanγ adımlarında yaklaşık %1 mertebesinde ayrılırlar.
+
+**Boş hücre:** q0 integralinde boş hücre 0 sayılır. Gerçek CIE tablolarındaki boş köşenin (büyük β, büyük tanγ) q0'ı ne kadar düşürdüğü **doğrulanmadı**. CIE 144'teki q0 değerleriyle karşılaştırılmalıdır. Bu, R3 / TEDAŞ Çizelge 7 karşılaştırmasını aşağı çekebilir.
 
 ## Sınıflandırma (S1)
 
@@ -83,7 +90,9 @@ tanG\beta,0,2,5,…,180
 ```
 
 - İlk veri satırı başlıktır. İlk hücre etikettir, kalan hücreler β değerleridir (°). Sonraki her satır bir tanγ değeri ve r değerlerinden oluşur.
-- Başlığın en büyük değeri ≤ 12 ise tablo **devrik** kabul edilir (satırlar β, sütunlar tanγ). Bu davranış `transposed` seçeneğiyle zorlanabilir.
+- Düzen önce başlığın ilk hücresindeki etiketten okunur. tanγ (`tan`, `γ`, `gamma`) β'dan (`β`, `beta`) önce geliyorsa normal düzendir (`tanγ\β`). β önce geliyorsa tablo **devriktir** (`β\tanγ`: satırlar β, sütunlar tanγ). Yalnız biri adlandırılmışsa o, satır ekseni sayılır.
+- Etiket boş ya da belirsizse (ör. `x`) başlığın en büyük değeri ≤ 12 ise devrik varsayılır. Bu durumda tabloya bir içe aktarma uyarısı eklenir (`uyarilar`), `summarize` bunu da gösterir.
+- `transposed` seçeneği her durumda etiketi ve sezgisel kuralı ezer.
 - Ayırıcı kendiliğinden bulunur: virgül, noktalı virgül ya da sekme. Noktalı virgül ve sekmede ondalık virgül kabul edilir. UTF-8 BOM atlanır.
 - `#` ile başlayan satırlar yorumdur. `# anahtar: değer` biçimindeki satırlar üst veri olarak okunur: `ad`, `kaynak`, `olcek`, `q0`, `not`.
 - Boş hücre, `-` ya da `–` boş hücre (`null`) sayılır.
@@ -95,30 +104,34 @@ tanG\beta,0,2,5,…,180
 | Kod | Durum |
 |---|---|
 | `E_ROW_LEN` | Eksik ya da fazla hücre (satır numarasıyla) |
-| `E_MISSING_ROW` / `E_MISSING_COL` | Standart eksenden bir ya da iki satır/sütun düşmüş |
+| `E_MISSING_ROW` / `E_MISSING_COL` | Standart eksenden satır/sütun düşmüş (iç, son satır tanγ = 12 ya da son sütun β = 180) |
 | `E_TANG0` | tanγ = 0 satırı yok |
 | `E_CELL` | Metin hücre |
 | `E_NEG` | Negatif değer |
 | `E_AXIS_*` | Eksen sayı değil, sırası bozuk ya da aralık dışında |
 | `E_R00` | r(0, 0) ≤ 0 |
+| `E_BETA`, `E_TANG`, `E_INTENSITY`, `E_HEIGHT` | `rAt` / `qAt` / `luminanceTerm` girdisi geçersiz (NaN, tanımsız, negatif) |
 | `E_CSV_SHORT`, `E_CSV_HEAD`, `E_JSON`, `E_FORMAT`, `E_FIELDS`, `E_SCALE`, `E_Q0` | Biçim hataları |
 
 Hata iletileri arayüz dilindedir (`t()`). İngilizce karşılıkları `src/locales/en/w4a-road-rtable.json` dosyasındadır.
 
 ## API özeti
 
-`validateTable`, `parseCSV`, `toCSV`, `importTable`, `rAt`, `qAt`, `foldBeta`, `luminanceTerm`, `q0Of`, `s1Of`, `s2Of`, `classifyS1`, `summarize`, `scaleToQ0`, `lambertTable`. Sabitler: `FORMAT`, `CIE_BETA`, `CIE_TANG`, `DEFAULT_SCALE`, `OUT_OF_RANGE`, `CLASS_LIMITS`.
+`validateTable`, `parseCSV`, `layoutFromLabel`, `toCSV`, `importTable`, `rAt`, `qAt`, `foldBeta`, `luminanceTerm`, `q0Of`, `s1Of`, `s2Of`, `classifyS1`, `summarize`, `scaleToQ0`, `lambertTable`. Sabitler: `FORMAT`, `CIE_BETA`, `CIE_TANG`, `DEFAULT_SCALE`, `OUT_OF_RANGE`, `CLASS_LIMITS`.
 
 ## Testler
 
 `tests/road-rtable.test.js` şunları sınar:
 
 - Lambert tablosu q0 = ρ/π (%0,5), S1 = cos³(atan 2), S2 = 1;
+- sabit olmayan q için q0: tanγ'ya göre doğrusal q ve β'ya göre de değişen q, bağımsız Simpson integraline karşı (10⁻⁶);
+- `qAt` 'clamp' kuralında sınırlı kalması; NaN / tanımsız β, şiddet ve yükseklik reddi;
+- CSV düzeninin başlık etiketinden okunması, belirsiz etikette uyarı;
 - düğümde birebir ve aralıkta doğrusal enterpolasyon;
 - β simetrisi;
 - tanγ > son eksen kuralının üç seçeneği;
 - CSV gidiş-dönüş (virgül, noktalı virgül ve ondalık virgül, sekme, devrik);
-- bozuk CSV reddi (eksik satır/sütun/hücre, metin hücre, negatif değer);
+- bozuk CSV reddi (iç satır, son satır tanγ = 12, son sütun β = 180, üç iç satır, kesilmiş tablo; eksik hücre, metin hücre, negatif değer);
 - şemanın modelle aynı alanlara sahip olması;
 - depoda tablo verisi bulunmaması.
 
@@ -134,4 +147,5 @@ VOLTCAD_RTABLE_R3=C:\tablolarim\r3.csv VOLTCAD_RTABLE_R3_REF=C:\tablolarim\r3-ci
 
 - Yalnız kuru yol. Islak yol (W tabloları) Dalga 5'e bırakıldı (K-Y6).
 - prEN 13201-3:2026 henüz son EN değildir. Tablo dışı kuralı ve q0 sayısal yöntemi **doğrulanmalı**.
+- Boş hücrenin q0'da 0 sayılması CIE 144 q0 değerleriyle **doğrulanmadı** (gerçek tablo depoda yok).
 - Hesap tasarım yardımıdır. TEDAŞ onayı ya da kabul ölçümü yerine geçmez.

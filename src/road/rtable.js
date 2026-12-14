@@ -66,8 +66,14 @@ export class RtableError extends Error {
   }
 }
 
-/** Standart eksenden en çok bu kadar değer eksikse "düşmüş satır/sütun" sayılır (daha seyrek ızgara = kendi ızgarası) */
-const MAX_DROPPED = 2;
+/**
+ * "Düşmüş satır/sütun" eşiği: eksen CIE ekseninin KESİN alt kümesiyse ve CIE ekseninin en az bu oranı kadar değer
+ * içeriyorsa (uç değerler dahil hangi değerler eksik olursa olsun) tablo bozuk sayılır. Daha seyrek, kendi ızgarası
+ * olan tablolar (ör. [0, 1, 3, 6, 12]) kabul edilir. Bilerek kesilmiş tablo için opts.allowSubsetAxes = true.
+ */
+const SUBSET_MIN_RATIO = 0.5;
+/** İçe aktarılmış (modele girmiş) tabloyu yeniden doğrularken: alt küme denetimi içe aktarma kapısıdır, burada tekrarlanmaz */
+const REVALIDATE = Object.freeze({ allowSubsetAxes: true });
 const fail = (code, message, info) => { throw new RtableError(code, message, info); };
 const DEG = Math.PI / 180;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -80,10 +86,12 @@ const isSubsetOf = (a, ref) => a.every((v) => ref.some((x) => Math.abs(x - v) < 
  * Tablo nesnesini doğrular ve normalleştirilmiş KOPYASINI döndürür. Hata varsa RtableError fırlatır.
  * Biçim (rtable-schema.json): { format, ad, kaynak?, olcek, q0Beyan?, beta[], tanGamma[], r[tanGamma][beta], dogrulandi, not? }
  * Eksen kuralları: kesin artan; beta 0…180; tanGamma 0'dan başlar, ≥ 0. Değerler sayı (≥ 0) ya da null (boş hücre).
- * "Eksik satır" denetimi: eksen CIE ekseninin uçlarını kapsıyor, CIE ekseninin alt kümesi ve en çok MAX_DROPPED
- * değer eksikse (bir satır/sütun düşmüş) hata. Daha seyrek, kendi ızgarası olan tablolar kabul edilir (özette uyarı).
+ * "Eksik satır/sütun" denetimi: eksen CIE ekseninin kesin alt kümesi ve CIE ekseninin en az %50'si kadar değer içeriyorsa
+ * (iç satır, son satır tanγ = 12 ya da son sütun β = 180 düşmüş olabilir) hata; eksik değerler listelenir.
+ * Daha seyrek, kendi ızgarası olan tablolar kabul edilir (özette uyarı). opts.allowSubsetAxes = true bu denetimi kapatır.
+ * İsteğe bağlı uyarilar[] (içe aktarma uyarıları, metin) korunur ve summarize() uyarılarına eklenir.
  */
-export function validateTable(input) {
+export function validateTable(input, opts = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('E_TYPE', t('r-tablosu bir nesne olmalı'));
   if (input.format != null && input.format !== FORMAT) {
     fail('E_FORMAT', t('Desteklenmeyen r-tablosu biçimi: {f} (beklenen {e})', { f: String(input.format), e: FORMAT }));
@@ -95,18 +103,11 @@ export function validateTable(input) {
   checkAxis(beta, 'beta', 0, 180);
   checkAxis(tg, 'tanGamma', 0, Infinity);
   if (Math.abs(tg[0]) > 1e-12) fail('E_TANG0', t('tanγ ekseni 0 ile başlamalı (ilk satır eksik)'));
-  const missingOf = (ax, ref, lastV) => (ax.length >= ref.length - MAX_DROPPED && Math.abs(ax[0] - ref[0]) < 1e-9
-    && Math.abs(ax[ax.length - 1] - lastV) < 1e-9 && !sameAxis(ax, ref) && isSubsetOf(ax, ref)
-    ? ref.filter((v) => !ax.some((x) => Math.abs(x - v) < 1e-9)) : null);
-  const missT = missingOf(tg, CIE_TANG, 12);
-  if (missT) {
-    const miss = missT;
-    fail('E_MISSING_ROW', t('Eksik satır: tanγ = {v}', { v: miss.join(', ') }), { missing: miss });
-  }
-  const missB = missingOf(beta, CIE_BETA, 180);
-  if (missB) {
-    const miss = missB;
-    fail('E_MISSING_COL', t('Eksik sütun: β = {v}°', { v: miss.join(', ') }), { missing: miss });
+  if (!opts.allowSubsetAxes) {
+    const missT = missingOf(tg, CIE_TANG);
+    if (missT) fail('E_MISSING_ROW', t('Eksik satır: tanγ = {v}', { v: missT.join(', ') }), { missing: missT });
+    const missB = missingOf(beta, CIE_BETA);
+    if (missB) fail('E_MISSING_COL', t('Eksik sütun: β = {v}°', { v: missB.join(', ') }), { missing: missB });
   }
   if (r.length !== tg.length) {
     fail('E_ROWS', t('Satır sayısı tanγ ekseniyle uyuşmuyor ({n} / {m})', { n: r.length, m: tg.length }));
@@ -140,7 +141,14 @@ export function validateTable(input) {
     // Kullanıcı tablosu: değerleri kullanıcı kendi nüshasıyla doğrulamadıkça false
     dogrulandi: input.dogrulandi === true,
     not: input.not == null ? '' : String(input.not),
+    uyarilar: Array.isArray(input.uyarilar) ? input.uyarilar.filter((u) => typeof u === 'string') : [],
   };
+}
+
+/** Eksen CIE ekseninin kesin alt kümesi ve yeterince "yakın" ise eksik değerleri (uçlar dahil), değilse null döner. */
+function missingOf(ax, ref) {
+  if (sameAxis(ax, ref) || !isSubsetOf(ax, ref) || ax.length < Math.ceil(ref.length * SUBSET_MIN_RATIO)) return null;
+  return ref.filter((v) => !ax.some((x) => Math.abs(x - v) < 1e-9));
 }
 
 function checkAxis(ax, name, lo, hi) {
@@ -199,8 +207,9 @@ const META_KEYS = {
 /**
  * CSV metnini r-tablosuna çevirir (validateTable'dan geçmiş nesne döner; hata → RtableError).
  * Düzen: ilk veri satırı başlıktır. İlk hücre etiket (ör. "tanγ\β"), kalanlar β değerleri (°). Sonraki her satır:
- * tanγ, r değerleri (varsayılan r·10⁴). Başlık en büyük değeri ≤ 12 ise tablo DEVRİK kabul edilir
- * (satırlar β, sütunlar tanγ) — opts.transposed ile zorlanabilir.
+ * tanγ, r değerleri (varsayılan r·10⁴). Düzen önce ilk hücre etiketinden okunur: tanγ (tan/γ/gamma) β'dan (β/beta)
+ * önce geliyorsa normal ("tanγ\β"), β önce geliyorsa DEVRİK ("β\tanγ": satırlar β, sütunlar tanγ). Etiket boş ya da
+ * belirsizse başlığın en büyük değeri ≤ 12 ise devrik varsayılır ve tabloya uyarı eklenir. opts.transposed her şeyi ezer.
  * '#' ile başlayan satırlar yorumdur; "# anahtar: değer" biçimi üst veridir (ad, kaynak, olcek, q0, not).
  * Ayırıcı: virgül, noktalı virgül ya da sekme (kendiliğinden). Noktalı virgül/sekmede ondalık virgül kabul edilir.
  * Boş hücre ya da '-' → null. Metin hücre, negatif değer, eksik hücre/satır → hata.
@@ -262,7 +271,19 @@ export function parseCSV(text, opts = {}) {
       return v;
     }));
   }
-  const transposed = opts.transposed != null ? !!opts.transposed : Math.max(...colAxis) <= 12;
+  const uyarilar = [];
+  let transposed;
+  if (opts.transposed != null) transposed = !!opts.transposed;
+  else {
+    const byLabel = layoutFromLabel(head[0]);
+    if (byLabel != null) transposed = byLabel;
+    else {
+      transposed = Math.max(...colAxis) <= 12;
+      uyarilar.push(transposed
+        ? t('CSV düzeni başlık etiketinden anlaşılamadı; devrik (satırlar β, sütunlar tanγ) varsayıldı')
+        : t('CSV düzeni başlık etiketinden anlaşılamadı; satırlar tanγ, sütunlar β varsayıldı'));
+    }
+  }
   let beta, tanGamma, r;
   if (!transposed) {
     beta = colAxis; tanGamma = rowAxis; r = grid;
@@ -280,15 +301,30 @@ export function parseCSV(text, opts = {}) {
     beta, tanGamma, r,
     dogrulandi: false,
     not: meta.not || '',
+    uyarilar,
   };
   if (Number.isNaN(obj.olcek)) fail('E_SCALE', t('Ölçek pozitif bir sayı olmalı'));
   if (Number.isNaN(obj.q0Beyan)) fail('E_Q0', t('Beyan edilen q0 pozitif bir sayı olmalı'));
-  return validateTable(obj);
+  return validateTable(obj, opts);
+}
+
+/**
+ * Başlığın ilk hücresinden düzeni okur: false = normal (satırlar tanγ), true = devrik (satırlar β), null = belirsiz.
+ * "tanγ\β", "tanG\beta" → false; "β\tanγ", "beta/tanG" → true. Yalnız biri adlandırılmışsa o, satır ekseni sayılır.
+ */
+export function layoutFromLabel(label) {
+  const s = String(label ?? '').toLowerCase();
+  const iT = s.search(/tan|γ|gamma/);
+  const iB = s.search(/β|beta/);
+  if (iT < 0 && iB < 0) return null;
+  if (iB < 0) return false;
+  if (iT < 0) return true;
+  return iB < iT;
 }
 
 /** r-tablosunu CSV'ye yazar (satırlar tanγ, sütunlar β; ayırıcı virgül, ondalık nokta). Boş hücre → boş. */
 export function toCSV(table) {
-  const tb = validateTable(table);
+  const tb = validateTable(table, REVALIDATE);
   const out = [];
   if (tb.ad) out.push(`# ad: ${tb.ad}`);
   if (tb.kaynak) out.push(`# kaynak: ${tb.kaynak}`);
@@ -309,7 +345,7 @@ export function importTable(text, { fileName = '', ...opts } = {}) {
   if (isJson) {
     let obj;
     try { obj = JSON.parse(s); } catch (e) { fail('E_JSON', t('JSON okunamadı: {m}', { m: e.message })); }
-    return { ...validateTable(obj), dogrulandi: false };
+    return { ...validateTable(obj, opts), dogrulandi: false };
   }
   return parseCSV(s, opts);
 }
@@ -339,12 +375,13 @@ const cell = (v) => (v == null ? 0 : v);
  * r(β, tanγ) — GERÇEK birimde (cd·m⁻²·lx⁻¹; tablo değeri × olcek). İkili doğrusal enterpolasyon.
  * opts.outOfRange: tanγ > son eksen değeri için 'zero' (varsayılan) | 'clamp' | 'error'.
  * opts.raw: true ise ölçeksiz tablo değeri (ör. r·10⁴) döner.
- * Negatif tanγ geçersizdir (hata). β tablo aralığı dışındaysa en yakın kenara sabitlenir.
+ * Negatif ya da sayı olmayan tanγ ve sayı olmayan β geçersizdir (hata). β tablo aralığı dışındaysa en yakın kenara sabitlenir.
  */
 export function rAt(table, beta, tanG, opts = {}) {
   const { outOfRange = 'zero', raw = false } = opts;
   if (!OUT_OF_RANGE.includes(outOfRange)) fail('E_OPT', t('Geçersiz tablo dışı kuralı: {v}', { v: String(outOfRange) }));
   if (!isNum(tanG) || tanG < 0) fail('E_TANG', t('tanγ negatif olmayan bir sayı olmalı'));
+  if (!isNum(beta)) fail('E_BETA', t('β sayı olmalı'));
   const tg = table.tanGamma, bx = table.beta, rr = table.r;
   const tmax = tg[tg.length - 1];
   let x = tanG;
@@ -364,10 +401,15 @@ export function rAt(table, beta, tanG, opts = {}) {
   return raw ? v : v * (table.olcek ?? DEFAULT_SCALE);
 }
 
-/** q(β, γ) = r / cos³γ (gerçek birimde). tanγ verilir. */
+/**
+ * q(β, γ) = r / cos³γ (gerçek birimde). tanγ verilir.
+ * 'clamp' kuralında tablo dışı tanγ için hem r hem cos⁻³γ çarpanı son eksen değerinde alınır (q sınırsız büyümez).
+ */
 export function qAt(table, beta, tanG, opts = {}) {
   const r = rAt(table, beta, tanG, opts);
-  return r * Math.pow(1 + tanG * tanG, 1.5);
+  const tmax = table.tanGamma[table.tanGamma.length - 1];
+  const x = opts.outOfRange === 'clamp' ? Math.min(tanG, tmax) : tanG;
+  return r * Math.pow(1 + x * x, 1.5);
 }
 
 /**
@@ -376,7 +418,8 @@ export function qAt(table, beta, tanG, opts = {}) {
  * (EN 13201-3 bağıntısının tek armatür terimi; bakım katsayısı ve toplam road-luminance biriminde.)
  */
 export function luminanceTerm(table, { beta, tanG, intensity, height }, opts = {}) {
-  if (!(height > 0)) fail('E_HEIGHT', t('Montaj yüksekliği pozitif olmalı'));
+  if (!(isNum(height) && height > 0)) fail('E_HEIGHT', t('Montaj yüksekliği pozitif olmalı'));
+  if (!isNum(intensity) || intensity < 0) fail('E_INTENSITY', t('Işık şiddeti negatif olmayan bir sayı olmalı'));
   return rAt(table, beta, tanG, opts) * intensity / (height * height);
 }
 
@@ -389,7 +432,9 @@ export function luminanceTerm(table, { beta, tanG, intensity, height }, opts = {
  *   ∫ (a + m·t) · t·(1+t²)^{−3/2} dt
  * kapalı biçimde hesaplanır (Lambert yüzeyi için tam). β boyunca yamuk kuralı (parçalı doğrusal → tam).
  * Not: r'yi doğrusal alıp integrallemek kaba tanγ ızgarasında Lambert için ≈ %1 fazla verir; q'da doğrusal
- * alınması fiziksel tanıma uygundur. Boş hücre 0 sayılır.
+ * alınması fiziksel tanıma uygundur. DİKKAT: rAt/qAt r'yi doğrusal enterpole eder, q0Of ise q'yu — aynı tablo için
+ * iki farklı ara değer (düğümlerde aynı, düğümler arasında ≈ %1 mertebesinde fark). Boş hücre 0 sayılır; gerçek CIE
+ * tablolarının boş köşesinin q0'a etkisi CIE 144 q0 değerleriyle **doğrulanmalı**.
  */
 export function q0Of(table) {
   const tg = table.tanGamma, bx = table.beta, rr = table.r;
@@ -439,7 +484,7 @@ export function classifyS1(s1, series = 'R') {
  * { q0, s1, s2, sinifR, sinifC, q0Beyan, q0Fark (oransal, beyan yoksa null), dogrulandi, uyarilar[] }
  */
 export function summarize(table) {
-  const tb = validateTable(table);
+  const tb = validateTable(table, REVALIDATE);
   const q0 = q0Of(tb), s1 = s1Of(tb), s2 = s2Of(tb);
   const uyarilar = [];
   const q0Fark = tb.q0Beyan != null ? (q0 - tb.q0Beyan) / tb.q0Beyan : null;
@@ -450,6 +495,7 @@ export function summarize(table) {
     uyarilar.push(t('Eksenler CIE/EN 13201-3 standart ızgarasından farklı'));
   }
   if (tb.r.some((row) => row.some((v) => v === null))) uyarilar.push(t('Boş hücreler 0 kabul edildi'));
+  uyarilar.push(...tb.uyarilar);
   if (!tb.dogrulandi) uyarilar.push(t('Tablo değerleri kullanıcı tarafından doğrulanmadı'));
   return {
     q0, s1, s2,
@@ -463,7 +509,7 @@ export function summarize(table) {
  * gerçek yüzeyin ölçülmüş q0'ı biliniyorsa r değerleri q0_gercek / q0_tablo oranıyla çarpılır.
  */
 export function scaleToQ0(table, q0Target) {
-  const tb = validateTable(table);
+  const tb = validateTable(table, REVALIDATE);
   if (!isNum(q0Target) || q0Target <= 0) fail('E_Q0', t('Beyan edilen q0 pozitif bir sayı olmalı'));
   const q = q0Of(tb);
   return { ...tb, olcek: tb.olcek * (q0Target / q), q0Beyan: q0Target };
@@ -487,5 +533,5 @@ export function lambertTable(rho, { beta = CIE_BETA, tanGamma = CIE_TANG } = {})
     r: tanGamma.map((tg) => beta.map(() => q * Math.pow(1 + tg * tg, -1.5) * 1e4)),
     dogrulandi: true,
     not: '',
-  });
+  }, { allowSubsetAxes: true });
 }
