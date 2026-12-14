@@ -53,16 +53,16 @@ export class BrepRuntimeError extends Error {
     Object.assign(this, extra);
   }
   /** Arayüz dilinde ileti: describe(t) */
-  describe(t) { return describeError(this, t); }
+  describe(tr) { return describeError(this, tr); }
 }
 
 function fill(s, params) { return String(s).replace(/\{(\w+)\}/g, (m, k) => (params && params[k] != null ? String(params[k]) : m)); }
 
 /** Herhangi bir hatayı arayüz diline çevir (t verilmezse Türkçe) */
-export function describeError(err, t = null) {
+export function describeError(err, tr = null) {
   if (err instanceof BrepRuntimeError || (err && err.name === 'BrepRuntimeError' && err.code)) {
     const key = messageKey(err.code);
-    return t ? t(key, err.params || {}) : fill(key, err.params || {});
+    return tr ? tr(key, err.params || {}) : fill(key, err.params || {});
   }
   return String(err?.message || err);
 }
